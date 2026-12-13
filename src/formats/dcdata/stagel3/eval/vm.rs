@@ -170,7 +170,14 @@ impl StageLWorkspaceVm {
         config: EvalConfig,
     ) -> Result<Self> {
         let lowered_ws = ws.lowered_for_execution();
-        let ws = &lowered_ws;
+        Self::from_prelowered_workspace(&lowered_ws, config)
+    }
+
+    /// Initializes a workspace VM from an already execution-lowered workspace.
+    pub(crate) fn from_prelowered_workspace(
+        ws: &ValidatedWorkspace,
+        config: EvalConfig,
+    ) -> Result<Self> {
         let mut ns_to_indices: HashMap<String, Vec<usize>> = HashMap::new();
         for (idx, vm) in ws.modules.iter().enumerate() {
             if let Some(ref key) = vm.namespace_key {
@@ -196,6 +203,313 @@ impl StageLWorkspaceVm {
         }
 
         Ok(vm_state)
+    }
+
+    /// Runs all inline `test` cases across `ws` in parallel across worker threads,
+    /// returning `TestCaseReport`s in exact deterministic declaration order.
+    pub fn run_all_tests_parallel(
+        ws: &ValidatedWorkspace,
+        config: EvalConfig,
+    ) -> Result<TestSuiteReport> {
+        #[derive(Clone)]
+        enum SyncValue {
+            Bool(bool),
+            U8(u8),
+            I32(i32),
+            U32(u32),
+            I64(i64),
+            U64(u64),
+            Void,
+            List(Vec<Self>),
+            Buf { elems: Vec<Self>, frozen: bool },
+            Tuple(Vec<Self>),
+            Struct {
+                type_key: (Option<String>, String),
+                fields: Vec<Self>,
+            },
+        }
+
+        impl SyncValue {
+            fn from_value(val: &Value) -> Self {
+                match val {
+                    Value::Bool(v) => Self::Bool(*v),
+                    Value::U8(v) => Self::U8(*v),
+                    Value::I32(v) => Self::I32(*v),
+                    Value::U32(v) => Self::U32(*v),
+                    Value::I64(v) => Self::I64(*v),
+                    Value::U64(v) => Self::U64(*v),
+                    Value::Void => Self::Void,
+                    Value::List(xs) => {
+                        Self::List(xs.iter().map(Self::from_value).collect())
+                    }
+                    Value::Buf(b) => {
+                        let br = b.borrow();
+                        Self::Buf {
+                            elems: br
+                                .elems
+                                .iter()
+                                .map(Self::from_value)
+                                .collect(),
+                            frozen: br.frozen,
+                        }
+                    }
+                    Value::Tuple(xs) => {
+                        Self::Tuple(xs.iter().map(Self::from_value).collect())
+                    }
+                    Value::Struct { type_key, fields } => Self::Struct {
+                        type_key: type_key.clone(),
+                        fields: fields.iter().map(Self::from_value).collect(),
+                    },
+                }
+            }
+
+            fn to_value(&self) -> Value {
+                match self {
+                    Self::Bool(v) => Value::Bool(*v),
+                    Self::U8(v) => Value::U8(*v),
+                    Self::I32(v) => Value::I32(*v),
+                    Self::U32(v) => Value::U32(*v),
+                    Self::I64(v) => Value::I64(*v),
+                    Self::U64(v) => Value::U64(*v),
+                    Self::Void => Value::Void,
+                    Self::List(xs) => Value::List(Rc::new(
+                        xs.iter().map(Self::to_value).collect(),
+                    )),
+                    Self::Buf { elems, frozen } => {
+                        Value::Buf(Rc::new(RefCell::new(BufStorage {
+                            elems: elems.iter().map(Self::to_value).collect(),
+                            frozen: *frozen,
+                        })))
+                    }
+                    Self::Tuple(xs) => Value::Tuple(Rc::new(
+                        xs.iter().map(Self::to_value).collect(),
+                    )),
+                    Self::Struct { type_key, fields } => Value::Struct {
+                        type_key: type_key.clone(),
+                        fields: Rc::new(
+                            fields.iter().map(Self::to_value).collect(),
+                        ),
+                    },
+                }
+            }
+        }
+
+        struct SyncModuleSnapshot<'a> {
+            namespace_key: Option<String>,
+            constants: HashMap<ValueKey, SyncValue>,
+            dc_constants: &'a HashMap<DcChar, ValueKey>,
+            routines: HashMap<RoutineKey, RoutineDecl>,
+            dc_routines: &'a HashMap<DcChar, RoutineKey>,
+            resolved_values: &'a HashMap<(usize, usize), (usize, ValueKey)>,
+            resolved_calls: &'a HashMap<(usize, usize), (usize, RoutineKey)>,
+            resolved_structs: &'a HashMap<(usize, usize), TypeKey>,
+            dc_structs: &'a HashMap<DcChar, TypeKey>,
+            local_structs: &'a HashMap<String, TypeKey>,
+            imports_by_dc: &'a HashMap<DcChar, ResolvedDcImportTarget>,
+        }
+
+        struct TestWorkItem<'a> {
+            mod_idx: usize,
+            namespace: Option<String>,
+            routine: &'a RoutineDecl,
+            rkey: RoutineKey,
+            block_label: Option<String>,
+            case_idx: usize,
+            tc: &'a TestCase,
+        }
+
+        let base_vm = Self::from_validated_workspace(ws, config)?;
+
+        let mut items = Vec::new();
+        for (mod_idx, vm) in ws.modules.iter().enumerate() {
+            for decl in &vm.module.items {
+                let TopDecl::Routine(r) = decl else {
+                    continue;
+                };
+                if r.tests.is_empty() {
+                    continue;
+                }
+                let rkey = vm.routine_key(r);
+                for tb in &r.tests {
+                    for (case_idx, tc) in tb.cases.iter().enumerate() {
+                        items.push(TestWorkItem {
+                            mod_idx,
+                            namespace: vm.namespace_key.clone(),
+                            routine: r,
+                            rkey: rkey.clone(),
+                            block_label: tb.label.clone(),
+                            case_idx,
+                            tc,
+                        });
+                    }
+                }
+            }
+        }
+
+        if items.is_empty() {
+            return Ok(TestSuiteReport::default());
+        }
+
+        #[cfg(target_pointer_width = "32")]
+        let worker_count = 1usize;
+        #[cfg(not(target_pointer_width = "32"))]
+        // Reason for fallback: defaults to single-threaded execution if OS parallelism query fails.
+        let worker_count = std::thread::available_parallelism()
+            .map(std::num::NonZeroUsize::get)
+            .unwrap_or(1)
+            .min(8)
+            .min(items.len());
+
+        if worker_count <= 1 || items.len() <= 16 {
+            return base_vm.run_all_tests(ws);
+        }
+
+        let snapshots: Vec<SyncModuleSnapshot<'_>> = base_vm
+            .modules
+            .iter()
+            .map(|m| SyncModuleSnapshot {
+                namespace_key: m.namespace_key.clone(),
+                constants: m
+                    .constants
+                    .iter()
+                    .map(|(k, v)| (k.clone(), SyncValue::from_value(v)))
+                    .collect(),
+                dc_constants: &m.dc_constants,
+                routines: m
+                    .routines
+                    .iter()
+                    .map(|(k, v)| (k.clone(), (**v).clone()))
+                    .collect(),
+                dc_routines: &m.dc_routines,
+                resolved_values: &m.resolved_values,
+                resolved_calls: &m.resolved_calls,
+                resolved_structs: &m.resolved_structs,
+                dc_structs: &m.dc_structs,
+                local_structs: &m.local_structs,
+                imports_by_dc: &m.imports_by_dc,
+            })
+            .collect();
+        let ns_to_indices_ref = &base_vm.ns_to_indices;
+        let snapshots_ref = snapshots.as_slice();
+        let next_idx = std::sync::atomic::AtomicUsize::new(0);
+        let items_ref = items.as_slice();
+        let next_ref = &next_idx;
+
+        let thread_batches: Vec<Result<Vec<(usize, TestCaseReport)>>> =
+            std::thread::scope(|scope| -> Result<Vec<Result<Vec<(usize, TestCaseReport)>>>> {
+                let mut handles = Vec::with_capacity(worker_count);
+                for _ in 0..worker_count {
+                    handles.push(
+                        std::thread::Builder::new()
+                            .stack_size(16_777_216)
+                            .spawn_scoped(
+                                scope,
+                                move || -> Result<Vec<(usize, TestCaseReport)>> {
+                                    let first_idx = next_ref.fetch_add(
+                                        1,
+                                        std::sync::atomic::Ordering::Relaxed,
+                                    );
+                                    let Some(first_item) = items_ref.get(first_idx)
+                                    else {
+                                        return Ok(Vec::new());
+                                    };
+                                    let local_modules: Vec<ModuleRuntime> = snapshots_ref
+                                        .iter()
+                                        .map(|s| ModuleRuntime {
+                                            namespace_key: s.namespace_key.clone(),
+                                            constants: s
+                                                .constants
+                                                .iter()
+                                                .map(|(k, v)| (k.clone(), v.to_value()))
+                                                .collect(),
+                                            dc_constants: s.dc_constants.clone(),
+                                            routines: s
+                                                .routines
+                                                .iter()
+                                                .map(|(k, v)| (k.clone(), Rc::new(v.clone())))
+                                                .collect(),
+                                            dc_routines: s.dc_routines.clone(),
+                                            resolved_values: s.resolved_values.clone(),
+                                            resolved_calls: s.resolved_calls.clone(),
+                                            resolved_structs: s.resolved_structs.clone(),
+                                            dc_structs: s.dc_structs.clone(),
+                                            local_structs: s.local_structs.clone(),
+                                            imports_by_dc: s.imports_by_dc.clone(),
+                                        })
+                                        .collect();
+                                    let local_vm = Self {
+                                        modules: local_modules,
+                                        ns_to_indices: ns_to_indices_ref.clone(),
+                                        config,
+                                    };
+                                    let mut local_out = Vec::new();
+                                    let first_rep = local_vm.run_single_test_case(
+                                        first_item.mod_idx,
+                                        first_item.namespace.clone(),
+                                        first_item.routine,
+                                        first_item.rkey.clone(),
+                                        first_item.block_label.clone(),
+                                        first_item.case_idx,
+                                        first_item.tc,
+                                    )?;
+                                    local_out.push((first_idx, first_rep));
+                                    loop {
+                                        let idx = next_ref.fetch_add(
+                                            1,
+                                            std::sync::atomic::Ordering::Relaxed,
+                                        );
+                                        let Some(item) = items_ref.get(idx) else {
+                                            break;
+                                        };
+                                        let rep = local_vm.run_single_test_case(
+                                            item.mod_idx,
+                                            item.namespace.clone(),
+                                            item.routine,
+                                            item.rkey.clone(),
+                                            item.block_label.clone(),
+                                            item.case_idx,
+                                            item.tc,
+                                        )?;
+                                        local_out.push((idx, rep));
+                                    }
+                                    Ok(local_out)
+                                },
+                            )
+                            .context("Failed to spawn parallel StageL VM test worker")?,
+                    );
+                }
+                let mut collected = Vec::with_capacity(handles.len());
+                for h in handles {
+                    match h.join() {
+                        Ok(res) => collected.push(res),
+                        Err(_) => collected.push(Err(anyhow::anyhow!(
+                            "Parallel StageL VM test worker panicked"
+                        ))),
+                    }
+                }
+                Ok(collected)
+            })?;
+
+        let mut keyed_reports = Vec::with_capacity(items.len());
+        for batch_res in thread_batches {
+            keyed_reports.extend(batch_res?);
+        }
+        keyed_reports.sort_by_key(|(idx, _)| *idx);
+
+        let mut report = TestSuiteReport {
+            passed_count: 0,
+            failed_count: 0,
+            cases: Vec::with_capacity(keyed_reports.len()),
+        };
+        for (_, case_report) in keyed_reports {
+            if case_report.passed {
+                report.passed_count = report.passed_count.saturating_add(1);
+            } else {
+                report.failed_count = report.failed_count.saturating_add(1);
+            }
+            report.cases.push(case_report);
+        }
+        Ok(report)
     }
 
     /// Invokes a named routine in module index `module_idx`.

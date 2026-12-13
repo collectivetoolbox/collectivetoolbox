@@ -36,36 +36,38 @@ fn main() -> Result<()> {
     println!("cargo:rerun-if-changed=syntax/role.generated.rs");
 
     let repo_root = ctb_build_support::find_repository_root()?;
-    ctb_build_support::dc_codegen::generate_dc_file(&repo_root)?;
-    if repo_root
-        .join("assets/data/graph")
-        .is_dir()
-    {
-        let index = ctb_build_support::graph_index::BuildGraphIndex::from_repo_root(
+    let index =
+        ctb_build_support::graph_index::BuildGraphIndex::from_repo_root(
             &repo_root,
         )?;
-        let dc_sl3_path = repo_root
-            .join("src/formats/dcdata/data-src/stage_1_impls/std/dc.generated.sl3");
-        if !dc_sl3_path.exists()
-            || !index
-                .stagel_namespace_export_ids(&["std", "dc"])?
-                .is_empty()
-        {
-            ctb_build_support::dc_codegen::generate_stagel_dc_file(&repo_root)?;
-        }
-        let fmt_sl3_path = repo_root.join(
-            "src/formats/dcdata/data-src/stage_1_impls/std/format.generated.sl3",
-        );
-        if !fmt_sl3_path.exists()
-            || !index
-                .stagel_namespace_export_ids(&["std", "format"])?
-                .is_empty()
-        {
-            ctb_build_support::dc_codegen::generate_stagel_format_file(
-                &repo_root,
-            )?;
-        }
+    ctb_build_support::dc_codegen::generate_dc_file_from_index(
+        &repo_root, &index,
+    )?;
+    let dc_sl3_path = repo_root
+        .join("src/formats/dcdata/data-src/stage_1_impls/std/dc.generated.sl3");
+    if !dc_sl3_path.exists()
+        || !index
+            .stagel_namespace_export_ids(&["std", "dc"])?
+            .is_empty()
+    {
+        ctb_build_support::dc_codegen::generate_stagel_dc_file_from_index(
+            &repo_root, &index,
+        )?;
     }
-    ctb_build_support::dc_codegen::generate_role_file(&repo_root)?;
+    let fmt_sl3_path = repo_root.join(
+        "src/formats/dcdata/data-src/stage_1_impls/std/format.generated.sl3",
+    );
+    if !fmt_sl3_path.exists()
+        || !index
+            .stagel_namespace_export_ids(&["std", "format"])?
+            .is_empty()
+    {
+        ctb_build_support::dc_codegen::generate_stagel_format_file_from_index(
+            &repo_root, &index,
+        )?;
+    }
+    ctb_build_support::dc_codegen::generate_role_file_from_index(
+        &repo_root, &index,
+    )?;
     Ok(())
 }

@@ -429,6 +429,8 @@ pub(crate) struct ScannedTokenModule {
     pub(crate) uses: Vec<Vec<String>>,
     pub(crate) defined_dcs: HashSet<DcChar>,
     pub(crate) referenced_dcs: Vec<DcChar>,
+    pub(crate) has_unassigned_type_decl: bool,
+    pub(crate) has_unassigned_decl: bool,
     pub(crate) tokens: Vec<DcChar>,
 }
 
@@ -575,6 +577,8 @@ pub(crate) fn scan_token_dc_module(
     }
 
     let mut defined_dcs = HashSet::new();
+    let mut has_unassigned_type_decl = false;
+    let mut has_unassigned_decl = false;
     let end_limit = stripped.len().saturating_sub(1);
     let mut cur = pos;
     let mut block_depth = 0usize;
@@ -606,6 +610,11 @@ pub(crate) fn scan_token_dc_module(
                     skip_atom_or_opt_dc(&stripped, cur.saturating_add(2))?;
                 if let Some(dc) = dc_opt {
                     defined_dcs.insert(dc);
+                } else {
+                    has_unassigned_decl = true;
+                    if tok != DC_BEGIN_ROUTINE_DECL {
+                        has_unassigned_type_decl = true;
+                    }
                 }
                 if tok == DC_BEGIN_ROUTINE_DECL {
                     block_depth = block_depth.saturating_add(1);
@@ -618,6 +627,9 @@ pub(crate) fn scan_token_dc_module(
                     skip_atom_or_opt_dc(&stripped, cur.saturating_add(3))?;
                 if let Some(dc) = dc_opt {
                     defined_dcs.insert(dc);
+                } else {
+                    has_unassigned_decl = true;
+                    has_unassigned_type_decl = true;
                 }
                 let after_ty =
                     skip_token_dc_type(&stripped, next_p, &mut referenced_dcs)?;
@@ -630,6 +642,8 @@ pub(crate) fn scan_token_dc_module(
                     skip_atom_or_opt_dc(&stripped, cur.saturating_add(1))?;
                 if let Some(dc) = dc_opt {
                     defined_dcs.insert(dc);
+                } else {
+                    has_unassigned_decl = true;
                 }
                 let after_ty =
                     skip_token_dc_type(&stripped, next_p, &mut referenced_dcs)?;
@@ -699,11 +713,13 @@ pub(crate) fn scan_token_dc_module(
         uses,
         defined_dcs,
         referenced_dcs,
+        has_unassigned_type_decl,
+        has_unassigned_decl,
         tokens: tokens.to_vec(),
     })
 }
 
-fn topo_sort_dag(
+pub(crate) fn topo_sort_dag(
     labels: &[String],
     deps: &[Vec<usize>],
 ) -> Result<Vec<usize>> {
@@ -977,6 +993,59 @@ fn parse_source_to_dc_tokens_via_bridge(
     decode_dctf_to_tokens(&payload)
 }
 
+type ScannedSourceCacheMap =
+    HashMap<(bool, String), Arc<ScannedTokenModule>>;
+
+fn scanned_source_cache() -> &'static std::sync::Mutex<ScannedSourceCacheMap> {
+    static CACHE: OnceLock<std::sync::Mutex<ScannedSourceCacheMap>> =
+        OnceLock::new();
+    CACHE.get_or_init(|| std::sync::Mutex::new(HashMap::new()))
+}
+
+pub(crate) fn parse_and_scan_source_cached(
+    source: &str,
+    is_sr: bool,
+) -> Result<Arc<ScannedTokenModule>> {
+    let key = (
+        is_sr,
+        crate::graph_ledger::sha256_bytes_hex(source.as_bytes()),
+    );
+    if let Ok(guard) = scanned_source_cache().lock()
+        && let Some(hit) = guard.get(&key)
+    {
+        return Ok(Arc::clone(hit));
+    }
+    let toks = parse_source_to_dc_tokens_via_bridge(source, is_sr)?;
+    let scanned = Arc::new(scan_token_dc_module(&toks)?);
+    if let Ok(mut guard) = scanned_source_cache().lock() {
+        if guard.len() >= 512 {
+            guard.clear();
+        }
+        guard.insert(key, Arc::clone(&scanned));
+    }
+    Ok(scanned)
+}
+
+fn parse_and_scan_inputs_parallel(
+    inputs: &[ModuleInput<'_>],
+    default_is_stager: bool,
+) -> Result<Vec<(Option<u8>, bool, ScannedTokenModule)>> {
+    let results = crate::stagel_dc_alloc::parallel_map_slice(
+        inputs,
+        |inp| -> Result<(Option<u8>, bool, ScannedTokenModule)> {
+            let is_sr = is_stager_path(inp.source_path, default_is_stager);
+            let rank = stage_rank_for_path(inp.source_path);
+            let sc = parse_and_scan_source_cached(inp.source, is_sr)?;
+            Ok((rank, is_sr, (*sc).clone()))
+        },
+    )?;
+    let mut out = Vec::with_capacity(results.len());
+    for res in results {
+        out.push(res?);
+    }
+    Ok(out)
+}
+
 /// Validates a StageR 3 or mixed `.sl3`+`.sr3` workspace against `seed_graph`
 /// via the single in-graph `bundler.sr3` and returns the assembled workspace.
 pub(crate) fn validate_and_assemble_stager_with_seed_graph(
@@ -1184,32 +1253,232 @@ pub(crate) fn lower_ordered_modules_to_stagel3(
         .iter()
         .any(|&i| nodes.get(i).is_some_and(|(_, is_sr, _, _)| *is_sr));
     let mut mod_flags = Vec::with_capacity(order.len());
+    for &i in &order {
+        let (is_caller, is_sr, _, _) =
+            nodes.get(i).context("Ordered lower node")?;
+        mod_flags.push((*is_caller, *is_sr));
+    }
+
     let mut pure_modules = if any_stager {
-        let mut combined_dctf = Vec::new();
-        for i in order {
-            let (is_caller, is_sr, _, sc) =
-                nodes.get(i).context("Ordered lower node")?;
-            combined_dctf
-                .extend_from_slice(&encode_tokens_to_dctf(&sc.tokens));
-            mod_flags.push((*is_caller, *is_sr));
+        let mut needs_sr = vec![false; nodes.len()];
+        for &i in &order {
+            let is_sr = nodes.get(i).is_some_and(|(_, sr, _, _)| *sr);
+            let dep_sr = deps
+                .get(i)
+                .is_some_and(|ds| ds.iter().any(|&d| needs_sr.get(d).copied() == Some(true)));
+            if let Some(slot) = needs_sr.get_mut(i) {
+                *slot = is_sr || dep_sr;
+            }
         }
-        let lowered_dctf =
-            stager_host_bridge::lower_stager3_dctf_to_stagel3(&combined_dctf);
-        let lowered_toks = decode_dctf_to_tokens(&lowered_dctf)?;
-        decode_modules_from_dc_tokens(&lowered_toks).context(
-            "Failed to decode pure StageL 3 modules after StageR lowering",
-        )?
+
+        let mut pure_sl_indices: Vec<usize> = Vec::new();
+        for &i in &order {
+            if needs_sr.get(i).copied() != Some(true) {
+                pure_sl_indices.push(i);
+            }
+        }
+
+        let mut decoded_by_node: Vec<Option<Module>> = vec![None; nodes.len()];
+        if !pure_sl_indices.is_empty() {
+            let pure_decoded = crate::stagel_dc_alloc::parallel_map_slice(
+                &pure_sl_indices,
+                |&node_idx| -> Result<(usize, Module)> {
+                    let (_, _, _, sc) =
+                        nodes.get(node_idx).context("Pure StageL node")?;
+                    let m = decode_module_from_dc_tokens(&sc.tokens).context(
+                        "Failed to decode pure StageL 3 module from Token Dcs",
+                    )?;
+                    Ok((node_idx, m))
+                },
+            )?;
+            for item in pure_decoded {
+                let (node_idx, m) = item?;
+                if let Some(slot) = decoded_by_node.get_mut(node_idx) {
+                    *slot = Some(m);
+                }
+            }
+        }
+
+        // Partition `needs_sr` nodes into weakly connected components so every
+        // overloaded `.sr3` exporter and all of its callers share identical `/mIdx`
+        // inside `stager3ToStagel3`, while independent components lower in parallel
+        // without parsing unrelated pure `.sl3` modules (e.g. `stager3_to_stagel3.sl3`).
+        let mut parent: Vec<usize> = (0..nodes.len()).collect();
+        let find_root = |parent: &mut [usize], mut x: usize| -> usize {
+            while let Some(&p) = parent.get(x) {
+                if p == x {
+                    break;
+                }
+                if let Some(&gp) = parent.get(p)
+                    && let Some(slot) = parent.get_mut(x)
+                {
+                    *slot = gp;
+                }
+                x = p;
+            }
+            x
+        };
+        let union_nodes = |parent: &mut [usize], a: usize, b: usize| {
+            let ra = find_root(parent, a);
+            let rb = find_root(parent, b);
+            if ra != rb
+                && let Some(slot) = parent.get_mut(rb)
+            {
+                *slot = ra;
+            }
+        };
+
+        for &i in &order {
+            if needs_sr.get(i).copied() != Some(true) {
+                continue;
+            }
+            if let Some(ds) = deps.get(i) {
+                for &d in ds {
+                    if needs_sr.get(d).copied() == Some(true) {
+                        union_nodes(&mut parent, i, d);
+                    }
+                }
+            }
+        }
+        for strata in ns_strata.values() {
+            let mut first_sr: Option<usize> = None;
+            for &s_idx in strata {
+                if needs_sr.get(s_idx).copied() == Some(true) {
+                    if let Some(f) = first_sr {
+                        union_nodes(&mut parent, f, s_idx);
+                    } else {
+                        first_sr = Some(s_idx);
+                    }
+                }
+            }
+        }
+
+        let mut comp_map: HashMap<usize, Vec<usize>> = HashMap::new();
+        let mut comp_roots_ordered: Vec<usize> = Vec::new();
+        for &i in &order {
+            if needs_sr.get(i).copied() == Some(true) {
+                let r = find_root(&mut parent, i);
+                if !comp_map.contains_key(&r) {
+                    comp_roots_ordered.push(r);
+                }
+                comp_map.entry(r).or_default().push(i);
+            }
+        }
+
+        // Precompute Stage 1 stdlib carrier-type pure `.sl3` node indices
+        // (excluding generated constant tables `std/dc`, `std/format`, and `stager3_to_stagel3`
+        // unless explicitly depended upon via `use` / `dc/`).
+        let stdlib_ns_set: HashSet<&str> = stdlib
+            .modules
+            .iter()
+            .map(|(k, _, _)| k.as_str())
+            .filter(|&k| k != "std/dc" && k != "std/format")
+            .collect();
+        let mut base_stdlib_nodes: HashSet<usize> = HashSet::new();
+        for (idx, (_, is_sr, ns_opt, _)) in nodes.iter().enumerate() {
+            if !*is_sr
+                && ns_opt
+                    .as_deref()
+                    .is_some_and(|k| stdlib_ns_set.contains(k))
+            {
+                base_stdlib_nodes.insert(idx);
+            }
+        }
+
+        let mut component_jobs: Vec<(Vec<usize>, HashSet<usize>)> =
+            Vec::with_capacity(comp_roots_ordered.len());
+        for root in comp_roots_ordered {
+            let Some(targets) = comp_map.remove(&root) else {
+                continue;
+            };
+            let target_set: HashSet<usize> = targets.iter().copied().collect();
+            let mut closure: HashSet<usize> = base_stdlib_nodes.clone();
+            let mut stack: Vec<usize> = targets;
+            while let Some(cur) = stack.pop() {
+                if closure.insert(cur)
+                    && let Some(ds) = deps.get(cur)
+                {
+                    for &d in ds {
+                        if !closure.contains(&d) {
+                            stack.push(d);
+                        }
+                    }
+                }
+            }
+            let mut seq = Vec::with_capacity(closure.len());
+            for &ord_idx in &order {
+                if closure.contains(&ord_idx) {
+                    seq.push(ord_idx);
+                }
+            }
+            component_jobs.push((seq, target_set));
+        }
+
+        let lowered_batches = crate::stagel_dc_alloc::parallel_map_slice(
+            &component_jobs,
+            |(seq, target_set)| -> Result<Vec<(usize, Module)>> {
+                let mut combined_dctf = Vec::new();
+                for &node_idx in seq {
+                    let (_, _, _, sc) =
+                        nodes.get(node_idx).context("Component lower node")?;
+                    combined_dctf
+                        .extend_from_slice(&encode_tokens_to_dctf(&sc.tokens));
+                }
+                let lowered_dctf =
+                    stager_host_bridge::lower_stager3_dctf_to_stagel3(
+                        &combined_dctf,
+                    );
+                let lowered_toks = decode_dctf_to_tokens(&lowered_dctf)?;
+                let mods = decode_modules_from_dc_tokens(&lowered_toks).context(
+                    "Failed to decode pure StageL 3 modules after StageR lowering",
+                )?;
+                ensure!(
+                    mods.len() == seq.len(),
+                    "Lowered component module count ({}) did not match input count ({})",
+                    mods.len(),
+                    seq.len()
+                );
+                let mut kept = Vec::with_capacity(target_set.len());
+                for (&node_idx, m) in seq.iter().zip(mods.into_iter()) {
+                    if target_set.contains(&node_idx) {
+                        kept.push((node_idx, m));
+                    }
+                }
+                Ok(kept)
+            },
+        )?;
+
+        for batch_res in lowered_batches {
+            for (node_idx, m) in batch_res? {
+                if let Some(slot) = decoded_by_node.get_mut(node_idx) {
+                    *slot = Some(m);
+                }
+            }
+        }
+
+        let mut assembled_mods = Vec::with_capacity(order.len());
+        for &i in &order {
+            let m = decoded_by_node
+                .get_mut(i)
+                .and_then(Option::take)
+                .context("Missing lowered module in parallel assembly")?;
+            assembled_mods.push(m);
+        }
+        assembled_mods
     } else {
-        let mut mods = Vec::with_capacity(order.len());
-        for i in order {
-            let (is_caller, is_sr, _, sc) =
-                nodes.get(i).context("Ordered lower node")?;
-            mods.push(
+        let pure_decoded = crate::stagel_dc_alloc::parallel_map_slice(
+            &order,
+            |&node_idx| -> Result<Module> {
+                let (_, _, _, sc) =
+                    nodes.get(node_idx).context("Ordered lower node")?;
                 decode_module_from_dc_tokens(&sc.tokens).context(
                     "Failed to decode pure StageL 3 module from Token Dcs",
-                )?,
-            );
-            mod_flags.push((*is_caller, *is_sr));
+                )
+            },
+        )?;
+        let mut mods = Vec::with_capacity(pure_decoded.len());
+        for res in pure_decoded {
+            mods.push(res?);
         }
         mods
     };
@@ -1441,15 +1710,28 @@ pub(crate) fn lower_and_run_inline_tests(
     config: EvalConfig,
 ) -> Result<TestSuiteReport> {
     let validated_ws = lower_ordered_modules_to_stagel3(ordered_modules)?;
-    let vm = StageLWorkspaceVm::from_validated_workspace(&validated_ws, config)?;
-    vm.run_all_tests(&validated_ws)
+    StageLWorkspaceVm::run_all_tests_parallel(&validated_ws, config)
 }
 
 fn order_standalone_workspace_modules(
     inputs: &[ModuleInput<'_>],
     default_is_stager: bool,
 ) -> Result<Vec<(bool, Option<String>, Vec<DcChar>)>> {
-    validate_stager_or_mixed_workspace(inputs, default_is_stager)?;
+    order_standalone_workspace_modules_with_options(
+        inputs,
+        default_is_stager,
+        false,
+    )
+}
+
+fn order_standalone_workspace_modules_with_options(
+    inputs: &[ModuleInput<'_>],
+    default_is_stager: bool,
+    skip_bridge_validate: bool,
+) -> Result<Vec<(bool, Option<String>, Vec<DcChar>)>> {
+    if !skip_bridge_validate {
+        validate_stager_or_mixed_workspace(inputs, default_is_stager)?;
+    }
 
     let stdlib = cached_stage1_stdlib()?;
     let mut nodes: Vec<(
@@ -1460,16 +1742,12 @@ fn order_standalone_workspace_modules(
         ScannedTokenModule,
     )> = Vec::new();
     let mut caller_ns_set = HashSet::new();
-    let mut caller_scanned = Vec::with_capacity(inputs.len());
-    for inp in inputs {
-        let is_sr = is_stager_path(inp.source_path, default_is_stager);
-        let rank = stage_rank_for_path(inp.source_path);
-        let toks = parse_source_to_dc_tokens_via_bridge(inp.source, is_sr)?;
-        let sc = scan_token_dc_module(&toks)?;
+    let caller_scanned =
+        parse_and_scan_inputs_parallel(inputs, default_is_stager)?;
+    for (_, _, sc) in &caller_scanned {
         if let Some(ref ns) = sc.namespace {
             caller_ns_set.insert(ns.join("/"));
         }
-        caller_scanned.push((rank, is_sr, sc));
     }
 
     for (ns_key, toks, _) in &stdlib.modules {
@@ -1572,6 +1850,21 @@ pub fn validate_and_lower_stager_or_mixed_workspace(
 ) -> Result<ValidatedWorkspace> {
     let ordered = order_standalone_workspace_modules(inputs, default_is_stager)?;
     lower_ordered_modules_to_stagel3(&ordered)
+}
+
+/// Orders, lowers to StageL 3, and executes inline `test` blocks across a
+/// workspace whose StageR 3 / mixed static rules have already been validated.
+pub(crate) fn run_prevalidated_stager_or_mixed_workspace_inline_tests(
+    inputs: &[ModuleInput<'_>],
+    default_is_stager: bool,
+    config: EvalConfig,
+) -> Result<TestSuiteReport> {
+    let ordered = order_standalone_workspace_modules_with_options(
+        inputs,
+        default_is_stager,
+        true,
+    )?;
+    lower_and_run_inline_tests(&ordered, config)
 }
 
 /// Validates, orders, lowers to StageL 3, and executes inline `test` blocks

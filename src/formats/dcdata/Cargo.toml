@@ -27,6 +27,9 @@ serde_json = "1.0"
 tinywasm = { version = "0.8.0", default-features = false, features = ["std", "parser", "logging"] }
 malachite = "0.9.0"
 
+[target.'cfg(all(not(target_family = "wasm"), not(miri)))'.dependencies]
+mimalloc = { version = "0.1.52", default-features = false }
+
 [build-dependencies]
 anyhow = "1.0.100"
 ctb-build-support = { path = "../../build_support" }

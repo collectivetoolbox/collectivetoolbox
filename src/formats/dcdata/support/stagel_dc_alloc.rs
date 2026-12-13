@@ -55,7 +55,9 @@ use crate::stagel3::dc_tokens::{
 use crate::stagel3::eval::EvalConfig;
 use crate::stagel3::stager_host_bridge;
 use crate::stagel3::stager_runner::{
-    run_stager_or_mixed_workspace_inline_tests,
+    ScannedTokenModule, is_stager_path, parse_and_scan_source_cached,
+    run_prevalidated_stager_or_mixed_workspace_inline_tests,
+    run_stager_or_mixed_workspace_inline_tests, topo_sort_dag,
     validate_stager_or_mixed_workspace,
 };
 use crate::stagel3::validator::ModuleInput;
@@ -66,7 +68,10 @@ fn sh(dc: DcChar) -> DcShorthand {
     DcShorthand::from_global_id(dc.to_u128())
 }
 
-fn parallel_map_slice<T, R, F>(items: &[T], worker_fn: F) -> Result<Vec<R>>
+pub(crate) fn parallel_map_slice<T, R, F>(
+    items: &[T],
+    worker_fn: F,
+) -> Result<Vec<R>>
 where
     T: Sync,
     R: Send,
@@ -337,22 +342,18 @@ fn compute_stagel_files_cache_key(
     Ok(crate::graph_ledger::sha256_bytes_hex(&buf))
 }
 
-fn parse_validate_and_test_stagel_files(
+struct StagelFileShard {
+    included_files: Vec<usize>,
+    target_files: HashSet<usize>,
+    target_ns_keys: HashSet<String>,
+}
+
+fn validate_psr4_file_headers(
     files: &[DiscoveredStagelFile],
-) -> Result<()> {
-    if files.is_empty() {
-        return Ok(());
-    }
-
-    let cache_key = compute_stagel_files_cache_key(files)?;
-    if let Ok(guard) = stagel_workspace_memo().lock()
-        && guard.validated_ok.contains(&cache_key)
-    {
-        return Ok(());
-    }
-
+) -> Result<Vec<String>> {
     let mut seen_stage_ns: HashMap<(ImplStage, String), usize> =
         HashMap::with_capacity(files.len());
+    let mut expected_namespaces = Vec::with_capacity(files.len());
 
     for (file_idx, f) in files.iter().enumerate() {
         if f.stage == ImplStage::Stage1 {
@@ -397,7 +398,465 @@ fn parse_validate_and_test_stagel_files(
             "StageL file '{}' in namespace subdirectory must declare 'ns <path>.'",
             f.repo_rel_path
         );
+        expected_namespaces.push(expected_ns);
     }
+    Ok(expected_namespaces)
+}
+
+fn scan_stagel_files_parallel(
+    files: &[DiscoveredStagelFile],
+) -> Result<Vec<std::sync::Arc<ScannedTokenModule>>> {
+    let scanned_res = parallel_map_slice(
+        files,
+        |f| -> Result<std::sync::Arc<ScannedTokenModule>> {
+            let is_sr = is_stager_path(Some(f.repo_rel_path.as_str()), false);
+            parse_and_scan_source_cached(&f.source, is_sr)
+        },
+    )?;
+    let mut scanned = Vec::with_capacity(scanned_res.len());
+    for res in scanned_res {
+        scanned.push(res?);
+    }
+    Ok(scanned)
+}
+
+/// Builds dependency-closed compilation/scan shards for `files` so independent
+/// namespaces compile/validate concurrently across worker threads while preserving
+/// cross-stage overlays, Stage 1 carrier bridging, and duplicate-`: @dc` detection.
+/// Returns `Ok(None)` when cross-file duplicate `: @dc` definitions exist (forcing
+/// a single-shard bridge call so the bridge emits its verbatim diagnostic).
+fn build_stagel_file_shards(
+    files: &[DiscoveredStagelFile],
+    scanned: &[std::sync::Arc<ScannedTokenModule>],
+) -> Result<Option<Vec<StagelFileShard>>> {
+    let mut dc_owner: HashMap<DcChar, usize> = HashMap::new();
+    let mut ns_strata: HashMap<String, Vec<usize>> = HashMap::new();
+
+    for (idx, (f, sc)) in files.iter().zip(scanned.iter()).enumerate() {
+        let Some(ref segs) = sc.namespace else {
+            return Ok(None);
+        };
+        let ns_key = segs.join("/");
+        if super::super::stagel3::validator::verify_psr4_path(
+            &f.repo_rel_path,
+            &ns_key,
+        )
+        .is_err()
+        {
+            return Ok(None);
+        }
+        ns_strata.entry(ns_key).or_default().push(idx);
+        for &dc in &sc.defined_dcs {
+            if dc_owner.insert(dc, idx).is_some() {
+                // Fall back to single unsharded call so bridge reports exact duplicate-Dc message.
+                return Ok(None);
+            }
+        }
+    }
+
+    for strata in ns_strata.values_mut() {
+        strata.sort_by_key(|&i| {
+            let stage_rank = files.get(i).map_or(255u8, |f| match f.stage {
+                ImplStage::Stage0 => 0,
+                ImplStage::Stage1 => 1,
+                ImplStage::Stage2 => 2,
+                ImplStage::Impls => 3,
+            });
+            let is_sr = scanned.get(i).is_some_and(|s| s.is_stager);
+            (stage_rank, u8::from(is_sr), i)
+        });
+    }
+
+    let mut labels = Vec::with_capacity(files.len());
+    let mut deps = Vec::with_capacity(files.len());
+    for (idx, (f, sc)) in files.iter().zip(scanned.iter()).enumerate() {
+        // Reason for fallback: verified `sc.namespace.is_some()` above.
+        let ns_key = sc
+            .namespace
+            .as_ref()
+            .map_or_else(String::new, |s| s.join("/"));
+        labels.push(format!("{} ({ns_key})", f.repo_rel_path));
+        let cur_rank = match f.stage {
+            ImplStage::Stage0 => 0u8,
+            ImplStage::Stage1 => 1,
+            ImplStage::Stage2 => 2,
+            ImplStage::Impls => 3,
+        };
+        let mut d = Vec::new();
+        if let Some(strata) = ns_strata.get(&ns_key)
+            && let Some(pos) = strata.iter().position(|&s| s == idx)
+            && pos > 0
+            && let Some(&prev) = strata.get(pos.saturating_sub(1))
+        {
+            d.push(prev);
+        }
+        for u in &sc.uses {
+            let u_key = u.join("/");
+            let Some(cand) = ns_strata.get(&u_key) else {
+                // Unknown namespace import: let bridge report verbatim diagnostic.
+                return Ok(None);
+            };
+            let self_pos = if ns_key == u_key {
+                cand.iter().position(|&s| s == idx)
+            } else {
+                None
+            };
+            let has_sl3 = cand
+                .iter()
+                .any(|&ci| scanned.get(ci).is_some_and(|s| !s.is_stager));
+            for (pos, &dep_i) in cand.iter().enumerate() {
+                if let Some(sp) = self_pos
+                    && pos >= sp
+                {
+                    continue;
+                }
+                let dep_rank =
+                    files.get(dep_i).map_or(255u8, |df| match df.stage {
+                        ImplStage::Stage0 => 0,
+                        ImplStage::Stage1 => 1,
+                        ImplStage::Stage2 => 2,
+                        ImplStage::Impls => 3,
+                    });
+                if dep_rank > cur_rank {
+                    continue;
+                }
+                let dep_sr = scanned.get(dep_i).is_some_and(|s| s.is_stager);
+                if !sc.is_stager && has_sl3 && dep_sr {
+                    continue;
+                }
+                if dep_i != idx && !d.contains(&dep_i) {
+                    d.push(dep_i);
+                }
+            }
+        }
+        for &r_dc in &sc.referenced_dcs {
+            if let Some(&owner_i) = dc_owner.get(&r_dc)
+                && owner_i != idx
+                && !d.contains(&owner_i)
+            {
+                d.push(owner_i);
+            }
+        }
+        deps.push(d);
+    }
+
+    let order = topo_sort_dag(&labels, &deps)?;
+
+    // Always seed small Stage 1 carrier-type stdlib files (`assert`, `bytes`, `u128`, `i128`,
+    // `bigint`, `rat`, `dc_val`, `dcs`) onto each shard's dependency traversal stack so StageR
+    // carrier bridging is present in every shard (along with their own transitive dependencies).
+    let mut base_stage1_indices = Vec::new();
+    for (idx, f) in files.iter().enumerate() {
+        if f.stage == ImplStage::Stage1
+            && matches!(
+                f.psr4_rel_path.as_str(),
+                "std/assert.sl3"
+                    | "std/bytes.sl3"
+                    | "std/u128.sl3"
+                    | "std/i128.sl3"
+                    | "std/bigint.sl3"
+                    | "std/rat.sl3"
+                    | "std/dc_val.sl3"
+                    | "std/dcs.sl3"
+            )
+        {
+            base_stage1_indices.push(idx);
+        }
+    }
+
+    let compute_closure = |seed_files: &[usize]| -> HashSet<usize> {
+        let mut closure = HashSet::new();
+        let mut stack: Vec<usize> =
+            Vec::with_capacity(seed_files.len().saturating_add(base_stage1_indices.len()));
+        stack.extend_from_slice(&base_stage1_indices);
+        stack.extend_from_slice(seed_files);
+        while let Some(cur) = stack.pop() {
+            if closure.insert(cur) {
+                if let Some(ds) = deps.get(cur) {
+                    for &d in ds {
+                        if !closure.contains(&d) {
+                            stack.push(d);
+                        }
+                    }
+                }
+                if let Some(sc) = scanned.get(cur)
+                    && let Some(ref segs) = sc.namespace
+                    && let Some(strata) = ns_strata.get(&segs.join("/"))
+                {
+                    for &sib in strata {
+                        if !closure.contains(&sib) {
+                            stack.push(sib);
+                        }
+                    }
+                }
+            }
+        }
+        closure
+    };
+
+    struct PendingShard {
+        target_ns_keys: HashSet<String>,
+        target_files: Vec<usize>,
+        closure: HashSet<usize>,
+    }
+
+    let mut pending_shards: Vec<PendingShard> = Vec::new();
+    let mut visited_ns: HashSet<String> = HashSet::new();
+    for &ord_idx in &order {
+        let Some(sc) = scanned.get(ord_idx) else {
+            continue;
+        };
+        let Some(ref segs) = sc.namespace else {
+            continue;
+        };
+        let ns_key = segs.join("/");
+        if !visited_ns.insert(ns_key.clone()) {
+            continue;
+        }
+        let Some(strata) = ns_strata.get(&ns_key) else {
+            continue;
+        };
+        let closure = compute_closure(strata);
+        let mut target_ns_keys = HashSet::new();
+        target_ns_keys.insert(ns_key);
+        pending_shards.push(PendingShard {
+            target_ns_keys,
+            target_files: strata.clone(),
+            closure,
+        });
+    }
+
+    // Greedily merge shards whose non-Stage-1-stdlib dependency closures share > 96 KiB
+    // (or tiny shards whose combined non-stdlib size is <= 40 KiB) so deep chains like
+    // `std/formats/stager/*` never re-compile heavy shared foundation modules repeatedly,
+    // while independent subtrees (`stager3_to_stagel3.sl3`, Stage 1 parsers, `em3/*`, etc.)
+    // execute concurrently across CPU cores.
+    const NON_STDLIB_OVERLAP_MERGE_BYTES: usize = 98_304;
+    const SMALL_NON_STDLIB_UNION_BYTES: usize = 40_960;
+
+    let is_shared_stage1_stdlib = |fi: usize| -> bool {
+        files.get(fi).is_some_and(|fm| {
+            fm.stage == ImplStage::Stage1
+                && !fm.psr4_rel_path.starts_with("std/formats/")
+                && !fm.psr4_rel_path.ends_with("stager3_to_stagel3.sl3")
+        })
+    };
+    let non_stdlib_byte_size = |set: &HashSet<usize>| -> usize {
+        let mut total = 0usize;
+        for &fi in set {
+            if !is_shared_stage1_stdlib(fi)
+                && let Some(fm) = files.get(fi)
+            {
+                total = total.saturating_add(fm.source.len());
+            }
+        }
+        total
+    };
+
+    loop {
+        let mut best_pair: Option<(usize, usize, usize)> = None;
+        for i in 0..pending_shards.len() {
+            for j in i.saturating_add(1)..pending_shards.len() {
+                let (Some(sa), Some(sb)) =
+                    (pending_shards.get(i), pending_shards.get(j))
+                else {
+                    continue;
+                };
+                let mut non_stdlib_overlap = 0usize;
+                for &fi in &sa.closure {
+                    if !is_shared_stage1_stdlib(fi)
+                        && sb.closure.contains(&fi)
+                        && let Some(fm) = files.get(fi)
+                    {
+                        non_stdlib_overlap =
+                            non_stdlib_overlap.saturating_add(fm.source.len());
+                    }
+                }
+                let non_stdlib_union = non_stdlib_byte_size(&sa.closure)
+                    .saturating_add(non_stdlib_byte_size(&sb.closure))
+                    .saturating_sub(non_stdlib_overlap);
+                if non_stdlib_overlap > NON_STDLIB_OVERLAP_MERGE_BYTES
+                    || non_stdlib_union <= SMALL_NON_STDLIB_UNION_BYTES
+                {
+                    let should_take = match best_pair {
+                        None => true,
+                        Some((_, _, best_ov)) => non_stdlib_overlap > best_ov,
+                    };
+                    if should_take {
+                        best_pair = Some((i, j, non_stdlib_overlap));
+                    }
+                }
+            }
+        }
+        let Some((i, j, _)) = best_pair else {
+            break;
+        };
+        let sb = pending_shards.remove(j);
+        if let Some(sa) = pending_shards.get_mut(i) {
+            sa.target_ns_keys.extend(sb.target_ns_keys);
+            sa.target_files.extend(sb.target_files);
+            sa.closure.extend(sb.closure);
+        }
+    }
+
+    let mut shards = Vec::with_capacity(pending_shards.len());
+    for ps in pending_shards {
+        let target_files: HashSet<usize> =
+            ps.target_files.into_iter().collect();
+        let mut included_files: Vec<usize> = ps.closure.into_iter().collect();
+        included_files.sort_unstable();
+        shards.push(StagelFileShard {
+            included_files,
+            target_files,
+            target_ns_keys: ps.target_ns_keys,
+        });
+    }
+
+    Ok(Some(shards))
+}
+
+fn compile_artifacts_via_bridge(
+    files: &[DiscoveredStagelFile],
+) -> Result<CompiledArtifactsList> {
+    let cache_key = compute_stagel_files_cache_key(files)?;
+    if let Ok(guard) = stagel_workspace_memo().lock()
+        && let Some(cached) = guard.compiled_artifacts.get(&cache_key)
+    {
+        return Ok(std::sync::Arc::clone(cached));
+    }
+
+    let built: CompiledArtifactsList = if files.len() <= 4 {
+        let raw_files: Vec<(std::sync::Arc<[u8]>, std::sync::Arc<[u8]>)> =
+            files
+                .iter()
+                .map(|f| {
+                    (
+                        std::sync::Arc::from(f.repo_rel_path.as_bytes()),
+                        std::sync::Arc::from(f.source.as_bytes()),
+                    )
+                })
+                .collect();
+        let (ok, res, err_utf8) =
+            stager_host_bridge::compile_artifacts(&raw_files);
+        if !ok {
+            bail!("{}", String::from_utf8_lossy(&err_utf8));
+        }
+        res
+    } else {
+        let scanned = scan_stagel_files_parallel(files)?;
+        if let Some(shards) = build_stagel_file_shards(files, &scanned)? {
+            let shard_outputs = parallel_map_slice(
+                &shards,
+                |shard| -> Result<Vec<std::sync::Arc<[std::sync::Arc<[u8]>]>>> {
+                    let mut shard_raw =
+                        Vec::with_capacity(shard.included_files.len());
+                    for &fidx in &shard.included_files {
+                        let f = files
+                            .get(fidx)
+                            .context("Shard file index out of bounds")?;
+                        shard_raw.push((
+                            std::sync::Arc::from(f.repo_rel_path.as_bytes()),
+                            std::sync::Arc::from(f.source.as_bytes()),
+                        ));
+                    }
+                    let (ok, arts, err_utf8) =
+                        stager_host_bridge::compile_artifacts(&shard_raw);
+                    if !ok {
+                        bail!("{}", String::from_utf8_lossy(&err_utf8));
+                    }
+                    let mut kept = Vec::new();
+                    for art in arts.iter() {
+                        let ns_bytes = art
+                            .get(1)
+                            .context("Missing slot 1 (nsKey) in artifact")?
+                            .as_ref();
+                        let ns_str = std::str::from_utf8(ns_bytes)
+                            .context("Non-UTF-8 nsKey in compiled artifact")?;
+                        if shard.target_ns_keys.contains(ns_str) {
+                            kept.push(std::sync::Arc::clone(art));
+                        }
+                    }
+                    Ok(kept)
+                },
+            )?;
+            let mut combined = Vec::new();
+            let mut seen_subjects: HashMap<DcShorthand, String> = HashMap::new();
+            for shard_res in shard_outputs {
+                for art in shard_res? {
+                    let subj_shs = decode_dctf_to_shorthands(
+                        art.first().context("Missing slot 0")?.as_ref(),
+                    )?;
+                    let subj_sh =
+                        *subj_shs.first().context("Empty subject Dc slot")?;
+                    let label = String::from_utf8(
+                        art.get(4).context("Missing slot 4")?.to_vec(),
+                    )?;
+                    if let Some(prev_label) =
+                        seen_subjects.insert(subj_sh, label.clone())
+                    {
+                        bail!(
+                            "Duplicate StageL Dc identity '{subj_sh}' shared by {prev_label} and {label}"
+                        );
+                    }
+                    combined.push(art);
+                }
+            }
+            std::sync::Arc::from(combined)
+        } else {
+            let raw_files: Vec<(std::sync::Arc<[u8]>, std::sync::Arc<[u8]>)> =
+                files
+                    .iter()
+                    .map(|f| {
+                        (
+                            std::sync::Arc::from(f.repo_rel_path.as_bytes()),
+                            std::sync::Arc::from(f.source.as_bytes()),
+                        )
+                    })
+                    .collect();
+            let (ok, res, err_utf8) =
+                stager_host_bridge::compile_artifacts(&raw_files);
+            if !ok {
+                bail!("{}", String::from_utf8_lossy(&err_utf8));
+            }
+            res
+        }
+    };
+
+    if let Ok(mut guard) = stagel_workspace_memo().lock() {
+        if guard.compiled_artifacts.len() >= 2 {
+            guard.compiled_artifacts.clear();
+        }
+        guard
+            .compiled_artifacts
+            .insert(cache_key.clone(), std::sync::Arc::clone(&built));
+        if guard.unassigned.len() >= 8 {
+            guard.unassigned.clear();
+        }
+        guard
+            .unassigned
+            .insert((cache_key.clone(), false), Vec::new());
+        guard.unassigned.insert((cache_key, true), Vec::new());
+    }
+    Ok(built)
+}
+
+fn parse_validate_and_test_stagel_files(
+    files: &[DiscoveredStagelFile],
+) -> Result<()> {
+    if files.is_empty() {
+        return Ok(());
+    }
+
+    let cache_key = compute_stagel_files_cache_key(files)?;
+    if let Ok(guard) = stagel_workspace_memo().lock()
+        && guard.validated_ok.contains(&cache_key)
+    {
+        return Ok(());
+    }
+
+    let _ = validate_psr4_file_headers(files)?;
+    let scanned = scan_stagel_files_parallel(files)?;
+    let any_unassigned = scanned.iter().any(|sc| sc.has_unassigned_decl);
 
     let inputs: Vec<ModuleInput<'_>> = files
         .iter()
@@ -406,12 +865,26 @@ fn parse_validate_and_test_stagel_files(
             source_path: Some(f.repo_rel_path.as_str()),
         })
         .collect();
-    let report = run_stager_or_mixed_workspace_inline_tests(
-        &inputs,
-        false,
-        EvalConfig::default(),
-    )
-    .context("Inline contract test or validation failed in staged StageL/StageR library")?;
+
+    let report = if !any_unassigned && files.len() > 4 {
+        // Compile & validate all workspace modules + `: @dc` directives across parallel
+        // low-overlap macro-shards first (populating `StagelWorkspaceMemo` without oversubscribing
+        // CPU cores), then run parallel lowering and parallel VM tests across all cores.
+        let _ = compile_artifacts_via_bridge(files)?;
+        run_prevalidated_stager_or_mixed_workspace_inline_tests(
+            &inputs,
+            false,
+            EvalConfig::default(),
+        )
+        .context("Inline contract test or validation failed in staged StageL/StageR library")?
+    } else {
+        run_stager_or_mixed_workspace_inline_tests(
+            &inputs,
+            false,
+            EvalConfig::default(),
+        )
+        .context("Inline contract test or validation failed in staged StageL/StageR library")?
+    };
     report.ensure_all_passed()?;
     if let Ok(mut guard) = stagel_workspace_memo().lock() {
         if guard.validated_ok.len() >= 8 {
@@ -442,44 +915,116 @@ fn scan_unassigned_via_bridge(
         return Ok(cached.clone());
     }
 
-    let raw_files: Vec<(std::sync::Arc<[u8]>, std::sync::Arc<[u8]>)> = files
-        .iter()
-        .map(|f| {
-            (
-                std::sync::Arc::from(f.repo_rel_path.as_bytes()),
-                std::sync::Arc::from(f.source.as_bytes()),
-            )
-        })
-        .collect();
-    let (ok, unassigned, err_utf8) =
-        stager_host_bridge::scan_unassigned(&raw_files, only_structs);
-    if !ok {
-        bail!("{}", String::from_utf8_lossy(&err_utf8));
-    }
-    let mut out = Vec::with_capacity(unassigned.len());
-    for (fidx_u64, line_u64, class_dctf, label_utf8) in unassigned.iter() {
-        let file_idx =
-            usize::try_from(*fidx_u64).context("File index exceeds usize")?;
-        let one_based_line =
-            usize::try_from(*line_u64).context("Line number exceeds usize")?;
-        let class_shs = decode_dctf_to_shorthands(class_dctf)?;
-        let class_spec = class_value_spec_from_shorthands(class_shs)?;
-        let label = String::from_utf8(label_utf8.to_vec())?;
-        out.push(UnassignedDeclSite {
-            file_idx,
-            one_based_line,
-            class_spec,
-            label,
+    let mut out = if files.len() > 4
+        && let Ok(scanned) = scan_stagel_files_parallel(files)
+        && let Ok(Some(shards)) = build_stagel_file_shards(files, &scanned)
+    {
+        let shard_sites = parallel_map_slice(
+            &shards,
+            |shard| -> Result<Vec<UnassignedDeclSite>> {
+                let mut shard_raw =
+                    Vec::with_capacity(shard.included_files.len());
+                for &fidx in &shard.included_files {
+                    let f = files
+                        .get(fidx)
+                        .context("Shard file index out of bounds")?;
+                    shard_raw.push((
+                        std::sync::Arc::from(f.repo_rel_path.as_bytes()),
+                        std::sync::Arc::from(f.source.as_bytes()),
+                    ));
+                }
+                let (ok, unassigned, err_utf8) =
+                    stager_host_bridge::scan_unassigned(
+                        &shard_raw,
+                        only_structs,
+                    );
+                if !ok {
+                    bail!("{}", String::from_utf8_lossy(&err_utf8));
+                }
+                let mut local_out = Vec::new();
+                for (local_fidx_u64, line_u64, class_dctf, label_utf8) in
+                    unassigned.iter()
+                {
+                    let local_fidx = usize::try_from(*local_fidx_u64)
+                        .context("Local file index exceeds usize")?;
+                    let orig_fidx = *shard
+                        .included_files
+                        .get(local_fidx)
+                        .context("Shard local file index out of bounds")?;
+                    if !shard.target_files.contains(&orig_fidx) {
+                        continue;
+                    }
+                    let one_based_line = usize::try_from(*line_u64)
+                        .context("Line number exceeds usize")?;
+                    let class_shs = decode_dctf_to_shorthands(class_dctf)?;
+                    let class_spec = class_value_spec_from_shorthands(class_shs)?;
+                    let label = String::from_utf8(label_utf8.to_vec())?;
+                    local_out.push(UnassignedDeclSite {
+                        file_idx: orig_fidx,
+                        one_based_line,
+                        class_spec,
+                        label,
+                    });
+                }
+                Ok(local_out)
+            },
+        )?;
+        let mut merged = Vec::new();
+        for res in shard_sites {
+            merged.extend(res?);
+        }
+        merged.sort_by(|a, b| {
+            a.file_idx
+                .cmp(&b.file_idx)
+                .then_with(|| a.one_based_line.cmp(&b.one_based_line))
         });
-    }
+        merged
+    } else {
+        let raw_files: Vec<(std::sync::Arc<[u8]>, std::sync::Arc<[u8]>)> =
+            files
+                .iter()
+                .map(|f| {
+                    (
+                        std::sync::Arc::from(f.repo_rel_path.as_bytes()),
+                        std::sync::Arc::from(f.source.as_bytes()),
+                    )
+                })
+                .collect();
+        let (ok, unassigned, err_utf8) =
+            stager_host_bridge::scan_unassigned(&raw_files, only_structs);
+        if !ok {
+            bail!("{}", String::from_utf8_lossy(&err_utf8));
+        }
+        let mut single_out = Vec::with_capacity(unassigned.len());
+        for (fidx_u64, line_u64, class_dctf, label_utf8) in unassigned.iter() {
+            let file_idx = usize::try_from(*fidx_u64)
+                .context("File index exceeds usize")?;
+            let one_based_line = usize::try_from(*line_u64)
+                .context("Line number exceeds usize")?;
+            let class_shs = decode_dctf_to_shorthands(class_dctf)?;
+            let class_spec = class_value_spec_from_shorthands(class_shs)?;
+            let label = String::from_utf8(label_utf8.to_vec())?;
+            single_out.push(UnassignedDeclSite {
+                file_idx,
+                one_based_line,
+                class_spec,
+                label,
+            });
+        }
+        single_out
+    };
     if let Ok(mut guard) = stagel_workspace_memo().lock() {
         if guard.unassigned.len() >= 8 {
             guard.unassigned.clear();
         }
         guard
             .unassigned
-            .insert((cache_key, only_structs), out.clone());
+            .insert((cache_key.clone(), only_structs), out.clone());
+        if !only_structs && out.is_empty() {
+            guard.unassigned.insert((cache_key, true), Vec::new());
+        }
     }
+    let _ = &mut out;
     Ok(out)
 }
 
@@ -739,15 +1284,6 @@ pub fn format_all_stagel_files_in_repo(
         return Ok(0);
     }
 
-    let inputs: Vec<ModuleInput<'_>> = files
-        .iter()
-        .map(|f| ModuleInput {
-            source: f.source.as_str(),
-            source_path: Some(f.repo_rel_path.as_str()),
-        })
-        .collect();
-    validate_stager_or_mixed_workspace(&inputs, false)?;
-
     let formatted_results = parallel_map_slice(&files, |f| -> Result<String> {
         if f.psr4_rel_path.ends_with(".sr3") {
             format_sr3_source_strict(&f.source).with_context(|| {
@@ -764,23 +1300,37 @@ pub fn format_all_stagel_files_in_repo(
         formatted_sources.push(res?);
     }
 
-    // Re-parse, re-validate, and run inline tests across the formatted workspace
-    // AND verify second-pass formatting idempotency before writing to disk.
-    let fmt_inputs: Vec<ModuleInput<'_>> = files
+    let any_source_changed = files
         .iter()
         .zip(formatted_sources.iter())
-        .map(|(f, s)| ModuleInput {
-            source: s.as_str(),
-            source_path: Some(f.repo_rel_path.as_str()),
-        })
-        .collect();
-    let test_rep = run_stager_or_mixed_workspace_inline_tests(
-        &fmt_inputs,
-        false,
-        EvalConfig::default(),
-    )
-    .context("Running validation and inline tests on formatted workspace failed")?;
-    test_rep.ensure_all_passed()?;
+        .any(|(f, s)| f.source != *s);
+
+    if !any_source_changed {
+        parse_validate_and_test_stagel_files(&files).context(
+            "Running validation and inline tests on formatted workspace failed",
+        )?;
+    } else {
+        let inputs: Vec<ModuleInput<'_>> = files
+            .iter()
+            .map(|f| ModuleInput {
+                source: f.source.as_str(),
+                source_path: Some(f.repo_rel_path.as_str()),
+            })
+            .collect();
+        validate_stager_or_mixed_workspace(&inputs, false)?;
+
+        // Re-parse, re-validate, and run inline tests across the formatted workspace
+        // AND verify second-pass formatting idempotency before writing to disk.
+        let mut formatted_files = files.clone();
+        for (fm, s) in formatted_files.iter_mut().zip(formatted_sources.iter())
+        {
+            fm.source.clone_from(s);
+            fm.raw_bytes = s.as_bytes().to_vec();
+        }
+        parse_validate_and_test_stagel_files(&formatted_files).context(
+            "Running validation and inline tests on formatted workspace failed",
+        )?;
+    }
 
     let pairs: Vec<(&DiscoveredStagelFile, &String)> =
         files.iter().zip(formatted_sources.iter()).collect();
@@ -1150,36 +1700,7 @@ fn compile_stagel_files_into_desired_state_with_options(
     if run_inline_tests {
         let _workspace = parse_validate_and_test_stagel_files(files)?;
     }
-    let cache_key = compute_stagel_files_cache_key(files)?;
-    let cached_artifacts = stagel_workspace_memo()
-        .lock()
-        .ok()
-        .and_then(|g| g.compiled_artifacts.get(&cache_key).cloned());
-    let artifacts = if let Some(cached) = cached_artifacts {
-        cached
-    } else {
-        let raw_files: Vec<(std::sync::Arc<[u8]>, std::sync::Arc<[u8]>)> = files
-            .iter()
-            .map(|f| {
-                (
-                    std::sync::Arc::from(f.repo_rel_path.as_bytes()),
-                    std::sync::Arc::from(f.source.as_bytes()),
-                )
-            })
-            .collect();
-        let (ok, built, err_utf8) =
-            crate::stagel3::stager_host_bridge::compile_artifacts(&raw_files);
-        if !ok {
-            bail!("{}", String::from_utf8_lossy(&err_utf8));
-        }
-        if let Ok(mut guard) = stagel_workspace_memo().lock() {
-            if guard.compiled_artifacts.len() >= 2 {
-                guard.compiled_artifacts.clear();
-            }
-            guard.compiled_artifacts.insert(cache_key, built.clone());
-        }
-        built
-    };
+    let artifacts = compile_artifacts_via_bridge(files)?;
 
     for art in artifacts.iter() {
         ensure!(
@@ -1472,8 +1993,10 @@ pub fn validate_system_graph_wasm_and_stagel_boundaries(
     let sh_begin_wasm = sh(DC_BEGIN_WASM_PROGRAM);
     let sh_in_ctx = sh(DC_IN_CONTEXT_OF);
 
-    let mut stagel_roundtrip_items: Vec<(DcShorthand, u128, &[DcShorthand])> =
-        Vec::new();
+    let mut stagel_roundtrip_by_node: BTreeMap<
+        u128,
+        (Vec<DcShorthand>, &[DcShorthand]),
+    > = BTreeMap::new();
 
     for prop_dc in [
         DC_CANONICAL_DECOMPOSITION,
@@ -1539,20 +2062,29 @@ pub fn validate_system_graph_wasm_and_stagel_boundaries(
                 }
 
                 if is_stagel {
-                    stagel_roundtrip_items.push((
-                        subj,
-                        val_node_id,
-                        val_node.tokens.as_slice(),
-                    ));
+                    let entry_slot = stagel_roundtrip_by_node
+                        .entry(val_node_id)
+                        .or_insert_with(|| {
+                            (Vec::new(), val_node.tokens.as_slice())
+                        });
+                    if !entry_slot.0.contains(&subj) {
+                        entry_slot.0.push(subj);
+                    }
                 }
             }
         }
     }
 
+    let stagel_roundtrip_items: Vec<(u128, Vec<DcShorthand>, &[DcShorthand])> =
+        stagel_roundtrip_by_node
+            .into_iter()
+            .map(|(nid, (subjs, toks))| (nid, subjs, toks))
+            .collect();
+
     // 2. StageL/StageR Token-Dc lossless roundtrip check via transpiled stager_host_bridge.
     match parallel_map_slice(
         &stagel_roundtrip_items,
-        |&(subj, val_node_id, tokens)| -> Option<(DcShorthand, u128, anyhow::Error)> {
+        |(val_node_id, subjs, tokens)| -> Option<(Vec<DcShorthand>, u128, String)> {
             let expanded = index.expand_interned_string_nodes(tokens);
             let roundtrip_res: Result<()> = (|| {
                 let mut chars = Vec::with_capacity(expanded.len());
@@ -1603,20 +2135,25 @@ pub fn validate_system_graph_wasm_and_stagel_boundaries(
                     bail!("Empty StageL/StageR Token-Dc decomposition node");
                 }
             })();
-            roundtrip_res.err().map(|e| (subj, val_node_id, e))
+            roundtrip_res
+                .err()
+                .map(|e| (subjs.clone(), *val_node_id, format!("{e:#}")))
         },
     ) {
         Ok(outcomes) => {
-            for (subj, val_node_id, err) in outcomes.into_iter().flatten() {
-                report.add_error(
-                    source_path_label,
-                    None,
-                    Some("StageL Token-Dc"),
-                    format!(
-                        "StageL/StageR Token-Dc decomposition l{val_node_id} on {subj} failed lossless .sl3/.sr3 roundtrip: {err:#}"
-                    ),
-                    Some("Re-run validate-data-tables --write to regenerate valid StageL/StageR Token Dcs"),
-                );
+            for (subjs, val_node_id, err_msg) in outcomes.into_iter().flatten()
+            {
+                for subj in subjs {
+                    report.add_error(
+                        source_path_label,
+                        None,
+                        Some("StageL Token-Dc"),
+                        format!(
+                            "StageL/StageR Token-Dc decomposition l{val_node_id} on {subj} failed lossless .sl3/.sr3 roundtrip: {err_msg}"
+                        ),
+                        Some("Re-run validate-data-tables --write to regenerate valid StageL/StageR Token Dcs"),
+                    );
+                }
             }
         }
         Err(err) => {
@@ -1638,7 +2175,8 @@ pub fn validate_system_graph_wasm_and_stagel_boundaries(
         .copied()
         .collect();
     suite_keys.sort_unstable();
-    let mut suite_items: Vec<(DcShorthand, u128, &[DcShorthand])> = Vec::new();
+    let mut suite_by_node: BTreeMap<u128, (Vec<DcShorthand>, &[DcShorthand])> =
+        BTreeMap::new();
     for (subj, _) in suite_keys {
         for entry in index.get_multi_properties(subj, suite_prop_sh) {
             let DcShorthand::Long(val_node_id) = entry.value else {
@@ -1647,12 +2185,22 @@ pub fn validate_system_graph_wasm_and_stagel_boundaries(
             let Some(val_node) = index.get_active_node(val_node_id) else {
                 continue;
             };
-            suite_items.push((subj, val_node_id, val_node.tokens.as_slice()));
+            let slot = suite_by_node
+                .entry(val_node_id)
+                .or_insert_with(|| (Vec::new(), val_node.tokens.as_slice()));
+            if !slot.0.contains(&subj) {
+                slot.0.push(subj);
+            }
         }
     }
+    let suite_items: Vec<(u128, Vec<DcShorthand>, &[DcShorthand])> =
+        suite_by_node
+            .into_iter()
+            .map(|(nid, (subjs, toks))| (nid, subjs, toks))
+            .collect();
     match parallel_map_slice(
         &suite_items,
-        |&(subj, val_node_id, tokens)| -> Option<(DcShorthand, u128, anyhow::Error)> {
+        |(val_node_id, subjs, tokens)| -> Option<(Vec<DcShorthand>, u128, String)> {
             let expanded = index.expand_interned_string_nodes(tokens);
             let suite_res: Result<()> = (|| {
                 let mut dctf =
@@ -1668,20 +2216,25 @@ pub fn validate_system_graph_wasm_and_stagel_boundaries(
                 ensure!(ok, "{}", String::from_utf8_lossy(&reenc));
                 Ok(())
             })();
-            suite_res.err().map(|e| (subj, val_node_id, e))
+            suite_res
+                .err()
+                .map(|e| (subjs.clone(), *val_node_id, format!("{e:#}")))
         },
     ) {
         Ok(outcomes) => {
-            for (subj, val_node_id, err) in outcomes.into_iter().flatten() {
-                report.add_error(
-                    source_path_label,
-                    None,
-                    Some("StageL Test Suite"),
-                    format!(
-                        "Routine test suite l{val_node_id} on {subj} failed Token-Dc decode: {err:#}"
-                    ),
-                    Some("Re-run validate-data-tables --write to regenerate valid Dc 1942 routine test suites"),
-                );
+            for (subjs, val_node_id, err_msg) in outcomes.into_iter().flatten()
+            {
+                for subj in subjs {
+                    report.add_error(
+                        source_path_label,
+                        None,
+                        Some("StageL Test Suite"),
+                        format!(
+                            "Routine test suite l{val_node_id} on {subj} failed Token-Dc decode: {err_msg}"
+                        ),
+                        Some("Re-run validate-data-tables --write to regenerate valid Dc 1942 routine test suites"),
+                    );
+                }
             }
         }
         Err(err) => {
@@ -2981,5 +3534,118 @@ pub v/result/u64/runCheck
 
     fn priv_dc_str(s: &str) -> &str {
         s
+    }
+
+    #[crate::ctb_test]
+    fn test_parallel_sharded_compile_artifacts_matches_unsharded() -> Result<()> {
+        let mk_file = |stage: ImplStage, rel: &str, src: &str| DiscoveredStagelFile {
+            stage,
+            disk_path: PathBuf::from(format!(
+                "src/formats/dcdata/data-src/{}/{rel}",
+                stage.dir_name()
+            )),
+            repo_rel_path: format!(
+                "src/formats/dcdata/data-src/{}/{rel}",
+                stage.dir_name()
+            ),
+            psr4_rel_path: rel.to_string(),
+            raw_bytes: src.as_bytes().to_vec(),
+            source: src.to_string(),
+        };
+        // Pad comments > 40 KiB on two independent subtrees so the non-stdlib overlap
+        // merger keeps multiple parallel shards instead of merging tiny test files.
+        let big_comment = format!(": {}\n", "x".repeat(45_000));
+        let files = vec![
+            mk_file(
+                ImplStage::Stage1,
+                "demo/base.sl3",
+                "ns demo/base.\n: @dc l8590900001\npub struct pair: u32 u32.\n: @dc l8590900002\npub v/u32/inc u32/x\n    add /x u32:1.\n",
+            ),
+            mk_file(
+                ImplStage::Stage2,
+                "demo/base.sr3",
+                &format!(
+                    "{big_comment}ns demo/base.\nuse demo/base: inc }}.\n: @dc l8590900003\npub v/u32/inc2 u32/x\n    inc inc /x.\n"
+                ),
+            ),
+            mk_file(
+                ImplStage::Impls,
+                "demo/brancha.sr3",
+                &format!(
+                    "{big_comment}ns demo/brancha.\nuse demo/base: inc2 }}.\n: @dc l8590900004\npub v/u32/runA u32/v\n    inc2 /v.\n"
+                ),
+            ),
+            mk_file(
+                ImplStage::Impls,
+                "demo/branchb.sr3",
+                &format!(
+                    "{big_comment}ns demo/branchb.\nuse demo/base: inc }}.\n: @dc l8590900005\npub v/u32/runB u32/v\n    inc /v.\n"
+                ),
+            ),
+            mk_file(
+                ImplStage::Impls,
+                "demo/indepc.sr3",
+                &format!(
+                    "{big_comment}ns demo/indepc.\n: @dc l8590900006\npub v/u64/doubleC u64/n\n    wrapAdd /n /n.\n"
+                ),
+            ),
+            mk_file(
+                ImplStage::Impls,
+                "demo/indepd.sr3",
+                &format!(
+                    "{big_comment}ns demo/indepd.\nuse demo/indepc: doubleC }}.\n: @dc l8590900007\npub v/u64/quadD u64/n\n    doubleC doubleC /n.\n"
+                ),
+            ),
+        ];
+
+        let scanned = scan_stagel_files_parallel(&files)?;
+        let built_shards = build_stagel_file_shards(&files, &scanned)?
+            .context("Expected parallel shards for multi-branch workspace")?;
+        assert!(
+            built_shards.len() >= 2,
+            "Expected >= 2 parallel shards, got {}",
+            built_shards.len()
+        );
+
+        if let Ok(mut guard) = stagel_workspace_memo().lock() {
+            guard.compiled_artifacts.clear();
+        }
+        let sharded = compile_artifacts_via_bridge(&files)?;
+
+        let raw_files: Vec<(std::sync::Arc<[u8]>, std::sync::Arc<[u8]>)> =
+            files
+                .iter()
+                .map(|f| {
+                    (
+                        std::sync::Arc::from(f.repo_rel_path.as_bytes()),
+                        std::sync::Arc::from(f.source.as_bytes()),
+                    )
+                })
+                .collect();
+        let (ok, unsharded, err_utf8) =
+            stager_host_bridge::compile_artifacts(&raw_files);
+        ensure!(ok, "{}", String::from_utf8_lossy(&err_utf8));
+
+        assert_eq!(sharded.len(), unsharded.len());
+
+        let mut sharded_by_subj: BTreeMap<Vec<u8>, Vec<Vec<u8>>> =
+            BTreeMap::new();
+        for art in sharded.iter() {
+            let slots: Vec<Vec<u8>> =
+                art.iter().map(|s| s.as_ref().to_vec()).collect();
+            sharded_by_subj.insert(slots[0].clone(), slots);
+        }
+        let mut unsharded_by_subj: BTreeMap<Vec<u8>, Vec<Vec<u8>>> =
+            BTreeMap::new();
+        for art in unsharded.iter() {
+            let slots: Vec<Vec<u8>> =
+                art.iter().map(|s| s.as_ref().to_vec()).collect();
+            unsharded_by_subj.insert(slots[0].clone(), slots);
+        }
+        assert_eq!(
+            sharded_by_subj, unsharded_by_subj,
+            "Parallel sharded compile_artifacts must produce byte-for-byte identical 11-slot artifacts for every declaration"
+        );
+        Ok(())
     }
 }

@@ -1606,9 +1606,12 @@ pub(crate) fn write_if_changed(path: &Path, content: &str) -> Result<bool> {
     Ok(true)
 }
 
-pub use ctb_build_support::dc_codegen::{generate_dc_code, generate_dc_file};
+pub use ctb_build_support::dc_codegen::{
+    generate_dc_code, generate_dc_file, generate_dc_file_from_index,
+};
 pub use ctb_build_support::format_id_codegen::{
     generate_format_id_code, generate_format_id_file,
+    generate_format_id_file_from_index,
 };
 
 #[cfg(test)]

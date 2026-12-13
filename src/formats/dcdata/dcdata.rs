@@ -20,6 +20,10 @@ with this program.  If not, see <https://www.gnu.org/licenses/>.
 //! Comprehensive table validators and facet splitters for Document Characters (Dcs),
 //! Formats, and Global Graph Layout datasets.
 
+#[cfg(all(test, not(target_family = "wasm"), not(miri)))]
+#[global_allocator]
+static TEST_GLOBAL: mimalloc::MiMalloc = mimalloc::MiMalloc;
+
 #[cfg(test)]
 pub(crate) use ctb_build_support::{dc_codegen, find_repository_root_from};
 pub(crate) use ctb_build_support::{fs2, sha2};

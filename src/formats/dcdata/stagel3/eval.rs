@@ -194,7 +194,7 @@ pub struct TestCaseReport {
 }
 
 /// Aggregated report across all inline `test` cases executed.
-#[derive(Debug, Clone, Default)]
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct TestSuiteReport {
     /// Individual test case outcomes.
     pub cases: Vec<TestCaseReport>,
@@ -875,6 +875,41 @@ pub v/tup: i32 b }/getBufAndFreeze
 "#;
         let report = run_sr3_module_inline_tests(src)?;
         assert_eq!(report.ensure_all_passed()?, 1);
+        Ok(())
+    }
+
+    #[crate::ctb_test]
+    fn test_run_all_tests_parallel_matches_sequential_order_and_constants() -> Result<()> {
+        let mod_a = r#"ns eval/parbase.
+pub struct pair: u32 u32.
+pub l/u32/seedOffsets l/u32: u32:10 u32:20 u32:30 }.
+pub pair/defaultPair structNew pair: u32:7 u32:9 }.
+"#;
+        let mut cases = String::new();
+        for k in 0..24u32 {
+            let expected = k.saturating_add(7).saturating_add(10);
+            cases.push_str(&format!("        in u32:{k}\n        out u32:{expected}\n"));
+        }
+        let mod_b = format!(
+            "ns eval/paruse.\nuse eval/parbase: pair seedOffsets defaultPair }}.\npub v/u32/compute u32/x\n    test parallel cases\n{cases}    const u32/p0 field /defaultPair u32:0.\n    const u32/s0 get /seedOffsets u64:0.\n    add add /x /p0 }} /s0.\n"
+        );
+        let ws = parse_and_validate_workspace(&[
+            ModuleInput {
+                source_path: Some("eval/parbase.sl3"),
+                source: mod_a,
+            },
+            ModuleInput {
+                source_path: Some("eval/paruse.sl3"),
+                source: &mod_b,
+            },
+        ])?;
+        let seq_vm =
+            StageLWorkspaceVm::from_validated_workspace(&ws, EvalConfig::default())?;
+        let seq_rep = seq_vm.run_all_tests(&ws)?;
+        let par_rep =
+            StageLWorkspaceVm::run_all_tests_parallel(&ws, EvalConfig::default())?;
+        assert_eq!(par_rep.ensure_all_passed()?, 24);
+        assert_eq!(par_rep, seq_rep);
         Ok(())
     }
 }

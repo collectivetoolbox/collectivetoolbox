@@ -3142,6 +3142,7 @@ dependencies = [
  "ctb-utilities",
  "include_dir",
  "malachite",
+ "mimalloc",
  "regex",
  "serde",
  "serde_json",

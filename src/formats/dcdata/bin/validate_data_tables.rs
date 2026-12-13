@@ -31,6 +31,10 @@ use ctb_formats_dcdata::{
 use std::path::PathBuf;
 use std::process::ExitCode;
 
+#[cfg(all(not(target_family = "wasm"), not(miri)))]
+#[global_allocator]
+static GLOBAL: mimalloc::MiMalloc = mimalloc::MiMalloc;
+
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().collect();
     let mut write_mode = false;
@@ -271,37 +275,68 @@ fn main() -> ExitCode {
             }
         }
 
-        match ctb_build_support::dc_codegen::generate_stagel_dc_file_with_pending_csv(
-            &repo_root,
-        ) {
-            Ok(updated) => {
+        let pre_index = match ctb_build_support::graph_index::BuildGraphIndex::from_repo_root(&repo_root) {
+            Ok(idx) => idx,
+            Err(e) => {
+                eprintln!(
+                    "Error loading system graph index before @dc ID assignment: {e}"
+                );
+                return ExitCode::FAILURE;
+            }
+        };
+        let (dc_pre_res, fmt_pre_res) = std::thread::scope(|scope| {
+            let h_dc = scope.spawn(|| {
+                ctb_build_support::dc_codegen::generate_stagel_dc_file_with_pending_csv_from_index(
+                    &repo_root,
+                    &pre_index,
+                )
+            });
+            let h_fmt = scope.spawn(|| {
+                ctb_build_support::dc_codegen::generate_stagel_format_file_with_pending_csv_from_index(
+                    &repo_root,
+                    &pre_index,
+                )
+            });
+            (h_dc.join(), h_fmt.join())
+        });
+        match dc_pre_res {
+            Ok(Ok(updated)) => {
                 if updated {
                     println!(
                         "Refreshed stage_1_impls/std/dc.generated.sl3 before @dc ID assignment."
                     );
                 }
             }
-            Err(e) => {
+            Ok(Err(e)) => {
                 eprintln!(
                     "Error refreshing stage_1_impls/std/dc.generated.sl3: {e}"
                 );
                 return ExitCode::FAILURE;
             }
+            Err(_) => {
+                eprintln!(
+                    "Error: pre-assignment dc.generated.sl3 worker thread panicked"
+                );
+                return ExitCode::FAILURE;
+            }
         }
-
-        match ctb_build_support::dc_codegen::generate_stagel_format_file_with_pending_csv(
-            &repo_root,
-        ) {
-            Ok(updated) => {
+        match fmt_pre_res {
+            Ok(Ok(updated)) => {
                 if updated {
                     println!(
                         "Refreshed stage_1_impls/std/format.generated.sl3 before @dc ID assignment."
                     );
                 }
             }
-            Err(e) => {
+            Ok(Err(e)) => {
                 eprintln!(
                     "Error refreshing stage_1_impls/std/format.generated.sl3: {e}"
+                );
+                return ExitCode::FAILURE;
+            }
+            Err(_) => {
+                eprintln!(
+                    "Error: pre-assignment format.generated.sl3 worker thread panicked"
                 );
                 return ExitCode::FAILURE;
             }
@@ -374,8 +409,89 @@ fn main() -> ExitCode {
         }
     }
 
-    match generate_merged_csvs(&repo_root) {
-        Ok(stats) => {
+    let codegen_index = match ctb_build_support::graph_index::BuildGraphIndex::from_repo_root(&repo_root) {
+        Ok(idx) => idx,
+        Err(e) => {
+            eprintln!("Error loading system graph index for code generation: {e}");
+            return ExitCode::FAILURE;
+        }
+    };
+
+    let (
+        merged_res,
+        fmt_id_res,
+        dc_res,
+        stagel_dc_res,
+        stagel_fmt_res,
+        role_res,
+        ext_res,
+        enc_res,
+        fmt_sup_res,
+    ) = std::thread::scope(|scope| {
+        let h_merged = scope.spawn(|| generate_merged_csvs(&repo_root));
+        let h_fmt_id = scope.spawn(|| {
+            ctb_formats_dcdata::updater::generate_format_id_file_from_index(
+                &repo_root,
+                &codegen_index,
+            )
+        });
+        let h_dc = scope.spawn(|| {
+            ctb_build_support::dc_codegen::generate_dc_file_from_index(
+                &repo_root,
+                &codegen_index,
+            )
+        });
+        let h_stagel_dc = scope.spawn(|| {
+            ctb_build_support::dc_codegen::generate_stagel_dc_file_from_index(
+                &repo_root,
+                &codegen_index,
+            )
+        });
+        let h_stagel_fmt = scope.spawn(|| {
+            ctb_build_support::dc_codegen::generate_stagel_format_file_from_index(
+                &repo_root,
+                &codegen_index,
+            )
+        });
+        let h_role = scope.spawn(|| {
+            ctb_build_support::dc_codegen::generate_role_file_from_index(
+                &repo_root,
+                &codegen_index,
+            )
+        });
+        let h_ext = scope.spawn(|| {
+            ctb_build_support::extension_codegen::generate_extension_data_file_from_index(
+                &repo_root,
+                &codegen_index,
+            )
+        });
+        let h_enc = scope.spawn(|| {
+            ctb_build_support::encoding_codegen::generate_encoding_file_from_index(
+                &repo_root,
+                &codegen_index,
+            )
+        });
+        let h_fmt_sup = scope.spawn(|| {
+            ctb_build_support::format_support_codegen::generate_format_support_file_from_index(
+                &repo_root,
+                &codegen_index,
+            )
+        });
+        (
+            h_merged.join(),
+            h_fmt_id.join(),
+            h_dc.join(),
+            h_stagel_dc.join(),
+            h_stagel_fmt.join(),
+            h_role.join(),
+            h_ext.join(),
+            h_enc.join(),
+            h_fmt_sup.join(),
+        )
+    });
+
+    match merged_res {
+        Ok(Ok(stats)) => {
             println!(
                 "Successfully generated DcList.generated.csv ({} records), formats.generated.csv ({} records), unicode.generated.csv ({} records), and all.generated.csv ({} records).",
                 stats.dc_records_merged,
@@ -384,128 +500,72 @@ fn main() -> ExitCode {
                 stats.total_records_merged
             );
         }
-        Err(e) => {
+        Ok(Err(e)) => {
             eprintln!("Error generating merged CSV tables: {e}");
             return ExitCode::FAILURE;
         }
-    }
-
-    match ctb_formats_dcdata::updater::generate_format_id_file(&repo_root) {
-        Ok(updated) => {
-            if updated {
-                println!(
-                    "Successfully updated format_id.generated.rs from system graph."
-                );
-            }
-        }
-        Err(e) => {
-            eprintln!("Error generating format_id.generated.rs: {e}");
+        Err(_) => {
+            eprintln!("Error: merged CSV generation worker thread panicked");
             return ExitCode::FAILURE;
         }
     }
 
-    match ctb_build_support::dc_codegen::generate_dc_file(&repo_root) {
-        Ok(updated) => {
-            if updated {
-                println!(
-                    "Successfully updated dcdata/dc.generated.rs from system graph."
-                );
+    for (label, res, msg) in [
+        (
+            "format_id.generated.rs",
+            fmt_id_res,
+            "Successfully updated format_id.generated.rs from system graph.",
+        ),
+        (
+            "dcdata/dc.generated.rs",
+            dc_res,
+            "Successfully updated dcdata/dc.generated.rs from system graph.",
+        ),
+        (
+            "stage_1_impls/std/dc.generated.sl3",
+            stagel_dc_res,
+            "Successfully updated stage_1_impls/std/dc.generated.sl3 from system graph.",
+        ),
+        (
+            "stage_1_impls/std/format.generated.sl3",
+            stagel_fmt_res,
+            "Successfully updated stage_1_impls/std/format.generated.sl3 from system graph.",
+        ),
+        (
+            "dcdata/syntax/role.generated.rs",
+            role_res,
+            "Successfully updated dcdata/syntax/role.generated.rs from system graph.",
+        ),
+        (
+            "extension_data.generated.rs",
+            ext_res,
+            "Successfully updated extension_data.generated.rs from system graph.",
+        ),
+        (
+            "encoding.generated.rs",
+            enc_res,
+            "Successfully updated encoding.generated.rs from system graph.",
+        ),
+        (
+            "format_support.generated.rs",
+            fmt_sup_res,
+            "Successfully updated format_support.generated.rs from system graph.",
+        ),
+    ] {
+        match res {
+            Ok(Ok(updated)) => {
+                if updated {
+                    println!("{msg}");
+                }
             }
-        }
-        Err(e) => {
-            eprintln!("Error generating dcdata/dc.generated.rs: {e}");
-            return ExitCode::FAILURE;
-        }
-    }
-
-    match ctb_build_support::dc_codegen::generate_stagel_dc_file(&repo_root) {
-        Ok(updated) => {
-            if updated {
-                println!(
-                    "Successfully updated stage_1_impls/std/dc.generated.sl3 from system graph."
-                );
+            Ok(Err(e)) => {
+                eprintln!("Error generating {label}: {e}");
+                return ExitCode::FAILURE;
             }
-        }
-        Err(e) => {
-            eprintln!(
-                "Error generating stage_1_impls/std/dc.generated.sl3: {e}"
-            );
-            return ExitCode::FAILURE;
-        }
-    }
-
-    match ctb_build_support::dc_codegen::generate_stagel_format_file(&repo_root)
-    {
-        Ok(updated) => {
-            if updated {
-                println!(
-                    "Successfully updated stage_1_impls/std/format.generated.sl3 from system graph."
-                );
+            Err(_) => {
+                eprintln!("Error: codegen worker thread for {label} panicked");
+                return ExitCode::FAILURE;
             }
-        }
-        Err(e) => {
-            eprintln!(
-                "Error generating stage_1_impls/std/format.generated.sl3: {e}"
-            );
-            return ExitCode::FAILURE;
-        }
-    }
-
-    match ctb_build_support::dc_codegen::generate_role_file(&repo_root) {
-        Ok(updated) => {
-            if updated {
-                println!(
-                    "Successfully updated dcdata/syntax/role.generated.rs from system graph."
-                );
-            }
-        }
-        Err(e) => {
-            eprintln!("Error generating dcdata/syntax/role.generated.rs: {e}");
-            return ExitCode::FAILURE;
-        }
-    }
-
-    match ctb_build_support::extension_codegen::generate_extension_data_file(
-        &repo_root,
-    ) {
-        Ok(updated) => {
-            if updated {
-                println!(
-                    "Successfully updated extension_data.generated.rs from system graph."
-                );
-            }
-        }
-        Err(e) => {
-            eprintln!("Error generating extension_data.generated.rs: {e}");
-            return ExitCode::FAILURE;
-        }
-    }
-
-    match ctb_build_support::encoding_codegen::generate_encoding_file(
-        &repo_root,
-    ) {
-        Ok(updated) => {
-            if updated {
-                println!(
-                    "Successfully updated encoding.generated.rs from system graph."
-                );
-            }
-        }
-        Err(e) => {
-            eprintln!("Error generating encoding.generated.rs: {e}");
-            return ExitCode::FAILURE;
-        }
-    }
-
-    match ctb_build_support::format_support_codegen::generate_format_support_file(&repo_root) {
-        Ok(updated) => {
-            if updated {
-                println!("Successfully updated format_support.generated.rs from system graph.");
-            }
-        }
-        Err(e) => {
-            eprintln!("Error generating format_support.generated.rs: {e}");
-            return ExitCode::FAILURE;
         }
     }
 
