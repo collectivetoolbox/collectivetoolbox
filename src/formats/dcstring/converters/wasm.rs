@@ -2861,6 +2861,46 @@ pub enum DcWasmExecutionBackend {
     ForceTinyWasm,
 }
 
+static FORCE_TINYWASM_BACKEND_DEPTH: std::sync::atomic::AtomicUsize =
+    std::sync::atomic::AtomicUsize::new(0);
+
+struct ForceTinyWasmBackendGuard;
+
+impl Drop for ForceTinyWasmBackendGuard {
+    fn drop(&mut self) {
+        FORCE_TINYWASM_BACKEND_DEPTH
+            .fetch_sub(1, std::sync::atomic::Ordering::SeqCst);
+    }
+}
+
+/// Resolves `requested` against any active [`with_force_tinywasm_backend_for_test`]
+/// process-wide override.
+#[inline]
+#[must_use]
+pub fn effective_wasm_execution_backend(
+    requested: DcWasmExecutionBackend,
+) -> DcWasmExecutionBackend {
+    if FORCE_TINYWASM_BACKEND_DEPTH.load(std::sync::atomic::Ordering::SeqCst)
+        != 0
+    {
+        DcWasmExecutionBackend::ForceTinyWasm
+    } else {
+        requested
+    }
+}
+
+/// Runs `run` with process-wide enforcement (across all threads and nested
+/// compiler, bundler, capability, runtime, and renderer sessions) that native
+/// WASM substitutes are bypassed in favor of `tinywasm` bytecode execution.
+pub fn with_force_tinywasm_backend_for_test<R>(
+    run: impl FnOnce() -> R,
+) -> R {
+    FORCE_TINYWASM_BACKEND_DEPTH
+        .fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+    let _guard = ForceTinyWasmBackendGuard;
+    run()
+}
+
 #[derive(Debug, Clone, Copy)]
 struct CtbGlobalAddrs {
     quota_rem: u32,
@@ -4815,6 +4855,7 @@ impl DcWasmSession {
 
         let raw_wasm_bytes = wasm_bytes.to_vec();
         let instrumented_bytes = std::sync::OnceLock::new();
+        let backend = effective_wasm_execution_backend(backend);
 
         let matched_desc = match backend {
             DcWasmExecutionBackend::Auto => {
@@ -6596,6 +6637,12 @@ fn lookup_cached_graph_target_substitute(
 ) -> Result<Option<WasmSubstituteDescriptor>> {
     use ctb_formats_dcdata::seed_graph::SystemWasmSubstituteTargetKind;
 
+    if effective_wasm_execution_backend(DcWasmExecutionBackend::Auto)
+        == DcWasmExecutionBackend::ForceTinyWasm
+    {
+        return Ok(None);
+    }
+
     static TARGET_SUB_CACHE: std::sync::OnceLock<
         std::sync::Mutex<
             std::collections::HashMap<
@@ -6764,6 +6811,24 @@ pub fn run_active_converter_step_on_dc_slice_with_quota(
     resolver: &dyn SyntaxRuleResolver,
     shared_quota: Option<SharedWasmTaskQuota>,
 ) -> Result<DcMstring> {
+    run_active_converter_step_on_dc_slice_inner(
+        step,
+        input_tokens,
+        sg,
+        resolver,
+        shared_quota,
+        false,
+    )
+}
+
+fn run_active_converter_step_on_dc_slice_inner(
+    step: &ctb_formats_dcdata::seed_graph::ActiveConverterStep,
+    input_tokens: &[DcChar],
+    sg: &ctb_formats_dcdata::seed_graph::SeedGraphIndex,
+    resolver: &dyn SyntaxRuleResolver,
+    shared_quota: Option<SharedWasmTaskQuota>,
+    prebundled_stager_input: bool,
+) -> Result<DcMstring> {
     use ctb_formats_dcdata::seed_graph::ActiveConverterBody;
     use ctb_storage_minimal::shorthand::DcShorthand;
 
@@ -6845,22 +6910,24 @@ pub fn run_active_converter_step_on_dc_slice_with_quota(
         && first_structural_tok
             .is_some_and(|c| c.fills_role_with(DcRole::BeginModule, resolver))
     {
-        Some(
-            ctb_formats_dcdata::stagel3::seed_linker::bundle_dc_module_for_wasm_converter(
-                input_tokens, sg, resolver,
-            )?,
-        )
-    } else if step.src == stager_src_sh
+        Some(bundle_stage1_for_wasm_in_graph(
+            input_tokens,
+            sg,
+            resolver,
+        )?)
+    } else if !prebundled_stager_input
+        && step.src == stager_src_sh
         && first_structural_tok.is_some_and(|c| {
             c.fills_role_with(DcRole::BeginStagerModule, resolver)
                 || c.fills_role_with(DcRole::BeginModule, resolver)
         })
     {
-        Some(
-            ctb_formats_dcdata::stagel3::seed_linker::bundle_dc_module_dependencies(
-                input_tokens, sg,
-            )?,
-        )
+        Some(bundle_module_deps_in_graph(
+            input_tokens,
+            None,
+            sg,
+            resolver,
+        )?)
     } else {
         None
     };
@@ -6940,14 +7007,9 @@ pub fn run_active_converter_step_on_dc_slice_with_quota(
             > = std::sync::OnceLock::new();
 
             let converter_dc = DcChar::from_u128(step.subject.to_global_id()?);
-            let entry_module_tokens =
-                ctb_formats_dcdata::stagel3::seed_linker::build_entry_module_for_graph_routine_dc(
-                    converter_dc,
-                    sg,
-                )?;
             let bundled_converter_entry =
-                ctb_formats_dcdata::stagel3::seed_linker::bundle_dc_module_for_wasm_converter(
-                    &entry_module_tokens,
+                cached_bundle_stagel_converter_entry_for_wasm(
+                    converter_dc,
                     sg,
                     resolver,
                 )?;
@@ -7133,22 +7195,774 @@ pub fn run_graph_converter_chain_on_dc_slice_with_quota(
     resolver: &dyn SyntaxRuleResolver,
     shared_quota: Option<SharedWasmTaskQuota>,
 ) -> Result<DcMstring> {
+    run_graph_converter_chain_inner(
+        chain,
+        input_tokens,
+        sg,
+        resolver,
+        shared_quota,
+        false,
+    )
+}
+
+fn run_graph_converter_chain_on_prebundled_dc_slice_with_quota(
+    chain: &[ctb_formats_dcdata::seed_graph::ActiveConverterStep],
+    input_tokens: &[DcChar],
+    sg: &ctb_formats_dcdata::seed_graph::SeedGraphIndex,
+    resolver: &dyn SyntaxRuleResolver,
+    shared_quota: Option<SharedWasmTaskQuota>,
+) -> Result<DcMstring> {
+    run_graph_converter_chain_inner(
+        chain,
+        input_tokens,
+        sg,
+        resolver,
+        shared_quota,
+        true,
+    )
+}
+
+fn run_graph_converter_chain_inner(
+    chain: &[ctb_formats_dcdata::seed_graph::ActiveConverterStep],
+    input_tokens: &[DcChar],
+    sg: &ctb_formats_dcdata::seed_graph::SeedGraphIndex,
+    resolver: &dyn SyntaxRuleResolver,
+    shared_quota: Option<SharedWasmTaskQuota>,
+    first_step_prebundled: bool,
+) -> Result<DcMstring> {
     ensure!(!chain.is_empty(), "Converter chain must not be empty");
     let mut current_tokens: Vec<DcChar> = input_tokens.to_vec();
     let mut last_doc = DcMstring::new();
     for (idx, step) in chain.iter().enumerate() {
-        last_doc = run_active_converter_step_on_dc_slice_with_quota(
+        last_doc = run_active_converter_step_on_dc_slice_inner(
             step,
             &current_tokens,
             sg,
             resolver,
             shared_quota.clone(),
+            idx == 0 && first_step_prebundled,
         )?;
         if idx.saturating_add(1) < chain.len() {
             current_tokens = last_doc.to_dc_string()?.chars().collect();
         }
     }
     Ok(last_doc)
+}
+
+const FORMAT_STAGE_R3_TO_STAGE_L3_GID: u128 = 2_229_905;
+const FORMAT_BUNDLE_STAGE1_FOR_WASM_GID: u128 = 2_229_907;
+const FORMAT_BUNDLE_STAGER_BOOTSTRAP_GID: u128 = 2_229_908;
+const FORMAT_U8_GID: u128 = 2_228_427;
+
+std::thread_local! {
+    static BOOTSTRAP_BUNDLER_DEPTH: std::cell::Cell<usize> =
+        const { std::cell::Cell::new(0) };
+}
+
+struct BootstrapBundlerDepthGuard {
+    active: bool,
+}
+
+impl Drop for BootstrapBundlerDepthGuard {
+    fn drop(&mut self) {
+        if self.active {
+            BOOTSTRAP_BUNDLER_DEPTH.with(|d| {
+                d.set(d.get().saturating_sub(1));
+            });
+        }
+    }
+}
+
+fn with_bootstrap_bundler_depth_if<R>(
+    enable: bool,
+    run: impl FnOnce() -> R,
+) -> R {
+    if enable {
+        BOOTSTRAP_BUNDLER_DEPTH.with(|d| {
+            d.set(d.get().saturating_add(1));
+        });
+    }
+    let _guard = BootstrapBundlerDepthGuard { active: enable };
+    run()
+}
+
+fn in_bootstrap_bundler_depth() -> bool {
+    BOOTSTRAP_BUNDLER_DEPTH.with(std::cell::Cell::get) != 0
+}
+
+#[derive(Debug, Clone, Copy)]
+struct PrimaryBundlerExports {
+    for_wasm_converter: DcChar,
+    module_deps: DcChar,
+    routine_entry: DcChar,
+}
+
+fn resolve_primary_bundler_exports_from_sg(
+    sg: &ctb_formats_dcdata::seed_graph::SeedGraphIndex,
+) -> Result<Option<PrimaryBundlerExports>> {
+    type CacheKey = (u64, Option<u128>);
+    static CACHE: std::sync::OnceLock<
+        std::sync::Mutex<
+            std::collections::HashMap<CacheKey, Option<PrimaryBundlerExports>>,
+        >,
+    > = std::sync::OnceLock::new();
+
+    let key: CacheKey =
+        (sg.instance_id(), sg.system_block_most_recent_node_id());
+    let map = CACHE.get_or_init(|| {
+        std::sync::Mutex::new(std::collections::HashMap::new())
+    });
+    if let Ok(guard) = map.lock()
+        && let Some(&cached) = guard.get(&key)
+    {
+        return Ok(cached);
+    }
+    let exports = sg.resolve_stagel_namespace_exports(&[
+        String::from("std"),
+        String::from("formats"),
+        String::from("dcstring"),
+        String::from("bundler_entry"),
+    ])?;
+    let lookup_dc = |name: &str| -> Result<Option<DcChar>> {
+        let Some(&sh) = exports.get(name).and_then(|v| v.first()) else {
+            return Ok(None);
+        };
+        Ok(Some(DcChar::from_u128(sh.to_global_id()?)))
+    };
+    let resolved = match (
+        lookup_dc("bundleModuleForWasmConverterDcs")?,
+        lookup_dc("bundleModuleDepsDcs")?,
+        lookup_dc("bundleRoutineEntryForWasmDcs")?,
+    ) {
+        (Some(for_wasm_converter), Some(module_deps), Some(routine_entry)) => {
+            Some(PrimaryBundlerExports {
+                for_wasm_converter,
+                module_deps,
+                routine_entry,
+            })
+        }
+        _ => None,
+    };
+    if let Ok(mut guard) = map.lock() {
+        if guard.len() >= 128 {
+            guard.clear();
+        }
+        guard.insert(key, resolved);
+    }
+    Ok(resolved)
+}
+
+fn is_bootstrap_infrastructure_routine(
+    routine_dc: DcChar,
+    sg: &ctb_formats_dcdata::seed_graph::SeedGraphIndex,
+) -> bool {
+    let gid = routine_dc.to_u128();
+    if gid == ctb_formats_dcdata::dc::DC_MINIMAL_SYSTEM_GRAPH_QUERY.to_u128()
+        || gid == FORMAT_STAGE_R3_TO_STAGE_L3_GID
+        || gid == FORMAT_BUNDLE_STAGE1_FOR_WASM_GID
+        || gid == FORMAT_BUNDLE_STAGER_BOOTSTRAP_GID
+    {
+        return true;
+    }
+    if let Ok(Some(ex)) = resolve_primary_bundler_exports_from_sg(sg)
+        && (routine_dc == ex.for_wasm_converter
+            || routine_dc == ex.module_deps
+            || routine_dc == ex.routine_entry)
+    {
+        return true;
+    }
+    if let Ok(head_sg) = ctb_formats_dcdata::SeedGraphIndex::shared()
+        && let Ok(Some(ex)) = resolve_primary_bundler_exports_from_sg(head_sg)
+        && (routine_dc == ex.for_wasm_converter
+            || routine_dc == ex.module_deps
+            || routine_dc == ex.routine_entry)
+    {
+        return true;
+    }
+    false
+}
+
+fn default_bootstrap_bundler_limits() -> DcWasmResourceLimits {
+    DcWasmResourceLimits::default()
+        .with_max_instructions_per_step(4_000_000_000)
+        .with_max_memory_pages(8192)
+        .with_max_step_output_bytes(32 * 1024 * 1024)
+        .with_max_session_output_bytes(64 * 1024 * 1024)
+        .with_max_capability_payload_bytes(32 * 1024 * 1024)
+}
+
+fn push_ascii_ident_tokens(out: &mut Vec<DcChar>, ascii: &[u8]) {
+    out.push(ctb_formats_dcdata::dc::DC_BEGIN_IDENTIFIER);
+    for &b in ascii {
+        out.push(DcChar::from_u128(u128::from(b)));
+    }
+    out.push(ctb_formats_dcdata::dc::DC_END_IDENTIFIER);
+}
+
+fn build_stage1_bytes_entry_module_tokens(routine_dc: DcChar) -> Vec<DcChar> {
+    use ctb_formats_dcdata::dc::{
+        DC_BEGIN_MODULE, DC_BEGIN_ROUTINE_CALL, DC_BEGIN_ROUTINE_DECL,
+        DC_BOOLEAN_FALSE, DC_END_MODULE, DC_END_ROUTINE_CALL,
+        DC_END_ROUTINE_DECL, DC_ESCAPE, DC_EVALUATE_VALUE_AS_ATOM,
+        DC_OPTIONAL_ABSENT, DC_QUOTE_FOLLOWING_DC_AS_ATOM, DC_ROUTINE_PARAM,
+        DC_STAGEL_LIST_TYPE, DC_START_ENCAPSULATION_BINARY, DC_TYPED_VALUE_REF,
+    };
+
+    let fmt_u8 = DcChar::from_u128(FORMAT_U8_GID);
+    let mut out = Vec::with_capacity(32);
+    out.push(DC_BEGIN_MODULE);
+    out.push(DC_OPTIONAL_ABSENT);
+    out.push(DC_BEGIN_ROUTINE_DECL);
+    out.push(DC_BOOLEAN_FALSE);
+    out.push(DC_OPTIONAL_ABSENT);
+    out.push(DC_STAGEL_LIST_TYPE);
+    out.push(fmt_u8);
+    push_ascii_ident_tokens(&mut out, b"step");
+    out.push(DC_ROUTINE_PARAM);
+    out.push(DC_STAGEL_LIST_TYPE);
+    out.push(fmt_u8);
+    push_ascii_ident_tokens(&mut out, b"input");
+    out.push(DC_BEGIN_ROUTINE_CALL);
+    if routine_dc == DC_START_ENCAPSULATION_BINARY
+        || routine_dc == DC_ESCAPE
+        || routine_dc == DC_EVALUATE_VALUE_AS_ATOM
+        || routine_dc == DC_QUOTE_FOLLOWING_DC_AS_ATOM
+    {
+        out.push(DC_ESCAPE);
+    }
+    out.push(routine_dc);
+    out.push(DC_TYPED_VALUE_REF);
+    out.push(DC_OPTIONAL_ABSENT);
+    push_ascii_ident_tokens(&mut out, b"input");
+    out.push(DC_END_ROUTINE_CALL);
+    out.push(DC_END_ROUTINE_DECL);
+    out.push(DC_END_MODULE);
+    out
+}
+
+fn compile_and_cache_stage0_f1683_wasm_bytes(
+    sg: &ctb_formats_dcdata::seed_graph::SeedGraphIndex,
+    resolver: &dyn SyntaxRuleResolver,
+) -> Result<(
+    std::sync::Arc<Vec<u8>>,
+    Option<WasmSubstituteDescriptor>,
+)> {
+    use ctb_formats_dcdata::seed_graph::SystemWasmSubstituteTargetKind;
+    use ctb_storage_minimal::shorthand::DcShorthand;
+
+    type Key = (u64, Option<u128>);
+    static CACHE: std::sync::OnceLock<
+        std::sync::Mutex<
+            std::collections::HashMap<Key, std::sync::Arc<Vec<u8>>>,
+        >,
+    > = std::sync::OnceLock::new();
+
+    let f1683_sh =
+        DcShorthand::from_global_id(FORMAT_BUNDLE_STAGE1_FOR_WASM_GID);
+    let head_res_holder;
+    let (boot_sg, boot_res): (
+        &ctb_formats_dcdata::seed_graph::SeedGraphIndex,
+        &dyn SyntaxRuleResolver,
+    ) = if sg.resolve_wasm_helper_shorthand(f1683_sh)?.is_some() {
+        (sg, resolver)
+    } else {
+        head_res_holder =
+            ctb_formats_dcdata::syntax::default_syntax_resolver();
+        let head_sg = head_res_holder
+            .seed_graph()
+            .context("Default syntax resolver missing SeedGraphIndex")?;
+        (head_sg, head_res_holder.as_ref())
+    };
+
+    let sub_target =
+        ctb_formats_dcdata::seed_graph::SystemWasmSubstituteTarget {
+            subject: f1683_sh,
+            global_id: FORMAT_BUNDLE_STAGE1_FOR_WASM_GID,
+            defining_node_id: 0,
+            chunk_prefix: String::new(),
+            kind: SystemWasmSubstituteTargetKind::StandaloneWasm,
+        };
+    let sub_desc =
+        lookup_cached_graph_target_substitute(boot_sg, &sub_target)
+            .ok()
+            .flatten();
+
+    let key: Key = (
+        boot_sg.instance_id(),
+        boot_sg.system_block_most_recent_node_id(),
+    );
+    let map = CACHE.get_or_init(|| {
+        std::sync::Mutex::new(std::collections::HashMap::new())
+    });
+    if let Ok(guard) = map.lock()
+        && let Some(hit) = guard.get(&key)
+    {
+        return Ok((std::sync::Arc::clone(hit), sub_desc));
+    }
+
+    let (_, wasm_tokens) = boot_sg
+        .resolve_wasm_helper_shorthand(f1683_sh)?
+        .context("Missing Stage 0 f1683 (BundleStage1ForWasm) .WASM in System graph")?;
+    let doc =
+        expand_graph_wasm_shorthands_to_dcmstring(wasm_tokens, boot_res)?;
+    let bytes =
+        std::sync::Arc::new(dcmstring_to_wasm_with_resolver(&doc, boot_res)?);
+    if let Ok(mut guard) = map.lock() {
+        if guard.len() >= 32 {
+            guard.clear();
+        }
+        guard.insert(key, std::sync::Arc::clone(&bytes));
+    }
+    Ok((bytes, sub_desc))
+}
+
+fn run_stage0_f1683_bundler(
+    stagel_tokens: &[DcChar],
+    sg: &ctb_formats_dcdata::seed_graph::SeedGraphIndex,
+    resolver: &dyn SyntaxRuleResolver,
+) -> Result<Vec<DcChar>> {
+    let (wasm_bytes, sub_desc) =
+        compile_and_cache_stage0_f1683_wasm_bytes(sg, resolver)?;
+    let mut input_doc = DcMstring::new();
+    for &tok in stagel_tokens {
+        input_doc.push_char(tok);
+    }
+    let limits = default_bootstrap_bundler_limits();
+    let quota = SharedWasmTaskQuota::new(limits);
+    let most_recent = sg.system_block_most_recent_node_id();
+    let mut session = if let Some(desc) = sub_desc {
+        DcWasmSession::from_substitute_descriptor_with_limits(
+            desc,
+            &input_doc,
+            most_recent,
+            limits,
+        )?
+    } else {
+        DcWasmSession::from_wasm_bytes_with_limits_and_backend(
+            wasm_bytes.as_slice(),
+            &input_doc,
+            most_recent,
+            limits,
+            DcWasmExecutionBackend::Auto,
+        )?
+    };
+    session.set_shared_task_quota(quota.clone())?;
+    let out_doc = super::run_wasm_session_pure_with_graph_capabilities(
+        &mut session,
+        resolver,
+        Some(quota),
+    )
+    .context("Stage 0 f1683 (BundleStage1ForWasm) execution failed")?;
+    if let Some(err_msg) =
+        decode_dc_error_record_if_present(&out_doc, resolver)?
+    {
+        bail!("Stage 0 f1683 (BundleStage1ForWasm) failed: {err_msg}");
+    }
+    Ok(out_doc.to_dc_string()?.chars().collect())
+}
+
+fn compile_and_cache_stage1_f1684_wasm_bytes(
+    sg: &ctb_formats_dcdata::seed_graph::SeedGraphIndex,
+    resolver: &dyn SyntaxRuleResolver,
+) -> Result<(
+    std::sync::Arc<Vec<u8>>,
+    Option<WasmSubstituteDescriptor>,
+)> {
+    use ctb_formats_dcdata::seed_graph::SystemWasmSubstituteTargetKind;
+    use ctb_storage_minimal::shorthand::DcShorthand;
+
+    type Key = (u64, Option<u128>);
+    static CACHE: std::sync::OnceLock<
+        std::sync::Mutex<
+            std::collections::HashMap<Key, std::sync::Arc<Vec<u8>>>,
+        >,
+    > = std::sync::OnceLock::new();
+    static COMPILE_LOCK: std::sync::OnceLock<std::sync::Mutex<()>> =
+        std::sync::OnceLock::new();
+
+    let f1684_sh =
+        DcShorthand::from_global_id(FORMAT_BUNDLE_STAGER_BOOTSTRAP_GID);
+    let head_res_holder;
+    let (boot_sg, boot_res): (
+        &ctb_formats_dcdata::seed_graph::SeedGraphIndex,
+        &dyn SyntaxRuleResolver,
+    ) = if sg.resolve_stagel_decomposition_tokens(f1684_sh)?.is_some() {
+        (sg, resolver)
+    } else {
+        head_res_holder =
+            ctb_formats_dcdata::syntax::default_syntax_resolver();
+        let head_sg = head_res_holder
+            .seed_graph()
+            .context("Default syntax resolver missing SeedGraphIndex")?;
+        (head_sg, head_res_holder.as_ref())
+    };
+
+    let sub_target =
+        ctb_formats_dcdata::seed_graph::SystemWasmSubstituteTarget {
+            subject: f1684_sh,
+            global_id: FORMAT_BUNDLE_STAGER_BOOTSTRAP_GID,
+            defining_node_id: 0,
+            chunk_prefix: String::new(),
+            kind: SystemWasmSubstituteTargetKind::StageLRoutineBytes,
+        };
+    let sub_desc =
+        lookup_cached_graph_target_substitute(boot_sg, &sub_target)
+            .ok()
+            .flatten();
+    if let Some(desc) = sub_desc {
+        return Ok((std::sync::Arc::new(Vec::new()), Some(desc)));
+    }
+
+    let key: Key = (
+        boot_sg.instance_id(),
+        boot_sg.system_block_most_recent_node_id(),
+    );
+    let map = CACHE.get_or_init(|| {
+        std::sync::Mutex::new(std::collections::HashMap::new())
+    });
+    if let Ok(guard) = map.lock()
+        && let Some(hit) = guard.get(&key)
+    {
+        return Ok((std::sync::Arc::clone(hit), None));
+    }
+
+    let _compile_guard = COMPILE_LOCK
+        .get_or_init(|| std::sync::Mutex::new(()))
+        .lock()
+        .map_err(|_| anyhow!("f1684 compile mutex poisoned"))?;
+    if let Ok(guard) = map.lock()
+        && let Some(hit) = guard.get(&key)
+    {
+        return Ok((std::sync::Arc::clone(hit), None));
+    }
+
+    let entry_mod = build_stage1_bytes_entry_module_tokens(DcChar::from_u128(
+        FORMAT_BUNDLE_STAGER_BOOTSTRAP_GID,
+    ));
+    let bundled = run_stage0_f1683_bundler(&entry_mod, boot_sg, boot_res)?;
+    let stagel_src_sh = DcShorthand::from_global_id(
+        ctb_formats_dcdata::dc::DC_BEGIN_MODULE.to_u128(),
+    );
+    let wasm_dst_sh = DcShorthand::from_global_id(
+        ctb_formats_dcdata::dc::DC_BEGIN_WASM_PROGRAM.to_u128(),
+    );
+    let (_, stagel_to_wasm_tokens) = boot_sg
+        .resolve_active_converter_routine(stagel_src_sh, wasm_dst_sh)?
+        .context("Missing Stage 0 f1680 (StageL3ToWasm) while compiling f1684")?;
+    let raw_wasm_doc = run_graph_wasm_tokens_on_dc_slice_with_quota(
+        stagel_to_wasm_tokens,
+        &bundled,
+        boot_res,
+        Some(SharedWasmTaskQuota::new(default_bootstrap_bundler_limits())),
+    )
+    .context("Stage 0 f1680 compilation of Stage 1 f1684 failed")?;
+    let bytes = std::sync::Arc::new(assemble_compiled_wasm_doc(
+        &raw_wasm_doc,
+        boot_res,
+    )?);
+    if let Ok(mut guard) = map.lock() {
+        if guard.len() >= 16 {
+            guard.clear();
+        }
+        guard.insert(key, std::sync::Arc::clone(&bytes));
+    }
+    Ok((bytes, None))
+}
+
+fn run_stage1_f1684_bundler(
+    req_tokens: &[DcChar],
+    sg: &ctb_formats_dcdata::seed_graph::SeedGraphIndex,
+    resolver: &dyn SyntaxRuleResolver,
+) -> Result<Vec<DcChar>> {
+    let (wasm_bytes, sub_desc) =
+        compile_and_cache_stage1_f1684_wasm_bytes(sg, resolver)?;
+    let mut input_doc = DcMstring::new();
+    for &tok in req_tokens {
+        input_doc.push_char(tok);
+    }
+    let limits = default_bootstrap_bundler_limits();
+    let quota = SharedWasmTaskQuota::new(limits);
+    let most_recent = sg.system_block_most_recent_node_id();
+    let mut session = if let Some(desc) = sub_desc {
+        DcWasmSession::from_substitute_descriptor_with_limits(
+            desc,
+            &input_doc,
+            most_recent,
+            limits,
+        )?
+    } else {
+        DcWasmSession::from_wasm_bytes_with_limits_and_backend(
+            wasm_bytes.as_slice(),
+            &input_doc,
+            most_recent,
+            limits,
+            DcWasmExecutionBackend::Auto,
+        )?
+    };
+    session.set_shared_task_quota(quota.clone())?;
+    let out_doc = super::run_wasm_session_pure_with_graph_capabilities(
+        &mut session,
+        resolver,
+        Some(quota),
+    )
+    .context("Stage 1 f1684 (BundleStageRBootstrap) execution failed")?;
+    if let Some(err_msg) =
+        decode_dc_error_record_if_present(&out_doc, resolver)?
+    {
+        bail!("Stage 1 f1684 (BundleStageRBootstrap) failed: {err_msg}");
+    }
+    Ok(out_doc.to_dc_string()?.chars().collect())
+}
+
+/// Runs the Stage 0 `.WASM` seed bundler (`FormatId::BundleStage1ForWasm`, `f1683`)
+/// directly on a StageL 3 [`DcMstr`] under `resolver`.
+///
+/// # Errors
+/// Returns an error if `resolver` has no seed graph or if `f1683` execution fails.
+pub fn run_stage0_f1683_on_dcmstr(
+    doc: &DcMstr,
+    resolver: &dyn SyntaxRuleResolver,
+) -> Result<DcMstring> {
+    let sg = resolver
+        .seed_graph()
+        .context("Stage 0 f1683 (BundleStage1ForWasm) requires a SeedGraphIndex on resolver")?;
+    let tokens: Vec<DcChar> = doc
+        .to_dc_string_with_policy_and_resolver(
+            &DcProjectionPolicy::strict(),
+            resolver,
+        )?
+        .chars()
+        .collect();
+    let bundled = run_stage0_f1683_bundler(&tokens, sg, resolver)?;
+    let mut out = DcMstring::new();
+    for tok in bundled {
+        out.push_char(tok);
+    }
+    Ok(out)
+}
+
+/// Runs the Stage 1 bootstrap bundler (`FormatId::BundleStageRBootstrap`, `f1684`)
+/// directly on a StageR 3 module stream or routine-entry request [`DcMstr`] under `resolver`.
+///
+/// # Errors
+/// Returns an error if `resolver` has no seed graph or if `f1684` execution fails.
+pub fn run_stage1_f1684_on_dcmstr(
+    doc: &DcMstr,
+    resolver: &dyn SyntaxRuleResolver,
+) -> Result<DcMstring> {
+    let sg = resolver
+        .seed_graph()
+        .context("Stage 1 f1684 (BundleStageRBootstrap) requires a SeedGraphIndex on resolver")?;
+    let tokens: Vec<DcChar> = doc
+        .to_dc_string_with_policy_and_resolver(
+            &DcProjectionPolicy::strict(),
+            resolver,
+        )?
+        .chars()
+        .collect();
+    let bundled = run_stage1_f1684_bundler(&tokens, sg, resolver)?;
+    let mut out = DcMstring::new();
+    for tok in bundled {
+        out.push_char(tok);
+    }
+    Ok(out)
+}
+
+fn run_primary_bundler_dcs_routine(
+    select: impl FnOnce(PrimaryBundlerExports) -> DcChar,
+    req_tokens: &[DcChar],
+    sg: &ctb_formats_dcdata::seed_graph::SeedGraphIndex,
+    resolver: &dyn SyntaxRuleResolver,
+) -> Result<Option<Vec<DcChar>>> {
+    let head_res_holder;
+    let (routine_dc, compile_res): (DcChar, &dyn SyntaxRuleResolver) =
+        if let Some(ex) = resolve_primary_bundler_exports_from_sg(sg)? {
+            (select(ex), resolver)
+        } else {
+            head_res_holder =
+                ctb_formats_dcdata::syntax::default_syntax_resolver();
+            let Some(head_sg) = head_res_holder.seed_graph() else {
+                return Ok(None);
+            };
+            let Some(ex) = resolve_primary_bundler_exports_from_sg(head_sg)?
+            else {
+                return Ok(None);
+            };
+            (select(ex), head_res_holder.as_ref())
+        };
+
+    let mut input_doc = DcMstring::new();
+    for &tok in req_tokens {
+        input_doc.push_char(tok);
+    }
+    let limits = default_bootstrap_bundler_limits();
+    let Some(mut session) = with_bootstrap_bundler_depth_if(true, || {
+        instantiate_graph_stager_dcs_routine_session_with_limits_and_backend(
+            routine_dc,
+            &input_doc,
+            compile_res,
+            limits,
+            DcWasmExecutionBackend::Auto,
+        )
+    })?
+    else {
+        return Ok(None);
+    };
+    let quota = SharedWasmTaskQuota::new(limits);
+    session.set_shared_task_quota(quota.clone())?;
+    let out_doc = super::run_wasm_session_pure_with_graph_capabilities(
+        &mut session,
+        resolver,
+        Some(quota),
+    )?;
+    if let Some(err_msg) =
+        decode_dc_error_record_if_present(&out_doc, resolver)?
+    {
+        bail!("Primary StageR 3 bundler failed: {err_msg}");
+    }
+    Ok(Some(out_doc.to_dc_string()?.chars().collect()))
+}
+
+fn bundle_stage1_for_wasm_in_graph(
+    stagel_tokens: &[DcChar],
+    sg: &ctb_formats_dcdata::seed_graph::SeedGraphIndex,
+    resolver: &dyn SyntaxRuleResolver,
+) -> Result<Vec<DcChar>> {
+    if !in_bootstrap_bundler_depth()
+        && let Some(out) = run_primary_bundler_dcs_routine(
+            |ex| ex.for_wasm_converter,
+            stagel_tokens,
+            sg,
+            resolver,
+        )?
+    {
+        return Ok(out);
+    }
+    run_stage0_f1683_bundler(stagel_tokens, sg, resolver)
+}
+
+fn bundle_module_deps_in_graph(
+    module_tokens: &[DcChar],
+    allow_stager: Option<bool>,
+    sg: &ctb_formats_dcdata::seed_graph::SeedGraphIndex,
+    resolver: &dyn SyntaxRuleResolver,
+) -> Result<Vec<DcChar>> {
+    if !in_bootstrap_bundler_depth() {
+        let mut req = Vec::with_capacity(module_tokens.len().saturating_add(1));
+        if let Some(allow) = allow_stager {
+            req.push(if allow {
+                ctb_formats_dcdata::dc::DC_BOOLEAN_TRUE
+            } else {
+                ctb_formats_dcdata::dc::DC_BOOLEAN_FALSE
+            });
+        }
+        req.extend_from_slice(module_tokens);
+        if let Some(out) = run_primary_bundler_dcs_routine(
+            |ex| ex.module_deps,
+            &req,
+            sg,
+            resolver,
+        )? {
+            return Ok(out);
+        }
+    }
+    run_stage1_f1684_bundler(module_tokens, sg, resolver)
+}
+
+fn bundle_routine_entry_in_graph(
+    routine_dc: DcChar,
+    abi_tag: Option<DcChar>,
+    sg: &ctb_formats_dcdata::seed_graph::SeedGraphIndex,
+    resolver: &dyn SyntaxRuleResolver,
+) -> Result<Vec<DcChar>> {
+    let gid = routine_dc.to_u128();
+    if gid == FORMAT_STAGE_R3_TO_STAGE_L3_GID
+        || gid == FORMAT_BUNDLE_STAGER_BOOTSTRAP_GID
+    {
+        return Ok(build_stage1_bytes_entry_module_tokens(routine_dc));
+    }
+
+    let mut spec = Vec::with_capacity(3);
+    if let Some(tag) = abi_tag {
+        spec.push(tag);
+    }
+    if routine_dc == ctb_formats_dcdata::dc::DC_START_ENCAPSULATION_BINARY
+        || routine_dc == ctb_formats_dcdata::dc::DC_ESCAPE
+        || routine_dc == ctb_formats_dcdata::dc::DC_EVALUATE_VALUE_AS_ATOM
+        || routine_dc == ctb_formats_dcdata::dc::DC_QUOTE_FOLLOWING_DC_AS_ATOM
+    {
+        spec.push(ctb_formats_dcdata::dc::DC_ESCAPE);
+    }
+    spec.push(routine_dc);
+
+    let use_bootstrap = in_bootstrap_bundler_depth()
+        || is_bootstrap_infrastructure_routine(routine_dc, sg);
+    if !use_bootstrap
+        && let Some(out) = run_primary_bundler_dcs_routine(
+            |ex| ex.routine_entry,
+            &spec,
+            sg,
+            resolver,
+        )?
+    {
+        return Ok(out);
+    }
+    with_bootstrap_bundler_depth_if(true, || {
+        run_stage1_f1684_bundler(&spec, sg, resolver)
+    })
+}
+
+fn cached_bundle_stagel_converter_entry_for_wasm(
+    converter_dc: DcChar,
+    sg: &ctb_formats_dcdata::seed_graph::SeedGraphIndex,
+    resolver: &dyn SyntaxRuleResolver,
+) -> Result<std::sync::Arc<Vec<DcChar>>> {
+    type Key = (u64, Option<u128>, u128);
+    static CACHE: std::sync::OnceLock<
+        std::sync::Mutex<
+            std::collections::HashMap<Key, std::sync::Arc<Vec<DcChar>>>,
+        >,
+    > = std::sync::OnceLock::new();
+
+    let key: Key = (
+        sg.instance_id(),
+        sg.system_block_most_recent_node_id(),
+        converter_dc.to_u128(),
+    );
+    let map = CACHE.get_or_init(|| {
+        std::sync::Mutex::new(std::collections::HashMap::new())
+    });
+    if let Ok(guard) = map.lock()
+        && let Some(hit) = guard.get(&key)
+    {
+        return Ok(std::sync::Arc::clone(hit));
+    }
+
+    let is_seed = converter_dc.to_u128() == FORMAT_STAGE_R3_TO_STAGE_L3_GID
+        || converter_dc.to_u128() == FORMAT_BUNDLE_STAGER_BOOTSTRAP_GID;
+    let bundled = with_bootstrap_bundler_depth_if(is_seed, || {
+        let entry_or_bundled = bundle_routine_entry_in_graph(
+            converter_dc,
+            Some(ctb_formats_dcdata::dc::DC_STAGEL_LIST_TYPE),
+            sg,
+            resolver,
+        )?;
+        ensure!(
+            entry_or_bundled.first().is_some_and(|c| {
+                c.fills_role_with(DcRole::BeginModule, resolver)
+            }),
+            "Graph routine {converter_dc} is not a pure StageL 3 (l/u8 -> l/u8) routine"
+        );
+        bundle_stage1_for_wasm_in_graph(&entry_or_bundled, sg, resolver)
+    })?;
+    let arc = std::sync::Arc::new(bundled);
+    if let Ok(mut guard) = map.lock() {
+        if guard.len() >= 64 {
+            guard.clear();
+        }
+        guard.insert(key, std::sync::Arc::clone(&arc));
+    }
+    Ok(arc)
 }
 
 fn hash_dc_shorthand_slice(
@@ -7238,6 +8052,13 @@ fn compile_and_cache_graph_stager_dcs_routine_to_wasm_bytes(
 ) -> Result<Option<std::sync::Arc<Vec<u8>>>> {
     use ctb_storage_minimal::shorthand::DcShorthand;
 
+    type FastRoutineKey = (u64, Option<u128>, u128);
+
+    static FAST_GRAPH_ROUTINE_WASM_CACHE: std::sync::OnceLock<
+        std::sync::Mutex<
+            std::collections::HashMap<FastRoutineKey, std::sync::Arc<Vec<u8>>>,
+        >,
+    > = std::sync::OnceLock::new();
     static GRAPH_STAGER_ROUTINE_WASM_CACHE: std::sync::OnceLock<
         std::sync::Mutex<
             std::collections::HashMap<[u8; 32], std::sync::Arc<Vec<u8>>>,
@@ -7255,16 +8076,35 @@ fn compile_and_cache_graph_stager_dcs_routine_to_wasm_bytes(
         return Ok(None);
     }
 
-    let entry_tokens =
-        ctb_formats_dcdata::stagel3::seed_linker::build_stager_dcs_entry_module_for_graph_routine_dc(
-            routine_dc,
-            sg,
-        )?;
-    let bundled_stager_entry =
-        ctb_formats_dcdata::stagel3::seed_linker::bundle_dc_module_dependencies(
-            &entry_tokens,
-            sg,
-        )?;
+    let fast_key: FastRoutineKey = (
+        sg.instance_id(),
+        sg.system_block_most_recent_node_id(),
+        routine_dc.to_u128(),
+    );
+    let fast_cache = FAST_GRAPH_ROUTINE_WASM_CACHE.get_or_init(|| {
+        std::sync::Mutex::new(std::collections::HashMap::new())
+    });
+    if let Some(hit) = fast_cache
+        .lock()
+        .map_err(|_| anyhow!("FAST_GRAPH_ROUTINE_WASM_CACHE mutex poisoned"))?
+        .get(&fast_key)
+        .cloned()
+    {
+        return Ok(Some(hit));
+    }
+
+    let is_bootstrap_infra = is_bootstrap_infrastructure_routine(routine_dc, sg);
+    let bundled_stager_entry = with_bootstrap_bundler_depth_if(
+        is_bootstrap_infra,
+        || {
+            bundle_routine_entry_in_graph(
+                routine_dc,
+                Some(ctb_formats_dcdata::dc::DC_TYPE_STRING),
+                sg,
+                resolver,
+            )
+        },
+    )?;
 
     let stager_src_sh = DcShorthand::from_global_id(
         ctb_formats_dcdata::dc::DC_BEGIN_STAGER_MODULE.to_u128(),
@@ -7291,6 +8131,12 @@ fn compile_and_cache_graph_stager_dcs_routine_to_wasm_bytes(
         .get(&cache_key)
         .cloned()
     {
+        if let Ok(mut fast_guard) = fast_cache.lock() {
+            if fast_guard.len() >= 256 {
+                fast_guard.clear();
+            }
+            fast_guard.insert(fast_key, std::sync::Arc::clone(&hit));
+        }
         return Ok(Some(hit));
     }
 
@@ -7309,17 +8155,30 @@ fn compile_and_cache_graph_stager_dcs_routine_to_wasm_bytes(
         .get(&cache_key)
         .cloned()
     {
+        if let Ok(mut fast_guard) = fast_cache.lock() {
+            if fast_guard.len() >= 256 {
+                fast_guard.clear();
+            }
+            fast_guard.insert(fast_key, std::sync::Arc::clone(&hit));
+        }
         return Ok(Some(hit));
     }
 
-    // Bootstrap lowering of the System-graph Dc 2608 implementation uses the
-    // dedicated compiler-step quota rather than charging user documents.
-    let compiled_wasm_doc = run_graph_converter_chain_on_dc_slice_with_quota(
-        &chain,
-        &entry_tokens,
-        sg,
-        resolver,
-        None,
+    // Bootstrap lowering of System-graph StageR 3 `(dcs -> dcs)` routines uses
+    // the dedicated compiler-step quota rather than charging user documents,
+    // and skips re-bundling Step 0 because `bundled_stager_entry` already
+    // contains the transitive dependency closure.
+    let compiled_wasm_doc = with_bootstrap_bundler_depth_if(
+        is_bootstrap_infra,
+        || {
+            run_graph_converter_chain_on_prebundled_dc_slice_with_quota(
+                &chain,
+                &bundled_stager_entry,
+                sg,
+                resolver,
+                None,
+            )
+        },
     )
     .with_context(|| {
         format!(
@@ -7340,6 +8199,12 @@ fn compile_and_cache_graph_stager_dcs_routine_to_wasm_bytes(
                 guard.clear();
             }
             guard.insert(cache_key, std::sync::Arc::clone(&assembled));
+        }
+        if let Ok(mut fast_guard) = fast_cache.lock() {
+            if fast_guard.len() >= 256 {
+                fast_guard.clear();
+            }
+            fast_guard.insert(fast_key, std::sync::Arc::clone(&assembled));
         }
         Some(assembled)
     })
@@ -7582,6 +8447,7 @@ pub fn instantiate_graph_stager_dcs_routine_session_with_limits_and_backend(
         return Ok(None);
     }
     let most_recent = sg.system_block_most_recent_node_id();
+    let backend = effective_wasm_execution_backend(backend);
     if backend == DcWasmExecutionBackend::Auto {
         let graph_target =
             ctb_formats_dcdata::seed_graph::SystemWasmSubstituteTarget {
@@ -7602,11 +8468,6 @@ pub fn instantiate_graph_stager_dcs_routine_session_with_limits_and_backend(
                     limits,
                 )?,
             ));
-        }
-        if sg.is_from_asset_bundle()
-            && routine_dc == ctb_formats_dcdata::dc::DC_MINIMAL_SYSTEM_GRAPH_QUERY
-        {
-            return Ok(None);
         }
     }
     let Some(wasm_bytes) =
@@ -8039,17 +8900,9 @@ pub fn compile_system_substitute_target_wasm_bytes(
             let wasm_dst_sh = DcShorthand::from_global_id(
                 ctb_formats_dcdata::dc::DC_BEGIN_WASM_PROGRAM.to_u128(),
             );
-            let entry_tokens =
-                ctb_formats_dcdata::stagel3::seed_linker::build_entry_module_for_graph_routine_dc(
-                    target_dc,
-                    sg,
-                )?;
-            let bundled =
-                ctb_formats_dcdata::stagel3::seed_linker::bundle_dc_module_for_wasm_converter(
-                    &entry_tokens,
-                    sg,
-                    resolver,
-                )?;
+            let bundled = cached_bundle_stagel_converter_entry_for_wasm(
+                target_dc, sg, resolver,
+            )?;
             let Some((_, stagel_to_wasm_tokens)) = sg
                 .resolve_active_converter_routine(stagel_src_sh, wasm_dst_sh)?
             else {
@@ -8078,15 +8931,16 @@ pub fn compile_system_substitute_target_wasm_bytes(
                 .context(
                     "Missing active StageR 3 -> WASM converter chain in System graph",
                 )?;
-            let entry_tokens =
-                ctb_formats_dcdata::stagel3::seed_linker::build_stager_bytes_entry_module_for_graph_routine_dc(
-                    target_dc,
-                    sg,
-                )?;
+            let bundled_entry = bundle_routine_entry_in_graph(
+                target_dc,
+                Some(ctb_formats_dcdata::dc::DC_STAGEL_LIST_TYPE),
+                sg,
+                resolver,
+            )?;
             let raw_wasm_doc =
-                run_graph_converter_chain_on_dc_slice_with_quota(
+                run_graph_converter_chain_on_prebundled_dc_slice_with_quota(
                     &chain,
-                    &entry_tokens,
+                    &bundled_entry,
                     sg,
                     resolver,
                     Some(default_substitute_compiler_quota()),

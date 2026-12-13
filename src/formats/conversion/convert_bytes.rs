@@ -424,32 +424,76 @@ pub fn convert_bytes_to_dcmstring(
             (lowered, dctf_log)
         }
         SupportedDcInputFormat::StageL3 => {
-            let src = std::str::from_utf8(bytes)
+            let _ = std::str::from_utf8(bytes)
                 .context("StageL 3 (.sl3) input is not valid UTF-8")?;
-            let sg = ctb_formats_dcstring::SeedGraphIndex::shared()?;
-            let tokens =
-                ctb_formats_dcstring::stagel3::seed_linker::sl3_to_dc_tokens_with_seed_graph(
-                    src, sg,
+            let (utf8_doc, utf8_log) =
+                ctb_formats_dcstring::converters::utf8::utf8_to_dcmstring_with_options(
+                    bytes,
+                    false,
                 )?;
-            let mut doc = DcMstring::new();
-            for tok in tokens {
-                doc.push_char(tok);
-            }
-            (doc, FormatLog::default())
+            let default_res =
+                ctb_formats_dcstring::syntax::default_syntax_resolver();
+            let sg = ctb_formats_dcstring::SeedGraphIndex::shared()?;
+            let exports = sg.resolve_stagel_namespace_exports(&[
+                "std".to_string(),
+                "formats".to_string(),
+                "stager".to_string(),
+            ])?;
+            let subj_sh = exports
+                .get("compileSl3DocToDcTokens")
+                .and_then(|v| v.first())
+                .copied()
+                .context("Missing std/formats/stager::compileSl3DocToDcTokens in System graph")?;
+            let routine_dc = ctb_formats_dcstring::DcChar::from_u128(
+                subj_sh.to_global_id()?,
+            );
+            let chars: Vec<ctb_formats_dcstring::DcChar> =
+                utf8_doc.to_dc_string()?.chars().collect();
+            let doc =
+                ctb_formats_dcstring::converters::wasm::run_graph_stager_dcs_routine_with_quota(
+                    routine_dc,
+                    &chars,
+                    default_res.as_ref(),
+                    None,
+                )?
+                .context("std/formats/stager::compileSl3DocToDcTokens has no active StageR decomposition")?;
+            (doc, utf8_log)
         }
         SupportedDcInputFormat::StageR3 => {
-            let src = std::str::from_utf8(bytes)
+            let _ = std::str::from_utf8(bytes)
                 .context("StageR 3 (.sr3) input is not valid UTF-8")?;
-            let sg = ctb_formats_dcstring::SeedGraphIndex::shared()?;
-            let tokens =
-                ctb_formats_dcstring::stagel3::seed_linker::sr3_to_dc_tokens_with_seed_graph(
-                    src, sg,
+            let (utf8_doc, utf8_log) =
+                ctb_formats_dcstring::converters::utf8::utf8_to_dcmstring_with_options(
+                    bytes,
+                    false,
                 )?;
-            let mut doc = DcMstring::new();
-            for tok in tokens {
-                doc.push_char(tok);
-            }
-            (doc, FormatLog::default())
+            let default_res =
+                ctb_formats_dcstring::syntax::default_syntax_resolver();
+            let sg = ctb_formats_dcstring::SeedGraphIndex::shared()?;
+            let exports = sg.resolve_stagel_namespace_exports(&[
+                "std".to_string(),
+                "formats".to_string(),
+                "stager".to_string(),
+            ])?;
+            let subj_sh = exports
+                .get("compileSr3DocToDcTokens")
+                .and_then(|v| v.first())
+                .copied()
+                .context("Missing std/formats/stager::compileSr3DocToDcTokens in System graph")?;
+            let routine_dc = ctb_formats_dcstring::DcChar::from_u128(
+                subj_sh.to_global_id()?,
+            );
+            let chars: Vec<ctb_formats_dcstring::DcChar> =
+                utf8_doc.to_dc_string()?.chars().collect();
+            let doc =
+                ctb_formats_dcstring::converters::wasm::run_graph_stager_dcs_routine_with_quota(
+                    routine_dc,
+                    &chars,
+                    default_res.as_ref(),
+                    None,
+                )?
+                .context("std/formats/stager::compileSr3DocToDcTokens has no active StageR decomposition")?;
+            (doc, utf8_log)
         }
         SupportedDcInputFormat::WebAssemblyText => {
             let src = std::str::from_utf8(bytes)

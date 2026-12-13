@@ -42,9 +42,7 @@ use ctb_formats_dcdata::dc::{
     DC_GLOBAL_GRAPH_SYSTEM_BLOCK_MOST_RECENT_NODE_ID,
     DC_MINIMAL_SYSTEM_GRAPH_QUERY, DC_RESOLVE_TO_PIN, DC_TYPE_STRING,
 };
-use ctb_formats_dcdata::minimal_query::{
-    eval_direct_raw_system_graph_query_tokens, eval_seed_graph_capability_dctf,
-};
+use ctb_formats_dcdata::minimal_query::eval_direct_raw_system_graph_query_tokens;
 use ctb_formats_dcdata::seed_graph::SeedGraphIndex;
 use ctb_formats_dcdata::syntax::{
     DcRole, SyntaxRuleResolver, SyntaxTerm, default_syntax_resolver,
@@ -431,28 +429,9 @@ fn eval_system_graph_query(
             depth.saturating_add(1),
         )?;
         doc.to_dc_string()?.chars().collect()
-    } else if let Some(backing_sg) = raw_backing_res.seed_graph() {
-        let resp_dctf = eval_seed_graph_capability_dctf(
-            backing_sg,
-            query_input.payload_bytes(),
-        );
-        let mut chars = Vec::new();
-        let mut pos = 0usize;
-        while pos < resp_dctf.len() {
-            let tail = resp_dctf
-                .get(pos..)
-                .context("DcTF response slice out of bounds")?;
-            let (cp, used) = ctb_formats_dcdata::dctf::decode_dctf_buf(tail)
-                .with_context(|| {
-                    format!("Invalid DcTF in Dc 1939 bridge response at {pos}")
-                })?;
-            chars.push(DcChar::from_u128(cp));
-            pos = pos.checked_add(used).context("DcTF offset overflow")?;
-        }
-        chars
     } else {
         return Ok(encode_capability_error_record(
-            "Missing Dc 1939 graph routine and backing SeedGraphIndex",
+            "Missing Dc 1939 graph routine in active System graph",
         ));
     };
 
