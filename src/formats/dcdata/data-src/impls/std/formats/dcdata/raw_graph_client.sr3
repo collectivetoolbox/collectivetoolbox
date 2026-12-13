@@ -1,0 +1,755 @@
+: SPDX-License-Identifier: AGPL-3.0-or-later
+:
+: This file is part of Collective Toolbox, a database and document
+: workspace and utilities.
+: Copyright (C) 2026 Collective Toolbox Developers
+: Contact: info@collectivetoolbox.com
+:
+: This program is free software: you can redistribute it and/or modify
+: it under the terms of the GNU Affero General Public License as
+: published by the Free Software Foundation, either version 3 of the
+: License, or (at your option) any later version.
+:
+: This program is distributed in the hope that it will be useful, but
+: WITHOUT ANY WARRANTY; without even the implied warranty of
+: MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
+: Affero General Public License for more details.
+:
+: You should have received a copy of the GNU Affero General Public
+: License along with this program.  If not, see
+: <https://www.gnu.org/licenses/>.
+
+: Memoized client for `DirectRawQueryOfSystemBlockOfGlobalGraph`
+: (`Dc 1961`), providing semantics-free raw System-block node reads,
+: exact-token reverse lookups, watermark queries, and cursor-paginated
+: raw token-occurrence posting reads.
+ns std/formats/dcdata/raw_graph_client.
+use std/dcmst: requestCapabilityBytes }.
+use std/dctf:
+    readEscapedLiteral tokDcNumberU64 encodeDcStream decodeDcStream
+}.
+use std/dc:
+    dcBeginGraphNodeDefinition dcBeginList dcEndGraphNodeDefinition
+    dcEndList dcEscape dcEvaluateValueAsAtom
+    dcGlobalGraphSystemBlockMostRecentNodeId dcListElementSeparator
+    dcOptionalAbsent dcResolveToPin dcStartEncapsulationBinary
+    dcTypeAtomDc dcTypeString dcWildcardPattern
+}.
+use std/u128: u128Lo }.
+use std/utilities/seq:
+    u128Zero hashDcList dcAtOr dcListEq isSysRegionId
+}.
+use std/formats/dcstring/framing: errRecord isErrorRecord }.
+
+: Capability verb for direct raw System-block graph queries (`Dc
+: 1961`).
+const dc/rawSystemGraphQueryDc dc:1961.
+
+: Raw unfolded System-block graph node `(nodeId, verbatimTokens)`.
+pub struct rawNodeRec: u128/nodeId l/dc/tokens.
+
+: Cached raw capability request/response entry.
+pub struct rawEntry: u64/reqHash l/dc/req l/dc/resp.
+
+: Memoized active-node status (`1` = active, `2` = inactive,
+: `3` = in-progress cycle guard).
+pub struct activeMemoEntry: u128/nodeId u8/state.
+
+: Cached equivalence-set members for a syntax/framing role Dc.
+pub struct roleMemoEntry: dc/roleDc l/dc/members.
+
+: Parsed atom Dc paired with `escaped` flag and next token cursor.
+pub struct rawAtomStep: b/ok dc/ch b/escaped u64/nextPos.
+
+: Raw graph client holding a 64-bucket request cache, a 64-bucket
+: active-status cache scoped to its active pin, role-closure and
+: `.Semantic:Relationship` caches, watermark, and optional `Dc 1938` /
+: `Dc 641` pin override.
+pub struct rawClient:
+    l/l/rawEntry/buckets.
+    l/l/activeMemoEntry/activeBuckets.
+    l/roleMemoEntry/roleMemo.
+    b/hasRelScripts.
+    l/u128/relScriptIds.
+    b/hasWatermark.
+    u128/watermark.
+    b/hasPinOverride.
+    u128/pinOverride.
+
+: Result of a raw capability invocation returning Dc tokens.
+pub struct rawCallRes: rawClient/cli b/ok l/dc/payload.
+
+: Result of a raw query returning a `u128` node-ID list.
+pub struct rawU128ListRes:
+    rawClient/cli.
+    b/ok.
+    l/u128/ids.
+    l/dc/errTokens.
+
+: Result of querying an optional raw node token list (`tag`: `0` =
+: absent, `1` = present, `2` = error).
+pub struct rawOptNodeRes: rawClient/cli u8/tag l/dc/payload.
+
+: Result of querying a page or stream of raw posting records.
+pub struct rawNodeListRes:
+    rawClient/cli.
+    b/ok.
+    l/rawNodeRec/nodes.
+    l/dc/errTokens.
+
+: Allocates 64 empty `activeMemoEntry` buckets.
+pub v/l/l/activeMemoEntry/emptyActiveBuckets
+    const l/activeMemoEntry/emptyB l/activeMemoEntry: }.
+    let buf/l/activeMemoEntry/bs bufNew l/activeMemoEntry: u64:64.
+    let u64/i u64:0.
+    while lt /i u64:64
+        bufPush /bs /emptyB.
+        set /i wrapAdd /i u64:1.
+    bufFreeze /bs.
+
+: Constructs an empty 64-bucket memoized `rawClient`.
+pub v/rawClient/emptyRawClient
+    const l/rawEntry/emptyB l/rawEntry: }.
+    let buf/l/rawEntry/bs bufNew l/rawEntry: u64:64.
+    let u64/i u64:0.
+    while lt /i u64:64
+        bufPush /bs /emptyB.
+        set /i wrapAdd /i u64:1.
+    structNew rawClient:
+        buckets: bufFreeze /bs
+        activeBuckets: emptyActiveBuckets
+        roleMemo: l/roleMemoEntry: }
+        hasRelScripts: false
+        relScriptIds: l/u128: }
+        hasWatermark: false
+        watermark: /u128Zero
+        hasPinOverride: false
+        pinOverride: /u128Zero
+    }.
+
+: Looks up `nodeId` in `cli`'s active-status memo (`0` = miss).
+pub v/u8/lookupActiveMemo rawClient/cli u128/nodeId
+    const u64/bIdx bitAnd u128Lo /nodeId } u64:63.
+    match get field /cli activeBuckets: } /bIdx
+        case some l/activeMemoEntry/b:
+            foreach activeMemoEntry/e: /b
+                if eq field /e nodeId: } /nodeId
+                    return field /e state:.
+            u8:0.
+        case none: u8:0.
+
+: Updates `nodeId` -> `state` in `cli`'s active-status memo.
+pub v/rawClient/putActiveMemo rawClient/cli u128/nodeId u8/state
+    const l/l/activeMemoEntry/buckets field /cli activeBuckets:.
+    const u64/bIdx bitAnd u128Lo /nodeId } u64:63.
+    const l/activeMemoEntry/oldB
+        match get /buckets /bIdx
+            case some l/activeMemoEntry/b: /b.
+            case none: l/activeMemoEntry: }.
+    let buf/activeMemoEntry/nb
+        bufNew activeMemoEntry: wrapAdd len /oldB } u64:1.
+    let b/replaced false.
+    foreach activeMemoEntry/e: /oldB
+        if eq field /e nodeId: } /nodeId
+            bufPush /nb
+                structNew activeMemoEntry:
+                    nodeId: /nodeId
+                    state: /state
+                }.
+            set /replaced true.
+        else
+            bufPush /nb /e.
+    if not /replaced
+        bufPush /nb
+            structNew activeMemoEntry:
+                nodeId: /nodeId
+                state: /state
+            }.
+    let buf/l/activeMemoEntry/out bufNew l/activeMemoEntry: u64:64.
+    bufExtend /out /buckets.
+    match bufSet /out /bIdx bufFreeze /nb
+        case ok: nop.
+        case err error/_e: nop.
+    with /cli activeBuckets: bufFreeze /out.
+
+: Appends `[atom_dc]` `ch` onto `prefix`, escaping `203`, `255`, `616`
+: (and `311` / `312` when `quoteListDelims` is `true`) with `Dc 255`.
+pub v/l/dc/pushRawAtom l/dc/prefix dc/ch b/quoteListDelims
+    let buf/dc/out bufNew dc: wrapAdd len /prefix } u64:3.
+    bufExtend /out /prefix.
+    if
+        or
+            eq /ch /dcEscape
+            or
+                eq /ch /dcStartEncapsulationBinary
+                or
+                    eq /ch /dcEvaluateValueAsAtom
+                    and /quoteListDelims
+                        or
+                            eq /ch /dcEndList
+                            eq /ch /dcListElementSeparator
+        bufPush /out /dcEscape.
+    bufPush /out /ch.
+    bufFreeze /out.
+
+: Consumes one raw `[atom_dc]` operand at `pos` in `tokens` (`Dc 255`
+: escapes the following Dc; `Dc 2239` is an ordinary unescaped atom in
+: raw graph records).
+pub v/rawAtomStep/consumeRawAtom l/dc/tokens u64/pos
+    const u64/n len /tokens.
+    if ge /pos /n
+        return
+            structNew rawAtomStep:
+                ok: false
+                ch: dc:0
+                escaped: false
+                nextPos: /pos
+            }.
+    const dc/first dcAtOr /tokens /pos dc:0.
+    if eq /first /dcEscape
+        const u64/p1 wrapAdd /pos u64:1.
+        if ge /p1 /n
+            return
+                structNew rawAtomStep:
+                    ok: false
+                    ch: dc:0
+                    escaped: true
+                    nextPos: /pos
+                }.
+        return
+            structNew rawAtomStep:
+                ok: true
+                ch: dcAtOr /tokens /p1 dc:0
+                escaped: true
+                nextPos: wrapAdd /p1 u64:1
+            }.
+    if eq /first /dcEvaluateValueAsAtom
+        return
+            structNew rawAtomStep:
+                ok: false
+                ch: dc:0
+                escaped: false
+                nextPos: /pos
+            }.
+    structNew rawAtomStep:
+        ok: true
+        ch: /first
+        escaped: false
+        nextPos: wrapAdd /pos u64:1
+    }.
+
+: Looks up a cached raw capability response in `buckets`.
+v/option/l/dc/lookupRawCache l/l/rawEntry/buckets u64/reqHash l/dc/req
+    const u64/bIdx bitAnd /reqHash u64:63.
+    match get /buckets /bIdx
+        case some l/rawEntry/b:
+            foreach rawEntry/e: /b
+                if
+                    and
+                        eq field /e reqHash: } /reqHash
+                        dcListEq field /e req: } /req
+                    return option/l/dc:some field /e resp:.
+            option/l/dc:none.
+        case none: option/l/dc:none.
+
+: Inserts `(reqHash, req, resp)` into `buckets`.
+v/l/l/rawEntry/insertRawCache l/l/rawEntry/buckets u64/reqHash
+        l/dc/req l/dc/resp
+    const u64/bIdx bitAnd /reqHash u64:63.
+    const l/rawEntry/oldB
+        match get /buckets /bIdx
+            case some l/rawEntry/b: /b.
+            case none: l/rawEntry: }.
+    let buf/rawEntry/nb bufNew rawEntry: wrapAdd len /oldB } u64:1.
+    bufExtend /nb /oldB.
+    bufPush /nb
+        structNew rawEntry: reqHash: /reqHash req: /req resp: /resp }.
+    let buf/l/rawEntry/out bufNew l/rawEntry: u64:64.
+    bufExtend /out /buckets.
+    match bufSet /out /bIdx bufFreeze /nb
+        case ok: nop.
+        case err error/_e: nop.
+    bufFreeze /out.
+
+: Prefixes `req` with `Dc 1938 Dc 641 <pinOverride>` when `cli` is
+: pinned.
+v/l/dc/wrapRawReqWithPin rawClient/cli l/dc/req
+    if not field /cli hasPinOverride: } } return /req.
+    const l/dc/head
+        pushRawAtom
+            l/dc:
+                /dcResolveToPin
+                /dcGlobalGraphSystemBlockMostRecentNodeId
+            }
+            dcFromU128 field /cli pinOverride:
+            false.
+    concat /head /req.
+
+: Executes a raw capability request through `cli`'s 64-bucket cache.
+pub v/rawCallRes/rawCallCached rawClient/cli l/dc/req
+    const l/dc/effReq wrapRawReqWithPin /cli /req.
+    const u64/reqHash hashDcList /effReq.
+    match lookupRawCache field /cli buckets: } /reqHash /effReq
+        case some l/dc/resp:
+            structNew rawCallRes: cli: /cli ok: true payload: /resp }.
+        case none:
+            const l/u8/respBytes
+                requestCapabilityBytes encodeDcStream /effReq.
+            if eq /respBytes b"/xf4/x90/x88/x86"
+                return
+                    structNew rawCallRes:
+                        cli: /cli
+                        ok: false
+                        payload:
+                            errRecord
+                                b"Host raw graph capability denied"
+                    }.
+            const tup: b l/dc }/dec decodeDcStream /respBytes.
+            if not field /dec u32:0
+                return
+                    structNew rawCallRes:
+                        cli: /cli
+                        ok: false
+                        payload:
+                            errRecord
+                                b"Malformed DcTF from raw graph query"
+                    }.
+            const l/dc/resp field /dec u32:1.
+            if isErrorRecord /resp
+                return
+                    structNew rawCallRes:
+                        cli: /cli
+                        ok: false
+                        payload: /resp
+                    }.
+            structNew rawCallRes:
+                cli:
+                    with /cli buckets:
+                        insertRawCache
+                            field /cli buckets:
+                            /reqHash
+                            /effReq
+                            /resp
+                ok: true
+                payload: /resp
+            }.
+
+: Queries the raw System-block snapshot watermark `<= active pin`.
+pub v/rawU128ListRes/rawQueryWatermark rawClient/cli
+    if field /cli hasWatermark:
+        return
+            structNew rawU128ListRes:
+                cli: /cli
+                ok: true
+                ids: l/u128: field /cli watermark: } }
+                errTokens: l/dc: }
+            }.
+    const rawCallRes/cr
+        rawCallCached /cli
+            l/dc:
+                /rawSystemGraphQueryDc
+                /dcGlobalGraphSystemBlockMostRecentNodeId
+                /dcWildcardPattern
+            }.
+    if not field /cr ok:
+        return
+            structNew rawU128ListRes:
+                cli: field /cr cli:
+                ok: false
+                ids: l/u128: }
+                errTokens: field /cr payload:
+            }.
+    const l/dc/resp field /cr payload:.
+    if
+        and
+            eq len /resp } u64:1
+            eq dcAtOr /resp u64:0 dc:0 } /dcOptionalAbsent
+        return
+            structNew rawU128ListRes:
+                cli: field /cr cli:
+                ok: true
+                ids: l/u128: }
+                errTokens: l/dc: }
+            }.
+    if
+        or
+            ne len /resp } u64:2
+            ne
+                dcAtOr /resp u64:0 dc:0
+                /dcGlobalGraphSystemBlockMostRecentNodeId
+        return
+            structNew rawU128ListRes:
+                cli: field /cr cli:
+                ok: false
+                ids: l/u128: }
+                errTokens:
+                    errRecord
+                        b"Malformed raw graph watermark response"
+            }.
+    const u128/wm u128FromDc dcAtOr /resp u64:1 dc:0.
+    const rawClient/nextCli
+        with
+            with field /cr cli: } hasWatermark: true
+            watermark:
+            /wm.
+    structNew rawU128ListRes:
+        cli: /nextCli
+        ok: true
+        ids: l/u128: /wm }
+        errTokens: l/dc: }
+    }.
+
+: Narrows `cliIn` monotonically to System-region snapshot `pinId`,
+: resetting `activeBuckets` for the new pin horizon while sharing raw
+: request buckets.
+pub v/tup: rawClient b l/dc }/pinRawClientTo rawClient/cliIn
+        u128/pinId
+    if not isSysRegionId /pinId
+        return
+            tupNew:
+                /cliIn false
+                errRecord b"Dc 641 pin ID outside System block range"
+            }.
+    const rawU128ListRes/wmRes rawQueryWatermark /cliIn.
+    const rawClient/cli field /wmRes cli:.
+    if not field /wmRes ok:
+        return tupNew: /cli false field /wmRes errTokens: } }.
+    if eq len field /wmRes ids: } } u64:0
+        return
+            tupNew:
+                /cli false
+                errRecord
+                    b"Cannot resolve Dc 641 pin against empty graph"
+            }.
+    match get field /wmRes ids: } u64:0
+        case some u128/wm:
+            if gt /pinId /wm
+                return
+                    tupNew:
+                        /cli false
+                        errRecord
+                            b"Dc 1938 pin exceeds active System graph"
+                    }.
+            if eq /pinId /wm } return tupNew: /cli true l/dc: } }.
+        case none: nop.
+    if
+        and
+            field /cli hasPinOverride:
+            eq field /cli pinOverride: } /pinId
+        return tupNew: /cli true l/dc: } }.
+    const rawClient/pinned
+        with
+            with
+                with
+                    with
+                        with
+                            with
+                                with
+                                    with /cli activeBuckets:
+                                        emptyActiveBuckets
+                                    roleMemo:
+                                    l/roleMemoEntry: }
+                                hasRelScripts:
+                                false
+                            relScriptIds:
+                            l/u128: }
+                        hasPinOverride:
+                        true
+                    pinOverride:
+                    /pinId
+                hasWatermark:
+                true
+            watermark:
+            /pinId.
+    tupNew: /pinned true l/dc: } }.
+
+: Preserves `outerCli`'s pin and active-memo state while retaining raw
+: request-cache entries accumulated in `innerCli`.
+pub v/rawClient/mergeRawClientBuckets rawClient/outerCli
+        rawClient/innerCli
+    with /outerCli buckets: field /innerCli buckets:.
+
+: Queries verbatim unfolded tokens of raw System-block node `nodeId`.
+pub v/rawOptNodeRes/rawQueryNodeVerbatim rawClient/cli u128/nodeId
+    const l/dc/head
+        pushRawAtom
+            l/dc: /rawSystemGraphQueryDc /dcBeginGraphNodeDefinition }
+            dcFromU128 /nodeId
+            false.
+    const l/dc/req
+        concat /head
+            l/dc: /dcWildcardPattern /dcEndGraphNodeDefinition }.
+    const rawCallRes/cr rawCallCached /cli /req.
+    if not field /cr ok:
+        return
+            structNew rawOptNodeRes:
+                cli: field /cr cli:
+                tag: u8:2
+                payload: field /cr payload:
+            }.
+    const l/dc/resp field /cr payload:.
+    if
+        and
+            eq len /resp } u64:1
+            eq dcAtOr /resp u64:0 dc:0 } /dcOptionalAbsent
+        return
+            structNew rawOptNodeRes:
+                cli: field /cr cli:
+                tag: u8:0
+                payload: l/dc: }
+            }.
+    const tup: b dc l/dc u64 }/lit readEscapedLiteral /resp u64:0.
+    if
+        or
+            not field /lit u32:0
+            or
+                ne field /lit u32:1 } /dcTypeString
+                ne field /lit u32:3 } len /resp
+        return
+            structNew rawOptNodeRes:
+                cli: field /cr cli:
+                tag: u8:2
+                payload:
+                    errRecord b"Malformed raw node verbatim response"
+            }.
+    structNew rawOptNodeRes:
+        cli: field /cr cli:
+        tag: u8:1
+        payload: field /lit u32:2
+    }.
+
+: Queries all raw node IDs `<= watermark` whose verbatim tokens equal
+: `targetTokens`.
+pub v/rawU128ListRes/rawQueryNodesByExactTokens rawClient/cli
+        l/dc/targetTokens
+    if eq len /targetTokens } u64:0
+        return
+            structNew rawU128ListRes:
+                cli: /cli
+                ok: true
+                ids: l/u128: }
+                errTokens: l/dc: }
+            }.
+    let buf/dc/reqBuf bufNew dc: wrapAdd len /targetTokens } u64:4.
+    bufPush /reqBuf /rawSystemGraphQueryDc.
+    bufPush /reqBuf /dcBeginGraphNodeDefinition.
+    bufPush /reqBuf /dcWildcardPattern.
+    bufExtend /reqBuf /targetTokens.
+    bufPush /reqBuf /dcEndGraphNodeDefinition.
+    const rawCallRes/cr rawCallCached /cli bufFreeze /reqBuf.
+    if not field /cr ok:
+        return
+            structNew rawU128ListRes:
+                cli: field /cr cli:
+                ok: false
+                ids: l/u128: }
+                errTokens: field /cr payload:
+            }.
+    const l/dc/resp field /cr payload:.
+    const u64/n len /resp.
+    if
+        or
+            lt /n u64:2
+            or
+                ne dcAtOr /resp u64:0 dc:0 } /dcBeginList
+                ne dcAtOr /resp wrapSub /n u64:1 } dc:0 } /dcEndList
+        return
+            structNew rawU128ListRes:
+                cli: field /cr cli:
+                ok: false
+                ids: l/u128: }
+                errTokens:
+                    errRecord b"Malformed raw exact-token ID list"
+            }.
+    let buf/u128/ids bufNew u128: u64:4.
+    let u64/i u64:1.
+    const u64/end wrapSub /n u64:1.
+    while lt /i /end
+        const rawAtomStep/st consumeRawAtom /resp /i.
+        if not field /st ok:
+            return
+                structNew rawU128ListRes:
+                    cli: field /cr cli:
+                    ok: false
+                    ids: l/u128: }
+                    errTokens:
+                        errRecord
+                            b"Invalid ID in raw exact-token list"
+                }.
+        bufPush /ids u128FromDc field /st ch:.
+        set /i field /st nextPos:.
+        if lt /i /end
+            if ne dcAtOr /resp /i dc:0 } /dcListElementSeparator
+                return
+                    structNew rawU128ListRes:
+                        cli: field /cr cli:
+                        ok: false
+                        ids: l/u128: }
+                        errTokens:
+                            errRecord
+                                b"Missing Dc 312 in raw exact ID list"
+                    }.
+            set /i wrapAdd /i u64:1.
+    structNew rawU128ListRes:
+        cli: field /cr cli:
+        ok: true
+        ids: bufFreeze /ids
+        errTokens: l/dc: }
+    }.
+
+: Queries one cursor-paginated page (`<= limit` items, `id > afterId`)
+: of raw nodes containing every token in `requiredTokens`.
+pub v/rawNodeListRes/rawQueryPostingsPage rawClient/cli b/hasAfter
+        u128/afterId u64/limit l/dc/requiredTokens
+    let l/dc/req l/dc: /rawSystemGraphQueryDc }.
+    if /hasAfter
+        set /req pushRawAtom /req dcFromU128 /afterId } false.
+    else
+        set /req concat /req l/dc: /dcOptionalAbsent }.
+    set /req concat /req tokDcNumberU64 /limit.
+    set /req concat /req l/dc: /dcBeginList /dcTypeAtomDc }.
+    let u64/ri u64:0.
+    while lt /ri len /requiredTokens
+        if gt /ri u64:0
+            set /req concat /req l/dc: /dcListElementSeparator }.
+        set /req
+            pushRawAtom /req dcAtOr /requiredTokens /ri dc:0 } true.
+        set /ri wrapAdd /ri u64:1.
+    set /req concat /req l/dc: /dcEndList }.
+    const rawCallRes/cr rawCallCached /cli /req.
+    if not field /cr ok:
+        return
+            structNew rawNodeListRes:
+                cli: field /cr cli:
+                ok: false
+                nodes: l/rawNodeRec: }
+                errTokens: field /cr payload:
+            }.
+    const l/dc/resp field /cr payload:.
+    const u64/n len /resp.
+    if
+        or
+            lt /n u64:2
+            or
+                ne dcAtOr /resp u64:0 dc:0 } /dcBeginList
+                ne dcAtOr /resp wrapSub /n u64:1 } dc:0 } /dcEndList
+        return
+            structNew rawNodeListRes:
+                cli: field /cr cli:
+                ok: false
+                nodes: l/rawNodeRec: }
+                errTokens:
+                    errRecord b"Malformed raw postings response"
+            }.
+    let buf/rawNodeRec/out bufNew rawNodeRec: u64:8.
+    let u64/i u64:1.
+    const u64/end wrapSub /n u64:1.
+    while lt /i /end
+        if ne dcAtOr /resp /i dc:0 } /dcBeginGraphNodeDefinition
+            return
+                structNew rawNodeListRes:
+                    cli: field /cr cli:
+                    ok: false
+                    nodes: l/rawNodeRec: }
+                    errTokens:
+                        errRecord b"Expected Dc 617 in raw postings"
+                }.
+        set /i wrapAdd /i u64:1.
+        const rawAtomStep/idSt consumeRawAtom /resp /i.
+        if not field /idSt ok:
+            return
+                structNew rawNodeListRes:
+                    cli: field /cr cli:
+                    ok: false
+                    nodes: l/rawNodeRec: }
+                    errTokens:
+                        errRecord b"Invalid node ID in raw postings"
+                }.
+        set /i field /idSt nextPos:.
+        const tup: b dc l/dc u64 }/lit readEscapedLiteral /resp /i.
+        if
+            or
+                not field /lit u32:0
+                ne field /lit u32:1 } /dcTypeString
+            return
+                structNew rawNodeListRes:
+                    cli: field /cr cli:
+                    ok: false
+                    nodes: l/rawNodeRec: }
+                    errTokens:
+                        errRecord
+                            b"Expected string payload in raw postings"
+                }.
+        set /i field /lit u32:3.
+        if
+            or
+                ge /i /end
+                ne dcAtOr /resp /i dc:0 } /dcEndGraphNodeDefinition
+            return
+                structNew rawNodeListRes:
+                    cli: field /cr cli:
+                    ok: false
+                    nodes: l/rawNodeRec: }
+                    errTokens:
+                        errRecord b"Missing Dc 618 in raw postings"
+                }.
+        set /i wrapAdd /i u64:1.
+        bufPush /out
+            structNew rawNodeRec:
+                nodeId: u128FromDc field /idSt ch:
+                tokens: field /lit u32:2
+            }.
+        if lt /i /end
+            if ne dcAtOr /resp /i dc:0 } /dcListElementSeparator
+                return
+                    structNew rawNodeListRes:
+                        cli: field /cr cli:
+                        ok: false
+                        nodes: l/rawNodeRec: }
+                        errTokens:
+                            errRecord
+                                b"Missing Dc 312 in raw postings"
+                    }.
+            set /i wrapAdd /i u64:1.
+    structNew rawNodeListRes:
+        cli: field /cr cli:
+        ok: true
+        nodes: bufFreeze /out
+        errTokens: l/dc: }
+    }.
+
+: Iterates all cursor-paginated raw posting pages (`64` nodes per
+: page)
+: matching `requiredTokens`.
+pub v/rawNodeListRes/rawQueryAllPostings rawClient/cli
+        l/dc/requiredTokens
+    const u64/pageSize u64:64.
+    let rawClient/curCli /cli.
+    let b/hasAfter false.
+    let u128/afterId /u128Zero.
+    let buf/rawNodeRec/all bufNew rawNodeRec: u64:16.
+    while true
+        const rawNodeListRes/pr
+            rawQueryPostingsPage /curCli
+                /hasAfter
+                /afterId
+                /pageSize
+                /requiredTokens.
+        set /curCli field /pr cli:.
+        if not field /pr ok: } } return /pr.
+        const l/rawNodeRec/page field /pr nodes:.
+        const u64/k len /page.
+        if eq /k u64:0 } break.
+        bufExtend /all /page.
+        if lt /k /pageSize } break.
+        match get /page wrapSub /k u64:1
+            case some rawNodeRec/lastRec:
+                set /hasAfter true.
+                set /afterId field /lastRec nodeId:.
+            case none: break.
+    structNew rawNodeListRes:
+        cli: /curCli
+        ok: true
+        nodes: bufFreeze /all
+        errTokens: l/dc: }
+    }.

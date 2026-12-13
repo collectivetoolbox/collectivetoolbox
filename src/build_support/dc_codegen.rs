@@ -1381,6 +1381,11 @@ pub fn generate_role_code_from_index(
     ] {
         wasm_doc_structural_shorts.insert(require_short(ident)?);
     }
+    if let Some(DcShorthand::Short(raw_q_sid)) =
+        index.shorthand_by_ident("DirectRawQueryOfSystemBlockOfGlobalGraph")
+    {
+        wasm_doc_structural_shorts.insert(raw_q_sid);
+    }
 
     let base64_digits_pat = format_short_id_pattern(&base64_digits);
     let type_tokens_pat = format_short_id_pattern(&type_tokens);

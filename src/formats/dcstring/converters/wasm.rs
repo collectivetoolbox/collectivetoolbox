@@ -7547,6 +7547,28 @@ pub fn instantiate_graph_stager_dcs_routine_session_with_limits(
     resolver: &dyn SyntaxRuleResolver,
     limits: DcWasmResourceLimits,
 ) -> Result<Option<DcWasmSession>> {
+    instantiate_graph_stager_dcs_routine_session_with_limits_and_backend(
+        routine_dc,
+        input_doc,
+        resolver,
+        limits,
+        DcWasmExecutionBackend::Auto,
+    )
+}
+
+/// Same as [`instantiate_graph_stager_dcs_routine_session_with_limits`],
+/// selecting `backend` (`Auto` prefers registered native substitutes;
+/// `ForceTinyWasm` forces bytecode execution in TinyWasm).
+///
+/// # Errors
+/// Returns an error if compiling or instantiating `routine_dc` fails.
+pub fn instantiate_graph_stager_dcs_routine_session_with_limits_and_backend(
+    routine_dc: DcChar,
+    input_doc: &DcMstr,
+    resolver: &dyn SyntaxRuleResolver,
+    limits: DcWasmResourceLimits,
+    backend: DcWasmExecutionBackend,
+) -> Result<Option<DcWasmSession>> {
     use ctb_storage_minimal::shorthand::DcShorthand;
 
     let Some(sg) = resolver.seed_graph() else {
@@ -7560,22 +7582,27 @@ pub fn instantiate_graph_stager_dcs_routine_session_with_limits(
         return Ok(None);
     }
     let most_recent = sg.system_block_most_recent_node_id();
-    let graph_target =
-        ctb_formats_dcdata::seed_graph::SystemWasmSubstituteTarget {
-            subject: routine_sh,
-            global_id: routine_dc.to_u128(),
-            defining_node_id: 0,
-            chunk_prefix: String::new(),
-            kind: ctb_formats_dcdata::seed_graph::SystemWasmSubstituteTargetKind::StageRRoutineDcs,
-        };
-    if let Ok(Some(desc)) = lookup_cached_graph_target_substitute(sg, &graph_target)
-    {
-        return Ok(Some(DcWasmSession::from_substitute_descriptor_with_limits(
-            desc,
-            input_doc,
-            most_recent,
-            limits,
-        )?));
+    if backend == DcWasmExecutionBackend::Auto {
+        let graph_target =
+            ctb_formats_dcdata::seed_graph::SystemWasmSubstituteTarget {
+                subject: routine_sh,
+                global_id: routine_dc.to_u128(),
+                defining_node_id: 0,
+                chunk_prefix: String::new(),
+                kind: ctb_formats_dcdata::seed_graph::SystemWasmSubstituteTargetKind::StageRRoutineDcs,
+            };
+        if let Ok(Some(desc)) =
+            lookup_cached_graph_target_substitute(sg, &graph_target)
+        {
+            return Ok(Some(
+                DcWasmSession::from_substitute_descriptor_with_limits(
+                    desc,
+                    input_doc,
+                    most_recent,
+                    limits,
+                )?,
+            ));
+        }
     }
     let Some(wasm_bytes) =
         compile_and_cache_graph_stager_dcs_routine_to_wasm_bytes(
@@ -7584,11 +7611,12 @@ pub fn instantiate_graph_stager_dcs_routine_session_with_limits(
     else {
         return Ok(None);
     };
-    Ok(Some(DcWasmSession::from_wasm_bytes_with_limits(
+    Ok(Some(DcWasmSession::from_wasm_bytes_with_limits_and_backend(
         wasm_bytes.as_slice(),
         input_doc,
         most_recent,
         limits,
+        backend,
     )?))
 }
 
@@ -7797,7 +7825,10 @@ pub fn run_graph_stager_dcs_routine_with_quota(
     Ok(Some(output))
 }
 
-pub use ctb_formats_dcdata::minimal_query::PRE_DC_2608_BOOTSTRAP_PIN_NODE_ID;
+/// First immutable System-graph node ID whose `Dc 2608` (`Convert Dc string to
+/// WASM`) supports pre-StageR-`Dc 2608` snapshots (`< l8589993123`) and
+/// in-graph `Dc 1938` (`Resolve to pin`).
+pub const PRE_DC_2608_BOOTSTRAP_PIN_NODE_ID: u128 = 8_590_029_659;
 
 /// Loads the frozen [`DatasetRuleResolver`](ctb_formats_dcdata::syntax::DatasetRuleResolver)
 /// at [`PRE_DC_2608_BOOTSTRAP_PIN_NODE_ID`].

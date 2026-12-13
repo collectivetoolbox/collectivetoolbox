@@ -159,6 +159,7 @@ mod transpiled {
                 }
             }
 
+            #[allow(clippy::len_without_is_empty, reason = "Generated StageL 3 SlBuf exposes len() matching StageL 3 bufLen opcode")]
             pub fn len(&self) -> u64 {
                 let st = self.inner.borrow();
                 let Ok(n) = u64::try_from(st.elems.len()) else {
@@ -327,7 +328,7 @@ mod transpiled {
         }
     }
 
-    enum SlTailGroup0 {
+    pub enum SlTailGroup0 {
         Alpha0P(sl3_rt::SlStruct15, sl3_rt::SlStruct15),
         Bravo1Q(sl3_rt::SlStruct15, sl3_rt::SlStruct15),
         Charlie2R(sl3_rt::SlStruct13, sl3_rt::SlStruct13),
@@ -427,7 +428,7 @@ mod transpiled {
         }
     }
 
-    enum SlTailGroup1 {
+    pub enum SlTailGroup1 {
         Alpha0P(sl3_rt::SlStruct15, sl3_rt::SlStruct15),
         Bravo1Q(u64, u64),
         Charlie2R(sl3_rt::SlStruct15, sl3_rt::SlStruct15),
@@ -463,7 +464,7 @@ mod transpiled {
         }
     }
 
-    enum SlTailGroup2 {
+    pub enum SlTailGroup2 {
         Alpha0P(i64),
         Bravo1Q(sl3_rt::SlStruct15),
         Charlie2R(sl3_rt::SlStruct13, sl3_rt::SlStruct13),
@@ -495,7 +496,7 @@ mod transpiled {
         }
     }
 
-    enum SlTailGroup3 {
+    pub enum SlTailGroup3 {
         Alpha0P(sl3_rt::SlStruct15),
         Bravo1Q(sl3_rt::SlStruct15),
         Charlie2R(sl3_rt::SlStruct15),
@@ -521,7 +522,7 @@ mod transpiled {
         }
     }
 
-    enum SlTailGroup4 {
+    pub enum SlTailGroup4 {
         Alpha0P(u32),
         Bravo1Q(bool, sl3_rt::SlList<u32>),
         Charlie2R(u64),
@@ -549,7 +550,7 @@ mod transpiled {
         }
     }
 
-    enum SlTailGroup5 {
+    pub enum SlTailGroup5 {
         Alpha0P(sl3_rt::SlStruct13),
         Bravo1Q(sl3_rt::SlStruct15),
         Charlie2R(sl3_rt::SlStruct0),
@@ -567,7 +568,7 @@ mod transpiled {
         }
     }
 
-    enum SlTailGroup6 {
+    pub enum SlTailGroup6 {
         Alpha0P(sl3_rt::SlStruct15),
         Bravo1Q(sl3_rt::SlStruct0),
     }
@@ -583,7 +584,7 @@ mod transpiled {
         }
     }
 
-    enum SlTailGroup7 {
+    pub enum SlTailGroup7 {
         Alpha0P(sl3_rt::SlStruct15),
         Bravo1Q(sl3_rt::SlStruct0),
     }
@@ -599,7 +600,7 @@ mod transpiled {
         }
     }
 
-    enum SlTailGroup8 {
+    pub enum SlTailGroup8 {
         Alpha0P(sl3_rt::SlStruct15),
         Bravo1Q(sl3_rt::SlStruct0),
     }
@@ -615,7 +616,7 @@ mod transpiled {
         }
     }
 
-    enum SlTailGroup9 {
+    pub enum SlTailGroup9 {
         Alpha0P(sl3_rt::SlStruct13),
         Bravo1Q(sl3_rt::SlStruct0),
     }
@@ -631,7 +632,7 @@ mod transpiled {
         }
     }
 
-    enum SlTailGroup10 {
+    pub enum SlTailGroup10 {
         Alpha0P(sl3_rt::SlStruct13),
         Bravo1Q(sl3_rt::SlStruct0),
     }
@@ -647,7 +648,7 @@ mod transpiled {
         }
     }
 
-    enum SlTailGroup11 {
+    pub enum SlTailGroup11 {
         Alpha0P(sl3_rt::SlList<u32>),
     }
     fn sl_trampoline_11(mut step: sl3_rt::SlStep<sl3_rt::SlList<u32>, SlTailGroup11>) -> sl3_rt::SlList<u32> {
@@ -661,7 +662,7 @@ mod transpiled {
         }
     }
 
-    enum SlTailGroup12 {
+    pub enum SlTailGroup12 {
         Alpha0P(sl3_rt::SlStruct0, sl3_rt::SlStruct0),
         Bravo1Q(sl3_rt::SlStruct0),
         Charlie2R(sl3_rt::SlStruct14, sl3_rt::SlStruct14),
@@ -685,7 +686,7 @@ mod transpiled {
         }
     }
 
-    enum SlTailGroup13 {
+    pub enum SlTailGroup13 {
         Alpha0P(sl3_rt::SlStruct0),
         Bravo1Q(sl3_rt::SlStruct15, sl3_rt::SlStruct15),
     }
@@ -701,7 +702,7 @@ mod transpiled {
         }
     }
 
-    enum SlTailGroup14 {
+    pub enum SlTailGroup14 {
         Alpha0P(sl3_rt::SlStruct0, sl3_rt::SlStruct0),
     }
     fn sl_trampoline_14(mut step: sl3_rt::SlStep<(bool, sl3_rt::SlStruct14, u8), SlTailGroup14>) -> (bool, sl3_rt::SlStruct14, u8) {
@@ -715,7 +716,7 @@ mod transpiled {
         }
     }
 
-    enum SlTailGroup15 {
+    pub enum SlTailGroup15 {
         Alpha0P(sl3_rt::SlStruct0, sl3_rt::SlStruct0),
         Bravo1Q(i32, i32),
     }
@@ -731,7 +732,7 @@ mod transpiled {
         }
     }
 
-    enum SlTailGroup16 {
+    pub enum SlTailGroup16 {
         Alpha0P(u8, u8),
     }
     fn sl_trampoline_16(mut step: sl3_rt::SlStep<u8, SlTailGroup16>) -> u8 {
@@ -745,7 +746,7 @@ mod transpiled {
         }
     }
 
-    enum SlTailGroup17 {
+    pub enum SlTailGroup17 {
         Alpha0P(i64, i64),
     }
     fn sl_trampoline_17(mut step: sl3_rt::SlStep<i64, SlTailGroup17>) -> i64 {
@@ -759,7 +760,7 @@ mod transpiled {
         }
     }
 
-    enum SlTailGroup18 {
+    pub enum SlTailGroup18 {
         Alpha0P(u64, u64),
     }
     fn sl_trampoline_18(mut step: sl3_rt::SlStep<u64, SlTailGroup18>) -> u64 {
@@ -773,7 +774,7 @@ mod transpiled {
         }
     }
 
-    enum SlTailGroup19 {
+    pub enum SlTailGroup19 {
         Alpha0P(sl3_rt::SlStruct1),
         Bravo1Q(u32, bool, sl3_rt::SlStruct15),
         Charlie2R(sl3_rt::SlList<sl3_rt::SlStruct1>, sl3_rt::SlList<sl3_rt::SlList<sl3_rt::SlStruct1>>),
@@ -803,7 +804,7 @@ mod transpiled {
         }
     }
 
-    enum SlTailGroup20 {
+    pub enum SlTailGroup20 {
         Alpha0P(sl3_rt::SlStruct15),
         Bravo1Q(sl3_rt::SlStruct15),
     }
@@ -819,7 +820,7 @@ mod transpiled {
         }
     }
 
-    enum SlTailGroup21 {
+    pub enum SlTailGroup21 {
         Alpha0P(sl3_rt::SlList<sl3_rt::SlStruct1>),
     }
     fn sl_trampoline_21(mut step: sl3_rt::SlStep<(bool, sl3_rt::SlList<sl3_rt::SlStruct1>, u8), SlTailGroup21>) -> (bool, sl3_rt::SlList<sl3_rt::SlStruct1>, u8) {
@@ -833,7 +834,7 @@ mod transpiled {
         }
     }
 
-    enum SlTailGroup22 {
+    pub enum SlTailGroup22 {
         Alpha0P(sl3_rt::SlList<sl3_rt::SlStruct1>),
     }
     fn sl_trampoline_22(mut step: sl3_rt::SlStep<(bool, sl3_rt::SlStruct4, u8), SlTailGroup22>) -> (bool, sl3_rt::SlStruct4, u8) {
@@ -847,7 +848,7 @@ mod transpiled {
         }
     }
 
-    enum SlTailGroup23 {
+    pub enum SlTailGroup23 {
         Alpha0P(sl3_rt::SlList<sl3_rt::SlStruct1>),
     }
     fn sl_trampoline_23(mut step: sl3_rt::SlStep<(bool, sl3_rt::SlStruct1, u8), SlTailGroup23>) -> (bool, sl3_rt::SlStruct1, u8) {
@@ -861,7 +862,7 @@ mod transpiled {
         }
     }
 
-    enum SlTailGroup24 {
+    pub enum SlTailGroup24 {
         Alpha0P(sl3_rt::SlList<sl3_rt::SlStruct1>),
         Bravo1Q(sl3_rt::SlList<sl3_rt::SlStruct1>),
     }
@@ -877,7 +878,7 @@ mod transpiled {
         }
     }
 
-    enum SlTailGroup25 {
+    pub enum SlTailGroup25 {
         Alpha0P(sl3_rt::SlList<sl3_rt::SlStruct1>, u64),
     }
     fn sl_trampoline_25(mut step: sl3_rt::SlStep<(bool, sl3_rt::SlStruct7), SlTailGroup25>) -> (bool, sl3_rt::SlStruct7) {
@@ -891,7 +892,7 @@ mod transpiled {
         }
     }
 
-    enum SlTailGroup26 {
+    pub enum SlTailGroup26 {
         Alpha0P(sl3_rt::SlList<sl3_rt::SlStruct1>, u8, sl3_rt::SlList<sl3_rt::SlStruct1>),
     }
     fn sl_trampoline_26(mut step: sl3_rt::SlStep<sl3_rt::SlStruct9, SlTailGroup26>) -> sl3_rt::SlStruct9 {

@@ -17,9 +17,10 @@ You should have received a copy of the GNU Affero General Public License along
 with this program.  If not, see <https://www.gnu.org/licenses/>.
 */
 
-//! Canonical semantics-free evaluator for `Dc 1939` (`Minimal query of system
-//! graph`) shared by both the WASM capability runtime and transpiled StageR
-//! host-bridge tools.
+//! Semantics-free raw System-block graph query handler
+//! (`DirectRawQueryOfSystemBlockOfGlobalGraph`, `Dc 1961`) and host-bridge
+//! dispatcher delegating `Dc 1939` (`Minimal query of system graph`) to
+//! in-graph StageR 3 `std/formats/dcdata/minimal_query`.
 
 #[allow(
     unused_imports,
@@ -28,52 +29,33 @@ with this program.  If not, see <https://www.gnu.org/licenses/>.
 )]
 use crate::utilities::*;
 
-use std::collections::HashSet;
 use std::rc::Rc;
 use std::sync::Arc;
 
 use crate::DcChar;
 use crate::dc::{
     DC_BEGIN_ERROR_RECORD, DC_BEGIN_GRAPH_NODE_DEFINITION, DC_BEGIN_LIST,
-    DC_BEGIN_LITERAL, DC_BEGIN_TYPE_DEF, DC_END_ERROR_RECORD,
-    DC_END_GRAPH_NODE_DEFINITION, DC_END_LIST, DC_END_LITERAL,
-    DC_END_TYPE_DEF, DC_ESCAPE,
-    DC_GLOBAL_GRAPH_SYSTEM_BLOCK_MOST_RECENT_NODE_ID, DC_IS_EQUAL_TO,
-    DC_IS_INSTANCE_OF, DC_LIST_ELEMENT_SEPARATOR, DC_OPTIONAL_ABSENT,
-    DC_QUOTE_FOLLOWING_DC_AS_ATOM, DC_TYPE_STRING,
+    DC_BEGIN_LITERAL, DC_BEGIN_NUMBER, DC_BEGIN_TYPE_DEF,
+    DC_END_ERROR_RECORD, DC_END_GRAPH_NODE_DEFINITION, DC_END_LIST,
+    DC_END_LITERAL, DC_END_NUMBER, DC_END_TYPE_DEF, DC_ESCAPE,
+    DC_EVALUATE_VALUE_AS_ATOM,
+    DC_GLOBAL_GRAPH_SYSTEM_BLOCK_MOST_RECENT_NODE_ID,
+    DC_LIST_ELEMENT_SEPARATOR, DC_MINIMAL_SYSTEM_GRAPH_QUERY,
+    DC_OPTIONAL_ABSENT, DC_QUOTE_FOLLOWING_DC_AS_ATOM, DC_RESOLVE_TO_PIN,
+    DC_TYPE_ATOM_DC, DC_TYPE_STRING, DC_WILDCARD_PATTERN,
 };
 use crate::global_graph_layout::{SYSTEM_REGION_END, SYSTEM_REGION_START};
 use crate::seed_graph::SeedGraphIndex;
 use crate::shorthand::DcShorthand;
 use crate::stagel3::stager_host_bridge;
-use crate::support::graph_ledger::SeedEntityKey;
-use crate::syntax::{
-    DatasetRuleResolver, DcRole, SyntaxRuleResolver,
-    syntax_resolver_at_most_recent,
-};
+use crate::syntax::DcRole;
 
-/// First immutable System-graph node ID whose `Dc 2608` (`Convert Dc string to
-/// WASM`) supports pre-StageR-`Dc 2608` snapshots (`< l8589993123`) and
-/// in-graph `Dc 1938` (`Resolve to pin`).
-///
-/// Historical snapshots predating StageR `Dc 2608` (`< l8589993123`) bootstrap
-/// through this fixed frozen pin rather than unpinned `HEAD`, ensuring future
-/// changes to `dc_to_wasm.sr3` or newly added `.Semantic:Relationship` verbs
-/// cannot alter historical pin replay.
-pub const PRE_DC_2608_BOOTSTRAP_PIN_NODE_ID: u128 = 8_590_029_659;
+/// Global Document Character ID of `Dc 1961`
+/// (`Direct raw query of System block of global graph`).
+pub const DIRECT_RAW_SYSTEM_GRAPH_QUERY_DC_ID: u128 = 1_116_073;
 
-fn frozen_pre_dc_2608_bootstrap_resolver()
--> Option<&'static DatasetRuleResolver> {
-    static FROZEN_BOOT_RESOLVER: std::sync::OnceLock<
-        Option<Arc<DatasetRuleResolver>>,
-    > = std::sync::OnceLock::new();
-    FROZEN_BOOT_RESOLVER
-        .get_or_init(|| {
-            syntax_resolver_at_most_recent(PRE_DC_2608_BOOTSTRAP_PIN_NODE_ID)
-                .ok()
-        })
-        .as_deref()
-}
+/// Maximum number of raw posting records returned in a single page.
+const MAX_RAW_POSTING_PAGE_LIMIT: usize = 4096;
 
 /// Encodes `msg` inside a structured `Dc 552 .. Dc 553` error record.
 #[must_use]
@@ -112,206 +94,89 @@ pub fn encode_dc_string_literal_tokens(chars: &[DcChar]) -> Vec<DcChar> {
     out
 }
 
-fn token_fills_role_in_context(
-    sg: &SeedGraphIndex,
-    resolver: Option<&dyn SyntaxRuleResolver>,
-    tok: u128,
-    role: DcRole,
-) -> bool {
-    resolver.is_some_and(|res| res.token_fills_role(tok, role))
-        || sg.token_fills_canonical_or_equiv_role(tok, role)
-}
-
-fn resolve_relationship_verb(
-    sg: &SeedGraphIndex,
-    resolver: Option<&dyn SyntaxRuleResolver>,
-    verb_gid: u128,
-) -> Option<DcShorthand> {
-    if let Some(res) = resolver
-        && res.matches_script(".Semantic:Relationship", verb_gid)
-    {
-        return Some(DcShorthand::from_global_id(
-            res.canonical_token(verb_gid),
-        ));
-    }
-    let rel_script_id = sg
-        .seed_entity_ids
-        .get(&SeedEntityKey::Script(String::from(".Semantic:Relationship")))
-        .copied();
-    if let Some(rel_id) = rel_script_id {
-        let sh_instance_of = DcShorthand::from_global_id(DC_IS_INSTANCE_OF.0);
-        let eq_verb = DcShorthand::from_global_id(DC_IS_EQUAL_TO.0);
-        let start = DcShorthand::from_global_id(verb_gid);
-        let mut visited = HashSet::new();
-        visited.insert(start);
-        let mut stack = vec![start];
-        let mut best: Option<u128> = None;
-        while let Some(cur) = stack.pop() {
-            let matches_rel = sg
-                .get_direct_objects(sh_instance_of, cur)
-                .contains(&DcShorthand::Long(rel_id));
-            if matches_rel
-                && let Ok(cid) = cur.to_global_id()
-            {
-                // Reason for fallback: When no equivalent relationship verb has
-                // been recorded yet, the first matching candidate initializes
-                // the running minimum.
-                best = Some(best.map_or(cid, |prev| prev.min(cid)));
-            }
-            if let Some(objs) =
-                sg.direct_objects_by_verb_subj.get(&(eq_verb, cur))
-            {
-                for &p in objs {
-                    if visited.insert(p) {
-                        stack.push(p);
-                    }
-                }
-            }
-            if let Some(subjs) =
-                sg.direct_subjects_by_verb_obj.get(&(eq_verb, cur))
-            {
-                for &p in subjs {
-                    if visited.insert(p) {
-                        stack.push(p);
-                    }
-                }
-            }
-        }
-        if let Some(canon_id) = best {
-            return Some(DcShorthand::from_global_id(canon_id));
-        }
-    }
-    // Early historical snapshots (`< PRE_DC_2608_BOOTSTRAP_PIN_NODE_ID`, e.g.
-    // `l8589958834`) predate relationship Dcs queried by the frozen bootstrap
-    // compiler (such as `Dc 646` context qualifiers). Fall back strictly to the
-    // resolver frozen at `PRE_DC_2608_BOOTSTRAP_PIN_NODE_ID`—never unpinned
-    // `HEAD`—and only when `sg`'s watermark precedes that bootstrap pin, so
-    // relationship verbs added in later epochs cannot leak into pinned queries.
-    if sg
-        .system_block_most_recent_node_id()
-        .is_some_and(|wm| wm < PRE_DC_2608_BOOTSTRAP_PIN_NODE_ID)
-        && let Some(boot_res) = frozen_pre_dc_2608_bootstrap_resolver()
-    {
-        return boot_res
-            .matches_script(".Semantic:Relationship", verb_gid)
-            .then(|| {
-                DcShorthand::from_global_id(boot_res.canonical_token(verb_gid))
-            });
-    }
-    None
-}
-
-fn push_atom_dc(
-    out: &mut Vec<DcChar>,
-    ch: DcChar,
-    sg: &SeedGraphIndex,
-    resolver: Option<&dyn SyntaxRuleResolver>,
-) {
-    let u = ch.0;
-    if token_fills_role_in_context(
-        sg,
-        resolver,
-        u,
-        DcRole::StartEncapsulationBinary,
-    ) || token_fills_role_in_context(sg, resolver, u, DcRole::Escape)
-        || token_fills_role_in_context(
-            sg,
-            resolver,
-            u,
-            DcRole::EvaluateValueAsAtom,
-        )
-        || token_fills_role_in_context(
-            sg,
-            resolver,
-            u,
-            DcRole::QuoteFollowingDcAsAtom,
-        )
-    {
-        out.push(DC_ESCAPE);
-    }
-    out.push(ch);
-}
-
-fn consume_atom_dc(
-    tokens: &[u128],
-    pos: usize,
-    sg: &SeedGraphIndex,
-    resolver: Option<&dyn SyntaxRuleResolver>,
-) -> Result<(u128, bool, usize)> {
+fn consume_raw_atom_dc(tokens: &[u128], pos: usize) -> Result<(u128, usize)> {
     let &first = tokens
         .get(pos)
-        .context("Unexpected EOF reading [atom_dc]")?;
-    if token_fills_role_in_context(sg, resolver, first, DcRole::Escape) {
+        .context("Unexpected EOF reading raw [atom_dc]")?;
+    if first == DC_ESCAPE.0 {
         let next_pos = pos.saturating_add(1);
         let &escaped = tokens
             .get(next_pos)
-            .context("Dangling Dc 255 escape in [atom_dc]")?;
-        return Ok((escaped, true, next_pos.saturating_add(1)));
-    }
-    if token_fills_role_in_context(
-        sg,
-        resolver,
-        first,
-        DcRole::QuoteFollowingDcAsAtom,
-    ) {
-        let next_pos = pos.saturating_add(1);
-        let &second = tokens
-            .get(next_pos)
-            .context("Dangling Dc 2239 escape in [atom_dc]")?;
-        if token_fills_role_in_context(sg, resolver, second, DcRole::Escape) {
-            let p2 = pos.saturating_add(2);
-            let &third = tokens
-                .get(p2)
-                .context("Dangling Dc 2239 255 escape in [atom_dc]")?;
-            return Ok((third, true, p2.saturating_add(1)));
-        }
-        return Ok((second, true, next_pos.saturating_add(1)));
+            .context("Dangling Dc 255 escape in raw [atom_dc]")?;
+        return Ok((escaped, next_pos.saturating_add(1)));
     }
     ensure!(
-        !token_fills_role_in_context(
-            sg,
-            resolver,
-            first,
-            DcRole::StartEncapsulationBinary,
-        ) && !token_fills_role_in_context(
-            sg,
-            resolver,
-            first,
-            DcRole::EvaluateValueAsAtom,
-        ),
-        "Unsupported non-atomic Dc l{first} in minimal [atom_dc] operand"
+        first != DC_EVALUATE_VALUE_AS_ATOM.0,
+        "Unsupported non-atomic Dc l{first} in raw [atom_dc]"
     );
-    Ok((first, false, pos.saturating_add(1)))
+    Ok((first, pos.saturating_add(1)))
 }
 
-/// Evaluates the body (`rest`, after `Dc 1939`) of a minimal System graph query
-/// against `sg`, returning raw response [`DcChar`] tokens.
+fn consume_raw_dc_number_usize(
+    tokens: &[u128],
+    pos: usize,
+) -> Result<(usize, usize)> {
+    const BASE64_ZERO_GID: u128 = 1_114_239;
+    const BASE64_MAX_GID: u128 = 1_114_302;
+
+    ensure!(
+        tokens.get(pos) == Some(&DC_BEGIN_NUMBER.0),
+        "Expected Dc 6 opening [number] in raw posting query"
+    );
+    let fmt_pos = pos.saturating_add(1);
+    let &fmt_tok = tokens
+        .get(fmt_pos)
+        .context("Truncated [number] format token in raw posting query")?;
+    ensure!(
+        matches!(DcShorthand::from_global_id(fmt_tok), DcShorthand::Format(_)),
+        "Expected Format Dc after Dc 6 in raw posting query"
+    );
+    let mut cur = pos.saturating_add(2);
+    let mut val: u128 = 0;
+    let mut saw_digit = false;
+    while let Some(&tok) = tokens.get(cur) {
+        if tok == DC_END_NUMBER.0 {
+            ensure!(saw_digit, "Empty base64 numeral in raw posting query");
+            let val_usize = usize::try_from(val)
+                .context("Raw posting limit overflows usize")?;
+            return Ok((val_usize, cur.saturating_add(1)));
+        }
+        ensure!(
+            (BASE64_ZERO_GID..=BASE64_MAX_GID).contains(&tok),
+            "Invalid base64 digit Dc in raw posting query"
+        );
+        let digit = tok.saturating_sub(BASE64_ZERO_GID);
+        val = val
+            .checked_shl(6)
+            .and_then(|v| v.checked_add(digit))
+            .context("Raw posting limit overflow")?;
+        saw_digit = true;
+        cur = cur.saturating_add(1);
+    }
+    bail!("Unclosed Dc 6..Dc 7 [number] in raw posting query")
+}
+
+/// Evaluates the body (`rest`, after `Dc 1961`
+/// `"Direct raw query of System block of global graph"`) against `sg`
+/// (bounded by optional `max_pin`) with zero active/inactive folding,
+/// zero `Dc 638` expansion, and zero relationship-verb interpretation.
 ///
 /// # Errors
 /// Returns an error only on internal encoding overflow; malformed query syntax
 /// is returned as a structured `Dc 552 .. Dc 553` error record.
-pub fn eval_minimal_system_graph_query_tokens(
+pub fn eval_direct_raw_system_graph_query_tokens(
     sg: &SeedGraphIndex,
-    resolver: Option<&dyn SyntaxRuleResolver>,
+    max_pin: Option<u128>,
     rest: &[u128],
 ) -> Result<Vec<DcChar>> {
-    // 1. Watermark query: `Dc 641 Dc 600`
-    if rest.len() == 2
-        && let (Some(&first), Some(&second)) = (rest.first(), rest.get(1))
-        && token_fills_role_in_context(
-            sg,
-            resolver,
-            first,
-            DcRole::GlobalGraphSystemBlockMostRecentNodeId,
-        )
-        && token_fills_role_in_context(
-            sg,
-            resolver,
-            second,
-            DcRole::WildcardPattern,
-        )
+    // 1. Raw watermark query: `Dc 641 Dc 600`
+    if rest
+        == [
+            DC_GLOBAL_GRAPH_SYSTEM_BLOCK_MOST_RECENT_NODE_ID.0,
+            DC_WILDCARD_PATTERN.0,
+        ]
     {
-        return Ok(if let Some(wm) = sg.system_block_most_recent_node_id() {
+        return Ok(if let Some(wm) = sg.raw_watermark_at(max_pin) {
             vec![
                 DC_GLOBAL_GRAPH_SYSTEM_BLOCK_MOST_RECENT_NODE_ID,
                 DcChar(wm),
@@ -321,52 +186,39 @@ pub fn eval_minimal_system_graph_query_tokens(
         });
     }
 
-    // 2. Node definition read / reverse lookup: `Dc 617 ... Dc 618`
+    // 2. Raw node verbatim read / exact-token reverse lookup: `Dc 617 ... Dc 618`
     if rest.len() >= 3
-        && let (Some(&first), Some(&last)) = (rest.first(), rest.last())
-        && token_fills_role_in_context(
-            sg,
-            resolver,
-            first,
-            DcRole::BeginGraphNodeDefinition,
-        )
-        && token_fills_role_in_context(
-            sg,
-            resolver,
-            last,
-            DcRole::EndGraphNodeDefinition,
-        )
+        && rest.first() == Some(&DC_BEGIN_GRAPH_NODE_DEFINITION.0)
+        && rest.last() == Some(&DC_END_GRAPH_NODE_DEFINITION.0)
     {
         let body_end = rest.len().saturating_sub(1);
         let Some(&second) = rest.get(1) else {
             return Ok(encode_error_record_tokens(
-                "Malformed Dc 617..Dc 618 node query",
+                "Malformed Dc 617..Dc 618 raw node query",
             ));
         };
-        if token_fills_role_in_context(
-            sg,
-            resolver,
-            second,
-            DcRole::WildcardPattern,
-        ) {
+        if second == DC_WILDCARD_PATTERN.0 {
             let Some(target_tokens) = rest.get(2..body_end) else {
                 return Ok(encode_error_record_tokens(
-                    "Dc 1939 reverse node lookup requires at least one token inside 617 600 ... 618",
+                    "Raw reverse node lookup requires >= 1 token inside 617 600 ... 618",
                 ));
             };
             if target_tokens.is_empty() {
                 return Ok(encode_error_record_tokens(
-                    "Dc 1939 reverse node lookup requires at least one token inside 617 600 ... 618",
+                    "Raw reverse node lookup requires >= 1 token inside 617 600 ... 618",
                 ));
             }
             let target_shorthands: Vec<DcShorthand> = target_tokens
                 .iter()
                 .map(|&u| DcShorthand::from_global_id(u))
                 .collect();
-            let matching_ids =
-                sg.query_active_nodes_by_exact_tokens(&target_shorthands);
-            let mut out =
-                Vec::with_capacity(matching_ids.len().saturating_mul(2).saturating_add(2));
+            let matching_ids = sg.query_raw_nodes_by_exact_tokens_at(
+                &target_shorthands,
+                max_pin,
+            );
+            let mut out = Vec::with_capacity(
+                matching_ids.len().saturating_mul(2).saturating_add(2),
+            );
             out.push(DC_BEGIN_LIST);
             for (idx, &node_id) in matching_ids.iter().enumerate() {
                 if idx > 0 {
@@ -378,33 +230,27 @@ pub fn eval_minimal_system_graph_query_tokens(
             return Ok(out);
         }
 
-        let Ok((id_gid, _, after_id)) = consume_atom_dc(rest, 1, sg, resolver)
-        else {
+        let Ok((id_gid, after_id)) = consume_raw_atom_dc(rest, 1) else {
             return Ok(encode_error_record_tokens(
-                "Invalid node ID in Dc 1939 node read",
+                "Invalid node ID in raw node read",
             ));
         };
         if after_id.saturating_add(1) != body_end
-            || !rest.get(after_id).is_some_and(|&tok| {
-                token_fills_role_in_context(
-                    sg,
-                    resolver,
-                    tok,
-                    DcRole::WildcardPattern,
-                )
-            })
+            || rest.get(after_id) != Some(&DC_WILDCARD_PATTERN.0)
         {
             return Ok(encode_error_record_tokens(
                 "Expected `Dc 617 <node_id> Dc 600 Dc 618` or `Dc 617 Dc 600 <tokens...> Dc 618`",
             ));
         }
         return Ok(
-            if let Some(node_tokens) = sg.query_active_node_verbatim(id_gid) {
+            if let Some(node_tokens) =
+                sg.query_raw_node_verbatim_at(id_gid, max_pin)
+            {
                 let mut node_chars = Vec::with_capacity(node_tokens.len());
                 for &sh in node_tokens {
                     let Ok(gid) = sh.to_global_id() else {
                         return Ok(encode_error_record_tokens(&format!(
-                            "Invalid DcShorthand {sh} in node l{id_gid}"
+                            "Invalid DcShorthand {sh} in raw node l{id_gid}"
                         )));
                     };
                     node_chars.push(DcChar(gid));
@@ -416,107 +262,102 @@ pub fn eval_minimal_system_graph_query_tokens(
         );
     }
 
-    // 3. Relationship triple query: `<rel_verb|600> <subj|600> <obj|600>`
+    // 3. Cursor-paginated raw token-occurrence posting query:
+    //    `(<atom:after_id> | 316) [number: limit] 310 640 [<atom:req_1> (312 <atom:req_i>)*]? 311`
     if rest.is_empty() {
-        return Ok(encode_error_record_tokens("Empty Dc 1939 query"));
+        return Ok(encode_error_record_tokens("Empty raw System graph query"));
     }
-    let Ok((verb_gid, verb_escaped, pos_after_verb)) =
-        consume_atom_dc(rest, 0, sg, resolver)
+    let (after_id, pos_after_cursor) =
+        if rest.first() == Some(&DC_OPTIONAL_ABSENT.0) {
+            (None, 1usize)
+        } else {
+            match consume_raw_atom_dc(rest, 0) {
+                Ok((aid, nx)) => (Some(aid), nx),
+                Err(_) => {
+                    return Ok(encode_error_record_tokens(
+                        "Invalid after-ID cursor in raw posting query",
+                    ));
+                }
+            }
+        };
+    let Ok((raw_limit, pos_after_limit)) =
+        consume_raw_dc_number_usize(rest, pos_after_cursor)
     else {
         return Ok(encode_error_record_tokens(
-            "Invalid verb operand in Dc 1939 relationship query",
+            "Invalid [number] page limit in raw posting query",
         ));
     };
-    let verb_filter = if !verb_escaped
-        && token_fills_role_in_context(
-            sg,
-            resolver,
-            verb_gid,
-            DcRole::WildcardPattern,
-        )
+    let limit = raw_limit.min(MAX_RAW_POSTING_PAGE_LIMIT);
+    if rest.get(pos_after_limit) != Some(&DC_BEGIN_LIST.0)
+        || rest.get(pos_after_limit.saturating_add(1))
+            != Some(&DC_TYPE_ATOM_DC.0)
+        || rest.last() != Some(&DC_END_LIST.0)
     {
-        None
-    } else if let Some(canon_sh) =
-        resolve_relationship_verb(sg, resolver, verb_gid)
-    {
-        Some(canon_sh)
-    } else {
-        return Ok(encode_error_record_tokens(&format!(
-            "Unsupported Dc 1939 query head {}",
-            DcShorthand::from_global_id(verb_gid)
-        )));
-    };
-    let Ok((subj_gid, subj_escaped, pos_after_subj)) =
-        consume_atom_dc(rest, pos_after_verb, sg, resolver)
-    else {
         return Ok(encode_error_record_tokens(
-            "Invalid subject operand in Dc 1939 relationship query",
-        ));
-    };
-    let Ok((obj_gid, obj_escaped, pos_after_obj)) =
-        consume_atom_dc(rest, pos_after_subj, sg, resolver)
-    else {
-        return Ok(encode_error_record_tokens(
-            "Invalid object operand in Dc 1939 relationship query",
-        ));
-    };
-    if pos_after_obj != rest.len() {
-        return Ok(encode_error_record_tokens(
-            "Unexpected trailing tokens in Dc 1939 relationship query",
+            "Expected `310 640 ... 311` required-token list in raw posting query",
         ));
     }
+    let list_end = rest.len().saturating_sub(1);
+    let mut cur = pos_after_limit.saturating_add(2);
+    if cur > list_end {
+        return Ok(encode_error_record_tokens(
+            "Truncated required-token list in raw posting query",
+        ));
+    }
+    let mut required_shorthands: Vec<DcShorthand> = Vec::new();
+    while cur < list_end {
+        let Ok((req_gid, next_cur)) = consume_raw_atom_dc(rest, cur) else {
+            return Ok(encode_error_record_tokens(
+                "Invalid required token atom in raw posting query",
+            ));
+        };
+        if next_cur > list_end {
+            return Ok(encode_error_record_tokens(
+                "Malformed required token atom in raw posting query",
+            ));
+        }
+        required_shorthands.push(DcShorthand::from_global_id(req_gid));
+        cur = next_cur;
+        if cur < list_end {
+            if rest.get(cur) != Some(&DC_LIST_ELEMENT_SEPARATOR.0) {
+                return Ok(encode_error_record_tokens(
+                    "Expected Dc 312 between required tokens in raw posting query",
+                ));
+            }
+            cur = cur.saturating_add(1);
+            if cur >= list_end {
+                return Ok(encode_error_record_tokens(
+                    "Trailing Dc 312 in raw posting query",
+                ));
+            }
+        }
+    }
 
-    let subj_filter = if !subj_escaped
-        && token_fills_role_in_context(
-            sg,
-            resolver,
-            subj_gid,
-            DcRole::WildcardPattern,
-        )
-    {
-        None
-    } else {
-        Some(DcShorthand::from_global_id(subj_gid))
-    };
-    let obj_filter = if !obj_escaped
-        && token_fills_role_in_context(
-            sg,
-            resolver,
-            obj_gid,
-            DcRole::WildcardPattern,
-        )
-    {
-        None
-    } else {
-        Some(DcShorthand::from_global_id(obj_gid))
-    };
-
-    let triples = sg.query_active_relationship_triples(
-        verb_filter,
-        subj_filter,
-        obj_filter,
+    let matches = sg.query_raw_nodes_containing_all_tokens_at(
+        &required_shorthands,
+        after_id,
+        limit,
+        max_pin,
     );
     let mut out =
-        Vec::with_capacity(triples.len().saturating_mul(7).saturating_add(2));
+        Vec::with_capacity(matches.len().saturating_mul(12).saturating_add(2));
     out.push(DC_BEGIN_LIST);
-    for (idx, (stmt_id, v_sh, s_sh, o_sh)) in triples.into_iter().enumerate() {
+    for (idx, (node_id, node_tokens)) in matches.into_iter().enumerate() {
         if idx > 0 {
             out.push(DC_LIST_ELEMENT_SEPARATOR);
         }
-        let (Ok(v_gid), Ok(s_gid), Ok(o_gid)) = (
-            v_sh.to_global_id(),
-            s_sh.to_global_id(),
-            o_sh.to_global_id(),
-        ) else {
-            return Ok(encode_error_record_tokens(
-                "Invalid shorthand in matching graph statement triple",
-            ));
-        };
+        let mut node_chars = Vec::with_capacity(node_tokens.len());
+        for &sh in node_tokens {
+            let Ok(gid) = sh.to_global_id() else {
+                return Ok(encode_error_record_tokens(&format!(
+                    "Invalid DcShorthand {sh} in raw node l{node_id}"
+                )));
+            };
+            node_chars.push(DcChar(gid));
+        }
         out.push(DC_BEGIN_GRAPH_NODE_DEFINITION);
-        out.push(DcChar(stmt_id));
-        out.push(DcChar(v_gid));
-        push_atom_dc(&mut out, DcChar(s_gid), sg, resolver);
-        push_atom_dc(&mut out, DcChar(o_gid), sg, resolver);
+        out.push(DcChar(node_id));
+        out.extend(encode_dc_string_literal_tokens(&node_chars));
         out.push(DC_END_GRAPH_NODE_DEFINITION);
     }
     out.push(DC_END_LIST);
@@ -544,8 +385,106 @@ fn decode_dctf_u128s(bytes: &[u8]) -> Result<Vec<u128>> {
     Ok(out)
 }
 
-/// Services a `Dc 1939` (or `Dc 1938`-pinned `Dc 1939`) DcTF capability request
-/// against `sg`.
+/// Evaluates a raw `DirectRawQueryOfSystemBlockOfGlobalGraph` (with optional
+/// leading `Dc 1938 Dc 641 <pin>`) against `sg` (upgrading to
+/// `SeedGraphIndex::shared_with_history()` when `sg.is_from_asset_bundle()` and
+/// `pin < head_wm`).
+fn eval_raw_only_capability_dctf(
+    sg: &SeedGraphIndex,
+    req_dctf: &[u8],
+) -> Vec<u8> {
+    let Ok(tokens) = decode_dctf_u128s(req_dctf) else {
+        return encode_tokens_dctf(&encode_error_record_tokens(
+            "Malformed DcTF in raw host capability request",
+        ));
+    };
+    let Some(&head) = tokens.first() else {
+        return encode_tokens_dctf(&encode_error_record_tokens(
+            "Empty raw host capability request",
+        ));
+    };
+    let mut max_pin: Option<u128> = None;
+    let mut query_slice: &[u128] = &tokens;
+    if head == DC_RESOLVE_TO_PIN.0
+        || sg.token_fills_canonical_or_equiv_role(head, DcRole::ResolveToPin)
+    {
+        if tokens.get(1)
+            != Some(&DC_GLOBAL_GRAPH_SYSTEM_BLOCK_MOST_RECENT_NODE_ID.0)
+        {
+            return encode_tokens_dctf(&encode_error_record_tokens(
+                "Expected Dc 641 pin_description in Dc 1938 raw request",
+            ));
+        }
+        let Ok((pin_id, next_pos)) = consume_raw_atom_dc(&tokens, 2) else {
+            return encode_tokens_dctf(&encode_error_record_tokens(
+                "Invalid pin node ID in Dc 1938 raw request",
+            ));
+        };
+        if !(SYSTEM_REGION_START..=SYSTEM_REGION_END).contains(&pin_id) {
+            return encode_tokens_dctf(&encode_error_record_tokens(
+                "Dc 641 pin ID outside System block range",
+            ));
+        }
+        if let Some(wm) = sg.system_block_most_recent_node_id()
+            && pin_id > wm
+        {
+            return encode_tokens_dctf(&encode_error_record_tokens(
+                "Dc 1938 pin exceeds active System graph snapshot",
+            ));
+        }
+        max_pin = Some(pin_id);
+        // Reason for fallback: empty slice after pin is rejected below.
+        query_slice = tokens.get(next_pos..).unwrap_or(&[]);
+    }
+    let Some((&q_head, q_rest)) = query_slice.split_first() else {
+        return encode_tokens_dctf(&encode_error_record_tokens(
+            "Empty raw query after Dc 1938 pin",
+        ));
+    };
+    if q_head != DIRECT_RAW_SYSTEM_GRAPH_QUERY_DC_ID {
+        return encode_tokens_dctf(&encode_error_record_tokens(
+            "Expected DirectRawQueryOfSystemBlockOfGlobalGraph capability verb",
+        ));
+    }
+    let target_sg: &SeedGraphIndex = if sg.is_from_asset_bundle()
+        && let Some(pin_id) = max_pin
+        && sg
+            .system_block_most_recent_node_id()
+            .is_some_and(|wm| pin_id < wm)
+    {
+        let hist = match SeedGraphIndex::shared_with_history() {
+            Ok(h) => h.as_ref(),
+            Err(err) => {
+                return encode_tokens_dctf(&encode_error_record_tokens(
+                    &err.to_string(),
+                ));
+            }
+        };
+        if let Err(err) = hist.verify_complete_history_up_to(pin_id) {
+            return encode_tokens_dctf(&encode_error_record_tokens(
+                &err.to_string(),
+            ));
+        }
+        hist
+    } else {
+        sg
+    };
+    match eval_direct_raw_system_graph_query_tokens(target_sg, max_pin, q_rest)
+    {
+        Ok(resp) => encode_tokens_dctf(&resp),
+        Err(err) => {
+            encode_tokens_dctf(&encode_error_record_tokens(&err.to_string()))
+        }
+    }
+}
+
+/// Services a `DirectRawQueryOfSystemBlockOfGlobalGraph` (`Dc 1961`) or
+/// `Dc 1939` (`Minimal query of system graph`, optionally wrapped in `Dc 1938`
+/// `Dc 641 <pin>`) DcTF capability request against `sg`.
+///
+/// All `Dc 1939` semantic folding, verb classification, `Dc 638` + `Dc 643`
+/// range expansion, and historical compatibility floors execute in-graph via
+/// transpiled `std/formats/dcdata/minimal_query`.
 #[must_use]
 pub fn eval_seed_graph_capability_dctf(
     sg: &SeedGraphIndex,
@@ -561,24 +500,27 @@ pub fn eval_seed_graph_capability_dctf(
             "Empty host capability request",
         ));
     };
-    let mut pinned_holder: Option<Arc<SeedGraphIndex>> = None;
+    let mut explicit_pin: Option<u128> = None;
     let mut query_slice: &[u128] = &tokens;
-    if sg.token_fills_canonical_or_equiv_role(head, DcRole::ResolveToPin) {
+    if head == DC_RESOLVE_TO_PIN.0
+        || sg.token_fills_canonical_or_equiv_role(head, DcRole::ResolveToPin)
+    {
         let Some(&pin_open) = tokens.get(1) else {
             return encode_tokens_dctf(&encode_error_record_tokens(
                 "Missing Dc 641 pin_description in Dc 1938 request",
             ));
         };
-        if !sg.token_fills_canonical_or_equiv_role(
-            pin_open,
-            DcRole::GlobalGraphSystemBlockMostRecentNodeId,
-        ) {
+        if pin_open != DC_GLOBAL_GRAPH_SYSTEM_BLOCK_MOST_RECENT_NODE_ID.0
+            && !sg.token_fills_canonical_or_equiv_role(
+                pin_open,
+                DcRole::GlobalGraphSystemBlockMostRecentNodeId,
+            )
+        {
             return encode_tokens_dctf(&encode_error_record_tokens(
                 "Expected Dc 641 pin_description in Dc 1938 request",
             ));
         }
-        let Ok((pin_id, _, next_pos)) = consume_atom_dc(&tokens, 2, sg, None)
-        else {
+        let Ok((pin_id, next_pos)) = consume_raw_atom_dc(&tokens, 2) else {
             return encode_tokens_dctf(&encode_error_record_tokens(
                 "Invalid pin node ID in Dc 1938 request",
             ));
@@ -595,55 +537,112 @@ pub fn eval_seed_graph_capability_dctf(
                 "Dc 1938 pin exceeds active System graph snapshot",
             ));
         }
-        let next_sg = if sg.is_from_asset_bundle() {
-            match SeedGraphIndex::load_at_most_recent_from_asset_bundle(pin_id)
-            {
-                Ok(a) => a,
-                Err(e) => {
-                    return encode_tokens_dctf(&encode_error_record_tokens(
-                        &e.to_string(),
-                    ));
-                }
-            }
-        } else {
-            sg.pinned_custom_snapshot(pin_id)
-        };
-        pinned_holder = Some(next_sg);
+        explicit_pin = Some(pin_id);
         // Reason for fallback: empty slice after pin is rejected below.
         query_slice = tokens.get(next_pos..).unwrap_or(&[]);
     }
-    let active_sg: &SeedGraphIndex = match pinned_holder.as_deref() {
-        Some(p) => p,
-        None => sg,
-    };
-    let Some((&q_head, q_rest)) = query_slice.split_first() else {
+    let Some(&q_head) = query_slice.first() else {
         return encode_tokens_dctf(&encode_error_record_tokens(
             "Empty query after Dc 1938 pin",
         ));
     };
-    if !active_sg.token_fills_canonical_or_equiv_role(
-        q_head,
-        DcRole::MinimalSystemGraphQuery,
-    ) {
+    if q_head == DIRECT_RAW_SYSTEM_GRAPH_QUERY_DC_ID {
+        return eval_raw_only_capability_dctf(sg, req_dctf);
+    }
+    if q_head != DC_MINIMAL_SYSTEM_GRAPH_QUERY.0
+        && !sg.token_fills_canonical_or_equiv_role(
+            q_head,
+            DcRole::MinimalSystemGraphQuery,
+        )
+    {
         return encode_tokens_dctf(&encode_error_record_tokens(
-            "Host bridge only supports Dc 1939 minimal system graph queries",
+            "Host bridge only supports Dc 1939 or Dc 1961 system graph queries",
         ));
     }
-    match eval_minimal_system_graph_query_tokens(active_sg, None, q_rest) {
-        Ok(resp) => encode_tokens_dctf(&resp),
-        Err(err) => {
-            encode_tokens_dctf(&encode_error_record_tokens(&err.to_string()))
+
+    // Determine outer backing raw graph and effective caller pin: when `sg` is
+    // an already-pinned asset-bundle snapshot (`sg_wm < shared_wm`), pass
+    // `Dc 1938 Dc 641 <eff_pin>` into `minimal_query.sr3` backed by `shared` so
+    // in-graph historical floors can read `shared_with_history` while user
+    // queries remain monotonically pinned to `eff_pin <= sg_wm`.
+    let (outer_arc, eff_req_dctf): (Option<Arc<SeedGraphIndex>>, Vec<u8>) =
+        if sg.is_from_asset_bundle()
+            && let Ok(shared) = SeedGraphIndex::shared()
+        {
+            let eff_pin = explicit_pin.or_else(|| {
+                let sg_wm = sg.system_block_most_recent_node_id()?;
+                let head_wm = shared.system_block_most_recent_node_id()?;
+                (sg_wm < head_wm).then_some(sg_wm)
+            });
+            let forwarded = if let Some(pin_id) = eff_pin
+                && explicit_pin.is_none()
+            {
+                let mut prefixed =
+                    Vec::with_capacity(query_slice.len().saturating_add(3));
+                prefixed.push(DC_RESOLVE_TO_PIN);
+                prefixed.push(DC_GLOBAL_GRAPH_SYSTEM_BLOCK_MOST_RECENT_NODE_ID);
+                prefixed.push(DcChar(pin_id));
+                for &u in query_slice {
+                    prefixed.push(DcChar(u));
+                }
+                encode_tokens_dctf(&prefixed)
+            } else {
+                req_dctf.to_vec()
+            };
+            (Some(Arc::clone(shared)), forwarded)
+        } else {
+            (None, req_dctf.to_vec())
+        };
+
+    let raw_sg_arc = if let Some(shared_arc) = outer_arc {
+        shared_arc
+    } else if let Some(upgraded) = sg.try_upgrade_arc() {
+        upgraded
+    } else {
+        Arc::new(sg.clone())
+    };
+
+    const MAX_DC_1939_BRIDGE_CACHE_ENTRIES: usize = 16_384;
+    const MAX_DC_1939_CACHE_REQ_BYTES: usize = 65_536;
+    const MAX_DC_1939_CACHE_RESP_BYTES: usize = 262_144;
+    static DC_1939_BRIDGE_CACHE: std::sync::OnceLock<
+        std::sync::Mutex<std::collections::HashMap<(u64, Vec<u8>), Arc<[u8]>>>,
+    > = std::sync::OnceLock::new();
+
+    let cache_sg_id = raw_sg_arc.instance_id();
+    let can_cache_req = eff_req_dctf.len() <= MAX_DC_1939_CACHE_REQ_BYTES;
+    if can_cache_req {
+        let cache = DC_1939_BRIDGE_CACHE
+            .get_or_init(|| std::sync::Mutex::new(std::collections::HashMap::new()));
+        if let Ok(guard) = cache.lock()
+            && let Some(hit) = guard.get(&(cache_sg_id, eff_req_dctf.clone()))
+        {
+            return hit.to_vec();
         }
     }
+
+    let req_for_eval = eff_req_dctf.clone();
+    let raw_cb: Rc<dyn Fn(&[u8]) -> Vec<u8>> = Rc::new(move |raw_req: &[u8]| {
+        eval_raw_only_capability_dctf(&raw_sg_arc, raw_req)
+    });
+    let resp_arc = stager_host_bridge::with_capability_handler(raw_cb, move || {
+        stager_host_bridge::eval_minimal_system_graph_query_dctf(&req_for_eval)
+    });
+    if can_cache_req && resp_arc.len() <= MAX_DC_1939_CACHE_RESP_BYTES {
+        let cache = DC_1939_BRIDGE_CACHE
+            .get_or_init(|| std::sync::Mutex::new(std::collections::HashMap::new()));
+        if let Ok(mut guard) = cache.lock() {
+            if guard.len() >= MAX_DC_1939_BRIDGE_CACHE_ENTRIES {
+                guard.clear();
+            }
+            guard.insert((cache_sg_id, eff_req_dctf), Arc::clone(&resp_arc));
+        }
+    }
+    resp_arc.to_vec()
 }
 
 /// Runs `run` with `sg` servicing `Dc 2616` (`requestCapability`) calls from
 /// transpiled StageR host-bridge routines directly on the calling thread.
-///
-/// Reuses `sg`'s registered `Arc` when available, or memoizes a per-thread
-/// `Arc<SeedGraphIndex>` keyed by `sg.instance_id()` so repeated bundler calls
-/// against a stack-owned `SeedGraphIndex` run in-thread with zero thread spawns
-/// or channel context switches.
 ///
 /// # Errors
 /// Infallible wrapper returning `Ok(run())`.
@@ -754,21 +753,29 @@ mod tests {
         DC_WILDCARD_PATTERN,
     };
 
+    fn eval_dc_1939_via_capability(
+        sg: &SeedGraphIndex,
+        query_body: &[DcChar],
+    ) -> Result<Vec<DcChar>> {
+        let mut req = Vec::with_capacity(query_body.len() + 1);
+        req.push(DC_MINIMAL_SYSTEM_GRAPH_QUERY);
+        req.extend_from_slice(query_body);
+        let resp_dctf =
+            eval_seed_graph_capability_dctf(sg, &encode_tokens_dctf(&req));
+        Ok(decode_dctf_u128s(&resp_dctf)?
+            .into_iter()
+            .map(DcChar)
+            .collect())
+    }
+
     #[crate::ctb_test]
-    fn test_pre_bootstrap_verb_fallback_is_frozen_and_blocks_post_bootstrap_verbs()
+    fn test_in_graph_pre_bootstrap_verb_floor_blocks_post_bootstrap_verbs()
     -> Result<()> {
         let head_sg = SeedGraphIndex::shared()?;
 
-        // 1. At HEAD, post-bootstrap `Dc 2736` (`IsDeterministic`) resolves and returns
-        //    the active statement `2736 648 517` (`IsDeterministic WasmNop BooleanTrue`).
-        let head_resp = eval_minimal_system_graph_query_tokens(
+        let head_resp = eval_dc_1939_via_capability(
             head_sg,
-            None,
-            &[
-                DC_IS_DETERMINISTIC.0,
-                DC_WASM_NOP.0,
-                DC_BOOLEAN_TRUE.0,
-            ],
+            &[DC_IS_DETERMINISTIC, DC_WASM_NOP, DC_BOOLEAN_TRUE],
         )?;
         assert_eq!(head_resp.first(), Some(&DC_BEGIN_LIST));
         assert_eq!(head_resp.last(), Some(&DC_END_LIST));
@@ -777,69 +784,440 @@ mod tests {
             "Expected at least one matching IsDeterministic triple at HEAD, got {head_resp:?}"
         );
 
-        // 2. At `PRE_DC_2608_BOOTSTRAP_PIN_NODE_ID` (`8_590_029_659`), pre-bootstrap `Dc 646`
-        //    (`InContextOf`) succeeds, while post-bootstrap `Dc 2736` (`IsDeterministic`)
-        //    returns a `Dc 552..Dc 553` error record instead of leaking from HEAD!
         let boot_sg = SeedGraphIndex::load_at_most_recent_from_asset_bundle(
-            PRE_DC_2608_BOOTSTRAP_PIN_NODE_ID,
+            8_590_029_659,
         )?;
-        let boot_ctx_resp = eval_minimal_system_graph_query_tokens(
+        let boot_ctx_resp = eval_dc_1939_via_capability(
             &boot_sg,
-            None,
-            &[
-                DC_IN_CONTEXT_OF.0,
-                DC_WILDCARD_PATTERN.0,
-                DC_WILDCARD_PATTERN.0,
-            ],
+            &[DC_IN_CONTEXT_OF, DC_WILDCARD_PATTERN, DC_WILDCARD_PATTERN],
         )?;
         assert_eq!(boot_ctx_resp.first(), Some(&DC_BEGIN_LIST));
-        let boot_post_resp = eval_minimal_system_graph_query_tokens(
+        let boot_post_resp = eval_dc_1939_via_capability(
             &boot_sg,
-            None,
-            &[
-                DC_IS_DETERMINISTIC.0,
-                DC_WASM_NOP.0,
-                DC_BOOLEAN_TRUE.0,
-            ],
+            &[DC_IS_DETERMINISTIC, DC_WASM_NOP, DC_BOOLEAN_TRUE],
         )?;
         assert_eq!(
             boot_post_resp.first(),
             Some(&DC_BEGIN_ERROR_RECORD),
-            "Post-bootstrap relationship verb Dc 2736 must NOT leak into PRE_DC_2608_BOOTSTRAP_PIN_NODE_ID queries"
+            "Post-bootstrap relationship verb Dc 2736 must NOT leak into l8590029659 queries"
         );
 
-        // 3. At an ancient pre-`Dc 646` snapshot (`l8589958834 < PRE_DC_2608_BOOTSTRAP_PIN_NODE_ID`),
-        //    pre-bootstrap `Dc 646` (`InContextOf`) still resolves via the frozen bootstrap
-        //    fallback (returning an empty list `[310, 311]`), while post-bootstrap `Dc 2736`
-        //    (`IsDeterministic`) is rejected!
         let ancient_sg =
             SeedGraphIndex::load_at_most_recent_from_asset_bundle(
-                8_589_958_834,
+                8_589_958_931,
             )?;
-        let ancient_ctx_resp = eval_minimal_system_graph_query_tokens(
+        let ancient_ctx_resp = eval_dc_1939_via_capability(
             &ancient_sg,
-            None,
-            &[
-                DC_IN_CONTEXT_OF.0,
-                DC_WILDCARD_PATTERN.0,
-                DC_WILDCARD_PATTERN.0,
-            ],
+            &[DC_IN_CONTEXT_OF, DC_WILDCARD_PATTERN, DC_WILDCARD_PATTERN],
         )?;
         assert_eq!(ancient_ctx_resp, vec![DC_BEGIN_LIST, DC_END_LIST]);
 
-        let ancient_post_resp = eval_minimal_system_graph_query_tokens(
+        let ancient_post_resp = eval_dc_1939_via_capability(
             &ancient_sg,
-            None,
-            &[
-                DC_IS_DETERMINISTIC.0,
-                DC_WASM_NOP.0,
-                DC_BOOLEAN_TRUE.0,
-            ],
+            &[DC_IS_DETERMINISTIC, DC_WASM_NOP, DC_BOOLEAN_TRUE],
         )?;
         assert_eq!(
             ancient_post_resp.first(),
             Some(&DC_BEGIN_ERROR_RECORD),
             "Post-bootstrap relationship verb Dc 2736 must NOT leak into ancient pinned queries"
+        );
+        Ok(())
+    }
+
+    #[crate::ctb_test]
+    fn test_in_graph_active_folding_for_each_ranges_and_dynamic_verbs()
+    -> Result<()> {
+        use crate::DcShorthand;
+        use crate::dc::{
+            DC_CANONICAL_NAME, DC_CHARACTER_SCRIPT,
+            DC_DISTRIBUTE_STATEMENT_OVER_EACH, DC_ENCLOSING_DOCUMENT, DC_HAS_A,
+            DC_HAS_VALUE, DC_IS_EQUAL_TO, DC_IS_INSTANCE_OF,
+            DC_LIST_ELEMENT_SEPARATOR, DC_OPTIONAL_ABSENT, DC_PREFERRED,
+            DC_RETRACTS, DC_SUPERSEDES, DC_THIS_ELEMENT, DC_TYPE_ATOM_DC,
+            DC_VALUE_RANGE,
+        };
+        use crate::support::graph_ledger::LedgerNode;
+        use ctb_storage_minimal::global_graph_layout::SYSTEM_REGION_START;
+
+        let sh = |dc: DcChar| DcShorthand::from_global_id(dc.0);
+        let mk = |offset: u128, tokens: Vec<DcShorthand>| LedgerNode {
+            id: SYSTEM_REGION_START + offset,
+            tokens,
+            comment: String::new(),
+            created_ns: Some(1),
+        };
+        let str_tokens = |s: &str| -> Vec<DcShorthand> {
+            s.chars()
+                .map(|ch| DcShorthand::Unicode(u32::from(ch)))
+                .collect()
+        };
+
+        // 0..=3: `.Semantic:Relationship` script entity + dynamic `l<custom_verb>` + `Dc 585` alias verb
+        let rel_script_id = SYSTEM_REGION_START;
+        let rel_name_val_id = SYSTEM_REGION_START + 1;
+        let rel_has_a_id = SYSTEM_REGION_START + 2;
+        let rel_has_val_id = SYSTEM_REGION_START + 3;
+        let custom_verb_id = SYSTEM_REGION_START + 4;
+        let custom_verb_inst_id = SYSTEM_REGION_START + 5;
+        let alias_verb_id = SYSTEM_REGION_START + 6;
+        let alias_eq_id = SYSTEM_REGION_START + 7;
+        let dyn_stmt_id = SYSTEM_REGION_START + 8;
+
+        // 9..=13: Multi-step `Dc 591` chain: n9 -> n10 (via n11) -> n12 (via n13)
+        let n9 = SYSTEM_REGION_START + 9;
+        let n10 = SYSTEM_REGION_START + 10;
+        let n11_sup = SYSTEM_REGION_START + 11;
+        let n12 = SYSTEM_REGION_START + 12;
+        let n13_sup = SYSTEM_REGION_START + 13;
+
+        // 14..=16: Retracted retraction: n14 retracted by n15, n15 retracted by n16 => n14 active!
+        let n14 = SYSTEM_REGION_START + 14;
+        let n15_ret = SYSTEM_REGION_START + 15;
+        let n16_unret = SYSTEM_REGION_START + 16;
+
+        // 17..=20: Cascading `Dc 610` & `Dc 570` inactivation when `Dc 584` (`n17`) is retracted (`n20`)
+        let n17_ha = SYSTEM_REGION_START + 17;
+        let n18_hv = SYSTEM_REGION_START + 18;
+        let n19_pref = SYSTEM_REGION_START + 19;
+        let n20_ret_ha = SYSTEM_REGION_START + 20;
+
+        // 21..=22: `Dc 638` with `Dc 643` range `u65..=u67` + singleton `u90`
+        let cat_id = SYSTEM_REGION_START + 21;
+        let fe_id = SYSTEM_REGION_START + 22;
+
+        let nodes = vec![
+            mk(
+                0,
+                vec![
+                    sh(DC_IS_INSTANCE_OF),
+                    sh(DC_ENCLOSING_DOCUMENT),
+                    sh(DC_CHARACTER_SCRIPT),
+                ],
+            ),
+            mk(1, str_tokens(".Semantic:Relationship")),
+            mk(
+                2,
+                vec![
+                    sh(DC_HAS_A),
+                    DcShorthand::Long(rel_script_id),
+                    sh(DC_CANONICAL_NAME),
+                ],
+            ),
+            mk(
+                3,
+                vec![
+                    sh(DC_HAS_VALUE),
+                    DcShorthand::Long(rel_has_a_id),
+                    DcShorthand::Long(rel_name_val_id),
+                ],
+            ),
+            mk(
+                4,
+                vec![
+                    sh(DC_IS_INSTANCE_OF),
+                    sh(DC_ENCLOSING_DOCUMENT),
+                    DcShorthand::Short(588),
+                ],
+            ),
+            mk(
+                5,
+                vec![
+                    sh(DC_IS_INSTANCE_OF),
+                    DcShorthand::Long(custom_verb_id),
+                    DcShorthand::Long(rel_script_id),
+                ],
+            ),
+            mk(
+                6,
+                vec![
+                    sh(DC_IS_INSTANCE_OF),
+                    sh(DC_ENCLOSING_DOCUMENT),
+                    DcShorthand::Short(588),
+                ],
+            ),
+            mk(
+                7,
+                vec![
+                    sh(DC_IS_EQUAL_TO),
+                    DcShorthand::Long(alias_verb_id),
+                    DcShorthand::Long(custom_verb_id),
+                ],
+            ),
+            mk(
+                8,
+                vec![
+                    DcShorthand::Long(custom_verb_id),
+                    DcShorthand::Unicode(65),
+                    DcShorthand::Unicode(66),
+                ],
+            ),
+            mk(9, vec![DcShorthand::Unicode(88)]),
+            mk(10, vec![DcShorthand::Unicode(88)]),
+            mk(
+                11,
+                vec![
+                    sh(DC_SUPERSEDES),
+                    DcShorthand::Long(n10),
+                    DcShorthand::Long(n9),
+                ],
+            ),
+            mk(12, vec![DcShorthand::Unicode(88)]),
+            mk(
+                13,
+                vec![
+                    sh(DC_SUPERSEDES),
+                    DcShorthand::Long(n12),
+                    DcShorthand::Long(n10),
+                ],
+            ),
+            mk(
+                14,
+                vec![
+                    sh(DC_IS_EQUAL_TO),
+                    DcShorthand::Unicode(77),
+                    DcShorthand::Unicode(78),
+                ],
+            ),
+            mk(
+                15,
+                vec![
+                    sh(DC_RETRACTS),
+                    sh(DC_ENCLOSING_DOCUMENT),
+                    DcShorthand::Long(n14),
+                ],
+            ),
+            mk(
+                16,
+                vec![
+                    sh(DC_RETRACTS),
+                    sh(DC_ENCLOSING_DOCUMENT),
+                    DcShorthand::Long(n15_ret),
+                ],
+            ),
+            mk(
+                17,
+                vec![
+                    sh(DC_HAS_A),
+                    DcShorthand::Unicode(81),
+                    sh(DC_CANONICAL_NAME),
+                ],
+            ),
+            mk(
+                18,
+                vec![
+                    sh(DC_HAS_VALUE),
+                    DcShorthand::Long(n17_ha),
+                    DcShorthand::Long(rel_name_val_id),
+                ],
+            ),
+            mk(
+                19,
+                vec![
+                    sh(DC_HAS_A),
+                    DcShorthand::Long(n17_ha),
+                    sh(DC_PREFERRED),
+                ],
+            ),
+            mk(
+                20,
+                vec![
+                    sh(DC_RETRACTS),
+                    sh(DC_ENCLOSING_DOCUMENT),
+                    DcShorthand::Long(n17_ha),
+                ],
+            ),
+            mk(
+                21,
+                vec![
+                    sh(DC_IS_INSTANCE_OF),
+                    sh(DC_ENCLOSING_DOCUMENT),
+                    sh(DC_CHARACTER_SCRIPT),
+                ],
+            ),
+            mk(
+                22,
+                vec![
+                    sh(DC_DISTRIBUTE_STATEMENT_OVER_EACH),
+                    sh(DC_IS_INSTANCE_OF),
+                    sh(DC_THIS_ELEMENT),
+                    DcShorthand::Long(cat_id),
+                    sh(DC_BEGIN_LIST),
+                    sh(DC_TYPE_ATOM_DC),
+                    sh(DC_VALUE_RANGE),
+                    sh(DC_TYPE_ATOM_DC),
+                    DcShorthand::Unicode(65),
+                    DcShorthand::Unicode(67),
+                    sh(DC_LIST_ELEMENT_SEPARATOR),
+                    DcShorthand::Unicode(90),
+                    sh(DC_END_LIST),
+                ],
+            ),
+            mk(
+                23,
+                vec![
+                    sh(DC_IS_INSTANCE_OF),
+                    sh(DC_IS_EQUAL_TO),
+                    DcShorthand::Long(rel_script_id),
+                ],
+            ),
+            mk(
+                24,
+                vec![
+                    sh(DC_IS_INSTANCE_OF),
+                    sh(DC_HAS_A),
+                    DcShorthand::Long(rel_script_id),
+                ],
+            ),
+            mk(
+                25,
+                vec![
+                    sh(DC_IS_INSTANCE_OF),
+                    sh(DC_HAS_VALUE),
+                    DcShorthand::Long(rel_script_id),
+                ],
+            ),
+            mk(
+                26,
+                vec![
+                    sh(DC_IS_INSTANCE_OF),
+                    sh(DC_IS_INSTANCE_OF),
+                    DcShorthand::Long(rel_script_id),
+                ],
+            ),
+        ];
+        let _ = rel_has_val_id;
+        let _ = custom_verb_inst_id;
+        let _ = alias_eq_id;
+        let _ = n11_sup;
+        let _ = n13_sup;
+        let _ = n16_unret;
+        let _ = n18_hv;
+        let _ = n19_pref;
+        let _ = n20_ret_ha;
+
+        let sg = SeedGraphIndex::from_nodes(nodes);
+
+        // 1. Multi-step Dc 591 chain: n9 & n10 inactive, only n12 active
+        assert_eq!(
+            eval_dc_1939_via_capability(
+                &sg,
+                &[
+                    DC_BEGIN_GRAPH_NODE_DEFINITION,
+                    DcChar(n9),
+                    DC_WILDCARD_PATTERN,
+                    DC_END_GRAPH_NODE_DEFINITION,
+                ],
+            )?,
+            vec![DC_OPTIONAL_ABSENT]
+        );
+        assert_eq!(
+            eval_dc_1939_via_capability(
+                &sg,
+                &[
+                    DC_BEGIN_GRAPH_NODE_DEFINITION,
+                    DcChar(n10),
+                    DC_WILDCARD_PATTERN,
+                    DC_END_GRAPH_NODE_DEFINITION,
+                ],
+            )?,
+            vec![DC_OPTIONAL_ABSENT]
+        );
+        assert_eq!(
+            eval_dc_1939_via_capability(
+                &sg,
+                &[
+                    DC_BEGIN_GRAPH_NODE_DEFINITION,
+                    DC_WILDCARD_PATTERN,
+                    DcChar(88),
+                    DC_END_GRAPH_NODE_DEFINITION,
+                ],
+            )?,
+            vec![DC_BEGIN_LIST, DcChar(n12), DC_END_LIST]
+        );
+
+        // 2. Retracted retraction: n14 (`585 u77 u78`) is active!
+        assert_eq!(
+            eval_dc_1939_via_capability(
+                &sg,
+                &[DC_IS_EQUAL_TO, DcChar(77), DC_WILDCARD_PATTERN],
+            )?,
+            vec![
+                DC_BEGIN_LIST,
+                DC_BEGIN_GRAPH_NODE_DEFINITION,
+                DcChar(n14),
+                DC_IS_EQUAL_TO,
+                DcChar(77),
+                DcChar(78),
+                DC_END_GRAPH_NODE_DEFINITION,
+                DC_END_LIST,
+            ]
+        );
+
+        // 3. Cascading Dc 610 & Dc 570 inactivation on retracted Dc 584 (`n17_ha`)
+        assert_eq!(
+            eval_dc_1939_via_capability(
+                &sg,
+                &[DC_HAS_VALUE, DcChar(n17_ha), DC_WILDCARD_PATTERN],
+            )?,
+            vec![DC_BEGIN_LIST, DC_END_LIST]
+        );
+        assert_eq!(
+            eval_dc_1939_via_capability(
+                &sg,
+                &[DC_HAS_A, DcChar(n17_ha), DC_PREFERRED],
+            )?,
+            vec![DC_BEGIN_LIST, DC_END_LIST]
+        );
+
+        // 4. Dc 638 + Dc 643 range expansion (`u65..=u67` + `u90`)
+        assert_eq!(
+            eval_dc_1939_via_capability(
+                &sg,
+                &[DC_IS_INSTANCE_OF, DcChar(66), DC_WILDCARD_PATTERN],
+            )?,
+            vec![
+                DC_BEGIN_LIST,
+                DC_BEGIN_GRAPH_NODE_DEFINITION,
+                DcChar(fe_id),
+                DC_IS_INSTANCE_OF,
+                DcChar(66),
+                DcChar(cat_id),
+                DC_END_GRAPH_NODE_DEFINITION,
+                DC_END_LIST,
+            ]
+        );
+        assert_eq!(
+            eval_dc_1939_via_capability(
+                &sg,
+                &[DC_IS_INSTANCE_OF, DcChar(68), DcChar(cat_id)],
+            )?,
+            vec![DC_BEGIN_LIST, DC_END_LIST]
+        );
+        let expanded_cat = eval_dc_1939_via_capability(
+            &sg,
+            &[DC_IS_INSTANCE_OF, DC_WILDCARD_PATTERN, DcChar(cat_id)],
+        )?;
+        assert!(expanded_cat.contains(&DcChar(65)));
+        assert!(expanded_cat.contains(&DcChar(66)));
+        assert!(expanded_cat.contains(&DcChar(67)));
+        assert!(expanded_cat.contains(&DcChar(90)));
+
+        // 5. Dynamic System-block `.Semantic:Relationship` verb queried via `Dc 585` alias
+        assert_eq!(
+            eval_dc_1939_via_capability(
+                &sg,
+                &[DcChar(alias_verb_id), DC_WILDCARD_PATTERN, DC_WILDCARD_PATTERN],
+            )?,
+            vec![
+                DC_BEGIN_LIST,
+                DC_BEGIN_GRAPH_NODE_DEFINITION,
+                DcChar(dyn_stmt_id),
+                DcChar(custom_verb_id),
+                DcChar(65),
+                DcChar(66),
+                DC_END_GRAPH_NODE_DEFINITION,
+                DC_END_LIST,
+            ]
         );
         Ok(())
     }

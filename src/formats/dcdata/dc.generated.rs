@@ -392,7 +392,7 @@ pub const DC_COLLECTIVE_TOOLBOX_SEED_GRAPH_DATA_SOURCE: DcChar = DcChar::from_sh
 pub const DC_COLLECTIVE_TOOLBOX_DC_CSV_SEED_DATABASE: DcChar = DcChar::from_short(636);
 /// General concept of manual entry or direct human authoring. (Dc 637).
 pub const DC_MANUAL_ENTRY: DcChar = DcChar::from_short(637);
-/// Evaluates or asserts the first operand ([statement]) once for each element of the second operand, binding Dc 639 (This element) to the current element on each iteration. (Dc 638).
+/// Evaluates or asserts the first operand ([statement]) once for each element of the second operand (a list, a discrete Dc 643 range, or a single atom_dc; inside a Dc 640 Atom Dc list, Dc 643 Atom Dc sub-ranges also expand into their constituent atoms), binding Dc 639 (This element) to the current element on each iteration. (Dc 638).
 pub const DC_DISTRIBUTE_STATEMENT_OVER_EACH: DcChar = DcChar::from_short(638);
 /// Pronoun referring to the element currently being iterated over within an enclosing Dc 638 (Distribute statement over each element) expression. (The Dc is called "This" by analogy to jQuery $(this) in .each(), but maybe there's a better name for it.) (Dc 639).
 pub const DC_THIS_ELEMENT: DcChar = DcChar::from_short(639);

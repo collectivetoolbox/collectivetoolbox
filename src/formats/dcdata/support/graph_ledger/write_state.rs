@@ -42,7 +42,7 @@ use super::{
     DC_HAS_VALUE, DC_PREFERRED, DC_RETRACTS, DC_SUPERSEDES, LedgerNode,
     PlannedLedgerItem, current_unix_timestamp_ns, default_ctbnbdl_framing_dcs,
     encode_statement_tokens, is_relationship_verb_with,
-    parse_for_each_statement_tokens, parse_statement_tokens, sh,
+    parse_for_each_statement_spans, parse_statement_tokens, sh,
     verify_nodes_append_only_against_baseline,
 };
 use crate::ctbnbdl::CtbnbdlFramingDcs;
@@ -308,7 +308,7 @@ impl SystemGraphWriteState {
     #[must_use]
     pub(crate) fn is_value_node_tokens(tokens: &[DcShorthand]) -> bool {
         parse_statement_tokens(tokens).is_none()
-            && parse_for_each_statement_tokens(tokens).is_none()
+            && parse_for_each_statement_spans(tokens).is_none()
             && parse_ambiguous_values_tokens(tokens).is_none()
     }
 
@@ -695,8 +695,8 @@ impl SystemGraphWriteState {
         }
 
         if tokens.first() == Some(&sh_dist) {
-            let Some((inner_verb, _, _, _, elements)) =
-                parse_for_each_statement_tokens(tokens)
+            let Some((inner_verb, _, _, _, spans)) =
+                parse_for_each_statement_spans(tokens)
             else {
                 bail!(
                     "{label} (l{next_id}): malformed Dc 638 'Distribute statement over each element' statement syntax"
@@ -707,7 +707,7 @@ impl SystemGraphWriteState {
                 "{label} (l{next_id}): Dc 638 'Distribute statement over each element' inner verb {inner_verb} is not a relationship verb"
             );
             ensure!(
-                !elements.is_empty(),
+                !spans.is_empty(),
                 "{label} (l{next_id}): Dc 638 'Distribute statement over each element' list cannot be empty"
             );
             return Ok(false);
@@ -830,7 +830,7 @@ impl SystemGraphWriteState {
             let check_node_is_has_a = |n: &LedgerNode| -> bool {
                 parse_statement_tokens(&n.tokens)
                     .is_some_and(|(v, _, o)| v == sh_has_a && o != sh_preferred)
-                    || parse_for_each_statement_tokens(&n.tokens).is_some_and(
+                    || parse_for_each_statement_spans(&n.tokens).is_some_and(
                         |(v, _, o, _, _)| v == sh_has_a && o != sh_preferred,
                     )
             };

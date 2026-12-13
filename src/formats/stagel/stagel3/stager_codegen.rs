@@ -164,6 +164,10 @@ const HOST_BRIDGE_CLOSURE_PATHS: &[&str] = &[
     "impls/std/utilities/seq.sr3",
     "impls/std/formats/dcstring/framing.sr3",
     "impls/std/formats/dcdata/graph_client.sr3",
+    "impls/std/formats/dcdata/raw_graph_client.sr3",
+    "impls/std/formats/dcdata/active_folding.sr3",
+    "impls/std/formats/dcdata/minimal_query_verbs.sr3",
+    "impls/std/formats/dcdata/minimal_query.sr3",
     "impls/std/formats/dcstring/bundler.sr3",
     "impls/std/formats/dcstring/bundler_entry.sr3",
     "impls/std/formats/em3/chars.sr3",
@@ -559,9 +563,17 @@ fn generate_all_stager_rust_sources_inner(
     let hb_mod = find_mod_ident(&hb_ws, "std/formats/stager/host_bridge")?;
     let bundler_mod =
         find_mod_ident(&hb_ws, "std/formats/dcstring/bundler_entry")?;
+    let mq_mod =
+        find_mod_ident(&hb_ws, "std/formats/dcdata/minimal_query")?;
     let lowerer_mod = find_mod_ident(&hb_ws, "std/stager3_to_stagel3")?;
     let mut hb_out = wrap_transpiled_module(&hb_raw);
-    emit_host_bridge_wrappers(&mut hb_out, &hb_mod, &bundler_mod, &lowerer_mod)?;
+    emit_host_bridge_wrappers(
+        &mut hb_out,
+        &hb_mod,
+        &bundler_mod,
+        &mq_mod,
+        &lowerer_mod,
+    )?;
 
     Ok((linter_out, hb_out))
 }
@@ -574,6 +586,7 @@ fn emit_host_bridge_wrappers(
     out: &mut String,
     hb_mod: &str,
     bundler_mod: &str,
+    mq_mod: &str,
     lowerer_mod: &str,
 ) -> Result<()> {
     writeln!(out, "use std::sync::Arc;")?;
@@ -975,6 +988,20 @@ fn emit_host_bridge_wrappers(
          ) -> (bool, Arc<[u8]>, Arc<[u8]>) {{\n\
          \x20   let arg: Arc<[u8]> = Arc::from(routine_dctf);\n\
          \x20   transpiled::{bundler_mod}::sl_fn_bridgeBuildRoutineEntryModule(arg, mode)\n\
+         }}\n"
+    )?;
+    writeln!(
+        out,
+        "/// Evaluates a `Dc 1939` (or `Dc 1938`-pinned `Dc 1939`) DcTF stream via in-graph `minimal_query.sr3`."
+    )?;
+    writeln!(
+        out,
+        "#[must_use]\n\
+         pub fn eval_minimal_system_graph_query_dctf(\n\
+         \x20   req_dctf: &[u8],\n\
+         ) -> Arc<[u8]> {{\n\
+         \x20   let arg: Arc<[u8]> = Arc::from(req_dctf);\n\
+         \x20   transpiled::{mq_mod}::sl_fn_bridgeEvalMinimalSystemGraphQueryDctf(arg)\n\
          }}"
     )?;
     Ok(())

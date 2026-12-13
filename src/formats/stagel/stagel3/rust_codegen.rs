@@ -346,6 +346,10 @@ fn emit_runtime_prelude(
     writeln!(out, "            }}")?;
     writeln!(out, "        }}")?;
     writeln!(out)?;
+    writeln!(
+        out,
+        "        #[allow(clippy::len_without_is_empty, reason = \"Generated StageL 3 SlBuf exposes len() matching StageL 3 bufLen opcode\")]"
+    )?;
     writeln!(out, "        pub fn len(&self) -> u64 {{")?;
     writeln!(out, "            let st = self.inner.borrow();")?;
     writeln!(
@@ -950,7 +954,7 @@ fn emit_enum_decl(
 ) -> Result<()> {
     for v in variants {
         if let Some(ref struct_ident) = v.boxed_struct_ident {
-            writeln!(out, "struct {struct_ident} {{")?;
+            writeln!(out, "pub struct {struct_ident} {{")?;
             for (i, fty) in v.field_rust_types.iter().enumerate() {
                 writeln!(out, "    f{i}: {fty},")?;
             }
@@ -958,10 +962,10 @@ fn emit_enum_decl(
         }
     }
     if variants.is_empty() {
-        writeln!(out, "enum {enum_name} {{}}")?;
+        writeln!(out, "pub enum {enum_name} {{}}")?;
         return Ok(());
     }
-    writeln!(out, "enum {enum_name} {{")?;
+    writeln!(out, "pub enum {enum_name} {{")?;
     for v in variants {
         if v.field_rust_types.is_empty() {
             writeln!(out, "    {},", v.variant_ident)?;

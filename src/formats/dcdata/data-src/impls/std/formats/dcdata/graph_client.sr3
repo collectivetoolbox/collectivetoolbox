@@ -3588,7 +3588,10 @@ pub v/capBoolRes/isControlCategoryDc capClient/cli dc/ch
                 val: false
                 errTokens: field /tr errTokens:
             }.
-    let b/sawCat false.
+    let b/sawDirectCat false.
+    let b/directIsCtrl false.
+    let b/sawCtxCat false.
+    let b/ctxIsCtrl false.
     foreach tripleRec/t: field /tr triples:
         const u128/objId u128FromDc field /t obj:.
         if isSysRegionId /objId
@@ -3610,15 +3613,30 @@ pub v/capBoolRes/isControlCategoryDc capClient/cli dc/ch
                 if not field /c608 ok: } } return /c608.
                 set /isCat field /c608 val:.
             if /isCat
-                set /sawCat true.
+                const capBoolRes/qc
+                    hasAnyContextQualifier /curCli field /t stmtId:.
+                set /curCli field /qc cli:.
+                if not field /qc ok: } } return /qc.
                 const capBoolRes/cc
                     categoryEntityHasControlCode /curCli /objId.
                 set /curCli field /cc cli:.
-                if or not field /cc ok: } } field /cc val:
-                    return /cc.
+                if not field /cc ok: } } return /cc.
+                if field /qc val:
+                    set /sawCtxCat true.
+                    if field /cc val: } set /ctxIsCtrl true.
+                else
+                    set /sawDirectCat true.
+                    if field /cc val: } set /directIsCtrl true.
+    const b/resVal
+        if /sawDirectCat
+            /directIsCtrl.
+        elif /sawCtxCat
+            /ctxIsCtrl.
+        else
+            true.
     structNew capBoolRes:
         cli: /curCli
         ok: true
-        val: not /sawCat
+        val: /resVal
         errTokens: l/dc: }
     }.

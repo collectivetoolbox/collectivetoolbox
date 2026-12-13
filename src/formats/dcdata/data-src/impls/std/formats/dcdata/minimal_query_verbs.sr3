@@ -1,0 +1,948 @@
+: SPDX-License-Identifier: AGPL-3.0-or-later
+:
+: This file is part of Collective Toolbox, a database and document
+: workspace and utilities.
+: Copyright (C) 2026 Collective Toolbox Developers
+: Contact: info@collectivetoolbox.com
+:
+: This program is free software: you can redistribute it and/or modify
+: it under the terms of the GNU Affero General Public License as
+: published by the Free Software Foundation, either version 3 of the
+: License, or (at your option) any later version.
+:
+: This program is distributed in the hope that it will be useful, but
+: WITHOUT ANY WARRANTY; without even the implied warranty of
+: MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
+: Affero General Public License for more details.
+:
+: You should have received a copy of the GNU Affero General Public
+: License along with this program.  If not, see
+: <https://www.gnu.org/licenses/>.
+
+: Dynamic in-graph `.Semantic:Relationship` verb classification,
+: `Dc 585` / 1-token `Dc 611` equivalence resolution, and in-graph
+: historical pin-floor compatibility (`< l8590029659` bootstrap verbs
+: and pre-UCD `Unicode-17.0.0` General Category resolution).
+ns std/formats/dcdata/minimal_query_verbs.
+use std/dc:
+    dcCanonicalName dcCharacterGeneralCategory dcCharacterScript
+    dcDistributeStatementOverEach dcEnclosingDocument dcHasA
+    dcHasValue dcInContextOf dcIsAssociatedWith dcIsBasedOn
+    dcIsClosingDelimiterFor dcIsDeprecated dcIsDeterministic
+    dcIsEqualTo dcIsInstanceOf dcIsStable dcIsSubtypeOf
+    dcProgrammaticIdentifier dcRetracts dcSupersedes
+}.
+use std/format: fmtUnicode }.
+use std/utilities/seq:
+    u128Zero u128ShortBase dcAtOr u8sToUnicodeDcs listContainsU128
+    appendUniqueU128 isSysRegionDc
+}.
+use std/formats/dcdata/graph_client: tripleRec }.
+use std/formats/dcdata/raw_graph_client:
+    rawNodeRec roleMemoEntry rawClient rawU128ListRes rawOptNodeRes
+    rawNodeListRes pinRawClientTo mergeRawClientBuckets
+    rawQueryWatermark rawQueryNodeVerbatim rawQueryNodesByExactTokens
+    rawQueryAllPostings
+}.
+use std/formats/dcdata/active_folding:
+    dcRangeSpan parsedDirectStmt parsedForEachStmt rawBoolRes
+    rangeSpanContains parseDirectStatementAtoms
+    parseForEachStatementSpans isNodeActive
+}.
+
+: Frozen System-block pin where StageR 3 `Dc 2608` bootstrap verbs
+: (`Dc 646`, etc.) were established.
+const u128/preDc2608BootstrapPinNodeId u128:8590029659.
+
+: Result of resolving a relationship verb (`found`, `canonVerb`,
+: `equivVerbs`).
+pub struct verbResolveRes:
+    rawClient/pinnedCli.
+    rawClient/outerCli.
+    b/ok.
+    b/found.
+    dc/canonVerb.
+    l/dc/equivVerbs.
+    l/dc/errTokens.
+
+: Result of collecting triples across `(pinnedCli, outerCli)`.
+pub struct rawDualTriplesRes:
+    rawClient/pinnedCli.
+    rawClient/outerCli.
+    b/ok.
+    l/tripleRec/triples.
+    l/dc/errTokens.
+
+: Appends `ch` to `xs` if its `u128` global ID is not already present.
+v/l/dc/appendUniqueDc l/dc/xs dc/ch
+    foreach dc/cur: /xs
+        if eq /cur /ch } return /xs.
+    concat /xs l/dc: /ch }.
+
+: Returns `true` if `ch` appears in `xs`.
+pub v/b/dcListContains l/dc/xs dc/ch
+    foreach dc/cur: /xs
+        if eq /cur /ch } return true.
+    false.
+
+: Returns `true` when `entityId` is an active entity node `586 615
+: <classDc>` in `cli`.
+pub v/rawBoolRes/isActiveEntityOfClass rawClient/cli u128/entityId
+        dc/classDc
+    const rawBoolRes/act isNodeActive /cli /entityId.
+    let rawClient/curCli field /act cli:.
+    if or not field /act ok: } } not field /act val:
+        return /act.
+    const rawOptNodeRes/nr rawQueryNodeVerbatim /curCli /entityId.
+    set /curCli field /nr cli:.
+    if eq field /nr tag: } u8:2
+        return
+            structNew rawBoolRes:
+                cli: /curCli
+                ok: false
+                val: false
+                errTokens: field /nr payload:
+            }.
+    if ne field /nr tag: } u8:1
+        return
+            structNew rawBoolRes:
+                cli: /curCli
+                ok: true
+                val: false
+                errTokens: l/dc: }
+            }.
+    const parsedDirectStmt/ps
+        parseDirectStatementAtoms field /nr payload:.
+    structNew rawBoolRes:
+        cli: /curCli
+        ok: true
+        val:
+            and
+                field /ps ok:
+                and
+                    eq field /ps verb: } /dcIsInstanceOf
+                    and
+                        eq field /ps subj: } /dcEnclosingDocument
+                        eq field /ps obj: } /classDc
+        errTokens: l/dc: }
+    }.
+
+: Finds all active entity node IDs (`586 615 <classDc>`) whose
+: property
+: `propDc` has exact string value `strTokens`.
+pub v/rawU128ListRes/findEntitiesByClassAndStringTokens rawClient/cli
+        dc/classDc dc/propDc l/dc/strTokens
+    const rawU128ListRes/strRes
+        rawQueryNodesByExactTokens /cli /strTokens.
+    let rawClient/curCli field /strRes cli:.
+    if not field /strRes ok: } } return /strRes.
+    let l/u128/out l/u128: }.
+    foreach u128/strId: field /strRes ids:
+        const dc/strDc dcFromU128 /strId.
+        const rawNodeListRes/hvRes
+            rawQueryAllPostings /curCli l/dc: /dcHasValue /strDc }.
+        set /curCli field /hvRes cli:.
+        if not field /hvRes ok:
+            return
+                structNew rawU128ListRes:
+                    cli: /curCli
+                    ok: false
+                    ids: l/u128: }
+                    errTokens: field /hvRes errTokens:
+                }.
+        foreach rawNodeRec/hvRec: field /hvRes nodes:
+            const parsedDirectStmt/hvP
+                parseDirectStatementAtoms field /hvRec tokens:.
+            if
+                and
+                    field /hvP ok:
+                    and
+                        eq field /hvP verb: } /dcHasValue
+                        and
+                            eq field /hvP obj: } /strDc
+                            isSysRegionDc field /hvP subj:
+                const rawBoolRes/hvAct
+                    isNodeActive /curCli field /hvRec nodeId:.
+                set /curCli field /hvAct cli:.
+                if not field /hvAct ok:
+                    return
+                        structNew rawU128ListRes:
+                            cli: /curCli
+                            ok: false
+                            ids: l/u128: }
+                            errTokens: field /hvAct errTokens:
+                        }.
+                if field /hvAct val:
+                    const u128/haId u128FromDc field /hvP subj:.
+                    const rawOptNodeRes/haNode
+                        rawQueryNodeVerbatim /curCli /haId.
+                    set /curCli field /haNode cli:.
+                    if eq field /haNode tag: } u8:2
+                        return
+                            structNew rawU128ListRes:
+                                cli: /curCli
+                                ok: false
+                                ids: l/u128: }
+                                errTokens: field /haNode payload:
+                            }.
+                    if eq field /haNode tag: } u8:1
+                        const parsedDirectStmt/haP
+                            parseDirectStatementAtoms
+                                field /haNode payload:.
+                        if
+                            and
+                                field /haP ok:
+                                and
+                                    eq field /haP verb: } /dcHasA
+                                    and
+                                        eq field /haP obj: } /propDc
+                                        isSysRegionDc field /haP subj:
+                            const u128/entId
+                                u128FromDc field /haP subj:.
+                            const rawBoolRes/ec
+                                isActiveEntityOfClass /curCli
+                                    /entId
+                                    /classDc.
+                            set /curCli field /ec cli:.
+                            if not field /ec ok:
+                                return
+                                    structNew rawU128ListRes:
+                                        cli: /curCli
+                                        ok: false
+                                        ids: l/u128: }
+                                        errTokens:
+                                            field /ec errTokens:
+                                    }.
+                            if field /ec val:
+                                set /out appendUniqueU128 /out /entId.
+    structNew rawU128ListRes:
+        cli: /curCli
+        ok: true
+        ids: /out
+        errTokens: l/dc: }
+    }.
+
+: Collects symmetric `Dc 585` (`Is equal to`) neighbors of `tok` in
+: `cli`.
+v/tup: rawClient b l/dc l/dc }/equivStepNeighbors rawClient/cli dc/tok
+    let rawClient/curCli /cli.
+    let l/dc/neighbors l/dc: }.
+    const rawNodeListRes/eqRes
+        rawQueryAllPostings /curCli l/dc: /dcIsEqualTo /tok }.
+    set /curCli field /eqRes cli:.
+    if not field /eqRes ok:
+        return
+            tupNew: /curCli false l/dc: } field /eqRes errTokens: } }.
+    foreach rawNodeRec/nr: field /eqRes nodes:
+        const parsedDirectStmt/ps
+            parseDirectStatementAtoms field /nr tokens:.
+        if and field /ps ok: } eq field /ps verb: } /dcIsEqualTo
+            const rawBoolRes/act
+                isNodeActive /curCli field /nr nodeId:.
+            set /curCli field /act cli:.
+            if not field /act ok:
+                return
+                    tupNew:
+                        /curCli false l/dc: }
+                        field /act errTokens:
+                    }.
+            if field /act val:
+                if eq field /ps subj: } /tok
+                    set /neighbors
+                        appendUniqueDc /neighbors field /ps obj:.
+                if eq field /ps obj: } /tok
+                    set /neighbors
+                        appendUniqueDc /neighbors field /ps subj:.
+    tupNew: /curCli true /neighbors l/dc: } }.
+
+: Computes the bounded symmetric `Dc 585` (`Is equal to`) equivalence
+: closure containing `startDc` in `cli`.
+pub v/tup: rawClient b l/dc l/dc }/equivClosureOfDc rawClient/cli
+        dc/startDc
+    let rawClient/curCli /cli.
+    let l/dc/visited l/dc: /startDc }.
+    let u64/qIdx u64:0.
+    while and lt /qIdx len /visited } } lt len /visited } u64:32
+        const dc/cur dcAtOr /visited /qIdx /startDc.
+        set /qIdx wrapAdd /qIdx u64:1.
+        const tup: rawClient b l/dc l/dc }/step
+            equivStepNeighbors /curCli /cur.
+        set /curCli field /step u32:0.
+        if not field /step u32:1 } } return /step.
+        foreach dc/nb: field /step u32:2
+            set /visited appendUniqueDc /visited /nb.
+    tupNew: /curCli true /visited l/dc: } }.
+
+: Returns the memoized equivalence closure of `roleDc` in `cli`.
+pub v/tup: rawClient b l/dc l/dc }/roleEquivMembers rawClient/cli
+        dc/roleDc
+    foreach roleMemoEntry/entry: field /cli roleMemo:
+        if eq field /entry roleDc: } /roleDc
+            return
+                tupNew: /cli true field /entry members: } l/dc: } }.
+    const tup: rawClient b l/dc l/dc }/cl
+        equivClosureOfDc /cli /roleDc.
+    if not field /cl u32:1 } } return /cl.
+    const rawClient/nextCli
+        with
+            field /cl u32:0
+            roleMemo:
+            concat
+                field field /cl u32:0 } roleMemo:
+                l/roleMemoEntry:
+                    structNew roleMemoEntry:
+                        roleDc: /roleDc
+                        members: field /cl u32:2
+                    }
+                }.
+    tupNew: /nextCli true field /cl u32:2 } l/dc: } }.
+
+: Checks whether `tok` equals `roleDc` or is equivalent to `roleDc`
+: via active `Dc 585` / 1-token `Dc 611` in `cli`.
+pub v/rawBoolRes/tokenFillsRoleInRawGraph rawClient/cli dc/tok
+        dc/roleDc
+    if eq /tok /roleDc
+        return
+            structNew rawBoolRes:
+                cli: /cli
+                ok: true
+                val: true
+                errTokens: l/dc: }
+            }.
+    const tup: rawClient b l/dc l/dc }/rm
+        roleEquivMembers /cli /roleDc.
+    if not field /rm u32:1
+        return
+            structNew rawBoolRes:
+                cli: field /rm u32:0
+                ok: false
+                val: false
+                errTokens: field /rm u32:3
+            }.
+    structNew rawBoolRes:
+        cli: field /rm u32:0
+        ok: true
+        val: dcListContains field /rm u32:2 } /tok
+        errTokens: l/dc: }
+    }.
+
+: Returns `true` when `candDc` is one of the built-in relationship Dcs
+: (used strictly when a minimal synthetic unit-test fixture omits the
+: `.Semantic:Relationship` script entity node itself).
+v/b/isSyntheticFixtureRelationshipFallback dc/candDc
+    if eq /candDc /dcHasA } return true.
+    if eq /candDc /dcIsEqualTo } return true.
+    if eq /candDc /dcIsInstanceOf } return true.
+    if eq /candDc /dcIsSubtypeOf } return true.
+    if eq /candDc /dcIsBasedOn } return true.
+    if eq /candDc /dcIsDeprecated } return true.
+    if eq /candDc /dcIsClosingDelimiterFor } return true.
+    if eq /candDc /dcSupersedes } return true.
+    if eq /candDc /dcRetracts } return true.
+    if eq /candDc /dcIsAssociatedWith } return true.
+    if eq /candDc /dcHasValue } return true.
+    if eq /candDc /dcIsStable } return true.
+    if eq /candDc /dcInContextOf } return true.
+    eq /candDc /dcIsDeterministic.
+
+: Resolves `.Semantic:Relationship` script entity IDs in `cli`
+: (memoized).
+v/rawU128ListRes/getRelScriptIdsCached rawClient/cli
+    if field /cli hasRelScripts:
+        return
+            structNew rawU128ListRes:
+                cli: /cli
+                ok: true
+                ids: field /cli relScriptIds:
+                errTokens: l/dc: }
+            }.
+    const rawU128ListRes/relRes
+        findEntitiesByClassAndStringTokens /cli
+            /dcCharacterScript
+            /dcCanonicalName
+            u8sToUnicodeDcs b".Semantic:Relationship".
+    if not field /relRes ok: } } return /relRes.
+    const rawClient/nextCli
+        with
+            with
+                field /relRes cli:
+                hasRelScripts:
+                true
+            relScriptIds:
+            field /relRes ids:.
+    structNew rawU128ListRes:
+        cli: /nextCli
+        ok: true
+        ids: field /relRes ids:
+        errTokens: l/dc: }
+    }.
+
+: Resolves `verbDc` against `.Semantic:Relationship` in `cli`.
+v/tup: rawClient b b dc l/dc b l/dc }/resolveVerbInSnapshot
+        rawClient/cli dc/verbDc
+    const rawU128ListRes/relRes getRelScriptIdsCached /cli.
+    let rawClient/curCli field /relRes cli:.
+    if not field /relRes ok:
+        return
+            tupNew:
+                /curCli false false dc:0 l/dc: } false
+                field /relRes errTokens:
+            }.
+    const l/u128/relIds field /relRes ids:.
+    if eq len /relIds } u64:0
+        return
+            tupNew: /curCli true false dc:0 l/dc: } false l/dc: } }.
+    const tup: rawClient b l/dc l/dc }/cl
+        equivClosureOfDc /curCli /verbDc.
+    set /curCli field /cl u32:0.
+    if not field /cl u32:1
+        return
+            tupNew:
+                /curCli false false dc:0 l/dc: } true
+                field /cl u32:3
+            }.
+    const l/dc/closure field /cl u32:2.
+    let b/hasBest false.
+    let u128/bestGid /u128Zero.
+    foreach dc/cand: /closure
+        foreach u128/relId: /relIds
+            const dc/relDc dcFromU128 /relId.
+            const rawNodeListRes/instR
+                rawQueryAllPostings /curCli
+                    l/dc: /dcIsInstanceOf /cand /relDc }.
+            set /curCli field /instR cli:.
+            if not field /instR ok:
+                return
+                    tupNew:
+                        /curCli false false dc:0 l/dc: } true
+                        field /instR errTokens:
+                    }.
+            foreach rawNodeRec/nr: field /instR nodes:
+                const parsedDirectStmt/ps
+                    parseDirectStatementAtoms field /nr tokens:.
+                if
+                    and
+                        field /ps ok:
+                        and
+                            eq field /ps verb: } /dcIsInstanceOf
+                            and
+                                eq field /ps subj: } /cand
+                                eq field /ps obj: } /relDc
+                    const rawBoolRes/act
+                        isNodeActive /curCli field /nr nodeId:.
+                    set /curCli field /act cli:.
+                    if not field /act ok:
+                        return
+                            tupNew:
+                                /curCli false false dc:0 l/dc: } true
+                                field /act errTokens:
+                            }.
+                    if field /act val:
+                        const u128/cg u128FromDc /cand.
+                        if or not /hasBest } lt /cg /bestGid
+                            set /bestGid /cg.
+                            set /hasBest true.
+    if /hasBest
+        return
+            tupNew:
+                /curCli true true
+                dcFromU128 /bestGid
+                /closure true l/dc: }
+            }.
+    tupNew: /curCli true false dc:0 /closure true l/dc: } }.
+
+: Resolves `verbDc` at `pinnedCli`, applying the in-graph
+: `< l8590029659` bootstrap floor when `pinnedCli` predates StageR
+: `Dc 2608` bootstrap.
+pub v/verbResolveRes/resolveQueryRelationshipVerb rawClient/pinnedCli
+        rawClient/outerCli dc/verbDc
+    const tup: rawClient b b dc l/dc b l/dc }/pr
+        resolveVerbInSnapshot /pinnedCli /verbDc.
+    let rawClient/pCli field /pr u32:0.
+    let rawClient/oCli /outerCli.
+    if not field /pr u32:1
+        return
+            structNew verbResolveRes:
+                pinnedCli: /pCli
+                outerCli: /oCli
+                ok: false
+                found: false
+                canonVerb: dc:0
+                equivVerbs: l/dc: }
+                errTokens: field /pr u32:6
+            }.
+    if field /pr u32:2
+        return
+            structNew verbResolveRes:
+                pinnedCli: /pCli
+                outerCli: /oCli
+                ok: true
+                found: true
+                canonVerb: field /pr u32:3
+                equivVerbs: field /pr u32:4
+                errTokens: l/dc: }
+            }.
+    const b/pinHasRelScript field /pr u32:5.
+    const rawU128ListRes/pwmR rawQueryWatermark /pCli.
+    set /pCli field /pwmR cli:.
+    if not field /pwmR ok:
+        return
+            structNew verbResolveRes:
+                pinnedCli: /pCli
+                outerCli: /oCli
+                ok: false
+                found: false
+                canonVerb: dc:0
+                equivVerbs: l/dc: }
+                errTokens: field /pwmR errTokens:
+            }.
+    const rawU128ListRes/owmR rawQueryWatermark /oCli.
+    set /oCli field /owmR cli:.
+    if not field /owmR ok:
+        return
+            structNew verbResolveRes:
+                pinnedCli: /pCli
+                outerCli: /oCli
+                ok: false
+                found: false
+                canonVerb: dc:0
+                equivVerbs: l/dc: }
+                errTokens: field /owmR errTokens:
+            }.
+    const u128/pwm
+        match get field /pwmR ids: } u64:0
+            case some u128/v: /v.
+            case none: /u128Zero.
+    const u128/owm
+        match get field /owmR ids: } u64:0
+            case some u128/v: /v.
+            case none: /u128Zero.
+    if
+        and
+            gt /pwm /u128Zero
+            and
+                lt /pwm /preDc2608BootstrapPinNodeId
+                ge /owm /preDc2608BootstrapPinNodeId
+        const tup: rawClient b l/dc }/bp
+            pinRawClientTo /oCli /preDc2608BootstrapPinNodeId.
+        if field /bp u32:1
+            const tup: rawClient b b dc l/dc b l/dc }/br
+                resolveVerbInSnapshot field /bp u32:0 } /verbDc.
+            set /oCli mergeRawClientBuckets /oCli field /br u32:0.
+            if not field /br u32:1
+                return
+                    structNew verbResolveRes:
+                        pinnedCli: /pCli
+                        outerCli: /oCli
+                        ok: false
+                        found: false
+                        canonVerb: dc:0
+                        equivVerbs: l/dc: }
+                        errTokens: field /br u32:6
+                    }.
+            if field /br u32:2
+                return
+                    structNew verbResolveRes:
+                        pinnedCli: /pCli
+                        outerCli: /oCli
+                        ok: true
+                        found: true
+                        canonVerb: field /br u32:3
+                        equivVerbs: field /br u32:4
+                        errTokens: l/dc: }
+                    }.
+    if not /pinHasRelScript
+        const rawU128ListRes/outerRel getRelScriptIdsCached /oCli.
+        set /oCli field /outerRel cli:.
+        if not field /outerRel ok:
+            return
+                structNew verbResolveRes:
+                    pinnedCli: /pCli
+                    outerCli: /oCli
+                    ok: false
+                    found: false
+                    canonVerb: dc:0
+                    equivVerbs: l/dc: }
+                    errTokens: field /outerRel errTokens:
+                }.
+        if
+            and
+                eq len field /outerRel ids: } } u64:0
+                isSyntheticFixtureRelationshipFallback /verbDc
+            return
+                structNew verbResolveRes:
+                    pinnedCli: /pCli
+                    outerCli: /oCli
+                    ok: true
+                    found: true
+                    canonVerb: /verbDc
+                    equivVerbs: l/dc: /verbDc }
+                    errTokens: l/dc: }
+                }.
+    structNew verbResolveRes:
+        pinnedCli: /pCli
+        outerCli: /oCli
+        ok: true
+        found: false
+        canonVerb: dc:0
+        equivVerbs: l/dc: }
+        errTokens: l/dc: }
+    }.
+
+: Reads the first active single-valued string property `propDc` on
+: `subjDc` in `cli`.
+v/rawOptNodeRes/readActiveStringPropTokens rawClient/cli dc/subjDc
+        dc/propDc
+    const rawNodeListRes/haRes
+        rawQueryAllPostings /cli l/dc: /dcHasA /subjDc /propDc }.
+    let rawClient/curCli field /haRes cli:.
+    if not field /haRes ok:
+        return
+            structNew rawOptNodeRes:
+                cli: /curCli
+                tag: u8:2
+                payload: field /haRes errTokens:
+            }.
+    let b/found false.
+    let l/dc/bestPayload l/dc: }.
+    foreach rawNodeRec/haRec: field /haRes nodes:
+        const parsedDirectStmt/haP
+            parseDirectStatementAtoms field /haRec tokens:.
+        if
+            and
+                field /haP ok:
+                and
+                    eq field /haP verb: } /dcHasA
+                    and
+                        eq field /haP subj: } /subjDc
+                        eq field /haP obj: } /propDc
+            const rawBoolRes/haAct
+                isNodeActive /curCli field /haRec nodeId:.
+            set /curCli field /haAct cli:.
+            if not field /haAct ok:
+                return
+                    structNew rawOptNodeRes:
+                        cli: /curCli
+                        tag: u8:2
+                        payload: field /haAct errTokens:
+                    }.
+            if field /haAct val:
+                const dc/haDc dcFromU128 field /haRec nodeId:.
+                const rawNodeListRes/hvRes
+                    rawQueryAllPostings /curCli
+                        l/dc: /dcHasValue /haDc }.
+                set /curCli field /hvRes cli:.
+                if not field /hvRes ok:
+                    return
+                        structNew rawOptNodeRes:
+                            cli: /curCli
+                            tag: u8:2
+                            payload: field /hvRes errTokens:
+                        }.
+                foreach rawNodeRec/hvRec: field /hvRes nodes:
+                    const parsedDirectStmt/hvP
+                        parseDirectStatementAtoms
+                            field /hvRec tokens:.
+                    if
+                        and
+                            field /hvP ok:
+                            and
+                                eq field /hvP verb: } /dcHasValue
+                                and
+                                    eq field /hvP subj: } /haDc
+                                    isSysRegionDc field /hvP obj:
+                        const rawBoolRes/hvAct
+                            isNodeActive /curCli field /hvRec nodeId:.
+                        set /curCli field /hvAct cli:.
+                        if not field /hvAct ok:
+                            return
+                                structNew rawOptNodeRes:
+                                    cli: /curCli
+                                    tag: u8:2
+                                    payload: field /hvAct errTokens:
+                                }.
+                        if field /hvAct val:
+                            const rawOptNodeRes/vn
+                                rawQueryNodeVerbatim /curCli
+                                    u128FromDc field /hvP obj:.
+                            set /curCli field /vn cli:.
+                            if eq field /vn tag: } u8:2 } return /vn.
+                            if eq field /vn tag: } u8:1
+                                set /bestPayload field /vn payload:.
+                                set /found true.
+    if /found
+        return
+            structNew rawOptNodeRes:
+                cli: /curCli
+                tag: u8:1
+                payload: /bestPayload
+            }.
+    structNew rawOptNodeRes:
+        cli: /curCli
+        tag: u8:0
+        payload: l/dc: }
+    }.
+
+: Checks whether active statement `stmtDc` has an active `Dc 646`
+: (`In context of`) edge pointing to any ID in `ctxIds`.
+v/rawBoolRes/stmtIsInAnyContext rawClient/cli dc/stmtDc l/u128/ctxIds
+    let rawClient/curCli /cli.
+    foreach u128/ctxId: /ctxIds
+        const dc/ctxDc dcFromU128 /ctxId.
+        const rawNodeListRes/ctxRes
+            rawQueryAllPostings /curCli
+                l/dc: /dcInContextOf /stmtDc /ctxDc }.
+        set /curCli field /ctxRes cli:.
+        if not field /ctxRes ok:
+            return
+                structNew rawBoolRes:
+                    cli: /curCli
+                    ok: false
+                    val: false
+                    errTokens: field /ctxRes errTokens:
+                }.
+        foreach rawNodeRec/cr: field /ctxRes nodes:
+            const parsedDirectStmt/cp
+                parseDirectStatementAtoms field /cr tokens:.
+            if
+                and
+                    field /cp ok:
+                    and
+                        eq field /cp verb: } /dcInContextOf
+                        and
+                            eq field /cp subj: } /stmtDc
+                            eq field /cp obj: } /ctxDc
+                const rawBoolRes/ca
+                    isNodeActive /curCli field /cr nodeId:.
+                set /curCli field /ca cli:.
+                if not field /ca ok: } } return /ca.
+                if field /ca val:
+                    return
+                        structNew rawBoolRes:
+                            cli: /curCli
+                            ok: true
+                            val: true
+                            errTokens: l/dc: }
+                        }.
+    structNew rawBoolRes:
+        cli: /curCli
+        ok: true
+        val: false
+        errTokens: l/dc: }
+    }.
+
+: Resolves a missing `Unicode(cp)` General Category `Dc 586` triple
+: for historical pins predating in-graph `Unicode-17.0.0` `Dc 638`
+: nodes by reading `outerCli`'s `Unicode-17.0.0` `Dc 638` distribution
+: and mapping the category identifier back to `pinnedCli`'s own
+: `Dc 583` entity ID.
+pub v/rawDualTriplesRes/resolvePreUcdUnicodeGcFallback
+        rawClient/pinnedCli rawClient/outerCli b/hasVerb dc/canonVerb
+        b/hasSubj dc/subj b/hasObj dc/obj l/tripleRec/existing
+    if
+        or
+            not /hasSubj
+            or
+                ge u128FromDc /subj } /u128ShortBase
+                and /hasVerb ne /canonVerb /dcIsInstanceOf
+        return
+            structNew rawDualTriplesRes:
+                pinnedCli: /pinnedCli
+                outerCli: /outerCli
+                ok: true
+                triples: l/tripleRec: }
+                errTokens: l/dc: }
+            }.
+    let rawClient/pCli /pinnedCli.
+    let rawClient/oCli /outerCli.
+    foreach tripleRec/tr: /existing
+        if
+            and
+                eq field /tr verb: } /dcIsInstanceOf
+                isSysRegionDc field /tr obj:
+            const rawBoolRes/isGc
+                isActiveEntityOfClass /pCli
+                    u128FromDc field /tr obj:
+                    /dcCharacterGeneralCategory.
+            set /pCli field /isGc cli:.
+            if not field /isGc ok:
+                return
+                    structNew rawDualTriplesRes:
+                        pinnedCli: /pCli
+                        outerCli: /oCli
+                        ok: false
+                        triples: l/tripleRec: }
+                        errTokens: field /isGc errTokens:
+                    }.
+            if field /isGc val:
+                return
+                    structNew rawDualTriplesRes:
+                        pinnedCli: /pCli
+                        outerCli: /oCli
+                        ok: true
+                        triples: l/tripleRec: }
+                        errTokens: l/dc: }
+                    }.
+    const l/dc/u17Toks u8sToUnicodeDcs b"Unicode-17.0.0".
+    const rawU128ListRes/pinU17
+        findEntitiesByClassAndStringTokens /pCli
+            /fmtUnicode
+            /dcProgrammaticIdentifier
+            /u17Toks.
+    set /pCli field /pinU17 cli:.
+    if not field /pinU17 ok:
+        return
+            structNew rawDualTriplesRes:
+                pinnedCli: /pCli
+                outerCli: /oCli
+                ok: false
+                triples: l/tripleRec: }
+                errTokens: field /pinU17 errTokens:
+            }.
+    if gt len field /pinU17 ids: } } u64:0
+        return
+            structNew rawDualTriplesRes:
+                pinnedCli: /pCli
+                outerCli: /oCli
+                ok: true
+                triples: l/tripleRec: }
+                errTokens: l/dc: }
+            }.
+    const rawU128ListRes/outU17
+        findEntitiesByClassAndStringTokens /oCli
+            /fmtUnicode
+            /dcProgrammaticIdentifier
+            /u17Toks.
+    set /oCli field /outU17 cli:.
+    if not field /outU17 ok:
+        return
+            structNew rawDualTriplesRes:
+                pinnedCli: /pCli
+                outerCli: /oCli
+                ok: false
+                triples: l/tripleRec: }
+                errTokens: field /outU17 errTokens:
+            }.
+    if eq len field /outU17 ids: } } u64:0
+        return
+            structNew rawDualTriplesRes:
+                pinnedCli: /pCli
+                outerCli: /oCli
+                ok: true
+                triples: l/tripleRec: }
+                errTokens: l/dc: }
+            }.
+    const rawNodeListRes/feRes
+        rawQueryAllPostings /oCli
+            l/dc: /dcDistributeStatementOverEach /dcIsInstanceOf }.
+    set /oCli field /feRes cli:.
+    if not field /feRes ok:
+        return
+            structNew rawDualTriplesRes:
+                pinnedCli: /pCli
+                outerCli: /oCli
+                ok: false
+                triples: l/tripleRec: }
+                errTokens: field /feRes errTokens:
+            }.
+    foreach rawNodeRec/feRec: field /feRes nodes:
+        const parsedForEachStmt/fs
+            parseForEachStatementSpans field /feRec tokens:.
+        let b/containsCp false.
+        if
+            and
+                field /fs ok:
+                eq field /fs innerVerb: } /dcIsInstanceOf
+            foreach dcRangeSpan/sp: field /fs spans:
+                if rangeSpanContains /sp /subj } set /containsCp true.
+        if /containsCp
+            const rawBoolRes/feAct
+                isNodeActive /oCli field /feRec nodeId:.
+            set /oCli field /feAct cli:.
+            if not field /feAct ok:
+                return
+                    structNew rawDualTriplesRes:
+                        pinnedCli: /pCli
+                        outerCli: /oCli
+                        ok: false
+                        triples: l/tripleRec: }
+                        errTokens: field /feAct errTokens:
+                    }.
+            let b/inU17 false.
+            if field /feAct val:
+                const rawBoolRes/ctxOk
+                    stmtIsInAnyContext /oCli
+                        dcFromU128 field /feRec nodeId:
+                        field /outU17 ids:.
+                set /oCli field /ctxOk cli:.
+                if not field /ctxOk ok:
+                    return
+                        structNew rawDualTriplesRes:
+                            pinnedCli: /pCli
+                            outerCli: /oCli
+                            ok: false
+                            triples: l/tripleRec: }
+                            errTokens: field /ctxOk errTokens:
+                        }.
+                set /inU17 field /ctxOk val:.
+            if /inU17
+                const rawOptNodeRes/codeRes
+                    readActiveStringPropTokens /oCli
+                        field /fs innerObj:
+                        /dcProgrammaticIdentifier.
+                set /oCli field /codeRes cli:.
+                if eq field /codeRes tag: } u8:2
+                    return
+                        structNew rawDualTriplesRes:
+                            pinnedCli: /pCli
+                            outerCli: /oCli
+                            ok: false
+                            triples: l/tripleRec: }
+                            errTokens: field /codeRes payload:
+                        }.
+                if eq field /codeRes tag: } u8:1
+                    const rawU128ListRes/pinCats
+                        findEntitiesByClassAndStringTokens /pCli
+                            /dcCharacterGeneralCategory
+                            /dcProgrammaticIdentifier
+                            field /codeRes payload:.
+                    set /pCli field /pinCats cli:.
+                    if not field /pinCats ok:
+                        return
+                            structNew rawDualTriplesRes:
+                                pinnedCli: /pCli
+                                outerCli: /oCli
+                                ok: false
+                                triples: l/tripleRec: }
+                                errTokens: field /pinCats errTokens:
+                            }.
+                    const u128/catId
+                        match get field /pinCats ids: } u64:0
+                            case some u128/v: /v.
+                            case none: /u128Zero.
+                    if gt /catId /u128Zero
+                        const dc/catDc dcFromU128 /catId.
+                        if or not /hasObj } eq /obj /catDc
+                            return
+                                structNew rawDualTriplesRes:
+                                    pinnedCli: /pCli
+                                    outerCli: /oCli
+                                    ok: true
+                                    triples:
+                                        l/tripleRec:
+                                            structNew tripleRec:
+                                                stmtId: /catId
+                                                verb: /dcIsInstanceOf
+                                                subj: /subj
+                                                obj: /catDc
+                                            }
+                                        }
+                                    errTokens: l/dc: }
+                                }.
+    structNew rawDualTriplesRes:
+        pinnedCli: /pCli
+        outerCli: /oCli
+        ok: true
+        triples: l/tripleRec: }
+        errTokens: l/dc: }
+    }.

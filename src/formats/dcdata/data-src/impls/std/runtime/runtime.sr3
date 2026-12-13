@@ -31,9 +31,10 @@ use std/dc:
     dcBeginIdentifier dcBeginList dcBeginLiteral dcCrossReference
     dcDistributeStatementOverEach dcEndEncapsulationBinary
     dcEndFormatRepresentation dcEndGraphNodeDefinition dcEndIdentifier
-    dcEndList dcEndLiteral dcEscape dcHasA dcHasValue dcInContextOf
-    dcIsStable dcQuoteFollowingDcAsAtom dcRetracts
-    dcStartEncapsulationBinary dcSupportWorkInProgress
+    dcEndList dcEndLiteral dcEscape dcExclusiveRangeEndpoint dcHasA
+    dcHasValue dcInContextOf dcIsStable dcQuoteFollowingDcAsAtom
+    dcRange dcRetracts dcStartEncapsulationBinary
+    dcSupportWorkInProgress dcValueRange
 }.
 use std/utilities/seq: dcAtOr u8sToUnicodeDcs formatDecimalU128 }.
 use std/formats/dcstring/framing:
@@ -117,6 +118,29 @@ v/u64/skipStatementOperandAt l/dc/tokens u64/pos
                 /p
                 /dcBeginGraphNodeDefinition
                 /dcEndGraphNodeDefinition.
+    if eq /sid dcShortId /dcValueRange
+        let u64/rp skipStatementOperandAt /tokens wrapAdd /p u64:1.
+        set /rp skipAllComments /tokens /rp.
+        if
+            and
+                lt /rp /n
+                eq
+                    dcShortId dcAtOr /tokens /rp dc:0
+                    dcShortId /dcExclusiveRangeEndpoint
+            set /rp wrapAdd /rp u64:1.
+        set /rp skipStatementOperandAt /tokens /rp.
+        set /rp skipAllComments /tokens /rp.
+        if
+            and
+                lt /rp /n
+                eq
+                    dcShortId dcAtOr /tokens /rp dc:0
+                    dcShortId /dcExclusiveRangeEndpoint
+            set /rp wrapAdd /rp u64:1.
+        return skipStatementOperandAt /tokens /rp.
+    if eq /sid dcShortId /dcRange
+        const u64/rp skipStatementOperandAt /tokens wrapAdd /p u64:1.
+        return skipStatementOperandAt /tokens /rp.
     wrapAdd /p u64:1.
 
 : Filters out semantic statement metadata (`Dc 617..Dc 618` node
@@ -156,7 +180,11 @@ v/l/dc/filterMixedSemanticStatements l/dc/tokens
             set /sawStatement true.
             let u64/nextP wrapAdd /i u64:1.
             set /nextP skipStatementOperandAt /tokens /nextP.
-            if ne /sid dcShortId /dcRetracts
+            if eq /sid dcShortId /dcDistributeStatementOverEach
+                set /nextP skipStatementOperandAt /tokens /nextP.
+                set /nextP skipStatementOperandAt /tokens /nextP.
+                set /nextP skipStatementOperandAt /tokens /nextP.
+            elif ne /sid dcShortId /dcRetracts
                 set /nextP skipStatementOperandAt /tokens /nextP.
             set /i /nextP.
             continue.

@@ -39,16 +39,17 @@ use ctb_utilities::format_id::{
     DC_APPLE_OS_TYPE, DC_COLLECTIVE_TOOLBOX, DC_FILE_EXTENSION, DC_INTEGER,
     DC_LINE_ENDING_CR, DC_LINE_ENDING_CR_LF, DC_LINE_ENDING_LF,
     DC_LINE_ENDING_LF_CR, DC_LINE_ENDING_NL, DC_LINE_ENDING_RS, DC_MEDIA_TYPE,
-    DC_NS_SINCE_EPOCH, DC_SHA256, DC_UNIFORM_TYPE_IDENTIFIER,
+    DC_NS_SINCE_EPOCH, DC_SHA256, DC_UNICODE, DC_UNIFORM_TYPE_IDENTIFIER,
 };
 
 pub use crate::ctbnbdl::{
     CREATED_NS_COMMENT_PREFIX, CTBNBDL_MAGIC, CtbnbdlFramingDcs,
     DC_SYSTEM_BLOCK_MOST_RECENT_NODE_ID, DCMM_HEADER,
-    DurableTransactionOutcome, FaultInjectionPoint, LEDGER_JOURNAL_REL_PATH,
-    LedgerNode, LedgerReadGuard, MAX_BYTES_PER_BUNDLE, MAX_NODES_PER_BUNDLE,
-    MAX_NODES_PER_CHUNK, PlannedLedgerItem, TransactionManifest,
-    chunk_filename_for_node_id, compile_ctbnodes_dir_to_ctbnbdl,
+    DurableTransactionOutcome, FaultInjectionPoint, ForEachTargetSpan,
+    LEDGER_JOURNAL_REL_PATH, LedgerNode, LedgerReadGuard, MAX_BYTES_PER_BUNDLE,
+    MAX_NODES_PER_BUNDLE, MAX_NODES_PER_CHUNK, PlannedLedgerItem,
+    TransactionManifest, chunk_filename_for_node_id,
+    compile_ctbnodes_dir_to_ctbnbdl,
     compile_ctbnodes_dir_to_ctbnbdl_with_limits,
     compile_ctbnodes_file_to_ctbnbdl_bytes,
     compile_inactive_ctbnodes_dir_to_ctbnbdl,
@@ -56,6 +57,7 @@ pub use crate::ctbnbdl::{
     compute_nodes_slice_ledger_sha256, consume_atom_dc_with,
     current_unix_timestamp_ns, decode_ctbnbdl_bundle_resilient_with,
     decode_ctbnbdl_bundle_with, decode_nodes_from_ctbnbdl_bytes_with,
+    encode_for_each_statement_spans_with,
     encode_for_each_statement_tokens_with,
     encode_node_definition_dcmm2_bytes_with,
     encode_node_definition_tokens_with,
@@ -67,12 +69,13 @@ pub use crate::ctbnbdl::{
     inspect_ledger_journal, is_relationship_verb_with, list_chunk_files,
     load_ledger_nodes_from_dir, load_ledger_nodes_from_file,
     load_ledger_nodes_from_str, parse_chunk_bundle_filename_start_id,
-    parse_chunk_filename_start_id, parse_for_each_statement_tokens_with,
-    parse_statement_tokens_with, partition_active_and_inactive_nodes_with,
-    push_atom_dc_with, resolve_ctbnbdl_framing_dcs_from_nodes,
-    sanitize_comment, sha256_bytes_hex, sync_highwater_shadow_ledgers,
-    verify_nodes_append_only_against_baseline, verify_repo_graph_append_only,
-    write_chunk_file_append_only, write_ledger_nodes_to_dir,
+    parse_chunk_filename_start_id, parse_for_each_statement_spans_with,
+    parse_for_each_statement_tokens_with, parse_statement_tokens_with,
+    partition_active_and_inactive_nodes_with, push_atom_dc_with,
+    resolve_ctbnbdl_framing_dcs_from_nodes, sanitize_comment, sha256_bytes_hex,
+    sync_highwater_shadow_ledgers, verify_nodes_append_only_against_baseline,
+    verify_repo_graph_append_only, write_chunk_file_append_only,
+    write_ledger_nodes_to_dir,
 };
 
 pub mod inbox;
@@ -219,6 +222,8 @@ pub enum SeedEntityKey {
     Script(String),
     /// Named syntax construct (`number`, `string`, `value`, `atom_dc`, etc.).
     NamedConstruct(String),
+    /// Unicode standard version instance (`Unicode-17.0.0`, etc., based on `f7` `Unicode`).
+    UnicodeVersion(String),
 }
 
 impl SeedEntityKey {
@@ -240,14 +245,15 @@ impl SeedEntityKey {
                 }
             }
             Self::NamedConstruct(_) => DC_ENTITY_TYPE,
+            Self::UnicodeVersion(_) => DC_UNICODE,
         }
     }
 
     fn label_prop_dc(&self) -> DcChar {
         match self {
-            Self::BidiClass(_) | Self::GeneralCategory(_) => {
-                DC_PROGRAMMATIC_IDENTIFIER
-            }
+            Self::BidiClass(_)
+            | Self::GeneralCategory(_)
+            | Self::UnicodeVersion(_) => DC_PROGRAMMATIC_IDENTIFIER,
             Self::Script(_) | Self::NamedConstruct(_) => DC_CANONICAL_NAME,
         }
     }
@@ -257,7 +263,8 @@ impl SeedEntityKey {
             Self::BidiClass(s)
             | Self::GeneralCategory(s)
             | Self::Script(s)
-            | Self::NamedConstruct(s) => s.as_str(),
+            | Self::NamedConstruct(s)
+            | Self::UnicodeVersion(s) => s.as_str(),
         }
     }
 
@@ -268,6 +275,9 @@ impl SeedEntityKey {
             Self::Script(name) => format!("Script {name}"),
             Self::NamedConstruct(name) => {
                 format!("Named syntax construct {name}")
+            }
+            Self::UnicodeVersion(ident) => {
+                format!("Unicode standard version {ident}")
             }
         }
     }
@@ -315,6 +325,18 @@ pub(crate) struct DesiredDatasetState {
     /// Direct 3-token binary statements: `(verb, subject, object_spec) -> comment`.
     pub(crate) direct_statements:
         BTreeMap<(DcShorthand, DcShorthand, ValueSpec), String>,
+    /// Direct `Dc 638 "Distribute statement over each element"` statements:
+    /// `(inner_verb, inner_subj, inner_obj_spec, list_type, target_spans) -> (context_specs, comment)`.
+    pub(crate) for_each_statements: BTreeMap<
+        (
+            DcShorthand,
+            DcShorthand,
+            ValueSpec,
+            DcShorthand,
+            Vec<ForEachTargetSpan>,
+        ),
+        (Vec<ValueSpec>, String),
+    >,
     /// Subjects whose `Dc 574 "Programmatic identifier"` is marked `@stable_ident()` in the context of `f649` (`Collective Toolbox`).
     pub(crate) stable_programmatic_identifiers: BTreeSet<DcShorthand>,
     /// Maps `@stable_ident()` programmatic identifier strings (e.g. `"Integer"`, `"Natural0"`, `"Natural1"`) to their `DcShorthand`.
@@ -850,25 +872,36 @@ fn format_tokens_comment_with(
     token_labels: &HashMap<DcShorthand, String>,
     tokens: &[DcShorthand],
 ) -> String {
-    if let Some((inner_verb, inner_subj, inner_obj, list_type, elements)) =
-        parse_for_each_statement_tokens(tokens)
+    if let Some((inner_verb, inner_subj, inner_obj, list_type, spans)) =
+        parse_for_each_statement_spans(tokens)
     {
-        let list_summary = if elements.len() > 4 {
-            // Reason for fallback: elements.len() > 4 guarantees first and last exist.
-            let first =
-                elements.first().copied().unwrap_or(DcShorthand::Short(0));
-            // Reason for fallback: elements.len() > 4 guarantees first and last exist.
-            let last =
-                elements.last().copied().unwrap_or(DcShorthand::Short(0));
+        let total_elems: u128 = spans
+            .iter()
+            .fold(0u128, |acc, s| acc.saturating_add(s.len_u128()));
+        let list_summary = if total_elems > 4 {
+            // Reason for fallback: total_elems > 4 guarantees spans is non-empty.
+            let first = spans.first().map_or(DcShorthand::Short(0), |s| match s {
+                ForEachTargetSpan::Single(t) => *t,
+                ForEachTargetSpan::InclusiveRange { start, .. } => *start,
+            });
+            // Reason for fallback: total_elems > 4 guarantees spans is non-empty.
+            let last = spans.last().map_or(DcShorthand::Short(0), |s| match s {
+                ForEachTargetSpan::Single(t) => *t,
+                ForEachTargetSpan::InclusiveRange { end, .. } => *end,
+            });
             format!(
                 "{}: {}..{} ({} elements)",
                 describe_token_with(token_labels, list_type),
                 first,
                 last,
-                elements.len()
+                total_elems
             )
         } else {
-            let elems_str: Vec<String> = elements
+            let mut expanded = Vec::new();
+            for span in &spans {
+                let _ = span.expand_bounded_into(&mut expanded, 16);
+            }
+            let elems_str: Vec<String> = expanded
                 .iter()
                 .map(|&e| describe_atom_dc_tokens_with(token_labels, e))
                 .collect();
@@ -1006,6 +1039,29 @@ struct LedgerBuilder {
     /// All active direct binary statement node IDs per `(verb, subject, object)` in ascending `stmt_id` order.
     direct_stmts_all:
         BTreeMap<(DcShorthand, DcShorthand, DcShorthand), Vec<u128>>,
+    /// Active direct `Dc 638` ForEach statements (excluding `Has a` / provenance):
+    /// `(inner_verb, inner_subj, inner_obj, list_type, spans) -> stmt_id`.
+    active_for_each_stmts: BTreeMap<
+        (
+            DcShorthand,
+            DcShorthand,
+            DcShorthand,
+            DcShorthand,
+            Vec<ForEachTargetSpan>,
+        ),
+        u128,
+    >,
+    /// All active direct `Dc 638` ForEach statement node IDs per key in ascending `stmt_id` order.
+    for_each_stmts_all: BTreeMap<
+        (
+            DcShorthand,
+            DcShorthand,
+            DcShorthand,
+            DcShorthand,
+            Vec<ForEachTargetSpan>,
+        ),
+        Vec<u128>,
+    >,
     /// Active statement node IDs that are structurally orphaned in the loaded graph.
     orphaned_stmt_ids: Vec<u128>,
     /// Maps `@stable_ident()` programmatic identifier strings to their `DcShorthand`.
@@ -1157,6 +1213,8 @@ impl LedgerBuilder {
             preferred_all_by_subj_val: index.preferred_all_by_subj_val,
             active_direct_stmts: index.active_direct_stmts,
             direct_stmts_all: index.direct_stmts_all,
+            active_for_each_stmts: index.active_for_each_stmts,
+            for_each_stmts_all: index.for_each_stmts_all,
             orphaned_stmt_ids: index.orphaned_stmt_ids,
             stable_ident_to_shorthand,
             vary_as_to_format_variant,
@@ -2329,6 +2387,17 @@ impl LedgerBuilder {
                         );
                     }
                 }
+            } else if let SeedEntityKey::UnicodeVersion(ver_ident) = seed_key
+                && let Some(ver_num) = ver_ident.strip_prefix("Unicode-")
+            {
+                let display_name = format!("Unicode {ver_num}");
+                desired.single_properties.insert(
+                    (subj, sh(DC_CANONICAL_NAME)),
+                    (
+                        make_string_value_spec(&display_name),
+                        format!("{} canonical name = {display_name:?}", seed_key.comment()),
+                    ),
+                );
             }
         }
 
@@ -3177,6 +3246,132 @@ impl LedgerBuilder {
             }
         }
 
+        // 4b. Resolve and diff direct `Dc 638 "Distribute statement over each element"` statements.
+        for (key, stmt_ids) in std::mem::take(&mut self.for_each_stmts_all) {
+            if let Some(&last_id) = stmt_ids.last() {
+                self.active_for_each_stmts.insert(key, last_id);
+            }
+            for &dup_stmt_id in stmt_ids
+                .get(..stmt_ids.len().saturating_sub(1))
+                .into_iter()
+                .flatten()
+            {
+                if !self.is_manual_node(dup_stmt_id) {
+                    retract_targets.insert(dup_stmt_id);
+                }
+            }
+        }
+
+        let mut resolved_for_each: BTreeMap<
+            (
+                DcShorthand,
+                DcShorthand,
+                DcShorthand,
+                DcShorthand,
+                Vec<ForEachTargetSpan>,
+            ),
+            (Vec<DcShorthand>, String),
+        > = BTreeMap::new();
+        for (
+            (inner_verb, inner_subj, inner_obj_spec, list_type, spans),
+            (ctx_specs, comment),
+        ) in &desired.for_each_statements
+        {
+            let inner_obj_tok = self.resolve_value_spec(inner_obj_spec)?;
+            let mut ctx_toks = Vec::with_capacity(ctx_specs.len());
+            for ctx_spec in ctx_specs {
+                ctx_toks.push(self.resolve_value_spec(ctx_spec)?);
+            }
+            resolved_for_each.insert(
+                (
+                    *inner_verb,
+                    *inner_subj,
+                    inner_obj_tok,
+                    *list_type,
+                    spans.clone(),
+                ),
+                (ctx_toks, comment.clone()),
+            );
+        }
+
+        let existing_for_each_keys: Vec<(
+            DcShorthand,
+            DcShorthand,
+            DcShorthand,
+            DcShorthand,
+            Vec<ForEachTargetSpan>,
+        )> = self.active_for_each_stmts.keys().cloned().collect();
+        for key in existing_for_each_keys {
+            if !resolved_for_each.contains_key(&key) {
+                if let Some(&stmt_id) = self.active_for_each_stmts.get(&key)
+                    && self.is_manual_node(stmt_id)
+                {
+                    continue;
+                }
+                if let Some(stmt_id) = self.active_for_each_stmts.remove(&key) {
+                    retract_targets.insert(stmt_id);
+                }
+            }
+        }
+
+        let mut for_each_context_statements: Vec<(
+            (DcShorthand, DcShorthand, DcShorthand),
+            String,
+        )> = Vec::new();
+        for (key, (ctx_toks, _comment)) in resolved_for_each {
+            let expected_tokens = encode_for_each_statement_spans(
+                key.0, key.1, key.2, key.3, &key.4,
+            );
+            let active_stmt_id = if let Some(&stmt_id) =
+                self.active_for_each_stmts.get(&key)
+            {
+                let tokens_match = self
+                    .get_node(stmt_id)
+                    .is_some_and(|n| n.tokens == expected_tokens);
+                if !tokens_match && !self.is_manual_node(stmt_id) {
+                    let new_stmt_id = self.append_raw_node_with_policy(
+                        expected_tokens,
+                        DuplicatePolicy::ForbidActiveDuplicate,
+                        "for_each statement",
+                    )?;
+                    self.supersede_node(new_stmt_id, stmt_id)?;
+                    self.active_for_each_stmts.insert(key, new_stmt_id);
+                    new_stmt_id
+                } else {
+                    stmt_id
+                }
+            } else if let Some((reactivated_id, _)) = self
+                .write_state
+                .try_unretract_matching_node(
+                    &expected_tokens,
+                    NodeProvenance::Csv,
+                )?
+            {
+                self.appended_count = self.appended_count.saturating_add(1);
+                self.retracted_count = self.retracted_count.saturating_add(1);
+                self.active_for_each_stmts.insert(key, reactivated_id);
+                reactivated_id
+            } else {
+                let new_stmt_id = self.append_raw_node_with_policy(
+                    expected_tokens,
+                    DuplicatePolicy::ForbidActiveDuplicate,
+                    "for_each statement",
+                )?;
+                self.active_for_each_stmts.insert(key, new_stmt_id);
+                new_stmt_id
+            };
+            for ctx_tok in ctx_toks {
+                for_each_context_statements.push((
+                    (
+                        sh(DC_IN_CONTEXT_OF),
+                        DcShorthand::Long(active_stmt_id),
+                        ctx_tok,
+                    ),
+                    format!("In context of (l{active_stmt_id}, {ctx_tok})"),
+                ));
+            }
+        }
+
         // 5. Resolve and diff direct 3-token statements (`586`, `587`, `588`, `589`, `590`, `598`).
         for (key, stmt_ids) in std::mem::take(&mut self.direct_stmts_all) {
             if let Some(&last_id) = stmt_ids.last() {
@@ -3197,6 +3392,9 @@ impl LedgerBuilder {
             (DcShorthand, DcShorthand, DcShorthand),
             String,
         > = BTreeMap::new();
+        for (ctx_key, ctx_comment) in for_each_context_statements {
+            resolved_direct.insert(ctx_key, ctx_comment);
+        }
         for ((verb, subj, obj_spec), comment) in &desired.direct_statements {
             let obj_tok = self.resolve_value_spec(obj_spec)?;
             resolved_direct.insert((*verb, *subj, obj_tok), comment.clone());
@@ -3523,6 +3721,41 @@ pub fn encode_for_each_statement_tokens(
         elements,
         default_ctbnbdl_framing_dcs(),
     )
+}
+
+/// Encodes a `Dc 638 "Distribute statement over each element"` statement from pre-coalesced
+/// [`ForEachTargetSpan`] items using [`default_ctbnbdl_framing_dcs`].
+#[must_use]
+pub fn encode_for_each_statement_spans(
+    inner_verb: DcShorthand,
+    inner_subj: DcShorthand,
+    inner_obj: DcShorthand,
+    list_type: DcShorthand,
+    spans: &[ForEachTargetSpan],
+) -> Vec<DcShorthand> {
+    encode_for_each_statement_spans_with(
+        inner_verb,
+        inner_subj,
+        inner_obj,
+        list_type,
+        spans,
+        default_ctbnbdl_framing_dcs(),
+    )
+}
+
+/// Parses a `Dc 638 "Distribute statement over each element"` statement into compact
+/// [`ForEachTargetSpan`] items without eagerly materializing large ranges.
+#[must_use]
+pub fn parse_for_each_statement_spans(
+    tokens: &[DcShorthand],
+) -> Option<(
+    DcShorthand,
+    DcShorthand,
+    DcShorthand,
+    DcShorthand,
+    Vec<ForEachTargetSpan>,
+)> {
+    parse_for_each_statement_spans_with(tokens, default_ctbnbdl_framing_dcs())
 }
 
 /// Parses a `Dc 638` (`For each`) statement over a typed `[atom_dc]` list back into
@@ -4623,6 +4856,150 @@ pub(crate) fn update_ledger_in_memory_with_extra_state(
     Ok((builder.write_state.nodes, stats))
 }
 
+const UNICODE_17_DERIVED_GC_REL_PATH: &str =
+    "assets/data/Unicode/Unicode-17.0.0/UCD/extracted/DerivedGeneralCategory.txt";
+
+pub(crate) fn compile_derived_general_category_bytes_into_desired_state(
+    version_ident: &str,
+    ucd_bytes: &[u8],
+    desired: &mut DesiredDatasetState,
+) -> Result<()> {
+    const TOTAL_UNICODE_CODE_POINTS: usize = 1_114_112;
+    const MAX_UNICODE_CODE_POINT: u32 = 0x10_FFFF;
+
+    let content = std::str::from_utf8(ucd_bytes).with_context(|| {
+        format!("DerivedGeneralCategory ({version_ident}) is not valid UTF-8")
+    })?;
+    let mut seen = vec![false; TOTAL_UNICODE_CODE_POINTS];
+    let mut covered_count: usize = 0;
+    let mut by_category: BTreeMap<String, Vec<u32>> = BTreeMap::new();
+
+    for (line_idx, raw_line) in content.lines().enumerate() {
+        let line_no = line_idx.saturating_add(1);
+        // Reason for fallback: lines without '#' have no trailing comment.
+        let without_comment =
+            raw_line.split_once('#').map_or(raw_line, |(head, _)| head);
+        let trimmed = without_comment.trim();
+        if trimmed.is_empty() {
+            continue;
+        }
+        let (range_part, cat_part) =
+            trimmed.split_once(';').with_context(|| {
+                format!(
+                    "DerivedGeneralCategory ({version_ident}) line {line_no}: missing ';'"
+                )
+            })?;
+        let cat_code = cat_part.trim();
+        ensure!(
+            !cat_code.is_empty(),
+            "DerivedGeneralCategory ({version_ident}) line {line_no}: empty category code"
+        );
+        let range_trimmed = range_part.trim();
+        let (lo, hi) = if let Some((lo_s, hi_s)) =
+            range_trimmed.split_once("..")
+        {
+            let lo_cp =
+                u32::from_str_radix(lo_s.trim(), 16).with_context(|| {
+                    format!(
+                        "DerivedGeneralCategory ({version_ident}) line {line_no}: invalid start hex '{lo_s}'"
+                    )
+                })?;
+            let hi_cp =
+                u32::from_str_radix(hi_s.trim(), 16).with_context(|| {
+                    format!(
+                        "DerivedGeneralCategory ({version_ident}) line {line_no}: invalid end hex '{hi_s}'"
+                    )
+                })?;
+            (lo_cp, hi_cp)
+        } else {
+            let cp =
+                u32::from_str_radix(range_trimmed, 16).with_context(|| {
+                    format!(
+                        "DerivedGeneralCategory ({version_ident}) line {line_no}: invalid hex '{range_trimmed}'"
+                    )
+                })?;
+            (cp, cp)
+        };
+        ensure!(
+            lo <= hi && hi <= MAX_UNICODE_CODE_POINT,
+            "DerivedGeneralCategory ({version_ident}) line {line_no}: out-of-order or out-of-range span {lo:04X}..{hi:04X}"
+        );
+        let bucket = by_category.entry(cat_code.to_string()).or_default();
+        for cp in lo..=hi {
+            let cp_idx = usize::try_from(cp).with_context(|| {
+                format!("Code point U+{cp:04X} exceeds usize")
+            })?;
+            let slot = seen.get_mut(cp_idx).with_context(|| {
+                format!("Code point U+{cp:04X} out of bounds")
+            })?;
+            ensure!(
+                !*slot,
+                "DerivedGeneralCategory ({version_ident}) line {line_no}: duplicate assignment for U+{cp:04X}"
+            );
+            *slot = true;
+            covered_count = covered_count.saturating_add(1);
+            bucket.push(cp);
+        }
+    }
+
+    ensure!(
+        covered_count == TOTAL_UNICODE_CODE_POINTS,
+        "DerivedGeneralCategory ({version_ident}) covered {covered_count} code points; expected {TOTAL_UNICODE_CODE_POINTS} (0..=0x10FFFF)"
+    );
+
+    let unicode_ver_key =
+        SeedEntityKey::UnicodeVersion(version_ident.to_string());
+    desired.seed_entities.insert(unicode_ver_key.clone());
+
+    for (cat_code, mut code_points) in by_category {
+        code_points.sort_unstable();
+        let shorthands: Vec<DcShorthand> = code_points
+            .into_iter()
+            .map(DcShorthand::Unicode)
+            .collect();
+        let spans = ForEachTargetSpan::coalesce_shorthands(&shorthands);
+        let gc_key = SeedEntityKey::GeneralCategory(cat_code.clone());
+        desired.seed_entities.insert(gc_key.clone());
+        desired.for_each_statements.insert(
+            (
+                sh(DC_IS_INSTANCE_OF),
+                sh(DC_THIS_ELEMENT),
+                ValueSpec::SeedEntity(gc_key),
+                sh(DC_TYPE_ATOM_DC),
+                spans,
+            ),
+            (
+                vec![ValueSpec::SeedEntity(unicode_ver_key.clone())],
+                format!(
+                    "Unicode General Category {cat_code} membership ({version_ident})"
+                ),
+            ),
+        );
+    }
+
+    Ok(())
+}
+
+fn compile_repo_unicode_general_categories_into_desired_state(
+    repo_root: &Path,
+    desired: &mut DesiredDatasetState,
+    pinned_input_sha256s: &mut BTreeMap<String, String>,
+) -> Result<()> {
+    let ucd_path = repo_root.join(UNICODE_17_DERIVED_GC_REL_PATH);
+    let ucd_bytes = std::fs::read(&ucd_path).with_context(|| {
+        format!("Failed to read {}", ucd_path.display())
+    })?;
+    pinned_input_sha256s.insert(
+        UNICODE_17_DERIVED_GC_REL_PATH.to_string(),
+        sha256_bytes_hex(&ucd_bytes),
+    );
+    compile_derived_general_category_bytes_into_desired_state(
+        "Unicode-17.0.0",
+        &ucd_bytes,
+        desired,
+    )
+}
+
 fn plan_csv_reconciliation_items_for_repo(
     repo_root: &Path,
     existing_nodes: &[LedgerNode],
@@ -4755,6 +5132,11 @@ fn plan_csv_reconciliation_items_for_repo(
             Some(&named_types_bytes),
             pinned_created_ns_by_id,
             |desired| {
+                compile_repo_unicode_general_categories_into_desired_state(
+                    repo_root,
+                    desired,
+                    &mut pinned_input_sha256s,
+                )?;
                 crate::support::stagel_dc_alloc::compile_repo_stagel_into_desired_state(
                     &data_dir,
                     desired,
@@ -7422,6 +7804,150 @@ mod tests {
             err.to_string().contains("missing required @created_ns"),
             "Unexpected error: {err}"
         );
+        Ok(())
+    }
+
+    #[crate::ctb_test]
+    fn test_compile_derived_general_category_bytes_and_in_memory_idempotency()
+    -> Result<()> {
+        let repo_root = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .parent()
+            .and_then(Path::parent)
+            .and_then(Path::parent)
+            .expect("repo root");
+        let ucd_path = repo_root.join(UNICODE_17_DERIVED_GC_REL_PATH);
+        let ucd_bytes = std::fs::read(&ucd_path)?;
+
+        let defn = sample_dc_defn(900, "Test character", "Initial description");
+        let scripts = BTreeSet::from([".Semantic".to_string()]);
+
+        let (nodes1, stats1) = update_ledger_in_memory_with_extra_state(
+            Vec::new(),
+            NodeProvenanceMap::default(),
+            &[defn.clone()],
+            &[],
+            &scripts,
+            None,
+            |desired| {
+                compile_derived_general_category_bytes_into_desired_state(
+                    "Unicode-17.0.0",
+                    &ucd_bytes,
+                    desired,
+                )
+            },
+        )?;
+        assert!(stats1.nodes_appended > 60);
+        assert_eq!(stats1.nodes_superseded, 0);
+        assert_eq!(stats1.nodes_retracted, 0);
+
+        // Find the `Unicode-17.0.0` (`f7` `DC_UNICODE`) entity node ID.
+        let unicode_entity_ids: Vec<u128> = nodes1
+            .iter()
+            .filter(|n| {
+                n.tokens
+                    == [
+                        sh(DC_IS_INSTANCE_OF),
+                        sh(DC_ENCLOSING_DOCUMENT),
+                        sh(DC_UNICODE),
+                    ]
+            })
+            .map(|n| n.id)
+            .collect();
+        assert_eq!(unicode_entity_ids.len(), 1);
+        let u17_entity_sh = DcShorthand::Long(unicode_entity_ids[0]);
+
+        // Verify all 30 General Category `Dc 638` nodes and their `Dc 646` context edges.
+        let gc_entity_ids: BTreeSet<u128> = nodes1
+            .iter()
+            .filter(|n| {
+                n.tokens
+                    == [
+                        sh(DC_IS_INSTANCE_OF),
+                        sh(DC_ENCLOSING_DOCUMENT),
+                        sh(DC_CHARACTER_GENERAL_CATEGORY),
+                    ]
+            })
+            .map(|n| n.id)
+            .collect();
+        assert_eq!(gc_entity_ids.len(), 30);
+
+        let mut gc_for_each_ids = Vec::new();
+        let mut total_covered: u128 = 0;
+        let mut saw_dc_643_range = false;
+        let mut saw_csv_batch_range = false;
+        for node in &nodes1 {
+            if let Some((verb, subj, obj, elem_type, spans)) =
+                parse_for_each_statement_spans(&node.tokens)
+            {
+                assert_eq!(elem_type, sh(DC_TYPE_ATOM_DC));
+                if verb == sh(DC_IS_INSTANCE_OF) && subj == sh(DC_THIS_ELEMENT)
+                {
+                    let DcShorthand::Long(cat_id) = obj else {
+                        panic!("Expected Long GeneralCategory entity, got {obj}");
+                    };
+                    assert!(gc_entity_ids.contains(&cat_id));
+                    gc_for_each_ids.push(node.id);
+                    if node.tokens.contains(&sh(crate::dc::DC_VALUE_RANGE)) {
+                        saw_dc_643_range = true;
+                    }
+                    for span in &spans {
+                        total_covered += span.len_u128();
+                    }
+                } else if verb == sh(DC_HAS_A)
+                    && subj == sh(DC_THIS_ELEMENT)
+                    && obj == sh(DC_COLLECTIVE_TOOLBOX_SEED_GRAPH_DATA_SOURCE)
+                    && node.tokens.contains(&sh(crate::dc::DC_VALUE_RANGE))
+                {
+                    saw_csv_batch_range = true;
+                }
+            }
+        }
+        assert_eq!(gc_for_each_ids.len(), 30);
+        assert_eq!(total_covered, 1_114_112);
+        assert!(
+            saw_dc_643_range,
+            "Expected Dc 643 range compression in General Category Dc 638 nodes"
+        );
+        assert!(
+            saw_csv_batch_range,
+            "Expected Dc 643 range compression in batch CSV provenance Dc 638 nodes"
+        );
+
+        for &fe_id in &gc_for_each_ids {
+            let has_ctx = nodes1.iter().any(|n| {
+                n.tokens
+                    == [
+                        sh(DC_IN_CONTEXT_OF),
+                        DcShorthand::Long(fe_id),
+                        u17_entity_sh,
+                    ]
+            });
+            assert!(
+                has_ctx,
+                "General Category Dc 638 node l{fe_id} missing Dc 646 InContextOf Unicode-17.0.0"
+            );
+        }
+
+        // Second pass must be a strict 0-append, 0-supersede, 0-retract no-op.
+        let (nodes2, stats2) = update_ledger_in_memory_with_extra_state(
+            nodes1.clone(),
+            NodeProvenanceMap::default(),
+            &[defn],
+            &[],
+            &scripts,
+            None,
+            |desired| {
+                compile_derived_general_category_bytes_into_desired_state(
+                    "Unicode-17.0.0",
+                    &ucd_bytes,
+                    desired,
+                )
+            },
+        )?;
+        assert_eq!(stats2.nodes_appended, 0);
+        assert_eq!(stats2.nodes_superseded, 0);
+        assert_eq!(stats2.nodes_retracted, 0);
+        assert_eq!(nodes2.len(), nodes1.len());
         Ok(())
     }
 }

@@ -997,6 +997,8 @@ pub enum Privilege {
     ExcessiveCompute,
     /// Read-only minimal query of the active System graph (`Dc 1939`).
     SystemGraphQuery,
+    /// Read-only direct raw query of unfolded System-block graph nodes (`Dc 1961`).
+    DirectRawSystemGraphQuery,
     /// Pure child WebAssembly execution (`Dc 1940`) under shared task quotas.
     ExecutePureWasm,
     /// Unrecognized or malformed capability request head token (fail-closed).
@@ -1011,16 +1013,45 @@ impl Privilege {
         request: &DcMstr,
         resolver: &dyn SyntaxRuleResolver,
     ) -> Self {
-        let first = request
+        // Reason for fallback: malformed UTF-8e-128 capability streams yield an empty token list and classify fail-closed as Unrecognized(None).
+        let chars: Vec<DcChar> = request
             .to_dc_string()
-            .ok()
-            .and_then(|dc_str| dc_str.chars().next());
-        if let Some(ch) = first {
+            .map(|dc_str| dc_str.chars().collect())
+            .unwrap_or_default();
+        let first = chars.first().copied();
+        let verb_ch = if let Some(ch) = first
+            && resolver.token_fills_role(ch.to_u128(), DcRole::ResolveToPin)
+            && chars
+                .get(1)
+                .is_some_and(|c| {
+                    resolver.token_fills_role(
+                        c.to_u128(),
+                        DcRole::GlobalGraphSystemBlockMostRecentNodeId,
+                    )
+                })
+        {
+            if chars
+                .get(2)
+                .is_some_and(|c| resolver.token_fills_role(c.to_u128(), DcRole::Escape))
+            {
+                chars.get(4).copied().or(first)
+            } else {
+                chars.get(3).copied().or(first)
+            }
+        } else {
+            first
+        };
+        if let Some(ch) = verb_ch {
             let first_u = ch.to_u128();
             if resolver
                 .token_fills_role(first_u, DcRole::MinimalSystemGraphQuery)
             {
                 return Self::SystemGraphQuery;
+            }
+            if first_u
+                == ctb_formats_dcdata::minimal_query::DIRECT_RAW_SYSTEM_GRAPH_QUERY_DC_ID
+            {
+                return Self::DirectRawSystemGraphQuery;
             }
             if resolver
                 .token_fills_role(first_u, DcRole::ExecutePureWasmProgram)
@@ -1429,7 +1460,9 @@ impl ExecutionContext {
             PermissionDecision::AutoMock
         } else if matches!(
             privilege,
-            Privilege::SystemGraphQuery | Privilege::ExecutePureWasm
+            Privilege::SystemGraphQuery
+                | Privilege::DirectRawSystemGraphQuery
+                | Privilege::ExecutePureWasm
         ) {
             PermissionDecision::Allow
         } else {
@@ -2062,6 +2095,7 @@ impl ExecutionContext {
                     && matches!(
                         privilege,
                         Privilege::SystemGraphQuery
+                            | Privilege::DirectRawSystemGraphQuery
                             | Privilege::ExecutePureWasm
                     )
                 {

@@ -370,6 +370,7 @@ impl WasmReplayLog {
                         && matches!(
                             privilege,
                             Privilege::SystemGraphQuery
+                                | Privilege::DirectRawSystemGraphQuery
                                 | Privilege::ExecutePureWasm
                         )
                     {
@@ -1018,6 +1019,7 @@ impl ExecutionContext {
                     let is_pure_graph_cap = matches!(
                         privilege,
                         Privilege::SystemGraphQuery
+                            | Privilege::DirectRawSystemGraphQuery
                             | Privilege::ExecutePureWasm
                     ) && active_resolver
                         .seed_graph()
@@ -1285,6 +1287,12 @@ mod tests {
             (
                 dc::DC_MINIMAL_SYSTEM_GRAPH_QUERY,
                 Privilege::SystemGraphQuery,
+            ),
+            (
+                DcChar::from_u128(
+                    ctb_formats_dcdata::minimal_query::DIRECT_RAW_SYSTEM_GRAPH_QUERY_DC_ID,
+                ),
+                Privilege::DirectRawSystemGraphQuery,
             ),
             (dc::DC_EXECUTE_PURE_WASM_PROGRAM, Privilege::ExecutePureWasm),
             (dc::DC_HOST_FILESYSTEM_OPERATION, Privilege::FileIo),

@@ -1,0 +1,821 @@
+: SPDX-License-Identifier: AGPL-3.0-or-later
+:
+: This file is part of Collective Toolbox, a database and document
+: workspace and utilities.
+: Copyright (C) 2026 Collective Toolbox Developers
+: Contact: info@collectivetoolbox.com
+:
+: This program is free software: you can redistribute it and/or modify
+: it under the terms of the GNU Affero General Public License as
+: published by the Free Software Foundation, either version 3 of the
+: License, or (at your option) any later version.
+:
+: This program is distributed in the hope that it will be useful, but
+: WITHOUT ANY WARRANTY; without even the implied warranty of
+: MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
+: Affero General Public License for more details.
+:
+: You should have received a copy of the GNU Affero General Public
+: License along with this program.  If not, see
+: <https://www.gnu.org/licenses/>.
+
+: Graph-resident StageR 3 implementation of `Dc 1939` (`Minimal query
+: of system graph`), performing active-statement folding, `Dc 638` +
+: `Dc 643` range expansion, dynamic `.Semantic:Relationship` verb
+: resolution, and historical pin-floor compatibility 100% in-graph on
+: top of `DirectRawQueryOfSystemBlockOfGlobalGraph`.
+ns std/formats/dcdata/minimal_query.
+use std/dcs: dcsToList dcsFromList }.
+use std/dctf: tokEscapedLiteral encodeDcStream decodeDcStream }.
+use std/dc:
+    dcBeginGraphNodeDefinition dcBeginList
+    dcDistributeStatementOverEach dcEndGraphNodeDefinition dcEndList
+    dcEscape dcEvaluateValueAsAtom
+    dcGlobalGraphSystemBlockMostRecentNodeId dcListElementSeparator
+    dcMinimalSystemGraphQuery dcOptionalAbsent
+    dcQuoteFollowingDcAsAtom dcRange dcResolveToPin
+    dcStartEncapsulationBinary dcThisElement dcTypeString dcValueRange
+    dcWildcardPattern
+}.
+use std/utilities/seq:
+    dcAtOr listContainsU128 appendUniqueU128 isSysRegionDc
+}.
+use std/formats/dcstring/framing: errRecord }.
+use std/formats/dcdata/graph_client: tripleRec }.
+use std/formats/dcdata/raw_graph_client:
+    rawNodeRec rawClient rawU128ListRes rawOptNodeRes rawNodeListRes
+    emptyRawClient pinRawClientTo rawQueryWatermark
+    rawQueryNodeVerbatim rawQueryNodesByExactTokens
+    rawQueryAllPostings
+}.
+use std/formats/dcdata/active_folding:
+    dcRangeSpan parsedDirectStmt parsedForEachStmt rawBoolRes
+    rangeSpanContains parseDirectStatementAtoms
+    parseForEachStatementSpans isNodeActive resolveForEachOperand
+    sortAndDedupTriples
+}.
+use std/formats/dcdata/minimal_query_verbs:
+    verbResolveRes rawDualTriplesRes dcListContains roleEquivMembers
+    tokenFillsRoleInRawGraph resolveQueryRelationshipVerb
+    resolvePreUcdUnicodeGcFallback
+}.
+
+: Consumes one role-aware `[atom_dc]` operand at `pos` in `tokens`.
+v/tup: rawClient b dc b u64 l/dc }/consumeQueryAtom rawClient/cli
+        l/dc/tokens u64/pos
+    const u64/n len /tokens.
+    if ge /pos /n
+        return
+            tupNew:
+                /cli false dc:0 false /pos
+                errRecord b"Unexpected EOF reading [atom_dc]"
+            }.
+    let rawClient/curCli /cli.
+    const dc/first dcAtOr /tokens /pos dc:0.
+    const rawBoolRes/isEsc
+        tokenFillsRoleInRawGraph /curCli /first /dcEscape.
+    set /curCli field /isEsc cli:.
+    if not field /isEsc ok:
+        return
+            tupNew:
+                /curCli false dc:0 false /pos
+                field /isEsc errTokens:
+            }.
+    if field /isEsc val:
+        const u64/p1 wrapAdd /pos u64:1.
+        if ge /p1 /n
+            return
+                tupNew:
+                    /curCli false dc:0 true /pos
+                    errRecord b"Dangling Dc 255 escape in [atom_dc]"
+                }.
+        return
+            tupNew:
+                /curCli true
+                dcAtOr /tokens /p1 dc:0
+                true
+                wrapAdd /p1 u64:1
+                l/dc: }
+            }.
+    const rawBoolRes/isQuote
+        tokenFillsRoleInRawGraph /curCli
+            /first
+            /dcQuoteFollowingDcAsAtom.
+    set /curCli field /isQuote cli:.
+    if not field /isQuote ok:
+        return
+            tupNew:
+                /curCli false dc:0 false /pos
+                field /isQuote errTokens:
+            }.
+    if field /isQuote val:
+        const u64/p1 wrapAdd /pos u64:1.
+        if ge /p1 /n
+            return
+                tupNew:
+                    /curCli false dc:0 true /pos
+                    errRecord b"Dangling Dc 2239 escape in [atom_dc]"
+                }.
+        const dc/sec dcAtOr /tokens /p1 dc:0.
+        const rawBoolRes/secEsc
+            tokenFillsRoleInRawGraph /curCli /sec /dcEscape.
+        set /curCli field /secEsc cli:.
+        if not field /secEsc ok:
+            return
+                tupNew:
+                    /curCli false dc:0 true /pos
+                    field /secEsc errTokens:
+                }.
+        if field /secEsc val:
+            const u64/p2 wrapAdd /pos u64:2.
+            if ge /p2 /n
+                return
+                    tupNew:
+                        /curCli false dc:0 true /pos
+                        errRecord
+                            concat
+                                b"Dangling Dc 2239 255 es"
+                                b"cape in [atom_dc]"
+                    }.
+            return
+                tupNew:
+                    /curCli true
+                    dcAtOr /tokens /p2 dc:0
+                    true
+                    wrapAdd /p2 u64:1
+                    l/dc: }
+                }.
+        return
+            tupNew:
+                /curCli true /sec true
+                wrapAdd /p1 u64:1
+                l/dc: }
+            }.
+    const rawBoolRes/isBin
+        tokenFillsRoleInRawGraph /curCli
+            /first
+            /dcStartEncapsulationBinary.
+    set /curCli field /isBin cli:.
+    if not field /isBin ok:
+        return
+            tupNew:
+                /curCli false dc:0 false /pos
+                field /isBin errTokens:
+            }.
+    const rawBoolRes/isEvalAtom
+        tokenFillsRoleInRawGraph /curCli
+            /first
+            /dcEvaluateValueAsAtom.
+    set /curCli field /isEvalAtom cli:.
+    if not field /isEvalAtom ok:
+        return
+            tupNew:
+                /curCli false dc:0 false /pos
+                field /isEvalAtom errTokens:
+            }.
+    if or field /isBin val: } field /isEvalAtom val:
+        return
+            tupNew:
+                /curCli false dc:0 false /pos
+                errRecord b"Unsupported non-atomic Dc in [atom_dc]"
+            }.
+    tupNew: /curCli true /first false wrapAdd /pos u64:1 } l/dc: } }.
+
+: Resolves the combined set of Dcs requiring `Dc 255` escape in
+: `Dc 1939` triple responses (`203`, `255`, `616`, `2239` and any
+: graph-equivalent aliases).
+v/tup: rawClient b l/dc l/dc }/buildRespEscapeSet rawClient/cli
+    let rawClient/curCli /cli.
+    let buf/dc/out bufNew dc: u64:8.
+    const l/dc/roles
+        l/dc:
+            /dcStartEncapsulationBinary /dcEscape
+            /dcEvaluateValueAsAtom /dcQuoteFollowingDcAsAtom
+        }.
+    foreach dc/role: /roles
+        const tup: rawClient b l/dc l/dc }/rm
+            roleEquivMembers /curCli /role.
+        set /curCli field /rm u32:0.
+        if not field /rm u32:1
+            return tupNew: /curCli false l/dc: } field /rm u32:3 } }.
+        bufExtend /out field /rm u32:2.
+    tupNew: /curCli true bufFreeze /out } l/dc: } }.
+
+: Escapes `[atom_dc]` `ch` for `Dc 1939` triple responses against
+: precomputed `escapeSet`.
+v/l/dc/encodeRespAtomFast l/dc/escapeSet dc/ch
+    if dcListContains /escapeSet /ch } return l/dc: /dcEscape /ch }.
+    l/dc: /ch }.
+
+: Returns `true` when any span in `spans` contains `target`.
+v/b/anySpanContains l/dcRangeSpan/spans dc/target
+    foreach dcRangeSpan/sp: /spans
+        if rangeSpanContains /sp /target } return true.
+    false.
+
+: Evaluates a `Dc 617 .. Dc 618` active node read or exact-token
+: reverse
+: lookup against `pinnedCli`.
+v/l/dc/evalNodeDefinitionQuery rawClient/pinnedCli l/dc/rest
+    let rawClient/pCli /pinnedCli.
+    const u64/bodyEnd wrapSub len /rest } u64:1.
+    const dc/second dcAtOr /rest u64:1 dc:0.
+    const rawBoolRes/secWild
+        tokenFillsRoleInRawGraph /pCli /second /dcWildcardPattern.
+    set /pCli field /secWild cli:.
+    if not field /secWild ok: } } return field /secWild errTokens:.
+    if field /secWild val:
+        const l/dc/targetToks
+            match slice /rest u64:2 /bodyEnd
+                case some l/dc/s: /s.
+                case none: l/dc: }.
+        if eq len /targetToks } u64:0
+            return
+                errRecord
+                    b"Dc 1939 617 600 ... 618 requires >= 1 token".
+        const rawU128ListRes/rawIds
+            rawQueryNodesByExactTokens /pCli /targetToks.
+        set /pCli field /rawIds cli:.
+        if not field /rawIds ok: } } return field /rawIds errTokens:.
+        let buf/dc/out
+            bufNew dc:
+                wrapAdd
+                    wrapMul len field /rawIds ids: } } u64:2
+                    u64:2.
+        bufPush /out /dcBeginList.
+        let b/wroteAny false.
+        foreach u128/nid: field /rawIds ids:
+            const rawBoolRes/act isNodeActive /pCli /nid.
+            set /pCli field /act cli:.
+            if not field /act ok: } } return field /act errTokens:.
+            if field /act val:
+                if /wroteAny bufPush /out /dcListElementSeparator.
+                bufPush /out dcFromU128 /nid.
+                set /wroteAny true.
+        bufPush /out /dcEndList.
+        return bufFreeze /out.
+    const tup: rawClient b dc b u64 l/dc }/idSt
+        consumeQueryAtom /pCli /rest u64:1.
+    set /pCli field /idSt u32:0.
+    if not field /idSt u32:1
+        return errRecord b"Invalid node ID in Dc 1939 node read".
+    const u64/afterId field /idSt u32:4.
+    if ne wrapAdd /afterId u64:1 } /bodyEnd
+        return
+            errRecord
+                b"Expected 617 <id> 600 618 or 617 600 <toks> 618".
+    const rawBoolRes/wildOk
+        tokenFillsRoleInRawGraph /pCli
+            dcAtOr /rest /afterId dc:0
+            /dcWildcardPattern.
+    set /pCli field /wildOk cli:.
+    if not field /wildOk ok: } } return field /wildOk errTokens:.
+    if not field /wildOk val:
+        return
+            errRecord
+                b"Expected 617 <id> 600 618 or 617 600 <toks> 618".
+    const u128/idGid u128FromDc field /idSt u32:2.
+    const rawBoolRes/act isNodeActive /pCli /idGid.
+    set /pCli field /act cli:.
+    if not field /act ok: } } return field /act errTokens:.
+    if not field /act val: } } return l/dc: /dcOptionalAbsent }.
+    const rawOptNodeRes/nr rawQueryNodeVerbatim /pCli /idGid.
+    if eq field /nr tag: } u8:2 } return field /nr payload:.
+    if ne field /nr tag: } u8:1 } return l/dc: /dcOptionalAbsent }.
+    tokEscapedLiteral /dcTypeString field /nr payload:.
+
+: Builds the narrowed list of raw posting probes for `Dc 638` nodes
+: matching `(hasVerb, vp, hasSubj, wantSubj, hasObj, wantObj)`,
+: avoiding scanning unrelated batch `Dc 638` nodes.
+v/l/l/dc/buildForEachPostingProbes b/hasVerb dc/vp b/hasSubj
+        dc/wantSubj b/hasObj dc/wantObj
+    const l/dc/base
+        if /hasVerb
+            l/dc: /dcDistributeStatementOverEach /vp }.
+        else
+            l/dc: /dcDistributeStatementOverEach }.
+    if /hasObj
+        return
+            l/l/dc:
+                concat /base l/dc: /wantObj }
+                concat /base l/dc: /dcValueRange }
+                concat /base l/dc: /dcRange }
+            }.
+    if /hasSubj
+        return
+            l/l/dc:
+                concat /base l/dc: /wantSubj }
+                concat /base l/dc: /dcValueRange }
+                concat /base l/dc: /dcRange }
+            }.
+    l/l/dc: /base }.
+
+: Collects candidate `Dc 638` raw records via narrowed token-index
+: probes plus direct `Dc 615` (`Enclosing document`) target checks.
+v/rawNodeListRes/fetchCandidateForEachNodes rawClient/cli b/hasVerb
+        dc/vp b/hasSubj dc/wantSubj b/hasObj dc/wantObj
+    let rawClient/curCli /cli.
+    let l/u128/seen l/u128: }.
+    let buf/rawNodeRec/out bufNew rawNodeRec: u64:8.
+    const l/l/dc/probes
+        buildForEachPostingProbes /hasVerb
+            /vp
+            /hasSubj
+            /wantSubj
+            /hasObj
+            /wantObj.
+    foreach l/dc/req: /probes
+        const rawNodeListRes/pr rawQueryAllPostings /curCli /req.
+        set /curCli field /pr cli:.
+        if not field /pr ok: } } return /pr.
+        foreach rawNodeRec/nr: field /pr nodes:
+            const u128/nid field /nr nodeId:.
+            if not listContainsU128 /seen /nid
+                set /seen appendUniqueU128 /seen /nid.
+                bufPush /out /nr.
+    if and /hasObj isSysRegionDc /wantObj
+        const u128/oid u128FromDc /wantObj.
+        if not listContainsU128 /seen /oid
+            const rawOptNodeRes/onr rawQueryNodeVerbatim /curCli /oid.
+            set /curCli field /onr cli:.
+            if eq field /onr tag: } u8:2
+                return
+                    structNew rawNodeListRes:
+                        cli: /curCli
+                        ok: false
+                        nodes: l/rawNodeRec: }
+                        errTokens: field /onr payload:
+                    }.
+            if eq field /onr tag: } u8:1
+                set /seen appendUniqueU128 /seen /oid.
+                bufPush /out
+                    structNew rawNodeRec:
+                        nodeId: /oid
+                        tokens: field /onr payload:
+                    }.
+    if and /hasSubj isSysRegionDc /wantSubj
+        const u128/sid u128FromDc /wantSubj.
+        if not listContainsU128 /seen /sid
+            const rawOptNodeRes/snr rawQueryNodeVerbatim /curCli /sid.
+            set /curCli field /snr cli:.
+            if eq field /snr tag: } u8:2
+                return
+                    structNew rawNodeListRes:
+                        cli: /curCli
+                        ok: false
+                        nodes: l/rawNodeRec: }
+                        errTokens: field /snr payload:
+                    }.
+            if eq field /snr tag: } u8:1
+                set /seen appendUniqueU128 /seen /sid.
+                bufPush /out
+                    structNew rawNodeRec:
+                        nodeId: /sid
+                        tokens: field /snr payload:
+                    }.
+    structNew rawNodeListRes:
+        cli: /curCli
+        ok: true
+        nodes: bufFreeze /out
+        errTokens: l/dc: }
+    }.
+
+: Collects active `Dc 638` distributed triples matching `(hasVerb,
+: equivVerbs, hasSubj, wantSubj, hasObj, wantObj)`.
+v/rawDualTriplesRes/collectForEachTriples rawClient/pinnedCli
+        rawClient/outerCli b/hasVerb l/dc/equivVerbs b/hasSubj
+        dc/wantSubj b/hasObj dc/wantObj
+    let rawClient/pCli /pinnedCli.
+    let rawClient/oCli /outerCli.
+    let buf/tripleRec/out bufNew tripleRec: u64:8.
+    const l/dc/verbProbes
+        if /hasVerb /equivVerbs l/dc: /dcWildcardPattern }.
+    foreach dc/vp: /verbProbes
+        const rawNodeListRes/feRes
+            fetchCandidateForEachNodes /pCli
+                /hasVerb
+                /vp
+                /hasSubj
+                /wantSubj
+                /hasObj
+                /wantObj.
+        set /pCli field /feRes cli:.
+        if not field /feRes ok:
+            return
+                structNew rawDualTriplesRes:
+                    pinnedCli: /pCli
+                    outerCli: /oCli
+                    ok: false
+                    triples: l/tripleRec: }
+                    errTokens: field /feRes errTokens:
+                }.
+        foreach rawNodeRec/nr: field /feRes nodes:
+            const u128/stmtId field /nr nodeId:.
+            const parsedForEachStmt/fs
+                parseForEachStatementSpans field /nr tokens:.
+            if field /fs ok:
+                const dc/iv field /fs innerVerb:.
+                const dc/isub field /fs innerSubj:.
+                const dc/iobj field /fs innerObj:.
+                const l/dcRangeSpan/spans field /fs spans:.
+                let b/verbOk false.
+                if /hasVerb
+                    set /verbOk dcListContains /equivVerbs /iv.
+                else
+                    const verbResolveRes/vr
+                        resolveQueryRelationshipVerb /pCli /oCli /iv.
+                    set /pCli field /vr pinnedCli:.
+                    set /oCli field /vr outerCli:.
+                    if not field /vr ok:
+                        return
+                            structNew rawDualTriplesRes:
+                                pinnedCli: /pCli
+                                outerCli: /oCli
+                                ok: false
+                                triples: l/tripleRec: }
+                                errTokens: field /vr errTokens:
+                            }.
+                    set /verbOk field /vr found:.
+                let b/preMatch /verbOk.
+                if and /preMatch and /hasSubj ne /isub /dcThisElement
+                    set /preMatch
+                        eq
+                            resolveForEachOperand /isub dc:0 /stmtId
+                            /wantSubj.
+                if and /preMatch and /hasObj ne /iobj /dcThisElement
+                    set /preMatch
+                        eq
+                            resolveForEachOperand /iobj dc:0 /stmtId
+                            /wantObj.
+                if and /preMatch and /hasSubj eq /isub /dcThisElement
+                    set /preMatch anySpanContains /spans /wantSubj.
+                if and /preMatch and /hasObj eq /iobj /dcThisElement
+                    set /preMatch anySpanContains /spans /wantObj.
+                if /preMatch
+                    const rawBoolRes/act isNodeActive /pCli /stmtId.
+                    set /pCli field /act cli:.
+                    if not field /act ok:
+                        return
+                            structNew rawDualTriplesRes:
+                                pinnedCli: /pCli
+                                outerCli: /oCli
+                                ok: false
+                                triples: l/tripleRec: }
+                                errTokens: field /act errTokens:
+                            }.
+                    if field /act val:
+                        const b/subjBindsThis
+                            and /hasSubj eq /isub /dcThisElement.
+                        const b/objBindsThis
+                            and /hasObj eq /iobj /dcThisElement.
+                        if or /subjBindsThis /objBindsThis
+                            const dc/boundElem
+                                if /subjBindsThis /wantSubj /wantObj.
+                            if anySpanContains /spans /boundElem
+                                const dc/es
+                                    resolveForEachOperand /isub
+                                        /boundElem
+                                        /stmtId.
+                                const dc/eo
+                                    resolveForEachOperand /iobj
+                                        /boundElem
+                                        /stmtId.
+                                if
+                                    and
+                                        or
+                                            not /hasSubj
+                                            eq /es /wantSubj
+                                        or
+                                            not /hasObj
+                                            eq /eo /wantObj
+                                    bufPush /out
+                                        structNew tripleRec:
+                                            stmtId: /stmtId
+                                            verb: /iv
+                                            subj: /es
+                                            obj: /eo
+                                        }.
+                        else
+                            foreach dcRangeSpan/sp: /spans
+                                let u128/cur
+                                    u128FromDc field /sp start:.
+                                const u128/endG
+                                    u128FromDc field /sp end:.
+                                while le /cur /endG
+                                    const dc/el dcFromU128 /cur.
+                                    const dc/es
+                                        resolveForEachOperand /isub
+                                            /el
+                                            /stmtId.
+                                    const dc/eo
+                                        resolveForEachOperand /iobj
+                                            /el
+                                            /stmtId.
+                                    if
+                                        and
+                                            or
+                                                not /hasSubj
+                                                eq /es /wantSubj
+                                            or
+                                                not /hasObj
+                                                eq /eo /wantObj
+                                        bufPush /out
+                                            structNew tripleRec:
+                                                stmtId: /stmtId
+                                                verb: /iv
+                                                subj: /es
+                                                obj: /eo
+                                            }.
+                                    set /cur wrapAdd /cur u128:1.
+    structNew rawDualTriplesRes:
+        pinnedCli: /pCli
+        outerCli: /oCli
+        ok: true
+        triples: bufFreeze /out
+        errTokens: l/dc: }
+    }.
+
+: Evaluates `<rel_verb|600> <subj|600> <obj|600>` active triple
+: queries against `pinnedCli` and `outerCli`.
+v/l/dc/evalRelationshipTripleQuery rawClient/pinnedCli
+        rawClient/outerCli l/dc/rest
+    if eq len /rest } u64:0 } return errRecord b"Empty Dc 1939 query".
+    let rawClient/pCli /pinnedCli.
+    let rawClient/oCli /outerCli.
+    const tup: rawClient b dc b u64 l/dc }/vSt
+        consumeQueryAtom /pCli /rest u64:0.
+    set /pCli field /vSt u32:0.
+    if not field /vSt u32:1
+        return
+            errRecord
+                b"Invalid verb operand in Dc 1939 relationship query".
+    let b/hasVerb true.
+    let dc/canonVerb dc:0.
+    let l/dc/equivVerbs l/dc: }.
+    if not field /vSt u32:3
+        const rawBoolRes/vw
+            tokenFillsRoleInRawGraph /pCli
+                field /vSt u32:2
+                /dcWildcardPattern.
+        set /pCli field /vw cli:.
+        if not field /vw ok: } } return field /vw errTokens:.
+        if field /vw val: } set /hasVerb false.
+    if /hasVerb
+        const verbResolveRes/vr
+            resolveQueryRelationshipVerb /pCli /oCli field /vSt u32:2.
+        set /pCli field /vr pinnedCli:.
+        set /oCli field /vr outerCli:.
+        if not field /vr ok: } } return field /vr errTokens:.
+        if not field /vr found:
+            return errRecord b"Unsupported Dc 1939 query head".
+        set /canonVerb field /vr canonVerb:.
+        set /equivVerbs field /vr equivVerbs:.
+    const tup: rawClient b dc b u64 l/dc }/sSt
+        consumeQueryAtom /pCli /rest field /vSt u32:4.
+    set /pCli field /sSt u32:0.
+    if not field /sSt u32:1
+        return errRecord b"Invalid subject operand in Dc 1939 query".
+    const tup: rawClient b dc b u64 l/dc }/oSt
+        consumeQueryAtom /pCli /rest field /sSt u32:4.
+    set /pCli field /oSt u32:0.
+    if not field /oSt u32:1
+        return errRecord b"Invalid object operand in Dc 1939 query".
+    if ne field /oSt u32:4 } len /rest
+        return
+            errRecord b"Unexpected trailing tokens in Dc 1939 query".
+    let b/hasSubj true.
+    if not field /sSt u32:3
+        const rawBoolRes/sw
+            tokenFillsRoleInRawGraph /pCli
+                field /sSt u32:2
+                /dcWildcardPattern.
+        set /pCli field /sw cli:.
+        if not field /sw ok: } } return field /sw errTokens:.
+        if field /sw val: } set /hasSubj false.
+    let b/hasObj true.
+    if not field /oSt u32:3
+        const rawBoolRes/ow
+            tokenFillsRoleInRawGraph /pCli
+                field /oSt u32:2
+                /dcWildcardPattern.
+        set /pCli field /ow cli:.
+        if not field /ow ok: } } return field /ow errTokens:.
+        if field /ow val: } set /hasObj false.
+    const dc/wantSubj field /sSt u32:2.
+    const dc/wantObj field /oSt u32:2.
+    let buf/tripleRec/matched bufNew tripleRec: u64:16.
+    const l/dc/verbProbes
+        if /hasVerb /equivVerbs l/dc: /dcWildcardPattern }.
+    foreach dc/vp: /verbProbes
+        let buf/dc/reqB bufNew dc: u64:3.
+        if /hasVerb bufPush /reqB /vp.
+        if /hasSubj bufPush /reqB /wantSubj.
+        if /hasObj bufPush /reqB /wantObj.
+        const rawNodeListRes/dr
+            rawQueryAllPostings /pCli bufFreeze /reqB.
+        set /pCli field /dr cli:.
+        if not field /dr ok: } } return field /dr errTokens:.
+        foreach rawNodeRec/nr: field /dr nodes:
+            const parsedDirectStmt/ps
+                parseDirectStatementAtoms field /nr tokens:.
+            if
+                and
+                    field /ps ok:
+                    and
+                        or
+                            not /hasSubj
+                            eq field /ps subj: } /wantSubj
+                        or not /hasObj } eq field /ps obj: } /wantObj
+                let b/vMatch false.
+                if /hasVerb
+                    set /vMatch
+                        dcListContains /equivVerbs field /ps verb:.
+                else
+                    const verbResolveRes/dvr
+                        resolveQueryRelationshipVerb /pCli
+                            /oCli
+                            field /ps verb:.
+                    set /pCli field /dvr pinnedCli:.
+                    set /oCli field /dvr outerCli:.
+                    if not field /dvr ok:
+                        return field /dvr errTokens:.
+                    set /vMatch field /dvr found:.
+                if /vMatch
+                    const rawBoolRes/act
+                        isNodeActive /pCli field /nr nodeId:.
+                    set /pCli field /act cli:.
+                    if not field /act ok:
+                        return field /act errTokens:.
+                    if field /act val:
+                        bufPush /matched
+                            structNew tripleRec:
+                                stmtId: field /nr nodeId:
+                                verb: field /ps verb:
+                                subj: field /ps subj:
+                                obj: field /ps obj:
+                            }.
+    const rawDualTriplesRes/feR
+        collectForEachTriples /pCli
+            /oCli
+            /hasVerb
+            /equivVerbs
+            /hasSubj
+            /wantSubj
+            /hasObj
+            /wantObj.
+    set /pCli field /feR pinnedCli:.
+    set /oCli field /feR outerCli:.
+    if not field /feR ok: } } return field /feR errTokens:.
+    bufExtend /matched field /feR triples:.
+    const l/tripleRec/soFar bufFreeze /matched.
+    const rawDualTriplesRes/gcFb
+        resolvePreUcdUnicodeGcFallback /pCli
+            /oCli
+            /hasVerb
+            /canonVerb
+            /hasSubj
+            /wantSubj
+            /hasObj
+            /wantObj
+            /soFar.
+    set /pCli field /gcFb pinnedCli:.
+    if not field /gcFb ok: } } return field /gcFb errTokens:.
+    const l/tripleRec/sorted
+        sortAndDedupTriples concat /soFar field /gcFb triples:.
+    if eq len /sorted } u64:0
+        return l/dc: /dcBeginList /dcEndList }.
+    const tup: rawClient b l/dc l/dc }/escR buildRespEscapeSet /pCli.
+    set /pCli field /escR u32:0.
+    if not field /escR u32:1 } } return field /escR u32:3.
+    const l/dc/escSet field /escR u32:2.
+    let buf/dc/out
+        bufNew dc: wrapAdd wrapMul len /sorted } u64:7 } u64:2.
+    bufPush /out /dcBeginList.
+    let u64/ti u64:0.
+    while lt /ti len /sorted
+        if gt /ti u64:0 } bufPush /out /dcListElementSeparator.
+        match get /sorted /ti
+            case some tripleRec/tr:
+                bufPush /out /dcBeginGraphNodeDefinition.
+                bufPush /out dcFromU128 field /tr stmtId:.
+                bufPush /out field /tr verb:.
+                bufExtend /out
+                    encodeRespAtomFast /escSet field /tr subj:.
+                bufExtend /out
+                    encodeRespAtomFast /escSet field /tr obj:.
+                bufPush /out /dcEndGraphNodeDefinition.
+            case none: nop.
+        set /ti wrapAdd /ti u64:1.
+    bufPush /out /dcEndList.
+    bufFreeze /out.
+
+: Evaluates `[Dc 1938 Dc 641 <pin>]? [Dc 1939]? <system_graph_query>`
+: completely in-graph over raw System-block capabilities.
+pub v/l/dc/evalMinimalSystemGraphQueryTokens l/dc/tokens
+    if eq len /tokens } u64:0
+        return errRecord b"Empty Dc 1939 query".
+    let rawClient/outerCli emptyRawClient.
+    let rawClient/pinnedCli /outerCli.
+    let l/dc/rest /tokens.
+    const dc/head dcAtOr /rest u64:0 dc:0.
+    const rawBoolRes/isPin
+        tokenFillsRoleInRawGraph /outerCli /head /dcResolveToPin.
+    set /outerCli field /isPin cli:.
+    set /pinnedCli /outerCli.
+    if not field /isPin ok: } } return field /isPin errTokens:.
+    if field /isPin val:
+        if lt len /rest } u64:3
+            return
+                errRecord
+                    b"Missing Dc 641 pin_description in Dc 1938".
+        const rawBoolRes/is641
+            tokenFillsRoleInRawGraph /outerCli
+                dcAtOr /rest u64:1 dc:0
+                /dcGlobalGraphSystemBlockMostRecentNodeId.
+        set /outerCli field /is641 cli:.
+        if not field /is641 ok: } } return field /is641 errTokens:.
+        if not field /is641 val:
+            return
+                errRecord
+                    b"Expected Dc 641 pin_description in Dc 1938".
+        const tup: rawClient b dc b u64 l/dc }/pinAtom
+            consumeQueryAtom /outerCli /rest u64:2.
+        set /outerCli field /pinAtom u32:0.
+        if not field /pinAtom u32:1
+            return errRecord b"Invalid pin node ID in Dc 1938".
+        const tup: rawClient b l/dc }/pr
+            pinRawClientTo /outerCli u128FromDc field /pinAtom u32:2.
+        if not field /pr u32:1 } } return field /pr u32:2.
+        set /pinnedCli field /pr u32:0.
+        set /rest
+            match slice /rest field /pinAtom u32:4 } len /rest
+                case some l/dc/s: /s.
+                case none: l/dc: }.
+    if eq len /rest } u64:0
+        return errRecord b"Empty query after Dc 1938 pin".
+    const rawBoolRes/is1939
+        tokenFillsRoleInRawGraph /pinnedCli
+            dcAtOr /rest u64:0 dc:0
+            /dcMinimalSystemGraphQuery.
+    set /pinnedCli field /is1939 cli:.
+    if not field /is1939 ok: } } return field /is1939 errTokens:.
+    if field /is1939 val:
+        set /rest
+            match slice /rest u64:1 len /rest
+                case some l/dc/s: /s.
+                case none: l/dc: }.
+    if eq len /rest } u64:2
+        const rawBoolRes/w1
+            tokenFillsRoleInRawGraph /pinnedCli
+                dcAtOr /rest u64:0 dc:0
+                /dcGlobalGraphSystemBlockMostRecentNodeId.
+        set /pinnedCli field /w1 cli:.
+        if not field /w1 ok: } } return field /w1 errTokens:.
+        const rawBoolRes/w2
+            tokenFillsRoleInRawGraph /pinnedCli
+                dcAtOr /rest u64:1 dc:0
+                /dcWildcardPattern.
+        set /pinnedCli field /w2 cli:.
+        if not field /w2 ok: } } return field /w2 errTokens:.
+        if and field /w1 val: } field /w2 val:
+            const rawU128ListRes/wmR rawQueryWatermark /pinnedCli.
+            if not field /wmR ok: } } return field /wmR errTokens:.
+            return
+                match get field /wmR ids: } u64:0
+                    case some u128/wm:
+                        l/dc:
+                            /dcGlobalGraphSystemBlockMostRecentNodeId
+                            dcFromU128 /wm
+                        }.
+                    case none: l/dc: /dcOptionalAbsent }.
+    if ge len /rest } u64:3
+        const rawBoolRes/n1
+            tokenFillsRoleInRawGraph /pinnedCli
+                dcAtOr /rest u64:0 dc:0
+                /dcBeginGraphNodeDefinition.
+        set /pinnedCli field /n1 cli:.
+        if not field /n1 ok: } } return field /n1 errTokens:.
+        const rawBoolRes/n2
+            tokenFillsRoleInRawGraph /pinnedCli
+                dcAtOr /rest wrapSub len /rest } u64:1 } dc:0
+                /dcEndGraphNodeDefinition.
+        set /pinnedCli field /n2 cli:.
+        if not field /n2 ok: } } return field /n2 errTokens:.
+        if and field /n1 val: } field /n2 val:
+            return evalNodeDefinitionQuery /pinnedCli /rest.
+    evalRelationshipTripleQuery /pinnedCli /outerCli /rest.
+
+: Primitive-ABI (`l/u8 -> l/u8`) host-bridge wrapper evaluating a DcTF
+: `Dc 1939` query stream via `evalMinimalSystemGraphQueryTokens`.
+pub v/l/u8/bridgeEvalMinimalSystemGraphQueryDctf l/u8/reqDctf
+    const tup: b l/dc }/dec decodeDcStream /reqDctf.
+    if not field /dec u32:0
+        return
+            encodeDcStream
+                errRecord b"Malformed DcTF in Dc 1939 query".
+    encodeDcStream evalMinimalSystemGraphQueryTokens field /dec u32:1.
+
+: Graph-exported `Dc 1939` (`Minimal query of system graph`) entry
+: routine (`dcs -> dcs`).
+pub dc/1939 v/dcs/minimalSystemGraphQuery dcs/input
+    dcsFromList evalMinimalSystemGraphQueryTokens dcsToList /input.

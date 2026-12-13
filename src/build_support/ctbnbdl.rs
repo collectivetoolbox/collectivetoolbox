@@ -1131,7 +1131,6 @@ pub fn push_atom_dc_with(
     if tok == DcShorthand::Short(203)
         || tok == framing.escape
         || tok == framing.evaluate_as_atom
-        || tok == DcShorthand::Short(2239)
     {
         out.push(framing.escape);
     }
@@ -1147,7 +1146,7 @@ fn push_for_each_target_atom_with(
         tok,
         DcShorthand::Short(4 | 310 | 311 | 312 | 643 | 644)
     ) {
-        out.push(DcShorthand::Short(2239));
+        out.push(framing.escape);
         out.push(tok);
     } else {
         push_atom_dc_with(out, tok, framing);
@@ -1155,7 +1154,7 @@ fn push_for_each_target_atom_with(
 }
 
 /// Consumes an `[atom_dc]` token at `*idx` from `tokens`, unescaping `255 203`, `255 255`,
-/// `255 616`, `255 2239`, and `2239 <quoted>`.
+/// and `255 616`.
 #[must_use]
 pub fn consume_atom_dc_with(
     tokens: &[DcShorthand],
@@ -1169,24 +1168,44 @@ pub fn consume_atom_dc_with(
         if escaped == DcShorthand::Short(203)
             || escaped == framing.escape
             || escaped == framing.evaluate_as_atom
-            || escaped == DcShorthand::Short(2239)
         {
             *idx = idx.saturating_add(1);
             Some(escaped)
         } else {
             None
         }
-    } else if tok == DcShorthand::Short(2239) {
-        let next = *tokens.get(*idx)?;
-        *idx = idx.saturating_add(1);
-        if next == framing.escape {
-            let escaped = *tokens.get(*idx)?;
+    } else if tok == framing.evaluate_as_atom {
+        None
+    } else {
+        Some(tok)
+    }
+}
+
+fn consume_for_each_target_atom_with(
+    tokens: &[DcShorthand],
+    idx: &mut usize,
+    framing: CtbnbdlFramingDcs,
+) -> Option<DcShorthand> {
+    let tok = *tokens.get(*idx)?;
+    *idx = idx.saturating_add(1);
+    if tok == framing.escape {
+        let escaped = *tokens.get(*idx)?;
+        if escaped == DcShorthand::Short(203)
+            || escaped == framing.escape
+            || escaped == framing.evaluate_as_atom
+            || matches!(
+                escaped,
+                DcShorthand::Short(4 | 310 | 311 | 312 | 643 | 644)
+            )
+        {
             *idx = idx.saturating_add(1);
             Some(escaped)
         } else {
-            Some(next)
+            None
         }
-    } else if tok == framing.evaluate_as_atom {
+    } else if tok == framing.evaluate_as_atom
+        || matches!(tok, DcShorthand::Short(311 | 312))
+    {
         None
     } else {
         Some(tok)
@@ -2460,7 +2479,7 @@ pub fn parse_statement_tokens_with(
 
 /// Compact representation of a single target or contiguous inclusive range of targets
 /// inside a `Dc 638 "Distribute statement over each element"` statement.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum ForEachTargetSpan {
     /// Single `[atom_dc]` target.
     Single(DcShorthand),
@@ -2739,23 +2758,23 @@ fn consume_dc_643_atom_range_with(
         *idx = idx.saturating_add(1);
         let start = if tokens.get(*idx) == Some(&DcShorthand::Short(644)) {
             *idx = idx.saturating_add(1);
-            let raw = consume_atom_dc_with(tokens, idx, framing)?;
+            let raw = consume_for_each_target_atom_with(tokens, idx, framing)?;
             step_shorthand_by(raw, 1)?
         } else {
-            consume_atom_dc_with(tokens, idx, framing)?
+            consume_for_each_target_atom_with(tokens, idx, framing)?
         };
         let end = if tokens.get(*idx) == Some(&DcShorthand::Short(644)) {
             *idx = idx.saturating_add(1);
-            let raw = consume_atom_dc_with(tokens, idx, framing)?;
+            let raw = consume_for_each_target_atom_with(tokens, idx, framing)?;
             step_shorthand_by(raw, -1)?
         } else {
-            consume_atom_dc_with(tokens, idx, framing)?
+            consume_for_each_target_atom_with(tokens, idx, framing)?
         };
         ForEachTargetSpan::from_inclusive_bounds(start, end)
     } else if head == DcShorthand::Short(4) {
         *idx = idx.saturating_add(1);
-        let start = consume_atom_dc_with(tokens, idx, framing)?;
-        let end = consume_atom_dc_with(tokens, idx, framing)?;
+        let start = consume_for_each_target_atom_with(tokens, idx, framing)?;
+        let end = consume_for_each_target_atom_with(tokens, idx, framing)?;
         ForEachTargetSpan::from_inclusive_bounds(start, end)
     } else {
         None
@@ -2907,7 +2926,8 @@ pub fn parse_for_each_statement_spans_with(
                     consume_dc_643_atom_range_with(tokens, &mut idx, framing)?;
                 spans.push(range_span);
             } else {
-                let elem = consume_atom_dc_with(tokens, &mut idx, framing)?;
+                let elem =
+                    consume_for_each_target_atom_with(tokens, &mut idx, framing)?;
                 spans.push(ForEachTargetSpan::Single(elem));
             }
             if idx > end_idx {
@@ -2943,7 +2963,7 @@ pub fn parse_for_each_statement_spans_with(
             None
         }
     } else {
-        let elem = consume_atom_dc_with(tokens, &mut idx, framing)?;
+        let elem = consume_for_each_target_atom_with(tokens, &mut idx, framing)?;
         if idx == tokens.len() {
             Some((
                 inner_verb,

@@ -39,7 +39,7 @@ use ctb_storage_minimal::global_graph_layout::{
     SYSTEM_REGION_END, SYSTEM_REGION_START,
 };
 use ctb_storage_minimal::shorthand::DcShorthand;
-use ctb_utilities::format_id::DC_COLLECTIVE_TOOLBOX;
+use ctb_utilities::format_id::{DC_COLLECTIVE_TOOLBOX, DC_UNICODE};
 
 use crate::dc::{
     DC_APPROXIMATE_DECOMPOSITION, DC_BEGIN_ASSOCIATIVITY_GROUP,
@@ -72,13 +72,13 @@ use crate::dc::{
 use crate::sha2::{Digest, Sha256};
 
 use crate::graph_ledger::{
-    LedgerNode, MAX_NODES_PER_CHUNK, SeedEntityKey, chunk_filename_for_node_id,
-    decode_ctbnbdl_bundle, decode_ctbnbdl_bundle_resilient,
-    decode_integer_value_tokens, decode_string_value_tokens,
-    find_closed_delimited_span, format_chunk_bundle_filename,
-    format_chunk_filename, parse_chunk_bundle_filename_start_id,
-    parse_for_each_statement_tokens, parse_statement_tokens,
-    single_valued_property_set,
+    ForEachTargetSpan, LedgerNode, MAX_NODES_PER_CHUNK, SeedEntityKey,
+    chunk_filename_for_node_id, decode_ctbnbdl_bundle,
+    decode_ctbnbdl_bundle_resilient, decode_integer_value_tokens,
+    decode_string_value_tokens, find_closed_delimited_span,
+    format_chunk_bundle_filename, format_chunk_filename,
+    parse_chunk_bundle_filename_start_id, parse_for_each_statement_spans,
+    parse_statement_tokens, single_valued_property_set,
 };
 pub use crate::support::seed_graph_reconstruct::ReconstructedNamedType;
 
@@ -320,6 +320,33 @@ pub struct SeedGraphIndex {
     /// All active direct binary statement node IDs per `(verb, subject, object)` in ascending `stmt_id` order.
     pub(crate) direct_stmts_all:
         BTreeMap<(DcShorthand, DcShorthand, DcShorthand), Vec<u128>>,
+    /// Active direct `Dc 638` ForEach statements (excluding `Has a` / provenance):
+    /// `(inner_verb, inner_subj, inner_obj, list_type, spans) -> stmt_id`.
+    pub(crate) active_for_each_stmts: BTreeMap<
+        (
+            DcShorthand,
+            DcShorthand,
+            DcShorthand,
+            DcShorthand,
+            Vec<ForEachTargetSpan>,
+        ),
+        u128,
+    >,
+    /// All active direct `Dc 638` ForEach statement node IDs per key in ascending `stmt_id` order.
+    pub(crate) for_each_stmts_all: BTreeMap<
+        (
+            DcShorthand,
+            DcShorthand,
+            DcShorthand,
+            DcShorthand,
+            Vec<ForEachTargetSpan>,
+        ),
+        Vec<u128>,
+    >,
+    /// Compact span summary `(stmt_id, inner_subj, spans)` for all non-revision `Dc 638` statements,
+    /// avoiding eager expansion of large range distributions into `subject_all_stmt_ids`.
+    pub(crate) all_for_each_stmt_spans:
+        Vec<(u128, DcShorthand, Vec<ForEachTargetSpan>)>,
     /// Active direct binary statement objects grouped by `(verb, subject)` in ascending `stmt_id` order.
     pub(crate) direct_objects_by_verb_subj:
         HashMap<(DcShorthand, DcShorthand), Vec<DcShorthand>>,
@@ -363,66 +390,47 @@ pub struct SeedGraphIndex {
     /// Active non-seed entity nodes (`Dc 586` `"Is an instance of"` `Dc 615` `"Enclosing document"` `<class_tok>`),
     /// mapped from entity `u128` node ID to `<class_tok>`.
     pub(crate) entity_class_by_id: HashMap<u128, DcShorthand>,
-    /// Exact verbatim token slice -> active node IDs in ascending `node.id` order (populated on first query).
-    pub(crate) active_nodes_by_exact_tokens:
-        std::sync::OnceLock<HashMap<Vec<DcShorthand>, Vec<u128>>>,
-    /// All active statement triples `(stmt_id, verb, subj, obj)` sorted deterministically.
-    pub(crate) all_active_triples:
-        Vec<(u128, DcShorthand, DcShorthand, DcShorthand)>,
-    /// Lazily populated inverted indexes into `all_active_triples` (built on first `query_active_triples` call).
-    pub(crate) active_triple_indexes: std::sync::OnceLock<ActiveTripleIndexes>,
+    /// Semantics-free raw node token posting index (populated lazily on first raw query).
+    pub(crate) raw_posting_index: std::sync::OnceLock<RawNodePostingIndex>,
 }
 
 #[derive(Debug, Clone)]
-pub(crate) struct ActiveTripleIndexes {
-    pub(crate) by_verb_subj: HashMap<(DcShorthand, DcShorthand), Vec<usize>>,
-    pub(crate) by_verb_obj: HashMap<(DcShorthand, DcShorthand), Vec<usize>>,
-    pub(crate) by_verb: HashMap<DcShorthand, Vec<usize>>,
-    pub(crate) by_subj: HashMap<DcShorthand, Vec<usize>>,
-    pub(crate) by_obj: HashMap<DcShorthand, Vec<usize>>,
+pub(crate) struct RawNodePostingIndex {
+    /// Exact verbatim token slice -> all node IDs in ascending `node.id` order (active or inactive).
+    pub(crate) by_exact_tokens: HashMap<Vec<DcShorthand>, Vec<u128>>,
+    /// Distinct token occurring anywhere in `node.tokens` -> sorted ascending indices into `nodes`.
+    pub(crate) by_token: HashMap<DcShorthand, Vec<u32>>,
 }
 
-impl ActiveTripleIndexes {
-    fn build(
-        all_active_triples: &[(u128, DcShorthand, DcShorthand, DcShorthand)],
-    ) -> Self {
-        let mut by_verb_subj: HashMap<(DcShorthand, DcShorthand), Vec<usize>> =
-            HashMap::new();
-        let mut by_verb_obj: HashMap<(DcShorthand, DcShorthand), Vec<usize>> =
-            HashMap::new();
-        let mut by_verb: HashMap<DcShorthand, Vec<usize>> = HashMap::new();
-        let mut by_subj: HashMap<DcShorthand, Vec<usize>> = HashMap::new();
-        let mut by_obj: HashMap<DcShorthand, Vec<usize>> = HashMap::new();
-        for (idx, &(_, verb, subj, obj)) in
-            all_active_triples.iter().enumerate()
-        {
-            by_verb_subj.entry((verb, subj)).or_default().push(idx);
-            by_verb_obj.entry((verb, obj)).or_default().push(idx);
-            by_verb.entry(verb).or_default().push(idx);
-            by_subj.entry(subj).or_default().push(idx);
-            by_obj.entry(obj).or_default().push(idx);
+impl RawNodePostingIndex {
+    fn build(nodes: &[LedgerNode]) -> Self {
+        let mut by_exact_tokens: HashMap<Vec<DcShorthand>, Vec<u128>> =
+            HashMap::with_capacity(nodes.len());
+        let mut by_token: HashMap<DcShorthand, Vec<u32>> = HashMap::new();
+        for (idx, node) in nodes.iter().enumerate() {
+            by_exact_tokens
+                .entry(node.tokens.clone())
+                .or_default()
+                .push(node.id);
+            let Ok(idx_u32) = u32::try_from(idx) else {
+                continue;
+            };
+            for &tok in &node.tokens {
+                let list = by_token.entry(tok).or_default();
+                if list.last().copied() != Some(idx_u32) {
+                    list.push(idx_u32);
+                }
+            }
         }
-        for v in by_verb_subj.values_mut() {
-            v.shrink_to_fit();
+        for ids in by_exact_tokens.values_mut() {
+            ids.shrink_to_fit();
         }
-        for v in by_verb_obj.values_mut() {
-            v.shrink_to_fit();
-        }
-        for v in by_verb.values_mut() {
-            v.shrink_to_fit();
-        }
-        for v in by_subj.values_mut() {
-            v.shrink_to_fit();
-        }
-        for v in by_obj.values_mut() {
-            v.shrink_to_fit();
+        for idxs in by_token.values_mut() {
+            idxs.shrink_to_fit();
         }
         Self {
-            by_verb_subj,
-            by_verb_obj,
-            by_verb,
-            by_subj,
-            by_obj,
+            by_exact_tokens,
+            by_token,
         }
     }
 }
@@ -744,6 +752,67 @@ impl SeedGraphIndex {
         }
         index.validate_or_warn_graph_invariants(recover_graph)?;
         Ok(index)
+    }
+
+    /// Returns a process-shared `Arc<SeedGraphIndex>` merging both active (`data/graph/*.ctbnbdl`)
+    /// and historical/inactive (`data/graph/system/*.ctbnbdl`) System-block bundles in ascending
+    /// node-ID order, enabling $O(\log N)$ raw historical-pin queries without per-pin cloning.
+    pub fn shared_with_history() -> Result<&'static Arc<Self>> {
+        static SHARED_WITH_HISTORY: OnceLock<Result<Arc<SeedGraphIndex>, String>> =
+            OnceLock::new();
+        let res = SHARED_WITH_HISTORY.get_or_init(|| {
+            Self::load_with_history_from_asset_bundle()
+                .map(|sg| {
+                    let arc = Arc::new(sg);
+                    Self::register_arc(&arc);
+                    arc
+                })
+                .map_err(|e| format!("{e:#}"))
+        });
+        match res {
+            Ok(arc) => Ok(arc),
+            Err(msg) => bail!("{msg}"),
+        }
+    }
+
+    /// Verifies that `self.nodes` contains every consecutive System-block node ID in
+    /// `SYSTEM_REGION_START..=pin_id` when `pin_id` precedes `HEAD`.
+    pub fn verify_complete_history_up_to(&self, pin_id: u128) -> Result<()> {
+        let Some(head_id) = self.system_block_most_recent_node_id else {
+            bail!("Cannot resolve Dc 641 pin against an empty System graph");
+        };
+        if pin_id > head_id {
+            bail!(
+                "Document pin Dc 641 requires a newer System graph snapshot than the local graph (l{pin_id} > l{head_id})"
+            );
+        }
+        if pin_id == head_id {
+            return Ok(());
+        }
+        if let Some(offset) = pin_id.checked_sub(SYSTEM_REGION_START)
+            && let Ok(expected_idx) = usize::try_from(offset)
+            && self.nodes.get(expected_idx).map(|n| n.id) == Some(pin_id)
+        {
+            return Ok(());
+        }
+        let mut expected_id = SYSTEM_REGION_START;
+        for node in &self.nodes {
+            if node.id > pin_id {
+                break;
+            }
+            if node.id != expected_id {
+                bail!(
+                    "Historical graph bundle system_graph_history.rsrc (data/graph/system/*.ctbnbdl) is incomplete: missing node l{expected_id} required for historical pin l{pin_id}"
+                );
+            }
+            expected_id = expected_id.saturating_add(1);
+        }
+        if expected_id <= pin_id {
+            bail!(
+                "Historical graph bundle system_graph_history.rsrc (data/graph/system/*.ctbnbdl) is incomplete: missing node l{expected_id}..=l{pin_id} for historical pin l{pin_id}"
+            );
+        }
+        Ok(())
     }
 
     /// Loads both active `data/graph/*.ctbnbdl` bundles (from `ctoolbox.rsrc`) and optional
@@ -1540,6 +1609,7 @@ impl SeedGraphIndex {
         let sh_char_script = sh(DC_CHARACTER_SCRIPT);
         let sh_uni_script = sh(DC_UNICODE_SCRIPT);
         let sh_entity_type = sh(DC_ENTITY_TYPE);
+        let sh_unicode = sh(DC_UNICODE);
         let sh_data_source = sh(DC_COLLECTIVE_TOOLBOX_SEED_GRAPH_DATA_SOURCE);
         let sh_this_element = sh(DC_THIS_ELEMENT);
 
@@ -1550,7 +1620,7 @@ impl SeedGraphIndex {
                 DcShorthand,
                 DcShorthand,
                 DcShorthand,
-                Vec<DcShorthand>,
+                Vec<ForEachTargetSpan>,
             ),
             Value,
         }
@@ -1568,11 +1638,11 @@ impl SeedGraphIndex {
                 inner_subj,
                 inner_obj,
                 list_type,
-                targets,
-            )) = parse_for_each_statement_tokens(&node.tokens)
+                spans,
+            )) = parse_for_each_statement_spans(&node.tokens)
             {
                 ParsedNodeForm::ForEach(
-                    inner_verb, inner_subj, inner_obj, list_type, targets,
+                    inner_verb, inner_subj, inner_obj, list_type, spans,
                 )
             } else {
                 ParsedNodeForm::Value
@@ -1619,6 +1689,12 @@ impl SeedGraphIndex {
             Vec<(u128, u128, DcShorthand)>,
         > = HashMap::new();
 
+        let mut all_for_each_stmt_spans: Vec<(
+            u128,
+            DcShorthand,
+            Vec<ForEachTargetSpan>,
+        )> = Vec::new();
+
         for (node, form) in nodes.iter().zip(&parsed_forms) {
             match form {
                 &ParsedNodeForm::Statement(verb, subj, obj) => {
@@ -1652,24 +1728,16 @@ impl SeedGraphIndex {
                     inner_subj,
                     _inner_obj,
                     _list_type,
-                    targets,
+                    spans,
                 ) if *inner_verb != sh_has_value
                     && *inner_verb != sh_supersedes
                     && *inner_verb != sh_retracts =>
                 {
-                    for &elem in targets {
-                        let eff_subj = if *inner_subj == sh_this_element {
-                            elem
-                        } else if *inner_subj == sh_enclosing_doc {
-                            DcShorthand::Long(node.id)
-                        } else {
-                            *inner_subj
-                        };
-                        subject_all_stmt_ids
-                            .entry(eff_subj)
-                            .or_default()
-                            .push(node.id);
-                    }
+                    all_for_each_stmt_spans.push((
+                        node.id,
+                        *inner_subj,
+                        spans.clone(),
+                    ));
                 }
                 ParsedNodeForm::ForEach(..) | ParsedNodeForm::Value => {}
             }
@@ -1787,6 +1855,26 @@ impl SeedGraphIndex {
             (DcShorthand, DcShorthand, DcShorthand),
             Vec<u128>,
         > = BTreeMap::new();
+        let mut active_for_each_stmts: BTreeMap<
+            (
+                DcShorthand,
+                DcShorthand,
+                DcShorthand,
+                DcShorthand,
+                Vec<ForEachTargetSpan>,
+            ),
+            u128,
+        > = BTreeMap::new();
+        let mut for_each_stmts_all: BTreeMap<
+            (
+                DcShorthand,
+                DcShorthand,
+                DcShorthand,
+                DcShorthand,
+                Vec<ForEachTargetSpan>,
+            ),
+            Vec<u128>,
+        > = BTreeMap::new();
         let mut direct_objects_by_verb_subj: HashMap<
             (DcShorthand, DcShorthand),
             Vec<DcShorthand>,
@@ -1796,12 +1884,6 @@ impl SeedGraphIndex {
             Vec<DcShorthand>,
         > = HashMap::new();
         let mut consumed_pref_qual_has_a_ids: HashSet<u128> = HashSet::new();
-        let mut all_active_triples: Vec<(
-            u128,
-            DcShorthand,
-            DcShorthand,
-            DcShorthand,
-        )> = Vec::new();
 
         for (node, form) in nodes.iter().zip(&parsed_forms) {
             if inactive_ids.contains(&node.id) {
@@ -1811,13 +1893,14 @@ impl SeedGraphIndex {
                 inner_verb,
                 inner_subj,
                 inner_obj,
-                _list_type,
-                targets,
+                list_type,
+                spans,
             ) = form
             {
                 let inner_verb = *inner_verb;
                 let inner_subj = *inner_subj;
                 let inner_obj = *inner_obj;
+                let list_type = *list_type;
                 let resolve_iter_tok =
                     |pat: DcShorthand, elem: DcShorthand| -> DcShorthand {
                         if pat == sh_this_element {
@@ -1828,23 +1911,26 @@ impl SeedGraphIndex {
                             pat
                         }
                     };
-                for &elem in targets {
-                    all_active_triples.push((
-                        node.id,
-                        inner_verb,
-                        resolve_iter_tok(inner_subj, elem),
-                        resolve_iter_tok(inner_obj, elem),
-                    ));
-                }
                 if inner_verb == sh_has_a {
                     if let Some(has_vals) = active_has_val_by_stmt.get(&node.id)
                         && !has_vals.is_empty()
                     {
+                        let mut targets = Vec::new();
+                        // Reason for fallback: usize fits in u128 on all 32- and 64-bit targets.
+                        let max_prop_targets =
+                            u128::try_from(nodes.len().max(4096))
+                                .unwrap_or(u128::MAX);
+                        for span in spans {
+                            let _ = span.expand_bounded_into(
+                                &mut targets,
+                                max_prop_targets,
+                            );
+                        }
                         if inner_obj == sh_data_source {
                             provenance_stmt_ids.insert(node.id);
                             for &(has_val_id, val_tok) in has_vals {
                                 provenance_stmt_ids.insert(has_val_id);
-                                for &elem in targets {
+                                for &elem in &targets {
                                     let subj =
                                         resolve_iter_tok(inner_subj, elem);
                                     if let DcShorthand::Long(target_node_id) =
@@ -1870,7 +1956,7 @@ impl SeedGraphIndex {
                                 consumed_pref_qual_has_a_ids.insert(node.id);
                             }
                             for &(has_val_id, val_tok) in has_vals {
-                                for &elem in targets {
+                                for &elem in &targets {
                                     let subj =
                                         resolve_iter_tok(inner_subj, elem);
                                     let obj = resolve_iter_tok(inner_obj, elem);
@@ -1916,27 +2002,18 @@ impl SeedGraphIndex {
                     && inner_verb != sh_supersedes
                     && inner_verb != sh_retracts
                 {
-                    for &elem in targets {
-                        let subj = resolve_iter_tok(inner_subj, elem);
-                        let obj = resolve_iter_tok(inner_obj, elem);
-                        direct_stmts_all
-                            .entry((inner_verb, subj, obj))
-                            .or_default()
-                            .push(node.id);
-                        if active_direct_stmts
-                            .insert((inner_verb, subj, obj), node.id)
-                            .is_none()
-                        {
-                            direct_objects_by_verb_subj
-                                .entry((inner_verb, subj))
-                                .or_default()
-                                .push(obj);
-                            direct_subjects_by_verb_obj
-                                .entry((inner_verb, obj))
-                                .or_default()
-                                .push(subj);
-                        }
-                    }
+                    let fe_key = (
+                        inner_verb,
+                        inner_subj,
+                        inner_obj,
+                        list_type,
+                        spans.clone(),
+                    );
+                    for_each_stmts_all
+                        .entry(fe_key.clone())
+                        .or_default()
+                        .push(node.id);
+                    active_for_each_stmts.insert(fe_key, node.id);
                 }
                 continue;
             }
@@ -1944,7 +2021,6 @@ impl SeedGraphIndex {
             let &ParsedNodeForm::Statement(verb, subj, obj) = form else {
                 continue;
             };
-            all_active_triples.push((node.id, verb, subj, obj));
 
             // Self-referential entity declaration: `586 615 <class_tok>`.
             // Note: `Dc 615` ("Enclosing document") itself also has CSV classification
@@ -1969,6 +2045,7 @@ impl SeedGraphIndex {
                     || obj == sh_char_script
                     || obj == sh_uni_script
                     || obj == sh_entity_type
+                    || obj == sh_unicode
                 {
                     seed_candidate_class.insert(node.id, obj);
                 } else {
@@ -2065,6 +2142,12 @@ impl SeedGraphIndex {
                                     && obj == sh_canon_name
                                 {
                                     Some(SeedEntityKey::NamedConstruct(
+                                        label.clone(),
+                                    ))
+                                } else if class_sh == sh_unicode
+                                    && obj == sh_prog_ident
+                                {
+                                    Some(SeedEntityKey::UnicodeVersion(
                                         label.clone(),
                                     ))
                                 } else {
@@ -2184,9 +2267,7 @@ impl SeedGraphIndex {
             list.shrink_to_fit();
         }
 
-        all_active_triples.sort_unstable();
-        all_active_triples.dedup();
-        all_active_triples.shrink_to_fit();
+        all_for_each_stmt_spans.shrink_to_fit();
         let mut nodes = nodes;
         nodes.shrink_to_fit();
 
@@ -2217,6 +2298,9 @@ impl SeedGraphIndex {
             preferred_by_subject,
             active_direct_stmts,
             direct_stmts_all,
+            active_for_each_stmts,
+            for_each_stmts_all,
+            all_for_each_stmt_spans,
             direct_objects_by_verb_subj,
             direct_subjects_by_verb_obj,
             orphaned_stmt_ids,
@@ -2230,9 +2314,7 @@ impl SeedGraphIndex {
             has_val_stmt_ids_by_has_a,
             system_block_most_recent_node_id,
             entity_class_by_id,
-            active_nodes_by_exact_tokens: std::sync::OnceLock::new(),
-            all_active_triples,
-            active_triple_indexes: std::sync::OnceLock::new(),
+            raw_posting_index: std::sync::OnceLock::new(),
         }
     }
 
@@ -2248,7 +2330,7 @@ impl SeedGraphIndex {
                 continue;
             }
             if parse_statement_tokens(&node.tokens).is_none()
-                && parse_for_each_statement_tokens(&node.tokens).is_none()
+                && parse_for_each_statement_spans(&node.tokens).is_none()
                 && parse_ambiguous_values_tokens(&node.tokens).is_none()
             {
                 map.entry(node.tokens.clone()).or_insert(node.id);
@@ -2307,7 +2389,7 @@ impl SeedGraphIndex {
                 if !is_ambiguous_disambiguation
                     && let Some(old_node) = self.get_node(old_id)
                     && parse_statement_tokens(&old_node.tokens).is_none()
-                    && parse_for_each_statement_tokens(&old_node.tokens)
+                    && parse_for_each_statement_spans(&old_node.tokens)
                         .is_none()
                     && parse_ambiguous_values_tokens(&old_node.tokens).is_none()
                 {
@@ -2320,7 +2402,7 @@ impl SeedGraphIndex {
                 && let DcShorthand::Long(old_id) = obj
                 && let Some(old_node) = self.get_node(old_id)
                 && parse_statement_tokens(&old_node.tokens).is_none()
-                && parse_for_each_statement_tokens(&old_node.tokens).is_none()
+                && parse_for_each_statement_spans(&old_node.tokens).is_none()
                 && parse_ambiguous_values_tokens(&old_node.tokens).is_none()
             {
                 anomalies.push(format!(
@@ -2497,17 +2579,36 @@ impl SeedGraphIndex {
         self.get_node(resolved_id)
     }
 
-    /// Returns the exact verbatim Dc token slice inside an active node `id`
-    /// without following supersession chains or expanding child references.
+    fn raw_posting_index(&self) -> &RawNodePostingIndex {
+        self.raw_posting_index
+            .get_or_init(|| RawNodePostingIndex::build(&self.nodes))
+    }
+
+    fn effective_raw_max_pin(&self, max_pin: Option<u128>) -> Option<u128> {
+        match (self.system_block_most_recent_node_id, max_pin) {
+            (Some(a), Some(b)) => Some(a.min(b)),
+            (Some(a), None) => Some(a),
+            (None, Some(b)) => Some(b),
+            (None, None) => None,
+        }
+    }
+
+    /// Returns the raw snapshot watermark bounded by optional `max_pin`.
     #[must_use]
-    pub fn query_active_node_verbatim(
+    pub fn raw_watermark_at(&self, max_pin: Option<u128>) -> Option<u128> {
+        self.effective_raw_max_pin(max_pin)
+    }
+
+    /// Returns the exact verbatim Dc token slice stored in raw node `id`
+    /// (bounded by `self.system_block_most_recent_node_id` and `max_pin`),
+    /// without interpreting `Dc 591` (`Supersedes`) or `Dc 592` (`Retracts`).
+    #[must_use]
+    pub fn query_raw_node_verbatim_at(
         &self,
         id: u128,
+        max_pin: Option<u128>,
     ) -> Option<&[DcShorthand]> {
-        if self.inactive_ids.contains(&id) {
-            return None;
-        }
-        if let Some(pin_id) = self.system_block_most_recent_node_id
+        if let Some(pin_id) = self.effective_raw_max_pin(max_pin)
             && id > pin_id
         {
             return None;
@@ -2515,137 +2616,137 @@ impl SeedGraphIndex {
         self.get_node(id).map(|n| n.tokens.as_slice())
     }
 
-    /// Returns all active node IDs (sorted ascending) in the snapshot whose
-    /// verbatim token slice equals `tokens` exactly.
+    /// Returns the exact verbatim Dc token slice stored in raw node `id`.
     #[must_use]
-    pub fn query_active_nodes_by_exact_tokens(
+    pub fn query_raw_node_verbatim(&self, id: u128) -> Option<&[DcShorthand]> {
+        self.query_raw_node_verbatim_at(id, None)
+    }
+
+    /// Returns all raw node IDs (sorted ascending, `<= max_pin`) whose verbatim
+    /// token slice equals `tokens` exactly, without active/inactive filtering.
+    #[must_use]
+    pub fn query_raw_nodes_by_exact_tokens_at(
         &self,
         tokens: &[DcShorthand],
+        max_pin: Option<u128>,
     ) -> &[u128] {
-        let index = self.active_nodes_by_exact_tokens.get_or_init(|| {
-            let mut map: HashMap<Vec<DcShorthand>, Vec<u128>> = HashMap::new();
-            for node in &self.nodes {
-                if self.inactive_ids.contains(&node.id) {
-                    continue;
-                }
-                map.entry(node.tokens.clone()).or_default().push(node.id);
-            }
-            for ids in map.values_mut() {
-                ids.sort_unstable();
-                ids.dedup();
-            }
-            map
-        });
-        let Some(ids) = index.get(tokens) else {
+        let Some(ids) = self.raw_posting_index().by_exact_tokens.get(tokens)
+        else {
             return &[];
         };
-        if let Some(pin_id) = self.system_block_most_recent_node_id {
+        if let Some(pin_id) = self.effective_raw_max_pin(max_pin) {
             let cutoff = ids.partition_point(|&id| id <= pin_id);
-            #[expect(
-                clippy::expect_used,
-                reason = "partition_point always returns an index within 0..=ids.len()"
-            )]
-            return ids.get(..cutoff).expect(
-                "partition_point always returns an index within 0..=ids.len()",
-            );
+            // Reason for fallback: partition_point always returns an index in 0..=ids.len().
+            return ids.get(..cutoff).unwrap_or(ids.as_slice());
         }
         ids.as_slice()
     }
 
-    /// Queries all active relationship triples `(stmt_id, verb, subj, obj)`
-    /// in the snapshot matching the supplied pattern (`None` = `Dc 600`
-    /// wildcard). Includes both direct 3-token statements and `Dc 638`
-    /// for-each distributions.
+    /// Returns all raw node IDs (sorted ascending) whose verbatim token slice equals `tokens`.
     #[must_use]
-    pub fn query_active_relationship_triples(
+    pub fn query_raw_nodes_by_exact_tokens(
         &self,
-        verb: Option<DcShorthand>,
-        subj: Option<DcShorthand>,
-        obj: Option<DcShorthand>,
-    ) -> Vec<(u128, DcShorthand, DcShorthand, DcShorthand)> {
-        let pin = self.system_block_most_recent_node_id;
-        let matches_pin_and_filter = |&(stmt_id, v, s, o): &(
-            u128,
-            DcShorthand,
-            DcShorthand,
-            DcShorthand,
-        )| {
-            pin.is_none_or(|p| stmt_id <= p)
-                && verb.is_none_or(|want_v| v == want_v)
-                && subj.is_none_or(|want_s| s == want_s)
-                && obj.is_none_or(|want_o| o == want_o)
+        tokens: &[DcShorthand],
+    ) -> &[u128] {
+        self.query_raw_nodes_by_exact_tokens_at(tokens, None)
+    }
+
+    /// Returns up to `limit` raw nodes `(node_id, verbatim_tokens)` in strictly
+    /// ascending `node_id` order (`node_id > after_id`, `node_id <= max_pin`)
+    /// whose verbatim token slice contains all tokens in `required` (when
+    /// `required` is empty, scans raw nodes sequentially).
+    #[must_use]
+    pub fn query_raw_nodes_containing_all_tokens_at(
+        &self,
+        required: &[DcShorthand],
+        after_id: Option<u128>,
+        limit: usize,
+        max_pin: Option<u128>,
+    ) -> Vec<(u128, &[DcShorthand])> {
+        if limit == 0 {
+            return Vec::new();
+        }
+        let start_idx = match after_id {
+            Some(aid) => self.nodes.partition_point(|n| n.id <= aid),
+            None => 0,
         };
-
-        let triple_idxs = self
-            .active_triple_indexes
-            .get_or_init(|| ActiveTripleIndexes::build(&self.all_active_triples));
-        let indexed_lookup: Option<Option<&Vec<usize>>> =
-            match (verb, subj, obj) {
-                (Some(v), Some(s), _) => {
-                    Some(triple_idxs.by_verb_subj.get(&(v, s)))
-                }
-                (Some(v), None, Some(o)) => {
-                    Some(triple_idxs.by_verb_obj.get(&(v, o)))
-                }
-                (Some(v), None, None) => Some(triple_idxs.by_verb.get(&v)),
-                (None, Some(s), _) => Some(triple_idxs.by_subj.get(&s)),
-                (None, None, Some(o)) => Some(triple_idxs.by_obj.get(&o)),
-                (None, None, None) => None,
-            };
-
-        let mut out = Vec::new();
-        if let Some(opt_indices) = indexed_lookup {
-            if let Some(indices) = opt_indices {
-                for &idx in indices {
-                    if let Some(triple) = self.all_active_triples.get(idx)
-                        && matches_pin_and_filter(triple)
-                    {
-                        out.push(*triple);
-                    }
-                }
-            }
-        } else {
-            for triple in &self.all_active_triples {
-                if matches_pin_and_filter(triple) {
-                    out.push(*triple);
-                }
-            }
+        let end_idx = match self.effective_raw_max_pin(max_pin) {
+            Some(pin_id) => self.nodes.partition_point(|n| n.id <= pin_id),
+            None => self.nodes.len(),
+        };
+        if start_idx >= end_idx {
+            return Vec::new();
+        }
+        if required.is_empty() {
+            // Reason for fallback: start_idx < end_idx <= self.nodes.len() is checked above.
+            return self
+                .nodes
+                .get(start_idx..end_idx)
+                .unwrap_or(&[])
+                .iter()
+                .take(limit)
+                .map(|n| (n.id, n.tokens.as_slice()))
+                .collect();
         }
 
-        if let Some(DcShorthand::Unicode(cp)) = subj
-            && cp <= 0x10_FFFF
-            && verb.is_none_or(|want_v| want_v == sh(DC_IS_INSTANCE_OF))
-        {
-            let has_explicit_gen_cat = out.iter().any(|&(_, v, _, o)| {
-                v == sh(DC_IS_INSTANCE_OF)
-                    && matches!(
-                        o,
-                        DcShorthand::Long(oid)
-                            if matches!(
-                                self.get_seed_entity(oid),
-                                Some(SeedEntityKey::GeneralCategory(_))
-                            )
-                    )
-            });
-            if !has_explicit_gen_cat {
-                let cat_code = ctb_formats_unicode::general_category_code(cp);
-                if let Some(&cat_id) = self
-                    .seed_entity_ids
-                    .get(&SeedEntityKey::GeneralCategory(cat_code.to_string()))
-                {
-                    let syn_triple = (
-                        cat_id,
-                        sh(DC_IS_INSTANCE_OF),
-                        DcShorthand::Unicode(cp),
-                        DcShorthand::Long(cat_id),
-                    );
-                    if matches_pin_and_filter(&syn_triple) {
-                        out.push(syn_triple);
-                    }
+        let raw_idx = self.raw_posting_index();
+        let mut unique_req: Vec<DcShorthand> =
+            Vec::with_capacity(required.len());
+        for &tok in required {
+            if !unique_req.contains(&tok) {
+                unique_req.push(tok);
+            }
+        }
+        let mut posting_lists: Vec<&[u32]> =
+            Vec::with_capacity(unique_req.len());
+        for tok in unique_req {
+            let Some(list) = raw_idx.by_token.get(&tok) else {
+                return Vec::new();
+            };
+            posting_lists.push(list.as_slice());
+        }
+        posting_lists.sort_by_key(|list| list.len());
+        let Some((&shortest, others)) = posting_lists.split_first() else {
+            return Vec::new();
+        };
+        let lo = shortest.partition_point(|&pos| {
+            // Reason for fallback: u32 always fits in usize on 32-bit and 64-bit targets.
+            usize::try_from(pos).unwrap_or(usize::MAX) < start_idx
+        });
+        let hi = shortest.partition_point(|&pos| {
+            // Reason for fallback: u32 always fits in usize on 32-bit and 64-bit targets.
+            usize::try_from(pos).unwrap_or(usize::MAX) < end_idx
+        });
+        // Reason for fallback: lo <= hi <= shortest.len() because start_idx < end_idx.
+        let candidates = shortest.get(lo..hi).unwrap_or(&[]);
+        let mut out = Vec::with_capacity(candidates.len().min(limit));
+        for &cand_u32 in candidates {
+            if others
+                .iter()
+                .all(|other| other.binary_search(&cand_u32).is_ok())
+                && let Ok(cand_idx) = usize::try_from(cand_u32)
+                && let Some(node) = self.nodes.get(cand_idx)
+            {
+                out.push((node.id, node.tokens.as_slice()));
+                if out.len() >= limit {
+                    break;
                 }
             }
         }
         out
+    }
+
+    /// Returns up to `limit` raw nodes `(node_id, verbatim_tokens)` containing all tokens in `required`.
+    #[must_use]
+    pub fn query_raw_nodes_containing_all_tokens(
+        &self,
+        required: &[DcShorthand],
+        after_id: Option<u128>,
+        limit: usize,
+    ) -> Vec<(u128, &[DcShorthand])> {
+        self.query_raw_nodes_containing_all_tokens_at(
+            required, after_id, limit, None,
+        )
     }
 
     /// Resolves `tok` as a string value node (`DcShorthand::Long(id)`), returning its decoded UTF-8 string.
@@ -3913,7 +4014,7 @@ impl SeedGraphIndex {
             return false;
         };
         if parse_statement_tokens(tokens).is_some()
-            || parse_for_each_statement_tokens(tokens).is_some()
+            || parse_for_each_statement_spans(tokens).is_some()
             || parse_ambiguous_values_tokens(tokens).is_some()
             || Self::tokens_start_wasm_definition(tokens)
             || Self::is_closed_string_literal_node(tokens)
@@ -5109,6 +5210,39 @@ impl SeedGraphIndex {
                 }
             }
         }
+        let sh_this_element = sh(DC_THIS_ELEMENT);
+        let sh_enclosing_doc = sh(DC_ENCLOSING_DOCUMENT);
+        for &(stmt_id, inner_subj, ref spans) in &self.all_for_each_stmt_spans {
+            let touches_subj = if inner_subj == sh_this_element {
+                spans.iter().any(|sp| sp.contains(subj))
+            } else if inner_subj == sh_enclosing_doc {
+                subj == DcShorthand::Long(stmt_id)
+            } else {
+                inner_subj == subj
+            };
+            if touches_subj {
+                self.verify_node_supersession_and_retraction_chain(stmt_id)
+                    .with_context(|| {
+                        format!(
+                            "ForEach statement l{stmt_id} on subject {subj} failed bundled System provenance verification"
+                        )
+                    })?;
+                if let Some(has_vals) =
+                    self.has_val_stmt_ids_by_has_a.get(&stmt_id)
+                {
+                    for &(has_val_id, _) in has_vals {
+                        self.verify_node_supersession_and_retraction_chain(
+                            has_val_id,
+                        )
+                        .with_context(|| {
+                            format!(
+                                "Value statement l{has_val_id} on ForEach statement l{stmt_id} (subject {subj}) failed bundled System provenance verification"
+                            )
+                        })?;
+                    }
+                }
+            }
+        }
         Ok(())
     }
 
@@ -6060,10 +6194,19 @@ pub fn discover_graph_wasm_substitute_snapshots_since(
     let mut watermarks: BTreeSet<u128> = BTreeSet::new();
 
     for node in &ordered {
-        if let Some((verb, _inner_subj, obj, _list_type, targets_raw)) =
-            parse_for_each_statement_tokens(&node.tokens)
+        if let Some((verb, _inner_subj, obj, _list_type, spans)) =
+            parse_for_each_statement_spans(&node.tokens)
         {
             if verb == sh_has_a && obj == sh_data_source {
+                let mut targets_raw = Vec::new();
+                // Reason for fallback: usize fits in u128 on all 32- and 64-bit targets.
+                let max_prov_targets =
+                    u128::try_from(ordered.len().max(4096))
+                        .unwrap_or(u128::MAX);
+                for span in &spans {
+                    let _ = span
+                        .expand_bounded_into(&mut targets_raw, max_prov_targets);
+                }
                 let targets: Vec<u128> = targets_raw
                     .into_iter()
                     .filter_map(|t| match t {
@@ -7626,70 +7769,95 @@ mod tests {
             },
         ];
 
-        // 1. Snapshot pinned at `has_val_old` sees `has_val_old` active and neither `has_val_new` nor `ret_stmt`/`for_each_stmt`.
+        // 1. Raw queries bounded at `has_val_old` return only nodes `<= has_val_old`.
         let pin_early = SeedGraphIndex::from_nodes_at_most_recent(
             nodes.clone(),
             has_val_old,
         );
         assert_eq!(
-            pin_early.query_active_node_verbatim(val_a),
+            pin_early.query_raw_node_verbatim(val_a),
             Some(tok_a.as_slice())
         );
-        assert_eq!(pin_early.query_active_node_verbatim(val_b), None);
+        assert_eq!(pin_early.query_raw_node_verbatim(val_b), None);
         assert_eq!(
-            pin_early.query_active_nodes_by_exact_tokens(&tok_a),
+            pin_early.query_raw_nodes_by_exact_tokens(&tok_a),
             &[val_a]
         );
         assert_eq!(
-            pin_early.query_active_relationship_triples(
-                Some(sh(DC_HAS_VALUE)),
-                Some(DcShorthand::Long(has_a)),
-                None,
-            ),
-            vec![(
-                has_val_old,
-                sh(DC_HAS_VALUE),
-                DcShorthand::Long(has_a),
-                DcShorthand::Long(val_a),
-            )]
+            pin_early
+                .query_raw_nodes_containing_all_tokens(
+                    &[sh(DC_HAS_VALUE), DcShorthand::Long(has_a)],
+                    None,
+                    16,
+                )
+                .into_iter()
+                .map(|(id, _)| id)
+                .collect::<Vec<_>>(),
+            vec![has_val_old]
         );
 
-        // 2. Full snapshot excludes superseded `has_val_old` and retracted `extra_stmt`, includes expanded `Dc 638`.
+        // 2. Full raw snapshot retains superseded `has_val_old`, retracted `extra_stmt`,
+        //    and their `Dc 591` / `Dc 592` statements without folding, while supporting
+        //    `after_id` cursor pagination and `max_pin` bounds.
         let full = SeedGraphIndex::from_nodes(nodes);
-        assert_eq!(full.query_active_node_verbatim(has_val_old), None);
-        assert_eq!(full.query_active_node_verbatim(extra_stmt), None);
-        assert!(full.query_active_node_verbatim(val_b).is_some());
+        assert!(full.query_raw_node_verbatim(has_val_old).is_some());
+        assert!(full.query_raw_node_verbatim(extra_stmt).is_some());
+        assert!(full.query_raw_node_verbatim(val_b).is_some());
         assert_eq!(
-            full.query_active_relationship_triples(
-                Some(sh(DC_HAS_VALUE)),
-                Some(DcShorthand::Long(has_a)),
+            full.query_raw_nodes_containing_all_tokens_at(
+                &[sh(DC_HAS_VALUE), DcShorthand::Long(has_a)],
                 None,
-            ),
-            vec![(
-                has_val_new,
-                sh(DC_HAS_VALUE),
-                DcShorthand::Long(has_a),
-                DcShorthand::Long(val_b),
-            )]
+                16,
+                Some(has_val_old),
+            )
+            .into_iter()
+            .map(|(id, _)| id)
+            .collect::<Vec<_>>(),
+            vec![has_val_old]
         );
         assert_eq!(
-            full.query_active_relationship_triples(
-                Some(sh(DC_IS_BASED_ON)),
-                None,
-                None,
-            ),
-            vec![]
+            full.query_raw_nodes_containing_all_tokens(
+                &[sh(DC_HAS_VALUE), DcShorthand::Long(has_a)],
+                Some(has_val_old),
+                16,
+            )
+            .into_iter()
+            .map(|(id, _)| id)
+            .collect::<Vec<_>>(),
+            vec![has_val_new]
         );
         assert_eq!(
-            full.query_active_relationship_triples(
-                Some(sh(DC_IS_STABLE)),
+            full.query_raw_nodes_containing_all_tokens(
+                &[sh(DC_SUPERSEDES), DcShorthand::Long(has_val_old)],
                 None,
-                Some(sh(DC_BOOLEAN_TRUE)),
-            ),
-            vec![
-                (for_each_stmt, sh(DC_IS_STABLE), subj, sh(DC_BOOLEAN_TRUE),),
-                (for_each_stmt, sh(DC_IS_STABLE), subj2, sh(DC_BOOLEAN_TRUE),),
-            ]
+                16,
+            )
+            .into_iter()
+            .map(|(id, _)| id)
+            .collect::<Vec<_>>(),
+            vec![sup_stmt]
+        );
+        assert_eq!(
+            full.query_raw_nodes_containing_all_tokens(
+                &[sh(DC_RETRACTS), DcShorthand::Long(extra_stmt)],
+                None,
+                16,
+            )
+            .into_iter()
+            .map(|(id, _)| id)
+            .collect::<Vec<_>>(),
+            vec![ret_stmt]
+        );
+        assert_eq!(
+            full.query_raw_nodes_containing_all_tokens(
+                &[DcShorthand::Short(638), sh(DC_IS_STABLE)],
+                None,
+                16,
+            )
+            .into_iter()
+            .map(|(id, _)| id)
+            .collect::<Vec<_>>(),
+            vec![for_each_stmt]
         );
 
         Ok(())

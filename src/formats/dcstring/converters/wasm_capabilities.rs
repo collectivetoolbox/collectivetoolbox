@@ -38,11 +38,17 @@ use anyhow::{Context, Result, anyhow, bail, ensure};
 use ctb_formats_dcdata::dc::{
     DC_BEGIN_ERROR_RECORD, DC_BEGIN_LITERAL, DC_BEGIN_TYPE_DEF,
     DC_END_ERROR_RECORD, DC_END_LITERAL, DC_END_TYPE_DEF, DC_ESCAPE,
-    DC_TYPE_STRING,
+    DC_GLOBAL_GRAPH_SYSTEM_BLOCK_MOST_RECENT_NODE_ID,
+    DC_MINIMAL_SYSTEM_GRAPH_QUERY, DC_RESOLVE_TO_PIN, DC_TYPE_STRING,
 };
-use ctb_formats_dcdata::minimal_query::eval_minimal_system_graph_query_tokens;
+use ctb_formats_dcdata::minimal_query::{
+    DIRECT_RAW_SYSTEM_GRAPH_QUERY_DC_ID,
+    eval_direct_raw_system_graph_query_tokens, eval_seed_graph_capability_dctf,
+};
 use ctb_formats_dcdata::seed_graph::SeedGraphIndex;
-use ctb_formats_dcdata::syntax::{DcRole, SyntaxRuleResolver, SyntaxTerm};
+use ctb_formats_dcdata::syntax::{
+    DcRole, SyntaxRuleResolver, SyntaxTerm, default_syntax_resolver,
+};
 use sha2::{Digest, Sha256};
 
 use super::wasm::{
@@ -243,19 +249,58 @@ pub fn encode_capability_error_record(msg: &str) -> DcMstring {
     out
 }
 
-fn eval_system_graph_query(
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+struct CachedSystemGraphQueryKey {
+    graph: SeedGraphFingerprint,
+    explicit_pin: Option<u128>,
+    query_sha256: [u8; 32],
+}
+
+static SYSTEM_GRAPH_QUERY_CACHE: OnceLock<
+    Mutex<HashMap<CachedSystemGraphQueryKey, Arc<Vec<u8>>>>,
+> = OnceLock::new();
+
+fn eval_direct_raw_system_graph_query(
     rest: &[DcChar],
     resolver: &dyn SyntaxRuleResolver,
+    explicit_pin: Option<u128>,
 ) -> Result<DcMstring> {
     let Some(sg) = resolver.seed_graph() else {
         return Ok(encode_capability_error_record(
-            "Missing SeedGraphIndex snapshot for Dc 1939 query",
+            "Missing SeedGraphIndex snapshot for raw System graph query",
         ));
     };
+    if let Some(pin_id) = explicit_pin
+        && let Some(wm) = sg.system_block_most_recent_node_id()
+        && pin_id > wm
+    {
+        return Ok(encode_capability_error_record(
+            "Dc 1938 pin exceeds active System graph snapshot",
+        ));
+    }
+    let target_sg: &SeedGraphIndex = if sg.is_from_asset_bundle()
+        && let Some(pin_id) = explicit_pin
+        && sg
+            .system_block_most_recent_node_id()
+            .is_some_and(|wm| pin_id < wm)
+    {
+        let hist = match SeedGraphIndex::shared_with_history() {
+            Ok(h) => h.as_ref(),
+            Err(err) => {
+                return Ok(encode_capability_error_record(&err.to_string()));
+            }
+        };
+        if let Err(err) = hist.verify_complete_history_up_to(pin_id) {
+            return Ok(encode_capability_error_record(&err.to_string()));
+        }
+        hist
+    } else {
+        sg
+    };
     let rest_u128s: Vec<u128> = rest.iter().map(|c| c.to_u128()).collect();
-    let resp_tokens = eval_minimal_system_graph_query_tokens(
-        sg,
-        Some(resolver),
+    let resp_tokens = eval_direct_raw_system_graph_query_tokens(
+        target_sg,
+        explicit_pin,
         &rest_u128s,
     )?;
     let mut out = DcMstring::new();
@@ -263,6 +308,156 @@ fn eval_system_graph_query(
         out.push_char(DcChar::from_u128(tok.0));
     }
     Ok(out)
+}
+
+fn eval_system_graph_query(
+    rest: &[DcChar],
+    resolver: &dyn SyntaxRuleResolver,
+    explicit_pin: Option<u128>,
+    depth: usize,
+    backend: DcWasmExecutionBackend,
+) -> Result<DcMstring> {
+    const DC_1939_MAX_INSTRUCTIONS: u64 = 500_000_000;
+    const DC_1939_MAX_MEMORY_PAGES: usize = 2048;
+    const DC_1939_MAX_OUTPUT_BYTES: usize = 16 * 1024 * 1024;
+
+    if depth >= MAX_PURE_WASM_NESTING_DEPTH {
+        return Ok(encode_capability_error_record(&format!(
+            "Dc 1939 exceeded maximum nesting depth ({MAX_PURE_WASM_NESTING_DEPTH})"
+        )));
+    }
+    let Some(sg) = resolver.seed_graph() else {
+        return Ok(encode_capability_error_record(
+            "Missing SeedGraphIndex snapshot for Dc 1939 query",
+        ));
+    };
+    if let Some(pin_id) = explicit_pin
+        && let Some(wm) = sg.system_block_most_recent_node_id()
+        && pin_id > wm
+    {
+        return Ok(encode_capability_error_record(
+            "Dc 1938 pin exceeds active System graph snapshot",
+        ));
+    }
+
+    let default_res;
+    let (routine_res, raw_backing_res, eff_pin): (
+        &dyn SyntaxRuleResolver,
+        &dyn SyntaxRuleResolver,
+        Option<u128>,
+    ) = if sg.is_from_asset_bundle() {
+        default_res = default_syntax_resolver();
+        let head_wm = default_res
+            .seed_graph()
+            .and_then(SeedGraphIndex::system_block_most_recent_node_id);
+        let pin = explicit_pin.or_else(|| {
+            let sg_wm = sg.system_block_most_recent_node_id()?;
+            (Some(sg_wm) < head_wm).then_some(sg_wm)
+        });
+        (default_res.as_ref(), default_res.as_ref(), pin)
+    } else if sg
+        .resolve_stagel_decomposition_tokens(
+            ctb_storage_minimal::shorthand::DcShorthand::from_global_id(
+                DC_MINIMAL_SYSTEM_GRAPH_QUERY.to_u128(),
+            ),
+        )?
+        .is_some()
+    {
+        (resolver, resolver, explicit_pin)
+    } else {
+        default_res = default_syntax_resolver();
+        (default_res.as_ref(), resolver, explicit_pin)
+    };
+
+    let mut query_input = DcMstring::new();
+    if let Some(pin_id) = eff_pin {
+        query_input.push_char(DC_RESOLVE_TO_PIN);
+        query_input.push_char(DC_GLOBAL_GRAPH_SYSTEM_BLOCK_MOST_RECENT_NODE_ID);
+        query_input.push_char(DcChar::from_u128(pin_id));
+    }
+    query_input.push_char(DC_MINIMAL_SYSTEM_GRAPH_QUERY);
+    for &ch in rest {
+        query_input.push_char(ch);
+    }
+
+    let cache_key = CachedSystemGraphQueryKey {
+        graph: fingerprint_seed_graph(raw_backing_res.seed_graph()),
+        explicit_pin: eff_pin,
+        query_sha256: Sha256::digest(query_input.as_bytes()).into(),
+    };
+    let query_cache =
+        SYSTEM_GRAPH_QUERY_CACHE.get_or_init(|| Mutex::new(HashMap::new()));
+    if backend == DcWasmExecutionBackend::Auto
+        && let Some(hit_bytes) = query_cache
+            .lock()
+            .map_err(|_| anyhow!("SYSTEM_GRAPH_QUERY_CACHE mutex poisoned"))?
+            .get(&cache_key)
+            .cloned()
+    {
+        return Ok(DcMstring::from_slice(&hit_bytes)?);
+    }
+
+    let dc1939_limits = DcWasmResourceLimits::default()
+        .with_max_instructions_per_step(DC_1939_MAX_INSTRUCTIONS)
+        .with_max_memory_pages(DC_1939_MAX_MEMORY_PAGES)
+        .with_max_step_output_bytes(DC_1939_MAX_OUTPUT_BYTES)
+        .with_max_session_output_bytes(DC_1939_MAX_OUTPUT_BYTES)
+        .with_max_capability_payload_bytes(DC_1939_MAX_OUTPUT_BYTES);
+
+    let out_doc = if let Some(mut dc1939_session) =
+        super::wasm::instantiate_graph_stager_dcs_routine_session_with_limits_and_backend(
+            DC_MINIMAL_SYSTEM_GRAPH_QUERY,
+            &query_input,
+            routine_res,
+            dc1939_limits,
+            backend,
+        )?
+    {
+        let (doc, _) = run_wasm_session_pure_with_graph_capabilities_inner(
+            &mut dc1939_session,
+            raw_backing_res,
+            None,
+            depth.saturating_add(1),
+        )?;
+        doc
+    } else if let Some(backing_sg) = raw_backing_res.seed_graph() {
+        let resp_dctf = eval_seed_graph_capability_dctf(
+            backing_sg,
+            query_input.payload_bytes(),
+        );
+        let mut out = DcMstring::new();
+        let mut pos = 0usize;
+        while pos < resp_dctf.len() {
+            let tail = resp_dctf
+                .get(pos..)
+                .context("DcTF response slice out of bounds")?;
+            let (cp, used) = ctb_formats_dcdata::dctf::decode_dctf_buf(tail)
+                .with_context(|| {
+                    format!("Invalid DcTF in Dc 1939 bridge response at {pos}")
+                })?;
+            out.push_char(DcChar::from_u128(cp));
+            pos = pos.checked_add(used).context("DcTF offset overflow")?;
+        }
+        out
+    } else {
+        return Ok(encode_capability_error_record(
+            "Missing Dc 1939 graph routine and backing SeedGraphIndex",
+        ));
+    };
+
+    if backend == DcWasmExecutionBackend::Auto
+        && query_input.as_bytes().len() <= MAX_PURE_WASM_RESULT_INPUT_BYTES
+        && out_doc.as_bytes().len() <= MAX_PURE_WASM_RESULT_OUTPUT_BYTES
+    {
+        let mut guard = query_cache
+            .lock()
+            .map_err(|_| anyhow!("SYSTEM_GRAPH_QUERY_CACHE mutex poisoned"))?;
+        if guard.len() >= MAX_PURE_WASM_CAP_CACHE_ENTRIES {
+            guard.clear();
+        }
+        guard.insert(cache_key, Arc::new(out_doc.as_bytes().to_vec()));
+    }
+    Ok(out_doc)
 }
 
 fn compile_cached_wasm_doc(
@@ -643,6 +838,27 @@ fn eval_pure_graph_capability_tokens_with_backend(
                 return Ok(encode_capability_error_record(&err.to_string()));
             }
         };
+        if let Some((&inner_head, inner_rest)) = inner_req.split_first() {
+            let inner_u = inner_head.to_u128();
+            if inner_u == DIRECT_RAW_SYSTEM_GRAPH_QUERY_DC_ID {
+                return eval_direct_raw_system_graph_query(
+                    inner_rest,
+                    resolver,
+                    Some(pin_id),
+                );
+            }
+            if resolver.token_fills_role(inner_u, DcRole::MinimalSystemGraphQuery)
+                || inner_u == DC_MINIMAL_SYSTEM_GRAPH_QUERY.to_u128()
+            {
+                return eval_system_graph_query(
+                    inner_rest,
+                    resolver,
+                    Some(pin_id),
+                    depth,
+                    backend,
+                );
+            }
+        }
         let pinned_res = match crate::navigator::resolve_pinned_syntax_resolver(
             resolver, pin_id,
         ) {
@@ -659,11 +875,13 @@ fn eval_pure_graph_capability_tokens_with_backend(
             backend,
         );
     }
+    if head_u == DIRECT_RAW_SYSTEM_GRAPH_QUERY_DC_ID {
+        return eval_direct_raw_system_graph_query(rest, resolver, None);
+    }
     if resolver.token_fills_role(head_u, DcRole::MinimalSystemGraphQuery)
-        || head_u
-            == ctb_formats_dcdata::dc::DC_MINIMAL_SYSTEM_GRAPH_QUERY.to_u128()
+        || head_u == DC_MINIMAL_SYSTEM_GRAPH_QUERY.to_u128()
     {
-        return eval_system_graph_query(rest, resolver);
+        return eval_system_graph_query(rest, resolver, None, depth, backend);
     }
     if resolver.token_fills_role(head_u, DcRole::ExecutePureWasmProgram)
         || head_u
