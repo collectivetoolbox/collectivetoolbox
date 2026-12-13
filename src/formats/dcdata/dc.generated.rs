@@ -444,6 +444,42 @@ pub const DC_EXECUTE_PURE_WASM_PROGRAM: DcChar = DcChar::from_short(1940);
 pub const DC_SECTION_TIMESTAMP_NODE_CREATION_TIME: DcChar = DcChar::from_short(1941);
 /// Property attaching a routine test block (Dc 2206..Dc 2207) of inline input/output contract cases to a routine entity. (Dc 1942).
 pub const DC_ROUTINE_TEST_SUITE: DcChar = DcChar::from_short(1942);
+/// Begins a record containing the minimal initial inputs and ordered host interruption responses needed to deterministically replay a Dc document execution session. (Dc 1943).
+pub const DC_BEGIN_DOCUMENT_REPLAY_SESSION: DcChar = DcChar::from_short(1943);
+/// Terminates a Dc document operation session replay description. (Dc 1944).
+pub const DC_END_DOCUMENT_REPLAY_SESSION: DcChar = DcChar::from_short(1944);
+/// Replay protocol schema version enabling future execution kernels to translate historical replay descriptions forward. (Dc 1945).
+pub const DC_EXECUTION_REPLAY_SCHEMA_VERSION: DcChar = DcChar::from_short(1945);
+/// Graph pin active for the outermost Dc 1936 execution kernel layer when the session ran (or Dc 316 when unpinned). (Dc 1946).
+pub const DC_EXECUTION_KERNEL_PIN: DcChar = DcChar::from_short(1946);
+/// Canonical binary resource-limits configuration snapshot active at session start so quota and memory interruption boundaries match on replay. (Dc 1947).
+pub const DC_EFFECTIVE_RESOURCE_LIMITS_CONFIG: DcChar = DcChar::from_short(1947);
+/// Initial Dc mixed-mode input payload supplied to the execution session at entry. (Dc 1948).
+pub const DC_EXECUTION_SESSION_INITIAL_INPUT: DcChar = DcChar::from_short(1948);
+/// Ordered host response supplied when document execution interrupted back to the host. (Dc 1949).
+pub const DC_RECORDED_HOST_INTERRUPTION_RESPONSE: DcChar = DcChar::from_short(1949);
+/// Response payload written by the host to the guest mailbox to resume an interrupted capability request. (Dc 1950).
+pub const DC_HOST_CAPABILITY_RESPONSE: DcChar = DcChar::from_short(1950);
+/// Additional logical compute-quota units granted by the host to resume execution after a compute-quota exhaustion interruption. (Dc 1951).
+pub const DC_HOST_COMPUTE_QUOTA_GRANT: DcChar = DcChar::from_short(1951);
+/// Host decision terminating execution at a guest capability or resource interruption rather than resuming the guest. (Dc 1952).
+pub const DC_HOST_INTERRUPTION_TERMINATION: DcChar = DcChar::from_short(1952);
+/// Asynchronous or external host step-budget interruption delivered after a completed logical step count, encoded as a Dc 514..Dc 515 pair of (completed_logical_steps, decision). (Dc 1953).
+pub const DC_EXTERNAL_HOST_STEP_INTERRUPTION: DcChar = DcChar::from_short(1953);
+/// Host or supervisor decision authorizing an interrupted operation to proceed. (Dc 1954).
+pub const DC_CAPABILITY_DECISION_ALLOW: DcChar = DcChar::from_short(1954);
+/// Host or supervisor decision visibly denying an interrupted operation. (Dc 1955).
+pub const DC_CAPABILITY_DECISION_DENY: DcChar = DcChar::from_short(1955);
+/// Host or supervisor decision breaking out of bounded evaluation early to resume at the next Document Character. (Dc 1956).
+pub const DC_CAPABILITY_DECISION_BREAK_OUT_RESUME_NEXT: DcChar = DcChar::from_short(1956);
+/// Typed capability request verb for Dc 2616 requesting a host filesystem operation specified by an operation atom and typed argument value. (Dc 1957).
+pub const DC_HOST_FILESYSTEM_OPERATION: DcChar = DcChar::from_short(1957);
+/// Typed capability request verb for Dc 2616 requesting a host network operation specified by an operation atom and typed endpoint or request value. (Dc 1958).
+pub const DC_HOST_NETWORK_OPERATION: DcChar = DcChar::from_short(1958);
+/// Typed capability request verb for Dc 2616 requesting a host clock or timer operation specified by an operation atom and optional parameter value. (Dc 1959).
+pub const DC_HOST_CLOCK_TIMER_OPERATION: DcChar = DcChar::from_short(1959);
+/// Typed capability request verb for Dc 2616 requesting an explicit additional compute-quota grant or Dc 316 for the host default grant. (Dc 1960).
+pub const DC_REQUEST_ADDITIONAL_COMPUTE_QUOTA: DcChar = DcChar::from_short(1960);
 /// Begins a tokenized module containing an optional namespace declaration, zero or more use imports, and zero or more top-level items. (Dc 2192).
 pub const DC_BEGIN_MODULE: DcChar = DcChar::from_short(2192);
 /// Terminates a module begun by Dc 2192. (Dc 2193).

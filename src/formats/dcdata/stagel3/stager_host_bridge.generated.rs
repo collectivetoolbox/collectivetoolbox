@@ -6568,6 +6568,24 @@ mod transpiled {
         pub static sl_c_dcExecutePureWasmProgram: std::sync::LazyLock<sl3_rt::SlStruct1> = std::sync::LazyLock::new(|| sl3_rt::SlStruct1(1116052u64, 0u64));
         pub static sl_c_dcSectionTimestampNodeCreationTime: std::sync::LazyLock<sl3_rt::SlStruct1> = std::sync::LazyLock::new(|| sl3_rt::SlStruct1(1116053u64, 0u64));
         pub static sl_c_dcRoutineTestSuite: std::sync::LazyLock<sl3_rt::SlStruct1> = std::sync::LazyLock::new(|| sl3_rt::SlStruct1(1116054u64, 0u64));
+        pub static sl_c_dcBeginDocumentReplaySession: std::sync::LazyLock<sl3_rt::SlStruct1> = std::sync::LazyLock::new(|| sl3_rt::SlStruct1(1116055u64, 0u64));
+        pub static sl_c_dcEndDocumentReplaySession: std::sync::LazyLock<sl3_rt::SlStruct1> = std::sync::LazyLock::new(|| sl3_rt::SlStruct1(1116056u64, 0u64));
+        pub static sl_c_dcExecutionReplaySchemaVersion: std::sync::LazyLock<sl3_rt::SlStruct1> = std::sync::LazyLock::new(|| sl3_rt::SlStruct1(1116057u64, 0u64));
+        pub static sl_c_dcExecutionKernelPin: std::sync::LazyLock<sl3_rt::SlStruct1> = std::sync::LazyLock::new(|| sl3_rt::SlStruct1(1116058u64, 0u64));
+        pub static sl_c_dcEffectiveResourceLimitsConfig: std::sync::LazyLock<sl3_rt::SlStruct1> = std::sync::LazyLock::new(|| sl3_rt::SlStruct1(1116059u64, 0u64));
+        pub static sl_c_dcExecutionSessionInitialInput: std::sync::LazyLock<sl3_rt::SlStruct1> = std::sync::LazyLock::new(|| sl3_rt::SlStruct1(1116060u64, 0u64));
+        pub static sl_c_dcRecordedHostInterruptionResponse: std::sync::LazyLock<sl3_rt::SlStruct1> = std::sync::LazyLock::new(|| sl3_rt::SlStruct1(1116061u64, 0u64));
+        pub static sl_c_dcHostCapabilityResponse: std::sync::LazyLock<sl3_rt::SlStruct1> = std::sync::LazyLock::new(|| sl3_rt::SlStruct1(1116062u64, 0u64));
+        pub static sl_c_dcHostComputeQuotaGrant: std::sync::LazyLock<sl3_rt::SlStruct1> = std::sync::LazyLock::new(|| sl3_rt::SlStruct1(1116063u64, 0u64));
+        pub static sl_c_dcHostInterruptionTermination: std::sync::LazyLock<sl3_rt::SlStruct1> = std::sync::LazyLock::new(|| sl3_rt::SlStruct1(1116064u64, 0u64));
+        pub static sl_c_dcExternalHostStepInterruption: std::sync::LazyLock<sl3_rt::SlStruct1> = std::sync::LazyLock::new(|| sl3_rt::SlStruct1(1116065u64, 0u64));
+        pub static sl_c_dcCapabilityDecisionAllow: std::sync::LazyLock<sl3_rt::SlStruct1> = std::sync::LazyLock::new(|| sl3_rt::SlStruct1(1116066u64, 0u64));
+        pub static sl_c_dcCapabilityDecisionDeny: std::sync::LazyLock<sl3_rt::SlStruct1> = std::sync::LazyLock::new(|| sl3_rt::SlStruct1(1116067u64, 0u64));
+        pub static sl_c_dcCapabilityDecisionBreakOutResumeNext: std::sync::LazyLock<sl3_rt::SlStruct1> = std::sync::LazyLock::new(|| sl3_rt::SlStruct1(1116068u64, 0u64));
+        pub static sl_c_dcHostFilesystemOperation: std::sync::LazyLock<sl3_rt::SlStruct1> = std::sync::LazyLock::new(|| sl3_rt::SlStruct1(1116069u64, 0u64));
+        pub static sl_c_dcHostNetworkOperation: std::sync::LazyLock<sl3_rt::SlStruct1> = std::sync::LazyLock::new(|| sl3_rt::SlStruct1(1116070u64, 0u64));
+        pub static sl_c_dcHostClockTimerOperation: std::sync::LazyLock<sl3_rt::SlStruct1> = std::sync::LazyLock::new(|| sl3_rt::SlStruct1(1116071u64, 0u64));
+        pub static sl_c_dcRequestAdditionalComputeQuota: std::sync::LazyLock<sl3_rt::SlStruct1> = std::sync::LazyLock::new(|| sl3_rt::SlStruct1(1116072u64, 0u64));
         pub static sl_c_dcBeginModule: std::sync::LazyLock<sl3_rt::SlStruct1> = std::sync::LazyLock::new(|| sl3_rt::SlStruct1(1116304u64, 0u64));
         pub static sl_c_dcEndModule: std::sync::LazyLock<sl3_rt::SlStruct1> = std::sync::LazyLock::new(|| sl3_rt::SlStruct1(1116305u64, 0u64));
         pub static sl_c_dcNamespaceDecl: std::sync::LazyLock<sl3_rt::SlStruct1> = std::sync::LazyLock::new(|| sl3_rt::SlStruct1(1116306u64, 0u64));
@@ -12775,7 +12793,7 @@ mod transpiled {
         pub fn sl_fn_compileSl3SourceToDctf(sl_v_source: sl3_rt::SlList<u8>) -> sl3_rt::SlList<u8> {
             let sl_v_res: (bool, sl3_rt::SlList<u8>, sl3_rt::SlList<u8>) = sl_fn_tryCompileSl3SourceToDctf(sl_v_source.clone());
             if !(sl_v_res.0) {
-                panic!("explicit fault trap at 1:453732")
+                panic!("explicit fault trap at 1:457149")
             } else {
                 sl3_rt::clone_ref(&sl_v_res.1)
             }
@@ -17214,7 +17232,7 @@ mod transpiled {
         pub fn sl_fn_compileSr3SourceToDctf(sl_v_source: sl3_rt::SlList<u8>) -> sl3_rt::SlList<u8> {
             let sl_v_res: (bool, sl3_rt::SlList<u8>, sl3_rt::SlList<u8>) = sl_fn_tryCompileSr3SourceToDctf(sl_v_source.clone());
             if !(sl_v_res.0) {
-                panic!("explicit fault trap at 1:644244")
+                panic!("explicit fault trap at 1:647661")
             } else {
                 sl3_rt::clone_ref(&sl_v_res.1)
             }

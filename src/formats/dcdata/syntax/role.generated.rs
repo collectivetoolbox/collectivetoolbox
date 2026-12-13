@@ -446,6 +446,42 @@ pub enum DcRole {
     SectionTimestampNodeCreationTime,
     /// Property attaching a routine test block (Dc 2206..Dc 2207) of inline input/output contract cases to a routine entity. (`1942`).
     RoutineTestSuite,
+    /// Begins a record containing the minimal initial inputs and ordered host interruption responses needed to deterministically replay a Dc document execution session. (`1943`).
+    BeginDocumentReplaySession,
+    /// Terminates a Dc document operation session replay description. (`1944`).
+    EndDocumentReplaySession,
+    /// Replay protocol schema version enabling future execution kernels to translate historical replay descriptions forward. (`1945`).
+    ExecutionReplaySchemaVersion,
+    /// Graph pin active for the outermost Dc 1936 execution kernel layer when the session ran (or Dc 316 when unpinned). (`1946`).
+    ExecutionKernelPin,
+    /// Canonical binary resource-limits configuration snapshot active at session start so quota and memory interruption boundaries match on replay. (`1947`).
+    EffectiveResourceLimitsConfig,
+    /// Initial Dc mixed-mode input payload supplied to the execution session at entry. (`1948`).
+    ExecutionSessionInitialInput,
+    /// Ordered host response supplied when document execution interrupted back to the host. (`1949`).
+    RecordedHostInterruptionResponse,
+    /// Response payload written by the host to the guest mailbox to resume an interrupted capability request. (`1950`).
+    HostCapabilityResponse,
+    /// Additional logical compute-quota units granted by the host to resume execution after a compute-quota exhaustion interruption. (`1951`).
+    HostComputeQuotaGrant,
+    /// Host decision terminating execution at a guest capability or resource interruption rather than resuming the guest. (`1952`).
+    HostInterruptionTermination,
+    /// Asynchronous or external host step-budget interruption delivered after a completed logical step count, encoded as a Dc 514..Dc 515 pair of (completed_logical_steps, decision). (`1953`).
+    ExternalHostStepInterruption,
+    /// Host or supervisor decision authorizing an interrupted operation to proceed. (`1954`).
+    CapabilityDecisionAllow,
+    /// Host or supervisor decision visibly denying an interrupted operation. (`1955`).
+    CapabilityDecisionDeny,
+    /// Host or supervisor decision breaking out of bounded evaluation early to resume at the next Document Character. (`1956`).
+    CapabilityDecisionBreakOutResumeNext,
+    /// Typed capability request verb for Dc 2616 requesting a host filesystem operation specified by an operation atom and typed argument value. (`1957`).
+    HostFilesystemOperation,
+    /// Typed capability request verb for Dc 2616 requesting a host network operation specified by an operation atom and typed endpoint or request value. (`1958`).
+    HostNetworkOperation,
+    /// Typed capability request verb for Dc 2616 requesting a host clock or timer operation specified by an operation atom and optional parameter value. (`1959`).
+    HostClockTimerOperation,
+    /// Typed capability request verb for Dc 2616 requesting an explicit additional compute-quota grant or Dc 316 for the host default grant. (`1960`).
+    RequestAdditionalComputeQuota,
     /// Begins a tokenized module containing an optional namespace declaration, zero or more use imports, and zero or more top-level items. (`2192`).
     BeginModule,
     /// Terminates a module begun by Dc 2192. (`2193`).
@@ -972,6 +1008,24 @@ match self {
             Self::ExecutePureWasmProgram => Some(1940),
             Self::SectionTimestampNodeCreationTime => Some(1941),
             Self::RoutineTestSuite => Some(1942),
+            Self::BeginDocumentReplaySession => Some(1943),
+            Self::EndDocumentReplaySession => Some(1944),
+            Self::ExecutionReplaySchemaVersion => Some(1945),
+            Self::ExecutionKernelPin => Some(1946),
+            Self::EffectiveResourceLimitsConfig => Some(1947),
+            Self::ExecutionSessionInitialInput => Some(1948),
+            Self::RecordedHostInterruptionResponse => Some(1949),
+            Self::HostCapabilityResponse => Some(1950),
+            Self::HostComputeQuotaGrant => Some(1951),
+            Self::HostInterruptionTermination => Some(1952),
+            Self::ExternalHostStepInterruption => Some(1953),
+            Self::CapabilityDecisionAllow => Some(1954),
+            Self::CapabilityDecisionDeny => Some(1955),
+            Self::CapabilityDecisionBreakOutResumeNext => Some(1956),
+            Self::HostFilesystemOperation => Some(1957),
+            Self::HostNetworkOperation => Some(1958),
+            Self::HostClockTimerOperation => Some(1959),
+            Self::RequestAdditionalComputeQuota => Some(1960),
             Self::BeginModule => Some(2192),
             Self::EndModule => Some(2193),
             Self::NamespaceDecl => Some(2194),
@@ -1345,6 +1399,24 @@ match self {
             Self::ExecutePureWasmProgram => short == Some(1940),
             Self::SectionTimestampNodeCreationTime => short == Some(1941),
             Self::RoutineTestSuite => short == Some(1942),
+            Self::BeginDocumentReplaySession => short == Some(1943),
+            Self::EndDocumentReplaySession => short == Some(1944),
+            Self::ExecutionReplaySchemaVersion => short == Some(1945),
+            Self::ExecutionKernelPin => short == Some(1946),
+            Self::EffectiveResourceLimitsConfig => short == Some(1947),
+            Self::ExecutionSessionInitialInput => short == Some(1948),
+            Self::RecordedHostInterruptionResponse => short == Some(1949),
+            Self::HostCapabilityResponse => short == Some(1950),
+            Self::HostComputeQuotaGrant => short == Some(1951),
+            Self::HostInterruptionTermination => short == Some(1952),
+            Self::ExternalHostStepInterruption => short == Some(1953),
+            Self::CapabilityDecisionAllow => short == Some(1954),
+            Self::CapabilityDecisionDeny => short == Some(1955),
+            Self::CapabilityDecisionBreakOutResumeNext => short == Some(1956),
+            Self::HostFilesystemOperation => short == Some(1957),
+            Self::HostNetworkOperation => short == Some(1958),
+            Self::HostClockTimerOperation => short == Some(1959),
+            Self::RequestAdditionalComputeQuota => short == Some(1960),
             Self::BeginModule => short == Some(2192),
             Self::EndModule => short == Some(2193),
             Self::NamespaceDecl => short == Some(2194),
@@ -1503,14 +1575,14 @@ Self::TypeToken => {
 || matches!(short, Some(264 | 275 | 278 | 280 | 300 | 306 | 513 | 516 | 535 | 640 | 643 | 2672..=2679))
 }
 Self::EvaluableExpressionStarter => {
-matches!(short, Some(256 | 265 | 266 | 268 | 276 | 279 | 307 | 397 | 511 | 540 | 561 | 1938..=1940 | 2215 | 2512..=2572 | 2608..=2616))
+matches!(short, Some(256 | 265 | 266 | 268 | 276 | 279 | 307 | 397 | 511 | 540 | 561 | 1938..=1940 | 1957..=1960 | 2215 | 2512..=2572 | 2608..=2616))
 }
 Self::DeterministicWasmToken => {
 matches!(short, Some(647..=652 | 658..=668 | 673..=675 | 679..=685 | 687 | 688 | 691..=702 | 705..=713 | 716..=737 | 750..=785 | 814 | 819 | 820 | 839..=843 | 855..=861 | 1167..=1176 | 1415..=1433 | 1436..=1445 | 1450..=1479 | 1492..=1508 | 1511..=1517 | 1522..=1530 | 1533..=1536 | 1538..=1562 | 1564..=1568 | 1570..=1576 | 1578 | 1579 | 1582..=1589 | 1592 | 1596..=1601 | 1603..=1608 | 1610 | 1611 | 1614..=1621 | 1624 | 1628..=1638 | 1927 | 1928)) || matches!(token, 2228423..=2228436 | 2228575 | 2229648)
 }
 Self::AllowedWasmDocumentToken => {
 Self::DeterministicWasmToken.matches_canonical(token)
-|| matches!(short, Some(6 | 7 | 10 | 11 | 127..=190 | 195 | 203 | 204 | 246..=251 | 255 | 260..=264 | 270 | 271 | 275 | 280 | 310..=316 | 511 | 512 | 514 | 515 | 559 | 560 | 565 | 641 | 1936..=1940 | 2239 | 2616))
+|| matches!(short, Some(6 | 7 | 10 | 11 | 127..=190 | 195 | 203 | 204 | 246..=251 | 255 | 260..=264 | 270 | 271 | 275 | 280 | 310..=316 | 511 | 512 | 514 | 515 | 559 | 560 | 565 | 641 | 1936..=1940 | 1957..=1960 | 2239 | 2616))
 }
 }
 }
