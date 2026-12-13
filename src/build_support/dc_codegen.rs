@@ -613,6 +613,39 @@ pub fn generate_stagel_dc_file_with_pending_csv(
     write_stagel_dc_file_inner(base_dir, true)
 }
 
+/// Formats a sorted set of `u128` global IDs into a compact Rust pattern.
+fn format_u128_id_pattern(ids: &BTreeSet<u128>) -> String {
+    let mut ranges: Vec<(u128, u128)> = Vec::new();
+    for &id in ids {
+        if let Some(last) = ranges.last_mut() {
+            if id == last.1.saturating_add(1) {
+                last.1 = id;
+                continue;
+            }
+        }
+        ranges.push((id, id));
+    }
+
+    let parts: Vec<String> = ranges
+        .into_iter()
+        .map(|(start, end)| {
+            if start == end {
+                format!("{start}")
+            } else if end == start.saturating_add(1) {
+                format!("{start} | {end}")
+            } else {
+                format!("{start}..={end}")
+            }
+        })
+        .collect();
+
+    if parts.is_empty() {
+        "u128::MAX".to_string()
+    } else {
+        parts.join(" | ")
+    }
+}
+
 /// Formats a sorted set of `u32` short IDs into a compact Rust pattern (e.g. `127..=190 | 195`).
 fn format_short_id_pattern(ids: &BTreeSet<u32>) -> String {
     let mut ranges: Vec<(u32, u32)> = Vec::new();
@@ -743,7 +776,7 @@ pub fn generate_role_code_from_index(
     // in the System graph. Any untagged or newly added WASM Dc/format is denied by default.
     let sh_boolean_true = index.require_ident("BooleanTrue")?;
     let mut deterministic_wasm_shorts: BTreeSet<u32> = BTreeSet::new();
-    let mut deterministic_wasm_formats: BTreeSet<u32> = BTreeSet::new();
+    let mut deterministic_wasm_format_tokens: BTreeSet<u128> = BTreeSet::new();
     if let Some(sh_is_det) = index.shorthand_by_ident("IsDeterministic") {
         for short_id in index.all_short_dc_ids()? {
             let subj = DcShorthand::Short(short_id);
@@ -767,7 +800,7 @@ pub fn generate_role_code_from_index(
                 .direct_objects(sh_is_det, subj)
                 .contains(&sh_boolean_true)
             {
-                deterministic_wasm_formats.insert(fmt_short);
+                deterministic_wasm_format_tokens.insert(subj.to_global_id()?);
             }
         }
     }
@@ -837,12 +870,12 @@ pub fn generate_role_code_from_index(
             format_short_id_pattern(&deterministic_wasm_shorts)
         )
     };
-    let det_wasm_formats_expr = if deterministic_wasm_formats.is_empty() {
+    let det_wasm_formats_expr = if deterministic_wasm_format_tokens.is_empty() {
         "false".to_string()
     } else {
         format!(
-            "matches!(format_short, Some({}))",
-            format_short_id_pattern(&deterministic_wasm_formats)
+            "matches!(token, {})",
+            format_u128_id_pattern(&deterministic_wasm_format_tokens)
         )
     };
     let wasm_doc_structural_pat =
@@ -930,10 +963,6 @@ self.defining_short().map(DcChar::from_short)\n\
 #[must_use]\n\
 pub fn matches_canonical(self, token: u128) -> bool {\n\
 let short = DcChar::from_u128(token).to_short_dc();\n\
-let format_short = (FORMAT_REGION_START..=FORMAT_REGION_END)\n\
-    .contains(&token)\n\
-    .then(|| u32::try_from(token.saturating_sub(FORMAT_REGION_START)).ok())\n\
-    .flatten();\n\
 match self {\n"
     );
     for rec in &records {
@@ -1151,6 +1180,10 @@ mod tests {
             code.contains(
                 "pub fn base64_digit_value(token: u128) -> Option<u8>"
             )
+        );
+        assert!(
+            !code.contains("format_short"),
+            "role.generated.rs must match global u128 Format Dc IDs directly without bare short format IDs"
         );
     }
 

@@ -748,7 +748,7 @@ pub enum DcRole {
     TypeCursor,
     /// References a declared StageR brand, module-opaque type, or enum type by identifier or resolved graph Dc. (`2679`).
     TypeNominal,
-    /// Asserts whether the subject character, instruction, format, or operation is deterministic across all supported execution platforms. (`2736`).
+    /// Asserts whether the subject character, instruction, format, or operation is deterministic across all supported execution platforms. Declared selectively where explicit fail-closed allowlisting is needed (such as WebAssembly instructions and value-type formats); there is no intention to declare Dc 2736 on every Dc that has deterministic operation. (`2736`).
     IsDeterministic,
     /// Base64 encapsulation digit character (0..=63).
 Base64Digit,
@@ -1139,10 +1139,6 @@ self.defining_short().map(DcChar::from_short)
 #[must_use]
 pub fn matches_canonical(self, token: u128) -> bool {
 let short = DcChar::from_u128(token).to_short_dc();
-let format_short = (FORMAT_REGION_START..=FORMAT_REGION_END)
-.contains(&token)
-.then(|| u32::try_from(token.saturating_sub(FORMAT_REGION_START)).ok())
-.flatten();
 match self {
             Self::Range => short == Some(4),
             Self::BeginNumber => short == Some(6),
@@ -1510,7 +1506,7 @@ Self::EvaluableExpressionStarter => {
 matches!(short, Some(256 | 265 | 266 | 268 | 276 | 279 | 307 | 397 | 511 | 540 | 561 | 1938..=1940 | 2215 | 2512..=2572 | 2608..=2616))
 }
 Self::DeterministicWasmToken => {
-matches!(short, Some(647..=652 | 658..=668 | 673..=675 | 679..=685 | 687 | 688 | 691..=702 | 705..=713 | 716..=737 | 750..=785 | 814 | 819 | 820 | 839..=843 | 855..=861 | 1167..=1176 | 1415..=1433 | 1436..=1445 | 1450..=1479 | 1492..=1508 | 1511..=1517 | 1522..=1530 | 1533..=1536 | 1538..=1562 | 1564..=1568 | 1570..=1576 | 1578 | 1579 | 1582..=1589 | 1592 | 1596..=1601 | 1603..=1608 | 1610 | 1611 | 1614..=1621 | 1624 | 1628..=1638 | 1927 | 1928)) || matches!(format_short, Some(199..=212 | 351 | 1424))
+matches!(short, Some(647..=652 | 658..=668 | 673..=675 | 679..=685 | 687 | 688 | 691..=702 | 705..=713 | 716..=737 | 750..=785 | 814 | 819 | 820 | 839..=843 | 855..=861 | 1167..=1176 | 1415..=1433 | 1436..=1445 | 1450..=1479 | 1492..=1508 | 1511..=1517 | 1522..=1530 | 1533..=1536 | 1538..=1562 | 1564..=1568 | 1570..=1576 | 1578 | 1579 | 1582..=1589 | 1592 | 1596..=1601 | 1603..=1608 | 1610 | 1611 | 1614..=1621 | 1624 | 1628..=1638 | 1927 | 1928)) || matches!(token, 2228423..=2228436 | 2228575 | 2229648)
 }
 Self::AllowedWasmDocumentToken => {
 Self::DeterministicWasmToken.matches_canonical(token)

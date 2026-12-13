@@ -746,7 +746,7 @@ pub const DC_TYPE_VIEW: DcChar = DcChar::from_short(2677);
 pub const DC_TYPE_CURSOR: DcChar = DcChar::from_short(2678);
 /// References a declared StageR brand, module-opaque type, or enum type by identifier or resolved graph Dc. (Dc 2679).
 pub const DC_TYPE_NOMINAL: DcChar = DcChar::from_short(2679);
-/// Asserts whether the subject character, instruction, format, or operation is deterministic across all supported execution platforms. (Dc 2736).
+/// Asserts whether the subject character, instruction, format, or operation is deterministic across all supported execution platforms. Declared selectively where explicit fail-closed allowlisting is needed (such as WebAssembly instructions and value-type formats); there is no intention to declare Dc 2736 on every Dc that has deterministic operation. (Dc 2736).
 pub const DC_IS_DETERMINISTIC: DcChar = DcChar::from_short(2736);
 
 /// Converts a short Document Character (Dc) ID to its long (Global Graph) ID.

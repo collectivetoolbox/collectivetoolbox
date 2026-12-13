@@ -1924,6 +1924,9 @@ pub dcVal/dcTypeNominal structNew dcVal: u64:1116791 u64:0 }.
 
 : Asserts whether the subject character, instruction, format, or
 : operation is deterministic across all supported execution platforms.
-: (Dc 2736).
+: Declared selectively where explicit fail-closed allowlisting is
+: needed (such as WebAssembly instructions and value-type formats);
+: there is no intention to declare Dc 2736 on every Dc that has
+: deterministic operation. (Dc 2736).
 : @dc l8590034875
 pub dcVal/dcIsDeterministic structNew dcVal: u64:1116848 u64:0 }.

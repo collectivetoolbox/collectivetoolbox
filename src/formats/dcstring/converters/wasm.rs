@@ -12323,7 +12323,10 @@ mod tests {
         // Verify wildcard prefix resolution (`275` `*`) for polymorphic sequence/nested-list ops.
         let len_l_u8 = resolver.resolve_wasm_definition_tokens_in_context(
             DcChar::from_short(2543).to_u128(),
-            &[DcShorthand::Short(2576), DcShorthand::Format(203)],
+            &[
+                DcShorthand::Short(2576),
+                DcShorthand::parse(FormatId::U8.shorthand())?,
+            ],
         );
         assert!(
             len_l_u8.is_some(),
@@ -12335,7 +12338,7 @@ mod tests {
                 &[
                     DcShorthand::Short(2576),
                     DcShorthand::Short(2576),
-                    DcShorthand::Format(208),
+                    DcShorthand::parse(FormatId::I32.shorthand())?,
                 ],
             );
         assert!(
@@ -12360,12 +12363,12 @@ mod tests {
                 DcShorthand::Short(280),
                 DcShorthand::Short(262),
                 DcShorthand::Short(stagel_ty_short),
-                DcShorthand::Format(208),
+                DcShorthand::parse(FormatId::I32.shorthand())?,
                 DcShorthand::Short(263),
                 DcShorthand::Short(263),
                 DcShorthand::Short(712),
                 DcShorthand::Short(6),
-                DcShorthand::Format(199),
+                DcShorthand::parse(FormatId::Integer.shorthand())?,
                 DcShorthand::Short(127),
                 DcShorthand::Short(7),
                 DcShorthand::Short(261),
@@ -12789,7 +12792,9 @@ mod tests {
                 DC_REQUEST_HOST_CAPABILITY_OP.to_u128(),
                 &[
                     ctb_storage_minimal::shorthand::DcShorthand::Short(2576),
-                    ctb_storage_minimal::shorthand::DcShorthand::Format(203),
+                    ctb_storage_minimal::shorthand::DcShorthand::parse(
+                        FormatId::U8.shorthand(),
+                    )?,
                 ],
             )
             .context(
