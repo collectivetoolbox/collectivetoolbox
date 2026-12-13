@@ -4505,45 +4505,6 @@ impl SeedGraphIndex {
         )
     }
 
-    pub(crate) fn tokens_are_equiv(&self, a: u128, b: u128) -> bool {
-        if a == b {
-            return true;
-        }
-        let eq_verb = sh(crate::dc::DC_IS_EQUAL_TO);
-        let target = DcShorthand::from_global_id(b);
-        let start = DcShorthand::from_global_id(a);
-        let mut visited = HashSet::new();
-        visited.insert(start);
-        let mut stack = vec![start];
-        while let Some(cur) = stack.pop() {
-            if let Some(objs) =
-                self.direct_objects_by_verb_subj.get(&(eq_verb, cur))
-            {
-                for &partner in objs {
-                    if partner == target {
-                        return true;
-                    }
-                    if visited.insert(partner) {
-                        stack.push(partner);
-                    }
-                }
-            }
-            if let Some(subjs) =
-                self.direct_subjects_by_verb_obj.get(&(eq_verb, cur))
-            {
-                for &partner in subjs {
-                    if partner == target {
-                        return true;
-                    }
-                    if visited.insert(partner) {
-                        stack.push(partner);
-                    }
-                }
-            }
-        }
-        false
-    }
-
     pub(crate) fn token_fills_canonical_or_equiv_role(
         &self,
         token: u128,

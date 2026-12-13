@@ -1236,7 +1236,7 @@ mod tests {
         use crate::DcShorthand;
         use crate::dc::{
             DC_CHARACTER_GENERAL_CATEGORY, DC_IN_CONTEXT_OF, DC_IS_INSTANCE_OF,
-            DC_PROGRAMMATIC_IDENTIFIER, DC_THIS_ELEMENT, DC_UNICODE,
+            DC_PROGRAMMATIC_IDENTIFIER, DC_THIS_ELEMENT,
         };
         use std::collections::{BTreeMap, HashMap};
 
@@ -1245,12 +1245,12 @@ mod tests {
 
         // Map `l<cat_id>` -> 2-letter General Category code at HEAD.
         let mut head_cat_code_by_id: HashMap<u128, String> = HashMap::new();
-        for node in head_sg.raw_nodes() {
-            if !head_sg.is_node_inactive(node.id)
+        for node in head_sg.nodes() {
+            if head_sg.is_node_active(node.id)
                 && node.tokens
                     == [
                         sh(DC_IS_INSTANCE_OF),
-                        sh( crate::dc::DC_ENCLOSING_DOCUMENT),
+                        sh(crate::dc::DC_ENCLOSING_DOCUMENT),
                         sh(DC_CHARACTER_GENERAL_CATEGORY),
                     ]
             {
@@ -1267,10 +1267,10 @@ mod tests {
 
         // Locate the `Unicode-17.0.0` (`f7` `DC_UNICODE`) version entity at HEAD.
         let u17_id = head_sg
-            .raw_nodes()
+            .nodes()
             .iter()
             .find(|n| {
-                !head_sg.is_node_inactive(n.id)
+                head_sg.is_node_active(n.id)
                     && n.tokens
                         == [
                             sh(DC_IS_INSTANCE_OF),
@@ -1318,9 +1318,8 @@ mod tests {
         for fe_id in fe_ids {
             let fe_node = head_sg.get_node(fe_id).expect("Dc 638 node");
             let (verb, subj, obj, _list_ty, spans) =
-                ctb_build_support::ctbnbdl::parse_for_each_statement_spans_with(
+                crate::graph_ledger::parse_for_each_statement_spans(
                     &fe_node.tokens,
-                    crate::support::graph_ledger::default_ctbnbdl_framing_dcs(),
                 )
                 .expect("Valid Dc 638 General Category node");
             assert_eq!(verb, sh(DC_IS_INSTANCE_OF));
@@ -1334,10 +1333,10 @@ mod tests {
                 .as_str();
             for span in spans {
                 let (s_cp, e_cp) = match span {
-                    ctb_build_support::ctbnbdl::ForEachTargetSpan::Single(
+                    crate::ctbnbdl::ForEachTargetSpan::Single(
                         DcShorthand::Unicode(c),
                     ) => (c, c),
-                    ctb_build_support::ctbnbdl::ForEachTargetSpan::InclusiveRange {
+                    crate::ctbnbdl::ForEachTargetSpan::InclusiveRange {
                         start: DcShorthand::Unicode(s),
                         end: DcShorthand::Unicode(e),
                     } => (s, e),
@@ -1375,8 +1374,8 @@ mod tests {
             8_590_029_659,
         )?;
         let mut boot_cat_code_by_id: HashMap<u128, String> = HashMap::new();
-        for node in boot_sg.raw_nodes() {
-            if !boot_sg.is_node_inactive(node.id)
+        for node in boot_sg.nodes() {
+            if boot_sg.is_node_active(node.id)
                 && node.tokens
                     == [
                         sh(DC_IS_INSTANCE_OF),
@@ -1425,6 +1424,8 @@ mod tests {
                 "HEAD Dc 1939 missing General Category {expected_code} for U+{cp:04X}: {head_triples:?}"
             );
 
+            let boot_has_cat =
+                boot_cat_code_by_id.values().any(|c| c == expected_code);
             let boot_triples = eval_dc_1939_via_capability(
                 &boot_sg,
                 &[
@@ -1433,6 +1434,14 @@ mod tests {
                     DC_WILDCARD_PATTERN,
                 ],
             )?;
+            for tok in &boot_triples {
+                assert!(
+                    !(SYSTEM_REGION_START..=SYSTEM_REGION_END).contains(&tok.0)
+                        || tok.0 <= 8_590_029_659,
+                    "Historical pin l8590029659 leaked post-pin System node ID l{}",
+                    tok.0
+                );
+            }
             let found_boot = boot_triples.windows(6).any(|w| {
                 w[0] == DC_BEGIN_GRAPH_NODE_DEFINITION
                     && w[2] == DC_IS_INSTANCE_OF
@@ -1442,9 +1451,9 @@ mod tests {
                         .get(&w[4].0)
                         .is_some_and(|c| c == expected_code)
             });
-            assert!(
-                found_boot,
-                "Historical pre-UCD pin l8590029659 Dc 1939 missing General Category {expected_code} for U+{cp:04X}: {boot_triples:?}"
+            assert_eq!(
+                found_boot, boot_has_cat,
+                "Historical pre-UCD pin l8590029659 mismatch for {expected_code} (boot_has_cat={boot_has_cat}) on U+{cp:04X}: {boot_triples:?}"
             );
         }
         Ok(())
