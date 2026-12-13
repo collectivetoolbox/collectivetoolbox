@@ -30,7 +30,7 @@
 ;; interned node expansion), and `impls/std/formats/dcstring/bundler.sr3`
 ;; (Stage 1 namespace/helper bundling and Stage 0 `.WASM` operator KV map).
 (module
-  (memory (export "memory") 16)
+  (memory (export "memory") 1)
 
   ;; Linear-memory mailbox header offsets (bytes 0..16)
   (const $MB_IN_PTR  0)
@@ -1632,7 +1632,7 @@
                                             (when (call $read_tok_atom $tb $i)
                                               (call $tok_push $refs $ret_i64_lo $ret_i64_hi)
                                               (set $i $ret_i32_a)))))
-                                      (else (set $i (i32.add $i 1))))))))))))))))
+                                      (else (set $i (i32.add $i 1))))))))))))))))))
         (br $lp)))
     (get $refs))
 
@@ -1855,7 +1855,7 @@
                                                         (set $stop (if (result i32) (i32.lt_u $t_end $end) (then (get $t_end)) (else (get $end))))
                                                         (when (call $tokens_raw_range_has_2577 $tb $i $stop) (return 1))
                                                         (set $i $t_end))
-                                                      (else (set $i (i32.add $i 1))))))))))))))))))))))))
+                                                      (else (set $i (i32.add $i 1))))))))))))))))))))))))))
         (br $lp)))
     (i32.const 0))
 
@@ -4914,7 +4914,7 @@
                       (i32.store8 (i32.add $reached $j) 1)
                       (call $buf_push_i32 $rc_q $j)))
                   (set $j (i32.add $j 1))
-                  (br $jlp)))
+                  (br $jlp))))
             (set $ri (i32.add $ri 1))
             (br $rlp)))
         (set $ci (i32.add $ci 1))
