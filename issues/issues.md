@@ -404,3 +404,10 @@ Moving the compiler, bundler, and `Dc 1938 "Resolve to pin"` / `Dc 641 "Global g
 
 4. **Cross-Architecture Replay CI (`i586`, `arm64`, Big-Endian `powerpc`) & Canonical Raster Pixel Replay**
    - Running `src/formats/dcstring/tests/validated_pin_replay.rs` (plus integer/SIMD boundary vectors and canonical software-raster pixel replay cases from `issues/language.md` Gate 3 item 6) across `linux-x86` (`i586`), `mac-arm64`, and big-endian `mac-ppc` (`powerpc-apple-darwin8`, e.g. under QEMU/VM) will mechanically verify endianness, 32-bit vs. 64-bit host `usize` handling, and deterministic output parity across architectures. [Operator note: doesn't seem like anything is special about pixels versus other types of output from documents in terms of pin replay - they're all just computing and outputting bytes. Not bad to do, but seems like an odd distinction to mention when replay CI across platforms is relevant regardless.]
+
+src/formats/dcdata/seed_graph.rs:2615-2648:
+
+
+
+
+query_active_relationship_triples ALSO synthesizes DC_IS_INSTANCE_OF Unicode GeneralCategory triples ((cat_id, DC_IS_INSTANCE_OF, Unicode(cp), Long(cat_id))) from host Rust ctb_formats_unicode::general_category_code(cp) when subj is Unicode(cp) and no explicit GeneralCategory triple exists! Wait — THAT's ALSO unpinned host Rust inside Dc 1939! (If ctb_formats_unicode upgrades Unicode 16 -> 17, general_category_code(cp) for unassigned -> assigned codepoints changes!)
