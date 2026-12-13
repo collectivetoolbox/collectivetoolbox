@@ -1,0 +1,823 @@
+: SPDX-License-Identifier: AGPL-3.0-or-later
+:
+: This file is part of Collective Toolbox, a database and document
+: workspace and utilities.
+: Copyright (C) 2026 Collective Toolbox Developers
+: Contact: info@collectivetoolbox.com
+:
+: This program is free software: you can redistribute it and/or modify
+: it under the terms of the GNU Affero General Public License as
+: published by the Free Software Foundation, either version 3 of the
+: License, or (at your option) any later version.
+:
+: This program is distributed in the hope that it will be useful, but
+: WITHOUT ANY WARRANTY; without even the implied warranty of
+: MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
+: General Public License for more details.
+:
+: You should have received a copy of the GNU Affero General Public
+: License along with this program.  If not, see
+: <https://www.gnu.org/licenses/>.
+
+: Stage 1 memoized `Dc 1961` (`Direct raw query of System block of
+: global graph`) client and active-node folder (`Dc 591` Supersedes,
+: `Dc 592` Retracts, and cascading `Dc 610` / `Dc 570` inactivation),
+: adapted from `impls/std/formats/dcdata/{raw_graph_client,
+: active_folding}.sr3` with zero `Dc 1939` dependency.
+ns std/bootstrap_bundler/raw_client.
+use std/dc_val: dcVal }.
+use std/dcmst: requestCapabilityBytes }.
+use std/u128:
+    u128Val u128Zero u128Lo gt as u128Gt
+}.
+use std/dctf:
+    dcNew dcFromU128Raw dcToU128Raw tokDcNumberU64 readEscapedLiteral
+    encodeDcStream decodeDcStream
+}.
+use std/dc:
+    dcBeginGraphNodeDefinition dcBeginList
+    dcCapabilityDecisionDeny
+    dcDirectRawQueryOfSystemBlockOfGlobalGraph
+    dcDistributeStatementOverEach dcEnclosingDocument
+    dcEndGraphNodeDefinition dcEndList dcEscape dcEvaluateValueAsAtom
+    dcGlobalGraphSystemBlockMostRecentNodeId dcHasA dcHasValue
+    dcInContextOf dcListElementSeparator dcOptionalAbsent dcPreferred
+    dcResolveToPin dcRetracts dcSemanticDecomposition
+    dcStartEncapsulationBinary dcSupersedes dcTypeAtomDc dcTypeString
+    dcWildcardPattern
+}.
+use std/bootstrap_bundler/framing:
+    dcAtOr isSysRegionId isSysRegionDc hashDcList errRecord
+    isErrorRecord
+}.
+
+: Raw unfolded System-block graph node `(0=nodeId, 1=verbatimTokens)`.
+pub struct rawNodeRec: u128Val l/dcVal.
+
+: Cached raw capability request/response `(0=reqHash, 1=req, 2=resp)`.
+pub struct rawEntry: u64 l/dcVal l/dcVal.
+
+: Memoized active-node status `(0=nodeId, 1=state: 1=act, 2=inact,
+: 3=inProgress)`.
+pub struct activeMemoEntry: u128Val u8.
+
+: Active 3-atom statement `(0=stmtId, 1=verb, 2=subj, 3=obj)`.
+pub struct tripleRec: u128Val dcVal dcVal dcVal.
+
+: Active reified property `(0=hasAId, 1=val)`.
+pub struct propEntry: u128Val dcVal.
+
+: Memoized raw graph client `(0=buckets, 1=activeBuckets,
+: 2=hasWatermark, 3=watermark, 4=hasPinOverride, 5=pinOverride)`.
+pub struct rawClient:
+    l/l/rawEntry l/l/activeMemoEntry b u128Val b u128Val.
+
+: Allocates 64 empty `activeMemoEntry` buckets.
+pub v/l/l/activeMemoEntry/emptyActiveBuckets
+    const l/activeMemoEntry/eb l/activeMemoEntry: }.
+    let buf/l/activeMemoEntry/bs bufNew l/activeMemoEntry: u64:64.
+    let u64/i u64:0.
+    while lt /i u64:64
+        bufPush /bs /eb.
+        set /i add /i u64:1.
+    bufFreeze /bs.
+
+: Constructs an empty 64-bucket memoized `rawClient`.
+pub v/rawClient/emptyRawClient
+    const l/rawEntry/eb l/rawEntry: }.
+    let buf/l/rawEntry/bs bufNew l/rawEntry: u64:64.
+    let u64/i u64:0.
+    while lt /i u64:64
+        bufPush /bs /eb.
+        set /i add /i u64:1.
+    structNew rawClient:
+        bufFreeze /bs
+        emptyActiveBuckets
+        false /u128Zero
+        false /u128Zero
+    }.
+
+: Looks up `nodeId` in `cli`'s active-status memo (`0` = miss).
+v/u8/lookupActiveMemo rawClient/cli u128Val/nodeId
+    const u64/bIdx bitAnd u128Lo /nodeId } u64:63.
+    foreach activeMemoEntry/e: get field /cli u32:1 } /bIdx
+        if eq field /e u32:0 } /nodeId } return field /e u32:1.
+    u8:0.
+
+: Updates `nodeId` -> `state` in `cli`'s active-status memo.
+v/rawClient/putActiveMemo rawClient/cli u128Val/nodeId u8/state
+    const l/l/activeMemoEntry/buckets field /cli u32:1.
+    const u64/bIdx bitAnd u128Lo /nodeId } u64:63.
+    const l/activeMemoEntry/oldB get /buckets /bIdx.
+    let buf/activeMemoEntry/nb
+        bufNew activeMemoEntry: add len /oldB } u64:1.
+    let b/replaced false.
+    foreach activeMemoEntry/e: /oldB
+        if eq field /e u32:0 } /nodeId
+            bufPush /nb structNew activeMemoEntry: /nodeId /state }.
+            set /replaced true.
+        else
+            bufPush /nb /e.
+    if not /replaced
+        bufPush /nb structNew activeMemoEntry: /nodeId /state }.
+    let buf/l/activeMemoEntry/out bufNew l/activeMemoEntry: u64:64.
+    bufExtend /out /buckets.
+    bufSet /out /bIdx bufFreeze /nb.
+    with /cli u32:1 bufFreeze /out.
+
+: Appends raw `[atom_dc]` `ch` onto `prefix`, escaping `203`, `255`,
+: `616` (and `311` / `312` when `quoteListDelims` is true) with
+: `Dc 255`.
+pub v/l/dcVal/pushRawAtom l/dcVal/prefix dcVal/ch b/quoteListDelims
+    let buf/dcVal/out bufNew dcVal: add len /prefix } u64:3.
+    bufExtend /out /prefix.
+    if
+        or
+            eq /ch /dcEscape
+            or
+                eq /ch /dcStartEncapsulationBinary
+                or
+                    eq /ch /dcEvaluateValueAsAtom
+                    and /quoteListDelims
+                        or
+                            eq /ch /dcEndList
+                            eq /ch /dcListElementSeparator
+        bufPush /out /dcEscape.
+    bufPush /out /ch.
+    bufFreeze /out.
+
+: Consumes one raw `[atom_dc]` at `pos` -> `(ok, ch, escaped,
+: nextPos)`.
+pub v/tup: b dcVal b u64 }/consumeRawAtom l/dcVal/tokens u64/pos
+    const dcVal/z dcNew u64:0 u64:0.
+    const u64/n len /tokens.
+    if ge /pos /n } return tupNew: false /z false /pos }.
+    const dcVal/first dcAtOr /tokens /pos /z.
+    if eq /first /dcEscape
+        const u64/p1 add /pos u64:1.
+        if ge /p1 /n } return tupNew: false /z true /pos }.
+        return
+            tupNew:
+                true
+                dcAtOr /tokens /p1 /z
+                true
+                add /p1 u64:1
+            }.
+    if eq /first /dcEvaluateValueAsAtom
+        return tupNew: false /z false /pos }.
+    tupNew: true /first false add /pos u64:1 } }.
+
+: Looks up a cached raw capability response in `buckets` ->
+: `(hit, resp)`.
+v/tup: b l/dcVal }/lookupRawCache l/l/rawEntry/buckets u64/reqHash
+        l/dcVal/req
+    const u64/bIdx bitAnd /reqHash u64:63.
+    foreach rawEntry/e: get /buckets /bIdx
+        if
+            and
+                eq field /e u32:0 } /reqHash
+                eq field /e u32:1 } /req
+            return tupNew: true field /e u32:2 } }.
+    tupNew: false l/dcVal: } }.
+
+: Inserts `(reqHash, req, resp)` into `buckets`.
+v/l/l/rawEntry/insertRawCache l/l/rawEntry/buckets u64/reqHash
+        l/dcVal/req l/dcVal/resp
+    const u64/bIdx bitAnd /reqHash u64:63.
+    const l/rawEntry/oldB get /buckets /bIdx.
+    let buf/rawEntry/nb bufNew rawEntry: add len /oldB } u64:1.
+    bufExtend /nb /oldB.
+    bufPush /nb structNew rawEntry: /reqHash /req /resp }.
+    let buf/l/rawEntry/out bufNew l/rawEntry: u64:64.
+    bufExtend /out /buckets.
+    bufSet /out /bIdx bufFreeze /nb.
+    bufFreeze /out.
+
+: Prefixes `req` with `Dc 1938 Dc 641 <pinOverride>` when `cli` is
+: pinned.
+v/l/dcVal/wrapRawReqWithPin rawClient/cli l/dcVal/req
+    if not field /cli u32:4 } } return /req.
+    const l/dcVal/head
+        pushRawAtom
+            l/dcVal:
+                /dcResolveToPin
+                /dcGlobalGraphSystemBlockMostRecentNodeId
+            }
+            dcFromU128Raw field /cli u32:5
+            false.
+    concat /head /req.
+
+: Executes a raw capability request through `cli`'s 64-bucket cache ->
+: `(cli, ok, payload)`.
+pub v/tup: rawClient b l/dcVal }/rawCallCached rawClient/cli
+        l/dcVal/req
+    const l/dcVal/effReq wrapRawReqWithPin /cli /req.
+    const u64/reqHash hashDcList /effReq.
+    const tup: b l/dcVal }/hit
+        lookupRawCache field /cli u32:0 } /reqHash /effReq.
+    if field /hit u32:0
+        return tupNew: /cli true field /hit u32:1 } }.
+    const l/u8/respBytes
+        requestCapabilityBytes encodeDcStream /effReq.
+    const tup: b l/dcVal }/dec decodeDcStream /respBytes.
+    if not field /dec u32:0
+        return
+            tupNew:
+                /cli false
+                errRecord b"Malformed DcTF from raw graph query"
+            }.
+    const l/dcVal/resp field /dec u32:1.
+    if
+        and
+            eq len /resp } u64:1
+            or
+                eq get /resp u64:0 } /dcCapabilityDecisionDeny
+                eq get /resp u64:0 } /dcSemanticDecomposition
+        return
+            tupNew:
+                /cli false
+                errRecord b"Host raw graph capability denied"
+            }.
+    if isErrorRecord /resp
+        return tupNew: /cli false /resp }.
+    const rawClient/nextCli
+        with /cli u32:0
+            insertRawCache field /cli u32:0 } /reqHash /effReq /resp.
+    tupNew: /nextCli true /resp }.
+
+: Queries the raw System-block snapshot watermark `<= active pin` ->
+: `(cli, ok, hasWm, wm, errTokens)`.
+pub v/tup: rawClient b b u128Val l/dcVal }/rawQueryWatermark
+        rawClient/cli
+    if field /cli u32:2
+        return
+            tupNew:
+                /cli true true field /cli u32:3 } l/dcVal: }
+            }.
+    const tup: rawClient b l/dcVal }/cr
+        rawCallCached /cli
+            l/dcVal:
+                /dcDirectRawQueryOfSystemBlockOfGlobalGraph
+                /dcGlobalGraphSystemBlockMostRecentNodeId
+                /dcWildcardPattern
+            }.
+    const rawClient/c1 field /cr u32:0.
+    if not field /cr u32:1
+        return
+            tupNew: /c1 false false /u128Zero field /cr u32:2 } }.
+    const l/dcVal/resp field /cr u32:2.
+    if
+        and
+            eq len /resp } u64:1
+            eq get /resp u64:0 } /dcOptionalAbsent
+        return tupNew: /c1 true false /u128Zero l/dcVal: } }.
+    if
+        or
+            ne len /resp } u64:2
+            ne
+                get /resp u64:0
+                /dcGlobalGraphSystemBlockMostRecentNodeId
+        return
+            tupNew:
+                /c1 false false /u128Zero
+                errRecord b"Malformed raw graph watermark response"
+            }.
+    const u128Val/wm dcToU128Raw get /resp u64:1.
+    const rawClient/nextCli
+        with with /c1 u32:2 true } u32:3 /wm.
+    tupNew: /nextCli true true /wm l/dcVal: } }.
+
+: Narrows `cliIn` monotonically to System-region snapshot `pinId` ->
+: `(cli, ok, errTokens)`.
+pub v/tup: rawClient b l/dcVal }/pinRawClientTo rawClient/cliIn
+        u128Val/pinId
+    if not isSysRegionId /pinId
+        return
+            tupNew:
+                /cliIn false
+                errRecord b"Dc 641 pin ID outside System block range"
+            }.
+    const tup: rawClient b b u128Val l/dcVal }/wmRes
+        rawQueryWatermark /cliIn.
+    const rawClient/cli field /wmRes u32:0.
+    if not field /wmRes u32:1
+        return tupNew: /cli false field /wmRes u32:4 } }.
+    if not field /wmRes u32:2
+        return
+            tupNew:
+                /cli false
+                errRecord
+                    b"Cannot resolve Dc 641 pin against empty graph"
+            }.
+    const u128Val/wm field /wmRes u32:3.
+    if u128Gt /pinId /wm
+        return
+            tupNew:
+                /cli false
+                errRecord b"Dc 1938 pin exceeds active System graph"
+            }.
+    if eq /pinId /wm } return tupNew: /cli true l/dcVal: } }.
+    if and field /cli u32:4 } eq field /cli u32:5 } /pinId
+        return tupNew: /cli true l/dcVal: } }.
+    const rawClient/pinned
+        structNew rawClient:
+            field /cli u32:0
+            emptyActiveBuckets
+            true /pinId
+            true /pinId
+        }.
+    tupNew: /pinned true l/dcVal: } }.
+
+: Queries verbatim unfolded tokens of raw System-block node `nodeId`
+: -> `(cli, tag: 0=absent 1=present 2=err, payload)`.
+pub v/tup: rawClient u8 l/dcVal }/rawQueryNodeVerbatim rawClient/cli
+        u128Val/nodeId
+    const l/dcVal/head
+        pushRawAtom
+            l/dcVal:
+                /dcDirectRawQueryOfSystemBlockOfGlobalGraph
+                /dcBeginGraphNodeDefinition
+            }
+            dcFromU128Raw /nodeId
+            false.
+    const l/dcVal/req
+        concat /head
+            l/dcVal: /dcWildcardPattern /dcEndGraphNodeDefinition }.
+    const tup: rawClient b l/dcVal }/cr rawCallCached /cli /req.
+    if not field /cr u32:1
+        return tupNew: field /cr u32:0 } u8:2 field /cr u32:2 } }.
+    const l/dcVal/resp field /cr u32:2.
+    if
+        and
+            eq len /resp } u64:1
+            eq get /resp u64:0 } /dcOptionalAbsent
+        return tupNew: field /cr u32:0 } u8:0 l/dcVal: } }.
+    const tup: b dcVal l/dcVal u64 }/lit
+        readEscapedLiteral /resp u64:0.
+    if
+        or
+            not field /lit u32:0
+            or
+                ne field /lit u32:1 } /dcTypeString
+                ne field /lit u32:3 } len /resp
+        return
+            tupNew:
+                field /cr u32:0
+                u8:2
+                errRecord b"Malformed raw node verbatim response"
+            }.
+    tupNew: field /cr u32:0 } u8:1 field /lit u32:2 } }.
+
+: Queries all raw node IDs `<= watermark` whose verbatim tokens equal
+: `targetTokens` -> `(cli, ok, ids, errTokens)`.
+pub v/tup: rawClient b l/u128Val l/dcVal }/rawQueryNodesByExactTokens
+        rawClient/cli l/dcVal/targetTokens
+    if eq len /targetTokens } u64:0
+        return tupNew: /cli true l/u128Val: } l/dcVal: } }.
+    let buf/dcVal/reqBuf bufNew dcVal: add len /targetTokens } u64:4.
+    bufPush /reqBuf /dcDirectRawQueryOfSystemBlockOfGlobalGraph.
+    bufPush /reqBuf /dcBeginGraphNodeDefinition.
+    bufPush /reqBuf /dcWildcardPattern.
+    bufExtend /reqBuf /targetTokens.
+    bufPush /reqBuf /dcEndGraphNodeDefinition.
+    const tup: rawClient b l/dcVal }/cr
+        rawCallCached /cli bufFreeze /reqBuf.
+    const rawClient/c1 field /cr u32:0.
+    if not field /cr u32:1
+        return tupNew: /c1 false l/u128Val: } field /cr u32:2 } }.
+    const l/dcVal/resp field /cr u32:2.
+    const u64/n len /resp.
+    if
+        or
+            lt /n u64:2
+            or
+                ne get /resp u64:0 } /dcBeginList
+                ne get /resp sub /n u64:1 } /dcEndList
+        return
+            tupNew:
+                /c1 false l/u128Val: }
+                errRecord b"Malformed raw exact-token ID list"
+            }.
+    let buf/u128Val/ids bufNew u128Val: u64:4.
+    let u64/i u64:1.
+    const u64/end sub /n u64:1.
+    while lt /i /end
+        const tup: b dcVal b u64 }/st consumeRawAtom /resp /i.
+        if not field /st u32:0
+            return
+                tupNew:
+                    /c1 false l/u128Val: }
+                    errRecord b"Invalid ID in raw exact-token list"
+                }.
+        bufPush /ids dcToU128Raw field /st u32:1.
+        set /i field /st u32:3.
+        if lt /i /end
+            if ne get /resp /i } /dcListElementSeparator
+                return
+                    tupNew:
+                        /c1 false l/u128Val: }
+                        errRecord b"Missing Dc 312 in exact ID list"
+                    }.
+            set /i add /i u64:1.
+    tupNew: /c1 true bufFreeze /ids } l/dcVal: } }.
+
+: Queries one cursor-paginated page (`<= limit` items, `id > afterId`)
+: of raw nodes containing every token in `requiredTokens`.
+v/tup: rawClient b l/rawNodeRec l/dcVal }/rawQueryPostingsPage
+        rawClient/cli b/hasAfter u128Val/afterId u64/limit
+        l/dcVal/requiredTokens
+    let l/dcVal/req
+        l/dcVal: /dcDirectRawQueryOfSystemBlockOfGlobalGraph }.
+    if /hasAfter
+        set /req pushRawAtom /req dcFromU128Raw /afterId } false.
+    else
+        set /req concat /req l/dcVal: /dcOptionalAbsent }.
+    set /req concat /req tokDcNumberU64 /limit.
+    set /req concat /req l/dcVal: /dcBeginList /dcTypeAtomDc }.
+    let u64/ri u64:0.
+    while lt /ri len /requiredTokens
+        if gt /ri u64:0
+            set /req concat /req l/dcVal: /dcListElementSeparator }.
+        set /req pushRawAtom /req get /requiredTokens /ri } true.
+        set /ri add /ri u64:1.
+    set /req concat /req l/dcVal: /dcEndList }.
+    const tup: rawClient b l/dcVal }/cr rawCallCached /cli /req.
+    const rawClient/c1 field /cr u32:0.
+    if not field /cr u32:1
+        return tupNew: /c1 false l/rawNodeRec: } field /cr u32:2 } }.
+    const l/dcVal/resp field /cr u32:2.
+    const u64/n len /resp.
+    if
+        or
+            lt /n u64:2
+            or
+                ne get /resp u64:0 } /dcBeginList
+                ne get /resp sub /n u64:1 } /dcEndList
+        return
+            tupNew:
+                /c1 false l/rawNodeRec: }
+                errRecord b"Malformed raw postings response"
+            }.
+    let buf/rawNodeRec/out bufNew rawNodeRec: u64:16.
+    let u64/i u64:1.
+    const u64/end sub /n u64:1.
+    while lt /i /end
+        if ne get /resp /i } /dcBeginGraphNodeDefinition
+            return
+                tupNew:
+                    /c1 false l/rawNodeRec: }
+                    errRecord b"Expected Dc 617 in raw postings"
+                }.
+        set /i add /i u64:1.
+        const tup: b dcVal b u64 }/idSt consumeRawAtom /resp /i.
+        if not field /idSt u32:0
+            return
+                tupNew:
+                    /c1 false l/rawNodeRec: }
+                    errRecord b"Invalid node ID in raw postings"
+                }.
+        set /i field /idSt u32:3.
+        const tup: b dcVal l/dcVal u64 }/lit
+            readEscapedLiteral /resp /i.
+        if
+            or
+                not field /lit u32:0
+                ne field /lit u32:1 } /dcTypeString
+            return
+                tupNew:
+                    /c1 false l/rawNodeRec: }
+                    errRecord b"Expected string in raw postings"
+                }.
+        set /i field /lit u32:3.
+        if
+            or
+                ge /i /end
+                ne get /resp /i } /dcEndGraphNodeDefinition
+            return
+                tupNew:
+                    /c1 false l/rawNodeRec: }
+                    errRecord b"Missing Dc 618 in raw postings"
+                }.
+        set /i add /i u64:1.
+        bufPush /out
+            structNew rawNodeRec:
+                dcToU128Raw field /idSt u32:1
+                field /lit u32:2
+            }.
+        if lt /i /end
+            if ne get /resp /i } /dcListElementSeparator
+                return
+                    tupNew:
+                        /c1 false l/rawNodeRec: }
+                        errRecord b"Missing Dc 312 in raw postings"
+                    }.
+            set /i add /i u64:1.
+    tupNew: /c1 true bufFreeze /out } l/dcVal: } }.
+
+: Iterates all cursor-paginated raw posting pages (`1024` per page)
+: matching `requiredTokens`.
+pub v/tup: rawClient b l/rawNodeRec l/dcVal }/rawQueryAllPostings
+        rawClient/cli l/dcVal/requiredTokens
+    const u64/pageSize u64:1024.
+    let rawClient/curCli /cli.
+    let b/hasAfter false.
+    let u128Val/afterId /u128Zero.
+    let buf/rawNodeRec/all bufNew rawNodeRec: u64:32.
+    while true
+        const tup: rawClient b l/rawNodeRec l/dcVal }/pr
+            rawQueryPostingsPage /curCli
+                /hasAfter
+                /afterId
+                /pageSize
+                /requiredTokens.
+        set /curCli field /pr u32:0.
+        if not field /pr u32:1 } return /pr.
+        const l/rawNodeRec/page field /pr u32:2.
+        const u64/k len /page.
+        if eq /k u64:0 } break.
+        bufExtend /all /page.
+        if lt /k /pageSize } break.
+        const rawNodeRec/lastRec get /page sub /k u64:1.
+        set /hasAfter true.
+        set /afterId field /lastRec u32:0.
+    tupNew: /curCli true bufFreeze /all } l/dcVal: } }.
+
+: Parses `tokens` as `<unescaped_verb> <subj> <obj>` ->
+: `(ok, verb, subj, obj)`.
+pub v/tup: b dcVal dcVal dcVal }/parseDirectStmt l/dcVal/tokens
+    const dcVal/z dcNew u64:0 u64:0.
+    const tup: b dcVal b u64 }/vSt consumeRawAtom /tokens u64:0.
+    if or not field /vSt u32:0 } } field /vSt u32:2
+        return tupNew: false /z /z /z }.
+    const tup: b dcVal b u64 }/sSt
+        consumeRawAtom /tokens field /vSt u32:3.
+    if not field /sSt u32:0 } return tupNew: false /z /z /z }.
+    const tup: b dcVal b u64 }/oSt
+        consumeRawAtom /tokens field /sSt u32:3.
+    if
+        or
+            not field /oSt u32:0
+            ne field /oSt u32:3 } len /tokens
+        return tupNew: false /z /z /z }.
+    tupNew:
+        true
+        field /vSt u32:1
+        field /sSt u32:1
+        field /oSt u32:1
+    }.
+
+: Returns `true` iff `tokens` is a direct or `Dc 638` `Dc 584`
+: statement.
+v/b/tokensAreHasAStmt l/dcVal/tokens
+    const tup: b dcVal dcVal dcVal }/ds parseDirectStmt /tokens.
+    if field /ds u32:0 } return eq field /ds u32:1 } /dcHasA.
+    if
+        and
+            ge len /tokens } u64:5
+            eq get /tokens u64:0 } /dcDistributeStatementOverEach
+        const tup: b dcVal b u64 }/iv consumeRawAtom /tokens u64:1.
+        if and field /iv u32:0 } not field /iv u32:2
+            return eq field /iv u32:1 } /dcHasA.
+    false.
+
+: Evaluates active status of `nodeId` at `cli`'s snapshot watermark ->
+: `(cli, ok, isActive, errTokens)`.
+pub v/tup: rawClient b b l/dcVal }/isNodeActive rawClient/cli
+        u128Val/nodeId
+    const u8/memo lookupActiveMemo /cli /nodeId.
+    if or eq /memo u8:1 } eq /memo u8:3
+        return tupNew: /cli true true l/dcVal: } }.
+    if eq /memo u8:2
+        return tupNew: /cli true false l/dcVal: } }.
+    let rawClient/curCli putActiveMemo /cli /nodeId u8:3.
+    const tup: rawClient u8 l/dcVal }/nr
+        rawQueryNodeVerbatim /curCli /nodeId.
+    set /curCli field /nr u32:0.
+    if eq field /nr u32:1 } u8:2
+        return tupNew: /curCli false false field /nr u32:2 } }.
+    if eq field /nr u32:1 } u8:0
+        set /curCli putActiveMemo /curCli /nodeId u8:2.
+        return tupNew: /curCli true false l/dcVal: } }.
+    const l/dcVal/nodeToks field /nr u32:2.
+    const dcVal/nodeDc dcFromU128Raw /nodeId.
+    const tup: rawClient b l/rawNodeRec l/dcVal }/supRes
+        rawQueryAllPostings /curCli
+            l/dcVal: /dcSupersedes /nodeDc }.
+    set /curCli field /supRes u32:0.
+    if not field /supRes u32:1
+        return tupNew: /curCli false false field /supRes u32:3 } }.
+    foreach rawNodeRec/sr: field /supRes u32:2
+        const u128Val/sid field /sr u32:0.
+        if ne /sid /nodeId
+            const tup: b dcVal dcVal dcVal }/sp
+                parseDirectStmt field /sr u32:1.
+            if
+                and
+                    field /sp u32:0
+                    and
+                        eq field /sp u32:1 } /dcSupersedes
+                        eq field /sp u32:3 } /nodeDc
+                const tup: rawClient b b l/dcVal }/sa
+                    rec /curCli /sid.
+                set /curCli field /sa u32:0.
+                if not field /sa u32:1 } return /sa.
+                if field /sa u32:2
+                    set /curCli putActiveMemo /curCli /nodeId u8:2.
+                    return tupNew: /curCli true false l/dcVal: } }.
+    const tup: rawClient b l/rawNodeRec l/dcVal }/retRes
+        rawQueryAllPostings /curCli l/dcVal: /dcRetracts /nodeDc }.
+    set /curCli field /retRes u32:0.
+    if not field /retRes u32:1
+        return tupNew: /curCli false false field /retRes u32:3 } }.
+    foreach rawNodeRec/rr: field /retRes u32:2
+        const u128Val/rid field /rr u32:0.
+        if ne /rid /nodeId
+            const tup: b dcVal dcVal dcVal }/rp
+                parseDirectStmt field /rr u32:1.
+            if
+                and
+                    field /rp u32:0
+                    and
+                        eq field /rp u32:1 } /dcRetracts
+                        and
+                            eq field /rp u32:2 } /dcEnclosingDocument
+                            eq field /rp u32:3 } /nodeDc
+                const tup: rawClient b b l/dcVal }/ra
+                    rec /curCli /rid.
+                set /curCli field /ra u32:0.
+                if not field /ra u32:1 } return /ra.
+                if field /ra u32:2
+                    set /curCli putActiveMemo /curCli /nodeId u8:2.
+                    return tupNew: /curCli true false l/dcVal: } }.
+    const tup: b dcVal dcVal dcVal }/selfP parseDirectStmt /nodeToks.
+    if field /selfP u32:0
+        const dcVal/sv field /selfP u32:1.
+        const dcVal/ss field /selfP u32:2.
+        const dcVal/so field /selfP u32:3.
+        if and eq /sv /dcHasValue } isSysRegionDc /ss
+            const tup: rawClient b b l/dcVal }/ha
+                rec /curCli dcToU128Raw /ss.
+            set /curCli field /ha u32:0.
+            if not field /ha u32:1 } return /ha.
+            if not field /ha u32:2
+                set /curCli putActiveMemo /curCli /nodeId u8:2.
+                return tupNew: /curCli true false l/dcVal: } }.
+        elif
+            and
+                eq /sv /dcHasA
+                and eq /so /dcPreferred } isSysRegionDc /ss
+            const u128Val/tid dcToU128Raw /ss.
+            const tup: rawClient u8 l/dcVal }/tn
+                rawQueryNodeVerbatim /curCli /tid.
+            set /curCli field /tn u32:0.
+            if eq field /tn u32:1 } u8:2
+                return
+                    tupNew: /curCli false false field /tn u32:2 } }.
+            if
+                and
+                    eq field /tn u32:1 } u8:1
+                    tokensAreHasAStmt field /tn u32:2
+                const tup: rawClient b b l/dcVal }/pa
+                    rec /curCli /tid.
+                set /curCli field /pa u32:0.
+                if not field /pa u32:1 } return /pa.
+                if not field /pa u32:2
+                    set /curCli putActiveMemo /curCli /nodeId u8:2.
+                    return tupNew: /curCli true false l/dcVal: } }.
+    set /curCli putActiveMemo /curCli /nodeId u8:1.
+    tupNew: /curCli true true l/dcVal: } }.
+
+: Queries active raw tokens of `nodeId` -> `(cli, tag: 0/1/2,
+: payload)`.
+pub v/tup: rawClient u8 l/dcVal }/queryActiveNodeRaw rawClient/cli
+        u128Val/nodeId
+    const tup: rawClient b b l/dcVal }/act isNodeActive /cli /nodeId.
+    const rawClient/c1 field /act u32:0.
+    if not field /act u32:1
+        return tupNew: /c1 u8:2 field /act u32:3 } }.
+    if not field /act u32:2
+        return tupNew: /c1 u8:0 l/dcVal: } }.
+    rawQueryNodeVerbatim /c1 /nodeId.
+
+: Queries active exact-token matching node IDs ->
+: `(cli, ok, ids, errTokens)`.
+pub v/tup: rawClient b l/u128Val l/dcVal }/queryActiveExactTokens
+        rawClient/cli l/dcVal/targetTokens
+    const tup: rawClient b l/u128Val l/dcVal }/rawIds
+        rawQueryNodesByExactTokens /cli /targetTokens.
+    let rawClient/curCli field /rawIds u32:0.
+    if not field /rawIds u32:1 } return /rawIds.
+    let buf/u128Val/out bufNew u128Val: len field /rawIds u32:2.
+    foreach u128Val/nid: field /rawIds u32:2
+        const tup: rawClient b b l/dcVal }/act
+            isNodeActive /curCli /nid.
+        set /curCli field /act u32:0.
+        if not field /act u32:1
+            return
+                tupNew:
+                    /curCli false l/u128Val: } field /act u32:3
+                }.
+        if field /act u32:2 } bufPush /out /nid.
+    tupNew: /curCli true bufFreeze /out } l/dcVal: } }.
+
+: Queries active direct 3-atom triples matching `(verb, subj?, obj?)`.
+pub v/tup: rawClient b l/tripleRec l/dcVal }/queryActiveTriples
+        rawClient/cli dcVal/verb b/hasSubj dcVal/subj b/hasObj
+        dcVal/obj
+    let buf/dcVal/reqB bufNew dcVal: u64:3.
+    bufPush /reqB /verb.
+    if /hasSubj bufPush /reqB /subj.
+    if /hasObj bufPush /reqB /obj.
+    const tup: rawClient b l/rawNodeRec l/dcVal }/pr
+        rawQueryAllPostings /cli bufFreeze /reqB.
+    let rawClient/curCli field /pr u32:0.
+    if not field /pr u32:1
+        return
+            tupNew: /curCli false l/tripleRec: } field /pr u32:3 } }.
+    let buf/tripleRec/out bufNew tripleRec: u64:16.
+    foreach rawNodeRec/nr: field /pr u32:2
+        const tup: b dcVal dcVal dcVal }/ps
+            parseDirectStmt field /nr u32:1.
+        if
+            and
+                field /ps u32:0
+                and
+                    eq field /ps u32:1 } /verb
+                    and
+                        or not /hasSubj } eq field /ps u32:2 } /subj
+                        or not /hasObj } eq field /ps u32:3 } /obj
+            const u128Val/sid field /nr u32:0.
+            const tup: rawClient b b l/dcVal }/act
+                isNodeActive /curCli /sid.
+            set /curCli field /act u32:0.
+            if not field /act u32:1
+                return
+                    tupNew:
+                        /curCli false l/tripleRec: } field /act u32:3
+                    }.
+            if field /act u32:2
+                bufPush /out
+                    structNew tripleRec:
+                        /sid
+                        field /ps u32:1
+                        field /ps u32:2
+                        field /ps u32:3
+                    }.
+    tupNew: /curCli true bufFreeze /out } l/dcVal: } }.
+
+: Queries active reified properties (`584 subj propDc` -> `610 hasAId
+: val`).
+pub v/tup: rawClient b l/propEntry l/dcVal }/queryMultiProperty
+        rawClient/cli dcVal/subj dcVal/propDc
+    const dcVal/z dcNew u64:0 u64:0.
+    const tup: rawClient b l/tripleRec l/dcVal }/hasA
+        queryActiveTriples /cli /dcHasA true /subj true /propDc.
+    let rawClient/curCli field /hasA u32:0.
+    if not field /hasA u32:1
+        return
+            tupNew: /curCli false l/propEntry: } field /hasA u32:3 } }.
+    let buf/propEntry/out bufNew propEntry: len field /hasA u32:2.
+    foreach tripleRec/ht: field /hasA u32:2
+        const u128Val/hasAId field /ht u32:0.
+        const tup: rawClient b l/tripleRec l/dcVal }/valQ
+            queryActiveTriples /curCli
+                /dcHasValue
+                true
+                dcFromU128Raw /hasAId
+                false
+                /z.
+        set /curCli field /valQ u32:0.
+        if not field /valQ u32:1
+            return
+                tupNew:
+                    /curCli false l/propEntry: } field /valQ u32:3
+                }.
+        foreach tripleRec/vt: field /valQ u32:2
+            bufPush /out
+                structNew propEntry: /hasAId field /vt u32:3 }.
+    tupNew: /curCli true bufFreeze /out } l/dcVal: } }.
+
+: Returns `(cli, ok, hasCtx, errTokens)` checking any active `Dc 646`
+: context qualifier on `hasAId`.
+pub v/tup: rawClient b b l/dcVal }/hasAnyContextQualifier
+        rawClient/cli u128Val/hasAId
+    const tup: rawClient b l/tripleRec l/dcVal }/cq
+        queryActiveTriples /cli
+            /dcInContextOf
+            true
+            dcFromU128Raw /hasAId
+            false
+            dcNew u64:0 u64:0.
+    if not field /cq u32:1
+        return
+            tupNew:
+                field /cq u32:0
+                false false
+                field /cq u32:3
+            }.
+    tupNew:
+        field /cq u32:0
+        true
+        gt len field /cq u32:2 } u64:0
+        l/dcVal: }
+    }.
