@@ -23,8 +23,9 @@
 : routine parser emitting StageL 3 Token Dcs.
 ns std/formats/stagel/exprs.
 use std/bytes: implode }.
+use std/dc_val: dcVal }.
 use std/dctf:
-    dcVal dcNew dcShort dcBool tokAtomDc tokOptAtomDc tokIdent
+    dcNew dcShort dcBool tokAtomDc tokOptAtomDc tokIdent
     tokDcNumberU64 tokBinaryBytes
 }.
 use std/dc:

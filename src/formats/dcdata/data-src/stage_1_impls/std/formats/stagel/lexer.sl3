@@ -23,7 +23,8 @@
 : directive parser, and pure StageL 3 (`.sl3`) tokenizer.
 ns std/formats/stagel/lexer.
 use std/bytes: implode }.
-use std/dctf: dcVal dcNew }.
+use std/dc_val: dcVal }.
+use std/dctf: dcNew }.
 use std/dc: dcLangSay }.
 use std/formats/stagel/chars:
     hexNibble trimAscii stripPrefixBytes hasAsciiWhitespace u64ToAscii

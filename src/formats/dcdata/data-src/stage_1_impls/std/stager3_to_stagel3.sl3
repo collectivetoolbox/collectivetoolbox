@@ -26,9 +26,10 @@
 : `Dc 2192`..`Dc 2193` dependency modules) into canonical StageL 3
 : Token Dcs.
 ns std/stager3_to_stagel3.
+use std/dc_val: dcVal }.
 use std/dctf:
-    dcVal dcNew dcShort dcFormat dcIsShort dcShortId dcIsFormat
-    dcFormatId decodeDcStream encodeDcStream skipComments readAtomDc
+    dcNew dcShort dcFormat dcIsShort dcShortId dcIsFormat dcFormatId
+    decodeDcStream encodeDcStream skipComments readAtomDc
     readIdentBytes readEscapedLiteral readNumberRaw digitsToU128
     readBinaryBytes tokAtomDc tokOptAtomDc tokIdent tokEscapedLiteral
     tokDcNumberU64 tokTypedU64 tokTypedNumberU128 tokBinaryBytes
@@ -2614,7 +2615,7 @@ v/rType/bridgeS1TypeForSr l/l/u8/nsKeysList l/s1StructDef/s1List
             return primType u8:10.
         if and eq /nsKey b"std//rat" } eq /sname b"ratVal"
             return primType u8:11.
-        if and eq /nsKey b"std//dctf" } eq /sname b"dcVal"
+        if and eq /nsKey b"std//dc_val" } eq /sname b"dcVal"
             return primType u8:12.
         return /ty.
     if eq /k u8:16
@@ -3087,7 +3088,7 @@ v/l/dcVal/asciiToDcSeg l/u8/ascii
 : package ID.
 : @dc l8589983058
 v/l/u8/stdPkgNsKey u8/pkgId
-    if eq /pkgId u8:0 } return b"std//dctf".
+    if eq /pkgId u8:0 } return b"std//dc_val".
     if eq /pkgId u8:1 } return b"std//i128".
     if eq /pkgId u8:2 } return b"std//u128".
     if eq /pkgId u8:3 } return b"std//bigint".
@@ -3102,7 +3103,10 @@ v/l/u8/stdPkgNsKey u8/pkgId
 v/l/l/dcVal/stdPkgNsSegs u8/pkgId
     if eq /pkgId u8:0
         return
-            l/l/dcVal: asciiToDcSeg b"std" } asciiToDcSeg b"dctf" } }.
+            l/l/dcVal:
+                asciiToDcSeg b"std"
+                asciiToDcSeg b"dc_val"
+            }.
     if eq /pkgId u8:1
         return
             l/l/dcVal: asciiToDcSeg b"std" } asciiToDcSeg b"i128" } }.

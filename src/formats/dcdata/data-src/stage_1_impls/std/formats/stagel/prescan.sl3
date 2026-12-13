@@ -23,7 +23,7 @@
 : pre-scanners for pure StageL 3 (`.sl3`).
 ns std/formats/stagel/prescan.
 use std/bytes: implode }.
-use std/dctf: dcVal }.
+use std/dc_val: dcVal }.
 use std/formats/stagel/chars:
     startsWithBytes endsWithBytes findByte stripPrefixBytes u64ToAscii
     fmtSpan

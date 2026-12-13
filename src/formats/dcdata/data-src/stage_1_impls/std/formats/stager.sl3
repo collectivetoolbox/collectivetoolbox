@@ -22,7 +22,8 @@
 : Stage 1 StageL-hosted StageR 3 (`.sr3` -> `Dc 2221..Dc 2222` Token
 : Dcs) public entry points and contract tests.
 ns std/formats/stager.
-use std/dctf: dcVal dcShortId encodeDcStream }.
+use std/dc_val: dcVal }.
+use std/dctf: dcShortId encodeDcStream }.
 use std/dc: dcBeginStagerModule dcEndStagerModule dcParamSlurpy }.
 use std/formats/stager/parser:
     tryParseSr3ToDcVals tryParseSr3WithDeclLines

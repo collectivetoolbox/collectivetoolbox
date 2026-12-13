@@ -23,9 +23,10 @@
 : and built-in operator Token Dc parsers.
 ns std/formats/stagel/types.
 use std/bytes: explode implode }.
+use std/dc_val: dcVal }.
 use std/dctf:
-    dcVal dcNew dcShort dcFormat dcUnicode dcShortId dcFormatId
-    tokAtomDc tokIdent tokEscapedLiteral
+    dcNew dcShort dcFormat dcUnicode dcShortId dcFormatId tokAtomDc
+    tokIdent tokEscapedLiteral
 }.
 use std/dc:
     dcAddOp dcBeginFormatRepresentation dcBeginList dcBeginTypeDef

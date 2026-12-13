@@ -25,9 +25,10 @@
 : fixed/slurpy routine parser emitting StageR 3 Token Dcs.
 ns std/formats/stager/exprs.
 use std/bytes: explode implode }.
+use std/dc_val: dcVal }.
 use std/dctf:
-    dcVal dcNew dcShort dcShortId dcBool tokAtomDc tokOptAtomDc
-    tokIdent tokEscapedLiteral tokDcNumberU64 tokBinaryBytes
+    dcNew dcShort dcShortId dcBool tokAtomDc tokOptAtomDc tokIdent
+    tokEscapedLiteral tokDcNumberU64 tokBinaryBytes
 }.
 use std/dc:
     dcAssignSet dcBeginMatch dcBeginNamedStructValue dcBeginRoutine

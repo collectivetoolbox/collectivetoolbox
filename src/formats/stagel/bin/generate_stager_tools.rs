@@ -26,6 +26,7 @@ fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let check_only = args.iter().any(|a| a == "--check");
     let stage1_only = args.iter().any(|a| a == "--stage1");
+    let bootstrap = args.iter().any(|a| a == "--bootstrap");
     let repo_root = match ctb_formats_dcdata::find_repository_root() {
         Ok(p) => p,
         Err(e) => {
@@ -39,9 +40,10 @@ fn main() -> ExitCode {
             check_only,
         )
     } else {
-        ctb_formats_stagel::stagel3::stager_codegen::sync_generated_stager_rust_files(
+        ctb_formats_stagel::stagel3::stager_codegen::sync_generated_stager_rust_files_with_options(
             &repo_root,
             check_only,
+            bootstrap,
         )
     };
     match res {

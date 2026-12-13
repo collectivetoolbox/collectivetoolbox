@@ -18,11 +18,13 @@ with this program.  If not, see <https://www.gnu.org/licenses/>.
 */
 
 //! Build-time code generator for `src/formats/dcdata/dc.generated.rs`,
-//! `src/formats/dcdata/data-src/stage_1_impls/std/dc.generated.sl3`, and
+//! `src/formats/dcdata/data-src/stage_1_impls/std/dc.generated.sl3`,
+//! `src/formats/dcdata/data-src/stage_1_impls/std/format.generated.sl3`, and
 //! `src/formats/dcdata/syntax/role.generated.rs` from the system graph in
 //! `assets/data/graph/`.
 
 use crate::ctbnbdl::CtbnbdlFramingDcs;
+use crate::global_graph_layout::FORMAT_REGION_START;
 use crate::graph_index::{
     BuildGraphIndex, BuildSeedEntity,
     resolve_ctbnbdl_framing_dcs_from_graph_dir,
@@ -39,6 +41,15 @@ struct DcConstRecord {
     short_id: u32,
     ident: String,
     name: String,
+    description: String,
+}
+
+#[derive(Debug, Clone)]
+struct FormatConstRecord {
+    dc_id: u128,
+    shorthand: String,
+    ident: String,
+    label: String,
     description: String,
 }
 
@@ -99,9 +110,21 @@ pub fn to_screaming_snake_case(ident: &str) -> String {
 /// identifier (`dcRange`, `dcBeginLiteral`, `dcStartEncapsulationUtf8`).
 #[must_use]
 pub fn to_stagel_dc_const_name(ident: &str) -> String {
+    to_stagel_prefixed_const_name("dc", ident)
+}
+
+/// Converts a format `@ident(...)` into its underscore-free `camelCase`
+/// StageL 3 / StageR 3 `std/format` constant identifier (`fmtInteger`, `fmtU8`).
+#[must_use]
+pub fn to_stagel_format_const_name(ident: &str) -> String {
+    to_stagel_prefixed_const_name("fmt", ident)
+}
+
+fn to_stagel_prefixed_const_name(prefix: &str, ident: &str) -> String {
     let screaming = to_screaming_snake_case(ident);
-    let mut out = String::with_capacity(screaming.len().saturating_add(2));
-    out.push_str("dc");
+    let mut out =
+        String::with_capacity(screaming.len().saturating_add(prefix.len()));
+    out.push_str(prefix);
     for part in screaming.split('_') {
         if part.is_empty() {
             continue;
@@ -213,7 +236,22 @@ fn collect_pending_csv_dc_const_records(
             let Ok(short_id) = short_str.parse::<u32>() else {
                 continue;
             };
+            // Reason for fallback: CSV rows missing Name or Description default to empty string.
+            let raw_name = row.get(2).unwrap_or("").trim();
+            // Reason for fallback: only exact-casing CSV names carry a leading '!' marker.
+            let name =
+                raw_name.strip_prefix('!').unwrap_or(raw_name).trim().to_string();
+            // Reason for fallback: CSV rows missing Name or Description default to empty string.
+            let description = row.get(9).unwrap_or("").trim().to_string();
             if seen_shorts.contains(&short_id) {
+                if let Some(existing) =
+                    records.iter_mut().find(|r| r.short_id == short_id)
+                {
+                    if !name.is_empty() {
+                        existing.name = name;
+                    }
+                    existing.description = description;
+                }
                 continue;
             }
             let Some(xrefs) = row.get(8) else {
@@ -241,10 +279,6 @@ fn collect_pending_csv_dc_const_records(
                 continue;
             }
             seen_shorts.insert(short_id);
-            // Reason for fallback: CSV rows missing Name or Description default to empty string.
-            let name = row.get(2).unwrap_or("").trim().to_string();
-            // Reason for fallback: CSV rows missing Name or Description default to empty string.
-            let description = row.get(9).unwrap_or("").trim().to_string();
             records.push(DcConstRecord {
                 short_id,
                 ident,
@@ -462,7 +496,7 @@ fn format_stagel_dc_code_from_records(
     );
     out.push_str(": Do not edit by hand.\n");
     out.push_str("ns std/dc.\n");
-    out.push_str("use std/dctf: dcVal }.\n");
+    out.push_str("use std/dc_val: dcVal }.\n");
 
     for rec in records {
         out.push('\n');
@@ -611,6 +645,323 @@ pub fn generate_stagel_dc_file_with_pending_csv(
     base_dir: &Path,
 ) -> Result<bool> {
     write_stagel_dc_file_inner(base_dir, true)
+}
+
+fn collect_format_const_records(
+    index: &BuildGraphIndex,
+) -> Result<Vec<FormatConstRecord>> {
+    let sh_name = index.require_ident("CanonicalName")?;
+    let sh_desc = index.require_ident("Description")?;
+
+    let mut records = Vec::new();
+    let mut seen_stagel_ci = HashSet::new();
+    let mut seen_dcs = HashSet::new();
+
+    for fmt_short in index.all_format_short_ids()? {
+        let fid_usize = usize::try_from(fmt_short).with_context(|| {
+            format!("Format short ID {fmt_short} exceeds usize::MAX")
+        })?;
+        let subj = DcShorthand::Format(fid_usize);
+        let dc_id = FORMAT_REGION_START.saturating_add(u128::from(fmt_short));
+        let shorthand = format!("f{fmt_short}");
+        let ident = index
+            .ident_for_shorthand(subj)
+            .with_context(|| {
+                format!(
+                    "Format {shorthand} has no @ident(\"...\") in system graph"
+                )
+            })?
+            .trim()
+            .to_string();
+        ensure!(
+            is_valid_rust_ident(&ident),
+            "Format {shorthand} has invalid identifier '{ident}'"
+        );
+        let stagel_name = to_stagel_format_const_name(&ident);
+        if !seen_stagel_ci.insert(stagel_name.to_ascii_lowercase()) {
+            bail!(
+                "Case-insensitive StageL std/format constant collision '{stagel_name}' on {shorthand}"
+            );
+        }
+        if !seen_dcs.insert(dc_id) {
+            bail!("Duplicate Format Dc ID {dc_id} ({shorthand})");
+        }
+        // Reason for fallback: subjects returned by all_format_short_ids have a CanonicalName.
+        let label = index
+            .single_property_string(subj, sh_name)
+            .unwrap_or_default()
+            .trim()
+            .to_string();
+        // Reason for fallback: formats without an explicit description default to empty string.
+        let description = index
+            .single_property_string(subj, sh_desc)
+            .unwrap_or_default()
+            .trim()
+            .to_string();
+        records.push(FormatConstRecord {
+            dc_id,
+            shorthand,
+            ident,
+            label,
+            description,
+        });
+    }
+
+    records.sort_by_key(|r| r.dc_id);
+    Ok(records)
+}
+
+fn collect_pending_csv_format_const_records(
+    formats_dir: &Path,
+    records: &mut Vec<FormatConstRecord>,
+) -> Result<()> {
+    if !formats_dir.is_dir() {
+        return Ok(());
+    }
+    let mut seen_dcs: HashSet<u128> = records.iter().map(|r| r.dc_id).collect();
+    let mut seen_stagel_ci: HashSet<String> = records
+        .iter()
+        .map(|r| to_stagel_format_const_name(&r.ident).to_ascii_lowercase())
+        .collect();
+
+    let mut entries: Vec<_> = fs::read_dir(formats_dir)?
+        .filter_map(std::result::Result::ok)
+        .map(|e| e.path())
+        .filter(|p| p.extension().and_then(|s| s.to_str()) == Some("csv"))
+        .collect();
+    entries.sort();
+
+    for path in entries {
+        let mut rdr = csv::ReaderBuilder::new()
+            .has_headers(true)
+            .flexible(true)
+            .from_path(&path)?;
+        for result in rdr.records() {
+            let row = result?;
+            let Some(dc_str) = row.get(0).map(str::trim) else {
+                continue;
+            };
+            let Ok(dc_id) = dc_str.parse::<u128>() else {
+                continue;
+            };
+            let Some(short_str) = row.get(1).map(str::trim) else {
+                continue;
+            };
+            if short_str.is_empty() {
+                continue;
+            }
+            // Reason for fallback: CSV rows missing Label or Comments default to empty string.
+            let raw_label = row.get(3).unwrap_or("").trim();
+            // Reason for fallback: only exact-casing CSV labels carry a leading '!' marker.
+            let label = raw_label
+                .strip_prefix('!')
+                .unwrap_or(raw_label)
+                .trim()
+                .to_string();
+            // Reason for fallback: CSV rows missing Label or Comments default to empty string.
+            let description = row.get(15).unwrap_or("").trim().to_string();
+            if seen_dcs.contains(&dc_id) {
+                if let Some(existing) =
+                    records.iter_mut().find(|r| r.dc_id == dc_id)
+                {
+                    if !label.is_empty() {
+                        existing.label = label;
+                    }
+                    existing.description = description;
+                }
+                continue;
+            }
+            let Some(ident_col) = row.get(2).map(str::trim) else {
+                continue;
+            };
+            // Reason for fallback: only exact-casing CSV idents carry a leading '!' marker.
+            let ident_raw =
+                ident_col.strip_prefix('!').unwrap_or(ident_col).trim();
+            if !is_valid_rust_ident(ident_raw) {
+                continue;
+            }
+            let stagel_name =
+                to_stagel_format_const_name(ident_raw).to_ascii_lowercase();
+            if !seen_stagel_ci.insert(stagel_name) {
+                continue;
+            }
+            seen_dcs.insert(dc_id);
+            records.push(FormatConstRecord {
+                dc_id,
+                shorthand: format!("f{short_str}"),
+                ident: ident_raw.to_string(),
+                label,
+                description,
+            });
+        }
+    }
+    records.sort_by_key(|r| r.dc_id);
+    Ok(())
+}
+
+fn format_stagel_format_code_from_records(
+    records: &[FormatConstRecord],
+    export_ids: &BTreeMap<String, u128>,
+) -> Result<String> {
+    let mut out = String::new();
+    out.push_str(STAGEL_AGPL_HEADER);
+    out.push_str("\n\n");
+    out.push_str(": Generated Format Document Character (`dcVal` / `dc`) constants.\n");
+    out.push_str(
+        ": @generated by ctb-build-support::dc_codegen from the system graph.\n",
+    );
+    out.push_str(": Do not edit by hand.\n");
+    out.push_str("ns std/format.\n");
+    out.push_str("use std/dc_val: dcVal }.\n");
+
+    for rec in records {
+        out.push('\n');
+        let const_name = to_stagel_format_const_name(&rec.ident);
+        let doc_base = if rec.description.is_empty() {
+            &rec.label
+        } else {
+            &rec.description
+        };
+        let comment = format!("{doc_base} (Dc {}).", rec.shorthand);
+        push_wrapped_stagel_comment(&comment, &mut out);
+
+        if let Some(&entity_id) = export_ids.get(&const_name) {
+            out.push_str(&format!(": @dc l{entity_id}\n"));
+        }
+
+        let gid = rec.dc_id;
+        let head = format!("pub dcVal/{const_name}");
+        ensure!(
+            head.chars().count() <= MAX_STAGEL_LINE_COLS,
+            "StageL std/format constant header '{head}' exceeds {MAX_STAGEL_LINE_COLS} columns"
+        );
+        let val = format!("structNew dcVal: u64:{gid} u64:0 }}");
+        let single_cols = head
+            .chars()
+            .count()
+            .saturating_add(1)
+            .saturating_add(val.chars().count())
+            .saturating_add(1);
+        if single_cols <= MAX_STAGEL_LINE_COLS {
+            out.push_str(&head);
+            out.push(' ');
+            out.push_str(&val);
+            out.push_str(".\n");
+        } else {
+            out.push_str(&head);
+            out.push_str("\n    ");
+            out.push_str(&val);
+            out.push_str(".\n");
+        }
+    }
+
+    Ok(out)
+}
+
+/// Generates the contents of `stage_1_impls/std/format.generated.sl3` from a pre-built
+/// [`BuildGraphIndex`].
+///
+/// # Errors
+/// Returns an error if the graph is missing required ontology Dcs or contains invalid identifiers.
+pub fn generate_stagel_format_code_from_index(
+    index: &BuildGraphIndex,
+) -> Result<String> {
+    let records = collect_format_const_records(index)?;
+    let export_ids = index.stagel_namespace_export_ids(&["std", "format"])?;
+    format_stagel_format_code_from_records(&records, &export_ids)
+}
+
+/// Generates the contents of `stage_1_impls/std/format.generated.sl3` strictly from
+/// the active system graph in `graph_dir` (preserving all `: @dc l<id>` entity anchors).
+///
+/// # Errors
+/// Returns an error if `graph_dir` cannot be read or contains invalid data.
+pub fn generate_stagel_format_code(graph_dir: &Path) -> Result<String> {
+    let index = BuildGraphIndex::from_graph_dir(graph_dir)?;
+    generate_stagel_format_code_from_index(&index)
+}
+
+/// Generates the contents of `stage_1_impls/std/format.generated.sl3` from `graph_dir`
+/// plus any pending format entries in `categories/formats/*.csv` so
+/// `validate-data-tables --write` allocates their `: @dc l<id>` entities in one pass.
+///
+/// # Errors
+/// Returns an error if reading `graph_dir` or `categories/formats/*.csv` fails.
+pub fn generate_stagel_format_code_with_pending_csv(
+    graph_dir: &Path,
+) -> Result<String> {
+    let index = BuildGraphIndex::from_graph_dir(graph_dir)?;
+    let mut records = collect_format_const_records(&index)?;
+    if let Ok(repo_root) = crate::find_repository_root_from(graph_dir) {
+        let formats_dir = repo_root
+            .join("src")
+            .join("formats")
+            .join("dcdata")
+            .join("data-src")
+            .join("categories")
+            .join("formats");
+        collect_pending_csv_format_const_records(&formats_dir, &mut records)?;
+    }
+    let export_ids = index.stagel_namespace_export_ids(&["std", "format"])?;
+    format_stagel_format_code_from_records(&records, &export_ids)
+}
+
+fn write_stagel_format_file_inner(
+    base_dir: &Path,
+    include_pending_csv: bool,
+) -> Result<bool> {
+    let repo_root = crate::find_repository_root_from(base_dir)?;
+    let graph_dir = repo_root.join("assets").join("data").join("graph");
+    let out_file = repo_root
+        .join("src")
+        .join("formats")
+        .join("dcdata")
+        .join("data-src")
+        .join("stage_1_impls")
+        .join("std")
+        .join("format.generated.sl3");
+
+    ensure!(
+        graph_dir.is_dir(),
+        "Could not locate system graph directory at {}",
+        graph_dir.display()
+    );
+
+    let code = if include_pending_csv {
+        generate_stagel_format_code_with_pending_csv(&graph_dir)?
+    } else {
+        generate_stagel_format_code(&graph_dir)?
+    };
+
+    if let Ok(existing) = fs::read_to_string(&out_file)
+        && existing == code
+    {
+        return Ok(false);
+    }
+
+    fs::write(&out_file, code)
+        .with_context(|| format!("Failed to write {}", out_file.display()))?;
+    Ok(true)
+}
+
+/// Generates `src/formats/dcdata/data-src/stage_1_impls/std/format.generated.sl3` from
+/// `assets/data/graph/` if its contents have changed.
+///
+/// # Errors
+/// Returns an error if reading the system graph or writing the generated file fails.
+pub fn generate_stagel_format_file(base_dir: &Path) -> Result<bool> {
+    write_stagel_format_file_inner(base_dir, false)
+}
+
+/// Generates `src/formats/dcdata/data-src/stage_1_impls/std/format.generated.sl3` from
+/// `assets/data/graph/` plus pending `categories/formats/*.csv` declarations.
+///
+/// # Errors
+/// Returns an error if reading the system graph, reading CSVs, or writing fails.
+pub fn generate_stagel_format_file_with_pending_csv(
+    base_dir: &Path,
+) -> Result<bool> {
+    write_stagel_format_file_inner(base_dir, true)
 }
 
 /// Formats a sorted set of `u128` global IDs into a compact Rust pattern.
@@ -1090,6 +1441,12 @@ mod tests {
             "dcStartEncapsulationUtf8"
         );
         assert_eq!(to_stagel_dc_const_name("ALREADY_UPPER"), "dcAlreadyUpper");
+        assert_eq!(to_stagel_format_const_name("Integer"), "fmtInteger");
+        assert_eq!(to_stagel_format_const_name("U8"), "fmtU8");
+        assert_eq!(
+            to_stagel_format_const_name("StageR3ToStageL3"),
+            "fmtStageR3ToStageL3"
+        );
     }
 
     fn shared_test_graph_index() -> &'static BuildGraphIndex {
@@ -1150,7 +1507,7 @@ mod tests {
                 line_idx + 1,
                 line.chars().count()
             );
-            if !line.starts_with(':') {
+            if !line.starts_with(':') && !line.starts_with("use ") {
                 assert!(
                     !line.contains('_'),
                     "Non-comment line {} contains underscore: {line}",
@@ -1158,6 +1515,53 @@ mod tests {
                 );
             }
         }
+    }
+
+    #[test]
+    fn test_generate_stagel_format_code_succeeds_and_wraps_70_cols() {
+        let index = shared_test_graph_index();
+        let records = collect_format_const_records(index).unwrap();
+        assert!(!records.is_empty());
+        let code = generate_stagel_format_code_from_index(index).unwrap();
+        assert!(code.contains("ns std/format.\n"));
+        assert!(code.contains("use std/dc_val: dcVal }.\n"));
+        assert!(
+            code.contains(
+                "pub dcVal/fmtInteger structNew dcVal: u64:2228423 u64:0 }.\n"
+            )
+        );
+        assert!(
+            code.contains(
+                "pub dcVal/fmtU8 structNew dcVal: u64:2228427 u64:0 }.\n"
+            )
+        );
+        for (line_idx, line) in code.lines().enumerate() {
+            assert!(
+                line.chars().count() <= 70,
+                "Generated format.generated.sl3 line {} exceeds 70 cols ({}): {line}",
+                line_idx + 1,
+                line.chars().count()
+            );
+            if !line.starts_with(':') && !line.starts_with("use ") {
+                assert!(
+                    !line.contains('_'),
+                    "Non-comment line {} contains underscore: {line}",
+                    line_idx + 1
+                );
+            }
+        }
+        let repo_root = crate::find_repository_root().unwrap();
+        let graph_dir = repo_root.join("assets").join("data").join("graph");
+        assert_eq!(
+            generate_stagel_format_code(&graph_dir).unwrap(),
+            generate_stagel_format_code_with_pending_csv(&graph_dir).unwrap(),
+            "Format codegen with and without pending CSV overlay must be identical when CSVs and graph match"
+        );
+        assert_eq!(
+            generate_stagel_dc_code(&graph_dir).unwrap(),
+            generate_stagel_dc_code_with_pending_csv(&graph_dir).unwrap(),
+            "Dc codegen with and without pending CSV overlay must be identical when CSVs and graph match"
+        );
     }
 
     #[test]

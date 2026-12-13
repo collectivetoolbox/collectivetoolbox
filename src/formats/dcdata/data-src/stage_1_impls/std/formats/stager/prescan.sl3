@@ -25,7 +25,7 @@
 : routine signatures.
 ns std/formats/stager/prescan.
 use std/bytes: implode }.
-use std/dctf: dcVal }.
+use std/dc_val: dcVal }.
 use std/formats/stagel/chars:
     startsWithBytes endsWithBytes findByte stripPrefixBytes
     stripSuffixBytes u64ToAscii fmtSpan

@@ -23,9 +23,8 @@
 : parser for pure StageL 3 (`.sl3`).
 ns std/formats/stagel/parser.
 use std/bytes: implode }.
-use std/dctf:
-    dcVal dcNew dcShort dcBool tokAtomDc tokOptAtomDc tokIdent
-}.
+use std/dc_val: dcVal }.
+use std/dctf: dcNew dcShort dcBool tokAtomDc tokOptAtomDc tokIdent }.
 use std/dc:
     dcBeginModule dcBeginPositionalStructDecl dcBeginUseImport
     dcDeclareConst dcDeclarePub dcEndModule dcEndPositionalStructDecl

@@ -1576,7 +1576,7 @@ pub v/b/isStagerWideningConv srType/src srType/dst
 
 : Bridges Stage 1 carrier structs (`std/i128::i128Val`,
 : `std/u128::u128Val`, `std/bigint::bigInt`, `std/rat::ratVal`,
-: `std/dctf::dcVal`) to native StageR 3 primitive types.
+: `std/dc_val::dcVal`) to native StageR 3 primitive types.
 : @dc l8590018198
 pub v/srType/bridgeStage1TypeForStager srType/ty
     match field /ty kind:
@@ -1609,7 +1609,7 @@ pub v/srType/bridgeStage1TypeForStager srType/ty
                                 mkPrimType srTypeKind:primRat.
                             elif
                                 and
-                                    eq /ns "std//dctf"
+                                    eq /ns "std//dc_val"
                                     eq /nm "dcVal"
                                 mkPrimType srTypeKind:primDc.
                             else

@@ -28,8 +28,9 @@ use std/u128:
     u128Val u128Zero u128New from as u128From le as u128Le
     tryAdd as u128TryAdd tryMul as u128TryMul tryToU32 as u128ToU32
 }.
+use std/dc_val: dcVal }.
 use std/dctf:
-    dcVal dcNew dcShort dcFormat dcUnicode dcFromU128Raw dcShortId
+    dcNew dcShort dcFormat dcUnicode dcFromU128Raw dcShortId
     tokTypedNumberU128
 }.
 use std/dc:

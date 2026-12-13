@@ -23,7 +23,8 @@
 : Dcs)
 : public entry points and contract tests.
 ns std/formats/stagel.
-use std/dctf: dcVal dcShort dcShortId encodeDcStream }.
+use std/dc_val: dcVal }.
+use std/dctf: dcShort dcShortId encodeDcStream }.
 use std/dc: dcBeginModule dcEndModule }.
 use std/formats/stagel/parser: tryParseSl3ToDcVals }.
 

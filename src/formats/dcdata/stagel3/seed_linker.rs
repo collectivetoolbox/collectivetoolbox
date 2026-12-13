@@ -3590,7 +3590,7 @@ use std/u128: u128Val u128New from as u128From ::.
 use std/i128: i128Val from as i128From ::.
 use std/bigint: bigInt from as intFrom abs ::.
 use std/rat: ratVal from as ratFrom makeRat ::.
-use std/dctf: dcVal ::.
+use std/dc_val: dcVal ::.
 use std/dcs: dcFromU128 u128FromDc explode as dcsExplode implode as dcsImplode ::.
 use std/dcmst: byteLen dcsFromS sFromDcs explode as sExplode implode as sImplode ::.
 use std/math: add sub mul div rem mod truncRem wrapAdd wrapNeg bitAnd rotl shl clz lt neg ::.

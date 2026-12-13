@@ -30,7 +30,9 @@ pub(crate) use ctb_utilities::*;
 fn main() -> Result<()> {
     println!("cargo:rerun-if-changed=../../../assets/data/graph");
     println!("cargo:rerun-if-changed=dc.generated.rs");
+    println!("cargo:rerun-if-changed=data-src/stage_1_impls/std/dc_val.sl3");
     println!("cargo:rerun-if-changed=data-src/stage_1_impls/std/dc.generated.sl3");
+    println!("cargo:rerun-if-changed=data-src/stage_1_impls/std/format.generated.sl3");
     println!("cargo:rerun-if-changed=syntax/role.generated.rs");
 
     let repo_root = ctb_build_support::find_repository_root()?;
@@ -42,11 +44,26 @@ fn main() -> Result<()> {
         let index = ctb_build_support::graph_index::BuildGraphIndex::from_repo_root(
             &repo_root,
         )?;
-        if !index
-            .stagel_namespace_export_ids(&["std", "dc"])?
-            .is_empty()
+        let dc_sl3_path = repo_root
+            .join("src/formats/dcdata/data-src/stage_1_impls/std/dc.generated.sl3");
+        if !dc_sl3_path.exists()
+            || !index
+                .stagel_namespace_export_ids(&["std", "dc"])?
+                .is_empty()
         {
             ctb_build_support::dc_codegen::generate_stagel_dc_file(&repo_root)?;
+        }
+        let fmt_sl3_path = repo_root.join(
+            "src/formats/dcdata/data-src/stage_1_impls/std/format.generated.sl3",
+        );
+        if !fmt_sl3_path.exists()
+            || !index
+                .stagel_namespace_export_ids(&["std", "format"])?
+                .is_empty()
+        {
+            ctb_build_support::dc_codegen::generate_stagel_format_file(
+                &repo_root,
+            )?;
         }
     }
     ctb_build_support::dc_codegen::generate_role_file(&repo_root)?;

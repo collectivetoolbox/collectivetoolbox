@@ -28,7 +28,8 @@ use std/u128: u128Val }.
 use std/bigint:
     bigInt intZero from as bigFrom add as bigAdd mul as bigMul
 }.
-use std/dctf: dcVal dcShort dcFormat dcUnicode tokTypedNumberU128 }.
+use std/dc_val: dcVal }.
+use std/dctf: dcShort dcFormat dcUnicode tokTypedNumberU128 }.
 use std/dc:
     dcBase64Start dcBeginNumber dcEndNumber dcLangSay dcLocalNode
     dcNegative

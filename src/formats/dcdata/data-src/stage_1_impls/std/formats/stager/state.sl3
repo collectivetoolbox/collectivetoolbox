@@ -23,7 +23,8 @@
 : StageR 3 (`.sr3`).
 ns std/formats/stager/state.
 use std/bytes: implode }.
-use std/dctf: dcVal dcShort tokIdent }.
+use std/dc_val: dcVal }.
+use std/dctf: dcShort tokIdent }.
 use std/dc: dcPropagateOp }.
 use std/formats/stagel/chars:
     stripSuffixBytes fmtSpan checkValidIdent

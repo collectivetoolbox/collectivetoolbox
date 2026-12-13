@@ -82,8 +82,10 @@ const STAGE1_BOOTSTRAP_COMPILER_PATHS: &[&str] = &[
     "stage_1_impls/std/bigint.sl3",
     "stage_1_impls/std/rat.sl3",
     "stage_1_impls/std/math.sl3",
-    "stage_1_impls/std/dctf.sl3",
+    "stage_1_impls/std/dc_val.sl3",
     "stage_1_impls/std/dc.generated.sl3",
+    "stage_1_impls/std/format.generated.sl3",
+    "stage_1_impls/std/dctf.sl3",
     "stage_1_impls/std/dcs.sl3",
     "stage_1_impls/std/dcmst.sl3",
     "stage_1_impls/std/formats/stagel/chars.sl3",
@@ -113,8 +115,10 @@ const LINTER_CLOSURE_PATHS: &[&str] = &[
     "stage_1_impls/std/bigint.sl3",
     "stage_1_impls/std/rat.sl3",
     "stage_1_impls/std/math.sl3",
-    "stage_1_impls/std/dctf.sl3",
+    "stage_1_impls/std/dc_val.sl3",
     "stage_1_impls/std/dc.generated.sl3",
+    "stage_1_impls/std/format.generated.sl3",
+    "stage_1_impls/std/dctf.sl3",
     "stage_1_impls/std/dcs.sl3",
     "stage_1_impls/std/dcmst.sl3",
     "stage_2_impls/std/math.sr3",
@@ -132,8 +136,10 @@ const HOST_BRIDGE_CLOSURE_PATHS: &[&str] = &[
     "stage_1_impls/std/bigint.sl3",
     "stage_1_impls/std/rat.sl3",
     "stage_1_impls/std/math.sl3",
-    "stage_1_impls/std/dctf.sl3",
+    "stage_1_impls/std/dc_val.sl3",
     "stage_1_impls/std/dc.generated.sl3",
+    "stage_1_impls/std/format.generated.sl3",
+    "stage_1_impls/std/dctf.sl3",
     "stage_1_impls/std/dcs.sl3",
     "stage_1_impls/std/dcmst.sl3",
     "stage_1_impls/std/formats/stagel/chars.sl3",
@@ -247,6 +253,7 @@ impl NativeStage1Bootstrap {
         rel_paths: &[&str],
         append_pure_sl3_paths: &[&str],
         sr3_dctf_cache: &mut HashMap<String, Vec<u8>>,
+        bootstrap_host_bridge: bool,
     ) -> Result<ValidatedWorkspace> {
         let mut loaded_srcs = Vec::with_capacity(rel_paths.len());
         for &rel in rel_paths {
@@ -256,17 +263,19 @@ impl NativeStage1Bootstrap {
             })?;
             loaded_srcs.push((rel, src));
         }
-        let val_inputs: Vec<ModuleInput<'_>> = loaded_srcs
-            .iter()
-            .map(|(rel, src)| ModuleInput {
-                source_path: Some(rel),
-                source: src.as_str(),
-            })
-            .collect();
-        ctb_formats_dcdata::stagel3::stager_runner::validate_stager_or_mixed_workspace(
-            &val_inputs,
-            false,
-        )?;
+        if !bootstrap_host_bridge {
+            let val_inputs: Vec<ModuleInput<'_>> = loaded_srcs
+                .iter()
+                .map(|(rel, src)| ModuleInput {
+                    source_path: Some(rel),
+                    source: src.as_str(),
+                })
+                .collect();
+            ctb_formats_dcdata::stagel3::stager_runner::validate_stager_or_mixed_workspace(
+                &val_inputs,
+                false,
+            )?;
+        }
         let mut combined_dctf = Vec::new();
         for &(rel, ref src) in &loaded_srcs {
             if rel.ends_with(".sl3") {
@@ -462,11 +471,25 @@ pub fn sync_stage1_compiler_rust_file(
 pub fn generate_all_stager_rust_sources(
     repo_root: &Path,
 ) -> Result<(String, String)> {
+    generate_all_stager_rust_sources_with_options(repo_root, false)
+}
+
+/// Generates both `(stagel_linter_rs, stager_host_bridge_rs)` source strings,
+/// optionally skipping the stale host-bridge pre-check during carrier/validator bootstrap.
+pub fn generate_all_stager_rust_sources_with_options(
+    repo_root: &Path,
+    bootstrap_host_bridge: bool,
+) -> Result<(String, String)> {
     let root_buf = repo_root.to_path_buf();
     let handle = std::thread::Builder::new()
         .name(String::from("stager_codegen"))
         .stack_size(64 * 1024 * 1024)
-        .spawn(move || generate_all_stager_rust_sources_inner(&root_buf))?;
+        .spawn(move || {
+            generate_all_stager_rust_sources_inner(
+                &root_buf,
+                bootstrap_host_bridge,
+            )
+        })?;
     match handle.join() {
         Ok(res) => res,
         Err(_panic) => bail!("stager_codegen worker thread panicked"),
@@ -475,6 +498,7 @@ pub fn generate_all_stager_rust_sources(
 
 fn generate_all_stager_rust_sources_inner(
     repo_root: &Path,
+    bootstrap_host_bridge: bool,
 ) -> Result<(String, String)> {
     let data_src_dir = repo_root.join("src/formats/dcdata/data-src");
     let boot = NativeStage1Bootstrap::load(&data_src_dir)?;
@@ -491,6 +515,7 @@ fn generate_all_stager_rust_sources_inner(
         LINTER_CLOSURE_PATHS,
         &[],
         &mut sr3_dctf_cache,
+        bootstrap_host_bridge,
     )?;
     let linter_raw = transpile_workspace_to_rust(&linter_ws, &opts)?;
     let lint_bridge_mod =
@@ -528,6 +553,7 @@ fn generate_all_stager_rust_sources_inner(
         HOST_BRIDGE_CLOSURE_PATHS,
         &["stage_1_impls/std/stager3_to_stagel3.sl3"],
         &mut sr3_dctf_cache,
+        bootstrap_host_bridge,
     )?;
     let hb_raw = transpile_workspace_to_rust(&hb_ws, &opts)?;
     let hb_mod = find_mod_ident(&hb_ws, "std/formats/stager/host_bridge")?;
@@ -961,8 +987,21 @@ pub fn sync_generated_stager_rust_files(
     repo_root: &Path,
     check_only: bool,
 ) -> Result<usize> {
+    sync_generated_stager_rust_files_with_options(repo_root, check_only, false)
+}
+
+/// Synchronizes generated StageR Rust support files, optionally bypassing the prior
+/// compiled host-bridge pre-check during bootstrap before re-verifying with `--check`.
+pub fn sync_generated_stager_rust_files_with_options(
+    repo_root: &Path,
+    check_only: bool,
+    bootstrap_host_bridge: bool,
+) -> Result<usize> {
     let mut changed = sync_stage1_compiler_rust_file(repo_root, check_only)?;
-    let (linter_rs, hb_rs) = generate_all_stager_rust_sources(repo_root)?;
+    let (linter_rs, hb_rs) = generate_all_stager_rust_sources_with_options(
+        repo_root,
+        bootstrap_host_bridge,
+    )?;
     let targets = [
         (
             repo_root.join("src/build_support/lint/stagel_linter.generated.rs"),

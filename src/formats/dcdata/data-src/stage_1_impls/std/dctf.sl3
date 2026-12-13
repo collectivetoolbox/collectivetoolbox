@@ -23,17 +23,12 @@
 : stream
 : reader/builder helpers.
 ns std/dctf.
+use std/dc_val: dcVal }.
 use std/u128:
     u128Val u128Zero u128New from as u128FromU64 lt as u128Lt
     ge as u128Ge bitOr as u128BitOr u128ShlRaw u128ShrRaw
     clz as u128Clz
 }.
-
-: 128-bit Document Character scalar: slot 0 = `lo` (`u64`), slot 1 =
-: `hi`
-: (`u64`).
-: @dc l8589980641
-pub struct dcVal: u64 u64.
 
 : Sentinel returned by `dcShortId` and `dcFormatId` when a `dcVal` is
 : outside

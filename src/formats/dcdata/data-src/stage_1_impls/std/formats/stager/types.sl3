@@ -25,9 +25,8 @@
 : Dc parsers.
 ns std/formats/stager/types.
 use std/bytes: explode implode }.
-use std/dctf:
-    dcVal dcNew dcShort dcFormat dcShortId tokAtomDc tokIdent
-}.
+use std/dc_val: dcVal }.
+use std/dctf: dcNew dcShort dcFormat dcShortId tokAtomDc tokIdent }.
 use std/dc:
     dcBitAndOp dcBitNotOp dcBitOrOp dcBitXorOp dcByteLenOp dcClzOp
     dcCtzOp dcDcFromU128Op dcDcsFromSOp dcEqOp dcGeOp dcGtOp dcLeOp
