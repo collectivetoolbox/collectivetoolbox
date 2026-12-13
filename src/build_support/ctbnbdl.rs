@@ -1131,13 +1131,31 @@ pub fn push_atom_dc_with(
     if tok == DcShorthand::Short(203)
         || tok == framing.escape
         || tok == framing.evaluate_as_atom
+        || tok == DcShorthand::Short(2239)
     {
         out.push(framing.escape);
     }
     out.push(tok);
 }
 
-/// Consumes an `[atom_dc]` token at `*idx` from `tokens`, unescaping `255 203`, `255 255`, and `255 616`.
+fn push_for_each_target_atom_with(
+    out: &mut Vec<DcShorthand>,
+    tok: DcShorthand,
+    framing: CtbnbdlFramingDcs,
+) {
+    if matches!(
+        tok,
+        DcShorthand::Short(4 | 310 | 311 | 312 | 643 | 644)
+    ) {
+        out.push(DcShorthand::Short(2239));
+        out.push(tok);
+    } else {
+        push_atom_dc_with(out, tok, framing);
+    }
+}
+
+/// Consumes an `[atom_dc]` token at `*idx` from `tokens`, unescaping `255 203`, `255 255`,
+/// `255 616`, `255 2239`, and `2239 <quoted>`.
 #[must_use]
 pub fn consume_atom_dc_with(
     tokens: &[DcShorthand],
@@ -1151,11 +1169,22 @@ pub fn consume_atom_dc_with(
         if escaped == DcShorthand::Short(203)
             || escaped == framing.escape
             || escaped == framing.evaluate_as_atom
+            || escaped == DcShorthand::Short(2239)
         {
             *idx = idx.saturating_add(1);
             Some(escaped)
         } else {
             None
+        }
+    } else if tok == DcShorthand::Short(2239) {
+        let next = *tokens.get(*idx)?;
+        *idx = idx.saturating_add(1);
+        if next == framing.escape {
+            let escaped = *tokens.get(*idx)?;
+            *idx = idx.saturating_add(1);
+            Some(escaped)
+        } else {
+            Some(next)
         }
     } else if tok == framing.evaluate_as_atom {
         None
@@ -2429,8 +2458,381 @@ pub fn parse_statement_tokens_with(
     }
 }
 
-/// Encodes a `Dc 638 "For each"` relationship statement over a typed list of `[atom_dc]` targets:
-/// `638 <inner_verb> [atom_dc: <inner_subj>] [atom_dc: <inner_obj>] 310 <list_type> <t_1> [312 <t_2> ...] 311`.
+/// Compact representation of a single target or contiguous inclusive range of targets
+/// inside a `Dc 638 "Distribute statement over each element"` statement.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ForEachTargetSpan {
+    /// Single `[atom_dc]` target.
+    Single(DcShorthand),
+    /// Contiguous inclusive range `start..=end` within a single shorthand region
+    /// (`Unicode`, `Short`, `Format`, or `Long`, with `start <= end`).
+    InclusiveRange {
+        /// Inclusive lower bound.
+        start: DcShorthand,
+        /// Inclusive upper bound.
+        end: DcShorthand,
+    },
+}
+
+impl ForEachTargetSpan {
+    /// Constructs a validated [`Self::Single`] or [`Self::InclusiveRange`] (`start <= end` in the same region).
+    #[must_use]
+    pub const fn from_inclusive_bounds(
+        start: DcShorthand,
+        end: DcShorthand,
+    ) -> Option<Self> {
+        match (start, end) {
+            (DcShorthand::Unicode(s), DcShorthand::Unicode(e))
+                if s <= e && e <= 0x10_FFFF =>
+            {
+                if s == e {
+                    Some(Self::Single(start))
+                } else {
+                    Some(Self::InclusiveRange { start, end })
+                }
+            }
+            (DcShorthand::Short(s), DcShorthand::Short(e)) if s <= e => {
+                if s == e {
+                    Some(Self::Single(start))
+                } else {
+                    Some(Self::InclusiveRange { start, end })
+                }
+            }
+            (DcShorthand::Format(s), DcShorthand::Format(e)) if s <= e => {
+                if s == e {
+                    Some(Self::Single(start))
+                } else {
+                    Some(Self::InclusiveRange { start, end })
+                }
+            }
+            (DcShorthand::Long(s), DcShorthand::Long(e)) if s <= e => {
+                if s == e {
+                    Some(Self::Single(start))
+                } else {
+                    Some(Self::InclusiveRange { start, end })
+                }
+            }
+            _ => None,
+        }
+    }
+
+    /// Returns the number of discrete [`DcShorthand`] elements covered by this span.
+    #[must_use]
+    pub fn len_u128(&self) -> u128 {
+        match *self {
+            Self::Single(_) => 1,
+            Self::InclusiveRange { start, end } => match (start, end) {
+                (DcShorthand::Unicode(s), DcShorthand::Unicode(e)) => {
+                    u128::from(e).saturating_sub(u128::from(s)).saturating_add(1)
+                }
+                (DcShorthand::Short(s), DcShorthand::Short(e)) => {
+                    u128::from(e).saturating_sub(u128::from(s)).saturating_add(1)
+                }
+                (DcShorthand::Format(s), DcShorthand::Format(e)) => {
+                    // Reason for fallback: usize fits in u128 on all 32- and 64-bit targets.
+                    let s_u = u128::try_from(s).unwrap_or(u128::MAX);
+                    // Reason for fallback: usize fits in u128 on all 32- and 64-bit targets.
+                    let e_u = u128::try_from(e).unwrap_or(u128::MAX);
+                    e_u.saturating_sub(s_u).saturating_add(1)
+                }
+                (DcShorthand::Long(s), DcShorthand::Long(e)) => {
+                    e.saturating_sub(s).saturating_add(1)
+                }
+                _ => 0,
+            },
+        }
+    }
+
+    /// Returns `true` if `tok` falls within this span.
+    #[must_use]
+    pub const fn contains(&self, tok: DcShorthand) -> bool {
+        match (*self, tok) {
+            (Self::Single(s), t) => matches!(
+                (s, t),
+                (DcShorthand::Unicode(a), DcShorthand::Unicode(b)) if a == b
+            ) || matches!(
+                (s, t),
+                (DcShorthand::Short(a), DcShorthand::Short(b)) if a == b
+            ) || matches!(
+                (s, t),
+                (DcShorthand::Format(a), DcShorthand::Format(b)) if a == b
+            ) || matches!(
+                (s, t),
+                (DcShorthand::Long(a), DcShorthand::Long(b)) if a == b
+            ),
+            (Self::InclusiveRange { start, end }, t) => match (start, end, t) {
+                (
+                    DcShorthand::Unicode(s),
+                    DcShorthand::Unicode(e),
+                    DcShorthand::Unicode(x),
+                ) => x >= s && x <= e,
+                (
+                    DcShorthand::Short(s),
+                    DcShorthand::Short(e),
+                    DcShorthand::Short(x),
+                ) => x >= s && x <= e,
+                (
+                    DcShorthand::Format(s),
+                    DcShorthand::Format(e),
+                    DcShorthand::Format(x),
+                ) => x >= s && x <= e,
+                (
+                    DcShorthand::Long(s),
+                    DcShorthand::Long(e),
+                    DcShorthand::Long(x),
+                ) => x >= s && x <= e,
+                _ => false,
+            },
+        }
+    }
+
+    /// Returns the first element in this span.
+    #[must_use]
+    pub const fn first(&self) -> DcShorthand {
+        match *self {
+            Self::Single(s) | Self::InclusiveRange { start: s, .. } => s,
+        }
+    }
+
+    /// Returns the last element in this span.
+    #[must_use]
+    pub const fn last(&self) -> DcShorthand {
+        match *self {
+            Self::Single(s) | Self::InclusiveRange { end: s, .. } => s,
+        }
+    }
+
+    /// Appends all discrete [`DcShorthand`] values in this span to `out`, returning `false`
+    /// if the span exceeds `max_expand`.
+    #[must_use]
+    pub fn expand_bounded_into(
+        &self,
+        out: &mut Vec<DcShorthand>,
+        max_expand: u128,
+    ) -> bool {
+        if self.len_u128() > max_expand {
+            return false;
+        }
+        match *self {
+            Self::Single(s) => {
+                out.push(s);
+                true
+            }
+            Self::InclusiveRange { start, end } => match (start, end) {
+                (DcShorthand::Unicode(s), DcShorthand::Unicode(e)) => {
+                    for cp in s..=e {
+                        out.push(DcShorthand::Unicode(cp));
+                    }
+                    true
+                }
+                (DcShorthand::Short(s), DcShorthand::Short(e)) => {
+                    for id in s..=e {
+                        out.push(DcShorthand::Short(id));
+                    }
+                    true
+                }
+                (DcShorthand::Format(s), DcShorthand::Format(e)) => {
+                    for id in s..=e {
+                        out.push(DcShorthand::Format(id));
+                    }
+                    true
+                }
+                (DcShorthand::Long(s), DcShorthand::Long(e)) => {
+                    for id in s..=e {
+                        out.push(DcShorthand::Long(id));
+                    }
+                    true
+                }
+                _ => false,
+            },
+        }
+    }
+
+    /// Coalesces runs of `>= 3` consecutive ascending [`DcShorthand`] values in the same region
+    /// into [`Self::InclusiveRange`] entries while keeping 1- and 2-element runs as [`Self::Single`].
+    #[must_use]
+    pub fn coalesce_shorthands(targets: &[DcShorthand]) -> Vec<Self> {
+        let is_consecutive = |prev: DcShorthand, next: DcShorthand| -> bool {
+            match (prev, next) {
+                (DcShorthand::Unicode(a), DcShorthand::Unicode(b)) => {
+                    a.checked_add(1) == Some(b) && b <= 0x10_FFFF
+                }
+                (DcShorthand::Short(a), DcShorthand::Short(b)) => {
+                    a.checked_add(1) == Some(b)
+                }
+                (DcShorthand::Format(a), DcShorthand::Format(b)) => {
+                    a.checked_add(1) == Some(b)
+                }
+                (DcShorthand::Long(a), DcShorthand::Long(b)) => {
+                    a.checked_add(1) == Some(b)
+                }
+                _ => false,
+            }
+        };
+
+        let mut out = Vec::new();
+        let mut i = 0usize;
+        while let Some(&start) = targets.get(i) {
+            let mut end = start;
+            let mut run_len = 1usize;
+            while let Some(&next) = targets.get(i.saturating_add(run_len)) {
+                if is_consecutive(end, next) {
+                    end = next;
+                    run_len = run_len.saturating_add(1);
+                } else {
+                    break;
+                }
+            }
+            if run_len >= 3 {
+                out.push(Self::InclusiveRange { start, end });
+            } else {
+                for offset in 0..run_len {
+                    if let Some(&elem) = targets.get(i.saturating_add(offset)) {
+                        out.push(Self::Single(elem));
+                    }
+                }
+            }
+            i = i.saturating_add(run_len);
+        }
+        out
+    }
+}
+
+fn step_shorthand_by(tok: DcShorthand, delta: i8) -> Option<DcShorthand> {
+    match (tok, delta) {
+        (DcShorthand::Unicode(v), 1) => {
+            v.checked_add(1).filter(|&x| x <= 0x10_FFFF).map(DcShorthand::Unicode)
+        }
+        (DcShorthand::Unicode(v), -1) => {
+            v.checked_sub(1).map(DcShorthand::Unicode)
+        }
+        (DcShorthand::Short(v), 1) => {
+            v.checked_add(1).map(DcShorthand::Short)
+        }
+        (DcShorthand::Short(v), -1) => {
+            v.checked_sub(1).map(DcShorthand::Short)
+        }
+        (DcShorthand::Format(v), 1) => {
+            v.checked_add(1).map(DcShorthand::Format)
+        }
+        (DcShorthand::Format(v), -1) => {
+            v.checked_sub(1).map(DcShorthand::Format)
+        }
+        (DcShorthand::Long(v), 1) => v.checked_add(1).map(DcShorthand::Long),
+        (DcShorthand::Long(v), -1) => v.checked_sub(1).map(DcShorthand::Long),
+        _ => None,
+    }
+}
+
+fn consume_dc_643_atom_range_with(
+    tokens: &[DcShorthand],
+    idx: &mut usize,
+    framing: CtbnbdlFramingDcs,
+) -> Option<ForEachTargetSpan> {
+    let head = *tokens.get(*idx)?;
+    if head == DcShorthand::Short(643) {
+        *idx = idx.saturating_add(1);
+        let range_type = *tokens.get(*idx)?;
+        if range_type != DcShorthand::Short(640) {
+            return None;
+        }
+        *idx = idx.saturating_add(1);
+        let start = if tokens.get(*idx) == Some(&DcShorthand::Short(644)) {
+            *idx = idx.saturating_add(1);
+            let raw = consume_atom_dc_with(tokens, idx, framing)?;
+            step_shorthand_by(raw, 1)?
+        } else {
+            consume_atom_dc_with(tokens, idx, framing)?
+        };
+        let end = if tokens.get(*idx) == Some(&DcShorthand::Short(644)) {
+            *idx = idx.saturating_add(1);
+            let raw = consume_atom_dc_with(tokens, idx, framing)?;
+            step_shorthand_by(raw, -1)?
+        } else {
+            consume_atom_dc_with(tokens, idx, framing)?
+        };
+        ForEachTargetSpan::from_inclusive_bounds(start, end)
+    } else if head == DcShorthand::Short(4) {
+        *idx = idx.saturating_add(1);
+        let start = consume_atom_dc_with(tokens, idx, framing)?;
+        let end = consume_atom_dc_with(tokens, idx, framing)?;
+        ForEachTargetSpan::from_inclusive_bounds(start, end)
+    } else {
+        None
+    }
+}
+
+/// Encodes a `Dc 638 "Distribute statement over each element"` statement from pre-coalesced
+/// [`ForEachTargetSpan`] items:
+/// - Single contiguous `Atom Dc` range: `638 <inner_verb> <inner_subj> <inner_obj> 643 640 <start> <end>`
+/// - Otherwise: `638 <inner_verb> <inner_subj> <inner_obj> 310 <list_type> <item_1> [312 <item_i> ...] 311`
+#[must_use]
+pub fn encode_for_each_statement_spans_with(
+    inner_verb: DcShorthand,
+    inner_subj: DcShorthand,
+    inner_obj: DcShorthand,
+    list_type: DcShorthand,
+    spans: &[ForEachTargetSpan],
+    framing: CtbnbdlFramingDcs,
+) -> Vec<DcShorthand> {
+    if list_type == DcShorthand::Short(640)
+        && let &[ForEachTargetSpan::InclusiveRange { start, end }] = spans
+    {
+        let mut out = Vec::with_capacity(10);
+        out.push(DcShorthand::Short(638));
+        out.push(inner_verb);
+        push_atom_dc_with(&mut out, inner_subj, framing);
+        push_atom_dc_with(&mut out, inner_obj, framing);
+        out.push(DcShorthand::Short(643));
+        out.push(DcShorthand::Short(640));
+        push_for_each_target_atom_with(&mut out, start, framing);
+        push_for_each_target_atom_with(&mut out, end, framing);
+        return out;
+    }
+
+    let mut out =
+        Vec::with_capacity(spans.len().saturating_mul(4).saturating_add(7));
+    out.push(DcShorthand::Short(638));
+    out.push(inner_verb);
+    push_atom_dc_with(&mut out, inner_subj, framing);
+    push_atom_dc_with(&mut out, inner_obj, framing);
+    out.push(DcShorthand::Short(310));
+    out.push(list_type);
+    for (i, &span) in spans.iter().enumerate() {
+        if i > 0 {
+            out.push(DcShorthand::Short(312));
+        }
+        match span {
+            ForEachTargetSpan::Single(target) => {
+                push_for_each_target_atom_with(&mut out, target, framing);
+            }
+            ForEachTargetSpan::InclusiveRange { start, end } => {
+                if list_type == DcShorthand::Short(640) {
+                    out.push(DcShorthand::Short(643));
+                    out.push(DcShorthand::Short(640));
+                    push_for_each_target_atom_with(&mut out, start, framing);
+                    push_for_each_target_atom_with(&mut out, end, framing);
+                } else {
+                    let mut expanded = Vec::new();
+                    if span.expand_bounded_into(&mut expanded, 1_114_112) {
+                        for (j, &t) in expanded.iter().enumerate() {
+                            if j > 0 {
+                                out.push(DcShorthand::Short(312));
+                            }
+                            push_for_each_target_atom_with(&mut out, t, framing);
+                        }
+                    }
+                }
+            }
+        }
+    }
+    out.push(DcShorthand::Short(311));
+    out
+}
+
+/// Encodes a `Dc 638 "For each"` relationship statement over a typed list of `[atom_dc]` targets,
+/// coalescing runs of `>= 3` consecutive targets into `Dc 643 "Range"` (`643 640 <start> <end>`)
+/// when `list_type == Short(640)`.
 #[must_use]
 pub fn encode_for_each_statement_tokens_with(
     inner_verb: DcShorthand,
@@ -2440,29 +2842,28 @@ pub fn encode_for_each_statement_tokens_with(
     targets: &[DcShorthand],
     framing: CtbnbdlFramingDcs,
 ) -> Vec<DcShorthand> {
-    let mut out =
-        Vec::with_capacity(targets.len().saturating_mul(2).saturating_add(7));
-    out.push(DcShorthand::Short(638));
-    out.push(inner_verb);
-    push_atom_dc_with(&mut out, inner_subj, framing);
-    push_atom_dc_with(&mut out, inner_obj, framing);
-    out.push(DcShorthand::Short(310));
-    out.push(list_type);
-    for (i, &target) in targets.iter().enumerate() {
-        if i > 0 {
-            out.push(DcShorthand::Short(312));
-        }
-        push_atom_dc_with(&mut out, target, framing);
+    if list_type == DcShorthand::Short(640) {
+        let spans = ForEachTargetSpan::coalesce_shorthands(targets);
+        encode_for_each_statement_spans_with(
+            inner_verb, inner_subj, inner_obj, list_type, &spans, framing,
+        )
+    } else {
+        let spans: Vec<ForEachTargetSpan> = targets
+            .iter()
+            .copied()
+            .map(ForEachTargetSpan::Single)
+            .collect();
+        encode_for_each_statement_spans_with(
+            inner_verb, inner_subj, inner_obj, list_type, &spans, framing,
+        )
     }
-    out.push(DcShorthand::Short(311));
-    out
 }
 
-/// Parses a `Dc 638 "For each"` relationship statement node
-/// (`638 <inner_verb> <inner_subj> <inner_obj> (310 <list_type> <elem_1> [312 <elem_2> ...] 311 | <atom_dc>)`)
-/// into `(inner_verb, inner_subj, inner_obj, list_type, expanded_targets)`.
+/// Parses a `Dc 638 "Distribute statement over each element"` relationship statement node
+/// (`638 <inner_verb> <inner_subj> <inner_obj> (310 <list_type> <elem_or_range>... 311 | [643:] | <atom_dc>)`)
+/// into compact [`ForEachTargetSpan`] items without eagerly materializing large ranges.
 #[must_use]
-pub fn parse_for_each_statement_tokens_with(
+pub fn parse_for_each_statement_spans_with(
     tokens: &[DcShorthand],
     framing: CtbnbdlFramingDcs,
 ) -> Option<(
@@ -2470,7 +2871,7 @@ pub fn parse_for_each_statement_tokens_with(
     DcShorthand,
     DcShorthand,
     DcShorthand,
-    Vec<DcShorthand>,
+    Vec<ForEachTargetSpan>,
 )> {
     if tokens.first() != Some(&DcShorthand::Short(638)) {
         return None;
@@ -2493,33 +2894,21 @@ pub fn parse_for_each_statement_tokens_with(
         {
             return None;
         }
-        let mut targets = Vec::new();
+        let allow_atom_ranges = list_type == DcShorthand::Short(640);
+        let mut spans = Vec::new();
         while idx < end_idx {
-            if tokens.get(idx) == Some(&DcShorthand::Short(4)) {
-                idx = idx.saturating_add(1);
-                let start_tok =
-                    consume_atom_dc_with(tokens, &mut idx, framing)?;
-                let end_tok = consume_atom_dc_with(tokens, &mut idx, framing)?;
-                match (start_tok, end_tok) {
-                    (DcShorthand::Long(s), DcShorthand::Long(e))
-                        if s <= e && e.saturating_sub(s) <= 1_000_000 =>
-                    {
-                        for id in s..=e {
-                            targets.push(DcShorthand::Long(id));
-                        }
-                    }
-                    (DcShorthand::Short(s), DcShorthand::Short(e))
-                        if s <= e =>
-                    {
-                        for id in s..=e {
-                            targets.push(DcShorthand::Short(id));
-                        }
-                    }
-                    _ => return None,
-                }
+            if allow_atom_ranges
+                && matches!(
+                    tokens.get(idx),
+                    Some(DcShorthand::Short(643 | 4))
+                )
+            {
+                let range_span =
+                    consume_dc_643_atom_range_with(tokens, &mut idx, framing)?;
+                spans.push(range_span);
             } else {
                 let elem = consume_atom_dc_with(tokens, &mut idx, framing)?;
-                targets.push(elem);
+                spans.push(ForEachTargetSpan::Single(elem));
             }
             if idx > end_idx {
                 return None;
@@ -2534,10 +2923,24 @@ pub fn parse_for_each_statement_tokens_with(
                 }
             }
         }
-        if targets.is_empty() {
+        if spans.is_empty() {
             None
         } else {
-            Some((inner_verb, inner_subj, inner_obj, list_type, targets))
+            Some((inner_verb, inner_subj, inner_obj, list_type, spans))
+        }
+    } else if matches!(tokens.get(idx), Some(DcShorthand::Short(643 | 4))) {
+        let range_span =
+            consume_dc_643_atom_range_with(tokens, &mut idx, framing)?;
+        if idx == tokens.len() {
+            Some((
+                inner_verb,
+                inner_subj,
+                inner_obj,
+                DcShorthand::Short(640),
+                vec![range_span],
+            ))
+        } else {
+            None
         }
     } else {
         let elem = consume_atom_dc_with(tokens, &mut idx, framing)?;
@@ -2547,11 +2950,48 @@ pub fn parse_for_each_statement_tokens_with(
                 inner_subj,
                 inner_obj,
                 DcShorthand::Short(640),
-                vec![elem],
+                vec![ForEachTargetSpan::Single(elem)],
             ))
         } else {
             None
         }
+    }
+}
+
+/// Parses a `Dc 638 "For each"` relationship statement node
+/// (`638 <inner_verb> <inner_subj> <inner_obj> (310 <list_type> <elem_1> [312 <elem_2> ...] 311 | [643:] | <atom_dc>)`)
+/// into `(inner_verb, inner_subj, inner_obj, list_type, expanded_targets)`.
+#[must_use]
+pub fn parse_for_each_statement_tokens_with(
+    tokens: &[DcShorthand],
+    framing: CtbnbdlFramingDcs,
+) -> Option<(
+    DcShorthand,
+    DcShorthand,
+    DcShorthand,
+    DcShorthand,
+    Vec<DcShorthand>,
+)> {
+    let (inner_verb, inner_subj, inner_obj, list_type, spans) =
+        parse_for_each_statement_spans_with(tokens, framing)?;
+    let mut total: u128 = 0;
+    for sp in &spans {
+        total = total.saturating_add(sp.len_u128());
+    }
+    if total > 1_114_112 {
+        return None;
+    }
+    let cap = usize::try_from(total).ok()?;
+    let mut targets = Vec::with_capacity(cap);
+    for sp in &spans {
+        if !sp.expand_bounded_into(&mut targets, 1_114_112) {
+            return None;
+        }
+    }
+    if targets.is_empty() {
+        None
+    } else {
+        Some((inner_verb, inner_subj, inner_obj, list_type, targets))
     }
 }
 
@@ -2633,7 +3073,7 @@ fn compute_active_node_ids_with(
     let sh_data_source = DcShorthand::Short(635);
     for node in nodes {
         if let Some((inner_verb, _, inner_obj, _, _)) =
-            parse_for_each_statement_tokens_with(&node.tokens, framing)
+            parse_for_each_statement_spans_with(&node.tokens, framing)
         {
             if inner_verb == framing.has_a && inner_obj == sh_data_source {
                 provenance_stmt_ids.insert(node.id);
@@ -3258,6 +3698,118 @@ mod tests {
         assert_eq!(res_nodes[1].id, n2.id);
         assert_eq!(res_nodes[1].tokens, n2.tokens);
         assert_eq!(res_nodes[1].created_ns, n2.created_ns);
+        Ok(())
+    }
+
+    #[test]
+    fn test_for_each_dc_643_ranges_and_quoted_delimiters_roundtrip()
+    -> Result<()> {
+        let framing = test_framing();
+        let base = SYSTEM_REGION_START + 500;
+
+        // 1. Single contiguous run of >= 3 Long IDs coalesces into compact 8-token `638 ... 643 640 l<s> l<e>`.
+        let contiguous_longs = vec![
+            DcShorthand::Long(base),
+            DcShorthand::Long(base + 1),
+            DcShorthand::Long(base + 2),
+            DcShorthand::Long(base + 3),
+        ];
+        let enc_single_range = encode_for_each_statement_tokens_with(
+            DcShorthand::Short(584),
+            DcShorthand::Short(639),
+            DcShorthand::Short(635),
+            DcShorthand::Short(640),
+            &contiguous_longs,
+            framing,
+        );
+        assert_eq!(
+            enc_single_range,
+            vec![
+                DcShorthand::Short(638),
+                DcShorthand::Short(584),
+                DcShorthand::Short(639),
+                DcShorthand::Short(635),
+                DcShorthand::Short(643),
+                DcShorthand::Short(640),
+                DcShorthand::Long(base),
+                DcShorthand::Long(base + 3),
+            ]
+        );
+        let (_, _, _, _, parsed_longs) =
+            parse_for_each_statement_tokens_with(&enc_single_range, framing)
+                .context("Failed to parse single Dc 643 range")?;
+        assert_eq!(parsed_longs, contiguous_longs);
+
+        // 2. Mixed Unicode runs + singletons + literal `Dc 643` / `Dc 311` / `Dc 312` atoms roundtrip without collision.
+        let mixed_targets = vec![
+            DcShorthand::Unicode(0x41),
+            DcShorthand::Unicode(0x42),
+            DcShorthand::Unicode(0x43),
+            DcShorthand::Unicode(0x5F),
+            DcShorthand::Short(643),
+            DcShorthand::Short(312),
+            DcShorthand::Short(311),
+            DcShorthand::Format(10),
+            DcShorthand::Format(11),
+            DcShorthand::Format(12),
+        ];
+        let enc_mixed = encode_for_each_statement_tokens_with(
+            DcShorthand::Short(586),
+            DcShorthand::Short(639),
+            DcShorthand::Long(base),
+            DcShorthand::Short(640),
+            &mixed_targets,
+            framing,
+        );
+        let (_, _, _, list_ty, parsed_mixed) =
+            parse_for_each_statement_tokens_with(&enc_mixed, framing)
+                .context("Failed to parse mixed Dc 643 + quoted atoms list")?;
+        assert_eq!(list_ty, DcShorthand::Short(640));
+        assert_eq!(parsed_mixed, mixed_targets);
+
+        // 3. Exclusive endpoints (`Dc 644`) narrow `u40..u44` open interval to `u41..=u43`.
+        let excl_tokens = vec![
+            DcShorthand::Short(638),
+            DcShorthand::Short(586),
+            DcShorthand::Short(639),
+            DcShorthand::Long(base),
+            DcShorthand::Short(643),
+            DcShorthand::Short(640),
+            DcShorthand::Short(644),
+            DcShorthand::Unicode(0x40),
+            DcShorthand::Short(644),
+            DcShorthand::Unicode(0x44),
+        ];
+        let (_, _, _, _, parsed_excl) =
+            parse_for_each_statement_tokens_with(&excl_tokens, framing)
+                .context("Failed to parse Dc 644 exclusive range bounds")?;
+        assert_eq!(
+            parsed_excl,
+            vec![
+                DcShorthand::Unicode(0x41),
+                DcShorthand::Unicode(0x42),
+                DcShorthand::Unicode(0x43),
+            ]
+        );
+
+        // 4. Non-`640` list type (`275` `*`) does NOT treat `643 ...` as an `Atom Dc` sub-range (no collision).
+        let non_atom_list = vec![
+            DcShorthand::Short(638),
+            DcShorthand::Short(586),
+            DcShorthand::Short(639),
+            DcShorthand::Long(base),
+            DcShorthand::Short(310),
+            DcShorthand::Short(275),
+            DcShorthand::Short(643),
+            DcShorthand::Short(640),
+            DcShorthand::Unicode(0x41),
+            DcShorthand::Unicode(0x5A),
+            DcShorthand::Short(311),
+        ];
+        assert!(
+            parse_for_each_statement_spans_with(&non_atom_list, framing)
+                .is_none()
+        );
         Ok(())
     }
 }

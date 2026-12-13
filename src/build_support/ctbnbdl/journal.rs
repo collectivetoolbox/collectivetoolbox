@@ -1850,6 +1850,7 @@ fn try_synthesize_pending_for_verified_csv_tail(
     let sh_end_list = get_req("EndList")?;
     let sh_has_value = get_req("HasValue")?;
     let sh_csv_db = get_req("CollectiveToolboxDcCsvSeedDatabase")?;
+    let opt_value_range = active_ident_to_short.get("ValueRange").copied();
 
     let mut claim_targets_by_id: HashMap<u128, Vec<u128>> = HashMap::new();
     for node in appended_nodes {
@@ -1870,6 +1871,29 @@ fn try_synthesize_pending_for_verified_csv_tail(
             claim_targets_by_id.insert(node.id, vec![target_id]);
             continue;
         }
+        if let &[
+            dist,
+            ha,
+            te,
+            prop,
+            vr,
+            ta,
+            DcShorthand::Long(start_id),
+            DcShorthand::Long(end_id),
+        ] = toks
+            && dist == sh_dist
+            && ha == sh_has_a
+            && te == sh_this_elem
+            && prop == sh_data_source
+            && Some(vr) == opt_value_range
+            && ta == sh_type_atom
+            && start_id <= end_id
+            && end_id.saturating_sub(start_id) <= 1_000_000
+        {
+            claim_targets_by_id
+                .insert(node.id, (start_id..=end_id).collect());
+            continue;
+        }
         if toks.len() >= 8
             && toks.get(0) == Some(&sh_dist)
             && toks.get(1) == Some(&sh_has_a)
@@ -1884,12 +1908,29 @@ fn try_synthesize_pending_for_verified_csv_tail(
             let mut targets: Vec<u128> = Vec::new();
             let mut valid = true;
             while idx < end_idx {
-                let Some(&DcShorthand::Long(target_id)) = toks.get(idx) else {
+                if Some(toks.get(idx).copied()) == opt_value_range.map(Some)
+                    && toks.get(idx.saturating_add(1)) == Some(&sh_type_atom)
+                    && let (
+                        Some(&DcShorthand::Long(start_id)),
+                        Some(&DcShorthand::Long(end_id)),
+                    ) = (
+                        toks.get(idx.saturating_add(2)),
+                        toks.get(idx.saturating_add(3)),
+                    )
+                    && start_id <= end_id
+                    && end_id.saturating_sub(start_id) <= 1_000_000
+                {
+                    targets.extend(start_id..=end_id);
+                    idx = idx.saturating_add(4);
+                } else if let Some(&DcShorthand::Long(target_id)) =
+                    toks.get(idx)
+                {
+                    targets.push(target_id);
+                    idx = idx.saturating_add(1);
+                } else {
                     valid = false;
                     break;
-                };
-                targets.push(target_id);
-                idx = idx.saturating_add(1);
+                }
                 if idx < end_idx {
                     if toks.get(idx) != Some(&sh_sep) {
                         valid = false;
