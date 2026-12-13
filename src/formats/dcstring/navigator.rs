@@ -780,7 +780,9 @@ impl<'a> DcDocumentNavigator<'a> {
             else {
                 break;
             };
-            if tok.fills_role_with(DcRole::Escape, resolver) {
+            if tok.fills_role_with(DcRole::Escape, resolver)
+                || tok.fills_role_with(DcRole::QuoteFollowingDcAsAtom, resolver)
+            {
                 if let Ok(Some((_, after_esc))) =
                     self.read_token_or_binary_at(after_tok)
                 {
@@ -897,6 +899,10 @@ impl<'a> DcDocumentNavigator<'a> {
                 {
                     let next_pos = if first_tok
                         .fills_role_with(DcRole::Escape, resolver)
+                        || first_tok.fills_role_with(
+                            DcRole::QuoteFollowingDcAsAtom,
+                            resolver,
+                        )
                     {
                         // Reason for fallback: a trailing escape token at EOF has no escaped operand, so header-pin scan stops at after_first.
                         self.read_token_or_binary_at(after_first)
@@ -2289,20 +2295,6 @@ impl<'a> DcDocumentNavigator<'a> {
             )?;
         }
 
-        if Self::is_most_recent_node_id_tag(first_dc, resolver) {
-            let in_header =
-                self.is_header_position_for_pin(start_offset, resolver);
-            let cand = self.read_pin_candidate_after_tag(
-                start_offset,
-                after_first,
-                self.active_span.end,
-                resolver,
-            );
-            if in_header || !cand.arg_escaped {
-                self.apply_header_pin_candidate(cand, policy)?;
-            }
-        }
-
         let prefix_stub = |end_offset: u64| -> DcFrameStub {
             DcFrameStub {
                 head_dc: first_dc,
@@ -2373,6 +2365,20 @@ impl<'a> DcDocumentNavigator<'a> {
         {
             self.cursor = after_first;
             return Ok(Some(prefix_stub(after_first)));
+        }
+
+        if Self::is_most_recent_node_id_tag(first_dc, resolver) {
+            let in_header =
+                self.is_header_position_for_pin(start_offset, resolver);
+            let cand = self.read_pin_candidate_after_tag(
+                start_offset,
+                after_first,
+                self.active_span.end,
+                resolver,
+            );
+            if in_header || !cand.arg_escaped {
+                self.apply_header_pin_candidate(cand, policy)?;
+            }
         }
 
         // 1. Check if this is a raw or textual binary encapsulation (Dc 203)

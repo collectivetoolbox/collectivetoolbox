@@ -533,6 +533,7 @@ impl_forgiving_default_via_default!(
     Natural,
     Integer,
     BinaryPayload,
+    DcChar,
     DcMstring,
     DcString
 );

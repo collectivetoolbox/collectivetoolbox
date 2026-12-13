@@ -35,7 +35,9 @@ pub use ctb_utilities::ipc::service_prelude::*;
 
 pub mod cli;
 pub mod trace_dc_schema;
-pub use trace_dc_schema::WASM_EXECUTION_TRACE_DC_SCHEMA_VERSION;
+pub use trace_dc_schema::{
+    WASM_REPLAY_LOG_SCHEMA_VERSION, WasmReplayHostResponse, WasmReplayLog,
+};
 
 use ctb_utilities::ipc::service_traits::{
     ChildIpcContext, renderer::RenderSettings,
@@ -963,23 +965,42 @@ pub enum RuntimeValue {
     Never,
 }
 
+mod serde_opt_dc_char {
+    use super::DcChar;
+    use serde::{Deserialize, Deserializer, Serialize, Serializer};
+
+    pub(super) fn serialize<S: Serializer>(
+        val: &Option<DcChar>,
+        serializer: S,
+    ) -> std::result::Result<S::Ok, S::Error> {
+        val.map(DcChar::to_u128).serialize(serializer)
+    }
+
+    pub(super) fn deserialize<'de, D: Deserializer<'de>>(
+        deserializer: D,
+    ) -> std::result::Result<Option<DcChar>, D::Error> {
+        Option::<u128>::deserialize(deserializer)
+            .map(|opt| opt.map(DcChar::from_u128))
+    }
+}
+
 /// Capability privilege requested by a running document.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum Privilege {
-    /// Filesystem input/output.
+    /// Filesystem input/output (`Dc 1957`).
     FileIo,
-    /// Network communication.
+    /// Network communication (`Dc 1958`).
     Network,
-    /// High-resolution timers or performance counters.
+    /// High-resolution timers or clock operations (`Dc 1959`).
     HighResolutionTimers,
-    /// Excessive compute budget exhausted before the document is fully parsed.
+    /// Compute-quota exhaustion or explicit additional compute-quota request (`Dc 1960`).
     ExcessiveCompute,
     /// Read-only minimal query of the active System graph (`Dc 1939`).
     SystemGraphQuery,
     /// Pure child WebAssembly execution (`Dc 1940`) under shared task quotas.
     ExecutePureWasm,
-    /// Custom privileged operation.
-    Custom(String),
+    /// Unrecognized or malformed capability request head token (fail-closed).
+    Unrecognized(#[serde(with = "serde_opt_dc_char")] Option<DcChar>),
 }
 
 impl Privilege {
@@ -990,10 +1011,12 @@ impl Privilege {
         request: &DcMstr,
         resolver: &dyn SyntaxRuleResolver,
     ) -> Self {
-        if let Ok(dc_str) = request.to_dc_string()
-            && let Some(first) = dc_str.chars().next()
-        {
-            let first_u = first.to_u128();
+        let first = request
+            .to_dc_string()
+            .ok()
+            .and_then(|dc_str| dc_str.chars().next());
+        if let Some(ch) = first {
+            let first_u = ch.to_u128();
             if resolver
                 .token_fills_role(first_u, DcRole::MinimalSystemGraphQuery)
             {
@@ -1004,8 +1027,28 @@ impl Privilege {
             {
                 return Self::ExecutePureWasm;
             }
+            if resolver
+                .token_fills_role(first_u, DcRole::HostFilesystemOperation)
+            {
+                return Self::FileIo;
+            }
+            if resolver.token_fills_role(first_u, DcRole::HostNetworkOperation)
+            {
+                return Self::Network;
+            }
+            if resolver
+                .token_fills_role(first_u, DcRole::HostClockTimerOperation)
+            {
+                return Self::HighResolutionTimers;
+            }
+            if resolver.token_fills_role(
+                first_u,
+                DcRole::RequestAdditionalComputeQuota,
+            ) {
+                return Self::ExcessiveCompute;
+            }
         }
-        Self::from_request_dc_ascii_fallback(request)
+        Self::Unrecognized(first)
     }
 
     /// Classifies a capability request `DcMstr` emitted by a WASM module
@@ -1015,26 +1058,6 @@ impl Privilege {
         let default_res =
             ctb_formats_dcstring::syntax::default_syntax_resolver();
         Self::from_request_dc_with_resolver(request, default_res.as_ref())
-    }
-
-    fn from_request_dc_ascii_fallback(request: &DcMstr) -> Self {
-        let mut ascii = String::new();
-        if let Ok(dc_str) = request.to_dc_string() {
-            for ch in dc_str.chars() {
-                if let Some(c) = ch.as_char()
-                    && (c.is_ascii_alphanumeric() || c == '_' || c == ':')
-                {
-                    ascii.push(c);
-                }
-            }
-        }
-        match ascii.as_str() {
-            "FileIo" | "file_io" => Self::FileIo,
-            "Network" | "network" => Self::Network,
-            "HighResolutionTimers" | "timers" => Self::HighResolutionTimers,
-            "ExcessiveCompute" | "excessive_compute" => Self::ExcessiveCompute,
-            other => Self::Custom(other.to_owned()),
-        }
     }
 }
 
@@ -1438,24 +1461,30 @@ impl ExecutionContext {
         Ok(PermissionDecision::Allow)
     }
 
-    fn default_capability_response(decision: PermissionDecision) -> DcMstring {
-        let mut resp = DcMstring::new();
+    pub(crate) fn default_capability_response(
+        decision: PermissionDecision,
+    ) -> DcMstring {
         match decision {
             PermissionDecision::Allow => {
+                let mut resp = DcMstring::new();
                 resp.push_char(dc::DC_BOOLEAN_TRUE);
+                resp
             }
             PermissionDecision::AutoMock | PermissionDecision::ManualMock => {
+                let mut resp = DcMstring::new();
                 resp.push_char(dc::DC_OPTIONAL_ABSENT);
+                resp
             }
             PermissionDecision::Deny
             | PermissionDecision::BreakOutResumeNext => {
-                resp.push_char(dc::DC_BOOLEAN_FALSE);
+                ctb_formats_dcstring::converters::wasm_capabilities::encode_capability_error_record(
+                    "Host capability denied by execution policy",
+                )
             }
         }
-        resp
     }
 
-    fn build_trace(
+    pub(crate) fn build_trace(
         &self,
         session: Option<&DcWasmSession>,
         fallback_limits: DcWasmResourceLimits,
@@ -1525,11 +1554,32 @@ impl ExecutionContext {
         after_logical_steps: usize,
         event: WasmTraceEvent,
     ) -> std::result::Result<(), ()> {
+        self.push_trace_event_bounded_with_decision(
+            events,
+            cumulative_trace_bytes,
+            max_trace_bytes,
+            after_logical_steps,
+            event,
+            None,
+        )
+    }
+
+    pub(crate) fn push_trace_event_bounded_with_decision(
+        &self,
+        events: &mut Vec<WasmTraceEvent>,
+        cumulative_trace_bytes: &mut usize,
+        max_trace_bytes: usize,
+        after_logical_steps: usize,
+        event: WasmTraceEvent,
+        exceeded_decision_override: Option<PermissionDecision>,
+    ) -> std::result::Result<(), ()> {
         let event_bytes = event.estimated_trace_bytes();
         let next_bytes = cumulative_trace_bytes.saturating_add(event_bytes);
         if next_bytes > max_trace_bytes {
-            let decision =
-                self.request_permission(&Privilege::ExcessiveCompute);
+            // Reason for fallback: live execution consults request_permission when no recorded replay decision override was provided.
+            let decision = exceeded_decision_override.unwrap_or_else(|| {
+                self.request_permission(&Privilege::ExcessiveCompute)
+            });
             let intr_event = WasmTraceEvent::ResourceInterruption {
                 after_logical_steps,
                 interruption: Some(
@@ -2885,7 +2935,7 @@ impl ExecutionContext {
     /// Drives a [`DcWasmSession`] with a default capability response encoder:
     /// - `PermissionDecision::Allow` -> `Dc 517 "Boolean true"`
     /// - `PermissionDecision::AutoMock` / `PermissionDecision::ManualMock` -> `Dc 316 "Optional value absent"`
-    /// - `PermissionDecision::Deny` -> `Dc 518 "Boolean false"`
+    /// - `PermissionDecision::Deny` -> `Dc 552 "Begin error record"`..`Dc 553 "End error record"`
     pub fn execute_wasm_session_default(
         &mut self,
         session: &mut DcWasmSession,
@@ -3348,7 +3398,9 @@ mod tests {
         routine_doc.push_char(DcChar::from_short(261));
 
         let mut input = DcMstring::new();
-        input.push_str("FileIo");
+        input.push_char(dc::DC_HOST_FILESYSTEM_OPERATION);
+        input.push_char(DcChar::from_char('r'));
+        input.push_char(dc::DC_BOOLEAN_TRUE);
 
         // 1. Explicit FileIo grant: response is `Dc 517 "Boolean true"`
         let mut session_ok =
@@ -3531,10 +3583,14 @@ mod tests {
         cap_doc.push_char(DcChar::from_short(261));
 
         let mut input = DcMstring::new();
-        input.push_str("Network");
+        input.push_char(dc::DC_HOST_NETWORK_OPERATION);
+        input.push_char(DcChar::from_char('g'));
+        input.push_char(dc::DC_BOOLEAN_TRUE);
 
-        let mut expected_deny = DcMstring::new();
-        expected_deny.push_char(dc::DC_BOOLEAN_FALSE);
+        let expected_deny =
+            ctb_formats_dcstring::converters::wasm_capabilities::encode_capability_error_record(
+                "Host capability denied by execution policy",
+            );
 
         // Even when a session is pinned to an early historical Dc 641 watermark, a host policy
         // denying `Privilege::Network` strictly denies the request.
@@ -3629,7 +3685,9 @@ mod tests {
         let routine_v2_extra_instrs = build_cap_routine(300)?;
 
         let mut file_io_input = DcMstring::new();
-        file_io_input.push_str("FileIo");
+        file_io_input.push_char(dc::DC_HOST_FILESYSTEM_OPERATION);
+        file_io_input.push_char(DcChar::from_char('r'));
+        file_io_input.push_char(dc::DC_BOOLEAN_TRUE);
 
         // Record trace under `Allow` policy
         let mut rec_session =
@@ -3699,7 +3757,9 @@ mod tests {
 
         // 2. Replay detects a changed capability request (`Network` instead of `FileIo`) and errors.
         let mut net_input = DcMstring::new();
-        net_input.push_str("Network");
+        net_input.push_char(dc::DC_HOST_NETWORK_OPERATION);
+        net_input.push_char(DcChar::from_char('g'));
+        net_input.push_char(dc::DC_BOOLEAN_TRUE);
         let mut bad_replay_session =
             DcWasmSession::from_dc_wasm(&routine_v1, &net_input, None)?;
         let mismatch_err = replay_ctx
@@ -3880,7 +3940,9 @@ mod tests {
         multi_doc.push_char(DcChar::from_short(261));
 
         let mut input = DcMstring::new();
-        input.push_str("FileIo");
+        input.push_char(dc::DC_HOST_FILESYSTEM_OPERATION);
+        input.push_char(DcChar::from_char('r'));
+        input.push_char(dc::DC_BOOLEAN_TRUE);
 
         let limits =
             DcWasmResourceLimits::default().with_max_instructions_per_step(200);
@@ -4562,7 +4624,9 @@ mod tests {
         doc.push_char(DcChar::from_short(261));
 
         let mut req_input = DcMstring::new();
-        req_input.push_str("FileIo");
+        req_input.push_char(dc::DC_HOST_FILESYSTEM_OPERATION);
+        req_input.push_char(DcChar::from_char('r'));
+        req_input.push_char(dc::DC_BOOLEAN_TRUE);
 
         let mut resp_first = DcMstring::new();
         resp_first.push_str("first_cap_ok");
@@ -4570,8 +4634,10 @@ mod tests {
         resp_second_a.push_str("second_cap_branch_A");
         let mut resp_second_b = DcMstring::new();
         resp_second_b.push_str("second_cap_branch_B");
-        let mut resp_second_denied = DcMstring::new();
-        resp_second_denied.push_char(dc::DC_BOOLEAN_FALSE);
+        let resp_second_denied =
+            ctb_formats_dcstring::converters::wasm_capabilities::encode_capability_error_record(
+                "Host capability denied by execution policy",
+            );
 
         let run_scenario =
             |second_resp: DcMstring| -> Result<WasmExecutionTrace> {
@@ -4646,7 +4712,7 @@ mod tests {
                 assert_eq!(req_a, req_c);
                 assert_eq!(
                     priv_a,
-                    &Privilege::Custom("first_cap_ok".to_string())
+                    &Privilege::Unrecognized(Some(DcChar::from_char('f')))
                 );
                 assert_eq!(priv_a, priv_b);
                 assert_eq!(priv_a, priv_c);
@@ -5836,7 +5902,7 @@ pub v/l/u8/step l/u8/input
             ]
         );
 
-        // 2. Explicit Deny override on SystemGraphQuery returns Dc 518 without executing query.
+        // 2. Explicit Deny override on SystemGraphQuery returns a Dc 552..553 error record without executing query.
         let mut s_deny = DcWasmSession::from_wasm_bytes_with_limits(
             &parent_wasm,
             &combined_input,
@@ -5854,8 +5920,10 @@ pub v/l/u8/step l/u8/input
                 &combined_input,
                 resolver.as_ref(),
             )?;
-        let mut expected_deny = DcMstring::new();
-        expected_deny.push_char(dc::DC_BOOLEAN_FALSE);
+        let mut expected_deny =
+            ctb_formats_dcstring::converters::wasm_capabilities::encode_capability_error_record(
+                "Host capability denied by execution policy",
+            );
         for ch in lit_in.to_dc_string()?.chars() {
             expected_deny.push_char(ch);
         }

@@ -2308,6 +2308,55 @@ impl DcMixedDecode for bool {
     }
 }
 
+impl DcMixedEncode for DcChar {
+    fn encode_dc_mixed_to(&self, mst: &mut crate::DcWriter<'_>) -> Result<()> {
+        use ctb_formats_dcdata::DcCharExt;
+        if self.fills_role(DcRole::StartEncapsulationBinary)
+            || self.fills_role(DcRole::Escape)
+            || self.fills_role(DcRole::EvaluateValueAsAtom)
+            || self.fills_role(DcRole::QuoteFollowingDcAsAtom)
+        {
+            mst.push_char(crate::dc::DC_ESCAPE)?;
+            mst.push_char(*self)?;
+        } else if self.to_short().is_ok() {
+            mst.push_char(crate::dc::DC_QUOTE_FOLLOWING_DC_AS_ATOM)?;
+            mst.push_char(*self)?;
+        } else {
+            mst.push_char(*self)?;
+        }
+        Ok(())
+    }
+}
+
+impl DcMixedDecode for DcChar {
+    fn decode_dc_node(
+        ctx: &mut DcProjectionContext<'_, '_>,
+        node_id: NodeId,
+    ) -> Result<Self> {
+        ctx.decode_transparent(node_id, |ctx, node_id| {
+            let node = ctx.node(node_id)?;
+            match &node.kind {
+                DcSyntaxKind::Atom(ch) => Ok(*ch),
+                DcSyntaxKind::Tagged { tag, args }
+                    if (ctx.token_fills_role(
+                        *tag,
+                        DcRole::QuoteFollowingDcAsAtom,
+                    ) || ctx.token_fills_role(*tag, DcRole::Escape))
+                        && args.len() == 1 =>
+                {
+                    let inner = *args
+                        .first()
+                        .context("Missing quoted atom_dc operand")?;
+                    Self::decode_dc_node(ctx, inner)
+                }
+                other => {
+                    bail!("Expected Atom node for DcChar ([atom_dc]), found {other:?}")
+                }
+            }
+        })
+    }
+}
+
 macro_rules! impl_dc_mixed_integer_signed {
     ($($t:ty),*) => {
         $(
@@ -5938,6 +5987,36 @@ mod tests {
         let strict = crate::DcProjectionPolicy::strict();
         let decoded_pair = tuple2_doc.decode::<(u32, String)>(&strict)?;
         assert_eq!(decoded_pair, (99_u32, "ninety-nine".to_owned()));
+        Ok(())
+    }
+
+    #[crate::ctb_test]
+    fn test_atom_dc_char_strict_roundtrips_for_system_short_and_meta_dcs()
+    -> Result<()> {
+        use super::assert_dc_document_roundtrip;
+        use crate::dc::{
+            DC_ESCAPE, DC_EVALUATE_VALUE_AS_ATOM, DC_HOST_FILESYSTEM_OPERATION,
+            DC_QUOTE_FOLLOWING_DC_AS_ATOM, DC_START_ENCAPSULATION_BINARY,
+        };
+        use crate::{DcChar, global_graph_layout};
+
+        let samples = [
+            DcChar::from_char('Z'),
+            DcChar::from_u128(
+                global_graph_layout::SYSTEM_REGION_START + 105_000,
+            ),
+            DcChar::from_u128(crate::FormatId::U64.dc_id().unwrap()),
+            DcChar::from_short(641),
+            DC_HOST_FILESYSTEM_OPERATION,
+            DC_START_ENCAPSULATION_BINARY,
+            DC_ESCAPE,
+            DC_EVALUATE_VALUE_AS_ATOM,
+            DC_QUOTE_FOLLOWING_DC_AS_ATOM,
+        ];
+        for sample in samples {
+            assert_dc_document_roundtrip(&sample)?;
+        }
+        assert_dc_document_roundtrip(&samples.to_vec())?;
         Ok(())
     }
 }
