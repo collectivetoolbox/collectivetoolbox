@@ -29,11 +29,14 @@ use std/bigint:
     bigInt intZero from as bigFrom add as bigAdd mul as bigMul
 }.
 use std/dc_val: dcVal }.
-use std/dctf: dcShort dcFormat dcUnicode tokTypedNumberU128 }.
+use std/dctf:
+    dcShort dcShortId dcFormatId dcUnicode tokTypedNumberU128
+}.
 use std/dc:
     dcBase64Start dcBeginNumber dcEndNumber dcLangSay dcLocalNode
     dcNegative
 }.
+use std/format: fmtInteger }.
 use std/formats/stagel/chars:
     isAsciiDigit stripPrefixBytes u64ToAscii fmtSpan
     decodeUtf8ToDcVals parseDecimalU128 parseDcShorthand
@@ -120,7 +123,10 @@ pub v/tup: b l/dcVal l/u8 }/parseDctsStrictToDcVals l/u8/bytes
                 return tupNew: false l/dcVal: } /dctsErr }.
             bufPush /out /dcLocalNode.
             bufExtend /out
-                tokTypedNumberU128 u32:199 false field /lid u32:1.
+                tokTypedNumberU128
+                    dcFormatId /fmtInteger
+                    false
+                    field /lid u32:1.
             continue.
         const tup: b dcVal l/u8 }/sh parseDcShorthand /tokBytes.
         if not field /sh u32:0
@@ -138,9 +144,7 @@ v/l/dcVal/encodeBigIntDcNumber b/isNeg l/u32/limbs
     if eq /m u64:0
         return
             l/dcVal:
-                /dcBeginNumber
-                dcFormat u32:199
-                /dcBase64Start /dcEndNumber
+                /dcBeginNumber /fmtInteger /dcBase64Start /dcEndNumber
             }.
     const u32/top get /limbs sub /m u64:1.
     const u64/topBits sub u64:32 conv u64: clz /top.
@@ -148,7 +152,7 @@ v/l/dcVal/encodeBigIntDcNumber b/isNeg l/u32/limbs
     const u64/digitCount div add /totalBits u64:5 } u64:6.
     const buf/dcVal/out bufNew dcVal: add /digitCount u64:4.
     bufPush /out /dcBeginNumber.
-    bufPush /out dcFormat u32:199.
+    bufPush /out /fmtInteger.
     if /isNeg bufPush /out /dcNegative.
     let u64/di /digitCount.
     while gt /di u64:0
@@ -163,7 +167,9 @@ v/l/dcVal/encodeBigIntDcNumber b/isNeg l/u32/limbs
                     shl
                         get /limbs add /limbIdx u64:1
                         sub u32:32 /bitOff.
-        bufPush /out dcShort add u32:127 bitAnd /chunk u32:63.
+        bufPush /out
+            dcShort
+                add dcShortId /dcBase64Start } bitAnd /chunk u32:63.
     bufPush /out /dcEndNumber.
     bufFreeze /out.
 
@@ -178,9 +184,8 @@ pub v/tup: b b l/dcVal l/u8 }/parseBigIntLiteralTokens l/u8/word
             tupNew:
                 true true
                 l/dcVal:
-                    /dcBeginNumber
-                    structNew dcVal: u64:2228423 u64:0 }
-                    /dcBase64Start /dcEndNumber
+                    /dcBeginNumber /fmtInteger /dcBase64Start
+                    /dcEndNumber
                 }
                 b""
             }
@@ -189,9 +194,9 @@ pub v/tup: b b l/dcVal l/u8 }/parseBigIntLiteralTokens l/u8/word
             tupNew:
                 true true
                 l/dcVal:
-                    /dcBeginNumber
-                    structNew dcVal: u64:2228423 u64:0 } /dcNegative
-                    structNew dcVal: u64:1114240 u64:0 }
+                    /dcBeginNumber /fmtInteger /dcNegative
+                    with /dcBase64Start u32:0
+                        add field /dcBase64Start u32:0 } u64:1
                     /dcBase64Start /dcEndNumber
                 }
                 b""

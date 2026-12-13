@@ -26,7 +26,11 @@
 ns std/formats/stager/types.
 use std/bytes: explode implode }.
 use std/dc_val: dcVal }.
-use std/dctf: dcNew dcShort dcFormat dcShortId tokAtomDc tokIdent }.
+use std/dctf: dcNew dcShortId tokAtomDc tokIdent }.
+use std/format:
+    fmtBoolean fmtDcMixed fmtI32 fmtI64 fmtI128 fmtInteger fmtNever
+    fmtRational fmtU8 fmtU32 fmtU64 fmtU128 fmtVoid
+}.
 use std/dc:
     dcBitAndOp dcBitNotOp dcBitOrOp dcBitXorOp dcByteLenOp dcClzOp
     dcCtzOp dcDcFromU128Op dcDcsFromSOp dcEqOp dcGeOp dcGtOp dcLeOp
@@ -36,11 +40,12 @@ use std/dc:
     dcResultIsErrOp dcResultIsOkOp dcRotlOp dcRotrOp dcSFromDcsOp
     dcSeqConcatOp dcSeqExplodeOp dcSeqImplodeOp dcSeqLenOp
     dcStagelBufExtend dcStagelBufFill dcStagelBufFreeze
-    dcStagelBufPush dcTotalAddOp dcTotalBufSetOp dcTotalDivOp
-    dcTotalModOp dcTotalMulOp dcTotalNegOp dcTotalSeqGetOp
-    dcTotalSeqSliceOp dcTotalShlOp dcTotalShrOp dcTotalSubOp
-    dcTotalTruncRemOp dcTypeAtomDc dcTypeCursor dcTypeError
-    dcTypeNominal dcTypeResult dcTypeString dcTypeView dcTypedValueRef
+    dcStagelBufPush dcStagelBufType dcStagelListType dcTotalAddOp
+    dcTotalBufSetOp dcTotalDivOp dcTotalModOp dcTotalMulOp
+    dcTotalNegOp dcTotalSeqGetOp dcTotalSeqSliceOp dcTotalShlOp
+    dcTotalShrOp dcTotalSubOp dcTotalTruncRemOp dcTypeAtomDc
+    dcTypeCursor dcTypeError dcTypeNominal dcTypeOption dcTypeResult
+    dcTypeString dcTypeStruct dcTypeView dcTypedValueRef
     dcU128FromDcOp dcUnwrapOrOp dcWrapAddOp dcWrapMulOp dcWrapSubOp
 }.
 use std/formats/stagel/chars:
@@ -70,14 +75,7 @@ pub v/tup: b l/dcVal l/u8 }/parseSr3TypeSegs l/l/u8/segs
         l/l/u8/localStructs u64/line u64/col
     test
         in l/l/u8: b"result" b"s" } l/l/u8: } u64:1 u64:1
-        out
-            tupNew:
-                true
-                l/dcVal:
-                    /dcTypeResult structNew dcVal: u64:2228708 u64:0 }
-                }
-                b""
-            }
+        out tupNew: true l/dcVal: /dcTypeResult /fmtDcMixed } b"" }
     const u64/n len /segs.
     if eq /n u64:0
         return
@@ -90,35 +88,35 @@ pub v/tup: b l/dcVal l/u8 }/parseSr3TypeSegs l/l/u8/segs
     const l/u8/head get /segs u64:0.
     if eq /n u64:1
         if eq /head b"b"
-            return tupNew: true l/dcVal: dcFormat u32:1424 } } b"" }.
+            return tupNew: true l/dcVal: /fmtBoolean } b"" }.
         if eq /head b"u8"
-            return tupNew: true l/dcVal: dcFormat u32:203 } } b"" }.
+            return tupNew: true l/dcVal: /fmtU8 } b"" }.
         if eq /head b"i32"
-            return tupNew: true l/dcVal: dcFormat u32:208 } } b"" }.
+            return tupNew: true l/dcVal: /fmtI32 } b"" }.
         if eq /head b"u32"
-            return tupNew: true l/dcVal: dcFormat u32:207 } } b"" }.
+            return tupNew: true l/dcVal: /fmtU32 } b"" }.
         if eq /head b"i64"
-            return tupNew: true l/dcVal: dcFormat u32:210 } } b"" }.
+            return tupNew: true l/dcVal: /fmtI64 } b"" }.
         if eq /head b"u64"
-            return tupNew: true l/dcVal: dcFormat u32:209 } } b"" }.
+            return tupNew: true l/dcVal: /fmtU64 } b"" }.
         if eq /head b"i128"
-            return tupNew: true l/dcVal: dcFormat u32:212 } } b"" }.
+            return tupNew: true l/dcVal: /fmtI128 } b"" }.
         if eq /head b"u128"
-            return tupNew: true l/dcVal: dcFormat u32:211 } } b"" }.
+            return tupNew: true l/dcVal: /fmtU128 } b"" }.
         if eq /head b"int"
-            return tupNew: true l/dcVal: dcFormat u32:199 } } b"" }.
+            return tupNew: true l/dcVal: /fmtInteger } b"" }.
         if eq /head b"rat"
-            return tupNew: true l/dcVal: dcFormat u32:345 } } b"" }.
+            return tupNew: true l/dcVal: /fmtRational } b"" }.
         if eq /head b"void"
-            return tupNew: true l/dcVal: dcFormat u32:1425 } } b"" }.
+            return tupNew: true l/dcVal: /fmtVoid } b"" }.
         if eq /head b"never"
-            return tupNew: true l/dcVal: dcFormat u32:1426 } } b"" }.
+            return tupNew: true l/dcVal: /fmtNever } b"" }.
         if eq /head b"dc"
             return tupNew: true l/dcVal: /dcTypeAtomDc } b"" }.
         if eq /head b"dcs"
             return tupNew: true l/dcVal: /dcTypeString } b"" }.
         if eq /head b"s"
-            return tupNew: true l/dcVal: dcFormat u32:484 } } b"" }.
+            return tupNew: true l/dcVal: /fmtDcMixed } b"" }.
         if eq /head b"error"
             return tupNew: true l/dcVal: /dcTypeError } b"" }.
         if eq /head b"view"
@@ -147,15 +145,15 @@ pub v/tup: b l/dcVal l/u8 }/parseSr3TypeSegs l/l/u8/segs
                         }
                 }.
         if isValidIdent /head
-            const u32/tagSid
+            const dcVal/tagDc
                 if containsBytes /localStructs /head
-                    u32:2673.
+                    /dcTypeStruct.
                 else
-                    u32:2679.
+                    /dcTypeNominal.
             return
                 tupNew:
                     true
-                    concat l/dcVal: dcShort /tagSid } } tokIdent /head
+                    concat l/dcVal: /tagDc } tokIdent /head
                     b""
                 }.
         return
@@ -189,21 +187,19 @@ pub v/tup: b l/dcVal l/u8 }/parseSr3TypeSegs l/l/u8/segs
         const tup: b l/dcVal l/u8 }/inner
             rec slice /segs u64:1 /n } /localStructs /line /col.
         if not field /inner u32:0 } } return /inner.
-        const u32/ctorSid
+        const dcVal/ctorDc
             if eq /head b"l"
-                u32:2576.
+                /dcStagelListType.
             elif eq /head b"buf"
-                u32:2577.
+                /dcStagelBufType.
             elif eq /head b"option"
-                u32:2674.
+                /dcTypeOption.
             else
-                u32:2675.
+                /dcTypeResult.
         return
             tupNew:
                 true
-                concat
-                    l/dcVal: dcShort /ctorSid } }
-                    field /inner u32:1
+                concat l/dcVal: /ctorDc } field /inner u32:1
                 b""
             }.
     tupNew:

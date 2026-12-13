@@ -25,6 +25,7 @@
 : VSO Token Document Characters (`dcs`).
 ns std/formats/em3/parser_decl.
 use std/dc: dcNoOp }.
+use std/format: fmtVoid }.
 use std/formats/em3/diag: em3Diag em3DiagKind em3DcsRes makeDiag }.
 use std/formats/em3/chars: eqIgnoreAsciiCase }.
 use std/formats/em3/token:
@@ -379,7 +380,7 @@ v/parseRes/parseFnDecl l/em3Token/toks u64/fnPos l/dcs/docs b/isPub
             case err em3Diag/d: return parseRes:err /d.
             case ok parseStep/s: /s.
     let u64/cur skipTrivia /toks field /paramsS nextPos:.
-    let dcs/retTy oneDc dc:f1425.
+    let dcs/retTy oneDc /fmtVoid.
     const b/hasColon
         match kindAt /toks /cur
             case colon: true.

@@ -37,6 +37,7 @@ use std/dc:
     dcProgrammaticIdentifier dcRoutineParam dcStagelListType
     dcTypeError dcTypeString dcTypedValueRef dcUseImportItem
 }.
+use std/format: fmtU8 }.
 use std/utilities/seq:
     noRegionId dcAtOr u8sToUnicodeDcs u8ListEq emptyU128Set
     u128SetContains u128SetInsert isSysRegionId
@@ -71,11 +72,11 @@ pub v/l/dc/buildStageRBytesEntryModule dc/routineDc
     bufPush /out /dcBooleanFalse.
     bufPush /out /dcOptionalAbsent.
     bufPush /out /dcStagelListType.
-    bufPush /out dc:f203.
+    bufPush /out /fmtU8.
     bufExtend /out tokIdent b"step".
     bufPush /out /dcRoutineParam.
     bufPush /out /dcStagelListType.
-    bufPush /out dc:f203.
+    bufPush /out /fmtU8.
     bufExtend /out tokIdent b"input".
     bufPush /out /dcBeginRoutineCall.
     bufExtend /out tokAtomDc /routineDc.
@@ -113,11 +114,11 @@ pub v/l/dc/buildStageRDcsEntryModule dc/routineDc
     bufPush /out /dcBooleanFalse.
     bufPush /out /dcOptionalAbsent.
     bufPush /out /dcStagelListType.
-    bufPush /out dc:f203.
+    bufPush /out /fmtU8.
     bufExtend /out tokIdent b"step".
     bufPush /out /dcRoutineParam.
     bufPush /out /dcStagelListType.
-    bufPush /out dc:f203.
+    bufPush /out /fmtU8.
     bufExtend /out tokIdent b"input".
     bufPush /out /dcBeginMatch.
     bufPush /out /dcBeginRoutineCall.
@@ -144,7 +145,7 @@ pub v/l/dc/buildStageRDcsEntryModule dc/routineDc
     bufPush /out /dcTypeError.
     bufExtend /out tokIdent b"_e".
     bufPush /out /dcBeginStagelList.
-    bufPush /out dc:f203.
+    bufPush /out /fmtU8.
     bufPush /out /dcEndStagelList.
     bufPush /out /dcOptionalAbsent.
     bufPush /out /dcEndMatch.
@@ -263,7 +264,7 @@ v/b/sliceIsBytesType l/dc/tokens u64/start u64/end
         eq wrapSub /end /start } u64:2
         and
             eq dcAtOr /tokens /start dc:0 } /dcStagelListType
-            eq dcAtOr /tokens wrapAdd /start u64:1 } dc:0 } dc:f203.
+            eq dcAtOr /tokens wrapAdd /start u64:1 } dc:0 } /fmtU8.
 
 : Returns true iff `tokens[start..end]` equals `dcs` (`264`).
 : @dc l8590028891

@@ -47,6 +47,10 @@ use std/dc:
     dcStartEncapsulationBinary dcTypeAny dcTypeAtomDc dcTypeNominal
     dcTypeOption dcTypeRoutine dcTypeString dcWasmStart
 }.
+use std/format:
+    fmtBoolean fmtDcMixed fmtFixed fmtI128 fmtInteger fmtNever
+    fmtPack32 fmtRational fmtU8 fmtU32 fmtU128 fmtVoid
+}.
 use std/utilities/seq:
     noRegionId u128ShortBase dcAtOr u8AtOr u8sToUnicodeDcs u8ListEq
     isAsciiLowerEq isSysRegionId
@@ -154,12 +158,12 @@ pub v/u64/skipAllComments l/dc/tokens u64/pos
             or
                 eq /sid dcShortId /dcBeginSingleLineComment
                 eq /sid dcShortId /dcBeginSingleLineCommentNewLine
-            set /closeSid u32:248.
+            set /closeSid dcShortId /dcEndSingleLineComment.
         elif
             or
                 eq /sid dcShortId /dcBeginBlockComment
                 eq /sid dcShortId /dcBeginBlockCommentNewLine
-            set /closeSid u32:251.
+            set /closeSid dcShortId /dcEndBlockComment.
         else
             return /i.
         set /i wrapAdd /i u64:1.
@@ -866,16 +870,22 @@ pub v/b/isBuiltInWasmOrSyntaxShortU32 u32/sid
 pub v/b/isBuiltInWasmOrSyntaxFormatU32 u32/fid
     if
         or
-            eq /fid u32:199
-            or eq /fid u32:203 } and ge /fid u32:207 } le /fid u32:212
+            eq /fid dcFormatId /fmtInteger
+            or
+                eq /fid dcFormatId /fmtU8
+                and
+                    ge /fid dcFormatId /fmtU32
+                    le /fid dcFormatId /fmtI128
         return true.
     or
-        eq /fid u32:214
+        eq /fid dcFormatId /fmtFixed
         or
-            eq /fid u32:215
+            eq /fid dcFormatId /fmtPack32
             or
-                eq /fid u32:1424
-                or eq /fid u32:1425 } eq /fid u32:1426.
+                eq /fid dcFormatId /fmtBoolean
+                or
+                    eq /fid dcFormatId /fmtVoid
+                    eq /fid dcFormatId /fmtNever.
 
 : Returns true iff `u128` short ID `sid` is built-in WASM/syntax.
 : @dc l8589992815
@@ -971,10 +981,14 @@ pub v/b/isStageRShortU32 u32/sid b/treatLit260AsStageR
 pub v/b/isStageRFormatU32 u32/fid b/prevWasDc6
     if
         or
-            eq /fid u32:211
-            or eq /fid u32:212 } or eq /fid u32:345 } eq /fid u32:484
+            eq /fid dcFormatId /fmtU128
+            or
+                eq /fid dcFormatId /fmtI128
+                or
+                    eq /fid dcFormatId /fmtRational
+                    eq /fid dcFormatId /fmtDcMixed
         return true.
-    and not /prevWasDc6 } eq /fid u32:199.
+    and not /prevWasDc6 } eq /fid dcFormatId /fmtInteger.
 
 : Returns true iff raw `tokens` contain any StageR-only marker.
 : @dc l8589993564
@@ -1142,10 +1156,16 @@ pub v/u64/skipBalancedFrame l/dc/tokens u64/pos dc/openTok dc/closeTok
                 set /i skipAllComments /tokens /i.
                 continue.
             if eq /tsid dcShortId /dcBeginLiteral
-                set /i skipUnescapedUntilShort /tokens /i u32:261.
+                set /i
+                    skipUnescapedUntilShort /tokens
+                        /i
+                        dcShortId /dcEndLiteral.
                 continue.
             if eq /tsid dcShortId /dcBeginIdentifier
-                set /i skipUnescapedUntilShort /tokens /i u32:271.
+                set /i
+                    skipUnescapedUntilShort /tokens
+                        /i
+                        dcShortId /dcEndIdentifier.
                 continue.
             set /i wrapAdd /i u64:1.
         return /i.
@@ -1180,10 +1200,16 @@ pub v/u64/skipBalancedFrame l/dc/tokens u64/pos dc/openTok dc/closeTok
             set /i wrapAdd /i u64:1.
             continue.
         if eq /tsid dcShortId /dcBeginLiteral
-            set /i skipUnescapedUntilShort /tokens /i u32:261.
+            set /i
+                skipUnescapedUntilShort /tokens
+                    /i
+                    dcShortId /dcEndLiteral.
             continue.
         if eq /tsid dcShortId /dcBeginIdentifier
-            set /i skipUnescapedUntilShort /tokens /i u32:271.
+            set /i
+                skipUnescapedUntilShort /tokens
+                    /i
+                    dcShortId /dcEndIdentifier.
             continue.
         set /i wrapAdd /i u64:1.
     /i.

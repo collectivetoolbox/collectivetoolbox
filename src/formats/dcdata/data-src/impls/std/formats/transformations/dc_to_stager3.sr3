@@ -36,19 +36,21 @@ use std/dc:
     dcBeginParameter dcBeginRoutineDecl dcBeginStagerModule
     dcBeginTimeMoment dcBeginTuple dcBeginTypeDef dcBeginWasmProgram
     dcBooleanFalse dcBooleanTrue dcConvertDcStringToWasm
-    dcEnclosingRoutine dcEndDocument dcEndEncapsulationBinary
-    dcEndIdentifier dcEndLiteral dcEndParameter dcEndRoutineDecl
-    dcEndStagerModule dcEndTypeDef dcEndWasmProgram
-    dcEnterIdentifierScope dcEquivalentRepresentations dcEscape
-    dcEvaluateValueAsAtom dcExitIdentifierScope
-    dcGlobalGraphSystemBlockMostRecentNodeId dcIfConditional
-    dcLangAssign dcLangSay dcListElementSeparator dcMakeRatOp
-    dcOptionalAbsent dcPartiallyEquivalentRepresentations
+    dcEnclosingRoutine dcEndDateDuration dcEndDateMagnitude
+    dcEndDocument dcEndEncapsulationBinary dcEndFormatRepresentation
+    dcEndIdentifier dcEndKvMap dcEndList dcEndLiteral dcEndNumber
+    dcEndParameter dcEndRoutineDecl dcEndStagerModule dcEndTimeMoment
+    dcEndTuple dcEndTypeDef dcEndWasmProgram dcEnterIdentifierScope
+    dcEquivalentRepresentations dcEscape dcEvaluateValueAsAtom
+    dcExitIdentifierScope dcGlobalGraphSystemBlockMostRecentNodeId
+    dcIfConditional dcLangAssign dcLangSay dcListElementSeparator
+    dcMakeRatOp dcOptionalAbsent dcPartiallyEquivalentRepresentations
     dcQuoteFollowingDcAsAtom dcReferenceBoundValue
     dcReferenceNamedObject dcResolveToPin dcRoutineParam
     dcStagelBufFreeze dcStagelListType dcStartEncapsulationBinary
     dcTypeNominal dcTypeString
 }.
+use std/format: fmtU8 }.
 use std/utilities/seq:
     noRegionId u128ShortBase dcAtOr u8sToUnicodeDcs dcListEq
     listContainsU128 isSysRegionId hasAnySysRegionToken
@@ -445,32 +447,32 @@ v/optU128Step/scanFramedValueEnd l/dc/tokens u64/pos
     let u32/openSid u32:0.
     let u32/closeSid u32:0.
     if eq /sid dcShortId /dcBeginLiteral
-        set /openSid u32:260.
-        set /closeSid u32:261.
+        set /openSid dcShortId /dcBeginLiteral.
+        set /closeSid dcShortId /dcEndLiteral.
     elif eq /sid dcShortId /dcBeginNumber
-        set /openSid u32:6.
-        set /closeSid u32:7.
+        set /openSid dcShortId /dcBeginNumber.
+        set /closeSid dcShortId /dcEndNumber.
     elif eq /sid dcShortId /dcBeginList
-        set /openSid u32:310.
-        set /closeSid u32:311.
+        set /openSid dcShortId /dcBeginList.
+        set /closeSid dcShortId /dcEndList.
     elif eq /sid dcShortId /dcBeginKvMap
-        set /openSid u32:559.
-        set /closeSid u32:560.
+        set /openSid dcShortId /dcBeginKvMap.
+        set /closeSid dcShortId /dcEndKvMap.
     elif eq /sid dcShortId /dcBeginTuple
-        set /openSid u32:2215.
-        set /closeSid u32:2216.
+        set /openSid dcShortId /dcBeginTuple.
+        set /closeSid dcShortId /dcEndTuple.
     elif eq /sid dcShortId /dcBeginFormatRepresentation
-        set /openSid u32:511.
-        set /closeSid u32:512.
+        set /openSid dcShortId /dcBeginFormatRepresentation.
+        set /closeSid dcShortId /dcEndFormatRepresentation.
     elif eq /sid dcShortId /dcBeginTimeMoment
-        set /openSid u32:390.
-        set /closeSid u32:391.
+        set /openSid dcShortId /dcBeginTimeMoment.
+        set /closeSid dcShortId /dcEndTimeMoment.
     elif eq /sid dcShortId /dcBeginDateMagnitude
-        set /openSid u32:393.
-        set /closeSid u32:394.
+        set /openSid dcShortId /dcBeginDateMagnitude.
+        set /closeSid dcShortId /dcEndDateMagnitude.
     elif eq /sid dcShortId /dcBeginDateDuration
-        set /openSid u32:395.
-        set /closeSid u32:396.
+        set /openSid dcShortId /dcBeginDateDuration.
+        set /closeSid dcShortId /dcEndDateDuration.
     else
         return optU128Step:none.
     let u64/depth u64:1.
@@ -1984,13 +1986,13 @@ pub v/l/dc/buildStaticOutputStageR3Module l/dc/outDcs
     bufPush /out /dcBooleanFalse.
     bufPush /out /dcOptionalAbsent.
     bufPush /out /dcStagelListType.
-    bufPush /out dc:f203.
+    bufPush /out /fmtU8.
     bufPush /out /dcBeginIdentifier.
     bufExtend /out u8sToUnicodeDcs b"step".
     bufPush /out /dcEndIdentifier.
     bufPush /out /dcRoutineParam.
     bufPush /out /dcStagelListType.
-    bufPush /out dc:f203.
+    bufPush /out /fmtU8.
     bufPush /out /dcBeginIdentifier.
     bufExtend /out u8sToUnicodeDcs b"input".
     bufPush /out /dcEndIdentifier.

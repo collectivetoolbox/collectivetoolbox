@@ -30,6 +30,7 @@ use std/dc:
     dcListElementSeparator dcTypeAny dcTypeRoutine dcTypeString
     dcWasmI32Const dcWasmI32Store dcWasmNop
 }.
+use std/format: fmtI32 }.
 use std/utilities/seq: dcAtOr }.
 use std/formats/dcstring/framing:
     errRecord isRoutineNamedConstruct escapeDcsForMixedOutput
@@ -75,7 +76,7 @@ pub v/l/dc/buildStaticOutputWasmProgram l/dc/outDcs
     bufPush /out /dcBeginLiteral.
     bufPush /out /dcBeginTypeDef.
     bufPush /out /dcTypeRoutine.
-    bufPush /out dc:f208.
+    bufPush /out /fmtI32.
     bufPush /out /dcEndTypeDef.
     bufPush /out /dcWasmI32Const.
     bufExtend /out tokDcNumberU64 u64:8.

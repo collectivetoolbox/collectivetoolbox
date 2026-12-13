@@ -27,7 +27,7 @@ ns std/formats/stager/exprs.
 use std/bytes: explode implode }.
 use std/dc_val: dcVal }.
 use std/dctf:
-    dcNew dcShort dcShortId dcBool tokAtomDc tokOptAtomDc tokIdent
+    dcNew dcShortId dcBool tokAtomDc tokOptAtomDc tokIdent
     tokEscapedLiteral tokDcNumberU64 tokBinaryBytes
 }.
 use std/dc:
@@ -38,11 +38,14 @@ use std/dc:
     dcEndMatch dcEndNamedStructValue dcEndRoutine dcEndRoutineCall
     dcEndRoutineDecl dcEndStagelList dcEndTestBlock dcEndTestCase
     dcEndTuple dcEnumVariantValue dcErrorTagValue dcForEach
-    dcListElementSeparator dcMatchCaseArm dcNamedStructFieldInit
-    dcNoOp dcOptionNoneValue dcOptionSomeValue dcOptionalAbsent
-    dcParamSlurpy dcReturnRoutine dcRoutineParam dcStagelBufNew
-    dcTestExpectedOut dcTypeAtomDc dcTypeOption dcTypeResult
-    dcTypeString dcTypedValueRef dcUnwrapNominalOp dcWhileLoop
+    dcGetNamedFieldOp dcGetPositionalFieldOp dcListElementSeparator
+    dcMatchCaseArm dcNamedStructFieldInit dcNoOp dcOptionNoneValue
+    dcOptionSomeValue dcOptionalAbsent dcParamSlurpy dcResultErrValue
+    dcResultOkValue dcReturnRoutine dcRoutineParam dcStagelBufNew
+    dcTestExpectedOut dcTotalConvertOp dcTypeAtomDc dcTypeOption
+    dcTypeResult dcTypeString dcTypedValueRef dcUnwrapNominalOp
+    dcWhileLoop dcWithNamedFieldOp dcWithPositionalFieldOp
+    dcWrapNominalOp
 }.
 use std/formats/stagel/chars:
     startsWithBytes stripPrefixBytes stripSuffixBytes findByte
@@ -2132,11 +2135,12 @@ v/tup: b l/dcVal srState l/u8 }/parseSr3TypeArgOrWrapExpr
                     field /ex u32:1
                 /done b""
             }.
-    const u32/opSid if eq /word b"conv" } u32:2562 u32:2551.
+    const dcVal/opDc
+        if eq /word b"conv" } /dcTotalConvertOp /dcWrapNominalOp.
     tupNew:
         true
         concat
-            concat l/dcVal: dcShort /opSid } } field /ex u32:1
+            concat l/dcVal: /opDc } field /ex u32:1
             field /ty u32:1
         /done b""
     }.
@@ -2465,14 +2469,16 @@ v/tup: b l/dcVal srState l/u8 }/parseSr3FieldOrWithExpr
         if not field /fin u32:0
             return
                 tupNew: false l/dcVal: } /done field /fin u32:2 } }.
-        const u32/fSid if field /sel u32:1 } u32:2549 u32:2547.
+        const dcVal/fDc
+            if field /sel u32:1
+                /dcGetNamedFieldOp.
+            else
+                /dcGetPositionalFieldOp.
         return
             tupNew:
                 true
                 concat
-                    concat
-                        l/dcVal: dcShort /fSid } }
-                        field /base u32:1
+                    concat l/dcVal: /fDc } field /base u32:1
                     field /sel u32:2
                 /done b""
             }.
@@ -2511,12 +2517,16 @@ v/tup: b l/dcVal srState l/u8 }/parseSr3FieldOrWithExpr
         restoreSrOpenCalls field /finW u32:1 } /savedOpen.
     if not field /finW u32:0
         return tupNew: false l/dcVal: } /doneW field /finW u32:2 } }.
-    const u32/wSid if field /sel u32:1 } u32:2550 u32:2548.
+    const dcVal/wDc
+        if field /sel u32:1
+            /dcWithNamedFieldOp.
+        else
+            /dcWithPositionalFieldOp.
     tupNew:
         true
         concat
             concat
-                concat l/dcVal: dcShort /wSid } } field /base u32:1
+                concat l/dcVal: /wDc } field /base u32:1
                 field /sel u32:2
             field /val u32:1
         /doneW b""
@@ -2631,12 +2641,16 @@ v/tup: b l/dcVal srState l/u8 }/parseSr3CompoundCtor l/lexTok/tokens
                         field /ca u32:2
                         /aerr
                     }.
-            const u32/rSid if eq /ctorKind b"ok" } u32:2236 u32:2237.
+            const dcVal/rDc
+                if eq /ctorKind b"ok"
+                    /dcResultOkValue.
+                else
+                    /dcResultErrValue.
             return
                 tupNew:
                     true
                     concat
-                        concat l/dcVal: dcShort /rSid } } /innerTy
+                        concat l/dcVal: /rDc } /innerTy
                         get /args u64:0
                     field /ca u32:2
                     b""

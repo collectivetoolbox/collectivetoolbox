@@ -46,36 +46,42 @@ use std/dc:
     dcBitcastOp dcBooleanFalse dcBooleanTrue dcBreakLoop dcByteLenOp
     dcClzOp dcContinueLoop dcConvertOp dcCtzOp dcDcFromU128Op
     dcDcsFromSOp dcDeclareBrandType dcDeclareConst dcDeclareLet
-    dcDeclarePub dcDivOp dcEndCodeBlock dcEndEnumDecl
-    dcEndFormatRepresentation dcEndList dcEndModule
-    dcEndNamedStructDecl dcEndNamedStructValue
+    dcDeclarePub dcDivOp dcEnclosingRoutine dcEndCodeBlock
+    dcEndEnumDecl dcEndFormatRepresentation dcEndList dcEndMatch
+    dcEndModule dcEndNamedStructDecl dcEndNamedStructValue
     dcEndPositionalStructDecl dcEndPositionalStructValue dcEndRoutine
     dcEndRoutineCall dcEndRoutineDecl dcEndStagelList
     dcEndStagerModule dcEndTestBlock dcEndTestCase dcEndTuple
-    dcEndTypeDef dcEndUseImport dcEnumVariantValue dcEqOp
-    dcErrorTagValue dcEscape dcFaultTrap dcFilePathDelimiter dcForEach
-    dcGeOp dcGetNamedFieldOp dcGetPositionalFieldOp dcGtOp
+    dcEndTypeDef dcEndUseImport dcEnumVariantDecl dcEnumVariantValue
+    dcEqOp dcErrorTagValue dcEscape dcFaultTrap dcFilePathDelimiter
+    dcForEach dcGeOp dcGetNamedFieldOp dcGetPositionalFieldOp dcGtOp
     dcIfConditional dcLeOp dcListElementSeparator dcLogicalAndOp
     dcLogicalNotOp dcLogicalOrOp dcLtOp dcMakeRatOp dcMatchCaseArm
-    dcMulOp dcNamespaceDecl dcNeOp dcNegOp dcNoOp dcOptionIsNoneOp
+    dcMulOp dcNamedStructFieldDecl dcNamedStructFieldInit
+    dcNamespaceDecl dcNeOp dcNegOp dcNoOp dcOptionIsNoneOp
     dcOptionIsSomeOp dcOptionNoneValue dcOptionOkOrOp
     dcOptionSomeValue dcOptionalAbsent dcParamSlurpy dcPopcntOp
     dcPropagateOp dcRemOp dcRequestHostCapabilityOp dcResultErrValue
     dcResultIsErrOp dcResultIsOkOp dcResultOkValue dcReturnRoutine
-    dcRotlOp dcRotrOp dcRoutineParam dcSFromDcsOp dcSeqConcatOp
-    dcSeqExplodeOp dcSeqGetOp dcSeqImplodeOp dcSeqLenOp dcSeqSliceOp
-    dcShlOp dcStagelBufExtend dcStagelBufFill dcStagelBufFreeze
-    dcStagelBufNew dcStagelBufPush dcStagelBufSet dcStagelBufType
-    dcStagelListType dcStartEncapsulationBinary dcSubOp
-    dcTestExpectedOut dcTotalAddOp dcTotalBufSetOp dcTotalConvertOp
-    dcTotalDivOp dcTotalModOp dcTotalMulOp dcTotalNegOp
-    dcTotalSeqGetOp dcTotalSeqSliceOp dcTotalShlOp dcTotalShrOp
-    dcTotalSubOp dcTotalTruncRemOp dcTypeAny dcTypeAtomDc dcTypeError
-    dcTypeIntersection dcTypeNominal dcTypeOption dcTypeResult
-    dcTypeString dcTypeStruct dcTypeTuple dcTypedValueRef
+    dcRotlOp dcRotrOp dcRoutineParam dcSFromDcsOp dcSelfReference
+    dcSeqConcatOp dcSeqExplodeOp dcSeqGetOp dcSeqImplodeOp dcSeqLenOp
+    dcSeqSliceOp dcShlOp dcShrOp dcStagelBufExtend dcStagelBufFill
+    dcStagelBufFreeze dcStagelBufNew dcStagelBufPush dcStagelBufSet
+    dcStagelBufType dcStagelListType dcStartEncapsulationBinary
+    dcSubOp dcTestExpectedOut dcTotalAddOp dcTotalBufSetOp
+    dcTotalConvertOp dcTotalDivOp dcTotalModOp dcTotalMulOp
+    dcTotalNegOp dcTotalSeqGetOp dcTotalSeqSliceOp dcTotalShlOp
+    dcTotalShrOp dcTotalSubOp dcTotalTruncRemOp dcTypeAny dcTypeAtomDc
+    dcTypeError dcTypeIntersection dcTypeNominal dcTypeOption
+    dcTypeResult dcTypeString dcTypeStruct dcTypeTuple dcTypedValueRef
     dcU128FromDcOp dcUnwrapNominalOp dcUnwrapOrOp dcUseImportItem
     dcWhileLoop dcWithNamedFieldOp dcWithPositionalFieldOp dcWrapAddOp
     dcWrapMulOp dcWrapNominalOp dcWrapSubOp
+}.
+use std/format:
+    fmtBoolean fmtDcMixed fmtFileName fmtFilePath fmtI32 fmtI64
+    fmtI128 fmtInteger fmtNever fmtRational fmtU8 fmtU32 fmtU64
+    fmtU128 fmtVoid
 }.
 use std/u128: u128Val u128New le as u128Le }.
 use std/bigint: bigInt intFromBase64Digits }.
@@ -482,16 +488,16 @@ v/l/u8/joinFilePathKey l/l/dcVal/segs
 : @dc l8589983035
 v/void/emitFilePath buf/dcVal/out l/l/dcVal/segs
     emitDc /out /dcBeginFormatRepresentation.
-    emitFormat /out u32:229.
+    emitDc /out /fmtFilePath.
     emitDc /out /dcBeginList.
     emitDc /out /dcTypeIntersection.
-    emitFormat /out u32:228.
+    emitDc /out /fmtFileName.
     emitDc /out /dcFilePathDelimiter.
     let u64/i u64:0.
     while lt /i len /segs
         if gt /i u64:0 } emitDc /out /dcFilePathDelimiter.
         emitDc /out /dcBeginFormatRepresentation.
-        emitFormat /out u32:228.
+        emitDc /out /fmtFileName.
         bufExtend /out tokEscapedLiteral /dcTypeString get /segs /i.
         emitDc /out /dcEndFormatRepresentation.
         set /i add /i u64:1.
@@ -579,7 +585,9 @@ v/tup: u64 u64 }/readUntypedU64 l/dcVal/tokens u64/pos
     if
         or
             not field /nr u32:0
-            or ne field /nr u32:1 } u32:199 } field /nr u32:2
+            or
+                ne field /nr u32:1 } dcFormatId /fmtInteger
+                field /nr u32:2
         fault.
     const tup: b u128Val }/dr digitsToU128 field /nr u32:3.
     if
@@ -593,13 +601,13 @@ v/tup: u64 u64 }/readUntypedU64 l/dcVal/tokens u64/pos
 : Reads a namespace/module file path token sequence at `pos`.
 : @dc l8589983042
 v/tup: l/l/dcVal u64 }/readFilePath l/dcVal/tokens u64/pos
-    let u64/p expectShort /tokens /pos u32:511.
-    if
-        or
-            ge /p len /tokens
-            ne dcFormatId get /tokens /p } } u32:229
+    let u64/p
+        expectShort /tokens
+            /pos
+            dcShortId /dcBeginFormatRepresentation.
+    if or ge /p len /tokens } } ne get /tokens /p } /fmtFilePath
         fault.
-    set /p expectShort /tokens add /p u64:1 } u32:310.
+    set /p expectShort /tokens add /p u64:1 } dcShortId /dcBeginList.
     set /p skipComments /tokens /p.
     if
         and
@@ -608,7 +616,7 @@ v/tup: l/l/dcVal u64 }/readFilePath l/dcVal/tokens u64/pos
                 eq
                     dcShortId get /tokens /p
                     dcShortId /dcTypeIntersection
-                eq dcFormatId get /tokens add /p u64:1 } } } u32:228
+                eq get /tokens add /p u64:1 } } /fmtFileName
         set /p add /p u64:2.
         if
             and
@@ -629,11 +637,14 @@ v/tup: l/l/dcVal u64 }/readFilePath l/dcVal/tokens u64/pos
         elif eq /sid dcShortId /dcFilePathDelimiter
             set /p add /p u64:1.
         else
-            set /p expectShort /tokens /p u32:511.
+            set /p
+                expectShort /tokens
+                    /p
+                    dcShortId /dcBeginFormatRepresentation.
             if
                 or
                     ge /p len /tokens
-                    ne dcFormatId get /tokens /p } } u32:228
+                    ne get /tokens /p } /fmtFileName
                 fault.
             const tup: b dcVal l/dcVal u64 }/lit
                 readEscapedLiteral /tokens add /p u64:1.
@@ -641,12 +652,18 @@ v/tup: l/l/dcVal u64 }/readFilePath l/dcVal/tokens u64/pos
                 or
                     not field /lit u32:0
                     or
-                        ne dcShortId field /lit u32:1 } } u32:264
+                        ne
+                            dcShortId field /lit u32:1
+                            dcShortId /dcTypeString
                         eq len field /lit u32:2 } } u64:0
                 fault.
             bufPush /segs field /lit u32:2.
-            set /p expectShort /tokens field /lit u32:3 } u32:512.
-    set /p expectShort /tokens /p u32:512.
+            set /p
+                expectShort /tokens
+                    field /lit u32:3
+                    dcShortId /dcEndFormatRepresentation.
+    set /p
+        expectShort /tokens /p dcShortId /dcEndFormatRepresentation.
     if eq len /segs } u64:0 } fault tupNew: bufFreeze /segs } /p }.
 
 : Returns true iff the token at `pos` starts a StageL/StageR type.
@@ -703,38 +720,40 @@ v/tup: rawType u64 }/readRawType l/dcVal/tokens u64/pos
     const u64/next add /p u64:1.
     if dcIsFormat /tok
         const u32/fid dcFormatId /tok.
-        if eq /fid u32:1425
+        if eq /fid dcFormatId /fmtVoid
             return tupNew: rawScalarType u8:0 } /next }.
-        if eq /fid u32:1426
+        if eq /fid dcFormatId /fmtNever
             return tupNew: rawScalarType u8:1 } /next }.
-        if eq /fid u32:1424
+        if eq /fid dcFormatId /fmtBoolean
             return tupNew: rawScalarType u8:2 } /next }.
-        if eq /fid u32:203
+        if eq /fid dcFormatId /fmtU8
             return tupNew: rawScalarType u8:3 } /next }.
-        if eq /fid u32:208
+        if eq /fid dcFormatId /fmtI32
             return tupNew: rawScalarType u8:4 } /next }.
-        if eq /fid u32:207
+        if eq /fid dcFormatId /fmtU32
             return tupNew: rawScalarType u8:5 } /next }.
-        if eq /fid u32:210
+        if eq /fid dcFormatId /fmtI64
             return tupNew: rawScalarType u8:6 } /next }.
-        if eq /fid u32:209
+        if eq /fid dcFormatId /fmtU64
             return tupNew: rawScalarType u8:7 } /next }.
-        if eq /fid u32:212
+        if eq /fid dcFormatId /fmtI128
             return tupNew: rawScalarType u8:8 } /next }.
-        if eq /fid u32:211
+        if eq /fid dcFormatId /fmtU128
             return tupNew: rawScalarType u8:9 } /next }.
-        if eq /fid u32:199
+        if eq /fid dcFormatId /fmtInteger
             return tupNew: rawScalarType u8:10 } /next }.
-        if eq /fid u32:345
+        if eq /fid dcFormatId /fmtRational
             return tupNew: rawScalarType u8:11 } /next }.
-        if eq /fid u32:484
+        if eq /fid dcFormatId /fmtDcMixed
             return tupNew: rawScalarType u8:14 } /next }.
         fault.
     const u32/sid dcShortId /tok.
     if eq /sid dcShortId /dcBeginTypeDef
         const tup: rawType u64 }/inner readRawType /tokens /next.
         const u64/after
-            expectShort /tokens field /inner u32:1 } u32:263.
+            expectShort /tokens
+                field /inner u32:1
+                dcShortId /dcEndTypeDef.
         return tupNew: field /inner u32:0 } /after }.
     if eq /sid dcShortId /dcTypeAtomDc
         return tupNew: rawScalarType u8:12 } /next }.
@@ -770,7 +789,7 @@ v/tup: rawType u64 }/readRawType l/dcVal/tokens u64/pos
                 field /sub u32:1
             }.
     if eq /sid dcShortId /dcTypeTuple
-        let u64/cur expectShort /tokens /next u32:310.
+        let u64/cur expectShort /tokens /next dcShortId /dcBeginList.
         set /cur skipComments /tokens /cur.
         if
             and
@@ -959,7 +978,10 @@ v/tup: exprNode u64 }/readStageRInlineCall l/dcVal/tokens u64/headPos
             eq
                 dcShortId get /tokens /pcur
                 dcShortId /dcParamSlurpy
-        set /pcur expectShort /tokens add /pcur u64:1 } u32:2205.
+        set /pcur
+            expectShort /tokens
+                add /pcur u64:1
+                dcShortId /dcRoutineParam.
         const tup: rawType u64 }/sptr readRawType /tokens /pcur.
         const tup: l/u8 u64 }/spnr
             mustReadIdent /tokens field /sptr u32:1.
@@ -982,7 +1004,10 @@ v/tup: exprNode u64 }/readStageRInlineCall l/dcVal/tokens u64/headPos
             fault.
         set /anonSlurpy true.
     const tup: exprNode u64 }/bodyRes readStageRExpr /tokens /pcur.
-    let u64/acur expectShort /tokens field /bodyRes u32:1 } u32:2241.
+    let u64/acur
+        expectShort /tokens
+            field /bodyRes u32:1
+            dcShortId /dcEndRoutine.
     const l/u8/anonName concat b"__sr_anon_" u64ToAsciiDec /headPos.
     const symRef/anonSym structNew symRef: false dcZero } /anonName }.
     const exprNode/rewBody
@@ -1117,7 +1142,10 @@ v/tup: exprNode u64 }/readStageRMatchExpr l/dcVal/tokens u64/next
                     eq
                         dcShortId get /tokens /cur
                         dcShortId /dcOptionalAbsent
-                set /cur expectShort /tokens add /cur u64:1 } u32:316.
+                set /cur
+                    expectShort /tokens
+                        add /cur u64:1
+                        dcShortId /dcOptionalAbsent.
             else
                 const tup: rawType u64 }/btr readRawType /tokens /cur.
                 const tup: l/u8 u64 }/bnr
@@ -1150,7 +1178,7 @@ v/tup: exprNode u64 }/readStageRMatchExpr l/dcVal/tokens u64/next
         set /mArgs
             l/exprNode: field /scr u32:0 } field /fbr u32:0 } }.
         set /cur field /fbr u32:1.
-    set /cur expectShort /tokens /cur u32:2457.
+    set /cur expectShort /tokens /cur dcShortId /dcEndMatch.
     tupNew:
         makeExpr u8:39
             /hasFb
@@ -1328,12 +1356,15 @@ v/tup: b exprNode u64 }/readStageRAtomOrSeqExpr l/dcVal/tokens u64/p
         let u64/i u64:0.
         while lt /i /arity
             if gt /i u64:0
-                set /cur expectShort /tokens /cur u32:312.
+                set /cur
+                    expectShort /tokens
+                        /cur
+                        dcShortId /dcListElementSeparator.
             const tup: exprNode u64 }/er readStageRExpr /tokens /cur.
             bufPush /elems field /er u32:0.
             set /cur field /er u32:1.
             set /i add /i u64:1.
-        set /cur expectShort /tokens /cur u32:2216.
+        set /cur expectShort /tokens /cur dcShortId /dcEndTuple.
         return
             tupNew:
                 true
@@ -1735,7 +1766,10 @@ v/tup: exprNode u64 }/readStageROpOrNominalExpr l/dcVal/tokens u32/sid
                 set /cur add /cur u64:1.
                 set /done true.
             else
-                set /cur expectShort /tokens /cur u32:2229.
+                set /cur
+                    expectShort /tokens
+                        /cur
+                        dcShortId /dcNamedStructFieldInit.
                 const tup: l/u8 u64 }/fnr mustReadIdent /tokens /cur.
                 const tup: exprNode u64 }/fvr
                     readStageRExpr /tokens field /fnr u32:1.
@@ -1985,8 +2019,12 @@ v/exprNode/rewriteSelfRefInExpr exprNode/e symRef/selfSym
             and
                 field /outSym u32:0
                 or
-                    eq dcShortId field /outSym u32:1 } } u32:2242
-                    eq dcShortId field /outSym u32:1 } } u32:599
+                    eq
+                        dcShortId field /outSym u32:1
+                        dcShortId /dcEnclosingRoutine
+                    eq
+                        dcShortId field /outSym u32:1
+                        dcShortId /dcSelfReference
         set /outSym /selfSym.
     makeExpr /k
         field /e u32:1
@@ -2005,7 +2043,8 @@ v/exprNode/rewriteSelfRefInExpr exprNode/e symRef/selfSym
 : nextPos)`.
 : @dc l8589983051
 v/tup: rawRoutine u64 }/readStageRRoutine l/dcVal/tokens u64/pos
-    let u64/cur expectShort /tokens /pos u32:2203.
+    let u64/cur
+        expectShort /tokens /pos dcShortId /dcBeginRoutineDecl.
     const tup: b u64 }/pr readBoolTok /tokens /cur.
     const tup: tup: b dcVal } u64 }/odr
         readOptAtomTok /tokens field /pr u32:1.
@@ -2040,7 +2079,10 @@ v/tup: rawRoutine u64 }/readStageRRoutine l/dcVal/tokens u64/pos
         and
             lt /cur len /tokens
             eq dcShortId get /tokens /cur } } dcShortId /dcParamSlurpy
-        set /cur expectShort /tokens add /cur u64:1 } u32:2205.
+        set /cur
+            expectShort /tokens
+                add /cur u64:1
+                dcShortId /dcRoutineParam.
         const tup: rawType u64 }/sptr readRawType /tokens /cur.
         const tup: l/u8 u64 }/spnr
             mustReadIdent /tokens field /sptr u32:1.
@@ -2134,11 +2176,17 @@ v/tup: rawRoutine u64 }/readStageRRoutine l/dcVal/tokens u64/pos
                                     /selfSym
                             }.
                         set /cur field /exr u32:1.
-                    set /cur expectShort /tokens /cur u32:2210.
+                    set /cur
+                        expectShort /tokens
+                            /cur
+                            dcShortId /dcEndTestCase.
         else
             set /tdone true.
     const tup: exprNode u64 }/br readStageRExpr /tokens /cur.
-    set /cur expectShort /tokens field /br u32:1 } u32:2204.
+    set /cur
+        expectShort /tokens
+            field /br u32:1
+            dcShortId /dcEndRoutineDecl.
     tupNew:
         structNew rawRoutine:
             field /pr u32:0
@@ -2208,10 +2256,13 @@ v/u64/skipStageLExpr l/dcVal/tokens u64/pos
         let u64/i u64:0.
         while lt /i /arity
             if gt /i u64:0
-                set /cur expectShort /tokens /cur u32:312.
+                set /cur
+                    expectShort /tokens
+                        /cur
+                        dcShortId /dcListElementSeparator.
             set /cur skipStageLExpr /tokens /cur.
             set /i add /i u64:1.
-        return expectShort /tokens /cur u32:2216.
+        return expectShort /tokens /cur dcShortId /dcEndTuple.
     if eq /sid dcShortId /dcBeginPositionalStructValue
         const tup: symRef u64 }/sr readSymRef /tokens /next.
         let u64/cur field /sr u32:1.
@@ -2409,7 +2460,8 @@ v/u64/skipStageLExpr l/dcVal/tokens u64/pos
 : Skips a StageL routine token span starting at its opener.
 : @dc l8589983053
 v/u64/skipStageLRoutineFromOpen l/dcVal/tokens u64/pos
-    let u64/cur expectShort /tokens /pos u32:2203.
+    let u64/cur
+        expectShort /tokens /pos dcShortId /dcBeginRoutineDecl.
     let u64/depth u64:1.
     while gt /depth u64:0
         set /cur skipComments /tokens /cur.
@@ -2428,7 +2480,7 @@ v/u64/skipStageLRoutineFromOpen l/dcVal/tokens u64/pos
 : Skips an anonymous StageL routine token span from its opener.
 : @dc l8589998201
 v/u64/skipStageLAnonRoutineFromOpen l/dcVal/tokens u64/pos
-    let u64/cur expectShort /tokens /pos u32:2240.
+    let u64/cur expectShort /tokens /pos dcShortId /dcBeginRoutine.
     let u64/depth u64:1.
     while gt /depth u64:0
         set /cur skipComments /tokens /cur.
@@ -2526,8 +2578,12 @@ v/tup: u64 u64 u64 b }/stepStageLRoutineTailToken l/dcVal/tokens
         const symRef/rawSym field /sr u32:0.
         const b/isSelfDc
             or
-                eq dcShortId field /rawSym u32:1 } } u32:2242
-                eq dcShortId field /rawSym u32:1 } } u32:599.
+                eq
+                    dcShortId field /rawSym u32:1
+                    dcShortId /dcEnclosingRoutine
+                eq
+                    dcShortId field /rawSym u32:1
+                    dcShortId /dcSelfReference.
         const symRef/callSym
             if and field /rawSym u32:0 } /isSelfDc } /selfSym /rawSym.
         bufPush /calls
@@ -2673,7 +2729,7 @@ v/tup: b l/l/dcVal l/u8 l/useItem u64 }/readModHeader l/dcVal/tokens
         set /nsKey joinFilePathKey /nsSegs.
         set /cur field /fpr u32:1.
     else
-        set /cur expectShort /tokens /cur u32:316.
+        set /cur expectShort /tokens /cur dcShortId /dcOptionalAbsent.
     const buf/useItem/uses bufNew useItem: u64:4.
     let b/udone false.
     while not /udone
@@ -2700,7 +2756,10 @@ v/tup: b l/l/dcVal l/u8 l/useItem u64 }/readModHeader l/dcVal/tokens
                     set /cur add /cur u64:1.
                     set /idone true.
                 else
-                    set /cur expectShort /tokens /cur u32:2197.
+                    set /cur
+                        expectShort /tokens
+                            /cur
+                            dcShortId /dcUseImportItem.
                     const tup: symRef u64 }/tsr
                         readSymRef /tokens /cur.
                     set /cur skipComments /tokens field /tsr u32:1.
@@ -2845,7 +2904,8 @@ v/u64/readStage1TopDecl l/dcVal/tokens u64/cur u32/sid
 : signatures.
 : @dc l8589983055
 v/tup: parsedMod u64 }/parseStage1Module l/dcVal/tokens u64/startPos
-    const u64/afterOpen expectShort /tokens /startPos u32:2192.
+    const u64/afterOpen
+        expectShort /tokens /startPos dcShortId /dcBeginModule.
     const tup: b l/l/dcVal l/u8 l/useItem u64 }/hdr
         readModHeader /tokens /afterOpen.
     let u64/cur field /hdr u32:4.
@@ -2926,7 +2986,10 @@ v/u64/readStageRTopDecl l/dcVal/tokens u64/cur u32/sid
                 set /fcur add /fcur u64:1.
                 set /fdone true.
             else
-                set /fcur expectShort /tokens /fcur u32:2226.
+                set /fcur
+                    expectShort /tokens
+                        /fcur
+                        dcShortId /dcNamedStructFieldDecl.
                 const tup: rawType u64 }/ftr
                     readRawType /tokens /fcur.
                 const tup: l/u8 u64 }/fnr
@@ -2965,7 +3028,10 @@ v/u64/readStageRTopDecl l/dcVal/tokens u64/cur u32/sid
                 set /vcur add /vcur u64:1.
                 set /vdone true.
             else
-                set /vcur expectShort /tokens /vcur u32:2232.
+                set /vcur
+                    expectShort /tokens
+                        /vcur
+                        dcShortId /dcEnumVariantDecl.
                 set /vcur skipComments /tokens /vcur.
                 let b/hasPay false.
                 let rawType/payTy rawScalarType u8:0.
@@ -3029,7 +3095,8 @@ v/u64/readStageRTopDecl l/dcVal/tokens u64/cur u32/sid
 : `parsedMod`.
 : @dc l8589983056
 v/tup: parsedMod u64 }/parseStageRModule l/dcVal/tokens u64/startPos
-    const u64/afterOpen expectShort /tokens /startPos u32:2221.
+    const u64/afterOpen
+        expectShort /tokens /startPos dcShortId /dcBeginStagerModule.
     const tup: b l/l/dcVal l/u8 l/useItem u64 }/hdr
         readModHeader /tokens /afterOpen.
     let u64/cur field /hdr u32:4.
@@ -3300,28 +3367,28 @@ v/void/emitLoweredType buf/dcVal/out compEnv/env modScope/mScope
         rType/ty
     const u8/k field /ty u32:0.
     if eq /k u8:0
-        emitFormat /out u32:1425.
+        emitDc /out /fmtVoid.
         return.
     if eq /k u8:1
-        emitFormat /out u32:1426.
+        emitDc /out /fmtNever.
         return.
     if eq /k u8:2
-        emitFormat /out u32:1424.
+        emitDc /out /fmtBoolean.
         return.
     if eq /k u8:3
-        emitFormat /out u32:203.
+        emitDc /out /fmtU8.
         return.
     if eq /k u8:4
-        emitFormat /out u32:208.
+        emitDc /out /fmtI32.
         return.
     if eq /k u8:5
-        emitFormat /out u32:207.
+        emitDc /out /fmtU32.
         return.
     if eq /k u8:6
-        emitFormat /out u32:210.
+        emitDc /out /fmtI64.
         return.
     if eq /k u8:7
-        emitFormat /out u32:209.
+        emitDc /out /fmtU64.
         return.
     if eq /k u8:8
         emitDc /out /dcTypeStruct.
@@ -3379,10 +3446,11 @@ v/void/emitLoweredType buf/dcVal/out compEnv/env modScope/mScope
             u64:8589980641.
         return.
     if eq /k u8:15
-        emitFormat /out u32:203.
+        emitDc /out /fmtU8.
         return.
     if or eq /k u8:16 } eq /k u8:17
-        emitShort /out if eq /k u8:16 } u32:2576 u32:2577.
+        emitDc /out
+            if eq /k u8:16 } /dcStagelListType /dcStagelBufType.
         emitLoweredType /out
             /env
             /mScope
@@ -3421,7 +3489,7 @@ v/void/emitLoweredType buf/dcVal/out compEnv/env modScope/mScope
         emitDc /out /dcBeginTypeDef.
         emitDc /out /dcTypeAny.
         emitDc /out /dcEndTypeDef.
-        emitFormat /out u32:1424.
+        emitDc /out /fmtBoolean.
         emitDc /out /dcListElementSeparator.
         emitLoweredType /out
             /env
@@ -3441,7 +3509,7 @@ v/void/emitLoweredType buf/dcVal/out compEnv/env modScope/mScope
         emitDc /out /dcBeginTypeDef.
         emitDc /out /dcTypeAny.
         emitDc /out /dcEndTypeDef.
-        emitFormat /out u32:1424.
+        emitDc /out /fmtBoolean.
         if ne field /okTy u32:0 } u8:0
             emitDc /out /dcListElementSeparator.
             emitLoweredType /out
@@ -3454,7 +3522,7 @@ v/void/emitLoweredType buf/dcVal/out compEnv/env modScope/mScope
                 /synths
                 /okTy.
         emitDc /out /dcListElementSeparator.
-        emitFormat /out u32:203.
+        emitDc /out /fmtU8.
         emitDc /out /dcEndList.
         return.
     if and ge /k u8:21 } le /k u8:24
@@ -3483,19 +3551,19 @@ v/void/emitDefaultVal buf/dcVal/out compEnv/env modScope/mScope
         emitBool /out false.
         return.
     if eq /k u8:3
-        emitTypedU64 /out u32:203 u64:0.
+        emitTypedU64 /out dcFormatId /fmtU8 } u64:0.
         return.
     if eq /k u8:4
-        emitTypedU64 /out u32:208 u64:0.
+        emitTypedU64 /out dcFormatId /fmtI32 } u64:0.
         return.
     if eq /k u8:5
-        emitTypedU64 /out u32:207 u64:0.
+        emitTypedU64 /out dcFormatId /fmtU32 } u64:0.
         return.
     if eq /k u8:6
-        emitTypedU64 /out u32:210 u64:0.
+        emitTypedU64 /out dcFormatId /fmtI64 } u64:0.
         return.
     if eq /k u8:7
-        emitTypedU64 /out u32:209 u64:0.
+        emitTypedU64 /out dcFormatId /fmtU64 } u64:0.
         return.
     if or eq /k u8:8 } or eq /k u8:9 } eq /k u8:12
         const u8/pkg
@@ -3514,8 +3582,8 @@ v/void/emitDefaultVal buf/dcVal/out compEnv/env modScope/mScope
                 u64:8589980641.
         emitDc /out /dcBeginPositionalStructValue.
         emitStdDc /out /stdImports /selfNsKey /uses /pkg /lid.
-        emitTypedU64 /out u32:209 u64:0.
-        emitTypedU64 /out u32:209 u64:0.
+        emitTypedU64 /out dcFormatId /fmtU64 } u64:0.
+        emitTypedU64 /out dcFormatId /fmtU64 } u64:0.
         emitDc /out /dcEndPositionalStructValue.
         return.
     if eq /k u8:10
@@ -3528,7 +3596,7 @@ v/void/emitDefaultVal buf/dcVal/out compEnv/env modScope/mScope
             u64:8589982082.
         emitBool /out false.
         emitDc /out /dcBeginStagelList.
-        emitFormat /out u32:207.
+        emitDc /out /fmtU32.
         emitDc /out /dcEndStagelList.
         emitDc /out /dcEndPositionalStructValue.
         return.
@@ -3549,7 +3617,7 @@ v/void/emitDefaultVal buf/dcVal/out compEnv/env modScope/mScope
             u64:8589982082.
         emitBool /out false.
         emitDc /out /dcBeginStagelList.
-        emitFormat /out u32:207.
+        emitDc /out /fmtU32.
         emitDc /out /dcEndStagelList.
         emitDc /out /dcEndPositionalStructValue.
         emitDc /out /dcBeginPositionalStructValue.
@@ -3561,8 +3629,8 @@ v/void/emitDefaultVal buf/dcVal/out compEnv/env modScope/mScope
             u64:8589982082.
         emitBool /out false.
         emitDc /out /dcBeginStagelList.
-        emitFormat /out u32:207.
-        emitTypedU64 /out u32:207 u64:1.
+        emitDc /out /fmtU32.
+        emitTypedU64 /out dcFormatId /fmtU32 } u64:1.
         emitDc /out /dcEndStagelList.
         emitDc /out /dcEndPositionalStructValue.
         emitDc /out /dcEndPositionalStructValue.
@@ -3579,7 +3647,7 @@ v/void/emitDefaultVal buf/dcVal/out compEnv/env modScope/mScope
         emitDc /out /dcEndStagelList.
         return.
     if eq /k u8:15
-        emitTypedU64 /out u32:203 u64:0.
+        emitTypedU64 /out dcFormatId /fmtU8 } u64:0.
         return.
     if eq /k u8:16
         emitDc /out /dcBeginStagelList.
@@ -3636,7 +3704,7 @@ v/void/emitDefaultVal buf/dcVal/out compEnv/env modScope/mScope
             emitDcNumU64 /out u64:2.
             emitBool /out false.
             emitDc /out /dcListElementSeparator.
-            emitTypedU64 /out u32:203 u64:0.
+            emitTypedU64 /out dcFormatId /fmtU8 } u64:0.
         else
             emitDcNumU64 /out u64:3.
             emitBool /out false.
@@ -3651,7 +3719,7 @@ v/void/emitDefaultVal buf/dcVal/out compEnv/env modScope/mScope
                 /synths
                 /okTy.
             emitDc /out /dcListElementSeparator.
-            emitTypedU64 /out u32:203 u64:0.
+            emitTypedU64 /out dcFormatId /fmtU8 } u64:0.
         emitDc /out /dcEndTuple.
         return.
     if eq /k u8:21
@@ -3739,7 +3807,7 @@ v/void/emitDefaultVal buf/dcVal/out compEnv/env modScope/mScope
             /synths
             u8:3
             field /ty u32:1.
-        emitTypedU64 /out u32:207 u64:0.
+        emitTypedU64 /out dcFormatId /fmtU32 } u64:0.
         foreach rType/st: field /ed u32:5
             emitDefaultVal /out
                 /env
@@ -5217,14 +5285,14 @@ v/tup: b u32 rType }/resolveCallTarget compEnv/env modScope/mScope
 : Maps a typed integer literal format ID to its corresponding `rType`.
 : @dc l8589983089
 v/rType/typedIntFormatRType u32/fmtId
-    if eq /fmtId u32:203 } return primType u8:3.
-    if eq /fmtId u32:208 } return primType u8:4.
-    if eq /fmtId u32:207 } return primType u8:5.
-    if eq /fmtId u32:210 } return primType u8:6.
-    if eq /fmtId u32:209 } return primType u8:7.
-    if eq /fmtId u32:212 } return primType u8:8.
-    if eq /fmtId u32:211 } return primType u8:9.
-    if eq /fmtId u32:199 } return primType u8:10.
+    if eq /fmtId dcFormatId /fmtU8 } } return primType u8:3.
+    if eq /fmtId dcFormatId /fmtI32 } } return primType u8:4.
+    if eq /fmtId dcFormatId /fmtU32 } } return primType u8:5.
+    if eq /fmtId dcFormatId /fmtI64 } } return primType u8:6.
+    if eq /fmtId dcFormatId /fmtU64 } } return primType u8:7.
+    if eq /fmtId dcFormatId /fmtI128 } } return primType u8:8.
+    if eq /fmtId dcFormatId /fmtU128 } } return primType u8:9.
+    if eq /fmtId dcFormatId /fmtInteger } } return primType u8:10.
     fault.
 
 : Infers the StageR `rType` of a `do ... ::` block (`exprNode` kind
@@ -5645,11 +5713,11 @@ v/rType/inferExprType compEnv/env modScope/mScope fnCtx/fctx
 : --------------------------------------------------------------------
 : @dc l8589983091
 v/u32/scalarFormatId u8/k
-    if eq /k u8:3 } return u32:203.
-    if eq /k u8:4 } return u32:208.
-    if eq /k u8:5 } return u32:207.
-    if eq /k u8:6 } return u32:210.
-    if eq /k u8:7 } return u32:209.
+    if eq /k u8:3 } return dcFormatId /fmtU8.
+    if eq /k u8:4 } return dcFormatId /fmtI32.
+    if eq /k u8:5 } return dcFormatId /fmtU32.
+    if eq /k u8:6 } return dcFormatId /fmtI64.
+    if eq /k u8:7 } return dcFormatId /fmtU64.
     fault.
 
 : Returns the bit width of a fixed-width integer `rType` kind `k`.
@@ -5666,13 +5734,15 @@ v/u32/fixedBitWidth u8/k
 v/void/emitSignedMinLit buf/dcVal/out u8/k
     if eq /k u8:4
         bufExtend /out
-            tokTypedNumberU128 u32:208
+            tokTypedNumberU128
+                dcFormatId /fmtI32
                 true
                 u128New u64:2147483648 u64:0.
         return.
     if eq /k u8:6
         bufExtend /out
-            tokTypedNumberU128 u32:210
+            tokTypedNumberU128
+                dcFormatId /fmtI64
                 true
                 u128New u64:9223372036854775808 u64:0.
         return.
@@ -5699,7 +5769,7 @@ v/void/emitResultOkScalar buf/dcVal/out u8/k l/u8/tmpVar
     emitDc /out /dcOptionalAbsent.
     emitIdent /out /tmpVar.
     emitDc /out /dcListElementSeparator.
-    emitTypedU64 /out u32:203 u64:0.
+    emitTypedU64 /out dcFormatId /fmtU8 } u64:0.
     emitDc /out /dcEndTuple.
 
 : Emits a lowered `result/T:err` tuple with error tag `errTag`.
@@ -5711,7 +5781,7 @@ v/void/emitResultErrScalar buf/dcVal/out u8/k u8/errTag
     emitDc /out /dcListElementSeparator.
     emitTypedU64 /out scalarFormatId /k } u64:0.
     emitDc /out /dcListElementSeparator.
-    emitTypedU64 /out u32:203 conv u64: /errTag.
+    emitTypedU64 /out dcFormatId /fmtU8 } conv u64: /errTag.
     emitDc /out /dcEndTuple.
 
 : Emits a local variable reference (`/name`) to `out`.
@@ -5853,7 +5923,7 @@ v/void/lowerTypedIntLit buf/dcVal/out l/u8/selfNsKey l/useItem/uses
         buf/tup: u8 dcVal }/stdImports u32/aux l/u8/digits
     const u32/fmtId bitAnd /aux u32:65535.
     const b/isNeg ne bitAnd /aux u32:65536 } u32:0.
-    if eq /fmtId u32:199
+    if eq /fmtId dcFormatId /fmtInteger
         const bigInt/bi intFromBase64Digits /isNeg /digits.
         emitDc /out /dcBeginPositionalStructValue.
         emitStdDc /out
@@ -5864,9 +5934,9 @@ v/void/lowerTypedIntLit buf/dcVal/out l/u8/selfNsKey l/useItem/uses
             u64:8589982082.
         emitBool /out field /bi u32:0.
         emitDc /out /dcBeginStagelList.
-        emitFormat /out u32:207.
+        emitDc /out /fmtU32.
         foreach u32/limb: field /bi u32:1
-            emitTypedU64 /out u32:207 conv u64: /limb.
+            emitTypedU64 /out dcFormatId /fmtU32 } conv u64: /limb.
         emitDc /out /dcEndStagelList.
         emitDc /out /dcEndPositionalStructValue.
         return.
@@ -5875,7 +5945,7 @@ v/void/lowerTypedIntLit buf/dcVal/out l/u8/selfNsKey l/useItem/uses
     const u128Val/mag field /dr u32:1.
     const u64/lo field /mag u32:0.
     const u64/hi field /mag u32:1.
-    if eq /fmtId u32:211
+    if eq /fmtId dcFormatId /fmtU128
         if /isNeg fault.
         emitDc /out /dcBeginPositionalStructValue.
         emitStdDc /out
@@ -5884,11 +5954,11 @@ v/void/lowerTypedIntLit buf/dcVal/out l/u8/selfNsKey l/useItem/uses
             /uses
             u8:2
             u64:8589980643.
-        emitTypedU64 /out u32:209 /lo.
-        emitTypedU64 /out u32:209 /hi.
+        emitTypedU64 /out dcFormatId /fmtU64 } /lo.
+        emitTypedU64 /out dcFormatId /fmtU64 } /hi.
         emitDc /out /dcEndPositionalStructValue.
         return.
-    if eq /fmtId u32:212
+    if eq /fmtId dcFormatId /fmtI128
         if /isNeg
             if not u128Le /mag u128New u64:0 u64:9223372036854775808
                 fault.
@@ -5913,23 +5983,23 @@ v/void/lowerTypedIntLit buf/dcVal/out l/u8/selfNsKey l/useItem/uses
             /uses
             u8:1
             u64:8589980642.
-        emitTypedU64 /out u32:209 /rlo.
-        emitTypedU64 /out u32:209 /rhi.
+        emitTypedU64 /out dcFormatId /fmtU64 } /rlo.
+        emitTypedU64 /out dcFormatId /fmtU64 } /rhi.
         emitDc /out /dcEndPositionalStructValue.
         return.
     if ne /hi u64:0 } fault.
-    if eq /fmtId u32:203
+    if eq /fmtId dcFormatId /fmtU8
         if or /isNeg gt /lo u64:255 } } fault.
-    if eq /fmtId u32:207
+    if eq /fmtId dcFormatId /fmtU32
         if or /isNeg gt /lo u64:4294967295 } } fault.
-    if eq /fmtId u32:209
+    if eq /fmtId dcFormatId /fmtU64
         if /isNeg fault.
-    if eq /fmtId u32:208
+    if eq /fmtId dcFormatId /fmtI32
         if /isNeg
             if gt /lo u64:2147483648 } fault.
         elif gt /lo u64:2147483647
             fault.
-    if eq /fmtId u32:210
+    if eq /fmtId dcFormatId /fmtI64
         if /isNeg
             if gt /lo u64:9223372036854775808 } fault.
         elif gt /lo u64:9223372036854775807
@@ -6314,12 +6384,13 @@ v/void/lowerTotalConv buf/dcVal/out compEnv/env modScope/mScope
             emitDc /out /dcGeOp.
             emitLocalVarRef /out /tv.
             bufExtend /out
-                tokTypedNumberU128 u32:210
+                tokTypedNumberU128
+                    dcFormatId /fmtI64
                     true
                     u128New u64:2147483648 u64:0.
             emitDc /out /dcLeOp.
             emitLocalVarRef /out /tv.
-            emitTypedU64 /out u32:210 u64:2147483647.
+            emitTypedU64 /out dcFormatId /fmtI64 } u64:2147483647.
     else
         const u64/maxVal
             if eq /dk u8:3
@@ -6341,7 +6412,7 @@ v/void/lowerTotalConv buf/dcVal/out compEnv/env modScope/mScope
     emitLocalVarRef /out /tv.
     emitFormat /out /dfid.
     emitDc /out /dcListElementSeparator.
-    emitTypedU64 /out u32:203 u64:0.
+    emitTypedU64 /out dcFormatId /fmtU8 } u64:0.
     emitDc /out /dcEndTuple.
     emitResultErrScalar /out /dk u8:0.
     emitDc /out /dcEndCodeBlock.
@@ -6485,7 +6556,7 @@ v/void/lowerUnaryOp buf/dcVal/out compEnv/env modScope/mScope
             emitDc /out /dcNegOp.
             emitLocalVarRef /out /tv.
             emitDc /out /dcListElementSeparator.
-            emitTypedU64 /out u32:203 u64:0.
+            emitTypedU64 /out dcFormatId /fmtU8 } u64:0.
             emitDc /out /dcEndTuple.
             emitDc /out /dcEndCodeBlock.
             return.
@@ -6677,8 +6748,11 @@ v/void/lowerTotalSignedAddSubMulOp buf/dcVal/out buf/u64/gensym u32/op
         emitDc /out /dcOptionalAbsent.
         emitFormat /out /fid.
         emitIdent /out /tr.
-        emitShort /out
-            if eq /op dcShortId /dcTotalAddOp } } u32:2518 u32:2519.
+        emitDc /out
+            if eq /op dcShortId /dcTotalAddOp
+                /dcWrapAddOp.
+            else
+                /dcWrapSubOp.
         emitLocalVarRef /out /ta.
         emitLocalVarRef /out /tb.
         emitDc /out /dcIfConditional.
@@ -6700,33 +6774,36 @@ v/void/lowerTotalSignedAddSubMulOp buf/dcVal/out buf/u64/gensym u32/op
     const l/u8/tp freshTemp /gensym.
     emitDc /out /dcDeclareConst.
     emitDc /out /dcOptionalAbsent.
-    emitFormat /out u32:210.
+    emitDc /out /fmtI64.
     emitIdent /out /tp.
     emitDc /out /dcMulOp.
     emitDc /out /dcConvertOp.
     emitLocalVarRef /out /ta.
-    emitFormat /out u32:210.
+    emitDc /out /fmtI64.
     emitDc /out /dcConvertOp.
     emitLocalVarRef /out /tb.
-    emitFormat /out u32:210.
+    emitDc /out /fmtI64.
     emitDc /out /dcIfConditional.
     emitDc /out /dcLogicalAndOp.
     emitDc /out /dcGeOp.
     emitLocalVarRef /out /tp.
     bufExtend /out
-        tokTypedNumberU128 u32:210 true u128New u64:2147483648 u64:0.
+        tokTypedNumberU128
+            dcFormatId /fmtI64
+            true
+            u128New u64:2147483648 u64:0.
     emitDc /out /dcLeOp.
     emitLocalVarRef /out /tp.
-    emitTypedU64 /out u32:210 u64:2147483647.
+    emitTypedU64 /out dcFormatId /fmtI64 } u64:2147483647.
     emitDc /out /dcBeginTuple.
     emitDcNumU64 /out u64:3.
     emitBool /out true.
     emitDc /out /dcListElementSeparator.
     emitDc /out /dcConvertOp.
     emitLocalVarRef /out /tp.
-    emitFormat /out u32:208.
+    emitDc /out /fmtI32.
     emitDc /out /dcListElementSeparator.
-    emitTypedU64 /out u32:203 u64:0.
+    emitTypedU64 /out dcFormatId /fmtU8 } u64:0.
     emitDc /out /dcEndTuple.
     emitResultErrScalar /out /lk u8:0.
 
@@ -6765,7 +6842,7 @@ v/void/lowerTotalUnsignedAddSubMulOp buf/dcVal/out buf/u64/gensym
         emitLocalVarRef /out /ta.
         emitLocalVarRef /out /tb.
         emitDc /out /dcListElementSeparator.
-        emitTypedU64 /out u32:203 u64:0.
+        emitTypedU64 /out dcFormatId /fmtU8 } u64:0.
         emitDc /out /dcEndTuple.
         emitResultErrScalar /out /lk u8:0.
         return.
@@ -6774,20 +6851,22 @@ v/void/lowerTotalUnsignedAddSubMulOp buf/dcVal/out buf/u64/gensym
         emitDc /out /dcIfConditional.
         emitDc /out /dcEqOp.
         emitLocalVarRef /out /ta.
-        emitTypedU64 /out u32:209 u64:0.
+        emitTypedU64 /out dcFormatId /fmtU64 } u64:0.
         emitDc /out /dcBeginTuple.
         emitDcNumU64 /out u64:3.
         emitBool /out true.
         emitDc /out /dcListElementSeparator.
-        emitTypedU64 /out u32:209 u64:0.
+        emitTypedU64 /out dcFormatId /fmtU64 } u64:0.
         emitDc /out /dcListElementSeparator.
-        emitTypedU64 /out u32:203 u64:0.
+        emitTypedU64 /out dcFormatId /fmtU8 } u64:0.
         emitDc /out /dcEndTuple.
         emitDc /out /dcIfConditional.
         emitDc /out /dcLeOp.
         emitLocalVarRef /out /tb.
         emitDc /out /dcDivOp.
-        emitTypedU64 /out u32:209 u64:18446744073709551615.
+        emitTypedU64 /out
+            dcFormatId /fmtU64
+            u64:18446744073709551615.
         emitLocalVarRef /out /ta.
         emitDc /out /dcBeginTuple.
         emitDcNumU64 /out u64:3.
@@ -6797,7 +6876,7 @@ v/void/lowerTotalUnsignedAddSubMulOp buf/dcVal/out buf/u64/gensym
         emitLocalVarRef /out /ta.
         emitLocalVarRef /out /tb.
         emitDc /out /dcListElementSeparator.
-        emitTypedU64 /out u32:203 u64:0.
+        emitTypedU64 /out dcFormatId /fmtU8 } u64:0.
         emitDc /out /dcEndTuple.
         emitResultErrScalar /out /lk u8:0.
         return.
@@ -6806,19 +6885,19 @@ v/void/lowerTotalUnsignedAddSubMulOp buf/dcVal/out buf/u64/gensym
     const u64/maxU if eq /lk u8:3 } u64:255 u64:4294967295.
     emitDc /out /dcDeclareConst.
     emitDc /out /dcOptionalAbsent.
-    emitFormat /out u32:209.
+    emitDc /out /fmtU64.
     emitIdent /out /tp.
     emitDc /out /dcMulOp.
     emitDc /out /dcConvertOp.
     emitLocalVarRef /out /ta.
-    emitFormat /out u32:209.
+    emitDc /out /fmtU64.
     emitDc /out /dcConvertOp.
     emitLocalVarRef /out /tb.
-    emitFormat /out u32:209.
+    emitDc /out /fmtU64.
     emitDc /out /dcIfConditional.
     emitDc /out /dcLeOp.
     emitLocalVarRef /out /tp.
-    emitTypedU64 /out u32:209 /maxU.
+    emitTypedU64 /out dcFormatId /fmtU64 } /maxU.
     emitDc /out /dcBeginTuple.
     emitDcNumU64 /out u64:3.
     emitBool /out true.
@@ -6827,7 +6906,7 @@ v/void/lowerTotalUnsignedAddSubMulOp buf/dcVal/out buf/u64/gensym
     emitLocalVarRef /out /tp.
     emitFormat /out /fid.
     emitDc /out /dcListElementSeparator.
-    emitTypedU64 /out u32:203 u64:0.
+    emitTypedU64 /out dcFormatId /fmtU8 } u64:0.
     emitDc /out /dcEndTuple.
     emitResultErrScalar /out /lk u8:0.
 
@@ -6838,7 +6917,7 @@ v/void/lowerTotalAddSubMulOp buf/dcVal/out compEnv/env modScope/mScope
         buf/tup: u8 dcVal }/stdImports
         buf/tup: l/l/dcVal dcVal }/crossDcs buf/synthImport/synths
         buf/u64/gensym u32/op u8/lk exprNode/a exprNode/b
-    const u64/ofs conv u64: sub /op u32:2553.
+    const u64/ofs conv u64: sub /op dcShortId /dcTotalAddOp.
     if eq /lk u8:10
         emitStdCall2 /out
             /stdImports
@@ -7146,7 +7225,7 @@ v/void/lowerTotalDivModOp buf/dcVal/out compEnv/env modScope/mScope
             emitLocalVarRef /out /ta.
             emitLocalVarRef /out /tb.
             emitDc /out /dcListElementSeparator.
-            emitTypedU64 /out u32:203 u64:0.
+            emitTypedU64 /out dcFormatId /fmtU8 } u64:0.
             emitDc /out /dcEndTuple.
         else
             emitDc /out /dcIfConditional.
@@ -7159,7 +7238,7 @@ v/void/lowerTotalDivModOp buf/dcVal/out compEnv/env modScope/mScope
             emitDc /out /dcListElementSeparator.
             emitTypedU64 /out /fid u64:0.
             emitDc /out /dcListElementSeparator.
-            emitTypedU64 /out u32:203 u64:0.
+            emitTypedU64 /out dcFormatId /fmtU8 } u64:0.
             emitDc /out /dcEndTuple.
             if eq /op dcShortId /dcTotalTruncRemOp
                 emitDc /out /dcBeginTuple.
@@ -7170,7 +7249,7 @@ v/void/lowerTotalDivModOp buf/dcVal/out compEnv/env modScope/mScope
                 emitLocalVarRef /out /ta.
                 emitLocalVarRef /out /tb.
                 emitDc /out /dcListElementSeparator.
-                emitTypedU64 /out u32:203 u64:0.
+                emitTypedU64 /out dcFormatId /fmtU8 } u64:0.
                 emitDc /out /dcEndTuple.
             else
                 const l/u8/tr freshTemp /gensym.
@@ -7202,7 +7281,7 @@ v/void/lowerTotalDivModOp buf/dcVal/out compEnv/env modScope/mScope
                 emitLocalVarRef /out /tr.
                 emitLocalVarRef /out /tb.
                 emitDc /out /dcListElementSeparator.
-                emitTypedU64 /out u32:203 u64:0.
+                emitTypedU64 /out dcFormatId /fmtU8 } u64:0.
                 emitDc /out /dcEndTuple.
                 emitDc /out /dcEndCodeBlock.
     else
@@ -7210,12 +7289,12 @@ v/void/lowerTotalDivModOp buf/dcVal/out compEnv/env modScope/mScope
         emitDcNumU64 /out u64:3.
         emitBool /out true.
         emitDc /out /dcListElementSeparator.
-        emitShort /out
-            if eq /op dcShortId /dcTotalDivOp } } u32:2515 u32:2516.
+        emitDc /out
+            if eq /op dcShortId /dcTotalDivOp } } /dcDivOp /dcRemOp.
         emitLocalVarRef /out /ta.
         emitLocalVarRef /out /tb.
         emitDc /out /dcListElementSeparator.
-        emitTypedU64 /out u32:203 u64:0.
+        emitTypedU64 /out dcFormatId /fmtU8 } u64:0.
         emitDc /out /dcEndTuple.
     emitDc /out /dcEndCodeBlock.
 
@@ -7250,7 +7329,7 @@ v/void/lowerSeqGetOptResOp buf/dcVal/out compEnv/env modScope/mScope
         if and eq /lk u8:17 } eq field /a u32:0 } u8:11
             emitDc /out /dcDeclareConst.
             emitDc /out /dcOptionalAbsent.
-            emitFormat /out u32:209.
+            emitDc /out /fmtU64.
             emitIdent /out /ti.
             lowerExpr /out
                 /env
@@ -7337,7 +7416,7 @@ v/void/lowerSeqGetOptResOp buf/dcVal/out compEnv/env modScope/mScope
                 /a.
             emitDc /out /dcDeclareConst.
             emitDc /out /dcOptionalAbsent.
-            emitFormat /out u32:209.
+            emitDc /out /fmtU64.
             emitIdent /out /ti.
             lowerExpr /out
                 /env
@@ -7469,7 +7548,7 @@ v/void/lowerSeqGetOptResOp buf/dcVal/out compEnv/env modScope/mScope
         /a.
     emitDc /out /dcDeclareConst.
     emitDc /out /dcOptionalAbsent.
-    emitFormat /out u32:203.
+    emitDc /out /fmtU8.
     emitIdent /out /te.
     lowerExpr /out
         /env
@@ -7494,7 +7573,7 @@ v/void/lowerSeqGetOptResOp buf/dcVal/out compEnv/env modScope/mScope
     emitLocalVarRef /out /tl.
     emitDcNumU64 /out u64:1.
     emitDc /out /dcListElementSeparator.
-    emitTypedU64 /out u32:203 u64:0.
+    emitTypedU64 /out dcFormatId /fmtU8 } u64:0.
     emitDc /out /dcEndTuple.
     emitDc /out /dcBeginTuple.
     emitDcNumU64 /out u64:3.
@@ -7609,13 +7688,13 @@ v/void/lowerExplodeOp buf/dcVal/out compEnv/env modScope/mScope
         /b.
     emitDc /out /dcDeclareConst.
     emitDc /out /dcOptionalAbsent.
-    emitFormat /out u32:209.
+    emitDc /out /fmtU64.
     emitIdent /out /tsl.
     emitDc /out /dcSeqLenOp.
     emitLocalVarRef /out /tsep.
     emitDc /out /dcDeclareConst.
     emitDc /out /dcOptionalAbsent.
-    emitFormat /out u32:209.
+    emitDc /out /fmtU64.
     emitIdent /out /tql.
     emitDc /out /dcSeqLenOp.
     emitLocalVarRef /out /tseq.
@@ -7642,16 +7721,16 @@ v/void/lowerExplodeOp buf/dcVal/out compEnv/env modScope/mScope
         /crossDcs
         /synths
         /lt.
-    emitTypedU64 /out u32:209 u64:4.
+    emitTypedU64 /out dcFormatId /fmtU64 } u64:4.
     emitDc /out /dcIfConditional.
     emitDc /out /dcEqOp.
     emitLocalVarRef /out /tsl.
-    emitTypedU64 /out u32:209 u64:0.
+    emitTypedU64 /out dcFormatId /fmtU64 } u64:0.
     emitDc /out /dcBeginCodeBlock.
     emitDc /out /dcDeclareLet.
-    emitFormat /out u32:209.
+    emitDc /out /fmtU64.
     emitIdent /out /ti.
-    emitTypedU64 /out u32:209 u64:0.
+    emitTypedU64 /out dcFormatId /fmtU64 } u64:0.
     emitDc /out /dcWhileLoop.
     emitDc /out /dcLtOp.
     emitLocalVarRef /out /ti.
@@ -7664,24 +7743,24 @@ v/void/lowerExplodeOp buf/dcVal/out compEnv/env modScope/mScope
     emitLocalVarRef /out /ti.
     emitDc /out /dcAddOp.
     emitLocalVarRef /out /ti.
-    emitTypedU64 /out u32:209 u64:1.
+    emitTypedU64 /out dcFormatId /fmtU64 } u64:1.
     emitDc /out /dcAssignSet.
     emitDc /out /dcOptionalAbsent.
     emitIdent /out /ti.
     emitDc /out /dcAddOp.
     emitLocalVarRef /out /ti.
-    emitTypedU64 /out u32:209 u64:1.
+    emitTypedU64 /out dcFormatId /fmtU64 } u64:1.
     emitDc /out /dcEndCodeBlock.
     emitDc /out /dcEndCodeBlock.
     emitDc /out /dcBeginCodeBlock.
     emitDc /out /dcDeclareLet.
-    emitFormat /out u32:209.
+    emitDc /out /fmtU64.
     emitIdent /out /tstart.
-    emitTypedU64 /out u32:209 u64:0.
+    emitTypedU64 /out dcFormatId /fmtU64 } u64:0.
     emitDc /out /dcDeclareLet.
-    emitFormat /out u32:209.
+    emitDc /out /fmtU64.
     emitIdent /out /ti.
-    emitTypedU64 /out u32:209 u64:0.
+    emitTypedU64 /out dcFormatId /fmtU64 } u64:0.
     emitDc /out /dcWhileLoop.
     emitDc /out /dcLogicalAndOp.
     emitDc /out /dcLeOp.
@@ -7724,7 +7803,7 @@ v/void/lowerExplodeOp buf/dcVal/out compEnv/env modScope/mScope
     emitIdent /out /ti.
     emitDc /out /dcAddOp.
     emitLocalVarRef /out /ti.
-    emitTypedU64 /out u32:209 u64:1.
+    emitTypedU64 /out dcFormatId /fmtU64 } u64:1.
     emitDc /out /dcStagelBufPush.
     emitLocalVarRef /out /tparts.
     emitDc /out /dcSeqSliceOp.
@@ -7850,11 +7929,11 @@ v/void/lowerImplodeOp buf/dcVal/out compEnv/env modScope/mScope
         /crossDcs
         /synths
         /elemTy.
-    emitTypedU64 /out u32:209 u64:16.
+    emitTypedU64 /out dcFormatId /fmtU64 } u64:16.
     emitDc /out /dcDeclareLet.
-    emitFormat /out u32:209.
+    emitDc /out /fmtU64.
     emitIdent /out /ti.
-    emitTypedU64 /out u32:209 u64:0.
+    emitTypedU64 /out dcFormatId /fmtU64 } u64:0.
     emitDc /out /dcWhileLoop.
     emitDc /out /dcLtOp.
     emitLocalVarRef /out /ti.
@@ -7864,7 +7943,7 @@ v/void/lowerImplodeOp buf/dcVal/out compEnv/env modScope/mScope
     emitDc /out /dcIfConditional.
     emitDc /out /dcGtOp.
     emitLocalVarRef /out /ti.
-    emitTypedU64 /out u32:209 u64:0.
+    emitTypedU64 /out dcFormatId /fmtU64 } u64:0.
     emitDc /out /dcStagelBufExtend.
     emitLocalVarRef /out /tacc.
     emitLocalVarRef /out /tsep.
@@ -7879,7 +7958,7 @@ v/void/lowerImplodeOp buf/dcVal/out compEnv/env modScope/mScope
     emitIdent /out /ti.
     emitDc /out /dcAddOp.
     emitLocalVarRef /out /ti.
-    emitTypedU64 /out u32:209 u64:1.
+    emitTypedU64 /out dcFormatId /fmtU64 } u64:1.
     emitDc /out /dcEndCodeBlock.
     emitDc /out /dcStagelBufFreeze.
     emitLocalVarRef /out /tacc.
@@ -8050,7 +8129,7 @@ v/b/lowerWrapBitOrCmpBinaryOp buf/dcVal/out compEnv/env
                 /gensym
                 /b.
             return true.
-        const u64/ofs conv u64: sub /op u32:2537.
+        const u64/ofs conv u64: sub /op dcShortId /dcLtOp.
         if eq /lk u8:8
             emitStdCall2 /out
                 /stdImports
@@ -8182,7 +8261,7 @@ v/void/lowerTotalShiftOp buf/dcVal/out compEnv/env modScope/mScope
         /a.
     emitDc /out /dcDeclareConst.
     emitDc /out /dcOptionalAbsent.
-    emitFormat /out u32:207.
+    emitDc /out /fmtU32.
     emitIdent /out /tc.
     lowerExpr /out
         /env
@@ -8198,18 +8277,20 @@ v/void/lowerTotalShiftOp buf/dcVal/out compEnv/env modScope/mScope
     emitDc /out /dcIfConditional.
     emitDc /out /dcGeOp.
     emitLocalVarRef /out /tc.
-    emitTypedU64 /out u32:207 conv u64: fixedBitWidth /lk.
+    emitTypedU64 /out
+        dcFormatId /fmtU32
+        conv u64: fixedBitWidth /lk.
     emitResultErrScalar /out /lk u8:0.
     emitDc /out /dcBeginTuple.
     emitDcNumU64 /out u64:3.
     emitBool /out true.
     emitDc /out /dcListElementSeparator.
-    emitShort /out
-        if eq /op dcShortId /dcTotalShlOp } } u32:2525 u32:2526.
+    emitDc /out
+        if eq /op dcShortId /dcTotalShlOp } } /dcShlOp /dcShrOp.
     emitLocalVarRef /out /ta.
     emitLocalVarRef /out /tc.
     emitDc /out /dcListElementSeparator.
-    emitTypedU64 /out u32:203 u64:0.
+    emitTypedU64 /out dcFormatId /fmtU8 } u64:0.
     emitDc /out /dcEndTuple.
     emitDc /out /dcEndCodeBlock.
 
@@ -8488,7 +8569,7 @@ v/void/lowerTotalBufSetOp buf/dcVal/out compEnv/env modScope/mScope
     if eq field /a u32:0 } u8:11
         emitDc /out /dcDeclareConst.
         emitDc /out /dcOptionalAbsent.
-        emitFormat /out u32:209.
+        emitDc /out /fmtU64.
         emitIdent /out /ti.
         lowerExpr /out
             /env
@@ -8558,14 +8639,14 @@ v/void/lowerTotalBufSetOp buf/dcVal/out compEnv/env modScope/mScope
         emitDcNumU64 /out u64:2.
         emitBool /out true.
         emitDc /out /dcListElementSeparator.
-        emitTypedU64 /out u32:203 u64:0.
+        emitTypedU64 /out dcFormatId /fmtU8 } u64:0.
         emitDc /out /dcEndTuple.
         emitDc /out /dcEndCodeBlock.
         emitDc /out /dcBeginTuple.
         emitDcNumU64 /out u64:2.
         emitBool /out false.
         emitDc /out /dcListElementSeparator.
-        emitTypedU64 /out u32:203 u64:2.
+        emitTypedU64 /out dcFormatId /fmtU8 } u64:2.
         emitDc /out /dcEndTuple.
     else
         const l/u8/tbuf freshTemp /gensym.
@@ -8594,7 +8675,7 @@ v/void/lowerTotalBufSetOp buf/dcVal/out compEnv/env modScope/mScope
             /a.
         emitDc /out /dcDeclareConst.
         emitDc /out /dcOptionalAbsent.
-        emitFormat /out u32:209.
+        emitDc /out /fmtU64.
         emitIdent /out /ti.
         lowerExpr /out
             /env
@@ -8644,14 +8725,14 @@ v/void/lowerTotalBufSetOp buf/dcVal/out compEnv/env modScope/mScope
         emitDcNumU64 /out u64:2.
         emitBool /out true.
         emitDc /out /dcListElementSeparator.
-        emitTypedU64 /out u32:203 u64:0.
+        emitTypedU64 /out dcFormatId /fmtU8 } u64:0.
         emitDc /out /dcEndTuple.
         emitDc /out /dcEndCodeBlock.
         emitDc /out /dcBeginTuple.
         emitDcNumU64 /out u64:2.
         emitBool /out false.
         emitDc /out /dcListElementSeparator.
-        emitTypedU64 /out u32:203 u64:2.
+        emitTypedU64 /out dcFormatId /fmtU8 } u64:2.
         emitDc /out /dcEndTuple.
     emitDc /out /dcEndCodeBlock.
 
@@ -8847,7 +8928,7 @@ v/void/lowerTernaryOp buf/dcVal/out compEnv/env modScope/mScope
             /a.
         emitDc /out /dcDeclareConst.
         emitDc /out /dcOptionalAbsent.
-        emitFormat /out u32:209.
+        emitDc /out /fmtU64.
         emitIdent /out /ts.
         lowerExpr /out
             /env
@@ -8862,7 +8943,7 @@ v/void/lowerTernaryOp buf/dcVal/out compEnv/env modScope/mScope
             /b.
         emitDc /out /dcDeclareConst.
         emitDc /out /dcOptionalAbsent.
-        emitFormat /out u32:209.
+        emitDc /out /fmtU64.
         emitIdent /out /te.
         lowerExpr /out
             /env
@@ -9079,14 +9160,14 @@ v/void/emitMatchCaseCond buf/dcVal/out u8/stKind l/u8/tscr u64/vi
     if eq /stKind u8:15
         emitDc /out /dcEqOp.
         emitLocalVarRef /out /tscr.
-        emitTypedU64 /out u32:203 /vi.
+        emitTypedU64 /out dcFormatId /fmtU8 } /vi.
         return.
     if eq /stKind u8:24
         emitDc /out /dcEqOp.
         emitDc /out /dcGetPositionalFieldOp.
         emitLocalVarRef /out /tscr.
         emitDcNumU64 /out u64:0.
-        emitTypedU64 /out u32:207 /vi.
+        emitTypedU64 /out dcFormatId /fmtU32 } /vi.
         return.
     fault.
 
@@ -9532,7 +9613,7 @@ v/void/lowerEnumVariantExpr buf/dcVal/out compEnv/env modScope/mScope
         /synths
         u8:3
         /defIdx.
-    emitTypedU64 /out u32:207 /vi.
+    emitTypedU64 /out dcFormatId /fmtU32 } /vi.
     const l/rType/slots field /ed u32:5.
     let u64/si u64:0.
     while lt /si len /slots
@@ -9644,7 +9725,7 @@ v/void/lowerSumOrNominalExpr buf/dcVal/out compEnv/env modScope/mScope
                 emitDcNumU64 /out u64:2.
                 emitBool /out true.
                 emitDc /out /dcListElementSeparator.
-                emitTypedU64 /out u32:203 u64:0.
+                emitTypedU64 /out dcFormatId /fmtU8 } u64:0.
                 emitDc /out /dcEndTuple.
             else
                 emitDc /out /dcBeginCodeBlock.
@@ -9663,7 +9744,7 @@ v/void/lowerSumOrNominalExpr buf/dcVal/out compEnv/env modScope/mScope
                 emitDcNumU64 /out u64:2.
                 emitBool /out true.
                 emitDc /out /dcListElementSeparator.
-                emitTypedU64 /out u32:203 u64:0.
+                emitTypedU64 /out dcFormatId /fmtU8 } u64:0.
                 emitDc /out /dcEndTuple.
                 emitDc /out /dcEndCodeBlock.
         else
@@ -9683,7 +9764,7 @@ v/void/lowerSumOrNominalExpr buf/dcVal/out compEnv/env modScope/mScope
                 /gensym
                 /valExpr.
             emitDc /out /dcListElementSeparator.
-            emitTypedU64 /out u32:203 u64:0.
+            emitTypedU64 /out dcFormatId /fmtU8 } u64:0.
             emitDc /out /dcEndTuple.
         return.
     if eq /k u8:36
@@ -10055,7 +10136,7 @@ v/void/lowerPropagateExpr buf/dcVal/out compEnv/env modScope/mScope
                 emitDcNumU64 /out u64:2.
                 emitBool /out false.
                 emitDc /out /dcListElementSeparator.
-                emitTypedU64 /out u32:203 u64:7.
+                emitTypedU64 /out dcFormatId /fmtU8 } u64:7.
             else
                 emitDcNumU64 /out u64:3.
                 emitBool /out false.
@@ -10070,7 +10151,7 @@ v/void/lowerPropagateExpr buf/dcVal/out compEnv/env modScope/mScope
                     /synths
                     /fnOkTy.
                 emitDc /out /dcListElementSeparator.
-                emitTypedU64 /out u32:203 u64:7.
+                emitTypedU64 /out dcFormatId /fmtU8 } u64:7.
             emitDc /out /dcEndTuple.
         else
             fault.
@@ -10196,8 +10277,8 @@ v/void/lowerAtomOrBindingExpr buf/dcVal/out compEnv/env
                 /uses
                 u8:0
                 u64:8589980641.
-            emitTypedU64 /out u32:209 field /ch u32:0.
-            emitTypedU64 /out u32:209 field /ch u32:1.
+            emitTypedU64 /out dcFormatId /fmtU64 } field /ch u32:0.
+            emitTypedU64 /out dcFormatId /fmtU64 } field /ch u32:1.
             emitDc /out /dcEndPositionalStructValue.
         emitDc /out /dcEndStagelList.
         return.
@@ -10210,12 +10291,12 @@ v/void/lowerAtomOrBindingExpr buf/dcVal/out compEnv/env
             /uses
             u8:0
             u64:8589980641.
-        emitTypedU64 /out u32:209 field /c u32:0.
-        emitTypedU64 /out u32:209 field /c u32:1.
+        emitTypedU64 /out dcFormatId /fmtU64 } field /c u32:0.
+        emitTypedU64 /out dcFormatId /fmtU64 } field /c u32:1.
         emitDc /out /dcEndPositionalStructValue.
         return.
     if eq /k u8:5
-        emitTypedU64 /out u32:203 conv u64: /aux.
+        emitTypedU64 /out dcFormatId /fmtU8 } conv u64: /aux.
         return.
     if eq /k u8:6
         emitDc /out /dcBeginStagelList.
@@ -11069,7 +11150,7 @@ v/void/lowerStageRModule buf/dcVal/out compEnv/env modScope/mScope
             emitBool /bodyBuf field /ed u32:1.
             emitOptAtom /bodyBuf field /ed u32:2.
             emitIdent /bodyBuf field /ed u32:3.
-            emitFormat /bodyBuf u32:207.
+            emitDc /bodyBuf /fmtU32.
             foreach rType/st: field /ed u32:5
                 emitLoweredType /bodyBuf
                     /env
@@ -11088,7 +11169,8 @@ v/void/lowerStageRModule buf/dcVal/out compEnv/env modScope/mScope
             l/localVar: } l/nestedSig: }
         }.
     foreach rawConst/rc: field /pm u32:11
-        emitShort /bodyBuf if field /rc u32:0 } u32:2200 u32:2199.
+        emitDc /bodyBuf
+            if field /rc u32:0 } /dcDeclarePub /dcDeclareConst.
         emitOptAtom /bodyBuf field /rc u32:1.
         emitLoweredType /bodyBuf
             /env

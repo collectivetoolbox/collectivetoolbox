@@ -24,6 +24,10 @@
 : `std/formats/em3`.
 ns std/formats/em3/lexer_lit.
 use std/dcs: encodeDcsDctf }.
+use std/dctf: dcFormatId }.
+use std/format:
+    fmtI32 fmtI64 fmtI128 fmtInteger fmtU8 fmtU32 fmtU64 fmtU128
+}.
 use std/formats/em3/diag:
     em3Span em3Diag em3DiagKind makeSpan makeDiag
 }.
@@ -174,52 +178,65 @@ pub v/identScanRes/scanEm3Ident dcs/src lexCur/startCur u64/pos
             nextPos: /i
         }.
 
+: Maps a lowercase integer type suffix/prefix name to its Format Dc
+: (`dc:0` if unrecognized).
+: @dc l8590041711
+v/dc/intTypeFormatDc l/u8/name
+    test
+        in b"u32"
+        out /fmtU32
+        in b"I64"
+        out /fmtI64
+        in b"int"
+        out /fmtInteger
+        in b"unknown"
+        out dc:0
+    if eqIgnoreAsciiCase /name b"u8" } return /fmtU8.
+    if eqIgnoreAsciiCase /name b"u32" } return /fmtU32.
+    if eqIgnoreAsciiCase /name b"i32" } return /fmtI32.
+    if eqIgnoreAsciiCase /name b"u64" } return /fmtU64.
+    if eqIgnoreAsciiCase /name b"i64" } return /fmtI64.
+    if eqIgnoreAsciiCase /name b"u128" } return /fmtU128.
+    if eqIgnoreAsciiCase /name b"i128" } return /fmtI128.
+    if eqIgnoreAsciiCase /name b"int" } return /fmtInteger.
+    dc:0.
+
 : Maps a lowercase integer type suffix/prefix name to its Format ID
 : (`0` if unrecognized).
 : @dc l8590008457
 pub v/u32/intTypeFormatId l/u8/name
     test
-        in b"u32"
-        out u32:207
-        in b"I64"
-        out u32:210
-        in b"int"
-        out u32:199
-    if eqIgnoreAsciiCase /name b"u8" } return u32:203.
-    if eqIgnoreAsciiCase /name b"u32" } return u32:207.
-    if eqIgnoreAsciiCase /name b"i32" } return u32:208.
-    if eqIgnoreAsciiCase /name b"u64" } return u32:209.
-    if eqIgnoreAsciiCase /name b"i64" } return u32:210.
-    if eqIgnoreAsciiCase /name b"u128" } return u32:211.
-    if eqIgnoreAsciiCase /name b"i128" } return u32:212.
-    if eqIgnoreAsciiCase /name b"int" } return u32:199.
-    u32:0.
+        in b"unknown"
+        out u32:0
+    const dc/f intTypeFormatDc /name.
+    if eq /f dc:0 } u32:0 dcFormatId /f.
 
 : Checks whether `(isNeg, mag)` fits within integer format `fmtId`.
 : @dc l8590008458
 pub v/b/intFitsFormat u32/fmtId b/isNeg int/mag
     if and /isNeg eq /mag int:0 } } return false.
-    if eq /fmtId u32:199 } return true.
-    if eq /fmtId u32:203 } return and not /isNeg } le /mag int:255.
-    if eq /fmtId u32:207
+    if eq /fmtId dcFormatId /fmtInteger } } return true.
+    if eq /fmtId dcFormatId /fmtU8
+        return and not /isNeg } le /mag int:255.
+    if eq /fmtId dcFormatId /fmtU32
         return and not /isNeg } le /mag int:4294967295.
-    if eq /fmtId u32:208
+    if eq /fmtId dcFormatId /fmtI32
         return
             if /isNeg le /mag int:2147483648 } le /mag int:2147483647.
-    if eq /fmtId u32:209
+    if eq /fmtId dcFormatId /fmtU64
         return and not /isNeg } le /mag int:18446744073709551615.
-    if eq /fmtId u32:210
+    if eq /fmtId dcFormatId /fmtI64
         return
             if /isNeg
                 le /mag int:9223372036854775808.
             else
                 le /mag int:9223372036854775807.
-    if eq /fmtId u32:211
+    if eq /fmtId dcFormatId /fmtU128
         return
             and
                 not /isNeg
                 le /mag int:340282366920938463463374607431768211455.
-    if eq /fmtId u32:212
+    if eq /fmtId dcFormatId /fmtI128
         return
             if /isNeg
                 le /mag int:170141183460469231731687303715884105728.

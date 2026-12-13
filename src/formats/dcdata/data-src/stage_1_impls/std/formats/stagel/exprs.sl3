@@ -25,20 +25,21 @@ ns std/formats/stagel/exprs.
 use std/bytes: implode }.
 use std/dc_val: dcVal }.
 use std/dctf:
-    dcNew dcShort dcBool tokAtomDc tokOptAtomDc tokIdent
-    tokDcNumberU64 tokBinaryBytes
+    dcNew dcBool tokAtomDc tokOptAtomDc tokIdent tokDcNumberU64
+    tokBinaryBytes
 }.
 use std/dc:
     dcAssignSet dcBeginCodeBlock dcBeginPositionalStructValue
     dcBeginRoutineCall dcBeginRoutineDecl dcBeginStagelList
-    dcBeginTestBlock dcBeginTestCase dcBeginTuple dcBreakLoop
-    dcContinueLoop dcDeclareConst dcDeclareLet dcEnclosingRoutine
-    dcEndCodeBlock dcEndPositionalStructValue dcEndRoutineCall
-    dcEndRoutineDecl dcEndStagelList dcEndTestBlock dcEndTestCase
-    dcEndTuple dcFaultTrap dcForEach dcGetPositionalFieldOp
-    dcListElementSeparator dcNoOp dcOptionalAbsent dcReturnRoutine
-    dcRoutineParam dcStagelBufNew dcTestExpectedOut dcTypedValueRef
-    dcWhileLoop dcWithPositionalFieldOp
+    dcBeginTestBlock dcBeginTestCase dcBeginTuple dcBitcastOp
+    dcBreakLoop dcContinueLoop dcConvertOp dcDeclareConst dcDeclareLet
+    dcEnclosingRoutine dcEndCodeBlock dcEndPositionalStructValue
+    dcEndRoutineCall dcEndRoutineDecl dcEndStagelList dcEndTestBlock
+    dcEndTestCase dcEndTuple dcFaultTrap dcForEach
+    dcGetPositionalFieldOp dcListElementSeparator dcNoOp
+    dcOptionalAbsent dcReturnRoutine dcRoutineParam dcStagelBufNew
+    dcTestExpectedOut dcTypedValueRef dcWhileLoop
+    dcWithPositionalFieldOp
 }.
 use std/formats/stagel/chars:
     startsWithBytes stripPrefixBytes stripSuffixBytes findByte
@@ -1720,11 +1721,11 @@ v/tup: b l/dcVal slState l/u8 }/parseSl3TypeArgOpExpr l/lexTok/tokens
                     field /ex u32:1
                 /done b""
             }.
-    const u32/opSid if eq /word b"conv" } u32:2541 u32:2542.
+    const dcVal/opDc if eq /word b"conv" } /dcConvertOp /dcBitcastOp.
     tupNew:
         true
         concat
-            concat l/dcVal: dcShort /opSid } } field /ex u32:1
+            concat l/dcVal: /opDc } field /ex u32:1
             field /ty u32:1
         /done b""
     }.

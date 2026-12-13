@@ -31,13 +31,14 @@ use std/u128:
 use std/dc_val: dcVal }.
 use std/dctf:
     dcNew dcShort dcFormat dcUnicode dcFromU128Raw dcShortId
-    tokTypedNumberU128
+    dcFormatId tokTypedNumberU128
 }.
 use std/dc:
-    dcBeginNumber dcBeginSingleLineComment
+    dcBase64Start dcBeginNumber dcBeginSingleLineComment
     dcBeginSingleLineCommentNewLine dcEnclosingRoutine dcEndNumber
     dcEndSingleLineComment dcEscape dcLangSay dcQuoteFollowingDcAsAtom
 }.
+use std/format: fmtI32 fmtI64 fmtI128 fmtU8 fmtU32 fmtU64 fmtU128 }.
 
 : Returns true iff `b` is an ASCII decimal digit `'0'..='9'`.
 : @dc l8590015578
@@ -497,7 +498,7 @@ pub v/tup: b dcVal l/u8 }/parseDcShorthand l/u8/raw
         in b"256"
         out tupNew: true /dcLangSay b"" }
         in b"f203"
-        out tupNew: true structNew dcVal: u64:2228427 u64:0 } b"" }
+        out tupNew: true /fmtU8 b"" }
         in b"u41"
         out tupNew: true structNew dcVal: u64:65 u64:0 } b"" }
         in b"L5"
@@ -589,9 +590,10 @@ pub v/tup: b b l/dcVal l/u8 }/parseFixedTypedIntTokens l/u8/word
             tupNew:
                 true true
                 l/dcVal:
-                    /dcBeginNumber
-                    structNew dcVal: u64:2228431 u64:0 }
-                    structNew dcVal: u64:1114281 u64:0 } /dcEndNumber
+                    /dcBeginNumber /fmtU32
+                    with /dcBase64Start u32:0
+                        add field /dcBase64Start u32:0 } u64:42
+                    /dcEndNumber
                 }
                 b""
             }
@@ -614,30 +616,30 @@ pub v/tup: b b l/dcVal l/u8 }/parseFixedTypedIntTokens l/u8/word
     let u128Val/posMax /u128Zero.
     let u128Val/negMax /u128Zero.
     if eq /tyPart b"u8"
-        set /fmtId u32:203.
+        set /fmtId dcFormatId /fmtU8.
         set /posMax u128From u64:255.
     elif eq /tyPart b"u32"
-        set /fmtId u32:207.
+        set /fmtId dcFormatId /fmtU32.
         set /posMax u128From u64:4294967295.
     elif eq /tyPart b"u64"
-        set /fmtId u32:209.
+        set /fmtId dcFormatId /fmtU64.
         set /posMax u128From u64:18446744073709551615.
     elif and /allow128 eq /tyPart b"u128"
-        set /fmtId u32:211.
+        set /fmtId dcFormatId /fmtU128.
         set /posMax
             u128New u64:18446744073709551615 u64:18446744073709551615.
     elif eq /tyPart b"i32"
-        set /fmtId u32:208.
+        set /fmtId dcFormatId /fmtI32.
         set /signed true.
         set /posMax u128From u64:2147483647.
         set /negMax u128From u64:2147483648.
     elif eq /tyPart b"i64"
-        set /fmtId u32:210.
+        set /fmtId dcFormatId /fmtI64.
         set /signed true.
         set /posMax u128From u64:9223372036854775807.
         set /negMax u128From u64:9223372036854775808.
     elif and /allow128 eq /tyPart b"i128"
-        set /fmtId u32:212.
+        set /fmtId dcFormatId /fmtI128.
         set /signed true.
         set /posMax
             u128New u64:18446744073709551615 u64:9223372036854775807.

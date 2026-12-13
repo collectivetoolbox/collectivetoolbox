@@ -25,13 +25,15 @@
 ns std/formats/em3/dc_emit.
 use std/dcs: decodeDcsDctf dcFormat }.
 use std/dctf:
-    tokEscapedLiteral tokTypedNumberU128 tokDcNumberU64 tokBinaryBytes
+    dcShortId dcFormatId tokEscapedLiteral tokTypedNumberU128
+    tokDcNumberU64 tokBinaryBytes
 }.
 use std/dc:
-    dcAssignSet dcBeginBlockComment dcBeginBlockCommentNewLine
-    dcBeginCodeBlock dcBeginEnumDecl dcBeginFormatRepresentation
-    dcBeginIdentifier dcBeginList dcBeginNamedStructDecl dcBeginNumber
-    dcBeginRoutineCall dcBeginRoutineDecl dcBeginSingleLineComment
+    dcAssignSet dcBase64Start dcBeginBlockComment
+    dcBeginBlockCommentNewLine dcBeginCodeBlock dcBeginEnumDecl
+    dcBeginFormatRepresentation dcBeginIdentifier dcBeginList
+    dcBeginNamedStructDecl dcBeginNumber dcBeginRoutineCall
+    dcBeginRoutineDecl dcBeginSingleLineComment
     dcBeginSingleLineCommentNewLine dcBeginStagelList
     dcBeginStagerModule dcBeginTestBlock dcBeginTestCase
     dcBeginTypeDef dcBeginUseImport dcBooleanFalse dcBooleanTrue
@@ -50,6 +52,7 @@ use std/dc:
     dcTypeString dcTypeStruct dcTypeTuple dcTypedValueRef
     dcUseImportItem dcWhileLoop
 }.
+use std/format: fmtFileName fmtFilePath fmtInteger }.
 use std/formats/em3/chars: asciiBytesToDcs }.
 use std/formats/em3/token: intLitPayload commentPayload }.
 
@@ -155,10 +158,10 @@ pub v/dcs/emitJoinLineHint
 pub v/dcs/emitFilePath l/l/u8/segs
     let buf/dc/out bufNew dc: u64:32.
     bufPush /out /dcBeginFormatRepresentation.
-    bufPush /out dc:f229.
+    bufPush /out /fmtFilePath.
     bufPush /out /dcBeginList.
     bufPush /out /dcTypeIntersection.
-    bufPush /out dc:f228.
+    bufPush /out /fmtFileName.
     bufPush /out /dcFilePathDelimiter.
     const u64/n len /segs.
     let u64/i u64:0.
@@ -172,7 +175,7 @@ pub v/dcs/emitFilePath l/l/u8/segs
                         case err error/_e:
                             conv l/dc: asciiBytesToDcs /seg.
                 bufPush /out /dcBeginFormatRepresentation.
-                bufPush /out dc:f228.
+                bufPush /out /fmtFileName.
                 bufExtend /out
                     tokEscapedLiteral /dcTypeString /segChars.
                 bufPush /out /dcEndFormatRepresentation.
@@ -284,7 +287,7 @@ v/dcs/emitBigIntTokens u32/fmtId b/isNeg int/mag
         const int/remI unwrapOr mod /cur int:64 } int:0.
         : Reason for fallback: 0 <= remI < 64 always fits in u32.
         const u32/dig unwrapOr conv u32: /remI } u32:0.
-        bufPush /rev wrapAdd u32:127 /dig.
+        bufPush /rev wrapAdd dcShortId /dcBase64Start } /dig.
         : Reason for fallback: divisor int:64 is a non-zero constant,
         : so
         : div never fails.
@@ -309,7 +312,10 @@ v/dcs/emitBigIntTokens u32/fmtId b/isNeg int/mag
 : @dc l8590008406
 pub v/dcs/emitIntLit intLitPayload/lit
     const u32/fmt
-        if eq field /lit fmtId: } u32:0 } u32:199 field /lit fmtId:.
+        if eq field /lit fmtId: } u32:0
+            dcFormatId /fmtInteger.
+        else
+            field /lit fmtId:.
     const b/isNeg and field /lit isNeg: } gt field /lit mag: } int:0.
     match conv u128: field /lit mag:
         case ok u128/u: conv dcs: tokTypedNumberU128 /fmt /isNeg /u.

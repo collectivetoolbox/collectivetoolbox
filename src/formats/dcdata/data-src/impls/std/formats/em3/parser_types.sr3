@@ -27,6 +27,10 @@ use std/dc:
     dcTypeIntersection dcTypeOption dcTypeResult dcTypeString
     dcTypeUnion dcTypeView
 }.
+use std/format:
+    fmtBoolean fmtDcMixed fmtI128 fmtI32 fmtI64 fmtInteger fmtNever
+    fmtRational fmtU128 fmtU32 fmtU64 fmtU8 fmtVoid
+}.
 use std/formats/em3/diag:
     em3Span em3Diag em3DiagKind zeroSpan makeDiag
 }.
@@ -113,38 +117,41 @@ pub v/u64/skipInlineComments l/em3Token/toks u64/pos
 pub v/option/dc/primTypeDcByName l/u8/name
     test
         in b"bool"
-        out option/dc:some dc:f1424
+        out option/dc:some /fmtBoolean
         in b"b"
-        out option/dc:some dc:f1424
+        out option/dc:some /fmtBoolean
         in b"u32"
-        out option/dc:some dc:f207
+        out option/dc:some /fmtU32
         in b"s"
-        out option/dc:some dc:f484
+        out option/dc:some /fmtDcMixed
     if
         or
             eqIgnoreAsciiCase /name b"b"
             eqIgnoreAsciiCase /name b"bool"
-        return option/dc:some dc:f1424.
+        return option/dc:some /fmtBoolean.
     if eqIgnoreAsciiCase /name b"void"
-        return option/dc:some dc:f1425.
+        return option/dc:some /fmtVoid.
     if eqIgnoreAsciiCase /name b"never"
-        return option/dc:some dc:f1426.
-    if eqIgnoreAsciiCase /name b"u8" } return option/dc:some dc:f203.
-    if eqIgnoreAsciiCase /name b"u32" } return option/dc:some dc:f207.
-    if eqIgnoreAsciiCase /name b"i32" } return option/dc:some dc:f208.
-    if eqIgnoreAsciiCase /name b"u64" } return option/dc:some dc:f209.
-    if eqIgnoreAsciiCase /name b"i64" } return option/dc:some dc:f210.
+        return option/dc:some /fmtNever.
+    if eqIgnoreAsciiCase /name b"u8" } return option/dc:some /fmtU8.
+    if eqIgnoreAsciiCase /name b"u32" } return option/dc:some /fmtU32.
+    if eqIgnoreAsciiCase /name b"i32" } return option/dc:some /fmtI32.
+    if eqIgnoreAsciiCase /name b"u64" } return option/dc:some /fmtU64.
+    if eqIgnoreAsciiCase /name b"i64" } return option/dc:some /fmtI64.
     if eqIgnoreAsciiCase /name b"u128"
-        return option/dc:some dc:f211.
+        return option/dc:some /fmtU128.
     if eqIgnoreAsciiCase /name b"i128"
-        return option/dc:some dc:f212.
-    if eqIgnoreAsciiCase /name b"int" } return option/dc:some dc:f199.
-    if eqIgnoreAsciiCase /name b"rat" } return option/dc:some dc:f345.
+        return option/dc:some /fmtI128.
+    if eqIgnoreAsciiCase /name b"int"
+        return option/dc:some /fmtInteger.
+    if eqIgnoreAsciiCase /name b"rat"
+        return option/dc:some /fmtRational.
     if eqIgnoreAsciiCase /name b"dc"
         return option/dc:some /dcTypeAtomDc.
     if eqIgnoreAsciiCase /name b"dcs"
         return option/dc:some /dcTypeString.
-    if eqIgnoreAsciiCase /name b"s" } return option/dc:some dc:f484.
+    if eqIgnoreAsciiCase /name b"s"
+        return option/dc:some /fmtDcMixed.
     if eqIgnoreAsciiCase /name b"error"
         return option/dc:some /dcTypeError.
     if eqIgnoreAsciiCase /name b"view"

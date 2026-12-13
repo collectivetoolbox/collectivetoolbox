@@ -62,10 +62,6 @@ pub u128/u128FmtBase u128:2228224.
 : @dc l8589993553
 pub u128/u128LongBase u128:3342336.
 
-: Global ID of `Dc 1927` (`Begin WASM program`).
-: @dc l8589993554
-pub u128/u128Dc1927 u128:1116039.
-
 : Bitmask `0xF` as `u128`.
 : @dc l8589993555
 pub u128/u128Mask15 u128:15.

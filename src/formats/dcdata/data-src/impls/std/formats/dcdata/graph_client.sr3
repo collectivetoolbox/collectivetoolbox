@@ -41,8 +41,9 @@ use std/dc:
     dcCrossReference dcDcGeneralCategory dcDeclareBrandType
     dcDeclareConst dcDeclarePub dcDecomposition
     dcDistributeStatementOverEach dcEnclosingDocument
-    dcEndEncapsulationBinary dcEndGraphNodeDefinition dcEndIdentifier
-    dcEndList dcEndLiteral dcEndNumber dcEndParameter dcEndTypeDef
+    dcEndBlockComment dcEndEncapsulationBinary
+    dcEndGraphNodeDefinition dcEndIdentifier dcEndList dcEndLiteral
+    dcEndNumber dcEndParameter dcEndSingleLineComment dcEndTypeDef
     dcEndWasmProgram dcEscape dcEvaluateValueAsAtom
     dcGlobalGraphSystemBlockMostRecentNodeId dcHasA dcHasValue
     dcInContextOf dcIsEqualTo dcIsInstanceOf dcIsStable
@@ -637,7 +638,10 @@ v/u64/scanTypeDefCloseBefore l/dc/tokens u64/afterOpen u64/scanEnd
 : @dc l8590005220
 v/tup: b u32 u64 }/findIdentLeadTypeEnd l/dc/tokens u64/i u64/n
     const u64/scanEnd
-        scanUnescapedFrameClose /tokens wrapAdd /i u64:1 } /n u32:271.
+        scanUnescapedFrameClose /tokens
+            wrapAdd /i u64:1
+            /n
+            dcShortId /dcEndIdentifier.
     if ge /scanEnd /n } return tupNew: false /noRegionId /i }.
     const dc/nx1Tok dcAtOr /tokens wrapAdd /i u64:1 } dc:0.
     if
@@ -651,14 +655,17 @@ v/tup: b u32 u64 }/findIdentLeadTypeEnd l/dc/tokens u64/i u64/n
         scanTypeDefCloseBefore /tokens wrapAdd /i u64:2 } /scanEnd /n.
     if ge wrapAdd /tEnd u64:1 } /scanEnd
         return tupNew: false /noRegionId /i }.
-    tupNew: true u32:263 wrapAdd /tEnd u64:1 } }.
+    tupNew: true dcShortId /dcEndTypeDef } wrapAdd /tEnd u64:1 } }.
 
 : Finds a leading `262..263` type inside `Dc 260`, returning `(found,
 : nextIdx)`.
 : @dc l8590005221
 v/tup: b u64 }/findLitLeadTypeEnd l/dc/tokens u64/i u64/n
     const u64/scanEnd
-        scanUnescapedFrameClose /tokens wrapAdd /i u64:1 } /n u32:261.
+        scanUnescapedFrameClose /tokens
+            wrapAdd /i u64:1
+            /n
+            dcShortId /dcEndLiteral.
     if ge /scanEnd /n } return tupNew: false /i }.
     const u64/tEnd
         scanTypeDefCloseBefore /tokens wrapAdd /i u64:2 } /scanEnd /n.
@@ -1363,9 +1370,9 @@ v/capCallRes/expandWasmTokensInner capClient/cli l/dc/tokens
                 eq /sid dcShortId /dcBeginNumber
             const u32/closeSid
                 if eq /sid dcShortId /dcStartEncapsulationBinary
-                    u32:204.
+                    dcShortId /dcEndEncapsulationBinary.
                 else
-                    u32:7.
+                    dcShortId /dcEndNumber.
             bufPush /out /tok.
             set /i wrapAdd /i u64:1.
             while lt /i /n
@@ -1899,9 +1906,9 @@ pub v/capOptNodeRes/expandInternedNodesInner capClient/cli l/dc/tokens
                 if /inComment
                     /commentCloseSid.
                 elif /inIdent
-                    u32:271.
+                    dcShortId /dcEndIdentifier.
                 else
-                    u32:261.
+                    dcShortId /dcEndLiteral.
             if eq /sid /frameCloseSid
                 set /inComment false.
                 set /inIdent false.
@@ -1959,7 +1966,7 @@ pub v/capOptNodeRes/expandInternedNodesInner capClient/cli l/dc/tokens
                 eq /sid dcShortId /dcBeginSingleLineComment
                 eq /sid dcShortId /dcBeginSingleLineCommentNewLine
             set /inComment true.
-            set /commentCloseSid u32:248.
+            set /commentCloseSid dcShortId /dcEndSingleLineComment.
             bufPush /out /tok.
             set /prevSid /sid.
             set /hasPrev true.
@@ -1970,7 +1977,7 @@ pub v/capOptNodeRes/expandInternedNodesInner capClient/cli l/dc/tokens
                 eq /sid dcShortId /dcBeginBlockComment
                 eq /sid dcShortId /dcBeginBlockCommentNewLine
             set /inComment true.
-            set /commentCloseSid u32:251.
+            set /commentCloseSid dcShortId /dcEndBlockComment.
             bufPush /out /tok.
             set /prevSid /sid.
             set /hasPrev true.
@@ -2037,7 +2044,7 @@ pub v/capOptNodeRes/expandInternedNodesInner capClient/cli l/dc/tokens
                             case some l/dc/ltToks:
                                 bufExtend /out /ltToks.
                             case none: nop.
-                        set /prevSid u32:263.
+                        set /prevSid dcShortId /dcEndTypeDef.
                         set /hasPrev true.
                         set /i field /litLt u32:1.
                         continue.

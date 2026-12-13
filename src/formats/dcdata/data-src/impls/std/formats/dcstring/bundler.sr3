@@ -54,6 +54,7 @@ use std/dc:
     dcTypeString dcTypeStruct dcTypeTuple dcTypedValueRef
     dcUseImportItem
 }.
+use std/format: fmtFileName fmtFilePath fmtU8 }.
 use std/utilities/seq:
     noRegionId dcAtOr u8AtOr u8sToUnicodeDcs dcListEq u8ListEq
     listContainsU128 appendUniqueU128 listContainsU8Seq
@@ -184,7 +185,9 @@ pub v/tup: b l/l/u8 u64 }/readFilePathSegs l/dc/tokens u64/pos
                 ne
                     dcAtOr /tokens /p dc:0
                     /dcBeginFormatRepresentation
-                ne dcAtOr /tokens wrapAdd /p u64:1 } dc:0 } dc:f229
+                ne
+                    dcAtOr /tokens wrapAdd /p u64:1 } dc:0
+                    /fmtFilePath
         return tupNew: false l/l/u8: } /pos }.
     set /p skipAllComments /tokens wrapAdd /p u64:2.
     if or ge /p /n } ne dcAtOr /tokens /p dc:0 } /dcBeginList
@@ -195,7 +198,9 @@ pub v/tup: b l/l/u8 u64 }/readFilePathSegs l/dc/tokens u64/pos
             lt wrapAdd /p u64:1 } /n
             and
                 eq dcAtOr /tokens /p dc:0 } /dcTypeIntersection
-                eq dcAtOr /tokens wrapAdd /p u64:1 } dc:0 } dc:f228
+                eq
+                    dcAtOr /tokens wrapAdd /p u64:1 } dc:0
+                    /fmtFileName
         set /p wrapAdd /p u64:2.
         if
             and
@@ -226,7 +231,7 @@ pub v/tup: b l/l/u8 u64 }/readFilePathSegs l/dc/tokens u64/pos
                         /dcBeginFormatRepresentation
                     ne
                         dcAtOr /tokens wrapAdd /p u64:1 } dc:0
-                        dc:f228
+                        /fmtFileName
             set /failed true.
             break.
         const tup: b dc l/dc u64 }/lit
@@ -276,17 +281,17 @@ pub v/l/dc/encodeFilePathVariant l/l/u8/segs l/u128/internedSegIds
         u8/segMode u8/hdrMode
     let buf/dc/out bufNew dc: u64:32.
     bufPush /out /dcBeginFormatRepresentation.
-    bufPush /out dc:f229.
+    bufPush /out /fmtFilePath.
     bufPush /out /dcBeginList.
     if lt /hdrMode u8:2
         bufPush /out /dcTypeIntersection.
-        bufPush /out dc:f228.
+        bufPush /out /fmtFileName.
     if eq /hdrMode u8:0 } bufPush /out /dcFilePathDelimiter.
     let u64/i u64:0.
     while lt /i len /segs
         if gt /i u64:0 } bufPush /out /dcFilePathDelimiter.
         bufPush /out /dcBeginFormatRepresentation.
-        bufPush /out dc:f228.
+        bufPush /out /fmtFileName.
         const l/u8/seg
             match get /segs /i
                 case some l/u8/s: /s.
@@ -3601,13 +3606,13 @@ pub v/l/dc/buildStageLConverterEntryModule dc/converterDc
     bufPush /out /dcBooleanFalse.
     bufPush /out /dcOptionalAbsent.
     bufPush /out /dcStagelListType.
-    bufPush /out dc:f203.
+    bufPush /out /fmtU8.
     bufPush /out /dcBeginIdentifier.
     bufExtend /out u8sToUnicodeDcs b"step".
     bufPush /out /dcEndIdentifier.
     bufPush /out /dcRoutineParam.
     bufPush /out /dcStagelListType.
-    bufPush /out dc:f203.
+    bufPush /out /fmtU8.
     bufPush /out /dcBeginIdentifier.
     bufExtend /out u8sToUnicodeDcs b"input".
     bufPush /out /dcEndIdentifier.

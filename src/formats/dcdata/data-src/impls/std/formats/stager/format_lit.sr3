@@ -24,12 +24,13 @@
 : line-style verification for `std/formats/stager/format`
 : (`std/formats/stager/format_lit`).
 ns std/formats/stager/format_lit.
-use std/dctf: dcShortId }.
+use std/dctf: dcShortId dcFormatId }.
 use std/dc:
     dcBase64End dcBase64Start dcBeginNumber dcEndEncapsulationBinary
     dcEndNumber dcEscape dcLangSay dcLocalNode dcNegative
     dcStartEncapsulationBinary
 }.
+use std/format: fmtInteger }.
 use std/dcs: cat formatDcShorthand dcShort }.
 use std/formats/stager/ast:
     srComment srSymTarget srUseItem srUseDecl formatSymTarget
@@ -174,7 +175,7 @@ v/option/u128Step/tryReadDcNumberU128 l/dc/dclist u64/pos
     if ne shortSidAt /dclist /pos } dcShortId /dcBeginNumber
         return option/u128Step:none.
     let u64/cur wrapAdd /pos u64:1.
-    if eq formatIdAt /dclist /cur } u32:199
+    if eq formatIdAt /dclist /cur } dcFormatId /fmtInteger
         set /cur wrapAdd /cur u64:1.
     if eq shortSidAt /dclist /cur } dcShortId /dcNegative
         return option/u128Step:none.
@@ -196,7 +197,8 @@ v/option/u128Step/tryReadDcNumberU128 l/dc/dclist u64/pos
                 lt /sid dcShortId /dcBase64Start
                 gt /sid dcShortId /dcBase64End
             return option/u128Step:none.
-        const u128/dig conv u128: wrapSub /sid u32:127.
+        const u128/dig
+            conv u128: wrapSub /sid dcShortId /dcBase64Start.
         match mul /acc u128:64
             case err error/_e: return option/u128Step:none.
             case ok u128/prod:

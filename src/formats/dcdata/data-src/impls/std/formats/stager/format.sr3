@@ -32,6 +32,7 @@ use std/dc:
     dcEndStagerModule dcEndTypeDef dcFilePathDelimiter dcNamespaceDecl
     dcOptionalAbsent dcTypeIntersection dcTypeString
 }.
+use std/format: fmtBoolean fmtDcMixed fmtFileName fmtFilePath }.
 use std/dcs: cat }.
 use std/formats/stager/ast:
     srComment srSpan srSymTarget srType srFieldDecl srEnumVarDecl
@@ -604,15 +605,15 @@ v/b/checkFormatSampleModule
     const l/dc/srSample
         l/dc:
             /dcBeginStagerModule /dcNamespaceDecl
-            /dcBeginFormatRepresentation dc:f229 /dcBeginList
-            /dcTypeIntersection dc:f228 /dcFilePathDelimiter
-            /dcBeginFormatRepresentation dc:f228 /dcBeginLiteral
+            /dcBeginFormatRepresentation /fmtFilePath /dcBeginList
+            /dcTypeIntersection /fmtFileName /dcFilePathDelimiter
+            /dcBeginFormatRepresentation /fmtFileName /dcBeginLiteral
             /dcBeginTypeDef /dcTypeString /dcEndTypeDef dc:u64
             /dcEndLiteral /dcEndFormatRepresentation /dcEndList
             /dcEndFormatRepresentation
             /dcBeginSingleLineCommentNewLine dc:u48 dc:u69
             /dcEndSingleLineComment /dcBeginRoutineDecl /dcBooleanTrue
-            /dcOptionalAbsent dc:f484 /dcBeginIdentifier dc:u67
+            /dcOptionalAbsent /fmtDcMixed /dcBeginIdentifier dc:u67
             /dcEndIdentifier /dcBeginLiteral /dcBeginTypeDef
             /dcTypeString /dcEndTypeDef dc:u6f dc:u6b /dcEndLiteral
             /dcEndRoutineDecl /dcEndStagerModule
@@ -620,15 +621,15 @@ v/b/checkFormatSampleModule
     const l/dc/slSample
         l/dc:
             /dcBeginModule /dcNamespaceDecl
-            /dcBeginFormatRepresentation dc:f229 /dcBeginList
-            /dcTypeIntersection dc:f228 /dcFilePathDelimiter
-            /dcBeginFormatRepresentation dc:f228 /dcBeginLiteral
+            /dcBeginFormatRepresentation /fmtFilePath /dcBeginList
+            /dcTypeIntersection /fmtFileName /dcFilePathDelimiter
+            /dcBeginFormatRepresentation /fmtFileName /dcBeginLiteral
             /dcBeginTypeDef /dcTypeString /dcEndTypeDef dc:u64
             /dcEndLiteral /dcEndFormatRepresentation /dcEndList
             /dcEndFormatRepresentation
             /dcBeginSingleLineCommentNewLine dc:u48 dc:u69
             /dcEndSingleLineComment /dcBeginRoutineDecl /dcBooleanTrue
-            /dcOptionalAbsent dc:f1424 /dcBeginIdentifier dc:u67
+            /dcOptionalAbsent /fmtBoolean /dcBeginIdentifier dc:u67
             /dcEndIdentifier /dcBooleanTrue /dcEndRoutineDecl
             /dcEndModule
         }.

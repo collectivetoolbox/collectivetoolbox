@@ -29,24 +29,28 @@ use std/dc:
     dcBeginRoutineDecl dcBeginStagelList dcBitNotOp dcBitXorOp
     dcBooleanFalse dcBooleanTrue dcBreakLoop dcByteLenOp dcClzOp
     dcContinueLoop dcDcFromU128Op dcDeclareConst dcDeclareLet
-    dcEndCodeBlock dcEndMatch dcEndNamedStructValue dcEndRoutineCall
-    dcEndStagelList dcEnumVariantValue dcErrorTagValue dcEscape
-    dcForEach dcGeOp dcGetNamedFieldOp dcGetPositionalFieldOp
-    dcIfConditional dcLogicalAndOp dcLogicalNotOp dcMakeRatOp
-    dcMatchCaseArm dcNamedStructFieldInit dcNoOp dcOptionIsSomeOp
-    dcOptionNoneValue dcOptionOkOrOp dcOptionSomeValue
-    dcOptionalAbsent dcPropagateOp dcQuoteFollowingDcAsAtom
-    dcRequestHostCapabilityOp dcResultErrValue dcResultIsErrOp
-    dcResultOkValue dcReturnRoutine dcRotlOp dcRotrOp dcSFromDcsOp
-    dcSeqConcatOp dcSeqExplodeOp dcSeqImplodeOp dcSeqLenOp
-    dcStagelBufExtend dcStagelBufFill dcStagelBufFreeze dcStagelBufNew
-    dcStagelBufType dcStagelListType dcStartEncapsulationBinary
-    dcTotalAddOp dcTotalBufSetOp dcTotalConvertOp dcTotalNegOp
-    dcTotalSeqGetOp dcTotalSeqSliceOp dcTotalShlOp dcTotalShrOp
-    dcTotalTruncRemOp dcTypeAny dcTypeAtomDc dcTypeError dcTypeNominal
-    dcTypeOption dcTypeResult dcTypeStruct dcTypedValueRef
-    dcUnwrapNominalOp dcUnwrapOrOp dcWhileLoop dcWithNamedFieldOp
-    dcWithPositionalFieldOp dcWrapAddOp dcWrapNominalOp
+    dcEndCodeBlock dcEndEncapsulationBinary dcEndLiteral dcEndMatch
+    dcEndNamedStructValue dcEndRoutineCall dcEndStagelList
+    dcEnumVariantValue dcErrorTagValue dcEscape dcForEach dcGeOp
+    dcGetNamedFieldOp dcGetPositionalFieldOp dcIfConditional
+    dcLogicalAndOp dcLogicalNotOp dcMakeRatOp dcMatchCaseArm
+    dcNamedStructFieldInit dcNoOp dcOptionIsSomeOp dcOptionNoneValue
+    dcOptionOkOrOp dcOptionSomeValue dcOptionalAbsent dcPropagateOp
+    dcQuoteFollowingDcAsAtom dcRequestHostCapabilityOp
+    dcResultErrValue dcResultIsErrOp dcResultOkValue dcReturnRoutine
+    dcRotlOp dcRotrOp dcSFromDcsOp dcSeqConcatOp dcSeqExplodeOp
+    dcSeqImplodeOp dcSeqLenOp dcStagelBufExtend dcStagelBufFill
+    dcStagelBufFreeze dcStagelBufNew dcStagelBufType dcStagelListType
+    dcStartEncapsulationBinary dcTotalAddOp dcTotalBufSetOp
+    dcTotalConvertOp dcTotalNegOp dcTotalSeqGetOp dcTotalSeqSliceOp
+    dcTotalShlOp dcTotalShrOp dcTotalTruncRemOp dcTypeAny dcTypeAtomDc
+    dcTypeError dcTypeNominal dcTypeOption dcTypeResult dcTypeStruct
+    dcTypedValueRef dcUnwrapNominalOp dcUnwrapOrOp dcWhileLoop
+    dcWithNamedFieldOp dcWithPositionalFieldOp dcWrapAddOp
+    dcWrapNominalOp
+}.
+use std/format:
+    fmtBoolean fmtDcMixed fmtInteger fmtNever fmtU64 fmtU8 fmtVoid
 }.
 use std/formats/em3/diag: em3Diag em3DiagKind zeroSpan makeDiag }.
 use std/formats/em3/dc_emit: joinDcsChunks oneDc }.
@@ -186,7 +190,10 @@ v/option/identAtStep/sliceEscapedFrame l/dc/toks u64/p u32/closeSid
         elif eq /sid dcShortId /dcEscape
             set /i wrapAdd /i u64:2.
         elif eq /sid dcShortId /dcQuoteFollowingDcAsAtom
-            if eq shortAt /toks wrapAdd /i u64:1 } } u32:255
+            if
+                eq
+                    shortAt /toks wrapAdd /i u64:1
+                    dcShortId /dcEscape
                 set /i wrapAdd /i u64:3.
             else
                 set /i wrapAdd /i u64:2.
@@ -206,7 +213,8 @@ v/exprOutRes/lowerListExpr l/dc/toks u64/next lowerEnv/env
     let dcs/elemTy field /ts ty:.
     const option/dcs/ctxElemOpt
         match /expectedTyOpt
-            case some dcs/exp: unwrapUnaryType /exp u32:2576.
+            case some dcs/exp:
+                unwrapUnaryType /exp dcShortId /dcStagelListType.
             case none: option/dcs:none.
     if not field /ts hasWildcard:
         nop.
@@ -223,7 +231,7 @@ v/exprOutRes/lowerListExpr l/dc/toks u64/next lowerEnv/env
         set /cur field /cm nextPos:.
         if ge /cur len /toks
             return errExpr em3DiagKind:unclosedDelimiter.
-        if eq shortAt /toks /cur } u32:2579
+        if eq shortAt /toks /cur } dcShortId /dcEndStagelList
             if gt len field /cm rawSym: } } u64:0
                 bufPush /elCodes field /cm rawSym:.
             set /cur wrapAdd /cur u64:1.
@@ -282,7 +290,10 @@ v/exprOutRes/lowerBindingExpr l/dc/toks u32/headSid u64/next
             case none: return errExpr em3DiagKind:expectedIdentifier.
             case some identAtStep/id: /id.
     set /cur skipCommentsDc /toks field /nmS nextPos:.
-    if and not /isConst } eq shortAt /toks /cur } u32:316
+    if
+        and
+            not /isConst
+            eq shortAt /toks /cur } dcShortId /dcOptionalAbsent
         if field /ts hasWildcard:
             return errExpr em3DiagKind:cannotInferLocalType.
         const lowerEnv/env2
@@ -296,7 +307,7 @@ v/exprOutRes/lowerBindingExpr l/dc/toks u32/headSid u64/next
                         field /nmS rawSym:
                         oneDc /dcOptionalAbsent
                     }
-                oneDc dc:f1425
+                oneDc /fmtVoid
                 /env2
                 wrapAdd /cur u64:1.
     const option/dcs/valExp
@@ -326,7 +337,7 @@ v/exprOutRes/lowerBindingExpr l/dc/toks u32/headSid u64/next
                 field /nmS rawSym:
                 field /vs code:
             }
-        oneDc dc:f1425
+        oneDc /fmtVoid
         /env2
         field /vs nextPos:.
 
@@ -336,7 +347,7 @@ v/exprOutRes/lowerSetExpr l/dc/toks u64/next lowerEnv/env dcs/fnRetTy
     let u64/cur skipCommentsDc /toks /next.
     let dcs/optTyCode oneDc /dcOptionalAbsent.
     let option/dcs/expOpt option/dcs:none.
-    if eq shortAt /toks /cur } u32:316
+    if eq shortAt /toks /cur } dcShortId /dcOptionalAbsent
         set /cur wrapAdd /cur u64:1.
     else
         const typeSpanStep/ts
@@ -371,7 +382,7 @@ v/exprOutRes/lowerSetExpr l/dc/toks u64/next lowerEnv/env dcs/fnRetTy
                 field /nmS rawSym:
                 field /vs code:
             }
-        oneDc dc:f1425
+        oneDc /fmtVoid
         /env
         field /vs nextPos:.
 
@@ -390,7 +401,7 @@ v/exprOutRes/lowerCallExpr l/dc/toks u64/next lowerEnv/env dcs/fnRetTy
         set /cur field /cm nextPos:.
         if ge /cur len /toks
             return errExpr em3DiagKind:unclosedDelimiter.
-        if eq shortAt /toks /cur } u32:2212
+        if eq shortAt /toks /cur } dcShortId /dcEndRoutineCall
             if gt len field /cm rawSym: } } u64:0
                 bufPush /args field /cm rawSym:.
             set /cur wrapAdd /cur u64:1.
@@ -439,7 +450,7 @@ v/exprOutRes/lowerBlockExpr l/dc/toks u64/next lowerEnv/outerEnv
     let b/hasComments false.
     let b/firstIsBinding false.
     let dcs/lastCode oneDc /dcNoOp.
-    let dcs/lastTy oneDc dc:f1425.
+    let dcs/lastTy oneDc /fmtVoid.
     let b/terminated false.
     let b/done false.
     while not /done
@@ -482,9 +493,9 @@ v/exprOutRes/lowerBlockExpr l/dc/toks u64/next lowerEnv/outerEnv
             set /cur field /st nextPos:.
             set /stmtCount wrapAdd /stmtCount u64:1.
     const l/dcs/partList bufFreeze /parts.
-    const dcs/blockTy if /terminated oneDc dc:f1426 } /lastTy.
+    const dcs/blockTy if /terminated oneDc /fmtNever } /lastTy.
     if and eq /stmtCount u64:0 } not /hasComments
-        return okExpr oneDc /dcNoOp } oneDc dc:f1425 } /outerEnv /cur.
+        return okExpr oneDc /dcNoOp } oneDc /fmtVoid } /outerEnv /cur.
     if
         and
             eq /stmtCount u64:1
@@ -552,7 +563,7 @@ v/exprOutRes/lowerForEachExpr l/dc/toks u64/next lowerEnv/env
                 field /seqS code:
                 field /bodyS code:
             }
-        oneDc dc:f1425
+        oneDc /fmtVoid
         /env
         field /bodyS nextPos:.
 
@@ -629,7 +640,7 @@ v/exprOutRes/lowerOneMatchArm l/dc/toks u64/armPos lowerEnv/env
     let lowerEnv/armEnv /env.
     let dcs/bindHeader
         conv dcs: l/dc: /dcOptionalAbsent /dcOptionalAbsent }.
-    if eq shortAt /toks /cur } u32:316
+    if eq shortAt /toks /cur } dcShortId /dcOptionalAbsent
         set /cur
             wrapAdd skipCommentsDc /toks wrapAdd /cur u64:1 } } u64:1.
     else
@@ -673,11 +684,11 @@ v/exprOutRes/lowerMatchExpr l/dc/toks u64/next lowerEnv/env
             case ok exprOutStep/s: /s.
     let u64/cur field /scrS nextPos:.
     let buf/dcs/arms bufNew dcs: u64:4.
-    let dcs/accTy oneDc dc:f1426.
+    let dcs/accTy oneDc /fmtNever.
     let b/moreArms true.
     while /moreArms
         set /cur skipCommentsDc /toks /cur.
-        if ne shortAt /toks /cur } u32:2458
+        if ne shortAt /toks /cur } dcShortId /dcMatchCaseArm
             set /moreArms false.
         else
             const exprOutStep/armS
@@ -695,7 +706,7 @@ v/exprOutRes/lowerMatchExpr l/dc/toks u64/next lowerEnv/env
             set /cur field /armS nextPos:.
     set /cur skipCommentsDc /toks /cur.
     let dcs/fbCode oneDc /dcOptionalAbsent.
-    if eq shortAt /toks /cur } u32:316
+    if eq shortAt /toks /cur } dcShortId /dcOptionalAbsent
         set /cur wrapAdd /cur u64:1.
     else
         const exprOutStep/fbS
@@ -706,7 +717,7 @@ v/exprOutRes/lowerMatchExpr l/dc/toks u64/next lowerEnv/env
         set /fbCode field /fbS code:.
         set /cur field /fbS nextPos:.
     set /cur skipCommentsDc /toks /cur.
-    if ne shortAt /toks /cur } u32:2457
+    if ne shortAt /toks /cur } dcShortId /dcEndMatch
         return errExpr em3DiagKind:unclosedDelimiter.
     okExpr
         joinDcsChunks
@@ -807,7 +818,7 @@ v/exprOutRes/lowerNominalOrSumExpr l/dc/toks u32/sid u64/next
         const u64/pPay skipCommentsDc /toks field /vs nextPos:.
         const dcs/enumTy
             concat oneDc /dcTypeNominal } field /es rawSym:.
-        if eq shortAt /toks /pPay } u32:316
+        if eq shortAt /toks /pPay } dcShortId /dcOptionalAbsent
             return
                 okExpr
                     joinDcsChunks
@@ -947,7 +958,7 @@ v/exprOutRes/lowerNominalOrSumExpr l/dc/toks u32/sid u64/next
                 case ok exprOutStep/s: /s.
         const dcs/unTy
             if isNeverType field /is inferredTy:
-                oneDc dc:f1426.
+                oneDc /fmtNever.
             else
                 match unwrapPropagatedType field /is inferredTy:
                     case some dcs/u: /u.
@@ -981,7 +992,7 @@ pub v/exprOutRes/lowerExprAt l/dc/toks u64/pos lowerEnv/env
                         /dcBooleanTrue.
                     else
                         /dcBooleanFalse.
-                oneDc dc:f1424
+                oneDc /fmtBoolean
                 /env
                 /next.
     if eq /sid dcShortId /dcBeginNumber
@@ -992,7 +1003,7 @@ pub v/exprOutRes/lowerExprAt l/dc/toks u64/pos lowerEnv/env
                 const dc/fmtDc
                     match get /toks wrapAdd /p u64:1
                         case some dc/fc: /fc.
-                        case none: dc:f199.
+                        case none: /fmtInteger.
                 return
                     okExpr
                         field /ns rawSym:
@@ -1000,17 +1011,20 @@ pub v/exprOutRes/lowerExprAt l/dc/toks u64/pos lowerEnv/env
                         /env
                         field /ns nextPos:.
     if eq /sid dcShortId /dcStartEncapsulationBinary
-        match sliceEscapedFrame /toks /p u32:204
+        match
+            sliceEscapedFrame /toks
+                /p
+                dcShortId /dcEndEncapsulationBinary
             case none: return errExpr em3DiagKind:unexpectedToken.
             case some identAtStep/bs:
                 return
                     okExpr
                         field /bs rawSym:
-                        conv dcs: l/dc: /dcStagelListType dc:f203 }
+                        conv dcs: l/dc: /dcStagelListType /fmtU8 }
                         /env
                         field /bs nextPos:.
     if eq /sid dcShortId /dcBeginLiteral
-        match sliceEscapedFrame /toks /p u32:261
+        match sliceEscapedFrame /toks /p dcShortId /dcEndLiteral
             case none: return errExpr em3DiagKind:unterminatedString.
             case some identAtStep/ls:
                 const u32/tsid shortAt /toks wrapAdd /p u64:2.
@@ -1018,7 +1032,7 @@ pub v/exprOutRes/lowerExprAt l/dc/toks u64/pos lowerEnv/env
                     if eq /tsid dcShortId /dcTypeAtomDc
                         oneDc /dcTypeAtomDc.
                     else
-                        oneDc dc:f484.
+                        oneDc /fmtDcMixed.
                 return
                     okExpr
                         field /ls rawSym:
@@ -1051,7 +1065,7 @@ pub v/exprOutRes/lowerExprAt l/dc/toks u64/pos lowerEnv/env
                 lowerExprAt /toks
                     field /ts nextPos:
                     /env
-                    option/dcs:some oneDc dc:f209
+                    option/dcs:some oneDc /fmtU64
                     /fnRetTy
                 case err em3Diag/d: return exprOutRes:err /d.
                 case ok exprOutStep/s: /s.
@@ -1070,7 +1084,7 @@ pub v/exprOutRes/lowerExprAt l/dc/toks u64/pos lowerEnv/env
         let u64/cur skipCommentsDc /toks /next.
         let dcs/optTyCode oneDc /dcOptionalAbsent.
         let dcs/explicitTy conv dcs: l/dc: }.
-        if eq shortAt /toks /cur } u32:316
+        if eq shortAt /toks /cur } dcShortId /dcOptionalAbsent
             set /cur wrapAdd /cur u64:1.
         else
             const typeSpanStep/ts
@@ -1136,7 +1150,7 @@ v/exprOutRes/lowerControlOrOpExpr l/dc/toks u64/p u32/sid u64/next
                 lowerExprAt /toks
                     /next
                     /env
-                    option/dcs:some oneDc dc:f1424
+                    option/dcs:some oneDc /fmtBoolean
                     /fnRetTy
                 case err em3Diag/d: return exprOutRes:err /d.
                 case ok exprOutStep/s: /s.
@@ -1160,7 +1174,7 @@ v/exprOutRes/lowerControlOrOpExpr l/dc/toks u64/p u32/sid u64/next
                 case ok exprOutStep/s: /s.
         const dcs/ifTy
             if isNeverType field /cs inferredTy:
-                oneDc dc:f1426.
+                oneDc /fmtNever.
             elif isNeverType field /ts inferredTy:
                 field /es inferredTy:.
             else
@@ -1183,7 +1197,7 @@ v/exprOutRes/lowerControlOrOpExpr l/dc/toks u64/p u32/sid u64/next
                 lowerExprAt /toks
                     /next
                     /env
-                    option/dcs:some oneDc dc:f1424
+                    option/dcs:some oneDc /fmtBoolean
                     /fnRetTy
                 case err em3Diag/d: return exprOutRes:err /d.
                 case ok exprOutStep/s: /s.
@@ -1204,7 +1218,7 @@ v/exprOutRes/lowerControlOrOpExpr l/dc/toks u64/p u32/sid u64/next
                         field /cs code:
                         field /bs code:
                     }
-                oneDc dc:f1425
+                oneDc /fmtVoid
                 /env
                 field /bs nextPos:.
     if eq /sid dcShortId /dcForEach
@@ -1220,17 +1234,17 @@ v/exprOutRes/lowerControlOrOpExpr l/dc/toks u64/p u32/sid u64/next
                         /dcBreakLoop.
                     else
                         /dcContinueLoop.
-                oneDc dc:f1426
+                oneDc /fmtNever
                 /env
                 /next.
     if eq /sid dcShortId /dcReturnRoutine
         const u64/cur skipCommentsDc /toks /next.
-        if eq shortAt /toks /cur } u32:316
+        if eq shortAt /toks /cur } dcShortId /dcOptionalAbsent
             return
                 okExpr
                     conv dcs:
                         l/dc: /dcReturnRoutine /dcOptionalAbsent }
-                    oneDc dc:f1426
+                    oneDc /fmtNever
                     /env
                     wrapAdd /cur u64:1.
         const exprOutStep/vs
@@ -1245,11 +1259,11 @@ v/exprOutRes/lowerControlOrOpExpr l/dc/toks u64/p u32/sid u64/next
         return
             okExpr
                 concat oneDc /dcReturnRoutine } field /vs code:
-                oneDc dc:f1426
+                oneDc /fmtNever
                 /env
                 field /vs nextPos:.
     if eq /sid dcShortId /dcNoOp
-        return okExpr oneDc /dcNoOp } oneDc dc:f1425 } /env /next.
+        return okExpr oneDc /dcNoOp } oneDc /fmtVoid } /env /next.
     lowerOpOrNominalExpr /toks
         /p
         /sid
@@ -1347,7 +1361,7 @@ v/exprOutRes/lowerOpOrNominalExpr l/dc/toks u64/p u32/sid u64/next
             if eq /sid dcShortId /dcTotalSeqSliceOp
                 concat oneDc /dcTypeOption } field /r1 inferredTy:.
             else
-                conv dcs: l/dc: /dcTypeResult dc:f1425 }.
+                conv dcs: l/dc: /dcTypeResult /fmtVoid }.
         return
             okExpr
                 joinDcsChunks
@@ -1374,7 +1388,7 @@ v/exprOutRes/lowerOpOrNominalExpr l/dc/toks u64/p u32/sid u64/next
             return errExpr em3DiagKind:cannotInferLocalType.
         const dcs/convTy
             if isNeverType field /xs inferredTy:
-                oneDc dc:f1426.
+                oneDc /fmtNever.
             elif
                 isWideningTypeConv
                     field /xs inferredTy:

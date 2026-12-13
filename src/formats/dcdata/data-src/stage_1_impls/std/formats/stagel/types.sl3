@@ -25,8 +25,11 @@ ns std/formats/stagel/types.
 use std/bytes: explode implode }.
 use std/dc_val: dcVal }.
 use std/dctf:
-    dcNew dcShort dcFormat dcUnicode dcShortId dcFormatId tokAtomDc
-    tokIdent tokEscapedLiteral
+    dcNew dcUnicode dcShortId tokAtomDc tokIdent tokEscapedLiteral
+}.
+use std/format:
+    fmtBoolean fmtFileName fmtFilePath fmtI32 fmtI64 fmtNever fmtU8
+    fmtU32 fmtU64 fmtVoid
 }.
 use std/dc:
     dcAddOp dcBeginFormatRepresentation dcBeginList dcBeginTypeDef
@@ -38,9 +41,10 @@ use std/dc:
     dcRequestHostCapabilityOp dcRotlOp dcRotrOp dcSeqConcatOp
     dcSeqGetOp dcSeqLenOp dcSeqSliceOp dcShlOp dcShrOp
     dcStagelBufExtend dcStagelBufFill dcStagelBufFreeze
-    dcStagelBufPush dcStagelBufSet dcStagelListType dcSubOp dcTypeAny
-    dcTypeIntersection dcTypeString dcTypeStruct dcTypeTuple
-    dcTypedValueRef dcWrapAddOp dcWrapMulOp dcWrapSubOp
+    dcStagelBufPush dcStagelBufSet dcStagelBufType dcStagelListType
+    dcSubOp dcTypeAny dcTypeIntersection dcTypeOption dcTypeResult
+    dcTypeString dcTypeStruct dcTypeTuple dcTypedValueRef dcWrapAddOp
+    dcWrapMulOp dcWrapSubOp
 }.
 use std/formats/stagel/chars:
     findByte stripPrefixBytes stripSuffixBytes endsWithBytes fmtSpan
@@ -166,10 +170,10 @@ pub v/l/dcVal/tokFilePath l/l/u8/segs
     const u64/scount len /segs.
     const buf/dcVal/out bufNew dcVal: add mul /scount u64:10 } u64:8.
     bufPush /out /dcBeginFormatRepresentation.
-    bufPush /out dcFormat u32:229.
+    bufPush /out /fmtFilePath.
     bufPush /out /dcBeginList.
     bufPush /out /dcTypeIntersection.
-    bufPush /out dcFormat u32:228.
+    bufPush /out /fmtFileName.
     bufPush /out /dcFilePathDelimiter.
     let u64/i u64:0.
     while lt /i /scount
@@ -181,7 +185,7 @@ pub v/l/dcVal/tokFilePath l/l/u8/segs
             bufPush /chars dcUnicode conv u32: get /seg /j.
             set /j add /j u64:1.
         bufPush /out /dcBeginFormatRepresentation.
-        bufPush /out dcFormat u32:228.
+        bufPush /out /fmtFileName.
         bufExtend /out
             tokEscapedLiteral /dcTypeString bufFreeze /chars.
         bufPush /out /dcEndFormatRepresentation.
@@ -195,9 +199,7 @@ pub v/l/dcVal/tokFilePath l/l/u8/segs
 : Returns true iff `tyToks` encodes `void` (`f1425`).
 : @dc l8590015685
 pub v/b/isVoidTypeTokens l/dcVal/tyToks
-    and
-        eq len /tyToks } u64:1
-        eq dcFormatId get /tyToks u64:0 } } u32:1425.
+    and eq len /tyToks } u64:1 } eq get /tyToks u64:0 } /fmtVoid.
 
 : Unwraps `l/<elem>` (`Dc 2576 <elem>`) -> `(isList, elemTyToks)`.
 : @dc l8590015686
@@ -249,15 +251,7 @@ pub v/tup: b l/dcVal l/u8 }/parseSl3TypeSegs l/l/u8/segs u64/line
         u64/col
     test
         in l/l/u8: b"l" b"u8" } u64:1 u64:1
-        out
-            tupNew:
-                true
-                l/dcVal:
-                    /dcStagelListType
-                    structNew dcVal: u64:2228427 u64:0 }
-                }
-                b""
-            }
+        out tupNew: true l/dcVal: /dcStagelListType /fmtU8 } b"" }
     const u64/n len /segs.
     if eq /n u64:0
         return
@@ -270,21 +264,21 @@ pub v/tup: b l/dcVal l/u8 }/parseSl3TypeSegs l/l/u8/segs u64/line
     const l/u8/head get /segs u64:0.
     if eq /n u64:1
         if eq /head b"b"
-            return tupNew: true l/dcVal: dcFormat u32:1424 } } b"" }.
+            return tupNew: true l/dcVal: /fmtBoolean } b"" }.
         if eq /head b"u8"
-            return tupNew: true l/dcVal: dcFormat u32:203 } } b"" }.
+            return tupNew: true l/dcVal: /fmtU8 } b"" }.
         if eq /head b"i32"
-            return tupNew: true l/dcVal: dcFormat u32:208 } } b"" }.
+            return tupNew: true l/dcVal: /fmtI32 } b"" }.
         if eq /head b"u32"
-            return tupNew: true l/dcVal: dcFormat u32:207 } } b"" }.
+            return tupNew: true l/dcVal: /fmtU32 } b"" }.
         if eq /head b"i64"
-            return tupNew: true l/dcVal: dcFormat u32:210 } } b"" }.
+            return tupNew: true l/dcVal: /fmtI64 } b"" }.
         if eq /head b"u64"
-            return tupNew: true l/dcVal: dcFormat u32:209 } } b"" }.
+            return tupNew: true l/dcVal: /fmtU64 } b"" }.
         if eq /head b"void"
-            return tupNew: true l/dcVal: dcFormat u32:1425 } } b"" }.
+            return tupNew: true l/dcVal: /fmtVoid } b"" }.
         if eq /head b"never"
-            return tupNew: true l/dcVal: dcFormat u32:1426 } } b"" }.
+            return tupNew: true l/dcVal: /fmtNever } b"" }.
         if eq /head b"dc"
             return
                 tupNew:
@@ -350,13 +344,12 @@ pub v/tup: b l/dcVal l/u8 }/parseSl3TypeSegs l/l/u8/segs u64/line
         const tup: b l/dcVal l/u8 }/inner
             parseSl3TypeSegs slice /segs u64:1 /n } /line /col.
         if not field /inner u32:0 } } return /inner.
-        const u32/ctorSid if eq /head b"l" } u32:2576 u32:2577.
+        const dcVal/ctorDc
+            if eq /head b"l" } /dcStagelListType /dcStagelBufType.
         return
             tupNew:
                 true
-                concat
-                    l/dcVal: dcShort /ctorSid } }
-                    field /inner u32:1
+                concat l/dcVal: /ctorDc } field /inner u32:1
                 b""
             }.
     tupNew:
@@ -399,16 +392,16 @@ pub v/l/dcVal/wrapOuterTypeCtors l/dcVal/tyToks l/l/u8/outer
     while gt /i u64:0
         set /i sub /i u64:1.
         const l/u8/ctor get /outer /i.
-        const u32/sid
+        const dcVal/ctorDc
             if eq /ctor b"l"
-                u32:2576.
+                /dcStagelListType.
             elif eq /ctor b"buf"
-                u32:2577.
+                /dcStagelBufType.
             elif eq /ctor b"option"
-                u32:2674.
+                /dcTypeOption.
             else
-                u32:2675.
-        set /acc concat l/dcVal: dcShort /sid } } /acc.
+                /dcTypeResult.
+        set /acc concat l/dcVal: /ctorDc } /acc.
     /acc.
 
 : Encodes `tup: <slotTypes...> }` Token Dcs (`Dc 2672 Dc 310 Dc 262

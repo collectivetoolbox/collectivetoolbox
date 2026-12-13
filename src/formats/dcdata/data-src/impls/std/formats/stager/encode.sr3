@@ -26,8 +26,8 @@
 ns std/formats/stager/encode.
 use std/dcs: dcFormat }.
 use std/dctf:
-    dcShort dcFormat as mkFormatDc dcBool tokAtomDc tokEscapedLiteral
-    tokTypedNumberU128 tokDcNumberU64 tokBinaryBytes
+    dcShort dcFormat as mkFormatDc dcFormatId dcBool tokAtomDc
+    tokEscapedLiteral tokTypedNumberU128 tokDcNumberU64 tokBinaryBytes
 }.
 use std/dc:
     dcAssignSet dcBase64Start dcBeginCodeBlock dcBeginEnumDecl
@@ -62,6 +62,11 @@ use std/dc:
     dcTypeTuple dcTypeView dcTypedValueRef dcUnwrapNominalOp
     dcUseImportItem dcWhileLoop dcWithNamedFieldOp
     dcWithPositionalFieldOp dcWrapNominalOp
+}.
+use std/format:
+    fmtBoolean fmtDcMixed fmtFileName fmtFilePath fmtI128 fmtI32
+    fmtI64 fmtInteger fmtNever fmtRational fmtU128 fmtU32 fmtU64 fmtU8
+    fmtVoid
 }.
 use std/formats/stager/ast:
     srComment srSymTarget srCanonTypeKey srTypeRef srTypeKind srType
@@ -196,10 +201,10 @@ pub v/result/l/dc/encodeFilePathDcTokens l/s/segments
     if eq /n u64:0 } return result/l/dc:err error:parseFailure.
     let buf/dc/out bufNew dc: u64:32.
     bufPush /out /dcBeginFormatRepresentation.
-    bufPush /out dc:f229.
+    bufPush /out /fmtFilePath.
     bufPush /out /dcBeginList.
     bufPush /out /dcTypeIntersection.
-    bufPush /out dc:f228.
+    bufPush /out /fmtFileName.
     bufPush /out /dcFilePathDelimiter.
     let u64/i u64:0.
     while lt /i /n
@@ -211,7 +216,7 @@ pub v/result/l/dc/encodeFilePathDcTokens l/s/segments
             if eq /ch dc:u2f
                 return result/l/dc:err error:parseFailure.
         bufPush /out /dcBeginFormatRepresentation.
-        bufPush /out dc:f228.
+        bufPush /out /fmtFileName.
         bufExtend /out tokEscapedLiteral /dcTypeString /segChars.
         bufPush /out /dcEndFormatRepresentation.
         if lt wrapAdd /i u64:1 } /n
@@ -227,24 +232,24 @@ pub v/result/l/dc/encodeFilePathDcTokens l/s/segments
 pub v/result/l/dc/encodeSrTypeDcTokens srType/ty
     const l/srType/args field /ty args:.
     match field /ty kind:
-        case primB: result/l/dc:ok l/dc: dc:f1424 }.
-        case primU8: result/l/dc:ok l/dc: dc:f203 }.
-        case primI32: result/l/dc:ok l/dc: dc:f208 }.
-        case primU32: result/l/dc:ok l/dc: dc:f207 }.
-        case primI64: result/l/dc:ok l/dc: dc:f210 }.
-        case primU64: result/l/dc:ok l/dc: dc:f209 }.
-        case primI128: result/l/dc:ok l/dc: dc:f212 }.
-        case primU128: result/l/dc:ok l/dc: dc:f211 }.
-        case primInt: result/l/dc:ok l/dc: dc:f199 }.
-        case primRat: result/l/dc:ok l/dc: dc:f345 }.
+        case primB: result/l/dc:ok l/dc: /fmtBoolean }.
+        case primU8: result/l/dc:ok l/dc: /fmtU8 }.
+        case primI32: result/l/dc:ok l/dc: /fmtI32 }.
+        case primU32: result/l/dc:ok l/dc: /fmtU32 }.
+        case primI64: result/l/dc:ok l/dc: /fmtI64 }.
+        case primU64: result/l/dc:ok l/dc: /fmtU64 }.
+        case primI128: result/l/dc:ok l/dc: /fmtI128 }.
+        case primU128: result/l/dc:ok l/dc: /fmtU128 }.
+        case primInt: result/l/dc:ok l/dc: /fmtInteger }.
+        case primRat: result/l/dc:ok l/dc: /fmtRational }.
         case primDc: result/l/dc:ok l/dc: /dcTypeAtomDc }.
         case primDcs: result/l/dc:ok l/dc: /dcTypeString }.
-        case primS: result/l/dc:ok l/dc: dc:f484 }.
+        case primS: result/l/dc:ok l/dc: /fmtDcMixed }.
         case primError: result/l/dc:ok l/dc: /dcTypeError }.
         case primView: result/l/dc:ok l/dc: /dcTypeView }.
         case primCursor: result/l/dc:ok l/dc: /dcTypeCursor }.
-        case primVoid: result/l/dc:ok l/dc: dc:f1425 }.
-        case primNever: result/l/dc:ok l/dc: dc:f1426 }.
+        case primVoid: result/l/dc:ok l/dc: /fmtVoid }.
+        case primNever: result/l/dc:ok l/dc: /fmtNever }.
         case option:
             const srType/inTy
                 okOr? get /args u64:0 } error:parseFailure.
@@ -357,17 +362,30 @@ v/l/dc/encodeSignedIntAsFmt u32/fmtId int/val
 pub v/l/dc/encodeTypedIntTokens srIntLit/lit
     match /lit
         case u8Val u8/v:
-            tokTypedNumberU128 u32:203 false conv u128: /v.
+            tokTypedNumberU128
+                dcFormatId /fmtU8
+                false
+                conv u128: /v.
         case u32Val u32/v:
-            tokTypedNumberU128 u32:207 false conv u128: /v.
+            tokTypedNumberU128
+                dcFormatId /fmtU32
+                false
+                conv u128: /v.
         case u64Val u64/v:
-            tokTypedNumberU128 u32:209 false conv u128: /v.
-        case u128Val u128/v: tokTypedNumberU128 u32:211 false /v.
-        case i32Val i32/v: encodeSignedIntAsFmt u32:208 conv int: /v.
-        case i64Val i64/v: encodeSignedIntAsFmt u32:210 conv int: /v.
+            tokTypedNumberU128
+                dcFormatId /fmtU64
+                false
+                conv u128: /v.
+        case u128Val u128/v:
+            tokTypedNumberU128 dcFormatId /fmtU128 } false /v.
+        case i32Val i32/v:
+            encodeSignedIntAsFmt dcFormatId /fmtI32 } conv int: /v.
+        case i64Val i64/v:
+            encodeSignedIntAsFmt dcFormatId /fmtI64 } conv int: /v.
         case i128Val i128/v:
-            encodeSignedIntAsFmt u32:212 conv int: /v.
-        case intVal int/v: encodeSignedIntAsFmt u32:199 /v.
+            encodeSignedIntAsFmt dcFormatId /fmtI128 } conv int: /v.
+        case intVal int/v:
+            encodeSignedIntAsFmt dcFormatId /fmtInteger } /v.
 
 : Rewrites unshadowed direct self-calls in `expr` to `Dc 2242`
 : (`EnclosingRoutine`) without descending into nested `ekRoutineDecl`
@@ -1241,18 +1259,19 @@ v/b/checkEncodeDecodeRoundtrip
     const l/dc/sample
         l/dc:
             /dcBeginStagerModule /dcNamespaceDecl
-            /dcBeginFormatRepresentation dc:f229 /dcBeginList
-            /dcTypeIntersection dc:f228 /dcFilePathDelimiter
-            /dcBeginFormatRepresentation dc:f228 /dcBeginLiteral
+            /dcBeginFormatRepresentation /fmtFilePath /dcBeginList
+            /dcTypeIntersection /fmtFileName /dcFilePathDelimiter
+            /dcBeginFormatRepresentation /fmtFileName /dcBeginLiteral
             /dcBeginTypeDef /dcTypeString /dcEndTypeDef dc:u64
             /dcEndLiteral /dcEndFormatRepresentation /dcEndList
             /dcEndFormatRepresentation /dcBeginRoutineDecl
-            /dcBooleanTrue /dcOptionalAbsent dc:f484
+            /dcBooleanTrue /dcOptionalAbsent /fmtDcMixed
             /dcBeginIdentifier dc:u63 dc:u61 dc:u74 /dcEndIdentifier
-            /dcParamSlurpy /dcRoutineParam /dcStagelListType dc:f484
-            /dcBeginIdentifier dc:u78 /dcEndIdentifier /dcBeginLiteral
-            /dcBeginTypeDef /dcTypeString /dcEndTypeDef dc:u6f dc:u6b
-            /dcEndLiteral /dcEndRoutineDecl /dcEndStagerModule
+            /dcParamSlurpy /dcRoutineParam /dcStagelListType
+            /fmtDcMixed /dcBeginIdentifier dc:u78 /dcEndIdentifier
+            /dcBeginLiteral /dcBeginTypeDef /dcTypeString
+            /dcEndTypeDef dc:u6f dc:u6b /dcEndLiteral
+            /dcEndRoutineDecl /dcEndStagerModule
         }.
     match decodeModuleFromDcTokens /sample
         case err error/_e: false.

@@ -28,8 +28,8 @@ ns std/formats/stager/validator_stmts.
 use std/dctf: dcShortId }.
 use std/dc:
     dcLogicalAndOp dcLogicalOrOp dcSeqGetOp dcSeqLenOp dcSeqSliceOp
-    dcStagelBufExtend dcStagelBufFreeze dcStagelBufPush
-    dcTotalBufSetOp dcTotalSeqGetOp dcTotalSeqSliceOp
+    dcStagelBufExtend dcStagelBufFill dcStagelBufFreeze
+    dcStagelBufPush dcTotalBufSetOp dcTotalSeqGetOp dcTotalSeqSliceOp
 }.
 use std/dcs: cat formatDcShorthand }.
 use std/formats/stager/ast:
@@ -206,7 +206,9 @@ v/vExprCheckRes/checkLetExpr srModValState/vst srFlowState/flow
                 eq /ik /ekBufNew
                 and
                     eq /ik /ekBinary
-                    eq field /initE auxU32: } u32:2581.
+                    eq
+                        field /initE auxU32:
+                        dcShortId /dcStagelBufFill.
         if not /validInit
             return
                 vExprCheckRes:err
