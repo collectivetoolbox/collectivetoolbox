@@ -2854,7 +2854,7 @@ pub v/u8/bad
 
     impl Stager3VmCompiler {
         fn new(seed_graph: &SeedGraphIndex) -> Result<Self> {
-            Self::new_with_quota(seed_graph, 50_000_000)
+            Self::new_with_quota(seed_graph, 250_000_000)
         }
 
         fn new_with_quota(

@@ -56,6 +56,9 @@ linker = "scripts/powerpc-darwin-clang"
 
 # Must have [env] table as last entry in config.toml so config.vendored.toml can append to it
 [env]
+# Prevent rustc/LLVM DWARF scope emission from overflowing the default 8 MiB
+# thread stack on deeply nested generated WASM substitute chunks.
+RUST_MIN_STACK = "33554432"
 # Resolves 'scripts/i586-musl-gcc' relative to this config file
 CC_i586_unknown_linux_musl = { value = "scripts/i586-musl-gcc", relative = true }
 CXX_i586_unknown_linux_musl = { value = "scripts/i586-musl-gcc", relative = true }
