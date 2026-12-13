@@ -1,0 +1,292 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+/*
+This file is part of Collective Toolbox, a database and document workspace and utilities.
+Copyright (C) 2026 Collective Toolbox Developers
+Contact: info@collectivetoolbox.com
+
+This program is free software: you can redistribute it and/or modify it under
+the terms of the GNU Affero General Public License as published by the Free
+Software Foundation, either version 3 of the License, or (at your option) any
+later version.
+
+This program is distributed in the hope that it will be useful, but WITHOUT ANY
+WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR
+A PARTICULAR PURPOSE.  See the GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License along
+with this program.  If not, see <https://www.gnu.org/licenses/>.
+*/
+
+//! End-to-end Guix / Bootstrappable.org full-source cold-boot integration test.
+//!
+//! Executes the entire document startup, compilation, runtime display-frame
+//! preparation, and teletype rendering stack inside `tinywasm` with both:
+//! - [`with_stager_host_bridge_forbidden_for_test`] active (poisoning all
+//!   pre-transpiled Rust `stager_host_bridge` calls process-wide), and
+//! - [`with_force_tinywasm_backend_for_test`] active (bypassing 100% of
+//!   optional precompiled `ctb-wasm-substitutes` across all threads and nested
+//!   compiler/capability sessions).
+
+#[expect(
+    unused_imports,
+    clippy::wildcard_imports,
+    reason = "Integration test root"
+)]
+use ctb_utilities::*;
+
+use std::path::Path;
+
+use anyhow::{Context, Result, ensure};
+use ctb_formats_conversion::convert_api::SupportedDcInputFormat;
+use ctb_formats_dcstring::converters::wasm::{
+    DcWasmExecutionBackend, DcWasmResourceLimits, DcWasmSession,
+    compile_system_subject_wasm_bytes, with_force_tinywasm_backend_for_test,
+};
+use ctb_formats_dcstring::converters::wat::wat_to_wasm;
+use ctb_formats_dcstring::stagel3::with_stager_host_bridge_forbidden_for_test;
+use ctb_formats_dcstring::syntax::default_syntax_resolver;
+use ctb_formats_dcstring::{
+    DcChar, DcMstring, DcShorthand, SeedGraphIndex, dc,
+};
+use ctb_formats_utilities::{CliAutoDocumentInputArgs, CliInputSourceArgs};
+use ctb_runtime::ExecutionContext;
+use ctb_runtime::cli::{RunArgs, execute_cli_run};
+
+fn run_args_from_str(
+    src: &str,
+    from: SupportedDcInputFormat,
+    program_input: Option<&str>,
+) -> RunArgs {
+    RunArgs {
+        document_in: CliAutoDocumentInputArgs {
+            source: CliInputSourceArgs {
+                input: Some(src.to_owned()),
+                file: None,
+            },
+            from: Some(from),
+            permissive: false,
+        },
+        program_input: program_input.map(str::to_owned),
+        ..Default::default()
+    }
+}
+
+#[ctb_utilities::ctb_test]
+fn test_cold_boot_full_source_bootstrap_without_host_bridge_or_substitutes()
+-> Result<()> {
+    // Even if native substitutes are registered in the host process, the
+    // process-wide `with_force_tinywasm_backend_for_test` guard below must
+    // bypass 100% of them and execute exclusively from unlowered System-graph
+    // source inside TinyWasm, while `with_stager_host_bridge_forbidden_for_test`
+    // panics immediately if any `stager_host_bridge` routine is ever invoked.
+    ctb_wasm_substitutes::ensure_registered();
+
+    with_stager_host_bridge_forbidden_for_test(|| {
+        with_force_tinywasm_backend_for_test(|| {
+            let resolver = default_syntax_resolver();
+            let sg = SeedGraphIndex::shared()?;
+            let watermark = sg
+                .system_block_most_recent_node_id()
+                .context("Missing bundled System-graph watermark")?;
+
+            // 1. Verify `with_force_tinywasm_backend_for_test` overrides `Auto`
+            //    even on a target (`f1680`) that has a registered substitute.
+            let f1680_id = ctb_utilities::FormatId::StageL3ToWasm
+                .format_number()
+                .context("FormatId::StageL3ToWasm missing format number")?;
+            let f1680_wasm = compile_system_subject_wasm_bytes(
+                DcShorthand::Format(f1680_id),
+                resolver.as_ref(),
+            )?;
+            let empty_in = DcMstring::new();
+            let check_session =
+                DcWasmSession::from_wasm_bytes_with_limits_and_backend(
+                    &f1680_wasm,
+                    &empty_in,
+                    Some(watermark),
+                    DcWasmResourceLimits::default(),
+                    DcWasmExecutionBackend::Auto,
+                )?;
+            ensure!(
+                !check_session.used_native_substitute(),
+                "Expected ForceTinyWasm guard to disable native WASM substitutes"
+            );
+
+            // 2. Cold-boot `Dc 1939` (`Minimal query of system graph`) from
+            //    unlowered `.sr3` -> `f1684` -> `f1681` -> `f1683` -> `f1680`
+            //    over raw `Dc 1961` (`Direct raw query of System block of global graph`).
+            let mut wm_req = DcMstring::new();
+            wm_req.push_char(dc::DC_MINIMAL_SYSTEM_GRAPH_QUERY);
+            wm_req.push_char(
+                dc::DC_GLOBAL_GRAPH_SYSTEM_BLOCK_MOST_RECENT_NODE_ID,
+            );
+            wm_req.push_char(dc::DC_WILDCARD_PATTERN);
+            let wm_req_len = wm_req.payload_bytes().len();
+            let caller_wat = format!(
+                r#"(module
+                  (memory (export "memory") 1)
+                  (global $__heap_ptr (mut i32) (i32.const 256))
+                  (export "__heap_ptr" (global $__heap_ptr))
+                  (func $__ctb_capability_yield (export "__ctb_capability_yield"))
+                  (func (export "step") (result i32)
+                    (local $in_ptr i32)
+                    (local.set $in_ptr (i32.load (i32.const 0)))
+                    (global.set $__heap_ptr
+                      (i32.and
+                        (i32.add (local.get $in_ptr) (i32.const 512))
+                        (i32.const -8)))
+                    (i32.store (i32.const 8) (local.get $in_ptr))
+                    (i32.store (i32.const 12) (i32.const {wm_req_len}))
+                    (call $__ctb_capability_yield)
+                    (i32.store (i32.const 8) (i32.load (i32.const 0)))
+                    (i32.store (i32.const 12) (i32.load (i32.const 4)))
+                    (i32.const 0)))"#,
+            );
+            let caller_wasm = wat_to_wasm(&caller_wat)?;
+            let mut caller_session = DcWasmSession::from_wasm_bytes_with_limits(
+                &caller_wasm,
+                &wm_req,
+                Some(watermark),
+                DcWasmResourceLimits::default(),
+            )?;
+            ensure!(
+                !caller_session.used_native_substitute(),
+                "Caller WASM session must run in TinyWasm"
+            );
+            let mut wm_ctx = ExecutionContext::new(false);
+            let wm_trace = wm_ctx
+                .execute_wasm_session_default_with_resolver_and_trace(
+                    &mut caller_session,
+                    &wm_req,
+                    resolver.as_ref(),
+                )?;
+            ensure!(
+                !wm_trace.result.broke_out_early,
+                "Cold-boot Dc 1939 query broke out early: {:?}",
+                wm_trace.events
+            );
+            let mut expected_wm = DcMstring::new();
+            expected_wm.push_char(
+                dc::DC_GLOBAL_GRAPH_SYSTEM_BLOCK_MOST_RECENT_NODE_ID,
+            );
+            expected_wm.push_char(DcChar::from_u128(watermark));
+            ensure!(
+                wm_trace.result.output == expected_wm,
+                "Cold-boot Dc 1939 watermark mismatch: got {:?}",
+                wm_trace.result.output
+            );
+
+            // 3. Cold-boot `.sl3` import (`std/formats/stager::compileSl3DocToDcTokens`),
+            //    `Dc 2608` (`dc_to_wasm.sr3` + primary `bundler.sr3`), runtime
+            //    `prepareDisplayFrame` (`runtime.sr3`), and teletype `renderer.sr3`.
+            let sl3_src = concat!(
+                "use std/bytes: explode implode }.\n",
+                "v/l/u8/step l/u8/input\n",
+                "    concat b\"sl3:\" concat implode b\":\" explode b\",\" /input } } b\"/n\".\n",
+            );
+            let out_sl3 = execute_cli_run(
+                run_args_from_str(
+                    sl3_src,
+                    SupportedDcInputFormat::StageL3,
+                    Some("alpha,beta"),
+                ),
+                |_| Ok(Vec::new()),
+            )?
+            .context("Expected stdout bytes from .sl3 execute_cli_run")?;
+            ensure!(
+                String::from_utf8(out_sl3)? == "sl3:alpha:beta\n",
+                "Unexpected cold-boot .sl3 output"
+            );
+
+            // 4. Cold-boot `.sr3` import (`std/formats/stager::compileSr3DocToDcTokens`)
+            //    and full StageR 3 -> StageL 3 (`f1681`) -> WASM (`f1680`) execution.
+            let sr3_src = concat!(
+                "ns app/cold_boot_sr3.\n",
+                "pub v/l/u8/step l/u8/input\n",
+                "    concat concat b\"sr3:\" /input } b\"!/n\".\n",
+            );
+            let out_sr3 = execute_cli_run(
+                run_args_from_str(
+                    sr3_src,
+                    SupportedDcInputFormat::StageR3,
+                    Some("bootstrapped"),
+                ),
+                |_| Ok(Vec::new()),
+            )?
+            .context("Expected stdout bytes from .sr3 execute_cli_run")?;
+            ensure!(
+                String::from_utf8(out_sr3)? == "sr3:bootstrapped!\n",
+                "Unexpected cold-boot .sr3 output"
+            );
+
+            // 5. Cold-boot `.em3` import (`std/formats/em3::compileEm3DocToStageR3Dcs`)
+            //    and execution end-to-end.
+            let em3_src = concat!(
+                "@EM3Syntax(Default 3.0)\n",
+                "pub fn step(u8[] $input): u8[] {\n",
+                "    return concat(b\"em3:\", concat($input, b\"\\n\"));\n",
+                "}\n",
+            );
+            let out_em3 = execute_cli_run(
+                run_args_from_str(
+                    em3_src,
+                    SupportedDcInputFormat::Em3,
+                    Some("source"),
+                ),
+                |_| Ok(Vec::new()),
+            )?
+            .context("Expected stdout bytes from .em3 execute_cli_run")?;
+            ensure!(
+                String::from_utf8(out_em3)? == "em3:source\n",
+                "Unexpected cold-boot .em3 output"
+            );
+
+            // 6. Cold-boot `.emd` example document fixture through `Dc 2608`,
+            //    `runtime.sr3`, and `renderer.sr3`.
+            let emd_path = Path::new(env!("CARGO_MANIFEST_DIR")).join(
+                "../../src/formats/dct_el/fixtures/examples/example-documents/hello-world/hello-world.emd",
+            );
+            let emd_args = RunArgs {
+                document_in: CliAutoDocumentInputArgs {
+                    source: CliInputSourceArgs {
+                        input: None,
+                        file: Some(emd_path),
+                    },
+                    from: None,
+                    permissive: false,
+                },
+                ..Default::default()
+            };
+            let out_emd = execute_cli_run(emd_args, |p| Ok(std::fs::read(p)?))?
+                .context("Expected stdout bytes from .emd execute_cli_run")?;
+            ensure!(
+                String::from_utf8(out_emd)? == "Hello, World!\n",
+                "Unexpected cold-boot .emd output"
+            );
+
+            // 7. Cold-boot historical `Dc 641` pinned document replay (`l8589958834`).
+            let hist_dcsh = concat!(
+                "641 l8589958834 ",
+                "235 ",
+                "256 258 260 262 264 263 57 90 19 261 259 ",
+                "255 u4f u4b u0a ",
+                "236",
+            );
+            let out_hist = execute_cli_run(
+                run_args_from_str(
+                    hist_dcsh,
+                    SupportedDcInputFormat::Dcsh,
+                    None,
+                ),
+                |_| Ok(Vec::new()),
+            )?
+            .context("Expected stdout bytes from historical Dc 641 run")?;
+            ensure!(
+                String::from_utf8(out_hist)? == "Hi!\nOK\n",
+                "Unexpected cold-boot historical Dc 641 output"
+            );
+
+            Ok(())
+        })
+    })
+}

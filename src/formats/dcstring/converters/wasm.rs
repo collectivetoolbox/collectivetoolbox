@@ -7447,6 +7447,36 @@ fn build_stage1_bytes_entry_module_tokens(
     Ok(out)
 }
 
+/// First System-block node ID at which Stage 0 `f1683` (`BundleStage1ForWasm`),
+/// Stage 1 `f1684` (`BundleStageRBootstrap`), and the `(dcs -> dcs)` primary
+/// StageR 3 bundler entrypoints (`bundler_entry::*`) stabilized.
+const FIRST_STABLE_BOOTSTRAP_BUNDLER_PIN_NODE_ID: u128 = 8_590_046_124;
+
+fn snapshot_has_stable_bootstrap_bundlers(
+    sg: &ctb_formats_dcdata::seed_graph::SeedGraphIndex,
+) -> bool {
+    if sg.is_from_asset_bundle()
+        && sg
+            .system_block_most_recent_node_id()
+            .is_some_and(|pin| pin < FIRST_STABLE_BOOTSTRAP_BUNDLER_PIN_NODE_ID)
+    {
+        return false;
+    }
+    true
+}
+
+fn seed_graph_cache_identity(
+    sg: &ctb_formats_dcdata::seed_graph::SeedGraphIndex,
+) -> (u64, u128) {
+    // Reason for fallback: Unpinned snapshots use `u128::MAX` as their full-graph sentinel.
+    let pin = sg.system_block_most_recent_node_id().unwrap_or(u128::MAX);
+    if sg.is_from_asset_bundle() {
+        (0, pin)
+    } else {
+        (sg.instance_id(), pin)
+    }
+}
+
 fn compile_and_cache_stage0_f1683_wasm_bytes(
     sg: &ctb_formats_dcdata::seed_graph::SeedGraphIndex,
     resolver: &dyn SyntaxRuleResolver,
@@ -7457,7 +7487,7 @@ fn compile_and_cache_stage0_f1683_wasm_bytes(
     use ctb_formats_dcdata::seed_graph::SystemWasmSubstituteTargetKind;
     use ctb_storage_minimal::shorthand::DcShorthand;
 
-    type Key = [u8; 32];
+    type Key = (u64, u128);
     static CACHE: std::sync::OnceLock<
         std::sync::Mutex<
             std::collections::HashMap<Key, std::sync::Arc<Vec<u8>>>,
@@ -7471,7 +7501,9 @@ fn compile_and_cache_stage0_f1683_wasm_bytes(
     let (boot_sg, boot_res): (
         &ctb_formats_dcdata::seed_graph::SeedGraphIndex,
         &dyn SyntaxRuleResolver,
-    ) = if sg.resolve_wasm_helper_shorthand(f1683_sh)?.is_some() {
+    ) = if snapshot_has_stable_bootstrap_bundlers(sg)
+        && sg.resolve_wasm_helper_shorthand(f1683_sh)?.is_some()
+    {
         (sg, resolver)
     } else {
         head_res_holder =
@@ -7495,8 +7527,7 @@ fn compile_and_cache_stage0_f1683_wasm_bytes(
             .ok()
             .flatten();
 
-    let key: Key =
-        boot_sg.compute_substitute_target_revision_sha256(&sub_target)?;
+    let key: Key = seed_graph_cache_identity(boot_sg);
     let map = CACHE.get_or_init(|| {
         std::sync::Mutex::new(std::collections::HashMap::new())
     });
@@ -7577,7 +7608,7 @@ fn compile_and_cache_stage1_f1684_wasm_bytes(
     use ctb_formats_dcdata::seed_graph::SystemWasmSubstituteTargetKind;
     use ctb_storage_minimal::shorthand::DcShorthand;
 
-    type Key = [u8; 32];
+    type Key = (u64, u128);
     static CACHE: std::sync::OnceLock<
         std::sync::Mutex<
             std::collections::HashMap<Key, std::sync::Arc<Vec<u8>>>,
@@ -7594,7 +7625,9 @@ fn compile_and_cache_stage1_f1684_wasm_bytes(
     let (boot_sg, boot_res): (
         &ctb_formats_dcdata::seed_graph::SeedGraphIndex,
         &dyn SyntaxRuleResolver,
-    ) = if sg.resolve_stagel_decomposition_tokens(f1684_sh)?.is_some() {
+    ) = if snapshot_has_stable_bootstrap_bundlers(sg)
+        && sg.resolve_stagel_decomposition_tokens(f1684_sh)?.is_some()
+    {
         (sg, resolver)
     } else {
         head_res_holder =
@@ -7621,8 +7654,7 @@ fn compile_and_cache_stage1_f1684_wasm_bytes(
         return Ok((std::sync::Arc::new(Vec::new()), Some(desc)));
     }
 
-    let key: Key =
-        boot_sg.compute_substitute_target_revision_sha256(&sub_target)?;
+    let key: Key = seed_graph_cache_identity(boot_sg);
     let map = CACHE.get_or_init(|| {
         std::sync::Mutex::new(std::collections::HashMap::new())
     });
@@ -7781,7 +7813,9 @@ fn run_primary_bundler_dcs_routine(
 ) -> Result<Option<Vec<DcChar>>> {
     let head_res_holder;
     let (routine_dc, compile_res): (DcChar, &dyn SyntaxRuleResolver) =
-        if let Some(ex) = resolve_primary_bundler_exports_from_sg(sg)? {
+        if snapshot_has_stable_bootstrap_bundlers(sg)
+            && let Some(ex) = resolve_primary_bundler_exports_from_sg(sg)?
+        {
             (select(ex), resolver)
         } else {
             head_res_holder =
@@ -7923,12 +7957,7 @@ fn cached_bundle_stagel_converter_entry_for_wasm(
     sg: &ctb_formats_dcdata::seed_graph::SeedGraphIndex,
     resolver: &dyn SyntaxRuleResolver,
 ) -> Result<std::sync::Arc<Vec<DcChar>>> {
-    use ctb_formats_dcdata::seed_graph::{
-        SystemWasmSubstituteTarget, SystemWasmSubstituteTargetKind,
-    };
-    use ctb_storage_minimal::shorthand::DcShorthand;
-
-    type Key = (u128, [u8; 32]);
+    type Key = ((u64, u128), u128);
     static CACHE: std::sync::OnceLock<
         std::sync::Mutex<
             std::collections::HashMap<Key, std::sync::Arc<Vec<DcChar>>>,
@@ -7941,17 +7970,7 @@ fn cached_bundle_stagel_converter_entry_for_wasm(
     > = std::sync::OnceLock::new();
 
     let conv_gid = converter_dc.to_u128();
-    let rev_target = SystemWasmSubstituteTarget {
-        subject: DcShorthand::from_global_id(conv_gid),
-        global_id: conv_gid,
-        defining_node_id: 0,
-        chunk_prefix: String::new(),
-        kind: SystemWasmSubstituteTargetKind::StageLRoutineBytes,
-    };
-    let key: Key = (
-        conv_gid,
-        sg.compute_substitute_target_revision_sha256(&rev_target)?,
-    );
+    let key: Key = (seed_graph_cache_identity(sg), conv_gid);
     let map = CACHE.get_or_init(|| {
         std::sync::Mutex::new(std::collections::HashMap::new())
     });
@@ -8097,12 +8116,9 @@ fn compile_and_cache_graph_stager_dcs_routine_to_wasm_bytes(
     sg: &ctb_formats_dcdata::seed_graph::SeedGraphIndex,
     resolver: &dyn SyntaxRuleResolver,
 ) -> Result<Option<std::sync::Arc<Vec<u8>>>> {
-    use ctb_formats_dcdata::seed_graph::{
-        SystemWasmSubstituteTarget, SystemWasmSubstituteTargetKind,
-    };
     use ctb_storage_minimal::shorthand::DcShorthand;
 
-    type FastRoutineKey = (u128, [u8; 32]);
+    type FastRoutineKey = ((u64, u128), u128);
 
     static FAST_GRAPH_ROUTINE_WASM_CACHE: std::sync::OnceLock<
         std::sync::Mutex<
@@ -8132,17 +8148,7 @@ fn compile_and_cache_graph_stager_dcs_routine_to_wasm_bytes(
         return Ok(None);
     }
 
-    let rev_target = SystemWasmSubstituteTarget {
-        subject: routine_sh,
-        global_id: routine_gid,
-        defining_node_id: 0,
-        chunk_prefix: String::new(),
-        kind: SystemWasmSubstituteTargetKind::StageRRoutineDcs,
-    };
-    let fast_key: FastRoutineKey = (
-        routine_gid,
-        sg.compute_substitute_target_revision_sha256(&rev_target)?,
-    );
+    let fast_key: FastRoutineKey = (seed_graph_cache_identity(sg), routine_gid);
     let fast_cache = FAST_GRAPH_ROUTINE_WASM_CACHE.get_or_init(|| {
         std::sync::Mutex::new(std::collections::HashMap::new())
     });
