@@ -455,26 +455,35 @@ fn build_stagel_file_shards(
     }
 
     for strata in ns_strata.values_mut() {
-        strata.sort_by_key(|&i| {
-            let stage_rank = files.get(i).map_or(255u8, |f| match f.stage {
-                ImplStage::Stage0 => 0,
+        let mut keyed = Vec::with_capacity(strata.len());
+        for &i in strata.iter() {
+            let f = files
+                .get(i)
+                .context("Stratum file index out of bounds")?;
+            let sc_item = scanned
+                .get(i)
+                .context("Stratum scanned module index out of bounds")?;
+            let stage_rank = match f.stage {
+                ImplStage::Stage0 => 0u8,
                 ImplStage::Stage1 => 1,
                 ImplStage::Stage2 => 2,
                 ImplStage::Impls => 3,
-            });
-            let is_sr = scanned.get(i).is_some_and(|s| s.is_stager);
-            (stage_rank, u8::from(is_sr), i)
-        });
+            };
+            keyed.push(((stage_rank, u8::from(sc_item.is_stager), i), i));
+        }
+        keyed.sort_by_key(|&(key, _)| key);
+        strata.clear();
+        strata.extend(keyed.into_iter().map(|(_, i)| i));
     }
 
     let mut labels = Vec::with_capacity(files.len());
     let mut deps = Vec::with_capacity(files.len());
     for (idx, (f, sc)) in files.iter().zip(scanned.iter()).enumerate() {
-        // Reason for fallback: verified `sc.namespace.is_some()` above.
         let ns_key = sc
             .namespace
             .as_ref()
-            .map_or_else(String::new, |s| s.join("/"));
+            .context("Verified namespace present during stratum discovery")?
+            .join("/");
         labels.push(format!("{} ({ns_key})", f.repo_rel_path));
         let cur_rank = match f.stage {
             ImplStage::Stage0 => 0u8,
@@ -510,13 +519,15 @@ fn build_stagel_file_shards(
                 {
                     continue;
                 }
-                let dep_rank =
-                    files.get(dep_i).map_or(255u8, |df| match df.stage {
-                        ImplStage::Stage0 => 0,
-                        ImplStage::Stage1 => 1,
-                        ImplStage::Stage2 => 2,
-                        ImplStage::Impls => 3,
-                    });
+                let df = files
+                    .get(dep_i)
+                    .context("Stratum dependency file index out of bounds")?;
+                let dep_rank = match df.stage {
+                    ImplStage::Stage0 => 0u8,
+                    ImplStage::Stage1 => 1,
+                    ImplStage::Stage2 => 2,
+                    ImplStage::Impls => 3,
+                };
                 if dep_rank > cur_rank {
                     continue;
                 }

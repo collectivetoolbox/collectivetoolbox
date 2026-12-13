@@ -745,7 +745,7 @@ pub fn format_bridge_error_dctf(err_dctf: &[u8]) -> String {
     clippy::panic_in_result_fn,
     clippy::indexing_slicing,
     clippy::arithmetic_side_effects,
-    reason = "Standard test module relaxation"
+    reason = "Standard repository test boilerplate"
 )]
 mod tests {
     use super::*;
