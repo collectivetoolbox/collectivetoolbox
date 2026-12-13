@@ -584,29 +584,41 @@ fn write_resource_bundle(
     stage_dir: &Path,
     bundle_path: &Path,
 ) -> Result<(String, String)> {
-    if bundle_path.is_file() {
-        if let Ok(meta) = fs::metadata(bundle_path) {
-            if let Ok(bundle_mtime) = meta.modified() {
-                if !is_any_file_newer(stage_dir, bundle_mtime).unwrap_or(true) {
-                    if let Some(existing_header) =
-                        read_existing_asset_bundle_header(bundle_path)?
-                    {
-                        let sha256_hex = asset_bundle_format::format_sha256_hex(
-                            &existing_header.content_sha256,
-                        );
-                        return Ok((
-                            existing_header.bundle_uuid.to_string(),
-                            sha256_hex,
-                        ));
-                    }
-                }
-            }
+    // Reason for fallback: non-UTF-8 or rootless bundle paths fall back to default bundle filename.
+    let bundle_name = bundle_path
+        .file_name()
+        .and_then(|name| name.to_str())
+        .unwrap_or("ctoolbox.rsrc");
+    let verified_stamp_path =
+        bundle_path.with_file_name(format!(".{bundle_name}.verified_stamp"));
+
+    if bundle_path.is_file()
+        && let Ok(meta) = fs::metadata(bundle_path)
+        && let Ok(bundle_mtime) = meta.modified()
+    {
+        let stamp_mtime = fs::metadata(&verified_stamp_path)
+            .and_then(|m| m.modified())
+            .ok();
+        let effective_mtime = match stamp_mtime {
+            Some(sm) if sm > bundle_mtime => sm,
+            _ => bundle_mtime,
+        };
+        // Reason for fallback: metadata traversal errors force a safe full bundle rebuild.
+        if !is_any_file_newer(stage_dir, effective_mtime).unwrap_or(true)
+            && let Some(existing_header) =
+                read_existing_asset_bundle_header(bundle_path)?
+        {
+            let sha256_hex = asset_bundle_format::format_sha256_hex(
+                &existing_header.content_sha256,
+            );
+            return Ok((existing_header.bundle_uuid.to_string(), sha256_hex));
         }
     }
 
     let mut entries = Vec::new();
     collect_bundle_entries(stage_dir, stage_dir, &mut entries)?;
 
+    // Reason for fallback: relative stage paths without a `built` ancestor default to `built`.
     let cache_dir = stage_dir
         .ancestors()
         .find(|p| p.file_name() == Some(std::ffi::OsStr::new("built")))
@@ -618,10 +630,6 @@ fn write_resource_bundle(
     let existing_header = read_existing_asset_bundle_header(bundle_path)?;
 
     ensure_parent_dir(bundle_path)?;
-    let bundle_name = bundle_path
-        .file_name()
-        .and_then(|name| name.to_str())
-        .unwrap_or("ctoolbox.rsrc");
     let temp_bundle_path =
         bundle_path.with_file_name(format!(".{bundle_name}.tmp_stream"));
 
@@ -638,11 +646,17 @@ fn write_resource_bundle(
     let sha256_hex =
         asset_bundle_format::format_sha256_hex(&header.content_sha256);
 
-    if let Some(ref existing) = existing_header {
-        if existing.content_sha256 == header.content_sha256 {
-            let _ = fs::remove_file(&temp_bundle_path);
-            return Ok((existing.bundle_uuid.to_string(), sha256_hex));
-        }
+    if let Some(ref existing) = existing_header
+        && existing.content_sha256 == header.content_sha256
+    {
+        let _ = fs::remove_file(&temp_bundle_path);
+        fs::write(&verified_stamp_path, &sha256_hex).with_context(|| {
+            format!(
+                "Failed to update bundle verification stamp {}",
+                verified_stamp_path.display()
+            )
+        })?;
+        return Ok((existing.bundle_uuid.to_string(), sha256_hex));
     }
 
     fs::rename(&temp_bundle_path, bundle_path).with_context(|| {
@@ -650,6 +664,12 @@ fn write_resource_bundle(
             "Failed to replace {} with {}",
             bundle_path.display(),
             temp_bundle_path.display()
+        )
+    })?;
+    fs::write(&verified_stamp_path, &sha256_hex).with_context(|| {
+        format!(
+            "Failed to update bundle verification stamp {}",
+            verified_stamp_path.display()
         )
     })?;
 
@@ -993,7 +1013,9 @@ fn copy_license_files(project_root: &Path, docs_dir: &Path) -> Result<()> {
             || name.starts_with("CHANGELOG")
         {
             let dest = docs_dir.join(name);
-            copy_file_replacing(&path, &dest)?;
+            if should_copy(&path, &dest) {
+                copy_file_replacing(&path, &dest)?;
+            }
         }
     }
     Ok(())
@@ -1117,17 +1139,29 @@ fn prepare_runtime_assets(
     let input_graph_dir = project_root.join("assets/data/graph");
     let graph_bundles_dir =
         project_root.join(crate::ctbnbdl::GRAPH_BUNDLES_REL_PATH);
-    let framing_dcs =
-        crate::dc_codegen::resolve_ctbnbdl_framing_dcs(&input_graph_dir)
-            .context(
-                "Failed to resolve .ctbnbdl framing Dcs from system graph",
-            )?;
-    crate::ctbnbdl::compile_graph_bundles_from_ctbnodes_dir(
-        &input_graph_dir,
-        &graph_bundles_dir,
-        framing_dcs,
-    )
-    .context("Failed to compile assets/data/graph/*.ctbnodes into assets/data/graph-bundles/ and split/")?;
+    let live_split_dir =
+        graph_bundles_dir.join(crate::ctbnbdl::GRAPH_BUNDLES_SPLIT_LIVE_SUBDIR);
+    let history_split_dir = graph_bundles_dir
+        .join(crate::ctbnbdl::GRAPH_BUNDLES_SPLIT_HISTORY_SUBDIR);
+    let bundles_already_verified = live_split_dir.is_dir()
+        && history_split_dir.is_dir()
+        && project_root
+            .join(crate::ctbnbdl::LEDGER_JOURNAL_REL_PATH)
+            .is_file()
+        && crate::ctbnbdl::load_ledger_nodes_from_dir(&input_graph_dir).is_ok();
+    if !bundles_already_verified {
+        let framing_dcs =
+            crate::dc_codegen::resolve_ctbnbdl_framing_dcs(&input_graph_dir)
+                .context(
+                    "Failed to resolve .ctbnbdl framing Dcs from system graph",
+                )?;
+        crate::ctbnbdl::compile_graph_bundles_from_ctbnodes_dir(
+            &input_graph_dir,
+            &graph_bundles_dir,
+            framing_dcs,
+        )
+        .context("Failed to compile assets/data/graph/*.ctbnodes into assets/data/graph-bundles/ and split/")?;
+    }
     let runtime_graph_dir = runtime_assets.join("data/graph");
     let runtime_graph_system_dir = runtime_graph_dir.join("system");
     if runtime_graph_system_dir.is_dir() {
@@ -1185,20 +1219,31 @@ fn prepare_runtime_assets(
 
         if options.write_debug_stubs {
             let lib_docs = runtime_assets.join("docs/lib");
-            if lib_docs.is_dir() {
-                fs::remove_dir_all(&lib_docs)?;
+            let stub_index = lib_docs.join("ctoolbox/index.html");
+            let stub_up_to_date = stub_index.is_file()
+                && fs::read_to_string(&stub_index)
+                    .is_ok_and(|s| s == DEBUG_LIBRARY_DOCS_STUB)
+                && fs::read_dir(&lib_docs).is_ok_and(|rd| {
+                    rd.filter_map(std::result::Result::ok)
+                        .all(|e| e.file_name() == "ctoolbox")
+                });
+            if !stub_up_to_date {
+                if lib_docs.is_dir() {
+                    fs::remove_dir_all(&lib_docs)?;
+                }
+                write_text_file(&stub_index, DEBUG_LIBRARY_DOCS_STUB)?;
             }
-            write_text_file(
-                &runtime_assets.join("docs/lib/ctoolbox/index.html"),
-                DEBUG_LIBRARY_DOCS_STUB,
-            )?;
         }
     }
 
     let ts_built_tar = project_root.join("vendor/TypeScript-built.tar");
     if ts_built_tar.is_file() {
-        fs::copy(&ts_built_tar, runtime_assets.join("TypeScript-built.tar"))
-            .context("Failed to copy TypeScript-built.tar to asset staging")?;
+        let ts_dest = runtime_assets.join("TypeScript-built.tar");
+        if should_copy(&ts_built_tar, &ts_dest) {
+            copy_file_replacing(&ts_built_tar, &ts_dest).context(
+                "Failed to copy TypeScript-built.tar to asset staging",
+            )?;
+        }
     }
 
     let v86_images_vendor = project_root.join("vendor/v86_images");
@@ -1267,9 +1312,12 @@ fn prepare_runtime_assets(
         let initrd_dest_in_app_bundle = runtime_assets
             .join("vendor/v86_images/guix/guix_posix_initrd.cpio.gz");
         ensure_parent_dir(&initrd_dest_in_app_bundle)?;
-        fs::copy(&guix_initrd, &initrd_dest_in_app_bundle).context(
-            "Failed to copy guix_posix_initrd.cpio.gz to runtime asset staging",
-        )?;
+        if should_copy(&guix_initrd, &initrd_dest_in_app_bundle) {
+            copy_file_replacing(&guix_initrd, &initrd_dest_in_app_bundle)
+                .context(
+                    "Failed to copy guix_posix_initrd.cpio.gz to runtime asset staging",
+                )?;
+        }
     }
 
     let dest_rsrc = project_root.join("built/v86_images.rsrc");

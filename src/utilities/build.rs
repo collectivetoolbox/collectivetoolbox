@@ -47,17 +47,28 @@ fn main() -> Result<()> {
         "cargo:rerun-if-changed=../formats/dcdata/syntax/role.generated.rs"
     );
     println!("cargo:rerun-if-changed=../formats/dcdata/dc.generated.rs");
-    ctb_build_support::format_id_codegen::generate_format_id_file(
-        &manifest_dir,
+    let repo_root = ctb_build_support::find_repository_root_from(&manifest_dir)?;
+    let index =
+        ctb_build_support::graph_index::BuildGraphIndex::from_repo_root(
+            &repo_root,
+        )?;
+    ctb_build_support::format_id_codegen::generate_format_id_file_from_index(
+        &repo_root, &index,
     )?;
-    ctb_build_support::dc_codegen::generate_dc_file(&manifest_dir)?;
-    ctb_build_support::dc_codegen::generate_role_file(&manifest_dir)?;
-    ctb_build_support::extension_codegen::generate_extension_data_file(
-        &manifest_dir,
+    ctb_build_support::dc_codegen::generate_dc_file_from_index(
+        &repo_root, &index,
     )?;
-    ctb_build_support::encoding_codegen::generate_encoding_file(&manifest_dir)?;
-    ctb_build_support::format_support_codegen::generate_format_support_file(
-        &manifest_dir,
+    ctb_build_support::dc_codegen::generate_role_file_from_index(
+        &repo_root, &index,
+    )?;
+    ctb_build_support::extension_codegen::generate_extension_data_file_from_index(
+        &repo_root, &index,
+    )?;
+    ctb_build_support::encoding_codegen::generate_encoding_file_from_index(
+        &repo_root, &index,
+    )?;
+    ctb_build_support::format_support_codegen::generate_format_support_file_from_index(
+        &repo_root, &index,
     )?;
 
     let filter = workspace_filter_build::build();

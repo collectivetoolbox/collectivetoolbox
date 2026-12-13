@@ -211,6 +211,34 @@ pub fn generate_extension_data_code(graph_dir: &Path) -> Result<String> {
     generate_extension_data_code_from_index(&index)
 }
 
+/// Generates `src/formats/utilities/extension_data.generated.rs` from a preloaded [`BuildGraphIndex`] if its contents have changed.
+///
+/// # Errors
+/// Returns an error if generating code or writing the generated file fails.
+pub fn generate_extension_data_file_from_index(
+    base_dir: &Path,
+    index: &BuildGraphIndex,
+) -> Result<bool> {
+    let repo_root = crate::find_repository_root_from(base_dir)?;
+    let out_file = repo_root
+        .join("src")
+        .join("formats")
+        .join("utilities")
+        .join("extension_data.generated.rs");
+
+    let code = generate_extension_data_code_from_index(index)?;
+
+    if let Ok(existing) = fs::read_to_string(&out_file)
+        && existing == code
+    {
+        return Ok(false);
+    }
+
+    fs::write(&out_file, code)
+        .with_context(|| format!("Failed to write {}", out_file.display()))?;
+    Ok(true)
+}
+
 /// Generates `src/formats/utilities/extension_data.generated.rs` if its contents have changed.
 ///
 /// # Errors
@@ -218,27 +246,11 @@ pub fn generate_extension_data_code(graph_dir: &Path) -> Result<String> {
 pub fn generate_extension_data_file(base_dir: &Path) -> Result<bool> {
     let repo_root = crate::find_repository_root_from(base_dir)?;
     let graph_dir = repo_root.join("assets").join("data").join("graph");
-    let out_file = repo_root
-        .join("src")
-        .join("formats")
-        .join("utilities")
-        .join("extension_data.generated.rs");
-
     ensure!(
         graph_dir.is_dir(),
         "Could not locate system graph directory at {}",
         graph_dir.display()
     );
-
-    let code = generate_extension_data_code(&graph_dir)?;
-
-    if let Ok(existing) = fs::read_to_string(&out_file) {
-        if existing == code {
-            return Ok(false);
-        }
-    }
-
-    fs::write(&out_file, code)
-        .with_context(|| format!("Failed to write {}", out_file.display()))?;
-    Ok(true)
+    let index = BuildGraphIndex::from_graph_dir(&graph_dir)?;
+    generate_extension_data_file_from_index(&repo_root, &index)
 }

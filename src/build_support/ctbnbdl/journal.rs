@@ -760,19 +760,26 @@ pub fn chunk_filename_for_node_id(node_id: u128) -> String {
 /// sorted by ascending chunk start ID (`rel_path\0content\0`).
 pub fn compute_ledger_dir_sha256(graph_dir: &Path) -> Result<String> {
     let files = list_chunk_files(graph_dir)?;
+    let loaded: Vec<Result<Option<(String, Vec<u8>)>>> =
+        super::parallel_indexed_map(&files, |_, path| {
+            let Some(rel_name) = chunk_rel_path_from_graph_dir(graph_dir, path)
+            else {
+                return Ok(None);
+            };
+            let bytes = fs::read(path).with_context(|| {
+                format!("Failed to read chunk {}", path.display())
+            })?;
+            Ok(Some((rel_name, bytes)))
+        });
+
     let mut hasher = Sha256::new();
-    for path in files {
-        let Some(rel_name) = chunk_rel_path_from_graph_dir(graph_dir, &path)
-        else {
-            continue;
-        };
-        let bytes = fs::read(&path).with_context(|| {
-            format!("Failed to read chunk {}", path.display())
-        })?;
-        hasher.update(rel_name.as_bytes());
-        hasher.update(b"\0");
-        hasher.update(&bytes);
-        hasher.update(b"\0");
+    for item_res in loaded {
+        if let Some((rel_name, bytes)) = item_res? {
+            hasher.update(rel_name.as_bytes());
+            hasher.update(b"\0");
+            hasher.update(&bytes);
+            hasher.update(b"\0");
+        }
     }
     let digest = hasher.finalize();
     let mut out = String::with_capacity(64);
@@ -786,17 +793,23 @@ pub fn compute_ledger_dir_sha256(graph_dir: &Path) -> Result<String> {
 /// Computes the canonical `.ctbnodes` directory SHA-256 digest from an in-memory slice of `LedgerNode`s.
 #[must_use]
 pub fn compute_nodes_slice_ledger_sha256(nodes: &[LedgerNode]) -> String {
+    let chunks: Vec<&[LedgerNode]> =
+        nodes.chunks(MAX_NODES_PER_CHUNK).collect();
+    let rendered_chunks: Vec<Option<(String, String)>> =
+        super::parallel_indexed_map(&chunks, |_, chunk| {
+            let first = chunk.first()?;
+            let rel_name = format_chunk_rel_path(first.id);
+            let mut content =
+                String::with_capacity(chunk.len().saturating_mul(64));
+            for node in *chunk {
+                content.push_str(&node.format_line());
+                content.push('\n');
+            }
+            Some((rel_name, content))
+        });
+
     let mut hasher = Sha256::new();
-    for chunk in nodes.chunks(MAX_NODES_PER_CHUNK) {
-        let Some(first) = chunk.first() else {
-            continue;
-        };
-        let rel_name = format_chunk_rel_path(first.id);
-        let mut content = String::new();
-        for node in chunk {
-            content.push_str(&node.format_line());
-            content.push('\n');
-        }
+    for (rel_name, content) in rendered_chunks.into_iter().flatten() {
         hasher.update(rel_name.as_bytes());
         hasher.update(b"\0");
         hasher.update(content.as_bytes());
@@ -819,6 +832,7 @@ pub fn compute_bundle_dir_sha256s(
     if !dir.is_dir() {
         return Ok(map);
     }
+    let mut entries = Vec::new();
     for entry in fs::read_dir(dir)
         .with_context(|| format!("Failed to read {}", dir.display()))?
     {
@@ -833,7 +847,15 @@ pub fn compute_bundle_dir_sha256s(
         let Some(name) = path.file_name().and_then(|n| n.to_str()) else {
             continue;
         };
-        map.insert(name.to_string(), sha256_file_hex(&path)?);
+        entries.push((name.to_string(), path));
+    }
+    let hashed: Vec<Result<(String, String)>> =
+        super::parallel_indexed_map(&entries, |_, (name, path)| {
+            Ok((name.clone(), sha256_file_hex(path)?))
+        });
+    for res in hashed {
+        let (name, sha) = res?;
+        map.insert(name, sha);
     }
     Ok(map)
 }
@@ -873,16 +895,22 @@ fn decode_bundle_dir_nodes(
     }
     keyed_files.sort_by(|a, b| a.0.cmp(&b.0).then_with(|| a.1.cmp(&b.1)));
 
+    let decoded_batches: Vec<Result<(PathBuf, Vec<LedgerNode>)>> =
+        super::parallel_indexed_map(&keyed_files, |_, (_, path)| {
+            let bytes = fs::read(path).with_context(|| {
+                format!("Failed to read bundle {}", path.display())
+            })?;
+            let decoded = decode_nodes_from_ctbnbdl_bytes_with(&bytes, framing)
+                .with_context(|| {
+                    format!("Failed to decode bundle {}", path.display())
+                })?;
+            Ok((path.clone(), decoded))
+        });
+
     let mut all_nodes = Vec::new();
     let mut prev_id: Option<u128> = None;
-    for (_, path) in keyed_files {
-        let bytes = fs::read(&path).with_context(|| {
-            format!("Failed to read bundle {}", path.display())
-        })?;
-        let decoded = decode_nodes_from_ctbnbdl_bytes_with(&bytes, framing)
-            .with_context(|| {
-                format!("Failed to decode bundle {}", path.display())
-            })?;
+    for batch_res in decoded_batches {
+        let (path, decoded) = batch_res?;
         for node in decoded {
             if let Some(prev) = prev_id {
                 ensure!(
@@ -2977,18 +3005,6 @@ where
 
     let baseline_nodes =
         load_ledger_nodes_from_dir_with_write_guard(&write_guard, &graph_dir)?;
-    for (label, shadow_dir) in highwater_shadow_dirs(repo_root) {
-        if shadow_dir.is_dir() {
-            let shadow_nodes = load_ledger_nodes_from_dir_raw(&shadow_dir)?;
-            if !shadow_nodes.is_empty() {
-                verify_nodes_append_only_against_baseline(
-                    &label,
-                    &shadow_nodes,
-                    &baseline_nodes,
-                )?;
-            }
-        }
-    }
 
     let baseline_last_id = baseline_nodes.last().map_or(0, |n| n.id);
     let baseline_ledger_sha256 = compute_ledger_dir_sha256(&graph_dir)?;

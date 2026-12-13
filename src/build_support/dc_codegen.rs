@@ -381,6 +381,43 @@ pub fn generate_dc_code(graph_dir: &Path) -> Result<String> {
     Ok(format_dc_code_from_records(&records))
 }
 
+/// Generates `src/formats/dcdata/dc.generated.rs` from a preloaded [`BuildGraphIndex`]
+/// (including any pending `categories/*.csv` `@ident(...)` records) if its contents have changed.
+///
+/// # Errors
+/// Returns an error if generating code or writing the generated file fails.
+pub fn generate_dc_file_from_index(
+    base_dir: &Path,
+    index: &BuildGraphIndex,
+) -> Result<bool> {
+    let repo_root = crate::find_repository_root_from(base_dir)?;
+    let out_file = repo_root
+        .join("src")
+        .join("formats")
+        .join("dcdata")
+        .join("dc.generated.rs");
+
+    let mut records = collect_dc_const_records(index)?;
+    let categories_dir = repo_root
+        .join("src")
+        .join("formats")
+        .join("dcdata")
+        .join("data-src")
+        .join("categories");
+    collect_pending_csv_dc_const_records(&categories_dir, &mut records)?;
+    let code = format_dc_code_from_records(&records);
+
+    if let Ok(existing) = fs::read_to_string(&out_file)
+        && existing == code
+    {
+        return Ok(false);
+    }
+
+    fs::write(&out_file, code)
+        .with_context(|| format!("Failed to write {}", out_file.display()))?;
+    Ok(true)
+}
+
 /// Generates `src/formats/dcdata/dc.generated.rs` if its contents have changed.
 ///
 /// # Errors
@@ -388,29 +425,13 @@ pub fn generate_dc_code(graph_dir: &Path) -> Result<String> {
 pub fn generate_dc_file(base_dir: &Path) -> Result<bool> {
     let repo_root = crate::find_repository_root_from(base_dir)?;
     let graph_dir = repo_root.join("assets").join("data").join("graph");
-    let out_file = repo_root
-        .join("src")
-        .join("formats")
-        .join("dcdata")
-        .join("dc.generated.rs");
-
     ensure!(
         graph_dir.is_dir(),
         "Could not locate system graph directory at {}",
         graph_dir.display()
     );
-
-    let code = generate_dc_code(&graph_dir)?;
-
-    if let Ok(existing) = fs::read_to_string(&out_file) {
-        if existing == code {
-            return Ok(false);
-        }
-    }
-
-    fs::write(&out_file, code)
-        .with_context(|| format!("Failed to write {}", out_file.display()))?;
-    Ok(true)
+    let index = BuildGraphIndex::from_graph_dir(&graph_dir)?;
+    generate_dc_file_from_index(&repo_root, &index)
 }
 
 const MAX_STAGEL_LINE_COLS: usize = 70;
@@ -615,6 +636,79 @@ fn write_stagel_dc_file_inner(
     } else {
         generate_stagel_dc_code(&graph_dir)?
     };
+
+    if let Ok(existing) = fs::read_to_string(&out_file)
+        && existing == code
+    {
+        return Ok(false);
+    }
+
+    fs::write(&out_file, code)
+        .with_context(|| format!("Failed to write {}", out_file.display()))?;
+    Ok(true)
+}
+
+/// Generates `src/formats/dcdata/data-src/stage_1_impls/std/dc.generated.sl3` from
+/// a preloaded [`BuildGraphIndex`] if its contents have changed.
+///
+/// # Errors
+/// Returns an error if generating code or writing the generated file fails.
+pub fn generate_stagel_dc_file_from_index(
+    base_dir: &Path,
+    index: &BuildGraphIndex,
+) -> Result<bool> {
+    let repo_root = crate::find_repository_root_from(base_dir)?;
+    let out_file = repo_root
+        .join("src")
+        .join("formats")
+        .join("dcdata")
+        .join("data-src")
+        .join("stage_1_impls")
+        .join("std")
+        .join("dc.generated.sl3");
+
+    let code = generate_stagel_dc_code_from_index(index)?;
+
+    if let Ok(existing) = fs::read_to_string(&out_file)
+        && existing == code
+    {
+        return Ok(false);
+    }
+
+    fs::write(&out_file, code)
+        .with_context(|| format!("Failed to write {}", out_file.display()))?;
+    Ok(true)
+}
+
+/// Generates `src/formats/dcdata/data-src/stage_1_impls/std/dc.generated.sl3` from
+/// a preloaded [`BuildGraphIndex`] plus pending `categories/*.csv` `@ident(...)` declarations.
+///
+/// # Errors
+/// Returns an error if reading CSVs, generating code, or writing the file fails.
+pub fn generate_stagel_dc_file_with_pending_csv_from_index(
+    base_dir: &Path,
+    index: &BuildGraphIndex,
+) -> Result<bool> {
+    let repo_root = crate::find_repository_root_from(base_dir)?;
+    let out_file = repo_root
+        .join("src")
+        .join("formats")
+        .join("dcdata")
+        .join("data-src")
+        .join("stage_1_impls")
+        .join("std")
+        .join("dc.generated.sl3");
+
+    let mut records = collect_dc_const_records(index)?;
+    let categories_dir = repo_root
+        .join("src")
+        .join("formats")
+        .join("dcdata")
+        .join("data-src")
+        .join("categories");
+    collect_pending_csv_dc_const_records(&categories_dir, &mut records)?;
+    let export_ids = index.stagel_namespace_export_ids(&["std", "dc"])?;
+    let code = format_stagel_dc_code_from_records(&records, &export_ids)?;
 
     if let Ok(existing) = fs::read_to_string(&out_file)
         && existing == code
@@ -932,6 +1026,80 @@ fn write_stagel_format_file_inner(
     } else {
         generate_stagel_format_code(&graph_dir)?
     };
+
+    if let Ok(existing) = fs::read_to_string(&out_file)
+        && existing == code
+    {
+        return Ok(false);
+    }
+
+    fs::write(&out_file, code)
+        .with_context(|| format!("Failed to write {}", out_file.display()))?;
+    Ok(true)
+}
+
+/// Generates `src/formats/dcdata/data-src/stage_1_impls/std/format.generated.sl3` from
+/// a preloaded [`BuildGraphIndex`] if its contents have changed.
+///
+/// # Errors
+/// Returns an error if generating code or writing the generated file fails.
+pub fn generate_stagel_format_file_from_index(
+    base_dir: &Path,
+    index: &BuildGraphIndex,
+) -> Result<bool> {
+    let repo_root = crate::find_repository_root_from(base_dir)?;
+    let out_file = repo_root
+        .join("src")
+        .join("formats")
+        .join("dcdata")
+        .join("data-src")
+        .join("stage_1_impls")
+        .join("std")
+        .join("format.generated.sl3");
+
+    let code = generate_stagel_format_code_from_index(index)?;
+
+    if let Ok(existing) = fs::read_to_string(&out_file)
+        && existing == code
+    {
+        return Ok(false);
+    }
+
+    fs::write(&out_file, code)
+        .with_context(|| format!("Failed to write {}", out_file.display()))?;
+    Ok(true)
+}
+
+/// Generates `src/formats/dcdata/data-src/stage_1_impls/std/format.generated.sl3` from
+/// a preloaded [`BuildGraphIndex`] plus pending `categories/formats/*.csv` declarations.
+///
+/// # Errors
+/// Returns an error if reading CSVs, generating code, or writing the file fails.
+pub fn generate_stagel_format_file_with_pending_csv_from_index(
+    base_dir: &Path,
+    index: &BuildGraphIndex,
+) -> Result<bool> {
+    let repo_root = crate::find_repository_root_from(base_dir)?;
+    let out_file = repo_root
+        .join("src")
+        .join("formats")
+        .join("dcdata")
+        .join("data-src")
+        .join("stage_1_impls")
+        .join("std")
+        .join("format.generated.sl3");
+
+    let mut records = collect_format_const_records(index)?;
+    let formats_dir = repo_root
+        .join("src")
+        .join("formats")
+        .join("dcdata")
+        .join("data-src")
+        .join("categories")
+        .join("formats");
+    collect_pending_csv_format_const_records(&formats_dir, &mut records)?;
+    let export_ids = index.stagel_namespace_export_ids(&["std", "format"])?;
+    let code = format_stagel_format_code_from_records(&records, &export_ids)?;
 
     if let Ok(existing) = fs::read_to_string(&out_file)
         && existing == code
@@ -1368,13 +1536,15 @@ pub fn generate_role_code(graph_dir: &Path) -> Result<String> {
     generate_role_code_from_index(&index)
 }
 
-/// Generates `src/formats/dcdata/syntax/role.generated.rs` if its contents have changed.
+/// Generates `src/formats/dcdata/syntax/role.generated.rs` from a preloaded [`BuildGraphIndex`] if its contents have changed.
 ///
 /// # Errors
-/// Returns an error if reading the system graph or writing the generated file fails.
-pub fn generate_role_file(base_dir: &Path) -> Result<bool> {
+/// Returns an error if generating code or writing the generated file fails.
+pub fn generate_role_file_from_index(
+    base_dir: &Path,
+    index: &BuildGraphIndex,
+) -> Result<bool> {
     let repo_root = crate::find_repository_root_from(base_dir)?;
-    let graph_dir = repo_root.join("assets").join("data").join("graph");
     let out_file = repo_root
         .join("src")
         .join("formats")
@@ -1382,23 +1552,33 @@ pub fn generate_role_file(base_dir: &Path) -> Result<bool> {
         .join("syntax")
         .join("role.generated.rs");
 
-    ensure!(
-        graph_dir.is_dir(),
-        "Could not locate system graph directory at {}",
-        graph_dir.display()
-    );
+    let code = generate_role_code_from_index(index)?;
 
-    let code = generate_role_code(&graph_dir)?;
-
-    if let Ok(existing) = fs::read_to_string(&out_file) {
-        if existing == code {
-            return Ok(false);
-        }
+    if let Ok(existing) = fs::read_to_string(&out_file)
+        && existing == code
+    {
+        return Ok(false);
     }
 
     fs::write(&out_file, code)
         .with_context(|| format!("Failed to write {}", out_file.display()))?;
     Ok(true)
+}
+
+/// Generates `src/formats/dcdata/syntax/role.generated.rs` if its contents have changed.
+///
+/// # Errors
+/// Returns an error if reading the system graph or writing the generated file fails.
+pub fn generate_role_file(base_dir: &Path) -> Result<bool> {
+    let repo_root = crate::find_repository_root_from(base_dir)?;
+    let graph_dir = repo_root.join("assets").join("data").join("graph");
+    ensure!(
+        graph_dir.is_dir(),
+        "Could not locate system graph directory at {}",
+        graph_dir.display()
+    );
+    let index = BuildGraphIndex::from_graph_dir(&graph_dir)?;
+    generate_role_file_from_index(&repo_root, &index)
 }
 
 /// Resolves all 16 [`CtbnbdlFramingDcs`] short IDs from the `.ctbnodes` system graph in `graph_dir`.

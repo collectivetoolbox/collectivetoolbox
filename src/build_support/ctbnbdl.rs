@@ -532,25 +532,109 @@ pub fn load_ledger_nodes_from_file(path: &Path) -> Result<Vec<LedgerNode>> {
     load_ledger_nodes_from_str(&content, file_label)
 }
 
+fn parallel_indexed_map<T, R, F>(items: &[T], worker_fn: F) -> Vec<R>
+where
+    T: Sync,
+    R: Send,
+    F: Fn(usize, &T) -> R + Sync,
+{
+    if items.len() <= 1 {
+        return items
+            .iter()
+            .enumerate()
+            .map(|(idx, item)| worker_fn(idx, item))
+            .collect();
+    }
+    #[cfg(target_pointer_width = "32")]
+    let worker_count = 1usize;
+    #[cfg(not(target_pointer_width = "32"))]
+    // Reason for fallback: defaults to single-threaded execution if OS parallelism query fails.
+    let worker_count = std::thread::available_parallelism()
+        .map(std::num::NonZeroUsize::get)
+        .unwrap_or(1)
+        .min(items.len());
+    if worker_count <= 1 {
+        return items
+            .iter()
+            .enumerate()
+            .map(|(idx, item)| worker_fn(idx, item))
+            .collect();
+    }
+
+    let next_idx = std::sync::atomic::AtomicUsize::new(0);
+    let thread_batches: Vec<Vec<(usize, R)>> = std::thread::scope(|scope| {
+        let mut handles = Vec::with_capacity(worker_count);
+        for _ in 0..worker_count {
+            let next_ref = &next_idx;
+            let fn_ref = &worker_fn;
+            handles.push(scope.spawn(move || {
+                let mut local = Vec::new();
+                loop {
+                    let idx = next_ref
+                        .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                    let Some(item) = items.get(idx) else {
+                        break;
+                    };
+                    local.push((idx, fn_ref(idx, item)));
+                }
+                local
+            }));
+        }
+        let mut out = Vec::with_capacity(handles.len());
+        for h in handles {
+            if let Ok(batch) = h.join() {
+                out.push(batch);
+            }
+        }
+        out
+    });
+
+    let mut keyed = Vec::with_capacity(items.len());
+    for batch in thread_batches {
+        keyed.extend(batch);
+    }
+    keyed.sort_by_key(|(idx, _)| *idx);
+    keyed.into_iter().map(|(_, r)| r).collect()
+}
+
 fn load_ledger_nodes_from_dir_raw(graph_dir: &Path) -> Result<Vec<LedgerNode>> {
     let files = list_chunk_files(graph_dir)?;
-    let mut nodes = Vec::new();
-    for (chunk_idx, path) in files.iter().enumerate() {
-        // Reason for fallback: chunk_idx * 100 easily fits in u128 on any 64-bit platform
-        let chunk_start_id = SYSTEM_REGION_START.saturating_add(
-            u128::try_from(chunk_idx.saturating_mul(MAX_NODES_PER_CHUNK))
-                .unwrap_or(0),
-        );
-        let expected_rel = format_chunk_rel_path(chunk_start_id);
-        // Reason for fallback: paths outside graph_dir or non-UTF-8 fail the equality check against expected_rel immediately below
-        let actual_rel = chunk_rel_path_from_graph_dir(graph_dir, path)
-            .unwrap_or_else(|| path.display().to_string());
-        ensure!(
-            actual_rel == expected_rel,
-            "Expected sequential chunk file '{expected_rel}', found '{actual_rel}'"
-        );
-        let file_nodes = load_ledger_nodes_from_file(path)?;
-        let chunk_count = file_nodes.len();
+    let num_files = files.len();
+    let chunk_results: Vec<Result<(String, Vec<LedgerNode>)>> =
+        parallel_indexed_map(&files, |chunk_idx, path| {
+            // Reason for fallback: chunk_idx * 100 easily fits in u128 on any 64-bit platform
+            let chunk_start_id = SYSTEM_REGION_START.saturating_add(
+                u128::try_from(chunk_idx.saturating_mul(MAX_NODES_PER_CHUNK))
+                    .unwrap_or(0),
+            );
+            let expected_rel = format_chunk_rel_path(chunk_start_id);
+            // Reason for fallback: paths outside graph_dir or non-UTF-8 fail the equality check against expected_rel immediately below
+            let actual_rel = chunk_rel_path_from_graph_dir(graph_dir, path)
+                .unwrap_or_else(|| path.display().to_string());
+            ensure!(
+                actual_rel == expected_rel,
+                "Expected sequential chunk file '{expected_rel}', found '{actual_rel}'"
+            );
+            let file_nodes = load_ledger_nodes_from_file(path)?;
+            let chunk_count = file_nodes.len();
+            ensure!(
+                chunk_count <= MAX_NODES_PER_CHUNK,
+                "{actual_rel}: chunk contains {chunk_count} nodes, exceeding maximum {MAX_NODES_PER_CHUNK}"
+            );
+            if chunk_idx.saturating_add(1) < num_files {
+                ensure!(
+                    chunk_count == MAX_NODES_PER_CHUNK,
+                    "{actual_rel}: non-final chunk has {chunk_count} nodes, expected {MAX_NODES_PER_CHUNK}. \
+                     CRITICAL: This indicates {actual_rel} was truncated or reverted (e.g. via 'git checkout') \
+                     after later chunk files were created. NEVER delete or revert .ctbnodes files!"
+                );
+            }
+            Ok((actual_rel, file_nodes))
+        });
+
+    let mut nodes = Vec::with_capacity(num_files.saturating_mul(MAX_NODES_PER_CHUNK));
+    for chunk_res in chunk_results {
+        let (actual_rel, file_nodes) = chunk_res?;
         for (line_idx, node) in file_nodes.into_iter().enumerate() {
             let line_no = line_idx.saturating_add(1);
             // Reason for fallback: nodes.len() fits in u128 on any platform
@@ -562,18 +646,6 @@ fn load_ledger_nodes_from_dir_raw(graph_dir: &Path) -> Result<Vec<LedgerNode>> {
                 node.id
             );
             nodes.push(node);
-        }
-        ensure!(
-            chunk_count <= MAX_NODES_PER_CHUNK,
-            "{actual_rel}: chunk contains {chunk_count} nodes, exceeding maximum {MAX_NODES_PER_CHUNK}"
-        );
-        if chunk_idx.saturating_add(1) < files.len() {
-            ensure!(
-                chunk_count == MAX_NODES_PER_CHUNK,
-                "{actual_rel}: non-final chunk has {chunk_count} nodes, expected {MAX_NODES_PER_CHUNK}. \
-                 CRITICAL: This indicates {actual_rel} was truncated or reverted (e.g. via 'git checkout') \
-                 after later chunk files were created. NEVER delete or revert .ctbnodes files!"
-            );
         }
     }
     Ok(nodes)
@@ -677,54 +749,140 @@ pub fn verify_repo_graph_append_only(
         }
     }
 
-    if repo_root.join(".git").exists() {
-        if let Ok(ls_out) = std::process::Command::new("/usr/bin/git")
+    if repo_root.join(".git").exists()
+        && let Ok(ls_out) = std::process::Command::new("/usr/bin/git")
             .arg("-C")
             .arg(repo_root)
-            .args([
-                "ls-tree",
-                "-r",
-                "--name-only",
-                "HEAD",
-                "assets/data/graph/",
-            ])
+            .args(["ls-tree", "-r", "HEAD", "assets/data/graph/"])
             .output()
-            && ls_out.status.success()
-        {
-            let stdout = String::from_utf8_lossy(&ls_out.stdout);
-            let mut keyed_paths: Vec<(u128, String)> = Vec::new();
-            for line in stdout.lines() {
-                let rel = line.trim();
-                let Some(fname) =
-                    Path::new(rel).file_name().and_then(|s| s.to_str())
-                else {
-                    continue;
-                };
-                if let Some(start_id) = parse_chunk_filename_start_id(fname) {
-                    keyed_paths.push((start_id, rel.to_string()));
-                }
+        && ls_out.status.success()
+    {
+        use std::io::{BufRead, BufReader, Read, Write};
+        use std::process::Stdio;
+
+        let stdout = String::from_utf8_lossy(&ls_out.stdout);
+        let mut keyed_oids: Vec<(u128, String, String)> = Vec::new();
+        for line in stdout.lines() {
+            let Some((meta, rel_raw)) = line.split_once('\t') else {
+                continue;
+            };
+            let rel = rel_raw.trim();
+            let Some(oid) = meta.split_whitespace().nth(2) else {
+                continue;
+            };
+            let Some(fname) =
+                Path::new(rel).file_name().and_then(|s| s.to_str())
+            else {
+                continue;
+            };
+            if let Some(start_id) = parse_chunk_filename_start_id(fname) {
+                keyed_oids.push((
+                    start_id,
+                    rel.to_string(),
+                    oid.to_string(),
+                ));
             }
-            keyed_paths
-                .sort_by(|a, b| a.0.cmp(&b.0).then_with(|| a.1.cmp(&b.1)));
-            let mut head_nodes = Vec::new();
-            for (_, rel) in keyed_paths {
-                let show_out = std::process::Command::new("/usr/bin/git")
-                    .arg("-C")
-                    .arg(repo_root)
-                    .arg("show")
-                    .arg(format!("HEAD:{rel}"))
-                    .output()
-                    .with_context(|| {
-                        format!("Failed to read HEAD:{rel} from git")
-                    })?;
-                if show_out.status.success() {
-                    let text = String::from_utf8(show_out.stdout)
-                        .with_context(|| {
-                            format!("Invalid UTF-8 in HEAD:{rel}")
+        }
+        keyed_oids
+            .sort_by(|a, b| a.0.cmp(&b.0).then_with(|| a.1.cmp(&b.1)));
+
+        if !keyed_oids.is_empty() {
+            let mut child = std::process::Command::new("/usr/bin/git")
+                .arg("-C")
+                .arg(repo_root)
+                .args(["cat-file", "--batch"])
+                .stdin(Stdio::piped())
+                .stdout(Stdio::piped())
+                .spawn()
+                .context("Failed to spawn git cat-file --batch")?;
+            let mut child_stdin = child
+                .stdin
+                .take()
+                .context("Missing stdin pipe for git cat-file --batch")?;
+            let child_stdout = child
+                .stdout
+                .take()
+                .context("Missing stdout pipe for git cat-file --batch")?;
+
+            let mut request_buf =
+                String::with_capacity(keyed_oids.len().saturating_mul(42));
+            for (_, _, oid) in &keyed_oids {
+                request_buf.push_str(oid);
+                request_buf.push('\n');
+            }
+
+            let raw_blobs: Vec<(String, Vec<u8>)> =
+                std::thread::scope(|scope| -> Result<Vec<(String, Vec<u8>)>> {
+                    let writer = scope.spawn(move || -> Result<()> {
+                        child_stdin
+                            .write_all(request_buf.as_bytes())
+                            .context("Failed writing OIDs to git cat-file --batch")?;
+                        drop(child_stdin);
+                        Ok(())
+                    });
+                    let mut reader = BufReader::new(child_stdout);
+                    let mut blobs = Vec::with_capacity(keyed_oids.len());
+                    let mut header = String::new();
+                    for (_, rel, _) in &keyed_oids {
+                        header.clear();
+                        let read_hdr = reader.read_line(&mut header).with_context(
+                            || format!("Failed reading git cat-file header for HEAD:{rel}"),
+                        )?;
+                        ensure!(
+                            read_hdr > 0,
+                            "Unexpected EOF from git cat-file --batch for HEAD:{rel}"
+                        );
+                        let mut parts = header.split_whitespace();
+                        let _oid_echo = parts.next();
+                        let obj_kind = parts
+                            .next()
+                            .with_context(|| format!("Malformed cat-file header for HEAD:{rel}"))?;
+                        if obj_kind == "missing" {
+                            continue;
+                        }
+                        let size_str = parts
+                            .next()
+                            .with_context(|| format!("Missing blob size for HEAD:{rel}"))?;
+                        let blob_len: usize = size_str.parse().with_context(|| {
+                            format!("Invalid blob size '{size_str}' for HEAD:{rel}")
                         })?;
-                    let chunk_nodes = load_ledger_nodes_from_str(&text, &rel)?;
-                    head_nodes.extend(chunk_nodes);
-                }
+                        let mut buf = vec![0_u8; blob_len];
+                        reader.read_exact(&mut buf).with_context(|| {
+                            format!("Failed reading blob body for HEAD:{rel}")
+                        })?;
+                        let mut lf = [0_u8; 1];
+                        reader.read_exact(&mut lf).with_context(|| {
+                            format!("Failed reading trailing newline for HEAD:{rel}")
+                        })?;
+                        blobs.push((rel.clone(), buf));
+                    }
+                    match writer.join() {
+                        Ok(res) => res?,
+                        Err(_) => bail!("git cat-file stdin writer thread panicked"),
+                    }
+                    Ok(blobs)
+                })?;
+
+            let status = child
+                .wait()
+                .context("Failed waiting for git cat-file --batch")?;
+            ensure!(
+                status.success(),
+                "git cat-file --batch exited with status {status}"
+            );
+
+            let parsed_chunks: Vec<Result<Vec<LedgerNode>>> =
+                parallel_indexed_map(&raw_blobs, |_, (rel, bytes)| {
+                    let text = std::str::from_utf8(bytes)
+                        .with_context(|| format!("Invalid UTF-8 in HEAD:{rel}"))?;
+                    load_ledger_nodes_from_str(text, rel)
+                });
+
+            let mut head_nodes = Vec::with_capacity(
+                parsed_chunks.len().saturating_mul(MAX_NODES_PER_CHUNK),
+            );
+            for chunk_res in parsed_chunks {
+                head_nodes.extend(chunk_res?);
             }
             if !head_nodes.is_empty() {
                 verify_nodes_append_only_against_baseline(
