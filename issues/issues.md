@@ -411,3 +411,5 @@ src/formats/dcdata/seed_graph.rs:2615-2648:
 
 
 query_active_relationship_triples ALSO synthesizes DC_IS_INSTANCE_OF Unicode GeneralCategory triples ((cat_id, DC_IS_INSTANCE_OF, Unicode(cp), Long(cat_id))) from host Rust ctb_formats_unicode::general_category_code(cp) when subj is Unicode(cp) and no explicit GeneralCategory triple exists! Wait — THAT's ALSO unpinned host Rust inside Dc 1939! (If ctb_formats_unicode upgrades Unicode 16 -> 17, general_category_code(cp) for unassigned -> assigned codepoints changes!)
+
+- Look for uses of word "ledger" and consider finding a clearer term (in effect it seems to basically just be used synonymously with "graph")
