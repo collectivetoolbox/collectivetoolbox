@@ -440,6 +440,7 @@ pub fn generate_stage1_compiler_rust_source(repo_root: &Path) -> Result<String> 
         out,
         "#[must_use]\n\
          pub fn lower_stager3_dctf_to_stagel3(dctf_bytes: &[u8]) -> Arc<[u8]> {{\n\
+         \x20   ctb_formats_dcdata::stagel3::check_stager_host_bridge_allowed();\n\
          \x20   let arg: Arc<[u8]> = Arc::from(dctf_bytes);\n\
          \x20   transpiled::{lowerer_mod}::sl_fn_stager3ToStagel3(arg)\n\
          }}"
@@ -608,6 +609,7 @@ fn emit_host_bridge_wrappers(
         out,
         "#[must_use]\n\
          pub fn lower_stager3_dctf_to_stagel3(dctf_bytes: &[u8]) -> Arc<[u8]> {{\n\
+         \x20   super::check_stager_host_bridge_allowed();\n\
          \x20   let arg: Arc<[u8]> = Arc::from(dctf_bytes);\n\
          \x20   transpiled::{lowerer_mod}::sl_fn_stager3ToStagel3(arg)\n\
          }}\n"
@@ -622,6 +624,7 @@ fn emit_host_bridge_wrappers(
          pub fn parse_sr3_with_decl_lines(\n\
          \x20   source_bytes: &[u8],\n\
          ) -> (bool, Arc<[u8]>, Arc<[u64]>, Arc<[u8]>) {{\n\
+         \x20   super::check_stager_host_bridge_allowed();\n\
          \x20   let arg: Arc<[u8]> = Arc::from(source_bytes);\n\
          \x20   transpiled::{hb_mod}::sl_fn_bridgeParseSr3WithDeclLines(arg)\n\
          }}\n"
@@ -634,6 +637,7 @@ fn emit_host_bridge_wrappers(
         out,
         "#[must_use]\n\
          pub fn normalize_sl3(input: &[u8]) -> (bool, Arc<[u8]>) {{\n\
+         \x20   super::check_stager_host_bridge_allowed();\n\
          \x20   let arg: Arc<[u8]> = Arc::from(input);\n\
          \x20   transpiled::{hb_mod}::sl_fn_bridgeNormalizeSl3(arg)\n\
          }}\n"
@@ -646,6 +650,7 @@ fn emit_host_bridge_wrappers(
         out,
         "#[must_use]\n\
          pub fn normalize_sr3(input: &[u8]) -> (bool, Arc<[u8]>) {{\n\
+         \x20   super::check_stager_host_bridge_allowed();\n\
          \x20   let arg: Arc<[u8]> = Arc::from(input);\n\
          \x20   transpiled::{hb_mod}::sl_fn_bridgeNormalizeSr3(arg)\n\
          }}\n"
@@ -658,6 +663,7 @@ fn emit_host_bridge_wrappers(
         out,
         "#[must_use]\n\
          pub fn decode_sri3_body(body: &[u8]) -> (bool, Arc<[u8]>) {{\n\
+         \x20   super::check_stager_host_bridge_allowed();\n\
          \x20   let arg: Arc<[u8]> = Arc::from(body);\n\
          \x20   transpiled::{hb_mod}::sl_fn_bridgeDecodeSri3Body(arg)\n\
          }}\n"
@@ -674,6 +680,7 @@ fn emit_host_bridge_wrappers(
          \x20   rel_path_utf8: &[u8],\n\
          \x20   source_utf8: &[u8],\n\
          ) -> (Arc<[u64]>, Arc<[Arc<[RawLintItem]>]>) {{\n\
+         \x20   super::check_stager_host_bridge_allowed();\n\
          \x20   let rp: Arc<[u8]> = Arc::from(rel_path_utf8);\n\
          \x20   let src: Arc<[u8]> = Arc::from(source_utf8);\n\
          \x20   transpiled::{hb_mod}::sl_fn_bridgeLintSource(lang_kind, rp, src)\n\
@@ -691,6 +698,7 @@ fn emit_host_bridge_wrappers(
          \x20   is_sr: bool,\n\
          \x20   strict: bool,\n\
          ) -> (bool, Arc<[u8]>) {{\n\
+         \x20   super::check_stager_host_bridge_allowed();\n\
          \x20   let arg: Arc<[u8]> = Arc::from(dctf_bytes);\n\
          \x20   transpiled::{hb_mod}::sl_fn_bridgeFormatModuleDcTokens(arg, is_sr, strict)\n\
          }}\n"
@@ -706,6 +714,7 @@ fn emit_host_bridge_wrappers(
          \x20   dctf_bytes: &[u8],\n\
          \x20   is_sr: bool,\n\
          ) -> (bool, Arc<[u8]>) {{\n\
+         \x20   super::check_stager_host_bridge_allowed();\n\
          \x20   let arg: Arc<[u8]> = Arc::from(dctf_bytes);\n\
          \x20   transpiled::{hb_mod}::sl_fn_bridgeFormatTopDeclDcTokens(arg, is_sr)\n\
          }}\n"
@@ -725,6 +734,7 @@ fn emit_host_bridge_wrappers(
          \x20   opt_dc_dctf: &[u8],\n\
          \x20   force_stager: bool,\n\
          ) -> (bool, Arc<[u8]>) {{\n\
+         \x20   super::check_stager_host_bridge_allowed();\n\
          \x20   let dt: Arc<[u8]> = Arc::from(dctf_bytes);\n\
          \x20   let nm: Arc<[u8]> = Arc::from(name_utf8);\n\
          \x20   let od: Arc<[u8]> = Arc::from(opt_dc_dctf);\n\
@@ -748,6 +758,7 @@ fn emit_host_bridge_wrappers(
          pub fn roundtrip_modules_dc_tokens(\n\
          \x20   dctf_bytes: &[u8],\n\
          ) -> (bool, Arc<[Arc<[u8]>]>) {{\n\
+         \x20   super::check_stager_host_bridge_allowed();\n\
          \x20   let arg: Arc<[u8]> = Arc::from(dctf_bytes);\n\
          \x20   transpiled::{hb_mod}::sl_fn_bridgeRoundtripModulesDcTokens(arg)\n\
          }}\n"
@@ -760,6 +771,7 @@ fn emit_host_bridge_wrappers(
         out,
         "#[must_use]\n\
          pub fn roundtrip_test_suite_dc_tokens(dctf_bytes: &[u8]) -> (bool, Arc<[u8]>) {{\n\
+         \x20   super::check_stager_host_bridge_allowed();\n\
          \x20   let arg: Arc<[u8]> = Arc::from(dctf_bytes);\n\
          \x20   transpiled::{hb_mod}::sl_fn_bridgeRoundtripTestSuiteDcTokens(arg)\n\
          }}\n"
@@ -776,6 +788,7 @@ fn emit_host_bridge_wrappers(
          \x20   is_sr: bool,\n\
          \x20   strict: bool,\n\
          ) -> (bool, Arc<[u8]>) {{\n\
+         \x20   super::check_stager_host_bridge_allowed();\n\
          \x20   let arg: Arc<[u8]> = Arc::from(source_utf8);\n\
          \x20   transpiled::{hb_mod}::sl_fn_bridgeFormatSource(arg, is_sr, strict)\n\
          }}\n"
@@ -791,6 +804,7 @@ fn emit_host_bridge_wrappers(
          \x20   source_utf8: &[u8],\n\
          \x20   is_sr: bool,\n\
          ) -> (bool, Arc<[u8]>) {{\n\
+         \x20   super::check_stager_host_bridge_allowed();\n\
          \x20   let arg: Arc<[u8]> = Arc::from(source_utf8);\n\
          \x20   transpiled::{hb_mod}::sl_fn_bridgeParseSourceToModuleDcTokens(arg, is_sr)\n\
          }}\n"
@@ -803,6 +817,7 @@ fn emit_host_bridge_wrappers(
         out,
         "#[must_use]\n\
          pub fn top_decl_uses_stager(dctf_bytes: &[u8]) -> bool {{\n\
+         \x20   super::check_stager_host_bridge_allowed();\n\
          \x20   let arg: Arc<[u8]> = Arc::from(dctf_bytes);\n\
          \x20   transpiled::{hb_mod}::sl_fn_bridgeTopDeclUsesStager(arg)\n\
          }}\n"
@@ -815,6 +830,7 @@ fn emit_host_bridge_wrappers(
         out,
         "#[must_use]\n\
          pub fn anon_routine_uses_stager(dctf_bytes: &[u8]) -> bool {{\n\
+         \x20   super::check_stager_host_bridge_allowed();\n\
          \x20   let arg: Arc<[u8]> = Arc::from(dctf_bytes);\n\
          \x20   transpiled::{hb_mod}::sl_fn_bridgeAnonRoutineUsesStager(arg)\n\
          }}\n"
@@ -830,6 +846,7 @@ fn emit_host_bridge_wrappers(
          \x20   raw_inputs: &[(bool, Arc<[u8]>, Arc<[u8]>)],\n\
          \x20   default_is_stager: bool,\n\
          ) -> (bool, Arc<[u8]>) {{\n\
+         \x20   super::check_stager_host_bridge_allowed();\n\
          \x20   let arg: Arc<[(bool, Arc<[u8]>, Arc<[u8]>)]> = Arc::from(raw_inputs);\n\
          \x20   transpiled::{hb_mod}::sl_fn_bridgeValidateWorkspace(arg, default_is_stager)\n\
          }}\n"
@@ -844,6 +861,7 @@ fn emit_host_bridge_wrappers(
          pub fn validate_ordered_modules(\n\
          \x20   raw_ordered: &[(bool, Arc<[u8]>, Arc<[u8]>)],\n\
          ) -> (bool, Arc<[u8]>) {{\n\
+         \x20   super::check_stager_host_bridge_allowed();\n\
          \x20   let arg: Arc<[(bool, Arc<[u8]>, Arc<[u8]>)]> = Arc::from(raw_ordered);\n\
          \x20   transpiled::{hb_mod}::sl_fn_bridgeValidateOrderedModules(arg)\n\
          }}\n"
@@ -859,6 +877,7 @@ fn emit_host_bridge_wrappers(
          \x20   original_utf8: &[u8],\n\
          \x20   insertions: &[(u64, Arc<[u8]>)],\n\
          ) -> (bool, Arc<[u8]>) {{\n\
+         \x20   super::check_stager_host_bridge_allowed();\n\
          \x20   let orig: Arc<[u8]> = Arc::from(original_utf8);\n\
          \x20   let ins: Arc<[(u64, Arc<[u8]>)]> = Arc::from(insertions);\n\
          \x20   transpiled::{hb_mod}::sl_fn_bridgeInsertDcDirectives(orig, ins)\n\
@@ -875,6 +894,7 @@ fn emit_host_bridge_wrappers(
          \x20   files: &[(Arc<[u8]>, Arc<[u8]>)],\n\
          \x20   only_structs: bool,\n\
          ) -> (bool, Arc<[RawUnassignedSite]>, Arc<[u8]>) {{\n\
+         \x20   super::check_stager_host_bridge_allowed();\n\
          \x20   let arg: Arc<[(Arc<[u8]>, Arc<[u8]>)]> = Arc::from(files);\n\
          \x20   transpiled::{hb_mod}::sl_fn_bridgeScanUnassigned(arg, only_structs)\n\
          }}\n"
@@ -889,6 +909,7 @@ fn emit_host_bridge_wrappers(
          pub fn compile_artifacts(\n\
          \x20   files: &[(Arc<[u8]>, Arc<[u8]>)],\n\
          ) -> (bool, Arc<[Arc<[Arc<[u8]>]>]>, Arc<[u8]>) {{\n\
+         \x20   super::check_stager_host_bridge_allowed();\n\
          \x20   let arg: Arc<[(Arc<[u8]>, Arc<[u8]>)]> = Arc::from(files);\n\
          \x20   transpiled::{hb_mod}::sl_fn_bridgeCompileArtifacts(arg)\n\
          }}\n"
@@ -903,6 +924,7 @@ fn emit_host_bridge_wrappers(
          \x20   handler: std::rc::Rc<dyn Fn(&[u8]) -> Vec<u8>>,\n\
          \x20   run: impl FnOnce() -> R,\n\
          ) -> R {{\n\
+         \x20   super::check_stager_host_bridge_allowed();\n\
          \x20   transpiled::sl3_rt::with_capability_handler(handler, run)\n\
          }}\n"
     )?;
@@ -914,6 +936,7 @@ fn emit_host_bridge_wrappers(
         out,
         "#[must_use]\n\
          pub fn caller_stream_uses_stager(entry_dctf: &[u8]) -> (bool, bool) {{\n\
+         \x20   super::check_stager_host_bridge_allowed();\n\
          \x20   let arg: Arc<[u8]> = Arc::from(entry_dctf);\n\
          \x20   transpiled::{bundler_mod}::sl_fn_bridgeCallerStreamUsesStager(arg)\n\
          }}\n"
@@ -929,6 +952,7 @@ fn emit_host_bridge_wrappers(
          \x20   entry_dctf: &[u8],\n\
          \x20   allow_stager: bool,\n\
          ) -> (bool, Arc<[u8]>, Arc<[u8]>) {{\n\
+         \x20   super::check_stager_host_bridge_allowed();\n\
          \x20   let arg: Arc<[u8]> = Arc::from(entry_dctf);\n\
          \x20   transpiled::{bundler_mod}::sl_fn_bridgeBundleDcModuleDeps(arg, allow_stager)\n\
          }}\n"
@@ -943,6 +967,7 @@ fn emit_host_bridge_wrappers(
          pub fn bundle_for_wasm_converter(\n\
          \x20   entry_dctf: &[u8],\n\
          ) -> (bool, Arc<[u8]>, Arc<[u8]>) {{\n\
+         \x20   super::check_stager_host_bridge_allowed();\n\
          \x20   let arg: Arc<[u8]> = Arc::from(entry_dctf);\n\
          \x20   transpiled::{bundler_mod}::sl_fn_bridgeBundleForWasmConverter(arg)\n\
          }}\n"
@@ -957,6 +982,7 @@ fn emit_host_bridge_wrappers(
          pub fn graph_tokens_use_stager(\n\
          \x20   dctf_bytes: &[u8],\n\
          ) -> (bool, bool, Arc<[u8]>) {{\n\
+         \x20   super::check_stager_host_bridge_allowed();\n\
          \x20   let arg: Arc<[u8]> = Arc::from(dctf_bytes);\n\
          \x20   transpiled::{bundler_mod}::sl_fn_bridgeGraphTokensUseStager(arg)\n\
          }}\n"
@@ -971,6 +997,7 @@ fn emit_host_bridge_wrappers(
          pub fn inspect_graph_routine(\n\
          \x20   routine_dctf: &[u8],\n\
          ) -> (bool, u8, Arc<[u8]>) {{\n\
+         \x20   super::check_stager_host_bridge_allowed();\n\
          \x20   let arg: Arc<[u8]> = Arc::from(routine_dctf);\n\
          \x20   transpiled::{bundler_mod}::sl_fn_bridgeInspectGraphRoutine(arg)\n\
          }}\n"
@@ -986,6 +1013,7 @@ fn emit_host_bridge_wrappers(
          \x20   routine_dctf: &[u8],\n\
          \x20   mode: u8,\n\
          ) -> (bool, Arc<[u8]>, Arc<[u8]>) {{\n\
+         \x20   super::check_stager_host_bridge_allowed();\n\
          \x20   let arg: Arc<[u8]> = Arc::from(routine_dctf);\n\
          \x20   transpiled::{bundler_mod}::sl_fn_bridgeBuildRoutineEntryModule(arg, mode)\n\
          }}\n"
@@ -1000,6 +1028,7 @@ fn emit_host_bridge_wrappers(
          pub fn eval_minimal_system_graph_query_dctf(\n\
          \x20   req_dctf: &[u8],\n\
          ) -> Arc<[u8]> {{\n\
+         \x20   super::check_stager_host_bridge_allowed();\n\
          \x20   let arg: Arc<[u8]> = Arc::from(req_dctf);\n\
          \x20   transpiled::{mq_mod}::sl_fn_bridgeEvalMinimalSystemGraphQueryDctf(arg)\n\
          }}"

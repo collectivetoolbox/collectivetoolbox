@@ -23,6 +23,7 @@
 : entry-module builders, and primitive-ABI host bridge wrappers over
 : `std/formats/dcstring/bundler`.
 ns std/formats/dcstring/bundler_entry.
+use std/dcs: dcsToList }.
 use std/dctf:
     tokAtomDc tokIdent readIdentBytes dcShortId dcFormatId
     encodeDcStream decodeDcStream
@@ -32,10 +33,12 @@ use std/dc:
     dcBeginRoutineCall dcBeginRoutineDecl dcBeginStagelList
     dcBeginStagerModule dcBeginUseImport dcBooleanFalse dcBooleanTrue
     dcEndMatch dcEndRoutineCall dcEndRoutineDecl dcEndStagelList
-    dcEndStagerModule dcEndUseImport dcHasA dcInContextOf
+    dcEndStagerModule dcEndUseImport
+    dcGlobalGraphSystemBlockMostRecentNodeId dcHasA dcInContextOf
     dcMatchCaseArm dcNamespaceDecl dcOptionalAbsent dcParamSlurpy
-    dcProgrammaticIdentifier dcRoutineParam dcStagelListType
-    dcTypeError dcTypeString dcTypedValueRef dcUseImportItem
+    dcProgrammaticIdentifier dcResolveToPin dcRoutineParam
+    dcStagelListType dcTypeError dcTypeString dcTypedValueRef
+    dcUseImportItem
 }.
 use std/format: fmtU8 }.
 use std/utilities/seq:
@@ -48,8 +51,8 @@ use std/formats/dcstring/framing:
 }.
 use std/formats/dcdata/graph_client:
     capClient capCallRes capRawBytesRes capOptNodeRes capBoolRes
-    capU128ListRes capTripleListRes tripleRec emptyClient queryNodeRaw
-    queryTriples dcIsEquiv resolveStageLOrRDecomp
+    capU128ListRes capTripleListRes tripleRec emptyClient pinClientTo
+    queryNodeRaw queryTriples dcIsEquiv resolveStageLOrRDecomp
     resolveHasAValueAscii
 }.
 use std/formats/dcstring/bundler:
@@ -787,3 +790,194 @@ pub v/tup: b l/u8 l/u8 }/bridgeBuildRoutineEntryModule
         encodeDcStream buildStageRDcsEntryModule /rDc
         b""
     }.
+
+: Strips an optional leading `Dc 1938 Dc 641 <pin>` prefix and pins
+: `cliIn` -> `(cli, ok, bodyOrErrTokens)`.
+v/tup: capClient b l/dc }/extractOptionalPinForEntry capClient/cliIn
+        l/dc/tokens
+    const u64/n len /tokens.
+    const u64/p0 skipAllComments /tokens u64:0.
+    if ge /p0 /n } return tupNew: /cliIn true l/dc: } }.
+    if ne dcAtOr /tokens /p0 dc:0 } /dcResolveToPin
+        const l/dc/rest
+            match slice /tokens /p0 /n
+                case some l/dc/s: /s.
+                case none: l/dc: }.
+        return tupNew: /cliIn true /rest }.
+    const u64/p1 skipAllComments /tokens wrapAdd /p0 u64:1.
+    if
+        or
+            ge /p1 /n
+            ne
+                dcAtOr /tokens /p1 dc:0
+                /dcGlobalGraphSystemBlockMostRecentNodeId
+        return
+            tupNew:
+                /cliIn false
+                errRecord b"Expected Dc 641 after Dc 1938 in bundler"
+            }.
+    const u64/p2 skipAllComments /tokens wrapAdd /p1 u64:1.
+    match readTokAtom /tokens /p2
+        case none:
+            tupNew:
+                /cliIn false
+                errRecord b"Missing pin ID after Dc 1938 Dc 641"
+            }.
+        case some u128Step/st:
+            const tup: capClient b l/dc }/pr
+                pinClientTo /cliIn field /st val:.
+            if not field /pr u32:1 } } return /pr.
+            const u64/p3 skipAllComments /tokens field /st nextPos:.
+            const l/dc/rest
+                match slice /tokens /p3 /n
+                    case some l/dc/s: /s.
+                    case none: l/dc: }.
+            tupNew: field /pr u32:0 } true /rest }.
+
+: Bundles a caller StageL/StageR module stream `body` over `cliIn`.
+v/l/dc/bundleCallerModuleTokens capClient/cliIn l/dc/body
+    let capClient/cli /cliIn.
+    const scanModRes/cm parseCallerModuleStream /body.
+    if not field /cm ok:
+        return errRecord b"Malformed StageL//StageR module stream".
+    let b/allowStager false.
+    foreach bundledMod/m: field /cm mods:
+        if field /m isStager: } set /allowStager true.
+    if not /allowStager
+        const tup: capClient b b l/dc }/sr
+            graphTokensUseStager /cli /body.
+        set /cli field /sr u32:0.
+        if not field /sr u32:1 } } return field /sr u32:3.
+        set /allowStager field /sr u32:2.
+    const capCallRes/bun bundleDcModuleDeps /cli /body /allowStager.
+    field /bun payload:.
+
+: Synthesizes an entry module for `rDc` (`abiMode`: `0=auto`,
+: `1=bytes`, `2=dcs`) and bundles its transitive dependencies.
+v/l/dc/bundleRoutineEntryTokens capClient/cliIn dc/rDc u8/abiMode
+    const tup: capClient b u8 l/dc }/ir
+        inspectStandaloneGraphRoutine /cliIn /rDc.
+    let capClient/cli field /ir u32:0.
+    if not field /ir u32:1 } } return field /ir u32:3.
+    const u8/kind field /ir u32:2.
+    if eq /kind u8:0
+        return
+            errRecord
+                concat
+                    b"Graph routine is missing or not a public 1-par"
+                    b"ameter routine".
+    if eq /abiMode u8:1
+        if and ne /kind u8:1 } ne /kind u8:2
+            return
+                errRecord
+                    concat
+                        b"Graph routine does not declare (l//u8 -> l"
+                        b"//u8) signature".
+    elif eq /abiMode u8:2
+        if and ne /kind u8:3 } ne /kind u8:4
+            return
+                errRecord
+                    concat
+                        b"Graph routine does not declare (dcs -> dcs"
+                        b") signature".
+    if eq /kind u8:1
+        const capCallRes/b1
+            bundleDcModuleDeps /cli
+                buildStageLConverterEntryModule /rDc
+                false.
+        return field /b1 payload:.
+    if eq /kind u8:2
+        const capCallRes/b2
+            bundleDcModuleDeps /cli
+                buildStageRBytesEntryModule /rDc
+                true.
+        return field /b2 payload:.
+    const capBoolRes/expOk verifyStdDcsExports /cli.
+    set /cli field /expOk cli:.
+    if not field /expOk ok: } } return field /expOk errTokens:.
+    if not field /expOk val:
+        return
+            errRecord
+                concat
+                    b"Namespace std//dcs does not export decodeDcsDc"
+                    b"tf and encodeDcsDctf".
+    const capCallRes/b3
+        bundleDcModuleDeps /cli
+            buildStageRDcsEntryModule /rDc
+            true.
+    field /b3 payload:.
+
+: WASM-callable `(dcs -> dcs)` StageL 3 module bundler and Stage 0
+: `.WASM` operator KV-map prepender (`[1938 641 <pin>]? <sl3Mods>`).
+pub v/dcs/bundleModuleForWasmConverterDcs dcs/entryDoc
+    const tup: capClient b l/dc }/pr
+        extractOptionalPinForEntry emptyClient } dcsToList /entryDoc.
+    if not field /pr u32:1 } } return conv dcs: field /pr u32:2.
+    const l/dc/body field /pr u32:2.
+    if eq len /body } u64:0
+        return conv dcs: errRecord b"Empty StageL 3 bundler input".
+    const capCallRes/bun
+        bundleDcModuleDeps field /pr u32:0 } /body false.
+    if not field /bun ok: } } return conv dcs: field /bun payload:.
+    const capCallRes/kv
+        prependStage0KvMap field /bun cli: } field /bun payload:.
+    conv dcs: field /kv payload:.
+
+: WASM-callable `(dcs -> dcs)` transitive StageL/StageR module
+: dependency bundler (`[1938 641 <pin>]? [517|518]? <mods>`).
+pub v/dcs/bundleModuleDepsDcs dcs/entryDoc
+    test
+        in conv dcs: l/dc: dc:2221 dc:316 dc:2222 }
+        out conv dcs: l/dc: dc:2221 dc:316 dc:2222 }
+    const tup: capClient b l/dc }/pr
+        extractOptionalPinForEntry emptyClient } dcsToList /entryDoc.
+    if not field /pr u32:1 } } return conv dcs: field /pr u32:2.
+    const capClient/cli field /pr u32:0.
+    const l/dc/body field /pr u32:2.
+    if eq len /body } u64:0
+        return conv dcs: errRecord b"Empty module bundler input".
+    const dc/first dcAtOr /body u64:0 dc:0.
+    if or eq /first /dcBooleanTrue } eq /first /dcBooleanFalse
+        const b/allow eq /first /dcBooleanTrue.
+        const u64/p1 skipAllComments /body u64:1.
+        const l/dc/modBody
+            match slice /body /p1 len /body
+                case some l/dc/s: /s.
+                case none: l/dc: }.
+        const capCallRes/bun bundleDcModuleDeps /cli /modBody /allow.
+        return conv dcs: field /bun payload:.
+    conv dcs: bundleCallerModuleTokens /cli /body.
+
+: WASM-callable `(dcs -> dcs)` standalone graph routine entry builder
+: and bundler (`[1938 641 <pin>]? [2576|264]? <routineDc>`).
+pub v/dcs/bundleRoutineEntryForWasmDcs dcs/specDoc
+    const tup: capClient b l/dc }/pr
+        extractOptionalPinForEntry emptyClient } dcsToList /specDoc.
+    if not field /pr u32:1 } } return conv dcs: field /pr u32:2.
+    const capClient/cli field /pr u32:0.
+    const l/dc/body field /pr u32:2.
+    if eq len /body } u64:0
+        return conv dcs: errRecord b"Empty routine bundler input".
+    const dc/first dcAtOr /body u64:0 dc:0.
+    if or eq /first /dcBeginModule } eq /first /dcBeginStagerModule
+        return conv dcs: bundleCallerModuleTokens /cli /body.
+    let u8/abiMode u8:0.
+    let u64/pos u64:0.
+    if eq /first /dcStagelListType
+        set /abiMode u8:1.
+        set /pos skipAllComments /body u64:1.
+    elif eq /first /dcTypeString
+        set /abiMode u8:2.
+        set /pos skipAllComments /body u64:1.
+    match readTokAtom /body /pos
+        case none:
+            conv dcs: errRecord b"Invalid routine Dc in bundler spec".
+        case some u128Step/st:
+            const u64/endP skipAllComments /body field /st nextPos:.
+            if ne /endP len /body
+                return
+                    conv dcs:
+                        errRecord
+                            b"Trailing tokens in routine spec".
+            const dc/rDc dcFromU128 field /st val:.
+            conv dcs: bundleRoutineEntryTokens /cli /rDc /abiMode.

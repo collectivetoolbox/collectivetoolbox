@@ -23073,6 +23073,7 @@ pub fn try_compile_sr3_source_to_dctf(
 /// Lowers a StageR 3 / StageL 3 Token-Dc DcTF stream to pure StageL 3 Token-Dc DcTF bytes.
 #[must_use]
 pub fn lower_stager3_dctf_to_stagel3(dctf_bytes: &[u8]) -> Arc<[u8]> {
+    ctb_formats_dcdata::stagel3::check_stager_host_bridge_allowed();
     let arg: Arc<[u8]> = Arc::from(dctf_bytes);
     transpiled::sl_mod_29_std_stager3_to_stagel3::sl_fn_stager3ToStagel3(arg)
 }

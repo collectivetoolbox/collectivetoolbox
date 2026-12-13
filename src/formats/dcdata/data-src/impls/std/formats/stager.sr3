@@ -26,10 +26,15 @@
 : workspace validation, `: @dc` graph canonicalization/decomposition,
 : and transitive Token-Dc dependency bundling.
 ns std/formats/stager.
-use std/dcs: cat }.
-use std/formats/dcstring/bundler: bundleDcModuleDeps }.
+use std/dcs: cat dcIsUnicode dcsToList encodeDcsDctf }.
+use std/formats/dcstring/framing: errRecord }.
+use std/formats/dcstring/bundler:
+    scanDcRefsInRange bundleDcModuleDeps
+}.
 use std/formats/stager/ast: srModule }.
-use std/formats/stager/decode: decodeModuleFromDcTokens }.
+use std/formats/stager/decode:
+    decodeModuleFromDcTokens decodeModulesFromDcTokens
+}.
 use std/formats/stager/encode: encodeModuleToDcTokens }.
 use std/formats/stager/format:
     formatModuleToSl3Strict formatModuleToSr3Strict
@@ -51,11 +56,14 @@ use std/formats/stager/normalize:
     normalizeStagel3 normalizeStager3 decodeSri3LiteralBody
 }.
 use std/formats/stager/validator_workspace:
-    srWorkspaceInput srValidatedWorkspace vParsedModRes vWorkspaceRes
-    parseSl3SourceToModule parseSr3SourceToModule
-    parseAndValidateWorkspace parseAndValidateStagerWorkspace
+    srWorkspaceInput srValidatedModule srValidatedWorkspace
+    vParsedModRes vWorkspaceRes parseSl3SourceToModule
+    parseSr3SourceToModule parseAndValidateWorkspace
+    parseAndValidateStagerWorkspace validateOrderedLinkedModules
 }.
-use std/formats/dcdata/graph_client: capClient capCallRes }.
+use std/formats/dcdata/graph_client:
+    capClient capCallRes emptyClient
+}.
 
 : Normalizes StageL 3 (`.sl3` -> `.sli3`) source bytes.
 : @dc l8590018257
@@ -222,6 +230,112 @@ pub v/vCompiledArtifactsRes/compileWorkspaceGraphArtifacts
 pub v/capCallRes/bundleTokenModuleDeps capClient/cli l/dc/callerTokens
         b/allowStager
     bundleDcModuleDeps /cli /callerTokens /allowStager.
+
+: Returns `true` iff every character in `doc` is a Unicode scalar Dc.
+v/b/allCharsAreUnicode dcs/doc
+    foreach dc/ch: dcsToList /doc
+        if not dcIsUnicode /ch } } return false.
+    true.
+
+: Converts `l/u128` raw Dc IDs into `l/dc`.
+v/l/dc/u128ListToDcs l/u128/ids
+    let buf/dc/out bufNew dc: len /ids.
+    foreach u128/id: /ids
+        bufPush /out dcFromU128 /id.
+    bufFreeze /out.
+
+: WASM-callable `(dcs -> dcs)` StageL 3 `.sl3` source compiler:
+: parses Unicode `sourceDoc`, bundles StageL dependencies from the
+: active System graph, validates and desugars overloaded operators,
+: and encodes the caller module into canonical StageL 3 Token Dcs (or
+: `Dc 552..Dc 553` error record on failure).
+pub v/dcs/compileSl3DocToDcTokens dcs/sourceDoc
+    if not allCharsAreUnicode /sourceDoc
+        return
+            conv dcs:
+                errRecord
+                    b"StageL 3 source must contain Unicode chars".
+    const srModule/rawMod
+        match parseSl3SourceToModule sFromDcs /sourceDoc
+            case ok srModule/m: /m.
+            case err s/e:
+                return conv dcs: errRecord encodeDcsDctf dcsFromS /e.
+    const l/dc/rawToks
+        match encodeModuleToDcTokens /rawMod
+            case ok l/dc/ts: /ts.
+            case err error/_e:
+                return
+                    conv dcs:
+                        errRecord b"StageL 3 Token-Dc encode failed".
+    const capCallRes/bun
+        bundleDcModuleDeps emptyClient } /rawToks false.
+    if not field /bun ok: } } return conv dcs: field /bun payload:.
+    const l/srModule/allMods
+        match decodeModulesFromDcTokens field /bun payload:
+            case ok l/srModule/ms: /ms.
+            case err error/_e:
+                return
+                    conv dcs:
+                        errRecord
+                            b"Bundled StageL 3 Token-Dc decode error".
+    let buf/tup: b srModule l/dc }/obuf
+        bufNew tup: b srModule l/dc }: len /allMods.
+    foreach srModule/m: /allMods
+        const l/dc/mtoks
+            match encodeModuleToDcTokens /m
+                case ok l/dc/ts: /ts.
+                case err error/_e:
+                    return
+                        conv dcs:
+                            errRecord b"Dependency re-encode failed".
+        const l/dc/refs
+            u128ListToDcs scanDcRefsInRange /mtoks u64:0 len /mtoks.
+        bufPush /obuf tupNew: false /m /refs }.
+    const srValidatedWorkspace/ws
+        match validateOrderedLinkedModules bufFreeze /obuf
+            case ok srValidatedWorkspace/w: /w.
+            case err s/e:
+                return conv dcs: errRecord encodeDcsDctf dcsFromS /e.
+    const l/srValidatedModule/vmods field /ws modules:.
+    if eq len /vmods } u64:0
+        return conv dcs: errRecord b"Missing validated StageL module".
+    match get /vmods wrapSub len /vmods } u64:1
+        case none:
+            conv dcs: errRecord b"Missing caller StageL 3 module".
+        case some srValidatedModule/lastVm:
+            match encodeModuleToDcTokens field /lastVm module:
+                case ok l/dc/enc: conv dcs: /enc.
+                case err error/_e:
+                    conv dcs:
+                        errRecord
+                            b"Validated StageL 3 encoding failed".
+
+: WASM-callable `(dcs -> dcs)` StageR 3 `.sr3` source compiler:
+: parses Unicode `sourceDoc`, encodes canonical StageR 3 Token Dcs,
+: and verifies transitive dependency bundling against the active
+: System graph (returning `Dc 552..Dc 553` error record on failure).
+pub v/dcs/compileSr3DocToDcTokens dcs/sourceDoc
+    if not allCharsAreUnicode /sourceDoc
+        return
+            conv dcs:
+                errRecord
+                    b"StageR 3 source must contain Unicode chars".
+    const srModule/rawMod
+        match parseSr3SourceToModule sFromDcs /sourceDoc
+            case ok srModule/m: /m.
+            case err s/e:
+                return conv dcs: errRecord encodeDcsDctf dcsFromS /e.
+    const l/dc/rawToks
+        match encodeModuleToDcTokens /rawMod
+            case ok l/dc/ts: /ts.
+            case err error/_e:
+                return
+                    conv dcs:
+                        errRecord b"StageR 3 Token-Dc encode failed".
+    const capCallRes/bun
+        bundleDcModuleDeps emptyClient } /rawToks true.
+    if not field /bun ok: } } return conv dcs: field /bun payload:.
+    conv dcs: /rawToks.
 
 : End-to-end self-test exercising the `std/formats/stager` facade
 : across
