@@ -1840,9 +1840,10 @@ mod tests {
             &bad_manifest_path,
             serde_json::to_string_pretty(&bad_manifest)?,
         )?;
-        let manifest_err =
-            super::extract_manifest_created_ns_map(Some(&bad_manifest_path))
-                .unwrap_err();
+        let manifest_err = crate::graph_ledger::extract_manifest_created_ns_map(
+            Some(&bad_manifest_path),
+        )
+        .unwrap_err();
         assert!(
             manifest_err
                 .to_string()
@@ -1870,12 +1871,16 @@ mod tests {
 
         // 4. `allocate_stagel_entities_in_repo` writes `# @created_ns:<ts>` for every allocated node on disk.
         let specs = vec![(
-            super::ValueSpec::Direct(sh(crate::dc::DC_TYPE_ROUTINE)),
+            crate::graph_ledger::ValueSpec::Direct(sh(
+                crate::dc::DC_TYPE_ROUTINE,
+            )),
             "std/test::repo_routine".to_string(),
         )];
         let base_count = baseline_nodes.len();
         let allocated_ids =
-            super::allocate_stagel_entities_in_repo(root, &specs)?;
+            crate::graph_ledger::allocate_stagel_entities_in_repo(
+                root, &specs,
+            )?;
         assert_eq!(allocated_ids.len(), 1);
 
         let disk_nodes = load_ledger_nodes_from_dir(&graph_dir)?;
