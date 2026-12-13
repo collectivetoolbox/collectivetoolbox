@@ -191,26 +191,43 @@ pub struct LedgerNode {
 }
 
 impl LedgerNode {
+    /// Appends this node formatted as a single `.ctbnodes` line
+    /// (`l<id>: <tokens> # [@created_ns:<ts>] <comment>`, without trailing `\n`) to `out`.
+    pub fn write_formatted_line(&self, out: &mut String) {
+        use std::fmt::Write as _;
+
+        let _ = write!(out, "l{}:", self.id);
+        for tok in &self.tokens {
+            let _ = write!(out, " {tok}");
+        }
+        let clean_comment = sanitize_comment(&self.comment);
+        match (self.created_ns, clean_comment.is_empty()) {
+            (Some(ts), true) => {
+                let _ = write!(out, " # {CREATED_NS_COMMENT_PREFIX}{ts}");
+            }
+            (Some(ts), false) => {
+                let _ = write!(
+                    out,
+                    " # {CREATED_NS_COMMENT_PREFIX}{ts} {clean_comment}"
+                );
+            }
+            (None, false) => {
+                let _ = write!(out, " # {clean_comment}");
+            }
+            (None, true) => {
+                if self.tokens.is_empty() {
+                    out.push_str(" #");
+                }
+            }
+        }
+    }
+
     /// Formats this node as a single `.ctbnodes` line (`l<id>: <tokens> # [@created_ns:<ts>] <comment>`).
     #[must_use]
     pub fn format_line(&self) -> String {
-        let token_strs: Vec<String> =
-            self.tokens.iter().map(ToString::to_string).collect();
-        let body = token_strs.join(" ");
-        let clean_comment = sanitize_comment(&self.comment);
-        let full_comment = match (self.created_ns, clean_comment.is_empty()) {
-            (Some(ts), true) => format!("{CREATED_NS_COMMENT_PREFIX}{ts}"),
-            (Some(ts), false) => {
-                format!("{CREATED_NS_COMMENT_PREFIX}{ts} {clean_comment}")
-            }
-            (None, _) => clean_comment,
-        };
-        match (body.is_empty(), full_comment.is_empty()) {
-            (true, true) => format!("l{}: #", self.id),
-            (true, false) => format!("l{}: # {full_comment}", self.id),
-            (false, true) => format!("l{}: {body}", self.id),
-            (false, false) => format!("l{}: {body} # {full_comment}", self.id),
-        }
+        let mut out = String::with_capacity(64);
+        self.write_formatted_line(&mut out);
+        out
     }
 
     /// Parses a single non-empty `.ctbnodes` line.
@@ -283,13 +300,25 @@ impl LedgerNode {
             })?;
             tokens.push(tok);
         }
-        Ok(Self {
+        let parsed = Self {
             id,
             tokens,
             comment,
             created_ns,
-        })
+        };
+        Ok(parsed)
     }
+}
+
+/// Formats a slice of [`LedgerNode`] entries into `.ctbnodes` text lines (each terminated by `\n`).
+#[must_use]
+pub fn format_ctbnodes_lines(nodes: &[LedgerNode]) -> String {
+    let mut out = String::with_capacity(nodes.len().saturating_mul(64));
+    for node in nodes {
+        node.write_formatted_line(&mut out);
+        out.push('\n');
+    }
+    out
 }
 
 fn format_grouped_id(first_id: u128) -> String {
@@ -998,11 +1027,7 @@ pub fn write_ledger_nodes_to_dir(
             continue;
         };
         let file_path = graph_dir.join(format_chunk_rel_path(first_node.id));
-        let mut content = String::new();
-        for node in chunk {
-            content.push_str(&node.format_line());
-            content.push('\n');
-        }
+        let content = format_ctbnodes_lines(chunk);
         if write_chunk_file_append_only(&file_path, &content)? {
             files_written = files_written.saturating_add(1);
         }

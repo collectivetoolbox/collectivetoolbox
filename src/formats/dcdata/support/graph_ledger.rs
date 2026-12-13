@@ -63,7 +63,7 @@ pub use crate::ctbnbdl::{
     encode_nodes_to_ctbnbdl_bundles_with_limits_and_most_recent,
     encode_nodes_to_ctbnbdl_bytes_with, ensure_ledger_journal_clean,
     execute_durable_ledger_transaction_with_planner,
-    format_chunk_bundle_filename, format_chunk_filename,
+    format_chunk_bundle_filename, format_chunk_filename, format_ctbnodes_lines,
     inspect_ledger_journal, is_relationship_verb_with, list_chunk_files,
     load_ledger_nodes_from_dir, load_ledger_nodes_from_file,
     load_ledger_nodes_from_str, parse_chunk_bundle_filename_start_id,
@@ -4472,9 +4472,15 @@ pub(crate) fn allocate_stagel_entities_in_memory(
     existing_nodes: Vec<LedgerNode>,
     specs: &[(ValueSpec, String)],
 ) -> Result<(Vec<LedgerNode>, Vec<u128>)> {
-    if specs.is_empty() {
-        return Ok((existing_nodes, Vec::new()));
-    }
+    let mut builder = allocate_stagel_entities_into_builder(existing_nodes, specs)?;
+    let ids = std::mem::take(&mut builder.1);
+    Ok((builder.0.write_state.nodes, ids))
+}
+
+fn allocate_stagel_entities_into_builder(
+    existing_nodes: Vec<LedgerNode>,
+    specs: &[(ValueSpec, String)],
+) -> Result<(LedgerBuilder, Vec<u128>)> {
     let single_props = single_valued_property_set();
     let initial_labels = build_initial_token_labels(&[], &[]);
     let mut builder = LedgerBuilder::from_existing_with_provenance(
@@ -4483,8 +4489,11 @@ pub(crate) fn allocate_stagel_entities_in_memory(
         initial_labels,
         NodeProvenanceMap::default(),
     );
+    if specs.is_empty() {
+        return Ok((builder, Vec::new()));
+    }
     let ids = builder.allocate_entity_nodes(specs)?;
-    Ok((builder.write_state.nodes, ids))
+    Ok((builder, ids))
 }
 
 pub(crate) fn allocate_stagel_entities_in_repo(
@@ -4502,36 +4511,12 @@ pub(crate) fn allocate_stagel_entities_in_repo(
         false,
         None,
         |_write_guard, baseline_nodes, _committed_pairs| {
-            let (updated_nodes, ids) = allocate_stagel_entities_in_memory(
+            let (builder, ids) = allocate_stagel_entities_into_builder(
                 baseline_nodes.to_vec(),
                 specs,
             )?;
-            verify_nodes_append_only_against_baseline(
-                "existing working-tree ledger",
-                baseline_nodes,
-                &updated_nodes,
-            )?;
-            // Reason for fallback: verify_nodes_append_only_against_baseline guarantees updated_nodes.len() >= baseline_nodes.len().
-            let new_slice = updated_nodes
-                .get(baseline_nodes.len()..)
-                .unwrap_or_default();
-            let mut planned_items = Vec::with_capacity(new_slice.len());
-            for node in new_slice {
-                planned_items.push(PlannedLedgerItem {
-                    node_id: node.id,
-                    raw_line: node.format_line(),
-                    target_chunk: chunk_filename_for_node_id(node.id),
-                    tokens: Vec::new(),
-                    comment: String::new(),
-                    provenance: "csv".to_string(),
-                    rationale: None,
-                    allow_duplicate_of: Vec::new(),
-                    inbox_name: None,
-                    allocated_name: None,
-                    inbox_sha256: None,
-                    dcsh_content: None,
-                });
-            }
+            let planned_items =
+                builder.write_state.plan_all_appended_items(baseline_nodes)?;
             Ok((planned_items, BTreeMap::new(), ids))
         },
     )?;
@@ -4542,7 +4527,7 @@ pub(crate) fn allocate_stagel_entities_in_repo(
 
 pub(crate) fn extract_manifest_created_ns_map(
     required_manifest_path: Option<&Path>,
-) -> Result<Option<HashMap<u128, Option<i128>>>> {
+) -> Result<Option<HashMap<u128, i128>>> {
     let Some(mpath) = required_manifest_path else {
         return Ok(None);
     };
@@ -4560,26 +4545,32 @@ pub(crate) fn extract_manifest_created_ns_map(
             &item.target_chunk,
             idx.saturating_add(1),
         )?;
-        map.insert(node.id, node.created_ns);
+        let ts = node.created_ns.with_context(|| {
+            format!(
+                "Required manifest {} item l{} is missing required @created_ns timestamp",
+                mpath.display(),
+                node.id
+            )
+        })?;
+        map.insert(node.id, ts);
     }
     Ok(Some(map))
 }
 
 #[allow(
     clippy::too_many_arguments,
-    reason = "Internal ledger planner threads optional timestamps and staged dataset callback cohesively"
+    reason = "Internal ledger planner threads optional pinned manifest timestamps and staged dataset callback cohesively"
 )]
-pub(crate) fn update_ledger_in_memory_with_extra_state_and_timestamps(
+fn build_updated_ledger_with_extra_state_and_pinned_timestamps(
     existing_nodes: Vec<LedgerNode>,
     provenance_map: NodeProvenanceMap,
     dc_defns: &[DcDefn],
     format_defns: &[DcDefn],
     known_scripts: &BTreeSet<String>,
     named_types_bytes: Option<&[u8]>,
-    default_created_ns: Option<i128>,
-    pinned_created_ns_by_id: Option<HashMap<u128, Option<i128>>>,
+    pinned_created_ns_by_id: Option<HashMap<u128, i128>>,
     extra_fn: impl FnOnce(&mut DesiredDatasetState) -> Result<()>,
-) -> Result<(Vec<LedgerNode>, LedgerUpdateStats)> {
+) -> Result<(LedgerBuilder, LedgerUpdateStats)> {
     let single_props = single_valued_property_set();
     let initial_labels = build_initial_token_labels(dc_defns, format_defns);
     let mut builder = LedgerBuilder::from_existing_with_provenance(
@@ -4590,7 +4581,7 @@ pub(crate) fn update_ledger_in_memory_with_extra_state_and_timestamps(
     );
     builder.write_state = builder
         .write_state
-        .with_creation_timestamps(default_created_ns, pinned_created_ns_by_id);
+        .with_pinned_creation_timestamps(pinned_created_ns_by_id);
     let mut desired = compile_desired_dataset_state(
         dc_defns,
         format_defns,
@@ -4606,7 +4597,7 @@ pub(crate) fn update_ledger_in_memory_with_extra_state_and_timestamps(
         nodes_retracted: builder.retracted_count,
         files_written: 0,
     };
-    Ok((builder.write_state.nodes, stats))
+    Ok((builder, stats))
 }
 
 pub(crate) fn update_ledger_in_memory_with_extra_state(
@@ -4618,17 +4609,18 @@ pub(crate) fn update_ledger_in_memory_with_extra_state(
     named_types_bytes: Option<&[u8]>,
     extra_fn: impl FnOnce(&mut DesiredDatasetState) -> Result<()>,
 ) -> Result<(Vec<LedgerNode>, LedgerUpdateStats)> {
-    update_ledger_in_memory_with_extra_state_and_timestamps(
-        existing_nodes,
-        provenance_map,
-        dc_defns,
-        format_defns,
-        known_scripts,
-        named_types_bytes,
-        None,
-        None,
-        extra_fn,
-    )
+    let (builder, stats) =
+        build_updated_ledger_with_extra_state_and_pinned_timestamps(
+            existing_nodes,
+            provenance_map,
+            dc_defns,
+            format_defns,
+            known_scripts,
+            named_types_bytes,
+            None,
+            extra_fn,
+        )?;
+    Ok((builder.write_state.nodes, stats))
 }
 
 fn plan_csv_reconciliation_items_for_repo(
@@ -4638,7 +4630,7 @@ fn plan_csv_reconciliation_items_for_repo(
         crate::ctbnbdl::JournalRecord,
         crate::ctbnbdl::JournalRecord,
     )],
-    pinned_created_ns_by_id: Option<HashMap<u128, Option<i128>>>,
+    pinned_created_ns_by_id: Option<HashMap<u128, i128>>,
 ) -> Result<(
     Vec<PlannedLedgerItem>,
     BTreeMap<String, String>,
@@ -4753,26 +4745,14 @@ fn plan_csv_reconciliation_items_for_repo(
         format!("Invalid dataset under {}", data_dir.display())
     })?;
 
-    let has_ts_dc = resolve_ctbnbdl_framing_dcs_from_nodes(existing_nodes)
-        .is_ok_and(|f| f.section_node_creation_time.is_some())
-        || dc_defns.iter().any(|d| {
-            d.ident.as_deref() == Some("SectionTimestampNodeCreationTime")
-        });
-    let default_created_ns = if has_ts_dc {
-        Some(current_unix_timestamp_ns())
-    } else {
-        None
-    };
-
-    let (updated_nodes, stats) =
-        update_ledger_in_memory_with_extra_state_and_timestamps(
+    let (builder, stats) =
+        build_updated_ledger_with_extra_state_and_pinned_timestamps(
             existing_nodes.to_vec(),
             prov_map,
             &dc_defns,
             &format_defns,
             &known_scripts,
             Some(&named_types_bytes),
-            default_created_ns,
             pinned_created_ns_by_id,
             |desired| {
                 crate::support::stagel_dc_alloc::compile_repo_stagel_into_desired_state(
@@ -4782,35 +4762,15 @@ fn plan_csv_reconciliation_items_for_repo(
                 )
             },
         )?;
-    verify_nodes_append_only_against_baseline(
-        "existing working-tree ledger",
-        existing_nodes,
-        &updated_nodes,
-    )?;
+    let planned_items =
+        builder.write_state.plan_all_appended_items(existing_nodes)?;
 
-    // Reason for fallback: verify_nodes_append_only_against_baseline guarantees updated_nodes.len() >= existing_nodes.len().
-    let new_slice = updated_nodes
-        .get(existing_nodes.len()..)
-        .unwrap_or_default();
-    let mut planned_items = Vec::with_capacity(new_slice.len());
-    for node in new_slice {
-        planned_items.push(PlannedLedgerItem {
-            node_id: node.id,
-            raw_line: node.format_line(),
-            target_chunk: chunk_filename_for_node_id(node.id),
-            tokens: Vec::new(),
-            comment: String::new(),
-            provenance: "csv".to_string(),
-            rationale: None,
-            allow_duplicate_of: Vec::new(),
-            inbox_name: None,
-            allocated_name: None,
-            inbox_sha256: None,
-            dcsh_content: None,
-        });
-    }
-
-    Ok((planned_items, pinned_input_sha256s, updated_nodes, stats))
+    Ok((
+        planned_items,
+        pinned_input_sha256s,
+        builder.write_state.nodes,
+        stats,
+    ))
 }
 
 /// Plans a `csv_reconciliation` transaction manifest against `repo_root` under `LedgerReadGuard`
@@ -5095,7 +5055,7 @@ pub fn explain_ctbnodes_str(
                 .or_insert_with(|| explanation.clone());
             node.comment = explanation;
         }
-        out.push_str(&node.format_line());
+        node.write_formatted_line(&mut out);
         out.push('\n');
     }
     Ok(out)
@@ -5421,10 +5381,7 @@ mod tests {
         });
         assert!(escaped_616, "Expected `584 255 616 572` statement node");
 
-        let raw_lines: String = nodes1
-            .iter()
-            .map(|n| format!("{}\n", n.format_line()))
-            .collect();
+        let raw_lines = format_ctbnodes_lines(&nodes1);
         let explained =
             explain_ctbnodes_str(&raw_lines, "escaped.ctbnodes", None)?;
         assert!(explained.contains(
@@ -7314,7 +7271,7 @@ mod tests {
             std::slice::from_ref(&legacy_node),
             NodeProvenanceMap::default(),
         )
-        .with_creation_timestamps(Some(1_700_000_000_000_000_999), None);
+        .with_fixed_creation_timestamp_ns(1_700_000_000_000_000_999);
 
         let ha_id = ws.validate_and_append_node(
             encode_statement_tokens(
@@ -7376,6 +7333,94 @@ mod tests {
                     .contains("Programmatic identifier), \"legacy_ident\")"),
             "Expected nested explanation resolving intra-file Has a and string nodes, got: {}",
             explained_lines[2]
+        );
+        Ok(())
+    }
+
+    #[crate::ctb_test]
+    fn test_all_in_memory_allocation_paths_stamp_created_ns_and_format_ctbnodes_lines()
+    -> Result<()> {
+        let defn = sample_dc_defn(900, "Timestamped Dc", "Checks @created_ns");
+        let scripts = BTreeSet::from([".Semantic".to_string()]);
+        let (csv_nodes, csv_stats) =
+            update_ledger_in_memory(Vec::new(), &[defn], &[], &scripts, None)?;
+        assert!(csv_stats.nodes_appended > 0);
+        for node in &csv_nodes {
+            assert!(
+                node.created_ns.is_some(),
+                "update_ledger_in_memory node l{} missing created_ns",
+                node.id
+            );
+            assert!(
+                node.format_line().contains("# @created_ns:"),
+                "Formatted line for l{} missing @created_ns: {}",
+                node.id,
+                node.format_line()
+            );
+        }
+
+        let specs = vec![
+            (
+                ValueSpec::Direct(sh(crate::dc::DC_TYPE_ROUTINE)),
+                "std/test::foo".to_string(),
+            ),
+            (
+                ValueSpec::ValueNode {
+                    tokens: vec![
+                        DcShorthand::Short(2673),
+                        DcShorthand::Short(900),
+                    ],
+                    comment: "StageL type dc/900".to_string(),
+                },
+                "std/test::bar".to_string(),
+            ),
+        ];
+        let base_len = csv_nodes.len();
+        let (after_stagel_nodes, allocated_ids) =
+            allocate_stagel_entities_in_memory(csv_nodes, &specs)?;
+        assert_eq!(allocated_ids.len(), 2);
+        assert!(after_stagel_nodes.len() > base_len);
+        for node in &after_stagel_nodes[base_len..] {
+            assert!(
+                node.created_ns.is_some(),
+                "allocate_stagel_entities_in_memory node l{} missing created_ns",
+                node.id
+            );
+        }
+
+        let formatted_block =
+            format_ctbnodes_lines(&after_stagel_nodes[base_len..]);
+        let reparsed = load_ledger_nodes_from_str(
+            &formatted_block,
+            "stagel_alloc.ctbnodes",
+        )?;
+        assert_eq!(reparsed, after_stagel_nodes[base_len..]);
+        for line in formatted_block.lines() {
+            assert!(
+                line.contains("# @created_ns:"),
+                "StageL entity allocation line missing @created_ns: {line}"
+            );
+        }
+
+        let missing_ts_node = LedgerNode {
+            id: SYSTEM_REGION_START,
+            tokens: vec![DcShorthand::Unicode(65)],
+            comment: String::new(),
+            created_ns: None,
+        };
+        let err = PlannedLedgerItem::from_new_node(
+            &missing_ts_node,
+            "csv",
+            None,
+            Vec::new(),
+            None,
+            None,
+            None,
+        )
+        .unwrap_err();
+        assert!(
+            err.to_string().contains("missing required @created_ns"),
+            "Unexpected error: {err}"
         );
         Ok(())
     }

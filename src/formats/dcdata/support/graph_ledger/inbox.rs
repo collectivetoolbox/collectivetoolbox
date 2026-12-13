@@ -486,27 +486,25 @@ pub fn prevalidate_and_plan_inbox_items(
     provenance_map: &NodeProvenanceMap,
     inbox_files: &[(String, String, String)],
 ) -> Result<Vec<PlannedLedgerItem>> {
-    prevalidate_and_plan_inbox_items_with_timestamps(
+    prevalidate_and_plan_inbox_items_with_pinned_timestamps(
         existing_nodes,
         provenance_map,
         inbox_files,
         None,
-        None,
     )
 }
 
-fn prevalidate_and_plan_inbox_items_with_timestamps(
+fn prevalidate_and_plan_inbox_items_with_pinned_timestamps(
     existing_nodes: &[LedgerNode],
     provenance_map: &NodeProvenanceMap,
     inbox_files: &[(String, String, String)],
-    default_created_ns: Option<i128>,
-    pinned_created_ns_by_id: Option<HashMap<u128, Option<i128>>>,
+    pinned_created_ns_by_id: Option<HashMap<u128, i128>>,
 ) -> Result<Vec<PlannedLedgerItem>> {
     let mut write_state = SystemGraphWriteState::from_nodes_and_provenance(
         existing_nodes,
         provenance_map.clone(),
     )
-    .with_creation_timestamps(default_created_ns, pinned_created_ns_by_id);
+    .with_pinned_creation_timestamps(pinned_created_ns_by_id);
     let mut planned_items: Vec<PlannedLedgerItem> =
         Vec::with_capacity(inbox_files.len());
 
@@ -517,33 +515,18 @@ fn prevalidate_and_plan_inbox_items_with_timestamps(
         let next_id = write_state.validate_and_append_node(
             parsed.tokens,
             parsed.provenance,
-            parsed.rationale.clone(),
-            Some(allocated_name.clone()),
+            parsed.rationale,
+            Some(allocated_name),
             DuplicatePolicy::RequireAllowDuplicateOf(
                 &parsed.allow_duplicate_of,
             ),
             inbox_name,
         )?;
-        let raw_line = write_state
-            .get_node(next_id)
-            .context("Newly appended inbox node missing from write_state")?
-            .format_line();
-        let target_chunk = chunk_filename_for_node_id(next_id);
-
-        planned_items.push(PlannedLedgerItem {
-            node_id: next_id,
-            raw_line,
-            target_chunk,
-            tokens: Vec::new(),
-            comment: String::new(),
-            provenance: parsed.provenance.as_str().to_string(),
-            rationale: parsed.rationale,
-            allow_duplicate_of: parsed.allow_duplicate_of,
-            inbox_name: Some(inbox_name.clone()),
-            allocated_name: Some(allocated_name),
-            inbox_sha256: Some(inbox_sha256.clone()),
-            dcsh_content: None,
-        });
+        planned_items.push(write_state.plan_appended_item(
+            next_id,
+            parsed.allow_duplicate_of,
+            Some((inbox_name.clone(), inbox_sha256.clone())),
+        )?);
     }
 
     Ok(planned_items)
@@ -627,22 +610,13 @@ pub fn process_inbox_nodes_with_fault(
                 inbox_vec.push((name, sha, text));
             }
 
-            let default_created_ns =
-                if super::resolve_ctbnbdl_framing_dcs_from_nodes(baseline_nodes)
-                    .is_ok_and(|f| f.section_node_creation_time.is_some())
-                {
-                    Some(super::current_unix_timestamp_ns())
-                } else {
-                    None
-                };
-
-            let planned = prevalidate_and_plan_inbox_items_with_timestamps(
-                baseline_nodes,
-                &prov_map,
-                &inbox_vec,
-                default_created_ns,
-                pinned_created_ns,
-            )?;
+            let planned =
+                prevalidate_and_plan_inbox_items_with_pinned_timestamps(
+                    baseline_nodes,
+                    &prov_map,
+                    &inbox_vec,
+                    pinned_created_ns,
+                )?;
             Ok((planned, pinned_input_sha256s, ()))
         },
     )?;
@@ -1815,6 +1789,109 @@ mod tests {
             idx2.node_data_source(has_a_id),
             Some(sh(crate::dc::DC_MANUAL_ENTRY))
         );
+        Ok(())
+    }
+
+    #[crate::ctb_test]
+    fn test_stagel_repo_alloc_inbox_planning_and_manifest_enforce_created_ns()
+    -> Result<()> {
+        let (temp_dir, baseline_nodes) = setup_minimal_repo_for_inbox_tests()?;
+        let root = temp_dir.path();
+        let graph_dir = root.join("assets/data/graph");
+
+        // 1. `prevalidate_and_plan_inbox_items` stamps `@created_ns` on every planned item.
+        let prov_map = NodeProvenanceMap::default();
+        let planned_inbox = prevalidate_and_plan_inbox_items(
+            &baseline_nodes,
+            &prov_map,
+            &[(
+                "001_ts.ctbnode-incoming".to_string(),
+                "sha1".to_string(),
+                "# @provenance: manual\n# @rationale: Timestamp check\nu41 u42\n"
+                    .to_string(),
+            )],
+        )?;
+        assert_eq!(planned_inbox.len(), 1);
+        assert!(
+            planned_inbox[0].raw_line.contains("# @created_ns:"),
+            "Expected @created_ns in planned inbox raw_line, got: {}",
+            planned_inbox[0].raw_line
+        );
+
+        // 2. `extract_manifest_created_ns_map` rejects any manifest item missing `@created_ns`.
+        let mut bad_item = planned_inbox[0].clone();
+        bad_item.raw_line = format!("l{}: u41 u42", bad_item.node_id);
+        let bad_manifest = TransactionManifest {
+            manifest_id: "bad-no-ts".to_string(),
+            kind: "inbox_allocation".to_string(),
+            baseline_last_id: baseline_nodes.last().unwrap().id,
+            baseline_node_count: baseline_nodes.len(),
+            baseline_ledger_sha256: compute_nodes_slice_ledger_sha256(
+                &baseline_nodes,
+            ),
+            final_last_id: bad_item.node_id,
+            final_node_count: baseline_nodes.len() + 1,
+            final_ledger_sha256: String::new(),
+            pinned_input_sha256s: BTreeMap::new(),
+            planned_items: vec![bad_item.clone()],
+        };
+        let bad_manifest_path = root.join("bad_manifest.json");
+        fs::write(
+            &bad_manifest_path,
+            serde_json::to_string_pretty(&bad_manifest)?,
+        )?;
+        let manifest_err =
+            super::extract_manifest_created_ns_map(Some(&bad_manifest_path))
+                .unwrap_err();
+        assert!(
+            manifest_err
+                .to_string()
+                .contains("missing required @created_ns"),
+            "Unexpected error: {manifest_err}"
+        );
+
+        // 3. `execute_durable_ledger_transaction_with_planner` also rejects any timestamp-less item at the commit gate.
+        let tx_err = execute_durable_ledger_transaction_with_planner(
+            root,
+            "inbox_allocation",
+            "inbox",
+            None,
+            false,
+            None,
+            |_wg, _base, _pairs| {
+                Ok((vec![bad_item], BTreeMap::new(), ()))
+            },
+        )
+        .unwrap_err();
+        assert!(
+            tx_err.to_string().contains("missing required @created_ns"),
+            "Unexpected error: {tx_err}"
+        );
+
+        // 4. `allocate_stagel_entities_in_repo` writes `# @created_ns:<ts>` for every allocated node on disk.
+        let specs = vec![(
+            super::ValueSpec::Direct(sh(crate::dc::DC_TYPE_ROUTINE)),
+            "std/test::repo_routine".to_string(),
+        )];
+        let base_count = baseline_nodes.len();
+        let allocated_ids =
+            super::allocate_stagel_entities_in_repo(root, &specs)?;
+        assert_eq!(allocated_ids.len(), 1);
+
+        let disk_nodes = load_ledger_nodes_from_dir(&graph_dir)?;
+        assert!(disk_nodes.len() > base_count);
+        for node in &disk_nodes[base_count..] {
+            assert!(
+                node.created_ns.is_some(),
+                "On-disk StageL entity alloc node l{} missing created_ns",
+                node.id
+            );
+            assert!(
+                node.format_line().contains("# @created_ns:"),
+                "On-disk StageL entity alloc line missing @created_ns: {}",
+                node.format_line()
+            );
+        }
         Ok(())
     }
 }

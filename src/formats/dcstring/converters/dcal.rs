@@ -513,6 +513,7 @@ pub fn dcmstring_to_ctbnodes(
     use ctb_formats_dcdata::graph_ledger::{
         CTBNBDL_MAGIC, decode_ctbnbdl_bundle_resilient_with,
         decode_nodes_from_ctbnbdl_bytes_with, default_ctbnbdl_framing_dcs,
+        format_ctbnodes_lines,
     };
 
     let mut bundle_bytes =
@@ -532,11 +533,7 @@ pub fn dcmstring_to_ctbnodes(
         } else {
             decode_nodes_from_ctbnbdl_bytes_with(&bundle_bytes, framing)?
         };
-    let mut out = String::new();
-    for node in &nodes {
-        out.push_str(&node.format_line());
-        out.push('\n');
-    }
+    let out = format_ctbnodes_lines(&nodes);
     Ok((out.into_bytes(), log))
 }
 

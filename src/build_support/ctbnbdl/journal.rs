@@ -35,8 +35,8 @@ use super::{
     bundles_dir_for_graph_dir, chunk_rel_path_from_graph_dir,
     decode_nodes_from_ctbnbdl_bytes_with,
     encode_nodes_to_ctbnbdl_bundles_with_limits_and_most_recent,
-    format_chunk_bundle_filename, format_chunk_rel_path, highwater_shadow_dirs,
-    list_chunk_files, load_ledger_nodes_from_dir_raw,
+    format_chunk_bundle_filename, format_chunk_rel_path, format_ctbnodes_lines,
+    highwater_shadow_dirs, list_chunk_files, load_ledger_nodes_from_dir_raw,
     load_ledger_nodes_from_str, parse_chunk_rel_path_start_id,
     partition_active_and_inactive_nodes_with,
     verify_nodes_append_only_against_baseline, write_chunk_file_append_only,
@@ -537,6 +537,70 @@ pub struct PlannedLedgerItem {
 }
 
 impl PlannedLedgerItem {
+    fn from_node_unchecked(
+        node: &LedgerNode,
+        provenance: String,
+        rationale: Option<String>,
+        allow_duplicate_of: Vec<u128>,
+        inbox_name: Option<String>,
+        allocated_name: Option<String>,
+        inbox_sha256: Option<String>,
+    ) -> Self {
+        Self {
+            node_id: node.id,
+            raw_line: node.format_line(),
+            target_chunk: chunk_filename_for_node_id(node.id),
+            tokens: Vec::new(),
+            comment: String::new(),
+            provenance,
+            rationale,
+            allow_duplicate_of,
+            inbox_name,
+            allocated_name,
+            inbox_sha256,
+            dcsh_content: None,
+        }
+    }
+
+    /// Formats a newly allocated [`LedgerNode`] into its canonical [`PlannedLedgerItem`],
+    /// rejecting any node missing a `@created_ns` creation timestamp.
+    pub fn from_new_node(
+        node: &LedgerNode,
+        provenance: impl Into<String>,
+        rationale: Option<String>,
+        allow_duplicate_of: Vec<u128>,
+        inbox_name: Option<String>,
+        allocated_name: Option<String>,
+        inbox_sha256: Option<String>,
+    ) -> Result<Self> {
+        ensure!(
+            node.created_ns.is_some(),
+            "CRITICAL: Planned new ledger node l{} is missing required @created_ns creation timestamp",
+            node.id
+        );
+        Ok(Self::from_node_unchecked(
+            node,
+            provenance.into(),
+            rationale,
+            allow_duplicate_of,
+            inbox_name,
+            allocated_name,
+            inbox_sha256,
+        ))
+    }
+
+    pub(super) fn from_recovered_csv_node(node: &LedgerNode) -> Self {
+        Self::from_node_unchecked(
+            node,
+            "csv".to_string(),
+            None,
+            Vec::new(),
+            None,
+            None,
+            None,
+        )
+    }
+
     /// Returns a normalized copy without manifest-only staging fields (`tokens`, `comment`, `dcsh_content`)
     /// so `BATCH_PENDING.items` and `manifest.planned_items` can be compared structurally.
     #[must_use]
@@ -799,12 +863,7 @@ pub fn compute_nodes_slice_ledger_sha256(nodes: &[LedgerNode]) -> String {
         super::parallel_indexed_map(&chunks, |_, chunk| {
             let first = chunk.first()?;
             let rel_name = format_chunk_rel_path(first.id);
-            let mut content =
-                String::with_capacity(chunk.len().saturating_mul(64));
-            for node in *chunk {
-                content.push_str(&node.format_line());
-                content.push('\n');
-            }
+            let content = format_ctbnodes_lines(chunk);
             Some((rel_name, content))
         });
 
@@ -1586,21 +1645,38 @@ fn append_single_node_to_ledger_dir(
     let chunk_end_id = chunk_start_id
         .saturating_add(u128::try_from(MAX_NODES_PER_CHUNK).unwrap_or(100));
 
-    let mut content = String::new();
-    for node in all_nodes_through_current {
-        if node.id >= chunk_start_id && node.id < chunk_end_id {
-            if node.id == last_node.id
-                && let Some(keep) = torn_bytes_to_keep
-            {
-                let line = node.format_line();
-                let clamped = keep.min(line.len());
-                content.push_str(line.get(..clamped).unwrap_or_default());
-            } else {
-                content.push_str(&node.format_line());
-                content.push('\n');
-            }
+    let chunk_start_pos = all_nodes_through_current
+        .iter()
+        .position(|node| node.id >= chunk_start_id && node.id < chunk_end_id)
+        .unwrap_or(all_nodes_through_current.len());
+    let chunk_end_pos = all_nodes_through_current
+        .get(chunk_start_pos..)
+        .map_or(0, |tail| {
+            tail.iter()
+                .take_while(|node| {
+                    node.id >= chunk_start_id && node.id < chunk_end_id
+                })
+                .count()
+        })
+        .saturating_add(chunk_start_pos);
+    // Reason for fallback: chunk_start_pos <= chunk_end_pos <= all_nodes_through_current.len() by construction.
+    let chunk_nodes = all_nodes_through_current
+        .get(chunk_start_pos..chunk_end_pos)
+        .unwrap_or_default();
+
+    let content = match (torn_bytes_to_keep, chunk_nodes.split_last()) {
+        (Some(keep), Some((tail_node, prefix_nodes)))
+            if tail_node.id == last_node.id =>
+        {
+            let mut partial = format_ctbnodes_lines(prefix_nodes);
+            let line = tail_node.format_line();
+            let clamped = keep.min(line.len());
+            // Reason for fallback: format_line() produces pure ASCII shorthand/sanitized tokens or valid prefix for fault injection; empty fallback only occurs on non-UTF-8 byte boundary.
+            partial.push_str(line.get(..clamped).unwrap_or_default());
+            partial
         }
-    }
+        _ => format_ctbnodes_lines(chunk_nodes),
+    };
     let chunk_path = dir.join(&chunk_rel);
     write_chunk_file_append_only(&chunk_path, &content)?;
     Ok(chunk_path)
@@ -1860,20 +1936,7 @@ fn try_synthesize_pending_for_verified_csv_tail(
     let final_ledger_sha256 = compute_nodes_slice_ledger_sha256(&disk_nodes);
     let items: Vec<PlannedLedgerItem> = appended_nodes
         .iter()
-        .map(|node| PlannedLedgerItem {
-            node_id: node.id,
-            raw_line: node.format_line(),
-            target_chunk: chunk_filename_for_node_id(node.id),
-            tokens: Vec::new(),
-            comment: String::new(),
-            provenance: "csv".to_string(),
-            rationale: None,
-            allow_duplicate_of: Vec::new(),
-            inbox_name: None,
-            allocated_name: None,
-            inbox_sha256: None,
-            dcsh_content: None,
-        })
+        .map(PlannedLedgerItem::from_recovered_csv_node)
         .collect();
 
     Ok(Some(JournalRecord {
@@ -3039,7 +3102,19 @@ where
 
     let planned_nodes = parse_planned_items_to_nodes(&planned_items)?;
     let mut updated_nodes = baseline_nodes.clone();
-    updated_nodes.extend(planned_nodes);
+    updated_nodes.extend(planned_nodes.iter().cloned());
+    let requires_created_ns =
+        resolve_ctbnbdl_framing_dcs_from_nodes(&updated_nodes)
+            .map_or(true, |f| f.section_node_creation_time.is_some());
+    if requires_created_ns {
+        for node in &planned_nodes {
+            ensure!(
+                node.created_ns.is_some(),
+                "CRITICAL: Planned ledger node l{} is missing required @created_ns creation timestamp",
+                node.id
+            );
+        }
+    }
     verify_nodes_append_only_against_baseline(
         "existing working-tree ledger",
         &baseline_nodes,
@@ -3244,11 +3319,7 @@ mod tests {
         fs::create_dir_all(&graph_dst).unwrap();
         for chunk in baseline_nodes.chunks(100) {
             let chunk_rel = format_chunk_rel_path(chunk[0].id);
-            let mut buf = String::new();
-            for n in chunk {
-                buf.push_str(&n.format_line());
-                buf.push('\n');
-            }
+            let buf = format_ctbnodes_lines(chunk);
             let chunk_path = graph_dst.join(chunk_rel);
             if let Some(parent) = chunk_path.parent() {
                 fs::create_dir_all(parent).unwrap();
@@ -3566,11 +3637,7 @@ mod tests {
         fs::create_dir_all(&shadow_dst).unwrap();
         for chunk in baseline_nodes.chunks(100) {
             let chunk_rel = format_chunk_rel_path(chunk[0].id);
-            let mut buf = String::new();
-            for n in chunk {
-                buf.push_str(&n.format_line());
-                buf.push('\n');
-            }
+            let buf = format_ctbnodes_lines(chunk);
             fs::write(graph_dst.join(&chunk_rel), &buf).unwrap();
             fs::write(shadow_dst.join(&chunk_rel), &buf).unwrap();
         }
@@ -3641,11 +3708,7 @@ mod tests {
                     continue;
                 }
                 let chunk_rel = format_chunk_rel_path(chunk[0].id);
-                let mut buf = String::new();
-                for n in chunk {
-                    buf.push_str(&n.format_line());
-                    buf.push('\n');
-                }
+                let buf = format_ctbnodes_lines(chunk);
                 fs::write(dir.join(chunk_rel), buf).unwrap();
             }
         }
@@ -3674,11 +3737,7 @@ mod tests {
         for dir in [&graph_dst, &shadow_dst] {
             let last_chunk = extended_nodes.chunks(100).last().unwrap();
             let chunk_rel = format_chunk_rel_path(last_chunk[0].id);
-            let mut buf = String::new();
-            for n in last_chunk {
-                buf.push_str(&n.format_line());
-                buf.push('\n');
-            }
+            let buf = format_ctbnodes_lines(last_chunk);
             #[cfg(unix)]
             {
                 use std::os::unix::fs::PermissionsExt;

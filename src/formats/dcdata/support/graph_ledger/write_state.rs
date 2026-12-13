@@ -40,9 +40,10 @@ use super::{
     DC_COLLECTIVE_TOOLBOX_DC_CSV_SEED_DATABASE,
     DC_DISTRIBUTE_STATEMENT_OVER_EACH, DC_ENCLOSING_DOCUMENT, DC_HAS_A,
     DC_HAS_VALUE, DC_PREFERRED, DC_RETRACTS, DC_SUPERSEDES, LedgerNode,
-    default_ctbnbdl_framing_dcs, encode_statement_tokens,
-    is_relationship_verb_with, parse_for_each_statement_tokens,
-    parse_statement_tokens, sh,
+    PlannedLedgerItem, current_unix_timestamp_ns, default_ctbnbdl_framing_dcs,
+    encode_statement_tokens, is_relationship_verb_with,
+    parse_for_each_statement_tokens, parse_statement_tokens, sh,
+    verify_nodes_append_only_against_baseline,
 };
 use crate::ctbnbdl::CtbnbdlFramingDcs;
 use crate::seed_graph::{
@@ -92,8 +93,8 @@ pub(crate) struct SystemGraphWriteState {
         HashMap<Vec<DcShorthand>, Vec<u128>>,
     pub(crate) referrers_by_id: HashMap<u128, Vec<u128>>,
     pub(crate) framing: CtbnbdlFramingDcs,
-    pub(crate) creation_timestamp_ns: Option<i128>,
-    pub(crate) pinned_created_ns_by_id: Option<HashMap<u128, Option<i128>>>,
+    pub(crate) creation_timestamp_ns: i128,
+    pub(crate) pinned_created_ns_by_id: Option<HashMap<u128, i128>>,
 }
 
 impl SystemGraphWriteState {
@@ -179,7 +180,7 @@ impl SystemGraphWriteState {
             retracted_value_by_expanded_tokens,
             referrers_by_id,
             framing: default_ctbnbdl_framing_dcs(),
-            creation_timestamp_ns: None,
+            creation_timestamp_ns: current_unix_timestamp_ns(),
             pinned_created_ns_by_id: None,
         }
     }
@@ -233,19 +234,27 @@ impl SystemGraphWriteState {
             retracted_value_by_expanded_tokens,
             referrers_by_id,
             framing: default_ctbnbdl_framing_dcs(),
-            creation_timestamp_ns: None,
+            creation_timestamp_ns: current_unix_timestamp_ns(),
             pinned_created_ns_by_id: None,
         }
     }
 
     #[must_use]
-    pub(crate) fn with_creation_timestamps(
+    pub(crate) fn with_pinned_creation_timestamps(
         mut self,
-        default_ts_ns: Option<i128>,
-        pinned_by_id: Option<HashMap<u128, Option<i128>>>,
+        pinned_by_id: Option<HashMap<u128, i128>>,
     ) -> Self {
-        self.creation_timestamp_ns = default_ts_ns;
         self.pinned_created_ns_by_id = pinned_by_id;
+        self
+    }
+
+    #[cfg(test)]
+    #[must_use]
+    pub(crate) fn with_fixed_creation_timestamp_ns(
+        mut self,
+        ts_ns: i128,
+    ) -> Self {
+        self.creation_timestamp_ns = ts_ns;
         self
     }
 
@@ -581,7 +590,7 @@ impl SystemGraphWriteState {
             id: next_id,
             tokens: tokens.clone(),
             comment: String::new(),
-            created_ns,
+            created_ns: Some(created_ns),
         };
         let new_pos = self.nodes.len();
         Self::record_referrers(&mut self.referrers_by_id, &new_node);
@@ -596,6 +605,57 @@ impl SystemGraphWriteState {
 
         self.update_indices_after_append(next_id, tokens, is_revision_stmt);
         Ok(next_id)
+    }
+
+    /// Formats a single newly appended node in `self` into its canonical [`PlannedLedgerItem`]
+    /// using the single shared [`PlannedLedgerItem::from_new_node`] constructor.
+    pub(crate) fn plan_appended_item(
+        &self,
+        node_id: u128,
+        allow_duplicate_of: Vec<u128>,
+        inbox_source: Option<(String, String)>,
+    ) -> Result<PlannedLedgerItem> {
+        let node = self.get_node(node_id).with_context(|| {
+            format!("Newly appended ledger node l{node_id} missing from SystemGraphWriteState")
+        })?;
+        let prov_entry = self.provenance_map.get(node_id).with_context(|| {
+            format!("Newly appended ledger node l{node_id} missing provenance entry in SystemGraphWriteState")
+        })?;
+        let (inbox_name, inbox_sha256) = match inbox_source {
+            Some((name, sha)) => (Some(name), Some(sha)),
+            None => (None, None),
+        };
+        PlannedLedgerItem::from_new_node(
+            node,
+            prov_entry.provenance.as_str(),
+            prov_entry.rationale.clone(),
+            allow_duplicate_of,
+            inbox_name,
+            prov_entry.allocated_file.clone(),
+            inbox_sha256,
+        )
+    }
+
+    /// Verifies `self.nodes` is strictly append-only against `baseline_nodes` and formats all
+    /// newly appended nodes into canonical [`PlannedLedgerItem`]s.
+    pub(crate) fn plan_all_appended_items(
+        &self,
+        baseline_nodes: &[LedgerNode],
+    ) -> Result<Vec<PlannedLedgerItem>> {
+        verify_nodes_append_only_against_baseline(
+            "existing working-tree ledger",
+            baseline_nodes,
+            &self.nodes,
+        )?;
+        // Reason for fallback: verify_nodes_append_only_against_baseline guarantees self.nodes.len() >= baseline_nodes.len().
+        let new_slice =
+            self.nodes.get(baseline_nodes.len()..).unwrap_or_default();
+        let mut planned_items = Vec::with_capacity(new_slice.len());
+        for node in new_slice {
+            planned_items
+                .push(self.plan_appended_item(node.id, Vec::new(), None)?);
+        }
+        Ok(planned_items)
     }
 
     fn validate_statement_structure_for_append(
