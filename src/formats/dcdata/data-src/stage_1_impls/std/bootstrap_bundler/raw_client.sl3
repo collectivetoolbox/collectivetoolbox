@@ -72,43 +72,80 @@ pub struct tripleRec: u128Val dcVal dcVal dcVal.
 : @dc l8590043936
 pub struct propEntry: u128Val dcVal.
 
+: Cached verbatim node entry `(0=nodeId, 1=tag: 1=present 2=absent,
+: 2=tokens)`.
+: @dc l8590045957
+struct nodeVerbEntry: u128Val u8 l/dcVal.
+
+: Preloaded `Dc 591` / `Dc 592` target-to-statement pair
+: `(0=targetId, 1=stmtId)`.
+: @dc l8590045958
+struct revTargetPair: u128Val u128Val.
+
 : Memoized raw graph client `(0=buckets, 1=activeBuckets,
-: 2=hasWatermark, 3=watermark, 4=hasPinOverride, 5=pinOverride)`.
+: 2=hasWatermark, 3=watermark, 4=hasPinOverride, 5=pinOverride,
+: 6=nodeVerbBuckets, 7=revLoaded, 8=supBuckets, 9=retBuckets)`.
 : @dc l8590043937
 pub struct rawClient:
-    l/l/rawEntry l/l/activeMemoEntry b u128Val b u128Val.
+    l/l/rawEntry l/l/activeMemoEntry b u128Val b u128Val
+    l/l/nodeVerbEntry b l/l/revTargetPair l/l/revTargetPair.
 
-: Allocates 64 empty `activeMemoEntry` buckets.
+: Allocates 128 empty `activeMemoEntry` buckets.
 : @dc l8590044012
 pub v/l/l/activeMemoEntry/emptyActiveBuckets
     const l/activeMemoEntry/eb l/activeMemoEntry: }.
-    let buf/l/activeMemoEntry/bs bufNew l/activeMemoEntry: u64:64.
+    let buf/l/activeMemoEntry/bs bufNew l/activeMemoEntry: u64:128.
     let u64/i u64:0.
-    while lt /i u64:64
+    while lt /i u64:128
         bufPush /bs /eb.
         set /i add /i u64:1.
     bufFreeze /bs.
 
-: Constructs an empty 64-bucket memoized `rawClient`.
+: Allocates 128 empty `nodeVerbEntry` buckets.
+: @dc l8590045961
+v/l/l/nodeVerbEntry/emptyNodeVerbBuckets
+    const l/nodeVerbEntry/eb l/nodeVerbEntry: }.
+    let buf/l/nodeVerbEntry/bs bufNew l/nodeVerbEntry: u64:128.
+    let u64/i u64:0.
+    while lt /i u64:128
+        bufPush /bs /eb.
+        set /i add /i u64:1.
+    bufFreeze /bs.
+
+: Allocates 128 empty `revTargetPair` buckets.
+: @dc l8590045962
+v/l/l/revTargetPair/emptyRevTargetBuckets
+    const l/revTargetPair/eb l/revTargetPair: }.
+    let buf/l/revTargetPair/bs bufNew l/revTargetPair: u64:128.
+    let u64/i u64:0.
+    while lt /i u64:128
+        bufPush /bs /eb.
+        set /i add /i u64:1.
+    bufFreeze /bs.
+
+: Constructs an empty 128-bucket memoized `rawClient`.
 : @dc l8590044013
 pub v/rawClient/emptyRawClient
     const l/rawEntry/eb l/rawEntry: }.
-    let buf/l/rawEntry/bs bufNew l/rawEntry: u64:64.
+    let buf/l/rawEntry/bs bufNew l/rawEntry: u64:128.
     let u64/i u64:0.
-    while lt /i u64:64
+    while lt /i u64:128
         bufPush /bs /eb.
         set /i add /i u64:1.
+    const l/l/revTargetPair/erb emptyRevTargetBuckets.
     structNew rawClient:
         bufFreeze /bs
         emptyActiveBuckets
         false /u128Zero
         false /u128Zero
+        emptyNodeVerbBuckets
+        false /erb /erb
     }.
 
 : Looks up `nodeId` in `cli`'s active-status memo (`0` = miss).
 : @dc l8590044014
 v/u8/lookupActiveMemo rawClient/cli u128Val/nodeId
-    const u64/bIdx bitAnd u128Lo /nodeId } u64:63.
+    const u64/bIdx bitAnd u128Lo /nodeId } u64:127.
     foreach activeMemoEntry/e: get field /cli u32:1 } /bIdx
         if eq field /e u32:0 } /nodeId } return field /e u32:1.
     u8:0.
@@ -117,7 +154,7 @@ v/u8/lookupActiveMemo rawClient/cli u128Val/nodeId
 : @dc l8590044015
 v/rawClient/putActiveMemo rawClient/cli u128Val/nodeId u8/state
     const l/l/activeMemoEntry/buckets field /cli u32:1.
-    const u64/bIdx bitAnd u128Lo /nodeId } u64:63.
+    const u64/bIdx bitAnd u128Lo /nodeId } u64:127.
     const l/activeMemoEntry/oldB get /buckets /bIdx.
     let buf/activeMemoEntry/nb
         bufNew activeMemoEntry: add len /oldB } u64:1.
@@ -130,10 +167,50 @@ v/rawClient/putActiveMemo rawClient/cli u128Val/nodeId u8/state
             bufPush /nb /e.
     if not /replaced
         bufPush /nb structNew activeMemoEntry: /nodeId /state }.
-    let buf/l/activeMemoEntry/out bufNew l/activeMemoEntry: u64:64.
+    let buf/l/activeMemoEntry/out bufNew l/activeMemoEntry: u64:128.
     bufExtend /out /buckets.
     bufSet /out /bIdx bufFreeze /nb.
     with /cli u32:1 bufFreeze /out.
+
+: Looks up `nodeId` in `cli`'s verbatim-node cache -> `(tag, tokens)`
+: (`0`=miss, `1`=present, `2`=absent).
+: @dc l8590045963
+v/tup: u8 l/dcVal }/lookupNodeVerbCache rawClient/cli u128Val/nodeId
+    const u64/bIdx bitAnd u128Lo /nodeId } u64:127.
+    foreach nodeVerbEntry/e: get field /cli u32:6 } /bIdx
+        if eq field /e u32:0 } /nodeId
+            return tupNew: field /e u32:1 } field /e u32:2 } }.
+    tupNew: u8:0 l/dcVal: } }.
+
+: Inserts `(nodeId, tag, tokens)` into `nodeVerbBuckets` if absent.
+: @dc l8590045964
+v/l/l/nodeVerbEntry/putNodeVerbBuckets l/l/nodeVerbEntry/buckets
+        u128Val/nodeId u8/tag l/dcVal/toks
+    const u64/bIdx bitAnd u128Lo /nodeId } u64:127.
+    const l/nodeVerbEntry/oldB get /buckets /bIdx.
+    foreach nodeVerbEntry/e: /oldB
+        if eq field /e u32:0 } /nodeId } return /buckets.
+    let buf/nodeVerbEntry/nb
+        bufNew nodeVerbEntry: add len /oldB } u64:1.
+    bufExtend /nb /oldB.
+    bufPush /nb structNew nodeVerbEntry: /nodeId /tag /toks }.
+    let buf/l/nodeVerbEntry/out bufNew l/nodeVerbEntry: u64:128.
+    bufExtend /out /buckets.
+    bufSet /out /bIdx bufFreeze /nb.
+    bufFreeze /out.
+
+: Batch-inserts a page of `rawNodeRec`s into `cli`'s verbatim cache.
+: @dc l8590045965
+v/rawClient/cachePostingPageNodes rawClient/cli l/rawNodeRec/page
+    if eq len /page } u64:0 } return /cli.
+    let l/l/nodeVerbEntry/vbs field /cli u32:6.
+    foreach rawNodeRec/nr: /page
+        set /vbs
+            putNodeVerbBuckets /vbs
+                field /nr u32:0
+                u8:1
+                field /nr u32:1.
+    with /cli u32:6 /vbs.
 
 : Appends raw `[atom_dc]` `ch` onto `prefix`, escaping `203`, `255`,
 : `616` (and `311` / `312` when `quoteListDelims` is true) with
@@ -184,7 +261,7 @@ pub v/tup: b dcVal b u64 }/consumeRawAtom l/dcVal/tokens u64/pos
 : @dc l8590044018
 v/tup: b l/dcVal }/lookupRawCache l/l/rawEntry/buckets u64/reqHash
         l/dcVal/req
-    const u64/bIdx bitAnd /reqHash u64:63.
+    const u64/bIdx bitAnd /reqHash u64:127.
     foreach rawEntry/e: get /buckets /bIdx
         if
             and
@@ -197,12 +274,12 @@ v/tup: b l/dcVal }/lookupRawCache l/l/rawEntry/buckets u64/reqHash
 : @dc l8590044019
 v/l/l/rawEntry/insertRawCache l/l/rawEntry/buckets u64/reqHash
         l/dcVal/req l/dcVal/resp
-    const u64/bIdx bitAnd /reqHash u64:63.
+    const u64/bIdx bitAnd /reqHash u64:127.
     const l/rawEntry/oldB get /buckets /bIdx.
     let buf/rawEntry/nb bufNew rawEntry: add len /oldB } u64:1.
     bufExtend /nb /oldB.
     bufPush /nb structNew rawEntry: /reqHash /req /resp }.
-    let buf/l/rawEntry/out bufNew l/rawEntry: u64:64.
+    let buf/l/rawEntry/out bufNew l/rawEntry: u64:128.
     bufExtend /out /buckets.
     bufSet /out /bIdx bufFreeze /nb.
     bufFreeze /out.
@@ -337,12 +414,15 @@ pub v/tup: rawClient b l/dcVal }/pinRawClientTo rawClient/cliIn
     if eq /pinId /wm } return tupNew: /cli true l/dcVal: } }.
     if and field /cli u32:4 } eq field /cli u32:5 } /pinId
         return tupNew: /cli true l/dcVal: } }.
+    const l/l/revTargetPair/erb emptyRevTargetBuckets.
     const rawClient/pinned
         structNew rawClient:
             field /cli u32:0
             emptyActiveBuckets
             true /pinId
             true /pinId
+            emptyNodeVerbBuckets
+            false /erb /erb
         }.
     tupNew: /pinned true l/dcVal: } }.
 
@@ -351,6 +431,11 @@ pub v/tup: rawClient b l/dcVal }/pinRawClientTo rawClient/cliIn
 : @dc l8590044024
 pub v/tup: rawClient u8 l/dcVal }/rawQueryNodeVerbatim rawClient/cli
         u128Val/nodeId
+    const tup: u8 l/dcVal }/hit lookupNodeVerbCache /cli /nodeId.
+    if eq field /hit u32:0 } u8:1
+        return tupNew: /cli u8:1 field /hit u32:1 } }.
+    if eq field /hit u32:0 } u8:2
+        return tupNew: /cli u8:0 l/dcVal: } }.
     const l/dcVal/head
         pushRawAtom
             l/dcVal:
@@ -363,14 +448,19 @@ pub v/tup: rawClient u8 l/dcVal }/rawQueryNodeVerbatim rawClient/cli
         concat /head
             l/dcVal: /dcWildcardPattern /dcEndGraphNodeDefinition }.
     const tup: rawClient b l/dcVal }/cr rawCallCached /cli /req.
+    const rawClient/c1 field /cr u32:0.
     if not field /cr u32:1
-        return tupNew: field /cr u32:0 } u8:2 field /cr u32:2 } }.
+        return tupNew: /c1 u8:2 field /cr u32:2 } }.
     const l/dcVal/resp field /cr u32:2.
     if
         and
             eq len /resp } u64:1
             eq get /resp u64:0 } /dcOptionalAbsent
-        return tupNew: field /cr u32:0 } u8:0 l/dcVal: } }.
+        const rawClient/cAbs
+            with /c1 u32:6
+                putNodeVerbBuckets field /c1 u32:6 } /nodeId u8:2
+                    l/dcVal: }.
+        return tupNew: /cAbs u8:0 l/dcVal: } }.
     const tup: b dcVal l/dcVal u64 }/lit
         readEscapedLiteral /resp u64:0.
     if
@@ -381,11 +471,15 @@ pub v/tup: rawClient u8 l/dcVal }/rawQueryNodeVerbatim rawClient/cli
                 ne field /lit u32:3 } len /resp
         return
             tupNew:
-                field /cr u32:0
+                /c1
                 u8:2
                 errRecord b"Malformed raw node verbatim response"
             }.
-    tupNew: field /cr u32:0 } u8:1 field /lit u32:2 } }.
+    const l/dcVal/pay field /lit u32:2.
+    const rawClient/cHit
+        with /c1 u32:6
+            putNodeVerbBuckets field /c1 u32:6 } /nodeId u8:1 /pay.
+    tupNew: /cHit u8:1 /pay }.
 
 : Queries all raw node IDs `<= watermark` whose verbatim tokens equal
 : `targetTokens` -> `(cli, ok, ids, errTokens)`.
@@ -555,6 +649,7 @@ pub v/tup: rawClient b l/rawNodeRec l/dcVal }/rawQueryAllPostings
         set /curCli field /pr u32:0.
         if not field /pr u32:1 } } return /pr.
         const l/rawNodeRec/page field /pr u32:2.
+        set /curCli cachePostingPageNodes /curCli /page.
         const u64/k len /page.
         if eq /k u64:0 } break.
         bufExtend /all /page.
@@ -604,6 +699,67 @@ v/b/tokensAreHasAStmt l/dcVal/tokens
             return eq field /iv u32:1 } /dcHasA.
     false.
 
+: Inserts `(targetId, stmtId)` into 128-bucket `revTargetPair` table.
+: @dc l8590045966
+v/l/l/revTargetPair/pushRevTargetPair l/l/revTargetPair/buckets
+        u128Val/tid u128Val/sid
+    const u64/bIdx bitAnd u128Lo /tid } u64:127.
+    const l/revTargetPair/oldB get /buckets /bIdx.
+    let buf/revTargetPair/nb
+        bufNew revTargetPair: add len /oldB } u64:1.
+    bufExtend /nb /oldB.
+    bufPush /nb structNew revTargetPair: /tid /sid }.
+    let buf/l/revTargetPair/out bufNew l/revTargetPair: u64:128.
+    bufExtend /out /buckets.
+    bufSet /out /bIdx bufFreeze /nb.
+    bufFreeze /out.
+
+: Preloads all `Dc 591` and `Dc 592` postings once at `cli`'s pin ->
+: `(cli, ok, errTokens)`.
+: @dc l8590045967
+v/tup: rawClient b l/dcVal }/ensureRevTablesLoaded rawClient/cli
+    if field /cli u32:7 } return tupNew: /cli true l/dcVal: } }.
+    let rawClient/curCli /cli.
+    let l/l/revTargetPair/supB emptyRevTargetBuckets.
+    let l/l/revTargetPair/retB emptyRevTargetBuckets.
+    const tup: rawClient b l/rawNodeRec l/dcVal }/supRes
+        rawQueryAllPostings /curCli l/dcVal: /dcSupersedes }.
+    set /curCli field /supRes u32:0.
+    if not field /supRes u32:1
+        return tupNew: /curCli false field /supRes u32:3 } }.
+    foreach rawNodeRec/sr: field /supRes u32:2
+        const u128Val/sid field /sr u32:0.
+        const tup: b dcVal dcVal dcVal }/sp
+            parseDirectStmt field /sr u32:1.
+        if and field /sp u32:0 } eq field /sp u32:1 } /dcSupersedes
+            const u128Val/tid dcToU128Raw field /sp u32:3.
+            if ne /sid /tid
+                set /supB pushRevTargetPair /supB /tid /sid.
+    const tup: rawClient b l/rawNodeRec l/dcVal }/retRes
+        rawQueryAllPostings /curCli l/dcVal: /dcRetracts }.
+    set /curCli field /retRes u32:0.
+    if not field /retRes u32:1
+        return tupNew: /curCli false field /retRes u32:3 } }.
+    foreach rawNodeRec/rr: field /retRes u32:2
+        const u128Val/rid field /rr u32:0.
+        const tup: b dcVal dcVal dcVal }/rp
+            parseDirectStmt field /rr u32:1.
+        if
+            and
+                field /rp u32:0
+                and
+                    eq field /rp u32:1 } /dcRetracts
+                    eq field /rp u32:2 } /dcEnclosingDocument
+            const u128Val/tid dcToU128Raw field /rp u32:3.
+            if ne /rid /tid
+                set /retB pushRevTargetPair /retB /tid /rid.
+    set /curCli
+        with
+            with with /curCli u32:7 true } u32:8 /supB
+            u32:9
+            /retB.
+    tupNew: /curCli true l/dcVal: } }.
+
 : Evaluates active status of `nodeId` at `cli`'s snapshot watermark ->
 : `(cli, ok, isActive, errTokens)`.
 : @dc l8590044030
@@ -614,7 +770,15 @@ pub v/tup: rawClient b b l/dcVal }/isNodeActive rawClient/cli
         return tupNew: /cli true true l/dcVal: } }.
     if eq /memo u8:2
         return tupNew: /cli true false l/dcVal: } }.
-    let rawClient/curCli putActiveMemo /cli /nodeId u8:3.
+    const tup: rawClient b l/dcVal }/rv ensureRevTablesLoaded /cli.
+    if not field /rv u32:1
+        return
+            tupNew:
+                field /rv u32:0
+                false false
+                field /rv u32:2
+            }.
+    let rawClient/curCli putActiveMemo field /rv u32:0 } /nodeId u8:3.
     const tup: rawClient u8 l/dcVal }/nr
         rawQueryNodeVerbatim /curCli /nodeId.
     set /curCli field /nr u32:0.
@@ -624,56 +788,25 @@ pub v/tup: rawClient b b l/dcVal }/isNodeActive rawClient/cli
         set /curCli putActiveMemo /curCli /nodeId u8:2.
         return tupNew: /curCli true false l/dcVal: } }.
     const l/dcVal/nodeToks field /nr u32:2.
-    const dcVal/nodeDc dcFromU128Raw /nodeId.
-    const tup: rawClient b l/rawNodeRec l/dcVal }/supRes
-        rawQueryAllPostings /curCli
-            l/dcVal: /dcSupersedes /nodeDc }.
-    set /curCli field /supRes u32:0.
-    if not field /supRes u32:1
-        return tupNew: /curCli false false field /supRes u32:3 } }.
-    foreach rawNodeRec/sr: field /supRes u32:2
-        const u128Val/sid field /sr u32:0.
-        if ne /sid /nodeId
-            const tup: b dcVal dcVal dcVal }/sp
-                parseDirectStmt field /sr u32:1.
-            if
-                and
-                    field /sp u32:0
-                    and
-                        eq field /sp u32:1 } /dcSupersedes
-                        eq field /sp u32:3 } /nodeDc
-                const tup: rawClient b b l/dcVal }/sa
-                    rec /curCli /sid.
-                set /curCli field /sa u32:0.
-                if not field /sa u32:1 } } return /sa.
-                if field /sa u32:2
-                    set /curCli putActiveMemo /curCli /nodeId u8:2.
-                    return tupNew: /curCli true false l/dcVal: } }.
-    const tup: rawClient b l/rawNodeRec l/dcVal }/retRes
-        rawQueryAllPostings /curCli l/dcVal: /dcRetracts /nodeDc }.
-    set /curCli field /retRes u32:0.
-    if not field /retRes u32:1
-        return tupNew: /curCli false false field /retRes u32:3 } }.
-    foreach rawNodeRec/rr: field /retRes u32:2
-        const u128Val/rid field /rr u32:0.
-        if ne /rid /nodeId
-            const tup: b dcVal dcVal dcVal }/rp
-                parseDirectStmt field /rr u32:1.
-            if
-                and
-                    field /rp u32:0
-                    and
-                        eq field /rp u32:1 } /dcRetracts
-                        and
-                            eq field /rp u32:2 } /dcEnclosingDocument
-                            eq field /rp u32:3 } /nodeDc
-                const tup: rawClient b b l/dcVal }/ra
-                    rec /curCli /rid.
-                set /curCli field /ra u32:0.
-                if not field /ra u32:1 } } return /ra.
-                if field /ra u32:2
-                    set /curCli putActiveMemo /curCli /nodeId u8:2.
-                    return tupNew: /curCli true false l/dcVal: } }.
+    const u64/bIdx bitAnd u128Lo /nodeId } u64:127.
+    foreach revTargetPair/sp: get field /curCli u32:8 } /bIdx
+        if eq field /sp u32:0 } /nodeId
+            const tup: rawClient b b l/dcVal }/sa
+                rec /curCli field /sp u32:1.
+            set /curCli field /sa u32:0.
+            if not field /sa u32:1 } } return /sa.
+            if field /sa u32:2
+                set /curCli putActiveMemo /curCli /nodeId u8:2.
+                return tupNew: /curCli true false l/dcVal: } }.
+    foreach revTargetPair/rp: get field /curCli u32:9 } /bIdx
+        if eq field /rp u32:0 } /nodeId
+            const tup: rawClient b b l/dcVal }/ra
+                rec /curCli field /rp u32:1.
+            set /curCli field /ra u32:0.
+            if not field /ra u32:1 } } return /ra.
+            if field /ra u32:2
+                set /curCli putActiveMemo /curCli /nodeId u8:2.
+                return tupNew: /curCli true false l/dcVal: } }.
     const tup: b dcVal dcVal dcVal }/selfP parseDirectStmt /nodeToks.
     if field /selfP u32:0
         const dcVal/sv field /selfP u32:1.

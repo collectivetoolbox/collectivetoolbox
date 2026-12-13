@@ -7249,10 +7249,11 @@ fn run_graph_converter_chain_inner(
     Ok(last_doc)
 }
 
-const FORMAT_STAGE_R3_TO_STAGE_L3_GID: u128 = 2_229_905;
-const FORMAT_BUNDLE_STAGE1_FOR_WASM_GID: u128 = 2_229_907;
-const FORMAT_BUNDLE_STAGER_BOOTSTRAP_GID: u128 = 2_229_908;
-const FORMAT_U8_GID: u128 = 2_228_427;
+fn format_dc_gid(fmt: ctb_utilities::format_id::FormatId) -> Result<u128> {
+    fmt.dc_id().with_context(|| {
+        format!("FormatId::{} has no assigned Document Character ID", fmt.ident())
+    })
+}
 
 std::thread_local! {
     static BOOTSTRAP_BUNDLER_DEPTH: std::cell::Cell<usize> =
@@ -7356,11 +7357,13 @@ fn is_bootstrap_infrastructure_routine(
     routine_dc: DcChar,
     sg: &ctb_formats_dcdata::seed_graph::SeedGraphIndex,
 ) -> bool {
+    use ctb_utilities::format_id::FormatId;
+
     let gid = routine_dc.to_u128();
     if gid == ctb_formats_dcdata::dc::DC_MINIMAL_SYSTEM_GRAPH_QUERY.to_u128()
-        || gid == FORMAT_STAGE_R3_TO_STAGE_L3_GID
-        || gid == FORMAT_BUNDLE_STAGE1_FOR_WASM_GID
-        || gid == FORMAT_BUNDLE_STAGER_BOOTSTRAP_GID
+        || FormatId::StageR3ToStageL3.dc_id() == Some(gid)
+        || FormatId::BundleStage1ForWasm.dc_id() == Some(gid)
+        || FormatId::BundleStageRBootstrap.dc_id() == Some(gid)
     {
         return true;
     }
@@ -7399,7 +7402,9 @@ fn push_ascii_ident_tokens(out: &mut Vec<DcChar>, ascii: &[u8]) {
     out.push(ctb_formats_dcdata::dc::DC_END_IDENTIFIER);
 }
 
-fn build_stage1_bytes_entry_module_tokens(routine_dc: DcChar) -> Vec<DcChar> {
+fn build_stage1_bytes_entry_module_tokens(
+    routine_dc: DcChar,
+) -> Result<Vec<DcChar>> {
     use ctb_formats_dcdata::dc::{
         DC_BEGIN_MODULE, DC_BEGIN_ROUTINE_CALL, DC_BEGIN_ROUTINE_DECL,
         DC_BOOLEAN_FALSE, DC_END_MODULE, DC_END_ROUTINE_CALL,
@@ -7408,7 +7413,9 @@ fn build_stage1_bytes_entry_module_tokens(routine_dc: DcChar) -> Vec<DcChar> {
         DC_STAGEL_LIST_TYPE, DC_START_ENCAPSULATION_BINARY, DC_TYPED_VALUE_REF,
     };
 
-    let fmt_u8 = DcChar::from_u128(FORMAT_U8_GID);
+    let fmt_u8 = DcChar::from_u128(format_dc_gid(
+        ctb_utilities::format_id::FormatId::U8,
+    )?);
     let mut out = Vec::with_capacity(32);
     out.push(DC_BEGIN_MODULE);
     out.push(DC_OPTIONAL_ABSENT);
@@ -7437,7 +7444,7 @@ fn build_stage1_bytes_entry_module_tokens(routine_dc: DcChar) -> Vec<DcChar> {
     out.push(DC_END_ROUTINE_CALL);
     out.push(DC_END_ROUTINE_DECL);
     out.push(DC_END_MODULE);
-    out
+    Ok(out)
 }
 
 fn compile_and_cache_stage0_f1683_wasm_bytes(
@@ -7457,8 +7464,9 @@ fn compile_and_cache_stage0_f1683_wasm_bytes(
         >,
     > = std::sync::OnceLock::new();
 
-    let f1683_sh =
-        DcShorthand::from_global_id(FORMAT_BUNDLE_STAGE1_FOR_WASM_GID);
+    let f1683_gid =
+        format_dc_gid(ctb_utilities::format_id::FormatId::BundleStage1ForWasm)?;
+    let f1683_sh = DcShorthand::from_global_id(f1683_gid);
     let head_res_holder;
     let (boot_sg, boot_res): (
         &ctb_formats_dcdata::seed_graph::SeedGraphIndex,
@@ -7477,7 +7485,7 @@ fn compile_and_cache_stage0_f1683_wasm_bytes(
     let sub_target =
         ctb_formats_dcdata::seed_graph::SystemWasmSubstituteTarget {
             subject: f1683_sh,
-            global_id: FORMAT_BUNDLE_STAGE1_FOR_WASM_GID,
+            global_id: f1683_gid,
             defining_node_id: 0,
             chunk_prefix: String::new(),
             kind: SystemWasmSubstituteTargetKind::StandaloneWasm,
@@ -7580,8 +7588,10 @@ fn compile_and_cache_stage1_f1684_wasm_bytes(
     static COMPILE_LOCK: std::sync::OnceLock<std::sync::Mutex<()>> =
         std::sync::OnceLock::new();
 
-    let f1684_sh =
-        DcShorthand::from_global_id(FORMAT_BUNDLE_STAGER_BOOTSTRAP_GID);
+    let f1684_gid = format_dc_gid(
+        ctb_utilities::format_id::FormatId::BundleStageRBootstrap,
+    )?;
+    let f1684_sh = DcShorthand::from_global_id(f1684_gid);
     let head_res_holder;
     let (boot_sg, boot_res): (
         &ctb_formats_dcdata::seed_graph::SeedGraphIndex,
@@ -7600,7 +7610,7 @@ fn compile_and_cache_stage1_f1684_wasm_bytes(
     let sub_target =
         ctb_formats_dcdata::seed_graph::SystemWasmSubstituteTarget {
             subject: f1684_sh,
-            global_id: FORMAT_BUNDLE_STAGER_BOOTSTRAP_GID,
+            global_id: f1684_gid,
             defining_node_id: 0,
             chunk_prefix: String::new(),
             kind: SystemWasmSubstituteTargetKind::StageLRoutineBytes,
@@ -7636,9 +7646,8 @@ fn compile_and_cache_stage1_f1684_wasm_bytes(
         return Ok((std::sync::Arc::clone(hit), None));
     }
 
-    let entry_mod = build_stage1_bytes_entry_module_tokens(DcChar::from_u128(
-        FORMAT_BUNDLE_STAGER_BOOTSTRAP_GID,
-    ));
+    let entry_mod =
+        build_stage1_bytes_entry_module_tokens(DcChar::from_u128(f1684_gid))?;
     let bundled = run_stage0_f1683_bundler(&entry_mod, boot_sg, boot_res)?;
     let stagel_src_sh = DcShorthand::from_global_id(
         ctb_formats_dcdata::dc::DC_BEGIN_MODULE.to_u128(),
@@ -7876,10 +7885,11 @@ fn bundle_routine_entry_in_graph(
     resolver: &dyn SyntaxRuleResolver,
 ) -> Result<Vec<DcChar>> {
     let gid = routine_dc.to_u128();
-    if gid == FORMAT_STAGE_R3_TO_STAGE_L3_GID
-        || gid == FORMAT_BUNDLE_STAGER_BOOTSTRAP_GID
+    if ctb_utilities::format_id::FormatId::StageR3ToStageL3.dc_id() == Some(gid)
+        || ctb_utilities::format_id::FormatId::BundleStageRBootstrap.dc_id()
+            == Some(gid)
     {
-        return Ok(build_stage1_bytes_entry_module_tokens(routine_dc));
+        return build_stage1_bytes_entry_module_tokens(routine_dc);
     }
 
     let mut spec = Vec::with_capacity(3);
@@ -7938,8 +7948,10 @@ fn cached_bundle_stagel_converter_entry_for_wasm(
         return Ok(std::sync::Arc::clone(hit));
     }
 
-    let is_seed = converter_dc.to_u128() == FORMAT_STAGE_R3_TO_STAGE_L3_GID
-        || converter_dc.to_u128() == FORMAT_BUNDLE_STAGER_BOOTSTRAP_GID;
+    let is_seed = ctb_utilities::format_id::FormatId::StageR3ToStageL3.dc_id()
+        == Some(converter_dc.to_u128())
+        || ctb_utilities::format_id::FormatId::BundleStageRBootstrap.dc_id()
+            == Some(converter_dc.to_u128());
     let bundled = with_bootstrap_bundler_depth_if(is_seed, || {
         let entry_or_bundled = bundle_routine_entry_in_graph(
             converter_dc,

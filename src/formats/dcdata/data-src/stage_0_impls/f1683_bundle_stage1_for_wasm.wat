@@ -188,12 +188,16 @@
   (global $ret_i64_lo        (mut i64) (i64.const 0))
   (global $ret_i64_hi        (mut i64) (i64.const 0))
 
-  ;; Pin state, error buffer, and 64-bucket raw graph caches
-  (global $has_pin           (mut i32) (i32.const 0))
-  (global $pin_id            (mut i64) (i64.const 0))
-  (global $err_toks          (mut i32) (i32.const 0))
-  (global $raw_cache_buckets (mut i32) (i32.const 0)) ;; 64 * i32 ($buf of RawCacheEntry*)
-  (global $act_memo_buckets  (mut i32) (i32.const 0)) ;; 64 * i32 ($buf of ActMemoEntry*)
+  ;; Pin state, error buffer, and 1024-bucket raw graph / active-folding caches
+  (global $has_pin             (mut i32) (i32.const 0))
+  (global $pin_id              (mut i64) (i64.const 0))
+  (global $err_toks            (mut i32) (i32.const 0))
+  (global $raw_cache_buckets   (mut i32) (i32.const 0)) ;; 1024 * i32 ($buf of RawCacheEntry* or 0)
+  (global $act_memo_buckets    (mut i32) (i32.const 0)) ;; 1024 * i32 ($buf of ActMemoEntry* or 0)
+  (global $node_verb_buckets   (mut i32) (i32.const 0)) ;; 1024 * i32 ($buf of NodeVerbEntry* or 0)
+  (global $rev_tables_loaded   (mut i32) (i32.const 0)) ;; 1 once [Dc 591] / [Dc 592] tables indexed
+  (global $sup_target_buckets  (mut i32) (i32.const 0)) ;; 1024 * i32 ($buf of TargetSidPair* or 0)
+  (global $ret_target_buckets  (mut i32) (i32.const 0)) ;; 1024 * i32 ($buf of TargetSidPair* or 0)
 
   ;; Option B host capability yield hook (rewritten at runtime by `wasm_quota`)
   (func $__ctb_capability_yield (export "__ctb_capability_yield")
@@ -794,6 +798,7 @@
     (local $c   i32)
     (local $au  i32)
     (local $dig i32)
+    (when (i32.eqz $b) (return 0))
     (set $ptr (i32.load $b))
     (set $len (i32.load offset=4 $b))
     (when (i32.eqz $len) (return 0))
@@ -1397,9 +1402,10 @@
         (call $tok_push_cp $out $DC_BEGIN_FORMAT_REPR)
         (call $tok_push_cp $out $FMT_FILENAME)
         (set $seg (call $buf_get_i32 $segs_b $i))
-        (if (i32.and $ids_tb (i32.lt_u $i (call $tok_count $ids_tb)))
-          (then (set $sid (call $tok_lo $ids_tb $i)))
-          (else (set $sid (i64.const 0))))
+        (set $sid (i64.const 0))
+        (when $ids_tb
+          (when (i32.lt_u $i (call $tok_count $ids_tb))
+            (set $sid (call $tok_lo $ids_tb $i))))
         (if (i32.and (i32.eq $seg_mode 1) (i64.gt_u $sid (i64.const 0)))
           (then (call $tok_push_u64 $out $sid))
           (else
@@ -2140,21 +2146,65 @@
   ;; ---------------------------------------------------------------------------
 
   (func $init_raw_caches
-    (local $rc i32)
-    (local $am i32)
-    (local $i  i32)
-    (set $rc (call $alloc 256))
-    (set $am (call $alloc 256))
+    (global.set $raw_cache_buckets (call $alloc 4096))
+    (global.set $act_memo_buckets (call $alloc 4096))
+    (global.set $node_verb_buckets (call $alloc 4096))
+    (global.set $rev_tables_loaded 0)
+    (global.set $sup_target_buckets (call $alloc 4096))
+    (global.set $ret_target_buckets (call $alloc 4096)))
+
+  (func $get_or_init_bucket1024 (param $table i32) (param $b_idx i32) (result i32)
+    (local $slot i32)
+    (local $b    i32)
+    (set $slot (i32.add $table (i32.shl (i32.and $b_idx 1023) 2)))
+    (set $b (i32.load $slot))
+    (when (i32.eqz $b)
+      (set $b (call $buf_new 16))
+      (i32.store $slot $b))
+    (get $b))
+
+  (func $lookup_node_verb_cache (param $node_id i64) (result i32)
+    (local $slot   i32)
+    (local $bucket i32)
+    (local $n      i32)
+    (local $i      i32)
+    (local $ent    i32)
+    (set $slot (i32.add $node_verb_buckets (i32.shl (i32.and (i32.wrap_i64 $node_id) 1023) 2)))
+    (set $bucket (i32.load $slot))
+    (when (i32.eqz $bucket) (return 0))
+    (set $n (call $buf_count_i32 $bucket))
     (set $i 0)
     (block $done
       (loop $lp
-        (br_if $done (i32.ge_u $i 64))
-        (i32.store (i32.add $rc (i32.shl $i 2)) (call $buf_new 16))
-        (i32.store (i32.add $am (i32.shl $i 2)) (call $buf_new 16))
+        (br_if $done (i32.ge_u $i $n))
+        (set $ent (call $buf_get_i32 $bucket $i))
+        (when (i64.eq (i64.load $ent) $node_id)
+          (global.set $ret_i32_a (i32.load offset=12 $ent))
+          (return (i32.load offset=8 $ent)))
         (set $i (i32.add $i 1))
         (br $lp)))
-    (global.set $raw_cache_buckets $rc)
-    (global.set $act_memo_buckets $am))
+    (i32.const 0))
+
+  (func $put_node_verb_cache (param $node_id i64) (param $state i32) (param $tb i32)
+    (local $bucket i32)
+    (local $n      i32)
+    (local $i      i32)
+    (local $ent    i32)
+    (set $bucket (call $get_or_init_bucket1024 $node_verb_buckets (i32.wrap_i64 $node_id)))
+    (set $n (call $buf_count_i32 $bucket))
+    (set $i 0)
+    (block $done
+      (loop $lp
+        (br_if $done (i32.ge_u $i $n))
+        (set $ent (call $buf_get_i32 $bucket $i))
+        (when (i64.eq (i64.load $ent) $node_id) (return))
+        (set $i (i32.add $i 1))
+        (br $lp)))
+    (set $ent (call $alloc 16))
+    (i64.store $ent $node_id)
+    (i32.store offset=8 $ent $state)
+    (i32.store offset=12 $ent $tb)
+    (call $buf_push_i32 $bucket $ent))
 
   (func $hash_tok_buf (param $tb i32) (result i32)
     (local $n  i32)
@@ -2198,8 +2248,8 @@
         (set $eff_tb $req_tb)))
 
     (set $h (call $hash_tok_buf $eff_tb))
-    (set $b_idx (i32.and $h 63))
-    (set $bucket (i32.load (i32.add $raw_cache_buckets (i32.shl $b_idx 2))))
+    (set $b_idx (i32.and $h 1023))
+    (set $bucket (call $get_or_init_bucket1024 $raw_cache_buckets $b_idx))
     (set $bn (call $buf_count_i32 $bucket))
     (set $bi 0)
     (block $cdone
@@ -2272,8 +2322,12 @@
 
   ;; Queries verbatim raw tokens of `$node_id` -> `0` absent, `1` present (`$ret_i32_a = tb`), `2` err.
   (func $raw_query_node_verbatim (param $node_id i64) (result i32)
-    (local $req  i32)
-    (local $resp i32)
+    (local $cached i32)
+    (local $req    i32)
+    (local $resp   i32)
+    (set $cached (call $lookup_node_verb_cache $node_id))
+    (when (i32.eq $cached 1) (return 1))
+    (when (i32.eq $cached 2) (return 0))
     (set $req (call $tok_buf_new 8))
     (call $tok_push_cp $req $DC_RAW_SYSTEM_GRAPH_QUERY)
     (call $tok_push_cp $req $DC_BEGIN_GRAPH_NODE_DEF)
@@ -2286,6 +2340,7 @@
       (i32.and
         (i32.eq (call $tok_count $resp) 1)
         (i32.eq (call $tok_cp $resp 0) $DC_OPTIONAL_ABSENT))
+      (call $put_node_verb_cache $node_id 2 0)
       (return 0))
     (when (i32.eqz (call $read_escaped_literal $resp 0))
       ;; "Bad node lit"
@@ -2297,6 +2352,7 @@
         (i32.ne $ret_i32_c (call $tok_count $resp)))
       (call $set_err_short 12 (i64.const 0x65646f6e20646142) (i64.const 0x74696c20))
       (return 2))
+    (call $put_node_verb_cache $node_id 1 $ret_i32_b)
     (global.set $ret_i32_a $ret_i32_b)
     (i32.const 1))
 
@@ -2436,6 +2492,7 @@
             (set $rec (call $alloc 16))
             (i64.store $rec $nid)
             (i32.store offset=8 $rec $ret_i32_b)
+            (call $put_node_verb_cache $nid 1 $ret_i32_b)
             (call $buf_push_i32 $all $rec)
             (set $has_after 1)
             (set $after_id $nid)
@@ -2484,13 +2541,14 @@
     (i32.const 0))
 
   (func $lookup_active_memo (param $node_id i64) (result i32)
-    (local $b_idx  i32)
+    (local $slot   i32)
     (local $bucket i32)
     (local $n      i32)
     (local $i      i32)
     (local $ent    i32)
-    (set $b_idx (i32.and (i32.wrap_i64 $node_id) 63))
-    (set $bucket (i32.load (i32.add $act_memo_buckets (i32.shl $b_idx 2))))
+    (set $slot (i32.add $act_memo_buckets (i32.shl (i32.and (i32.wrap_i64 $node_id) 1023) 2)))
+    (set $bucket (i32.load $slot))
+    (when (i32.eqz $bucket) (return 0))
     (set $n (call $buf_count_i32 $bucket))
     (set $i 0)
     (block $done
@@ -2504,13 +2562,11 @@
     (i32.const 0))
 
   (func $put_active_memo (param $node_id i64) (param $state i32)
-    (local $b_idx  i32)
     (local $bucket i32)
     (local $n      i32)
     (local $i      i32)
     (local $ent    i32)
-    (set $b_idx (i32.and (i32.wrap_i64 $node_id) 63))
-    (set $bucket (i32.load (i32.add $act_memo_buckets (i32.shl $b_idx 2))))
+    (set $bucket (call $get_or_init_bucket1024 $act_memo_buckets (i32.wrap_i64 $node_id)))
     (set $n (call $buf_count_i32 $bucket))
     (set $i 0)
     (block $done
@@ -2527,16 +2583,87 @@
     (i32.store offset=8 $ent $state)
     (call $buf_push_i32 $bucket $ent))
 
+  ;; Preloads all `Dc 591` (`Supersedes`) and `Dc 592` (`Retracts`) postings once per session
+  ;; into `$sup_target_buckets` / `$ret_target_buckets` indexed by target `obj_id` (`1`=ok, `0`=err).
+  (func $ensure_rev_tables_loaded (result i32)
+    (local $req_tb i32)
+    (local $posts  i32)
+    (local $pn     i32)
+    (local $pi     i32)
+    (local $rec    i32)
+    (local $sid    i64)
+    (local $tid    i64)
+    (local $st     i32)
+    (local $pair   i32)
+    (local $bucket i32)
+    (when (global.get $rev_tables_loaded) (return 1))
+    (set $st (call $alloc 40))
+
+    ;; 1. All `[Dc 591]` postings
+    (set $req_tb (call $tok_buf_new 2))
+    (call $tok_push_cp $req_tb $DC_SUPERSEDES)
+    (set $posts (call $raw_query_all_postings $req_tb))
+    (when (i32.eqz $posts) (return 0))
+    (set $pn (call $buf_count_i32 $posts))
+    (set $pi 0)
+    (block $sdone
+      (loop $slp
+        (br_if $sdone (i32.ge_u $pi $pn))
+        (set $rec (call $buf_get_i32 $posts $pi))
+        (set $sid (i64.load $rec))
+        (when (call $parse_direct_stmt (i32.load offset=8 $rec) $st)
+          (when (i32.and (i32.eq (i32.load $st) $DC_SUPERSEDES) (i64.eqz (i64.load offset=32 $st)))
+            (set $tid (i64.load offset=24 $st))
+            (when (i64.ne $sid $tid)
+              (set $bucket (call $get_or_init_bucket1024 $sup_target_buckets (i32.wrap_i64 $tid)))
+              (set $pair (call $alloc 16))
+              (i64.store $pair $tid)
+              (i64.store offset=8 $pair $sid)
+              (call $buf_push_i32 $bucket $pair))))
+        (set $pi (i32.add $pi 1))
+        (br $slp)))
+
+    ;; 2. All `[Dc 592]` postings
+    (set $req_tb (call $tok_buf_new 2))
+    (call $tok_push_cp $req_tb $DC_RETRACTS)
+    (set $posts (call $raw_query_all_postings $req_tb))
+    (when (i32.eqz $posts) (return 0))
+    (set $pn (call $buf_count_i32 $posts))
+    (set $pi 0)
+    (block $rdone
+      (loop $rlp
+        (br_if $rdone (i32.ge_u $pi $pn))
+        (set $rec (call $buf_get_i32 $posts $pi))
+        (set $sid (i64.load $rec))
+        (when (call $parse_direct_stmt (i32.load offset=8 $rec) $st)
+          (when
+            (i32.and
+              (i32.eq (i32.load $st) $DC_RETRACTS)
+              (i32.and
+                (i32.and (i64.eqz (i64.load offset=16 $st)) (i64.eq (i64.load offset=8 $st) (i64.const 1114727)))
+                (i64.eqz (i64.load offset=32 $st))))
+            (set $tid (i64.load offset=24 $st))
+            (when (i64.ne $sid $tid)
+              (set $bucket (call $get_or_init_bucket1024 $ret_target_buckets (i32.wrap_i64 $tid)))
+              (set $pair (call $alloc 16))
+              (i64.store $pair $tid)
+              (i64.store offset=8 $pair $sid)
+              (call $buf_push_i32 $bucket $pair))))
+        (set $pi (i32.add $pi 1))
+        (br $rlp)))
+
+    (global.set $rev_tables_loaded 1)
+    (i32.const 1))
+
   ;; Evaluates active status of `$node_id` (`1` = active, `0` = inactive, `-1` = error).
   (func $is_node_active (param $node_id i64) (result i32)
     (local $memo      i32)
     (local $tag       i32)
     (local $node_tb   i32)
-    (local $req_tb    i32)
-    (local $posts     i32)
+    (local $bucket    i32)
     (local $pn        i32)
     (local $pi        i32)
-    (local $rec       i32)
+    (local $pair      i32)
     (local $sid       i64)
     (local $st        i32)
     (local $sub_act   i32)
@@ -2549,6 +2676,7 @@
     (set $memo (call $lookup_active_memo $node_id))
     (when (i32.or (i32.eq $memo 1) (i32.eq $memo 3)) (return 1))
     (when (i32.eq $memo 2) (return 0))
+    (when (i32.eqz (call $ensure_rev_tables_loaded)) (return -1))
 
     (call $put_active_memo $node_id 3)
     (set $tag (call $raw_query_node_verbatim $node_id))
@@ -2559,61 +2687,43 @@
     (set $node_tb $ret_i32_a)
     (set $st (call $alloc 40))
 
-    ;; 1. Incoming `Dc 591` (`Supersedes`) postings
-    (set $req_tb (call $tok_buf_new 4))
-    (call $tok_push_cp $req_tb $DC_SUPERSEDES)
-    (call $tok_push_u64 $req_tb $node_id)
-    (set $posts (call $raw_query_all_postings $req_tb))
-    (when (i32.eqz $posts) (return -1))
-    (set $pn (call $buf_count_i32 $posts))
-    (set $pi 0)
-    (block $sdone
-      (loop $slp
-        (br_if $sdone (i32.ge_u $pi $pn))
-        (set $rec (call $buf_get_i32 $posts $pi))
-        (set $sid (i64.load $rec))
-        (when (i64.ne $sid $node_id)
-          (when (call $parse_direct_stmt (i32.load offset=8 $rec) $st)
-            (when
-              (i32.and
-                (i32.eq (i32.load $st) $DC_SUPERSEDES)
-                (i32.and (i64.eqz (i64.load offset=32 $st)) (i64.eq (i64.load offset=24 $st) $node_id)))
-              (set $sub_act (call $is_node_active $sid))
-              (when (i32.lt_s $sub_act 0) (return -1))
-              (when $sub_act
-                (call $put_active_memo $node_id 2)
-                (return 0)))))
-        (set $pi (i32.add $pi 1))
-        (br $slp)))
+    ;; 1. Incoming `Dc 591` (`Supersedes`) postings from preloaded table
+    (set $bucket (i32.load (i32.add $sup_target_buckets (i32.shl (i32.and (i32.wrap_i64 $node_id) 1023) 2))))
+    (when $bucket
+      (set $pn (call $buf_count_i32 $bucket))
+      (set $pi 0)
+      (block $sdone
+        (loop $slp
+          (br_if $sdone (i32.ge_u $pi $pn))
+          (set $pair (call $buf_get_i32 $bucket $pi))
+          (when (i64.eq (i64.load $pair) $node_id)
+            (set $sid (i64.load offset=8 $pair))
+            (set $sub_act (call $is_node_active $sid))
+            (when (i32.lt_s $sub_act 0) (return -1))
+            (when $sub_act
+              (call $put_active_memo $node_id 2)
+              (return 0)))
+          (set $pi (i32.add $pi 1))
+          (br $slp))))
 
-    ;; 2. Incoming `Dc 592` (`Retracts`) postings
-    (set $req_tb (call $tok_buf_new 4))
-    (call $tok_push_cp $req_tb $DC_RETRACTS)
-    (call $tok_push_u64 $req_tb $node_id)
-    (set $posts (call $raw_query_all_postings $req_tb))
-    (when (i32.eqz $posts) (return -1))
-    (set $pn (call $buf_count_i32 $posts))
-    (set $pi 0)
-    (block $rdone
-      (loop $rlp
-        (br_if $rdone (i32.ge_u $pi $pn))
-        (set $rec (call $buf_get_i32 $posts $pi))
-        (set $sid (i64.load $rec))
-        (when (i64.ne $sid $node_id)
-          (when (call $parse_direct_stmt (i32.load offset=8 $rec) $st)
-            (when
-              (i32.and
-                (i32.eq (i32.load $st) $DC_RETRACTS)
-                (i32.and
-                  (i32.and (i64.eqz (i64.load offset=16 $st)) (i64.eq (i64.load offset=8 $st) (i64.const 1114727)))
-                  (i32.and (i64.eqz (i64.load offset=32 $st)) (i64.eq (i64.load offset=24 $st) $node_id))))
-              (set $sub_act (call $is_node_active $sid))
-              (when (i32.lt_s $sub_act 0) (return -1))
-              (when $sub_act
-                (call $put_active_memo $node_id 2)
-                (return 0)))))
-        (set $pi (i32.add $pi 1))
-        (br $rlp)))
+    ;; 2. Incoming `Dc 592` (`Retracts`) postings from preloaded table
+    (set $bucket (i32.load (i32.add $ret_target_buckets (i32.shl (i32.and (i32.wrap_i64 $node_id) 1023) 2))))
+    (when $bucket
+      (set $pn (call $buf_count_i32 $bucket))
+      (set $pi 0)
+      (block $rdone
+        (loop $rlp
+          (br_if $rdone (i32.ge_u $pi $pn))
+          (set $pair (call $buf_get_i32 $bucket $pi))
+          (when (i64.eq (i64.load $pair) $node_id)
+            (set $sid (i64.load offset=8 $pair))
+            (set $sub_act (call $is_node_active $sid))
+            (when (i32.lt_s $sub_act 0) (return -1))
+            (when $sub_act
+              (call $put_active_memo $node_id 2)
+              (return 0)))
+          (set $pi (i32.add $pi 1))
+          (br $rlp))))
 
     ;; 3. Cascading `Dc 610` (`Has value`) and `Dc 584 ... Dc 570` (`Preferred`) inactivation
     (when (call $parse_direct_stmt $node_tb $st)
