@@ -57,6 +57,41 @@ use sha2::{Digest, Sha256};
 const MANIFEST_BEGIN_MARKER: &str = "// @manifest-v2-begin";
 const MANIFEST_END_MARKER: &str = "// @manifest-v2-end";
 
+/// Staged self-hosted bootstrap pass for [`run_generator`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum BootstrapStage {
+    /// Stage 1: lower pure Stage 0 `.WASM` targets plus Rung 1 pure-StageL
+    /// bootstrap compilers/bundlers (`f1681`, `f1684`) without requiring
+    /// `ctb-wasm-substitutes`.
+    SeedRung1,
+    /// Stage 2: lower Rung 2 StageR 3 bootstrap infrastructure (`Dc 1939` and
+    /// the `std/formats/dcstring/bundler_entry` `(dcs -> dcs)` exports) using
+    /// Stage 1 native substitutes.
+    SeedRung2,
+    /// Stage 3 (default): lower all remaining System-graph snapshots, enforce
+    /// regression checks, prune orphans, and stamp the head watermark.
+    #[default]
+    All,
+}
+
+impl BootstrapStage {
+    const fn staged_input_marker(self) -> &'static str {
+        match self {
+            Self::SeedRung1 => "staged:seed-rung1",
+            Self::SeedRung2 => "staged:seed-rung2",
+            Self::All => "",
+        }
+    }
+
+    const fn label(self) -> &'static str {
+        match self {
+            Self::SeedRung1 => "seed-rung1",
+            Self::SeedRung2 => "seed-rung2",
+            Self::All => "all",
+        }
+    }
+}
+
 /// Configuration parsed from CLI flags for [`run_generator`].
 #[derive(Debug, Clone, Default)]
 pub struct GenerateOptions {
@@ -64,6 +99,8 @@ pub struct GenerateOptions {
     pub force: bool,
     /// Fail instead of writing if any generated file is missing, orphaned, or stale.
     pub check: bool,
+    /// Staged bootstrap pass to execute (`All` by default).
+    pub stage: BootstrapStage,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -79,6 +116,7 @@ struct PersistedGeneratorManifest {
     watermark_node_id: u128,
     bundle: IncrementalBundleState,
     revisions: BTreeMap<(u128, String), RecordedRevStatus>,
+    staged_baseline_revisions: Option<BTreeMap<(u128, String), RecordedRevStatus>>,
 }
 
 fn encode_hex_lower(bytes: &[u8]) -> String {
@@ -109,6 +147,7 @@ fn decode_sha256_hex(hex: &str) -> Result<[u8; 32]> {
 fn format_manifest_block(
     bundle: &IncrementalBundleState,
     revisions: &BTreeMap<(u128, String), RecordedRevStatus>,
+    staged_baseline: Option<&BTreeMap<(u128, String), RecordedRevStatus>>,
 ) -> String {
     let mut out = String::new();
     let _ = writeln!(out, "{MANIFEST_BEGIN_MARKER}");
@@ -191,6 +230,25 @@ fn format_manifest_block(
             }
         }
     }
+    if let Some(base_revs) = staged_baseline {
+        for ((target_gid, rev_hex), status) in base_revs {
+            match status {
+                RecordedRevStatus::Compiled(wasm_sha256) => {
+                    let _ = writeln!(
+                        out,
+                        "// @baseline-rev {target_gid} {rev_hex} ok:{}",
+                        encode_hex_lower(wasm_sha256),
+                    );
+                }
+                RecordedRevStatus::Skipped => {
+                    let _ = writeln!(
+                        out,
+                        "// @baseline-rev {target_gid} {rev_hex} skip"
+                    );
+                }
+            }
+        }
+    }
     let _ = writeln!(out, "{MANIFEST_END_MARKER}");
     out
 }
@@ -224,6 +282,8 @@ fn parse_manifest_from_registry_str(
     let mut found_end = false;
     let mut bundle = IncrementalBundleState::default();
     let mut revisions: BTreeMap<(u128, String), RecordedRevStatus> =
+        BTreeMap::new();
+    let mut baseline_revs: BTreeMap<(u128, String), RecordedRevStatus> =
         BTreeMap::new();
 
     for line in content.lines() {
@@ -355,11 +415,32 @@ fn parse_manifest_from_registry_str(
                 (tid_s.parse::<u128>()?, (*rev_hex).to_owned()),
                 status,
             );
+        } else if let Some(rest) = trimmed.strip_prefix("// @baseline-rev ") {
+            let parts: Vec<&str> = rest.split_whitespace().collect();
+            let [tid_s, rev_hex, status_s] = parts.as_slice() else {
+                bail!("Malformed @baseline-rev line in registry.generated.rs");
+            };
+            let _ = decode_sha256_hex(rev_hex)?;
+            let status = if *status_s == "skip" {
+                RecordedRevStatus::Skipped
+            } else if let Some(wasm_hex) = status_s.strip_prefix("ok:") {
+                RecordedRevStatus::Compiled(decode_sha256_hex(wasm_hex)?)
+            } else {
+                bail!(
+                    "Unknown @baseline-rev status '{status_s}' in registry.generated.rs"
+                );
+            };
+            baseline_revs.insert(
+                (tid_s.parse::<u128>()?, (*rev_hex).to_owned()),
+                status,
+            );
         }
     }
 
     if !found_end
-        || (bundle.shards.is_empty() && bundle.desc_shards.is_empty())
+        || (!input_hex.starts_with("staged:")
+            && bundle.shards.is_empty()
+            && bundle.desc_shards.is_empty())
     {
         return Ok(None);
     }
@@ -370,6 +451,8 @@ fn parse_manifest_from_registry_str(
         watermark_node_id: wm_id,
         bundle,
         revisions,
+        staged_baseline_revisions: (!baseline_revs.is_empty())
+            .then_some(baseline_revs),
     }))
 }
 
@@ -477,11 +560,13 @@ fn verify_disk_shards_intact(
 fn render_registry_with_manifest(
     bundle: &IncrementalBundleState,
     revisions: &BTreeMap<(u128, String), RecordedRevStatus>,
+    staged_baseline: Option<&BTreeMap<(u128, String), RecordedRevStatus>>,
     bundle_hex: &str,
     codegen_hex: &str,
     watermark_node_id: u128,
 ) -> Result<String> {
-    let manifest_block = format_manifest_block(bundle, revisions);
+    let manifest_block =
+        format_manifest_block(bundle, revisions, staged_baseline);
     emit_registry_generated_source(
         bundle,
         &RegistryManifestOptions {
@@ -491,6 +576,91 @@ fn render_registry_with_manifest(
             trailing_manifest_block: Some(&manifest_block),
         },
     )
+}
+
+fn is_rung1_bootstrap_snapshot(snap: &GraphWasmSubstituteSnapshot) -> bool {
+    use ctb_utilities::format_id::FormatId;
+
+    if matches!(
+        snap.target.kind,
+        SystemWasmSubstituteTargetKind::SupervisorKernel
+            | SystemWasmSubstituteTargetKind::StandaloneWasm
+            | SystemWasmSubstituteTargetKind::StandaloneWasmValueNode { .. }
+            | SystemWasmSubstituteTargetKind::WasmConverter { .. }
+    ) {
+        return true;
+    }
+    FormatId::StageR3ToStageL3.dc_id() == Some(snap.target.global_id)
+        || FormatId::BundleStageRBootstrap.dc_id() == Some(snap.target.global_id)
+}
+
+fn collect_primary_bundler_gids_from_sg(
+    sg: &SeedGraphIndex,
+    gids: &mut BTreeSet<u128>,
+) -> bool {
+    let Ok(exports) = sg.resolve_stagel_namespace_exports(&[
+        String::from("std"),
+        String::from("formats"),
+        String::from("dcstring"),
+        String::from("bundler_entry"),
+    ]) else {
+        return false;
+    };
+    let mut found_all = true;
+    for sym in [
+        "bundleModuleForWasmConverterDcs",
+        "bundleModuleDepsDcs",
+        "bundleRoutineEntryForWasmDcs",
+    ] {
+        if let Some(sh) = exports.get(sym).and_then(|v| v.first())
+            && let Ok(gid) = sh.to_global_id()
+        {
+            gids.insert(gid);
+        } else {
+            found_all = false;
+        }
+    }
+    found_all
+}
+
+fn resolve_rung2_bootstrap_target_gids(
+    ordered_nodes: &[LedgerNode],
+) -> BTreeSet<u128> {
+    let mut gids = BTreeSet::new();
+    gids.insert(
+        ctb_formats_dcdata::dc::DC_MINIMAL_SYSTEM_GRAPH_QUERY.to_u128(),
+    );
+    if let Ok(shared_sg) = SeedGraphIndex::shared()
+        && collect_primary_bundler_gids_from_sg(shared_sg, &mut gids)
+        && ordered_nodes
+            .last()
+            .is_some_and(|n| Some(n.id) == shared_sg.system_block_most_recent_node_id())
+    {
+        return gids;
+    }
+    if let Some(last) = ordered_nodes.last() {
+        let sg = SeedGraphIndex::from_bundled_nodes_at_most_recent(
+            ordered_nodes.to_vec(),
+            last.id,
+        );
+        let _ = collect_primary_bundler_gids_from_sg(&sg, &mut gids);
+    }
+    gids
+}
+
+fn stage_includes_snapshot(
+    stage: BootstrapStage,
+    snap: &GraphWasmSubstituteSnapshot,
+    rung2_gids: &BTreeSet<u128>,
+) -> bool {
+    match stage {
+        BootstrapStage::All => true,
+        BootstrapStage::SeedRung1 => is_rung1_bootstrap_snapshot(snap),
+        BootstrapStage::SeedRung2 => {
+            is_rung1_bootstrap_snapshot(snap)
+                || rung2_gids.contains(&snap.target.global_id)
+        }
+    }
 }
 
 fn substitutes_output_dir(repo_root: &Path) -> PathBuf {
@@ -1158,14 +1328,23 @@ fn sync_substitutes_dir_with_nodes(
     // Reason for fallback: SHA-256 hex digest is always 64 ASCII chars.
     let short_hex = bundle_hex.get(..12).unwrap_or(&bundle_hex);
     let disk_files = list_disk_generated_rs_files(out_dir)?;
-    let baseline_revisions = fs::read_to_string(&registry_path)
-        .ok()
-        .and_then(|s| {
-            parse_manifest_from_registry_str(&s)
-                .ok()
-                .flatten()
-                .map(|m| m.revisions)
-                .or_else(|| parse_revisions_from_any_manifest_str(&s))
+    let existing_reg_str = fs::read_to_string(&registry_path).ok();
+    let parsed_existing_manifest = existing_reg_str
+        .as_deref()
+        .and_then(|s| parse_manifest_from_registry_str(s).ok().flatten());
+    let baseline_revisions = parsed_existing_manifest
+        .as_ref()
+        .and_then(|m| {
+            if m.input_sha256_hex.starts_with("staged:") {
+                m.staged_baseline_revisions.clone()
+            } else {
+                Some(m.revisions.clone())
+            }
+        })
+        .or_else(|| {
+            existing_reg_str
+                .as_deref()
+                .and_then(parse_revisions_from_any_manifest_str)
         });
 
     if opts.check {
@@ -1233,6 +1412,7 @@ fn sync_substitutes_dir_with_nodes(
         let expected_reg = render_registry_with_manifest(
             &manifest.bundle,
             &manifest.revisions,
+            None,
             &bundle_hex,
             &codegen_hex,
             head_watermark_id,
@@ -1282,9 +1462,7 @@ fn sync_substitutes_dir_with_nodes(
     let write_cache_dir = cache_dir_buf.as_deref();
 
     if !opts.force
-        && let Ok(reg_content) = fs::read_to_string(&registry_path)
-        && let Ok(Some(mut manifest)) =
-            parse_manifest_from_registry_str(&reg_content)
+        && let Some(mut manifest) = parsed_existing_manifest
         && manifest.codegen_sha256_hex == codegen_hex
         && verify_disk_shards_intact(out_dir, &manifest.bundle).is_ok()
     {
@@ -1307,14 +1485,29 @@ fn sync_substitutes_dir_with_nodes(
         if manifest.watermark_node_id <= head_watermark_id {
             let mut ordered_nodes = load_nodes()?;
             ordered_nodes.sort_by_key(|n| n.id);
+            let is_full_regen_from_zero = manifest.watermark_node_id == 0;
+            let since_wm = (!is_full_regen_from_zero)
+                .then_some(manifest.watermark_node_id);
+            let rung2_gids = if opts.stage == BootstrapStage::SeedRung2 {
+                resolve_rung2_bootstrap_target_gids(&ordered_nodes)
+            } else {
+                BTreeSet::new()
+            };
             let candidate_snaps = discover_graph_wasm_substitute_snapshots_since(
                 &ordered_nodes,
-                Some(manifest.watermark_node_id),
+                since_wm,
             )?;
             let pending_snaps: Vec<GraphWasmSubstituteSnapshot> =
                 candidate_snaps
                     .into_iter()
                     .filter(|snap| {
+                        if !stage_includes_snapshot(
+                            opts.stage,
+                            snap,
+                            &rung2_gids,
+                        ) {
+                            return false;
+                        }
                         let key = (
                             snap.target.global_id,
                             snap.revision_sha256_hex.clone(),
@@ -1331,6 +1524,18 @@ fn sync_substitutes_dir_with_nodes(
                     })
                     .collect();
 
+            if opts.stage != BootstrapStage::All && pending_snaps.is_empty() {
+                println!(
+                    "[generate-wasm-substitutes] stage {}: 0 uncompiled bootstrap snapshots pending",
+                    opts.stage.label(),
+                );
+                return Ok(SyncOutcome {
+                    mode: SyncMode::UpToDate,
+                    newly_compiled_snapshots: 0,
+                    updated_files: 0,
+                });
+            }
+
             let lowered = lower_snapshots_parallel(
                 &ordered_nodes,
                 &pending_snaps,
@@ -1341,12 +1546,14 @@ fn sync_substitutes_dir_with_nodes(
             for (k, v) in lowered.rev_updates {
                 manifest.revisions.insert(k, v);
             }
-            enforce_no_substitute_regressions(
-                baseline_revisions.as_ref(),
-                &manifest.revisions,
-                &pending_snaps,
-                false,
-            )?;
+            if opts.stage == BootstrapStage::All {
+                enforce_no_substitute_regressions(
+                    baseline_revisions.as_ref(),
+                    &manifest.revisions,
+                    &pending_snaps,
+                    is_full_regen_from_zero,
+                )?;
+            }
 
             let new_inputs: Vec<SubstituteBundleInput<'_>> = lowered
                 .compiled
@@ -1370,18 +1577,34 @@ fn sync_substitutes_dir_with_nodes(
                 emit_dispatch_generated_source(&inc_out.state)?;
             let new_dispatch_toml = emit_dispatch_cargo_toml();
             let new_umbrella_toml = emit_umbrella_cargo_toml(&inc_out.state);
+            let (out_bundle_hex, out_wm, out_staged_base) =
+                if opts.stage == BootstrapStage::All {
+                    (bundle_hex.as_str(), head_watermark_id, None)
+                } else {
+                    (
+                        opts.stage.staged_input_marker(),
+                        manifest.watermark_node_id,
+                        baseline_revisions.as_ref(),
+                    )
+                };
             let new_reg = render_registry_with_manifest(
                 &inc_out.state,
                 &manifest.revisions,
-                &bundle_hex,
+                out_staged_base,
+                out_bundle_hex,
                 &codegen_hex,
-                head_watermark_id,
+                out_wm,
             )?;
 
             let mut updated_count = 0usize;
             for (rel_name, content) in &inc_out.new_shard_files {
-                write_atomic(&out_dir.join(rel_name), content)?;
-                updated_count = updated_count.saturating_add(1);
+                let shard_path = out_dir.join(rel_name);
+                if fs::read_to_string(&shard_path).ok().as_deref()
+                    != Some(content.as_str())
+                {
+                    write_atomic(&shard_path, content)?;
+                    updated_count = updated_count.saturating_add(1);
+                }
             }
             for (target_path, content) in [
                 (&dispatch_rs_path, &new_dispatch_rs),
@@ -1397,20 +1620,23 @@ fn sync_substitutes_dir_with_nodes(
                 }
             }
             let final_expected = expected_files_for_bundle(&inc_out.state);
-            for old_name in &disk_files {
-                if !final_expected.contains(old_name) {
-                    let orphan_path = out_dir.join(old_name);
-                    fs::remove_file(&orphan_path).with_context(|| {
-                        format!(
-                            "Failed to remove orphaned generated substitute file {}",
-                            orphan_path.display()
-                        )
-                    })?;
+            if opts.stage == BootstrapStage::All {
+                for old_name in &disk_files {
+                    if !final_expected.contains(old_name) {
+                        let orphan_path = out_dir.join(old_name);
+                        fs::remove_file(&orphan_path).with_context(|| {
+                            format!(
+                                "Failed to remove orphaned generated substitute file {}",
+                                orphan_path.display()
+                            )
+                        })?;
+                    }
                 }
+                prune_empty_chunk_dirs(out_dir)?;
             }
-            prune_empty_chunk_dirs(out_dir)?;
             println!(
-                "[generate-wasm-substitutes] incrementally synchronized {} files ({updated_count} updated, {reused_shards_count} existing shards reused, {new_compiled_count} new snapshots converted; {short_hex} @ l{head_watermark_id})",
+                "[generate-wasm-substitutes] stage {} incrementally synchronized {} files ({updated_count} updated, {reused_shards_count} existing shards reused, {new_compiled_count} new snapshots converted; {short_hex} @ l{out_wm})",
+                opts.stage.label(),
                 final_expected.len(),
             );
             return Ok(SyncOutcome {
@@ -1423,12 +1649,22 @@ fn sync_substitutes_dir_with_nodes(
 
     let mut ordered_nodes = load_nodes()?;
     ordered_nodes.sort_by_key(|n| n.id);
-    let all_snapshots =
-        discover_graph_wasm_substitute_snapshots_since(&ordered_nodes, None)?;
-    ensure!(
-        !all_snapshots.is_empty(),
-        "No runnable WASM substitute snapshots discovered in System graph"
-    );
+    let rung2_gids = if opts.stage == BootstrapStage::SeedRung2 {
+        resolve_rung2_bootstrap_target_gids(&ordered_nodes)
+    } else {
+        BTreeSet::new()
+    };
+    let all_snapshots: Vec<GraphWasmSubstituteSnapshot> =
+        discover_graph_wasm_substitute_snapshots_since(&ordered_nodes, None)?
+            .into_iter()
+            .filter(|snap| stage_includes_snapshot(opts.stage, snap, &rung2_gids))
+            .collect();
+    if opts.stage == BootstrapStage::All {
+        ensure!(
+            !all_snapshots.is_empty(),
+            "No runnable WASM substitute snapshots discovered in System graph"
+        );
+    }
     let lowered = lower_snapshots_parallel(
         &ordered_nodes,
         &all_snapshots,
@@ -1436,16 +1672,18 @@ fn sync_substitutes_dir_with_nodes(
         read_cache_dir,
         write_cache_dir,
     )?;
-    ensure!(
-        !lowered.compiled.is_empty(),
-        "Zero snapshots compiled to WASM across discovered substitute snapshots"
-    );
-    enforce_no_substitute_regressions(
-        baseline_revisions.as_ref(),
-        &lowered.rev_updates,
-        &all_snapshots,
-        true,
-    )?;
+    if opts.stage == BootstrapStage::All {
+        ensure!(
+            !lowered.compiled.is_empty(),
+            "Zero snapshots compiled to WASM across discovered substitute snapshots"
+        );
+        enforce_no_substitute_regressions(
+            baseline_revisions.as_ref(),
+            &lowered.rev_updates,
+            &all_snapshots,
+            true,
+        )?;
+    }
 
     let all_inputs: Vec<SubstituteBundleInput<'_>> = lowered
         .compiled
@@ -1465,12 +1703,23 @@ fn sync_substitutes_dir_with_nodes(
         &all_inputs,
     )?;
     let dispatch_src = emit_dispatch_generated_source(&full_out.state)?;
+    let (out_bundle_hex, out_wm, out_staged_base) =
+        if opts.stage == BootstrapStage::All {
+            (bundle_hex.as_str(), head_watermark_id, None)
+        } else {
+            (
+                opts.stage.staged_input_marker(),
+                0u128,
+                baseline_revisions.as_ref(),
+            )
+        };
     let reg_src = render_registry_with_manifest(
         &full_out.state,
         &lowered.rev_updates,
-        &bundle_hex,
+        out_staged_base,
+        out_bundle_hex,
         &codegen_hex,
-        head_watermark_id,
+        out_wm,
     )?;
 
     let mut generated_files = full_out.new_shard_files;
@@ -1501,20 +1750,23 @@ fn sync_substitutes_dir_with_nodes(
             updated_count = updated_count.saturating_add(1);
         }
     }
-    for old_name in &disk_files {
-        if !expected_files.contains(old_name) {
-            let orphan_path = out_dir.join(old_name);
-            fs::remove_file(&orphan_path).with_context(|| {
-                format!(
-                    "Failed to remove orphaned generated substitute file {}",
-                    orphan_path.display()
-                )
-            })?;
+    if opts.stage == BootstrapStage::All {
+        for old_name in &disk_files {
+            if !expected_files.contains(old_name) {
+                let orphan_path = out_dir.join(old_name);
+                fs::remove_file(&orphan_path).with_context(|| {
+                    format!(
+                        "Failed to remove orphaned generated substitute file {}",
+                        orphan_path.display()
+                    )
+                })?;
+            }
         }
+        prune_empty_chunk_dirs(out_dir)?;
     }
-    prune_empty_chunk_dirs(out_dir)?;
     println!(
-        "[generate-wasm-substitutes] synchronized {} files ({updated_count} updated, {unchanged_count} unchanged; {total_bytes} bytes across {compiled_count} snapshots; {short_hex} @ l{head_watermark_id})",
+        "[generate-wasm-substitutes] stage {} synchronized {} files ({updated_count} updated, {unchanged_count} unchanged; {total_bytes} bytes across {compiled_count} snapshots; {short_hex} @ l{out_wm})",
+        opts.stage.label(),
         generated_files.len(),
     );
     Ok(SyncOutcome {
@@ -1531,6 +1783,11 @@ fn sync_substitutes_dir_with_nodes(
 /// files, or if snapshot discovery, WASM lowering, bundle transpilation, or file
 /// synchronization fails.
 pub fn run_generator(repo_root: &Path, opts: &GenerateOptions) -> Result<()> {
+    #[cfg(feature = "use-substitutes")]
+    if !opts.check {
+        ctb_wasm_substitutes::ensure_registered();
+    }
+
     let out_dir = substitutes_output_dir(repo_root);
     let cache_root_dir = repo_root.join("built").join("wasm-substitutes-cache");
     let compiler_digest = wasm_compiler_fingerprint_sha256();
@@ -1563,8 +1820,11 @@ pub fn run_cli() -> Result<()> {
             "--force" => opts.force = true,
             "--check" => opts.check = true,
             "--offline" => {}
+            "--stage=seed-rung1" => opts.stage = BootstrapStage::SeedRung1,
+            "--stage=seed-rung2" => opts.stage = BootstrapStage::SeedRung2,
+            "--stage=all" => opts.stage = BootstrapStage::All,
             other => bail!(
-                "Unknown flag '{other}'; supported: --force, --check, --offline"
+                "Unknown flag '{other}'; supported: --force, --check, --offline, --stage=seed-rung1|seed-rung2|all"
             ),
         }
     }
@@ -1674,6 +1934,7 @@ mod tests {
             &GenerateOptions {
                 force: false,
                 check: true,
+                stage: BootstrapStage::All,
             },
             || {
                 loads_noop.set(loads_noop.get() + 1);
@@ -1699,6 +1960,7 @@ mod tests {
                 &GenerateOptions {
                     force: false,
                     check: true,
+                    stage: BootstrapStage::All,
                 },
                 || Ok(vec![node_a.clone(), node_b.clone()]),
             )
@@ -1754,6 +2016,7 @@ mod tests {
             &GenerateOptions {
                 force: false,
                 check: true,
+                stage: BootstrapStage::All,
             },
             || Ok(Vec::new()),
         )?;
@@ -1771,6 +2034,7 @@ mod tests {
                 &GenerateOptions {
                     force: false,
                     check: true,
+                    stage: BootstrapStage::All,
                 },
                 || Ok(vec![node_a.clone(), node_b.clone(), node_c.clone()]),
             )
@@ -1796,6 +2060,7 @@ mod tests {
             &GenerateOptions {
                 force: false,
                 check: true,
+                stage: BootstrapStage::All,
             },
             || Ok(Vec::new()),
         )?;
@@ -1852,5 +2117,114 @@ mod tests {
             .is_err(),
             "Any skipped Dc 2608 snapshot must fail hard"
         );
+    }
+
+    #[crate::ctb_test]
+    fn test_staged_bootstrap_generation_converges_to_verified_clean()
+    -> Result<()> {
+        let test_dir = ctb_utilities::testing::try_get_test_storage_dir()
+            .context("Missing per-test storage dir")?;
+        let out_dir = test_dir.join("staged_substitutes");
+        let cache_dir = test_dir.join("staged_cache");
+
+        let base = 8_589_934_592u128;
+        let node_a = LedgerNode {
+            id: base + 5,
+            tokens: make_raw_wasm_tokens(7),
+            comment: String::new(),
+            created_ns: None,
+        };
+        let node_b = LedgerNode {
+            id: base + 105,
+            tokens: make_raw_wasm_tokens(9),
+            comment: String::new(),
+            created_ns: None,
+        };
+        let codegen = [0x55u8; 32];
+        let compiler = [0x66u8; 32];
+
+        let s1 = sync_substitutes_dir_with_nodes(
+            &out_dir,
+            Some(&cache_dir),
+            node_b.id,
+            &codegen,
+            &compiler,
+            &GenerateOptions {
+                force: true,
+                check: false,
+                stage: BootstrapStage::SeedRung1,
+            },
+            || Ok(vec![node_a.clone(), node_b.clone()]),
+        )?;
+        assert_eq!(s1.mode, SyncMode::Full);
+        assert_eq!(s1.newly_compiled_snapshots, 2);
+
+        // `--check` must reject an unfinished staged manifest (`watermark_node_id == 0`).
+        assert!(
+            sync_substitutes_dir_with_nodes(
+                &out_dir,
+                Some(&cache_dir),
+                node_b.id,
+                &codegen,
+                &compiler,
+                &GenerateOptions {
+                    force: false,
+                    check: true,
+                    stage: BootstrapStage::All,
+                },
+                || Ok(Vec::new()),
+            )
+            .is_err()
+        );
+
+        // Stage 2 finds 0 pending Rung 2 snapshots and leaves disk untouched.
+        let s2 = sync_substitutes_dir_with_nodes(
+            &out_dir,
+            Some(&cache_dir),
+            node_b.id,
+            &codegen,
+            &compiler,
+            &GenerateOptions {
+                force: false,
+                check: false,
+                stage: BootstrapStage::SeedRung2,
+            },
+            || Ok(vec![node_a.clone(), node_b.clone()]),
+        )?;
+        assert_eq!(s2.mode, SyncMode::UpToDate);
+        assert_eq!(s2.updated_files, 0);
+
+        // Stage 3 finalizes the watermark and manifest without recompiling Stage 1 snapshots.
+        let s3 = sync_substitutes_dir_with_nodes(
+            &out_dir,
+            Some(&cache_dir),
+            node_b.id,
+            &codegen,
+            &compiler,
+            &GenerateOptions {
+                force: false,
+                check: false,
+                stage: BootstrapStage::All,
+            },
+            || Ok(vec![node_a.clone(), node_b.clone()]),
+        )?;
+        assert_eq!(s3.mode, SyncMode::Incremental);
+        assert_eq!(s3.newly_compiled_snapshots, 0);
+
+        let chk = sync_substitutes_dir_with_nodes(
+            &out_dir,
+            Some(&cache_dir),
+            node_b.id,
+            &codegen,
+            &compiler,
+            &GenerateOptions {
+                force: false,
+                check: true,
+                stage: BootstrapStage::All,
+            },
+            || Ok(Vec::new()),
+        )?;
+        assert_eq!(chk.mode, SyncMode::VerifiedClean);
+        Ok(())
     }
 }

@@ -6841,6 +6841,7 @@ fn run_active_converter_step_on_dc_slice_inner(
     const DEFAULT_CONVERTER_MAX_STEP_OUTPUT_BYTES: usize = 32 * 1024 * 1024;
     const DEFAULT_CONVERTER_MAX_SESSION_OUTPUT_BYTES: usize = 64 * 1024 * 1024;
 
+    let caller_has_shared_quota = shared_quota.is_some();
     // Reason for fallback: Direct host document transformations without an enclosing
     // supervisor SharedWasmTaskQuota use a bounded compiler-step quota sufficient to
     // compile and run self-hosted Stage 0 / Stage 1 transformations (`f1680`, `f1681`).
@@ -6991,6 +6992,42 @@ fn run_active_converter_step_on_dc_slice_inner(
             })
         }
         ActiveConverterBody::StageL(_) => {
+            if !caller_has_shared_quota
+                && let Ok(subject_gid) = step.subject.to_global_id()
+            {
+                let target =
+                    ctb_formats_dcdata::seed_graph::SystemWasmSubstituteTarget {
+                        subject: step.subject,
+                        global_id: subject_gid,
+                        defining_node_id: 0,
+                        chunk_prefix: String::new(),
+                        kind: ctb_formats_dcdata::seed_graph::SystemWasmSubstituteTargetKind::StageLConverter {
+                            src: step.src,
+                            dst: step.dst,
+                        },
+                    };
+                if let Ok(Some(desc)) =
+                    lookup_cached_graph_target_substitute(sg, &target)
+                {
+                    let mut input_doc = DcMstring::new();
+                    for &tok in converter_input {
+                        input_doc.push_char(tok);
+                    }
+                    return run_substitute_descriptor_pure_conversion_with_quota(
+                        desc,
+                        &input_doc,
+                        sg.system_block_most_recent_node_id(),
+                        shared_quota,
+                    )
+                    .with_context(|| {
+                        format!(
+                            "Executing substitute StageL converter {} ({} -> {}) failed",
+                            step.subject, step.src, step.dst
+                        )
+                    });
+                }
+            }
+
             #[derive(Clone)]
             struct CachedStageLConverterWasm {
                 wasm_bytes: std::sync::Arc<Vec<u8>>,
@@ -9018,7 +9055,7 @@ pub fn compile_system_substitute_target_wasm_bytes(
                     &bundled_entry,
                     sg,
                     resolver,
-                    Some(default_substitute_compiler_quota()),
+                    None,
                 )?;
             assemble_compiled_wasm_doc(&raw_wasm_doc, resolver)
         }
