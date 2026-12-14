@@ -4538,6 +4538,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "ctb-wasm-sub-85899-99792-22"
+version = "0.0.0"
+dependencies = [
+ "ctb-wasm-substitute-rt",
+ "ctb-wasm-substitutes-dispatch",
+]
+
+[[package]]
 name = "ctb-wasm-sub-85899-99792-3"
 version = "0.0.0"
 dependencies = [
@@ -4835,6 +4843,7 @@ dependencies = [
  "ctb-wasm-sub-85899-99792-2",
  "ctb-wasm-sub-85899-99792-20",
  "ctb-wasm-sub-85899-99792-21",
+ "ctb-wasm-sub-85899-99792-22",
  "ctb-wasm-sub-85899-99792-3",
  "ctb-wasm-sub-85899-99792-4",
  "ctb-wasm-sub-85899-99792-5",
