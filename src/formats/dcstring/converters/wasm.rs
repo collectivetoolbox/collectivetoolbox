@@ -6707,9 +6707,25 @@ fn lookup_cached_graph_target_substitute(
         );
         if effective_wasm_execution_backend(DcWasmExecutionBackend::Auto)
             == DcWasmExecutionBackend::ForceTinyWasm
-            || (!is_pure_wasm_target
-                && ctb_formats_dcdata::stagel3::is_stager_host_bridge_forbidden())
         {
+            return Ok(None);
+        }
+
+        ctb_wasm_substitutes::ensure_registered();
+
+        let kind_tag = target.kind.abi_kind_tag();
+        if sg.is_pure_bundled_system_snapshot()
+            && let Some(pin_id) = sg.system_block_most_recent_node_id()
+        {
+            return Ok(ctb_wasm_substitute_rt::lookup_substitute_by_bundled_pin(
+                WASM_RESOURCE_ACCOUNTING_VERSION,
+                target.global_id,
+                kind_tag,
+                pin_id,
+            ));
+        }
+
+        if !is_pure_wasm_target {
             return Ok(None);
         }
 
@@ -6721,23 +6737,6 @@ fn lookup_cached_graph_target_substitute(
                 >,
             >,
         > = std::sync::OnceLock::new();
-
-        ctb_wasm_substitutes::ensure_registered();
-
-        let kind_tag = match target.kind {
-            SystemWasmSubstituteTargetKind::SupervisorKernel => 1u8,
-            SystemWasmSubstituteTargetKind::StandaloneWasm => 2u8,
-            SystemWasmSubstituteTargetKind::StandaloneWasmValueNode {
-                ..
-            } => 3u8,
-            SystemWasmSubstituteTargetKind::WasmConverter { .. } => 4u8,
-            SystemWasmSubstituteTargetKind::StageLConverter { .. }
-            | SystemWasmSubstituteTargetKind::StageLRoutineBytes => 5u8,
-            SystemWasmSubstituteTargetKind::StageLRoutineDcs
-            | SystemWasmSubstituteTargetKind::StageRRoutineDcs => 6u8,
-            SystemWasmSubstituteTargetKind::StageRConverter { .. }
-            | SystemWasmSubstituteTargetKind::StageRRoutineBytes => 7u8,
-        };
         let key = (seed_graph_cache_identity(sg), target.global_id, kind_tag);
         let cache = TARGET_SUB_CACHE.get_or_init(|| {
             std::sync::Mutex::new(std::collections::HashMap::new())
@@ -8195,12 +8194,14 @@ fn hash_stagel_converter_cache_key(
 fn hash_stager_routine_cache_key(
     bundled_stager_entry: &[DcChar],
     chain: &[ctb_formats_dcdata::seed_graph::ActiveConverterStep],
+    sg: &ctb_formats_dcdata::seed_graph::SeedGraphIndex,
+    resolver: &dyn SyntaxRuleResolver,
 ) -> Result<[u8; 32]> {
     use ctb_formats_dcdata::seed_graph::ActiveConverterBody;
     use sha2::{Digest, Sha256};
 
     let mut hasher = Sha256::new();
-    hasher.update(b"stager-dcs-routine-v1");
+    hasher.update(b"stager-dcs-routine-v2");
     hash_dc_char_slice(&mut hasher, bundled_stager_entry)?;
     hasher.update(
         u64::try_from(chain.len())
@@ -8208,7 +8209,8 @@ fn hash_stager_routine_cache_key(
             .to_le_bytes(),
     );
     for step in chain {
-        hasher.update(step.subject.to_global_id()?.to_le_bytes());
+        let step_gid = step.subject.to_global_id()?;
+        hasher.update(step_gid.to_le_bytes());
         hasher.update(step.src.to_global_id()?.to_le_bytes());
         hasher.update(step.dst.to_global_id()?.to_le_bytes());
         match &step.body {
@@ -8216,9 +8218,14 @@ fn hash_stager_routine_cache_key(
                 hasher.update([0u8]);
                 hash_dc_shorthand_slice(&mut hasher, toks)?;
             }
-            ActiveConverterBody::StageL(toks) => {
+            ActiveConverterBody::StageL(_) => {
                 hasher.update([1u8]);
-                hash_dc_char_slice(&mut hasher, toks)?;
+                let bundled_step = cached_bundle_stagel_converter_entry_for_wasm(
+                    DcChar::from_u128(step_gid),
+                    sg,
+                    resolver,
+                )?;
+                hash_dc_char_slice(&mut hasher, &bundled_step)?;
             }
         }
     }
@@ -8327,8 +8334,12 @@ fn compile_and_cache_graph_stager_dcs_routine_to_wasm_bytes(
         );
     };
 
-    let cache_key =
-        hash_stager_routine_cache_key(&bundled_stager_entry, &chain)?;
+    let cache_key = hash_stager_routine_cache_key(
+        &bundled_stager_entry,
+        &chain,
+        sg,
+        resolver,
+    )?;
     let cache = GRAPH_STAGER_ROUTINE_WASM_CACHE.get_or_init(|| {
         std::sync::Mutex::new(std::collections::HashMap::new())
     });

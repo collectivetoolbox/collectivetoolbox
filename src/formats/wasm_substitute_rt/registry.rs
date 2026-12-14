@@ -39,6 +39,8 @@ pub struct WasmSubstituteDescriptor {
 struct SubstituteRegistry {
     by_wasm_sha256: HashMap<(u32, [u8; 32]), WasmSubstituteDescriptor>,
     by_graph_target: HashMap<(u32, u128, [u8; 32]), WasmSubstituteDescriptor>,
+    by_bundled_pin:
+        HashMap<(u32, u128, u8), Vec<(u128, u128, WasmSubstituteDescriptor)>>,
 }
 
 static SUBSTITUTE_REGISTRY: OnceLock<RwLock<SubstituteRegistry>> =
@@ -80,6 +82,35 @@ pub fn register_substitute_graph_target_alias(
     }
 }
 
+/// Registers an inclusive bundled System-graph watermark span
+/// `[min_pin_node_id, max_pin_node_id]` during which `(target_global_id, abi_kind_tag)`
+/// resolves to `descriptor`, allowing $O(\log K)$ runtime lookup without invoking
+/// any host-side StageR closure bundler.
+pub fn register_substitute_bundled_pin_span(
+    descriptor: WasmSubstituteDescriptor,
+    target_global_id: u128,
+    abi_kind_tag: u8,
+    min_pin_node_id: u128,
+    max_pin_node_id: u128,
+) {
+    if min_pin_node_id > max_pin_node_id {
+        return;
+    }
+    let ver = descriptor.meta.accounting_version;
+    if let Ok(mut guard) = registry_lock().write() {
+        let spans = guard
+            .by_bundled_pin
+            .entry((ver, target_global_id, abi_kind_tag))
+            .or_default();
+        let insert_idx = spans
+            .partition_point(|&(min_p, _, _)| min_p <= min_pin_node_id);
+        spans.insert(
+            insert_idx,
+            (min_pin_node_id, max_pin_node_id, descriptor),
+        );
+    }
+}
+
 /// Looks up a registered native substitute for `(accounting_version, wasm_sha256)`.
 pub fn lookup_substitute(
     accounting_version: u32,
@@ -90,6 +121,27 @@ pub fn lookup_substitute(
         .by_wasm_sha256
         .get(&(accounting_version, *wasm_sha256))
         .copied()
+}
+
+/// Looks up a registered native substitute by bundled System-graph target global ID,
+/// ABI kind tag, and `pin_node_id` (`Dc 641` / `system_block_most_recent_node_id`),
+/// without computing any host-side StageR closure hash.
+pub fn lookup_substitute_by_bundled_pin(
+    accounting_version: u32,
+    target_global_id: u128,
+    abi_kind_tag: u8,
+    pin_node_id: u128,
+) -> Option<WasmSubstituteDescriptor> {
+    let guard = registry_lock().read().ok()?;
+    let spans = guard.by_bundled_pin.get(&(
+        accounting_version,
+        target_global_id,
+        abi_kind_tag,
+    ))?;
+    let after_idx = spans.partition_point(|&(min_p, _, _)| min_p <= pin_node_id);
+    let cand_idx = after_idx.checked_sub(1)?;
+    let &(min_p, max_p, desc) = spans.get(cand_idx)?;
+    (min_p <= pin_node_id && pin_node_id <= max_p).then_some(desc)
 }
 
 /// Looks up a registered native substitute directly by System-graph target global ID

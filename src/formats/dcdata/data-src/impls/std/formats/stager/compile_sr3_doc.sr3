@@ -1,0 +1,74 @@
+: SPDX-License-Identifier: AGPL-3.0-or-later
+:
+: This file is part of Collective Toolbox, a database and document
+: workspace and utilities.
+: Copyright (C) 2026 Collective Toolbox Developers
+: Contact: info@collectivetoolbox.com
+:
+: This program is free software: you can redistribute it and/or modify
+: it under the terms of the GNU Affero General Public License as
+: published by the Free Software Foundation, either version 3 of the
+: License, or (at your option) any later version.
+:
+: This program is distributed in the hope that it will be useful, but
+: WITHOUT ANY WARRANTY; without even the implied warranty of
+: MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
+: Affero General Public License for more details.
+:
+: You should have received a copy of the GNU Affero General Public
+: License along with this program.  If not, see
+: <https://www.gnu.org/licenses/>.
+
+: Standalone WASM-callable `(dcs -> dcs)` StageR 3 `.sr3` document
+: compiler (`std/formats/stager/compile_sr3_doc`), kept separate from
+: the `std/formats/stager` formatter/validator/graph facade so its
+: WASM bundle pulls in only StageR parsing, Token-Dc codecs, and
+: transitive dependency bundling verification.
+ns std/formats/stager/compile_sr3_doc.
+use std/dcs: dcIsUnicode dcsToList }.
+use std/formats/encoding/unicode/from_dcs: encodeUnicodeDcsToUtf8 }.
+use std/formats/dcstring/framing: errRecord }.
+use std/formats/dcstring/bundler: bundleDcModuleDeps }.
+use std/formats/stager/parser: tryParseSr3WithDeclLines }.
+use std/formats/stager/ast: srModule }.
+use std/formats/stager/decode: decodeModuleFromDcTokens }.
+use std/formats/stager/encode: encodeModuleToDcTokens }.
+use std/formats/dcdata/graph_client: capCallRes emptyClient }.
+
+: WASM-callable `(dcs -> dcs)` StageR 3 `.sr3` source compiler:
+: parses Unicode `sourceDoc`, encodes canonical StageR 3 Token Dcs,
+: and verifies transitive dependency bundling against the active
+: System graph (returning `Dc 552..Dc 553` error record on failure).
+: @dc l8590044089
+pub v/dcs/compileSr3DocToDcTokens dcs/sourceDoc
+    const l/dc/docChars dcsToList /sourceDoc.
+    foreach dc/ch: /docChars
+        if not dcIsUnicode /ch
+            return
+                conv dcs:
+                    errRecord
+                        b"StageR 3 source must contain Unicode chars".
+    const l/u8/bytes encodeUnicodeDcsToUtf8 /docChars.
+    const tup: b l/dc l/u64 l/u8 }/parsed
+        tryParseSr3WithDeclLines /bytes.
+    if not field /parsed u32:0
+        return conv dcs: errRecord field /parsed u32:3.
+    const srModule/rawMod
+        match decodeModuleFromDcTokens field /parsed u32:1
+            case ok srModule/m: /m.
+            case err error/_e:
+                return
+                    conv dcs:
+                        errRecord
+                            b"Failed to decode StageR 3 Token Dcs".
+    const l/dc/rawToks
+        match encodeModuleToDcTokens /rawMod
+            case ok l/dc/ts: /ts.
+            case err error/_e:
+                return
+                    conv dcs:
+                        errRecord b"StageR 3 Token-Dc encode failed".
+    const capCallRes/bun
+        bundleDcModuleDeps emptyClient } /rawToks true.
+    if not field /bun ok: } } return conv dcs: field /bun payload:.
+    conv dcs: /rawToks.

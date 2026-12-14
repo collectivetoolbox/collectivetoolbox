@@ -143,7 +143,7 @@ pub struct ActiveConverterStep<'a> {
 /// Version tag mixed into offline native substitute bundle fingerprints whenever
 /// [`discover_graph_wasm_substitute_snapshots`] or
 /// [`SeedGraphIndex::discover_system_wasm_substitute_targets`] selection rules change.
-pub const SYSTEM_WASM_SUBSTITUTE_DISCOVERY_VERSION: u32 = 3;
+pub const SYSTEM_WASM_SUBSTITUTE_DISCOVERY_VERSION: u32 = 4;
 
 /// Classification of an auto-discovered runnable graph node or Dc eligible for
 /// Guix-style native safe-Rust substitute compilation.
@@ -190,6 +190,24 @@ pub enum SystemWasmSubstituteTargetKind {
     StageRRoutineDcs,
 }
 
+impl SystemWasmSubstituteTargetKind {
+    /// Compact 1-byte ABI classification tag (`1..=7`) distinguishing substitute
+    /// invocation signatures (`SupervisorKernel`, `StandaloneWasm`, `StandaloneWasmValueNode`,
+    /// `WasmConverter`, `StageL` bytes, `StageL`/`StageR` `dcs`, `StageR` bytes).
+    #[must_use]
+    pub const fn abi_kind_tag(&self) -> u8 {
+        match self {
+            Self::SupervisorKernel => 1,
+            Self::StandaloneWasm => 2,
+            Self::StandaloneWasmValueNode { .. } => 3,
+            Self::WasmConverter { .. } => 4,
+            Self::StageLConverter { .. } | Self::StageLRoutineBytes => 5,
+            Self::StageLRoutineDcs | Self::StageRRoutineDcs => 6,
+            Self::StageRConverter { .. } | Self::StageRRoutineBytes => 7,
+        }
+    }
+}
+
 /// Single auto-discovered graph target eligible for native safe-Rust
 /// WebAssembly substitute compilation at a given snapshot.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -218,6 +236,9 @@ pub struct GraphWasmSubstituteSnapshot {
     pub is_head: bool,
     /// Deterministic SHA-256 hex digest of this target's semantic source + compiler closure.
     pub revision_sha256_hex: String,
+    /// Inclusive `[min_pin_node_id, max_pin_node_id]` spans within the input ledger slice
+    /// during which this exact revision closure is active and untouched by subsequent code edits.
+    pub active_pin_spans: Vec<(u128, u128)>,
 }
 
 /// Returns the uniform `.ctbnodes` chunk stem (e.g. `"85899_75792"`) owning `node_id`.
@@ -5787,8 +5808,13 @@ impl SeedGraphIndex {
             ),
             (
                 true,
-                &["std", "formats", "stager"][..],
-                &["compileSl3DocToDcTokens", "compileSr3DocToDcTokens"][..],
+                &["std", "formats", "stager", "compile_sl3_doc"][..],
+                &["compileSl3DocToDcTokens"][..],
+            ),
+            (
+                true,
+                &["std", "formats", "stager", "compile_sr3_doc"][..],
+                &["compileSr3DocToDcTokens"][..],
             ),
             (
                 true,
@@ -5796,12 +5822,12 @@ impl SeedGraphIndex {
                 &["compileEm3DocToStageR3Dcs"][..],
             ),
             (
-                true,
+                false,
                 &["std", "runtime", "runtime"][..],
                 &["prepareDisplayFrame"][..],
             ),
             (
-                true,
+                false,
                 &["std", "renderer", "renderer"][..],
                 &["renderFrameToTeletypeDcs"][..],
             ),
@@ -6324,6 +6350,130 @@ impl SeedGraphIndex {
     }
 }
 
+/// Returns the sorted list of non-provenance code/statement node IDs in an
+/// already-ID-sorted `ordered` [`LedgerNode`] slice that can affect any
+/// runnable substitute target's active closure.
+#[must_use]
+pub fn collect_code_event_node_ids_sorted(ordered: &[LedgerNode]) -> Vec<u128> {
+    let sh_wasm_begin = sh(DC_BEGIN_WASM_PROGRAM);
+    let sh_stagel_begin = sh(DC_BEGIN_MODULE);
+    let sh_stager_begin = sh(DC_BEGIN_STAGER_MODULE);
+    let sh_routine_begin = sh(DC_BEGIN_ROUTINE_DECL);
+    let sh_anon_routine_begin = sh(DC_BEGIN_ROUTINE);
+    let sh_has_a = sh(DC_HAS_A);
+    let sh_has_val = sh(DC_HAS_VALUE);
+    let sh_sup = sh(DC_SUPERSEDES);
+    let sh_ret = sh(DC_RETRACTS);
+    let sh_in_ctx = sh(DC_IN_CONTEXT_OF);
+    let sh_c_decomp = sh(DC_CANONICAL_DECOMPOSITION);
+    let sh_decomp = sh(DC_DECOMPOSITION);
+    let sh_s_decomp = sh(DC_SEMANTIC_DECOMPOSITION);
+    let sh_prog_ident = sh(DC_PROGRAMMATIC_IDENTIFIER);
+    let sh_fmt_desc = sh(DC_DATA_FORMAT_DESCRIPTION);
+    let sh_type_conv = sh(DC_TYPE_CONVERSION);
+    let sh_equiv = sh(crate::dc::DC_EQUIVALENT_REPRESENTATIONS);
+    let sh_pequiv = sh(crate::dc::DC_PARTIALLY_EQUIVALENT_REPRESENTATIONS);
+    let sh_data_source = sh(DC_COLLECTIVE_TOOLBOX_SEED_GRAPH_DATA_SOURCE);
+
+    let mut code_val_ids: HashSet<u128> = HashSet::new();
+    for node in ordered {
+        if node.tokens.iter().any(|&t| {
+            t == sh_wasm_begin
+                || t == sh_stagel_begin
+                || t == sh_stager_begin
+                || t == sh_routine_begin
+                || t == sh_anon_routine_begin
+        }) {
+            code_val_ids.insert(node.id);
+        }
+    }
+
+    let mut prov_has_a_ids: HashSet<u128> = HashSet::new();
+    let mut code_has_a_ids: HashSet<u128> = HashSet::new();
+    let mut events: Vec<u128> = Vec::new();
+    for node in ordered {
+        if code_val_ids.contains(&node.id) {
+            events.push(node.id);
+            continue;
+        }
+        if let Some((verb, _inner_subj, obj, _list_type, _spans)) =
+            parse_for_each_statement_spans(&node.tokens)
+        {
+            if verb == sh_has_a && obj == sh_data_source {
+                prov_has_a_ids.insert(node.id);
+            } else {
+                events.push(node.id);
+            }
+            continue;
+        }
+        let Some((verb, subj, obj)) = parse_statement_tokens(&node.tokens)
+        else {
+            continue;
+        };
+        if verb == sh_has_a && obj == sh_data_source {
+            prov_has_a_ids.insert(node.id);
+            continue;
+        }
+        if verb == sh_has_val
+            && let DcShorthand::Long(ha_id) = subj
+            && prov_has_a_ids.contains(&ha_id)
+        {
+            continue;
+        }
+        let is_code_has_a = verb == sh_has_a
+            && (obj == sh_c_decomp
+                || obj == sh_decomp
+                || obj == sh_s_decomp
+                || obj == sh_prog_ident
+                || obj == sh_fmt_desc
+                || obj == sh_type_conv
+                || obj == sh_equiv
+                || obj == sh_pequiv);
+        if is_code_has_a {
+            code_has_a_ids.insert(node.id);
+            events.push(node.id);
+        } else if verb == sh_has_val
+            && let DcShorthand::Long(ha_id) = subj
+            && (code_has_a_ids.contains(&ha_id)
+                || matches!(obj, DcShorthand::Long(vid) if code_val_ids.contains(&vid)))
+        {
+            code_has_a_ids.insert(ha_id);
+            events.push(node.id);
+        } else if verb == sh_sup
+            || verb == sh_ret
+            || verb == sh_in_ctx
+            || verb == sh_c_decomp
+            || verb == sh_decomp
+            || verb == sh_s_decomp
+            || verb == sh_equiv
+            || verb == sh_pequiv
+        {
+            if verb == sh_sup
+                && let DcShorthand::Long(new_id) = subj
+                && let DcShorthand::Long(old_id) = obj
+                && code_has_a_ids.contains(&old_id)
+            {
+                code_has_a_ids.insert(new_id);
+            }
+            events.push(node.id);
+        }
+    }
+    events
+}
+
+/// Returns the first code-affecting node ID strictly greater than `after_node_id`
+/// in an already-ID-sorted `ordered` [`LedgerNode`] slice, or `None` if no
+/// subsequent code/statement events exist.
+#[must_use]
+pub fn first_code_event_node_id_after(
+    ordered: &[LedgerNode],
+    after_node_id: u128,
+) -> Option<u128> {
+    let events = collect_code_event_node_ids_sorted(ordered);
+    let idx = events.partition_point(|&ev| ev <= after_node_id);
+    events.get(idx).copied()
+}
+
 /// Discovers all runnable WebAssembly snapshots across an arbitrary slice of
 /// [`LedgerNode`]s without privileging `HEAD` over historical `Dc 641` revisions.
 ///
@@ -6623,6 +6773,11 @@ pub fn discover_graph_wasm_substitute_snapshots_filtered_since(
         "bundleModuleForWasmConverterDcs",
         "bundleModuleDepsDcs",
         "bundleRoutineEntryForWasmDcs",
+        "compileSl3DocToDcTokens",
+        "compileSr3DocToDcTokens",
+        "compileEm3DocToStageR3Dcs",
+        "prepareDisplayFrame",
+        "renderFrameToTeletypeDcs",
     ]);
     let matching_name_str_ids: HashSet<u128> = head_sg
         .string_by_node_id
@@ -6951,16 +7106,34 @@ pub fn discover_graph_wasm_substitute_snapshots_filtered_since(
         prev_prefix_end = Some(prefix_end);
     }
 
+    let all_code_events = collect_code_event_node_ids_sorted(&ordered);
     let mut by_revision_key: BTreeMap<
-        (u128, String),
+        (u128, u8, String),
         GraphWasmSubstituteSnapshot,
     > = BTreeMap::new();
     for (wm_id, (is_head, computed)) in ordered_wm_results {
+        let next_ev_idx = all_code_events.partition_point(|&ev| ev <= wm_id);
+        let span_max = all_code_events
+            .get(next_ev_idx)
+            .map_or(head_id, |&ev| ev.saturating_sub(1))
+            .max(wm_id)
+            .min(head_id);
         for (target, rev_hex) in computed {
-            let key = (target.global_id, rev_hex.clone());
+            let key = (
+                target.global_id,
+                target.kind.abi_kind_tag(),
+                rev_hex.clone(),
+            );
             if let Some(existing) = by_revision_key.get_mut(&key) {
                 if is_head {
                     existing.is_head = true;
+                }
+                if let Some(last_span) = existing.active_pin_spans.last_mut()
+                    && wm_id <= last_span.1.saturating_add(1)
+                {
+                    last_span.1 = last_span.1.max(span_max);
+                } else {
+                    existing.active_pin_spans.push((wm_id, span_max));
                 }
             } else {
                 by_revision_key.insert(
@@ -6970,6 +7143,7 @@ pub fn discover_graph_wasm_substitute_snapshots_filtered_since(
                         pin_node_id: wm_id,
                         is_head,
                         revision_sha256_hex: rev_hex,
+                        active_pin_spans: vec![(wm_id, span_max)],
                     },
                 );
             }

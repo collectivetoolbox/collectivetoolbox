@@ -28,7 +28,8 @@ use std::fmt;
 
 pub use registry::{
     WasmSubstituteDescriptor, lookup_substitute,
-    lookup_substitute_by_graph_revision, register_substitute,
+    lookup_substitute_by_bundled_pin, lookup_substitute_by_graph_revision,
+    register_substitute, register_substitute_bundled_pin_span,
     register_substitute_graph_target_alias,
 };
 pub use vm::{

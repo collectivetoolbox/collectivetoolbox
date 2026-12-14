@@ -438,12 +438,13 @@ pub fn convert_bytes_to_dcmstring(
                 "std".to_string(),
                 "formats".to_string(),
                 "stager".to_string(),
+                "compile_sl3_doc".to_string(),
             ])?;
             let subj_sh = exports
                 .get("compileSl3DocToDcTokens")
                 .and_then(|v| v.first())
                 .copied()
-                .context("Missing std/formats/stager::compileSl3DocToDcTokens in System graph")?;
+                .context("Missing std/formats/stager/compile_sl3_doc::compileSl3DocToDcTokens in System graph")?;
             let routine_dc = ctb_formats_dcstring::DcChar::from_u128(
                 subj_sh.to_global_id()?,
             );
@@ -456,7 +457,7 @@ pub fn convert_bytes_to_dcmstring(
                     default_res.as_ref(),
                     None,
                 )?
-                .context("std/formats/stager::compileSl3DocToDcTokens has no active StageR decomposition")?;
+                .context("std/formats/stager/compile_sl3_doc::compileSl3DocToDcTokens has no active StageR decomposition")?;
             (doc, utf8_log)
         }
         SupportedDcInputFormat::StageR3 => {
@@ -474,12 +475,13 @@ pub fn convert_bytes_to_dcmstring(
                 "std".to_string(),
                 "formats".to_string(),
                 "stager".to_string(),
+                "compile_sr3_doc".to_string(),
             ])?;
             let subj_sh = exports
                 .get("compileSr3DocToDcTokens")
                 .and_then(|v| v.first())
                 .copied()
-                .context("Missing std/formats/stager::compileSr3DocToDcTokens in System graph")?;
+                .context("Missing std/formats/stager/compile_sr3_doc::compileSr3DocToDcTokens in System graph")?;
             let routine_dc = ctb_formats_dcstring::DcChar::from_u128(
                 subj_sh.to_global_id()?,
             );
@@ -492,7 +494,7 @@ pub fn convert_bytes_to_dcmstring(
                     default_res.as_ref(),
                     None,
                 )?
-                .context("std/formats/stager::compileSr3DocToDcTokens has no active StageR decomposition")?;
+                .context("std/formats/stager/compile_sr3_doc::compileSr3DocToDcTokens has no active StageR decomposition")?;
             (doc, utf8_log)
         }
         SupportedDcInputFormat::WebAssemblyText => {

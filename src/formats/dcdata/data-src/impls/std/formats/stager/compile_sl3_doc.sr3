@@ -1,0 +1,131 @@
+: SPDX-License-Identifier: AGPL-3.0-or-later
+:
+: This file is part of Collective Toolbox, a database and document
+: workspace and utilities.
+: Copyright (C) 2026 Collective Toolbox Developers
+: Contact: info@collectivetoolbox.com
+:
+: This program is free software: you can redistribute it and/or modify
+: it under the terms of the GNU Affero General Public License as
+: published by the Free Software Foundation, either version 3 of the
+: License, or (at your option) any later version.
+:
+: This program is distributed in the hope that it will be useful, but
+: WITHOUT ANY WARRANTY; without even the implied warranty of
+: MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
+: Affero General Public License for more details.
+:
+: You should have received a copy of the GNU Affero General Public
+: License along with this program.  If not, see
+: <https://www.gnu.org/licenses/>.
+
+: Standalone WASM-callable `(dcs -> dcs)` StageL 3 `.sl3` document
+: compiler (`std/formats/stager/compile_sl3_doc`), kept separate from
+: the `std/formats/stager` formatter/graph facade so its WASM bundle
+: pulls in only parsing, dependency bundling, validation, and Token-Dc
+: encoding.
+ns std/formats/stager/compile_sl3_doc.
+use std/dcs: dcIsUnicode dcsToList }.
+use std/formats/encoding/unicode/from_dcs: encodeUnicodeDcsToUtf8 }.
+use std/formats/dcstring/framing: errRecord }.
+use std/formats/dcstring/bundler:
+    scanDcRefsInRange bundleDcModuleDeps
+}.
+use std/formats/stager/ast: srModule }.
+use std/formats/stager/decode: decodeModulesFromDcTokens }.
+use std/formats/stager/encode: encodeModuleToDcTokens }.
+use std/formats/stager/validator_workspace:
+    srValidatedModule srValidatedWorkspace parseSl3SourceToModule
+    validateOrderedLinkedModules
+}.
+use std/formats/dcdata/graph_client: capCallRes emptyClient }.
+
+: Returns `true` iff every character in `doc` is a Unicode scalar Dc.
+: @dc l8590044086
+v/b/allCharsAreUnicode dcs/doc
+    foreach dc/ch: dcsToList /doc
+        if not dcIsUnicode /ch } } return false.
+    true.
+
+: Converts `l/u128` raw Dc IDs into `l/dc`.
+: @dc l8590044087
+v/l/dc/u128ListToDcs l/u128/ids
+    let buf/dc/out bufNew dc: len /ids.
+    foreach u128/id: /ids
+        bufPush /out dcFromU128 /id.
+    bufFreeze /out.
+
+: WASM-callable `(dcs -> dcs)` StageL 3 `.sl3` source compiler:
+: parses Unicode `sourceDoc`, bundles StageL dependencies from the
+: active System graph, validates and desugars overloaded operators,
+: and encodes the caller module into canonical StageL 3 Token Dcs (or
+: `Dc 552..Dc 553` error record on failure).
+: @dc l8590044088
+pub v/dcs/compileSl3DocToDcTokens dcs/sourceDoc
+    if not allCharsAreUnicode /sourceDoc
+        return
+            conv dcs:
+                errRecord
+                    b"StageL 3 source must contain Unicode chars".
+    const srModule/rawMod
+        match parseSl3SourceToModule sFromDcs /sourceDoc
+            case ok srModule/m: /m.
+            case err s/e:
+                return
+                    conv dcs:
+                        errRecord
+                            encodeUnicodeDcsToUtf8
+                                conv l/dc: dcsFromS /e.
+    const l/dc/rawToks
+        match encodeModuleToDcTokens /rawMod
+            case ok l/dc/ts: /ts.
+            case err error/_e:
+                return
+                    conv dcs:
+                        errRecord b"StageL 3 Token-Dc encode failed".
+    const capCallRes/bun
+        bundleDcModuleDeps emptyClient } /rawToks false.
+    if not field /bun ok: } } return conv dcs: field /bun payload:.
+    const l/srModule/allMods
+        match decodeModulesFromDcTokens field /bun payload:
+            case ok l/srModule/ms: /ms.
+            case err error/_e:
+                return
+                    conv dcs:
+                        errRecord
+                            b"Bundled StageL 3 Token-Dc decode error".
+    let buf/tup: b srModule l/dc }/obuf
+        bufNew tup: b srModule l/dc }: len /allMods.
+    foreach srModule/m: /allMods
+        const l/dc/mtoks
+            match encodeModuleToDcTokens /m
+                case ok l/dc/ts: /ts.
+                case err error/_e:
+                    return
+                        conv dcs:
+                            errRecord b"Dependency re-encode failed".
+        const l/dc/refs
+            u128ListToDcs scanDcRefsInRange /mtoks u64:0 len /mtoks.
+        bufPush /obuf tupNew: false /m /refs }.
+    const srValidatedWorkspace/ws
+        match validateOrderedLinkedModules bufFreeze /obuf
+            case ok srValidatedWorkspace/w: /w.
+            case err s/e:
+                return
+                    conv dcs:
+                        errRecord
+                            encodeUnicodeDcsToUtf8
+                                conv l/dc: dcsFromS /e.
+    const l/srValidatedModule/vmods field /ws modules:.
+    if eq len /vmods } u64:0
+        return conv dcs: errRecord b"Missing validated StageL module".
+    match get /vmods wrapSub len /vmods } u64:1
+        case none:
+            conv dcs: errRecord b"Missing caller StageL 3 module".
+        case some srValidatedModule/lastVm:
+            match encodeModuleToDcTokens field /lastVm module:
+                case ok l/dc/enc: conv dcs: /enc.
+                case err error/_e:
+                    conv dcs:
+                        errRecord
+                            b"Validated StageL 3 encoding failed".

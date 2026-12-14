@@ -42,9 +42,11 @@ use ctb_formats_dcdata::seed_graph::{
     SeedGraphIndex, SystemWasmSubstituteTarget, SystemWasmSubstituteTargetKind,
     discover_graph_wasm_substitute_snapshots,
     discover_graph_wasm_substitute_snapshots_filtered_since,
+    first_code_event_node_id_after,
 };
 use ctb_formats_dcstring::converters::wasm_to_rust::{
-    IncrementalBundleState, PersistedDescShardEntry, PersistedDescriptorEntry,
+    IncrementalBundleState, PersistedBundledPinSpanEntry,
+    PersistedDescShardEntry, PersistedDescriptorEntry,
     PersistedGraphAliasEntry, PersistedNormFnEntry, PersistedShardEntry,
     RegistryManifestOptions, SubstituteBundleInput, emit_chunk_cargo_toml,
     emit_dispatch_cargo_toml, emit_dispatch_generated_source,
@@ -219,6 +221,18 @@ fn format_manifest_block(
             alias.local_desc_idx,
             alias.target_global_id,
             encode_hex_lower(&alias.revision_sha256),
+        );
+    }
+    for span in &bundle.pin_spans {
+        let _ = writeln!(
+            out,
+            "// @pinspan {} {} {} {} {} {}",
+            span.rust_mod_ident,
+            span.local_desc_idx,
+            span.target_global_id,
+            span.abi_kind_tag,
+            span.min_pin_node_id,
+            span.max_pin_node_id,
         );
     }
     for ((target_gid, rev_hex), status) in revisions {
@@ -401,6 +415,27 @@ fn parse_manifest_from_registry_str(
                 target_global_id: tid_s.parse::<u128>()?,
                 revision_sha256: decode_sha256_hex(rev_hex)?,
             });
+        } else if let Some(rest) = trimmed.strip_prefix("// @pinspan ") {
+            let parts: Vec<&str> = rest.split_whitespace().collect();
+            let [
+                rust_mod_ident,
+                desc_idx_s,
+                tid_s,
+                kind_tag_s,
+                min_pin_s,
+                max_pin_s,
+            ] = parts.as_slice()
+            else {
+                bail!("Malformed @pinspan line in registry.generated.rs");
+            };
+            bundle.pin_spans.push(PersistedBundledPinSpanEntry {
+                rust_mod_ident: (*rust_mod_ident).to_owned(),
+                local_desc_idx: desc_idx_s.parse::<usize>()?,
+                target_global_id: tid_s.parse::<u128>()?,
+                abi_kind_tag: kind_tag_s.parse::<u8>()?,
+                min_pin_node_id: min_pin_s.parse::<u128>()?,
+                max_pin_node_id: max_pin_s.parse::<u128>()?,
+            });
         } else if let Some(rest) = trimmed.strip_prefix("// @rev ") {
             let parts: Vec<&str> = rest.split_whitespace().collect();
             let [tid_s, rev_hex, status_s] = parts.as_slice() else {
@@ -581,6 +616,90 @@ fn render_registry_with_manifest(
             trailing_manifest_block: Some(&manifest_block),
         },
     )
+}
+
+fn merge_bundled_pin_spans_into_bundle(
+    state: &mut IncrementalBundleState,
+    ordered_nodes: &[LedgerNode],
+    since_wm: Option<u128>,
+    head_watermark_id: u128,
+    discovered_snaps: &[GraphWasmSubstituteSnapshot],
+    revisions: &BTreeMap<(u128, String), RecordedRevStatus>,
+) {
+    let mut desc_by_wasm: BTreeMap<[u8; 32], (String, usize)> = BTreeMap::new();
+    for desc in &state.descriptors {
+        desc_by_wasm.insert(
+            desc.wasm_sha256,
+            (desc.rust_mod_ident.clone(), desc.local_desc_idx),
+        );
+    }
+
+    let mut raw_spans: Vec<PersistedBundledPinSpanEntry> =
+        state.pin_spans.clone();
+    if let Some(prev_wm) = since_wm {
+        let tail_cap = first_code_event_node_id_after(ordered_nodes, prev_wm)
+            .map_or(head_watermark_id, |ev| ev.saturating_sub(1))
+            .max(prev_wm)
+            .min(head_watermark_id);
+        for span in &mut raw_spans {
+            if span.max_pin_node_id == prev_wm {
+                span.max_pin_node_id = tail_cap;
+            }
+        }
+    }
+
+    for snap in discovered_snaps {
+        let key = (snap.target.global_id, snap.revision_sha256_hex.clone());
+        let Some(RecordedRevStatus::Compiled(wasm_sha256)) =
+            revisions.get(&key)
+        else {
+            continue;
+        };
+        let Some((rust_mod_ident, local_desc_idx)) =
+            desc_by_wasm.get(wasm_sha256)
+        else {
+            continue;
+        };
+        let abi_kind_tag = snap.target.kind.abi_kind_tag();
+        for &(min_pin_node_id, max_pin_node_id) in &snap.active_pin_spans {
+            raw_spans.push(PersistedBundledPinSpanEntry {
+                rust_mod_ident: rust_mod_ident.clone(),
+                local_desc_idx: *local_desc_idx,
+                target_global_id: snap.target.global_id,
+                abi_kind_tag,
+                min_pin_node_id,
+                max_pin_node_id,
+            });
+        }
+    }
+
+    raw_spans.sort_by(|a, b| {
+        a.target_global_id
+            .cmp(&b.target_global_id)
+            .then_with(|| a.abi_kind_tag.cmp(&b.abi_kind_tag))
+            .then_with(|| a.min_pin_node_id.cmp(&b.min_pin_node_id))
+            .then_with(|| a.max_pin_node_id.cmp(&b.max_pin_node_id))
+            .then_with(|| a.rust_mod_ident.cmp(&b.rust_mod_ident))
+            .then_with(|| a.local_desc_idx.cmp(&b.local_desc_idx))
+    });
+
+    let mut coalesced: Vec<PersistedBundledPinSpanEntry> =
+        Vec::with_capacity(raw_spans.len());
+    for entry in raw_spans {
+        if let Some(last) = coalesced.last_mut()
+            && last.target_global_id == entry.target_global_id
+            && last.abi_kind_tag == entry.abi_kind_tag
+            && last.rust_mod_ident == entry.rust_mod_ident
+            && last.local_desc_idx == entry.local_desc_idx
+            && entry.min_pin_node_id <= last.max_pin_node_id.saturating_add(1)
+        {
+            last.max_pin_node_id =
+                last.max_pin_node_id.max(entry.max_pin_node_id);
+        } else {
+            coalesced.push(entry);
+        }
+    }
+    state.pin_spans = coalesced;
 }
 
 fn is_rung0_bootstrap_target(target: &SystemWasmSubstituteTarget) -> bool {
@@ -816,7 +935,7 @@ fn wasm_compiler_fingerprint_sha256() -> [u8; 32] {
     // Kept independent of `SYSTEM_WASM_SUBSTITUTE_DISCOVERY_VERSION` so widening
     // target-discovery rules (`codegen_fingerprint_sha256`) reuses already-compiled
     // `(target_gid, revision_sha256)` `.wasmcache` entries on disk.
-    const COMPILER_CACHE_EPOCH: u32 = 3;
+    const COMPILER_CACHE_EPOCH: u32 = 4;
     let mut hasher = Sha256::new();
     hasher.update(b"ctb-wasm-substitute-compiler-v4");
     hasher.update(COMPILER_CACHE_EPOCH.to_le_bytes());
@@ -825,7 +944,7 @@ fn wasm_compiler_fingerprint_sha256() -> [u8; 32] {
 
 fn codegen_fingerprint_sha256(transpiler_digest: &[u8; 32]) -> [u8; 32] {
     let mut hasher = Sha256::new();
-    hasher.update(b"ctb-wasm-substitute-codegen-v9");
+    hasher.update(b"ctb-wasm-substitute-codegen-v10");
     hasher.update(SYSTEM_WASM_SUBSTITUTE_DISCOVERY_VERSION.to_le_bytes());
     hasher.update(include_bytes!("wasm_substitutes_gen.rs"));
     hasher.update(transpiler_digest);
@@ -940,7 +1059,7 @@ fn compute_bundle_state_hash(
     head_watermark_id: u128,
 ) -> [u8; 32] {
     let mut hasher = Sha256::new();
-    hasher.update(b"ctb-wasm-substitute-state-v9");
+    hasher.update(b"ctb-wasm-substitute-state-v10");
     hasher.update(codegen_digest);
     hasher.update(head_watermark_id.to_le_bytes());
     hasher.finalize().into()
@@ -1555,7 +1674,7 @@ fn sync_substitutes_dir_with_nodes(
                 )?;
             let pending_snaps: Vec<GraphWasmSubstituteSnapshot> =
                 candidate_snaps
-                    .into_iter()
+                    .iter()
                     .filter(|snap| {
                         let key = (
                             snap.target.global_id,
@@ -1571,6 +1690,7 @@ fn sync_substitutes_dir_with_nodes(
                             _ => true,
                         }
                     })
+                    .cloned()
                     .collect();
 
             if opts.stage != BootstrapStage::All && pending_snaps.is_empty() {
@@ -1618,10 +1738,18 @@ fn sync_substitutes_dir_with_nodes(
                 .collect();
             let new_compiled_count = new_inputs.len();
             let reused_shards_count = manifest.bundle.shards.len();
-            let inc_out = transpile_wasm_bundle_incremental(
+            let mut inc_out = transpile_wasm_bundle_incremental(
                 &manifest.bundle,
                 &new_inputs,
             )?;
+            merge_bundled_pin_spans_into_bundle(
+                &mut inc_out.state,
+                &ordered_nodes,
+                since_wm,
+                head_watermark_id,
+                &candidate_snaps,
+                &manifest.revisions,
+            );
             let new_dispatch_rs =
                 emit_dispatch_generated_source(&inc_out.state)?;
             let new_dispatch_toml = emit_dispatch_cargo_toml();
@@ -1748,10 +1876,18 @@ fn sync_substitutes_dir_with_nodes(
         })
         .collect();
     let compiled_count = all_inputs.len();
-    let full_out = transpile_wasm_bundle_incremental(
+    let mut full_out = transpile_wasm_bundle_incremental(
         &IncrementalBundleState::default(),
         &all_inputs,
     )?;
+    merge_bundled_pin_spans_into_bundle(
+        &mut full_out.state,
+        &ordered_nodes,
+        None,
+        head_watermark_id,
+        &all_snapshots,
+        &lowered.rev_updates,
+    );
     let dispatch_src = emit_dispatch_generated_source(&full_out.state)?;
     let (out_bundle_hex, out_wm, out_staged_base) =
         if opts.stage == BootstrapStage::All {

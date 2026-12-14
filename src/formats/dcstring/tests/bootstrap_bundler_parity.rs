@@ -317,6 +317,7 @@ fn test_primary_bundler_entry_matches_reference_bundler_on_stager_compiler()
         "std".to_string(),
         "formats".to_string(),
         "stager".to_string(),
+        "compile_sl3_doc".to_string(),
     ])?;
     let sl3_sh = stager_exports
         .get("compileSl3DocToDcTokens")

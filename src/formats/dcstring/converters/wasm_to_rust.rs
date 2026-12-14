@@ -307,6 +307,24 @@ pub struct PersistedGraphAliasEntry {
     pub revision_sha256: [u8; 32],
 }
 
+/// Inclusive bundled System-graph watermark span `[min_pin_node_id, max_pin_node_id]`
+/// mapped directly to an emitted substitute descriptor.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PersistedBundledPinSpanEntry {
+    /// Rust submodule identifier owning `desc_<local_desc_idx>`.
+    pub rust_mod_ident: String,
+    /// Zero-based descriptor index within `rust_mod_ident`.
+    pub local_desc_idx: usize,
+    /// Resolved 128-bit global Document Character ID.
+    pub target_global_id: u128,
+    /// Compact 1-byte ABI classification tag (`SystemWasmSubstituteTargetKind::abi_kind_tag`).
+    pub abi_kind_tag: u8,
+    /// First bundled System-graph watermark node ID at which this descriptor is active.
+    pub min_pin_node_id: u128,
+    /// Last bundled System-graph node ID before the next code-touching batch event.
+    pub max_pin_node_id: u128,
+}
+
 /// Persisted bundle index enabling incremental substitute generation without
 /// re-converting already-emitted shards.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -323,6 +341,8 @@ pub struct IncrementalBundleState {
     pub descriptors: Vec<PersistedDescriptorEntry>,
     /// Cross-shard graph-target revision aliases registered in `registry.generated.rs`.
     pub aliases: Vec<PersistedGraphAliasEntry>,
+    /// Bundled System-graph `[min_pin_node_id, max_pin_node_id]` spans registered in `registry.generated.rs`.
+    pub pin_spans: Vec<PersistedBundledPinSpanEntry>,
 }
 
 /// Result of incrementally transpiling newly discovered WASM snapshots on top of
@@ -5522,6 +5542,18 @@ pub fn emit_registry_generated_source(
             format_byte_array_literal(&alias.revision_sha256),
         );
     }
+    for span in &state.pin_spans {
+        let mod_path = resolve_descriptor_module_path(&span.rust_mod_ident)?;
+        let _ = writeln!(
+            reg_out,
+            "    ctb_wasm_substitute_rt::register_substitute_bundled_pin_span({mod_path}::desc_{}::descriptor(), {}u128, {}u8, {}u128, {}u128);",
+            span.local_desc_idx,
+            span.target_global_id,
+            span.abi_kind_tag,
+            span.min_pin_node_id,
+            span.max_pin_node_id,
+        );
+    }
     reg_out.push_str("}\n");
     if let Some(trailing) = manifest_opts.trailing_manifest_block {
         if !trailing.starts_with('\n') {
@@ -5901,6 +5933,7 @@ pub fn transpile_wasm_bundle_incremental(
             norm_fns: merged_norm_fns,
             descriptors: merged_descriptors,
             aliases: merged_aliases,
+            pin_spans: prior.pin_spans.clone(),
         },
     })
 }
