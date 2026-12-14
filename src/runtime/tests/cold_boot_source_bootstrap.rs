@@ -35,6 +35,9 @@ with this program.  If not, see <https://www.gnu.org/licenses/>.
 use ctb_utilities::*;
 
 use std::path::Path;
+use std::sync::Mutex;
+
+static COLD_BOOT_TEST_LOCK: Mutex<()> = Mutex::new(());
 
 use anyhow::{Context, Result, ensure};
 use ctb_formats_conversion::convert_api::SupportedDcInputFormat;
@@ -79,6 +82,9 @@ fn test_full_pipeline_sl3_sr3_em3_emd_and_historical_pin_without_host_bridge()
     // historical `Dc 641` pinned replay) with `stager_host_bridge` poisoned
     // process-wide, proving zero pre-transpiled host-bridge calls remain on
     // any runtime or conversion code path.
+    let _serial_guard = COLD_BOOT_TEST_LOCK
+        .lock()
+        .map_err(|e| anyhow::anyhow!("COLD_BOOT_TEST_LOCK poisoned: {e}"))?;
     ctb_wasm_substitutes::ensure_registered();
 
     with_stager_host_bridge_forbidden_for_test(|| {
@@ -190,6 +196,9 @@ fn test_cold_boot_dc_1939_from_unlowered_source_without_host_bridge_or_substitut
     // bypass 100% of them and execute exclusively from unlowered System-graph
     // source inside TinyWasm, while `with_stager_host_bridge_forbidden_for_test`
     // panics immediately if any `stager_host_bridge` routine is ever invoked.
+    let _serial_guard = COLD_BOOT_TEST_LOCK
+        .lock()
+        .map_err(|e| anyhow::anyhow!("COLD_BOOT_TEST_LOCK poisoned: {e}"))?;
     ctb_wasm_substitutes::ensure_registered();
 
     with_stager_host_bridge_forbidden_for_test(|| {
@@ -300,6 +309,9 @@ fn test_cold_boot_full_source_bootstrap_without_host_bridge_or_substitutes()
     // `runtime.sr3`, and `renderer.sr3`) plus historical `Dc 641` pinned replay
     // (`l8589958834`) 100% inside TinyWasm with zero substitutes and zero
     // `stager_host_bridge`.
+    let _serial_guard = COLD_BOOT_TEST_LOCK
+        .lock()
+        .map_err(|e| anyhow::anyhow!("COLD_BOOT_TEST_LOCK poisoned: {e}"))?;
     ctb_wasm_substitutes::ensure_registered();
 
     with_stager_host_bridge_forbidden_for_test(|| {
