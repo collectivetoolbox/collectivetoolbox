@@ -576,93 +576,93 @@ const FN_506_CALLEES: &[usize] = &[165usize];
 const FN_508_CALLEES: &[usize] = &[165usize];
 const FN_511_CALLEES: &[usize] = &[0usize, 165usize, 164usize];
 static BOUND_SIG_P_I32_I32_I32_I32_I32_I32_I32_RET_I32: &[ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_i32_i32_i32_i32_ret_i32] = &[
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_i32_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_11::ChunkFns::f_b817d5743d83, step: None, globals: &[], callees: FN_319_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_i32_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_12::ChunkFns::f_b817d5743d83, step: None, globals: &[], callees: FN_319_CALLEES },
 ];
 
 static BOUND_SIG_P_I32_I32_I32_I32_I32_RET_I32: &[ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_i32_i32_ret_i32] = &[
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_12::ChunkFns::f_91042a9fd245, step: None, globals: &[], callees: FN_348_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_10::ChunkFns::f_435afa3fa411, step: Some(ctb_wasm_sub_85899_99792_10::ChunkFns::f_435afa3fa411_step), globals: &[], callees: FN_353_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_10::ChunkFns::f_9bdb6ea79e7a, step: None, globals: &[], callees: FN_356_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_13::ChunkFns::f_91042a9fd245, step: None, globals: &[], callees: FN_348_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_11::ChunkFns::f_435afa3fa411, step: Some(ctb_wasm_sub_85899_99792_11::ChunkFns::f_435afa3fa411_step), globals: &[], callees: FN_353_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_11::ChunkFns::f_9bdb6ea79e7a, step: None, globals: &[], callees: FN_356_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_92792_8::ChunkFns::f_8b1879040661, step: None, globals: &[], callees: FN_381_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_92792_8::ChunkFns::f_f322e9d48b53, step: None, globals: &[], callees: FN_383_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_12::ChunkFns::f_58259e10b3f4, step: None, globals: &[], callees: FN_415_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_13::ChunkFns::f_58259e10b3f4, step: None, globals: &[], callees: FN_415_CALLEES },
 ];
 
 static BOUND_SIG_P_I32_I32_I32_I32_RET_I32: &[ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_i32_ret_i32] = &[
     ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85900_43292_1::ChunkFns::f_991075b9937e, step: None, globals: &[], callees: FN_321_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_92792_7::ChunkFns::f_59871c6cc259, step: Some(ctb_wasm_sub_85899_92792_7::ChunkFns::f_59871c6cc259_step), globals: &[], callees: FN_323_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_10::ChunkFns::f_269ed3315896, step: None, globals: &[], callees: FN_354_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_10::ChunkFns::f_5b6ec500f6f8, step: None, globals: &[], callees: FN_355_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_11::ChunkFns::f_269ed3315896, step: None, globals: &[], callees: FN_354_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_11::ChunkFns::f_5b6ec500f6f8, step: None, globals: &[], callees: FN_355_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_92792_8::ChunkFns::f_d888033f3f6e, step: None, globals: &[], callees: FN_369_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_13::ChunkFns::f_79b6e8c45e4e, step: None, globals: &[], callees: FN_397_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_13::ChunkFns::f_4ea2abab7884, step: None, globals: &[], callees: FN_398_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_11::ChunkFns::f_e29cdabad067, step: None, globals: &[], callees: FN_400_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_14::ChunkFns::f_79b6e8c45e4e, step: None, globals: &[], callees: FN_397_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_14::ChunkFns::f_4ea2abab7884, step: None, globals: &[], callees: FN_398_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_12::ChunkFns::f_e29cdabad067, step: None, globals: &[], callees: FN_400_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_92792_8::ChunkFns::f_aae20f87b9e1, step: None, globals: &[], callees: FN_412_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_13::ChunkFns::f_4f8d85c16174, step: None, globals: &[], callees: FN_416_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_13::ChunkFns::f_ec469ca82b95, step: None, globals: FN_435_GLOBALS, callees: FN_435_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_14::ChunkFns::f_4f8d85c16174, step: None, globals: &[], callees: FN_416_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_14::ChunkFns::f_ec469ca82b95, step: None, globals: FN_435_GLOBALS, callees: FN_435_CALLEES },
 ];
 
 static BOUND_SIG_P_I32_I32_I32_I64_I32_I32_RET_I32: &[ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_i64_i32_i32_ret_i32] = &[
     ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_i64_i32_i32_ret_i32 { func: ctb_wasm_sub_85900_43292_1::ChunkFns::f_dcfb91efad95, step: None, globals: &[], callees: FN_358_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_i64_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_12::ChunkFns::f_90e532a43c49, step: Some(ctb_wasm_sub_85899_99792_12::ChunkFns::f_90e532a43c49_step), globals: &[], callees: FN_359_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_i64_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_13::ChunkFns::f_90e532a43c49, step: Some(ctb_wasm_sub_85899_99792_13::ChunkFns::f_90e532a43c49_step), globals: &[], callees: FN_359_CALLEES },
 ];
 
 static BOUND_SIG_P_I32_I32_I32_I64_I32_RET_I32: &[ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_i64_i32_ret_i32] = &[
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_i64_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_11::ChunkFns::f_e5a4fbbfe0d2, step: None, globals: &[], callees: FN_429_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_i64_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_12::ChunkFns::f_e5a4fbbfe0d2, step: None, globals: &[], callees: FN_429_CALLEES },
 ];
 
 static BOUND_SIG_P_I32_I32_I32_I64_I64_I32_RET_I32: &[ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_i64_i64_i32_ret_i32] = &[
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_i64_i64_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_13::ChunkFns::f_f11f8b8d5508, step: Some(ctb_wasm_sub_85899_99792_13::ChunkFns::f_f11f8b8d5508_step), globals: &[], callees: FN_432_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_i64_i64_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_14::ChunkFns::f_f11f8b8d5508, step: Some(ctb_wasm_sub_85899_99792_14::ChunkFns::f_f11f8b8d5508_step), globals: &[], callees: FN_432_CALLEES },
 ];
 
 static BOUND_SIG_P_I32_I32_I32_RET_I32: &[ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_ret_i32] = &[
     ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_88792::ChunkFns::f_da2266d64bd1, step: None, globals: FN_186_GLOBALS, callees: FN_186_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_92792_11::ChunkFns::f_7b0537c5e408, step: None, globals: &[], callees: FN_309_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_12::ChunkFns::f_d415e1a0e1ef, step: None, globals: FN_316_GLOBALS, callees: FN_316_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_13::ChunkFns::f_d415e1a0e1ef, step: None, globals: FN_316_GLOBALS, callees: FN_316_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_92792_7::ChunkFns::f_da7c25e54a34, step: None, globals: &[], callees: FN_322_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85900_43292_1::ChunkFns::f_0f40f7ed4a49, step: None, globals: &[], callees: FN_324_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_12::ChunkFns::f_0797209896bd, step: None, globals: &[], callees: FN_326_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_10::ChunkFns::f_5854868cae17, step: None, globals: &[], callees: FN_327_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_13::ChunkFns::f_0797209896bd, step: None, globals: &[], callees: FN_326_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_11::ChunkFns::f_5854868cae17, step: None, globals: &[], callees: FN_327_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85900_43292_1::ChunkFns::f_a71492e901e5, step: Some(ctb_wasm_sub_85900_43292_1::ChunkFns::f_a71492e901e5_step), globals: &[], callees: FN_332_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85900_43292_1::ChunkFns::f_a71492e901e5, step: Some(ctb_wasm_sub_85900_43292_1::ChunkFns::f_a71492e901e5_step), globals: &[], callees: FN_337_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_92792_9::ChunkFns::f_3e8b403bacea, step: Some(ctb_wasm_sub_85899_92792_9::ChunkFns::f_3e8b403bacea_step), globals: &[], callees: FN_340_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85900_43292_1::ChunkFns::f_3da758d6a373, step: Some(ctb_wasm_sub_85900_43292_1::ChunkFns::f_3da758d6a373_step), globals: &[], callees: FN_341_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_12::ChunkFns::f_ce275cd22a80, step: None, globals: &[], callees: FN_344_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_12::ChunkFns::f_a62a7501dc4c, step: None, globals: &[], callees: FN_345_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_12::ChunkFns::f_bff74eab5e9d, step: None, globals: FN_346_GLOBALS, callees: FN_346_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_12::ChunkFns::f_99b30a2f8023, step: None, globals: FN_347_GLOBALS, callees: FN_347_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_11::ChunkFns::f_7b5065e5ca9e, step: None, globals: &[], callees: FN_357_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_13::ChunkFns::f_45c6a999ec2c, step: None, globals: &[], callees: FN_386_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_10::ChunkFns::f_9a30be9d1c9f, step: None, globals: &[], callees: FN_389_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_11::ChunkFns::f_8632e649eff6, step: None, globals: &[], callees: FN_399_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_11::ChunkFns::f_0a2ec038fe0c, step: None, globals: &[], callees: FN_402_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_11::ChunkFns::f_808a68e84229, step: None, globals: &[], callees: FN_406_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_13::ChunkFns::f_2503bf939ca9, step: None, globals: &[], callees: FN_414_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_9::ChunkFns::f_9cbf2fde2971, step: Some(ctb_wasm_sub_85899_99792_9::ChunkFns::f_9cbf2fde2971_step), globals: FN_418_GLOBALS, callees: FN_418_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_13::ChunkFns::f_ce275cd22a80, step: None, globals: &[], callees: FN_344_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_13::ChunkFns::f_a62a7501dc4c, step: None, globals: &[], callees: FN_345_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_13::ChunkFns::f_bff74eab5e9d, step: None, globals: FN_346_GLOBALS, callees: FN_346_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_13::ChunkFns::f_99b30a2f8023, step: None, globals: FN_347_GLOBALS, callees: FN_347_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_12::ChunkFns::f_7b5065e5ca9e, step: None, globals: &[], callees: FN_357_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_14::ChunkFns::f_45c6a999ec2c, step: None, globals: &[], callees: FN_386_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_11::ChunkFns::f_9a30be9d1c9f, step: None, globals: &[], callees: FN_389_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_12::ChunkFns::f_8632e649eff6, step: None, globals: &[], callees: FN_399_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_12::ChunkFns::f_0a2ec038fe0c, step: None, globals: &[], callees: FN_402_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_12::ChunkFns::f_808a68e84229, step: None, globals: &[], callees: FN_406_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_14::ChunkFns::f_2503bf939ca9, step: None, globals: &[], callees: FN_414_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_10::ChunkFns::f_9cbf2fde2971, step: Some(ctb_wasm_sub_85899_99792_10::ChunkFns::f_9cbf2fde2971_step), globals: FN_418_GLOBALS, callees: FN_418_CALLEES },
 ];
 
 static BOUND_SIG_P_I32_I32_I64_I32_I32_I64_I32_RET_I32: &[ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i64_i32_i32_i64_i32_ret_i32] = &[
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i64_i32_i32_i64_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_13::ChunkFns::f_382bd9bf3bc3, step: Some(ctb_wasm_sub_85899_99792_13::ChunkFns::f_382bd9bf3bc3_step), globals: FN_424_GLOBALS, callees: FN_424_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i64_i32_i32_i64_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_14::ChunkFns::f_382bd9bf3bc3, step: Some(ctb_wasm_sub_85899_99792_14::ChunkFns::f_382bd9bf3bc3_step), globals: FN_424_GLOBALS, callees: FN_424_CALLEES },
 ];
 
 static BOUND_SIG_P_I32_I32_I64_I32_I32_RET_I32: &[ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i64_i32_i32_ret_i32] = &[
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i64_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_12::ChunkFns::f_b91d5387f1ea, step: None, globals: FN_330_GLOBALS, callees: FN_330_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i64_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_13::ChunkFns::f_ec27628a724b, step: Some(ctb_wasm_sub_85899_99792_13::ChunkFns::f_ec27628a724b_step), globals: &[], callees: FN_423_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i64_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_13::ChunkFns::f_b91d5387f1ea, step: None, globals: FN_330_GLOBALS, callees: FN_330_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i64_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_14::ChunkFns::f_ec27628a724b, step: Some(ctb_wasm_sub_85899_99792_14::ChunkFns::f_ec27628a724b_step), globals: &[], callees: FN_423_CALLEES },
 ];
 
 static BOUND_SIG_P_I32_I32_I64_I32_RET_I32: &[ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i64_i32_ret_i32] = &[
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i64_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_13::ChunkFns::f_5cae3ca4b192, step: None, globals: &[], callees: FN_422_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i64_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_11::ChunkFns::f_15f8c38bc8e0, step: None, globals: &[], callees: FN_431_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i64_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_14::ChunkFns::f_5cae3ca4b192, step: None, globals: &[], callees: FN_422_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i64_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_12::ChunkFns::f_15f8c38bc8e0, step: None, globals: &[], callees: FN_431_CALLEES },
 ];
 
 static BOUND_SIG_P_I32_I32_I64_I64_I32_I32_RET_I32: &[ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i64_i64_i32_i32_ret_i32] = &[
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i64_i64_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_13::ChunkFns::f_10105dd72a7b, step: None, globals: FN_425_GLOBALS, callees: FN_425_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i64_i64_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_13::ChunkFns::f_e4df56110ade, step: None, globals: &[], callees: FN_426_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i64_i64_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_14::ChunkFns::f_10105dd72a7b, step: None, globals: FN_425_GLOBALS, callees: FN_425_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i64_i64_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_14::ChunkFns::f_e4df56110ade, step: None, globals: &[], callees: FN_426_CALLEES },
 ];
 
 static BOUND_SIG_P_I32_I32_I64_I64_I64_I32_RET_I32: &[ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i64_i64_i64_i32_ret_i32] = &[
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i64_i64_i64_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_13::ChunkFns::f_d27ebada3f5e, step: None, globals: &[], callees: FN_427_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i64_i64_i64_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_13::ChunkFns::f_5aa83fd78840, step: None, globals: &[], callees: FN_428_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i64_i64_i64_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_14::ChunkFns::f_d27ebada3f5e, step: None, globals: &[], callees: FN_427_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i64_i64_i64_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_14::ChunkFns::f_5aa83fd78840, step: None, globals: &[], callees: FN_428_CALLEES },
 ];
 
 static BOUND_SIG_P_I32_I32_RET_I32: &[ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32] = &[
@@ -768,41 +768,41 @@ static BOUND_SIG_P_I32_I32_RET_I32: &[ctb_wasm_substitutes_dispatch::Bound_p_i32
     ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_88792::ChunkFns::f_22dd74a6966e, step: None, globals: &[], callees: FN_163_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_88792::ChunkFns::f_22dd74a6966e, step: None, globals: &[], callees: FN_164_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_88792::ChunkFns::f_3b8d50dbc15a, step: Some(ctb_wasm_sub_85899_88792::ChunkFns::f_3b8d50dbc15a_step), globals: &[], callees: FN_183_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_2::ChunkFns::f_d1b11ed3f241, step: None, globals: &[], callees: FN_185_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_1::ChunkFns::f_8950e55cf334, step: None, globals: &[], callees: FN_204_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_1::ChunkFns::f_04b5dc12a38b, step: None, globals: &[], callees: FN_205_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_3::ChunkFns::f_d1b11ed3f241, step: None, globals: &[], callees: FN_185_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_2::ChunkFns::f_8950e55cf334, step: None, globals: &[], callees: FN_204_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_2::ChunkFns::f_04b5dc12a38b, step: None, globals: &[], callees: FN_205_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85900_43292::ChunkFns::f_2e367e131bdc, step: None, globals: &[], callees: FN_207_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_92792_7::ChunkFns::f_7ac76c637f62, step: None, globals: &[], callees: FN_212_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_92792_7::ChunkFns::f_aec8a7332769, step: None, globals: &[], callees: FN_213_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_1::ChunkFns::f_2ffc4f64548a, step: None, globals: &[], callees: FN_221_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_2::ChunkFns::f_2ffc4f64548a, step: None, globals: &[], callees: FN_221_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_88792::ChunkFns::f_e78373dac832, step: Some(ctb_wasm_sub_85899_88792::ChunkFns::f_e78373dac832_step), globals: &[], callees: FN_222_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85900_43292::ChunkFns::f_fdd54a07dc94, step: None, globals: &[], callees: FN_256_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85900_43292::ChunkFns::f_cd08df52955e, step: None, globals: &[], callees: FN_257_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85900_45092_1::ChunkFns::f_b10680a1330d, step: None, globals: &[], callees: FN_258_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85900_45092_2::ChunkFns::f_b10680a1330d, step: None, globals: &[], callees: FN_258_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85900_43292::ChunkFns::f_10b9df16690c, step: None, globals: &[], callees: FN_259_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85900_45092_1::ChunkFns::f_b10680a1330d, step: None, globals: &[], callees: FN_260_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85900_45092_1::ChunkFns::f_b10680a1330d, step: None, globals: &[], callees: FN_261_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85900_45092_2::ChunkFns::f_b10680a1330d, step: None, globals: &[], callees: FN_260_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85900_45092_2::ChunkFns::f_b10680a1330d, step: None, globals: &[], callees: FN_261_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85900_43292::ChunkFns::f_d9a21be549c4, step: Some(ctb_wasm_sub_85900_43292::ChunkFns::f_d9a21be549c4_step), globals: &[], callees: FN_268_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85900_43292::ChunkFns::f_9f4c4c0374ea, step: None, globals: &[], callees: FN_269_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85900_43292::ChunkFns::f_10b9df16690c, step: None, globals: &[], callees: FN_270_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85900_43292_1::ChunkFns::f_12070b02595d, step: None, globals: &[], callees: FN_307_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_92792_10::ChunkFns::f_601ad6c8a246, step: None, globals: &[], callees: FN_313_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_92792_7::ChunkFns::f_2daa493a7686, step: None, globals: &[], callees: FN_315_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85900_45092_2::ChunkFns::f_b52072b004d7, step: Some(ctb_wasm_sub_85900_45092_2::ChunkFns::f_b52072b004d7_step), globals: &[], callees: FN_317_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_11::ChunkFns::f_b96fbe172a93, step: None, globals: &[], callees: FN_318_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85900_45092_3::ChunkFns::f_b52072b004d7, step: Some(ctb_wasm_sub_85900_45092_3::ChunkFns::f_b52072b004d7_step), globals: &[], callees: FN_317_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_12::ChunkFns::f_b96fbe172a93, step: None, globals: &[], callees: FN_318_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_92792_7::ChunkFns::f_e4005556be57, step: None, globals: &[], callees: FN_320_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85900_43292_1::ChunkFns::f_5ce2792a1f1f, step: None, globals: FN_325_GLOBALS, callees: FN_325_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85900_43292_1::ChunkFns::f_c16f79ef7d64, step: Some(ctb_wasm_sub_85900_43292_1::ChunkFns::f_c16f79ef7d64_step), globals: &[], callees: FN_328_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85900_43292_1::ChunkFns::f_d3f25ae6c9ba, step: Some(ctb_wasm_sub_85900_43292_1::ChunkFns::f_d3f25ae6c9ba_step), globals: &[], callees: FN_331_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_12::ChunkFns::f_32ab3a3df080, step: None, globals: &[], callees: FN_334_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_13::ChunkFns::f_32ab3a3df080, step: None, globals: &[], callees: FN_334_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85900_43292_1::ChunkFns::f_08eeae167496, step: Some(ctb_wasm_sub_85900_43292_1::ChunkFns::f_08eeae167496_step), globals: &[], callees: FN_336_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85900_43292_1::ChunkFns::f_332ff1f852b1, step: None, globals: &[], callees: FN_338_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_8::ChunkFns::f_2bee69eae73b, step: None, globals: &[], callees: FN_342_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_8::ChunkFns::f_24f235dea10b, step: None, globals: &[], callees: FN_343_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_12::ChunkFns::f_8deab181b043, step: None, globals: &[], callees: FN_360_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_12::ChunkFns::f_97a633bf710f, step: None, globals: &[], callees: FN_361_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_12::ChunkFns::f_dfff0766e49b, step: None, globals: &[], callees: FN_364_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_13::ChunkFns::f_6aaeb26bd959, step: None, globals: FN_365_GLOBALS, callees: FN_365_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_9::ChunkFns::f_2bee69eae73b, step: None, globals: &[], callees: FN_342_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_9::ChunkFns::f_24f235dea10b, step: None, globals: &[], callees: FN_343_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_13::ChunkFns::f_8deab181b043, step: None, globals: &[], callees: FN_360_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_13::ChunkFns::f_97a633bf710f, step: None, globals: &[], callees: FN_361_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_13::ChunkFns::f_dfff0766e49b, step: None, globals: &[], callees: FN_364_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_14::ChunkFns::f_6aaeb26bd959, step: None, globals: FN_365_GLOBALS, callees: FN_365_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_92792_8::ChunkFns::f_479c389a72ee, step: None, globals: &[], callees: FN_370_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_92792_8::ChunkFns::f_c06952c00bac, step: None, globals: &[], callees: FN_385_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_92792_8::ChunkFns::f_2eb67990b5d1, step: None, globals: &[], callees: FN_387_CALLEES },
@@ -816,9 +816,9 @@ static BOUND_SIG_P_I32_I32_RET_I32: &[ctb_wasm_substitutes_dispatch::Bound_p_i32
     ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_92792_8::ChunkFns::f_6b514a5ef125, step: None, globals: &[], callees: FN_408_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_92792_8::ChunkFns::f_a4216dd48a60, step: Some(ctb_wasm_sub_85899_92792_8::ChunkFns::f_a4216dd48a60_step), globals: &[], callees: FN_409_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_92792_9::ChunkFns::f_e5e266eea04b, step: None, globals: &[], callees: FN_413_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_9::ChunkFns::f_7734a6f3d3fe, step: None, globals: &[], callees: FN_419_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_11::ChunkFns::f_0717950c6984, step: None, globals: &[], callees: FN_430_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_12::ChunkFns::f_a50d91e910ff, step: None, globals: &[], callees: FN_433_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_10::ChunkFns::f_7734a6f3d3fe, step: None, globals: &[], callees: FN_419_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_12::ChunkFns::f_0717950c6984, step: None, globals: &[], callees: FN_430_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_13::ChunkFns::f_a50d91e910ff, step: None, globals: &[], callees: FN_433_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_88792_3::ChunkFns::f_773aee108fae, step: None, globals: &[], callees: &[] },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_83092_3::ChunkFns::f_6d5e21194bab, step: None, globals: &[], callees: &[] },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_83092_3::ChunkFns::f_12089178c6f4, step: None, globals: &[], callees: &[] },
@@ -864,7 +864,7 @@ static BOUND_SIG_P_I32_I64_I32_I32_RET_I32: &[ctb_wasm_substitutes_dispatch::Bou
 ];
 
 static BOUND_SIG_P_I32_I64_I32_I32_RET_I64: &[ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_i32_i32_ret_i64] = &[
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_i32_i32_ret_i64 { func: ctb_wasm_sub_85899_99792_12::ChunkFns::f_e32183a8b946, step: None, globals: FN_293_GLOBALS, callees: FN_293_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_i32_i32_ret_i64 { func: ctb_wasm_sub_85899_99792_13::ChunkFns::f_e32183a8b946, step: None, globals: FN_293_GLOBALS, callees: FN_293_CALLEES },
 ];
 
 static BOUND_SIG_P_I32_I64_I32_RET_I32: &[ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_i32_ret_i32] = &[
@@ -880,23 +880,23 @@ static BOUND_SIG_P_I32_I64_I32_RET_VOID: &[ctb_wasm_substitutes_dispatch::Bound_
 ];
 
 static BOUND_SIG_P_I32_I64_I64_I32_RET_I64: &[ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_i64_i32_ret_i64] = &[
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_i64_i32_ret_i64 { func: ctb_wasm_sub_85899_99792_12::ChunkFns::f_7bf55ae11c57, step: None, globals: &[], callees: FN_349_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_i64_i32_ret_i64 { func: ctb_wasm_sub_85899_99792_13::ChunkFns::f_7bf55ae11c57, step: None, globals: &[], callees: FN_349_CALLEES },
 ];
 
 static BOUND_SIG_P_I32_I64_I64_I64_RET_I64: &[ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_i64_i64_ret_i64] = &[
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_i64_i64_ret_i64 { func: ctb_wasm_sub_85899_99792_12::ChunkFns::f_63d5328cb85d, step: None, globals: &[], callees: FN_350_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_i64_i64_ret_i64 { func: ctb_wasm_sub_85899_99792_13::ChunkFns::f_63d5328cb85d, step: None, globals: &[], callees: FN_350_CALLEES },
 ];
 
 static BOUND_SIG_P_I32_I64_I64_RET_I32: &[ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_i64_ret_i32] = &[
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_i64_ret_i32 { func: ctb_wasm_sub_85899_99792_1::ChunkFns::f_23dba6d7dd06, step: None, globals: &[], callees: FN_203_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_i64_ret_i32 { func: ctb_wasm_sub_85899_99792_1::ChunkFns::f_f681612d625d, step: None, globals: &[], callees: FN_220_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_i64_ret_i32 { func: ctb_wasm_sub_85899_99792_1::ChunkFns::f_1db5af19703a, step: None, globals: &[], callees: FN_226_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_i64_ret_i32 { func: ctb_wasm_sub_85899_99792_12::ChunkFns::f_e3c5746bce6c, step: None, globals: FN_351_GLOBALS, callees: FN_351_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_i64_ret_i32 { func: ctb_wasm_sub_85899_99792_10::ChunkFns::f_ca2f44c9c36d, step: None, globals: &[], callees: FN_352_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_i64_ret_i32 { func: ctb_wasm_sub_85899_99792_12::ChunkFns::f_7acd477f227e, step: None, globals: &[], callees: FN_374_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_i64_ret_i32 { func: ctb_wasm_sub_85899_99792_12::ChunkFns::f_a17657a17dd9, step: None, globals: &[], callees: FN_376_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_i64_ret_i32 { func: ctb_wasm_sub_85899_99792_13::ChunkFns::f_33b36f6d405b, step: None, globals: FN_377_GLOBALS, callees: FN_377_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_i64_ret_i32 { func: ctb_wasm_sub_85899_99792_13::ChunkFns::f_e011f15ff5cb, step: None, globals: &[], callees: FN_396_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_i64_ret_i32 { func: ctb_wasm_sub_85899_99792_2::ChunkFns::f_23dba6d7dd06, step: None, globals: &[], callees: FN_203_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_i64_ret_i32 { func: ctb_wasm_sub_85899_99792_2::ChunkFns::f_f681612d625d, step: None, globals: &[], callees: FN_220_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_i64_ret_i32 { func: ctb_wasm_sub_85899_99792_2::ChunkFns::f_1db5af19703a, step: None, globals: &[], callees: FN_226_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_i64_ret_i32 { func: ctb_wasm_sub_85899_99792_13::ChunkFns::f_e3c5746bce6c, step: None, globals: FN_351_GLOBALS, callees: FN_351_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_i64_ret_i32 { func: ctb_wasm_sub_85899_99792_11::ChunkFns::f_ca2f44c9c36d, step: None, globals: &[], callees: FN_352_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_i64_ret_i32 { func: ctb_wasm_sub_85899_99792_13::ChunkFns::f_7acd477f227e, step: None, globals: &[], callees: FN_374_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_i64_ret_i32 { func: ctb_wasm_sub_85899_99792_13::ChunkFns::f_a17657a17dd9, step: None, globals: &[], callees: FN_376_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_i64_ret_i32 { func: ctb_wasm_sub_85899_99792_14::ChunkFns::f_33b36f6d405b, step: None, globals: FN_377_GLOBALS, callees: FN_377_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_i64_ret_i32 { func: ctb_wasm_sub_85899_99792_14::ChunkFns::f_e011f15ff5cb, step: None, globals: &[], callees: FN_396_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_i64_ret_i32 { func: ctb_wasm_sub_85899_83092_3::ChunkFns::f_6714069c5ab0, step: None, globals: &[], callees: FN_460_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_i64_ret_i32 { func: ctb_wasm_sub_85899_88792::ChunkFns::f_833791b44da0, step: None, globals: &[], callees: FN_487_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_i64_ret_i32 { func: ctb_wasm_sub_85899_83092_3::ChunkFns::f_6714069c5ab0, step: None, globals: &[], callees: FN_491_CALLEES },
@@ -918,21 +918,21 @@ static BOUND_SIG_P_I32_I64_RET_I32: &[ctb_wasm_substitutes_dispatch::Bound_p_i32
     ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_ret_i32 { func: ctb_wasm_sub_85899_88792_3::ChunkFns::f_af70e6f6b98e, step: None, globals: &[], callees: FN_195_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_ret_i32 { func: ctb_wasm_sub_85899_88792::ChunkFns::f_2bd2a6484e4c, step: None, globals: &[], callees: FN_196_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_ret_i32 { func: ctb_wasm_sub_85899_88792::ChunkFns::f_f05c740771f1, step: None, globals: &[], callees: FN_198_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_ret_i32 { func: ctb_wasm_sub_85899_99792_1::ChunkFns::f_686b6e76d75b, step: None, globals: &[], callees: FN_202_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_ret_i32 { func: ctb_wasm_sub_85899_99792_1::ChunkFns::f_2e082b220194, step: None, globals: &[], callees: FN_215_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_ret_i32 { func: ctb_wasm_sub_85899_99792_2::ChunkFns::f_686b6e76d75b, step: None, globals: &[], callees: FN_202_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_ret_i32 { func: ctb_wasm_sub_85899_99792_2::ChunkFns::f_2e082b220194, step: None, globals: &[], callees: FN_215_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_ret_i32 { func: ctb_wasm_sub_85900_43292::ChunkFns::f_779cd80c722b, step: None, globals: &[], callees: FN_237_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_ret_i32 { func: ctb_wasm_sub_85900_43292::ChunkFns::f_6a5b733dfe02, step: None, globals: &[], callees: FN_238_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_ret_i32 { func: ctb_wasm_sub_85899_99792_11::ChunkFns::f_1520f078f33c, step: None, globals: &[], callees: FN_283_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_ret_i32 { func: ctb_wasm_sub_85899_99792_11::ChunkFns::f_2dbdaa9f22ef, step: None, globals: &[], callees: FN_289_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_ret_i32 { func: ctb_wasm_sub_85899_99792_12::ChunkFns::f_226d7b6fab88, step: None, globals: FN_303_GLOBALS, callees: FN_303_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_ret_i32 { func: ctb_wasm_sub_85899_99792_12::ChunkFns::f_1520f078f33c, step: None, globals: &[], callees: FN_283_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_ret_i32 { func: ctb_wasm_sub_85899_99792_12::ChunkFns::f_2dbdaa9f22ef, step: None, globals: &[], callees: FN_289_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_ret_i32 { func: ctb_wasm_sub_85899_99792_13::ChunkFns::f_226d7b6fab88, step: None, globals: FN_303_GLOBALS, callees: FN_303_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_ret_i32 { func: ctb_wasm_sub_85899_92792_11::ChunkFns::f_63d63a138a99, step: None, globals: &[], callees: FN_310_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_ret_i32 { func: ctb_wasm_sub_85899_99792_12::ChunkFns::f_ed0cd21837b5, step: None, globals: &[], callees: FN_329_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_ret_i32 { func: ctb_wasm_sub_85899_99792_13::ChunkFns::f_ed0cd21837b5, step: None, globals: &[], callees: FN_329_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_ret_i32 { func: ctb_wasm_sub_85899_92792_8::ChunkFns::f_fbb25452354f, step: None, globals: &[], callees: FN_368_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_ret_i32 { func: ctb_wasm_sub_85899_92792_8::ChunkFns::f_001f4118f1df, step: None, globals: &[], callees: FN_371_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_ret_i32 { func: ctb_wasm_sub_85899_92792_8::ChunkFns::f_4f53ce3bbf18, step: Some(ctb_wasm_sub_85899_92792_8::ChunkFns::f_4f53ce3bbf18_step), globals: &[], callees: FN_372_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_ret_i32 { func: ctb_wasm_sub_85899_92792_8::ChunkFns::f_f95b1a847a80, step: None, globals: &[], callees: FN_375_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_ret_i32 { func: ctb_wasm_sub_85899_99792_9::ChunkFns::f_10080e617c5e, step: None, globals: &[], callees: FN_420_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_ret_i32 { func: ctb_wasm_sub_85899_99792_13::ChunkFns::f_f980e7fe3664, step: None, globals: &[], callees: FN_421_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_ret_i32 { func: ctb_wasm_sub_85899_99792_10::ChunkFns::f_10080e617c5e, step: None, globals: &[], callees: FN_420_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_ret_i32 { func: ctb_wasm_sub_85899_99792_14::ChunkFns::f_f980e7fe3664, step: None, globals: &[], callees: FN_421_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_ret_i32 { func: ctb_wasm_sub_85899_83092_3::ChunkFns::f_02ff2e8d5e93, step: None, globals: &[], callees: &[] },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_ret_i32 { func: ctb_wasm_sub_85899_83092_3::ChunkFns::f_02ff2e8d5e93, step: None, globals: &[], callees: &[] },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_ret_i32 { func: ctb_wasm_sub_85899_83092_3::ChunkFns::f_70b2f4471899, step: None, globals: &[], callees: FN_469_CALLEES },
@@ -940,7 +940,7 @@ static BOUND_SIG_P_I32_I64_RET_I32: &[ctb_wasm_substitutes_dispatch::Bound_p_i32
     ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_ret_i32 { func: ctb_wasm_sub_85899_83092_3::ChunkFns::f_02ff2e8d5e93, step: None, globals: &[], callees: &[] },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_ret_i32 { func: ctb_wasm_sub_85899_83092_3::ChunkFns::f_02ff2e8d5e93, step: None, globals: &[], callees: &[] },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_ret_i32 { func: ctb_wasm_sub_85899_83092_3::ChunkFns::f_70b2f4471899, step: None, globals: &[], callees: FN_501_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_ret_i32 { func: ctb_wasm_sub_85900_45092_3::ChunkFns::f_f6b96251c404, step: None, globals: &[], callees: FN_502_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_ret_i32 { func: ctb_wasm_sub_85900_45092_4::ChunkFns::f_f6b96251c404, step: None, globals: &[], callees: FN_502_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_ret_i32 { func: ctb_wasm_sub_85899_83092_3::ChunkFns::f_2df2b16965ed, step: None, globals: &[], callees: &[] },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_ret_i32 { func: ctb_wasm_sub_85899_83092_3::ChunkFns::f_2df2b16965ed, step: None, globals: &[], callees: &[] },
 ];
@@ -948,8 +948,8 @@ static BOUND_SIG_P_I32_I64_RET_I32: &[ctb_wasm_substitutes_dispatch::Bound_p_i32
 static BOUND_SIG_P_I32_I64_RET_I64: &[ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_ret_i64] = &[
     ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_ret_i64 { func: ctb_wasm_sub_85899_88792::ChunkFns::f_051d0f6d698c, step: None, globals: &[], callees: FN_191_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_ret_i64 { func: ctb_wasm_sub_85899_88792::ChunkFns::f_ac88be950d0d, step: None, globals: &[], callees: FN_192_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_ret_i64 { func: ctb_wasm_sub_85899_99792_12::ChunkFns::f_d34b5319eb40, step: None, globals: &[], callees: FN_280_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_ret_i64 { func: ctb_wasm_sub_85899_99792_12::ChunkFns::f_023ccc3edf91, step: None, globals: &[], callees: FN_373_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_ret_i64 { func: ctb_wasm_sub_85899_99792_13::ChunkFns::f_d34b5319eb40, step: None, globals: &[], callees: FN_280_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_ret_i64 { func: ctb_wasm_sub_85899_99792_13::ChunkFns::f_023ccc3edf91, step: None, globals: &[], callees: FN_373_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_ret_i64 { func: ctb_wasm_sub_85899_83092_3::ChunkFns::f_46479eb1751a, step: None, globals: &[], callees: &[] },
 ];
 
@@ -1023,7 +1023,7 @@ static BOUND_SIG_P_I32_RET_I32: &[ctb_wasm_substitutes_dispatch::Bound_p_i32_ret
     ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_88792::ChunkFns::f_afc9c260653b, step: None, globals: &[], callees: FN_178_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_88792::ChunkFns::f_ecbcd2f7b6b1, step: None, globals: &[], callees: FN_179_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_88792::ChunkFns::f_f951fcb23ee0, step: None, globals: &[], callees: FN_181_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_2::ChunkFns::f_fb3aea01b1b3, step: None, globals: &[], callees: FN_182_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_3::ChunkFns::f_fb3aea01b1b3, step: None, globals: &[], callees: FN_182_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_88792::ChunkFns::f_4c16c9740699, step: None, globals: &[], callees: FN_184_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_88792::ChunkFns::f_01311bf54532, step: None, globals: &[], callees: FN_189_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_88792::ChunkFns::f_75975c09d77c, step: None, globals: &[], callees: FN_190_CALLEES },
@@ -1035,13 +1035,13 @@ static BOUND_SIG_P_I32_RET_I32: &[ctb_wasm_substitutes_dispatch::Bound_p_i32_ret
     ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_92792_7::ChunkFns::f_015f9073be43, step: None, globals: &[], callees: FN_209_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_92792_11::ChunkFns::f_95410fcf1b60, step: None, globals: &[], callees: FN_210_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_92792_7::ChunkFns::f_4d70bf5b84f6, step: None, globals: &[], callees: FN_211_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_1::ChunkFns::f_893b80a6c42d, step: None, globals: &[], callees: FN_214_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_1::ChunkFns::f_4526cf51de46, step: None, globals: FN_217_GLOBALS, callees: FN_217_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_1::ChunkFns::f_6b05a37ac1fc, step: None, globals: &[], callees: FN_218_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_1::ChunkFns::f_f70fe3715667, step: None, globals: &[], callees: FN_219_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_1::ChunkFns::f_3e5bff68d031, step: None, globals: &[], callees: FN_223_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_1::ChunkFns::f_4c7e2ea3afe7, step: Some(ctb_wasm_sub_85899_99792_1::ChunkFns::f_4c7e2ea3afe7_step), globals: FN_224_GLOBALS, callees: FN_224_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_1::ChunkFns::f_c675129cb49a, step: None, globals: &[], callees: FN_225_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_2::ChunkFns::f_893b80a6c42d, step: None, globals: &[], callees: FN_214_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_2::ChunkFns::f_4526cf51de46, step: None, globals: FN_217_GLOBALS, callees: FN_217_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_2::ChunkFns::f_6b05a37ac1fc, step: None, globals: &[], callees: FN_218_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_2::ChunkFns::f_f70fe3715667, step: None, globals: &[], callees: FN_219_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_2::ChunkFns::f_3e5bff68d031, step: None, globals: &[], callees: FN_223_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_2::ChunkFns::f_4c7e2ea3afe7, step: Some(ctb_wasm_sub_85899_99792_2::ChunkFns::f_4c7e2ea3afe7_step), globals: FN_224_GLOBALS, callees: FN_224_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_2::ChunkFns::f_c675129cb49a, step: None, globals: &[], callees: FN_225_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85900_43292::ChunkFns::f_2cbd5487bc41, step: None, globals: &[], callees: FN_227_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85900_43292::ChunkFns::f_d80fdede095e, step: Some(ctb_wasm_sub_85900_43292::ChunkFns::f_d80fdede095e_step), globals: &[], callees: FN_228_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85900_43292::ChunkFns::f_277cb44041a6, step: None, globals: &[], callees: FN_229_CALLEES },
@@ -1062,8 +1062,8 @@ static BOUND_SIG_P_I32_RET_I32: &[ctb_wasm_substitutes_dispatch::Bound_p_i32_ret
     ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_88792::ChunkFns::f_acad7bf04e18, step: Some(ctb_wasm_sub_85899_88792::ChunkFns::f_acad7bf04e18_step), globals: &[], callees: FN_246_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85900_43292::ChunkFns::f_32eeb58b33eb, step: Some(ctb_wasm_sub_85900_43292::ChunkFns::f_32eeb58b33eb_step), globals: &[], callees: FN_247_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85900_43292::ChunkFns::f_ff549a208b37, step: None, globals: &[], callees: FN_248_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_1::ChunkFns::f_3e5bff68d031, step: None, globals: &[], callees: FN_249_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_1::ChunkFns::f_3e5bff68d031, step: None, globals: &[], callees: FN_250_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_2::ChunkFns::f_3e5bff68d031, step: None, globals: &[], callees: FN_249_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_2::ChunkFns::f_3e5bff68d031, step: None, globals: &[], callees: FN_250_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_88792_3::ChunkFns::f_7c45f592b232, step: Some(ctb_wasm_sub_85899_88792_3::ChunkFns::f_7c45f592b232_step), globals: &[], callees: FN_251_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85900_43292::ChunkFns::f_47accd0da995, step: None, globals: &[], callees: FN_252_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85900_43292::ChunkFns::f_13380c453510, step: None, globals: &[], callees: FN_255_CALLEES },
@@ -1077,32 +1077,32 @@ static BOUND_SIG_P_I32_RET_I32: &[ctb_wasm_substitutes_dispatch::Bound_p_i32_ret
     ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_92792_7::ChunkFns::f_7db34f0f0aaa, step: None, globals: &[], callees: FN_275_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85900_43292::ChunkFns::f_13f1e942dbfa, step: None, globals: &[], callees: FN_276_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_92792_7::ChunkFns::f_52638b574c01, step: None, globals: &[], callees: FN_277_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_12::ChunkFns::f_b7ba489a6aae, step: None, globals: &[], callees: FN_278_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_12::ChunkFns::f_8f78088c7159, step: None, globals: &[], callees: FN_279_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_13::ChunkFns::f_b7ba489a6aae, step: None, globals: &[], callees: FN_278_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_13::ChunkFns::f_8f78088c7159, step: None, globals: &[], callees: FN_279_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85900_43292::ChunkFns::f_4f7eecfe58d8, step: None, globals: &[], callees: FN_281_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85900_43292::ChunkFns::f_ebe895c80e09, step: None, globals: &[], callees: FN_282_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_12::ChunkFns::f_a6b6e44380da, step: None, globals: &[], callees: FN_284_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_13::ChunkFns::f_a6b6e44380da, step: None, globals: &[], callees: FN_284_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85900_43292::ChunkFns::f_98d4f7574afc, step: None, globals: FN_285_GLOBALS, callees: FN_285_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_12::ChunkFns::f_2e3c70c83131, step: None, globals: &[], callees: FN_286_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_13::ChunkFns::f_2e3c70c83131, step: None, globals: &[], callees: FN_286_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85900_43292::ChunkFns::f_4b2254dd2e2d, step: Some(ctb_wasm_sub_85900_43292::ChunkFns::f_4b2254dd2e2d_step), globals: &[], callees: FN_287_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85900_43292::ChunkFns::f_8c824ccff6db, step: Some(ctb_wasm_sub_85900_43292::ChunkFns::f_8c824ccff6db_step), globals: FN_288_GLOBALS, callees: FN_288_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_12::ChunkFns::f_898733027aaf, step: Some(ctb_wasm_sub_85899_99792_12::ChunkFns::f_898733027aaf_step), globals: &[], callees: FN_290_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_12::ChunkFns::f_49acadc9945d, step: None, globals: &[], callees: FN_291_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_13::ChunkFns::f_898733027aaf, step: Some(ctb_wasm_sub_85899_99792_13::ChunkFns::f_898733027aaf_step), globals: &[], callees: FN_290_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_13::ChunkFns::f_49acadc9945d, step: None, globals: &[], callees: FN_291_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_92792_7::ChunkFns::f_bbddbcb13af0, step: None, globals: FN_292_GLOBALS, callees: FN_292_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85900_43292::ChunkFns::f_4b2254dd2e2d, step: Some(ctb_wasm_sub_85900_43292::ChunkFns::f_4b2254dd2e2d_step), globals: &[], callees: FN_294_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_12::ChunkFns::f_d7254f2bac24, step: None, globals: &[], callees: FN_295_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_13::ChunkFns::f_d7254f2bac24, step: None, globals: &[], callees: FN_295_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85900_43292::ChunkFns::f_8c824ccff6db, step: Some(ctb_wasm_sub_85900_43292::ChunkFns::f_8c824ccff6db_step), globals: FN_296_GLOBALS, callees: FN_296_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_12::ChunkFns::f_e7832223903b, step: None, globals: FN_297_GLOBALS, callees: FN_297_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_13::ChunkFns::f_e7832223903b, step: None, globals: FN_297_GLOBALS, callees: FN_297_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85900_43292_1::ChunkFns::f_766c7cced40b, step: None, globals: &[], callees: FN_298_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_12::ChunkFns::f_9d4377adb44a, step: None, globals: &[], callees: FN_299_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_12::ChunkFns::f_5030769180d2, step: None, globals: &[], callees: FN_300_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_8::ChunkFns::f_754b80282c2c, step: None, globals: &[], callees: FN_301_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_9::ChunkFns::f_ab09ab8e028e, step: None, globals: &[], callees: FN_302_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_13::ChunkFns::f_9d4377adb44a, step: None, globals: &[], callees: FN_299_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_13::ChunkFns::f_5030769180d2, step: None, globals: &[], callees: FN_300_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_9::ChunkFns::f_754b80282c2c, step: None, globals: &[], callees: FN_301_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_10::ChunkFns::f_ab09ab8e028e, step: None, globals: &[], callees: FN_302_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85900_43292_1::ChunkFns::f_2c4dd4deba78, step: None, globals: FN_304_GLOBALS, callees: FN_304_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85900_43292_1::ChunkFns::f_a633aa78ba0f, step: None, globals: &[], callees: FN_305_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85900_43292_1::ChunkFns::f_5c11e72c9404, step: None, globals: &[], callees: FN_306_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_92792_7::ChunkFns::f_7e56b8999f70, step: None, globals: &[], callees: FN_314_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_12::ChunkFns::f_30ba28b0780c, step: None, globals: FN_333_GLOBALS, callees: FN_333_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_13::ChunkFns::f_30ba28b0780c, step: None, globals: FN_333_GLOBALS, callees: FN_333_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85900_43292_1::ChunkFns::f_41a17872f38f, step: None, globals: &[], callees: FN_335_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85900_43292_1::ChunkFns::f_da4d734404c1, step: None, globals: &[], callees: FN_339_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85900_43292_2::ChunkFns::f_b1fe8061a79c, step: None, globals: FN_362_GLOBALS, callees: FN_362_CALLEES },
@@ -1115,12 +1115,12 @@ static BOUND_SIG_P_I32_RET_I32: &[ctb_wasm_substitutes_dispatch::Bound_p_i32_ret
     ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_92792_8::ChunkFns::f_4f56dd360f45, step: None, globals: &[], callees: FN_384_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_92792_9::ChunkFns::f_419c1a3b749d, step: None, globals: &[], callees: FN_391_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_92792_10::ChunkFns::f_d2d6fb73299e, step: None, globals: &[], callees: FN_393_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_11::ChunkFns::f_368ecd2ab853, step: None, globals: &[], callees: FN_403_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_11::ChunkFns::f_d0618fd14acc, step: None, globals: &[], callees: FN_404_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_12::ChunkFns::f_368ecd2ab853, step: None, globals: &[], callees: FN_403_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_12::ChunkFns::f_d0618fd14acc, step: None, globals: &[], callees: FN_404_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_92792_8::ChunkFns::f_ecaafb90cd9f, step: None, globals: &[], callees: FN_410_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_92792_8::ChunkFns::f_108f16cb088f, step: None, globals: &[], callees: FN_411_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_10::ChunkFns::f_43dde9e70384, step: None, globals: FN_417_GLOBALS, callees: FN_417_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_13::ChunkFns::f_a686a2b722d3, step: None, globals: &[], callees: FN_434_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_11::ChunkFns::f_43dde9e70384, step: None, globals: FN_417_GLOBALS, callees: FN_417_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_14::ChunkFns::f_a686a2b722d3, step: None, globals: &[], callees: FN_434_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85900_13992::ChunkFns::f_b35419fbc06f, step: Some(ctb_wasm_sub_85900_13992::ChunkFns::f_b35419fbc06f_step), globals: &[], callees: FN_436_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85900_43292_2::ChunkFns::f_774b4930254a, step: Some(ctb_wasm_sub_85900_43292_2::ChunkFns::f_774b4930254a_step), globals: &[], callees: FN_437_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_83092_3::ChunkFns::f_91934c38f7ce, step: None, globals: &[], callees: &[] },
@@ -1128,13 +1128,13 @@ static BOUND_SIG_P_I32_RET_I32: &[ctb_wasm_substitutes_dispatch::Bound_p_i32_ret
     ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_83092_3::ChunkFns::f_64a8037db1f6, step: None, globals: &[], callees: &[] },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_83092_3::ChunkFns::f_1020820aad8b, step: None, globals: &[], callees: &[] },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_83092_3::ChunkFns::f_94269d7f0576, step: None, globals: &[], callees: &[] },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_1::ChunkFns::f_aabcda189c19, step: None, globals: &[], callees: FN_495_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_2::ChunkFns::f_aabcda189c19, step: None, globals: &[], callees: FN_495_CALLEES },
 ];
 
 static BOUND_SIG_P_I32_RET_I64: &[ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i64] = &[
     ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i64 { func: ctb_wasm_sub_85899_88792_3::ChunkFns::f_215a40b5a2d5, step: None, globals: &[], callees: FN_56_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i64 { func: ctb_wasm_sub_85899_88792::ChunkFns::f_1b64c0e3645d, step: None, globals: &[], callees: FN_176_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i64 { func: ctb_wasm_sub_85899_99792_1::ChunkFns::f_8e3732c17bba, step: None, globals: &[], callees: FN_216_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i64 { func: ctb_wasm_sub_85899_99792_2::ChunkFns::f_8e3732c17bba, step: None, globals: &[], callees: FN_216_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i64 { func: ctb_wasm_sub_85900_43292::ChunkFns::f_56e04e8bb4be, step: None, globals: &[], callees: FN_265_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i64 { func: ctb_wasm_sub_85900_43292::ChunkFns::f_2db8e1ab4828, step: None, globals: &[], callees: FN_266_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i64 { func: ctb_wasm_sub_85899_83092_3::ChunkFns::f_679b6253dd4e, step: None, globals: &[], callees: &[] },
@@ -1147,7 +1147,7 @@ static BOUND_SIG_P_I64_I32_RET_I64: &[ctb_wasm_substitutes_dispatch::Bound_p_i64
 ];
 
 static BOUND_SIG_P_I64_I64_I32_I32_RET_I32: &[ctb_wasm_substitutes_dispatch::Bound_p_i64_i64_i32_i32_ret_i32] = &[
-    ctb_wasm_substitutes_dispatch::Bound_p_i64_i64_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_11::ChunkFns::f_0033e871dc28, step: None, globals: &[], callees: FN_401_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i64_i64_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_12::ChunkFns::f_0033e871dc28, step: None, globals: &[], callees: FN_401_CALLEES },
 ];
 
 static BOUND_SIG_P_I64_I64_RET_I32: &[ctb_wasm_substitutes_dispatch::Bound_p_i64_i64_ret_i32] = &[
@@ -1194,7 +1194,7 @@ static BOUND_SIG_P_UNIT_RET_I32: &[ctb_wasm_substitutes_dispatch::Bound_p_unit_r
 ];
 
 static BOUND_SIG_P_UNIT_RET_VOID: &[ctb_wasm_substitutes_dispatch::Bound_p_unit_ret_void] = &[
-    ctb_wasm_substitutes_dispatch::Bound_p_unit_ret_void { func: ctb_wasm_sub_85899_99792_12::ChunkFns::f_3c16b9b5e27f, step: None, globals: FN_0_GLOBALS, callees: FN_0_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_unit_ret_void { func: ctb_wasm_sub_85899_99792_13::ChunkFns::f_3c16b9b5e27f, step: None, globals: FN_0_GLOBALS, callees: FN_0_CALLEES },
 ];
 
 static DISPATCH: ctb_wasm_substitutes_dispatch::ModuleDispatch = ctb_wasm_substitutes_dispatch::ModuleDispatch {
@@ -1243,7 +1243,7 @@ struct SubstituteInstance {
 }
 
 const GRAPH_TARGETS: &[(u128, [u8; 32])] = &[
-    (2229906u128, [0x5f, 0xbd, 0x74, 0xd0, 0x39, 0xc4, 0xbe, 0xe6, 0xb4, 0x12, 0xae, 0x9a, 0x85, 0x63, 0xa4, 0x1a, 0x12, 0x6e, 0x26, 0xb1, 0xa5, 0x76, 0xcb, 0x9e, 0xb5, 0x80, 0x58, 0xfd, 0x0b, 0x27, 0x65, 0x70]),
+    (2229906u128, [0x32, 0x45, 0x17, 0x7c, 0xd8, 0x79, 0x74, 0x75, 0xbf, 0xb3, 0x56, 0x31, 0x92, 0xe2, 0x9c, 0x2f, 0x90, 0x49, 0x7f, 0x66, 0xe9, 0x8c, 0x06, 0xce, 0xa0, 0xae, 0xa6, 0xb6, 0x5d, 0xfc, 0x65, 0x4e]),
 ];
 
 const MODULE_META: SubstituteModuleMeta = SubstituteModuleMeta {
@@ -1966,93 +1966,93 @@ const FN_509_CALLEES: &[usize] = &[168usize];
 const FN_511_CALLEES: &[usize] = &[168usize];
 const FN_514_CALLEES: &[usize] = &[0usize, 168usize, 167usize];
 static BOUND_SIG_P_I32_I32_I32_I32_I32_I32_I32_RET_I32: &[ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_i32_i32_i32_i32_ret_i32] = &[
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_i32_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_11::ChunkFns::f_b817d5743d83, step: None, globals: &[], callees: FN_322_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_i32_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_12::ChunkFns::f_b817d5743d83, step: None, globals: &[], callees: FN_322_CALLEES },
 ];
 
 static BOUND_SIG_P_I32_I32_I32_I32_I32_RET_I32: &[ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_i32_i32_ret_i32] = &[
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_12::ChunkFns::f_91042a9fd245, step: None, globals: &[], callees: FN_351_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_10::ChunkFns::f_435afa3fa411, step: Some(ctb_wasm_sub_85899_99792_10::ChunkFns::f_435afa3fa411_step), globals: &[], callees: FN_356_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_10::ChunkFns::f_9bdb6ea79e7a, step: None, globals: &[], callees: FN_359_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_13::ChunkFns::f_91042a9fd245, step: None, globals: &[], callees: FN_351_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_11::ChunkFns::f_435afa3fa411, step: Some(ctb_wasm_sub_85899_99792_11::ChunkFns::f_435afa3fa411_step), globals: &[], callees: FN_356_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_11::ChunkFns::f_9bdb6ea79e7a, step: None, globals: &[], callees: FN_359_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_92792_8::ChunkFns::f_8b1879040661, step: None, globals: &[], callees: FN_384_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_92792_8::ChunkFns::f_f322e9d48b53, step: None, globals: &[], callees: FN_386_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_12::ChunkFns::f_58259e10b3f4, step: None, globals: &[], callees: FN_418_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_13::ChunkFns::f_58259e10b3f4, step: None, globals: &[], callees: FN_418_CALLEES },
 ];
 
 static BOUND_SIG_P_I32_I32_I32_I32_RET_I32: &[ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_i32_ret_i32] = &[
     ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85900_43292_1::ChunkFns::f_991075b9937e, step: None, globals: &[], callees: FN_324_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_92792_7::ChunkFns::f_59871c6cc259, step: Some(ctb_wasm_sub_85899_92792_7::ChunkFns::f_59871c6cc259_step), globals: &[], callees: FN_326_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_10::ChunkFns::f_269ed3315896, step: None, globals: &[], callees: FN_357_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_10::ChunkFns::f_5b6ec500f6f8, step: None, globals: &[], callees: FN_358_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_11::ChunkFns::f_269ed3315896, step: None, globals: &[], callees: FN_357_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_11::ChunkFns::f_5b6ec500f6f8, step: None, globals: &[], callees: FN_358_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_92792_8::ChunkFns::f_d888033f3f6e, step: None, globals: &[], callees: FN_372_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_13::ChunkFns::f_79b6e8c45e4e, step: None, globals: &[], callees: FN_400_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_13::ChunkFns::f_4ea2abab7884, step: None, globals: &[], callees: FN_401_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_11::ChunkFns::f_e29cdabad067, step: None, globals: &[], callees: FN_403_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_14::ChunkFns::f_79b6e8c45e4e, step: None, globals: &[], callees: FN_400_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_14::ChunkFns::f_4ea2abab7884, step: None, globals: &[], callees: FN_401_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_12::ChunkFns::f_e29cdabad067, step: None, globals: &[], callees: FN_403_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_92792_8::ChunkFns::f_aae20f87b9e1, step: None, globals: &[], callees: FN_415_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_13::ChunkFns::f_4f8d85c16174, step: None, globals: &[], callees: FN_419_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_13::ChunkFns::f_ec469ca82b95, step: None, globals: FN_438_GLOBALS, callees: FN_438_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_14::ChunkFns::f_4f8d85c16174, step: None, globals: &[], callees: FN_419_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_14::ChunkFns::f_ec469ca82b95, step: None, globals: FN_438_GLOBALS, callees: FN_438_CALLEES },
 ];
 
 static BOUND_SIG_P_I32_I32_I32_I64_I32_I32_RET_I32: &[ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_i64_i32_i32_ret_i32] = &[
     ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_i64_i32_i32_ret_i32 { func: ctb_wasm_sub_85900_43292_1::ChunkFns::f_dcfb91efad95, step: None, globals: &[], callees: FN_361_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_i64_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_12::ChunkFns::f_90e532a43c49, step: Some(ctb_wasm_sub_85899_99792_12::ChunkFns::f_90e532a43c49_step), globals: &[], callees: FN_362_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_i64_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_13::ChunkFns::f_90e532a43c49, step: Some(ctb_wasm_sub_85899_99792_13::ChunkFns::f_90e532a43c49_step), globals: &[], callees: FN_362_CALLEES },
 ];
 
 static BOUND_SIG_P_I32_I32_I32_I64_I32_RET_I32: &[ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_i64_i32_ret_i32] = &[
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_i64_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_11::ChunkFns::f_e5a4fbbfe0d2, step: None, globals: &[], callees: FN_432_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_i64_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_12::ChunkFns::f_e5a4fbbfe0d2, step: None, globals: &[], callees: FN_432_CALLEES },
 ];
 
 static BOUND_SIG_P_I32_I32_I32_I64_I64_I32_RET_I32: &[ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_i64_i64_i32_ret_i32] = &[
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_i64_i64_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_13::ChunkFns::f_f11f8b8d5508, step: Some(ctb_wasm_sub_85899_99792_13::ChunkFns::f_f11f8b8d5508_step), globals: &[], callees: FN_435_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_i64_i64_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_14::ChunkFns::f_f11f8b8d5508, step: Some(ctb_wasm_sub_85899_99792_14::ChunkFns::f_f11f8b8d5508_step), globals: &[], callees: FN_435_CALLEES },
 ];
 
 static BOUND_SIG_P_I32_I32_I32_RET_I32: &[ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_ret_i32] = &[
     ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_88792::ChunkFns::f_da2266d64bd1, step: None, globals: FN_186_GLOBALS, callees: FN_186_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_92792_11::ChunkFns::f_7b0537c5e408, step: None, globals: &[], callees: FN_312_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_12::ChunkFns::f_d415e1a0e1ef, step: None, globals: FN_319_GLOBALS, callees: FN_319_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_13::ChunkFns::f_d415e1a0e1ef, step: None, globals: FN_319_GLOBALS, callees: FN_319_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_92792_7::ChunkFns::f_da7c25e54a34, step: None, globals: &[], callees: FN_325_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85900_43292_1::ChunkFns::f_0f40f7ed4a49, step: None, globals: &[], callees: FN_327_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_12::ChunkFns::f_0797209896bd, step: None, globals: &[], callees: FN_329_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_10::ChunkFns::f_5854868cae17, step: None, globals: &[], callees: FN_330_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_13::ChunkFns::f_0797209896bd, step: None, globals: &[], callees: FN_329_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_11::ChunkFns::f_5854868cae17, step: None, globals: &[], callees: FN_330_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85900_43292_1::ChunkFns::f_a71492e901e5, step: Some(ctb_wasm_sub_85900_43292_1::ChunkFns::f_a71492e901e5_step), globals: &[], callees: FN_335_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85900_43292_1::ChunkFns::f_a71492e901e5, step: Some(ctb_wasm_sub_85900_43292_1::ChunkFns::f_a71492e901e5_step), globals: &[], callees: FN_340_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_92792_9::ChunkFns::f_3e8b403bacea, step: Some(ctb_wasm_sub_85899_92792_9::ChunkFns::f_3e8b403bacea_step), globals: &[], callees: FN_343_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85900_43292_1::ChunkFns::f_3da758d6a373, step: Some(ctb_wasm_sub_85900_43292_1::ChunkFns::f_3da758d6a373_step), globals: &[], callees: FN_344_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_12::ChunkFns::f_ce275cd22a80, step: None, globals: &[], callees: FN_347_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_12::ChunkFns::f_a62a7501dc4c, step: None, globals: &[], callees: FN_348_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_12::ChunkFns::f_bff74eab5e9d, step: None, globals: FN_349_GLOBALS, callees: FN_349_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_12::ChunkFns::f_99b30a2f8023, step: None, globals: FN_350_GLOBALS, callees: FN_350_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_11::ChunkFns::f_7b5065e5ca9e, step: None, globals: &[], callees: FN_360_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_13::ChunkFns::f_45c6a999ec2c, step: None, globals: &[], callees: FN_389_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_10::ChunkFns::f_9a30be9d1c9f, step: None, globals: &[], callees: FN_392_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_11::ChunkFns::f_8632e649eff6, step: None, globals: &[], callees: FN_402_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_11::ChunkFns::f_0a2ec038fe0c, step: None, globals: &[], callees: FN_405_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_11::ChunkFns::f_808a68e84229, step: None, globals: &[], callees: FN_409_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_13::ChunkFns::f_2503bf939ca9, step: None, globals: &[], callees: FN_417_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_9::ChunkFns::f_9cbf2fde2971, step: Some(ctb_wasm_sub_85899_99792_9::ChunkFns::f_9cbf2fde2971_step), globals: FN_421_GLOBALS, callees: FN_421_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_13::ChunkFns::f_ce275cd22a80, step: None, globals: &[], callees: FN_347_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_13::ChunkFns::f_a62a7501dc4c, step: None, globals: &[], callees: FN_348_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_13::ChunkFns::f_bff74eab5e9d, step: None, globals: FN_349_GLOBALS, callees: FN_349_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_13::ChunkFns::f_99b30a2f8023, step: None, globals: FN_350_GLOBALS, callees: FN_350_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_12::ChunkFns::f_7b5065e5ca9e, step: None, globals: &[], callees: FN_360_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_14::ChunkFns::f_45c6a999ec2c, step: None, globals: &[], callees: FN_389_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_11::ChunkFns::f_9a30be9d1c9f, step: None, globals: &[], callees: FN_392_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_12::ChunkFns::f_8632e649eff6, step: None, globals: &[], callees: FN_402_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_12::ChunkFns::f_0a2ec038fe0c, step: None, globals: &[], callees: FN_405_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_12::ChunkFns::f_808a68e84229, step: None, globals: &[], callees: FN_409_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_14::ChunkFns::f_2503bf939ca9, step: None, globals: &[], callees: FN_417_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_10::ChunkFns::f_9cbf2fde2971, step: Some(ctb_wasm_sub_85899_99792_10::ChunkFns::f_9cbf2fde2971_step), globals: FN_421_GLOBALS, callees: FN_421_CALLEES },
 ];
 
 static BOUND_SIG_P_I32_I32_I64_I32_I32_I64_I32_RET_I32: &[ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i64_i32_i32_i64_i32_ret_i32] = &[
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i64_i32_i32_i64_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_13::ChunkFns::f_382bd9bf3bc3, step: Some(ctb_wasm_sub_85899_99792_13::ChunkFns::f_382bd9bf3bc3_step), globals: FN_427_GLOBALS, callees: FN_427_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i64_i32_i32_i64_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_14::ChunkFns::f_382bd9bf3bc3, step: Some(ctb_wasm_sub_85899_99792_14::ChunkFns::f_382bd9bf3bc3_step), globals: FN_427_GLOBALS, callees: FN_427_CALLEES },
 ];
 
 static BOUND_SIG_P_I32_I32_I64_I32_I32_RET_I32: &[ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i64_i32_i32_ret_i32] = &[
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i64_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_12::ChunkFns::f_b91d5387f1ea, step: None, globals: FN_333_GLOBALS, callees: FN_333_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i64_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_13::ChunkFns::f_ec27628a724b, step: Some(ctb_wasm_sub_85899_99792_13::ChunkFns::f_ec27628a724b_step), globals: &[], callees: FN_426_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i64_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_13::ChunkFns::f_b91d5387f1ea, step: None, globals: FN_333_GLOBALS, callees: FN_333_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i64_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_14::ChunkFns::f_ec27628a724b, step: Some(ctb_wasm_sub_85899_99792_14::ChunkFns::f_ec27628a724b_step), globals: &[], callees: FN_426_CALLEES },
 ];
 
 static BOUND_SIG_P_I32_I32_I64_I32_RET_I32: &[ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i64_i32_ret_i32] = &[
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i64_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_13::ChunkFns::f_5cae3ca4b192, step: None, globals: &[], callees: FN_425_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i64_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_11::ChunkFns::f_15f8c38bc8e0, step: None, globals: &[], callees: FN_434_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i64_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_14::ChunkFns::f_5cae3ca4b192, step: None, globals: &[], callees: FN_425_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i64_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_12::ChunkFns::f_15f8c38bc8e0, step: None, globals: &[], callees: FN_434_CALLEES },
 ];
 
 static BOUND_SIG_P_I32_I32_I64_I64_I32_I32_RET_I32: &[ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i64_i64_i32_i32_ret_i32] = &[
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i64_i64_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_13::ChunkFns::f_10105dd72a7b, step: None, globals: FN_428_GLOBALS, callees: FN_428_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i64_i64_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_13::ChunkFns::f_e4df56110ade, step: None, globals: &[], callees: FN_429_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i64_i64_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_14::ChunkFns::f_10105dd72a7b, step: None, globals: FN_428_GLOBALS, callees: FN_428_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i64_i64_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_14::ChunkFns::f_e4df56110ade, step: None, globals: &[], callees: FN_429_CALLEES },
 ];
 
 static BOUND_SIG_P_I32_I32_I64_I64_I64_I32_RET_I32: &[ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i64_i64_i64_i32_ret_i32] = &[
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i64_i64_i64_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_13::ChunkFns::f_d27ebada3f5e, step: None, globals: &[], callees: FN_430_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i64_i64_i64_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_13::ChunkFns::f_5aa83fd78840, step: None, globals: &[], callees: FN_431_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i64_i64_i64_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_14::ChunkFns::f_d27ebada3f5e, step: None, globals: &[], callees: FN_430_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i64_i64_i64_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_14::ChunkFns::f_5aa83fd78840, step: None, globals: &[], callees: FN_431_CALLEES },
 ];
 
 static BOUND_SIG_P_I32_I32_RET_I32: &[ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32] = &[
@@ -2158,41 +2158,41 @@ static BOUND_SIG_P_I32_I32_RET_I32: &[ctb_wasm_substitutes_dispatch::Bound_p_i32
     ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_88792::ChunkFns::f_22dd74a6966e, step: None, globals: &[], callees: FN_163_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_88792::ChunkFns::f_22dd74a6966e, step: None, globals: &[], callees: FN_164_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_88792::ChunkFns::f_3b8d50dbc15a, step: Some(ctb_wasm_sub_85899_88792::ChunkFns::f_3b8d50dbc15a_step), globals: &[], callees: FN_183_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_2::ChunkFns::f_d1b11ed3f241, step: None, globals: &[], callees: FN_185_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_1::ChunkFns::f_8950e55cf334, step: None, globals: &[], callees: FN_204_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_1::ChunkFns::f_04b5dc12a38b, step: None, globals: &[], callees: FN_205_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_3::ChunkFns::f_d1b11ed3f241, step: None, globals: &[], callees: FN_185_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_2::ChunkFns::f_8950e55cf334, step: None, globals: &[], callees: FN_204_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_2::ChunkFns::f_04b5dc12a38b, step: None, globals: &[], callees: FN_205_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85900_43292::ChunkFns::f_2e367e131bdc, step: None, globals: &[], callees: FN_207_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_92792_7::ChunkFns::f_7ac76c637f62, step: None, globals: &[], callees: FN_212_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_92792_7::ChunkFns::f_aec8a7332769, step: None, globals: &[], callees: FN_213_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_1::ChunkFns::f_2ffc4f64548a, step: None, globals: &[], callees: FN_221_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_2::ChunkFns::f_2ffc4f64548a, step: None, globals: &[], callees: FN_221_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_88792::ChunkFns::f_e78373dac832, step: Some(ctb_wasm_sub_85899_88792::ChunkFns::f_e78373dac832_step), globals: &[], callees: FN_222_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85900_43292::ChunkFns::f_fdd54a07dc94, step: None, globals: &[], callees: FN_259_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85900_43292::ChunkFns::f_cd08df52955e, step: None, globals: &[], callees: FN_260_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85900_45092_1::ChunkFns::f_b10680a1330d, step: None, globals: &[], callees: FN_261_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85900_45092_2::ChunkFns::f_b10680a1330d, step: None, globals: &[], callees: FN_261_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85900_43292::ChunkFns::f_10b9df16690c, step: None, globals: &[], callees: FN_262_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85900_45092_1::ChunkFns::f_b10680a1330d, step: None, globals: &[], callees: FN_263_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85900_45092_1::ChunkFns::f_b10680a1330d, step: None, globals: &[], callees: FN_264_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85900_45092_2::ChunkFns::f_b10680a1330d, step: None, globals: &[], callees: FN_263_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85900_45092_2::ChunkFns::f_b10680a1330d, step: None, globals: &[], callees: FN_264_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85900_43292::ChunkFns::f_d9a21be549c4, step: Some(ctb_wasm_sub_85900_43292::ChunkFns::f_d9a21be549c4_step), globals: &[], callees: FN_271_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85900_43292::ChunkFns::f_9f4c4c0374ea, step: None, globals: &[], callees: FN_272_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85900_43292::ChunkFns::f_10b9df16690c, step: None, globals: &[], callees: FN_273_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85900_43292_1::ChunkFns::f_12070b02595d, step: None, globals: &[], callees: FN_310_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_92792_10::ChunkFns::f_601ad6c8a246, step: None, globals: &[], callees: FN_316_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_92792_7::ChunkFns::f_2daa493a7686, step: None, globals: &[], callees: FN_318_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85900_45092_2::ChunkFns::f_b52072b004d7, step: Some(ctb_wasm_sub_85900_45092_2::ChunkFns::f_b52072b004d7_step), globals: &[], callees: FN_320_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_11::ChunkFns::f_b96fbe172a93, step: None, globals: &[], callees: FN_321_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85900_45092_3::ChunkFns::f_b52072b004d7, step: Some(ctb_wasm_sub_85900_45092_3::ChunkFns::f_b52072b004d7_step), globals: &[], callees: FN_320_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_12::ChunkFns::f_b96fbe172a93, step: None, globals: &[], callees: FN_321_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_92792_7::ChunkFns::f_e4005556be57, step: None, globals: &[], callees: FN_323_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85900_43292_1::ChunkFns::f_5ce2792a1f1f, step: None, globals: FN_328_GLOBALS, callees: FN_328_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85900_43292_1::ChunkFns::f_c16f79ef7d64, step: Some(ctb_wasm_sub_85900_43292_1::ChunkFns::f_c16f79ef7d64_step), globals: &[], callees: FN_331_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85900_43292_1::ChunkFns::f_d3f25ae6c9ba, step: Some(ctb_wasm_sub_85900_43292_1::ChunkFns::f_d3f25ae6c9ba_step), globals: &[], callees: FN_334_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_12::ChunkFns::f_32ab3a3df080, step: None, globals: &[], callees: FN_337_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_13::ChunkFns::f_32ab3a3df080, step: None, globals: &[], callees: FN_337_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85900_43292_1::ChunkFns::f_08eeae167496, step: Some(ctb_wasm_sub_85900_43292_1::ChunkFns::f_08eeae167496_step), globals: &[], callees: FN_339_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85900_43292_1::ChunkFns::f_332ff1f852b1, step: None, globals: &[], callees: FN_341_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_8::ChunkFns::f_2bee69eae73b, step: None, globals: &[], callees: FN_345_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_8::ChunkFns::f_24f235dea10b, step: None, globals: &[], callees: FN_346_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_12::ChunkFns::f_8deab181b043, step: None, globals: &[], callees: FN_363_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_12::ChunkFns::f_97a633bf710f, step: None, globals: &[], callees: FN_364_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_12::ChunkFns::f_dfff0766e49b, step: None, globals: &[], callees: FN_367_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_13::ChunkFns::f_6aaeb26bd959, step: None, globals: FN_368_GLOBALS, callees: FN_368_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_9::ChunkFns::f_2bee69eae73b, step: None, globals: &[], callees: FN_345_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_9::ChunkFns::f_24f235dea10b, step: None, globals: &[], callees: FN_346_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_13::ChunkFns::f_8deab181b043, step: None, globals: &[], callees: FN_363_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_13::ChunkFns::f_97a633bf710f, step: None, globals: &[], callees: FN_364_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_13::ChunkFns::f_dfff0766e49b, step: None, globals: &[], callees: FN_367_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_14::ChunkFns::f_6aaeb26bd959, step: None, globals: FN_368_GLOBALS, callees: FN_368_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_92792_8::ChunkFns::f_479c389a72ee, step: None, globals: &[], callees: FN_373_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_92792_8::ChunkFns::f_c06952c00bac, step: None, globals: &[], callees: FN_388_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_92792_8::ChunkFns::f_2eb67990b5d1, step: None, globals: &[], callees: FN_390_CALLEES },
@@ -2206,9 +2206,9 @@ static BOUND_SIG_P_I32_I32_RET_I32: &[ctb_wasm_substitutes_dispatch::Bound_p_i32
     ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_92792_8::ChunkFns::f_6b514a5ef125, step: None, globals: &[], callees: FN_411_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_92792_8::ChunkFns::f_a4216dd48a60, step: Some(ctb_wasm_sub_85899_92792_8::ChunkFns::f_a4216dd48a60_step), globals: &[], callees: FN_412_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_92792_9::ChunkFns::f_e5e266eea04b, step: None, globals: &[], callees: FN_416_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_9::ChunkFns::f_7734a6f3d3fe, step: None, globals: &[], callees: FN_422_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_11::ChunkFns::f_0717950c6984, step: None, globals: &[], callees: FN_433_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_12::ChunkFns::f_a50d91e910ff, step: None, globals: &[], callees: FN_436_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_10::ChunkFns::f_7734a6f3d3fe, step: None, globals: &[], callees: FN_422_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_12::ChunkFns::f_0717950c6984, step: None, globals: &[], callees: FN_433_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_13::ChunkFns::f_a50d91e910ff, step: None, globals: &[], callees: FN_436_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_88792_3::ChunkFns::f_773aee108fae, step: None, globals: &[], callees: &[] },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_83092_3::ChunkFns::f_6d5e21194bab, step: None, globals: &[], callees: &[] },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_83092_3::ChunkFns::f_12089178c6f4, step: None, globals: &[], callees: &[] },
@@ -2254,7 +2254,7 @@ static BOUND_SIG_P_I32_I64_I32_I32_RET_I32: &[ctb_wasm_substitutes_dispatch::Bou
 ];
 
 static BOUND_SIG_P_I32_I64_I32_I32_RET_I64: &[ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_i32_i32_ret_i64] = &[
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_i32_i32_ret_i64 { func: ctb_wasm_sub_85899_99792_12::ChunkFns::f_e32183a8b946, step: None, globals: FN_296_GLOBALS, callees: FN_296_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_i32_i32_ret_i64 { func: ctb_wasm_sub_85899_99792_13::ChunkFns::f_e32183a8b946, step: None, globals: FN_296_GLOBALS, callees: FN_296_CALLEES },
 ];
 
 static BOUND_SIG_P_I32_I64_I32_RET_I32: &[ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_i32_ret_i32] = &[
@@ -2270,23 +2270,23 @@ static BOUND_SIG_P_I32_I64_I32_RET_VOID: &[ctb_wasm_substitutes_dispatch::Bound_
 ];
 
 static BOUND_SIG_P_I32_I64_I64_I32_RET_I64: &[ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_i64_i32_ret_i64] = &[
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_i64_i32_ret_i64 { func: ctb_wasm_sub_85899_99792_12::ChunkFns::f_7bf55ae11c57, step: None, globals: &[], callees: FN_352_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_i64_i32_ret_i64 { func: ctb_wasm_sub_85899_99792_13::ChunkFns::f_7bf55ae11c57, step: None, globals: &[], callees: FN_352_CALLEES },
 ];
 
 static BOUND_SIG_P_I32_I64_I64_I64_RET_I64: &[ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_i64_i64_ret_i64] = &[
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_i64_i64_ret_i64 { func: ctb_wasm_sub_85899_99792_12::ChunkFns::f_63d5328cb85d, step: None, globals: &[], callees: FN_353_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_i64_i64_ret_i64 { func: ctb_wasm_sub_85899_99792_13::ChunkFns::f_63d5328cb85d, step: None, globals: &[], callees: FN_353_CALLEES },
 ];
 
 static BOUND_SIG_P_I32_I64_I64_RET_I32: &[ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_i64_ret_i32] = &[
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_i64_ret_i32 { func: ctb_wasm_sub_85899_99792_1::ChunkFns::f_23dba6d7dd06, step: None, globals: &[], callees: FN_203_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_i64_ret_i32 { func: ctb_wasm_sub_85899_99792_1::ChunkFns::f_f681612d625d, step: None, globals: &[], callees: FN_220_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_i64_ret_i32 { func: ctb_wasm_sub_85899_99792_1::ChunkFns::f_1db5af19703a, step: None, globals: &[], callees: FN_226_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_i64_ret_i32 { func: ctb_wasm_sub_85899_99792_12::ChunkFns::f_e3c5746bce6c, step: None, globals: FN_354_GLOBALS, callees: FN_354_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_i64_ret_i32 { func: ctb_wasm_sub_85899_99792_10::ChunkFns::f_ca2f44c9c36d, step: None, globals: &[], callees: FN_355_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_i64_ret_i32 { func: ctb_wasm_sub_85899_99792_12::ChunkFns::f_7acd477f227e, step: None, globals: &[], callees: FN_377_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_i64_ret_i32 { func: ctb_wasm_sub_85899_99792_12::ChunkFns::f_a17657a17dd9, step: None, globals: &[], callees: FN_379_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_i64_ret_i32 { func: ctb_wasm_sub_85899_99792_13::ChunkFns::f_33b36f6d405b, step: None, globals: FN_380_GLOBALS, callees: FN_380_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_i64_ret_i32 { func: ctb_wasm_sub_85899_99792_13::ChunkFns::f_e011f15ff5cb, step: None, globals: &[], callees: FN_399_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_i64_ret_i32 { func: ctb_wasm_sub_85899_99792_2::ChunkFns::f_23dba6d7dd06, step: None, globals: &[], callees: FN_203_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_i64_ret_i32 { func: ctb_wasm_sub_85899_99792_2::ChunkFns::f_f681612d625d, step: None, globals: &[], callees: FN_220_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_i64_ret_i32 { func: ctb_wasm_sub_85899_99792_2::ChunkFns::f_1db5af19703a, step: None, globals: &[], callees: FN_226_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_i64_ret_i32 { func: ctb_wasm_sub_85899_99792_13::ChunkFns::f_e3c5746bce6c, step: None, globals: FN_354_GLOBALS, callees: FN_354_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_i64_ret_i32 { func: ctb_wasm_sub_85899_99792_11::ChunkFns::f_ca2f44c9c36d, step: None, globals: &[], callees: FN_355_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_i64_ret_i32 { func: ctb_wasm_sub_85899_99792_13::ChunkFns::f_7acd477f227e, step: None, globals: &[], callees: FN_377_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_i64_ret_i32 { func: ctb_wasm_sub_85899_99792_13::ChunkFns::f_a17657a17dd9, step: None, globals: &[], callees: FN_379_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_i64_ret_i32 { func: ctb_wasm_sub_85899_99792_14::ChunkFns::f_33b36f6d405b, step: None, globals: FN_380_GLOBALS, callees: FN_380_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_i64_ret_i32 { func: ctb_wasm_sub_85899_99792_14::ChunkFns::f_e011f15ff5cb, step: None, globals: &[], callees: FN_399_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_i64_ret_i32 { func: ctb_wasm_sub_85899_83092_3::ChunkFns::f_6714069c5ab0, step: None, globals: &[], callees: FN_463_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_i64_ret_i32 { func: ctb_wasm_sub_85899_88792::ChunkFns::f_833791b44da0, step: None, globals: &[], callees: FN_490_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_i64_ret_i32 { func: ctb_wasm_sub_85899_83092_3::ChunkFns::f_6714069c5ab0, step: None, globals: &[], callees: FN_494_CALLEES },
@@ -2308,21 +2308,21 @@ static BOUND_SIG_P_I32_I64_RET_I32: &[ctb_wasm_substitutes_dispatch::Bound_p_i32
     ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_ret_i32 { func: ctb_wasm_sub_85899_88792_3::ChunkFns::f_af70e6f6b98e, step: None, globals: &[], callees: FN_195_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_ret_i32 { func: ctb_wasm_sub_85899_88792::ChunkFns::f_2bd2a6484e4c, step: None, globals: &[], callees: FN_196_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_ret_i32 { func: ctb_wasm_sub_85899_88792::ChunkFns::f_f05c740771f1, step: None, globals: &[], callees: FN_198_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_ret_i32 { func: ctb_wasm_sub_85899_99792_1::ChunkFns::f_686b6e76d75b, step: None, globals: &[], callees: FN_202_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_ret_i32 { func: ctb_wasm_sub_85899_99792_1::ChunkFns::f_2e082b220194, step: None, globals: &[], callees: FN_215_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_ret_i32 { func: ctb_wasm_sub_85899_99792_2::ChunkFns::f_686b6e76d75b, step: None, globals: &[], callees: FN_202_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_ret_i32 { func: ctb_wasm_sub_85899_99792_2::ChunkFns::f_2e082b220194, step: None, globals: &[], callees: FN_215_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_ret_i32 { func: ctb_wasm_sub_85900_43292::ChunkFns::f_779cd80c722b, step: None, globals: &[], callees: FN_237_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_ret_i32 { func: ctb_wasm_sub_85900_43292::ChunkFns::f_6a5b733dfe02, step: None, globals: &[], callees: FN_238_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_ret_i32 { func: ctb_wasm_sub_85899_99792_11::ChunkFns::f_1520f078f33c, step: None, globals: &[], callees: FN_286_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_ret_i32 { func: ctb_wasm_sub_85899_99792_11::ChunkFns::f_2dbdaa9f22ef, step: None, globals: &[], callees: FN_292_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_ret_i32 { func: ctb_wasm_sub_85899_99792_12::ChunkFns::f_226d7b6fab88, step: None, globals: FN_306_GLOBALS, callees: FN_306_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_ret_i32 { func: ctb_wasm_sub_85899_99792_12::ChunkFns::f_1520f078f33c, step: None, globals: &[], callees: FN_286_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_ret_i32 { func: ctb_wasm_sub_85899_99792_12::ChunkFns::f_2dbdaa9f22ef, step: None, globals: &[], callees: FN_292_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_ret_i32 { func: ctb_wasm_sub_85899_99792_13::ChunkFns::f_226d7b6fab88, step: None, globals: FN_306_GLOBALS, callees: FN_306_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_ret_i32 { func: ctb_wasm_sub_85899_92792_11::ChunkFns::f_63d63a138a99, step: None, globals: &[], callees: FN_313_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_ret_i32 { func: ctb_wasm_sub_85899_99792_12::ChunkFns::f_ed0cd21837b5, step: None, globals: &[], callees: FN_332_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_ret_i32 { func: ctb_wasm_sub_85899_99792_13::ChunkFns::f_ed0cd21837b5, step: None, globals: &[], callees: FN_332_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_ret_i32 { func: ctb_wasm_sub_85899_92792_8::ChunkFns::f_fbb25452354f, step: None, globals: &[], callees: FN_371_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_ret_i32 { func: ctb_wasm_sub_85899_92792_8::ChunkFns::f_001f4118f1df, step: None, globals: &[], callees: FN_374_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_ret_i32 { func: ctb_wasm_sub_85899_92792_8::ChunkFns::f_4f53ce3bbf18, step: Some(ctb_wasm_sub_85899_92792_8::ChunkFns::f_4f53ce3bbf18_step), globals: &[], callees: FN_375_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_ret_i32 { func: ctb_wasm_sub_85899_92792_8::ChunkFns::f_f95b1a847a80, step: None, globals: &[], callees: FN_378_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_ret_i32 { func: ctb_wasm_sub_85899_99792_9::ChunkFns::f_10080e617c5e, step: None, globals: &[], callees: FN_423_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_ret_i32 { func: ctb_wasm_sub_85899_99792_13::ChunkFns::f_f980e7fe3664, step: None, globals: &[], callees: FN_424_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_ret_i32 { func: ctb_wasm_sub_85899_99792_10::ChunkFns::f_10080e617c5e, step: None, globals: &[], callees: FN_423_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_ret_i32 { func: ctb_wasm_sub_85899_99792_14::ChunkFns::f_f980e7fe3664, step: None, globals: &[], callees: FN_424_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_ret_i32 { func: ctb_wasm_sub_85899_83092_3::ChunkFns::f_02ff2e8d5e93, step: None, globals: &[], callees: &[] },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_ret_i32 { func: ctb_wasm_sub_85899_83092_3::ChunkFns::f_02ff2e8d5e93, step: None, globals: &[], callees: &[] },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_ret_i32 { func: ctb_wasm_sub_85899_83092_3::ChunkFns::f_70b2f4471899, step: None, globals: &[], callees: FN_472_CALLEES },
@@ -2330,7 +2330,7 @@ static BOUND_SIG_P_I32_I64_RET_I32: &[ctb_wasm_substitutes_dispatch::Bound_p_i32
     ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_ret_i32 { func: ctb_wasm_sub_85899_83092_3::ChunkFns::f_02ff2e8d5e93, step: None, globals: &[], callees: &[] },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_ret_i32 { func: ctb_wasm_sub_85899_83092_3::ChunkFns::f_02ff2e8d5e93, step: None, globals: &[], callees: &[] },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_ret_i32 { func: ctb_wasm_sub_85899_83092_3::ChunkFns::f_70b2f4471899, step: None, globals: &[], callees: FN_504_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_ret_i32 { func: ctb_wasm_sub_85900_45092_3::ChunkFns::f_f6b96251c404, step: None, globals: &[], callees: FN_505_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_ret_i32 { func: ctb_wasm_sub_85900_45092_4::ChunkFns::f_f6b96251c404, step: None, globals: &[], callees: FN_505_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_ret_i32 { func: ctb_wasm_sub_85899_83092_3::ChunkFns::f_2df2b16965ed, step: None, globals: &[], callees: &[] },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_ret_i32 { func: ctb_wasm_sub_85899_83092_3::ChunkFns::f_2df2b16965ed, step: None, globals: &[], callees: &[] },
 ];
@@ -2338,8 +2338,8 @@ static BOUND_SIG_P_I32_I64_RET_I32: &[ctb_wasm_substitutes_dispatch::Bound_p_i32
 static BOUND_SIG_P_I32_I64_RET_I64: &[ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_ret_i64] = &[
     ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_ret_i64 { func: ctb_wasm_sub_85899_88792::ChunkFns::f_051d0f6d698c, step: None, globals: &[], callees: FN_191_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_ret_i64 { func: ctb_wasm_sub_85899_88792::ChunkFns::f_ac88be950d0d, step: None, globals: &[], callees: FN_192_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_ret_i64 { func: ctb_wasm_sub_85899_99792_12::ChunkFns::f_d34b5319eb40, step: None, globals: &[], callees: FN_283_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_ret_i64 { func: ctb_wasm_sub_85899_99792_12::ChunkFns::f_023ccc3edf91, step: None, globals: &[], callees: FN_376_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_ret_i64 { func: ctb_wasm_sub_85899_99792_13::ChunkFns::f_d34b5319eb40, step: None, globals: &[], callees: FN_283_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_ret_i64 { func: ctb_wasm_sub_85899_99792_13::ChunkFns::f_023ccc3edf91, step: None, globals: &[], callees: FN_376_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_ret_i64 { func: ctb_wasm_sub_85899_83092_3::ChunkFns::f_46479eb1751a, step: None, globals: &[], callees: &[] },
 ];
 
@@ -2413,7 +2413,7 @@ static BOUND_SIG_P_I32_RET_I32: &[ctb_wasm_substitutes_dispatch::Bound_p_i32_ret
     ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_88792::ChunkFns::f_afc9c260653b, step: None, globals: &[], callees: FN_178_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_88792::ChunkFns::f_ecbcd2f7b6b1, step: None, globals: &[], callees: FN_179_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_88792::ChunkFns::f_f951fcb23ee0, step: None, globals: &[], callees: FN_181_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_2::ChunkFns::f_fb3aea01b1b3, step: None, globals: &[], callees: FN_182_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_3::ChunkFns::f_fb3aea01b1b3, step: None, globals: &[], callees: FN_182_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_88792::ChunkFns::f_4c16c9740699, step: None, globals: &[], callees: FN_184_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_88792::ChunkFns::f_01311bf54532, step: None, globals: &[], callees: FN_189_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_88792::ChunkFns::f_75975c09d77c, step: None, globals: &[], callees: FN_190_CALLEES },
@@ -2425,13 +2425,13 @@ static BOUND_SIG_P_I32_RET_I32: &[ctb_wasm_substitutes_dispatch::Bound_p_i32_ret
     ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_92792_7::ChunkFns::f_015f9073be43, step: None, globals: &[], callees: FN_209_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_92792_11::ChunkFns::f_95410fcf1b60, step: None, globals: &[], callees: FN_210_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_92792_7::ChunkFns::f_4d70bf5b84f6, step: None, globals: &[], callees: FN_211_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_1::ChunkFns::f_893b80a6c42d, step: None, globals: &[], callees: FN_214_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_1::ChunkFns::f_4526cf51de46, step: None, globals: FN_217_GLOBALS, callees: FN_217_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_1::ChunkFns::f_6b05a37ac1fc, step: None, globals: &[], callees: FN_218_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_1::ChunkFns::f_f70fe3715667, step: None, globals: &[], callees: FN_219_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_1::ChunkFns::f_3e5bff68d031, step: None, globals: &[], callees: FN_223_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_1::ChunkFns::f_4c7e2ea3afe7, step: Some(ctb_wasm_sub_85899_99792_1::ChunkFns::f_4c7e2ea3afe7_step), globals: FN_224_GLOBALS, callees: FN_224_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_1::ChunkFns::f_c675129cb49a, step: None, globals: &[], callees: FN_225_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_2::ChunkFns::f_893b80a6c42d, step: None, globals: &[], callees: FN_214_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_2::ChunkFns::f_4526cf51de46, step: None, globals: FN_217_GLOBALS, callees: FN_217_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_2::ChunkFns::f_6b05a37ac1fc, step: None, globals: &[], callees: FN_218_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_2::ChunkFns::f_f70fe3715667, step: None, globals: &[], callees: FN_219_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_2::ChunkFns::f_3e5bff68d031, step: None, globals: &[], callees: FN_223_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_2::ChunkFns::f_4c7e2ea3afe7, step: Some(ctb_wasm_sub_85899_99792_2::ChunkFns::f_4c7e2ea3afe7_step), globals: FN_224_GLOBALS, callees: FN_224_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_2::ChunkFns::f_c675129cb49a, step: None, globals: &[], callees: FN_225_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85900_43292::ChunkFns::f_2cbd5487bc41, step: None, globals: &[], callees: FN_227_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85900_43292::ChunkFns::f_d80fdede095e, step: Some(ctb_wasm_sub_85900_43292::ChunkFns::f_d80fdede095e_step), globals: &[], callees: FN_228_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85900_43292::ChunkFns::f_277cb44041a6, step: None, globals: &[], callees: FN_229_CALLEES },
@@ -2452,8 +2452,8 @@ static BOUND_SIG_P_I32_RET_I32: &[ctb_wasm_substitutes_dispatch::Bound_p_i32_ret
     ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_88792::ChunkFns::f_acad7bf04e18, step: Some(ctb_wasm_sub_85899_88792::ChunkFns::f_acad7bf04e18_step), globals: &[], callees: FN_246_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85900_43292::ChunkFns::f_32eeb58b33eb, step: Some(ctb_wasm_sub_85900_43292::ChunkFns::f_32eeb58b33eb_step), globals: &[], callees: FN_247_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85900_43292::ChunkFns::f_ff549a208b37, step: None, globals: &[], callees: FN_248_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_1::ChunkFns::f_3e5bff68d031, step: None, globals: &[], callees: FN_249_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_1::ChunkFns::f_3e5bff68d031, step: None, globals: &[], callees: FN_250_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_2::ChunkFns::f_3e5bff68d031, step: None, globals: &[], callees: FN_249_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_2::ChunkFns::f_3e5bff68d031, step: None, globals: &[], callees: FN_250_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_88792_3::ChunkFns::f_7c45f592b232, step: Some(ctb_wasm_sub_85899_88792_3::ChunkFns::f_7c45f592b232_step), globals: &[], callees: FN_251_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85900_43292::ChunkFns::f_47accd0da995, step: None, globals: &[], callees: FN_252_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85900_43292::ChunkFns::f_4907ab3a3b02, step: Some(ctb_wasm_sub_85900_43292::ChunkFns::f_4907ab3a3b02_step), globals: &[], callees: FN_253_CALLEES },
@@ -2470,32 +2470,32 @@ static BOUND_SIG_P_I32_RET_I32: &[ctb_wasm_substitutes_dispatch::Bound_p_i32_ret
     ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_92792_7::ChunkFns::f_7db34f0f0aaa, step: None, globals: &[], callees: FN_278_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85900_43292::ChunkFns::f_13f1e942dbfa, step: None, globals: &[], callees: FN_279_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_92792_7::ChunkFns::f_52638b574c01, step: None, globals: &[], callees: FN_280_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_12::ChunkFns::f_b7ba489a6aae, step: None, globals: &[], callees: FN_281_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_12::ChunkFns::f_8f78088c7159, step: None, globals: &[], callees: FN_282_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_13::ChunkFns::f_b7ba489a6aae, step: None, globals: &[], callees: FN_281_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_13::ChunkFns::f_8f78088c7159, step: None, globals: &[], callees: FN_282_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85900_43292::ChunkFns::f_4f7eecfe58d8, step: None, globals: &[], callees: FN_284_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85900_43292::ChunkFns::f_ebe895c80e09, step: None, globals: &[], callees: FN_285_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_12::ChunkFns::f_a6b6e44380da, step: None, globals: &[], callees: FN_287_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_13::ChunkFns::f_a6b6e44380da, step: None, globals: &[], callees: FN_287_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85900_43292::ChunkFns::f_98d4f7574afc, step: None, globals: FN_288_GLOBALS, callees: FN_288_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_12::ChunkFns::f_2e3c70c83131, step: None, globals: &[], callees: FN_289_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_13::ChunkFns::f_2e3c70c83131, step: None, globals: &[], callees: FN_289_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85900_43292::ChunkFns::f_4b2254dd2e2d, step: Some(ctb_wasm_sub_85900_43292::ChunkFns::f_4b2254dd2e2d_step), globals: &[], callees: FN_290_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85900_43292::ChunkFns::f_8c824ccff6db, step: Some(ctb_wasm_sub_85900_43292::ChunkFns::f_8c824ccff6db_step), globals: FN_291_GLOBALS, callees: FN_291_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_12::ChunkFns::f_898733027aaf, step: Some(ctb_wasm_sub_85899_99792_12::ChunkFns::f_898733027aaf_step), globals: &[], callees: FN_293_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_12::ChunkFns::f_49acadc9945d, step: None, globals: &[], callees: FN_294_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_13::ChunkFns::f_898733027aaf, step: Some(ctb_wasm_sub_85899_99792_13::ChunkFns::f_898733027aaf_step), globals: &[], callees: FN_293_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_13::ChunkFns::f_49acadc9945d, step: None, globals: &[], callees: FN_294_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_92792_7::ChunkFns::f_bbddbcb13af0, step: None, globals: FN_295_GLOBALS, callees: FN_295_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85900_43292::ChunkFns::f_4b2254dd2e2d, step: Some(ctb_wasm_sub_85900_43292::ChunkFns::f_4b2254dd2e2d_step), globals: &[], callees: FN_297_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_12::ChunkFns::f_d7254f2bac24, step: None, globals: &[], callees: FN_298_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_13::ChunkFns::f_d7254f2bac24, step: None, globals: &[], callees: FN_298_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85900_43292::ChunkFns::f_8c824ccff6db, step: Some(ctb_wasm_sub_85900_43292::ChunkFns::f_8c824ccff6db_step), globals: FN_299_GLOBALS, callees: FN_299_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_12::ChunkFns::f_e7832223903b, step: None, globals: FN_300_GLOBALS, callees: FN_300_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_13::ChunkFns::f_e7832223903b, step: None, globals: FN_300_GLOBALS, callees: FN_300_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85900_43292_1::ChunkFns::f_766c7cced40b, step: None, globals: &[], callees: FN_301_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_12::ChunkFns::f_9d4377adb44a, step: None, globals: &[], callees: FN_302_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_12::ChunkFns::f_5030769180d2, step: None, globals: &[], callees: FN_303_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_8::ChunkFns::f_754b80282c2c, step: None, globals: &[], callees: FN_304_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_9::ChunkFns::f_ab09ab8e028e, step: None, globals: &[], callees: FN_305_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_13::ChunkFns::f_9d4377adb44a, step: None, globals: &[], callees: FN_302_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_13::ChunkFns::f_5030769180d2, step: None, globals: &[], callees: FN_303_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_9::ChunkFns::f_754b80282c2c, step: None, globals: &[], callees: FN_304_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_10::ChunkFns::f_ab09ab8e028e, step: None, globals: &[], callees: FN_305_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85900_43292_1::ChunkFns::f_2c4dd4deba78, step: None, globals: FN_307_GLOBALS, callees: FN_307_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85900_43292_1::ChunkFns::f_a633aa78ba0f, step: None, globals: &[], callees: FN_308_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85900_43292_1::ChunkFns::f_5c11e72c9404, step: None, globals: &[], callees: FN_309_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_92792_7::ChunkFns::f_7e56b8999f70, step: None, globals: &[], callees: FN_317_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_12::ChunkFns::f_30ba28b0780c, step: None, globals: FN_336_GLOBALS, callees: FN_336_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_13::ChunkFns::f_30ba28b0780c, step: None, globals: FN_336_GLOBALS, callees: FN_336_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85900_43292_1::ChunkFns::f_41a17872f38f, step: None, globals: &[], callees: FN_338_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85900_43292_1::ChunkFns::f_da4d734404c1, step: None, globals: &[], callees: FN_342_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85900_43292_2::ChunkFns::f_b1fe8061a79c, step: None, globals: FN_365_GLOBALS, callees: FN_365_CALLEES },
@@ -2508,12 +2508,12 @@ static BOUND_SIG_P_I32_RET_I32: &[ctb_wasm_substitutes_dispatch::Bound_p_i32_ret
     ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_92792_8::ChunkFns::f_4f56dd360f45, step: None, globals: &[], callees: FN_387_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_92792_9::ChunkFns::f_419c1a3b749d, step: None, globals: &[], callees: FN_394_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_92792_10::ChunkFns::f_d2d6fb73299e, step: None, globals: &[], callees: FN_396_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_11::ChunkFns::f_368ecd2ab853, step: None, globals: &[], callees: FN_406_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_11::ChunkFns::f_d0618fd14acc, step: None, globals: &[], callees: FN_407_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_12::ChunkFns::f_368ecd2ab853, step: None, globals: &[], callees: FN_406_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_12::ChunkFns::f_d0618fd14acc, step: None, globals: &[], callees: FN_407_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_92792_8::ChunkFns::f_ecaafb90cd9f, step: None, globals: &[], callees: FN_413_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_92792_8::ChunkFns::f_108f16cb088f, step: None, globals: &[], callees: FN_414_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_10::ChunkFns::f_43dde9e70384, step: None, globals: FN_420_GLOBALS, callees: FN_420_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_13::ChunkFns::f_a686a2b722d3, step: None, globals: &[], callees: FN_437_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_11::ChunkFns::f_43dde9e70384, step: None, globals: FN_420_GLOBALS, callees: FN_420_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_14::ChunkFns::f_a686a2b722d3, step: None, globals: &[], callees: FN_437_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85900_13992::ChunkFns::f_b35419fbc06f, step: Some(ctb_wasm_sub_85900_13992::ChunkFns::f_b35419fbc06f_step), globals: &[], callees: FN_439_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85900_43292_2::ChunkFns::f_774b4930254a, step: Some(ctb_wasm_sub_85900_43292_2::ChunkFns::f_774b4930254a_step), globals: &[], callees: FN_440_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_83092_3::ChunkFns::f_91934c38f7ce, step: None, globals: &[], callees: &[] },
@@ -2521,13 +2521,13 @@ static BOUND_SIG_P_I32_RET_I32: &[ctb_wasm_substitutes_dispatch::Bound_p_i32_ret
     ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_83092_3::ChunkFns::f_64a8037db1f6, step: None, globals: &[], callees: &[] },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_83092_3::ChunkFns::f_1020820aad8b, step: None, globals: &[], callees: &[] },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_83092_3::ChunkFns::f_94269d7f0576, step: None, globals: &[], callees: &[] },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_1::ChunkFns::f_aabcda189c19, step: None, globals: &[], callees: FN_498_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_2::ChunkFns::f_aabcda189c19, step: None, globals: &[], callees: FN_498_CALLEES },
 ];
 
 static BOUND_SIG_P_I32_RET_I64: &[ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i64] = &[
     ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i64 { func: ctb_wasm_sub_85899_88792_3::ChunkFns::f_215a40b5a2d5, step: None, globals: &[], callees: FN_56_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i64 { func: ctb_wasm_sub_85899_88792::ChunkFns::f_1b64c0e3645d, step: None, globals: &[], callees: FN_176_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i64 { func: ctb_wasm_sub_85899_99792_1::ChunkFns::f_8e3732c17bba, step: None, globals: &[], callees: FN_216_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i64 { func: ctb_wasm_sub_85899_99792_2::ChunkFns::f_8e3732c17bba, step: None, globals: &[], callees: FN_216_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i64 { func: ctb_wasm_sub_85900_43292::ChunkFns::f_56e04e8bb4be, step: None, globals: &[], callees: FN_268_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i64 { func: ctb_wasm_sub_85900_43292::ChunkFns::f_2db8e1ab4828, step: None, globals: &[], callees: FN_269_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i64 { func: ctb_wasm_sub_85899_83092_3::ChunkFns::f_679b6253dd4e, step: None, globals: &[], callees: &[] },
@@ -2540,7 +2540,7 @@ static BOUND_SIG_P_I64_I32_RET_I64: &[ctb_wasm_substitutes_dispatch::Bound_p_i64
 ];
 
 static BOUND_SIG_P_I64_I64_I32_I32_RET_I32: &[ctb_wasm_substitutes_dispatch::Bound_p_i64_i64_i32_i32_ret_i32] = &[
-    ctb_wasm_substitutes_dispatch::Bound_p_i64_i64_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_11::ChunkFns::f_0033e871dc28, step: None, globals: &[], callees: FN_404_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i64_i64_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_12::ChunkFns::f_0033e871dc28, step: None, globals: &[], callees: FN_404_CALLEES },
 ];
 
 static BOUND_SIG_P_I64_I64_RET_I32: &[ctb_wasm_substitutes_dispatch::Bound_p_i64_i64_ret_i32] = &[
@@ -2587,7 +2587,7 @@ static BOUND_SIG_P_UNIT_RET_I32: &[ctb_wasm_substitutes_dispatch::Bound_p_unit_r
 ];
 
 static BOUND_SIG_P_UNIT_RET_VOID: &[ctb_wasm_substitutes_dispatch::Bound_p_unit_ret_void] = &[
-    ctb_wasm_substitutes_dispatch::Bound_p_unit_ret_void { func: ctb_wasm_sub_85899_99792_12::ChunkFns::f_3c16b9b5e27f, step: None, globals: FN_0_GLOBALS, callees: FN_0_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_unit_ret_void { func: ctb_wasm_sub_85899_99792_13::ChunkFns::f_3c16b9b5e27f, step: None, globals: FN_0_GLOBALS, callees: FN_0_CALLEES },
 ];
 
 static DISPATCH: ctb_wasm_substitutes_dispatch::ModuleDispatch = ctb_wasm_substitutes_dispatch::ModuleDispatch {
@@ -2636,7 +2636,7 @@ struct SubstituteInstance {
 }
 
 const GRAPH_TARGETS: &[(u128, [u8; 32])] = &[
-    (2229906u128, [0xc6, 0x92, 0x53, 0x45, 0x88, 0x94, 0x1e, 0x86, 0xbb, 0xd2, 0xbb, 0x79, 0xe5, 0x8c, 0x8f, 0xf9, 0x56, 0x80, 0xb4, 0x11, 0x30, 0x3b, 0x20, 0xd3, 0x14, 0x34, 0xb6, 0xb1, 0x37, 0x97, 0x5f, 0xc7]),
+    (2229906u128, [0x93, 0x5f, 0xc2, 0x10, 0x28, 0x9e, 0x44, 0x7b, 0xd0, 0xa0, 0x47, 0xff, 0xca, 0xdd, 0x8a, 0xad, 0xdb, 0x03, 0xdf, 0x83, 0x04, 0xe0, 0x8a, 0x9f, 0x8e, 0xa5, 0xee, 0x26, 0xb2, 0x45, 0x8e, 0xee]),
 ];
 
 const MODULE_META: SubstituteModuleMeta = SubstituteModuleMeta {
@@ -3720,93 +3720,93 @@ const FN_511_CALLEES: &[usize] = &[169usize];
 const FN_513_CALLEES: &[usize] = &[169usize];
 const FN_516_CALLEES: &[usize] = &[0usize, 169usize, 168usize];
 static BOUND_SIG_P_I32_I32_I32_I32_I32_I32_I32_RET_I32: &[ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_i32_i32_i32_i32_ret_i32] = &[
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_i32_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_14::ChunkFns::f_b286afceb10e, step: None, globals: FN_323_GLOBALS, callees: FN_323_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_i32_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_15::ChunkFns::f_b286afceb10e, step: None, globals: FN_323_GLOBALS, callees: FN_323_CALLEES },
 ];
 
 static BOUND_SIG_P_I32_I32_I32_I32_I32_RET_I32: &[ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_i32_i32_ret_i32] = &[
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_14::ChunkFns::f_0cb8b035d4ee, step: None, globals: FN_352_GLOBALS, callees: FN_352_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_14::ChunkFns::f_bc153244ad17, step: Some(ctb_wasm_sub_85899_99792_14::ChunkFns::f_bc153244ad17_step), globals: FN_357_GLOBALS, callees: FN_357_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_14::ChunkFns::f_a543ffb97c6b, step: None, globals: FN_360_GLOBALS, callees: FN_360_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_15::ChunkFns::f_8e09cf2905c3, step: None, globals: FN_385_GLOBALS, callees: FN_385_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_15::ChunkFns::f_4b66c553bc90, step: None, globals: FN_387_GLOBALS, callees: FN_387_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_16::ChunkFns::f_371d10b07c3c, step: None, globals: FN_419_GLOBALS, callees: FN_419_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_15::ChunkFns::f_0cb8b035d4ee, step: None, globals: FN_352_GLOBALS, callees: FN_352_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_15::ChunkFns::f_bc153244ad17, step: Some(ctb_wasm_sub_85899_99792_15::ChunkFns::f_bc153244ad17_step), globals: FN_357_GLOBALS, callees: FN_357_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_15::ChunkFns::f_a543ffb97c6b, step: None, globals: FN_360_GLOBALS, callees: FN_360_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_16::ChunkFns::f_8e09cf2905c3, step: None, globals: FN_385_GLOBALS, callees: FN_385_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_16::ChunkFns::f_4b66c553bc90, step: None, globals: FN_387_GLOBALS, callees: FN_387_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_17::ChunkFns::f_371d10b07c3c, step: None, globals: FN_419_GLOBALS, callees: FN_419_CALLEES },
 ];
 
 static BOUND_SIG_P_I32_I32_I32_I32_RET_I32: &[ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_i32_ret_i32] = &[
     ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85900_45292_2::ChunkFns::f_e05a86bbf03f, step: None, globals: FN_325_GLOBALS, callees: FN_325_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_14::ChunkFns::f_a7fa21c6b651, step: Some(ctb_wasm_sub_85899_99792_14::ChunkFns::f_a7fa21c6b651_step), globals: FN_327_GLOBALS, callees: FN_327_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_14::ChunkFns::f_d83017e8c167, step: None, globals: FN_358_GLOBALS, callees: FN_358_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_14::ChunkFns::f_bbbc25bb27ef, step: None, globals: FN_359_GLOBALS, callees: FN_359_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_14::ChunkFns::f_e33758686eb1, step: None, globals: FN_373_GLOBALS, callees: FN_373_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_15::ChunkFns::f_9349aa4c0ed1, step: None, globals: FN_401_GLOBALS, callees: FN_401_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_15::ChunkFns::f_7f2a29a35584, step: None, globals: FN_402_GLOBALS, callees: FN_402_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_15::ChunkFns::f_a7fa21c6b651, step: Some(ctb_wasm_sub_85899_99792_15::ChunkFns::f_a7fa21c6b651_step), globals: FN_327_GLOBALS, callees: FN_327_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_15::ChunkFns::f_d83017e8c167, step: None, globals: FN_358_GLOBALS, callees: FN_358_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_15::ChunkFns::f_bbbc25bb27ef, step: None, globals: FN_359_GLOBALS, callees: FN_359_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_15::ChunkFns::f_e33758686eb1, step: None, globals: FN_373_GLOBALS, callees: FN_373_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_16::ChunkFns::f_9349aa4c0ed1, step: None, globals: FN_401_GLOBALS, callees: FN_401_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_16::ChunkFns::f_7f2a29a35584, step: None, globals: FN_402_GLOBALS, callees: FN_402_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85900_45292_3::ChunkFns::f_39784dba71e5, step: None, globals: FN_404_GLOBALS, callees: FN_404_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_15::ChunkFns::f_c263bc7ef5af, step: None, globals: FN_416_GLOBALS, callees: FN_416_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_16::ChunkFns::f_f3cf2401be07, step: None, globals: FN_420_GLOBALS, callees: FN_420_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_16::ChunkFns::f_22b7987a710f, step: None, globals: FN_439_GLOBALS, callees: FN_439_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_16::ChunkFns::f_c263bc7ef5af, step: None, globals: FN_416_GLOBALS, callees: FN_416_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_17::ChunkFns::f_f3cf2401be07, step: None, globals: FN_420_GLOBALS, callees: FN_420_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_17::ChunkFns::f_22b7987a710f, step: None, globals: FN_439_GLOBALS, callees: FN_439_CALLEES },
 ];
 
 static BOUND_SIG_P_I32_I32_I32_I64_I32_I32_RET_I32: &[ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_i64_i32_i32_ret_i32] = &[
     ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_i64_i32_i32_ret_i32 { func: ctb_wasm_sub_85900_45292_2::ChunkFns::f_1695cb9053ec, step: None, globals: FN_362_GLOBALS, callees: FN_362_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_i64_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_14::ChunkFns::f_b3cfd8976ec4, step: Some(ctb_wasm_sub_85899_99792_14::ChunkFns::f_b3cfd8976ec4_step), globals: FN_363_GLOBALS, callees: FN_363_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_i64_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_15::ChunkFns::f_b3cfd8976ec4, step: Some(ctb_wasm_sub_85899_99792_15::ChunkFns::f_b3cfd8976ec4_step), globals: FN_363_GLOBALS, callees: FN_363_CALLEES },
 ];
 
 static BOUND_SIG_P_I32_I32_I32_I64_I32_RET_I32: &[ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_i64_i32_ret_i32] = &[
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_i64_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_16::ChunkFns::f_737a7159c669, step: None, globals: FN_433_GLOBALS, callees: FN_433_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_i64_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_17::ChunkFns::f_737a7159c669, step: None, globals: FN_433_GLOBALS, callees: FN_433_CALLEES },
 ];
 
 static BOUND_SIG_P_I32_I32_I32_I64_I64_I32_RET_I32: &[ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_i64_i64_i32_ret_i32] = &[
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_i64_i64_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_16::ChunkFns::f_8790b17cbbe6, step: Some(ctb_wasm_sub_85899_99792_16::ChunkFns::f_8790b17cbbe6_step), globals: FN_436_GLOBALS, callees: FN_436_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_i64_i64_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_17::ChunkFns::f_8790b17cbbe6, step: Some(ctb_wasm_sub_85899_99792_17::ChunkFns::f_8790b17cbbe6_step), globals: FN_436_GLOBALS, callees: FN_436_CALLEES },
 ];
 
 static BOUND_SIG_P_I32_I32_I32_RET_I32: &[ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_ret_i32] = &[
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_13::ChunkFns::f_b819b47200f2, step: None, globals: FN_187_GLOBALS, callees: FN_187_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_14::ChunkFns::f_d57155ace275, step: None, globals: FN_313_GLOBALS, callees: FN_313_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_14::ChunkFns::f_3be9314f5aca, step: None, globals: FN_320_GLOBALS, callees: FN_320_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_14::ChunkFns::f_d89ab09bfa9c, step: None, globals: FN_326_GLOBALS, callees: FN_326_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_14::ChunkFns::f_b819b47200f2, step: None, globals: FN_187_GLOBALS, callees: FN_187_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_15::ChunkFns::f_d57155ace275, step: None, globals: FN_313_GLOBALS, callees: FN_313_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_15::ChunkFns::f_3be9314f5aca, step: None, globals: FN_320_GLOBALS, callees: FN_320_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_15::ChunkFns::f_d89ab09bfa9c, step: None, globals: FN_326_GLOBALS, callees: FN_326_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85900_45292_2::ChunkFns::f_23dc46f4c49c, step: None, globals: FN_328_GLOBALS, callees: FN_328_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_14::ChunkFns::f_38bc26024f7e, step: None, globals: FN_330_GLOBALS, callees: FN_330_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_14::ChunkFns::f_ac8e1eb939c8, step: None, globals: FN_331_GLOBALS, callees: FN_331_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_15::ChunkFns::f_38bc26024f7e, step: None, globals: FN_330_GLOBALS, callees: FN_330_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_15::ChunkFns::f_ac8e1eb939c8, step: None, globals: FN_331_GLOBALS, callees: FN_331_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85900_45292_2::ChunkFns::f_035a7d10b82e, step: Some(ctb_wasm_sub_85900_45292_2::ChunkFns::f_035a7d10b82e_step), globals: FN_336_GLOBALS, callees: FN_336_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85900_45292_2::ChunkFns::f_035a7d10b82e, step: Some(ctb_wasm_sub_85900_45292_2::ChunkFns::f_035a7d10b82e_step), globals: FN_341_GLOBALS, callees: FN_341_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_14::ChunkFns::f_0ab9a5ddda7a, step: Some(ctb_wasm_sub_85899_99792_14::ChunkFns::f_0ab9a5ddda7a_step), globals: FN_344_GLOBALS, callees: FN_344_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_15::ChunkFns::f_0ab9a5ddda7a, step: Some(ctb_wasm_sub_85899_99792_15::ChunkFns::f_0ab9a5ddda7a_step), globals: FN_344_GLOBALS, callees: FN_344_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85900_45292_2::ChunkFns::f_fddc8cf60d63, step: Some(ctb_wasm_sub_85900_45292_2::ChunkFns::f_fddc8cf60d63_step), globals: FN_345_GLOBALS, callees: FN_345_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_14::ChunkFns::f_bc1283976fc1, step: None, globals: FN_348_GLOBALS, callees: FN_348_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_14::ChunkFns::f_0518725c57b2, step: None, globals: FN_349_GLOBALS, callees: FN_349_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_14::ChunkFns::f_1ec92a617f96, step: None, globals: FN_350_GLOBALS, callees: FN_350_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_14::ChunkFns::f_8ed32075c573, step: None, globals: FN_351_GLOBALS, callees: FN_351_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_14::ChunkFns::f_9c00ecef3d58, step: None, globals: FN_361_GLOBALS, callees: FN_361_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_15::ChunkFns::f_8fc481c972a1, step: None, globals: FN_390_GLOBALS, callees: FN_390_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_15::ChunkFns::f_d557e1326ce7, step: None, globals: FN_393_GLOBALS, callees: FN_393_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_15::ChunkFns::f_021a44b3256d, step: None, globals: FN_403_GLOBALS, callees: FN_403_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_15::ChunkFns::f_bc1283976fc1, step: None, globals: FN_348_GLOBALS, callees: FN_348_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_15::ChunkFns::f_0518725c57b2, step: None, globals: FN_349_GLOBALS, callees: FN_349_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_15::ChunkFns::f_1ec92a617f96, step: None, globals: FN_350_GLOBALS, callees: FN_350_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_15::ChunkFns::f_8ed32075c573, step: None, globals: FN_351_GLOBALS, callees: FN_351_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_15::ChunkFns::f_9c00ecef3d58, step: None, globals: FN_361_GLOBALS, callees: FN_361_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_16::ChunkFns::f_8fc481c972a1, step: None, globals: FN_390_GLOBALS, callees: FN_390_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_16::ChunkFns::f_d557e1326ce7, step: None, globals: FN_393_GLOBALS, callees: FN_393_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_16::ChunkFns::f_021a44b3256d, step: None, globals: FN_403_GLOBALS, callees: FN_403_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85900_45292_3::ChunkFns::f_767728a05e18, step: None, globals: FN_406_GLOBALS, callees: FN_406_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_15::ChunkFns::f_90bb2b4df63e, step: None, globals: FN_410_GLOBALS, callees: FN_410_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_16::ChunkFns::f_8c29445a9d88, step: None, globals: FN_418_GLOBALS, callees: FN_418_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_16::ChunkFns::f_8089e4296f27, step: Some(ctb_wasm_sub_85899_99792_16::ChunkFns::f_8089e4296f27_step), globals: FN_422_GLOBALS, callees: FN_422_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_16::ChunkFns::f_90bb2b4df63e, step: None, globals: FN_410_GLOBALS, callees: FN_410_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_17::ChunkFns::f_8c29445a9d88, step: None, globals: FN_418_GLOBALS, callees: FN_418_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_17::ChunkFns::f_8089e4296f27, step: Some(ctb_wasm_sub_85899_99792_17::ChunkFns::f_8089e4296f27_step), globals: FN_422_GLOBALS, callees: FN_422_CALLEES },
 ];
 
 static BOUND_SIG_P_I32_I32_I64_I32_I32_I64_I32_RET_I32: &[ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i64_i32_i32_i64_i32_ret_i32] = &[
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i64_i32_i32_i64_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_16::ChunkFns::f_ec47cee85095, step: Some(ctb_wasm_sub_85899_99792_16::ChunkFns::f_ec47cee85095_step), globals: FN_428_GLOBALS, callees: FN_428_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i64_i32_i32_i64_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_17::ChunkFns::f_ec47cee85095, step: Some(ctb_wasm_sub_85899_99792_17::ChunkFns::f_ec47cee85095_step), globals: FN_428_GLOBALS, callees: FN_428_CALLEES },
 ];
 
 static BOUND_SIG_P_I32_I32_I64_I32_I32_RET_I32: &[ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i64_i32_i32_ret_i32] = &[
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i64_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_14::ChunkFns::f_9222c59c9d86, step: None, globals: FN_334_GLOBALS, callees: FN_334_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i64_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_16::ChunkFns::f_a8933217d2a0, step: Some(ctb_wasm_sub_85899_99792_16::ChunkFns::f_a8933217d2a0_step), globals: FN_427_GLOBALS, callees: FN_427_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i64_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_15::ChunkFns::f_9222c59c9d86, step: None, globals: FN_334_GLOBALS, callees: FN_334_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i64_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_17::ChunkFns::f_a8933217d2a0, step: Some(ctb_wasm_sub_85899_99792_17::ChunkFns::f_a8933217d2a0_step), globals: FN_427_GLOBALS, callees: FN_427_CALLEES },
 ];
 
 static BOUND_SIG_P_I32_I32_I64_I32_RET_I32: &[ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i64_i32_ret_i32] = &[
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i64_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_16::ChunkFns::f_58b55a9eca4a, step: None, globals: FN_426_GLOBALS, callees: FN_426_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i64_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_16::ChunkFns::f_5f823776b2e8, step: None, globals: FN_435_GLOBALS, callees: FN_435_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i64_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_17::ChunkFns::f_58b55a9eca4a, step: None, globals: FN_426_GLOBALS, callees: FN_426_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i64_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_17::ChunkFns::f_5f823776b2e8, step: None, globals: FN_435_GLOBALS, callees: FN_435_CALLEES },
 ];
 
 static BOUND_SIG_P_I32_I32_I64_I64_I32_I32_RET_I32: &[ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i64_i64_i32_i32_ret_i32] = &[
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i64_i64_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_16::ChunkFns::f_e99717972070, step: None, globals: FN_429_GLOBALS, callees: FN_429_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i64_i64_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_16::ChunkFns::f_6f4f29c38326, step: None, globals: FN_430_GLOBALS, callees: FN_430_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i64_i64_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_17::ChunkFns::f_e99717972070, step: None, globals: FN_429_GLOBALS, callees: FN_429_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i64_i64_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_17::ChunkFns::f_6f4f29c38326, step: None, globals: FN_430_GLOBALS, callees: FN_430_CALLEES },
 ];
 
 static BOUND_SIG_P_I32_I32_I64_I64_I64_I32_RET_I32: &[ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i64_i64_i64_i32_ret_i32] = &[
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i64_i64_i64_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_16::ChunkFns::f_8822639a86d5, step: None, globals: FN_431_GLOBALS, callees: FN_431_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i64_i64_i64_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_16::ChunkFns::f_294f42e6d1f6, step: None, globals: FN_432_GLOBALS, callees: FN_432_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i64_i64_i64_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_17::ChunkFns::f_8822639a86d5, step: None, globals: FN_431_GLOBALS, callees: FN_431_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i64_i64_i64_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_17::ChunkFns::f_294f42e6d1f6, step: None, globals: FN_432_GLOBALS, callees: FN_432_CALLEES },
 ];
 
 static BOUND_SIG_P_I32_I32_RET_I32: &[ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32] = &[
@@ -3911,13 +3911,13 @@ static BOUND_SIG_P_I32_I32_RET_I32: &[ctb_wasm_substitutes_dispatch::Bound_p_i32
     ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85900_45292::ChunkFns::f_ce98f037f97a, step: None, globals: FN_163_GLOBALS, callees: FN_163_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85900_45292::ChunkFns::f_ce98f037f97a, step: None, globals: FN_164_GLOBALS, callees: FN_164_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85900_45292::ChunkFns::f_ce98f037f97a, step: None, globals: FN_165_GLOBALS, callees: FN_165_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_13::ChunkFns::f_afc5de0ae2c0, step: Some(ctb_wasm_sub_85899_99792_13::ChunkFns::f_afc5de0ae2c0_step), globals: FN_184_GLOBALS, callees: FN_184_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_13::ChunkFns::f_96919e74217b, step: None, globals: FN_186_GLOBALS, callees: FN_186_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_14::ChunkFns::f_afc5de0ae2c0, step: Some(ctb_wasm_sub_85899_99792_14::ChunkFns::f_afc5de0ae2c0_step), globals: FN_184_GLOBALS, callees: FN_184_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_14::ChunkFns::f_96919e74217b, step: None, globals: FN_186_GLOBALS, callees: FN_186_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85900_45292_1::ChunkFns::f_f93825ff42f2, step: None, globals: FN_205_GLOBALS, callees: FN_205_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85900_45292_1::ChunkFns::f_ae768b44b40e, step: None, globals: FN_206_GLOBALS, callees: FN_206_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85900_45292_1::ChunkFns::f_c8e4616dfc06, step: None, globals: FN_208_GLOBALS, callees: FN_208_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_13::ChunkFns::f_a868dc6bcc7c, step: None, globals: FN_213_GLOBALS, callees: FN_213_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_13::ChunkFns::f_ea4409626d6a, step: None, globals: FN_214_GLOBALS, callees: FN_214_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_14::ChunkFns::f_a868dc6bcc7c, step: None, globals: FN_213_GLOBALS, callees: FN_213_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_14::ChunkFns::f_ea4409626d6a, step: None, globals: FN_214_GLOBALS, callees: FN_214_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85900_45292_1::ChunkFns::f_789a9f36787d, step: None, globals: FN_222_GLOBALS, callees: FN_222_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85900_45292::ChunkFns::f_0840d20ef214, step: Some(ctb_wasm_sub_85900_45292::ChunkFns::f_0840d20ef214_step), globals: FN_223_GLOBALS, callees: FN_223_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85900_45292_1::ChunkFns::f_eed5d39f6ecb, step: None, globals: FN_260_GLOBALS, callees: FN_260_CALLEES },
@@ -3930,39 +3930,39 @@ static BOUND_SIG_P_I32_I32_RET_I32: &[ctb_wasm_substitutes_dispatch::Bound_p_i32
     ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85900_45292_1::ChunkFns::f_196f89d3dd73, step: None, globals: FN_273_GLOBALS, callees: FN_273_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85900_45292_1::ChunkFns::f_cd04fd23b282, step: None, globals: FN_274_GLOBALS, callees: FN_274_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85900_45292_2::ChunkFns::f_723e0b27f8f5, step: None, globals: FN_311_GLOBALS, callees: FN_311_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_14::ChunkFns::f_4f56e8dba714, step: None, globals: FN_317_GLOBALS, callees: FN_317_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_14::ChunkFns::f_8a93818b885e, step: None, globals: FN_319_GLOBALS, callees: FN_319_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_15::ChunkFns::f_4f56e8dba714, step: None, globals: FN_317_GLOBALS, callees: FN_317_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_15::ChunkFns::f_8a93818b885e, step: None, globals: FN_319_GLOBALS, callees: FN_319_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85900_45292_2::ChunkFns::f_ccb275b3bb84, step: Some(ctb_wasm_sub_85900_45292_2::ChunkFns::f_ccb275b3bb84_step), globals: FN_321_GLOBALS, callees: FN_321_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_14::ChunkFns::f_6afc78f65731, step: None, globals: FN_322_GLOBALS, callees: FN_322_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_14::ChunkFns::f_42a0c42a576c, step: None, globals: FN_324_GLOBALS, callees: FN_324_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_15::ChunkFns::f_6afc78f65731, step: None, globals: FN_322_GLOBALS, callees: FN_322_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_15::ChunkFns::f_42a0c42a576c, step: None, globals: FN_324_GLOBALS, callees: FN_324_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85900_45292_2::ChunkFns::f_80c729177f83, step: None, globals: FN_329_GLOBALS, callees: FN_329_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85900_45292_2::ChunkFns::f_20b4cdc19f6f, step: Some(ctb_wasm_sub_85900_45292_2::ChunkFns::f_20b4cdc19f6f_step), globals: FN_332_GLOBALS, callees: FN_332_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85900_45292_2::ChunkFns::f_c83ded29681a, step: Some(ctb_wasm_sub_85900_45292_2::ChunkFns::f_c83ded29681a_step), globals: FN_335_GLOBALS, callees: FN_335_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_14::ChunkFns::f_fafc3192eb56, step: None, globals: FN_338_GLOBALS, callees: FN_338_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_15::ChunkFns::f_fafc3192eb56, step: None, globals: FN_338_GLOBALS, callees: FN_338_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85900_45292_2::ChunkFns::f_20f3c4af4e31, step: Some(ctb_wasm_sub_85900_45292_2::ChunkFns::f_20f3c4af4e31_step), globals: FN_340_GLOBALS, callees: FN_340_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85900_45292_2::ChunkFns::f_3895981f60b1, step: None, globals: FN_342_GLOBALS, callees: FN_342_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_14::ChunkFns::f_2cb90100e717, step: None, globals: FN_346_GLOBALS, callees: FN_346_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_14::ChunkFns::f_81dfa39734f2, step: None, globals: FN_347_GLOBALS, callees: FN_347_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_14::ChunkFns::f_0e242a0a6101, step: None, globals: FN_364_GLOBALS, callees: FN_364_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_14::ChunkFns::f_2fd404a2ce68, step: None, globals: FN_365_GLOBALS, callees: FN_365_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_14::ChunkFns::f_4c06250276f4, step: None, globals: FN_368_GLOBALS, callees: FN_368_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_14::ChunkFns::f_a378c055f012, step: None, globals: FN_369_GLOBALS, callees: FN_369_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_14::ChunkFns::f_91c64be17182, step: None, globals: FN_374_GLOBALS, callees: FN_374_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_15::ChunkFns::f_1227703a1efd, step: None, globals: FN_389_GLOBALS, callees: FN_389_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_15::ChunkFns::f_9221547ff8c1, step: None, globals: FN_391_GLOBALS, callees: FN_391_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_15::ChunkFns::f_2cb90100e717, step: None, globals: FN_346_GLOBALS, callees: FN_346_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_15::ChunkFns::f_81dfa39734f2, step: None, globals: FN_347_GLOBALS, callees: FN_347_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_15::ChunkFns::f_0e242a0a6101, step: None, globals: FN_364_GLOBALS, callees: FN_364_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_15::ChunkFns::f_2fd404a2ce68, step: None, globals: FN_365_GLOBALS, callees: FN_365_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_15::ChunkFns::f_4c06250276f4, step: None, globals: FN_368_GLOBALS, callees: FN_368_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_15::ChunkFns::f_a378c055f012, step: None, globals: FN_369_GLOBALS, callees: FN_369_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_15::ChunkFns::f_91c64be17182, step: None, globals: FN_374_GLOBALS, callees: FN_374_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_16::ChunkFns::f_1227703a1efd, step: None, globals: FN_389_GLOBALS, callees: FN_389_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_16::ChunkFns::f_9221547ff8c1, step: None, globals: FN_391_GLOBALS, callees: FN_391_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85900_45292_3::ChunkFns::f_ab460377807f, step: Some(ctb_wasm_sub_85900_45292_3::ChunkFns::f_ab460377807f_step), globals: FN_392_GLOBALS, callees: FN_392_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_15::ChunkFns::f_a5e111494bf6, step: None, globals: FN_394_GLOBALS, callees: FN_394_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_16::ChunkFns::f_a5e111494bf6, step: None, globals: FN_394_GLOBALS, callees: FN_394_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85900_45292_3::ChunkFns::f_94ff7ac27c08, step: None, globals: FN_396_GLOBALS, callees: FN_396_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_15::ChunkFns::f_f93c03eaccf9, step: None, globals: FN_398_GLOBALS, callees: FN_398_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_16::ChunkFns::f_f93c03eaccf9, step: None, globals: FN_398_GLOBALS, callees: FN_398_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85900_45292_3::ChunkFns::f_aeba3fd55110, step: None, globals: FN_399_GLOBALS, callees: FN_399_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85900_45292_4::ChunkFns::f_33b16f4c237f, step: None, globals: FN_409_GLOBALS, callees: FN_409_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_15::ChunkFns::f_d018894c76ea, step: None, globals: FN_411_GLOBALS, callees: FN_411_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_15::ChunkFns::f_a8b7481f3a02, step: None, globals: FN_412_GLOBALS, callees: FN_412_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_15::ChunkFns::f_b582a55a6775, step: Some(ctb_wasm_sub_85899_99792_15::ChunkFns::f_b582a55a6775_step), globals: FN_413_GLOBALS, callees: FN_413_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_15::ChunkFns::f_c27891288671, step: None, globals: FN_417_GLOBALS, callees: FN_417_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_16::ChunkFns::f_f1839448b75b, step: None, globals: FN_423_GLOBALS, callees: FN_423_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_16::ChunkFns::f_ea3b99d488e3, step: None, globals: FN_434_GLOBALS, callees: FN_434_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_16::ChunkFns::f_ea8e9527d6f7, step: None, globals: FN_437_GLOBALS, callees: FN_437_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_16::ChunkFns::f_d018894c76ea, step: None, globals: FN_411_GLOBALS, callees: FN_411_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_16::ChunkFns::f_a8b7481f3a02, step: None, globals: FN_412_GLOBALS, callees: FN_412_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_16::ChunkFns::f_b582a55a6775, step: Some(ctb_wasm_sub_85899_99792_16::ChunkFns::f_b582a55a6775_step), globals: FN_413_GLOBALS, callees: FN_413_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_16::ChunkFns::f_c27891288671, step: None, globals: FN_417_GLOBALS, callees: FN_417_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_17::ChunkFns::f_f1839448b75b, step: None, globals: FN_423_GLOBALS, callees: FN_423_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_17::ChunkFns::f_ea3b99d488e3, step: None, globals: FN_434_GLOBALS, callees: FN_434_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_17::ChunkFns::f_ea8e9527d6f7, step: None, globals: FN_437_GLOBALS, callees: FN_437_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_88792_3::ChunkFns::f_773aee108fae, step: None, globals: &[], callees: &[] },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_83092_3::ChunkFns::f_6d5e21194bab, step: None, globals: &[], callees: &[] },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_83092_3::ChunkFns::f_12089178c6f4, step: None, globals: &[], callees: &[] },
@@ -4005,11 +4005,11 @@ static BOUND_SIG_P_I32_I32_RET_VOID: &[ctb_wasm_substitutes_dispatch::Bound_p_i3
 
 static BOUND_SIG_P_I32_I64_I32_I32_RET_I32: &[ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_i32_i32_ret_i32] = &[
     ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_i32_i32_ret_i32 { func: ctb_wasm_sub_85900_45292_2::ChunkFns::f_3016506ff29e, step: None, globals: FN_316_GLOBALS, callees: FN_316_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_15::ChunkFns::f_04d06a20fb22, step: None, globals: FN_383_GLOBALS, callees: FN_383_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_16::ChunkFns::f_04d06a20fb22, step: None, globals: FN_383_GLOBALS, callees: FN_383_CALLEES },
 ];
 
 static BOUND_SIG_P_I32_I64_I32_I32_RET_I64: &[ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_i32_i32_ret_i64] = &[
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_i32_i32_ret_i64 { func: ctb_wasm_sub_85899_99792_14::ChunkFns::f_6d460a63d59d, step: None, globals: FN_297_GLOBALS, callees: FN_297_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_i32_i32_ret_i64 { func: ctb_wasm_sub_85899_99792_15::ChunkFns::f_6d460a63d59d, step: None, globals: FN_297_GLOBALS, callees: FN_297_CALLEES },
 ];
 
 static BOUND_SIG_P_I32_I64_I32_RET_I32: &[ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_i32_ret_i32] = &[
@@ -4025,23 +4025,23 @@ static BOUND_SIG_P_I32_I64_I32_RET_VOID: &[ctb_wasm_substitutes_dispatch::Bound_
 ];
 
 static BOUND_SIG_P_I32_I64_I64_I32_RET_I64: &[ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_i64_i32_ret_i64] = &[
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_i64_i32_ret_i64 { func: ctb_wasm_sub_85899_99792_14::ChunkFns::f_f12144a4acdb, step: None, globals: FN_353_GLOBALS, callees: FN_353_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_i64_i32_ret_i64 { func: ctb_wasm_sub_85899_99792_15::ChunkFns::f_f12144a4acdb, step: None, globals: FN_353_GLOBALS, callees: FN_353_CALLEES },
 ];
 
 static BOUND_SIG_P_I32_I64_I64_I64_RET_I64: &[ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_i64_i64_ret_i64] = &[
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_i64_i64_ret_i64 { func: ctb_wasm_sub_85899_99792_14::ChunkFns::f_88f7c6a45398, step: None, globals: FN_354_GLOBALS, callees: FN_354_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_i64_i64_ret_i64 { func: ctb_wasm_sub_85899_99792_15::ChunkFns::f_88f7c6a45398, step: None, globals: FN_354_GLOBALS, callees: FN_354_CALLEES },
 ];
 
 static BOUND_SIG_P_I32_I64_I64_RET_I32: &[ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_i64_ret_i32] = &[
     ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_i64_ret_i32 { func: ctb_wasm_sub_85900_45292_1::ChunkFns::f_531cb428cdfd, step: None, globals: FN_204_GLOBALS, callees: FN_204_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_i64_ret_i32 { func: ctb_wasm_sub_85900_45292_1::ChunkFns::f_9b294a19f372, step: None, globals: FN_221_GLOBALS, callees: FN_221_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_i64_ret_i32 { func: ctb_wasm_sub_85899_99792_13::ChunkFns::f_5ea1e25cd530, step: None, globals: FN_227_GLOBALS, callees: FN_227_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_i64_ret_i32 { func: ctb_wasm_sub_85899_99792_14::ChunkFns::f_deb32ee3b05d, step: None, globals: FN_355_GLOBALS, callees: FN_355_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_i64_ret_i32 { func: ctb_wasm_sub_85899_99792_14::ChunkFns::f_a61d2127205a, step: None, globals: FN_356_GLOBALS, callees: FN_356_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_i64_ret_i32 { func: ctb_wasm_sub_85899_99792_15::ChunkFns::f_14c7cd7a1b64, step: None, globals: FN_378_GLOBALS, callees: FN_378_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_i64_ret_i32 { func: ctb_wasm_sub_85899_99792_15::ChunkFns::f_583926fee6eb, step: None, globals: FN_380_GLOBALS, callees: FN_380_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_i64_ret_i32 { func: ctb_wasm_sub_85899_99792_15::ChunkFns::f_73a8d0a8bc38, step: None, globals: FN_381_GLOBALS, callees: FN_381_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_i64_ret_i32 { func: ctb_wasm_sub_85899_99792_15::ChunkFns::f_ed340f9c5d3d, step: None, globals: FN_400_GLOBALS, callees: FN_400_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_i64_ret_i32 { func: ctb_wasm_sub_85899_99792_14::ChunkFns::f_5ea1e25cd530, step: None, globals: FN_227_GLOBALS, callees: FN_227_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_i64_ret_i32 { func: ctb_wasm_sub_85899_99792_15::ChunkFns::f_deb32ee3b05d, step: None, globals: FN_355_GLOBALS, callees: FN_355_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_i64_ret_i32 { func: ctb_wasm_sub_85899_99792_15::ChunkFns::f_a61d2127205a, step: None, globals: FN_356_GLOBALS, callees: FN_356_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_i64_ret_i32 { func: ctb_wasm_sub_85899_99792_16::ChunkFns::f_14c7cd7a1b64, step: None, globals: FN_378_GLOBALS, callees: FN_378_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_i64_ret_i32 { func: ctb_wasm_sub_85899_99792_16::ChunkFns::f_583926fee6eb, step: None, globals: FN_380_GLOBALS, callees: FN_380_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_i64_ret_i32 { func: ctb_wasm_sub_85899_99792_16::ChunkFns::f_73a8d0a8bc38, step: None, globals: FN_381_GLOBALS, callees: FN_381_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_i64_ret_i32 { func: ctb_wasm_sub_85899_99792_16::ChunkFns::f_ed340f9c5d3d, step: None, globals: FN_400_GLOBALS, callees: FN_400_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_i64_ret_i32 { func: ctb_wasm_sub_85899_83092_3::ChunkFns::f_6714069c5ab0, step: None, globals: &[], callees: FN_464_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_i64_ret_i32 { func: ctb_wasm_sub_85899_88792::ChunkFns::f_833791b44da0, step: None, globals: &[], callees: FN_491_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_i64_ret_i32 { func: ctb_wasm_sub_85899_83092_3::ChunkFns::f_6714069c5ab0, step: None, globals: &[], callees: FN_495_CALLEES },
@@ -4058,26 +4058,26 @@ static BOUND_SIG_P_I32_I64_I64_RET_VOID: &[ctb_wasm_substitutes_dispatch::Bound_
 static BOUND_SIG_P_I32_I64_RET_I32: &[ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_ret_i32] = &[
     ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_ret_i32 { func: ctb_wasm_sub_85900_45292_1::ChunkFns::f_7670c2866977, step: None, globals: FN_181_GLOBALS, callees: FN_181_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_ret_i32 { func: ctb_wasm_sub_85900_45292_1::ChunkFns::f_102946209b82, step: Some(ctb_wasm_sub_85900_45292_1::ChunkFns::f_102946209b82_step), globals: FN_189_GLOBALS, callees: FN_189_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_ret_i32 { func: ctb_wasm_sub_85899_99792_13::ChunkFns::f_c8b50638867e, step: None, globals: FN_194_GLOBALS, callees: FN_194_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_ret_i32 { func: ctb_wasm_sub_85899_99792_13::ChunkFns::f_0a19fc28bed2, step: None, globals: FN_195_GLOBALS, callees: FN_195_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_ret_i32 { func: ctb_wasm_sub_85899_99792_13::ChunkFns::f_ecc15cf6dafc, step: None, globals: FN_196_GLOBALS, callees: FN_196_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_ret_i32 { func: ctb_wasm_sub_85899_99792_13::ChunkFns::f_07dac6429a40, step: None, globals: FN_197_GLOBALS, callees: FN_197_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_ret_i32 { func: ctb_wasm_sub_85899_99792_13::ChunkFns::f_4681c8b92e26, step: None, globals: FN_199_GLOBALS, callees: FN_199_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_ret_i32 { func: ctb_wasm_sub_85899_99792_14::ChunkFns::f_c8b50638867e, step: None, globals: FN_194_GLOBALS, callees: FN_194_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_ret_i32 { func: ctb_wasm_sub_85899_99792_14::ChunkFns::f_0a19fc28bed2, step: None, globals: FN_195_GLOBALS, callees: FN_195_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_ret_i32 { func: ctb_wasm_sub_85899_99792_14::ChunkFns::f_ecc15cf6dafc, step: None, globals: FN_196_GLOBALS, callees: FN_196_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_ret_i32 { func: ctb_wasm_sub_85899_99792_14::ChunkFns::f_07dac6429a40, step: None, globals: FN_197_GLOBALS, callees: FN_197_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_ret_i32 { func: ctb_wasm_sub_85899_99792_14::ChunkFns::f_4681c8b92e26, step: None, globals: FN_199_GLOBALS, callees: FN_199_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_ret_i32 { func: ctb_wasm_sub_85900_45292_1::ChunkFns::f_0c8f0acb46f8, step: None, globals: FN_203_GLOBALS, callees: FN_203_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_ret_i32 { func: ctb_wasm_sub_85899_99792_13::ChunkFns::f_bd17cf8c1d6d, step: None, globals: FN_216_GLOBALS, callees: FN_216_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_ret_i32 { func: ctb_wasm_sub_85899_99792_14::ChunkFns::f_bd17cf8c1d6d, step: None, globals: FN_216_GLOBALS, callees: FN_216_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_ret_i32 { func: ctb_wasm_sub_85900_45292_1::ChunkFns::f_619aebf7594c, step: None, globals: FN_238_GLOBALS, callees: FN_238_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_ret_i32 { func: ctb_wasm_sub_85900_45292_1::ChunkFns::f_06e18e3ee2ac, step: None, globals: FN_239_GLOBALS, callees: FN_239_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_ret_i32 { func: ctb_wasm_sub_85899_99792_14::ChunkFns::f_6cd958f5a37a, step: None, globals: FN_287_GLOBALS, callees: FN_287_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_ret_i32 { func: ctb_wasm_sub_85899_99792_14::ChunkFns::f_9f9d3cf839e3, step: None, globals: FN_293_GLOBALS, callees: FN_293_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_ret_i32 { func: ctb_wasm_sub_85899_99792_14::ChunkFns::f_3518150c1b9e, step: None, globals: FN_307_GLOBALS, callees: FN_307_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_ret_i32 { func: ctb_wasm_sub_85899_99792_14::ChunkFns::f_536d38c99ef0, step: None, globals: FN_314_GLOBALS, callees: FN_314_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_ret_i32 { func: ctb_wasm_sub_85899_99792_14::ChunkFns::f_020eb786c566, step: None, globals: FN_333_GLOBALS, callees: FN_333_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_ret_i32 { func: ctb_wasm_sub_85899_99792_14::ChunkFns::f_3674b1816d48, step: None, globals: FN_372_GLOBALS, callees: FN_372_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_ret_i32 { func: ctb_wasm_sub_85899_99792_15::ChunkFns::f_b4fe935b5813, step: None, globals: FN_375_GLOBALS, callees: FN_375_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_ret_i32 { func: ctb_wasm_sub_85899_99792_15::ChunkFns::f_367c27ea6383, step: Some(ctb_wasm_sub_85899_99792_15::ChunkFns::f_367c27ea6383_step), globals: FN_376_GLOBALS, callees: FN_376_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_ret_i32 { func: ctb_wasm_sub_85899_99792_15::ChunkFns::f_ff22f5c8fd4d, step: None, globals: FN_379_GLOBALS, callees: FN_379_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_ret_i32 { func: ctb_wasm_sub_85899_99792_16::ChunkFns::f_110cd55eaa7a, step: None, globals: FN_424_GLOBALS, callees: FN_424_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_ret_i32 { func: ctb_wasm_sub_85899_99792_16::ChunkFns::f_ce2b16679f95, step: None, globals: FN_425_GLOBALS, callees: FN_425_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_ret_i32 { func: ctb_wasm_sub_85899_99792_15::ChunkFns::f_6cd958f5a37a, step: None, globals: FN_287_GLOBALS, callees: FN_287_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_ret_i32 { func: ctb_wasm_sub_85899_99792_15::ChunkFns::f_9f9d3cf839e3, step: None, globals: FN_293_GLOBALS, callees: FN_293_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_ret_i32 { func: ctb_wasm_sub_85899_99792_15::ChunkFns::f_3518150c1b9e, step: None, globals: FN_307_GLOBALS, callees: FN_307_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_ret_i32 { func: ctb_wasm_sub_85899_99792_15::ChunkFns::f_536d38c99ef0, step: None, globals: FN_314_GLOBALS, callees: FN_314_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_ret_i32 { func: ctb_wasm_sub_85899_99792_15::ChunkFns::f_020eb786c566, step: None, globals: FN_333_GLOBALS, callees: FN_333_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_ret_i32 { func: ctb_wasm_sub_85899_99792_15::ChunkFns::f_3674b1816d48, step: None, globals: FN_372_GLOBALS, callees: FN_372_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_ret_i32 { func: ctb_wasm_sub_85899_99792_16::ChunkFns::f_b4fe935b5813, step: None, globals: FN_375_GLOBALS, callees: FN_375_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_ret_i32 { func: ctb_wasm_sub_85899_99792_16::ChunkFns::f_367c27ea6383, step: Some(ctb_wasm_sub_85899_99792_16::ChunkFns::f_367c27ea6383_step), globals: FN_376_GLOBALS, callees: FN_376_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_ret_i32 { func: ctb_wasm_sub_85899_99792_16::ChunkFns::f_ff22f5c8fd4d, step: None, globals: FN_379_GLOBALS, callees: FN_379_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_ret_i32 { func: ctb_wasm_sub_85899_99792_17::ChunkFns::f_110cd55eaa7a, step: None, globals: FN_424_GLOBALS, callees: FN_424_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_ret_i32 { func: ctb_wasm_sub_85899_99792_17::ChunkFns::f_ce2b16679f95, step: None, globals: FN_425_GLOBALS, callees: FN_425_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_ret_i32 { func: ctb_wasm_sub_85899_83092_3::ChunkFns::f_02ff2e8d5e93, step: None, globals: &[], callees: &[] },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_ret_i32 { func: ctb_wasm_sub_85899_83092_3::ChunkFns::f_02ff2e8d5e93, step: None, globals: &[], callees: &[] },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_ret_i32 { func: ctb_wasm_sub_85899_83092_3::ChunkFns::f_70b2f4471899, step: None, globals: &[], callees: FN_473_CALLEES },
@@ -4085,16 +4085,16 @@ static BOUND_SIG_P_I32_I64_RET_I32: &[ctb_wasm_substitutes_dispatch::Bound_p_i32
     ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_ret_i32 { func: ctb_wasm_sub_85899_83092_3::ChunkFns::f_02ff2e8d5e93, step: None, globals: &[], callees: &[] },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_ret_i32 { func: ctb_wasm_sub_85899_83092_3::ChunkFns::f_02ff2e8d5e93, step: None, globals: &[], callees: &[] },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_ret_i32 { func: ctb_wasm_sub_85899_83092_3::ChunkFns::f_70b2f4471899, step: None, globals: &[], callees: FN_506_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_ret_i32 { func: ctb_wasm_sub_85900_45092_3::ChunkFns::f_f6b96251c404, step: None, globals: &[], callees: FN_507_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_ret_i32 { func: ctb_wasm_sub_85900_45092_4::ChunkFns::f_f6b96251c404, step: None, globals: &[], callees: FN_507_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_ret_i32 { func: ctb_wasm_sub_85899_83092_3::ChunkFns::f_2df2b16965ed, step: None, globals: &[], callees: &[] },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_ret_i32 { func: ctb_wasm_sub_85899_83092_3::ChunkFns::f_2df2b16965ed, step: None, globals: &[], callees: &[] },
 ];
 
 static BOUND_SIG_P_I32_I64_RET_I64: &[ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_ret_i64] = &[
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_ret_i64 { func: ctb_wasm_sub_85899_99792_13::ChunkFns::f_07978c2d51c1, step: None, globals: FN_192_GLOBALS, callees: FN_192_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_ret_i64 { func: ctb_wasm_sub_85899_99792_14::ChunkFns::f_07978c2d51c1, step: None, globals: FN_192_GLOBALS, callees: FN_192_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_ret_i64 { func: ctb_wasm_sub_85900_45292_1::ChunkFns::f_50f50d9023b5, step: None, globals: FN_193_GLOBALS, callees: FN_193_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_ret_i64 { func: ctb_wasm_sub_85899_99792_13::ChunkFns::f_5c1fc1d3a7c5, step: None, globals: FN_284_GLOBALS, callees: FN_284_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_ret_i64 { func: ctb_wasm_sub_85899_99792_15::ChunkFns::f_ac53e25ffe97, step: None, globals: FN_377_GLOBALS, callees: FN_377_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_ret_i64 { func: ctb_wasm_sub_85899_99792_14::ChunkFns::f_5c1fc1d3a7c5, step: None, globals: FN_284_GLOBALS, callees: FN_284_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_ret_i64 { func: ctb_wasm_sub_85899_99792_16::ChunkFns::f_ac53e25ffe97, step: None, globals: FN_377_GLOBALS, callees: FN_377_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_ret_i64 { func: ctb_wasm_sub_85899_83092_3::ChunkFns::f_46479eb1751a, step: None, globals: &[], callees: &[] },
 ];
 
@@ -4161,7 +4161,7 @@ static BOUND_SIG_P_I32_RET_I32: &[ctb_wasm_substitutes_dispatch::Bound_p_i32_ret
     ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85900_45292::ChunkFns::f_3928a3ae449e, step: None, globals: FN_169_GLOBALS, callees: FN_169_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85900_45292::ChunkFns::f_9389bb02341d, step: None, globals: FN_170_GLOBALS, callees: FN_170_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85900_45292::ChunkFns::f_167e5e154f26, step: None, globals: FN_171_GLOBALS, callees: FN_171_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_13::ChunkFns::f_dee4d2c2a7f3, step: Some(ctb_wasm_sub_85899_99792_13::ChunkFns::f_dee4d2c2a7f3_step), globals: FN_172_GLOBALS, callees: FN_172_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_14::ChunkFns::f_dee4d2c2a7f3, step: Some(ctb_wasm_sub_85899_99792_14::ChunkFns::f_dee4d2c2a7f3_step), globals: FN_172_GLOBALS, callees: FN_172_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85900_45292::ChunkFns::f_3eeee9cae650, step: None, globals: FN_173_GLOBALS, callees: FN_173_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85900_45292::ChunkFns::f_37e9724b6bc6, step: None, globals: FN_174_GLOBALS, callees: FN_174_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85900_45292::ChunkFns::f_af6e6b4be306, step: None, globals: FN_175_GLOBALS, callees: FN_175_CALLEES },
@@ -4169,22 +4169,22 @@ static BOUND_SIG_P_I32_RET_I32: &[ctb_wasm_substitutes_dispatch::Bound_p_i32_ret
     ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85900_45292_1::ChunkFns::f_acffd3f931d9, step: None, globals: FN_179_GLOBALS, callees: FN_179_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85900_45292_1::ChunkFns::f_04c09b9e4e8d, step: None, globals: FN_180_GLOBALS, callees: FN_180_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85900_45292_1::ChunkFns::f_e0dbb4c25749, step: None, globals: FN_182_GLOBALS, callees: FN_182_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_13::ChunkFns::f_30ccbe40b7ca, step: None, globals: FN_183_GLOBALS, callees: FN_183_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_13::ChunkFns::f_07f028410d83, step: None, globals: FN_185_GLOBALS, callees: FN_185_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_13::ChunkFns::f_1f267af7a814, step: None, globals: FN_190_GLOBALS, callees: FN_190_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_13::ChunkFns::f_53f314924573, step: None, globals: FN_191_GLOBALS, callees: FN_191_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_14::ChunkFns::f_30ccbe40b7ca, step: None, globals: FN_183_GLOBALS, callees: FN_183_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_14::ChunkFns::f_07f028410d83, step: None, globals: FN_185_GLOBALS, callees: FN_185_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_14::ChunkFns::f_1f267af7a814, step: None, globals: FN_190_GLOBALS, callees: FN_190_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_14::ChunkFns::f_53f314924573, step: None, globals: FN_191_GLOBALS, callees: FN_191_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85900_45292_1::ChunkFns::f_b7d80c9b5096, step: None, globals: FN_198_GLOBALS, callees: FN_198_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85900_45292_1::ChunkFns::f_e3398a772713, step: None, globals: FN_201_GLOBALS, callees: FN_201_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85900_45292_1::ChunkFns::f_5adb7b029ff8, step: Some(ctb_wasm_sub_85900_45292_1::ChunkFns::f_5adb7b029ff8_step), globals: FN_202_GLOBALS, callees: FN_202_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85900_45292_1::ChunkFns::f_5adb7b029ff8, step: Some(ctb_wasm_sub_85900_45292_1::ChunkFns::f_5adb7b029ff8_step), globals: FN_207_GLOBALS, callees: FN_207_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_13::ChunkFns::f_e809547ae09e, step: None, globals: FN_209_GLOBALS, callees: FN_209_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_13::ChunkFns::f_2023b3c2910a, step: None, globals: FN_210_GLOBALS, callees: FN_210_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_13::ChunkFns::f_22efee3cb534, step: None, globals: FN_211_GLOBALS, callees: FN_211_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_13::ChunkFns::f_8fa8a13185b5, step: None, globals: FN_212_GLOBALS, callees: FN_212_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_13::ChunkFns::f_8926cbb3f89b, step: None, globals: FN_215_GLOBALS, callees: FN_215_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_13::ChunkFns::f_b94e7b5712d6, step: None, globals: FN_218_GLOBALS, callees: FN_218_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_13::ChunkFns::f_2e789e4b6941, step: None, globals: FN_219_GLOBALS, callees: FN_219_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_13::ChunkFns::f_be2793a0cf3d, step: None, globals: FN_220_GLOBALS, callees: FN_220_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_14::ChunkFns::f_e809547ae09e, step: None, globals: FN_209_GLOBALS, callees: FN_209_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_14::ChunkFns::f_2023b3c2910a, step: None, globals: FN_210_GLOBALS, callees: FN_210_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_14::ChunkFns::f_22efee3cb534, step: None, globals: FN_211_GLOBALS, callees: FN_211_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_14::ChunkFns::f_8fa8a13185b5, step: None, globals: FN_212_GLOBALS, callees: FN_212_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_14::ChunkFns::f_8926cbb3f89b, step: None, globals: FN_215_GLOBALS, callees: FN_215_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_14::ChunkFns::f_b94e7b5712d6, step: None, globals: FN_218_GLOBALS, callees: FN_218_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_14::ChunkFns::f_2e789e4b6941, step: None, globals: FN_219_GLOBALS, callees: FN_219_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_14::ChunkFns::f_be2793a0cf3d, step: None, globals: FN_220_GLOBALS, callees: FN_220_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85900_45292_1::ChunkFns::f_dc0278cf9327, step: None, globals: FN_224_GLOBALS, callees: FN_224_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85900_45292_1::ChunkFns::f_b628ba0d8a8a, step: Some(ctb_wasm_sub_85900_45292_1::ChunkFns::f_b628ba0d8a8a_step), globals: FN_225_GLOBALS, callees: FN_225_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85900_45292_1::ChunkFns::f_f26a1a69752e, step: None, globals: FN_226_GLOBALS, callees: FN_226_CALLEES },
@@ -4223,53 +4223,53 @@ static BOUND_SIG_P_I32_RET_I32: &[ctb_wasm_substitutes_dispatch::Bound_p_i32_ret
     ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85900_45292_1::ChunkFns::f_e1088f2ddcca, step: None, globals: FN_276_GLOBALS, callees: FN_276_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85900_45292_1::ChunkFns::f_6678894ce4fa, step: None, globals: FN_277_GLOBALS, callees: FN_277_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85900_45292_1::ChunkFns::f_73eb0b7207e9, step: None, globals: FN_278_GLOBALS, callees: FN_278_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_13::ChunkFns::f_d6dccb767068, step: None, globals: FN_279_GLOBALS, callees: FN_279_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_14::ChunkFns::f_d6dccb767068, step: None, globals: FN_279_GLOBALS, callees: FN_279_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85900_45292_1::ChunkFns::f_862adaffa1c9, step: None, globals: FN_280_GLOBALS, callees: FN_280_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_13::ChunkFns::f_92c7f4d59ec7, step: None, globals: FN_281_GLOBALS, callees: FN_281_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_13::ChunkFns::f_cf73a91c8978, step: None, globals: FN_282_GLOBALS, callees: FN_282_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_13::ChunkFns::f_0e5b68203f91, step: None, globals: FN_283_GLOBALS, callees: FN_283_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_14::ChunkFns::f_92c7f4d59ec7, step: None, globals: FN_281_GLOBALS, callees: FN_281_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_14::ChunkFns::f_cf73a91c8978, step: None, globals: FN_282_GLOBALS, callees: FN_282_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_14::ChunkFns::f_0e5b68203f91, step: None, globals: FN_283_GLOBALS, callees: FN_283_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85900_45292_1::ChunkFns::f_653f8e493d5c, step: None, globals: FN_285_GLOBALS, callees: FN_285_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85900_45292_1::ChunkFns::f_84700a2e8e7e, step: None, globals: FN_286_GLOBALS, callees: FN_286_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_14::ChunkFns::f_faebe3f3a54b, step: None, globals: FN_288_GLOBALS, callees: FN_288_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_15::ChunkFns::f_faebe3f3a54b, step: None, globals: FN_288_GLOBALS, callees: FN_288_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85900_45292_1::ChunkFns::f_4858055100c5, step: None, globals: FN_289_GLOBALS, callees: FN_289_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_14::ChunkFns::f_71640988240d, step: None, globals: FN_290_GLOBALS, callees: FN_290_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_15::ChunkFns::f_71640988240d, step: None, globals: FN_290_GLOBALS, callees: FN_290_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85900_45292_1::ChunkFns::f_7bc0cb8e01be, step: Some(ctb_wasm_sub_85900_45292_1::ChunkFns::f_7bc0cb8e01be_step), globals: FN_291_GLOBALS, callees: FN_291_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85900_45292_1::ChunkFns::f_bc99412dec68, step: Some(ctb_wasm_sub_85900_45292_1::ChunkFns::f_bc99412dec68_step), globals: FN_292_GLOBALS, callees: FN_292_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_14::ChunkFns::f_624f4c68ca6c, step: Some(ctb_wasm_sub_85899_99792_14::ChunkFns::f_624f4c68ca6c_step), globals: FN_294_GLOBALS, callees: FN_294_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_14::ChunkFns::f_d92de55d0306, step: None, globals: FN_295_GLOBALS, callees: FN_295_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_14::ChunkFns::f_fd08228614ed, step: None, globals: FN_296_GLOBALS, callees: FN_296_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_15::ChunkFns::f_624f4c68ca6c, step: Some(ctb_wasm_sub_85899_99792_15::ChunkFns::f_624f4c68ca6c_step), globals: FN_294_GLOBALS, callees: FN_294_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_15::ChunkFns::f_d92de55d0306, step: None, globals: FN_295_GLOBALS, callees: FN_295_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_15::ChunkFns::f_fd08228614ed, step: None, globals: FN_296_GLOBALS, callees: FN_296_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85900_45292_1::ChunkFns::f_7bc0cb8e01be, step: Some(ctb_wasm_sub_85900_45292_1::ChunkFns::f_7bc0cb8e01be_step), globals: FN_298_GLOBALS, callees: FN_298_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_14::ChunkFns::f_dc04a807032e, step: None, globals: FN_299_GLOBALS, callees: FN_299_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_15::ChunkFns::f_dc04a807032e, step: None, globals: FN_299_GLOBALS, callees: FN_299_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85900_45292_1::ChunkFns::f_bc99412dec68, step: Some(ctb_wasm_sub_85900_45292_1::ChunkFns::f_bc99412dec68_step), globals: FN_300_GLOBALS, callees: FN_300_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_14::ChunkFns::f_88f44cf4167e, step: None, globals: FN_301_GLOBALS, callees: FN_301_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_15::ChunkFns::f_88f44cf4167e, step: None, globals: FN_301_GLOBALS, callees: FN_301_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85900_45292_1::ChunkFns::f_d9c9f8270b7d, step: None, globals: FN_302_GLOBALS, callees: FN_302_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_14::ChunkFns::f_54ef300c235b, step: None, globals: FN_303_GLOBALS, callees: FN_303_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_14::ChunkFns::f_342697da796f, step: None, globals: FN_304_GLOBALS, callees: FN_304_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_14::ChunkFns::f_95c123c05a4e, step: None, globals: FN_305_GLOBALS, callees: FN_305_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_14::ChunkFns::f_13b7391674cd, step: None, globals: FN_306_GLOBALS, callees: FN_306_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_15::ChunkFns::f_54ef300c235b, step: None, globals: FN_303_GLOBALS, callees: FN_303_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_15::ChunkFns::f_342697da796f, step: None, globals: FN_304_GLOBALS, callees: FN_304_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_15::ChunkFns::f_95c123c05a4e, step: None, globals: FN_305_GLOBALS, callees: FN_305_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_15::ChunkFns::f_13b7391674cd, step: None, globals: FN_306_GLOBALS, callees: FN_306_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85900_45292_1::ChunkFns::f_8fd9aa5e91eb, step: None, globals: FN_308_GLOBALS, callees: FN_308_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85900_45292_1::ChunkFns::f_51b8db2f2f52, step: None, globals: FN_309_GLOBALS, callees: FN_309_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85900_45292_1::ChunkFns::f_3706e44a46e0, step: None, globals: FN_310_GLOBALS, callees: FN_310_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_14::ChunkFns::f_c6d70cbef676, step: None, globals: FN_318_GLOBALS, callees: FN_318_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_14::ChunkFns::f_facaaf664eb7, step: None, globals: FN_337_GLOBALS, callees: FN_337_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_15::ChunkFns::f_c6d70cbef676, step: None, globals: FN_318_GLOBALS, callees: FN_318_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_15::ChunkFns::f_facaaf664eb7, step: None, globals: FN_337_GLOBALS, callees: FN_337_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85900_45292_2::ChunkFns::f_ddf1989c87d3, step: None, globals: FN_339_GLOBALS, callees: FN_339_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85900_45292_2::ChunkFns::f_09ed45fe95a6, step: None, globals: FN_343_GLOBALS, callees: FN_343_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85900_45292_2::ChunkFns::f_b72fac9e6c53, step: None, globals: FN_366_GLOBALS, callees: FN_366_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85900_45292_2::ChunkFns::f_7b7ae0943e02, step: None, globals: FN_367_GLOBALS, callees: FN_367_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85900_45292_2::ChunkFns::f_bf21c54646c8, step: None, globals: FN_370_GLOBALS, callees: FN_370_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85900_45292_2::ChunkFns::f_a0eca323df9a, step: None, globals: FN_371_GLOBALS, callees: FN_371_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_15::ChunkFns::f_6d901e44db7b, step: None, globals: FN_382_GLOBALS, callees: FN_382_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_16::ChunkFns::f_6d901e44db7b, step: None, globals: FN_382_GLOBALS, callees: FN_382_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85900_45292_3::ChunkFns::f_573be3cb8ece, step: None, globals: FN_384_GLOBALS, callees: FN_384_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_15::ChunkFns::f_465786355d6e, step: None, globals: FN_386_GLOBALS, callees: FN_386_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_16::ChunkFns::f_465786355d6e, step: None, globals: FN_386_GLOBALS, callees: FN_386_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85900_45292_3::ChunkFns::f_2ba8964dd740, step: None, globals: FN_388_GLOBALS, callees: FN_388_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_15::ChunkFns::f_a0ec23cdcd85, step: None, globals: FN_395_GLOBALS, callees: FN_395_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_16::ChunkFns::f_a0ec23cdcd85, step: None, globals: FN_395_GLOBALS, callees: FN_395_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85900_45292_3::ChunkFns::f_7adad165e250, step: None, globals: FN_397_GLOBALS, callees: FN_397_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85900_45292_3::ChunkFns::f_13ecf901dd51, step: None, globals: FN_407_GLOBALS, callees: FN_407_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85900_45292_4::ChunkFns::f_e3a9a504bbe9, step: None, globals: FN_408_GLOBALS, callees: FN_408_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_15::ChunkFns::f_c3eda34473ba, step: None, globals: FN_414_GLOBALS, callees: FN_414_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_15::ChunkFns::f_d59eb513b450, step: None, globals: FN_415_GLOBALS, callees: FN_415_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_16::ChunkFns::f_74359a6f2c85, step: None, globals: FN_421_GLOBALS, callees: FN_421_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_16::ChunkFns::f_0655e35bb51a, step: None, globals: FN_438_GLOBALS, callees: FN_438_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_16::ChunkFns::f_c3eda34473ba, step: None, globals: FN_414_GLOBALS, callees: FN_414_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_16::ChunkFns::f_d59eb513b450, step: None, globals: FN_415_GLOBALS, callees: FN_415_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_17::ChunkFns::f_74359a6f2c85, step: None, globals: FN_421_GLOBALS, callees: FN_421_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_17::ChunkFns::f_0655e35bb51a, step: None, globals: FN_438_GLOBALS, callees: FN_438_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85900_13992::ChunkFns::f_b7c7c8f59280, step: Some(ctb_wasm_sub_85900_13992::ChunkFns::f_b7c7c8f59280_step), globals: FN_440_GLOBALS, callees: FN_440_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85900_45292_4::ChunkFns::f_0718394f7069, step: Some(ctb_wasm_sub_85900_45292_4::ChunkFns::f_0718394f7069_step), globals: FN_441_GLOBALS, callees: FN_441_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_83092_3::ChunkFns::f_91934c38f7ce, step: None, globals: &[], callees: &[] },
@@ -4277,13 +4277,13 @@ static BOUND_SIG_P_I32_RET_I32: &[ctb_wasm_substitutes_dispatch::Bound_p_i32_ret
     ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_83092_3::ChunkFns::f_64a8037db1f6, step: None, globals: &[], callees: &[] },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_83092_3::ChunkFns::f_1020820aad8b, step: None, globals: &[], callees: &[] },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_83092_3::ChunkFns::f_94269d7f0576, step: None, globals: &[], callees: &[] },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_1::ChunkFns::f_aabcda189c19, step: None, globals: &[], callees: FN_499_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_2::ChunkFns::f_aabcda189c19, step: None, globals: &[], callees: FN_499_CALLEES },
 ];
 
 static BOUND_SIG_P_I32_RET_I64: &[ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i64] = &[
     ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i64 { func: ctb_wasm_sub_85900_45292::ChunkFns::f_75730cc396b6, step: None, globals: FN_57_GLOBALS, callees: FN_57_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i64 { func: ctb_wasm_sub_85900_45292::ChunkFns::f_ca43eec73f7b, step: None, globals: FN_177_GLOBALS, callees: FN_177_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i64 { func: ctb_wasm_sub_85899_99792_13::ChunkFns::f_2d73c45aa1b0, step: None, globals: FN_217_GLOBALS, callees: FN_217_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i64 { func: ctb_wasm_sub_85899_99792_14::ChunkFns::f_2d73c45aa1b0, step: None, globals: FN_217_GLOBALS, callees: FN_217_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i64 { func: ctb_wasm_sub_85900_45292_1::ChunkFns::f_dada9c9b0c26, step: None, globals: FN_269_GLOBALS, callees: FN_269_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i64 { func: ctb_wasm_sub_85900_45292_1::ChunkFns::f_f610a02547cc, step: None, globals: FN_270_GLOBALS, callees: FN_270_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i64 { func: ctb_wasm_sub_85899_83092_3::ChunkFns::f_679b6253dd4e, step: None, globals: &[], callees: &[] },
@@ -4320,7 +4320,7 @@ static BOUND_SIG_P_I64_RET_I32: &[ctb_wasm_substitutes_dispatch::Bound_p_i64_ret
     ctb_wasm_substitutes_dispatch::Bound_p_i64_ret_i32 { func: ctb_wasm_sub_85900_45292::ChunkFns::f_c9d167a3cc69, step: None, globals: FN_64_GLOBALS, callees: FN_64_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i64_ret_i32 { func: ctb_wasm_sub_85900_45292::ChunkFns::f_d8fbbc8ebc77, step: None, globals: FN_119_GLOBALS, callees: FN_119_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i64_ret_i32 { func: ctb_wasm_sub_85900_45292::ChunkFns::f_beebc4230884, step: Some(ctb_wasm_sub_85900_45292::ChunkFns::f_beebc4230884_step), globals: FN_124_GLOBALS, callees: FN_124_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i64_ret_i32 { func: ctb_wasm_sub_85899_99792_13::ChunkFns::f_c70e885f7826, step: Some(ctb_wasm_sub_85899_99792_13::ChunkFns::f_c70e885f7826_step), globals: FN_188_GLOBALS, callees: FN_188_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i64_ret_i32 { func: ctb_wasm_sub_85899_99792_14::ChunkFns::f_c70e885f7826, step: Some(ctb_wasm_sub_85899_99792_14::ChunkFns::f_c70e885f7826_step), globals: FN_188_GLOBALS, callees: FN_188_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i64_ret_i32 { func: ctb_wasm_sub_85899_83092_3::ChunkFns::f_014fc6c0e474, step: None, globals: &[], callees: FN_442_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i64_ret_i32 { func: ctb_wasm_sub_85899_83092_3::ChunkFns::f_6051a944d6b9, step: None, globals: &[], callees: &[] },
     ctb_wasm_substitutes_dispatch::Bound_p_i64_ret_i32 { func: ctb_wasm_sub_85899_83092_3::ChunkFns::f_80f8f668296d, step: None, globals: &[], callees: &[] },
@@ -4338,12 +4338,12 @@ static BOUND_SIG_P_I64_RET_I64: &[ctb_wasm_substitutes_dispatch::Bound_p_i64_ret
 
 static BOUND_SIG_P_UNIT_RET_I32: &[ctb_wasm_substitutes_dispatch::Bound_p_unit_ret_i32] = &[
     ctb_wasm_substitutes_dispatch::Bound_p_unit_ret_i32 { func: ctb_wasm_sub_85900_45292_1::ChunkFns::f_a706929eb508, step: None, globals: FN_271_GLOBALS, callees: FN_271_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_unit_ret_i32 { func: ctb_wasm_sub_85899_99792_14::ChunkFns::f_53aa0d80ca90, step: None, globals: FN_312_GLOBALS, callees: FN_312_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_unit_ret_i32 { func: ctb_wasm_sub_85899_99792_15::ChunkFns::f_53aa0d80ca90, step: None, globals: FN_312_GLOBALS, callees: FN_312_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_unit_ret_i32 { func: ctb_wasm_sub_85899_83092_3::ChunkFns::f_0a868f6f5adb, step: None, globals: &[], callees: FN_516_CALLEES },
 ];
 
 static BOUND_SIG_P_UNIT_RET_VOID: &[ctb_wasm_substitutes_dispatch::Bound_p_unit_ret_void] = &[
-    ctb_wasm_substitutes_dispatch::Bound_p_unit_ret_void { func: ctb_wasm_sub_85899_99792_13::ChunkFns::f_5c8b97ad7d53, step: None, globals: FN_1_GLOBALS, callees: FN_1_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_unit_ret_void { func: ctb_wasm_sub_85899_99792_14::ChunkFns::f_5c8b97ad7d53, step: None, globals: FN_1_GLOBALS, callees: FN_1_CALLEES },
 ];
 
 static DISPATCH: ctb_wasm_substitutes_dispatch::ModuleDispatch = ctb_wasm_substitutes_dispatch::ModuleDispatch {
@@ -4392,7 +4392,7 @@ struct SubstituteInstance {
 }
 
 const GRAPH_TARGETS: &[(u128, [u8; 32])] = &[
-    (2229906u128, [0xfa, 0x3b, 0xe4, 0xa4, 0x88, 0x15, 0x33, 0x47, 0x81, 0x7d, 0x8f, 0xdf, 0xe2, 0x67, 0xcd, 0x25, 0x86, 0xa4, 0x9c, 0x55, 0x90, 0xad, 0x9b, 0x15, 0x27, 0x39, 0xc4, 0x39, 0xe5, 0x13, 0xc4, 0x15]),
+    (2229906u128, [0x6d, 0xd8, 0xc5, 0x8f, 0xcb, 0x16, 0x8f, 0x6e, 0xbd, 0x61, 0x8e, 0x5f, 0xcd, 0x0a, 0x43, 0xe6, 0x02, 0xa9, 0x27, 0xff, 0x92, 0x6f, 0x56, 0xbb, 0x97, 0x73, 0x55, 0xe9, 0x63, 0x5e, 0xc9, 0x73]),
 ];
 
 const MODULE_META: SubstituteModuleMeta = SubstituteModuleMeta {
@@ -5556,106 +5556,106 @@ const FN_548_CALLEES: &[usize] = &[179usize];
 const FN_550_CALLEES: &[usize] = &[179usize];
 const FN_553_CALLEES: &[usize] = &[0usize, 179usize, 178usize];
 static BOUND_SIG_P_I32_I32_I32_I32_I32_I32_I32_RET_I32: &[ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_i32_i32_i32_i32_ret_i32] = &[
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_i32_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_14::ChunkFns::f_b286afceb10e, step: None, globals: FN_324_GLOBALS, callees: FN_324_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_i32_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_15::ChunkFns::f_b286afceb10e, step: None, globals: FN_324_GLOBALS, callees: FN_324_CALLEES },
 ];
 
 static BOUND_SIG_P_I32_I32_I32_I32_I32_RET_I32: &[ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_i32_i32_ret_i32] = &[
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_14::ChunkFns::f_0cb8b035d4ee, step: None, globals: FN_353_GLOBALS, callees: FN_353_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_14::ChunkFns::f_bc153244ad17, step: Some(ctb_wasm_sub_85899_99792_14::ChunkFns::f_bc153244ad17_step), globals: FN_358_GLOBALS, callees: FN_358_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_14::ChunkFns::f_a543ffb97c6b, step: None, globals: FN_361_GLOBALS, callees: FN_361_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_16::ChunkFns::f_9edb828502bf, step: None, globals: FN_389_GLOBALS, callees: FN_389_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_15::ChunkFns::f_4b66c553bc90, step: None, globals: FN_391_GLOBALS, callees: FN_391_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_17::ChunkFns::f_b9474a5d852f, step: None, globals: FN_444_GLOBALS, callees: FN_444_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_15::ChunkFns::f_0cb8b035d4ee, step: None, globals: FN_353_GLOBALS, callees: FN_353_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_15::ChunkFns::f_bc153244ad17, step: Some(ctb_wasm_sub_85899_99792_15::ChunkFns::f_bc153244ad17_step), globals: FN_358_GLOBALS, callees: FN_358_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_15::ChunkFns::f_a543ffb97c6b, step: None, globals: FN_361_GLOBALS, callees: FN_361_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_17::ChunkFns::f_9edb828502bf, step: None, globals: FN_389_GLOBALS, callees: FN_389_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_16::ChunkFns::f_4b66c553bc90, step: None, globals: FN_391_GLOBALS, callees: FN_391_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_18::ChunkFns::f_b9474a5d852f, step: None, globals: FN_444_GLOBALS, callees: FN_444_CALLEES },
 ];
 
 static BOUND_SIG_P_I32_I32_I32_I32_RET_I32: &[ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_i32_ret_i32] = &[
     ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85900_45292_2::ChunkFns::f_e05a86bbf03f, step: None, globals: FN_326_GLOBALS, callees: FN_326_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_14::ChunkFns::f_a7fa21c6b651, step: Some(ctb_wasm_sub_85899_99792_14::ChunkFns::f_a7fa21c6b651_step), globals: FN_328_GLOBALS, callees: FN_328_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_14::ChunkFns::f_d83017e8c167, step: None, globals: FN_359_GLOBALS, callees: FN_359_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_14::ChunkFns::f_bbbc25bb27ef, step: None, globals: FN_360_GLOBALS, callees: FN_360_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_14::ChunkFns::f_e33758686eb1, step: None, globals: FN_377_GLOBALS, callees: FN_377_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_15::ChunkFns::f_9349aa4c0ed1, step: None, globals: FN_405_GLOBALS, callees: FN_405_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_15::ChunkFns::f_7f2a29a35584, step: None, globals: FN_406_GLOBALS, callees: FN_406_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_15::ChunkFns::f_a7fa21c6b651, step: Some(ctb_wasm_sub_85899_99792_15::ChunkFns::f_a7fa21c6b651_step), globals: FN_328_GLOBALS, callees: FN_328_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_15::ChunkFns::f_d83017e8c167, step: None, globals: FN_359_GLOBALS, callees: FN_359_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_15::ChunkFns::f_bbbc25bb27ef, step: None, globals: FN_360_GLOBALS, callees: FN_360_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_15::ChunkFns::f_e33758686eb1, step: None, globals: FN_377_GLOBALS, callees: FN_377_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_16::ChunkFns::f_9349aa4c0ed1, step: None, globals: FN_405_GLOBALS, callees: FN_405_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_16::ChunkFns::f_7f2a29a35584, step: None, globals: FN_406_GLOBALS, callees: FN_406_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85900_45292_3::ChunkFns::f_39784dba71e5, step: None, globals: FN_408_GLOBALS, callees: FN_408_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85900_45292_4::ChunkFns::f_d5383ce4afb3, step: None, globals: FN_417_GLOBALS, callees: FN_417_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_15::ChunkFns::f_c263bc7ef5af, step: None, globals: FN_441_GLOBALS, callees: FN_441_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_16::ChunkFns::f_f3cf2401be07, step: None, globals: FN_445_GLOBALS, callees: FN_445_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_17::ChunkFns::f_441339273628, step: None, globals: FN_447_GLOBALS, callees: FN_447_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_16::ChunkFns::f_22b7987a710f, step: None, globals: FN_469_GLOBALS, callees: FN_469_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_16::ChunkFns::f_c263bc7ef5af, step: None, globals: FN_441_GLOBALS, callees: FN_441_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_17::ChunkFns::f_f3cf2401be07, step: None, globals: FN_445_GLOBALS, callees: FN_445_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_18::ChunkFns::f_441339273628, step: None, globals: FN_447_GLOBALS, callees: FN_447_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_17::ChunkFns::f_22b7987a710f, step: None, globals: FN_469_GLOBALS, callees: FN_469_CALLEES },
 ];
 
 static BOUND_SIG_P_I32_I32_I32_I64_I32_I32_RET_I32: &[ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_i64_i32_i32_ret_i32] = &[
     ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_i64_i32_i32_ret_i32 { func: ctb_wasm_sub_85900_45292_2::ChunkFns::f_1695cb9053ec, step: None, globals: FN_363_GLOBALS, callees: FN_363_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_i64_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_14::ChunkFns::f_b3cfd8976ec4, step: Some(ctb_wasm_sub_85899_99792_14::ChunkFns::f_b3cfd8976ec4_step), globals: FN_364_GLOBALS, callees: FN_364_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_i64_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_15::ChunkFns::f_b3cfd8976ec4, step: Some(ctb_wasm_sub_85899_99792_15::ChunkFns::f_b3cfd8976ec4_step), globals: FN_364_GLOBALS, callees: FN_364_CALLEES },
 ];
 
 static BOUND_SIG_P_I32_I32_I32_I64_I32_RET_I32: &[ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_i64_i32_ret_i32] = &[
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_i64_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_16::ChunkFns::f_737a7159c669, step: None, globals: FN_463_GLOBALS, callees: FN_463_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_i64_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_17::ChunkFns::f_737a7159c669, step: None, globals: FN_463_GLOBALS, callees: FN_463_CALLEES },
 ];
 
 static BOUND_SIG_P_I32_I32_I32_I64_I64_I32_RET_I32: &[ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_i64_i64_i32_ret_i32] = &[
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_i64_i64_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_16::ChunkFns::f_8790b17cbbe6, step: Some(ctb_wasm_sub_85899_99792_16::ChunkFns::f_8790b17cbbe6_step), globals: FN_466_GLOBALS, callees: FN_466_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_i64_i64_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_17::ChunkFns::f_8790b17cbbe6, step: Some(ctb_wasm_sub_85899_99792_17::ChunkFns::f_8790b17cbbe6_step), globals: FN_466_GLOBALS, callees: FN_466_CALLEES },
 ];
 
 static BOUND_SIG_P_I32_I32_I32_RET_I32: &[ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_ret_i32] = &[
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_13::ChunkFns::f_b819b47200f2, step: None, globals: FN_187_GLOBALS, callees: FN_187_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_14::ChunkFns::f_d57155ace275, step: None, globals: FN_314_GLOBALS, callees: FN_314_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_14::ChunkFns::f_3be9314f5aca, step: None, globals: FN_321_GLOBALS, callees: FN_321_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_14::ChunkFns::f_d89ab09bfa9c, step: None, globals: FN_327_GLOBALS, callees: FN_327_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_14::ChunkFns::f_b819b47200f2, step: None, globals: FN_187_GLOBALS, callees: FN_187_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_15::ChunkFns::f_d57155ace275, step: None, globals: FN_314_GLOBALS, callees: FN_314_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_15::ChunkFns::f_3be9314f5aca, step: None, globals: FN_321_GLOBALS, callees: FN_321_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_15::ChunkFns::f_d89ab09bfa9c, step: None, globals: FN_327_GLOBALS, callees: FN_327_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85900_45292_2::ChunkFns::f_23dc46f4c49c, step: None, globals: FN_329_GLOBALS, callees: FN_329_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_14::ChunkFns::f_38bc26024f7e, step: None, globals: FN_331_GLOBALS, callees: FN_331_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_14::ChunkFns::f_ac8e1eb939c8, step: None, globals: FN_332_GLOBALS, callees: FN_332_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_15::ChunkFns::f_38bc26024f7e, step: None, globals: FN_331_GLOBALS, callees: FN_331_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_15::ChunkFns::f_ac8e1eb939c8, step: None, globals: FN_332_GLOBALS, callees: FN_332_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85900_45292_2::ChunkFns::f_035a7d10b82e, step: Some(ctb_wasm_sub_85900_45292_2::ChunkFns::f_035a7d10b82e_step), globals: FN_337_GLOBALS, callees: FN_337_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85900_45292_2::ChunkFns::f_035a7d10b82e, step: Some(ctb_wasm_sub_85900_45292_2::ChunkFns::f_035a7d10b82e_step), globals: FN_342_GLOBALS, callees: FN_342_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_16::ChunkFns::f_324c4adae8b9, step: Some(ctb_wasm_sub_85899_99792_16::ChunkFns::f_324c4adae8b9_step), globals: FN_345_GLOBALS, callees: FN_345_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_17::ChunkFns::f_324c4adae8b9, step: Some(ctb_wasm_sub_85899_99792_17::ChunkFns::f_324c4adae8b9_step), globals: FN_345_GLOBALS, callees: FN_345_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85900_45292_2::ChunkFns::f_fddc8cf60d63, step: Some(ctb_wasm_sub_85900_45292_2::ChunkFns::f_fddc8cf60d63_step), globals: FN_346_GLOBALS, callees: FN_346_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_14::ChunkFns::f_bc1283976fc1, step: None, globals: FN_349_GLOBALS, callees: FN_349_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_14::ChunkFns::f_0518725c57b2, step: None, globals: FN_350_GLOBALS, callees: FN_350_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_14::ChunkFns::f_1ec92a617f96, step: None, globals: FN_351_GLOBALS, callees: FN_351_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_14::ChunkFns::f_8ed32075c573, step: None, globals: FN_352_GLOBALS, callees: FN_352_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_14::ChunkFns::f_9c00ecef3d58, step: None, globals: FN_362_GLOBALS, callees: FN_362_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_15::ChunkFns::f_8fc481c972a1, step: None, globals: FN_394_GLOBALS, callees: FN_394_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_15::ChunkFns::f_bc1283976fc1, step: None, globals: FN_349_GLOBALS, callees: FN_349_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_15::ChunkFns::f_0518725c57b2, step: None, globals: FN_350_GLOBALS, callees: FN_350_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_15::ChunkFns::f_1ec92a617f96, step: None, globals: FN_351_GLOBALS, callees: FN_351_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_15::ChunkFns::f_8ed32075c573, step: None, globals: FN_352_GLOBALS, callees: FN_352_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_15::ChunkFns::f_9c00ecef3d58, step: None, globals: FN_362_GLOBALS, callees: FN_362_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_16::ChunkFns::f_8fc481c972a1, step: None, globals: FN_394_GLOBALS, callees: FN_394_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85900_45292_3::ChunkFns::f_4930d1b6b671, step: None, globals: FN_397_GLOBALS, callees: FN_397_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85900_45292_3::ChunkFns::f_0e9906df573d, step: None, globals: FN_407_GLOBALS, callees: FN_407_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85900_45292_3::ChunkFns::f_767728a05e18, step: None, globals: FN_410_GLOBALS, callees: FN_410_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_15::ChunkFns::f_90bb2b4df63e, step: None, globals: FN_414_GLOBALS, callees: FN_414_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_17::ChunkFns::f_2b12a4d55e90, step: None, globals: FN_428_GLOBALS, callees: FN_428_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_16::ChunkFns::f_8c29445a9d88, step: None, globals: FN_443_GLOBALS, callees: FN_443_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_17::ChunkFns::f_da239eda6724, step: None, globals: FN_446_GLOBALS, callees: FN_446_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_16::ChunkFns::f_bb76e36939f2, step: None, globals: FN_449_GLOBALS, callees: FN_449_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_16::ChunkFns::f_8368e3db23f0, step: None, globals: FN_450_GLOBALS, callees: FN_450_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_16::ChunkFns::f_8089e4296f27, step: Some(ctb_wasm_sub_85899_99792_16::ChunkFns::f_8089e4296f27_step), globals: FN_452_GLOBALS, callees: FN_452_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_17::ChunkFns::f_07e03cb0215c, step: None, globals: FN_475_GLOBALS, callees: FN_475_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_16::ChunkFns::f_90bb2b4df63e, step: None, globals: FN_414_GLOBALS, callees: FN_414_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_18::ChunkFns::f_2b12a4d55e90, step: None, globals: FN_428_GLOBALS, callees: FN_428_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_17::ChunkFns::f_8c29445a9d88, step: None, globals: FN_443_GLOBALS, callees: FN_443_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_18::ChunkFns::f_da239eda6724, step: None, globals: FN_446_GLOBALS, callees: FN_446_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_17::ChunkFns::f_bb76e36939f2, step: None, globals: FN_449_GLOBALS, callees: FN_449_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_17::ChunkFns::f_8368e3db23f0, step: None, globals: FN_450_GLOBALS, callees: FN_450_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_17::ChunkFns::f_8089e4296f27, step: Some(ctb_wasm_sub_85899_99792_17::ChunkFns::f_8089e4296f27_step), globals: FN_452_GLOBALS, callees: FN_452_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_18::ChunkFns::f_07e03cb0215c, step: None, globals: FN_475_GLOBALS, callees: FN_475_CALLEES },
 ];
 
 static BOUND_SIG_P_I32_I32_I64_I32_I32_I64_I32_RET_I32: &[ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i64_i32_i32_i64_i32_ret_i32] = &[
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i64_i32_i32_i64_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_16::ChunkFns::f_ec47cee85095, step: Some(ctb_wasm_sub_85899_99792_16::ChunkFns::f_ec47cee85095_step), globals: FN_458_GLOBALS, callees: FN_458_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i64_i32_i32_i64_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_17::ChunkFns::f_ec47cee85095, step: Some(ctb_wasm_sub_85899_99792_17::ChunkFns::f_ec47cee85095_step), globals: FN_458_GLOBALS, callees: FN_458_CALLEES },
 ];
 
 static BOUND_SIG_P_I32_I32_I64_I32_I32_RET_I32: &[ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i64_i32_i32_ret_i32] = &[
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i64_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_14::ChunkFns::f_9222c59c9d86, step: None, globals: FN_335_GLOBALS, callees: FN_335_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i64_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_17::ChunkFns::f_3d61c6619e82, step: Some(ctb_wasm_sub_85899_99792_17::ChunkFns::f_3d61c6619e82_step), globals: FN_457_GLOBALS, callees: FN_457_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i64_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_15::ChunkFns::f_9222c59c9d86, step: None, globals: FN_335_GLOBALS, callees: FN_335_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i64_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_18::ChunkFns::f_3d61c6619e82, step: Some(ctb_wasm_sub_85899_99792_18::ChunkFns::f_3d61c6619e82_step), globals: FN_457_GLOBALS, callees: FN_457_CALLEES },
 ];
 
 static BOUND_SIG_P_I32_I32_I64_I32_RET_I32: &[ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i64_i32_ret_i32] = &[
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i64_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_16::ChunkFns::f_58b55a9eca4a, step: None, globals: FN_456_GLOBALS, callees: FN_456_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i64_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_16::ChunkFns::f_5f823776b2e8, step: None, globals: FN_465_GLOBALS, callees: FN_465_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i64_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_17::ChunkFns::f_d26a3a6d58d6, step: None, globals: FN_470_GLOBALS, callees: FN_470_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i64_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_17::ChunkFns::f_58b55a9eca4a, step: None, globals: FN_456_GLOBALS, callees: FN_456_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i64_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_17::ChunkFns::f_5f823776b2e8, step: None, globals: FN_465_GLOBALS, callees: FN_465_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i64_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_18::ChunkFns::f_d26a3a6d58d6, step: None, globals: FN_470_GLOBALS, callees: FN_470_CALLEES },
 ];
 
 static BOUND_SIG_P_I32_I32_I64_I64_I32_I32_RET_I32: &[ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i64_i64_i32_i32_ret_i32] = &[
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i64_i64_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_16::ChunkFns::f_e99717972070, step: None, globals: FN_459_GLOBALS, callees: FN_459_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i64_i64_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_16::ChunkFns::f_6f4f29c38326, step: None, globals: FN_460_GLOBALS, callees: FN_460_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i64_i64_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_17::ChunkFns::f_d32d77aaaf2d, step: None, globals: FN_472_GLOBALS, callees: FN_472_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i64_i64_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_17::ChunkFns::f_e99717972070, step: None, globals: FN_459_GLOBALS, callees: FN_459_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i64_i64_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_17::ChunkFns::f_6f4f29c38326, step: None, globals: FN_460_GLOBALS, callees: FN_460_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i64_i64_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_18::ChunkFns::f_d32d77aaaf2d, step: None, globals: FN_472_GLOBALS, callees: FN_472_CALLEES },
 ];
 
 static BOUND_SIG_P_I32_I32_I64_I64_I32_RET_I32: &[ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i64_i64_i32_ret_i32] = &[
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i64_i64_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_17::ChunkFns::f_c1c774485eff, step: None, globals: FN_471_GLOBALS, callees: FN_471_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i64_i64_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_18::ChunkFns::f_c1c774485eff, step: None, globals: FN_471_GLOBALS, callees: FN_471_CALLEES },
 ];
 
 static BOUND_SIG_P_I32_I32_I64_I64_I64_I32_RET_I32: &[ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i64_i64_i64_i32_ret_i32] = &[
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i64_i64_i64_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_16::ChunkFns::f_8822639a86d5, step: None, globals: FN_461_GLOBALS, callees: FN_461_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i64_i64_i64_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_16::ChunkFns::f_294f42e6d1f6, step: None, globals: FN_462_GLOBALS, callees: FN_462_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i64_i64_i64_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_17::ChunkFns::f_8822639a86d5, step: None, globals: FN_461_GLOBALS, callees: FN_461_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_i64_i64_i64_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_17::ChunkFns::f_294f42e6d1f6, step: None, globals: FN_462_GLOBALS, callees: FN_462_CALLEES },
 ];
 
 static BOUND_SIG_P_I32_I32_RET_I32: &[ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32] = &[
@@ -5760,13 +5760,13 @@ static BOUND_SIG_P_I32_I32_RET_I32: &[ctb_wasm_substitutes_dispatch::Bound_p_i32
     ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85900_45292::ChunkFns::f_ce98f037f97a, step: None, globals: FN_163_GLOBALS, callees: FN_163_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85900_45292::ChunkFns::f_ce98f037f97a, step: None, globals: FN_164_GLOBALS, callees: FN_164_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85900_45292::ChunkFns::f_ce98f037f97a, step: None, globals: FN_165_GLOBALS, callees: FN_165_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_13::ChunkFns::f_afc5de0ae2c0, step: Some(ctb_wasm_sub_85899_99792_13::ChunkFns::f_afc5de0ae2c0_step), globals: FN_184_GLOBALS, callees: FN_184_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_13::ChunkFns::f_96919e74217b, step: None, globals: FN_186_GLOBALS, callees: FN_186_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_14::ChunkFns::f_afc5de0ae2c0, step: Some(ctb_wasm_sub_85899_99792_14::ChunkFns::f_afc5de0ae2c0_step), globals: FN_184_GLOBALS, callees: FN_184_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_14::ChunkFns::f_96919e74217b, step: None, globals: FN_186_GLOBALS, callees: FN_186_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85900_45292_1::ChunkFns::f_f93825ff42f2, step: None, globals: FN_205_GLOBALS, callees: FN_205_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85900_45292_1::ChunkFns::f_ae768b44b40e, step: None, globals: FN_206_GLOBALS, callees: FN_206_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85900_45292_1::ChunkFns::f_c8e4616dfc06, step: None, globals: FN_208_GLOBALS, callees: FN_208_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_16::ChunkFns::f_adc79bf689eb, step: None, globals: FN_213_GLOBALS, callees: FN_213_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_13::ChunkFns::f_ea4409626d6a, step: None, globals: FN_214_GLOBALS, callees: FN_214_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_17::ChunkFns::f_adc79bf689eb, step: None, globals: FN_213_GLOBALS, callees: FN_213_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_14::ChunkFns::f_ea4409626d6a, step: None, globals: FN_214_GLOBALS, callees: FN_214_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85900_45292_1::ChunkFns::f_789a9f36787d, step: None, globals: FN_222_GLOBALS, callees: FN_222_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85900_45292::ChunkFns::f_0840d20ef214, step: Some(ctb_wasm_sub_85900_45292::ChunkFns::f_0840d20ef214_step), globals: FN_223_GLOBALS, callees: FN_223_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85900_45292_1::ChunkFns::f_eed5d39f6ecb, step: None, globals: FN_260_GLOBALS, callees: FN_260_CALLEES },
@@ -5780,48 +5780,48 @@ static BOUND_SIG_P_I32_I32_RET_I32: &[ctb_wasm_substitutes_dispatch::Bound_p_i32
     ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85900_45292_1::ChunkFns::f_cd04fd23b282, step: None, globals: FN_274_GLOBALS, callees: FN_274_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85900_45292_2::ChunkFns::f_723e0b27f8f5, step: None, globals: FN_312_GLOBALS, callees: FN_312_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85900_45292_2::ChunkFns::f_e8d055c0121e, step: None, globals: FN_318_GLOBALS, callees: FN_318_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_14::ChunkFns::f_8a93818b885e, step: None, globals: FN_320_GLOBALS, callees: FN_320_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_15::ChunkFns::f_8a93818b885e, step: None, globals: FN_320_GLOBALS, callees: FN_320_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85900_45292_2::ChunkFns::f_ccb275b3bb84, step: Some(ctb_wasm_sub_85900_45292_2::ChunkFns::f_ccb275b3bb84_step), globals: FN_322_GLOBALS, callees: FN_322_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_14::ChunkFns::f_6afc78f65731, step: None, globals: FN_323_GLOBALS, callees: FN_323_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_14::ChunkFns::f_42a0c42a576c, step: None, globals: FN_325_GLOBALS, callees: FN_325_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_15::ChunkFns::f_6afc78f65731, step: None, globals: FN_323_GLOBALS, callees: FN_323_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_15::ChunkFns::f_42a0c42a576c, step: None, globals: FN_325_GLOBALS, callees: FN_325_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85900_45292_2::ChunkFns::f_80c729177f83, step: None, globals: FN_330_GLOBALS, callees: FN_330_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85900_45292_2::ChunkFns::f_20b4cdc19f6f, step: Some(ctb_wasm_sub_85900_45292_2::ChunkFns::f_20b4cdc19f6f_step), globals: FN_333_GLOBALS, callees: FN_333_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85900_45292_2::ChunkFns::f_c83ded29681a, step: Some(ctb_wasm_sub_85900_45292_2::ChunkFns::f_c83ded29681a_step), globals: FN_336_GLOBALS, callees: FN_336_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_16::ChunkFns::f_8a9a7c3c9c87, step: None, globals: FN_339_GLOBALS, callees: FN_339_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_17::ChunkFns::f_8a9a7c3c9c87, step: None, globals: FN_339_GLOBALS, callees: FN_339_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85900_45292_2::ChunkFns::f_20f3c4af4e31, step: Some(ctb_wasm_sub_85900_45292_2::ChunkFns::f_20f3c4af4e31_step), globals: FN_341_GLOBALS, callees: FN_341_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85900_45292_2::ChunkFns::f_3895981f60b1, step: None, globals: FN_343_GLOBALS, callees: FN_343_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_14::ChunkFns::f_2cb90100e717, step: None, globals: FN_347_GLOBALS, callees: FN_347_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_14::ChunkFns::f_81dfa39734f2, step: None, globals: FN_348_GLOBALS, callees: FN_348_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_14::ChunkFns::f_0e242a0a6101, step: None, globals: FN_365_GLOBALS, callees: FN_365_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_16::ChunkFns::f_c69b0f21e104, step: None, globals: FN_366_GLOBALS, callees: FN_366_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_14::ChunkFns::f_4c06250276f4, step: None, globals: FN_369_GLOBALS, callees: FN_369_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_14::ChunkFns::f_a378c055f012, step: None, globals: FN_370_GLOBALS, callees: FN_370_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_16::ChunkFns::f_05e18cf757cb, step: None, globals: FN_371_GLOBALS, callees: FN_371_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_15::ChunkFns::f_2cb90100e717, step: None, globals: FN_347_GLOBALS, callees: FN_347_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_15::ChunkFns::f_81dfa39734f2, step: None, globals: FN_348_GLOBALS, callees: FN_348_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_15::ChunkFns::f_0e242a0a6101, step: None, globals: FN_365_GLOBALS, callees: FN_365_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_17::ChunkFns::f_c69b0f21e104, step: None, globals: FN_366_GLOBALS, callees: FN_366_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_15::ChunkFns::f_4c06250276f4, step: None, globals: FN_369_GLOBALS, callees: FN_369_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_15::ChunkFns::f_a378c055f012, step: None, globals: FN_370_GLOBALS, callees: FN_370_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_17::ChunkFns::f_05e18cf757cb, step: None, globals: FN_371_GLOBALS, callees: FN_371_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85900_45292_2::ChunkFns::f_43b52f547b0a, step: None, globals: FN_372_GLOBALS, callees: FN_372_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85900_45292_2::ChunkFns::f_c7ce7478b0d6, step: None, globals: FN_373_GLOBALS, callees: FN_373_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_14::ChunkFns::f_91c64be17182, step: None, globals: FN_378_GLOBALS, callees: FN_378_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_15::ChunkFns::f_1227703a1efd, step: None, globals: FN_393_GLOBALS, callees: FN_393_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_15::ChunkFns::f_9221547ff8c1, step: None, globals: FN_395_GLOBALS, callees: FN_395_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_15::ChunkFns::f_91c64be17182, step: None, globals: FN_378_GLOBALS, callees: FN_378_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_16::ChunkFns::f_1227703a1efd, step: None, globals: FN_393_GLOBALS, callees: FN_393_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_16::ChunkFns::f_9221547ff8c1, step: None, globals: FN_395_GLOBALS, callees: FN_395_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85900_45292_3::ChunkFns::f_ab460377807f, step: Some(ctb_wasm_sub_85900_45292_3::ChunkFns::f_ab460377807f_step), globals: FN_396_GLOBALS, callees: FN_396_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_15::ChunkFns::f_a5e111494bf6, step: None, globals: FN_398_GLOBALS, callees: FN_398_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_16::ChunkFns::f_a5e111494bf6, step: None, globals: FN_398_GLOBALS, callees: FN_398_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85900_45292_3::ChunkFns::f_94ff7ac27c08, step: None, globals: FN_400_GLOBALS, callees: FN_400_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85900_45292_3::ChunkFns::f_0dbfad11de06, step: None, globals: FN_402_GLOBALS, callees: FN_402_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85900_45292_3::ChunkFns::f_aeba3fd55110, step: None, globals: FN_403_GLOBALS, callees: FN_403_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85900_45292_4::ChunkFns::f_33b16f4c237f, step: None, globals: FN_413_GLOBALS, callees: FN_413_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_17::ChunkFns::f_7a87af57aff2, step: None, globals: FN_425_GLOBALS, callees: FN_425_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_17::ChunkFns::f_320de2048b75, step: None, globals: FN_426_GLOBALS, callees: FN_426_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_17::ChunkFns::f_2e1bc0ea2fa2, step: Some(ctb_wasm_sub_85899_99792_17::ChunkFns::f_2e1bc0ea2fa2_step), globals: FN_429_GLOBALS, callees: FN_429_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_18::ChunkFns::f_7a87af57aff2, step: None, globals: FN_425_GLOBALS, callees: FN_425_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_18::ChunkFns::f_320de2048b75, step: None, globals: FN_426_GLOBALS, callees: FN_426_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_18::ChunkFns::f_2e1bc0ea2fa2, step: Some(ctb_wasm_sub_85899_99792_18::ChunkFns::f_2e1bc0ea2fa2_step), globals: FN_429_GLOBALS, callees: FN_429_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85900_45292_4::ChunkFns::f_42d02082c55d, step: None, globals: FN_431_GLOBALS, callees: FN_431_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85900_45292_4::ChunkFns::f_1dfd2d447d8d, step: None, globals: FN_435_GLOBALS, callees: FN_435_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_15::ChunkFns::f_d018894c76ea, step: None, globals: FN_436_GLOBALS, callees: FN_436_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_15::ChunkFns::f_a8b7481f3a02, step: None, globals: FN_437_GLOBALS, callees: FN_437_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_15::ChunkFns::f_b582a55a6775, step: Some(ctb_wasm_sub_85899_99792_15::ChunkFns::f_b582a55a6775_step), globals: FN_438_GLOBALS, callees: FN_438_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_15::ChunkFns::f_c27891288671, step: None, globals: FN_442_GLOBALS, callees: FN_442_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_16::ChunkFns::f_f1839448b75b, step: None, globals: FN_453_GLOBALS, callees: FN_453_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_17::ChunkFns::f_e677dd599593, step: None, globals: FN_464_GLOBALS, callees: FN_464_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_16::ChunkFns::f_ea8e9527d6f7, step: None, globals: FN_467_GLOBALS, callees: FN_467_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_17::ChunkFns::f_7eacdc5611e5, step: Some(ctb_wasm_sub_85899_99792_17::ChunkFns::f_7eacdc5611e5_step), globals: FN_473_GLOBALS, callees: FN_473_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_17::ChunkFns::f_1cbc5dda1f23, step: Some(ctb_wasm_sub_85899_99792_17::ChunkFns::f_1cbc5dda1f23_step), globals: FN_476_GLOBALS, callees: FN_476_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_16::ChunkFns::f_d018894c76ea, step: None, globals: FN_436_GLOBALS, callees: FN_436_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_16::ChunkFns::f_a8b7481f3a02, step: None, globals: FN_437_GLOBALS, callees: FN_437_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_16::ChunkFns::f_b582a55a6775, step: Some(ctb_wasm_sub_85899_99792_16::ChunkFns::f_b582a55a6775_step), globals: FN_438_GLOBALS, callees: FN_438_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_16::ChunkFns::f_c27891288671, step: None, globals: FN_442_GLOBALS, callees: FN_442_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_17::ChunkFns::f_f1839448b75b, step: None, globals: FN_453_GLOBALS, callees: FN_453_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_18::ChunkFns::f_e677dd599593, step: None, globals: FN_464_GLOBALS, callees: FN_464_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_17::ChunkFns::f_ea8e9527d6f7, step: None, globals: FN_467_GLOBALS, callees: FN_467_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_18::ChunkFns::f_7eacdc5611e5, step: Some(ctb_wasm_sub_85899_99792_18::ChunkFns::f_7eacdc5611e5_step), globals: FN_473_GLOBALS, callees: FN_473_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_18::ChunkFns::f_1cbc5dda1f23, step: Some(ctb_wasm_sub_85899_99792_18::ChunkFns::f_1cbc5dda1f23_step), globals: FN_476_GLOBALS, callees: FN_476_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_88792_3::ChunkFns::f_773aee108fae, step: None, globals: &[], callees: &[] },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_83092_3::ChunkFns::f_6d5e21194bab, step: None, globals: &[], callees: &[] },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_83092_3::ChunkFns::f_12089178c6f4, step: None, globals: &[], callees: &[] },
@@ -5864,11 +5864,11 @@ static BOUND_SIG_P_I32_I32_RET_VOID: &[ctb_wasm_substitutes_dispatch::Bound_p_i3
 
 static BOUND_SIG_P_I32_I64_I32_I32_RET_I32: &[ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_i32_i32_ret_i32] = &[
     ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_i32_i32_ret_i32 { func: ctb_wasm_sub_85900_45292_2::ChunkFns::f_3016506ff29e, step: None, globals: FN_317_GLOBALS, callees: FN_317_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_15::ChunkFns::f_04d06a20fb22, step: None, globals: FN_387_GLOBALS, callees: FN_387_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_i32_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_16::ChunkFns::f_04d06a20fb22, step: None, globals: FN_387_GLOBALS, callees: FN_387_CALLEES },
 ];
 
 static BOUND_SIG_P_I32_I64_I32_I32_RET_I64: &[ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_i32_i32_ret_i64] = &[
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_i32_i32_ret_i64 { func: ctb_wasm_sub_85899_99792_16::ChunkFns::f_36ec8dca3a2e, step: Some(ctb_wasm_sub_85899_99792_16::ChunkFns::f_36ec8dca3a2e_step), globals: FN_297_GLOBALS, callees: FN_297_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_i32_i32_ret_i64 { func: ctb_wasm_sub_85899_99792_17::ChunkFns::f_36ec8dca3a2e, step: Some(ctb_wasm_sub_85899_99792_17::ChunkFns::f_36ec8dca3a2e_step), globals: FN_297_GLOBALS, callees: FN_297_CALLEES },
 ];
 
 static BOUND_SIG_P_I32_I64_I32_RET_I32: &[ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_i32_ret_i32] = &[
@@ -5878,7 +5878,7 @@ static BOUND_SIG_P_I32_I64_I32_RET_I32: &[ctb_wasm_substitutes_dispatch::Bound_p
 ];
 
 static BOUND_SIG_P_I32_I64_I32_RET_I64: &[ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_i32_ret_i64] = &[
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_i32_ret_i64 { func: ctb_wasm_sub_85899_99792_16::ChunkFns::f_f56bbc17df1f, step: None, globals: FN_308_GLOBALS, callees: FN_308_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_i32_ret_i64 { func: ctb_wasm_sub_85899_99792_17::ChunkFns::f_f56bbc17df1f, step: None, globals: FN_308_GLOBALS, callees: FN_308_CALLEES },
 ];
 
 static BOUND_SIG_P_I32_I64_I32_RET_VOID: &[ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_i32_ret_void] = &[
@@ -5888,7 +5888,7 @@ static BOUND_SIG_P_I32_I64_I32_RET_VOID: &[ctb_wasm_substitutes_dispatch::Bound_
 ];
 
 static BOUND_SIG_P_I32_I64_I64_I32_RET_I64: &[ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_i64_i32_ret_i64] = &[
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_i64_i32_ret_i64 { func: ctb_wasm_sub_85899_99792_14::ChunkFns::f_f12144a4acdb, step: None, globals: FN_354_GLOBALS, callees: FN_354_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_i64_i32_ret_i64 { func: ctb_wasm_sub_85899_99792_15::ChunkFns::f_f12144a4acdb, step: None, globals: FN_354_GLOBALS, callees: FN_354_CALLEES },
 ];
 
 static BOUND_SIG_P_I32_I64_I64_I64_I64_I32_RET_I32: &[ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_i64_i64_i64_i32_ret_i32] = &[
@@ -5896,21 +5896,21 @@ static BOUND_SIG_P_I32_I64_I64_I64_I64_I32_RET_I32: &[ctb_wasm_substitutes_dispa
 ];
 
 static BOUND_SIG_P_I32_I64_I64_I64_RET_I64: &[ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_i64_i64_ret_i64] = &[
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_i64_i64_ret_i64 { func: ctb_wasm_sub_85899_99792_14::ChunkFns::f_88f7c6a45398, step: None, globals: FN_355_GLOBALS, callees: FN_355_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_i64_i64_ret_i64 { func: ctb_wasm_sub_85899_99792_15::ChunkFns::f_88f7c6a45398, step: None, globals: FN_355_GLOBALS, callees: FN_355_CALLEES },
 ];
 
 static BOUND_SIG_P_I32_I64_I64_RET_I32: &[ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_i64_ret_i32] = &[
     ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_i64_ret_i32 { func: ctb_wasm_sub_85900_45292_1::ChunkFns::f_531cb428cdfd, step: None, globals: FN_204_GLOBALS, callees: FN_204_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_i64_ret_i32 { func: ctb_wasm_sub_85900_45292_1::ChunkFns::f_9b294a19f372, step: None, globals: FN_221_GLOBALS, callees: FN_221_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_i64_ret_i32 { func: ctb_wasm_sub_85899_99792_13::ChunkFns::f_5ea1e25cd530, step: None, globals: FN_227_GLOBALS, callees: FN_227_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_i64_ret_i32 { func: ctb_wasm_sub_85899_99792_14::ChunkFns::f_deb32ee3b05d, step: None, globals: FN_356_GLOBALS, callees: FN_356_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_i64_ret_i32 { func: ctb_wasm_sub_85899_99792_14::ChunkFns::f_a61d2127205a, step: None, globals: FN_357_GLOBALS, callees: FN_357_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_i64_ret_i32 { func: ctb_wasm_sub_85899_99792_16::ChunkFns::f_d0c080b7bdb2, step: None, globals: FN_382_GLOBALS, callees: FN_382_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_i64_ret_i32 { func: ctb_wasm_sub_85899_99792_16::ChunkFns::f_72016b625000, step: None, globals: FN_384_GLOBALS, callees: FN_384_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_i64_ret_i32 { func: ctb_wasm_sub_85899_99792_16::ChunkFns::f_5d042f3955db, step: None, globals: FN_385_GLOBALS, callees: FN_385_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_i64_ret_i32 { func: ctb_wasm_sub_85899_99792_16::ChunkFns::f_dd326bd32986, step: None, globals: FN_404_GLOBALS, callees: FN_404_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_i64_ret_i32 { func: ctb_wasm_sub_85899_99792_17::ChunkFns::f_1b5a4b3ee4dd, step: None, globals: FN_423_GLOBALS, callees: FN_423_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_i64_ret_i32 { func: ctb_wasm_sub_85899_99792_17::ChunkFns::f_302a560dd24e, step: None, globals: FN_424_GLOBALS, callees: FN_424_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_i64_ret_i32 { func: ctb_wasm_sub_85899_99792_14::ChunkFns::f_5ea1e25cd530, step: None, globals: FN_227_GLOBALS, callees: FN_227_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_i64_ret_i32 { func: ctb_wasm_sub_85899_99792_15::ChunkFns::f_deb32ee3b05d, step: None, globals: FN_356_GLOBALS, callees: FN_356_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_i64_ret_i32 { func: ctb_wasm_sub_85899_99792_15::ChunkFns::f_a61d2127205a, step: None, globals: FN_357_GLOBALS, callees: FN_357_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_i64_ret_i32 { func: ctb_wasm_sub_85899_99792_17::ChunkFns::f_d0c080b7bdb2, step: None, globals: FN_382_GLOBALS, callees: FN_382_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_i64_ret_i32 { func: ctb_wasm_sub_85899_99792_17::ChunkFns::f_72016b625000, step: None, globals: FN_384_GLOBALS, callees: FN_384_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_i64_ret_i32 { func: ctb_wasm_sub_85899_99792_17::ChunkFns::f_5d042f3955db, step: None, globals: FN_385_GLOBALS, callees: FN_385_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_i64_ret_i32 { func: ctb_wasm_sub_85899_99792_17::ChunkFns::f_dd326bd32986, step: None, globals: FN_404_GLOBALS, callees: FN_404_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_i64_ret_i32 { func: ctb_wasm_sub_85899_99792_18::ChunkFns::f_1b5a4b3ee4dd, step: None, globals: FN_423_GLOBALS, callees: FN_423_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_i64_ret_i32 { func: ctb_wasm_sub_85899_99792_18::ChunkFns::f_302a560dd24e, step: None, globals: FN_424_GLOBALS, callees: FN_424_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_i64_ret_i32 { func: ctb_wasm_sub_85899_83092_3::ChunkFns::f_6714069c5ab0, step: None, globals: &[], callees: FN_501_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_i64_ret_i32 { func: ctb_wasm_sub_85899_88792::ChunkFns::f_833791b44da0, step: None, globals: &[], callees: FN_528_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_i64_ret_i32 { func: ctb_wasm_sub_85899_83092_3::ChunkFns::f_6714069c5ab0, step: None, globals: &[], callees: FN_532_CALLEES },
@@ -5918,7 +5918,7 @@ static BOUND_SIG_P_I32_I64_I64_RET_I32: &[ctb_wasm_substitutes_dispatch::Bound_p
 
 static BOUND_SIG_P_I32_I64_I64_RET_I64: &[ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_i64_ret_i64] = &[
     ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_i64_ret_i64 { func: ctb_wasm_sub_85900_45292_1::ChunkFns::f_8339532bc289, step: None, globals: FN_200_GLOBALS, callees: FN_200_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_i64_ret_i64 { func: ctb_wasm_sub_85899_99792_16::ChunkFns::f_79710f45bed5, step: None, globals: FN_415_GLOBALS, callees: FN_415_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_i64_ret_i64 { func: ctb_wasm_sub_85899_99792_17::ChunkFns::f_79710f45bed5, step: None, globals: FN_415_GLOBALS, callees: FN_415_CALLEES },
 ];
 
 static BOUND_SIG_P_I32_I64_I64_RET_VOID: &[ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_i64_ret_void] = &[
@@ -5928,27 +5928,27 @@ static BOUND_SIG_P_I32_I64_I64_RET_VOID: &[ctb_wasm_substitutes_dispatch::Bound_
 static BOUND_SIG_P_I32_I64_RET_I32: &[ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_ret_i32] = &[
     ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_ret_i32 { func: ctb_wasm_sub_85900_45292_1::ChunkFns::f_7670c2866977, step: None, globals: FN_181_GLOBALS, callees: FN_181_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_ret_i32 { func: ctb_wasm_sub_85900_45292_1::ChunkFns::f_102946209b82, step: Some(ctb_wasm_sub_85900_45292_1::ChunkFns::f_102946209b82_step), globals: FN_189_GLOBALS, callees: FN_189_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_ret_i32 { func: ctb_wasm_sub_85899_99792_13::ChunkFns::f_c8b50638867e, step: None, globals: FN_194_GLOBALS, callees: FN_194_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_ret_i32 { func: ctb_wasm_sub_85899_99792_13::ChunkFns::f_0a19fc28bed2, step: None, globals: FN_195_GLOBALS, callees: FN_195_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_ret_i32 { func: ctb_wasm_sub_85899_99792_13::ChunkFns::f_ecc15cf6dafc, step: None, globals: FN_196_GLOBALS, callees: FN_196_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_ret_i32 { func: ctb_wasm_sub_85899_99792_13::ChunkFns::f_07dac6429a40, step: None, globals: FN_197_GLOBALS, callees: FN_197_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_ret_i32 { func: ctb_wasm_sub_85899_99792_13::ChunkFns::f_4681c8b92e26, step: None, globals: FN_199_GLOBALS, callees: FN_199_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_ret_i32 { func: ctb_wasm_sub_85899_99792_14::ChunkFns::f_c8b50638867e, step: None, globals: FN_194_GLOBALS, callees: FN_194_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_ret_i32 { func: ctb_wasm_sub_85899_99792_14::ChunkFns::f_0a19fc28bed2, step: None, globals: FN_195_GLOBALS, callees: FN_195_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_ret_i32 { func: ctb_wasm_sub_85899_99792_14::ChunkFns::f_ecc15cf6dafc, step: None, globals: FN_196_GLOBALS, callees: FN_196_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_ret_i32 { func: ctb_wasm_sub_85899_99792_14::ChunkFns::f_07dac6429a40, step: None, globals: FN_197_GLOBALS, callees: FN_197_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_ret_i32 { func: ctb_wasm_sub_85899_99792_14::ChunkFns::f_4681c8b92e26, step: None, globals: FN_199_GLOBALS, callees: FN_199_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_ret_i32 { func: ctb_wasm_sub_85900_45292_1::ChunkFns::f_0c8f0acb46f8, step: None, globals: FN_203_GLOBALS, callees: FN_203_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_ret_i32 { func: ctb_wasm_sub_85899_99792_13::ChunkFns::f_bd17cf8c1d6d, step: None, globals: FN_216_GLOBALS, callees: FN_216_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_ret_i32 { func: ctb_wasm_sub_85899_99792_14::ChunkFns::f_bd17cf8c1d6d, step: None, globals: FN_216_GLOBALS, callees: FN_216_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_ret_i32 { func: ctb_wasm_sub_85900_45292_1::ChunkFns::f_619aebf7594c, step: None, globals: FN_238_GLOBALS, callees: FN_238_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_ret_i32 { func: ctb_wasm_sub_85900_45292_1::ChunkFns::f_06e18e3ee2ac, step: None, globals: FN_239_GLOBALS, callees: FN_239_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_ret_i32 { func: ctb_wasm_sub_85899_99792_14::ChunkFns::f_6cd958f5a37a, step: None, globals: FN_287_GLOBALS, callees: FN_287_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_ret_i32 { func: ctb_wasm_sub_85899_99792_14::ChunkFns::f_9f9d3cf839e3, step: None, globals: FN_293_GLOBALS, callees: FN_293_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_ret_i32 { func: ctb_wasm_sub_85899_99792_14::ChunkFns::f_3518150c1b9e, step: None, globals: FN_307_GLOBALS, callees: FN_307_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_ret_i32 { func: ctb_wasm_sub_85899_99792_14::ChunkFns::f_536d38c99ef0, step: None, globals: FN_315_GLOBALS, callees: FN_315_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_ret_i32 { func: ctb_wasm_sub_85899_99792_14::ChunkFns::f_020eb786c566, step: None, globals: FN_334_GLOBALS, callees: FN_334_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_ret_i32 { func: ctb_wasm_sub_85899_99792_14::ChunkFns::f_3674b1816d48, step: None, globals: FN_376_GLOBALS, callees: FN_376_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_ret_i32 { func: ctb_wasm_sub_85899_99792_16::ChunkFns::f_700cc0ff6f1d, step: None, globals: FN_379_GLOBALS, callees: FN_379_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_ret_i32 { func: ctb_wasm_sub_85899_99792_15::ChunkFns::f_367c27ea6383, step: Some(ctb_wasm_sub_85899_99792_15::ChunkFns::f_367c27ea6383_step), globals: FN_380_GLOBALS, callees: FN_380_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_ret_i32 { func: ctb_wasm_sub_85899_99792_15::ChunkFns::f_ff22f5c8fd4d, step: None, globals: FN_383_GLOBALS, callees: FN_383_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_ret_i32 { func: ctb_wasm_sub_85899_99792_17::ChunkFns::f_be40be40de36, step: None, globals: FN_422_GLOBALS, callees: FN_422_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_ret_i32 { func: ctb_wasm_sub_85899_99792_16::ChunkFns::f_110cd55eaa7a, step: None, globals: FN_454_GLOBALS, callees: FN_454_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_ret_i32 { func: ctb_wasm_sub_85899_99792_16::ChunkFns::f_ce2b16679f95, step: None, globals: FN_455_GLOBALS, callees: FN_455_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_ret_i32 { func: ctb_wasm_sub_85899_99792_15::ChunkFns::f_6cd958f5a37a, step: None, globals: FN_287_GLOBALS, callees: FN_287_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_ret_i32 { func: ctb_wasm_sub_85899_99792_15::ChunkFns::f_9f9d3cf839e3, step: None, globals: FN_293_GLOBALS, callees: FN_293_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_ret_i32 { func: ctb_wasm_sub_85899_99792_15::ChunkFns::f_3518150c1b9e, step: None, globals: FN_307_GLOBALS, callees: FN_307_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_ret_i32 { func: ctb_wasm_sub_85899_99792_15::ChunkFns::f_536d38c99ef0, step: None, globals: FN_315_GLOBALS, callees: FN_315_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_ret_i32 { func: ctb_wasm_sub_85899_99792_15::ChunkFns::f_020eb786c566, step: None, globals: FN_334_GLOBALS, callees: FN_334_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_ret_i32 { func: ctb_wasm_sub_85899_99792_15::ChunkFns::f_3674b1816d48, step: None, globals: FN_376_GLOBALS, callees: FN_376_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_ret_i32 { func: ctb_wasm_sub_85899_99792_17::ChunkFns::f_700cc0ff6f1d, step: None, globals: FN_379_GLOBALS, callees: FN_379_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_ret_i32 { func: ctb_wasm_sub_85899_99792_16::ChunkFns::f_367c27ea6383, step: Some(ctb_wasm_sub_85899_99792_16::ChunkFns::f_367c27ea6383_step), globals: FN_380_GLOBALS, callees: FN_380_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_ret_i32 { func: ctb_wasm_sub_85899_99792_16::ChunkFns::f_ff22f5c8fd4d, step: None, globals: FN_383_GLOBALS, callees: FN_383_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_ret_i32 { func: ctb_wasm_sub_85899_99792_18::ChunkFns::f_be40be40de36, step: None, globals: FN_422_GLOBALS, callees: FN_422_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_ret_i32 { func: ctb_wasm_sub_85899_99792_17::ChunkFns::f_110cd55eaa7a, step: None, globals: FN_454_GLOBALS, callees: FN_454_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_ret_i32 { func: ctb_wasm_sub_85899_99792_17::ChunkFns::f_ce2b16679f95, step: None, globals: FN_455_GLOBALS, callees: FN_455_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_ret_i32 { func: ctb_wasm_sub_85899_83092_3::ChunkFns::f_02ff2e8d5e93, step: None, globals: &[], callees: &[] },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_ret_i32 { func: ctb_wasm_sub_85899_83092_3::ChunkFns::f_02ff2e8d5e93, step: None, globals: &[], callees: &[] },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_ret_i32 { func: ctb_wasm_sub_85899_83092_3::ChunkFns::f_70b2f4471899, step: None, globals: &[], callees: FN_510_CALLEES },
@@ -5956,16 +5956,16 @@ static BOUND_SIG_P_I32_I64_RET_I32: &[ctb_wasm_substitutes_dispatch::Bound_p_i32
     ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_ret_i32 { func: ctb_wasm_sub_85899_83092_3::ChunkFns::f_02ff2e8d5e93, step: None, globals: &[], callees: &[] },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_ret_i32 { func: ctb_wasm_sub_85899_83092_3::ChunkFns::f_02ff2e8d5e93, step: None, globals: &[], callees: &[] },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_ret_i32 { func: ctb_wasm_sub_85899_83092_3::ChunkFns::f_70b2f4471899, step: None, globals: &[], callees: FN_543_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_ret_i32 { func: ctb_wasm_sub_85900_45092_3::ChunkFns::f_f6b96251c404, step: None, globals: &[], callees: FN_544_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_ret_i32 { func: ctb_wasm_sub_85900_45092_4::ChunkFns::f_f6b96251c404, step: None, globals: &[], callees: FN_544_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_ret_i32 { func: ctb_wasm_sub_85899_83092_3::ChunkFns::f_2df2b16965ed, step: None, globals: &[], callees: &[] },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_ret_i32 { func: ctb_wasm_sub_85899_83092_3::ChunkFns::f_2df2b16965ed, step: None, globals: &[], callees: &[] },
 ];
 
 static BOUND_SIG_P_I32_I64_RET_I64: &[ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_ret_i64] = &[
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_ret_i64 { func: ctb_wasm_sub_85899_99792_13::ChunkFns::f_07978c2d51c1, step: None, globals: FN_192_GLOBALS, callees: FN_192_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_ret_i64 { func: ctb_wasm_sub_85899_99792_14::ChunkFns::f_07978c2d51c1, step: None, globals: FN_192_GLOBALS, callees: FN_192_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_ret_i64 { func: ctb_wasm_sub_85900_45292_1::ChunkFns::f_50f50d9023b5, step: None, globals: FN_193_GLOBALS, callees: FN_193_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_ret_i64 { func: ctb_wasm_sub_85899_99792_13::ChunkFns::f_5c1fc1d3a7c5, step: None, globals: FN_284_GLOBALS, callees: FN_284_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_ret_i64 { func: ctb_wasm_sub_85899_99792_15::ChunkFns::f_ac53e25ffe97, step: None, globals: FN_381_GLOBALS, callees: FN_381_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_ret_i64 { func: ctb_wasm_sub_85899_99792_14::ChunkFns::f_5c1fc1d3a7c5, step: None, globals: FN_284_GLOBALS, callees: FN_284_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_ret_i64 { func: ctb_wasm_sub_85899_99792_16::ChunkFns::f_ac53e25ffe97, step: None, globals: FN_381_GLOBALS, callees: FN_381_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_i64_ret_i64 { func: ctb_wasm_sub_85899_83092_3::ChunkFns::f_46479eb1751a, step: None, globals: &[], callees: &[] },
 ];
 
@@ -6032,7 +6032,7 @@ static BOUND_SIG_P_I32_RET_I32: &[ctb_wasm_substitutes_dispatch::Bound_p_i32_ret
     ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85900_45292::ChunkFns::f_3928a3ae449e, step: None, globals: FN_169_GLOBALS, callees: FN_169_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85900_45292::ChunkFns::f_9389bb02341d, step: None, globals: FN_170_GLOBALS, callees: FN_170_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85900_45292::ChunkFns::f_167e5e154f26, step: None, globals: FN_171_GLOBALS, callees: FN_171_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_13::ChunkFns::f_dee4d2c2a7f3, step: Some(ctb_wasm_sub_85899_99792_13::ChunkFns::f_dee4d2c2a7f3_step), globals: FN_172_GLOBALS, callees: FN_172_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_14::ChunkFns::f_dee4d2c2a7f3, step: Some(ctb_wasm_sub_85899_99792_14::ChunkFns::f_dee4d2c2a7f3_step), globals: FN_172_GLOBALS, callees: FN_172_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85900_45292::ChunkFns::f_3eeee9cae650, step: None, globals: FN_173_GLOBALS, callees: FN_173_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85900_45292::ChunkFns::f_37e9724b6bc6, step: None, globals: FN_174_GLOBALS, callees: FN_174_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85900_45292::ChunkFns::f_af6e6b4be306, step: None, globals: FN_175_GLOBALS, callees: FN_175_CALLEES },
@@ -6040,22 +6040,22 @@ static BOUND_SIG_P_I32_RET_I32: &[ctb_wasm_substitutes_dispatch::Bound_p_i32_ret
     ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85900_45292_1::ChunkFns::f_acffd3f931d9, step: None, globals: FN_179_GLOBALS, callees: FN_179_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85900_45292_1::ChunkFns::f_04c09b9e4e8d, step: None, globals: FN_180_GLOBALS, callees: FN_180_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85900_45292_1::ChunkFns::f_e0dbb4c25749, step: None, globals: FN_182_GLOBALS, callees: FN_182_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_13::ChunkFns::f_30ccbe40b7ca, step: None, globals: FN_183_GLOBALS, callees: FN_183_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_13::ChunkFns::f_07f028410d83, step: None, globals: FN_185_GLOBALS, callees: FN_185_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_13::ChunkFns::f_1f267af7a814, step: None, globals: FN_190_GLOBALS, callees: FN_190_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_13::ChunkFns::f_53f314924573, step: None, globals: FN_191_GLOBALS, callees: FN_191_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_14::ChunkFns::f_30ccbe40b7ca, step: None, globals: FN_183_GLOBALS, callees: FN_183_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_14::ChunkFns::f_07f028410d83, step: None, globals: FN_185_GLOBALS, callees: FN_185_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_14::ChunkFns::f_1f267af7a814, step: None, globals: FN_190_GLOBALS, callees: FN_190_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_14::ChunkFns::f_53f314924573, step: None, globals: FN_191_GLOBALS, callees: FN_191_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85900_45292_1::ChunkFns::f_b7d80c9b5096, step: None, globals: FN_198_GLOBALS, callees: FN_198_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85900_45292_1::ChunkFns::f_e3398a772713, step: None, globals: FN_201_GLOBALS, callees: FN_201_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85900_45292_1::ChunkFns::f_5adb7b029ff8, step: Some(ctb_wasm_sub_85900_45292_1::ChunkFns::f_5adb7b029ff8_step), globals: FN_202_GLOBALS, callees: FN_202_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85900_45292_1::ChunkFns::f_5adb7b029ff8, step: Some(ctb_wasm_sub_85900_45292_1::ChunkFns::f_5adb7b029ff8_step), globals: FN_207_GLOBALS, callees: FN_207_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_13::ChunkFns::f_e809547ae09e, step: None, globals: FN_209_GLOBALS, callees: FN_209_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_13::ChunkFns::f_2023b3c2910a, step: None, globals: FN_210_GLOBALS, callees: FN_210_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_16::ChunkFns::f_08c8377fcf43, step: None, globals: FN_211_GLOBALS, callees: FN_211_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_13::ChunkFns::f_8fa8a13185b5, step: None, globals: FN_212_GLOBALS, callees: FN_212_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_13::ChunkFns::f_8926cbb3f89b, step: None, globals: FN_215_GLOBALS, callees: FN_215_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_13::ChunkFns::f_b94e7b5712d6, step: None, globals: FN_218_GLOBALS, callees: FN_218_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_13::ChunkFns::f_2e789e4b6941, step: None, globals: FN_219_GLOBALS, callees: FN_219_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_13::ChunkFns::f_be2793a0cf3d, step: None, globals: FN_220_GLOBALS, callees: FN_220_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_14::ChunkFns::f_e809547ae09e, step: None, globals: FN_209_GLOBALS, callees: FN_209_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_14::ChunkFns::f_2023b3c2910a, step: None, globals: FN_210_GLOBALS, callees: FN_210_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_17::ChunkFns::f_08c8377fcf43, step: None, globals: FN_211_GLOBALS, callees: FN_211_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_14::ChunkFns::f_8fa8a13185b5, step: None, globals: FN_212_GLOBALS, callees: FN_212_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_14::ChunkFns::f_8926cbb3f89b, step: None, globals: FN_215_GLOBALS, callees: FN_215_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_14::ChunkFns::f_b94e7b5712d6, step: None, globals: FN_218_GLOBALS, callees: FN_218_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_14::ChunkFns::f_2e789e4b6941, step: None, globals: FN_219_GLOBALS, callees: FN_219_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_14::ChunkFns::f_be2793a0cf3d, step: None, globals: FN_220_GLOBALS, callees: FN_220_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85900_45292_1::ChunkFns::f_dc0278cf9327, step: None, globals: FN_224_GLOBALS, callees: FN_224_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85900_45292_1::ChunkFns::f_b628ba0d8a8a, step: Some(ctb_wasm_sub_85900_45292_1::ChunkFns::f_b628ba0d8a8a_step), globals: FN_225_GLOBALS, callees: FN_225_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85900_45292_1::ChunkFns::f_f26a1a69752e, step: None, globals: FN_226_GLOBALS, callees: FN_226_CALLEES },
@@ -6094,63 +6094,63 @@ static BOUND_SIG_P_I32_RET_I32: &[ctb_wasm_substitutes_dispatch::Bound_p_i32_ret
     ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85900_45292_1::ChunkFns::f_e1088f2ddcca, step: None, globals: FN_276_GLOBALS, callees: FN_276_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85900_45292_1::ChunkFns::f_6678894ce4fa, step: None, globals: FN_277_GLOBALS, callees: FN_277_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85900_45292_1::ChunkFns::f_73eb0b7207e9, step: None, globals: FN_278_GLOBALS, callees: FN_278_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_13::ChunkFns::f_d6dccb767068, step: None, globals: FN_279_GLOBALS, callees: FN_279_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_14::ChunkFns::f_d6dccb767068, step: None, globals: FN_279_GLOBALS, callees: FN_279_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85900_45292_1::ChunkFns::f_862adaffa1c9, step: None, globals: FN_280_GLOBALS, callees: FN_280_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_13::ChunkFns::f_92c7f4d59ec7, step: None, globals: FN_281_GLOBALS, callees: FN_281_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_13::ChunkFns::f_cf73a91c8978, step: None, globals: FN_282_GLOBALS, callees: FN_282_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_13::ChunkFns::f_0e5b68203f91, step: None, globals: FN_283_GLOBALS, callees: FN_283_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_14::ChunkFns::f_92c7f4d59ec7, step: None, globals: FN_281_GLOBALS, callees: FN_281_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_14::ChunkFns::f_cf73a91c8978, step: None, globals: FN_282_GLOBALS, callees: FN_282_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_14::ChunkFns::f_0e5b68203f91, step: None, globals: FN_283_GLOBALS, callees: FN_283_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85900_45292_1::ChunkFns::f_653f8e493d5c, step: None, globals: FN_285_GLOBALS, callees: FN_285_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85900_45292_1::ChunkFns::f_84700a2e8e7e, step: None, globals: FN_286_GLOBALS, callees: FN_286_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_14::ChunkFns::f_faebe3f3a54b, step: None, globals: FN_288_GLOBALS, callees: FN_288_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_15::ChunkFns::f_faebe3f3a54b, step: None, globals: FN_288_GLOBALS, callees: FN_288_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85900_45292_1::ChunkFns::f_4858055100c5, step: None, globals: FN_289_GLOBALS, callees: FN_289_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_14::ChunkFns::f_71640988240d, step: None, globals: FN_290_GLOBALS, callees: FN_290_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_15::ChunkFns::f_71640988240d, step: None, globals: FN_290_GLOBALS, callees: FN_290_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85900_45292_1::ChunkFns::f_7bc0cb8e01be, step: Some(ctb_wasm_sub_85900_45292_1::ChunkFns::f_7bc0cb8e01be_step), globals: FN_291_GLOBALS, callees: FN_291_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85900_45292_1::ChunkFns::f_bc99412dec68, step: Some(ctb_wasm_sub_85900_45292_1::ChunkFns::f_bc99412dec68_step), globals: FN_292_GLOBALS, callees: FN_292_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_14::ChunkFns::f_624f4c68ca6c, step: Some(ctb_wasm_sub_85899_99792_14::ChunkFns::f_624f4c68ca6c_step), globals: FN_294_GLOBALS, callees: FN_294_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_14::ChunkFns::f_d92de55d0306, step: None, globals: FN_295_GLOBALS, callees: FN_295_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_14::ChunkFns::f_fd08228614ed, step: None, globals: FN_296_GLOBALS, callees: FN_296_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_15::ChunkFns::f_624f4c68ca6c, step: Some(ctb_wasm_sub_85899_99792_15::ChunkFns::f_624f4c68ca6c_step), globals: FN_294_GLOBALS, callees: FN_294_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_15::ChunkFns::f_d92de55d0306, step: None, globals: FN_295_GLOBALS, callees: FN_295_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_15::ChunkFns::f_fd08228614ed, step: None, globals: FN_296_GLOBALS, callees: FN_296_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85900_45292_1::ChunkFns::f_7bc0cb8e01be, step: Some(ctb_wasm_sub_85900_45292_1::ChunkFns::f_7bc0cb8e01be_step), globals: FN_298_GLOBALS, callees: FN_298_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_14::ChunkFns::f_dc04a807032e, step: None, globals: FN_299_GLOBALS, callees: FN_299_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_15::ChunkFns::f_dc04a807032e, step: None, globals: FN_299_GLOBALS, callees: FN_299_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85900_45292_1::ChunkFns::f_bc99412dec68, step: Some(ctb_wasm_sub_85900_45292_1::ChunkFns::f_bc99412dec68_step), globals: FN_300_GLOBALS, callees: FN_300_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_16::ChunkFns::f_3dc1ada42e50, step: None, globals: FN_301_GLOBALS, callees: FN_301_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_17::ChunkFns::f_3dc1ada42e50, step: None, globals: FN_301_GLOBALS, callees: FN_301_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85900_45292_1::ChunkFns::f_d9c9f8270b7d, step: None, globals: FN_302_GLOBALS, callees: FN_302_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_14::ChunkFns::f_54ef300c235b, step: None, globals: FN_303_GLOBALS, callees: FN_303_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_14::ChunkFns::f_342697da796f, step: None, globals: FN_304_GLOBALS, callees: FN_304_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_14::ChunkFns::f_95c123c05a4e, step: None, globals: FN_305_GLOBALS, callees: FN_305_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_14::ChunkFns::f_13b7391674cd, step: None, globals: FN_306_GLOBALS, callees: FN_306_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_15::ChunkFns::f_54ef300c235b, step: None, globals: FN_303_GLOBALS, callees: FN_303_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_15::ChunkFns::f_342697da796f, step: None, globals: FN_304_GLOBALS, callees: FN_304_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_15::ChunkFns::f_95c123c05a4e, step: None, globals: FN_305_GLOBALS, callees: FN_305_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_15::ChunkFns::f_13b7391674cd, step: None, globals: FN_306_GLOBALS, callees: FN_306_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85900_45292_1::ChunkFns::f_8fd9aa5e91eb, step: None, globals: FN_309_GLOBALS, callees: FN_309_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85900_45292_1::ChunkFns::f_51b8db2f2f52, step: None, globals: FN_310_GLOBALS, callees: FN_310_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85900_45292_1::ChunkFns::f_3706e44a46e0, step: None, globals: FN_311_GLOBALS, callees: FN_311_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_16::ChunkFns::f_51880c28d0e7, step: None, globals: FN_319_GLOBALS, callees: FN_319_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_14::ChunkFns::f_facaaf664eb7, step: None, globals: FN_338_GLOBALS, callees: FN_338_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_17::ChunkFns::f_51880c28d0e7, step: None, globals: FN_319_GLOBALS, callees: FN_319_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_15::ChunkFns::f_facaaf664eb7, step: None, globals: FN_338_GLOBALS, callees: FN_338_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85900_45292_2::ChunkFns::f_ddf1989c87d3, step: None, globals: FN_340_GLOBALS, callees: FN_340_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85900_45292_2::ChunkFns::f_09ed45fe95a6, step: None, globals: FN_344_GLOBALS, callees: FN_344_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85900_45292_2::ChunkFns::f_b72fac9e6c53, step: None, globals: FN_367_GLOBALS, callees: FN_367_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85900_45292_2::ChunkFns::f_7b7ae0943e02, step: None, globals: FN_368_GLOBALS, callees: FN_368_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85900_45292_2::ChunkFns::f_bf21c54646c8, step: None, globals: FN_374_GLOBALS, callees: FN_374_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85900_45292_2::ChunkFns::f_a0eca323df9a, step: None, globals: FN_375_GLOBALS, callees: FN_375_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_16::ChunkFns::f_03084a5de02a, step: None, globals: FN_386_GLOBALS, callees: FN_386_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_17::ChunkFns::f_03084a5de02a, step: None, globals: FN_386_GLOBALS, callees: FN_386_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85900_45292_3::ChunkFns::f_573be3cb8ece, step: None, globals: FN_388_GLOBALS, callees: FN_388_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_15::ChunkFns::f_465786355d6e, step: None, globals: FN_390_GLOBALS, callees: FN_390_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_16::ChunkFns::f_465786355d6e, step: None, globals: FN_390_GLOBALS, callees: FN_390_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85900_45292_3::ChunkFns::f_2ba8964dd740, step: None, globals: FN_392_GLOBALS, callees: FN_392_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_16::ChunkFns::f_23ef1daf59a8, step: None, globals: FN_399_GLOBALS, callees: FN_399_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_17::ChunkFns::f_23ef1daf59a8, step: None, globals: FN_399_GLOBALS, callees: FN_399_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85900_45292_3::ChunkFns::f_7adad165e250, step: None, globals: FN_401_GLOBALS, callees: FN_401_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85900_45292_3::ChunkFns::f_13ecf901dd51, step: None, globals: FN_411_GLOBALS, callees: FN_411_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85900_45292_4::ChunkFns::f_e3a9a504bbe9, step: None, globals: FN_412_GLOBALS, callees: FN_412_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_16::ChunkFns::f_8be9a98c2b1e, step: None, globals: FN_416_GLOBALS, callees: FN_416_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_17::ChunkFns::f_8be9a98c2b1e, step: None, globals: FN_416_GLOBALS, callees: FN_416_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85900_45292_4::ChunkFns::f_db945305a864, step: None, globals: FN_418_GLOBALS, callees: FN_418_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_16::ChunkFns::f_672c77423a30, step: None, globals: FN_419_GLOBALS, callees: FN_419_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_17::ChunkFns::f_43b2d76d2f87, step: None, globals: FN_420_GLOBALS, callees: FN_420_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_17::ChunkFns::f_495206023c8b, step: None, globals: FN_421_GLOBALS, callees: FN_421_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_17::ChunkFns::f_672c77423a30, step: None, globals: FN_419_GLOBALS, callees: FN_419_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_18::ChunkFns::f_43b2d76d2f87, step: None, globals: FN_420_GLOBALS, callees: FN_420_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_18::ChunkFns::f_495206023c8b, step: None, globals: FN_421_GLOBALS, callees: FN_421_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85900_45292_4::ChunkFns::f_ff5c78dfbcb4, step: None, globals: FN_430_GLOBALS, callees: FN_430_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85900_45292_4::ChunkFns::f_cc20ba712f06, step: None, globals: FN_432_GLOBALS, callees: FN_432_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85900_45292_4::ChunkFns::f_5e1fdf1672b9, step: None, globals: FN_433_GLOBALS, callees: FN_433_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85900_45292_4::ChunkFns::f_ea8c01f38f2c, step: None, globals: FN_434_GLOBALS, callees: FN_434_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_15::ChunkFns::f_c3eda34473ba, step: None, globals: FN_439_GLOBALS, callees: FN_439_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_15::ChunkFns::f_d59eb513b450, step: None, globals: FN_440_GLOBALS, callees: FN_440_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_17::ChunkFns::f_a90e88f74d5a, step: None, globals: FN_448_GLOBALS, callees: FN_448_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_16::ChunkFns::f_74359a6f2c85, step: None, globals: FN_451_GLOBALS, callees: FN_451_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_16::ChunkFns::f_0655e35bb51a, step: None, globals: FN_468_GLOBALS, callees: FN_468_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_16::ChunkFns::f_c3eda34473ba, step: None, globals: FN_439_GLOBALS, callees: FN_439_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_16::ChunkFns::f_d59eb513b450, step: None, globals: FN_440_GLOBALS, callees: FN_440_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_18::ChunkFns::f_a90e88f74d5a, step: None, globals: FN_448_GLOBALS, callees: FN_448_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_17::ChunkFns::f_74359a6f2c85, step: None, globals: FN_451_GLOBALS, callees: FN_451_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_17::ChunkFns::f_0655e35bb51a, step: None, globals: FN_468_GLOBALS, callees: FN_468_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85900_13992::ChunkFns::f_b7c7c8f59280, step: Some(ctb_wasm_sub_85900_13992::ChunkFns::f_b7c7c8f59280_step), globals: FN_477_GLOBALS, callees: FN_477_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85900_45292_4::ChunkFns::f_0718394f7069, step: Some(ctb_wasm_sub_85900_45292_4::ChunkFns::f_0718394f7069_step), globals: FN_478_GLOBALS, callees: FN_478_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_83092_3::ChunkFns::f_91934c38f7ce, step: None, globals: &[], callees: &[] },
@@ -6158,13 +6158,13 @@ static BOUND_SIG_P_I32_RET_I32: &[ctb_wasm_substitutes_dispatch::Bound_p_i32_ret
     ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_83092_3::ChunkFns::f_64a8037db1f6, step: None, globals: &[], callees: &[] },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_83092_3::ChunkFns::f_1020820aad8b, step: None, globals: &[], callees: &[] },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_83092_3::ChunkFns::f_94269d7f0576, step: None, globals: &[], callees: &[] },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_1::ChunkFns::f_aabcda189c19, step: None, globals: &[], callees: FN_536_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i32 { func: ctb_wasm_sub_85899_99792_2::ChunkFns::f_aabcda189c19, step: None, globals: &[], callees: FN_536_CALLEES },
 ];
 
 static BOUND_SIG_P_I32_RET_I64: &[ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i64] = &[
     ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i64 { func: ctb_wasm_sub_85900_45292::ChunkFns::f_75730cc396b6, step: None, globals: FN_57_GLOBALS, callees: FN_57_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i64 { func: ctb_wasm_sub_85900_45292::ChunkFns::f_ca43eec73f7b, step: None, globals: FN_177_GLOBALS, callees: FN_177_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i64 { func: ctb_wasm_sub_85899_99792_13::ChunkFns::f_2d73c45aa1b0, step: None, globals: FN_217_GLOBALS, callees: FN_217_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i64 { func: ctb_wasm_sub_85899_99792_14::ChunkFns::f_2d73c45aa1b0, step: None, globals: FN_217_GLOBALS, callees: FN_217_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i64 { func: ctb_wasm_sub_85900_45292_1::ChunkFns::f_dada9c9b0c26, step: None, globals: FN_269_GLOBALS, callees: FN_269_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i64 { func: ctb_wasm_sub_85900_45292_1::ChunkFns::f_f610a02547cc, step: None, globals: FN_270_GLOBALS, callees: FN_270_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i32_ret_i64 { func: ctb_wasm_sub_85899_83092_3::ChunkFns::f_679b6253dd4e, step: None, globals: &[], callees: &[] },
@@ -6201,7 +6201,7 @@ static BOUND_SIG_P_I64_RET_I32: &[ctb_wasm_substitutes_dispatch::Bound_p_i64_ret
     ctb_wasm_substitutes_dispatch::Bound_p_i64_ret_i32 { func: ctb_wasm_sub_85900_45292::ChunkFns::f_c9d167a3cc69, step: None, globals: FN_64_GLOBALS, callees: FN_64_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i64_ret_i32 { func: ctb_wasm_sub_85900_45292::ChunkFns::f_d8fbbc8ebc77, step: None, globals: FN_119_GLOBALS, callees: FN_119_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i64_ret_i32 { func: ctb_wasm_sub_85900_45292::ChunkFns::f_beebc4230884, step: Some(ctb_wasm_sub_85900_45292::ChunkFns::f_beebc4230884_step), globals: FN_124_GLOBALS, callees: FN_124_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_i64_ret_i32 { func: ctb_wasm_sub_85899_99792_13::ChunkFns::f_c70e885f7826, step: Some(ctb_wasm_sub_85899_99792_13::ChunkFns::f_c70e885f7826_step), globals: FN_188_GLOBALS, callees: FN_188_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_i64_ret_i32 { func: ctb_wasm_sub_85899_99792_14::ChunkFns::f_c70e885f7826, step: Some(ctb_wasm_sub_85899_99792_14::ChunkFns::f_c70e885f7826_step), globals: FN_188_GLOBALS, callees: FN_188_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i64_ret_i32 { func: ctb_wasm_sub_85899_83092_3::ChunkFns::f_014fc6c0e474, step: None, globals: &[], callees: FN_479_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_i64_ret_i32 { func: ctb_wasm_sub_85899_83092_3::ChunkFns::f_6051a944d6b9, step: None, globals: &[], callees: &[] },
     ctb_wasm_substitutes_dispatch::Bound_p_i64_ret_i32 { func: ctb_wasm_sub_85899_83092_3::ChunkFns::f_80f8f668296d, step: None, globals: &[], callees: &[] },
@@ -6220,12 +6220,12 @@ static BOUND_SIG_P_I64_RET_I64: &[ctb_wasm_substitutes_dispatch::Bound_p_i64_ret
 static BOUND_SIG_P_UNIT_RET_I32: &[ctb_wasm_substitutes_dispatch::Bound_p_unit_ret_i32] = &[
     ctb_wasm_substitutes_dispatch::Bound_p_unit_ret_i32 { func: ctb_wasm_sub_85900_45292_1::ChunkFns::f_a706929eb508, step: None, globals: FN_271_GLOBALS, callees: FN_271_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_unit_ret_i32 { func: ctb_wasm_sub_85900_45292_2::ChunkFns::f_ab4ad25cd8b8, step: None, globals: FN_313_GLOBALS, callees: FN_313_CALLEES },
-    ctb_wasm_substitutes_dispatch::Bound_p_unit_ret_i32 { func: ctb_wasm_sub_85899_99792_17::ChunkFns::f_768a01371b48, step: None, globals: FN_474_GLOBALS, callees: FN_474_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_unit_ret_i32 { func: ctb_wasm_sub_85899_99792_18::ChunkFns::f_768a01371b48, step: None, globals: FN_474_GLOBALS, callees: FN_474_CALLEES },
     ctb_wasm_substitutes_dispatch::Bound_p_unit_ret_i32 { func: ctb_wasm_sub_85899_83092_3::ChunkFns::f_0a868f6f5adb, step: None, globals: &[], callees: FN_553_CALLEES },
 ];
 
 static BOUND_SIG_P_UNIT_RET_VOID: &[ctb_wasm_substitutes_dispatch::Bound_p_unit_ret_void] = &[
-    ctb_wasm_substitutes_dispatch::Bound_p_unit_ret_void { func: ctb_wasm_sub_85899_99792_13::ChunkFns::f_5c8b97ad7d53, step: None, globals: FN_1_GLOBALS, callees: FN_1_CALLEES },
+    ctb_wasm_substitutes_dispatch::Bound_p_unit_ret_void { func: ctb_wasm_sub_85899_99792_14::ChunkFns::f_5c8b97ad7d53, step: None, globals: FN_1_GLOBALS, callees: FN_1_CALLEES },
 ];
 
 static DISPATCH: ctb_wasm_substitutes_dispatch::ModuleDispatch = ctb_wasm_substitutes_dispatch::ModuleDispatch {
@@ -6277,7 +6277,7 @@ struct SubstituteInstance {
 }
 
 const GRAPH_TARGETS: &[(u128, [u8; 32])] = &[
-    (2229906u128, [0x6e, 0x45, 0xf8, 0x72, 0xdc, 0x64, 0x85, 0x0a, 0x95, 0xb6, 0x03, 0x26, 0xda, 0xc9, 0x0d, 0x00, 0x21, 0xd6, 0xa2, 0xda, 0xf4, 0x21, 0xcd, 0x8f, 0xd5, 0x87, 0x67, 0xfb, 0x49, 0x8c, 0xd7, 0x84]),
+    (2229906u128, [0x47, 0xff, 0xee, 0x2a, 0xc9, 0xf7, 0xa9, 0xde, 0x18, 0x31, 0x23, 0x5a, 0x48, 0x01, 0x60, 0x48, 0xea, 0xfb, 0x85, 0xc4, 0x95, 0x3e, 0x6c, 0xc7, 0xb9, 0xd0, 0xfa, 0x1d, 0x4e, 0x92, 0x8b, 0x49]),
 ];
 
 const MODULE_META: SubstituteModuleMeta = SubstituteModuleMeta {
