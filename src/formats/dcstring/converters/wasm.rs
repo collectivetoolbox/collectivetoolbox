@@ -6833,7 +6833,7 @@ fn run_active_converter_step_on_dc_slice_inner(
     use ctb_storage_minimal::shorthand::DcShorthand;
 
     const DEFAULT_CONVERTER_MAX_INSTRUCTIONS: u64 = 4_000_000_000;
-    const DEFAULT_CONVERTER_MAX_MEMORY_PAGES: usize = 8192;
+    const DEFAULT_CONVERTER_MAX_MEMORY_PAGES: usize = 32768;
     const DEFAULT_CONVERTER_MAX_STEP_OUTPUT_BYTES: usize = 32 * 1024 * 1024;
     const DEFAULT_CONVERTER_MAX_SESSION_OUTPUT_BYTES: usize = 64 * 1024 * 1024;
 
@@ -7388,7 +7388,7 @@ fn is_bootstrap_infrastructure_routine(
 fn default_bootstrap_bundler_limits() -> DcWasmResourceLimits {
     DcWasmResourceLimits::default()
         .with_max_instructions_per_step(4_000_000_000)
-        .with_max_memory_pages(8192)
+        .with_max_memory_pages(32768)
         .with_max_step_output_bytes(32 * 1024 * 1024)
         .with_max_session_output_bytes(64 * 1024 * 1024)
         .with_max_capability_payload_bytes(32 * 1024 * 1024)
@@ -7450,27 +7450,25 @@ fn build_stage1_bytes_entry_module_tokens(
 /// First System-block node ID at which Stage 0 `f1683` (`BundleStage1ForWasm`),
 /// Stage 1 `f1684` (`BundleStageRBootstrap`), and the `(dcs -> dcs)` primary
 /// StageR 3 bundler entrypoints (`bundler_entry::*`) stabilized.
-const FIRST_STABLE_BOOTSTRAP_BUNDLER_PIN_NODE_ID: u128 = 8_590_046_124;
+const FIRST_STABLE_BOOTSTRAP_BUNDLER_PIN_NODE_ID: u128 = 8_590_046_225;
 
 fn snapshot_has_stable_bootstrap_bundlers(
     sg: &ctb_formats_dcdata::seed_graph::SeedGraphIndex,
 ) -> bool {
-    if sg.is_from_asset_bundle()
-        && sg
-            .system_block_most_recent_node_id()
-            .is_some_and(|pin| pin < FIRST_STABLE_BOOTSTRAP_BUNDLER_PIN_NODE_ID)
-    {
-        return false;
-    }
-    true
+    sg.system_block_most_recent_node_id()
+        .is_none_or(|pin| pin >= FIRST_STABLE_BOOTSTRAP_BUNDLER_PIN_NODE_ID)
 }
 
 fn seed_graph_cache_identity(
     sg: &ctb_formats_dcdata::seed_graph::SeedGraphIndex,
 ) -> (u64, u128) {
+    use ctb_storage_minimal::global_graph_layout::SYSTEM_REGION_START;
+
     // Reason for fallback: Unpinned snapshots use `u128::MAX` as their full-graph sentinel.
     let pin = sg.system_block_most_recent_node_id().unwrap_or(u128::MAX);
-    if sg.is_from_asset_bundle() {
+    if sg.is_from_asset_bundle()
+        || sg.is_bundled_origin_node(SYSTEM_REGION_START)
+    {
         (0, pin)
     } else {
         (sg.instance_id(), pin)
@@ -7692,7 +7690,15 @@ fn compile_and_cache_stage1_f1684_wasm_bytes(
         boot_res,
         Some(SharedWasmTaskQuota::new(default_bootstrap_bundler_limits())),
     )
-    .context("Stage 0 f1680 compilation of Stage 1 f1684 failed")?;
+    .with_context(|| {
+        format!(
+            "Stage 0 f1680 compilation of Stage 1 f1684 failed (bundled_len={}, boot_pin={:?}, boot_from_bundle={}, entry_mod_len={})",
+            bundled.len(),
+            boot_sg.system_block_most_recent_node_id(),
+            boot_sg.is_from_asset_bundle(),
+            entry_mod.len(),
+        )
+    })?;
     let bytes = std::sync::Arc::new(assemble_compiled_wasm_doc(
         &raw_wasm_doc,
         boot_res,
@@ -8300,7 +8306,7 @@ fn default_substitute_compiler_quota() -> SharedWasmTaskQuota {
     SharedWasmTaskQuota::new(
         DcWasmResourceLimits::default()
             .with_max_instructions_per_step(4_000_000_000)
-            .with_max_memory_pages(8192)
+            .with_max_memory_pages(32768)
             .with_max_step_output_bytes(32 * 1024 * 1024)
             .with_max_session_output_bytes(64 * 1024 * 1024),
     )
@@ -8583,7 +8589,7 @@ pub fn run_graph_stager_dcs_routine_with_quota(
     > = std::sync::OnceLock::new();
 
     const DIRECT_STAGER_DCS_MAX_INSTRUCTIONS: u64 = 4_000_000_000;
-    const DIRECT_STAGER_DCS_MAX_MEMORY_PAGES: usize = 8192;
+    const DIRECT_STAGER_DCS_MAX_MEMORY_PAGES: usize = 32768;
     const DIRECT_STAGER_DCS_MAX_STEP_OUTPUT_BYTES: usize = 32 * 1024 * 1024;
     const DIRECT_STAGER_DCS_MAX_SESSION_OUTPUT_BYTES: usize = 64 * 1024 * 1024;
 
@@ -8794,7 +8800,7 @@ pub fn run_graph_stager_dc_2608_with_quota(
     shared_quota: Option<SharedWasmTaskQuota>,
 ) -> Result<Option<DcMstring>> {
     const BOOTSTRAP_DC_2608_MAX_INSTRUCTIONS: u64 = 4_000_000_000;
-    const BOOTSTRAP_DC_2608_MAX_MEMORY_PAGES: usize = 8192;
+    const BOOTSTRAP_DC_2608_MAX_MEMORY_PAGES: usize = 32768;
     const BOOTSTRAP_DC_2608_MAX_STEP_OUTPUT_BYTES: usize = 32 * 1024 * 1024;
     const BOOTSTRAP_DC_2608_MAX_SESSION_OUTPUT_BYTES: usize = 64 * 1024 * 1024;
 

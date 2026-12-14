@@ -192,3 +192,114 @@ fn test_stage1_f1684_matches_reference_bundler_on_stager_inputs() -> Result<()> 
 
     Ok(())
 }
+
+#[ctb_utilities::ctb_test]
+fn test_stage0_f1683_matches_on_full_history_seed_graph() -> Result<()> {
+    use ctb_formats_dcdata::syntax::DatasetRuleResolver;
+    use std::sync::Arc;
+
+    let hist_sg = SeedGraphIndex::shared_with_history()?;
+    let hist_res = DatasetRuleResolver::from_seed_graph_arc(Arc::clone(hist_sg))?;
+
+    let minimal_sl3 = "v/l/u8/step l/u8/input\n    /input.\n";
+    let minimal_toks = sl3_to_dc_tokens_with_seed_graph(minimal_sl3, hist_sg)?;
+    let expected_min =
+        bundle_dc_module_for_wasm_converter(&minimal_toks, hist_sg, &hist_res)?;
+    let got_min: Vec<DcChar> = run_stage0_f1683_on_dcmstr(
+        &tokens_to_dcmstring(&minimal_toks),
+        &hist_res,
+    )?
+    .to_dc_string()?
+    .chars()
+    .collect();
+    assert_token_slices_match("hist_minimal_sl3", &got_min, &expected_min)?;
+
+    let math_sl3 = "use std/math: canAdd }.\nv/l/u8/step l/u8/input\n    if canAdd u32:1 u32:2 } /input /input.\n";
+    let math_toks = sl3_to_dc_tokens_with_seed_graph(math_sl3, hist_sg)?;
+    let expected_math =
+        bundle_dc_module_for_wasm_converter(&math_toks, hist_sg, &hist_res)?;
+    let got_math: Vec<DcChar> =
+        run_stage0_f1683_on_dcmstr(&tokens_to_dcmstring(&math_toks), &hist_res)?
+            .to_dc_string()?
+            .chars()
+            .collect();
+    assert_token_slices_match("hist_math_sl3", &got_math, &expected_math)?;
+
+    let f1684_dc = FormatId::BundleStageRBootstrap
+        .dc_char()
+        .context("Missing FormatId::BundleStageRBootstrap DcChar")?;
+    let f1684_entry =
+        build_entry_module_for_graph_routine_dc(f1684_dc, hist_sg)?;
+    let expected_f1684 = bundle_dc_module_for_wasm_converter(
+        &f1684_entry,
+        hist_sg,
+        &hist_res,
+    )?;
+    let got_f1684: Vec<DcChar> =
+        run_stage0_f1683_on_dcmstr(&tokens_to_dcmstring(&f1684_entry), &hist_res)?
+            .to_dc_string()?
+            .chars()
+            .collect();
+    assert_token_slices_match("hist_f1684_entry", &got_f1684, &expected_f1684)?;
+
+    Ok(())
+}
+
+#[ctb_utilities::ctb_test]
+fn test_stage1_f1684_compiles_under_force_tinywasm() -> Result<()> {
+    use ctb_formats_dcstring::converters::wasm::with_force_tinywasm_backend_for_test;
+
+    with_force_tinywasm_backend_for_test(|| {
+        let sg = SeedGraphIndex::shared()?;
+        let res = default_syntax_resolver();
+        let minimal_sr3 = "v/l/u8/step l/u8/input\n    /input.\n";
+        let minimal_toks = sr3_to_dc_tokens_with_seed_graph(minimal_sr3, sg)?;
+        let expected_min = bundle_dc_module_dependencies(&minimal_toks, sg)?;
+        let got_min: Vec<DcChar> = run_stage1_f1684_on_dcmstr(
+            &tokens_to_dcmstring(&minimal_toks),
+            res.as_ref(),
+        )?
+        .to_dc_string()?
+        .chars()
+        .collect();
+        assert_token_slices_match("force_tw_minimal_sr3", &got_min, &expected_min)
+    })
+}
+
+#[ctb_utilities::ctb_test]
+fn test_stage1_f1684_matches_on_full_history_seed_graph() -> Result<()> {
+    use ctb_formats_dcdata::syntax::DatasetRuleResolver;
+    use std::sync::Arc;
+
+    let hist_sg = SeedGraphIndex::shared_with_history()?;
+    let hist_res = DatasetRuleResolver::from_seed_graph_arc(Arc::clone(hist_sg))?;
+
+    let math_sr3 = "use std/math: canAdd }.\nv/l/u8/step l/u8/input\n    if canAdd u32:1 u32:2 } /input /input.\n";
+    let math_toks = sr3_to_dc_tokens_with_seed_graph(math_sr3, hist_sg)?;
+    let expected_math = bundle_dc_module_dependencies(&math_toks, hist_sg)?;
+    let got_math: Vec<DcChar> = run_stage1_f1684_on_dcmstr(
+        &tokens_to_dcmstring(&math_toks),
+        &hist_res,
+    )?
+    .to_dc_string()?
+    .chars()
+    .collect();
+    assert_token_slices_match("hist_math_sr3", &got_math, &expected_math)?;
+
+    let dc1939_entry = build_stager_dcs_entry_module_for_graph_routine_dc(
+        DC_MINIMAL_SYSTEM_GRAPH_QUERY,
+        hist_sg,
+    )?;
+    let expected_dc1939 = bundle_dc_module_dependencies(&dc1939_entry, hist_sg)?;
+    let req_dc1939 = [DC_TYPE_STRING, DC_MINIMAL_SYSTEM_GRAPH_QUERY];
+    let got_dc1939: Vec<DcChar> = run_stage1_f1684_on_dcmstr(
+        &tokens_to_dcmstring(&req_dc1939),
+        &hist_res,
+    )?
+    .to_dc_string()?
+    .chars()
+    .collect();
+    assert_token_slices_match("hist_dc1939_entry", &got_dc1939, &expected_dc1939)?;
+
+    Ok(())
+}
