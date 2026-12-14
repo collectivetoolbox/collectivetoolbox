@@ -143,7 +143,7 @@ pub struct ActiveConverterStep<'a> {
 /// Version tag mixed into offline native substitute bundle fingerprints whenever
 /// [`discover_graph_wasm_substitute_snapshots`] or
 /// [`SeedGraphIndex::discover_system_wasm_substitute_targets`] selection rules change.
-pub const SYSTEM_WASM_SUBSTITUTE_DISCOVERY_VERSION: u32 = 4;
+pub const SYSTEM_WASM_SUBSTITUTE_DISCOVERY_VERSION: u32 = 5;
 
 /// Classification of an auto-discovered runnable graph node or Dc eligible for
 /// Guix-style native safe-Rust substitute compilation.
@@ -5600,6 +5600,24 @@ impl SeedGraphIndex {
         self.discover_wasm_substitute_targets_inner_filtered(true, &|_| true)
     }
 
+    /// Resolves the [`SystemWasmSubstituteTarget`] descriptor for a single `subject`
+    /// without inspecting unrelated StageL/StageR graph routines.
+    ///
+    /// # Errors
+    /// Returns an error if `subject` fails shorthand global-ID resolution or
+    /// decomposition inspection.
+    pub fn discover_system_wasm_substitute_target_for_subject(
+        &self,
+        subject: DcShorthand,
+    ) -> Result<Option<SystemWasmSubstituteTarget>> {
+        let target_gid = subject.to_global_id()?;
+        let targets = self.discover_wasm_substitute_targets_inner_filtered(
+            true,
+            &|gid| gid == target_gid,
+        )?;
+        Ok(targets.into_iter().find(|t| t.subject == subject))
+    }
+
     fn discover_wasm_substitute_targets_inner_filtered(
         &self,
         strict: bool,
@@ -5793,12 +5811,18 @@ impl SeedGraphIndex {
         }
 
         // 3. Standalone Short / Format `pub dc/<shorthand>` StageL/StageR entrypoints
-        // plus primary StageR 3 `(dcs -> dcs)` bundler entrypoints (all snapshots)
-        // and HEAD CLI/runtime/renderer `(dcs -> dcs)` entrypoints (`strict == true`).
+        // plus primary StageR 3 `(dcs -> dcs)` bundler entrypoints (all snapshots),
+        // HEAD CLI `(dcs -> dcs)` compilers (`strict == true`), and runtime/renderer
+        // `(dcs -> dcs)` entrypoints at HEAD plus their earliest fallback watermark
+        // (`8_590_015_381`).
+        const FIRST_GRAPH_RUNTIME_RENDERER_FALLBACK_WM: u128 = 8_590_015_381;
+        let is_runtime_renderer_fallback_wm = self
+            .system_block_most_recent_node_id
+            == Some(FIRST_GRAPH_RUNTIME_RENDERER_FALLBACK_WM);
         let mut long_entrypoint_subjects: BTreeSet<DcShorthand> = BTreeSet::new();
-        for (only_at_head, ns, syms) in [
+        for (scope_mode, ns, syms) in [
             (
-                false,
+                0u8,
                 &["std", "formats", "dcstring", "bundler_entry"][..],
                 &[
                     "bundleModuleForWasmConverterDcs",
@@ -5807,32 +5831,37 @@ impl SeedGraphIndex {
                 ][..],
             ),
             (
-                true,
+                1u8,
                 &["std", "formats", "stager", "compile_sl3_doc"][..],
                 &["compileSl3DocToDcTokens"][..],
             ),
             (
-                true,
+                1u8,
                 &["std", "formats", "stager", "compile_sr3_doc"][..],
                 &["compileSr3DocToDcTokens"][..],
             ),
             (
-                true,
+                1u8,
                 &["std", "formats", "em3"][..],
                 &["compileEm3DocToStageR3Dcs"][..],
             ),
             (
-                false,
+                2u8,
                 &["std", "runtime", "runtime"][..],
                 &["prepareDisplayFrame"][..],
             ),
             (
-                false,
+                2u8,
                 &["std", "renderer", "renderer"][..],
                 &["renderFrameToTeletypeDcs"][..],
             ),
         ] {
-            if only_at_head && !strict {
+            let include_entry = match scope_mode {
+                0 => true,
+                1 => strict,
+                _ => strict || is_runtime_renderer_fallback_wm,
+            };
+            if !include_entry {
                 continue;
             }
             let ns_vec: Vec<String> =

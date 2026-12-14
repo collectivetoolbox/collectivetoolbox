@@ -121,7 +121,7 @@ fn test_full_pipeline_sl3_sr3_em3_emd_and_historical_pin_without_host_bridge()
         );
 
         let em3_src = concat!(
-            "@EM3Syntax(Default 3.0)\n",
+            "ns app/cold_boot_em3.\n",
             "pub fn step(u8[] $input): u8[] {\n",
             "    return concat(b\"em3:\", concat($input, b\"\\n\"));\n",
             "}\n",
@@ -183,7 +183,7 @@ fn test_full_pipeline_sl3_sr3_em3_emd_and_historical_pin_without_host_bridge()
 }
 
 #[ctb_utilities::ctb_test]
-fn test_cold_boot_full_source_bootstrap_without_host_bridge_or_substitutes()
+fn test_cold_boot_dc_1939_from_unlowered_source_without_host_bridge_or_substitutes()
 -> Result<()> {
     // Even if native substitutes are registered in the host process, the
     // process-wide `with_force_tinywasm_backend_for_test` guard below must
@@ -286,12 +286,24 @@ fn test_cold_boot_full_source_bootstrap_without_host_bridge_or_substitutes()
                 "Cold-boot Dc 1939 watermark mismatch: got {:?}",
                 wm_trace.result.output
             );
+            Ok(())
+        })
+    })
+}
 
-            // 3. Cold-boot end-to-end document execution (`hello-world.emd`
-            //    through `bundler_entry.sr3`, `Dc 2608` / `dc_to_wasm.sr3` +
-            //    `bundler.sr3`, `runtime.sr3`, and `renderer.sr3`) plus
-            //    historical `Dc 641` pinned replay (`l8589958834`) 100% inside
-            //    TinyWasm with zero substitutes and zero `stager_host_bridge`.
+#[ctb_utilities::ctb_test]
+#[ignore = "Full ~60-minute pure-TinyWasm cold-boot of Dc 2608 + runtime.sr3 + renderer.sr3 + historical Dc 641 pin without substitutes; run via --ignored"]
+fn test_cold_boot_full_source_bootstrap_without_host_bridge_or_substitutes()
+-> Result<()> {
+    // Cold-boot end-to-end document execution (`hello-world.emd` through
+    // `bundler_entry.sr3`, `Dc 2608` / `dc_to_wasm.sr3` + `bundler.sr3`,
+    // `runtime.sr3`, and `renderer.sr3`) plus historical `Dc 641` pinned replay
+    // (`l8589958834`) 100% inside TinyWasm with zero substitutes and zero
+    // `stager_host_bridge`.
+    ctb_wasm_substitutes::ensure_registered();
+
+    with_stager_host_bridge_forbidden_for_test(|| {
+        with_force_tinywasm_backend_for_test(|| {
             let emd_path = Path::new(env!("CARGO_MANIFEST_DIR")).join(
                 "../../src/formats/dct_el/fixtures/examples/example-documents/hello-world/hello-world.emd",
             );

@@ -9331,10 +9331,8 @@ pub fn compile_system_subject_wasm_bytes(
     let sg = resolver
         .seed_graph()
         .context("Active SyntaxRuleResolver has no SeedGraphIndex")?;
-    let targets = sg.discover_system_wasm_substitute_targets()?;
-    let matched = targets
-        .into_iter()
-        .find(|t| t.subject == subject)
+    let matched = sg
+        .discover_system_wasm_substitute_target_for_subject(subject)?
         .with_context(|| {
             format!("Unknown System WASM substitute subject {subject}")
         })?;
