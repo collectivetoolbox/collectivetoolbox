@@ -303,3 +303,59 @@ fn test_stage1_f1684_matches_on_full_history_seed_graph() -> Result<()> {
 
     Ok(())
 }
+
+#[ctb_utilities::ctb_test]
+fn test_primary_bundler_entry_matches_reference_bundler_on_stager_compiler()
+-> Result<()> {
+    use ctb_formats_dcstring::converters::wasm::run_graph_stager_dcs_routine_with_quota;
+
+    ctb_wasm_substitutes::ensure_registered();
+    let sg = SeedGraphIndex::shared()?;
+    let res = default_syntax_resolver();
+
+    let stager_exports = sg.resolve_stagel_namespace_exports(&[
+        "std".to_string(),
+        "formats".to_string(),
+        "stager".to_string(),
+    ])?;
+    let sl3_sh = stager_exports
+        .get("compileSl3DocToDcTokens")
+        .and_then(|v| v.first())
+        .copied()
+        .context("Missing compileSl3DocToDcTokens")?;
+    let sl3_dc = DcChar::from_u128(sl3_sh.to_global_id()?);
+
+    let bundler_exports = sg.resolve_stagel_namespace_exports(&[
+        "std".to_string(),
+        "formats".to_string(),
+        "dcstring".to_string(),
+        "bundler_entry".to_string(),
+    ])?;
+    let entry_bundler_dc = DcChar::from_u128(
+        bundler_exports
+            .get("bundleRoutineEntryForWasmDcs")
+            .and_then(|v| v.first())
+            .context("Missing bundleRoutineEntryForWasmDcs")?
+            .to_global_id()?,
+    );
+
+    let ref_entry =
+        build_stager_dcs_entry_module_for_graph_routine_dc(sl3_dc, sg)?;
+    let ref_bundled = bundle_dc_module_dependencies(&ref_entry, sg)?;
+    let got_bundled_doc = run_graph_stager_dcs_routine_with_quota(
+        entry_bundler_dc,
+        &[DC_TYPE_STRING, sl3_dc],
+        res.as_ref(),
+        None,
+    )?
+    .context("Missing bundleRoutineEntryForWasmDcs decomposition")?;
+    let got_bundled: Vec<DcChar> =
+        got_bundled_doc.to_dc_string()?.chars().collect();
+    assert_token_slices_match(
+        "sl3_compiler_entry_bundle",
+        &got_bundled,
+        &ref_bundled,
+    )?;
+
+    Ok(())
+}

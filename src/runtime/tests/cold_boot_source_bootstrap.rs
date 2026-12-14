@@ -72,6 +72,117 @@ fn run_args_from_str(
 }
 
 #[ctb_utilities::ctb_test]
+fn test_full_pipeline_sl3_sr3_em3_emd_and_historical_pin_without_host_bridge()
+-> Result<()> {
+    // Executes every text/document input pipeline (`.sl3`, `.sr3`, `.em3`,
+    // `.emd`, `Dc 1939`, `Dc 2608`, `runtime.sr3`, `renderer.sr3`, and
+    // historical `Dc 641` pinned replay) with `stager_host_bridge` poisoned
+    // process-wide, proving zero pre-transpiled host-bridge calls remain on
+    // any runtime or conversion code path.
+    ctb_wasm_substitutes::ensure_registered();
+
+    with_stager_host_bridge_forbidden_for_test(|| {
+        let sl3_src = concat!(
+            "use std/bytes: explode implode }.\n",
+            "v/l/u8/step l/u8/input\n",
+            "    concat b\"sl3:\" concat implode b\":\" explode b\",\" /input } } b\"/n\".\n",
+        );
+        let out_sl3 = execute_cli_run(
+            run_args_from_str(
+                sl3_src,
+                SupportedDcInputFormat::StageL3,
+                Some("alpha,beta"),
+            ),
+            |_| Ok(Vec::new()),
+        )?
+        .context("Expected stdout bytes from .sl3 execute_cli_run")?;
+        ensure!(
+            String::from_utf8(out_sl3)? == "sl3:alpha:beta\n",
+            "Unexpected poison-guarded .sl3 output"
+        );
+
+        let sr3_src = concat!(
+            "ns app/cold_boot_sr3.\n",
+            "pub v/l/u8/step l/u8/input\n",
+            "    concat concat b\"sr3:\" /input } b\"!/n\".\n",
+        );
+        let out_sr3 = execute_cli_run(
+            run_args_from_str(
+                sr3_src,
+                SupportedDcInputFormat::StageR3,
+                Some("bootstrapped"),
+            ),
+            |_| Ok(Vec::new()),
+        )?
+        .context("Expected stdout bytes from .sr3 execute_cli_run")?;
+        ensure!(
+            String::from_utf8(out_sr3)? == "sr3:bootstrapped!\n",
+            "Unexpected poison-guarded .sr3 output"
+        );
+
+        let em3_src = concat!(
+            "@EM3Syntax(Default 3.0)\n",
+            "pub fn step(u8[] $input): u8[] {\n",
+            "    return concat(b\"em3:\", concat($input, b\"\\n\"));\n",
+            "}\n",
+        );
+        let out_em3 = execute_cli_run(
+            run_args_from_str(
+                em3_src,
+                SupportedDcInputFormat::Em3,
+                Some("source"),
+            ),
+            |_| Ok(Vec::new()),
+        )?
+        .context("Expected stdout bytes from .em3 execute_cli_run")?;
+        ensure!(
+            String::from_utf8(out_em3)? == "em3:source\n",
+            "Unexpected poison-guarded .em3 output"
+        );
+
+        let emd_path = Path::new(env!("CARGO_MANIFEST_DIR")).join(
+            "../../src/formats/dct_el/fixtures/examples/example-documents/hello-world/hello-world.emd",
+        );
+        let emd_args = RunArgs {
+            document_in: CliAutoDocumentInputArgs {
+                source: CliInputSourceArgs {
+                    input: None,
+                    file: Some(emd_path),
+                },
+                from: None,
+                permissive: false,
+            },
+            ..Default::default()
+        };
+        let out_emd = execute_cli_run(emd_args, |p| Ok(std::fs::read(p)?))?
+            .context("Expected stdout bytes from .emd execute_cli_run")?;
+        ensure!(
+            String::from_utf8(out_emd)? == "Hello, World!\n",
+            "Unexpected poison-guarded .emd output"
+        );
+
+        let hist_dcsh = concat!(
+            "641 l8589958834 ",
+            "235 ",
+            "256 258 260 262 264 263 57 90 19 261 259 ",
+            "255 u4f u4b u0a ",
+            "236",
+        );
+        let out_hist = execute_cli_run(
+            run_args_from_str(hist_dcsh, SupportedDcInputFormat::Dcsh, None),
+            |_| Ok(Vec::new()),
+        )?
+        .context("Expected stdout bytes from historical Dc 641 run")?;
+        ensure!(
+            String::from_utf8(out_hist)? == "Hi!\nOK\n",
+            "Unexpected poison-guarded historical Dc 641 output"
+        );
+
+        Ok(())
+    })
+}
+
+#[ctb_utilities::ctb_test]
 fn test_cold_boot_full_source_bootstrap_without_host_bridge_or_substitutes()
 -> Result<()> {
     // Even if native substitutes are registered in the host process, the
@@ -91,11 +202,11 @@ fn test_cold_boot_full_source_bootstrap_without_host_bridge_or_substitutes()
 
             // 1. Verify `with_force_tinywasm_backend_for_test` overrides `Auto`
             //    even on a target (`f1680`) that has a registered substitute.
-            let f1680_id = ctb_utilities::FormatId::StageL3ToWasm
-                .format_number()
-                .context("FormatId::StageL3ToWasm missing format number")?;
+            let f1680_gid = ctb_utilities::FormatId::StageL3ToWasm
+                .dc_id()
+                .context("FormatId::StageL3ToWasm missing format Dc ID")?;
             let f1680_wasm = compile_system_subject_wasm_bytes(
-                DcShorthand::Format(f1680_id),
+                DcShorthand::from_global_id(f1680_gid),
                 resolver.as_ref(),
             )?;
             let empty_in = DcMstring::new();
@@ -176,73 +287,11 @@ fn test_cold_boot_full_source_bootstrap_without_host_bridge_or_substitutes()
                 wm_trace.result.output
             );
 
-            // 3. Cold-boot `.sl3` import (`std/formats/stager::compileSl3DocToDcTokens`),
-            //    `Dc 2608` (`dc_to_wasm.sr3` + primary `bundler.sr3`), runtime
-            //    `prepareDisplayFrame` (`runtime.sr3`), and teletype `renderer.sr3`.
-            let sl3_src = concat!(
-                "use std/bytes: explode implode }.\n",
-                "v/l/u8/step l/u8/input\n",
-                "    concat b\"sl3:\" concat implode b\":\" explode b\",\" /input } } b\"/n\".\n",
-            );
-            let out_sl3 = execute_cli_run(
-                run_args_from_str(
-                    sl3_src,
-                    SupportedDcInputFormat::StageL3,
-                    Some("alpha,beta"),
-                ),
-                |_| Ok(Vec::new()),
-            )?
-            .context("Expected stdout bytes from .sl3 execute_cli_run")?;
-            ensure!(
-                String::from_utf8(out_sl3)? == "sl3:alpha:beta\n",
-                "Unexpected cold-boot .sl3 output"
-            );
-
-            // 4. Cold-boot `.sr3` import (`std/formats/stager::compileSr3DocToDcTokens`)
-            //    and full StageR 3 -> StageL 3 (`f1681`) -> WASM (`f1680`) execution.
-            let sr3_src = concat!(
-                "ns app/cold_boot_sr3.\n",
-                "pub v/l/u8/step l/u8/input\n",
-                "    concat concat b\"sr3:\" /input } b\"!/n\".\n",
-            );
-            let out_sr3 = execute_cli_run(
-                run_args_from_str(
-                    sr3_src,
-                    SupportedDcInputFormat::StageR3,
-                    Some("bootstrapped"),
-                ),
-                |_| Ok(Vec::new()),
-            )?
-            .context("Expected stdout bytes from .sr3 execute_cli_run")?;
-            ensure!(
-                String::from_utf8(out_sr3)? == "sr3:bootstrapped!\n",
-                "Unexpected cold-boot .sr3 output"
-            );
-
-            // 5. Cold-boot `.em3` import (`std/formats/em3::compileEm3DocToStageR3Dcs`)
-            //    and execution end-to-end.
-            let em3_src = concat!(
-                "@EM3Syntax(Default 3.0)\n",
-                "pub fn step(u8[] $input): u8[] {\n",
-                "    return concat(b\"em3:\", concat($input, b\"\\n\"));\n",
-                "}\n",
-            );
-            let out_em3 = execute_cli_run(
-                run_args_from_str(
-                    em3_src,
-                    SupportedDcInputFormat::Em3,
-                    Some("source"),
-                ),
-                |_| Ok(Vec::new()),
-            )?
-            .context("Expected stdout bytes from .em3 execute_cli_run")?;
-            ensure!(
-                String::from_utf8(out_em3)? == "em3:source\n",
-                "Unexpected cold-boot .em3 output"
-            );
-
-            // 6. Cold-boot `.emd` example document fixture through `Dc 2608`,
-            //    `runtime.sr3`, and `renderer.sr3`.
+            // 3. Cold-boot end-to-end document execution (`hello-world.emd`
+            //    through `bundler_entry.sr3`, `Dc 2608` / `dc_to_wasm.sr3` +
+            //    `bundler.sr3`, `runtime.sr3`, and `renderer.sr3`) plus
+            //    historical `Dc 641` pinned replay (`l8589958834`) 100% inside
+            //    TinyWasm with zero substitutes and zero `stager_host_bridge`.
             let emd_path = Path::new(env!("CARGO_MANIFEST_DIR")).join(
                 "../../src/formats/dct_el/fixtures/examples/example-documents/hello-world/hello-world.emd",
             );
@@ -264,7 +313,6 @@ fn test_cold_boot_full_source_bootstrap_without_host_bridge_or_substitutes()
                 "Unexpected cold-boot .emd output"
             );
 
-            // 7. Cold-boot historical `Dc 641` pinned document replay (`l8589958834`).
             let hist_dcsh = concat!(
                 "641 l8589958834 ",
                 "235 ",

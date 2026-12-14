@@ -11288,11 +11288,18 @@ v/l/parsedMod/parseAllModules l/dcVal/tokens
 : into a canonical StageL 3 Token-Dc stream (`l/dcVal`).
 : @dc l8589983114
 v/l/dcVal/stager3ToStagel3Tokens l/dcVal/tokens
-    const l/parsedMod/mods parseAllModules /tokens.
+    const l/parsedMod/rawMods parseAllModules /tokens.
     let b/anyStageR false.
-    foreach parsedMod/pm: /mods
-        if field /pm u32:0 } set /anyStageR true.
+    const buf/parsedMod/ordBuf bufNew parsedMod: len /rawMods.
+    foreach parsedMod/pm: /rawMods
+        if not field /pm u32:0
+            bufPush /ordBuf /pm.
+    foreach parsedMod/pm: /rawMods
+        if field /pm u32:0
+            set /anyStageR true.
+            bufPush /ordBuf /pm.
     if not /anyStageR } fault.
+    const l/parsedMod/mods bufFreeze /ordBuf.
     const tup: compEnv l/modScope }/built buildCompEnv /mods.
     const compEnv/env field /built u32:0.
     const l/modScope/scopes field /built u32:1.

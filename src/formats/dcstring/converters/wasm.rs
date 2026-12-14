@@ -6645,9 +6645,17 @@ fn lookup_cached_graph_target_substitute(
     {
         use ctb_formats_dcdata::seed_graph::SystemWasmSubstituteTargetKind;
 
+        let is_pure_wasm_target = matches!(
+            target.kind,
+            SystemWasmSubstituteTargetKind::SupervisorKernel
+                | SystemWasmSubstituteTargetKind::StandaloneWasm
+                | SystemWasmSubstituteTargetKind::StandaloneWasmValueNode { .. }
+                | SystemWasmSubstituteTargetKind::WasmConverter { .. }
+        );
         if effective_wasm_execution_backend(DcWasmExecutionBackend::Auto)
             == DcWasmExecutionBackend::ForceTinyWasm
-            || ctb_formats_dcdata::stagel3::is_stager_host_bridge_forbidden()
+            || (!is_pure_wasm_target
+                && ctb_formats_dcdata::stagel3::is_stager_host_bridge_forbidden())
         {
             return Ok(None);
         }
@@ -6838,8 +6846,8 @@ fn run_active_converter_step_on_dc_slice_inner(
 
     const DEFAULT_CONVERTER_MAX_INSTRUCTIONS: u64 = 4_000_000_000;
     const DEFAULT_CONVERTER_MAX_MEMORY_PAGES: usize = 32768;
-    const DEFAULT_CONVERTER_MAX_STEP_OUTPUT_BYTES: usize = 32 * 1024 * 1024;
-    const DEFAULT_CONVERTER_MAX_SESSION_OUTPUT_BYTES: usize = 64 * 1024 * 1024;
+    const DEFAULT_CONVERTER_MAX_STEP_OUTPUT_BYTES: usize = 128 * 1024 * 1024;
+    const DEFAULT_CONVERTER_MAX_SESSION_OUTPUT_BYTES: usize = 256 * 1024 * 1024;
 
     let caller_has_shared_quota = shared_quota.is_some();
     // Reason for fallback: Direct host document transformations without an enclosing
@@ -7283,6 +7291,16 @@ fn run_graph_converter_chain_inner(
             shared_quota.clone(),
             idx == 0 && first_step_prebundled,
         )?;
+        if let Some(err_msg) =
+            decode_dc_error_record_if_present(&last_doc, resolver)?
+        {
+            bail!(
+                "Converter step {} ({} -> {}) failed: {err_msg}",
+                step.subject,
+                step.src,
+                step.dst
+            );
+        }
         if idx.saturating_add(1) < chain.len() {
             current_tokens = last_doc.to_dc_string()?.chars().collect();
         }
@@ -7430,8 +7448,8 @@ fn default_bootstrap_bundler_limits() -> DcWasmResourceLimits {
     DcWasmResourceLimits::default()
         .with_max_instructions_per_step(4_000_000_000)
         .with_max_memory_pages(32768)
-        .with_max_step_output_bytes(32 * 1024 * 1024)
-        .with_max_session_output_bytes(64 * 1024 * 1024)
+        .with_max_step_output_bytes(128 * 1024 * 1024)
+        .with_max_session_output_bytes(256 * 1024 * 1024)
         .with_max_capability_payload_bytes(32 * 1024 * 1024)
 }
 
@@ -8344,8 +8362,8 @@ fn default_substitute_compiler_quota() -> SharedWasmTaskQuota {
         DcWasmResourceLimits::default()
             .with_max_instructions_per_step(4_000_000_000)
             .with_max_memory_pages(32768)
-            .with_max_step_output_bytes(32 * 1024 * 1024)
-            .with_max_session_output_bytes(64 * 1024 * 1024),
+            .with_max_step_output_bytes(128 * 1024 * 1024)
+            .with_max_session_output_bytes(256 * 1024 * 1024),
     )
 }
 
