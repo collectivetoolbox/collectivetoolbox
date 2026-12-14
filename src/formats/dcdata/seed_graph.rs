@@ -143,7 +143,7 @@ pub struct ActiveConverterStep<'a> {
 /// Version tag mixed into offline native substitute bundle fingerprints whenever
 /// [`discover_graph_wasm_substitute_snapshots`] or
 /// [`SeedGraphIndex::discover_system_wasm_substitute_targets`] selection rules change.
-pub const SYSTEM_WASM_SUBSTITUTE_DISCOVERY_VERSION: u32 = 2;
+pub const SYSTEM_WASM_SUBSTITUTE_DISCOVERY_VERSION: u32 = 3;
 
 /// Classification of an auto-discovered runnable graph node or Dc eligible for
 /// Guix-style native safe-Rust substitute compilation.
@@ -392,6 +392,8 @@ pub struct SeedGraphIndex {
     pub(crate) entity_class_by_id: HashMap<u128, DcShorthand>,
     /// Semantics-free raw node token posting index (populated lazily on first raw query).
     pub(crate) raw_posting_index: std::sync::OnceLock<RawNodePostingIndex>,
+    /// Cached result of [`Self::is_pure_bundled_system_snapshot`].
+    pub(crate) pure_bundled_snapshot: std::sync::OnceLock<bool>,
 }
 
 #[derive(Debug, Clone)]
@@ -2315,6 +2317,7 @@ impl SeedGraphIndex {
             system_block_most_recent_node_id,
             entity_class_by_id,
             raw_posting_index: std::sync::OnceLock::new(),
+            pure_bundled_snapshot: std::sync::OnceLock::new(),
         }
     }
 
@@ -5017,17 +5020,27 @@ impl SeedGraphIndex {
         if self.from_asset_bundle {
             return true;
         }
-        if self.nodes.is_empty()
-            || self.bundled_origin_node_ids.len() != self.nodes.len()
-        {
-            return false;
-        }
-        let Some(last) = self.nodes.last() else {
-            return false;
-        };
-        Self::shared_with_history().is_ok_and(|hist| {
-            hist.get_node(last.id)
-                .is_some_and(|hn| hn.tokens == last.tokens)
+        *self.pure_bundled_snapshot.get_or_init(|| {
+            if self.nodes.is_empty()
+                || self.bundled_origin_node_ids.len() != self.nodes.len()
+            {
+                return false;
+            }
+            let Some(last) = self.nodes.last() else {
+                return false;
+            };
+            let matches_hist = Self::shared_with_history().is_ok_and(|hist| {
+                hist.get_node(last.id)
+                    .is_some_and(|hn| hn.tokens == last.tokens)
+            });
+            if !matches_hist {
+                return false;
+            }
+            Self::shared().is_ok_and(|shared| {
+                shared
+                    .system_block_most_recent_node_id()
+                    .is_some_and(|head_wm| last.id <= head_wm)
+            })
         })
     }
 
@@ -5759,22 +5772,53 @@ impl SeedGraphIndex {
         }
 
         // 3. Standalone Short / Format `pub dc/<shorthand>` StageL/StageR entrypoints
-        // plus primary StageR 3 `(dcs -> dcs)` bundler entrypoints.
-        let mut bundler_entry_subjects: BTreeSet<DcShorthand> = BTreeSet::new();
-        if let Ok(exports) = self.resolve_stagel_namespace_exports(&[
-            String::from("std"),
-            String::from("formats"),
-            String::from("dcstring"),
-            String::from("bundler_entry"),
-        ]) {
-            for sym in [
-                "bundleModuleForWasmConverterDcs",
-                "bundleModuleDepsDcs",
-                "bundleRoutineEntryForWasmDcs",
-            ] {
-                if let Some(&sh_sym) = exports.get(sym).and_then(|v| v.first())
-                {
-                    bundler_entry_subjects.insert(sh_sym);
+        // plus primary StageR 3 `(dcs -> dcs)` bundler entrypoints (all snapshots)
+        // and HEAD CLI/runtime/renderer `(dcs -> dcs)` entrypoints (`strict == true`).
+        let mut long_entrypoint_subjects: BTreeSet<DcShorthand> = BTreeSet::new();
+        for (only_at_head, ns, syms) in [
+            (
+                false,
+                &["std", "formats", "dcstring", "bundler_entry"][..],
+                &[
+                    "bundleModuleForWasmConverterDcs",
+                    "bundleModuleDepsDcs",
+                    "bundleRoutineEntryForWasmDcs",
+                ][..],
+            ),
+            (
+                true,
+                &["std", "formats", "stager"][..],
+                &["compileSl3DocToDcTokens", "compileSr3DocToDcTokens"][..],
+            ),
+            (
+                true,
+                &["std", "formats", "em3"][..],
+                &["compileEm3DocToStageR3Dcs"][..],
+            ),
+            (
+                true,
+                &["std", "runtime", "runtime"][..],
+                &["prepareDisplayFrame"][..],
+            ),
+            (
+                true,
+                &["std", "renderer", "renderer"][..],
+                &["renderFrameToTeletypeDcs"][..],
+            ),
+        ] {
+            if only_at_head && !strict {
+                continue;
+            }
+            let ns_vec: Vec<String> =
+                ns.iter().map(|s| String::from(*s)).collect();
+            if let Ok(exports) = self.resolve_stagel_namespace_exports(&ns_vec)
+            {
+                for &sym in syms {
+                    if let Some(&sh_sym) =
+                        exports.get(sym).and_then(|v| v.first())
+                    {
+                        long_entrypoint_subjects.insert(sh_sym);
+                    }
                 }
             }
         }
@@ -5783,7 +5827,7 @@ impl SeedGraphIndex {
                 || (!matches!(
                     subj,
                     DcShorthand::Short(_) | DcShorthand::Format(_)
-                ) && !bundler_entry_subjects.contains(&subj))
+                ) && !long_entrypoint_subjects.contains(&subj))
             {
                 continue;
             }
@@ -5897,11 +5941,94 @@ impl SeedGraphIndex {
         &self,
         target: &SystemWasmSubstituteTarget,
     ) -> Result<[u8; 32]> {
+        self.compute_substitute_target_revision_sha256_inner(target, None)
+    }
+
+    #[allow(
+        clippy::too_many_lines,
+        reason = "Handles all WASM, StageL, and StageR substitute target kinds uniformly with optional dependency-footprint recording"
+    )]
+    fn compute_substitute_target_revision_sha256_inner(
+        &self,
+        target: &SystemWasmSubstituteTarget,
+        mut watch_out: Option<(
+            &mut HashSet<DcShorthand>,
+            &mut HashSet<Vec<u32>>,
+        )>,
+    ) -> Result<[u8; 32]> {
         fn push_sh_bytes(buf: &mut Vec<u8>, tok: DcShorthand) -> Result<()> {
             buf.extend_from_slice(&tok.to_global_id()?.to_le_bytes());
             Ok(())
         }
-        fn push_dc_chars(buf: &mut Vec<u8>, chars: &[DcChar]) {
+        fn record_bundled_footprint(
+            chars: &[DcChar],
+            watch_dcs: &mut HashSet<DcShorthand>,
+            watch_fp_sigs: &mut HashSet<Vec<u32>>,
+        ) {
+            use crate::dc::{
+                DC_BEGIN_FORMAT_REPRESENTATION, DC_BEGIN_LITERAL,
+                DC_BEGIN_USE_IMPORT, DC_END_FORMAT_REPRESENTATION,
+                DC_END_LITERAL, DC_FILE_PATH_DELIMITER, DC_NAMESPACE_DECL,
+            };
+            watch_dcs.insert(DcShorthand::Short(2580));
+            let mut idx = 0usize;
+            while let Some(&ch) = chars.get(idx) {
+                let sh_tok = DcShorthand::from_global_id(ch.to_u128());
+                watch_dcs.insert(sh_tok);
+                if sh_tok == DcShorthand::Short(2535) {
+                    watch_dcs.insert(DcShorthand::Short(2536));
+                } else if sh_tok == DcShorthand::Short(2536) {
+                    watch_dcs.insert(DcShorthand::Short(2535));
+                }
+                if (ch == DC_NAMESPACE_DECL || ch == DC_BEGIN_USE_IMPORT)
+                    && let Some(&open_ch) = chars.get(idx.saturating_add(1))
+                    && (open_ch == DC_BEGIN_FORMAT_REPRESENTATION
+                        || open_ch == DC_BEGIN_LITERAL)
+                {
+                    let close_ch = if open_ch == DC_BEGIN_FORMAT_REPRESENTATION
+                    {
+                        DC_END_FORMAT_REPRESENTATION
+                    } else {
+                        DC_END_LITERAL
+                    };
+                    let mut depth = 0usize;
+                    let mut cursor = idx.saturating_add(1);
+                    let mut sig = Vec::new();
+                    while let Some(&fch) = chars.get(cursor) {
+                        cursor = cursor.saturating_add(1);
+                        if fch == open_ch {
+                            depth = depth.saturating_add(1);
+                        } else if fch == close_ch {
+                            depth = depth.saturating_sub(1);
+                            if depth == 0 {
+                                break;
+                            }
+                        } else if fch == DC_FILE_PATH_DELIMITER {
+                            sig.push(u32::from(b'/'));
+                        } else if let DcShorthand::Unicode(cp) =
+                            DcShorthand::from_global_id(fch.to_u128())
+                        {
+                            sig.push(cp);
+                        }
+                    }
+                    if !sig.is_empty() {
+                        watch_fp_sigs.insert(sig);
+                    }
+                }
+                idx = idx.saturating_add(1);
+            }
+        }
+        fn push_dc_chars(
+            buf: &mut Vec<u8>,
+            chars: &[DcChar],
+            watch: &mut Option<(
+                &mut HashSet<DcShorthand>,
+                &mut HashSet<Vec<u32>>,
+            )>,
+        ) {
+            if let Some((wd, wfp)) = watch.as_mut() {
+                record_bundled_footprint(chars, wd, wfp);
+            }
             let stripped =
                 crate::stagel3::dc_tokens::strip_comment_frames(chars);
             // Reason for fallback: slice length in memory never exceeds u64::MAX on 32/64-bit targets.
@@ -5916,22 +6043,44 @@ impl SeedGraphIndex {
             buf: &mut Vec<u8>,
             tokens: &[DcShorthand],
             visited: &mut HashSet<DcShorthand>,
+            watch: &mut Option<(
+                &mut HashSet<DcShorthand>,
+                &mut HashSet<Vec<u32>>,
+            )>,
         ) -> Result<()> {
+            if let Some((wd, _)) = watch.as_mut() {
+                for &raw_tok in tokens {
+                    wd.insert(raw_tok);
+                }
+            }
             let expanded = sg.expand_interned_string_nodes(tokens);
             // Reason for fallback: slice length in memory never exceeds u64::MAX on 32/64-bit targets.
             let len_u64 = u64::try_from(expanded.len()).unwrap_or(u64::MAX);
             buf.extend_from_slice(&len_u64.to_le_bytes());
             for tok in expanded {
+                if let Some((wd, _)) = watch.as_mut() {
+                    wd.insert(tok);
+                }
                 push_sh_bytes(buf, tok)?;
                 if visited.insert(tok)
                     && let Some((_, _, _, helper_toks)) =
                         sg.resolve_active_wasm_definition_entry(tok)
                 {
                     buf.push(0xE1);
-                    push_expanded_wasm_tokens(sg, buf, &helper_toks, visited)?;
+                    push_expanded_wasm_tokens(
+                        sg,
+                        buf,
+                        &helper_toks,
+                        visited,
+                        watch,
+                    )?;
                 }
             }
             Ok(())
+        }
+
+        if let Some((wd, _)) = watch_out.as_mut() {
+            wd.insert(target.subject);
         }
 
         let mut buf: Vec<u8> = Vec::with_capacity(512);
@@ -5950,6 +6099,7 @@ impl SeedGraphIndex {
                     &mut buf,
                     &resolved.definition_tokens,
                     &mut visited,
+                    &mut watch_out,
                 )?;
             }
             SystemWasmSubstituteTargetKind::StandaloneWasm => {
@@ -5968,12 +6118,16 @@ impl SeedGraphIndex {
                     &mut buf,
                     tokens,
                     &mut visited,
+                    &mut watch_out,
                 )?;
             }
             SystemWasmSubstituteTargetKind::StandaloneWasmValueNode {
                 node_id,
             } => {
                 buf.push(3);
+                if let Some((wd, _)) = watch_out.as_mut() {
+                    wd.insert(DcShorthand::Long(*node_id));
+                }
                 let node = self.get_active_node(*node_id).with_context(|| {
                     format!(
                         "Standalone WASM value node l{node_id} missing from snapshot"
@@ -5985,6 +6139,7 @@ impl SeedGraphIndex {
                     &mut buf,
                     &node.tokens,
                     &mut visited,
+                    &mut watch_out,
                 )?;
             }
             SystemWasmSubstituteTargetKind::WasmConverter { src, dst } => {
@@ -6010,6 +6165,7 @@ impl SeedGraphIndex {
                     &mut buf,
                     tokens,
                     &mut visited,
+                    &mut watch_out,
                 )?;
             }
             SystemWasmSubstituteTargetKind::StageLConverter { .. }
@@ -6024,8 +6180,8 @@ impl SeedGraphIndex {
                         &entry_tokens,
                         self,
                     )?;
-                push_dc_chars(&mut buf, &bundled);
-                let (_, conv_toks) = self
+                push_dc_chars(&mut buf, &bundled, &mut watch_out);
+                let (conv_def_id, conv_toks) = self
                     .resolve_active_converter_routine(
                         sh(DC_BEGIN_MODULE),
                         sh(DC_BEGIN_WASM_PROGRAM),
@@ -6033,12 +6189,16 @@ impl SeedGraphIndex {
                     .context(
                         "Missing active StageL -> WASM converter routine in snapshot",
                     )?;
+                if let Some((wd, _)) = watch_out.as_mut() {
+                    wd.insert(DcShorthand::Long(conv_def_id));
+                }
                 let mut visited = HashSet::new();
                 push_expanded_wasm_tokens(
                     self,
                     &mut buf,
                     conv_toks,
                     &mut visited,
+                    &mut watch_out,
                 )?;
             }
             SystemWasmSubstituteTargetKind::StageRConverter { .. }
@@ -6065,7 +6225,7 @@ impl SeedGraphIndex {
                         &entry_tokens,
                         self,
                     )?;
-                push_dc_chars(&mut buf, &bundled);
+                push_dc_chars(&mut buf, &bundled, &mut watch_out);
                 let chain = self
                     .resolve_active_converter_chain(
                         sh(DC_BEGIN_STAGER_MODULE),
@@ -6075,6 +6235,9 @@ impl SeedGraphIndex {
                         "Missing active StageR -> WASM converter chain in snapshot",
                     )?;
                 for step in &chain {
+                    if let Some((wd, _)) = watch_out.as_mut() {
+                        wd.insert(step.subject);
+                    }
                     push_sh_bytes(&mut buf, step.subject)?;
                     match &step.body {
                         ActiveConverterBody::Wasm(toks) => {
@@ -6084,10 +6247,61 @@ impl SeedGraphIndex {
                                 &mut buf,
                                 toks,
                                 &mut visited,
+                                &mut watch_out,
                             )?;
                         }
-                        ActiveConverterBody::StageL(chars) => {
-                            push_dc_chars(&mut buf, chars);
+                        ActiveConverterBody::StageL(_) => {
+                            static STAGEL_STEP_CLOSURE_CACHE: std::sync::OnceLock<
+                                std::sync::Mutex<
+                                    HashMap<
+                                        (u64, DcShorthand),
+                                        Arc<Vec<DcChar>>,
+                                    >,
+                                >,
+                            > = std::sync::OnceLock::new();
+
+                            let step_key = (self.instance_id(), step.subject);
+                            let cache = STAGEL_STEP_CLOSURE_CACHE
+                                .get_or_init(|| {
+                                    std::sync::Mutex::new(HashMap::new())
+                                });
+                            let cached_bundled = cache
+                                .lock()
+                                .ok()
+                                .and_then(|g| g.get(&step_key).cloned());
+                            let bundled_step =
+                                if let Some(hit) = cached_bundled {
+                                    hit
+                                } else {
+                                    let step_dc = DcChar::from_u128(
+                                        step.subject.to_global_id()?,
+                                    );
+                                    let step_entry = crate::stagel3::seed_linker::build_entry_module_for_graph_routine_dc(
+                                        step_dc,
+                                        self,
+                                    )?;
+                                    let full = Arc::new(
+                                        crate::stagel3::seed_linker::bundle_dc_module_dependencies(
+                                            &step_entry,
+                                            self,
+                                        )?,
+                                    );
+                                    if let Ok(mut guard) = cache.lock() {
+                                        if guard.len() >= 1024 {
+                                            guard.clear();
+                                        }
+                                        guard.insert(
+                                            step_key,
+                                            Arc::clone(&full),
+                                        );
+                                    }
+                                    full
+                                };
+                            push_dc_chars(
+                                &mut buf,
+                                &bundled_step,
+                                &mut watch_out,
+                            );
                         }
                     }
                 }
@@ -6332,124 +6546,409 @@ pub fn discover_graph_wasm_substitute_snapshots_filtered_since(
         return Ok(Vec::new());
     }
 
-    // Reason for fallback: On `musl`, `stager_host_bridge`'s fine-grained `Rc`/`Vec` allocations
-    // contend heavily on `mallocng`'s global allocator lock across multiple threads, so keep
-    // discovery single-threaded on `musl` and cap at 4 threads elsewhere.
-    let worker_count = if cfg!(target_env = "musl") {
-        1
-    } else {
-        std::thread::available_parallelism()
-            .map(std::num::NonZeroUsize::get)
-            .unwrap_or(2)
-            .min(4)
-            .min(active_watermarks.len())
-            .max(1)
+    // Build `head_sg` once to index all historical statement IDs, value nodes,
+    // and `f229` file-path context nodes so unchanged watermarks and unchanged
+    // targets can be skipped via exact delta-footprint intersection.
+    let head_sg = SeedGraphIndex::from_nodes_with_single_props(
+        ordered.clone(),
+        &single_props,
+    );
+    let sh_in_ctx = sh(DC_IN_CONTEXT_OF);
+    let sh_fp_delim = sh(crate::dc::DC_FILE_PATH_DELIMITER);
+    let mut head_ctx_ids_by_fp_sig: HashMap<Vec<u32>, Vec<u128>> =
+        HashMap::new();
+    for &(verb, obj) in head_sg.direct_subjects_by_verb_obj.keys() {
+        if verb == sh_in_ctx
+            && let DcShorthand::Long(ctx_id) = obj
+            && let Some(ctx_node) = head_sg.get_node(ctx_id)
+        {
+            let expanded = head_sg.expand_interned_string_nodes(&ctx_node.tokens);
+            let mut sig = Vec::new();
+            for &t in &expanded {
+                if t == sh_fp_delim {
+                    sig.push(u32::from(b'/'));
+                } else if let DcShorthand::Unicode(cp) = t {
+                    sig.push(cp);
+                }
+            }
+            if !sig.is_empty() {
+                head_ctx_ids_by_fp_sig
+                    .entry(sig)
+                    .or_default()
+                    .push(ctx_id);
+            }
+        }
+    }
+
+    let expand_subject_in_head = |tok: DcShorthand,
+                                  out: &mut HashSet<DcShorthand>| {
+        out.insert(tok);
+        if let Some(stmt_ids) = head_sg.subject_all_stmt_ids.get(&tok) {
+            for &stmt_id in stmt_ids {
+                out.insert(DcShorthand::Long(stmt_id));
+                if let Some(hv_list) = head_sg.has_val_stmt_ids_by_has_a.get(&stmt_id)
+                {
+                    for &(hv_id, val_tok) in hv_list {
+                        out.insert(DcShorthand::Long(hv_id));
+                        if let DcShorthand::Long(val_nid) = val_tok
+                            && code_val_ids.contains(&val_nid)
+                        {
+                            out.insert(val_tok);
+                            if let Some(vnode) = head_sg.get_node(val_nid) {
+                                for &inner_tok in &vnode.tokens {
+                                    if matches!(inner_tok, DcShorthand::Long(id) if code_val_ids.contains(&id))
+                                    {
+                                        out.insert(inner_tok);
+                                        if let Some(istmts) = head_sg
+                                            .subject_all_stmt_ids
+                                            .get(&inner_tok)
+                                        {
+                                            for &isid in istmts {
+                                                out.insert(DcShorthand::Long(
+                                                    isid,
+                                                ));
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
     };
 
-    let ordered_ref = &ordered;
-    let single_props_ref = &single_props;
-    let active_wms_ref = &active_watermarks;
-    let per_wm_batches: Vec<
-        Vec<(u128, bool, Vec<(SystemWasmSubstituteTarget, String)>)>,
-    > = std::thread::scope(|scope| {
-        let mut handles = Vec::with_capacity(worker_count);
-        for worker_idx in 0..worker_count {
-            handles.push(scope.spawn(move || -> Result<
-                Vec<(u128, bool, Vec<(SystemWasmSubstituteTarget, String)>)>,
-            > {
-                let mut local = Vec::new();
-                let mut idx = worker_idx;
-                while let Some(&wm_id) = active_wms_ref.get(idx) {
-                    idx = idx.saturating_add(worker_count);
-                    let is_head = wm_id == head_id;
-                    let prefix_end =
-                        ordered_ref.partition_point(|n| n.id <= wm_id);
-                    let prefix_nodes = ordered_ref
-                        .get(..prefix_end)
-                        .context("Watermark partition_point out of bounds")?
-                        .to_vec();
-                    let bundled_ids: HashSet<u128> = prefix_nodes
-                        .iter()
-                        .filter(|n| {
-                            (SYSTEM_REGION_START..=SYSTEM_REGION_END)
-                                .contains(&n.id)
-                        })
-                        .map(|n| n.id)
-                        .collect();
-                    let mut sg = SeedGraphIndex::from_nodes_with_single_props(
-                        prefix_nodes,
-                        single_props_ref,
-                    );
-                    sg.bundled_origin_node_ids = bundled_ids;
-                    if (SYSTEM_REGION_START..=SYSTEM_REGION_END)
-                        .contains(&wm_id)
-                    {
-                        sg.system_block_most_recent_node_id = Some(wm_id);
-                    }
-                    let sg = Arc::new(sg);
-                    SeedGraphIndex::register_arc(&sg);
-
-                    let targets = sg
-                        .discover_wasm_substitute_targets_inner_filtered(
-                            is_head,
-                            &|subj_gid| {
-                                let probe = SystemWasmSubstituteTarget {
-                                    subject: DcShorthand::from_global_id(
-                                        subj_gid,
-                                    ),
-                                    global_id: subj_gid,
-                                    defining_node_id: 0,
-                                    chunk_prefix: String::new(),
-                                    kind: SystemWasmSubstituteTargetKind::StageRRoutineDcs,
-                                };
-                                include_target(&probe)
-                            },
-                        )?;
-                    let mut computed = Vec::new();
-                    for target in targets {
-                        if !include_target(&target) {
-                            continue;
-                        }
-                        let rev_hex = match sg
-                            .compute_substitute_target_revision_hex(&target)
-                        {
-                            Ok(h) => h,
-                            Err(err) if !is_head => {
-                                warn_fmt!(
-                                    "Skipping broken historical revision of {} at watermark l{wm_id}: {err:#}",
-                                    target.subject
-                                );
-                                continue;
-                            }
-                            Err(err) => return Err(err),
-                        };
-                        computed.push((target, rev_hex));
-                    }
-                    local.push((wm_id, is_head, computed));
+    let long_entrypoint_names: HashSet<&str> = HashSet::from([
+        "bundleModuleForWasmConverterDcs",
+        "bundleModuleDepsDcs",
+        "bundleRoutineEntryForWasmDcs",
+    ]);
+    let matching_name_str_ids: HashSet<u128> = head_sg
+        .string_by_node_id
+        .iter()
+        .filter_map(|(&nid, s)| {
+            long_entrypoint_names.contains(s.as_str()).then_some(nid)
+        })
+        .collect();
+    let sh_prog_ident = sh(DC_PROGRAMMATIC_IDENTIFIER);
+    let sh_fmt_desc = sh(DC_DATA_FORMAT_DESCRIPTION);
+    let sh_c_decomp = sh(DC_CANONICAL_DECOMPOSITION);
+    let sh_decomp = sh(DC_DECOMPOSITION);
+    let sh_s_decomp = sh(DC_SEMANTIC_DECOMPOSITION);
+    let sh_equiv = sh(crate::dc::DC_EQUIVALENT_REPRESENTATIONS);
+    let sh_pequiv = sh(crate::dc::DC_PARTIALLY_EQUIVALENT_REPRESENTATIONS);
+    let mut definable_code_subjects: HashSet<DcShorthand> = HashSet::new();
+    for &cid in &code_val_ids {
+        definable_code_subjects.insert(DcShorthand::Long(cid));
+    }
+    for ctx_list in head_ctx_ids_by_fp_sig.values() {
+        for &ctx_id in ctx_list {
+            definable_code_subjects.insert(DcShorthand::Long(ctx_id));
+        }
+    }
+    let mut candidate_long_subjs: HashSet<DcShorthand> = HashSet::new();
+    for node in &ordered {
+        if let Some((verb, subj, obj)) = parse_statement_tokens(&node.tokens) {
+            if (verb == sh_has_a
+                && (obj == sh_c_decomp
+                    || obj == sh_decomp
+                    || obj == sh_s_decomp
+                    || obj == sh_prog_ident
+                    || obj == sh_fmt_desc
+                    || obj == sh_equiv
+                    || obj == sh_pequiv))
+                || verb == sh_c_decomp
+                || verb == sh_decomp
+                || verb == sh_s_decomp
+                || verb == sh_equiv
+                || verb == sh_pequiv
+            {
+                definable_code_subjects.insert(subj);
+                if verb == sh_equiv || verb == sh_pequiv {
+                    definable_code_subjects.insert(obj);
                 }
-                Ok(local)
-            }));
+            }
+            if verb == sh_has_a && obj == sh_fmt_desc {
+                candidate_long_subjs.insert(subj);
+            } else if verb == sh_has_a
+                && obj == sh_prog_ident
+                && let Some(hv_list) =
+                    head_sg.has_val_stmt_ids_by_has_a.get(&node.id)
+                && hv_list.iter().any(|&(_, vt)| {
+                    matches!(vt, DcShorthand::Long(sid) if matching_name_str_ids.contains(&sid))
+                })
+            {
+                candidate_long_subjs.insert(subj);
+            }
         }
-        let mut results = Vec::with_capacity(handles.len());
-        for handle in handles {
-            let batch = handle.join().map_err(|_| {
-                anyhow::anyhow!(
-                    "Worker thread panicked during WASM substitute discovery"
-                )
-            })??;
-            results.push(batch);
+    }
+
+    let subject_could_match_stage = |subj: DcShorthand| -> bool {
+        let Ok(gid) = subj.to_global_id() else {
+            return false;
+        };
+        let is_top_candidate = matches!(
+            subj,
+            DcShorthand::Short(_) | DcShorthand::Format(_)
+        ) || candidate_long_subjs.contains(&subj);
+        if !is_top_candidate {
+            return false;
         }
-        Ok::<_, anyhow::Error>(results)
-    })?;
+        let dummy_sh = DcShorthand::Short(0);
+        for kind in [
+            SystemWasmSubstituteTargetKind::SupervisorKernel,
+            SystemWasmSubstituteTargetKind::StandaloneWasm,
+            SystemWasmSubstituteTargetKind::WasmConverter {
+                src: dummy_sh,
+                dst: dummy_sh,
+            },
+            SystemWasmSubstituteTargetKind::StageLConverter {
+                src: dummy_sh,
+                dst: dummy_sh,
+            },
+            SystemWasmSubstituteTargetKind::StageLRoutineBytes,
+            SystemWasmSubstituteTargetKind::StageLRoutineDcs,
+            SystemWasmSubstituteTargetKind::StageRConverter {
+                src: dummy_sh,
+                dst: dummy_sh,
+            },
+            SystemWasmSubstituteTargetKind::StageRRoutineBytes,
+            SystemWasmSubstituteTargetKind::StageRRoutineDcs,
+        ] {
+            let probe = SystemWasmSubstituteTarget {
+                subject: subj,
+                global_id: gid,
+                defining_node_id: 0,
+                chunk_prefix: String::new(),
+                kind,
+            };
+            if include_target(&probe) {
+                return true;
+            }
+        }
+        false
+    };
+
+    let mut stage_discovery_watch_tokens: HashSet<DcShorthand> = HashSet::new();
+    for &subj in head_sg.subject_all_stmt_ids.keys() {
+        if definable_code_subjects.contains(&subj)
+            && subject_could_match_stage(subj)
+        {
+            expand_subject_in_head(subj, &mut stage_discovery_watch_tokens);
+        }
+    }
+    for &raw_id in &raw_wasm_val_ids {
+        let probe = SystemWasmSubstituteTarget {
+            subject: DcShorthand::Long(raw_id),
+            global_id: raw_id,
+            defining_node_id: raw_id,
+            chunk_prefix: String::new(),
+            kind: SystemWasmSubstituteTargetKind::StandaloneWasmValueNode {
+                node_id: raw_id,
+            },
+        };
+        if include_target(&probe) {
+            expand_subject_in_head(
+                DcShorthand::Long(raw_id),
+                &mut stage_discovery_watch_tokens,
+            );
+        }
+    }
+
+    struct CachedTargetFootprint {
+        target: SystemWasmSubstituteTarget,
+        rev_hex: String,
+        watched_tokens: HashSet<DcShorthand>,
+    }
+
+    let delta_touches_set =
+        |delta: &[LedgerNode], watch: &HashSet<DcShorthand>| -> bool {
+            for n in delta {
+                if raw_wasm_val_ids.contains(&n.id)
+                    && watch.contains(&DcShorthand::Long(n.id))
+                {
+                    return true;
+                }
+                if let Some((verb, subj, obj)) =
+                    parse_statement_tokens(&n.tokens)
+                {
+                    if watch.contains(&subj) {
+                        return true;
+                    }
+                    if (verb == sh_sup
+                        || verb == sh_ret
+                        || verb == sh_in_ctx
+                        || verb == sh_equiv
+                        || verb == sh_pequiv)
+                        && watch.contains(&obj)
+                    {
+                        return true;
+                    }
+                } else if let Some((verb, _, obj, _, _)) =
+                    parse_for_each_statement_spans(&n.tokens)
+                    && (verb != sh_has_a || obj != sh_data_source)
+                {
+                    return true;
+                }
+            }
+            false
+        };
 
     let mut ordered_wm_results: BTreeMap<
         u128,
         (bool, Vec<(SystemWasmSubstituteTarget, String)>),
     > = BTreeMap::new();
-    for batch in per_wm_batches {
-        for (wm_id, is_head, computed) in batch {
-            ordered_wm_results.insert(wm_id, (is_head, computed));
+    let mut prev_prefix_end: Option<usize> = None;
+    let mut prev_had_skipped_error = false;
+    let mut prev_targets: BTreeMap<u128, CachedTargetFootprint> =
+        BTreeMap::new();
+
+    for &wm_id in &active_watermarks {
+        let is_head = wm_id == head_id;
+        let prefix_end = ordered.partition_point(|n| n.id <= wm_id);
+        if let Some(prev_end) = prev_prefix_end
+            && !is_head
+            && !prev_had_skipped_error
+        {
+            let delta = ordered
+                .get(prev_end..prefix_end)
+                .context("Watermark delta slice out of bounds")?;
+            let touches_discovery =
+                delta_touches_set(delta, &stage_discovery_watch_tokens);
+            let touches_any_cached = prev_targets
+                .values()
+                .any(|entry| delta_touches_set(delta, &entry.watched_tokens));
+            if !touches_discovery && !touches_any_cached {
+                let reused: Vec<(SystemWasmSubstituteTarget, String)> =
+                    prev_targets
+                        .values()
+                        .map(|e| (e.target.clone(), e.rev_hex.clone()))
+                        .collect();
+                ordered_wm_results.insert(wm_id, (false, reused));
+                prev_prefix_end = Some(prefix_end);
+                continue;
+            }
         }
+
+        let delta_opt = prev_prefix_end
+            .and_then(|prev_end| ordered.get(prev_end..prefix_end));
+        let prefix_nodes = ordered
+            .get(..prefix_end)
+            .context("Watermark partition_point out of bounds")?
+            .to_vec();
+        let bundled_ids: HashSet<u128> = prefix_nodes
+            .iter()
+            .filter(|n| (SYSTEM_REGION_START..=SYSTEM_REGION_END).contains(&n.id))
+            .map(|n| n.id)
+            .collect();
+        let mut sg = SeedGraphIndex::from_nodes_with_single_props(
+            prefix_nodes,
+            &single_props,
+        );
+        sg.bundled_origin_node_ids = bundled_ids;
+        if (SYSTEM_REGION_START..=SYSTEM_REGION_END).contains(&wm_id) {
+            sg.system_block_most_recent_node_id = Some(wm_id);
+        }
+        let sg = Arc::new(sg);
+        SeedGraphIndex::register_arc(&sg);
+
+        let targets = sg.discover_wasm_substitute_targets_inner_filtered(
+            is_head,
+            &|subj_gid| {
+                let probe = SystemWasmSubstituteTarget {
+                    subject: DcShorthand::from_global_id(subj_gid),
+                    global_id: subj_gid,
+                    defining_node_id: 0,
+                    chunk_prefix: String::new(),
+                    kind: SystemWasmSubstituteTargetKind::StageRRoutineDcs,
+                };
+                include_target(&probe)
+            },
+        )?;
+
+        let mut next_targets: BTreeMap<u128, CachedTargetFootprint> =
+            BTreeMap::new();
+        let mut computed = Vec::new();
+        let mut skipped_err = false;
+
+        for target in targets {
+            if !include_target(&target) {
+                continue;
+            }
+            if !is_head
+                && let Some(delta) = delta_opt
+                && let Some(prev_entry) = prev_targets.get(&target.global_id)
+                && prev_entry.target == target
+                && !delta_touches_set(delta, &prev_entry.watched_tokens)
+            {
+                computed
+                    .push((target.clone(), prev_entry.rev_hex.clone()));
+                next_targets.insert(
+                    target.global_id,
+                    CachedTargetFootprint {
+                        target,
+                        rev_hex: prev_entry.rev_hex.clone(),
+                        watched_tokens: prev_entry.watched_tokens.clone(),
+                    },
+                );
+                continue;
+            }
+
+            let mut raw_dcs: HashSet<DcShorthand> = HashSet::new();
+            let mut raw_fp_sigs: HashSet<Vec<u32>> = HashSet::new();
+            let digest = match sg
+                .compute_substitute_target_revision_sha256_inner(
+                    &target,
+                    Some((&mut raw_dcs, &mut raw_fp_sigs)),
+                ) {
+                Ok(d) => d,
+                Err(err) if !is_head => {
+                    warn_fmt!(
+                        "Skipping broken historical revision of {} at watermark l{wm_id}: {err:#}",
+                        target.subject
+                    );
+                    skipped_err = true;
+                    continue;
+                }
+                Err(err) => return Err(err),
+            };
+            let mut rev_hex = String::with_capacity(64);
+            for b in digest {
+                use std::fmt::Write as _;
+                let _ = write!(rev_hex, "{b:02x}");
+            }
+
+            for sig in &raw_fp_sigs {
+                if let Some(ctx_ids) = head_ctx_ids_by_fp_sig.get(sig) {
+                    for &cid in ctx_ids {
+                        raw_dcs.insert(DcShorthand::Long(cid));
+                    }
+                }
+            }
+            let mut watched_tokens =
+                HashSet::with_capacity(raw_dcs.len().saturating_mul(2));
+            for tok in raw_dcs {
+                if definable_code_subjects.contains(&tok) {
+                    expand_subject_in_head(tok, &mut watched_tokens);
+                }
+            }
+
+            computed.push((target.clone(), rev_hex.clone()));
+            next_targets.insert(
+                target.global_id,
+                CachedTargetFootprint {
+                    target,
+                    rev_hex,
+                    watched_tokens,
+                },
+            );
+        }
+
+        ordered_wm_results.insert(wm_id, (is_head, computed));
+        prev_targets = next_targets;
+        prev_had_skipped_error = skipped_err;
+        prev_prefix_end = Some(prefix_end);
     }
 
     let mut by_revision_key: BTreeMap<
@@ -8008,8 +8507,8 @@ mod tests {
         );
         assert_eq!(
             long_targets.len(),
-            3,
-            "Expected the 3 primary bundler_entry (dcs -> dcs) routines as Long targets"
+            8,
+            "Expected the 8 Long (dcs -> dcs) bundler/compiler/runtime/renderer routines"
         );
         for lt in &long_targets {
             assert_eq!(lt.kind, SystemWasmSubstituteTargetKind::StageRRoutineDcs);

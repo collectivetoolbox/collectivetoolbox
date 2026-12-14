@@ -74,17 +74,20 @@ run_gen_pass() {
 if [[ "$is_check" == "1" ]]; then
     run_gen_pass 0 ${all_args[@]+"${all_args[@]}"}
 elif [[ -n "$explicit_stage" ]]; then
-    if [[ "$explicit_stage" == "seed-rung1" ]]; then
+    if [[ "$explicit_stage" == "seed-rung0" ]]; then
         run_gen_pass 0 ${all_args[@]+"${all_args[@]}"}
     else
         run_gen_pass 1 ${all_args[@]+"${all_args[@]}"}
     fi
 else
-    # 3-stage self-hosted bootstrap:
-    # 1. Seed Rung 0 (.WASM) + Rung 1 (f1681, f1684) without linking ctb-wasm-substitutes.
-    # 2. Link Stage 1 substitutes to lower Rung 2 (Dc 1939, bundler_entry::*).
-    # 3. Link Stage 1 + Stage 2 substitutes to lower all remaining graph snapshots.
-    run_gen_pass 0 --stage=seed-rung1 ${all_args[@]+"${all_args[@]}"}
+    # 4-stage self-hosted bootstrap:
+    # 0. Seed Rung 0 (pure .WASM: Dc 1936, f1680, f1683, standalone .WASM) without
+    #    interpreting any WASM or linking ctb-wasm-substitutes (~0.2s).
+    # 1. Link Stage 0 substitutes to lower Rung 1 (f1681, f1684) natively.
+    # 2. Link Stage 0 + Stage 1 substitutes to lower Rung 2 (Dc 1939, bundler_entry::*).
+    # 3. Link Stage 0 + Stage 1 + Stage 2 substitutes to lower all remaining snapshots.
+    run_gen_pass 0 --stage=seed-rung0 ${all_args[@]+"${all_args[@]}"}
+    run_gen_pass 1 --stage=seed-rung1 ${non_force_args[@]+"${non_force_args[@]}"}
     run_gen_pass 1 --stage=seed-rung2 ${non_force_args[@]+"${non_force_args[@]}"}
     run_gen_pass 1 --stage=all ${non_force_args[@]+"${non_force_args[@]}"}
 fi

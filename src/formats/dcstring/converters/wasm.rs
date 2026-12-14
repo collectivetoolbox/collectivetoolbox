@@ -3948,6 +3948,70 @@ enum WorkerInitBackend {
     NativeSubstitute(WasmSubstituteDescriptor),
 }
 
+type SessionWorkerJob = Box<dyn FnOnce() + Send + 'static>;
+
+fn dispatch_pooled_wasm_session_worker(job: SessionWorkerJob) -> Result<()> {
+    const MAX_IDLE_WASM_SESSION_WORKERS: usize = 32;
+    const SESSION_WORKER_STACK_BYTES: usize =
+        if cfg!(target_pointer_width = "32") {
+            8 * 1024 * 1024
+        } else {
+            16 * 1024 * 1024
+        };
+
+    static IDLE_WASM_SESSION_WORKERS: std::sync::OnceLock<
+        std::sync::Mutex<Vec<std::sync::mpsc::Sender<SessionWorkerJob>>>,
+    > = std::sync::OnceLock::new();
+
+    let pool = IDLE_WASM_SESSION_WORKERS
+        .get_or_init(|| std::sync::Mutex::new(Vec::new()));
+    let mut pending_job = Some(job);
+    while let Some(idle_tx) = pool.lock().ok().and_then(|mut g| g.pop()) {
+        let Some(next_job) = pending_job.take() else {
+            break;
+        };
+        match idle_tx.send(next_job) {
+            Ok(()) => return Ok(()),
+            Err(send_err) => {
+                pending_job = Some(send_err.0);
+            }
+        }
+    }
+    let Some(initial_job) = pending_job else {
+        return Ok(());
+    };
+
+    let (job_tx, job_rx) = std::sync::mpsc::channel::<SessionWorkerJob>();
+    job_tx
+        .send(initial_job)
+        .map_err(|_| anyhow!("Failed to enqueue initial WASM worker job"))?;
+    std::thread::Builder::new()
+        .name("ctb-wasm-session".to_owned())
+        .stack_size(SESSION_WORKER_STACK_BYTES)
+        .spawn(move || {
+            while let Ok(task) = job_rx.recv() {
+                let _ =
+                    std::panic::catch_unwind(std::panic::AssertUnwindSafe(task));
+                let returned = IDLE_WASM_SESSION_WORKERS
+                    .get_or_init(|| std::sync::Mutex::new(Vec::new()))
+                    .lock()
+                    .is_ok_and(|mut guard| {
+                        if guard.len() < MAX_IDLE_WASM_SESSION_WORKERS {
+                            guard.push(job_tx.clone());
+                            true
+                        } else {
+                            false
+                        }
+                    });
+                if !returned {
+                    break;
+                }
+            }
+        })
+        .map_err(|e| anyhow!("Failed to spawn WASM continuation worker: {e}"))?;
+    Ok(())
+}
+
 #[allow(
     clippy::too_many_lines,
     reason = "Coordinates unified continuation worker initialization across TinyWasm and NativeSubstitute backends"
@@ -3963,17 +4027,7 @@ fn spawn_session_worker(
     let (init_tx, init_rx) =
         std::sync::mpsc::channel::<Result<WorkerInitSuccess>>();
 
-    const SESSION_WORKER_STACK_BYTES: usize =
-        if cfg!(target_pointer_width = "32") {
-            8 * 1024 * 1024
-        } else {
-            16 * 1024 * 1024
-        };
-
-    std::thread::Builder::new()
-        .name("ctb-wasm-session".to_owned())
-        .stack_size(SESSION_WORKER_STACK_BYTES)
-        .spawn(move || {
+    dispatch_pooled_wasm_session_worker(Box::new(move || {
             enum LiveEngine {
                 TinyWasm {
                     store: Store,
@@ -4762,8 +4816,7 @@ fn spawn_session_worker(
                     }
                 }
             }
-        })
-        .map_err(|e| anyhow!("Failed to spawn WASM continuation worker: {e}"))?;
+        }))?;
 
     let init_info = init_rx.recv().map_err(|_| {
         anyhow!("WASM continuation worker exited during initialization")

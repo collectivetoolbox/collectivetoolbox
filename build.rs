@@ -49,6 +49,10 @@ fn main() -> Result<()> {
 
     // Print rerun-if-changed directives for asset paths
     print_rerun_directives(manifest_path)?;
+    println!(
+        "cargo:rerun-if-changed={}",
+        manifest_path.join("Cargo.lock").display()
+    );
 
     // Prepare assets (Cargo controls re-running build scripts via the
     // `rerun-if-changed` directives above).

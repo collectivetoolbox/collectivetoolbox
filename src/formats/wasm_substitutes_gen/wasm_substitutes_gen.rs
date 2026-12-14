@@ -60,13 +60,16 @@ const MANIFEST_END_MARKER: &str = "// @manifest-v2-end";
 /// Staged self-hosted bootstrap pass for [`run_generator`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum BootstrapStage {
-    /// Stage 1: lower pure Stage 0 `.WASM` targets plus Rung 1 pure-StageL
-    /// bootstrap compilers/bundlers (`f1681`, `f1684`) without requiring
-    /// `ctb-wasm-substitutes`.
+    /// Stage 0: assemble pure Stage 0 `.WASM` targets (`Dc 1936`, `f1680`,
+    /// `f1683`, and standalone `.WASM` nodes) without interpreting any WASM
+    /// or requiring `ctb-wasm-substitutes`.
+    SeedRung0,
+    /// Stage 1: lower Rung 1 pure-StageL bootstrap compilers/bundlers
+    /// (`f1681`, `f1684`) using Stage 0 native `.WASM` substitutes.
     SeedRung1,
     /// Stage 2: lower Rung 2 StageR 3 bootstrap infrastructure (`Dc 1939` and
     /// the `std/formats/dcstring/bundler_entry` `(dcs -> dcs)` exports) using
-    /// Stage 1 native substitutes.
+    /// Stage 0 + Stage 1 native substitutes.
     SeedRung2,
     /// Stage 3 (default): lower all remaining System-graph snapshots, enforce
     /// regression checks, prune orphans, and stamp the head watermark.
@@ -77,6 +80,7 @@ pub enum BootstrapStage {
 impl BootstrapStage {
     const fn staged_input_marker(self) -> &'static str {
         match self {
+            Self::SeedRung0 => "staged:seed-rung0",
             Self::SeedRung1 => "staged:seed-rung1",
             Self::SeedRung2 => "staged:seed-rung2",
             Self::All => "",
@@ -85,6 +89,7 @@ impl BootstrapStage {
 
     const fn label(self) -> &'static str {
         match self {
+            Self::SeedRung0 => "seed-rung0",
             Self::SeedRung1 => "seed-rung1",
             Self::SeedRung2 => "seed-rung2",
             Self::All => "all",
@@ -578,20 +583,25 @@ fn render_registry_with_manifest(
     )
 }
 
-fn is_rung1_bootstrap_target(target: &SystemWasmSubstituteTarget) -> bool {
-    use ctb_utilities::format_id::FormatId;
-
-    if matches!(
+fn is_rung0_bootstrap_target(target: &SystemWasmSubstituteTarget) -> bool {
+    matches!(
         target.kind,
         SystemWasmSubstituteTargetKind::SupervisorKernel
             | SystemWasmSubstituteTargetKind::StandaloneWasm
             | SystemWasmSubstituteTargetKind::StandaloneWasmValueNode { .. }
             | SystemWasmSubstituteTargetKind::WasmConverter { .. }
-    ) {
-        return true;
-    }
+    )
+}
+
+fn is_rung1_only_bootstrap_target(target: &SystemWasmSubstituteTarget) -> bool {
+    use ctb_utilities::format_id::FormatId;
+
     FormatId::StageR3ToStageL3.dc_id() == Some(target.global_id)
         || FormatId::BundleStageRBootstrap.dc_id() == Some(target.global_id)
+}
+
+fn is_rung1_bootstrap_target(target: &SystemWasmSubstituteTarget) -> bool {
+    is_rung0_bootstrap_target(target) || is_rung1_only_bootstrap_target(target)
 }
 
 fn collect_primary_bundler_gids_from_sg(
@@ -655,10 +665,20 @@ fn stage_includes_target(
     rung2_gids: &BTreeSet<u128>,
 ) -> bool {
     match stage {
-        BootstrapStage::SeedRung1 => is_rung1_bootstrap_target(target),
+        BootstrapStage::SeedRung0 => is_rung0_bootstrap_target(target),
+        BootstrapStage::SeedRung1 => {
+            if prior_input_marker == Some("staged:seed-rung0") {
+                is_rung1_only_bootstrap_target(target)
+            } else {
+                is_rung1_bootstrap_target(target)
+            }
+        }
         BootstrapStage::SeedRung2 => {
             if prior_input_marker == Some("staged:seed-rung1") {
                 rung2_gids.contains(&target.global_id)
+            } else if prior_input_marker == Some("staged:seed-rung0") {
+                is_rung1_only_bootstrap_target(target)
+                    || rung2_gids.contains(&target.global_id)
             } else {
                 is_rung1_bootstrap_target(target)
                     || rung2_gids.contains(&target.global_id)
@@ -670,6 +690,8 @@ fn stage_includes_target(
                     && !rung2_gids.contains(&target.global_id)
             } else if prior_input_marker == Some("staged:seed-rung1") {
                 !is_rung1_bootstrap_target(target)
+            } else if prior_input_marker == Some("staged:seed-rung0") {
+                !is_rung0_bootstrap_target(target)
             } else {
                 true
             }
@@ -791,9 +813,13 @@ pub fn default_repo_root() -> PathBuf {
 }
 
 fn wasm_compiler_fingerprint_sha256() -> [u8; 32] {
+    // Kept independent of `SYSTEM_WASM_SUBSTITUTE_DISCOVERY_VERSION` so widening
+    // target-discovery rules (`codegen_fingerprint_sha256`) reuses already-compiled
+    // `(target_gid, revision_sha256)` `.wasmcache` entries on disk.
+    const COMPILER_CACHE_EPOCH: u32 = 3;
     let mut hasher = Sha256::new();
     hasher.update(b"ctb-wasm-substitute-compiler-v4");
-    hasher.update(SYSTEM_WASM_SUBSTITUTE_DISCOVERY_VERSION.to_le_bytes());
+    hasher.update(COMPILER_CACHE_EPOCH.to_le_bytes());
     hasher.finalize().into()
 }
 
@@ -1227,6 +1253,8 @@ const PRE_STAGER_DC_2608_STAGE0_START_REV_HEX: &str =
 /// in the next commit `fe9d129bf` at `l8589997484`), where `dc:260` interned
 /// its trailing `[Dc 260, Dc 261]` into `l8589994151` and could not decode.
 const BROKEN_WIP_8853F856E_DC_2608_REV_HEX: &str =
+    "d609d8d964d84be3f3bcb6fb3f8ee505e4931c888880704c9c3df358b7220ffa";
+const LEGACY_BROKEN_WIP_8853F856E_DC_2608_REV_HEX: &str =
     "c8bf5eff930c15ba19169a8e2b8491ed914c47838d64e6f0bd395ad25d89850a";
 const RETIRED_REPAIRED_8853F856E_DC_2608_REV_HEX: &str =
     "9e9ca95fa341718b313425ece1046395cc5e75ad53b1e6bcf7398e237892ecbd";
@@ -1235,6 +1263,7 @@ const FIRST_STAGER_DC_2608_PIN_NODE_ID: u128 = 8_589_993_123;
 fn is_known_non_runnable_dc_2608_rev(rev_hex: &str) -> bool {
     rev_hex == PRE_STAGER_DC_2608_STAGE0_START_REV_HEX
         || rev_hex == BROKEN_WIP_8853F856E_DC_2608_REV_HEX
+        || rev_hex == LEGACY_BROKEN_WIP_8853F856E_DC_2608_REV_HEX
 }
 
 fn enforce_no_substitute_regressions(
@@ -1283,6 +1312,7 @@ fn enforce_no_substitute_regressions(
         for ((target_gid, rev_hex), prev_status) in prev_map {
             if *target_gid == dc_2608_gid
                 && (rev_hex == BROKEN_WIP_8853F856E_DC_2608_REV_HEX
+                    || rev_hex == LEGACY_BROKEN_WIP_8853F856E_DC_2608_REV_HEX
                     || rev_hex == RETIRED_REPAIRED_8853F856E_DC_2608_REV_HEX)
             {
                 continue;
@@ -1840,11 +1870,12 @@ pub fn run_cli() -> Result<()> {
             "--force" => opts.force = true,
             "--check" => opts.check = true,
             "--offline" => {}
+            "--stage=seed-rung0" => opts.stage = BootstrapStage::SeedRung0,
             "--stage=seed-rung1" => opts.stage = BootstrapStage::SeedRung1,
             "--stage=seed-rung2" => opts.stage = BootstrapStage::SeedRung2,
             "--stage=all" => opts.stage = BootstrapStage::All,
             other => bail!(
-                "Unknown flag '{other}'; supported: --force, --check, --offline, --stage=seed-rung1|seed-rung2|all"
+                "Unknown flag '{other}'; supported: --force, --check, --offline, --stage=seed-rung0|seed-rung1|seed-rung2|all"
             ),
         }
     }
@@ -2163,7 +2194,7 @@ mod tests {
         let codegen = [0x55u8; 32];
         let compiler = [0x66u8; 32];
 
-        let s1 = sync_substitutes_dir_with_nodes(
+        let s0 = sync_substitutes_dir_with_nodes(
             &out_dir,
             Some(&cache_dir),
             node_b.id,
@@ -2172,12 +2203,28 @@ mod tests {
             &GenerateOptions {
                 force: true,
                 check: false,
+                stage: BootstrapStage::SeedRung0,
+            },
+            || Ok(vec![node_a.clone(), node_b.clone()]),
+        )?;
+        assert_eq!(s0.mode, SyncMode::Full);
+        assert_eq!(s0.newly_compiled_snapshots, 2);
+
+        let s1 = sync_substitutes_dir_with_nodes(
+            &out_dir,
+            Some(&cache_dir),
+            node_b.id,
+            &codegen,
+            &compiler,
+            &GenerateOptions {
+                force: false,
+                check: false,
                 stage: BootstrapStage::SeedRung1,
             },
             || Ok(vec![node_a.clone(), node_b.clone()]),
         )?;
-        assert_eq!(s1.mode, SyncMode::Full);
-        assert_eq!(s1.newly_compiled_snapshots, 2);
+        assert_eq!(s1.mode, SyncMode::UpToDate);
+        assert_eq!(s1.updated_files, 0);
 
         // `--check` must reject an unfinished staged manifest (`watermark_node_id == 0`).
         assert!(
