@@ -1754,11 +1754,48 @@ fn precheck_code_section_kernel_v1_opcodes(wasm_bytes: &[u8]) -> Result<()> {
 /// Returns an error if `wasm_bytes` is not a valid WebAssembly module, declares
 /// host imports or `memory64`, declares any reserved `"__ctb_*"` export, or uses
 /// unsupported opcodes.
+pub fn instrument_wasm_module_bytes(
+    wasm_bytes: &[u8],
+) -> Result<InstrumentedWasmModule> {
+    use sha2::{Digest, Sha256};
+
+    const MAX_CACHED_MODULE_BYTES: usize = 4 * 1024 * 1024;
+    const MAX_CACHE_ENTRIES: usize = if cfg!(target_pointer_width = "32") {
+        16
+    } else {
+        64
+    };
+    static CACHE: std::sync::OnceLock<
+        Mutex<std::collections::HashMap<[u8; 32], Arc<InstrumentedWasmModule>>>,
+    > = std::sync::OnceLock::new();
+
+    if wasm_bytes.len() <= MAX_CACHED_MODULE_BYTES {
+        let key: [u8; 32] = Sha256::digest(wasm_bytes).into();
+        let map = CACHE.get_or_init(|| {
+            Mutex::new(std::collections::HashMap::new())
+        });
+        if let Ok(guard) = map.lock()
+            && let Some(hit) = guard.get(&key)
+        {
+            return Ok((**hit).clone());
+        }
+        let built = Arc::new(instrument_wasm_module_bytes_uncached(wasm_bytes)?);
+        if let Ok(mut guard) = map.lock() {
+            if guard.len() >= MAX_CACHE_ENTRIES {
+                guard.clear();
+            }
+            guard.insert(key, Arc::clone(&built));
+        }
+        return Ok((*built).clone());
+    }
+    instrument_wasm_module_bytes_uncached(wasm_bytes)
+}
+
 #[allow(
     clippy::too_many_lines,
     reason = "Complete binary WebAssembly section parser and instrumenter"
 )]
-pub fn instrument_wasm_module_bytes(
+fn instrument_wasm_module_bytes_uncached(
     wasm_bytes: &[u8],
 ) -> Result<InstrumentedWasmModule> {
     let parsed_uninstrumented =

@@ -6635,67 +6635,71 @@ fn lookup_cached_graph_target_substitute(
     sg: &ctb_formats_dcdata::seed_graph::SeedGraphIndex,
     target: &ctb_formats_dcdata::seed_graph::SystemWasmSubstituteTarget,
 ) -> Result<Option<WasmSubstituteDescriptor>> {
-    use ctb_formats_dcdata::seed_graph::SystemWasmSubstituteTargetKind;
-
-    if effective_wasm_execution_backend(DcWasmExecutionBackend::Auto)
-        == DcWasmExecutionBackend::ForceTinyWasm
+    #[cfg(not(any(test, feature = "wasm-substitutes")))]
     {
+        let _ = (sg, target);
         return Ok(None);
     }
 
-    static TARGET_SUB_CACHE: std::sync::OnceLock<
-        std::sync::Mutex<
-            std::collections::HashMap<
-                (u64, Option<u128>, u128, u8),
-                WasmSubstituteDescriptor,
-            >,
-        >,
-    > = std::sync::OnceLock::new();
-
     #[cfg(any(test, feature = "wasm-substitutes"))]
-    ctb_wasm_substitutes::ensure_registered();
+    {
+        use ctb_formats_dcdata::seed_graph::SystemWasmSubstituteTargetKind;
 
-    let kind_tag = match target.kind {
-        SystemWasmSubstituteTargetKind::SupervisorKernel => 1u8,
-        SystemWasmSubstituteTargetKind::StandaloneWasm => 2u8,
-        SystemWasmSubstituteTargetKind::StandaloneWasmValueNode { .. } => 3u8,
-        SystemWasmSubstituteTargetKind::WasmConverter { .. } => 4u8,
-        SystemWasmSubstituteTargetKind::StageLConverter { .. }
-        | SystemWasmSubstituteTargetKind::StageLRoutineBytes => 5u8,
-        SystemWasmSubstituteTargetKind::StageLRoutineDcs
-        | SystemWasmSubstituteTargetKind::StageRRoutineDcs => 6u8,
-        SystemWasmSubstituteTargetKind::StageRConverter { .. }
-        | SystemWasmSubstituteTargetKind::StageRRoutineBytes => 7u8,
-    };
-    let key = (
-        sg.instance_id(),
-        sg.system_block_most_recent_node_id(),
-        target.global_id,
-        kind_tag,
-    );
-    let cache = TARGET_SUB_CACHE.get_or_init(|| {
-        std::sync::Mutex::new(std::collections::HashMap::new())
-    });
-    if let Ok(guard) = cache.lock()
-        && let Some(&desc) = guard.get(&key)
-    {
-        return Ok(Some(desc));
-    }
-    let rev_sha256 = sg.compute_substitute_target_revision_sha256(target)?;
-    let found = lookup_substitute_by_graph_revision(
-        WASM_RESOURCE_ACCOUNTING_VERSION,
-        target.global_id,
-        &rev_sha256,
-    );
-    if let Some(desc) = found
-        && let Ok(mut guard) = cache.lock()
-    {
-        if guard.len() >= 1024 {
-            guard.clear();
+        if effective_wasm_execution_backend(DcWasmExecutionBackend::Auto)
+            == DcWasmExecutionBackend::ForceTinyWasm
+            || ctb_formats_dcdata::stagel3::is_stager_host_bridge_forbidden()
+        {
+            return Ok(None);
         }
-        guard.insert(key, desc);
+
+        static TARGET_SUB_CACHE: std::sync::OnceLock<
+            std::sync::Mutex<
+                std::collections::HashMap<
+                    ((u64, u128), u128, u8),
+                    Option<WasmSubstituteDescriptor>,
+                >,
+            >,
+        > = std::sync::OnceLock::new();
+
+        ctb_wasm_substitutes::ensure_registered();
+
+        let kind_tag = match target.kind {
+            SystemWasmSubstituteTargetKind::SupervisorKernel => 1u8,
+            SystemWasmSubstituteTargetKind::StandaloneWasm => 2u8,
+            SystemWasmSubstituteTargetKind::StandaloneWasmValueNode {
+                ..
+            } => 3u8,
+            SystemWasmSubstituteTargetKind::WasmConverter { .. } => 4u8,
+            SystemWasmSubstituteTargetKind::StageLConverter { .. }
+            | SystemWasmSubstituteTargetKind::StageLRoutineBytes => 5u8,
+            SystemWasmSubstituteTargetKind::StageLRoutineDcs
+            | SystemWasmSubstituteTargetKind::StageRRoutineDcs => 6u8,
+            SystemWasmSubstituteTargetKind::StageRConverter { .. }
+            | SystemWasmSubstituteTargetKind::StageRRoutineBytes => 7u8,
+        };
+        let key = (seed_graph_cache_identity(sg), target.global_id, kind_tag);
+        let cache = TARGET_SUB_CACHE.get_or_init(|| {
+            std::sync::Mutex::new(std::collections::HashMap::new())
+        });
+        if let Ok(guard) = cache.lock()
+            && let Some(&cached) = guard.get(&key)
+        {
+            return Ok(cached);
+        }
+        let rev_sha256 = sg.compute_substitute_target_revision_sha256(target)?;
+        let found = lookup_substitute_by_graph_revision(
+            WASM_RESOURCE_ACCOUNTING_VERSION,
+            target.global_id,
+            &rev_sha256,
+        );
+        if let Ok(mut guard) = cache.lock() {
+            if guard.len() >= 1024 {
+                guard.clear();
+            }
+            guard.insert(key, found);
+        }
+        Ok(found)
     }
-    Ok(found)
 }
 
 /// Runs a pure-compute Dc-WASM conversion from a slice of [`ctb_storage_minimal::shorthand::DcShorthand`]
@@ -7462,13 +7466,9 @@ fn snapshot_has_stable_bootstrap_bundlers(
 fn seed_graph_cache_identity(
     sg: &ctb_formats_dcdata::seed_graph::SeedGraphIndex,
 ) -> (u64, u128) {
-    use ctb_storage_minimal::global_graph_layout::SYSTEM_REGION_START;
-
     // Reason for fallback: Unpinned snapshots use `u128::MAX` as their full-graph sentinel.
     let pin = sg.system_block_most_recent_node_id().unwrap_or(u128::MAX);
-    if sg.is_from_asset_bundle()
-        || sg.is_bundled_origin_node(SYSTEM_REGION_START)
-    {
+    if sg.is_pure_bundled_system_snapshot() {
         (0, pin)
     } else {
         (sg.instance_id(), pin)

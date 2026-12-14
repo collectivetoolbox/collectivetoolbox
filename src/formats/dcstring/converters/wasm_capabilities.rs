@@ -283,7 +283,8 @@ fn eval_direct_raw_system_graph_query(
             "Dc 1938 pin exceeds active System graph snapshot",
         ));
     }
-    let target_sg: &SeedGraphIndex = if sg.is_from_asset_bundle()
+    let is_pure_bundled = sg.is_pure_bundled_system_snapshot();
+    let target_sg: &SeedGraphIndex = if is_pure_bundled
         && let Some(pin_id) = explicit_pin
         && sg
             .system_block_most_recent_node_id()
@@ -350,7 +351,7 @@ fn eval_system_graph_query(
         &dyn SyntaxRuleResolver,
         &dyn SyntaxRuleResolver,
         Option<u128>,
-    ) = if sg.is_from_asset_bundle() {
+    ) = if sg.is_pure_bundled_system_snapshot() {
         default_res = default_syntax_resolver();
         let head_wm = default_res
             .seed_graph()

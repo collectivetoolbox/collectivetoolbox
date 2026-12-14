@@ -44,6 +44,13 @@ impl Drop for StagerHostBridgeForbiddenGuard {
     }
 }
 
+/// Returns `true` when [`with_stager_host_bridge_forbidden_for_test`] is active.
+#[must_use]
+#[inline]
+pub fn is_stager_host_bridge_forbidden() -> bool {
+    STAGER_HOST_BRIDGE_FORBIDDEN_DEPTH.load(Ordering::SeqCst) != 0
+}
+
 /// Aborts the current test if any pre-baked `stager_host_bridge` wrapper is
 /// invoked while [`with_stager_host_bridge_forbidden_for_test`] is active.
 #[inline]
@@ -52,7 +59,7 @@ impl Drop for StagerHostBridgeForbiddenGuard {
     reason = "Intentional test-only poison guard enforcing zero pre-baked stager_host_bridge execution across all threads during pure-WASM cold-boot tests"
 )]
 pub fn check_stager_host_bridge_allowed() {
-    if STAGER_HOST_BRIDGE_FORBIDDEN_DEPTH.load(Ordering::SeqCst) != 0 {
+    if is_stager_host_bridge_forbidden() {
         panic!(
             "Pre-baked stager_host_bridge execution is forbidden in pure-WASM full-source bootstrap mode"
         );

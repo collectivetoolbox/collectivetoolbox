@@ -5009,6 +5009,28 @@ impl SeedGraphIndex {
         self.bundled_origin_node_ids.contains(&node_id)
     }
 
+    /// Returns `true` when this index is an unmodified prefix or `HEAD` snapshot of the
+    /// bundled System graph (either loaded via `load_from_asset_bundle` or reconstructed
+    /// via `from_bundled_nodes_at_most_recent` from the bundled ledger).
+    #[must_use]
+    pub fn is_pure_bundled_system_snapshot(&self) -> bool {
+        if self.from_asset_bundle {
+            return true;
+        }
+        if self.nodes.is_empty()
+            || self.bundled_origin_node_ids.len() != self.nodes.len()
+        {
+            return false;
+        }
+        let Some(last) = self.nodes.last() else {
+            return false;
+        };
+        Self::shared_with_history().is_ok_and(|hist| {
+            hist.get_node(last.id)
+                .is_some_and(|hn| hn.tokens == last.tokens)
+        })
+    }
+
     /// Verifies that `node_id` resides in the System block (`8_589_934_592..=17_179_869_183`),
     /// originated from the host-authenticated bundled asset (`ctoolbox.rsrc` /
     /// `system_graph_history.rsrc`), and carries verified `Dc 635`
