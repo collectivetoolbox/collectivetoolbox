@@ -5563,12 +5563,13 @@ impl SeedGraphIndex {
     pub fn discover_system_wasm_substitute_targets(
         &self,
     ) -> Result<Vec<SystemWasmSubstituteTarget>> {
-        self.discover_wasm_substitute_targets_inner(true)
+        self.discover_wasm_substitute_targets_inner_filtered(true, &|_| true)
     }
 
-    fn discover_wasm_substitute_targets_inner(
+    fn discover_wasm_substitute_targets_inner_filtered(
         &self,
         strict: bool,
+        include_stagel_subject_gid: &(dyn Fn(u128) -> bool + Sync),
     ) -> Result<Vec<SystemWasmSubstituteTarget>> {
         use crate::stagel3::stager_runner::{
             StandaloneGraphRoutineKind, inspect_standalone_graph_routine,
@@ -5757,14 +5758,37 @@ impl SeedGraphIndex {
             });
         }
 
-        // 3. Standalone Short / Format `pub dc/<shorthand>` StageL/StageR entrypoints.
+        // 3. Standalone Short / Format `pub dc/<shorthand>` StageL/StageR entrypoints
+        // plus primary StageR 3 `(dcs -> dcs)` bundler entrypoints.
+        let mut bundler_entry_subjects: BTreeSet<DcShorthand> = BTreeSet::new();
+        if let Ok(exports) = self.resolve_stagel_namespace_exports(&[
+            String::from("std"),
+            String::from("formats"),
+            String::from("dcstring"),
+            String::from("bundler_entry"),
+        ]) {
+            for sym in [
+                "bundleModuleForWasmConverterDcs",
+                "bundleModuleDepsDcs",
+                "bundleRoutineEntryForWasmDcs",
+            ] {
+                if let Some(&sh_sym) = exports.get(sym).and_then(|v| v.first())
+                {
+                    bundler_entry_subjects.insert(sh_sym);
+                }
+            }
+        }
         for &subj in &decomp_subjects {
             if seen_subjects.contains(&subj)
-                || !matches!(
+                || (!matches!(
                     subj,
                     DcShorthand::Short(_) | DcShorthand::Format(_)
-                )
+                ) && !bundler_entry_subjects.contains(&subj))
             {
+                continue;
+            }
+            let subj_gid = subj.to_global_id()?;
+            if !include_stagel_subject_gid(subj_gid) {
                 continue;
             }
             let has_active_stagel_decomp = decomp_props.iter().any(|&p_sh| {
@@ -6116,6 +6140,24 @@ pub fn discover_graph_wasm_substitute_snapshots_since(
     nodes: &[LedgerNode],
     after_watermark_node_id: Option<u128>,
 ) -> Result<Vec<GraphWasmSubstituteSnapshot>> {
+    discover_graph_wasm_substitute_snapshots_filtered_since(
+        nodes,
+        after_watermark_node_id,
+        &|_| true,
+    )
+}
+
+/// Like [`discover_graph_wasm_substitute_snapshots_since`], evaluating only targets
+/// accepted by `include_target` and parallelizing independent watermark prefixes.
+///
+/// # Errors
+/// Returns an error if `nodes` contains duplicate node IDs or if any matching target
+/// active at the final watermark of `nodes` fails inspection or closure hashing.
+pub fn discover_graph_wasm_substitute_snapshots_filtered_since(
+    nodes: &[LedgerNode],
+    after_watermark_node_id: Option<u128>,
+    include_target: &(dyn Fn(&SystemWasmSubstituteTarget) -> bool + Sync),
+) -> Result<Vec<GraphWasmSubstituteSnapshot>> {
     if nodes.is_empty() {
         return Ok(Vec::new());
     }
@@ -6280,52 +6322,142 @@ pub fn discover_graph_wasm_substitute_snapshots_since(
     watermarks.insert(head_id);
 
     let single_props = single_valued_property_set();
+    let active_watermarks: Vec<u128> = watermarks
+        .into_iter()
+        .filter(|&wm_id| {
+            !after_watermark_node_id.is_some_and(|prev_wm| wm_id <= prev_wm)
+        })
+        .collect();
+    if active_watermarks.is_empty() {
+        return Ok(Vec::new());
+    }
+
+    // Reason for fallback: On `musl`, `stager_host_bridge`'s fine-grained `Rc`/`Vec` allocations
+    // contend heavily on `mallocng`'s global allocator lock across multiple threads, so keep
+    // discovery single-threaded on `musl` and cap at 4 threads elsewhere.
+    let worker_count = if cfg!(target_env = "musl") {
+        1
+    } else {
+        std::thread::available_parallelism()
+            .map(std::num::NonZeroUsize::get)
+            .unwrap_or(2)
+            .min(4)
+            .min(active_watermarks.len())
+            .max(1)
+    };
+
+    let ordered_ref = &ordered;
+    let single_props_ref = &single_props;
+    let active_wms_ref = &active_watermarks;
+    let per_wm_batches: Vec<
+        Vec<(u128, bool, Vec<(SystemWasmSubstituteTarget, String)>)>,
+    > = std::thread::scope(|scope| {
+        let mut handles = Vec::with_capacity(worker_count);
+        for worker_idx in 0..worker_count {
+            handles.push(scope.spawn(move || -> Result<
+                Vec<(u128, bool, Vec<(SystemWasmSubstituteTarget, String)>)>,
+            > {
+                let mut local = Vec::new();
+                let mut idx = worker_idx;
+                while let Some(&wm_id) = active_wms_ref.get(idx) {
+                    idx = idx.saturating_add(worker_count);
+                    let is_head = wm_id == head_id;
+                    let prefix_end =
+                        ordered_ref.partition_point(|n| n.id <= wm_id);
+                    let prefix_nodes = ordered_ref
+                        .get(..prefix_end)
+                        .context("Watermark partition_point out of bounds")?
+                        .to_vec();
+                    let bundled_ids: HashSet<u128> = prefix_nodes
+                        .iter()
+                        .filter(|n| {
+                            (SYSTEM_REGION_START..=SYSTEM_REGION_END)
+                                .contains(&n.id)
+                        })
+                        .map(|n| n.id)
+                        .collect();
+                    let mut sg = SeedGraphIndex::from_nodes_with_single_props(
+                        prefix_nodes,
+                        single_props_ref,
+                    );
+                    sg.bundled_origin_node_ids = bundled_ids;
+                    if (SYSTEM_REGION_START..=SYSTEM_REGION_END)
+                        .contains(&wm_id)
+                    {
+                        sg.system_block_most_recent_node_id = Some(wm_id);
+                    }
+                    let sg = Arc::new(sg);
+                    SeedGraphIndex::register_arc(&sg);
+
+                    let targets = sg
+                        .discover_wasm_substitute_targets_inner_filtered(
+                            is_head,
+                            &|subj_gid| {
+                                let probe = SystemWasmSubstituteTarget {
+                                    subject: DcShorthand::from_global_id(
+                                        subj_gid,
+                                    ),
+                                    global_id: subj_gid,
+                                    defining_node_id: 0,
+                                    chunk_prefix: String::new(),
+                                    kind: SystemWasmSubstituteTargetKind::StageRRoutineDcs,
+                                };
+                                include_target(&probe)
+                            },
+                        )?;
+                    let mut computed = Vec::new();
+                    for target in targets {
+                        if !include_target(&target) {
+                            continue;
+                        }
+                        let rev_hex = match sg
+                            .compute_substitute_target_revision_hex(&target)
+                        {
+                            Ok(h) => h,
+                            Err(err) if !is_head => {
+                                warn_fmt!(
+                                    "Skipping broken historical revision of {} at watermark l{wm_id}: {err:#}",
+                                    target.subject
+                                );
+                                continue;
+                            }
+                            Err(err) => return Err(err),
+                        };
+                        computed.push((target, rev_hex));
+                    }
+                    local.push((wm_id, is_head, computed));
+                }
+                Ok(local)
+            }));
+        }
+        let mut results = Vec::with_capacity(handles.len());
+        for handle in handles {
+            let batch = handle.join().map_err(|_| {
+                anyhow::anyhow!(
+                    "Worker thread panicked during WASM substitute discovery"
+                )
+            })??;
+            results.push(batch);
+        }
+        Ok::<_, anyhow::Error>(results)
+    })?;
+
+    let mut ordered_wm_results: BTreeMap<
+        u128,
+        (bool, Vec<(SystemWasmSubstituteTarget, String)>),
+    > = BTreeMap::new();
+    for batch in per_wm_batches {
+        for (wm_id, is_head, computed) in batch {
+            ordered_wm_results.insert(wm_id, (is_head, computed));
+        }
+    }
+
     let mut by_revision_key: BTreeMap<
         (u128, String),
         GraphWasmSubstituteSnapshot,
     > = BTreeMap::new();
-
-    for wm_id in watermarks {
-        if after_watermark_node_id.is_some_and(|prev_wm| wm_id <= prev_wm) {
-            continue;
-        }
-        let is_head = wm_id == head_id;
-        let prefix_end = ordered.partition_point(|n| n.id <= wm_id);
-        let prefix_nodes = ordered
-            .get(..prefix_end)
-            .context("Watermark partition_point out of bounds")?
-            .to_vec();
-        let bundled_ids: HashSet<u128> = prefix_nodes
-            .iter()
-            .filter(|n| {
-                (SYSTEM_REGION_START..=SYSTEM_REGION_END).contains(&n.id)
-            })
-            .map(|n| n.id)
-            .collect();
-        let mut sg = SeedGraphIndex::from_nodes_with_single_props(
-            prefix_nodes,
-            &single_props,
-        );
-        sg.bundled_origin_node_ids = bundled_ids;
-        if (SYSTEM_REGION_START..=SYSTEM_REGION_END).contains(&wm_id) {
-            sg.system_block_most_recent_node_id = Some(wm_id);
-        }
-
-        let targets = sg.discover_wasm_substitute_targets_inner(is_head)?;
-        for target in targets {
-            let rev_hex = match sg
-                .compute_substitute_target_revision_hex(&target)
-            {
-                Ok(h) => h,
-                Err(err) if !is_head => {
-                    warn_fmt!(
-                        "Skipping broken historical revision of {} at watermark l{wm_id}: {err:#}",
-                        target.subject
-                    );
-                    continue;
-                }
-                Err(err) => return Err(err),
-            };
+    for (wm_id, (is_head, computed)) in ordered_wm_results {
+        for (target, rev_hex) in computed {
             let key = (target.global_id, rev_hex.clone());
             if let Some(existing) = by_revision_key.get_mut(&key) {
                 if is_head {
@@ -7851,10 +7983,17 @@ mod tests {
     -> Result<()> {
         let sg = SeedGraphIndex::shared()?;
         let targets = sg.discover_system_wasm_substitute_targets()?;
-        let subjects: Vec<DcShorthand> =
-            targets.iter().map(|t| t.subject).collect();
+        let short_and_format_subjects: Vec<DcShorthand> = targets
+            .iter()
+            .map(|t| t.subject)
+            .filter(|s| !matches!(s, DcShorthand::Long(_)))
+            .collect();
+        let long_targets: Vec<&SystemWasmSubstituteTarget> = targets
+            .iter()
+            .filter(|t| matches!(t.subject, DcShorthand::Long(_)))
+            .collect();
         assert_eq!(
-            subjects,
+            short_and_format_subjects,
             vec![
                 DcShorthand::Short(1936),
                 DcShorthand::Short(1939),
@@ -7863,8 +8002,18 @@ mod tests {
                 DcShorthand::Format(1680),
                 DcShorthand::Format(1681),
                 DcShorthand::Format(1682),
+                DcShorthand::Format(1683),
+                DcShorthand::Format(1684),
             ]
         );
+        assert_eq!(
+            long_targets.len(),
+            3,
+            "Expected the 3 primary bundler_entry (dcs -> dcs) routines as Long targets"
+        );
+        for lt in &long_targets {
+            assert_eq!(lt.kind, SystemWasmSubstituteTargetKind::StageRRoutineDcs);
+        }
         for target in &targets {
             assert_eq!(
                 target.chunk_prefix,

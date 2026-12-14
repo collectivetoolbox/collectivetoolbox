@@ -39,9 +39,9 @@ use std::path::{Path, PathBuf};
 use ctb_formats_dcdata::graph_ledger::LedgerNode;
 use ctb_formats_dcdata::seed_graph::{
     GraphWasmSubstituteSnapshot, SYSTEM_WASM_SUBSTITUTE_DISCOVERY_VERSION,
-    SeedGraphIndex, SystemWasmSubstituteTargetKind,
+    SeedGraphIndex, SystemWasmSubstituteTarget, SystemWasmSubstituteTargetKind,
     discover_graph_wasm_substitute_snapshots,
-    discover_graph_wasm_substitute_snapshots_since,
+    discover_graph_wasm_substitute_snapshots_filtered_since,
 };
 use ctb_formats_dcstring::converters::wasm_to_rust::{
     IncrementalBundleState, PersistedDescShardEntry, PersistedDescriptorEntry,
@@ -578,11 +578,11 @@ fn render_registry_with_manifest(
     )
 }
 
-fn is_rung1_bootstrap_snapshot(snap: &GraphWasmSubstituteSnapshot) -> bool {
+fn is_rung1_bootstrap_target(target: &SystemWasmSubstituteTarget) -> bool {
     use ctb_utilities::format_id::FormatId;
 
     if matches!(
-        snap.target.kind,
+        target.kind,
         SystemWasmSubstituteTargetKind::SupervisorKernel
             | SystemWasmSubstituteTargetKind::StandaloneWasm
             | SystemWasmSubstituteTargetKind::StandaloneWasmValueNode { .. }
@@ -590,8 +590,8 @@ fn is_rung1_bootstrap_snapshot(snap: &GraphWasmSubstituteSnapshot) -> bool {
     ) {
         return true;
     }
-    FormatId::StageR3ToStageL3.dc_id() == Some(snap.target.global_id)
-        || FormatId::BundleStageRBootstrap.dc_id() == Some(snap.target.global_id)
+    FormatId::StageR3ToStageL3.dc_id() == Some(target.global_id)
+        || FormatId::BundleStageRBootstrap.dc_id() == Some(target.global_id)
 }
 
 fn collect_primary_bundler_gids_from_sg(
@@ -648,17 +648,31 @@ fn resolve_rung2_bootstrap_target_gids(
     gids
 }
 
-fn stage_includes_snapshot(
+fn stage_includes_target(
     stage: BootstrapStage,
-    snap: &GraphWasmSubstituteSnapshot,
+    prior_input_marker: Option<&str>,
+    target: &SystemWasmSubstituteTarget,
     rung2_gids: &BTreeSet<u128>,
 ) -> bool {
     match stage {
-        BootstrapStage::All => true,
-        BootstrapStage::SeedRung1 => is_rung1_bootstrap_snapshot(snap),
+        BootstrapStage::SeedRung1 => is_rung1_bootstrap_target(target),
         BootstrapStage::SeedRung2 => {
-            is_rung1_bootstrap_snapshot(snap)
-                || rung2_gids.contains(&snap.target.global_id)
+            if prior_input_marker == Some("staged:seed-rung1") {
+                rung2_gids.contains(&target.global_id)
+            } else {
+                is_rung1_bootstrap_target(target)
+                    || rung2_gids.contains(&target.global_id)
+            }
+        }
+        BootstrapStage::All => {
+            if prior_input_marker == Some("staged:seed-rung2") {
+                !is_rung1_bootstrap_target(target)
+                    && !rung2_gids.contains(&target.global_id)
+            } else if prior_input_marker == Some("staged:seed-rung1") {
+                !is_rung1_bootstrap_target(target)
+            } else {
+                true
+            }
         }
     }
 }
@@ -1488,26 +1502,31 @@ fn sync_substitutes_dir_with_nodes(
             let is_full_regen_from_zero = manifest.watermark_node_id == 0;
             let since_wm = (!is_full_regen_from_zero)
                 .then_some(manifest.watermark_node_id);
-            let rung2_gids = if opts.stage == BootstrapStage::SeedRung2 {
+            let rung2_gids = if opts.stage == BootstrapStage::SeedRung2
+                || manifest.input_sha256_hex == "staged:seed-rung2"
+            {
                 resolve_rung2_bootstrap_target_gids(&ordered_nodes)
             } else {
                 BTreeSet::new()
             };
-            let candidate_snaps = discover_graph_wasm_substitute_snapshots_since(
-                &ordered_nodes,
-                since_wm,
-            )?;
+            let prior_marker = manifest.input_sha256_hex.as_str();
+            let candidate_snaps =
+                discover_graph_wasm_substitute_snapshots_filtered_since(
+                    &ordered_nodes,
+                    since_wm,
+                    &|target| {
+                        stage_includes_target(
+                            opts.stage,
+                            Some(prior_marker),
+                            target,
+                            &rung2_gids,
+                        )
+                    },
+                )?;
             let pending_snaps: Vec<GraphWasmSubstituteSnapshot> =
                 candidate_snaps
                     .into_iter()
                     .filter(|snap| {
-                        if !stage_includes_snapshot(
-                            opts.stage,
-                            snap,
-                            &rung2_gids,
-                        ) {
-                            return false;
-                        }
                         let key = (
                             snap.target.global_id,
                             snap.revision_sha256_hex.clone(),
@@ -1655,10 +1674,11 @@ fn sync_substitutes_dir_with_nodes(
         BTreeSet::new()
     };
     let all_snapshots: Vec<GraphWasmSubstituteSnapshot> =
-        discover_graph_wasm_substitute_snapshots_since(&ordered_nodes, None)?
-            .into_iter()
-            .filter(|snap| stage_includes_snapshot(opts.stage, snap, &rung2_gids))
-            .collect();
+        discover_graph_wasm_substitute_snapshots_filtered_since(
+            &ordered_nodes,
+            None,
+            &|target| stage_includes_target(opts.stage, None, target, &rung2_gids),
+        )?;
     if opts.stage == BootstrapStage::All {
         ensure!(
             !all_snapshots.is_empty(),

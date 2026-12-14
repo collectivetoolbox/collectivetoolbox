@@ -5987,37 +5987,6 @@ impl ChunkFns {
     }
 
     #[inline(never)]
-    pub fn f_ff549a208b37(vm: &mut SubstituteVm, dispatch: &'static ctb_wasm_substitutes_dispatch::ModuleDispatch, g_map: &'static [usize], c_map: &'static [usize], p0: i32, host: &mut dyn WasmSubstituteHost) -> std::result::Result<i32, WasmTrap> {
-    let mut l0: i32 = p0;
-    let mut l1: i32 = 0i32;
-    let mut l2: i32 = 0i32;
-    let mut l3: i32 = 0i32;
-    let mut s_i32_0: i32 = 0i32;
-    vm.deduct_1(host)?;
-    dispatch.call_p_unit_ret_void(vm, c_map, 0usize, host)?;
-    l1 = l0;
-    s_i32_0 = dispatch.call_p_i32_ret_i32(vm, c_map, 1usize, 20i32, host)?;
-    l2 = s_i32_0;
-    ops::i32_store(vm, 0, l2, 0u32, ops::i32_add(l2, 16i32))?;
-    ops::i32_store(vm, 0, l2, 4u32, 1i32)?;
-    ops::i32_store(vm, 0, l2, 8u32, 1i32)?;
-    ops::i32_store(vm, 0, l2, 12u32, 1i32)?;
-    ops::i32_store(vm, 0, l2, 16u32, l1)?;
-    l3 = l2;
-    return Ok(l3);
-    }
-
-    #[inline(never)]
-    pub fn f_3e5bff68d031(vm: &mut SubstituteVm, dispatch: &'static ctb_wasm_substitutes_dispatch::ModuleDispatch, g_map: &'static [usize], c_map: &'static [usize], p0: i32, host: &mut dyn WasmSubstituteHost) -> std::result::Result<i32, WasmTrap> {
-    let mut l0: i32 = p0;
-    let mut l1: i32 = 0i32;
-    vm.deduct_1(host)?;
-    dispatch.call_p_unit_ret_void(vm, c_map, 0usize, host)?;
-    l1 = l0;
-    return Ok(l1);
-    }
-
-    #[inline(never)]
     pub fn f_155d3f0a98ca(vm: &mut SubstituteVm, dispatch: &'static ctb_wasm_substitutes_dispatch::ModuleDispatch, g_map: &'static [usize], c_map: &'static [usize], p0: i32, host: &mut dyn WasmSubstituteHost) -> std::result::Result<i32, WasmTrap> {
     let mut l0: i32 = p0;
     let mut l1: i32 = 0i32;

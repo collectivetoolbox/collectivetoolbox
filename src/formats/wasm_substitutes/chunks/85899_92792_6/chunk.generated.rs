@@ -7632,18 +7632,6 @@ impl ChunkFns {
     }
 
     #[inline(never)]
-    pub fn f_c675129cb49a(vm: &mut SubstituteVm, dispatch: &'static ctb_wasm_substitutes_dispatch::ModuleDispatch, g_map: &'static [usize], c_map: &'static [usize], p0: i32, host: &mut dyn WasmSubstituteHost) -> std::result::Result<i32, WasmTrap> {
-    let mut l0: i32 = p0;
-    let mut l1: i32 = 0i32;
-    let mut s_i32_0: i32 = 0i32;
-    vm.deduct_1(host)?;
-    dispatch.call_p_unit_ret_void(vm, c_map, 0usize, host)?;
-    s_i32_0 = dispatch.call_p_i32_ret_i32(vm, c_map, 1usize, l0, host)?;
-    l1 = s_i32_0;
-    return Ok(l1);
-    }
-
-    #[inline(never)]
     pub fn f_3c736a285f03(vm: &mut SubstituteVm, dispatch: &'static ctb_wasm_substitutes_dispatch::ModuleDispatch, g_map: &'static [usize], c_map: &'static [usize], host: &mut dyn WasmSubstituteHost) -> std::result::Result<i32, WasmTrap> {
     let mut l0: i32 = 0i32;
     let mut l1: i32 = 0i32;

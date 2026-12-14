@@ -572,7 +572,7 @@ pub fn eval_seed_graph_capability_dctf(
     // in-graph historical floors can read `shared_with_history` while user
     // queries remain monotonically pinned to `eff_pin <= sg_wm`.
     let (outer_arc, eff_req_dctf): (Option<Arc<SeedGraphIndex>>, Vec<u8>) =
-        if sg.is_from_asset_bundle()
+        if (sg.is_from_asset_bundle() || sg.is_pure_bundled_system_snapshot())
             && let Ok(shared) = SeedGraphIndex::shared()
         {
             let eff_pin = explicit_pin.or_else(|| {

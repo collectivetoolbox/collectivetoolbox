@@ -9277,52 +9277,6 @@ impl ChunkFns {
     }
 
     #[inline(never)]
-    pub fn f_56e04e8bb4be(vm: &mut SubstituteVm, dispatch: &'static ctb_wasm_substitutes_dispatch::ModuleDispatch, g_map: &'static [usize], c_map: &'static [usize], p0: i32, host: &mut dyn WasmSubstituteHost) -> std::result::Result<i64, WasmTrap> {
-    let mut l0: i32 = p0;
-    let mut l1: i64 = 0i64;
-    let mut l2: i32 = 0i32;
-    let mut l3: i32 = 0i32;
-    let mut l4: i32 = 0i32;
-    let mut l5: i32 = 0i32;
-    let mut l6: i32 = 0i32;
-    let mut l7: i64 = 0i64;
-    let mut s_i32_0: i32 = 0i32;
-    let mut s_i32_1: i32 = 0i32;
-    let mut s_i64_1: i64 = 0i64;
-    vm.deduct_1(host)?;
-    dispatch.call_p_unit_ret_void(vm, c_map, 0usize, host)?;
-    l1 = -3750763034362895579i64;
-    s_i32_1 = ops::i32_load(vm, 0, l0, 4u32)?;
-    l1 = ops::i64_mul(ops::i64_xor(l1, ops::i64_extend_i32_u(s_i32_1)), 1099511628211i64);
-    l2 = l0;
-    s_i32_0 = ops::i32_load(vm, 0, l2, 0u32)?;
-    l3 = s_i32_0;
-    s_i32_0 = ops::i32_load(vm, 0, l2, 4u32)?;
-    l4 = s_i32_0;
-    l5 = 0i32;
-    'blk_1: {
-        'blk_2: loop {
-            vm.deduct_1(host)?;
-            if ops::i32_ge_u(l5, l4) != 0 {
-                break 'blk_1;
-            }
-            s_i32_0 = ops::i32_load(vm, 0, ops::i32_add(l3, ops::i32_mul(l5, 4i32)), 0u32)?;
-            l6 = s_i32_0;
-            'blk_3: {
-                s_i32_1 = dispatch.call_p_i32_ret_i32(vm, c_map, 1usize, l6, host)?;
-                s_i64_1 = dispatch.call_p_i32_ret_i64(vm, c_map, 2usize, s_i32_1, host)?;
-                l1 = ops::i64_mul(ops::i64_xor(l1, s_i64_1), 1099511628211i64);
-            }
-            l5 = ops::i32_add(l5, 1i32);
-            continue 'blk_2;
-            break 'blk_2;
-        }
-    }
-    l7 = l1;
-    return Ok(l7);
-    }
-
-    #[inline(never)]
     pub fn f_95410fcf1b60(vm: &mut SubstituteVm, dispatch: &'static ctb_wasm_substitutes_dispatch::ModuleDispatch, g_map: &'static [usize], c_map: &'static [usize], p0: i32, host: &mut dyn WasmSubstituteHost) -> std::result::Result<i32, WasmTrap> {
     let mut l0: i32 = p0;
     let mut l1: i32 = 0i32;

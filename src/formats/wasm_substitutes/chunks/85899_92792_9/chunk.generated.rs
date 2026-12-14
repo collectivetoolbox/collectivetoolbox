@@ -29,2222 +29,6 @@ pub struct ChunkFns;
 
 impl ChunkFns {
     #[inline(never)]
-    pub fn f_4f56dd360f45(vm: &mut SubstituteVm, dispatch: &'static ctb_wasm_substitutes_dispatch::ModuleDispatch, g_map: &'static [usize], c_map: &'static [usize], p0: i32, host: &mut dyn WasmSubstituteHost) -> std::result::Result<i32, WasmTrap> {
-    let mut l0: i32 = p0;
-    let mut l1: i64 = 0i64;
-    let mut l2: i32 = 0i32;
-    let mut l3: i32 = 0i32;
-    let mut l4: i64 = 0i64;
-    let mut l5: i64 = 0i64;
-    let mut l6: i32 = 0i32;
-    let mut l7: i32 = 0i32;
-    let mut l8: i32 = 0i32;
-    let mut l9: i32 = 0i32;
-    let mut l10: i64 = 0i64;
-    let mut l11: i64 = 0i64;
-    let mut l12: i32 = 0i32;
-    let mut l13: i32 = 0i32;
-    let mut l14: i64 = 0i64;
-    let mut l15: i64 = 0i64;
-    let mut l16: i32 = 0i32;
-    let mut l17: i32 = 0i32;
-    let mut l18: i32 = 0i32;
-    let mut l19: i32 = 0i32;
-    let mut l20: i32 = 0i32;
-    let mut l21: i32 = 0i32;
-    let mut l22: i32 = 0i32;
-    let mut l23: i32 = 0i32;
-    let mut l24: i32 = 0i32;
-    let mut l25: i32 = 0i32;
-    let mut l26: i32 = 0i32;
-    let mut l27: i32 = 0i32;
-    let mut l28: i32 = 0i32;
-    let mut l29: i32 = 0i32;
-    let mut l30: i32 = 0i32;
-    let mut l31: i32 = 0i32;
-    let mut l32: i32 = 0i32;
-    let mut l33: i32 = 0i32;
-    let mut l34: i32 = 0i32;
-    let mut l35: i32 = 0i32;
-    let mut l36: i32 = 0i32;
-    let mut l37: i32 = 0i32;
-    let mut l38: i64 = 0i64;
-    let mut l39: i64 = 0i64;
-    let mut l40: i64 = 0i64;
-    let mut l41: i32 = 0i32;
-    let mut l42: i32 = 0i32;
-    let mut l43: i32 = 0i32;
-    let mut l44: i32 = 0i32;
-    let mut l45: i64 = 0i64;
-    let mut l46: i64 = 0i64;
-    let mut l47: i32 = 0i32;
-    let mut l48: i32 = 0i32;
-    let mut l49: i64 = 0i64;
-    let mut l50: i64 = 0i64;
-    let mut l51: i32 = 0i32;
-    let mut l52: i32 = 0i32;
-    let mut l53: i32 = 0i32;
-    let mut l54: i32 = 0i32;
-    let mut l55: i32 = 0i32;
-    let mut l56: i32 = 0i32;
-    let mut l57: i32 = 0i32;
-    let mut l58: i32 = 0i32;
-    let mut l59: i32 = 0i32;
-    let mut l60: i32 = 0i32;
-    let mut l61: i32 = 0i32;
-    let mut l62: i32 = 0i32;
-    let mut l63: i32 = 0i32;
-    let mut l64: i32 = 0i32;
-    let mut l65: i32 = 0i32;
-    let mut l66: i32 = 0i32;
-    let mut l67: i32 = 0i32;
-    let mut l68: i32 = 0i32;
-    let mut l69: i32 = 0i32;
-    let mut l70: i32 = 0i32;
-    let mut l71: i32 = 0i32;
-    let mut l72: i32 = 0i32;
-    let mut l73: i32 = 0i32;
-    let mut l74: i64 = 0i64;
-    let mut l75: i32 = 0i32;
-    let mut l76: i32 = 0i32;
-    let mut l77: i32 = 0i32;
-    let mut l78: i32 = 0i32;
-    let mut l79: i32 = 0i32;
-    let mut l80: i32 = 0i32;
-    let mut l81: i32 = 0i32;
-    let mut l82: i32 = 0i32;
-    let mut l83: i32 = 0i32;
-    let mut l84: i64 = 0i64;
-    let mut l85: i32 = 0i32;
-    let mut l86: i32 = 0i32;
-    let mut l87: i32 = 0i32;
-    let mut l88: i32 = 0i32;
-    let mut l89: i32 = 0i32;
-    let mut l90: i32 = 0i32;
-    let mut l91: i32 = 0i32;
-    let mut l92: i32 = 0i32;
-    let mut l93: i32 = 0i32;
-    let mut l94: i32 = 0i32;
-    let mut s_i32_0: i32 = 0i32;
-    let mut s_i32_1: i32 = 0i32;
-    vm.deduct_1(host)?;
-    dispatch.call_p_unit_ret_void(vm, c_map, 0usize, host)?;
-    s_i32_0 = ops::i32_load(vm, 0, l0, 4u32)?;
-    l1 = ops::i64_extend_i32_u(s_i32_0);
-    'blk_1: {
-        if ops::i64_le_u(l1, 1i64) != 0 {
-            l2 = l0;
-            return Ok(l2);
-        } else {
-        }
-    }
-    s_i32_0 = dispatch.call_p_i64_ret_i32(vm, c_map, 1usize, l1, host)?;
-    l3 = s_i32_0;
-    dispatch.call_p_i32_i32_ret_void(vm, c_map, 2usize, l3, l0, host)?;
-    l4 = 1i64;
-    'blk_2: {
-        'blk_3: loop {
-            vm.deduct_1(host)?;
-            if ops::i32_eqz(ops::i64_lt_u(l4, l1)) != 0 {
-                break 'blk_2;
-            }
-            l5 = l4;
-            s_i32_1 = ops::i32_load(vm, 0, l3, 4u32)?;
-            'blk_4: {
-                if ops::i64_lt_u(l5, ops::i64_extend_i32_u(s_i32_1)) != 0 {
-                    l6 = 1i32;
-                    s_i32_0 = dispatch.call_p_i32_i64_ret_i32(vm, c_map, 3usize, l3, l5, host)?;
-                    l7 = s_i32_0;
-                    s_i32_0 = dispatch.call_p_i32_ret_i32(vm, c_map, 4usize, 8i32, host)?;
-                    l8 = s_i32_0;
-                    ops::i32_store8(vm, 0, l8, 0u32, l6)?;
-                    ops::i32_store(vm, 0, l8, 4u32, l7)?;
-                    s_i32_0 = l8;
-                } else {
-                    l9 = 0i32;
-                    l10 = 0i64;
-                    l11 = 0i64;
-                    s_i32_0 = dispatch.call_p_i32_ret_i32(vm, c_map, 4usize, 16i32, host)?;
-                    l12 = s_i32_0;
-                    ops::i64_store(vm, 0, l12, 0u32, l10)?;
-                    ops::i64_store(vm, 0, l12, 8u32, l11)?;
-                    l13 = l12;
-                    l14 = 0i64;
-                    l15 = 0i64;
-                    s_i32_0 = dispatch.call_p_i32_ret_i32(vm, c_map, 4usize, 16i32, host)?;
-                    l16 = s_i32_0;
-                    ops::i64_store(vm, 0, l16, 0u32, l14)?;
-                    ops::i64_store(vm, 0, l16, 8u32, l15)?;
-                    l17 = l16;
-                    l18 = 0i32;
-                    l19 = 0i32;
-                    l20 = 0i32;
-                    l21 = 0i32;
-                    s_i32_0 = dispatch.call_p_i32_ret_i32(vm, c_map, 4usize, 16i32, host)?;
-                    l22 = s_i32_0;
-                    ops::i32_store(vm, 0, l22, 0u32, ops::i32_add(l22, 16i32))?;
-                    ops::i32_store(vm, 0, l22, 4u32, 0i32)?;
-                    ops::i32_store(vm, 0, l22, 8u32, 0i32)?;
-                    ops::i32_store(vm, 0, l22, 12u32, 1i32)?;
-                    l23 = l22;
-                    s_i32_0 = dispatch.call_p_i32_ret_i32(vm, c_map, 4usize, 16i32, host)?;
-                    l24 = s_i32_0;
-                    ops::i32_store(vm, 0, l24, 0u32, ops::i32_add(l24, 16i32))?;
-                    ops::i32_store(vm, 0, l24, 4u32, 0i32)?;
-                    ops::i32_store(vm, 0, l24, 8u32, 0i32)?;
-                    ops::i32_store(vm, 0, l24, 12u32, 1i32)?;
-                    l25 = l24;
-                    s_i32_0 = dispatch.call_p_i32_ret_i32(vm, c_map, 4usize, 16i32, host)?;
-                    l26 = s_i32_0;
-                    ops::i32_store(vm, 0, l26, 0u32, ops::i32_add(l26, 16i32))?;
-                    ops::i32_store(vm, 0, l26, 4u32, 0i32)?;
-                    ops::i32_store(vm, 0, l26, 8u32, 0i32)?;
-                    ops::i32_store(vm, 0, l26, 12u32, 1i32)?;
-                    l27 = l26;
-                    s_i32_0 = dispatch.call_p_i32_ret_i32(vm, c_map, 4usize, 16i32, host)?;
-                    l28 = s_i32_0;
-                    ops::i32_store(vm, 0, l28, 0u32, ops::i32_add(l28, 16i32))?;
-                    ops::i32_store(vm, 0, l28, 4u32, 0i32)?;
-                    ops::i32_store(vm, 0, l28, 8u32, 0i32)?;
-                    ops::i32_store(vm, 0, l28, 12u32, 1i32)?;
-                    l29 = l28;
-                    s_i32_0 = dispatch.call_p_i32_ret_i32(vm, c_map, 4usize, 16i32, host)?;
-                    l30 = s_i32_0;
-                    ops::i32_store(vm, 0, l30, 0u32, ops::i32_add(l30, 16i32))?;
-                    ops::i32_store(vm, 0, l30, 4u32, 0i32)?;
-                    ops::i32_store(vm, 0, l30, 8u32, 0i32)?;
-                    ops::i32_store(vm, 0, l30, 12u32, 1i32)?;
-                    l31 = l30;
-                    s_i32_0 = dispatch.call_p_i32_ret_i32(vm, c_map, 4usize, 32i32, host)?;
-                    l32 = s_i32_0;
-                    ops::i32_store(vm, 0, l32, 0u32, l13)?;
-                    ops::i32_store(vm, 0, l32, 4u32, l17)?;
-                    ops::i32_store8(vm, 0, l32, 8u32, l18)?;
-                    ops::i32_store8(vm, 0, l32, 9u32, l19)?;
-                    ops::i32_store8(vm, 0, l32, 10u32, l20)?;
-                    ops::i32_store8(vm, 0, l32, 11u32, l21)?;
-                    ops::i32_store(vm, 0, l32, 12u32, l23)?;
-                    ops::i32_store(vm, 0, l32, 16u32, l25)?;
-                    ops::i32_store(vm, 0, l32, 20u32, l27)?;
-                    ops::i32_store(vm, 0, l32, 24u32, l29)?;
-                    ops::i32_store(vm, 0, l32, 28u32, l31)?;
-                    l33 = l32;
-                    s_i32_0 = dispatch.call_p_i32_ret_i32(vm, c_map, 4usize, 8i32, host)?;
-                    l34 = s_i32_0;
-                    ops::i32_store8(vm, 0, l34, 0u32, l9)?;
-                    ops::i32_store(vm, 0, l34, 4u32, l33)?;
-                    s_i32_0 = l34;
-                }
-            }
-            l35 = s_i32_0;
-            s_i32_0 = ops::i32_load8_u(vm, 0, l35, 0u32)?;
-            'blk_5: {
-                if s_i32_0 != 0 {
-                    s_i32_0 = ops::i32_load(vm, 0, l35, 4u32)?;
-                    l36 = s_i32_0;
-                    s_i32_0 = l36;
-                } else {
-                    break 'blk_2;
-                }
-            }
-            l37 = s_i32_0;
-            l38 = l4;
-            'blk_6: {
-                'blk_7: loop {
-                    vm.deduct_1(host)?;
-                    if ops::i32_eqz(ops::i64_gt_u(l38, 0i64)) != 0 {
-                        break 'blk_6;
-                    }
-                    l39 = ops::i64_sub(l38, 1i64);
-                    l40 = l39;
-                    s_i32_1 = ops::i32_load(vm, 0, l3, 4u32)?;
-                    'blk_8: {
-                        if ops::i64_lt_u(l40, ops::i64_extend_i32_u(s_i32_1)) != 0 {
-                            l41 = 1i32;
-                            s_i32_0 = dispatch.call_p_i32_i64_ret_i32(vm, c_map, 3usize, l3, l40, host)?;
-                            l42 = s_i32_0;
-                            s_i32_0 = dispatch.call_p_i32_ret_i32(vm, c_map, 4usize, 8i32, host)?;
-                            l43 = s_i32_0;
-                            ops::i32_store8(vm, 0, l43, 0u32, l41)?;
-                            ops::i32_store(vm, 0, l43, 4u32, l42)?;
-                            s_i32_0 = l43;
-                        } else {
-                            l44 = 0i32;
-                            l45 = 0i64;
-                            l46 = 0i64;
-                            s_i32_0 = dispatch.call_p_i32_ret_i32(vm, c_map, 4usize, 16i32, host)?;
-                            l47 = s_i32_0;
-                            ops::i64_store(vm, 0, l47, 0u32, l45)?;
-                            ops::i64_store(vm, 0, l47, 8u32, l46)?;
-                            l48 = l47;
-                            l49 = 0i64;
-                            l50 = 0i64;
-                            s_i32_0 = dispatch.call_p_i32_ret_i32(vm, c_map, 4usize, 16i32, host)?;
-                            l51 = s_i32_0;
-                            ops::i64_store(vm, 0, l51, 0u32, l49)?;
-                            ops::i64_store(vm, 0, l51, 8u32, l50)?;
-                            l52 = l51;
-                            l53 = 0i32;
-                            l54 = 0i32;
-                            l55 = 0i32;
-                            l56 = 0i32;
-                            s_i32_0 = dispatch.call_p_i32_ret_i32(vm, c_map, 4usize, 16i32, host)?;
-                            l57 = s_i32_0;
-                            ops::i32_store(vm, 0, l57, 0u32, ops::i32_add(l57, 16i32))?;
-                            ops::i32_store(vm, 0, l57, 4u32, 0i32)?;
-                            ops::i32_store(vm, 0, l57, 8u32, 0i32)?;
-                            ops::i32_store(vm, 0, l57, 12u32, 1i32)?;
-                            l58 = l57;
-                            s_i32_0 = dispatch.call_p_i32_ret_i32(vm, c_map, 4usize, 16i32, host)?;
-                            l59 = s_i32_0;
-                            ops::i32_store(vm, 0, l59, 0u32, ops::i32_add(l59, 16i32))?;
-                            ops::i32_store(vm, 0, l59, 4u32, 0i32)?;
-                            ops::i32_store(vm, 0, l59, 8u32, 0i32)?;
-                            ops::i32_store(vm, 0, l59, 12u32, 1i32)?;
-                            l60 = l59;
-                            s_i32_0 = dispatch.call_p_i32_ret_i32(vm, c_map, 4usize, 16i32, host)?;
-                            l61 = s_i32_0;
-                            ops::i32_store(vm, 0, l61, 0u32, ops::i32_add(l61, 16i32))?;
-                            ops::i32_store(vm, 0, l61, 4u32, 0i32)?;
-                            ops::i32_store(vm, 0, l61, 8u32, 0i32)?;
-                            ops::i32_store(vm, 0, l61, 12u32, 1i32)?;
-                            l62 = l61;
-                            s_i32_0 = dispatch.call_p_i32_ret_i32(vm, c_map, 4usize, 16i32, host)?;
-                            l63 = s_i32_0;
-                            ops::i32_store(vm, 0, l63, 0u32, ops::i32_add(l63, 16i32))?;
-                            ops::i32_store(vm, 0, l63, 4u32, 0i32)?;
-                            ops::i32_store(vm, 0, l63, 8u32, 0i32)?;
-                            ops::i32_store(vm, 0, l63, 12u32, 1i32)?;
-                            l64 = l63;
-                            s_i32_0 = dispatch.call_p_i32_ret_i32(vm, c_map, 4usize, 16i32, host)?;
-                            l65 = s_i32_0;
-                            ops::i32_store(vm, 0, l65, 0u32, ops::i32_add(l65, 16i32))?;
-                            ops::i32_store(vm, 0, l65, 4u32, 0i32)?;
-                            ops::i32_store(vm, 0, l65, 8u32, 0i32)?;
-                            ops::i32_store(vm, 0, l65, 12u32, 1i32)?;
-                            l66 = l65;
-                            s_i32_0 = dispatch.call_p_i32_ret_i32(vm, c_map, 4usize, 32i32, host)?;
-                            l67 = s_i32_0;
-                            ops::i32_store(vm, 0, l67, 0u32, l48)?;
-                            ops::i32_store(vm, 0, l67, 4u32, l52)?;
-                            ops::i32_store8(vm, 0, l67, 8u32, l53)?;
-                            ops::i32_store8(vm, 0, l67, 9u32, l54)?;
-                            ops::i32_store8(vm, 0, l67, 10u32, l55)?;
-                            ops::i32_store8(vm, 0, l67, 11u32, l56)?;
-                            ops::i32_store(vm, 0, l67, 12u32, l58)?;
-                            ops::i32_store(vm, 0, l67, 16u32, l60)?;
-                            ops::i32_store(vm, 0, l67, 20u32, l62)?;
-                            ops::i32_store(vm, 0, l67, 24u32, l64)?;
-                            ops::i32_store(vm, 0, l67, 28u32, l66)?;
-                            l68 = l67;
-                            s_i32_0 = dispatch.call_p_i32_ret_i32(vm, c_map, 4usize, 8i32, host)?;
-                            l69 = s_i32_0;
-                            ops::i32_store8(vm, 0, l69, 0u32, l44)?;
-                            ops::i32_store(vm, 0, l69, 4u32, l68)?;
-                            s_i32_0 = l69;
-                        }
-                    }
-                    l70 = s_i32_0;
-                    s_i32_0 = ops::i32_load8_u(vm, 0, l70, 0u32)?;
-                    'blk_9: {
-                        if s_i32_0 != 0 {
-                            s_i32_0 = ops::i32_load(vm, 0, l70, 4u32)?;
-                            l71 = s_i32_0;
-                            s_i32_0 = l71;
-                        } else {
-                            break 'blk_6;
-                        }
-                    }
-                    l72 = s_i32_0;
-                    s_i32_0 = ops::i32_load8_u(vm, 0, l37, 11u32)?;
-                    s_i32_1 = ops::i32_load8_u(vm, 0, l72, 11u32)?;
-                    s_i32_0 = dispatch.call_p_i32_i32_ret_i32(vm, c_map, 5usize, s_i32_0, s_i32_1, host)?;
-                    'blk_10: {
-                        if s_i32_0 != 0 {
-                            s_i32_0 = 1i32;
-                        } else {
-                            s_i32_0 = ops::i32_load8_u(vm, 0, l37, 11u32)?;
-                            s_i32_1 = ops::i32_load8_u(vm, 0, l72, 11u32)?;
-                            s_i32_0 = dispatch.call_p_i32_i32_ret_i32(vm, c_map, 6usize, s_i32_0, s_i32_1, host)?;
-                            'blk_11: {
-                                if s_i32_0 != 0 {
-                                    s_i32_0 = ops::i32_load(vm, 0, l37, 4u32)?;
-                                    s_i32_1 = ops::i32_load(vm, 0, l72, 4u32)?;
-                                    s_i32_0 = dispatch.call_p_i32_i32_ret_i32(vm, c_map, 7usize, s_i32_0, s_i32_1, host)?;
-                                } else {
-                                    s_i32_0 = 0i32;
-                                }
-                            }
-                        }
-                    }
-                    l73 = s_i32_0;
-                    'blk_12: {
-                        if ops::i32_eqz(l73) != 0 {
-                            break 'blk_6;
-                        } else {
-                        }
-                    }
-                    l74 = l38;
-                    l75 = l72;
-                    s_i32_1 = ops::i32_load(vm, 0, l3, 4u32)?;
-                    'blk_13: {
-                        if ops::i64_lt_u(l74, ops::i64_extend_i32_u(s_i32_1)) != 0 {
-                            dispatch.call_p_i32_i64_i32_ret_void(vm, c_map, 8usize, l3, l74, l75, host)?;
-                            l76 = 1i32;
-                            l77 = 0i32;
-                            s_i32_0 = dispatch.call_p_i32_ret_i32(vm, c_map, 4usize, 4i32, host)?;
-                            l78 = s_i32_0;
-                            ops::i32_store8(vm, 0, l78, 0u32, l76)?;
-                            vm.deduct_1(host)?;
-                            ops::i32_store8(vm, 0, l78, 1u32, l77)?;
-                            s_i32_0 = l78;
-                        } else {
-                            l79 = 0i32;
-                            l80 = 2i32;
-                            s_i32_0 = dispatch.call_p_i32_ret_i32(vm, c_map, 4usize, 4i32, host)?;
-                            l81 = s_i32_0;
-                            ops::i32_store8(vm, 0, l81, 0u32, l79)?;
-                            ops::i32_store8(vm, 0, l81, 1u32, l80)?;
-                            s_i32_0 = l81;
-                        }
-                    }
-                    l82 = s_i32_0;
-                    vm.deduct_1(host)?;
-                    s_i32_0 = ops::i32_load8_u(vm, 0, l82, 0u32)?;
-                    'blk_14: {
-                        if s_i32_0 != 0 {
-                        } else {
-                            s_i32_0 = ops::i32_load8_u(vm, 0, l82, 1u32)?;
-                            l83 = s_i32_0;
-                            break 'blk_6;
-                        }
-                    }
-                    l38 = l39;
-                    continue 'blk_7;
-                    break 'blk_7;
-                }
-            }
-            l84 = l38;
-            l85 = l37;
-            s_i32_1 = ops::i32_load(vm, 0, l3, 4u32)?;
-            'blk_15: {
-                if ops::i64_lt_u(l84, ops::i64_extend_i32_u(s_i32_1)) != 0 {
-                    dispatch.call_p_i32_i64_i32_ret_void(vm, c_map, 8usize, l3, l84, l85, host)?;
-                    l86 = 1i32;
-                    l87 = 0i32;
-                    s_i32_0 = dispatch.call_p_i32_ret_i32(vm, c_map, 4usize, 4i32, host)?;
-                    l88 = s_i32_0;
-                    ops::i32_store8(vm, 0, l88, 0u32, l86)?;
-                    ops::i32_store8(vm, 0, l88, 1u32, l87)?;
-                    s_i32_0 = l88;
-                } else {
-                    l89 = 0i32;
-                    l90 = 2i32;
-                    s_i32_0 = dispatch.call_p_i32_ret_i32(vm, c_map, 4usize, 4i32, host)?;
-                    l91 = s_i32_0;
-                    ops::i32_store8(vm, 0, l91, 0u32, l89)?;
-                    ops::i32_store8(vm, 0, l91, 1u32, l90)?;
-                    s_i32_0 = l91;
-                }
-            }
-            l92 = s_i32_0;
-            s_i32_0 = ops::i32_load8_u(vm, 0, l92, 0u32)?;
-            'blk_16: {
-                if s_i32_0 != 0 {
-                } else {
-                    s_i32_0 = ops::i32_load8_u(vm, 0, l92, 1u32)?;
-                    l93 = s_i32_0;
-                    break 'blk_2;
-                }
-            }
-            l4 = ops::i64_add(l4, 1i64);
-            continue 'blk_3;
-            break 'blk_3;
-        }
-    }
-    s_i32_0 = dispatch.call_p_i32_ret_i32(vm, c_map, 9usize, l3, host)?;
-    l94 = s_i32_0;
-    return Ok(l94);
-    }
-
-    #[inline(never)]
-    pub fn f_c06952c00bac(vm: &mut SubstituteVm, dispatch: &'static ctb_wasm_substitutes_dispatch::ModuleDispatch, g_map: &'static [usize], c_map: &'static [usize], p0: i32, p1: i32, host: &mut dyn WasmSubstituteHost) -> std::result::Result<i32, WasmTrap> {
-    let mut l0: i32 = p0;
-    let mut l1: i32 = p1;
-    let mut l2: i32 = 0i32;
-    let mut l3: i32 = 0i32;
-    let mut l4: i64 = 0i64;
-    let mut l5: i32 = 0i32;
-    let mut l6: i64 = 0i64;
-    let mut l7: i64 = 0i64;
-    let mut l8: i64 = 0i64;
-    let mut l9: i32 = 0i32;
-    let mut l10: i64 = 0i64;
-    let mut l11: i64 = 0i64;
-    let mut l12: i32 = 0i32;
-    let mut l13: i64 = 0i64;
-    let mut l14: i64 = 0i64;
-    let mut l15: i32 = 0i32;
-    let mut l16: i64 = 0i64;
-    let mut l17: i64 = 0i64;
-    let mut l18: i32 = 0i32;
-    let mut l19: i64 = 0i64;
-    let mut l20: i32 = 0i32;
-    let mut l21: i64 = 0i64;
-    let mut l22: i64 = 0i64;
-    let mut l23: i32 = 0i32;
-    let mut l24: i32 = 0i32;
-    let mut l25: i32 = 0i32;
-    let mut l26: i32 = 0i32;
-    let mut l27: i32 = 0i32;
-    let mut l28: i32 = 0i32;
-    let mut l29: i32 = 0i32;
-    let mut l30: i32 = 0i32;
-    let mut l31: i32 = 0i32;
-    let mut l32: i32 = 0i32;
-    let mut l33: i32 = 0i32;
-    let mut l34: i32 = 0i32;
-    let mut l35: i64 = 0i64;
-    let mut l36: i64 = 0i64;
-    let mut l37: i32 = 0i32;
-    let mut l38: i32 = 0i32;
-    let mut l39: i32 = 0i32;
-    let mut l40: i32 = 0i32;
-    let mut l41: i32 = 0i32;
-    let mut l42: i32 = 0i32;
-    let mut l43: i32 = 0i32;
-    let mut l44: i32 = 0i32;
-    let mut l45: i32 = 0i32;
-    let mut l46: i32 = 0i32;
-    let mut l47: i32 = 0i32;
-    let mut l48: i32 = 0i32;
-    let mut s_i32_0: i32 = 0i32;
-    let mut s_i64_0: i64 = 0i64;
-    let mut s_i32_1: i32 = 0i32;
-    let mut s_i32_2: i32 = 0i32;
-    let mut s_i32_3: i32 = 0i32;
-    vm.deduct_1(host)?;
-    dispatch.call_p_unit_ret_void(vm, c_map, 0usize, host)?;
-    s_i32_0 = dispatch.call_p_i64_ret_i32(vm, c_map, 1usize, 4i64, host)?;
-    l2 = s_i32_0;
-    s_i32_0 = ops::i32_load(vm, 0, l0, 4u32)?;
-    s_i32_0 = dispatch.call_p_i64_ret_i32(vm, c_map, 1usize, ops::i64_extend_i32_u(s_i32_0), host)?;
-    l3 = s_i32_0;
-    s_i32_0 = ops::i32_load(vm, 0, l0, 4u32)?;
-    l4 = ops::i64_extend_i32_u(s_i32_0);
-    s_i32_0 = ops::i32_load(vm, 0, l1, 4u32)?;
-    l5 = ops::i64_gt_u(ops::i64_extend_i32_u(s_i32_0), 0i64);
-    l6 = 0i64;
-    'blk_1: {
-        'blk_2: loop {
-            vm.deduct_1(host)?;
-            if ops::i32_eqz(ops::i64_lt_u(l6, l4)) != 0 {
-                break 'blk_1;
-            }
-            s_i64_0 = dispatch.call_p_i32_i64_ret_i64(vm, c_map, 2usize, l0, l6, host)?;
-            l6 = s_i64_0;
-            'blk_3: {
-                if ops::i64_ge_u(l6, l4) != 0 {
-                    s_i32_0 = 1i32;
-                } else {
-                    l7 = 1114112i64;
-                    l8 = 0i64;
-                    s_i32_2 = dispatch.call_p_i32_ret_i32(vm, c_map, 3usize, 16i32, host)?;
-                    l9 = s_i32_2;
-                    ops::i64_store(vm, 0, l9, 0u32, l7)?;
-                    ops::i64_store(vm, 0, l9, 8u32, l8)?;
-                    s_i32_0 = dispatch.call_p_i32_i64_i32_ret_i32(vm, c_map, 4usize, l0, l6, l9, host)?;
-                    l10 = 1116307i64;
-                    l11 = 0i64;
-                    s_i32_1 = dispatch.call_p_i32_ret_i32(vm, c_map, 3usize, 16i32, host)?;
-                    l12 = s_i32_1;
-                    ops::i64_store(vm, 0, l12, 0u32, l10)?;
-                    ops::i64_store(vm, 0, l12, 8u32, l11)?;
-                    s_i32_0 = dispatch.call_p_i32_i32_ret_i32(vm, c_map, 5usize, s_i32_0, l12, host)?;
-                    s_i32_0 = ops::i32_eqz(s_i32_0);
-                }
-            }
-            'blk_4: {
-                if s_i32_0 != 0 {
-                    break 'blk_1;
-                } else {
-                }
-            }
-            l13 = 1116307i64;
-            l14 = 0i64;
-            s_i32_2 = dispatch.call_p_i32_ret_i32(vm, c_map, 3usize, 16i32, host)?;
-            l15 = s_i32_2;
-            ops::i64_store(vm, 0, l15, 0u32, l13)?;
-            ops::i64_store(vm, 0, l15, 8u32, l14)?;
-            l16 = 1116308i64;
-            l17 = 0i64;
-            s_i32_3 = dispatch.call_p_i32_ret_i32(vm, c_map, 3usize, 16i32, host)?;
-            l18 = s_i32_3;
-            ops::i64_store(vm, 0, l18, 0u32, l16)?;
-            ops::i64_store(vm, 0, l18, 8u32, l17)?;
-            s_i64_0 = dispatch.call_p_i32_i64_i32_i32_ret_i64(vm, c_map, 6usize, l0, l6, l15, l18, host)?;
-            l19 = s_i64_0;
-            l20 = l0;
-            l21 = l6;
-            l22 = l19;
-            'blk_5: {
-                if ops::i64_le_u(l21, l22) != 0 {
-                    s_i32_1 = ops::i32_load(vm, 0, l20, 4u32)?;
-                    s_i32_0 = ops::i64_le_u(l22, ops::i64_extend_i32_u(s_i32_1));
-                } else {
-                    s_i32_0 = 0i32;
-                }
-            }
-            'blk_6: {
-                if s_i32_0 != 0 {
-                    l23 = 1i32;
-                    s_i32_0 = dispatch.call_p_i32_i64_i64_ret_i32(vm, c_map, 7usize, l20, l21, l22, host)?;
-                    l24 = s_i32_0;
-                    s_i32_0 = dispatch.call_p_i32_ret_i32(vm, c_map, 3usize, 8i32, host)?;
-                    l25 = s_i32_0;
-                    ops::i32_store8(vm, 0, l25, 0u32, l23)?;
-                    ops::i32_store(vm, 0, l25, 4u32, l24)?;
-                    s_i32_0 = l25;
-                } else {
-                    l26 = 0i32;
-                    s_i32_0 = dispatch.call_p_i32_ret_i32(vm, c_map, 3usize, 16i32, host)?;
-                    l27 = s_i32_0;
-                    ops::i32_store(vm, 0, l27, 0u32, ops::i32_add(l27, 16i32))?;
-                    ops::i32_store(vm, 0, l27, 4u32, 0i32)?;
-                    ops::i32_store(vm, 0, l27, 8u32, 0i32)?;
-                    ops::i32_store(vm, 0, l27, 12u32, 1i32)?;
-                    l28 = l27;
-                    s_i32_0 = dispatch.call_p_i32_ret_i32(vm, c_map, 3usize, 8i32, host)?;
-                    l29 = s_i32_0;
-                    ops::i32_store8(vm, 0, l29, 0u32, l26)?;
-                    ops::i32_store(vm, 0, l29, 4u32, l28)?;
-                    s_i32_0 = l29;
-                }
-            }
-            l30 = s_i32_0;
-            s_i32_0 = ops::i32_load8_u(vm, 0, l30, 0u32)?;
-            'blk_7: {
-                if s_i32_0 != 0 {
-                    s_i32_0 = ops::i32_load(vm, 0, l30, 4u32)?;
-                    l31 = s_i32_0;
-                    l32 = 0i32;
-                    'blk_8: {
-                        if l5 != 0 {
-                            s_i32_0 = dispatch.call_p_i32_i64_ret_i32(vm, c_map, 8usize, l31, 1i64, host)?;
-                            l33 = s_i32_0;
-                            s_i32_0 = ops::i32_load8_u(vm, 0, l33, 0u32)?;
-                            'blk_9: {
-                                if s_i32_0 != 0 {
-                                    s_i32_0 = ops::i32_load(vm, 0, l33, 4u32)?;
-                                    s_i32_0 = dispatch.call_p_i32_ret_i32(vm, c_map, 9usize, s_i32_0, host)?;
-                                    s_i32_0 = dispatch.call_p_i32_i32_ret_i32(vm, c_map, 10usize, s_i32_0, l1, host)?;
-                                } else {
-                                    s_i32_0 = 0i32;
-                                }
-                            }
-                            'blk_10: {
-                                if s_i32_0 != 0 {
-                                    l32 = 1i32;
-                                } else {
-                                }
-                            }
-                        } else {
-                        }
-                    }
-                    'blk_11: {
-                        if ops::i32_eqz(l32) != 0 {
-                            l34 = 0i32;
-                            l35 = 0i64;
-                            'blk_12: {
-                                'blk_13: loop {
-                                    vm.deduct_1(host)?;
-                                    s_i32_1 = ops::i32_load(vm, 0, l2, 4u32)?;
-                                    if ops::i32_eqz(ops::i64_lt_u(l35, ops::i64_extend_i32_u(s_i32_1))) != 0 {
-                                        break 'blk_12;
-                                    }
-                                    l36 = l35;
-                                    s_i32_1 = ops::i32_load(vm, 0, l2, 4u32)?;
-                                    'blk_14: {
-                                        if ops::i64_lt_u(l36, ops::i64_extend_i32_u(s_i32_1)) != 0 {
-                                            l37 = 1i32;
-                                            s_i32_0 = dispatch.call_p_i32_i64_ret_i32(vm, c_map, 11usize, l2, l36, host)?;
-                                            l38 = s_i32_0;
-                                            s_i32_0 = dispatch.call_p_i32_ret_i32(vm, c_map, 3usize, 8i32, host)?;
-                                            l39 = s_i32_0;
-                                            ops::i32_store8(vm, 0, l39, 0u32, l37)?;
-                                            ops::i32_store(vm, 0, l39, 4u32, l38)?;
-                                            s_i32_0 = l39;
-                                        } else {
-                                            l40 = 0i32;
-                                            s_i32_0 = dispatch.call_p_i32_ret_i32(vm, c_map, 3usize, 16i32, host)?;
-                                            l41 = s_i32_0;
-                                            ops::i32_store(vm, 0, l41, 0u32, ops::i32_add(l41, 16i32))?;
-                                            ops::i32_store(vm, 0, l41, 4u32, 0i32)?;
-                                            ops::i32_store(vm, 0, l41, 8u32, 0i32)?;
-                                            ops::i32_store(vm, 0, l41, 12u32, 1i32)?;
-                                            l42 = l41;
-                                            s_i32_0 = dispatch.call_p_i32_ret_i32(vm, c_map, 3usize, 8i32, host)?;
-                                            l43 = s_i32_0;
-                                            ops::i32_store8(vm, 0, l43, 0u32, l40)?;
-                                            ops::i32_store(vm, 0, l43, 4u32, l42)?;
-                                            s_i32_0 = l43;
-                                        }
-                                    }
-                                    l44 = s_i32_0;
-                                    s_i32_0 = ops::i32_load8_u(vm, 0, l44, 0u32)?;
-                                    'blk_15: {
-                                        if s_i32_0 != 0 {
-                                            s_i32_0 = ops::i32_load(vm, 0, l44, 4u32)?;
-                                            l45 = s_i32_0;
-                                            s_i32_0 = dispatch.call_p_i32_i32_ret_i32(vm, c_map, 12usize, l45, l31, host)?;
-                                        } else {
-                                            s_i32_0 = 0i32;
-                                        }
-                                    }
-                                    l46 = s_i32_0;
-                                    'blk_16: {
-                                        if l46 != 0 {
-                                            l34 = 1i32;
-                                            break 'blk_12;
-                                        } else {
-                                        }
-                                    }
-                                    l35 = ops::i64_add(l35, 1i64);
-                                    continue 'blk_13;
-                                    break 'blk_13;
-                                }
-                            }
-                            'blk_17: {
-                                if ops::i32_eqz(l34) != 0 {
-                                    dispatch.call_p_i32_i32_ret_void(vm, c_map, 13usize, l2, l31, host)?;
-                                    dispatch.call_p_i32_i32_ret_void(vm, c_map, 14usize, l3, l31, host)?;
-                                } else {
-                                }
-                            }
-                        } else {
-                        }
-                    }
-                } else {
-                }
-            }
-            l6 = l19;
-            continue 'blk_2;
-            break 'blk_2;
-        }
-    }
-    s_i32_0 = dispatch.call_p_i32_ret_i32(vm, c_map, 15usize, l2, host)?;
-    l47 = s_i32_0;
-    s_i32_0 = dispatch.call_p_i32_ret_i32(vm, c_map, 15usize, l3, host)?;
-    l48 = s_i32_0;
-    return Ok(l48);
-    }
-
-    #[inline(never)]
-    pub fn f_d54405ca7f25(vm: &mut SubstituteVm, dispatch: &'static ctb_wasm_substitutes_dispatch::ModuleDispatch, g_map: &'static [usize], c_map: &'static [usize], p0: i32, p1: i32, p2: i32, host: &mut dyn WasmSubstituteHost) -> std::result::Result<i32, WasmTrap> {
-    let mut l0: i32 = p0;
-    let mut l1: i32 = p1;
-    let mut l2: i32 = p2;
-    let mut l3: i32 = 0i32;
-    let mut l4: i32 = 0i32;
-    let mut l5: i32 = 0i32;
-    let mut l6: i32 = 0i32;
-    let mut l7: i32 = 0i32;
-    let mut l8: i32 = 0i32;
-    let mut l9: i32 = 0i32;
-    let mut l10: i32 = 0i32;
-    let mut l11: i32 = 0i32;
-    let mut l12: i32 = 0i32;
-    let mut l13: i32 = 0i32;
-    let mut l14: i32 = 0i32;
-    let mut l15: i32 = 0i32;
-    let mut l16: i32 = 0i32;
-    let mut l17: i32 = 0i32;
-    let mut l18: i32 = 0i32;
-    let mut l19: i32 = 0i32;
-    let mut l20: i32 = 0i32;
-    let mut l21: i32 = 0i32;
-    let mut l22: i32 = 0i32;
-    let mut l23: i32 = 0i32;
-    let mut l24: i32 = 0i32;
-    let mut l25: i32 = 0i32;
-    let mut l26: i32 = 0i32;
-    let mut l27: i32 = 0i32;
-    let mut l28: i32 = 0i32;
-    let mut l29: i32 = 0i32;
-    let mut l30: i64 = 0i64;
-    let mut l31: i64 = 0i64;
-    let mut l32: i32 = 0i32;
-    let mut l33: i64 = 0i64;
-    let mut l34: i64 = 0i64;
-    let mut l35: i32 = 0i32;
-    let mut l36: i32 = 0i32;
-    let mut l37: i32 = 0i32;
-    let mut l38: i32 = 0i32;
-    let mut l39: i32 = 0i32;
-    let mut l40: i32 = 0i32;
-    let mut l41: i32 = 0i32;
-    let mut l42: i32 = 0i32;
-    let mut l43: i32 = 0i32;
-    let mut l44: i32 = 0i32;
-    let mut l45: i32 = 0i32;
-    let mut l46: i32 = 0i32;
-    let mut l47: i32 = 0i32;
-    let mut l48: i32 = 0i32;
-    let mut l49: i32 = 0i32;
-    let mut l50: i32 = 0i32;
-    let mut l51: i32 = 0i32;
-    let mut l52: i32 = 0i32;
-    let mut l53: i32 = 0i32;
-    let mut l54: i32 = 0i32;
-    let mut l55: i32 = 0i32;
-    let mut l56: i32 = 0i32;
-    let mut l57: i32 = 0i32;
-    let mut l58: i32 = 0i32;
-    let mut l59: i64 = 0i64;
-    let mut l60: i64 = 0i64;
-    let mut l61: i32 = 0i32;
-    let mut l62: i64 = 0i64;
-    let mut l63: i64 = 0i64;
-    let mut l64: i32 = 0i32;
-    let mut l65: i64 = 0i64;
-    let mut l66: i64 = 0i64;
-    let mut l67: i32 = 0i32;
-    let mut l68: i64 = 0i64;
-    let mut l69: i64 = 0i64;
-    let mut l70: i32 = 0i32;
-    let mut l71: i64 = 0i64;
-    let mut l72: i64 = 0i64;
-    let mut l73: i32 = 0i32;
-    let mut l74: i32 = 0i32;
-    let mut l75: i32 = 0i32;
-    let mut l76: i32 = 0i32;
-    let mut l77: i32 = 0i32;
-    let mut l78: i32 = 0i32;
-    let mut l79: i32 = 0i32;
-    let mut l80: i32 = 0i32;
-    let mut l81: i32 = 0i32;
-    let mut l82: i32 = 0i32;
-    let mut l83: i32 = 0i32;
-    let mut l84: i32 = 0i32;
-    let mut l85: i32 = 0i32;
-    let mut l86: i32 = 0i32;
-    let mut l87: i32 = 0i32;
-    let mut l88: i32 = 0i32;
-    let mut l89: i32 = 0i32;
-    let mut l90: i32 = 0i32;
-    let mut l91: i32 = 0i32;
-    let mut l92: i32 = 0i32;
-    let mut l93: i32 = 0i32;
-    let mut l94: i32 = 0i32;
-    let mut l95: i32 = 0i32;
-    let mut l96: i32 = 0i32;
-    let mut l97: i32 = 0i32;
-    let mut l98: i32 = 0i32;
-    let mut l99: i32 = 0i32;
-    let mut l100: i32 = 0i32;
-    let mut l101: i32 = 0i32;
-    let mut l102: i32 = 0i32;
-    let mut l103: i32 = 0i32;
-    let mut l104: i32 = 0i32;
-    let mut l105: i32 = 0i32;
-    let mut l106: i32 = 0i32;
-    let mut l107: i32 = 0i32;
-    let mut l108: i32 = 0i32;
-    let mut l109: i32 = 0i32;
-    let mut l110: i32 = 0i32;
-    let mut l111: i32 = 0i32;
-    let mut l112: i32 = 0i32;
-    let mut l113: i32 = 0i32;
-    let mut l114: i32 = 0i32;
-    let mut l115: i32 = 0i32;
-    let mut l116: i32 = 0i32;
-    let mut l117: i32 = 0i32;
-    let mut l118: i32 = 0i32;
-    let mut l119: i32 = 0i32;
-    let mut l120: i32 = 0i32;
-    let mut l121: i64 = 0i64;
-    let mut l122: i64 = 0i64;
-    let mut l123: i32 = 0i32;
-    let mut l124: i32 = 0i32;
-    let mut l125: i32 = 0i32;
-    let mut l126: i32 = 0i32;
-    let mut l127: i32 = 0i32;
-    let mut l128: i32 = 0i32;
-    let mut l129: i32 = 0i32;
-    let mut l130: i32 = 0i32;
-    let mut l131: i32 = 0i32;
-    let mut l132: i32 = 0i32;
-    let mut l133: i32 = 0i32;
-    let mut l134: i32 = 0i32;
-    let mut l135: i32 = 0i32;
-    let mut l136: i32 = 0i32;
-    let mut l137: i32 = 0i32;
-    let mut l138: i32 = 0i32;
-    let mut l139: i32 = 0i32;
-    let mut l140: i32 = 0i32;
-    let mut l141: i32 = 0i32;
-    let mut l142: i32 = 0i32;
-    let mut l143: i32 = 0i32;
-    let mut l144: i32 = 0i32;
-    let mut l145: i32 = 0i32;
-    let mut l146: i32 = 0i32;
-    let mut l147: i32 = 0i32;
-    let mut l148: i32 = 0i32;
-    let mut l149: i32 = 0i32;
-    let mut l150: i32 = 0i32;
-    let mut l151: i32 = 0i32;
-    let mut l152: i32 = 0i32;
-    let mut l153: i32 = 0i32;
-    let mut l154: i32 = 0i32;
-    let mut l155: i32 = 0i32;
-    let mut l156: i32 = 0i32;
-    let mut l157: i32 = 0i32;
-    let mut l158: i32 = 0i32;
-    let mut l159: i64 = 0i64;
-    let mut l160: i64 = 0i64;
-    let mut l161: i32 = 0i32;
-    let mut l162: i32 = 0i32;
-    let mut l163: i32 = 0i32;
-    let mut l164: i32 = 0i32;
-    let mut l165: i32 = 0i32;
-    let mut l166: i32 = 0i32;
-    let mut l167: i32 = 0i32;
-    let mut l168: i32 = 0i32;
-    let mut l169: i32 = 0i32;
-    let mut l170: i32 = 0i32;
-    let mut l171: i32 = 0i32;
-    let mut l172: i32 = 0i32;
-    let mut l173: i32 = 0i32;
-    let mut l174: i32 = 0i32;
-    let mut l175: i32 = 0i32;
-    let mut l176: i32 = 0i32;
-    let mut l177: i32 = 0i32;
-    let mut l178: i32 = 0i32;
-    let mut l179: i32 = 0i32;
-    let mut s_i32_0: i32 = 0i32;
-    let mut s_i32_1: i32 = 0i32;
-    let mut s_i32_2: i32 = 0i32;
-    let mut s_i32_4: i32 = 0i32;
-    let mut s_i32_6: i32 = 0i32;
-    vm.deduct_1(host)?;
-    dispatch.call_p_unit_ret_void(vm, c_map, 0usize, host)?;
-    l3 = l0;
-    s_i32_0 = dispatch.call_p_i32_ret_i32(vm, c_map, 1usize, l1, host)?;
-    l4 = s_i32_0;
-    s_i32_0 = dispatch.call_p_i32_i32_ret_i32(vm, c_map, 2usize, l3, l1, host)?;
-    l5 = s_i32_0;
-    s_i32_0 = ops::i32_load(vm, 0, l5, 0u32)?;
-    l3 = s_i32_0;
-    s_i32_0 = ops::i32_load8_u(vm, 0, l5, 4u32)?;
-    'blk_1: {
-        if ops::i32_eqz(s_i32_0) != 0 {
-            l6 = l3;
-            l7 = 0i32;
-            s_i32_0 = dispatch.call_p_i32_ret_i32(vm, c_map, 3usize, 16i32, host)?;
-            l8 = s_i32_0;
-            ops::i32_store(vm, 0, l8, 0u32, ops::i32_add(l8, 16i32))?;
-            ops::i32_store(vm, 0, l8, 4u32, 0i32)?;
-            ops::i32_store(vm, 0, l8, 8u32, 0i32)?;
-            ops::i32_store(vm, 0, l8, 12u32, 1i32)?;
-            l9 = l8;
-            s_i32_0 = ops::i32_load(vm, 0, l5, 12u32)?;
-            l10 = s_i32_0;
-            s_i32_0 = dispatch.call_p_i32_ret_i32(vm, c_map, 3usize, 16i32, host)?;
-            l11 = s_i32_0;
-            ops::i32_store(vm, 0, l11, 0u32, l6)?;
-            ops::i32_store8(vm, 0, l11, 4u32, l7)?;
-            ops::i32_store(vm, 0, l11, 8u32, l9)?;
-            ops::i32_store(vm, 0, l11, 12u32, l10)?;
-            l12 = l11;
-            return Ok(l12);
-        } else {
-        }
-    }
-    s_i32_0 = ops::i32_load(vm, 0, l5, 8u32)?;
-    s_i32_0 = ops::i32_load(vm, 0, s_i32_0, 4u32)?;
-    'blk_2: {
-        if ops::i64_eq(ops::i64_extend_i32_u(s_i32_0), 0i64) != 0 {
-            l13 = l3;
-            l14 = 1i32;
-            s_i32_0 = dispatch.call_p_i32_ret_i32(vm, c_map, 3usize, 16i32, host)?;
-            l15 = s_i32_0;
-            ops::i32_store(vm, 0, l15, 0u32, ops::i32_add(l15, 16i32))?;
-            ops::i32_store(vm, 0, l15, 4u32, 0i32)?;
-            ops::i32_store(vm, 0, l15, 8u32, 0i32)?;
-            ops::i32_store(vm, 0, l15, 12u32, 1i32)?;
-            l16 = l15;
-            s_i32_0 = dispatch.call_p_i32_ret_i32(vm, c_map, 3usize, 16i32, host)?;
-            l17 = s_i32_0;
-            ops::i32_store(vm, 0, l17, 0u32, ops::i32_add(l17, 16i32))?;
-            ops::i32_store(vm, 0, l17, 4u32, 0i32)?;
-            ops::i32_store(vm, 0, l17, 8u32, 0i32)?;
-            ops::i32_store(vm, 0, l17, 12u32, 1i32)?;
-            l18 = l17;
-            s_i32_0 = dispatch.call_p_i32_ret_i32(vm, c_map, 3usize, 16i32, host)?;
-            l19 = s_i32_0;
-            ops::i32_store(vm, 0, l19, 0u32, l13)?;
-            ops::i32_store8(vm, 0, l19, 4u32, l14)?;
-            ops::i32_store(vm, 0, l19, 8u32, l16)?;
-            ops::i32_store(vm, 0, l19, 12u32, l18)?;
-            l20 = l19;
-            return Ok(l20);
-        } else {
-        }
-    }
-    s_i32_0 = dispatch.call_p_i64_ret_i32(vm, c_map, 4usize, 8i64, host)?;
-    l21 = s_i32_0;
-    s_i32_0 = dispatch.call_p_i64_ret_i32(vm, c_map, 4usize, 8i64, host)?;
-    l22 = s_i32_0;
-    s_i32_0 = dispatch.call_p_unit_ret_i32(vm, c_map, 5usize, host)?;
-    l23 = s_i32_0;
-    s_i32_0 = dispatch.call_p_unit_ret_i32(vm, c_map, 5usize, host)?;
-    l24 = s_i32_0;
-    s_i32_0 = ops::i32_load(vm, 0, l5, 8u32)?;
-    l25 = s_i32_0;
-    s_i32_0 = ops::i32_load(vm, 0, l25, 0u32)?;
-    l26 = s_i32_0;
-    s_i32_0 = ops::i32_load(vm, 0, l25, 4u32)?;
-    l27 = s_i32_0;
-    l28 = 0i32;
-    'blk_3: {
-        'blk_4: loop {
-            vm.deduct_1(host)?;
-            if ops::i32_ge_u(l28, l27) != 0 {
-                break 'blk_3;
-            }
-            s_i32_0 = ops::i32_load(vm, 0, ops::i32_add(l26, ops::i32_mul(l28, 4i32)), 0u32)?;
-            l29 = s_i32_0;
-            'blk_5: {
-                l30 = 1114758i64;
-                l31 = 0i64;
-                s_i32_2 = dispatch.call_p_i32_ret_i32(vm, c_map, 3usize, 16i32, host)?;
-                l32 = s_i32_2;
-                ops::i64_store(vm, 0, l32, 0u32, l30)?;
-                ops::i64_store(vm, 0, l32, 8u32, l31)?;
-                l33 = 1114112i64;
-                l34 = 0i64;
-                s_i32_4 = dispatch.call_p_i32_ret_i32(vm, c_map, 3usize, 16i32, host)?;
-                l35 = s_i32_4;
-                ops::i64_store(vm, 0, l35, 0u32, l33)?;
-                ops::i64_store(vm, 0, l35, 8u32, l34)?;
-                s_i32_6 = dispatch.call_p_i32_ret_i32(vm, c_map, 6usize, l29, host)?;
-                s_i32_0 = dispatch.call_p_i32_i32_i32_i32_i32_i32_i32_ret_i32(vm, c_map, 7usize, l3, 1i32, l32, 0i32, l35, 1i32, s_i32_6, host)?;
-                l36 = s_i32_0;
-                s_i32_0 = ops::i32_load(vm, 0, l36, 0u32)?;
-                l3 = s_i32_0;
-                s_i32_0 = ops::i32_load8_u(vm, 0, l36, 4u32)?;
-                'blk_6: {
-                    if ops::i32_eqz(s_i32_0) != 0 {
-                        l37 = l3;
-                        l38 = 0i32;
-                        s_i32_0 = dispatch.call_p_i32_ret_i32(vm, c_map, 3usize, 16i32, host)?;
-                        l39 = s_i32_0;
-                        ops::i32_store(vm, 0, l39, 0u32, ops::i32_add(l39, 16i32))?;
-                        ops::i32_store(vm, 0, l39, 4u32, 0i32)?;
-                        ops::i32_store(vm, 0, l39, 8u32, 0i32)?;
-                        ops::i32_store(vm, 0, l39, 12u32, 1i32)?;
-                        l40 = l39;
-                        s_i32_0 = ops::i32_load(vm, 0, l36, 12u32)?;
-                        l41 = s_i32_0;
-                        s_i32_0 = dispatch.call_p_i32_ret_i32(vm, c_map, 3usize, 16i32, host)?;
-                        l42 = s_i32_0;
-                        ops::i32_store(vm, 0, l42, 0u32, l37)?;
-                        ops::i32_store8(vm, 0, l42, 4u32, l38)?;
-                        ops::i32_store(vm, 0, l42, 8u32, l40)?;
-                        ops::i32_store(vm, 0, l42, 12u32, l41)?;
-                        l43 = l42;
-                        return Ok(l43);
-                    } else {
-                    }
-                }
-                s_i32_0 = ops::i32_load(vm, 0, l36, 8u32)?;
-                l44 = s_i32_0;
-                s_i32_0 = ops::i32_load(vm, 0, l44, 0u32)?;
-                l45 = s_i32_0;
-                s_i32_0 = ops::i32_load(vm, 0, l44, 4u32)?;
-                l46 = s_i32_0;
-                l47 = 0i32;
-                'blk_7: {
-                    'blk_8: loop {
-                        vm.deduct_1(host)?;
-                        if ops::i32_ge_u(l47, l46) != 0 {
-                            break 'blk_7;
-                        }
-                        s_i32_0 = ops::i32_load(vm, 0, ops::i32_add(l45, ops::i32_mul(l47, 4i32)), 0u32)?;
-                        l48 = s_i32_0;
-                        'blk_9: {
-                            s_i32_0 = ops::i32_load(vm, 0, l48, 8u32)?;
-                            s_i32_0 = dispatch.call_p_i32_ret_i32(vm, c_map, 8usize, s_i32_0, host)?;
-                            l49 = s_i32_0;
-                            s_i32_0 = dispatch.call_p_i32_ret_i32(vm, c_map, 9usize, l49, host)?;
-                            'blk_10: {
-                                if ops::i32_eqz(s_i32_0) != 0 {
-                                    break 'blk_9;
-                                } else {
-                                }
-                            }
-                            s_i32_0 = dispatch.call_p_i32_i32_ret_i32(vm, c_map, 10usize, l3, l49, host)?;
-                            l50 = s_i32_0;
-                            s_i32_0 = ops::i32_load(vm, 0, l50, 0u32)?;
-                            l3 = s_i32_0;
-                            s_i32_0 = ops::i32_load8_u(vm, 0, l50, 4u32)?;
-                            s_i32_0 = dispatch.call_p_i32_i32_ret_i32(vm, c_map, 11usize, s_i32_0, 2i32, host)?;
-                            'blk_11: {
-                                if s_i32_0 != 0 {
-                                    l51 = l3;
-                                    l52 = 0i32;
-                                    s_i32_0 = dispatch.call_p_i32_ret_i32(vm, c_map, 3usize, 16i32, host)?;
-                                    l53 = s_i32_0;
-                                    ops::i32_store(vm, 0, l53, 0u32, ops::i32_add(l53, 16i32))?;
-                                    ops::i32_store(vm, 0, l53, 4u32, 0i32)?;
-                                    ops::i32_store(vm, 0, l53, 8u32, 0i32)?;
-                                    ops::i32_store(vm, 0, l53, 12u32, 1i32)?;
-                                    l54 = l53;
-                                    s_i32_0 = ops::i32_load(vm, 0, l50, 8u32)?;
-                                    l55 = s_i32_0;
-                                    s_i32_0 = dispatch.call_p_i32_ret_i32(vm, c_map, 3usize, 16i32, host)?;
-                                    l56 = s_i32_0;
-                                    ops::i32_store(vm, 0, l56, 0u32, l51)?;
-                                    ops::i32_store8(vm, 0, l56, 4u32, l52)?;
-                                    ops::i32_store(vm, 0, l56, 8u32, l54)?;
-                                    ops::i32_store(vm, 0, l56, 12u32, l55)?;
-                                    l57 = l56;
-                                    return Ok(l57);
-                                } else {
-                                }
-                            }
-                            s_i32_0 = ops::i32_load8_u(vm, 0, l50, 4u32)?;
-                            s_i32_0 = dispatch.call_p_i32_i32_ret_i32(vm, c_map, 12usize, s_i32_0, 1i32, host)?;
-                            'blk_12: {
-                                if s_i32_0 != 0 {
-                                    break 'blk_9;
-                                } else {
-                                }
-                            }
-                            s_i32_0 = ops::i32_load(vm, 0, l50, 8u32)?;
-                            l58 = s_i32_0;
-                            s_i32_0 = ops::i32_load(vm, 0, l58, 4u32)?;
-                            'blk_13: {
-                                if ops::i64_ne(ops::i64_extend_i32_u(s_i32_0), 3i64) != 0 {
-                                    s_i32_0 = 1i32;
-                                } else {
-                                    l59 = 1114112i64;
-                                    l60 = 0i64;
-                                    s_i32_2 = dispatch.call_p_i32_ret_i32(vm, c_map, 3usize, 16i32, host)?;
-                                    l61 = s_i32_2;
-                                    ops::i64_store(vm, 0, l61, 0u32, l59)?;
-                                    ops::i64_store(vm, 0, l61, 8u32, l60)?;
-                                    s_i32_0 = dispatch.call_p_i32_i64_i32_ret_i32(vm, c_map, 13usize, l58, 0i64, l61, host)?;
-                                    l62 = 1114696i64;
-                                    l63 = 0i64;
-                                    s_i32_1 = dispatch.call_p_i32_ret_i32(vm, c_map, 3usize, 16i32, host)?;
-                                    l64 = s_i32_1;
-                                    ops::i64_store(vm, 0, l64, 0u32, l62)?;
-                                    ops::i64_store(vm, 0, l64, 8u32, l63)?;
-                                    s_i32_0 = dispatch.call_p_i32_i32_ret_i32(vm, c_map, 14usize, s_i32_0, l64, host)?;
-                                    'blk_14: {
-                                        if ops::i32_eqz(s_i32_0) != 0 {
-                                            s_i32_0 = 1i32;
-                                        } else {
-                                            l65 = 1114112i64;
-                                            l66 = 0i64;
-                                            s_i32_2 = dispatch.call_p_i32_ret_i32(vm, c_map, 3usize, 16i32, host)?;
-                                            l67 = s_i32_2;
-                                            ops::i64_store(vm, 0, l67, 0u32, l65)?;
-                                            ops::i64_store(vm, 0, l67, 8u32, l66)?;
-                                            s_i32_0 = dispatch.call_p_i32_i64_i32_ret_i32(vm, c_map, 13usize, l58, 2i64, l67, host)?;
-                                            l68 = 1114686i64;
-                                            l69 = 0i64;
-                                            s_i32_1 = dispatch.call_p_i32_ret_i32(vm, c_map, 3usize, 16i32, host)?;
-                                            l70 = s_i32_1;
-                                            ops::i64_store(vm, 0, l70, 0u32, l68)?;
-                                            ops::i64_store(vm, 0, l70, 8u32, l69)?;
-                                            s_i32_0 = dispatch.call_p_i32_i32_ret_i32(vm, c_map, 14usize, s_i32_0, l70, host)?;
-                                            s_i32_0 = ops::i32_eqz(s_i32_0);
-                                        }
-                                    }
-                                }
-                            }
-                            'blk_15: {
-                                if s_i32_0 != 0 {
-                                    break 'blk_9;
-                                } else {
-                                }
-                            }
-                            l71 = 1114112i64;
-                            l72 = 0i64;
-                            s_i32_2 = dispatch.call_p_i32_ret_i32(vm, c_map, 3usize, 16i32, host)?;
-                            l73 = s_i32_2;
-                            ops::i64_store(vm, 0, l73, 0u32, l71)?;
-                            ops::i64_store(vm, 0, l73, 8u32, l72)?;
-                            s_i32_0 = dispatch.call_p_i32_i64_i32_ret_i32(vm, c_map, 13usize, l58, 1i64, l73, host)?;
-                            l74 = s_i32_0;
-                            s_i32_0 = dispatch.call_p_i32_ret_i32(vm, c_map, 8usize, l74, host)?;
-                            l75 = s_i32_0;
-                            s_i32_0 = dispatch.call_p_i32_i32_i32_ret_i32(vm, c_map, 15usize, l3, l74, l2, host)?;
-                            l76 = s_i32_0;
-                            s_i32_0 = ops::i32_load(vm, 0, l76, 0u32)?;
-                            l3 = s_i32_0;
-                            s_i32_0 = ops::i32_load8_u(vm, 0, l76, 4u32)?;
-                            s_i32_0 = dispatch.call_p_i32_i32_ret_i32(vm, c_map, 11usize, s_i32_0, 2i32, host)?;
-                            'blk_16: {
-                                if s_i32_0 != 0 {
-                                    l77 = l3;
-                                    l78 = 0i32;
-                                    s_i32_0 = dispatch.call_p_i32_ret_i32(vm, c_map, 3usize, 16i32, host)?;
-                                    l79 = s_i32_0;
-                                    ops::i32_store(vm, 0, l79, 0u32, ops::i32_add(l79, 16i32))?;
-                                    ops::i32_store(vm, 0, l79, 4u32, 0i32)?;
-                                    ops::i32_store(vm, 0, l79, 8u32, 0i32)?;
-                                    ops::i32_store(vm, 0, l79, 12u32, 1i32)?;
-                                    l80 = l79;
-                                    s_i32_0 = ops::i32_load(vm, 0, l76, 8u32)?;
-                                    l81 = s_i32_0;
-                                    s_i32_0 = dispatch.call_p_i32_ret_i32(vm, c_map, 3usize, 16i32, host)?;
-                                    l82 = s_i32_0;
-                                    ops::i32_store(vm, 0, l82, 0u32, l77)?;
-                                    ops::i32_store8(vm, 0, l82, 4u32, l78)?;
-                                    ops::i32_store(vm, 0, l82, 8u32, l80)?;
-                                    ops::i32_store(vm, 0, l82, 12u32, l81)?;
-                                    l83 = l82;
-                                    return Ok(l83);
-                                } else {
-                                }
-                            }
-                            s_i32_0 = ops::i32_load8_u(vm, 0, l76, 4u32)?;
-                            s_i32_0 = dispatch.call_p_i32_i32_ret_i32(vm, c_map, 12usize, s_i32_0, 1i32, host)?;
-                            'blk_17: {
-                                if s_i32_0 != 0 {
-                                    break 'blk_9;
-                                } else {
-                                }
-                            }
-                            s_i32_2 = ops::i32_load(vm, 0, l76, 8u32)?;
-                            s_i32_0 = dispatch.call_p_i32_i32_i32_i32_i32_ret_i32(vm, c_map, 16usize, l74, l75, s_i32_2, 0i32, 1i32, host)?;
-                            l84 = s_i32_0;
-                            vm.deduct_1(host)?;
-                            s_i32_0 = ops::i32_load8_u(vm, 0, l84, 0u32)?;
-                            'blk_18: {
-                                if s_i32_0 != 0 {
-                                    s_i32_0 = ops::i32_load(vm, 0, l84, 4u32)?;
-                                    l85 = s_i32_0;
-                                    s_i32_0 = ops::i32_load(vm, 0, l85, 0u32)?;
-                                    l86 = s_i32_0;
-                                    s_i32_0 = ops::i32_load(vm, 0, l85, 4u32)?;
-                                    l87 = s_i32_0;
-                                    l88 = 0i32;
-                                    'blk_19: {
-                                        'blk_20: loop {
-                                            vm.deduct_1(host)?;
-                                            if ops::i32_ge_u(l88, l87) != 0 {
-                                                break 'blk_19;
-                                            }
-                                            s_i32_0 = ops::i32_load(vm, 0, ops::i32_add(l86, ops::i32_mul(l88, 4i32)), 0u32)?;
-                                            l89 = s_i32_0;
-                                            'blk_21: {
-                                                s_i32_1 = ops::i32_load(vm, 0, l89, 4u32)?;
-                                                s_i32_0 = dispatch.call_p_i32_i32_ret_i32(vm, c_map, 17usize, l23, s_i32_1, host)?;
-                                                'blk_22: {
-                                                    if ops::i32_eqz(s_i32_0) != 0 {
-                                                        s_i32_1 = ops::i32_load(vm, 0, l89, 4u32)?;
-                                                        s_i32_0 = dispatch.call_p_i32_i32_ret_i32(vm, c_map, 18usize, l23, s_i32_1, host)?;
-                                                        l23 = s_i32_0;
-                                                        dispatch.call_p_i32_i32_ret_void(vm, c_map, 19usize, l21, l89, host)?;
-                                                    } else {
-                                                    }
-                                                }
-                                            }
-                                            l88 = ops::i32_add(l88, 1i32);
-                                            continue 'blk_20;
-                                            break 'blk_20;
-                                        }
-                                    }
-                                } else {
-                                }
-                            }
-                            'blk_23: {
-                                if l2 != 0 {
-                                    s_i32_2 = ops::i32_load(vm, 0, l76, 8u32)?;
-                                    s_i32_0 = dispatch.call_p_i32_i32_i32_i32_i32_ret_i32(vm, c_map, 16usize, l74, l75, s_i32_2, 1i32, 1i32, host)?;
-                                    l90 = s_i32_0;
-                                    s_i32_0 = ops::i32_load8_u(vm, 0, l90, 0u32)?;
-                                    'blk_24: {
-                                        if s_i32_0 != 0 {
-                                            s_i32_0 = ops::i32_load(vm, 0, l90, 4u32)?;
-                                            l91 = s_i32_0;
-                                            s_i32_0 = ops::i32_load(vm, 0, l91, 0u32)?;
-                                            l92 = s_i32_0;
-                                            s_i32_0 = ops::i32_load(vm, 0, l91, 4u32)?;
-                                            l93 = s_i32_0;
-                                            l94 = 0i32;
-                                            'blk_25: {
-                                                'blk_26: loop {
-                                                    vm.deduct_1(host)?;
-                                                    if ops::i32_ge_u(l94, l93) != 0 {
-                                                        break 'blk_25;
-                                                    }
-                                                    s_i32_0 = ops::i32_load(vm, 0, ops::i32_add(l92, ops::i32_mul(l94, 4i32)), 0u32)?;
-                                                    l95 = s_i32_0;
-                                                    'blk_27: {
-                                                        s_i32_1 = ops::i32_load(vm, 0, l95, 4u32)?;
-                                                        s_i32_0 = dispatch.call_p_i32_i32_ret_i32(vm, c_map, 17usize, l24, s_i32_1, host)?;
-                                                        'blk_28: {
-                                                            if ops::i32_eqz(s_i32_0) != 0 {
-                                                                s_i32_1 = ops::i32_load(vm, 0, l95, 4u32)?;
-                                                                s_i32_0 = dispatch.call_p_i32_i32_ret_i32(vm, c_map, 18usize, l24, s_i32_1, host)?;
-                                                                l24 = s_i32_0;
-                                                                dispatch.call_p_i32_i32_ret_void(vm, c_map, 19usize, l22, l95, host)?;
-                                                            } else {
-                                                            }
-                                                        }
-                                                    }
-                                                    l94 = ops::i32_add(l94, 1i32);
-                                                    continue 'blk_26;
-                                                    break 'blk_26;
-                                                }
-                                            }
-                                        } else {
-                                        }
-                                    }
-                                } else {
-                                }
-                            }
-                        }
-                        l47 = ops::i32_add(l47, 1i32);
-                        continue 'blk_8;
-                        break 'blk_8;
-                    }
-                }
-            }
-            l28 = ops::i32_add(l28, 1i32);
-            continue 'blk_4;
-            break 'blk_4;
-        }
-    }
-    s_i32_0 = dispatch.call_p_i64_ret_i32(vm, c_map, 4usize, 2i64, host)?;
-    l96 = s_i32_0;
-    s_i32_0 = dispatch.call_p_i32_ret_i32(vm, c_map, 20usize, l21, host)?;
-    s_i32_0 = dispatch.call_p_i32_ret_i32(vm, c_map, 21usize, s_i32_0, host)?;
-    l97 = s_i32_0;
-    s_i32_0 = ops::i32_load(vm, 0, l97, 4u32)?;
-    'blk_29: {
-        if ops::i64_gt_u(ops::i64_extend_i32_u(s_i32_0), 0i64) != 0 {
-            s_i32_0 = dispatch.call_p_i64_ret_i32(vm, c_map, 4usize, 16i64, host)?;
-            l98 = s_i32_0;
-            s_i32_0 = dispatch.call_p_i64_ret_i32(vm, c_map, 4usize, 16i64, host)?;
-            l99 = s_i32_0;
-            s_i32_0 = dispatch.call_p_i64_ret_i32(vm, c_map, 4usize, 32i64, host)?;
-            l100 = s_i32_0;
-            s_i32_0 = dispatch.call_p_i32_ret_i32(vm, c_map, 3usize, 16i32, host)?;
-            l102 = s_i32_0;
-            ops::i32_store(vm, 0, l102, 0u32, ops::i32_add(l102, 16i32))?;
-            ops::i32_store(vm, 0, l102, 4u32, 0i32)?;
-            ops::i32_store(vm, 0, l102, 8u32, 0i32)?;
-            ops::i32_store(vm, 0, l102, 12u32, 1i32)?;
-            l101 = l102;
-            l103 = 0i32;
-            l104 = l97;
-            s_i32_0 = ops::i32_load(vm, 0, l104, 0u32)?;
-            l105 = s_i32_0;
-            s_i32_0 = ops::i32_load(vm, 0, l104, 4u32)?;
-            l106 = s_i32_0;
-            l107 = 0i32;
-            'blk_30: {
-                'blk_31: loop {
-                    vm.deduct_1(host)?;
-                    if ops::i32_ge_u(l107, l106) != 0 {
-                        break 'blk_30;
-                    }
-                    s_i32_0 = ops::i32_load(vm, 0, ops::i32_add(l105, ops::i32_mul(l107, 4i32)), 0u32)?;
-                    l108 = s_i32_0;
-                    'blk_32: {
-                        s_i32_0 = ops::i32_load(vm, 0, l108, 12u32)?;
-                        l109 = s_i32_0;
-                        s_i32_0 = ops::i32_load(vm, 0, l109, 0u32)?;
-                        l110 = s_i32_0;
-                        s_i32_0 = ops::i32_load(vm, 0, l109, 4u32)?;
-                        l111 = s_i32_0;
-                        l112 = 0i32;
-                        'blk_33: {
-                            'blk_34: loop {
-                                vm.deduct_1(host)?;
-                                if ops::i32_ge_u(l112, l111) != 0 {
-                                    break 'blk_33;
-                                }
-                                s_i32_0 = ops::i32_load(vm, 0, ops::i32_add(l110, ops::i32_mul(l112, 4i32)), 0u32)?;
-                                l113 = s_i32_0;
-                                'blk_35: {
-                                    s_i32_0 = dispatch.call_p_i32_i32_ret_i32(vm, c_map, 22usize, l101, l113, host)?;
-                                    l101 = s_i32_0;
-                                }
-                                l112 = ops::i32_add(l112, 1i32);
-                                continue 'blk_34;
-                                break 'blk_34;
-                            }
-                        }
-                        s_i32_1 = ops::i32_load(vm, 0, l108, 16u32)?;
-                        dispatch.call_p_i32_i32_ret_void(vm, c_map, 23usize, l98, s_i32_1, host)?;
-                        s_i32_1 = ops::i32_load(vm, 0, l108, 20u32)?;
-                        dispatch.call_p_i32_i32_ret_void(vm, c_map, 23usize, l99, s_i32_1, host)?;
-                        s_i32_1 = ops::i32_load(vm, 0, l108, 24u32)?;
-                        dispatch.call_p_i32_i32_ret_void(vm, c_map, 23usize, l100, s_i32_1, host)?;
-                        s_i32_0 = ops::i32_load8_u(vm, 0, l108, 10u32)?;
-                        'blk_36: {
-                            if s_i32_0 != 0 {
-                                l103 = 1i32;
-                            } else {
-                            }
-                        }
-                    }
-                    l107 = ops::i32_add(l107, 1i32);
-                    continue 'blk_31;
-                    break 'blk_31;
-                }
-            }
-            s_i32_0 = dispatch.call_p_i32_ret_i32(vm, c_map, 20usize, l98, host)?;
-            s_i32_0 = dispatch.call_p_i32_i32_ret_i32(vm, c_map, 24usize, s_i32_0, l4, host)?;
-            l114 = s_i32_0;
-            l115 = 0i32;
-            l116 = 0i32;
-            l117 = 1i32;
-            l118 = l103;
-            l119 = 1i32;
-            l120 = 1i32;
-            l121 = 0i64;
-            l122 = 0i64;
-            s_i32_1 = dispatch.call_p_i32_ret_i32(vm, c_map, 3usize, 16i32, host)?;
-            l123 = s_i32_1;
-            ops::i64_store(vm, 0, l123, 0u32, l121)?;
-            ops::i64_store(vm, 0, l123, 8u32, l122)?;
-            l124 = l123;
-            l125 = l4;
-            l126 = l1;
-            l127 = l101;
-            l128 = l114;
-            s_i32_1 = dispatch.call_p_i32_ret_i32(vm, c_map, 20usize, l99, host)?;
-            l129 = s_i32_1;
-            s_i32_1 = dispatch.call_p_i32_ret_i32(vm, c_map, 20usize, l100, host)?;
-            l130 = s_i32_1;
-            l131 = l97;
-            vm.deduct_1(host)?;
-            s_i32_1 = dispatch.call_p_i32_ret_i32(vm, c_map, 3usize, 16i32, host)?;
-            l132 = s_i32_1;
-            ops::i32_store(vm, 0, l132, 0u32, ops::i32_add(l132, 16i32))?;
-            ops::i32_store(vm, 0, l132, 4u32, 0i32)?;
-            ops::i32_store(vm, 0, l132, 8u32, 0i32)?;
-            ops::i32_store(vm, 0, l132, 12u32, 1i32)?;
-            l133 = l132;
-            s_i32_1 = dispatch.call_p_i32_ret_i32(vm, c_map, 3usize, 44i32, host)?;
-            l134 = s_i32_1;
-            ops::i32_store8(vm, 0, l134, 0u32, l115)?;
-            ops::i32_store8(vm, 0, l134, 1u32, l116)?;
-            ops::i32_store8(vm, 0, l134, 2u32, l117)?;
-            ops::i32_store8(vm, 0, l134, 3u32, l118)?;
-            ops::i32_store8(vm, 0, l134, 4u32, l119)?;
-            ops::i32_store8(vm, 0, l134, 5u32, l120)?;
-            ops::i32_store(vm, 0, l134, 8u32, l124)?;
-            ops::i32_store(vm, 0, l134, 12u32, l125)?;
-            ops::i32_store(vm, 0, l134, 16u32, l126)?;
-            ops::i32_store(vm, 0, l134, 20u32, l127)?;
-            ops::i32_store(vm, 0, l134, 24u32, l128)?;
-            ops::i32_store(vm, 0, l134, 28u32, l129)?;
-            ops::i32_store(vm, 0, l134, 32u32, l130)?;
-            ops::i32_store(vm, 0, l134, 36u32, l131)?;
-            ops::i32_store(vm, 0, l134, 40u32, l133)?;
-            dispatch.call_p_i32_i32_ret_void(vm, c_map, 19usize, l96, l134, host)?;
-        } else {
-        }
-    }
-    s_i32_0 = dispatch.call_p_i32_ret_i32(vm, c_map, 20usize, l22, host)?;
-    s_i32_0 = dispatch.call_p_i32_ret_i32(vm, c_map, 21usize, s_i32_0, host)?;
-    l135 = s_i32_0;
-    s_i32_0 = ops::i32_load(vm, 0, l135, 4u32)?;
-    'blk_37: {
-        if ops::i64_gt_u(ops::i64_extend_i32_u(s_i32_0), 0i64) != 0 {
-            s_i32_0 = dispatch.call_p_i64_ret_i32(vm, c_map, 4usize, 16i64, host)?;
-            l136 = s_i32_0;
-            s_i32_0 = dispatch.call_p_i64_ret_i32(vm, c_map, 4usize, 16i64, host)?;
-            l137 = s_i32_0;
-            s_i32_0 = dispatch.call_p_i64_ret_i32(vm, c_map, 4usize, 32i64, host)?;
-            l138 = s_i32_0;
-            s_i32_0 = dispatch.call_p_i32_ret_i32(vm, c_map, 3usize, 16i32, host)?;
-            l140 = s_i32_0;
-            ops::i32_store(vm, 0, l140, 0u32, ops::i32_add(l140, 16i32))?;
-            ops::i32_store(vm, 0, l140, 4u32, 0i32)?;
-            ops::i32_store(vm, 0, l140, 8u32, 0i32)?;
-            ops::i32_store(vm, 0, l140, 12u32, 1i32)?;
-            l139 = l140;
-            l141 = 0i32;
-            l142 = l135;
-            s_i32_0 = ops::i32_load(vm, 0, l142, 0u32)?;
-            l143 = s_i32_0;
-            s_i32_0 = ops::i32_load(vm, 0, l142, 4u32)?;
-            l144 = s_i32_0;
-            l145 = 0i32;
-            'blk_38: {
-                'blk_39: loop {
-                    vm.deduct_1(host)?;
-                    if ops::i32_ge_u(l145, l144) != 0 {
-                        break 'blk_38;
-                    }
-                    s_i32_0 = ops::i32_load(vm, 0, ops::i32_add(l143, ops::i32_mul(l145, 4i32)), 0u32)?;
-                    l146 = s_i32_0;
-                    'blk_40: {
-                        s_i32_0 = ops::i32_load(vm, 0, l146, 12u32)?;
-                        l147 = s_i32_0;
-                        s_i32_0 = ops::i32_load(vm, 0, l147, 0u32)?;
-                        l148 = s_i32_0;
-                        s_i32_0 = ops::i32_load(vm, 0, l147, 4u32)?;
-                        l149 = s_i32_0;
-                        l150 = 0i32;
-                        'blk_41: {
-                            'blk_42: loop {
-                                vm.deduct_1(host)?;
-                                if ops::i32_ge_u(l150, l149) != 0 {
-                                    break 'blk_41;
-                                }
-                                s_i32_0 = ops::i32_load(vm, 0, ops::i32_add(l148, ops::i32_mul(l150, 4i32)), 0u32)?;
-                                l151 = s_i32_0;
-                                'blk_43: {
-                                    s_i32_0 = dispatch.call_p_i32_i32_ret_i32(vm, c_map, 22usize, l139, l151, host)?;
-                                    l139 = s_i32_0;
-                                }
-                                l150 = ops::i32_add(l150, 1i32);
-                                continue 'blk_42;
-                                break 'blk_42;
-                            }
-                        }
-                        s_i32_1 = ops::i32_load(vm, 0, l146, 16u32)?;
-                        dispatch.call_p_i32_i32_ret_void(vm, c_map, 23usize, l136, s_i32_1, host)?;
-                        s_i32_1 = ops::i32_load(vm, 0, l146, 20u32)?;
-                        dispatch.call_p_i32_i32_ret_void(vm, c_map, 23usize, l137, s_i32_1, host)?;
-                        s_i32_1 = ops::i32_load(vm, 0, l146, 24u32)?;
-                        dispatch.call_p_i32_i32_ret_void(vm, c_map, 23usize, l138, s_i32_1, host)?;
-                        s_i32_0 = ops::i32_load8_u(vm, 0, l146, 10u32)?;
-                        'blk_44: {
-                            if s_i32_0 != 0 {
-                                l141 = 1i32;
-                            } else {
-                            }
-                        }
-                    }
-                    l145 = ops::i32_add(l145, 1i32);
-                    continue 'blk_39;
-                    break 'blk_39;
-                }
-            }
-            s_i32_0 = dispatch.call_p_i32_ret_i32(vm, c_map, 20usize, l136, host)?;
-            s_i32_0 = dispatch.call_p_i32_i32_ret_i32(vm, c_map, 24usize, s_i32_0, l4, host)?;
-            l152 = s_i32_0;
-            l153 = 1i32;
-            l154 = 0i32;
-            l155 = 1i32;
-            l156 = l141;
-            l157 = 1i32;
-            l158 = 1i32;
-            l159 = 0i64;
-            l160 = 0i64;
-            s_i32_1 = dispatch.call_p_i32_ret_i32(vm, c_map, 3usize, 16i32, host)?;
-            l161 = s_i32_1;
-            ops::i64_store(vm, 0, l161, 0u32, l159)?;
-            ops::i64_store(vm, 0, l161, 8u32, l160)?;
-            l162 = l161;
-            l163 = l4;
-            l164 = l1;
-            l165 = l139;
-            vm.deduct_1(host)?;
-            l166 = l152;
-            s_i32_1 = dispatch.call_p_i32_ret_i32(vm, c_map, 20usize, l137, host)?;
-            l167 = s_i32_1;
-            s_i32_1 = dispatch.call_p_i32_ret_i32(vm, c_map, 20usize, l138, host)?;
-            l168 = s_i32_1;
-            l169 = l135;
-            s_i32_1 = dispatch.call_p_i32_ret_i32(vm, c_map, 3usize, 16i32, host)?;
-            l170 = s_i32_1;
-            ops::i32_store(vm, 0, l170, 0u32, ops::i32_add(l170, 16i32))?;
-            ops::i32_store(vm, 0, l170, 4u32, 0i32)?;
-            ops::i32_store(vm, 0, l170, 8u32, 0i32)?;
-            ops::i32_store(vm, 0, l170, 12u32, 1i32)?;
-            l171 = l170;
-            s_i32_1 = dispatch.call_p_i32_ret_i32(vm, c_map, 3usize, 44i32, host)?;
-            l172 = s_i32_1;
-            ops::i32_store8(vm, 0, l172, 0u32, l153)?;
-            ops::i32_store8(vm, 0, l172, 1u32, l154)?;
-            ops::i32_store8(vm, 0, l172, 2u32, l155)?;
-            ops::i32_store8(vm, 0, l172, 3u32, l156)?;
-            ops::i32_store8(vm, 0, l172, 4u32, l157)?;
-            ops::i32_store8(vm, 0, l172, 5u32, l158)?;
-            ops::i32_store(vm, 0, l172, 8u32, l162)?;
-            ops::i32_store(vm, 0, l172, 12u32, l163)?;
-            ops::i32_store(vm, 0, l172, 16u32, l164)?;
-            ops::i32_store(vm, 0, l172, 20u32, l165)?;
-            ops::i32_store(vm, 0, l172, 24u32, l166)?;
-            ops::i32_store(vm, 0, l172, 28u32, l167)?;
-            ops::i32_store(vm, 0, l172, 32u32, l168)?;
-            ops::i32_store(vm, 0, l172, 36u32, l169)?;
-            ops::i32_store(vm, 0, l172, 40u32, l171)?;
-            dispatch.call_p_i32_i32_ret_void(vm, c_map, 19usize, l96, l172, host)?;
-        } else {
-        }
-    }
-    l173 = l3;
-    l174 = 1i32;
-    s_i32_0 = dispatch.call_p_i32_ret_i32(vm, c_map, 20usize, l96, host)?;
-    l175 = s_i32_0;
-    s_i32_0 = dispatch.call_p_i32_ret_i32(vm, c_map, 3usize, 16i32, host)?;
-    l176 = s_i32_0;
-    ops::i32_store(vm, 0, l176, 0u32, ops::i32_add(l176, 16i32))?;
-    ops::i32_store(vm, 0, l176, 4u32, 0i32)?;
-    ops::i32_store(vm, 0, l176, 8u32, 0i32)?;
-    ops::i32_store(vm, 0, l176, 12u32, 1i32)?;
-    l177 = l176;
-    s_i32_0 = dispatch.call_p_i32_ret_i32(vm, c_map, 3usize, 16i32, host)?;
-    l178 = s_i32_0;
-    ops::i32_store(vm, 0, l178, 0u32, l173)?;
-    ops::i32_store8(vm, 0, l178, 4u32, l174)?;
-    ops::i32_store(vm, 0, l178, 8u32, l175)?;
-    ops::i32_store(vm, 0, l178, 12u32, l177)?;
-    l179 = l178;
-    return Ok(l179);
-    }
-
-    #[inline(never)]
-    pub fn f_2eb67990b5d1(vm: &mut SubstituteVm, dispatch: &'static ctb_wasm_substitutes_dispatch::ModuleDispatch, g_map: &'static [usize], c_map: &'static [usize], p0: i32, p1: i32, host: &mut dyn WasmSubstituteHost) -> std::result::Result<i32, WasmTrap> {
-    let mut l0: i32 = p0;
-    let mut l1: i32 = p1;
-    let mut l2: i32 = 0i32;
-    let mut l3: i64 = 0i64;
-    let mut l4: i64 = 0i64;
-    let mut l5: i32 = 0i32;
-    let mut l6: i32 = 0i32;
-    let mut l7: i32 = 0i32;
-    let mut l8: i32 = 0i32;
-    let mut l9: i32 = 0i32;
-    let mut l10: i32 = 0i32;
-    let mut l11: i32 = 0i32;
-    let mut l12: i32 = 0i32;
-    let mut l13: i32 = 0i32;
-    let mut l14: i32 = 0i32;
-    let mut l15: i32 = 0i32;
-    let mut l16: i32 = 0i32;
-    let mut l17: i32 = 0i32;
-    let mut l18: i32 = 0i32;
-    let mut l19: i32 = 0i32;
-    let mut l20: i64 = 0i64;
-    let mut l21: i64 = 0i64;
-    let mut l22: i32 = 0i32;
-    let mut l23: i64 = 0i64;
-    let mut l24: i64 = 0i64;
-    let mut l25: i32 = 0i32;
-    let mut l26: i32 = 0i32;
-    let mut l27: i32 = 0i32;
-    let mut l28: i32 = 0i32;
-    let mut l29: i32 = 0i32;
-    let mut l30: i32 = 0i32;
-    let mut l31: i32 = 0i32;
-    let mut l32: i32 = 0i32;
-    let mut l33: i32 = 0i32;
-    let mut l34: i32 = 0i32;
-    let mut l35: i32 = 0i32;
-    let mut l36: i32 = 0i32;
-    let mut l37: i32 = 0i32;
-    let mut l38: i32 = 0i32;
-    let mut l39: i32 = 0i32;
-    let mut l40: i32 = 0i32;
-    let mut l41: i32 = 0i32;
-    let mut l42: i32 = 0i32;
-    let mut l43: i32 = 0i32;
-    let mut l44: i32 = 0i32;
-    let mut l45: i32 = 0i32;
-    let mut l46: i32 = 0i32;
-    let mut l47: i32 = 0i32;
-    let mut l48: i32 = 0i32;
-    let mut l49: i32 = 0i32;
-    let mut l50: i32 = 0i32;
-    let mut l51: i32 = 0i32;
-    let mut l52: i32 = 0i32;
-    let mut l53: i32 = 0i32;
-    let mut l54: i32 = 0i32;
-    let mut l55: i32 = 0i32;
-    let mut l56: i32 = 0i32;
-    let mut l57: i32 = 0i32;
-    let mut l58: i32 = 0i32;
-    let mut l59: i32 = 0i32;
-    let mut l60: i32 = 0i32;
-    let mut l61: i32 = 0i32;
-    let mut l62: i32 = 0i32;
-    let mut l63: i32 = 0i32;
-    let mut l64: i32 = 0i32;
-    let mut l65: i32 = 0i32;
-    let mut l66: i32 = 0i32;
-    let mut l67: i32 = 0i32;
-    let mut s_i32_0: i32 = 0i32;
-    let mut s_i64_0: i64 = 0i64;
-    let mut s_i32_1: i32 = 0i32;
-    let mut s_i32_2: i32 = 0i32;
-    let mut s_i32_4: i32 = 0i32;
-    let mut s_i32_6: i32 = 0i32;
-    vm.deduct_1(host)?;
-    dispatch.call_p_unit_ret_void(vm, c_map, 0usize, host)?;
-    l2 = l0;
-    l3 = 1114686i64;
-    l4 = 0i64;
-    s_i32_2 = dispatch.call_p_i32_ret_i32(vm, c_map, 1usize, 16i32, host)?;
-    l5 = s_i32_2;
-    ops::i64_store(vm, 0, l5, 0u32, l3)?;
-    ops::i64_store(vm, 0, l5, 8u32, l4)?;
-    s_i32_0 = dispatch.call_p_i32_i32_i32_ret_i32(vm, c_map, 2usize, l2, l1, l5, host)?;
-    l6 = s_i32_0;
-    s_i32_0 = ops::i32_load(vm, 0, l6, 0u32)?;
-    l2 = s_i32_0;
-    s_i32_0 = ops::i32_load8_u(vm, 0, l6, 4u32)?;
-    'blk_1: {
-        if ops::i32_eqz(s_i32_0) != 0 {
-            l7 = l2;
-            l8 = 0i32;
-            l9 = 0i32;
-            s_i32_0 = dispatch.call_p_i32_ret_i32(vm, c_map, 1usize, 16i32, host)?;
-            l10 = s_i32_0;
-            ops::i32_store(vm, 0, l10, 0u32, ops::i32_add(l10, 16i32))?;
-            ops::i32_store(vm, 0, l10, 4u32, 0i32)?;
-            ops::i32_store(vm, 0, l10, 8u32, 0i32)?;
-            ops::i32_store(vm, 0, l10, 12u32, 1i32)?;
-            l11 = l10;
-            s_i32_0 = ops::i32_load(vm, 0, l6, 12u32)?;
-            l12 = s_i32_0;
-            s_i32_0 = dispatch.call_p_i32_ret_i32(vm, c_map, 1usize, 16i32, host)?;
-            l13 = s_i32_0;
-            ops::i32_store(vm, 0, l13, 0u32, l7)?;
-            ops::i32_store8(vm, 0, l13, 4u32, l8)?;
-            ops::i32_store8(vm, 0, l13, 5u32, l9)?;
-            ops::i32_store(vm, 0, l13, 8u32, l11)?;
-            ops::i32_store(vm, 0, l13, 12u32, l12)?;
-            l14 = l13;
-            return Ok(l14);
-        } else {
-        }
-    }
-    s_i32_0 = ops::i32_load(vm, 0, l6, 8u32)?;
-    l15 = s_i32_0;
-    s_i32_0 = ops::i32_load(vm, 0, l15, 0u32)?;
-    l16 = s_i32_0;
-    s_i32_0 = ops::i32_load(vm, 0, l15, 4u32)?;
-    l17 = s_i32_0;
-    l18 = 0i32;
-    'blk_2: {
-        'blk_3: loop {
-            vm.deduct_1(host)?;
-            if ops::i32_ge_u(l18, l17) != 0 {
-                break 'blk_2;
-            }
-            s_i32_0 = ops::i32_load(vm, 0, ops::i32_add(l16, ops::i32_mul(l18, 4i32)), 0u32)?;
-            l19 = s_i32_0;
-            'blk_4: {
-                l20 = 1114758i64;
-                l21 = 0i64;
-                s_i32_2 = dispatch.call_p_i32_ret_i32(vm, c_map, 1usize, 16i32, host)?;
-                l22 = s_i32_2;
-                ops::i64_store(vm, 0, l22, 0u32, l20)?;
-                ops::i64_store(vm, 0, l22, 8u32, l21)?;
-                s_i32_4 = ops::i32_load(vm, 0, l19, 0u32)?;
-                s_i32_4 = dispatch.call_p_i32_ret_i32(vm, c_map, 3usize, s_i32_4, host)?;
-                l23 = 1114112i64;
-                l24 = 0i64;
-                s_i32_6 = dispatch.call_p_i32_ret_i32(vm, c_map, 1usize, 16i32, host)?;
-                l25 = s_i32_6;
-                ops::i64_store(vm, 0, l25, 0u32, l23)?;
-                ops::i64_store(vm, 0, l25, 8u32, l24)?;
-                s_i32_0 = dispatch.call_p_i32_i32_i32_i32_i32_i32_i32_ret_i32(vm, c_map, 4usize, l2, 1i32, l22, 1i32, s_i32_4, 0i32, l25, host)?;
-                l26 = s_i32_0;
-                s_i32_0 = ops::i32_load(vm, 0, l26, 0u32)?;
-                l2 = s_i32_0;
-                s_i32_0 = ops::i32_load8_u(vm, 0, l26, 4u32)?;
-                'blk_5: {
-                    if ops::i32_eqz(s_i32_0) != 0 {
-                        l27 = l2;
-                        l28 = 0i32;
-                        l29 = 0i32;
-                        s_i32_0 = dispatch.call_p_i32_ret_i32(vm, c_map, 1usize, 16i32, host)?;
-                        l30 = s_i32_0;
-                        ops::i32_store(vm, 0, l30, 0u32, ops::i32_add(l30, 16i32))?;
-                        ops::i32_store(vm, 0, l30, 4u32, 0i32)?;
-                        ops::i32_store(vm, 0, l30, 8u32, 0i32)?;
-                        ops::i32_store(vm, 0, l30, 12u32, 1i32)?;
-                        l31 = l30;
-                        s_i32_0 = ops::i32_load(vm, 0, l26, 12u32)?;
-                        l32 = s_i32_0;
-                        s_i32_0 = dispatch.call_p_i32_ret_i32(vm, c_map, 1usize, 16i32, host)?;
-                        l33 = s_i32_0;
-                        ops::i32_store(vm, 0, l33, 0u32, l27)?;
-                        ops::i32_store8(vm, 0, l33, 4u32, l28)?;
-                        ops::i32_store8(vm, 0, l33, 5u32, l29)?;
-                        ops::i32_store(vm, 0, l33, 8u32, l31)?;
-                        ops::i32_store(vm, 0, l33, 12u32, l32)?;
-                        l34 = l33;
-                        return Ok(l34);
-                    } else {
-                    }
-                }
-                s_i32_0 = ops::i32_load(vm, 0, l26, 8u32)?;
-                l35 = s_i32_0;
-                s_i32_0 = ops::i32_load(vm, 0, l35, 0u32)?;
-                l36 = s_i32_0;
-                s_i32_0 = ops::i32_load(vm, 0, l35, 4u32)?;
-                l37 = s_i32_0;
-                l38 = 0i32;
-                'blk_6: {
-                    'blk_7: loop {
-                        vm.deduct_1(host)?;
-                        if ops::i32_ge_u(l38, l37) != 0 {
-                            break 'blk_6;
-                        }
-                        s_i32_0 = ops::i32_load(vm, 0, ops::i32_add(l36, ops::i32_mul(l38, 4i32)), 0u32)?;
-                        l39 = s_i32_0;
-                        'blk_8: {
-                            s_i32_0 = ops::i32_load(vm, 0, l39, 12u32)?;
-                            s_i32_0 = dispatch.call_p_i32_ret_i32(vm, c_map, 5usize, s_i32_0, host)?;
-                            l40 = s_i32_0;
-                            s_i32_0 = dispatch.call_p_i32_ret_i32(vm, c_map, 6usize, l40, host)?;
-                            'blk_9: {
-                                if s_i32_0 != 0 {
-                                    s_i32_0 = dispatch.call_p_i32_i32_ret_i32(vm, c_map, 7usize, l2, l40, host)?;
-                                    l41 = s_i32_0;
-                                    s_i32_0 = ops::i32_load(vm, 0, l41, 0u32)?;
-                                    l2 = s_i32_0;
-                                    s_i32_0 = ops::i32_load8_u(vm, 0, l41, 4u32)?;
-                                    s_i32_0 = dispatch.call_p_i32_i32_ret_i32(vm, c_map, 8usize, s_i32_0, 2i32, host)?;
-                                    'blk_10: {
-                                        if s_i32_0 != 0 {
-                                            l42 = l2;
-                                            l43 = 0i32;
-                                            l44 = 0i32;
-                                            s_i32_0 = dispatch.call_p_i32_ret_i32(vm, c_map, 1usize, 16i32, host)?;
-                                            l45 = s_i32_0;
-                                            ops::i32_store(vm, 0, l45, 0u32, ops::i32_add(l45, 16i32))?;
-                                            ops::i32_store(vm, 0, l45, 4u32, 0i32)?;
-                                            ops::i32_store(vm, 0, l45, 8u32, 0i32)?;
-                                            ops::i32_store(vm, 0, l45, 12u32, 1i32)?;
-                                            l46 = l45;
-                                            s_i32_0 = ops::i32_load(vm, 0, l41, 8u32)?;
-                                            l47 = s_i32_0;
-                                            s_i32_0 = dispatch.call_p_i32_ret_i32(vm, c_map, 1usize, 16i32, host)?;
-                                            l48 = s_i32_0;
-                                            ops::i32_store(vm, 0, l48, 0u32, l42)?;
-                                            ops::i32_store8(vm, 0, l48, 4u32, l43)?;
-                                            ops::i32_store8(vm, 0, l48, 5u32, l44)?;
-                                            ops::i32_store(vm, 0, l48, 8u32, l46)?;
-                                            ops::i32_store(vm, 0, l48, 12u32, l47)?;
-                                            l49 = l48;
-                                            return Ok(l49);
-                                        } else {
-                                        }
-                                    }
-                                    s_i32_0 = ops::i32_load8_u(vm, 0, l41, 4u32)?;
-                                    s_i32_0 = dispatch.call_p_i32_i32_ret_i32(vm, c_map, 8usize, s_i32_0, 1i32, host)?;
-                                    'blk_11: {
-                                        if s_i32_0 != 0 {
-                                            s_i32_0 = ops::i32_load(vm, 0, l41, 8u32)?;
-                                            s_i32_0 = dispatch.call_p_i32_i64_ret_i32(vm, c_map, 9usize, s_i32_0, 0i64, host)?;
-                                            l50 = s_i32_0;
-                                            s_i32_0 = ops::i32_load8_u(vm, 0, l50, 0u32)?;
-                                            'blk_12: {
-                                                if s_i32_0 != 0 {
-                                                    s_i64_0 = ops::i64_load(vm, 0, l50, 8u32)?;
-                                                    s_i32_1 = ops::i32_load(vm, 0, l41, 8u32)?;
-                                                    s_i32_1 = ops::i32_load(vm, 0, s_i32_1, 4u32)?;
-                                                    s_i32_0 = ops::i64_eq(s_i64_0, ops::i64_extend_i32_u(s_i32_1));
-                                                } else {
-                                                    s_i32_0 = 0i32;
-                                                }
-                                            }
-                                            'blk_13: {
-                                                if s_i32_0 != 0 {
-                                                    l51 = l2;
-                                                    l52 = 1i32;
-                                                    l53 = 1i32;
-                                                    s_i32_0 = ops::i32_load(vm, 0, l50, 4u32)?;
-                                                    l54 = s_i32_0;
-                                                    s_i32_0 = dispatch.call_p_i32_ret_i32(vm, c_map, 1usize, 16i32, host)?;
-                                                    l55 = s_i32_0;
-                                                    ops::i32_store(vm, 0, l55, 0u32, ops::i32_add(l55, 16i32))?;
-                                                    ops::i32_store(vm, 0, l55, 4u32, 0i32)?;
-                                                    ops::i32_store(vm, 0, l55, 8u32, 0i32)?;
-                                                    ops::i32_store(vm, 0, l55, 12u32, 1i32)?;
-                                                    l56 = l55;
-                                                    s_i32_0 = dispatch.call_p_i32_ret_i32(vm, c_map, 1usize, 16i32, host)?;
-                                                    l57 = s_i32_0;
-                                                    ops::i32_store(vm, 0, l57, 0u32, l51)?;
-                                                    ops::i32_store8(vm, 0, l57, 4u32, l52)?;
-                                                    ops::i32_store8(vm, 0, l57, 5u32, l53)?;
-                                                    ops::i32_store(vm, 0, l57, 8u32, l54)?;
-                                                    ops::i32_store(vm, 0, l57, 12u32, l56)?;
-                                                    l58 = l57;
-                                                    return Ok(l58);
-                                                } else {
-                                                }
-                                            }
-                                        } else {
-                                        }
-                                    }
-                                } else {
-                                }
-                            }
-                        }
-                        l38 = ops::i32_add(l38, 1i32);
-                        continue 'blk_7;
-                        break 'blk_7;
-                    }
-                }
-            }
-            l18 = ops::i32_add(l18, 1i32);
-            continue 'blk_3;
-            break 'blk_3;
-        }
-    }
-    l59 = l2;
-    l60 = 1i32;
-    l61 = 0i32;
-    s_i32_0 = dispatch.call_p_i32_ret_i32(vm, c_map, 1usize, 16i32, host)?;
-    l62 = s_i32_0;
-    ops::i32_store(vm, 0, l62, 0u32, ops::i32_add(l62, 16i32))?;
-    ops::i32_store(vm, 0, l62, 4u32, 0i32)?;
-    ops::i32_store(vm, 0, l62, 8u32, 0i32)?;
-    ops::i32_store(vm, 0, l62, 12u32, 1i32)?;
-    l63 = l62;
-    s_i32_0 = dispatch.call_p_i32_ret_i32(vm, c_map, 1usize, 16i32, host)?;
-    l64 = s_i32_0;
-    ops::i32_store(vm, 0, l64, 0u32, ops::i32_add(l64, 16i32))?;
-    ops::i32_store(vm, 0, l64, 4u32, 0i32)?;
-    ops::i32_store(vm, 0, l64, 8u32, 0i32)?;
-    ops::i32_store(vm, 0, l64, 12u32, 1i32)?;
-    l65 = l64;
-    s_i32_0 = dispatch.call_p_i32_ret_i32(vm, c_map, 1usize, 16i32, host)?;
-    l66 = s_i32_0;
-    ops::i32_store(vm, 0, l66, 0u32, l59)?;
-    ops::i32_store8(vm, 0, l66, 4u32, l60)?;
-    ops::i32_store8(vm, 0, l66, 5u32, l61)?;
-    ops::i32_store(vm, 0, l66, 8u32, l63)?;
-    ops::i32_store(vm, 0, l66, 12u32, l65)?;
-    l67 = l66;
-    return Ok(l67);
-    }
-
-    #[inline(never)]
-    pub fn f_b929a22c04da(vm: &mut SubstituteVm, dispatch: &'static ctb_wasm_substitutes_dispatch::ModuleDispatch, g_map: &'static [usize], c_map: &'static [usize], p0: i32, host: &mut dyn WasmSubstituteHost) -> std::result::Result<i32, WasmTrap> {
-    let mut l0: i32 = p0;
-    let mut l1: i64 = 0i64;
-    let mut l2: i64 = 0i64;
-    let mut l3: i32 = 0i32;
-    let mut l4: i32 = 0i32;
-    let mut l5: i32 = 0i32;
-    let mut l6: i32 = 0i32;
-    let mut l7: i32 = 0i32;
-    let mut l8: i64 = 0i64;
-    let mut l9: i64 = 0i64;
-    let mut l10: i32 = 0i32;
-    let mut l11: i64 = 0i64;
-    let mut l12: i64 = 0i64;
-    let mut l13: i32 = 0i32;
-    let mut l14: i32 = 0i32;
-    let mut l15: i32 = 0i32;
-    let mut l16: i32 = 0i32;
-    let mut l17: i64 = 0i64;
-    let mut l18: i64 = 0i64;
-    let mut l19: i32 = 0i32;
-    let mut l20: i32 = 0i32;
-    let mut l21: i32 = 0i32;
-    let mut l22: i32 = 0i32;
-    let mut l23: i32 = 0i32;
-    let mut l24: i32 = 0i32;
-    let mut l25: i64 = 0i64;
-    let mut l26: i64 = 0i64;
-    let mut l27: i32 = 0i32;
-    let mut l28: i32 = 0i32;
-    let mut l29: i32 = 0i32;
-    let mut l30: i32 = 0i32;
-    let mut l31: i64 = 0i64;
-    let mut l32: i64 = 0i64;
-    let mut l33: i32 = 0i32;
-    let mut l34: i32 = 0i32;
-    let mut l35: i32 = 0i32;
-    let mut l36: i64 = 0i64;
-    let mut l37: i32 = 0i32;
-    let mut s_i32_0: i32 = 0i32;
-    let mut s_i32_1: i32 = 0i32;
-    vm.deduct_1(host)?;
-    dispatch.call_p_unit_ret_void(vm, c_map, 0usize, host)?;
-    l1 = 0i64;
-    l2 = 0i64;
-    s_i32_1 = dispatch.call_p_i32_ret_i32(vm, c_map, 1usize, 16i32, host)?;
-    l3 = s_i32_1;
-    ops::i64_store(vm, 0, l3, 0u32, l1)?;
-    ops::i64_store(vm, 0, l3, 8u32, l2)?;
-    s_i32_0 = dispatch.call_p_i32_i32_ret_i32(vm, c_map, 2usize, l0, l3, host)?;
-    'blk_1: {
-        if s_i32_0 != 0 {
-            s_i32_0 = dispatch.call_p_i32_ret_i32(vm, c_map, 1usize, 17i32, host)?;
-            l4 = s_i32_0;
-            ops::i32_store(vm, 0, l4, 0u32, ops::i32_add(l4, 16i32))?;
-            ops::i32_store(vm, 0, l4, 4u32, 1i32)?;
-            ops::i32_store(vm, 0, l4, 8u32, 1i32)?;
-            ops::i32_store(vm, 0, l4, 12u32, 1i32)?;
-            ops::i32_store8(vm, 0, l4, 16u32, 48i32)?;
-            l5 = l4;
-            return Ok(l5);
-        } else {
-        }
-    }
-    l6 = l0;
-    s_i32_0 = dispatch.call_p_i64_ret_i32(vm, c_map, 3usize, 40i64, host)?;
-    l7 = s_i32_0;
-    'blk_2: {
-        'blk_3: loop {
-            vm.deduct_1(host)?;
-            l8 = 0i64;
-            l9 = 0i64;
-            s_i32_1 = dispatch.call_p_i32_ret_i32(vm, c_map, 1usize, 16i32, host)?;
-            l10 = s_i32_1;
-            ops::i64_store(vm, 0, l10, 0u32, l8)?;
-            ops::i64_store(vm, 0, l10, 8u32, l9)?;
-            s_i32_0 = dispatch.call_p_i32_i32_ret_i32(vm, c_map, 4usize, l6, l10, host)?;
-            if ops::i32_eqz(s_i32_0) != 0 {
-                break 'blk_2;
-            }
-            l11 = 10i64;
-            l12 = 0i64;
-            s_i32_1 = dispatch.call_p_i32_ret_i32(vm, c_map, 1usize, 16i32, host)?;
-            l13 = s_i32_1;
-            ops::i64_store(vm, 0, l13, 0u32, l11)?;
-            ops::i64_store(vm, 0, l13, 8u32, l12)?;
-            s_i32_0 = dispatch.call_p_i32_i32_ret_i32(vm, c_map, 5usize, l6, l13, host)?;
-            l14 = s_i32_0;
-            s_i32_0 = ops::i32_load8_u(vm, 0, l14, 0u32)?;
-            'blk_4: {
-                if s_i32_0 != 0 {
-                    s_i32_0 = ops::i32_load(vm, 0, l14, 4u32)?;
-                    l15 = s_i32_0;
-                    s_i32_0 = l15;
-                } else {
-                    s_i32_0 = ops::i32_load8_u(vm, 0, l14, 8u32)?;
-                    l16 = s_i32_0;
-                    l17 = 0i64;
-                    l18 = 0i64;
-                    s_i32_0 = dispatch.call_p_i32_ret_i32(vm, c_map, 1usize, 16i32, host)?;
-                    l19 = s_i32_0;
-                    ops::i64_store(vm, 0, l19, 0u32, l17)?;
-                    ops::i64_store(vm, 0, l19, 8u32, l18)?;
-                    s_i32_0 = l19;
-                }
-            }
-            l20 = s_i32_0;
-            s_i32_0 = dispatch.call_p_i32_ret_i32(vm, c_map, 6usize, l20, host)?;
-            l21 = s_i32_0;
-            s_i32_0 = ops::i32_load8_u(vm, 0, l21, 0u32)?;
-            'blk_5: {
-                if s_i32_0 != 0 {
-                    s_i32_0 = ops::i32_load8_u(vm, 0, l21, 1u32)?;
-                    l22 = s_i32_0;
-                    s_i32_0 = ops::i32_and(ops::i32_add(48i32, l22), 255i32);
-                } else {
-                    s_i32_0 = ops::i32_load8_u(vm, 0, l21, 2u32)?;
-                    l23 = s_i32_0;
-                    s_i32_0 = 48i32;
-                }
-            }
-            l24 = s_i32_0;
-            dispatch.call_p_i32_i32_ret_void(vm, c_map, 7usize, l7, l24, host)?;
-            l25 = 10i64;
-            l26 = 0i64;
-            s_i32_1 = dispatch.call_p_i32_ret_i32(vm, c_map, 1usize, 16i32, host)?;
-            l27 = s_i32_1;
-            ops::i64_store(vm, 0, l27, 0u32, l25)?;
-            ops::i64_store(vm, 0, l27, 8u32, l26)?;
-            s_i32_0 = dispatch.call_p_i32_i32_ret_i32(vm, c_map, 8usize, l6, l27, host)?;
-            l28 = s_i32_0;
-            s_i32_0 = ops::i32_load8_u(vm, 0, l28, 0u32)?;
-            'blk_6: {
-                if s_i32_0 != 0 {
-                    s_i32_0 = ops::i32_load(vm, 0, l28, 4u32)?;
-                    l29 = s_i32_0;
-                    s_i32_0 = l29;
-                } else {
-                    s_i32_0 = ops::i32_load8_u(vm, 0, l28, 8u32)?;
-                    l30 = s_i32_0;
-                    l31 = 0i64;
-                    l32 = 0i64;
-                    s_i32_0 = dispatch.call_p_i32_ret_i32(vm, c_map, 1usize, 16i32, host)?;
-                    l33 = s_i32_0;
-                    ops::i64_store(vm, 0, l33, 0u32, l31)?;
-                    ops::i64_store(vm, 0, l33, 8u32, l32)?;
-                    s_i32_0 = l33;
-                }
-            }
-            l6 = s_i32_0;
-            continue 'blk_3;
-            break 'blk_3;
-        }
-    }
-    s_i32_0 = dispatch.call_p_i32_ret_i32(vm, c_map, 9usize, l7, host)?;
-    l34 = s_i32_0;
-    s_i32_0 = ops::i32_load(vm, 0, l34, 4u32)?;
-    s_i32_0 = dispatch.call_p_i64_ret_i32(vm, c_map, 3usize, ops::i64_extend_i32_u(s_i32_0), host)?;
-    l35 = s_i32_0;
-    s_i32_0 = ops::i32_load(vm, 0, l34, 4u32)?;
-    l36 = ops::i64_extend_i32_u(s_i32_0);
-    'blk_7: {
-        'blk_8: loop {
-            vm.deduct_1(host)?;
-            if ops::i32_eqz(ops::i64_gt_u(l36, 0i64)) != 0 {
-                break 'blk_7;
-            }
-            l36 = ops::i64_sub(l36, 1i64);
-            s_i32_1 = dispatch.call_p_i32_i64_i32_ret_i32(vm, c_map, 10usize, l34, l36, 48i32, host)?;
-            dispatch.call_p_i32_i32_ret_void(vm, c_map, 7usize, l35, s_i32_1, host)?;
-            continue 'blk_8;
-            break 'blk_8;
-        }
-    }
-    s_i32_0 = dispatch.call_p_i32_ret_i32(vm, c_map, 9usize, l35, host)?;
-    l37 = s_i32_0;
-    return Ok(l37);
-    }
-
-    #[inline(never)]
-    pub fn f_82f74da807e0_step(vm: &mut SubstituteVm, dispatch: &'static ctb_wasm_substitutes_dispatch::ModuleDispatch, g_map: &'static [usize], c_map: &'static [usize], p0: i32, host: &mut dyn WasmSubstituteHost) -> std::result::Result<ctb_wasm_substitutes_dispatch::TailStep_i32, WasmTrap> {
-    let mut l0: i32 = p0;
-    let mut l1: i32 = 0i32;
-    let mut l2: i64 = 0i64;
-    let mut l3: i64 = 0i64;
-    let mut l4: i32 = 0i32;
-    let mut l5: i32 = 0i32;
-    let mut l6: i32 = 0i32;
-    let mut l7: i64 = 0i64;
-    let mut l8: i64 = 0i64;
-    let mut l9: i32 = 0i32;
-    let mut l10: i32 = 0i32;
-    let mut l11: i64 = 0i64;
-    let mut l12: i64 = 0i64;
-    let mut l13: i32 = 0i32;
-    let mut l14: i32 = 0i32;
-    let mut l15: i64 = 0i64;
-    let mut l16: i64 = 0i64;
-    let mut l17: i32 = 0i32;
-    let mut l18: i64 = 0i64;
-    let mut l19: i64 = 0i64;
-    let mut l20: i32 = 0i32;
-    let mut l21: i32 = 0i32;
-    let mut l22: i32 = 0i32;
-    let mut s_i32_0: i32 = 0i32;
-    let mut s_i32_1: i32 = 0i32;
-    let mut s_i32_2: i32 = 0i32;
-    vm.deduct_1(host)?;
-    dispatch.call_p_unit_ret_void(vm, c_map, 0usize, host)?;
-    s_i32_0 = dispatch.call_p_i32_ret_i32(vm, c_map, 1usize, l0, host)?;
-    l1 = s_i32_0;
-    l2 = 3342336i64;
-    l3 = 0i64;
-    s_i32_1 = dispatch.call_p_i32_ret_i32(vm, c_map, 2usize, 16i32, host)?;
-    l4 = s_i32_1;
-    ops::i64_store(vm, 0, l4, 0u32, l2)?;
-    ops::i64_store(vm, 0, l4, 8u32, l3)?;
-    s_i32_0 = dispatch.call_p_i32_i32_ret_i32(vm, c_map, 3usize, l1, l4, host)?;
-    'blk_1: {
-        if s_i32_0 != 0 {
-            s_i32_0 = dispatch.call_p_i64_ret_i32(vm, c_map, 4usize, 24i64, host)?;
-            l5 = s_i32_0;
-            dispatch.call_p_i32_i32_ret_void(vm, c_map, 5usize, l5, 108i32, host)?;
-            s_i32_1 = dispatch.call_p_i32_ret_i32(vm, c_map, 6usize, l1, host)?;
-            dispatch.call_p_i32_i32_ret_void(vm, c_map, 7usize, l5, s_i32_1, host)?;
-            s_i32_0 = dispatch.call_p_i32_ret_i32(vm, c_map, 8usize, l5, host)?;
-            l6 = s_i32_0;
-            return Ok(ctb_wasm_substitutes_dispatch::TailStep_i32::Done(l6));
-        } else {
-        }
-    }
-    l7 = 2228224i64;
-    l8 = 0i64;
-    s_i32_1 = dispatch.call_p_i32_ret_i32(vm, c_map, 2usize, 16i32, host)?;
-    l9 = s_i32_1;
-    ops::i64_store(vm, 0, l9, 0u32, l7)?;
-    ops::i64_store(vm, 0, l9, 8u32, l8)?;
-    s_i32_0 = dispatch.call_p_i32_i32_ret_i32(vm, c_map, 3usize, l1, l9, host)?;
-    'blk_2: {
-        if s_i32_0 != 0 {
-            s_i32_0 = dispatch.call_p_i64_ret_i32(vm, c_map, 4usize, 10i64, host)?;
-            l10 = s_i32_0;
-            dispatch.call_p_i32_i32_ret_void(vm, c_map, 5usize, l10, 102i32, host)?;
-            l11 = 2228224i64;
-            l12 = 0i64;
-            s_i32_2 = dispatch.call_p_i32_ret_i32(vm, c_map, 2usize, 16i32, host)?;
-            l13 = s_i32_2;
-            ops::i64_store(vm, 0, l13, 0u32, l11)?;
-            ops::i64_store(vm, 0, l13, 8u32, l12)?;
-            s_i32_1 = dispatch.call_p_i32_i32_ret_i32(vm, c_map, 9usize, l1, l13, host)?;
-            s_i32_1 = dispatch.call_p_i32_ret_i32(vm, c_map, 6usize, s_i32_1, host)?;
-            dispatch.call_p_i32_i32_ret_void(vm, c_map, 7usize, l10, s_i32_1, host)?;
-            s_i32_0 = dispatch.call_p_i32_ret_i32(vm, c_map, 8usize, l10, host)?;
-            l14 = s_i32_0;
-            return Ok(ctb_wasm_substitutes_dispatch::TailStep_i32::Done(l14));
-        } else {
-        }
-    }
-    l15 = 1114112i64;
-    l16 = 0i64;
-    s_i32_1 = dispatch.call_p_i32_ret_i32(vm, c_map, 2usize, 16i32, host)?;
-    l17 = s_i32_1;
-    ops::i64_store(vm, 0, l17, 0u32, l15)?;
-    ops::i64_store(vm, 0, l17, 8u32, l16)?;
-    s_i32_0 = dispatch.call_p_i32_i32_ret_i32(vm, c_map, 3usize, l1, l17, host)?;
-    'blk_3: {
-        if s_i32_0 != 0 {
-            l18 = 1114112i64;
-            l19 = 0i64;
-            s_i32_1 = dispatch.call_p_i32_ret_i32(vm, c_map, 2usize, 16i32, host)?;
-            l20 = s_i32_1;
-            ops::i64_store(vm, 0, l20, 0u32, l18)?;
-            ops::i64_store(vm, 0, l20, 8u32, l19)?;
-            s_i32_0 = dispatch.call_p_i32_i32_ret_i32(vm, c_map, 9usize, l1, l20, host)?;
-            let __t0 = s_i32_0;
-            return dispatch.tail_step_p_i32_ret_i32(c_map, 6usize, __t0);
-        } else {
-        }
-    }
-    s_i32_0 = dispatch.call_p_i64_ret_i32(vm, c_map, 4usize, 12i64, host)?;
-    l21 = s_i32_0;
-    dispatch.call_p_i32_i32_ret_void(vm, c_map, 5usize, l21, 117i32, host)?;
-    s_i32_1 = dispatch.call_p_i32_ret_i32(vm, c_map, 6usize, l1, host)?;
-    dispatch.call_p_i32_i32_ret_void(vm, c_map, 7usize, l21, s_i32_1, host)?;
-    s_i32_0 = dispatch.call_p_i32_ret_i32(vm, c_map, 8usize, l21, host)?;
-    l22 = s_i32_0;
-    return Ok(ctb_wasm_substitutes_dispatch::TailStep_i32::Done(l22));
-    }
-
-    #[inline(never)]
-    pub fn f_82f74da807e0(vm: &mut SubstituteVm, dispatch: &'static ctb_wasm_substitutes_dispatch::ModuleDispatch, g_map: &'static [usize], c_map: &'static [usize], p0: i32, host: &mut dyn WasmSubstituteHost) -> std::result::Result<i32, WasmTrap> {
-        let step = Self::f_82f74da807e0_step(vm, dispatch, g_map, c_map, p0, host)?;
-        dispatch.trampoline_i32(vm, step, host)
-    }
-
-    #[inline(never)]
-    pub fn f_9fd8b7a44181_step(vm: &mut SubstituteVm, dispatch: &'static ctb_wasm_substitutes_dispatch::ModuleDispatch, g_map: &'static [usize], c_map: &'static [usize], p0: i32, p1: i32, host: &mut dyn WasmSubstituteHost) -> std::result::Result<ctb_wasm_substitutes_dispatch::TailStep_i32, WasmTrap> {
-    let mut l0: i32 = p0;
-    let mut l1: i32 = p1;
-    let mut s_i32_0: i32 = 0i32;
-    vm.deduct_1(host)?;
-    dispatch.call_p_unit_ret_void(vm, c_map, 0usize, host)?;
-    s_i32_0 = ops::i32_load(vm, 0, l0, 28u32)?;
-    let __t0 = s_i32_0;
-    let __t1 = l1;
-    return dispatch.tail_step_p_i32_i32_ret_i32(c_map, 1usize, __t0, __t1);
-    }
-
-    #[inline(never)]
-    pub fn f_9fd8b7a44181(vm: &mut SubstituteVm, dispatch: &'static ctb_wasm_substitutes_dispatch::ModuleDispatch, g_map: &'static [usize], c_map: &'static [usize], p0: i32, p1: i32, host: &mut dyn WasmSubstituteHost) -> std::result::Result<i32, WasmTrap> {
-        let step = Self::f_9fd8b7a44181_step(vm, dispatch, g_map, c_map, p0, p1, host)?;
-        dispatch.trampoline_i32(vm, step, host)
-    }
-
-    #[inline(never)]
     pub fn f_e8510d5f1150(vm: &mut SubstituteVm, dispatch: &'static ctb_wasm_substitutes_dispatch::ModuleDispatch, g_map: &'static [usize], c_map: &'static [usize], p0: i32, p1: i32, p2: i32, host: &mut dyn WasmSubstituteHost) -> std::result::Result<i32, WasmTrap> {
     let mut l0: i32 = p0;
     let mut l1: i32 = p1;
@@ -10158,25 +7942,6 @@ impl ChunkFns {
     }
 
     #[inline(never)]
-    pub fn f_a71492e901e5_step(vm: &mut SubstituteVm, dispatch: &'static ctb_wasm_substitutes_dispatch::ModuleDispatch, g_map: &'static [usize], c_map: &'static [usize], p0: i32, p1: i32, p2: i32, host: &mut dyn WasmSubstituteHost) -> std::result::Result<ctb_wasm_substitutes_dispatch::TailStep_i32, WasmTrap> {
-    let mut l0: i32 = p0;
-    let mut l1: i32 = p1;
-    let mut l2: i32 = p2;
-    let mut s_i32_0: i32 = 0i32;
-    vm.deduct_1(host)?;
-    dispatch.call_p_unit_ret_void(vm, c_map, 0usize, host)?;
-    s_i32_0 = dispatch.call_p_i32_i32_i32_ret_i32(vm, c_map, 1usize, l0, l1, l2, host)?;
-    let __t0 = s_i32_0;
-    return dispatch.tail_step_p_i32_ret_i32(c_map, 2usize, __t0);
-    }
-
-    #[inline(never)]
-    pub fn f_a71492e901e5(vm: &mut SubstituteVm, dispatch: &'static ctb_wasm_substitutes_dispatch::ModuleDispatch, g_map: &'static [usize], c_map: &'static [usize], p0: i32, p1: i32, p2: i32, host: &mut dyn WasmSubstituteHost) -> std::result::Result<i32, WasmTrap> {
-        let step = Self::f_a71492e901e5_step(vm, dispatch, g_map, c_map, p0, p1, p2, host)?;
-        dispatch.trampoline_i32(vm, step, host)
-    }
-
-    #[inline(never)]
     pub fn f_04531d293696_step(vm: &mut SubstituteVm, dispatch: &'static ctb_wasm_substitutes_dispatch::ModuleDispatch, g_map: &'static [usize], c_map: &'static [usize], p0: i32, host: &mut dyn WasmSubstituteHost) -> std::result::Result<ctb_wasm_substitutes_dispatch::TailStep_i32, WasmTrap> {
     let mut l0: i32 = p0;
     let mut l1: i32 = 0i32;
@@ -12993,264 +10758,6 @@ impl ChunkFns {
     }
 
     #[inline(never)]
-    pub fn f_ddef7396f086(vm: &mut SubstituteVm, dispatch: &'static ctb_wasm_substitutes_dispatch::ModuleDispatch, g_map: &'static [usize], c_map: &'static [usize], host: &mut dyn WasmSubstituteHost) -> std::result::Result<i32, WasmTrap> {
-    let mut l0: i32 = 0i32;
-    let mut l1: i32 = 0i32;
-    let mut l2: i32 = 0i32;
-    let mut l3: i64 = 0i64;
-    let mut l4: i32 = 0i32;
-    let mut s_i32_0: i32 = 0i32;
-    vm.deduct_1(host)?;
-    dispatch.call_p_unit_ret_void(vm, c_map, 0usize, host)?;
-    s_i32_0 = dispatch.call_p_i32_ret_i32(vm, c_map, 1usize, 16i32, host)?;
-    l0 = s_i32_0;
-    ops::i32_store(vm, 0, l0, 0u32, ops::i32_add(l0, 16i32))?;
-    ops::i32_store(vm, 0, l0, 4u32, 0i32)?;
-    ops::i32_store(vm, 0, l0, 8u32, 0i32)?;
-    ops::i32_store(vm, 0, l0, 12u32, 1i32)?;
-    l1 = l0;
-    s_i32_0 = dispatch.call_p_i64_ret_i32(vm, c_map, 2usize, 64i64, host)?;
-    l2 = s_i32_0;
-    l3 = 0i64;
-    'blk_1: {
-        'blk_2: loop {
-            vm.deduct_1(host)?;
-            if ops::i32_eqz(ops::i64_lt_u(l3, 64i64)) != 0 {
-                break 'blk_1;
-            }
-            dispatch.call_p_i32_i32_ret_void(vm, c_map, 3usize, l2, l1, host)?;
-            l3 = ops::i64_add(l3, 1i64);
-            continue 'blk_2;
-            break 'blk_2;
-        }
-    }
-    s_i32_0 = dispatch.call_p_i32_ret_i32(vm, c_map, 4usize, l2, host)?;
-    l4 = s_i32_0;
-    return Ok(l4);
-    }
-
-    #[inline(never)]
-    pub fn f_d9a21be549c4_step(vm: &mut SubstituteVm, dispatch: &'static ctb_wasm_substitutes_dispatch::ModuleDispatch, g_map: &'static [usize], c_map: &'static [usize], p0: i32, p1: i32, host: &mut dyn WasmSubstituteHost) -> std::result::Result<ctb_wasm_substitutes_dispatch::TailStep_i32, WasmTrap> {
-    let mut l0: i32 = p0;
-    let mut l1: i32 = p1;
-    let mut l2: i32 = 0i32;
-    let mut l3: i64 = 0i64;
-    let mut l4: i32 = 0i32;
-    let mut l5: i32 = 0i32;
-    let mut l6: i32 = 0i32;
-    let mut l7: i32 = 0i32;
-    let mut l8: i32 = 0i32;
-    let mut l9: i32 = 0i32;
-    let mut l10: i32 = 0i32;
-    let mut l11: i32 = 0i32;
-    let mut l12: i32 = 0i32;
-    let mut l13: i32 = 0i32;
-    let mut l14: i32 = 0i32;
-    let mut s_i32_0: i32 = 0i32;
-    let mut s_i64_0: i64 = 0i64;
-    let mut s_i32_1: i32 = 0i32;
-    vm.deduct_1(host)?;
-    dispatch.call_p_unit_ret_void(vm, c_map, 0usize, host)?;
-    l2 = l0;
-    s_i64_0 = dispatch.call_p_i32_ret_i64(vm, c_map, 1usize, l1, host)?;
-    l3 = s_i64_0;
-    s_i32_1 = ops::i32_load(vm, 0, l2, 4u32)?;
-    'blk_1: {
-        if ops::i64_lt_u(l3, ops::i64_extend_i32_u(s_i32_1)) != 0 {
-            l4 = 1i32;
-            s_i32_0 = dispatch.call_p_i32_i64_ret_i32(vm, c_map, 2usize, l2, l3, host)?;
-            l5 = s_i32_0;
-            s_i32_0 = dispatch.call_p_i32_ret_i32(vm, c_map, 3usize, 8i32, host)?;
-            l6 = s_i32_0;
-            ops::i32_store8(vm, 0, l6, 0u32, l4)?;
-            ops::i32_store(vm, 0, l6, 4u32, l5)?;
-            s_i32_0 = l6;
-        } else {
-            l7 = 0i32;
-            s_i32_0 = dispatch.call_p_i32_ret_i32(vm, c_map, 3usize, 16i32, host)?;
-            l8 = s_i32_0;
-            ops::i32_store(vm, 0, l8, 0u32, ops::i32_add(l8, 16i32))?;
-            ops::i32_store(vm, 0, l8, 4u32, 0i32)?;
-            ops::i32_store(vm, 0, l8, 8u32, 0i32)?;
-            ops::i32_store(vm, 0, l8, 12u32, 1i32)?;
-            l9 = l8;
-            s_i32_0 = dispatch.call_p_i32_ret_i32(vm, c_map, 3usize, 8i32, host)?;
-            l10 = s_i32_0;
-            ops::i32_store8(vm, 0, l10, 0u32, l7)?;
-            ops::i32_store(vm, 0, l10, 4u32, l9)?;
-            s_i32_0 = l10;
-        }
-    }
-    l11 = s_i32_0;
-    s_i32_0 = ops::i32_load8_u(vm, 0, l11, 0u32)?;
-    'blk_2: {
-        if s_i32_0 != 0 {
-            s_i32_0 = ops::i32_load(vm, 0, l11, 4u32)?;
-            l12 = s_i32_0;
-            s_i32_0 = l12;
-        } else {
-            s_i32_0 = dispatch.call_p_i32_ret_i32(vm, c_map, 3usize, 16i32, host)?;
-            l13 = s_i32_0;
-            ops::i32_store(vm, 0, l13, 0u32, ops::i32_add(l13, 16i32))?;
-            ops::i32_store(vm, 0, l13, 4u32, 0i32)?;
-            ops::i32_store(vm, 0, l13, 8u32, 0i32)?;
-            ops::i32_store(vm, 0, l13, 12u32, 1i32)?;
-            s_i32_0 = l13;
-        }
-    }
-    l14 = s_i32_0;
-    let __t0 = l14;
-    let __t1 = l1;
-    return dispatch.tail_step_p_i32_i32_ret_i32(c_map, 4usize, __t0, __t1);
-    }
-
-    #[inline(never)]
-    pub fn f_d9a21be549c4(vm: &mut SubstituteVm, dispatch: &'static ctb_wasm_substitutes_dispatch::ModuleDispatch, g_map: &'static [usize], c_map: &'static [usize], p0: i32, p1: i32, host: &mut dyn WasmSubstituteHost) -> std::result::Result<i32, WasmTrap> {
-        let step = Self::f_d9a21be549c4_step(vm, dispatch, g_map, c_map, p0, p1, host)?;
-        dispatch.trampoline_i32(vm, step, host)
-    }
-
-    #[inline(never)]
-    pub fn f_9f4c4c0374ea(vm: &mut SubstituteVm, dispatch: &'static ctb_wasm_substitutes_dispatch::ModuleDispatch, g_map: &'static [usize], c_map: &'static [usize], p0: i32, p1: i32, host: &mut dyn WasmSubstituteHost) -> std::result::Result<i32, WasmTrap> {
-    let mut l0: i32 = p0;
-    let mut l1: i32 = p1;
-    let mut l2: i64 = 0i64;
-    let mut l3: i32 = 0i32;
-    let mut l4: i64 = 0i64;
-    let mut l5: i32 = 0i32;
-    let mut l6: i32 = 0i32;
-    let mut l7: i32 = 0i32;
-    let mut l8: i32 = 0i32;
-    let mut l9: i32 = 0i32;
-    let mut l10: i32 = 0i32;
-    let mut l11: i32 = 0i32;
-    let mut l12: i32 = 0i32;
-    let mut l13: i32 = 0i32;
-    let mut l14: i32 = 0i32;
-    let mut l15: i32 = 0i32;
-    let mut l16: i32 = 0i32;
-    let mut l17: i32 = 0i32;
-    let mut l18: i32 = 0i32;
-    let mut l19: i64 = 0i64;
-    let mut l20: i32 = 0i32;
-    let mut l21: i32 = 0i32;
-    let mut l22: i32 = 0i32;
-    let mut l23: i32 = 0i32;
-    let mut l24: i32 = 0i32;
-    let mut l25: i32 = 0i32;
-    let mut l26: i32 = 0i32;
-    let mut l27: i32 = 0i32;
-    let mut l28: i32 = 0i32;
-    let mut l29: i32 = 0i32;
-    let mut s_i32_0: i32 = 0i32;
-    let mut s_i64_0: i64 = 0i64;
-    let mut s_i32_1: i32 = 0i32;
-    vm.deduct_1(host)?;
-    dispatch.call_p_unit_ret_void(vm, c_map, 0usize, host)?;
-    s_i64_0 = dispatch.call_p_i32_ret_i64(vm, c_map, 1usize, l1, host)?;
-    l2 = s_i64_0;
-    l3 = l0;
-    l4 = l2;
-    s_i32_1 = ops::i32_load(vm, 0, l3, 4u32)?;
-    'blk_1: {
-        if ops::i64_lt_u(l4, ops::i64_extend_i32_u(s_i32_1)) != 0 {
-            l5 = 1i32;
-            s_i32_0 = dispatch.call_p_i32_i64_ret_i32(vm, c_map, 2usize, l3, l4, host)?;
-            l6 = s_i32_0;
-            s_i32_0 = dispatch.call_p_i32_ret_i32(vm, c_map, 3usize, 8i32, host)?;
-            l7 = s_i32_0;
-            ops::i32_store8(vm, 0, l7, 0u32, l5)?;
-            ops::i32_store(vm, 0, l7, 4u32, l6)?;
-            s_i32_0 = l7;
-        } else {
-            l8 = 0i32;
-            s_i32_0 = dispatch.call_p_i32_ret_i32(vm, c_map, 3usize, 16i32, host)?;
-            l9 = s_i32_0;
-            ops::i32_store(vm, 0, l9, 0u32, ops::i32_add(l9, 16i32))?;
-            ops::i32_store(vm, 0, l9, 4u32, 0i32)?;
-            ops::i32_store(vm, 0, l9, 8u32, 0i32)?;
-            ops::i32_store(vm, 0, l9, 12u32, 1i32)?;
-            l10 = l9;
-            s_i32_0 = dispatch.call_p_i32_ret_i32(vm, c_map, 3usize, 8i32, host)?;
-            l11 = s_i32_0;
-            ops::i32_store8(vm, 0, l11, 0u32, l8)?;
-            ops::i32_store(vm, 0, l11, 4u32, l10)?;
-            s_i32_0 = l11;
-        }
-    }
-    l12 = s_i32_0;
-    s_i32_0 = ops::i32_load8_u(vm, 0, l12, 0u32)?;
-    'blk_2: {
-        if s_i32_0 != 0 {
-            s_i32_0 = ops::i32_load(vm, 0, l12, 4u32)?;
-            l13 = s_i32_0;
-            s_i32_0 = l13;
-        } else {
-            s_i32_0 = dispatch.call_p_i32_ret_i32(vm, c_map, 3usize, 16i32, host)?;
-            l14 = s_i32_0;
-            ops::i32_store(vm, 0, l14, 0u32, ops::i32_add(l14, 16i32))?;
-            ops::i32_store(vm, 0, l14, 4u32, 0i32)?;
-            ops::i32_store(vm, 0, l14, 8u32, 0i32)?;
-            ops::i32_store(vm, 0, l14, 12u32, 1i32)?;
-            s_i32_0 = l14;
-        }
-    }
-    l15 = s_i32_0;
-    s_i32_0 = dispatch.call_p_i32_i32_ret_i32(vm, c_map, 4usize, l15, l1, host)?;
-    'blk_3: {
-        if s_i32_0 != 0 {
-            l16 = l0;
-            return Ok(l16);
-        } else {
-        }
-    }
-    s_i32_0 = ops::i32_load(vm, 0, l15, 4u32)?;
-    s_i32_0 = dispatch.call_p_i64_ret_i32(vm, c_map, 5usize, ops::i64_add(ops::i64_extend_i32_u(s_i32_0), 1i64), host)?;
-    l17 = s_i32_0;
-    dispatch.call_p_i32_i32_ret_void(vm, c_map, 6usize, l17, l15, host)?;
-    dispatch.call_p_i32_i32_ret_void(vm, c_map, 7usize, l17, l1, host)?;
-    s_i32_0 = dispatch.call_p_i64_ret_i32(vm, c_map, 5usize, 64i64, host)?;
-    l18 = s_i32_0;
-    dispatch.call_p_i32_i32_ret_void(vm, c_map, 6usize, l18, l0, host)?;
-    l19 = l2;
-    s_i32_0 = dispatch.call_p_i32_ret_i32(vm, c_map, 8usize, l17, host)?;
-    l20 = s_i32_0;
-    s_i32_1 = ops::i32_load(vm, 0, l18, 4u32)?;
-    'blk_4: {
-        if ops::i64_lt_u(l19, ops::i64_extend_i32_u(s_i32_1)) != 0 {
-            dispatch.call_p_i32_i64_i32_ret_void(vm, c_map, 9usize, l18, l19, l20, host)?;
-            l21 = 1i32;
-            l22 = 0i32;
-            s_i32_0 = dispatch.call_p_i32_ret_i32(vm, c_map, 3usize, 4i32, host)?;
-            l23 = s_i32_0;
-            ops::i32_store8(vm, 0, l23, 0u32, l21)?;
-            ops::i32_store8(vm, 0, l23, 1u32, l22)?;
-            s_i32_0 = l23;
-        } else {
-            l24 = 0i32;
-            l25 = 2i32;
-            s_i32_0 = dispatch.call_p_i32_ret_i32(vm, c_map, 3usize, 4i32, host)?;
-            l26 = s_i32_0;
-            ops::i32_store8(vm, 0, l26, 0u32, l24)?;
-            ops::i32_store8(vm, 0, l26, 1u32, l25)?;
-            s_i32_0 = l26;
-        }
-    }
-    l27 = s_i32_0;
-    s_i32_0 = ops::i32_load8_u(vm, 0, l27, 0u32)?;
-    'blk_5: {
-        if s_i32_0 != 0 {
-        } else {
-            s_i32_0 = ops::i32_load8_u(vm, 0, l27, 1u32)?;
-            l28 = s_i32_0;
-        }
-    }
-    s_i32_0 = dispatch.call_p_i32_ret_i32(vm, c_map, 8usize, l18, host)?;
-    l29 = s_i32_0;
-    return Ok(l29);
-    }
-
-    #[inline(never)]
     pub fn f_957b733432c1(vm: &mut SubstituteVm, dispatch: &'static ctb_wasm_substitutes_dispatch::ModuleDispatch, g_map: &'static [usize], c_map: &'static [usize], p0: i32, host: &mut dyn WasmSubstituteHost) -> std::result::Result<i32, WasmTrap> {
     let mut l0: i32 = p0;
     let mut l1: i64 = 0i64;
@@ -13302,61 +10809,6 @@ impl ChunkFns {
     }
     l3 = s_i32_0;
     return Ok(l3);
-    }
-
-    #[inline(never)]
-    pub fn f_6c8a1c3df591(vm: &mut SubstituteVm, dispatch: &'static ctb_wasm_substitutes_dispatch::ModuleDispatch, g_map: &'static [usize], c_map: &'static [usize], p0: i32, p1: i32, host: &mut dyn WasmSubstituteHost) -> std::result::Result<i32, WasmTrap> {
-    let mut l0: i32 = p0;
-    let mut l1: i32 = p1;
-    let mut l2: i32 = 0i32;
-    let mut l3: i32 = 0i32;
-    let mut l4: i32 = 0i32;
-    let mut l5: i32 = 0i32;
-    let mut l6: i32 = 0i32;
-    let mut l7: i32 = 0i32;
-    let mut l8: i32 = 0i32;
-    let mut s_i32_0: i32 = 0i32;
-    vm.deduct_1(host)?;
-    dispatch.call_p_unit_ret_void(vm, c_map, 0usize, host)?;
-    l2 = l0;
-    s_i32_0 = ops::i32_load(vm, 0, l2, 0u32)?;
-    l3 = s_i32_0;
-    s_i32_0 = ops::i32_load(vm, 0, l2, 4u32)?;
-    l4 = s_i32_0;
-    l5 = 0i32;
-    'blk_1: {
-        'blk_2: loop {
-            vm.deduct_1(host)?;
-            if ops::i32_ge_u(l5, l4) != 0 {
-                break 'blk_1;
-            }
-            s_i32_0 = ops::i32_load(vm, 0, ops::i32_add(l3, ops::i32_mul(l5, 4i32)), 0u32)?;
-            l6 = s_i32_0;
-            'blk_3: {
-                s_i32_0 = ops::i32_load8_u(vm, 0, l6, 0u32)?;
-                'blk_4: {
-                    if ops::i32_eqz(s_i32_0) != 0 {
-                        s_i32_0 = ops::i32_load(vm, 0, l6, 12u32)?;
-                        s_i32_0 = dispatch.call_p_i32_i32_ret_i32(vm, c_map, 1usize, s_i32_0, l1, host)?;
-                    } else {
-                        s_i32_0 = 0i32;
-                    }
-                }
-                'blk_5: {
-                    if s_i32_0 != 0 {
-                        l7 = 1i32;
-                        return Ok(l7);
-                    } else {
-                    }
-                }
-            }
-            l5 = ops::i32_add(l5, 1i32);
-            continue 'blk_2;
-            break 'blk_2;
-        }
-    }
-    l8 = 0i32;
-    return Ok(l8);
     }
 
     #[inline(never)]
@@ -14334,6 +11786,2062 @@ impl ChunkFns {
     ops::i32_store(vm, 0, l56, 40u32, l55)?;
     l57 = l56;
     return Ok(l57);
+    }
+
+    #[inline(never)]
+    pub fn f_29730114ec2d(vm: &mut SubstituteVm, dispatch: &'static ctb_wasm_substitutes_dispatch::ModuleDispatch, g_map: &'static [usize], c_map: &'static [usize], p0: i32, host: &mut dyn WasmSubstituteHost) -> std::result::Result<i32, WasmTrap> {
+    let mut l0: i32 = p0;
+    let mut l1: i64 = 0i64;
+    let mut l2: i64 = 0i64;
+    let mut l3: i32 = 0i32;
+    let mut l4: i32 = 0i32;
+    let mut l5: i32 = 0i32;
+    let mut l6: i64 = 0i64;
+    let mut l7: i64 = 0i64;
+    let mut l8: i32 = 0i32;
+    let mut l9: i64 = 0i64;
+    let mut l10: i64 = 0i64;
+    let mut l11: i32 = 0i32;
+    let mut l12: i64 = 0i64;
+    let mut l13: i64 = 0i64;
+    let mut l14: i32 = 0i32;
+    let mut l15: i64 = 0i64;
+    let mut l16: i64 = 0i64;
+    let mut l17: i32 = 0i32;
+    let mut l18: i32 = 0i32;
+    let mut l19: i32 = 0i32;
+    let mut l20: i32 = 0i32;
+    let mut l21: i32 = 0i32;
+    let mut s_i32_0: i32 = 0i32;
+    let mut s_i64_0: i64 = 0i64;
+    let mut s_i32_1: i32 = 0i32;
+    let mut s_i32_2: i32 = 0i32;
+    let mut s_i32_3: i32 = 0i32;
+    vm.deduct_1(host)?;
+    dispatch.call_p_unit_ret_void(vm, c_map, 0usize, host)?;
+    s_i32_0 = ops::i32_load(vm, 0, l0, 4u32)?;
+    l1 = ops::i64_extend_i32_u(s_i32_0);
+    l2 = 0i64;
+    l3 = 0i32;
+    'blk_1: {
+        'blk_2: loop {
+            vm.deduct_1(host)?;
+            if ops::i32_eqz(ops::i64_lt_u(l2, l1)) != 0 {
+                break 'blk_1;
+            }
+            s_i32_2 = vm.get_mapped_i32(g_map, 0usize)?;
+            s_i32_0 = dispatch.call_p_i32_i64_i32_ret_i32(vm, c_map, 1usize, l0, l2, s_i32_2, host)?;
+            l4 = s_i32_0;
+            s_i32_0 = dispatch.call_p_i32_ret_i32(vm, c_map, 2usize, l4, host)?;
+            l5 = s_i32_0;
+            'blk_3: {
+                if ops::i32_eq(l5, 255i32) != 0 {
+                    l2 = ops::i64_add(l2, 2i64);
+                    'blk_4: {
+                        if ops::i64_gt_u(l2, l1) != 0 {
+                            l2 = l1;
+                        } else {
+                        }
+                    }
+                    l3 = 0i32;
+                    continue 'blk_2;
+                } else {
+                }
+            }
+            'blk_5: {
+                if ops::i32_eq(l5, 246i32) != 0 {
+                    s_i32_0 = 1i32;
+                } else {
+                    s_i32_0 = ops::i32_eq(l5, 247i32);
+                }
+            }
+            'blk_6: {
+                if s_i32_0 != 0 {
+                    s_i32_0 = 1i32;
+                } else {
+                    'blk_7: {
+                        if ops::i32_eq(l5, 249i32) != 0 {
+                            s_i32_0 = 1i32;
+                        } else {
+                            s_i32_0 = ops::i32_eq(l5, 250i32);
+                        }
+                    }
+                }
+            }
+            'blk_8: {
+                if s_i32_0 != 0 {
+                    s_i64_0 = dispatch.call_p_i32_i64_ret_i64(vm, c_map, 3usize, l0, l2, host)?;
+                    l2 = s_i64_0;
+                    l3 = 0i32;
+                    continue 'blk_2;
+                } else {
+                }
+            }
+            'blk_9: {
+                if ops::i32_eq(l5, 203i32) != 0 {
+                    l2 = ops::i64_add(l2, 1i64);
+                    'blk_10: {
+                        'blk_11: loop {
+                            vm.deduct_1(host)?;
+                            if ops::i32_eqz(ops::i64_lt_u(l2, l1)) != 0 {
+                                break 'blk_10;
+                            }
+                            s_i32_2 = vm.get_mapped_i32(g_map, 0usize)?;
+                            s_i32_0 = dispatch.call_p_i32_i64_i32_ret_i32(vm, c_map, 1usize, l0, l2, s_i32_2, host)?;
+                            s_i32_0 = dispatch.call_p_i32_ret_i32(vm, c_map, 2usize, s_i32_0, host)?;
+                            'blk_12: {
+                                if ops::i32_eq(s_i32_0, 204i32) != 0 {
+                                    l2 = ops::i64_add(l2, 1i64);
+                                    break 'blk_10;
+                                } else {
+                                }
+                            }
+                            l2 = ops::i64_add(l2, 1i64);
+                            continue 'blk_11;
+                            break 'blk_11;
+                        }
+                    }
+                    l3 = 0i32;
+                    continue 'blk_2;
+                } else {
+                }
+            }
+            'blk_13: {
+                if ops::i32_eq(l5, 270i32) != 0 {
+                    l6 = 1114382i64;
+                    l7 = 0i64;
+                    s_i32_2 = dispatch.call_p_i32_ret_i32(vm, c_map, 4usize, 16i32, host)?;
+                    l8 = s_i32_2;
+                    ops::i64_store(vm, 0, l8, 0u32, l6)?;
+                    ops::i64_store(vm, 0, l8, 8u32, l7)?;
+                    l9 = 1114383i64;
+                    l10 = 0i64;
+                    s_i32_3 = dispatch.call_p_i32_ret_i32(vm, c_map, 4usize, 16i32, host)?;
+                    l11 = s_i32_3;
+                    ops::i64_store(vm, 0, l11, 0u32, l9)?;
+                    ops::i64_store(vm, 0, l11, 8u32, l10)?;
+                    s_i64_0 = dispatch.call_p_i32_i64_i32_i32_ret_i64(vm, c_map, 5usize, l0, l2, l8, l11, host)?;
+                    l2 = s_i64_0;
+                    l3 = 0i32;
+                    continue 'blk_2;
+                } else {
+                }
+            }
+            'blk_14: {
+                if ops::i32_eq(l5, 260i32) != 0 {
+                    l12 = 1114372i64;
+                    l13 = 0i64;
+                    s_i32_2 = dispatch.call_p_i32_ret_i32(vm, c_map, 4usize, 16i32, host)?;
+                    l14 = s_i32_2;
+                    ops::i64_store(vm, 0, l14, 0u32, l12)?;
+                    ops::i64_store(vm, 0, l14, 8u32, l13)?;
+                    l15 = 1114373i64;
+                    l16 = 0i64;
+                    s_i32_3 = dispatch.call_p_i32_ret_i32(vm, c_map, 4usize, 16i32, host)?;
+                    l17 = s_i32_3;
+                    ops::i64_store(vm, 0, l17, 0u32, l15)?;
+                    ops::i64_store(vm, 0, l17, 8u32, l16)?;
+                    s_i64_0 = dispatch.call_p_i32_i64_i32_i32_ret_i64(vm, c_map, 5usize, l0, l2, l14, l17, host)?;
+                    l2 = s_i64_0;
+                    l3 = 0i32;
+                    continue 'blk_2;
+                } else {
+                }
+            }
+            s_i32_1 = vm.get_mapped_i32(g_map, 1usize)?;
+            'blk_15: {
+                if ops::i32_ne(l5, s_i32_1) != 0 {
+                    s_i32_0 = dispatch.call_p_i32_i32_ret_i32(vm, c_map, 6usize, l5, 0i32, host)?;
+                    'blk_16: {
+                        if s_i32_0 != 0 {
+                            l18 = 1i32;
+                            return Ok(l18);
+                        } else {
+                        }
+                    }
+                    l3 = ops::i32_eq(l5, 6i32);
+                    l2 = ops::i64_add(l2, 1i64);
+                    continue 'blk_2;
+                } else {
+                }
+            }
+            s_i32_0 = dispatch.call_p_i32_ret_i32(vm, c_map, 7usize, l4, host)?;
+            l19 = s_i32_0;
+            s_i32_1 = vm.get_mapped_i32(g_map, 1usize)?;
+            'blk_17: {
+                if ops::i32_ne(l19, s_i32_1) != 0 {
+                    s_i32_0 = dispatch.call_p_i32_i32_ret_i32(vm, c_map, 8usize, l19, l3, host)?;
+                } else {
+                    s_i32_0 = 0i32;
+                }
+            }
+            'blk_18: {
+                if s_i32_0 != 0 {
+                    l20 = 1i32;
+                    return Ok(l20);
+                } else {
+                }
+            }
+            l3 = 0i32;
+            l2 = ops::i64_add(l2, 1i64);
+            continue 'blk_2;
+            break 'blk_2;
+        }
+    }
+    l21 = 0i32;
+    return Ok(l21);
+    }
+
+    #[inline(never)]
+    pub fn f_9c33bf677977(vm: &mut SubstituteVm, dispatch: &'static ctb_wasm_substitutes_dispatch::ModuleDispatch, g_map: &'static [usize], c_map: &'static [usize], p0: i32, p1: i32, p2: i32, host: &mut dyn WasmSubstituteHost) -> std::result::Result<i32, WasmTrap> {
+    let mut l0: i32 = p0;
+    let mut l1: i32 = p1;
+    let mut l2: i32 = p2;
+    let mut l3: i32 = 0i32;
+    let mut l4: i32 = 0i32;
+    let mut l5: i32 = 0i32;
+    let mut l6: i32 = 0i32;
+    let mut l7: i32 = 0i32;
+    let mut l8: i32 = 0i32;
+    let mut l9: i32 = 0i32;
+    let mut l10: i32 = 0i32;
+    let mut l11: i32 = 0i32;
+    let mut l12: i32 = 0i32;
+    let mut l13: i32 = 0i32;
+    let mut l14: i32 = 0i32;
+    let mut l15: i32 = 0i32;
+    let mut l16: i32 = 0i32;
+    let mut l17: i32 = 0i32;
+    let mut l18: i32 = 0i32;
+    let mut l19: i32 = 0i32;
+    let mut l20: i32 = 0i32;
+    let mut l21: i32 = 0i32;
+    let mut l22: i32 = 0i32;
+    let mut l23: i32 = 0i32;
+    let mut l24: i32 = 0i32;
+    let mut l25: i32 = 0i32;
+    let mut l26: i32 = 0i32;
+    let mut l27: i64 = 0i64;
+    let mut l28: i64 = 0i64;
+    let mut l29: i32 = 0i32;
+    let mut l30: i32 = 0i32;
+    let mut l31: i32 = 0i32;
+    let mut l32: i32 = 0i32;
+    let mut l33: i32 = 0i32;
+    let mut l34: i32 = 0i32;
+    let mut l35: i32 = 0i32;
+    let mut l36: i32 = 0i32;
+    let mut l37: i32 = 0i32;
+    let mut l38: i32 = 0i32;
+    let mut l39: i32 = 0i32;
+    let mut l40: i32 = 0i32;
+    let mut l41: i32 = 0i32;
+    let mut l42: i32 = 0i32;
+    let mut l43: i32 = 0i32;
+    let mut l44: i32 = 0i32;
+    let mut l45: i32 = 0i32;
+    let mut l46: i32 = 0i32;
+    let mut l47: i64 = 0i64;
+    let mut l48: i64 = 0i64;
+    let mut l49: i32 = 0i32;
+    let mut l50: i32 = 0i32;
+    let mut l51: i32 = 0i32;
+    let mut l52: i32 = 0i32;
+    let mut l53: i32 = 0i32;
+    let mut l54: i32 = 0i32;
+    let mut l55: i32 = 0i32;
+    let mut l56: i32 = 0i32;
+    let mut l57: i32 = 0i32;
+    let mut l58: i32 = 0i32;
+    let mut l59: i32 = 0i32;
+    let mut l60: i32 = 0i32;
+    let mut l61: i32 = 0i32;
+    let mut l62: i32 = 0i32;
+    let mut l63: i32 = 0i32;
+    let mut l64: i32 = 0i32;
+    let mut l65: i32 = 0i32;
+    let mut l66: i32 = 0i32;
+    let mut l67: i32 = 0i32;
+    let mut l68: i32 = 0i32;
+    let mut l69: i32 = 0i32;
+    let mut l70: i32 = 0i32;
+    let mut l71: i32 = 0i32;
+    let mut l72: i32 = 0i32;
+    let mut l73: i32 = 0i32;
+    let mut l74: i32 = 0i32;
+    let mut l75: i64 = 0i64;
+    let mut l76: i64 = 0i64;
+    let mut l77: i32 = 0i32;
+    let mut l78: i32 = 0i32;
+    let mut l79: i32 = 0i32;
+    let mut l80: i32 = 0i32;
+    let mut l81: i32 = 0i32;
+    let mut l82: i32 = 0i32;
+    let mut l83: i32 = 0i32;
+    let mut l84: i32 = 0i32;
+    let mut l85: i32 = 0i32;
+    let mut l86: i32 = 0i32;
+    let mut l87: i32 = 0i32;
+    let mut l88: i32 = 0i32;
+    let mut l89: i32 = 0i32;
+    let mut l90: i32 = 0i32;
+    let mut l91: i32 = 0i32;
+    let mut l92: i32 = 0i32;
+    let mut l93: i32 = 0i32;
+    let mut l94: i32 = 0i32;
+    let mut l95: i32 = 0i32;
+    let mut l96: i32 = 0i32;
+    let mut l97: i32 = 0i32;
+    let mut l98: i32 = 0i32;
+    let mut l99: i32 = 0i32;
+    let mut l100: i32 = 0i32;
+    let mut l101: i32 = 0i32;
+    let mut l102: i32 = 0i32;
+    let mut l103: i32 = 0i32;
+    let mut l104: i32 = 0i32;
+    let mut l105: i32 = 0i32;
+    let mut l106: i32 = 0i32;
+    let mut l107: i32 = 0i32;
+    let mut l108: i32 = 0i32;
+    let mut l109: i32 = 0i32;
+    let mut l110: i32 = 0i32;
+    let mut l111: i32 = 0i32;
+    let mut l112: i32 = 0i32;
+    let mut l113: i32 = 0i32;
+    let mut l114: i32 = 0i32;
+    let mut l115: i32 = 0i32;
+    let mut l116: i32 = 0i32;
+    let mut l117: i32 = 0i32;
+    let mut l118: i32 = 0i32;
+    let mut l119: i32 = 0i32;
+    let mut l120: i32 = 0i32;
+    let mut l121: i32 = 0i32;
+    let mut l122: i32 = 0i32;
+    let mut l123: i32 = 0i32;
+    let mut l124: i32 = 0i32;
+    let mut l125: i32 = 0i32;
+    let mut l126: i32 = 0i32;
+    let mut l127: i32 = 0i32;
+    let mut l128: i32 = 0i32;
+    let mut l129: i32 = 0i32;
+    let mut l130: i32 = 0i32;
+    let mut l131: i32 = 0i32;
+    let mut l132: i32 = 0i32;
+    let mut l133: i32 = 0i32;
+    let mut l134: i32 = 0i32;
+    let mut l135: i32 = 0i32;
+    let mut l136: i32 = 0i32;
+    let mut l137: i32 = 0i32;
+    let mut l138: i32 = 0i32;
+    let mut l139: i32 = 0i32;
+    let mut l140: i32 = 0i32;
+    let mut l141: i32 = 0i32;
+    let mut l142: i32 = 0i32;
+    let mut l143: i32 = 0i32;
+    let mut l144: i32 = 0i32;
+    let mut l145: i32 = 0i32;
+    let mut l146: i32 = 0i32;
+    let mut l147: i32 = 0i32;
+    let mut l148: i32 = 0i32;
+    let mut l149: i32 = 0i32;
+    let mut l150: i32 = 0i32;
+    let mut l151: i32 = 0i32;
+    let mut l152: i32 = 0i32;
+    let mut l153: i32 = 0i32;
+    let mut l154: i32 = 0i32;
+    let mut l155: i32 = 0i32;
+    let mut l156: i32 = 0i32;
+    let mut l157: i32 = 0i32;
+    let mut l158: i32 = 0i32;
+    let mut l159: i32 = 0i32;
+    let mut l160: i32 = 0i32;
+    let mut l161: i32 = 0i32;
+    let mut l162: i32 = 0i32;
+    let mut l163: i32 = 0i32;
+    let mut s_i32_0: i32 = 0i32;
+    let mut s_i32_1: i32 = 0i32;
+    let mut s_i32_2: i32 = 0i32;
+    let mut s_i32_4: i32 = 0i32;
+    let mut s_i32_6: i32 = 0i32;
+    vm.deduct_1(host)?;
+    dispatch.call_p_unit_ret_void(vm, c_map, 0usize, host)?;
+    l3 = l0;
+    s_i32_0 = dispatch.call_p_i32_i32_ret_i32(vm, c_map, 1usize, l3, l2, host)?;
+    l4 = s_i32_0;
+    s_i32_0 = ops::i32_load(vm, 0, l4, 0u32)?;
+    l3 = s_i32_0;
+    s_i32_0 = ops::i32_load8_u(vm, 0, l4, 4u32)?;
+    'blk_1: {
+        if ops::i32_eqz(s_i32_0) != 0 {
+            l5 = l3;
+            l6 = 0i32;
+            s_i32_0 = dispatch.call_p_i32_ret_i32(vm, c_map, 2usize, 16i32, host)?;
+            l7 = s_i32_0;
+            ops::i32_store(vm, 0, l7, 0u32, ops::i32_add(l7, 16i32))?;
+            ops::i32_store(vm, 0, l7, 4u32, 0i32)?;
+            ops::i32_store(vm, 0, l7, 8u32, 0i32)?;
+            ops::i32_store(vm, 0, l7, 12u32, 1i32)?;
+            l8 = l7;
+            s_i32_0 = ops::i32_load(vm, 0, l4, 12u32)?;
+            l9 = s_i32_0;
+            s_i32_0 = dispatch.call_p_i32_ret_i32(vm, c_map, 2usize, 16i32, host)?;
+            l10 = s_i32_0;
+            ops::i32_store(vm, 0, l10, 0u32, l5)?;
+            ops::i32_store8(vm, 0, l10, 4u32, l6)?;
+            ops::i32_store(vm, 0, l10, 8u32, l8)?;
+            ops::i32_store(vm, 0, l10, 12u32, l9)?;
+            l11 = l10;
+            return Ok(l11);
+        } else {
+        }
+    }
+    s_i32_0 = dispatch.call_p_unit_ret_i32(vm, c_map, 3usize, host)?;
+    l12 = s_i32_0;
+    s_i32_0 = dispatch.call_p_unit_ret_i32(vm, c_map, 3usize, host)?;
+    l13 = s_i32_0;
+    s_i32_0 = dispatch.call_p_i64_ret_i32(vm, c_map, 4usize, 4i64, host)?;
+    l14 = s_i32_0;
+    l15 = l1;
+    s_i32_0 = ops::i32_load(vm, 0, l15, 0u32)?;
+    l16 = s_i32_0;
+    s_i32_0 = ops::i32_load(vm, 0, l15, 4u32)?;
+    l17 = s_i32_0;
+    l18 = 0i32;
+    'blk_2: {
+        'blk_3: loop {
+            vm.deduct_1(host)?;
+            if ops::i32_ge_u(l18, l17) != 0 {
+                break 'blk_2;
+            }
+            s_i32_0 = ops::i32_load(vm, 0, ops::i32_add(l16, ops::i32_mul(l18, 4i32)), 0u32)?;
+            l19 = s_i32_0;
+            'blk_4: {
+                s_i32_0 = dispatch.call_p_i32_ret_i32(vm, c_map, 5usize, l19, host)?;
+                l20 = s_i32_0;
+                s_i32_0 = ops::i32_load(vm, 0, l4, 8u32)?;
+                l21 = s_i32_0;
+                s_i32_0 = ops::i32_load(vm, 0, l21, 0u32)?;
+                l22 = s_i32_0;
+                s_i32_0 = ops::i32_load(vm, 0, l21, 4u32)?;
+                l23 = s_i32_0;
+                l24 = 0i32;
+                'blk_5: {
+                    'blk_6: loop {
+                        vm.deduct_1(host)?;
+                        if ops::i32_ge_u(l24, l23) != 0 {
+                            break 'blk_5;
+                        }
+                        s_i32_0 = ops::i32_load(vm, 0, ops::i32_add(l22, ops::i32_mul(l24, 4i32)), 0u32)?;
+                        l25 = s_i32_0;
+                        'blk_7: {
+                            s_i32_0 = dispatch.call_p_i32_ret_i32(vm, c_map, 5usize, l25, host)?;
+                            l26 = s_i32_0;
+                            l27 = 1114414i64;
+                            l28 = 0i64;
+                            s_i32_1 = dispatch.call_p_i32_ret_i32(vm, c_map, 2usize, 16i32, host)?;
+                            l29 = s_i32_1;
+                            ops::i64_store(vm, 0, l29, 0u32, l27)?;
+                            ops::i64_store(vm, 0, l29, 8u32, l28)?;
+                            l30 = l29;
+                            l31 = l20;
+                            l32 = l26;
+                            s_i32_1 = dispatch.call_p_i32_ret_i32(vm, c_map, 2usize, 28i32, host)?;
+                            l33 = s_i32_1;
+                            ops::i32_store(vm, 0, l33, 0u32, ops::i32_add(l33, 16i32))?;
+                            ops::i32_store(vm, 0, l33, 4u32, 3i32)?;
+                            ops::i32_store(vm, 0, l33, 8u32, 3i32)?;
+                            ops::i32_store(vm, 0, l33, 12u32, 1i32)?;
+                            ops::i32_store(vm, 0, l33, 16u32, l30)?;
+                            ops::i32_store(vm, 0, l33, 20u32, l31)?;
+                            ops::i32_store(vm, 0, l33, 24u32, l32)?;
+                            s_i32_0 = dispatch.call_p_i32_i32_ret_i32(vm, c_map, 6usize, l3, l33, host)?;
+                            l34 = s_i32_0;
+                            s_i32_0 = ops::i32_load(vm, 0, l34, 0u32)?;
+                            l3 = s_i32_0;
+                            s_i32_0 = ops::i32_load8_u(vm, 0, l34, 4u32)?;
+                            'blk_8: {
+                                if ops::i32_eqz(s_i32_0) != 0 {
+                                    l35 = l3;
+                                    l36 = 0i32;
+                                    s_i32_0 = dispatch.call_p_i32_ret_i32(vm, c_map, 2usize, 16i32, host)?;
+                                    l37 = s_i32_0;
+                                    ops::i32_store(vm, 0, l37, 0u32, ops::i32_add(l37, 16i32))?;
+                                    ops::i32_store(vm, 0, l37, 4u32, 0i32)?;
+                                    ops::i32_store(vm, 0, l37, 8u32, 0i32)?;
+                                    ops::i32_store(vm, 0, l37, 12u32, 1i32)?;
+                                    l38 = l37;
+                                    s_i32_0 = ops::i32_load(vm, 0, l34, 12u32)?;
+                                    l39 = s_i32_0;
+                                    s_i32_0 = dispatch.call_p_i32_ret_i32(vm, c_map, 2usize, 16i32, host)?;
+                                    l40 = s_i32_0;
+                                    ops::i32_store(vm, 0, l40, 0u32, l35)?;
+                                    ops::i32_store8(vm, 0, l40, 4u32, l36)?;
+                                    ops::i32_store(vm, 0, l40, 8u32, l38)?;
+                                    ops::i32_store(vm, 0, l40, 12u32, l39)?;
+                                    l41 = l40;
+                                    return Ok(l41);
+                                } else {
+                                }
+                            }
+                            s_i32_0 = ops::i32_load(vm, 0, l34, 8u32)?;
+                            l42 = s_i32_0;
+                            s_i32_0 = ops::i32_load(vm, 0, l42, 0u32)?;
+                            l43 = s_i32_0;
+                            s_i32_0 = ops::i32_load(vm, 0, l42, 4u32)?;
+                            l44 = s_i32_0;
+                            l45 = 0i32;
+                            'blk_9: {
+                                'blk_10: loop {
+                                    vm.deduct_1(host)?;
+                                    if ops::i32_ge_u(l45, l44) != 0 {
+                                        break 'blk_9;
+                                    }
+                                    s_i32_0 = ops::i32_load(vm, 0, ops::i32_add(l43, ops::i32_mul(l45, 4i32)), 0u32)?;
+                                    l46 = s_i32_0;
+                                    'blk_11: {
+                                        s_i32_0 = dispatch.call_p_i32_i32_ret_i32(vm, c_map, 7usize, l12, l46, host)?;
+                                        'blk_12: {
+                                            if s_i32_0 != 0 {
+                                                break 'blk_11;
+                                            } else {
+                                            }
+                                        }
+                                        s_i32_0 = dispatch.call_p_i32_i32_ret_i32(vm, c_map, 8usize, l12, l46, host)?;
+                                        l12 = s_i32_0;
+                                        l47 = 1114722i64;
+                                        l48 = 0i64;
+                                        s_i32_2 = dispatch.call_p_i32_ret_i32(vm, c_map, 2usize, 16i32, host)?;
+                                        l49 = s_i32_2;
+                                        ops::i64_store(vm, 0, l49, 0u32, l47)?;
+                                        ops::i64_store(vm, 0, l49, 8u32, l48)?;
+                                        s_i32_4 = vm.get_mapped_i32(g_map, 0usize)?;
+                                        s_i32_6 = dispatch.call_p_i32_ret_i32(vm, c_map, 5usize, l46, host)?;
+                                        s_i32_0 = dispatch.call_p_i32_i32_i32_i32_i32_i32_i32_ret_i32(vm, c_map, 9usize, l3, 1i32, l49, 0i32, s_i32_4, 1i32, s_i32_6, host)?;
+                                        l50 = s_i32_0;
+                                        s_i32_0 = ops::i32_load(vm, 0, l50, 0u32)?;
+                                        l3 = s_i32_0;
+                                        s_i32_0 = ops::i32_load8_u(vm, 0, l50, 4u32)?;
+                                        'blk_13: {
+                                            if ops::i32_eqz(s_i32_0) != 0 {
+                                                l51 = l3;
+                                                l52 = 0i32;
+                                                s_i32_0 = dispatch.call_p_i32_ret_i32(vm, c_map, 2usize, 16i32, host)?;
+                                                l53 = s_i32_0;
+                                                ops::i32_store(vm, 0, l53, 0u32, ops::i32_add(l53, 16i32))?;
+                                                ops::i32_store(vm, 0, l53, 4u32, 0i32)?;
+                                                ops::i32_store(vm, 0, l53, 8u32, 0i32)?;
+                                                ops::i32_store(vm, 0, l53, 12u32, 1i32)?;
+                                                l54 = l53;
+                                                s_i32_0 = ops::i32_load(vm, 0, l50, 12u32)?;
+                                                l55 = s_i32_0;
+                                                s_i32_0 = dispatch.call_p_i32_ret_i32(vm, c_map, 2usize, 16i32, host)?;
+                                                l56 = s_i32_0;
+                                                ops::i32_store(vm, 0, l56, 0u32, l51)?;
+                                                ops::i32_store8(vm, 0, l56, 4u32, l52)?;
+                                                ops::i32_store(vm, 0, l56, 8u32, l54)?;
+                                                ops::i32_store(vm, 0, l56, 12u32, l55)?;
+                                                l57 = l56;
+                                                return Ok(l57);
+                                            } else {
+                                            }
+                                        }
+                                        s_i32_0 = ops::i32_load(vm, 0, l50, 8u32)?;
+                                        l58 = s_i32_0;
+                                        s_i32_0 = ops::i32_load(vm, 0, l58, 0u32)?;
+                                        l59 = s_i32_0;
+                                        s_i32_0 = ops::i32_load(vm, 0, l58, 4u32)?;
+                                        l60 = s_i32_0;
+                                        l61 = 0i32;
+                                        'blk_14: {
+                                            'blk_15: loop {
+                                                vm.deduct_1(host)?;
+                                                if ops::i32_ge_u(l61, l60) != 0 {
+                                                    break 'blk_14;
+                                                }
+                                                s_i32_0 = ops::i32_load(vm, 0, ops::i32_add(l59, ops::i32_mul(l61, 4i32)), 0u32)?;
+                                                l62 = s_i32_0;
+                                                'blk_16: {
+                                                    s_i32_0 = ops::i32_load(vm, 0, l62, 8u32)?;
+                                                    s_i32_0 = dispatch.call_p_i32_ret_i32(vm, c_map, 10usize, s_i32_0, host)?;
+                                                    l63 = s_i32_0;
+                                                    s_i32_0 = dispatch.call_p_i32_ret_i32(vm, c_map, 11usize, l63, host)?;
+                                                    'blk_17: {
+                                                        if ops::i32_eqz(s_i32_0) != 0 {
+                                                            break 'blk_16;
+                                                        } else {
+                                                        }
+                                                    }
+                                                    s_i32_0 = dispatch.call_p_i32_i32_ret_i32(vm, c_map, 12usize, l3, l63, host)?;
+                                                    l64 = s_i32_0;
+                                                    s_i32_0 = ops::i32_load(vm, 0, l64, 0u32)?;
+                                                    l3 = s_i32_0;
+                                                    s_i32_0 = ops::i32_load8_u(vm, 0, l64, 4u32)?;
+                                                    s_i32_0 = dispatch.call_p_i32_i32_ret_i32(vm, c_map, 13usize, s_i32_0, 2i32, host)?;
+                                                    'blk_18: {
+                                                        if s_i32_0 != 0 {
+                                                            l65 = l3;
+                                                            l66 = 0i32;
+                                                            s_i32_0 = dispatch.call_p_i32_ret_i32(vm, c_map, 2usize, 16i32, host)?;
+                                                            l67 = s_i32_0;
+                                                            ops::i32_store(vm, 0, l67, 0u32, ops::i32_add(l67, 16i32))?;
+                                                            ops::i32_store(vm, 0, l67, 4u32, 0i32)?;
+                                                            ops::i32_store(vm, 0, l67, 8u32, 0i32)?;
+                                                            ops::i32_store(vm, 0, l67, 12u32, 1i32)?;
+                                                            l68 = l67;
+                                                            s_i32_0 = ops::i32_load(vm, 0, l64, 8u32)?;
+                                                            l69 = s_i32_0;
+                                                            s_i32_0 = dispatch.call_p_i32_ret_i32(vm, c_map, 2usize, 16i32, host)?;
+                                                            l70 = s_i32_0;
+                                                            ops::i32_store(vm, 0, l70, 0u32, l65)?;
+                                                            ops::i32_store8(vm, 0, l70, 4u32, l66)?;
+                                                            ops::i32_store(vm, 0, l70, 8u32, l68)?;
+                                                            ops::i32_store(vm, 0, l70, 12u32, l69)?;
+                                                            l71 = l70;
+                                                            return Ok(l71);
+                                                        } else {
+                                                        }
+                                                    }
+                                                    s_i32_0 = ops::i32_load8_u(vm, 0, l64, 4u32)?;
+                                                    s_i32_0 = dispatch.call_p_i32_i32_ret_i32(vm, c_map, 14usize, s_i32_0, 1i32, host)?;
+                                                    'blk_19: {
+                                                        if s_i32_0 != 0 {
+                                                            break 'blk_16;
+                                                        } else {
+                                                        }
+                                                    }
+                                                    s_i32_0 = ops::i32_load(vm, 0, l64, 8u32)?;
+                                                    l72 = s_i32_0;
+                                                    s_i32_0 = ops::i32_load(vm, 0, l72, 4u32)?;
+                                                    'blk_20: {
+                                                        if ops::i64_ne(ops::i64_extend_i32_u(s_i32_0), 3i64) != 0 {
+                                                            break 'blk_16;
+                                                        } else {
+                                                        }
+                                                    }
+                                                    s_i32_2 = vm.get_mapped_i32(g_map, 0usize)?;
+                                                    s_i32_0 = dispatch.call_p_i32_i64_i32_ret_i32(vm, c_map, 15usize, l72, 0i64, s_i32_2, host)?;
+                                                    s_i32_0 = dispatch.call_p_i32_ret_i32(vm, c_map, 16usize, s_i32_0, host)?;
+                                                    'blk_21: {
+                                                        if ops::i32_ne(s_i32_0, 584i32) != 0 {
+                                                            s_i32_0 = 1i32;
+                                                        } else {
+                                                            s_i32_2 = vm.get_mapped_i32(g_map, 0usize)?;
+                                                            s_i32_0 = dispatch.call_p_i32_i64_i32_ret_i32(vm, c_map, 15usize, l72, 2i64, s_i32_2, host)?;
+                                                            s_i32_0 = dispatch.call_p_i32_ret_i32(vm, c_map, 16usize, s_i32_0, host)?;
+                                                            s_i32_0 = ops::i32_ne(s_i32_0, 595i32);
+                                                        }
+                                                    }
+                                                    'blk_22: {
+                                                        if s_i32_0 != 0 {
+                                                            break 'blk_16;
+                                                        } else {
+                                                        }
+                                                    }
+                                                    s_i32_2 = vm.get_mapped_i32(g_map, 0usize)?;
+                                                    s_i32_0 = dispatch.call_p_i32_i64_i32_ret_i32(vm, c_map, 15usize, l72, 1i64, s_i32_2, host)?;
+                                                    l73 = s_i32_0;
+                                                    s_i32_0 = dispatch.call_p_i32_ret_i32(vm, c_map, 10usize, l73, host)?;
+                                                    l74 = s_i32_0;
+                                                    s_i32_0 = dispatch.call_p_i32_i32_ret_i32(vm, c_map, 7usize, l13, l74, host)?;
+                                                    'blk_23: {
+                                                        if s_i32_0 != 0 {
+                                                            break 'blk_16;
+                                                        } else {
+                                                        }
+                                                    }
+                                                    s_i32_0 = dispatch.call_p_i32_i32_ret_i32(vm, c_map, 8usize, l13, l74, host)?;
+                                                    l13 = s_i32_0;
+                                                    l75 = 1114392i64;
+                                                    l76 = 0i64;
+                                                    s_i32_2 = dispatch.call_p_i32_ret_i32(vm, c_map, 2usize, 16i32, host)?;
+                                                    l77 = s_i32_2;
+                                                    ops::i64_store(vm, 0, l77, 0u32, l75)?;
+                                                    ops::i64_store(vm, 0, l77, 8u32, l76)?;
+                                                    s_i32_0 = dispatch.call_p_i32_i32_i32_i32_ret_i32(vm, c_map, 17usize, l3, l74, l77, 1i32, host)?;
+                                                    l78 = s_i32_0;
+                                                    s_i32_0 = ops::i32_load(vm, 0, l78, 0u32)?;
+                                                    l3 = s_i32_0;
+                                                    s_i32_0 = ops::i32_load8_u(vm, 0, l78, 4u32)?;
+                                                    'blk_24: {
+                                                        if ops::i32_eqz(s_i32_0) != 0 {
+                                                            l79 = l3;
+                                                            l80 = 0i32;
+                                                            s_i32_0 = dispatch.call_p_i32_ret_i32(vm, c_map, 2usize, 16i32, host)?;
+                                                            l81 = s_i32_0;
+                                                            ops::i32_store(vm, 0, l81, 0u32, ops::i32_add(l81, 16i32))?;
+                                                            ops::i32_store(vm, 0, l81, 4u32, 0i32)?;
+                                                            ops::i32_store(vm, 0, l81, 8u32, 0i32)?;
+                                                            ops::i32_store(vm, 0, l81, 12u32, 1i32)?;
+                                                            l82 = l81;
+                                                            s_i32_0 = ops::i32_load(vm, 0, l78, 8u32)?;
+                                                            l83 = s_i32_0;
+                                                            s_i32_0 = dispatch.call_p_i32_ret_i32(vm, c_map, 2usize, 16i32, host)?;
+                                                            l84 = s_i32_0;
+                                                            ops::i32_store(vm, 0, l84, 0u32, l79)?;
+                                                            ops::i32_store8(vm, 0, l84, 4u32, l80)?;
+                                                            ops::i32_store(vm, 0, l84, 8u32, l82)?;
+                                                            ops::i32_store(vm, 0, l84, 12u32, l83)?;
+                                                            l85 = l84;
+                                                            return Ok(l85);
+                                                        } else {
+                                                        }
+                                                    }
+                                                    s_i32_0 = ops::i32_load8_u(vm, 0, l78, 5u32)?;
+                                                    l86 = s_i32_0;
+                                                    'blk_25: {
+                                                        if ops::i32_eqz(l86) != 0 {
+                                                            s_i32_0 = dispatch.call_p_i32_i32_ret_i32(vm, c_map, 18usize, l3, l73, host)?;
+                                                            l87 = s_i32_0;
+                                                            s_i32_0 = ops::i32_load(vm, 0, l87, 0u32)?;
+                                                            l3 = s_i32_0;
+                                                            s_i32_0 = ops::i32_load8_u(vm, 0, l87, 4u32)?;
+                                                            'blk_26: {
+                                                                if ops::i32_eqz(s_i32_0) != 0 {
+                                                                    l88 = l3;
+                                                                    l89 = 0i32;
+                                                                    s_i32_0 = dispatch.call_p_i32_ret_i32(vm, c_map, 2usize, 16i32, host)?;
+                                                                    l90 = s_i32_0;
+                                                                    ops::i32_store(vm, 0, l90, 0u32, ops::i32_add(l90, 16i32))?;
+                                                                    ops::i32_store(vm, 0, l90, 4u32, 0i32)?;
+                                                                    ops::i32_store(vm, 0, l90, 8u32, 0i32)?;
+                                                                    ops::i32_store(vm, 0, l90, 12u32, 1i32)?;
+                                                                    l91 = l90;
+                                                                    s_i32_0 = ops::i32_load(vm, 0, l87, 8u32)?;
+                                                                    l92 = s_i32_0;
+                                                                    s_i32_0 = dispatch.call_p_i32_ret_i32(vm, c_map, 2usize, 16i32, host)?;
+                                                                    l93 = s_i32_0;
+                                                                    ops::i32_store(vm, 0, l93, 0u32, l88)?;
+                                                                    ops::i32_store8(vm, 0, l93, 4u32, l89)?;
+                                                                    ops::i32_store(vm, 0, l93, 8u32, l91)?;
+                                                                    vm.deduct_1(host)?;
+                                                                    ops::i32_store(vm, 0, l93, 12u32, l92)?;
+                                                                    l94 = l93;
+                                                                    return Ok(l94);
+                                                                } else {
+                                                                }
+                                                            }
+                                                            s_i32_0 = ops::i32_load8_u(vm, 0, l87, 5u32)?;
+                                                            l86 = s_i32_0;
+                                                        } else {
+                                                        }
+                                                    }
+                                                    'blk_27: {
+                                                        if l86 != 0 {
+                                                            l95 = l73;
+                                                            l96 = l74;
+                                                            l97 = l20;
+                                                            l98 = l26;
+                                                            l99 = 0i32;
+                                                            l100 = 0i32;
+                                                            l101 = 0i32;
+                                                            l102 = 0i32;
+                                                            s_i32_1 = dispatch.call_p_i32_ret_i32(vm, c_map, 2usize, 16i32, host)?;
+                                                            l103 = s_i32_1;
+                                                            ops::i32_store(vm, 0, l103, 0u32, ops::i32_add(l103, 16i32))?;
+                                                            ops::i32_store(vm, 0, l103, 4u32, 0i32)?;
+                                                            ops::i32_store(vm, 0, l103, 8u32, 0i32)?;
+                                                            ops::i32_store(vm, 0, l103, 12u32, 1i32)?;
+                                                            vm.deduct_1(host)?;
+                                                            l104 = l103;
+                                                            s_i32_1 = dispatch.call_p_i32_ret_i32(vm, c_map, 2usize, 16i32, host)?;
+                                                            l105 = s_i32_1;
+                                                            ops::i32_store(vm, 0, l105, 0u32, ops::i32_add(l105, 16i32))?;
+                                                            ops::i32_store(vm, 0, l105, 4u32, 0i32)?;
+                                                            ops::i32_store(vm, 0, l105, 8u32, 0i32)?;
+                                                            ops::i32_store(vm, 0, l105, 12u32, 1i32)?;
+                                                            l106 = l105;
+                                                            s_i32_1 = dispatch.call_p_i32_ret_i32(vm, c_map, 2usize, 28i32, host)?;
+                                                            l107 = s_i32_1;
+                                                            ops::i32_store(vm, 0, l107, 0u32, l95)?;
+                                                            ops::i32_store(vm, 0, l107, 4u32, l96)?;
+                                                            ops::i32_store(vm, 0, l107, 8u32, l97)?;
+                                                            ops::i32_store(vm, 0, l107, 12u32, l98)?;
+                                                            ops::i32_store8(vm, 0, l107, 16u32, l99)?;
+                                                            ops::i32_store8(vm, 0, l107, 17u32, l100)?;
+                                                            ops::i32_store8(vm, 0, l107, 18u32, l101)?;
+                                                            ops::i32_store8(vm, 0, l107, 19u32, l102)?;
+                                                            ops::i32_store(vm, 0, l107, 20u32, l104)?;
+                                                            ops::i32_store(vm, 0, l107, 24u32, l106)?;
+                                                            dispatch.call_p_i32_i32_ret_void(vm, c_map, 19usize, l14, l107, host)?;
+                                                        } else {
+                                                        }
+                                                    }
+                                                }
+                                                l61 = ops::i32_add(l61, 1i32);
+                                                continue 'blk_15;
+                                                break 'blk_15;
+                                            }
+                                        }
+                                    }
+                                    l45 = ops::i32_add(l45, 1i32);
+                                    continue 'blk_10;
+                                    break 'blk_10;
+                                }
+                            }
+                        }
+                        l24 = ops::i32_add(l24, 1i32);
+                        continue 'blk_6;
+                        break 'blk_6;
+                    }
+                }
+            }
+            l18 = ops::i32_add(l18, 1i32);
+            continue 'blk_3;
+            break 'blk_3;
+        }
+    }
+    s_i32_0 = dispatch.call_p_i32_ret_i32(vm, c_map, 20usize, l14, host)?;
+    l108 = s_i32_0;
+    s_i32_0 = ops::i32_load(vm, 0, l108, 4u32)?;
+    'blk_28: {
+        if ops::i64_eq(ops::i64_extend_i32_u(s_i32_0), 0i64) != 0 {
+            l109 = l3;
+            l110 = 1i32;
+            s_i32_0 = dispatch.call_p_i32_ret_i32(vm, c_map, 2usize, 16i32, host)?;
+            l111 = s_i32_0;
+            ops::i32_store(vm, 0, l111, 0u32, ops::i32_add(l111, 16i32))?;
+            ops::i32_store(vm, 0, l111, 4u32, 0i32)?;
+            ops::i32_store(vm, 0, l111, 8u32, 0i32)?;
+            ops::i32_store(vm, 0, l111, 12u32, 1i32)?;
+            l112 = l111;
+            s_i32_0 = dispatch.call_p_i32_ret_i32(vm, c_map, 2usize, 16i32, host)?;
+            l113 = s_i32_0;
+            ops::i32_store(vm, 0, l113, 0u32, ops::i32_add(l113, 16i32))?;
+            ops::i32_store(vm, 0, l113, 4u32, 0i32)?;
+            ops::i32_store(vm, 0, l113, 8u32, 0i32)?;
+            ops::i32_store(vm, 0, l113, 12u32, 1i32)?;
+            l114 = l113;
+            s_i32_0 = dispatch.call_p_i32_ret_i32(vm, c_map, 2usize, 16i32, host)?;
+            l115 = s_i32_0;
+            ops::i32_store(vm, 0, l115, 0u32, l109)?;
+            ops::i32_store8(vm, 0, l115, 4u32, l110)?;
+            ops::i32_store(vm, 0, l115, 8u32, l112)?;
+            ops::i32_store(vm, 0, l115, 12u32, l114)?;
+            l116 = l115;
+            return Ok(l116);
+        } else {
+        }
+    }
+    s_i32_0 = ops::i32_load(vm, 0, l108, 4u32)?;
+    'blk_29: {
+        if ops::i64_gt_u(ops::i64_extend_i32_u(s_i32_0), 1i64) != 0 {
+            s_i32_0 = ops::i32_load(vm, 0, l108, 4u32)?;
+            s_i32_0 = dispatch.call_p_i64_ret_i32(vm, c_map, 4usize, ops::i64_extend_i32_u(s_i32_0), host)?;
+            l117 = s_i32_0;
+            l118 = l108;
+            s_i32_0 = ops::i32_load(vm, 0, l118, 0u32)?;
+            l119 = s_i32_0;
+            s_i32_0 = ops::i32_load(vm, 0, l118, 4u32)?;
+            l120 = s_i32_0;
+            l121 = 0i32;
+            'blk_30: {
+                'blk_31: loop {
+                    vm.deduct_1(host)?;
+                    if ops::i32_ge_u(l121, l120) != 0 {
+                        break 'blk_30;
+                    }
+                    s_i32_0 = ops::i32_load(vm, 0, ops::i32_add(l119, ops::i32_mul(l121, 4i32)), 0u32)?;
+                    l122 = s_i32_0;
+                    'blk_32: {
+                        s_i32_1 = ops::i32_load(vm, 0, l122, 0u32)?;
+                        s_i32_0 = dispatch.call_p_i32_i32_ret_i32(vm, c_map, 21usize, l3, s_i32_1, host)?;
+                        l123 = s_i32_0;
+                        s_i32_0 = ops::i32_load(vm, 0, l123, 0u32)?;
+                        l3 = s_i32_0;
+                        s_i32_0 = ops::i32_load8_u(vm, 0, l123, 4u32)?;
+                        'blk_33: {
+                            if ops::i32_eqz(s_i32_0) != 0 {
+                                l124 = l3;
+                                l125 = 0i32;
+                                s_i32_0 = dispatch.call_p_i32_ret_i32(vm, c_map, 2usize, 16i32, host)?;
+                                l126 = s_i32_0;
+                                ops::i32_store(vm, 0, l126, 0u32, ops::i32_add(l126, 16i32))?;
+                                ops::i32_store(vm, 0, l126, 4u32, 0i32)?;
+                                ops::i32_store(vm, 0, l126, 8u32, 0i32)?;
+                                ops::i32_store(vm, 0, l126, 12u32, 1i32)?;
+                                l127 = l126;
+                                s_i32_0 = ops::i32_load(vm, 0, l123, 8u32)?;
+                                l128 = s_i32_0;
+                                s_i32_0 = dispatch.call_p_i32_ret_i32(vm, c_map, 2usize, 16i32, host)?;
+                                l129 = s_i32_0;
+                                ops::i32_store(vm, 0, l129, 0u32, l124)?;
+                                ops::i32_store8(vm, 0, l129, 4u32, l125)?;
+                                ops::i32_store(vm, 0, l129, 8u32, l127)?;
+                                ops::i32_store(vm, 0, l129, 12u32, l128)?;
+                                l130 = l129;
+                                return Ok(l130);
+                            } else {
+                            }
+                        }
+                        l131 = l122;
+                        s_i32_1 = ops::i32_load8_u(vm, 0, l123, 5u32)?;
+                        l132 = s_i32_1;
+                        s_i32_1 = dispatch.call_p_i32_ret_i32(vm, c_map, 2usize, 28i32, host)?;
+                        l133 = s_i32_1;
+                        vm.memory_copy(0, 0, l133, l131, 28i32, host)?;
+                        ops::i32_store8(vm, 0, l133, 16u32, l132)?;
+                        dispatch.call_p_i32_i32_ret_void(vm, c_map, 19usize, l117, l133, host)?;
+                    }
+                    l121 = ops::i32_add(l121, 1i32);
+                    continue 'blk_31;
+                    break 'blk_31;
+                }
+            }
+            s_i32_0 = dispatch.call_p_i32_ret_i32(vm, c_map, 20usize, l117, host)?;
+            s_i32_0 = dispatch.call_p_i32_ret_i32(vm, c_map, 22usize, s_i32_0, host)?;
+            l108 = s_i32_0;
+        } else {
+        }
+    }
+    l134 = l108;
+    s_i32_0 = ops::i32_load(vm, 0, l134, 0u32)?;
+    l135 = s_i32_0;
+    s_i32_0 = ops::i32_load(vm, 0, l134, 4u32)?;
+    l136 = s_i32_0;
+    l137 = 0i32;
+    'blk_34: {
+        'blk_35: loop {
+            vm.deduct_1(host)?;
+            if ops::i32_ge_u(l137, l136) != 0 {
+                break 'blk_34;
+            }
+            s_i32_0 = ops::i32_load(vm, 0, ops::i32_add(l135, ops::i32_mul(l137, 4i32)), 0u32)?;
+            l138 = s_i32_0;
+            'blk_36: {
+                s_i32_0 = dispatch.call_p_i32_i32_ret_i32(vm, c_map, 23usize, l3, l138, host)?;
+                l139 = s_i32_0;
+                s_i32_0 = ops::i32_load(vm, 0, l139, 0u32)?;
+                l3 = s_i32_0;
+                s_i32_0 = ops::i32_load8_u(vm, 0, l139, 4u32)?;
+                s_i32_0 = dispatch.call_p_i32_i32_ret_i32(vm, c_map, 13usize, s_i32_0, 2i32, host)?;
+                'blk_37: {
+                    if s_i32_0 != 0 {
+                        l140 = l3;
+                        l141 = 0i32;
+                        s_i32_0 = dispatch.call_p_i32_ret_i32(vm, c_map, 2usize, 16i32, host)?;
+                        l142 = s_i32_0;
+                        ops::i32_store(vm, 0, l142, 0u32, ops::i32_add(l142, 16i32))?;
+                        ops::i32_store(vm, 0, l142, 4u32, 0i32)?;
+                        ops::i32_store(vm, 0, l142, 8u32, 0i32)?;
+                        ops::i32_store(vm, 0, l142, 12u32, 1i32)?;
+                        l143 = l142;
+                        s_i32_0 = ops::i32_load(vm, 0, l139, 12u32)?;
+                        l144 = s_i32_0;
+                        s_i32_0 = dispatch.call_p_i32_ret_i32(vm, c_map, 2usize, 16i32, host)?;
+                        l145 = s_i32_0;
+                        ops::i32_store(vm, 0, l145, 0u32, l140)?;
+                        ops::i32_store8(vm, 0, l145, 4u32, l141)?;
+                        ops::i32_store(vm, 0, l145, 8u32, l143)?;
+                        ops::i32_store(vm, 0, l145, 12u32, l144)?;
+                        l146 = l145;
+                        return Ok(l146);
+                    } else {
+                    }
+                }
+                s_i32_0 = ops::i32_load8_u(vm, 0, l139, 4u32)?;
+                s_i32_0 = dispatch.call_p_i32_i32_ret_i32(vm, c_map, 13usize, s_i32_0, 1i32, host)?;
+                'blk_38: {
+                    if s_i32_0 != 0 {
+                        l147 = l3;
+                        l148 = 1i32;
+                        s_i32_0 = ops::i32_load(vm, 0, l139, 8u32)?;
+                        l149 = s_i32_0;
+                        s_i32_0 = dispatch.call_p_i32_ret_i32(vm, c_map, 2usize, 20i32, host)?;
+                        l150 = s_i32_0;
+                        ops::i32_store(vm, 0, l150, 0u32, ops::i32_add(l150, 16i32))?;
+                        ops::i32_store(vm, 0, l150, 4u32, 1i32)?;
+                        ops::i32_store(vm, 0, l150, 8u32, 1i32)?;
+                        ops::i32_store(vm, 0, l150, 12u32, 1i32)?;
+                        ops::i32_store(vm, 0, l150, 16u32, l149)?;
+                        l151 = l150;
+                        s_i32_0 = dispatch.call_p_i32_ret_i32(vm, c_map, 2usize, 16i32, host)?;
+                        l152 = s_i32_0;
+                        ops::i32_store(vm, 0, l152, 0u32, ops::i32_add(l152, 16i32))?;
+                        ops::i32_store(vm, 0, l152, 4u32, 0i32)?;
+                        ops::i32_store(vm, 0, l152, 8u32, 0i32)?;
+                        ops::i32_store(vm, 0, l152, 12u32, 1i32)?;
+                        l153 = l152;
+                        s_i32_0 = dispatch.call_p_i32_ret_i32(vm, c_map, 2usize, 16i32, host)?;
+                        l154 = s_i32_0;
+                        ops::i32_store(vm, 0, l154, 0u32, l147)?;
+                        ops::i32_store8(vm, 0, l154, 4u32, l148)?;
+                        ops::i32_store(vm, 0, l154, 8u32, l151)?;
+                        ops::i32_store(vm, 0, l154, 12u32, l153)?;
+                        l155 = l154;
+                        return Ok(l155);
+                    } else {
+                    }
+                }
+            }
+            l137 = ops::i32_add(l137, 1i32);
+            continue 'blk_35;
+            break 'blk_35;
+        }
+    }
+    l156 = l3;
+    l157 = 1i32;
+    s_i32_0 = dispatch.call_p_i32_ret_i32(vm, c_map, 2usize, 16i32, host)?;
+    l158 = s_i32_0;
+    ops::i32_store(vm, 0, l158, 0u32, ops::i32_add(l158, 16i32))?;
+    ops::i32_store(vm, 0, l158, 4u32, 0i32)?;
+    ops::i32_store(vm, 0, l158, 8u32, 0i32)?;
+    ops::i32_store(vm, 0, l158, 12u32, 1i32)?;
+    l159 = l158;
+    s_i32_0 = dispatch.call_p_i32_ret_i32(vm, c_map, 2usize, 16i32, host)?;
+    l160 = s_i32_0;
+    ops::i32_store(vm, 0, l160, 0u32, ops::i32_add(l160, 16i32))?;
+    ops::i32_store(vm, 0, l160, 4u32, 0i32)?;
+    ops::i32_store(vm, 0, l160, 8u32, 0i32)?;
+    ops::i32_store(vm, 0, l160, 12u32, 1i32)?;
+    l161 = l160;
+    s_i32_0 = dispatch.call_p_i32_ret_i32(vm, c_map, 2usize, 16i32, host)?;
+    l162 = s_i32_0;
+    ops::i32_store(vm, 0, l162, 0u32, l156)?;
+    ops::i32_store8(vm, 0, l162, 4u32, l157)?;
+    ops::i32_store(vm, 0, l162, 8u32, l159)?;
+    ops::i32_store(vm, 0, l162, 12u32, l161)?;
+    l163 = l162;
+    return Ok(l163);
+    }
+
+    #[inline(never)]
+    pub fn f_3735255d0a27(vm: &mut SubstituteVm, dispatch: &'static ctb_wasm_substitutes_dispatch::ModuleDispatch, g_map: &'static [usize], c_map: &'static [usize], p0: i32, p1: i64, p2: i64, host: &mut dyn WasmSubstituteHost) -> std::result::Result<i32, WasmTrap> {
+    let mut l0: i32 = p0;
+    let mut l1: i64 = p1;
+    let mut l2: i64 = p2;
+    let mut l3: i64 = 0i64;
+    let mut l4: i32 = 0i32;
+    let mut l5: i32 = 0i32;
+    let mut l6: i64 = 0i64;
+    let mut l7: i64 = 0i64;
+    let mut l8: i32 = 0i32;
+    let mut l9: i64 = 0i64;
+    let mut l10: i64 = 0i64;
+    let mut l11: i32 = 0i32;
+    let mut l12: i64 = 0i64;
+    let mut l13: i64 = 0i64;
+    let mut l14: i32 = 0i32;
+    let mut l15: i64 = 0i64;
+    let mut l16: i64 = 0i64;
+    let mut l17: i32 = 0i32;
+    let mut l18: i32 = 0i32;
+    let mut l19: i32 = 0i32;
+    let mut s_i32_0: i32 = 0i32;
+    let mut s_i64_0: i64 = 0i64;
+    let mut s_i32_2: i32 = 0i32;
+    let mut s_i32_3: i32 = 0i32;
+    vm.deduct_1(host)?;
+    dispatch.call_p_unit_ret_void(vm, c_map, 0usize, host)?;
+    l3 = l1;
+    'blk_1: {
+        'blk_2: loop {
+            vm.deduct_1(host)?;
+            if ops::i32_eqz(ops::i64_lt_u(l3, l2)) != 0 {
+                break 'blk_1;
+            }
+            s_i32_2 = vm.get_mapped_i32(g_map, 0usize)?;
+            s_i32_0 = dispatch.call_p_i32_i64_i32_ret_i32(vm, c_map, 1usize, l0, l3, s_i32_2, host)?;
+            s_i32_0 = dispatch.call_p_i32_ret_i32(vm, c_map, 2usize, s_i32_0, host)?;
+            l4 = s_i32_0;
+            'blk_3: {
+                if ops::i32_eq(l4, 255i32) != 0 {
+                    l3 = ops::i64_add(l3, 2i64);
+                    'blk_4: {
+                        if ops::i64_gt_u(l3, l2) != 0 {
+                            l3 = l2;
+                        } else {
+                        }
+                    }
+                    continue 'blk_2;
+                } else {
+                }
+            }
+            'blk_5: {
+                if ops::i32_eq(l4, 2577i32) != 0 {
+                    l5 = 1i32;
+                    return Ok(l5);
+                } else {
+                }
+            }
+            'blk_6: {
+                if ops::i32_eq(l4, 246i32) != 0 {
+                    s_i32_0 = 1i32;
+                } else {
+                    s_i32_0 = ops::i32_eq(l4, 247i32);
+                }
+            }
+            'blk_7: {
+                if s_i32_0 != 0 {
+                    s_i32_0 = 1i32;
+                } else {
+                    'blk_8: {
+                        if ops::i32_eq(l4, 249i32) != 0 {
+                            s_i32_0 = 1i32;
+                        } else {
+                            s_i32_0 = ops::i32_eq(l4, 250i32);
+                        }
+                    }
+                }
+            }
+            'blk_9: {
+                if s_i32_0 != 0 {
+                    s_i64_0 = dispatch.call_p_i32_i64_ret_i64(vm, c_map, 3usize, l0, l3, host)?;
+                    l3 = s_i64_0;
+                    continue 'blk_2;
+                } else {
+                }
+            }
+            'blk_10: {
+                if ops::i32_eq(l4, 270i32) != 0 {
+                    l6 = 1114382i64;
+                    l7 = 0i64;
+                    s_i32_2 = dispatch.call_p_i32_ret_i32(vm, c_map, 4usize, 16i32, host)?;
+                    l8 = s_i32_2;
+                    ops::i64_store(vm, 0, l8, 0u32, l6)?;
+                    ops::i64_store(vm, 0, l8, 8u32, l7)?;
+                    l9 = 1114383i64;
+                    l10 = 0i64;
+                    s_i32_3 = dispatch.call_p_i32_ret_i32(vm, c_map, 4usize, 16i32, host)?;
+                    l11 = s_i32_3;
+                    ops::i64_store(vm, 0, l11, 0u32, l9)?;
+                    ops::i64_store(vm, 0, l11, 8u32, l10)?;
+                    s_i64_0 = dispatch.call_p_i32_i64_i32_i32_ret_i64(vm, c_map, 5usize, l0, l3, l8, l11, host)?;
+                    l3 = s_i64_0;
+                    continue 'blk_2;
+                } else {
+                }
+            }
+            'blk_11: {
+                if ops::i32_eq(l4, 260i32) != 0 {
+                    l12 = 1114372i64;
+                    l13 = 0i64;
+                    s_i32_2 = dispatch.call_p_i32_ret_i32(vm, c_map, 4usize, 16i32, host)?;
+                    l14 = s_i32_2;
+                    ops::i64_store(vm, 0, l14, 0u32, l12)?;
+                    ops::i64_store(vm, 0, l14, 8u32, l13)?;
+                    l15 = 1114373i64;
+                    l16 = 0i64;
+                    s_i32_3 = dispatch.call_p_i32_ret_i32(vm, c_map, 4usize, 16i32, host)?;
+                    l17 = s_i32_3;
+                    ops::i64_store(vm, 0, l17, 0u32, l15)?;
+                    ops::i64_store(vm, 0, l17, 8u32, l16)?;
+                    s_i64_0 = dispatch.call_p_i32_i64_i32_i32_ret_i64(vm, c_map, 5usize, l0, l3, l14, l17, host)?;
+                    l3 = s_i64_0;
+                    continue 'blk_2;
+                } else {
+                }
+            }
+            'blk_12: {
+                if ops::i32_eq(l4, 203i32) != 0 {
+                    l3 = ops::i64_add(l3, 1i64);
+                    'blk_13: {
+                        'blk_14: loop {
+                            vm.deduct_1(host)?;
+                            if ops::i32_eqz(ops::i64_lt_u(l3, l2)) != 0 {
+                                break 'blk_13;
+                            }
+                            s_i32_2 = vm.get_mapped_i32(g_map, 0usize)?;
+                            s_i32_0 = dispatch.call_p_i32_i64_i32_ret_i32(vm, c_map, 1usize, l0, l3, s_i32_2, host)?;
+                            s_i32_0 = dispatch.call_p_i32_ret_i32(vm, c_map, 2usize, s_i32_0, host)?;
+                            l18 = s_i32_0;
+                            l3 = ops::i64_add(l3, 1i64);
+                            'blk_15: {
+                                if ops::i32_eq(l18, 204i32) != 0 {
+                                    break 'blk_13;
+                                } else {
+                                }
+                            }
+                            continue 'blk_14;
+                            break 'blk_14;
+                        }
+                    }
+                    continue 'blk_2;
+                } else {
+                }
+            }
+            l3 = ops::i64_add(l3, 1i64);
+            continue 'blk_2;
+            break 'blk_2;
+        }
+    }
+    l19 = 0i32;
+    return Ok(l19);
+    }
+
+    #[inline(never)]
+    pub fn f_ff9b01edaef7(vm: &mut SubstituteVm, dispatch: &'static ctb_wasm_substitutes_dispatch::ModuleDispatch, g_map: &'static [usize], c_map: &'static [usize], p0: i32, p1: i32, host: &mut dyn WasmSubstituteHost) -> std::result::Result<i32, WasmTrap> {
+    let mut l0: i32 = p0;
+    let mut l1: i32 = p1;
+    let mut l2: i32 = 0i32;
+    let mut l3: i64 = 0i64;
+    let mut l4: i64 = 0i64;
+    let mut l5: i32 = 0i32;
+    let mut l6: i64 = 0i64;
+    let mut l7: i64 = 0i64;
+    let mut l8: i32 = 0i32;
+    let mut l9: i32 = 0i32;
+    let mut l10: i64 = 0i64;
+    let mut l11: i64 = 0i64;
+    let mut l12: i32 = 0i32;
+    let mut l13: i64 = 0i64;
+    let mut l14: i64 = 0i64;
+    let mut l15: i32 = 0i32;
+    let mut l16: i64 = 0i64;
+    let mut l17: i64 = 0i64;
+    let mut l18: i32 = 0i32;
+    let mut l19: i64 = 0i64;
+    let mut l20: i64 = 0i64;
+    let mut l21: i32 = 0i32;
+    let mut l22: i64 = 0i64;
+    let mut l23: i64 = 0i64;
+    let mut l24: i32 = 0i32;
+    let mut l25: i64 = 0i64;
+    let mut l26: i64 = 0i64;
+    let mut l27: i32 = 0i32;
+    let mut l28: i32 = 0i32;
+    let mut l29: i32 = 0i32;
+    let mut l30: i32 = 0i32;
+    let mut l31: i32 = 0i32;
+    let mut l32: i32 = 0i32;
+    let mut l33: i32 = 0i32;
+    let mut l34: i32 = 0i32;
+    let mut l35: i32 = 0i32;
+    let mut l36: i32 = 0i32;
+    let mut l37: i32 = 0i32;
+    let mut l38: i32 = 0i32;
+    let mut l39: i32 = 0i32;
+    let mut l40: i32 = 0i32;
+    let mut l41: i32 = 0i32;
+    let mut l42: i32 = 0i32;
+    let mut l43: i32 = 0i32;
+    let mut l44: i32 = 0i32;
+    let mut l45: i32 = 0i32;
+    let mut l46: i32 = 0i32;
+    let mut l47: i32 = 0i32;
+    let mut l48: i64 = 0i64;
+    let mut l49: i64 = 0i64;
+    let mut l50: i32 = 0i32;
+    let mut l51: i32 = 0i32;
+    let mut l52: i32 = 0i32;
+    let mut l53: i32 = 0i32;
+    let mut l54: i32 = 0i32;
+    let mut l55: i32 = 0i32;
+    let mut l56: i32 = 0i32;
+    let mut l57: i32 = 0i32;
+    let mut l58: i32 = 0i32;
+    let mut l59: i32 = 0i32;
+    let mut l60: i32 = 0i32;
+    let mut l61: i32 = 0i32;
+    let mut l62: i32 = 0i32;
+    let mut l63: i32 = 0i32;
+    let mut l64: i32 = 0i32;
+    let mut l65: i32 = 0i32;
+    let mut l66: i32 = 0i32;
+    let mut l67: i32 = 0i32;
+    let mut l68: i32 = 0i32;
+    let mut l69: i32 = 0i32;
+    let mut l70: i32 = 0i32;
+    let mut l71: i32 = 0i32;
+    let mut l72: i32 = 0i32;
+    let mut l73: i32 = 0i32;
+    let mut l74: i32 = 0i32;
+    let mut l75: i32 = 0i32;
+    let mut l76: i32 = 0i32;
+    let mut l77: i32 = 0i32;
+    let mut l78: i32 = 0i32;
+    let mut l79: i32 = 0i32;
+    let mut l80: i32 = 0i32;
+    let mut l81: i32 = 0i32;
+    let mut l82: i32 = 0i32;
+    let mut l83: i32 = 0i32;
+    let mut l84: i32 = 0i32;
+    let mut l85: i32 = 0i32;
+    let mut l86: i32 = 0i32;
+    let mut l87: i32 = 0i32;
+    let mut l88: i32 = 0i32;
+    let mut l89: i32 = 0i32;
+    let mut l90: i32 = 0i32;
+    let mut l91: i32 = 0i32;
+    let mut l92: i32 = 0i32;
+    let mut s_i32_0: i32 = 0i32;
+    let mut s_i32_1: i32 = 0i32;
+    vm.deduct_1(host)?;
+    dispatch.call_p_unit_ret_void(vm, c_map, 0usize, host)?;
+    s_i32_0 = dispatch.call_p_i64_ret_i32(vm, c_map, 1usize, 6i64, host)?;
+    l2 = s_i32_0;
+    l3 = 1116051i64;
+    l4 = 0i64;
+    s_i32_1 = dispatch.call_p_i32_ret_i32(vm, c_map, 2usize, 16i32, host)?;
+    l5 = s_i32_1;
+    ops::i64_store(vm, 0, l5, 0u32, l3)?;
+    ops::i64_store(vm, 0, l5, 8u32, l4)?;
+    dispatch.call_p_i32_i32_ret_void(vm, c_map, 3usize, l2, l5, host)?;
+    l6 = 1114729i64;
+    l7 = 0i64;
+    s_i32_1 = dispatch.call_p_i32_ret_i32(vm, c_map, 2usize, 16i32, host)?;
+    l8 = s_i32_1;
+    ops::i64_store(vm, 0, l8, 0u32, l6)?;
+    ops::i64_store(vm, 0, l8, 8u32, l7)?;
+    dispatch.call_p_i32_i32_ret_void(vm, c_map, 3usize, l2, l8, host)?;
+    s_i32_0 = dispatch.call_p_i32_ret_i32(vm, c_map, 4usize, l1, host)?;
+    l9 = s_i32_0;
+    l10 = 1114315i64;
+    l11 = 0i64;
+    s_i32_1 = dispatch.call_p_i32_ret_i32(vm, c_map, 2usize, 16i32, host)?;
+    l12 = s_i32_1;
+    ops::i64_store(vm, 0, l12, 0u32, l10)?;
+    ops::i64_store(vm, 0, l12, 8u32, l11)?;
+    s_i32_0 = dispatch.call_p_i32_i32_ret_i32(vm, c_map, 5usize, l9, l12, host)?;
+    'blk_1: {
+        if s_i32_0 != 0 {
+            s_i32_0 = 1i32;
+        } else {
+            l13 = 1114367i64;
+            l14 = 0i64;
+            s_i32_1 = dispatch.call_p_i32_ret_i32(vm, c_map, 2usize, 16i32, host)?;
+            l15 = s_i32_1;
+            ops::i64_store(vm, 0, l15, 0u32, l13)?;
+            ops::i64_store(vm, 0, l15, 8u32, l14)?;
+            s_i32_0 = dispatch.call_p_i32_i32_ret_i32(vm, c_map, 5usize, l9, l15, host)?;
+            'blk_2: {
+                if s_i32_0 != 0 {
+                    s_i32_0 = 1i32;
+                } else {
+                    l16 = 1114728i64;
+                    l17 = 0i64;
+                    s_i32_1 = dispatch.call_p_i32_ret_i32(vm, c_map, 2usize, 16i32, host)?;
+                    l18 = s_i32_1;
+                    ops::i64_store(vm, 0, l18, 0u32, l16)?;
+                    ops::i64_store(vm, 0, l18, 8u32, l17)?;
+                    s_i32_0 = dispatch.call_p_i32_i32_ret_i32(vm, c_map, 5usize, l9, l18, host)?;
+                }
+            }
+        }
+    }
+    'blk_3: {
+        if s_i32_0 != 0 {
+            l19 = 1114367i64;
+            l20 = 0i64;
+            s_i32_1 = dispatch.call_p_i32_ret_i32(vm, c_map, 2usize, 16i32, host)?;
+            l21 = s_i32_1;
+            ops::i64_store(vm, 0, l21, 0u32, l19)?;
+            ops::i64_store(vm, 0, l21, 8u32, l20)?;
+            dispatch.call_p_i32_i32_ret_void(vm, c_map, 3usize, l2, l21, host)?;
+        } else {
+        }
+    }
+    dispatch.call_p_i32_i32_ret_void(vm, c_map, 3usize, l2, l9, host)?;
+    l22 = 1114712i64;
+    l23 = 0i64;
+    s_i32_1 = dispatch.call_p_i32_ret_i32(vm, c_map, 2usize, 16i32, host)?;
+    l24 = s_i32_1;
+    ops::i64_store(vm, 0, l24, 0u32, l22)?;
+    ops::i64_store(vm, 0, l24, 8u32, l23)?;
+    dispatch.call_p_i32_i32_ret_void(vm, c_map, 3usize, l2, l24, host)?;
+    l25 = 1114730i64;
+    l26 = 0i64;
+    s_i32_1 = dispatch.call_p_i32_ret_i32(vm, c_map, 2usize, 16i32, host)?;
+    l27 = s_i32_1;
+    ops::i64_store(vm, 0, l27, 0u32, l25)?;
+    ops::i64_store(vm, 0, l27, 8u32, l26)?;
+    dispatch.call_p_i32_i32_ret_void(vm, c_map, 3usize, l2, l27, host)?;
+    s_i32_0 = dispatch.call_p_i32_ret_i32(vm, c_map, 6usize, l2, host)?;
+    s_i32_0 = dispatch.call_p_i32_ret_i32(vm, c_map, 7usize, s_i32_0, host)?;
+    s_i32_0 = dispatch.call_p_i32_ret_i32(vm, c_map, 8usize, s_i32_0, host)?;
+    l28 = s_i32_0;
+    s_i32_1 = dispatch.call_p_i32_ret_i32(vm, c_map, 2usize, 20i32, host)?;
+    l29 = s_i32_1;
+    ops::i32_store(vm, 0, l29, 0u32, ops::i32_add(l29, 16i32))?;
+    ops::i32_store(vm, 0, l29, 4u32, 4i32)?;
+    ops::i32_store(vm, 0, l29, 8u32, 4i32)?;
+    ops::i32_store(vm, 0, l29, 12u32, 1i32)?;
+    ops::i32_store8(vm, 0, l29, 16u32, 244i32)?;
+    ops::i32_store8(vm, 0, l29, 17u32, 144i32)?;
+    ops::i32_store8(vm, 0, l29, 18u32, 132i32)?;
+    ops::i32_store8(vm, 0, l29, 19u32, 188i32)?;
+    s_i32_0 = dispatch.call_p_i32_i32_ret_i32(vm, c_map, 9usize, l28, l29, host)?;
+    'blk_4: {
+        if s_i32_0 != 0 {
+            l30 = l0;
+            l31 = 0i32;
+            s_i32_0 = dispatch.call_p_i32_ret_i32(vm, c_map, 2usize, 16i32, host)?;
+            l32 = s_i32_0;
+            ops::i32_store(vm, 0, l32, 0u32, ops::i32_add(l32, 16i32))?;
+            ops::i32_store(vm, 0, l32, 4u32, 0i32)?;
+            ops::i32_store(vm, 0, l32, 8u32, 0i32)?;
+            ops::i32_store(vm, 0, l32, 12u32, 1i32)?;
+            l33 = l32;
+            s_i32_0 = dispatch.call_p_i32_ret_i32(vm, c_map, 2usize, 16i32, host)?;
+            l34 = s_i32_0;
+            ops::i32_store(vm, 0, l34, 0u32, ops::i32_add(l34, 16i32))?;
+            ops::i32_store(vm, 0, l34, 4u32, 0i32)?;
+            ops::i32_store(vm, 0, l34, 8u32, 0i32)?;
+            ops::i32_store(vm, 0, l34, 12u32, 1i32)?;
+            l35 = l34;
+            s_i32_0 = dispatch.call_p_i32_ret_i32(vm, c_map, 2usize, 16i32, host)?;
+            l36 = s_i32_0;
+            ops::i32_store(vm, 0, l36, 0u32, l30)?;
+            ops::i32_store8(vm, 0, l36, 4u32, l31)?;
+            ops::i32_store(vm, 0, l36, 8u32, l33)?;
+            ops::i32_store(vm, 0, l36, 12u32, l35)?;
+            l37 = l36;
+            return Ok(l37);
+        } else {
+        }
+    }
+    s_i32_1 = dispatch.call_p_i32_ret_i32(vm, c_map, 2usize, 20i32, host)?;
+    l38 = s_i32_1;
+    ops::i32_store(vm, 0, l38, 0u32, ops::i32_add(l38, 16i32))?;
+    ops::i32_store(vm, 0, l38, 4u32, 4i32)?;
+    ops::i32_store(vm, 0, l38, 8u32, 4i32)?;
+    vm.deduct_1(host)?;
+    ops::i32_store(vm, 0, l38, 12u32, 1i32)?;
+    ops::i32_store8(vm, 0, l38, 16u32, 244i32)?;
+    ops::i32_store8(vm, 0, l38, 17u32, 144i32)?;
+    ops::i32_store8(vm, 0, l38, 18u32, 136i32)?;
+    ops::i32_store8(vm, 0, l38, 19u32, 134i32)?;
+    s_i32_0 = dispatch.call_p_i32_i32_ret_i32(vm, c_map, 9usize, l28, l38, host)?;
+    'blk_5: {
+        if s_i32_0 != 0 {
+            l39 = l0;
+            l40 = 2i32;
+            s_i32_0 = dispatch.call_p_i32_ret_i32(vm, c_map, 2usize, 16i32, host)?;
+            l41 = s_i32_0;
+            ops::i32_store(vm, 0, l41, 0u32, ops::i32_add(l41, 16i32))?;
+            ops::i32_store(vm, 0, l41, 4u32, 0i32)?;
+            ops::i32_store(vm, 0, l41, 8u32, 0i32)?;
+            ops::i32_store(vm, 0, l41, 12u32, 1i32)?;
+            l42 = l41;
+            s_i32_0 = dispatch.call_p_i32_ret_i32(vm, c_map, 2usize, 46i32, host)?;
+            l43 = s_i32_0;
+            ops::i32_store(vm, 0, l43, 0u32, ops::i32_add(l43, 16i32))?;
+            ops::i32_store(vm, 0, l43, 4u32, 30i32)?;
+            ops::i32_store(vm, 0, l43, 8u32, 30i32)?;
+            ops::i32_store(vm, 0, l43, 12u32, 1i32)?;
+            ops::i64_store(vm, 0, l43, 16u32, 7954874407375302472i64)?;
+            ops::i64_store(vm, 0, l43, 24u32, 3539938451365586281i64)?;
+            ops::i64_store(vm, 0, l43, 32u32, 7306087014279492409i64)?;
+            ops::i32_store8(vm, 0, l43, 40u32, 32i32)?;
+            ops::i32_store8(vm, 0, l43, 41u32, 113i32)?;
+            ops::i32_store8(vm, 0, l43, 42u32, 117i32)?;
+            ops::i32_store8(vm, 0, l43, 43u32, 101i32)?;
+            ops::i32_store8(vm, 0, l43, 44u32, 114i32)?;
+            ops::i32_store8(vm, 0, l43, 45u32, 121i32)?;
+            s_i32_0 = dispatch.call_p_i32_ret_i32(vm, c_map, 10usize, l43, host)?;
+            l44 = s_i32_0;
+            s_i32_0 = dispatch.call_p_i32_ret_i32(vm, c_map, 2usize, 16i32, host)?;
+            l45 = s_i32_0;
+            ops::i32_store(vm, 0, l45, 0u32, l39)?;
+            ops::i32_store8(vm, 0, l45, 4u32, l40)?;
+            ops::i32_store(vm, 0, l45, 8u32, l42)?;
+            ops::i32_store(vm, 0, l45, 12u32, l44)?;
+            l46 = l45;
+            return Ok(l46);
+        } else {
+        }
+    }
+    s_i32_0 = ops::i32_load(vm, 0, l28, 4u32)?;
+    'blk_6: {
+        if ops::i64_ge_u(ops::i64_extend_i32_u(s_i32_0), 4i64) != 0 {
+            l47 = l28;
+            l48 = 0i64;
+            l49 = 4i64;
+            'blk_7: {
+                if ops::i64_le_u(l48, l49) != 0 {
+                    s_i32_1 = ops::i32_load(vm, 0, l47, 4u32)?;
+                    s_i32_0 = ops::i64_le_u(l49, ops::i64_extend_i32_u(s_i32_1));
+                } else {
+                    s_i32_0 = 0i32;
+                }
+            }
+            'blk_8: {
+                if s_i32_0 != 0 {
+                    l50 = 1i32;
+                    s_i32_0 = dispatch.call_p_i32_i64_i64_ret_i32(vm, c_map, 11usize, l47, l48, l49, host)?;
+                    l51 = s_i32_0;
+                    s_i32_0 = dispatch.call_p_i32_ret_i32(vm, c_map, 2usize, 8i32, host)?;
+                    l52 = s_i32_0;
+                    ops::i32_store8(vm, 0, l52, 0u32, l50)?;
+                    ops::i32_store(vm, 0, l52, 4u32, l51)?;
+                    s_i32_0 = l52;
+                } else {
+                    l53 = 0i32;
+                    s_i32_0 = dispatch.call_p_i32_ret_i32(vm, c_map, 2usize, 16i32, host)?;
+                    l54 = s_i32_0;
+                    ops::i32_store(vm, 0, l54, 0u32, ops::i32_add(l54, 16i32))?;
+                    ops::i32_store(vm, 0, l54, 4u32, 0i32)?;
+                    ops::i32_store(vm, 0, l54, 8u32, 0i32)?;
+                    ops::i32_store(vm, 0, l54, 12u32, 1i32)?;
+                    l55 = l54;
+                    s_i32_0 = dispatch.call_p_i32_ret_i32(vm, c_map, 2usize, 8i32, host)?;
+                    l56 = s_i32_0;
+                    ops::i32_store8(vm, 0, l56, 0u32, l53)?;
+                    ops::i32_store(vm, 0, l56, 4u32, l55)?;
+                    s_i32_0 = l56;
+                }
+            }
+            l57 = s_i32_0;
+            s_i32_0 = ops::i32_load8_u(vm, 0, l57, 0u32)?;
+            'blk_9: {
+                if s_i32_0 != 0 {
+                    s_i32_0 = ops::i32_load(vm, 0, l57, 4u32)?;
+                    l58 = s_i32_0;
+                    s_i32_1 = dispatch.call_p_i32_ret_i32(vm, c_map, 2usize, 20i32, host)?;
+                    l59 = s_i32_1;
+                    ops::i32_store(vm, 0, l59, 0u32, ops::i32_add(l59, 16i32))?;
+                    ops::i32_store(vm, 0, l59, 4u32, 4i32)?;
+                    ops::i32_store(vm, 0, l59, 8u32, 4i32)?;
+                    ops::i32_store(vm, 0, l59, 12u32, 1i32)?;
+                    ops::i32_store8(vm, 0, l59, 16u32, 244i32)?;
+                    ops::i32_store8(vm, 0, l59, 17u32, 144i32)?;
+                    ops::i32_store8(vm, 0, l59, 18u32, 136i32)?;
+                    ops::i32_store8(vm, 0, l59, 19u32, 168i32)?;
+                    s_i32_0 = dispatch.call_p_i32_i32_ret_i32(vm, c_map, 9usize, l58, l59, host)?;
+                } else {
+                    s_i32_0 = 0i32;
+                }
+            }
+            l60 = s_i32_0;
+            'blk_10: {
+                if l60 != 0 {
+                    s_i32_0 = dispatch.call_p_i32_ret_i32(vm, c_map, 12usize, l28, host)?;
+                    l61 = s_i32_0;
+                    s_i32_0 = ops::i32_load8_u(vm, 0, l61, 0u32)?;
+                    'blk_11: {
+                        if s_i32_0 != 0 {
+                            l62 = l0;
+                            l63 = 2i32;
+                            s_i32_0 = dispatch.call_p_i32_ret_i32(vm, c_map, 2usize, 16i32, host)?;
+                            l64 = s_i32_0;
+                            ops::i32_store(vm, 0, l64, 0u32, ops::i32_add(l64, 16i32))?;
+                            ops::i32_store(vm, 0, l64, 4u32, 0i32)?;
+                            ops::i32_store(vm, 0, l64, 8u32, 0i32)?;
+                            ops::i32_store(vm, 0, l64, 12u32, 1i32)?;
+                            l65 = l64;
+                            s_i32_0 = ops::i32_load(vm, 0, l61, 4u32)?;
+                            l66 = s_i32_0;
+                            s_i32_0 = dispatch.call_p_i32_ret_i32(vm, c_map, 2usize, 16i32, host)?;
+                            l67 = s_i32_0;
+                            ops::i32_store(vm, 0, l67, 0u32, l62)?;
+                            ops::i32_store8(vm, 0, l67, 4u32, l63)?;
+                            ops::i32_store(vm, 0, l67, 8u32, l65)?;
+                            ops::i32_store(vm, 0, l67, 12u32, l66)?;
+                            l68 = l67;
+                            return Ok(l68);
+                        } else {
+                        }
+                    }
+                    l69 = l0;
+                    l70 = 2i32;
+                    vm.deduct_1(host)?;
+                    s_i32_0 = dispatch.call_p_i32_ret_i32(vm, c_map, 2usize, 16i32, host)?;
+                    l71 = s_i32_0;
+                    ops::i32_store(vm, 0, l71, 0u32, ops::i32_add(l71, 16i32))?;
+                    ops::i32_store(vm, 0, l71, 4u32, 0i32)?;
+                    ops::i32_store(vm, 0, l71, 8u32, 0i32)?;
+                    ops::i32_store(vm, 0, l71, 12u32, 1i32)?;
+                    l72 = l71;
+                    s_i32_0 = dispatch.call_p_i32_ret_i32(vm, c_map, 2usize, 53i32, host)?;
+                    l73 = s_i32_0;
+                    ops::i32_store(vm, 0, l73, 0u32, ops::i32_add(l73, 16i32))?;
+                    ops::i32_store(vm, 0, l73, 4u32, 37i32)?;
+                    ops::i32_store(vm, 0, l73, 8u32, 37i32)?;
+                    ops::i32_store(vm, 0, l73, 12u32, 1i32)?;
+                    ops::i64_store(vm, 0, l73, 16u32, 7308623593077498189i64)?;
+                    ops::i64_store(vm, 0, l73, 24u32, 3691035384780955748i64)?;
+                    ops::i64_store(vm, 0, l73, 32u32, 7286935679126085689i64)?;
+                    ops::i64_store(vm, 0, l73, 40u32, 8315177770693915250i64)?;
+                    ops::i32_store8(vm, 0, l73, 48u32, 112i32)?;
+                    ops::i32_store8(vm, 0, l73, 49u32, 111i32)?;
+                    ops::i32_store8(vm, 0, l73, 50u32, 110i32)?;
+                    ops::i32_store8(vm, 0, l73, 51u32, 115i32)?;
+                    ops::i32_store8(vm, 0, l73, 52u32, 101i32)?;
+                    s_i32_0 = dispatch.call_p_i32_ret_i32(vm, c_map, 10usize, l73, host)?;
+                    l74 = s_i32_0;
+                    s_i32_0 = dispatch.call_p_i32_ret_i32(vm, c_map, 2usize, 16i32, host)?;
+                    l75 = s_i32_0;
+                    ops::i32_store(vm, 0, l75, 0u32, l69)?;
+                    ops::i32_store8(vm, 0, l75, 4u32, l70)?;
+                    ops::i32_store(vm, 0, l75, 8u32, l72)?;
+                    ops::i32_store(vm, 0, l75, 12u32, l74)?;
+                    l76 = l75;
+                    return Ok(l76);
+                } else {
+                }
+            }
+        } else {
+        }
+    }
+    s_i32_0 = dispatch.call_p_i32_ret_i32(vm, c_map, 13usize, l28, host)?;
+    l77 = s_i32_0;
+    s_i32_0 = ops::i32_load8_u(vm, 0, l77, 0u32)?;
+    'blk_12: {
+        if ops::i32_eqz(s_i32_0) != 0 {
+            l78 = l0;
+            l79 = 2i32;
+            s_i32_0 = dispatch.call_p_i32_ret_i32(vm, c_map, 2usize, 16i32, host)?;
+            l80 = s_i32_0;
+            ops::i32_store(vm, 0, l80, 0u32, ops::i32_add(l80, 16i32))?;
+            ops::i32_store(vm, 0, l80, 4u32, 0i32)?;
+            ops::i32_store(vm, 0, l80, 8u32, 0i32)?;
+            ops::i32_store(vm, 0, l80, 12u32, 1i32)?;
+            l81 = l80;
+            s_i32_0 = dispatch.call_p_i32_ret_i32(vm, c_map, 2usize, 52i32, host)?;
+            l82 = s_i32_0;
+            ops::i32_store(vm, 0, l82, 0u32, ops::i32_add(l82, 16i32))?;
+            ops::i32_store(vm, 0, l82, 4u32, 36i32)?;
+            ops::i32_store(vm, 0, l82, 8u32, 36i32)?;
+            ops::i32_store(vm, 0, l82, 12u32, 1i32)?;
+            ops::i64_store(vm, 0, l82, 16u32, 7308623593077498189i64)?;
+            ops::i64_store(vm, 0, l82, 24u32, 3691035384780955748i64)?;
+            vm.deduct_1(host)?;
+            ops::i64_store(vm, 0, l82, 32u32, 8223684401619148857i64)?;
+            ops::i64_store(vm, 0, l82, 40u32, 8102931695413780837i64)?;
+            ops::i32_store8(vm, 0, l82, 48u32, 111i32)?;
+            ops::i32_store8(vm, 0, l82, 49u32, 110i32)?;
+            ops::i32_store8(vm, 0, l82, 50u32, 115i32)?;
+            ops::i32_store8(vm, 0, l82, 51u32, 101i32)?;
+            s_i32_0 = dispatch.call_p_i32_ret_i32(vm, c_map, 10usize, l82, host)?;
+            l83 = s_i32_0;
+            s_i32_0 = dispatch.call_p_i32_ret_i32(vm, c_map, 2usize, 16i32, host)?;
+            l84 = s_i32_0;
+            ops::i32_store(vm, 0, l84, 0u32, l78)?;
+            ops::i32_store8(vm, 0, l84, 4u32, l79)?;
+            ops::i32_store(vm, 0, l84, 8u32, l81)?;
+            ops::i32_store(vm, 0, l84, 12u32, l83)?;
+            l85 = l84;
+            return Ok(l85);
+        } else {
+        }
+    }
+    l86 = l0;
+    l87 = 1i32;
+    s_i32_0 = ops::i32_load(vm, 0, l77, 4u32)?;
+    l88 = s_i32_0;
+    s_i32_0 = dispatch.call_p_i32_ret_i32(vm, c_map, 2usize, 16i32, host)?;
+    l89 = s_i32_0;
+    ops::i32_store(vm, 0, l89, 0u32, ops::i32_add(l89, 16i32))?;
+    ops::i32_store(vm, 0, l89, 4u32, 0i32)?;
+    ops::i32_store(vm, 0, l89, 8u32, 0i32)?;
+    ops::i32_store(vm, 0, l89, 12u32, 1i32)?;
+    l90 = l89;
+    s_i32_0 = dispatch.call_p_i32_ret_i32(vm, c_map, 2usize, 16i32, host)?;
+    l91 = s_i32_0;
+    ops::i32_store(vm, 0, l91, 0u32, l86)?;
+    ops::i32_store8(vm, 0, l91, 4u32, l87)?;
+    ops::i32_store(vm, 0, l91, 8u32, l88)?;
+    ops::i32_store(vm, 0, l91, 12u32, l90)?;
+    l92 = l91;
+    return Ok(l92);
+    }
+
+    #[inline(never)]
+    pub fn f_c012487b593c(vm: &mut SubstituteVm, dispatch: &'static ctb_wasm_substitutes_dispatch::ModuleDispatch, g_map: &'static [usize], c_map: &'static [usize], p0: i32, p1: i32, host: &mut dyn WasmSubstituteHost) -> std::result::Result<i32, WasmTrap> {
+    let mut l0: i32 = p0;
+    let mut l1: i32 = p1;
+    let mut l2: i32 = 0i32;
+    let mut l3: i32 = 0i32;
+    let mut l4: i32 = 0i32;
+    let mut l5: i32 = 0i32;
+    let mut l6: i32 = 0i32;
+    let mut l7: i32 = 0i32;
+    let mut l8: i32 = 0i32;
+    let mut l9: i32 = 0i32;
+    let mut l10: i32 = 0i32;
+    let mut l11: i32 = 0i32;
+    let mut l12: i32 = 0i32;
+    let mut l13: i64 = 0i64;
+    let mut l14: i64 = 0i64;
+    let mut l15: i32 = 0i32;
+    let mut l16: i32 = 0i32;
+    let mut l17: i32 = 0i32;
+    let mut l18: i32 = 0i32;
+    let mut l19: i32 = 0i32;
+    let mut l20: i32 = 0i32;
+    let mut l21: i32 = 0i32;
+    let mut l22: i32 = 0i32;
+    let mut l23: i32 = 0i32;
+    let mut l24: i32 = 0i32;
+    let mut l25: i32 = 0i32;
+    let mut l26: i32 = 0i32;
+    let mut l27: i32 = 0i32;
+    let mut l28: i32 = 0i32;
+    let mut l29: i32 = 0i32;
+    let mut l30: i32 = 0i32;
+    let mut l31: i32 = 0i32;
+    let mut l32: i32 = 0i32;
+    let mut l33: i32 = 0i32;
+    let mut l34: i32 = 0i32;
+    let mut l35: i32 = 0i32;
+    let mut l36: i32 = 0i32;
+    let mut l37: i32 = 0i32;
+    let mut l38: i32 = 0i32;
+    let mut l39: i32 = 0i32;
+    let mut l40: i32 = 0i32;
+    let mut l41: i32 = 0i32;
+    let mut l42: i32 = 0i32;
+    let mut l43: i32 = 0i32;
+    let mut l44: i32 = 0i32;
+    let mut l45: i32 = 0i32;
+    let mut l46: i32 = 0i32;
+    let mut l47: i32 = 0i32;
+    let mut l48: i32 = 0i32;
+    let mut l49: i32 = 0i32;
+    let mut l50: i32 = 0i32;
+    let mut l51: i32 = 0i32;
+    let mut l52: i32 = 0i32;
+    let mut l53: i32 = 0i32;
+    let mut l54: i32 = 0i32;
+    let mut l55: i32 = 0i32;
+    let mut l56: i32 = 0i32;
+    let mut l57: i32 = 0i32;
+    let mut s_i32_0: i32 = 0i32;
+    let mut s_i32_1: i32 = 0i32;
+    vm.deduct_1(host)?;
+    dispatch.call_p_unit_ret_void(vm, c_map, 0usize, host)?;
+    s_i32_0 = dispatch.call_p_i32_ret_i32(vm, c_map, 1usize, l1, host)?;
+    l2 = s_i32_0;
+    s_i32_1 = dispatch.call_p_i32_ret_i32(vm, c_map, 2usize, 20i32, host)?;
+    l3 = s_i32_1;
+    ops::i32_store(vm, 0, l3, 0u32, ops::i32_add(l3, 16i32))?;
+    ops::i32_store(vm, 0, l3, 4u32, 4i32)?;
+    ops::i32_store(vm, 0, l3, 8u32, 4i32)?;
+    ops::i32_store(vm, 0, l3, 12u32, 1i32)?;
+    ops::i32_store8(vm, 0, l3, 16u32, 244i32)?;
+    ops::i32_store8(vm, 0, l3, 17u32, 144i32)?;
+    ops::i32_store8(vm, 0, l3, 18u32, 136i32)?;
+    ops::i32_store8(vm, 0, l3, 19u32, 134i32)?;
+    s_i32_0 = dispatch.call_p_i32_i32_ret_i32(vm, c_map, 3usize, l2, l3, host)?;
+    'blk_1: {
+        if s_i32_0 != 0 {
+            l4 = l0;
+            l5 = 0i32;
+            s_i32_0 = dispatch.call_p_i32_ret_i32(vm, c_map, 2usize, 16i32, host)?;
+            l6 = s_i32_0;
+            ops::i32_store(vm, 0, l6, 0u32, ops::i32_add(l6, 16i32))?;
+            ops::i32_store(vm, 0, l6, 4u32, 0i32)?;
+            ops::i32_store(vm, 0, l6, 8u32, 0i32)?;
+            ops::i32_store(vm, 0, l6, 12u32, 1i32)?;
+            l7 = l6;
+            s_i32_0 = dispatch.call_p_i32_ret_i32(vm, c_map, 2usize, 46i32, host)?;
+            l8 = s_i32_0;
+            ops::i32_store(vm, 0, l8, 0u32, ops::i32_add(l8, 16i32))?;
+            ops::i32_store(vm, 0, l8, 4u32, 30i32)?;
+            ops::i32_store(vm, 0, l8, 8u32, 30i32)?;
+            ops::i32_store(vm, 0, l8, 12u32, 1i32)?;
+            ops::i64_store(vm, 0, l8, 16u32, 2319411228337791812i64)?;
+            ops::i64_store(vm, 0, l8, 24u32, 8097862596032687976i64)?;
+            ops::i64_store(vm, 0, l8, 32u32, 2340029477534917217i64)?;
+            ops::i32_store8(vm, 0, l8, 40u32, 100i32)?;
+            ops::i32_store8(vm, 0, l8, 41u32, 101i32)?;
+            ops::i32_store8(vm, 0, l8, 42u32, 110i32)?;
+            ops::i32_store8(vm, 0, l8, 43u32, 105i32)?;
+            ops::i32_store8(vm, 0, l8, 44u32, 101i32)?;
+            ops::i32_store8(vm, 0, l8, 45u32, 100i32)?;
+            s_i32_0 = dispatch.call_p_i32_ret_i32(vm, c_map, 4usize, l8, host)?;
+            l9 = s_i32_0;
+            s_i32_0 = dispatch.call_p_i32_ret_i32(vm, c_map, 2usize, 16i32, host)?;
+            l10 = s_i32_0;
+            ops::i32_store(vm, 0, l10, 0u32, l4)?;
+            ops::i32_store8(vm, 0, l10, 4u32, l5)?;
+            ops::i32_store(vm, 0, l10, 8u32, l7)?;
+            ops::i32_store(vm, 0, l10, 12u32, l9)?;
+            l11 = l10;
+            return Ok(l11);
+        } else {
+        }
+    }
+    s_i32_0 = ops::i32_load(vm, 0, l2, 4u32)?;
+    'blk_2: {
+        if ops::i64_ge_u(ops::i64_extend_i32_u(s_i32_0), 4i64) != 0 {
+            l12 = l2;
+            l13 = 0i64;
+            l14 = 4i64;
+            'blk_3: {
+                if ops::i64_le_u(l13, l14) != 0 {
+                    s_i32_1 = ops::i32_load(vm, 0, l12, 4u32)?;
+                    s_i32_0 = ops::i64_le_u(l14, ops::i64_extend_i32_u(s_i32_1));
+                } else {
+                    s_i32_0 = 0i32;
+                }
+            }
+            'blk_4: {
+                if s_i32_0 != 0 {
+                    l15 = 1i32;
+                    s_i32_0 = dispatch.call_p_i32_i64_i64_ret_i32(vm, c_map, 5usize, l12, l13, l14, host)?;
+                    l16 = s_i32_0;
+                    s_i32_0 = dispatch.call_p_i32_ret_i32(vm, c_map, 2usize, 8i32, host)?;
+                    l17 = s_i32_0;
+                    ops::i32_store8(vm, 0, l17, 0u32, l15)?;
+                    ops::i32_store(vm, 0, l17, 4u32, l16)?;
+                    s_i32_0 = l17;
+                } else {
+                    l18 = 0i32;
+                    s_i32_0 = dispatch.call_p_i32_ret_i32(vm, c_map, 2usize, 16i32, host)?;
+                    l19 = s_i32_0;
+                    ops::i32_store(vm, 0, l19, 0u32, ops::i32_add(l19, 16i32))?;
+                    ops::i32_store(vm, 0, l19, 4u32, 0i32)?;
+                    ops::i32_store(vm, 0, l19, 8u32, 0i32)?;
+                    ops::i32_store(vm, 0, l19, 12u32, 1i32)?;
+                    l20 = l19;
+                    s_i32_0 = dispatch.call_p_i32_ret_i32(vm, c_map, 2usize, 8i32, host)?;
+                    l21 = s_i32_0;
+                    ops::i32_store8(vm, 0, l21, 0u32, l18)?;
+                    ops::i32_store(vm, 0, l21, 4u32, l20)?;
+                    s_i32_0 = l21;
+                }
+            }
+            l22 = s_i32_0;
+            s_i32_0 = ops::i32_load8_u(vm, 0, l22, 0u32)?;
+            'blk_5: {
+                if s_i32_0 != 0 {
+                    s_i32_0 = ops::i32_load(vm, 0, l22, 4u32)?;
+                    l23 = s_i32_0;
+                    s_i32_1 = dispatch.call_p_i32_ret_i32(vm, c_map, 2usize, 20i32, host)?;
+                    l24 = s_i32_1;
+                    ops::i32_store(vm, 0, l24, 0u32, ops::i32_add(l24, 16i32))?;
+                    ops::i32_store(vm, 0, l24, 4u32, 4i32)?;
+                    ops::i32_store(vm, 0, l24, 8u32, 4i32)?;
+                    ops::i32_store(vm, 0, l24, 12u32, 1i32)?;
+                    ops::i32_store8(vm, 0, l24, 16u32, 244i32)?;
+                    ops::i32_store8(vm, 0, l24, 17u32, 144i32)?;
+                    ops::i32_store8(vm, 0, l24, 18u32, 136i32)?;
+                    ops::i32_store8(vm, 0, l24, 19u32, 168i32)?;
+                    s_i32_0 = dispatch.call_p_i32_i32_ret_i32(vm, c_map, 3usize, l23, l24, host)?;
+                } else {
+                    s_i32_0 = 0i32;
+                }
+            }
+            l25 = s_i32_0;
+            'blk_6: {
+                if l25 != 0 {
+                    s_i32_0 = dispatch.call_p_i32_ret_i32(vm, c_map, 6usize, l2, host)?;
+                    l26 = s_i32_0;
+                    s_i32_0 = ops::i32_load8_u(vm, 0, l26, 0u32)?;
+                    'blk_7: {
+                        if s_i32_0 != 0 {
+                            l27 = l0;
+                            l28 = 0i32;
+                            s_i32_0 = dispatch.call_p_i32_ret_i32(vm, c_map, 2usize, 16i32, host)?;
+                            l29 = s_i32_0;
+                            ops::i32_store(vm, 0, l29, 0u32, ops::i32_add(l29, 16i32))?;
+                            ops::i32_store(vm, 0, l29, 4u32, 0i32)?;
+                            ops::i32_store(vm, 0, l29, 8u32, 0i32)?;
+                            ops::i32_store(vm, 0, l29, 12u32, 1i32)?;
+                            l30 = l29;
+                            s_i32_0 = ops::i32_load(vm, 0, l26, 4u32)?;
+                            l31 = s_i32_0;
+                            s_i32_0 = dispatch.call_p_i32_ret_i32(vm, c_map, 2usize, 16i32, host)?;
+                            l32 = s_i32_0;
+                            vm.deduct_1(host)?;
+                            ops::i32_store(vm, 0, l32, 0u32, l27)?;
+                            ops::i32_store8(vm, 0, l32, 4u32, l28)?;
+                            ops::i32_store(vm, 0, l32, 8u32, l30)?;
+                            ops::i32_store(vm, 0, l32, 12u32, l31)?;
+                            l33 = l32;
+                            return Ok(l33);
+                        } else {
+                        }
+                    }
+                    l34 = l0;
+                    l35 = 0i32;
+                    s_i32_0 = dispatch.call_p_i32_ret_i32(vm, c_map, 2usize, 16i32, host)?;
+                    l36 = s_i32_0;
+                    ops::i32_store(vm, 0, l36, 0u32, ops::i32_add(l36, 16i32))?;
+                    ops::i32_store(vm, 0, l36, 4u32, 0i32)?;
+                    ops::i32_store(vm, 0, l36, 8u32, 0i32)?;
+                    ops::i32_store(vm, 0, l36, 12u32, 1i32)?;
+                    l37 = l36;
+                    s_i32_0 = dispatch.call_p_i32_ret_i32(vm, c_map, 2usize, 48i32, host)?;
+                    l38 = s_i32_0;
+                    vm.deduct_1(host)?;
+                    ops::i32_store(vm, 0, l38, 0u32, ops::i32_add(l38, 16i32))?;
+                    ops::i32_store(vm, 0, l38, 4u32, 32i32)?;
+                    ops::i32_store(vm, 0, l38, 8u32, 32i32)?;
+                    ops::i32_store(vm, 0, l38, 12u32, 1i32)?;
+                    ops::i64_store(vm, 0, l38, 16u32, 2319411228337791812i64)?;
+                    ops::i64_store(vm, 0, l38, 24u32, 7309940821043868261i64)?;
+                    ops::i64_store(vm, 0, l38, 32u32, 7863396495837327475i64)?;
+                    ops::i64_store(vm, 0, l38, 40u32, 7234308714703252577i64)?;
+                    s_i32_0 = dispatch.call_p_i32_ret_i32(vm, c_map, 4usize, l38, host)?;
+                    l39 = s_i32_0;
+                    s_i32_0 = dispatch.call_p_i32_ret_i32(vm, c_map, 2usize, 16i32, host)?;
+                    l40 = s_i32_0;
+                    ops::i32_store(vm, 0, l40, 0u32, l34)?;
+                    ops::i32_store8(vm, 0, l40, 4u32, l35)?;
+                    ops::i32_store(vm, 0, l40, 8u32, l37)?;
+                    ops::i32_store(vm, 0, l40, 12u32, l39)?;
+                    l41 = l40;
+                    return Ok(l41);
+                } else {
+                }
+            }
+        } else {
+        }
+    }
+    s_i32_0 = dispatch.call_p_i32_ret_i32(vm, c_map, 7usize, l2, host)?;
+    l42 = s_i32_0;
+    s_i32_0 = ops::i32_load8_u(vm, 0, l42, 0u32)?;
+    'blk_8: {
+        if ops::i32_eqz(s_i32_0) != 0 {
+            l43 = l0;
+            l44 = 0i32;
+            s_i32_0 = dispatch.call_p_i32_ret_i32(vm, c_map, 2usize, 16i32, host)?;
+            l45 = s_i32_0;
+            ops::i32_store(vm, 0, l45, 0u32, ops::i32_add(l45, 16i32))?;
+            ops::i32_store(vm, 0, l45, 4u32, 0i32)?;
+            ops::i32_store(vm, 0, l45, 8u32, 0i32)?;
+            ops::i32_store(vm, 0, l45, 12u32, 1i32)?;
+            l46 = l45;
+            s_i32_0 = dispatch.call_p_i32_ret_i32(vm, c_map, 2usize, 49i32, host)?;
+            l47 = s_i32_0;
+            vm.deduct_1(host)?;
+            ops::i32_store(vm, 0, l47, 0u32, ops::i32_add(l47, 16i32))?;
+            ops::i32_store(vm, 0, l47, 4u32, 33i32)?;
+            ops::i32_store(vm, 0, l47, 8u32, 33i32)?;
+            ops::i32_store(vm, 0, l47, 12u32, 1i32)?;
+            ops::i64_store(vm, 0, l47, 16u32, 7308623593077498189i64)?;
+            ops::i64_store(vm, 0, l47, 24u32, 3763092978818883684i64)?;
+            ops::i64_store(vm, 0, l47, 32u32, 8391737126163521584i64)?;
+            ops::i64_store(vm, 0, l47, 40u32, 8317708090562933280i64)?;
+            ops::i32_store8(vm, 0, l47, 48u32, 101i32)?;
+            s_i32_0 = dispatch.call_p_i32_ret_i32(vm, c_map, 4usize, l47, host)?;
+            l48 = s_i32_0;
+            s_i32_0 = dispatch.call_p_i32_ret_i32(vm, c_map, 2usize, 16i32, host)?;
+            l49 = s_i32_0;
+            ops::i32_store(vm, 0, l49, 0u32, l43)?;
+            ops::i32_store8(vm, 0, l49, 4u32, l44)?;
+            ops::i32_store(vm, 0, l49, 8u32, l46)?;
+            ops::i32_store(vm, 0, l49, 12u32, l48)?;
+            l50 = l49;
+            return Ok(l50);
+        } else {
+        }
+    }
+    l51 = l0;
+    l52 = 1i32;
+    s_i32_0 = ops::i32_load(vm, 0, l42, 4u32)?;
+    l53 = s_i32_0;
+    s_i32_0 = dispatch.call_p_i32_ret_i32(vm, c_map, 2usize, 16i32, host)?;
+    l54 = s_i32_0;
+    ops::i32_store(vm, 0, l54, 0u32, ops::i32_add(l54, 16i32))?;
+    ops::i32_store(vm, 0, l54, 4u32, 0i32)?;
+    ops::i32_store(vm, 0, l54, 8u32, 0i32)?;
+    ops::i32_store(vm, 0, l54, 12u32, 1i32)?;
+    l55 = l54;
+    s_i32_0 = dispatch.call_p_i32_ret_i32(vm, c_map, 2usize, 16i32, host)?;
+    vm.deduct_1(host)?;
+    l56 = s_i32_0;
+    ops::i32_store(vm, 0, l56, 0u32, l51)?;
+    ops::i32_store8(vm, 0, l56, 4u32, l52)?;
+    ops::i32_store(vm, 0, l56, 8u32, l53)?;
+    ops::i32_store(vm, 0, l56, 12u32, l55)?;
+    l57 = l56;
+    return Ok(l57);
+    }
+
+    #[inline(never)]
+    pub fn f_3e8b403bacea_step(vm: &mut SubstituteVm, dispatch: &'static ctb_wasm_substitutes_dispatch::ModuleDispatch, g_map: &'static [usize], c_map: &'static [usize], p0: i32, p1: i32, p2: i32, host: &mut dyn WasmSubstituteHost) -> std::result::Result<ctb_wasm_substitutes_dispatch::TailStep_i32, WasmTrap> {
+    let mut l0: i32 = p0;
+    let mut l1: i32 = p1;
+    let mut l2: i32 = p2;
+    let mut l3: i64 = 0i64;
+    let mut l4: i64 = 0i64;
+    let mut l5: i32 = 0i32;
+    let mut l6: i32 = 0i32;
+    let mut l7: i32 = 0i32;
+    let mut l8: i32 = 0i32;
+    let mut s_i32_0: i32 = 0i32;
+    let mut s_i32_1: i32 = 0i32;
+    let mut s_i32_2: i32 = 0i32;
+    vm.deduct_1(host)?;
+    dispatch.call_p_unit_ret_void(vm, c_map, 0usize, host)?;
+    l3 = 1114376i64;
+    l4 = 0i64;
+    s_i32_0 = dispatch.call_p_i32_ret_i32(vm, c_map, 1usize, 16i32, host)?;
+    l5 = s_i32_0;
+    ops::i64_store(vm, 0, l5, 0u32, l3)?;
+    ops::i64_store(vm, 0, l5, 8u32, l4)?;
+    s_i32_0 = dispatch.call_p_i32_i32_ret_i32(vm, c_map, 2usize, l5, l2, host)?;
+    s_i32_0 = dispatch.call_p_i32_ret_i32(vm, c_map, 3usize, s_i32_0, host)?;
+    l6 = s_i32_0;
+    s_i32_1 = ops::i32_load(vm, 0, l1, 4u32)?;
+    s_i32_2 = ops::i32_load(vm, 0, l6, 4u32)?;
+    s_i32_0 = dispatch.call_p_i64_ret_i32(vm, c_map, 4usize, ops::i64_add(4i64, ops::i64_add(ops::i64_extend_i32_u(s_i32_1), ops::i64_extend_i32_u(s_i32_2))), host)?;
+    l7 = s_i32_0;
+    s_i32_1 = dispatch.call_p_i32_ret_i32(vm, c_map, 1usize, 20i32, host)?;
+    l8 = s_i32_1;
+    ops::i32_store(vm, 0, l8, 0u32, ops::i32_add(l8, 16i32))?;
+    ops::i32_store(vm, 0, l8, 4u32, 4i32)?;
+    ops::i32_store(vm, 0, l8, 8u32, 4i32)?;
+    ops::i32_store(vm, 0, l8, 12u32, 1i32)?;
+    ops::i32_store8(vm, 0, l8, 16u32, 244i32)?;
+    ops::i32_store8(vm, 0, l8, 17u32, 144i32)?;
+    ops::i32_store8(vm, 0, l8, 18u32, 158i32)?;
+    ops::i32_store8(vm, 0, l8, 19u32, 148i32)?;
+    dispatch.call_p_i32_i32_ret_void(vm, c_map, 5usize, l7, l8, host)?;
+    dispatch.call_p_i32_i32_ret_void(vm, c_map, 5usize, l7, l1, host)?;
+    dispatch.call_p_i32_i32_ret_void(vm, c_map, 5usize, l7, l6, host)?;
+    s_i32_1 = dispatch.call_p_i32_ret_i32(vm, c_map, 6usize, l7, host)?;
+    let __t0 = l0;
+    let __t1 = s_i32_1;
+    return dispatch.tail_step_p_i32_i32_ret_i32(c_map, 7usize, __t0, __t1);
+    }
+
+    #[inline(never)]
+    pub fn f_3e8b403bacea(vm: &mut SubstituteVm, dispatch: &'static ctb_wasm_substitutes_dispatch::ModuleDispatch, g_map: &'static [usize], c_map: &'static [usize], p0: i32, p1: i32, p2: i32, host: &mut dyn WasmSubstituteHost) -> std::result::Result<i32, WasmTrap> {
+        let step = Self::f_3e8b403bacea_step(vm, dispatch, g_map, c_map, p0, p1, p2, host)?;
+        dispatch.trampoline_i32(vm, step, host)
+    }
+
+    #[inline(never)]
+    pub fn f_54f14a3913fb(vm: &mut SubstituteVm, dispatch: &'static ctb_wasm_substitutes_dispatch::ModuleDispatch, g_map: &'static [usize], c_map: &'static [usize], host: &mut dyn WasmSubstituteHost) -> std::result::Result<i32, WasmTrap> {
+    let mut l0: i32 = 0i32;
+    let mut l1: i32 = 0i32;
+    let mut l2: i32 = 0i32;
+    let mut l3: i64 = 0i64;
+    let mut l4: i32 = 0i32;
+    let mut l5: i32 = 0i32;
+    let mut l6: i32 = 0i32;
+    let mut l7: i32 = 0i32;
+    let mut l8: i32 = 0i32;
+    let mut s_i32_0: i32 = 0i32;
+    vm.deduct_1(host)?;
+    dispatch.call_p_unit_ret_void(vm, c_map, 0usize, host)?;
+    s_i32_0 = dispatch.call_p_i32_ret_i32(vm, c_map, 1usize, 16i32, host)?;
+    l0 = s_i32_0;
+    ops::i32_store(vm, 0, l0, 0u32, ops::i32_add(l0, 16i32))?;
+    ops::i32_store(vm, 0, l0, 4u32, 0i32)?;
+    ops::i32_store(vm, 0, l0, 8u32, 0i32)?;
+    ops::i32_store(vm, 0, l0, 12u32, 1i32)?;
+    l1 = l0;
+    s_i32_0 = dispatch.call_p_i64_ret_i32(vm, c_map, 2usize, 64i64, host)?;
+    l2 = s_i32_0;
+    l3 = 0i64;
+    'blk_1: {
+        'blk_2: loop {
+            vm.deduct_1(host)?;
+            if ops::i32_eqz(ops::i64_lt_u(l3, 64i64)) != 0 {
+                break 'blk_1;
+            }
+            dispatch.call_p_i32_i32_ret_void(vm, c_map, 3usize, l2, l1, host)?;
+            l3 = ops::i64_add(l3, 1i64);
+            continue 'blk_2;
+            break 'blk_2;
+        }
+    }
+    s_i32_0 = dispatch.call_p_i32_ret_i32(vm, c_map, 4usize, l2, host)?;
+    l4 = s_i32_0;
+    l5 = 0i32;
+    s_i32_0 = vm.get_mapped_i32(g_map, 0usize)?;
+    l6 = s_i32_0;
+    s_i32_0 = dispatch.call_p_i32_ret_i32(vm, c_map, 1usize, 12i32, host)?;
+    l7 = s_i32_0;
+    ops::i32_store(vm, 0, l7, 0u32, l4)?;
+    ops::i32_store8(vm, 0, l7, 4u32, l5)?;
+    ops::i32_store(vm, 0, l7, 8u32, l6)?;
+    l8 = l7;
+    return Ok(l8);
     }
 
 }

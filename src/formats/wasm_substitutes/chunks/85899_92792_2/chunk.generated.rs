@@ -10084,36 +10084,6 @@ impl ChunkFns {
     }
 
     #[inline(never)]
-    pub fn f_aabcda189c19(vm: &mut SubstituteVm, dispatch: &'static ctb_wasm_substitutes_dispatch::ModuleDispatch, g_map: &'static [usize], c_map: &'static [usize], p0: i32, host: &mut dyn WasmSubstituteHost) -> std::result::Result<i32, WasmTrap> {
-    let mut l0: i32 = p0;
-    let mut l1: i32 = 0i32;
-    let mut l2: i32 = 0i32;
-    let mut l3: i32 = 0i32;
-    let mut s_i32_0: i32 = 0i32;
-    let mut s_i32_1: i32 = 0i32;
-    vm.deduct_1(host)?;
-    s_i32_1 = ops::i32_load(vm, 0, l0, 0u32)?;
-    ops::i32_store(vm, 0, 8i32, 0u32, s_i32_1)?;
-    s_i32_1 = ops::i32_load(vm, 0, l0, 4u32)?;
-    ops::i32_store(vm, 0, 12i32, 0u32, s_i32_1)?;
-    vm.enter_call()?;
-    let __call_res = { vm.sync_fast_budget(); let __cap_res = host.request_capability(vm); vm.rearm_fast_budget(); __cap_res };
-    vm.exit_call();
-    __call_res?;
-    s_i32_0 = ops::i32_load(vm, 0, 0i32, 0u32)?;
-    l2 = s_i32_0;
-    s_i32_0 = ops::i32_load(vm, 0, 4i32, 0u32)?;
-    l3 = s_i32_0;
-    s_i32_0 = dispatch.call_p_i32_ret_i32(vm, c_map, 0usize, 16i32, host)?;
-    l1 = s_i32_0;
-    ops::i32_store(vm, 0, l1, 0u32, l2)?;
-    ops::i32_store(vm, 0, l1, 4u32, l3)?;
-    ops::i32_store(vm, 0, l1, 8u32, l3)?;
-    ops::i32_store(vm, 0, l1, 12u32, 1i32)?;
-    return Ok(l1);
-    }
-
-    #[inline(never)]
     pub fn f_1384c6a496fd(vm: &mut SubstituteVm, dispatch: &'static ctb_wasm_substitutes_dispatch::ModuleDispatch, g_map: &'static [usize], c_map: &'static [usize], p0: i32, p1: i32, host: &mut dyn WasmSubstituteHost) -> std::result::Result<i32, WasmTrap> {
     let mut l0: i32 = p0;
     let mut l1: i32 = p1;
@@ -10127,36 +10097,6 @@ impl ChunkFns {
     let mut l1: i32 = p1;
     vm.deduct_1(host)?;
     return Ok(ops::i32_and(ops::i32_add(l0, l1), 255i32));
-    }
-
-    #[inline(never)]
-    pub fn f_f6b96251c404(vm: &mut SubstituteVm, dispatch: &'static ctb_wasm_substitutes_dispatch::ModuleDispatch, g_map: &'static [usize], c_map: &'static [usize], p0: i32, p1: i64, host: &mut dyn WasmSubstituteHost) -> std::result::Result<i32, WasmTrap> {
-    let mut l0: i32 = p0;
-    let mut l1: i64 = p1;
-    let mut l2: i32 = 0i32;
-    let mut l3: i32 = 0i32;
-    let mut l4: i32 = 0i32;
-    let mut s_i32_0: i32 = 0i32;
-    vm.deduct_1(host)?;
-    'blk_1: {
-        if ops::i64_gt_u(l1, 2147417856i64) != 0 {
-            return Err(WasmTrap::Unreachable);
-        }
-    }
-    l2 = ops::i32_wrap_i64(l1);
-    s_i32_0 = dispatch.call_p_i32_ret_i32(vm, c_map, 0usize, ops::i32_add(16i32, l2), host)?;
-    l3 = s_i32_0;
-    l4 = ops::i32_add(l3, 16i32);
-    'blk_2: {
-        if ops::i32_gt_u(l2, 0i32) != 0 {
-            vm.memory_fill(0, l4, ops::i32_and(l0, 255i32), l2, host)?;
-        }
-    }
-    ops::i32_store(vm, 0, l3, 0u32, l4)?;
-    ops::i32_store(vm, 0, l3, 4u32, l2)?;
-    ops::i32_store(vm, 0, l3, 8u32, l2)?;
-    ops::i32_store(vm, 0, l3, 12u32, 0i32)?;
-    return Ok(l3);
     }
 
     #[inline(never)]
