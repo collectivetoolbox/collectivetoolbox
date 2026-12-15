@@ -50,18 +50,18 @@ use super::validator::{
 };
 use crate::dc::{
     DC_BEGIN_ENUM_DECL, DC_BEGIN_FORMAT_REPRESENTATION, DC_BEGIN_IDENTIFIER,
-    DC_BEGIN_LITERAL, DC_BEGIN_NAMED_STRUCT_DECL,
+    DC_BEGIN_LIST, DC_BEGIN_LITERAL, DC_BEGIN_NAMED_STRUCT_DECL,
     DC_BEGIN_POSITIONAL_STRUCT_DECL, DC_BEGIN_ROUTINE, DC_BEGIN_ROUTINE_CALL,
     DC_BEGIN_ROUTINE_DECL, DC_BEGIN_SINGLE_LINE_COMMENT,
     DC_BEGIN_SINGLE_LINE_COMMENT_NEW_LINE, DC_BEGIN_USE_IMPORT,
     DC_DECLARE_BRAND_TYPE, DC_DECLARE_CONST, DC_DECLARE_PUB,
-    DC_END_ENCAPSULATION_BINARY, DC_END_FORMAT_REPRESENTATION,
-    DC_END_IDENTIFIER, DC_END_LIST, DC_END_LITERAL, DC_END_ROUTINE_DECL,
-    DC_END_SINGLE_LINE_COMMENT, DC_END_USE_IMPORT, DC_ESCAPE,
-    DC_NAMESPACE_DECL, DC_OPTIONAL_ABSENT, DC_QUOTE_FOLLOWING_DC_AS_ATOM,
-    DC_STAGEL_BUF_TYPE, DC_STAGEL_LIST_TYPE, DC_START_ENCAPSULATION_BINARY,
-    DC_TYPE_NOMINAL, DC_TYPE_OPTION, DC_TYPE_RESULT, DC_TYPE_STRUCT,
-    DC_TYPE_TUPLE, DC_USE_IMPORT_ITEM,
+    DC_EM3_MODULE_PATH, DC_END_ENCAPSULATION_BINARY,
+    DC_END_FORMAT_REPRESENTATION, DC_END_IDENTIFIER, DC_END_LIST,
+    DC_END_LITERAL, DC_END_ROUTINE_DECL, DC_END_SINGLE_LINE_COMMENT,
+    DC_END_USE_IMPORT, DC_ESCAPE, DC_NAMESPACE_DECL, DC_OPTIONAL_ABSENT,
+    DC_QUOTE_FOLLOWING_DC_AS_ATOM, DC_STAGEL_BUF_TYPE, DC_STAGEL_LIST_TYPE,
+    DC_START_ENCAPSULATION_BINARY, DC_TYPE_NOMINAL, DC_TYPE_OPTION,
+    DC_TYPE_RESULT, DC_TYPE_STRUCT, DC_TYPE_TUPLE, DC_USE_IMPORT_ITEM,
 };
 use crate::global_graph_layout::SYSTEM_REGION_START;
 use crate::minimal_query::{
@@ -391,9 +391,43 @@ fn skip_filepath_frame(
     tokens: &[DcChar],
     pos: usize,
 ) -> Result<(Vec<String>, usize)> {
+    if tokens.get(pos) == Some(&DC_EM3_MODULE_PATH) {
+        let list_pos =
+            pos.checked_add(1).context("Module path list pos overflow")?;
+        ensure!(
+            tokens.get(list_pos) == Some(&DC_BEGIN_LIST),
+            "Expected DC_BEGIN_LIST after DC_EM3_MODULE_PATH at {list_pos}"
+        );
+        let mut depth = 0usize;
+        let mut cur = list_pos;
+        while let Some(&tok) = tokens.get(cur) {
+            if tok == DC_BEGIN_LITERAL {
+                cur = skip_escaped_frame(tokens, cur, DC_END_LITERAL)?;
+                continue;
+            }
+            if tok == DC_BEGIN_LIST {
+                depth = depth.saturating_add(1);
+            } else if tok == DC_END_LIST {
+                depth = depth.saturating_sub(1);
+                if depth == 0 {
+                    let end = cur
+                        .checked_add(1)
+                        .context("Module path end overflow")?;
+                    let slice = tokens
+                        .get(pos..end)
+                        .context("Module path slice bounds error")?;
+                    let segs = decode_filepath_dc_tokens(slice)?;
+                    return Ok((segs, end));
+                }
+            }
+            cur = cur.checked_add(1).context("Module path cursor overflow")?;
+        }
+        bail!("Unclosed EM3 Module Path list frame at {pos}");
+    }
+
     ensure!(
         tokens.get(pos) == Some(&DC_BEGIN_FORMAT_REPRESENTATION),
-        "Expected FilePath DC_BEGIN_FORMAT_REPRESENTATION at {pos}"
+        "Expected DC_EM3_MODULE_PATH (or legacy FilePath DC_BEGIN_FORMAT_REPRESENTATION) at {pos}"
     );
     let mut depth = 0usize;
     let mut cur = pos;

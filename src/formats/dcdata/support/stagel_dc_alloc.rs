@@ -1731,7 +1731,7 @@ fn compile_stagel_files_into_desired_state_with_options(
         )?;
         let ns_ctx_spec = ValueSpec::ValueNode {
             tokens: fp_shorthands,
-            comment: format!("FilePath {ns_key:?}"),
+            comment: format!("EM3 Module Path {ns_key:?}"),
         };
         let item_name = String::from_utf8(
             art.get(3).context("Missing slot 3")?.to_vec(),

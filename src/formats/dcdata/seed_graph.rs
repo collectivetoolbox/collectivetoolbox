@@ -4780,8 +4780,27 @@ impl SeedGraphIndex {
                     return false;
                 };
                 self.get_active_node(ctx_id).is_some_and(|ctx_node| {
-                    self.expand_interned_string_nodes(&ctx_node.tokens)
-                        == expected_fp_shorthands
+                    let expanded =
+                        self.expand_interned_string_nodes(&ctx_node.tokens);
+                    if expanded == expected_fp_shorthands {
+                        return true;
+                    }
+                    if expanded.first().copied()
+                        == Some(sh(crate::dc::DC_BEGIN_FORMAT_REPRESENTATION))
+                    {
+                        let mut dc_chars = Vec::with_capacity(expanded.len());
+                        for tok in expanded {
+                            let Ok(gid) = tok.to_global_id() else {
+                                return false;
+                            };
+                            dc_chars.push(DcChar::from_u128(gid));
+                        }
+                        return crate::stagel3::dc_tokens::decode_filepath_dc_tokens(
+                            &dc_chars,
+                        )
+                        .is_ok_and(|segs| segs == ns_segments);
+                    }
+                    false
                 })
             });
             if !matches_ns {
@@ -6021,9 +6040,11 @@ impl SeedGraphIndex {
             watch_fp_sigs: &mut HashSet<Vec<u32>>,
         ) {
             use crate::dc::{
-                DC_BEGIN_FORMAT_REPRESENTATION, DC_BEGIN_LITERAL,
-                DC_BEGIN_USE_IMPORT, DC_END_FORMAT_REPRESENTATION,
-                DC_END_LITERAL, DC_FILE_PATH_DELIMITER, DC_NAMESPACE_DECL,
+                DC_BEGIN_FORMAT_REPRESENTATION, DC_BEGIN_LIST,
+                DC_BEGIN_LITERAL, DC_BEGIN_USE_IMPORT, DC_EM3_MODULE_PATH,
+                DC_END_FORMAT_REPRESENTATION, DC_END_LIST, DC_END_LITERAL,
+                DC_FILE_PATH_DELIMITER, DC_LIST_ELEMENT_SEPARATOR,
+                DC_NAMESPACE_DECL,
             };
             watch_dcs.insert(DcShorthand::Short(2580));
             let mut idx = 0usize;
@@ -6036,38 +6057,67 @@ impl SeedGraphIndex {
                     watch_dcs.insert(DcShorthand::Short(2535));
                 }
                 if (ch == DC_NAMESPACE_DECL || ch == DC_BEGIN_USE_IMPORT)
-                    && let Some(&open_ch) = chars.get(idx.saturating_add(1))
-                    && (open_ch == DC_BEGIN_FORMAT_REPRESENTATION
-                        || open_ch == DC_BEGIN_LITERAL)
+                    && let Some(&next_ch) = chars.get(idx.saturating_add(1))
                 {
-                    let close_ch = if open_ch == DC_BEGIN_FORMAT_REPRESENTATION
+                    if next_ch == DC_EM3_MODULE_PATH
+                        && chars.get(idx.saturating_add(2))
+                            == Some(&DC_BEGIN_LIST)
                     {
-                        DC_END_FORMAT_REPRESENTATION
-                    } else {
-                        DC_END_LITERAL
-                    };
-                    let mut depth = 0usize;
-                    let mut cursor = idx.saturating_add(1);
-                    let mut sig = Vec::new();
-                    while let Some(&fch) = chars.get(cursor) {
-                        cursor = cursor.saturating_add(1);
-                        if fch == open_ch {
-                            depth = depth.saturating_add(1);
-                        } else if fch == close_ch {
-                            depth = depth.saturating_sub(1);
-                            if depth == 0 {
-                                break;
+                        let mut depth = 0usize;
+                        let mut cursor = idx.saturating_add(2);
+                        let mut sig = Vec::new();
+                        while let Some(&fch) = chars.get(cursor) {
+                            cursor = cursor.saturating_add(1);
+                            if fch == DC_BEGIN_LIST {
+                                depth = depth.saturating_add(1);
+                            } else if fch == DC_END_LIST {
+                                depth = depth.saturating_sub(1);
+                                if depth == 0 {
+                                    break;
+                                }
+                            } else if fch == DC_LIST_ELEMENT_SEPARATOR {
+                                sig.push(u32::from(b'/'));
+                            } else if let DcShorthand::Unicode(cp) =
+                                DcShorthand::from_global_id(fch.to_u128())
+                            {
+                                sig.push(cp);
                             }
-                        } else if fch == DC_FILE_PATH_DELIMITER {
-                            sig.push(u32::from(b'/'));
-                        } else if let DcShorthand::Unicode(cp) =
-                            DcShorthand::from_global_id(fch.to_u128())
-                        {
-                            sig.push(cp);
                         }
-                    }
-                    if !sig.is_empty() {
-                        watch_fp_sigs.insert(sig);
+                        if !sig.is_empty() {
+                            watch_fp_sigs.insert(sig);
+                        }
+                    } else if next_ch == DC_BEGIN_FORMAT_REPRESENTATION
+                        || next_ch == DC_BEGIN_LITERAL
+                    {
+                        let close_ch =
+                            if next_ch == DC_BEGIN_FORMAT_REPRESENTATION {
+                                DC_END_FORMAT_REPRESENTATION
+                            } else {
+                                DC_END_LITERAL
+                            };
+                        let mut depth = 0usize;
+                        let mut cursor = idx.saturating_add(1);
+                        let mut sig = Vec::new();
+                        while let Some(&fch) = chars.get(cursor) {
+                            cursor = cursor.saturating_add(1);
+                            if fch == next_ch {
+                                depth = depth.saturating_add(1);
+                            } else if fch == close_ch {
+                                depth = depth.saturating_sub(1);
+                                if depth == 0 {
+                                    break;
+                                }
+                            } else if fch == DC_FILE_PATH_DELIMITER {
+                                sig.push(u32::from(b'/'));
+                            } else if let DcShorthand::Unicode(cp) =
+                                DcShorthand::from_global_id(fch.to_u128())
+                            {
+                                sig.push(cp);
+                            }
+                        }
+                        if !sig.is_empty() {
+                            watch_fp_sigs.insert(sig);
+                        }
                     }
                 }
                 idx = idx.saturating_add(1);
@@ -6734,6 +6784,8 @@ pub fn discover_graph_wasm_substitute_snapshots_filtered_since(
     );
     let sh_in_ctx = sh(DC_IN_CONTEXT_OF);
     let sh_fp_delim = sh(crate::dc::DC_FILE_PATH_DELIMITER);
+    let sh_list_sep = sh(crate::dc::DC_LIST_ELEMENT_SEPARATOR);
+    let sh_em3_mod_path = sh(crate::dc::DC_EM3_MODULE_PATH);
     let mut head_ctx_ids_by_fp_sig: HashMap<Vec<u32>, Vec<u128>> =
         HashMap::new();
     for &(verb, obj) in head_sg.direct_subjects_by_verb_obj.keys() {
@@ -6742,9 +6794,11 @@ pub fn discover_graph_wasm_substitute_snapshots_filtered_since(
             && let Some(ctx_node) = head_sg.get_node(ctx_id)
         {
             let expanded = head_sg.expand_interned_string_nodes(&ctx_node.tokens);
+            let is_em3_mod_path =
+                expanded.first().copied() == Some(sh_em3_mod_path);
             let mut sig = Vec::new();
             for &t in &expanded {
-                if t == sh_fp_delim {
+                if t == sh_fp_delim || (is_em3_mod_path && t == sh_list_sep) {
                     sig.push(u32::from(b'/'));
                 } else if let DcShorthand::Unicode(cp) = t {
                     sig.push(cp);

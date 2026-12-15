@@ -726,9 +726,13 @@ impl BuildGraphIndex {
         clippy::too_many_arguments,
         reason = "Ontology framing tokens are resolved once per query and passed in without allocating a struct"
     )]
-    fn decode_filepath_node_segments(
+    fn decode_module_path_node_segments(
         &self,
         tokens: &[DcShorthand],
+        sh_em3_mod_path: Option<DcShorthand>,
+        sh_em3_mod_name: Option<DcShorthand>,
+        sh_list_sep: DcShorthand,
+        sh_type_any: DcShorthand,
         sh_begin_fmt_rep: DcShorthand,
         sh_end_fmt_rep: DcShorthand,
         sh_filepath_fmt: DcShorthand,
@@ -743,6 +747,60 @@ impl BuildGraphIndex {
         sh_end_type_def: DcShorthand,
         sh_type_string: DcShorthand,
     ) -> Option<Vec<String>> {
+        if let (Some(mod_path), Some(mod_name)) =
+            (sh_em3_mod_path, sh_em3_mod_name)
+            && tokens.len() >= 4
+            && tokens.first().copied() == Some(mod_path)
+            && tokens.get(1).copied() == Some(sh_begin_list)
+            && tokens.last().copied() == Some(sh_end_list)
+        {
+            let inner = tokens.get(2..tokens.len().saturating_sub(1))?;
+            let mut pos = 0usize;
+            if inner.first().copied() == Some(sh_begin_type_def)
+                && inner.get(2).copied() == Some(sh_end_type_def)
+            {
+                pos = 3;
+            } else if inner.first().copied() == Some(sh_type_any) {
+                pos = 1;
+            }
+            let mut segments = Vec::new();
+            while pos < inner.len() {
+                if inner.get(pos).copied() != Some(mod_name) {
+                    return None;
+                }
+                let lit_start = pos.saturating_add(1);
+                let mut cursor = lit_start;
+                let mut found_end = None;
+                while let Some(&tok) = inner.get(cursor) {
+                    if tok == sh_end_lit {
+                        found_end = Some(cursor.saturating_add(1));
+                        break;
+                    }
+                    cursor = cursor.saturating_add(1);
+                }
+                let lit_end = found_end?;
+                let payload = inner.get(lit_start..lit_end)?;
+                let seg = self.decode_string_payload_tokens(
+                    payload,
+                    sh_begin_lit,
+                    sh_end_lit,
+                    sh_begin_type_def,
+                    sh_end_type_def,
+                    sh_type_string,
+                )?;
+                segments.push(seg);
+                pos = lit_end;
+                if inner.get(pos).copied() == Some(sh_list_sep) {
+                    pos = pos.saturating_add(1);
+                }
+            }
+            return if segments.is_empty() {
+                None
+            } else {
+                Some(segments)
+            };
+        }
+
         if tokens.len() < 5
             || tokens.first().copied() != Some(sh_begin_fmt_rep)
             || tokens.get(1).copied() != Some(sh_filepath_fmt)
@@ -808,7 +866,7 @@ impl BuildGraphIndex {
     }
 
     /// Returns a sorted map of `export_name -> entity_node_id` for all active StageL/StageR
-    /// `pub` entities whose `ProgrammaticIdentifier` is qualified `InContextOf` the `FilePath`
+    /// `pub` entities whose `ProgrammaticIdentifier` is qualified `InContextOf` the module path
     /// `ns_segments` (e.g. `&["std", "dc"]`).
     ///
     /// # Errors
@@ -819,6 +877,10 @@ impl BuildGraphIndex {
     ) -> Result<BTreeMap<String, u128>> {
         let sh_prog_ident = self.require_ident("ProgrammaticIdentifier")?;
         let sh_in_ctx = self.require_ident("InContextOf")?;
+        let sh_em3_mod_path = self.ident_by_name.get("Em3ModulePath").copied();
+        let sh_em3_mod_name = self.ident_by_name.get("Em3ModuleName").copied();
+        let sh_list_sep = self.require_ident("ListElementSeparator")?;
+        let sh_type_any = self.require_ident("TypeAny")?;
         let sh_begin_fmt_rep =
             self.require_ident("BeginFormatRepresentation")?;
         let sh_end_fmt_rep = self.require_ident("EndFormatRepresentation")?;
@@ -836,8 +898,12 @@ impl BuildGraphIndex {
 
         let mut matching_ctx_ids: HashSet<u128> = HashSet::new();
         for node in &self.active_nodes {
-            if let Some(segs) = self.decode_filepath_node_segments(
+            if let Some(segs) = self.decode_module_path_node_segments(
                 &node.tokens,
+                sh_em3_mod_path,
+                sh_em3_mod_name,
+                sh_list_sep,
+                sh_type_any,
                 sh_begin_fmt_rep,
                 sh_end_fmt_rep,
                 sh_filepath_fmt,

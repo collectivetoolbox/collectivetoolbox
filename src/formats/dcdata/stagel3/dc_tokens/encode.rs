@@ -37,8 +37,8 @@ use super::{
 };
 use crate::DcChar;
 use crate::dc::{
-    DC_ASSIGN_SET, DC_BASE64_PADDING, DC_BEGIN_CODE_BLOCK,
-    DC_BEGIN_FORMAT_REPRESENTATION, DC_BEGIN_IDENTIFIER, DC_BEGIN_LIST,
+    DC_ASSIGN_SET, DC_BASE64_PADDING, DC_BEGIN_CODE_BLOCK, DC_BEGIN_IDENTIFIER,
+    DC_BEGIN_LIST,
     DC_BEGIN_LITERAL, DC_BEGIN_MODULE, DC_BEGIN_POSITIONAL_STRUCT_DECL,
     DC_BEGIN_POSITIONAL_STRUCT_VALUE, DC_BEGIN_ROUTINE, DC_BEGIN_ROUTINE_CALL,
     DC_BEGIN_ROUTINE_DECL, DC_BEGIN_SINGLE_LINE_COMMENT,
@@ -46,22 +46,21 @@ use crate::dc::{
     DC_BEGIN_TEST_BLOCK, DC_BEGIN_TEST_CASE, DC_BEGIN_TUPLE, DC_BEGIN_TYPE_DEF,
     DC_BEGIN_USE_IMPORT, DC_BITCAST_OP, DC_BOOLEAN_FALSE, DC_BOOLEAN_TRUE,
     DC_BREAK_LOOP, DC_CONTINUE_LOOP, DC_CONVERT_OP, DC_DECLARE_CONST,
-    DC_DECLARE_LET, DC_DECLARE_PUB, DC_ENCLOSING_ROUTINE, DC_END_CODE_BLOCK,
-    DC_END_ENCAPSULATION_BINARY, DC_END_FORMAT_REPRESENTATION,
+    DC_DECLARE_LET, DC_DECLARE_PUB, DC_EM3_MODULE_NAME, DC_EM3_MODULE_PATH,
+    DC_ENCLOSING_ROUTINE, DC_END_CODE_BLOCK, DC_END_ENCAPSULATION_BINARY,
     DC_END_IDENTIFIER, DC_END_LIST, DC_END_LITERAL, DC_END_MODULE,
     DC_END_POSITIONAL_STRUCT_DECL, DC_END_POSITIONAL_STRUCT_VALUE,
     DC_END_ROUTINE, DC_END_ROUTINE_CALL, DC_END_ROUTINE_DECL,
     DC_END_SINGLE_LINE_COMMENT, DC_END_STAGEL_LIST, DC_END_TEST_BLOCK,
     DC_END_TEST_CASE, DC_END_TUPLE, DC_END_TYPE_DEF, DC_END_USE_IMPORT,
-    DC_ESCAPE, DC_EVALUATE_VALUE_AS_ATOM, DC_FAULT_TRAP,
-    DC_FILE_PATH_DELIMITER, DC_FOR_EACH, DC_GET_POSITIONAL_FIELD_OP,
-    DC_IF_CONDITIONAL, DC_LIST_ELEMENT_SEPARATOR, DC_NAMESPACE_DECL,
-    DC_NEGATIVE, DC_NO_OP, DC_OPTIONAL_ABSENT, DC_QUOTE_FOLLOWING_DC_AS_ATOM,
-    DC_RETURN_ROUTINE, DC_ROUTINE_PARAM, DC_STAGEL_BUF_NEW, DC_STAGEL_BUF_TYPE,
-    DC_STAGEL_LIST_TYPE, DC_START_ENCAPSULATION_BINARY, DC_TEST_EXPECTED_OUT,
-    DC_TYPE_ANY, DC_TYPE_INTERSECTION, DC_TYPE_STRING, DC_TYPE_STRUCT,
-    DC_TYPE_TUPLE, DC_TYPED_VALUE_REF, DC_USE_IMPORT_ITEM, DC_WHILE_LOOP,
-    DC_WITH_POSITIONAL_FIELD_OP,
+    DC_ESCAPE, DC_EVALUATE_VALUE_AS_ATOM, DC_FAULT_TRAP, DC_FOR_EACH,
+    DC_GET_POSITIONAL_FIELD_OP, DC_IF_CONDITIONAL, DC_LIST_ELEMENT_SEPARATOR,
+    DC_NAMESPACE_DECL, DC_NEGATIVE, DC_NO_OP, DC_OPTIONAL_ABSENT,
+    DC_QUOTE_FOLLOWING_DC_AS_ATOM, DC_RETURN_ROUTINE, DC_ROUTINE_PARAM,
+    DC_STAGEL_BUF_NEW, DC_STAGEL_BUF_TYPE, DC_STAGEL_LIST_TYPE,
+    DC_START_ENCAPSULATION_BINARY, DC_TEST_EXPECTED_OUT, DC_TYPE_ANY,
+    DC_TYPE_STRING, DC_TYPE_STRUCT, DC_TYPE_TUPLE, DC_TYPED_VALUE_REF,
+    DC_USE_IMPORT_ITEM, DC_WHILE_LOOP, DC_WITH_POSITIONAL_FIELD_OP,
 };
 use crate::dc_number_minimal::{
     dc_base64_digit_to_char, u128_to_dc_number_chars,
@@ -93,8 +92,8 @@ pub(super) fn encode_top_decl_to_dc_tokens(
     Ok(out)
 }
 
-/// Encodes a PSR-4 module namespace path into canonical `f229` (`File path`)
-/// Token Dcs.
+/// Encodes a semantic module namespace path into canonical `Dc 1963`
+/// (`EM3 Module Path`) Token Dcs.
 pub(super) fn encode_filepath_dc_tokens(
     segments: &[String],
 ) -> Result<Vec<DcChar>> {
@@ -541,39 +540,32 @@ fn push_identifier(out: &mut Vec<DcChar>, name: &str) -> Result<()> {
 fn push_filepath(out: &mut Vec<DcChar>, segments: &[String]) -> Result<()> {
     ensure!(
         !segments.is_empty(),
-        "FilePath requires at least one segment"
+        "EM3 Module Path requires at least one segment"
     );
-    let path_fmt = format_dc_char_opt(FormatId::FilePath)?;
-    let name_fmt = format_dc_char_opt(FormatId::FileName)?;
 
-    out.push(DC_BEGIN_FORMAT_REPRESENTATION);
-    out.push(path_fmt);
+    out.push(DC_EM3_MODULE_PATH);
     out.push(DC_BEGIN_LIST);
-    out.push(DC_TYPE_INTERSECTION);
-    out.push(name_fmt);
-    out.push(DC_FILE_PATH_DELIMITER);
+    out.push(DC_BEGIN_TYPE_DEF);
+    out.push(DC_TYPE_ANY);
+    out.push(DC_END_TYPE_DEF);
 
     for (idx, seg) in segments.iter().enumerate() {
         ensure!(
             !seg.is_empty() && !seg.contains('/'),
-            "Invalid FilePath segment '{seg}'"
+            "Invalid EM3 Module Name segment '{seg}'"
         );
-        out.push(DC_BEGIN_FORMAT_REPRESENTATION);
-        out.push(name_fmt);
+        if idx > 0 {
+            out.push(DC_LIST_ELEMENT_SEPARATOR);
+        }
+        out.push(DC_EM3_MODULE_NAME);
         push_escaped_literal_frame(
             out,
             DC_TYPE_STRING,
             seg.chars().map(DcChar::from_char),
         );
-        out.push(DC_END_FORMAT_REPRESENTATION);
-
-        if idx.saturating_add(1) < segments.len() {
-            out.push(DC_FILE_PATH_DELIMITER);
-        }
     }
 
     out.push(DC_END_LIST);
-    out.push(DC_END_FORMAT_REPRESENTATION);
     Ok(())
 }
 

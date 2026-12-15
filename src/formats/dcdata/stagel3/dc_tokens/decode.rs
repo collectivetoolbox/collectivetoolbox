@@ -769,9 +769,39 @@ impl Decoder<'_> {
     }
 
     fn read_filepath(&mut self) -> Result<Vec<String>> {
+        if self.consume_if_role(DcRole::Em3ModulePath) {
+            self.expect_role(
+                DcRole::BeginList,
+                "Expected Dc 310 BeginList in EM3 Module Path",
+            )?;
+            if self.consume_if_role(DcRole::BeginTypeDef) {
+                let _ = self.next("Expected list element type inside Dc 262")?;
+                self.expect_role(
+                    DcRole::EndTypeDef,
+                    "Expected Dc 263 EndTypeDef in EM3 Module Path list header",
+                )?;
+            } else {
+                let _ = self.consume_if_role(DcRole::TypeAny);
+            }
+            let mut segs = Vec::new();
+            loop {
+                let _ = self.peek().context("Unclosed EM3 Module Path list")?;
+                if self.consume_if_role(DcRole::EndList) {
+                    break;
+                }
+                if !segs.is_empty() {
+                    let _ = self.consume_if_role(DcRole::ListElementSeparator);
+                }
+                segs.push(self.read_em3_module_name()?);
+            }
+            ensure!(!segs.is_empty(), "Empty EM3 Module Path segment list");
+            return Ok(segs);
+        }
+
+        // Legacy historical-pin fallback (`Dc 511 f229 ... Dc 512`).
         self.expect_role(
             DcRole::BeginFormatRepresentation,
-            "Expected Dc 511 BeginFormatRepresentation for FilePath",
+            "Expected Dc 1963 Em3ModulePath (or legacy Dc 511 FilePath)",
         )?;
         let fmt = self.next("Expected FilePath format Dc")?;
         let path_fmt = format_dc_char_opt(FormatId::FilePath)?;
@@ -815,6 +845,36 @@ impl Decoder<'_> {
         )?;
         ensure!(!segs.is_empty(), "Empty FilePath segment list");
         Ok(segs)
+    }
+
+    fn read_em3_module_name(&mut self) -> Result<String> {
+        self.expect_role(
+            DcRole::Em3ModuleName,
+            "Expected Dc 1962 Em3ModuleName",
+        )?;
+        self.expect_role(
+            DcRole::BeginLiteral,
+            "Expected Dc 260 BeginLiteral in EM3 Module Name",
+        )?;
+        self.expect_role(DcRole::BeginTypeDef, "Expected Dc 262 BeginTypeDef")?;
+        self.expect_role(DcRole::TypeString, "Expected Dc 264 TypeString")?;
+        self.expect_role(DcRole::EndTypeDef, "Expected Dc 263 EndTypeDef")?;
+
+        let raw = self.read_escaped_literal_dcs(
+            "Expected escaped module name char",
+            "Expected Dc 261 EndLiteral closing EM3 Module Name",
+        )?;
+        let mut seg = String::with_capacity(raw.len());
+        for ch in raw {
+            let uc = u32::try_from(ch.to_u128())
+                .ok()
+                .and_then(char::from_u32)
+                .with_context(|| {
+                    format!("Invalid EM3 Module Name char Dc {ch}")
+                })?;
+            seg.push(uc);
+        }
+        Ok(seg)
     }
 
     fn read_filename(&mut self, name_fmt: DcChar) -> Result<String> {
