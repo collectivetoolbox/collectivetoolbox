@@ -1258,13 +1258,13 @@ pub dcVal/dcBeginModule structNew dcVal: u64:1116304 u64:0 }.
 : @dc l8590029873
 pub dcVal/dcEndModule structNew dcVal: u64:1116305 u64:0 }.
 
-: Declares the PSR-4 module namespace path of the enclosing module.
+: Declares the semantic module namespace path of the enclosing module.
 : (Dc 2194).
 : @dc l8590029874
 pub dcVal/dcNamespaceDecl structNew dcVal: u64:1116306 u64:0 }.
 
 : Imports one or more exported bindings or routines from the specified
-: namespace path. (Dc 2195).
+: module namespace path. (Dc 2195).
 : @dc l8590029875
 pub dcVal/dcBeginUseImport structNew dcVal: u64:1116307 u64:0 }.
 

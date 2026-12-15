@@ -492,9 +492,9 @@ pub enum DcRole {
     BeginModule,
     /// Terminates a module begun by Dc 2192. (`2193`).
     EndModule,
-    /// Declares the PSR-4 module namespace path of the enclosing module. (`2194`).
+    /// Declares the semantic module namespace path of the enclosing module. (`2194`).
     NamespaceDecl,
-    /// Imports one or more exported bindings or routines from the specified namespace path. (`2195`).
+    /// Imports one or more exported bindings or routines from the specified module namespace path. (`2195`).
     BeginUseImport,
     /// Terminates a use import list begun by Dc 2195. (`2196`).
     EndUseImport,
