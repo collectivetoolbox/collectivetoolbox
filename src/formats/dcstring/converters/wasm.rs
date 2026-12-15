@@ -2344,8 +2344,13 @@ impl WasmStepStatus {
     }
 }
 
+/// Legacy V2 WebAssembly bytecode basic-block accounting version retained for
+/// historical `WasmReplayLog` (`Dc 1943..Dc 1944`) replay until V2/V3 quota
+/// instrumentation moves into `Dc 1936` (`issues/issues.md`).
+pub const WASM_V2_BYTECODE_ACCOUNTING_VERSION: u32 = 2;
+
 /// Version identifier for the portable WebAssembly resource-accounting rule set.
-pub const WASM_RESOURCE_ACCOUNTING_VERSION: u32 = 2;
+pub const WASM_RESOURCE_ACCOUNTING_VERSION: u32 = 3;
 
 /// Default maximum number of portable WASM compute quota units permitted in a [`DcWasmSession`].
 pub const DEFAULT_MAX_WASM_INSTRUCTIONS_PER_STEP: u64 = 10_000_000;
@@ -2691,8 +2696,9 @@ impl DcWasmResourceLimits {
         };
         let accounting_version = read_u32(0)?;
         ensure!(
-            accounting_version == WASM_RESOURCE_ACCOUNTING_VERSION,
-            "Unsupported WASM resource accounting version {accounting_version} (expected {WASM_RESOURCE_ACCOUNTING_VERSION})"
+            accounting_version == WASM_RESOURCE_ACCOUNTING_VERSION
+                || accounting_version == WASM_V2_BYTECODE_ACCOUNTING_VERSION,
+            "Unsupported WASM resource accounting version {accounting_version} (expected {WASM_RESOURCE_ACCOUNTING_VERSION} or {WASM_V2_BYTECODE_ACCOUNTING_VERSION})"
         );
         Ok(Self {
             accounting_version,
@@ -4910,17 +4916,24 @@ impl DcWasmSession {
         let instrumented_bytes = std::sync::OnceLock::new();
         let backend = effective_wasm_execution_backend(backend);
 
-        let matched_desc = match backend {
-            DcWasmExecutionBackend::Auto => {
-                #[cfg(any(test, feature = "wasm-substitutes"))]
-                ctb_wasm_substitutes::ensure_registered();
-                let wasm_sha256: [u8; 32] = Sha256::digest(wasm_bytes).into();
-                lookup_substitute(
-                    WASM_RESOURCE_ACCOUNTING_VERSION,
-                    &wasm_sha256,
-                )
+        let matched_desc = if resource_limits.accounting_version
+            == WASM_V2_BYTECODE_ACCOUNTING_VERSION
+        {
+            None
+        } else {
+            match backend {
+                DcWasmExecutionBackend::Auto => {
+                    #[cfg(any(test, feature = "wasm-substitutes"))]
+                    ctb_wasm_substitutes::ensure_registered();
+                    let wasm_sha256: [u8; 32] =
+                        Sha256::digest(wasm_bytes).into();
+                    lookup_substitute(
+                        WASM_RESOURCE_ACCOUNTING_VERSION,
+                        &wasm_sha256,
+                    )
+                }
+                DcWasmExecutionBackend::ForceTinyWasm => None,
             }
-            DcWasmExecutionBackend::ForceTinyWasm => None,
         };
 
         let (used_native_substitute, backend_init) = if let Some(desc) =
@@ -5154,6 +5167,19 @@ impl DcWasmSession {
     #[must_use]
     pub const fn used_native_substitute(&self) -> bool {
         self.used_native_substitute
+    }
+
+    /// Returns the uninstrumented `.wasm` bytes used to instantiate this session
+    /// (empty when instantiated directly from a pre-resolved substitute descriptor).
+    #[must_use]
+    pub fn raw_wasm_bytes(&self) -> &[u8] {
+        &self.raw_wasm_bytes
+    }
+
+    /// Returns the `Dc 641` System-block pin bound to this session's mailbox, if any.
+    #[must_use]
+    pub const fn most_recent_node_id(&self) -> Option<u128> {
+        self.most_recent_node_id
     }
 
     /// Returns the portable instrumented `.wasm` bytes executed by this session.
@@ -6696,15 +6722,6 @@ fn lookup_cached_graph_target_substitute(
 
     #[cfg(any(test, feature = "wasm-substitutes"))]
     {
-        use ctb_formats_dcdata::seed_graph::SystemWasmSubstituteTargetKind;
-
-        let is_pure_wasm_target = matches!(
-            target.kind,
-            SystemWasmSubstituteTargetKind::SupervisorKernel
-                | SystemWasmSubstituteTargetKind::StandaloneWasm
-                | SystemWasmSubstituteTargetKind::StandaloneWasmValueNode { .. }
-                | SystemWasmSubstituteTargetKind::WasmConverter { .. }
-        );
         if effective_wasm_execution_backend(DcWasmExecutionBackend::Auto)
             == DcWasmExecutionBackend::ForceTinyWasm
         {
@@ -6723,10 +6740,6 @@ fn lookup_cached_graph_target_substitute(
                 kind_tag,
                 pin_id,
             ));
-        }
-
-        if !is_pure_wasm_target {
-            return Ok(None);
         }
 
         static TARGET_SUB_CACHE: std::sync::OnceLock<
@@ -12941,8 +12954,8 @@ mod tests {
         doc.push_char(DcChar::from_short(316));
 
         emit_i32(&mut doc, 712, 64)?;
-        emit_i32(&mut doc, 712, 2)?;
-        emit_mem(&mut doc, 701, 2, 0)?; // accounting_version = 2
+        emit_i32(&mut doc, 712, 3)?;
+        emit_mem(&mut doc, 701, 2, 0)?; // accounting_version = 3
         for (addr, val) in [
             (68i32, 10_000_000_i64),
             (76, 256),
@@ -13036,10 +13049,10 @@ mod tests {
 
         emit_op(&mut doc, 658); // end if in_len == 0
 
-        // 3. Validate accounting_version == 2, max_instructions_per_step > 0, max_memory_pages > 0
+        // 3. Validate accounting_version == 3, max_instructions_per_step > 0, max_memory_pages > 0
         emit_i32(&mut doc, 712, 64)?;
         emit_mem(&mut doc, 687, 2, 0)?;
-        emit_i32(&mut doc, 712, 2)?;
+        emit_i32(&mut doc, 712, 3)?;
         emit_op(&mut doc, 718);
         emit_trap_if(&mut doc);
 
@@ -13262,7 +13275,7 @@ mod tests {
                 ..DcWasmResourceLimits::default()
             },
             DcWasmResourceLimits {
-                accounting_version: 3,
+                accounting_version: 4,
                 ..DcWasmResourceLimits::default()
             },
             DcWasmResourceLimits::default().with_max_instructions_per_step(0),

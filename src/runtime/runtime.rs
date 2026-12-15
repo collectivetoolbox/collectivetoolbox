@@ -262,6 +262,7 @@ use ctb_formats_dcstring::{
     DcChar, DcMstr, DcMstring, DcRole, DcShorthand, DcString,
     DcWasmResourceLimits, DcWasmSession, DcWasmWatchdogLimits, SeedGraphIndex,
     SyntaxRuleResolver, WASM_RESOURCE_ACCOUNTING_VERSION,
+    WASM_V2_BYTECODE_ACCOUNTING_VERSION,
     WasmResourceInterruption, WasmStepOutcome,
     converters::eval_pure_graph_capability_request, dc,
 };
@@ -442,10 +443,13 @@ impl SystemSupervisorAdmission {
             )?;
         ensure!(
             validated_user_limits.accounting_version
-                == WASM_RESOURCE_ACCOUNTING_VERSION,
-            "Unsupported WASM resource accounting version {} in user quota configuration (expected {})",
+                == WASM_RESOURCE_ACCOUNTING_VERSION
+                || validated_user_limits.accounting_version
+                    == WASM_V2_BYTECODE_ACCOUNTING_VERSION,
+            "Unsupported WASM resource accounting version {} in user quota configuration (expected {} or {})",
             validated_user_limits.accounting_version,
-            WASM_RESOURCE_ACCOUNTING_VERSION
+            WASM_RESOURCE_ACCOUNTING_VERSION,
+            WASM_V2_BYTECODE_ACCOUNTING_VERSION
         );
         ensure!(
             validated_user_limits.max_instructions_per_step > 0,
@@ -2424,7 +2428,9 @@ impl ExecutionContext {
         ctb_wasm_substitutes::ensure_registered();
         ensure!(
             recorded_trace.accounting_version
-                == WASM_RESOURCE_ACCOUNTING_VERSION,
+                == WASM_RESOURCE_ACCOUNTING_VERSION
+                || recorded_trace.accounting_version
+                    == WASM_V2_BYTECODE_ACCOUNTING_VERSION,
             "Replay accounting_version mismatch: recorded {}, runtime {}",
             recorded_trace.accounting_version,
             WASM_RESOURCE_ACCOUNTING_VERSION
@@ -3107,7 +3113,9 @@ impl ExecutionContext {
     ) -> Result<WasmExecutionTrace> {
         ensure!(
             recorded_trace.accounting_version
-                == WASM_RESOURCE_ACCOUNTING_VERSION,
+                == WASM_RESOURCE_ACCOUNTING_VERSION
+                || recorded_trace.accounting_version
+                    == WASM_V2_BYTECODE_ACCOUNTING_VERSION,
             "Replay accounting_version mismatch: recorded {}, runtime {}",
             recorded_trace.accounting_version,
             WASM_RESOURCE_ACCOUNTING_VERSION
