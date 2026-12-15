@@ -610,7 +610,7 @@ impl ExecutionContext {
                 let pin_id = session.most_recent_node_id();
                 *session = DcWasmSession::from_wasm_bytes_with_limits_and_backend(
                     &raw_wasm,
-                    &log.initial_input_dcmm,
+                    &log.initial_input,
                     pin_id,
                     recorded_limits,
                     DcWasmExecutionBackend::ForceTinyWasm,
