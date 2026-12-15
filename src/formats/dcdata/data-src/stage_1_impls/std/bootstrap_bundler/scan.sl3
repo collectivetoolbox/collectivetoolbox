@@ -740,6 +740,77 @@ pub v/l/dcVal/buildSyntheticModuleTokens b/isStager b/hasNs
     bufPush /out if /isStager /dcEndStagerModule /dcEndModule.
     bufFreeze /out.
 
+: Rewrites top-level `Dc 2194` and `Dc 2195` module-path headers in a
+: StageL/StageR module stream to `hdrMode` (`no-op` when `hdrMode ==
+: 0`).
+pub v/l/dcVal/normalizeModuleStreamHdrMode l/dcVal/tokens u8/hdrMode
+    if eq /hdrMode u8:0 } return /tokens.
+    const dcVal/z dcNew u64:0 u64:0.
+    const u64/n len /tokens.
+    let buf/dcVal/out bufNew dcVal: add /n u64:64.
+    let u64/pos u64:0.
+    while lt /pos /n
+        const u64/openPos skipAllComments /tokens /pos.
+        bufExtend /out slice /tokens /pos /openPos.
+        if ge /openPos /n } break.
+        const dcVal/openTok dcAtOr /tokens /openPos /z.
+        let dcVal/closeTok /dcEndModule.
+        if eq /openTok /dcBeginStagerModule
+            set /closeTok /dcEndStagerModule.
+        elif ne /openTok /dcBeginModule
+            return /tokens.
+        const u64/modEnd
+            skipBalancedFrame /tokens /openPos /openTok /closeTok.
+        bufPush /out /openTok.
+        let u64/p add /openPos u64:1.
+        const u64/nsPos skipAllComments /tokens /p.
+        bufExtend /out slice /tokens /p /nsPos.
+        set /p /nsPos.
+        if lt /p /modEnd
+            if eq dcAtOr /tokens /p /z } /dcOptionalAbsent
+                bufPush /out /dcOptionalAbsent.
+                set /p add /p u64:1.
+            elif eq dcAtOr /tokens /p /z } /dcNamespaceDecl
+                const tup: b l/l/u8 u64 }/fpr
+                    readFilePathSegs /tokens add /p u64:1.
+                if not field /fpr u32:0 } } return /tokens.
+                bufPush /out /dcNamespaceDecl.
+                bufExtend /out
+                    encodeFilePathVariant
+                        field /fpr u32:1
+                        l/u128Val: }
+                        u8:0
+                        /hdrMode.
+                set /p field /fpr u32:2.
+        while lt /p /modEnd
+            const u64/uPos skipAllComments /tokens /p.
+            if
+                or
+                    ge /uPos /modEnd
+                    ne dcAtOr /tokens /uPos /z } /dcBeginUseImport
+                break.
+            bufExtend /out slice /tokens /p /uPos.
+            const tup: b l/l/u8 u64 }/ufp
+                readFilePathSegs /tokens add /uPos u64:1.
+            if not field /ufp u32:0 } } return /tokens.
+            const u64/endU
+                skipBalancedFrame /tokens
+                    /uPos
+                    /dcBeginUseImport
+                    /dcEndUseImport.
+            bufPush /out /dcBeginUseImport.
+            bufExtend /out
+                encodeFilePathVariant
+                    field /ufp u32:1
+                    l/u128Val: }
+                    u8:0
+                    /hdrMode.
+            bufExtend /out slice /tokens field /ufp u32:2 } /endU.
+            set /p /endU.
+        bufExtend /out slice /tokens /p /modEnd.
+        set /pos /modEnd.
+    bufFreeze /out.
+
 : Insertion-sorts `items` by `(catRank, subjId)`.
 : @dc l8590044067
 pub v/l/graphDeclItem/sortGraphDeclItems l/graphDeclItem/items
@@ -1050,9 +1121,10 @@ pub v/l/dcVal/buildStageRBytesEntryModule dcVal/routineDc
     bufPush /out /dcEndStagerModule.
     bufFreeze /out.
 
-: Builds StageR 3 `(dcs -> dcs)` `step` entry module (`Dc 2221`).
-: @dc l8590044074
-pub v/l/dcVal/buildStageRDcsEntryModule dcVal/routineDc
+: Builds StageR 3 `(dcs -> dcs)` `step` entry module (`Dc 2221`) using
+: `hdrMode` (`0` = `Dc 1963`, `2` = legacy `Dc 511 f229`).
+pub v/l/dcVal/buildStageRDcsEntryModuleWithHdr dcVal/routineDc
+        u8/hdrMode
     let buf/dcVal/out bufNew dcVal: u64:96.
     bufPush /out /dcBeginStagerModule.
     bufPush /out /dcOptionalAbsent.
@@ -1062,7 +1134,7 @@ pub v/l/dcVal/buildStageRDcsEntryModule dcVal/routineDc
             l/l/u8: b"std" b"dcs" }
             l/u128Val: }
             u8:0
-            u8:0.
+            /hdrMode.
     bufPush /out /dcUseImportItem.
     bufExtend /out tokIdent b"decodeDcsDctf".
     bufPush /out /dcOptionalAbsent.
@@ -1112,3 +1184,8 @@ pub v/l/dcVal/buildStageRDcsEntryModule dcVal/routineDc
     bufPush /out /dcEndRoutineDecl.
     bufPush /out /dcEndStagerModule.
     bufFreeze /out.
+
+: Builds StageR 3 `(dcs -> dcs)` `step` entry module (`Dc 2221`).
+: @dc l8590044074
+pub v/l/dcVal/buildStageRDcsEntryModule dcVal/routineDc
+    buildStageRDcsEntryModuleWithHdr /routineDc u8:0.

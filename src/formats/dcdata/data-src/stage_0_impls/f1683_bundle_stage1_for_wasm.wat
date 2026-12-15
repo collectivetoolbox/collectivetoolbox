@@ -2194,6 +2194,76 @@
     (call $tok_push_cp $out $DC_END_MODULE)
     (get $out))
 
+  ;; Rewrites top-level `Dc 2194` and `Dc 2195` module-path headers in `$tb` to `$hdr_mode` (`no-op` when `$hdr_mode == 0`).
+  (func $normalize_module_stream_hdr_mode (param $tb i32) (param $hdr_mode i32) (result i32)
+    (local $n        i32)
+    (local $out      i32)
+    (local $pos      i32)
+    (local $open_pos i32)
+    (local $open_cp  i32)
+    (local $close_cp i32)
+    (local $mod_end  i32)
+    (local $p        i32)
+    (local $ns_pos   i32)
+    (local $u_pos    i32)
+    (local $u_segs   i32)
+    (local $u_after  i32)
+    (local $end_u    i32)
+    (when (i32.eqz $hdr_mode) (return $tb))
+    (set $n (call $tok_count $tb))
+    (set $out (call $tok_buf_new (i32.add $n 64)))
+    (set $pos 0)
+    (block $done
+      (loop $lp
+        (br_if $done (i32.ge_u $pos $n))
+        (set $open_pos (call $skip_all_comments $tb $pos))
+        (call $tok_extend_range $out $tb $pos $open_pos)
+        (br_if $done (i32.ge_u $open_pos $n))
+        (set $open_cp (call $tok_cp $tb $open_pos))
+        (if (i32.eq $open_cp $DC_BEGIN_STAGER_MODULE)
+          (then (set $close_cp $DC_END_STAGER_MODULE))
+          (else
+            (when (i32.ne $open_cp $DC_BEGIN_MODULE) (return $tb))
+            (set $close_cp $DC_END_MODULE)))
+        (set $mod_end (call $skip_balanced_frame $tb $open_pos $open_cp $close_cp))
+        (call $tok_push_cp $out $open_cp)
+        (set $p (i32.add $open_pos 1))
+        (set $ns_pos (call $skip_all_comments $tb $p))
+        (call $tok_extend_range $out $tb $p $ns_pos)
+        (set $p $ns_pos)
+        (when (i32.lt_u $p $mod_end)
+          (if (i32.eq (call $tok_cp $tb $p) $DC_OPTIONAL_ABSENT)
+            (then
+              (call $tok_push_cp $out $DC_OPTIONAL_ABSENT)
+              (set $p (i32.add $p 1)))
+            (else
+              (when (i32.eq (call $tok_cp $tb $p) $DC_NAMESPACE_DECL)
+                (when (i32.eqz (call $read_filepath_segs $tb (i32.add $p 1)))
+                  (return $tb))
+                (call $tok_push_cp $out $DC_NAMESPACE_DECL)
+                (call $tok_extend $out (call $encode_filepath_variant $ret_i32_a 0 0 $hdr_mode))
+                (set $p $ret_i32_b)))))
+        (block $udone
+          (loop $ulp
+            (br_if $udone (i32.ge_u $p $mod_end))
+            (set $u_pos (call $skip_all_comments $tb $p))
+            (br_if $udone (i32.or (i32.ge_u $u_pos $mod_end) (i32.ne (call $tok_cp $tb $u_pos) $DC_BEGIN_USE_IMPORT)))
+            (call $tok_extend_range $out $tb $p $u_pos)
+            (when (i32.eqz (call $read_filepath_segs $tb (i32.add $u_pos 1)))
+              (return $tb))
+            (set $u_segs $ret_i32_a)
+            (set $u_after $ret_i32_b)
+            (set $end_u (call $skip_balanced_frame $tb $u_pos $DC_BEGIN_USE_IMPORT $DC_END_USE_IMPORT))
+            (call $tok_push_cp $out $DC_BEGIN_USE_IMPORT)
+            (call $tok_extend $out (call $encode_filepath_variant $u_segs 0 0 $hdr_mode))
+            (call $tok_extend_range $out $tb $u_after $end_u)
+            (set $p $end_u)
+            (br $ulp)))
+        (call $tok_extend_range $out $tb $p $mod_end)
+        (set $pos $mod_end)
+        (br $lp)))
+    (get $out))
+
   ;; Builds the canonical StageL 3 `step` adapter (`v/l/u8/step l/u8/input :: dc/<sh> /input.`).
   (func $build_stagel_converter_entry_module (param $conv_lo i64) (param $conv_hi i64) (result i32)
     (local $out   i32)
@@ -2231,6 +2301,76 @@
     (call $tok_push_cp $out $DC_END_ROUTINE_CALL)
     (call $tok_push_cp $out $DC_END_ROUTINE_DECL)
     (call $tok_push_cp $out $DC_END_MODULE)
+    (get $out))
+
+  ;; Rewrites top-level `Dc 2194` and `Dc 2195` module-path headers in `$tb` to `$hdr_mode` (`no-op` when `$hdr_mode == 0`).
+  (func $normalize_module_stream_hdr_mode (param $tb i32) (param $hdr_mode i32) (result i32)
+    (local $n        i32)
+    (local $out      i32)
+    (local $pos      i32)
+    (local $open_pos i32)
+    (local $open_cp  i32)
+    (local $close_cp i32)
+    (local $mod_end  i32)
+    (local $p        i32)
+    (local $ns_pos   i32)
+    (local $u_pos    i32)
+    (local $u_segs   i32)
+    (local $u_after  i32)
+    (local $end_u    i32)
+    (when (i32.eqz $hdr_mode) (return $tb))
+    (set $n (call $tok_count $tb))
+    (set $out (call $tok_buf_new (i32.add $n 64)))
+    (set $pos 0)
+    (block $done
+      (loop $lp
+        (br_if $done (i32.ge_u $pos $n))
+        (set $open_pos (call $skip_all_comments $tb $pos))
+        (call $tok_extend_range $out $tb $pos $open_pos)
+        (br_if $done (i32.ge_u $open_pos $n))
+        (set $open_cp (call $tok_cp $tb $open_pos))
+        (if (i32.eq $open_cp $DC_BEGIN_STAGER_MODULE)
+          (then (set $close_cp $DC_END_STAGER_MODULE))
+          (else
+            (when (i32.ne $open_cp $DC_BEGIN_MODULE) (return $tb))
+            (set $close_cp $DC_END_MODULE)))
+        (set $mod_end (call $skip_balanced_frame $tb $open_pos $open_cp $close_cp))
+        (call $tok_push_cp $out $open_cp)
+        (set $p (i32.add $open_pos 1))
+        (set $ns_pos (call $skip_all_comments $tb $p))
+        (call $tok_extend_range $out $tb $p $ns_pos)
+        (set $p $ns_pos)
+        (when (i32.lt_u $p $mod_end)
+          (if (i32.eq (call $tok_cp $tb $p) $DC_OPTIONAL_ABSENT)
+            (then
+              (call $tok_push_cp $out $DC_OPTIONAL_ABSENT)
+              (set $p (i32.add $p 1)))
+            (else
+              (when (i32.eq (call $tok_cp $tb $p) $DC_NAMESPACE_DECL)
+                (when (i32.eqz (call $read_filepath_segs $tb (i32.add $p 1)))
+                  (return $tb))
+                (call $tok_push_cp $out $DC_NAMESPACE_DECL)
+                (call $tok_extend $out (call $encode_filepath_variant $ret_i32_a 0 0 $hdr_mode))
+                (set $p $ret_i32_b)))))
+        (block $udone
+          (loop $ulp
+            (br_if $udone (i32.ge_u $p $mod_end))
+            (set $u_pos (call $skip_all_comments $tb $p))
+            (br_if $udone (i32.or (i32.ge_u $u_pos $mod_end) (i32.ne (call $tok_cp $tb $u_pos) $DC_BEGIN_USE_IMPORT)))
+            (call $tok_extend_range $out $tb $p $u_pos)
+            (when (i32.eqz (call $read_filepath_segs $tb (i32.add $u_pos 1)))
+              (return $tb))
+            (set $u_segs $ret_i32_a)
+            (set $u_after $ret_i32_b)
+            (set $end_u (call $skip_balanced_frame $tb $u_pos $DC_BEGIN_USE_IMPORT $DC_END_USE_IMPORT))
+            (call $tok_push_cp $out $DC_BEGIN_USE_IMPORT)
+            (call $tok_extend $out (call $encode_filepath_variant $u_segs 0 0 $hdr_mode))
+            (call $tok_extend_range $out $tb $u_after $end_u)
+            (set $p $end_u)
+            (br $ulp)))
+        (call $tok_extend_range $out $tb $p $mod_end)
+        (set $pos $mod_end)
+        (br $lp)))
     (get $out))
 
   ;; ---------------------------------------------------------------------------
@@ -3803,6 +3943,19 @@
         (set $hm (i32.add $hm 1))
         (br $hlp)))
     (get $found))
+
+  ;; Returns `0` (`Dc 1963`) if `Dc 1963` exists in the active snapshot, `2` (legacy `Dc 511 f229`) on pre-`1963` pins, or `-1` on query error.
+  (func $snapshot_module_path_hdr_mode (result i32)
+    (local $trs i32)
+    (set $trs
+      (call $query_active_triples
+        $DC_HAS_A
+        1 (i64.extend_i32_u (i32.const $DC_EM3_MODULE_PATH)) (i64.const 0)
+        0 (i64.const 0) (i64.const 0)))
+    (when (i32.eqz $trs) (return -1))
+    (if (result i32) (i32.gt_u (call $buf_count_i32 $trs) 0)
+      (then (i32.const 0))
+      (else (i32.const 2))))
 
   ;; Resolves active pure Stage 1 decomposition (`611`, `571`, `614`, or `Dc 2240` self) for `($subj_lo, $subj_hi)`.
   ;; Returns `0` absent, `1` present (`$ret_i32_a = tb`), `2` error.
@@ -6045,6 +6198,11 @@
     (local $caller_mods i32)
     (local $dep_list    i32)
     (local $caller_set  i32)
+    (local $hdr_mode    i32)
+    (local $any_hdr     i32)
+    (local $cmi         i32)
+    (local $cmn         i32)
+    (local $cm_ptr      i32)
     (local $post_mods   i32)
     (local $final_mods  i32)
     (local $bundled_tb  i32)
@@ -6151,11 +6309,40 @@
     (set $caller_set $ret_i32_b)
 
     (if (i32.eqz (call $buf_count_i32 $dep_list))
-      (then (set $bundled_tb $caller_tb))
+      (then
+        (set $any_hdr 0)
+        (set $cmn (call $buf_count_i32 $caller_mods))
+        (set $cmi 0)
+        (block $hchk
+          (loop $hlp
+            (br_if $hchk (i32.ge_u $cmi $cmn))
+            (set $cm_ptr (call $buf_get_i32 $caller_mods $cmi))
+            (when
+              (i32.or
+                (i32.gt_u (call $buf_count_i32 (i32.load offset=24 $cm_ptr)) 0)
+                (i32.gt_u (call $buf_count_i32 (i32.load offset=28 $cm_ptr)) 0))
+              (set $any_hdr 1)
+              (br $hchk))
+            (set $cmi (i32.add $cmi 1))
+            (br $hlp)))
+        (if $any_hdr
+          (then
+            (set $hdr_mode (call $snapshot_module_path_hdr_mode))
+            (when (i32.lt_s $hdr_mode 0)
+              (return (call $finish_with_toks (global.get $err_toks))))
+            (set $bundled_tb (call $normalize_module_stream_hdr_mode $caller_tb $hdr_mode)))
+          (else
+            (set $bundled_tb $caller_tb))))
       (else
+        (set $hdr_mode (call $snapshot_module_path_hdr_mode))
+        (when (i32.lt_s $hdr_mode 0)
+          (return (call $finish_with_toks (global.get $err_toks))))
         (set $post_mods (call $absorb_private_graph_helpers $caller_mods $caller_set $dep_list))
         (set $final_mods (call $condense_bundled_mod_sccs $post_mods))
-        (set $bundled_tb (call $render_and_topo_emit_mods $caller_mods $final_mods $caller_tb))))
+        (set $bundled_tb
+          (call $normalize_module_stream_hdr_mode
+            (call $render_and_topo_emit_mods $caller_mods $final_mods $caller_tb)
+            $hdr_mode))))
 
     (set $with_kv_tb (call $prepend_stage0_kv_map $bundled_tb))
     (when (i32.eqz $with_kv_tb)

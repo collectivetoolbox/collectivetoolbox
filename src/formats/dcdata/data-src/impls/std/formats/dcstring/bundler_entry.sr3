@@ -61,7 +61,7 @@ use std/formats/dcstring/bundler:
     scanDcRefsInRange collectLocalDcsAndStagerFlag
     parseCallerModuleStream resolveEntityNamespace bundleDcModuleDeps
     prependStage0KvMap buildStageLConverterEntryModule
-    findFilePathContextNodes
+    findFilePathContextNodes snapshotModulePathHdrMode
 }.
 
 : Builds a StageR 3 `step` adapter (`v/l/u8/step l/u8/input`) calling
@@ -93,9 +93,9 @@ pub v/l/dc/buildStageRBytesEntryModule dc/routineDc
 
 : Builds a StageR 3 `step` adapter (`v/l/u8/step l/u8/input`) that
 : decodes DcTF bytes via `std/dcs:decodeDcsDctf`, calls `(dcs -> dcs)`
-: `routineDc`, and re-encodes via `std/dcs:encodeDcsDctf`.
-: @dc l8590028887
-pub v/l/dc/buildStageRDcsEntryModule dc/routineDc
+: `routineDc`, and re-encodes via `std/dcs:encodeDcsDctf` using
+: `hdrMode` (`0` = `Dc 1963`, `2` = legacy `Dc 511 f229`).
+pub v/l/dc/buildStageRDcsEntryModuleWithHdr dc/routineDc u8/hdrMode
     let buf/dc/out bufNew dc: u64:96.
     bufPush /out /dcBeginStagerModule.
     bufPush /out /dcOptionalAbsent.
@@ -105,7 +105,7 @@ pub v/l/dc/buildStageRDcsEntryModule dc/routineDc
             l/l/u8: b"std" b"dcs" }
             l/u128: }
             u8:0
-            u8:0.
+            /hdrMode.
     bufPush /out /dcUseImportItem.
     bufExtend /out tokIdent b"decodeDcsDctf".
     bufPush /out /dcOptionalAbsent.
@@ -155,6 +155,13 @@ pub v/l/dc/buildStageRDcsEntryModule dc/routineDc
     bufPush /out /dcEndRoutineDecl.
     bufPush /out /dcEndStagerModule.
     bufFreeze /out.
+
+: Builds a StageR 3 `step` adapter (`v/l/u8/step l/u8/input`) that
+: decodes DcTF bytes via `std/dcs:decodeDcsDctf`, calls `(dcs -> dcs)`
+: `routineDc`, and re-encodes via `std/dcs:encodeDcsDctf`.
+: @dc l8590028887
+pub v/l/dc/buildStageRDcsEntryModule dc/routineDc
+    buildStageRDcsEntryModuleWithHdr /routineDc u8:0.
 
 : Verifies that `std/dcs` in `cli` exports both `decodeDcsDctf` and
 : `encodeDcsDctf`.
@@ -769,6 +776,7 @@ pub v/tup: b l/u8 l/u8 }/bridgeBuildRoutineEntryModule
                             b"-> dcs) routine signature"
             }.
     const capBoolRes/expOk verifyStdDcsExports /cli.
+    set /cli field /expOk cli:.
     if not field /expOk ok:
         return
             tupNew:
@@ -785,9 +793,15 @@ pub v/tup: b l/u8 l/u8 }/bridgeBuildRoutineEntryModule
                             b"Namespace std//dcs does not export dec"
                             b"odeDcsDctf and encodeDcsDctf"
             }.
+    const tup: capClient b u8 l/dc }/hmRes
+        snapshotModulePathHdrMode /cli.
+    if not field /hmRes u32:1
+        return
+            tupNew: false b"" encodeDcStream field /hmRes u32:3 } } }.
     tupNew:
         true
-        encodeDcStream buildStageRDcsEntryModule /rDc
+        encodeDcStream
+            buildStageRDcsEntryModuleWithHdr /rDc field /hmRes u32:2
         b""
     }.
 
@@ -904,8 +918,14 @@ v/l/dc/bundleRoutineEntryTokens capClient/cliIn dc/rDc u8/abiMode
                 concat
                     b"Namespace std//dcs does not export decodeDcsDc"
                     b"tf and encodeDcsDctf".
+    const tup: capClient b u8 l/dc }/hmRes
+        snapshotModulePathHdrMode /cli.
+    set /cli field /hmRes u32:0.
+    if not field /hmRes u32:1 } } return field /hmRes u32:3.
     const capCallRes/b3
-        bundleDcModuleDeps /cli buildStageRDcsEntryModule /rDc } true.
+        bundleDcModuleDeps /cli
+            buildStageRDcsEntryModuleWithHdr /rDc field /hmRes u32:2
+            true.
     field /b3 payload:.
 
 : WASM-callable `(dcs -> dcs)` StageL 3 module bundler and Stage 0

@@ -32,7 +32,7 @@ use std/dctf:
 }.
 use std/dc:
     dcBeginIdentifier dcBeginModule dcBeginRoutine dcBeginRoutineDecl
-    dcBeginStagerModule dcBeginUseImport dcBooleanTrue
+    dcBeginStagerModule dcBeginUseImport dcBooleanTrue dcEm3ModulePath
     dcEndRoutineDecl dcEndUseImport dcEquivalentRepresentations dcHasA
     dcInContextOf dcNamespaceDecl dcOptionalAbsent dcParamSlurpy
     dcProgrammaticIdentifier dcRoutineParam dcStagelListType
@@ -712,6 +712,25 @@ pub v/tup: rawClient b b l/dcVal }/verifyStdDcsExports rawClient/cliIn
                             return
                                 tupNew: /cli true true l/dcVal: } }.
     tupNew: /cli true and /hasDec /hasEnc } l/dcVal: } }.
+
+: Determines whether `cliIn` defines `Dc 1963` (`EM3 Module Path`) ->
+: `(cli, ok, hdrMode, errTokens)` (`hdrMode = 0` for `Dc 1963`,
+: `2` for legacy `Dc 511 f229`).
+pub v/tup: rawClient b u8 l/dcVal }/snapshotModulePathHdrMode
+        rawClient/cliIn
+    const dcVal/z dcNew u64:0 u64:0.
+    const tup: rawClient b l/tripleRec l/dcVal }/tr
+        queryActiveTriples /cliIn
+            /dcHasA
+            true
+            /dcEm3ModulePath
+            false
+            /z.
+    if not field /tr u32:1
+        return
+            tupNew: field /tr u32:0 } false u8:0 field /tr u32:3 } }.
+    const u8/hm if gt len field /tr u32:2 } } u64:0 } u8:0 u8:2.
+    tupNew: field /tr u32:0 } true /hm l/dcVal: } }.
 
 : Skips an identifier (`Dc 270..271`) or atom Dc at `pos`.
 : @dc l8590044003

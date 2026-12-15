@@ -50,10 +50,10 @@ use std/formats/dcdata/graph_client:
 }.
 use std/formats/dcstring/bundler:
     bundleDcModuleDeps prependStage0KvMap
-    buildStageLConverterEntryModule
+    buildStageLConverterEntryModule snapshotModulePathHdrMode
 }.
 use std/formats/dcstring/bundler_entry:
-    buildStageRBytesEntryModule buildStageRDcsEntryModule
+    buildStageRBytesEntryModule buildStageRDcsEntryModuleWithHdr
     verifyStdDcsExports inspectStandaloneGraphRoutine
 }.
 
@@ -1019,7 +1019,23 @@ pub v/tup: capRawBytesRes u8 l/convStep }/compileGraphRoutineWasm
                         }
                         u8:2 /pool
                     }.
-            set /srEntry buildStageRDcsEntryModule /routineDc.
+            const tup: capClient b u8 l/dc }/hmRes
+                snapshotModulePathHdrMode /cli.
+            set /cli field /hmRes u32:0.
+            if not field /hmRes u32:1
+                return
+                    tupNew:
+                        structNew capRawBytesRes:
+                            cli: /cli
+                            ok: false
+                            rawBytes: b""
+                            errTokens: field /hmRes u32:3
+                        }
+                        u8:2 /pool
+                    }.
+            set /srEntry
+                buildStageRDcsEntryModuleWithHdr /routineDc
+                    field /hmRes u32:2.
         const convListRes/dirSr
             findDirectOneHopConverter /cli
                 l/u128: u128FromDc /dcBeginStagerModule } }

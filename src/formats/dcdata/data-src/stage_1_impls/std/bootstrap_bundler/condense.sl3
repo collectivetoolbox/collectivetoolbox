@@ -33,12 +33,12 @@ use std/bootstrap_bundler/framing:
 use std/bootstrap_bundler/raw_client: rawClient }.
 use std/bootstrap_bundler/scan:
     graphDeclItem bundledMod flipDeclTokensPub extractTopUseItems
-    buildSyntheticModuleTokens sortGraphDeclItems
-    parseCallerModuleStream
+    buildSyntheticModuleTokens normalizeModuleStreamHdrMode
+    sortGraphDeclItems parseCallerModuleStream
 }.
 use std/bootstrap_bundler/namespace:
     transitiveDepsRes collectTransitiveDepMods
-    propagateTransitiveStagerDecls
+    propagateTransitiveStagerDecls snapshotModulePathHdrMode
 }.
 
 : Map entry `(0=id, 1=modIdx)` recording which module owns a local Dc.
@@ -619,12 +619,33 @@ pub v/tup: rawClient b l/dcVal }/bundleDcModuleDeps rawClient/cli
     const l/bundledMod/callerMods field /cmRes u32:1.
     const transitiveDepsRes/tr
         collectTransitiveDepMods /cli /callerMods /allowStager.
-    const rawClient/curCli field /tr u32:0.
+    let rawClient/curCli field /tr u32:0.
     if not field /tr u32:1
         return tupNew: /curCli false field /tr u32:3 } }.
     const l/bundledMod/depList field /tr u32:2.
     if eq len /depList } u64:0
-        return tupNew: /curCli true /callerTokens }.
+        let b/anyCallerHdr false.
+        foreach bundledMod/cm: /callerMods
+            if
+                or
+                    gt len field /cm u32:8 } } u64:0
+                    gt len field /cm u32:9 } } u64:0
+                set /anyCallerHdr true.
+                break.
+        if not /anyCallerHdr
+            return tupNew: /curCli true /callerTokens }.
+    const tup: rawClient b u8 l/dcVal }/hmRes
+        snapshotModulePathHdrMode /curCli.
+    set /curCli field /hmRes u32:0.
+    if not field /hmRes u32:1
+        return tupNew: /curCli false field /hmRes u32:3 } }.
+    const u8/hdrMode field /hmRes u32:2.
+    if eq len /depList } u64:0
+        return
+            tupNew:
+                /curCli true
+                normalizeModuleStreamHdrMode /callerTokens /hdrMode
+            }.
     const l/bundledMod/normDeps
         if /allowStager
             propagateTransitiveStagerDecls /depList.
@@ -636,7 +657,9 @@ pub v/tup: rawClient b l/dcVal }/bundleDcModuleDeps rawClient/cli
             /normDeps.
     const l/bundledMod/finalMods condenseBundledModSccs /postMods.
     const l/dcVal/bundled
-        renderAndTopoEmitBundledMods /callerMods
-            /finalMods
-            /callerTokens.
+        normalizeModuleStreamHdrMode
+            renderAndTopoEmitBundledMods /callerMods
+                /finalMods
+                /callerTokens
+            /hdrMode.
     tupNew: /curCli true /bundled }.

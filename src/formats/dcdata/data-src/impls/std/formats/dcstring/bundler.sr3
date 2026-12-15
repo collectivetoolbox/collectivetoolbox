@@ -483,6 +483,110 @@ pub v/capU128ListRes/findFilePathContextNodes capClient/cli
         errTokens: l/dc: }
     }.
 
+: Determines whether `cliIn` defines `Dc 1963` (`EM3 Module Path`) ->
+: `(cli, ok, hdrMode, errTokens)` where `hdrMode = 0` (`Dc 1963`) when
+: `Dc 1963` exists in `cliIn` and `hdrMode = 2` (legacy `Dc 511 f229`)
+: on historical snapshots predating `Dc 1963`.
+pub v/tup: capClient b u8 l/dc }/snapshotModulePathHdrMode
+        capClient/cliIn
+    const capTripleListRes/tr
+        queryTriples /cliIn
+            true
+            /dcHasA
+            true
+            /dcEm3ModulePath
+            false
+            dc:0.
+    if not field /tr ok:
+        return
+            tupNew:
+                field /tr cli:
+                false u8:0
+                field /tr errTokens:
+            }.
+    const u8/hm if gt len field /tr triples: } } u64:0 } u8:0 u8:2.
+    tupNew: field /tr cli: } true /hm l/dc: } }.
+
+: Rewrites top-level `Dc 2194` and `Dc 2195` module-path headers in a
+: StageL/StageR module stream to `hdrMode` (`no-op` when `hdrMode ==
+: 0`).
+pub v/l/dc/normalizeModuleStreamHdrMode l/dc/tokens u8/hdrMode
+    if eq /hdrMode u8:0 } return /tokens.
+    const u64/n len /tokens.
+    let buf/dc/out bufNew dc: wrapAdd /n u64:64.
+    let u64/pos u64:0.
+    while lt /pos /n
+        const u64/openPos skipAllComments /tokens /pos.
+        match slice /tokens /pos /openPos
+            case some l/dc/pre: bufExtend /out /pre.
+            case none: nop.
+        if ge /openPos /n } break.
+        const dc/openTok dcAtOr /tokens /openPos dc:0.
+        let dc/closeTok /dcEndModule.
+        if eq /openTok /dcBeginStagerModule
+            set /closeTok /dcEndStagerModule.
+        elif ne /openTok /dcBeginModule
+            return /tokens.
+        const u64/modEnd
+            skipBalancedFrame /tokens /openPos /openTok /closeTok.
+        bufPush /out /openTok.
+        let u64/p wrapAdd /openPos u64:1.
+        const u64/nsPos skipAllComments /tokens /p.
+        match slice /tokens /p /nsPos
+            case some l/dc/c1: bufExtend /out /c1.
+            case none: nop.
+        set /p /nsPos.
+        if lt /p /modEnd
+            if eq dcAtOr /tokens /p dc:0 } /dcOptionalAbsent
+                bufPush /out /dcOptionalAbsent.
+                set /p wrapAdd /p u64:1.
+            elif eq dcAtOr /tokens /p dc:0 } /dcNamespaceDecl
+                const tup: b l/l/u8 u64 }/fpr
+                    readFilePathSegs /tokens wrapAdd /p u64:1.
+                if not field /fpr u32:0 } } return /tokens.
+                bufPush /out /dcNamespaceDecl.
+                bufExtend /out
+                    encodeFilePathVariant
+                        field /fpr u32:1
+                        l/u128: }
+                        u8:0
+                        /hdrMode.
+                set /p field /fpr u32:2.
+        while lt /p /modEnd
+            const u64/uPos skipAllComments /tokens /p.
+            if
+                or
+                    ge /uPos /modEnd
+                    ne dcAtOr /tokens /uPos dc:0 } /dcBeginUseImport
+                break.
+            match slice /tokens /p /uPos
+                case some l/dc/cu: bufExtend /out /cu.
+                case none: nop.
+            const tup: b l/l/u8 u64 }/ufp
+                readFilePathSegs /tokens wrapAdd /uPos u64:1.
+            if not field /ufp u32:0 } } return /tokens.
+            const u64/endU
+                skipBalancedFrame /tokens
+                    /uPos
+                    /dcBeginUseImport
+                    /dcEndUseImport.
+            bufPush /out /dcBeginUseImport.
+            bufExtend /out
+                encodeFilePathVariant
+                    field /ufp u32:1
+                    l/u128: }
+                    u8:0
+                    /hdrMode.
+            match slice /tokens field /ufp u32:2 } /endU
+                case some l/dc/uTail: bufExtend /out /uTail.
+                case none: nop.
+            set /p /endU.
+        match slice /tokens /p /modEnd
+            case some l/dc/mTail: bufExtend /out /mTail.
+            case none: nop.
+        set /pos /modEnd.
+    bufFreeze /out.
+
 : Reads `[255 | 2239 255?]? <atom>` in Token-Dc encoding.
 : @dc l8589992856
 pub v/option/u128Step/readTokAtom l/dc/tokens u64/pos
@@ -3483,7 +3587,7 @@ pub v/capCallRes/bundleDcModuleDeps capClient/cli l/dc/callerTokens
     const tup: loadNsRes l/l/u128 }/tr
         collectTransitiveDepMods /cli /callerMods /allowStager.
     const loadNsRes/depRes field /tr u32:0.
-    const capClient/curCli field /depRes cli:.
+    let capClient/curCli field /depRes cli:.
     if not field /depRes ok:
         return
             structNew capCallRes:
@@ -3493,11 +3597,40 @@ pub v/capCallRes/bundleDcModuleDeps capClient/cli l/dc/callerTokens
             }.
     const l/bundledMod/depList field /depRes mods:.
     if eq len /depList } u64:0
+        let b/anyCallerHdr false.
+        foreach bundledMod/cm: /callerMods
+            if
+                or
+                    gt len field /cm nsSegs: } } u64:0
+                    gt len field /cm useKeys: } } u64:0
+                set /anyCallerHdr true.
+                break.
+        if not /anyCallerHdr
+            return
+                structNew capCallRes:
+                    cli: /curCli
+                    ok: true
+                    payload: /callerTokens
+                }.
+    const tup: capClient b u8 l/dc }/hmRes
+        snapshotModulePathHdrMode /curCli.
+    set /curCli field /hmRes u32:0.
+    if not field /hmRes u32:1
+        return
+            structNew capCallRes:
+                cli: /curCli
+                ok: false
+                payload: field /hmRes u32:3
+            }.
+    const u8/hdrMode field /hmRes u32:2.
+    if eq len /depList } u64:0
         return
             structNew capCallRes:
                 cli: /curCli
                 ok: true
-                payload: /callerTokens
+                payload:
+                    normalizeModuleStreamHdrMode /callerTokens
+                        /hdrMode
             }.
     const l/bundledMod/normDeps
         if /allowStager
@@ -3510,9 +3643,11 @@ pub v/capCallRes/bundleDcModuleDeps capClient/cli l/dc/callerTokens
             /normDeps.
     const l/bundledMod/finalMods condenseBundledModSccs /postMods.
     const l/dc/bundled
-        renderAndTopoEmitBundledMods /callerMods
-            /finalMods
-            /callerTokens.
+        normalizeModuleStreamHdrMode
+            renderAndTopoEmitBundledMods /callerMods
+                /finalMods
+                /callerTokens
+            /hdrMode.
     structNew capCallRes: cli: /curCli ok: true payload: /bundled }.
 
 : Builds and prepends the Stage 0 `.WASM` operator KV map (`Dc 559 275
