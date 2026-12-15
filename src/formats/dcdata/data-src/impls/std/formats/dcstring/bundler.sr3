@@ -38,7 +38,8 @@ use std/dc:
     dcBeginStagerModule dcBeginTestBlock dcBeginTypeDef
     dcBeginUseImport dcBeginWasmProgram dcBooleanFalse dcBooleanTrue
     dcCanonicalDecomposition dcDeclareBrandType dcDeclareConst
-    dcDeclarePub dcDecomposition dcEnclosingRoutine
+    dcDeclarePub dcDecomposition dcEm3ModuleName dcEm3ModulePath
+    dcEnclosingRoutine
     dcEndEncapsulationBinary dcEndEnumDecl dcEndFormatRepresentation
     dcEndIdentifier dcEndKvMap dcEndKvPair dcEndList dcEndLiteral
     dcEndModule dcEndNamedStructDecl dcEndPositionalStructDecl
@@ -173,11 +174,68 @@ v/l/l/u8/splitNsKey l/u8/nsKey
         set /start wrapAdd /end u64:1.
     bufFreeze /out.
 
-: Reads slash-delimited file/namespace path segments at `pos`.
+: Reads `Dc 1963` (`EM3 Module Path`, or legacy `Dc 511 f229`) segments at
+: `pos`.
 : @dc l8589992853
 pub v/tup: b l/l/u8 u64 }/readFilePathSegs l/dc/tokens u64/pos
     const u64/n len /tokens.
     let u64/p skipAllComments /tokens /pos.
+    if eq dcAtOr /tokens /p dc:0 } /dcEm3ModulePath
+        set /p skipAllComments /tokens wrapAdd /p u64:1.
+        if or ge /p /n } ne dcAtOr /tokens /p dc:0 } /dcBeginList
+            return tupNew: false l/l/u8: } /pos }.
+        set /p skipAllComments /tokens wrapAdd /p u64:1.
+        if
+            and
+                lt wrapAdd /p u64:2 } /n
+                and
+                    eq dcAtOr /tokens /p dc:0 } /dcBeginTypeDef
+                    eq
+                        dcAtOr /tokens wrapAdd /p u64:2 } dc:0
+                        /dcEndTypeDef
+            set /p wrapAdd /p u64:3.
+        elif and lt /p /n } eq dcAtOr /tokens /p dc:0 } /dcTypeAny
+            set /p wrapAdd /p u64:1.
+        let buf/l/u8/msegs bufNew l/u8: u64:4.
+        let b/mdone false.
+        let b/mfailed false.
+        while not /mdone
+            set /p skipAllComments /tokens /p.
+            if ge /p /n
+                set /mfailed true.
+                break.
+            const dc/mtok dcAtOr /tokens /p dc:0.
+            if eq /mtok /dcEndList
+                set /p wrapAdd /p u64:1.
+                set /mdone true.
+                break.
+            if eq /mtok /dcListElementSeparator
+                set /p skipAllComments /tokens wrapAdd /p u64:1.
+            if
+                or
+                    ge /p /n
+                    ne dcAtOr /tokens /p dc:0 } /dcEm3ModuleName
+                set /mfailed true.
+                break.
+            const tup: b dc l/dc u64 }/mlit
+                readEscapedLiteral /tokens wrapAdd /p u64:1.
+            if
+                or
+                    not field /mlit u32:0
+                    ne field /mlit u32:1 } /dcTypeString
+                set /mfailed true.
+                break.
+            let buf/u8/mseg bufNew u8: len field /mlit u32:2.
+            foreach dc/mch: field /mlit u32:2
+                match conv u8: u128FromDc /mch
+                    case ok u8/b: bufPush /mseg /b.
+                    case err error/_e: nop.
+            bufPush /msegs bufFreeze /mseg.
+            set /p field /mlit u32:3.
+        const l/l/u8/mfrozen bufFreeze /msegs.
+        if or /mfailed eq len /mfrozen } u64:0
+            return tupNew: false l/l/u8: } /pos }.
+        return tupNew: true /mfrozen /p }.
     if
         or
             ge wrapAdd /p u64:1 } /n
@@ -269,24 +327,58 @@ pub v/tup: b l/l/u8 u64 }/readFilePathSegs l/dc/tokens u64/pos
         return tupNew: false l/l/u8: } /pos }.
     tupNew: true /frozenSegs wrapAdd /p u64:1 } }.
 
-: Encodes a segment list into canonical `Dc 511 f229` FilePath tokens
-: (`segMode`: `0` = raw inline segments, `1` = `[string]`-interned
-: IDs,
-: `2` = legacy Unicode-interned IDs; `hdrMode`: `0` = `516 f228 513`,
-: `1` =
-: `516 f228`,
-: `2` = omit `516 f228`).
+: Encodes a segment list into canonical `Dc 1963` (`hdrMode` `0..=1`) or
+: legacy `Dc 511 f229` (`hdrMode` `2..=4`) tokens.
 : @dc l8589992854
 pub v/l/dc/encodeFilePathVariant l/l/u8/segs l/u128/internedSegIds
         u8/segMode u8/hdrMode
     let buf/dc/out bufNew dc: u64:32.
+    if lt /hdrMode u8:2
+        bufPush /out /dcEm3ModulePath.
+        bufPush /out /dcBeginList.
+        if eq /hdrMode u8:0
+            bufPush /out /dcBeginTypeDef.
+            bufPush /out /dcTypeAny.
+            bufPush /out /dcEndTypeDef.
+        else
+            bufPush /out /dcTypeAny.
+        let u64/mi u64:0.
+        while lt /mi len /segs
+            if gt /mi u64:0 } bufPush /out /dcListElementSeparator.
+            bufPush /out /dcEm3ModuleName.
+            const l/u8/mseg
+                match get /segs /mi
+                    case some l/u8/s: /s.
+                    case none: b"".
+            const u128/msid
+                match get /internedSegIds /mi
+                    case some u128/v: /v.
+                    case none: u128:0.
+            if and eq /segMode u8:1 } gt /msid u128:0
+                bufPush /out dcFromU128 /msid.
+            elif and eq /segMode u8:2 } gt /msid u128:0
+                bufPush /out /dcBeginLiteral.
+                bufPush /out /dcBeginTypeDef.
+                bufPush /out /dcTypeString.
+                bufPush /out /dcEndTypeDef.
+                bufPush /out dcFromU128 /msid.
+                bufPush /out /dcEndLiteral.
+            else
+                bufExtend /out
+                    tokEscapedLiteral
+                        /dcTypeString
+                        u8sToUnicodeDcs /mseg.
+            set /mi wrapAdd /mi u64:1.
+        bufPush /out /dcEndList.
+        return bufFreeze /out.
+    const u8/lhm wrapSub /hdrMode u8:2.
     bufPush /out /dcBeginFormatRepresentation.
     bufPush /out /fmtFilePath.
     bufPush /out /dcBeginList.
-    if lt /hdrMode u8:2
+    if lt /lhm u8:2
         bufPush /out /dcTypeIntersection.
         bufPush /out /fmtFileName.
-    if eq /hdrMode u8:0 } bufPush /out /dcFilePathDelimiter.
+    if eq /lhm u8:0 } bufPush /out /dcFilePathDelimiter.
     let u64/i u64:0.
     while lt /i len /segs
         if gt /i u64:0 } bufPush /out /dcFilePathDelimiter.
@@ -357,8 +449,9 @@ pub v/capU128ListRes/findFilePathContextNodes capClient/cli
     const l/l/u128/strCombos expandCombos bufFreeze /strPerSeg.
     const l/l/u128/uniCombos expandCombos bufFreeze /uniPerSeg.
     let l/u128/found l/u128: }.
-    const l/u8/hdrModes l/u8: u8:0 u8:1 u8:2 }.
+    const l/u8/hdrModes l/u8: u8:0 u8:1 u8:2 u8:3 u8:4 }.
     foreach u8/hm: /hdrModes
+        if and eq /hm u8:2 } gt len /found } u64:0 } break.
         foreach l/u128/strIdList: /strCombos
             const l/dc/q1
                 encodeFilePathVariant /segs /strIdList u8:1 /hm.

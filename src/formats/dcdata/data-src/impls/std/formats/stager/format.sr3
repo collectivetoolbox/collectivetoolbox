@@ -24,15 +24,15 @@
 : (`std/formats/stager/format`), matching `dc_tokens/format.rs`.
 ns std/formats/stager/format.
 use std/dc:
-    dcBeginFormatRepresentation dcBeginIdentifier dcBeginList
-    dcBeginLiteral dcBeginModule dcBeginRoutineDecl
-    dcBeginSingleLineCommentNewLine dcBeginStagerModule dcBeginTypeDef
-    dcBooleanTrue dcEndFormatRepresentation dcEndIdentifier dcEndList
-    dcEndLiteral dcEndModule dcEndRoutineDecl dcEndSingleLineComment
-    dcEndStagerModule dcEndTypeDef dcFilePathDelimiter dcNamespaceDecl
-    dcOptionalAbsent dcTypeIntersection dcTypeString
+    dcBeginIdentifier dcBeginList dcBeginLiteral dcBeginModule
+    dcBeginRoutineDecl dcBeginSingleLineCommentNewLine
+    dcBeginStagerModule dcBeginTypeDef dcBooleanTrue dcEm3ModuleName
+    dcEm3ModulePath dcEndIdentifier dcEndList dcEndLiteral dcEndModule
+    dcEndRoutineDecl dcEndSingleLineComment dcEndStagerModule
+    dcEndTypeDef dcNamespaceDecl dcOptionalAbsent dcTypeAny
+    dcTypeString
 }.
-use std/format: fmtBoolean fmtDcMixed fmtFileName fmtFilePath }.
+use std/format: fmtBoolean fmtDcMixed }.
 use std/dcs: cat }.
 use std/formats/stager/ast:
     srComment srSpan srSymTarget srType srFieldDecl srEnumVarDecl
@@ -604,14 +604,11 @@ v/b/checkFormatSampleModule
         out true
     const l/dc/srSample
         l/dc:
-            /dcBeginStagerModule /dcNamespaceDecl
-            /dcBeginFormatRepresentation /fmtFilePath /dcBeginList
-            /dcTypeIntersection /fmtFileName /dcFilePathDelimiter
-            /dcBeginFormatRepresentation /fmtFileName /dcBeginLiteral
-            /dcBeginTypeDef /dcTypeString /dcEndTypeDef dc:u64
-            /dcEndLiteral /dcEndFormatRepresentation /dcEndList
-            /dcEndFormatRepresentation
-            /dcBeginSingleLineCommentNewLine dc:u48 dc:u69
+            /dcBeginStagerModule /dcNamespaceDecl /dcEm3ModulePath
+            /dcBeginList /dcBeginTypeDef /dcTypeAny /dcEndTypeDef
+            /dcEm3ModuleName /dcBeginLiteral /dcBeginTypeDef
+            /dcTypeString /dcEndTypeDef dc:u64 /dcEndLiteral
+            /dcEndList /dcBeginSingleLineCommentNewLine dc:u48 dc:u69
             /dcEndSingleLineComment /dcBeginRoutineDecl /dcBooleanTrue
             /dcOptionalAbsent /fmtDcMixed /dcBeginIdentifier dc:u67
             /dcEndIdentifier /dcBeginLiteral /dcBeginTypeDef
@@ -620,14 +617,11 @@ v/b/checkFormatSampleModule
         }.
     const l/dc/slSample
         l/dc:
-            /dcBeginModule /dcNamespaceDecl
-            /dcBeginFormatRepresentation /fmtFilePath /dcBeginList
-            /dcTypeIntersection /fmtFileName /dcFilePathDelimiter
-            /dcBeginFormatRepresentation /fmtFileName /dcBeginLiteral
-            /dcBeginTypeDef /dcTypeString /dcEndTypeDef dc:u64
-            /dcEndLiteral /dcEndFormatRepresentation /dcEndList
-            /dcEndFormatRepresentation
-            /dcBeginSingleLineCommentNewLine dc:u48 dc:u69
+            /dcBeginModule /dcNamespaceDecl /dcEm3ModulePath
+            /dcBeginList /dcBeginTypeDef /dcTypeAny /dcEndTypeDef
+            /dcEm3ModuleName /dcBeginLiteral /dcBeginTypeDef
+            /dcTypeString /dcEndTypeDef dc:u64 /dcEndLiteral
+            /dcEndList /dcBeginSingleLineCommentNewLine dc:u48 dc:u69
             /dcEndSingleLineComment /dcBeginRoutineDecl /dcBooleanTrue
             /dcOptionalAbsent /fmtBoolean /dcBeginIdentifier dc:u67
             /dcEndIdentifier /dcBooleanTrue /dcEndRoutineDecl

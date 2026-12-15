@@ -78,6 +78,8 @@
   (const $DC_WASM_FD_PAGE0_START        1115527) ;; Dc 1415
   (const $DC_BEGIN_WASM_PROGRAM         1116039) ;; Dc 1927
   (const $DC_END_WASM_PROGRAM           1116040) ;; Dc 1928
+  (const $DC_EM3_MODULE_NAME            1116074) ;; Dc 1962
+  (const $DC_EM3_MODULE_PATH            1116075) ;; Dc 1963
 
   ;; StageL 3 structural & expression Document Character codepoints
   (const $DC_BEGIN_MODULE               1116304) ;; Dc 2192
@@ -1646,11 +1648,51 @@
     (global.set $ret_len (i32.load offset=4 $b))
     (i32.load $b))
 
-  ;; Parses `f229` FilePath into `'/'`-joined namespace key, returning `ptr` and `$ret_len`.
+  ;; Parses `Dc 1963` (`EM3 Module Path`, or legacy `f229` FilePath) into `'/'`-joined namespace key, returning `ptr` and `$ret_len`.
   (func $parse_filepath (result i32)
     (local $b   i32)
     (local $cp  i32)
     (local $seg i32)
+    (when (i32.eq (call $tok_peek) $DC_EM3_MODULE_PATH)
+      (call $expect_tok $DC_EM3_MODULE_PATH)
+      (when (i32.ne (call $raw_next) $DC_BEGIN_LIST) (unreachable))
+      (set $cp (call $raw_next))
+      (if (i32.eq $cp $DC_BEGIN_TYPE_DEF)
+        (then
+          (drop (call $raw_next))
+          (when (i32.ne (call $raw_next) $DC_END_TYPE_DEF) (unreachable))
+          (set $cp (call $raw_next)))
+        (else
+          (when (i32.eq $cp $DC_TYPE_ANY)
+            (set $cp (call $raw_next)))))
+      (set $b (call $buf_new 32))
+      (set $seg 0)
+      (block $mdone
+        (loop $mlp
+          (when (i32.gt_u $seg 0)
+            (call $buf_push_u8 $b 47)) ;; '/'
+          (when (i32.ne $cp $DC_EM3_MODULE_NAME) (unreachable))
+          (when (i32.ne (call $raw_next) $DC_BEGIN_LITERAL) (unreachable))
+          (when (i32.ne (call $raw_next) $DC_BEGIN_TYPE_DEF) (unreachable))
+          (when (i32.ne (call $raw_next) $DC_TYPE_STRING) (unreachable))
+          (when (i32.ne (call $raw_next) $DC_END_TYPE_DEF) (unreachable))
+          (block $msdone
+            (loop $mslp
+              (set $cp (call $raw_next))
+              (br_if $msdone (i32.eq $cp $DC_END_LITERAL))
+              (when (i32.eq $cp $DC_ESCAPE)
+                (set $cp (call $raw_next)))
+              (when (i32.or (i32.lt_s $cp 0) (i32.ge_u $cp 0x110000)) (unreachable))
+              (call $emit_cp $b $cp)
+              (br $mslp)))
+          (set $seg (i32.add $seg 1))
+          (set $cp (call $raw_next))
+          (br_if $mdone (i32.eq $cp $DC_END_LIST))
+          (when (i32.ne $cp $DC_LIST_SEP) (unreachable))
+          (set $cp (call $raw_next))
+          (br $mlp)))
+      (global.set $ret_len (i32.load offset=4 $b))
+      (return (i32.load $b)))
     (call $expect_tok $DC_BEGIN_FORMAT_REPR)
     (when (i32.ne (call $raw_next) $FMT_FILEPATH) (unreachable))
     (when (i32.ne (call $raw_next) $DC_BEGIN_LIST) (unreachable))

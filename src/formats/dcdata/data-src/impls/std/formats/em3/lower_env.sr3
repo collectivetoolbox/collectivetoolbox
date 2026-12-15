@@ -33,7 +33,8 @@ use std/dc:
     dcBeginLiteral dcBeginNumber dcBeginSingleLineComment
     dcBeginSingleLineCommentNewLine dcBeginTypeDef dcBitNotOp
     dcBitXorOp dcBracedBlockInSource dcByteLenOp dcClzOp
-    dcDcFromU128Op dcDcsFromSOp dcEndBlockComment dcEndCodeBlock
+    dcDcFromU128Op dcDcsFromSOp dcEm3ModulePath dcEndBlockComment
+    dcEndCodeBlock
     dcEndEncapsulationBinary dcEndFormatRepresentation dcEndIdentifier
     dcEndList dcEndLiteral dcEndNumber dcEndSingleLineComment
     dcEndTypeDef dcEscape dcGeOp dcJoinToNextSourceLine
@@ -871,13 +872,63 @@ v/option/identAtStep/readOnePathSegLiteral l/dc/toks u64/litPos
             nextPos: /i
         }.
 
-: Reads a `Dc 511 f229 ... Dc 512` `FilePath` token sequence at `pos`,
-: mangling any non-ASCII or `'/'`/whitespace `f228` segments for
-: StageR 3 compatibility.
+: Reads a `Dc 1963` (`EM3 Module Path`, or legacy `Dc 511 f229`) token
+: sequence at `pos`, mangling any non-ASCII or `'/'`/whitespace segments
+: for StageR 3 compatibility.
 : @dc l8590008512
 pub v/option/identAtStep/readFilePathSpanDc l/dc/toks u64/pos
     const u64/p skipCommentsDc /toks /pos.
     const u64/n len /toks.
+    if
+        and
+            le wrapAdd /p u64:4 } /n
+            and
+                eq shortAt /toks /p } dcShortId /dcEm3ModulePath
+                eq
+                    shortAt /toks wrapAdd /p u64:1
+                    dcShortId /dcBeginList
+        let buf/dc/mrebuilt bufNew dc: u64:32.
+        bufPush /mrebuilt /dcEm3ModulePath.
+        bufPush /mrebuilt /dcBeginList.
+        let u64/mi wrapAdd /p u64:2.
+        let u64/mdepth u64:1.
+        while and lt /mi /n } gt /mdepth u64:0
+            const u32/msid shortAt /toks /mi.
+            if eq /msid dcShortId /dcBeginLiteral
+                match readOnePathSegLiteral /toks /mi
+                    case some identAtStep/lit:
+                        bufExtend /mrebuilt
+                            conv l/dc: field /lit rawSym:.
+                        set /mi field /lit nextPos:.
+                    case none:
+                        const identAtStep/lit
+                            copyEscapedFrame /toks
+                                /mi
+                                dcShortId /dcEndLiteral.
+                        bufExtend /mrebuilt
+                            conv l/dc: field /lit rawSym:.
+                        set /mi field /lit nextPos:.
+            elif eq /msid dcShortId /dcBeginList
+                bufPush /mrebuilt /dcBeginList.
+                set /mdepth wrapAdd /mdepth u64:1.
+                set /mi wrapAdd /mi u64:1.
+            elif eq /msid dcShortId /dcEndList
+                bufPush /mrebuilt /dcEndList.
+                set /mdepth wrapSub /mdepth u64:1.
+                set /mi wrapAdd /mi u64:1.
+            else
+                match get /toks /mi
+                    case some dc/c: bufPush /mrebuilt /c.
+                    case none: nop.
+                set /mi wrapAdd /mi u64:1.
+        if gt /mdepth u64:0 } return option/identAtStep:none.
+        return
+            option/identAtStep:some
+                structNew identAtStep:
+                    name: b""
+                    rawSym: conv dcs: bufFreeze /mrebuilt
+                    nextPos: /mi
+                }.
     if
         or
             gt wrapAdd /p u64:4 } /n

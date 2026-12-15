@@ -46,7 +46,8 @@ use std/dc:
     dcBitcastOp dcBooleanFalse dcBooleanTrue dcBreakLoop dcByteLenOp
     dcClzOp dcContinueLoop dcConvertOp dcCtzOp dcDcFromU128Op
     dcDcsFromSOp dcDeclareBrandType dcDeclareConst dcDeclareLet
-    dcDeclarePub dcDivOp dcEnclosingRoutine dcEndCodeBlock
+    dcDeclarePub dcDivOp dcEm3ModuleName dcEm3ModulePath
+    dcEnclosingRoutine dcEndCodeBlock
     dcEndEnumDecl dcEndFormatRepresentation dcEndList dcEndMatch
     dcEndModule dcEndNamedStructDecl dcEndNamedStructValue
     dcEndPositionalStructDecl dcEndPositionalStructValue dcEndRoutine
@@ -483,26 +484,22 @@ v/l/u8/joinFilePathKey l/l/dcVal/segs
         set /si add /si u64:1.
     bufFreeze /out.
 
-: Appends a slash-separated namespace/module path token sequence to
+: Appends a canonical `Dc 1963` (`EM3 Module Path`) token sequence to
 : `out`.
 : @dc l8589983035
 v/void/emitFilePath buf/dcVal/out l/l/dcVal/segs
-    emitDc /out /dcBeginFormatRepresentation.
-    emitDc /out /fmtFilePath.
+    emitDc /out /dcEm3ModulePath.
     emitDc /out /dcBeginList.
-    emitDc /out /dcTypeIntersection.
-    emitDc /out /fmtFileName.
-    emitDc /out /dcFilePathDelimiter.
+    emitDc /out /dcBeginTypeDef.
+    emitDc /out /dcTypeAny.
+    emitDc /out /dcEndTypeDef.
     let u64/i u64:0.
     while lt /i len /segs
-        if gt /i u64:0 } emitDc /out /dcFilePathDelimiter.
-        emitDc /out /dcBeginFormatRepresentation.
-        emitDc /out /fmtFileName.
+        if gt /i u64:0 } emitDc /out /dcListElementSeparator.
+        emitDc /out /dcEm3ModuleName.
         bufExtend /out tokEscapedLiteral /dcTypeString get /segs /i.
-        emitDc /out /dcEndFormatRepresentation.
         set /i add /i u64:1.
     emitDc /out /dcEndList.
-    emitDc /out /dcEndFormatRepresentation.
 
 : --------------------------------------------------------------------
 : 2. StageR 3 / StageL 3 Token-Dc Recursive-Descent Parser
@@ -598,9 +595,63 @@ v/tup: u64 u64 }/readUntypedU64 l/dcVal/tokens u64/pos
     else
         tupNew: field field /dr u32:1 } u32:0 } field /nr u32:4 } }.
 
-: Reads a namespace/module file path token sequence at `pos`.
+: Reads a `Dc 1963` (`EM3 Module Path`, or legacy `f229`) token sequence
+: at `pos`.
 : @dc l8589983042
 v/tup: l/l/dcVal u64 }/readFilePath l/dcVal/tokens u64/pos
+    const u64/p0 skipComments /tokens /pos.
+    if ge /p0 len /tokens } } fault.
+    if eq dcShortId get /tokens /p0 } } dcShortId /dcEm3ModulePath
+        let u64/mp
+            expectShort /tokens add /p0 u64:1 } dcShortId /dcBeginList.
+        set /mp skipComments /tokens /mp.
+        if
+            and
+                lt add /mp u64:2 } len /tokens
+                and
+                    eq
+                        dcShortId get /tokens /mp
+                        dcShortId /dcBeginTypeDef
+                    eq
+                        dcShortId get /tokens add /mp u64:2
+                        dcShortId /dcEndTypeDef
+            set /mp add /mp u64:3.
+        elif
+            and
+                lt /mp len /tokens
+                eq dcShortId get /tokens /mp } } dcShortId /dcTypeAny
+            set /mp add /mp u64:1.
+        const buf/l/dcVal/msegs bufNew l/dcVal: u64:4.
+        let b/mdone false.
+        while not /mdone
+            set /mp skipComments /tokens /mp.
+            if ge /mp len /tokens } } fault.
+            const u32/msid dcShortId get /tokens /mp.
+            if eq /msid dcShortId /dcEndList
+                set /mp add /mp u64:1.
+                set /mdone true.
+            elif eq /msid dcShortId /dcListElementSeparator
+                set /mp add /mp u64:1.
+            else
+                set /mp
+                    expectShort /tokens
+                        /mp
+                        dcShortId /dcEm3ModuleName.
+                const tup: b dcVal l/dcVal u64 }/mlit
+                    readEscapedLiteral /tokens /mp.
+                if
+                    or
+                        not field /mlit u32:0
+                        or
+                            ne
+                                dcShortId field /mlit u32:1
+                                dcShortId /dcTypeString
+                            eq len field /mlit u32:2 } } u64:0
+                    fault.
+                bufPush /msegs field /mlit u32:2.
+                set /mp field /mlit u32:3.
+        if eq len /msegs } u64:0 } fault.
+        return tupNew: bufFreeze /msegs } /mp }.
     let u64/p
         expectShort /tokens
             /pos

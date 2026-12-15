@@ -28,23 +28,21 @@ use std/dctf:
     dcNew dcUnicode dcShortId tokAtomDc tokIdent tokEscapedLiteral
 }.
 use std/format:
-    fmtBoolean fmtFileName fmtFilePath fmtI32 fmtI64 fmtNever fmtU8
-    fmtU32 fmtU64 fmtVoid
+    fmtBoolean fmtI32 fmtI64 fmtNever fmtU8 fmtU32 fmtU64 fmtVoid
 }.
 use std/dc:
-    dcAddOp dcBeginFormatRepresentation dcBeginList dcBeginTypeDef
-    dcBitAndOp dcBitNotOp dcBitOrOp dcBitXorOp dcClzOp dcCtzOp dcDivOp
-    dcEndFormatRepresentation dcEndList dcEndTypeDef dcEqOp
-    dcFilePathDelimiter dcGeOp dcGtOp dcLeOp dcListElementSeparator
-    dcLogicalAndOp dcLogicalNotOp dcLogicalOrOp dcLtOp dcMulOp dcNeOp
-    dcNegOp dcOptionalAbsent dcPopcntOp dcRemOp
+    dcAddOp dcBeginList dcBeginTypeDef dcBitAndOp dcBitNotOp dcBitOrOp
+    dcBitXorOp dcClzOp dcCtzOp dcDivOp dcEm3ModuleName dcEm3ModulePath
+    dcEndList dcEndTypeDef dcEqOp dcGeOp dcGtOp dcLeOp
+    dcListElementSeparator dcLogicalAndOp dcLogicalNotOp dcLogicalOrOp
+    dcLtOp dcMulOp dcNeOp dcNegOp dcOptionalAbsent dcPopcntOp dcRemOp
     dcRequestHostCapabilityOp dcRotlOp dcRotrOp dcSeqConcatOp
     dcSeqGetOp dcSeqLenOp dcSeqSliceOp dcShlOp dcShrOp
     dcStagelBufExtend dcStagelBufFill dcStagelBufFreeze
     dcStagelBufPush dcStagelBufSet dcStagelBufType dcStagelListType
-    dcSubOp dcTypeAny dcTypeIntersection dcTypeOption dcTypeResult
-    dcTypeString dcTypeStruct dcTypeTuple dcTypedValueRef dcWrapAddOp
-    dcWrapMulOp dcWrapSubOp
+    dcSubOp dcTypeAny dcTypeOption dcTypeResult dcTypeString
+    dcTypeStruct dcTypeTuple dcTypedValueRef dcWrapAddOp dcWrapMulOp
+    dcWrapSubOp
 }.
 use std/formats/stagel/chars:
     findByte stripPrefixBytes stripSuffixBytes endsWithBytes fmtSpan
@@ -163,18 +161,17 @@ pub v/tup: b l/l/u8 l/u8 }/parseNsDeclSegments l/u8/raw u64/line
             }.
     parseNsSegments field /ss u32:1 } /line /col.
 
-: Encodes non-empty ASCII namespace segments into canonical `f229`
-: (`FilePath`) Token Dcs.
+: Encodes non-empty ASCII namespace segments into canonical `Dc 1963`
+: (`EM3 Module Path`) Token Dcs.
 : @dc l8590015684
 pub v/l/dcVal/tokFilePath l/l/u8/segs
     const u64/scount len /segs.
-    const buf/dcVal/out bufNew dcVal: add mul /scount u64:10 } u64:8.
-    bufPush /out /dcBeginFormatRepresentation.
-    bufPush /out /fmtFilePath.
+    const buf/dcVal/out bufNew dcVal: add mul /scount u64:8 } u64:8.
+    bufPush /out /dcEm3ModulePath.
     bufPush /out /dcBeginList.
-    bufPush /out /dcTypeIntersection.
-    bufPush /out /fmtFileName.
-    bufPush /out /dcFilePathDelimiter.
+    bufPush /out /dcBeginTypeDef.
+    bufPush /out /dcTypeAny.
+    bufPush /out /dcEndTypeDef.
     let u64/i u64:0.
     while lt /i /scount
         const l/u8/seg get /segs /i.
@@ -184,16 +181,12 @@ pub v/l/dcVal/tokFilePath l/l/u8/segs
         while lt /j /slen
             bufPush /chars dcUnicode conv u32: get /seg /j.
             set /j add /j u64:1.
-        bufPush /out /dcBeginFormatRepresentation.
-        bufPush /out /fmtFileName.
+        if gt /i u64:0 } bufPush /out /dcListElementSeparator.
+        bufPush /out /dcEm3ModuleName.
         bufExtend /out
             tokEscapedLiteral /dcTypeString bufFreeze /chars.
-        bufPush /out /dcEndFormatRepresentation.
-        if lt add /i u64:1 } /scount
-            bufPush /out /dcFilePathDelimiter.
         set /i add /i u64:1.
     bufPush /out /dcEndList.
-    bufPush /out /dcEndFormatRepresentation.
     bufFreeze /out.
 
 : Returns true iff `tyToks` encodes `void` (`f1425`).

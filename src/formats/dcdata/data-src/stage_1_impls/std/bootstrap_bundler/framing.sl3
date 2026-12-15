@@ -44,16 +44,17 @@ use std/dc:
     dcBeginRoutine dcBeginRoutineDecl dcBeginSingleLineComment
     dcBeginSingleLineCommentNewLine dcBeginStagerModule dcBeginTypeDef
     dcByteLenOp dcDeclareBrandType dcDeclareConst dcDeclarePub
-    dcEndBlockComment dcEndEncapsulationBinary dcEndErrorRecord
+    dcEm3ModuleName dcEm3ModulePath dcEndBlockComment
+    dcEndEncapsulationBinary dcEndErrorRecord
     dcEndFormatRepresentation dcEndIdentifier dcEndList dcEndLiteral
     dcEndSingleLineComment dcEndTypeDef dcErrorTagValue dcEscape
     dcEvaluateValueAsAtom dcFilePathDelimiter dcGetNamedFieldOp
-    dcHasA dcHasValue dcInContextOf dcIsInstanceOf dcMakeRatOp
-    dcOptionalAbsent dcParamSlurpy dcPropagateOp
-    dcQuoteFollowingDcAsAtom dcSeqImplodeOp
-    dcStartEncapsulationBinary dcTypeAtomDc dcTypeIntersection
-    dcTypeNominal dcTypeOption dcTypeResult dcTypeRoutine dcTypeString
-    dcTypeStruct dcTypeTuple
+    dcHasA dcHasValue dcInContextOf dcIsInstanceOf
+    dcListElementSeparator dcMakeRatOp dcOptionalAbsent dcParamSlurpy
+    dcPropagateOp dcQuoteFollowingDcAsAtom dcSeqImplodeOp
+    dcStartEncapsulationBinary dcTypeAny dcTypeAtomDc
+    dcTypeIntersection dcTypeNominal dcTypeOption dcTypeResult
+    dcTypeRoutine dcTypeString dcTypeStruct dcTypeTuple
 }.
 use std/format:
     fmtDcMixed fmtFileName fmtFilePath fmtI128 fmtInteger fmtRational
@@ -545,12 +546,69 @@ pub v/l/l/u8/splitNsKey l/u8/nsKey
         set /start add /end u64:1.
     bufFreeze /out.
 
-: Reads `Dc 511 f229 ... Dc 512` FilePath segments at `pos`.
+: Reads `Dc 1963` (`EM3 Module Path`, or legacy `Dc 511 f229 ... Dc 512`)
+: segments at `pos`.
 : @dc l8590043987
 pub v/tup: b l/l/u8 u64 }/readFilePathSegs l/dcVal/tokens u64/pos
     const dcVal/z dcNew u64:0 u64:0.
     const u64/n len /tokens.
     let u64/p skipAllComments /tokens /pos.
+    if eq dcAtOr /tokens /p /z } /dcEm3ModulePath
+        set /p skipAllComments /tokens add /p u64:1.
+        if or ge /p /n } ne dcAtOr /tokens /p /z } /dcBeginList
+            return tupNew: false l/l/u8: } /pos }.
+        set /p skipAllComments /tokens add /p u64:1.
+        if
+            and
+                lt add /p u64:2 } /n
+                and
+                    eq dcAtOr /tokens /p /z } /dcBeginTypeDef
+                    eq dcAtOr /tokens add /p u64:2 } /z } /dcEndTypeDef
+            set /p add /p u64:3.
+        elif and lt /p /n } eq dcAtOr /tokens /p /z } /dcTypeAny
+            set /p add /p u64:1.
+        let buf/l/u8/msegs bufNew l/u8: u64:4.
+        let b/mdone false.
+        let b/mfailed false.
+        while not /mdone
+            set /p skipAllComments /tokens /p.
+            if ge /p /n
+                set /mfailed true.
+                break.
+            const dcVal/mtok dcAtOr /tokens /p /z.
+            if eq /mtok /dcEndList
+                set /p add /p u64:1.
+                set /mdone true.
+            else
+                if eq /mtok /dcListElementSeparator
+                    set /p skipAllComments /tokens add /p u64:1.
+                if
+                    or
+                        ge /p /n
+                        ne dcAtOr /tokens /p /z } /dcEm3ModuleName
+                    set /mfailed true.
+                    break.
+                const tup: b dcVal l/dcVal u64 }/mlit
+                    readEscapedLiteral /tokens add /p u64:1.
+                if
+                    or
+                        not field /mlit u32:0
+                        ne field /mlit u32:1 } /dcTypeString
+                    set /mfailed true.
+                    break.
+                let buf/u8/mseg bufNew u8: len field /mlit u32:2.
+                foreach dcVal/mch: field /mlit u32:2
+                    if
+                        and
+                            eq field /mch u32:1 } u64:0
+                            le field /mch u32:0 } u64:255
+                        bufPush /mseg conv u8: field /mch u32:0.
+                bufPush /msegs bufFreeze /mseg.
+                set /p field /mlit u32:3.
+        const l/l/u8/mfrozen bufFreeze /msegs.
+        if or /mfailed eq len /mfrozen } u64:0
+            return tupNew: false l/l/u8: } /pos }.
+        return tupNew: true /mfrozen /p }.
     if
         or
             ge add /p u64:1 } /n
@@ -640,18 +698,56 @@ pub v/tup: b l/l/u8 u64 }/readFilePathSegs l/dcVal/tokens u64/pos
         return tupNew: false l/l/u8: } /pos }.
     tupNew: true /frozen add /p u64:1 } }.
 
-: Encodes `segs` into `Dc 511 f229` FilePath tokens.
+: Encodes `segs` into `Dc 1963` (`hdrMode` `0..=1`) or legacy `Dc 511 f229`
+: (`hdrMode` `2..=4`) tokens.
 : @dc l8590043988
 pub v/l/dcVal/encodeFilePathVariant l/l/u8/segs
         l/u128Val/internedSegIds u8/segMode u8/hdrMode
     let buf/dcVal/out bufNew dcVal: u64:32.
+    if lt /hdrMode u8:2
+        bufPush /out /dcEm3ModulePath.
+        bufPush /out /dcBeginList.
+        if eq /hdrMode u8:0
+            bufPush /out /dcBeginTypeDef.
+            bufPush /out /dcTypeAny.
+            bufPush /out /dcEndTypeDef.
+        else
+            bufPush /out /dcTypeAny.
+        let u64/mi u64:0.
+        while lt /mi len /segs
+            if gt /mi u64:0 } bufPush /out /dcListElementSeparator.
+            bufPush /out /dcEm3ModuleName.
+            const l/u8/mseg get /segs /mi.
+            const u128Val/msid
+                if lt /mi len /internedSegIds
+                    get /internedSegIds /mi.
+                else
+                    /u128Zero.
+            if and eq /segMode u8:1 } u128Gt /msid /u128Zero
+                bufPush /out dcFromU128Raw /msid.
+            elif and eq /segMode u8:2 } u128Gt /msid /u128Zero
+                bufPush /out /dcBeginLiteral.
+                bufPush /out /dcBeginTypeDef.
+                bufPush /out /dcTypeString.
+                bufPush /out /dcEndTypeDef.
+                bufPush /out dcFromU128Raw /msid.
+                bufPush /out /dcEndLiteral.
+            else
+                bufExtend /out
+                    tokEscapedLiteral
+                        /dcTypeString
+                        u8sToUnicodeDcs /mseg.
+            set /mi add /mi u64:1.
+        bufPush /out /dcEndList.
+        return bufFreeze /out.
+    const u8/lhm sub /hdrMode u8:2.
     bufPush /out /dcBeginFormatRepresentation.
     bufPush /out /fmtFilePath.
     bufPush /out /dcBeginList.
-    if lt /hdrMode u8:2
+    if lt /lhm u8:2
         bufPush /out /dcTypeIntersection.
         bufPush /out /fmtFileName.
-    if eq /hdrMode u8:0 } bufPush /out /dcFilePathDelimiter.
+    if eq /lhm u8:0 } bufPush /out /dcFilePathDelimiter.
     let u64/i u64:0.
     while lt /i len /segs
         if gt /i u64:0 } bufPush /out /dcFilePathDelimiter.

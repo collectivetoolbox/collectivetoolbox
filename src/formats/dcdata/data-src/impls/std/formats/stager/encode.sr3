@@ -31,42 +31,40 @@ use std/dctf:
 }.
 use std/dc:
     dcAssignSet dcBase64Start dcBeginCodeBlock dcBeginEnumDecl
-    dcBeginFormatRepresentation dcBeginIdentifier dcBeginList
-    dcBeginLiteral dcBeginMatch dcBeginModule dcBeginNamedStructDecl
-    dcBeginNamedStructValue dcBeginNumber dcBeginPositionalStructDecl
+    dcBeginIdentifier dcBeginList dcBeginLiteral dcBeginMatch
+    dcBeginModule dcBeginNamedStructDecl dcBeginNamedStructValue
+    dcBeginNumber dcBeginPositionalStructDecl
     dcBeginPositionalStructValue dcBeginRoutine dcBeginRoutineCall
     dcBeginRoutineDecl dcBeginSingleLineComment
     dcBeginSingleLineCommentNewLine dcBeginStagelList
     dcBeginStagerModule dcBeginTestBlock dcBeginTestCase dcBeginTuple
     dcBeginTypeDef dcBeginUseImport dcBitcastOp dcBooleanTrue
     dcBreakLoop dcContinueLoop dcConvertOp dcDeclareBrandType
-    dcDeclareConst dcDeclareLet dcDeclarePub dcEnclosingRoutine
-    dcEndCodeBlock dcEndEnumDecl dcEndFormatRepresentation
+    dcDeclareConst dcDeclareLet dcDeclarePub dcEm3ModuleName
+    dcEm3ModulePath dcEnclosingRoutine dcEndCodeBlock dcEndEnumDecl
     dcEndIdentifier dcEndList dcEndLiteral dcEndMatch dcEndModule
     dcEndNamedStructDecl dcEndNamedStructValue dcEndNumber
     dcEndPositionalStructDecl dcEndPositionalStructValue dcEndRoutine
     dcEndRoutineCall dcEndRoutineDecl dcEndSingleLineComment
     dcEndStagelList dcEndStagerModule dcEndTestBlock dcEndTestCase
     dcEndTuple dcEndTypeDef dcEndUseImport dcEnumVariantDecl
-    dcEnumVariantValue dcErrorTagValue dcEscape dcFaultTrap
-    dcFilePathDelimiter dcForEach dcGetNamedFieldOp
-    dcGetPositionalFieldOp dcIfConditional dcListElementSeparator
-    dcMatchCaseArm dcNamedStructFieldDecl dcNamedStructFieldInit
-    dcNamespaceDecl dcNegative dcNoOp dcOptionNoneValue
-    dcOptionSomeValue dcOptionalAbsent dcParamSlurpy dcPropagateOp
-    dcQuoteFollowingDcAsAtom dcResultErrValue dcResultOkValue
-    dcReturnRoutine dcRoutineParam dcStagelBufNew dcStagelBufType
-    dcStagelListType dcTestExpectedOut dcTotalConvertOp dcTypeAny
-    dcTypeAtomDc dcTypeCursor dcTypeError dcTypeIntersection
+    dcEnumVariantValue dcErrorTagValue dcEscape dcFaultTrap dcForEach
+    dcGetNamedFieldOp dcGetPositionalFieldOp dcIfConditional
+    dcListElementSeparator dcMatchCaseArm dcNamedStructFieldDecl
+    dcNamedStructFieldInit dcNamespaceDecl dcNegative dcNoOp
+    dcOptionNoneValue dcOptionSomeValue dcOptionalAbsent dcParamSlurpy
+    dcPropagateOp dcQuoteFollowingDcAsAtom dcResultErrValue
+    dcResultOkValue dcReturnRoutine dcRoutineParam dcStagelBufNew
+    dcStagelBufType dcStagelListType dcTestExpectedOut
+    dcTotalConvertOp dcTypeAny dcTypeAtomDc dcTypeCursor dcTypeError
     dcTypeNominal dcTypeOption dcTypeResult dcTypeString dcTypeStruct
     dcTypeTuple dcTypeView dcTypedValueRef dcUnwrapNominalOp
     dcUseImportItem dcWhileLoop dcWithNamedFieldOp
     dcWithPositionalFieldOp dcWrapNominalOp
 }.
 use std/format:
-    fmtBoolean fmtDcMixed fmtFileName fmtFilePath fmtI128 fmtI32
-    fmtI64 fmtInteger fmtNever fmtRational fmtU128 fmtU32 fmtU64 fmtU8
-    fmtVoid
+    fmtBoolean fmtDcMixed fmtI128 fmtI32 fmtI64 fmtInteger fmtNever
+    fmtRational fmtU128 fmtU32 fmtU64 fmtU8 fmtVoid
 }.
 use std/formats/stager/ast:
     srComment srSymTarget srCanonTypeKey srTypeRef srTypeKind srType
@@ -192,20 +190,18 @@ pub v/result/l/dc/encodeTypeRefTokens srTypeRef/tr
             encodeIdentTokens field /ck name:.
         case dcId dc/d: result/l/dc:ok tokAtomDc /d.
 
-: Encodes PSR-4 module path segments into canonical `f229`
-: (`FilePath`)
-: Token Dcs.
+: Encodes semantic module path segments into canonical `Dc 1963`
+: (`EM3 Module Path`) Token Dcs.
 : @dc l8590017794
 pub v/result/l/dc/encodeFilePathDcTokens l/s/segments
     const u64/n len /segments.
     if eq /n u64:0 } return result/l/dc:err error:parseFailure.
     let buf/dc/out bufNew dc: u64:32.
-    bufPush /out /dcBeginFormatRepresentation.
-    bufPush /out /fmtFilePath.
+    bufPush /out /dcEm3ModulePath.
     bufPush /out /dcBeginList.
-    bufPush /out /dcTypeIntersection.
-    bufPush /out /fmtFileName.
-    bufPush /out /dcFilePathDelimiter.
+    bufPush /out /dcBeginTypeDef.
+    bufPush /out /dcTypeAny.
+    bufPush /out /dcEndTypeDef.
     let u64/i u64:0.
     while lt /i /n
         const s/seg okOr? get /segments /i } error:parseFailure.
@@ -215,15 +211,11 @@ pub v/result/l/dc/encodeFilePathDcTokens l/s/segments
         foreach dc/ch: /segChars
             if eq /ch dc:u2f
                 return result/l/dc:err error:parseFailure.
-        bufPush /out /dcBeginFormatRepresentation.
-        bufPush /out /fmtFileName.
+        if gt /i u64:0 } bufPush /out /dcListElementSeparator.
+        bufPush /out /dcEm3ModuleName.
         bufExtend /out tokEscapedLiteral /dcTypeString /segChars.
-        bufPush /out /dcEndFormatRepresentation.
-        if lt wrapAdd /i u64:1 } /n
-            bufPush /out /dcFilePathDelimiter.
         set /i wrapAdd /i u64:1.
     bufPush /out /dcEndList.
-    bufPush /out /dcEndFormatRepresentation.
     result/l/dc:ok bufFreeze /out.
 
 : Encodes a `srType` into its canonical StageL 3 / StageR 3 Token Dc
@@ -1258,20 +1250,17 @@ v/b/checkEncodeDecodeRoundtrip
         out true
     const l/dc/sample
         l/dc:
-            /dcBeginStagerModule /dcNamespaceDecl
-            /dcBeginFormatRepresentation /fmtFilePath /dcBeginList
-            /dcTypeIntersection /fmtFileName /dcFilePathDelimiter
-            /dcBeginFormatRepresentation /fmtFileName /dcBeginLiteral
-            /dcBeginTypeDef /dcTypeString /dcEndTypeDef dc:u64
-            /dcEndLiteral /dcEndFormatRepresentation /dcEndList
-            /dcEndFormatRepresentation /dcBeginRoutineDecl
-            /dcBooleanTrue /dcOptionalAbsent /fmtDcMixed
-            /dcBeginIdentifier dc:u63 dc:u61 dc:u74 /dcEndIdentifier
-            /dcParamSlurpy /dcRoutineParam /dcStagelListType
-            /fmtDcMixed /dcBeginIdentifier dc:u78 /dcEndIdentifier
-            /dcBeginLiteral /dcBeginTypeDef /dcTypeString
-            /dcEndTypeDef dc:u6f dc:u6b /dcEndLiteral
-            /dcEndRoutineDecl /dcEndStagerModule
+            /dcBeginStagerModule /dcNamespaceDecl /dcEm3ModulePath
+            /dcBeginList /dcBeginTypeDef /dcTypeAny /dcEndTypeDef
+            /dcEm3ModuleName /dcBeginLiteral /dcBeginTypeDef
+            /dcTypeString /dcEndTypeDef dc:u64 /dcEndLiteral
+            /dcEndList /dcBeginRoutineDecl /dcBooleanTrue
+            /dcOptionalAbsent /fmtDcMixed /dcBeginIdentifier dc:u63
+            dc:u61 dc:u74 /dcEndIdentifier /dcParamSlurpy
+            /dcRoutineParam /dcStagelListType /fmtDcMixed
+            /dcBeginIdentifier dc:u78 /dcEndIdentifier /dcBeginLiteral
+            /dcBeginTypeDef /dcTypeString /dcEndTypeDef dc:u6f dc:u6b
+            /dcEndLiteral /dcEndRoutineDecl /dcEndStagerModule
         }.
     match decodeModuleFromDcTokens /sample
         case err error/_e: false.

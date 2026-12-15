@@ -31,28 +31,26 @@ use std/dctf:
 use std/dc:
     dcAssignSet dcBase64Start dcBeginBlockComment
     dcBeginBlockCommentNewLine dcBeginCodeBlock dcBeginEnumDecl
-    dcBeginFormatRepresentation dcBeginIdentifier dcBeginList
-    dcBeginNamedStructDecl dcBeginNumber dcBeginRoutineCall
-    dcBeginRoutineDecl dcBeginSingleLineComment
+    dcBeginIdentifier dcBeginList dcBeginNamedStructDecl dcBeginNumber
+    dcBeginRoutineCall dcBeginRoutineDecl dcBeginSingleLineComment
     dcBeginSingleLineCommentNewLine dcBeginStagelList
     dcBeginStagerModule dcBeginTestBlock dcBeginTestCase
     dcBeginTypeDef dcBeginUseImport dcBooleanFalse dcBooleanTrue
     dcBracedBlockInSource dcDeclareBrandType dcDeclareConst
-    dcDeclareLet dcDeclarePub dcEndBlockComment dcEndCodeBlock
-    dcEndEnumDecl dcEndFormatRepresentation dcEndIdentifier dcEndList
-    dcEndNamedStructDecl dcEndNumber dcEndRoutineCall dcEndRoutineDecl
-    dcEndSingleLineComment dcEndStagelList dcEndStagerModule
-    dcEndTestBlock dcEndTestCase dcEndTypeDef dcEndUseImport
-    dcEnumVariantDecl dcEscape dcFilePathDelimiter dcForEach
+    dcDeclareLet dcDeclarePub dcEm3ModuleName dcEm3ModulePath
+    dcEndBlockComment dcEndCodeBlock dcEndEnumDecl dcEndIdentifier
+    dcEndList dcEndNamedStructDecl dcEndNumber dcEndRoutineCall
+    dcEndRoutineDecl dcEndSingleLineComment dcEndStagelList
+    dcEndStagerModule dcEndTestBlock dcEndTestCase dcEndTypeDef
+    dcEndUseImport dcEnumVariantDecl dcEscape dcForEach
     dcIfConditional dcJoinToNextSourceLine dcListElementSeparator
     dcNamedStructFieldDecl dcNamespaceDecl dcNegative dcNoOp
     dcOptionalAbsent dcPropagateOp dcQuoteFollowingDcAsAtom
     dcReturnRoutine dcRoutineParam dcTestExpectedOut dcTotalConvertOp
-    dcTypeAny dcTypeAtomDc dcTypeIntersection dcTypeNominal
-    dcTypeString dcTypeStruct dcTypeTuple dcTypedValueRef
-    dcUseImportItem dcWhileLoop
+    dcTypeAny dcTypeAtomDc dcTypeNominal dcTypeString dcTypeStruct
+    dcTypeTuple dcTypedValueRef dcUseImportItem dcWhileLoop
 }.
-use std/format: fmtFileName fmtFilePath fmtInteger }.
+use std/format: fmtInteger }.
 use std/formats/em3/chars: asciiBytesToDcs }.
 use std/formats/em3/token: intLitPayload commentPayload }.
 
@@ -152,17 +150,16 @@ pub v/dcs/emitBracedHint
 pub v/dcs/emitJoinLineHint
     conv dcs: l/dc: /dcJoinToNextSourceLine }.
 
-: Emits a canonical `f229` (`FilePath`) Token Dc representation from
-: `'/'`-separated path segments.
+: Emits a canonical `Dc 1963` (`EM3 Module Path`) Token Dc
+: representation from `'/'`-separated path segments.
 : @dc l8590008396
 pub v/dcs/emitFilePath l/l/u8/segs
     let buf/dc/out bufNew dc: u64:32.
-    bufPush /out /dcBeginFormatRepresentation.
-    bufPush /out /fmtFilePath.
+    bufPush /out /dcEm3ModulePath.
     bufPush /out /dcBeginList.
-    bufPush /out /dcTypeIntersection.
-    bufPush /out /fmtFileName.
-    bufPush /out /dcFilePathDelimiter.
+    bufPush /out /dcBeginTypeDef.
+    bufPush /out /dcTypeAny.
+    bufPush /out /dcEndTypeDef.
     const u64/n len /segs.
     let u64/i u64:0.
     while lt /i /n
@@ -174,16 +171,13 @@ pub v/dcs/emitFilePath l/l/u8/segs
                         case ok dcs/d: conv l/dc: /d.
                         case err error/_e:
                             conv l/dc: asciiBytesToDcs /seg.
-                bufPush /out /dcBeginFormatRepresentation.
-                bufPush /out /fmtFileName.
+                if gt /i u64:0
+                    bufPush /out /dcListElementSeparator.
+                bufPush /out /dcEm3ModuleName.
                 bufExtend /out
                     tokEscapedLiteral /dcTypeString /segChars.
-                bufPush /out /dcEndFormatRepresentation.
-                if lt wrapAdd /i u64:1 } /n
-                    bufPush /out /dcFilePathDelimiter.
         set /i wrapAdd /i u64:1.
     bufPush /out /dcEndList.
-    bufPush /out /dcEndFormatRepresentation.
     conv dcs: bufFreeze /out.
 
 : Emits a `Dc 2197` (`Use import item`) with optional `as` alias.

@@ -717,7 +717,8 @@ pub v/tup: rawClient b l/u128Val l/dcVal }/findFilePathContextNodes
     const l/l/u128Val/uniCombos expandIdCombos bufFreeze /uniPerSeg.
     let l/u128Val/found l/u128Val: }.
     let u8/hm u8:0.
-    while lt /hm u8:3
+    while lt /hm u8:5
+        if and eq /hm u8:2 } gt len /found } u64:0 } break.
         foreach l/u128Val/strIds: /strCombos
             const tup: rawClient b l/u128Val l/dcVal }/r1
                 queryActiveExactTokens /curCli

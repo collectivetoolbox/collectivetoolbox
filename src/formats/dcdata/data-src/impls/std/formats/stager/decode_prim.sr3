@@ -29,15 +29,16 @@ use std/dc:
     dcBeginBlockCommentNewLine dcBeginFormatRepresentation
     dcBeginIdentifier dcBeginList dcBeginLiteral dcBeginNumber
     dcBeginSingleLineComment dcBeginSingleLineCommentNewLine
-    dcBeginTypeDef dcBooleanFalse dcBooleanTrue dcEndBlockComment
-    dcEndEncapsulationBinary dcEndFormatRepresentation dcEndIdentifier
-    dcEndList dcEndLiteral dcEndNumber dcEndSingleLineComment
-    dcEndTypeDef dcEscape dcFilePathDelimiter dcListElementSeparator
-    dcNegative dcOptionalAbsent dcQuoteFollowingDcAsAtom
-    dcStagelBufType dcStagelListType dcStartEncapsulationBinary
-    dcTypeAtomDc dcTypeCursor dcTypeError dcTypeIntersection
-    dcTypeNominal dcTypeOption dcTypeResult dcTypeString dcTypeStruct
-    dcTypeTuple dcTypeView
+    dcBeginTypeDef dcBooleanFalse dcBooleanTrue dcEm3ModuleName
+    dcEm3ModulePath dcEndBlockComment dcEndEncapsulationBinary
+    dcEndFormatRepresentation dcEndIdentifier dcEndList dcEndLiteral
+    dcEndNumber dcEndSingleLineComment dcEndTypeDef dcEscape
+    dcFilePathDelimiter dcListElementSeparator dcNegative
+    dcOptionalAbsent dcQuoteFollowingDcAsAtom dcStagelBufType
+    dcStagelListType dcStartEncapsulationBinary dcTypeAny dcTypeAtomDc
+    dcTypeCursor dcTypeError dcTypeIntersection dcTypeNominal
+    dcTypeOption dcTypeResult dcTypeString dcTypeStruct dcTypeTuple
+    dcTypeView
 }.
 use std/format:
     fmtBoolean fmtDcMixed fmtFileName fmtFilePath fmtI32 fmtI64
@@ -433,9 +434,31 @@ pub v/result/commentsStep/collectComments l/dc/tokens u64/pos u64/line
     result/commentsStep:ok
         structNew commentsStep: val: bufFreeze /out } nextPos: /cur }.
 
-: Reads one `f228` (`FileName`) segment inside a `f229` (`FilePath`).
+: Reads one `Dc 1962` (`EM3 Module Name`) or legacy `f228` (`FileName`)
+: segment.
 : @dc l8590017776
 v/result/strStep/readFileNameSeg l/dc/tokens u64/pos
+    if eq shortSidAt /tokens /pos } dcShortId /dcEm3ModuleName
+        let u64/mcur
+            expectShortSid? /tokens
+                wrapAdd /pos u64:1
+                dcShortId /dcBeginLiteral.
+        set /mcur
+            expectShortSid? /tokens /mcur dcShortId /dcBeginTypeDef.
+        set /mcur
+            expectShortSid? /tokens /mcur dcShortId /dcTypeString.
+        set /mcur
+            expectShortSid? /tokens /mcur dcShortId /dcEndTypeDef.
+        const dcsListStep/mraw readEscapedLiteralDcs? /tokens /mcur.
+        foreach dc/mch: field /mraw val:
+            if not isUnicodeScalarDc /mch
+                return result/strStep:err error:invalidEncoding.
+        return
+            result/strStep:ok
+                structNew strStep:
+                    val: sFromDcs conv dcs: field /mraw val:
+                    nextPos: field /mraw nextPos:
+                }.
     let u64/cur
         expectShortSid? /tokens
             /pos
@@ -463,10 +486,46 @@ v/result/strStep/readFileNameSeg l/dc/tokens u64/pos
             nextPos: /cur
         }.
 
-: Reads a canonical `f229` (`FilePath`) Token Dc sequence into path
-: segments `l/s`.
+: Reads a canonical `Dc 1963` (`EM3 Module Path`, or legacy `f229`) Token
+: Dc sequence into path segments `l/s`.
 : @dc l8590017777
 pub v/result/strListStep/readFilePathSegs l/dc/tokens u64/pos
+    if eq shortSidAt /tokens /pos } dcShortId /dcEm3ModulePath
+        let u64/mcur
+            expectShortSid? /tokens
+                wrapAdd /pos u64:1
+                dcShortId /dcBeginList.
+        if
+            and
+                eq shortSidAt /tokens /mcur } dcShortId /dcBeginTypeDef
+                eq
+                    shortSidAt /tokens wrapAdd /mcur u64:2
+                    dcShortId /dcEndTypeDef
+            set /mcur wrapAdd /mcur u64:3.
+        elif eq shortSidAt /tokens /mcur } dcShortId /dcTypeAny
+            set /mcur wrapAdd /mcur u64:1.
+        let buf/s/msegs bufNew s: u64:4.
+        const u64/mn len /tokens.
+        let b/mclosed false.
+        while and lt /mcur /mn } not /mclosed
+            const u32/msid shortSidAt /tokens /mcur.
+            if eq /msid dcShortId /dcEndList
+                set /mcur wrapAdd /mcur u64:1.
+                set /mclosed true.
+            elif eq /msid dcShortId /dcListElementSeparator
+                set /mcur wrapAdd /mcur u64:1.
+            else
+                const strStep/mss readFileNameSeg? /tokens /mcur.
+                bufPush /msegs field /mss val:.
+                set /mcur field /mss nextPos:.
+        if not /mclosed
+            return result/strListStep:err error:parseFailure.
+        const l/s/mfrozen bufFreeze /msegs.
+        if eq len /mfrozen } u64:0
+            return result/strListStep:err error:parseFailure.
+        return
+            result/strListStep:ok
+                structNew strListStep: val: /mfrozen nextPos: /mcur }.
     let u64/cur
         expectShortSid? /tokens
             /pos

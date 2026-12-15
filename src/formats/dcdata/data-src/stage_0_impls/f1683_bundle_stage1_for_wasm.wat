@@ -112,6 +112,8 @@
   (const $DC_RESOLVE_TO_PIN             1116050) ;; Dc 1938
   (const $DC_CAPABILITY_DENY            1116067) ;; Dc 1955
   (const $DC_RAW_SYSTEM_GRAPH_QUERY     1116073) ;; Dc 1961
+  (const $DC_EM3_MODULE_NAME            1116074) ;; Dc 1962
+  (const $DC_EM3_MODULE_PATH            1116075) ;; Dc 1963
 
   ;; StageL / StageR structural & operator Document Character codepoints
   (const $DC_BEGIN_MODULE               1116304) ;; Dc 2192
@@ -1298,7 +1300,7 @@
         (br $lp)))
     (get $out))
 
-  ;; Reads `Dc 511 f229 ... Dc 512` FilePath segments at `$pos`.
+  ;; Reads `Dc 1963` (`EM3 Module Path`, or legacy `Dc 511 f229 ... Dc 512`) segments at `$pos`.
   ;; Returns `1` on success, setting `$ret_i32_a = segs_buf`, `$ret_i32_b = next_pos`.
   (func $read_filepath_segs (param $tb i32) (param $pos i32) (result i32)
     (local $n       i32)
@@ -1314,6 +1316,56 @@
     (set $n (call $tok_count $tb))
     (set $p (call $skip_all_comments $tb $pos))
     (when (i32.ge_u (i32.add $p 1) $n) (return 0))
+    (when (i32.eq (call $tok_cp $tb $p) $DC_EM3_MODULE_PATH)
+      (set $p (call $skip_all_comments $tb (i32.add $p 1)))
+      (when (i32.or (i32.ge_u $p $n) (i32.ne (call $tok_cp $tb $p) $DC_BEGIN_LIST))
+        (return 0))
+      (set $p (call $skip_all_comments $tb (i32.add $p 1)))
+      (if
+        (i32.and
+          (i32.lt_u (i32.add $p 2) $n)
+          (i32.and
+            (i32.eq (call $tok_cp $tb $p) $DC_BEGIN_TYPE_DEF)
+            (i32.eq (call $tok_cp $tb (i32.add $p 2)) $DC_END_TYPE_DEF)))
+        (then (set $p (i32.add $p 3)))
+        (else
+          (when (i32.and (i32.lt_u $p $n) (i32.eq (call $tok_cp $tb $p) $DC_TYPE_ANY))
+            (set $p (i32.add $p 1)))))
+      (set $segs (call $buf_new 16))
+      (block $mdone
+        (loop $mlp
+          (set $p (call $skip_all_comments $tb $p))
+          (when (i32.ge_u $p $n) (return 0))
+          (set $cp (call $tok_cp $tb $p))
+          (when (i32.eq $cp $DC_END_LIST)
+            (set $p (i32.add $p 1))
+            (br $mdone))
+          (when (i32.eq $cp $DC_LIST_SEP)
+            (set $p (call $skip_all_comments $tb (i32.add $p 1))))
+          (when (i32.or (i32.ge_u $p $n) (i32.ne (call $tok_cp $tb $p) $DC_EM3_MODULE_NAME))
+            (return 0))
+          (when (i32.eqz (call $read_escaped_literal $tb (i32.add $p 1))) (return 0))
+          (when (i32.ne $ret_i32_a $DC_TYPE_STRING) (return 0))
+          (set $pay_tb $ret_i32_b)
+          (set $end_fn $ret_i32_c)
+          (set $pn (call $tok_count $pay_tb))
+          (set $seg_b (call $buf_new (i32.add $pn 4)))
+          (set $pi 0)
+          (block $mpdone
+            (loop $mplp
+              (br_if $mpdone (i32.ge_u $pi $pn))
+              (set $ch_lo (call $tok_lo $pay_tb $pi))
+              (when (i32.and (i64.eqz (call $tok_hi $pay_tb $pi)) (i64.le_u $ch_lo (i64.const 255)))
+                (call $buf_push_u8 $seg_b (i32.wrap_i64 $ch_lo)))
+              (set $pi (i32.add $pi 1))
+              (br $mplp)))
+          (call $buf_push_i32 $segs $seg_b)
+          (set $p $end_fn)
+          (br $mlp)))
+      (when (i32.eqz (call $buf_count_i32 $segs)) (return 0))
+      (global.set $ret_i32_a $segs)
+      (global.set $ret_i32_b $p)
+      (return 1))
     (when
       (i32.or
         (i32.ne (call $tok_cp $tb $p) $DC_BEGIN_FORMAT_REPR)
@@ -1377,22 +1429,62 @@
     (global.set $ret_i32_b (i32.add $p 1))
     (i32.const 1))
 
-  ;; Encodes `segs_b` into `Dc 511 f229 ... Dc 512` (`seg_mode`: `0`=inline, `1`=`[string]`-interned, `2`=unicode-interned).
+  ;; Encodes `segs_b` into `Dc 1963` (`hdr_mode` `0`=`262 275 263`, `1`=`275`) or legacy `Dc 511 f229` (`hdr_mode` `2..=4`).
   (func $encode_filepath_variant (param $segs_b i32) (param $ids_tb i32) (param $seg_mode i32) (param $hdr_mode i32) (result i32)
-    (local $n   i32)
-    (local $i   i32)
-    (local $out i32)
-    (local $seg i32)
-    (local $sid i64)
+    (local $n    i32)
+    (local $i    i32)
+    (local $out  i32)
+    (local $seg  i32)
+    (local $sid  i64)
+    (local $lhm  i32)
     (set $n (call $buf_count_i32 $segs_b))
     (set $out (call $tok_buf_new 32))
+    (when (i32.lt_u $hdr_mode 2)
+      (call $tok_push_cp $out $DC_EM3_MODULE_PATH)
+      (call $tok_push_cp $out $DC_BEGIN_LIST)
+      (if (i32.eqz $hdr_mode)
+        (then
+          (call $tok_push_cp $out $DC_BEGIN_TYPE_DEF)
+          (call $tok_push_cp $out $DC_TYPE_ANY)
+          (call $tok_push_cp $out $DC_END_TYPE_DEF))
+        (else
+          (call $tok_push_cp $out $DC_TYPE_ANY)))
+      (set $i 0)
+      (block $mdone
+        (loop $mlp
+          (br_if $mdone (i32.ge_u $i $n))
+          (when (i32.gt_u $i 0) (call $tok_push_cp $out $DC_LIST_SEP))
+          (call $tok_push_cp $out $DC_EM3_MODULE_NAME)
+          (set $seg (call $buf_get_i32 $segs_b $i))
+          (set $sid (i64.const 0))
+          (when $ids_tb
+            (when (i32.lt_u $i (call $tok_count $ids_tb))
+              (set $sid (call $tok_lo $ids_tb $i))))
+          (if (i32.and (i32.eq $seg_mode 1) (i64.gt_u $sid (i64.const 0)))
+            (then (call $tok_push_u64 $out $sid))
+            (else
+              (if (i32.and (i32.eq $seg_mode 2) (i64.gt_u $sid (i64.const 0)))
+                (then
+                  (call $tok_push_cp $out $DC_BEGIN_LITERAL)
+                  (call $tok_push_cp $out $DC_BEGIN_TYPE_DEF)
+                  (call $tok_push_cp $out $DC_TYPE_STRING)
+                  (call $tok_push_cp $out $DC_END_TYPE_DEF)
+                  (call $tok_push_u64 $out $sid)
+                  (call $tok_push_cp $out $DC_END_LITERAL))
+                (else
+                  (call $tok_push_string_lit_ascii $out $seg)))))
+          (set $i (i32.add $i 1))
+          (br $mlp)))
+      (call $tok_push_cp $out $DC_END_LIST)
+      (return $out))
+    (set $lhm (i32.sub $hdr_mode 2))
     (call $tok_push_cp $out $DC_BEGIN_FORMAT_REPR)
     (call $tok_push_cp $out $FMT_FILEPATH)
     (call $tok_push_cp $out $DC_BEGIN_LIST)
-    (when (i32.lt_u $hdr_mode 2)
+    (when (i32.lt_u $lhm 2)
       (call $tok_push_cp $out $DC_TYPE_INTERSECTION)
       (call $tok_push_cp $out $FMT_FILENAME))
-    (when (i32.eqz $hdr_mode)
+    (when (i32.eqz $lhm)
       (call $tok_push_cp $out $DC_FILE_PATH_DELIM))
     (set $i 0)
     (block $done
@@ -3655,7 +3747,9 @@
     (set $hm 0)
     (block $hdone
       (loop $hlp
-        (br_if $hdone (i32.ge_u $hm 3))
+        (br_if $hdone (i32.ge_u $hm 5))
+        (when (i32.and (i32.eq $hm 2) (i32.gt_u (call $tok_count $found) 0))
+          (br $hdone))
         (set $cn (call $buf_count_i32 $str_combos))
         (set $ci 0)
         (block $c1done
