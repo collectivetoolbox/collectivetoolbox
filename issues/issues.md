@@ -388,7 +388,6 @@ EM3:
 - Any cool ideas from Ada?
 - Cool ideas from F#?
 - Reducing/prohibiting allocation? (e.g. annotation that bans allocation in a function)
-- How is stagel buf different from l/u8?
 
 Maybe already addressed - CLI help should use branding switch for name.
 
