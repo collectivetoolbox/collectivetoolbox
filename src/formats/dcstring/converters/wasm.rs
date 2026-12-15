@@ -6710,7 +6710,7 @@ pub fn run_graph_wasm_tokens_on_dc_slice(
     )
 }
 
-fn lookup_cached_graph_target_substitute(
+fn lookup_graph_target_substitute_any_backend(
     sg: &ctb_formats_dcdata::seed_graph::SeedGraphIndex,
     target: &ctb_formats_dcdata::seed_graph::SystemWasmSubstituteTarget,
 ) -> Result<Option<WasmSubstituteDescriptor>> {
@@ -6722,24 +6722,20 @@ fn lookup_cached_graph_target_substitute(
 
     #[cfg(any(test, feature = "wasm-substitutes"))]
     {
-        if effective_wasm_execution_backend(DcWasmExecutionBackend::Auto)
-            == DcWasmExecutionBackend::ForceTinyWasm
-        {
-            return Ok(None);
-        }
-
         ctb_wasm_substitutes::ensure_registered();
 
         let kind_tag = target.kind.abi_kind_tag();
         if sg.is_pure_bundled_system_snapshot()
             && let Some(pin_id) = sg.system_block_most_recent_node_id()
+            && let Some(hit) =
+                ctb_wasm_substitute_rt::lookup_substitute_by_bundled_pin(
+                    WASM_RESOURCE_ACCOUNTING_VERSION,
+                    target.global_id,
+                    kind_tag,
+                    pin_id,
+                )
         {
-            return Ok(ctb_wasm_substitute_rt::lookup_substitute_by_bundled_pin(
-                WASM_RESOURCE_ACCOUNTING_VERSION,
-                target.global_id,
-                kind_tag,
-                pin_id,
-            ));
+            return Ok(Some(hit));
         }
 
         static TARGET_SUB_CACHE: std::sync::OnceLock<
@@ -6773,6 +6769,18 @@ fn lookup_cached_graph_target_substitute(
         }
         Ok(found)
     }
+}
+
+fn lookup_cached_graph_target_substitute(
+    sg: &ctb_formats_dcdata::seed_graph::SeedGraphIndex,
+    target: &ctb_formats_dcdata::seed_graph::SystemWasmSubstituteTarget,
+) -> Result<Option<WasmSubstituteDescriptor>> {
+    if effective_wasm_execution_backend(DcWasmExecutionBackend::Auto)
+        == DcWasmExecutionBackend::ForceTinyWasm
+    {
+        return Ok(None);
+    }
+    lookup_graph_target_substitute_any_backend(sg, target)
 }
 
 /// Runs a pure-compute Dc-WASM conversion from a slice of [`ctb_storage_minimal::shorthand::DcShorthand`]
@@ -8601,6 +8609,69 @@ pub fn record_dc_routine_invocation_profile(
     }
 }
 
+/// Instantiates a [`DcWasmSession`] for a standalone computable Dc document
+/// character/entity (`doc_dc`, such as `idiomatic-hello-world` `l8590053886`),
+/// preferring the registered `ComputableDcDocument` native substitute when
+/// `backend` resolves to `Auto` and lowering via `f1682 -> f1681 -> f1680` when
+/// `ForceTinyWasm` is requested.
+///
+/// # Errors
+/// Returns an error if `doc_dc` is not a computable Dc document in `resolver`
+/// or if lowering/instantiation fails.
+pub fn instantiate_graph_computable_dc_document_session_with_limits_and_backend(
+    doc_dc: DcChar,
+    input_doc: &DcMstr,
+    resolver: &dyn SyntaxRuleResolver,
+    limits: DcWasmResourceLimits,
+    backend: DcWasmExecutionBackend,
+) -> Result<Option<DcWasmSession>> {
+    use ctb_formats_dcdata::seed_graph::{
+        SystemWasmSubstituteTarget, SystemWasmSubstituteTargetKind,
+    };
+    use ctb_storage_minimal::shorthand::DcShorthand;
+
+    let Some(sg) = resolver.seed_graph() else {
+        return Ok(None);
+    };
+    let subj = DcShorthand::from_global_id(doc_dc.to_u128());
+    let Some((def_node_id, _)) =
+        sg.resolve_computable_dc_document_decomposition_tokens(subj)?
+    else {
+        return Ok(None);
+    };
+    let most_recent = sg.system_block_most_recent_node_id();
+    let backend = effective_wasm_execution_backend(backend);
+    let target = SystemWasmSubstituteTarget {
+        subject: subj,
+        global_id: doc_dc.to_u128(),
+        defining_node_id: def_node_id,
+        chunk_prefix: ctb_formats_dcdata::seed_graph::substitute_chunk_prefix_for_node_id(
+            def_node_id,
+        ),
+        kind: SystemWasmSubstituteTargetKind::ComputableDcDocument,
+    };
+    if backend == DcWasmExecutionBackend::Auto
+        && let Ok(Some(desc)) = lookup_cached_graph_target_substitute(sg, &target)
+    {
+        return Ok(Some(
+            DcWasmSession::from_substitute_descriptor_with_limits(
+                desc,
+                input_doc,
+                most_recent,
+                limits,
+            )?,
+        ));
+    }
+    let wasm_bytes = compile_system_substitute_target_wasm_bytes(&target, resolver)?;
+    Ok(Some(DcWasmSession::from_wasm_bytes_with_limits_and_backend(
+        &wasm_bytes,
+        input_doc,
+        most_recent,
+        limits,
+        backend,
+    )?))
+}
+
 /// Instantiates a [`DcWasmSession`] for a System-graph StageR 3 `(dcs -> dcs)`
 /// routine (`routine_dc`, such as `Dc 1937 "Collective Toolbox Workspace"` or
 /// `Dc 2608 "Convert Dc string to WASM"`), preferring the registered
@@ -9039,7 +9110,7 @@ pub fn compile_system_substitute_target_wasm_bytes(
         .seed_graph()
         .context("Active SyntaxRuleResolver has no SeedGraphIndex")?;
     let target_dc = DcChar::from_u128(target.global_id);
-    match &target.kind {
+    let wasm_bytes = match &target.kind {
         SystemWasmSubstituteTargetKind::SupervisorKernel => {
             let resolved = sg
                 .resolve_trusted_system_supervisor_bootstrap_tokens(&[
@@ -9170,7 +9241,48 @@ pub fn compile_system_substitute_target_wasm_bytes(
                 })?;
             Ok(compiled.as_ref().clone())
         }
+        SystemWasmSubstituteTargetKind::ComputableDcDocument => {
+            let (_, doc_chars) = sg
+                .resolve_computable_dc_document_decomposition_tokens(
+                    target.subject,
+                )?
+                .with_context(|| {
+                    format!(
+                        "Computable Dc document {} ({}) missing active decomposition in System graph",
+                        target.subject, target.chunk_prefix
+                    )
+                })?;
+            let str_src_sh = DcShorthand::from_global_id(
+                ctb_formats_dcdata::dc::DC_TYPE_STRING.to_u128(),
+            );
+            let wasm_dst_sh = DcShorthand::from_global_id(
+                ctb_formats_dcdata::dc::DC_BEGIN_WASM_PROGRAM.to_u128(),
+            );
+            let chain = sg
+                .resolve_active_converter_chain(str_src_sh, wasm_dst_sh)?
+                .context(
+                    "Missing active Dc string -> WASM converter chain in System graph",
+                )?;
+            let raw_wasm_doc = run_graph_converter_chain_on_dc_slice_with_quota(
+                &chain,
+                &doc_chars,
+                sg,
+                resolver,
+                None,
+            )?;
+            assemble_compiled_wasm_doc(&raw_wasm_doc, resolver)
+        }
+    }?;
+    #[cfg(any(test, feature = "wasm-substitutes"))]
+    if let Ok(Some(desc)) = lookup_graph_target_substitute_any_backend(sg, target)
+    {
+        let wasm_sha256: [u8; 32] = Sha256::digest(&wasm_bytes).into();
+        ctb_wasm_substitute_rt::register_substitute_wasm_sha256_alias(
+            desc,
+            wasm_sha256,
+        );
     }
+    Ok(wasm_bytes)
 }
 
 /// Lowers and assembles the uninstrumented canonical `.wasm` bytes for a

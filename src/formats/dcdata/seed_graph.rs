@@ -143,7 +143,7 @@ pub struct ActiveConverterStep<'a> {
 /// Version tag mixed into offline native substitute bundle fingerprints whenever
 /// [`discover_graph_wasm_substitute_snapshots`] or
 /// [`SeedGraphIndex::discover_system_wasm_substitute_targets`] selection rules change.
-pub const SYSTEM_WASM_SUBSTITUTE_DISCOVERY_VERSION: u32 = 5;
+pub const SYSTEM_WASM_SUBSTITUTE_DISCOVERY_VERSION: u32 = 6;
 
 /// Classification of an auto-discovered runnable graph node or Dc eligible for
 /// Guix-style native safe-Rust substitute compilation.
@@ -180,20 +180,25 @@ pub enum SystemWasmSubstituteTargetKind {
         /// Converter destination format or starter Dc shorthand.
         dst: DcShorthand,
     },
-    /// Standalone StageL 3 `pub dc/<shorthand>` routine (`l/u8 -> l/u8`).
+    /// Standalone StageL 3 routine (`l/u8 -> l/u8`).
     StageLRoutineBytes,
-    /// Standalone StageL 3 `pub dc/<shorthand>` routine (`dcs -> dcs`).
+    /// Standalone StageL 3 routine (`dcs -> dcs`).
     StageLRoutineDcs,
-    /// Standalone StageR 3 `pub dc/<shorthand>` routine (`l/u8 -> l/u8`).
+    /// Standalone StageR 3 routine (`l/u8 -> l/u8`).
     StageRRoutineBytes,
-    /// Standalone StageR 3 `pub dc/<shorthand>` routine (`dcs -> dcs`).
+    /// Standalone StageR 3 routine (`dcs -> dcs`).
     StageRRoutineDcs,
+    /// Standalone computable Dc document / template character owning an active
+    /// decomposition containing at least one `"!C"` non-Unicode document control
+    /// character (lowered via `f1682 "Dc string to StageR 3 Dcs"`).
+    ComputableDcDocument,
 }
 
 impl SystemWasmSubstituteTargetKind {
-    /// Compact 1-byte ABI classification tag (`1..=7`) distinguishing substitute
+    /// Compact 1-byte ABI classification tag (`1..=8`) distinguishing substitute
     /// invocation signatures (`SupervisorKernel`, `StandaloneWasm`, `StandaloneWasmValueNode`,
-    /// `WasmConverter`, `StageL` bytes, `StageL`/`StageR` `dcs`, `StageR` bytes).
+    /// `WasmConverter`, `StageL` bytes, `StageL`/`StageR` `dcs`, `StageR` bytes,
+    /// `ComputableDcDocument`).
     #[must_use]
     pub const fn abi_kind_tag(&self) -> u8 {
         match self {
@@ -204,6 +209,7 @@ impl SystemWasmSubstituteTargetKind {
             Self::StageLConverter { .. } | Self::StageLRoutineBytes => 5,
             Self::StageLRoutineDcs | Self::StageRRoutineDcs => 6,
             Self::StageRConverter { .. } | Self::StageRRoutineBytes => 7,
+            Self::ComputableDcDocument => 8,
         }
     }
 }
@@ -4748,6 +4754,184 @@ impl SeedGraphIndex {
         Ok(None)
     }
 
+    /// Returns `true` when `tok`'s character class (`GeneralCategory` in the graph)
+    /// is a non-Unicode Collective Toolbox document control character (`"!C*"`, such
+    /// as `"!Cx"`), distinguishing computable document/routine/WASM controls from
+    /// static Unicode characters and ASCII/Unicode `Cc`/`Cn` controls.
+    #[must_use]
+    pub fn token_has_non_unicode_control_class(&self, tok: DcShorthand) -> bool {
+        match tok {
+            DcShorthand::Unicode(cp) => {
+                ctb_formats_unicode::general_category_code(cp).starts_with("!C")
+            }
+            DcShorthand::Local(_) => false,
+            DcShorthand::Short(_)
+            | DcShorthand::Format(_)
+            | DcShorthand::Long(_) => {
+                let objs = self.get_direct_objects(sh(DC_IS_INSTANCE_OF), tok);
+                for &obj in objs {
+                    if let DcShorthand::Long(seed_id) = obj
+                        && let Some(SeedEntityKey::GeneralCategory(code)) =
+                            self.get_seed_entity(seed_id)
+                    {
+                        return code.starts_with("!C");
+                    }
+                }
+                matches!(tok, DcShorthand::Format(_) | DcShorthand::Long(_))
+            }
+        }
+    }
+
+    /// Resolves `subj` to its active uncontextualized decomposition tokens
+    /// `(value_node_id, expanded_dc_chars)` iff `subj` is a standalone computable
+    /// Dc document / template character:
+    /// 1. `subj` is live and has no `Dc 594 "Syntax rule"` operand pattern,
+    /// 2. `subj` owns an active uncontextualized `Long` decomposition value node
+    ///    (`Dc 611`, `Dc 571`, or `Dc 614`) with non-empty data content,
+    /// 3. 1-layer-deep expansion contains at least one `"!C"` document control character, and
+    /// 4. the decomposition is neither a `.WASM` definition/helper nor a StageL/StageR item/module.
+    ///
+    /// # Errors
+    /// Returns an error if `subj` or any decomposition token fails global-ID validation.
+    pub fn resolve_computable_dc_document_decomposition_tokens(
+        &self,
+        subj: DcShorthand,
+    ) -> Result<Option<(u128, Vec<DcChar>)>> {
+        if let DcShorthand::Long(subj_id) = subj {
+            if let Some(pin_id) = self.system_block_most_recent_node_id
+                && subj_id > pin_id
+            {
+                return Ok(None);
+            }
+            if !self.is_node_active(subj_id) {
+                return Ok(None);
+            }
+        }
+        if self.get_syntax_rule_tokens(subj).is_some() {
+            return Ok(None);
+        }
+        for prop_dc in [
+            DC_CANONICAL_DECOMPOSITION,
+            DC_DECOMPOSITION,
+            DC_SEMANTIC_DECOMPOSITION,
+        ] {
+            for entry in self.get_multi_properties(subj, sh(prop_dc)) {
+                if !self
+                    .get_direct_objects(
+                        sh(DC_IN_CONTEXT_OF),
+                        DcShorthand::Long(entry.has_a_id),
+                    )
+                    .is_empty()
+                {
+                    continue;
+                }
+                let DcShorthand::Long(node_id) = entry.value else {
+                    continue;
+                };
+                if let Some(pin_id) = self.system_block_most_recent_node_id
+                    && node_id > pin_id
+                {
+                    continue;
+                }
+                let Some(node) = self.get_active_node(node_id) else {
+                    continue;
+                };
+                if let Some(pin_id) = self.system_block_most_recent_node_id
+                    && node.id > pin_id
+                {
+                    continue;
+                }
+                if node.tokens.is_empty()
+                    || self.tokens_are_wasm_helper_or_definition(&node.tokens)
+                    || self.tokens_are_stagel_item_or_module(&node.tokens)
+                {
+                    continue;
+                }
+                let expanded = self.expand_interned_string_nodes(&node.tokens);
+                if !expanded
+                    .iter()
+                    .any(|&t| self.token_has_non_unicode_control_class(t))
+                {
+                    continue;
+                }
+                let mut dc_chars = Vec::with_capacity(expanded.len());
+                for tok in expanded {
+                    let gid = tok.to_global_id().with_context(|| {
+                        format!(
+                            "Invalid DcShorthand token {tok} inside computable Dc document l{}",
+                            node.id
+                        )
+                    })?;
+                    dc_chars.push(DcChar::from_u128(gid));
+                }
+                return Ok(Some((node.id, dc_chars)));
+            }
+        }
+        Ok(None)
+    }
+
+    /// Discovers all live StageL 3 and StageR 3 items/modules in this snapshot using
+    /// the universal 2-pass character-class + 1-layer decomposition scan
+    /// (`(subject, subject_gid, value_node_id, expanded_dc_chars)`), sorted by
+    /// ascending `subject_gid`.
+    ///
+    /// # Errors
+    /// Returns an error if any live StageL/StageR item fails shorthand resolution.
+    pub fn discover_all_computable_stagel_items(
+        &self,
+    ) -> Result<Vec<(DcShorthand, u128, u128, Vec<DcChar>)>> {
+        let mut decomp_subjects: BTreeSet<DcShorthand> = BTreeSet::new();
+        for (&(subj, prop, val_tok), &(has_a_id, has_val_id)) in
+            &self.active_multi_props
+        {
+            if prop != sh(DC_CANONICAL_DECOMPOSITION)
+                && prop != sh(DC_DECOMPOSITION)
+                && prop != sh(DC_SEMANTIC_DECOMPOSITION)
+            {
+                continue;
+            }
+            if !matches!(val_tok, DcShorthand::Long(_)) {
+                continue;
+            }
+            if let Some(pin_id) = self.system_block_most_recent_node_id
+                && (has_a_id > pin_id || has_val_id > pin_id)
+            {
+                continue;
+            }
+            if let DcShorthand::Long(nid) = subj {
+                if let Some(pin_id) = self.system_block_most_recent_node_id
+                    && nid > pin_id
+                {
+                    continue;
+                }
+                if !self.is_node_active(nid) {
+                    continue;
+                }
+            }
+            decomp_subjects.insert(subj);
+        }
+
+        let mut items = Vec::new();
+        for subj in decomp_subjects {
+            let Some((val_node_id, dc_chars)) =
+                self.resolve_stagel_decomposition_tokens(subj)?
+            else {
+                continue;
+            };
+            let has_doc_control = dc_chars.iter().any(|&ch| {
+                self.token_has_non_unicode_control_class(
+                    DcShorthand::from_global_id(ch.to_u128()),
+                )
+            });
+            if !has_doc_control {
+                continue;
+            }
+            items.push((subj, subj.to_global_id()?, val_node_id, dc_chars));
+        }
+        items.sort_by_key(|&(_, gid, _, _)| gid);
+        Ok(items)
+    }
+
     /// Resolves all active `pub` StageL symbols exported in `ns_segments` (`f229` `"File path"`
     /// context on `Dc 574 "Programmatic identifier"`), returning a deterministic map of
     /// `export_name -> Vec<subject_dc_shorthand>` (supporting fixed-arity parameter-type
@@ -5829,84 +6013,37 @@ impl SeedGraphIndex {
             });
         }
 
-        // 3. Standalone Short / Format `pub dc/<shorthand>` StageL/StageR entrypoints
-        // plus primary StageR 3 `(dcs -> dcs)` bundler entrypoints (all snapshots),
-        // HEAD CLI `(dcs -> dcs)` compilers (`strict == true`), and runtime/renderer
-        // `(dcs -> dcs)` entrypoints at HEAD plus their earliest fallback watermark
-        // (`8_590_015_381`).
-        const FIRST_GRAPH_RUNTIME_RENDERER_FALLBACK_WM: u128 = 8_590_015_381;
-        let is_runtime_renderer_fallback_wm = self
-            .system_block_most_recent_node_id
-            == Some(FIRST_GRAPH_RUNTIME_RENDERER_FALLBACK_WM);
-        let mut long_entrypoint_subjects: BTreeSet<DcShorthand> = BTreeSet::new();
-        for (scope_mode, ns, syms) in [
-            (
-                0u8,
-                &["std", "formats", "dcstring", "bundler_entry"][..],
-                &[
-                    "bundleModuleForWasmConverterDcs",
-                    "bundleModuleDepsDcs",
-                    "bundleRoutineEntryForWasmDcs",
-                ][..],
-            ),
-            (
-                1u8,
-                &["std", "formats", "stager", "compile_sl3_doc"][..],
-                &["compileSl3DocToDcTokens"][..],
-            ),
-            (
-                1u8,
-                &["std", "formats", "stager", "compile_sr3_doc"][..],
-                &["compileSr3DocToDcTokens"][..],
-            ),
-            (
-                1u8,
-                &["std", "formats", "em3"][..],
-                &["compileEm3DocToStageR3Dcs"][..],
-            ),
-            (
-                2u8,
-                &["std", "runtime", "runtime"][..],
-                &["prepareDisplayFrame"][..],
-            ),
-            (
-                2u8,
-                &["std", "renderer", "renderer"][..],
-                &["renderFrameToTeletypeDcs"][..],
-            ),
-        ] {
-            let include_entry = match scope_mode {
-                0 => true,
-                1 => strict,
-                _ => strict || is_runtime_renderer_fallback_wm,
-            };
-            if !include_entry {
+        // 3. Universal 2-pass character-class + 1-layer decomposition discovery across
+        // all live StageL/StageR runnable `(l/u8 -> l/u8)` and `(dcs -> dcs)` routines
+        // (`Short`, `Format`, and `Long` subjects uniformly — no hardcoded symbol lists!)
+        // plus standalone computable Dc document characters/entities (`ComputableDcDocument`).
+        for &subj in &decomp_subjects {
+            if seen_subjects.contains(&subj) {
                 continue;
             }
-            let ns_vec: Vec<String> =
-                ns.iter().map(|s| String::from(*s)).collect();
-            if let Ok(exports) = self.resolve_stagel_namespace_exports(&ns_vec)
-            {
-                for &sym in syms {
-                    if let Some(&sh_sym) =
-                        exports.get(sym).and_then(|v| v.first())
-                    {
-                        long_entrypoint_subjects.insert(sh_sym);
-                    }
-                }
-            }
-        }
-        for &subj in &decomp_subjects {
-            if seen_subjects.contains(&subj)
-                || (!matches!(
-                    subj,
-                    DcShorthand::Short(_) | DcShorthand::Format(_)
-                ) && !long_entrypoint_subjects.contains(&subj))
+            if let DcShorthand::Long(nid) = subj
+                && !self.is_node_active(nid)
             {
                 continue;
             }
             let subj_gid = subj.to_global_id()?;
             if !include_stagel_subject_gid(subj_gid) {
+                continue;
+            }
+            let has_active_control_decomp = decomp_props.iter().any(|&p_sh| {
+                self.get_multi_properties(subj, p_sh).into_iter().any(|entry| {
+                    self.get_direct_objects(
+                        sh(DC_IN_CONTEXT_OF),
+                        DcShorthand::Long(entry.has_a_id),
+                    )
+                    .is_empty()
+                        && matches!(entry.value, DcShorthand::Long(nid) if self.get_active_node(nid).is_some_and(|n| {
+                            !n.tokens.is_empty()
+                                && self.expand_interned_string_nodes(&n.tokens).iter().any(|&t| self.token_has_non_unicode_control_class(t))
+                        }))
+                })
+            });
+            if !has_active_control_decomp {
                 continue;
             }
             let has_active_stagel_decomp = decomp_props.iter().any(|&p_sh| {
@@ -5919,49 +6056,65 @@ impl SeedGraphIndex {
                         && matches!(entry.value, DcShorthand::Long(nid) if self.get_active_node(nid).is_some_and(|n| self.tokens_are_stagel_item_or_module(&n.tokens)))
                 })
             });
-            if !has_active_stagel_decomp {
+            if has_active_stagel_decomp {
+                let inspected =
+                    match inspect_standalone_graph_routine(self, subj) {
+                        Ok(v) => v,
+                        Err(err) if !strict => {
+                            warn_fmt!(
+                                "Skipping historical StageL/StageR routine {subj} at {:?}: {err:#}",
+                                self.system_block_most_recent_node_id
+                            );
+                            continue;
+                        }
+                        Err(err) => return Err(err),
+                    };
+                let Some(routine_kind) = inspected else {
+                    continue;
+                };
+                let kind = match routine_kind {
+                    StandaloneGraphRoutineKind::StageLBytes => {
+                        SystemWasmSubstituteTargetKind::StageLRoutineBytes
+                    }
+                    StandaloneGraphRoutineKind::StageRBytes => {
+                        SystemWasmSubstituteTargetKind::StageRRoutineBytes
+                    }
+                    StandaloneGraphRoutineKind::StageLDcs => {
+                        SystemWasmSubstituteTargetKind::StageLRoutineDcs
+                    }
+                    StandaloneGraphRoutineKind::StageRDcs => {
+                        SystemWasmSubstituteTargetKind::StageRRoutineDcs
+                    }
+                };
+                seen_subjects.insert(subj);
+                let defining_node_id =
+                    self.resolve_active_decomposition_defining_node_id(subj);
+                targets.push(SystemWasmSubstituteTarget {
+                    subject: subj,
+                    global_id: subj_gid,
+                    defining_node_id,
+                    chunk_prefix: substitute_chunk_prefix_for_node_id(
+                        defining_node_id,
+                    ),
+                    kind,
+                });
                 continue;
             }
-            let inspected = match inspect_standalone_graph_routine(self, subj) {
-                Ok(v) => v,
-                Err(err) if !strict => {
-                    warn_fmt!(
-                        "Skipping historical StageL/StageR routine {subj} at {:?}: {err:#}",
-                        self.system_block_most_recent_node_id
-                    );
-                    continue;
-                }
-                Err(err) => return Err(err),
-            };
-            let Some(routine_kind) = inspected else {
-                continue;
-            };
-            let kind = match routine_kind {
-                StandaloneGraphRoutineKind::StageLBytes => {
-                    SystemWasmSubstituteTargetKind::StageLRoutineBytes
-                }
-                StandaloneGraphRoutineKind::StageRBytes => {
-                    SystemWasmSubstituteTargetKind::StageRRoutineBytes
-                }
-                StandaloneGraphRoutineKind::StageLDcs => {
-                    SystemWasmSubstituteTargetKind::StageLRoutineDcs
-                }
-                StandaloneGraphRoutineKind::StageRDcs => {
-                    SystemWasmSubstituteTargetKind::StageRRoutineDcs
-                }
-            };
-            seen_subjects.insert(subj);
-            let defining_node_id =
-                self.resolve_active_decomposition_defining_node_id(subj);
-            targets.push(SystemWasmSubstituteTarget {
-                subject: subj,
-                global_id: subj.to_global_id()?,
-                defining_node_id,
-                chunk_prefix: substitute_chunk_prefix_for_node_id(
+
+            if let Some((defining_node_id, _)) =
+                self.resolve_computable_dc_document_decomposition_tokens(subj)?
+            {
+                seen_subjects.insert(subj);
+                targets.push(SystemWasmSubstituteTarget {
+                    subject: subj,
+                    global_id: subj_gid,
                     defining_node_id,
-                ),
-                kind,
-            });
+                    chunk_prefix: substitute_chunk_prefix_for_node_id(
+                        defining_node_id,
+                    ),
+                    kind: SystemWasmSubstituteTargetKind::ComputableDcDocument,
+                });
+            }
         }
 
         // 4. Unowned standalone active `Dc 1927..Dc 1928` `.WASM` value nodes (for arbitrary node slices).
@@ -6409,6 +6562,37 @@ impl SeedGraphIndex {
                             );
                         }
                     }
+                }
+            }
+            SystemWasmSubstituteTargetKind::ComputableDcDocument => {
+                buf.push(8);
+                let (def_node_id, doc_chars) = self
+                    .resolve_computable_dc_document_decomposition_tokens(
+                        target.subject,
+                    )?
+                    .with_context(|| {
+                        format!(
+                            "Computable Dc document {} missing active decomposition",
+                            target.subject
+                        )
+                    })?;
+                if let Some((wd, _)) = watch_out.as_mut() {
+                    wd.insert(DcShorthand::Long(def_node_id));
+                }
+                push_dc_chars(&mut buf, &doc_chars, &mut watch_out);
+                let chain = self
+                    .resolve_active_converter_chain(
+                        sh(crate::dc::DC_TYPE_STRING),
+                        sh(DC_BEGIN_WASM_PROGRAM),
+                    )?
+                    .context(
+                        "Missing active Dc string -> WASM converter chain in snapshot",
+                    )?;
+                for step in &chain {
+                    if let Some((wd, _)) = watch_out.as_mut() {
+                        wd.insert(step.subject);
+                    }
+                    push_sh_bytes(&mut buf, step.subject)?;
                 }
             }
         }
@@ -6953,6 +7137,7 @@ pub fn discover_graph_wasm_substitute_snapshots_filtered_since(
             },
             SystemWasmSubstituteTargetKind::StageRRoutineBytes,
             SystemWasmSubstituteTargetKind::StageRRoutineDcs,
+            SystemWasmSubstituteTargetKind::ComputableDcDocument,
         ] {
             let probe = SystemWasmSubstituteTarget {
                 subject: subj,
@@ -8762,14 +8947,19 @@ mod tests {
                 DcShorthand::Format(1684),
             ]
         );
-        assert_eq!(
-            long_targets.len(),
-            8,
-            "Expected the 8 Long (dcs -> dcs) bundler/compiler/runtime/renderer routines"
+        assert!(
+            long_targets.len() >= 9,
+            "Expected universal discovery of runnable Long routines plus computable Dc documents, found {}",
+            long_targets.len()
         );
-        for lt in &long_targets {
-            assert_eq!(lt.kind, SystemWasmSubstituteTargetKind::StageRRoutineDcs);
-        }
+        assert!(
+            long_targets.iter().any(|t| {
+                t.subject == DcShorthand::Long(8_590_053_886)
+                    && t.kind
+                        == SystemWasmSubstituteTargetKind::ComputableDcDocument
+            }),
+            "Expected standalone computable Dc document idiomatic-hello-world (l8590053886) to be auto-discovered from graph"
+        );
         for target in &targets {
             assert_eq!(
                 target.chunk_prefix,

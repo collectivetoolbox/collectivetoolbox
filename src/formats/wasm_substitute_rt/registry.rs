@@ -66,6 +66,18 @@ pub fn register_substitute(descriptor: WasmSubstituteDescriptor) {
     }
 }
 
+/// Registers an additional `(meta.accounting_version, wasm_sha256)` bytecode-hash
+/// alias pointing to an already-registered [`WasmSubstituteDescriptor`].
+pub fn register_substitute_wasm_sha256_alias(
+    descriptor: WasmSubstituteDescriptor,
+    wasm_sha256: [u8; 32],
+) {
+    let ver = descriptor.meta.accounting_version;
+    if let Ok(mut guard) = registry_lock().write() {
+        guard.by_wasm_sha256.insert((ver, wasm_sha256), descriptor);
+    }
+}
+
 /// Registers an additional `(meta.accounting_version, target_global_id, revision_sha256)`
 /// graph-target alias pointing to an already-emitted [`WasmSubstituteDescriptor`]
 /// without modifying the defining chunk's `GRAPH_TARGETS` slice.

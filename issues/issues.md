@@ -416,3 +416,5 @@ Moving the compiler, bundler, `Dc 1938 "Resolve to pin"` / `Dc 641 "Global graph
 - "In the current StageR 3 / StageL 3 lowering, &mut does not lower to raw mutable pointers—so for large l/u8 buffers, mutating across a call boundary is not O(1) in-place yet unless either linear buf parameters or runtime CoW uniqueness tracking are added." It sounds like SR3 doesn't currently support what would be needed to allow EM3 to run as efficienly as it could. TBD...
 
 - graph_to_rust ast.rs uses hardcoded list of module categories and dumps everything that doesn't match into "Umbrella", instead of taking the module categories from the module path.
+
+- docs search page reloads endlessly

@@ -36,6 +36,7 @@ pub use registry::{
     lookup_substitute_by_bundled_pin, lookup_substitute_by_graph_revision,
     register_substitute, register_substitute_bundled_pin_span,
     register_substitute_graph_target_alias,
+    register_substitute_wasm_sha256_alias,
 };
 pub use vm::{
     InitFnPtr, MAX_CALL_DEPTH, SubstituteVm, WASM_PAGE_BYTES, WasmLinearMemory,

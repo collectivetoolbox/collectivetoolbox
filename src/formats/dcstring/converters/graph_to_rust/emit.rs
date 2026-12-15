@@ -143,10 +143,6 @@ pub struct EmittedCrateTree {
 ///
 /// # Errors
 /// Returns an error if any expression encounters an unsupported construct.
-#[allow(
-    clippy::too_many_lines,
-    reason = "Coordinates module-tree file layout, SCC trampoline placement, item emission, and mod.generated.rs wiring for a static crate"
-)]
 pub fn emit_crate_tree(
     env: &GraphEnv,
     crate_bucket: CrateBucket,
@@ -156,6 +152,40 @@ pub fn emit_crate_tree(
     routine_to_scc: &BTreeMap<u128, usize>,
     entry_shims: &[EntrypointShimSpec],
     extra_top_mods: &[(&str, &str)],
+) -> Result<EmittedCrateTree> {
+    emit_crate_tree_with_options(
+        env,
+        crate_bucket,
+        typed_consts,
+        typed_routines,
+        tail_sccs,
+        routine_to_scc,
+        entry_shims,
+        extra_top_mods,
+        crate_bucket == CrateBucket::Umbrella,
+    )
+}
+
+/// Like [`emit_crate_tree`], with explicit control over whether `std` re-exports
+/// from subcrates are emitted (disabled for standalone historical pin sub-trees).
+///
+/// # Errors
+/// Returns an error if any expression encounters an unsupported construct.
+#[allow(
+    clippy::too_many_lines,
+    clippy::too_many_arguments,
+    reason = "Coordinates module-tree file layout, SCC trampoline placement, item emission, and mod.generated.rs wiring for a static crate"
+)]
+pub fn emit_crate_tree_with_options(
+    env: &GraphEnv,
+    crate_bucket: CrateBucket,
+    typed_consts: &BTreeMap<u128, TypedConst>,
+    typed_routines: &BTreeMap<u128, TypedRoutine>,
+    tail_sccs: &[TailSccGroup],
+    routine_to_scc: &BTreeMap<u128, usize>,
+    entry_shims: &[EntrypointShimSpec],
+    extra_top_mods: &[(&str, &str)],
+    reexport_subcrate_std: bool,
 ) -> Result<EmittedCrateTree> {
     let mut mod_buffers: BTreeMap<Vec<String>, String> = BTreeMap::new();
 
@@ -247,7 +277,7 @@ pub fn emit_crate_tree(
     // `std::<category>` module trees from the static domain compilation units so
     // `ctb_wasm_substitutes::std::<any_category>` exposes the complete overlaid
     // `Dc 1963` module path hierarchy uniformly across all module categories.
-    if crate_bucket == CrateBucket::Umbrella {
+    if reexport_subcrate_std {
         let mut subcrate_std_children: BTreeMap<String, CrateBucket> =
             BTreeMap::new();
         let mut record_loc = |gid_opt: Option<u128>, loc: &RustItemLoc| {

@@ -125,6 +125,48 @@ pub fn compile_graph_env_crates(
     Ok(out)
 }
 
+/// Typechecks and emits only the items in `env` belonging to `crate_bucket`
+/// (skipping items assigned to other crates, e.g. `HEAD`-reused stdlib items
+/// when compiling a historical pin delta module into `CrateBucket::Umbrella`).
+///
+/// # Errors
+/// Returns an error if any item in `crate_bucket` fails static typechecking or emission.
+pub fn compile_graph_env_single_crate(
+    env: &GraphEnv,
+    crate_bucket: CrateBucket,
+    entry_shims: &[EntrypointShimSpec],
+    extra_top_mods: &[(&str, &str)],
+    reexport_subcrate_std: bool,
+) -> Result<EmittedCrateTree> {
+    let mut typed_consts = BTreeMap::new();
+    for (&cgid, cdef) in &env.consts {
+        if cdef.loc.crate_bucket == crate_bucket {
+            typed_consts.insert(cgid, typecheck_const(env, cgid)?);
+        }
+    }
+
+    let mut typed_routines = BTreeMap::new();
+    for (&rgid, rdef) in &env.routines {
+        if rdef.loc.crate_bucket == crate_bucket {
+            typed_routines.insert(rgid, typecheck_routine(env, rgid)?);
+        }
+    }
+
+    let (sccs, member_map) =
+        compute_crate_tail_sccs(env, crate_bucket, &typed_routines);
+    emit::emit_crate_tree_with_options(
+        env,
+        crate_bucket,
+        &typed_consts,
+        &typed_routines,
+        &sccs,
+        &member_map,
+        entry_shims,
+        extra_top_mods,
+        reexport_subcrate_std,
+    )
+}
+
 #[cfg(test)]
 #[allow(
     clippy::panic,
