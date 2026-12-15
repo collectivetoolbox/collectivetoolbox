@@ -1,0 +1,873 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+/*
+This file is part of Collective Toolbox, a database and document workspace and utilities.
+Copyright (C) 2026 Collective Toolbox Developers
+Contact: info@collectivetoolbox.com
+
+This program is free software: you can redistribute it and/or modify it under
+the terms of the GNU Affero General Public License as published by the Free
+Software Foundation, either version 3 of the License, or (at your option) any
+later version.
+
+This program is distributed in the hope that it will be useful, but WITHOUT ANY
+WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR
+A PARTICULAR PURPOSE.  See the GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License along
+with this program.  If not, see <https://www.gnu.org/licenses/>.
+*/
+
+//! Lightweight native runtime primitives (`CtbList<T>`, `GraphSubCtx`, and
+//! `GraphSubstituteInstance`) for per-node direct Graph-to-Rust substitutes
+//! metered under `WASM_RESOURCE_ACCOUNTING_VERSION = 3`.
+
+use std::cmp::Ordering;
+use std::fmt;
+use std::hash::{Hash, Hasher};
+use std::mem::size_of;
+use std::sync::Arc;
+
+use crate::{
+    SubstituteModuleMeta, SubstituteVm, WASM_PAGE_BYTES, WasmLinearMemory,
+    WasmSubstituteHost, WasmSubstituteInstance, WasmTrap,
+};
+
+const MIN_IO_BUFFER_OFFSET: usize = 64;
+
+/// Immutable, `O(1)`-sliceable and `O(1)`-freezable sequence value (`l/T`, `s`, `dcs`)
+/// backed by a reference-counted `Vec<T>` window.
+///
+/// - `CtbList::empty()` performs zero heap allocations.
+/// - `CtbList::from_vec(vec)` freezes a `buf/T` (`Vec<T>`) in `O(1)` without copying elements.
+/// - `CtbList::slice_checked` / `slice_total` create sub-windows in `O(1)`.
+/// - `CtbList::into_vec_cow` reclaims the underlying `Vec<T>` in `O(1)` when uniquely owned.
+pub struct CtbList<T> {
+    buf: Option<Arc<Vec<T>>>,
+    start: usize,
+    len: usize,
+}
+
+impl<T> Clone for CtbList<T> {
+    #[inline]
+    fn clone(&self) -> Self {
+        Self {
+            buf: self.buf.clone(),
+            start: self.start,
+            len: self.len,
+        }
+    }
+}
+
+impl<T> Default for CtbList<T> {
+    #[inline]
+    fn default() -> Self {
+        Self::empty()
+    }
+}
+
+impl<T> CtbList<T> {
+    /// Returns an empty `CtbList<T>` with zero heap allocations.
+    #[inline]
+    #[must_use]
+    pub const fn empty() -> Self {
+        Self {
+            buf: None,
+            start: 0,
+            len: 0,
+        }
+    }
+
+    /// Freezes a `Vec<T>` into a `CtbList<T>` in `O(1)` without copying elements.
+    #[inline]
+    #[must_use]
+    pub fn from_vec(vec: Vec<T>) -> Self {
+        if vec.is_empty() {
+            return Self::empty();
+        }
+        let len = vec.len();
+        Self {
+            buf: Some(Arc::new(vec)),
+            start: 0,
+            len,
+        }
+    }
+
+    /// Constructs a `CtbList<T>` by cloning `slice` (zero allocation when empty).
+    #[inline]
+    #[must_use]
+    pub fn from_slice(slice: &[T]) -> Self
+    where
+        T: Clone,
+    {
+        if slice.is_empty() {
+            Self::empty()
+        } else {
+            Self::from_vec(slice.to_vec())
+        }
+    }
+
+    /// Number of elements in this list window.
+    #[inline]
+    #[must_use]
+    pub const fn len(&self) -> usize {
+        self.len
+    }
+
+    /// Returns `true` when this list window contains zero elements.
+    #[inline]
+    #[must_use]
+    pub const fn is_empty(&self) -> bool {
+        self.len == 0
+    }
+
+    /// Element count as `u64` matching StageL/StageR `len`.
+    #[inline]
+    #[must_use]
+    pub fn len_u64(&self) -> u64 {
+        // Reason for fallback: on hypothetical >64-bit usize targets, lengths above u64::MAX saturate to u64::MAX.
+        u64::try_from(self.len).unwrap_or(u64::MAX)
+    }
+
+    /// Shared view of the elements in `[start .. start + len]`.
+    #[inline]
+    #[must_use]
+    pub fn as_slice(&self) -> &[T] {
+        let Some(ref arc) = self.buf else {
+            return &[];
+        };
+        let end = self.start.saturating_add(self.len);
+        // Reason for fallback: all CtbList constructors uphold `start + len <= arc.len()`.
+        arc.get(self.start..end).unwrap_or(&[])
+    }
+
+    /// StageL checked index (`Dc 2545`), trapping with [`WasmTrap::Unreachable`] when out of bounds.
+    #[inline]
+    pub fn get_checked(&self, idx: u64) -> std::result::Result<&T, WasmTrap> {
+        let i = usize::try_from(idx).map_err(|_| WasmTrap::Unreachable)?;
+        self.as_slice().get(i).ok_or(WasmTrap::Unreachable)
+    }
+
+    /// StageR total index (`Dc 2600`), returning `None` when out of bounds.
+    #[inline]
+    #[must_use]
+    pub fn get_total(&self, idx: u64) -> Option<&T> {
+        let i = usize::try_from(idx).ok()?;
+        self.as_slice().get(i)
+    }
+
+    /// StageL checked `O(1)` subslice (`Dc 2547`), trapping on `start > end` or `end > len`.
+    #[inline]
+    pub fn slice_checked(
+        &self,
+        start: u64,
+        end: u64,
+    ) -> std::result::Result<Self, WasmTrap> {
+        if start > end {
+            return Err(WasmTrap::Unreachable);
+        }
+        let s = usize::try_from(start).map_err(|_| WasmTrap::Unreachable)?;
+        let e = usize::try_from(end).map_err(|_| WasmTrap::Unreachable)?;
+        if e > self.len {
+            return Err(WasmTrap::Unreachable);
+        }
+        let sub_len = e.saturating_sub(s);
+        if sub_len == 0 {
+            return Ok(Self::empty());
+        }
+        Ok(Self {
+            buf: self.buf.clone(),
+            start: self.start.saturating_add(s),
+            len: sub_len,
+        })
+    }
+
+    /// StageR total `O(1)` subslice (`Dc 2601`), clamping indices to `0..=len` and returning
+    /// empty when `end <= start`.
+    #[inline]
+    #[must_use]
+    pub fn slice_total(&self, start: u64, end: u64) -> Self {
+        // Reason for fallback: indices exceeding usize::MAX clamp to self.len under total slice semantics.
+        let s = usize::try_from(start).unwrap_or(self.len).min(self.len);
+        // Reason for fallback: indices exceeding usize::MAX clamp to self.len under total slice semantics.
+        let e = usize::try_from(end).unwrap_or(self.len).min(self.len);
+        if e <= s {
+            return Self::empty();
+        }
+        Self {
+            buf: self.buf.clone(),
+            start: self.start.saturating_add(s),
+            len: e.saturating_sub(s),
+        }
+    }
+
+    /// Converts this list into an owned `Vec<T>`, reclaiming the underlying buffer in place
+    /// without copying when `Arc::strong_count == 1`.
+    #[must_use]
+    pub fn into_vec_cow(self) -> Vec<T>
+    where
+        T: Clone,
+    {
+        if self.len == 0 {
+            return Vec::new();
+        }
+        let Some(arc) = self.buf else {
+            return Vec::new();
+        };
+        match Arc::try_unwrap(arc) {
+            Ok(mut vec) => {
+                let end = self.start.saturating_add(self.len).min(vec.len());
+                vec.truncate(end);
+                if self.start > 0 && self.start <= vec.len() {
+                    vec.drain(..self.start);
+                }
+                vec
+            }
+            Err(shared) => {
+                let end = self.start.saturating_add(self.len);
+                // Reason for fallback: all CtbList constructors uphold `start + len <= shared.len()`.
+                shared.get(self.start..end).unwrap_or(&[]).to_vec()
+            }
+        }
+    }
+}
+
+impl<T: fmt::Debug> fmt::Debug for CtbList<T> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        fmt::Debug::fmt(self.as_slice(), f)
+    }
+}
+
+impl<T: PartialEq> PartialEq for CtbList<T> {
+    #[inline]
+    fn eq(&self, other: &Self) -> bool {
+        self.as_slice() == other.as_slice()
+    }
+}
+
+impl<T: Eq> Eq for CtbList<T> {}
+
+impl<T: PartialOrd> PartialOrd for CtbList<T> {
+    #[inline]
+    fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
+        self.as_slice().partial_cmp(other.as_slice())
+    }
+}
+
+impl<T: Ord> Ord for CtbList<T> {
+    #[inline]
+    fn cmp(&self, other: &Self) -> Ordering {
+        self.as_slice().cmp(other.as_slice())
+    }
+}
+
+impl<T: Hash> Hash for CtbList<T> {
+    #[inline]
+    fn hash<H: Hasher>(&self, state: &mut H) {
+        self.as_slice().hash(state);
+    }
+}
+
+/// Trampoline step outcome emitted strictly for multi-routine mutually tail-recursive SCCs.
+#[derive(Debug, Clone)]
+pub enum SlStep<T, C> {
+    /// Computation finished with final return value `T`.
+    Done(T),
+    /// Tail-transfer continuation `C` within the mutual tail-call SCC.
+    Tail(C),
+}
+
+/// Allocates a new `Vec<T>` for `bufNew` (`Dc 2580`), capping eager preallocation to 65,536
+/// elements so untrusted capacity hints cannot pre-exhaust host memory before pushes occur.
+#[inline]
+#[must_use]
+pub fn buf_new<T>(cap: u64) -> Vec<T> {
+    // Reason for fallback: capacities exceeding usize::MAX clamp to the 65,536-element preallocation cap.
+    let prealloc = usize::try_from(cap).unwrap_or(65_536).min(65_536);
+    Vec::with_capacity(prealloc)
+}
+
+/// StageL checked `bufSet` (`Dc 2582`), trapping with [`WasmTrap::Unreachable`] when out of bounds.
+#[inline]
+pub fn buf_set_checked<T>(
+    buf: &mut [T],
+    idx: u64,
+    val: T,
+) -> std::result::Result<(), WasmTrap> {
+    let i = usize::try_from(idx).map_err(|_| WasmTrap::Unreachable)?;
+    let slot = buf.get_mut(i).ok_or(WasmTrap::Unreachable)?;
+    *slot = val;
+    Ok(())
+}
+
+/// StageR total `bufSet` (`Dc 2602`), returning `Err(err_tag)` when `idx >= buf.len()`.
+#[inline]
+pub fn buf_set_total<T>(
+    buf: &mut [T],
+    idx: u64,
+    val: T,
+    range_err_tag: u8,
+) -> std::result::Result<(), u8> {
+    let Ok(i) = usize::try_from(idx) else {
+        return Err(range_err_tag);
+    };
+    let Some(slot) = buf.get_mut(i) else {
+        return Err(range_err_tag);
+    };
+    *slot = val;
+    Ok(())
+}
+
+fn align_up_8_checked(val: usize) -> Option<usize> {
+    let rem = val & 7;
+    if rem == 0 {
+        Some(val)
+    } else {
+        val.checked_add(8usize.saturating_sub(rem))
+    }
+}
+
+/// Execution context passed to per-node Graph-to-Rust substitute functions, providing
+/// V3 compute-quota checkpoints, call-stack depth guards, memory-ceiling checks, and
+/// Option B mid-step `Dc 2616` capability suspension.
+pub struct GraphSubCtx<'vm, 'host> {
+    /// Underlying substitute VM state (quota counters, resource caps, and mailbox memory `0`).
+    pub vm: &'vm mut SubstituteVm,
+    /// Host callback handler for quota exhaustion and mid-step capability yields.
+    pub host: &'host mut dyn WasmSubstituteHost,
+}
+
+impl<'vm, 'host> GraphSubCtx<'vm, 'host> {
+    /// Wraps `(vm, host)` for a step invocation.
+    #[inline]
+    pub fn new(
+        vm: &'vm mut SubstituteVm,
+        host: &'host mut dyn WasmSubstituteHost,
+    ) -> Self {
+        Self { vm, host }
+    }
+
+    /// Deducts 1 V3 compute-quota unit (routine entry and loop-header checkpoint) using
+    /// `SubstituteVm`'s single-counter `fast_budget` fast path.
+    #[inline(always)]
+    pub fn deduct_1(&mut self) -> std::result::Result<(), WasmTrap> {
+        self.vm.deduct_1(self.host)
+    }
+
+    /// Deducts `cost` V3 compute-quota units (`deduct-before-effect`).
+    #[inline(always)]
+    pub fn deduct(&mut self, cost: u64) -> std::result::Result<(), WasmTrap> {
+        self.vm.deduct(self.host, cost)
+    }
+
+    /// Increments non-tail call depth, trapping on overflow past [`crate::MAX_CALL_DEPTH`].
+    #[inline(always)]
+    pub fn enter_call(&mut self) -> std::result::Result<(), WasmTrap> {
+        self.vm.enter_call()
+    }
+
+    /// Decrements non-tail call depth when returning from a normal call.
+    #[inline(always)]
+    pub fn exit_call(&mut self) {
+        self.vm.exit_call();
+    }
+
+    /// Checks that an allocation of `elem_count` elements of `T` does not exceed the
+    /// session's active memory page ceiling (`min(max_mem_pages, phys_max_mem_pages)`).
+    #[inline]
+    pub fn check_alloc_elems<T>(
+        &mut self,
+        elem_count: usize,
+    ) -> std::result::Result<(), WasmTrap> {
+        let elem_bytes = size_of::<T>().max(1);
+        let Some(total_bytes) = elem_count.checked_mul(elem_bytes) else {
+            self.vm.exhausted = 2;
+            self.vm.interrupted_op =
+                self.vm.max_mem_pages.saturating_add(1);
+            return Err(WasmTrap::Unreachable);
+        };
+        // Reason for fallback: on hypothetical >64-bit usize targets, byte counts above u64::MAX saturate to u64::MAX.
+        let bytes_u64 = u64::try_from(total_bytes).unwrap_or(u64::MAX);
+        let pages_needed = bytes_u64.div_ceil(65_536).saturating_add(1);
+        let max_allowed = self.vm.max_mem_pages.min(self.vm.phys_max_mem_pages);
+        if pages_needed > max_allowed {
+            self.vm.exhausted = 2;
+            self.vm.interrupted_op = pages_needed;
+            return Err(WasmTrap::Unreachable);
+        }
+        Ok(())
+    }
+
+    /// Pushes `item` onto `buf` (`Dc 2584`), checking memory ceilings when `Vec` grows.
+    #[inline]
+    pub fn buf_push<T>(
+        &mut self,
+        buf: &mut Vec<T>,
+        item: T,
+    ) -> std::result::Result<(), WasmTrap> {
+        if buf.len() == buf.capacity() {
+            let next_len = buf
+                .len()
+                .checked_add(1)
+                .ok_or(WasmTrap::OutOfBoundsMemoryAccess)?;
+            self.check_alloc_elems::<T>(next_len)?;
+            if buf.try_reserve(1).is_err() {
+                self.vm.exhausted = 2;
+                self.vm.interrupted_op =
+                    self.vm.max_mem_pages.saturating_add(1);
+                return Err(WasmTrap::Unreachable);
+            }
+        }
+        buf.push(item);
+        Ok(())
+    }
+
+    /// Executes V3-metered `concat` (`Dc 2546`): charges `1 + ((a.len + b.len) >> 6)`
+    /// before allocating and concatenating `[a, b]`.
+    pub fn v3_concat<T: Clone>(
+        &mut self,
+        a: &CtbList<T>,
+        b: &CtbList<T>,
+    ) -> std::result::Result<CtbList<T>, WasmTrap> {
+        let total_u64 = a.len_u64().saturating_add(b.len_u64());
+        let cost = 1u64.saturating_add(total_u64 >> 6);
+        self.deduct(cost)?;
+        if a.is_empty() {
+            return Ok(b.clone());
+        }
+        if b.is_empty() {
+            return Ok(a.clone());
+        }
+        let total_len = a
+            .len()
+            .checked_add(b.len())
+            .ok_or(WasmTrap::OutOfBoundsMemoryAccess)?;
+        self.check_alloc_elems::<T>(total_len)?;
+        let mut out = Vec::new();
+        if out.try_reserve_exact(total_len).is_err() {
+            self.vm.exhausted = 2;
+            self.vm.interrupted_op = self.vm.max_mem_pages.saturating_add(1);
+            return Err(WasmTrap::Unreachable);
+        }
+        out.extend_from_slice(a.as_slice());
+        out.extend_from_slice(b.as_slice());
+        Ok(CtbList::from_vec(out))
+    }
+
+    /// Executes V3-metered `bufFill` (`Dc 2581`): charges `1 + (count >> 6)` before
+    /// allocating `count` copies of `val`.
+    pub fn v3_buf_fill<T: Clone>(
+        &mut self,
+        val: T,
+        count: u64,
+    ) -> std::result::Result<Vec<T>, WasmTrap> {
+        let cost = 1u64.saturating_add(count >> 6);
+        self.deduct(cost)?;
+        let Ok(n) = usize::try_from(count) else {
+            self.vm.exhausted = 2;
+            self.vm.interrupted_op = self.vm.max_mem_pages.saturating_add(1);
+            return Err(WasmTrap::Unreachable);
+        };
+        if n == 0 {
+            return Ok(Vec::new());
+        }
+        self.check_alloc_elems::<T>(n)?;
+        let mut out = Vec::new();
+        if out.try_reserve_exact(n).is_err() {
+            self.vm.exhausted = 2;
+            self.vm.interrupted_op = self.vm.max_mem_pages.saturating_add(1);
+            return Err(WasmTrap::Unreachable);
+        }
+        out.resize(n, val);
+        Ok(out)
+    }
+
+    /// Executes V3-metered `bufExtend` (`Dc 2583`): charges `1 + (list.len >> 6)` before
+    /// appending `list` onto `buf`.
+    pub fn v3_buf_extend<T: Clone>(
+        &mut self,
+        buf: &mut Vec<T>,
+        list: &CtbList<T>,
+    ) -> std::result::Result<(), WasmTrap> {
+        let cost = 1u64.saturating_add(list.len_u64() >> 6);
+        self.deduct(cost)?;
+        if list.is_empty() {
+            return Ok(());
+        }
+        let next_len = buf
+            .len()
+            .checked_add(list.len())
+            .ok_or(WasmTrap::OutOfBoundsMemoryAccess)?;
+        self.check_alloc_elems::<T>(next_len)?;
+        if buf.try_reserve(list.len()).is_err() {
+            self.vm.exhausted = 2;
+            self.vm.interrupted_op = self.vm.max_mem_pages.saturating_add(1);
+            return Err(WasmTrap::Unreachable);
+        }
+        buf.extend_from_slice(list.as_slice());
+        Ok(())
+    }
+
+    /// Executes V3-metered value-semantic list equality (`Dc 2535` / `Dc 2536`) for flat
+    /// element types (containing no nested `CtbList`): charges `a.len >> 6` iff
+    /// `a.len == b.len && a.len >= 64` before comparing slices.
+    #[inline]
+    pub fn v3_list_eq_flat<T: PartialEq>(
+        &mut self,
+        a: &CtbList<T>,
+        b: &CtbList<T>,
+    ) -> std::result::Result<bool, WasmTrap> {
+        if a.len() != b.len() {
+            return Ok(false);
+        }
+        let chunks = a.len_u64() >> 6;
+        if chunks != 0 {
+            self.deduct(chunks)?;
+        }
+        Ok(a.as_slice() == b.as_slice())
+    }
+
+    /// Executes V3-metered value-semantic list equality (`Dc 2535` / `Dc 2536`) for composite
+    /// element types that transitively contain nested `CtbList` fields, charging `a.len >> 6`
+    /// iff `a.len == b.len && a.len >= 64` and comparing elements left-to-right.
+    pub fn v3_list_eq_deep<T>(
+        &mut self,
+        a: &CtbList<T>,
+        b: &CtbList<T>,
+        mut elem_eq: impl FnMut(
+            &mut Self,
+            &T,
+            &T,
+        ) -> std::result::Result<bool, WasmTrap>,
+    ) -> std::result::Result<bool, WasmTrap> {
+        if a.len() != b.len() {
+            return Ok(false);
+        }
+        let chunks = a.len_u64() >> 6;
+        if chunks != 0 {
+            self.deduct(chunks)?;
+        }
+        for (x, y) in a.as_slice().iter().zip(b.as_slice().iter()) {
+            if !elem_eq(self, x, y)? {
+                return Ok(false);
+            }
+        }
+        Ok(true)
+    }
+
+    /// Executes V3-metered Option B host capability request (`Dc 2616`): charges
+    /// `1 + (req.len >> 6)` before yielding through linear-memory `0`'s mailbox.
+    pub fn v3_request_capability(
+        &mut self,
+        req: &CtbList<u8>,
+    ) -> std::result::Result<CtbList<u8>, WasmTrap> {
+        let cost = 1u64.saturating_add(req.len_u64() >> 6);
+        self.deduct(cost)?;
+
+        let req_bytes = req.as_slice();
+        let req_len_u32 =
+            u32::try_from(req_bytes.len()).map_err(|_| WasmTrap::Unreachable)?;
+        let out_ptr = {
+            let mem = self
+                .vm
+                .memory(0)
+                .ok_or(WasmTrap::OutOfBoundsMemoryAccess)?;
+            let hdr = mem.load_bytes(0, 8)?;
+            let in_ptr =
+                usize::try_from(u32::from_le_bytes([hdr[0], hdr[1], hdr[2], hdr[3]]))
+                    .map_err(|_| WasmTrap::OutOfBoundsMemoryAccess)?;
+            let in_len =
+                usize::try_from(u32::from_le_bytes([hdr[4], hdr[5], hdr[6], hdr[7]]))
+                    .map_err(|_| WasmTrap::OutOfBoundsMemoryAccess)?;
+            let after_in = in_ptr.saturating_add(in_len);
+            align_up_8_checked(MIN_IO_BUFFER_OFFSET.max(after_in))
+                .ok_or(WasmTrap::OutOfBoundsMemoryAccess)?
+        };
+        let out_ptr_u32 =
+            u32::try_from(out_ptr).map_err(|_| WasmTrap::OutOfBoundsMemoryAccess)?;
+        ensure_vm_mem0_capacity(self.vm, out_ptr, req_bytes.len())?;
+        {
+            let mem = self
+                .vm
+                .memory_mut(0)
+                .ok_or(WasmTrap::OutOfBoundsMemoryAccess)?;
+            if !req_bytes.is_empty() {
+                mem.store_bytes(out_ptr, req_bytes)?;
+            }
+            let mut out_hdr = [0u8; 8];
+            out_hdr[0..4].copy_from_slice(&out_ptr_u32.to_le_bytes());
+            out_hdr[4..8].copy_from_slice(&req_len_u32.to_le_bytes());
+            mem.store_bytes(8, &out_hdr)?;
+        }
+
+        self.host.request_capability(self.vm)?;
+
+        let mem = self
+            .vm
+            .memory(0)
+            .ok_or(WasmTrap::OutOfBoundsMemoryAccess)?;
+        let resp_hdr = mem.load_bytes(0, 8)?;
+        let resp_ptr = usize::try_from(u32::from_le_bytes([
+            resp_hdr[0],
+            resp_hdr[1],
+            resp_hdr[2],
+            resp_hdr[3],
+        ]))
+        .map_err(|_| WasmTrap::OutOfBoundsMemoryAccess)?;
+        let resp_len = usize::try_from(u32::from_le_bytes([
+            resp_hdr[4],
+            resp_hdr[5],
+            resp_hdr[6],
+            resp_hdr[7],
+        ]))
+        .map_err(|_| WasmTrap::OutOfBoundsMemoryAccess)?;
+        let resp_slice = mem.load_bytes(resp_ptr, resp_len)?;
+        Ok(CtbList::from_slice(resp_slice))
+    }
+}
+
+fn ensure_vm_mem0_capacity(
+    vm: &mut SubstituteVm,
+    offset: usize,
+    len: usize,
+) -> std::result::Result<(), WasmTrap> {
+    let required = offset
+        .checked_add(len)
+        .ok_or(WasmTrap::OutOfBoundsMemoryAccess)?;
+    let cur_pages = vm
+        .memory(0)
+        .ok_or(WasmTrap::OutOfBoundsMemoryAccess)?
+        .page_count();
+    let cur_bytes = cur_pages.saturating_mul(WASM_PAGE_BYTES);
+    if required <= cur_bytes {
+        return Ok(());
+    }
+    let missing = required.saturating_sub(cur_bytes);
+    let extra_pages = missing.div_ceil(WASM_PAGE_BYTES).max(1);
+    let new_total = cur_pages.saturating_add(extra_pages);
+    // Reason for fallback: on hypothetical >64-bit usize targets, page counts above u64::MAX saturate to u64::MAX.
+    let new_total_u64 = u64::try_from(new_total).unwrap_or(u64::MAX);
+    let max_allowed = vm.max_mem_pages.min(vm.phys_max_mem_pages);
+    if new_total_u64 > max_allowed {
+        vm.exhausted = 2;
+        vm.interrupted_op = new_total_u64;
+        return Err(WasmTrap::Unreachable);
+    }
+    let Ok(delta_u32) = u32::try_from(extra_pages) else {
+        vm.exhausted = 2;
+        vm.interrupted_op = new_total_u64;
+        return Err(WasmTrap::Unreachable);
+    };
+    let mem = vm
+        .memory_mut(0)
+        .ok_or(WasmTrap::OutOfBoundsMemoryAccess)?;
+    if mem.grow_host(delta_u32).is_none() {
+        vm.exhausted = 2;
+        vm.interrupted_op = new_total_u64;
+        return Err(WasmTrap::Unreachable);
+    }
+    vm.total_mem_pages = new_total_u64;
+    Ok(())
+}
+
+/// Entry callback signature for all Graph-to-Rust `step(l/u8) -> l/u8` substitutes.
+pub type GraphStepFn = fn(
+    &mut GraphSubCtx<'_, '_>,
+    CtbList<u8>,
+) -> std::result::Result<CtbList<u8>, WasmTrap>;
+
+/// [`WasmSubstituteInstance`] adapter bridging `DcWasmSession`'s linear-memory `0`
+/// mailbox (`[0..32]`) to a native per-node Graph-to-Rust [`GraphStepFn`].
+pub struct GraphSubstituteInstance {
+    meta: SubstituteModuleMeta,
+    vm: SubstituteVm,
+    step_fn: GraphStepFn,
+}
+
+impl GraphSubstituteInstance {
+    /// Allocates a fresh boxed [`WasmSubstituteInstance`] with a 1-page mailbox memory `0`.
+    #[must_use]
+    pub fn new_boxed(
+        meta: SubstituteModuleMeta,
+        step_fn: GraphStepFn,
+    ) -> Box<dyn WasmSubstituteInstance> {
+        let initial_pages = u32::try_from(meta.initial_memory_pages.max(1))
+            .unwrap_or(1);
+        let vm = SubstituteVm::new(
+            vec![WasmLinearMemory::new(initial_pages, None)],
+            Vec::new(),
+            Vec::new(),
+            Vec::new(),
+        );
+        Box::new(Self { meta, vm, step_fn })
+    }
+}
+
+impl WasmSubstituteInstance for GraphSubstituteInstance {
+    fn meta(&self) -> SubstituteModuleMeta {
+        self.meta
+    }
+
+    fn vm(&self) -> &SubstituteVm {
+        &self.vm
+    }
+
+    fn vm_mut(&mut self) -> &mut SubstituteVm {
+        &mut self.vm
+    }
+
+    fn exported_memory_index(&self) -> Option<usize> {
+        Some(0)
+    }
+
+    fn exported_global_i32(&self, _name: &str) -> Option<i32> {
+        None
+    }
+
+    fn exported_global_i64(&self, _name: &str) -> Option<i64> {
+        None
+    }
+
+    fn set_heap_ptr(&mut self, _val: i32) -> bool {
+        false
+    }
+
+    fn call_start(
+        &mut self,
+        _host: &mut dyn WasmSubstituteHost,
+    ) -> std::result::Result<(), WasmTrap> {
+        Ok(())
+    }
+
+    fn call_entry(
+        &mut self,
+        in_ptr: i32,
+        in_len: i32,
+        host: &mut dyn WasmSubstituteHost,
+    ) -> std::result::Result<i32, WasmTrap> {
+        let in_ptr_usize = usize::try_from(u32::from_le_bytes(in_ptr.to_le_bytes()))
+            .map_err(|_| WasmTrap::OutOfBoundsMemoryAccess)?;
+        let in_len_usize = usize::try_from(u32::from_le_bytes(in_len.to_le_bytes()))
+            .map_err(|_| WasmTrap::OutOfBoundsMemoryAccess)?;
+        let input_list = {
+            let mem = self
+                .vm
+                .memory(0)
+                .ok_or(WasmTrap::OutOfBoundsMemoryAccess)?;
+            let bytes = mem.load_bytes(in_ptr_usize, in_len_usize)?;
+            CtbList::from_slice(bytes)
+        };
+
+        self.vm.call_depth = 0;
+        self.vm.begin_fast_epoch();
+        let step_res = {
+            let mut ctx = GraphSubCtx::new(&mut self.vm, host);
+            (self.step_fn)(&mut ctx, input_list)
+        };
+        self.vm.end_fast_epoch();
+        self.vm.call_depth = 0;
+
+        let out_list = step_res?;
+        let out_bytes = out_list.as_slice();
+        let out_len_u32 =
+            u32::try_from(out_bytes.len()).map_err(|_| WasmTrap::Unreachable)?;
+        let after_in = in_ptr_usize.saturating_add(in_len_usize);
+        let out_ptr = align_up_8_checked(MIN_IO_BUFFER_OFFSET.max(after_in))
+            .ok_or(WasmTrap::OutOfBoundsMemoryAccess)?;
+        let out_ptr_u32 =
+            u32::try_from(out_ptr).map_err(|_| WasmTrap::OutOfBoundsMemoryAccess)?;
+        ensure_vm_mem0_capacity(&mut self.vm, out_ptr, out_bytes.len())?;
+        {
+            let mem = self
+                .vm
+                .memory_mut(0)
+                .ok_or(WasmTrap::OutOfBoundsMemoryAccess)?;
+            if !out_bytes.is_empty() {
+                mem.store_bytes(out_ptr, out_bytes)?;
+            }
+            let mut out_hdr = [0u8; 8];
+            out_hdr[0..4].copy_from_slice(&out_ptr_u32.to_le_bytes());
+            out_hdr[4..8].copy_from_slice(&out_len_u32.to_le_bytes());
+            mem.store_bytes(8, &out_hdr)?;
+        }
+        Ok(0)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    struct DummyHost;
+    impl WasmSubstituteHost for DummyHost {
+        fn suspend_on_quota(
+            &mut self,
+            _vm: &mut SubstituteVm,
+        ) -> std::result::Result<(), WasmTrap> {
+            Err(WasmTrap::HostAbort)
+        }
+        fn request_capability(
+            &mut self,
+            _vm: &mut SubstituteVm,
+        ) -> std::result::Result<(), WasmTrap> {
+            Err(WasmTrap::HostAbort)
+        }
+    }
+
+    #[test]
+    fn ctb_list_zero_copy_slice_and_cow() {
+        let empty: CtbList<u32> = CtbList::empty();
+        assert!(empty.is_empty());
+        assert_eq!(empty.len(), 0);
+
+        let list = CtbList::from_vec(vec![10, 20, 30, 40, 50]);
+        let Ok(sub) = list.slice_checked(1, 4) else {
+            panic!("slice_checked failed");
+        };
+        assert_eq!(sub.as_slice(), &[20, 30, 40]);
+        drop(list);
+        // Unique Arc owner after dropping `list`: `into_vec_cow` reuses allocation in place.
+        let vec = sub.into_vec_cow();
+        assert_eq!(vec, vec![20, 30, 40]);
+    }
+
+    #[test]
+    fn v3_list_eq_charges_only_for_len_ge_64_when_equal_len() {
+        let mut vm = SubstituteVm::new(
+            vec![WasmLinearMemory::new(1, None)],
+            Vec::new(),
+            Vec::new(),
+            Vec::new(),
+        );
+        vm.quota_remaining = 100;
+        vm.begin_fast_epoch();
+        let mut host = DummyHost;
+        {
+            let mut ctx = GraphSubCtx::new(&mut vm, &mut host);
+            let a = CtbList::from_vec(vec![7u8; 63]);
+            let b = CtbList::from_vec(vec![7u8; 63]);
+            assert_eq!(ctx.v3_list_eq_flat(&a, &b), Ok(true));
+        }
+        vm.sync_fast_budget();
+        assert_eq!(vm.quota_consumed, 0);
+
+        vm.rearm_fast_budget();
+        {
+            let mut ctx = GraphSubCtx::new(&mut vm, &mut host);
+            let a = CtbList::from_vec(vec![7u8; 128]);
+            let b = CtbList::from_vec(vec![7u8; 64]);
+            assert_eq!(ctx.v3_list_eq_flat(&a, &b), Ok(false));
+        }
+        vm.sync_fast_budget();
+        assert_eq!(vm.quota_consumed, 0);
+
+        vm.rearm_fast_budget();
+        {
+            let mut ctx = GraphSubCtx::new(&mut vm, &mut host);
+            let a = CtbList::from_vec(vec![7u8; 128]);
+            let b = CtbList::from_vec(vec![7u8; 128]);
+            assert_eq!(ctx.v3_list_eq_flat(&a, &b), Ok(true));
+        }
+        vm.end_fast_epoch();
+        assert_eq!(vm.quota_consumed, 2);
+    }
+}

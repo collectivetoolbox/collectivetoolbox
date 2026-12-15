@@ -20,11 +20,16 @@ with this program.  If not, see <https://www.gnu.org/licenses/>.
 //! Safe WebAssembly runtime primitives, V2 structural-checkpoint metering,
 //! and Guix-style native substitute registry.
 
+pub mod graph_rt;
 pub mod ops;
 pub mod registry;
 pub mod vm;
 
 use std::fmt;
+
+pub use graph_rt::{
+    CtbList, GraphStepFn, GraphSubCtx, GraphSubstituteInstance, SlStep,
+};
 
 pub use registry::{
     WasmSubstituteDescriptor, lookup_substitute,
