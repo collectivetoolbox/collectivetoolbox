@@ -76,7 +76,19 @@ opt-level = 3
 [profile.dev.package.ctb-formats-dcdata]
 opt-level = 3
 
-[profile.dev.package.ctb-wasm-substitutes-dispatch]
+[profile.dev.package.ctb-sub-std-core]
+debug = 0
+overflow-checks = false
+
+[profile.dev.package.ctb-sub-std-formats]
+debug = 0
+overflow-checks = false
+
+[profile.dev.package.ctb-sub-std-renderer]
+debug = 0
+overflow-checks = false
+
+[profile.dev.package.ctb-sub-std-runtime]
 debug = 0
 overflow-checks = false
 
@@ -201,6 +213,10 @@ ctb-storage-minimal = { path = "src/storage/minimal" }
 ctb-storage-asset-bundle = { path = "src/storage/asset_bundle" }
 ctb-utilities = { path = "src/utilities" }
 ctb-workspace = { path = "src/workspace" }
+ctb-sub-std-core = { path = "src/formats/sub_std_core" }
+ctb-sub-std-formats = { path = "src/formats/sub_std_formats" }
+ctb-sub-std-renderer = { path = "src/formats/sub_std_renderer" }
+ctb-sub-std-runtime = { path = "src/formats/sub_std_runtime" }
 ctb-wasm-substitute-rt = { path = "src/formats/wasm_substitute_rt" }
 ctb-wasm-substitutes = { path = "src/formats/wasm_substitutes" }
 ctb-wasm-substitutes-gen = { path = "src/formats/wasm_substitutes_gen" }

@@ -17,16 +17,29 @@ You should have received a copy of the GNU Affero General Public License along
 with this program.  If not, see <https://www.gnu.org/licenses/>.
 */
 
-//! Generated Guix-style native safe-Rust WebAssembly substitutes for
-//! auto-discovered runnable System-graph routines.
+//! Umbrella registry for Guix-style native safe-Rust System-graph substitutes
+//! across overlaid `std/<domain>` crates, standalone computable Dc nodes, and
+//! test-allowlisted historical snapshot pins.
 
 use std::sync::OnceLock;
 
-include!("registry.generated.rs");
+#[cfg(ctb_has_generated_substitutes)]
+include!(concat!(env!("OUT_DIR"), "/umbrella_bridge.rs"));
+
+#[cfg(not(ctb_has_generated_substitutes))]
+fn register_umbrella_substitutes() {}
 
 static SUBSTITUTES_REGISTERED: OnceLock<()> = OnceLock::new();
 
-/// Registers all auto-discovered native WebAssembly substitutes with
+fn register_all_substitutes() {
+    ctb_sub_std_core::register_domain_substitutes();
+    ctb_sub_std_formats::register_domain_substitutes();
+    ctb_sub_std_renderer::register_domain_substitutes();
+    ctb_sub_std_runtime::register_domain_substitutes();
+    register_umbrella_substitutes();
+}
+
+/// Registers all auto-discovered native System-graph substitutes with
 /// [`ctb_wasm_substitute_rt`] once per process.
 pub fn ensure_registered() {
     SUBSTITUTES_REGISTERED.get_or_init(register_all_substitutes);
