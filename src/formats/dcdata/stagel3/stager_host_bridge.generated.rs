@@ -12876,7 +12876,7 @@ mod transpiled {
         pub fn sl_fn_compileSl3SourceToDctf(sl_v_source: sl3_rt::SlList<u8>) -> sl3_rt::SlList<u8> {
             let sl_v_res: (bool, sl3_rt::SlList<u8>, sl3_rt::SlList<u8>) = sl_fn_tryCompileSl3SourceToDctf(sl_v_source.clone());
             if !(sl_v_res.0) {
-                panic!("explicit fault trap at 1:457740")
+                panic!("explicit fault trap at 1:457750")
             } else {
                 sl3_rt::clone_ref(&sl_v_res.1)
             }
@@ -17315,7 +17315,7 @@ mod transpiled {
         pub fn sl_fn_compileSr3SourceToDctf(sl_v_source: sl3_rt::SlList<u8>) -> sl3_rt::SlList<u8> {
             let sl_v_res: (bool, sl3_rt::SlList<u8>, sl3_rt::SlList<u8>) = sl_fn_tryCompileSr3SourceToDctf(sl_v_source.clone());
             if !(sl_v_res.0) {
-                panic!("explicit fault trap at 1:647616")
+                panic!("explicit fault trap at 1:647626")
             } else {
                 sl3_rt::clone_ref(&sl_v_res.1)
             }
