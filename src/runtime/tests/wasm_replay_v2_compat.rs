@@ -17,8 +17,9 @@ You should have received a copy of the GNU Affero General Public License along
 with this program.  If not, see <https://www.gnu.org/licenses/>.
 */
 
-//! Backwards-compatibility replay suite for `accounting_version == 2`
-//! [`WasmReplayLog`] (`Dc 1943`..`Dc 1944`) session traces.
+//! Backwards-compatibility replay suite for historical `accounting_version == 2`
+//! [`WasmReplayLog`] (`Dc 1943`..`Dc 1944`) session traces captured prior to
+//! `WASM_RESOURCE_ACCOUNTING_VERSION = 3`.
 
 #[expect(
     unused_imports,
@@ -30,22 +31,35 @@ use ctb_utilities::*;
 use anyhow::{Context, Result, ensure};
 use ctb_formats_dcstring::converters::wasm::{
     DcWasmResourceLimits, DcWasmSession, WasmResourceInterruption,
-    run_active_converter_step_on_dc_slice_with_quota,
 };
 use ctb_formats_dcstring::converters::wasm_capabilities::encode_capability_error_record;
-use ctb_formats_dcstring::stagel3::dc_tokens::sl3_to_dc_tokens;
-use ctb_formats_dcstring::syntax::{
-    default_syntax_resolver, syntax_resolver_at_most_recent,
-};
+use ctb_formats_dcstring::syntax::syntax_resolver_at_most_recent;
 use ctb_formats_dcstring::{
-    DcChar, DcDocumentNavigator, DcMixedEncode, DcMstr, DcMstring, DcShorthand,
-    SeedGraphIndex, dc,
+    DcChar, DcDocumentNavigator, DcMixedEncode, DcMstr, DcMstring, dc,
 };
-use ctb_utilities::format_id::FormatId;
 use ctb_runtime::{
     ExecutionContext, PermissionDecision, Privilege, WasmReplayHostResponse,
     WasmReplayLog, WasmTraceEvent,
 };
+use ctb_utilities::format_id::FormatId;
+
+const FIXTURE_V2_PIN_NODE_ID: u128 = 8_590_053_884;
+
+const FIXTURE_01_LOG_BYTES: &[u8] =
+    include_bytes!("fixtures/wasm_replay_v2/01_pure_raw_graph_query_log.dcmm");
+const FIXTURE_02_LOG_BYTES: &[u8] = include_bytes!(
+    "fixtures/wasm_replay_v2/02_multi_step_quota_allow_deny_log.dcmm"
+);
+const FIXTURE_03_LOG_BYTES: &[u8] =
+    include_bytes!("fixtures/wasm_replay_v2/03_breakout_resume_next_log.dcmm");
+const FIXTURE_04_LOG_BYTES: &[u8] = include_bytes!(
+    "fixtures/wasm_replay_v2/04_external_step_interruption_log.dcmm"
+);
+const FIXTURE_05_PROG_BYTES: &[u8] = include_bytes!(
+    "fixtures/wasm_replay_v2/05_stagel_loop_cap_program_v2.dcmm"
+);
+const FIXTURE_05_LOG_BYTES: &[u8] =
+    include_bytes!("fixtures/wasm_replay_v2/05_stagel_loop_cap_log.dcmm");
 
 fn build_two_capability_streaming_routine() -> Result<DcMstring> {
     let i32_dc = DcChar::from_u128(
@@ -191,57 +205,57 @@ fn build_one_query_streaming_routine() -> Result<DcMstring> {
     Ok(doc)
 }
 
-fn hex_encode(bytes: &[u8]) -> String {
-    let mut s = String::with_capacity(bytes.len().saturating_mul(2));
-    for &b in bytes {
-        use std::fmt::Write as _;
-        let _ = write!(s, "{b:02x}");
-    }
-    s
-}
-
-fn assert_strict_valid(doc: &DcMstr) -> Result<()> {
+fn decode_v2_replay_log(raw_bytes: &[u8]) -> Result<WasmReplayLog> {
+    let doc = DcMstr::from_bytes(raw_bytes)?;
     let mut nav = DcDocumentNavigator::from_mstr(doc);
     nav.validate_document_strict()?;
-    Ok(())
+    let log = WasmReplayLog::from_dc_document(doc)?;
+    let limits = DcWasmResourceLimits::decode_canonical_config_bytes(
+        &log.effective_config_bytes,
+    )?;
+    ensure!(
+        limits.accounting_version == 2,
+        "Expected historical V2 accounting_version == 2 in fixture, found {}",
+        limits.accounting_version
+    );
+    Ok(log)
 }
 
 #[ctb_utilities::ctb_test]
-fn test_capture_and_verify_v2_replay_fixtures() -> Result<()> {
-    let shared = SeedGraphIndex::shared()?;
-    let head_pin = shared
-        .system_block_most_recent_node_id()
-        .context("System graph must have a most-recent node ID")?;
-    let pinned_resolver = syntax_resolver_at_most_recent(head_pin)?;
+fn test_historical_v2_replay_logs_replay_identically() -> Result<()> {
+    let pinned_resolver = syntax_resolver_at_most_recent(FIXTURE_V2_PIN_NODE_ID)?;
+    let mut opposing_ctx = ExecutionContext::new(false)
+        .with_privilege_decision(Privilege::FileIo, PermissionDecision::Deny)
+        .with_privilege_decision(Privilege::Network, PermissionDecision::Deny)
+        .with_privilege_decision(
+            Privilege::ExcessiveCompute,
+            PermissionDecision::Deny,
+        );
 
-    // 1. Pure Dc 1961 direct raw graph query + frame yield at `head_pin`
+    // 1. Pure Dc 1961 raw graph query + frame yield at `FIXTURE_V2_PIN_NODE_ID`
+    let log1 = decode_v2_replay_log(FIXTURE_01_LOG_BYTES)?;
+    ensure!(
+        log1.kernel_pin == Some(FIXTURE_V2_PIN_NODE_ID)
+            && log1.host_responses.is_empty(),
+        "Fixture 01 must be pinned with zero recorded host responses"
+    );
     let q_routine = build_one_query_streaming_routine()?;
-    let mut query_input = DcMstring::new();
-    query_input.push_char(dc::DC_DIRECT_RAW_QUERY_OF_SYSTEM_BLOCK_OF_GLOBAL_GRAPH);
-    query_input.push_char(dc::DC_GLOBAL_GRAPH_SYSTEM_BLOCK_MOST_RECENT_NODE_ID);
-    query_input.push_char(dc::DC_WILDCARD_PATTERN);
     let mut s1 = DcWasmSession::from_dc_wasm_with_resolver(
         &q_routine,
-        &query_input,
-        Some(head_pin),
+        &DcMstring::new(),
+        Some(FIXTURE_V2_PIN_NODE_ID),
         pinned_resolver.as_ref(),
     )?;
-    let mut c1 = ExecutionContext::new(false);
-    let t1 = c1.execute_wasm_session_default_with_resolver_and_trace(
-        &mut s1,
-        &query_input,
-        pinned_resolver.as_ref(),
-    )?;
-    let l1 = WasmReplayLog::from_execution(
-        &query_input,
-        Some(head_pin),
-        c1.compute_quota_grant,
-        &t1,
-    )?;
-    let d1 = l1.to_dc_document()?;
-    assert_strict_valid(&d1)?;
+    let t1 = opposing_ctx.replay_wasm_session_from_log(&mut s1, &log1, None)?;
+    ensure!(
+        !t1.result.broke_out_early
+            && t1.result.frames.len() == 1
+            && !t1.result.output.is_empty(),
+        "Unexpected Fixture 01 replay outcome"
+    );
 
-    // 2. Effectful multi-step tight compute quota (1/step, grant 20) + allow FileIo + deny Network
+    // 2. Multi-step tight V2 compute quota (1/step, grant 20) + allow FileIo + deny Network
+    let log2 = decode_v2_replay_log(FIXTURE_02_LOG_BYTES)?;
     let routine2 = build_two_capability_streaming_routine()?;
     let mut fs_input = DcMstring::new();
     fs_input.push_char(dc::DC_HOST_FILESYSTEM_OPERATION);
@@ -254,35 +268,74 @@ fn test_capture_and_verify_v2_replay_fixtures() -> Result<()> {
     let denied_resp =
         encode_capability_error_record("Host capability denied by execution policy");
 
-    let tight_limits =
-        DcWasmResourceLimits::default().with_max_instructions_per_step(1);
-    let mut s2 = DcWasmSession::from_dc_wasm(&routine2, &fs_input, None)?
-        .with_resource_limits(tight_limits);
-    let mut c2 = ExecutionContext::new(false)
-        .with_compute_quota_grant(20)
-        .with_privilege_decision(Privilege::FileIo, PermissionDecision::Allow)
-        .with_privilege_decision(Privilege::Network, PermissionDecision::Deny)
-        .with_privilege_decision(
-            Privilege::ExcessiveCompute,
-            PermissionDecision::Allow,
-        );
-    let mut call_idx = 0usize;
-    let net_req_c = net_req.clone();
-    let denied_c = denied_resp.clone();
-    let t2 = c2.execute_wasm_session_with_trace(
-        &mut s2,
-        &fs_input,
-        move |_priv_kind, _decision, _raw| {
-            call_idx = call_idx.saturating_add(1);
-            if call_idx == 1 {
-                Ok(net_req_c.clone())
-            } else {
-                Ok(denied_c.clone())
-            }
-        },
-    )?;
+    let mut s2 =
+        DcWasmSession::from_dc_wasm(&routine2, &DcMstring::new(), None)?;
+    let t2 = opposing_ctx.replay_wasm_session_from_log(&mut s2, &log2, None)?;
     ensure!(
-        t2.events.iter().any(|e| matches!(
+        !t2.result.broke_out_early
+            && t2.result.frames == vec![fs_input.clone(), net_req]
+            && t2.result.output == denied_resp
+            && t2.events.iter().any(|e| matches!(
+                e,
+                WasmTraceEvent::ResourceInterruption {
+                    interruption: Some(
+                        WasmResourceInterruption::ComputeQuotaExhausted { .. }
+                    ),
+                    decision: PermissionDecision::Allow,
+                    ..
+                }
+            )),
+        "Unexpected Fixture 02 replay outcome"
+    );
+
+    // 3. BreakOutResumeNext capability termination (Dc 1952 Dc 1956)
+    let log3 = decode_v2_replay_log(FIXTURE_03_LOG_BYTES)?;
+    let mut s3 =
+        DcWasmSession::from_dc_wasm(&routine2, &DcMstring::new(), None)?;
+    let t3 = opposing_ctx.replay_wasm_session_from_log(&mut s3, &log3, None)?;
+    ensure!(
+        t3.result.broke_out_early && t3.result.frames == vec![fs_input],
+        "Unexpected Fixture 03 replay outcome"
+    );
+
+    // 4. ExternalStepInterruption after 1 completed logical step (Dc 1953)
+    let log4 = decode_v2_replay_log(FIXTURE_04_LOG_BYTES)?;
+    ensure!(
+        matches!(
+            log4.host_responses.as_slice(),
+            [WasmReplayHostResponse::ExternalStepInterruption {
+                after_logical_steps: 1,
+                decision: PermissionDecision::Deny,
+            }]
+        ),
+        "Unexpected Fixture 04 host_responses: {:?}",
+        log4.host_responses
+    );
+    let mut s4 =
+        DcWasmSession::from_dc_wasm(&routine2, &DcMstring::new(), None)?;
+    let t4 = opposing_ctx.replay_wasm_session_from_log(&mut s4, &log4, None)?;
+    ensure!(
+        t4.result.broke_out_early,
+        "Expected early breakout in Fixture 04 replay"
+    );
+
+    // 5. StageL 3 `while` loop + Dc 2616 `requestCapability` compiled via V2 `f1680`
+    let log5 = decode_v2_replay_log(FIXTURE_05_LOG_BYTES)?;
+    let prog5 = DcMstr::from_bytes(FIXTURE_05_PROG_BYTES)?;
+    let mut s5 = DcWasmSession::from_dc_wasm_with_resolver(
+        prog5,
+        &DcMstring::new(),
+        Some(FIXTURE_V2_PIN_NODE_ID),
+        pinned_resolver.as_ref(),
+    )?;
+    let t5 = opposing_ctx.replay_wasm_session_from_log(&mut s5, &log5, None)?;
+    ensure!(
+        !t5.result.broke_out_early && t5.result.output.to_string() == "fs_ok:ok66",
+        "Unexpected Fixture 05 StageL V2 replay output: {:?}",
+        t5.result.output.to_string()
+    );
+    ensure!(
+        t5.events.iter().any(|e| matches!(
             e,
             WasmTraceEvent::ResourceInterruption {
                 interruption: Some(
@@ -292,122 +345,7 @@ fn test_capture_and_verify_v2_replay_fixtures() -> Result<()> {
                 ..
             }
         )),
-        "Expected ComputeQuotaExhausted grant in t2"
+        "Expected V2 ComputeQuotaExhausted grant during StageL loop replay in Fixture 05"
     );
-    let l2 =
-        WasmReplayLog::from_execution(&fs_input, None, c2.compute_quota_grant, &t2)?;
-    let d2 = l2.to_dc_document()?;
-    assert_strict_valid(&d2)?;
-
-    // 3. BreakOutResumeNext termination (Dc 1952)
-    let mut s3 = DcWasmSession::from_dc_wasm(&routine2, &fs_input, None)?;
-    let mut c3 = ExecutionContext::new(false).with_privilege_decision(
-        Privilege::FileIo,
-        PermissionDecision::BreakOutResumeNext,
-    );
-    let t3 = c3.execute_wasm_session_default_with_trace(&mut s3, &fs_input)?;
-    let l3 =
-        WasmReplayLog::from_execution(&fs_input, None, c3.compute_quota_grant, &t3)?;
-    let d3 = l3.to_dc_document()?;
-    assert_strict_valid(&d3)?;
-
-    // 4. ExternalStepInterruption (Dc 1953)
-    let mut s4 = DcWasmSession::from_dc_wasm(&routine2, &fs_input, None)?;
-    let mut c4 = ExecutionContext::new(false)
-        .with_privilege_decision(Privilege::ExcessiveCompute, PermissionDecision::Deny);
-    c4.max_compute_steps = 1;
-    let t4 = c4.execute_wasm_session_default_with_trace(&mut s4, &fs_input)?;
-    ensure!(
-        l3.host_responses.len() == 1 && !t4.events.is_empty(),
-        "Expected breakout/ext events"
-    );
-    let l4 =
-        WasmReplayLog::from_execution(&fs_input, None, c4.compute_quota_grant, &t4)?;
-    ensure!(
-        matches!(
-            l4.host_responses.as_slice(),
-            [WasmReplayHostResponse::ExternalStepInterruption { .. }]
-        ),
-        "Expected ExternalStepInterruption"
-    );
-    let d4 = l4.to_dc_document()?;
-    assert_strict_valid(&d4)?;
-
-    // 5. StageL 3 loop + Dc 2616 `requestCapability` routine compiled through `f1680` at V2 `head_pin`!
-    let sl3_src = concat!(
-        "v/l/u8/step l/u8/input\n",
-        "    let u64/acc u64:0.\n",
-        "    let u64/i u64:0.\n",
-        "    while lt /i u64:12\n",
-        "        set /acc add /acc /i.\n",
-        "        set /i add /i u64:1.\n",
-        "    const l/u8/resp requestCapability /input.\n",
-        "    if eq /acc u64:66 } concat /resp b\":ok66\" else b\":bad\".\n",
-    );
-    let sl3_tokens = sl3_to_dc_tokens(sl3_src)?;
-    let stagel_src_sh = DcShorthand::from_global_id(dc::DC_BEGIN_MODULE.to_u128());
-    let wasm_dst_sh =
-        DcShorthand::from_global_id(dc::DC_BEGIN_WASM_PROGRAM.to_u128());
-    let chain = shared
-        .resolve_active_converter_chain(stagel_src_sh, wasm_dst_sh)?
-        .context("Missing Stage 0 f1680 converter chain in SeedGraphIndex")?;
-    let f1680_step = chain
-        .first()
-        .context("Empty StageL -> WASM converter chain")?;
-    let stagel_dc_wasm_doc = run_active_converter_step_on_dc_slice_with_quota(
-        f1680_step,
-        &sl3_tokens,
-        &shared,
-        default_syntax_resolver().as_ref(),
-        None,
-    )?;
-    let mut cap_echo = DcMstring::new();
-    cap_echo.push_str("fs_ok");
-    let tight_sl3_limits =
-        DcWasmResourceLimits::default().with_max_instructions_per_step(8);
-    let mut s5 = DcWasmSession::from_dc_wasm_with_resolver(
-        &stagel_dc_wasm_doc,
-        &fs_input,
-        Some(head_pin),
-        pinned_resolver.as_ref(),
-    )?
-    .with_resource_limits(tight_sl3_limits);
-    let mut c5 = ExecutionContext::new(false)
-        .with_compute_quota_grant(50)
-        .with_privilege_decision(Privilege::FileIo, PermissionDecision::Allow)
-        .with_privilege_decision(
-            Privilege::ExcessiveCompute,
-            PermissionDecision::Allow,
-        );
-    let cap_echo_c = cap_echo.clone();
-    let t5 = c5.execute_wasm_session_with_trace(
-        &mut s5,
-        &fs_input,
-        move |priv_kind, _decision, _raw| {
-            ensure!(priv_kind == &Privilege::FileIo, "Expected FileIo");
-            Ok(cap_echo_c.clone())
-        },
-    )?;
-    ensure!(
-        t5.result.output.to_string() == "fs_ok:ok66",
-        "Unexpected StageL V2 output: {:?}",
-        t5.result.output.to_string()
-    );
-    let l5 = WasmReplayLog::from_execution(
-        &fs_input,
-        Some(head_pin),
-        c5.compute_quota_grant,
-        &t5,
-    )?;
-    let d5 = l5.to_dc_document()?;
-    assert_strict_valid(&d5)?;
-
-    println!("FIXTURE_HEAD_PIN={head_pin}");
-    println!("FIXTURE_1_HEX={}", hex_encode(d1.as_bytes()));
-    println!("FIXTURE_2_HEX={}", hex_encode(d2.as_bytes()));
-    println!("FIXTURE_3_HEX={}", hex_encode(d3.as_bytes()));
-    println!("FIXTURE_4_HEX={}", hex_encode(d4.as_bytes()));
-    println!("FIXTURE_5_PROG_HEX={}", hex_encode(stagel_dc_wasm_doc.as_bytes()));
-    println!("FIXTURE_5_LOG_HEX={}", hex_encode(d5.as_bytes()));
     Ok(())
 }
