@@ -90,6 +90,14 @@ pub const CTB_HOST_CAPABILITY_IMPORT_NAME: &str = "__ctb_request_capability";
 /// Optional guest `() -> ()` stub export rewritten at runtime to invoke
 /// [`CTB_HOST_CAPABILITY_IMPORT_NAME`] so standard modules remain zero-import `.wasm`.
 pub const CTB_CAPABILITY_YIELD_EXPORT: &str = "__ctb_capability_yield";
+/// Optional guest `() -> ()` stub export emitted by V3 `f1680` pre-instrumented
+/// WebAssembly modules and rewritten in `parsed_suspendable` to invoke
+/// [`CTB_HOST_SUSPEND_IMPORT_NAME`], keeping V3 modules zero-import standard `.wasm`.
+pub const CTB_SUSPEND_YIELD_EXPORT: &str = "__ctb_suspend_yield";
+/// Exported `(i64) -> ()` V3 quota deduction helper emitted by `f1680`.
+pub const CTB_V3_DEDUCT_EXPORT: &str = "__ctb_v3_deduct";
+/// Exported `() -> ()` V3 1-unit quota deduction helper emitted by `f1680`.
+pub const CTB_V3_DEDUCT_1_EXPORT: &str = "__ctb_v3_deduct_1";
 
 pub(crate) const WASM_HEADER: [u8; 8] =
     [0x00, 0x61, 0x73, 0x6D, 0x01, 0x00, 0x00, 0x00];
@@ -802,6 +810,7 @@ fn emit_memory_grow_sequence(
     scratch_delta_local: u32,
     scratch_res_local: u32,
     indices: &QuotaIndices,
+    charge_quota: bool,
     out: &mut Vec<u8>,
 ) {
     // Pop `delta: i32` into `$scratch_delta`
@@ -844,23 +853,27 @@ fn emit_memory_grow_sequence(
     // `if (result i32)`
     out.push(0x04);
     out.push(VALTYPE_I32);
-    // Logically denied: deduct 1 unit, push -1
-    emit_deduct_1(indices, out);
+    // Logically denied: deduct 1 unit (on V2 raw WASM), push -1
+    if charge_quota {
+        emit_deduct_1(indices, out);
+    }
     out.push(0x41); // i32.const -1
     push_sleb_i32(-1, out);
     out.push(0x05); // else (logically allowed)
-    // Deduct `1 + 64 * u64(delta)` before effect
-    out.push(0x20); // local.get $scratch_delta
-    push_uleb_u32(scratch_delta_local, out);
-    out.push(0xAD); // i64.extend_i32_u
-    out.push(0x42); // i64.const 64
-    push_sleb_i64(64, out);
-    out.push(0x7E); // i64.mul
-    out.push(0x42); // i64.const 1
-    push_sleb_i64(1, out);
-    out.push(0x7C); // i64.add
-    out.push(0x10); // call $__ctb_deduct
-    push_uleb_u32(indices.deduct_func_idx, out);
+    if charge_quota {
+        // Deduct `1 + 64 * u64(delta)` before effect
+        out.push(0x20); // local.get $scratch_delta
+        push_uleb_u32(scratch_delta_local, out);
+        out.push(0xAD); // i64.extend_i32_u
+        out.push(0x42); // i64.const 64
+        push_sleb_i64(64, out);
+        out.push(0x7E); // i64.mul
+        out.push(0x42); // i64.const 1
+        push_sleb_i64(1, out);
+        out.push(0x7C); // i64.add
+        out.push(0x10); // call $__ctb_deduct
+        push_uleb_u32(indices.deduct_func_idx, out);
+    }
 
     // Check physical host allocation cap: `total_mem_pages + u64(delta) > phys_max_mem_pages`
     out.push(0x23); // global.get $g_total_mem_pages
@@ -936,6 +949,7 @@ fn emit_table_grow_sequence(
     scratch_delta_local: u32,
     scratch_res_local: u32,
     indices: &QuotaIndices,
+    charge_quota: bool,
     out: &mut Vec<u8>,
 ) {
     // Operand stack has `[..., init_val: ref, delta: i32]`.
@@ -980,8 +994,10 @@ fn emit_table_grow_sequence(
     // `if (result i32)` computes the effective delta to pass to `table.grow`
     out.push(0x04);
     out.push(VALTYPE_I32);
-    // Logically denied: deduct 1 unit, mark `$scratch_delta = -1`, push sentinel delta
-    emit_deduct_1(indices, out);
+    // Logically denied: deduct 1 unit (on V2 raw WASM), mark `$scratch_delta = -1`, push sentinel delta
+    if charge_quota {
+        emit_deduct_1(indices, out);
+    }
     out.push(0x41); // i32.const -1
     push_sleb_i32(-1, out);
     out.push(0x21); // local.set $scratch_delta
@@ -989,15 +1005,17 @@ fn emit_table_grow_sequence(
     out.push(0x41); // i32.const TABLE_GROW_DENIAL_SENTINEL_DELTA
     push_sleb_i32(TABLE_GROW_DENIAL_SENTINEL_DELTA, out);
     out.push(0x05); // else (logically allowed)
-    // Deduct `1 + u64(delta)` before effect
-    out.push(0x20); // local.get $scratch_delta
-    push_uleb_u32(scratch_delta_local, out);
-    out.push(0xAD); // i64.extend_i32_u
-    out.push(0x42); // i64.const 1
-    push_sleb_i64(1, out);
-    out.push(0x7C); // i64.add
-    out.push(0x10); // call $__ctb_deduct
-    push_uleb_u32(indices.deduct_func_idx, out);
+    if charge_quota {
+        // Deduct `1 + u64(delta)` before effect
+        out.push(0x20); // local.get $scratch_delta
+        push_uleb_u32(scratch_delta_local, out);
+        out.push(0xAD); // i64.extend_i32_u
+        out.push(0x42); // i64.const 1
+        push_sleb_i64(1, out);
+        out.push(0x7C); // i64.add
+        out.push(0x10); // call $__ctb_deduct
+        push_uleb_u32(indices.deduct_func_idx, out);
+    }
 
     // Check physical host allocation cap: `total_table_elems + u64(delta) > phys_max_table_elems`
     out.push(0x23); // global.get $g_total_table_elems
@@ -1184,6 +1202,7 @@ fn instrument_function_body(
                 scratch_delta_local,
                 scratch_res_local,
                 indices,
+                true,
                 &mut out,
             );
             continue;
@@ -1245,6 +1264,7 @@ fn instrument_function_body(
                         scratch_delta_local,
                         scratch_res_local,
                         indices,
+                        true,
                         &mut out,
                     );
                 }
