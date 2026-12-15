@@ -395,7 +395,10 @@ fn parse_module_deps_for_lint(
 fn std_top_domain_crate_for_ns(ns: &str) -> Option<String> {
     let rest = ns.strip_prefix("std/")?;
     let first = rest.split('/').next()?;
-    if first == "utilities" || !rest.contains('/') {
+    if first == "utilities"
+        || first == "bootstrap_bundler"
+        || !rest.contains('/')
+    {
         return Some("std::<core>".to_owned());
     }
     Some(format!("std/{first}"))
