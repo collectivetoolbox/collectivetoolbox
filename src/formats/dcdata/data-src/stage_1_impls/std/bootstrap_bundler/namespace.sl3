@@ -716,6 +716,7 @@ pub v/tup: rawClient b b l/dcVal }/verifyStdDcsExports rawClient/cliIn
 : Determines whether `cliIn` defines `Dc 1963` (`EM3 Module Path`) ->
 : `(cli, ok, hdrMode, errTokens)` (`hdrMode = 0` for `Dc 1963`,
 : `2` for legacy `Dc 511 f229`).
+: @dc l8590053889
 pub v/tup: rawClient b u8 l/dcVal }/snapshotModulePathHdrMode
         rawClient/cliIn
     const dcVal/z dcNew u64:0 u64:0.

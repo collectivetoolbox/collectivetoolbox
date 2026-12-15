@@ -95,6 +95,7 @@ pub v/l/dc/buildStageRBytesEntryModule dc/routineDc
 : decodes DcTF bytes via `std/dcs:decodeDcsDctf`, calls `(dcs -> dcs)`
 : `routineDc`, and re-encodes via `std/dcs:encodeDcsDctf` using
 : `hdrMode` (`0` = `Dc 1963`, `2` = legacy `Dc 511 f229`).
+: @dc l8590053894
 pub v/l/dc/buildStageRDcsEntryModuleWithHdr dc/routineDc u8/hdrMode
     let buf/dc/out bufNew dc: u64:96.
     bufPush /out /dcBeginStagerModule.

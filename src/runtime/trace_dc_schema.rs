@@ -39,7 +39,8 @@ with this program.  If not, see <https://www.gnu.org/licenses/>.
 use crate::utilities::*;
 
 use ctb_formats_dcstring::converters::wasm::{
-    DcWasmResourceLimits, DcWasmSession, WASM_RESOURCE_ACCOUNTING_VERSION,
+    DcWasmExecutionBackend, DcWasmResourceLimits, DcWasmSession,
+    WASM_RESOURCE_ACCOUNTING_VERSION, WASM_V2_BYTECODE_ACCOUNTING_VERSION,
     WasmResourceInterruption, WasmStepOutcome,
 };
 use ctb_formats_dcstring::converters::wasm_capabilities::eval_pure_graph_capability_request;
@@ -590,14 +591,33 @@ impl ExecutionContext {
             .map(u32::from_le_bytes)
             .context("EffectiveResourceLimitsConfig shorter than 4 bytes")?;
         ensure!(
-            recorded_accounting_version == WASM_RESOURCE_ACCOUNTING_VERSION,
-            "Replay accounting_version mismatch: recorded {}, runtime {}",
+            recorded_accounting_version == WASM_RESOURCE_ACCOUNTING_VERSION
+                || recorded_accounting_version
+                    == WASM_V2_BYTECODE_ACCOUNTING_VERSION,
+            "Replay accounting_version mismatch: recorded {}, runtime {} (or legacy V2 {})",
             recorded_accounting_version,
-            WASM_RESOURCE_ACCOUNTING_VERSION
+            WASM_RESOURCE_ACCOUNTING_VERSION,
+            WASM_V2_BYTECODE_ACCOUNTING_VERSION
         );
 
         if session.total_instructions_executed() == 0 {
-            session.set_resource_limits(recorded_limits);
+            if recorded_accounting_version
+                == WASM_V2_BYTECODE_ACCOUNTING_VERSION
+                && session.used_native_substitute()
+                && !session.raw_wasm_bytes().is_empty()
+            {
+                let raw_wasm = session.raw_wasm_bytes().to_vec();
+                let pin_id = session.most_recent_node_id();
+                *session = DcWasmSession::from_wasm_bytes_with_limits_and_backend(
+                    &raw_wasm,
+                    &log.initial_input_dcmm,
+                    pin_id,
+                    recorded_limits,
+                    DcWasmExecutionBackend::ForceTinyWasm,
+                )?;
+            } else {
+                session.set_resource_limits(recorded_limits);
+            }
         }
 
         let owned_resolver = if resolver.is_none() {

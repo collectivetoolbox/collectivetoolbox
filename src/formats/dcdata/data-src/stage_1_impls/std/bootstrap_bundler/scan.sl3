@@ -743,6 +743,7 @@ pub v/l/dcVal/buildSyntheticModuleTokens b/isStager b/hasNs
 : Rewrites top-level `Dc 2194` and `Dc 2195` module-path headers in a
 : StageL/StageR module stream to `hdrMode` (`no-op` when `hdrMode ==
 : 0`).
+: @dc l8590053890
 pub v/l/dcVal/normalizeModuleStreamHdrMode l/dcVal/tokens u8/hdrMode
     if eq /hdrMode u8:0 } return /tokens.
     const dcVal/z dcNew u64:0 u64:0.
@@ -1123,6 +1124,7 @@ pub v/l/dcVal/buildStageRBytesEntryModule dcVal/routineDc
 
 : Builds StageR 3 `(dcs -> dcs)` `step` entry module (`Dc 2221`) using
 : `hdrMode` (`0` = `Dc 1963`, `2` = legacy `Dc 511 f229`).
+: @dc l8590053891
 pub v/l/dcVal/buildStageRDcsEntryModuleWithHdr dcVal/routineDc
         u8/hdrMode
     let buf/dcVal/out bufNew dcVal: u64:96.

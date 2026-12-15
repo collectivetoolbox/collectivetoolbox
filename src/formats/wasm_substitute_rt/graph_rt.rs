@@ -690,6 +690,7 @@ impl GraphSubstituteInstance {
         meta: SubstituteModuleMeta,
         step_fn: GraphStepFn,
     ) -> Box<dyn WasmSubstituteInstance> {
+        // Reason for fallback: initial_memory_pages exceeding u32::MAX clamps to 1 page for mailbox memory initialization.
         let initial_pages = u32::try_from(meta.initial_memory_pages.max(1))
             .unwrap_or(1);
         let vm = SubstituteVm::new(

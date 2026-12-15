@@ -487,6 +487,7 @@ pub v/capU128ListRes/findFilePathContextNodes capClient/cli
 : `(cli, ok, hdrMode, errTokens)` where `hdrMode = 0` (`Dc 1963`) when
 : `Dc 1963` exists in `cliIn` and `hdrMode = 2` (legacy `Dc 511 f229`)
 : on historical snapshots predating `Dc 1963`.
+: @dc l8590053892
 pub v/tup: capClient b u8 l/dc }/snapshotModulePathHdrMode
         capClient/cliIn
     const capTripleListRes/tr
@@ -510,6 +511,7 @@ pub v/tup: capClient b u8 l/dc }/snapshotModulePathHdrMode
 : Rewrites top-level `Dc 2194` and `Dc 2195` module-path headers in a
 : StageL/StageR module stream to `hdrMode` (`no-op` when `hdrMode ==
 : 0`).
+: @dc l8590053893
 pub v/l/dc/normalizeModuleStreamHdrMode l/dc/tokens u8/hdrMode
     if eq /hdrMode u8:0 } return /tokens.
     const u64/n len /tokens.
