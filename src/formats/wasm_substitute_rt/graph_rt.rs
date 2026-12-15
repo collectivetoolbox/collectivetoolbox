@@ -26,7 +26,7 @@ use std::collections::BTreeSet;
 use std::fmt;
 use std::hash::{Hash, Hasher};
 use std::mem::size_of;
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 
 use crate::{
     SubstituteModuleMeta, SubstituteVm, WASM_PAGE_BYTES, WasmLinearMemory,
@@ -277,6 +277,148 @@ pub enum SlStep<T, C> {
     Tail(C),
 }
 
+#[derive(Debug)]
+struct CtbBufInner<T> {
+    vec: Vec<T>,
+    frozen: bool,
+}
+
+/// Reference-semantic mutable StageL/StageR buffer handle (`buf/T`) supporting
+/// shared in-place mutation across helper routine calls and `O(1)` zero-copy
+/// `freeze()` into [`CtbList<T>`].
+#[derive(Debug)]
+pub struct CtbBuf<T>(Arc<Mutex<CtbBufInner<T>>>);
+
+impl<T> Clone for CtbBuf<T> {
+    #[inline]
+    fn clone(&self) -> Self {
+        Self(Arc::clone(&self.0))
+    }
+}
+
+impl<T> Default for CtbBuf<T> {
+    #[inline]
+    fn default() -> Self {
+        Self::from_vec(Vec::new())
+    }
+}
+
+impl<T> PartialEq for CtbBuf<T> {
+    #[inline]
+    fn eq(&self, other: &Self) -> bool {
+        Arc::ptr_eq(&self.0, &other.0)
+    }
+}
+
+impl<T> Eq for CtbBuf<T> {}
+
+impl<T> CtbBuf<T> {
+    /// Allocates an unfrozen [`CtbBuf<T>`] for `bufNew` (`Dc 2580`), capping eager
+    /// preallocation to 65,536 elements.
+    #[inline]
+    #[must_use]
+    pub fn with_capacity(cap: u64) -> Self {
+        Self::from_vec(buf_new(cap))
+    }
+
+    /// Wraps an existing `Vec<T>` in an unfrozen [`CtbBuf<T>`] handle.
+    #[inline]
+    #[must_use]
+    pub fn from_vec(vec: Vec<T>) -> Self {
+        Self(Arc::new(Mutex::new(CtbBufInner { vec, frozen: false })))
+    }
+
+    /// Returns the current buffer length as `u64`.
+    #[inline]
+    #[must_use]
+    pub fn len_u64(&self) -> u64 {
+        let Ok(guard) = self.0.lock() else {
+            return 0;
+        };
+        // Reason for fallback: buffer length in memory never exceeds u64::MAX on 32/64-bit targets.
+        u64::try_from(guard.vec.len()).unwrap_or(u64::MAX)
+    }
+
+    /// StageL checked `get` (`Dc 2544`) on `buf/T`, trapping on out-of-bounds.
+    #[inline]
+    pub fn get_checked(&self, idx: u64) -> std::result::Result<T, WasmTrap>
+    where
+        T: Clone,
+    {
+        let i = usize::try_from(idx).map_err(|_| WasmTrap::Unreachable)?;
+        let guard = self.0.lock().map_err(|_| WasmTrap::HostAbort)?;
+        guard.vec.get(i).cloned().ok_or(WasmTrap::Unreachable)
+    }
+
+    /// StageR total `get` (`Dc 2600`) on `buf/T`, returning `None` on out-of-bounds.
+    #[inline]
+    #[must_use]
+    pub fn get_total(&self, idx: u64) -> Option<T>
+    where
+        T: Clone,
+    {
+        let i = usize::try_from(idx).ok()?;
+        let guard = self.0.lock().ok()?;
+        guard.vec.get(i).cloned()
+    }
+
+    /// StageL checked `bufSet` (`Dc 2582`), trapping when frozen or out of bounds.
+    #[inline]
+    pub fn set_checked(
+        &self,
+        idx: u64,
+        val: T,
+    ) -> std::result::Result<(), WasmTrap> {
+        let i = usize::try_from(idx).map_err(|_| WasmTrap::Unreachable)?;
+        let mut guard = self.0.lock().map_err(|_| WasmTrap::HostAbort)?;
+        if guard.frozen {
+            return Err(WasmTrap::Unreachable);
+        }
+        let slot = guard.vec.get_mut(i).ok_or(WasmTrap::Unreachable)?;
+        *slot = val;
+        Ok(())
+    }
+
+    /// StageR total `bufSet` (`Dc 2602`), returning `Err(frozen_err_tag)` (`3`) when
+    /// frozen or `Err(range_err_tag)` (`2`) when out of bounds.
+    #[inline]
+    pub fn set_total(
+        &self,
+        idx: u64,
+        val: T,
+        frozen_err_tag: u8,
+        range_err_tag: u8,
+    ) -> std::result::Result<(), u8> {
+        let Ok(mut guard) = self.0.lock() else {
+            return Err(frozen_err_tag);
+        };
+        if guard.frozen {
+            return Err(frozen_err_tag);
+        }
+        let Ok(i) = usize::try_from(idx) else {
+            return Err(range_err_tag);
+        };
+        let Some(slot) = guard.vec.get_mut(i) else {
+            return Err(range_err_tag);
+        };
+        *slot = val;
+        Ok(())
+    }
+
+    /// StageL/StageR `bufFreeze` (`Dc 2585`), marking this buffer frozen and reclaiming
+    /// its backing `Vec<T>` into an immutable [`CtbList<T>`] in `O(1)` with zero element copies.
+    #[inline]
+    pub fn freeze(&self) -> std::result::Result<CtbList<T>, WasmTrap> {
+        let mut guard = self.0.lock().map_err(|_| WasmTrap::HostAbort)?;
+        if guard.frozen {
+            return Err(WasmTrap::Unreachable);
+        }
+        guard.frozen = true;
+        let vec = std::mem::take(&mut guard.vec);
+        Ok(CtbList::from_vec(vec))
+    }
+}
+
 /// Allocates a new `Vec<T>` for `bufNew` (`Dc 2580`), capping eager preallocation to 65,536
 /// elements so untrusted capacity hints cannot pre-exhaust host memory before pushes occur.
 #[inline]
@@ -519,6 +661,78 @@ impl<'vm, 'host> GraphSubCtx<'vm, 'host> {
             return Err(WasmTrap::Unreachable);
         }
         buf.extend_from_slice(list.as_slice());
+        Ok(())
+    }
+
+    /// Pushes `item` onto a [`CtbBuf<T>`] (`Dc 2584`), trapping if frozen and checking
+    /// memory ceilings when the underlying `Vec<T>` grows.
+    #[inline]
+    pub fn ctb_buf_push<T>(
+        &mut self,
+        buf: &CtbBuf<T>,
+        item: T,
+    ) -> std::result::Result<(), WasmTrap> {
+        let mut guard = buf.0.lock().map_err(|_| WasmTrap::HostAbort)?;
+        if guard.frozen {
+            return Err(WasmTrap::Unreachable);
+        }
+        if guard.vec.len() == guard.vec.capacity() {
+            let next_len = guard
+                .vec
+                .len()
+                .checked_add(1)
+                .ok_or(WasmTrap::OutOfBoundsMemoryAccess)?;
+            self.check_alloc_elems::<T>(next_len)?;
+            if guard.vec.try_reserve(1).is_err() {
+                self.vm.exhausted = 2;
+                self.vm.interrupted_op =
+                    self.vm.max_mem_pages.saturating_add(1);
+                return Err(WasmTrap::Unreachable);
+            }
+        }
+        guard.vec.push(item);
+        Ok(())
+    }
+
+    /// Executes V3-metered `bufFill` (`Dc 2581`) returning a [`CtbBuf<T>`].
+    #[inline]
+    pub fn v3_ctb_buf_fill<T: Clone>(
+        &mut self,
+        val: T,
+        count: u64,
+    ) -> std::result::Result<CtbBuf<T>, WasmTrap> {
+        let vec = self.v3_buf_fill(val, count)?;
+        Ok(CtbBuf::from_vec(vec))
+    }
+
+    /// Executes V3-metered `bufExtend` (`Dc 2583`) onto a [`CtbBuf<T>`]: charges
+    /// `1 + (list.len >> 6)` before trapping on frozen buffers and appending `list`.
+    pub fn v3_ctb_buf_extend<T: Clone>(
+        &mut self,
+        buf: &CtbBuf<T>,
+        list: &CtbList<T>,
+    ) -> std::result::Result<(), WasmTrap> {
+        let cost = 1u64.saturating_add(list.len_u64() >> 6);
+        self.deduct(cost)?;
+        let mut guard = buf.0.lock().map_err(|_| WasmTrap::HostAbort)?;
+        if guard.frozen {
+            return Err(WasmTrap::Unreachable);
+        }
+        if list.is_empty() {
+            return Ok(());
+        }
+        let next_len = guard
+            .vec
+            .len()
+            .checked_add(list.len())
+            .ok_or(WasmTrap::OutOfBoundsMemoryAccess)?;
+        self.check_alloc_elems::<T>(next_len)?;
+        if guard.vec.try_reserve(list.len()).is_err() {
+            self.vm.exhausted = 2;
+            self.vm.interrupted_op = self.vm.max_mem_pages.saturating_add(1);
+            return Err(WasmTrap::Unreachable);
+        }
+        guard.vec.extend_from_slice(list.as_slice());
         Ok(())
     }
 

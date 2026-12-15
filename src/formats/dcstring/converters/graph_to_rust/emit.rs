@@ -106,7 +106,7 @@ pub const GENERATED_RUST_HEADER: &str = "\
     clippy::all
 )]
 use ctb_wasm_substitute_rt as __rt;
-use std::sync::{Arc as __Arc, OnceLock as __OnceLock};
+use ::std::sync::{Arc as __Arc, OnceLock as __OnceLock};
 ";
 
 fn is_rust_ident_byte(b: u8) -> bool {
@@ -129,6 +129,7 @@ fn compact_generated_module_source(
         ("std::vec::Vec::", "Vec::"),
         ("std::vec::Vec<", "Vec<"),
         ("std::vec![", "vec!["),
+        ("std::mem::", "::std::mem::"),
     ];
 
     let bytes = src.as_bytes();
@@ -1392,7 +1393,9 @@ impl ExprEmitter<'_> {
             RType::Dcs | RType::S | RType::List(_) => {
                 Ok("ctb_wasm_substitute_rt::CtbList::empty()".to_owned())
             }
-            RType::Buf(_) => Ok("std::vec::Vec::new()".to_owned()),
+            RType::Buf(_) => {
+                Ok("ctb_wasm_substitute_rt::CtbBuf::default()".to_owned())
+            }
             RType::Option(_) => Ok("std::option::Option::None".to_owned()),
             RType::Result(_) => Ok("std::result::Result::Err(0u8)".to_owned()),
             RType::Tuple(elems) => {
@@ -1803,7 +1806,9 @@ impl ExprEmitter<'_> {
             TExprKind::BufNew { elem_ty, cap } => {
                 let et = self.env.format_rust_type(elem_ty, self.crate_bucket);
                 let cc = self.emit_expr(cap)?;
-                Ok(format!("ctb_wasm_substitute_rt::buf_new::<{et}>({cc})"))
+                Ok(format!(
+                    "ctb_wasm_substitute_rt::CtbBuf::<{et}>::with_capacity({cc})"
+                ))
             }
             TExprKind::LocalRef {
                 id,
@@ -1858,11 +1863,7 @@ impl ExprEmitter<'_> {
                     .locals
                     .get(id.0)
                     .context("Const LocalId out of bounds")?;
-                let mut_kw = if matches!(info.ty, RType::Buf(_)) || info.is_mut {
-                    "mut "
-                } else {
-                    ""
-                };
+                let mut_kw = if info.is_mut { "mut " } else { "" };
                 let ty_str = self.env.format_rust_type(&info.ty, self.crate_bucket);
                 let rhs = self.emit_expr(value)?;
                 Ok(format!("let {mut_kw}{}: {ty_str} = {rhs}", info.rust_ident))
@@ -2238,40 +2239,19 @@ impl ExprEmitter<'_> {
         self.emit_expr(expr)
     }
 
-    fn emit_buf_mut_ident(&self, buf_expr: &TExpr) -> Result<Option<String>> {
-        if let TExprKind::LocalRef {
-            id,
-            is_captured_outer: false,
-            ..
-        } = &buf_expr.kind
-        {
-            let info = self.locals.get(id.0).context("Buf LocalId out of bounds")?;
-            return Ok(Some(info.rust_ident.clone()));
-        }
-        Ok(None)
-    }
-
     fn emit_unary(
         &self,
         op_sid: u32,
-        arg_ty: &RType,
+        _arg_ty: &RType,
         arg: &TExpr,
     ) -> Result<String> {
         if op_sid == sid(DC_STAGEL_BUF_FREEZE) {
-            if let Some(bident) = self.emit_buf_mut_ident(arg)? {
-                return Ok(format!(
-                    "ctb_wasm_substitute_rt::CtbList::from_vec(std::mem::take(&mut {bident}))"
-                ));
-            }
-            let ac = self.emit_expr(arg)?;
-            return Ok(format!("ctb_wasm_substitute_rt::CtbList::from_vec({ac})"));
+            let ac = self.emit_expr_borrow_if_local(arg)?;
+            return Ok(format!("({ac}).freeze()?"));
         }
         if op_sid == sid(DC_SEQ_LEN_OP) {
             let ac = self.emit_expr_borrow_if_local(arg)?;
-            return match arg_ty {
-                RType::Buf(_) => Ok(format!("(({ac}).len() as u64)")),
-                _ => Ok(format!("({ac}).len_u64()")),
-            };
+            return Ok(format!("({ac}).len_u64()"));
         }
         if op_sid == sid(DC_OPTION_IS_SOME_OP) {
             let ac = self.emit_expr_borrow_if_local(arg)?;
@@ -2341,44 +2321,30 @@ impl ExprEmitter<'_> {
             return Ok(format!("(({lc}) || ({rc}))"));
         }
         if *right_ty == RType::Never {
-            let rc = self.emit_expr(right)?;
-            if matches!(left_ty, RType::Buf(_)) && self.emit_buf_mut_ident(left)?.is_some()
-            {
-                return Ok(rc);
-            }
             let lc = self.emit_expr(left)?;
+            let rc = self.emit_expr(right)?;
             return Ok(format!("{{ let _ = {lc}; {rc} }}"));
         }
 
         if op_sid == sid(DC_STAGEL_BUF_PUSH) {
+            let lc = self.emit_expr_borrow_if_local(left)?;
             let rc = self.emit_expr(right)?;
-            if let Some(bident) = self.emit_buf_mut_ident(left)? {
-                return Ok(format!(
-                    "{{ let __item = {rc}; ctx.buf_push(&mut {bident}, __item)?; }}"
-                ));
-            }
-            let lc = self.emit_expr(left)?;
             return Ok(format!(
-                "{{ let mut __buf = {lc}; let __item = {rc}; ctx.buf_push(&mut __buf, __item)?; }}"
+                "{{ let __buf = &({lc}); let __item = {rc}; ctx.ctb_buf_push(__buf, __item)?; }}"
             ));
         }
         if op_sid == sid(DC_STAGEL_BUF_EXTEND) {
+            let lc = self.emit_expr_borrow_if_local(left)?;
             let rc = self.emit_expr_borrow_if_local(right)?;
-            if let Some(bident) = self.emit_buf_mut_ident(left)? {
-                return Ok(format!(
-                    "{{ let __ext = &({rc}); ctx.v3_buf_extend(&mut {bident}, __ext)?; }}"
-                ));
-            }
-            let lc = self.emit_expr(left)?;
             return Ok(format!(
-                "{{ let mut __buf = {lc}; let __ext = &({rc}); ctx.v3_buf_extend(&mut __buf, __ext)?; }}"
+                "{{ let __buf = &({lc}); let __ext = &({rc}); ctx.v3_ctb_buf_extend(__buf, __ext)?; }}"
             ));
         }
         if op_sid == sid(DC_STAGEL_BUF_FILL) {
             let lc = self.emit_expr(left)?;
             let rc = self.emit_expr(right)?;
             return Ok(format!(
-                "{{ let __fv = {lc}; let __fn = {rc}; ctx.v3_buf_fill(__fv, __fn)? }}"
+                "{{ let __fv = {lc}; let __fn = {rc}; ctx.v3_ctb_buf_fill(__fv, __fn)? }}"
             ));
         }
         if op_sid == sid(DC_SEQ_CONCAT_OP) {
@@ -2391,36 +2357,32 @@ impl ExprEmitter<'_> {
         if op_sid == sid(DC_SEQ_GET_OP) {
             let lc = self.emit_expr_borrow_if_local(left)?;
             let rc = self.emit_expr(right)?;
+            if matches!(left_ty, RType::Buf(_)) {
+                return Ok(format!("{{ let __gi = {rc}; ({lc}).get_checked(__gi)? }}"));
+            }
             let elem_copy = self.env.is_copy_type(&match left_ty {
-                RType::List(e) | RType::Buf(e) => (**e).clone(),
+                RType::List(e) => (**e).clone(),
                 _ => RType::Dc,
             });
             let clone_sfx = if elem_copy { "" } else { ".clone()" };
-            return match left_ty {
-                RType::Buf(_) => Ok(format!(
-                    "{{ let __bi = usize::try_from({rc}).map_err(|_| ctb_wasm_substitute_rt::WasmTrap::Unreachable)?; (*({lc}).get(__bi).ok_or(ctb_wasm_substitute_rt::WasmTrap::Unreachable)?){clone_sfx} }}"
-                )),
-                _ => Ok(format!(
-                    "{{ let __gi = {rc}; (*({lc}).get_checked(__gi)?){clone_sfx} }}"
-                )),
-            };
+            return Ok(format!(
+                "{{ let __gi = {rc}; (*({lc}).get_checked(__gi)?){clone_sfx} }}"
+            ));
         }
         if op_sid == sid(DC_TOTAL_SEQ_GET_OP) {
             let lc = self.emit_expr_borrow_if_local(left)?;
             let rc = self.emit_expr(right)?;
+            if matches!(left_ty, RType::Buf(_)) {
+                return Ok(format!("{{ let __gi = {rc}; ({lc}).get_total(__gi) }}"));
+            }
             let elem_copy = self.env.is_copy_type(&match left_ty {
-                RType::List(e) | RType::Buf(e) => (**e).clone(),
+                RType::List(e) => (**e).clone(),
                 _ => RType::Dc,
             });
             let map_sfx = if elem_copy { ".copied()" } else { ".cloned()" };
-            return match left_ty {
-                RType::Buf(_) => Ok(format!(
-                    "{{ let __bi = {rc}; usize::try_from(__bi).ok().and_then(|__u| ({lc}).get(__u)){map_sfx} }}"
-                )),
-                _ => Ok(format!(
-                    "{{ let __gi = {rc}; ({lc}).get_total(__gi){map_sfx} }}"
-                )),
-            };
+            return Ok(format!(
+                "{{ let __gi = {rc}; ({lc}).get_total(__gi){map_sfx} }}"
+            ));
         }
         if op_sid == sid(DC_EQ_OP) || op_sid == sid(DC_NE_OP) {
             let lc = self.emit_expr_borrow_if_local(left)?;
@@ -2542,12 +2504,12 @@ impl ExprEmitter<'_> {
         }
         if op_sid == sid(DC_DIV_OP) {
             return Ok(format!(
-                "{{ let __a = {lc}; let __b = {rc}; if __b == 0 {{ return std::result::Result::Err(ctb_wasm_substitute_rt::WasmTrap::IntegerDivisionByZero); }} __a.checked_div(__b).ok_or(ctb_wasm_substitute_rt::WasmTrap::IntegerOverflow)? }}"
+                "{{ let __a = {lc}; let __b = {rc}; if __b == 0 {{ return std::result::Result::Err(ctb_wasm_substitute_rt::WasmTrap::IntegerDivideByZero); }} __a.checked_div(__b).ok_or(ctb_wasm_substitute_rt::WasmTrap::IntegerOverflow)? }}"
             ));
         }
         if op_sid == sid(DC_REM_OP) {
             return Ok(format!(
-                "{{ let __a = {lc}; let __b = {rc}; if __b == 0 {{ return std::result::Result::Err(ctb_wasm_substitute_rt::WasmTrap::IntegerDivisionByZero); }} __a.wrapping_rem(__b) }}"
+                "{{ let __a = {lc}; let __b = {rc}; if __b == 0 {{ return std::result::Result::Err(ctb_wasm_substitute_rt::WasmTrap::IntegerDivideByZero); }} __a.wrapping_rem(__b) }}"
             ));
         }
         if op_sid == sid(DC_SHL_OP) || op_sid == sid(DC_SHR_OP) {
@@ -2620,28 +2582,20 @@ impl ExprEmitter<'_> {
     fn emit_ternary(
         &self,
         op_sid: u32,
-        a_ty: &RType,
+        _a_ty: &RType,
         a: &TExpr,
         b: &TExpr,
         c: &TExpr,
     ) -> Result<String> {
         if b.ty == RType::Never {
-            let bc = self.emit_expr(b)?;
-            if matches!(a_ty, RType::Buf(_)) && self.emit_buf_mut_ident(a)?.is_some()
-            {
-                return Ok(bc);
-            }
             let ac = self.emit_expr(a)?;
+            let bc = self.emit_expr(b)?;
             return Ok(format!("{{ let _ = {ac}; {bc} }}"));
         }
         if c.ty == RType::Never {
+            let ac = self.emit_expr(a)?;
             let bc = self.emit_expr(b)?;
             let cc = self.emit_expr(c)?;
-            if matches!(a_ty, RType::Buf(_)) && self.emit_buf_mut_ident(a)?.is_some()
-            {
-                return Ok(format!("{{ let _ = {bc}; {cc} }}"));
-            }
-            let ac = self.emit_expr(a)?;
             return Ok(format!("{{ let _ = {ac}; let _ = {bc}; {cc} }}"));
         }
 
@@ -2663,29 +2617,19 @@ impl ExprEmitter<'_> {
             ));
         }
         if op_sid == sid(DC_STAGEL_BUF_SET) {
+            let ac = self.emit_expr_borrow_if_local(a)?;
             let bc = self.emit_expr(b)?;
             let cc = self.emit_expr(c)?;
-            if let Some(bident) = self.emit_buf_mut_ident(a)? {
-                return Ok(format!(
-                    "{{ let __si = {bc}; let __sv = {cc}; ctb_wasm_substitute_rt::buf_set_checked(&mut {bident}, __si, __sv)?; }}"
-                ));
-            }
-            let ac = self.emit_expr(a)?;
             return Ok(format!(
-                "{{ let mut __buf = {ac}; let __si = {bc}; let __sv = {cc}; ctb_wasm_substitute_rt::buf_set_checked(&mut __buf, __si, __sv)?; }}"
+                "{{ let __buf = &({ac}); let __si = {bc}; let __sv = {cc}; __buf.set_checked(__si, __sv)?; }}"
             ));
         }
         if op_sid == sid(DC_TOTAL_BUF_SET_OP) {
+            let ac = self.emit_expr_borrow_if_local(a)?;
             let bc = self.emit_expr(b)?;
             let cc = self.emit_expr(c)?;
-            if let Some(bident) = self.emit_buf_mut_ident(a)? {
-                return Ok(format!(
-                    "{{ let __si = {bc}; let __sv = {cc}; ctb_wasm_substitute_rt::buf_set_total(&mut {bident}, __si, __sv, 2u8) }}"
-                ));
-            }
-            let ac = self.emit_expr(a)?;
             return Ok(format!(
-                "{{ let mut __buf = {ac}; let __si = {bc}; let __sv = {cc}; ctb_wasm_substitute_rt::buf_set_total(&mut __buf, __si, __sv, 2u8) }}"
+                "{{ let __buf = &({ac}); let __si = {bc}; let __sv = {cc}; __buf.set_total(__si, __sv, 3u8, 2u8) }}"
             ));
         }
         bail!("Unhandled ternary Short Dc {op_sid} in emitter")

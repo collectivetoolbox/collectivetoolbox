@@ -28,7 +28,8 @@ pub mod vm;
 use std::fmt;
 
 pub use graph_rt::{
-    CtbList, GraphStepFn, GraphSubCtx, GraphSubstituteInstance, SlStep,
+    CtbBuf, CtbList, GraphStepFn, GraphSubCtx, GraphSubstituteInstance, SlStep,
+    buf_new, buf_set_checked, buf_set_total,
 };
 
 pub use registry::{

@@ -6135,11 +6135,32 @@ impl SeedGraphIndex {
                 };
                 if matches!(
                     stripped_nc.first(),
-                    Some(DcShorthand::Short(
-                        2199 | 2200 | 2203 | 2217 | 2230 | 2231
-                    ))
+                    Some(DcShorthand::Short(2199 | 2200 | 2217 | 2230 | 2231))
                 ) {
                     continue;
+                }
+                if stripped_nc.first() == Some(&DcShorthand::Short(2203)) {
+                    if stripped_nc.get(1) != Some(&DcShorthand::Short(517)) {
+                        continue;
+                    }
+                    let ret_idx = if stripped_nc.get(2)
+                        == Some(&DcShorthand::Short(2202))
+                    {
+                        4usize
+                    } else {
+                        3usize
+                    };
+                    let is_dcs_ret =
+                        stripped_nc.get(ret_idx) == Some(&DcShorthand::Short(264));
+                    let is_bytes_ret = stripped_nc
+                        .get(ret_idx..ret_idx.saturating_add(2))
+                        == Some(&[
+                            DcShorthand::Short(2576),
+                            DcShorthand::Format(203),
+                        ]);
+                    if !is_dcs_ret && !is_bytes_ret {
+                        continue;
+                    }
                 }
                 if stripped_nc.first() == Some(&DcShorthand::Short(2240)) {
                     let is_bytes_sig = stripped_nc.get(1..6)

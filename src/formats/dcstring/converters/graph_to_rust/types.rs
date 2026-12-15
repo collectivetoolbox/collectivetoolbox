@@ -37,6 +37,16 @@ use super::ast::{
     is_zero_cost_scalar_carrier_namespace, sanitize_rust_ident_part,
 };
 
+fn is_identity_value_ref(expr: &ExprNode) -> bool {
+    match expr {
+        ExprNode::ValueRef { .. } => true,
+        ExprNode::Block(stmts) => {
+            stmts.len() == 1 && stmts.first().is_some_and(is_identity_value_ref)
+        }
+        _ => false,
+    }
+}
+
 /// Fully qualified Rust item location across the overlaid substitute crates.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct RustItemLoc {
@@ -259,6 +269,10 @@ pub struct StdOperatorTargets {
     pub dcs_decode_dctf: Option<u128>,
     /// `std/dcs::encodeDcsDctf` `(dcs -> l/u8)` for `(dcs -> dcs)` `step` shims.
     pub dcs_encode_dctf: Option<u128>,
+    /// True in pre-`e68d11e078` graph snapshots where `std/dcmst::dcsFromS`
+    /// (`l8589984707`) validated via `tryDcsFromS` (`l8589982135`) and StageR
+    /// `dcsFromS` (`Dc 2612`) returned `result/dcs` instead of `dcs`.
+    pub stager_dcs_from_s_returns_result: bool,
 }
 
 /// Input registration record for a single discovered graph declaration before
@@ -513,6 +527,11 @@ impl GraphEnv {
                         {
                             env.std_targets.dcs_encode_dctf = Some(item.gid);
                         }
+                    }
+                    if item.gid == 8_589_984_707
+                        && !is_identity_value_ref(&r.body)
+                    {
+                        env.std_targets.stager_dcs_from_s_returns_result = true;
                     }
                     raw_routines.push((
                         item.gid,
@@ -1070,7 +1089,7 @@ impl GraphEnv {
                 self.format_rust_type(inner, from_crate)
             ),
             RType::Buf(inner) => format!(
-                "std::vec::Vec<{}>",
+                "ctb_wasm_substitute_rt::CtbBuf<{}>",
                 self.format_rust_type(inner, from_crate)
             ),
             RType::Option(inner) => format!(

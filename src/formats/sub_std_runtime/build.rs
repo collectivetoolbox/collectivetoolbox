@@ -44,8 +44,15 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     }
     if gen_stamp.is_file() {
         println!("cargo::rerun-if-changed={}", gen_stamp.display());
-    } else if gen_dir.is_dir() {
-        println!("cargo::rerun-if-changed={}", gen_dir.display());
+    } else {
+        let mut ancestor = gen_dir.as_path();
+        while !ancestor.exists() {
+            let Some(parent) = ancestor.parent() else {
+                break;
+            };
+            ancestor = parent;
+        }
+        println!("cargo::rerun-if-changed={}", ancestor.display());
     }
 
     if env::var_os("CTB_DISABLE_GENERATED_SUBSTITUTES").is_none()

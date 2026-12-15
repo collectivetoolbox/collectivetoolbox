@@ -21,7 +21,7 @@ with this program.  If not, see <https://www.gnu.org/licenses/>.
 //! across overlaid `std/<domain>` crates, standalone computable Dc nodes, and
 //! test-allowlisted historical snapshot pins.
 
-use std::sync::OnceLock;
+use ::std::sync::OnceLock;
 
 #[cfg(ctb_has_generated_substitutes)]
 include!(concat!(env!("OUT_DIR"), "/umbrella_bridge.rs"));

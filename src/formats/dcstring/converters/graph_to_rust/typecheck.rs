@@ -94,6 +94,7 @@ const GID_BIGINT_REM: u128 = 8_589_982_128;
 const GID_BIGINT_MOD: u128 = 8_589_982_129;
 
 const GID_DCMST_BYTE_LEN: u128 = 8_589_982_134;
+const GID_DCMST_TRY_DCS_FROM_S: u128 = 8_589_982_135;
 const GID_DCMST_S_FROM_DCS: u128 = 8_589_982_136;
 const GID_DCMST_EXPLODE: u128 = 8_589_982_139;
 const GID_DCMST_IMPLODE: u128 = 8_589_982_140;
@@ -2696,6 +2697,14 @@ impl<'a> FnChecker<'a> {
             );
         }
         if op_sid == sid(DC_DCS_FROM_S_OP) {
+            if self.env.std_targets.stager_dcs_from_s_returns_result {
+                return self.make_std_call(
+                    GID_DCMST_TRY_DCS_FROM_S,
+                    vec![ta],
+                    RType::Result(Box::new(RType::Dcs)),
+                    in_tail,
+                );
+            }
             return self.make_std_call(
                 GID_DCMST_DCS_FROM_S,
                 vec![ta],
@@ -2711,11 +2720,13 @@ impl<'a> FnChecker<'a> {
                 in_tail,
             );
         }
-        if op_sid == sid(DC_REQUEST_HOST_CAPABILITY_OP) && aty == RType::Dcs {
+        if op_sid == sid(DC_REQUEST_HOST_CAPABILITY_OP)
+            && matches!(aty, RType::Dcs | RType::S)
+        {
             return self.make_std_call(
                 GID_DCMST_REQ_CAP,
                 vec![ta],
-                RType::Result(Box::new(RType::Dcs)),
+                RType::Result(Box::new(aty)),
                 in_tail,
             );
         }

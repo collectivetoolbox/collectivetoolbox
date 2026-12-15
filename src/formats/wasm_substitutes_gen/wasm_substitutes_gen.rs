@@ -1072,7 +1072,94 @@ fn collect_snapshot_raw_decls(
         }
     }
 
+    propagate_private_item_home_namespaces(&mut decls, is_head);
+
     Ok((decls, scopes, module_entry_routine_by_subj))
+}
+
+/// Propagates `home_namespace` from namespaced routines/items to private
+/// per-declaration types and constants (`d.namespace.is_none() && d.module_scope_id.is_none()`,
+/// which do not carry standalone `Dc 646` / `Dc 598` namespace edges in the graph
+/// and can only be referenced by items from their own defining module).
+fn propagate_private_item_home_namespaces(
+    decls: &mut [RawGraphDeclInput],
+    is_head: bool,
+) {
+    let mut gid_to_idx: std::collections::HashMap<u128, usize> =
+        std::collections::HashMap::with_capacity(decls.len());
+    for (idx, d) in decls.iter().enumerate() {
+        gid_to_idx.insert(d.gid, idx);
+    }
+    let mut direct_deps: Vec<Vec<usize>> = Vec::with_capacity(decls.len());
+    for d in decls.iter() {
+        let mut raw_gids = BTreeSet::new();
+        match &d.payload {
+            RawGraphDeclPayload::Struct(s) => {
+                for f in &s.fields {
+                    collect_direct_dc_refs_in_raw_type(&f.ty, &mut raw_gids);
+                }
+            }
+            RawGraphDeclPayload::Brand(b) => {
+                collect_direct_dc_refs_in_raw_type(&b.inner_ty, &mut raw_gids);
+            }
+            RawGraphDeclPayload::Enum(e) => {
+                for v in &e.variants {
+                    if let Some(pt) = &v.payload {
+                        collect_direct_dc_refs_in_raw_type(pt, &mut raw_gids);
+                    }
+                }
+            }
+            RawGraphDeclPayload::Const(c) => {
+                collect_direct_dc_refs_in_raw_type(&c.ty, &mut raw_gids);
+                collect_direct_dc_refs_in_expr(&c.value, &mut raw_gids);
+            }
+            RawGraphDeclPayload::Routine(r) => {
+                collect_direct_dc_refs_in_raw_type(&r.ret_ty, &mut raw_gids);
+                for p in &r.params {
+                    collect_direct_dc_refs_in_raw_type(&p.ty, &mut raw_gids);
+                }
+                collect_direct_dc_refs_in_expr(&r.body, &mut raw_gids);
+            }
+        }
+        direct_deps.push(
+            raw_gids
+                .into_iter()
+                .filter_map(|g| gid_to_idx.get(&g).copied())
+                .collect(),
+        );
+    }
+
+    loop {
+        let mut changed = false;
+        for caller_idx in 0..decls.len() {
+            let Some(caller_ns) =
+                decls.get(caller_idx).and_then(|d| d.namespace.clone())
+            else {
+                continue;
+            };
+            let Some(deps) = direct_deps.get(caller_idx) else {
+                continue;
+            };
+            for &dep_idx in deps {
+                if let Some(dep) = decls.get_mut(dep_idx)
+                    && dep.namespace.is_none()
+                    && dep.module_scope_id.is_none()
+                {
+                    dep.target_crate = if is_head {
+                        CrateBucket::for_head_namespace(Some(&caller_ns))
+                    } else {
+                        CrateBucket::Umbrella
+                    };
+                    dep.target_mod_path.clone_from(&caller_ns);
+                    dep.namespace = Some(caller_ns.clone());
+                    changed = true;
+                }
+            }
+        }
+        if !changed {
+            break;
+        }
+    }
 }
 
 fn synthetic_graph_descriptor_sha256(
@@ -1213,7 +1300,8 @@ pub fn generate_crate_files_for_nodes(
                         name: &label,
                         input_sha256_hex: None,
                     },
-                )?;
+                )?
+                .replace("\nuse crate::utilities::*;\n", "\n");
                 stage0_wasm_by_sha.insert(wasm_sha256, (mod_ident, rust_src));
             }
             // Reason for fallback: `wasm_sha256` was just inserted into `stage0_wasm_by_sha` immediately above.
@@ -1643,37 +1731,40 @@ pub fn generate_crate_files_for_nodes(
 
             match try_graph_delta {
                 Ok((p_tree, p_specs)) => {
+                    let mut had_tail_sccs = false;
                     for (rel_p, content) in p_tree.files {
                         if rel_p == "mod.generated.rs" {
                             continue;
                         }
+                        let rewritten = content.replace(
+                            "crate::__tail_sccs::",
+                            &format!(
+                                "crate::historical_pins::{pin_mod_ident}::__tail_sccs::"
+                            ),
+                        );
                         // `p_tree` files already start with `historical_pins/pin_l<pin_id>...`
                         // (plus optional `__tail_sccs.generated.rs` if `p_tree` had mutual tail SCCs).
                         if rel_p == "__tail_sccs.generated.rs" {
-                            // Scope `__tail_sccs` inside `pin_l<pin_id>` if present.
-                            let pin_root_key = format!(
-                                "historical_pins/{pin_mod_ident}.generated.rs"
-                            );
                             let scoped_rel = format!(
                                 "historical_pins/{pin_mod_ident}/__tail_sccs.generated.rs"
                             );
-                            historical_pin_files.insert(scoped_rel, content);
-                            let entry = historical_pin_files
-                                .entry(pin_root_key)
-                                .or_insert_with(|| GENERATED_RUST_HEADER.to_owned());
-                            let _ = writeln!(
-                                entry,
-                                "#[path = \"{pin_mod_ident}/__tail_sccs.generated.rs\"]\npub mod __tail_sccs;"
-                            );
+                            historical_pin_files.insert(scoped_rel, rewritten);
+                            had_tail_sccs = true;
                         } else if rel_p != "historical_pins.generated.rs" {
-                            let rewritten = content.replace(
-                                "crate::__tail_sccs::",
-                                &format!(
-                                    "crate::historical_pins::{pin_mod_ident}::__tail_sccs::"
-                                ),
-                            );
                             historical_pin_files.insert(rel_p, rewritten);
                         }
+                    }
+                    if had_tail_sccs {
+                        let pin_root_key = format!(
+                            "historical_pins/{pin_mod_ident}.generated.rs"
+                        );
+                        let entry = historical_pin_files
+                            .entry(pin_root_key)
+                            .or_insert_with(|| GENERATED_RUST_HEADER.to_owned());
+                        let _ = writeln!(
+                            entry,
+                            "#[path = \"{pin_mod_ident}/__tail_sccs.generated.rs\"]\npub mod __tail_sccs;"
+                        );
                     }
                     historical_pin_mods.push(pin_mod_ident);
                     compiled_target_count =
@@ -1681,7 +1772,7 @@ pub fn generate_crate_files_for_nodes(
                     graph_desc_specs.extend(p_specs);
                 }
                 Err(err) => {
-                    warn_fmt!(
+                    eprintln!(
                         "[generate-wasm-substitutes] historical pin l{pin_id} graph_to_rust delta fallback: {err:#}"
                     );
                     if seed_without_computable_docs {
@@ -1728,7 +1819,8 @@ pub fn generate_crate_files_for_nodes(
                                     name: &label,
                                     input_sha256_hex: None,
                                 },
-                            )?;
+                            )?
+                            .replace("\nuse crate::utilities::*;\n", "\n");
                             fallback_hist_wasm_mods.push((fmod.clone(), rust_src));
                         }
                         let reg = stage0_regs_by_sha
@@ -1916,7 +2008,7 @@ pub fn generate_crate_files_for_nodes(
              \x20   graph_targets: GRAPH_TARGETS_{d_idx},\n\
              }};\n\
              fn inst_{d_idx}() -> Box<dyn WasmSubstituteInstance> {{\n\
-             \x20   GraphSubstituteInstance::new_boxed(&META_{d_idx}, {step_expr})\n\
+             \x20   GraphSubstituteInstance::new_boxed(META_{d_idx}, {step_expr})\n\
              }}\n\
              const DESC_{d_idx}: WasmSubstituteDescriptor = WasmSubstituteDescriptor {{\n\
              \x20   meta: META_{d_idx},\n\
