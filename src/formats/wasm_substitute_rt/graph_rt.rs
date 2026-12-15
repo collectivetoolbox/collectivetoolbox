@@ -268,6 +268,84 @@ impl<T: Hash> Hash for CtbList<T> {
     }
 }
 
+/// Constructs a `u128` from little-endian `(lo, hi)` 64-bit limbs without `as` casts.
+#[inline(always)]
+#[must_use]
+pub const fn u128_from_limbs(lo: u64, hi: u64) -> u128 {
+    let [l0, l1, l2, l3, l4, l5, l6, l7] = lo.to_le_bytes();
+    let [h0, h1, h2, h3, h4, h5, h6, h7] = hi.to_le_bytes();
+    u128::from_le_bytes([
+        l0, l1, l2, l3, l4, l5, l6, l7, h0, h1, h2, h3, h4, h5, h6, h7,
+    ])
+}
+
+/// Constructs a two's-complement `i128` from little-endian `(lo, hi)` 64-bit limbs.
+#[inline(always)]
+#[must_use]
+pub const fn i128_from_limbs(lo: u64, hi: u64) -> i128 {
+    i128::from_le_bytes(u128_from_limbs(lo, hi).to_le_bytes())
+}
+
+/// Extracts the low 64-bit limb of `x`.
+#[inline(always)]
+#[must_use]
+pub const fn u128_lo(x: u128) -> u64 {
+    let [b0, b1, b2, b3, b4, b5, b6, b7, ..] = x.to_le_bytes();
+    u64::from_le_bytes([b0, b1, b2, b3, b4, b5, b6, b7])
+}
+
+/// Extracts the high 64-bit limb of `x`.
+#[inline(always)]
+#[must_use]
+pub const fn u128_hi(x: u128) -> u64 {
+    let [.., b8, b9, b10, b11, b12, b13, b14, b15] = x.to_le_bytes();
+    u64::from_le_bytes([b8, b9, b10, b11, b12, b13, b14, b15])
+}
+
+/// Extracts the low 64-bit two's-complement limb of `x`.
+#[inline(always)]
+#[must_use]
+pub const fn i128_lo(x: i128) -> u64 {
+    let [b0, b1, b2, b3, b4, b5, b6, b7, ..] = x.to_le_bytes();
+    u64::from_le_bytes([b0, b1, b2, b3, b4, b5, b6, b7])
+}
+
+/// Extracts the high 64-bit two's-complement limb of `x`.
+#[inline(always)]
+#[must_use]
+pub const fn i128_hi(x: i128) -> u64 {
+    let [.., b8, b9, b10, b11, b12, b13, b14, b15] = x.to_le_bytes();
+    u64::from_le_bytes([b8, b9, b10, b11, b12, b13, b14, b15])
+}
+
+/// Replaces the low 64-bit limb of `x` with `lo`.
+#[inline(always)]
+#[must_use]
+pub const fn u128_with_lo(x: u128, lo: u64) -> u128 {
+    u128_from_limbs(lo, u128_hi(x))
+}
+
+/// Replaces the high 64-bit limb of `x` with `hi`.
+#[inline(always)]
+#[must_use]
+pub const fn u128_with_hi(x: u128, hi: u64) -> u128 {
+    u128_from_limbs(u128_lo(x), hi)
+}
+
+/// Replaces the low 64-bit two's-complement limb of `x` with `lo`.
+#[inline(always)]
+#[must_use]
+pub const fn i128_with_lo(x: i128, lo: u64) -> i128 {
+    i128_from_limbs(lo, i128_hi(x))
+}
+
+/// Replaces the high 64-bit two's-complement limb of `x` with `hi`.
+#[inline(always)]
+#[must_use]
+pub const fn i128_with_hi(x: i128, hi: u64) -> i128 {
+    i128_from_limbs(i128_lo(x), hi)
+}
+
 /// Trampoline step outcome emitted strictly for multi-routine mutually tail-recursive SCCs.
 #[derive(Debug, Clone)]
 pub enum SlStep<T, C> {
@@ -801,12 +879,13 @@ impl<'vm, 'host> GraphSubCtx<'vm, 'host> {
                 .memory(0)
                 .ok_or(WasmTrap::OutOfBoundsMemoryAccess)?;
             let hdr = mem.load_bytes(0, 8)?;
-            let in_ptr =
-                usize::try_from(u32::from_le_bytes([hdr[0], hdr[1], hdr[2], hdr[3]]))
-                    .map_err(|_| WasmTrap::OutOfBoundsMemoryAccess)?;
-            let in_len =
-                usize::try_from(u32::from_le_bytes([hdr[4], hdr[5], hdr[6], hdr[7]]))
-                    .map_err(|_| WasmTrap::OutOfBoundsMemoryAccess)?;
+            let &[b0, b1, b2, b3, b4, b5, b6, b7] = hdr else {
+                return Err(WasmTrap::OutOfBoundsMemoryAccess);
+            };
+            let in_ptr = usize::try_from(u32::from_le_bytes([b0, b1, b2, b3]))
+                .map_err(|_| WasmTrap::OutOfBoundsMemoryAccess)?;
+            let in_len = usize::try_from(u32::from_le_bytes([b4, b5, b6, b7]))
+                .map_err(|_| WasmTrap::OutOfBoundsMemoryAccess)?;
             let after_in = in_ptr.saturating_add(in_len);
             align_up_8_checked(MIN_IO_BUFFER_OFFSET.max(after_in))
                 .ok_or(WasmTrap::OutOfBoundsMemoryAccess)?
@@ -822,9 +901,9 @@ impl<'vm, 'host> GraphSubCtx<'vm, 'host> {
             if !req_bytes.is_empty() {
                 mem.store_bytes(out_ptr, req_bytes)?;
             }
-            let mut out_hdr = [0u8; 8];
-            out_hdr[0..4].copy_from_slice(&out_ptr_u32.to_le_bytes());
-            out_hdr[4..8].copy_from_slice(&req_len_u32.to_le_bytes());
+            let [p0, p1, p2, p3] = out_ptr_u32.to_le_bytes();
+            let [l0, l1, l2, l3] = req_len_u32.to_le_bytes();
+            let out_hdr = [p0, p1, p2, p3, l0, l1, l2, l3];
             mem.store_bytes(8, &out_hdr)?;
         }
 
@@ -835,20 +914,13 @@ impl<'vm, 'host> GraphSubCtx<'vm, 'host> {
             .memory(0)
             .ok_or(WasmTrap::OutOfBoundsMemoryAccess)?;
         let resp_hdr = mem.load_bytes(0, 8)?;
-        let resp_ptr = usize::try_from(u32::from_le_bytes([
-            resp_hdr[0],
-            resp_hdr[1],
-            resp_hdr[2],
-            resp_hdr[3],
-        ]))
-        .map_err(|_| WasmTrap::OutOfBoundsMemoryAccess)?;
-        let resp_len = usize::try_from(u32::from_le_bytes([
-            resp_hdr[4],
-            resp_hdr[5],
-            resp_hdr[6],
-            resp_hdr[7],
-        ]))
-        .map_err(|_| WasmTrap::OutOfBoundsMemoryAccess)?;
+        let &[r0, r1, r2, r3, r4, r5, r6, r7] = resp_hdr else {
+            return Err(WasmTrap::OutOfBoundsMemoryAccess);
+        };
+        let resp_ptr = usize::try_from(u32::from_le_bytes([r0, r1, r2, r3]))
+            .map_err(|_| WasmTrap::OutOfBoundsMemoryAccess)?;
+        let resp_len = usize::try_from(u32::from_le_bytes([r4, r5, r6, r7]))
+            .map_err(|_| WasmTrap::OutOfBoundsMemoryAccess)?;
         let resp_slice = mem.load_bytes(resp_ptr, resp_len)?;
         Ok(CtbList::from_slice(resp_slice))
     }
@@ -1024,9 +1096,9 @@ impl WasmSubstituteInstance for GraphSubstituteInstance {
             if !out_bytes.is_empty() {
                 mem.store_bytes(out_ptr, out_bytes)?;
             }
-            let mut out_hdr = [0u8; 8];
-            out_hdr[0..4].copy_from_slice(&out_ptr_u32.to_le_bytes());
-            out_hdr[4..8].copy_from_slice(&out_len_u32.to_le_bytes());
+            let [p0, p1, p2, p3] = out_ptr_u32.to_le_bytes();
+            let [l0, l1, l2, l3] = out_len_u32.to_le_bytes();
+            let out_hdr = [p0, p1, p2, p3, l0, l1, l2, l3];
             mem.store_bytes(8, &out_hdr)?;
         }
         Ok(0)
@@ -1034,6 +1106,16 @@ impl WasmSubstituteInstance for GraphSubstituteInstance {
 }
 
 #[cfg(test)]
+#[allow(
+    clippy::panic,
+    clippy::expect_used,
+    clippy::unwrap_used,
+    clippy::unwrap_in_result,
+    clippy::panic_in_result_fn,
+    clippy::indexing_slicing,
+    clippy::arithmetic_side_effects,
+    reason = "Standard repository test boilerplate"
+)]
 mod tests {
     use super::*;
 

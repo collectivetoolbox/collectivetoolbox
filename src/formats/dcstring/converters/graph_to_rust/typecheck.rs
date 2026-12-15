@@ -60,14 +60,9 @@ const fn sid(c: ctb_formats_dcdata::DcChar) -> u32 {
         u >= SHORT_DC_REGION_START && u <= SHORT_DC_REGION_END,
         "sid() requires a compile-time Short Dc constant"
     );
-    let diff = u - SHORT_DC_REGION_START;
-    #[allow(
-        clippy::cast_possible_truncation,
-        reason = "Short Dc region span fits in u32"
-    )]
-    {
-        diff as u32
-    }
+    let diff = u.saturating_sub(SHORT_DC_REGION_START);
+    let [b0, b1, b2, b3, ..] = diff.to_le_bytes();
+    u32::from_le_bytes([b0, b1, b2, b3])
 }
 
 // Permanent System-graph entity IDs used by `stager3_to_stagel3.sl3` for

@@ -9146,7 +9146,16 @@ pub fn compile_system_substitute_target_wasm_bytes(
                 &node.tokens,
                 resolver,
             )?;
-            dcmstring_to_wasm_with_resolver(&doc, resolver)
+            let default_res;
+            let asm_res: &dyn SyntaxRuleResolver =
+                if resolver.resolve_named_type("Routine").is_some() {
+                    resolver
+                } else {
+                    default_res =
+                        ctb_formats_dcdata::syntax::default_syntax_resolver();
+                    default_res.as_ref()
+                };
+            dcmstring_to_wasm_with_resolver(&doc, asm_res)
         }
         SystemWasmSubstituteTargetKind::WasmConverter { src, dst } => {
             let steps = sg.list_all_active_converter_steps()?;

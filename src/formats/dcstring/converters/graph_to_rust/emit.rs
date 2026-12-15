@@ -67,14 +67,9 @@ const fn sid(c: ctb_formats_dcdata::DcChar) -> u32 {
         u >= SHORT_DC_REGION_START && u <= SHORT_DC_REGION_END,
         "sid() requires a compile-time Short Dc constant"
     );
-    let diff = u - SHORT_DC_REGION_START;
-    #[allow(
-        clippy::cast_possible_truncation,
-        reason = "Short Dc region span fits in u32"
-    )]
-    {
-        diff as u32
-    }
+    let diff = u.saturating_sub(SHORT_DC_REGION_START);
+    let [b0, b1, b2, b3, ..] = diff.to_le_bytes();
+    u32::from_le_bytes([b0, b1, b2, b3])
 }
 
 fn get_mod_buf<'a>(
@@ -527,7 +522,7 @@ fn emit_struct_def(
         let _ = writeln!(out, "#[derive(Clone, Copy, Debug, PartialEq, Eq)]");
         let _ = writeln!(out, "pub struct {id} {{");
         for f in &sdef.fields {
-            let fty = env.format_rust_type(&f.ty, crate_bucket);
+            let fty = env.format_rust_type(&f.ty, crate_bucket)?;
             let _ = writeln!(out, "    pub {}: {fty},", f.rust_ident);
         }
         let _ = writeln!(out, "}}");
@@ -535,7 +530,7 @@ fn emit_struct_def(
         let _ = writeln!(out, "#[derive(Clone, Debug, PartialEq, Eq)]");
         let _ = writeln!(out, "pub struct {id}_Inner {{");
         for f in &sdef.fields {
-            let fty = env.format_rust_type(&f.ty, crate_bucket);
+            let fty = env.format_rust_type(&f.ty, crate_bucket)?;
             let _ = writeln!(out, "    pub {}: {fty},", f.rust_ident);
         }
         let _ = writeln!(out, "}}");
@@ -572,7 +567,7 @@ fn emit_brand_def(
     out: &mut String,
 ) -> Result<()> {
     let id = &bdef.loc.ident;
-    let inner = env.format_rust_type(&bdef.inner_ty, crate_bucket);
+    let inner = env.format_rust_type(&bdef.inner_ty, crate_bucket)?;
     if bdef.is_copy {
         let _ = writeln!(
             out,
@@ -613,7 +608,7 @@ fn emit_enum_def(
                 let _ = writeln!(out, "    {},", v.rust_ident);
             }
             Some(pty) => {
-                let pr = env.format_rust_type(pty, crate_bucket);
+                let pr = env.format_rust_type(pty, crate_bucket)?;
                 if v.boxed_arc {
                     let _ = writeln!(
                         out,
@@ -923,7 +918,7 @@ fn emit_const_def(
     out: &mut String,
 ) -> Result<()> {
     let fn_id = &cdef.loc.ident;
-    let rust_ty = env.format_rust_type(&cdef.ty, crate_bucket);
+    let rust_ty = env.format_rust_type(&cdef.ty, crate_bucket)?;
     let is_copy = env.is_copy_type(&cdef.ty);
     let may_deduct = expr_may_deduct_v3_quota(env, &tc.value);
 
@@ -1007,7 +1002,7 @@ fn emit_tail_scc_driver(
     out: &mut String,
 ) -> Result<()> {
     let gidx = grp.group_idx;
-    let ret_rust = env.format_rust_type(&grp.ret_ty, crate_bucket);
+    let ret_rust = env.format_rust_type(&grp.ret_ty, crate_bucket)?;
     let _ = writeln!(out, "pub enum SccCont_{gidx} {{");
     for &mgid in &grp.members {
         let rdef = env
@@ -1017,7 +1012,7 @@ fn emit_tail_scc_driver(
         let slug = dc_gid_slug(mgid);
         let mut pts = Vec::with_capacity(rdef.params.len());
         for (_, pty) in &rdef.params {
-            pts.push(env.format_rust_type(pty, crate_bucket));
+            pts.push(env.format_rust_type(pty, crate_bucket)?);
         }
         let _ = writeln!(out, "    M_{slug}({}),", pts.join(", "));
     }
@@ -1077,13 +1072,13 @@ fn emit_routine_def(
     out: &mut String,
 ) -> Result<()> {
     let fn_id = &rdef.loc.ident;
-    let ret_rust = env.format_rust_type(&rdef.ret_ty, crate_bucket);
+    let ret_rust = env.format_rust_type(&rdef.ret_ty, crate_bucket)?;
 
     let mut sig_params = String::from("ctx: &mut ctb_wasm_substitute_rt::GraphSubCtx<'_, '_>");
     for &pid in &tr.params {
         let info = tr.locals.get(pid.0).context("Param LocalId out of bounds")?;
         let mut_kw = if info.is_mut { "mut " } else { "" };
-        let pty = env.format_rust_type(&info.ty, crate_bucket);
+        let pty = env.format_rust_type(&info.ty, crate_bucket)?;
         let _ = write!(sig_params, ", {mut_kw}{}: {pty}", info.rust_ident);
     }
 
@@ -1174,17 +1169,17 @@ fn emit_nested_routine_helper(
     out: &mut String,
 ) -> Result<()> {
     let fn_id = &nr.rust_ident;
-    let ret_rust = env.format_rust_type(&nr.ret_ty, crate_bucket);
+    let ret_rust = env.format_rust_type(&nr.ret_ty, crate_bucket)?;
     let mut sig_params =
         String::from("ctx: &mut ctb_wasm_substitute_rt::GraphSubCtx<'_, '_>");
     for (_, cap_ident, cap_ty) in &nr.captured_outer {
-        let cr = env.format_rust_type(cap_ty, crate_bucket);
+        let cr = env.format_rust_type(cap_ty, crate_bucket)?;
         let _ = write!(sig_params, ", {cap_ident}: &{cr}");
     }
     for &pid in &nr.params {
         let info = nr.locals.get(pid.0).context("Nested param out of bounds")?;
         let mut_kw = if info.is_mut { "mut " } else { "" };
-        let pty = env.format_rust_type(&info.ty, crate_bucket);
+        let pty = env.format_rust_type(&info.ty, crate_bucket)?;
         let _ = write!(sig_params, ", {mut_kw}{}: {pty}", info.rust_ident);
     }
 
@@ -1607,7 +1602,9 @@ impl ExprEmitter<'_> {
                 if bytes.is_empty() {
                     Ok("ctb_wasm_substitute_rt::CtbList::empty()".to_owned())
                 } else {
-                    let mut lit = String::with_capacity(bytes.len().saturating_mul(4) + 16);
+                    let mut lit = String::with_capacity(
+                        bytes.len().saturating_mul(4).saturating_add(16),
+                    );
                     lit.push_str("b\"");
                     for &b in bytes {
                         if b == b'\\' {
@@ -1642,7 +1639,7 @@ impl ExprEmitter<'_> {
             TExprKind::ErrorTag(tag) => Ok(format!("{tag}u8")),
             TExprKind::List { elem_ty, elems } => {
                 if elems.is_empty() {
-                    let et = self.env.format_rust_type(elem_ty, self.crate_bucket);
+                    let et = self.env.format_rust_type(elem_ty, self.crate_bucket)?;
                     Ok(format!(
                         "ctb_wasm_substitute_rt::CtbList::<{et}>::empty()"
                     ))
@@ -1688,12 +1685,14 @@ impl ExprEmitter<'_> {
             TExprKind::Carrier128New { lo, hi, signed } => {
                 let lo_c = self.emit_expr(lo)?;
                 let hi_c = self.emit_expr(hi)?;
-                let u_expr =
-                    format!("((({lo_c}) as u128) | ((({hi_c}) as u128) << 64))");
                 if *signed {
-                    Ok(format!("({u_expr} as i128)"))
+                    Ok(format!(
+                        "ctb_wasm_substitute_rt::i128_from_limbs({lo_c}, {hi_c})"
+                    ))
                 } else {
-                    Ok(u_expr)
+                    Ok(format!(
+                        "ctb_wasm_substitute_rt::u128_from_limbs({lo_c}, {hi_c})"
+                    ))
                 }
             }
             TExprKind::StructField {
@@ -1732,11 +1731,14 @@ impl ExprEmitter<'_> {
             }
             TExprKind::Carrier128Field { base, index } => {
                 let bc = self.emit_expr(base)?;
-                if *index == 0 {
-                    Ok(format!("(({bc} as u128) as u64)"))
-                } else {
-                    Ok(format!("((({bc} as u128) >> 64) as u64)"))
-                }
+                let is_signed = base.ty == RType::I128;
+                let fn_name = match (is_signed, *index == 0) {
+                    (false, true) => "u128_lo",
+                    (false, false) => "u128_hi",
+                    (true, true) => "i128_lo",
+                    (true, false) => "i128_hi",
+                };
+                Ok(format!("ctb_wasm_substitute_rt::{fn_name}({bc})"))
             }
             TExprKind::StructWith {
                 struct_gid,
@@ -1788,23 +1790,16 @@ impl ExprEmitter<'_> {
             } => {
                 let bc = self.emit_expr(base)?;
                 let vc = self.emit_expr(value)?;
-                let u_expr = if *index == 0 {
-                    format!(
-                        "{{ let __b = ({bc}) as u128; let __v = ({vc}) as u128; (__b & !0xFFFF_FFFF_FFFF_FFFFu128) | __v }}"
-                    )
-                } else {
-                    format!(
-                        "{{ let __b = ({bc}) as u128; let __v = ({vc}) as u128; (__b & 0xFFFF_FFFF_FFFF_FFFFu128) | (__v << 64) }}"
-                    )
+                let fn_name = match (*signed, *index == 0) {
+                    (false, true) => "u128_with_lo",
+                    (false, false) => "u128_with_hi",
+                    (true, true) => "i128_with_lo",
+                    (true, false) => "i128_with_hi",
                 };
-                if *signed {
-                    Ok(format!("({u_expr} as i128)"))
-                } else {
-                    Ok(u_expr)
-                }
+                Ok(format!("ctb_wasm_substitute_rt::{fn_name}({bc}, {vc})"))
             }
             TExprKind::BufNew { elem_ty, cap } => {
-                let et = self.env.format_rust_type(elem_ty, self.crate_bucket);
+                let et = self.env.format_rust_type(elem_ty, self.crate_bucket)?;
                 let cc = self.emit_expr(cap)?;
                 Ok(format!(
                     "ctb_wasm_substitute_rt::CtbBuf::<{et}>::with_capacity({cc})"
@@ -1851,7 +1846,7 @@ impl ExprEmitter<'_> {
             }
             TExprKind::Let { id, init } => {
                 let info = self.locals.get(id.0).context("Let LocalId out of bounds")?;
-                let ty_str = self.env.format_rust_type(&info.ty, self.crate_bucket);
+                let ty_str = self.env.format_rust_type(&info.ty, self.crate_bucket)?;
                 let rhs = match init {
                     Some(e) => self.emit_expr(e)?,
                     None => self.format_default_value(&info.ty)?,
@@ -1864,7 +1859,7 @@ impl ExprEmitter<'_> {
                     .get(id.0)
                     .context("Const LocalId out of bounds")?;
                 let mut_kw = if info.is_mut { "mut " } else { "" };
-                let ty_str = self.env.format_rust_type(&info.ty, self.crate_bucket);
+                let ty_str = self.env.format_rust_type(&info.ty, self.crate_bucket)?;
                 let rhs = self.emit_expr(value)?;
                 Ok(format!("let {mut_kw}{}: {ty_str} = {rhs}", info.rust_ident))
             }
@@ -1966,6 +1961,7 @@ impl ExprEmitter<'_> {
                 if stmts.is_empty() {
                     return Ok("()".to_owned());
                 }
+                // Reason for fallback: blocks without an early diverging Never statement emit all stmts.len() statements.
                 let eff_len = stmts
                     .iter()
                     .position(|s| s.ty == RType::Never)
@@ -2027,15 +2023,12 @@ impl ExprEmitter<'_> {
                 let elem_copy = self.env.is_copy_type(&elem_info.ty);
                 let bc = self.emit_expr(body)?;
                 let bind_elem = if elem_copy {
-                    format!("let {} = __fe_slice[__fe_idx];", elem_info.rust_ident)
+                    format!("let {} = *__fe_ref;", elem_info.rust_ident)
                 } else {
-                    format!(
-                        "let {} = __fe_slice[__fe_idx].clone();",
-                        elem_info.rust_ident
-                    )
+                    format!("let {} = __fe_ref.clone();", elem_info.rust_ident)
                 };
                 Ok(format!(
-                    "{{ let __fe_list = {lc}; let __fe_len = __fe_list.len(); let mut __fe_idx: usize = 0; loop {{ ctx.deduct_1()?; let __fe_slice = __fe_list.as_slice(); if __fe_idx >= __fe_len {{ break; }} {bind_elem} __fe_idx += 1; {{ {bc}; }} }} }}"
+                    "{{ let __fe_list = {lc}; let mut __fe_idx: usize = 0; loop {{ ctx.deduct_1()?; let std::option::Option::Some(__fe_ref) = __fe_list.as_slice().get(__fe_idx) else {{ break; }}; {bind_elem} __fe_idx = __fe_idx.wrapping_add(1); {{ {bc}; }} }} }}"
                 ))
             }
             TExprKind::Break => Ok("break".to_owned()),
@@ -2423,7 +2416,7 @@ impl ExprEmitter<'_> {
         if op_sid == sid(DC_SEQ_EXPLODE_OP) {
             // Generic `l/T` `explode` matching `stager3_to_stagel3.sl3:7689-7870`
             // loop/equality V3 checkpoints 1-to-1!
-            let list_rust = self.env.format_rust_type(left_ty, self.crate_bucket);
+            let list_rust = self.env.format_rust_type(left_ty, self.crate_bucket)?;
             let slice_eq = format_v3_eq_expr(
                 self.env,
                 self.crate_bucket,
@@ -2432,7 +2425,7 @@ impl ExprEmitter<'_> {
                 "&__ex_sep",
             );
             return Ok(format!(
-                "{{ let __ex_sep: {list_rust} = {lc}; let __ex_seq: {list_rust} = {rc}; let __ex_sl = __ex_sep.len_u64(); let __ex_ql = __ex_seq.len_u64(); let mut __ex_parts = ctb_wasm_substitute_rt::buf_new::<{list_rust}>(4); if __ex_sl == 0 {{ let mut __ex_i: u64 = 0; loop {{ ctx.deduct_1()?; if __ex_i >= __ex_ql {{ break; }} let __ex_item = __ex_seq.slice_checked(__ex_i, __ex_i + 1)?; ctx.buf_push(&mut __ex_parts, __ex_item)?; __ex_i += 1; }} }} else {{ let mut __ex_start: u64 = 0; let mut __ex_i: u64 = 0; loop {{ ctx.deduct_1()?; if !(__ex_sl <= __ex_ql && __ex_i <= __ex_ql - __ex_sl) {{ break; }} let __ex_sub = __ex_seq.slice_checked(__ex_i, __ex_i + __ex_sl)?; if {slice_eq} {{ let __ex_item = __ex_seq.slice_checked(__ex_start, __ex_i)?; ctx.buf_push(&mut __ex_parts, __ex_item)?; __ex_i += __ex_sl; __ex_start = __ex_i; }} else {{ __ex_i += 1; }} }} let __ex_tail = __ex_seq.slice_checked(__ex_start, __ex_ql)?; ctx.buf_push(&mut __ex_parts, __ex_tail)?; }} ctb_wasm_substitute_rt::CtbList::from_vec(__ex_parts) }}"
+                "{{ let __ex_sep: {list_rust} = {lc}; let __ex_seq: {list_rust} = {rc}; let __ex_sl = __ex_sep.len_u64(); let __ex_ql = __ex_seq.len_u64(); let mut __ex_parts = ctb_wasm_substitute_rt::buf_new::<{list_rust}>(4); if __ex_sl == 0 {{ let mut __ex_i: u64 = 0; loop {{ ctx.deduct_1()?; if __ex_i >= __ex_ql {{ break; }} let __ex_item = __ex_seq.slice_checked(__ex_i, __ex_i.wrapping_add(1))?; ctx.buf_push(&mut __ex_parts, __ex_item)?; __ex_i = __ex_i.wrapping_add(1); }} }} else {{ let mut __ex_start: u64 = 0; let mut __ex_i: u64 = 0; loop {{ ctx.deduct_1()?; if !(__ex_sl <= __ex_ql && __ex_i <= __ex_ql.wrapping_sub(__ex_sl)) {{ break; }} let __ex_sub = __ex_seq.slice_checked(__ex_i, __ex_i.wrapping_add(__ex_sl))?; if {slice_eq} {{ let __ex_item = __ex_seq.slice_checked(__ex_start, __ex_i)?; ctx.buf_push(&mut __ex_parts, __ex_item)?; __ex_i = __ex_i.wrapping_add(__ex_sl); __ex_start = __ex_i; }} else {{ __ex_i = __ex_i.wrapping_add(1); }} }} let __ex_tail = __ex_seq.slice_checked(__ex_start, __ex_ql)?; ctx.buf_push(&mut __ex_parts, __ex_tail)?; }} ctb_wasm_substitute_rt::CtbList::from_vec(__ex_parts) }}"
             ));
         }
         if op_sid == sid(DC_SEQ_IMPLODE_OP) {
@@ -2440,9 +2433,9 @@ impl ExprEmitter<'_> {
             let RType::List(elem_ty) = left_ty else {
                 bail!("generic implode expects l/T separator");
             };
-            let elem_rust = self.env.format_rust_type(elem_ty, self.crate_bucket);
+            let elem_rust = self.env.format_rust_type(elem_ty, self.crate_bucket)?;
             return Ok(format!(
-                "{{ let __im_sep = {lc}; let __im_parts = {rc}; let mut __im_acc = ctb_wasm_substitute_rt::buf_new::<{elem_rust}>(16); let mut __im_i: u64 = 0; loop {{ ctx.deduct_1()?; if __im_i >= __im_parts.len_u64() {{ break; }} if __im_i > 0 {{ ctx.v3_buf_extend(&mut __im_acc, &__im_sep)?; }} let __im_p = __im_parts.get_checked(__im_i)?; ctx.v3_buf_extend(&mut __im_acc, __im_p)?; __im_i += 1; }} ctb_wasm_substitute_rt::CtbList::from_vec(__im_acc) }}"
+                "{{ let __im_sep = {lc}; let __im_parts = {rc}; let mut __im_acc = ctb_wasm_substitute_rt::buf_new::<{elem_rust}>(16); let mut __im_i: u64 = 0; loop {{ ctx.deduct_1()?; if __im_i >= __im_parts.len_u64() {{ break; }} if __im_i > 0 {{ ctx.v3_buf_extend(&mut __im_acc, &__im_sep)?; }} let __im_p = __im_parts.get_checked(__im_i)?; ctx.v3_buf_extend(&mut __im_acc, __im_p)?; __im_i = __im_i.wrapping_add(1); }} ctb_wasm_substitute_rt::CtbList::from_vec(__im_acc) }}"
             ));
         }
 
@@ -2509,7 +2502,7 @@ impl ExprEmitter<'_> {
         }
         if op_sid == sid(DC_REM_OP) {
             return Ok(format!(
-                "{{ let __a = {lc}; let __b = {rc}; if __b == 0 {{ return std::result::Result::Err(ctb_wasm_substitute_rt::WasmTrap::IntegerDivideByZero); }} __a.wrapping_rem(__b) }}"
+                "{{ let __a = {lc}; let __b = {rc}; if __b == 0 {{ return std::result::Result::Err(ctb_wasm_substitute_rt::WasmTrap::IntegerDivideByZero); }} if let std::option::Option::Some(__r) = __a.checked_rem(__b) {{ __r }} else {{ 0 }} }}"
             ));
         }
         if op_sid == sid(DC_SHL_OP) || op_sid == sid(DC_SHR_OP) {
@@ -2549,17 +2542,17 @@ impl ExprEmitter<'_> {
         }
         if op_sid == sid(DC_TOTAL_TRUNC_REM_OP) {
             return Ok(format!(
-                "{{ let __a = {lc}; let __b = {rc}; if __b == 0 {{ std::result::Result::Err(1u8) }} else {{ std::result::Result::Ok(__a.wrapping_rem(__b)) }} }}"
+                "{{ let __a = {lc}; let __b = {rc}; if __b == 0 {{ std::result::Result::Err(1u8) }} else {{ std::result::Result::Ok(if let std::option::Option::Some(__r) = __a.checked_rem(__b) {{ __r }} else {{ 0 }}) }} }}"
             ));
         }
         if op_sid == sid(DC_TOTAL_MOD_OP) {
             if left_ty.is_signed_scalar_int() {
                 return Ok(format!(
-                    "{{ let __a = {lc}; let __b = {rc}; if __b == 0 {{ std::result::Result::Err(1u8) }} else if __b == -1 {{ std::result::Result::Ok(0) }} else {{ let __tr = __a % __b; std::result::Result::Ok(if __tr >= 0 {{ __tr }} else if __b > 0 {{ __tr.wrapping_add(__b) }} else {{ __tr.wrapping_sub(__b) }}) }} }}"
+                    "{{ let __a = {lc}; let __b = {rc}; if __b == 0 {{ std::result::Result::Err(1u8) }} else {{ let __tr = if let std::option::Option::Some(__r) = __a.checked_rem(__b) {{ __r }} else {{ 0 }}; std::result::Result::Ok(if __tr >= 0 {{ __tr }} else if __b > 0 {{ __tr.wrapping_add(__b) }} else {{ __tr.wrapping_sub(__b) }}) }} }}"
                 ));
             }
             return Ok(format!(
-                "{{ let __a = {lc}; let __b = {rc}; if __b == 0 {{ std::result::Result::Err(1u8) }} else {{ std::result::Result::Ok(__a % __b) }} }}"
+                "{{ let __a = {lc}; let __b = {rc}; if __b == 0 {{ std::result::Result::Err(1u8) }} else {{ std::result::Result::Ok(if let std::option::Option::Some(__r) = __a.checked_rem(__b) {{ __r }} else {{ 0 }}) }} }}"
             ));
         }
         if op_sid == sid(DC_TOTAL_SHL_OP) || op_sid == sid(DC_TOTAL_SHR_OP) {
@@ -2801,12 +2794,24 @@ fn emit_bitcast_code(src_ty: &RType, dst_ty: &RType, ic: &str) -> Result<String>
         return Ok(ic.to_owned());
     }
     match (src_ty, dst_ty) {
-        (RType::I32, RType::U32) => Ok(format!("(({ic}) as u32)")),
-        (RType::U32, RType::I32) => Ok(format!("(({ic}) as i32)")),
-        (RType::I64, RType::U64) => Ok(format!("(({ic}) as u64)")),
-        (RType::U64, RType::I64) => Ok(format!("(({ic}) as i64)")),
-        (RType::I128, RType::U128) => Ok(format!("(({ic}) as u128)")),
-        (RType::U128, RType::I128) => Ok(format!("(({ic}) as i128)")),
+        (RType::I32, RType::U32) => {
+            Ok(format!("u32::from_le_bytes(({ic}).to_le_bytes())"))
+        }
+        (RType::U32, RType::I32) => {
+            Ok(format!("i32::from_le_bytes(({ic}).to_le_bytes())"))
+        }
+        (RType::I64, RType::U64) => {
+            Ok(format!("u64::from_le_bytes(({ic}).to_le_bytes())"))
+        }
+        (RType::U64, RType::I64) => {
+            Ok(format!("i64::from_le_bytes(({ic}).to_le_bytes())"))
+        }
+        (RType::I128, RType::U128) => {
+            Ok(format!("u128::from_le_bytes(({ic}).to_le_bytes())"))
+        }
+        (RType::U128, RType::I128) => {
+            Ok(format!("i128::from_le_bytes(({ic}).to_le_bytes())"))
+        }
         _ => bail!("Invalid bitcast pair {src_ty:?} -> {dst_ty:?}"),
     }
 }

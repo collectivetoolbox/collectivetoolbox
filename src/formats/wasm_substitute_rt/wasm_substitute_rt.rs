@@ -29,7 +29,9 @@ use std::fmt;
 
 pub use graph_rt::{
     CtbBuf, CtbList, GraphStepFn, GraphSubCtx, GraphSubstituteInstance, SlStep,
-    buf_new, buf_set_checked, buf_set_total,
+    buf_new, buf_set_checked, buf_set_total, i128_from_limbs, i128_hi, i128_lo,
+    i128_with_hi, i128_with_lo, u128_from_limbs, u128_hi, u128_lo,
+    u128_with_hi, u128_with_lo,
 };
 
 pub use registry::{

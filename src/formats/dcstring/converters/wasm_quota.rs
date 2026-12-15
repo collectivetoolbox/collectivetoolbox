@@ -2597,7 +2597,9 @@ fn verify_preinstrumented_v3_call_cycles(
     for (fi, func) in module.funcs.iter().enumerate() {
         let fi_u32 = u32::try_from(fi)?;
         if fi_u32 == deduct_idx || fi_u32 == deduct_1_idx {
-            metered[fi] = true;
+            if let Some(slot) = metered.get_mut(fi) {
+                *slot = true;
+            }
             continue;
         }
         let mut calls = Vec::new();
@@ -2616,11 +2618,15 @@ fn verify_preinstrumented_v3_call_cycles(
             }
         }
         if calls_deduct {
-            metered[fi] = true;
+            if let Some(slot) = metered.get_mut(fi) {
+                *slot = true;
+            }
         } else {
             calls.sort_unstable();
             calls.dedup();
-            un_metered_edges[fi] = calls;
+            if let Some(slot) = un_metered_edges.get_mut(fi) {
+                *slot = calls;
+            }
         }
     }
 
@@ -2628,30 +2634,41 @@ fn verify_preinstrumented_v3_call_cycles(
     // recursive cycle; 3-color DFS detects this in O(V + E).
     let mut color = vec![0u8; n]; // 0 = white, 1 = gray, 2 = black
     for start in 0..n {
-        if metered[start] || color[start] != 0 {
+        if metered.get(start).copied() == Some(true)
+            || color.get(start).copied() != Some(0)
+        {
             continue;
         }
         let mut stack: Vec<(usize, usize)> = vec![(start, 0)];
-        color[start] = 1;
+        if let Some(c) = color.get_mut(start) {
+            *c = 1;
+        }
         while let Some((u, edge_idx)) = stack.last_mut() {
             let u_val = *u;
-            let neighbors = &un_metered_edges[u_val];
-            if let Some(&v) = neighbors.get(*edge_idx) {
+            let next_v = un_metered_edges
+                .get(u_val)
+                .and_then(|neighbors| neighbors.get(*edge_idx).copied());
+            if let Some(v) = next_v {
                 *edge_idx = edge_idx.saturating_add(1);
-                if metered[v] {
+                if metered.get(v).copied() == Some(true) {
                     continue;
                 }
-                if color[v] == 1 {
+                let v_color = color.get(v).copied();
+                if v_color == Some(1) {
                     bail!(
                         "Pre-instrumented V3 WASM module contains an un-metered recursive call cycle through function index {v}"
                     );
                 }
-                if color[v] == 0 {
-                    color[v] = 1;
+                if v_color == Some(0) {
+                    if let Some(c) = color.get_mut(v) {
+                        *c = 1;
+                    }
                     stack.push((v, 0));
                 }
             } else {
-                color[u_val] = 2;
+                if let Some(c) = color.get_mut(u_val) {
+                    *c = 2;
+                }
                 stack.pop();
             }
         }
@@ -2954,8 +2971,9 @@ fn instrument_preinstrumented_v3_wasm_module(
     if !parsed_uninstrumented.globals.is_empty() {
         let initial_mem_i64 = i64::try_from(initial_memory_pages)?;
         let initial_tbl_i64 = i64::try_from(initial_table_elements)?;
-        let mut sec =
-            Vec::with_capacity(parsed_uninstrumented.globals.len() * 10);
+        let mut sec = Vec::with_capacity(
+            parsed_uninstrumented.globals.len().saturating_mul(10),
+        );
         push_uleb_u32(
             u32::try_from(parsed_uninstrumented.globals.len())?,
             &mut sec,

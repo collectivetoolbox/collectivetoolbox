@@ -267,8 +267,9 @@ pub fn substitute_chunk_prefix_for_node_id(node_id: u128) -> String {
                 .saturating_mul(max_u128);
             format_chunk_filename(chunk_start)
         };
-    // Reason for fallback: format_chunk_filename always ends with ".ctbnodes", and sharded relative paths carry a leading "<subdir>/" component.
+    // Reason for fallback: format_chunk_filename always ends with ".ctbnodes".
     let stem = filename.strip_suffix(".ctbnodes").unwrap_or(&filename);
+    // Reason for fallback: unsharded root-level chunk filenames contain no '/' directory separator and are already the bare chunk stem.
     stem.rsplit_once('/')
         .map_or(stem, |(_, base)| base)
         .to_owned()
@@ -7939,6 +7940,7 @@ pub fn discover_graph_wasm_substitute_snapshots_filtered_since(
     > = BTreeMap::new();
     for (wm_id, (is_head, computed)) in ordered_wm_results {
         let next_ev_idx = all_code_events.partition_point(|&ev| ev <= wm_id);
+        // Reason for fallback: when no later code-modifying statement event exists after wm_id, the snapshot remains active through head_id.
         let span_max = all_code_events
             .get(next_ev_idx)
             .map_or(head_id, |&ev| ev.saturating_sub(1))

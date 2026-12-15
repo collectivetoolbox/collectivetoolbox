@@ -208,6 +208,16 @@ pub fn compile_graph_env_single_crate(
     clippy::unwrap_used,
     clippy::unwrap_in_result,
     clippy::panic_in_result_fn,
+    clippy::indexing_slicing,
+    clippy::arithmetic_side_effects,
+    reason = "Standard repository test boilerplate"
+)]
+#[allow(
+    clippy::panic,
+    clippy::expect_used,
+    clippy::unwrap_used,
+    clippy::unwrap_in_result,
+    clippy::panic_in_result_fn,
     reason = "Standard repository unit test allowances"
 )]
 mod tests {
@@ -217,7 +227,7 @@ mod tests {
     };
     use ctb_formats_dcdata::syntax::default_syntax_resolver;
 
-    #[test]
+    #[crate::ctb_test]
     fn test_decode_and_compile_stagel_and_stager_modules_to_idiomatic_rust() {
         let resolver = default_syntax_resolver();
         let sl_toks = sl3_to_dc_tokens(

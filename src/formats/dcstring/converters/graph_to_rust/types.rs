@@ -1065,84 +1065,88 @@ impl GraphEnv {
     }
 
     /// Formats `ty` as a Rust static type valid inside `from_crate`.
-    #[must_use]
     pub fn format_rust_type(
         &self,
         ty: &RType,
         from_crate: CrateBucket,
-    ) -> String {
+    ) -> Result<String> {
         match ty {
-            RType::Void | RType::Never => "()".to_owned(),
-            RType::B => "bool".to_owned(),
-            RType::U8 | RType::Error => "u8".to_owned(),
-            RType::I32 => "i32".to_owned(),
-            RType::U32 => "u32".to_owned(),
-            RType::I64 => "i64".to_owned(),
-            RType::U64 => "u64".to_owned(),
-            RType::I128 => "i128".to_owned(),
-            RType::U128 | RType::Dc => "u128".to_owned(),
+            RType::Void | RType::Never => Ok("()".to_owned()),
+            RType::B => Ok("bool".to_owned()),
+            RType::U8 | RType::Error => Ok("u8".to_owned()),
+            RType::I32 => Ok("i32".to_owned()),
+            RType::U32 => Ok("u32".to_owned()),
+            RType::I64 => Ok("i64".to_owned()),
+            RType::U64 => Ok("u64".to_owned()),
+            RType::I128 => Ok("i128".to_owned()),
+            RType::U128 | RType::Dc => Ok("u128".to_owned()),
             RType::Dcs | RType::S => {
-                "ctb_wasm_substitute_rt::CtbList<u128>".to_owned()
+                Ok("ctb_wasm_substitute_rt::CtbList<u128>".to_owned())
             }
-            RType::List(inner) => format!(
+            RType::List(inner) => Ok(format!(
                 "ctb_wasm_substitute_rt::CtbList<{}>",
-                self.format_rust_type(inner, from_crate)
-            ),
-            RType::Buf(inner) => format!(
+                self.format_rust_type(inner, from_crate)?
+            )),
+            RType::Buf(inner) => Ok(format!(
                 "ctb_wasm_substitute_rt::CtbBuf<{}>",
-                self.format_rust_type(inner, from_crate)
-            ),
-            RType::Option(inner) => format!(
+                self.format_rust_type(inner, from_crate)?
+            )),
+            RType::Option(inner) => Ok(format!(
                 "std::option::Option<{}>",
-                self.format_rust_type(inner, from_crate)
-            ),
-            RType::Result(inner) => format!(
+                self.format_rust_type(inner, from_crate)?
+            )),
+            RType::Result(inner) => Ok(format!(
                 "std::result::Result<{}, u8>",
-                self.format_rust_type(inner, from_crate)
-            ),
+                self.format_rust_type(inner, from_crate)?
+            )),
             RType::Tuple(elems) => {
                 if elems.is_empty() {
-                    "()".to_owned()
-                } else if elems.len() == 1 {
-                    // Reason for fallback: `elems.len() == 1` guarantees `elems.first()` is `Some`.
-                    let only = elems
-                        .first()
-                        .map(|t| self.format_rust_type(t, from_crate))
-                        .unwrap_or_default();
-                    format!("({only},)")
+                    Ok("()".to_owned())
+                } else if let [only] = elems.as_slice() {
+                    Ok(format!("({},)", self.format_rust_type(only, from_crate)?))
                 } else if elems.len() <= 12 {
                     let parts: Vec<String> = elems
                         .iter()
                         .map(|t| self.format_rust_type(t, from_crate))
-                        .collect();
-                    format!("({})", parts.join(", "))
+                        .collect::<Result<Vec<String>>>()?;
+                    Ok(format!("({})", parts.join(", ")))
                 } else {
                     // Arity > 12 nests `(first_12, (rest...))` deterministically.
                     let head: Vec<String> = elems
                         .iter()
                         .take(11)
                         .map(|t| self.format_rust_type(t, from_crate))
-                        .collect();
-                    let tail = RType::Tuple(elems.iter().skip(11).cloned().collect());
-                    format!(
+                        .collect::<Result<Vec<String>>>()?;
+                    let tail =
+                        RType::Tuple(elems.iter().skip(11).cloned().collect());
+                    Ok(format!(
                         "({}, {})",
                         head.join(", "),
-                        self.format_rust_type(&tail, from_crate)
-                    )
+                        self.format_rust_type(&tail, from_crate)?
+                    ))
                 }
             }
             RType::PosStruct(gid) | RType::NamedStruct(gid) => self
                 .structs
                 .get(gid)
-                .map_or_else(|| "()".to_owned(), |s| s.loc.format_from(from_crate)),
+                .map(|s| s.loc.format_from(from_crate))
+                .with_context(|| {
+                    format!("Unknown struct {} in GraphEnv", dc_gid_slug(*gid))
+                }),
             RType::Brand(gid) => self
                 .brands
                 .get(gid)
-                .map_or_else(|| "()".to_owned(), |b| b.loc.format_from(from_crate)),
+                .map(|b| b.loc.format_from(from_crate))
+                .with_context(|| {
+                    format!("Unknown brand {} in GraphEnv", dc_gid_slug(*gid))
+                }),
             RType::Enum(gid) => self
                 .enums
                 .get(gid)
-                .map_or_else(|| "()".to_owned(), |e| e.loc.format_from(from_crate)),
+                .map(|e| e.loc.format_from(from_crate))
+                .with_context(|| {
+                    format!("Unknown enum {} in GraphEnv", dc_gid_slug(*gid))
+                }),
         }
     }
 

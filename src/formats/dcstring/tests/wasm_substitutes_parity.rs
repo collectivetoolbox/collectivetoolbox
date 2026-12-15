@@ -916,7 +916,7 @@ fn test_substitute_parity_idiomatic_hello_world_computable_dc_document()
 
     let out_auto = run_single_complete_step(&mut s_auto)?;
     let out_tw = run_single_complete_step(&mut s_tw)?;
-    let want = bytes_to_dcmstring(b"Hello, World!");
+    let want = bytes_to_dcmstring(b"Hello, World!\n");
     ensure!(
         out_auto == want && out_tw == want,
         "idiomatic-hello-world output mismatch: auto={:?}, tw={:?}",
@@ -988,8 +988,17 @@ fn test_per_node_stager_routine_v3_quota_parity_and_size_metrics() -> Result<()>
         "Expected f1682 ForceTinyWasm to run on tinywasm"
     );
 
-    let out_auto = run_single_complete_step(&mut s_auto)?;
-    let out_tw = run_single_complete_step(&mut s_tw)?;
+    let (out_auto, reqs_auto) = drive_pure_session_with_capabilities(
+        &mut s_auto,
+        resolver.as_ref(),
+        full_limits,
+    )?;
+    let (out_tw, reqs_tw) = drive_pure_session_with_capabilities(
+        &mut s_tw,
+        resolver.as_ref(),
+        full_limits,
+    )?;
+    ensure!(reqs_auto == reqs_tw, "f1682 capability request parity mismatch");
     ensure!(out_auto == out_tw, "f1682 Auto vs ForceTinyWasm output mismatch");
     let total_v3 = s_auto.total_instructions_executed();
     ensure!(
@@ -1021,7 +1030,20 @@ fn test_per_node_stager_routine_v3_quota_parity_and_size_metrics() -> Result<()>
         )?
         .context("Expected Some(DcWasmSession) for f1682 tight ForceTinyWasm")?;
 
-    ensure!(t_auto.step().is_err() && t_tw.step().is_err());
+    ensure!(
+        drive_pure_session_with_capabilities(
+            &mut t_auto,
+            resolver.as_ref(),
+            full_limits,
+        )
+        .is_err()
+            && drive_pure_session_with_capabilities(
+                &mut t_tw,
+                resolver.as_ref(),
+                full_limits,
+            )
+            .is_err()
+    );
     ensure!(
         t_auto.last_interrupted_op_ordinal().is_some()
             && t_auto.last_interrupted_op_ordinal()
@@ -1040,9 +1062,19 @@ fn test_per_node_stager_routine_v3_quota_parity_and_size_metrics() -> Result<()>
     );
     t_auto.increase_compute_quota(total_v3.saturating_mul(2));
     t_tw.increase_compute_quota(total_v3.saturating_mul(2));
+    let (res_auto, _) = drive_pure_session_with_capabilities(
+        &mut t_auto,
+        resolver.as_ref(),
+        full_limits,
+    )?;
+    let (res_tw, _) = drive_pure_session_with_capabilities(
+        &mut t_tw,
+        resolver.as_ref(),
+        full_limits,
+    )?;
     ensure!(
-        run_single_complete_step(&mut t_auto)? == out_auto
-            && run_single_complete_step(&mut t_tw)? == out_auto
+        res_auto == out_auto
+            && res_tw == out_auto
             && t_auto.total_instructions_executed() == total_v3
             && t_tw.total_instructions_executed() == total_v3,
         "f1682 resumed total V3 quota mismatch"
@@ -1125,7 +1157,8 @@ fn test_per_node_stager_routine_v3_quota_parity_and_size_metrics() -> Result<()>
         )?;
 
         ensure!(
-            src_loc > 50_000 && gen_loc * 2 <= src_loc * 3,
+            src_loc > 50_000
+                && gen_loc.saturating_mul(2) <= src_loc.saturating_mul(3),
             "Expected transpiled StageL/StageR Rust LoC ({gen_loc}) <= 1.5x StageL/StageR source LoC ({src_loc})"
         );
     }
