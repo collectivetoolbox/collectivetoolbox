@@ -40,7 +40,7 @@ use std/u128: u128Lo }.
 use std/utilities/seq:
     u128Zero hashDcList dcAtOr dcListEq isSysRegionId
 }.
-use std/formats/dcstring/framing: errRecord isErrorRecord }.
+use std/formats/dc_framing: errRecord isErrorRecord }.
 
 : Raw unfolded System-block graph node `(nodeId, verbatimTokens)`.
 : @dc l8590042785

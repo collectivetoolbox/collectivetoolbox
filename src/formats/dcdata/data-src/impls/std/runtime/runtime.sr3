@@ -37,7 +37,7 @@ use std/dc:
     dcSupportWorkInProgress dcValueRange
 }.
 use std/utilities/seq: dcAtOr u8sToUnicodeDcs formatDecimalU128 }.
-use std/formats/dcstring/framing:
+use std/formats/dc_framing:
     u128Step skipAllComments skipBalancedFrame parsePinDescriptionAt
 }.
 use std/formats/dcdata/graph_client:

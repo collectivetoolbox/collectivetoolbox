@@ -27,7 +27,7 @@
 ns std/formats/stager/compile_sr3_doc.
 use std/dcs: dcIsUnicode dcsToList }.
 use std/formats/encoding/unicode/from_dcs: encodeUnicodeDcsToUtf8 }.
-use std/formats/dcstring/framing: errRecord }.
+use std/formats/dc_framing: errRecord }.
 use std/formats/dcstring/bundler: bundleDcModuleDeps }.
 use std/formats/stager/parser: tryParseSr3WithDeclLines }.
 use std/formats/stager/ast: srModule }.

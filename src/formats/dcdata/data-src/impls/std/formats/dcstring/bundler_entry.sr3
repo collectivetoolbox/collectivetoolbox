@@ -45,7 +45,7 @@ use std/utilities/seq:
     noRegionId dcAtOr u8sToUnicodeDcs u8ListEq emptyU128Set
     u128SetContains u128SetInsert isSysRegionId
 }.
-use std/formats/dcstring/framing:
+use std/formats/dc_framing:
     u128Step errRecord stripLeadingComments skipAllComments
     skipBalancedFrame
 }.

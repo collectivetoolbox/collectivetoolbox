@@ -24,7 +24,7 @@
 : `Dc string -> StageR 3 Dcs -> StageL 3 Dcs -> WASM` pipeline.
 ns std/formats/transformations/dc_to_wasm.
 use std/dcs: dcsToList dcsFromList }.
-use std/formats/dcstring/framing: dcRes }.
+use std/formats/dc_framing: dcRes }.
 use std/formats/dcdata/graph_client:
     capClient capCallRes emptyClient parseConvertInvocationTarget
 }.

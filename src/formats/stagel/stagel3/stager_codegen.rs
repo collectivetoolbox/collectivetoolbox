@@ -162,7 +162,7 @@ const HOST_BRIDGE_CLOSURE_PATHS: &[&str] = &[
     "stage_2_impls/std/dcs.sr3",
     "impls/std/formats/encoding/unicode/from_dcs.sr3",
     "impls/std/utilities/seq.sr3",
-    "impls/std/formats/dcstring/framing.sr3",
+    "impls/std/formats/dc_framing.sr3",
     "impls/std/formats/dcdata/graph_client.sr3",
     "impls/std/formats/dcdata/raw_graph_client.sr3",
     "impls/std/formats/dcdata/active_folding.sr3",

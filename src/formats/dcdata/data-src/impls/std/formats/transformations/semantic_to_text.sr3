@@ -40,7 +40,7 @@ use std/u128: u128Lo }.
 use std/utilities/seq:
     dcAtOr u8sToUnicodeDcs listContainsU128 isSysRegionId
 }.
-use std/formats/dcstring/framing:
+use std/formats/dc_framing:
     u128Step optU128Step skipAllComments parsePinDescriptionAt
 }.
 use std/formats/dcdata/graph_client:

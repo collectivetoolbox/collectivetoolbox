@@ -28,7 +28,7 @@
 ns std/renderer/renderer.
 use std/dcs: dcsToList dcsFromList decodeDcsDctf }.
 use std/dctf: tokBinaryBytes }.
-use std/formats/dcstring/framing: errRecord }.
+use std/formats/dc_framing: errRecord }.
 use std/formats/dcdata/graph_client:
     capClient capBoolRes emptyClient isControlCategoryDc
 }.

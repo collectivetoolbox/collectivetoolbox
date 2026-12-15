@@ -40,7 +40,7 @@ use std/dc:
 use std/utilities/seq:
     dcAtOr listContainsU128 appendUniqueU128 isSysRegionDc
 }.
-use std/formats/dcstring/framing: errRecord }.
+use std/formats/dc_framing: errRecord }.
 use std/formats/dcdata/graph_client: tripleRec }.
 use std/formats/dcdata/raw_graph_client:
     rawNodeRec rawClient rawU128ListRes rawOptNodeRes rawNodeListRes

@@ -60,7 +60,7 @@ use std/utilities/seq:
     isSysRegionId isSysRegionDc hasAnySysRegionToken
     isValidRoutineIdentAscii asciiBytesOfDcs
 }.
-use std/formats/dcstring/framing:
+use std/formats/dc_framing:
     strStep strStepRes u128Step optU128Step errRecord isErrorRecord
     skipAllComments stripLeadingComments readStringLiteralAt
     isClosedStringLiteralNode isClosedCommentNode

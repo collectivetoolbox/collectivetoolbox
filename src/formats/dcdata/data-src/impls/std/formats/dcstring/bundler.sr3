@@ -62,7 +62,7 @@ use std/utilities/seq:
     u128SetInsert isSysRegionId formatDcShorthandAscii
     isValidRoutineIdentAscii
 }.
-use std/formats/dcstring/framing:
+use std/formats/dc_framing:
     u128Step skipAllComments stripLeadingComments skipBalancedFrame
     tokensStartWasmDefinition tokensContainShortRange647To1928
     isStageLBuiltinShortU32 isStageRShortU32 isStageRFormatU32

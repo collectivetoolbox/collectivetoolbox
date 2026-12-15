@@ -34,7 +34,7 @@ use std/utilities/seq:
     dcAtOr listContainsU128 emptyU128Set u128SetContains u128SetInsert
     isSysRegionId
 }.
-use std/formats/dcstring/framing:
+use std/formats/dc_framing:
     strStep errRecord stripLeadingComments isTransformationCategoryDcs
     readStringLiteralAt
 }.

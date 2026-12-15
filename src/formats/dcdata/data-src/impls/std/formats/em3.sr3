@@ -31,7 +31,7 @@ use std/dc:
     dcBeginBlockCommentNewLine dcBracedBlockInSource dcEndBlockComment
     dcLangSay dcTypeIntersection dcTypeUnion
 }.
-use std/formats/dcstring/framing: errRecord }.
+use std/formats/dc_framing: errRecord }.
 use std/formats/em3/diag:
     em3Diag em3DiagKind em3DcsRes zeroSpan makeDiag
 }.

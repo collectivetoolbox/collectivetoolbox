@@ -267,6 +267,24 @@
   (global $next_rout_uid   (mut i32) (i32.const 1))
   (global $self_target_stk (mut i32) (i32.const 0)) ;; $buf of SelfTarget* (+0 is_dc, +4 ptr, +8 len)
 
+  ;; Canonical V3 compute-quota globals & helper function indices emitted into output Dc-WASM
+  (global $v3_g_quota_rem        (mut i32) (i32.const 0))
+  (global $v3_g_quota_consumed   (mut i32) (i32.const 0))
+  (global $v3_g_exhausted        (mut i32) (i32.const 0))
+  (global $v3_g_interrupted_op   (mut i32) (i32.const 0))
+  (global $v3_g_required_cost    (mut i32) (i32.const 0))
+  (global $v3_g_op_ordinal       (mut i32) (i32.const 0))
+  (global $v3_g_total_mem_pages  (mut i32) (i32.const 0))
+  (global $v3_g_max_mem_pages    (mut i32) (i32.const 0))
+  (global $v3_g_phys_mem_pages   (mut i32) (i32.const 0))
+  (global $v3_g_total_tbl_elems  (mut i32) (i32.const 0))
+  (global $v3_g_max_tbl_elems    (mut i32) (i32.const 0))
+  (global $v3_g_phys_tbl_elems   (mut i32) (i32.const 0))
+  (global $v3_g_resume_target_op (mut i32) (i32.const 0))
+  (global $v3_suspend_yield_fn   (mut i32) (i32.const 0))
+  (global $v3_deduct_fn          (mut i32) (i32.const 0))
+  (global $v3_deduct_1_fn        (mut i32) (i32.const 0))
+
   ;; ---------------------------------------------------------------------------
   ;; 1. Zero-initialized bump arena & dynamic buffers
   ;; ---------------------------------------------------------------------------
@@ -407,6 +425,17 @@
     (set $p (call $alloc 16))
     (i64.store $p $w0)
     (i64.store offset=8 $p $w1)
+    (global.set $ret_len $len)
+    (get $p))
+
+  ;; Makes a fixed ASCII literal from up to 32 packed bytes (`$w0..$w3`).
+  (func $make_ascii32 (param $len i32) (param $w0 i64) (param $w1 i64) (param $w2 i64) (param $w3 i64) (result i32)
+    (local $p i32)
+    (set $p (call $alloc 32))
+    (i64.store $p $w0)
+    (i64.store offset=8 $p $w1)
+    (i64.store offset=16 $p $w2)
+    (i64.store offset=24 $p $w3)
     (global.set $ret_len $len)
     (get $p))
 
@@ -1055,7 +1084,7 @@
     (call $buf_push_i32 $out_globals $g)
     (get $idx))
 
-  (func $ensure_global_vt (param $n_ptr i32) (param $n_len i32) (param $vt_cp i32) (result i32)
+  (func $ensure_global_vt_init (param $n_ptr i32) (param $n_len i32) (param $vt_cp i32) (param $init_val i64) (result i32)
     (local $kt_b   i32)
     (local $init_b i32)
     (local $idx    i32)
@@ -1063,12 +1092,15 @@
     (when (i32.ge_s $idx 0) (return $idx))
     (set $kt_b (call $buf_new 8))
     (call $emit_cp $kt_b $vt_cp)
-    (set $init_b (call $buf_new 16))
-    (call $emit_i64_dc_num $init_b 0)
+    (set $init_b (call $buf_new 24))
+    (call $emit_i64_dc_num $init_b $init_val)
     (call $ensure_global_raw
       $n_ptr $n_len
       (i32.load $kt_b) (i32.load offset=4 $kt_b)
       (i32.load $init_b) (i32.load offset=4 $init_b)))
+
+  (func $ensure_global_vt (param $n_ptr i32) (param $n_len i32) (param $vt_cp i32) (result i32)
+    (call $ensure_global_vt_init $n_ptr $n_len $vt_cp 0))
 
   ;; Output RoutineOut (16 bytes): +0 n_ptr, +4 n_len, +8 body_ptr, +12 body_len
   (func $find_routine_by_name (param $n_ptr i32) (param $n_len i32) (result i32)
@@ -3877,8 +3909,62 @@
   ;; 8. Runtime Helpers (`__sl_shadow_push`, Structural Equality, Stage 0 Links)
   ;; ---------------------------------------------------------------------------
 
+  ;; Returns `1` iff `$mod_idx` is one of the 3 fixed 128-bit scalar carrier
+  ;; namespaces (`std/dc_val`, `std/i128`, `std/u128`), which execute at `0`
+  ;; internal entry/loop V3 compute-quota cost matching native hardware `u128`/`i128`.
+  (func $mod_is_zero_cost_scalar_carrier (param $mod_idx i32) (result i32)
+    (local $m  i32)
+    (local $np i32)
+    (local $nl i32)
+    (local $p  i32)
+    (set $m (call $buf_get_i32 $modules_buf $mod_idx))
+    (set $np (i32.load $m))
+    (set $nl (i32.load offset=4 $m))
+    (when (i32.eq $nl 10)
+      (set $p (call $make_ascii 10 0x765F63642F647473 0x0000000000006C61)) ;; "std/dc_val"
+      (return (call $slice_eq $np 10 $p 10)))
+    (when (i32.eq $nl 8)
+      (set $p (call $make_ascii 8 0x383231692F647473 0)) ;; "std/i128"
+      (when (call $slice_eq $np 8 $p 8) (return 1))
+      (set $p (call $make_ascii 8 0x383231752F647473 0)) ;; "std/u128"
+      (when (call $slice_eq $np 8 $p 8) (return 1)))
+    (i32.const 0))
+
   (func $reserve_runtime_helpers
     (local $p i32)
+    ;; Canonical V3 portable compute-quota globals & suspend/deduct helpers
+    (set $p (call $make_ascii32 21 0x75715F6274635F5F 0x616D65725F61746F 0x000000676E696E69 0)) ;; "__ctb_quota_remaining"
+    (global.set $v3_g_quota_rem (call $ensure_global_vt_init $p 21 $FMT_I64 0x7FFFFFFFFFFFFFFF))
+    (set $p (call $make_ascii32 20 0x75715F6274635F5F 0x736E6F635F61746F 0x0000000064656D75 0)) ;; "__ctb_quota_consumed"
+    (global.set $v3_g_quota_consumed (call $ensure_global_vt_init $p 20 $FMT_I64 0))
+    (set $p (call $make_ascii 15 0x78655F6274635F5F 0x0064657473756168)) ;; "__ctb_exhausted"
+    (global.set $v3_g_exhausted (call $ensure_global_vt_init $p 15 $FMT_I32 0))
+    (set $p (call $make_ascii32 20 0x6E695F6274635F5F 0x6574707572726574 0x00000000706F5F64 0)) ;; "__ctb_interrupted_op"
+    (global.set $v3_g_interrupted_op (call $ensure_global_vt_init $p 20 $FMT_I64 0))
+    (set $p (call $make_ascii32 19 0x65725F6274635F5F 0x635F646572697571 0x000000000074736F 0)) ;; "__ctb_required_cost"
+    (global.set $v3_g_required_cost (call $ensure_global_vt_init $p 19 $FMT_I64 0))
+    (set $p (call $make_ascii 16 0x706F5F6274635F5F 0x6C616E6964726F5F)) ;; "__ctb_op_ordinal"
+    (global.set $v3_g_op_ordinal (call $ensure_global_vt_init $p 16 $FMT_I64 0))
+    (set $p (call $make_ascii32 21 0x6F745F6274635F5F 0x5F6D656D5F6C6174 0x0000007365676170 0)) ;; "__ctb_total_mem_pages"
+    (global.set $v3_g_total_mem_pages (call $ensure_global_vt_init $p 21 $FMT_I64 1))
+    (set $p (call $make_ascii32 19 0x616D5F6274635F5F 0x61705F6D656D5F78 0x0000000000736567 0)) ;; "__ctb_max_mem_pages"
+    (global.set $v3_g_max_mem_pages (call $ensure_global_vt_init $p 19 $FMT_I64 65536))
+    (set $p (call $make_ascii32 24 0x68705F6274635F5F 0x6D5F78616D5F7379 0x73656761705F6D65 0)) ;; "__ctb_phys_max_mem_pages"
+    (global.set $v3_g_phys_mem_pages (call $ensure_global_vt_init $p 24 $FMT_I64 65536))
+    (set $p (call $make_ascii32 23 0x6F745F6274635F5F 0x6C6261745F6C6174 0x00736D656C655F65 0)) ;; "__ctb_total_table_elems"
+    (global.set $v3_g_total_tbl_elems (call $ensure_global_vt_init $p 23 $FMT_I64 0))
+    (set $p (call $make_ascii32 21 0x616D5F6274635F5F 0x5F656C6261745F78 0x000000736D656C65 0)) ;; "__ctb_max_table_elems"
+    (global.set $v3_g_max_tbl_elems (call $ensure_global_vt_init $p 21 $FMT_I64 65536))
+    (set $p (call $make_ascii32 26 0x68705F6274635F5F 0x745F78616D5F7379 0x656C655F656C6261 0x000000000000736D)) ;; "__ctb_phys_max_table_elems"
+    (global.set $v3_g_phys_tbl_elems (call $ensure_global_vt_init $p 26 $FMT_I64 65536))
+    (set $p (call $make_ascii32 22 0x65725F6274635F5F 0x7261745F656D7573 0x0000706F5F746567 0)) ;; "__ctb_resume_target_op"
+    (global.set $v3_g_resume_target_op (call $ensure_global_vt_init $p 22 $FMT_I64 0))
+    (set $p (call $make_ascii32 19 0x75735F6274635F5F 0x69795F646E657073 0x0000000000646C65 0)) ;; "__ctb_suspend_yield"
+    (global.set $v3_suspend_yield_fn (call $reserve_routine $p 19))
+    (set $p (call $make_ascii 15 0x33765F6274635F5F 0x007463756465645F)) ;; "__ctb_v3_deduct"
+    (global.set $v3_deduct_fn (call $reserve_routine $p 15))
+    (set $p (call $make_ascii32 17 0x33765F6274635F5F 0x5F7463756465645F 0x0000000000000031 0)) ;; "__ctb_v3_deduct_1"
+    (global.set $v3_deduct_1_fn (call $reserve_routine $p 17))
     (when $uses_shadow
       (set $p (call $make_ascii 13 0x776F646168735F5F 0x657361625F)) ;; "__shadow_base"
       (global.set $sh_base_glob (call $ensure_global_vt $p 13 $FMT_I32))
@@ -3893,6 +3979,123 @@
       (global.set $init_flag_glob (call $ensure_global_vt $p 11 $FMT_I32))
       (set $p (call $make_ascii 9 0x696E695F6C735F5F 0x74)) ;; "__sl_init"
       (global.set $init_fn_idx (call $reserve_routine $p 9))))
+
+  (func $emit_v3_quota_helpers
+    (local $fb     i32)
+    (local $p_name i32)
+    (local $body_p i32)
+
+    ;; 1. `__ctb_suspend_yield`: `() -> ()` trapping stub patched by host continuation runner
+    (set $fb (call $fb_new 0))
+    (call $fb_op $fb 0x00)
+    (set $body_p (call $fb_finish $fb))
+    (call $define_routine $v3_suspend_yield_fn $body_p $ret_len)
+
+    ;; 2. `__ctb_v3_deduct`: `(param $cost i64) -> ()`
+    (set $fb (call $fb_new 0))
+    (set $p_name (call $make_ascii 4 0x74736F63 0)) ;; "cost"
+    (drop (call $fb_add_param $fb $p_name 4 $FMT_I64))
+    (call $fb_op_u32 $fb 0x23 $v3_g_op_ordinal)
+    (call $fb_i64_const $fb 1)
+    (call $fb_op $fb 0x7C)
+    (call $fb_op_u32 $fb 0x24 $v3_g_op_ordinal)
+    (call $fb_op_u32 $fb 0x23 $v3_g_op_ordinal)
+    (call $fb_op_u32 $fb 0x23 $v3_g_resume_target_op)
+    (call $fb_op $fb 0x54)
+    (call $fb_block $fb 0x04 0)
+    (call $fb_op $fb 0x0F)
+    (call $fb_op $fb 0x0B)
+    (call $fb_block $fb 0x03 0)
+    (call $fb_op_u32 $fb 0x23 $v3_g_quota_rem)
+    (call $fb_op_u32 $fb 0x20 0)
+    (call $fb_op $fb 0x54)
+    (call $fb_block $fb 0x04 0)
+    (call $fb_i32_const $fb 1)
+    (call $fb_op_u32 $fb 0x24 $v3_g_exhausted)
+    (call $fb_op_u32 $fb 0x23 $v3_g_op_ordinal)
+    (call $fb_op_u32 $fb 0x24 $v3_g_interrupted_op)
+    (call $fb_op_u32 $fb 0x20 0)
+    (call $fb_op_u32 $fb 0x24 $v3_g_required_cost)
+    (call $fb_op_u32 $fb 0x10 $v3_suspend_yield_fn)
+    (call $fb_op_u32 $fb 0x0C 1)
+    (call $fb_op $fb 0x0B)
+    (call $fb_op $fb 0x0B)
+    (call $fb_op_u32 $fb 0x23 $v3_g_quota_rem)
+    (call $fb_op_u32 $fb 0x20 0)
+    (call $fb_op $fb 0x7D)
+    (call $fb_op_u32 $fb 0x24 $v3_g_quota_rem)
+    (call $fb_op_u32 $fb 0x23 $v3_g_quota_consumed)
+    (call $fb_op_u32 $fb 0x20 0)
+    (call $fb_op $fb 0x7C)
+    (call $fb_op_u32 $fb 0x24 $v3_g_quota_consumed)
+    (set $body_p (call $fb_finish $fb))
+    (call $define_routine $v3_deduct_fn $body_p $ret_len)
+
+    ;; 3. `__ctb_v3_deduct_1`: `() -> ()`
+    (set $fb (call $fb_new 0))
+    (call $fb_op_u32 $fb 0x23 $v3_g_op_ordinal)
+    (call $fb_i64_const $fb 1)
+    (call $fb_op $fb 0x7C)
+    (call $fb_op_u32 $fb 0x24 $v3_g_op_ordinal)
+    (call $fb_op_u32 $fb 0x23 $v3_g_op_ordinal)
+    (call $fb_op_u32 $fb 0x23 $v3_g_resume_target_op)
+    (call $fb_op $fb 0x54)
+    (call $fb_block $fb 0x04 0)
+    (call $fb_op $fb 0x0F)
+    (call $fb_op $fb 0x0B)
+    (call $fb_block $fb 0x03 0)
+    (call $fb_op_u32 $fb 0x23 $v3_g_quota_rem)
+    (call $fb_op $fb 0x50)
+    (call $fb_block $fb 0x04 0)
+    (call $fb_i32_const $fb 1)
+    (call $fb_op_u32 $fb 0x24 $v3_g_exhausted)
+    (call $fb_op_u32 $fb 0x23 $v3_g_op_ordinal)
+    (call $fb_op_u32 $fb 0x24 $v3_g_interrupted_op)
+    (call $fb_i64_const $fb 1)
+    (call $fb_op_u32 $fb 0x24 $v3_g_required_cost)
+    (call $fb_op_u32 $fb 0x10 $v3_suspend_yield_fn)
+    (call $fb_op_u32 $fb 0x0C 1)
+    (call $fb_op $fb 0x0B)
+    (call $fb_op $fb 0x0B)
+    (call $fb_op_u32 $fb 0x23 $v3_g_quota_rem)
+    (call $fb_i64_const $fb 1)
+    (call $fb_op $fb 0x7D)
+    (call $fb_op_u32 $fb 0x24 $v3_g_quota_rem)
+    (call $fb_op_u32 $fb 0x23 $v3_g_quota_consumed)
+    (call $fb_i64_const $fb 1)
+    (call $fb_op $fb 0x7C)
+    (call $fb_op_u32 $fb 0x24 $v3_g_quota_consumed)
+    (set $body_p (call $fb_finish $fb))
+    (call $define_routine $v3_deduct_1_fn $body_p $ret_len))
+
+  ;; Charges `u64(a.len) >> 6` iff `a.len == b.len && a.len >= 64`, preserving `[..., a_hdr, b_hdr]`.
+  (func $emit_v3_list_eq_deduct (param $fb i32)
+    (local $la  i32)
+    (local $lb  i32)
+    (local $len i32)
+    (set $la (call $fb_alloc_local $fb $FMT_I32))
+    (set $lb (call $fb_alloc_local $fb $FMT_I32))
+    (set $len (call $fb_alloc_local $fb $FMT_I32))
+    (call $fb_op_u32 $fb 0x21 $lb)
+    (call $fb_op_u32 $fb 0x22 $la)
+    (call $fb_mem $fb 0x28 2 4)
+    (call $fb_op_u32 $fb 0x22 $len)
+    (call $fb_op_u32 $fb 0x20 $lb)
+    (call $fb_mem $fb 0x28 2 4)
+    (call $fb_op $fb 0x46)
+    (call $fb_op_u32 $fb 0x20 $len)
+    (call $fb_i32_const $fb 64)
+    (call $fb_op $fb 0x4F)
+    (call $fb_op $fb 0x71)
+    (call $fb_block $fb 0x04 0)
+    (call $fb_op_u32 $fb 0x20 $len)
+    (call $fb_op $fb 0xAD)
+    (call $fb_i64_const $fb 6)
+    (call $fb_op $fb 0x88)
+    (call $fb_op_u32 $fb 0x10 $v3_deduct_fn)
+    (call $fb_op $fb 0x0B)
+    (call $fb_op_u32 $fb 0x20 $la)
+    (call $fb_op_u32 $fb 0x20 $lb))
 
   (func $emit_shadow_push_helper
     (local $alloc_idx i32)
@@ -4001,6 +4204,7 @@
     (when (i32.eq $kind $TK_LIST)
       (set $inner (i32.load offset=4 $t))
       (when (call $ty_is_scalar $inner)
+        (call $emit_v3_list_eq_deduct $fb)
         (call $fb_op_u32
           $fb 0x10
           (call $link_builtin $DC_EQ_OP 2 $DC_STAGEL_LIST_TYPE (call $ty_scalar_fmt_cp $inner) 0))
@@ -4043,15 +4247,6 @@
     (drop (call $fb_add_param $fb $pa 1 $FMT_I32))
     (drop (call $fb_add_param $fb $pb 1 $FMT_I32))
 
-    ;; if (a == b) return 1;
-    (call $fb_op_u32 $fb 0x20 0)
-    (call $fb_op_u32 $fb 0x20 1)
-    (call $fb_op $fb 0x46)
-    (call $fb_block $fb 0x04 0)
-    (call $fb_i32_const $fb 1)
-    (call $fb_op $fb 0x0F)
-    (call $fb_op $fb 0x0B)
-
     (set $kind (i32.load $t))
     (if (i32.eq $kind $TK_LIST)
       (then
@@ -4073,6 +4268,18 @@
         (call $fb_block $fb 0x04 0)
         (call $fb_i32_const $fb 0)
         (call $fb_op $fb 0x0F)
+        (call $fb_op $fb 0x0B)
+
+        ;; Pure value-semantic bulk list equality charge (`a.len >> 6` when `a.len >= 64`)
+        (call $fb_op_u32 $fb 0x20 $len_loc)
+        (call $fb_i32_const $fb 64)
+        (call $fb_op $fb 0x4F)
+        (call $fb_block $fb 0x04 0)
+        (call $fb_op_u32 $fb 0x20 $len_loc)
+        (call $fb_op $fb 0xAD)
+        (call $fb_i64_const $fb 6)
+        (call $fb_op $fb 0x88)
+        (call $fb_op_u32 $fb 0x10 $v3_deduct_fn)
         (call $fb_op $fb 0x0B)
 
         (call $fb_op_u32 $fb 0x20 0)
@@ -6091,6 +6298,8 @@
       (call $fb_block $fb 0x03 0)
       (set $cnt_d (i32.add $brk_d 1))
       (i32.store offset=36 $fctx $cnt_d)
+      (when (i32.eqz (call $mod_is_zero_cost_scalar_carrier $mod_i))
+        (call $fb_op_u32 $fb 0x10 $v3_deduct_1_fn))
       (set $ety (call $emit_expr $fctx (i32.load offset=4 $ex) 0))
       (when (i32.ne $ety $TY_NEVER)
         (when (i32.ne $ety $TY_B) (unreachable))
@@ -6145,6 +6354,8 @@
       (call $fb_block $fb 0x03 0)
       (set $top_d (i32.add $brk_d 1))
       (i32.store offset=36 $fctx $top_d)
+      (when (i32.eqz (call $mod_is_zero_cost_scalar_carrier $mod_i))
+        (call $fb_op_u32 $fb 0x10 $v3_deduct_1_fn))
 
       (call $fb_op_u32 $fb 0x20 $l3)
       (call $fb_op_u32 $fb 0x20 $l2)
@@ -6283,6 +6494,17 @@
             (i32.ne (i32.load $t) $TK_LIST)
             (i32.ne (i32.load offset=4 $t) $TY_U8))
           (unreachable))
+        (when (i32.eqz (call $mod_is_zero_cost_scalar_carrier $mod_i))
+          (set $loc (call $fb_alloc_local $fb $FMT_I32))
+          (call $fb_op_u32 $fb 0x22 $loc)
+          (call $fb_op_u32 $fb 0x20 $loc)
+          (call $fb_mem $fb 0x28 2 4)
+          (call $fb_op $fb 0xAD)
+          (call $fb_i64_const $fb 6)
+          (call $fb_op $fb 0x88)
+          (call $fb_i64_const $fb 1)
+          (call $fb_op $fb 0x7C)
+          (call $fb_op_u32 $fb 0x10 $v3_deduct_fn))
         (call $fb_op_u32 $fb 0x10 (call $link_builtin $DC_REQUEST_HOST_CAPABILITY_OP 2 $DC_STAGEL_LIST_TYPE $FMT_U8 0))
         (return $t1))
       (call $emit_scalar_op $fb 1 $op $t1)
@@ -6335,6 +6557,8 @@
         (when (i32.eq (i32.load $t) $TK_LIST)
           (set $ety (i32.load offset=4 $t))
           (when (call $ty_is_scalar $ety)
+            (when (i32.eqz (call $mod_is_zero_cost_scalar_carrier $mod_i))
+              (call $emit_v3_list_eq_deduct $fb))
             (call $fb_op_u32
               $fb 0x10
               (call $link_builtin $op 2 $DC_STAGEL_LIST_TYPE (call $ty_scalar_fmt_cp $ety) 0))
@@ -6361,11 +6585,38 @@
         (when (i32.or (i32.lt_u $t1 8) (i32.ne $t1 $t2)) (unreachable))
         (set $t (call $buf_get_i32 $type_table $t1))
         (when (i32.ne (i32.load $t) $TK_LIST) (unreachable))
+        (when (i32.eqz (call $mod_is_zero_cost_scalar_carrier $mod_i))
+          (set $l1 (call $fb_alloc_local $fb $FMT_I32))
+          (set $l2 (call $fb_alloc_local $fb $FMT_I32))
+          (call $fb_op_u32 $fb 0x21 $l2)
+          (call $fb_op_u32 $fb 0x22 $l1)
+          (call $fb_op_u32 $fb 0x20 $l1)
+          (call $fb_mem $fb 0x28 2 4)
+          (call $fb_op $fb 0xAD)
+          (call $fb_op_u32 $fb 0x20 $l2)
+          (call $fb_mem $fb 0x28 2 4)
+          (call $fb_op $fb 0xAD)
+          (call $fb_op $fb 0x7C)
+          (call $fb_i64_const $fb 6)
+          (call $fb_op $fb 0x88)
+          (call $fb_i64_const $fb 1)
+          (call $fb_op $fb 0x7C)
+          (call $fb_op_u32 $fb 0x10 $v3_deduct_fn)
+          (call $fb_op_u32 $fb 0x20 $l2))
         (call $fb_op_u32 $fb 0x10 (call $link_seq_op $DC_SEQ_CONCAT_OP $DC_STAGEL_LIST_TYPE (i32.load offset=4 $t)))
         (return $t1))
 
       (when (i32.eq $op $DC_STAGEL_BUF_FILL)
         (when (i32.or (i32.load offset=40 $fctx) (i32.ne $t2 $TY_U64)) (unreachable))
+        (when (i32.eqz (call $mod_is_zero_cost_scalar_carrier $mod_i))
+          (set $loc (call $fb_alloc_local $fb $FMT_I64))
+          (call $fb_op_u32 $fb 0x22 $loc)
+          (call $fb_op_u32 $fb 0x20 $loc)
+          (call $fb_i64_const $fb 6)
+          (call $fb_op $fb 0x88)
+          (call $fb_i64_const $fb 1)
+          (call $fb_op $fb 0x7C)
+          (call $fb_op_u32 $fb 0x10 $v3_deduct_fn))
         (call $fb_op_u32 $fb 0x10 (call $link_seq_op $DC_STAGEL_BUF_FILL $DC_STAGEL_BUF_TYPE $t1))
         (return (call $intern_unary_ty $TK_BUF $t1)))
 
@@ -6383,6 +6634,17 @@
         (when (i32.ne (i32.load $t) $TK_BUF) (unreachable))
         (set $ety (i32.load offset=4 $t))
         (when (i32.ne $t2 (call $intern_unary_ty $TK_LIST $ety)) (unreachable))
+        (when (i32.eqz (call $mod_is_zero_cost_scalar_carrier $mod_i))
+          (set $l2 (call $fb_alloc_local $fb $FMT_I32))
+          (call $fb_op_u32 $fb 0x22 $l2)
+          (call $fb_op_u32 $fb 0x20 $l2)
+          (call $fb_mem $fb 0x28 2 4)
+          (call $fb_op $fb 0xAD)
+          (call $fb_i64_const $fb 6)
+          (call $fb_op $fb 0x88)
+          (call $fb_i64_const $fb 1)
+          (call $fb_op $fb 0x7C)
+          (call $fb_op_u32 $fb 0x10 $v3_deduct_fn))
         (call $fb_op_u32 $fb 0x10 (call $link_seq_op $DC_STAGEL_BUF_EXTEND $DC_STAGEL_BUF_TYPE $ety))
         (return $TY_VOID))
 
@@ -6542,6 +6804,9 @@
 
     (when (i32.and (i32.eqz $is_nested) $has_top_vals)
       (call $fb_op_u32 $fb 0x10 $init_fn_idx))
+
+    (when (i32.eqz (call $mod_is_zero_cost_scalar_carrier $mod_idx))
+      (call $fb_op_u32 $fb 0x10 $v3_deduct_1_fn))
 
     (set $entry_loc -1)
     (when $uses_shadow
@@ -6931,6 +7196,7 @@
 
     (call $reserve_runtime_helpers)
     (call $canonicalize_all_declarations)
+    (call $emit_v3_quota_helpers)
     (call $emit_shadow_push_helper)
     (call $emit_top_values_init_fn)
     (call $emit_all_module_routines)

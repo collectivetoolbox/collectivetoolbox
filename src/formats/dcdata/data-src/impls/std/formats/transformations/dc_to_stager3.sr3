@@ -55,7 +55,7 @@ use std/utilities/seq:
     noRegionId u128ShortBase dcAtOr u8sToUnicodeDcs dcListEq
     listContainsU128 isSysRegionId hasAnySysRegionToken
 }.
-use std/formats/dcstring/framing:
+use std/formats/dc_framing:
     strStep strStepRes u128Step optU128Step errRecord skipAllComments
     stripLeadingComments skipBalancedFrame readStringLiteralAt
     readIdentNameAt isRoutineNamedConstruct parsePinDescriptionAt

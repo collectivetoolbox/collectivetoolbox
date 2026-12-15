@@ -32,7 +32,7 @@ use std/dc:
 }.
 use std/format: fmtI32 }.
 use std/utilities/seq: dcAtOr }.
-use std/formats/dcstring/framing:
+use std/formats/dc_framing:
     errRecord isRoutineNamedConstruct escapeDcsForMixedOutput
 }.
 use std/formats/dcdata/graph_client:

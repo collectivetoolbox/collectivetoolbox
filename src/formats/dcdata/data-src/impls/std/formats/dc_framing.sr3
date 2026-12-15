@@ -21,7 +21,7 @@
 
 : Pure Document Character stream framing, literal/comment/pin readers,
 : error-record helpers, and StageL/StageR/WASM token classifiers.
-ns std/formats/dcstring/framing.
+ns std/formats/dc_framing.
 use std/dctf: readEscapedLiteral dcShortId dcFormatId }.
 use std/dc:
     dcAddOp dcBeginBlockComment dcBeginBlockCommentNewLine

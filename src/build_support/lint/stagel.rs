@@ -39,10 +39,14 @@ with this program.  If not, see <https://www.gnu.org/licenses/>.
 //!      after `@EM3Syntax(...)` (allowing only normal comments and blank lines
 //!      in between, with no statements before `//!`).
 
+use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::{Path, PathBuf};
 
 use anyhow::{Context, Result, bail};
+
+const ZERO_COST_SCALAR_CARRIER_NAMESPACES: &[&str] =
+    &["std/dc_val", "std/i128", "std/u128"];
 
 /// Maximum permitted line length (in characters) for `.sl3` and `.sr3` files.
 pub const MAX_SL3_SR3_LINE_COLS: usize = 70;
@@ -263,7 +267,372 @@ pub fn check_workspace(workspace_root: &Path) -> Result<StagelLintReport> {
     for file_rep in per_file_reports {
         combined.merge(file_rep);
     }
+    check_workspace_module_dag_and_scalar_carriers(
+        workspace_root,
+        &files,
+        &mut combined,
+    )?;
     Ok(combined)
+}
+
+#[derive(Debug, Default)]
+struct ParsedModuleDeps {
+    rel_path: String,
+    ns_line: usize,
+    namespace: Option<String>,
+    uses: Vec<(usize, String)>,
+    while_lines: Vec<usize>,
+    forbidden_zero_cost_constructs: Vec<(usize, &'static str)>,
+}
+
+fn strip_code_line_for_dep_scan(kind: LangFileKind, raw_line: &str) -> &str {
+    let trimmed = raw_line.trim();
+    if trimmed.is_empty() || trimmed.starts_with(':') {
+        return "";
+    }
+    if kind == LangFileKind::Em3
+        && (trimmed.starts_with("//")
+            || trimmed.starts_with('#')
+            || trimmed.starts_with("/*")
+            || trimmed.starts_with('*'))
+    {
+        return "";
+    }
+    trimmed
+}
+
+fn parse_module_deps_for_lint(
+    rel_path: &str,
+    kind: LangFileKind,
+    content: &str,
+) -> ParsedModuleDeps {
+    let mut out = ParsedModuleDeps {
+        rel_path: rel_path.to_owned(),
+        ..ParsedModuleDeps::default()
+    };
+    let mut in_test_block = false;
+    let mut test_indent = 0usize;
+
+    for (idx, raw_line) in content.lines().enumerate() {
+        let line_no = idx.saturating_add(1);
+        let indent = raw_line.bytes().take_while(|&b| b == b' ').count();
+        let clean = strip_code_line_for_dep_scan(kind, raw_line);
+        if clean.is_empty() {
+            continue;
+        }
+        if in_test_block {
+            if indent <= test_indent {
+                in_test_block = false;
+            } else {
+                continue;
+            }
+        }
+        if clean == "test" || clean.starts_with("test ") {
+            in_test_block = true;
+            test_indent = indent;
+            continue;
+        }
+
+        if indent == 0
+            && out.namespace.is_none()
+            && let Some(rest) = clean.strip_prefix("ns ")
+        {
+            let ns = rest.trim_end_matches(['.', ';']).trim();
+            if !ns.is_empty() {
+                out.ns_line = line_no;
+                out.namespace = Some(ns.to_owned());
+            }
+            continue;
+        }
+
+        if indent == 0
+            && let Some(rest) = clean.strip_prefix("use ")
+        {
+            let ns_part = if let Some((lhs, _)) = rest.split_once(':') {
+                lhs
+            } else {
+                rest.trim_end_matches(['.', ';'])
+            };
+            let target_ns = ns_part.trim();
+            if !target_ns.is_empty() {
+                out.uses.push((line_no, target_ns.to_owned()));
+            }
+            continue;
+        }
+
+        for tok in clean.split(|c: char| {
+            !c.is_ascii_alphanumeric() && c != '_'
+        }) {
+            match tok {
+                "while" => out.while_lines.push(line_no),
+                "foreach" => {
+                    out.forbidden_zero_cost_constructs.push((line_no, "foreach"));
+                }
+                "rec" => {
+                    out.forbidden_zero_cost_constructs.push((line_no, "rec"));
+                }
+                "requestCapability" => {
+                    out.forbidden_zero_cost_constructs
+                        .push((line_no, "requestCapability"));
+                }
+                "concat" => {
+                    out.forbidden_zero_cost_constructs.push((line_no, "concat"));
+                }
+                "bufFill" => {
+                    out.forbidden_zero_cost_constructs.push((line_no, "bufFill"));
+                }
+                "bufExtend" => {
+                    out.forbidden_zero_cost_constructs
+                        .push((line_no, "bufExtend"));
+                }
+                _ => {}
+            }
+        }
+    }
+    out
+}
+
+fn std_top_domain_crate_for_ns(ns: &str) -> Option<String> {
+    let rest = ns.strip_prefix("std/")?;
+    let first = rest.split('/').next()?;
+    if first == "utilities" || !rest.contains('/') {
+        return Some("std::<core>".to_owned());
+    }
+    Some(format!("std/{first}"))
+}
+
+fn std_formats_subcrate_for_ns(ns: &str) -> Option<String> {
+    let rest = ns.strip_prefix("std/formats/")?;
+    let sub = rest.split('/').next()?;
+    Some(format!("std/formats/{sub}"))
+}
+
+fn find_tarjan_cycles(
+    adj: &BTreeMap<String, BTreeSet<String>>,
+) -> Vec<Vec<String>> {
+    struct Tarjan<'a> {
+        adj: &'a BTreeMap<String, BTreeSet<String>>,
+        index: usize,
+        indices: BTreeMap<String, usize>,
+        lowlink: BTreeMap<String, usize>,
+        stack: Vec<String>,
+        on_stack: BTreeSet<String>,
+        cycles: Vec<Vec<String>>,
+    }
+
+    fn strongconnect(state: &mut Tarjan<'_>, v: &str) {
+        let v_idx = state.index;
+        state.index = state.index.saturating_add(1);
+        state.indices.insert(v.to_owned(), v_idx);
+        state.lowlink.insert(v.to_owned(), v_idx);
+        state.stack.push(v.to_owned());
+        state.on_stack.insert(v.to_owned());
+
+        if let Some(neighbors) = state.adj.get(v) {
+            for w in neighbors {
+                if w == v {
+                    continue;
+                }
+                if !state.indices.contains_key(w) {
+                    strongconnect(state, w);
+                    if let (Some(&v_low), Some(&w_low)) =
+                        (state.lowlink.get(v), state.lowlink.get(w))
+                    {
+                        state.lowlink.insert(v.to_owned(), v_low.min(w_low));
+                    }
+                } else if state.on_stack.contains(w)
+                    && let (Some(&v_low), Some(&w_idx)) =
+                        (state.lowlink.get(v), state.indices.get(w))
+                {
+                    state.lowlink.insert(v.to_owned(), v_low.min(w_idx));
+                }
+            }
+        }
+
+        if state.lowlink.get(v) == state.indices.get(v) {
+            let mut scc = Vec::new();
+            while let Some(w) = state.stack.pop() {
+                state.on_stack.remove(&w);
+                let done = w == v;
+                scc.push(w);
+                if done {
+                    break;
+                }
+            }
+            if scc.len() >= 2 {
+                scc.sort();
+                state.cycles.push(scc);
+            }
+        }
+    }
+
+    let mut all_nodes = BTreeSet::new();
+    for (k, vs) in adj {
+        all_nodes.insert(k.clone());
+        for v in vs {
+            all_nodes.insert(v.clone());
+        }
+    }
+    let mut state = Tarjan {
+        adj,
+        index: 0,
+        indices: BTreeMap::new(),
+        lowlink: BTreeMap::new(),
+        stack: Vec::new(),
+        on_stack: BTreeSet::new(),
+        cycles: Vec::new(),
+    };
+    for node in all_nodes {
+        if !state.indices.contains_key(&node) {
+            strongconnect(&mut state, &node);
+        }
+    }
+    state.cycles.sort();
+    state.cycles
+}
+
+fn validate_parsed_module_dag_and_carriers(
+    parsed_mods: &[ParsedModuleDeps],
+    report: &mut StagelLintReport,
+) {
+    let mut ns_adj: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
+    let mut domain_adj: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
+    let mut formats_adj: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
+    let mut first_loc_for_key: BTreeMap<String, (String, usize)> =
+        BTreeMap::new();
+
+    for m in parsed_mods {
+        let Some(ns) = m.namespace.as_deref() else {
+            continue;
+        };
+        let line = m.ns_line.max(1);
+        first_loc_for_key
+            .entry(ns.to_owned())
+            .or_insert_with(|| (m.rel_path.clone(), line));
+        if let Some(dom) = std_top_domain_crate_for_ns(ns) {
+            first_loc_for_key
+                .entry(dom.clone())
+                .or_insert_with(|| (m.rel_path.clone(), line));
+        }
+        if let Some(fsub) = std_formats_subcrate_for_ns(ns) {
+            first_loc_for_key
+                .entry(fsub)
+                .or_insert_with(|| (m.rel_path.clone(), line));
+        }
+
+        if ZERO_COST_SCALAR_CARRIER_NAMESPACES.contains(&ns) {
+            for (u_line, u_ns) in &m.uses {
+                if !ZERO_COST_SCALAR_CARRIER_NAMESPACES
+                    .contains(&u_ns.as_str())
+                {
+                    report.style_and_fn_violations.push(StagelLintViolation {
+                        file: m.rel_path.clone(),
+                        line: *u_line,
+                        message: format!(
+                            "zero-cost 128-bit scalar carrier module '{ns}' must not import external metered module '{u_ns}' (breaks V3 compute-quota parity)"
+                        ),
+                    });
+                }
+            }
+            for (c_line, kw) in &m.forbidden_zero_cost_constructs {
+                report.style_and_fn_violations.push(StagelLintViolation {
+                    file: m.rel_path.clone(),
+                    line: *c_line,
+                    message: format!(
+                        "zero-cost 128-bit scalar carrier module '{ns}' must not use '{kw}' (breaks V3 compute-quota parity)"
+                    ),
+                });
+            }
+            let max_allowed_whiles = usize::from(ns == "std/u128");
+            if m.while_lines.len() > max_allowed_whiles
+                && let Some(&extra_line) = m.while_lines.get(max_allowed_whiles)
+            {
+                report.style_and_fn_violations.push(StagelLintViolation {
+                    file: m.rel_path.clone(),
+                    line: extra_line,
+                    message: format!(
+                        "zero-cost 128-bit scalar carrier module '{ns}' exceeds constant-bounded while-loop allowance ({} > {max_allowed_whiles})",
+                        m.while_lines.len()
+                    ),
+                });
+            }
+        }
+
+        for (_, target_ns) in &m.uses {
+            if target_ns != ns {
+                ns_adj
+                    .entry(ns.to_owned())
+                    .or_default()
+                    .insert(target_ns.clone());
+            }
+            if let (Some(src_dom), Some(dst_dom)) = (
+                std_top_domain_crate_for_ns(ns),
+                std_top_domain_crate_for_ns(target_ns),
+            ) && src_dom != dst_dom
+            {
+                domain_adj.entry(src_dom).or_default().insert(dst_dom);
+            }
+            if let (Some(src_f), Some(dst_f)) = (
+                std_formats_subcrate_for_ns(ns),
+                std_formats_subcrate_for_ns(target_ns),
+            ) && src_f != dst_f
+            {
+                formats_adj.entry(src_f).or_default().insert(dst_f);
+            }
+        }
+    }
+
+    for (label, cycles) in [
+        ("module namespace", find_tarjan_cycles(&ns_adj)),
+        ("top-level std/<domain> crate", find_tarjan_cycles(&domain_adj)),
+        (
+            "3rd-level std/formats/<subcrate>",
+            find_tarjan_cycles(&formats_adj),
+        ),
+    ] {
+        for scc in cycles {
+            let (file, line) = scc
+                .first()
+                .and_then(|k| first_loc_for_key.get(k))
+                .cloned()
+                .unwrap_or_else(|| {
+                    // Reason for fallback: SCC always contains at least 2 keys populated from parsed_mods.
+                    (String::from("<workspace>"), 1)
+                });
+            report.style_and_fn_violations.push(StagelLintViolation {
+                file,
+                line,
+                message: format!(
+                    "Cargo-style acyclic {label} dependency cycle prohibited: {}",
+                    scc.join(" <-> ")
+                ),
+            });
+        }
+    }
+}
+
+fn check_workspace_module_dag_and_scalar_carriers(
+    workspace_root: &Path,
+    files: &[PathBuf],
+    report: &mut StagelLintReport,
+) -> Result<()> {
+    let mut parsed_mods = Vec::with_capacity(files.len());
+    for file_path in files {
+        let Some(kind) = LangFileKind::from_path(file_path) else {
+            continue;
+        };
+        // Reason for fallback: falls back to full path when file_path is outside workspace_root.
+        let rel_path = file_path
+            .strip_prefix(workspace_root)
+            .unwrap_or(file_path)
+            .to_string_lossy()
+            .replace('\\', "/");
+        let content = fs::read_to_string(file_path)
+            .with_context(|| format!("failed to read {}", file_path.display()))?;
+        parsed_mods.push(parse_module_deps_for_lint(&rel_path, kind, &content));
+    }
+    validate_parsed_module_dag_and_carriers(&parsed_mods, report);
+    Ok(())
 }
 
 /// Standalone CLI entry point for `ctb-lint stagel`.
@@ -552,5 +921,38 @@ mod tests {
             "ns a/b.\n\n: Doc.\npub v/u32/f u32/x\n  /x.\n",
         );
         assert_eq!(ind_rep.style_and_fn_violations.len(), 1);
+    }
+
+    #[test]
+    fn test_cargo_style_dag_and_zero_cost_scalar_carrier_lints() {
+        let cyclic_mods = vec![
+            parse_module_deps_for_lint(
+                "a.sr3",
+                LangFileKind::StageR3,
+                "ns std/formats/dcdata/client.\nuse std/formats/dcstring/framing: x }.\n",
+            ),
+            parse_module_deps_for_lint(
+                "b.sr3",
+                LangFileKind::StageR3,
+                "ns std/formats/dcstring/bundler.\nuse std/formats/dcdata/client: y }.\n",
+            ),
+        ];
+        let mut cyc_rep = StagelLintReport::default();
+        validate_parsed_module_dag_and_carriers(&cyclic_mods, &mut cyc_rep);
+        assert_eq!(cyc_rep.style_and_fn_violations.len(), 1);
+        assert!(
+            cyc_rep.style_and_fn_violations[0]
+                .message
+                .contains("std/formats/dcdata <-> std/formats/dcstring")
+        );
+
+        let bad_carrier = vec![parse_module_deps_for_lint(
+            "dc_val.sl3",
+            LangFileKind::StageL3,
+            "ns std/dc_val.\nuse std/bigint: x }.\n\n: Doc.\npub v/u64/f u64/n\n    while gt /n u64:0\n        set /n sub /n u64:1.\n    /n.\n",
+        )];
+        let mut car_rep = StagelLintReport::default();
+        validate_parsed_module_dag_and_carriers(&bad_carrier, &mut car_rep);
+        assert_eq!(car_rep.style_and_fn_violations.len(), 2);
     }
 }
