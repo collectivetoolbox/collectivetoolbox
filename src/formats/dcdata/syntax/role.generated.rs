@@ -484,6 +484,10 @@ pub enum DcRole {
     RequestAdditionalComputeQuota,
     /// Queries raw, unfolded append-only System-block graph nodes (respecting any active pin, or HEAD if unpinned) for verbatim node contents (617 <id> 600 618), exact-token reverse lookup (617 600 <tokens...> 618), cursor-paginated raw token-occurrence postings, or raw snapshot watermark (641 600), without interpreting Dc 591 (Supersedes), Dc 592 (Retracts), Dc 638 (Distribute statement over each element), or relationship verb equivalence. (`1961`).
     DirectRawQueryOfSystemBlockOfGlobalGraph,
+    /// One segment name of an EM3 module namespace path (also used for StageL 3 and StageR 3 module namespaces). (`1962`).
+    Em3ModuleName,
+    /// Ordered semantic module namespace path composed of a list of EM3 Module Name segments (used for StageL 3 and StageR 3 module namespaces in addition to EM3). (`1963`).
+    Em3ModulePath,
     /// Begins a tokenized module containing an optional namespace declaration, zero or more use imports, and zero or more top-level items. (`2192`).
     BeginModule,
     /// Terminates a module begun by Dc 2192. (`2193`).
@@ -1029,6 +1033,8 @@ match self {
             Self::HostClockTimerOperation => Some(1959),
             Self::RequestAdditionalComputeQuota => Some(1960),
             Self::DirectRawQueryOfSystemBlockOfGlobalGraph => Some(1961),
+            Self::Em3ModuleName => Some(1962),
+            Self::Em3ModulePath => Some(1963),
             Self::BeginModule => Some(2192),
             Self::EndModule => Some(2193),
             Self::NamespaceDecl => Some(2194),
@@ -1421,6 +1427,8 @@ match self {
             Self::HostClockTimerOperation => short == Some(1959),
             Self::RequestAdditionalComputeQuota => short == Some(1960),
             Self::DirectRawQueryOfSystemBlockOfGlobalGraph => short == Some(1961),
+            Self::Em3ModuleName => short == Some(1962),
+            Self::Em3ModulePath => short == Some(1963),
             Self::BeginModule => short == Some(2192),
             Self::EndModule => short == Some(2193),
             Self::NamespaceDecl => short == Some(2194),

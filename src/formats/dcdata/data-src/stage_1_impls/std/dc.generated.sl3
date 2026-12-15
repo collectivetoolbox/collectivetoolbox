@@ -1237,6 +1237,17 @@ pub dcVal/dcRequestAdditionalComputeQuota
 pub dcVal/dcDirectRawQueryOfSystemBlockOfGlobalGraph
     structNew dcVal: u64:1116073 u64:0 }.
 
+: One segment name of an EM3 module namespace path (also used for
+: StageL 3 and StageR 3 module namespaces). (Dc 1962).
+: @dc l8590046254
+pub dcVal/dcEm3ModuleName structNew dcVal: u64:1116074 u64:0 }.
+
+: Ordered semantic module namespace path composed of a list of EM3
+: Module Name segments (used for StageL 3 and StageR 3 module
+: namespaces in addition to EM3). (Dc 1963).
+: @dc l8590046255
+pub dcVal/dcEm3ModulePath structNew dcVal: u64:1116075 u64:0 }.
+
 : Begins a tokenized module containing an optional namespace
 : declaration, zero or more use imports, and zero or more top-level
 : items. (Dc 2192).
