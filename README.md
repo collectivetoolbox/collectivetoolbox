@@ -45,6 +45,7 @@ The standard ncurses terminfo database is included here under its own historical
 - Seeing largest functions: `cd ~/ctoolbox || exit 1; cargo bloat --release -n 20`
 - Seeing largest dependencies: `cd ~/ctoolbox || exit 1; cargo bloat --release --crates -n 150`
 - Seeing largest source: `cd ~/ctoolbox/src || exit 1; shopt -s globstar; wc -l **/*`
+- Counting lines of code (with StageL/StageR/EM3 support): `cloc --read-lang-def=.config/cloc/lang-def.txt src/` (see `.config/cloc/README.md`)
 - Install workspace-lints: `cargo install cargo-workspace-lints`
 - Check for workspace lint setup correct: `cd ~/ctoolbox || exit 1; cargo workspace-lints -v`
 - Quick build and run: `cd ~/ctoolbox || exit 1; RUST_BACKTRACE=1 ./run-linux`

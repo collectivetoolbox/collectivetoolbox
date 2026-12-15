@@ -1,0 +1,32 @@
+EM3
+    filter rm_comments_in_strings " /* */
+    filter rm_comments_in_strings " // 
+    filter call_regexp_common C++
+    filter remove_matches ^\s*:(?:\s|$)
+    filter remove_matches ^\s*#(?!!)
+    extension em3
+    3rd_gen_scale 1.00
+StageL
+    filter remove_matches ^\s*#
+    extension stagel
+    3rd_gen_scale 1.00
+StageL Intermediate
+    filter remove_matches ^\s*:(?:\s|$)
+    extension sli
+    3rd_gen_scale 1.00
+StageL 3
+    filter remove_matches ^\s*:(?:\s|$)
+    extension sl3
+    3rd_gen_scale 1.00
+StageL 3 Intermediate
+    filter remove_matches ^\s*:(?:\s|$)
+    extension sli3
+    3rd_gen_scale 1.00
+StageR 3
+    filter remove_matches ^\s*:(?:\s|$)
+    extension sr3
+    3rd_gen_scale 1.00
+StageR 3 Intermediate
+    filter remove_matches ^\s*:(?:\s|$)
+    extension sri3
+    3rd_gen_scale 1.00
