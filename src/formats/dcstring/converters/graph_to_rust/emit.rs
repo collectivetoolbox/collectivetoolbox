@@ -1367,11 +1367,99 @@ impl ExprEmitter<'_> {
         }
     }
 
+    fn emit_short_circuit_never_seq(
+        &self,
+        subs: &[&TExpr],
+    ) -> Result<Option<String>> {
+        let Some(first_idx) = subs.iter().position(|e| e.ty == RType::Never)
+        else {
+            return Ok(None);
+        };
+        let first_never = *subs
+            .get(first_idx)
+            .context("Never subexpression index out of bounds")?;
+        if first_idx == 0 {
+            return Ok(Some(self.emit_expr(first_never)?));
+        }
+        let mut out = String::from("{ ");
+        for e in subs.iter().take(first_idx) {
+            let ec = self.emit_expr(e)?;
+            let _ = write!(out, "let _ = {ec}; ");
+        }
+        let nc = self.emit_expr(first_never)?;
+        let _ = write!(out, "{nc} }}");
+        Ok(Some(out))
+    }
+
     #[allow(
         clippy::too_many_lines,
         reason = "Complete safe-Rust expression codegen across all StageL/StageR TExprKind variants"
     )]
     fn emit_expr(&self, expr: &TExpr) -> Result<String> {
+        if expr.ty == RType::Never {
+            let short_opt = match &expr.kind {
+                TExprKind::List { elems, .. } | TExprKind::TupleNew(elems) => {
+                    let refs: Vec<&TExpr> = elems.iter().collect();
+                    self.emit_short_circuit_never_seq(&refs)?
+                }
+                TExprKind::StructNew { fields, .. } => {
+                    let refs: Vec<&TExpr> = fields.iter().collect();
+                    self.emit_short_circuit_never_seq(&refs)?
+                }
+                TExprKind::Carrier128New { lo: a, hi: b, .. }
+                | TExprKind::StructWith {
+                    base: a, value: b, ..
+                }
+                | TExprKind::TupleWith {
+                    base: a, value: b, ..
+                }
+                | TExprKind::Carrier128With {
+                    base: a, value: b, ..
+                }
+                | TExprKind::Binary {
+                    left: a, right: b, ..
+                } => self.emit_short_circuit_never_seq(&[a.as_ref(), b.as_ref()])?,
+                TExprKind::Ternary { a, b, c, .. } => self
+                    .emit_short_circuit_never_seq(&[
+                        a.as_ref(),
+                        b.as_ref(),
+                        c.as_ref(),
+                    ])?,
+                TExprKind::StructField { base: e, .. }
+                | TExprKind::TupleField { base: e, .. }
+                | TExprKind::Carrier128Field { base: e, .. }
+                | TExprKind::BufNew { cap: e, .. }
+                | TExprKind::Let { init: Some(e), .. }
+                | TExprKind::Const { value: e, .. }
+                | TExprKind::Set { value: e, .. }
+                | TExprKind::Unary { arg: e, .. }
+                | TExprKind::CheckedConv { expr: e, .. }
+                | TExprKind::Bitcast { expr: e, .. }
+                | TExprKind::TotalConv { expr: e, .. }
+                | TExprKind::EnumVariant {
+                    payload: Some(e), ..
+                }
+                | TExprKind::OptionSome(e)
+                | TExprKind::ResultOk(e)
+                | TExprKind::ResultErr(e)
+                | TExprKind::WrapBrand { inner: e, .. }
+                | TExprKind::UnwrapBrand(e)
+                | TExprKind::Propagate { inner: e, .. } => {
+                    self.emit_short_circuit_never_seq(&[e.as_ref()])?
+                }
+                TExprKind::SelfTailCall(args)
+                | TExprKind::TopCall { args, .. }
+                | TExprKind::NestedCall { args, .. } => {
+                    let refs: Vec<&TExpr> = args.iter().collect();
+                    self.emit_short_circuit_never_seq(&refs)?
+                }
+                _ => None,
+            };
+            if let Some(code) = short_opt {
+                return Ok(code);
+            }
+        }
+
         match &expr.kind {
             TExprKind::Bool(v) => Ok(if *v { "true" } else { "false" }.to_owned()),
             TExprKind::Int(lit) => match lit {
@@ -1780,18 +1868,24 @@ impl ExprEmitter<'_> {
                 if stmts.is_empty() {
                     return Ok("()".to_owned());
                 }
+                let eff_len = stmts
+                    .iter()
+                    .position(|s| s.ty == RType::Never)
+                    .map_or(stmts.len(), |idx| idx.saturating_add(1));
                 let mut out = String::from("{\n");
-                let last = stmts.len().saturating_sub(1);
-                for (i, s) in stmts.iter().enumerate() {
+                let last = eff_len.saturating_sub(1);
+                for (i, s) in stmts.iter().take(eff_len).enumerate() {
                     let sc = self.emit_expr(s)?;
                     if i < last {
                         let _ = writeln!(out, "        {sc};");
-                    } else if matches!(
-                        s.kind,
-                        TExprKind::Let { .. }
-                            | TExprKind::Const { .. }
-                            | TExprKind::Set { .. }
-                    ) {
+                    } else if s.ty != RType::Never
+                        && matches!(
+                            s.kind,
+                            TExprKind::Let { .. }
+                                | TExprKind::Const { .. }
+                                | TExprKind::Set { .. }
+                        )
+                    {
                         let _ = writeln!(out, "        {sc};\n        ()");
                     } else {
                         let _ = writeln!(out, "        {sc}");
@@ -1805,6 +1899,9 @@ impl ExprEmitter<'_> {
                 then_br,
                 else_br,
             } => {
+                if cond.ty == RType::Never {
+                    return self.emit_expr(cond);
+                }
                 let cc = self.emit_expr(cond)?;
                 let tc = self.emit_expr(then_br)?;
                 let ec = self.emit_expr(else_br)?;

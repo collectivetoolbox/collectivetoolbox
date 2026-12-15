@@ -92,13 +92,29 @@ pub fn compile_graph_env_crates(
     umbrella_extra_top_mods: &[(&str, &str)],
 ) -> Result<BTreeMap<CrateBucket, EmittedCrateTree>> {
     let mut typed_consts = BTreeMap::new();
-    for &cgid in env.consts.keys() {
-        typed_consts.insert(cgid, typecheck_const(env, cgid)?);
+    for (&cgid, cdef) in &env.consts {
+        let tc = typecheck_const(env, cgid).with_context(|| {
+            format!(
+                "Failed typechecking const '{}' (mod {:?}, {})",
+                cdef.name,
+                cdef.loc.mod_path,
+                dc_gid_slug(cgid)
+            )
+        })?;
+        typed_consts.insert(cgid, tc);
     }
 
     let mut typed_routines = BTreeMap::new();
-    for &rgid in env.routines.keys() {
-        typed_routines.insert(rgid, typecheck_routine(env, rgid)?);
+    for (&rgid, rdef) in &env.routines {
+        let tr = typecheck_routine(env, rgid).with_context(|| {
+            format!(
+                "Failed typechecking routine '{}' (mod {:?}, {})",
+                rdef.name,
+                rdef.loc.mod_path,
+                dc_gid_slug(rgid)
+            )
+        })?;
+        typed_routines.insert(rgid, tr);
     }
 
     let mut out = BTreeMap::new();
@@ -143,14 +159,30 @@ pub fn compile_graph_env_single_crate(
     let mut typed_consts = BTreeMap::new();
     for (&cgid, cdef) in &env.consts {
         if cdef.loc.crate_bucket == crate_bucket {
-            typed_consts.insert(cgid, typecheck_const(env, cgid)?);
+            let tc = typecheck_const(env, cgid).with_context(|| {
+                format!(
+                    "Failed typechecking const '{}' (mod {:?}, {})",
+                    cdef.name,
+                    cdef.loc.mod_path,
+                    dc_gid_slug(cgid)
+                )
+            })?;
+            typed_consts.insert(cgid, tc);
         }
     }
 
     let mut typed_routines = BTreeMap::new();
     for (&rgid, rdef) in &env.routines {
         if rdef.loc.crate_bucket == crate_bucket {
-            typed_routines.insert(rgid, typecheck_routine(env, rgid)?);
+            let tr = typecheck_routine(env, rgid).with_context(|| {
+                format!(
+                    "Failed typechecking routine '{}' (mod {:?}, {})",
+                    rdef.name,
+                    rdef.loc.mod_path,
+                    dc_gid_slug(rgid)
+                )
+            })?;
+            typed_routines.insert(rgid, tr);
         }
     }
 

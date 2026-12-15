@@ -342,7 +342,7 @@ fn build_snapshot_resolver(
     pin_id: u128,
     is_head: bool,
 ) -> Result<Option<(Arc<SeedGraphIndex>, Arc<DatasetRuleResolver>)>> {
-    use ctb_storage_minimal::global_graph_layout::{
+    use ctb_formats_dcdata::global_graph_layout::{
         SYSTEM_REGION_END, SYSTEM_REGION_START,
     };
 
@@ -504,7 +504,7 @@ fn collect_direct_dc_refs_in_raw_type(ty: &RawType, out: &mut BTreeSet<u128>) {
                 collect_direct_dc_refs_in_raw_type(e, out);
             }
         }
-        RawType::Struct(SymRef::Dc(gid)) | RawType::Sym(SymRef::Dc(gid)) => {
+        RawType::Struct(SymRef::Dc(gid)) | RawType::Nominal(SymRef::Dc(gid)) => {
             out.insert(*gid);
         }
         _ => {}
@@ -523,11 +523,11 @@ fn collect_direct_dc_refs_in_expr(expr: &ExprNode, out: &mut BTreeSet<u128>) {
         | ExprNode::Continue
         | ExprNode::Fault
         | ExprNode::Nop => {}
-        ExprNode::ValueRef { ty_hint, sym } => {
-            if let Some(t) = ty_hint {
+        ExprNode::ValueRef { ty, target } => {
+            if let Some(t) = ty {
                 collect_direct_dc_refs_in_raw_type(t, out);
             }
-            if let SymRef::Dc(g) = sym {
+            if let SymRef::Dc(g) = target {
                 out.insert(*g);
             }
         }
@@ -542,16 +542,16 @@ fn collect_direct_dc_refs_in_expr(expr: &ExprNode, out: &mut BTreeSet<u128>) {
                 collect_direct_dc_refs_in_expr(e, out);
             }
         }
-        ExprNode::PosStructNew { struct_sym, fields } => {
-            if let SymRef::Dc(g) = struct_sym {
+        ExprNode::PosStructNew { target, fields } => {
+            if let SymRef::Dc(g) = target {
                 out.insert(*g);
             }
             for f in fields {
                 collect_direct_dc_refs_in_expr(f, out);
             }
         }
-        ExprNode::NamedStructNew { struct_sym, fields } => {
-            if let SymRef::Dc(g) = struct_sym {
+        ExprNode::NamedStructNew { target, fields } => {
+            if let SymRef::Dc(g) = target {
                 out.insert(*g);
             }
             for f in fields {
@@ -600,14 +600,12 @@ fn collect_direct_dc_refs_in_expr(expr: &ExprNode, out: &mut BTreeSet<u128>) {
             }
         }
         ExprNode::Const { ty, value, .. } => {
-            if let Some(t) = ty {
-                collect_direct_dc_refs_in_raw_type(t, out);
-            }
+            collect_direct_dc_refs_in_raw_type(ty, out);
             collect_direct_dc_refs_in_expr(value, out);
         }
-        ExprNode::Set { target, value } => {
-            if let SymRef::Dc(g) = target {
-                out.insert(*g);
+        ExprNode::Set { ty, value, .. } => {
+            if let Some(t) = ty {
+                collect_direct_dc_refs_in_raw_type(t, out);
             }
             collect_direct_dc_refs_in_expr(value, out);
         }
@@ -626,12 +624,12 @@ fn collect_direct_dc_refs_in_expr(expr: &ExprNode, out: &mut BTreeSet<u128>) {
                 collect_direct_dc_refs_in_expr(a, out);
             }
         }
-        ExprNode::InlineCall { callee, args } => {
-            collect_direct_dc_refs_in_raw_type(&callee.ret_ty, out);
-            for p in &callee.params {
+        ExprNode::InlineCall { routine, args } => {
+            collect_direct_dc_refs_in_raw_type(&routine.ret_ty, out);
+            for p in &routine.params {
                 collect_direct_dc_refs_in_raw_type(&p.ty, out);
             }
-            collect_direct_dc_refs_in_expr(&callee.body, out);
+            collect_direct_dc_refs_in_expr(&routine.body, out);
             for a in args {
                 collect_direct_dc_refs_in_expr(a, out);
             }
@@ -656,9 +654,18 @@ fn collect_direct_dc_refs_in_expr(expr: &ExprNode, out: &mut BTreeSet<u128>) {
                 collect_direct_dc_refs_in_expr(e, out);
             }
         }
-        ExprNode::CheckedConv { target_ty, expr }
-        | ExprNode::Bitcast { target_ty, expr }
-        | ExprNode::TotalConv { target_ty, expr }
+        ExprNode::CheckedConv {
+            dst_ty: target_ty,
+            expr,
+        }
+        | ExprNode::Bitcast {
+            dst_ty: target_ty,
+            expr,
+        }
+        | ExprNode::TotalConv {
+            dst_ty: target_ty,
+            expr,
+        }
         | ExprNode::OptionSome {
             inner_ty: target_ty,
             value: expr,
@@ -672,7 +679,7 @@ fn collect_direct_dc_refs_in_expr(expr: &ExprNode, out: &mut BTreeSet<u128>) {
             err: expr,
         }
         | ExprNode::WrapNominal {
-            nominal_ty: target_ty,
+            target_ty,
             inner: expr,
         } => {
             collect_direct_dc_refs_in_raw_type(target_ty, out);
@@ -680,9 +687,9 @@ fn collect_direct_dc_refs_in_expr(expr: &ExprNode, out: &mut BTreeSet<u128>) {
         }
         ExprNode::OptionNone(t) => collect_direct_dc_refs_in_raw_type(t, out),
         ExprNode::EnumVariant {
-            enum_sym, payload, ..
+            target, payload, ..
         } => {
-            if let SymRef::Dc(g) = enum_sym {
+            if let SymRef::Dc(g) = target {
                 out.insert(*g);
             }
             if let Some(p) = payload {
@@ -731,9 +738,7 @@ fn compute_decl_merkle_hashes(
                 }
             }
             RawGraphDeclPayload::Const(c) => {
-                if let Some(t) = &c.ty {
-                    collect_direct_dc_refs_in_raw_type(t, &mut refs);
-                }
+                collect_direct_dc_refs_in_raw_type(&c.ty, &mut refs);
                 collect_direct_dc_refs_in_expr(&c.value, &mut refs);
             }
             RawGraphDeclPayload::Routine(r) => {
@@ -1024,7 +1029,7 @@ pub fn generate_crate_files_for_nodes(
         let Some((sg, res)) = snap_pair else {
             continue;
         };
-        let targets = match sg.discover_system_wasm_substitute_targets() {
+        let targets = match sg.discover_stage0_wasm_substitute_targets(is_head) {
             Ok(t) => t,
             Err(err) if !is_head => {
                 warn_fmt!(
@@ -1035,9 +1040,6 @@ pub fn generate_crate_files_for_nodes(
             Err(err) => return Err(err),
         };
         for target in targets {
-            if !is_stage0_wasm_target(&target) {
-                continue;
-            }
             let rev_sha256 =
                 match sg.compute_substitute_target_revision_sha256(&target) {
                     Ok(d) => d,
@@ -1613,7 +1615,7 @@ pub fn generate_crate_files_for_nodes(
                                 aliases: BTreeSet::new(),
                                 pin_spans: Vec::new(),
                             });
-                        reg.aliases.insert((t.global_id, rev_sha));
+                        reg.aliases.insert((t.global_id, *rev_sha));
                         reg.pin_spans.push((
                             t.global_id,
                             t.kind.abi_kind_tag(),
@@ -1656,7 +1658,7 @@ pub fn generate_crate_files_for_nodes(
 
     // Emit `std_core/stage0_wasm.generated.rs` and `std_core/stage0_wasm/*.generated.rs`.
     let mut s0_root = GENERATED_RUST_HEADER.to_owned();
-    for (mod_ident, src) in &stage0_wasm_by_sha {
+    for (mod_ident, src) in stage0_wasm_by_sha.values() {
         all_files.insert(
             format!("std_core/stage0_wasm/{mod_ident}.generated.rs"),
             src.clone(),

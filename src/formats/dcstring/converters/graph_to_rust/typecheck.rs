@@ -982,8 +982,13 @@ impl<'a> FnChecker<'a> {
                 dc_gid_slug(callee_gid)
             )
         })?;
+        let any_never = args.iter().any(|a| a.ty == RType::Never);
         Ok(TExpr {
-            ty: rdef.ret_ty.clone(),
+            ty: if any_never {
+                RType::Never
+            } else {
+                rdef.ret_ty.clone()
+            },
             kind: TExprKind::TopCall {
                 callee_gid,
                 args,
@@ -1059,8 +1064,13 @@ impl<'a> FnChecker<'a> {
                     );
                     t_elems.push(te);
                 }
+                let any_never = t_elems.iter().any(|e| e.ty == RType::Never);
                 Ok(TExpr {
-                    ty: RType::List(Box::new(c_elem.clone())),
+                    ty: if any_never {
+                        RType::Never
+                    } else {
+                        RType::List(Box::new(c_elem.clone()))
+                    },
                     kind: TExprKind::List {
                         elem_ty: c_elem,
                         elems: t_elems,
@@ -1082,8 +1092,13 @@ impl<'a> FnChecker<'a> {
                     tys.push(te.ty.clone());
                     t_elems.push(te);
                 }
+                let any_never = tys.contains(&RType::Never);
                 Ok(TExpr {
-                    ty: RType::Tuple(tys),
+                    ty: if any_never {
+                        RType::Never
+                    } else {
+                        RType::Tuple(tys)
+                    },
                     kind: TExprKind::TupleNew(t_elems),
                 })
             }
@@ -1100,8 +1115,14 @@ impl<'a> FnChecker<'a> {
                     let f1 = fields.get(1).context("Missing limb 1")?;
                     let lo = self.check_expr(f0, Some(&RType::U64), false)?;
                     let hi = self.check_expr(f1, Some(&RType::U64), false)?;
+                    let out_ty =
+                        if lo.ty == RType::Never || hi.ty == RType::Never {
+                            RType::Never
+                        } else {
+                            cty.clone()
+                        };
                     return Ok(TExpr {
-                        ty: cty.clone(),
+                        ty: out_ty,
                         kind: TExprKind::Carrier128New {
                             lo: Box::new(lo),
                             hi: Box::new(hi),
@@ -1131,8 +1152,9 @@ impl<'a> FnChecker<'a> {
                     );
                     t_fields.push(te);
                 }
+                let any_never = t_fields.iter().any(|f| f.ty == RType::Never);
                 Ok(TExpr {
-                    ty: cty,
+                    ty: if any_never { RType::Never } else { cty },
                     kind: TExprKind::StructNew {
                         struct_gid: gid,
                         fields: t_fields,
@@ -1187,12 +1209,16 @@ impl<'a> FnChecker<'a> {
                     source_checked.push((decl_idx, fty, te));
                 }
 
+                let any_never = source_checked
+                    .iter()
+                    .any(|(_, _, te)| te.ty == RType::Never);
                 let cty = RType::NamedStruct(gid);
+                let out_ty = if any_never { RType::Never } else { cty.clone() };
                 if in_decl_order {
                     let ordered: Vec<TExpr> =
                         source_checked.into_iter().map(|(_, _, te)| te).collect();
                     return Ok(TExpr {
-                        ty: cty,
+                        ty: out_ty,
                         kind: TExprKind::StructNew {
                             struct_gid: gid,
                             fields: ordered,
@@ -1204,9 +1230,14 @@ impl<'a> FnChecker<'a> {
                 let mut by_decl: BTreeMap<usize, (LocalId, RType)> =
                     BTreeMap::new();
                 for (decl_idx, fty, te) in source_checked {
+                    let c_stmt_ty = if te.ty == RType::Never {
+                        RType::Never
+                    } else {
+                        RType::Void
+                    };
                     let tmp_id = self.alloc_local("__ns_fld", fty.clone(), false);
                     stmts.push(TExpr {
-                        ty: RType::Void,
+                        ty: c_stmt_ty,
                         kind: TExprKind::Const {
                             id: tmp_id,
                             value: Box::new(te),
@@ -1229,14 +1260,14 @@ impl<'a> FnChecker<'a> {
                     });
                 }
                 stmts.push(TExpr {
-                    ty: cty.clone(),
+                    ty: cty,
                     kind: TExprKind::StructNew {
                         struct_gid: gid,
                         fields: ordered_refs,
                     },
                 });
                 Ok(TExpr {
-                    ty: cty,
+                    ty: out_ty,
                     kind: TExprKind::Block(stmts),
                 })
             }
@@ -1358,14 +1389,19 @@ impl<'a> FnChecker<'a> {
                             "128-bit carrier with index {index} out of range 0..=1"
                         );
                         let tv = self.check_expr(value, Some(&RType::U64), false)?;
-                        let out_ty = tb.ty.clone();
+                        let base_ty = tb.ty.clone();
+                        let out_ty = if tv.ty == RType::Never {
+                            RType::Never
+                        } else {
+                            base_ty.clone()
+                        };
                         Ok(TExpr {
-                            ty: out_ty.clone(),
+                            ty: out_ty,
                             kind: TExprKind::Carrier128With {
                                 base: Box::new(tb),
                                 index: *index,
                                 value: Box::new(tv),
-                                signed: out_ty == RType::I128,
+                                signed: base_ty == RType::I128,
                             },
                         })
                     }
@@ -1375,8 +1411,13 @@ impl<'a> FnChecker<'a> {
                             .context("Tuple with index out of bounds")?
                             .clone();
                         let tv = self.check_expr(value, Some(&slot_ty), false)?;
+                        let out_ty = if tv.ty == RType::Never {
+                            RType::Never
+                        } else {
+                            RType::Tuple(elems.clone())
+                        };
                         Ok(TExpr {
-                            ty: RType::Tuple(elems.clone()),
+                            ty: out_ty,
                             kind: TExprKind::TupleWith {
                                 elem_tys: elems,
                                 base: Box::new(tb),
@@ -1398,7 +1439,11 @@ impl<'a> FnChecker<'a> {
                             .ty
                             .clone();
                         let tv = self.check_expr(value, Some(&slot_ty), false)?;
-                        let out_ty = tb.ty.clone();
+                        let out_ty = if tv.ty == RType::Never {
+                            RType::Never
+                        } else {
+                            tb.ty.clone()
+                        };
                         Ok(TExpr {
                             ty: out_ty,
                             kind: TExprKind::StructWith {
@@ -1440,8 +1485,13 @@ impl<'a> FnChecker<'a> {
                     .ty
                     .clone();
                 let tv = self.check_expr(value, Some(&slot_ty), false)?;
+                let out_ty = if tv.ty == RType::Never {
+                    RType::Never
+                } else {
+                    RType::NamedStruct(sgid)
+                };
                 Ok(TExpr {
-                    ty: RType::NamedStruct(sgid),
+                    ty: out_ty,
                     kind: TExprKind::StructWith {
                         struct_gid: sgid,
                         base: Box::new(tb),
@@ -1453,8 +1503,13 @@ impl<'a> FnChecker<'a> {
             ExprNode::BufNew { elem_ty, cap } => {
                 let c_elem = self.env.canonicalize_type(elem_ty, self.scope_id)?;
                 let t_cap = self.check_expr(cap, Some(&RType::U64), false)?;
+                let out_ty = if t_cap.ty == RType::Never {
+                    RType::Never
+                } else {
+                    RType::Buf(Box::new(c_elem.clone()))
+                };
                 Ok(TExpr {
-                    ty: RType::Buf(Box::new(c_elem.clone())),
+                    ty: out_ty,
                     kind: TExprKind::BufNew {
                         elem_ty: c_elem,
                         cap: Box::new(t_cap),
@@ -1544,10 +1599,16 @@ impl<'a> FnChecker<'a> {
                     }
                     None => None,
                 };
+                let init_never =
+                    t_init.as_ref().is_some_and(|e| e.ty == RType::Never);
                 let lid = self.alloc_local(name, cty, true);
                 self.lexical_vars.push((name.clone(), lid));
                 Ok(TExpr {
-                    ty: RType::Void,
+                    ty: if init_never {
+                        RType::Never
+                    } else {
+                        RType::Void
+                    },
                     kind: TExprKind::Let {
                         id: lid,
                         init: t_init,
@@ -1562,10 +1623,15 @@ impl<'a> FnChecker<'a> {
                     "const '{name}' value type {:?} != {cty:?}",
                     tv.ty
                 );
+                let val_never = tv.ty == RType::Never;
                 let lid = self.alloc_local(name, cty, false);
                 self.lexical_vars.push((name.clone(), lid));
                 Ok(TExpr {
-                    ty: RType::Void,
+                    ty: if val_never {
+                        RType::Never
+                    } else {
+                        RType::Void
+                    },
                     kind: TExprKind::Const {
                         id: lid,
                         value: Box::new(tv),
@@ -1592,8 +1658,13 @@ impl<'a> FnChecker<'a> {
                     "set '{name}' value {:?} != {lty:?}",
                     tv.ty
                 );
+                let val_never = tv.ty == RType::Never;
                 Ok(TExpr {
-                    ty: RType::Void,
+                    ty: if val_never {
+                        RType::Never
+                    } else {
+                        RType::Void
+                    },
                     kind: TExprKind::Set {
                         id: lid,
                         value: Box::new(tv),
@@ -2352,6 +2423,8 @@ impl<'a> FnChecker<'a> {
             typed_args.push(ta);
         }
 
+        let any_arg_never = arg_tys.contains(&RType::Never);
+
         if let Some(nid) = forced_nested {
             let nsig = self
                 .lexical_nested
@@ -2362,7 +2435,11 @@ impl<'a> FnChecker<'a> {
             let packed =
                 Self::pack_slurpy_args(&nsig.param_tys, nsig.is_slurpy, typed_args)?;
             return Ok(TExpr {
-                ty: nsig.ret_ty,
+                ty: if any_arg_never {
+                    RType::Never
+                } else {
+                    nsig.ret_ty
+                },
                 kind: TExprKind::NestedCall {
                     nested_id: nid,
                     args: packed,
@@ -2389,12 +2466,16 @@ impl<'a> FnChecker<'a> {
                     if in_tail && nsig.ret_ty == self.ret_ty {
                         self.has_self_tail = true;
                         return Ok(TExpr {
-                            ty: nsig.ret_ty,
+                            ty: RType::Never,
                             kind: TExprKind::SelfTailCall(packed),
                         });
                     }
                     return Ok(TExpr {
-                        ty: nsig.ret_ty,
+                        ty: if any_arg_never {
+                            RType::Never
+                        } else {
+                            nsig.ret_ty
+                        },
                         kind: TExprKind::NestedCall {
                             nested_id: self_nid,
                             args: packed,
@@ -2416,7 +2497,11 @@ impl<'a> FnChecker<'a> {
                     typed_args,
                 )?;
                 return Ok(TExpr {
-                    ty: nsig.ret_ty,
+                    ty: if any_arg_never {
+                        RType::Never
+                    } else {
+                        nsig.ret_ty
+                    },
                     kind: TExprKind::NestedCall {
                         nested_id: nsig.id,
                         args: packed,
@@ -2460,13 +2545,17 @@ impl<'a> FnChecker<'a> {
         {
             self.has_self_tail = true;
             return Ok(TExpr {
-                ty: rdef.ret_ty.clone(),
+                ty: RType::Never,
                 kind: TExprKind::SelfTailCall(packed),
             });
         }
 
         Ok(TExpr {
-            ty: rdef.ret_ty.clone(),
+            ty: if any_arg_never {
+                RType::Never
+            } else {
+                rdef.ret_ty.clone()
+            },
             kind: TExprKind::TopCall {
                 callee_gid,
                 args: packed,

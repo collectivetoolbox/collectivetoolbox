@@ -5803,6 +5803,32 @@ impl SeedGraphIndex {
         self.discover_wasm_substitute_targets_inner_filtered(true, &|_| true)
     }
 
+    /// Discovers only Stage 0 `.WASM` substitute targets (`SupervisorKernel`,
+    /// `StandaloneWasm`, `StandaloneWasmValueNode`, and `WasmConverter`) active at
+    /// this snapshot without inspecting StageL/StageR routines or computable Dc documents.
+    ///
+    /// # Errors
+    /// Returns an error if `strict` is `true` and any Stage 0 `.WASM` target fails
+    /// shorthand global-ID resolution or decomposition inspection.
+    pub fn discover_stage0_wasm_substitute_targets(
+        &self,
+        strict: bool,
+    ) -> Result<Vec<SystemWasmSubstituteTarget>> {
+        Ok(self
+            .discover_wasm_substitute_targets_inner_filtered(strict, &|_| false)?
+            .into_iter()
+            .filter(|t| {
+                matches!(
+                    t.kind,
+                    SystemWasmSubstituteTargetKind::SupervisorKernel
+                        | SystemWasmSubstituteTargetKind::StandaloneWasm
+                        | SystemWasmSubstituteTargetKind::StandaloneWasmValueNode { .. }
+                        | SystemWasmSubstituteTargetKind::WasmConverter { .. }
+                )
+            })
+            .collect())
+    }
+
     /// Resolves the [`SystemWasmSubstituteTarget`] descriptor for a single `subject`
     /// without inspecting unrelated StageL/StageR graph routines.
     ///
@@ -6429,16 +6455,23 @@ impl SeedGraphIndex {
             SystemWasmSubstituteTargetKind::StageLConverter { .. }
             | SystemWasmSubstituteTargetKind::StageLRoutineBytes => {
                 buf.push(5);
-                let entry_tokens =
-                    crate::stagel3::seed_linker::build_entry_module_for_graph_routine_dc(
-                        target_dc, self,
-                    )?;
-                let bundled =
-                    crate::stagel3::seed_linker::bundle_dc_module_dependencies(
-                        &entry_tokens,
-                        self,
-                    )?;
-                push_dc_chars(&mut buf, &bundled, &mut watch_out);
+                if !self.try_push_fast_stagel_closure_digest(
+                    target.subject,
+                    &[],
+                    &mut buf,
+                    &mut watch_out,
+                )? {
+                    let entry_tokens =
+                        crate::stagel3::seed_linker::build_entry_module_for_graph_routine_dc(
+                            target_dc, self,
+                        )?;
+                    let bundled =
+                        crate::stagel3::seed_linker::bundle_dc_module_dependencies(
+                            &entry_tokens,
+                            self,
+                        )?;
+                    push_dc_chars(&mut buf, &bundled, &mut watch_out);
+                }
                 let (conv_def_id, conv_toks) = self
                     .resolve_active_converter_routine(
                         sh(DC_BEGIN_MODULE),
@@ -6463,27 +6496,43 @@ impl SeedGraphIndex {
             | SystemWasmSubstituteTargetKind::StageRRoutineBytes
             | SystemWasmSubstituteTargetKind::StageLRoutineDcs
             | SystemWasmSubstituteTargetKind::StageRRoutineDcs => {
-                let entry_tokens = if matches!(
+                const STAGER_STDLIB_NS: &[&str] = &[
+                    "std/i128",
+                    "std/u128",
+                    "std/dc_val",
+                    "std/bigint",
+                    "std/rat",
+                    "std/dcmst",
+                    "std/dcs",
+                ];
+                let is_dcs_abi = matches!(
                     target.kind,
                     SystemWasmSubstituteTargetKind::StageLRoutineDcs
                         | SystemWasmSubstituteTargetKind::StageRRoutineDcs
-                ) {
-                    buf.push(6);
-                    crate::stagel3::seed_linker::build_stager_dcs_entry_module_for_graph_routine_dc(
-                        target_dc, self,
-                    )?
-                } else {
-                    buf.push(7);
-                    crate::stagel3::seed_linker::build_stager_bytes_entry_module_for_graph_routine_dc(
-                        target_dc, self,
-                    )?
-                };
-                let bundled =
-                    crate::stagel3::seed_linker::bundle_dc_module_dependencies(
-                        &entry_tokens,
-                        self,
-                    )?;
-                push_dc_chars(&mut buf, &bundled, &mut watch_out);
+                );
+                buf.push(if is_dcs_abi { 6 } else { 7 });
+                if !self.try_push_fast_stagel_closure_digest(
+                    target.subject,
+                    STAGER_STDLIB_NS,
+                    &mut buf,
+                    &mut watch_out,
+                )? {
+                    let entry_tokens = if is_dcs_abi {
+                        crate::stagel3::seed_linker::build_stager_dcs_entry_module_for_graph_routine_dc(
+                            target_dc, self,
+                        )?
+                    } else {
+                        crate::stagel3::seed_linker::build_stager_bytes_entry_module_for_graph_routine_dc(
+                            target_dc, self,
+                        )?
+                    };
+                    let bundled =
+                        crate::stagel3::seed_linker::bundle_dc_module_dependencies(
+                            &entry_tokens,
+                            self,
+                        )?;
+                    push_dc_chars(&mut buf, &bundled, &mut watch_out);
+                }
                 let chain = self
                     .resolve_active_converter_chain(
                         sh(DC_BEGIN_STAGER_MODULE),
@@ -6509,57 +6558,29 @@ impl SeedGraphIndex {
                             )?;
                         }
                         ActiveConverterBody::StageL(_) => {
-                            static STAGEL_STEP_CLOSURE_CACHE: std::sync::OnceLock<
-                                std::sync::Mutex<
-                                    HashMap<
-                                        (u64, DcShorthand),
-                                        Arc<Vec<DcChar>>,
-                                    >,
-                                >,
-                            > = std::sync::OnceLock::new();
-
-                            let step_key = (self.instance_id(), step.subject);
-                            let cache = STAGEL_STEP_CLOSURE_CACHE
-                                .get_or_init(|| {
-                                    std::sync::Mutex::new(HashMap::new())
-                                });
-                            let cached_bundled = cache
-                                .lock()
-                                .ok()
-                                .and_then(|g| g.get(&step_key).cloned());
-                            let bundled_step =
-                                if let Some(hit) = cached_bundled {
-                                    hit
-                                } else {
-                                    let step_dc = DcChar::from_u128(
-                                        step.subject.to_global_id()?,
-                                    );
-                                    let step_entry = crate::stagel3::seed_linker::build_entry_module_for_graph_routine_dc(
-                                        step_dc,
-                                        self,
-                                    )?;
-                                    let full = Arc::new(
-                                        crate::stagel3::seed_linker::bundle_dc_module_dependencies(
-                                            &step_entry,
-                                            self,
-                                        )?,
-                                    );
-                                    if let Ok(mut guard) = cache.lock() {
-                                        if guard.len() >= 1024 {
-                                            guard.clear();
-                                        }
-                                        guard.insert(
-                                            step_key,
-                                            Arc::clone(&full),
-                                        );
-                                    }
-                                    full
-                                };
-                            push_dc_chars(
+                            if !self.try_push_fast_stagel_closure_digest(
+                                step.subject,
+                                &[],
                                 &mut buf,
-                                &bundled_step,
                                 &mut watch_out,
-                            );
+                            )? {
+                                let step_dc = DcChar::from_u128(
+                                    step.subject.to_global_id()?,
+                                );
+                                let step_entry = crate::stagel3::seed_linker::build_entry_module_for_graph_routine_dc(
+                                    step_dc,
+                                    self,
+                                )?;
+                                let full = crate::stagel3::seed_linker::bundle_dc_module_dependencies(
+                                    &step_entry,
+                                    self,
+                                )?;
+                                push_dc_chars(
+                                    &mut buf,
+                                    &full,
+                                    &mut watch_out,
+                                );
+                            }
                         }
                     }
                 }
@@ -6610,6 +6631,412 @@ impl SeedGraphIndex {
             let _ = write!(hex, "{b:02x}");
         }
         Ok(hex)
+    }
+
+    fn try_push_fast_stagel_closure_digest(
+        &self,
+        root_subj: DcShorthand,
+        extra_namespaces: &[&str],
+        buf: &mut Vec<u8>,
+        watch_out: &mut Option<(
+            &mut HashSet<DcShorthand>,
+            &mut HashSet<Vec<u32>>,
+        )>,
+    ) -> Result<bool> {
+        struct StageLItemClosureEntry {
+            global_id: u128,
+            own_sha256: [u8; 32],
+            raw_dcs: Vec<DcShorthand>,
+            raw_fp_sigs: Vec<Vec<u32>>,
+        }
+        struct StageLSnapshotClosureCache {
+            items: HashMap<DcShorthand, StageLItemClosureEntry>,
+            ns_members: HashMap<Vec<u32>, Vec<DcShorthand>>,
+        }
+
+        fn extract_own_ns_sigs(chars: &[DcChar]) -> Vec<Vec<u32>> {
+            use crate::dc::{
+                DC_BEGIN_FORMAT_REPRESENTATION, DC_BEGIN_LIST,
+                DC_BEGIN_LITERAL, DC_EM3_MODULE_PATH,
+                DC_END_FORMAT_REPRESENTATION, DC_END_LIST, DC_END_LITERAL,
+                DC_FILE_PATH_DELIMITER, DC_LIST_ELEMENT_SEPARATOR,
+                DC_NAMESPACE_DECL,
+            };
+            let mut out = Vec::new();
+            let mut idx = 0usize;
+            while let Some(&ch) = chars.get(idx) {
+                if ch == DC_NAMESPACE_DECL
+                    && let Some(&next_ch) = chars.get(idx.saturating_add(1))
+                {
+                    if next_ch == DC_EM3_MODULE_PATH
+                        && chars.get(idx.saturating_add(2))
+                            == Some(&DC_BEGIN_LIST)
+                    {
+                        let mut depth = 0usize;
+                        let mut cursor = idx.saturating_add(2);
+                        let mut sig = Vec::new();
+                        while let Some(&fch) = chars.get(cursor) {
+                            cursor = cursor.saturating_add(1);
+                            if fch == DC_BEGIN_LIST {
+                                depth = depth.saturating_add(1);
+                            } else if fch == DC_END_LIST {
+                                depth = depth.saturating_sub(1);
+                                if depth == 0 {
+                                    break;
+                                }
+                            } else if fch == DC_LIST_ELEMENT_SEPARATOR {
+                                sig.push(u32::from(b'/'));
+                            } else if let DcShorthand::Unicode(cp) =
+                                DcShorthand::from_global_id(fch.to_u128())
+                            {
+                                sig.push(cp);
+                            }
+                        }
+                        if !sig.is_empty() {
+                            out.push(sig);
+                        }
+                    } else if next_ch == DC_BEGIN_FORMAT_REPRESENTATION
+                        || next_ch == DC_BEGIN_LITERAL
+                    {
+                        let close_ch =
+                            if next_ch == DC_BEGIN_FORMAT_REPRESENTATION {
+                                DC_END_FORMAT_REPRESENTATION
+                            } else {
+                                DC_END_LITERAL
+                            };
+                        let mut depth = 0usize;
+                        let mut cursor = idx.saturating_add(1);
+                        let mut sig = Vec::new();
+                        while let Some(&fch) = chars.get(cursor) {
+                            cursor = cursor.saturating_add(1);
+                            if fch == next_ch {
+                                depth = depth.saturating_add(1);
+                            } else if fch == close_ch {
+                                depth = depth.saturating_sub(1);
+                                if depth == 0 {
+                                    break;
+                                }
+                            } else if fch == DC_FILE_PATH_DELIMITER {
+                                sig.push(u32::from(b'/'));
+                            } else if let DcShorthand::Unicode(cp) =
+                                DcShorthand::from_global_id(fch.to_u128())
+                            {
+                                sig.push(cp);
+                            }
+                        }
+                        if !sig.is_empty() {
+                            out.push(sig);
+                        }
+                    }
+                }
+                idx = idx.saturating_add(1);
+            }
+            out
+        }
+
+        fn record_item_footprint(
+            chars: &[DcChar],
+        ) -> (Vec<DcShorthand>, Vec<Vec<u32>>) {
+            use crate::dc::{
+                DC_BEGIN_FORMAT_REPRESENTATION, DC_BEGIN_LIST,
+                DC_BEGIN_LITERAL, DC_BEGIN_USE_IMPORT, DC_EM3_MODULE_PATH,
+                DC_END_FORMAT_REPRESENTATION, DC_END_LIST, DC_END_LITERAL,
+                DC_FILE_PATH_DELIMITER, DC_LIST_ELEMENT_SEPARATOR,
+                DC_NAMESPACE_DECL,
+            };
+            let mut watch_dcs: HashSet<DcShorthand> = HashSet::new();
+            let mut watch_fp_sigs: HashSet<Vec<u32>> = HashSet::new();
+            watch_dcs.insert(DcShorthand::Short(2580));
+            let mut idx = 0usize;
+            while let Some(&ch) = chars.get(idx) {
+                let sh_tok = DcShorthand::from_global_id(ch.to_u128());
+                watch_dcs.insert(sh_tok);
+                if sh_tok == DcShorthand::Short(2535) {
+                    watch_dcs.insert(DcShorthand::Short(2536));
+                } else if sh_tok == DcShorthand::Short(2536) {
+                    watch_dcs.insert(DcShorthand::Short(2535));
+                }
+                if (ch == DC_NAMESPACE_DECL || ch == DC_BEGIN_USE_IMPORT)
+                    && let Some(&next_ch) = chars.get(idx.saturating_add(1))
+                {
+                    if next_ch == DC_EM3_MODULE_PATH
+                        && chars.get(idx.saturating_add(2))
+                            == Some(&DC_BEGIN_LIST)
+                    {
+                        let mut depth = 0usize;
+                        let mut cursor = idx.saturating_add(2);
+                        let mut sig = Vec::new();
+                        while let Some(&fch) = chars.get(cursor) {
+                            cursor = cursor.saturating_add(1);
+                            if fch == DC_BEGIN_LIST {
+                                depth = depth.saturating_add(1);
+                            } else if fch == DC_END_LIST {
+                                depth = depth.saturating_sub(1);
+                                if depth == 0 {
+                                    break;
+                                }
+                            } else if fch == DC_LIST_ELEMENT_SEPARATOR {
+                                sig.push(u32::from(b'/'));
+                            } else if let DcShorthand::Unicode(cp) =
+                                DcShorthand::from_global_id(fch.to_u128())
+                            {
+                                sig.push(cp);
+                            }
+                        }
+                        if !sig.is_empty() {
+                            watch_fp_sigs.insert(sig);
+                        }
+                    } else if next_ch == DC_BEGIN_FORMAT_REPRESENTATION
+                        || next_ch == DC_BEGIN_LITERAL
+                    {
+                        let close_ch =
+                            if next_ch == DC_BEGIN_FORMAT_REPRESENTATION {
+                                DC_END_FORMAT_REPRESENTATION
+                            } else {
+                                DC_END_LITERAL
+                            };
+                        let mut depth = 0usize;
+                        let mut cursor = idx.saturating_add(1);
+                        let mut sig = Vec::new();
+                        while let Some(&fch) = chars.get(cursor) {
+                            cursor = cursor.saturating_add(1);
+                            if fch == next_ch {
+                                depth = depth.saturating_add(1);
+                            } else if fch == close_ch {
+                                depth = depth.saturating_sub(1);
+                                if depth == 0 {
+                                    break;
+                                }
+                            } else if fch == DC_FILE_PATH_DELIMITER {
+                                sig.push(u32::from(b'/'));
+                            } else if let DcShorthand::Unicode(cp) =
+                                DcShorthand::from_global_id(fch.to_u128())
+                            {
+                                sig.push(cp);
+                            }
+                        }
+                        if !sig.is_empty() {
+                            watch_fp_sigs.insert(sig);
+                        }
+                    }
+                }
+                idx = idx.saturating_add(1);
+            }
+            (
+                watch_dcs.into_iter().collect(),
+                watch_fp_sigs.into_iter().collect(),
+            )
+        }
+
+        static SNAPSHOT_CLOSURE_CACHE: std::sync::OnceLock<
+            std::sync::Mutex<HashMap<u64, Arc<StageLSnapshotClosureCache>>>,
+        > = std::sync::OnceLock::new();
+
+        let cache = SNAPSHOT_CLOSURE_CACHE
+            .get_or_init(|| std::sync::Mutex::new(HashMap::new()));
+        let inst_id = self.instance_id();
+        let existing =
+            cache.lock().ok().and_then(|g| g.get(&inst_id).cloned());
+        let snap_idx = if let Some(hit) = existing {
+            hit
+        } else {
+            let mut decomp_subjects: BTreeSet<DcShorthand> = BTreeSet::new();
+            for (&(subj, prop, _), &(has_a_id, has_val_id)) in
+                &self.active_multi_props
+            {
+                if prop != sh(DC_CANONICAL_DECOMPOSITION)
+                    && prop != sh(DC_DECOMPOSITION)
+                    && prop != sh(DC_SEMANTIC_DECOMPOSITION)
+                {
+                    continue;
+                }
+                if let Some(pin_id) = self.system_block_most_recent_node_id
+                    && (has_a_id > pin_id || has_val_id > pin_id)
+                {
+                    continue;
+                }
+                if let DcShorthand::Long(nid) = subj
+                    && (!self.is_node_active(nid)
+                        || self
+                            .system_block_most_recent_node_id
+                            .is_some_and(|p| nid > p))
+                {
+                    continue;
+                }
+                decomp_subjects.insert(subj);
+            }
+            let decomp_props = [
+                sh(DC_CANONICAL_DECOMPOSITION),
+                sh(DC_DECOMPOSITION),
+                sh(DC_SEMANTIC_DECOMPOSITION),
+            ];
+            let mut items: HashMap<DcShorthand, StageLItemClosureEntry> =
+                HashMap::new();
+            let mut ns_members: HashMap<Vec<u32>, Vec<DcShorthand>> =
+                HashMap::new();
+            for subj in decomp_subjects {
+                let mut found_node_tokens: Option<&[DcShorthand]> = None;
+                'prop_scan: for &p_sh in &decomp_props {
+                    for entry in self.get_multi_properties(subj, p_sh) {
+                        if self
+                            .get_direct_objects(
+                                sh(DC_IN_CONTEXT_OF),
+                                DcShorthand::Long(entry.has_a_id),
+                            )
+                            .is_empty()
+                            && let DcShorthand::Long(nid) = entry.value
+                            && let Some(node) = self.get_active_node(nid)
+                            && self.tokens_are_stagel_item_or_module(
+                                &node.tokens,
+                            )
+                        {
+                            found_node_tokens = Some(&node.tokens);
+                            break 'prop_scan;
+                        }
+                    }
+                }
+                let Some(raw_toks) = found_node_tokens else {
+                    continue;
+                };
+                let Ok(gid) = subj.to_global_id() else {
+                    continue;
+                };
+                let expanded_sh = self.expand_interned_string_nodes(raw_toks);
+                let mut chars = Vec::with_capacity(expanded_sh.len());
+                let mut ok_chars = true;
+                for t in expanded_sh {
+                    match t.to_global_id() {
+                        Ok(g) => chars.push(DcChar::from_u128(g)),
+                        Err(_) => {
+                            ok_chars = false;
+                            break;
+                        }
+                    }
+                }
+                if !ok_chars {
+                    continue;
+                }
+                let meta = self.resolve_stagel_routine_metadata(subj);
+                let stripped =
+                    crate::stagel3::dc_tokens::strip_comment_frames(&chars);
+                let mut h = Sha256::new();
+                h.update(b"ctb-stagel-item-v3");
+                h.update(gid.to_le_bytes());
+                h.update([u8::from(meta.is_pub)]);
+                if let Some(ref nm) = meta.name {
+                    h.update([1]);
+                    h.update((nm.len() as u64).to_le_bytes());
+                    h.update(nm.as_bytes());
+                } else {
+                    h.update([0]);
+                }
+                if let Some(ref hns) = meta.home_namespace {
+                    h.update([1]);
+                    h.update((hns.len() as u64).to_le_bytes());
+                    h.update(hns.as_bytes());
+                    let sig: Vec<u32> = hns.chars().map(u32::from).collect();
+                    ns_members.entry(sig).or_default().push(subj);
+                } else {
+                    h.update([0]);
+                }
+                for ns_sig in extract_own_ns_sigs(&stripped) {
+                    ns_members.entry(ns_sig).or_default().push(subj);
+                }
+                h.update((stripped.len() as u64).to_le_bytes());
+                for ch in &stripped {
+                    h.update(ch.to_u128().to_le_bytes());
+                }
+                let (raw_dcs, raw_fp_sigs) = record_item_footprint(&stripped);
+                items.insert(
+                    subj,
+                    StageLItemClosureEntry {
+                        global_id: gid,
+                        own_sha256: h.finalize().into(),
+                        raw_dcs,
+                        raw_fp_sigs,
+                    },
+                );
+            }
+            let built = Arc::new(StageLSnapshotClosureCache {
+                items,
+                ns_members,
+            });
+            if let Ok(mut guard) = cache.lock() {
+                if guard.len() >= 32 {
+                    guard.clear();
+                }
+                guard.insert(inst_id, Arc::clone(&built));
+            }
+            built
+        };
+
+        if !snap_idx.items.contains_key(&root_subj) {
+            return Ok(false);
+        }
+
+        let mut visited_subjs: HashSet<DcShorthand> = HashSet::new();
+        let mut visited_ns: HashSet<Vec<u32>> = HashSet::new();
+        let mut queue: Vec<DcShorthand> = vec![root_subj];
+        for ns in extra_namespaces {
+            let sig: Vec<u32> = ns.chars().map(u32::from).collect();
+            if visited_ns.insert(sig.clone()) {
+                if let Some((_, wfp)) = watch_out.as_mut() {
+                    wfp.insert(sig.clone());
+                }
+                if let Some(members) = snap_idx.ns_members.get(&sig) {
+                    queue.extend(members.iter().copied());
+                }
+            }
+        }
+
+        let mut digests: Vec<(u128, [u8; 32])> = Vec::new();
+        while let Some(cur) = queue.pop() {
+            if !visited_subjs.insert(cur) {
+                continue;
+            }
+            let Some(entry) = snap_idx.items.get(&cur) else {
+                continue;
+            };
+            digests.push((entry.global_id, entry.own_sha256));
+            if let Some((wd, wfp)) = watch_out.as_mut() {
+                wd.insert(cur);
+                for &d in &entry.raw_dcs {
+                    wd.insert(d);
+                }
+                for sig in &entry.raw_fp_sigs {
+                    wfp.insert(sig.clone());
+                }
+            }
+            for &dep_tok in &entry.raw_dcs {
+                if !visited_subjs.contains(&dep_tok)
+                    && snap_idx.items.contains_key(&dep_tok)
+                {
+                    queue.push(dep_tok);
+                }
+            }
+            for sig in &entry.raw_fp_sigs {
+                if visited_ns.insert(sig.clone())
+                    && let Some(members) = snap_idx.ns_members.get(sig)
+                {
+                    for &m in members {
+                        if !visited_subjs.contains(&m) {
+                            queue.push(m);
+                        }
+                    }
+                }
+            }
+        }
+
+        digests.sort_unstable_by_key(|(gid, _)| *gid);
+        buf.extend_from_slice(b"ctb-fast-stagel-closure-v3");
+        // Reason for fallback: digests length in memory never exceeds u64::MAX on 32/64-bit targets.
+        let count_u64 = u64::try_from(digests.len()).unwrap_or(u64::MAX);
+        buf.extend_from_slice(&count_u64.to_le_bytes());
+        for (gid, sha) in digests {
+            buf.extend_from_slice(&gid.to_le_bytes());
+            buf.extend_from_slice(&sha);
+        }
+        Ok(true)
     }
 }
 
