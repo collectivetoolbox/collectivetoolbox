@@ -1,6 +1,6 @@
 EM3
     filter rm_comments_in_strings " /* */
-    filter rm_comments_in_strings " // 
+    filter rm_comments_in_strings " //
     filter call_regexp_common C++
     filter remove_matches ^\s*:(?:\s|$)
     filter remove_matches ^\s*#(?!!)
@@ -10,7 +10,11 @@ StageL
     filter remove_matches ^\s*#
     extension stagel
     3rd_gen_scale 1.00
-StageL Intermediate
+StageL 2
+    filter remove_matches ^\s*:(?:\s|$)
+    extension sl
+    3rd_gen_scale 1.00
+StageL 2 Intermediate
     filter remove_matches ^\s*:(?:\s|$)
     extension sli
     3rd_gen_scale 1.00
