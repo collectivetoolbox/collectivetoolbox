@@ -353,27 +353,30 @@ impl GraphEnv {
             let ns_key = item.namespace.as_ref().map(|s| s.join("/"));
             match item.payload {
                 RawGraphDeclPayload::Struct(s) => {
-                    if let Some(ref ns) = item.namespace {
-                        let ns_slice = ns.as_slice();
-                        if ns_slice == ["std", "dc_val"] && s.name == "dcVal" {
-                            env.std_targets.dcval_struct_gid = Some(item.gid);
-                        } else if ns_slice == ["std", "u128"]
-                            && s.name == "u128Val"
-                        {
-                            env.std_targets.u128val_struct_gid = Some(item.gid);
-                        } else if ns_slice == ["std", "i128"]
-                            && s.name == "i128Val"
-                        {
-                            env.std_targets.i128val_struct_gid = Some(item.gid);
-                        } else if ns_slice == ["std", "bigint"]
-                            && s.name == "bigInt"
-                        {
-                            env.std_targets.bigint_struct_gid = Some(item.gid);
-                        } else if ns_slice == ["std", "rat"]
-                            && s.name == "ratVal"
-                        {
-                            env.std_targets.ratval_struct_gid = Some(item.gid);
-                        }
+                    let ns_slice =
+                        item.namespace.as_deref().unwrap_or_default(); // Reason for fallback: pre-namespace or historical items match by permanent System-graph entity GID below.
+                    if item.gid == 8_589_980_641
+                        || ((ns_slice == ["std", "dc_val"]
+                            || ns_slice == ["std", "dctf"])
+                            && s.name == "dcVal")
+                    {
+                        env.std_targets.dcval_struct_gid = Some(item.gid);
+                    } else if item.gid == 8_589_980_643
+                        || (ns_slice == ["std", "u128"] && s.name == "u128Val")
+                    {
+                        env.std_targets.u128val_struct_gid = Some(item.gid);
+                    } else if item.gid == 8_589_980_642
+                        || (ns_slice == ["std", "i128"] && s.name == "i128Val")
+                    {
+                        env.std_targets.i128val_struct_gid = Some(item.gid);
+                    } else if item.gid == 8_589_982_082
+                        || (ns_slice == ["std", "bigint"] && s.name == "bigInt")
+                    {
+                        env.std_targets.bigint_struct_gid = Some(item.gid);
+                    } else if item.gid == 8_589_982_083
+                        || (ns_slice == ["std", "rat"] && s.name == "ratVal")
+                    {
+                        env.std_targets.ratval_struct_gid = Some(item.gid);
                     }
                     if s.is_pub
                         && let Some(ref nk) = ns_key
@@ -492,16 +495,22 @@ impl GraphEnv {
                     ));
                 }
                 RawGraphDeclPayload::Routine(r) => {
-                    if r.is_pub
-                        && let Some(ref nk) = ns_key
-                    {
-                        env.exported_routines
-                            .entry((nk.clone(), r.name.clone()))
-                            .or_default()
-                            .push(item.gid);
-                        if nk == "std/dcs" && r.name == "decodeDcsDctf" {
+                    if r.is_pub {
+                        if let Some(ref nk) = ns_key {
+                            env.exported_routines
+                                .entry((nk.clone(), r.name.clone()))
+                                .or_default()
+                                .push(item.gid);
+                        }
+                        if item.gid == 8_589_987_673
+                            || (ns_key.as_deref() == Some("std/dcs")
+                                && r.name == "decodeDcsDctf")
+                        {
                             env.std_targets.dcs_decode_dctf = Some(item.gid);
-                        } else if nk == "std/dcs" && r.name == "encodeDcsDctf" {
+                        } else if item.gid == 8_589_987_672
+                            || (ns_key.as_deref() == Some("std/dcs")
+                                && r.name == "encodeDcsDctf")
+                        {
                             env.std_targets.dcs_encode_dctf = Some(item.gid);
                         }
                     }

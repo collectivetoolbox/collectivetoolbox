@@ -64,7 +64,7 @@ use ctb_formats_dcstring::converters::graph_to_rust::{
 use ctb_formats_dcstring::converters::wasm::{
     WASM_RESOURCE_ACCOUNTING_VERSION,
     compile_system_substitute_target_wasm_bytes,
-    run_graph_converter_chain_on_dc_slice_with_quota,
+    run_graph_stager_dcs_routine_with_quota,
 };
 use ctb_formats_dcstring::converters::wasm_to_rust::{
     TranspileWasmOptions, transpile_wasm_to_safe_rust,
@@ -717,70 +717,197 @@ fn collect_direct_dc_refs_in_expr(expr: &ExprNode, out: &mut BTreeSet<u128>) {
 
 fn compute_decl_merkle_hashes(
     decls: &[RawGraphDeclInput],
+    scopes: &[ModuleScope],
 ) -> BTreeMap<u128, [u8; 32]> {
-    let mut by_gid: BTreeMap<u128, (u128, BTreeSet<u128>)> = BTreeMap::new();
-    for d in decls {
-        let mut refs = BTreeSet::new();
+    let mut ns_to_idx: BTreeMap<Vec<String>, usize> = BTreeMap::new();
+    let mut ns_members: Vec<Vec<usize>> = Vec::new();
+    let mut gid_to_idx: std::collections::HashMap<u128, usize> =
+        std::collections::HashMap::with_capacity(decls.len());
+
+    let mut decl_ns_idx: Vec<Option<usize>> = Vec::with_capacity(decls.len());
+    for (idx, d) in decls.iter().enumerate() {
+        gid_to_idx.insert(d.gid, idx);
+        if let Some(ref ns) = d.namespace {
+            let nidx = if let Some(&existing) = ns_to_idx.get(ns) {
+                existing
+            } else {
+                let next = ns_members.len();
+                ns_to_idx.insert(ns.clone(), next);
+                ns_members.push(Vec::new());
+                next
+            };
+            if let Some(slot) = ns_members.get_mut(nidx) {
+                slot.push(idx);
+            }
+            decl_ns_idx.push(Some(nidx));
+        } else {
+            decl_ns_idx.push(None);
+        }
+    }
+
+    let mut decl_direct_deps: Vec<Vec<usize>> = Vec::with_capacity(decls.len());
+    let mut decl_direct_ns_deps: Vec<Vec<usize>> =
+        Vec::with_capacity(decls.len());
+    for (idx, d) in decls.iter().enumerate() {
+        let mut raw_gids = BTreeSet::new();
+        let mut ns_deps = Vec::new();
+        if let Some(nidx) = decl_ns_idx.get(idx).copied().flatten() {
+            ns_deps.push(nidx);
+        }
+        if let Some(sid) = d.module_scope_id
+            && let Some(sc) = scopes.get(sid)
+        {
+            raw_gids.extend(sc.local_types.values().copied());
+            for v in sc.local_consts.values() {
+                raw_gids.extend(v.iter().copied());
+            }
+            for v in sc.local_routines.values() {
+                raw_gids.extend(v.iter().copied());
+            }
+            for u in &sc.uses {
+                if let Some(&unidx) = ns_to_idx.get(&u.ns_segs) {
+                    ns_deps.push(unidx);
+                }
+            }
+        }
         match &d.payload {
             RawGraphDeclPayload::Struct(s) => {
                 for f in &s.fields {
-                    collect_direct_dc_refs_in_raw_type(&f.ty, &mut refs);
+                    collect_direct_dc_refs_in_raw_type(&f.ty, &mut raw_gids);
                 }
             }
             RawGraphDeclPayload::Brand(b) => {
-                collect_direct_dc_refs_in_raw_type(&b.inner_ty, &mut refs);
+                collect_direct_dc_refs_in_raw_type(&b.inner_ty, &mut raw_gids);
             }
             RawGraphDeclPayload::Enum(e) => {
                 for v in &e.variants {
                     if let Some(pt) = &v.payload {
-                        collect_direct_dc_refs_in_raw_type(pt, &mut refs);
+                        collect_direct_dc_refs_in_raw_type(pt, &mut raw_gids);
                     }
                 }
             }
             RawGraphDeclPayload::Const(c) => {
-                collect_direct_dc_refs_in_raw_type(&c.ty, &mut refs);
-                collect_direct_dc_refs_in_expr(&c.value, &mut refs);
+                collect_direct_dc_refs_in_raw_type(&c.ty, &mut raw_gids);
+                collect_direct_dc_refs_in_expr(&c.value, &mut raw_gids);
             }
             RawGraphDeclPayload::Routine(r) => {
-                collect_direct_dc_refs_in_raw_type(&r.ret_ty, &mut refs);
+                collect_direct_dc_refs_in_raw_type(&r.ret_ty, &mut raw_gids);
                 for p in &r.params {
-                    collect_direct_dc_refs_in_raw_type(&p.ty, &mut refs);
+                    collect_direct_dc_refs_in_raw_type(&p.ty, &mut raw_gids);
                 }
-                collect_direct_dc_refs_in_expr(&r.body, &mut refs);
+                collect_direct_dc_refs_in_expr(&r.body, &mut raw_gids);
             }
         }
-        by_gid.insert(d.gid, (d.value_node_id, refs));
+        let dep_indices: Vec<usize> = raw_gids
+            .into_iter()
+            .filter_map(|g| gid_to_idx.get(&g).copied())
+            .collect();
+        ns_deps.sort_unstable();
+        ns_deps.dedup();
+        decl_direct_deps.push(dep_indices);
+        decl_direct_ns_deps.push(ns_deps);
     }
 
-    // Reachability + fixed-point Merkle digest over finite call/type graphs
-    // (handles recursive routines/enums cleanly via 2-round neighborhood hashing
-    // over full transitive reachability!).
-    let mut out = BTreeMap::new();
-    for &start_gid in by_gid.keys() {
-        let mut reachable = BTreeSet::new();
-        let mut stack = vec![start_gid];
-        while let Some(cur) = stack.pop() {
-            if !reachable.insert(cur) {
-                continue;
-            }
-            if let Some((_, deps)) = by_gid.get(&cur) {
-                for &dep in deps {
-                    if by_gid.contains_key(&dep) && !reachable.contains(&dep) {
-                        stack.push(dep);
+    let compute_closure_sha =
+        |seed_decls: &[usize], seed_ns: Option<usize>| -> [u8; 32] {
+            let mut visited_decl = vec![false; decls.len()];
+            let mut visited_ns = vec![false; ns_members.len()];
+            let mut stack: Vec<usize> = Vec::new();
+            if let Some(nidx) = seed_ns
+                && let Some(slot) = visited_ns.get_mut(nidx)
+            {
+                *slot = true;
+                if let Some(ms) = ns_members.get(nidx) {
+                    for &m in ms {
+                        if let Some(dslot) = visited_decl.get_mut(m)
+                            && !*dslot
+                        {
+                            *dslot = true;
+                            stack.push(m);
+                        }
                     }
                 }
             }
-        }
-        let mut hasher = Sha256::new();
-        hasher.update(b"ctb-decl-merkle-v1");
-        hasher.update(start_gid.to_le_bytes());
-        for rgid in reachable {
-            if let Some((vnid, _)) = by_gid.get(&rgid) {
+            for &sd in seed_decls {
+                if let Some(dslot) = visited_decl.get_mut(sd)
+                    && !*dslot
+                {
+                    *dslot = true;
+                    stack.push(sd);
+                }
+            }
+            while let Some(cur) = stack.pop() {
+                if let Some(ndeps) = decl_direct_ns_deps.get(cur) {
+                    for &nidx in ndeps {
+                        if let Some(nslot) = visited_ns.get_mut(nidx)
+                            && !*nslot
+                        {
+                            *nslot = true;
+                            if let Some(ms) = ns_members.get(nidx) {
+                                for &m in ms {
+                                    if let Some(dslot) = visited_decl.get_mut(m)
+                                        && !*dslot
+                                    {
+                                        *dslot = true;
+                                        stack.push(m);
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                if let Some(ddeps) = decl_direct_deps.get(cur) {
+                    for &dep in ddeps {
+                        if let Some(dslot) = visited_decl.get_mut(dep)
+                            && !*dslot
+                        {
+                            *dslot = true;
+                            stack.push(dep);
+                        }
+                    }
+                }
+            }
+
+            let mut reachable_pairs: Vec<(u128, u128)> = Vec::new();
+            for (i, &vis) in visited_decl.iter().enumerate() {
+                if vis && let Some(d) = decls.get(i) {
+                    reachable_pairs.push((d.gid, d.value_node_id));
+                }
+            }
+            reachable_pairs.sort_unstable_by_key(|(g, _)| *g);
+            let mut hasher = Sha256::new();
+            hasher.update(b"ctb-decl-merkle-closure-v2");
+            for (rgid, vnid) in reachable_pairs {
                 hasher.update(rgid.to_le_bytes());
                 hasher.update(vnid.to_le_bytes());
             }
-        }
-        out.insert(start_gid, hasher.finalize().into());
+            hasher.finalize().into()
+        };
+
+    // Every declaration inside namespace `nidx` shares `ns_closure_sha[nidx]`,
+    // reducing `~5,500` traversals to `~94` `O(V + E)` bitset traversals (< 1 ms)!
+    let mut ns_closure_sha: Vec<[u8; 32]> =
+        Vec::with_capacity(ns_members.len());
+    for nidx in 0..ns_members.len() {
+        ns_closure_sha.push(compute_closure_sha(&[], Some(nidx)));
+    }
+
+    let mut out = BTreeMap::new();
+    for (idx, d) in decls.iter().enumerate() {
+        let closure_sha = if let Some(nidx) =
+            decl_ns_idx.get(idx).copied().flatten()
+            && let Some(&csha) = ns_closure_sha.get(nidx)
+        {
+            csha
+        } else {
+            compute_closure_sha(&[idx], None)
+        };
+        let mut hasher = Sha256::new();
+        hasher.update(b"ctb-decl-merkle-v2");
+        hasher.update(d.gid.to_le_bytes());
+        hasher.update(d.value_node_id.to_le_bytes());
+        hasher.update(closure_sha);
+        out.insert(d.gid, hasher.finalize().into());
     }
     out
 }
@@ -1130,27 +1257,21 @@ pub fn generate_crate_files_for_nodes(
             true,
             &mut synth_counter,
         )?;
-    let head_merkle_by_gid = compute_decl_merkle_hashes(&head_decls);
+    let head_merkle_by_gid = compute_decl_merkle_hashes(&head_decls, &head_scopes);
 
     let head_targets = head_sg.discover_system_wasm_substitute_targets()?;
     if !seed_without_computable_docs {
-        let str_src_sh = DcShorthand::from_global_id(
-            ctb_formats_dcdata::dc::DC_TYPE_STRING.to_u128(),
-        );
-        let stager_dst_sh = DcShorthand::from_global_id(
-            ctb_formats_dcdata::dc::DC_BEGIN_STAGER_MODULE.to_u128(),
-        );
-        let doc_to_sr3_chain = head_sg
-            .resolve_active_converter_chain(str_src_sh, stager_dst_sh)?;
+        #[cfg(feature = "use-substitutes")]
+        ctb_wasm_substitutes::ensure_registered();
+
+        let f1682_dc =
+            DcChar::from_u128(DcShorthand::Format(1682).to_global_id()?);
 
         for target in &head_targets {
             if target.kind != SystemWasmSubstituteTargetKind::ComputableDcDocument
             {
                 continue;
             }
-            let chain = doc_to_sr3_chain.as_ref().context(
-                "Missing active Dc string -> StageR 3 converter chain (f1682) in System graph",
-            )?;
             let (def_node_id, doc_chars) = head_sg
                 .resolve_computable_dc_document_decomposition_tokens(
                     target.subject,
@@ -1161,10 +1282,9 @@ pub fn generate_crate_files_for_nodes(
                         target.subject
                     )
                 })?;
-            let sr3_mstr = run_graph_converter_chain_on_dc_slice_with_quota(
-                chain,
+            let sr3_mstr = run_graph_stager_dcs_routine_with_quota(
+                f1682_dc,
                 &doc_chars,
-                &head_sg,
                 head_resolver.as_ref(),
                 None,
             )
@@ -1173,7 +1293,10 @@ pub fn generate_crate_files_for_nodes(
                     "Failed lowering computable Dc document {} via f1682",
                     target.subject
                 )
-            })?;
+            })?
+            .context(
+                "Missing active f1682 (Dc string to StageR 3 Dcs) routine in System graph",
+            )?;
             let sr3_chars: Vec<DcChar> =
                 sr3_mstr.to_dc_string()?.chars().collect();
             let decoded = decode_graph_item_tokens(
@@ -1312,8 +1435,8 @@ pub fn generate_crate_files_for_nodes(
     let mut historical_pin_mods: Vec<String> = Vec::new();
     let mut fallback_hist_wasm_mods: Vec<(String, String)> = Vec::new();
 
-    if !seed_without_computable_docs {
-        for &pin_id in &allowlisted_pins {
+    for &pin_id in &allowlisted_pins {
+        {
             if pin_id < FIRST_STAGER_DC_2608_PIN_NODE_ID {
                 continue;
             }
@@ -1395,7 +1518,7 @@ pub fn generate_crate_files_for_nodes(
                         false,
                         &mut synth_counter,
                     )?;
-                let p_merkle = compute_decl_merkle_hashes(&p_decls);
+                let p_merkle = compute_decl_merkle_hashes(&p_decls, &p_scopes);
                 for d in &mut p_decls {
                     if let (Some(pm), Some(hm)) =
                         (p_merkle.get(&d.gid), head_merkle_by_gid.get(&d.gid))
@@ -1429,11 +1552,7 @@ pub fn generate_crate_files_for_nodes(
                         String::from("historical_pins"),
                         pin_mod_ident.clone(),
                     ];
-                    if let Some(ref ns) = d.namespace {
-                        sub_path.extend(ns.iter().cloned());
-                    } else {
-                        sub_path.push(String::from("unnamespaced"));
-                    }
+                    sub_path.extend(d.target_mod_path.iter().cloned());
                     d.target_crate = CrateBucket::Umbrella;
                     d.target_mod_path = sub_path;
                 }
@@ -1561,7 +1680,13 @@ pub fn generate_crate_files_for_nodes(
                         compiled_target_count.saturating_add(p_specs.len());
                     graph_desc_specs.extend(p_specs);
                 }
-                Err(_) => {
+                Err(err) => {
+                    warn_fmt!(
+                        "[generate-wasm-substitutes] historical pin l{pin_id} graph_to_rust delta fallback: {err:#}"
+                    );
+                    if seed_without_computable_docs {
+                        continue;
+                    }
                     // Pre-invariant early historical pin fallback (e.g. Nov 2026 StageR drafts):
                     // compile only the critical bootstrap/fallback entrypoints at `pin_id` via `wasm_to_rust`.
                     for (t, rev_sha) in &changed_targets {

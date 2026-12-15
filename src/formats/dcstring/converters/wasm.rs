@@ -9252,20 +9252,33 @@ pub fn compile_system_substitute_target_wasm_bytes(
                         target.subject, target.chunk_prefix
                     )
                 })?;
-            let str_src_sh = DcShorthand::from_global_id(
-                ctb_formats_dcdata::dc::DC_TYPE_STRING.to_u128(),
+            let f1682_dc =
+                DcChar::from_u128(DcShorthand::Format(1682).to_global_id()?);
+            let sr3_mstr = run_graph_stager_dcs_routine_with_quota(
+                f1682_dc,
+                &doc_chars,
+                resolver,
+                None,
+            )?
+            .context(
+                "Missing active f1682 (Dc string to StageR 3 Dcs) routine in System graph",
+            )?;
+            let sr3_chars: Vec<DcChar> =
+                sr3_mstr.to_dc_string()?.chars().collect();
+            let stager_src_sh = DcShorthand::from_global_id(
+                ctb_formats_dcdata::dc::DC_BEGIN_STAGER_MODULE.to_u128(),
             );
             let wasm_dst_sh = DcShorthand::from_global_id(
                 ctb_formats_dcdata::dc::DC_BEGIN_WASM_PROGRAM.to_u128(),
             );
             let chain = sg
-                .resolve_active_converter_chain(str_src_sh, wasm_dst_sh)?
+                .resolve_active_converter_chain(stager_src_sh, wasm_dst_sh)?
                 .context(
-                    "Missing active Dc string -> WASM converter chain in System graph",
+                    "Missing active StageR 3 -> WASM converter chain in System graph",
                 )?;
             let raw_wasm_doc = run_graph_converter_chain_on_dc_slice_with_quota(
                 &chain,
-                &doc_chars,
+                &sr3_chars,
                 sg,
                 resolver,
                 None,

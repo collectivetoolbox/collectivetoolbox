@@ -6072,17 +6072,94 @@ impl SeedGraphIndex {
             if !has_active_control_decomp {
                 continue;
             }
-            let has_active_stagel_decomp = decomp_props.iter().any(|&p_sh| {
-                self.get_multi_properties(subj, p_sh).into_iter().any(|entry| {
-                    self.get_direct_objects(
-                        sh(DC_IN_CONTEXT_OF),
-                        DcShorthand::Long(entry.has_a_id),
-                    )
-                    .is_empty()
-                        && matches!(entry.value, DcShorthand::Long(nid) if self.get_active_node(nid).is_some_and(|n| self.tokens_are_stagel_item_or_module(&n.tokens)))
-                })
-            });
-            if has_active_stagel_decomp {
+            let mut stagel_decomp_tokens: Option<&[DcShorthand]> = None;
+            'find_sl_decomp: for &p_sh in &decomp_props {
+                for entry in self.get_multi_properties(subj, p_sh) {
+                    if self
+                        .get_direct_objects(
+                            sh(DC_IN_CONTEXT_OF),
+                            DcShorthand::Long(entry.has_a_id),
+                        )
+                        .is_empty()
+                        && let DcShorthand::Long(nid) = entry.value
+                        && let Some(n) = self.get_active_node(nid)
+                        && self.tokens_are_stagel_item_or_module(&n.tokens)
+                    {
+                        stagel_decomp_tokens = Some(&n.tokens);
+                        break 'find_sl_decomp;
+                    }
+                }
+            }
+            if let Some(raw_sl_tokens) = stagel_decomp_tokens {
+                // Fast O(1) structural pre-filter matching `bundler_entry.sr3`'s
+                // `inspectStandaloneGraphRoutine` (`l/u8 -> l/u8` or `dcs -> dcs`)
+                // so structs, enums, brands, constants, private helpers, and non-ABI
+                // routines skip the `Dc 1939` host-bridge round-trip.
+                let stripped_nc: Vec<DcShorthand> = {
+                    let mut out = Vec::with_capacity(8);
+                    let mut idx = 0usize;
+                    while idx < raw_sl_tokens.len() && out.len() < 7 {
+                        let Some(&t) = raw_sl_tokens.get(idx) else {
+                            break;
+                        };
+                        if matches!(t, DcShorthand::Short(245 | 247)) {
+                            idx = idx.saturating_add(1);
+                            while let Some(&ct) = raw_sl_tokens.get(idx) {
+                                idx = idx.saturating_add(1);
+                                if ct == DcShorthand::Short(248) {
+                                    break;
+                                }
+                            }
+                            continue;
+                        }
+                        if matches!(t, DcShorthand::Short(246 | 249)) {
+                            let mut depth = 1usize;
+                            idx = idx.saturating_add(1);
+                            while let Some(&ct) = raw_sl_tokens.get(idx) {
+                                idx = idx.saturating_add(1);
+                                if matches!(ct, DcShorthand::Short(246 | 249)) {
+                                    depth = depth.saturating_add(1);
+                                } else if ct == DcShorthand::Short(250) {
+                                    depth = depth.saturating_sub(1);
+                                    if depth == 0 {
+                                        break;
+                                    }
+                                }
+                            }
+                            continue;
+                        }
+                        out.push(t);
+                        idx = idx.saturating_add(1);
+                    }
+                    out
+                };
+                if matches!(
+                    stripped_nc.first(),
+                    Some(DcShorthand::Short(
+                        2199 | 2200 | 2203 | 2217 | 2230 | 2231
+                    ))
+                ) {
+                    continue;
+                }
+                if stripped_nc.first() == Some(&DcShorthand::Short(2240)) {
+                    let is_bytes_sig = stripped_nc.get(1..6)
+                        == Some(&[
+                            DcShorthand::Short(2576),
+                            DcShorthand::Format(203),
+                            DcShorthand::Short(2205),
+                            DcShorthand::Short(2576),
+                            DcShorthand::Format(203),
+                        ]);
+                    let is_dcs_sig = stripped_nc.get(1..4)
+                        == Some(&[
+                            DcShorthand::Short(264),
+                            DcShorthand::Short(2205),
+                            DcShorthand::Short(264),
+                        ]);
+                    if !is_bytes_sig && !is_dcs_sig {
+                        continue;
+                    }
+                }
                 let inspected =
                     match inspect_standalone_graph_routine(self, subj) {
                         Ok(v) => v,
@@ -6586,6 +6663,15 @@ impl SeedGraphIndex {
                 }
             }
             SystemWasmSubstituteTargetKind::ComputableDcDocument => {
+                const STAGER_STDLIB_NS: &[&str] = &[
+                    "std/i128",
+                    "std/u128",
+                    "std/dc_val",
+                    "std/bigint",
+                    "std/rat",
+                    "std/dcmst",
+                    "std/dcs",
+                ];
                 buf.push(8);
                 let (def_node_id, doc_chars) = self
                     .resolve_computable_dc_document_decomposition_tokens(
@@ -6601,13 +6687,24 @@ impl SeedGraphIndex {
                     wd.insert(DcShorthand::Long(def_node_id));
                 }
                 push_dc_chars(&mut buf, &doc_chars, &mut watch_out);
+                let f1682_sh = DcShorthand::Format(1682);
+                if let Some((wd, _)) = watch_out.as_mut() {
+                    wd.insert(f1682_sh);
+                }
+                push_sh_bytes(&mut buf, f1682_sh)?;
+                let _ = self.try_push_fast_stagel_closure_digest(
+                    f1682_sh,
+                    STAGER_STDLIB_NS,
+                    &mut buf,
+                    &mut watch_out,
+                )?;
                 let chain = self
                     .resolve_active_converter_chain(
-                        sh(crate::dc::DC_TYPE_STRING),
+                        sh(DC_BEGIN_STAGER_MODULE),
                         sh(DC_BEGIN_WASM_PROGRAM),
                     )?
                     .context(
-                        "Missing active Dc string -> WASM converter chain in snapshot",
+                        "Missing active StageR -> WASM converter chain in snapshot",
                     )?;
                 for step in &chain {
                     if let Some((wd, _)) = watch_out.as_mut() {
@@ -6916,7 +7013,10 @@ impl SeedGraphIndex {
                 if !ok_chars {
                     continue;
                 }
-                let meta = self.resolve_stagel_routine_metadata(subj);
+                let Ok(meta) = self.resolve_stagel_routine_metadata(subj)
+                else {
+                    continue;
+                };
                 let stripped =
                     crate::stagel3::dc_tokens::strip_comment_frames(&chars);
                 let mut h = Sha256::new();
@@ -6925,16 +7025,23 @@ impl SeedGraphIndex {
                 h.update([u8::from(meta.is_pub)]);
                 if let Some(ref nm) = meta.name {
                     h.update([1]);
-                    h.update((nm.len() as u64).to_le_bytes());
+                    // Reason for fallback: identifier string length in memory never exceeds u64::MAX.
+                    let nm_len = u64::try_from(nm.len()).unwrap_or(u64::MAX);
+                    h.update(nm_len.to_le_bytes());
                     h.update(nm.as_bytes());
                 } else {
                     h.update([0]);
                 }
                 if let Some(ref hns) = meta.home_namespace {
+                    let hns_joined = hns.join("/");
                     h.update([1]);
-                    h.update((hns.len() as u64).to_le_bytes());
-                    h.update(hns.as_bytes());
-                    let sig: Vec<u32> = hns.chars().map(u32::from).collect();
+                    // Reason for fallback: namespace string length in memory never exceeds u64::MAX.
+                    let hns_len =
+                        u64::try_from(hns_joined.len()).unwrap_or(u64::MAX);
+                    h.update(hns_len.to_le_bytes());
+                    h.update(hns_joined.as_bytes());
+                    let sig: Vec<u32> =
+                        hns_joined.chars().map(u32::from).collect();
                     ns_members.entry(sig).or_default().push(subj);
                 } else {
                     h.update([0]);
@@ -6942,7 +7049,10 @@ impl SeedGraphIndex {
                 for ns_sig in extract_own_ns_sigs(&stripped) {
                     ns_members.entry(ns_sig).or_default().push(subj);
                 }
-                h.update((stripped.len() as u64).to_le_bytes());
+                // Reason for fallback: token slice length in memory never exceeds u64::MAX.
+                let stripped_len =
+                    u64::try_from(stripped.len()).unwrap_or(u64::MAX);
+                h.update(stripped_len.to_le_bytes());
                 for ch in &stripped {
                     h.update(ch.to_u128().to_le_bytes());
                 }

@@ -438,6 +438,10 @@ pub enum TExprKind {
         fn_ret_is_option: bool,
         inner: Box<TExpr>,
     },
+    /// Bridges a Stage 1 `(bool, T)` 2-tuple return from `std/dcs` into native StageR `Option<T>`.
+    BridgeS1Option(Box<TExpr>),
+    /// Bridges a Stage 1 `(bool, T, u8)` 3-tuple return from `std/{bigint,rat,dcmst}` into native StageR `Result<T, u8>`.
+    BridgeS1Result(Box<TExpr>),
 }
 
 /// Complete typechecked routine ready for code generation.
@@ -697,7 +701,9 @@ pub fn compute_crate_tail_sccs(
             | TExprKind::ResultErr(e)
             | TExprKind::WrapBrand { inner: e, .. }
             | TExprKind::UnwrapBrand(e)
-            | TExprKind::Propagate { inner: e, .. } => {
+            | TExprKind::Propagate { inner: e, .. }
+            | TExprKind::BridgeS1Option(e)
+            | TExprKind::BridgeS1Result(e) => {
                 collect_tail_callees(e, out);
             }
             TExprKind::Carrier128New { lo: a, hi: b, .. }
@@ -974,6 +980,7 @@ impl<'a> FnChecker<'a> {
         &self,
         callee_gid: u128,
         args: Vec<TExpr>,
+        expected_ret_ty: RType,
         in_tail_pos: bool,
     ) -> Result<TExpr> {
         let rdef = self.env.routines.get(&callee_gid).with_context(|| {
@@ -983,18 +990,85 @@ impl<'a> FnChecker<'a> {
             )
         })?;
         let any_never = args.iter().any(|a| a.ty == RType::Never);
-        Ok(TExpr {
-            ty: if any_never {
-                RType::Never
-            } else {
-                rdef.ret_ty.clone()
-            },
-            kind: TExprKind::TopCall {
-                callee_gid,
-                args,
-                in_tail_pos: in_tail_pos && rdef.ret_ty == self.ret_ty,
-            },
-        })
+        let same_rust_repr = rdef.ret_ty == expected_ret_ty
+            || matches!(
+                (&rdef.ret_ty, &expected_ret_ty),
+                (RType::List(a), RType::Dcs | RType::S) if **a == RType::Dc
+            )
+            || matches!(
+                (&rdef.ret_ty, &expected_ret_ty),
+                (RType::List(a), RType::List(b))
+                    if matches!(a.as_ref(), RType::List(i) if **i == RType::Dc)
+                        && matches!(b.as_ref(), RType::Dcs | RType::S)
+            );
+        if same_rust_repr {
+            return Ok(TExpr {
+                ty: if any_never {
+                    RType::Never
+                } else {
+                    expected_ret_ty.clone()
+                },
+                kind: TExprKind::TopCall {
+                    callee_gid,
+                    args,
+                    in_tail_pos: in_tail_pos && expected_ret_ty == self.ret_ty,
+                },
+            });
+        }
+        if matches!(&expected_ret_ty, RType::Option(_))
+            && matches!(&rdef.ret_ty, RType::Tuple(ts) if ts.len() == 2 && ts.first() == Some(&RType::B))
+        {
+            let call_expr = TExpr {
+                ty: if any_never {
+                    RType::Never
+                } else {
+                    rdef.ret_ty.clone()
+                },
+                kind: TExprKind::TopCall {
+                    callee_gid,
+                    args,
+                    in_tail_pos: false,
+                },
+            };
+            return Ok(TExpr {
+                ty: if any_never {
+                    RType::Never
+                } else {
+                    expected_ret_ty
+                },
+                kind: TExprKind::BridgeS1Option(Box::new(call_expr)),
+            });
+        }
+        if matches!(&expected_ret_ty, RType::Result(_))
+            && matches!(&rdef.ret_ty, RType::Tuple(ts) if ts.len() == 3 && ts.first() == Some(&RType::B) && ts.get(2) == Some(&RType::U8))
+        {
+            let call_expr = TExpr {
+                ty: if any_never {
+                    RType::Never
+                } else {
+                    rdef.ret_ty.clone()
+                },
+                kind: TExprKind::TopCall {
+                    callee_gid,
+                    args,
+                    in_tail_pos: false,
+                },
+            };
+            return Ok(TExpr {
+                ty: if any_never {
+                    RType::Never
+                } else {
+                    expected_ret_ty
+                },
+                kind: TExprKind::BridgeS1Result(Box::new(call_expr)),
+            });
+        }
+        bail!(
+            "Stage 1 stdlib operator routine {} return type {:?} cannot bridge to StageR {:?}",
+            dc_gid_slug(callee_gid),
+            rdef.ret_ty,
+            expected_ret_ty
+        )
     }
 
     #[allow(
@@ -2581,12 +2655,12 @@ impl<'a> FnChecker<'a> {
             if Some(aty.clone())
                 == self.env.std_targets.bigint_struct_gid.map(RType::PosStruct)
             {
-                return self.make_std_call(GID_BIGINT_NEG, vec![ta], in_tail);
+                return self.make_std_call(GID_BIGINT_NEG, vec![ta], aty, in_tail);
             }
             if Some(aty.clone())
                 == self.env.std_targets.ratval_struct_gid.map(RType::PosStruct)
             {
-                return self.make_std_call(GID_RAT_NEG, vec![ta], in_tail);
+                return self.make_std_call(GID_RAT_NEG, vec![ta], aty, in_tail);
             }
             return Ok(TExpr {
                 ty: RType::Result(Box::new(aty.clone())),
@@ -2598,22 +2672,52 @@ impl<'a> FnChecker<'a> {
             });
         }
         if op_sid == sid(DC_BYTE_LEN_OP) {
-            return self.make_std_call(GID_DCMST_BYTE_LEN, vec![ta], in_tail);
+            return self.make_std_call(
+                GID_DCMST_BYTE_LEN,
+                vec![ta],
+                RType::U64,
+                in_tail,
+            );
         }
         if op_sid == sid(DC_DC_FROM_U128_OP) {
-            return self.make_std_call(GID_DCS_DC_FROM_U128, vec![ta], in_tail);
+            return self.make_std_call(
+                GID_DCS_DC_FROM_U128,
+                vec![ta],
+                RType::Dc,
+                in_tail,
+            );
         }
         if op_sid == sid(DC_U128_FROM_DC_OP) {
-            return self.make_std_call(GID_DCS_U128_FROM_DC, vec![ta], in_tail);
+            return self.make_std_call(
+                GID_DCS_U128_FROM_DC,
+                vec![ta],
+                RType::U128,
+                in_tail,
+            );
         }
         if op_sid == sid(DC_DCS_FROM_S_OP) {
-            return self.make_std_call(GID_DCMST_DCS_FROM_S, vec![ta], in_tail);
+            return self.make_std_call(
+                GID_DCMST_DCS_FROM_S,
+                vec![ta],
+                RType::Dcs,
+                in_tail,
+            );
         }
         if op_sid == sid(DC_S_FROM_DCS_OP) {
-            return self.make_std_call(GID_DCMST_S_FROM_DCS, vec![ta], in_tail);
+            return self.make_std_call(
+                GID_DCMST_S_FROM_DCS,
+                vec![ta],
+                RType::S,
+                in_tail,
+            );
         }
         if op_sid == sid(DC_REQUEST_HOST_CAPABILITY_OP) && aty == RType::Dcs {
-            return self.make_std_call(GID_DCMST_REQ_CAP, vec![ta], in_tail);
+            return self.make_std_call(
+                GID_DCMST_REQ_CAP,
+                vec![ta],
+                RType::Result(Box::new(RType::Dcs)),
+                in_tail,
+            );
         }
 
         let out_ty = if op_sid == sid(DC_NEG_OP) || op_sid == sid(DC_BIT_NOT_OP) {
@@ -2680,7 +2784,17 @@ impl<'a> FnChecker<'a> {
         // StageR metered stdlib operator delegations (only applies when rty != Never!):
         if rty != RType::Never {
             if op_sid == sid(DC_MAKE_RAT_OP) {
-                return self.make_std_call(GID_RAT_MAKE, vec![tl, tr], in_tail);
+                let rat_gid = self
+                    .env
+                    .std_targets
+                    .ratval_struct_gid
+                    .context("makeRat requires std/rat::ratVal")?;
+                return self.make_std_call(
+                    GID_RAT_MAKE,
+                    vec![tl, tr],
+                    RType::Result(Box::new(RType::PosStruct(rat_gid))),
+                    in_tail,
+                );
             }
             if is_bigint {
                 if (sid(DC_LT_OP)..=sid(DC_GE_OP)).contains(&op_sid) {
@@ -2688,6 +2802,7 @@ impl<'a> FnChecker<'a> {
                     return self.make_std_call(
                         GID_BIGINT_LT.saturating_add(ofs),
                         vec![tl, tr],
+                        RType::B,
                         in_tail,
                     );
                 }
@@ -2698,17 +2813,33 @@ impl<'a> FnChecker<'a> {
                     return self.make_std_call(
                         GID_BIGINT_ADD.saturating_add(ofs),
                         vec![tl, tr],
+                        lty,
                         in_tail,
                     );
                 }
                 if op_sid == sid(DC_TOTAL_DIV_OP) {
-                    return self.make_std_call(GID_BIGINT_DIV, vec![tl, tr], in_tail);
+                    return self.make_std_call(
+                        GID_BIGINT_DIV,
+                        vec![tl, tr],
+                        RType::Result(Box::new(lty)),
+                        in_tail,
+                    );
                 }
                 if op_sid == sid(DC_TOTAL_MOD_OP) {
-                    return self.make_std_call(GID_BIGINT_MOD, vec![tl, tr], in_tail);
+                    return self.make_std_call(
+                        GID_BIGINT_MOD,
+                        vec![tl, tr],
+                        RType::Result(Box::new(lty)),
+                        in_tail,
+                    );
                 }
                 if op_sid == sid(DC_TOTAL_TRUNC_REM_OP) {
-                    return self.make_std_call(GID_BIGINT_REM, vec![tl, tr], in_tail);
+                    return self.make_std_call(
+                        GID_BIGINT_REM,
+                        vec![tl, tr],
+                        RType::Result(Box::new(lty)),
+                        in_tail,
+                    );
                 }
             }
             if is_rat {
@@ -2717,6 +2848,7 @@ impl<'a> FnChecker<'a> {
                     return self.make_std_call(
                         GID_RAT_LT.saturating_add(ofs),
                         vec![tl, tr],
+                        RType::B,
                         in_tail,
                     );
                 }
@@ -2727,21 +2859,33 @@ impl<'a> FnChecker<'a> {
                     return self.make_std_call(
                         GID_RAT_ADD.saturating_add(ofs),
                         vec![tl, tr],
+                        lty,
                         in_tail,
                     );
                 }
                 if op_sid == sid(DC_TOTAL_DIV_OP) {
-                    return self.make_std_call(GID_RAT_DIV, vec![tl, tr], in_tail);
+                    return self.make_std_call(
+                        GID_RAT_DIV,
+                        vec![tl, tr],
+                        RType::Result(Box::new(lty)),
+                        in_tail,
+                    );
                 }
             }
             if op_sid == sid(DC_TOTAL_SEQ_GET_OP) && lty == RType::Dcs {
-                return self.make_std_call(GID_DCS_GET, vec![tl, tr], in_tail);
+                return self.make_std_call(
+                    GID_DCS_GET,
+                    vec![tl, tr],
+                    RType::Option(Box::new(RType::Dc)),
+                    in_tail,
+                );
             }
             if op_sid == sid(DC_SEQ_EXPLODE_OP) {
                 if lty == RType::S {
                     return self.make_std_call(
                         GID_DCMST_EXPLODE,
                         vec![tl, tr],
+                        RType::List(Box::new(RType::S)),
                         in_tail,
                     );
                 }
@@ -2749,6 +2893,7 @@ impl<'a> FnChecker<'a> {
                     return self.make_std_call(
                         GID_DCS_EXPLODE,
                         vec![tl, tr],
+                        RType::List(Box::new(RType::Dcs)),
                         in_tail,
                     );
                 }
@@ -2758,6 +2903,7 @@ impl<'a> FnChecker<'a> {
                     return self.make_std_call(
                         GID_DCMST_IMPLODE,
                         vec![tl, tr],
+                        RType::S,
                         in_tail,
                     );
                 }
@@ -2765,6 +2911,7 @@ impl<'a> FnChecker<'a> {
                     return self.make_std_call(
                         GID_DCS_IMPLODE,
                         vec![tl, tr],
+                        RType::Dcs,
                         in_tail,
                     );
                 }
@@ -2861,7 +3008,12 @@ impl<'a> FnChecker<'a> {
             && op_sid == sid(DC_TOTAL_SEQ_SLICE_OP)
             && aty == RType::Dcs
         {
-            return self.make_std_call(GID_DCS_SLICE, vec![ta, tb, tc], in_tail);
+            return self.make_std_call(
+                GID_DCS_SLICE,
+                vec![ta, tb, tc],
+                RType::Option(Box::new(RType::Dcs)),
+                in_tail,
+            );
         }
         let out_ty = if tb.ty == RType::Never || tc.ty == RType::Never {
             RType::Never
@@ -2921,7 +3073,12 @@ impl<'a> FnChecker<'a> {
         // Conversions to/from `int` (`bigInt`) or `rat` (`ratVal`) call metered stdlib routines:
         if Some(dst_ty.clone()) == bigint_ty {
             if Some(src_ty.clone()) == rat_ty {
-                return self.make_std_call(GID_RAT_TO_INT, vec![te], in_tail);
+                return self.make_std_call(
+                    GID_RAT_TO_INT,
+                    vec![te],
+                    RType::Result(Box::new(dst_ty.clone())),
+                    in_tail,
+                );
             }
             let callee = match src_ty {
                 RType::U8 => GID_BIGINT_FROM_U8,
@@ -2933,7 +3090,7 @@ impl<'a> FnChecker<'a> {
                 RType::U128 => GID_BIGINT_FROM_U128,
                 other => bail!("Unsupported conv to int from {other:?}"),
             };
-            return self.make_std_call(callee, vec![te], in_tail);
+            return self.make_std_call(callee, vec![te], dst_ty.clone(), in_tail);
         }
         if Some(dst_ty.clone()) == rat_ty {
             let callee = if Some(src_ty.clone()) == bigint_ty {
@@ -2950,7 +3107,7 @@ impl<'a> FnChecker<'a> {
                     other => bail!("Unsupported conv to rat from {other:?}"),
                 }
             };
-            return self.make_std_call(callee, vec![te], in_tail);
+            return self.make_std_call(callee, vec![te], dst_ty.clone(), in_tail);
         }
         if Some(src_ty.clone()) == bigint_ty {
             let callee = match dst_ty {
@@ -2963,7 +3120,12 @@ impl<'a> FnChecker<'a> {
                 RType::I32 => GID_BIGINT_TO_I32,
                 other => bail!("Unsupported conv from int to {other:?}"),
             };
-            return self.make_std_call(callee, vec![te], in_tail);
+            return self.make_std_call(
+                callee,
+                vec![te],
+                RType::Result(Box::new(dst_ty.clone())),
+                in_tail,
+            );
         }
         if Some(src_ty.clone()) == rat_ty {
             let callee = match dst_ty {
@@ -2976,7 +3138,12 @@ impl<'a> FnChecker<'a> {
                 RType::U8 => GID_RAT_TO_U8,
                 other => bail!("Unsupported conv from rat to {other:?}"),
             };
-            return self.make_std_call(callee, vec![te], in_tail);
+            return self.make_std_call(
+                callee,
+                vec![te],
+                RType::Result(Box::new(dst_ty.clone())),
+                in_tail,
+            );
         }
 
         let widening = is_widening_scalar_conv(src_ty, dst_ty);
@@ -3077,7 +3244,9 @@ fn collect_captured_outer_refs(expr: &TExpr, out: &mut BTreeSet<LocalId>) {
         | TExprKind::ResultErr(e)
         | TExprKind::WrapBrand { inner: e, .. }
         | TExprKind::UnwrapBrand(e)
-        | TExprKind::Propagate { inner: e, .. } => {
+        | TExprKind::Propagate { inner: e, .. }
+        | TExprKind::BridgeS1Option(e)
+        | TExprKind::BridgeS1Result(e) => {
             collect_captured_outer_refs(e, out);
         }
         TExprKind::Carrier128New { lo: a, hi: b, .. }
@@ -3202,7 +3371,9 @@ fn collect_reads_in_loop(expr: &TExpr, reads: &mut [bool]) {
         | TExprKind::ResultErr(e)
         | TExprKind::WrapBrand { inner: e, .. }
         | TExprKind::UnwrapBrand(e)
-        | TExprKind::Propagate { inner: e, .. } => {
+        | TExprKind::Propagate { inner: e, .. }
+        | TExprKind::BridgeS1Option(e)
+        | TExprKind::BridgeS1Result(e) => {
             collect_reads_in_loop(e, reads);
         }
         TExprKind::Carrier128New { lo: a, hi: b, .. }
@@ -3447,7 +3618,9 @@ fn walk_rev_liveness(
         | TExprKind::ResultErr(e)
         | TExprKind::WrapBrand { inner: e, .. }
         | TExprKind::UnwrapBrand(e)
-        | TExprKind::Propagate { inner: e, .. } => {
+        | TExprKind::Propagate { inner: e, .. }
+        | TExprKind::BridgeS1Option(e)
+        | TExprKind::BridgeS1Result(e) => {
             walk_rev_liveness(env, locals, e, live, cur_loop_depth);
         }
         TExprKind::Bool(_)

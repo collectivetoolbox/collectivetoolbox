@@ -71,7 +71,11 @@ run_gen_pass() {
 }
 
 if [[ "$is_check" == "1" ]]; then
-    run_gen_pass 0 ${all_args[@]+"${all_args[@]}"}
+    if [[ -f "${REPO_ROOT}/built/graph-substitutes/std_formats/mod.generated.rs" ]]; then
+        run_gen_pass 1 ${all_args[@]+"${all_args[@]}"}
+    else
+        run_gen_pass 0 ${all_args[@]+"${all_args[@]}"}
+    fi
 elif [[ ! -f "${REPO_ROOT}/built/graph-substitutes/std_formats/mod.generated.rs" || "$is_force" == "1" ]]; then
     # Cold build or `--force`:
     # 1. Seed Stage 0 `.WASM` + all StageL/StageR `std_*` crates purely in Rust (~1s, zero WASM execution).

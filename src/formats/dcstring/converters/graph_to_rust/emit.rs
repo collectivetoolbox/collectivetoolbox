@@ -96,6 +96,7 @@ pub const GENERATED_RUST_HEADER: &str = "\
     non_camel_case_types,
     non_snake_case,
     non_upper_case_globals,
+    unused_imports,
     unused_variables,
     unused_mut,
     unused_parens,
@@ -104,7 +105,96 @@ pub const GENERATED_RUST_HEADER: &str = "\
     dead_code,
     clippy::all
 )]
+use ctb_wasm_substitute_rt as __rt;
+use std::sync::{Arc as __Arc, OnceLock as __OnceLock};
 ";
+
+fn is_rust_ident_byte(b: u8) -> bool {
+    b.is_ascii_alphanumeric() || b == b'_'
+}
+
+fn compact_generated_module_source(
+    src: &str,
+    own_mod_prefix: Option<&str>,
+) -> String {
+    const PREFIX_RULES: &[(&str, &str)] = &[
+        ("ctb_wasm_substitute_rt::", "__rt::"),
+        ("std::result::Result::", "Result::"),
+        ("std::result::Result<", "Result<"),
+        ("std::option::Option::", "Option::"),
+        ("std::option::Option<", "Option<"),
+        ("std::sync::Arc::", "__Arc::"),
+        ("std::sync::Arc<", "__Arc<"),
+        ("std::sync::OnceLock", "__OnceLock"),
+        ("std::vec::Vec::", "Vec::"),
+        ("std::vec::Vec<", "Vec<"),
+        ("std::vec![", "vec!["),
+    ];
+
+    let bytes = src.as_bytes();
+    let mut out = String::with_capacity(src.len());
+    let mut i = 0usize;
+    while i < bytes.len() {
+        if bytes.get(i) == Some(&b'"') {
+            out.push('"');
+            i = i.saturating_add(1);
+            while i < bytes.len() {
+                if bytes.get(i) == Some(&b'\\') {
+                    if let Some(esc) = src.get(i..i.saturating_add(2)) {
+                        out.push_str(esc);
+                        i = i.saturating_add(2);
+                        continue;
+                    }
+                }
+                if bytes.get(i) == Some(&b'"') {
+                    out.push('"');
+                    i = i.saturating_add(1);
+                    break;
+                }
+                if let Some(ch) = src.get(i..).and_then(|s| s.chars().next()) {
+                    out.push(ch);
+                    i = i.saturating_add(ch.len_utf8());
+                } else {
+                    break;
+                }
+            }
+            continue;
+        }
+
+        let at_word_start = i == 0
+            || bytes
+                .get(i.saturating_sub(1))
+                .is_none_or(|&prev| !is_rust_ident_byte(prev));
+        if at_word_start && let Some(rem) = src.get(i..) {
+            if let Some(own) = own_mod_prefix
+                && rem.starts_with(own)
+            {
+                i = i.saturating_add(own.len());
+                continue;
+            }
+            let mut matched = false;
+            for &(pat, rep) in PREFIX_RULES {
+                if rem.starts_with(pat) {
+                    out.push_str(rep);
+                    i = i.saturating_add(pat.len());
+                    matched = true;
+                    break;
+                }
+            }
+            if matched {
+                continue;
+            }
+        }
+
+        if let Some(ch) = src.get(i..).and_then(|s| s.chars().next()) {
+            out.push(ch);
+            i = i.saturating_add(ch.len_utf8());
+        } else {
+            break;
+        }
+    }
+    out
+}
 
 /// Entry ABI wrapper kind for a runnable graph substitute entrypoint.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -387,8 +477,11 @@ pub fn emit_crate_tree_with_options(
         }
         let sanitized_segs: Vec<String> =
             dir.iter().map(|s| sanitize_rust_ident_part(s)).collect();
+        let own_mod_prefix = format!("crate::{}::", sanitized_segs.join("::"));
+        let compacted =
+            compact_generated_module_source(&body, Some(&own_mod_prefix));
         let rel_file = format!("{}.generated.rs", sanitized_segs.join("/"));
-        tree.files.insert(rel_file, body);
+        tree.files.insert(rel_file, compacted);
     }
 
     let mut root_mod = GENERATED_RUST_HEADER.to_owned();
@@ -800,7 +893,9 @@ fn expr_may_deduct_v3_quota(env: &GraphEnv, expr: &TExpr) -> bool {
         | TExprKind::ResultErr(e)
         | TExprKind::WrapBrand { inner: e, .. }
         | TExprKind::UnwrapBrand(e)
-        | TExprKind::Propagate { inner: e, .. } => {
+        | TExprKind::Propagate { inner: e, .. }
+        | TExprKind::BridgeS1Option(e)
+        | TExprKind::BridgeS1Result(e) => {
             expr_may_deduct_v3_quota(env, e)
         }
         TExprKind::Match {
@@ -1444,7 +1539,9 @@ impl ExprEmitter<'_> {
                 | TExprKind::ResultErr(e)
                 | TExprKind::WrapBrand { inner: e, .. }
                 | TExprKind::UnwrapBrand(e)
-                | TExprKind::Propagate { inner: e, .. } => {
+                | TExprKind::Propagate { inner: e, .. }
+                | TExprKind::BridgeS1Option(e)
+                | TExprKind::BridgeS1Result(e) => {
                     self.emit_short_circuit_never_seq(&[e.as_ref()])?
                 }
                 TExprKind::SelfTailCall(args)
@@ -1905,7 +2002,7 @@ impl ExprEmitter<'_> {
                 let cc = self.emit_expr(cond)?;
                 let tc = self.emit_expr(then_br)?;
                 let ec = self.emit_expr(else_br)?;
-                Ok(format!("if {cc} {{ {tc} }} else {{ {ec} }}"))
+                Ok(format!("if {cc} {{\n        {tc}\n    }} else {{\n        {ec}\n    }}"))
             }
             TExprKind::While { cond, body } => {
                 // Exact V3 loop-header checkpoint BEFORE condition evaluation!
@@ -2099,6 +2196,18 @@ impl ExprEmitter<'_> {
                         "match {ic} {{ std::result::Result::Ok(__pv) => __pv, std::result::Result::Err(__pe) => {early} }}"
                     ))
                 }
+            }
+            TExprKind::BridgeS1Option(inner) => {
+                let ic = self.emit_expr(inner)?;
+                Ok(format!(
+                    "{{ let __s1 = {ic}; if __s1.0 {{ std::option::Option::Some(__s1.1) }} else {{ std::option::Option::None }} }}"
+                ))
+            }
+            TExprKind::BridgeS1Result(inner) => {
+                let ic = self.emit_expr(inner)?;
+                Ok(format!(
+                    "{{ let __s1 = {ic}; if __s1.0 {{ std::result::Result::Ok(__s1.1) }} else {{ std::result::Result::Err(__s1.2) }} }}"
+                ))
             }
         }
     }
