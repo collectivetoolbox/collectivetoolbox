@@ -354,6 +354,7 @@ fn wrap_transpiled_module(raw_transpiled: &str) -> String {
          \x20   unused_imports,\n\
          \x20   unused_variables,\n\
          \x20   clippy::assign_op_pattern,\n\
+         \x20   clippy::blocks_in_conditions,\n\
          \x20   clippy::if_same_then_else,\n\
          \x20   clippy::needless_late_init,\n\
          \x20   clippy::never_loop,\n\

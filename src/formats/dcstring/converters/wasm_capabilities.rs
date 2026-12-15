@@ -68,6 +68,7 @@ pub const MAX_PURE_WASM_NESTING_DEPTH: usize = 16;
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 struct SeedGraphFingerprint {
+    synthetic_instance_id: u64,
     watermark: Option<u128>,
     node_count: usize,
     tail_digest: [u8; 32],
@@ -120,10 +121,16 @@ static PURE_WASM_RESULT_CACHE: OnceLock<
 fn fingerprint_seed_graph(sg: Option<&SeedGraphIndex>) -> SeedGraphFingerprint {
     let Some(index) = sg else {
         return SeedGraphFingerprint {
+            synthetic_instance_id: 0,
             watermark: None,
             node_count: 0,
             tail_digest: [0u8; 32],
         };
+    };
+    let synthetic_instance_id = if index.is_pure_bundled_system_snapshot() {
+        0
+    } else {
+        index.instance_id()
     };
     let nodes = index.nodes();
     let mut hasher = Sha256::new();
@@ -142,6 +149,7 @@ fn fingerprint_seed_graph(sg: Option<&SeedGraphIndex>) -> SeedGraphFingerprint {
         }
     }
     SeedGraphFingerprint {
+        synthetic_instance_id,
         watermark: index.system_block_most_recent_node_id(),
         node_count: nodes.len(),
         tail_digest: hasher.finalize().into(),

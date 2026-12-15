@@ -3006,6 +3006,12 @@ pub v/result/u64/runCheck
         assert!(sg.is_transformation_format_subject(
             crate::DcShorthand::Format(1681)
         ));
+        assert!(sg.is_transformation_format_subject(
+            crate::DcShorthand::Format(1683)
+        ));
+        assert!(sg.is_transformation_format_subject(
+            crate::DcShorthand::Format(1684)
+        ));
         assert!(
             !sg.is_transformation_format_subject(crate::DcShorthand::Format(
                 656
@@ -3045,7 +3051,14 @@ pub v/result/u64/runCheck
             &single_props,
         );
         let mut ok_report = ValidationReport::default();
-        let stage0_targets = HashSet::from([crate::DcShorthand::Format(1680)]);
+        let (staged_impls, _) = crate::wat::load_staged_dc_impls(
+            &repo_root.join("src/formats/dcdata/data-src"),
+        )?;
+        let stage0_targets: HashSet<_> = staged_impls
+            .into_iter()
+            .filter(|imp| imp.stage == ImplStage::Stage0)
+            .map(|imp| imp.target)
+            .collect();
         validate_system_graph_wasm_and_stagel_boundaries(
             &ok_index,
             &stage0_targets,

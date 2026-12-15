@@ -28,6 +28,7 @@ with this program.  If not, see <https://www.gnu.org/licenses/>.
     unused_imports,
     unused_variables,
     clippy::assign_op_pattern,
+    clippy::blocks_in_conditions,
     clippy::if_same_then_else,
     clippy::needless_late_init,
     clippy::never_loop,
@@ -1917,7 +1918,7 @@ mod transpiled {
             if !(sl_fn_canDiv(sl_v_a.clone(), sl_v_b.clone())) {
                 panic!("explicit fault trap at 1:39743")
             } else {
-                { let __sl_fb_10 = sl_fn_tryTruncRem(sl_v_a.clone(), sl_v_b.clone()); __sl_fb_10.1 }
+                (sl_fn_tryTruncRem(sl_v_a.clone(), sl_v_b.clone())).1
             }
         }
 
@@ -4512,7 +4513,7 @@ mod transpiled {
             if !(super::sl_mod_3_std_i128::sl_fn_canDiv(sl_v_a.clone(), sl_v_b.clone())) {
                 panic!("explicit fault trap at 1:103755")
             } else {
-                { let __sl_fb_54 = super::sl_mod_3_std_i128::sl_fn_tryTruncRem(sl_v_a.clone(), sl_v_b.clone()); __sl_fb_54.1 }
+                (super::sl_mod_3_std_i128::sl_fn_tryTruncRem(sl_v_a.clone(), sl_v_b.clone())).1
             }
         }
 
@@ -5905,18 +5906,18 @@ mod transpiled {
             let sl_v_contCount: u32 = { let Some(__sl_v_30) = (sl_v_k).checked_add(6u32) else { panic!("checked arithmetic fault in 'add'"); }; __sl_v_30 };
             let sl_v_topShift: u32 = { let Some(__sl_v_31) = (sl_v_contCount).checked_mul(6u32) else { panic!("checked arithmetic fault in 'mul'"); }; __sl_v_31 };
             let sl_v_top2: u8 = if (sl_v_topShift) < (128u32) {
-                { let Ok(__sl_cv_33) = u8::try_from(({ let __sl_fb_32 = super::sl_mod_2_std_u128::sl_fn_u128ShrRaw(sl_v_u.clone(), sl_v_topShift); __sl_fb_32.0 }) & (3u64)) else { panic!("conv overflow"); }; __sl_cv_33 }
+                { let Ok(__sl_cv_32) = u8::try_from(((super::sl_mod_2_std_u128::sl_fn_u128ShrRaw(sl_v_u.clone(), sl_v_topShift)).0) & (3u64)) else { panic!("conv overflow"); }; __sl_cv_32 }
             } else {
                 0u8
             };
             (sl_v_out.clone()).push(255u8);
-            (sl_v_out.clone()).push((128u8) | (({ let Some(__sl_sh_35) = ({ let Ok(__sl_cv_34) = u8::try_from(sl_v_k) else { panic!("conv overflow"); }; __sl_cv_34 }).checked_shl(2u32) else { panic!("shift count out of range"); }; __sl_sh_35 }) | (sl_v_top2)));
+            (sl_v_out.clone()).push((128u8) | (({ let Some(__sl_sh_34) = ({ let Ok(__sl_cv_33) = u8::try_from(sl_v_k) else { panic!("conv overflow"); }; __sl_cv_33 }).checked_shl(2u32) else { panic!("shift count out of range"); }; __sl_sh_34 }) | (sl_v_top2)));
             let mut sl_v_idx: u32 = 0u32;
             while (sl_v_idx) < (sl_v_contCount) {
-                let sl_v_sh: u32 = { let Some(__sl_v_38) = ({ let Some(__sl_v_37) = ({ let Some(__sl_v_36) = (sl_v_contCount).checked_sub(1u32) else { panic!("checked arithmetic fault in 'sub'"); }; __sl_v_36 }).checked_sub(sl_v_idx) else { panic!("checked arithmetic fault in 'sub'"); }; __sl_v_37 }).checked_mul(6u32) else { panic!("checked arithmetic fault in 'mul'"); }; __sl_v_38 };
+                let sl_v_sh: u32 = { let Some(__sl_v_37) = ({ let Some(__sl_v_36) = ({ let Some(__sl_v_35) = (sl_v_contCount).checked_sub(1u32) else { panic!("checked arithmetic fault in 'sub'"); }; __sl_v_35 }).checked_sub(sl_v_idx) else { panic!("checked arithmetic fault in 'sub'"); }; __sl_v_36 }).checked_mul(6u32) else { panic!("checked arithmetic fault in 'mul'"); }; __sl_v_37 };
                 let sl_v_shifted: sl3_rt::SlStruct15 = super::sl_mod_2_std_u128::sl_fn_u128ShrRaw(sl_v_u.clone(), sl_v_sh);
-                (sl_v_out.clone()).push((128u8) | ({ let Ok(__sl_cv_39) = u8::try_from((sl_v_shifted.0) & (63u64)) else { panic!("conv overflow"); }; __sl_cv_39 }));
-                sl_v_idx = { let Some(__sl_v_40) = (sl_v_idx).checked_add(1u32) else { panic!("checked arithmetic fault in 'add'"); }; __sl_v_40 };
+                (sl_v_out.clone()).push((128u8) | ({ let Ok(__sl_cv_38) = u8::try_from((sl_v_shifted.0) & (63u64)) else { panic!("conv overflow"); }; __sl_cv_38 }));
+                sl_v_idx = { let Some(__sl_v_39) = (sl_v_idx).checked_add(1u32) else { panic!("checked arithmetic fault in 'add'"); }; __sl_v_39 };
             }
         }
 
@@ -5928,23 +5929,23 @@ mod transpiled {
 
         pub fn sl_fn_encodeDcStream(sl_v_tokens: sl3_rt::SlList<sl3_rt::SlStruct1>) -> sl3_rt::SlList<u8> {
             let sl_v_out: sl3_rt::SlBuf<u8> = sl3_rt::SlBuf::<u8>::new_with_cap(((sl3_rt::list_len(&(sl_v_tokens.clone()))).wrapping_mul(4u64)).wrapping_add(64u64));
-            { let __sl_fe_58 = sl_v_tokens.clone(); for sl_v_tok in __sl_fe_58.iter() {
+            { let __sl_fe_57 = sl_v_tokens.clone(); for sl_v_tok in __sl_fe_57.iter() {
                 let sl_v_lo: u64 = sl_v_tok.0;
                 let sl_v_hi: u64 = sl_v_tok.1;
                 if (sl_v_hi) == (0u64) {
                     if (sl_v_lo) <= (127u64) {
-                        (sl_v_out.clone()).push({ let Ok(__sl_cv_41) = u8::try_from(sl_v_lo) else { panic!("conv overflow"); }; __sl_cv_41 });
+                        (sl_v_out.clone()).push({ let Ok(__sl_cv_40) = u8::try_from(sl_v_lo) else { panic!("conv overflow"); }; __sl_cv_40 });
                     } else if (65536u64..=2097151u64).contains(&sl_v_lo) {
-                        (sl_v_out.clone()).push((240u8) | ({ let Ok(__sl_cv_43) = u8::try_from({ let Some(__sl_sh_42) = (sl_v_lo).checked_shr(18u32) else { panic!("shift count out of range"); }; __sl_sh_42 }) else { panic!("conv overflow"); }; __sl_cv_43 }));
-                        (sl_v_out.clone()).push((128u8) | ({ let Ok(__sl_cv_45) = u8::try_from(({ let Some(__sl_sh_44) = (sl_v_lo).checked_shr(12u32) else { panic!("shift count out of range"); }; __sl_sh_44 }) & (63u64)) else { panic!("conv overflow"); }; __sl_cv_45 }));
-                        (sl_v_out.clone()).push((128u8) | ({ let Ok(__sl_cv_47) = u8::try_from(({ let Some(__sl_sh_46) = (sl_v_lo).checked_shr(6u32) else { panic!("shift count out of range"); }; __sl_sh_46 }) & (63u64)) else { panic!("conv overflow"); }; __sl_cv_47 }));
-                        (sl_v_out.clone()).push((128u8) | ({ let Ok(__sl_cv_48) = u8::try_from((sl_v_lo) & (63u64)) else { panic!("conv overflow"); }; __sl_cv_48 }));
+                        (sl_v_out.clone()).push((240u8) | ({ let Ok(__sl_cv_42) = u8::try_from({ let Some(__sl_sh_41) = (sl_v_lo).checked_shr(18u32) else { panic!("shift count out of range"); }; __sl_sh_41 }) else { panic!("conv overflow"); }; __sl_cv_42 }));
+                        (sl_v_out.clone()).push((128u8) | ({ let Ok(__sl_cv_44) = u8::try_from(({ let Some(__sl_sh_43) = (sl_v_lo).checked_shr(12u32) else { panic!("shift count out of range"); }; __sl_sh_43 }) & (63u64)) else { panic!("conv overflow"); }; __sl_cv_44 }));
+                        (sl_v_out.clone()).push((128u8) | ({ let Ok(__sl_cv_46) = u8::try_from(({ let Some(__sl_sh_45) = (sl_v_lo).checked_shr(6u32) else { panic!("shift count out of range"); }; __sl_sh_45 }) & (63u64)) else { panic!("conv overflow"); }; __sl_cv_46 }));
+                        (sl_v_out.clone()).push((128u8) | ({ let Ok(__sl_cv_47) = u8::try_from((sl_v_lo) & (63u64)) else { panic!("conv overflow"); }; __sl_cv_47 }));
                     } else if (2097152u64..=67108863u64).contains(&sl_v_lo) {
-                        (sl_v_out.clone()).push((248u8) | ({ let Ok(__sl_cv_50) = u8::try_from({ let Some(__sl_sh_49) = (sl_v_lo).checked_shr(24u32) else { panic!("shift count out of range"); }; __sl_sh_49 }) else { panic!("conv overflow"); }; __sl_cv_50 }));
-                        (sl_v_out.clone()).push((128u8) | ({ let Ok(__sl_cv_52) = u8::try_from(({ let Some(__sl_sh_51) = (sl_v_lo).checked_shr(18u32) else { panic!("shift count out of range"); }; __sl_sh_51 }) & (63u64)) else { panic!("conv overflow"); }; __sl_cv_52 }));
-                        (sl_v_out.clone()).push((128u8) | ({ let Ok(__sl_cv_54) = u8::try_from(({ let Some(__sl_sh_53) = (sl_v_lo).checked_shr(12u32) else { panic!("shift count out of range"); }; __sl_sh_53 }) & (63u64)) else { panic!("conv overflow"); }; __sl_cv_54 }));
-                        (sl_v_out.clone()).push((128u8) | ({ let Ok(__sl_cv_56) = u8::try_from(({ let Some(__sl_sh_55) = (sl_v_lo).checked_shr(6u32) else { panic!("shift count out of range"); }; __sl_sh_55 }) & (63u64)) else { panic!("conv overflow"); }; __sl_cv_56 }));
-                        (sl_v_out.clone()).push((128u8) | ({ let Ok(__sl_cv_57) = u8::try_from((sl_v_lo) & (63u64)) else { panic!("conv overflow"); }; __sl_cv_57 }));
+                        (sl_v_out.clone()).push((248u8) | ({ let Ok(__sl_cv_49) = u8::try_from({ let Some(__sl_sh_48) = (sl_v_lo).checked_shr(24u32) else { panic!("shift count out of range"); }; __sl_sh_48 }) else { panic!("conv overflow"); }; __sl_cv_49 }));
+                        (sl_v_out.clone()).push((128u8) | ({ let Ok(__sl_cv_51) = u8::try_from(({ let Some(__sl_sh_50) = (sl_v_lo).checked_shr(18u32) else { panic!("shift count out of range"); }; __sl_sh_50 }) & (63u64)) else { panic!("conv overflow"); }; __sl_cv_51 }));
+                        (sl_v_out.clone()).push((128u8) | ({ let Ok(__sl_cv_53) = u8::try_from(({ let Some(__sl_sh_52) = (sl_v_lo).checked_shr(12u32) else { panic!("shift count out of range"); }; __sl_sh_52 }) & (63u64)) else { panic!("conv overflow"); }; __sl_cv_53 }));
+                        (sl_v_out.clone()).push((128u8) | ({ let Ok(__sl_cv_55) = u8::try_from(({ let Some(__sl_sh_54) = (sl_v_lo).checked_shr(6u32) else { panic!("shift count out of range"); }; __sl_sh_54 }) & (63u64)) else { panic!("conv overflow"); }; __sl_cv_55 }));
+                        (sl_v_out.clone()).push((128u8) | ({ let Ok(__sl_cv_56) = u8::try_from((sl_v_lo) & (63u64)) else { panic!("conv overflow"); }; __sl_cv_56 }));
                     } else {
                         sl_fn_encodeDctfPush(sl_v_out.clone(), sl3_rt::clone_ref(sl_v_tok));
                     }
@@ -5962,44 +5963,44 @@ mod transpiled {
             }
             let sl_v_first: u8 = sl3_rt::list_get(&(sl_v_bytes.clone()), sl_v_pos);
             if (sl_v_first) < (128u8) {
-                return (true, sl_fn_dcNew(u64::from(sl_v_first), 0u64), { let Some(__sl_v_59) = (sl_v_pos).checked_add(1u64) else { panic!("checked arithmetic fault in 'add'"); }; __sl_v_59 })
+                return (true, sl_fn_dcNew(u64::from(sl_v_first), 0u64), { let Some(__sl_v_58) = (sl_v_pos).checked_add(1u64) else { panic!("checked arithmetic fault in 'add'"); }; __sl_v_58 })
             }
             if (sl_v_first) < (194u8) {
                 return (false, sl_fn_dcNew(0u64, 0u64), sl_v_pos)
             }
             if (sl_v_first) == (255u8) {
-                if ({ let Some(__sl_v_60) = (sl_v_pos).checked_add(1u64) else { panic!("checked arithmetic fault in 'add'"); }; __sl_v_60 }) >= (sl_v_blen) {
+                if ({ let Some(__sl_v_59) = (sl_v_pos).checked_add(1u64) else { panic!("checked arithmetic fault in 'add'"); }; __sl_v_59 }) >= (sl_v_blen) {
                     return (false, sl_fn_dcNew(0u64, 0u64), sl_v_pos)
                 }
-                let sl_v_b1: u8 = sl3_rt::list_get(&(sl_v_bytes.clone()), { let Some(__sl_v_61) = (sl_v_pos).checked_add(1u64) else { panic!("checked arithmetic fault in 'add'"); }; __sl_v_61 });
+                let sl_v_b1: u8 = sl3_rt::list_get(&(sl_v_bytes.clone()), { let Some(__sl_v_60) = (sl_v_pos).checked_add(1u64) else { panic!("checked arithmetic fault in 'add'"); }; __sl_v_60 });
                 if ((sl_v_b1) & (192u8)) != (128u8) {
                     return (false, sl_fn_dcNew(0u64, 0u64), sl_v_pos)
                 }
-                let sl_v_k: u32 = u32::from(({ let Some(__sl_sh_62) = (sl_v_b1).checked_shr(2u32) else { panic!("shift count out of range"); }; __sl_sh_62 }) & (15u8));
-                let sl_v_totalLen: u64 = { let Some(__sl_v_63) = (8u64).checked_add(u64::from(sl_v_k)) else { panic!("checked arithmetic fault in 'add'"); }; __sl_v_63 };
-                if ({ let Some(__sl_v_64) = (sl_v_pos).checked_add(sl_v_totalLen) else { panic!("checked arithmetic fault in 'add'"); }; __sl_v_64 }) > (sl_v_blen) {
+                let sl_v_k: u32 = u32::from(({ let Some(__sl_sh_61) = (sl_v_b1).checked_shr(2u32) else { panic!("shift count out of range"); }; __sl_sh_61 }) & (15u8));
+                let sl_v_totalLen: u64 = { let Some(__sl_v_62) = (8u64).checked_add(u64::from(sl_v_k)) else { panic!("checked arithmetic fault in 'add'"); }; __sl_v_62 };
+                if ({ let Some(__sl_v_63) = (sl_v_pos).checked_add(sl_v_totalLen) else { panic!("checked arithmetic fault in 'add'"); }; __sl_v_63 }) > (sl_v_blen) {
                     return (false, sl_fn_dcNew(0u64, 0u64), sl_v_pos)
                 }
                 let mut sl_v_val: sl3_rt::SlStruct15 = super::sl_mod_2_std_u128::sl_fn_from__u64(u64::from((sl_v_b1) & (3u8)));
                 let mut sl_v_idx: u64 = 2u64;
                 while (sl_v_idx) < (sl_v_totalLen) {
-                    let sl_v_cont: u8 = sl3_rt::list_get(&(sl_v_bytes.clone()), { let Some(__sl_v_65) = (sl_v_pos).checked_add(sl_v_idx) else { panic!("checked arithmetic fault in 'add'"); }; __sl_v_65 });
+                    let sl_v_cont: u8 = sl3_rt::list_get(&(sl_v_bytes.clone()), { let Some(__sl_v_64) = (sl_v_pos).checked_add(sl_v_idx) else { panic!("checked arithmetic fault in 'add'"); }; __sl_v_64 });
                     if ((sl_v_cont) & (192u8)) != (128u8) {
                         return (false, sl_fn_dcNew(0u64, 0u64), sl_v_pos)
                     }
                     sl_v_val = super::sl_mod_2_std_u128::sl_fn_bitOr(super::sl_mod_2_std_u128::sl_fn_u128ShlRaw(sl_v_val.clone(), 6u32), super::sl_mod_2_std_u128::sl_fn_from__u64(u64::from((sl_v_cont) & (63u8))));
-                    sl_v_idx = { let Some(__sl_v_66) = (sl_v_idx).checked_add(1u64) else { panic!("checked arithmetic fault in 'add'"); }; __sl_v_66 };
+                    sl_v_idx = { let Some(__sl_v_65) = (sl_v_idx).checked_add(1u64) else { panic!("checked arithmetic fault in 'add'"); }; __sl_v_65 };
                 }
                 let sl_v_minShift: u32 = if (sl_v_k) == (0u32) {
                     36u32
                 } else {
-                    { let Some(__sl_v_68) = (32u32).checked_add({ let Some(__sl_v_67) = (6u32).checked_mul(sl_v_k) else { panic!("checked arithmetic fault in 'mul'"); }; __sl_v_67 }) else { panic!("checked arithmetic fault in 'add'"); }; __sl_v_68 }
+                    { let Some(__sl_v_67) = (32u32).checked_add({ let Some(__sl_v_66) = (6u32).checked_mul(sl_v_k) else { panic!("checked arithmetic fault in 'mul'"); }; __sl_v_66 }) else { panic!("checked arithmetic fault in 'add'"); }; __sl_v_67 }
                 };
                 let sl_v_minVal: sl3_rt::SlStruct15 = super::sl_mod_2_std_u128::sl_fn_u128ShlRaw(super::sl_mod_2_std_u128::sl_fn_from__u64(1u64), sl_v_minShift);
                 if super::sl_mod_2_std_u128::sl_fn_lt(sl_v_val.clone(), sl_v_minVal.clone()) {
                     return (false, sl_fn_dcNew(0u64, 0u64), sl_v_pos)
                 }
-                return (true, sl_fn_dcFromU128Raw(sl_v_val.clone()), { let Some(__sl_v_69) = (sl_v_pos).checked_add(sl_v_totalLen) else { panic!("checked arithmetic fault in 'add'"); }; __sl_v_69 })
+                return (true, sl_fn_dcFromU128Raw(sl_v_val.clone()), { let Some(__sl_v_68) = (sl_v_pos).checked_add(sl_v_totalLen) else { panic!("checked arithmetic fault in 'add'"); }; __sl_v_68 })
             }
             let mut sl_v_seqLen: u64 = 7u64;
             let mut sl_v_minLo: u64 = 2147483648u64;
@@ -6025,28 +6026,28 @@ mod transpiled {
                 sl_v_minLo = 67108864u64;
                 sl_v_leadMask = 1u8;
             }
-            if ({ let Some(__sl_v_70) = (sl_v_pos).checked_add(sl_v_seqLen) else { panic!("checked arithmetic fault in 'add'"); }; __sl_v_70 }) > (sl_v_blen) {
+            if ({ let Some(__sl_v_69) = (sl_v_pos).checked_add(sl_v_seqLen) else { panic!("checked arithmetic fault in 'add'"); }; __sl_v_69 }) > (sl_v_blen) {
                 return (false, sl_fn_dcNew(0u64, 0u64), sl_v_pos)
             }
             let mut sl_v_acc: u64 = u64::from((sl_v_first) & (sl_v_leadMask));
             let mut sl_v_j: u64 = 1u64;
             while (sl_v_j) < (sl_v_seqLen) {
-                let sl_v_cb: u8 = sl3_rt::list_get(&(sl_v_bytes.clone()), { let Some(__sl_v_71) = (sl_v_pos).checked_add(sl_v_j) else { panic!("checked arithmetic fault in 'add'"); }; __sl_v_71 });
+                let sl_v_cb: u8 = sl3_rt::list_get(&(sl_v_bytes.clone()), { let Some(__sl_v_70) = (sl_v_pos).checked_add(sl_v_j) else { panic!("checked arithmetic fault in 'add'"); }; __sl_v_70 });
                 if ((sl_v_cb) & (192u8)) != (128u8) {
                     return (false, sl_fn_dcNew(0u64, 0u64), sl_v_pos)
                 }
-                sl_v_acc = ({ let Some(__sl_sh_72) = (sl_v_acc).checked_shl(6u32) else { panic!("shift count out of range"); }; __sl_sh_72 }) | (u64::from((sl_v_cb) & (63u8)));
-                sl_v_j = { let Some(__sl_v_73) = (sl_v_j).checked_add(1u64) else { panic!("checked arithmetic fault in 'add'"); }; __sl_v_73 };
+                sl_v_acc = ({ let Some(__sl_sh_71) = (sl_v_acc).checked_shl(6u32) else { panic!("shift count out of range"); }; __sl_sh_71 }) | (u64::from((sl_v_cb) & (63u8)));
+                sl_v_j = { let Some(__sl_v_72) = (sl_v_j).checked_add(1u64) else { panic!("checked arithmetic fault in 'add'"); }; __sl_v_72 };
             }
             if (sl_v_acc) < (sl_v_minLo) {
                 return (false, sl_fn_dcNew(0u64, 0u64), sl_v_pos)
             }
-            (true, sl_fn_dcNew(sl_v_acc, 0u64), { let Some(__sl_v_74) = (sl_v_pos).checked_add(sl_v_seqLen) else { panic!("checked arithmetic fault in 'add'"); }; __sl_v_74 })
+            (true, sl_fn_dcNew(sl_v_acc, 0u64), { let Some(__sl_v_73) = (sl_v_pos).checked_add(sl_v_seqLen) else { panic!("checked arithmetic fault in 'add'"); }; __sl_v_73 })
         }
 
         pub fn sl_fn_decodeDcStream(sl_v_bytes: sl3_rt::SlList<u8>) -> (bool, sl3_rt::SlList<sl3_rt::SlStruct1>) {
             let sl_v_blen: u64 = sl3_rt::list_len(&(sl_v_bytes.clone()));
-            let sl_v_out: sl3_rt::SlBuf<sl3_rt::SlStruct1> = sl3_rt::SlBuf::<sl3_rt::SlStruct1>::new_with_cap({ let Some(__sl_sh_75) = (sl_v_blen).checked_shr(2u32) else { panic!("shift count out of range"); }; __sl_sh_75 });
+            let sl_v_out: sl3_rt::SlBuf<sl3_rt::SlStruct1> = sl3_rt::SlBuf::<sl3_rt::SlStruct1>::new_with_cap({ let Some(__sl_sh_74) = (sl_v_blen).checked_shr(2u32) else { panic!("shift count out of range"); }; __sl_sh_74 });
             let mut sl_v_pos: u64 = 0u64;
             while (sl_v_pos) < (sl_v_blen) {
                 let sl_v_b0: u8 = sl3_rt::list_get(&(sl_v_bytes.clone()), sl_v_pos);
@@ -6066,7 +6067,7 @@ mod transpiled {
                     if (((sl_v_b1) & (192u8)) != (128u8)) || ((((sl_v_b2) & (192u8)) != (128u8)) || (((sl_v_b3) & (192u8)) != (128u8))) {
                         return (false, sl3_rt::list_from_vec::<sl3_rt::SlStruct1>(Vec::new()))
                     }
-                    let sl_v_lo: u64 = ({ let Some(__sl_sh_76) = (u64::from((sl_v_b0) & (7u8))).checked_shl(18u32) else { panic!("shift count out of range"); }; __sl_sh_76 }) | (({ let Some(__sl_sh_77) = (u64::from((sl_v_b1) & (63u8))).checked_shl(12u32) else { panic!("shift count out of range"); }; __sl_sh_77 }) | (({ let Some(__sl_sh_78) = (u64::from((sl_v_b2) & (63u8))).checked_shl(6u32) else { panic!("shift count out of range"); }; __sl_sh_78 }) | (u64::from((sl_v_b3) & (63u8)))));
+                    let sl_v_lo: u64 = ({ let Some(__sl_sh_75) = (u64::from((sl_v_b0) & (7u8))).checked_shl(18u32) else { panic!("shift count out of range"); }; __sl_sh_75 }) | (({ let Some(__sl_sh_76) = (u64::from((sl_v_b1) & (63u8))).checked_shl(12u32) else { panic!("shift count out of range"); }; __sl_sh_76 }) | (({ let Some(__sl_sh_77) = (u64::from((sl_v_b2) & (63u8))).checked_shl(6u32) else { panic!("shift count out of range"); }; __sl_sh_77 }) | (u64::from((sl_v_b3) & (63u8)))));
                     if (sl_v_lo) < (65536u64) {
                         return (false, sl3_rt::list_from_vec::<sl3_rt::SlStruct1>(Vec::new()))
                     }
@@ -6086,7 +6087,7 @@ mod transpiled {
                     if (((sl_v_b1) & (192u8)) != (128u8)) || ((((sl_v_b2) & (192u8)) != (128u8)) || ((((sl_v_b3) & (192u8)) != (128u8)) || (((sl_v_b4) & (192u8)) != (128u8)))) {
                         return (false, sl3_rt::list_from_vec::<sl3_rt::SlStruct1>(Vec::new()))
                     }
-                    let sl_v_lo: u64 = ({ let Some(__sl_sh_79) = (u64::from((sl_v_b0) & (3u8))).checked_shl(24u32) else { panic!("shift count out of range"); }; __sl_sh_79 }) | (({ let Some(__sl_sh_80) = (u64::from((sl_v_b1) & (63u8))).checked_shl(18u32) else { panic!("shift count out of range"); }; __sl_sh_80 }) | (({ let Some(__sl_sh_81) = (u64::from((sl_v_b2) & (63u8))).checked_shl(12u32) else { panic!("shift count out of range"); }; __sl_sh_81 }) | (({ let Some(__sl_sh_82) = (u64::from((sl_v_b3) & (63u8))).checked_shl(6u32) else { panic!("shift count out of range"); }; __sl_sh_82 }) | (u64::from((sl_v_b4) & (63u8))))));
+                    let sl_v_lo: u64 = ({ let Some(__sl_sh_78) = (u64::from((sl_v_b0) & (3u8))).checked_shl(24u32) else { panic!("shift count out of range"); }; __sl_sh_78 }) | (({ let Some(__sl_sh_79) = (u64::from((sl_v_b1) & (63u8))).checked_shl(18u32) else { panic!("shift count out of range"); }; __sl_sh_79 }) | (({ let Some(__sl_sh_80) = (u64::from((sl_v_b2) & (63u8))).checked_shl(12u32) else { panic!("shift count out of range"); }; __sl_sh_80 }) | (({ let Some(__sl_sh_81) = (u64::from((sl_v_b3) & (63u8))).checked_shl(6u32) else { panic!("shift count out of range"); }; __sl_sh_81 }) | (u64::from((sl_v_b4) & (63u8))))));
                     if (sl_v_lo) < (2097152u64) {
                         return (false, sl3_rt::list_from_vec::<sl3_rt::SlStruct1>(Vec::new()))
                     }
@@ -6138,7 +6139,7 @@ mod transpiled {
             if ((sl_v_b1) & (192u8)) != (128u8) {
                 return 0u64
             }
-            (8u64).wrapping_add(u64::from(({ let Some(__sl_sh_83) = (sl_v_b1).checked_shr(2u32) else { panic!("shift count out of range"); }; __sl_sh_83 }) & (15u8)))
+            (8u64).wrapping_add(u64::from(({ let Some(__sl_sh_82) = (sl_v_b1).checked_shr(2u32) else { panic!("shift count out of range"); }; __sl_sh_82 }) & (15u8)))
         }
 
         pub fn sl_fn_unescapeDctfStringLitBytes(sl_v_rawBytes: sl3_rt::SlList<u8>) -> (bool, sl3_rt::SlList<u8>) {
@@ -6276,7 +6277,7 @@ mod transpiled {
 
         pub fn sl_fn_tokIdent(sl_v_name: sl3_rt::SlList<u8>) -> sl3_rt::SlList<sl3_rt::SlStruct1> {
             let sl_v_nlen: u64 = sl3_rt::list_len(&(sl_v_name.clone()));
-            let sl_v_out: sl3_rt::SlBuf<sl3_rt::SlStruct1> = sl3_rt::SlBuf::<sl3_rt::SlStruct1>::new_with_cap({ let Some(__sl_v_84) = (sl_v_nlen).checked_add(2u64) else { panic!("checked arithmetic fault in 'add'"); }; __sl_v_84 });
+            let sl_v_out: sl3_rt::SlBuf<sl3_rt::SlStruct1> = sl3_rt::SlBuf::<sl3_rt::SlStruct1>::new_with_cap({ let Some(__sl_v_83) = (sl_v_nlen).checked_add(2u64) else { panic!("checked arithmetic fault in 'add'"); }; __sl_v_83 });
             (sl_v_out.clone()).push(super::sl_mod_8_std_dc::sl_c_dcBeginIdentifier.clone());
             let mut sl_v_i: u64 = 0u64;
             while (sl_v_i) < (sl_v_nlen) {
@@ -6286,19 +6287,19 @@ mod transpiled {
                     (sl_v_out.clone()).push(super::sl_mod_8_std_dc::sl_c_dcEscape.clone());
                 }
                 (sl_v_out.clone()).push(sl_v_ch.clone());
-                sl_v_i = { let Some(__sl_v_85) = (sl_v_i).checked_add(1u64) else { panic!("checked arithmetic fault in 'add'"); }; __sl_v_85 };
+                sl_v_i = { let Some(__sl_v_84) = (sl_v_i).checked_add(1u64) else { panic!("checked arithmetic fault in 'add'"); }; __sl_v_84 };
             }
             (sl_v_out.clone()).push(super::sl_mod_8_std_dc::sl_c_dcEndIdentifier.clone());
             (sl_v_out.clone()).freeze()
         }
 
         pub fn sl_fn_tokEscapedLiteral(sl_v_typeDc: sl3_rt::SlStruct1, sl_v_payload: sl3_rt::SlList<sl3_rt::SlStruct1>) -> sl3_rt::SlList<sl3_rt::SlStruct1> {
-            let sl_v_out: sl3_rt::SlBuf<sl3_rt::SlStruct1> = sl3_rt::SlBuf::<sl3_rt::SlStruct1>::new_with_cap({ let Some(__sl_v_86) = (sl3_rt::list_len(&(sl_v_payload.clone()))).checked_add(5u64) else { panic!("checked arithmetic fault in 'add'"); }; __sl_v_86 });
+            let sl_v_out: sl3_rt::SlBuf<sl3_rt::SlStruct1> = sl3_rt::SlBuf::<sl3_rt::SlStruct1>::new_with_cap({ let Some(__sl_v_85) = (sl3_rt::list_len(&(sl_v_payload.clone()))).checked_add(5u64) else { panic!("checked arithmetic fault in 'add'"); }; __sl_v_85 });
             (sl_v_out.clone()).push(super::sl_mod_8_std_dc::sl_c_dcBeginLiteral.clone());
             (sl_v_out.clone()).push(super::sl_mod_8_std_dc::sl_c_dcBeginTypeDef.clone());
             (sl_v_out.clone()).push(sl_v_typeDc.clone());
             (sl_v_out.clone()).push(super::sl_mod_8_std_dc::sl_c_dcEndTypeDef.clone());
-            { let __sl_fe_87 = sl_v_payload.clone(); for sl_v_ch in __sl_fe_87.iter() {
+            { let __sl_fe_86 = sl_v_payload.clone(); for sl_v_ch in __sl_fe_86.iter() {
                 let sl_v_sid: u32 = sl_fn_dcShortId(sl3_rt::clone_ref(sl_v_ch));
                 if ((sl_v_sid) == (sl_fn_dcShortId(super::sl_mod_8_std_dc::sl_c_dcEndLiteral.clone()))) || (((sl_v_sid) == (sl_fn_dcShortId(super::sl_mod_8_std_dc::sl_c_dcEscape.clone()))) || ((sl_v_sid) == (sl_fn_dcShortId(super::sl_mod_8_std_dc::sl_c_dcQuoteFollowingDcAsAtom.clone())))) {
                     (sl_v_out.clone()).push(super::sl_mod_8_std_dc::sl_c_dcEscape.clone());
@@ -6322,13 +6323,13 @@ mod transpiled {
             let sl_v_revDigits: sl3_rt::SlBuf<u32> = sl3_rt::SlBuf::<u32>::new_with_cap(22u64);
             let mut sl_v_cur: sl3_rt::SlStruct15 = sl_v_mag.clone();
             while (sl_v_cur.clone()) != (super::sl_mod_2_std_u128::sl_c_u128Zero.clone()) {
-                let sl_v_dig: u32 = { let Ok(__sl_cv_88) = u32::try_from((sl_v_cur.0) & (63u64)) else { panic!("conv overflow"); }; __sl_cv_88 };
-                (sl_v_revDigits.clone()).push({ let Some(__sl_v_89) = (sl_fn_dcShortId(super::sl_mod_8_std_dc::sl_c_dcBase64Start.clone())).checked_add(sl_v_dig) else { panic!("checked arithmetic fault in 'add'"); }; __sl_v_89 });
+                let sl_v_dig: u32 = { let Ok(__sl_cv_87) = u32::try_from((sl_v_cur.0) & (63u64)) else { panic!("conv overflow"); }; __sl_cv_87 };
+                (sl_v_revDigits.clone()).push({ let Some(__sl_v_88) = (sl_fn_dcShortId(super::sl_mod_8_std_dc::sl_c_dcBase64Start.clone())).checked_add(sl_v_dig) else { panic!("checked arithmetic fault in 'add'"); }; __sl_v_88 });
                 sl_v_cur = super::sl_mod_2_std_u128::sl_fn_u128ShrRaw(sl_v_cur.clone(), 6u32);
             }
             let mut sl_v_idx: u64 = (sl_v_revDigits.clone()).len();
             while (sl_v_idx) > (0u64) {
-                sl_v_idx = { let Some(__sl_v_90) = (sl_v_idx).checked_sub(1u64) else { panic!("checked arithmetic fault in 'sub'"); }; __sl_v_90 };
+                sl_v_idx = { let Some(__sl_v_89) = (sl_v_idx).checked_sub(1u64) else { panic!("checked arithmetic fault in 'sub'"); }; __sl_v_89 };
                 (sl_v_out.clone()).push(sl_fn_dcShort((sl_v_revDigits.clone()).get(sl_v_idx)));
             }
             (sl_v_out.clone()).push(super::sl_mod_8_std_dc::sl_c_dcEndNumber.clone());
@@ -6353,34 +6354,34 @@ mod transpiled {
 
         pub fn sl_fn_tokBinaryBytes(sl_v_bytes: sl3_rt::SlList<u8>) -> sl3_rt::SlList<sl3_rt::SlStruct1> {
             let sl_v_blen: u64 = sl3_rt::list_len(&(sl_v_bytes.clone()));
-            let sl_v_out: sl3_rt::SlBuf<sl3_rt::SlStruct1> = sl3_rt::SlBuf::<sl3_rt::SlStruct1>::new_with_cap({ let Some(__sl_v_94) = (10u64).checked_add({ let Some(__sl_v_93) = ({ let Some(__sl_v_92) = ({ let Some(__sl_v_91) = (sl_v_blen).checked_add(2u64) else { panic!("checked arithmetic fault in 'add'"); }; __sl_v_91 }).checked_div(3u64) else { panic!("checked arithmetic fault in 'div'"); }; __sl_v_92 }).checked_mul(4u64) else { panic!("checked arithmetic fault in 'mul'"); }; __sl_v_93 }) else { panic!("checked arithmetic fault in 'add'"); }; __sl_v_94 });
+            let sl_v_out: sl3_rt::SlBuf<sl3_rt::SlStruct1> = sl3_rt::SlBuf::<sl3_rt::SlStruct1>::new_with_cap({ let Some(__sl_v_93) = (10u64).checked_add({ let Some(__sl_v_92) = ({ let Some(__sl_v_91) = ({ let Some(__sl_v_90) = (sl_v_blen).checked_add(2u64) else { panic!("checked arithmetic fault in 'add'"); }; __sl_v_90 }).checked_div(3u64) else { panic!("checked arithmetic fault in 'div'"); }; __sl_v_91 }).checked_mul(4u64) else { panic!("checked arithmetic fault in 'mul'"); }; __sl_v_92 }) else { panic!("checked arithmetic fault in 'add'"); }; __sl_v_93 });
             let sl_v_b64Base: u32 = sl_fn_dcShortId(super::sl_mod_8_std_dc::sl_c_dcBase64Start.clone());
             (sl_v_out.clone()).push(super::sl_mod_8_std_dc::sl_c_dcStartEncapsulationBinary.clone());
             (sl_v_out.clone()).extend_list(&(sl_fn_tokDcNumberU64(sl_v_blen)));
             let mut sl_v_i: u64 = 0u64;
-            while ({ let Some(__sl_v_95) = (sl_v_i).checked_add(3u64) else { panic!("checked arithmetic fault in 'add'"); }; __sl_v_95 }) <= (sl_v_blen) {
+            while ({ let Some(__sl_v_94) = (sl_v_i).checked_add(3u64) else { panic!("checked arithmetic fault in 'add'"); }; __sl_v_94 }) <= (sl_v_blen) {
                 let sl_v_b0: u8 = sl3_rt::list_get(&(sl_v_bytes.clone()), sl_v_i);
-                let sl_v_b1: u8 = sl3_rt::list_get(&(sl_v_bytes.clone()), { let Some(__sl_v_96) = (sl_v_i).checked_add(1u64) else { panic!("checked arithmetic fault in 'add'"); }; __sl_v_96 });
-                let sl_v_b2: u8 = sl3_rt::list_get(&(sl_v_bytes.clone()), { let Some(__sl_v_97) = (sl_v_i).checked_add(2u64) else { panic!("checked arithmetic fault in 'add'"); }; __sl_v_97 });
-                (sl_v_out.clone()).push(sl_fn_dcShort({ let Some(__sl_v_99) = (sl_v_b64Base).checked_add(u32::from({ let Some(__sl_sh_98) = (sl_v_b0).checked_shr(2u32) else { panic!("shift count out of range"); }; __sl_sh_98 })) else { panic!("checked arithmetic fault in 'add'"); }; __sl_v_99 }));
-                (sl_v_out.clone()).push(sl_fn_dcShort({ let Some(__sl_v_102) = (sl_v_b64Base).checked_add(u32::from(({ let Some(__sl_sh_100) = ((sl_v_b0) & (3u8)).checked_shl(4u32) else { panic!("shift count out of range"); }; __sl_sh_100 }) | ({ let Some(__sl_sh_101) = (sl_v_b1).checked_shr(4u32) else { panic!("shift count out of range"); }; __sl_sh_101 }))) else { panic!("checked arithmetic fault in 'add'"); }; __sl_v_102 }));
-                (sl_v_out.clone()).push(sl_fn_dcShort({ let Some(__sl_v_105) = (sl_v_b64Base).checked_add(u32::from(({ let Some(__sl_sh_103) = ((sl_v_b1) & (15u8)).checked_shl(2u32) else { panic!("shift count out of range"); }; __sl_sh_103 }) | ({ let Some(__sl_sh_104) = (sl_v_b2).checked_shr(6u32) else { panic!("shift count out of range"); }; __sl_sh_104 }))) else { panic!("checked arithmetic fault in 'add'"); }; __sl_v_105 }));
-                (sl_v_out.clone()).push(sl_fn_dcShort({ let Some(__sl_v_106) = (sl_v_b64Base).checked_add(u32::from((sl_v_b2) & (63u8))) else { panic!("checked arithmetic fault in 'add'"); }; __sl_v_106 }));
-                sl_v_i = { let Some(__sl_v_107) = (sl_v_i).checked_add(3u64) else { panic!("checked arithmetic fault in 'add'"); }; __sl_v_107 };
+                let sl_v_b1: u8 = sl3_rt::list_get(&(sl_v_bytes.clone()), { let Some(__sl_v_95) = (sl_v_i).checked_add(1u64) else { panic!("checked arithmetic fault in 'add'"); }; __sl_v_95 });
+                let sl_v_b2: u8 = sl3_rt::list_get(&(sl_v_bytes.clone()), { let Some(__sl_v_96) = (sl_v_i).checked_add(2u64) else { panic!("checked arithmetic fault in 'add'"); }; __sl_v_96 });
+                (sl_v_out.clone()).push(sl_fn_dcShort({ let Some(__sl_v_98) = (sl_v_b64Base).checked_add(u32::from({ let Some(__sl_sh_97) = (sl_v_b0).checked_shr(2u32) else { panic!("shift count out of range"); }; __sl_sh_97 })) else { panic!("checked arithmetic fault in 'add'"); }; __sl_v_98 }));
+                (sl_v_out.clone()).push(sl_fn_dcShort({ let Some(__sl_v_101) = (sl_v_b64Base).checked_add(u32::from(({ let Some(__sl_sh_99) = ((sl_v_b0) & (3u8)).checked_shl(4u32) else { panic!("shift count out of range"); }; __sl_sh_99 }) | ({ let Some(__sl_sh_100) = (sl_v_b1).checked_shr(4u32) else { panic!("shift count out of range"); }; __sl_sh_100 }))) else { panic!("checked arithmetic fault in 'add'"); }; __sl_v_101 }));
+                (sl_v_out.clone()).push(sl_fn_dcShort({ let Some(__sl_v_104) = (sl_v_b64Base).checked_add(u32::from(({ let Some(__sl_sh_102) = ((sl_v_b1) & (15u8)).checked_shl(2u32) else { panic!("shift count out of range"); }; __sl_sh_102 }) | ({ let Some(__sl_sh_103) = (sl_v_b2).checked_shr(6u32) else { panic!("shift count out of range"); }; __sl_sh_103 }))) else { panic!("checked arithmetic fault in 'add'"); }; __sl_v_104 }));
+                (sl_v_out.clone()).push(sl_fn_dcShort({ let Some(__sl_v_105) = (sl_v_b64Base).checked_add(u32::from((sl_v_b2) & (63u8))) else { panic!("checked arithmetic fault in 'add'"); }; __sl_v_105 }));
+                sl_v_i = { let Some(__sl_v_106) = (sl_v_i).checked_add(3u64) else { panic!("checked arithmetic fault in 'add'"); }; __sl_v_106 };
             }
-            let sl_v_rem: u64 = { let Some(__sl_v_108) = (sl_v_blen).checked_sub(sl_v_i) else { panic!("checked arithmetic fault in 'sub'"); }; __sl_v_108 };
+            let sl_v_rem: u64 = { let Some(__sl_v_107) = (sl_v_blen).checked_sub(sl_v_i) else { panic!("checked arithmetic fault in 'sub'"); }; __sl_v_107 };
             if (sl_v_rem) == (1u64) {
                 let sl_v_b0: u8 = sl3_rt::list_get(&(sl_v_bytes.clone()), sl_v_i);
-                (sl_v_out.clone()).push(sl_fn_dcShort({ let Some(__sl_v_110) = (sl_v_b64Base).checked_add(u32::from({ let Some(__sl_sh_109) = (sl_v_b0).checked_shr(2u32) else { panic!("shift count out of range"); }; __sl_sh_109 })) else { panic!("checked arithmetic fault in 'add'"); }; __sl_v_110 }));
-                (sl_v_out.clone()).push(sl_fn_dcShort({ let Some(__sl_v_112) = (sl_v_b64Base).checked_add(u32::from({ let Some(__sl_sh_111) = ((sl_v_b0) & (3u8)).checked_shl(4u32) else { panic!("shift count out of range"); }; __sl_sh_111 })) else { panic!("checked arithmetic fault in 'add'"); }; __sl_v_112 }));
+                (sl_v_out.clone()).push(sl_fn_dcShort({ let Some(__sl_v_109) = (sl_v_b64Base).checked_add(u32::from({ let Some(__sl_sh_108) = (sl_v_b0).checked_shr(2u32) else { panic!("shift count out of range"); }; __sl_sh_108 })) else { panic!("checked arithmetic fault in 'add'"); }; __sl_v_109 }));
+                (sl_v_out.clone()).push(sl_fn_dcShort({ let Some(__sl_v_111) = (sl_v_b64Base).checked_add(u32::from({ let Some(__sl_sh_110) = ((sl_v_b0) & (3u8)).checked_shl(4u32) else { panic!("shift count out of range"); }; __sl_sh_110 })) else { panic!("checked arithmetic fault in 'add'"); }; __sl_v_111 }));
                 (sl_v_out.clone()).push(super::sl_mod_8_std_dc::sl_c_dcBase64Padding.clone());
                 (sl_v_out.clone()).push(super::sl_mod_8_std_dc::sl_c_dcBase64Padding.clone());
             } else if (sl_v_rem) == (2u64) {
                 let sl_v_b0: u8 = sl3_rt::list_get(&(sl_v_bytes.clone()), sl_v_i);
-                let sl_v_b1: u8 = sl3_rt::list_get(&(sl_v_bytes.clone()), { let Some(__sl_v_113) = (sl_v_i).checked_add(1u64) else { panic!("checked arithmetic fault in 'add'"); }; __sl_v_113 });
-                (sl_v_out.clone()).push(sl_fn_dcShort({ let Some(__sl_v_115) = (sl_v_b64Base).checked_add(u32::from({ let Some(__sl_sh_114) = (sl_v_b0).checked_shr(2u32) else { panic!("shift count out of range"); }; __sl_sh_114 })) else { panic!("checked arithmetic fault in 'add'"); }; __sl_v_115 }));
-                (sl_v_out.clone()).push(sl_fn_dcShort({ let Some(__sl_v_118) = (sl_v_b64Base).checked_add(u32::from(({ let Some(__sl_sh_116) = ((sl_v_b0) & (3u8)).checked_shl(4u32) else { panic!("shift count out of range"); }; __sl_sh_116 }) | ({ let Some(__sl_sh_117) = (sl_v_b1).checked_shr(4u32) else { panic!("shift count out of range"); }; __sl_sh_117 }))) else { panic!("checked arithmetic fault in 'add'"); }; __sl_v_118 }));
-                (sl_v_out.clone()).push(sl_fn_dcShort({ let Some(__sl_v_120) = (sl_v_b64Base).checked_add(u32::from({ let Some(__sl_sh_119) = ((sl_v_b1) & (15u8)).checked_shl(2u32) else { panic!("shift count out of range"); }; __sl_sh_119 })) else { panic!("checked arithmetic fault in 'add'"); }; __sl_v_120 }));
+                let sl_v_b1: u8 = sl3_rt::list_get(&(sl_v_bytes.clone()), { let Some(__sl_v_112) = (sl_v_i).checked_add(1u64) else { panic!("checked arithmetic fault in 'add'"); }; __sl_v_112 });
+                (sl_v_out.clone()).push(sl_fn_dcShort({ let Some(__sl_v_114) = (sl_v_b64Base).checked_add(u32::from({ let Some(__sl_sh_113) = (sl_v_b0).checked_shr(2u32) else { panic!("shift count out of range"); }; __sl_sh_113 })) else { panic!("checked arithmetic fault in 'add'"); }; __sl_v_114 }));
+                (sl_v_out.clone()).push(sl_fn_dcShort({ let Some(__sl_v_117) = (sl_v_b64Base).checked_add(u32::from(({ let Some(__sl_sh_115) = ((sl_v_b0) & (3u8)).checked_shl(4u32) else { panic!("shift count out of range"); }; __sl_sh_115 }) | ({ let Some(__sl_sh_116) = (sl_v_b1).checked_shr(4u32) else { panic!("shift count out of range"); }; __sl_sh_116 }))) else { panic!("checked arithmetic fault in 'add'"); }; __sl_v_117 }));
+                (sl_v_out.clone()).push(sl_fn_dcShort({ let Some(__sl_v_119) = (sl_v_b64Base).checked_add(u32::from({ let Some(__sl_sh_118) = ((sl_v_b1) & (15u8)).checked_shl(2u32) else { panic!("shift count out of range"); }; __sl_sh_118 })) else { panic!("checked arithmetic fault in 'add'"); }; __sl_v_119 }));
                 (sl_v_out.clone()).push(super::sl_mod_8_std_dc::sl_c_dcBase64Padding.clone());
             }
             (sl_v_out.clone()).push(super::sl_mod_8_std_dc::sl_c_dcEndEncapsulationBinary.clone());
@@ -6403,15 +6404,15 @@ mod transpiled {
             } else {
                 sl_fn_dcShortId(super::sl_mod_8_std_dc::sl_c_dcEndBlockComment.clone())
             };
-            let mut sl_v_i: u64 = { let Some(__sl_v_121) = (sl_v_pos).checked_add(1u64) else { panic!("checked arithmetic fault in 'add'"); }; __sl_v_121 };
+            let mut sl_v_i: u64 = { let Some(__sl_v_120) = (sl_v_pos).checked_add(1u64) else { panic!("checked arithmetic fault in 'add'"); }; __sl_v_120 };
             while (sl_v_i) < (sl_v_tlen) {
                 let sl_v_sid: u32 = sl_fn_dcShortId(sl3_rt::list_get(&(sl_v_tokens.clone()), sl_v_i));
                 if (sl_v_sid) == (sl_fn_dcShortId(super::sl_mod_8_std_dc::sl_c_dcEscape.clone())) {
-                    sl_v_i = { let Some(__sl_v_122) = (sl_v_i).checked_add(2u64) else { panic!("checked arithmetic fault in 'add'"); }; __sl_v_122 };
+                    sl_v_i = { let Some(__sl_v_121) = (sl_v_i).checked_add(2u64) else { panic!("checked arithmetic fault in 'add'"); }; __sl_v_121 };
                 } else if (sl_v_sid) == (sl_v_closeSid) {
-                    return { let Some(__sl_v_123) = (sl_v_i).checked_add(1u64) else { panic!("checked arithmetic fault in 'add'"); }; __sl_v_123 }
+                    return { let Some(__sl_v_122) = (sl_v_i).checked_add(1u64) else { panic!("checked arithmetic fault in 'add'"); }; __sl_v_122 }
                 } else {
-                    sl_v_i = { let Some(__sl_v_124) = (sl_v_i).checked_add(1u64) else { panic!("checked arithmetic fault in 'add'"); }; __sl_v_124 };
+                    sl_v_i = { let Some(__sl_v_123) = (sl_v_i).checked_add(1u64) else { panic!("checked arithmetic fault in 'add'"); }; __sl_v_123 };
                 }
             }
             sl_v_tlen
@@ -6434,29 +6435,29 @@ mod transpiled {
             let sl_v_first: sl3_rt::SlStruct1 = sl3_rt::list_get(&(sl_v_tokens.clone()), sl_v_pos);
             let sl_v_fsid: u32 = sl_fn_dcShortId(sl_v_first.clone());
             if (sl_v_fsid) == (sl_fn_dcShortId(super::sl_mod_8_std_dc::sl_c_dcQuoteFollowingDcAsAtom.clone())) {
-                let sl_v_p1: u64 = { let Some(__sl_v_125) = (sl_v_pos).checked_add(1u64) else { panic!("checked arithmetic fault in 'add'"); }; __sl_v_125 };
+                let sl_v_p1: u64 = { let Some(__sl_v_124) = (sl_v_pos).checked_add(1u64) else { panic!("checked arithmetic fault in 'add'"); }; __sl_v_124 };
                 if (sl_v_p1) >= (sl_v_tlen) {
                     return (false, sl_fn_dcNew(0u64, 0u64), sl_v_pos)
                 }
                 let sl_v_nx: sl3_rt::SlStruct1 = sl3_rt::list_get(&(sl_v_tokens.clone()), sl_v_p1);
                 if (sl_fn_dcShortId(sl_v_nx.clone())) == (sl_fn_dcShortId(super::sl_mod_8_std_dc::sl_c_dcEscape.clone())) {
-                    if ({ let Some(__sl_v_126) = (sl_v_pos).checked_add(2u64) else { panic!("checked arithmetic fault in 'add'"); }; __sl_v_126 }) >= (sl_v_tlen) {
+                    if ({ let Some(__sl_v_125) = (sl_v_pos).checked_add(2u64) else { panic!("checked arithmetic fault in 'add'"); }; __sl_v_125 }) >= (sl_v_tlen) {
                         return (false, sl_fn_dcNew(0u64, 0u64), sl_v_pos)
                     } else {
-                        return (true, sl3_rt::list_get(&(sl_v_tokens.clone()), { let Some(__sl_v_127) = (sl_v_pos).checked_add(2u64) else { panic!("checked arithmetic fault in 'add'"); }; __sl_v_127 }), { let Some(__sl_v_128) = (sl_v_pos).checked_add(3u64) else { panic!("checked arithmetic fault in 'add'"); }; __sl_v_128 })
+                        return (true, sl3_rt::list_get(&(sl_v_tokens.clone()), { let Some(__sl_v_126) = (sl_v_pos).checked_add(2u64) else { panic!("checked arithmetic fault in 'add'"); }; __sl_v_126 }), { let Some(__sl_v_127) = (sl_v_pos).checked_add(3u64) else { panic!("checked arithmetic fault in 'add'"); }; __sl_v_127 })
                     }
                 } else {
-                    return (true, sl_v_nx.clone(), { let Some(__sl_v_129) = (sl_v_pos).checked_add(2u64) else { panic!("checked arithmetic fault in 'add'"); }; __sl_v_129 })
+                    return (true, sl_v_nx.clone(), { let Some(__sl_v_128) = (sl_v_pos).checked_add(2u64) else { panic!("checked arithmetic fault in 'add'"); }; __sl_v_128 })
                 }
             }
             if (sl_v_fsid) == (sl_fn_dcShortId(super::sl_mod_8_std_dc::sl_c_dcEscape.clone())) {
-                if ({ let Some(__sl_v_130) = (sl_v_pos).checked_add(1u64) else { panic!("checked arithmetic fault in 'add'"); }; __sl_v_130 }) >= (sl_v_tlen) {
+                if ({ let Some(__sl_v_129) = (sl_v_pos).checked_add(1u64) else { panic!("checked arithmetic fault in 'add'"); }; __sl_v_129 }) >= (sl_v_tlen) {
                     (false, sl_fn_dcNew(0u64, 0u64), sl_v_pos)
                 } else {
-                    (true, sl3_rt::list_get(&(sl_v_tokens.clone()), { let Some(__sl_v_131) = (sl_v_pos).checked_add(1u64) else { panic!("checked arithmetic fault in 'add'"); }; __sl_v_131 }), { let Some(__sl_v_132) = (sl_v_pos).checked_add(2u64) else { panic!("checked arithmetic fault in 'add'"); }; __sl_v_132 })
+                    (true, sl3_rt::list_get(&(sl_v_tokens.clone()), { let Some(__sl_v_130) = (sl_v_pos).checked_add(1u64) else { panic!("checked arithmetic fault in 'add'"); }; __sl_v_130 }), { let Some(__sl_v_131) = (sl_v_pos).checked_add(2u64) else { panic!("checked arithmetic fault in 'add'"); }; __sl_v_131 })
                 }
             } else {
-                (true, sl_v_first.clone(), { let Some(__sl_v_133) = (sl_v_pos).checked_add(1u64) else { panic!("checked arithmetic fault in 'add'"); }; __sl_v_133 })
+                (true, sl_v_first.clone(), { let Some(__sl_v_132) = (sl_v_pos).checked_add(1u64) else { panic!("checked arithmetic fault in 'add'"); }; __sl_v_132 })
             }
         }
 
@@ -6466,51 +6467,51 @@ mod transpiled {
                 return (false, sl3_rt::bytes_lit(&[]), sl_v_pos)
             }
             let sl_v_chars: sl3_rt::SlBuf<u8> = sl3_rt::SlBuf::<u8>::new_with_cap(16u64);
-            let mut sl_v_i: u64 = { let Some(__sl_v_134) = (sl_v_pos).checked_add(1u64) else { panic!("checked arithmetic fault in 'add'"); }; __sl_v_134 };
+            let mut sl_v_i: u64 = { let Some(__sl_v_133) = (sl_v_pos).checked_add(1u64) else { panic!("checked arithmetic fault in 'add'"); }; __sl_v_133 };
             while (sl_v_i) < (sl_v_tlen) {
                 let sl_v_tok: sl3_rt::SlStruct1 = sl3_rt::list_get(&(sl_v_tokens.clone()), sl_v_i);
                 let sl_v_sid: u32 = sl_fn_dcShortId(sl_v_tok.clone());
                 if (sl_v_sid) == (sl_fn_dcShortId(super::sl_mod_8_std_dc::sl_c_dcEndIdentifier.clone())) {
-                    return (true, (sl_v_chars.clone()).freeze(), { let Some(__sl_v_135) = (sl_v_i).checked_add(1u64) else { panic!("checked arithmetic fault in 'add'"); }; __sl_v_135 })
+                    return (true, (sl_v_chars.clone()).freeze(), { let Some(__sl_v_134) = (sl_v_i).checked_add(1u64) else { panic!("checked arithmetic fault in 'add'"); }; __sl_v_134 })
                 }
                 let mut sl_v_ch: sl3_rt::SlStruct1 = sl_v_tok.clone();
                 if (sl_v_sid) == (sl_fn_dcShortId(super::sl_mod_8_std_dc::sl_c_dcQuoteFollowingDcAsAtom.clone())) {
-                    if ({ let Some(__sl_v_136) = (sl_v_i).checked_add(1u64) else { panic!("checked arithmetic fault in 'add'"); }; __sl_v_136 }) >= (sl_v_tlen) {
+                    if ({ let Some(__sl_v_135) = (sl_v_i).checked_add(1u64) else { panic!("checked arithmetic fault in 'add'"); }; __sl_v_135 }) >= (sl_v_tlen) {
                         return (false, sl3_rt::bytes_lit(&[]), sl_v_pos)
                     }
-                    sl_v_ch = sl3_rt::list_get(&(sl_v_tokens.clone()), { let Some(__sl_v_137) = (sl_v_i).checked_add(1u64) else { panic!("checked arithmetic fault in 'add'"); }; __sl_v_137 });
+                    sl_v_ch = sl3_rt::list_get(&(sl_v_tokens.clone()), { let Some(__sl_v_136) = (sl_v_i).checked_add(1u64) else { panic!("checked arithmetic fault in 'add'"); }; __sl_v_136 });
                     if (sl_fn_dcShortId(sl_v_ch.clone())) == (sl_fn_dcShortId(super::sl_mod_8_std_dc::sl_c_dcEscape.clone())) {
-                        if ({ let Some(__sl_v_138) = (sl_v_i).checked_add(2u64) else { panic!("checked arithmetic fault in 'add'"); }; __sl_v_138 }) >= (sl_v_tlen) {
+                        if ({ let Some(__sl_v_137) = (sl_v_i).checked_add(2u64) else { panic!("checked arithmetic fault in 'add'"); }; __sl_v_137 }) >= (sl_v_tlen) {
                             return (false, sl3_rt::bytes_lit(&[]), sl_v_pos)
                         }
-                        sl_v_ch = sl3_rt::list_get(&(sl_v_tokens.clone()), { let Some(__sl_v_139) = (sl_v_i).checked_add(2u64) else { panic!("checked arithmetic fault in 'add'"); }; __sl_v_139 });
-                        sl_v_i = { let Some(__sl_v_140) = (sl_v_i).checked_add(3u64) else { panic!("checked arithmetic fault in 'add'"); }; __sl_v_140 };
+                        sl_v_ch = sl3_rt::list_get(&(sl_v_tokens.clone()), { let Some(__sl_v_138) = (sl_v_i).checked_add(2u64) else { panic!("checked arithmetic fault in 'add'"); }; __sl_v_138 });
+                        sl_v_i = { let Some(__sl_v_139) = (sl_v_i).checked_add(3u64) else { panic!("checked arithmetic fault in 'add'"); }; __sl_v_139 };
                     } else {
-                        sl_v_i = { let Some(__sl_v_141) = (sl_v_i).checked_add(2u64) else { panic!("checked arithmetic fault in 'add'"); }; __sl_v_141 };
+                        sl_v_i = { let Some(__sl_v_140) = (sl_v_i).checked_add(2u64) else { panic!("checked arithmetic fault in 'add'"); }; __sl_v_140 };
                     }
                 } else if (sl_v_sid) == (sl_fn_dcShortId(super::sl_mod_8_std_dc::sl_c_dcEscape.clone())) {
-                    if ({ let Some(__sl_v_142) = (sl_v_i).checked_add(1u64) else { panic!("checked arithmetic fault in 'add'"); }; __sl_v_142 }) >= (sl_v_tlen) {
+                    if ({ let Some(__sl_v_141) = (sl_v_i).checked_add(1u64) else { panic!("checked arithmetic fault in 'add'"); }; __sl_v_141 }) >= (sl_v_tlen) {
                         return (false, sl3_rt::bytes_lit(&[]), sl_v_pos)
                     }
-                    sl_v_ch = sl3_rt::list_get(&(sl_v_tokens.clone()), { let Some(__sl_v_143) = (sl_v_i).checked_add(1u64) else { panic!("checked arithmetic fault in 'add'"); }; __sl_v_143 });
-                    sl_v_i = { let Some(__sl_v_144) = (sl_v_i).checked_add(2u64) else { panic!("checked arithmetic fault in 'add'"); }; __sl_v_144 };
+                    sl_v_ch = sl3_rt::list_get(&(sl_v_tokens.clone()), { let Some(__sl_v_142) = (sl_v_i).checked_add(1u64) else { panic!("checked arithmetic fault in 'add'"); }; __sl_v_142 });
+                    sl_v_i = { let Some(__sl_v_143) = (sl_v_i).checked_add(2u64) else { panic!("checked arithmetic fault in 'add'"); }; __sl_v_143 };
                 } else {
-                    sl_v_i = { let Some(__sl_v_145) = (sl_v_i).checked_add(1u64) else { panic!("checked arithmetic fault in 'add'"); }; __sl_v_145 };
+                    sl_v_i = { let Some(__sl_v_144) = (sl_v_i).checked_add(1u64) else { panic!("checked arithmetic fault in 'add'"); }; __sl_v_144 };
                 }
                 if ((sl_v_ch.1) != (0u64)) || ((sl_v_ch.0) > (127u64)) {
                     return (false, sl3_rt::bytes_lit(&[]), sl_v_pos)
                 }
-                (sl_v_chars.clone()).push({ let Ok(__sl_cv_146) = u8::try_from(sl_v_ch.0) else { panic!("conv overflow"); }; __sl_cv_146 });
+                (sl_v_chars.clone()).push({ let Ok(__sl_cv_145) = u8::try_from(sl_v_ch.0) else { panic!("conv overflow"); }; __sl_cv_145 });
             }
             (false, sl3_rt::bytes_lit(&[]), sl_v_pos)
         }
 
         pub fn sl_fn_readEscapedLiteral(sl_v_tokens: sl3_rt::SlList<sl3_rt::SlStruct1>, sl_v_pos: u64) -> (bool, sl3_rt::SlStruct1, sl3_rt::SlList<sl3_rt::SlStruct1>, u64) {
             let sl_v_tlen: u64 = sl3_rt::list_len(&(sl_v_tokens.clone()));
-            if ({ let Some(__sl_v_147) = (sl_v_pos).checked_add(5u64) else { panic!("checked arithmetic fault in 'add'"); }; __sl_v_147 }) > (sl_v_tlen) {
+            if ({ let Some(__sl_v_146) = (sl_v_pos).checked_add(5u64) else { panic!("checked arithmetic fault in 'add'"); }; __sl_v_146 }) > (sl_v_tlen) {
                 return (false, sl_fn_dcNew(0u64, 0u64), sl3_rt::list_from_vec::<sl3_rt::SlStruct1>(Vec::new()), sl_v_pos)
             }
-            if ((sl_fn_dcShortId(sl3_rt::list_get(&(sl_v_tokens.clone()), sl_v_pos))) != (sl_fn_dcShortId(super::sl_mod_8_std_dc::sl_c_dcBeginLiteral.clone()))) || (((sl_fn_dcShortId(sl3_rt::list_get(&(sl_v_tokens.clone()), { let Some(__sl_v_148) = (sl_v_pos).checked_add(1u64) else { panic!("checked arithmetic fault in 'add'"); }; __sl_v_148 }))) != (sl_fn_dcShortId(super::sl_mod_8_std_dc::sl_c_dcBeginTypeDef.clone()))) || ((sl_fn_dcShortId(sl3_rt::list_get(&(sl_v_tokens.clone()), { let Some(__sl_v_149) = (sl_v_pos).checked_add(3u64) else { panic!("checked arithmetic fault in 'add'"); }; __sl_v_149 }))) != (sl_fn_dcShortId(super::sl_mod_8_std_dc::sl_c_dcEndTypeDef.clone())))) {
+            if ((sl_fn_dcShortId(sl3_rt::list_get(&(sl_v_tokens.clone()), sl_v_pos))) != (sl_fn_dcShortId(super::sl_mod_8_std_dc::sl_c_dcBeginLiteral.clone()))) || (((sl_fn_dcShortId(sl3_rt::list_get(&(sl_v_tokens.clone()), { let Some(__sl_v_147) = (sl_v_pos).checked_add(1u64) else { panic!("checked arithmetic fault in 'add'"); }; __sl_v_147 }))) != (sl_fn_dcShortId(super::sl_mod_8_std_dc::sl_c_dcBeginTypeDef.clone()))) || ((sl_fn_dcShortId(sl3_rt::list_get(&(sl_v_tokens.clone()), { let Some(__sl_v_148) = (sl_v_pos).checked_add(3u64) else { panic!("checked arithmetic fault in 'add'"); }; __sl_v_148 }))) != (sl_fn_dcShortId(super::sl_mod_8_std_dc::sl_c_dcEndTypeDef.clone())))) {
                 return (false, sl_fn_dcNew(0u64, 0u64), sl3_rt::list_from_vec::<sl3_rt::SlStruct1>(Vec::new()), sl_v_pos)
             }
             let sl_v_typeDc: sl3_rt::SlStruct1 = sl3_rt::list_get(&(sl_v_tokens.clone()), (sl_v_pos).wrapping_add(2u64));
@@ -6556,22 +6557,22 @@ mod transpiled {
 
         pub fn sl_fn_readNumberRaw(sl_v_tokens: sl3_rt::SlList<sl3_rt::SlStruct1>, sl_v_pos: u64) -> (bool, u32, bool, sl3_rt::SlList<u8>, u64) {
             let sl_v_tlen: u64 = sl3_rt::list_len(&(sl_v_tokens.clone()));
-            if ({ let Some(__sl_v_150) = (sl_v_pos).checked_add(4u64) else { panic!("checked arithmetic fault in 'add'"); }; __sl_v_150 }) > (sl_v_tlen) {
+            if ({ let Some(__sl_v_149) = (sl_v_pos).checked_add(4u64) else { panic!("checked arithmetic fault in 'add'"); }; __sl_v_149 }) > (sl_v_tlen) {
                 return (false, 0u32, false, sl3_rt::bytes_lit(&[]), sl_v_pos)
             }
             if (sl_fn_dcShortId(sl3_rt::list_get(&(sl_v_tokens.clone()), sl_v_pos))) != (sl_fn_dcShortId(super::sl_mod_8_std_dc::sl_c_dcBeginNumber.clone())) {
                 return (false, 0u32, false, sl3_rt::bytes_lit(&[]), sl_v_pos)
             }
-            let sl_v_fmtTok: sl3_rt::SlStruct1 = sl3_rt::list_get(&(sl_v_tokens.clone()), { let Some(__sl_v_151) = (sl_v_pos).checked_add(1u64) else { panic!("checked arithmetic fault in 'add'"); }; __sl_v_151 });
+            let sl_v_fmtTok: sl3_rt::SlStruct1 = sl3_rt::list_get(&(sl_v_tokens.clone()), { let Some(__sl_v_150) = (sl_v_pos).checked_add(1u64) else { panic!("checked arithmetic fault in 'add'"); }; __sl_v_150 });
             if !(sl_fn_dcIsFormat(sl_v_fmtTok.clone())) {
                 return (false, 0u32, false, sl3_rt::bytes_lit(&[]), sl_v_pos)
             }
             let sl_v_fmtId: u32 = sl_fn_dcFormatId(sl_v_fmtTok.clone());
-            let mut sl_v_i: u64 = { let Some(__sl_v_152) = (sl_v_pos).checked_add(2u64) else { panic!("checked arithmetic fault in 'add'"); }; __sl_v_152 };
+            let mut sl_v_i: u64 = { let Some(__sl_v_151) = (sl_v_pos).checked_add(2u64) else { panic!("checked arithmetic fault in 'add'"); }; __sl_v_151 };
             let mut sl_v_isNeg: bool = false;
             if (sl_fn_dcShortId(sl3_rt::list_get(&(sl_v_tokens.clone()), sl_v_i))) == (sl_fn_dcShortId(super::sl_mod_8_std_dc::sl_c_dcNegative.clone())) {
                 sl_v_isNeg = true;
-                sl_v_i = { let Some(__sl_v_153) = (sl_v_i).checked_add(1u64) else { panic!("checked arithmetic fault in 'add'"); }; __sl_v_153 };
+                sl_v_i = { let Some(__sl_v_152) = (sl_v_i).checked_add(1u64) else { panic!("checked arithmetic fault in 'add'"); }; __sl_v_152 };
             }
             let sl_v_b64Base: u32 = sl_fn_dcShortId(super::sl_mod_8_std_dc::sl_c_dcBase64Start.clone());
             let sl_v_b64Max: u32 = sl_fn_dcShortId(super::sl_mod_8_std_dc::sl_c_dcBase64End.clone());
@@ -6582,14 +6583,14 @@ mod transpiled {
                     if ((sl_v_digits.clone()).len()) == (0u64) {
                         return (false, 0u32, false, sl3_rt::bytes_lit(&[]), sl_v_pos)
                     } else {
-                        return (true, sl_v_fmtId, sl_v_isNeg, (sl_v_digits.clone()).freeze(), { let Some(__sl_v_154) = (sl_v_i).checked_add(1u64) else { panic!("checked arithmetic fault in 'add'"); }; __sl_v_154 })
+                        return (true, sl_v_fmtId, sl_v_isNeg, (sl_v_digits.clone()).freeze(), { let Some(__sl_v_153) = (sl_v_i).checked_add(1u64) else { panic!("checked arithmetic fault in 'add'"); }; __sl_v_153 })
                     }
                 }
                 if ((sl_v_sid) < (sl_v_b64Base)) || ((sl_v_sid) > (sl_v_b64Max)) {
                     return (false, 0u32, false, sl3_rt::bytes_lit(&[]), sl_v_pos)
                 }
-                (sl_v_digits.clone()).push({ let Ok(__sl_cv_156) = u8::try_from({ let Some(__sl_v_155) = (sl_v_sid).checked_sub(sl_v_b64Base) else { panic!("checked arithmetic fault in 'sub'"); }; __sl_v_155 }) else { panic!("conv overflow"); }; __sl_cv_156 });
-                sl_v_i = { let Some(__sl_v_157) = (sl_v_i).checked_add(1u64) else { panic!("checked arithmetic fault in 'add'"); }; __sl_v_157 };
+                (sl_v_digits.clone()).push({ let Ok(__sl_cv_155) = u8::try_from({ let Some(__sl_v_154) = (sl_v_sid).checked_sub(sl_v_b64Base) else { panic!("checked arithmetic fault in 'sub'"); }; __sl_v_154 }) else { panic!("conv overflow"); }; __sl_cv_155 });
+                sl_v_i = { let Some(__sl_v_156) = (sl_v_i).checked_add(1u64) else { panic!("checked arithmetic fault in 'add'"); }; __sl_v_156 };
             }
             (false, 0u32, false, sl3_rt::bytes_lit(&[]), sl_v_pos)
         }
@@ -6597,7 +6598,7 @@ mod transpiled {
         pub fn sl_fn_digitsToU128(sl_v_digits: sl3_rt::SlList<u8>) -> (bool, sl3_rt::SlStruct15) {
             let sl_v_maxBeforeShift: sl3_rt::SlStruct15 = super::sl_mod_2_std_u128::sl_fn_u128New(18446744073709551615u64, 288230376151711743u64);
             let mut sl_v_acc: sl3_rt::SlStruct15 = super::sl_mod_2_std_u128::sl_c_u128Zero.clone();
-            { let __sl_fe_158 = sl_v_digits.clone(); for &sl_v_dig in __sl_fe_158.iter() {
+            { let __sl_fe_157 = sl_v_digits.clone(); for &sl_v_dig in __sl_fe_157.iter() {
                 if !(super::sl_mod_2_std_u128::sl_fn_ge(sl_v_maxBeforeShift.clone(), sl_v_acc.clone())) {
                     return (false, super::sl_mod_2_std_u128::sl_c_u128Zero.clone())
                 }
@@ -6611,7 +6612,7 @@ mod transpiled {
             if ((sl_v_pos) >= (sl_v_tlen)) || ((sl_fn_dcShortId(sl3_rt::list_get(&(sl_v_tokens.clone()), sl_v_pos))) != (sl_fn_dcShortId(super::sl_mod_8_std_dc::sl_c_dcStartEncapsulationBinary.clone()))) {
                 return (false, sl3_rt::bytes_lit(&[]), sl_v_pos)
             }
-            let sl_v_numRes: (bool, u32, bool, sl3_rt::SlList<u8>, u64) = sl_fn_readNumberRaw(sl_v_tokens.clone(), { let Some(__sl_v_159) = (sl_v_pos).checked_add(1u64) else { panic!("checked arithmetic fault in 'add'"); }; __sl_v_159 });
+            let sl_v_numRes: (bool, u32, bool, sl3_rt::SlList<u8>, u64) = sl_fn_readNumberRaw(sl_v_tokens.clone(), { let Some(__sl_v_158) = (sl_v_pos).checked_add(1u64) else { panic!("checked arithmetic fault in 'add'"); }; __sl_v_158 });
             if (!(sl_v_numRes.0)) || (((sl_v_numRes.1) != (sl_fn_dcFormatId(super::sl_mod_9_std_format::sl_c_fmtInteger.clone()))) || (sl_v_numRes.2)) {
                 return (false, sl3_rt::bytes_lit(&[]), sl_v_pos)
             }
@@ -6628,24 +6629,24 @@ mod transpiled {
             while (sl_v_i) < (sl_v_tlen) {
                 if (sl_fn_dcShortId(sl3_rt::list_get(&(sl_v_tokens.clone()), sl_v_i))) == (sl_fn_dcShortId(super::sl_mod_8_std_dc::sl_c_dcEndEncapsulationBinary.clone())) {
                     if ((sl_v_out.clone()).len()) == (sl_v_expectedLen) {
-                        return (true, (sl_v_out.clone()).freeze(), { let Some(__sl_v_160) = (sl_v_i).checked_add(1u64) else { panic!("checked arithmetic fault in 'add'"); }; __sl_v_160 })
+                        return (true, (sl_v_out.clone()).freeze(), { let Some(__sl_v_159) = (sl_v_i).checked_add(1u64) else { panic!("checked arithmetic fault in 'add'"); }; __sl_v_159 })
                     } else {
                         return (false, sl3_rt::bytes_lit(&[]), sl_v_pos)
                     }
                 }
-                if ({ let Some(__sl_v_161) = (sl_v_i).checked_add(4u64) else { panic!("checked arithmetic fault in 'add'"); }; __sl_v_161 }) > (sl_v_tlen) {
+                if ({ let Some(__sl_v_160) = (sl_v_i).checked_add(4u64) else { panic!("checked arithmetic fault in 'add'"); }; __sl_v_160 }) > (sl_v_tlen) {
                     return (false, sl3_rt::bytes_lit(&[]), sl_v_pos)
                 }
                 let sl_v_s0: u32 = sl_fn_dcShortId(sl3_rt::list_get(&(sl_v_tokens.clone()), sl_v_i));
-                let sl_v_s1: u32 = sl_fn_dcShortId(sl3_rt::list_get(&(sl_v_tokens.clone()), { let Some(__sl_v_162) = (sl_v_i).checked_add(1u64) else { panic!("checked arithmetic fault in 'add'"); }; __sl_v_162 }));
-                let sl_v_s2: u32 = sl_fn_dcShortId(sl3_rt::list_get(&(sl_v_tokens.clone()), { let Some(__sl_v_163) = (sl_v_i).checked_add(2u64) else { panic!("checked arithmetic fault in 'add'"); }; __sl_v_163 }));
-                let sl_v_s3: u32 = sl_fn_dcShortId(sl3_rt::list_get(&(sl_v_tokens.clone()), { let Some(__sl_v_164) = (sl_v_i).checked_add(3u64) else { panic!("checked arithmetic fault in 'add'"); }; __sl_v_164 }));
+                let sl_v_s1: u32 = sl_fn_dcShortId(sl3_rt::list_get(&(sl_v_tokens.clone()), { let Some(__sl_v_161) = (sl_v_i).checked_add(1u64) else { panic!("checked arithmetic fault in 'add'"); }; __sl_v_161 }));
+                let sl_v_s2: u32 = sl_fn_dcShortId(sl3_rt::list_get(&(sl_v_tokens.clone()), { let Some(__sl_v_162) = (sl_v_i).checked_add(2u64) else { panic!("checked arithmetic fault in 'add'"); }; __sl_v_162 }));
+                let sl_v_s3: u32 = sl_fn_dcShortId(sl3_rt::list_get(&(sl_v_tokens.clone()), { let Some(__sl_v_163) = (sl_v_i).checked_add(3u64) else { panic!("checked arithmetic fault in 'add'"); }; __sl_v_163 }));
                 if ((sl_v_s0) < (sl_v_b64Base)) || (((sl_v_s0) > (sl_v_b64Max)) || (((sl_v_s1) < (sl_v_b64Base)) || ((sl_v_s1) > (sl_v_b64Max)))) {
                     return (false, sl3_rt::bytes_lit(&[]), sl_v_pos)
                 }
-                let sl_v_d0: u8 = { let Ok(__sl_cv_166) = u8::try_from({ let Some(__sl_v_165) = (sl_v_s0).checked_sub(sl_v_b64Base) else { panic!("checked arithmetic fault in 'sub'"); }; __sl_v_165 }) else { panic!("conv overflow"); }; __sl_cv_166 };
-                let sl_v_d1: u8 = { let Ok(__sl_cv_168) = u8::try_from({ let Some(__sl_v_167) = (sl_v_s1).checked_sub(sl_v_b64Base) else { panic!("checked arithmetic fault in 'sub'"); }; __sl_v_167 }) else { panic!("conv overflow"); }; __sl_cv_168 };
-                (sl_v_out.clone()).push(({ let Some(__sl_sh_169) = (sl_v_d0).checked_shl(2u32) else { panic!("shift count out of range"); }; __sl_sh_169 }) | ({ let Some(__sl_sh_170) = (sl_v_d1).checked_shr(4u32) else { panic!("shift count out of range"); }; __sl_sh_170 }));
+                let sl_v_d0: u8 = { let Ok(__sl_cv_165) = u8::try_from({ let Some(__sl_v_164) = (sl_v_s0).checked_sub(sl_v_b64Base) else { panic!("checked arithmetic fault in 'sub'"); }; __sl_v_164 }) else { panic!("conv overflow"); }; __sl_cv_165 };
+                let sl_v_d1: u8 = { let Ok(__sl_cv_167) = u8::try_from({ let Some(__sl_v_166) = (sl_v_s1).checked_sub(sl_v_b64Base) else { panic!("checked arithmetic fault in 'sub'"); }; __sl_v_166 }) else { panic!("conv overflow"); }; __sl_cv_167 };
+                (sl_v_out.clone()).push(({ let Some(__sl_sh_168) = (sl_v_d0).checked_shl(2u32) else { panic!("shift count out of range"); }; __sl_sh_168 }) | ({ let Some(__sl_sh_169) = (sl_v_d1).checked_shr(4u32) else { panic!("shift count out of range"); }; __sl_sh_169 }));
                 if (sl_v_s2) == (sl_v_b64Pad) {
                     if (sl_v_s3) != (sl_v_b64Pad) {
                         return (false, sl3_rt::bytes_lit(&[]), sl_v_pos)
@@ -6654,17 +6655,17 @@ mod transpiled {
                     if ((sl_v_s2) < (sl_v_b64Base)) || ((sl_v_s2) > (sl_v_b64Max)) {
                         return (false, sl3_rt::bytes_lit(&[]), sl_v_pos)
                     }
-                    let sl_v_d2: u8 = { let Ok(__sl_cv_172) = u8::try_from({ let Some(__sl_v_171) = (sl_v_s2).checked_sub(sl_v_b64Base) else { panic!("checked arithmetic fault in 'sub'"); }; __sl_v_171 }) else { panic!("conv overflow"); }; __sl_cv_172 };
-                    (sl_v_out.clone()).push(({ let Some(__sl_sh_173) = ((sl_v_d1) & (15u8)).checked_shl(4u32) else { panic!("shift count out of range"); }; __sl_sh_173 }) | ({ let Some(__sl_sh_174) = (sl_v_d2).checked_shr(2u32) else { panic!("shift count out of range"); }; __sl_sh_174 }));
+                    let sl_v_d2: u8 = { let Ok(__sl_cv_171) = u8::try_from({ let Some(__sl_v_170) = (sl_v_s2).checked_sub(sl_v_b64Base) else { panic!("checked arithmetic fault in 'sub'"); }; __sl_v_170 }) else { panic!("conv overflow"); }; __sl_cv_171 };
+                    (sl_v_out.clone()).push(({ let Some(__sl_sh_172) = ((sl_v_d1) & (15u8)).checked_shl(4u32) else { panic!("shift count out of range"); }; __sl_sh_172 }) | ({ let Some(__sl_sh_173) = (sl_v_d2).checked_shr(2u32) else { panic!("shift count out of range"); }; __sl_sh_173 }));
                     if (sl_v_s3) != (sl_v_b64Pad) {
                         if ((sl_v_s3) < (sl_v_b64Base)) || ((sl_v_s3) > (sl_v_b64Max)) {
                             return (false, sl3_rt::bytes_lit(&[]), sl_v_pos)
                         }
-                        let sl_v_d3: u8 = { let Ok(__sl_cv_176) = u8::try_from({ let Some(__sl_v_175) = (sl_v_s3).checked_sub(sl_v_b64Base) else { panic!("checked arithmetic fault in 'sub'"); }; __sl_v_175 }) else { panic!("conv overflow"); }; __sl_cv_176 };
-                        (sl_v_out.clone()).push(({ let Some(__sl_sh_177) = ((sl_v_d2) & (3u8)).checked_shl(6u32) else { panic!("shift count out of range"); }; __sl_sh_177 }) | (sl_v_d3));
+                        let sl_v_d3: u8 = { let Ok(__sl_cv_175) = u8::try_from({ let Some(__sl_v_174) = (sl_v_s3).checked_sub(sl_v_b64Base) else { panic!("checked arithmetic fault in 'sub'"); }; __sl_v_174 }) else { panic!("conv overflow"); }; __sl_cv_175 };
+                        (sl_v_out.clone()).push(({ let Some(__sl_sh_176) = ((sl_v_d2) & (3u8)).checked_shl(6u32) else { panic!("shift count out of range"); }; __sl_sh_176 }) | (sl_v_d3));
                     }
                 }
-                sl_v_i = { let Some(__sl_v_178) = (sl_v_i).checked_add(4u64) else { panic!("checked arithmetic fault in 'add'"); }; __sl_v_178 };
+                sl_v_i = { let Some(__sl_v_177) = (sl_v_i).checked_add(4u64) else { panic!("checked arithmetic fault in 'add'"); }; __sl_v_177 };
             }
             (false, sl3_rt::bytes_lit(&[]), sl_v_pos)
         }
@@ -10459,7 +10460,7 @@ mod transpiled {
                     sl_v_scanIdx = sl_v_prevIdx;
                 } else {
                     let sl_v_pindent: u64 = sl_fn_countLeadingSpaces(sl_v_pline.clone());
-                    if ((sl_v_pindent) == (0u64)) && ({ let __sl_fb_11 = sl_fn_topLevelVerbSuffix(sl_v_pline.clone()); __sl_fb_11.0 }) {
+                    if ((sl_v_pindent) == (0u64)) && ((sl_fn_topLevelVerbSuffix(sl_v_pline.clone())).0) {
                         break
                     }
                     if (sl_v_pindent) <= (sl_v_minIndent) {
@@ -10707,7 +10708,7 @@ mod transpiled {
                                     if (sl_v___sr_g244) == (0u64) {
                                         (false, 0u64, 1u8)
                                     } else {
-                                        (true, { let Some(__sl_v_12) = (sl_v___sr_g243).checked_rem(sl_v___sr_g244) else { panic!("checked arithmetic fault in 'rem'"); }; __sl_v_12 }, 0u8)
+                                        (true, { let Some(__sl_v_11) = (sl_v___sr_g243).checked_rem(sl_v___sr_g244) else { panic!("checked arithmetic fault in 'rem'"); }; __sl_v_11 }, 0u8)
                                     }
                                 };
                                 let sl_v___sr_g242: u64 = 0u64;
@@ -10722,7 +10723,7 @@ mod transpiled {
                             }
                         }
                     }
-                    if { let __sl_fb_13 = sl_fn_topLevelVerbSuffix(sl_v_line.clone()); __sl_fb_13.0 } {
+                    if (sl_fn_topLevelVerbSuffix(sl_v_line.clone())).0 {
                         let mut sl_v_blockStart: u64 = sl_v_idx;
                         while (sl_v_blockStart) > (0u64) {
                             let sl_v_prev: u64 = (sl_v_blockStart).wrapping_sub(1u64);
@@ -10905,7 +10906,7 @@ mod transpiled {
         pub fn sl_fn_lintLangSource(sl_v_relPath: sl3_rt::SlList<sl3_rt::SlStruct1>, sl_v_kind: u8, sl_v_content: sl3_rt::SlList<sl3_rt::SlStruct1>) -> sl3_rt::SlStruct9 {
             let sl_v_strLines: sl3_rt::SlList<sl3_rt::SlList<sl3_rt::SlStruct1>> = sl_fn_splitSourceLines(sl_v_content.clone());
             let sl_v_dcLinesBuf: sl3_rt::SlBuf<sl3_rt::SlList<sl3_rt::SlStruct1>> = sl3_rt::SlBuf::<sl3_rt::SlList<sl3_rt::SlStruct1>>::new_with_cap(sl3_rt::list_len(&(sl_v_strLines.clone())));
-            { let __sl_fe_14 = sl_v_strLines.clone(); for sl_v_sl in __sl_fe_14.iter() {
+            { let __sl_fe_12 = sl_v_strLines.clone(); for sl_v_sl in __sl_fe_12.iter() {
                 (sl_v_dcLinesBuf.clone()).push(super::sl_mod_12_std_dcmst::sl_fn_dcsFromS(sl3_rt::clone_ref(sl_v_sl)));
             } }
             let sl_v_lines: sl3_rt::SlList<sl3_rt::SlList<sl3_rt::SlStruct1>> = (sl_v_dcLinesBuf.clone()).freeze();
@@ -10957,7 +10958,7 @@ mod transpiled {
                         } else {
                             let sl_v_words: sl3_rt::SlList<sl3_rt::SlList<sl3_rt::SlStruct1>> = sl_fn_scanCodeWordsAndDelims(sl_v_line.clone(), false);
                             let mut sl_v_uCount: u64 = 0u64;
-                            { let __sl_fe_15 = sl_v_words.clone(); for sl_v_w in __sl_fe_15.iter() {
+                            { let __sl_fe_13 = sl_v_words.clone(); for sl_v_w in __sl_fe_13.iter() {
                                 if sl_fn_isUnwrapOrWord(sl3_rt::clone_ref(sl_v_w)) {
                                     sl_v_uCount = (sl_v_uCount).wrapping_add(1u64);
                                 }

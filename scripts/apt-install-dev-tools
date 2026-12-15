@@ -34,6 +34,7 @@ base_packages=(
 # Developer utilities and convenience tools (purged in CI via --remove)
 dev_packages=(
     brotli
+    cloc
     cmake
     genisoimage
     hyperfine

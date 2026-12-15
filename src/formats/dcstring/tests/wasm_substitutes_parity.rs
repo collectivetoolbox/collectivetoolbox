@@ -42,6 +42,7 @@ use ctb_formats_dcdata::dc::{
 };
 use ctb_formats_dcdata::seed_graph::{
     SystemWasmSubstituteTargetKind, discover_graph_wasm_substitute_snapshots,
+    discover_graph_wasm_substitute_snapshots_filtered_since,
 };
 use ctb_formats_dcdata::stagel3::seed_linker::{
     bundle_dc_module_dependencies, bundle_dc_module_for_wasm_converter,
@@ -831,9 +832,12 @@ fn test_substitute_parity_historical_dc_641_pin() -> Result<()> {
 fn test_historical_dc_2608_all_snapshots_compile() -> Result<()> {
     ctb_wasm_substitutes::ensure_registered();
     let full_hist = SeedGraphIndex::load_with_history_from_asset_bundle()?;
-    let snapshots =
-        discover_graph_wasm_substitute_snapshots(full_hist.nodes())?;
     let dc_2608_sh = DcShorthand::Short(2608);
+    let snapshots = discover_graph_wasm_substitute_snapshots_filtered_since(
+        full_hist.nodes(),
+        None,
+        &|t| t.subject == dc_2608_sh,
+    )?;
     let mut total = 0usize;
     let mut saw_earliest_stager_2608 = false;
     let mut resolver_cache = std::collections::BTreeMap::new();
@@ -854,7 +858,9 @@ fn test_historical_dc_2608_all_snapshots_compile() -> Result<()> {
         // compilation due to unclosed `dc:260` interning and must not have an
         // ahistoric substitute registered.
         if snap.revision_sha256_hex
-            == "c8bf5eff930c15ba19169a8e2b8491ed914c47838d64e6f0bd395ad25d89850a"
+            == "d609d8d964d84be3f3bcb6fb3f8ee505e4931c888880704c9c3df358b7220ffa"
+            || snap.revision_sha256_hex
+                == "c8bf5eff930c15ba19169a8e2b8491ed914c47838d64e6f0bd395ad25d89850a"
         {
             ensure!(
                 snap.pin_node_id == 8_589_995_915,

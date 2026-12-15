@@ -7081,7 +7081,7 @@ fn run_active_converter_step_on_dc_slice_inner(
                     )
                     .with_context(|| {
                         format!(
-                            "Executing substitute StageL converter {} ({} -> {}) failed",
+                            "Executing compiled StageL converter {} ({} -> {}) failed",
                             step.subject, step.src, step.dst
                         )
                     });

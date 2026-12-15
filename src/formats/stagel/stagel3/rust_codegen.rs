@@ -211,6 +211,7 @@ fn emit_file_header(
         writeln!(out, "    unused_assignments,")?;
         writeln!(out, "    unused_imports,")?;
         writeln!(out, "    clippy::assign_op_pattern,")?;
+        writeln!(out, "    clippy::blocks_in_conditions,")?;
         writeln!(out, "    clippy::if_same_then_else,")?;
         writeln!(out, "    clippy::needless_late_init,")?;
         writeln!(out, "    clippy::never_loop,")?;
@@ -3076,8 +3077,7 @@ impl<'a> ModuleEmitter<'a> {
                 }
                 let slot_ty = self.slot_type(&base_ty, *index)?;
                 let bc = strip_matched_outer_parens(&base_code);
-                let tmp = self.next_tmp("fb");
-                Ok((format!("{{ let {tmp} = {bc}; {tmp}.{index} }}"), slot_ty))
+                Ok((format!("({bc}).{index}"), slot_ty))
             }
             Expr::With {
                 base, index, value, ..
