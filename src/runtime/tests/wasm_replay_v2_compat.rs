@@ -33,14 +33,15 @@ use ctb_formats_dcstring::converters::wasm::{
     run_active_converter_step_on_dc_slice_with_quota,
 };
 use ctb_formats_dcstring::converters::wasm_capabilities::encode_capability_error_record;
-use ctb_formats_dcstring::stagel3::dc_tokens::sl3_source_to_dc_tokens;
+use ctb_formats_dcstring::stagel3::dc_tokens::sl3_to_dc_tokens;
 use ctb_formats_dcstring::syntax::{
     default_syntax_resolver, syntax_resolver_at_most_recent,
 };
 use ctb_formats_dcstring::{
     DcChar, DcDocumentNavigator, DcMixedEncode, DcMstr, DcMstring, DcShorthand,
-    FormatId, SeedGraphIndex, dc,
+    SeedGraphIndex, dc,
 };
+use ctb_utilities::format_id::FormatId;
 use ctb_runtime::{
     ExecutionContext, PermissionDecision, Privilege, WasmReplayHostResponse,
     WasmReplayLog, WasmTraceEvent,
@@ -213,10 +214,10 @@ fn test_capture_and_verify_v2_replay_fixtures() -> Result<()> {
         .context("System graph must have a most-recent node ID")?;
     let pinned_resolver = syntax_resolver_at_most_recent(head_pin)?;
 
-    // 1. Pure Dc 1939 query + frame yield at `head_pin`
+    // 1. Pure Dc 1961 direct raw graph query + frame yield at `head_pin`
     let q_routine = build_one_query_streaming_routine()?;
     let mut query_input = DcMstring::new();
-    query_input.push_char(dc::DC_MINIMAL_SYSTEM_GRAPH_QUERY);
+    query_input.push_char(dc::DC_DIRECT_RAW_QUERY_OF_SYSTEM_BLOCK_OF_GLOBAL_GRAPH);
     query_input.push_char(dc::DC_GLOBAL_GRAPH_SYSTEM_BLOCK_MOST_RECENT_NODE_ID);
     query_input.push_char(dc::DC_WILDCARD_PATTERN);
     let mut s1 = DcWasmSession::from_dc_wasm_with_resolver(
@@ -343,19 +344,23 @@ fn test_capture_and_verify_v2_replay_fixtures() -> Result<()> {
         "    const l/u8/resp requestCapability /input.\n",
         "    if eq /acc u64:66 } concat /resp b\":ok66\" else b\":bad\".\n",
     );
-    let sl3_tokens = sl3_source_to_dc_tokens(sl3_src, default_syntax_resolver().as_ref())?;
-    let f1680_sh = DcShorthand::Format(1680);
-    let (dc_wasm_tokens, _) = run_active_converter_step_on_dc_slice_with_quota(
-        &shared,
-        f1680_sh,
+    let sl3_tokens = sl3_to_dc_tokens(sl3_src)?;
+    let stagel_src_sh = DcShorthand::from_global_id(dc::DC_BEGIN_MODULE.to_u128());
+    let wasm_dst_sh =
+        DcShorthand::from_global_id(dc::DC_BEGIN_WASM_PROGRAM.to_u128());
+    let chain = shared
+        .resolve_active_converter_chain(stagel_src_sh, wasm_dst_sh)?
+        .context("Missing Stage 0 f1680 converter chain in SeedGraphIndex")?;
+    let f1680_step = chain
+        .first()
+        .context("Empty StageL -> WASM converter chain")?;
+    let stagel_dc_wasm_doc = run_active_converter_step_on_dc_slice_with_quota(
+        f1680_step,
         &sl3_tokens,
-        Some(head_pin),
+        &shared,
+        default_syntax_resolver().as_ref(),
         None,
     )?;
-    let mut stagel_dc_wasm_doc = DcMstring::new();
-    for ch in dc_wasm_tokens {
-        stagel_dc_wasm_doc.push_char(ch);
-    }
     let mut cap_echo = DcMstring::new();
     cap_echo.push_str("fs_ok");
     let tight_sl3_limits =
@@ -375,19 +380,18 @@ fn test_capture_and_verify_v2_replay_fixtures() -> Result<()> {
             PermissionDecision::Allow,
         );
     let cap_echo_c = cap_echo.clone();
-    let t5 = c5.execute_wasm_session_with_resolver_and_trace(
+    let t5 = c5.execute_wasm_session_with_trace(
         &mut s5,
         &fs_input,
-        pinned_resolver.as_ref(),
         move |priv_kind, _decision, _raw| {
             ensure!(priv_kind == &Privilege::FileIo, "Expected FileIo");
             Ok(cap_echo_c.clone())
         },
     )?;
     ensure!(
-        t5.result.output.to_string_lossy() == "fs_ok:ok66",
+        t5.result.output.to_string() == "fs_ok:ok66",
         "Unexpected StageL V2 output: {:?}",
-        t5.result.output.to_string_lossy()
+        t5.result.output.to_string()
     );
     let l5 = WasmReplayLog::from_execution(
         &fs_input,

@@ -410,3 +410,6 @@ Moving the compiler, bundler, `Dc 1938 "Resolve to pin"` / `Dc 641 "Global graph
    - Running `src/formats/dcstring/tests/validated_pin_replay.rs` and end-to-end document replay suites across `linux-x86` (`i586`), `mac-arm64`, and big-endian `mac-ppc` (`powerpc-apple-darwin8`) will mechanically verify endianness, 32-bit vs. 64-bit host `usize` handling, and bit-identical document byte output across architectures (covering all document outputs uniformly, without any special distinction between raster pixels and other deterministic byte outputs).
 
 - Look for uses of word "ledger" and consider finding a clearer term (in effect it seems to basically just be used synonymously with "graph"; maybe it can be replaced with "graph" or omitted?)
+
+- "In the current StageR 3 / StageL 3 lowering, &mut does not lower to raw mutable pointers—so for large l/u8 buffers, mutating across a call boundary is not O(1) in-place yet unless either linear buf parameters or runtime CoW uniqueness tracking are added." It sounds like SR3 doesn't currently support what would be needed to allow EM3 to run as efficienly as it could. TBD...
+

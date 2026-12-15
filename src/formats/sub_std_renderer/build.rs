@@ -38,8 +38,15 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let gen_mod = gen_dir.join("mod.generated.rs");
     let gen_stamp = gen_dir.join("domain.stamp");
 
-    println!("cargo::rerun-if-changed={}", gen_mod.display());
-    println!("cargo::rerun-if-changed={}", gen_stamp.display());
+    println!("cargo::rerun-if-changed=build.rs");
+    if gen_mod.is_file() {
+        println!("cargo::rerun-if-changed={}", gen_mod.display());
+    }
+    if gen_stamp.is_file() {
+        println!("cargo::rerun-if-changed={}", gen_stamp.display());
+    } else if gen_dir.is_dir() {
+        println!("cargo::rerun-if-changed={}", gen_dir.display());
+    }
 
     if env::var_os("CTB_DISABLE_GENERATED_SUBSTITUTES").is_none()
         && gen_mod.is_file()
