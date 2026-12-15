@@ -56,8 +56,8 @@ use std/bootstrap_bundler/condense: bundleDcModuleDeps }.
 : Strips an optional leading `Dc 1938 Dc 641 <pinId>` prefix and pins
 : `cliIn` -> `(cli, ok, bodyTokens)`.
 : @dc l8590044075
-v/tup: rawClient b l/dcVal }/extractOptionalPinPrefix
-        rawClient/cliIn l/dcVal/tokens
+v/tup: rawClient b l/dcVal }/extractOptionalPinPrefix rawClient/cliIn
+        l/dcVal/tokens
     const dcVal/z dcNew u64:0 u64:0.
     const u64/n len /tokens.
     const u64/p0 skipAllComments /tokens u64:0.
@@ -153,8 +153,7 @@ v/l/dcVal/bundleStandaloneRoutineWithRaw rawClient/cliIn dcVal/rDc
                 buildStageRBytesEntryModule /rDc
                 true.
         return field /b2 u32:2.
-    const tup: rawClient b b l/dcVal }/expOk
-        verifyStdDcsExports /cli.
+    const tup: rawClient b b l/dcVal }/expOk verifyStdDcsExports /cli.
     set /cli field /expOk u32:0.
     if not field /expOk u32:1 } } return field /expOk u32:3.
     if not field /expOk u32:2
@@ -164,9 +163,7 @@ v/l/dcVal/bundleStandaloneRoutineWithRaw rawClient/cliIn dcVal/rDc
                     b"Namespace std//dcs does not export decodeDcsDc"
                     b"tf and encodeDcsDctf".
     const tup: rawClient b l/dcVal }/b3
-        bundleDcModuleDeps /cli
-            buildStageRDcsEntryModule /rDc
-            true.
+        bundleDcModuleDeps /cli buildStageRDcsEntryModule /rDc } true.
     field /b3 u32:2.
 
 : Public Stage 1 bootstrap bundler (`f1684`, `BundleStageRBootstrap`).

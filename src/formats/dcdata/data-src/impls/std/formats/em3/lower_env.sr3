@@ -34,22 +34,22 @@ use std/dc:
     dcBeginSingleLineCommentNewLine dcBeginTypeDef dcBitNotOp
     dcBitXorOp dcBracedBlockInSource dcByteLenOp dcClzOp
     dcDcFromU128Op dcDcsFromSOp dcEm3ModulePath dcEndBlockComment
-    dcEndCodeBlock
-    dcEndEncapsulationBinary dcEndFormatRepresentation dcEndIdentifier
-    dcEndList dcEndLiteral dcEndNumber dcEndSingleLineComment
-    dcEndTypeDef dcEscape dcGeOp dcJoinToNextSourceLine
-    dcListElementSeparator dcLogicalAndOp dcLogicalNotOp dcMakeRatOp
-    dcNegative dcNoOp dcOptionIsSomeOp dcOptionOkOrOp dcOptionalAbsent
-    dcPopcntOp dcQuoteFollowingDcAsAtom dcRequestHostCapabilityOp
-    dcResultIsErrOp dcRotlOp dcRotrOp dcSFromDcsOp dcSeqConcatOp
-    dcSeqExplodeOp dcSeqImplodeOp dcSeqLenOp dcStagelBufExtend
-    dcStagelBufFill dcStagelBufFreeze dcStagelBufPush dcStagelBufType
-    dcStagelListType dcStartEncapsulationBinary dcTotalAddOp
-    dcTotalDivOp dcTotalMulOp dcTotalNegOp dcTotalSeqGetOp
-    dcTotalShlOp dcTotalShrOp dcTotalTruncRemOp dcTypeAny dcTypeAtomDc
-    dcTypeCursor dcTypeError dcTypeIntersection dcTypeNominal
-    dcTypeOption dcTypeResult dcTypeString dcTypeStruct dcTypeTuple
-    dcTypeUnion dcU128FromDcOp dcUnwrapOrOp dcWrapAddOp
+    dcEndCodeBlock dcEndEncapsulationBinary dcEndFormatRepresentation
+    dcEndIdentifier dcEndList dcEndLiteral dcEndNumber
+    dcEndSingleLineComment dcEndTypeDef dcEscape dcGeOp
+    dcJoinToNextSourceLine dcListElementSeparator dcLogicalAndOp
+    dcLogicalNotOp dcMakeRatOp dcNegative dcNoOp dcOptionIsSomeOp
+    dcOptionOkOrOp dcOptionalAbsent dcPopcntOp
+    dcQuoteFollowingDcAsAtom dcRequestHostCapabilityOp dcResultIsErrOp
+    dcRotlOp dcRotrOp dcSFromDcsOp dcSeqConcatOp dcSeqExplodeOp
+    dcSeqImplodeOp dcSeqLenOp dcStagelBufExtend dcStagelBufFill
+    dcStagelBufFreeze dcStagelBufPush dcStagelBufType dcStagelListType
+    dcStartEncapsulationBinary dcTotalAddOp dcTotalDivOp dcTotalMulOp
+    dcTotalNegOp dcTotalSeqGetOp dcTotalShlOp dcTotalShrOp
+    dcTotalTruncRemOp dcTypeAny dcTypeAtomDc dcTypeCursor dcTypeError
+    dcTypeIntersection dcTypeNominal dcTypeOption dcTypeResult
+    dcTypeString dcTypeStruct dcTypeTuple dcTypeUnion dcU128FromDcOp
+    dcUnwrapOrOp dcWrapAddOp
 }.
 use std/format:
     fmtBoolean fmtDcMixed fmtFilePath fmtI128 fmtI32 fmtI64 fmtInteger
@@ -873,7 +873,8 @@ v/option/identAtStep/readOnePathSegLiteral l/dc/toks u64/litPos
         }.
 
 : Reads a `Dc 1963` (`EM3 Module Path`, or legacy `Dc 511 f229`) token
-: sequence at `pos`, mangling any non-ASCII or `'/'`/whitespace segments
+: sequence at `pos`, mangling any non-ASCII or `'/'`/whitespace
+: segments
 : for StageR 3 compatibility.
 : @dc l8590008512
 pub v/option/identAtStep/readFilePathSpanDc l/dc/toks u64/pos

@@ -81,8 +81,7 @@ v/tup: b l/dcVal u64 }/readStringLitAt l/dcVal/tokens u64/pos
                 not field /lit u32:0
                 ne field /lit u32:1 } /dcTypeString
             return tupNew: false l/dcVal: } /pos }.
-        return
-            tupNew: true field /lit u32:2 } field /lit u32:3 } }.
+        return tupNew: true field /lit u32:2 } field /lit u32:3 } }.
     let buf/dcVal/out bufNew dcVal: u64:16.
     let u64/i add /pos u64:1.
     while lt /i /n
@@ -364,10 +363,7 @@ v/tup: rawClient u8 l/dcVal }/tryExpandInFrameToken rawClient/cli
         queryActiveNodeRaw /curCli /u.
     set /curCli field /nr u32:0.
     if eq field /nr u32:1 } u8:2 } return /nr.
-    if
-        or
-            ne field /nr u32:1 } u8:1
-            eq len field /nr u32:2 } } u64:0
+    if or ne field /nr u32:1 } u8:1 } eq len field /nr u32:2 } } u64:0
         return tupNew: /curCli u8:0 l/dcVal: } }.
     const l/dcVal/ch field /nr u32:2.
     if not isBareInFramePayload /ch
@@ -556,12 +552,9 @@ pub v/tup: rawClient u8 l/dcVal }/expandInternedNodesInner
                 set /hasPrev true.
                 set /i add /i u64:1.
         elif eq /sid dcShortId /dcBeginLiteral
-            const u32/nx1
-                dcShortId dcAtOr /tokens add /i u64:1 } /z.
-            const u32/nx2
-                dcShortId dcAtOr /tokens add /i u64:2 } /z.
-            const u32/nx3
-                dcShortId dcAtOr /tokens add /i u64:3 } /z.
+            const u32/nx1 dcShortId dcAtOr /tokens add /i u64:1 } /z.
+            const u32/nx2 dcShortId dcAtOr /tokens add /i u64:2 } /z.
+            const u32/nx3 dcShortId dcAtOr /tokens add /i u64:3 } /z.
             bufPush /out /tok.
             if
                 not
@@ -718,7 +711,7 @@ pub v/tup: rawClient b l/u128Val l/dcVal }/findFilePathContextNodes
     let l/u128Val/found l/u128Val: }.
     let u8/hm u8:0.
     while lt /hm u8:5
-        if and eq /hm u8:2 } gt len /found } u64:0 } break.
+        if and eq /hm u8:2 } gt len /found } u64:0 } } break.
         foreach l/u128Val/strIds: /strCombos
             const tup: rawClient b l/u128Val l/dcVal }/r1
                 queryActiveExactTokens /curCli
@@ -748,8 +741,8 @@ pub v/tup: rawClient b l/u128Val l/dcVal }/findFilePathContextNodes
 : Resolves active unconstrained StageL/StageR decomposition (`611`,
 : `571`, `614`, or `Dc 2240` self) -> `(cli, tag: 0/1/2, payload)`.
 : @dc l8590044052
-pub v/tup: rawClient u8 l/dcVal }/resolveStageLOrRDecomp
-        rawClient/cli dcVal/subj b/allowStager
+pub v/tup: rawClient u8 l/dcVal }/resolveStageLOrRDecomp rawClient/cli
+        dcVal/subj b/allowStager
     let rawClient/curCli /cli.
     const l/dcVal/preds
         l/dcVal:
@@ -802,9 +795,7 @@ pub v/tup: rawClient u8 l/dcVal }/resolveStageLOrRDecomp
         if eq field /rawSelf u32:1 } u8:1
             if
                 or /allowStager
-                    not
-                        rawTokensHaveStageRMarker
-                            field /rawSelf u32:2
+                    not rawTokensHaveStageRMarker field /rawSelf u32:2
                 const tup: rawClient u8 l/dcVal }/expSelf
                     expandInternedNodesInner /curCli
                         field /rawSelf u32:2

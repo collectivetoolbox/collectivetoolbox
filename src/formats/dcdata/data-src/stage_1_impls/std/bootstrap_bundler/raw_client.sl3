@@ -27,16 +27,13 @@
 ns std/bootstrap_bundler/raw_client.
 use std/dc_val: dcVal }.
 use std/dcmst: requestCapabilityBytes }.
-use std/u128:
-    u128Val u128Zero u128Lo gt as u128Gt
-}.
+use std/u128: u128Val u128Zero u128Lo gt as u128Gt }.
 use std/dctf:
     dcNew dcFromU128Raw dcToU128Raw tokDcNumberU64 readEscapedLiteral
     encodeDcStream decodeDcStream
 }.
 use std/dc:
-    dcBeginGraphNodeDefinition dcBeginList
-    dcCapabilityDecisionDeny
+    dcBeginGraphNodeDefinition dcBeginList dcCapabilityDecisionDeny
     dcDirectRawQueryOfSystemBlockOfGlobalGraph
     dcDistributeStatementOverEach dcEnclosingDocument
     dcEndGraphNodeDefinition dcEndList dcEscape dcEvaluateValueAsAtom
@@ -87,8 +84,16 @@ struct revTargetPair: u128Val u128Val.
 : 6=nodeVerbBuckets, 7=revLoaded, 8=supBuckets, 9=retBuckets)`.
 : @dc l8590043937
 pub struct rawClient:
-    l/l/rawEntry l/l/activeMemoEntry b u128Val b u128Val
-    l/l/nodeVerbEntry b l/l/revTargetPair l/l/revTargetPair.
+    l/l/rawEntry.
+    l/l/activeMemoEntry.
+    b.
+    u128Val.
+    b.
+    u128Val.
+    l/l/nodeVerbEntry.
+    b.
+    l/l/revTargetPair.
+    l/l/revTargetPair.
 
 : Allocates 1024 empty `activeMemoEntry` buckets.
 : @dc l8590044012
@@ -136,8 +141,7 @@ pub v/rawClient/emptyRawClient
     structNew rawClient:
         bufFreeze /bs
         emptyActiveBuckets
-        false /u128Zero
-        false /u128Zero
+        false /u128Zero false /u128Zero
         emptyNodeVerbBuckets
         false /erb /erb
     }.
@@ -311,10 +315,7 @@ v/tup: b l/dcVal }/lookupRawCache l/l/rawEntry/buckets u64/reqHash
         l/dcVal/req
     const u64/bIdx bitAnd /reqHash u64:1023.
     foreach rawEntry/e: get /buckets /bIdx
-        if
-            and
-                eq field /e u32:0 } /reqHash
-                eq field /e u32:1 } /req
+        if and eq field /e u32:0 } /reqHash } eq field /e u32:1 } /req
             return tupNew: true field /e u32:2 } }.
     tupNew: false l/dcVal: } }.
 
@@ -379,8 +380,7 @@ pub v/tup: rawClient b l/dcVal }/rawCallCached rawClient/cli
                 /cli false
                 errRecord b"Host raw graph capability denied"
             }.
-    if isErrorRecord /resp
-        return tupNew: /cli false /resp }.
+    if isErrorRecord /resp } return tupNew: /cli false /resp }.
     const rawClient/nextCli
         with /cli u32:0
             insertRawCache field /cli u32:0 } /reqHash /effReq /resp.
@@ -392,10 +392,7 @@ pub v/tup: rawClient b l/dcVal }/rawCallCached rawClient/cli
 pub v/tup: rawClient b b u128Val l/dcVal }/rawQueryWatermark
         rawClient/cli
     if field /cli u32:2
-        return
-            tupNew:
-                /cli true true field /cli u32:3 } l/dcVal: }
-            }.
+        return tupNew: /cli true true field /cli u32:3 } l/dcVal: } }.
     const tup: rawClient b l/dcVal }/cr
         rawCallCached /cli
             l/dcVal:
@@ -405,8 +402,7 @@ pub v/tup: rawClient b b u128Val l/dcVal }/rawQueryWatermark
             }.
     const rawClient/c1 field /cr u32:0.
     if not field /cr u32:1
-        return
-            tupNew: /c1 false false /u128Zero field /cr u32:2 } }.
+        return tupNew: /c1 false false /u128Zero field /cr u32:2 } }.
     const l/dcVal/resp field /cr u32:2.
     if
         and
@@ -425,8 +421,7 @@ pub v/tup: rawClient b b u128Val l/dcVal }/rawQueryWatermark
                 errRecord b"Malformed raw graph watermark response"
             }.
     const u128Val/wm dcToU128Raw get /resp u64:1.
-    const rawClient/nextCli
-        with with /c1 u32:2 true } u32:3 /wm.
+    const rawClient/nextCli with with /c1 u32:2 true } u32:3 /wm.
     tupNew: /nextCli true true /wm l/dcVal: } }.
 
 : Narrows `cliIn` monotonically to System-region snapshot `pinId` ->
@@ -467,8 +462,7 @@ pub v/tup: rawClient b l/dcVal }/pinRawClientTo rawClient/cliIn
         structNew rawClient:
             field /cli u32:0
             emptyActiveBuckets
-            true /pinId
-            true /pinId
+            true /pinId true /pinId
             emptyNodeVerbBuckets
             false /erb /erb
         }.
@@ -506,7 +500,10 @@ pub v/tup: rawClient u8 l/dcVal }/rawQueryNodeVerbatim rawClient/cli
             eq get /resp u64:0 } /dcOptionalAbsent
         const rawClient/cAbs
             with /c1 u32:6
-                putNodeVerbBuckets field /c1 u32:6 } /nodeId u8:2
+                putNodeVerbBuckets
+                    field /c1 u32:6
+                    /nodeId
+                    u8:2
                     l/dcVal: }.
         return tupNew: /cAbs u8:0 l/dcVal: } }.
     const tup: b dcVal l/dcVal u64 }/lit
@@ -519,8 +516,7 @@ pub v/tup: rawClient u8 l/dcVal }/rawQueryNodeVerbatim rawClient/cli
                 ne field /lit u32:3 } len /resp
         return
             tupNew:
-                /c1
-                u8:2
+                /c1 u8:2
                 errRecord b"Malformed raw node verbatim response"
             }.
     const l/dcVal/pay field /lit u32:2.
@@ -652,10 +648,7 @@ v/tup: rawClient b l/rawNodeRec l/dcVal }/rawQueryPostingsPage
                     errRecord b"Expected string in raw postings"
                 }.
         set /i field /lit u32:3.
-        if
-            or
-                ge /i /end
-                ne get /resp /i } /dcEndGraphNodeDefinition
+        if or ge /i /end } ne get /resp /i } /dcEndGraphNodeDefinition
             return
                 tupNew:
                     /c1 false l/rawNodeRec: }
@@ -697,8 +690,7 @@ v/tup: rawClient b l/rawNodeRec l/dcVal }/rawQueryAllPostingsMode
         set /curCli field /pr u32:0.
         if not field /pr u32:1 } } return /pr.
         const l/rawNodeRec/page field /pr u32:2.
-        if /cacheVerb
-            set /curCli cachePostingPageNodes /curCli /page.
+        if /cacheVerb set /curCli cachePostingPageNodes /curCli /page.
         const u64/k len /page.
         if eq /k u64:0 } break.
         bufExtend /all /page.
@@ -728,10 +720,7 @@ pub v/tup: b dcVal dcVal dcVal }/parseDirectStmt l/dcVal/tokens
     if not field /sSt u32:0 } } return tupNew: false /z /z /z }.
     const tup: b dcVal b u64 }/oSt
         consumeRawAtom /tokens field /sSt u32:3.
-    if
-        or
-            not field /oSt u32:0
-            ne field /oSt u32:3 } len /tokens
+    if or not field /oSt u32:0 } } ne field /oSt u32:3 } len /tokens
         return tupNew: false /z /z /z }.
     tupNew:
         true
@@ -867,16 +856,11 @@ pub v/tup: rawClient b b l/dcVal }/isNodeActive rawClient/cli
     const u8/memo lookupActiveMemo /cli /nodeId.
     if or eq /memo u8:1 } eq /memo u8:3
         return tupNew: /cli true true l/dcVal: } }.
-    if eq /memo u8:2
-        return tupNew: /cli true false l/dcVal: } }.
+    if eq /memo u8:2 } return tupNew: /cli true false l/dcVal: } }.
     const tup: rawClient b l/dcVal }/rv ensureRevTablesLoaded /cli.
     if not field /rv u32:1
         return
-            tupNew:
-                field /rv u32:0
-                false false
-                field /rv u32:2
-            }.
+            tupNew: field /rv u32:0 } false false field /rv u32:2 } }.
     let rawClient/curCli putActiveMemo field /rv u32:0 } /nodeId u8:3.
     const tup: rawClient u8 l/dcVal }/nr
         rawQueryNodeVerbatim /curCli /nodeId.
@@ -953,8 +937,7 @@ pub v/tup: rawClient u8 l/dcVal }/queryActiveNodeRaw rawClient/cli
     const rawClient/c1 field /act u32:0.
     if not field /act u32:1
         return tupNew: /c1 u8:2 field /act u32:3 } }.
-    if not field /act u32:2
-        return tupNew: /c1 u8:0 l/dcVal: } }.
+    if not field /act u32:2 } } return tupNew: /c1 u8:0 l/dcVal: } }.
     rawQueryNodeVerbatim /c1 /nodeId.
 
 : Queries active exact-token matching node IDs ->
@@ -974,7 +957,8 @@ pub v/tup: rawClient b l/u128Val l/dcVal }/queryActiveExactTokens
         if not field /act u32:1
             return
                 tupNew:
-                    /curCli false l/u128Val: } field /act u32:3
+                    /curCli false l/u128Val: }
+                    field /act u32:3
                 }.
         if field /act u32:2 } bufPush /out /nid.
     tupNew: /curCli true bufFreeze /out } l/dcVal: } }.
@@ -1013,7 +997,8 @@ pub v/tup: rawClient b l/tripleRec l/dcVal }/queryActiveTriples
             if not field /act u32:1
                 return
                     tupNew:
-                        /curCli false l/tripleRec: } field /act u32:3
+                        /curCli false l/tripleRec: }
+                        field /act u32:3
                     }.
             if field /act u32:2
                 bufPush /out
@@ -1037,7 +1022,8 @@ pub v/tup: rawClient b l/propEntry l/dcVal }/queryMultiProperty
     if not field /hasA u32:1
         return
             tupNew:
-                /curCli false l/propEntry: } field /hasA u32:3
+                /curCli false l/propEntry: }
+                field /hasA u32:3
             }.
     let buf/propEntry/out bufNew propEntry: len field /hasA u32:2.
     foreach tripleRec/ht: field /hasA u32:2
@@ -1053,7 +1039,8 @@ pub v/tup: rawClient b l/propEntry l/dcVal }/queryMultiProperty
         if not field /valQ u32:1
             return
                 tupNew:
-                    /curCli false l/propEntry: } field /valQ u32:3
+                    /curCli false l/propEntry: }
+                    field /valQ u32:3
                 }.
         foreach tripleRec/vt: field /valQ u32:2
             bufPush /out
@@ -1074,11 +1061,7 @@ pub v/tup: rawClient b b l/dcVal }/hasAnyContextQualifier
             dcNew u64:0 u64:0.
     if not field /cq u32:1
         return
-            tupNew:
-                field /cq u32:0
-                false false
-                field /cq u32:3
-            }.
+            tupNew: field /cq u32:0 } false false field /cq u32:3 } }.
     tupNew:
         field /cq u32:0
         true

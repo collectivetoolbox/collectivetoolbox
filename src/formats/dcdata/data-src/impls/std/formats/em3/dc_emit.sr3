@@ -171,8 +171,7 @@ pub v/dcs/emitFilePath l/l/u8/segs
                         case ok dcs/d: conv l/dc: /d.
                         case err error/_e:
                             conv l/dc: asciiBytesToDcs /seg.
-                if gt /i u64:0
-                    bufPush /out /dcListElementSeparator.
+                if gt /i u64:0 } bufPush /out /dcListElementSeparator.
                 bufPush /out /dcEm3ModuleName.
                 bufExtend /out
                     tokEscapedLiteral /dcTypeString /segChars.

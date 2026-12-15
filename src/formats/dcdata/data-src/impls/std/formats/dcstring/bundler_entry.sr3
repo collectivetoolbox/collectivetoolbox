@@ -905,9 +905,7 @@ v/l/dc/bundleRoutineEntryTokens capClient/cliIn dc/rDc u8/abiMode
                     b"Namespace std//dcs does not export decodeDcsDc"
                     b"tf and encodeDcsDctf".
     const capCallRes/b3
-        bundleDcModuleDeps /cli
-            buildStageRDcsEntryModule /rDc
-            true.
+        bundleDcModuleDeps /cli buildStageRDcsEntryModule /rDc } true.
     field /b3 payload:.
 
 : WASM-callable `(dcs -> dcs)` StageL 3 module bundler and Stage 0
@@ -983,7 +981,6 @@ pub v/dcs/bundleRoutineEntryForWasmDcs dcs/specDoc
             if ne /endP len /body
                 return
                     conv dcs:
-                        errRecord
-                            b"Trailing tokens in routine spec".
+                        errRecord b"Trailing tokens in routine spec".
             const dc/rDc dcFromU128 field /st val:.
             conv dcs: bundleRoutineEntryTokens /cli /rDc /abiMode.

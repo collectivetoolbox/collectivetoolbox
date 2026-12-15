@@ -490,9 +490,9 @@ pub const DC_EM3_MODULE_PATH: DcChar = DcChar::from_short(1963);
 pub const DC_BEGIN_MODULE: DcChar = DcChar::from_short(2192);
 /// Terminates a module begun by Dc 2192. (Dc 2193).
 pub const DC_END_MODULE: DcChar = DcChar::from_short(2193);
-/// Declares the PSR-4 module namespace path of the enclosing module. (Dc 2194).
+/// Declares the semantic module namespace path of the enclosing module. (Dc 2194).
 pub const DC_NAMESPACE_DECL: DcChar = DcChar::from_short(2194);
-/// Imports one or more exported bindings or routines from the specified namespace path. (Dc 2195).
+/// Imports one or more exported bindings or routines from the specified module namespace path. (Dc 2195).
 pub const DC_BEGIN_USE_IMPORT: DcChar = DcChar::from_short(2195);
 /// Terminates a use import list begun by Dc 2195. (Dc 2196).
 pub const DC_END_USE_IMPORT: DcChar = DcChar::from_short(2196);

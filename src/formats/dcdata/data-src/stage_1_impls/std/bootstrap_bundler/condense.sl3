@@ -181,11 +181,20 @@ pub v/bundledMod/mergeBundledModGroup bundledMod/base
                 bufPush /refBuf /rd.
     structNew bundledMod:
         and not /hasBuf } /isSr
-        field /base u32:1 } field /base u32:2 } /hasBuf
-        field /base u32:4 } field /base u32:5 } field /base u32:6
-        field /base u32:7 } field /base u32:8 } /useKeysSet
-        bufFreeze /useTokBuf } bufFreeze /locBuf } bufFreeze /refBuf
-        bufFreeze /itemsBuf } l/dcVal: }
+        field /base u32:1
+        field /base u32:2
+        /hasBuf
+        field /base u32:4
+        field /base u32:5
+        field /base u32:6
+        field /base u32:7
+        field /base u32:8
+        /useKeysSet
+        bufFreeze /useTokBuf
+        bufFreeze /locBuf
+        bufFreeze /refBuf
+        bufFreeze /itemsBuf
+        l/dcVal: }
     }.
 
 : Renders sorted declaration items into a module body token list.
@@ -213,8 +222,7 @@ v/l/dcVal/renderDeclListBody l/graphDeclItem/items
 : directly or transitively reached by `callerMods`.
 : @dc l8590043947
 v/l/b/computeCallerReachedHelpers l/bundledMod/callerMods
-        l/l/u128Val/callerLocalSet l/bundledMod/depList
-        l/l/u64/p1Adj
+        l/l/u128Val/callerLocalSet l/bundledMod/depList l/l/u64/p1Adj
     const u64/nd len /depList.
     let buf/b/reachedByCaller bufFill false /nd.
     let buf/u64/rcQ bufNew u64: /nd.
@@ -248,8 +256,8 @@ v/l/b/computeCallerReachedHelpers l/bundledMod/callerMods
 : Lists private helper indices reachable from anchor `ai` without
 : crossing other anchors.
 : @dc l8590043948
-v/l/u64/findAnchorReachableHelpers u64/ai u64/nd
-        l/bundledMod/depList l/l/u64/p1Adj
+v/l/u64/findAnchorReachableHelpers u64/ai u64/nd l/bundledMod/depList
+        l/l/u64/p1Adj
     let buf/b/hSeen bufFill false /nd.
     let buf/u64/hq bufNew u64: u64:8.
     foreach u64/nv: get /p1Adj /ai
@@ -275,9 +283,8 @@ v/l/u64/findAnchorReachableHelpers u64/ai u64/nd
 : Phase 1: Absorbs private `$graph_dc_*` helpers that belong to a
 : unique same-dialect anchor module.
 : @dc l8590043949
-pub v/l/bundledMod/absorbPrivateGraphHelpers
-        l/bundledMod/callerMods l/l/u128Val/callerLocalSet
-        l/bundledMod/depList
+pub v/l/bundledMod/absorbPrivateGraphHelpers l/bundledMod/callerMods
+        l/l/u128Val/callerLocalSet l/bundledMod/depList
     const u64/noneIdx u64:18446744073709551615.
     const u64/nd len /depList.
     const l/l/u64/p1Adj buildModDepAdj /depList.
@@ -403,10 +410,7 @@ pub v/l/bundledMod/condenseBundledModSccs l/bundledMod/postMods
                 else
                     if eq /repIdx /noneIdx
                         set /repIdx
-                            if ne /firstAnc /noneIdx
-                                /firstAnc.
-                            else
-                                /su.
+                            if ne /firstAnc /noneIdx } /firstAnc /su.
                     const bundledMod/base get /postMods /repIdx.
                     let buf/bundledMod/extras
                         bufNew bundledMod: len /compList.
@@ -414,8 +418,7 @@ pub v/l/bundledMod/condenseBundledModSccs l/bundledMod/postMods
                         if ne /ci /repIdx
                             bufPush /extras get /postMods /ci.
                     bufPush /finalBuf
-                        mergeBundledModGroup /base
-                            bufFreeze /extras.
+                        mergeBundledModGroup /base bufFreeze /extras.
         set /su add /su u64:1.
     bufFreeze /finalBuf.
 
@@ -442,8 +445,7 @@ v/l/l/u128Val/recordModExternalRefs bundledMod/m
 : Returns `true` iff any module in `allMods[start..end]` has
 : `nsKey == ns`.
 : @dc l8590043953
-v/b/hasEarlierSameNsMod l/bundledMod/allMods u64/start u64/end
-        l/u8/ns
+v/b/hasEarlierSameNsMod l/bundledMod/allMods u64/start u64/end l/u8/ns
     let u64/p /start.
     while lt /p /end
         if eq /ns field get /allMods /p } u32:7 } } return true.
@@ -453,8 +455,8 @@ v/b/hasEarlierSameNsMod l/bundledMod/allMods u64/start u64/end
 : Returns `true` iff caller module `i` should retain raw dependency
 : edge `e` during combined multi-module emission.
 : @dc l8590043954
-v/b/shouldKeepCallerModEmitEdge l/bundledMod/allMods u64/dCount
-        u64/i l/u8/nsI l/u128Val/refsI u64/e
+v/b/shouldKeepCallerModEmitEdge l/bundledMod/allMods u64/dCount u64/i
+        l/u8/nsI l/u128Val/refsI u64/e
     if lt /e /i } return true.
     if eq /e /i } return false.
     const bundledMod/me get /allMods /e.
@@ -556,10 +558,7 @@ pub v/l/dcVal/renderAndTopoEmitBundledMods l/bundledMod/callerMods
     const l/bundledMod/depsList bufFreeze /rendered.
     const b/multiCaller gt len /callerMods } u64:1.
     const l/bundledMod/emitList
-        if /multiCaller
-            concat /depsList /callerMods.
-        else
-            /depsList.
+        if /multiCaller concat /depsList /callerMods } /depsList.
     const u64/mCount len /emitList.
     const l/l/u64/p4Adj
         if /multiCaller

@@ -434,7 +434,8 @@ pub v/result/commentsStep/collectComments l/dc/tokens u64/pos u64/line
     result/commentsStep:ok
         structNew commentsStep: val: bufFreeze /out } nextPos: /cur }.
 
-: Reads one `Dc 1962` (`EM3 Module Name`) or legacy `f228` (`FileName`)
+: Reads one `Dc 1962` (`EM3 Module Name`) or legacy `f228`
+: (`FileName`)
 : segment.
 : @dc l8590017776
 v/result/strStep/readFileNameSeg l/dc/tokens u64/pos
@@ -486,7 +487,8 @@ v/result/strStep/readFileNameSeg l/dc/tokens u64/pos
             nextPos: /cur
         }.
 
-: Reads a canonical `Dc 1963` (`EM3 Module Path`, or legacy `f229`) Token
+: Reads a canonical `Dc 1963` (`EM3 Module Path`, or legacy `f229`)
+: Token
 : Dc sequence into path segments `l/s`.
 : @dc l8590017777
 pub v/result/strListStep/readFilePathSegs l/dc/tokens u64/pos
@@ -497,7 +499,9 @@ pub v/result/strListStep/readFilePathSegs l/dc/tokens u64/pos
                 dcShortId /dcBeginList.
         if
             and
-                eq shortSidAt /tokens /mcur } dcShortId /dcBeginTypeDef
+                eq
+                    shortSidAt /tokens /mcur
+                    dcShortId /dcBeginTypeDef
                 eq
                     shortSidAt /tokens wrapAdd /mcur u64:2
                     dcShortId /dcEndTypeDef

@@ -39,20 +39,19 @@ use std/dc:
     dcBeginUseImport dcBeginWasmProgram dcBooleanFalse dcBooleanTrue
     dcCanonicalDecomposition dcDeclareBrandType dcDeclareConst
     dcDeclarePub dcDecomposition dcEm3ModuleName dcEm3ModulePath
-    dcEnclosingRoutine
-    dcEndEncapsulationBinary dcEndEnumDecl dcEndFormatRepresentation
-    dcEndIdentifier dcEndKvMap dcEndKvPair dcEndList dcEndLiteral
-    dcEndModule dcEndNamedStructDecl dcEndPositionalStructDecl
-    dcEndRoutine dcEndRoutineCall dcEndRoutineDecl dcEndStagerModule
-    dcEndTestBlock dcEndTypeDef dcEndUseImport dcEndWasmProgram
-    dcEnumVariantValue dcEqOp dcEscape dcFilePathDelimiter dcHasA
-    dcInContextOf dcListElementSeparator dcNamespaceDecl dcNeOp
-    dcOptionalAbsent dcParamSlurpy dcProgrammaticIdentifier
-    dcQuoteFollowingDcAsAtom dcRoutineParam dcSelfReference
-    dcSemanticDecomposition dcStagelBufNew dcStagelBufType
-    dcStagelListType dcStartEncapsulationBinary dcTypeAny
-    dcTypeIntersection dcTypeNominal dcTypeOption dcTypeResult
-    dcTypeString dcTypeStruct dcTypeTuple dcTypedValueRef
+    dcEnclosingRoutine dcEndEncapsulationBinary dcEndEnumDecl
+    dcEndFormatRepresentation dcEndIdentifier dcEndKvMap dcEndKvPair
+    dcEndList dcEndLiteral dcEndModule dcEndNamedStructDecl
+    dcEndPositionalStructDecl dcEndRoutine dcEndRoutineCall
+    dcEndRoutineDecl dcEndStagerModule dcEndTestBlock dcEndTypeDef
+    dcEndUseImport dcEndWasmProgram dcEnumVariantValue dcEqOp dcEscape
+    dcFilePathDelimiter dcHasA dcInContextOf dcListElementSeparator
+    dcNamespaceDecl dcNeOp dcOptionalAbsent dcParamSlurpy
+    dcProgrammaticIdentifier dcQuoteFollowingDcAsAtom dcRoutineParam
+    dcSelfReference dcSemanticDecomposition dcStagelBufNew
+    dcStagelBufType dcStagelListType dcStartEncapsulationBinary
+    dcTypeAny dcTypeIntersection dcTypeNominal dcTypeOption
+    dcTypeResult dcTypeString dcTypeStruct dcTypeTuple dcTypedValueRef
     dcUseImportItem
 }.
 use std/format: fmtFileName fmtFilePath fmtU8 }.
@@ -174,7 +173,8 @@ v/l/l/u8/splitNsKey l/u8/nsKey
         set /start wrapAdd /end u64:1.
     bufFreeze /out.
 
-: Reads `Dc 1963` (`EM3 Module Path`, or legacy `Dc 511 f229`) segments at
+: Reads `Dc 1963` (`EM3 Module Path`, or legacy `Dc 511 f229`)
+: segments at
 : `pos`.
 : @dc l8589992853
 pub v/tup: b l/l/u8 u64 }/readFilePathSegs l/dc/tokens u64/pos
@@ -327,7 +327,8 @@ pub v/tup: b l/l/u8 u64 }/readFilePathSegs l/dc/tokens u64/pos
         return tupNew: false l/l/u8: } /pos }.
     tupNew: true /frozenSegs wrapAdd /p u64:1 } }.
 
-: Encodes a segment list into canonical `Dc 1963` (`hdrMode` `0..=1`) or
+: Encodes a segment list into canonical `Dc 1963` (`hdrMode` `0..=1`)
+: or
 : legacy `Dc 511 f229` (`hdrMode` `2..=4`) tokens.
 : @dc l8589992854
 pub v/l/dc/encodeFilePathVariant l/l/u8/segs l/u128/internedSegIds
@@ -365,8 +366,7 @@ pub v/l/dc/encodeFilePathVariant l/l/u8/segs l/u128/internedSegIds
                 bufPush /out /dcEndLiteral.
             else
                 bufExtend /out
-                    tokEscapedLiteral
-                        /dcTypeString
+                    tokEscapedLiteral /dcTypeString
                         u8sToUnicodeDcs /mseg.
             set /mi wrapAdd /mi u64:1.
         bufPush /out /dcEndList.
@@ -451,7 +451,7 @@ pub v/capU128ListRes/findFilePathContextNodes capClient/cli
     let l/u128/found l/u128: }.
     const l/u8/hdrModes l/u8: u8:0 u8:1 u8:2 u8:3 u8:4 }.
     foreach u8/hm: /hdrModes
-        if and eq /hm u8:2 } gt len /found } u64:0 } break.
+        if and eq /hm u8:2 } gt len /found } u64:0 } } break.
         foreach l/u128/strIdList: /strCombos
             const l/dc/q1
                 encodeFilePathVariant /segs /strIdList u8:1 /hm.

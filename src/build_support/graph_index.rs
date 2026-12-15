@@ -877,8 +877,10 @@ impl BuildGraphIndex {
     ) -> Result<BTreeMap<String, u128>> {
         let sh_prog_ident = self.require_ident("ProgrammaticIdentifier")?;
         let sh_in_ctx = self.require_ident("InContextOf")?;
-        let sh_em3_mod_path = self.ident_by_name.get("Em3ModulePath").copied();
-        let sh_em3_mod_name = self.ident_by_name.get("Em3ModuleName").copied();
+        let sh_em3_mod_path =
+            self.ident_to_shorthand.get("Em3ModulePath").copied();
+        let sh_em3_mod_name =
+            self.ident_to_shorthand.get("Em3ModuleName").copied();
         let sh_list_sep = self.require_ident("ListElementSeparator")?;
         let sh_type_any = self.require_ident("TypeAny")?;
         let sh_begin_fmt_rep =

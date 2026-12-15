@@ -28,9 +28,9 @@ ns std/bootstrap_bundler/framing.
 use std/bytes: implode }.
 use std/dc_val: dcVal }.
 use std/u128:
-    u128Val u128Zero u128New u128Lo from as u128FromU64
-    lt as u128Lt le as u128Le gt as u128Gt ge as u128Ge
-    wrapSub as u128WrapSub u128DivMod
+    u128Val u128Zero u128New u128Lo from as u128FromU64 lt as u128Lt
+    le as u128Le gt as u128Gt ge as u128Ge wrapSub as u128WrapSub
+    u128DivMod
 }.
 use std/dctf:
     noRegionId dcNew dcUnicode dcFromU128Raw dcToU128Raw dcShortId
@@ -48,13 +48,13 @@ use std/dc:
     dcEndEncapsulationBinary dcEndErrorRecord
     dcEndFormatRepresentation dcEndIdentifier dcEndList dcEndLiteral
     dcEndSingleLineComment dcEndTypeDef dcErrorTagValue dcEscape
-    dcEvaluateValueAsAtom dcFilePathDelimiter dcGetNamedFieldOp
-    dcHasA dcHasValue dcInContextOf dcIsInstanceOf
-    dcListElementSeparator dcMakeRatOp dcOptionalAbsent dcParamSlurpy
-    dcPropagateOp dcQuoteFollowingDcAsAtom dcSeqImplodeOp
-    dcStartEncapsulationBinary dcTypeAny dcTypeAtomDc
-    dcTypeIntersection dcTypeNominal dcTypeOption dcTypeResult
-    dcTypeRoutine dcTypeString dcTypeStruct dcTypeTuple
+    dcEvaluateValueAsAtom dcFilePathDelimiter dcGetNamedFieldOp dcHasA
+    dcHasValue dcInContextOf dcIsInstanceOf dcListElementSeparator
+    dcMakeRatOp dcOptionalAbsent dcParamSlurpy dcPropagateOp
+    dcQuoteFollowingDcAsAtom dcSeqImplodeOp dcStartEncapsulationBinary
+    dcTypeAny dcTypeAtomDc dcTypeIntersection dcTypeNominal
+    dcTypeOption dcTypeResult dcTypeRoutine dcTypeString dcTypeStruct
+    dcTypeTuple
 }.
 use std/format:
     fmtDcMixed fmtFileName fmtFilePath fmtI128 fmtInteger fmtRational
@@ -204,8 +204,7 @@ v/l/u8/formatDecimalU128 u128Val/v
     let buf/u8/rev bufNew u8: u64:40.
     while ne /cur /u128Zero
         const tup: b u128Val u128Val u8 }/dm u128DivMod /cur /ten.
-        bufPush /rev
-            conv u8: add u64:48 u128Lo field /dm u32:2.
+        bufPush /rev conv u8: add u64:48 u128Lo field /dm u32:2.
         set /cur field /dm u32:1.
     const l/u8/revList bufFreeze /rev.
     let buf/u8/out bufNew u8: len /revList.
@@ -296,8 +295,7 @@ pub v/u64/skipEscapedAtomAt l/dcVal/tokens u64/pos u64/limit
                 and
                     lt /p1 /limit
                     eq
-                        dcShortId
-                            dcAtOr /tokens /p1 dcNew u64:0 u64:0
+                        dcShortId dcAtOr /tokens /p1 dcNew u64:0 u64:0
                         dcShortId /dcEscape
             u64:3.
         else
@@ -541,12 +539,12 @@ pub v/l/l/u8/splitNsKey l/u8/nsKey
         let u64/end /start.
         while and lt /end /n } ne get /nsKey /end } u8:47
             set /end add /end u64:1.
-        if gt /end /start
-            bufPush /out slice /nsKey /start /end.
+        if gt /end /start } bufPush /out slice /nsKey /start /end.
         set /start add /end u64:1.
     bufFreeze /out.
 
-: Reads `Dc 1963` (`EM3 Module Path`, or legacy `Dc 511 f229 ... Dc 512`)
+: Reads `Dc 1963` (`EM3 Module Path`, or legacy `Dc 511 f229 ... Dc
+: 512`)
 : segments at `pos`.
 : @dc l8590043987
 pub v/tup: b l/l/u8 u64 }/readFilePathSegs l/dcVal/tokens u64/pos
@@ -563,7 +561,9 @@ pub v/tup: b l/l/u8 u64 }/readFilePathSegs l/dcVal/tokens u64/pos
                 lt add /p u64:2 } /n
                 and
                     eq dcAtOr /tokens /p /z } /dcBeginTypeDef
-                    eq dcAtOr /tokens add /p u64:2 } /z } /dcEndTypeDef
+                    eq
+                        dcAtOr /tokens add /p u64:2 } /z
+                        /dcEndTypeDef
             set /p add /p u64:3.
         elif and lt /p /n } eq dcAtOr /tokens /p /z } /dcTypeAny
             set /p add /p u64:1.
@@ -613,9 +613,7 @@ pub v/tup: b l/l/u8 u64 }/readFilePathSegs l/dcVal/tokens u64/pos
         or
             ge add /p u64:1 } /n
             or
-                ne
-                    dcAtOr /tokens /p /z
-                    /dcBeginFormatRepresentation
+                ne dcAtOr /tokens /p /z } /dcBeginFormatRepresentation
                 ne dcAtOr /tokens add /p u64:1 } /z } /fmtFilePath
         return tupNew: false l/l/u8: } /pos }.
     set /p skipAllComments /tokens add /p u64:2.
@@ -698,7 +696,8 @@ pub v/tup: b l/l/u8 u64 }/readFilePathSegs l/dcVal/tokens u64/pos
         return tupNew: false l/l/u8: } /pos }.
     tupNew: true /frozen add /p u64:1 } }.
 
-: Encodes `segs` into `Dc 1963` (`hdrMode` `0..=1`) or legacy `Dc 511 f229`
+: Encodes `segs` into `Dc 1963` (`hdrMode` `0..=1`) or legacy `Dc 511
+: f229`
 : (`hdrMode` `2..=4`) tokens.
 : @dc l8590043988
 pub v/l/dcVal/encodeFilePathVariant l/l/u8/segs
@@ -734,8 +733,7 @@ pub v/l/dcVal/encodeFilePathVariant l/l/u8/segs
                 bufPush /out /dcEndLiteral.
             else
                 bufExtend /out
-                    tokEscapedLiteral
-                        /dcTypeString
+                    tokEscapedLiteral /dcTypeString
                         u8sToUnicodeDcs /mseg.
             set /mi add /mi u64:1.
         bufPush /out /dcEndList.

@@ -40,16 +40,16 @@ use std/dc:
     dcBeginStagelList dcBeginStagerModule dcBeginTestBlock
     dcBeginUseImport dcBooleanFalse dcBooleanTrue dcDeclareBrandType
     dcDeclareConst dcDeclarePub dcEnclosingRoutine
-    dcEndEncapsulationBinary dcEndEnumDecl dcEndIdentifier dcEndLiteral
-    dcEndMatch dcEndModule
-    dcEndNamedStructDecl dcEndPositionalStructDecl dcEndRoutine
-    dcEndRoutineCall dcEndRoutineDecl dcEndStagelList
-    dcEndStagerModule dcEndTestBlock dcEndUseImport
-    dcEnumVariantValue dcEscape dcMatchCaseArm dcNamespaceDecl
-    dcOptionalAbsent dcParamSlurpy dcQuoteFollowingDcAsAtom
-    dcRoutineParam dcSelfReference dcStagelBufType dcStagelListType
-    dcStartEncapsulationBinary dcTypeError dcTypeNominal dcTypeString
-    dcTypeStruct dcTypedValueRef dcUseImportItem
+    dcEndEncapsulationBinary dcEndEnumDecl dcEndIdentifier
+    dcEndLiteral dcEndMatch dcEndModule dcEndNamedStructDecl
+    dcEndPositionalStructDecl dcEndRoutine dcEndRoutineCall
+    dcEndRoutineDecl dcEndStagelList dcEndStagerModule dcEndTestBlock
+    dcEndUseImport dcEnumVariantValue dcEscape dcMatchCaseArm
+    dcNamespaceDecl dcOptionalAbsent dcParamSlurpy
+    dcQuoteFollowingDcAsAtom dcRoutineParam dcSelfReference
+    dcStagelBufType dcStagelListType dcStartEncapsulationBinary
+    dcTypeError dcTypeNominal dcTypeString dcTypeStruct
+    dcTypedValueRef dcUseImportItem
 }.
 use std/format: fmtU8 }.
 use std/bootstrap_bundler/framing:
@@ -65,23 +65,46 @@ use std/bootstrap_bundler/framing:
 : 9=refDcs, 10=declTokens)`.
 : @dc l8590043938
 pub struct graphDeclItem:
-    dcVal u128Val b b b u8 l/l/u8 l/dcVal l/u128Val l/u128Val l/dcVal.
+    dcVal.
+    u128Val.
+    b.
+    b.
+    b.
+    u8.
+    l/l/u8.
+    l/dcVal.
+    l/u128Val.
+    l/u128Val.
+    l/dcVal.
 
 : Bundled module `(0=isStager, 1=isCaller, 2=wasPub, 3=hasBuf,
 : 4=isRealNs, 5=isAnchor, 6=synthDc, 7=nsKey, 8=nsSegs, 9=useKeys,
 : 10=useTokens, 11=localDcs, 12=refDcs, 13=items, 14=tokens)`.
 : @dc l8590043939
 pub struct bundledMod:
-    b b b b b b u128Val l/u8 l/l/u8 l/l/u8 l/dcVal l/u128Val
-    l/u128Val l/graphDeclItem l/dcVal.
+    b.
+    b.
+    b.
+    b.
+    b.
+    b.
+    u128Val.
+    l/u8.
+    l/l/u8.
+    l/l/u8.
+    l/dcVal.
+    l/u128Val.
+    l/u128Val.
+    l/graphDeclItem.
+    l/dcVal.
 
 : Constructs a blank `bundledMod` placeholder for failed parses.
 : @dc l8590044056
 pub v/bundledMod/emptyBundledMod
     structNew bundledMod:
-        false false true false false false /u128Zero
-        b"" l/l/u8: } l/l/u8: } l/dcVal: }
-        l/u128Val: } l/u128Val: } l/graphDeclItem: } l/dcVal: }
+        false false true false false false /u128Zero b"" l/l/u8: }
+        l/l/u8: } l/dcVal: } l/u128Val: } l/u128Val: }
+        l/graphDeclItem: } l/dcVal: }
     }.
 
 : Scans `tokens[start..end]` for external Dc symbol references.
@@ -197,8 +220,8 @@ pub v/l/u128Val/scanDcRefsInRange l/dcVal/tokens u64/start u64/end
 : Scans local declaration Dc IDs inside `tokens[start..end]` and
 : checks for StageR-only constructs -> `(locs, usesStager)`.
 : @dc l8590044058
-pub v/tup: l/u128Val b }/collectLocalDcsAndStagerFlag
-        l/dcVal/tokens u64/start u64/end
+pub v/tup: l/u128Val b }/collectLocalDcsAndStagerFlag l/dcVal/tokens
+        u64/start u64/end
     let buf/u128Val/locs bufNew u128Val: u64:8.
     let b/usesStager false.
     let b/prevWasDc6 false.
@@ -389,17 +412,13 @@ pub v/b/tokensHasBufDc l/dcVal/tokens u64/start u64/end
                     break.
         elif eq /sid dcShortId /dcBeginRoutineDecl
             let u64/p add /i u64:2.
-            const tup: b b u128Val u64 }/oa
-                readTokOptAtom /tokens /p.
+            const tup: b b u128Val u64 }/oa readTokOptAtom /tokens /p.
             if field /oa u32:0 } set /p field /oa u32:3.
             const u64/retEnd skipTokenDcType /tokens /p.
             const u64/rStop if lt /retEnd /end } /retEnd /end.
             if tokensRawRangeHas2577 /tokens /p /rStop } return true.
             set /p /retEnd.
-            if
-                and
-                    lt /p /end
-                    eq get /tokens /p } /dcBeginIdentifier
+            if and lt /p /end } eq get /tokens /p } /dcBeginIdentifier
                 const tup: b l/u8 u64 }/idr readIdentBytes /tokens /p.
                 set /p field /idr u32:2.
             while lt /p /end
@@ -410,10 +429,7 @@ pub v/b/tokensHasBufDc l/dcVal/tokens u64/start u64/end
                     set /p skipAllComments /tokens add /p u64:1.
                 elif ne /pt /dcRoutineParam
                     break.
-                if
-                    or
-                        ge /p /end
-                        ne get /tokens /p } /dcRoutineParam
+                if or ge /p /end } ne get /tokens /p } /dcRoutineParam
                     break.
                 set /p add /p u64:1.
                 const u64/pEnd skipTokenDcType /tokens /p.
@@ -520,7 +536,7 @@ pub v/l/dcVal/stripRoutineTestBlocks l/dcVal/tokens
             set /p skipAllComments /tokens add /p u64:1.
         elif ne /ptok /dcRoutineParam
             break.
-        if or ge /p /n } ne get /tokens /p } /dcRoutineParam } }
+        if or ge /p /n } ne get /tokens /p } /dcRoutineParam
             break.
         set /p skipTokenDcType /tokens add /p u64:1.
         if or ge /p /n } ne get /tokens /p } /dcBeginIdentifier
@@ -542,9 +558,7 @@ pub v/l/dcVal/stripRoutineTestBlocks l/dcVal/tokens
                 /dcBeginTestBlock
                 /dcEndTestBlock.
         set /testEnd skipAllComments /tokens /testEnd.
-    concat
-        slice /tokens u64:0 /testStart
-        slice /tokens /testEnd /n.
+    concat slice /tokens u64:0 /testStart } slice /tokens /testEnd /n.
 
 : Strips `Dc 2206 .. Dc 2207` test blocks from all routines in
 : `bodyTokens`.
@@ -626,8 +640,7 @@ pub v/l/dcVal/wrapRoutineValueNodeIf2240 dcVal/subj b/isPub
     if gt /retEnd /bodyEnd } return /rawTokens.
     let l/u8/finalIdent /identBytes.
     if not isValidRoutineIdentAscii /finalIdent
-        set /finalIdent
-            concat b"__dc_" formatDcShorthandAscii /subj.
+        set /finalIdent concat b"__dc_" formatDcShorthandAscii /subj.
     let buf/dcVal/out bufNew dcVal: add /n u64:16.
     bufPush /out /dcBeginRoutineDecl.
     bufPush /out if /isPub /dcBooleanTrue /dcBooleanFalse.
@@ -841,7 +854,9 @@ pub v/tup: b bundledMod u64 }/parseModuleAt l/dcVal/tokens u64/pos
         true
         structNew bundledMod:
             /isStager /isCaller true /bufFlag false true /u128Zero
-            /nsKey /nsSegs bufFreeze /useKeys } l/dcVal: }
+            /nsKey /nsSegs
+            bufFreeze /useKeys
+            l/dcVal: }
             field /locRes u32:0
             /refs l/graphDeclItem: } /modSlice
         }
@@ -879,14 +894,12 @@ v/tup: b b u8 }/inspectTopDeclMeta l/dcVal/tokens
     if or eq /head /dcDeclareConst } eq /head /dcDeclarePub
         let u64/p add /i u64:1.
         const tup: b b u128Val u64 }/oa readTokOptAtom /tokens /p.
-        if not field /oa u32:0 } }
-            return tupNew: false false u8:2 }.
+        if not field /oa u32:0 } } return tupNew: false false u8:2 }.
         set /p skipTokenDcType /tokens field /oa u32:3.
         if or ge /p /n } ne get /tokens /p } /dcBeginIdentifier
             return tupNew: false false u8:2 }.
         const tup: b l/u8 u64 }/idr readIdentBytes /tokens /p.
-        if not field /idr u32:0 } }
-            return tupNew: false false u8:2 }.
+        if not field /idr u32:0 } } return tupNew: false false u8:2 }.
         return tupNew: true eq /head /dcDeclarePub } u8:1 }.
     if
         or
@@ -901,8 +914,7 @@ v/tup: b b u8 }/inspectTopDeclMeta l/dcVal/tokens
         const u64/p add /i u64:1.
         const b/wasPub
             and lt /p /n } eq get /tokens /p } /dcBooleanTrue.
-        const u8/catRank
-            if eq /head /dcBeginRoutineDecl } u8:2 u8:0.
+        const u8/catRank if eq /head /dcBeginRoutineDecl } u8:2 u8:0.
         return tupNew: true /wasPub /catRank }.
     tupNew: false false u8:2 }.
 
@@ -920,10 +932,7 @@ pub v/tup: b l/graphDeclItem }/unpackGraphEntryTokens dcVal/subj
         if not field /mr u32:0
             return tupNew: false l/graphDeclItem: } }.
         const bundledMod/bm field /mr u32:1.
-        if
-            and
-                /needDialectFilter
-                ne field /bm u32:0 } /wantStager
+        if and /needDialectFilter ne field /bm u32:0 } /wantStager
             return tupNew: true l/graphDeclItem: } }.
         let u64/bp skipAllComments /tokens u64:1.
         if lt /bp /n
@@ -945,16 +954,21 @@ pub v/tup: b l/graphDeclItem }/unpackGraphEntryTokens dcVal/subj
                     /dcEndUseImport.
         const l/dcVal/useSlice slice /tokens /useStart /bp.
         const l/dcVal/bodySlice
-            stripAllRoutineTestBlocks
-                slice /tokens /bp sub /n u64:1.
+            stripAllRoutineTestBlocks slice /tokens /bp sub /n u64:1.
         return
             tupNew:
                 true
                 l/graphDeclItem:
                     structNew graphDeclItem:
-                        /subj /sid field /bm u32:0 } true
-                        field /bm u32:3 } u8:2 field /bm u32:9
-                        /useSlice field /bm u32:11 } field /bm u32:12
+                        /subj /sid
+                        field /bm u32:0
+                        true
+                        field /bm u32:3
+                        u8:2
+                        field /bm u32:9
+                        /useSlice
+                        field /bm u32:11
+                        field /bm u32:12
                         /bodySlice
                     }
                 }
@@ -973,9 +987,11 @@ pub v/tup: b l/graphDeclItem }/unpackGraphEntryTokens dcVal/subj
         true
         l/graphDeclItem:
             structNew graphDeclItem:
-                /subj /sid /isSr field /meta u32:1
+                /subj /sid /isSr
+                field /meta u32:1
                 tokensHasBufDc /cleaned u64:0 len /cleaned
-                field /meta u32:2 } l/l/u8: } l/dcVal: } /locs
+                field /meta u32:2
+                l/l/u8: } l/dcVal: } /locs
                 scanDcRefsInRange /cleaned u64:0 len /cleaned
                 /cleaned
             }
