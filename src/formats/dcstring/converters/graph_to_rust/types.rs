@@ -762,6 +762,7 @@ impl GraphEnv {
                     }
                 }
                 for u in &scope.uses {
+                    // Reason for fallback: unaliased `use` imports bind under their imported identifier name (or non-matching `""` for bare `dc/...` targets).
                     let local_alias = u.alias.as_deref().unwrap_or(match &u.target {
                         SymRef::Ident(tname) => tname.as_str(),
                         SymRef::Dc(_) => "",
@@ -839,6 +840,7 @@ impl GraphEnv {
                     }
                 }
                 for u in &scope.uses {
+                    // Reason for fallback: unaliased `use` imports bind under their imported identifier name (or non-matching `""` for bare `dc/...` targets).
                     let local_alias = u.alias.as_deref().unwrap_or(match &u.target {
                         SymRef::Ident(tname) => tname.as_str(),
                         SymRef::Dc(_) => "",
@@ -924,6 +926,7 @@ impl GraphEnv {
                     }
                 }
                 for u in &scope.uses {
+                    // Reason for fallback: unaliased `use` imports bind under their imported identifier name (or non-matching `""` for bare `dc/...` targets).
                     let local_alias = u.alias.as_deref().unwrap_or(match &u.target {
                         SymRef::Ident(tname) => tname.as_str(),
                         SymRef::Dc(_) => "",
@@ -1073,6 +1076,7 @@ impl GraphEnv {
                 if elems.is_empty() {
                     "()".to_owned()
                 } else if elems.len() == 1 {
+                    // Reason for fallback: `elems.len() == 1` guarantees `elems.first()` is `Some`.
                     let only = elems
                         .first()
                         .map(|t| self.format_rust_type(t, from_crate))

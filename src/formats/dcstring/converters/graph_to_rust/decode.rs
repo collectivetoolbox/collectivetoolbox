@@ -65,12 +65,7 @@ use super::ast::{
 };
 
 fn short_id_of(tok: DcChar) -> Option<u32> {
-    let u = tok.to_u128();
-    if (SHORT_DC_REGION_START..=SHORT_DC_REGION_END).contains(&u) {
-        Some(long_to_short_dc(u))
-    } else {
-        None
-    }
+    long_to_short_dc(tok.to_u128())
 }
 
 fn format_dc_u128(fmt: FormatId) -> Result<u128> {
@@ -404,6 +399,7 @@ pub fn decode_graph_item_tokens(
     } else if dec.token_fills(first, DcRole::BeginStagerModule) {
         DecodedGraphItem::Module(dec.read_module(true)?)
     } else if dec.token_fills(first, DcRole::BeginRoutine) {
+        // Reason for fallback: uncontextualized standalone `Dc 2240..Dc 2241` value nodes decode as public anonymous routines.
         let (is_pub, dc_id, name) =
             fallback_routine_meta.unwrap_or((true, None, "__anon_routine"));
         DecodedGraphItem::Routine(dec.read_anon_routine(is_pub, dc_id, name)?)

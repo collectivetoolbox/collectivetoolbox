@@ -235,7 +235,7 @@ fn test_historical_v2_replay_logs_replay_identically() -> Result<()> {
     // 1. Pure Dc 1961 raw graph query + frame yield at `FIXTURE_V2_PIN_NODE_ID`
     let log1 = decode_v2_replay_log(FIXTURE_01_LOG_BYTES)?;
     ensure!(
-        log1.kernel_pin == Some(FIXTURE_V2_PIN_NODE_ID)
+        log1.kernel_pin_most_recent_node_id == Some(FIXTURE_V2_PIN_NODE_ID)
             && log1.host_responses.is_empty(),
         "Fixture 01 must be pinned with zero recorded host responses"
     );

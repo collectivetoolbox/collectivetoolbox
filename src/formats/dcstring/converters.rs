@@ -31,6 +31,7 @@ pub mod dcal;
 pub mod dctext;
 pub mod dcts;
 pub mod eite;
+pub mod graph_to_rust;
 pub mod transform;
 pub mod utf8;
 pub mod wasm;

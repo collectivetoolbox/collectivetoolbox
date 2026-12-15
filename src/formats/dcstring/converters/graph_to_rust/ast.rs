@@ -76,7 +76,8 @@ impl CrateBucket {
     }
 
     /// Maps an in-graph semantic module namespace path (`Dc 1963` / `f229`)
-    /// at `HEAD` to its owning static overlaid crate.
+    /// at `HEAD` to its owning static overlaid crate while preserving the full
+    /// module path hierarchy inside every crate (including `Umbrella`).
     #[must_use]
     pub fn for_head_namespace(ns: Option<&[String]>) -> Self {
         let Some(segs) = ns else {
@@ -85,15 +86,14 @@ impl CrateBucket {
         if segs.first().map(String::as_str) != Some("std") {
             return Self::Umbrella;
         }
-        if segs.len() <= 2 {
-            return Self::StdCore;
-        }
         match segs.get(1).map(String::as_str) {
-            Some("utilities" | "bootstrap_bundler") => Self::StdCore,
             Some("formats") => Self::StdFormats,
             Some("renderer") => Self::StdRenderer,
             Some("runtime") => Self::StdRuntime,
-            _ => Self::Umbrella,
+            Some("utilities" | "bootstrap_bundler") => Self::StdCore,
+            Some(_) if segs.len() == 2 => Self::StdCore,
+            None => Self::StdCore,
+            Some(_) => Self::Umbrella,
         }
     }
 }

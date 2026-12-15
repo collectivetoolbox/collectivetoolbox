@@ -22,6 +22,7 @@ with this program.  If not, see <https://www.gnu.org/licenses/>.
 //! metered under `WASM_RESOURCE_ACCOUNTING_VERSION = 3`.
 
 use std::cmp::Ordering;
+use std::collections::BTreeSet;
 use std::fmt;
 use std::hash::{Hash, Hasher};
 use std::mem::size_of;
@@ -334,16 +335,30 @@ pub struct GraphSubCtx<'vm, 'host> {
     pub vm: &'vm mut SubstituteVm,
     /// Host callback handler for quota exhaustion and mid-step capability yields.
     pub host: &'host mut dyn WasmSubstituteHost,
+    /// Per-instance set of top-level constants whose V3 metered initializer has already run.
+    pub initialized_consts: &'vm mut BTreeSet<u128>,
 }
 
 impl<'vm, 'host> GraphSubCtx<'vm, 'host> {
-    /// Wraps `(vm, host)` for a step invocation.
+    /// Wraps `(vm, host, initialized_consts)` for a step invocation.
     #[inline]
     pub fn new(
         vm: &'vm mut SubstituteVm,
         host: &'host mut dyn WasmSubstituteHost,
+        initialized_consts: &'vm mut BTreeSet<u128>,
     ) -> Self {
-        Self { vm, host }
+        Self {
+            vm,
+            host,
+            initialized_consts,
+        }
+    }
+
+    /// Returns `true` on the first access to top-level constant `gid` in this session
+    /// instance (matching `$init_fn_idx` per-instance execution in `f1680`).
+    #[inline]
+    pub fn mark_const_init_once(&mut self, gid: u128) -> bool {
+        self.initialized_consts.insert(gid)
     }
 
     /// Deducts 1 V3 compute-quota unit (routine entry and loop-header checkpoint) using
@@ -680,6 +695,7 @@ pub type GraphStepFn = fn(
 pub struct GraphSubstituteInstance {
     meta: SubstituteModuleMeta,
     vm: SubstituteVm,
+    initialized_consts: BTreeSet<u128>,
     step_fn: GraphStepFn,
 }
 
@@ -699,7 +715,12 @@ impl GraphSubstituteInstance {
             Vec::new(),
             Vec::new(),
         );
-        Box::new(Self { meta, vm, step_fn })
+        Box::new(Self {
+            meta,
+            vm,
+            initialized_consts: BTreeSet::new(),
+            step_fn,
+        })
     }
 }
 
@@ -761,7 +782,11 @@ impl WasmSubstituteInstance for GraphSubstituteInstance {
         self.vm.call_depth = 0;
         self.vm.begin_fast_epoch();
         let step_res = {
-            let mut ctx = GraphSubCtx::new(&mut self.vm, host);
+            let mut ctx = GraphSubCtx::new(
+                &mut self.vm,
+                host,
+                &mut self.initialized_consts,
+            );
             (self.step_fn)(&mut ctx, input_list)
         };
         self.vm.end_fast_epoch();
@@ -842,8 +867,9 @@ mod tests {
         vm.quota_remaining = 100;
         vm.begin_fast_epoch();
         let mut host = DummyHost;
+        let mut consts = BTreeSet::new();
         {
-            let mut ctx = GraphSubCtx::new(&mut vm, &mut host);
+            let mut ctx = GraphSubCtx::new(&mut vm, &mut host, &mut consts);
             let a = CtbList::from_vec(vec![7u8; 63]);
             let b = CtbList::from_vec(vec![7u8; 63]);
             assert_eq!(ctx.v3_list_eq_flat(&a, &b), Ok(true));
@@ -853,7 +879,7 @@ mod tests {
 
         vm.rearm_fast_budget();
         {
-            let mut ctx = GraphSubCtx::new(&mut vm, &mut host);
+            let mut ctx = GraphSubCtx::new(&mut vm, &mut host, &mut consts);
             let a = CtbList::from_vec(vec![7u8; 128]);
             let b = CtbList::from_vec(vec![7u8; 64]);
             assert_eq!(ctx.v3_list_eq_flat(&a, &b), Ok(false));
@@ -863,7 +889,7 @@ mod tests {
 
         vm.rearm_fast_budget();
         {
-            let mut ctx = GraphSubCtx::new(&mut vm, &mut host);
+            let mut ctx = GraphSubCtx::new(&mut vm, &mut host, &mut consts);
             let a = CtbList::from_vec(vec![7u8; 128]);
             let b = CtbList::from_vec(vec![7u8; 128]);
             assert_eq!(ctx.v3_list_eq_flat(&a, &b), Ok(true));
