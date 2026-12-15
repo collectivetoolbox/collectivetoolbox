@@ -72,6 +72,7 @@ jobs:
           path: |
             built/v86_out
             built/docs
+            built/graph-substitutes
             built/ctoolbox.rsrc
             built/system_graph_history.rsrc
           retention-days: 1

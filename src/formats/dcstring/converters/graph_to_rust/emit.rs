@@ -407,11 +407,15 @@ pub fn emit_crate_tree_with_options(
             "#[path = \"{rel_file}\"]\npub mod {mod_ident};"
         );
     }
-    if crate_bucket != CrateBucket::Umbrella {
-        let _ = writeln!(
-            root_mod,
-            "pub fn register_all() {{}}"
-        );
+    if crate_bucket == CrateBucket::Umbrella {
+        if extra_top_mods.iter().any(|&(m, _)| m == "registry") {
+            let _ = writeln!(
+                root_mod,
+                "pub fn register_umbrella_substitutes() {{\n    registry::register_all();\n}}"
+            );
+        }
+    } else {
+        let _ = writeln!(root_mod, "pub fn register_domain_substitutes() {{}}");
     }
     tree.files.insert("mod.generated.rs".to_owned(), root_mod);
 

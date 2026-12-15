@@ -26,9 +26,12 @@ echo "Cleaning generated files..."
 # FIXME Guix
 find src docs -type f \( -name '*.generated.*' -o -name '*.dtos.generated.rs' -o -name 'generated.rs' \) \
     ! -path '*/packaging/guix/generated/*' \
-    ! -path '*/formats/wasm_substitutes/*' \
     ! -path '*/vendor/*' \
     -print \
     -delete
+
+if [[ -d built/graph-substitutes ]]; then
+    find built/graph-substitutes -depth -delete
+fi
 
 find . -name '*.pyc' -print -delete

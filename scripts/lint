@@ -139,14 +139,22 @@ if [[ -z "${CTB_SKIP_DOCS:-}" ]]; then
     if [[ ! -f target/x86_64-unknown-linux-musl/doc/help.html && ! -f built/docs/help.html ]]; then
         echo "Docs not found. Building..."
         target_doc_dir="target/x86_64-unknown-linux-musl/doc"
-        cargo doc --workspace --exclude ctb-formats-kaitai --exclude ctb-wasm-substitutes ${offline} --no-deps --target=x86_64-unknown-linux-musl || exit 1
+        cargo doc --workspace --exclude ctb-formats-kaitai --exclude ctb-wasm-substitutes --exclude ctb-sub-std-core --exclude ctb-sub-std-formats --exclude ctb-sub-std-renderer --exclude ctb-sub-std-runtime ${offline} --no-deps --target=x86_64-unknown-linux-musl || exit 1
         cargo doc -p ctoolbox ${offline} --no-deps --target=x86_64-unknown-linux-musl || exit 1
         for excluded_doc_path in \
             "$target_doc_dir/search.index" \
             "$target_doc_dir/ctb_formats_kaitai" \
             "$target_doc_dir/src/ctb_formats_kaitai" \
             "$target_doc_dir/ctb_wasm_substitutes" \
-            "$target_doc_dir/src/ctb_wasm_substitutes"; do
+            "$target_doc_dir/src/ctb_wasm_substitutes" \
+            "$target_doc_dir/ctb_sub_std_core" \
+            "$target_doc_dir/src/ctb_sub_std_core" \
+            "$target_doc_dir/ctb_sub_std_formats" \
+            "$target_doc_dir/src/ctb_sub_std_formats" \
+            "$target_doc_dir/ctb_sub_std_renderer" \
+            "$target_doc_dir/src/ctb_sub_std_renderer" \
+            "$target_doc_dir/ctb_sub_std_runtime" \
+            "$target_doc_dir/src/ctb_sub_std_runtime"; do
             if [[ -d "$excluded_doc_path" ]]; then
                 rm -r "$excluded_doc_path"
             elif [[ -e "$excluded_doc_path" || -L "$excluded_doc_path" ]]; then

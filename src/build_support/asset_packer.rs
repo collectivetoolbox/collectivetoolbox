@@ -686,13 +686,15 @@ fn is_excluded_rust_doc_rel_path(rel_path: &Path) -> bool {
         || first == "search.index"
         || first == "ctb_formats_kaitai"
         || first_str.starts_with("ctb_wasm_sub")
+        || first_str.starts_with("ctb_sub_std_")
     {
         return true;
     }
     if first == "src"
         && let Some(std::path::Component::Normal(second)) = comps.next()
         && (second == "ctb_formats_kaitai"
-            || second.to_string_lossy().starts_with("ctb_wasm_sub"))
+            || second.to_string_lossy().starts_with("ctb_wasm_sub")
+            || second.to_string_lossy().starts_with("ctb_sub_std_"))
     {
         return true;
     }
@@ -854,7 +856,7 @@ fn ensure_rust_docs_generated(
     }
 
     bail!(
-        "Rust documentation not found in {} or {}. Spawning cargo doc inside a build script is not allowed due to cargo target locks deadlocking. Please generate the documentation beforehand using: `./build --docs-only` or `cargo doc --workspace --exclude ctb-formats-kaitai --exclude ctb-wasm-substitutes --no-deps --target=x86_64-unknown-linux-musl`",
+        "Rust documentation not found in {} or {}. Spawning cargo doc inside a build script is not allowed due to cargo target locks deadlocking. Please generate the documentation beforehand using: `./build --docs-only` or `cargo doc --workspace --exclude ctb-formats-kaitai --exclude ctb-wasm-substitutes --exclude ctb-sub-std-core --exclude ctb-sub-std-formats --exclude ctb-sub-std-renderer --exclude ctb-sub-std-runtime --no-deps --target=x86_64-unknown-linux-musl`",
         target_doc_dir.display(),
         built_doc_dir.display()
     );

@@ -105,10 +105,12 @@ pub fn compile_graph_env_crates(
     for bucket in CrateBucket::ALL {
         let (sccs, member_map) =
             compute_crate_tail_sccs(env, bucket, &typed_routines);
-        let extras: &[(&str, &str)] = if bucket == CrateBucket::Umbrella {
-            umbrella_extra_top_mods
-        } else {
-            &[]
+        let std_core_extras: &[(&str, &str)] =
+            &[("stage0_wasm", "stage0_wasm.generated.rs")];
+        let extras: &[(&str, &str)] = match bucket {
+            CrateBucket::StdCore => std_core_extras,
+            CrateBucket::Umbrella => umbrella_extra_top_mods,
+            _ => &[],
         };
         let tree = emit_crate_tree(
             env,
