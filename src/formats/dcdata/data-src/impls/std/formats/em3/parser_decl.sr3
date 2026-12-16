@@ -35,8 +35,9 @@ use std/formats/em3/lexer: lexEm3Dcs lexEm3 }.
 use std/formats/em3/dc_emit:
     joinDcsChunks oneDc emitComment emitUseItem emitUseDecl
     emitModuleFrame emitBlock emitRoutineParam emitTestCase
-    emitRoutineDecl emitBrandDecl emitNamedFieldDecl
-    emitNamedStructDecl emitEnumVariantDecl emitEnumDecl
+    attachDocsToTopConst emitRoutineDecl emitBrandDecl
+    emitNamedFieldDecl emitNamedStructDecl emitEnumVariantDecl
+    emitEnumDecl
 }.
 use std/formats/em3/parser_types:
     parseStep parseRes parseEnv makeParseEnv tokAt kindAt parseErrAt
@@ -888,7 +889,7 @@ v/parseRes/parseTopItemAt l/em3Token/toks u64/pos l/dcs/docs
                         case ok parseStep/s: /s.
                 return
                     okParse
-                        concat joinDcsChunks /docs } field /cs code:
+                        attachDocsToTopConst /docs field /cs code:
                         field /cs nextPos:.
             if /isPub
                 const parseStep/ps
@@ -902,7 +903,7 @@ v/parseRes/parseTopItemAt l/em3Token/toks u64/pos l/dcs/docs
                         case ok parseStep/s: /s.
                 return
                     okParse
-                        concat joinDcsChunks /docs } field /ps code:
+                        attachDocsToTopConst /docs field /ps code:
                         field /ps nextPos:.
         else nop.
     const parseStep/st

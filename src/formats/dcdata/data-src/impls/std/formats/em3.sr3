@@ -498,3 +498,24 @@ v/b/checkDctfAndShorthandIdents
     and /nativeMatchesShorthand
         and /badDctfRejected
             and /stageAPreservesRawDcs /stageBLowersCleanly.
+
+: Verifies `@dc l<id>` directives on `.em3` declarations populate the
+: canonical `AtomDc` header slot across Stage A and Stage B.
+: @dc l8590061201
+v/b/checkAtDcDirectives
+    test
+        in
+        out true
+    const s/src
+        concat "ns demo//em3dc./n"
+            concat
+                ": Fn doc/n: @@dc l8590999991/n"
+                "pub fn id(u32 $x): u32 { return $x; }/n".
+    match compileEm3ToStageR3 /src
+        case err em3Diag/_d: false.
+        case ok dcs/sr3:
+            let b/foundId false.
+            foreach dc/c: conv l/dc: /sr3
+                if eq u128FromDc /c } u128:8590999991
+                    set /foundId true.
+            /foundId.

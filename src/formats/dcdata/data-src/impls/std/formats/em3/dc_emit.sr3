@@ -25,8 +25,8 @@
 ns std/formats/em3/dc_emit.
 use std/dcs: decodeDcsDctf dcFormat }.
 use std/dctf:
-    dcShortId dcFormatId tokEscapedLiteral tokTypedNumberU128
-    tokDcNumberU64 tokBinaryBytes
+    dcShortId dcFormatId tokAtomDc tokEscapedLiteral
+    tokTypedNumberU128 tokDcNumberU64 tokBinaryBytes
 }.
 use std/dc:
     dcAssignSet dcBase64Start dcBeginBlockComment
@@ -526,10 +526,164 @@ pub v/dcs/emitTestCase l/dcs/inputs option/dcs/expectedOpt
             conv dcs: l/dc: /dcEndTestCase }
         }.
 
+: Parses an ASCII `@dc <shorthand>` body (`l<id>`, `f<id>`, or
+: `<shortId>`) from trimmed comment characters `chars`.
+: @dc l8590061198
+v/option/dc/parseAtDcDirectiveChars l/dc/chars
+    const u64/n len /chars.
+    let u64/lo u64:0.
+    while lt /lo /n
+        const u128/g
+            : Reason for fallback: lo < n checked by loop guard.
+            u128FromDc unwrapOr get /chars /lo } dc:0.
+        if or eq /g u128:32 } or eq /g u128:9 } eq /g u128:13
+            set /lo wrapAdd /lo u64:1.
+        else
+            break.
+    let u64/hi /n.
+    while gt /hi /lo
+        const u64/hm1 wrapSub /hi u64:1.
+        const u128/g
+            : Reason for fallback: hm1 < n because lo < hi <= n.
+            u128FromDc unwrapOr get /chars /hm1 } dc:0.
+        if or eq /g u128:32 } or eq /g u128:9 } eq /g u128:13
+            set /hi /hm1.
+        else
+            break.
+    if lt wrapSub /hi /lo } u64:5 } return option/dc:none.
+    const dc/c0
+        : Reason for fallback: hi - lo >= 5 checked above.
+        unwrapOr get /chars /lo } dc:0.
+    const dc/c1
+        : Reason for fallback: hi - lo >= 5 checked above.
+        unwrapOr get /chars wrapAdd /lo u64:1 } } dc:0.
+    const dc/c2
+        : Reason for fallback: hi - lo >= 5 checked above.
+        unwrapOr get /chars wrapAdd /lo u64:2 } } dc:0.
+    const dc/c3
+        : Reason for fallback: hi - lo >= 5 checked above.
+        unwrapOr get /chars wrapAdd /lo u64:3 } } dc:0.
+    const b/hasPre
+        and eq /c0 dc:u40
+            and eq /c1 dc:u64
+                and eq /c2 dc:u63
+                    or eq /c3 dc:u20 } eq /c3 dc:u9.
+    if not /hasPre } return option/dc:none.
+    let u64/p wrapAdd /lo u64:4.
+    while lt /p /hi
+        const u128/g
+            : Reason for fallback: p < hi <= n checked by loop guard.
+            u128FromDc unwrapOr get /chars /p } dc:0.
+        if or eq /g u128:32 } eq /g u128:9
+            set /p wrapAdd /p u64:1.
+        else
+            break.
+    if ge /p /hi } return option/dc:none.
+    const dc/head
+        : Reason for fallback: p < hi <= n checked above.
+        unwrapOr get /chars /p } dc:0.
+    let u8/mode u8:0.
+    if eq /head dc:u6c
+        set /mode u8:1.
+        set /p wrapAdd /p u64:1.
+    elif eq /head dc:u66
+        set /mode u8:2.
+        set /p wrapAdd /p u64:1.
+    if ge /p /hi } return option/dc:none.
+    let u128/acc u128:0.
+    while lt /p /hi
+        const u128/g
+            : Reason for fallback: p < hi <= n checked by loop guard.
+            u128FromDc unwrapOr get /chars /p } dc:0.
+        if or lt /g u128:48 } gt /g u128:57 } } return option/dc:none.
+        match mul /acc u128:10
+            case err error/_e: return option/dc:none.
+            case ok u128/m:
+                match add /m wrapSub /g u128:48
+                    case err error/_e2: return option/dc:none.
+                    case ok u128/s: set /acc /s.
+        set /p wrapAdd /p u64:1.
+    if eq /mode u8:1
+        if or lt /acc u128:8589934592 } gt /acc u128:17179869183
+            return option/dc:none.
+        return option/dc:some dcFromU128 /acc.
+    if gt /acc u128:1114111 } return option/dc:none.
+    const u128/base if eq /mode u8:2 } u128:2228224 u128:1114112.
+    option/dc:some dcFromU128 wrapAdd /base /acc.
+
+: Extracts any `@dc <shorthand>` single-line comment from `docs`,
+: returning `(remainingDocs, optAtomDcTokens)`.
+: @dc l8590061199
+pub v/tup: l/dcs dcs }/extractDcDirectiveFromDocs l/dcs/docs
+    let buf/dcs/kept bufNew dcs: len /docs.
+    let option/dc/found option/dc:none.
+    foreach dcs/docToks: /docs
+        const l/dc/cs conv l/dc: /docToks.
+        const u64/cn len /cs.
+        let option/dc/hit option/dc:none.
+        if ge /cn u64:3
+            const dc/openC
+                : Reason for fallback: cn >= 3 checked above.
+                unwrapOr get /cs u64:0 } dc:0.
+            const dc/closeC
+                : Reason for fallback: cn >= 3 checked above.
+                unwrapOr get /cs wrapSub /cn u64:1 } } dc:0.
+            const b/isLineCmt
+                and
+                    eq /closeC /dcEndSingleLineComment
+                    or
+                        eq /openC /dcBeginSingleLineCommentNewLine
+                        eq /openC /dcBeginSingleLineComment.
+            if /isLineCmt
+                match slice /cs u64:1 wrapSub /cn u64:1
+                    case some l/dc/body:
+                        set /hit parseAtDcDirectiveChars /body.
+                    case none: nop.
+        match /hit
+            case some dc/d: set /found option/dc:some /d.
+            case none: bufPush /kept /docToks.
+    const dcs/optSlot
+        match /found
+            case some dc/d: conv dcs: tokAtomDc /d.
+            case none: conv dcs: l/dc: /dcOptionalAbsent }.
+    tupNew: bufFreeze /kept } /optSlot }.
+
+: Rewrites a top-level `const` / `pub` binding (`Dc 2199` / `Dc 2200`)
+: to attach `docs` and any `@dc <shorthand>` `optDc` header token.
+: @dc l8590061200
+pub v/dcs/attachDocsToTopConst l/dcs/docs dcs/bindingToks
+    const tup: l/dcs dcs }/ex extractDcDirectiveFromDocs /docs.
+    const dcs/docPre joinDcsChunks field /ex u32:0.
+    const dcs/optSlot field /ex u32:1.
+    const l/dc/bs conv l/dc: /bindingToks.
+    if lt len /bs } u64:2
+        return concat /docPre /bindingToks.
+    const dc/h0
+        : Reason for fallback: len(bs) >= 2 checked above.
+        unwrapOr get /bs u64:0 } dc:0.
+    const dc/h1
+        : Reason for fallback: len(bs) >= 2 checked above.
+        unwrapOr get /bs u64:1 } dc:0.
+    const b/isTopBind
+        and
+            eq /h1 /dcOptionalAbsent
+            or eq /h0 /dcDeclareConst } eq /h0 /dcDeclarePub.
+    if not /isTopBind
+        return concat /docPre /bindingToks.
+    const dcs/tail
+        match slice /bs u64:2 len /bs
+            case some l/dc/rest: conv dcs: /rest.
+            case none: conv dcs: l/dc: }.
+    joinDcsChunks
+        l/dcs: /docPre conv dcs: l/dc: /h0 } } /optSlot /tail }.
+
 : Emits a `Dc 2203 .. Dc 2204` routine declaration (`fn` or `v/`).
 : @dc l8590008429
 pub v/dcs/emitRoutineDecl l/dcs/docs b/isPub dcs/retTy l/u8/name
         l/dcs/params l/dcs/testCases dcs/body
+    const tup: l/dcs dcs }/ex extractDcDirectiveFromDocs /docs.
+    const dcs/docPre joinDcsChunks field /ex u32:0.
+    const dcs/optSlot field /ex u32:1.
     const dcs/testsPart
         if eq len /testCases } u64:0
             conv dcs: l/dc: }.
@@ -542,10 +696,10 @@ pub v/dcs/emitRoutineDecl l/dcs/docs b/isPub dcs/retTy l/u8/name
                 }.
     joinDcsChunks
         l/dcs:
-            joinDcsChunks /docs
+            /docPre
             conv dcs: l/dc: /dcBeginRoutineDecl }
             emitBoolLit /isPub
-            conv dcs: l/dc: /dcOptionalAbsent }
+            /optSlot
             /retTy
             emitIdent /name
             joinDcsChunks /params
@@ -558,13 +712,16 @@ pub v/dcs/emitRoutineDecl l/dcs/docs b/isPub dcs/retTy l/u8/name
 : @dc l8590008430
 pub v/dcs/emitBrandDecl l/dcs/docs b/isPub b/isOpaque dcs/innerTy
         l/u8/name
+    const tup: l/dcs dcs }/ex extractDcDirectiveFromDocs /docs.
+    const dcs/docPre joinDcsChunks field /ex u32:0.
+    const dcs/optSlot field /ex u32:1.
     joinDcsChunks
         l/dcs:
-            joinDcsChunks /docs
+            /docPre
             conv dcs: l/dc: /dcDeclareBrandType }
             emitBoolLit /isPub
             emitBoolLit /isOpaque
-            conv dcs: l/dc: /dcOptionalAbsent }
+            /optSlot
             /innerTy
             emitIdent /name
         }.
@@ -584,12 +741,15 @@ pub v/dcs/emitNamedFieldDecl l/dcs/docs dcs/ty l/u8/name
 : @dc l8590008432
 pub v/dcs/emitNamedStructDecl l/dcs/docs b/isPub l/u8/name
         l/dcs/fields
+    const tup: l/dcs dcs }/ex extractDcDirectiveFromDocs /docs.
+    const dcs/docPre joinDcsChunks field /ex u32:0.
+    const dcs/optSlot field /ex u32:1.
     joinDcsChunks
         l/dcs:
-            joinDcsChunks /docs
+            /docPre
             conv dcs: l/dc: /dcBeginNamedStructDecl }
             emitBoolLit /isPub
-            conv dcs: l/dc: /dcOptionalAbsent }
+            /optSlot
             emitIdent /name
             joinDcsChunks /fields
             conv dcs: l/dc: /dcEndNamedStructDecl }
@@ -614,12 +774,15 @@ pub v/dcs/emitEnumVariantDecl l/dcs/docs option/dcs/payloadOpt
 : Emits a `Dc 2230 .. Dc 2231` enum declaration.
 : @dc l8590008434
 pub v/dcs/emitEnumDecl l/dcs/docs b/isPub l/u8/name l/dcs/variants
+    const tup: l/dcs dcs }/ex extractDcDirectiveFromDocs /docs.
+    const dcs/docPre joinDcsChunks field /ex u32:0.
+    const dcs/optSlot field /ex u32:1.
     joinDcsChunks
         l/dcs:
-            joinDcsChunks /docs
+            /docPre
             conv dcs: l/dc: /dcBeginEnumDecl }
             emitBoolLit /isPub
-            conv dcs: l/dc: /dcOptionalAbsent }
+            /optSlot
             emitIdent /name
             joinDcsChunks /variants
             conv dcs: l/dc: /dcEndEnumDecl }
