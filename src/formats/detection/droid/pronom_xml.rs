@@ -540,7 +540,7 @@ pub struct ContainerSignatureDatabase {
     pub sig_by_puid: HashMap<String, Vec<usize>>,
 }
 
-fn extract_attr<'a>(tag: &'a str, attr_name: &str) -> Option<&'a str> {
+pub(super) fn extract_attr<'a>(tag: &'a str, attr_name: &str) -> Option<&'a str> {
     let needle = format!("{attr_name}=\"");
     let start_idx = tag.find(&needle)?.checked_add(needle.len())?;
     let rest = tag.get(start_idx..)?;
@@ -581,7 +581,7 @@ fn decode_hex_bytes(hex_str: &str) -> Option<Vec<u8>> {
 
 /// Decodes a PRONOM byte sequence string that may contain hex pairs, quoted
 /// text literals, or mixed tokens.
-fn decode_pronom_sequence(seq_str: &str) -> Option<Vec<u8>> {
+pub(super) fn decode_pronom_sequence(seq_str: &str) -> Option<Vec<u8>> {
     let mut bytes = Vec::new();
     let chars: Vec<char> = seq_str.trim().chars().collect();
     let mut i = 0usize;

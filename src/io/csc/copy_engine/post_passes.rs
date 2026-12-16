@@ -43,6 +43,7 @@ pub(super) fn run_deferred_symlinks_dirs_and_verify(
     mut files_to_verify: Vec<(PathBuf, PathBuf, FileEntity)>,
     stats: &mut CopyStats,
 ) -> Result<()> {
+    let strict_lossless = options.strict_lossless;
     // =========================================================================
     // PASS 2: Defer symlink creation until all regular files & dirs are on disk
     // =========================================================================

@@ -534,7 +534,7 @@ impl DcDocumentNavigator<'_> {
         }
     }
 
-    pub(super) fn try_consume_optional_leading_type(
+    pub(crate) fn try_consume_optional_leading_type(
         &mut self,
         closer: DcChar,
         ctx: &mut SyntaxEvalContext<'_>,
@@ -844,7 +844,7 @@ impl DcDocumentNavigator<'_> {
         self.validate_span_with_resolver(self.active_span, 0, policy, resolver)
     }
 
-    pub(super) fn check_container_grammar_with_resolver(
+    pub(crate) fn check_container_grammar_with_resolver(
         &mut self,
         target: &CharTarget,
         outer: DcByteSpan,
@@ -1067,7 +1067,7 @@ impl DcDocumentNavigator<'_> {
         Ok(())
     }
 
-    pub(super) fn check_equivalent_list_grammar_with_resolver(
+    pub(crate) fn check_equivalent_list_grammar_with_resolver(
         &mut self,
         span: DcByteSpan,
         policy: &DcProjectionPolicy,
@@ -1134,7 +1134,7 @@ impl DcDocumentNavigator<'_> {
         result
     }
 
-    pub(super) fn scan_trailing_parameter_frames_with_resolver(
+    pub(crate) fn scan_trailing_parameter_frames_with_resolver(
         &mut self,
         mut offset: u64,
         policy: &DcProjectionPolicy,

@@ -79,7 +79,7 @@ fn is_non_helper_wasm_stream_token(
     .any(|role| resolver.token_fills_role(gid, role))
 }
 
-fn expand_graph_wasm_shorthands(
+pub(super) fn expand_graph_wasm_shorthands(
     shorthands: &[ctb_storage_minimal::shorthand::DcShorthand],
     resolver: &dyn SyntaxRuleResolver,
     out_doc: &mut DcMstring,
@@ -330,7 +330,7 @@ pub fn run_graph_wasm_tokens_on_dc_slice(
     )
 }
 
-fn lookup_graph_target_substitute_any_backend(
+pub(super) fn lookup_graph_target_substitute_any_backend(
     sg: &ctb_formats_dcdata::seed_graph::SeedGraphIndex,
     target: &ctb_formats_dcdata::seed_graph::SystemWasmSubstituteTarget,
 ) -> Result<Option<WasmSubstituteDescriptor>> {
@@ -391,7 +391,7 @@ fn lookup_graph_target_substitute_any_backend(
     }
 }
 
-fn lookup_cached_graph_target_substitute(
+pub(super) fn lookup_cached_graph_target_substitute(
     sg: &ctb_formats_dcdata::seed_graph::SeedGraphIndex,
     target: &ctb_formats_dcdata::seed_graph::SystemWasmSubstituteTarget,
 ) -> Result<Option<WasmSubstituteDescriptor>> {

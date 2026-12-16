@@ -459,11 +459,15 @@ pub fn capture_birthtime(
     }
 }
 
+#[path = "acl.rs"]
 pub mod acl;
 #[cfg(target_os = "linux")]
+#[path = "linux.rs"]
 mod linux;
+#[path = "reparse.rs"]
 pub mod reparse;
 #[cfg(windows)]
+#[path = "windows.rs"]
 pub mod windows;
 
 pub fn capture_native_metadata(

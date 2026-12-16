@@ -800,7 +800,7 @@ pub fn inspect_elf_details<S: DetectionSource + ?Sized>(
     let min_phentsize = if is_64bit { 56 } else { 32 };
     let clamped_phnum = e_phnum.min(2048);
     let (dynamic, pie, needed_count, interpreter, pt_notes, pt_loads, detected_pax_flags) =
-        program_headers::scan_program_headers(source, is_64bit, is_le, e_type, e_phoff, e_phentsize, clamped_phnum, &mut max_evaluated);
+        program_headers::scan_program_headers(source, is_64bit, is_le, e_type, e_phoff, e_phentsize, clamped_phnum, &mut max_evaluated)?;
     let (clamped_shnum, sh_notes, sunw_hw_caps, sunw_sf_caps, has_debug_info, is_stripped) =
         section_headers::scan_section_headers(source, is_64bit, is_le, e_shoff, e_shentsize, e_shnum, e_shstrndx, &mut max_evaluated)?;
 

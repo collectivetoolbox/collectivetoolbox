@@ -32,7 +32,7 @@ impl<'a> FuncLowerer<'a> {
         clippy::too_many_lines,
         reason = "Lowers core WebAssembly ordinary opcodes in a single linear match"
     )]
-    fn lower_ordinary_op(
+    pub(super) fn lower_ordinary_op(
         &mut self,
         opcode: u8,
         bytes: &[u8],
@@ -1174,7 +1174,7 @@ impl<'a> FuncLowerer<'a> {
         Ok(())
     }
 
-    fn finalize_function_source(&self) -> String {
+    pub(super) fn finalize_function_source(&self) -> String {
         let mut header = String::new();
         for idx in 0..self.num_params {
             if let Some(ty) = self.locals.get(idx) {

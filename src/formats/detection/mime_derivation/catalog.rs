@@ -456,15 +456,15 @@ use super::*;
 /// format mappings.
 #[derive(Debug, Default)]
 pub struct FormatCatalog {
-    by_mime: HashMap<String, FormatMapping>,
-    by_ident: HashMap<String, FormatMapping>,
-    by_extension: HashMap<String, Vec<FormatMapping>>,
-    by_apple_type: HashMap<[u8; 4], FormatMapping>,
-    by_apple_uti: HashMap<String, FormatMapping>,
-    by_format_id: HashMap<FormatId, FormatMapping>,
-    by_magic_name: HashMap<String, FormatMapping>,
-    sorted_magic_names: Vec<(String, FormatMapping)>,
-    inheritance: FormatInheritanceGraph,
+    pub(super) by_mime: HashMap<String, FormatMapping>,
+    pub(super) by_ident: HashMap<String, FormatMapping>,
+    pub(super) by_extension: HashMap<String, Vec<FormatMapping>>,
+    pub(super) by_apple_type: HashMap<[u8; 4], FormatMapping>,
+    pub(super) by_apple_uti: HashMap<String, FormatMapping>,
+    pub(super) by_format_id: HashMap<FormatId, FormatMapping>,
+    pub(super) by_magic_name: HashMap<String, FormatMapping>,
+    pub(super) sorted_magic_names: Vec<(String, FormatMapping)>,
+    pub(super) inheritance: FormatInheritanceGraph,
 }
 
 impl FormatCatalog {

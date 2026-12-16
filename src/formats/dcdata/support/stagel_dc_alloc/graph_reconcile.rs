@@ -28,7 +28,7 @@ use crate::utilities::*;
 
 use super::*;
 
-fn decode_dctf_to_shorthands(bytes: &[u8]) -> Result<Vec<DcShorthand>> {
+pub(super) fn decode_dctf_to_shorthands(bytes: &[u8]) -> Result<Vec<DcShorthand>> {
     let mut out = Vec::new();
     let mut pos = 0usize;
     while pos < bytes.len() {

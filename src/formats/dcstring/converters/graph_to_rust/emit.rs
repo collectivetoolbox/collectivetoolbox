@@ -65,6 +65,7 @@ use super::types::{
 mod expr;
 mod ops_and_match;
 use expr::*;
+use ops_and_match::*;
 
 const fn sid(c: ctb_formats_dcdata::DcChar) -> u32 {
     let u = c.to_u128();

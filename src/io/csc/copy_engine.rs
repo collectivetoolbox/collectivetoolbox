@@ -54,9 +54,6 @@ use std::path::{Path, PathBuf};
 use std::time::Instant;
 use std::time::{SystemTime, UNIX_EPOCH};
 
-/// Summary stats from a copy run.
-#[derive(Debug, Clone, Default)]
-
 mod item_worker;
 mod post_passes;
 mod resume_and_journal;
@@ -66,6 +63,8 @@ use item_worker::*;
 use post_passes::*;
 use resume_and_journal::*;
 
+/// Summary stats from a copy run.
+#[derive(Debug, Clone, Default)]
 pub struct CopyStats {
     pub files_copied: u64,
     pub files_failed: u64,

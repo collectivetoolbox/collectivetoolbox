@@ -29,7 +29,7 @@ use super::*;
 
 impl<'a> FnChecker<'a> {
 
-    fn check_nested_routine_decl(
+    pub(super) fn check_nested_routine_decl(
         &mut self,
         nr: &RawRoutineDecl,
     ) -> Result<NestedRoutineId> {
@@ -68,7 +68,7 @@ impl<'a> FnChecker<'a> {
         Ok(nid)
     }
 
-    fn populate_pre_registered_nested_routine(
+    pub(super) fn populate_pre_registered_nested_routine(
         &mut self,
         nid: NestedRoutineId,
         nr: &RawRoutineDecl,
@@ -157,7 +157,7 @@ impl<'a> FnChecker<'a> {
         Ok(())
     }
 
-    fn check_call(
+    pub(super) fn check_call(
         &mut self,
         target: &SymRef,
         args: &[ExprNode],
@@ -330,7 +330,7 @@ impl<'a> FnChecker<'a> {
         })
     }
 
-    fn check_unary_op(
+    pub(super) fn check_unary_op(
         &mut self,
         op_sid: u32,
         arg: &ExprNode,
@@ -463,7 +463,7 @@ impl<'a> FnChecker<'a> {
         clippy::too_many_lines,
         reason = "Complete binary operator type and metered stdlib dispatch table"
     )]
-    fn check_binary_op(
+    pub(super) fn check_binary_op(
         &mut self,
         op_sid: u32,
         left: &ExprNode,
@@ -690,7 +690,7 @@ impl<'a> FnChecker<'a> {
         })
     }
 
-    fn check_ternary_op(
+    pub(super) fn check_ternary_op(
         &mut self,
         op_sid: u32,
         a: &ExprNode,
@@ -742,7 +742,7 @@ impl<'a> FnChecker<'a> {
         })
     }
 
-    fn check_total_conv(
+    pub(super) fn check_total_conv(
         &self,
         te: TExpr,
         src_ty: &RType,

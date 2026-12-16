@@ -441,7 +441,7 @@ impl ExprEmitter<'_> {
         }
     }
 
-    fn lookup_captured_outer_ident(&self, id: LocalId) -> Option<&str> {
+    pub(super) fn lookup_captured_outer_ident(&self, id: LocalId) -> Option<&str> {
         for nr in self.nested_routines {
             for (olid, oident, _) in &nr.captured_outer {
                 if *olid == id {
@@ -454,7 +454,7 @@ impl ExprEmitter<'_> {
 
     /// Returns a direct conflict-free `&Ty` argument expression when `arg` can be
     /// borrowed across `later_args` without cloning or allocating a temporary.
-    fn can_inline_ref_arg(
+    pub(super) fn can_inline_ref_arg(
         &self,
         arg: &TExpr,
         later_args: &[TExpr],
@@ -928,7 +928,7 @@ impl ExprEmitter<'_> {
         clippy::too_many_lines,
         reason = "Complete safe-Rust expression codegen across all StageL/StageR TExprKind variants"
     )]
-    fn emit_expr(&self, expr: &TExpr) -> Result<String> {
+    pub(super) fn emit_expr(&self, expr: &TExpr) -> Result<String> {
         if expr.ty == RType::Never {
             let short_opt = match &expr.kind {
                 TExprKind::List { elems, .. } | TExprKind::TupleNew(elems) => {

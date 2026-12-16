@@ -44,6 +44,8 @@ pub(super) fn materialize_regular_entity(
     parent_dir_fd: &crate::sandboxable_dir::DirHandle,
     file_name: &Path,
     dest_path: &Path,
+    relative_path: &Path,
+    orig_relative_path: &Path,
     max_leaf_bytes: usize,
     path_warnings: Vec<String>,
 ) -> Result<MaterializeReceipt> {
@@ -81,6 +83,7 @@ pub(super) fn materialize_regular_entity(
                 return super::regular_apple_single::materialize_apple_single_regular_entity(
                     entity,
                     *size,
+                    expected_sha256,
                     payload,
                     dest_dir,
                     options,

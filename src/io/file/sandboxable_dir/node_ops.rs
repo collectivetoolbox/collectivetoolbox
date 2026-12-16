@@ -610,12 +610,12 @@ fn windows_directory_identity(
 }
 
 #[cfg(target_vendor = "apple")]
-fn stat_dev_to_u64(dev: i32) -> u64 {
+pub(super) fn stat_dev_to_u64(dev: i32) -> u64 {
     i64::from(dev).cast_unsigned()
 }
 
 #[cfg(all(unix, not(target_vendor = "apple")))]
-fn stat_dev_to_u64(dev: u64) -> u64 {
+pub(super) fn stat_dev_to_u64(dev: u64) -> u64 {
     dev
 }
 

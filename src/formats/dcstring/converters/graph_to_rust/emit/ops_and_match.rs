@@ -32,7 +32,7 @@ impl ExprEmitter<'_> {
     /// zero-clone place expression of type `Ty` (`v_x` or `(*v0_x)` or `(*LIT)`)
     /// for read-only projections (`len`, `get`, `slice`, `StructField`, `TupleField`,
     /// `isSome`, `isOk`, `concat`, `v3_list_eq`)!
-    fn emit_expr_borrow_if_local(&self, expr: &TExpr) -> Result<String> {
+    pub(super) fn emit_expr_borrow_if_local(&self, expr: &TExpr) -> Result<String> {
         match &expr.kind {
             TExprKind::Bytes(bytes) if !bytes.is_empty() => {
                 return Ok(format!("(*{})", format_bytes_static_ref_code(bytes)));
@@ -63,7 +63,7 @@ impl ExprEmitter<'_> {
         self.emit_expr(expr)
     }
 
-    fn emit_unary(
+    pub(super) fn emit_unary(
         &self,
         op_sid: u32,
         _arg_ty: &RType,
@@ -132,7 +132,7 @@ impl ExprEmitter<'_> {
         clippy::too_many_lines,
         reason = "Complete checked/total binary operator emitter"
     )]
-    fn emit_binary(
+    pub(super) fn emit_binary(
         &self,
         op_sid: u32,
         left_ty: &RType,
@@ -412,7 +412,7 @@ impl ExprEmitter<'_> {
         bail!("Unhandled binary Short Dc {op_sid} in emitter")
     }
 
-    fn emit_ternary(
+    pub(super) fn emit_ternary(
         &self,
         op_sid: u32,
         _a_ty: &RType,
@@ -517,7 +517,7 @@ impl ExprEmitter<'_> {
         clippy::too_many_lines,
         reason = "Handles owned and zero-clone borrowed pattern matching across Option, Result, Error, and Enum domains"
     )]
-    fn emit_match(
+    pub(super) fn emit_match(
         &self,
         domain: &TMatchDomain,
         scrutinee: &TExpr,
@@ -754,7 +754,7 @@ fn rust_prim_scalar_name(ty: &RType) -> Result<&'static str> {
     }
 }
 
-fn emit_checked_conv_code(
+pub(super) fn emit_checked_conv_code(
     src_ty: &RType,
     dst_ty: &RType,
     ic: &str,
@@ -766,7 +766,7 @@ fn emit_checked_conv_code(
     Ok(format!("ctb_wasm_substitute_rt::sl_conv::<{dst_s}, _>({ic})?"))
 }
 
-fn emit_bitcast_code(src_ty: &RType, dst_ty: &RType, ic: &str) -> Result<String> {
+pub(super) fn emit_bitcast_code(src_ty: &RType, dst_ty: &RType, ic: &str) -> Result<String> {
     if src_ty == dst_ty {
         return Ok(ic.to_owned());
     }
@@ -793,7 +793,7 @@ fn emit_bitcast_code(src_ty: &RType, dst_ty: &RType, ic: &str) -> Result<String>
     }
 }
 
-fn emit_total_conv_code(
+pub(super) fn emit_total_conv_code(
     src_ty: &RType,
     dst_ty: &RType,
     widening: bool,

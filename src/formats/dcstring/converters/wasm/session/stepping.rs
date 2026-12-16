@@ -437,9 +437,9 @@ pub fn run_dc_wasm_pure_conversion_with_resolver(
 }
 
 const MAX_MEMOIZED_PURE_WASM_MODULE_BYTES: usize = 8 * 1024 * 1024;
-const MAX_MEMOIZED_PURE_INPUT_BYTES: usize = 256 * 1024;
-const MAX_MEMOIZED_PURE_OUTPUT_BYTES: usize = 1024 * 1024;
-const MAX_MEMOIZED_PURE_CACHE_ENTRIES: usize =
+pub(crate) const MAX_MEMOIZED_PURE_INPUT_BYTES: usize = 256 * 1024;
+pub(crate) const MAX_MEMOIZED_PURE_OUTPUT_BYTES: usize = 1024 * 1024;
+pub(crate) const MAX_MEMOIZED_PURE_CACHE_ENTRIES: usize =
     if cfg!(target_pointer_width = "32") {
         64
     } else {
@@ -447,13 +447,13 @@ const MAX_MEMOIZED_PURE_CACHE_ENTRIES: usize =
     };
 
 #[derive(Clone)]
-struct CachedPureWasmConversion {
-    output_doc_bytes: std::sync::Arc<Vec<u8>>,
-    executed_instructions: u64,
-    peak_memory_pages: usize,
-    peak_table_elements: usize,
-    max_step_output_bytes: usize,
-    total_output_payload_bytes: usize,
+pub(crate) struct CachedPureWasmConversion {
+    pub(crate) output_doc_bytes: std::sync::Arc<Vec<u8>>,
+    pub(crate) executed_instructions: u64,
+    pub(crate) peak_memory_pages: usize,
+    pub(crate) peak_table_elements: usize,
+    pub(crate) max_step_output_bytes: usize,
+    pub(crate) total_output_payload_bytes: usize,
 }
 
 static PURE_WASM_CONVERSION_CACHE: std::sync::OnceLock<
@@ -482,7 +482,7 @@ fn hash_pure_wasm_conversion_key(
     hasher.finalize().into()
 }
 
-fn try_charge_cached_pure_conversion(
+pub(crate) fn try_charge_cached_pure_conversion(
     entry: &CachedPureWasmConversion,
     limits: &DcWasmResourceLimits,
     shared_quota: Option<&SharedWasmTaskQuota>,
@@ -608,7 +608,7 @@ fn run_pure_conversion_session_and_maybe_cache(
     )
 }
 
-fn run_substitute_descriptor_pure_conversion_with_quota(
+pub(crate) fn run_substitute_descriptor_pure_conversion_with_quota(
     desc: WasmSubstituteDescriptor,
     input: &DcMstr,
     most_recent: Option<u128>,

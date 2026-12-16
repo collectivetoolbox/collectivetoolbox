@@ -28,7 +28,7 @@ use crate::utilities::*;
 use super::*;
 
 impl<'a> FnChecker<'a> {
-    fn alloc_local(&mut self, name: &str, ty: RType, is_mut: bool) -> LocalId {
+    pub(super) fn alloc_local(&mut self, name: &str, ty: RType, is_mut: bool) -> LocalId {
         let id = LocalId(self.locals.len());
         let rust_ident =
             format!("v{}_{}", id.0, sanitize_rust_ident_part(name));
@@ -53,7 +53,7 @@ impl<'a> FnChecker<'a> {
             .find_map(|(n, id)| (n == name).then_some(*id))
     }
 
-    fn lookup_nested_candidates(&self, name: &str) -> Vec<&NestedSig> {
+    pub(super) fn lookup_nested_candidates(&self, name: &str) -> Vec<&NestedSig> {
         self.lexical_nested
             .iter()
             .rev()
@@ -61,7 +61,7 @@ impl<'a> FnChecker<'a> {
             .collect()
     }
 
-    fn match_call_params(
+    pub(super) fn match_call_params(
         param_tys: &[RType],
         is_slurpy: bool,
         arg_tys: &[RType],
@@ -94,7 +94,7 @@ impl<'a> FnChecker<'a> {
                 .all(|a| rtype_compat(a, elem_p))
     }
 
-    fn pack_slurpy_args(
+    pub(super) fn pack_slurpy_args(
         param_tys: &[RType],
         is_slurpy: bool,
         mut typed_args: Vec<TExpr>,
@@ -124,7 +124,7 @@ impl<'a> FnChecker<'a> {
         Ok(typed_args)
     }
 
-    fn make_std_call(
+    pub(super) fn make_std_call(
         &self,
         callee_gid: u128,
         args: Vec<TExpr>,
@@ -223,7 +223,7 @@ impl<'a> FnChecker<'a> {
         clippy::too_many_lines,
         reason = "Unified StageL 3 / StageR 3 expression typechecker and stdlib operator lowering"
     )]
-    fn check_expr(
+    pub(super) fn check_expr(
         &mut self,
         expr: &ExprNode,
         expected: Option<&RType>,

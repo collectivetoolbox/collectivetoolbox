@@ -74,8 +74,8 @@ mod regular_apple_single;
 mod regular_file;
 
 pub use inplace_and_dir::{
-    materialize_directory_streams_and_companions, verify_directory_filenames_exact,
-    write_file_durable,
+    materialize_directory_streams_and_companions, materialize_entity_at_path,
+    verify_directory_filenames_exact, write_file_durable,
 };
 use inplace_and_dir::*;
 use regular_apple_single::*;
@@ -1316,6 +1316,8 @@ pub fn materialize_entity_with_stream_source(
             &parent_dir_fd,
             &file_name,
             &dest_path,
+            relative_path,
+            orig_relative_path,
             max_leaf_bytes,
             path_warnings,
         ),

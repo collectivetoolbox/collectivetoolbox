@@ -308,7 +308,7 @@ fn parse_data_decl(
     Ok(ParsedWatData { name, bytes })
 }
 
-fn push_identifier_shorthands(
+pub(super) fn push_identifier_shorthands(
     name: &str,
     type_prefix: &[DcShorthand],
     out: &mut Vec<DcShorthand>,

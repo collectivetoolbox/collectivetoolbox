@@ -382,7 +382,7 @@ pub fn validate_dcmst(bytes: &[u8]) -> Result<(), DcMixedError> {
     validate_dcmst_with_policy(bytes, &crate::DcProjectionPolicy::strict())
 }
 
-fn validate_dcmst_with_policy(
+pub(super) fn validate_dcmst_with_policy(
     bytes: &[u8],
     policy: &crate::DcProjectionPolicy,
 ) -> Result<(), DcMixedError> {

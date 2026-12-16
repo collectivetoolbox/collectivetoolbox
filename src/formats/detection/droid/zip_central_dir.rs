@@ -762,7 +762,7 @@ pub fn read_zip_entry_payload<S: DetectionSource + ?Sized>(
 }
 
 /// Reads the uncompressed payload of an entry stored with compression method 0.
-fn read_uncompressed_entry<S: DetectionSource + ?Sized>(
+pub(super) fn read_uncompressed_entry<S: DetectionSource + ?Sized>(
     source: &mut S,
     entry: &ZipEntrySummary,
     max_bytes: usize,

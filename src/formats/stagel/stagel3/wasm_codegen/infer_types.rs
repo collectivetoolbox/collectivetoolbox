@@ -28,7 +28,7 @@ use crate::utilities::*;
 use super::*;
 
 impl<'a> WorkspaceWasmCompiler<'a> {
-    fn infer_expr_type(
+    pub(super) fn infer_expr_type(
         &self,
         fctx: &FuncEmitCtx<'_>,
         expr: &Expr,

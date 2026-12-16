@@ -59,6 +59,10 @@ mod check_ops;
 mod liveness;
 
 pub use liveness::compute_and_apply_buf_ref_optimizations;
+pub(crate) use liveness::expr_mutates_local;
+use liveness::{
+    collect_captured_outer_refs, finalize_routine_local_optimizations,
+};
 
 const fn sid(c: ctb_formats_dcdata::DcChar) -> u32 {
     let u = c.to_u128();

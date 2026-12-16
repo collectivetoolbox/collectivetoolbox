@@ -27,6 +27,7 @@ with this program.  If not, see <https://www.gnu.org/licenses/>.
 use crate::utilities::*;
 
 use super::*;
+use crate::stagel3::{cold_inspect, is_stager_host_bridge_forbidden};
 
 fn skip_escape_at(tokens: &[DcChar], pos: usize) -> Result<usize> {
     let tok = *tokens.get(pos).context("Unexpected EOF at escape token")?;
@@ -594,9 +595,9 @@ pub(crate) fn graph_tokens_use_stager(
     tokens: &[DcChar],
 ) -> Result<bool> {
     if !stager_host_bridge::HAS_GENERATED_SUBSTITUTES
-        && !super::is_stager_host_bridge_forbidden()
+        && !is_stager_host_bridge_forbidden()
     {
-        return super::cold_inspect::cold_graph_tokens_use_stager(
+        return cold_inspect::cold_graph_tokens_use_stager(
             seed_graph, tokens,
         );
     }
@@ -615,9 +616,9 @@ pub(crate) fn inspect_standalone_graph_routine(
     target_sh: DcShorthand,
 ) -> Result<Option<StandaloneGraphRoutineKind>> {
     if !stager_host_bridge::HAS_GENERATED_SUBSTITUTES
-        && !super::is_stager_host_bridge_forbidden()
+        && !is_stager_host_bridge_forbidden()
     {
-        return super::cold_inspect::cold_inspect_standalone_graph_routine(
+        return cold_inspect::cold_inspect_standalone_graph_routine(
             seed_graph, target_sh,
         );
     }
@@ -801,7 +802,7 @@ pub(super) fn assemble_via_in_graph_bundler(
     Ok((AssembledTokenWorkspace { ordered_modules }, ordered_forbids))
 }
 
-fn parse_source_to_dc_tokens_via_bridge(
+pub(super) fn parse_source_to_dc_tokens_via_bridge(
     source: &str,
     is_sr: bool,
 ) -> Result<Vec<DcChar>> {

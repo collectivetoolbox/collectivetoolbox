@@ -454,6 +454,8 @@ use super::*;
 
 pub(super) fn append_checksum_and_math_candidates(
     trimmed: &str,
+    has_uuid_hex32: bool,
+    hint: Option<&DetectionHint>,
     candidates: &mut Vec<DetectionCandidate>,
 ) {
 
@@ -505,12 +507,12 @@ pub(super) fn append_checksum_and_math_candidates(
             chain_layers: None,
         });
         if !has_uuid_hex32 {
-            return candidates;
+            return;
         }
     }
 
     if has_uuid_hex32 {
-        return candidates;
+        return;
     }
 
     // 9. Mathematical expressions and relations (via ctb-formats-math)
@@ -547,7 +549,7 @@ pub(super) fn append_checksum_and_math_candidates(
             evidence,
             chain_layers: None,
         });
-        return candidates;
+        return;
     }
 
     // 10. Numeric and base numeral formats (via ctb-formats-math)
@@ -584,7 +586,6 @@ pub(super) fn append_checksum_and_math_candidates(
             evidence,
             chain_layers: None,
         });
-        return candidates;
     }
 
 }

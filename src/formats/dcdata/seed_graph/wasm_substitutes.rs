@@ -90,7 +90,7 @@ impl SeedGraphIndex {
         Ok(targets.into_iter().find(|t| t.subject == subject))
     }
 
-    fn discover_wasm_substitute_targets_inner_filtered(
+    pub(super) fn discover_wasm_substitute_targets_inner_filtered(
         &self,
         strict: bool,
         include_stagel_subject_gid: &(dyn Fn(u128) -> bool + Sync),
@@ -527,7 +527,7 @@ impl SeedGraphIndex {
         clippy::too_many_lines,
         reason = "Handles all WASM, StageL, and StageR substitute target kinds uniformly with optional dependency-footprint recording"
     )]
-    fn compute_substitute_target_revision_sha256_inner(
+    pub(super) fn compute_substitute_target_revision_sha256_inner(
         &self,
         target: &SystemWasmSubstituteTarget,
         mut watch_out: Option<(

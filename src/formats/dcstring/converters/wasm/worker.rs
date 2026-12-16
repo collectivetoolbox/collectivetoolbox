@@ -27,7 +27,7 @@ with this program.  If not, see <https://www.gnu.org/licenses/>.
 use crate::utilities::*;
 use super::*;
 
-fn align_up_8(val: usize) -> Result<usize> {
+pub(crate) fn align_up_8(val: usize) -> Result<usize> {
     let rem = val & 7;
     if rem == 0 {
         Ok(val)
@@ -37,7 +37,7 @@ fn align_up_8(val: usize) -> Result<usize> {
     }
 }
 
-fn decode_output_bytes_to_dcmstring(out_bytes: &[u8]) -> Result<DcMstring> {
+pub(crate) fn decode_output_bytes_to_dcmstring(out_bytes: &[u8]) -> Result<DcMstring> {
     if out_bytes.len() >= DCMM_HEADER_LEN
         && out_bytes.get(0..5) == Some(DCMM_MAGIC.as_slice())
     {
@@ -870,7 +870,7 @@ impl WasmSubstituteHost for WorkerSubstituteHost<'_> {
     }
 }
 
-enum WorkerInitBackend {
+pub(crate) enum WorkerInitBackend {
     TinyWasm {
         parsed_suspendable: ctb_formats_dcdata::tinywasm::types::TinyWasmModule,
         has_start_func: bool,
@@ -947,7 +947,7 @@ fn dispatch_pooled_wasm_session_worker(job: SessionWorkerJob) -> Result<()> {
     clippy::too_many_lines,
     reason = "Coordinates unified continuation worker initialization across TinyWasm and NativeSubstitute backends"
 )]
-fn spawn_session_worker(
+pub(crate) fn spawn_session_worker(
     backend_init: WorkerInitBackend,
     resource_limits: DcWasmResourceLimits,
     effective_max_mem: usize,

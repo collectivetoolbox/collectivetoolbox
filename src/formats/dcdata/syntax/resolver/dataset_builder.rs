@@ -27,6 +27,7 @@ with this program.  If not, see <https://www.gnu.org/licenses/>.
 use crate::utilities::*;
 
 use super::*;
+use crate::syntax::ast;
 
 /// In-memory resolver caching syntax rules, named types, and script mappings.
 #[derive(Debug, Clone, Default)]
@@ -78,7 +79,7 @@ impl DatasetRuleResolver {
         self.populate_seed_graph_splice_triggers();
     }
 
-    fn is_wasm_routine_splice_candidate(&self, token: u128) -> bool {
+    pub(super) fn is_wasm_routine_splice_candidate(&self, token: u128) -> bool {
         if self.token_fills_role(token, DcRole::LangSay) {
             return true;
         }
@@ -965,14 +966,14 @@ impl DatasetRuleResolver {
             let t_self = DcChar::from_u128(target_u128).to_short_dc();
 
             let s_norm_pattern = source_rule.map(|r| {
-                super::ast::normalize_syntax_pattern(
+                ast::normalize_syntax_pattern(
                     &r.pattern,
                     s_self,
                     &self.canonical_map,
                 )
             });
             let t_norm_pattern = target_rule.map(|r| {
-                super::ast::normalize_syntax_pattern(
+                ast::normalize_syntax_pattern(
                     &r.pattern,
                     t_self,
                     &self.canonical_map,
@@ -1231,6 +1232,7 @@ impl DatasetRuleResolver {
 )]
 mod tests {
     use super::*;
+use crate::syntax::ast;
 
     #[crate::ctb_test]
     fn test_unicode_text_mapping_decompositions() -> Result<()> {

@@ -28,7 +28,7 @@ use crate::utilities::*;
 use super::*;
 
 impl<'a> DcDocumentNavigator<'a> {
-    pub(super) fn parse_binary_arena_node(
+    pub(crate) fn parse_binary_arena_node(
         &mut self,
         span: DcByteSpan,
         policy: &DcProjectionPolicy,
@@ -252,7 +252,7 @@ impl<'a> DcDocumentNavigator<'a> {
         }
     }
 
-    pub(super) fn decode_literal_stub_with_resolver(
+    pub(crate) fn decode_literal_stub_with_resolver(
         &mut self,
         stub: &crate::navigator::DcFrameStub,
         policy: &DcProjectionPolicy,
@@ -263,7 +263,7 @@ impl<'a> DcDocumentNavigator<'a> {
         })
     }
 
-    pub(super) fn decode_identifier_stub_with_resolver(
+    pub(crate) fn decode_identifier_stub_with_resolver(
         &mut self,
         stub: &crate::navigator::DcFrameStub,
         policy: &DcProjectionPolicy,
@@ -364,7 +364,7 @@ impl<'a> DcDocumentNavigator<'a> {
         Ok(name)
     }
 
-    pub(super) fn decode_identifier_span_with_resolver(
+    pub(crate) fn decode_identifier_span_with_resolver(
         &mut self,
         span: DcByteSpan,
         policy: &DcProjectionPolicy,
@@ -402,7 +402,7 @@ impl<'a> DcDocumentNavigator<'a> {
         Ok((format, digits))
     }
 
-    pub(super) fn decode_number_stub_with_resolver(
+    pub(crate) fn decode_number_stub_with_resolver(
         &mut self,
         stub: &crate::navigator::DcFrameStub,
         resolver: &dyn SyntaxRuleResolver,
@@ -448,7 +448,7 @@ impl<'a> DcDocumentNavigator<'a> {
 
     /// Peeks the next token from the spliced slice cursor (if non-empty) or from the
     /// byte-backed stream at `self.cursor`.
-    pub(super) fn peek_next_token(&mut self) -> Result<Option<DcChar>> {
+    pub(crate) fn peek_next_token(&mut self) -> Result<Option<DcChar>> {
         if let Some(ch) = self.peek_spliced_token() {
             return Ok(Some(ch));
         }
@@ -457,7 +457,7 @@ impl<'a> DcDocumentNavigator<'a> {
 
     /// Consumes and returns the next token from the spliced slice cursor (if non-empty)
     /// or from the byte-backed stream at `self.cursor`, advancing `self.cursor`.
-    pub(super) fn pop_next_token(&mut self) -> Result<Option<DcChar>> {
+    pub(crate) fn pop_next_token(&mut self) -> Result<Option<DcChar>> {
         if let Some(ch) = self.pop_spliced_token() {
             return Ok(Some(ch));
         }
@@ -470,7 +470,7 @@ impl<'a> DcDocumentNavigator<'a> {
     }
 
     /// Returns all tokens consumed between `checkpoint` and the navigator's current state.
-    pub(super) fn consumed_tokens_since(
+    pub(crate) fn consumed_tokens_since(
         &mut self,
         checkpoint: &NavigatorCheckpoint,
     ) -> Result<Vec<DcChar>> {
@@ -498,7 +498,7 @@ impl<'a> DcDocumentNavigator<'a> {
     clippy::expect_used,
     reason = "encode_dctf_buf returns 1..=23, which is provably within u64::MAX"
 )]
-pub(super) fn dc_char_dctf_len(ch: DcChar) -> u64 {
+pub(crate) fn dc_char_dctf_len(ch: DcChar) -> u64 {
     let mut buf = [0_u8; 32];
     let len = encode_dctf_buf(&mut buf, ch.to_u128());
     u64::try_from(len).expect("DcTF encoded length fits in u64")

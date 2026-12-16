@@ -60,7 +60,7 @@ fn emit_generated_allows(out: &mut String, indent: usize) {
     );
 }
 
-fn validate_transpilable_module(
+pub(super) fn validate_transpilable_module(
     wasm_bytes: &[u8],
     parsed: &TinyWasmModule,
     code_bodies: &[CodeBodyRaw<'_>],
@@ -104,7 +104,7 @@ fn validate_transpilable_module(
     Ok((initial_memory_pages, initial_table_elements))
 }
 
-fn resolve_entry_and_specials(
+pub(super) fn resolve_entry_and_specials(
     parsed: &TinyWasmModule,
     fn_sigs: &[FnSigInfo],
 ) -> Result<(

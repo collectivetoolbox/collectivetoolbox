@@ -461,7 +461,7 @@ use super::eval_varints_specials::eval_varint_or_special_test;
 use super::offsets::resolve_offset;
 
 /// Returns true if the rule or any of its descendant rules have a description or annotation.
-fn rule_tree_has_desc(r: &HierarchicalMagicRule) -> bool {
+pub(super) fn rule_tree_has_desc(r: &HierarchicalMagicRule) -> bool {
     if r.description.is_some()
         || r.mime.is_some()
         || r.ext.is_some()
@@ -708,7 +708,7 @@ pub fn evaluate_rule_with_mode<S: DetectionSource + ?Sized>(
     evaluate_rule_with_templates_and_mode(
         rule,
         source,
-        &super::magic_data::COMPILED_MAGIC_TEMPLATES,
+        &crate::magic_data::COMPILED_MAGIC_TEMPLATES,
         mode,
     )
 }

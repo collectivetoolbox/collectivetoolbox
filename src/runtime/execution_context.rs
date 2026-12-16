@@ -309,7 +309,7 @@ impl ExecutionContext {
 
     /// Appends `event` to `events` if within `max_trace_bytes`; otherwise records a
     /// `WasmResourceInterruption::TraceBufferBudgetExceeded` event and returns `Err(())`.
-    fn push_trace_event_bounded(
+    pub(super) fn push_trace_event_bounded(
         &self,
         events: &mut Vec<WasmTraceEvent>,
         cumulative_trace_bytes: &mut usize,
@@ -363,7 +363,7 @@ impl ExecutionContext {
         Ok(())
     }
 
-    fn handle_session_error_into_trace(
+    pub(super) fn handle_session_error_into_trace(
         &self,
         session: Option<&DcWasmSession>,
         fallback_limits: DcWasmResourceLimits,

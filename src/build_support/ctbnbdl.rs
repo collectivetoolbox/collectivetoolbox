@@ -37,8 +37,10 @@ use crate::dctf::{decode_dctf_buf, decode_utf_8e_128_buf, encode_dctf_buf};
 use crate::global_graph_layout::{SYSTEM_REGION_END, SYSTEM_REGION_START};
 use crate::shorthand::DcShorthand;
 
+#[path = "ctbnbdl/bundle_codec.rs"]
 mod bundle_codec;
 pub use bundle_codec::*;
+#[path = "ctbnbdl/bundle_compiler.rs"]
 mod bundle_compiler;
 pub use bundle_compiler::*;
 

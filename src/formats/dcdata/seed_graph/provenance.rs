@@ -275,7 +275,7 @@ impl SeedGraphIndex {
         Ok(())
     }
 
-    fn resolve_active_wasm_definition_entry(
+    pub(super) fn resolve_active_wasm_definition_entry(
         &self,
         subj: DcShorthand,
     ) -> Option<(u128, u128, u128, Vec<DcShorthand>)> {
@@ -553,7 +553,7 @@ impl SeedGraphIndex {
         })
     }
 
-    fn resolve_active_decomposition_defining_node_id(
+    pub(super) fn resolve_active_decomposition_defining_node_id(
         &self,
         subj: DcShorthand,
     ) -> u128 {

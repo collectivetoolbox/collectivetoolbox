@@ -233,7 +233,7 @@ pub(crate) fn compute_journal_relative_path(
     Ok(relative.to_path_buf())
 }
 
-fn validate_copy_source(
+pub(super) fn validate_copy_source(
     snapshot: &ctb_io::file::payload::SourceSnapshot,
     entity: &mut FileEntity,
     journal: &mut StateJournal,
@@ -246,7 +246,7 @@ fn validate_copy_source(
     )
 }
 
-fn record_materialization_warnings(
+pub(super) fn record_materialization_warnings(
     journal: &mut StateJournal,
     entity: &mut FileEntity,
     warnings: Vec<String>,

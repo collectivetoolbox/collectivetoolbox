@@ -65,7 +65,7 @@ fn push_atom_dc(out: &mut Vec<DcShorthand>, tok: DcShorthand) {
     push_atom_dc_with(out, tok, default_ctbnbdl_framing_dcs());
 }
 
-fn push_pattern_char_target(out: &mut Vec<DcShorthand>, target: &CharTarget) {
+pub(super) fn push_pattern_char_target(out: &mut Vec<DcShorthand>, target: &CharTarget) {
     let tok = DcShorthand::from_global_id(target.to_u128());
     if tok == sh(DC_START_ENCAPSULATION_BINARY) {
         out.push(sh(DC_ESCAPE));

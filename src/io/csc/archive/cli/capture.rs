@@ -27,7 +27,7 @@ with this program.  If not, see <https://www.gnu.org/licenses/>.
 use crate::utilities::*;
 use super::*;
 
-pub(super) struct ForwardFileOutput(File);
+pub(super) struct ForwardFileOutput(pub(super) File);
 
 impl Write for ForwardFileOutput {
     fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
@@ -76,7 +76,7 @@ pub(super) struct FileArchiveOutput {
 }
 
 impl FileArchiveOutput {
-    fn new(file: File) -> Self {
+    pub(super) fn new(file: File) -> Self {
         Self {
             buffer: Some(BufWriter::new(file)),
         }
@@ -143,15 +143,15 @@ impl Drop for FileArchiveOutput {
 }
 
 pub(super) struct CaptureOutcome<W> {
-    output: W,
-    error_count: usize,
-    warning_count: usize,
-    caveat_count: usize,
-    completed: bool,
+    pub(super) output: W,
+    pub(super) error_count: usize,
+    pub(super) warning_count: usize,
+    pub(super) caveat_count: usize,
+    pub(super) completed: bool,
 }
 
 impl<W> CaptureOutcome<W> {
-    const fn non_caveat_warning_count(&self) -> usize {
+    pub(super) const fn non_caveat_warning_count(&self) -> usize {
         self.warning_count.saturating_sub(self.caveat_count)
     }
 }

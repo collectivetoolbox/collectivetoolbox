@@ -77,13 +77,13 @@ struct SectionContainerFrame {
     section_hashers: Option<SectionHashers>,
 }
 
-struct ClosedChecksummedSection {
+pub(crate) struct ClosedChecksummedSection {
     hashers: SectionHashers,
     saw_digest_tag: bool,
 }
 
 impl ClosedChecksummedSection {
-    fn recompute_typed_digest(
+    pub(crate) fn recompute_typed_digest(
         self,
         meta_dcstring: &DcStr,
         payload: &[u8],
@@ -123,7 +123,7 @@ impl ClosedChecksummedSection {
         Ok(dst_digest)
     }
 
-    fn recompute_untyped_sha256_digest(
+    pub(crate) fn recompute_untyped_sha256_digest(
         self,
         payload: &[u8],
         src_offset: usize,
@@ -145,15 +145,16 @@ impl ClosedChecksummedSection {
     }
 }
 
-struct ChecksumSectionTracker {
-    resolver: std::sync::Arc<ctb_formats_dcdata::syntax::DatasetRuleResolver>,
+pub(crate) struct ChecksumSectionTracker {
+    pub(crate) resolver:
+        std::sync::Arc<ctb_formats_dcdata::syntax::DatasetRuleResolver>,
     escaped: bool,
     stack: Vec<SectionContainerFrame>,
     awaiting_digest: Option<ClosedChecksummedSection>,
 }
 
 impl ChecksumSectionTracker {
-    fn new() -> Self {
+    pub(crate) fn new() -> Self {
         Self {
             resolver: ctb_formats_dcdata::syntax::default_syntax_resolver()
                 .clone(),
@@ -163,11 +164,11 @@ impl ChecksumSectionTracker {
         }
     }
 
-    fn has_active_section(&self) -> bool {
+    pub(crate) fn has_active_section(&self) -> bool {
         self.stack.iter().any(|f| f.section_hashers.is_some())
     }
 
-    fn update_active_sections(&mut self, src_bytes: &[u8], dst_bytes: &[u8]) {
+    pub(crate) fn update_active_sections(&mut self, src_bytes: &[u8], dst_bytes: &[u8]) {
         for frame in &mut self.stack {
             if let Some(hashers) = &mut frame.section_hashers {
                 hashers.update(src_bytes, dst_bytes);
@@ -175,7 +176,7 @@ impl ChecksumSectionTracker {
         }
     }
 
-    fn on_char(
+    pub(crate) fn on_char(
         &mut self,
         ch: DcChar,
         src_char_bytes: &[u8],
@@ -306,7 +307,7 @@ impl ChecksumSectionTracker {
         Ok(())
     }
 
-    fn on_binary_chunk(
+    pub(crate) fn on_binary_chunk(
         &mut self,
         src_offset: usize,
     ) -> Result<Option<ClosedChecksummedSection>> {
@@ -321,7 +322,7 @@ impl ChecksumSectionTracker {
         Ok(None)
     }
 
-    fn finish(&self) -> Result<()> {
+    pub(crate) fn finish(&self) -> Result<()> {
         if self.awaiting_digest.is_some() {
             bail!(
                 "Missing Dc 545 (SectionDigest) or [checksum] after Dc 544 (EndChecksummedSection)"

@@ -844,7 +844,7 @@ impl<'a, 'ctx> DcProjectionContext<'a, 'ctx> {
             .context("Empty equivalent representations list")
     }
 
-    fn decode_candidates<T, F>(
+    pub(super) fn decode_candidates<T, F>(
         &mut self,
         candidates: &[NodeId],
         mut decode_fn: F,

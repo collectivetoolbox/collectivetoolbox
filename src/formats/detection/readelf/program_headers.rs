@@ -493,7 +493,7 @@ pub(super) fn scan_program_headers<S: DetectionSource + ?Sized>(
     e_phentsize: usize,
     clamped_phnum: usize,
     max_evaluated: &mut u64,
-) -> (
+) -> Option<(
     bool,
     bool,
     usize,
@@ -501,7 +501,7 @@ pub(super) fn scan_program_headers<S: DetectionSource + ?Sized>(
     Vec<(u64, u64)>,
     Vec<(u64, u64, u64)>,
     Option<String>,
-) {
+)> {
     let mut max_eval = *max_evaluated;
     let mut dynamic = false;
     let mut pie = false;
@@ -696,7 +696,7 @@ pub(super) fn scan_program_headers<S: DetectionSource + ?Sized>(
         }
     }
     *max_evaluated = max_eval;
-    (
+    Some((
         dynamic,
         pie,
         needed_count,
@@ -704,7 +704,7 @@ pub(super) fn scan_program_headers<S: DetectionSource + ?Sized>(
         pt_notes,
         pt_loads,
         detected_pax_flags,
-    )
+    ))
 }
 
 #[cfg(test)]

@@ -776,7 +776,12 @@ pub fn detect_small_format_candidates(
         return candidates;
     }
 
-    custom_text::append_checksum_and_math_candidates(trimmed, &mut candidates);
+    custom_text::append_checksum_and_math_candidates(
+        trimmed,
+        has_uuid_hex32,
+        hint,
+        &mut candidates,
+    );
     candidates
 }
 

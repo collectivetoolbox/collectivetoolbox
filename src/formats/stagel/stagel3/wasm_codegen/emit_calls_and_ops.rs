@@ -28,7 +28,7 @@ use crate::utilities::*;
 use super::*;
 
 impl<'a> WorkspaceWasmCompiler<'a> {
-    fn resolve_callee(
+    pub(super) fn resolve_callee(
         &self,
         fctx: &FuncEmitCtx<'_>,
         target: &SymbolTarget,
@@ -135,7 +135,7 @@ impl<'a> WorkspaceWasmCompiler<'a> {
         }
     }
 
-    fn emit_call_expr(
+    pub(super) fn emit_call_expr(
         &mut self,
         fctx: &mut FuncEmitCtx<'_>,
         target: &SymbolTarget,
@@ -276,7 +276,7 @@ impl<'a> WorkspaceWasmCompiler<'a> {
         }
     }
 
-    fn emit_unary_expr(
+    pub(super) fn emit_unary_expr(
         &mut self,
         fctx: &mut FuncEmitCtx<'_>,
         op: UnaryOp,
@@ -369,7 +369,7 @@ impl<'a> WorkspaceWasmCompiler<'a> {
         }
     }
 
-    fn emit_binary_expr(
+    pub(super) fn emit_binary_expr(
         &mut self,
         fctx: &mut FuncEmitCtx<'_>,
         op: BinaryOp,
@@ -594,7 +594,7 @@ impl<'a> WorkspaceWasmCompiler<'a> {
         }
     }
 
-    fn emit_ternary_expr(
+    pub(super) fn emit_ternary_expr(
         &mut self,
         fctx: &mut FuncEmitCtx<'_>,
         op: TernaryOp,
@@ -661,7 +661,7 @@ impl<'a> WorkspaceWasmCompiler<'a> {
         }
     }
 
-    fn emit_conv_expr(
+    pub(super) fn emit_conv_expr(
         &mut self,
         fctx: &mut FuncEmitCtx<'_>,
         inner: &Expr,
@@ -688,7 +688,7 @@ impl<'a> WorkspaceWasmCompiler<'a> {
         Ok(canon_target)
     }
 
-    fn emit_bitcast_expr(
+    pub(super) fn emit_bitcast_expr(
         &mut self,
         fctx: &mut FuncEmitCtx<'_>,
         inner: &Expr,
@@ -715,7 +715,7 @@ impl<'a> WorkspaceWasmCompiler<'a> {
         Ok(canon_target)
     }
 
-    fn emit_eq_op(
+    pub(super) fn emit_eq_op(
         &mut self,
         fctx: &mut FuncEmitCtx<'_>,
         ty: &StageLType,
@@ -995,7 +995,7 @@ impl<'a> WorkspaceWasmCompiler<'a> {
             .link_system_builtin(op_dc.to_u128(), &[gid], &key)
     }
 
-    fn link_seq_or_buf_builtin(
+    pub(super) fn link_seq_or_buf_builtin(
         &mut self,
         op_dc: DcChar,
         container_dc: DcChar,

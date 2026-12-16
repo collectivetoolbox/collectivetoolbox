@@ -683,7 +683,7 @@ pub(super) fn eval_search_der_use_or_indirect_test<S: DetectionSource + ?Sized>(
                     || sub_ext.is_some()
                     || sub_apple.is_some();
                 let tpl_has_desc = tpl.description.is_some()
-                    || tpl.children.iter().any(rule_tree_has_desc);
+                    || tpl.children.iter().any(super::eval_tree::rule_tree_has_desc);
                 if matched_any_in_sub && (has_output || !tpl_has_desc) {
                     *use_subroutine_result = Some(RuleMatchResult {
                         description: sub_desc,
@@ -706,7 +706,7 @@ pub(super) fn eval_search_der_use_or_indirect_test<S: DetectionSource + ?Sized>(
         MagicTest::Name(_) => false,
         MagicTest::Indirect => {
             let mut best_match: Option<RuleMatchResult> = None;
-            for r in super::magic_data::COMPILED_MAGIC_RULES.iter() {
+            for r in crate::magic_data::COMPILED_MAGIC_RULES.iter() {
                 if let Some(res) = evaluate_rule_internal(
                     r,
                     source,

@@ -34,6 +34,7 @@ use super::*;
 pub(super) fn materialize_apple_single_regular_entity(
     entity: &FileEntity,
     size: u64,
+    expected_sha256: &[u8; 32],
     payload: Option<&mut dyn PayloadSource>,
     dest_dir: &SandboxableDir,
     options: &MaterializeOptions,
@@ -183,7 +184,7 @@ pub(super) fn materialize_apple_single_regular_entity(
                 let actual_dest_path = if options.apple_single_write_extension
                     == crate::apple_double::AppleSingleExtension::WithoutExtension
                 {
-                    dest_path.clone()
+                    dest_path.to_path_buf()
                 } else {
                     parent_dir.join(&actual_file_name)
                 };

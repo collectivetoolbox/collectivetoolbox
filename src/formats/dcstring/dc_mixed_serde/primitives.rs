@@ -878,7 +878,7 @@ impl<T: DcMixedDecode> DcMixedDecode for Vec<T> {
     }
 }
 
-fn format_dc_char(fid: FormatId) -> Result<DcChar> {
+pub(super) fn format_dc_char(fid: FormatId) -> Result<DcChar> {
     let dc_id = fid.dc_id().context("FormatId missing dc_id")?;
     Ok(DcChar::from_u128(dc_id))
 }

@@ -504,6 +504,7 @@ pub use pronom_eval::*;
 pub use pronom_xml::*;
 pub use zip_central_dir::*;
 pub use zip_classify::*;
+pub use zip_classify_packages::*;
 
 /// Authoritative DROID dual-anchored signature registry.
 pub static DROID_DUAL_ANCHORED_SIGNATURES: &[DualAnchoredSignature] = &[

@@ -29,7 +29,7 @@ use super::*;
 
 use self::liveness as _;
 
-fn collect_captured_outer_refs(expr: &TExpr, out: &mut BTreeSet<LocalId>) {
+pub(super) fn collect_captured_outer_refs(expr: &TExpr, out: &mut BTreeSet<LocalId>) {
     match &expr.kind {
         TExprKind::LocalRef {
             id,
@@ -141,7 +141,7 @@ fn collect_captured_outer_refs(expr: &TExpr, out: &mut BTreeSet<LocalId>) {
 /// Runs stack `LocalBuf<T>` escape analysis, immutable `&Ty` parameter marking,
 /// reverse-liveness last-use move annotation, and borrowed `match` cascade
 /// annotation on a typechecked routine or top-level constant body.
-fn finalize_routine_local_optimizations(
+pub(super) fn finalize_routine_local_optimizations(
     env: &GraphEnv,
     param_ids: &[LocalId],
     locals: &mut [LocalInfo],
@@ -795,7 +795,7 @@ pub fn compute_and_apply_buf_ref_optimizations(
 }
 
 /// Returns `true` if `expr` assigns to `target` (`Set`, `SelfTailCall` parameter update, or mutable `LocalBuf` op).
-pub(super) fn expr_mutates_local(
+pub(crate) fn expr_mutates_local(
     param_ids: &[LocalId],
     locals: &[LocalInfo],
     expr: &TExpr,

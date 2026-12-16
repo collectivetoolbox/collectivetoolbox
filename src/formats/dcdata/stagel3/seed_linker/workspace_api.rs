@@ -27,6 +27,7 @@ with this program.  If not, see <https://www.gnu.org/licenses/>.
 use crate::utilities::*;
 
 use super::*;
+use crate::stagel3::{dc_tokens, eval, stager_host_bridge, stager_runner};
 
 fn parse_sl3_source_with_seed_graph_context(
     source: &str,
@@ -323,9 +324,9 @@ pub fn parse_and_validate_workspace_with_seed_graph(
 ) -> Result<ValidatedWorkspace> {
     if inputs
         .iter()
-        .any(|inp| super::stager_runner::is_stager_path(inp.source_path, false))
+        .any(|inp| stager_runner::is_stager_path(inp.source_path, false))
     {
-        return super::stager_runner::validate_and_lower_stager_workspace_with_seed_graph(
+        return stager_runner::validate_and_lower_stager_workspace_with_seed_graph(
             inputs, false, seed_graph,
         );
     }
@@ -339,7 +340,7 @@ pub fn parse_and_validate_stager_workspace_with_seed_graph(
     inputs: &[ModuleInput<'_>],
     seed_graph: &SeedGraphIndex,
 ) -> Result<ValidatedWorkspace> {
-    super::stager_runner::validate_and_lower_stager_workspace_with_seed_graph(
+    stager_runner::validate_and_lower_stager_workspace_with_seed_graph(
         inputs, true, seed_graph,
     )
 }
@@ -393,7 +394,7 @@ pub fn sr3_to_dc_tokens_with_seed_graph(
     source: &str,
     seed_graph: &SeedGraphIndex,
 ) -> Result<Vec<DcChar>> {
-    let toks = super::dc_tokens::sr3_to_dc_tokens(source)?;
+    let toks = dc_tokens::sr3_to_dc_tokens(source)?;
     let _ = bundle_dc_module_dependencies(&toks, seed_graph)?;
     Ok(toks)
 }
@@ -441,13 +442,13 @@ pub fn validate_dc_tokens_with_seed_graph(
     tokens: &[DcChar],
     seed_graph: &SeedGraphIndex,
 ) -> Result<ValidatedWorkspace> {
-    let slices = super::stager_runner::split_token_dc_modules(tokens)?;
+    let slices = stager_runner::split_token_dc_modules(tokens)?;
     let has_stager = slices.iter().any(|sl| {
-        super::stager_runner::scan_token_dc_module(sl)
+        stager_runner::scan_token_dc_module(sl)
             .is_ok_and(|sc| sc.is_stager)
     });
     if has_stager {
-        return super::stager_runner::validate_and_lower_token_dc_stream_with_seed_graph(
+        return stager_runner::validate_and_lower_token_dc_stream_with_seed_graph(
             tokens, seed_graph,
         );
     }
@@ -482,14 +483,14 @@ pub fn eval_sr3_inline_tests_with_seed_graph(
     source: &str,
     seed_graph: &SeedGraphIndex,
 ) -> Result<TestSuiteReport> {
-    super::stager_runner::run_stager_or_mixed_workspace_inline_tests_with_seed_graph(
+    stager_runner::run_stager_or_mixed_workspace_inline_tests_with_seed_graph(
         &[ModuleInput {
             source_path: None,
             source,
         }],
         true,
         seed_graph,
-        super::eval::EvalConfig::default(),
+        eval::EvalConfig::default(),
     )
 }
 
@@ -510,11 +511,11 @@ pub fn eval_stager_workspace_inline_tests_with_seed_graph(
     inputs: &[ModuleInput<'_>],
     seed_graph: &SeedGraphIndex,
 ) -> Result<TestSuiteReport> {
-    super::stager_runner::run_stager_or_mixed_workspace_inline_tests_with_seed_graph(
+    stager_runner::run_stager_or_mixed_workspace_inline_tests_with_seed_graph(
         inputs,
         true,
         seed_graph,
-        super::eval::EvalConfig::default(),
+        eval::EvalConfig::default(),
     )
 }
 
@@ -528,7 +529,7 @@ fn build_routine_entry_via_in_graph_bridge(
         crate::minimal_query::with_seed_graph_capability_handler(
             seed_graph,
             move || {
-                super::stager_host_bridge::build_routine_entry_module(
+                stager_host_bridge::build_routine_entry_module(
                     &routine_dctf,
                     mode,
                 )
@@ -541,7 +542,7 @@ fn build_routine_entry_via_in_graph_bridge(
             crate::minimal_query::format_bridge_error_dctf(&err_dctf)
         );
     }
-    super::stager_runner::decode_dctf_to_tokens(&entry_dctf)
+    stager_runner::decode_dctf_to_tokens(&entry_dctf)
 }
 
 /// Synthesizes a minimal StageL 3 Token-Dc entry module (`v/l/u8/step l/u8/input`)
@@ -597,13 +598,13 @@ pub fn bundle_dc_module_dependencies(
     entry_tokens: &[DcChar],
     seed_graph: &SeedGraphIndex,
 ) -> Result<Vec<DcChar>> {
-    let entry_dctf = super::stager_runner::encode_tokens_to_dctf(entry_tokens);
+    let entry_dctf = stager_runner::encode_tokens_to_dctf(entry_tokens);
     let (parse_ok, uses_stager) =
-        super::stager_host_bridge::caller_stream_uses_stager(&entry_dctf);
+        stager_host_bridge::caller_stream_uses_stager(&entry_dctf);
     if !parse_ok {
         return Ok(entry_tokens.to_vec());
     }
-    super::stager_runner::bundle_raw_token_dc_dependencies(
+    stager_runner::bundle_raw_token_dc_dependencies(
         entry_tokens,
         seed_graph,
         uses_stager,
@@ -618,18 +619,18 @@ pub fn bundle_dc_module_for_wasm_converter(
     seed_graph: &SeedGraphIndex,
     _resolver: &dyn crate::syntax::SyntaxRuleResolver,
 ) -> Result<Vec<DcChar>> {
-    let entry_dctf = super::stager_runner::encode_tokens_to_dctf(entry_tokens);
+    let entry_dctf = stager_runner::encode_tokens_to_dctf(entry_tokens);
     let (ok, out_dctf, err_dctf) =
         crate::minimal_query::with_seed_graph_capability_handler(
             seed_graph,
             move || {
-                super::stager_host_bridge::bundle_for_wasm_converter(&entry_dctf)
+                stager_host_bridge::bundle_for_wasm_converter(&entry_dctf)
             },
         )?;
     if !ok {
         bail!("{}", crate::minimal_query::format_bridge_error_dctf(&err_dctf));
     }
-    super::stager_runner::decode_dctf_to_tokens(&out_dctf)
+    stager_runner::decode_dctf_to_tokens(&out_dctf)
 }
 
 #[cfg(test)]
@@ -694,9 +695,9 @@ mod tests {
 
 
     struct Stager3VmCompiler {
-        vm: super::super::eval::StageLWorkspaceVm,
+        vm: super::eval::StageLWorkspaceVm,
         mod_idx: usize,
-        eval_cfg: super::super::eval::EvalConfig,
+        eval_cfg: super::eval::EvalConfig,
     }
 
     impl Stager3VmCompiler {
@@ -708,7 +709,7 @@ mod tests {
             seed_graph: &SeedGraphIndex,
             compute_quota: u64,
         ) -> Result<Self> {
-            use super::super::eval::{EvalConfig, StageLWorkspaceVm};
+            use super::eval::{EvalConfig, StageLWorkspaceVm};
 
             let data_src_dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
                 .join("data-src");
@@ -767,10 +768,10 @@ mod tests {
         fn run_raw(
             &self,
             in_tokens: &[DcChar],
-        ) -> Result<super::super::eval::RoutineOutcome> {
+        ) -> Result<super::eval::RoutineOutcome> {
             use std::rc::Rc;
 
-            use super::super::eval::Value;
+            use super::eval::Value;
 
             let mut in_bytes = Vec::with_capacity(in_tokens.len() * 4);
             for t in in_tokens {
@@ -799,7 +800,7 @@ mod tests {
         }
 
         fn compile_tokens(&self, in_tokens: &[DcChar]) -> Result<Vec<DcChar>> {
-            use super::super::eval::{RoutineOutcome, Value};
+            use super::eval::{RoutineOutcome, Value};
 
             let out = self.run_raw(in_tokens)?;
             let out_val = match out {
@@ -832,8 +833,8 @@ mod tests {
             .spawn(|| -> Result<()> {
                 use std::rc::Rc;
 
-                use super::super::dc_tokens::sr3_to_dc_tokens;
-                use super::super::eval::{
+                use super::dc_tokens::sr3_to_dc_tokens;
+                use super::eval::{
                     RoutineOutcome, StageLWorkspaceVm, Value,
                 };
 
@@ -847,7 +848,7 @@ mod tests {
                                         inputs: &[ModuleInput<'_>],
                                         calls: &[(&str, Vec<Value>)]|
                  -> Result<()> {
-                    let assembled = super::super::stager_runner::validate_and_assemble_stager_with_seed_graph(
+                    let assembled = super::stager_runner::validate_and_assemble_stager_with_seed_graph(
                         inputs,
                         true,
                         &seed_graph,
@@ -864,7 +865,7 @@ mod tests {
                             })
                             .collect();
                     let bridge_ws =
-                        super::super::stager_runner::lower_ordered_modules_to_stagel3(
+                        super::stager_runner::lower_ordered_modules_to_stagel3(
                             &ordered,
                         )
                         .with_context(|| {
@@ -1336,7 +1337,7 @@ pub v/result/b/checkDcAndStrings
             .name(String::from("sr3_std_overloads"))
             .stack_size(64 * 1024 * 1024)
             .spawn(|| -> Result<()> {
-                use super::super::eval::{RoutineOutcome, StageLWorkspaceVm};
+                use super::eval::{RoutineOutcome, StageLWorkspaceVm};
 
                 let seed_graph = SeedGraphIndex::shared()?;
                 let compiler = Stager3VmCompiler::new(&seed_graph)?;
@@ -1567,7 +1568,7 @@ pub v/b/checkStageLOverloads
             .spawn(|| -> Result<()> {
                 use std::rc::Rc;
 
-                use super::super::eval::{
+                use super::eval::{
                     EvalConfig, RoutineOutcome, StageLWorkspaceVm, Value,
                 };
 
@@ -1583,7 +1584,7 @@ pub v/b/checkStageLOverloads
                         SeedGraphIndex::load_at_most_recent_from_asset_bundle(
                             pin_id,
                         )?;
-                    let f1681_dc = super::super::dc_tokens::format_dc_char_opt(
+                    let f1681_dc = super::dc_tokens::format_dc_char_opt(
                         ctb_utilities::format_id::FormatId::StageR3ToStageL3,
                     )?;
                     let f1681_entry = build_entry_module_for_graph_routine_dc(

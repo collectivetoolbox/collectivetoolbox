@@ -694,7 +694,7 @@ impl SeedGraphIndex {
         }
     }
 
-    fn has_any_context_qualifier(&self, stmt_id: u128) -> bool {
+    pub(super) fn has_any_context_qualifier(&self, stmt_id: u128) -> bool {
         if !self
             .get_direct_objects(
                 sh(DC_IN_CONTEXT_OF),

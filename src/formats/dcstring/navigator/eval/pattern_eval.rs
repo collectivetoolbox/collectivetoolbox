@@ -121,7 +121,7 @@ impl DcDocumentNavigator<'_> {
     }
 
     /// Evaluates a fixed-arity sequence of `ExactOne` operands starting at the current cursor.
-    pub(super) fn eval_fixed_prefix_operands<'p, 'r: 'p>(
+    pub(crate) fn eval_fixed_prefix_operands<'p, 'r: 'p>(
         &mut self,
         operands: &'p [SyntaxElement],
         ctx: &mut SyntaxEvalContext<'r>,

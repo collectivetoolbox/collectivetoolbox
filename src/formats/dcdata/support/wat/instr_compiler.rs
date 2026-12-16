@@ -30,16 +30,16 @@ use super::*;
 
 #[derive(Debug, Default)]
 pub(super) struct FuncCompileCtx {
-    func_indices: BTreeMap<String, u32>,
-    func_symbols: Option<Vec<String>>,
-    func_param_types: Vec<Vec<WatValType>>,
-    global_indices: BTreeMap<String, u32>,
-    global_symbols: Option<Vec<String>>,
-    global_types: Vec<WatValType>,
-    local_indices: BTreeMap<String, u32>,
-    local_types: Vec<WatValType>,
-    const_values: BTreeMap<String, i64>,
-    label_stack: Vec<Option<String>>,
+    pub(super) func_indices: BTreeMap<String, u32>,
+    pub(super) func_symbols: Option<Vec<String>>,
+    pub(super) func_param_types: Vec<Vec<WatValType>>,
+    pub(super) global_indices: BTreeMap<String, u32>,
+    pub(super) global_symbols: Option<Vec<String>>,
+    pub(super) global_types: Vec<WatValType>,
+    pub(super) local_indices: BTreeMap<String, u32>,
+    pub(super) local_types: Vec<WatValType>,
+    pub(super) const_values: BTreeMap<String, i64>,
+    pub(super) label_stack: Vec<Option<String>>,
 }
 
 impl FuncCompileCtx {
@@ -156,7 +156,7 @@ impl FuncCompileCtx {
     }
 }
 
-fn parse_result_type_list(list: &[SExpr]) -> Result<Option<WatValType>> {
+pub(super) fn parse_result_type_list(list: &[SExpr]) -> Result<Option<WatValType>> {
     if list.first().and_then(SExpr::as_atom) != Some("result") {
         return Ok(None);
     }
@@ -238,7 +238,7 @@ fn consume_memarg_from_atoms(
     Ok((memidx, align_exp, offset))
 }
 
-fn parse_const_decl(
+pub(super) fn parse_const_decl(
     sub: &[SExpr],
     consts: &mut BTreeMap<String, i64>,
 ) -> Result<()> {
@@ -273,7 +273,7 @@ fn parse_const_decl(
     clippy::too_many_lines,
     reason = "Compiles both flat and folded S-expression WebAssembly instructions with label scoping"
 )]
-fn compile_instr_sequence(
+pub(super) fn compile_instr_sequence(
     items: &[SExpr],
     ctx: &mut FuncCompileCtx,
     out: &mut Vec<DcShorthand>,

@@ -81,6 +81,7 @@ mod session;
 mod stager_and_substitutes;
 mod worker;
 
+pub use super::wasm_capabilities::run_wasm_session_pure_with_graph_capabilities;
 pub use bootstrap_bundler::*;
 pub use converter_chain::*;
 pub use graph_eval::*;
@@ -88,7 +89,7 @@ pub use limits::*;
 pub use module_encoder::*;
 pub use session::*;
 pub use stager_and_substitutes::*;
-pub use worker::*;
+pub(crate) use worker::*;
 
 /// Linear-memory byte offset (`0..4`) holding the `u32` little-endian input slice pointer.
 pub const DC_WASM_MAILBOX_INPUT_PTR: u32 = 0;

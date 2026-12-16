@@ -869,7 +869,7 @@ impl DcWasmSession {
         decode_output_bytes_to_dcmstring(&out_bytes)
     }
 
-    fn call_entry_once(
+    pub(crate) fn call_entry_once(
         store: &mut Store,
         instance: &ModuleInstance,
         entry_func_name: &str,

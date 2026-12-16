@@ -28,7 +28,7 @@ use crate::utilities::*;
 use super::*;
 
 impl<'a> FuncLowerer<'a> {
-    fn new(
+    pub(super) fn new(
         fn_idx: usize,
         module: &'a AnalyzedModule<'a>,
         is_cross_tail_step: bool,
@@ -93,17 +93,17 @@ impl<'a> FuncLowerer<'a> {
         Ok(self.current_frame()?.unreachable)
     }
 
-    fn set_unreachable(&mut self) -> Result<()> {
+    pub(super) fn set_unreachable(&mut self) -> Result<()> {
         self.current_frame_mut()?.unreachable = true;
         Ok(())
     }
 
-    fn current_indent(&self) -> usize {
+    pub(super) fn current_indent(&self) -> usize {
         // Reason for fallback: ctrl_stack always holds at least Function frame.
         self.ctrl_stack.last().map_or(1, |f| f.indent)
     }
 
-    fn emit_line(&mut self, line: &str) {
+    pub(super) fn emit_line(&mut self, line: &str) {
         let indent = self.current_indent();
         for _ in 0..indent {
             self.body_out.push_str("    ");
@@ -112,7 +112,7 @@ impl<'a> FuncLowerer<'a> {
         self.body_out.push('\n');
     }
 
-    fn emit_line_at(&mut self, indent: usize, line: &str) {
+    pub(super) fn emit_line_at(&mut self, indent: usize, line: &str) {
         for _ in 0..indent {
             self.body_out.push_str("    ");
         }
@@ -120,7 +120,7 @@ impl<'a> FuncLowerer<'a> {
         self.body_out.push('\n');
     }
 
-    fn alloc_temp(&mut self) -> String {
+    pub(super) fn alloc_temp(&mut self) -> String {
         let id = self.next_temp;
         self.next_temp = self.next_temp.saturating_add(1);
         format!("__t{id}")
@@ -162,7 +162,7 @@ impl<'a> FuncLowerer<'a> {
         }
     }
 
-    fn spill_reading_local(&mut self, local_idx: usize) {
+    pub(super) fn spill_reading_local(&mut self, local_idx: usize) {
         let len = self.val_stack.len();
         for i in 0..len {
             let reads_local = matches!(
@@ -176,7 +176,7 @@ impl<'a> FuncLowerer<'a> {
         }
     }
 
-    fn flush_all_pure(&mut self) {
+    pub(super) fn flush_all_pure(&mut self) {
         let len = self.val_stack.len();
         for i in 0..len {
             if matches!(self.val_stack.get(i), Some(StackVal::Pure { .. })) {
@@ -185,7 +185,7 @@ impl<'a> FuncLowerer<'a> {
         }
     }
 
-    fn push_impure(&mut self, ty: RustValTy, expr: &str) {
+    pub(super) fn push_impure(&mut self, ty: RustValTy, expr: &str) {
         let depth = self.val_stack.len();
         self.spill_reading_slot(depth, ty);
         let slot = self.use_slot(depth, ty);
@@ -193,7 +193,7 @@ impl<'a> FuncLowerer<'a> {
         self.emit_line(&format!("{slot} = {expr};"));
     }
 
-    fn push_pure(
+    pub(super) fn push_pure(
         &mut self,
         ty: RustValTy,
         expr: String,
@@ -212,7 +212,7 @@ impl<'a> FuncLowerer<'a> {
         }
     }
 
-    fn push_const(&mut self, ty: RustValTy, expr: String) {
+    pub(super) fn push_const(&mut self, ty: RustValTy, expr: String) {
         self.push_pure(ty, expr, BTreeSet::new(), BTreeSet::new());
     }
 
@@ -220,7 +220,7 @@ impl<'a> FuncLowerer<'a> {
         clippy::type_complexity,
         reason = "Returns popped expression with its ValueType, local read-set, and stack-slot read-set"
     )]
-    fn pop_expr(
+    pub(super) fn pop_expr(
         &mut self,
         expected: Option<RustValTy>,
     ) -> Result<(
@@ -334,7 +334,7 @@ impl<'a> FuncLowerer<'a> {
         }
     }
 
-    fn return_expr_from_slots(&self, slots: &[String]) -> String {
+    pub(super) fn return_expr_from_slots(&self, slots: &[String]) -> String {
         let inner = match slots {
             [] => "()".to_owned(),
             [single] => single.clone(),
@@ -348,13 +348,13 @@ impl<'a> FuncLowerer<'a> {
         }
     }
 
-    fn return_expr_from_top(&mut self) -> Result<String> {
+    pub(super) fn return_expr_from_top(&mut self) -> Result<String> {
         let ret_types = self.fn_results.clone();
         let exprs = self.peek_top_n_exprs(&ret_types)?;
         Ok(self.return_expr_from_slots(&exprs))
     }
 
-    fn emit_branch_to_depth(
+    pub(super) fn emit_branch_to_depth(
         &mut self,
         depth: u32,
         indent: usize,
@@ -413,7 +413,7 @@ impl<'a> FuncLowerer<'a> {
         clippy::too_many_lines,
         reason = "Dispatches core WebAssembly opcodes identically to V2CheckpointPlanner"
     )]
-    fn lower_body(&mut self, bytes: &[u8]) -> Result<String> {
+    pub(super) fn lower_body(&mut self, bytes: &[u8]) -> Result<String> {
         let is_cap_yield = self.module.cap_yield_func_idx == Some(self.fn_idx);
         if is_cap_yield {
             self.emit_line("vm.sync_fast_budget();");
@@ -907,7 +907,7 @@ impl<'a> FuncLowerer<'a> {
         Ok(())
     }
 
-    fn emit_call_and_push_results(
+    pub(super) fn emit_call_and_push_results(
         &mut self,
         call_expr: &str,
         results: &[RustValTy],

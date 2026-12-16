@@ -652,7 +652,11 @@ fn eval_execute_pure_wasm(
     let input_sha: [u8; 32] = Sha256::digest(raw_child_input.as_bytes()).into();
     let force_tw = backend == DcWasmExecutionBackend::ForceTinyWasm;
     let has_sub = !force_tw
-        && ctb_wasm_substitute_rt::lookup_substitute(&wasm_sha).is_some();
+        && ctb_wasm_substitute_rt::lookup_substitute(
+            super::wasm::WASM_RESOURCE_ACCOUNTING_VERSION,
+            &wasm_sha,
+        )
+        .is_some();
     let result_key = PureResultCacheKey {
         graph: sg_fp,
         wasm_bytes_sha256: wasm_sha,

@@ -38,7 +38,7 @@ pub struct DcmmStreamOptions {
 }
 
 /// Refills a sliding buffer from a reader up to `min_needed` bytes or EOF.
-fn refill_stream_buffer<R: std::io::Read>(
+pub(super) fn refill_stream_buffer<R: std::io::Read>(
     reader: &mut R,
     buffer: &mut Vec<u8>,
     min_needed: usize,

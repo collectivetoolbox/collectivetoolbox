@@ -643,24 +643,24 @@ pub fn with_force_tinywasm_backend_for_test<R>(
 }
 
 #[derive(Debug, Clone, Copy)]
-struct CtbGlobalAddrs {
-    quota_rem: u32,
-    quota_consumed: u32,
-    exhausted: u32,
-    interrupted_op: u32,
-    required_cost: u32,
-    op_ordinal: u32,
-    total_mem_pages: u32,
-    max_mem_pages: u32,
-    phys_max_mem_pages: u32,
-    total_table_elems: u32,
-    max_table_elems: u32,
-    phys_max_table_elems: u32,
-    resume_target_op: u32,
+pub(crate) struct CtbGlobalAddrs {
+    pub(crate) quota_rem: u32,
+    pub(crate) quota_consumed: u32,
+    pub(crate) exhausted: u32,
+    pub(crate) interrupted_op: u32,
+    pub(crate) required_cost: u32,
+    pub(crate) op_ordinal: u32,
+    pub(crate) total_mem_pages: u32,
+    pub(crate) max_mem_pages: u32,
+    pub(crate) phys_max_mem_pages: u32,
+    pub(crate) total_table_elems: u32,
+    pub(crate) max_table_elems: u32,
+    pub(crate) phys_max_table_elems: u32,
+    pub(crate) resume_target_op: u32,
 }
 
 impl CtbGlobalAddrs {
-    fn resolve(instance: &ModuleInstance) -> Result<Self> {
+    pub(crate) fn resolve(instance: &ModuleInstance) -> Result<Self> {
         let lookup = |name: &str| -> Result<u32> {
             match instance.export_addr(name) {
                 Some(ExternVal::Global(addr)) => Ok(addr),
@@ -687,9 +687,9 @@ impl CtbGlobalAddrs {
     }
 }
 
-type Reply<T> = std::sync::mpsc::Sender<T>;
+pub(crate) type Reply<T> = std::sync::mpsc::Sender<T>;
 
-enum WorkerCommand {
+pub(crate) enum WorkerCommand {
     ConfigureLimits {
         limits: DcWasmResourceLimits,
         reply: Reply<()>,
@@ -752,7 +752,7 @@ enum WorkerCommand {
     Shutdown,
 }
 
-enum WorkerEvent {
+pub(crate) enum WorkerEvent {
     StepPausedOnQuota {
         consumed: u64,
         remaining: u64,
@@ -775,16 +775,16 @@ enum WorkerEvent {
     },
 }
 
-struct WorkerInitSuccess {
-    entry_func_name: String,
-    base_io_offset: usize,
-    remaining_compute_quota: u64,
-    total_instructions_executed: u64,
+pub(crate) struct WorkerInitSuccess {
+    pub(crate) entry_func_name: String,
+    pub(crate) base_io_offset: usize,
+    pub(crate) remaining_compute_quota: u64,
+    pub(crate) total_instructions_executed: u64,
 }
 
-struct SessionWorkerHandle {
-    cmd_tx: std::sync::mpsc::Sender<WorkerCommand>,
-    evt_rx: std::sync::mpsc::Receiver<WorkerEvent>,
+pub(crate) struct SessionWorkerHandle {
+    pub(crate) cmd_tx: std::sync::mpsc::Sender<WorkerCommand>,
+    pub(crate) evt_rx: std::sync::mpsc::Receiver<WorkerEvent>,
 }
 
 impl std::fmt::Debug for SessionWorkerHandle {
@@ -809,32 +809,32 @@ impl Drop for SessionWorkerHandle {
 /// re-executing earlier instructions.
 #[derive(Debug)]
 pub struct DcWasmSession {
-    raw_wasm_bytes: Vec<u8>,
-    instrumented_bytes: std::sync::OnceLock<Vec<u8>>,
-    used_native_substitute: bool,
-    execution_backend: DcWasmExecutionBackend,
-    worker: std::sync::Mutex<SessionWorkerHandle>,
-    entry_func_name: String,
-    base_io_offset: usize,
-    current_input_ptr: u32,
-    current_input_len: u32,
-    default_output_ptr: u32,
-    most_recent_node_id: Option<u128>,
-    resource_limits: DcWasmResourceLimits,
-    remaining_compute_quota: u64,
-    current_compute_quota_limit: u64,
-    cumulative_output_bytes: usize,
-    last_step_instructions: u64,
-    total_instructions_executed: u64,
-    last_interrupted_op_ordinal: Option<u64>,
-    last_interrupted_op_required_cost: Option<u64>,
-    last_resource_interruption: Option<WasmResourceInterruption>,
-    current_input_doc: DcMstring,
-    paused_on_compute_quota: bool,
-    paused_on_capability: bool,
-    pending_capability_response: Option<Vec<u8>>,
-    pending_quota_increase_since_pause: u64,
-    shared_task_quota: Option<SharedWasmTaskQuota>,
+    pub(crate) raw_wasm_bytes: Vec<u8>,
+    pub(crate) instrumented_bytes: std::sync::OnceLock<Vec<u8>>,
+    pub(crate) used_native_substitute: bool,
+    pub(crate) execution_backend: DcWasmExecutionBackend,
+    pub(crate) worker: std::sync::Mutex<SessionWorkerHandle>,
+    pub(crate) entry_func_name: String,
+    pub(crate) base_io_offset: usize,
+    pub(crate) current_input_ptr: u32,
+    pub(crate) current_input_len: u32,
+    pub(crate) default_output_ptr: u32,
+    pub(crate) most_recent_node_id: Option<u128>,
+    pub(crate) resource_limits: DcWasmResourceLimits,
+    pub(crate) remaining_compute_quota: u64,
+    pub(crate) current_compute_quota_limit: u64,
+    pub(crate) cumulative_output_bytes: usize,
+    pub(crate) last_step_instructions: u64,
+    pub(crate) total_instructions_executed: u64,
+    pub(crate) last_interrupted_op_ordinal: Option<u64>,
+    pub(crate) last_interrupted_op_required_cost: Option<u64>,
+    pub(crate) last_resource_interruption: Option<WasmResourceInterruption>,
+    pub(crate) current_input_doc: DcMstring,
+    pub(crate) paused_on_compute_quota: bool,
+    pub(crate) paused_on_capability: bool,
+    pub(crate) pending_capability_response: Option<Vec<u8>>,
+    pub(crate) pending_quota_increase_since_pause: u64,
+    pub(crate) shared_task_quota: Option<SharedWasmTaskQuota>,
 }
 
 #[cfg(test)]

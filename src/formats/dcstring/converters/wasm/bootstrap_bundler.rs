@@ -237,7 +237,7 @@ fn snapshot_has_stable_bootstrap_bundlers(
         .is_none_or(|pin| pin >= FIRST_STABLE_BOOTSTRAP_BUNDLER_PIN_NODE_ID)
 }
 
-fn seed_graph_cache_identity(
+pub(super) fn seed_graph_cache_identity(
     sg: &ctb_formats_dcdata::seed_graph::SeedGraphIndex,
 ) -> (u64, u128) {
     // Reason for fallback: Unpinned snapshots use `u128::MAX` as their full-graph sentinel.
@@ -640,7 +640,7 @@ fn run_primary_bundler_dcs_routine(
     Ok(Some(out_doc.to_dc_string()?.chars().collect()))
 }
 
-fn bundle_stage1_for_wasm_in_graph(
+pub(super) fn bundle_stage1_for_wasm_in_graph(
     stagel_tokens: &[DcChar],
     sg: &ctb_formats_dcdata::seed_graph::SeedGraphIndex,
     resolver: &dyn SyntaxRuleResolver,
@@ -658,7 +658,7 @@ fn bundle_stage1_for_wasm_in_graph(
     run_stage0_f1683_bundler(stagel_tokens, sg, resolver)
 }
 
-fn bundle_module_deps_in_graph(
+pub(super) fn bundle_module_deps_in_graph(
     module_tokens: &[DcChar],
     allow_stager: Option<bool>,
     sg: &ctb_formats_dcdata::seed_graph::SeedGraphIndex,
@@ -686,7 +686,7 @@ fn bundle_module_deps_in_graph(
     run_stage1_f1684_bundler(module_tokens, sg, resolver)
 }
 
-fn bundle_routine_entry_in_graph(
+pub(super) fn bundle_routine_entry_in_graph(
     routine_dc: DcChar,
     abi_tag: Option<DcChar>,
     sg: &ctb_formats_dcdata::seed_graph::SeedGraphIndex,
@@ -730,7 +730,7 @@ fn bundle_routine_entry_in_graph(
     })
 }
 
-fn cached_bundle_stagel_converter_entry_for_wasm(
+pub(super) fn cached_bundle_stagel_converter_entry_for_wasm(
     converter_dc: DcChar,
     sg: &ctb_formats_dcdata::seed_graph::SeedGraphIndex,
     resolver: &dyn SyntaxRuleResolver,
@@ -843,7 +843,7 @@ fn hash_dc_char_slice(
     Ok(())
 }
 
-fn hash_stagel_converter_cache_key(
+pub(super) fn hash_stagel_converter_cache_key(
     stagel_to_wasm_tokens: &[ctb_storage_minimal::shorthand::DcShorthand],
     bundled_converter_entry: &[DcChar],
 ) -> Result<[u8; 32]> {
@@ -897,7 +897,7 @@ fn hash_stager_routine_cache_key(
     Ok(hasher.finalize().into())
 }
 
-fn compile_and_cache_graph_stager_dcs_routine_to_wasm_bytes(
+pub(super) fn compile_and_cache_graph_stager_dcs_routine_to_wasm_bytes(
     routine_dc: DcChar,
     sg: &ctb_formats_dcdata::seed_graph::SeedGraphIndex,
     resolver: &dyn SyntaxRuleResolver,
@@ -1069,7 +1069,7 @@ fn compile_and_cache_graph_stager_dcs_routine_to_wasm_bytes(
     })
 }
 
-fn assemble_compiled_wasm_doc(
+pub(super) fn assemble_compiled_wasm_doc(
     compiled_wasm_doc: &DcMstr,
     resolver: &dyn SyntaxRuleResolver,
 ) -> Result<Vec<u8>> {
@@ -1086,7 +1086,7 @@ fn assemble_compiled_wasm_doc(
     dcmstring_to_wasm_with_resolver(&expanded, resolver)
 }
 
-fn default_substitute_compiler_quota() -> SharedWasmTaskQuota {
+pub(super) fn default_substitute_compiler_quota() -> SharedWasmTaskQuota {
     SharedWasmTaskQuota::new(
         DcWasmResourceLimits::default()
             .with_max_instructions_per_step(4_000_000_000)
@@ -1096,7 +1096,7 @@ fn default_substitute_compiler_quota() -> SharedWasmTaskQuota {
     )
 }
 
-fn decode_dc_error_record_if_present(
+pub(super) fn decode_dc_error_record_if_present(
     doc: &DcMstr,
     resolver: &dyn SyntaxRuleResolver,
 ) -> Result<Option<String>> {

@@ -473,7 +473,7 @@ pub fn run_graph_converter_chain_on_dc_slice_with_quota(
     )
 }
 
-fn run_graph_converter_chain_on_prebundled_dc_slice_with_quota(
+pub(super) fn run_graph_converter_chain_on_prebundled_dc_slice_with_quota(
     chain: &[ctb_formats_dcdata::seed_graph::ActiveConverterStep],
     input_tokens: &[DcChar],
     sg: &ctb_formats_dcdata::seed_graph::SeedGraphIndex,

@@ -28,7 +28,7 @@ use crate::utilities::*;
 use super::*;
 
 impl<'a> WorkspaceWasmCompiler<'a> {
-    fn emit_expr(
+    pub(super) fn emit_expr(
         &mut self,
         fctx: &mut FuncEmitCtx<'_>,
         expr: &Expr,
@@ -645,7 +645,7 @@ impl<'a> WorkspaceWasmCompiler<'a> {
         }
     }
 
-    fn emit_read_var_binding(
+    pub(super) fn emit_read_var_binding(
         fctx: &mut FuncEmitCtx<'_>,
         binding: &VarBinding,
     ) -> Result<StageLType> {
