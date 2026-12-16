@@ -782,6 +782,7 @@ pub fn native_metadata_differences(
     Ok(differences)
 }
 
+#[cfg(test)]
 #[allow(
     clippy::panic,
     clippy::expect_used,

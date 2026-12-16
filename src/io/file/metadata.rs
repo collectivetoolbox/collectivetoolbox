@@ -985,6 +985,7 @@ pub(crate) fn checked_file_time(
     Ok(filetime::FileTime::from_unix_time(seconds, nanos))
 }
 
+#[cfg(test)]
 #[allow(
     clippy::panic,
     clippy::expect_used,

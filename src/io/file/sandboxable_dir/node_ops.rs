@@ -1072,6 +1072,7 @@ fn sync_node_parent(
     Ok(())
 }
 
+#[cfg(test)]
 #[allow(
     clippy::panic,
     clippy::expect_used,

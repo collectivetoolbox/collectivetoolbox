@@ -861,6 +861,7 @@ fn open_windows_directory(path: &Path) -> Result<std::fs::File> {
     Ok(handle)
 }
 
+#[cfg(test)]
 #[allow(
     clippy::panic,
     clippy::expect_used,

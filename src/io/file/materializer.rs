@@ -1418,6 +1418,7 @@ impl Drop for TempFileCleanupGuard<'_> {
     }
 }
 
+#[cfg(test)]
 #[allow(
     clippy::panic,
     clippy::expect_used,
