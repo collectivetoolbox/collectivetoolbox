@@ -26,9 +26,21 @@ ns std/runtime/wasm_quota_mem.
 use std/runtime/wasm_quota_types:
     wasmMagicHeader maxClampedTableElems tableDenySentinelDelta
     expSuspendYield quotaIndices tableLim exportRec globalRec
-    isDetValtypeByte readByte readUlebU32 skipLeb pushUlebU32
-    pushSlebI32 pushSlebI64 pushSection
+    isDetValtypeByte readByte readUlebU32 skipLeb encodeUlebU32
+    encodeSlebI32 encodeSlebI64 encodeSection
 }.
+
+: Appends ULEB128 `v` to `out`.
+v/void/pushUlebU32 u32/v buf/u8/out
+    bufExtend /out encodeUlebU32 /v.
+
+: Appends `s32` SLEB128 `v` to `out`.
+v/void/pushSlebI32 i32/v buf/u8/out
+    bufExtend /out encodeSlebI32 /v.
+
+: Appends `s64` SLEB128 `v` to `out`.
+v/void/pushSlebI64 i64/v buf/u8/out
+    bufExtend /out encodeSlebI64 /v.
 
 : Validated binary WebAssembly module sections and metadata:
 : `(0=rawTypesTail, 1=typeParamCounts, 2=typeResultCounts,
@@ -73,18 +85,10 @@ pub struct parsedWasmModule:
 : returns.
 pub v/parsedWasmModule/emptyParsedWasmModule
     structNew parsedWasmModule:
-        b"" l/u32: } l/u32: }
-        b"" l/u32: }
-        false b"" l/tableLim: } l/i64: } u64:0
-        false b"" l/i64: } u64:0
-        b"" l/globalRec: }
-        b"" l/exportRec: }
-        false u32:0
-        false b""
-        false b""
-        l/l/u8: }
-        false b""
-        false
+        b"" l/u32: } l/u32: } b"" l/u32: } false b"" l/tableLim: }
+        l/i64: } u64:0 false b"" l/i64: } u64:0 b"" l/globalRec: } b""
+        l/exportRec: } false u32:0 false b"" false b"" l/l/u8: } false
+        b"" false
     }.
 
 : Parses Section 1 (`Type`) -> `(ok, errMsg, rawTail, paramCounts,
@@ -94,8 +98,8 @@ v/tup: b l/u8 l/u8 l/u32 l/u32 }/parseTypeSection l/u8/sec
     if not field /cntR u32:0
         return
             tupNew:
-                false b"Invalid WASM Type section count" b""
-                l/u32: } l/u32: }
+                false b"Invalid WASM Type section count" b"" l/u32: }
+                l/u32: }
             }.
     const u32/cnt field /cntR u32:1.
     const u64/tailStart field /cntR u32:2.
@@ -106,14 +110,13 @@ v/tup: b l/u8 l/u8 l/u32 l/u32 }/parseTypeSection l/u8/sec
     let u32/i u32:0.
     while lt /i /cnt
         const tup: b u8 u64 }/tagR readByte /sec /p.
-        if or not field /tagR u32:0 } ne field /tagR u32:1 } u8:96
+        if or not field /tagR u32:0 } } ne field /tagR u32:1 } u8:96
             return
                 tupNew:
-                    false b"Invalid WASM functype tag" b""
-                    l/u32: } l/u32: }
+                    false b"Invalid WASM functype tag" b"" l/u32: }
+                    l/u32: }
                 }.
-        const tup: b u32 u64 }/pcR
-            readUlebU32 /sec field /tagR u32:2.
+        const tup: b u32 u64 }/pcR readUlebU32 /sec field /tagR u32:2.
         if not field /pcR u32:0
             return
                 tupNew:
@@ -135,8 +138,8 @@ v/tup: b l/u8 l/u8 l/u32 l/u32 }/parseTypeSection l/u8/sec
                 return
                     tupNew:
                         false
-                        b"Non-deterministic WASM param value type"
-                        b"" l/u32: } l/u32: }
+                        b"Non-deterministic WASM param value type" b""
+                        l/u32: } l/u32: }
                     }.
             set /p field /vtR u32:2.
             set /k add /k u32:1.
@@ -177,8 +180,10 @@ v/tup: b l/u8 l/u8 l/u32 l/u32 }/parseTypeSection l/u8/sec
                 l/u32: } l/u32: }
             }.
     tupNew:
-        true b"" slice /sec /tailStart /n }
-        bufFreeze /pCnts } bufFreeze /rCnts }
+        true b""
+        slice /sec /tailStart /n
+        bufFreeze /pCnts
+        bufFreeze /rCnts
     }.
 
 : Parses Section 3 (`Function`) -> `(ok, errMsg, rawTail, typeIdxs)`.
@@ -198,10 +203,7 @@ v/tup: b l/u8 l/u8 l/u32 }/parseFuncSection l/u8/sec u32/numTypes
     let u32/i u32:0.
     while lt /i /cnt
         const tup: b u32 u64 }/tiR readUlebU32 /sec /p.
-        if
-            or
-                not field /tiR u32:0
-                ge field /tiR u32:1 } /numTypes
+        if or not field /tiR u32:0 } } ge field /tiR u32:1 } /numTypes
             return
                 tupNew:
                     false b"WASM function type index out of bounds"
@@ -216,9 +218,7 @@ v/tup: b l/u8 l/u8 l/u32 }/parseFuncSection l/u8/sec u32/numTypes
                 false b"Trailing bytes in WASM Function section" b""
                 l/u32: }
             }.
-    tupNew:
-        true b"" slice /sec /tailStart /n } bufFreeze /idxs }
-    }.
+    tupNew: true b"" slice /sec /tailStart /n } bufFreeze /idxs } }.
 
 : Parses Section 4 (`Table`) -> `(ok, errMsg, tables, declMax,
 : initElems)`.
@@ -242,8 +242,8 @@ v/tup: b l/u8 l/tableLim l/i64 u64 }/parseTableSection l/u8/sec
         if not field /etR u32:0
             return
                 tupNew:
-                    false b"Truncated WASM Table entry"
-                    l/tableLim: } l/i64: } u64:0
+                    false b"Truncated WASM Table entry" l/tableLim: }
+                    l/i64: } u64:0
                 }.
         const u8/et field /etR u32:1.
         if and ne /et u8:112 } ne /et u8:111
@@ -252,16 +252,14 @@ v/tup: b l/u8 l/tableLim l/i64 u64 }/parseTableSection l/u8/sec
                     false b"Unsupported WASM table element type"
                     l/tableLim: } l/i64: } u64:0
                 }.
-        const tup: b u32 u64 }/flR
-            readUlebU32 /sec field /etR u32:2.
-        if or not field /flR u32:0 } gt field /flR u32:1 } u32:1
+        const tup: b u32 u64 }/flR readUlebU32 /sec field /etR u32:2.
+        if or not field /flR u32:0 } } gt field /flR u32:1 } u32:1
             return
                 tupNew:
                     false b"Unsupported WASM table limits flags"
                     l/tableLim: } l/i64: } u64:0
                 }.
-        const tup: b u32 u64 }/inR
-            readUlebU32 /sec field /flR u32:2.
+        const tup: b u32 u64 }/inR readUlebU32 /sec field /flR u32:2.
         if not field /inR u32:0
             return
                 tupNew:
@@ -289,8 +287,7 @@ v/tup: b l/u8 l/tableLim l/i64 u64 }/parseTableSection l/u8/sec
                 /initSz.
             else
                 /maxClampedTableElems.
-        const u32/clamped
-            if lt /rawMax /floorMax } /rawMax /floorMax.
+        const u32/clamped if lt /rawMax /floorMax } /rawMax /floorMax.
         bufPush /tbls structNew tableLim: /et /initSz /clamped }.
         bufPush /maxs conv i64: conv u64: /clamped.
         set /totalInit add /totalInit conv u64: /initSz.
@@ -301,9 +298,7 @@ v/tup: b l/u8 l/tableLim l/i64 u64 }/parseTableSection l/u8/sec
                 false b"Trailing bytes in WASM Table section"
                 l/tableLim: } l/i64: } u64:0
             }.
-    tupNew:
-        true b"" bufFreeze /tbls } bufFreeze /maxs } /totalInit
-    }.
+    tupNew: true b"" bufFreeze /tbls } bufFreeze /maxs } /totalInit }.
 
 : Parses Section 5 (`Memory`) -> `(ok, errMsg, declMax, initPages)`.
 v/tup: b l/u8 l/i64 u64 }/parseMemorySection l/u8/sec
@@ -311,8 +306,8 @@ v/tup: b l/u8 l/i64 u64 }/parseMemorySection l/u8/sec
     if not field /cntR u32:0
         return
             tupNew:
-                false b"Invalid WASM Memory section count"
-                l/i64: } u64:0
+                false b"Invalid WASM Memory section count" l/i64: }
+                u64:0
             }.
     const u32/cnt field /cntR u32:1.
     let u64/p field /cntR u32:2.
@@ -325,8 +320,8 @@ v/tup: b l/u8 l/i64 u64 }/parseMemorySection l/u8/sec
         if not field /flR u32:0
             return
                 tupNew:
-                    false b"Truncated WASM memory flags"
-                    l/i64: } u64:0
+                    false b"Truncated WASM memory flags" l/i64: }
+                    u64:0
                 }.
         const u32/fl field /flR u32:1.
         if ne bitAnd /fl u32:4 } u32:0
@@ -341,12 +336,8 @@ v/tup: b l/u8 l/i64 u64 }/parseMemorySection l/u8/sec
                     false b"Unsupported WASM memory limits flags"
                     l/i64: } u64:0
                 }.
-        const tup: b u32 u64 }/inR
-            readUlebU32 /sec field /flR u32:2.
-        if
-            or
-                not field /inR u32:0
-                gt field /inR u32:1 } u32:65536
+        const tup: b u32 u64 }/inR readUlebU32 /sec field /flR u32:2.
+        if or not field /inR u32:0 } } gt field /inR u32:1 } u32:65536
             return
                 tupNew:
                     false b"Invalid WASM initial memory pages"
@@ -410,12 +401,8 @@ v/tup: b l/u8 l/u8 l/globalRec }/parseGlobalSection l/u8/sec
                     false b"Non-deterministic WASM global value type"
                     b"" l/globalRec: }
                 }.
-        const tup: b u8 u64 }/mutR
-            readByte /sec field /vtR u32:2.
-        if
-            or
-                not field /mutR u32:0
-                gt field /mutR u32:1 } u8:1
+        const tup: b u8 u64 }/mutR readByte /sec field /vtR u32:2.
+        if or not field /mutR u32:0 } } gt field /mutR u32:1 } u8:1
             return
                 tupNew:
                     false b"Invalid WASM global mutability flag" b""
@@ -445,7 +432,7 @@ v/tup: b l/u8 l/u8 l/globalRec }/parseGlobalSection l/u8/sec
             if not field /sk u32:0
                 return
                     tupNew:
-                        false b"Invalid WASM global i32/ref init" b""
+                        false b"Invalid WASM global i32//ref init" b""
                         l/globalRec: }
                     }.
             set /p field /sk u32:1.
@@ -493,7 +480,7 @@ v/tup: b l/u8 l/u8 l/globalRec }/parseGlobalSection l/u8/sec
                     l/globalRec: }
                 }.
         const tup: b u8 u64 }/endR readByte /sec /p.
-        if or not field /endR u32:0 } ne field /endR u32:1 } u8:11
+        if or not field /endR u32:0 } } ne field /endR u32:1 } u8:11
             return
                 tupNew:
                     false b"Missing end opcode in WASM global init"
@@ -513,9 +500,7 @@ v/tup: b l/u8 l/u8 l/globalRec }/parseGlobalSection l/u8/sec
                 false b"Trailing bytes in WASM Global section" b""
                 l/globalRec: }
             }.
-    tupNew:
-        true b"" slice /sec /tailStart /n } bufFreeze /gs }
-    }.
+    tupNew: true b"" slice /sec /tailStart /n } bufFreeze /gs } }.
 
 : Parses Section 7 (`Export`) -> `(ok, errMsg, rawTail, exports,
 : isV3)`.
@@ -543,8 +528,7 @@ v/tup: b l/u8 l/u8 l/exportRec b }/parseExportSection l/u8/sec
                     l/exportRec: } false
                 }.
         const u64/nmStart field /nlR u32:2.
-        const u64/nmEnd
-            add /nmStart conv u64: field /nlR u32:1.
+        const u64/nmEnd add /nmStart conv u64: field /nlR u32:1.
         if gt /nmEnd /n
             return
                 tupNew:
@@ -554,14 +538,13 @@ v/tup: b l/u8 l/u8 l/exportRec b }/parseExportSection l/u8/sec
         const l/u8/nm slice /sec /nmStart /nmEnd.
         if eq /nm /expSuspendYield } set /isV3 true.
         const tup: b u8 u64 }/kdR readByte /sec /nmEnd.
-        if or not field /kdR u32:0 } gt field /kdR u32:1 } u8:3
+        if or not field /kdR u32:0 } } gt field /kdR u32:1 } u8:3
             return
                 tupNew:
                     false b"Invalid WASM export kind" b""
                     l/exportRec: } false
                 }.
-        const tup: b u32 u64 }/ixR
-            readUlebU32 /sec field /kdR u32:2.
+        const tup: b u32 u64 }/ixR readUlebU32 /sec field /kdR u32:2.
         if not field /ixR u32:0
             return
                 tupNew:
@@ -571,7 +554,9 @@ v/tup: b l/u8 l/u8 l/exportRec b }/parseExportSection l/u8/sec
         set /p field /ixR u32:2.
         bufPush /exps
             structNew exportRec:
-                /nm field /kdR u32:1 } field /ixR u32:1
+                /nm
+                field /kdR u32:1
+                field /ixR u32:1
             }.
         set /i add /i u32:1.
     if ne /p /n
@@ -581,13 +566,16 @@ v/tup: b l/u8 l/u8 l/exportRec b }/parseExportSection l/u8/sec
                 l/exportRec: } false
             }.
     tupNew:
-        true b"" slice /sec /tailStart /n } bufFreeze /exps } /isV3
+        true b""
+        slice /sec /tailStart /n
+        bufFreeze /exps
+        /isV3
     }.
 
 : Parses Section 10 (`Code`) -> `(ok, errMsg, bodies)`.
 v/tup: b l/u8 l/l/u8 }/parseCodeSection l/u8/sec u32/numFuncs
     const tup: b u32 u64 }/cntR readUlebU32 /sec u64:0.
-    if or not field /cntR u32:0 } ne field /cntR u32:1 } /numFuncs
+    if or not field /cntR u32:0 } } ne field /cntR u32:1 } /numFuncs
         return
             tupNew:
                 false
@@ -626,7 +614,7 @@ v/tup: b l/u8 l/l/u8 }/parseCodeSection l/u8/sec u32/numFuncs
 : Maps a non-custom WASM section ID (`1..=12`) to its canonical
 : binary order rank (`1..=12`, or `0` if unsupported).
 v/u8/sectionOrderRank u8/secId
-    if and ge /secId u8:1 } le /secId u8:9 } return /secId.
+    if and ge /secId u8:1 } le /secId u8:9 } } return /secId.
     if eq /secId u8:12 } return u8:10.
     if eq /secId u8:10 } return u8:11.
     if eq /secId u8:11 } return u8:12.
@@ -641,14 +629,14 @@ pub v/tup: b l/u8 parsedWasmModule }/parseWasmBinaryModule
         return
             tupNew:
                 false
-                b"Invalid WebAssembly binary magic/version header"
+                b"Invalid WebAssembly binary magic//version header"
                 /emp
             }.
     if ne slice /wasmBytes u64:0 u64:8 } /wasmMagicHeader
         return
             tupNew:
                 false
-                b"Invalid WebAssembly binary magic/version header"
+                b"Invalid WebAssembly binary magic//version header"
                 /emp
             }.
     let u64/pos u64:8.
@@ -832,14 +820,13 @@ pub v/tup: b l/u8 parsedWasmModule }/parseWasmBinaryModule
                 or
                     ne field /sr u32:2 } len /secStart
                     ge field /sr u32:1 } /numFuncs
-            return
-                tupNew: false b"Invalid WASM Start section" /emp }.
+            return tupNew: false b"Invalid WASM Start section" /emp }.
         set /startIdx field /sr u32:1.
         const u32/stTi get /funcTypes conv u64: /startIdx.
         if
             or
-                ne get /typeParams conv u64: /stTi } u32:0
-                ne get /typeResults conv u64: /stTi } u32:0
+                ne get /typeParams conv u64: /stTi } } u32:0
+                ne get /typeResults conv u64: /stTi } } u32:0
             return
                 tupNew:
                     false
@@ -865,46 +852,46 @@ pub v/tup: b l/u8 parsedWasmModule }/parseWasmBinaryModule
     tupNew:
         true b""
         structNew parsedWasmModule:
-            /rawTypesTail /typeParams /typeResults
-            /rawFuncsTail /funcTypes
-            /hasTable /secTable /tables /tableDeclMax /initTableElems
-            /hasMem /secMem /memDeclMax /initMemPages
-            /rawGlobalsTail /globals
-            /rawExportsTail /exports
-            /hasStart /startIdx
-            /hasElem /secElem
-            /hasDataCnt /secDataCnt
-            /codeBodies
-            /hasData /secData
-            /isV3
+            /rawTypesTail /typeParams /typeResults /rawFuncsTail
+            /funcTypes /hasTable /secTable /tables /tableDeclMax
+            /initTableElems /hasMem /secMem /memDeclMax /initMemPages
+            /rawGlobalsTail /globals /rawExportsTail /exports
+            /hasStart /startIdx /hasElem /secElem /hasDataCnt
+            /secDataCnt /codeBodies /hasData /secData /isV3
         }
     }.
 
-: Emits Section 4 (`Table`) clamping declared table maximums to
+: Encodes Section 4 (`Table`) clamping declared table maximums to
 : `maxClampedTableElems` (`10_000_000`).
-pub v/void/emitClampedTableSection parsedWasmModule/m buf/u8/out
+pub v/l/u8/encodeClampedTableSection parsedWasmModule/m
     const l/tableLim/tbls field /m u32:7.
     if gt len /tbls } u64:0
         let buf/u8/sec bufNew u8: u64:32.
-        pushUlebU32 conv u32: len /tbls } /sec.
+        pushUlebU32 conv u32: len /tbls } } /sec.
         foreach tableLim/t: /tbls
             bufPush /sec field /t u32:0.
             bufPush /sec u8:1.
             pushUlebU32 field /t u32:1 } /sec.
             pushUlebU32 field /t u32:2 } /sec.
-        pushSection u8:4 bufFreeze /sec } /out.
-    elif field /m u32:5
-        pushSection u8:4 field /m u32:6 } /out.
+        return encodeSection u8:4 bufFreeze /sec.
+    if field /m u32:5 } return encodeSection u8:4 field /m u32:6.
+    b"".
 
 : Appends `call $__ctb_deduct_1` (`1` compute unit) to `out`.
-pub v/void/emitDeduct1 quotaIndices/idx buf/u8/out
+v/void/emitDeduct1 quotaIndices/idx buf/u8/out
     bufPush /out u8:16.
     pushUlebU32 field /idx u32:2 } /out.
 
-: Appends dynamic `1 + u64(n)` bulk-op deduction before a bulk op
+: Encodes `call $__ctb_deduct_1` (`1` compute unit).
+pub v/l/u8/encodeDeduct1 quotaIndices/idx
+    let buf/u8/out bufNew u8: u64:6.
+    emitDeduct1 /idx /out.
+    bufFreeze /out.
+
+: Encodes dynamic `1 + u64(n)` bulk-op deduction before a bulk op
 : whose `n: i32` count is on top of the WASM operand stack.
-pub v/void/emitBulkDeduct u32/scratchDelta quotaIndices/idx
-        buf/u8/out
+pub v/l/u8/encodeBulkDeduct u32/scratchDelta quotaIndices/idx
+    let buf/u8/out bufNew u8: u64:20.
     bufPush /out u8:34.
     pushUlebU32 /scratchDelta /out.
     bufPush /out u8:32.
@@ -915,13 +902,14 @@ pub v/void/emitBulkDeduct u32/scratchDelta quotaIndices/idx
     bufPush /out u8:124.
     bufPush /out u8:16.
     pushUlebU32 field /idx u32:1 } /out.
+    bufFreeze /out.
 
-: Emits guarded `memory.grow` enforcing logical vs. physical page
+: Encodes guarded `memory.grow` enforcing logical vs. physical page
 : limits (`__ctb_exhausted = 2` on physical denial, `-1` on logical
 : denial).
-pub v/void/emitMemoryGrowSeq u32/memIdx i64/declMaxPages
-        u32/scratchDelta u32/scratchRes quotaIndices/idx
-        b/chargeQuota buf/u8/out
+pub v/l/u8/encodeMemoryGrowSeq u32/memIdx i64/declMaxPages
+        u32/scratchDelta u32/scratchRes quotaIndices/idx b/chargeQuota
+    let buf/u8/out bufNew u8: u64:160.
     bufPush /out u8:33.
     pushUlebU32 /scratchDelta /out.
     bufPush /out u8:32.
@@ -952,7 +940,7 @@ pub v/void/emitMemoryGrowSeq u32/memIdx i64/declMaxPages
     bufPush /out u8:114.
     bufPush /out u8:4.
     bufPush /out u8:127.
-    if /chargeQuota } emitDeduct1 /idx /out.
+    if /chargeQuota emitDeduct1 /idx /out.
     bufPush /out u8:65.
     pushSlebI32 i32:-1 /out.
     bufPush /out u8:5.
@@ -1029,13 +1017,14 @@ pub v/void/emitMemoryGrowSeq u32/memIdx i64/declMaxPages
     bufPush /out u8:32.
     pushUlebU32 /scratchRes /out.
     bufPush /out u8:11.
+    bufFreeze /out.
 
-: Emits guarded `table.grow` enforcing logical vs. physical element
+: Encodes guarded `table.grow` enforcing logical vs. physical element
 : limits (`__ctb_exhausted = 3` on physical denial, sentinel delta
 : `0x4000_0000` -> `-1` on logical denial).
-pub v/void/emitTableGrowSeq u32/tableIdx i64/declMaxElems
-        u32/scratchDelta u32/scratchRes quotaIndices/idx
-        b/chargeQuota buf/u8/out
+pub v/l/u8/encodeTableGrowSeq u32/tableIdx i64/declMaxElems
+        u32/scratchDelta u32/scratchRes quotaIndices/idx b/chargeQuota
+    let buf/u8/out bufNew u8: u64:176.
     bufPush /out u8:33.
     pushUlebU32 /scratchDelta /out.
     bufPush /out u8:32.
@@ -1067,7 +1056,7 @@ pub v/void/emitTableGrowSeq u32/tableIdx i64/declMaxElems
     bufPush /out u8:114.
     bufPush /out u8:4.
     bufPush /out u8:127.
-    if /chargeQuota } emitDeduct1 /idx /out.
+    if /chargeQuota emitDeduct1 /idx /out.
     bufPush /out u8:65.
     pushSlebI32 i32:-1 /out.
     bufPush /out u8:33.
@@ -1154,10 +1143,11 @@ pub v/void/emitTableGrowSeq u32/tableIdx i64/declMaxElems
     bufPush /out u8:36.
     pushUlebU32 field /idx u32:12 } /out.
     bufPush /out u8:11.
+    bufFreeze /out.
 
 : Encodes `$__ctb_suspend_yield` (`() -> ()`, body `(unreachable)`).
 pub v/l/u8/encodeSuspendYieldBody
-    b"/x00/x00/x0b".
+    b"/0/0/v".
 
 : Encodes `$__ctb_deduct` (`(param $cost i64) -> ()`), calling
 : `$__ctb_suspend_yield` on exhaustion before re-testing in a loop.

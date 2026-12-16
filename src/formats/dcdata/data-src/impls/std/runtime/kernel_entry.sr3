@@ -59,7 +59,7 @@ use std/runtime/kernel_replay: normalizeWasmReplayLogDcs }.
 : against a synthetic watermark-free graph) -> `(cli, watermark)`.
 v/tup: capClient u128 }/readHeadWatermark capClient/cliIn
     if field /cliIn hasPinOverride:
-        return tupNew: /cliIn field /cliIn pinOverride: }.
+        return tupNew: /cliIn field /cliIn pinOverride: } }.
     const capU128ListRes/wm queryWatermark /cliIn.
     const capClient/cli field /wm cli:.
     if and field /wm ok: } gt len field /wm ids: } } u64:0
@@ -120,10 +120,8 @@ v/capCallRes/invokePinnedDcsRoutine capClient/outerCliIn u128/effPin
 pub v/dcs/preparePinnedDisplayFrame dcs/doc
     const l/dc/toks dcsToList /doc.
     match scanFirstPinDescription /toks
-        case none:
-            prepareDisplayFrame /doc.
-        case err l/dc/eToks:
-            dcsFromList /eToks.
+        case none: prepareDisplayFrame /doc.
+        case err l/dc/eToks: dcsFromList /eToks.
         case some pinScanHit/hit:
             const tup: capClient u128 }/wm
                 readHeadWatermark emptyClient.
@@ -148,7 +146,7 @@ pub v/dcs/renderPinnedTeletypeDcs dcs/req
     const l/dc/toks dcsToList /req.
     const u64/p0 skipAllComments /toks u64:0.
     if eq dcAtOr /toks /p0 dc:0 } /dcResolveToPin
-        const u64/p1 skipAllComments /toks add /p0 u64:1.
+        const u64/p1 skipAllComments /toks wrapAdd /p0 u64:1.
         match parsePinDescriptionAt /toks /p1
             case some u128Step/ps:
                 const l/dc/frameToks
@@ -166,13 +164,13 @@ pub v/dcs/renderPinnedTeletypeDcs dcs/req
                 const u128/floor firstGraphRendererPin.
                 const u128/effPin if lt /pinId /floor } /floor /pinId.
                 const capCallRes/res
-                    invokePinnedDcsRoutine field /wm u32:0
+                    invokePinnedDcsRoutine
+                        field /wm u32:0
                         /effPin
                         dcFromU128 u128:8590015101
                         /frameToks.
                 return dcsFromList field /res payload:.
-            case err l/dc/eToks:
-                return dcsFromList /eToks.
+            case err l/dc/eToks: return dcsFromList /eToks.
             case none:
                 return
                     dcsFromList
@@ -185,11 +183,9 @@ pub v/dcs/renderPinnedTeletypeDcs dcs/req
 pub v/dcs/compileDocumentWithNestedKernel dcs/doc
     const l/dc/toks dcsToList /doc.
     const l/dc/elevErr verifyOrdinaryDocNoElevation /toks.
-    if gt len /elevErr } u64:0
-        return dcsFromList /elevErr.
+    if gt len /elevErr } u64:0 } return dcsFromList /elevErr.
     match scanFirstPinDescription /toks
-        case err l/dc/eToks:
-            dcsFromList /eToks.
+        case err l/dc/eToks: dcsFromList /eToks.
         case none:
             const capCallRes/res
                 evalConvertBodyWithClient emptyClient } /toks.
@@ -203,8 +199,7 @@ pub v/dcs/compileDocumentWithNestedKernel dcs/doc
             if and gt /headId u128:0 } lt /pinId /headId
                 const tup: capClient b l/dc }/pr
                     pinClientTo /cli /pinId.
-                set /cli
-                    mergePinnedClientCache /cli field /pr u32:0.
+                set /cli mergePinnedClientCache /cli field /pr u32:0.
                 if not field /pr u32:1
                     return dcsFromList field /pr u32:2.
                 let capClient/pCli field /pr u32:0.
@@ -230,15 +225,12 @@ pub v/dcs/compileDocumentWithNestedKernel dcs/doc
 : Attempts to extract 76 raw Latin-1 config bytes (`U+0000`..`U+00FF`)
 : from `tokens` -> `(isLatin1Config, rawBytes)`.
 v/tup: b l/u8 }/tryExtractLatin1ConfigBytes l/dc/tokens
-    if eq len /tokens } u64:0
-        return tupNew: true b"" }.
-    if ne len /tokens } u64:76
-        return tupNew: false b"" }.
+    if eq len /tokens } u64:0 } return tupNew: true b"" }.
+    if ne len /tokens } u64:76 } return tupNew: false b"" }.
     let buf/u8/out bufNew u8: u64:76.
     foreach dc/ch: /tokens
         const u128/u u128FromDc /ch.
-        if gt /u u128:255
-            return tupNew: false b"" }.
+        if gt /u u128:255 } return tupNew: false b"" }.
         match conv u8: /u
             case ok u8/b: bufPush /out /b.
             case err error/_e: return tupNew: false b"" }.

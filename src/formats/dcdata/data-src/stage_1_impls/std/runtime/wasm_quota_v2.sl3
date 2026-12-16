@@ -30,15 +30,35 @@ use std/runtime/wasm_quota_types:
     expResumeTargetOp expWasmStart expCapabilityYield expSuspendYield
     quotaIndices exportRec isDetValtypeByte isDetSingleByteOpcode
     isDetFcSubop isDetFdSubop startsWithPrefix readByte readUlebU32
-    skipLeb skipBlocktype skipMemarg pushUlebU32 pushSlebI32
-    pushSlebI64 pushName pushSection
+    skipLeb skipBlocktype skipMemarg encodeUlebU32 encodeSlebI32
+    encodeSlebI64 encodeName encodeSection
 }.
 use std/runtime/wasm_quota_mem:
-    parsedWasmModule emitClampedTableSection emitDeduct1
-    emitBulkDeduct emitMemoryGrowSeq emitTableGrowSeq
+    parsedWasmModule encodeClampedTableSection encodeDeduct1
+    encodeBulkDeduct encodeMemoryGrowSeq encodeTableGrowSeq
     encodeSuspendYieldBody encodeDeductHelperBody
     encodeDeduct1HelperBody
 }.
+
+: Appends ULEB128 `v` to `out`.
+v/void/pushUlebU32 u32/v buf/u8/out
+    bufExtend /out encodeUlebU32 /v.
+
+: Appends `s32` SLEB128 `v` to `out`.
+v/void/pushSlebI32 i32/v buf/u8/out
+    bufExtend /out encodeSlebI32 /v.
+
+: Appends `s64` SLEB128 `v` to `out`.
+v/void/pushSlebI64 i64/v buf/u8/out
+    bufExtend /out encodeSlebI64 /v.
+
+: Appends length-prefixed `nm` to `out`.
+v/void/pushName l/u8/nm buf/u8/out
+    bufExtend /out encodeName /nm.
+
+: Appends section `secId` + `pay` to `out`.
+v/void/pushSection u8/secId l/u8/pay buf/u8/out
+    bufExtend /out encodeSection /secId /pay.
 
 : V2 control-flow frame `(0=isLoop, 1=savedOps, 2=hasThenEnd,
 : 3=thenEndOps)`.
@@ -72,23 +92,14 @@ pub v/tup: b v2Planner }/v2BeforeOrdinaryOp v2Planner/pl
                 false structNew v2Planner: u32:256 l/v2Frame: } }
             }
         in structNew v2Planner: u32:256 l/v2Frame: } }
-        out
-            tupNew:
-                true structNew v2Planner: u32:1 l/v2Frame: } }
-            }
+        out tupNew: true structNew v2Planner: u32:1 l/v2Frame: } } }
     const u32/cur field /pl u32:0.
     if ge /cur /v2MaxStraightLineOps
-        tupNew:
-            true
-            structNew v2Planner: u32:1 field /pl u32:1 } }
-        }.
+        tupNew: true structNew v2Planner: u32:1 field /pl u32:1 } } }.
     else
         tupNew:
             false
-            structNew v2Planner:
-                add /cur u32:1
-                field /pl u32:1
-            }
+            structNew v2Planner: add /cur u32:1 } field /pl u32:1 } }
         }.
 
 : Updates `pl` before a `block` or `if` header -> `(emitCp, nextPl)`.
@@ -117,7 +128,10 @@ pub v/v2Planner/v2OnElse v2Planner/pl
     bufExtend /nb slice /st u64:0 /topIdx.
     bufPush /nb
         structNew v2Frame:
-            false field /top u32:1 } true field /pl u32:0
+            false
+            field /top u32:1
+            true
+            field /pl u32:0
         }.
     structNew v2Planner: field /top u32:1 } bufFreeze /nb } }.
 
@@ -129,13 +143,9 @@ pub v/v2Planner/v2OnEnd v2Planner/pl
     const u64/topIdx sub /n u64:1.
     const v2Frame/top get /st /topIdx.
     const l/v2Frame/popped slice /st u64:0 /topIdx.
-    if field /top u32:0
-        return structNew v2Planner: u32:0 /popped }.
+    if field /top u32:0 } return structNew v2Planner: u32:0 /popped }.
     const u32/altOps
-        if field /top u32:2
-            field /top u32:3.
-        else
-            field /top u32:1.
+        if field /top u32:2 } field /top u32:3 } field /top u32:1.
     const u32/cur field /pl u32:0.
     const u32/mx if gt /cur /altOps } /cur /altOps.
     structNew v2Planner: /mx /popped }.
@@ -146,8 +156,8 @@ pub v/v2Planner/v2BeforeBulkOrGrow v2Planner/pl
 
 : Parses function local declarations at `bodyBytes[0..]` ->
 : `(ok, errMsg, codeStart, totalLocals, localRuns)`.
-pub v/tup: b l/u8 u64 u32 l/localRun }/parseFuncLocals
-        l/u8/bodyBytes u32/numParams
+pub v/tup: b l/u8 u64 u32 l/localRun }/parseFuncLocals l/u8/bodyBytes
+        u32/numParams
     const tup: b u32 u64 }/nr readUlebU32 /bodyBytes u64:0.
     if not field /nr u32:0
         return
@@ -168,17 +178,15 @@ pub v/tup: b l/u8 u64 u32 l/localRun }/parseFuncLocals
                     false b"Invalid WASM local run size" u64:0 u32:0
                     l/localRun: }
                 }.
-        const tup: b u8 u64 }/vr
-            readByte /bodyBytes field /cr u32:2.
+        const tup: b u8 u64 }/vr readByte /bodyBytes field /cr u32:2.
         if
             or
                 not field /vr u32:0
                 not isDetValtypeByte field /vr u32:1
             return
                 tupNew:
-                    false
-                    b"Unsupported WASM local value type"
-                    u64:0 u32:0 l/localRun: }
+                    false b"Unsupported WASM local value type" u64:0
+                    u32:0 l/localRun: }
                 }.
         set /tot add /tot conv u64: field /cr u32:1.
         if gt /tot u64:4294967290
@@ -188,22 +196,24 @@ pub v/tup: b l/u8 u64 u32 l/localRun }/parseFuncLocals
                     u32:0 l/localRun: }
                 }.
         bufPush /runs
-            structNew localRun: field /cr u32:1 } field /vr u32:1 }.
+            structNew localRun: field /cr u32:1 } field /vr u32:1 } }.
         set /p field /vr u32:2.
         set /i add /i u32:1.
     tupNew: true b"" /p conv u32: /tot } bufFreeze /runs } }.
 
 : Encodes `runs` (plus two extra `i32` scratch locals when
-: `addScratch` is true) into `out`.
-pub v/void/encodeLocalsHeader l/localRun/runs b/addScratch buf/u8/out
+: `addScratch` is true).
+pub v/l/u8/encodeLocalsHeader l/localRun/runs b/addScratch
+    let buf/u8/out bufNew u8: add mul len /runs } u64:3 } u64:8.
     const u32/extra if /addScratch u32:1 u32:0.
-    pushUlebU32 add conv u32: len /runs } /extra } /out.
+    pushUlebU32 add conv u32: len /runs } } /extra } /out.
     foreach localRun/lr: /runs
         pushUlebU32 field /lr u32:0 } /out.
         bufPush /out field /lr u32:1.
     if /addScratch
         pushUlebU32 u32:2 /out.
         bufPush /out u8:127.
+    bufFreeze /out.
 
 : Scans operands of a non-block instruction starting at `pos` (after
 : reading `opcode`) -> `(ok, errMsg, kindTag, immIdx, nextPos)` where
@@ -216,26 +226,23 @@ pub v/tup: b l/u8 u8 u32 u64 }/scanNonBlockInstr l/u8/bytes u8/opcode
         if not field /mr u32:0
             return
                 tupNew:
-                    false b"Invalid memory.grow index" u8:0 u32:0
-                    /pos
+                    false b"Invalid memory.grow index" u8:0 u32:0 /pos
                 }.
         return
             tupNew:
-                true b"" u8:2 field /mr u32:1 } field /mr u32:2
+                true b"" u8:2
+                field /mr u32:1
+                field /mr u32:2
             }.
     if eq /opcode u8:251
         return
             tupNew:
-                false
-                b"WASM 0xFB GC opcode page is unsupported"
-                u8:0 u32:0 /pos
+                false b"WASM 0xFB GC opcode page is unsupported" u8:0
+                u32:0 /pos
             }.
     if eq /opcode u8:252
         const tup: b u32 u64 }/sr readUlebU32 /bytes /pos.
-        if
-            or
-                not field /sr u32:0
-                not isDetFcSubop field /sr u32:1
+        if or not field /sr u32:0 } } not isDetFcSubop field /sr u32:1
             return
                 tupNew:
                     false
@@ -254,19 +261,18 @@ pub v/tup: b l/u8 u8 u32 u64 }/scanNonBlockInstr l/u8/bytes u8/opcode
             if not field /i1 u32:0
                 return
                     tupNew:
-                        false b"Truncated 0xFC bulk op immediate"
-                        u8:0 u32:0 /pos
+                        false b"Truncated 0xFC bulk op immediate" u8:0
+                        u32:0 /pos
                     }.
             const tup: b u32 u64 }/i2
                 readUlebU32 /bytes field /i1 u32:2.
             if not field /i2 u32:0
                 return
                     tupNew:
-                        false b"Truncated 0xFC bulk op immediate"
-                        u8:0 u32:0 /pos
+                        false b"Truncated 0xFC bulk op immediate" u8:0
+                        u32:0 /pos
                     }.
-            return
-                tupNew: true b"" u8:1 u32:0 field /i2 u32:2 }.
+            return tupNew: true b"" u8:1 u32:0 field /i2 u32:2 } }.
         if or eq /subop u32:11 } eq /subop u32:17
             const tup: b u32 u64 }/ix readUlebU32 /bytes /p.
             if not field /ix u32:0
@@ -275,34 +281,32 @@ pub v/tup: b l/u8 u8 u32 u64 }/scanNonBlockInstr l/u8/bytes u8/opcode
                         false b"Truncated 0xFC fill immediate" u8:0
                         u32:0 /pos
                     }.
-            return
-                tupNew: true b"" u8:1 u32:0 field /ix u32:2 }.
+            return tupNew: true b"" u8:1 u32:0 field /ix u32:2 } }.
         if eq /subop u32:15
             const tup: b u32 u64 }/ix readUlebU32 /bytes /p.
             if not field /ix u32:0
                 return
                     tupNew:
-                        false b"Truncated table.grow index" u8:0
-                        u32:0 /pos
+                        false b"Truncated table.grow index" u8:0 u32:0
+                        /pos
                     }.
             return
                 tupNew:
-                    true b"" u8:3 field /ix u32:1 } field /ix u32:2
+                    true b"" u8:3
+                    field /ix u32:1
+                    field /ix u32:2
                 }.
         const tup: b u32 u64 }/ix readUlebU32 /bytes /p.
         if not field /ix u32:0
             return
                 tupNew:
-                    false b"Truncated 0xFC index immediate" u8:0
-                    u32:0 /pos
+                    false b"Truncated 0xFC index immediate" u8:0 u32:0
+                    /pos
                 }.
-        return tupNew: true b"" u8:0 u32:0 field /ix u32:2 }.
+        return tupNew: true b"" u8:0 u32:0 field /ix u32:2 } }.
     if eq /opcode u8:253
         const tup: b u32 u64 }/sr readUlebU32 /bytes /pos.
-        if
-            or
-                not field /sr u32:0
-                not isDetFdSubop field /sr u32:1
+        if or not field /sr u32:0 } } not isDetFdSubop field /sr u32:1
             return
                 tupNew:
                     false
@@ -321,14 +325,14 @@ pub v/tup: b l/u8 u8 u32 u64 }/scanNonBlockInstr l/u8/bytes u8/opcode
                     tupNew:
                         false b"Invalid SIMD memarg" u8:0 u32:0 /pos
                     }.
-            return tupNew: true b"" u8:0 u32:0 field /mm u32:1 }.
+            return tupNew: true b"" u8:0 u32:0 field /mm u32:1 } }.
         if or eq /subop u32:12 } eq /subop u32:13
             const u64/p16 add /p u64:16.
             if gt /p16 len /bytes
                 return
                     tupNew:
-                        false b"Truncated 16-byte SIMD immediate"
-                        u8:0 u32:0 /pos
+                        false b"Truncated 16-byte SIMD immediate" u8:0
+                        u32:0 /pos
                     }.
             return tupNew: true b"" u8:0 u32:0 /p16 }.
         if and ge /subop u32:21 } le /subop u32:34
@@ -339,7 +343,7 @@ pub v/tup: b l/u8 u8 u32 u64 }/scanNonBlockInstr l/u8/bytes u8/opcode
                         false b"Truncated SIMD lane immediate" u8:0
                         u32:0 /pos
                     }.
-            return tupNew: true b"" u8:0 u32:0 field /ln u32:2 }.
+            return tupNew: true b"" u8:0 u32:0 field /ln u32:2 } }.
         if and ge /subop u32:84 } le /subop u32:91
             const tup: b u64 }/mm skipMemarg /bytes /p.
             if not field /mm u32:0
@@ -348,21 +352,19 @@ pub v/tup: b l/u8 u8 u32 u64 }/scanNonBlockInstr l/u8/bytes u8/opcode
                         false b"Invalid SIMD lane memarg" u8:0 u32:0
                         /pos
                     }.
-            const tup: b u8 u64 }/ln
-                readByte /bytes field /mm u32:1.
+            const tup: b u8 u64 }/ln readByte /bytes field /mm u32:1.
             if not field /ln u32:0
                 return
                     tupNew:
-                        false b"Truncated SIMD memarg lane" u8:0
-                        u32:0 /pos
+                        false b"Truncated SIMD memarg lane" u8:0 u32:0
+                        /pos
                     }.
-            return tupNew: true b"" u8:0 u32:0 field /ln u32:2 }.
+            return tupNew: true b"" u8:0 u32:0 field /ln u32:2 } }.
         return tupNew: true b"" u8:0 u32:0 /p }.
     if not isDetSingleByteOpcode /opcode
         return
             tupNew:
-                false
-                b"Non-deterministic or unsupported WASM opcode"
+                false b"Non-deterministic or unsupported WASM opcode"
                 u8:0 u32:0 /pos
             }.
     if or eq /opcode u8:16 } eq /opcode u8:18
@@ -375,7 +377,9 @@ pub v/tup: b l/u8 u8 u32 u64 }/scanNonBlockInstr l/u8/bytes u8/opcode
                 }.
         return
             tupNew:
-                true b"" u8:4 field /ix u32:1 } field /ix u32:2
+                true b"" u8:4
+                field /ix u32:1
+                field /ix u32:2
             }.
     if
         or
@@ -399,10 +403,10 @@ pub v/tup: b l/u8 u8 u32 u64 }/scanNonBlockInstr l/u8/bytes u8/opcode
         if not field /ix u32:0
             return
                 tupNew:
-                    false b"Truncated WASM index immediate" u8:0
-                    u32:0 /pos
+                    false b"Truncated WASM index immediate" u8:0 u32:0
+                    /pos
                 }.
-        return tupNew: true b"" u8:0 u32:0 field /ix u32:2 }.
+        return tupNew: true b"" u8:0 u32:0 field /ix u32:2 } }.
     if or eq /opcode u8:17 } eq /opcode u8:19
         const tup: b u32 u64 }/t1 readUlebU32 /bytes /pos.
         if not field /t1 u32:0
@@ -411,15 +415,14 @@ pub v/tup: b l/u8 u8 u32 u64 }/scanNonBlockInstr l/u8/bytes u8/opcode
                     false b"Truncated call_indirect type index" u8:0
                     u32:0 /pos
                 }.
-        const tup: b u32 u64 }/t2
-            readUlebU32 /bytes field /t1 u32:2.
+        const tup: b u32 u64 }/t2 readUlebU32 /bytes field /t1 u32:2.
         if not field /t2 u32:0
             return
                 tupNew:
                     false b"Truncated call_indirect table index" u8:0
                     u32:0 /pos
                 }.
-        return tupNew: true b"" u8:0 u32:0 field /t2 u32:2 }.
+        return tupNew: true b"" u8:0 u32:0 field /t2 u32:2 } }.
     if eq /opcode u8:14
         const tup: b u32 u64 }/cr readUlebU32 /bytes /pos.
         if not field /cr u32:0
@@ -467,19 +470,19 @@ pub v/tup: b l/u8 u8 u32 u64 }/scanNonBlockInstr l/u8/bytes u8/opcode
         if not field /mm u32:0
             return
                 tupNew:
-                    false b"Invalid load/store memarg" u8:0 u32:0
+                    false b"Invalid load//store memarg" u8:0 u32:0
                     /pos
                 }.
-        return tupNew: true b"" u8:0 u32:0 field /mm u32:1 }.
+        return tupNew: true b"" u8:0 u32:0 field /mm u32:1 } }.
     if or eq /opcode u8:65 } eq /opcode u8:208
         const tup: b u64 }/sk skipLeb /bytes /pos u64:5.
         if not field /sk u32:0
             return
                 tupNew:
-                    false b"Invalid i32/ref LEB128 immediate" u8:0
+                    false b"Invalid i32//ref LEB128 immediate" u8:0
                     u32:0 /pos
                 }.
-        return tupNew: true b"" u8:0 u32:0 field /sk u32:1 }.
+        return tupNew: true b"" u8:0 u32:0 field /sk u32:1 } }.
     if eq /opcode u8:66
         const tup: b u64 }/sk skipLeb /bytes /pos u64:10.
         if not field /sk u32:0
@@ -488,15 +491,14 @@ pub v/tup: b l/u8 u8 u32 u64 }/scanNonBlockInstr l/u8/bytes u8/opcode
                     false b"Invalid i64 LEB128 immediate" u8:0 u32:0
                     /pos
                 }.
-        return tupNew: true b"" u8:0 u32:0 field /sk u32:1 }.
+        return tupNew: true b"" u8:0 u32:0 field /sk u32:1 } }.
     tupNew: true b"" u8:0 u32:0 /pos }.
 
 : Instruments a single V2 WASM function body with `deduct-before-
 : effect` checkpoints and memory/table growth guards -> `(ok,
 : bytesOrErr)`.
-pub v/tup: b l/u8 }/instrumentV2FuncBody l/u8/bodyBytes
-        u32/numParams l/i64/memDeclMax l/i64/tableDeclMax
-        quotaIndices/idx
+pub v/tup: b l/u8 }/instrumentV2FuncBody l/u8/bodyBytes u32/numParams
+        l/i64/memDeclMax l/i64/tableDeclMax quotaIndices/idx
     const tup: b l/u8 u64 u32 l/localRun }/lr
         parseFuncLocals /bodyBytes /numParams.
     if not field /lr u32:0
@@ -506,8 +508,8 @@ pub v/tup: b l/u8 }/instrumentV2FuncBody l/u8/bodyBytes
     const u32/scratchRes add /scratchDelta u32:1.
     const u64/n len /bodyBytes.
     let buf/u8/out bufNew u8: add mul /n u64:2 } u64:32.
-    encodeLocalsHeader field /lr u32:4 } true /out.
-    emitDeduct1 /idx /out.
+    bufExtend /out encodeLocalsHeader field /lr u32:4 } true.
+    bufExtend /out encodeDeduct1 /idx.
     let v2Planner/pl v2New.
     let b/sawFinalEnd false.
     while lt /pos /n
@@ -533,15 +535,15 @@ pub v/tup: b l/u8 }/instrumentV2FuncBody l/u8/bodyBytes
             set /pos field /bt u32:1.
             bufExtend /out slice /bodyBytes /instrStart /pos.
             set /pl v2OnLoopHeader /pl.
-            emitDeduct1 /idx /out.
+            bufExtend /out encodeDeduct1 /idx.
         elif or eq /op u8:2 } eq /op u8:4
             const tup: b u64 }/bt skipBlocktype /bodyBytes /pos.
             if not field /bt u32:0
-                return tupNew: false b"Invalid block/if blocktype" }.
+                return tupNew: false b"Invalid block//if blocktype" }.
             set /pos field /bt u32:1.
             const tup: b v2Planner }/bp v2BeforeBlockOrIf /pl.
             set /pl field /bp u32:1.
-            if field /bp u32:0 } emitDeduct1 /idx /out.
+            if field /bp u32:0 } bufExtend /out encodeDeduct1 /idx.
             bufExtend /out slice /bodyBytes /instrStart /pos.
         else
             const tup: b l/u8 u8 u32 u64 }/sc
@@ -555,40 +557,39 @@ pub v/tup: b l/u8 }/instrumentV2FuncBody l/u8/bodyBytes
                 if ge conv u64: /imm } len /memDeclMax
                     return
                         tupNew:
-                            false
-                            b"memory.grow index out of bounds"
+                            false b"memory.grow index out of bounds"
                         }.
                 set /pl v2BeforeBulkOrGrow /pl.
-                emitMemoryGrowSeq /imm
-                    get /memDeclMax conv u64: /imm
-                    /scratchDelta
-                    /scratchRes
-                    /idx
-                    true
-                    /out.
+                bufExtend /out
+                    encodeMemoryGrowSeq /imm
+                        get /memDeclMax conv u64: /imm
+                        /scratchDelta
+                        /scratchRes
+                        /idx
+                        true.
             elif eq /kind u8:3
                 if ge conv u64: /imm } len /tableDeclMax
                     return
                         tupNew:
-                            false
-                            b"table.grow index out of bounds"
+                            false b"table.grow index out of bounds"
                         }.
                 set /pl v2BeforeBulkOrGrow /pl.
-                emitTableGrowSeq /imm
-                    get /tableDeclMax conv u64: /imm
-                    /scratchDelta
-                    /scratchRes
-                    /idx
-                    true
-                    /out.
+                bufExtend /out
+                    encodeTableGrowSeq /imm
+                        get /tableDeclMax conv u64: /imm
+                        /scratchDelta
+                        /scratchRes
+                        /idx
+                        true.
             elif eq /kind u8:1
                 set /pl v2BeforeBulkOrGrow /pl.
-                emitBulkDeduct /scratchDelta /idx /out.
+                bufExtend /out encodeBulkDeduct /scratchDelta /idx.
                 bufExtend /out slice /bodyBytes /instrStart /pos.
             else
                 const tup: b v2Planner }/opPl v2BeforeOrdinaryOp /pl.
                 set /pl field /opPl u32:1.
-                if field /opPl u32:0 } emitDeduct1 /idx /out.
+                if field /opPl u32:0
+                    bufExtend /out encodeDeduct1 /idx.
                 bufExtend /out slice /bodyBytes /instrStart /pos.
     if not /sawFinalEnd
         return
@@ -630,8 +631,8 @@ v/tup: b l/u8 }/validateRawGuestExports parsedWasmModule/m
             const u32/ti get /funcTypes conv u64: field /e u32:2.
             if
                 or
-                    ne get /typeParams conv u64: /ti } u32:0
-                    ne get /typeResults conv u64: /ti } u32:0
+                    ne get /typeParams conv u64: /ti } } u32:0
+                    ne get /typeResults conv u64: /ti } } u32:0
                 return
                     tupNew:
                         false
@@ -646,8 +647,8 @@ v/void/append13QuotaGlobals i64/initMem i64/initTbl buf/u8/sec
     const l/i64/inits
         l/i64:
             i64:9223372036854775807 i64:0 i64:0 i64:0 i64:0 i64:0
-            /initMem i64:65536 i64:65536 /initTbl i64:65536
-            i64:65536 i64:0
+            /initMem i64:65536 i64:65536 /initTbl i64:65536 i64:65536
+            i64:0
         }.
     let u64/k u64:0.
     while lt /k u64:13
@@ -682,7 +683,7 @@ v/void/appendQuotaExports quotaIndices/idx b/hasStart u32/startIdx
     while lt /k u64:13
         pushName get /names /k } /sec.
         bufPush /sec u8:3.
-        pushUlebU32 add /gBase conv u32: /k } /sec.
+        pushUlebU32 add /gBase conv u32: /k } } /sec.
         set /k add /k u64:1.
     pushName /expSuspendYield /sec.
     bufPush /sec u8:0.
@@ -696,7 +697,7 @@ v/void/appendQuotaExports quotaIndices/idx b/hasStart u32/startIdx
 : basic-block checkpoints -> `(ok, wasmBytesOrErr)`.
 pub v/tup: b l/u8 }/instrumentParsedModuleV2 parsedWasmModule/m
     const tup: b l/u8 }/ev validateRawGuestExports /m.
-    if not field /ev u32:0 } return /ev.
+    if not field /ev u32:0 } } return /ev.
     const l/u32/typeParams field /m u32:1.
     const l/u32/funcTypes field /m u32:4.
     const u32/numTypes conv u32: len /typeParams.
@@ -709,8 +710,7 @@ pub v/tup: b l/u8 }/instrumentParsedModuleV2 parsedWasmModule/m
     const u32/gBase conv u32: len field /m u32:15.
     const quotaIndices/idx
         structNew quotaIndices:
-            /suspendYieldIdx /deductIdx /deduct1Idx
-            /gBase
+            /suspendYieldIdx /deductIdx /deduct1Idx /gBase
             add /gBase u32:1
             add /gBase u32:2
             add /gBase u32:3
@@ -726,22 +726,21 @@ pub v/tup: b l/u8 }/instrumentParsedModuleV2 parsedWasmModule/m
         }.
     let buf/u8/out bufNew u8: u64:512.
     bufExtend /out /wasmMagicHeader.
-    let buf/u8/tSec bufNew u8: add len field /m u32:0 } u64:12.
+    let buf/u8/tSec bufNew u8: add len field /m u32:0 } } u64:12.
     pushUlebU32 add /numTypes u32:2 } /tSec.
     bufExtend /tSec field /m u32:0.
-    bufExtend /tSec b"/x60/x01/x7e/x00/x60/x00/x00".
+    bufExtend /tSec b"`/x01~/0`/0/0".
     pushSection u8:1 bufFreeze /tSec } /out.
-    let buf/u8/fSec bufNew u8: add len field /m u32:3 } u64:12.
+    let buf/u8/fSec bufNew u8: add len field /m u32:3 } } u64:12.
     pushUlebU32 add /numFuncs u32:3 } /fSec.
     bufExtend /fSec field /m u32:3.
     pushUlebU32 /voidTypeIdx /fSec.
     pushUlebU32 /deductTypeIdx /fSec.
     pushUlebU32 /voidTypeIdx /fSec.
     pushSection u8:3 bufFreeze /fSec } /out.
-    emitClampedTableSection /m /out.
-    if field /m u32:10
-        pushSection u8:5 field /m u32:11 } /out.
-    let buf/u8/gSec bufNew u8: add len field /m u32:14 } u64:112.
+    bufExtend /out encodeClampedTableSection /m.
+    if field /m u32:10 } pushSection u8:5 field /m u32:11 } /out.
+    let buf/u8/gSec bufNew u8: add len field /m u32:14 } } u64:112.
     pushUlebU32 add /gBase u32:13 } /gSec.
     bufExtend /gSec field /m u32:14.
     append13QuotaGlobals
@@ -751,15 +750,13 @@ pub v/tup: b l/u8 }/instrumentParsedModuleV2 parsedWasmModule/m
     pushSection u8:6 bufFreeze /gSec } /out.
     const u32/numGuestExps conv u32: len field /m u32:17.
     const u32/extraExps if field /m u32:18 } u32:15 u32:14.
-    let buf/u8/eSec bufNew u8: add len field /m u32:16 } u64:384.
+    let buf/u8/eSec bufNew u8: add len field /m u32:16 } } u64:384.
     pushUlebU32 add /numGuestExps /extraExps } /eSec.
     bufExtend /eSec field /m u32:16.
     appendQuotaExports /idx field /m u32:18 } field /m u32:19 } /eSec.
     pushSection u8:7 bufFreeze /eSec } /out.
-    if field /m u32:20
-        pushSection u8:9 field /m u32:21 } /out.
-    if field /m u32:22
-        pushSection u8:12 field /m u32:23 } /out.
+    if field /m u32:20 } pushSection u8:9 field /m u32:21 } /out.
+    if field /m u32:22 } pushSection u8:12 field /m u32:23 } /out.
     const l/l/u8/bodies field /m u32:24.
     let buf/l/u8/rewritten
         bufNew l/u8: add conv u64: /numFuncs } u64:3.
@@ -774,7 +771,7 @@ pub v/tup: b l/u8 }/instrumentParsedModuleV2 parsedWasmModule/m
                 field /m u32:12
                 field /m u32:8
                 /idx.
-        if not field /rb u32:0 } return /rb.
+        if not field /rb u32:0 } } return /rb.
         bufPush /rewritten field /rb u32:1.
         set /fi add /fi u32:1.
     bufPush /rewritten encodeSuspendYieldBody.
@@ -782,11 +779,10 @@ pub v/tup: b l/u8 }/instrumentParsedModuleV2 parsedWasmModule/m
     bufPush /rewritten encodeDeduct1HelperBody /idx.
     const l/l/u8/finalBodies bufFreeze /rewritten.
     let buf/u8/cSec bufNew u8: u64:512.
-    pushUlebU32 conv u32: len /finalBodies } /cSec.
+    pushUlebU32 conv u32: len /finalBodies } } /cSec.
     foreach l/u8/bd: /finalBodies
-        pushUlebU32 conv u32: len /bd } /cSec.
+        pushUlebU32 conv u32: len /bd } } /cSec.
         bufExtend /cSec /bd.
     pushSection u8:10 bufFreeze /cSec } /out.
-    if field /m u32:25
-        pushSection u8:11 field /m u32:26 } /out.
+    if field /m u32:25 } pushSection u8:11 field /m u32:26 } /out.
     tupNew: true bufFreeze /out } }.

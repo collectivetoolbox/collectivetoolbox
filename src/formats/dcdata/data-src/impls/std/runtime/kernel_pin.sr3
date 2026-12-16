@@ -84,7 +84,7 @@ pub v/u32/eraAccountingVersionForPin u128/pinId
         out u32:2
         in u128:8590054126
         out u32:3
-    if lt /pinId firstV3AccountingPin } u32:2 u32:3.
+    if lt /pinId firstV3AccountingPin } } u32:2 u32:3.
 
 : Verifies that an ordinary document does not assert `Dc 527 = true`
 : or inline `Dc 635 = Dc 636` bundled seed-graph provenance; returns
@@ -97,10 +97,10 @@ pub v/l/dc/verifyOrdinaryDocNoElevation l/dc/docTokens
     const u64/n len /docTokens.
     if lt /n u64:2 } return l/dc: }.
     let u64/i u64:0.
-    const u64/lim sub /n u64:1.
+    const u64/lim wrapSub /n u64:1.
     while lt /i /lim
         const dc/a dcAtOr /docTokens /i dc:0.
-        const dc/b dcAtOr /docTokens add /i u64:1 } dc:0.
+        const dc/b dcAtOr /docTokens wrapAdd /i u64:1 } dc:0.
         if and eq /a /dcRoleSup } eq /b /dcBooleanTrue
             return
                 errRecord
@@ -114,9 +114,9 @@ pub v/l/dc/verifyOrdinaryDocNoElevation l/dc/docTokens
             return
                 errRecord
                     concat
-                        b"Ordinary user document cannot elevate "
-                        b"privilege via inline Dc 635/636 provenance".
-        set /i add /i u64:1.
+                        b"Ordinary user document cannot elevate"
+                        b" privilege via inline Dc 635//636".
+        set /i wrapAdd /i u64:1.
     l/dc: }.
 
 : Maps an opener Short Dc ID (`literal`, `identifier`, `binary`, or
@@ -149,15 +149,13 @@ pub v/pinScanRes/scanFirstPinDescription l/dc/docTokens
             l/dc:
                 /dcBeginLiteral
                 /dcGlobalGraphSystemBlockMostRecentNodeId
-                dcFromU128 u128:8589934592
-                /dcEndLiteral
+                dc:l8589934592 /dcEndLiteral
             }
         out pinScanRes:none
         in
             l/dc:
                 /dcGlobalGraphSystemBlockMostRecentNodeId
-                dcFromU128 u128:8589958834
-                dc:u41
+                dc:l8589958834 dc:u41
             }
         out
             pinScanRes:some
@@ -165,7 +163,7 @@ pub v/pinScanRes/scanFirstPinDescription l/dc/docTokens
                     pinTokens:
                         l/dc:
                             /dcGlobalGraphSystemBlockMostRecentNodeId
-                            dcFromU128 u128:8589958834
+                            dc:l8589958834
                         }
                     pinId: u128:8589958834
                 }
@@ -178,22 +176,21 @@ pub v/pinScanRes/scanFirstPinDescription l/dc/docTokens
             or
                 eq /sid dcShortId /dcEscape
                 eq /sid dcShortId /dcQuoteFollowingDcAsAtom
-            set /idx add /idx u64:2.
+            set /idx wrapAdd /idx u64:2.
         else
             const u32/closerSid skipCloserShortIdForOpener /sid.
             if gt /closerSid u32:0
-                set /idx add /idx u64:1.
+                set /idx wrapAdd /idx u64:1.
                 while lt /idx /n
                     const u32/inSid
                         dcShortId dcAtOr /docTokens /idx dc:0.
                     if eq /inSid dcShortId /dcEscape
-                        set /idx add /idx u64:2.
+                        set /idx wrapAdd /idx u64:2.
                     else
-                        set /idx add /idx u64:1.
+                        set /idx wrapAdd /idx u64:1.
                         if eq /inSid /closerSid } break.
             elif
-                eq
-                    /sid
+                eq /sid
                     dcShortId
                         /dcGlobalGraphSystemBlockMostRecentNodeId
                 match parsePinDescriptionAt /docTokens /idx
@@ -211,12 +208,10 @@ pub v/pinScanRes/scanFirstPinDescription l/dc/docTokens
                                     pinTokens: /pToks
                                     pinId: field /ps val:
                                 }.
-                    case err l/dc/eToks:
-                        return pinScanRes:err /eToks.
-                    case none:
-                        set /idx add /idx u64:1.
+                    case err l/dc/eToks: return pinScanRes:err /eToks.
+                    case none: set /idx wrapAdd /idx u64:1.
             else
-                set /idx add /idx u64:1.
+                set /idx wrapAdd /idx u64:1.
     pinScanRes:none.
 
 : Quotes `docTokens` as a typed `[string]` literal
@@ -230,7 +225,7 @@ pub v/l/dc/quoteDocAsStringLiteral l/dc/docTokens
                 /dcEndTypeDef dc:u41 /dcEscape /dcEndLiteral
                 /dcEndLiteral
             }
-    let buf/dc/out bufNew dc: add len /docTokens } u64:6.
+    let buf/dc/out bufNew dc: wrapAdd len /docTokens } u64:6.
     bufPush /out /dcBeginLiteral.
     bufPush /out /dcBeginTypeDef.
     bufPush /out /dcTypeString.
@@ -252,68 +247,95 @@ v/u32/readLeU32At l/u8/bs u64/pos
     bitOr
         conv u32: u8AtOr /bs /pos u8:0
         bitOr
-            shl conv u32: u8AtOr /bs add /pos u64:1 } u8:0 } } u32:8
+            wrapMul
+                conv u32: u8AtOr /bs wrapAdd /pos u64:1 } u8:0
+                u32:256
             bitOr
-                shl
-                    conv u32: u8AtOr /bs add /pos u64:2 } u8:0
-                    u32:16
-                shl
-                    conv u32: u8AtOr /bs add /pos u64:3 } u8:0
-                    u32:24.
+                wrapMul
+                    conv u32: u8AtOr /bs wrapAdd /pos u64:2 } u8:0
+                    u32:65536
+                wrapMul
+                    conv u32: u8AtOr /bs wrapAdd /pos u64:3 } u8:0
+                    u32:16777216.
 
 : Reads a little-endian `u64` at `pos` in `bs`.
 v/u64/readLeU64At l/u8/bs u64/pos
     bitOr
         conv u64: readLeU32At /bs /pos
-        shl conv u64: readLeU32At /bs add /pos u64:4 } } u32:32.
+        wrapMul
+            conv u64: readLeU32At /bs wrapAdd /pos u64:4
+            u64:4294967296.
 
-: Appends a little-endian `u32` to `out`.
-v/void/pushLeU32 u32/v buf/u8/out
-    bufPush /out conv u8: bitAnd /v u32:255.
-    bufPush /out conv u8: bitAnd shr /v u32:8 } u32:255.
-    bufPush /out conv u8: bitAnd shr /v u32:16 } u32:255.
-    bufPush /out conv u8: bitAnd shr /v u32:24 } u32:255.
+: Masks the low 8 bits of `v` into `u8`.
+v/u8/lowByteU8 u32/v
+    : Reason for fallback: bitAnd with 255 masks operand to 0..=255,
+    : which always fits in u8.
+    unwrapOr conv u8: bitAnd /v u32:255 } } u8:0.
 
-: Appends a little-endian `u64` to `out`.
-v/void/pushLeU64 u64/v buf/u8/out
-    pushLeU32 conv u32: bitAnd /v u64:4294967295 } /out.
-    pushLeU32 conv u32: shr /v u32:32 } /out.
+: Masks the low 32 bits of `v` into `u32`.
+v/u32/lowU32FromU64 u64/v
+    : Reason for fallback: bitAnd with 0xFFFF_FFFF masks operand to
+    : 0..=u32::MAX, which always fits in u32.
+    unwrapOr conv u32: bitAnd /v u64:4294967295 } } u32:0.
+
+: Logical right shift of `v` by a fixed byte-shift count (`< 32`).
+v/u32/fixedShrU32 u32/v u32/bits
+    : Reason for fallback: callers pass fixed constants 8, 16, or 24
+    : (< 32), so shr never fails.
+    unwrapOr shr /v /bits } u32:0.
+
+: Logical right shift of `v` by a fixed word-shift count (`32`).
+v/u64/fixedShrU64 u64/v u32/bits
+    : Reason for fallback: callers pass fixed constant 32 (< 64), so
+    : shr never fails.
+    unwrapOr shr /v /bits } u64:0.
+
+: Encodes a little-endian `u32` as 4 bytes.
+v/l/u8/encodeLeU32 u32/v
+    l/u8:
+        lowByteU8 /v
+        lowByteU8 fixedShrU32 /v u32:8
+        lowByteU8 fixedShrU32 /v u32:16
+        lowByteU8 fixedShrU32 /v u32:24
+    }.
+
+: Encodes a little-endian `u64` as 8 bytes.
+v/l/u8/encodeLeU64 u64/v
+    concat
+        encodeLeU32 lowU32FromU64 /v
+        encodeLeU32 lowU32FromU64 fixedShrU64 /v u32:32.
 
 : Synthesizes the canonical 76-byte V3 default `DcWasmResourceLimits`
 : configuration record.
 pub v/l/u8/defaultCanonicalLimitsBytes
     let buf/u8/out bufNew u8: u64:76.
-    pushLeU32 u32:3 /out.
-    pushLeU64 u64:10000000 /out.
-    pushLeU64 u64:256 /out.
-    pushLeU64 u64:18446744073709551615 /out.
-    pushLeU64 u64:65536 /out.
-    pushLeU64 u64:18446744073709551615 /out.
-    pushLeU64 u64:4194304 /out.
-    pushLeU64 u64:16777216 /out.
-    pushLeU64 u64:1048576 /out.
-    pushLeU64 u64:16777216 /out.
+    bufExtend /out encodeLeU32 u32:3.
+    bufExtend /out encodeLeU64 u64:10000000.
+    bufExtend /out encodeLeU64 u64:256.
+    bufExtend /out encodeLeU64 u64:18446744073709551615.
+    bufExtend /out encodeLeU64 u64:65536.
+    bufExtend /out encodeLeU64 u64:18446744073709551615.
+    bufExtend /out encodeLeU64 u64:4194304.
+    bufExtend /out encodeLeU64 u64:16777216.
+    bufExtend /out encodeLeU64 u64:1048576.
+    bufExtend /out encodeLeU64 u64:16777216.
     bufFreeze /out.
 
 : Validates an optional 76-byte canonical `DcWasmResourceLimits`
 : record (`len == 0` -> canonical V3 defaults) -> `(ok, cfgOrErr)`.
 pub v/tup: b l/u8 }/validateCanonicalLimitsBytes l/u8/cfgBytes
     test
-        in b""
-        out tupNew: true defaultCanonicalLimitsBytes }
         in b"short"
         out tupNew: false b"Invalid 76-byte kernel limits length" }
     if eq len /cfgBytes } u64:0
-        return tupNew: true defaultCanonicalLimitsBytes }.
+        return tupNew: true defaultCanonicalLimitsBytes } }.
     if ne len /cfgBytes } u64:76
         return
             tupNew: false b"Invalid 76-byte kernel limits length" }.
     const u32/ver readLeU32At /cfgBytes u64:0.
     if and ne /ver u32:2 } ne /ver u32:3
         return
-            tupNew:
-                false b"Unsupported kernel accounting_version"
-            }.
+            tupNew: false b"Unsupported kernel accounting_version" }.
     if eq readLeU64At /cfgBytes u64:4 } u64:0
         return tupNew: false b"Kernel compute_quota must be > 0" }.
     if eq readLeU64At /cfgBytes u64:12 } u64:0

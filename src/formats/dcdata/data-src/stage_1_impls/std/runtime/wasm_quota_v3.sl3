@@ -30,17 +30,33 @@ use std/runtime/wasm_quota_types:
     expMaxTableElems expPhysMaxTableElems expResumeTargetOp
     expWasmStart expCapabilityYield expSuspendYield expV3Deduct
     expV3Deduct1 quotaIndices exportRec globalRec startsWithPrefix
-    readByte readUlebU32 skipBlocktype pushUlebU32 pushSlebI64
-    pushName pushSection
+    readByte readUlebU32 skipBlocktype encodeUlebU32 encodeSlebI64
+    encodeName encodeSection
 }.
 use std/runtime/wasm_quota_mem:
-    parsedWasmModule parseWasmBinaryModule emitClampedTableSection
-    emitMemoryGrowSeq emitTableGrowSeq
+    parsedWasmModule parseWasmBinaryModule encodeClampedTableSection
+    encodeMemoryGrowSeq encodeTableGrowSeq
 }.
 use std/runtime/wasm_quota_v2:
     localRun parseFuncLocals encodeLocalsHeader scanNonBlockInstr
     instrumentParsedModuleV2
 }.
+
+: Appends ULEB128 `v` to `out`.
+v/void/pushUlebU32 u32/v buf/u8/out
+    bufExtend /out encodeUlebU32 /v.
+
+: Appends `s64` SLEB128 `v` to `out`.
+v/void/pushSlebI64 i64/v buf/u8/out
+    bufExtend /out encodeSlebI64 /v.
+
+: Appends length-prefixed `nm` to `out`.
+v/void/pushName l/u8/nm buf/u8/out
+    bufExtend /out encodeName /nm.
+
+: Appends section `secId` + `pay` to `out`.
+v/void/pushSection u8/secId l/u8/pay buf/u8/out
+    bufExtend /out encodeSection /secId /pay.
 
 : DFS stack frame `(0=nodeIdx, 1=edgeCursor)` for 3-color cycle check.
 struct dfsFrame: u64 u64.
@@ -52,10 +68,10 @@ v/u8/typeFirstParamByte l/u8/rawTypesTail u32/typeIdx
     let u32/i u32:0.
     while le /i /typeIdx
         const tup: b u8 u64 }/tg readByte /rawTypesTail /p.
-        if not field /tg u32:0 } return u8:0.
+        if not field /tg u32:0 } } return u8:0.
         const tup: b u32 u64 }/pc
             readUlebU32 /rawTypesTail field /tg u32:2.
-        if not field /pc u32:0 } return u8:0.
+        if not field /pc u32:0 } } return u8:0.
         const u32/pCount field /pc u32:1.
         set /p field /pc u32:2.
         if eq /i /typeIdx
@@ -63,7 +79,7 @@ v/u8/typeFirstParamByte l/u8/rawTypesTail u32/typeIdx
             return get /rawTypesTail /p.
         set /p add /p conv u64: /pCount.
         const tup: b u32 u64 }/rc readUlebU32 /rawTypesTail /p.
-        if not field /rc u32:0 } return u8:0.
+        if not field /rc u32:0 } } return u8:0.
         set /p add field /rc u32:2 } conv u64: field /rc u32:1.
         set /i add /i u32:1.
     u8:0.
@@ -99,14 +115,14 @@ v/tup: b u32 }/findV3GlobalExport parsedWasmModule/m l/u8/name
             if ne field /e u32:1 } u8:3
                 return tupNew: false u32:0 }.
             const u64/gi conv u64: field /e u32:2.
-            if ge /gi len /globs } return tupNew: false u32:0 }.
+            if ge /gi len /globs } } return tupNew: false u32:0 }.
             const globalRec/g get /globs /gi.
             if
                 or
                     ne field /g u32:1 } u8:1
                     ne field /g u32:0 } /expectedVt
                 return tupNew: false u32:0 }.
-            return tupNew: true field /e u32:2 }.
+            return tupNew: true field /e u32:2 } }.
     tupNew: false u32:0 }.
 
 : Looks up V3 function export `name` with expected `(paramCount,
@@ -126,8 +142,8 @@ v/tup: b b u32 }/findV3FuncExport parsedWasmModule/m l/u8/name
             const u32/ti get /funcTypes /fi.
             if
                 or
-                    ne get /typeParams conv u64: /ti } /expParams
-                    ne get /typeResults conv u64: /ti } u32:0
+                    ne get /typeParams conv u64: /ti } } /expParams
+                    ne get /typeResults conv u64: /ti } } u32:0
                 return tupNew: true false u32:0 }.
             if gt /expParams u32:0
                 if
@@ -135,22 +151,19 @@ v/tup: b b u32 }/findV3FuncExport parsedWasmModule/m l/u8/name
                         typeFirstParamByte field /m u32:0 } /ti
                         /expFirstVt
                     return tupNew: true false u32:0 }.
-            return tupNew: true true field /e u32:2 }.
+            return tupNew: true true field /e u32:2 } }.
     tupNew: false false u32:0 }.
 
 : Single-pass V3 body scanner rewriting `memory.grow` and `table.grow`
 : (`chargeQuota = false`) while recording direct call edges ->
 : `(ok, errMsg, rewrittenBody, callsDeduct, callTargets)`.
 v/tup: b l/u8 l/u8 b l/u32 }/rewriteAndScanV3Body l/u8/bodyBytes
-        u32/numParams u32/numFuncs l/i64/memDeclMax
-        l/i64/tableDeclMax quotaIndices/idx
+        u32/numParams u32/numFuncs l/i64/memDeclMax l/i64/tableDeclMax
+        quotaIndices/idx
     const tup: b l/u8 u64 u32 l/localRun }/lr
         parseFuncLocals /bodyBytes /numParams.
     if not field /lr u32:0
-        return
-            tupNew:
-                false field /lr u32:1 } b"" false l/u32: }
-            }.
+        return tupNew: false field /lr u32:1 } b"" false l/u32: } }.
     let u64/pos field /lr u32:2.
     const u32/scratchDelta field /lr u32:3.
     const u32/scratchRes add /scratchDelta u32:1.
@@ -168,8 +181,8 @@ v/tup: b l/u8 l/u8 b l/u32 }/rewriteAndScanV3Body l/u8/bodyBytes
         if not field /opR u32:0
             return
                 tupNew:
-                    false b"Truncated V3 WASM function body" b""
-                    false l/u32: }
+                    false b"Truncated V3 WASM function body" b"" false
+                    l/u32: }
                 }.
         const u8/op field /opR u32:1.
         set /pos field /opR u32:2.
@@ -194,7 +207,9 @@ v/tup: b l/u8 l/u8 b l/u32 }/rewriteAndScanV3Body l/u8/bodyBytes
             if not field /sc u32:0
                 return
                     tupNew:
-                        false field /sc u32:1 } b"" false l/u32: }
+                        false
+                        field /sc u32:1
+                        b"" false l/u32: }
                     }.
             const u8/kind field /sc u32:2.
             const u32/imm field /sc u32:3.
@@ -207,13 +222,13 @@ v/tup: b l/u8 l/u8 b l/u32 }/rewriteAndScanV3Body l/u8/bodyBytes
                             false l/u32: }
                         }.
                 set /sawGrow true.
-                emitMemoryGrowSeq /imm
-                    get /memDeclMax conv u64: /imm
-                    /scratchDelta
-                    /scratchRes
-                    /idx
-                    false
-                    /code.
+                bufExtend /code
+                    encodeMemoryGrowSeq /imm
+                        get /memDeclMax conv u64: /imm
+                        /scratchDelta
+                        /scratchRes
+                        /idx
+                        false.
             elif eq /kind u8:3
                 if ge conv u64: /imm } len /tableDeclMax
                     return
@@ -222,13 +237,13 @@ v/tup: b l/u8 l/u8 b l/u32 }/rewriteAndScanV3Body l/u8/bodyBytes
                             false l/u32: }
                         }.
                 set /sawGrow true.
-                emitTableGrowSeq /imm
-                    get /tableDeclMax conv u64: /imm
-                    /scratchDelta
-                    /scratchRes
-                    /idx
-                    false
-                    /code.
+                bufExtend /code
+                    encodeTableGrowSeq /imm
+                        get /tableDeclMax conv u64: /imm
+                        /scratchDelta
+                        /scratchRes
+                        /idx
+                        false.
             else
                 if eq /kind u8:4
                     if or eq /imm /deductIdx } eq /imm /deduct1Idx
@@ -245,14 +260,18 @@ v/tup: b l/u8 l/u8 b l/u32 }/rewriteAndScanV3Body l/u8/bodyBytes
     if not /sawGrow
         return
             tupNew:
-                true b"" /bodyBytes /callsDeduct bufFreeze /calls }
+                true b"" /bodyBytes /callsDeduct
+                bufFreeze /calls
             }.
     const l/u8/rewrittenCode bufFreeze /code.
     let buf/u8/out bufNew u8: add len /rewrittenCode } u64:16.
-    encodeLocalsHeader field /lr u32:4 } true /out.
+    bufExtend /out encodeLocalsHeader field /lr u32:4 } true.
     bufExtend /out /rewrittenCode.
     tupNew:
-        true b"" bufFreeze /out } /callsDeduct bufFreeze /calls }
+        true b""
+        bufFreeze /out
+        /callsDeduct
+        bufFreeze /calls
     }.
 
 : Verifies via 3-color iterative DFS (`0=white, 1=gray, 2=black`)
@@ -260,18 +279,13 @@ v/tup: b l/u8 l/u8 b l/u32 }/rewriteAndScanV3Body l/u8/bodyBytes
 : false` functions.
 pub v/b/verifyNoUnmeteredV3Cycles l/b/metered l/l/u32/unmeteredEdges
     test
-        in
-            l/b: true false }
-            l/l/u32: l/u32: } l/u32: u32:0 } }
+        in l/b: true false } l/l/u32: l/u32: } l/u32: u32:0 } }
         out true
-        in
-            l/b: false false }
-            l/l/u32: l/u32: u32:1 } l/u32: u32:0 } }
+        in l/b: false false } l/l/u32: l/u32: u32:1 } l/u32: u32:0 } }
         out false
     const u64/n len /metered.
     if eq /n u64:0 } return true.
-    let buf/u8/color bufNew u8: /n.
-    bufFill /color /n u8:0.
+    let buf/u8/color bufFill u8:0 /n.
     let u64/start u64:0.
     while lt /start /n
         const l/u8/curCol bufFreeze /color.
@@ -295,7 +309,7 @@ pub v/b/verifyNoUnmeteredV3Cycles l/b/metered l/l/u32/unmeteredEdges
                         bufNew dfsFrame: add len /stack } u64:1.
                     bufExtend /ns slice /stack u64:0 /topIdx.
                     bufPush /ns
-                        structNew dfsFrame: /u add /ei u64:1 }.
+                        structNew dfsFrame: /u add /ei u64:1 } }.
                     const u64/v conv u64: get /nbrs /ei.
                     if not get /metered /v
                         const l/u8/snap bufFreeze /color.
@@ -316,8 +330,7 @@ pub v/b/verifyNoUnmeteredV3Cycles l/b/metered l/l/u32/unmeteredEdges
 
 : Resolves and validates all reserved `__ctb_*` exports on a V3
 : pre-instrumented module -> `(ok, errMsg, quotaIndices)`.
-v/tup: b l/u8 quotaIndices }/resolveV3QuotaIndices
-        parsedWasmModule/m
+v/tup: b l/u8 quotaIndices }/resolveV3QuotaIndices parsedWasmModule/m
     const quotaIndices/zeroIdx
         structNew quotaIndices:
             u32:0 u32:0 u32:0 u32:0 u32:0 u32:0 u32:0 u32:0 u32:0
@@ -412,25 +425,36 @@ v/tup: b l/u8 quotaIndices }/resolveV3QuotaIndices
                                                 and
                                                     field /g10 u32:0
                                                     and
-                                                        field /g11
+                                                        field
+                                                            /g11
                                                             u32:0
-                                                        field /g12
+                                                        field
+                                                            /g12
                                                             u32:0.
     if not /allOk
         return
             tupNew:
-                false
-                b"Missing or invalid V3 __ctb_* global export"
+                false b"Missing or invalid V3 __ctb_* global export"
                 /zeroIdx
             }.
     tupNew:
         true b""
         structNew quotaIndices:
-            field /sy u32:2 } field /dd u32:2 } field /d1 u32:2
-            field /g0 u32:1 } field /g1 u32:1 } field /g2 u32:1
-            field /g3 u32:1 } field /g4 u32:1 } field /g5 u32:1
-            field /g6 u32:1 } field /g7 u32:1 } field /g8 u32:1
-            field /g9 u32:1 } field /g10 u32:1 } field /g11 u32:1
+            field /sy u32:2
+            field /dd u32:2
+            field /d1 u32:2
+            field /g0 u32:1
+            field /g1 u32:1
+            field /g2 u32:1
+            field /g3 u32:1
+            field /g4 u32:1
+            field /g5 u32:1
+            field /g6 u32:1
+            field /g7 u32:1
+            field /g8 u32:1
+            field /g9 u32:1
+            field /g10 u32:1
+            field /g11 u32:1
             field /g12 u32:1
         }
     }.
@@ -465,9 +489,7 @@ pub v/tup: b l/u8 }/finalizeParsedModuleV3 parsedWasmModule/m
             return tupNew: false field /rb u32:1 } }.
         bufPush /rewritten field /rb u32:2.
         const b/isHelper
-            or
-                eq /fi field /idx u32:1
-                eq /fi field /idx u32:2.
+            or eq /fi field /idx u32:1 } } eq /fi field /idx u32:2.
         if or /isHelper field /rb u32:3
             bufPush /metered true.
             bufPush /unmetered l/u32: }.
@@ -492,21 +514,20 @@ pub v/tup: b l/u8 }/finalizeParsedModuleV3 parsedWasmModule/m
     const l/u8/rawTypes field /m u32:0.
     if gt len /typeParams } u64:0
         let buf/u8/tSec bufNew u8: add len /rawTypes } u64:8.
-        pushUlebU32 conv u32: len /typeParams } /tSec.
+        pushUlebU32 conv u32: len /typeParams } } /tSec.
         bufExtend /tSec /rawTypes.
         pushSection u8:1 bufFreeze /tSec } /out.
     if gt /numFuncs u32:0
-        let buf/u8/fSec bufNew u8: add len field /m u32:3 } u64:8.
+        let buf/u8/fSec bufNew u8: add len field /m u32:3 } } u64:8.
         pushUlebU32 /numFuncs /fSec.
         bufExtend /fSec field /m u32:3.
         pushSection u8:3 bufFreeze /fSec } /out.
-    emitClampedTableSection /m /out.
-    if field /m u32:10
-        pushSection u8:5 field /m u32:11 } /out.
+    bufExtend /out encodeClampedTableSection /m.
+    if field /m u32:10 } pushSection u8:5 field /m u32:11 } /out.
     const l/globalRec/globs field /m u32:15.
     if gt len /globs } u64:0
         let buf/u8/gSec bufNew u8: mul len /globs } u64:10.
-        pushUlebU32 conv u32: len /globs } /gSec.
+        pushUlebU32 conv u32: len /globs } } /gSec.
         let u32/gi u32:0.
         const u32/gn conv u32: len /globs.
         while lt /gi /gn
@@ -515,11 +536,11 @@ pub v/tup: b l/u8 }/finalizeParsedModuleV3 parsedWasmModule/m
             bufPush /gSec field /g u32:1.
             if eq /gi field /idx u32:9
                 bufPush /gSec u8:66.
-                pushSlebI64 conv i64: field /m u32:13 } /gSec.
+                pushSlebI64 conv i64: field /m u32:13 } } /gSec.
                 bufPush /gSec u8:11.
             elif eq /gi field /idx u32:12
                 bufPush /gSec u8:66.
-                pushSlebI64 conv i64: field /m u32:9 } /gSec.
+                pushSlebI64 conv i64: field /m u32:9 } } /gSec.
                 bufPush /gSec u8:11.
             else
                 bufExtend /gSec field /g u32:2.
@@ -528,7 +549,7 @@ pub v/tup: b l/u8 }/finalizeParsedModuleV3 parsedWasmModule/m
     const l/exportRec/exps field /m u32:17.
     const u32/numExps conv u32: len /exps.
     if field /m u32:18
-        let buf/u8/eSec bufNew u8: add len field /m u32:16 } u64:32.
+        let buf/u8/eSec bufNew u8: add len field /m u32:16 } } u64:32.
         pushUlebU32 add /numExps u32:1 } /eSec.
         bufExtend /eSec field /m u32:16.
         pushName /expWasmStart /eSec.
@@ -536,24 +557,21 @@ pub v/tup: b l/u8 }/finalizeParsedModuleV3 parsedWasmModule/m
         pushUlebU32 field /m u32:19 } /eSec.
         pushSection u8:7 bufFreeze /eSec } /out.
     elif gt /numExps u32:0
-        let buf/u8/eSec bufNew u8: add len field /m u32:16 } u64:8.
+        let buf/u8/eSec bufNew u8: add len field /m u32:16 } } u64:8.
         pushUlebU32 /numExps /eSec.
         bufExtend /eSec field /m u32:16.
         pushSection u8:7 bufFreeze /eSec } /out.
-    if field /m u32:20
-        pushSection u8:9 field /m u32:21 } /out.
-    if field /m u32:22
-        pushSection u8:12 field /m u32:23 } /out.
+    if field /m u32:20 } pushSection u8:9 field /m u32:21 } /out.
+    if field /m u32:22 } pushSection u8:12 field /m u32:23 } /out.
     const l/l/u8/finalBodies bufFreeze /rewritten.
     if gt len /finalBodies } u64:0
         let buf/u8/cSec bufNew u8: u64:512.
-        pushUlebU32 conv u32: len /finalBodies } /cSec.
+        pushUlebU32 conv u32: len /finalBodies } } /cSec.
         foreach l/u8/bd: /finalBodies
-            pushUlebU32 conv u32: len /bd } /cSec.
+            pushUlebU32 conv u32: len /bd } } /cSec.
             bufExtend /cSec /bd.
         pushSection u8:10 bufFreeze /cSec } /out.
-    if field /m u32:25
-        pushSection u8:11 field /m u32:26 } /out.
+    if field /m u32:25 } pushSection u8:11 field /m u32:26 } /out.
     tupNew: true bufFreeze /out } }.
 
 : Unified Stage 1 WebAssembly binary compute-quota instrumenter
@@ -567,7 +585,7 @@ pub v/tup: b l/u8 }/instrumentWasmModuleBytes l/u8/wasmBytes
         out
             tupNew:
                 false
-                b"Invalid WebAssembly binary magic/version header"
+                b"Invalid WebAssembly binary magic//version header"
             }
     const tup: b l/u8 parsedWasmModule }/pr
         parseWasmBinaryModule /wasmBytes.

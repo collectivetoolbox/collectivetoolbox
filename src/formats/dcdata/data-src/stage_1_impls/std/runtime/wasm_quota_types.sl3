@@ -25,7 +25,7 @@
 ns std/runtime/wasm_quota_types.
 
 : Standard 8-byte WebAssembly binary magic and version header.
-pub l/u8/wasmMagicHeader b"/x00asm/x01/x00/x00/x00".
+pub l/u8/wasmMagicHeader b"/0asm/x01/0/0/0".
 
 : Maximum declared table capacity (`10_000_000`) clamped in Section 4.
 pub u32/maxClampedTableElems u32:10000000.
@@ -142,9 +142,7 @@ pub v/b/isDetValtypeByte u8/vt
         eq /vt u8:127
         or
             eq /vt u8:126
-            or
-                eq /vt u8:123
-                or eq /vt u8:112 } eq /vt u8:111.
+            or eq /vt u8:123 } or eq /vt u8:112 } eq /vt u8:111.
 
 : Returns `true` iff single-byte WASM opcode `op` is deterministic
 : under `BootstrapKernelVersion::V1`.
@@ -159,17 +157,17 @@ pub v/b/isDetSingleByteOpcode u8/op
         in u8:8
         out false
     if le /op u8:5 } return true.
-    if and ge /op u8:11 } le /op u8:21 } return true.
-    if and ge /op u8:26 } le /op u8:28 } return true.
-    if and ge /op u8:32 } le /op u8:38 } return true.
-    if or eq /op u8:40 } eq /op u8:41 } return true.
-    if and ge /op u8:44 } le /op u8:55 } return true.
-    if and ge /op u8:58 } le /op u8:66 } return true.
-    if and ge /op u8:69 } le /op u8:90 } return true.
-    if and ge /op u8:103 } le /op u8:138 } return true.
+    if and ge /op u8:11 } le /op u8:21 } } return true.
+    if and ge /op u8:26 } le /op u8:28 } } return true.
+    if and ge /op u8:32 } le /op u8:38 } } return true.
+    if or eq /op u8:40 } eq /op u8:41 } } return true.
+    if and ge /op u8:44 } le /op u8:55 } } return true.
+    if and ge /op u8:58 } le /op u8:66 } } return true.
+    if and ge /op u8:69 } le /op u8:90 } } return true.
+    if and ge /op u8:103 } le /op u8:138 } } return true.
     if eq /op u8:167 } return true.
-    if or eq /op u8:172 } eq /op u8:173 } return true.
-    if and ge /op u8:192 } le /op u8:196 } return true.
+    if or eq /op u8:172 } eq /op u8:173 } } return true.
+    if and ge /op u8:192 } le /op u8:196 } } return true.
     and ge /op u8:208 } le /op u8:214.
 
 : Returns `true` iff `0xFC` subopcode `subop` is deterministic under
@@ -195,22 +193,22 @@ pub v/b/isDetFdSubop u32/subop
         in u32:256
         out false
     if le /subop u32:18 } return true.
-    if and ge /subop u32:21 } le /subop u32:30 } return true.
-    if and ge /subop u32:35 } le /subop u32:64 } return true.
-    if and ge /subop u32:77 } le /subop u32:93 } return true.
-    if and ge /subop u32:96 } le /subop u32:102 } return true.
-    if and ge /subop u32:107 } le /subop u32:115 } return true.
-    if and ge /subop u32:118 } le /subop u32:121 } return true.
-    if and ge /subop u32:123 } le /subop u32:147 } return true.
-    if and ge /subop u32:149 } le /subop u32:153 } return true.
-    if and ge /subop u32:155 } le /subop u32:161 } return true.
-    if or eq /subop u32:163 } eq /subop u32:164 } return true.
-    if and ge /subop u32:167 } le /subop u32:174 } return true.
+    if and ge /subop u32:21 } le /subop u32:30 } } return true.
+    if and ge /subop u32:35 } le /subop u32:64 } } return true.
+    if and ge /subop u32:77 } le /subop u32:93 } } return true.
+    if and ge /subop u32:96 } le /subop u32:102 } } return true.
+    if and ge /subop u32:107 } le /subop u32:115 } } return true.
+    if and ge /subop u32:118 } le /subop u32:121 } } return true.
+    if and ge /subop u32:123 } le /subop u32:147 } } return true.
+    if and ge /subop u32:149 } le /subop u32:153 } } return true.
+    if and ge /subop u32:155 } le /subop u32:161 } } return true.
+    if or eq /subop u32:163 } eq /subop u32:164 } } return true.
+    if and ge /subop u32:167 } le /subop u32:174 } } return true.
     if eq /subop u32:177 } return true.
-    if and ge /subop u32:181 } le /subop u32:186 } return true.
-    if and ge /subop u32:188 } le /subop u32:193 } return true.
-    if or eq /subop u32:195 } eq /subop u32:196 } return true.
-    if and ge /subop u32:199 } le /subop u32:206 } return true.
+    if and ge /subop u32:181 } le /subop u32:186 } } return true.
+    if and ge /subop u32:188 } le /subop u32:193 } } return true.
+    if or eq /subop u32:195 } eq /subop u32:196 } } return true.
+    if and ge /subop u32:199 } le /subop u32:206 } } return true.
     if eq /subop u32:209 } return true.
     and ge /subop u32:213 } le /subop u32:223.
 
@@ -225,7 +223,7 @@ pub v/b/startsWithPrefix l/u8/bs l/u8/prefix
     if lt len /bs } /pLen } return false.
     let u64/i u64:0.
     while lt /i /pLen
-        if ne get /bs /i } get /prefix /i } return false.
+        if ne get /bs /i } get /prefix /i } } return false.
         set /i add /i u64:1.
     true.
 
@@ -239,14 +237,14 @@ pub v/tup: b u8 u64 }/readByte l/u8/bytes u64/pos
     if ge /pos len /bytes
         tupNew: false u8:0 /pos }.
     else
-        tupNew: true get /bytes /pos } add /pos u64:1 }.
+        tupNew: true get /bytes /pos } add /pos u64:1 } }.
 
 : Reads a WASM `u32` ULEB128 at `pos` -> `(ok, val, nextPos)`.
 pub v/tup: b u32 u64 }/readUlebU32 l/u8/bytes u64/pos
     test
-        in b"/x00" u64:0
+        in b"/0" u64:0
         out tupNew: true u32:0 u64:1 }
-        in b"/xe5/x8e/x26" u64:0
+        in b"/xe5/x8e&" u64:0
         out tupNew: true u32:624485 u64:3 }
         in b"/x80/x80/x80/x80/x10" u64:0
         out tupNew: false u32:0 u64:0 }
@@ -262,8 +260,7 @@ pub v/tup: b u32 u64 }/readUlebU32 l/u8/bytes u64/pos
         if and eq /shift u32:28 } gt /low u32:15
             return tupNew: false u32:0 /pos }.
         set /res bitOr /res shl /low /shift.
-        if eq bitAnd /b u8:128 } u8:0
-            return tupNew: true /res /p }.
+        if eq bitAnd /b u8:128 } u8:0 } return tupNew: true /res /p }.
         set /shift add /shift u32:7.
     tupNew: false u32:0 /pos }.
 
@@ -282,8 +279,7 @@ pub v/tup: b u64 }/skipLeb l/u8/bytes u64/pos u64/maxBytes
         if ge /p /n } return tupNew: false /pos }.
         const u8/b get /bytes /p.
         set /p add /p u64:1.
-        if eq bitAnd /b u8:128 } u8:0
-            return tupNew: true /p }.
+        if eq bitAnd /b u8:128 } u8:0 } return tupNew: true /p }.
         set /k add /k u64:1.
     tupNew: false /pos }.
 
@@ -291,11 +287,11 @@ pub v/tup: b u64 }/skipLeb l/u8/bytes u64/pos u64/maxBytes
 : (`s33`) at `pos` -> `(ok, nextPos)`.
 pub v/tup: b u64 }/skipBlocktype l/u8/bytes u64/pos
     test
-        in b"/x40" u64:0
+        in b"@" u64:0
         out tupNew: true u64:1 }
         in b"/x7f" u64:0
         out tupNew: true u64:1 }
-        in b"/x7d" u64:0
+        in b"}" u64:0
         out tupNew: false u64:0 }
     const u64/n len /bytes.
     if ge /pos /n } return tupNew: false /pos }.
@@ -310,18 +306,12 @@ pub v/tup: b u64 }/skipBlocktype l/u8/bytes u64/pos
         if ge /p /n } return tupNew: false /pos }.
         const u8/b get /bytes /p.
         set /p add /p u64:1.
-        set /res
-            bitOr /res
-                shl conv u64: bitAnd /b u8:127 } } /shift.
+        set /res bitOr /res shl conv u64: bitAnd /b u8:127 } } /shift.
         set /shift add /shift u32:7.
         if eq bitAnd /b u8:128 } u8:0
-            if
-                and
-                    lt /shift u32:64
-                    ne bitAnd /b u8:64 } u8:0
+            if and lt /shift u32:64 } ne bitAnd /b u8:64 } u8:0
                 set /res
-                    bitOr /res
-                        shl u64:18446744073709551615 /shift.
+                    bitOr /res shl u64:18446744073709551615 /shift.
             const i64/signed bitcast i64: /res.
             if lt /signed i64:0
                 if eq /signed i64:-64 } return tupNew: true /p }.
@@ -341,16 +331,16 @@ pub v/tup: b u64 }/skipBlocktype l/u8/bytes u64/pos
 : `offset`) at `pos` -> `(ok, nextPos)`.
 pub v/tup: b u64 }/skipMemarg l/u8/bytes u64/pos
     const tup: b u32 u64 }/af readUlebU32 /bytes /pos.
-    if not field /af u32:0 } return tupNew: false /pos }.
+    if not field /af u32:0 } } return tupNew: false /pos }.
     let u64/p field /af u32:2.
     if ne bitAnd field /af u32:1 } u32:64 } u32:0
         const tup: b u32 u64 }/mi readUlebU32 /bytes /p.
-        if not field /mi u32:0 } return tupNew: false /pos }.
+        if not field /mi u32:0 } } return tupNew: false /pos }.
         set /p field /mi u32:2.
     skipLeb /bytes /p u64:10.
 
 : Appends `val` encoded as ULEB128 to `out`.
-pub v/void/pushUlebU32 u32/val buf/u8/out
+v/void/pushUlebU32 u32/val buf/u8/out
     let u32/v /val.
     let b/more true.
     while /more
@@ -363,12 +353,11 @@ pub v/void/pushUlebU32 u32/val buf/u8/out
         bufPush /out /byte.
 
 : Appends `val` encoded as `s32` SLEB128 to `out`.
-pub v/void/pushSlebI32 i32/val buf/u8/out
+v/void/pushSlebI32 i32/val buf/u8/out
     let i32/v /val.
     let b/more true.
     while /more
-        const u8/byte
-            conv u8: bitAnd bitcast u32: /v } u32:127.
+        const u8/byte conv u8: bitAnd bitcast u32: /v } u32:127.
         set /v shr /v u32:7.
         const b/signBit ne bitAnd /byte u8:64 } u8:0.
         const b/done
@@ -382,12 +371,11 @@ pub v/void/pushSlebI32 i32/val buf/u8/out
             bufPush /out bitOr /byte u8:128.
 
 : Appends `val` encoded as `s64` SLEB128 to `out`.
-pub v/void/pushSlebI64 i64/val buf/u8/out
+v/void/pushSlebI64 i64/val buf/u8/out
     let i64/v /val.
     let b/more true.
     while /more
-        const u8/byte
-            conv u8: bitAnd bitcast u64: /v } u64:127.
+        const u8/byte conv u8: bitAnd bitcast u64: /v } u64:127.
         set /v shr /v u32:7.
         const b/signBit ne bitAnd /byte u8:64 } u8:0.
         const b/done
@@ -400,13 +388,35 @@ pub v/void/pushSlebI64 i64/val buf/u8/out
         else
             bufPush /out bitOr /byte u8:128.
 
-: Appends a length-prefixed UTF-8 export `name` to `out`.
-pub v/void/pushName l/u8/name buf/u8/out
-    pushUlebU32 conv u32: len /name } /out.
-    bufExtend /out /name.
+: Encodes `val` as ULEB128 bytes.
+pub v/l/u8/encodeUlebU32 u32/val
+    let buf/u8/out bufNew u8: u64:5.
+    pushUlebU32 /val /out.
+    bufFreeze /out.
 
-: Appends WebAssembly section `secId` with `payload` to `out`.
-pub v/void/pushSection u8/secId l/u8/payload buf/u8/out
+: Encodes `val` as `s32` SLEB128 bytes.
+pub v/l/u8/encodeSlebI32 i32/val
+    let buf/u8/out bufNew u8: u64:5.
+    pushSlebI32 /val /out.
+    bufFreeze /out.
+
+: Encodes `val` as `s64` SLEB128 bytes.
+pub v/l/u8/encodeSlebI64 i64/val
+    let buf/u8/out bufNew u8: u64:10.
+    pushSlebI64 /val /out.
+    bufFreeze /out.
+
+: Encodes a length-prefixed UTF-8 export `name`.
+pub v/l/u8/encodeName l/u8/name
+    let buf/u8/out bufNew u8: add len /name } u64:5.
+    pushUlebU32 conv u32: len /name } } /out.
+    bufExtend /out /name.
+    bufFreeze /out.
+
+: Encodes WebAssembly section `secId` with `payload`.
+pub v/l/u8/encodeSection u8/secId l/u8/payload
+    let buf/u8/out bufNew u8: add len /payload } u64:6.
     bufPush /out /secId.
-    pushUlebU32 conv u32: len /payload } /out.
+    pushUlebU32 conv u32: len /payload } } /out.
     bufExtend /out /payload.
+    bufFreeze /out.
