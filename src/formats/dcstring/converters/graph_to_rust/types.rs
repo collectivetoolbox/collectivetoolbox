@@ -1027,6 +1027,31 @@ impl GraphEnv {
         }
     }
 
+    /// Returns `true` when formal parameters of `ty` are passed by shared reference (`&Ty`)
+    /// across generated Graph-to-Rust routines to avoid `Arc` reference-count traffic.
+    #[inline]
+    #[must_use]
+    pub fn is_ref_param_type(&self, ty: &RType) -> bool {
+        !self.is_copy_type(ty)
+    }
+
+    /// Formats the Rust type of a local variable (using stack [`ctb_wasm_substitute_rt::LocalBuf`]
+    /// when `stack_local_buf` escape analysis succeeded).
+    pub fn format_local_rust_type(
+        &self,
+        ty: &RType,
+        stack_local_buf: bool,
+        from_crate: CrateBucket,
+    ) -> Result<String> {
+        if stack_local_buf && let RType::Buf(inner) = ty {
+            return Ok(format!(
+                "ctb_wasm_substitute_rt::LocalBuf<{}>",
+                self.format_rust_type(inner, from_crate)?
+            ));
+        }
+        self.format_rust_type(ty, from_crate)
+    }
+
     /// Returns `true` when `ty` is or transitively contains a `CtbList`
     /// (`l/T`, `s`, `dcs`), requiring V3 list-equality quota accounting.
     #[must_use]

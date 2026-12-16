@@ -497,6 +497,376 @@ impl<T> CtbBuf<T> {
     }
 }
 
+/// Stack-allocated non-escaping mutable StageL/StageR buffer (`buf/T`) used when
+/// escape analysis proves a local buffer binding never escapes as a first-class
+/// handle, avoiding `Arc` allocation and `Mutex` locking on every push while
+/// preserving post-`bufFreeze` mutation trapping and `O(1)` zero-copy `freeze()`.
+#[derive(Debug)]
+pub struct LocalBuf<T> {
+    items: Vec<T>,
+    frozen: bool,
+}
+
+impl<T> Default for LocalBuf<T> {
+    #[inline(always)]
+    fn default() -> Self {
+        Self {
+            items: Vec::new(),
+            frozen: false,
+        }
+    }
+}
+
+impl<T> LocalBuf<T> {
+    /// Allocates an unfrozen [`LocalBuf<T>`] for `bufNew` (`Dc 2580`), capping eager
+    /// preallocation to 65,536 elements.
+    #[inline(always)]
+    #[must_use]
+    pub fn with_capacity(cap: u64) -> Self {
+        Self {
+            items: buf_new(cap),
+            frozen: false,
+        }
+    }
+
+    /// Wraps an existing `Vec<T>` in an unfrozen [`LocalBuf<T>`].
+    #[inline(always)]
+    #[must_use]
+    pub const fn from_vec(items: Vec<T>) -> Self {
+        Self {
+            items,
+            frozen: false,
+        }
+    }
+
+    /// Returns the current buffer length as `u64`.
+    #[inline(always)]
+    #[must_use]
+    pub fn len_u64(&self) -> u64 {
+        // Reason for fallback: buffer length in memory never exceeds u64::MAX on 32/64-bit targets.
+        u64::try_from(self.items.len()).unwrap_or(u64::MAX)
+    }
+
+    /// StageL checked `get` (`Dc 2544`) on `buf/T`, trapping on out-of-bounds.
+    #[inline(always)]
+    pub fn get_checked(&self, idx: u64) -> std::result::Result<T, WasmTrap>
+    where
+        T: Clone,
+    {
+        let i = usize::try_from(idx).map_err(|_| WasmTrap::Unreachable)?;
+        self.items.get(i).cloned().ok_or(WasmTrap::Unreachable)
+    }
+
+    /// StageR total `get` (`Dc 2600`) on `buf/T`, returning `None` on out-of-bounds.
+    #[inline(always)]
+    #[must_use]
+    pub fn get_total(&self, idx: u64) -> Option<T>
+    where
+        T: Clone,
+    {
+        let i = usize::try_from(idx).ok()?;
+        self.items.get(i).cloned()
+    }
+
+    /// StageL checked `bufSet` (`Dc 2582`), trapping when frozen or out of bounds.
+    #[inline(always)]
+    pub fn set_checked(
+        &mut self,
+        idx: u64,
+        val: T,
+    ) -> std::result::Result<(), WasmTrap> {
+        if self.frozen {
+            return Err(WasmTrap::Unreachable);
+        }
+        let i = usize::try_from(idx).map_err(|_| WasmTrap::Unreachable)?;
+        let slot = self.items.get_mut(i).ok_or(WasmTrap::Unreachable)?;
+        *slot = val;
+        Ok(())
+    }
+
+    /// StageR total `bufSet` (`Dc 2602`), returning `Err(frozen_err_tag)` (`3`) when
+    /// frozen or `Err(range_err_tag)` (`2`) when out of bounds.
+    #[inline(always)]
+    pub fn set_total(
+        &mut self,
+        idx: u64,
+        val: T,
+        frozen_err_tag: u8,
+        range_err_tag: u8,
+    ) -> std::result::Result<(), u8> {
+        if self.frozen {
+            return Err(frozen_err_tag);
+        }
+        let Ok(i) = usize::try_from(idx) else {
+            return Err(range_err_tag);
+        };
+        let Some(slot) = self.items.get_mut(i) else {
+            return Err(range_err_tag);
+        };
+        *slot = val;
+        Ok(())
+    }
+
+    /// StageL/StageR `bufFreeze` (`Dc 2585`), marking this buffer frozen and reclaiming
+    /// its backing `Vec<T>` into an immutable [`CtbList<T>`] in `O(1)` with zero element copies.
+    #[inline(always)]
+    pub fn freeze(&mut self) -> std::result::Result<CtbList<T>, WasmTrap> {
+        if self.frozen {
+            return Err(WasmTrap::Unreachable);
+        }
+        self.frozen = true;
+        let vec = std::mem::take(&mut self.items);
+        Ok(CtbList::from_vec(vec))
+    }
+}
+
+/// Sealed trait implemented by StageL/StageR fixed-width and 128-bit integer primitives
+/// (`u8`, `i32`, `u32`, `i64`, `u64`, `i128`, `u128`) for concise `#[inline(always)]`
+/// checked (`sl_*`) and total (`sr_*`) arithmetic helpers.
+pub trait CtbScalarInt: Copy + Eq + Ord {
+    /// Additive identity `0`.
+    const ZERO: Self;
+    /// Bit width of this integer type (`8`, `32`, `64`, or `128`).
+    const BITS: u32;
+    /// Checked negation.
+    fn ctb_checked_neg(self) -> Option<Self>;
+    /// Checked addition.
+    fn ctb_checked_add(self, rhs: Self) -> Option<Self>;
+    /// Checked subtraction.
+    fn ctb_checked_sub(self, rhs: Self) -> Option<Self>;
+    /// Checked multiplication.
+    fn ctb_checked_mul(self, rhs: Self) -> Option<Self>;
+    /// Checked truncating division.
+    fn ctb_checked_div(self, rhs: Self) -> Option<Self>;
+    /// Checked truncating remainder.
+    fn ctb_checked_rem(self, rhs: Self) -> Option<Self>;
+    /// Wrapping addition (used to adjust negative signed Euclidean remainders).
+    fn ctb_wrapping_add(self, rhs: Self) -> Self;
+    /// Wrapping subtraction (used to adjust negative signed Euclidean remainders).
+    fn ctb_wrapping_sub(self, rhs: Self) -> Self;
+    /// Wrapping left shift.
+    fn ctb_wrapping_shl(self, shift: u32) -> Self;
+    /// Wrapping arithmetic/logical right shift.
+    fn ctb_wrapping_shr(self, shift: u32) -> Self;
+    /// Whether this integer type is signed.
+    const IS_SIGNED: bool;
+}
+
+macro_rules! impl_ctb_scalar_int {
+    ($ty:ty, $bits:expr, $signed:expr) => {
+        impl CtbScalarInt for $ty {
+            const ZERO: Self = 0;
+            const BITS: u32 = $bits;
+            const IS_SIGNED: bool = $signed;
+            #[inline(always)]
+            fn ctb_checked_neg(self) -> Option<Self> {
+                self.checked_neg()
+            }
+            #[inline(always)]
+            fn ctb_checked_add(self, rhs: Self) -> Option<Self> {
+                self.checked_add(rhs)
+            }
+            #[inline(always)]
+            fn ctb_checked_sub(self, rhs: Self) -> Option<Self> {
+                self.checked_sub(rhs)
+            }
+            #[inline(always)]
+            fn ctb_checked_mul(self, rhs: Self) -> Option<Self> {
+                self.checked_mul(rhs)
+            }
+            #[inline(always)]
+            fn ctb_checked_div(self, rhs: Self) -> Option<Self> {
+                self.checked_div(rhs)
+            }
+            #[inline(always)]
+            fn ctb_checked_rem(self, rhs: Self) -> Option<Self> {
+                self.checked_rem(rhs)
+            }
+            #[inline(always)]
+            fn ctb_wrapping_add(self, rhs: Self) -> Self {
+                self.wrapping_add(rhs)
+            }
+            #[inline(always)]
+            fn ctb_wrapping_sub(self, rhs: Self) -> Self {
+                self.wrapping_sub(rhs)
+            }
+            #[inline(always)]
+            fn ctb_wrapping_shl(self, shift: u32) -> Self {
+                self.wrapping_shl(shift)
+            }
+            #[inline(always)]
+            fn ctb_wrapping_shr(self, shift: u32) -> Self {
+                self.wrapping_shr(shift)
+            }
+        }
+    };
+}
+
+impl_ctb_scalar_int!(u8, 8, false);
+impl_ctb_scalar_int!(i32, 32, true);
+impl_ctb_scalar_int!(u32, 32, false);
+impl_ctb_scalar_int!(i64, 64, true);
+impl_ctb_scalar_int!(u64, 64, false);
+impl_ctb_scalar_int!(i128, 128, true);
+impl_ctb_scalar_int!(u128, 128, false);
+
+/// StageL checked negation (`Dc 2515`), trapping on signed `MIN` overflow.
+#[inline(always)]
+pub fn sl_neg<T: CtbScalarInt>(a: T) -> std::result::Result<T, WasmTrap> {
+    a.ctb_checked_neg().ok_or(WasmTrap::IntegerOverflow)
+}
+
+/// StageL checked addition (`Dc 2516`), trapping on overflow.
+#[inline(always)]
+pub fn sl_add<T: CtbScalarInt>(a: T, b: T) -> std::result::Result<T, WasmTrap> {
+    a.ctb_checked_add(b).ok_or(WasmTrap::IntegerOverflow)
+}
+
+/// StageL checked subtraction (`Dc 2517`), trapping on overflow.
+#[inline(always)]
+pub fn sl_sub<T: CtbScalarInt>(a: T, b: T) -> std::result::Result<T, WasmTrap> {
+    a.ctb_checked_sub(b).ok_or(WasmTrap::IntegerOverflow)
+}
+
+/// StageL checked multiplication (`Dc 2518`), trapping on overflow.
+#[inline(always)]
+pub fn sl_mul<T: CtbScalarInt>(a: T, b: T) -> std::result::Result<T, WasmTrap> {
+    a.ctb_checked_mul(b).ok_or(WasmTrap::IntegerOverflow)
+}
+
+/// StageL checked division (`Dc 2519`), trapping on divide-by-zero or signed `MIN / -1`.
+#[inline(always)]
+pub fn sl_div<T: CtbScalarInt>(a: T, b: T) -> std::result::Result<T, WasmTrap> {
+    if b == T::ZERO {
+        return Err(WasmTrap::IntegerDivideByZero);
+    }
+    a.ctb_checked_div(b).ok_or(WasmTrap::IntegerOverflow)
+}
+
+/// StageL checked truncating remainder (`Dc 2520`), trapping on divide-by-zero and returning `0` for `MIN % -1`.
+#[inline(always)]
+pub fn sl_rem<T: CtbScalarInt>(a: T, b: T) -> std::result::Result<T, WasmTrap> {
+    if b == T::ZERO {
+        return Err(WasmTrap::IntegerDivideByZero);
+    }
+    // Reason for fallback: after excluding b == 0, checked_rem returns None only for signed MIN % -1, whose mathematical remainder is 0.
+    Ok(a.ctb_checked_rem(b).unwrap_or(T::ZERO))
+}
+
+/// StageL checked left shift (`Dc 2529`), trapping when `s >= T::BITS`.
+#[inline(always)]
+pub fn sl_shl<T: CtbScalarInt>(a: T, s: u32) -> std::result::Result<T, WasmTrap> {
+    if s >= T::BITS {
+        return Err(WasmTrap::Unreachable);
+    }
+    Ok(a.ctb_wrapping_shl(s))
+}
+
+/// StageL checked right shift (`Dc 2530`), trapping when `s >= T::BITS`.
+#[inline(always)]
+pub fn sl_shr<T: CtbScalarInt>(a: T, s: u32) -> std::result::Result<T, WasmTrap> {
+    if s >= T::BITS {
+        return Err(WasmTrap::Unreachable);
+    }
+    Ok(a.ctb_wrapping_shr(s))
+}
+
+/// StageL checked narrowing integer conversion (`Dc 2541`).
+#[inline(always)]
+pub fn sl_conv<Dst: TryFrom<Src>, Src>(
+    x: Src,
+) -> std::result::Result<Dst, WasmTrap> {
+    Dst::try_from(x).map_err(|_| WasmTrap::Unreachable)
+}
+
+/// StageR total negation (`Dc 2592`), returning `Err(0)` (`error:overflow`) on signed `MIN`.
+#[inline(always)]
+pub fn sr_neg<T: CtbScalarInt>(a: T) -> std::result::Result<T, u8> {
+    a.ctb_checked_neg().ok_or(0u8)
+}
+
+/// StageR total addition (`Dc 2593`), returning `Err(0)` (`error:overflow`) on overflow.
+#[inline(always)]
+pub fn sr_add<T: CtbScalarInt>(a: T, b: T) -> std::result::Result<T, u8> {
+    a.ctb_checked_add(b).ok_or(0u8)
+}
+
+/// StageR total subtraction (`Dc 2594`), returning `Err(0)` (`error:overflow`) on overflow.
+#[inline(always)]
+pub fn sr_sub<T: CtbScalarInt>(a: T, b: T) -> std::result::Result<T, u8> {
+    a.ctb_checked_sub(b).ok_or(0u8)
+}
+
+/// StageR total multiplication (`Dc 2595`), returning `Err(0)` (`error:overflow`) on overflow.
+#[inline(always)]
+pub fn sr_mul<T: CtbScalarInt>(a: T, b: T) -> std::result::Result<T, u8> {
+    a.ctb_checked_mul(b).ok_or(0u8)
+}
+
+/// StageR total division (`Dc 2596`), returning `Err(1)` on divide-by-zero or `Err(0)` on `MIN / -1`.
+#[inline(always)]
+pub fn sr_div<T: CtbScalarInt>(a: T, b: T) -> std::result::Result<T, u8> {
+    if b == T::ZERO {
+        Err(1u8)
+    } else {
+        a.ctb_checked_div(b).ok_or(0u8)
+    }
+}
+
+/// StageR total truncating remainder (`Dc 2597`), returning `Err(1)` on divide-by-zero.
+#[inline(always)]
+pub fn sr_trunc_rem<T: CtbScalarInt>(a: T, b: T) -> std::result::Result<T, u8> {
+    if b == T::ZERO {
+        Err(1u8)
+    } else {
+        // Reason for fallback: after excluding b == 0, checked_rem returns None only for signed MIN % -1, whose mathematical remainder is 0.
+        Ok(a.ctb_checked_rem(b).unwrap_or(T::ZERO))
+    }
+}
+
+/// StageR total Euclidean remainder (`Dc 2598`), returning `Err(1)` on divide-by-zero.
+#[inline(always)]
+pub fn sr_mod<T: CtbScalarInt>(a: T, b: T) -> std::result::Result<T, u8> {
+    if b == T::ZERO {
+        return Err(1u8);
+    }
+    // Reason for fallback: after excluding b == 0, checked_rem returns None only for signed MIN % -1, whose mathematical remainder is 0.
+    let tr = a.ctb_checked_rem(b).unwrap_or(T::ZERO);
+    if !T::IS_SIGNED || tr >= T::ZERO {
+        Ok(tr)
+    } else if b > T::ZERO {
+        Ok(tr.ctb_wrapping_add(b))
+    } else {
+        Ok(tr.ctb_wrapping_sub(b))
+    }
+}
+
+/// StageR total left shift (`Dc 2604`), returning `Err(0)` when `s >= T::BITS`.
+#[inline(always)]
+pub fn sr_shl<T: CtbScalarInt>(a: T, s: u32) -> std::result::Result<T, u8> {
+    if s >= T::BITS {
+        Err(0u8)
+    } else {
+        Ok(a.ctb_wrapping_shl(s))
+    }
+}
+
+/// StageR total right shift (`Dc 2605`), returning `Err(0)` when `s >= T::BITS`.
+#[inline(always)]
+pub fn sr_shr<T: CtbScalarInt>(a: T, s: u32) -> std::result::Result<T, u8> {
+    if s >= T::BITS {
+        Err(0u8)
+    } else {
+        Ok(a.ctb_wrapping_shr(s))
+    }
+}
+
+/// StageR total narrowing integer conversion (`Dc 2603`), returning `Err(0)` on range failure.
+#[inline(always)]
+pub fn sr_conv<Dst: TryFrom<Src>, Src>(x: Src) -> std::result::Result<Dst, u8> {
+    Dst::try_from(x).map_err(|_| 0u8)
+}
+
 /// Allocates a new `Vec<T>` for `bufNew` (`Dc 2580`), capping eager preallocation to 65,536
 /// elements so untrusted capacity hints cannot pre-exhaust host memory before pushes occur.
 #[inline]
@@ -604,6 +974,104 @@ impl<'vm, 'host> GraphSubCtx<'vm, 'host> {
     #[inline(always)]
     pub fn exit_call(&mut self) {
         self.vm.exit_call();
+    }
+
+    /// Combined callee-prologue call-depth check and 1-unit V3 entry quota deduction.
+    #[inline(always)]
+    pub fn enter_and_deduct_1(&mut self) -> std::result::Result<(), WasmTrap> {
+        self.vm.enter_call()?;
+        let res = self.vm.deduct_1(self.host);
+        if res.is_err() {
+            self.vm.exit_call();
+        }
+        res
+    }
+
+    /// Combined callee-epilogue call-depth decrement and `Ok(val)` return wrapper.
+    #[inline(always)]
+    pub fn ret<T>(&mut self, val: T) -> std::result::Result<T, WasmTrap> {
+        self.vm.exit_call();
+        Ok(val)
+    }
+
+    #[cold]
+    #[inline(never)]
+    fn grow_local_buf<T>(
+        &mut self,
+        buf: &mut LocalBuf<T>,
+        additional: usize,
+    ) -> std::result::Result<(), WasmTrap> {
+        if buf.frozen {
+            return Err(WasmTrap::Unreachable);
+        }
+        let next_len = buf
+            .items
+            .len()
+            .checked_add(additional)
+            .ok_or(WasmTrap::OutOfBoundsMemoryAccess)?;
+        self.check_alloc_elems::<T>(next_len)?;
+        if buf.items.try_reserve(additional).is_err() {
+            self.vm.exhausted = 2;
+            self.vm.interrupted_op = self.vm.max_mem_pages.saturating_add(1);
+            return Err(WasmTrap::Unreachable);
+        }
+        Ok(())
+    }
+
+    /// Fast-path stack-local `bufPush` (`Dc 2584`) on [`LocalBuf<T>`]: inline capacity
+    /// check with zero `Arc` or `Mutex` overhead, falling back to `grow_local_buf` only
+    /// on capacity growth or frozen-buffer trap.
+    #[inline(always)]
+    pub fn local_buf_push<T>(
+        &mut self,
+        buf: &mut LocalBuf<T>,
+        item: T,
+    ) -> std::result::Result<(), WasmTrap> {
+        if !buf.frozen && buf.items.len() < buf.items.capacity() {
+            buf.items.push(item);
+            return Ok(());
+        }
+        self.grow_local_buf(buf, 1)?;
+        buf.items.push(item);
+        Ok(())
+    }
+
+    /// Executes V3-metered `bufFill` (`Dc 2581`) returning a stack [`LocalBuf<T>`].
+    #[inline]
+    pub fn v3_local_buf_fill<T: Clone>(
+        &mut self,
+        val: T,
+        count: u64,
+    ) -> std::result::Result<LocalBuf<T>, WasmTrap> {
+        let vec = self.v3_buf_fill(val, count)?;
+        Ok(LocalBuf::from_vec(vec))
+    }
+
+    /// Executes V3-metered `bufExtend` (`Dc 2583`) onto a stack [`LocalBuf<T>`].
+    #[inline]
+    pub fn v3_local_buf_extend<T: Clone>(
+        &mut self,
+        buf: &mut LocalBuf<T>,
+        list: &CtbList<T>,
+    ) -> std::result::Result<(), WasmTrap> {
+        let cost = 1u64.saturating_add(list.len_u64() >> 6);
+        self.deduct(cost)?;
+        if buf.frozen {
+            return Err(WasmTrap::Unreachable);
+        }
+        if list.is_empty() {
+            return Ok(());
+        }
+        if buf
+            .items
+            .capacity()
+            .saturating_sub(buf.items.len())
+            < list.len()
+        {
+            self.grow_local_buf(buf, list.len())?;
+        }
+        buf.items.extend_from_slice(list.as_slice());
+        Ok(())
     }
 
     /// Checks that an allocation of `elem_count` elements of `T` does not exceed the
@@ -859,6 +1327,90 @@ impl<'vm, 'host> GraphSubCtx<'vm, 'host> {
             }
         }
         Ok(true)
+    }
+
+    /// Executes V3-metered generic `l/T` `explode` (`Dc 2606`) for flat element types,
+    /// matching `stager3_to_stagel3.sl3:7689-7870` loop and equality checkpoints 1-to-1.
+    pub fn v3_explode_flat<T: Clone + PartialEq>(
+        &mut self,
+        sep: &CtbList<T>,
+        seq: &CtbList<T>,
+    ) -> std::result::Result<CtbList<CtbList<T>>, WasmTrap> {
+        self.v3_explode_deep(sep, seq, |ctx, sub, s| ctx.v3_list_eq_flat(sub, s))
+    }
+
+    /// Executes V3-metered generic `l/T` `explode` (`Dc 2606`) with custom V3 slice equality.
+    pub fn v3_explode_deep<T: Clone>(
+        &mut self,
+        sep: &CtbList<T>,
+        seq: &CtbList<T>,
+        mut slice_eq: impl FnMut(
+            &mut Self,
+            &CtbList<T>,
+            &CtbList<T>,
+        ) -> std::result::Result<bool, WasmTrap>,
+    ) -> std::result::Result<CtbList<CtbList<T>>, WasmTrap> {
+        let sl = sep.len_u64();
+        let ql = seq.len_u64();
+        let mut parts = buf_new::<CtbList<T>>(4);
+        if sl == 0 {
+            let mut i: u64 = 0;
+            loop {
+                self.deduct_1()?;
+                if i >= ql {
+                    break;
+                }
+                let item = seq.slice_checked(i, i.wrapping_add(1))?;
+                self.buf_push(&mut parts, item)?;
+                i = i.wrapping_add(1);
+            }
+        } else {
+            let mut start: u64 = 0;
+            let mut i: u64 = 0;
+            loop {
+                self.deduct_1()?;
+                if !(sl <= ql && i <= ql.wrapping_sub(sl)) {
+                    break;
+                }
+                let sub = seq.slice_checked(i, i.wrapping_add(sl))?;
+                if slice_eq(self, &sub, sep)? {
+                    let item = seq.slice_checked(start, i)?;
+                    self.buf_push(&mut parts, item)?;
+                    i = i.wrapping_add(sl);
+                    start = i;
+                } else {
+                    i = i.wrapping_add(1);
+                }
+            }
+            let tail = seq.slice_checked(start, ql)?;
+            self.buf_push(&mut parts, tail)?;
+        }
+        Ok(CtbList::from_vec(parts))
+    }
+
+    /// Executes V3-metered generic `l/T` `implode` (`Dc 2607`) matching
+    /// `stager3_to_stagel3.sl3:7911-8019` loop and `bufExtend` checkpoints 1-to-1.
+    pub fn v3_implode<T: Clone>(
+        &mut self,
+        sep: &CtbList<T>,
+        parts: &CtbList<CtbList<T>>,
+    ) -> std::result::Result<CtbList<T>, WasmTrap> {
+        let mut acc = buf_new::<T>(16);
+        let mut i: u64 = 0;
+        let n = parts.len_u64();
+        loop {
+            self.deduct_1()?;
+            if i >= n {
+                break;
+            }
+            if i > 0 {
+                self.v3_buf_extend(&mut acc, sep)?;
+            }
+            let p = parts.get_checked(i)?;
+            self.v3_buf_extend(&mut acc, p)?;
+            i = i.wrapping_add(1);
+        }
+        Ok(CtbList::from_vec(acc))
     }
 
     /// Executes V3-metered Option B host capability request (`Dc 2616`): charges

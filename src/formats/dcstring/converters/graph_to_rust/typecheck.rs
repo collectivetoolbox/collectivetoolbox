@@ -144,6 +144,12 @@ pub struct LocalInfo {
     pub decl_loop_depth: usize,
     /// Whether this local is captured by any nested local routine.
     pub captured_by_nested: bool,
+    /// `true` when escape analysis proves this `buf/T` local never escapes and can
+    /// live on the stack as `LocalBuf<T>` without `Arc<Mutex<...>>`.
+    pub stack_local_buf: bool,
+    /// `true` when this local is bound as a shared Rust reference `&Ty` (an immutable
+    /// non-`Copy` formal parameter or borrowed `match` arm payload).
+    pub is_ref_binding: bool,
 }
 
 /// Unique nested-routine identifier inside an outer routine.
@@ -427,6 +433,8 @@ pub enum TExprKind {
         scrutinee: Box<TExpr>,
         arms: Vec<TMatchArm>,
         fallback: Option<Box<TExpr>>,
+        /// `true` when matching on `&ScrutineeTy` instead of moving/cloning `scrutinee`.
+        borrow_scrutinee: bool,
     },
     /// StageR `?` propagation (`src_is_option`, `fn_ret_is_option`).
     Propagate {
@@ -559,7 +567,12 @@ pub fn typecheck_routine(env: &GraphEnv, gid: u128) -> Result<TypedRoutine> {
         }
     }
 
-    annotate_last_use_moves(env, &checker.locals, &mut body);
+    finalize_routine_local_optimizations(
+        env,
+        &param_ids,
+        &mut checker.locals,
+        &mut body,
+    );
 
     Ok(TypedRoutine {
         gid,
@@ -600,7 +613,12 @@ pub fn typecheck_const(env: &GraphEnv, gid: u128) -> Result<TypedConst> {
         value.ty,
         cdef.ty
     );
-    annotate_last_use_moves(env, &checker.locals, &mut value);
+    finalize_routine_local_optimizations(
+        env,
+        &[],
+        &mut checker.locals,
+        &mut value,
+    );
     Ok(TypedConst {
         gid,
         locals: checker.locals,
@@ -890,6 +908,8 @@ impl<'a> FnChecker<'a> {
             is_mut,
             decl_loop_depth: self.loop_depth,
             captured_by_nested: false,
+            stack_local_buf: false,
+            is_ref_binding: false,
         });
         id
     }
@@ -1718,6 +1738,9 @@ impl<'a> FnChecker<'a> {
                     .context("LocalId out of bounds")?
                     .ty
                     .clone();
+                if let Some(info) = self.locals.get_mut(lid.0) {
+                    info.is_mut = true;
+                }
                 if let Some(rt) = ty {
                     let ety = self.env.canonicalize_type(rt, self.scope_id)?;
                     ensure!(ety == lty, "set '{name}' annotation {ety:?} != {lty:?}");
@@ -2291,6 +2314,7 @@ impl<'a> FnChecker<'a> {
                         scrutinee: Box::new(t_scr),
                         arms: t_arms,
                         fallback: t_fb,
+                        borrow_scrutinee: false,
                     },
                 })
             }
@@ -2422,7 +2446,12 @@ impl<'a> FnChecker<'a> {
                 }
             }
         }
-        annotate_last_use_moves(self.env, &sub.locals, &mut body);
+        finalize_routine_local_optimizations(
+            self.env,
+            &param_ids,
+            &mut sub.locals,
+            &mut body,
+        );
 
         // Collect outer `LocalId`s actually referenced inside `body` (or any
         // deeper nested routines inside `sub.nested_defs`).
@@ -3279,6 +3308,664 @@ fn collect_captured_outer_refs(expr: &TExpr, out: &mut BTreeSet<LocalId>) {
     }
 }
 
+/// Runs stack `LocalBuf<T>` escape analysis, immutable `&Ty` parameter marking,
+/// reverse-liveness last-use move annotation, and borrowed `match` cascade
+/// annotation on a typechecked routine or top-level constant body.
+fn finalize_routine_local_optimizations(
+    env: &GraphEnv,
+    param_ids: &[LocalId],
+    locals: &mut [LocalInfo],
+    root: &mut TExpr,
+) {
+    annotate_stack_local_bufs(param_ids, locals, root);
+    for &pid in param_ids {
+        if let Some(info) = locals.get_mut(pid.0)
+            && !info.is_mut
+            && env.is_ref_param_type(&info.ty)
+        {
+            info.is_ref_binding = true;
+        }
+    }
+    annotate_last_use_moves(env, locals, root);
+    annotate_match_borrows(env, param_ids, locals, root);
+}
+
+fn is_fresh_buf_ctor_expr(expr: &TExpr) -> bool {
+    match &expr.kind {
+        TExprKind::BufNew { .. } => true,
+        TExprKind::Binary { op_sid, .. } => *op_sid == sid(DC_STAGEL_BUF_FILL),
+        _ => false,
+    }
+}
+
+fn annotate_stack_local_bufs(
+    param_ids: &[LocalId],
+    locals: &mut [LocalInfo],
+    root: &TExpr,
+) {
+    let mut eligible: Vec<bool> = locals
+        .iter()
+        .map(|info| {
+            matches!(info.ty, RType::Buf(_))
+                && !info.captured_by_nested
+                && !param_ids.contains(&info.id)
+        })
+        .collect();
+    if !eligible.iter().any(|&b| b) {
+        return;
+    }
+    check_buf_escape_expr(root, &mut eligible);
+    for (info, ok) in locals.iter_mut().zip(eligible) {
+        if ok {
+            info.stack_local_buf = true;
+            info.is_mut = true;
+        }
+    }
+}
+
+fn check_buf_escape_init_subexprs(rhs: &TExpr, eligible: &mut [bool]) {
+    match &rhs.kind {
+        TExprKind::BufNew { cap, .. } => {
+            check_buf_escape_expr(cap, eligible);
+        }
+        TExprKind::Binary {
+            op_sid,
+            left,
+            right,
+            ..
+        } if *op_sid == sid(DC_STAGEL_BUF_FILL) => {
+            check_buf_escape_expr(left, eligible);
+            check_buf_escape_expr(right, eligible);
+        }
+        _ => check_buf_escape_expr(rhs, eligible),
+    }
+}
+
+#[allow(
+    clippy::too_many_lines,
+    reason = "Exhaustive buffer escape analysis across all TExprKind forms"
+)]
+fn check_buf_escape_expr(expr: &TExpr, eligible: &mut [bool]) {
+    match &expr.kind {
+        TExprKind::LocalRef {
+            id,
+            is_captured_outer: false,
+            ..
+        } => {
+            if let Some(slot) = eligible.get_mut(id.0) {
+                *slot = false;
+            }
+        }
+        TExprKind::Let { id, init } => {
+            if let Some(rhs) = init {
+                if !is_fresh_buf_ctor_expr(rhs)
+                    && let Some(slot) = eligible.get_mut(id.0)
+                {
+                    *slot = false;
+                }
+                check_buf_escape_init_subexprs(rhs, eligible);
+            }
+        }
+        TExprKind::Const { id, value } | TExprKind::Set { id, value } => {
+            if !is_fresh_buf_ctor_expr(value)
+                && let Some(slot) = eligible.get_mut(id.0)
+            {
+                *slot = false;
+            }
+            check_buf_escape_init_subexprs(value, eligible);
+        }
+        TExprKind::Unary { op_sid, arg, .. }
+            if (*op_sid == sid(DC_STAGEL_BUF_FREEZE)
+                || *op_sid == sid(DC_SEQ_LEN_OP))
+                && matches!(
+                    arg.kind,
+                    TExprKind::LocalRef {
+                        is_captured_outer: false,
+                        ..
+                    }
+                ) => {}
+        TExprKind::Binary {
+            op_sid,
+            left,
+            right,
+            ..
+        } if (*op_sid == sid(DC_STAGEL_BUF_PUSH)
+            || *op_sid == sid(DC_STAGEL_BUF_EXTEND)
+            || *op_sid == sid(DC_SEQ_GET_OP)
+            || *op_sid == sid(DC_TOTAL_SEQ_GET_OP))
+            && matches!(
+                left.kind,
+                TExprKind::LocalRef {
+                    is_captured_outer: false,
+                    ..
+                }
+            ) =>
+        {
+            check_buf_escape_expr(right, eligible);
+        }
+        TExprKind::Ternary {
+            op_sid, a, b, c, ..
+        } if (*op_sid == sid(DC_STAGEL_BUF_SET)
+            || *op_sid == sid(DC_TOTAL_BUF_SET_OP))
+            && matches!(
+                a.kind,
+                TExprKind::LocalRef {
+                    is_captured_outer: false,
+                    ..
+                }
+            ) =>
+        {
+            check_buf_escape_expr(b, eligible);
+            check_buf_escape_expr(c, eligible);
+        }
+        TExprKind::Block(xs)
+        | TExprKind::TupleNew(xs)
+        | TExprKind::SelfTailCall(xs) => {
+            for x in xs {
+                check_buf_escape_expr(x, eligible);
+            }
+        }
+        TExprKind::List { elems, .. } => {
+            for e in elems {
+                check_buf_escape_expr(e, eligible);
+            }
+        }
+        TExprKind::StructNew { fields, .. } => {
+            for f in fields {
+                check_buf_escape_expr(f, eligible);
+            }
+        }
+        TExprKind::TopCall { args, .. } | TExprKind::NestedCall { args, .. } => {
+            for a in args {
+                check_buf_escape_expr(a, eligible);
+            }
+        }
+        TExprKind::If {
+            cond,
+            then_br,
+            else_br,
+        }
+        | TExprKind::Ternary {
+            a: cond,
+            b: then_br,
+            c: else_br,
+            ..
+        } => {
+            check_buf_escape_expr(cond, eligible);
+            check_buf_escape_expr(then_br, eligible);
+            check_buf_escape_expr(else_br, eligible);
+        }
+        TExprKind::Match {
+            scrutinee,
+            arms,
+            fallback,
+            ..
+        } => {
+            check_buf_escape_expr(scrutinee, eligible);
+            for arm in arms {
+                check_buf_escape_expr(&arm.body, eligible);
+            }
+            if let Some(fb) = fallback {
+                check_buf_escape_expr(fb, eligible);
+            }
+        }
+        TExprKind::StructField { base: e, .. }
+        | TExprKind::TupleField { base: e, .. }
+        | TExprKind::Carrier128Field { base: e, .. }
+        | TExprKind::BufNew { cap: e, .. }
+        | TExprKind::Return(Some(e))
+        | TExprKind::Unary { arg: e, .. }
+        | TExprKind::CheckedConv { expr: e, .. }
+        | TExprKind::Bitcast { expr: e, .. }
+        | TExprKind::TotalConv { expr: e, .. }
+        | TExprKind::EnumVariant {
+            payload: Some(e), ..
+        }
+        | TExprKind::OptionSome(e)
+        | TExprKind::ResultOk(e)
+        | TExprKind::ResultErr(e)
+        | TExprKind::WrapBrand { inner: e, .. }
+        | TExprKind::UnwrapBrand(e)
+        | TExprKind::Propagate { inner: e, .. }
+        | TExprKind::BridgeS1Option(e)
+        | TExprKind::BridgeS1Result(e) => {
+            check_buf_escape_expr(e, eligible);
+        }
+        TExprKind::Carrier128New { lo: a, hi: b, .. }
+        | TExprKind::StructWith {
+            base: a, value: b, ..
+        }
+        | TExprKind::TupleWith {
+            base: a, value: b, ..
+        }
+        | TExprKind::Carrier128With {
+            base: a, value: b, ..
+        }
+        | TExprKind::While { cond: a, body: b }
+        | TExprKind::ForEach {
+            list: a, body: b, ..
+        }
+        | TExprKind::Binary {
+            left: a, right: b, ..
+        } => {
+            check_buf_escape_expr(a, eligible);
+            check_buf_escape_expr(b, eligible);
+        }
+        _ => {}
+    }
+}
+
+/// Returns `true` if `expr` assigns to `target` (`Set`, `SelfTailCall` parameter update, or mutable `LocalBuf` op).
+pub(super) fn expr_mutates_local(
+    param_ids: &[LocalId],
+    locals: &[LocalInfo],
+    expr: &TExpr,
+    target: LocalId,
+) -> bool {
+    match &expr.kind {
+        TExprKind::SelfTailCall(xs) => {
+            param_ids.contains(&target)
+                || xs
+                    .iter()
+                    .any(|x| expr_mutates_local(param_ids, locals, x, target))
+        }
+        TExprKind::Set { id, value } => {
+            *id == target || expr_mutates_local(param_ids, locals, value, target)
+        }
+        TExprKind::Unary { op_sid, arg, .. } => {
+            if *op_sid == sid(DC_STAGEL_BUF_FREEZE)
+                && let TExprKind::LocalRef {
+                    id,
+                    is_captured_outer: false,
+                    ..
+                } = arg.kind
+                && id == target
+                && locals.get(id.0).is_some_and(|i| i.stack_local_buf)
+            {
+                return true;
+            }
+            expr_mutates_local(param_ids, locals, arg, target)
+        }
+        TExprKind::Binary {
+            op_sid,
+            left,
+            right,
+            ..
+        } => {
+            if (*op_sid == sid(DC_STAGEL_BUF_PUSH)
+                || *op_sid == sid(DC_STAGEL_BUF_EXTEND))
+                && let TExprKind::LocalRef {
+                    id,
+                    is_captured_outer: false,
+                    ..
+                } = left.kind
+                && id == target
+                && locals.get(id.0).is_some_and(|i| i.stack_local_buf)
+            {
+                return true;
+            }
+            expr_mutates_local(param_ids, locals, left, target)
+                || expr_mutates_local(param_ids, locals, right, target)
+        }
+        TExprKind::Ternary {
+            op_sid, a, b, c, ..
+        } => {
+            if (*op_sid == sid(DC_STAGEL_BUF_SET)
+                || *op_sid == sid(DC_TOTAL_BUF_SET_OP))
+                && let TExprKind::LocalRef {
+                    id,
+                    is_captured_outer: false,
+                    ..
+                } = a.kind
+                && id == target
+                && locals.get(id.0).is_some_and(|i| i.stack_local_buf)
+            {
+                return true;
+            }
+            expr_mutates_local(param_ids, locals, a, target)
+                || expr_mutates_local(param_ids, locals, b, target)
+                || expr_mutates_local(param_ids, locals, c, target)
+        }
+        TExprKind::Block(xs) | TExprKind::TupleNew(xs) => xs
+            .iter()
+            .any(|x| expr_mutates_local(param_ids, locals, x, target)),
+        TExprKind::List { elems, .. } => elems
+            .iter()
+            .any(|e| expr_mutates_local(param_ids, locals, e, target)),
+        TExprKind::StructNew { fields, .. } => fields
+            .iter()
+            .any(|f| expr_mutates_local(param_ids, locals, f, target)),
+        TExprKind::TopCall { args, .. } | TExprKind::NestedCall { args, .. } => args
+            .iter()
+            .any(|a| expr_mutates_local(param_ids, locals, a, target)),
+        TExprKind::If {
+            cond,
+            then_br,
+            else_br,
+        } => {
+            expr_mutates_local(param_ids, locals, cond, target)
+                || expr_mutates_local(param_ids, locals, then_br, target)
+                || expr_mutates_local(param_ids, locals, else_br, target)
+        }
+        TExprKind::Match {
+            scrutinee,
+            arms,
+            fallback,
+            ..
+        } => {
+            expr_mutates_local(param_ids, locals, scrutinee, target)
+                || arms
+                    .iter()
+                    .any(|a| expr_mutates_local(param_ids, locals, &a.body, target))
+                || fallback.as_ref().is_some_and(|fb| {
+                    expr_mutates_local(param_ids, locals, fb, target)
+                })
+        }
+        TExprKind::StructField { base: e, .. }
+        | TExprKind::TupleField { base: e, .. }
+        | TExprKind::Carrier128Field { base: e, .. }
+        | TExprKind::BufNew { cap: e, .. }
+        | TExprKind::Let { init: Some(e), .. }
+        | TExprKind::Const { value: e, .. }
+        | TExprKind::Return(Some(e))
+        | TExprKind::CheckedConv { expr: e, .. }
+        | TExprKind::Bitcast { expr: e, .. }
+        | TExprKind::TotalConv { expr: e, .. }
+        | TExprKind::EnumVariant {
+            payload: Some(e), ..
+        }
+        | TExprKind::OptionSome(e)
+        | TExprKind::ResultOk(e)
+        | TExprKind::ResultErr(e)
+        | TExprKind::WrapBrand { inner: e, .. }
+        | TExprKind::UnwrapBrand(e)
+        | TExprKind::Propagate { inner: e, .. }
+        | TExprKind::BridgeS1Option(e)
+        | TExprKind::BridgeS1Result(e) => {
+            expr_mutates_local(param_ids, locals, e, target)
+        }
+        TExprKind::Carrier128New { lo: a, hi: b, .. }
+        | TExprKind::StructWith {
+            base: a, value: b, ..
+        }
+        | TExprKind::TupleWith {
+            base: a, value: b, ..
+        }
+        | TExprKind::Carrier128With {
+            base: a, value: b, ..
+        }
+        | TExprKind::While { cond: a, body: b }
+        | TExprKind::ForEach {
+            list: a, body: b, ..
+        } => {
+            expr_mutates_local(param_ids, locals, a, target)
+                || expr_mutates_local(param_ids, locals, b, target)
+        }
+        _ => false,
+    }
+}
+
+fn clear_move_last_use_for_local(expr: &mut TExpr, target: LocalId) {
+    match &mut expr.kind {
+        TExprKind::LocalRef {
+            id,
+            is_captured_outer: false,
+            move_last_use,
+        } => {
+            if *id == target {
+                *move_last_use = false;
+            }
+        }
+        TExprKind::Block(xs)
+        | TExprKind::TupleNew(xs)
+        | TExprKind::SelfTailCall(xs) => {
+            for x in xs {
+                clear_move_last_use_for_local(x, target);
+            }
+        }
+        TExprKind::List { elems, .. } => {
+            for e in elems {
+                clear_move_last_use_for_local(e, target);
+            }
+        }
+        TExprKind::StructNew { fields, .. } => {
+            for f in fields {
+                clear_move_last_use_for_local(f, target);
+            }
+        }
+        TExprKind::TopCall { args, .. } | TExprKind::NestedCall { args, .. } => {
+            for a in args {
+                clear_move_last_use_for_local(a, target);
+            }
+        }
+        TExprKind::If {
+            cond,
+            then_br,
+            else_br,
+        }
+        | TExprKind::Ternary {
+            a: cond,
+            b: then_br,
+            c: else_br,
+            ..
+        } => {
+            clear_move_last_use_for_local(cond, target);
+            clear_move_last_use_for_local(then_br, target);
+            clear_move_last_use_for_local(else_br, target);
+        }
+        TExprKind::Match {
+            scrutinee,
+            arms,
+            fallback,
+            ..
+        } => {
+            clear_move_last_use_for_local(scrutinee, target);
+            for arm in arms {
+                clear_move_last_use_for_local(&mut arm.body, target);
+            }
+            if let Some(fb) = fallback {
+                clear_move_last_use_for_local(fb, target);
+            }
+        }
+        TExprKind::StructField { base: e, .. }
+        | TExprKind::TupleField { base: e, .. }
+        | TExprKind::Carrier128Field { base: e, .. }
+        | TExprKind::BufNew { cap: e, .. }
+        | TExprKind::Let { init: Some(e), .. }
+        | TExprKind::Const { value: e, .. }
+        | TExprKind::Set { value: e, .. }
+        | TExprKind::Return(Some(e))
+        | TExprKind::Unary { arg: e, .. }
+        | TExprKind::CheckedConv { expr: e, .. }
+        | TExprKind::Bitcast { expr: e, .. }
+        | TExprKind::TotalConv { expr: e, .. }
+        | TExprKind::EnumVariant {
+            payload: Some(e), ..
+        }
+        | TExprKind::OptionSome(e)
+        | TExprKind::ResultOk(e)
+        | TExprKind::ResultErr(e)
+        | TExprKind::WrapBrand { inner: e, .. }
+        | TExprKind::UnwrapBrand(e)
+        | TExprKind::Propagate { inner: e, .. }
+        | TExprKind::BridgeS1Option(e)
+        | TExprKind::BridgeS1Result(e) => {
+            clear_move_last_use_for_local(e, target);
+        }
+        TExprKind::Carrier128New { lo: a, hi: b, .. }
+        | TExprKind::StructWith {
+            base: a, value: b, ..
+        }
+        | TExprKind::TupleWith {
+            base: a, value: b, ..
+        }
+        | TExprKind::Carrier128With {
+            base: a, value: b, ..
+        }
+        | TExprKind::While { cond: a, body: b }
+        | TExprKind::ForEach {
+            list: a, body: b, ..
+        }
+        | TExprKind::Binary {
+            left: a, right: b, ..
+        } => {
+            clear_move_last_use_for_local(a, target);
+            clear_move_last_use_for_local(b, target);
+        }
+        _ => {}
+    }
+}
+
+fn annotate_match_borrows(
+    env: &GraphEnv,
+    param_ids: &[LocalId],
+    locals: &mut [LocalInfo],
+    expr: &mut TExpr,
+) {
+    match &mut expr.kind {
+        TExprKind::Match {
+            scrutinee,
+            arms,
+            fallback,
+            borrow_scrutinee,
+            ..
+        } => {
+            let can_borrow = !env.is_copy_type(&scrutinee.ty)
+                && match &scrutinee.kind {
+                    TExprKind::LocalRef {
+                        is_captured_outer: true,
+                        ..
+                    } => true,
+                    TExprKind::LocalRef {
+                        id,
+                        is_captured_outer: false,
+                        move_last_use: false,
+                    } => {
+                        let is_ref =
+                            locals.get(id.0).is_some_and(|i| i.is_ref_binding);
+                        is_ref
+                            || (!arms.iter().any(|a| {
+                                expr_mutates_local(
+                                    param_ids, locals, &a.body, *id,
+                                )
+                            }) && !fallback.as_ref().is_some_and(|fb| {
+                                expr_mutates_local(param_ids, locals, fb, *id)
+                            }))
+                    }
+                    _ => false,
+                };
+            if can_borrow {
+                *borrow_scrutinee = true;
+                for arm in arms.iter_mut() {
+                    if let Some(blid) = arm.bind_local {
+                        let bind_eligible = locals.get(blid.0).is_some_and(|info| {
+                            !info.is_mut
+                                && !matches!(info.ty, RType::Buf(_))
+                                && !env.is_copy_type(&info.ty)
+                        });
+                        if bind_eligible {
+                            if let Some(info) = locals.get_mut(blid.0) {
+                                info.is_ref_binding = true;
+                            }
+                            clear_move_last_use_for_local(&mut arm.body, blid);
+                        }
+                    }
+                }
+            }
+            annotate_match_borrows(env, param_ids, locals, scrutinee);
+            for arm in arms {
+                annotate_match_borrows(env, param_ids, locals, &mut arm.body);
+            }
+            if let Some(fb) = fallback {
+                annotate_match_borrows(env, param_ids, locals, fb);
+            }
+        }
+        TExprKind::Block(xs)
+        | TExprKind::TupleNew(xs)
+        | TExprKind::SelfTailCall(xs) => {
+            for x in xs {
+                annotate_match_borrows(env, param_ids, locals, x);
+            }
+        }
+        TExprKind::List { elems, .. } => {
+            for e in elems {
+                annotate_match_borrows(env, param_ids, locals, e);
+            }
+        }
+        TExprKind::StructNew { fields, .. } => {
+            for f in fields {
+                annotate_match_borrows(env, param_ids, locals, f);
+            }
+        }
+        TExprKind::TopCall { args, .. } | TExprKind::NestedCall { args, .. } => {
+            for a in args {
+                annotate_match_borrows(env, param_ids, locals, a);
+            }
+        }
+        TExprKind::If {
+            cond,
+            then_br,
+            else_br,
+        }
+        | TExprKind::Ternary {
+            a: cond,
+            b: then_br,
+            c: else_br,
+            ..
+        } => {
+            annotate_match_borrows(env, param_ids, locals, cond);
+            annotate_match_borrows(env, param_ids, locals, then_br);
+            annotate_match_borrows(env, param_ids, locals, else_br);
+        }
+        TExprKind::StructField { base: e, .. }
+        | TExprKind::TupleField { base: e, .. }
+        | TExprKind::Carrier128Field { base: e, .. }
+        | TExprKind::BufNew { cap: e, .. }
+        | TExprKind::Let { init: Some(e), .. }
+        | TExprKind::Const { value: e, .. }
+        | TExprKind::Set { value: e, .. }
+        | TExprKind::Return(Some(e))
+        | TExprKind::Unary { arg: e, .. }
+        | TExprKind::CheckedConv { expr: e, .. }
+        | TExprKind::Bitcast { expr: e, .. }
+        | TExprKind::TotalConv { expr: e, .. }
+        | TExprKind::EnumVariant {
+            payload: Some(e), ..
+        }
+        | TExprKind::OptionSome(e)
+        | TExprKind::ResultOk(e)
+        | TExprKind::ResultErr(e)
+        | TExprKind::WrapBrand { inner: e, .. }
+        | TExprKind::UnwrapBrand(e)
+        | TExprKind::Propagate { inner: e, .. }
+        | TExprKind::BridgeS1Option(e)
+        | TExprKind::BridgeS1Result(e) => {
+            annotate_match_borrows(env, param_ids, locals, e);
+        }
+        TExprKind::Carrier128New { lo: a, hi: b, .. }
+        | TExprKind::StructWith {
+            base: a, value: b, ..
+        }
+        | TExprKind::TupleWith {
+            base: a, value: b, ..
+        }
+        | TExprKind::Carrier128With {
+            base: a, value: b, ..
+        }
+        | TExprKind::While { cond: a, body: b }
+        | TExprKind::ForEach {
+            list: a, body: b, ..
+        }
+        | TExprKind::Binary {
+            left: a, right: b, ..
+        } => {
+            annotate_match_borrows(env, param_ids, locals, a);
+            annotate_match_borrows(env, param_ids, locals, b);
+        }
+        _ => {}
+    }
+}
+
 /// Reverse-liveness analysis marking final reads of non-`Copy`, non-captured,
 /// non-`Buf` locals declared at the current loop depth with `move_last_use = true`
 /// so `.clone()` is omitted and `Arc::make_mut` / `into_vec_cow` mutate in place!
@@ -3433,6 +4120,7 @@ fn walk_rev_liveness(
             let was_live = live.get(id.0).copied().unwrap_or(true);
             let eligible = !was_live
                 && !info.captured_by_nested
+                && !info.is_ref_binding
                 && info.decl_loop_depth == cur_loop_depth
                 && !matches!(info.ty, RType::Buf(_))
                 && !env.is_copy_type(&info.ty);

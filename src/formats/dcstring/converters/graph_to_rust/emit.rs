@@ -55,6 +55,7 @@ use super::ast::{
 use super::typecheck::{
     LocalId, LocalInfo, NestedRoutineId, TExpr, TExprKind, TMatchArm,
     TMatchDomain, TNestedRoutine, TailSccGroup, TypedConst, TypedRoutine,
+    expr_mutates_local,
 };
 use super::types::{
     CanonBrandDef, CanonConstDef, CanonEnumDef, CanonRoutineDef,
@@ -930,6 +931,7 @@ fn emit_const_def(
         param_ids: &[],
         scc_group: None,
         return_mode: ReturnMode::Direct,
+        needs_exit_call: false,
     };
     let val_code = emitter.emit_expr(&tc.value)?;
 
@@ -1022,6 +1024,7 @@ fn emit_tail_scc_driver(
         out,
         "pub fn run_scc_{gidx}(ctx: &mut ctb_wasm_substitute_rt::GraphSubCtx<'_, '_>, mut cont: SccCont_{gidx}) -> std::result::Result<{ret_rust}, ctb_wasm_substitute_rt::WasmTrap> {{"
     );
+    let _ = writeln!(out, "    ctx.enter_call()?;");
     let _ = writeln!(out, "    loop {{");
     let _ = writeln!(out, "        let step = match cont {{");
     for &mgid in &grp.members {
@@ -1053,7 +1056,7 @@ fn emit_tail_scc_driver(
     let _ = writeln!(out, "        match step {{");
     let _ = writeln!(
         out,
-        "            ctb_wasm_substitute_rt::SlStep::Done(v) => return std::result::Result::Ok(v),"
+        "            ctb_wasm_substitute_rt::SlStep::Done(v) => return ctx.ret(v),"
     );
     let _ = writeln!(
         out,
@@ -1061,6 +1064,212 @@ fn emit_tail_scc_driver(
     );
     let _ = writeln!(out, "        }}\n    }}\n}}");
     Ok(())
+}
+
+fn count_texpr_nodes_capped(expr: &TExpr, cap: usize) -> usize {
+    fn walk(e: &TExpr, acc: &mut usize, cap: usize) {
+        if *acc > cap {
+            return;
+        }
+        *acc = acc.saturating_add(1);
+        match &e.kind {
+            TExprKind::Block(xs)
+            | TExprKind::TupleNew(xs)
+            | TExprKind::SelfTailCall(xs) => {
+                for x in xs {
+                    walk(x, acc, cap);
+                }
+            }
+            TExprKind::List { elems, .. } => {
+                for x in elems {
+                    walk(x, acc, cap);
+                }
+            }
+            TExprKind::StructNew { fields, .. } => {
+                for x in fields {
+                    walk(x, acc, cap);
+                }
+            }
+            TExprKind::TopCall { args, .. }
+            | TExprKind::NestedCall { args, .. } => {
+                for x in args {
+                    walk(x, acc, cap);
+                }
+            }
+            TExprKind::If {
+                cond,
+                then_br,
+                else_br,
+            }
+            | TExprKind::Ternary {
+                a: cond,
+                b: then_br,
+                c: else_br,
+                ..
+            } => {
+                walk(cond, acc, cap);
+                walk(then_br, acc, cap);
+                walk(else_br, acc, cap);
+            }
+            TExprKind::Match {
+                scrutinee,
+                arms,
+                fallback,
+                ..
+            } => {
+                walk(scrutinee, acc, cap);
+                for arm in arms {
+                    walk(&arm.body, acc, cap);
+                }
+                if let Some(fb) = fallback {
+                    walk(fb, acc, cap);
+                }
+            }
+            TExprKind::StructField { base: x, .. }
+            | TExprKind::TupleField { base: x, .. }
+            | TExprKind::Carrier128Field { base: x, .. }
+            | TExprKind::BufNew { cap: x, .. }
+            | TExprKind::Let { init: Some(x), .. }
+            | TExprKind::Const { value: x, .. }
+            | TExprKind::Set { value: x, .. }
+            | TExprKind::Return(Some(x))
+            | TExprKind::Unary { arg: x, .. }
+            | TExprKind::CheckedConv { expr: x, .. }
+            | TExprKind::Bitcast { expr: x, .. }
+            | TExprKind::TotalConv { expr: x, .. }
+            | TExprKind::EnumVariant {
+                payload: Some(x), ..
+            }
+            | TExprKind::OptionSome(x)
+            | TExprKind::ResultOk(x)
+            | TExprKind::ResultErr(x)
+            | TExprKind::WrapBrand { inner: x, .. }
+            | TExprKind::UnwrapBrand(x)
+            | TExprKind::Propagate { inner: x, .. }
+            | TExprKind::BridgeS1Option(x)
+            | TExprKind::BridgeS1Result(x) => walk(x, acc, cap),
+            TExprKind::Carrier128New { lo: a, hi: b, .. }
+            | TExprKind::StructWith {
+                base: a, value: b, ..
+            }
+            | TExprKind::TupleWith {
+                base: a, value: b, ..
+            }
+            | TExprKind::Carrier128With {
+                base: a, value: b, ..
+            }
+            | TExprKind::While { cond: a, body: b }
+            | TExprKind::ForEach {
+                list: a, body: b, ..
+            }
+            | TExprKind::Binary {
+                left: a, right: b, ..
+            } => {
+                walk(a, acc, cap);
+                walk(b, acc, cap);
+            }
+            _ => {}
+        }
+    }
+    let mut acc = 0usize;
+    walk(expr, &mut acc, cap);
+    acc
+}
+
+fn expr_calls_top_gid(expr: &TExpr, target_gid: u128) -> bool {
+    match &expr.kind {
+        TExprKind::TopCall {
+            callee_gid, args, ..
+        } => {
+            *callee_gid == target_gid
+                || args.iter().any(|a| expr_calls_top_gid(a, target_gid))
+        }
+        TExprKind::Block(xs)
+        | TExprKind::TupleNew(xs)
+        | TExprKind::SelfTailCall(xs)
+        | TExprKind::NestedCall { args: xs, .. } => {
+            xs.iter().any(|x| expr_calls_top_gid(x, target_gid))
+        }
+        TExprKind::List { elems, .. } => {
+            elems.iter().any(|e| expr_calls_top_gid(e, target_gid))
+        }
+        TExprKind::StructNew { fields, .. } => {
+            fields.iter().any(|f| expr_calls_top_gid(f, target_gid))
+        }
+        TExprKind::If {
+            cond,
+            then_br,
+            else_br,
+        }
+        | TExprKind::Ternary {
+            a: cond,
+            b: then_br,
+            c: else_br,
+            ..
+        } => {
+            expr_calls_top_gid(cond, target_gid)
+                || expr_calls_top_gid(then_br, target_gid)
+                || expr_calls_top_gid(else_br, target_gid)
+        }
+        TExprKind::Match {
+            scrutinee,
+            arms,
+            fallback,
+            ..
+        } => {
+            expr_calls_top_gid(scrutinee, target_gid)
+                || arms
+                    .iter()
+                    .any(|a| expr_calls_top_gid(&a.body, target_gid))
+                || fallback
+                    .as_ref()
+                    .is_some_and(|fb| expr_calls_top_gid(fb, target_gid))
+        }
+        TExprKind::StructField { base: e, .. }
+        | TExprKind::TupleField { base: e, .. }
+        | TExprKind::Carrier128Field { base: e, .. }
+        | TExprKind::BufNew { cap: e, .. }
+        | TExprKind::Let { init: Some(e), .. }
+        | TExprKind::Const { value: e, .. }
+        | TExprKind::Set { value: e, .. }
+        | TExprKind::Return(Some(e))
+        | TExprKind::Unary { arg: e, .. }
+        | TExprKind::CheckedConv { expr: e, .. }
+        | TExprKind::Bitcast { expr: e, .. }
+        | TExprKind::TotalConv { expr: e, .. }
+        | TExprKind::EnumVariant {
+            payload: Some(e), ..
+        }
+        | TExprKind::OptionSome(e)
+        | TExprKind::ResultOk(e)
+        | TExprKind::ResultErr(e)
+        | TExprKind::WrapBrand { inner: e, .. }
+        | TExprKind::UnwrapBrand(e)
+        | TExprKind::Propagate { inner: e, .. }
+        | TExprKind::BridgeS1Option(e)
+        | TExprKind::BridgeS1Result(e) => expr_calls_top_gid(e, target_gid),
+        TExprKind::Carrier128New { lo: a, hi: b, .. }
+        | TExprKind::StructWith {
+            base: a, value: b, ..
+        }
+        | TExprKind::TupleWith {
+            base: a, value: b, ..
+        }
+        | TExprKind::Carrier128With {
+            base: a, value: b, ..
+        }
+        | TExprKind::While { cond: a, body: b }
+        | TExprKind::ForEach {
+            list: a, body: b, ..
+        }
+        | TExprKind::Binary {
+            left: a, right: b, ..
+        } => {
+            expr_calls_top_gid(a, target_gid)
+                || expr_calls_top_gid(b, target_gid)
+        }
+        _ => false,
+    }
 }
 
 fn emit_routine_def(
@@ -1074,17 +1283,16 @@ fn emit_routine_def(
     let fn_id = &rdef.loc.ident;
     let ret_rust = env.format_rust_type(&rdef.ret_ty, crate_bucket)?;
 
-    let mut sig_params = String::from("ctx: &mut ctb_wasm_substitute_rt::GraphSubCtx<'_, '_>");
-    for &pid in &tr.params {
-        let info = tr.locals.get(pid.0).context("Param LocalId out of bounds")?;
-        let mut_kw = if info.is_mut { "mut " } else { "" };
-        let pty = env.format_rust_type(&info.ty, crate_bucket)?;
-        let _ = write!(sig_params, ", {mut_kw}{}: {pty}", info.rust_ident);
-    }
-
     // Emit any lifted nested local helper routines before the outer routine.
     for nr in &tr.nested_routines {
-        emit_nested_routine_helper(env, crate_bucket, rdef.zero_cost_carrier, nr, &tr.nested_routines, out)?;
+        emit_nested_routine_helper(
+            env,
+            crate_bucket,
+            rdef.zero_cost_carrier,
+            nr,
+            &tr.nested_routines,
+            out,
+        )?;
     }
 
     if let Some(grp) = scc_grp {
@@ -1092,15 +1300,41 @@ fn emit_routine_def(
         let slug = dc_gid_slug(rdef.gid);
         let cont_ty = format!("crate::__tail_sccs::SccCont_{gidx}");
 
-        // 1. Public direct entrypoint calling `run_scc_<gidx>`.
+        // 1. Public direct entrypoint (using standard `&Ty` reference ABI) calling `run_scc_<gidx>`.
+        let mut pub_sig =
+            String::from("ctx: &mut ctb_wasm_substitute_rt::GraphSubCtx<'_, '_>");
         let mut fwd_args = Vec::with_capacity(tr.params.len());
+        let mut step_sig =
+            String::from("ctx: &mut ctb_wasm_substitute_rt::GraphSubCtx<'_, '_>");
+        let mut step_prologue = Vec::new();
         for &pid in &tr.params {
-            let info = tr.locals.get(pid.0).context("Param LocalId out of bounds")?;
-            fwd_args.push(info.rust_ident.clone());
+            let info = tr
+                .locals
+                .get(pid.0)
+                .context("Param LocalId out of bounds")?;
+            let pty = env.format_rust_type(&info.ty, crate_bucket)?;
+            if env.is_ref_param_type(&info.ty) {
+                let _ = write!(pub_sig, ", {}: &{pty}", info.rust_ident);
+                fwd_args.push(format!("(*{}).clone()", info.rust_ident));
+            } else {
+                let _ = write!(pub_sig, ", {}: {pty}", info.rust_ident);
+                fwd_args.push(info.rust_ident.clone());
+            }
+            if info.is_ref_binding {
+                let _ = write!(step_sig, ", {}_in: {pty}", info.rust_ident);
+                step_prologue.push(format!(
+                    "let {}: &{pty} = &{}_in;",
+                    info.rust_ident, info.rust_ident
+                ));
+            } else {
+                let mut_kw = if info.is_mut { "mut " } else { "" };
+                let _ =
+                    write!(step_sig, ", {mut_kw}{}: {pty}", info.rust_ident);
+            }
         }
         let _ = writeln!(
             out,
-            "pub fn {fn_id}({sig_params}) -> std::result::Result<{ret_rust}, ctb_wasm_substitute_rt::WasmTrap> {{\n    crate::__tail_sccs::run_scc_{gidx}(ctx, {cont_ty}::M_{slug}({}))\n}}",
+            "pub fn {fn_id}({pub_sig}) -> std::result::Result<{ret_rust}, ctb_wasm_substitute_rt::WasmTrap> {{\n    crate::__tail_sccs::run_scc_{gidx}(ctx, {cont_ty}::M_{slug}({}))\n}}",
             fwd_args.join(", ")
         );
 
@@ -1113,11 +1347,12 @@ fn emit_routine_def(
             param_ids: &tr.params,
             scc_group: Some(grp),
             return_mode: ReturnMode::SccStep,
+            needs_exit_call: false,
         };
         let body_code = emitter.emit_expr(&tr.body)?;
         let _ = writeln!(
             out,
-            "pub fn {fn_id}_scc_step({sig_params}) -> std::result::Result<ctb_wasm_substitute_rt::SlStep<{ret_rust}, {cont_ty}>, ctb_wasm_substitute_rt::WasmTrap> {{"
+            "pub fn {fn_id}_scc_step({step_sig}) -> std::result::Result<ctb_wasm_substitute_rt::SlStep<{ret_rust}, {cont_ty}>, ctb_wasm_substitute_rt::WasmTrap> {{"
         );
         emit_routine_inner_body(
             rdef.zero_cost_carrier,
@@ -1126,6 +1361,8 @@ fn emit_routine_def(
             &tr.body.ty,
             &body_code,
             true,
+            false,
+            &step_prologue,
             out,
         );
         let _ = writeln!(out, "}}");
@@ -1133,6 +1370,32 @@ fn emit_routine_def(
     }
 
     // Standard direct routine (`O(1)` `loop` when `has_self_tail`, plain body otherwise).
+    let mut sig_params =
+        String::from("ctx: &mut ctb_wasm_substitute_rt::GraphSubCtx<'_, '_>");
+    let mut prologue = Vec::new();
+    for &pid in &tr.params {
+        let info = tr
+            .locals
+            .get(pid.0)
+            .context("Param LocalId out of bounds")?;
+        let pty = env.format_rust_type(&info.ty, crate_bucket)?;
+        if env.is_ref_param_type(&info.ty) {
+            if info.is_ref_binding {
+                let _ = write!(sig_params, ", {}: &{pty}", info.rust_ident);
+            } else {
+                let _ = write!(sig_params, ", {}_in: &{pty}", info.rust_ident);
+                prologue.push(format!(
+                    "let mut {}: {pty} = (*{}_in).clone();",
+                    info.rust_ident, info.rust_ident
+                ));
+            }
+        } else {
+            let mut_kw = if info.is_mut { "mut " } else { "" };
+            let _ = write!(sig_params, ", {mut_kw}{}: {pty}", info.rust_ident);
+        }
+    }
+
+    let needs_exit_call = !rdef.zero_cost_carrier;
     let emitter = ExprEmitter {
         env,
         crate_bucket,
@@ -1141,8 +1404,18 @@ fn emit_routine_def(
         param_ids: &tr.params,
         scc_group: None,
         return_mode: ReturnMode::Direct,
+        needs_exit_call,
     };
     let body_code = emitter.emit_expr(&tr.body)?;
+    if rdef.zero_cost_carrier {
+        let _ = writeln!(out, "#[inline(always)]");
+    } else if !tr.has_self_tail
+        && tr.nested_routines.is_empty()
+        && count_texpr_nodes_capped(&tr.body, 28) <= 28
+        && !expr_calls_top_gid(&tr.body, rdef.gid)
+    {
+        let _ = writeln!(out, "#[inline]");
+    }
     let _ = writeln!(
         out,
         "pub fn {fn_id}({sig_params}) -> std::result::Result<{ret_rust}, ctb_wasm_substitute_rt::WasmTrap> {{"
@@ -1154,6 +1427,8 @@ fn emit_routine_def(
         &tr.body.ty,
         &body_code,
         false,
+        needs_exit_call,
+        &prologue,
         out,
     );
     let _ = writeln!(out, "}}");
@@ -1176,13 +1451,27 @@ fn emit_nested_routine_helper(
         let cr = env.format_rust_type(cap_ty, crate_bucket)?;
         let _ = write!(sig_params, ", {cap_ident}: &{cr}");
     }
+    let mut prologue = Vec::new();
     for &pid in &nr.params {
         let info = nr.locals.get(pid.0).context("Nested param out of bounds")?;
-        let mut_kw = if info.is_mut { "mut " } else { "" };
         let pty = env.format_rust_type(&info.ty, crate_bucket)?;
-        let _ = write!(sig_params, ", {mut_kw}{}: {pty}", info.rust_ident);
+        if env.is_ref_param_type(&info.ty) {
+            if info.is_ref_binding {
+                let _ = write!(sig_params, ", {}: &{pty}", info.rust_ident);
+            } else {
+                let _ = write!(sig_params, ", {}_in: &{pty}", info.rust_ident);
+                prologue.push(format!(
+                    "let mut {}: {pty} = (*{}_in).clone();",
+                    info.rust_ident, info.rust_ident
+                ));
+            }
+        } else {
+            let mut_kw = if info.is_mut { "mut " } else { "" };
+            let _ = write!(sig_params, ", {mut_kw}{}: {pty}", info.rust_ident);
+        }
     }
 
+    let needs_exit_call = !zero_cost_carrier;
     let emitter = ExprEmitter {
         env,
         crate_bucket,
@@ -1191,6 +1480,7 @@ fn emit_nested_routine_helper(
         param_ids: &nr.params,
         scc_group: None,
         return_mode: ReturnMode::Direct,
+        needs_exit_call,
     };
     let body_code = emitter.emit_expr(&nr.body)?;
     let _ = writeln!(
@@ -1204,12 +1494,18 @@ fn emit_nested_routine_helper(
         &nr.body.ty,
         &body_code,
         false,
+        needs_exit_call,
+        &prologue,
         out,
     );
     let _ = writeln!(out, "}}");
     Ok(())
 }
 
+#[allow(
+    clippy::too_many_arguments,
+    reason = "Routine body wrapper unifies direct, self-tail, mutual-tail-SCC, and zero-cost-carrier prologues/epilogues"
+)]
 fn emit_routine_inner_body(
     zero_cost_carrier: bool,
     has_self_tail: bool,
@@ -1217,17 +1513,29 @@ fn emit_routine_inner_body(
     body_ty: &RType,
     body_code: &str,
     is_scc_step: bool,
+    needs_exit_call: bool,
+    prologue: &[String],
     out: &mut String,
 ) {
     let wrap_done = |val: &str| -> String {
         if is_scc_step {
-            format!("std::result::Result::Ok(ctb_wasm_substitute_rt::SlStep::Done({val}))")
+            format!(
+                "std::result::Result::Ok(ctb_wasm_substitute_rt::SlStep::Done({val}))"
+            )
+        } else if needs_exit_call {
+            format!("ctx.ret({val})")
         } else {
             format!("std::result::Result::Ok({val})")
         }
     };
 
     if has_self_tail {
+        if needs_exit_call {
+            let _ = writeln!(out, "    ctx.enter_call()?;");
+        }
+        for line in prologue {
+            let _ = writeln!(out, "    {line}");
+        }
         let _ = writeln!(out, "    'ctb_tail: loop {{");
         if !zero_cost_carrier {
             let _ = writeln!(out, "        ctx.deduct_1()?;");
@@ -1249,13 +1557,19 @@ fn emit_routine_inner_body(
         }
         let _ = writeln!(out, "    }}");
     } else {
-        if !zero_cost_carrier {
+        if needs_exit_call {
+            let _ = writeln!(out, "    ctx.enter_and_deduct_1()?;");
+        } else if !zero_cost_carrier {
             let _ = writeln!(out, "    ctx.deduct_1()?;");
+        }
+        for line in prologue {
+            let _ = writeln!(out, "    {line}");
         }
         if *body_ty == RType::Never {
             let _ = writeln!(out, "    {body_code}");
         } else if *ret_ty == RType::Void {
-            let _ = writeln!(out, "    {{ {body_code} }};\n    {}", wrap_done("()"));
+            let _ =
+                writeln!(out, "    {{ {body_code} }};\n    {}", wrap_done("()"));
         } else {
             let _ = writeln!(
                 out,
@@ -1284,7 +1598,7 @@ fn emit_entrypoint_shim(
                 .get(&step_routine_gid)
                 .context("Missing DirectStepRoutine target")?;
             let path = rdef.loc.format_from(crate_bucket);
-            let _ = writeln!(out, "    {path}(ctx, input)\n}}");
+            let _ = writeln!(out, "    {path}(ctx, &input)\n}}");
         }
         EntrypointAbiKind::BytesRoutine { routine_gid } => {
             // Exact parity with `bundler_entry.sr3`:
@@ -1295,7 +1609,7 @@ fn emit_entrypoint_shim(
                 .context("Missing BytesRoutine target")?;
             let path = rdef.loc.format_from(crate_bucket);
             let _ = writeln!(out, "    ctx.deduct_1()?;");
-            let _ = writeln!(out, "    {path}(ctx, input)\n}}");
+            let _ = writeln!(out, "    {path}(ctx, &input)\n}}");
         }
         EntrypointAbiKind::DcsRoutine { routine_gid } => {
             // Exact parity with `bundler_entry.sr3`:
@@ -1324,19 +1638,13 @@ fn emit_entrypoint_shim(
                 .format_from(crate_bucket);
             let target_path = rdef.loc.format_from(crate_bucket);
             let _ = writeln!(out, "    ctx.deduct_1()?;");
-            let _ = writeln!(out, "    ctx.enter_call()?;");
-            let _ = writeln!(out, "    let __dec = {dec_path}(ctx, input);");
-            let _ = writeln!(out, "    ctx.exit_call();");
-            let _ = writeln!(out, "    match __dec? {{");
+            let _ = writeln!(out, "    match {dec_path}(ctx, &input)? {{");
             let _ = writeln!(out, "        std::result::Result::Ok(__dcs) => {{");
-            let _ = writeln!(out, "            ctx.enter_call()?;");
             let _ = writeln!(
                 out,
-                "            let __out_dcs = {target_path}(ctx, __dcs);"
+                "            let __out_dcs = {target_path}(ctx, &__dcs)?;"
             );
-            let _ = writeln!(out, "            ctx.exit_call();");
-            let _ = writeln!(out, "            let __out_dcs = __out_dcs?;");
-            let _ = writeln!(out, "            {enc_path}(ctx, __out_dcs)");
+            let _ = writeln!(out, "            {enc_path}(ctx, &__out_dcs)");
             let _ = writeln!(out, "        }}");
             let _ = writeln!(
                 out,
@@ -1362,6 +1670,340 @@ struct ExprEmitter<'a> {
     param_ids: &'a [LocalId],
     scc_group: Option<&'a TailSccGroup>,
     return_mode: ReturnMode,
+    needs_exit_call: bool,
+}
+
+fn format_bytes_static_ref_code(bytes: &[u8]) -> String {
+    if bytes.is_empty() {
+        return "{ static EMPTY: ctb_wasm_substitute_rt::CtbList<u8> = ctb_wasm_substitute_rt::CtbList::empty(); &EMPTY }".to_owned();
+    }
+    let mut lit =
+        String::with_capacity(bytes.len().saturating_mul(4).saturating_add(16));
+    lit.push_str("b\"");
+    for &b in bytes {
+        if b == b'\\' {
+            lit.push_str("\\\\");
+        } else if b == b'"' {
+            lit.push_str("\\\"");
+        } else if (0x20..=0x7E).contains(&b) {
+            lit.push(char::from(b));
+        } else {
+            let _ = write!(lit, "\\x{b:02x}");
+        }
+    }
+    lit.push('"');
+    format!(
+        "{{ static LIT: std::sync::OnceLock<ctb_wasm_substitute_rt::CtbList<u8>> = std::sync::OnceLock::new(); LIT.get_or_init(|| ctb_wasm_substitute_rt::CtbList::from_slice({lit})) }}"
+    )
+}
+
+fn format_string_static_ref_code(chars: &[u128]) -> String {
+    if chars.is_empty() {
+        return "{ static EMPTY: ctb_wasm_substitute_rt::CtbList<u128> = ctb_wasm_substitute_rt::CtbList::empty(); &EMPTY }".to_owned();
+    }
+    let parts: Vec<String> = chars.iter().map(|c| format!("{c}u128")).collect();
+    format!(
+        "{{ static LIT: std::sync::OnceLock<ctb_wasm_substitute_rt::CtbList<u128>> = std::sync::OnceLock::new(); LIT.get_or_init(|| ctb_wasm_substitute_rt::CtbList::from_slice(&[{}])) }}",
+        parts.join(", ")
+    )
+}
+
+fn expr_mentions_local(expr: &TExpr, target: LocalId) -> bool {
+    match &expr.kind {
+        TExprKind::LocalRef {
+            id,
+            is_captured_outer: false,
+            ..
+        } => *id == target,
+        TExprKind::Set { id, value } => {
+            *id == target || expr_mentions_local(value, target)
+        }
+        TExprKind::Block(xs)
+        | TExprKind::TupleNew(xs)
+        | TExprKind::SelfTailCall(xs) => {
+            xs.iter().any(|x| expr_mentions_local(x, target))
+        }
+        TExprKind::List { elems, .. } => {
+            elems.iter().any(|e| expr_mentions_local(e, target))
+        }
+        TExprKind::StructNew { fields, .. } => {
+            fields.iter().any(|f| expr_mentions_local(f, target))
+        }
+        TExprKind::TopCall { args, .. } | TExprKind::NestedCall { args, .. } => {
+            args.iter().any(|a| expr_mentions_local(a, target))
+        }
+        TExprKind::If {
+            cond,
+            then_br,
+            else_br,
+        }
+        | TExprKind::Ternary {
+            a: cond,
+            b: then_br,
+            c: else_br,
+            ..
+        } => {
+            expr_mentions_local(cond, target)
+                || expr_mentions_local(then_br, target)
+                || expr_mentions_local(else_br, target)
+        }
+        TExprKind::Match {
+            scrutinee,
+            arms,
+            fallback,
+            ..
+        } => {
+            expr_mentions_local(scrutinee, target)
+                || arms.iter().any(|a| expr_mentions_local(&a.body, target))
+                || fallback
+                    .as_ref()
+                    .is_some_and(|fb| expr_mentions_local(fb, target))
+        }
+        TExprKind::StructField { base: e, .. }
+        | TExprKind::TupleField { base: e, .. }
+        | TExprKind::Carrier128Field { base: e, .. }
+        | TExprKind::BufNew { cap: e, .. }
+        | TExprKind::Let { init: Some(e), .. }
+        | TExprKind::Const { value: e, .. }
+        | TExprKind::Return(Some(e))
+        | TExprKind::Unary { arg: e, .. }
+        | TExprKind::CheckedConv { expr: e, .. }
+        | TExprKind::Bitcast { expr: e, .. }
+        | TExprKind::TotalConv { expr: e, .. }
+        | TExprKind::EnumVariant {
+            payload: Some(e), ..
+        }
+        | TExprKind::OptionSome(e)
+        | TExprKind::ResultOk(e)
+        | TExprKind::ResultErr(e)
+        | TExprKind::WrapBrand { inner: e, .. }
+        | TExprKind::UnwrapBrand(e)
+        | TExprKind::Propagate { inner: e, .. }
+        | TExprKind::BridgeS1Option(e)
+        | TExprKind::BridgeS1Result(e) => expr_mentions_local(e, target),
+        TExprKind::Carrier128New { lo: a, hi: b, .. }
+        | TExprKind::StructWith {
+            base: a, value: b, ..
+        }
+        | TExprKind::TupleWith {
+            base: a, value: b, ..
+        }
+        | TExprKind::Carrier128With {
+            base: a, value: b, ..
+        }
+        | TExprKind::While { cond: a, body: b }
+        | TExprKind::ForEach {
+            list: a, body: b, ..
+        }
+        | TExprKind::Binary {
+            left: a, right: b, ..
+        } => expr_mentions_local(a, target) || expr_mentions_local(b, target),
+        _ => false,
+    }
+}
+
+fn expr_uses_ctx(env: &GraphEnv, expr: &TExpr) -> bool {
+    match &expr.kind {
+        TExprKind::TopCall { .. }
+        | TExprKind::NestedCall { .. }
+        | TExprKind::SelfTailCall(_)
+        | TExprKind::TopConstRef(_)
+        | TExprKind::While { .. }
+        | TExprKind::ForEach { .. } => true,
+        TExprKind::Unary { op_sid, arg, .. } => {
+            *op_sid == sid(DC_REQUEST_HOST_CAPABILITY_OP)
+                || expr_uses_ctx(env, arg)
+        }
+        TExprKind::Binary {
+            op_sid,
+            left_ty,
+            left,
+            right,
+            ..
+        } => {
+            if *op_sid == sid(DC_STAGEL_BUF_PUSH)
+                || *op_sid == sid(DC_STAGEL_BUF_FILL)
+                || *op_sid == sid(DC_STAGEL_BUF_EXTEND)
+                || *op_sid == sid(DC_SEQ_CONCAT_OP)
+                || *op_sid == sid(DC_SEQ_EXPLODE_OP)
+                || *op_sid == sid(DC_SEQ_IMPLODE_OP)
+            {
+                return true;
+            }
+            if (*op_sid == sid(DC_EQ_OP) || *op_sid == sid(DC_NE_OP))
+                && env.contains_ctb_list(left_ty)
+            {
+                return true;
+            }
+            expr_uses_ctx(env, left) || expr_uses_ctx(env, right)
+        }
+        TExprKind::Ternary { a, b, c, .. }
+        | TExprKind::If {
+            cond: a,
+            then_br: b,
+            else_br: c,
+        } => {
+            expr_uses_ctx(env, a)
+                || expr_uses_ctx(env, b)
+                || expr_uses_ctx(env, c)
+        }
+        TExprKind::Block(xs) | TExprKind::TupleNew(xs) => {
+            xs.iter().any(|x| expr_uses_ctx(env, x))
+        }
+        TExprKind::List { elems, .. } => {
+            elems.iter().any(|e| expr_uses_ctx(env, e))
+        }
+        TExprKind::StructNew { fields, .. } => {
+            fields.iter().any(|f| expr_uses_ctx(env, f))
+        }
+        TExprKind::Carrier128New { lo: a, hi: b, .. }
+        | TExprKind::StructWith {
+            base: a, value: b, ..
+        }
+        | TExprKind::TupleWith {
+            base: a, value: b, ..
+        }
+        | TExprKind::Carrier128With {
+            base: a, value: b, ..
+        } => expr_uses_ctx(env, a) || expr_uses_ctx(env, b),
+        TExprKind::StructField { base: e, .. }
+        | TExprKind::TupleField { base: e, .. }
+        | TExprKind::Carrier128Field { base: e, .. }
+        | TExprKind::BufNew { cap: e, .. }
+        | TExprKind::Let { init: Some(e), .. }
+        | TExprKind::Const { value: e, .. }
+        | TExprKind::Set { value: e, .. }
+        | TExprKind::Return(Some(e))
+        | TExprKind::CheckedConv { expr: e, .. }
+        | TExprKind::Bitcast { expr: e, .. }
+        | TExprKind::TotalConv { expr: e, .. }
+        | TExprKind::EnumVariant {
+            payload: Some(e), ..
+        }
+        | TExprKind::OptionSome(e)
+        | TExprKind::ResultOk(e)
+        | TExprKind::ResultErr(e)
+        | TExprKind::WrapBrand { inner: e, .. }
+        | TExprKind::UnwrapBrand(e)
+        | TExprKind::Propagate { inner: e, .. }
+        | TExprKind::BridgeS1Option(e)
+        | TExprKind::BridgeS1Result(e) => expr_uses_ctx(env, e),
+        TExprKind::Match {
+            scrutinee,
+            arms,
+            fallback,
+            ..
+        } => {
+            expr_uses_ctx(env, scrutinee)
+                || arms.iter().any(|a| expr_uses_ctx(env, &a.body))
+                || fallback
+                    .as_ref()
+                    .is_some_and(|fb| expr_uses_ctx(env, fb))
+        }
+        _ => false,
+    }
+}
+
+fn expr_has_any_local_write(expr: &TExpr) -> bool {
+    match &expr.kind {
+        TExprKind::Set { .. }
+        | TExprKind::SelfTailCall(_)
+        | TExprKind::Return(_)
+        | TExprKind::Break
+        | TExprKind::Continue
+        | TExprKind::Fault
+        | TExprKind::Propagate { .. } => true,
+        TExprKind::Unary { op_sid, arg, .. } => {
+            *op_sid == sid(DC_STAGEL_BUF_FREEZE) || expr_has_any_local_write(arg)
+        }
+        TExprKind::Binary {
+            op_sid,
+            left,
+            right,
+            ..
+        } => {
+            *op_sid == sid(DC_STAGEL_BUF_PUSH)
+                || *op_sid == sid(DC_STAGEL_BUF_EXTEND)
+                || expr_has_any_local_write(left)
+                || expr_has_any_local_write(right)
+        }
+        TExprKind::Ternary {
+            op_sid, a, b, c, ..
+        } => {
+            *op_sid == sid(DC_STAGEL_BUF_SET)
+                || *op_sid == sid(DC_TOTAL_BUF_SET_OP)
+                || expr_has_any_local_write(a)
+                || expr_has_any_local_write(b)
+                || expr_has_any_local_write(c)
+        }
+        TExprKind::Block(xs) | TExprKind::TupleNew(xs) => {
+            xs.iter().any(expr_has_any_local_write)
+        }
+        TExprKind::List { elems, .. } => {
+            elems.iter().any(expr_has_any_local_write)
+        }
+        TExprKind::StructNew { fields, .. } => {
+            fields.iter().any(expr_has_any_local_write)
+        }
+        TExprKind::TopCall { args, .. } | TExprKind::NestedCall { args, .. } => {
+            args.iter().any(expr_has_any_local_write)
+        }
+        TExprKind::If {
+            cond,
+            then_br,
+            else_br,
+        } => {
+            expr_has_any_local_write(cond)
+                || expr_has_any_local_write(then_br)
+                || expr_has_any_local_write(else_br)
+        }
+        TExprKind::Match {
+            scrutinee,
+            arms,
+            fallback,
+            ..
+        } => {
+            expr_has_any_local_write(scrutinee)
+                || arms.iter().any(|a| expr_has_any_local_write(&a.body))
+                || fallback
+                    .as_ref()
+                    .is_some_and(|fb| expr_has_any_local_write(fb))
+        }
+        TExprKind::StructField { base: e, .. }
+        | TExprKind::TupleField { base: e, .. }
+        | TExprKind::Carrier128Field { base: e, .. }
+        | TExprKind::BufNew { cap: e, .. }
+        | TExprKind::Let { init: Some(e), .. }
+        | TExprKind::Const { value: e, .. }
+        | TExprKind::CheckedConv { expr: e, .. }
+        | TExprKind::Bitcast { expr: e, .. }
+        | TExprKind::TotalConv { expr: e, .. }
+        | TExprKind::EnumVariant {
+            payload: Some(e), ..
+        }
+        | TExprKind::OptionSome(e)
+        | TExprKind::ResultOk(e)
+        | TExprKind::ResultErr(e)
+        | TExprKind::WrapBrand { inner: e, .. }
+        | TExprKind::UnwrapBrand(e)
+        | TExprKind::BridgeS1Option(e)
+        | TExprKind::BridgeS1Result(e) => expr_has_any_local_write(e),
+        TExprKind::Carrier128New { lo: a, hi: b, .. }
+        | TExprKind::StructWith {
+            base: a, value: b, ..
+        }
+        | TExprKind::TupleWith {
+            base: a, value: b, ..
+        }
+        | TExprKind::Carrier128With {
+            base: a, value: b, ..
+        }
+        | TExprKind::While { cond: a, body: b }
+        | TExprKind::ForEach {
+            list: a, body: b, ..
+        } => expr_has_any_local_write(a) || expr_has_any_local_write(b),
+        _ => false,
+    }
 }
 
 impl ExprEmitter<'_> {
@@ -1372,6 +2014,351 @@ impl ExprEmitter<'_> {
             .context("LocalId out of bounds in emitter")?
             .rust_ident
             .as_str())
+    }
+
+    fn is_stack_local_buf_expr(&self, expr: &TExpr) -> Option<&str> {
+        if let TExprKind::LocalRef {
+            id,
+            is_captured_outer: false,
+            ..
+        } = &expr.kind
+            && let Some(info) = self.locals.get(id.0)
+            && info.stack_local_buf
+        {
+            return Some(info.rust_ident.as_str());
+        }
+        None
+    }
+
+    fn emit_stack_local_buf_init(&self, rhs: &TExpr) -> Result<String> {
+        match &rhs.kind {
+            TExprKind::BufNew { elem_ty, cap } => {
+                let et = self.env.format_rust_type(elem_ty, self.crate_bucket)?;
+                let cc = self.emit_expr(cap)?;
+                Ok(format!(
+                    "ctb_wasm_substitute_rt::LocalBuf::<{et}>::with_capacity({cc})"
+                ))
+            }
+            TExprKind::Binary {
+                op_sid,
+                left,
+                right,
+                ..
+            } if *op_sid == sid(DC_STAGEL_BUF_FILL) => {
+                let lc = self.emit_expr(left)?;
+                let rc = self.emit_expr(right)?;
+                Ok(format!(
+                    "{{ let __fv = {lc}; let __fn = {rc}; ctx.v3_local_buf_fill(__fv, __fn)? }}"
+                ))
+            }
+            _ => bail!("Unexpected initializer for stack LocalBuf"),
+        }
+    }
+
+    fn lookup_captured_outer_ident(&self, id: LocalId) -> Option<&str> {
+        for nr in self.nested_routines {
+            for (olid, oident, _) in &nr.captured_outer {
+                if *olid == id {
+                    return Some(oident.as_str());
+                }
+            }
+        }
+        None
+    }
+
+    /// Returns a direct conflict-free `&Ty` argument expression when `arg` can be
+    /// borrowed across `later_args` without cloning or allocating a temporary.
+    fn can_inline_ref_arg(
+        &self,
+        arg: &TExpr,
+        later_args: &[TExpr],
+    ) -> Option<String> {
+        match &arg.kind {
+            TExprKind::Bytes(bytes) => Some(format_bytes_static_ref_code(bytes)),
+            TExprKind::StringLit(chars) => {
+                Some(format_string_static_ref_code(chars))
+            }
+            TExprKind::LocalRef {
+                id,
+                is_captured_outer: true,
+                ..
+            } => self.lookup_captured_outer_ident(*id).map(str::to_owned),
+            TExprKind::LocalRef {
+                id,
+                is_captured_outer: false,
+                ..
+            } => {
+                let info = self.locals.get(id.0)?;
+                if info.is_ref_binding {
+                    Some(info.rust_ident.clone())
+                } else if !later_args
+                    .iter()
+                    .any(|la| expr_mentions_local(la, *id))
+                {
+                    Some(format!("&{}", info.rust_ident))
+                } else {
+                    None
+                }
+            }
+            TExprKind::StructField {
+                struct_gid,
+                base,
+                field_idx,
+            } => {
+                let sdef = self.env.structs.get(struct_gid)?;
+                let fdef = sdef.fields.get(*field_idx)?;
+                let base_place = match &base.kind {
+                    TExprKind::LocalRef {
+                        id,
+                        is_captured_outer: true,
+                        ..
+                    } => {
+                        let oident = self.lookup_captured_outer_ident(*id)?;
+                        format!("(*{oident})")
+                    }
+                    TExprKind::LocalRef {
+                        id,
+                        is_captured_outer: false,
+                        ..
+                    } => {
+                        let info = self.locals.get(id.0)?;
+                        if info.is_ref_binding {
+                            format!("(*{})", info.rust_ident)
+                        } else if !later_args
+                            .iter()
+                            .any(|la| expr_mentions_local(la, *id))
+                        {
+                            info.rust_ident.clone()
+                        } else {
+                            return None;
+                        }
+                    }
+                    _ => return None,
+                };
+                if sdef.is_inline_copy {
+                    Some(format!("&({base_place}).{}", fdef.rust_ident))
+                } else {
+                    Some(format!("&({base_place}).0.{}", fdef.rust_ident))
+                }
+            }
+            _ => None,
+        }
+    }
+
+    fn emit_in_place_set_with_chain(
+        &self,
+        target_id: LocalId,
+        value: &TExpr,
+    ) -> Result<Option<String>> {
+        enum WithStep<'e> {
+            Struct {
+                struct_gid: u128,
+                field_idx: usize,
+                val: &'e TExpr,
+            },
+            Tuple {
+                arity: usize,
+                index: usize,
+                val: &'e TExpr,
+            },
+        }
+        let mut steps = Vec::new();
+        let mut cur = value;
+        loop {
+            match &cur.kind {
+                TExprKind::StructWith {
+                    struct_gid,
+                    base,
+                    field_idx,
+                    value: v,
+                } => {
+                    if v.ty == RType::Never {
+                        return Ok(None);
+                    }
+                    steps.push(WithStep::Struct {
+                        struct_gid: *struct_gid,
+                        field_idx: *field_idx,
+                        val: v.as_ref(),
+                    });
+                    cur = base.as_ref();
+                }
+                TExprKind::TupleWith {
+                    elem_tys,
+                    base,
+                    index,
+                    value: v,
+                } => {
+                    if v.ty == RType::Never {
+                        return Ok(None);
+                    }
+                    steps.push(WithStep::Tuple {
+                        arity: elem_tys.len(),
+                        index: *index,
+                        val: v.as_ref(),
+                    });
+                    cur = base.as_ref();
+                }
+                _ => break,
+            }
+        }
+        if steps.is_empty() {
+            return Ok(None);
+        }
+        let TExprKind::LocalRef {
+            id: base_id,
+            is_captured_outer: false,
+            ..
+        } = &cur.kind
+        else {
+            return Ok(None);
+        };
+        if *base_id != target_id {
+            return Ok(None);
+        }
+        steps.reverse();
+        let name = self.local_ident(target_id)?;
+        let mut out = String::from("{ ");
+        for (i, step) in steps.iter().enumerate() {
+            let val_expr = match step {
+                WithStep::Struct { val, .. } | WithStep::Tuple { val, .. } => *val,
+            };
+            let vc = self.emit_expr(val_expr)?;
+            let _ = write!(out, "let __w{i} = {vc}; ");
+        }
+        // Group consecutive non-inline struct updates through a single `Arc::make_mut`!
+        let first_non_inline_struct = match steps.first() {
+            Some(WithStep::Struct { struct_gid, .. }) => self
+                .env
+                .structs
+                .get(struct_gid)
+                .is_some_and(|s| !s.is_inline_copy),
+            _ => false,
+        };
+        if first_non_inline_struct {
+            let _ = write!(
+                out,
+                "let __wm = std::sync::Arc::make_mut(&mut {name}.0); "
+            );
+            for (i, step) in steps.iter().enumerate() {
+                let WithStep::Struct {
+                    struct_gid,
+                    field_idx,
+                    ..
+                } = step
+                else {
+                    bail!("Mixed struct/tuple with chain on same local");
+                };
+                let fdef = self
+                    .env
+                    .structs
+                    .get(struct_gid)
+                    .and_then(|s| s.fields.get(*field_idx))
+                    .context("Missing struct field in with chain")?;
+                let _ = write!(out, "__wm.{} = __w{i}; ", fdef.rust_ident);
+            }
+        } else {
+            for (i, step) in steps.iter().enumerate() {
+                match step {
+                    WithStep::Struct {
+                        struct_gid,
+                        field_idx,
+                        ..
+                    } => {
+                        let fdef = self
+                            .env
+                            .structs
+                            .get(struct_gid)
+                            .and_then(|s| s.fields.get(*field_idx))
+                            .context("Missing inline struct field in with chain")?;
+                        let _ = write!(out, "{name}.{} = __w{i}; ", fdef.rust_ident);
+                    }
+                    WithStep::Tuple { arity, index, .. } => {
+                        let slot =
+                            format_tuple_index_expr(name, *arity, *index, false);
+                        let _ = write!(out, "{slot} = __w{i}; ");
+                    }
+                }
+            }
+        }
+        out.push('}');
+        Ok(Some(out))
+    }
+
+    fn emit_call_invocation(
+        &self,
+        callee_path: &str,
+        prefix_args: Vec<String>,
+        param_tys: &[RType],
+        args: &[TExpr],
+        force_hoist: bool,
+    ) -> Result<String> {
+        let any_ctx = force_hoist
+            || args.iter().any(|a| expr_uses_ctx(self.env, a))
+            || args.iter().any(expr_has_any_local_write);
+        if !any_ctx {
+            let mut inline_args = prefix_args.clone();
+            let mut all_inline = true;
+            for (i, (arg, pty)) in args.iter().zip(param_tys.iter()).enumerate() {
+                // Reason for fallback: `i + 1 >= args.len()` yields an empty slice of later arguments.
+                let later = args.get(i.saturating_add(1)..).unwrap_or(&[]);
+                if self.env.is_ref_param_type(pty) {
+                    if let Some(rc) = self.can_inline_ref_arg(arg, later) {
+                        inline_args.push(rc);
+                    } else {
+                        all_inline = false;
+                        break;
+                    }
+                } else {
+                    inline_args.push(self.emit_expr(arg)?);
+                }
+            }
+            if all_inline {
+                return Ok(format!("{callee_path}({})?", inline_args.join(", ")));
+            }
+        }
+
+        let mut stmts = String::from("{ ");
+        let mut call_list = prefix_args;
+        for (i, (arg, pty)) in args.iter().zip(param_tys.iter()).enumerate() {
+            // Reason for fallback: `i + 1 >= args.len()` yields an empty slice of later arguments.
+            let later = args.get(i.saturating_add(1)..).unwrap_or(&[]);
+            if self.env.is_ref_param_type(pty) {
+                if let Some(rc) = self.can_inline_ref_arg(arg, later) {
+                    call_list.push(rc);
+                } else {
+                    let ac = self.emit_expr(arg)?;
+                    let _ = write!(stmts, "let __ca{i} = {ac}; ");
+                    call_list.push(format!("&__ca{i}"));
+                }
+            } else {
+                let is_pure_trivial = match &arg.kind {
+                    TExprKind::Bool(_)
+                    | TExprKind::Int(_)
+                    | TExprKind::DcLit(_)
+                    | TExprKind::ErrorTag(_)
+                    | TExprKind::OptionNone => true,
+                    TExprKind::LocalRef {
+                        is_captured_outer: true,
+                        ..
+                    } => true,
+                    TExprKind::LocalRef {
+                        id,
+                        is_captured_outer: false,
+                        ..
+                    } => !later.iter().any(|la| expr_mentions_local(la, *id)),
+                    _ => false,
+                };
+                if is_pure_trivial {
+                    call_list.push(self.emit_expr(arg)?);
+                } else {
+                    let ac = self.emit_expr(arg)?;
+                    let _ = write!(stmts, "let __ca{i} = {ac}; ");
+                    call_list.push(format!("__ca{i}"));
+                }
+            }
+        }
+        let _ = write!(stmts, "{callee_path}({})? }}", call_list.join(", "));
+        Ok(stmts)
     }
 
     fn format_default_value(&self, ty: &RType) -> Result<String> {
@@ -1602,36 +2589,16 @@ impl ExprEmitter<'_> {
                 if bytes.is_empty() {
                     Ok("ctb_wasm_substitute_rt::CtbList::empty()".to_owned())
                 } else {
-                    let mut lit = String::with_capacity(
-                        bytes.len().saturating_mul(4).saturating_add(16),
-                    );
-                    lit.push_str("b\"");
-                    for &b in bytes {
-                        if b == b'\\' {
-                            lit.push_str("\\\\");
-                        } else if b == b'"' {
-                            lit.push_str("\\\"");
-                        } else if (0x20..=0x7E).contains(&b) {
-                            lit.push(char::from(b));
-                        } else {
-                            let _ = write!(lit, "\\x{b:02x}");
-                        }
-                    }
-                    lit.push('"');
-                    Ok(format!(
-                        "{{ static LIT: std::sync::OnceLock<ctb_wasm_substitute_rt::CtbList<u8>> = std::sync::OnceLock::new(); LIT.get_or_init(|| ctb_wasm_substitute_rt::CtbList::from_slice({lit})).clone() }}"
-                    ))
+                    Ok(format!("{}.clone()", format_bytes_static_ref_code(bytes)))
                 }
             }
             TExprKind::StringLit(chars) => {
                 if chars.is_empty() {
                     Ok("ctb_wasm_substitute_rt::CtbList::empty()".to_owned())
                 } else {
-                    let parts: Vec<String> =
-                        chars.iter().map(|c| format!("{c}u128")).collect();
                     Ok(format!(
-                        "{{ static LIT: std::sync::OnceLock<ctb_wasm_substitute_rt::CtbList<u128>> = std::sync::OnceLock::new(); LIT.get_or_init(|| ctb_wasm_substitute_rt::CtbList::from_slice(&[{}])).clone() }}",
-                        parts.join(", ")
+                        "{}.clone()",
+                        format_string_static_ref_code(chars)
                     ))
                 }
             }
@@ -1811,16 +2778,13 @@ impl ExprEmitter<'_> {
                 move_last_use,
             } => {
                 if *is_captured_outer {
-                    // Captured outer locals are passed as `&Ty` parameters with their
-                    // outer `rust_ident`! Look up from `nested_routines` is already bound
-                    // by parameter name; find the outer ident in `nested_routines`:
                     for nr in self.nested_routines {
                         for (olid, oident, oty) in &nr.captured_outer {
                             if olid == id {
                                 return Ok(if self.env.is_copy_type(oty) {
                                     format!("(*{oident})")
                                 } else {
-                                    format!("{oident}.clone()")
+                                    format!("(*{oident}).clone()")
                                 });
                             }
                         }
@@ -1830,7 +2794,9 @@ impl ExprEmitter<'_> {
                     .locals
                     .get(id.0)
                     .context("LocalId out of bounds")?;
-                if self.env.is_copy_type(&info.ty) || *move_last_use {
+                if info.is_ref_binding {
+                    Ok(format!("(*{}).clone()", info.rust_ident))
+                } else if self.env.is_copy_type(&info.ty) || *move_last_use {
                     Ok(info.rust_ident.clone())
                 } else {
                     Ok(format!("{}.clone()", info.rust_ident))
@@ -1845,11 +2811,25 @@ impl ExprEmitter<'_> {
                 Ok(format!("{}(ctx)?", cdef.loc.format_from(self.crate_bucket)))
             }
             TExprKind::Let { id, init } => {
-                let info = self.locals.get(id.0).context("Let LocalId out of bounds")?;
-                let ty_str = self.env.format_rust_type(&info.ty, self.crate_bucket)?;
-                let rhs = match init {
-                    Some(e) => self.emit_expr(e)?,
-                    None => self.format_default_value(&info.ty)?,
+                let info =
+                    self.locals.get(id.0).context("Let LocalId out of bounds")?;
+                let ty_str = self.env.format_local_rust_type(
+                    &info.ty,
+                    info.stack_local_buf,
+                    self.crate_bucket,
+                )?;
+                let rhs = if info.stack_local_buf {
+                    match init {
+                        Some(e) => self.emit_stack_local_buf_init(e)?,
+                        None => {
+                            "ctb_wasm_substitute_rt::LocalBuf::default()".to_owned()
+                        }
+                    }
+                } else {
+                    match init {
+                        Some(e) => self.emit_expr(e)?,
+                        None => self.format_default_value(&info.ty)?,
+                    }
                 };
                 Ok(format!("let mut {}: {ty_str} = {rhs}", info.rust_ident))
             }
@@ -1859,14 +2839,32 @@ impl ExprEmitter<'_> {
                     .get(id.0)
                     .context("Const LocalId out of bounds")?;
                 let mut_kw = if info.is_mut { "mut " } else { "" };
-                let ty_str = self.env.format_rust_type(&info.ty, self.crate_bucket)?;
-                let rhs = self.emit_expr(value)?;
+                let ty_str = self.env.format_local_rust_type(
+                    &info.ty,
+                    info.stack_local_buf,
+                    self.crate_bucket,
+                )?;
+                let rhs = if info.stack_local_buf {
+                    self.emit_stack_local_buf_init(value)?
+                } else {
+                    self.emit_expr(value)?
+                };
                 Ok(format!("let {mut_kw}{}: {ty_str} = {rhs}", info.rust_ident))
             }
             TExprKind::Set { id, value } => {
-                let name = self.local_ident(*id)?;
+                let info =
+                    self.locals.get(id.0).context("Set LocalId out of bounds")?;
+                if info.stack_local_buf {
+                    let rhs = self.emit_stack_local_buf_init(value)?;
+                    return Ok(format!("{} = {rhs}", info.rust_ident));
+                }
+                if let Some(in_place) =
+                    self.emit_in_place_set_with_chain(*id, value)?
+                {
+                    return Ok(in_place);
+                }
                 let rhs = self.emit_expr(value)?;
-                Ok(format!("{name} = {rhs}"))
+                Ok(format!("{} = {rhs}", info.rust_ident))
             }
             TExprKind::NestedRoutineDef(_) => Ok("()".to_owned()),
             TExprKind::SelfTailCall(args) => {
@@ -1896,11 +2894,6 @@ impl ExprEmitter<'_> {
                     .routines
                     .get(callee_gid)
                     .context("Missing callee in TopCall")?;
-                let mut arg_codes = Vec::with_capacity(args.len());
-                for (i, a) in args.iter().enumerate() {
-                    let ac = self.emit_expr(a)?;
-                    arg_codes.push((i, ac));
-                }
 
                 // If we are inside an `_scc_step` and this is a tail call to a
                 // routine in the SAME mutual tail-call SCC, return `SlStep::Tail`!
@@ -1911,27 +2904,26 @@ impl ExprEmitter<'_> {
                 {
                     let gidx = grp.group_idx;
                     let slug = dc_gid_slug(*callee_gid);
-                    let vals: Vec<String> =
-                        arg_codes.into_iter().map(|(_, c)| c).collect();
+                    let mut vals = Vec::with_capacity(args.len());
+                    for a in args {
+                        vals.push(self.emit_expr(a)?);
+                    }
                     return Ok(format!(
                         "return std::result::Result::Ok(ctb_wasm_substitute_rt::SlStep::Tail(crate::__tail_sccs::SccCont_{gidx}::M_{slug}({})))",
                         vals.join(", ")
                     ));
                 }
 
-                let mut stmts = String::from("{ ");
-                let mut call_list = vec!["ctx".to_owned()];
-                for (i, ac) in arg_codes {
-                    let _ = write!(stmts, "let __ca{i} = {ac}; ");
-                    call_list.push(format!("__ca{i}"));
-                }
+                let param_tys: Vec<RType> =
+                    rdef.params.iter().map(|(_, t)| t.clone()).collect();
                 let path = rdef.loc.format_from(self.crate_bucket);
-                let _ = write!(
-                    stmts,
-                    "ctx.enter_call()?; let __cr = {path}({}); ctx.exit_call(); __cr? }}",
-                    call_list.join(", ")
-                );
-                Ok(stmts)
+                self.emit_call_invocation(
+                    &path,
+                    vec!["ctx".to_owned()],
+                    &param_tys,
+                    args,
+                    false,
+                )
             }
             TExprKind::NestedCall { nested_id, args } => {
                 let nr = self
@@ -1939,23 +2931,48 @@ impl ExprEmitter<'_> {
                     .iter()
                     .find(|n| n.id == *nested_id)
                     .context("Missing NestedRoutineId in emitter")?;
-                let mut stmts = String::from("{ ");
-                let mut call_list = vec!["ctx".to_owned()];
-                for (_, cap_ident, _) in &nr.captured_outer {
-                    call_list.push(format!("&{cap_ident}"));
+                let mut prefix = vec!["ctx".to_owned()];
+                let mut force_hoist = false;
+                for (olid, cap_ident, _) in &nr.captured_outer {
+                    let already_ref = if let Some(local_info) =
+                        self.locals.get(olid.0)
+                        && local_info.rust_ident == *cap_ident
+                    {
+                        if args.iter().any(|a| {
+                            expr_mutates_local(
+                                self.param_ids,
+                                self.locals,
+                                a,
+                                *olid,
+                            )
+                        }) {
+                            force_hoist = true;
+                        }
+                        local_info.is_ref_binding
+                    } else {
+                        true
+                    };
+                    if already_ref {
+                        prefix.push(cap_ident.clone());
+                    } else {
+                        prefix.push(format!("&{cap_ident}"));
+                    }
                 }
-                for (i, a) in args.iter().enumerate() {
-                    let ac = self.emit_expr(a)?;
-                    let _ = write!(stmts, "let __na{i} = {ac}; ");
-                    call_list.push(format!("__na{i}"));
+                let mut param_tys = Vec::with_capacity(nr.params.len());
+                for &pid in &nr.params {
+                    let pinfo = nr
+                        .locals
+                        .get(pid.0)
+                        .context("Nested param LocalId out of bounds")?;
+                    param_tys.push(pinfo.ty.clone());
                 }
-                let _ = write!(
-                    stmts,
-                    "ctx.enter_call()?; let __nr = {}({}); ctx.exit_call(); __nr? }}",
-                    nr.rust_ident,
-                    call_list.join(", ")
-                );
-                Ok(stmts)
+                self.emit_call_invocation(
+                    &nr.rust_ident,
+                    prefix,
+                    &param_tys,
+                    args,
+                    force_hoist,
+                )
             }
             TExprKind::Block(stmts) => {
                 if stmts.is_empty() {
@@ -2005,9 +3022,15 @@ impl ExprEmitter<'_> {
                 // Exact V3 loop-header checkpoint BEFORE condition evaluation!
                 let cc = self.emit_expr(cond)?;
                 let bc = self.emit_expr(body)?;
-                Ok(format!(
-                    "loop {{ ctx.deduct_1()?; if !({cc}) {{ break; }} {{ {bc}; }} }}"
-                ))
+                if bc.len() > 120 {
+                    Ok(format!(
+                        "loop {{\n        ctx.deduct_1()?;\n        if !({cc}) {{ break; }}\n        {{ {bc}; }}\n    }}"
+                    ))
+                } else {
+                    Ok(format!(
+                        "loop {{ ctx.deduct_1()?; if !({cc}) {{ break; }} {{ {bc}; }} }}"
+                    ))
+                }
             }
             TExprKind::ForEach {
                 elem_local,
@@ -2015,7 +3038,43 @@ impl ExprEmitter<'_> {
                 body,
             } => {
                 // Exact V3 loop-header checkpoint BEFORE `idx >= len` exit check!
-                let lc = self.emit_expr(list)?;
+                let lc = match &list.kind {
+                    TExprKind::Bytes(bytes) => format_bytes_static_ref_code(bytes),
+                    TExprKind::StringLit(chars) => {
+                        format_string_static_ref_code(chars)
+                    }
+                    TExprKind::LocalRef {
+                        id,
+                        is_captured_outer: true,
+                        ..
+                    } => self
+                        .lookup_captured_outer_ident(*id)
+                        .map(str::to_owned)
+                        .unwrap_or_else(|| "()".to_owned()), // Reason for fallback: captured outer IDs are always registered in nested_routines.
+                    TExprKind::LocalRef {
+                        id,
+                        is_captured_outer: false,
+                        move_last_use: false,
+                    } => {
+                        let info = self
+                            .locals
+                            .get(id.0)
+                            .context("ForEach list LocalId out of bounds")?;
+                        if info.is_ref_binding {
+                            info.rust_ident.clone()
+                        } else if !expr_mutates_local(
+                            self.param_ids,
+                            self.locals,
+                            body,
+                            *id,
+                        ) {
+                            format!("&{}", info.rust_ident)
+                        } else {
+                            self.emit_expr(list)?
+                        }
+                    }
+                    _ => self.emit_expr(list)?,
+                };
                 let elem_info = self
                     .locals
                     .get(elem_local.0)
@@ -2027,9 +3086,15 @@ impl ExprEmitter<'_> {
                 } else {
                     format!("let {} = __fe_ref.clone();", elem_info.rust_ident)
                 };
-                Ok(format!(
-                    "{{ let __fe_list = {lc}; let mut __fe_idx: usize = 0; loop {{ ctx.deduct_1()?; let std::option::Option::Some(__fe_ref) = __fe_list.as_slice().get(__fe_idx) else {{ break; }}; {bind_elem} __fe_idx = __fe_idx.wrapping_add(1); {{ {bc}; }} }} }}"
-                ))
+                if bc.len() > 120 {
+                    Ok(format!(
+                        "{{ let __fe_list = {lc}; let mut __fe_idx: usize = 0;\n    loop {{\n        ctx.deduct_1()?;\n        let std::option::Option::Some(__fe_ref) = __fe_list.as_slice().get(__fe_idx) else {{ break; }};\n        {bind_elem} __fe_idx = __fe_idx.wrapping_add(1);\n        {{ {bc}; }}\n    }} }}"
+                    ))
+                } else {
+                    Ok(format!(
+                        "{{ let __fe_list = {lc}; let mut __fe_idx: usize = 0; loop {{ ctx.deduct_1()?; let std::option::Option::Some(__fe_ref) = __fe_list.as_slice().get(__fe_idx) else {{ break; }}; {bind_elem} __fe_idx = __fe_idx.wrapping_add(1); {{ {bc}; }} }} }}"
+                    ))
+                }
             }
             TExprKind::Break => Ok("break".to_owned()),
             TExprKind::Continue => Ok("continue".to_owned()),
@@ -2040,7 +3105,11 @@ impl ExprEmitter<'_> {
                 };
                 match self.return_mode {
                     ReturnMode::Direct => {
-                        Ok(format!("return std::result::Result::Ok({ret_val})"))
+                        if self.needs_exit_call {
+                            Ok(format!("return ctx.ret({ret_val})"))
+                        } else {
+                            Ok(format!("return std::result::Result::Ok({ret_val})"))
+                        }
                     }
                     ReturnMode::SccStep => Ok(format!(
                         "return std::result::Result::Ok(ctb_wasm_substitute_rt::SlStep::Done({ret_val}))"
@@ -2158,7 +3227,14 @@ impl ExprEmitter<'_> {
                 scrutinee,
                 arms,
                 fallback,
-            } => self.emit_match(domain, scrutinee, arms, fallback.as_deref()),
+                borrow_scrutinee,
+            } => self.emit_match(
+                domain,
+                scrutinee,
+                arms,
+                fallback.as_deref(),
+                *borrow_scrutinee,
+            ),
             TExprKind::Propagate {
                 src_is_option,
                 fn_ret_is_option,
@@ -2168,7 +3244,11 @@ impl ExprEmitter<'_> {
                 let wrap_early = |rv: &str| -> String {
                     match self.return_mode {
                         ReturnMode::Direct => {
-                            format!("return std::result::Result::Ok({rv})")
+                            if self.needs_exit_call {
+                                format!("return ctx.ret({rv})")
+                            } else {
+                                format!("return std::result::Result::Ok({rv})")
+                            }
                         }
                         ReturnMode::SccStep => format!(
                             "return std::result::Result::Ok(ctb_wasm_substitute_rt::SlStep::Done({rv}))"
@@ -2206,28 +3286,37 @@ impl ExprEmitter<'_> {
         }
     }
 
-    /// When `expr` is a direct `LocalRef` without `move_last_use`, returns a
-    /// zero-clone reference/dereference expression (`v_x` instead of `v_x.clone()`)
+    /// When `expr` is a direct `LocalRef` or literal `Bytes`/`StringLit`, returns a
+    /// zero-clone place expression of type `Ty` (`v_x` or `(*v0_x)` or `(*LIT)`)
     /// for read-only projections (`len`, `get`, `slice`, `StructField`, `TupleField`,
     /// `isSome`, `isOk`, `concat`, `v3_list_eq`)!
     fn emit_expr_borrow_if_local(&self, expr: &TExpr) -> Result<String> {
-        if let TExprKind::LocalRef {
-            id,
-            is_captured_outer,
-            ..
-        } = &expr.kind
-        {
-            if *is_captured_outer {
-                for nr in self.nested_routines {
-                    for (olid, oident, _) in &nr.captured_outer {
-                        if olid == id {
-                            return Ok(format!("(*{oident})"));
-                        }
-                    }
-                }
+        match &expr.kind {
+            TExprKind::Bytes(bytes) if !bytes.is_empty() => {
+                return Ok(format!("(*{})", format_bytes_static_ref_code(bytes)));
             }
-            let info = self.locals.get(id.0).context("LocalId out of bounds")?;
-            return Ok(info.rust_ident.clone());
+            TExprKind::StringLit(chars) if !chars.is_empty() => {
+                return Ok(format!("(*{})", format_string_static_ref_code(chars)));
+            }
+            TExprKind::LocalRef {
+                id,
+                is_captured_outer,
+                ..
+            } => {
+                if *is_captured_outer
+                    && let Some(oident) = self.lookup_captured_outer_ident(*id)
+                {
+                    return Ok(format!("(*{oident})"));
+                }
+                let info =
+                    self.locals.get(id.0).context("LocalId out of bounds")?;
+                return Ok(if info.is_ref_binding {
+                    format!("(*{})", info.rust_ident)
+                } else {
+                    info.rust_ident.clone()
+                });
+            }
+            _ => {}
         }
         self.emit_expr(expr)
     }
@@ -2239,6 +3328,9 @@ impl ExprEmitter<'_> {
         arg: &TExpr,
     ) -> Result<String> {
         if op_sid == sid(DC_STAGEL_BUF_FREEZE) {
+            if let Some(bident) = self.is_stack_local_buf_expr(arg) {
+                return Ok(format!("{bident}.freeze()?"));
+            }
             let ac = self.emit_expr_borrow_if_local(arg)?;
             return Ok(format!("({ac}).freeze()?"));
         }
@@ -2272,12 +3364,10 @@ impl ExprEmitter<'_> {
             return Ok(format!("!({ac})"));
         }
         if op_sid == sid(DC_NEG_OP) {
-            return Ok(format!(
-                "({ac}).checked_neg().ok_or(ctb_wasm_substitute_rt::WasmTrap::IntegerOverflow)?"
-            ));
+            return Ok(format!("ctb_wasm_substitute_rt::sl_neg({ac})?"));
         }
         if op_sid == sid(DC_TOTAL_NEG_OP) {
-            return Ok(format!("({ac}).checked_neg().ok_or(0u8)"));
+            return Ok(format!("ctb_wasm_substitute_rt::sr_neg({ac})"));
         }
         if op_sid == sid(DC_CLZ_OP) {
             return Ok(format!("({ac}).leading_zeros()"));
@@ -2320,6 +3410,12 @@ impl ExprEmitter<'_> {
         }
 
         if op_sid == sid(DC_STAGEL_BUF_PUSH) {
+            if let Some(bident) = self.is_stack_local_buf_expr(left) {
+                let rc = self.emit_expr(right)?;
+                return Ok(format!(
+                    "{{ let __item = {rc}; ctx.local_buf_push(&mut {bident}, __item)?; }}"
+                ));
+            }
             let lc = self.emit_expr_borrow_if_local(left)?;
             let rc = self.emit_expr(right)?;
             return Ok(format!(
@@ -2327,6 +3423,27 @@ impl ExprEmitter<'_> {
             ));
         }
         if op_sid == sid(DC_STAGEL_BUF_EXTEND) {
+            if let TExprKind::LocalRef {
+                id,
+                is_captured_outer: false,
+                ..
+            } = &left.kind
+                && let Some(info) = self.locals.get(id.0)
+                && info.stack_local_buf
+            {
+                let bident = &info.rust_ident;
+                if !expr_mentions_local(right, *id)
+                    && let Some(rref) = self.can_inline_ref_arg(right, &[])
+                {
+                    return Ok(format!(
+                        "ctx.v3_local_buf_extend(&mut {bident}, {rref})?"
+                    ));
+                }
+                let rc = self.emit_expr(right)?;
+                return Ok(format!(
+                    "{{ let __ext = {rc}; ctx.v3_local_buf_extend(&mut {bident}, &__ext)?; }}"
+                ));
+            }
             let lc = self.emit_expr_borrow_if_local(left)?;
             let rc = self.emit_expr_borrow_if_local(right)?;
             return Ok(format!(
@@ -2399,11 +3516,40 @@ impl ExprEmitter<'_> {
             };
         }
 
+        if op_sid == sid(DC_SEQ_EXPLODE_OP) {
+            let lc = self.emit_expr_borrow_if_local(left)?;
+            let rc = self.emit_expr_borrow_if_local(right)?;
+            let RType::List(elem_ty) = left_ty else {
+                bail!("generic explode expects l/T separator");
+            };
+            if !self.env.contains_ctb_list(elem_ty) {
+                return Ok(format!(
+                    "{{ let __ex_a = &({lc}); let __ex_b = &({rc}); ctx.v3_explode_flat(__ex_a, __ex_b)? }}"
+                ));
+            }
+            let slice_eq = format_v3_eq_expr(
+                self.env,
+                self.crate_bucket,
+                left_ty,
+                "__ex_sub",
+                "__ex_sep",
+            );
+            return Ok(format!(
+                "{{ let __ex_a = &({lc}); let __ex_b = &({rc}); ctx.v3_explode_deep(__ex_a, __ex_b, |ctx, __ex_sub, __ex_sep| std::result::Result::Ok({slice_eq}))? }}"
+            ));
+        }
+        if op_sid == sid(DC_SEQ_IMPLODE_OP) {
+            let lc = self.emit_expr_borrow_if_local(left)?;
+            let rc = self.emit_expr_borrow_if_local(right)?;
+            return Ok(format!(
+                "{{ let __im_a = &({lc}); let __im_b = &({rc}); ctx.v3_implode(__im_a, __im_b)? }}"
+            ));
+        }
+
         let lc = self.emit_expr(left)?;
         let rc = self.emit_expr(right)?;
 
         if op_sid == sid(DC_UNWRAP_OR_OP) {
-            // Both `a` and `b` are eagerly evaluated left-to-right in StageR!
             return Ok(format!(
                 "{{ let __uo_a = {lc}; let __uo_b = {rc}; __uo_a.unwrap_or(__uo_b) }}"
             ));
@@ -2411,31 +3557,6 @@ impl ExprEmitter<'_> {
         if op_sid == sid(DC_OPTION_OK_OR_OP) {
             return Ok(format!(
                 "{{ let __oo_a = {lc}; let __oo_e = {rc}; __oo_a.ok_or(__oo_e) }}"
-            ));
-        }
-        if op_sid == sid(DC_SEQ_EXPLODE_OP) {
-            // Generic `l/T` `explode` matching `stager3_to_stagel3.sl3:7689-7870`
-            // loop/equality V3 checkpoints 1-to-1!
-            let list_rust = self.env.format_rust_type(left_ty, self.crate_bucket)?;
-            let slice_eq = format_v3_eq_expr(
-                self.env,
-                self.crate_bucket,
-                left_ty,
-                "&__ex_sub",
-                "&__ex_sep",
-            );
-            return Ok(format!(
-                "{{ let __ex_sep: {list_rust} = {lc}; let __ex_seq: {list_rust} = {rc}; let __ex_sl = __ex_sep.len_u64(); let __ex_ql = __ex_seq.len_u64(); let mut __ex_parts = ctb_wasm_substitute_rt::buf_new::<{list_rust}>(4); if __ex_sl == 0 {{ let mut __ex_i: u64 = 0; loop {{ ctx.deduct_1()?; if __ex_i >= __ex_ql {{ break; }} let __ex_item = __ex_seq.slice_checked(__ex_i, __ex_i.wrapping_add(1))?; ctx.buf_push(&mut __ex_parts, __ex_item)?; __ex_i = __ex_i.wrapping_add(1); }} }} else {{ let mut __ex_start: u64 = 0; let mut __ex_i: u64 = 0; loop {{ ctx.deduct_1()?; if !(__ex_sl <= __ex_ql && __ex_i <= __ex_ql.wrapping_sub(__ex_sl)) {{ break; }} let __ex_sub = __ex_seq.slice_checked(__ex_i, __ex_i.wrapping_add(__ex_sl))?; if {slice_eq} {{ let __ex_item = __ex_seq.slice_checked(__ex_start, __ex_i)?; ctx.buf_push(&mut __ex_parts, __ex_item)?; __ex_i = __ex_i.wrapping_add(__ex_sl); __ex_start = __ex_i; }} else {{ __ex_i = __ex_i.wrapping_add(1); }} }} let __ex_tail = __ex_seq.slice_checked(__ex_start, __ex_ql)?; ctx.buf_push(&mut __ex_parts, __ex_tail)?; }} ctb_wasm_substitute_rt::CtbList::from_vec(__ex_parts) }}"
-            ));
-        }
-        if op_sid == sid(DC_SEQ_IMPLODE_OP) {
-            // Generic `l/T` `implode` matching `stager3_to_stagel3.sl3:7911-8019`!
-            let RType::List(elem_ty) = left_ty else {
-                bail!("generic implode expects l/T separator");
-            };
-            let elem_rust = self.env.format_rust_type(elem_ty, self.crate_bucket)?;
-            return Ok(format!(
-                "{{ let __im_sep = {lc}; let __im_parts = {rc}; let mut __im_acc = ctb_wasm_substitute_rt::buf_new::<{elem_rust}>(16); let mut __im_i: u64 = 0; loop {{ ctx.deduct_1()?; if __im_i >= __im_parts.len_u64() {{ break; }} if __im_i > 0 {{ ctx.v3_buf_extend(&mut __im_acc, &__im_sep)?; }} let __im_p = __im_parts.get_checked(__im_i)?; ctx.v3_buf_extend(&mut __im_acc, __im_p)?; __im_i = __im_i.wrapping_add(1); }} ctb_wasm_substitute_rt::CtbList::from_vec(__im_acc) }}"
             ));
         }
 
@@ -2481,92 +3602,53 @@ impl ExprEmitter<'_> {
 
         // StageL checked arithmetic & bitshifts:
         if op_sid == sid(DC_ADD_OP) {
-            return Ok(format!(
-                "{{ let __a = {lc}; let __b = {rc}; __a.checked_add(__b).ok_or(ctb_wasm_substitute_rt::WasmTrap::IntegerOverflow)? }}"
-            ));
+            return Ok(format!("ctb_wasm_substitute_rt::sl_add({lc}, {rc})?"));
         }
         if op_sid == sid(DC_SUB_OP) {
-            return Ok(format!(
-                "{{ let __a = {lc}; let __b = {rc}; __a.checked_sub(__b).ok_or(ctb_wasm_substitute_rt::WasmTrap::IntegerOverflow)? }}"
-            ));
+            return Ok(format!("ctb_wasm_substitute_rt::sl_sub({lc}, {rc})?"));
         }
         if op_sid == sid(DC_MUL_OP) {
-            return Ok(format!(
-                "{{ let __a = {lc}; let __b = {rc}; __a.checked_mul(__b).ok_or(ctb_wasm_substitute_rt::WasmTrap::IntegerOverflow)? }}"
-            ));
+            return Ok(format!("ctb_wasm_substitute_rt::sl_mul({lc}, {rc})?"));
         }
         if op_sid == sid(DC_DIV_OP) {
-            return Ok(format!(
-                "{{ let __a = {lc}; let __b = {rc}; if __b == 0 {{ return std::result::Result::Err(ctb_wasm_substitute_rt::WasmTrap::IntegerDivideByZero); }} __a.checked_div(__b).ok_or(ctb_wasm_substitute_rt::WasmTrap::IntegerOverflow)? }}"
-            ));
+            return Ok(format!("ctb_wasm_substitute_rt::sl_div({lc}, {rc})?"));
         }
         if op_sid == sid(DC_REM_OP) {
-            return Ok(format!(
-                "{{ let __a = {lc}; let __b = {rc}; if __b == 0 {{ return std::result::Result::Err(ctb_wasm_substitute_rt::WasmTrap::IntegerDivideByZero); }} if let std::option::Option::Some(__r) = __a.checked_rem(__b) {{ __r }} else {{ 0 }} }}"
-            ));
+            return Ok(format!("ctb_wasm_substitute_rt::sl_rem({lc}, {rc})?"));
         }
-        if op_sid == sid(DC_SHL_OP) || op_sid == sid(DC_SHR_OP) {
-            let bits = left_ty
-                .int_bit_width()
-                .context("Shift operand is not a fixed/128-bit integer")?;
-            let fn_name = if op_sid == sid(DC_SHL_OP) {
-                "wrapping_shl"
-            } else {
-                "wrapping_shr"
-            };
-            return Ok(format!(
-                "{{ let __a = {lc}; let __s: u32 = {rc}; if __s >= {bits}u32 {{ return std::result::Result::Err(ctb_wasm_substitute_rt::WasmTrap::Unreachable); }} __a.{fn_name}(__s) }}"
-            ));
+        if op_sid == sid(DC_SHL_OP) {
+            return Ok(format!("ctb_wasm_substitute_rt::sl_shl({lc}, {rc})?"));
+        }
+        if op_sid == sid(DC_SHR_OP) {
+            return Ok(format!("ctb_wasm_substitute_rt::sl_shr({lc}, {rc})?"));
         }
 
         // StageR total arithmetic & bitshifts (`Result<T, u8>`):
         if op_sid == sid(DC_TOTAL_ADD_OP) {
-            return Ok(format!(
-                "{{ let __a = {lc}; let __b = {rc}; __a.checked_add(__b).ok_or(0u8) }}"
-            ));
+            return Ok(format!("ctb_wasm_substitute_rt::sr_add({lc}, {rc})"));
         }
         if op_sid == sid(DC_TOTAL_SUB_OP) {
-            return Ok(format!(
-                "{{ let __a = {lc}; let __b = {rc}; __a.checked_sub(__b).ok_or(0u8) }}"
-            ));
+            return Ok(format!("ctb_wasm_substitute_rt::sr_sub({lc}, {rc})"));
         }
         if op_sid == sid(DC_TOTAL_MUL_OP) {
-            return Ok(format!(
-                "{{ let __a = {lc}; let __b = {rc}; __a.checked_mul(__b).ok_or(0u8) }}"
-            ));
+            return Ok(format!("ctb_wasm_substitute_rt::sr_mul({lc}, {rc})"));
         }
         if op_sid == sid(DC_TOTAL_DIV_OP) {
-            return Ok(format!(
-                "{{ let __a = {lc}; let __b = {rc}; if __b == 0 {{ std::result::Result::Err(1u8) }} else {{ __a.checked_div(__b).ok_or(0u8) }} }}"
-            ));
+            return Ok(format!("ctb_wasm_substitute_rt::sr_div({lc}, {rc})"));
         }
         if op_sid == sid(DC_TOTAL_TRUNC_REM_OP) {
             return Ok(format!(
-                "{{ let __a = {lc}; let __b = {rc}; if __b == 0 {{ std::result::Result::Err(1u8) }} else {{ std::result::Result::Ok(if let std::option::Option::Some(__r) = __a.checked_rem(__b) {{ __r }} else {{ 0 }}) }} }}"
+                "ctb_wasm_substitute_rt::sr_trunc_rem({lc}, {rc})"
             ));
         }
         if op_sid == sid(DC_TOTAL_MOD_OP) {
-            if left_ty.is_signed_scalar_int() {
-                return Ok(format!(
-                    "{{ let __a = {lc}; let __b = {rc}; if __b == 0 {{ std::result::Result::Err(1u8) }} else {{ let __tr = if let std::option::Option::Some(__r) = __a.checked_rem(__b) {{ __r }} else {{ 0 }}; std::result::Result::Ok(if __tr >= 0 {{ __tr }} else if __b > 0 {{ __tr.wrapping_add(__b) }} else {{ __tr.wrapping_sub(__b) }}) }} }}"
-                ));
-            }
-            return Ok(format!(
-                "{{ let __a = {lc}; let __b = {rc}; if __b == 0 {{ std::result::Result::Err(1u8) }} else {{ std::result::Result::Ok(if let std::option::Option::Some(__r) = __a.checked_rem(__b) {{ __r }} else {{ 0 }}) }} }}"
-            ));
+            return Ok(format!("ctb_wasm_substitute_rt::sr_mod({lc}, {rc})"));
         }
-        if op_sid == sid(DC_TOTAL_SHL_OP) || op_sid == sid(DC_TOTAL_SHR_OP) {
-            let bits = left_ty
-                .int_bit_width()
-                .context("Total shift operand is not an integer")?;
-            let fn_name = if op_sid == sid(DC_TOTAL_SHL_OP) {
-                "wrapping_shl"
-            } else {
-                "wrapping_shr"
-            };
-            return Ok(format!(
-                "{{ let __a = {lc}; let __s: u32 = {rc}; if __s >= {bits}u32 {{ std::result::Result::Err(0u8) }} else {{ std::result::Result::Ok(__a.{fn_name}(__s)) }} }}"
-            ));
+        if op_sid == sid(DC_TOTAL_SHL_OP) {
+            return Ok(format!("ctb_wasm_substitute_rt::sr_shl({lc}, {rc})"));
+        }
+        if op_sid == sid(DC_TOTAL_SHR_OP) {
+            return Ok(format!("ctb_wasm_substitute_rt::sr_shr({lc}, {rc})"));
         }
 
         bail!("Unhandled binary Short Dc {op_sid} in emitter")
@@ -2610,6 +3692,13 @@ impl ExprEmitter<'_> {
             ));
         }
         if op_sid == sid(DC_STAGEL_BUF_SET) {
+            if let Some(bident) = self.is_stack_local_buf_expr(a) {
+                let bc = self.emit_expr(b)?;
+                let cc = self.emit_expr(c)?;
+                return Ok(format!(
+                    "{{ let __si = {bc}; let __sv = {cc}; {bident}.set_checked(__si, __sv)?; }}"
+                ));
+            }
             let ac = self.emit_expr_borrow_if_local(a)?;
             let bc = self.emit_expr(b)?;
             let cc = self.emit_expr(c)?;
@@ -2618,6 +3707,13 @@ impl ExprEmitter<'_> {
             ));
         }
         if op_sid == sid(DC_TOTAL_BUF_SET_OP) {
+            if let Some(bident) = self.is_stack_local_buf_expr(a) {
+                let bc = self.emit_expr(b)?;
+                let cc = self.emit_expr(c)?;
+                return Ok(format!(
+                    "{{ let __si = {bc}; let __sv = {cc}; {bident}.set_total(__si, __sv, 3u8, 2u8) }}"
+                ));
+            }
             let ac = self.emit_expr_borrow_if_local(a)?;
             let bc = self.emit_expr(b)?;
             let cc = self.emit_expr(c)?;
@@ -2628,14 +3724,49 @@ impl ExprEmitter<'_> {
         bail!("Unhandled ternary Short Dc {op_sid} in emitter")
     }
 
+    fn emit_borrowed_arm_payload_bind(
+        &self,
+        lid: LocalId,
+        raw_ref_var: &str,
+    ) -> Result<(String, String)> {
+        let info = self
+            .locals
+            .get(lid.0)
+            .context("Match arm bind LocalId out of bounds")?;
+        if info.is_ref_binding {
+            Ok((info.rust_ident.clone(), String::new()))
+        } else {
+            let mut_kw = if info.is_mut { "mut " } else { "" };
+            let rhs = if self.env.is_copy_type(&info.ty) {
+                format!("*{raw_ref_var}")
+            } else {
+                format!("(*{raw_ref_var}).clone()")
+            };
+            Ok((
+                raw_ref_var.to_owned(),
+                format!("let {mut_kw}{} = {rhs}; ", info.rust_ident),
+            ))
+        }
+    }
+
+    #[allow(
+        clippy::too_many_lines,
+        reason = "Handles owned and zero-clone borrowed pattern matching across Option, Result, Error, and Enum domains"
+    )]
     fn emit_match(
         &self,
         domain: &TMatchDomain,
         scrutinee: &TExpr,
         arms: &[TMatchArm],
         fallback: Option<&TExpr>,
+        borrow_scrutinee: bool,
     ) -> Result<String> {
-        let sc = self.emit_expr(scrutinee)?;
+        let sc = if borrow_scrutinee {
+            let place = self.emit_expr_borrow_if_local(scrutinee)?;
+            format!("&({place})")
+        } else {
+            self.emit_expr(scrutinee)?
+        };
         let mut out = format!("match {sc} {{\n");
         match domain {
             TMatchDomain::Option(_) => {
@@ -2646,14 +3777,30 @@ impl ExprEmitter<'_> {
                             out,
                             "        std::option::Option::None => {{ {body_c} }},"
                         );
+                    } else if let Some(lid) = arm.bind_local {
+                        if borrow_scrutinee {
+                            let (pat_var, pre) =
+                                self.emit_borrowed_arm_payload_bind(lid, "__mb")?;
+                            let _ = writeln!(
+                                out,
+                                "        std::option::Option::Some({pat_var}) => {{ {pre}{body_c} }},"
+                            );
+                        } else {
+                            let info = self
+                                .locals
+                                .get(lid.0)
+                                .context("Option bind LocalId out of bounds")?;
+                            let mut_kw = if info.is_mut { "mut " } else { "" };
+                            let _ = writeln!(
+                                out,
+                                "        std::option::Option::Some({mut_kw}{}) => {{ {body_c} }},",
+                                info.rust_ident
+                            );
+                        }
                     } else {
-                        let bname = match arm.bind_local {
-                            Some(lid) => self.local_ident(lid)?,
-                            None => "_",
-                        };
                         let _ = writeln!(
                             out,
-                            "        std::option::Option::Some({bname}) => {{ {body_c} }},"
+                            "        std::option::Option::Some(_) => {{ {body_c} }},"
                         );
                     }
                 }
@@ -2667,24 +3814,55 @@ impl ExprEmitter<'_> {
                                 out,
                                 "        std::result::Result::Ok(()) => {{ {body_c} }},"
                             );
+                        } else if let Some(lid) = arm.bind_local {
+                            if borrow_scrutinee {
+                                let (pat_var, pre) = self
+                                    .emit_borrowed_arm_payload_bind(lid, "__mb")?;
+                                let _ = writeln!(
+                                    out,
+                                    "        std::result::Result::Ok({pat_var}) => {{ {pre}{body_c} }},"
+                                );
+                            } else {
+                                let info = self.locals.get(lid.0).context(
+                                    "Result Ok bind LocalId out of bounds",
+                                )?;
+                                let mut_kw = if info.is_mut { "mut " } else { "" };
+                                let _ = writeln!(
+                                    out,
+                                    "        std::result::Result::Ok({mut_kw}{}) => {{ {body_c} }},",
+                                    info.rust_ident
+                                );
+                            }
                         } else {
-                            let bname = match arm.bind_local {
-                                Some(lid) => self.local_ident(lid)?,
-                                None => "_",
-                            };
                             let _ = writeln!(
                                 out,
-                                "        std::result::Result::Ok({bname}) => {{ {body_c} }},"
+                                "        std::result::Result::Ok(_) => {{ {body_c} }},"
+                            );
+                        }
+                    } else if let Some(lid) = arm.bind_local {
+                        if borrow_scrutinee {
+                            let (pat_var, pre) =
+                                self.emit_borrowed_arm_payload_bind(lid, "__me")?;
+                            let _ = writeln!(
+                                out,
+                                "        std::result::Result::Err({pat_var}) => {{ {pre}{body_c} }},"
+                            );
+                        } else {
+                            let info = self
+                                .locals
+                                .get(lid.0)
+                                .context("Result Err bind LocalId out of bounds")?;
+                            let mut_kw = if info.is_mut { "mut " } else { "" };
+                            let _ = writeln!(
+                                out,
+                                "        std::result::Result::Err({mut_kw}{}) => {{ {body_c} }},",
+                                info.rust_ident
                             );
                         }
                     } else {
-                        let bname = match arm.bind_local {
-                            Some(lid) => self.local_ident(lid)?,
-                            None => "_",
-                        };
                         let _ = writeln!(
                             out,
-                            "        std::result::Result::Err({bname}) => {{ {body_c} }},"
+                            "        std::result::Result::Err(_) => {{ {body_c} }},"
                         );
                     }
                 }
@@ -2727,17 +3905,54 @@ impl ExprEmitter<'_> {
                             );
                         }
                         (Some(_), Some(lid)) => {
-                            let bname = self.local_ident(lid)?;
-                            if vdef.boxed_arc {
+                            let info = self
+                                .locals
+                                .get(lid.0)
+                                .context("Enum bind LocalId out of bounds")?;
+                            let mut_kw = if info.is_mut { "mut " } else { "" };
+                            let bname = &info.rust_ident;
+                            if borrow_scrutinee {
+                                if vdef.boxed_arc {
+                                    if info.is_ref_binding {
+                                        let _ = writeln!(
+                                            out,
+                                            "        {epath}::{}(__arc_pay) => {{ let {bname} = &**__arc_pay; {body_c} }},",
+                                            vdef.rust_ident
+                                        );
+                                    } else {
+                                        let rhs = if self.env.is_copy_type(&info.ty)
+                                        {
+                                            "**__arc_pay"
+                                        } else {
+                                            "(**__arc_pay).clone()"
+                                        };
+                                        let _ = writeln!(
+                                            out,
+                                            "        {epath}::{}(__arc_pay) => {{ let {mut_kw}{bname} = {rhs}; {body_c} }},",
+                                            vdef.rust_ident
+                                        );
+                                    }
+                                } else {
+                                    let (pat_var, pre) = self
+                                        .emit_borrowed_arm_payload_bind(
+                                            lid, "__mb",
+                                        )?;
+                                    let _ = writeln!(
+                                        out,
+                                        "        {epath}::{}({pat_var}) => {{ {pre}{body_c} }},",
+                                        vdef.rust_ident
+                                    );
+                                }
+                            } else if vdef.boxed_arc {
                                 let _ = writeln!(
                                     out,
-                                    "        {epath}::{}(__arc_pay) => {{ let {bname} = std::sync::Arc::unwrap_or_clone(__arc_pay); {body_c} }},",
+                                    "        {epath}::{}(__arc_pay) => {{ let {mut_kw}{bname} = std::sync::Arc::unwrap_or_clone(__arc_pay); {body_c} }},",
                                     vdef.rust_ident
                                 );
                             } else {
                                 let _ = writeln!(
                                     out,
-                                    "        {epath}::{}({bname}) => {{ {body_c} }},",
+                                    "        {epath}::{}({mut_kw}{bname}) => {{ {body_c} }},",
                                     vdef.rust_ident
                                 );
                             }
@@ -2784,9 +3999,7 @@ fn emit_checked_conv_code(
         return Ok(ic.to_owned());
     }
     let dst_s = rust_prim_scalar_name(dst_ty)?;
-    Ok(format!(
-        "{dst_s}::try_from({ic}).map_err(|_| ctb_wasm_substitute_rt::WasmTrap::Unreachable)?"
-    ))
+    Ok(format!("ctb_wasm_substitute_rt::sl_conv::<{dst_s}, _>({ic})?"))
 }
 
 fn emit_bitcast_code(src_ty: &RType, dst_ty: &RType, ic: &str) -> Result<String> {
@@ -2826,6 +4039,6 @@ fn emit_total_conv_code(
     if widening {
         Ok(format!("{dst_s}::from({ic})"))
     } else {
-        Ok(format!("{dst_s}::try_from({ic}).map_err(|_| 0u8)"))
+        Ok(format!("ctb_wasm_substitute_rt::sr_conv::<{dst_s}, _>({ic})"))
     }
 }

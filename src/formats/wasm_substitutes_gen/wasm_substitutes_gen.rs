@@ -59,7 +59,8 @@ use ctb_formats_dcstring::converters::graph_to_rust::{
     GraphEnv, ModuleScope, RawGraphDeclInput, RawGraphDeclPayload, RawType,
     RustItemLoc, SymRef, compile_graph_env_crates,
     compile_graph_env_single_crate, dc_gid_slug, decode_graph_item_tokens,
-    graph_to_rust_fingerprint_sha256, sanitize_rust_ident_part,
+    graph_to_rust_fingerprint_sha256, prune_unreachable_in_crate,
+    sanitize_rust_ident_part,
 };
 use ctb_formats_dcstring::converters::wasm::{
     WASM_RESOURCE_ACCOUNTING_VERSION,
@@ -745,13 +746,80 @@ fn compute_decl_merkle_hashes(
         }
     }
 
+    const IMPLICIT_STAGER_STD_GIDS: &[u128] = &[
+        8_589_980_641,
+        8_589_980_642,
+        8_589_980_643,
+        8_589_982_082,
+        8_589_982_083,
+        8_589_982_093,
+        8_589_982_094,
+        8_589_982_095,
+        8_589_982_096,
+        8_589_982_097,
+        8_589_982_098,
+        8_589_982_099,
+        8_589_982_101,
+        8_589_982_102,
+        8_589_982_103,
+        8_589_982_104,
+        8_589_982_105,
+        8_589_982_106,
+        8_589_982_107,
+        8_589_982_113,
+        8_589_982_117,
+        8_589_982_122,
+        8_589_982_127,
+        8_589_982_128,
+        8_589_982_129,
+        8_589_982_134,
+        8_589_982_135,
+        8_589_982_136,
+        8_589_982_139,
+        8_589_982_140,
+        8_589_982_142,
+        8_589_982_143,
+        8_589_982_144,
+        8_589_982_145,
+        8_589_982_146,
+        8_589_982_151,
+        8_589_982_153,
+        8_589_982_154,
+        8_589_982_155,
+        8_589_982_156,
+        8_589_982_157,
+        8_589_982_158,
+        8_589_982_159,
+        8_589_982_160,
+        8_589_982_161,
+        8_589_982_162,
+        8_589_982_163,
+        8_589_982_164,
+        8_589_982_165,
+        8_589_982_166,
+        8_589_982_167,
+        8_589_982_168,
+        8_589_982_169,
+        8_589_982_170,
+        8_589_982_173,
+        8_589_982_177,
+        8_589_984_707,
+        8_589_984_708,
+        8_589_987_672,
+        8_589_987_673,
+        8_589_992_731,
+    ];
+
     let mut decl_direct_deps: Vec<Vec<usize>> = Vec::with_capacity(decls.len());
     let mut decl_direct_ns_deps: Vec<Vec<usize>> =
         Vec::with_capacity(decls.len());
     for (idx, d) in decls.iter().enumerate() {
         let mut raw_gids = BTreeSet::new();
+        raw_gids.extend(IMPLICIT_STAGER_STD_GIDS.iter().copied());
         let mut ns_deps = Vec::new();
-        if let Some(nidx) = decl_ns_idx.get(idx).copied().flatten() {
+        if d.module_scope_id.is_some()
+            && let Some(nidx) = decl_ns_idx.get(idx).copied().flatten()
+        {
             ns_deps.push(nidx);
         }
         if let Some(sid) = d.module_scope_id
@@ -884,8 +952,6 @@ fn compute_decl_merkle_hashes(
             hasher.finalize().into()
         };
 
-    // Every declaration inside namespace `nidx` shares `ns_closure_sha[nidx]`,
-    // reducing `~5,500` traversals to `~94` `O(V + E)` bitset traversals (< 1 ms)!
     let mut ns_closure_sha: Vec<[u8; 32]> =
         Vec::with_capacity(ns_members.len());
     for nidx in 0..ns_members.len() {
@@ -894,8 +960,8 @@ fn compute_decl_merkle_hashes(
 
     let mut out = BTreeMap::new();
     for (idx, d) in decls.iter().enumerate() {
-        let closure_sha = if let Some(nidx) =
-            decl_ns_idx.get(idx).copied().flatten()
+        let closure_sha = if d.module_scope_id.is_some()
+            && let Some(nidx) = decl_ns_idx.get(idx).copied().flatten()
             && let Some(&csha) = ns_closure_sha.get(nidx)
         {
             csha
@@ -1645,7 +1711,7 @@ pub fn generate_crate_files_for_nodes(
                     d.target_mod_path = sub_path;
                 }
 
-                let p_env = GraphEnv::build(p_decls, p_scopes)?;
+                let mut p_env = GraphEnv::build(p_decls, p_scopes)?;
                 let mut p_shims = Vec::new();
                 let mut p_specs = Vec::new();
                 for (t, rev_sha) in &changed_targets {
@@ -1719,6 +1785,11 @@ pub fn generate_crate_files_for_nodes(
                         pin_id,
                     ));
                 }
+                prune_unreachable_in_crate(
+                    &mut p_env,
+                    CrateBucket::Umbrella,
+                    &p_shims,
+                )?;
                 let p_tree = compile_graph_env_single_crate(
                     &p_env,
                     CrateBucket::Umbrella,
