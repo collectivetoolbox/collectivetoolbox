@@ -16,7 +16,7 @@ uuid = { version = "1.19.0", features = [ "v4", "macro-diagnostics", "js", "serd
 
 [build-dependencies]
 anyhow = "1.0.100"
-ctb-build-support = { path = "../../build_support" }
+ctb-build-support = { path = "../../build_support", default-features = false }
 
 [dev-dependencies]
 tempfile = "3"

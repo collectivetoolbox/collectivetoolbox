@@ -13,7 +13,7 @@ test = false
 
 [dependencies]
 ctb-utilities = { path = "../../utilities" }
-ctb-build-support = { path = "../../build_support" }
+ctb-build-support = { path = "../../build_support", default-features = false }
 ctb-sub-std-formats = { path = "../sub_std_formats" }
 ctb-formats-unicode = { path = "../unicode" }
 ctb-storage-asset-bundle = { path = "../../storage/asset_bundle" }
@@ -33,7 +33,7 @@ mimalloc = { version = "0.1.52", default-features = false }
 
 [build-dependencies]
 anyhow = "1.0.100"
-ctb-build-support = { path = "../../build_support" }
+ctb-build-support = { path = "../../build_support", default-features = false }
 ctb-utilities = { path = "../../utilities" }
 
 [lints]

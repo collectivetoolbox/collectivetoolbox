@@ -46,6 +46,7 @@ pub mod format_support_codegen;
 pub mod graph_index;
 pub mod ipc_codegen;
 pub mod license_consts;
+#[cfg(feature = "lint")]
 pub mod lint;
 pub mod macho_ld;
 pub mod seabios_builder;

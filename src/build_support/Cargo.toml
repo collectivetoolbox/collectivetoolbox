@@ -10,6 +10,7 @@ crate-type = ["lib"]
 [[bin]]
 name = "ctb-lint"
 path = "bin/ctb_lint.rs"
+required-features = ["lint"]
 
 [[bin]]
 name = "refresh-asset-bundle"
@@ -23,10 +24,14 @@ path = "bin/seabios_tool.rs"
 name = "ctb-macho-ld"
 path = "bin/ctb_macho_ld.rs"
 
+[features]
+default = ["lint"]
+lint = ["dep:ctb-sub-std-formats"]
+
 [dependencies]
 anyhow = "1.0.100"
 ctb-formats-ctb-asset-bundle = { path = "../formats/ctb_asset_bundle" }
-ctb-sub-std-formats = { path = "../formats/sub_std_formats" }
+ctb-sub-std-formats = { path = "../formats/sub_std_formats", optional = true }
 fs2 = "0.4.3"
 object = { version = "0.40.0", default-features = false, features = ["read_core", "archive", "elf", "macho", "std"] }
 syn = { version = "2.0.114", features = ["full", "extra-traits", "visit"] }

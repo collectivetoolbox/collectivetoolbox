@@ -7,7 +7,7 @@ path="checksum.rs"
 crate-type = ["lib"]
 
 [dependencies]
-ctb-build-support = { path = "../../build_support" }
+ctb-build-support = { path = "../../build_support", default-features = false }
 ctb-utilities = { path = "../../utilities" }
 ctb-formats-utilities = { path = "../utilities" }
 ctb-formats-math = { path = "../math" }

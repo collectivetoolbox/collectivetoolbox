@@ -49,7 +49,7 @@ tracing = "0.1"
 
 [build-dependencies]
 anyhow = "1.0"
-ctb-build-support = { path = "../../build_support" }
+ctb-build-support = { path = "../../build_support", default-features = false }
 
 [lints]
 workspace = true

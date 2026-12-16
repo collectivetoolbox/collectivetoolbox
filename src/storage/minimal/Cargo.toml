@@ -15,7 +15,7 @@ once_cell = "1.21.3"
 fs2 = "0.4.3"
 
 [build-dependencies]
-ctb-build-support = { path = "../../build_support" }
+ctb-build-support = { path = "../../build_support", default-features = false }
 
 [lints]
 workspace = true

@@ -18,7 +18,7 @@ path = "bin/generate_tests.rs"
 doc = false
 
 [dependencies]
-ctb-build-support = { path = "../../build_support" }
+ctb-build-support = { path = "../../build_support", default-features = false }
 ctb-utilities = { path = "../../utilities" }
 ctb-formats-utilities = { path = "../utilities" }
 include_dir = { version = "0.7.4", features = ["glob"] }
@@ -37,7 +37,7 @@ syn = { version = "2.0.114", features = ["full"] }
 
 [build-dependencies]
 anyhow = "1.0.100"
-ctb-build-support = { path = "../../build_support" }
+ctb-build-support = { path = "../../build_support", default-features = false }
 ctb-formats-rust = { path = "../rust" }
 indexmap = { version = "2.14.0", features = ["serde"] }
 serde = { version = "1.0.228", features = ["derive"] }
