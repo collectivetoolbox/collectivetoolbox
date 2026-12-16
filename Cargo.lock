@@ -3563,6 +3563,7 @@ dependencies = [
  "ctb-formats-dcdata",
  "ctb-formats-dcstring",
  "ctb-utilities",
+ "ctb-wasm-substitutes",
  "hex",
  "sha2 0.10.9",
 ]

@@ -36,7 +36,7 @@ use crate::utilities::*;
 pub use ctb_formats_dcdata::stagel3::{
     ast, dc_tokens, eval, parser, seed_linker, stager_host_bridge, validator,
 };
-pub mod wasm_codegen;
+pub mod graph_test_runner;
 
 /// Returns `true` iff `b` belongs to the 32-character StageL 3 intermediate
 /// alphabet (`A-Z`, `/`, `:`, `' '`, `'\n'`, `'"'`, `'.'`).

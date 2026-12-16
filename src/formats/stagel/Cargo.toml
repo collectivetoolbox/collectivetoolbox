@@ -10,6 +10,7 @@ crate-type = ["lib"]
 ctb-utilities = { path = "../../utilities" }
 ctb-formats-dcdata = { path = "../dcdata" }
 ctb-formats-dcstring = { path = "../dcstring" }
+ctb-wasm-substitutes = { path = "../wasm_substitutes" }
 sha2 = "0.10.9"
 hex = "0.4.3"
 
