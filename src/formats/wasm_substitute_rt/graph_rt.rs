@@ -917,6 +917,19 @@ fn align_up_8_checked(val: usize) -> Option<usize> {
     }
 }
 
+/// Combined callee-epilogue call-depth decrement and `Ok(val)` return wrapper.
+///
+/// Accepts `val` as the first argument before `ctx` so nested calls inside `val`
+/// complete and drop their `&mut GraphSubCtx` reborrow before `ctx` is passed.
+#[inline(always)]
+pub fn v3_ret<T>(
+    val: T,
+    ctx: &mut GraphSubCtx<'_, '_>,
+) -> std::result::Result<T, WasmTrap> {
+    ctx.exit_call();
+    Ok(val)
+}
+
 /// Execution context passed to per-node Graph-to-Rust substitute functions, providing
 /// V3 compute-quota checkpoints, call-stack depth guards, memory-ceiling checks, and
 /// Option B mid-step `Dc 2616` capability suspension.

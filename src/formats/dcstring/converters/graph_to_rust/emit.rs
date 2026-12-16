@@ -1056,7 +1056,7 @@ fn emit_tail_scc_driver(
     let _ = writeln!(out, "        match step {{");
     let _ = writeln!(
         out,
-        "            ctb_wasm_substitute_rt::SlStep::Done(v) => return ctx.ret(v),"
+        "            ctb_wasm_substitute_rt::SlStep::Done(v) => return ctb_wasm_substitute_rt::v3_ret(v, ctx),"
     );
     let _ = writeln!(
         out,
@@ -1523,7 +1523,7 @@ fn emit_routine_inner_body(
                 "std::result::Result::Ok(ctb_wasm_substitute_rt::SlStep::Done({val}))"
             )
         } else if needs_exit_call {
-            format!("ctx.ret({val})")
+            format!("ctb_wasm_substitute_rt::v3_ret({val}, ctx)")
         } else {
             format!("std::result::Result::Ok({val})")
         }
@@ -3106,7 +3106,7 @@ impl ExprEmitter<'_> {
                 match self.return_mode {
                     ReturnMode::Direct => {
                         if self.needs_exit_call {
-                            Ok(format!("return ctx.ret({ret_val})"))
+                            Ok(format!("return ctb_wasm_substitute_rt::v3_ret({ret_val}, ctx)"))
                         } else {
                             Ok(format!("return std::result::Result::Ok({ret_val})"))
                         }
@@ -3245,7 +3245,7 @@ impl ExprEmitter<'_> {
                     match self.return_mode {
                         ReturnMode::Direct => {
                             if self.needs_exit_call {
-                                format!("return ctx.ret({rv})")
+                                format!("return ctb_wasm_substitute_rt::v3_ret({rv}, ctx)")
                             } else {
                                 format!("return std::result::Result::Ok({rv})")
                             }
@@ -3356,7 +3356,9 @@ impl ExprEmitter<'_> {
         }
         if op_sid == sid(DC_REQUEST_HOST_CAPABILITY_OP) {
             let ac = self.emit_expr_borrow_if_local(arg)?;
-            return Ok(format!("ctx.v3_request_capability(&({ac}))?"));
+            return Ok(format!(
+                "{{ let __cap_req = &({ac}); ctx.v3_request_capability(__cap_req)? }}"
+            ));
         }
 
         let ac = self.emit_expr(arg)?;

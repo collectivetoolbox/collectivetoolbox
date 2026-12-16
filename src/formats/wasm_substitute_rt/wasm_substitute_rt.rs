@@ -34,7 +34,7 @@ pub use graph_rt::{
     i128_with_lo, sl_add, sl_conv, sl_div, sl_mul, sl_neg, sl_rem, sl_shl,
     sl_shr, sl_sub, sr_add, sr_conv, sr_div, sr_mod, sr_mul, sr_neg, sr_shl,
     sr_shr, sr_sub, sr_trunc_rem, u128_from_limbs, u128_hi, u128_lo,
-    u128_with_hi, u128_with_lo,
+    u128_with_hi, u128_with_lo, v3_ret,
 };
 
 pub use registry::{
