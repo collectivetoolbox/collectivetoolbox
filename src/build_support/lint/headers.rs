@@ -54,6 +54,7 @@ pub struct DiscoveredFiles {
     pub python_files: Vec<PathBuf>,
     pub wat_files: Vec<PathBuf>,
     pub stagel_files: Vec<PathBuf>,
+    pub em3_files: Vec<PathBuf>,
     pub c_asm_files: Vec<PathBuf>,
     pub js_files: Vec<PathBuf>,
     pub ts_files: Vec<PathBuf>,
@@ -176,6 +177,8 @@ fn find_files_internal(
                 out.wat_files.push(path);
             } else if ext == Some("sl3") || ext == Some("sr3") {
                 out.stagel_files.push(path);
+            } else if ext == Some("em3") {
+                out.em3_files.push(path);
             } else if ext == Some("c") || ext == Some("S") {
                 out.c_asm_files.push(path);
             } else if matches!(
@@ -3244,6 +3247,7 @@ pub fn run(workspace_root: &Path, do_add_headers: bool) -> Result<()> {
         python_files,
         wat_files,
         stagel_files,
+        em3_files: _,
         c_asm_files,
         js_files,
         ts_files,

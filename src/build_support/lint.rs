@@ -21,6 +21,7 @@ with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 pub mod cert_packages;
 pub mod deny_config;
+pub mod file_length;
 pub mod format_log;
 pub mod headers;
 pub mod helper;

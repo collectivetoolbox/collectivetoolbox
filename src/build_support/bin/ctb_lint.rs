@@ -26,8 +26,9 @@ use anyhow::{Result, bail};
 use ctb_build_support::ctbnbdl::recover_pending_ledger_journal;
 use ctb_build_support::find_repository_root;
 use ctb_build_support::lint::{
-    cert_packages, deny_config, format_log, headers, helper, insecure_curl,
-    patches, runner, stagel, test_boilerplate, unwrap_or, vendor_versions,
+    cert_packages, deny_config, file_length, format_log, headers, helper,
+    insecure_curl, patches, runner, stagel, test_boilerplate, unwrap_or,
+    vendor_versions,
 };
 
 fn print_usage() {
@@ -38,6 +39,7 @@ Subcommands:
   all (default)     Run all repository linters in parallel
   cert-packages     Check that bundled certificate packages in Cargo.lock are up to date
   deny-config       Check that deny.toml does not ignore advisories
+  file-length       Check that non-generated source files are < 2000 lines
   format-log        Check for silently discarded FormatLog instances
   headers           Check license headers and module docblocks
   helper            Check test tempdirs and workspace crates
@@ -73,6 +75,7 @@ fn main() -> Result<()> {
             ("cert-packages", args.get(1..).unwrap_or(&[]))
         }
         Some("deny-config") => ("deny-config", args.get(1..).unwrap_or(&[])),
+        Some("file-length") => ("file-length", args.get(1..).unwrap_or(&[])),
         Some("format-log") => ("format-log", args.get(1..).unwrap_or(&[])),
         Some("headers") => ("headers", args.get(1..).unwrap_or(&[])),
         Some("helper") => ("helper", args.get(1..).unwrap_or(&[])),
@@ -150,6 +153,7 @@ fn main() -> Result<()> {
         "all" => runner::run_all(&root, offline, quick),
         "cert-packages" => cert_packages::run(&root, offline),
         "deny-config" => deny_config::run(&root),
+        "file-length" => file_length::run(&root),
         "format-log" => format_log::run(&root),
         "headers" => headers::run(&root, add_headers),
         "helper" => helper::run(&root),

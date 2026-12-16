@@ -39,9 +39,9 @@ use anyhow::{Context, Result, bail};
 use rayon::prelude::*;
 
 use super::{
-    cert_packages, deny_config, format_log, headers, helper, insecure_curl,
-    patches, stagel, test_boilerplate, unwrap_or, vendor_versions,
-    workspace_crates,
+    cert_packages, deny_config, file_length, format_log, headers, helper,
+    insecure_curl, patches, stagel, test_boilerplate, unwrap_or,
+    vendor_versions, workspace_crates,
 };
 
 #[derive(Default)]
@@ -104,6 +104,7 @@ pub fn run_all(
         python_files,
         wat_files,
         stagel_files,
+        em3_files,
         c_asm_files,
         js_files,
         ts_files,
@@ -823,6 +824,37 @@ If you don't understand why that diff is missing the point of this lint, re-read
                 any_failure = true;
                 eprintln!("graph ledger append-only lint failed: {err:#}");
             }
+        }
+    }
+
+    // --- Section 12: Source File Line Counts ---
+    println!(
+        "\n=== Checking source file line counts (< {} lines) ===",
+        file_length::MAX_SOURCE_FILE_LINES
+    );
+    let (checked_length_files, file_length_violations) =
+        file_length::check_slices(
+            &stagel_files,
+            &em3_files,
+            &js_files,
+            &python_files,
+            &shell_files,
+        )?;
+    if file_length_violations.is_empty() {
+        println!(
+            "file-length lint passed ({checked_length_files} .sl3/.sr3/.em3/.js/Python/Shell files checked)."
+        );
+    } else {
+        any_failure = true;
+        eprintln!(
+            "file-length lint failed: found {} non-generated file(s) with >= {} lines:",
+            file_length_violations.len(),
+            file_length::MAX_SOURCE_FILE_LINES
+        );
+        for v in &file_length_violations {
+            let relative =
+                v.file.strip_prefix(workspace_root).unwrap_or(&v.file);
+            eprintln!("  {}: {} lines", relative.display(), v.line_count);
         }
     }
 
