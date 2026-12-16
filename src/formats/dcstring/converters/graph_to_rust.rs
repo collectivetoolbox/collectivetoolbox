@@ -235,7 +235,7 @@ pub fn prune_unreachable_in_crate(
             }
         }
 
-        fn visit_texpr(&mut self, expr: &TExpr) {
+        fn visit_texpr(&mut self, expr: &typecheck::TExpr) {
             use typecheck::{TExprKind, TMatchDomain};
             self.visit_rtype(&expr.ty);
             match &expr.kind {
