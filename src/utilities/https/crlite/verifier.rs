@@ -27,6 +27,7 @@ with this program.  If not, see <https://www.gnu.org/licenses/>.
 //! CRLite artifact cache refresh, SCT/certificate chain extraction, and `rustls` [`ServerCertVerifier`] implementation.
 
 use super::*;
+use crate::https::STARTUP_REQUEST_TIMEOUT;
 
 fn write_artifact(relative_path: &str, bytes: &[u8]) -> Result<()> {
     let cache_dir = get_crlite_cache_dir()?;
@@ -115,7 +116,7 @@ fn fetch_and_cache_artifact(
 pub fn refresh_crlite_cache_sync() -> Result<CRLiteCacheManifest> {
     refresh_crlite_cache_with_budget(Some((
         std::time::Instant::now(),
-        super::STARTUP_REQUEST_TIMEOUT,
+        STARTUP_REQUEST_TIMEOUT,
     )))
 }
 
@@ -210,7 +211,7 @@ pub fn record_refresh_time() {
 static CRLITE_REFRESH_MUTEX: OnceLock<Mutex<()>> = OnceLock::new();
 
 pub fn ensure_crlite_cache_ready_sync() -> Result<CRLiteCacheManifest> {
-    ensure_crlite_cache_ready_with_timeout(Some(super::STARTUP_REQUEST_TIMEOUT))
+    ensure_crlite_cache_ready_with_timeout(Some(STARTUP_REQUEST_TIMEOUT))
 }
 
 pub fn ensure_crlite_cache_ready_with_timeout(
@@ -268,7 +269,7 @@ pub fn ensure_crlite_cache_ready_with_timeout(
             Err(p) => p.into_inner(),
         };
         if let Some((failed_at, ref msg)) = *guard {
-            if failed_at.elapsed() < super::STARTUP_REQUEST_TIMEOUT {
+            if failed_at.elapsed() < STARTUP_REQUEST_TIMEOUT {
                 return Err(anyhow::anyhow!("{msg}"));
             }
         }
