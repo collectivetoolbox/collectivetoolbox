@@ -84,8 +84,8 @@ use std/formats/dcstring/bundler_scan:
     snapshotModulePathHdrMode u128
 }.
 use std/formats/dcstring/bundler_ns:
-    graphDeclItem loadNamespaceModules resolveEntityNamespace
-    sortGraphDeclItems unpackGraphEntryTokens
+    flipDeclTokensPub graphDeclItem loadNamespaceModules
+    resolveEntityNamespace sortGraphDeclItems unpackGraphEntryTokens
 }.
 
 : Returns true iff bundled module `m` defines `target`.

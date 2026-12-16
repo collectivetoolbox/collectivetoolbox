@@ -652,9 +652,10 @@ pub(super) fn try_update_existing_regular_entity(
 )]
 mod tests {
     use super::*;
-    use crate::entity::{FileIdentity, FileOrigin};
+    use crate::identity::{FileIdentity, FileOrigin};
     use crate::metadata::FileTimestamps;
     use crate::payload::MemoryPayloadSource;
+    use crate::verifier::verify_materialized_entity;
     use std::fs;
 
     #[crate::ctb_test]

@@ -30,23 +30,22 @@ use std/dctf:
 use std/dc:
     dcAssign dcBeginDateDuration dcBeginDateMagnitude dcBeginDocument
     dcBeginFormatRepresentation dcBeginIdentifier dcBeginKvMap
-    dcBeginList dcBeginLiteral dcBeginModule dcBeginNumber
-    dcBeginParameter dcBeginRoutineDecl dcBeginStagerModule
-    dcBeginTimeMoment dcBeginTuple dcBeginTypeDef dcBeginWasmProgram
-    dcBooleanFalse dcBooleanTrue dcConvertDcStringToWasm
-    dcEnclosingRoutine dcEndDateDuration dcEndDateMagnitude
-    dcEndDocument dcEndEncapsulationBinary dcEndFormatRepresentation
-    dcEndIdentifier dcEndKvMap dcEndList dcEndLiteral dcEndNumber
-    dcEndParameter dcEndRoutineDecl dcEndStagerModule dcEndTimeMoment
-    dcEndTuple dcEndTypeDef dcEndWasmProgram dcEnterIdentifierScope
+    dcBeginList dcBeginLiteral dcBeginNumber dcBeginParameter
+    dcBeginRoutineDecl dcBeginStagerModule dcBeginTimeMoment
+    dcBeginTuple dcBeginTypeDef dcBeginWasmProgram dcBooleanFalse
+    dcBooleanTrue dcConvertDcStringToWasm dcEndDateDuration
+    dcEndDateMagnitude dcEndDocument dcEndEncapsulationBinary
+    dcEndFormatRepresentation dcEndIdentifier dcEndKvMap dcEndList
+    dcEndLiteral dcEndNumber dcEndParameter dcEndRoutineDecl
+    dcEndStagerModule dcEndTimeMoment dcEndTuple dcEndTypeDef
+    dcEndWasmProgram dcEnterIdentifierScope
     dcEquivalentRepresentations dcEscape dcEvaluateValueAsAtom
     dcExitIdentifierScope dcGlobalGraphSystemBlockMostRecentNodeId
-    dcIfConditional dcLangAssign dcLangSay dcListElementSeparator
-    dcMakeRatOp dcOptionalAbsent dcPartiallyEquivalentRepresentations
-    dcQuoteFollowingDcAsAtom dcReferenceBoundValue
-    dcReferenceNamedObject dcResolveToPin dcRoutineParam
-    dcStagelBufFreeze dcStagelListType dcStartEncapsulationBinary
-    dcTypeNominal dcTypeString
+    dcLangAssign dcLangSay dcListElementSeparator dcOptionalAbsent
+    dcPartiallyEquivalentRepresentations dcQuoteFollowingDcAsAtom
+    dcReferenceBoundValue dcReferenceNamedObject dcResolveToPin
+    dcRoutineParam dcStagelListType dcStartEncapsulationBinary
+    dcTypeString
 }.
 use std/format: fmtU8 }.
 use std/utilities/seq:
@@ -119,17 +118,6 @@ pub v/docStreamRes/evalDeclarativeDocRange capClient/cli l/dc/tokens
         set /pos skipAllComments /tokens /pos.
         if ge /pos /n } break.
         const dc/tok dcAtOr /tokens /pos dc:0.
-        if isUncompiledCodeToken /tok
-            return
-                docStreamFail /curCli
-                    /env
-                    /pos
-                    errRecord
-                        concat
-                            concat
-                                b"No active converter routine or c"
-                                b"hain found in "
-                            b"System graph snapshot".
         if /expectCloser
             const capBoolRes/clMatch
                 docTokMatchesRole /curCli /tok /closerRoleDc.
@@ -278,6 +266,33 @@ pub v/docStreamRes/evalDeclarativeDocRange capClient/cli l/dc/tokens
                     /pos
                     field /sExpr errTokens:.
         if field /sExpr val:
+            const capBoolRes/isW1927
+                docTokMatchesRole /curCli /tok /dcBeginWasmProgram.
+            set /curCli field /isW1927 cli:.
+            if not field /isW1927 ok:
+                return
+                    docStreamFail /curCli
+                        /env
+                        /pos
+                        field /isW1927 errTokens:.
+            if field /isW1927 val:
+                const u64/wEnd
+                    skipBalancedFrame /tokens
+                        /pos
+                        /dcBeginWasmProgram
+                        /dcEndWasmProgram.
+                if
+                    or
+                        lt /wEnd wrapAdd /pos u64:2
+                        ne
+                            dcShortId
+                                dcAtOr /tokens
+                                    wrapSub /wEnd u64:1
+                                    dc:0
+                            dcShortId /dcEndWasmProgram
+                    bufPush /out /tok.
+                    set /pos wrapAdd /pos u64:1.
+                    continue.
             const docValStepRes/ev
                 evalDocValueExprAt /curCli /tokens /pos /env false.
             set /curCli field /ev cli:.
@@ -337,28 +352,6 @@ pub v/docStreamRes/evalDeclarativeDocRange capClient/cli l/dc/tokens
         nextPos: /pos
         errTokens: l/dc: }
     }.
-
-: Returns true iff `c` is an uncompiled code/expression token.
-: @dc l8590004226
-v/b/isUncompiledCodeToken dc/c
-    const u32/sid dcShortId /c.
-    if eq /sid /noRegionId } return false.
-    if
-        and
-            ge /sid dcShortId /dcBeginModule
-            le /sid dcShortId /dcEnclosingRoutine
-        return
-            and
-                ne /sid dcShortId /dcBeginTuple
-                ne /sid dcShortId /dcQuoteFollowingDcAsAtom.
-    if
-        and
-            ge /sid dcShortId /dcIfConditional
-            le /sid dcShortId /dcStagelBufFreeze
-        return true.
-    and
-        ge /sid dcShortId /dcMakeRatOp
-        le /sid dcShortId /dcTypeNominal.
 
 : Returns true iff `tok` is equivalent to `canonRoleDc`.
 : @dc l8590004227
@@ -1132,7 +1125,19 @@ v/docValStepRes/evalDocValueExprAt capClient/cli l/dc/tokens u64/pos
                 /pos
                 /p
                 /env.
-    if eq dcShortId /head } dcShortId /dcBeginWasmProgram
+    const capBoolRes/isWasm1927
+        docTokMatchesRole /curCli /head /dcBeginWasmProgram.
+    set /curCli field /isWasm1927 cli:.
+    if not field /isWasm1927 ok:
+        return
+            structNew docValStepRes:
+                cli: /curCli
+                ok: false
+                valTokens: l/dc: }
+                nextPos: /pos
+                errTokens: field /isWasm1927 errTokens:
+            }.
+    if field /isWasm1927 val:
         const u64/wEnd
             skipBalancedFrame /tokens
                 /p
@@ -1140,8 +1145,22 @@ v/docValStepRes/evalDocValueExprAt capClient/cli l/dc/tokens u64/pos
                 /dcEndWasmProgram.
         match slice /tokens /p /wEnd
             case some l/dc/wProg:
+                const capCallRes/expW
+                    expandWasmTokens /curCli /wProg.
+                set /curCli field /expW cli:.
+                if not field /expW ok:
+                    return
+                        structNew docValStepRes:
+                            cli: /curCli
+                            ok: false
+                            valTokens: l/dc: }
+                            nextPos: /pos
+                            errTokens: field /expW payload:
+                        }.
                 const capCallRes/wr
-                    execPureWasmStep /curCli /wProg l/dc: }.
+                    execPureWasmStep /curCli
+                        field /expW payload:
+                        l/dc: }.
                 set /curCli field /wr cli:.
                 if not field /wr ok:
                     return
@@ -1448,7 +1467,7 @@ v/docStreamRes/evalStreamLangSayAt capClient/cli l/dc/tokens dc/tok
     }.
 
 : Checks whether `tok` matches any stream-level value expression role
-: (`540`, `276`, `397`, `561`, `1938`, `2608`).
+: (`540`, `276`, `397`, `561`, `1927`, `1938`, `2608`).
 : @dc l8590005243
 v/capBoolRes/checkStreamExprRole capClient/cli dc/tok
     let capClient/curCli /cli.
@@ -1456,8 +1475,8 @@ v/capBoolRes/checkStreamExprRole capClient/cli dc/tok
         l/dc:
             /dcReferenceBoundValue /dcReferenceNamedObject
             /dcEquivalentRepresentations
-            /dcPartiallyEquivalentRepresentations /dcResolveToPin
-            /dcConvertDcStringToWasm
+            /dcPartiallyEquivalentRepresentations /dcBeginWasmProgram
+            /dcResolveToPin /dcConvertDcStringToWasm
         }.
     foreach dc/role: /roles
         const capBoolRes/mr docTokMatchesRole /curCli /tok /role.

@@ -918,7 +918,7 @@ pub(super) fn materialize_regular_entity(
 )]
 mod tests {
     use super::*;
-    use crate::entity::{FileIdentity, FileOrigin};
+    use crate::identity::{FileIdentity, FileOrigin};
     use crate::materializer;
     use crate::metadata::FileTimestamps;
     use crate::payload::{DiskPayloadSource, MemoryPayloadSource};

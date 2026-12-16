@@ -639,7 +639,7 @@ mod tests {
     #[cfg(unix)]
     fn run_permission_test_unprivileged(test_name: &str) -> bool {
         crate::run_permission_test_unprivileged(&format!(
-            "copy_engine::tests::{test_name}"
+            "copy_engine::resume_and_journal::tests::{test_name}"
         ))
         .unwrap()
     }

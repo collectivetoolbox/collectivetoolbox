@@ -185,7 +185,7 @@ pub v/tup: b l/graphDeclItem }/unpackGraphEntryTokens dc/subj u128/sid
 : -> 517`
 : or `2199 -> 2200`).
 : @dc l8589992868
-v/l/dc/flipDeclTokensPub l/dc/tokens
+pub v/l/dc/flipDeclTokensPub l/dc/tokens
     if eq len /tokens } u64:0 } return /tokens.
     const dc/h dcAtOr /tokens u64:0 dc:0.
     if eq /h /dcDeclareConst

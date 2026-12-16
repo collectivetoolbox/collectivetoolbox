@@ -451,7 +451,7 @@ mod tests {
     fn test_untracked_scan_refuses_unreadable_subtrees() {
         use std::os::unix::fs::PermissionsExt;
         if crate::run_permission_test_unprivileged(
-            "verifier::tests::test_untracked_scan_refuses_unreadable_subtrees",
+            "verifier::manifest_verify::tests::test_untracked_scan_refuses_unreadable_subtrees",
         )
         .unwrap()
         {
