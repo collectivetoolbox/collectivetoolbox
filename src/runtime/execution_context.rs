@@ -1095,11 +1095,7 @@ impl ExecutionContext {
                 .seed_graph()
                 .is_some_and(SeedGraphIndex::is_from_asset_bundle)
         {
-            Some(
-                ctb_formats_dcstring::syntax::syntax_resolver_at_most_recent(
-                    ctb_formats_dcstring::converters::wasm::PRE_DC_2608_BOOTSTRAP_PIN_NODE_ID,
-                )?,
-            )
+            Some(ctb_formats_dcstring::syntax::default_syntax_resolver())
         } else {
             None
         };

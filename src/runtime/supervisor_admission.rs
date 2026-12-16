@@ -458,9 +458,7 @@ impl SystemSupervisorAdmission {
                 resolver
             } else {
                 pin_scan_holder =
-                    ctb_formats_dcstring::syntax::syntax_resolver_at_most_recent(
-                        PIN_DESCRIPTION_INTRODUCED_NODE_ID,
-                    )?;
+                    ctb_formats_dcstring::syntax::default_syntax_resolver();
                 pin_scan_holder.as_ref()
             };
 
@@ -651,17 +649,52 @@ impl SystemSupervisorAdmission {
 
         Self::verify_ordinary_dc_document_cannot_elevate(doc, self.entry_dc)?;
         let opt_pin = Self::scan_first_pin_description(doc, resolver)?;
+        let pin_id = opt_pin.as_ref().map(|(_, id)| *id);
+
+        let head_res = ctb_formats_dcstring::syntax::default_syntax_resolver();
+        let head_wm = head_res
+            .seed_graph()
+            .and_then(SeedGraphIndex::system_block_most_recent_node_id);
+        let res_wm = resolver
+            .seed_graph()
+            .and_then(SeedGraphIndex::system_block_most_recent_node_id);
+        if resolver
+            .seed_graph()
+            .is_some_and(SeedGraphIndex::is_pure_bundled_system_snapshot)
+            && (pin_id.is_some() || res_wm == head_wm)
+            && let Some(sg) = head_res.seed_graph()
+            && let Ok(exports) = sg.resolve_stagel_namespace_exports(&[
+                "std".to_owned(),
+                "runtime".to_owned(),
+                "kernel_entry".to_owned(),
+            ])
+            && let Some(&subj_sh) = exports
+                .get("compileDocumentWithNestedKernel")
+                .and_then(|v| v.first())
+            && let Ok(gid) = subj_sh.to_global_id()
+        {
+            let doc_chars: Vec<DcChar> =
+                doc.to_dc_string()?.chars().collect();
+            if let Some(compiled_doc) =
+                ctb_formats_dcstring::converters::wasm::run_graph_stager_dcs_routine_with_quota(
+                    DcChar::from_u128(gid),
+                    &doc_chars,
+                    head_res.as_ref(),
+                    Some(shared_quota),
+                )?
+            {
+                return Ok((compiled_doc, pin_id));
+            }
+        }
+
         let quoted_doc =
             Self::quote_dc_document_as_string_literal(doc, resolver)?;
         let mut dispatch_tokens =
             Vec::with_capacity(quoted_doc.len().saturating_add(6));
-        let pin_id = if let Some((pin_tokens, id)) = opt_pin {
+        if let Some((pin_tokens, _)) = opt_pin {
             dispatch_tokens.push(dc::DC_RESOLVE_TO_PIN);
             dispatch_tokens.extend(pin_tokens);
-            Some(id)
-        } else {
-            None
-        };
+        }
         dispatch_tokens.push(dc::DC_CONVERT_DC_STRING_TO_WASM);
         dispatch_tokens.extend(quoted_doc);
 

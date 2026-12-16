@@ -135,12 +135,6 @@ pub fn render_dc_document_with_resolver(
     }
 }
 
-/// Fixed System-block graph revision at which
-/// `std/renderer/renderer::renderFrameToTeletypeDcs` was finalized, used when
-/// rendering documents pinned to earlier historical revisions so future
-/// live-graph updates cannot alter historical rendering behavior.
-const FIRST_GRAPH_RENDERER_NODE_ID: u128 = 8_590_015_381;
-
 fn render_teletype_dc_document(
     doc: &DcMstr,
     resolver: &dyn SyntaxRuleResolver,
@@ -158,30 +152,47 @@ fn render_teletype_dc_document(
     }
 
     let chars: Vec<DcChar> = doc.to_dc_string()?.chars().collect();
-    let fallback_holder;
-    let exec_resolver: &dyn SyntaxRuleResolver =
-        if lookup_graph_renderer_routine(resolver).is_some() {
-            resolver
-        } else {
-            fallback_holder =
-                ctb_formats_dcstring::syntax::syntax_resolver_at_most_recent(
-                    FIRST_GRAPH_RENDERER_NODE_ID,
-                )?;
-            fallback_holder.as_ref()
-        };
-    let routine_dc = lookup_graph_renderer_routine(exec_resolver).context(
-        "Missing std/renderer/renderer::renderFrameToTeletypeDcs in System graph",
-    )?;
-    let rendered =
+    let rendered = if let Some(routine_dc) =
+        lookup_graph_renderer_routine(resolver)
+    {
         ctb_formats_dcstring::converters::wasm::run_graph_stager_dcs_routine_with_quota(
             routine_dc,
             &chars,
-            exec_resolver,
+            resolver,
             None,
         )?
         .context(
             "std/renderer/renderer::renderFrameToTeletypeDcs has no active StageR decomposition",
+        )?
+    } else {
+        let head_res = ctb_formats_dcstring::syntax::default_syntax_resolver();
+        let kernel_routine = lookup_graph_kernel_renderer_routine(
+            head_res.as_ref(),
+        )
+        .context(
+            "Missing std/runtime/kernel_entry::renderPinnedTeletypeDcs in System graph",
         )?;
+        let mut req_chars = Vec::with_capacity(chars.len().saturating_add(3));
+        if let Some(sg) = resolver.seed_graph()
+            && let Some(pin_id) = sg.system_block_most_recent_node_id()
+        {
+            req_chars.push(ctb_formats_dcstring::dc::DC_RESOLVE_TO_PIN);
+            req_chars.push(
+                ctb_formats_dcstring::dc::DC_GLOBAL_GRAPH_SYSTEM_BLOCK_MOST_RECENT_NODE_ID,
+            );
+            req_chars.push(DcChar::from_u128(pin_id));
+        }
+        req_chars.extend_from_slice(&chars);
+        ctb_formats_dcstring::converters::wasm::run_graph_stager_dcs_routine_with_quota(
+            kernel_routine,
+            &req_chars,
+            head_res.as_ref(),
+            None,
+        )?
+        .context(
+            "std/runtime/kernel_entry::renderPinnedTeletypeDcs has no active StageR decomposition",
+        )?
+    };
 
     let mut out = Vec::new();
     for chunk in rendered.chunks() {
@@ -192,6 +203,21 @@ fn render_teletype_dc_document(
         }
     }
     Ok(out)
+}
+
+fn lookup_graph_kernel_renderer_routine(
+    resolver: &dyn SyntaxRuleResolver,
+) -> Option<DcChar> {
+    let sg = resolver.seed_graph()?;
+    let ns = [
+        "std".to_string(),
+        "runtime".to_string(),
+        "kernel_entry".to_string(),
+    ];
+    let exports = sg.resolve_stagel_namespace_exports(&ns).ok()?;
+    let subj_sh = *exports.get("renderPinnedTeletypeDcs")?.first()?;
+    let gid = subj_sh.to_global_id().ok()?;
+    Some(DcChar::from_u128(gid))
 }
 
 fn lookup_graph_renderer_routine(

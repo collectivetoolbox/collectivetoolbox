@@ -108,19 +108,10 @@ pub fn load_document(
     convert_bytes_to_dcmstring(bytes, filename_hint, &options)
 }
 
-/// Fixed System-block graph revision at which `std/runtime/runtime::prepareDisplayFrame`
-/// was introduced, used when rendering documents pinned to earlier historical revisions
-/// so future live-graph updates cannot alter historical document behavior.
-const FIRST_GRAPH_RUNTIME_DISPLAY_NODE_ID: u128 = 8_590_015_381;
-
-/// Fixed System-block graph revision at which the `pin_description` named syntax
-/// construct (`:[641:]`) was introduced, used when scanning documents under a
-/// resolver pinned to an earlier historical revision.
-const PIN_DESCRIPTION_INTRODUCED_NODE_ID: u128 = 8_589_979_091;
-
 /// Constructs a validated drawable display frame from an evaluated [`DcMstr`]
 /// document by delegating directly to the graph-resident StageR 3
-/// `std/runtime/runtime::prepareDisplayFrame` routine.
+/// `std/runtime/kernel_entry::preparePinnedDisplayFrame` (and
+/// `std/runtime/runtime::prepareDisplayFrame`) routine.
 ///
 /// # Errors
 /// Returns an error if graph display-frame lowering fails.
@@ -128,50 +119,86 @@ pub fn prepare_display_frame_with_resolver(
     doc: &ctb_formats_dcstring::DcMstr,
     resolver: &dyn ctb_formats_dcstring::SyntaxRuleResolver,
 ) -> Result<ctb_formats_dcstring::DcMstring> {
-    use ctb_formats_dcstring::DcChar;
+    use ctb_formats_dcstring::{DcChar, SeedGraphIndex};
 
     ctb_wasm_substitutes::ensure_registered();
-    let opt_pin = SystemSupervisorAdmission::scan_first_pin_description(
-        doc, resolver,
-    )?;
-    let pinned_holder = if let Some((_, pin_id)) = opt_pin {
-        ctb_formats_dcstring::syntax::syntax_resolver_at_most_recent(pin_id)
-            .ok()
-    } else {
-        None
-    };
-    let candidate_resolver: &dyn ctb_formats_dcstring::SyntaxRuleResolver =
-        if let Some(ref pinned) = pinned_holder {
-            pinned.as_ref()
-        } else {
-            resolver
-        };
-
-    let fallback_holder;
-    let exec_resolver: &dyn ctb_formats_dcstring::SyntaxRuleResolver =
-        if lookup_graph_runtime_display_routine(candidate_resolver).is_some() {
-            candidate_resolver
-        } else {
-            fallback_holder =
-                ctb_formats_dcstring::syntax::syntax_resolver_at_most_recent(
-                    FIRST_GRAPH_RUNTIME_DISPLAY_NODE_ID,
-                )?;
-            fallback_holder.as_ref()
-        };
-    let routine_dc = lookup_graph_runtime_display_routine(exec_resolver)
-        .context(
-            "Missing std/runtime/runtime::prepareDisplayFrame in System graph",
-        )?;
     let chars: Vec<DcChar> = doc.to_dc_string()?.chars().collect();
-    ctb_formats_dcstring::converters::wasm::run_graph_stager_dcs_routine_with_quota(
-        routine_dc,
-        &chars,
-        exec_resolver,
+    let is_bundled = resolver
+        .seed_graph()
+        .is_some_and(SeedGraphIndex::is_pure_bundled_system_snapshot);
+    if !is_bundled
+        && let Some(routine_dc) = lookup_graph_runtime_display_routine(resolver)
+    {
+        return ctb_formats_dcstring::converters::wasm::run_graph_stager_dcs_routine_with_quota(
+            routine_dc,
+            &chars,
+            resolver,
+            None,
+        )?
+        .context(
+            "std/runtime/runtime::prepareDisplayFrame has no active StageR decomposition",
+        );
+    }
+
+    let head_res = ctb_formats_dcstring::syntax::default_syntax_resolver();
+    let kernel_routine = lookup_graph_kernel_display_routine(head_res.as_ref())
+        .context(
+            "Missing std/runtime/kernel_entry::preparePinnedDisplayFrame in System graph",
+        )?;
+    let mut req_chars = Vec::new();
+    let opt_doc_pin =
+        SystemSupervisorAdmission::scan_first_pin_description(doc, resolver)?;
+    if opt_doc_pin.is_none()
+        && let Some(sg) = resolver.seed_graph()
+        && let Some(res_pin) = sg.system_block_most_recent_node_id()
+    {
+        req_chars.push(
+            ctb_formats_dcstring::dc::DC_GLOBAL_GRAPH_SYSTEM_BLOCK_MOST_RECENT_NODE_ID,
+        );
+        req_chars.push(DcChar::from_u128(res_pin));
+    }
+    req_chars.extend_from_slice(&chars);
+    let out = ctb_formats_dcstring::converters::wasm::run_graph_stager_dcs_routine_with_quota(
+        kernel_routine,
+        &req_chars,
+        head_res.as_ref(),
         None,
     )?
     .context(
-        "std/runtime/runtime::prepareDisplayFrame has no active StageR decomposition",
-    )
+        "std/runtime/kernel_entry::preparePinnedDisplayFrame has no active StageR decomposition",
+    )?;
+    if opt_doc_pin.is_none() && req_chars.len() > chars.len() {
+        let out_str = out.to_dc_string()?;
+        let out_chars: Vec<DcChar> = out_str.chars().collect();
+        if out_chars.first().copied()
+            == Some(
+                ctb_formats_dcstring::dc::DC_GLOBAL_GRAPH_SYSTEM_BLOCK_MOST_RECENT_NODE_ID,
+            )
+            && out_chars.len() >= 2
+        {
+            let mut stripped = ctb_formats_dcstring::DcMstring::new();
+            for &ch in out_chars.get(2..).into_iter().flatten() {
+                stripped.push_char(ch);
+            }
+            return Ok(stripped);
+        }
+    }
+    Ok(out)
+}
+
+fn lookup_graph_kernel_display_routine(
+    resolver: &dyn ctb_formats_dcstring::SyntaxRuleResolver,
+) -> Option<ctb_formats_dcstring::DcChar> {
+    let sg = resolver.seed_graph()?;
+    let ns = [
+        "std".to_string(),
+        "runtime".to_string(),
+        "kernel_entry".to_string(),
+    ];
+    let exports = sg.resolve_stagel_namespace_exports(&ns).ok()?;
+    let subj_sh = *exports.get("preparePinnedDisplayFrame")?.first()?;
+    let gid = subj_sh.to_global_id().ok()?;
+    Some(ctb_formats_dcstring::DcChar::from_u128(gid))
 }
 
 fn lookup_graph_runtime_display_routine(
