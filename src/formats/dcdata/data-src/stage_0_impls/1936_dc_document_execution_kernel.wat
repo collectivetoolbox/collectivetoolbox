@@ -479,7 +479,7 @@
     (i32.store $MB_OUT_LEN (i32.load offset=4 $b))
     (i32.const 0))
 
-  (func (export "_start") (result i32)
+  (func (export "step") (result i32)
     (local $orig_ptr    i32)
     (local $orig_len    i32)
     (local $in_ptr      i32)
