@@ -223,7 +223,7 @@ impl DcWasmSession {
                 self.pending_capability_response = None;
                 let req_doc =
                     self.read_and_decode_capability_request(out_ptr, out_len)?;
-                return Ok(WasmStepOutcome::RequestCapability(req_doc));
+                return Ok(WasmBytesStepOutcome::RequestCapability(req_doc));
             }
             WorkerEvent::StepPausedOnQuota {
                 consumed,

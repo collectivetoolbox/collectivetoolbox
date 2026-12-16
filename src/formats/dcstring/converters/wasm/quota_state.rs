@@ -37,6 +37,7 @@ use std::collections::HashMap;
 use std::sync::{Arc, Mutex, OnceLock};
 
 use anyhow::anyhow;
+use ctb_formats_dcdata::syntax::SyntaxRuleResolver;
 use ctb_formats_dcdata::tinywasm::types::{
     ConstInstruction, DataKind, ElementItem, Export, ExternalKind, FuncType,
     Global, GlobalType, Import, ImportKind, Instruction, MemoryArch,
