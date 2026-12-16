@@ -28,6 +28,7 @@ use std/formats/stager/state: srState }.
 
 : Saved frame state across a single trampoline sub-parse step:
 : `(u0, u1, u2, u3, b0, b1, toks0, toks1, s0, uList, st, clauses)`.
+: @dc l8590054129
 pub struct srSavedFrame:
     u64.
     u64.
@@ -43,6 +44,7 @@ pub struct srSavedFrame:
     l/tup: l/dcVal l/dcVal }.
 
 : Empty `srSavedFrame` placeholder.
+: @dc l8590054244
 pub srSavedFrame/emptySrSavedFrame
     structNew srSavedFrame:
         u64:0 u64:0 u64:0 u64:0 false false l/dcVal: } l/dcVal: } b""
@@ -59,6 +61,7 @@ pub srSavedFrame/emptySrSavedFrame
 : `kind` = 0 (done), 1 (needExpr), 2 (needExprList), 3 (needOpenArgs),
 : 4 (needIndentedItems), 5 (needIndentedValOrBlock),
 : 6 (needRemainingArgs), 7 (needBlockStmt).
+: @dc l8590054130
 pub struct srParseStep:
     u8.
     b.
@@ -76,6 +79,7 @@ pub struct srParseStep:
     srSavedFrame.
 
 : Constructs a finished expression step `(ok, toks, st, err)`.
+: @dc l8590054245
 pub v/srParseStep/srStepDone b/ok l/dcVal/toks srState/st l/u8/err
     structNew srParseStep:
         u8:0 /ok false /toks l/l/dcVal: } /st /err false u64:0 u64:0
@@ -83,6 +87,7 @@ pub v/srParseStep/srStepDone b/ok l/dcVal/toks srState/st l/u8/err
     }.
 
 : Constructs a finished list step `(ok, tokList, st, err)`.
+: @dc l8590054246
 pub v/srParseStep/srStepDoneList b/ok l/l/dcVal/tokList srState/st
         l/u8/err
     structNew srParseStep:
@@ -91,6 +96,7 @@ pub v/srParseStep/srStepDoneList b/ok l/l/dcVal/tokList srState/st
     }.
 
 : Requests a child `parseSr3Expr` call and resumes at `frameKind`.
+: @dc l8590054247
 pub v/srParseStep/srStepNeedExpr srState/st b/enclosingIsVoid
         u8/frameKind srSavedFrame/saved
     structNew srParseStep:
@@ -100,6 +106,7 @@ pub v/srParseStep/srStepNeedExpr srState/st b/enclosingIsVoid
 
 : Requests a child `parseSrExprsUntilClose` call and resumes at
 : `frameKind`.
+: @dc l8590054248
 pub v/srParseStep/srStepNeedExprList srState/st l/u8/unclosedMsg
         b/enclosingIsVoid u8/frameKind srSavedFrame/saved
     structNew srParseStep:
@@ -109,6 +116,7 @@ pub v/srParseStep/srStepNeedExprList srState/st l/u8/unclosedMsg
 
 : Requests a child `collectSrOpenCallArgs` call and resumes at
 : `frameKind`.
+: @dc l8590054249
 pub v/srParseStep/srStepNeedOpenArgs srState/st u64/headTokIdx
         u64/headLine b/enclosingIsVoid u8/frameKind srSavedFrame/saved
     structNew srParseStep:
@@ -119,6 +127,7 @@ pub v/srParseStep/srStepNeedOpenArgs srState/st u64/headTokIdx
 
 : Requests a child `parseSr3IndentedItems` (wrapped via
 : `wrapCodeBlockItems`) call and resumes at `frameKind`.
+: @dc l8590054250
 pub v/srParseStep/srStepNeedIndentedItems srState/st u64/startPos
         u64/bodyCol l/u8/label u64/line u64/col b/enclosingIsVoid
         u8/frameKind srSavedFrame/saved
@@ -130,6 +139,7 @@ pub v/srParseStep/srStepNeedIndentedItems srState/st u64/startPos
 
 : Requests a child `parseSr3IndentedValueOrBlock` call and resumes at
 : `frameKind`.
+: @dc l8590054251
 pub v/srParseStep/srStepNeedIndentedValOrBlock srState/st u64/startPos
         u64/bodyCol l/u8/label u64/line u64/col b/enclosingIsVoid
         u8/frameKind srSavedFrame/saved
@@ -141,6 +151,7 @@ pub v/srParseStep/srStepNeedIndentedValOrBlock srState/st u64/startPos
 
 : Requests a child `collectSrRemainingArgs` call and resumes at
 : `frameKind`.
+: @dc l8590054252
 pub v/srParseStep/srStepNeedRemainingArgs srState/st u64/headLine
         u64/contThresh b/enclosingIsVoid u8/frameKind
         srSavedFrame/saved
@@ -152,6 +163,7 @@ pub v/srParseStep/srStepNeedRemainingArgs srState/st u64/headLine
 
 : Requests a child `parseSr3BlockStmt` call and resumes at
 : `frameKind`.
+: @dc l8590054253
 pub v/srParseStep/srStepNeedBlockStmt srState/st b/enclosingIsVoid
         u8/frameKind srSavedFrame/saved
     structNew srParseStep:

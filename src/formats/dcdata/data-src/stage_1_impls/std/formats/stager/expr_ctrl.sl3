@@ -58,6 +58,7 @@ use std/formats/stager/expr_state:
 }.
 
 : Converts inline `l/l/dcVal` body arguments into a wrapped block.
+: @dc l8590054194
 v/l/dcVal/wrapInlineBody l/l/dcVal/args
     const buf/tup: b l/dcVal }/items
         bufNew tup: b l/dcVal }: len /args.
@@ -67,6 +68,7 @@ v/l/dcVal/wrapInlineBody l/l/dcVal/args
 
 : Continues indented `if` / `elif` / `else` after `then` or `elif`
 : body.
+: @dc l8590054195
 v/srParseStep/stepIndentedIfLoop l/lexTok/tokens srState/cur
         u64/lineIndent u64/bodyCol u64/line u64/col b/enclosingIsVoid
         l/tup: l/dcVal l/dcVal }/clauses
@@ -137,6 +139,7 @@ v/srParseStep/stepIndentedIfLoop l/lexTok/tokens srState/cur
         b"".
 
 : Resumes indented `if` after `then` branch (`frameKind = 11`).
+: @dc l8590054196
 v/srParseStep/resumeIndentedIfAfterThen l/lexTok/tokens
         srSavedFrame/sf srParseStep/child
     if not field /child u32:1
@@ -159,6 +162,7 @@ v/srParseStep/resumeIndentedIfAfterThen l/lexTok/tokens
         /clauses.
 
 : Resumes indented `if` after `elif` condition (`frameKind = 12`).
+: @dc l8590054197
 v/srParseStep/resumeIndentedIfAfterElifCond srSavedFrame/sf
         srParseStep/child
     const l/u64/so2 field /sf u32:9.
@@ -191,6 +195,7 @@ v/srParseStep/resumeIndentedIfAfterElifCond srSavedFrame/sf
         }.
 
 : Resumes indented `if` after `elif` branch (`frameKind = 13`).
+: @dc l8590054198
 v/srParseStep/resumeIndentedIfAfterElifBody l/lexTok/tokens
         srSavedFrame/sf srParseStep/child
     if not field /child u32:1
@@ -215,6 +220,7 @@ v/srParseStep/resumeIndentedIfAfterElifBody l/lexTok/tokens
         /clauses.
 
 : Resumes indented `if` after `else` branch (`frameKind = 14`).
+: @dc l8590054199
 v/srParseStep/resumeIndentedIfAfterElseBody srSavedFrame/sf
         srParseStep/child
     if not field /child u32:1
@@ -229,6 +235,7 @@ v/srParseStep/resumeIndentedIfAfterElseBody srSavedFrame/sf
         b"".
 
 : Loops inline `if` / `elif` / `else` after `then` or `elif` body.
+: @dc l8590054200
 v/srParseStep/stepInlineIfLoop l/lexTok/tokens srState/cur0
         l/u64/savedOpen l/u64/savedStops u64/contThresh u64/line
         u64/col b/enclosingIsVoid l/tup: l/dcVal l/dcVal }/inClauses
@@ -366,6 +373,7 @@ v/srParseStep/stepInlineIfLoop l/lexTok/tokens srState/cur0
         }.
 
 : Resumes inline `if` after `then` expression (`frameKind = 15`).
+: @dc l8590054201
 v/srParseStep/resumeInlineIfAfterThen l/lexTok/tokens srSavedFrame/sf
         srParseStep/child
     const l/u64/savedOpen field /sf u32:9.
@@ -397,6 +405,7 @@ v/srParseStep/resumeInlineIfAfterThen l/lexTok/tokens srSavedFrame/sf
         /inClauses.
 
 : Resumes inline `if` after `elif` condition (`frameKind = 16`).
+: @dc l8590054202
 v/srParseStep/resumeInlineIfAfterElifCond srSavedFrame/sf
         srParseStep/child
     const l/u64/savedOpen field /sf u32:9.
@@ -431,6 +440,7 @@ v/srParseStep/resumeInlineIfAfterElifCond srSavedFrame/sf
         }.
 
 : Resumes inline `if` after `elif` branch (`frameKind = 17`).
+: @dc l8590054203
 v/srParseStep/resumeInlineIfAfterElifBody l/lexTok/tokens
         srSavedFrame/sf srParseStep/child
     const l/u64/savedOpen field /sf u32:9.
@@ -463,6 +473,7 @@ v/srParseStep/resumeInlineIfAfterElifBody l/lexTok/tokens
         /inClauses.
 
 : Resumes inline `if` after `else` expression (`frameKind = 18`).
+: @dc l8590054204
 v/srParseStep/resumeInlineIfAfterElseBody l/lexTok/tokens
         srSavedFrame/sf srParseStep/child
     const l/u64/savedOpen field /sf u32:9.
@@ -526,6 +537,7 @@ pub v/srParseStep/parseSr3IfExpr l/lexTok/tokens srState/st
         }.
 
 : Resumes `parseSr3IfExpr` after condition (`frameKind = 10`).
+: @dc l8590054205
 v/srParseStep/resumeIfAfterCond l/lexTok/tokens srSavedFrame/sf
         srParseStep/child
     const l/u64/savedOpen field /sf u32:9.
@@ -635,6 +647,7 @@ pub v/srParseStep/parseSr3WhileExpr l/lexTok/tokens srState/st
         }.
 
 : Resumes `while` after condition (`frameKind = 19`).
+: @dc l8590054206
 v/srParseStep/resumeWhileAfterCond l/lexTok/tokens srSavedFrame/sf
         srParseStep/child
     const l/u64/savedOpen field /sf u32:9.
@@ -688,6 +701,7 @@ v/srParseStep/resumeWhileAfterCond l/lexTok/tokens srSavedFrame/sf
         }.
 
 : Resumes `while` after body (`frameKind = 20`).
+: @dc l8590054207
 v/srParseStep/resumeWhileAfterBody srSavedFrame/sf srParseStep/child
     const b/isIndented field /sf u32:4.
     const l/u64/savedOpen field /sf u32:9.
@@ -782,6 +796,7 @@ pub v/srParseStep/parseSr3ForEachExpr l/lexTok/tokens srState/st
         }.
 
 : Resumes `foreach` after list expression (`frameKind = 21`).
+: @dc l8590054208
 v/srParseStep/resumeForEachAfterList l/lexTok/tokens srSavedFrame/sf
         srParseStep/child
     const l/u64/savedOpen field /sf u32:9.
@@ -836,6 +851,7 @@ v/srParseStep/resumeForEachAfterList l/lexTok/tokens srSavedFrame/sf
         }.
 
 : Resumes `foreach` after body (`frameKind = 22`).
+: @dc l8590054209
 v/srParseStep/resumeForEachAfterBody srSavedFrame/sf srParseStep/child
     const b/isIndented field /sf u32:4.
     const l/u64/savedOpen field /sf u32:9.
@@ -869,6 +885,7 @@ v/srParseStep/resumeForEachAfterBody srSavedFrame/sf srParseStep/child
     srStepDone true concat /headToks get /args u64:0 } } /done b"".
 
 : Resumes void `return` args (`frameKind = 23`).
+: @dc l8590054210
 v/srParseStep/resumeReturnVoidArgs srSavedFrame/sf srParseStep/child
     const l/u64/savedOpen field /sf u32:9.
     const srState/done
@@ -890,6 +907,7 @@ v/srParseStep/resumeReturnVoidArgs srSavedFrame/sf srParseStep/child
         b"".
 
 : Resumes indented `return` block (`frameKind = 24`).
+: @dc l8590054211
 v/srParseStep/resumeReturnBlock srParseStep/child
     if not field /child u32:1
         return
@@ -903,6 +921,7 @@ v/srParseStep/resumeReturnBlock srParseStep/child
         b"".
 
 : Resumes inline `return` args (`frameKind = 25`).
+: @dc l8590054212
 v/srParseStep/resumeReturnExprArgs srSavedFrame/sf srParseStep/child
     const l/u64/savedOpen field /sf u32:9.
     const srState/done
@@ -925,6 +944,7 @@ v/srParseStep/resumeReturnExprArgs srSavedFrame/sf srParseStep/child
         b"".
 
 : Resumes `rec` args (`frameKind = 26`).
+: @dc l8590054213
 v/srParseStep/resumeRecArgs srSavedFrame/sf srParseStep/child
     if not field /child u32:1
         return
@@ -953,6 +973,7 @@ v/srParseStep/resumeRecArgs srSavedFrame/sf srParseStep/child
 
 : Parses `return` or `rec` keyword forms in StageL 3 ->
 : `(matched, step)`.
+: @dc l8590054214
 v/tup: b srParseStep }/parseSr3ReturnOrRecExpr l/lexTok/tokens
         srState/st u64/headTokIdx l/u8/word u64/line u64/col
         b/enclosingIsVoid
@@ -1053,6 +1074,7 @@ v/tup: b srParseStep }/parseSr3ReturnOrRecExpr l/lexTok/tokens
 
 : Resumes `let` / `const` / `set` after indented block or remaining
 : args (`frameKind = 27`, `b0 = isIndented`, `u2 = 0/1/2`).
+: @dc l8590054215
 v/srParseStep/resumeBindOrSetVal srSavedFrame/sf srParseStep/child
     const b/isIndented field /sf u32:4.
     const u64/mode field /sf u32:2.
@@ -1110,6 +1132,7 @@ v/srParseStep/resumeBindOrSetVal srSavedFrame/sf srParseStep/child
     srStepDone true concat /headToks get /args u64:0 } } /done b"".
 
 : Parses `let` or local `const` in StageL 3 -> `(matched, step)`.
+: @dc l8590054216
 v/tup: b srParseStep }/parseSr3LetOrConstExpr l/lexTok/tokens
         srState/st u64/headTokIdx l/u8/word u64/line u64/col
         b/enclosingIsVoid
@@ -1304,6 +1327,7 @@ v/tup: b srParseStep }/parseSr3LetOrConstExpr l/lexTok/tokens
     tupNew: false srStepDone true l/dcVal: } /st b"" } }.
 
 : Parses `set` assignment in StageL 3 -> `(matched, step)`.
+: @dc l8590054217
 v/tup: b srParseStep }/parseSr3SetOnlyExpr l/lexTok/tokens srState/st
         u64/headTokIdx l/u8/word u64/line u64/col b/enclosingIsVoid
     const l/u64/savedOpen field /st u32:4.
@@ -1433,6 +1457,7 @@ pub v/tup: b srParseStep }/parseSr3BindingOrControlExpr
         /enclosingIsVoid.
 
 : Starts parsing one `case` arm in `match` -> `srParseStep`.
+: @dc l8590054218
 v/srParseStep/startMatchCaseArm l/lexTok/tokens srState/st
         l/dcVal/commentsBefore u64/armCol u64/caseLine u64/caseCol
         b/enclosingIsVoid l/dcVal/scrToks l/dcVal/armToks
@@ -1606,6 +1631,7 @@ v/srParseStep/startMatchCaseArm l/lexTok/tokens srState/st
 
 : Resumes `case` arm after body and continues `match` arm loop
 : (`frameKind = 28`).
+: @dc l8590054219
 v/srParseStep/resumeMatchCaseArm l/lexTok/tokens srSavedFrame/sf
         srParseStep/child
     const l/u64/savedStops field /sf u32:9.
@@ -1651,6 +1677,7 @@ v/srParseStep/resumeMatchCaseArm l/lexTok/tokens srSavedFrame/sf
         field /sf u32:4.
 
 : Starts parsing one `else` arm in `match` -> `srParseStep`.
+: @dc l8590054220
 v/srParseStep/startMatchElseArm l/lexTok/tokens srState/st u64/armCol
         u64/line u64/col b/enclosingIsVoid l/dcVal/scrToks
         l/dcVal/armToks l/u64/savedStops u64/armCount u64/mIndent
@@ -1687,6 +1714,7 @@ v/srParseStep/startMatchElseArm l/lexTok/tokens srState/st u64/armCol
 
 : Resumes `else` arm after body and continues `match` arm loop
 : (`frameKind = 29`).
+: @dc l8590054221
 v/srParseStep/resumeMatchElseArm l/lexTok/tokens srSavedFrame/sf
         srParseStep/child
     const l/u64/savedStops field /sf u32:9.
@@ -1730,6 +1758,7 @@ v/srParseStep/resumeMatchElseArm l/lexTok/tokens srSavedFrame/sf
 
 : Iterates `case` and `else` arms in `match`, returning `srStepNeed*`
 : or `srStepDone`.
+: @dc l8590054222
 v/srParseStep/stepMatchArmLoop l/lexTok/tokens srState/cur0
         l/dcVal/scrToks l/dcVal/armToks l/u64/savedStops u64/armCount
         b/hasFallback l/dcVal/fbToks u64/mIndent u64/line u64/col
@@ -1924,6 +1953,7 @@ pub v/srParseStep/parseSr3MatchExpr l/lexTok/tokens srState/st
         }.
 
 : Resumes `match` after scrutinee expression (`frameKind = 30`).
+: @dc l8590054223
 v/srParseStep/resumeMatchAfterScrutinee l/lexTok/tokens
         srSavedFrame/sf srParseStep/child
     const l/u64/savedOpen field /sf u32:9.
@@ -1983,6 +2013,7 @@ v/srParseStep/resumeMatchAfterScrutinee l/lexTok/tokens
         field /sf u32:4.
 
 : Dispatches trampoline resume frames `10..30` for `expr_ctrl`.
+: @dc l8590054224
 pub v/srParseStep/resumeSr3CtrlFrame l/lexTok/tokens u8/frameKind
         srSavedFrame/sf srParseStep/child
     if eq /frameKind u8:10

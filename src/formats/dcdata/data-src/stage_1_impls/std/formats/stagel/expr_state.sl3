@@ -39,6 +39,7 @@ pub struct slState: u64 l/l/verbSig l/u64 l/u64 l/u64 b b.
 
 : Saved frame state across a single trampoline sub-parse step:
 : `(u0, u1, u2, u3, b0, b1, toks0, toks1, s0, uList, st, clauses)`.
+: @dc l8590054127
 pub struct slSavedFrame:
     u64.
     u64.
@@ -54,6 +55,7 @@ pub struct slSavedFrame:
     l/tup: l/dcVal l/dcVal }.
 
 : Empty `slSavedFrame` placeholder.
+: @dc l8590054171
 pub slSavedFrame/emptySlSavedFrame
     structNew slSavedFrame:
         u64:0 u64:0 u64:0 u64:0 false false l/dcVal: } l/dcVal: } b""
@@ -70,6 +72,7 @@ pub slSavedFrame/emptySlSavedFrame
 : `kind` = 0 (done), 1 (needExpr), 2 (needExprList), 3 (needOpenArgs),
 : 4 (needIndentedItems), 5 (needIndentedValOrBlock),
 : 6 (needRemainingArgs).
+: @dc l8590054128
 pub struct slParseStep:
     u8.
     b.
@@ -87,6 +90,7 @@ pub struct slParseStep:
     slSavedFrame.
 
 : Constructs a finished expression step `(ok, toks, st, err)`.
+: @dc l8590054172
 pub v/slParseStep/slStepDone b/ok l/dcVal/toks slState/st l/u8/err
     structNew slParseStep:
         u8:0 /ok false /toks l/l/dcVal: } /st /err false u64:0 u64:0
@@ -94,6 +98,7 @@ pub v/slParseStep/slStepDone b/ok l/dcVal/toks slState/st l/u8/err
     }.
 
 : Constructs a finished indented-value-or-block step.
+: @dc l8590054173
 pub v/slParseStep/slStepDoneBool b/ok b/endedBlock l/dcVal/toks
         slState/st l/u8/err
     structNew slParseStep:
@@ -102,6 +107,7 @@ pub v/slParseStep/slStepDoneBool b/ok b/endedBlock l/dcVal/toks
     }.
 
 : Constructs a finished list step `(ok, tokList, st, err)`.
+: @dc l8590054174
 pub v/slParseStep/slStepDoneList b/ok l/l/dcVal/tokList slState/st
         l/u8/err
     structNew slParseStep:
@@ -110,6 +116,7 @@ pub v/slParseStep/slStepDoneList b/ok l/l/dcVal/tokList slState/st
     }.
 
 : Requests a child `parseSl3Expr` call and resumes at `frameKind`.
+: @dc l8590054175
 pub v/slParseStep/slStepNeedExpr slState/st b/enclosingIsVoid
         u8/frameKind slSavedFrame/saved
     structNew slParseStep:
@@ -119,6 +126,7 @@ pub v/slParseStep/slStepNeedExpr slState/st b/enclosingIsVoid
 
 : Requests a child `parseExprsUntilClose` call and resumes at
 : `frameKind`.
+: @dc l8590054176
 pub v/slParseStep/slStepNeedExprList slState/st l/u8/unclosedMsg
         b/enclosingIsVoid u8/frameKind slSavedFrame/saved
     structNew slParseStep:
@@ -128,6 +136,7 @@ pub v/slParseStep/slStepNeedExprList slState/st l/u8/unclosedMsg
 
 : Requests a child `collectOpenCallArgs` call and resumes at
 : `frameKind`.
+: @dc l8590054177
 pub v/slParseStep/slStepNeedOpenArgs slState/st u64/headTokIdx
         u64/headLine b/enclosingIsVoid u8/frameKind slSavedFrame/saved
     structNew slParseStep:
@@ -138,6 +147,7 @@ pub v/slParseStep/slStepNeedOpenArgs slState/st u64/headTokIdx
 
 : Requests a child `parseSl3IndentedItems` (wrapped via
 : `wrapCodeBlockItems`) call and resumes at `frameKind`.
+: @dc l8590054178
 pub v/slParseStep/slStepNeedIndentedItems slState/st u64/startPos
         u64/bodyCol l/u8/label u64/line u64/col b/enclosingIsVoid
         u8/frameKind slSavedFrame/saved
@@ -149,6 +159,7 @@ pub v/slParseStep/slStepNeedIndentedItems slState/st u64/startPos
 
 : Requests a child `parseSl3IndentedValueOrBlock` call and resumes at
 : `frameKind`.
+: @dc l8590054179
 pub v/slParseStep/slStepNeedIndentedValOrBlock slState/st u64/startPos
         u64/bodyCol l/u8/label u64/line u64/col b/enclosingIsVoid
         u8/frameKind slSavedFrame/saved
@@ -160,6 +171,7 @@ pub v/slParseStep/slStepNeedIndentedValOrBlock slState/st u64/startPos
 
 : Requests a child `collectRemainingArgs` call and resumes at
 : `frameKind`.
+: @dc l8590054180
 pub v/slParseStep/slStepNeedRemainingArgs slState/st u64/headLine
         u64/contThresh b/enclosingIsVoid u8/frameKind
         slSavedFrame/saved

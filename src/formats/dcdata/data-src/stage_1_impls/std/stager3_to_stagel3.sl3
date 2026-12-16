@@ -54,6 +54,7 @@ use std/stager3_to_stagel3/infer: buildCompEnv }.
 use std/stager3_to_stagel3/lower_expr: lowerExpr lowerRoutine }.
 
 : Snapshots mutable emit-state buffers into `srEmitState`.
+: @dc l8590054358
 v/srEmitState/packMainEs buf/tup: u8 dcVal }/stdImports
         buf/tup: l/l/dcVal dcVal }/crossDcs buf/synthImport/synths
         buf/u64/gensym
@@ -82,6 +83,7 @@ v/srEmitState/packMainEs buf/tup: u8 dcVal }/stdImports
     }.
 
 : Writes updated `srEmitState` slices back into emit-state buffers.
+: @dc l8590054359
 v/void/unpackMainEs buf/tup: u8 dcVal }/stdImports
         buf/tup: l/l/dcVal dcVal }/crossDcs buf/synthImport/synths
         buf/u64/gensym srEmitState/es
@@ -103,6 +105,7 @@ v/void/unpackMainEs buf/tup: u8 dcVal }/stdImports
     bufSet /gensym u64:0 field /es u32:3.
 
 : Appends lowered StageL 3 type tokens for `ty` into `out`.
+: @dc l8590054360
 v/void/emitLoweredTypeMain buf/dcVal/out compEnv/env modScope/mScope
         l/u8/selfNsKey l/useItem/uses buf/tup: u8 dcVal }/stdImports
         buf/tup: l/l/dcVal dcVal }/crossDcs buf/synthImport/synths
@@ -115,6 +118,7 @@ v/void/emitLoweredTypeMain buf/dcVal/out compEnv/env modScope/mScope
     unpackMainEs /stdImports /crossDcs /synths /g field /res u32:1.
 
 : Appends lowered StageL 3 expression tokens for `node` into `out`.
+: @dc l8590054361
 v/void/lowerExprMain buf/dcVal/out compEnv/env modScope/mScope
         fnCtx/fctx l/u8/selfNsKey l/useItem/uses
         buf/tup: u8 dcVal }/stdImports
@@ -132,6 +136,7 @@ v/void/lowerExprMain buf/dcVal/out compEnv/env modScope/mScope
         field /res u32:1.
 
 : Wraps `lowerRoutine` with `srEmitState` packing/unpacking.
+: @dc l8590054362
 v/void/lowerRoutineMain buf/dcVal/out compEnv/env modScope/mScope
         l/localVar/outerVars l/nestedSig/outerNsigs l/u8/selfNsKey
         l/useItem/uses buf/tup: u8 dcVal }/stdImports

@@ -134,6 +134,7 @@ v/slParseStep/parseSl3TypeArgOpExpr l/lexTok/tokens slState/st
         }.
 
 : Resumes `parseSl3TailWordExpr` for list literals.
+: @dc l8590054160
 v/slParseStep/resumeTailListExpr slSavedFrame/sf slParseStep/els
     if not field /els u32:1
         return
@@ -153,6 +154,7 @@ v/slParseStep/resumeTailListExpr slSavedFrame/sf slParseStep/els
     return slStepDone true bufFreeze /out } field /els u32:5 } b"".
 
 : Resumes `parseSl3TypeArgOpExpr` after parsing operand expression.
+: @dc l8590054161
 v/slParseStep/resumeTypeArgOpExpr l/lexTok/tokens slSavedFrame/sf
         slParseStep/child
     const l/u64/savedOpen field /sf u32:9.
@@ -300,6 +302,7 @@ v/slParseStep/parseSl3TupOrStructNewExpr l/lexTok/tokens slState/st
         }.
 
 : Resumes `parseSl3TupOrStructNewExpr` for `structNew`.
+: @dc l8590054162
 v/slParseStep/resumeStructNewExpr slSavedFrame/sf slParseStep/child
     if not field /child u32:1
         return
@@ -371,6 +374,7 @@ v/slParseStep/parseSl3FieldOrWithExpr l/lexTok/tokens slState/st
         }.
 
 : Resumes `parseSl3FieldOrWithExpr` after parsing base expression.
+: @dc l8590054163
 v/slParseStep/resumeFieldOrWithBase l/lexTok/tokens slSavedFrame/sf
         slParseStep/base
     const l/u64/savedOpen field /sf u32:9.
@@ -464,6 +468,7 @@ v/slParseStep/resumeFieldOrWithBase l/lexTok/tokens slSavedFrame/sf
         }.
 
 : Resumes `parseSl3FieldOrWithExpr` after parsing `with` value.
+: @dc l8590054164
 v/slParseStep/resumeWithVal l/lexTok/tokens slSavedFrame/sf
         slParseStep/val
     const l/u64/savedOpen field /sf u32:9.
@@ -714,6 +719,7 @@ v/slParseStep/parseSl3TupPrefixedExpr l/lexTok/tokens slState/st
         b"".
 
 : Resumes `parseSl3TupPrefixedExpr` after parsing list elements.
+: @dc l8590054165
 v/slParseStep/resumeTupPrefixedList slSavedFrame/sf slParseStep/els
     if not field /els u32:1
         return
@@ -756,6 +762,7 @@ v/slParseStep/parseSl3DcCallExpr l/lexTok/tokens slState/st
         }.
 
 : Resumes `parseSl3DcCallExpr` after collecting open call args.
+: @dc l8590054166
 v/slParseStep/resumeDcCallExpr slSavedFrame/sf slParseStep/ca
     if not field /ca u32:1
         return
@@ -919,6 +926,7 @@ pub v/slParseStep/parseSl3TailWordExpr l/lexTok/tokens slState/st
         }.
 
 : Resumes `parseSl3TailWordExpr` after collecting open call args.
+: @dc l8590054167
 v/slParseStep/resumeTailCallExpr slSavedFrame/sf slParseStep/ca
     if not field /ca u32:1
         return
@@ -953,6 +961,7 @@ v/slParseStep/resumeTailCallExpr slSavedFrame/sf slParseStep/ca
     slStepDone true bufFreeze /out } field /ca u32:5 } b"".
 
 : Resumes `parseSl3TupOrStructNewExpr` for `tupNew:`.
+: @dc l8590054168
 v/slParseStep/resumeTupNewExpr slParseStep/child
     if not field /child u32:1
         return
@@ -974,6 +983,7 @@ v/slParseStep/resumeTupNewExpr slParseStep/child
     slStepDone true bufFreeze /out } field /child u32:5 } b"".
 
 : Dispatches trampoline resume frames `1..9` for `expr_forms`.
+: @dc l8590054169
 pub v/slParseStep/resumeSl3FormsFrame l/lexTok/tokens u8/frameKind
         slSavedFrame/sf slParseStep/child
     if eq /frameKind u8:1

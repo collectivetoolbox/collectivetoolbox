@@ -719,6 +719,7 @@ v/srParseStep/parseSr3WordExprBaseStep l/lexTok/tokens srState/st1
         /enclosingIsVoid.
 
 : Drives a `srParseStep` continuation chain to completion.
+: @dc l8590054254
 v/tup: b l/dcVal srState l/u8 }/runSrParseLoop l/lexTok/tokens
         srParseStep/initStep
     let srParseStep/cur /initStep.

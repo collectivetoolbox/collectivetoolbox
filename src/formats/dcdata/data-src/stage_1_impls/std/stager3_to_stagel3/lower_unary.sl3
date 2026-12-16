@@ -65,12 +65,14 @@ pub v/l/dcVal/tokLocalVarRef l/u8/name
     bufFreeze /out.
 
 : Allocates a fresh compiler temporary variable name.
+: @dc l8590054348
 v/l/u8/freshTempUn buf/u64/gensym
     const u64/id get /gensym u64:0.
     bufSet /gensym u64:0 add /id u64:1.
     formatTemp /id.
 
 : Appends a `std` entity reference and records its synthesized import.
+: @dc l8590054349
 v/void/emitStdDcUn buf/dcVal/out buf/tup: u8 dcVal }/stdImports
         l/u8/selfNsKey l/useItem/uses u8/pkgId u64/longId
     const u64/n0 len /stdImports.
@@ -140,6 +142,7 @@ pub v/tup: l/dcVal srEmitState }/emitStdCall3 srEmitState/es
     tupNew: bufFreeze /out } field /dc u32:1 } }.
 
 : Appends a unary `std` helper call into `out`.
+: @dc l8590054350
 v/void/emitStdCall1Un buf/dcVal/out buf/tup: u8 dcVal }/stdImports
         l/u8/selfNsKey l/useItem/uses u8/pkgId u64/longId
         l/dcVal/arg0Toks
@@ -149,6 +152,7 @@ v/void/emitStdCall1Un buf/dcVal/out buf/tup: u8 dcVal }/stdImports
     bufPush /out /dcEndRoutineCall.
 
 : Appends a binary `std` helper call into `out`.
+: @dc l8590054351
 v/void/emitStdCall2Un buf/dcVal/out buf/tup: u8 dcVal }/stdImports
         l/u8/selfNsKey l/useItem/uses u8/pkgId u64/longId
         l/dcVal/arg0Toks l/dcVal/arg1Toks
@@ -187,6 +191,7 @@ pub v/b/isPureSimple exprNode/e
     false.
 
 : Appends lowered StageL 3 typed integer literal tokens into `out`.
+: @dc l8590054352
 v/void/lowerTypedIntLitBuf buf/dcVal/out l/u8/selfNsKey l/useItem/uses
         buf/tup: u8 dcVal }/stdImports u32/aux l/u8/digits
     const u32/fmtId bitAnd /aux u32:65535.
@@ -377,6 +382,7 @@ v/void/lowerWideningConv buf/dcVal/out compEnv/env modScope/mScope
     fault.
 
 : Appends lowered StageL 3 `conv`/`tryConv` tokens into `out`.
+: @dc l8590054353
 v/void/lowerTotalConvBuf buf/dcVal/out compEnv/env modScope/mScope
         fnCtx/fctx l/u8/selfNsKey l/useItem/uses
         buf/tup: u8 dcVal }/stdImports
@@ -599,6 +605,7 @@ v/void/lowerTotalConvBuf buf/dcVal/out compEnv/env modScope/mScope
     bufPush /out /dcEndCodeBlock.
 
 : Appends lowered StageL 3 unary operator tokens into `out`.
+: @dc l8590054354
 v/void/lowerUnaryOpBuf buf/dcVal/out compEnv/env modScope/mScope
         fnCtx/fctx l/u8/selfNsKey l/useItem/uses
         buf/tup: u8 dcVal }/stdImports

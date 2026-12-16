@@ -73,6 +73,7 @@ use std/formats/stager/expr_state:
 use std/formats/stager/expr_anon: parseSr3InlineAnonCall }.
 
 : Resumes `unwrap` open call args (`frameKind = 1`).
+: @dc l8590054225
 v/srParseStep/resumeUnwrapArgs srSavedFrame/sf srParseStep/child
     if not field /child u32:1
         return
@@ -96,6 +97,7 @@ v/srParseStep/resumeUnwrapArgs srSavedFrame/sf srParseStep/child
         b"".
 
 : Resumes `bufNew`/`conv`/`wrap` after value (`frameKind = 2`).
+: @dc l8590054226
 v/srParseStep/resumeTypeArgOpVal l/lexTok/tokens srSavedFrame/sf
         srParseStep/child
     const l/u64/savedOpen field /sf u32:9.
@@ -207,6 +209,7 @@ pub v/srParseStep/parseSr3TypeArgOrWrapExpr l/lexTok/tokens srState/st
         }.
 
 : Parses `structNew <Type>: ... }`.
+: @dc l8590054227
 v/srParseStep/parseSr3StructNewExpr l/lexTok/tokens srState/st
         u64/line u64/col b/enclosingIsVoid
     const u64/p0 field /st u32:0.
@@ -286,6 +289,7 @@ v/srParseStep/parseSr3StructNewExpr l/lexTok/tokens srState/st
         /enclosingIsVoid.
 
 : Steps `structNew` field initializers until `}` -> `srParseStep`.
+: @dc l8590054228
 v/srParseStep/stepStructNewLoop l/lexTok/tokens srState/cur0
         l/u64/savedStops l/dcVal/targetToks l/dcVal/fToks u64/fCount
         l/u8/rawT u64/line u64/col b/enclosingIsVoid
@@ -401,6 +405,7 @@ v/srParseStep/stepStructNewLoop l/lexTok/tokens srState/cur0
         }.
 
 : Resumes `structNew` after field initializer value (`frameKind = 3`).
+: @dc l8590054229
 v/srParseStep/resumeStructNewVal l/lexTok/tokens srSavedFrame/sf
         srParseStep/child
     const l/u64/savedStops field /sf u32:9.
@@ -424,6 +429,7 @@ v/srParseStep/resumeStructNewVal l/lexTok/tokens srSavedFrame/sf
         field /sf u32:4.
 
 : Resumes `tupNew:` after collecting elements (`frameKind = 4`).
+: @dc l8590054230
 v/srParseStep/resumeTupNew srParseStep/child
     if not field /child u32:1
         return
@@ -477,6 +483,7 @@ pub v/srParseStep/parseSr3TupOrStructNewExpr l/lexTok/tokens
     parseSr3StructNewExpr /tokens /st /line /col /enclosingIsVoid.
 
 : Resumes `field` or `with` after base expression (`frameKind = 5`).
+: @dc l8590054231
 v/srParseStep/resumeFieldOrWithBase l/lexTok/tokens srSavedFrame/sf
         srParseStep/child
     const l/u64/savedOpen field /sf u32:9.
@@ -569,6 +576,7 @@ v/srParseStep/resumeFieldOrWithBase l/lexTok/tokens srSavedFrame/sf
         }.
 
 : Resumes `with` after replacement value (`frameKind = 6`).
+: @dc l8590054232
 v/srParseStep/resumeWithVal l/lexTok/tokens srSavedFrame/sf
         srParseStep/child
     const l/u64/savedOpen field /sf u32:9.
@@ -635,6 +643,7 @@ pub v/srParseStep/parseSr3FieldOrWithExpr l/lexTok/tokens srState/st
         }.
 
 : Resumes `some` constructor args (`frameKind = 7`).
+: @dc l8590054233
 v/srParseStep/resumeSomeCtorArgs srSavedFrame/sf srParseStep/child
     if not field /child u32:1
         return
@@ -662,6 +671,7 @@ v/srParseStep/resumeSomeCtorArgs srSavedFrame/sf srParseStep/child
         b"".
 
 : Resumes `ok` / `err` constructor args (`frameKind = 8`).
+: @dc l8590054234
 v/srParseStep/resumeResultCtorArgs srSavedFrame/sf srParseStep/child
     if not field /child u32:1
         return
@@ -691,6 +701,7 @@ v/srParseStep/resumeResultCtorArgs srSavedFrame/sf srParseStep/child
         b"".
 
 : Parses compound type constructors (`option`/`result`).
+: @dc l8590054235
 v/srParseStep/parseSr3CompoundCtor l/lexTok/tokens srState/st
         u64/headTokIdx l/dcVal/tyToks l/u8/ctorKind u64/line u64/col
         b/enclosingIsVoid u64/extraProps
@@ -994,6 +1005,7 @@ pub v/tup: b srParseStep }/tryParseSr3ColonWordExpr l/lexTok/tokens
     }.
 
 : Resumes enum constructor args (`frameKind = 9`).
+: @dc l8590054236
 v/srParseStep/resumeColonWordArgs srSavedFrame/sf srParseStep/child
     if not field /child u32:1
         return
@@ -1049,6 +1061,7 @@ v/srParseStep/resumeColonWordArgs srSavedFrame/sf srParseStep/child
         b"".
 
 : Parses `tup:`-prefixed literals, constructors, and value refs.
+: @dc l8590054237
 v/srParseStep/parseSr3TupPrefixedExpr l/lexTok/tokens srState/st
         u64/line u64/col b/enclosingIsVoid
     const tup: b l/dcVal lexTok u64 l/u8 }/tp
@@ -1249,6 +1262,7 @@ v/srParseStep/resumeTupPrefixedList srSavedFrame/sf srParseStep/child
         b"".
 
 : Resumes `dc/<shorthand>` routine call args (`frameKind = 35`).
+: @dc l8590054238
 v/srParseStep/resumeDcCallArgs srSavedFrame/sf srParseStep/child
     if not field /child u32:1
         return
@@ -1329,6 +1343,7 @@ v/srParseStep/parseSr3DcCallExpr l/lexTok/tokens srState/st
         }.
 
 : Parses tail-word literals, lists, calls, and value refs.
+: @dc l8590054239
 pub v/srParseStep/parseSr3TailWordExpr l/lexTok/tokens srState/st
         u64/headTokIdx l/u8/word u64/line u64/col b/enclosingIsVoid
     const tup: b b l/dcVal l/u8 }/intLit
@@ -1439,6 +1454,7 @@ pub v/srParseStep/parseSr3TailWordExpr l/lexTok/tokens srState/st
         }.
 
 : Resumes tail list literal (`frameKind = 36`).
+: @dc l8590054240
 v/srParseStep/resumeTailListExpr srSavedFrame/sf srParseStep/child
     if not field /child u32:1
         return
@@ -1459,6 +1475,7 @@ v/srParseStep/resumeTailListExpr srSavedFrame/sf srParseStep/child
     srStepDone true bufFreeze /out } field /child u32:5 } b"".
 
 : Resumes tail routine call (`frameKind = 37`).
+: @dc l8590054241
 v/srParseStep/resumeTailCallExpr srSavedFrame/sf srParseStep/child
     if not field /child u32:1
         return
@@ -1499,6 +1516,7 @@ v/srParseStep/resumeTailCallExpr srSavedFrame/sf srParseStep/child
 
 : Dispatches trampoline resume frames `1..9` and `34..37` for
 : `expr_forms`.
+: @dc l8590054242
 pub v/srParseStep/resumeSr3FormsFrame l/lexTok/tokens u8/frameKind
         srSavedFrame/sf srParseStep/child
     if eq /frameKind u8:1 } return resumeUnwrapArgs /sf /child.

@@ -52,6 +52,7 @@ use std/formats/stager/expr_state:
 
 : Converts encoded `(flag, toks)` pairs to `l/tup: b l/dcVal }` and
 : collapses single-expression bodies.
+: @dc l8590054183
 v/l/dcVal/finishAnonItems l/tup: l/dcVal l/dcVal }/raw
     if eq len /raw } u64:0 } return l/dcVal: /dcNoOp }.
     const buf/tup: b l/dcVal }/items
@@ -65,12 +66,14 @@ v/l/dcVal/finishAnonItems l/tup: l/dcVal l/dcVal }/raw
     collapseSingleExprBlock bufFreeze /items.
 
 : Appends one item `(collapsible, toks)` to encoded `clauses`.
+: @dc l8590054184
 v/l/tup: l/dcVal l/dcVal }/pushAnonItem l/tup: l/dcVal l/dcVal }/raw
         b/collapsible l/dcVal/toks
     const l/dcVal/flag if /collapsible l/dcVal: /dcNoOp } l/dcVal: }.
     concat /raw l/tup: l/dcVal l/dcVal }: tupNew: /flag /toks } }.
 
 : Finishes inline anon call after body by requesting remaining args.
+: @dc l8590054185
 v/srParseStep/startAnonArgs l/dcVal/bToks u64/closeLine
         srState/bodyNextSt srSavedFrame/outerSf
     const srState/origSt field /outerSf u32:10.
@@ -111,6 +114,7 @@ v/srParseStep/startAnonArgs l/dcVal/bToks u64/closeLine
         }.
 
 : Restores `origSt` scopes/arities on anon body error.
+: @dc l8590054186
 v/srParseStep/anonBodyError srState/errSt srSavedFrame/outerSf
         l/u8/errMsg
     const srState/origSt field /outerSf u32:10.
@@ -131,6 +135,7 @@ v/srParseStep/anonBodyError srState/errSt srSavedFrame/outerSf
     srStepDone false l/dcVal: } /stAfterBody /errMsg.
 
 : Steps single-line inline anonymous routine body until `}`.
+: @dc l8590054187
 v/srParseStep/stepSingleLineAnonBody l/lexTok/tokens srState/cur0
         srSavedFrame/sf
     let srState/cur /cur0.
@@ -201,6 +206,7 @@ v/srParseStep/stepSingleLineAnonBody l/lexTok/tokens srState/cur0
     srStepDone false l/dcVal: } /cur b"Unreachable".
 
 : Resumes single-line inline anon body (`frameKind = 40`).
+: @dc l8590054188
 v/srParseStep/resumeSingleLineAnonExpr l/lexTok/tokens srSavedFrame/sf
         srParseStep/child
     if not field /child u32:1
@@ -221,6 +227,7 @@ v/srParseStep/resumeSingleLineAnonExpr l/lexTok/tokens srSavedFrame/sf
     stepSingleLineAnonBody /tokens /cur with /sf u32:11 /items.
 
 : Steps multi-line inline anonymous routine body until `}`.
+: @dc l8590054189
 v/srParseStep/stepMultiLineAnonBody l/lexTok/tokens srState/cur0
         srSavedFrame/sf u64/prevLine0
     let srState/cur /cur0.
@@ -367,6 +374,7 @@ v/srParseStep/stepMultiLineAnonBody l/lexTok/tokens srState/cur0
     srStepDone false l/dcVal: } /cur b"Unreachable".
 
 : Resumes multi-line inline anonymous routine body (`frameKind = 41`).
+: @dc l8590054190
 v/srParseStep/resumeMultiLineAnonStmt l/lexTok/tokens srSavedFrame/sf
         srParseStep/child
     if not field /child u32:1
@@ -409,6 +417,7 @@ v/srParseStep/resumeMultiLineAnonStmt l/lexTok/tokens srSavedFrame/sf
 
 : Resumes inline anon call after collecting remaining args
 : (`frameKind = 42`).
+: @dc l8590054191
 v/srParseStep/resumeInlineAnonArgs srSavedFrame/sf srParseStep/child
     const l/u64/savedOpen field /sf u32:9.
     const srState/done
@@ -452,6 +461,7 @@ v/srParseStep/resumeInlineAnonArgs srSavedFrame/sf srParseStep/child
         b"".
 
 : Parses an inline anonymous routine call.
+: @dc l8590054192
 pub v/srParseStep/parseSr3InlineAnonCall l/lexTok/tokens srState/st
         u64/headTokIdx l/u8/word u64/line u64/col b/enclosingIsVoid
     const tup: u64 u64 u64 }/ct
@@ -616,6 +626,7 @@ pub v/srParseStep/parseSr3InlineAnonCall l/lexTok/tokens srState/st
     stepMultiLineAnonBody /tokens /curBody /outerSf /openLine.
 
 : Dispatches trampoline resume frames `40..42` for `expr_anon`.
+: @dc l8590054193
 pub v/srParseStep/resumeSr3AnonFrame l/lexTok/tokens u8/frameKind
         srSavedFrame/sf srParseStep/child
     if eq /frameKind u8:40

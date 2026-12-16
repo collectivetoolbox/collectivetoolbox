@@ -67,12 +67,14 @@ use std/stager3_to_stagel3/lower_binary:
 }.
 
 : Allocates a fresh compiler temporary variable name.
+: @dc l8590054331
 v/l/u8/freshTempExpr buf/u64/gensym
     const u64/id get /gensym u64:0.
     bufSet /gensym u64:0 add /id u64:1.
     formatTemp /id.
 
 : Snapshots mutable emit-state buffers into `srEmitState`.
+: @dc l8590054332
 v/srEmitState/packExprEs buf/tup: u8 dcVal }/stdImports
         buf/tup: l/l/dcVal dcVal }/crossDcs buf/synthImport/synths
         buf/u64/gensym
@@ -101,6 +103,7 @@ v/srEmitState/packExprEs buf/tup: u8 dcVal }/stdImports
     }.
 
 : Writes updated `srEmitState` slices back into emit-state buffers.
+: @dc l8590054333
 v/void/unpackExprEs buf/tup: u8 dcVal }/stdImports
         buf/tup: l/l/dcVal dcVal }/crossDcs buf/synthImport/synths
         buf/u64/gensym srEmitState/es
@@ -122,6 +125,7 @@ v/void/unpackExprEs buf/tup: u8 dcVal }/stdImports
     bufSet /gensym u64:0 field /es u32:3.
 
 : Appends a `std` entity reference and records its synthesized import.
+: @dc l8590054334
 v/void/emitStdDcExpr buf/dcVal/out buf/tup: u8 dcVal }/stdImports
         l/u8/selfNsKey l/useItem/uses u8/pkgId u64/longId
     const u64/s0 len /stdImports.
@@ -145,6 +149,7 @@ v/void/emitStdDcExpr buf/dcVal/out buf/tup: u8 dcVal }/stdImports
         set /i add /i u64:1.
 
 : Records a cross-module `dc/<id>` import in `crossDcs` if needed.
+: @dc l8590054335
 v/void/recordCrossDcImportExpr buf/tup: l/l/dcVal dcVal }/crossDcs
         l/useItem/uses l/l/dcVal/nsSegs dcVal/c
     const u64/c0 len /crossDcs.
@@ -168,6 +173,7 @@ v/void/recordCrossDcImportExpr buf/tup: l/l/dcVal dcVal }/crossDcs
         set /i add /i u64:1.
 
 : Finds or inserts a synthesized type/symbol import alias in `synths`.
+: @dc l8590054336
 v/l/u8/findOrAddSynthImportExpr buf/synthImport/synths u8/kind
         u32/defIdx l/l/dcVal/nsSegs l/u8/origName
     const u64/y0 len /synths.
@@ -192,6 +198,7 @@ v/l/u8/findOrAddSynthImportExpr buf/synthImport/synths u8/kind
     field /res u32:0.
 
 : Appends a lowered nominal/struct symbol reference into `out`.
+: @dc l8590054337
 v/void/emitTypeDefSymExpr buf/dcVal/out compEnv/env modScope/mScope
         l/useItem/uses buf/tup: l/l/dcVal dcVal }/crossDcs
         buf/synthImport/synths u8/kind u32/defIdx
@@ -230,6 +237,7 @@ v/void/emitTypeDefSymExpr buf/dcVal/out compEnv/env modScope/mScope
         set /i add /i u64:1.
 
 : Appends lowered StageL 3 type tokens for `ty` into `out`.
+: @dc l8590054338
 v/void/emitLoweredTypeExpr buf/dcVal/out compEnv/env modScope/mScope
         l/u8/selfNsKey l/useItem/uses buf/tup: u8 dcVal }/stdImports
         buf/tup: l/l/dcVal dcVal }/crossDcs buf/synthImport/synths
@@ -242,6 +250,7 @@ v/void/emitLoweredTypeExpr buf/dcVal/out compEnv/env modScope/mScope
     unpackExprEs /stdImports /crossDcs /synths /g field /res u32:1.
 
 : Appends canonical StageL 3 zero/default value tokens into `out`.
+: @dc l8590054339
 v/void/emitDefaultValExpr buf/dcVal/out compEnv/env modScope/mScope
         l/u8/selfNsKey l/useItem/uses buf/tup: u8 dcVal }/stdImports
         buf/tup: l/l/dcVal dcVal }/crossDcs buf/synthImport/synths
@@ -254,6 +263,7 @@ v/void/emitDefaultValExpr buf/dcVal/out compEnv/env modScope/mScope
     unpackExprEs /stdImports /crossDcs /synths /g field /res u32:1.
 
 : Appends lowered StageL 3 typed integer literal tokens into `out`.
+: @dc l8590054340
 v/void/lowerTypedIntLitExpr buf/dcVal/out l/u8/selfNsKey
         l/useItem/uses buf/tup: u8 dcVal }/stdImports u32/aux
         l/u8/digits
@@ -278,6 +288,7 @@ v/void/lowerTypedIntLitExpr buf/dcVal/out l/u8/selfNsKey
         set /i add /i u64:1.
 
 : Appends lowered StageL 3 `conv`/`tryConv` tokens into `out`.
+: @dc l8590054341
 v/void/lowerTotalConvExpr buf/dcVal/out compEnv/env modScope/mScope
         fnCtx/fctx l/u8/selfNsKey l/useItem/uses
         buf/tup: u8 dcVal }/stdImports
@@ -304,6 +315,7 @@ v/void/lowerTotalConvExpr buf/dcVal/out compEnv/env modScope/mScope
         field /res u32:1.
 
 : Appends lowered StageL 3 unary operator tokens into `out`.
+: @dc l8590054342
 v/void/lowerUnaryOpExpr buf/dcVal/out compEnv/env modScope/mScope
         fnCtx/fctx l/u8/selfNsKey l/useItem/uses
         buf/tup: u8 dcVal }/stdImports
@@ -329,6 +341,7 @@ v/void/lowerUnaryOpExpr buf/dcVal/out compEnv/env modScope/mScope
         field /res u32:1.
 
 : Appends lowered StageL 3 binary operator tokens into `out`.
+: @dc l8590054343
 v/void/lowerBinaryOpExpr buf/dcVal/out compEnv/env modScope/mScope
         fnCtx/fctx l/u8/selfNsKey l/useItem/uses
         buf/tup: u8 dcVal }/stdImports
@@ -357,6 +370,7 @@ v/void/lowerBinaryOpExpr buf/dcVal/out compEnv/env modScope/mScope
         field /res u32:1.
 
 : Appends lowered StageL 3 ternary operator tokens into `out`.
+: @dc l8590054344
 v/void/lowerTernaryOpExpr buf/dcVal/out compEnv/env modScope/mScope
         fnCtx/fctx l/u8/selfNsKey l/useItem/uses
         buf/tup: u8 dcVal }/stdImports
@@ -1913,6 +1927,7 @@ v/void/lowerCallOrControlExpr buf/dcVal/out compEnv/env
     bufPush /out /dcNoOp.
 
 : Lowers `node` to a freshly frozen `l/dcVal` token list.
+: @dc l8590054345
 v/l/dcVal/lowerExprToToks compEnv/env modScope/mScope fnCtx/fctx
         l/u8/selfNsKey l/useItem/uses buf/tup: u8 dcVal }/stdImports
         buf/tup: l/l/dcVal dcVal }/crossDcs buf/synthImport/synths
@@ -1933,6 +1948,7 @@ v/l/dcVal/lowerExprToToks compEnv/env modScope/mScope fnCtx/fctx
 
 : Lowers any StageR 3 `exprNode` (`0..=40`) into canonical StageL 3
 : Token Dcs.
+: @dc l8590054346
 v/void/lowerExprBuf buf/dcVal/out compEnv/env modScope/mScope
         fnCtx/fctx l/u8/selfNsKey l/useItem/uses
         buf/tup: u8 dcVal }/stdImports
@@ -2312,6 +2328,7 @@ pub v/tup: l/dcVal srEmitState }/lowerExpr compEnv/env modScope/mScope
 
 : Lowers a top-level or nested StageR 3 routine declaration (`Dc 2203
 : .. Dc 2204`).
+: @dc l8590054347
 v/void/lowerRoutineBuf buf/dcVal/out compEnv/env modScope/mScope
         l/localVar/outerVars l/nestedSig/outerNsigs l/u8/selfNsKey
         l/useItem/uses buf/tup: u8 dcVal }/stdImports

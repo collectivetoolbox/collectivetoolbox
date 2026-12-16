@@ -93,6 +93,7 @@ pub struct symRef: b dcVal l/u8.
 
 : Mutable compiler emit state threaded across lowering passes:
 : `stdImports`, `crossDcs`, `synths`, `gensym`.
+: @dc l8590054131
 pub struct srEmitState:
     l/tup: u8 dcVal }.
     l/tup: l/l/dcVal dcVal }.
@@ -394,15 +395,18 @@ pub v/exprNode/nopExpr
     simpleExpr u8:24 u32:0 l/exprNode: }.
 
 : Returns a boolean literal token sequence (`true` or `false`).
+: @dc l8590054355
 pub v/l/dcVal/tokBool b/flag
     if /flag l/dcVal: /dcBooleanTrue } l/dcVal: /dcBooleanFalse }.
 
 : Returns an optional escaped atom token sequence if present.
+: @dc l8590054356
 pub v/l/dcVal/tokOptAtomPair tup: b dcVal }/optDc
     tokOptAtomDc field /optDc u32:0 } field /optDc u32:1.
 
 : Returns a symbol reference (identifier or Dc shorthand) token
 : sequence.
+: @dc l8590054357
 pub v/l/dcVal/tokSymTarget symRef/sym
     if field /sym u32:0 } return tokAtomDc field /sym u32:1.
     tokIdent field /sym u32:2.

@@ -80,6 +80,7 @@ use std/formats/stagel/expr_forms:
 }.
 
 : Collects remaining arguments for an open call.
+: @dc l8590054181
 v/tup: b l/l/dcVal slState l/u8 }/collectRemainingArgs l/lexTok/tokens
         slState/st u64/headLine u64/contThresh b/enclosingIsVoid
     const buf/l/dcVal/args bufNew l/dcVal: u64:4.
@@ -685,6 +686,7 @@ v/slParseStep/parseSl3ExprStep l/lexTok/tokens slState/st
         /enclosingIsVoid.
 
 : Drives a `slParseStep` continuation chain to completion.
+: @dc l8590054182
 v/tup: b l/dcVal slState l/u8 }/runSlParseLoop l/lexTok/tokens
         slParseStep/initStep
     let slParseStep/cur /initStep.

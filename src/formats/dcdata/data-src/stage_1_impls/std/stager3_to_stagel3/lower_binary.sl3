@@ -61,12 +61,14 @@ use std/stager3_to_stagel3/lower_unary:
 }.
 
 : Allocates a fresh compiler temporary variable name.
+: @dc l8590054322
 v/l/u8/freshTempBin buf/u64/gensym
     const u64/id get /gensym u64:0.
     bufSet /gensym u64:0 add /id u64:1.
     formatTemp /id.
 
 : Appends a `std` entity reference and records its synthesized import.
+: @dc l8590054323
 v/void/emitStdDcBin buf/dcVal/out buf/tup: u8 dcVal }/stdImports
         l/u8/selfNsKey l/useItem/uses u8/pkgId u64/longId
     const u64/n0 len /stdImports.
@@ -90,6 +92,7 @@ v/void/emitStdDcBin buf/dcVal/out buf/tup: u8 dcVal }/stdImports
         set /i add /i u64:1.
 
 : Appends a unary `std` helper call into `out`.
+: @dc l8590054324
 v/void/emitStdCall1Bin buf/dcVal/out buf/tup: u8 dcVal }/stdImports
         l/u8/selfNsKey l/useItem/uses u8/pkgId u64/longId
         l/dcVal/arg0Toks
@@ -99,6 +102,7 @@ v/void/emitStdCall1Bin buf/dcVal/out buf/tup: u8 dcVal }/stdImports
     bufPush /out /dcEndRoutineCall.
 
 : Appends a binary `std` helper call into `out`.
+: @dc l8590054325
 v/void/emitStdCall2Bin buf/dcVal/out buf/tup: u8 dcVal }/stdImports
         l/u8/selfNsKey l/useItem/uses u8/pkgId u64/longId
         l/dcVal/arg0Toks l/dcVal/arg1Toks
@@ -109,6 +113,7 @@ v/void/emitStdCall2Bin buf/dcVal/out buf/tup: u8 dcVal }/stdImports
     bufPush /out /dcEndRoutineCall.
 
 : Appends a ternary `std` helper call into `out`.
+: @dc l8590054326
 v/void/emitStdCall3Bin buf/dcVal/out buf/tup: u8 dcVal }/stdImports
         l/u8/selfNsKey l/useItem/uses u8/pkgId u64/longId
         l/dcVal/arg0Toks l/dcVal/arg1Toks l/dcVal/arg2Toks
@@ -120,6 +125,7 @@ v/void/emitStdCall3Bin buf/dcVal/out buf/tup: u8 dcVal }/stdImports
     bufPush /out /dcEndRoutineCall.
 
 : Appends lowered StageL 3 type tokens for `ty` into `out`.
+: @dc l8590054327
 v/void/emitLoweredTypeBin buf/dcVal/out compEnv/env modScope/mScope
         l/u8/selfNsKey l/useItem/uses buf/tup: u8 dcVal }/stdImports
         buf/tup: l/l/dcVal dcVal }/crossDcs buf/synthImport/synths
@@ -170,6 +176,7 @@ v/void/emitLoweredTypeBin buf/dcVal/out compEnv/env modScope/mScope
         set /i add /i u64:1.
 
 : Appends canonical StageL 3 zero/default value tokens into `out`.
+: @dc l8590054328
 v/void/emitDefaultValBin buf/dcVal/out compEnv/env modScope/mScope
         l/u8/selfNsKey l/useItem/uses buf/tup: u8 dcVal }/stdImports
         buf/tup: l/l/dcVal dcVal }/crossDcs buf/synthImport/synths
@@ -1394,6 +1401,7 @@ v/void/lowerTotalShiftOp buf/dcVal/out compEnv/env modScope/mScope
     bufPush /out /dcEndCodeBlock.
 
 : Appends lowered StageL 3 binary operator tokens into `out`.
+: @dc l8590054329
 v/void/lowerBinaryOpBuf buf/dcVal/out compEnv/env modScope/mScope
         fnCtx/fctx l/u8/selfNsKey l/useItem/uses
         buf/tup: u8 dcVal }/stdImports
@@ -1715,6 +1723,7 @@ v/void/lowerTotalBufSetOp buf/dcVal/out compEnv/env modScope/mScope
     bufPush /out /dcEndCodeBlock.
 
 : Appends lowered StageL 3 ternary operator tokens into `out`.
+: @dc l8590054330
 v/void/lowerTernaryOpBuf buf/dcVal/out compEnv/env modScope/mScope
         fnCtx/fctx l/u8/selfNsKey l/useItem/uses
         buf/tup: u8 dcVal }/stdImports

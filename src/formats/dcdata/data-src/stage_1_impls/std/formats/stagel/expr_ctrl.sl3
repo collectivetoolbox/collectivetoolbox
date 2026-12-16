@@ -55,6 +55,7 @@ use std/formats/stagel/expr_state:
 }.
 
 : Converts inline `l/l/dcVal` body arguments into a wrapped block.
+: @dc l8590054135
 v/l/dcVal/wrapInlineBody l/l/dcVal/args
     const buf/tup: b l/dcVal }/items
         bufNew tup: b l/dcVal }: len /args.
@@ -64,6 +65,7 @@ v/l/dcVal/wrapInlineBody l/l/dcVal/args
 
 : Continues indented `if` / `elif` / `else` after `then` or `elif`
 : body.
+: @dc l8590054136
 v/slParseStep/stepIndentedIfLoop l/lexTok/tokens slState/cur
         u64/lineIndent u64/bodyCol u64/line u64/col b/enclosingIsVoid
         l/tup: l/dcVal l/dcVal }/clauses
@@ -130,6 +132,7 @@ v/slParseStep/stepIndentedIfLoop l/lexTok/tokens slState/cur
         b"".
 
 : Resumes indented `if` after `then` branch (`frameKind = 11`).
+: @dc l8590054137
 v/slParseStep/resumeIndentedIfAfterThen l/lexTok/tokens
         slSavedFrame/sf slParseStep/child
     if not field /child u32:1
@@ -152,6 +155,7 @@ v/slParseStep/resumeIndentedIfAfterThen l/lexTok/tokens
         /clauses.
 
 : Resumes indented `if` after `elif` condition (`frameKind = 12`).
+: @dc l8590054138
 v/slParseStep/resumeIndentedIfAfterElifCond slSavedFrame/sf
         slParseStep/child
     const l/u64/so2 field /sf u32:9.
@@ -184,6 +188,7 @@ v/slParseStep/resumeIndentedIfAfterElifCond slSavedFrame/sf
         }.
 
 : Resumes indented `if` after `elif` branch (`frameKind = 13`).
+: @dc l8590054139
 v/slParseStep/resumeIndentedIfAfterElifBody l/lexTok/tokens
         slSavedFrame/sf slParseStep/child
     if not field /child u32:1
@@ -208,6 +213,7 @@ v/slParseStep/resumeIndentedIfAfterElifBody l/lexTok/tokens
         /clauses.
 
 : Resumes indented `if` after `else` branch (`frameKind = 14`).
+: @dc l8590054140
 v/slParseStep/resumeIndentedIfAfterElseBody slSavedFrame/sf
         slParseStep/child
     if not field /child u32:1
@@ -222,6 +228,7 @@ v/slParseStep/resumeIndentedIfAfterElseBody slSavedFrame/sf
         b"".
 
 : Loops inline `if` / `elif` / `else` after `then` or `elif` body.
+: @dc l8590054141
 v/slParseStep/stepInlineIfLoop l/lexTok/tokens slState/cur0
         l/u64/savedOpen l/u64/savedStops u64/contThresh u64/line
         u64/col b/enclosingIsVoid l/tup: l/dcVal l/dcVal }/inClauses
@@ -350,6 +357,7 @@ v/slParseStep/stepInlineIfLoop l/lexTok/tokens slState/cur0
         }.
 
 : Resumes inline `if` after `then` expression (`frameKind = 15`).
+: @dc l8590054142
 v/slParseStep/resumeInlineIfAfterThen l/lexTok/tokens slSavedFrame/sf
         slParseStep/child
     const l/u64/savedOpen field /sf u32:9.
@@ -381,6 +389,7 @@ v/slParseStep/resumeInlineIfAfterThen l/lexTok/tokens slSavedFrame/sf
         /inClauses.
 
 : Resumes inline `if` after `elif` condition (`frameKind = 16`).
+: @dc l8590054143
 v/slParseStep/resumeInlineIfAfterElifCond slSavedFrame/sf
         slParseStep/child
     const l/u64/savedOpen field /sf u32:9.
@@ -415,6 +424,7 @@ v/slParseStep/resumeInlineIfAfterElifCond slSavedFrame/sf
         }.
 
 : Resumes inline `if` after `elif` branch (`frameKind = 17`).
+: @dc l8590054144
 v/slParseStep/resumeInlineIfAfterElifBody l/lexTok/tokens
         slSavedFrame/sf slParseStep/child
     const l/u64/savedOpen field /sf u32:9.
@@ -447,6 +457,7 @@ v/slParseStep/resumeInlineIfAfterElifBody l/lexTok/tokens
         /inClauses.
 
 : Resumes inline `if` after `else` expression (`frameKind = 18`).
+: @dc l8590054145
 v/slParseStep/resumeInlineIfAfterElseBody l/lexTok/tokens
         slSavedFrame/sf slParseStep/child
     const l/u64/savedOpen field /sf u32:9.
@@ -510,6 +521,7 @@ pub v/slParseStep/parseSl3IfExpr l/lexTok/tokens slState/st
         }.
 
 : Resumes `parseSl3IfExpr` after condition (`frameKind = 10`).
+: @dc l8590054146
 v/slParseStep/resumeIfAfterCond l/lexTok/tokens slSavedFrame/sf
         slParseStep/child
     const l/u64/savedOpen field /sf u32:9.
@@ -619,6 +631,7 @@ pub v/slParseStep/parseSl3WhileExpr l/lexTok/tokens slState/st
         }.
 
 : Resumes `while` after condition (`frameKind = 19`).
+: @dc l8590054147
 v/slParseStep/resumeWhileAfterCond l/lexTok/tokens slSavedFrame/sf
         slParseStep/child
     const l/u64/savedOpen field /sf u32:9.
@@ -672,6 +685,7 @@ v/slParseStep/resumeWhileAfterCond l/lexTok/tokens slSavedFrame/sf
         }.
 
 : Resumes `while` after body (`frameKind = 20`).
+: @dc l8590054148
 v/slParseStep/resumeWhileAfterBody slSavedFrame/sf slParseStep/child
     const b/isIndented field /sf u32:4.
     const l/u64/savedOpen field /sf u32:9.
@@ -763,6 +777,7 @@ pub v/slParseStep/parseSl3ForEachExpr l/lexTok/tokens slState/st
         }.
 
 : Resumes `foreach` after list expression (`frameKind = 21`).
+: @dc l8590054149
 v/slParseStep/resumeForEachAfterList l/lexTok/tokens slSavedFrame/sf
         slParseStep/child
     const l/u64/savedOpen field /sf u32:9.
@@ -817,6 +832,7 @@ v/slParseStep/resumeForEachAfterList l/lexTok/tokens slSavedFrame/sf
         }.
 
 : Resumes `foreach` after body (`frameKind = 22`).
+: @dc l8590054150
 v/slParseStep/resumeForEachAfterBody slSavedFrame/sf slParseStep/child
     const b/isIndented field /sf u32:4.
     const l/u64/savedOpen field /sf u32:9.
@@ -850,6 +866,7 @@ v/slParseStep/resumeForEachAfterBody slSavedFrame/sf slParseStep/child
     slStepDone true concat /headToks get /args u64:0 } } /done b"".
 
 : Resumes void `return` args (`frameKind = 23`).
+: @dc l8590054151
 v/slParseStep/resumeReturnVoidArgs slSavedFrame/sf slParseStep/child
     const l/u64/savedOpen field /sf u32:9.
     const slState/done
@@ -871,6 +888,7 @@ v/slParseStep/resumeReturnVoidArgs slSavedFrame/sf slParseStep/child
         b"".
 
 : Resumes indented `return` block (`frameKind = 24`).
+: @dc l8590054152
 v/slParseStep/resumeReturnBlock slParseStep/child
     if not field /child u32:1
         return
@@ -884,6 +902,7 @@ v/slParseStep/resumeReturnBlock slParseStep/child
         b"".
 
 : Resumes inline `return` args (`frameKind = 25`).
+: @dc l8590054153
 v/slParseStep/resumeReturnExprArgs slSavedFrame/sf slParseStep/child
     const l/u64/savedOpen field /sf u32:9.
     const slState/done
@@ -906,6 +925,7 @@ v/slParseStep/resumeReturnExprArgs slSavedFrame/sf slParseStep/child
         b"".
 
 : Resumes `rec` args (`frameKind = 26`).
+: @dc l8590054154
 v/slParseStep/resumeRecArgs slSavedFrame/sf slParseStep/child
     if not field /child u32:1
         return
@@ -934,6 +954,7 @@ v/slParseStep/resumeRecArgs slSavedFrame/sf slParseStep/child
 
 : Parses `return` or `rec` keyword forms in StageL 3 ->
 : `(matched, step)`.
+: @dc l8590054155
 v/tup: b slParseStep }/parseSl3ReturnOrRecExpr l/lexTok/tokens
         slState/st u64/headTokIdx l/u8/word u64/line u64/col
         b/enclosingIsVoid
@@ -1034,6 +1055,7 @@ v/tup: b slParseStep }/parseSl3ReturnOrRecExpr l/lexTok/tokens
 
 : Resumes `let` / `const` / `set` after indented block or remaining
 : args (`frameKind = 27`, `b0 = isIndented`, `u2 = 0/1/2`).
+: @dc l8590054156
 v/slParseStep/resumeBindOrSetVal slSavedFrame/sf slParseStep/child
     const b/isIndented field /sf u32:4.
     const u64/mode field /sf u32:2.
@@ -1091,6 +1113,7 @@ v/slParseStep/resumeBindOrSetVal slSavedFrame/sf slParseStep/child
     slStepDone true concat /headToks get /args u64:0 } } /done b"".
 
 : Parses `let` or local `const` in StageL 3 -> `(matched, step)`.
+: @dc l8590054157
 v/tup: b slParseStep }/parseSl3LetOrConstExpr l/lexTok/tokens
         slState/st u64/headTokIdx l/u8/word u64/line u64/col
         b/enclosingIsVoid
@@ -1279,6 +1302,7 @@ v/tup: b slParseStep }/parseSl3LetOrConstExpr l/lexTok/tokens
     tupNew: false slStepDone true l/dcVal: } /st b"" } }.
 
 : Parses `set` assignment in StageL 3 -> `(matched, step)`.
+: @dc l8590054158
 v/tup: b slParseStep }/parseSl3SetOnlyExpr l/lexTok/tokens slState/st
         u64/headTokIdx l/u8/word u64/line u64/col b/enclosingIsVoid
     const l/u64/savedOpen field /st u32:3.
@@ -1405,6 +1429,7 @@ pub v/tup: b slParseStep }/parseSl3BindingOrControlExpr
         /enclosingIsVoid.
 
 : Dispatches trampoline resume frames `10..27` for `expr_ctrl`.
+: @dc l8590054159
 pub v/slParseStep/resumeSl3CtrlFrame l/lexTok/tokens u8/frameKind
         slSavedFrame/sf slParseStep/child
     if eq /frameKind u8:10
