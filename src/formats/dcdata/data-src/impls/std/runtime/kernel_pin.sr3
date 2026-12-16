@@ -1,0 +1,321 @@
+: SPDX-License-Identifier: AGPL-3.0-or-later
+:
+: This file is part of Collective Toolbox, a database and document
+: workspace and utilities.
+: Copyright (C) 2026 Collective Toolbox Developers
+: Contact: info@collectivetoolbox.com
+:
+: This program is free software: you can redistribute it and/or modify
+: it under the terms of the GNU Affero General Public License as
+: published by the Free Software Foundation, either version 3 of the
+: License, or (at your option) any later version.
+:
+: This program is distributed in the hope that it will be useful, but
+: WITHOUT ANY WARRANTY; without even the implied warranty of
+: MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
+: Affero General Public License for more details.
+:
+: You should have received a copy of the GNU Affero General Public
+: License along with this program.  If not, see
+: <https://www.gnu.org/licenses/>.
+
+: In-graph `Dc 641` document pin scanning, ordinary-document privilege
+: non-elevation checks, 76-byte `DcWasmResourceLimits` validation, and
+: historical bootstrap floor pins for `Dc 1936`.
+ns std/runtime/kernel_pin.
+use std/dctf: dcShort dcShortId }.
+use std/dc:
+    dcBeginBlockComment dcBeginBlockCommentNewLine dcBeginIdentifier
+    dcBeginLiteral dcBeginSingleLineComment
+    dcBeginSingleLineCommentNewLine dcBeginTypeDef dcBooleanTrue
+    dcCollectiveToolboxDcCsvSeedDatabase
+    dcCollectiveToolboxSeedGraphDataSource dcEndBlockComment
+    dcEndEncapsulationBinary dcEndIdentifier dcEndLiteral
+    dcEndSingleLineComment dcEndTypeDef dcEscape
+    dcGlobalGraphSystemBlockMostRecentNodeId dcQuoteFollowingDcAsAtom
+    dcStartEncapsulationBinary dcTypeString
+}.
+use std/utilities/seq: dcAtOr u8AtOr }.
+use std/formats/dc_framing:
+    u128Step optU128Step errRecord parsePinDescriptionAt
+}.
+
+: Matched `Dc 641` `[pin_description]` slice and System-block node ID.
+pub struct pinScanHit: l/dc/pinTokens u128/pinId.
+
+: Result of scanning a document for its leading unquoted `Dc 641` pin.
+pub enum pinScanRes: :none pinScanHit/some l/dc/err.
+
+: First System-block revision where `Dc 2608` gained a StageR 3 graph
+: decomposition.
+pub v/u128/firstStagerDc2608Pin
+    u128:8589993123.
+
+: First System-block revision where `std/runtime/runtime`
+: display-frame lowering (`prepareDisplayFrame`) was finalized.
+pub v/u128/firstGraphRuntimeDisplayPin
+    u128:8590015381.
+
+: First System-block revision where `std/renderer/renderer` teletype
+: rendering (`renderFrameToTeletypeDcs`) was finalized in the graph.
+pub v/u128/firstGraphRendererPin
+    u128:8590015381.
+
+: First System-block revision whose `Dc 2608` bootstraps pre-StageR
+: snapshots (`< l8589993123`).
+pub v/u128/preDc2608BootstrapPin
+    u128:8590029659.
+
+: First System-block revision where Stage 0 `f1683` and Stage 1
+: `f1684` bootstrap bundlers stabilized.
+pub v/u128/firstStableBundlerPin
+    u128:8590046225.
+
+: First System-block revision where `f1680` switched from V2 bytecode
+: accounting (`2`) to V3 pre-instrumented checkpoint accounting (`3`).
+pub v/u128/firstV3AccountingPin
+    u128:8590054126.
+
+: Returns the historic compute-quota accounting version (`2` or `3`)
+: active at System-block snapshot `pinId`.
+pub v/u32/eraAccountingVersionForPin u128/pinId
+    test
+        in u128:8589958834
+        out u32:2
+        in u128:8590054126
+        out u32:3
+    if lt /pinId firstV3AccountingPin } u32:2 u32:3.
+
+: Verifies that an ordinary document does not assert `Dc 527 = true`
+: or inline `Dc 635 = Dc 636` bundled seed-graph provenance; returns
+: `l/dc: }` if permitted or a `Dc 552..Dc 553` error record.
+pub v/l/dc/verifyOrdinaryDocNoElevation l/dc/docTokens
+    test
+        in l/dc: dc:u48 dc:u69 }
+        out l/dc: }
+    const dc/dcRoleSup dcShort u32:527.
+    const u64/n len /docTokens.
+    if lt /n u64:2 } return l/dc: }.
+    let u64/i u64:0.
+    const u64/lim sub /n u64:1.
+    while lt /i /lim
+        const dc/a dcAtOr /docTokens /i dc:0.
+        const dc/b dcAtOr /docTokens add /i u64:1 } dc:0.
+        if and eq /a /dcRoleSup } eq /b /dcBooleanTrue
+            return
+                errRecord
+                    concat
+                        b"Ordinary user document cannot elevate "
+                        b"privilege by asserting Dc 527 = true".
+        if
+            and
+                eq /a /dcCollectiveToolboxSeedGraphDataSource
+                eq /b /dcCollectiveToolboxDcCsvSeedDatabase
+            return
+                errRecord
+                    concat
+                        b"Ordinary user document cannot elevate "
+                        b"privilege via inline Dc 635/636 provenance".
+        set /i add /i u64:1.
+    l/dc: }.
+
+: Maps an opener Short Dc ID (`literal`, `identifier`, `binary`, or
+: `comment`) to its closer Short Dc ID (`0` if not a skipped frame).
+v/u32/skipCloserShortIdForOpener u32/sid
+    if eq /sid dcShortId /dcBeginLiteral
+        return dcShortId /dcEndLiteral.
+    if eq /sid dcShortId /dcBeginIdentifier
+        return dcShortId /dcEndIdentifier.
+    if eq /sid dcShortId /dcStartEncapsulationBinary
+        return dcShortId /dcEndEncapsulationBinary.
+    if
+        or
+            eq /sid dcShortId /dcBeginSingleLineComment
+            eq /sid dcShortId /dcBeginSingleLineCommentNewLine
+        return dcShortId /dcEndSingleLineComment.
+    if
+        or
+            eq /sid dcShortId /dcBeginBlockComment
+            eq /sid dcShortId /dcBeginBlockCommentNewLine
+        return dcShortId /dcEndBlockComment.
+    u32:0.
+
+: Scans `docTokens` Dc-by-Dc (skipping escaped tokens, literals,
+: identifiers, binary payloads, and comments) for the first unquoted
+: `Dc 641` `[pin_description]`.
+pub v/pinScanRes/scanFirstPinDescription l/dc/docTokens
+    test
+        in
+            l/dc:
+                /dcBeginLiteral
+                /dcGlobalGraphSystemBlockMostRecentNodeId
+                dcFromU128 u128:8589934592
+                /dcEndLiteral
+            }
+        out pinScanRes:none
+        in
+            l/dc:
+                /dcGlobalGraphSystemBlockMostRecentNodeId
+                dcFromU128 u128:8589958834
+                dc:u41
+            }
+        out
+            pinScanRes:some
+                structNew pinScanHit:
+                    pinTokens:
+                        l/dc:
+                            /dcGlobalGraphSystemBlockMostRecentNodeId
+                            dcFromU128 u128:8589958834
+                        }
+                    pinId: u128:8589958834
+                }
+    const u64/n len /docTokens.
+    let u64/idx u64:0.
+    while lt /idx /n
+        const dc/ch dcAtOr /docTokens /idx dc:0.
+        const u32/sid dcShortId /ch.
+        if
+            or
+                eq /sid dcShortId /dcEscape
+                eq /sid dcShortId /dcQuoteFollowingDcAsAtom
+            set /idx add /idx u64:2.
+        else
+            const u32/closerSid skipCloserShortIdForOpener /sid.
+            if gt /closerSid u32:0
+                set /idx add /idx u64:1.
+                while lt /idx /n
+                    const u32/inSid
+                        dcShortId dcAtOr /docTokens /idx dc:0.
+                    if eq /inSid dcShortId /dcEscape
+                        set /idx add /idx u64:2.
+                    else
+                        set /idx add /idx u64:1.
+                        if eq /inSid /closerSid } break.
+            elif
+                eq
+                    /sid
+                    dcShortId
+                        /dcGlobalGraphSystemBlockMostRecentNodeId
+                match parsePinDescriptionAt /docTokens /idx
+                    case some u128Step/ps:
+                        const l/dc/pToks
+                            match
+                                slice /docTokens
+                                    /idx
+                                    field /ps nextPos:
+                                case some l/dc/s: /s.
+                                case none: l/dc: }.
+                        return
+                            pinScanRes:some
+                                structNew pinScanHit:
+                                    pinTokens: /pToks
+                                    pinId: field /ps val:
+                                }.
+                    case err l/dc/eToks:
+                        return pinScanRes:err /eToks.
+                    case none:
+                        set /idx add /idx u64:1.
+            else
+                set /idx add /idx u64:1.
+    pinScanRes:none.
+
+: Quotes `docTokens` as a typed `[string]` literal
+: (`[Dc 260, Dc 262, Dc 264, Dc 263, ...escaped..., Dc 261]`).
+pub v/l/dc/quoteDocAsStringLiteral l/dc/docTokens
+    test
+        in l/dc: dc:u41 /dcEndLiteral }
+        out
+            l/dc:
+                /dcBeginLiteral /dcBeginTypeDef /dcTypeString
+                /dcEndTypeDef dc:u41 /dcEscape /dcEndLiteral
+                /dcEndLiteral
+            }
+    let buf/dc/out bufNew dc: add len /docTokens } u64:6.
+    bufPush /out /dcBeginLiteral.
+    bufPush /out /dcBeginTypeDef.
+    bufPush /out /dcTypeString.
+    bufPush /out /dcEndTypeDef.
+    foreach dc/ch: /docTokens
+        if
+            or
+                eq /ch /dcEscape
+                or
+                    eq /ch /dcEndLiteral
+                    eq /ch /dcQuoteFollowingDcAsAtom
+            bufPush /out /dcEscape.
+        bufPush /out /ch.
+    bufPush /out /dcEndLiteral.
+    bufFreeze /out.
+
+: Reads a little-endian `u32` at `pos` in `bs`.
+v/u32/readLeU32At l/u8/bs u64/pos
+    bitOr
+        conv u32: u8AtOr /bs /pos u8:0
+        bitOr
+            shl conv u32: u8AtOr /bs add /pos u64:1 } u8:0 } } u32:8
+            bitOr
+                shl
+                    conv u32: u8AtOr /bs add /pos u64:2 } u8:0
+                    u32:16
+                shl
+                    conv u32: u8AtOr /bs add /pos u64:3 } u8:0
+                    u32:24.
+
+: Reads a little-endian `u64` at `pos` in `bs`.
+v/u64/readLeU64At l/u8/bs u64/pos
+    bitOr
+        conv u64: readLeU32At /bs /pos
+        shl conv u64: readLeU32At /bs add /pos u64:4 } } u32:32.
+
+: Appends a little-endian `u32` to `out`.
+v/void/pushLeU32 u32/v buf/u8/out
+    bufPush /out conv u8: bitAnd /v u32:255.
+    bufPush /out conv u8: bitAnd shr /v u32:8 } u32:255.
+    bufPush /out conv u8: bitAnd shr /v u32:16 } u32:255.
+    bufPush /out conv u8: bitAnd shr /v u32:24 } u32:255.
+
+: Appends a little-endian `u64` to `out`.
+v/void/pushLeU64 u64/v buf/u8/out
+    pushLeU32 conv u32: bitAnd /v u64:4294967295 } /out.
+    pushLeU32 conv u32: shr /v u32:32 } /out.
+
+: Synthesizes the canonical 76-byte V3 default `DcWasmResourceLimits`
+: configuration record.
+pub v/l/u8/defaultCanonicalLimitsBytes
+    let buf/u8/out bufNew u8: u64:76.
+    pushLeU32 u32:3 /out.
+    pushLeU64 u64:10000000 /out.
+    pushLeU64 u64:256 /out.
+    pushLeU64 u64:18446744073709551615 /out.
+    pushLeU64 u64:65536 /out.
+    pushLeU64 u64:18446744073709551615 /out.
+    pushLeU64 u64:4194304 /out.
+    pushLeU64 u64:16777216 /out.
+    pushLeU64 u64:1048576 /out.
+    pushLeU64 u64:16777216 /out.
+    bufFreeze /out.
+
+: Validates an optional 76-byte canonical `DcWasmResourceLimits`
+: record (`len == 0` -> canonical V3 defaults) -> `(ok, cfgOrErr)`.
+pub v/tup: b l/u8 }/validateCanonicalLimitsBytes l/u8/cfgBytes
+    test
+        in b""
+        out tupNew: true defaultCanonicalLimitsBytes }
+        in b"short"
+        out tupNew: false b"Invalid 76-byte kernel limits length" }
+    if eq len /cfgBytes } u64:0
+        return tupNew: true defaultCanonicalLimitsBytes }.
+    if ne len /cfgBytes } u64:76
+        return
+            tupNew: false b"Invalid 76-byte kernel limits length" }.
+    const u32/ver readLeU32At /cfgBytes u64:0.
+    if and ne /ver u32:2 } ne /ver u32:3
+        return
+            tupNew:
+                false b"Unsupported kernel accounting_version"
+            }.
+    if eq readLeU64At /cfgBytes u64:4 } u64:0
+        return tupNew: false b"Kernel compute_quota must be > 0" }.
+    if eq readLeU64At /cfgBytes u64:12 } u64:0
+        return tupNew: false b"Kernel call_depth must be > 0" }.
+    tupNew: true /cfgBytes }.
