@@ -1755,7 +1755,7 @@ mod tests {
             0x08, 0x01, 0x06, 0x00, 0xfd, 0x80, 0x02, 0x41, 0x00, 0x0b,
         ];
         assert!(
-            crate::converters::wasm_quota::instrument_wasm_module_bytes(
+            crate::converters::wasm::instrument_wasm_module_bytes(
                 &raw_relaxed_simd_wasm
             )
             .is_err(),

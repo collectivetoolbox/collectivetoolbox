@@ -37,16 +37,20 @@ use ctb_formats_dcdata::tinywasm::types::{
 };
 use sha2::{Digest, Sha256};
 
-use super::wasm::WASM_RESOURCE_ACCOUNTING_VERSION;
-use super::wasm_quota::{
-    CTB_CAPABILITY_YIELD_EXPORT, SEC_CODE, V2CheckpointPlanner, WASM_HEADER,
-    WasmBlockType, compute_static_data_end, eval_const_offset, read_blocktype,
-    read_byte, read_memarg, read_sleb_i32, read_sleb_i64, read_uleb_u32,
+use super::wasm::{
+    CTB_CAPABILITY_YIELD_EXPORT, WASM_RESOURCE_ACCOUNTING_VERSION,
 };
 
+mod binary_readers;
 mod emit_module;
 mod lower_ctrl;
 mod lower_ops;
+
+use binary_readers::{
+    SEC_CODE, V2CheckpointPlanner, WASM_HEADER, WasmBlockType,
+    compute_static_data_end, eval_const_offset, read_blocktype, read_byte,
+    read_memarg, read_sleb_i32, read_sleb_i64, read_uleb_u32,
+};
 
 pub use emit_module::*;
 
@@ -70,11 +74,11 @@ pub fn transpiler_fingerprint_sha256() -> [u8; 32] {
     hasher.update(b"ctb-wasm-to-rust-v5.1");
     hasher.update(WASM_RESOURCE_ACCOUNTING_VERSION.to_le_bytes());
     hasher.update(include_bytes!("wasm_to_rust.rs"));
+    hasher.update(include_bytes!("wasm_to_rust/binary_readers.rs"));
     hasher.update(include_bytes!("wasm_to_rust/emit_module.rs"));
     hasher.update(include_bytes!("wasm_to_rust/lower_ctrl.rs"));
     hasher.update(include_bytes!("wasm_to_rust/lower_ops.rs"));
-    hasher.update(include_bytes!("wasm_quota.rs"));
-    hasher.update(include_bytes!("wasm_quota/instrument.rs"));
+    hasher.update(include_bytes!("wasm/quota_state.rs"));
     hasher.finalize().into()
 }
 

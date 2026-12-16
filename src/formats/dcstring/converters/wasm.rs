@@ -58,7 +58,17 @@ use ctb_wasm_substitute_rt::{
 };
 use sha2::{Digest, Sha256};
 
-pub use super::wasm_quota::{
+mod bootstrap_bundler;
+mod converter_chain;
+mod graph_eval;
+mod limits;
+mod module_encoder;
+mod quota_state;
+mod session;
+mod stager_and_substitutes;
+mod worker;
+
+pub use quota_state::{
     CTB_CAPABILITY_YIELD_EXPORT, CTB_EXHAUSTED_EXPORT,
     CTB_HOST_CAPABILITY_IMPORT_NAME, CTB_HOST_IMPORT_MODULE,
     CTB_HOST_SUSPEND_IMPORT_NAME, CTB_INTERRUPTED_OP_EXPORT,
@@ -66,20 +76,12 @@ pub use super::wasm_quota::{
     CTB_OP_ORDINAL_EXPORT, CTB_PHYS_MAX_MEM_PAGES_EXPORT,
     CTB_PHYS_MAX_TABLE_ELEMS_EXPORT, CTB_QUOTA_CONSUMED_EXPORT,
     CTB_QUOTA_REMAINING_EXPORT, CTB_REQUIRED_COST_EXPORT,
-    CTB_RESUME_TARGET_OP_EXPORT, CTB_TOTAL_MEM_PAGES_EXPORT,
-    CTB_TOTAL_TABLE_ELEMS_EXPORT, CTB_WASM_START_EXPORT,
+    CTB_RESUME_TARGET_OP_EXPORT, CTB_SUSPEND_YIELD_EXPORT,
+    CTB_TOTAL_MEM_PAGES_EXPORT, CTB_TOTAL_TABLE_ELEMS_EXPORT,
+    CTB_V3_DEDUCT_1_EXPORT, CTB_V3_DEDUCT_EXPORT, CTB_WASM_START_EXPORT,
     InstrumentedWasmModule, SharedWasmTaskQuota, SharedWasmTaskQuotaState,
     instrument_wasm_module_bytes,
 };
-
-mod bootstrap_bundler;
-mod converter_chain;
-mod graph_eval;
-mod limits;
-mod module_encoder;
-mod session;
-mod stager_and_substitutes;
-mod worker;
 
 pub use super::wasm_capabilities::run_wasm_session_pure_with_graph_capabilities;
 pub use bootstrap_bundler::*;

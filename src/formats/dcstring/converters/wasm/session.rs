@@ -1760,7 +1760,7 @@ mod tests {
         // Under V2 structural checkpoints, `grow_doc` costs 130 compute units (1 entry + 129 for `memory.grow(2)`).
         // Two sessions sharing a 200-unit task quota allow the first session (130 units, 70 remaining)
         // and exhaust the quota on the second session.
-        let shared = crate::converters::wasm_quota::SharedWasmTaskQuota::new(
+        let shared = crate::converters::wasm::SharedWasmTaskQuota::new(
             DcWasmResourceLimits::default().with_max_instructions_per_step(200),
         );
         let mut s1 =

@@ -1225,7 +1225,7 @@ mod tests {
                 item.rel_path, item.context_tokens
             );
             let _ =
-                crate::converters::wasm_quota::instrument_wasm_module_bytes(
+                crate::converters::wasm::instrument_wasm_module_bytes(
                     &wasm_bytes,
                 )
                 .with_context(|| {
@@ -1453,7 +1453,7 @@ mod tests {
             ("f64 signature", raw_f64_sig_wasm),
         ] {
             assert!(
-                crate::converters::wasm_quota::instrument_wasm_module_bytes(raw_wasm)
+                crate::converters::wasm::instrument_wasm_module_bytes(raw_wasm)
                     .is_err(),
                 "Raw WASM module ({label}) must be rejected by instrument_wasm_module_bytes"
             );
