@@ -1,0 +1,412 @@
+: SPDX-License-Identifier: AGPL-3.0-or-later
+:
+: This file is part of Collective Toolbox, a database and document
+: workspace and utilities.
+: Copyright (C) 2026 Collective Toolbox Developers
+: Contact: info@collectivetoolbox.com
+:
+: This program is free software: you can redistribute it and/or modify
+: it under the terms of the GNU Affero General Public License as
+: published by the Free Software Foundation, either version 3 of the
+: License, or (at your option) any later version.
+:
+: This program is distributed in the hope that it will be useful, but
+: WITHOUT ANY WARRANTY; without even the implied warranty of
+: MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
+: Affero General Public License for more details.
+:
+: You should have received a copy of the GNU Affero General Public
+: License along with this program.  If not, see
+: <https://www.gnu.org/licenses/>.
+
+: Stage 1 portable WebAssembly compute-quota binary types, export
+: constants, deterministic opcode/valtype predicates, and LEB128
+: codecs.
+ns std/runtime/wasm_quota_types.
+
+: Standard 8-byte WebAssembly binary magic and version header.
+pub l/u8/wasmMagicHeader b"/x00asm/x01/x00/x00/x00".
+
+: Maximum declared table capacity (`10_000_000`) clamped in Section 4.
+pub u32/maxClampedTableElems u32:10000000.
+
+: Sentinel delta (`0x4000_0000`) passed to `table.grow` on logical
+: denial.
+pub i32/tableDenySentinelDelta i32:1073741824.
+
+: Maximum straight-line non-loop/non-bulk ops before a V2 stride
+: checkpoint.
+pub u32/v2MaxStraightLineOps u32:256.
+
+: Exported `i64` global holding remaining compute quota units.
+pub l/u8/expQuotaRem b"__ctb_quota_remaining".
+
+: Exported `i64` global holding consumed compute quota units.
+pub l/u8/expQuotaConsumed b"__ctb_quota_consumed".
+
+: Exported `i32` global indicating interruption status (`0..=3`).
+pub l/u8/expExhausted b"__ctb_exhausted".
+
+: Exported `i64` global recording interrupted 1-based op ordinal.
+pub l/u8/expInterruptedOp b"__ctb_interrupted_op".
+
+: Exported `i64` global recording interrupted op required cost.
+pub l/u8/expRequiredCost b"__ctb_required_cost".
+
+: Exported `i64` global tracking 1-based metered op ordinal.
+pub l/u8/expOpOrdinal b"__ctb_op_ordinal".
+
+: Exported `i64` global tracking total allocated 64 KiB pages.
+pub l/u8/expTotalMemPages b"__ctb_total_mem_pages".
+
+: Exported `i64` global holding logical max 64 KiB pages.
+pub l/u8/expMaxMemPages b"__ctb_max_mem_pages".
+
+: Exported `i64` global holding physical max 64 KiB pages.
+pub l/u8/expPhysMaxMemPages b"__ctb_phys_max_mem_pages".
+
+: Exported `i64` global tracking total allocated table elements.
+pub l/u8/expTotalTableElems b"__ctb_total_table_elems".
+
+: Exported `i64` global holding logical max table elements.
+pub l/u8/expMaxTableElems b"__ctb_max_table_elems".
+
+: Exported `i64` global holding physical max table elements.
+pub l/u8/expPhysMaxTableElems b"__ctb_phys_max_table_elems".
+
+: Exported `i64` global holding continuation fast-forward target op.
+pub l/u8/expResumeTargetOp b"__ctb_resume_target_op".
+
+: Exported `() -> ()` function hoisted from Section 8 (`Start`).
+pub l/u8/expWasmStart b"__ctb_wasm_start".
+
+: Exported `() -> ()` guest capability suspension hook.
+pub l/u8/expCapabilityYield b"__ctb_capability_yield".
+
+: Exported `() -> ()` guest quota suspension hook.
+pub l/u8/expSuspendYield b"__ctb_suspend_yield".
+
+: Exported `(i64) -> ()` V3 quota deduction helper.
+pub l/u8/expV3Deduct b"__ctb_v3_deduct".
+
+: Exported `() -> ()` V3 1-unit quota deduction helper.
+pub l/u8/expV3Deduct1 b"__ctb_v3_deduct_1".
+
+: Function and global index table for compute-quota instrumentation:
+: `(0=suspendYieldIdx, 1=deductIdx, 2=deduct1Idx, 3=gQuotaRem,
+: 4=gQuotaConsumed, 5=gExhausted, 6=gInterruptedOp, 7=gRequiredCost,
+: 8=gOpOrdinal, 9=gTotalMemPages, 10=gMaxMemPages,
+: 11=gPhysMaxMemPages, 12=gTotalTableElems, 13=gMaxTableElems,
+: 14=gPhysMaxTableElems, 15=gResumeTargetOp)`.
+pub struct quotaIndices:
+    u32.
+    u32.
+    u32.
+    u32.
+    u32.
+    u32.
+    u32.
+    u32.
+    u32.
+    u32.
+    u32.
+    u32.
+    u32.
+    u32.
+    u32.
+    u32.
+
+: Parsed table limits entry `(0=elemTypeByte, 1=initial,
+: 2=clampedMax)`.
+pub struct tableLim: u8 u32 u32.
+
+: Parsed export entry `(0=name, 1=kindByte, 2=index)`.
+pub struct exportRec: l/u8 u8 u32.
+
+: Parsed global entry `(0=valtypeByte, 1=mutableByte, 2=rawInitExpr)`.
+pub struct globalRec: u8 u8 l/u8.
+
+: Returns `true` iff `vt` is a deterministic WebAssembly value-type
+: byte (`i32`, `i64`, `v128`, `funcref`, `externref`).
+pub v/b/isDetValtypeByte u8/vt
+    test
+        in u8:127
+        out true
+        in u8:126
+        out true
+        in u8:125
+        out false
+        in u8:124
+        out false
+    or
+        eq /vt u8:127
+        or
+            eq /vt u8:126
+            or
+                eq /vt u8:123
+                or eq /vt u8:112 } eq /vt u8:111.
+
+: Returns `true` iff single-byte WASM opcode `op` is deterministic
+: under `BootstrapKernelVersion::V1`.
+pub v/b/isDetSingleByteOpcode u8/op
+    test
+        in u8:0
+        out true
+        in u8:65
+        out true
+        in u8:67
+        out false
+        in u8:8
+        out false
+    if le /op u8:5 } return true.
+    if and ge /op u8:11 } le /op u8:21 } return true.
+    if and ge /op u8:26 } le /op u8:28 } return true.
+    if and ge /op u8:32 } le /op u8:38 } return true.
+    if or eq /op u8:40 } eq /op u8:41 } return true.
+    if and ge /op u8:44 } le /op u8:55 } return true.
+    if and ge /op u8:58 } le /op u8:66 } return true.
+    if and ge /op u8:69 } le /op u8:90 } return true.
+    if and ge /op u8:103 } le /op u8:138 } return true.
+    if eq /op u8:167 } return true.
+    if or eq /op u8:172 } eq /op u8:173 } return true.
+    if and ge /op u8:192 } le /op u8:196 } return true.
+    and ge /op u8:208 } le /op u8:214.
+
+: Returns `true` iff `0xFC` subopcode `subop` is deterministic under
+: `BootstrapKernelVersion::V1` (`8..=17`, bulk memory/table ops).
+pub v/b/isDetFcSubop u32/subop
+    test
+        in u32:8
+        out true
+        in u32:15
+        out true
+        in u32:0
+        out false
+    and ge /subop u32:8 } le /subop u32:17.
+
+: Returns `true` iff `0xFD` SIMD subopcode `subop` is deterministic
+: under `BootstrapKernelVersion::V1` (integer/bitwise SIMD only).
+pub v/b/isDetFdSubop u32/subop
+    test
+        in u32:12
+        out true
+        in u32:236
+        out false
+        in u32:256
+        out false
+    if le /subop u32:18 } return true.
+    if and ge /subop u32:21 } le /subop u32:30 } return true.
+    if and ge /subop u32:35 } le /subop u32:64 } return true.
+    if and ge /subop u32:77 } le /subop u32:93 } return true.
+    if and ge /subop u32:96 } le /subop u32:102 } return true.
+    if and ge /subop u32:107 } le /subop u32:115 } return true.
+    if and ge /subop u32:118 } le /subop u32:121 } return true.
+    if and ge /subop u32:123 } le /subop u32:147 } return true.
+    if and ge /subop u32:149 } le /subop u32:153 } return true.
+    if and ge /subop u32:155 } le /subop u32:161 } return true.
+    if or eq /subop u32:163 } eq /subop u32:164 } return true.
+    if and ge /subop u32:167 } le /subop u32:174 } return true.
+    if eq /subop u32:177 } return true.
+    if and ge /subop u32:181 } le /subop u32:186 } return true.
+    if and ge /subop u32:188 } le /subop u32:193 } return true.
+    if or eq /subop u32:195 } eq /subop u32:196 } return true.
+    if and ge /subop u32:199 } le /subop u32:206 } return true.
+    if eq /subop u32:209 } return true.
+    and ge /subop u32:213 } le /subop u32:223.
+
+: Returns `true` iff `bs` starts with `prefix`.
+pub v/b/startsWithPrefix l/u8/bs l/u8/prefix
+    test
+        in b"__ctb_quota" b"__ctb_"
+        out true
+        in b"memory" b"__ctb_"
+        out false
+    const u64/pLen len /prefix.
+    if lt len /bs } /pLen } return false.
+    let u64/i u64:0.
+    while lt /i /pLen
+        if ne get /bs /i } get /prefix /i } return false.
+        set /i add /i u64:1.
+    true.
+
+: Reads one byte at `pos` in `bytes` -> `(ok, byte, nextPos)`.
+pub v/tup: b u8 u64 }/readByte l/u8/bytes u64/pos
+    test
+        in b"AB" u64:1
+        out tupNew: true u8:66 u64:2 }
+        in b"A" u64:1
+        out tupNew: false u8:0 u64:1 }
+    if ge /pos len /bytes
+        tupNew: false u8:0 /pos }.
+    else
+        tupNew: true get /bytes /pos } add /pos u64:1 }.
+
+: Reads a WASM `u32` ULEB128 at `pos` -> `(ok, val, nextPos)`.
+pub v/tup: b u32 u64 }/readUlebU32 l/u8/bytes u64/pos
+    test
+        in b"/x00" u64:0
+        out tupNew: true u32:0 u64:1 }
+        in b"/xe5/x8e/x26" u64:0
+        out tupNew: true u32:624485 u64:3 }
+        in b"/x80/x80/x80/x80/x10" u64:0
+        out tupNew: false u32:0 u64:0 }
+    const u64/n len /bytes.
+    let u64/p /pos.
+    let u32/res u32:0.
+    let u32/shift u32:0.
+    while lt /shift u32:35
+        if ge /p /n } return tupNew: false u32:0 /pos }.
+        const u8/b get /bytes /p.
+        set /p add /p u64:1.
+        const u32/low conv u32: bitAnd /b u8:127.
+        if and eq /shift u32:28 } gt /low u32:15
+            return tupNew: false u32:0 /pos }.
+        set /res bitOr /res shl /low /shift.
+        if eq bitAnd /b u8:128 } u8:0
+            return tupNew: true /res /p }.
+        set /shift add /shift u32:7.
+    tupNew: false u32:0 /pos }.
+
+: Skips a LEB128 immediate of at most `maxBytes` bytes -> `(ok,
+: nextPos)`.
+pub v/tup: b u64 }/skipLeb l/u8/bytes u64/pos u64/maxBytes
+    test
+        in b"/x80/x01X" u64:0 u64:5
+        out tupNew: true u64:2 }
+        in b"/x80/x80" u64:0 u64:1
+        out tupNew: false u64:0 }
+    const u64/n len /bytes.
+    let u64/p /pos.
+    let u64/k u64:0.
+    while lt /k /maxBytes
+        if ge /p /n } return tupNew: false /pos }.
+        const u8/b get /bytes /p.
+        set /p add /p u64:1.
+        if eq bitAnd /b u8:128 } u8:0
+            return tupNew: true /p }.
+        set /k add /k u64:1.
+    tupNew: false /pos }.
+
+: Validates and skips a structured control-flow `blocktype` immediate
+: (`s33`) at `pos` -> `(ok, nextPos)`.
+pub v/tup: b u64 }/skipBlocktype l/u8/bytes u64/pos
+    test
+        in b"/x40" u64:0
+        out tupNew: true u64:1 }
+        in b"/x7f" u64:0
+        out tupNew: true u64:1 }
+        in b"/x7d" u64:0
+        out tupNew: false u64:0 }
+    const u64/n len /bytes.
+    if ge /pos /n } return tupNew: false /pos }.
+    const u8/first get /bytes /pos.
+    if or eq /first u8:99 } eq /first u8:100
+        return tupNew: false /pos }.
+    let u64/p /pos.
+    let u64/res u64:0.
+    let u32/shift u32:0.
+    let u32/i u32:0.
+    while lt /i u32:5
+        if ge /p /n } return tupNew: false /pos }.
+        const u8/b get /bytes /p.
+        set /p add /p u64:1.
+        set /res
+            bitOr /res
+                shl conv u64: bitAnd /b u8:127 } } /shift.
+        set /shift add /shift u32:7.
+        if eq bitAnd /b u8:128 } u8:0
+            if
+                and
+                    lt /shift u32:64
+                    ne bitAnd /b u8:64 } u8:0
+                set /res
+                    bitOr /res
+                        shl u64:18446744073709551615 /shift.
+            const i64/signed bitcast i64: /res.
+            if lt /signed i64:0
+                if eq /signed i64:-64 } return tupNew: true /p }.
+                if eq /signed i64:-1 } return tupNew: true /p }.
+                if eq /signed i64:-2 } return tupNew: true /p }.
+                if eq /signed i64:-5 } return tupNew: true /p }.
+                if eq /signed i64:-16 } return tupNew: true /p }.
+                if eq /signed i64:-17 } return tupNew: true /p }.
+                return tupNew: false /pos }.
+            if gt /signed i64:4294967295
+                return tupNew: false /pos }.
+            return tupNew: true /p }.
+        set /i add /i u32:1.
+    tupNew: false /pos }.
+
+: Skips a WebAssembly `memarg` (`align_flags`, optional `mem_idx`,
+: `offset`) at `pos` -> `(ok, nextPos)`.
+pub v/tup: b u64 }/skipMemarg l/u8/bytes u64/pos
+    const tup: b u32 u64 }/af readUlebU32 /bytes /pos.
+    if not field /af u32:0 } return tupNew: false /pos }.
+    let u64/p field /af u32:2.
+    if ne bitAnd field /af u32:1 } u32:64 } u32:0
+        const tup: b u32 u64 }/mi readUlebU32 /bytes /p.
+        if not field /mi u32:0 } return tupNew: false /pos }.
+        set /p field /mi u32:2.
+    skipLeb /bytes /p u64:10.
+
+: Appends `val` encoded as ULEB128 to `out`.
+pub v/void/pushUlebU32 u32/val buf/u8/out
+    let u32/v /val.
+    let b/more true.
+    while /more
+        let u8/byte conv u8: bitAnd /v u32:127.
+        set /v shr /v u32:7.
+        if ne /v u32:0
+            set /byte bitOr /byte u8:128.
+        else
+            set /more false.
+        bufPush /out /byte.
+
+: Appends `val` encoded as `s32` SLEB128 to `out`.
+pub v/void/pushSlebI32 i32/val buf/u8/out
+    let i32/v /val.
+    let b/more true.
+    while /more
+        const u8/byte
+            conv u8: bitAnd bitcast u32: /v } u32:127.
+        set /v shr /v u32:7.
+        const b/signBit ne bitAnd /byte u8:64 } u8:0.
+        const b/done
+            or
+                and eq /v i32:0 } not /signBit
+                and eq /v i32:-1 } /signBit.
+        if /done
+            bufPush /out /byte.
+            set /more false.
+        else
+            bufPush /out bitOr /byte u8:128.
+
+: Appends `val` encoded as `s64` SLEB128 to `out`.
+pub v/void/pushSlebI64 i64/val buf/u8/out
+    let i64/v /val.
+    let b/more true.
+    while /more
+        const u8/byte
+            conv u8: bitAnd bitcast u64: /v } u64:127.
+        set /v shr /v u32:7.
+        const b/signBit ne bitAnd /byte u8:64 } u8:0.
+        const b/done
+            or
+                and eq /v i64:0 } not /signBit
+                and eq /v i64:-1 } /signBit.
+        if /done
+            bufPush /out /byte.
+            set /more false.
+        else
+            bufPush /out bitOr /byte u8:128.
+
+: Appends a length-prefixed UTF-8 export `name` to `out`.
+pub v/void/pushName l/u8/name buf/u8/out
+    pushUlebU32 conv u32: len /name } /out.
+    bufExtend /out /name.
+
+: Appends WebAssembly section `secId` with `payload` to `out`.
+pub v/void/pushSection u8/secId l/u8/payload buf/u8/out
+    bufPush /out /secId.
+    pushUlebU32 conv u32: len /payload } /out.
+    bufExtend /out /payload.
