@@ -90,27 +90,7 @@ impl CrateBucket {
             Some("formats") => Self::StdFormats,
             Some("renderer") => Self::StdRenderer,
             Some("runtime") => Self::StdRuntime,
-            Some(
-                "assert"
-                | "bigint"
-                | "bootstrap_bundler"
-                | "bytes"
-                | "dc"
-                | "dc_val"
-                | "dcmst"
-                | "dcs"
-                | "dctf"
-                | "format"
-                | "i128"
-                | "math"
-                | "rat"
-                | "stager3_to_stagel3"
-                | "u128"
-                | "utilities",
-            ) => Self::StdCore,
-            Some(_) if segs.len() == 2 => Self::StdCore,
-            None => Self::StdCore,
-            Some(_) => Self::Umbrella,
+            _ => Self::StdCore,
         }
     }
 }

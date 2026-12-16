@@ -410,29 +410,10 @@ fn parse_module_deps_for_lint(
 fn std_top_domain_crate_for_ns(ns: &str) -> Option<String> {
     let rest = ns.strip_prefix("std/")?;
     let first = rest.split('/').next()?;
-    if matches!(
-        first,
-        "assert"
-            | "bigint"
-            | "bootstrap_bundler"
-            | "bytes"
-            | "dc"
-            | "dc_val"
-            | "dcmst"
-            | "dcs"
-            | "dctf"
-            | "format"
-            | "i128"
-            | "math"
-            | "rat"
-            | "stager3_to_stagel3"
-            | "u128"
-            | "utilities"
-    ) || !rest.contains('/')
-    {
-        return Some("std::<core>".to_owned());
+    match first {
+        "formats" | "renderer" | "runtime" => Some(format!("std/{first}")),
+        _ => Some("std::<core>".to_owned()),
     }
-    Some(format!("std/{first}"))
 }
 
 fn std_formats_subcrate_for_ns(ns: &str) -> Option<String> {

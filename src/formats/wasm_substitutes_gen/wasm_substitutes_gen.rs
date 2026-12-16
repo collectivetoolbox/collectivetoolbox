@@ -165,10 +165,11 @@ pub fn substitutes_output_dir(repo_root: &Path) -> PathBuf {
 
 fn codegen_fingerprint_sha256() -> [u8; 32] {
     let mut hasher = Sha256::new();
-    hasher.update(b"ctb-graph-substitutes-codegen-v3.0");
+    hasher.update(b"ctb-graph-substitutes-codegen-v3.1");
     hasher.update(SYSTEM_WASM_SUBSTITUTE_DISCOVERY_VERSION.to_le_bytes());
     hasher.update(WASM_RESOURCE_ACCOUNTING_VERSION.to_le_bytes());
     hasher.update(include_bytes!("wasm_substitutes_gen.rs"));
+    hasher.update(include_bytes!("emit_and_sync.rs"));
     hasher.update(transpiler_fingerprint_sha256());
     hasher.update(graph_to_rust_fingerprint_sha256());
     hasher.finalize().into()

@@ -67,10 +67,14 @@ pub struct TranspileWasmOptions<'a> {
 #[must_use]
 pub fn transpiler_fingerprint_sha256() -> [u8; 32] {
     let mut hasher = Sha256::new();
-    hasher.update(b"ctb-wasm-to-rust-v5");
+    hasher.update(b"ctb-wasm-to-rust-v5.1");
     hasher.update(WASM_RESOURCE_ACCOUNTING_VERSION.to_le_bytes());
     hasher.update(include_bytes!("wasm_to_rust.rs"));
+    hasher.update(include_bytes!("wasm_to_rust/emit_module.rs"));
+    hasher.update(include_bytes!("wasm_to_rust/lower_ctrl.rs"));
+    hasher.update(include_bytes!("wasm_to_rust/lower_ops.rs"));
     hasher.update(include_bytes!("wasm_quota.rs"));
+    hasher.update(include_bytes!("wasm_quota/instrument.rs"));
     hasher.finalize().into()
 }
 

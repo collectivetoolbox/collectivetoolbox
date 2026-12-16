@@ -68,13 +68,18 @@ pub use types::{
 #[must_use]
 pub fn graph_to_rust_fingerprint_sha256() -> [u8; 32] {
     let mut hasher = Sha256::new();
-    hasher.update(b"ctb-graph-to-rust-v3.1");
+    hasher.update(b"ctb-graph-to-rust-v3.2");
     hasher.update(include_bytes!("graph_to_rust.rs"));
     hasher.update(include_bytes!("graph_to_rust/ast.rs"));
     hasher.update(include_bytes!("graph_to_rust/decode.rs"));
     hasher.update(include_bytes!("graph_to_rust/types.rs"));
     hasher.update(include_bytes!("graph_to_rust/typecheck.rs"));
+    hasher.update(include_bytes!("graph_to_rust/typecheck/check_expr.rs"));
+    hasher.update(include_bytes!("graph_to_rust/typecheck/check_ops.rs"));
+    hasher.update(include_bytes!("graph_to_rust/typecheck/liveness.rs"));
     hasher.update(include_bytes!("graph_to_rust/emit.rs"));
+    hasher.update(include_bytes!("graph_to_rust/emit/expr.rs"));
+    hasher.update(include_bytes!("graph_to_rust/emit/ops_and_match.rs"));
     hasher.update(include_bytes!(
         "../../wasm_substitute_rt/graph_rt.rs"
     ));
