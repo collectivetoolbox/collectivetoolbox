@@ -479,7 +479,7 @@ fn existing_metadata(path: &Path) -> Result<Option<std::fs::Metadata>> {
     clippy::arithmetic_side_effects,
     reason = "Standard repository test boilerplate"
 )]
-mod tests {
+pub(super) mod tests {
     use super::*;
     use crate::args::default_verify_args;
     use crate::verifier::run_csc_verify;
@@ -1341,14 +1341,14 @@ mod tests {
 
     #[cfg(unix)]
     #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-    enum UnixTestStreamCarrier {
+    pub(super) enum UnixTestStreamCarrier {
         NativeXattr(&'static str),
         WindowsAdsAlongside(&'static str),
     }
 
     #[cfg(unix)]
     impl UnixTestStreamCarrier {
-        fn probe(
+        pub(super) fn probe(
             directory: &Path,
             preferred_user_xattr: &'static str,
         ) -> Result<Self> {
@@ -1384,7 +1384,7 @@ mod tests {
             Ok(carrier)
         }
 
-        const fn stream_name(self) -> &'static str {
+        pub(super) const fn stream_name(self) -> &'static str {
             match self {
                 Self::NativeXattr(name) | Self::WindowsAdsAlongside(name) => {
                     name
@@ -1392,7 +1392,7 @@ mod tests {
             }
         }
 
-        fn create_options(self) -> ArchiveCreateOptions {
+        pub(super) fn create_options(self) -> ArchiveCreateOptions {
             let mut options = ArchiveCreateOptions::default();
             if matches!(self, Self::WindowsAdsAlongside(_)) {
                 options.apple_read.read_windows_ads = true;
@@ -1400,7 +1400,7 @@ mod tests {
             options
         }
 
-        fn write_source_stream(
+        pub(super) fn write_source_stream(
             self,
             target_file: &Path,
             payload: &[u8],

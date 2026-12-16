@@ -42,7 +42,7 @@ See full license information at the end of this file.
 use crate::utilities::*;
 use super::*;
 
-fn get_enum_catchall(
+pub(super) fn get_enum_catchall(
     ctx: &TranslationContext<'_>,
     owner: &[String],
     name: &str,
@@ -62,7 +62,7 @@ fn get_enum_catchall(
     "Unknown"
 }
 
-fn emit_attr_validation(
+pub(super) fn emit_attr_validation(
     w: &mut CodeWriter,
     current: &ClassSpec,
     attr: &ResolvedAttr,

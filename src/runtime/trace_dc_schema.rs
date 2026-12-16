@@ -1888,17 +1888,20 @@ mod tests {
         for ch in child.to_dc_string()?.chars() {
             req_input.push_char(ch);
         }
-        req_input.push_char(dc::DC_STRING_OPEN);
-        req_input.push_char(DcChar::from_char('!'));
-        req_input.push_char(dc::DC_STRING_CLOSE);
+        "!".encode_dc_mixed(&mut req_input)?;
 
         let limits =
-            DcWasmResourceLimits::default().with_max_wasm_instructions(50);
+            DcWasmResourceLimits::default().with_max_instructions_per_step(50);
+        let shared_quota =
+            ctb_formats_dcstring::converters::wasm::SharedWasmTaskQuota::new(
+                limits,
+            );
         let mut session =
-            DcWasmSession::from_dc_wasm(&parent, &req_input, Some(limits))?;
+            DcWasmSession::from_dc_wasm(&parent, &req_input, None)?
+                .with_shared_task_quota(shared_quota)?;
         let mut ctx = ExecutionContext::new(false)
             .with_privilege_decision(
-                Privilege::ComputeQuota,
+                Privilege::ExcessiveCompute,
                 PermissionDecision::Allow,
             )
             .with_compute_quota_grant(500);
@@ -1908,7 +1911,7 @@ mod tests {
         assert!(trace.events.iter().any(|e| matches!(
             e,
             WasmTraceEvent::ResourceInterruption {
-                interruption: WasmResourceInterruption::ComputeQuotaExhausted { .. },
+                interruption: Some(WasmResourceInterruption::ComputeQuotaExhausted { .. }),
                 decision: PermissionDecision::Allow,
                 ..
             }
@@ -1928,7 +1931,7 @@ mod tests {
             DcWasmSession::from_dc_wasm(&parent, &DcMstring::new(), None)?;
         let mut opposing_ctx = ExecutionContext::new(false)
             .with_privilege_decision(
-                Privilege::ComputeQuota,
+                Privilege::ExcessiveCompute,
                 PermissionDecision::Deny,
             );
         let replayed = opposing_ctx.replay_wasm_session_from_log(

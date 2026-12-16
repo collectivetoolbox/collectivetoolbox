@@ -602,12 +602,13 @@ pub fn decompress_bounded<S: DetectionSource + ?Sized>(
     clippy::arithmetic_side_effects,
     reason = "Standard repository test boilerplate"
 )]
-mod tests {
+pub(super) mod tests {
     use super::*;
+    use crate::guess_format_report;
 
 
     /// Builds a synthetic `CscJournal4` payload for decompression chain tests.
-    fn csc_journal_v4_bytes() -> Vec<u8> {
+    pub(super) fn csc_journal_v4_bytes() -> Vec<u8> {
         let mut data = Vec::new();
         data.extend_from_slice(b"CTBCSCJ\x04");
         data.extend_from_slice(

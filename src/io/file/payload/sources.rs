@@ -29,16 +29,16 @@ use super::*;
 
 /// A payload source reading from an on-disk file.
 pub struct DiskPayloadSource {
-    path: PathBuf,
-    file: File,
-    size: u64,
-    extents: Vec<Extent>,
-    original_metadata: std::fs::Metadata,
+    pub(super) path: PathBuf,
+    pub(super) file: File,
+    pub(super) size: u64,
+    pub(super) extents: Vec<Extent>,
+    pub(super) original_metadata: std::fs::Metadata,
     #[cfg(unix)]
-    orig_times: Option<(FileTime, FileTime)>,
-    opened_with_noatime: bool,
-    snapshot: Option<SourceSnapshot>,
-    warnings: Vec<String>,
+    pub(super) orig_times: Option<(FileTime, FileTime)>,
+    pub(super) opened_with_noatime: bool,
+    pub(super) snapshot: Option<SourceSnapshot>,
+    pub(super) warnings: Vec<String>,
 }
 
 #[cfg(unix)]

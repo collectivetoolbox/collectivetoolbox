@@ -652,6 +652,10 @@ pub(super) fn try_update_existing_regular_entity(
 )]
 mod tests {
     use super::*;
+    use crate::entity::{FileIdentity, FileOrigin};
+    use crate::metadata::FileTimestamps;
+    use crate::payload::MemoryPayloadSource;
+    use std::fs;
 
     #[crate::ctb_test]
     fn test_write_file_durable_replacement_and_failure_cleanup() -> Result<()> {

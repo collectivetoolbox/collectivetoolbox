@@ -42,7 +42,7 @@ See full license information at the end of this file.
 use crate::utilities::*;
 use super::*;
 
-fn is_numeric_switch_in_class(
+pub(super) fn is_numeric_switch_in_class(
     attr_name: &str,
     class: &ClassSpec,
 ) -> Option<bool> {
@@ -108,7 +108,7 @@ fn find_first_member_type<'a>(
     None
 }
 
-fn is_numeric_switch_attr(attr_name: &str, root: &ClassSpec) -> bool {
+pub(super) fn is_numeric_switch_attr(attr_name: &str, root: &ClassSpec) -> bool {
     if let Some(DataType::SwitchType { cases, .. }) =
         find_first_member_type(attr_name, root)
     {
@@ -127,7 +127,7 @@ pub(crate) fn is_signed_int_type(dt: &DataType) -> bool {
     }
 }
 
-fn is_lossless_integer_conversion(from: &DataType, to: &DataType) -> bool {
+pub(super) fn is_lossless_integer_conversion(from: &DataType, to: &DataType) -> bool {
     let from_native = kaitai_primitive_to_native(from);
     let to_native = kaitai_primitive_to_native(to);
     match (from_native, to_native) {
@@ -279,7 +279,7 @@ pub(crate) fn is_numeric_switch_call(
     false
 }
 
-fn widen_expr(
+pub(super) fn widen_expr(
     expr: &Expr,
     expr_str: &str,
     from_type: Option<&DataType>,

@@ -43,12 +43,12 @@ use std/formats/dcdata/graph_client:
     capU128ListRes capTripleListRes tripleRec capBoolRes propEntry
     capPropListRes queryNodeRaw queryNodeExpanded
     queryNodesByExactTokens queryTriples isDirectStatementPresent
-    queryMultiProperty hasEntityClassDef collectEquivClass
+    queryMultiProperty collectEquivClass
 }.
 use std/formats/dcdata/graph_client_wasm:
-    resolveStageLOrRDecomp resolveWasmDecomp expandWasmTokens
-    execPureWasmBytesToRawBytes execPureWasmToRawBytes
-    execPureWasmBytesStep execPureWasmStep
+    hasEntityClassDef resolveStageLOrRDecomp resolveWasmDecomp
+    expandWasmTokens execPureWasmBytesToRawBytes
+    execPureWasmToRawBytes execPureWasmBytesStep execPureWasmStep
 }.
 use std/formats/dcstring/bundler_scan:
     snapshotModulePathHdrMode

@@ -456,9 +456,9 @@ use super::*;
 // 3. ZIP Central Directory Inspector & Container Signatures
 // ---------------------------------------------------------------------------
 
-const ZIP_LOCAL_HEADER_MAGIC: [u8; 4] = [0x50, 0x4B, 0x03, 0x04];
-const ZIP_CENTRAL_HEADER_MAGIC: [u8; 4] = [0x50, 0x4B, 0x01, 0x02];
-const ZIP_EOCD_MAGIC: [u8; 4] = [0x50, 0x4B, 0x05, 0x06];
+pub(super) const ZIP_LOCAL_HEADER_MAGIC: [u8; 4] = [0x50, 0x4B, 0x03, 0x04];
+pub(super) const ZIP_CENTRAL_HEADER_MAGIC: [u8; 4] = [0x50, 0x4B, 0x01, 0x02];
+pub(super) const ZIP_EOCD_MAGIC: [u8; 4] = [0x50, 0x4B, 0x05, 0x06];
 const ZIP64_EOCD_LOCATOR_MAGIC: [u8; 4] = [0x50, 0x4B, 0x06, 0x07];
 
 /// Summary of an individual file or directory entry in a ZIP container.

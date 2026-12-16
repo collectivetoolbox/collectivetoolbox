@@ -583,7 +583,7 @@ pub fn guess_file(file: &File) -> Result<FormatId> {
     clippy::arithmetic_side_effects,
     reason = "Standard repository test boilerplate"
 )]
-mod tests {
+pub(crate) mod tests {
     use super::*;
 
 
@@ -628,7 +628,7 @@ mod tests {
     }
 
 
-    fn csc_journal_v4_bytes() -> Vec<u8> {
+    pub(crate) fn csc_journal_v4_bytes() -> Vec<u8> {
         let mut data = Vec::new();
         data.extend_from_slice(b"CTBCSCJ\x04");
         data.extend_from_slice(

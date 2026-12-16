@@ -826,7 +826,7 @@ mod tests {
     #[ctb_test]
     fn test_gzipped_csc_journal_v4_chain_identifies_version() {
         let compressed = ctb_formats_compression::compress(
-            &csc_journal_v4_bytes(),
+            &crate::convenience_bytes_and_files::tests::csc_journal_v4_bytes(),
             crate::SupportedCompressionFormat::Gzip,
         )
         .unwrap();
@@ -848,7 +848,7 @@ mod tests {
     #[ctb_test]
     fn test_compat_uncompress_identifies_csc_journal_v4() {
         let compressed = ctb_formats_compression::compress(
-            &csc_journal_v4_bytes(),
+            &crate::convenience_bytes_and_files::tests::csc_journal_v4_bytes(),
             crate::SupportedCompressionFormat::Gzip,
         )
         .unwrap();

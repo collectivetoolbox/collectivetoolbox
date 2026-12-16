@@ -1234,13 +1234,13 @@ pub fn validate_and_copy_dcmm_stream_with_options<
     clippy::arithmetic_side_effects,
     reason = "Standard repository test boilerplate"
 )]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use ctb_formats_dcdata::dc_char::DcCharExt;
 
 
-    struct OneByteReader<'a> {
-        slice: &'a [u8],
+    pub(crate) struct OneByteReader<'a> {
+        pub(crate) slice: &'a [u8],
     }
 
     impl std::io::Read for OneByteReader<'_> {

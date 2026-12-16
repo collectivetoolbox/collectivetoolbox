@@ -1350,14 +1350,14 @@ pub(super) fn numeric_bound_to_integer(
     }
 }
 
-pub(super) fn parse_bound(expr: &str) -> Option<malachite::Integer> {
+pub(crate) fn parse_bound(expr: &str) -> Option<malachite::Integer> {
     let bound =
         ctb_formats_dcdata::syntax::NumericBoundValue::parse_dsl_bound(expr)
             .ok()?;
     Some(numeric_bound_to_integer(bound))
 }
 
-pub(super) fn number_satisfies_subtype(
+pub(crate) fn number_satisfies_subtype(
     val: &malachite::Integer,
     subtype: &SubtypeConstraint,
     resolver: &dyn SyntaxRuleResolver,

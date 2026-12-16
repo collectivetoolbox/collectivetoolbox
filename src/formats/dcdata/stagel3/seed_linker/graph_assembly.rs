@@ -1190,7 +1190,8 @@ mod tests {
         let handle = std::thread::Builder::new()
             .stack_size(8 * 1024 * 1024)
             .spawn(move || -> Result<()> {
-                use super::super::eval::{RoutineOutcome, StageLWorkspaceVm};
+                use crate::stagel3::eval::{RoutineOutcome, StageLWorkspaceVm};
+                use super::super::workspace_api::tests::Stager3VmCompiler;
                 let sg = SeedGraphIndex::shared()?;
                 let compiler = Stager3VmCompiler::new(&sg)?;
 
@@ -1387,8 +1388,8 @@ pub v/b/verifyAll
                         .is_err(),
                         "[{label}] Host validator must reject cross-stratum pub collision"
                     );
-                    let mut raw_col = super::super::dc_tokens::sl3_to_dc_tokens(s1_col)?;
-                    raw_col.extend(super::super::dc_tokens::sr3_to_dc_tokens(s2_col)?);
+                    let mut raw_col = crate::stagel3::dc_tokens::sl3_to_dc_tokens(s1_col)?;
+                    raw_col.extend(crate::stagel3::dc_tokens::sr3_to_dc_tokens(s2_col)?);
                     assert!(
                         matches!(
                             compiler.run_raw(&raw_col)?,

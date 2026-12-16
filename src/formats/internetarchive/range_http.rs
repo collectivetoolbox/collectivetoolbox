@@ -27,7 +27,7 @@ with this program.  If not, see <https://www.gnu.org/licenses/>.
 use crate::utilities::*;
 use super::*;
 
-fn collect_local_files(item_root: &Path) -> Result<Vec<String>> {
+pub(super) fn collect_local_files(item_root: &Path) -> Result<Vec<String>> {
     let mut local_files = Vec::new();
     collect_local_files_inner(item_root, item_root, &mut local_files)?;
     local_files.sort();
@@ -54,7 +54,7 @@ fn collect_local_files_inner(
     Ok(())
 }
 
-fn relative_archive_name(root: &Path, path: &Path) -> Result<String> {
+pub(super) fn relative_archive_name(root: &Path, path: &Path) -> Result<String> {
     let relative_path = path.strip_prefix(root).with_context(|| {
         format!("{} is not within {}", path.display(), root.display())
     })?;
@@ -67,7 +67,7 @@ fn relative_archive_name(root: &Path, path: &Path) -> Result<String> {
     Ok(parts.join("/"))
 }
 
-fn load_local_files_manifest(
+pub(super) fn load_local_files_manifest(
     item_root: &Path,
     identifier: &str,
 ) -> Result<FilesManifest> {
@@ -81,26 +81,26 @@ fn load_local_files_manifest(
 
 const CHUNK_RETRY_BASE_DELAY_MS: u64 = 500;
 
-fn fetch_live_files_manifest(identifier: &str) -> Result<FilesManifest> {
+pub(super) fn fetch_live_files_manifest(identifier: &str) -> Result<FilesManifest> {
     let bytes = fetch_live_files_xml_bytes(identifier)?;
     parse_files_manifest(identifier, &bytes)
 }
 
-fn fetch_live_files_xml_bytes(identifier: &str) -> Result<Vec<u8>> {
+pub(super) fn fetch_live_files_xml_bytes(identifier: &str) -> Result<Vec<u8>> {
     let response = perform_get(&format!(
         "https://archive.org/download/{identifier}/{identifier}{FILES_XML_SUFFIX}"
     ))?;
     response.bytes().context("Failed to read files XML body")
 }
 
-fn fetch_live_meta_xml_bytes(identifier: &str) -> Result<Vec<u8>> {
+pub(super) fn fetch_live_meta_xml_bytes(identifier: &str) -> Result<Vec<u8>> {
     let response = perform_get(&format!(
         "https://archive.org/download/{identifier}/{identifier}{META_XML_SUFFIX}"
     ))?;
     response.bytes().context("Failed to read meta XML body")
 }
 
-fn fetch_live_metadata(identifier: &str) -> Result<MetadataResponse> {
+pub(super) fn fetch_live_metadata(identifier: &str) -> Result<MetadataResponse> {
     let response =
         perform_get(&format!("https://archive.org/metadata/{identifier}"))?;
     let body = response.text().context("Failed to read metadata body")?;
@@ -175,7 +175,7 @@ fn parse_unsatisfied_content_range_total(val: &str) -> Option<u64> {
     total_part.trim().parse().ok()
 }
 
-fn part_path_for_destination(destination: &Path) -> PathBuf {
+pub(super) fn part_path_for_destination(destination: &Path) -> PathBuf {
     let mut os_str = destination.as_os_str().to_os_string();
     os_str.push(PART_FILE_SUFFIX);
     PathBuf::from(os_str)
@@ -214,7 +214,7 @@ impl Drop for TempFileCleanupGuard {
     }
 }
 
-fn commit_atomic_file(temp_path: &Path, destination: &Path) -> Result<()> {
+pub(super) fn commit_atomic_file(temp_path: &Path, destination: &Path) -> Result<()> {
     #[cfg(windows)]
     if destination.exists() {
         drop(fs::remove_file(destination));
@@ -228,7 +228,7 @@ fn commit_atomic_file(temp_path: &Path, destination: &Path) -> Result<()> {
     })
 }
 
-fn write_atomic_bytes(destination: &Path, bytes: &[u8]) -> Result<()> {
+pub(super) fn write_atomic_bytes(destination: &Path, bytes: &[u8]) -> Result<()> {
     // Reason for fallback: If destination is a bare filename without a parent directory, stage in current directory.
     let parent = destination.parent().unwrap_or_else(|| Path::new("."));
     fs::create_dir_all(parent).with_context(|| {
@@ -252,7 +252,7 @@ fn write_atomic_bytes(destination: &Path, bytes: &[u8]) -> Result<()> {
     Ok(())
 }
 
-fn fetch_download_bytes(identifier: &str, file_name: &str) -> Result<Vec<u8>> {
+pub(super) fn fetch_download_bytes(identifier: &str, file_name: &str) -> Result<Vec<u8>> {
     let url = download_url(identifier, file_name)?;
     let mut buffer = Vec::new();
     download_to_writer_chunked_range_with_http(
@@ -266,7 +266,7 @@ fn fetch_download_bytes(identifier: &str, file_name: &str) -> Result<Vec<u8>> {
     Ok(buffer)
 }
 
-fn download_live_file_chunked_range(
+pub(super) fn download_live_file_chunked_range(
     identifier: &str,
     file_name: &str,
     destination: &Path,

@@ -896,6 +896,9 @@ pub(super) fn format_dc_char(fid: FormatId) -> Result<DcChar> {
 )]
 mod tests {
     use super::*;
+    use super::super::context::tests::{
+        SampleFileRecord, SampleKind, sample_source_record,
+    };
     use crate::DcMixed;
     use crate::{DcMixedFields, DcProjectionPolicy, DcSource};
 

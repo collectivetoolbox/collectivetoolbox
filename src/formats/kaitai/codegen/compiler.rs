@@ -44,7 +44,7 @@ use crate::utilities::*;
 use std::collections::BTreeSet;
 
 use super::escape_rust_keyword;
-use super::translator::{TranslationContext, translate_expr};
+use super::translator::{self, TranslationContext, translate_expr};
 use super::writer::CodeWriter;
 use crate::expr::Expr;
 use crate::precompile::hierarchy::{

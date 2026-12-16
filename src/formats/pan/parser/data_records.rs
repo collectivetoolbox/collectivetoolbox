@@ -271,7 +271,7 @@ fn deobfuscate_pan_data_payload(payload: &[u8]) -> Result<Vec<u8>> {
         .collect())
 }
 
-fn select_schema_for_data_section(
+pub(super) fn select_schema_for_data_section(
     schemas: &[PanSchema],
     section_offset: usize,
 ) -> Option<&PanSchema> {

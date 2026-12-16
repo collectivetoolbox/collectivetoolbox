@@ -1001,6 +1001,7 @@ pub fn dcmstring_to_dcmm1(
 )]
 mod tests {
     use super::*;
+    use super::super::stream_copy::tests::OneByteReader;
     use ctb_formats_dcdata::dc_char::DcCharExt;
 
 

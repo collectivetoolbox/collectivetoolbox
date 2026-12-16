@@ -685,6 +685,7 @@ mod tests {
         select_current_records, validate_relative_artifact_path,
         write_manifest_to_path,
     };
+    use super::verifier::tests::{load_pem_certificate, seed_cached_filter_state};
 
     fn sample_manifest() -> CRLiteCacheManifest {
         CRLiteCacheManifest {

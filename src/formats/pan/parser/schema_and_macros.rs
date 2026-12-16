@@ -636,7 +636,7 @@ pub(super) fn parse_launch_payload(payload: &[u8]) -> Option<String> {
     None
 }
 
-fn parse_rc_payload(payload: &[u8], is_be: bool) -> Option<usize> {
+pub(super) fn parse_rc_payload(payload: &[u8], is_be: bool) -> Option<usize> {
     if payload.len() < 4 {
         return None;
     }

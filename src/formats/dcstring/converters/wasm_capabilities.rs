@@ -1661,7 +1661,7 @@ mod tests {
         // 1. Run with generous 16-page ceiling to populate `PURE_WASM_RESULT_CACHE`.
         let wide_limits =
             DcWasmResourceLimits::default().with_max_memory_pages(16);
-        let wide_quota = SharedWasmTaskQuota::from_limits(wide_limits);
+        let wide_quota = SharedWasmTaskQuota::new(wide_limits);
         let ok_resp = eval_pure_graph_capability_request(
             &req,
             resolver.as_ref(),
@@ -1677,7 +1677,7 @@ mod tests {
         // 4-page cached entry and must deterministically interrupt on memory ceiling!
         let tight_limits =
             DcWasmResourceLimits::default().with_max_memory_pages(2);
-        let tight_quota = SharedWasmTaskQuota::from_limits(tight_limits);
+        let tight_quota = SharedWasmTaskQuota::new(tight_limits);
         let err = eval_pure_graph_capability_request(
             &req,
             resolver.as_ref(),

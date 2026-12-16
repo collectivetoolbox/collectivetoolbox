@@ -454,6 +454,8 @@ use std::collections::HashMap;
 use crate::utilities::*;
 
 use super::DetectionSource;
+#[cfg(test)]
+use super::magic_parser::parse_magic_content;
 use super::magic_parser::{
     HierarchicalMagicRule, IndirectOp, IndirectType, MagicCond, MagicTest,
     NumOp, Offset, PascalLengthSize, RelOp,

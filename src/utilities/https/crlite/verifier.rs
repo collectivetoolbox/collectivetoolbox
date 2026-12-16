@@ -309,7 +309,7 @@ pub fn ensure_crlite_cache_ready_with_timeout(
     }
 }
 
-fn parse_crlite_timestamp_entries(
+pub(super) fn parse_crlite_timestamp_entries(
     leaf_der: &[u8],
 ) -> Result<Vec<CRLiteTimestamp>> {
     let (_, cert) = parse_x509_certificate(leaf_der).map_err(|error| {
@@ -330,7 +330,7 @@ fn parse_crlite_timestamp_entries(
     Ok(timestamps)
 }
 
-fn end_entity_serial_number(
+pub(super) fn end_entity_serial_number(
     end_entity: &CertificateDer<'_>,
 ) -> Result<Vec<u8>> {
     let (_, cert) =
@@ -340,7 +340,7 @@ fn end_entity_serial_number(
     Ok(cert.tbs_certificate.raw_serial().to_vec())
 }
 
-fn issuer_spki_bytes(intermediates: &[CertificateDer<'_>]) -> Result<Vec<u8>> {
+pub(super) fn issuer_spki_bytes(intermediates: &[CertificateDer<'_>]) -> Result<Vec<u8>> {
     let issuer = intermediates.first().ok_or_else(|| {
         anyhow::anyhow!(
             "TLS peer did not provide an issuer certificate for CRLite"
@@ -564,7 +564,7 @@ pub fn save_crlite_collection_json(json: &str) -> Result<()> {
     write_text_to_path(&path, json, "CRLite collection JSON")
 }
 
-fn write_manifest_to_path(
+pub(super) fn write_manifest_to_path(
     path: &Path,
     manifest: &CRLiteCacheManifest,
 ) -> Result<()> {
@@ -639,7 +639,7 @@ pub fn load_embedded_test_filter(name: &str) -> Result<LoadedCRLiteFilter> {
     clippy::arithmetic_side_effects,
     reason = "Standard repository test boilerplate"
 )]
-mod tests {
+pub(super) mod tests {
     use crate::bin2hex;
     use std::fs;
     use std::time::Duration;
@@ -693,7 +693,7 @@ mod tests {
     }
 
 
-    fn load_pem_certificate(name: &str) -> CertificateDer<'static> {
+    pub(crate) fn load_pem_certificate(name: &str) -> CertificateDer<'static> {
         let key = format!("fixtures/test_crlite_filters/{name}");
         let bytes = crate::https::get_https_data(&key)
             .with_context(|| format!("Missing embedded CRLite fixture {key}"))
@@ -712,7 +712,7 @@ mod tests {
             .unwrap()
     }
 
-    fn seed_cached_filter_state() {
+    pub(crate) fn seed_cached_filter_state() {
         seed_cached_filter_state_with_deltas(true);
     }
 

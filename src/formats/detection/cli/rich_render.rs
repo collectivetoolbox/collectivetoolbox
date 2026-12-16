@@ -656,6 +656,9 @@ pub(super) fn render_rich_output(
 )]
 mod tests {
     use super::*;
+    use crate::detection::types::{ConfidenceTier, DetectionCandidate};
+    use std::io::Write as _;
+    use tempfile::NamedTempFile;
 
 
     #[crate::ctb_test]

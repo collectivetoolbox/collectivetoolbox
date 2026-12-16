@@ -872,7 +872,7 @@ pub(super) fn emit_enums(w: &mut CodeWriter, current: &ClassSpec) {
     }
 }
 
-fn is_bit_type(dt: &DataType) -> bool {
+pub(super) fn is_bit_type(dt: &DataType) -> bool {
     match dt {
         DataType::Bits1 { .. } | DataType::Bits { .. } => true,
         DataType::EnumType {

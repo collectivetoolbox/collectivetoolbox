@@ -268,6 +268,8 @@ pub(super) fn materialize_apple_single_regular_entity(
 )]
 mod tests {
     use super::*;
+    use crate::payload::MemoryPayloadSource;
+    use std::fs;
 
     #[cfg(unix)]
     #[crate::ctb_test]

@@ -318,7 +318,7 @@ impl StateJournal {
         self.noatime_used
     }
 
-    fn sync_output(writer: &mut BufWriter<File>) -> Result<()> {
+    pub(super) fn sync_output(writer: &mut BufWriter<File>) -> Result<()> {
         writer.flush()?;
         writer.get_ref().sync_data()?;
         Ok(())

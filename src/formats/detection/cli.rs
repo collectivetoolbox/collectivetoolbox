@@ -788,6 +788,8 @@ pub(self) fn format_evidence(ev: &DetectionEvidence) -> String {
 )]
 mod tests {
     use super::*;
+    use std::io::Write as _;
+    use tempfile::NamedTempFile;
 
 
     #[crate::ctb_test]

@@ -695,7 +695,7 @@ mod tests {
 
         #[cfg(unix)]
         let create_options = {
-            let carrier = UnixTestStreamCarrier::probe(
+            let carrier = super::extract::tests::UnixTestStreamCarrier::probe(
                 temporary.path(),
                 "user.ctb.test",
             )?;

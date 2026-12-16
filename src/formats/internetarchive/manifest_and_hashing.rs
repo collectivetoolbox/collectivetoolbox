@@ -27,7 +27,7 @@ with this program.  If not, see <https://www.gnu.org/licenses/>.
 use crate::utilities::*;
 use super::*;
 
-fn perform_get(url: &str) -> Result<https::BlockingResponse> {
+pub(super) fn perform_get(url: &str) -> Result<https::BlockingResponse> {
     let response = https::blocking_get_response_with_backoff(url, 3)
         .with_context(|| format!("Failed to GET {url}"))?;
     if !response.is_success() {
@@ -39,7 +39,7 @@ fn perform_get(url: &str) -> Result<https::BlockingResponse> {
     Ok(response)
 }
 
-fn contains_with_client(
+pub(super) fn contains_with_client(
     client: &dyn ArchiveClient,
     target: &str,
     desired_file: &str,
@@ -56,7 +56,7 @@ fn contains_with_client(
     Ok(output)
 }
 
-fn listplain_with_client(
+pub(super) fn listplain_with_client(
     client: &dyn ArchiveClient,
     target: &str,
 ) -> Result<Vec<u8>> {
@@ -72,7 +72,7 @@ fn listplain_with_client(
     Ok(output)
 }
 
-fn metadata_with_client(
+pub(super) fn metadata_with_client(
     client: &dyn ArchiveClient,
     target: &str,
 ) -> Result<Vec<u8>> {
@@ -81,7 +81,7 @@ fn metadata_with_client(
     pretty_json_bytes(&metadata)
 }
 
-fn filesxml_with_client(
+pub(super) fn filesxml_with_client(
     client: &dyn ArchiveClient,
     target: &str,
 ) -> Result<Vec<u8>> {
@@ -89,7 +89,7 @@ fn filesxml_with_client(
     client.fetch_files_xml_bytes(&archive_target.identifier)
 }
 
-fn metaxml_with_client(
+pub(super) fn metaxml_with_client(
     client: &dyn ArchiveClient,
     target: &str,
 ) -> Result<Vec<u8>> {
@@ -97,7 +97,7 @@ fn metaxml_with_client(
     client.fetch_meta_xml_bytes(&archive_target.identifier)
 }
 
-fn download_url(identifier: &str, file_name: &str) -> Result<reqwest::Url> {
+pub(super) fn download_url(identifier: &str, file_name: &str) -> Result<reqwest::Url> {
     let mut url = reqwest::Url::parse("https://archive.org/download/")
         .context("Failed to construct download URL")?;
     {
@@ -112,7 +112,7 @@ fn download_url(identifier: &str, file_name: &str) -> Result<reqwest::Url> {
     Ok(url)
 }
 
-fn parse_files_manifest(
+pub(super) fn parse_files_manifest(
     identifier: &str,
     bytes: &[u8],
 ) -> Result<FilesManifest> {
@@ -220,7 +220,7 @@ fn is_wayback_host(host: &str) -> bool {
     host_clean.eq_ignore_ascii_case("web.archive.org")
 }
 
-fn parse_archive_target(target: &str) -> Result<ArchiveTarget> {
+pub(super) fn parse_archive_target(target: &str) -> Result<ArchiveTarget> {
     let trimmed = target.trim();
     if trimmed.is_empty() {
         bail!("An Internet Archive identifier is required");
@@ -351,7 +351,7 @@ fn parse_archive_target_path(target: &str) -> Result<ArchiveTarget> {
     })
 }
 
-fn identifier_from_metadata_name(name: &str) -> Option<String> {
+pub(super) fn identifier_from_metadata_name(name: &str) -> Option<String> {
     for suffix in KNOWN_IDENTIFIER_SUFFIXES {
         if let Some(identifier) = name.strip_suffix(suffix)
             && is_probable_identifier(identifier)
@@ -362,7 +362,7 @@ fn identifier_from_metadata_name(name: &str) -> Option<String> {
     None
 }
 
-fn is_probable_identifier(candidate: &str) -> bool {
+pub(super) fn is_probable_identifier(candidate: &str) -> bool {
     !candidate.is_empty()
         && candidate.chars().all(|character| {
             character.is_ascii_alphanumeric()
@@ -372,7 +372,7 @@ fn is_probable_identifier(candidate: &str) -> bool {
 
 const FILE_HASH_BUFFER_SIZE: usize = 65536;
 
-fn sha1_and_md5_hex_for_file(
+pub(super) fn sha1_and_md5_hex_for_file(
     path: &Path,
     file_progress: Option<&FileItemProgress>,
 ) -> Result<(String, String)> {
@@ -407,11 +407,11 @@ fn sha1_and_md5_hex_for_file(
     ))
 }
 
-fn sha1_hex_for_file(path: &Path) -> Result<String> {
+pub(super) fn sha1_hex_for_file(path: &Path) -> Result<String> {
     sha1_hex_for_file_with_progress(path, None)
 }
 
-fn sha1_hex_for_file_with_progress(
+pub(super) fn sha1_hex_for_file_with_progress(
     path: &Path,
     file_progress: Option<&FileItemProgress>,
 ) -> Result<String> {
@@ -442,11 +442,11 @@ fn sha1_hex_for_file_with_progress(
     Ok(format!("{:x}", hasher.finalize()))
 }
 
-fn md5_hex_for_file(path: &Path) -> Result<String> {
+pub(super) fn md5_hex_for_file(path: &Path) -> Result<String> {
     md5_hex_for_file_with_progress(path, None)
 }
 
-fn md5_hex_for_file_with_progress(
+pub(super) fn md5_hex_for_file_with_progress(
     path: &Path,
     file_progress: Option<&FileItemProgress>,
 ) -> Result<String> {
@@ -477,19 +477,19 @@ fn md5_hex_for_file_with_progress(
     Ok(format!("{:x}", hasher.finalize()))
 }
 
-fn sha1_hex_for_bytes(bytes: &[u8]) -> String {
+pub(super) fn sha1_hex_for_bytes(bytes: &[u8]) -> String {
     let mut hasher = Sha1::new();
     hasher.update(bytes);
     format!("{:x}", hasher.finalize())
 }
 
-fn md5_hex_for_bytes(bytes: &[u8]) -> String {
+pub(super) fn md5_hex_for_bytes(bytes: &[u8]) -> String {
     let mut hasher = Md5::new();
     hasher.update(bytes);
     format!("{:x}", hasher.finalize())
 }
 
-fn pretty_json_bytes<T: Serialize>(value: &T) -> Result<Vec<u8>> {
+pub(super) fn pretty_json_bytes<T: Serialize>(value: &T) -> Result<Vec<u8>> {
     let compact =
         serde_json::to_string(value).context("Failed to serialize JSON")?;
     let formatted = json::jq_formatted(".", &compact)

@@ -918,6 +918,12 @@ pub(super) fn materialize_regular_entity(
 )]
 mod tests {
     use super::*;
+    use crate::entity::{FileIdentity, FileOrigin};
+    use crate::materializer;
+    use crate::metadata::FileTimestamps;
+    use crate::payload::{DiskPayloadSource, MemoryPayloadSource};
+    use crate::verifier::verify_materialized_entity;
+    use std::fs;
 
     #[crate::ctb_test]
     fn test_file_backed_stream_is_written_before_publication() -> Result<()> {

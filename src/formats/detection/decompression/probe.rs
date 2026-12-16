@@ -699,6 +699,8 @@ where
 )]
 mod tests {
     use super::*;
+    use super::super::tests::csc_journal_v4_bytes;
+    use crate::guess_format_report;
 
 
     fn make_test_tar_bytes() -> Vec<u8> {

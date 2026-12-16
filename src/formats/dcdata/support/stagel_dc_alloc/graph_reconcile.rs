@@ -1296,7 +1296,7 @@ mod tests {
             })
             .context("missing @dc on factPriv")?;
         let priv_dc =
-            crate::stagel3::ast::parse_dc_shorthand(priv_dc_str(priv_sh_str))?;
+            crate::stagel3::ast::parse_dc_shorthand(priv_sh_str)?;
         let priv_sh = DcShorthand::from_global_id(priv_dc.to_u128());
 
         // 1. Both routines (despite different names, doc comments, test suites, and visibility)

@@ -789,7 +789,7 @@ mod tests {
 >0	use		common-arch
 ";
         let (rules, templates) =
-            super::super::magic_parser::parse_magic_content_with_templates(
+            crate::magic_parser::parse_magic_content_with_templates(
                 content,
             );
         let sample = [0x7f, b'E', b'L', b'F', 0x02];

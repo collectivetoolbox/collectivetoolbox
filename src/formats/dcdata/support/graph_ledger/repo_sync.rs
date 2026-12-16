@@ -381,7 +381,7 @@ fn compile_repo_unicode_general_categories_into_desired_state(
     )
 }
 
-fn plan_csv_reconciliation_items_for_repo(
+pub(super) fn plan_csv_reconciliation_items_for_repo(
     repo_root: &Path,
     existing_nodes: &[LedgerNode],
     _committed_pairs: &[(

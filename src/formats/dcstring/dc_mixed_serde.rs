@@ -775,6 +775,7 @@ fn decode_natural_node(
 )]
 mod tests {
     use super::*;
+    use self::context::tests::{SampleFileRecord, sample_source_record};
     use crate::DcMixed;
     use crate::{DcMixedFields, DcProjectionPolicy, DcSource};
 

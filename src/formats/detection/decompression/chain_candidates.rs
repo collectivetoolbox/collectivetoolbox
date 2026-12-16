@@ -667,6 +667,7 @@ pub fn build_compat_candidate(
 )]
 mod tests {
     use super::*;
+    use crate::guess_format_report;
 
 
     fn make_test_tar_bytes() -> Vec<u8> {

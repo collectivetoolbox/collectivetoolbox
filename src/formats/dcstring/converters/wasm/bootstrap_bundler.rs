@@ -1453,7 +1453,7 @@ mod tests {
             ("f64 signature", raw_f64_sig_wasm),
         ] {
             assert!(
-                super::super::wasm_quota::instrument_wasm_module_bytes(raw_wasm)
+                crate::converters::wasm_quota::instrument_wasm_module_bytes(raw_wasm)
                     .is_err(),
                 "Raw WASM module ({label}) must be rejected by instrument_wasm_module_bytes"
             );

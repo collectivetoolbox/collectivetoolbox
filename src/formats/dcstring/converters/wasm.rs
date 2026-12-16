@@ -1143,6 +1143,15 @@ impl FromNeBytesExt for i64 {}
 
 #[cfg(test)]
 #[allow(
+    clippy::unwrap_used,
+    reason = "FormatId::I32 always has an assigned Dc ID in tests"
+)]
+pub(crate) fn i32_type_dc() -> DcChar {
+    DcChar::from_u128(FormatId::I32.dc_id().unwrap())
+}
+
+#[cfg(test)]
+#[allow(
     clippy::panic,
     clippy::expect_used,
     clippy::unwrap_used,
@@ -1157,11 +1166,6 @@ mod tests {
     use crate::{DcMixedEncode, DcMstring};
     use ctb_formats_dcdata::DcShorthand;
     use ctb_formats_dcdata::tinywasm::{Module, Store};
-
-
-    fn i32_type_dc() -> DcChar {
-        DcChar::from_u128(FormatId::I32.dc_id().unwrap())
-    }
 
     fn wasm_try_table_doc(catches: &[Vec<i64>]) -> Result<DcMstring> {
         let mut doc = DcMstring::new();

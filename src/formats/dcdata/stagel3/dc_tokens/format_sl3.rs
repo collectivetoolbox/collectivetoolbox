@@ -100,7 +100,7 @@ mod tests {
     #[crate::ctb_test]
     fn test_strict_79_col_formatter_splits_overlong_literals_and_wraps_headers()
     {
-        use super::super::eval::{
+        use crate::stagel3::eval::{
             run_module_inline_tests, run_sr3_module_inline_tests,
         };
 

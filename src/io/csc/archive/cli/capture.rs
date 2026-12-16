@@ -201,18 +201,18 @@ impl CaptureSource for FilesystemCapture {
     }
 }
 
-struct CaptureRequest<'a> {
-    sources: &'a [PathBuf],
-    archive: &'a Path,
-    plan: &'a SourcePlan,
-    continue_on_error: bool,
-    recovered: Option<&'a JournalReader>,
-    journal: bool,
-    options: &'a ArchiveCreateOptions,
+pub(super) struct CaptureRequest<'a> {
+    pub(super) sources: &'a [PathBuf],
+    pub(super) archive: &'a Path,
+    pub(super) plan: &'a SourcePlan,
+    pub(super) continue_on_error: bool,
+    pub(super) recovered: Option<&'a JournalReader>,
+    pub(super) journal: bool,
+    pub(super) options: &'a ArchiveCreateOptions,
 }
 
 #[cfg(test)]
-fn create_archive<W: ArchiveOutput>(
+pub(super) fn create_archive<W: ArchiveOutput>(
     output: W,
     sources: &[PathBuf],
     archive: &Path,

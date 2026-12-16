@@ -644,7 +644,7 @@ pub fn bundle_dc_module_for_wasm_converter(
     clippy::arithmetic_side_effects,
     reason = "Standard repository test boilerplate"
 )]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use crate::support::graph_ledger::single_valued_property_set;
     use crate::support::stagel_dc_alloc::{
@@ -694,18 +694,18 @@ mod tests {
     }
 
 
-    struct Stager3VmCompiler {
+    pub(crate) struct Stager3VmCompiler {
         vm: super::eval::StageLWorkspaceVm,
         mod_idx: usize,
-        eval_cfg: super::eval::EvalConfig,
+        pub(crate) eval_cfg: super::eval::EvalConfig,
     }
 
     impl Stager3VmCompiler {
-        fn new(seed_graph: &SeedGraphIndex) -> Result<Self> {
+        pub(crate) fn new(seed_graph: &SeedGraphIndex) -> Result<Self> {
             Self::new_with_quota(seed_graph, 250_000_000)
         }
 
-        fn new_with_quota(
+        pub(crate) fn new_with_quota(
             seed_graph: &SeedGraphIndex,
             compute_quota: u64,
         ) -> Result<Self> {
@@ -751,7 +751,7 @@ mod tests {
                 .context("Expected stager3ToStagel3 module in workspace")?;
             let eval_cfg = EvalConfig {
                 compute_quota,
-                max_call_depth: 50,
+                max_call_depth: 128,
                 max_seq_elems: 4_194_304,
             };
             let vm = StageLWorkspaceVm::from_validated_workspace(
@@ -765,7 +765,7 @@ mod tests {
             })
         }
 
-        fn run_raw(
+        pub(crate) fn run_raw(
             &self,
             in_tokens: &[DcChar],
         ) -> Result<super::eval::RoutineOutcome> {
@@ -784,7 +784,7 @@ mod tests {
                 .call_routine(self.mod_idx, "stager3ToStagel3", vec![arg])
         }
 
-        fn decode_tokens(bytes: &[u8]) -> Result<Vec<DcChar>> {
+        pub(crate) fn decode_tokens(bytes: &[u8]) -> Result<Vec<DcChar>> {
             let mut out = Vec::new();
             let mut pos = 0usize;
             while pos < bytes.len() {
@@ -799,7 +799,7 @@ mod tests {
             Ok(out)
         }
 
-        fn compile_tokens(&self, in_tokens: &[DcChar]) -> Result<Vec<DcChar>> {
+        pub(crate) fn compile_tokens(&self, in_tokens: &[DcChar]) -> Result<Vec<DcChar>> {
             use super::eval::{RoutineOutcome, Value};
 
             let out = self.run_raw(in_tokens)?;

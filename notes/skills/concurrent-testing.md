@@ -22,40 +22,49 @@ Use the recipes below to run cross-crate test suites with full process-level par
 
 ---
 
-## Recipe 1: True Cross-Crate Parallel Test Execution (Recommended Default)
+## Recipe 1: Full-Workspace `--keep-going` Sweep & True Cross-Crate Parallel Test Execution (Recommended Default)
+
+> **CRITICAL RULE FOR MASS REFACTORS & WORKSPACE-WIDE TEST FIXES**:
+> Running anything less than **100% of the workspace (`--workspace`) at once** during an initial mass build/test sweep is **strongly discouraged**. Picking off a small `-p` crate subset (or omitting `--keep-going`) causes Cargo to halt at the first broken crate per pass, wasting minutes spinning wheels one crate at a time across a 100+ crate workspace.
+> 1. **Always sweep 100% of the workspace up front with `--workspace --tests --keep-going`**:
+>    ```bash
+>    cargo check --workspace --tests --keep-going --offline --target=x86_64-unknown-linux-musl
+>    ```
+>    This surfaces **every** compile and `#[cfg(test)]` failure across all independent crates in a single pass so you can fix them in one batch.
+> 2. **Compile and launch 100% of the workspace test binaries concurrently** (`--workspace --no-run --message-format=json` into the worker pool below, streaming results as each binary finishes).
+> 3. **Only run targeted `-p <crate>` subsets *after* the full-workspace run is underway and results have started returning** (for example, in a worktree or follow-up check to validate fixes on specific failing crates while the remaining test binaries keep running).
 
 Instead of spawning multiple `cargo test` processes against separate `CARGO_TARGET_DIR` trees (which duplicates `40+ GB` of artifacts and races on `built/ctoolbox.rsrc`), split **parallel compilation** from **parallel execution**:
 
-1. Compile all target crates' unit and integration test binaries in **one** shared parallel Cargo pass (`--no-run --message-format=json`).
-2. Execute the emitted test binaries concurrently across a process pool (holding **zero** Cargo directory locks while keeping every binary inside `<workspace>/target/x86_64-unknown-linux-musl/debug/deps/` so `.rsrc` resolution works automatically).
+1. Compile the workspace's unit and integration test binaries in **one** shared parallel Cargo pass (`--workspace --no-fail-fast --no-run --message-format=json`).
+2. Execute all emitted test binaries concurrently across a process pool (holding **zero** Cargo directory locks while keeping every binary inside `<workspace>/target/x86_64-unknown-linux-musl/debug/deps/` so `.rsrc` resolution works automatically), streaming `[OK]` / `[FAIL]` lines as each binary completes so you can inspect early failures immediately.
 
 ```bash
 python3 - <<'PY'
 import concurrent.futures, json, os, subprocess, sys, time
 
-CRATES = [
-    "ctb-formats-dcdata",
-    "ctb-formats-stagel",
-    "ctb-formats-dcstring",
-    "ctb-formats-conversion",
-    "ctb-wasm-substitute-rt",
-    "ctb-wasm-substitutes-gen",
-    "ctb-runtime",
-    "ctb-renderer",
-]
+# Default to 100% of the workspace (`--workspace`). Only narrow to `CRATES = [...]`
+# to re-verify specific failures AFTER a full-workspace sweep has started returning!
+USE_FULL_WORKSPACE = True
+CRATES = []
 # Optional substring skip list for multi-hour ignored/soak targets if needed:
 SKIP_BIN_PREFIXES = ()
-MAX_PARALLEL_BINS = min(8, os.cpu_count() or 4)
+MAX_PARALLEL_BINS = min(12, os.cpu_count() or 4)
 
 cmd = [
     "cargo", "test", "--offline",
     "--target=x86_64-unknown-linux-musl",
+    "--no-fail-fast",
     "--no-run", "--message-format=json",
 ]
-for c in CRATES:
-    cmd.extend(["-p", c])
+if USE_FULL_WORKSPACE:
+    cmd.append("--workspace")
+else:
+    for c in CRATES:
+        cmd.extend(["-p", c])
 
-print(f"[1/2] Compiling test binaries for {len(CRATES)} crates...")
+scope_label = "entire workspace (--workspace)" if USE_FULL_WORKSPACE else f"{len(CRATES)} crates"
+print(f"[1/2] Compiling test binaries for {scope_label}...", flush=True)
 t0 = time.perf_counter()
 proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, text=True)
 test_bins = []
@@ -68,38 +77,53 @@ for line in proc.stdout:
     if msg.get("reason") == "compiler-artifact" and msg.get("profile", {}).get("test"):
         exe = msg.get("executable")
         if exe and not os.path.basename(exe).startswith(SKIP_BIN_PREFIXES):
-            test_bins.append((msg["target"]["name"], exe))
+            pkg = msg["package_id"].split("/")[-1].split("#")[0]
+            test_bins.append((pkg, msg["target"]["name"], exe))
 rc = proc.wait()
 if rc != 0:
-    sys.exit(rc)
-print(f"Compiled {len(test_bins)} test binaries in {time.perf_counter() - t0:.1f}s.")
+    print(f"WARNING: cargo test --no-run exited with {rc}; running {len(test_bins)} compiled binaries while you fix remaining compile errors!", flush=True)
+print(f"Compiled {len(test_bins)} test binaries in {time.perf_counter() - t0:.1f}s.", flush=True)
+
+sysroot = subprocess.check_output(["rustc", "--print", "sysroot"], text=True).strip()
+host_triple = next(
+    ln.split(": ", 1)[1].strip()
+    for ln in subprocess.check_output(["rustc", "-vV"], text=True).splitlines()
+    if ln.startswith("host: ")
+)
+ld_dirs = [f"{sysroot}/lib", f"{sysroot}/lib/rustlib/{host_triple}/lib"]
+child_env = os.environ.copy()
+prev_ld = child_env.get("LD_LIBRARY_PATH", "")
+child_env["LD_LIBRARY_PATH"] = ":".join(ld_dirs + ([prev_ld] if prev_ld else []))
 
 def run_one(item):
-    name, exe = item
+    pkg, name, exe = item
     b0 = time.perf_counter()
     res = subprocess.run(
         [exe, "--test-threads=4"],
+        env=child_env,
         stdout=subprocess.PIPE,
         stderr=subprocess.STDOUT,
         text=True,
     )
-    return name, exe, res.returncode, time.perf_counter() - b0, res.stdout
+    return pkg, name, exe, res.returncode, time.perf_counter() - b0, res.stdout
 
-print(f"[2/2] Running {len(test_bins)} test binaries across {MAX_PARALLEL_BINS} workers...")
+print(f"[2/2] Running {len(test_bins)} test binaries across {MAX_PARALLEL_BINS} workers...", flush=True)
 t1 = time.perf_counter()
 failures = []
 with concurrent.futures.ThreadPoolExecutor(max_workers=MAX_PARALLEL_BINS) as pool:
-    for name, exe, code, dt, out in pool.map(run_one, test_bins):
+    futs = [pool.submit(run_one, item) for item in test_bins]
+    for fut in concurrent.futures.as_completed(futs):
+        pkg, name, exe, code, dt, out = fut.result()
         status = "OK" if code == 0 else f"FAIL({code})"
-        print(f"  [{status}] {name} ({dt:.1f}s)")
+        print(f"  [{status}] {pkg}::{name} ({dt:.1f}s)", flush=True)
         if code != 0:
-            failures.append((name, exe, out))
+            failures.append((pkg, name, exe, out))
 
-print(f"Finished batch in {time.perf_counter() - t1:.1f}s ({len(failures)} failed).")
-for name, exe, out in failures:
-    print(f"\n================ FAILURE: {name} ({exe}) ================")
+print(f"Finished batch in {time.perf_counter() - t1:.1f}s ({len(failures)} failed).", flush=True)
+for pkg, name, exe, out in failures:
+    print(f"\n================ FAILURE: {pkg}::{name} ({exe}) ================")
     print(out[-8000:])
-sys.exit(1 if failures else 0)
+sys.exit(1 if (failures or rc != 0) else 0)
 PY
 ```
 

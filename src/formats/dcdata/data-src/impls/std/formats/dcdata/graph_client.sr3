@@ -1565,105 +1565,261 @@ pub v/capPropListRes/queryMultiProperty capClient/cli dc/subj
         errTokens: l/dc: }
     }.
 
-: Returns true iff `nodeId` has an entity class definition.
-: @dc l8589992833
-pub v/capBoolRes/hasEntityClassDef capClient/cli u128/nodeId
-        dc/optExpectedClass b/checkExpectedClass
-    if isSysRegionId /nodeId
-        const capOptNodeRes/nr queryNodeRaw /cli /nodeId.
-        let capClient/curCli field /nr cli:.
-        if eq field /nr tag: } u8:2
-            return
+: Explores forward and reverse `Dc 585` (`Is equal to`) edges from
+: `cur` for
+: BFS equivalence.
+: @dc l8590005223
+v/tup: capBoolRes l/u128 }/stepEquiv585Edges capClient/cli dc/cur
+        b/checkTarget u128/target
+    let capClient/curCli /cli.
+    let buf/u128/out bufNew u128: u64:4.
+    const capTripleListRes/f585
+        queryTriples /curCli true /dcIsEqualTo true /cur false dc:0.
+    set /curCli field /f585 cli:.
+    if not field /f585 ok:
+        return
+            tupNew:
                 structNew capBoolRes:
                     cli: /curCli
                     ok: false
                     val: false
-                    errTokens: field /nr payload:
-                }.
-        if
-            and
-                eq field /nr tag: } u8:1
-                and
-                    eq len field /nr payload: } } u64:3
-                    and
-                        eq
-                            dcAtOr field /nr payload: } u64:0 dc:0
-                            /dcIsInstanceOf
-                        eq
-                            dcAtOr field /nr payload: } u64:1 dc:0
-                            /dcEnclosingDocument
-            const b/matched
-                if /checkExpectedClass
-                    eq
-                        dcAtOr field /nr payload: } u64:2 dc:0
-                        /optExpectedClass.
-                else
-                    true.
-            if /matched
-                return
+                    errTokens: field /f585 errTokens:
+                }
+                l/u128: }
+            }.
+    foreach tripleRec/t: field /f585 triples:
+        const u128/ou u128FromDc field /t obj:.
+        if and /checkTarget eq /ou /target
+            return
+                tupNew:
                     structNew capBoolRes:
                         cli: /curCli
                         ok: true
                         val: true
                         errTokens: l/dc: }
-                    }.
-        if /checkExpectedClass
-            return
-                isDirectStatementPresent /curCli
-                    /dcIsInstanceOf
-                    dcFromU128 /nodeId
-                    /optExpectedClass.
-        const capTripleListRes/tq
-            queryTriples /curCli
-                true
-                /dcIsInstanceOf
-                true
-                dcFromU128 /nodeId
-                false
-                dc:0.
-        set /curCli field /tq cli:.
-        if not field /tq ok:
-            return
+                    }
+                    l/u128: }
+                }.
+        bufPush /out /ou.
+    const capTripleListRes/r585
+        queryTriples /curCli true /dcIsEqualTo false dc:0 true /cur.
+    set /curCli field /r585 cli:.
+    if not field /r585 ok:
+        return
+            tupNew:
                 structNew capBoolRes:
                     cli: /curCli
                     ok: false
                     val: false
-                    errTokens: field /tq errTokens:
+                    errTokens: field /r585 errTokens:
+                }
+                l/u128: }
+            }.
+    foreach tripleRec/t: field /r585 triples:
+        const u128/su u128FromDc field /t subj:.
+        if and /checkTarget eq /su /target
+            return
+                tupNew:
+                    structNew capBoolRes:
+                        cli: /curCli
+                        ok: true
+                        val: true
+                        errTokens: l/dc: }
+                    }
+                    l/u128: }
                 }.
+        bufPush /out /su.
+    tupNew:
+        structNew capBoolRes:
+            cli: /curCli
+            ok: true
+            val: false
+            errTokens: l/dc: }
+        }
+        bufFreeze /out
+    }.
+
+: Explores forward 1-token `Dc 611` (`Canonical decomposition`) edges
+: from
+: `cur` for BFS equivalence.
+: @dc l8590005224
+v/tup: capBoolRes l/u128 }/stepEquivFwd611Edges capClient/cli dc/cur
+        b/checkTarget u128/target
+    let capClient/curCli /cli.
+    let buf/u128/out bufNew u128: u64:4.
+    const capPropListRes/f611
+        queryMultiProperty /curCli /cur /dcCanonicalDecomposition.
+    set /curCli field /f611 cli:.
+    if not field /f611 ok:
         return
-            structNew capBoolRes:
-                cli: /curCli
-                ok: true
-                val: gt len field /tq triples: } } u64:0
-                errTokens: l/dc: }
+            tupNew:
+                structNew capBoolRes:
+                    cli: /curCli
+                    ok: false
+                    val: false
+                    errTokens: field /f611 errTokens:
+                }
+                l/u128: }
             }.
-    if /checkExpectedClass
+    foreach propEntry/pe: field /f611 props:
+        const capBoolRes/qc
+            hasAnyContextQualifier /curCli field /pe hasAId:.
+        set /curCli field /qc cli:.
+        if not field /qc ok: } } return tupNew: /qc l/u128: } }.
+        if field /qc val: } continue.
+        const u128/nu u128FromDc field /pe val:.
+        let b/hasSingle false.
+        let u128/single u128:0.
+        if isSysRegionId /nu
+            const capOptNodeRes/nr queryNodeExpanded /curCli /nu.
+            set /curCli field /nr cli:.
+            if eq field /nr tag: } u8:2
+                return
+                    tupNew:
+                        structNew capBoolRes:
+                            cli: /curCli
+                            ok: false
+                            val: false
+                            errTokens: field /nr payload:
+                        }
+                        l/u128: }
+                    }.
+            if
+                and
+                    eq field /nr tag: } u8:1
+                    eq len field /nr payload: } } u64:1
+                set /hasSingle true.
+                set /single
+                    u128FromDc dcAtOr field /nr payload: } u64:0 dc:0.
+        else
+            set /hasSingle true.
+            set /single /nu.
+        if /hasSingle
+            if and /checkTarget eq /single /target
+                return
+                    tupNew:
+                        structNew capBoolRes:
+                            cli: /curCli
+                            ok: true
+                            val: true
+                            errTokens: l/dc: }
+                        }
+                        l/u128: }
+                    }.
+            bufPush /out /single.
+    tupNew:
+        structNew capBoolRes:
+            cli: /curCli
+            ok: true
+            val: false
+            errTokens: l/dc: }
+        }
+        bufFreeze /out
+    }.
+
+: Explores reverse 1-token `Dc 611` edges (`610 <- hasA[584 subj
+: 611]`) into
+: `cur` for BFS equivalence.
+: @dc l8590005225
+v/tup: capBoolRes l/u128 }/stepEquivRev611Edges capClient/cli
+        u128/curU dc/cur b/checkTarget u128/target
+    let capClient/curCli /cli.
+    let buf/u128/out bufNew u128: u64:4.
+    const capU128ListRes/revNodes
+        queryNodesByExactTokens /curCli l/dc: /cur }.
+    set /curCli field /revNodes cli:.
+    if not field /revNodes ok:
         return
-            isDirectStatementPresent /cli
-                /dcIsInstanceOf
-                dcFromU128 /nodeId
-                /optExpectedClass.
-    const capTripleListRes/tq
-        queryTriples /cli
-            true
-            /dcIsInstanceOf
-            true
-            dcFromU128 /nodeId
-            false
-            dc:0.
-    if not field /tq ok:
-        return
-            structNew capBoolRes:
-                cli: field /tq cli:
-                ok: false
-                val: false
-                errTokens: field /tq errTokens:
+            tupNew:
+                structNew capBoolRes:
+                    cli: /curCli
+                    ok: false
+                    val: false
+                    errTokens: field /revNodes errTokens:
+                }
+                l/u128: }
             }.
-    structNew capBoolRes:
-        cli: field /tq cli:
-        ok: true
-        val: gt len field /tq triples: } } u64:0
-        errTokens: l/dc: }
+    const l/u128/revTargetIds
+        if isSysRegionId /curU
+            field /revNodes ids:.
+        else
+            appendUniqueU128 field /revNodes ids: } /curU.
+    foreach u128/nid: /revTargetIds
+        const capTripleListRes/r610
+            queryTriples /curCli
+                true
+                /dcHasValue
+                false
+                dc:0
+                true
+                dcFromU128 /nid.
+        set /curCli field /r610 cli:.
+        if not field /r610 ok:
+            return
+                tupNew:
+                    structNew capBoolRes:
+                        cli: /curCli
+                        ok: false
+                        val: false
+                        errTokens: field /r610 errTokens:
+                    }
+                    l/u128: }
+                }.
+        foreach tripleRec/t: field /r610 triples:
+            const u128/hasAId u128FromDc field /t subj:.
+            if not isSysRegionId /hasAId } } continue.
+            const capOptNodeRes/hn queryNodeExpanded /curCli /hasAId.
+            set /curCli field /hn cli:.
+            if eq field /hn tag: } u8:2
+                return
+                    tupNew:
+                        structNew capBoolRes:
+                            cli: /curCli
+                            ok: false
+                            val: false
+                            errTokens: field /hn payload:
+                        }
+                        l/u128: }
+                    }.
+            const l/dc/hp field /hn payload:.
+            if
+                not
+                    and
+                        eq field /hn tag: } u8:1
+                        and
+                            eq len /hp } u64:3
+                            and
+                                eq dcAtOr /hp u64:0 dc:0 } /dcHasA
+                                eq
+                                    dcAtOr /hp u64:2 dc:0
+                                    /dcCanonicalDecomposition
+                continue.
+            const capBoolRes/qc
+                hasAnyContextQualifier /curCli /hasAId.
+            set /curCli field /qc cli:.
+            if not field /qc ok: } } return tupNew: /qc l/u128: } }.
+            if not field /qc val:
+                const u128/su u128FromDc dcAtOr /hp u64:1 dc:0.
+                if and /checkTarget eq /su /target
+                    return
+                        tupNew:
+                            structNew capBoolRes:
+                                cli: /curCli
+                                ok: true
+                                val: true
+                                errTokens: l/dc: }
+                            }
+                            l/u128: }
+                        }.
+                bufPush /out /su.
+    tupNew:
+        structNew capBoolRes:
+            cli: /curCli
+            ok: true
+            val: false
+            errTokens: l/dc: }
+        }
+        bufFreeze /out
     }.
 
 : Checks semantic equivalence (`Dc 585` symmetric + 1-token `Dc 611`)

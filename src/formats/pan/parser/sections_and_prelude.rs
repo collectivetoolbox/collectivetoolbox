@@ -246,7 +246,7 @@ pub(super) fn parse_top_level_sections(
     Ok((sections, cursor))
 }
 
-fn collect_sections_recursively(
+pub(super) fn collect_sections_recursively(
     pan_file: &[u8],
     root_sections: &[PanSection],
 ) -> anyhow::Result<Vec<PanSection>> {
@@ -354,7 +354,7 @@ fn parse_section_at_within_range(
     bail!("Section at offset {offset:#x} is invalid: {reason}")
 }
 
-fn section_header_looks_valid(
+pub(super) fn section_header_looks_valid(
     pan_file: &[u8],
     offset: usize,
 ) -> anyhow::Result<bool> {

@@ -1410,12 +1410,12 @@ impl<'a, 'ctx> DcProjectionContext<'a, 'ctx> {
     clippy::arithmetic_side_effects,
     reason = "Standard repository test boilerplate"
 )]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use crate::DcMixed;
     use crate::{DcMixedFields, DcProjectionPolicy, DcSource};
 
-    fn sample_source_record(inode: u64) -> SampleFileRecord {
+    pub(crate) fn sample_source_record(inode: u64) -> SampleFileRecord {
         SampleFileRecord {
             inode,
             path: "path".into(),
@@ -1726,19 +1726,19 @@ mod tests {
 
     #[derive(Debug, Clone, PartialEq, Eq, DcMixed)]
     #[dc(begin = 317, end = 318)]
-    struct SampleFileRecord {
+    pub(crate) struct SampleFileRecord {
         #[dc(short = 327)]
-        inode: u64,
+        pub(crate) inode: u64,
         #[dc(short = 337)]
-        path: std::path::PathBuf,
+        pub(crate) path: std::path::PathBuf,
         #[dc(short = 369)]
-        is_directory: bool,
+        pub(crate) is_directory: bool,
         #[dc(short = 336)]
-        optional_size: Option<u64>,
+        pub(crate) optional_size: Option<u64>,
     }
 
     #[derive(Debug, Clone, PartialEq, Eq, DcMixed)]
-    enum SampleKind {
+    pub(crate) enum SampleKind {
         #[dc(short = 358)]
         Regular,
         #[dc(short = 359)]
