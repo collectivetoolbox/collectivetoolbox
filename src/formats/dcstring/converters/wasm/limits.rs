@@ -577,6 +577,17 @@ pub enum WasmStepOutcome {
     RequestCapability(DcMstring),
 }
 
+/// Raw headerless mailbox byte-slice outcome returned by [`DcWasmSession::step_bytes`].
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum WasmBytesStepOutcome {
+    /// `0 = Complete`: Conversion or execution finished with raw output mailbox bytes.
+    Complete(Vec<u8>),
+    /// `1 = YieldFrame`: Emitted a streaming frame's raw mailbox bytes; call `step_bytes()` again to continue.
+    YieldFrame(Vec<u8>),
+    /// `2 = RequestCapability`: Paused requesting a capability described by [`DcMstring`].
+    RequestCapability(DcMstring),
+}
+
 /// Execution backend selection for instantiating a [`DcWasmSession`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum DcWasmExecutionBackend {

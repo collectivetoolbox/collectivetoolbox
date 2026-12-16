@@ -38,11 +38,35 @@ impl DcWasmSession {
     /// Returns an error if the WASM function traps, exhausts its portable compute quota,
     /// returns an invalid status code, exceeds single-step or cumulative output byte budgets, or
     /// writes an out-of-bounds or malformed Dc output slice.
+    pub fn step(&mut self) -> Result<WasmStepOutcome> {
+        match self.step_bytes()? {
+            WasmBytesStepOutcome::Complete(out_bytes) => {
+                let out_doc = decode_output_bytes_to_dcmstring(&out_bytes)?;
+                Ok(WasmStepOutcome::Complete(out_doc))
+            }
+            WasmBytesStepOutcome::YieldFrame(out_bytes) => {
+                let out_doc = decode_output_bytes_to_dcmstring(&out_bytes)?;
+                Ok(WasmStepOutcome::YieldFrame(out_doc))
+            }
+            WasmBytesStepOutcome::RequestCapability(req_doc) => {
+                Ok(WasmStepOutcome::RequestCapability(req_doc))
+            }
+        }
+    }
+
+    /// Executes one pure-compute quantum and returns the raw headerless output mailbox
+    /// byte slice (`[out_ptr .. out_ptr + out_len)`) without allocating or prepending a
+    /// 21-byte `DcMM` file header.
+    ///
+    /// # Errors
+    /// Returns an error if the WASM function traps, exhausts its portable compute quota,
+    /// returns an invalid status code, exceeds single-step or cumulative output byte budgets, or
+    /// writes an out-of-bounds output slice.
     #[allow(
         clippy::too_many_lines,
         reason = "Coordinates resumable compute quota, mailbox I/O, and shared task budgets"
     )]
-    pub fn step(&mut self) -> Result<WasmStepOutcome> {
+    pub fn step_bytes(&mut self) -> Result<WasmBytesStepOutcome> {
         self.last_resource_interruption = None;
 
         if let Some(shared) = &self.shared_task_quota {
@@ -333,7 +357,7 @@ impl DcWasmSession {
         if status == WasmStepStatus::RequestCapability {
             let req_doc =
                 self.read_and_decode_capability_request(out_ptr, out_len)?;
-            return Ok(WasmStepOutcome::RequestCapability(req_doc));
+            return Ok(WasmBytesStepOutcome::RequestCapability(req_doc));
         }
 
         if out_len > self.resource_limits.max_step_output_bytes {
@@ -381,7 +405,6 @@ impl DcWasmSession {
             )
         })?;
 
-        let out_doc = decode_output_bytes_to_dcmstring(&out_bytes)?;
         self.cumulative_output_bytes = new_cumulative;
         if let Some(shared) = &self.shared_task_quota {
             shared.with_lock(|state| {
@@ -389,8 +412,10 @@ impl DcWasmSession {
             })?;
         }
         Ok(match status {
-            WasmStepStatus::Complete => WasmStepOutcome::Complete(out_doc),
-            WasmStepStatus::YieldFrame => WasmStepOutcome::YieldFrame(out_doc),
+            WasmStepStatus::Complete => WasmBytesStepOutcome::Complete(out_bytes),
+            WasmStepStatus::YieldFrame => {
+                WasmBytesStepOutcome::YieldFrame(out_bytes)
+            }
             WasmStepStatus::RequestCapability => {
                 unreachable!("handled immediately above")
             }

@@ -695,16 +695,32 @@ impl DcWasmSession {
     /// Returns an error if linear memory cannot grow to accommodate the input and output buffers
     /// within [`DcWasmResourceLimits::max_memory_pages`].
     pub fn provide_input(&mut self, input: &DcMstr) -> Result<()> {
-        ensure!(
-            !self.paused_on_capability && !self.paused_on_compute_quota,
-            "Cannot reset input via provide_input while WASM session is suspended mid-step; use provide_capability_response"
-        );
         let raw_bytes = input.as_bytes();
         // Strip the 21-byte `DcMM\0` + UUID file header so `input_ptr` points directly
         // to the DcTF character/encapsulation stream.
         // Reason for fallback: slices shorter than DCMM_HEADER_LEN are already raw payload slices.
         let payload_bytes =
             raw_bytes.get(DCMM_HEADER_LEN..).unwrap_or(raw_bytes);
+        self.provide_input_bytes(payload_bytes)?;
+        self.current_input_doc = input.to_owned();
+        Ok(())
+    }
+
+    /// Writes a headerless byte slice `payload_bytes` directly into the linear-memory
+    /// input mailbox (`0..32` header + `self.base_io_offset..`) without constructing
+    /// or stripping a 21-byte `DcMM` file header.
+    ///
+    /// # Errors
+    /// Returns an error if the session is paused mid-step or if growing/writing linear
+    /// memory exceeds active resource limits.
+    pub fn provide_input_bytes(
+        &mut self,
+        payload_bytes: &[u8],
+    ) -> Result<()> {
+        ensure!(
+            !self.paused_on_capability && !self.paused_on_compute_quota,
+            "Cannot reset input via provide_input_bytes while WASM session is suspended mid-step; use provide_capability_response_bytes"
+        );
         let input_ptr = self.base_io_offset;
         let input_len = payload_bytes.len();
         let after_input = input_ptr
@@ -777,7 +793,7 @@ impl DcWasmSession {
         self.current_input_ptr = input_ptr_u32;
         self.current_input_len = input_len_u32;
         self.default_output_ptr = output_ptr_u32;
-        self.current_input_doc = input.to_owned();
+        self.current_input_doc = DcMstring::new();
         Ok(())
     }
 
@@ -797,6 +813,24 @@ impl DcWasmSession {
         // Reason for fallback: slices shorter than DCMM_HEADER_LEN are already raw payload slices.
         let payload_bytes =
             raw_bytes.get(DCMM_HEADER_LEN..).unwrap_or(raw_bytes);
+        let was_paused = self.paused_on_capability;
+        self.provide_capability_response_bytes(payload_bytes)?;
+        if !was_paused {
+            self.current_input_doc = response.to_owned();
+        }
+        Ok(())
+    }
+
+    /// Validates and writes a headerless capability response byte slice `payload_bytes`
+    /// into WASM linear memory without constructing a 21-byte `DcMM` file header.
+    ///
+    /// # Errors
+    /// Returns [`WasmResourceInterruption::CapabilityPayloadTooLarge`] if `payload_bytes`
+    /// exceeds `max_capability_payload_bytes`, or an error if writing linear memory fails.
+    pub fn provide_capability_response_bytes(
+        &mut self,
+        payload_bytes: &[u8],
+    ) -> Result<()> {
         if payload_bytes.len()
             > self.resource_limits.max_capability_payload_bytes
         {
@@ -820,7 +854,7 @@ impl DcWasmSession {
             self.pending_capability_response = Some(payload_bytes.to_vec());
             return Ok(());
         }
-        self.provide_input(response)
+        self.provide_input_bytes(payload_bytes)
     }
 
     fn record_step_compute_usage(
