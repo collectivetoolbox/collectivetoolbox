@@ -1,0 +1,252 @@
+: SPDX-License-Identifier: AGPL-3.0-or-later
+:
+: This file is part of Collective Toolbox, a database and document
+: workspace and utilities.
+: Copyright (C) 2026 Collective Toolbox Developers
+: Contact: info@collectivetoolbox.com
+:
+: This program is free software: you can redistribute it and/or modify
+: it under the terms of the GNU Affero General Public License as
+: published by the Free Software Foundation, either version 3 of the
+: License, or (at your option) any later version.
+:
+: This program is distributed in the hope that it will be useful, but
+: WITHOUT ANY WARRANTY; without even the implied warranty of
+: MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
+: Affero General Public License for more details.
+:
+: You should have received a copy of the GNU Affero General Public
+: License along with this program.  If not, see
+: <https://www.gnu.org/licenses/>.
+
+: Match exhaustiveness and branch-joining helpers for
+: StageR 3 (`std/formats/stager/validator_match`).
+ns std/formats/stager/validator_match.
+use std/dcs:
+    cat
+}.
+use std/formats/stager/ast:
+    srSpan srTypeKind srType mkPrimType isValidSrErrorKeyword
+    allSrErrorKeywords formatSrType
+}.
+use std/formats/stager/validator_types:
+    srEnumVarDef srEnumDef formatSpan typeIsOrContainsBuf
+}.
+use std/formats/stager/validator_flow:
+    srFlowState srBodyCtx srModValState srExprCheckOk vExprCheckRes
+    u64ListUnion u64ListIntersect intersectFlowStates
+}.
+
+: Match scrutinee domain for `checkMatchExpr`.
+: @dc l8590017522
+pub enum matchDomain:
+    srType/optDom.
+    srType/resDom.
+    :errDom.
+    srEnumDef/enumDom.
+
+: Evaluates one `match` arm `(flow, ty, ctx)`.
+: @dc l8590017523
+pub struct matchBranchOut: srFlowState/flow srType/ty srBodyCtx/ctx.
+
+
+: Resolves the expected payload type of `arm` under `dom`
+: (`Some(None)`
+: = unit variant, `Some(Some(ty))` = payload variant, `None` = unknown
+: variant).
+: @dc l8590018135
+v/option/option/srType/matchArmExpectedPayload matchDomain/dom
+        s/variant
+    match /dom
+        case optDom srType/inT:
+            if eq /variant "none"
+                option/option/srType:some option/srType:none.
+            elif eq /variant "some"
+                option/option/srType:some option/srType:some /inT.
+            else
+                option/option/srType:none.
+        case resDom srType/inT:
+            if eq /variant "ok"
+                if eq /inT mkPrimType srTypeKind:primVoid
+                    option/option/srType:some option/srType:none.
+                else
+                    option/option/srType:some option/srType:some /inT.
+            elif eq /variant "err"
+                option/option/srType:some
+                    option/srType:some
+                        mkPrimType srTypeKind:primError.
+            else
+                option/option/srType:none.
+        case errDom:
+            if isValidSrErrorKeyword /variant
+                option/option/srType:some option/srType:none.
+            else
+                option/option/srType:none.
+        case enumDom srEnumDef/ed:
+            foreach srEnumVarDef/vd: field /ed variants:
+                if eq field /vd name: } /variant
+                    return
+                        option/option/srType:some field /vd payload:.
+            option/option/srType:none.
+
+
+: Verifies `match` exhaustiveness (or non-redundant `else`) and joins
+: all non-`never` branch types and flow states.
+: @dc l8590018137
+pub v/vExprCheckRes/finishMatchExhaustivenessAndJoin
+        srModValState/initVst
+        srFlowState/baseFlow srBodyCtx/initCtx matchDomain/dom
+        l/s/seen l/matchBranchOut/armBranches
+            option/srExprCheckOk/fbOk
+        srSpan/sp
+    let srModValState/vst /initVst.
+    let srBodyCtx/ctx /initCtx.
+    let buf/matchBranchOut/branches
+        bufNew matchBranchOut: wrapAdd len /armBranches } u64:1.
+    bufExtend /branches /armBranches.
+    const l/s/expectedVars
+        match /dom
+            case optDom srType/_t: l/s: "none" "some" }.
+            case resDom srType/_t: l/s: "ok" "err" }.
+            case errDom: /allSrErrorKeywords.
+            case enumDom srEnumDef/ed:
+                let buf/s/evb bufNew s: len field /ed variants:.
+                foreach srEnumVarDef/vd: field /ed variants:
+                    bufPush /evb field /vd name:.
+                bufFreeze /evb.
+    let buf/s/missBuf bufNew s: len /expectedVars.
+    foreach s/ev: /expectedVars
+        let b/found false.
+        foreach s/sv: /seen
+            if eq /sv /ev } set /found true.
+        if not /found } bufPush /missBuf /ev.
+    const l/s/missing bufFreeze /missBuf.
+    match /fbOk
+        case some srExprCheckOk/fok:
+            if eq len /missing } u64:0
+                const l/matchBranchOut/_u bufFreeze /branches.
+                return
+                    vExprCheckRes:err
+                        cat
+                            concat
+                                "Redundant 'else' branch "
+                                concat "in exhaustive 'match' at" " "
+                            formatSpan /sp.
+            if true
+                    if typeIsOrContainsBuf field /fok ty:
+                        const l/matchBranchOut/_u bufFreeze /branches.
+                        return
+                            vExprCheckRes:err
+                                cat
+                                    concat
+                                        concat
+                                            "Linear 'buf//T' "
+                                            "cannot be return"
+                                        concat
+                                            "ed from 'match' "
+                                            "else at "
+                                    formatSpan /sp.
+                    set /vst field /fok vst:.
+                    set /ctx
+                        with
+                            with /ctx capturedReads:
+                                u64ListUnion
+                                    field /ctx capturedReads:
+                                    field
+                                        field
+                                            /fok
+                                            ctx:
+                                        capturedReads:
+                            calledNested:
+                            u64ListUnion
+                                field /ctx calledNested:
+                                field field /fok ctx: } calledNested:.
+                    bufPush /branches
+                        structNew matchBranchOut:
+                            flow: field /fok flow:
+                            ty: field /fok ty:
+                            ctx: field /fok ctx:
+                        }.
+        case none:
+            if gt len /missing } u64:0
+                const l/matchBranchOut/_u bufFreeze /branches.
+                return
+                    vExprCheckRes:err
+                        cat
+                            "Non-exhaustive 'match' at "
+                            formatSpan /sp
+                            ": missing case(s): "
+                            implode ", " /missing.
+    const l/matchBranchOut/allBranches bufFreeze /branches.
+    const srType/neverTy mkPrimType srTypeKind:primNever.
+    if eq len /allBranches } u64:0
+        return
+            vExprCheckRes:ok
+                structNew srExprCheckOk:
+                    vst: /vst
+                    flow: /baseFlow
+                    ctx: /ctx
+                    ty: /neverTy
+                }.
+    let option/srType/unifiedTy option/srType:none.
+    let option/srFlowState/joinedFlow option/srFlowState:none.
+    let option/l/u64/joinedWrites option/l/u64:none.
+    foreach matchBranchOut/bo: /allBranches
+        if ne field /bo ty: } /neverTy
+            match /unifiedTy
+                case none:
+                    set /unifiedTy option/srType:some field /bo ty:.
+                case some srType/prev:
+                    if ne /prev field /bo ty:
+                        return
+                            vExprCheckRes:err
+                                cat
+                                    concat
+                                        "'match' arms hav"
+                                        concat
+                                            "e mismatched typ"
+                                            "es '"
+                                    formatSrType /prev
+                                    "' and '"
+                                    formatSrType field /bo ty:
+                                    "' at "
+                                    formatSpan /sp.
+            match /joinedFlow
+                case none:
+                    set /joinedFlow
+                        option/srFlowState:some field /bo flow:.
+                case some srFlowState/acc:
+                    set /joinedFlow
+                        option/srFlowState:some
+                            intersectFlowStates /acc field /bo flow:.
+            match /joinedWrites
+                case none:
+                    set /joinedWrites
+                        option/l/u64:some
+                            field field /bo ctx: } alwaysWritten:.
+                case some l/u64/accW:
+                    set /joinedWrites
+                        option/l/u64:some
+                            u64ListIntersect /accW
+                                field field /bo ctx: } alwaysWritten:.
+    const srFlowState/outFlow
+        match /joinedFlow
+            case some srFlowState/jf: /jf.
+            case none: /baseFlow.
+    match /joinedWrites
+        case some l/u64/jw:
+            set /ctx
+                with /ctx alwaysWritten:
+                    u64ListUnion field /ctx alwaysWritten: } /jw.
+        case none: nop.
+    : Reason for fallback: when all match arms evaluate to `never`,
+    : the
+    : unified match result type is `never`.
+    const srType/outTy unwrapOr /unifiedTy /neverTy.
+    vExprCheckRes:ok
+        structNew srExprCheckOk:
+            vst: /vst
+            flow: /outFlow
+            ctx: /ctx
+            ty: /outTy
+        }.

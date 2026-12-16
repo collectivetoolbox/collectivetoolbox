@@ -1,0 +1,249 @@
+: SPDX-License-Identifier: AGPL-3.0-or-later
+:
+: This file is part of Collective Toolbox, a database and document
+: workspace and utilities.
+: Copyright (C) 2026 Collective Toolbox Developers
+: Contact: info@collectivetoolbox.com
+:
+: This program is free software: you can redistribute it and/or modify
+: it under the terms of the GNU Affero General Public License as
+: published by the Free Software Foundation, either version 3 of the
+: License, or (at your option) any later version.
+:
+: This program is distributed in the hope that it will be useful, but
+: WITHOUT ANY WARRANTY; without even the implied warranty of
+: MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
+: Affero General Public License for more details.
+:
+: You should have received a copy of the GNU Affero General Public
+: License along with this program.  If not, see
+: <https://www.gnu.org/licenses/>.
+
+: Parser state, call-close boundary helpers, and trampoline frame
+: types for the StageL 3 expression parser
+: (`std/formats/stagel/expr_state`).
+ns std/formats/stagel/expr_state.
+use std/bytes: implode }.
+use std/dc_val: dcVal }.
+use std/formats/stagel/chars: fmtSpan }.
+use std/formats/stagel/lexer: lexTok }.
+use std/formats/stagel/prescan: verbSig }.
+use std/formats/stagel/state: peekSkipCommentsIdx peekCallClose }.
+
+: Immutable functional parser state threaded through StageL 3 parsing:
+: slot 0 = `pos`, slot 1 = `verbScopes`, slot 2 = `enclosingArities`,
+: slot 3 = `openCallLines`, slot 4 = `inlineIfStops`,
+: slot 5 = `lastEndedWithBlock`, slot 6 = `allowStdOverloads`.
+: @dc l8590015573
+pub struct slState: u64 l/l/verbSig l/u64 l/u64 l/u64 b b.
+
+: Saved frame state across a single trampoline sub-parse step:
+: `(u0, u1, u2, u3, b0, b1, toks0, toks1, s0, uList, st, clauses)`.
+pub struct slSavedFrame:
+    u64 u64 u64 u64 b b l/dcVal l/dcVal l/u8 l/u64 slState
+    l/tup: l/dcVal l/dcVal }.
+
+: Empty `slSavedFrame` placeholder.
+pub slSavedFrame/emptySlSavedFrame
+    structNew slSavedFrame:
+        u64:0 u64:0 u64:0 u64:0 false false l/dcVal: } l/dcVal: } b""
+        l/u64: }
+        structNew slState:
+            u64:0 l/l/verbSig: } l/u64: } l/u64: } l/u64: } false
+            false
+        }
+        l/tup: l/dcVal l/dcVal }: }
+    }.
+
+: Outcome or continuation request returned by `expr_forms` /
+: `expr_ctrl` helpers to `parseSl3Expr`'s trampoline loop:
+: `kind` = 0 (done), 1 (needExpr), 2 (needExprList), 3 (needOpenArgs),
+: 4 (needIndentedItems), 5 (needIndentedValOrBlock),
+: 6 (needRemainingArgs).
+pub struct slParseStep:
+    u8 b b l/dcVal l/l/dcVal slState l/u8 b u64 u64 u64 u64 u8
+    slSavedFrame.
+
+: Constructs a finished expression step `(ok, toks, st, err)`.
+pub v/slParseStep/slStepDone b/ok l/dcVal/toks slState/st l/u8/err
+    structNew slParseStep:
+        u8:0 /ok false /toks l/l/dcVal: } /st /err false u64:0 u64:0
+        u64:0 u64:0 u8:0 /emptySlSavedFrame
+    }.
+
+: Constructs a finished indented-value-or-block step.
+pub v/slParseStep/slStepDoneBool b/ok b/endedBlock l/dcVal/toks
+        slState/st l/u8/err
+    structNew slParseStep:
+        u8:0 /ok /endedBlock /toks l/l/dcVal: } /st /err false u64:0
+        u64:0 u64:0 u64:0 u8:0 /emptySlSavedFrame
+    }.
+
+: Constructs a finished list step `(ok, tokList, st, err)`.
+pub v/slParseStep/slStepDoneList b/ok l/l/dcVal/tokList slState/st
+        l/u8/err
+    structNew slParseStep:
+        u8:0 /ok false l/dcVal: } /tokList /st /err false u64:0 u64:0
+        u64:0 u64:0 u8:0 /emptySlSavedFrame
+    }.
+
+: Requests a child `parseSl3Expr` call and resumes at `frameKind`.
+pub v/slParseStep/slStepNeedExpr slState/st b/enclosingIsVoid
+        u8/frameKind slSavedFrame/saved
+    structNew slParseStep:
+        u8:1 false false l/dcVal: } l/l/dcVal: } /st b""
+        /enclosingIsVoid u64:0 u64:0 u64:0 u64:0 /frameKind /saved
+    }.
+
+: Requests a child `parseExprsUntilClose` call and resumes at
+: `frameKind`.
+pub v/slParseStep/slStepNeedExprList slState/st l/u8/unclosedMsg
+        b/enclosingIsVoid u8/frameKind slSavedFrame/saved
+    structNew slParseStep:
+        u8:2 false false l/dcVal: } l/l/dcVal: } /st /unclosedMsg
+        /enclosingIsVoid u64:0 u64:0 u64:0 u64:0 /frameKind /saved
+    }.
+
+: Requests a child `collectOpenCallArgs` call and resumes at
+: `frameKind`.
+pub v/slParseStep/slStepNeedOpenArgs slState/st u64/headTokIdx
+        u64/headLine b/enclosingIsVoid u8/frameKind slSavedFrame/saved
+    structNew slParseStep:
+        u8:3 false false l/dcVal: } l/l/dcVal: } /st b""
+        /enclosingIsVoid /headTokIdx /headLine u64:0 u64:0 /frameKind
+        /saved
+    }.
+
+: Requests a child `parseSl3IndentedItems` (wrapped via
+: `wrapCodeBlockItems`) call and resumes at `frameKind`.
+pub v/slParseStep/slStepNeedIndentedItems slState/st u64/startPos
+        u64/bodyCol l/u8/label u64/line u64/col b/enclosingIsVoid
+        u8/frameKind slSavedFrame/saved
+    structNew slParseStep:
+        u8:4 false false l/dcVal: } l/l/dcVal: } /st /label
+        /enclosingIsVoid /startPos /bodyCol /line /col /frameKind
+        /saved
+    }.
+
+: Requests a child `parseSl3IndentedValueOrBlock` call and resumes at
+: `frameKind`.
+pub v/slParseStep/slStepNeedIndentedValOrBlock slState/st u64/startPos
+        u64/bodyCol l/u8/label u64/line u64/col b/enclosingIsVoid
+        u8/frameKind slSavedFrame/saved
+    structNew slParseStep:
+        u8:5 false false l/dcVal: } l/l/dcVal: } /st /label
+        /enclosingIsVoid /startPos /bodyCol /line /col /frameKind
+        /saved
+    }.
+
+: Requests a child `collectRemainingArgs` call and resumes at
+: `frameKind`.
+pub v/slParseStep/slStepNeedRemainingArgs slState/st
+        u64/headLine
+        u64/contThresh b/enclosingIsVoid u8/frameKind
+        slSavedFrame/saved
+    structNew slParseStep:
+        u8:6 false false l/dcVal: } l/l/dcVal: } /st b""
+        /enclosingIsVoid /headLine /contThresh u64:0 u64:0 /frameKind
+        /saved
+    }.
+
+: Updates `pos` and `lastEndedWithBlock` on `st`.
+: @dc l8590015610
+pub v/slState/setPosAndBlock slState/st u64/pos b/endedBlock
+    with with /st u32:0 /pos } u32:5 /endedBlock.
+
+: Pushes `headLine` onto `openCallLines` of `st`.
+: @dc l8590015611
+pub v/slState/pushOpenCall slState/st u64/headLine
+    with /st u32:3 concat field /st u32:3 } l/u64: /headLine }.
+
+: Restores `openCallLines` on `st`.
+: @dc l8590015612
+pub v/slState/restoreOpenCalls slState/st l/u64/saved
+    with /st u32:3 /saved.
+
+: Ensures an open call is not closed before a required operand ->
+: `(ok, nextState, errMsg)`.
+: @dc l8590015613
+pub v/tup: b slState l/u8 }/ensureOpenBeforeOperand l/lexTok/tokens
+        slState/st u64/headLine u64/headCol u64/contThresh l/u8/opName
+        l/u8/opDesc
+    const tup: b u8 u64 l/u8 }/cl
+        peekCallClose /tokens
+            field /st u32:0
+            /headLine
+            /contThresh
+            field /st u32:4
+            false.
+    if not field /cl u32:0
+        return
+            tupNew:
+                false
+                with /st u32:0 field /cl u32:2
+                field /cl u32:3
+            }.
+    if ne field /cl u32:1 } u8:0
+        return
+            tupNew:
+                false
+                with /st u32:0 field /cl u32:2
+                implode
+                    b""
+                    l/l/u8:
+                        b"Missing " /opDesc b" for '" /opName
+                        b"' starting at "
+                        fmtSpan /headLine /headCol
+                    }
+            }.
+    tupNew: true with /st u32:0 field /cl u32:2 } } b"" }.
+
+: Consumes the call-close boundary after a fixed-operand special form
+: -> `(ok, nextState, errMsg)`.
+: @dc l8590015614
+pub v/tup: b slState l/u8 }/finishFixedCall l/lexTok/tokens slState/st
+        u64/headLine u64/headCol u64/contThresh l/u8/opName
+    const tup: b u8 u64 l/u8 }/cl
+        peekCallClose /tokens
+            field /st u32:0
+            /headLine
+            /contThresh
+            field /st u32:4
+            false.
+    if not field /cl u32:0
+        return
+            tupNew:
+                false
+                with /st u32:0 field /cl u32:2
+                field /cl u32:3
+            }.
+    const u8/stCode field /cl u32:1.
+    const u64/nextPos field /cl u32:2.
+    if eq /stCode u8:2
+        return tupNew: true setPosAndBlock /st /nextPos false } b"" }.
+    if eq /stCode u8:1
+        return tupNew: true with /st u32:0 /nextPos } b"" }.
+    const tup: b u64 }/pk peekSkipCommentsIdx /tokens /nextPos.
+    const u64/el
+        if field /pk u32:0
+            field get /tokens field /pk u32:1 } } u32:5.
+        else
+            /headLine.
+    const u64/ec
+        if field /pk u32:0
+            field get /tokens field /pk u32:1 } } u32:6.
+        else
+            /headCol.
+    tupNew:
+        false
+        with /st u32:0 /nextPos
+        implode
+            b""
+            l/l/u8:
+                b"Unexpected extra argument at "
+                fmtSpan /el /ec
+                b" after '" /opName b"' starting at "
+                fmtSpan /headLine /headCol
+                b" (did you forget '}' to close '" /opName b"'?)"
+            }
+    }.

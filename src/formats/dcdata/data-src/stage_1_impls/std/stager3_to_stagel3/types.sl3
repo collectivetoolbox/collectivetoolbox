@@ -1,0 +1,685 @@
+: SPDX-License-Identifier: AGPL-3.0-or-later
+:
+: This file is part of Collective Toolbox, a database and document
+: workspace and utilities.
+: Copyright (C) 2026 Collective Toolbox Developers
+: Contact: info@collectivetoolbox.com
+:
+: This program is free software: you can redistribute it and/or modify
+: it under the terms of the GNU Affero General Public License as
+: published by the Free Software Foundation, either version 3 of the
+: License, or (at your option) any later version.
+:
+: This program is distributed in the hope that it will be useful, but
+: WITHOUT ANY WARRANTY; without even the implied warranty of
+: MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
+: Affero General Public License for more details.
+:
+: You should have received a copy of the GNU Affero General Public
+: License along with this program.  If not, see
+: <https://www.gnu.org/licenses/>.
+
+: AST types, constructors, DC emitters, and token readers for
+: `std/stager3_to_stagel3`.
+ns std/stager3_to_stagel3/types.
+use std/dc_val: dcVal }.
+use std/dctf:
+    dcNew dcShort dcFormat dcIsShort dcShortId dcIsFormat dcFormatId
+    decodeDcStream encodeDcStream skipComments readAtomDc
+    readIdentBytes readEscapedLiteral readNumberRaw digitsToU128
+    readBinaryBytes tokAtomDc tokOptAtomDc tokIdent tokEscapedLiteral
+    tokDcNumberU64 tokTypedU64 tokTypedNumberU128 tokBinaryBytes
+}.
+use std/dc:
+    dcAddOp dcAssignSet dcBeginCodeBlock dcBeginEnumDecl
+    dcBeginFormatRepresentation dcBeginIdentifier dcBeginList
+    dcBeginLiteral dcBeginMatch dcBeginModule dcBeginNamedStructDecl
+    dcBeginNamedStructValue dcBeginNumber dcBeginPositionalStructDecl
+    dcBeginPositionalStructValue dcBeginRoutine dcBeginRoutineCall
+    dcBeginRoutineDecl dcBeginStagelList dcBeginStagerModule
+    dcBeginTestBlock dcBeginTestCase dcBeginTuple dcBeginTypeDef
+    dcBeginUseImport dcBitAndOp dcBitNotOp dcBitOrOp dcBitXorOp
+    dcBitcastOp dcBooleanFalse dcBooleanTrue dcBreakLoop dcByteLenOp
+    dcClzOp dcContinueLoop dcConvertOp dcCtzOp dcDcFromU128Op
+    dcDcsFromSOp dcDeclareBrandType dcDeclareConst dcDeclareLet
+    dcDeclarePub dcDivOp dcEm3ModuleName dcEm3ModulePath
+    dcEnclosingRoutine dcEndCodeBlock dcEndEnumDecl
+    dcEndFormatRepresentation dcEndList dcEndMatch dcEndModule
+    dcEndNamedStructDecl dcEndNamedStructValue
+    dcEndPositionalStructDecl dcEndPositionalStructValue dcEndRoutine
+    dcEndRoutineCall dcEndRoutineDecl dcEndStagelList
+    dcEndStagerModule dcEndTestBlock dcEndTestCase dcEndTuple
+    dcEndTypeDef dcEndUseImport dcEnumVariantDecl dcEnumVariantValue
+    dcEqOp dcErrorTagValue dcEscape dcFaultTrap dcFilePathDelimiter
+    dcForEach dcGeOp dcGetNamedFieldOp dcGetPositionalFieldOp dcGtOp
+    dcIfConditional dcLeOp dcListElementSeparator dcLogicalAndOp
+    dcLogicalNotOp dcLogicalOrOp dcLtOp dcMakeRatOp dcMatchCaseArm
+    dcMulOp dcNamedStructFieldDecl dcNamedStructFieldInit
+    dcNamespaceDecl dcNeOp dcNegOp dcNoOp dcOptionIsNoneOp
+    dcOptionIsSomeOp dcOptionNoneValue dcOptionOkOrOp
+    dcOptionSomeValue dcOptionalAbsent dcParamSlurpy dcPopcntOp
+    dcPropagateOp dcRemOp dcRequestHostCapabilityOp dcResultErrValue
+    dcResultIsErrOp dcResultIsOkOp dcResultOkValue dcReturnRoutine
+    dcRotlOp dcRotrOp dcRoutineParam dcSFromDcsOp dcSelfReference
+    dcSeqConcatOp dcSeqExplodeOp dcSeqGetOp dcSeqImplodeOp dcSeqLenOp
+    dcSeqSliceOp dcShlOp dcShrOp dcStagelBufExtend dcStagelBufFill
+    dcStagelBufFreeze dcStagelBufNew dcStagelBufPush dcStagelBufSet
+    dcStagelBufType dcStagelListType dcStartEncapsulationBinary
+    dcSubOp dcTestExpectedOut dcTotalAddOp dcTotalBufSetOp
+    dcTotalConvertOp dcTotalDivOp dcTotalModOp dcTotalMulOp
+    dcTotalNegOp dcTotalSeqGetOp dcTotalSeqSliceOp dcTotalShlOp
+    dcTotalShrOp dcTotalSubOp dcTotalTruncRemOp dcTypeAny dcTypeAtomDc
+    dcTypeError dcTypeIntersection dcTypeNominal dcTypeOption
+    dcTypeResult dcTypeString dcTypeStruct dcTypeTuple dcTypedValueRef
+    dcU128FromDcOp dcUnwrapNominalOp dcUnwrapOrOp dcUseImportItem
+    dcWhileLoop dcWithNamedFieldOp dcWithPositionalFieldOp dcWrapAddOp
+    dcWrapMulOp dcWrapNominalOp dcWrapSubOp
+}.
+use std/format:
+    fmtBoolean fmtDcMixed fmtFileName fmtFilePath fmtI32 fmtI64
+    fmtI128 fmtInteger fmtNever fmtRational fmtU8 fmtU32 fmtU64
+    fmtU128 fmtVoid
+}.
+use std/u128: u128Val u128New le as u128Le }.
+use std/bigint: bigInt intFromBase64Digits }.
+use std/dcmst: tryDcsFromS }.
+
+
+: --------------------------------------------------------------------
+: 0. AST, Canonical Type, and Symbol-Table Struct Definitions
+: --------------------------------------------------------------------
+: Identifier or `@dc` atom reference (`isDc`, `dcAtom`, `identBytes`).
+: @dc l8589982979
+pub struct symRef: b dcVal l/u8.
+
+: Mutable compiler emit state threaded across lowering passes:
+: `stdImports`, `crossDcs`, `synths`, `gensym`.
+pub struct srEmitState:
+    l/tup: u8 dcVal }
+    l/tup: l/l/dcVal dcVal }
+    l/synthImport
+    u64.
+
+: Syntactic StageL/StageR type tree:
+: `kind`: 0=void, 1=never, 2=b, 3=u8, 4=i32, 5=u32, 6=i64, 7=u64,
+:     8=i128, 9=u128, 10=int, 11=rat, 12=dc, 13=dcs, 14=s, 15=error,
+:         16=l/T, 17=buf/T, 18=tup, 19=option/T, 20=result/T,
+:         21=struct(symRef), 22=nominal(symRef).
+: @dc l8589982980
+pub struct rawType: u8 symRef l/rawType.
+
+: Canonical StageR/StageL type tree:
+: `kind`: 0..=20 same as `rawType`;
+:         21=stage1Struct(defIdx), 22=namedStruct(defIdx),
+:         23=brand(defIdx), 24=enum(defIdx).
+: @dc l8589982981
+pub struct rType: u8 u32 l/rType.
+
+: `use` import item (`nsSegs`, `nsKey`, `target`, `aliasBytes` — empty
+: if
+: unaliased).
+: @dc l8589982982
+pub struct useItem: l/l/dcVal l/u8 symRef l/u8.
+
+: Routine parameter (`ty`, `name`).
+: @dc l8589982983
+pub struct paramDecl: rawType l/u8.
+
+: Named or positional struct field (`name` — empty on Stage 1
+: positional
+: structs, `ty`).
+: @dc l8589982984
+pub struct fieldDecl: l/u8 rawType.
+
+: Enum variant declaration (`name`, `hasPayload`, `payloadTy`).
+: @dc l8589982985
+pub struct variantDecl: l/u8 b rawType.
+
+: Brand / module-opaque type declaration (`isPub`, `isOpaque`,
+: `optDc`, `name`,
+: `innerTy`).
+: @dc l8589982986
+pub struct rawBrand: b b tup: b dcVal } l/u8 rawType.
+
+: Named or Stage 1 positional struct declaration (`isPub`, `optDc`,
+: `name`,
+: `fields`).
+: @dc l8589982987
+pub struct rawStruct: b tup: b dcVal } l/u8 l/fieldDecl.
+
+: Algebraic enum declaration (`isPub`, `optDc`, `name`, `variants`).
+: @dc l8589982988
+pub struct rawEnum: b tup: b dcVal } l/u8 l/variantDecl.
+
+: Named struct field initializer (`fieldName`, `valExpr`).
+: @dc l8589982989
+pub struct fieldInit: l/u8 exprNode.
+
+: Match case arm (`variantName`, `hasBind`, `bindTy`, `bindName`,
+: `body`).
+: @dc l8589982990
+pub struct matchArm: l/u8 b rawType l/u8 exprNode.
+
+: Inline routine test case (`inputs`, `expectedKind`: 0=void, 1=fault,
+: 2=expr,
+: `expectedExpr`).
+: @dc l8589982991
+pub struct testCase: l/exprNode u8 exprNode.
+
+: Routine declaration (`isPub`, `optDc`, `retTy`, `name`, `params`,
+: `tests`, `body`, `isSlurpy`).
+: @dc l8589982992
+pub struct rawRoutine:
+    b.
+    tup: b dcVal }.
+    rawType.
+    l/u8.
+    l/paramDecl.
+    l/testCase.
+    exprNode.
+    b.
+
+: Top-level constant declaration (`isPub`, `optDc`, `ty`, `name`,
+: `valExpr`).
+: @dc l8589982993
+pub struct rawConst: b tup: b dcVal } rawType l/u8 exprNode.
+
+: Unified StageR 3 expression AST node:
+: `kind`:
+:   0=Bool(aux), 1=TypedInt(aux=fmtId|(isNeg<<16), bytes=digits),
+:   2=Bytes(bytes),
+:   3=DctsString(dcsVal), 4=DcLit(dcAtom), 5=ErrorTag(aux=0..7),
+:   6=List(types=[elem], args), 7=TupleNew(args), 8=Field(aux=idx,
+:   args=[base]),
+:   9=With(aux=idx, args=[base,val]), 10=BufNew(types=[elem],
+:   args=[cap]),
+:   11=ValueRef(types=[]|[ty], sym), 12=Let(types=[ty], bytes=name,
+:   args=[]|[init]),
+:   13=Const(aux=hasDc, dcAtom, types=[ty], bytes=name, args=[val]),
+:   14=Set(types=[]|[ty], bytes=name, args=[val]),
+:   15=RoutineDecl(nested=[rout]),
+:   16=Call(sym, args), 17=Block(args), 18=If(args=[c,t,e]),
+:   19=While(args=[c,b]), 20=ForEach(types=[ty], bytes=name,
+:   args=[list,b]),
+:   21=Break, 22=Continue, 23=Return(args=[]|[val]), 24=Nop,
+:   25=Unary(aux=opSid, args=[x]), 26=Binary(aux=opSid, args=[l,r]),
+:   27=Ternary(aux=opSid, args=[a,b,c]), 28=TotalConv(types=[dst],
+:   args=[src]),
+:   29=NamedStructNew(sym, namedFields), 30=NamedField(bytes=field,
+:   args=[base]),
+:   31=NamedWith(bytes=field, args=[base,val]),
+:   32=EnumVariant(sym, bytes=variant, args=[]|[payload]),
+:   33=OptionNone(types=[inner]), 34=OptionSome(types=[inner],
+:   args=[val]),
+:   35=ResultOk(types=[okTy], args=[val]), 36=ResultErr(types=[okTy],
+:   args=[err]),
+:   37=WrapNominal(types=[target], args=[inner]),
+:   38=UnwrapNominal(args=[inner]),
+:   39=Match(aux=hasFallback, args=[scr]|[scr,fb], arms),
+:   40=Propagate(args=[inner]).
+: @dc l8589982994
+pub struct exprNode:
+    u8.
+    u32.
+    dcVal.
+    l/u8.
+    l/dcVal.
+    symRef.
+    l/rawType.
+    l/exprNode.
+    l/fieldInit.
+    l/matchArm.
+    l/rawRoutine.
+
+: Parsed module record (`isStageR`, `rawStart`, `rawEnd`, `hasNs`,
+: `nsSegs`,
+: `nsKey`,
+: `uses`, `s1Structs`, `namedStructs`, `brands`, `enums`, `consts`,
+: `routines`).
+: @dc l8589982995
+pub struct parsedMod:
+    b.
+    u64.
+    u64.
+    b.
+    l/l/dcVal.
+    l/u8.
+    l/useItem.
+    l/rawStruct.
+    l/rawStruct.
+    l/rawBrand.
+    l/rawEnum.
+    l/rawConst.
+    l/rawRoutine.
+
+: Canonical definition entries across all modules in the compilation
+: unit.
+: @dc l8589982996
+pub struct s1StructDef: u32 b tup: b dcVal } l/u8 l/rType.
+
+: Single field definition (name and resolved type) of a StageR struct.
+: @dc l8589982997
+pub struct namedFieldDef: l/u8 rType.
+
+: Resolved StageR named-struct declaration metadata.
+: @dc l8589982998
+pub struct namedStructDef: u32 b tup: b dcVal } l/u8 l/namedFieldDef.
+
+: Resolved StageR nominal brand/opaque type declaration metadata.
+: @dc l8589982999
+pub struct brandDef: u32 b b tup: b dcVal } l/u8 rType.
+
+: Single variant definition of a StageR enum declaration.
+: @dc l8589983000
+pub struct enumVarDef: l/u8 b rType u32.
+
+: Resolved StageR enum declaration metadata.
+: @dc l8589983001
+pub struct enumDef: u32 b tup: b dcVal } l/u8 l/enumVarDef l/rType.
+
+: Resolved top-level StageR value/constant declaration metadata.
+: @dc l8589983002
+pub struct valDef: u32 b tup: b dcVal } l/u8 rType.
+
+: Resolved top-level StageR routine signature metadata.
+: @dc l8589983003
+pub struct routDef: u32 b tup: b dcVal } l/u8 l/u8 rType l/rType b.
+
+: Global read-only compilation environment across all modules.
+: @dc l8589983004
+pub struct compEnv:
+    l/b.
+    l/l/l/dcVal.
+    l/l/u8.
+    l/s1StructDef.
+    l/namedStructDef.
+    l/brandDef.
+    l/enumDef.
+    l/valDef.
+    l/routDef.
+
+: Resolved per-module `use` alias entry (`aliasBytes`, `kind`:
+: 0=s1Struct,
+: 1=namedStruct,
+: 2=brand, 3=enum, 4=val, 5=rout, `defIdx`).
+: @dc l8589983005
+pub struct aliasEntry: l/u8 u8 u32.
+
+: Per-module scope (`modIdx`, `aliases`, `synthTypeImports`: `(kind,
+: defIdx,
+: synthAlias)`).
+: @dc l8589983006
+pub struct synthImport: u8 u32 l/u8 l/l/dcVal l/u8.
+
+: Per-module name resolution scope (aliases and synthesized imports).
+: @dc l8589983007
+pub struct modScope: u32 l/aliasEntry l/synthImport.
+
+: Local lexical binding inside a routine (`name`, `ty`) and nested
+: routine
+: (`name`, `retTy`, `paramTys`).
+: @dc l8589983008
+pub struct localVar: l/u8 rType.
+
+: Signature metadata for a lexically nested routine.
+: @dc l8589983009
+pub struct nestedSig: l/u8 rType l/rType b.
+
+: Per-routine typechecking context (return type, locals, nested sigs).
+: @dc l8589983010
+pub struct fnCtx: rType l/localVar l/nestedSig.
+
+: --------------------------------------------------------------------
+: 1. Foundational Constructors, @dc Constants, and Token Emission
+: Helpers
+: --------------------------------------------------------------------
+: @dc l8589983013
+pub v/dcVal/dcZero
+    dcNew u64:0 u64:0.
+
+: Constructs a long Document Character value from a `u64` global ID.
+: @dc l8589983014
+pub v/dcVal/dcLong u64/id
+    dcNew /id u64:0.
+
+: Constructs an empty symbol reference placeholder.
+: @dc l8589983015
+pub v/symRef/emptySym
+    structNew symRef: false dcZero } b"" }.
+
+: Constructs a scalar `rawType` with the given kind tag.
+: @dc l8589983016
+pub v/rawType/rawScalarType u8/kind
+    structNew rawType: /kind emptySym } l/rawType: } }.
+
+: Constructs a primitive `rType` with the given kind tag.
+: @dc l8589983017
+pub v/rType/primType u8/kind
+    structNew rType: /kind u32:0 l/rType: } }.
+
+: Constructs a unary generic `rType` wrapping `inner`.
+: @dc l8589983018
+pub v/rType/unaryRType u8/kind rType/inner
+    structNew rType: /kind u32:0 l/rType: /inner } }.
+
+: Constructs an `exprNode` with explicit kind, aux, dc, bytes, and
+: dcs.
+: @dc l8589983019
+pub v/exprNode/makeExpr u8/kind u32/aux dcVal/dcAtom l/u8/bytes
+        l/dcVal/dcsVal symRef/sym l/rawType/types l/exprNode/args
+        l/fieldInit/nfields l/matchArm/arms l/rawRoutine/nested
+    structNew exprNode:
+        /kind /aux /dcAtom /bytes /dcsVal /sym /types /args /nfields
+        /arms /nested
+    }.
+
+: Constructs an `exprNode` with kind, aux, and child argument
+: expressions.
+: @dc l8589983020
+pub v/exprNode/simpleExpr u8/kind u32/aux l/exprNode/args
+    makeExpr /kind
+        /aux
+        dcZero
+        b""
+        l/dcVal: }
+        emptySym
+        l/rawType: }
+        /args
+        l/fieldInit: }
+        l/matchArm: }
+        l/rawRoutine: }.
+
+: Constructs a `nop` expression node.
+: @dc l8589983021
+pub v/exprNode/nopExpr
+    simpleExpr u8:24 u32:0 l/exprNode: }.
+
+: Returns a boolean literal token sequence (`true` or `false`).
+pub v/l/dcVal/tokBool b/flag
+    if /flag l/dcVal: /dcBooleanTrue } l/dcVal: /dcBooleanFalse }.
+
+: Returns an optional escaped atom token sequence if present.
+pub v/l/dcVal/tokOptAtomPair tup: b dcVal }/optDc
+    tokOptAtomDc field /optDc u32:0 } field /optDc u32:1.
+
+: Returns a symbol reference (identifier or Dc shorthand) token
+: sequence.
+pub v/l/dcVal/tokSymTarget symRef/sym
+    if field /sym u32:0 } return tokAtomDc field /sym u32:1.
+    tokIdent field /sym u32:2.
+
+: Formats a `u64` as ASCII decimal bytes.
+: @dc l8589983032
+pub v/l/u8/u64ToAsciiDec u64/n
+    if eq /n u64:0 } return b"0".
+    const buf/u8/rev bufNew u8: u64:20.
+    let u64/cur /n.
+    while gt /cur u64:0
+        bufPush /rev add u8:48 conv u8: rem /cur u64:10.
+        set /cur div /cur u64:10.
+    const buf/u8/out bufNew u8: len /rev.
+    let u64/i len /rev.
+    while gt /i u64:0
+        set /i sub /i u64:1.
+        bufPush /out get /rev /i.
+    bufFreeze /out.
+
+: Formats a compiler-generated temporary variable name from `id`.
+: @dc l8589983033
+pub v/l/u8/formatTemp u64/id
+    concat b"__sr_g" u64ToAsciiDec /id.
+
+: Converts a `FilePath` segment list (`l/l/dcVal`) into a canonical
+: `'/'`-joined byte key.
+: @dc l8589983034
+pub v/l/u8/joinFilePathKey l/l/dcVal/segs
+    const buf/u8/out bufNew u8: u64:32.
+    let u64/si u64:0.
+    while lt /si len /segs
+        if gt /si u64:0 } bufPush /out u8:47.
+        const l/dcVal/seg get /segs /si.
+        foreach dcVal/ch: /seg
+            const u64/lo field /ch u32:0.
+            bufPush /out conv u8: bitAnd /lo u64:255.
+            if gt /lo u64:255
+                bufPush /out conv u8: bitAnd shr /lo u32:8 } u64:255.
+                bufPush /out conv u8: bitAnd shr /lo u32:16 } u64:255.
+        set /si add /si u64:1.
+    bufFreeze /out.
+
+: Returns a canonical `Dc 1963` (`EM3 Module Path`) token sequence.
+: @dc l8589983035
+pub v/l/dcVal/tokFilePath l/l/dcVal/segs
+    const buf/dcVal/out bufNew dcVal: u64:16.
+    bufPush /out /dcEm3ModulePath.
+    bufPush /out /dcBeginList.
+    bufPush /out /dcBeginTypeDef.
+    bufPush /out /dcTypeAny.
+    bufPush /out /dcEndTypeDef.
+    let u64/i u64:0.
+    while lt /i len /segs
+        if gt /i u64:0 } bufPush /out /dcListElementSeparator.
+        bufPush /out /dcEm3ModuleName.
+        bufExtend /out tokEscapedLiteral /dcTypeString get /segs /i.
+        set /i add /i u64:1.
+    bufPush /out /dcEndList.
+    bufFreeze /out.
+
+: --------------------------------------------------------------------
+: 2. StageR 3 / StageL 3 Token-Dc Recursive-Descent Parser
+: --------------------------------------------------------------------
+: @dc l8589983036
+pub v/u64/expectShort l/dcVal/tokens u64/pos u32/expectedSid
+    const u64/p skipComments /tokens /pos.
+    if
+        or
+            ge /p len /tokens
+            ne dcShortId get /tokens /p } } /expectedSid
+        fault.
+    else
+        add /p u64:1.
+
+: Reads a boolean literal token at `pos`, returning `(value,
+: nextPos)`.
+: @dc l8589983037
+pub v/tup: b u64 }/readBoolTok l/dcVal/tokens u64/pos
+    const u64/p skipComments /tokens /pos.
+    if ge /p len /tokens } } fault.
+    const u32/sid dcShortId get /tokens /p.
+    if eq /sid dcShortId /dcBooleanTrue
+        tupNew: true add /p u64:1 } }.
+    elif eq /sid dcShortId /dcBooleanFalse
+        tupNew: false add /p u64:1 } }.
+    else
+        fault.
+
+: Reads an optional atom token at `pos`, returning `((present, dc),
+: nextPos)`.
+: @dc l8589983038
+pub v/tup: tup: b dcVal } u64 }/readOptAtomTok l/dcVal/tokens u64/pos
+    const u64/p skipComments /tokens /pos.
+    if ge /p len /tokens } } fault.
+    if eq dcShortId get /tokens /p } } dcShortId /dcOptionalAbsent
+        return tupNew: tupNew: false dcZero } } add /p u64:1 } }.
+    const tup: b dcVal u64 }/ar readAtomDc /tokens /p.
+    if not field /ar u32:0
+        fault.
+    else
+        tupNew: tupNew: true field /ar u32:1 } } field /ar u32:2 } }.
+
+: Reads a required identifier token at `pos`, faulting if absent.
+: @dc l8589983039
+pub v/tup: l/u8 u64 }/mustReadIdent l/dcVal/tokens u64/pos
+    const u64/p skipComments /tokens /pos.
+    const tup: b l/u8 u64 }/ir readIdentBytes /tokens /p.
+    if or not field /ir u32:0 } } eq len field /ir u32:1 } } u64:0
+        fault.
+    else
+        tupNew: field /ir u32:1 } field /ir u32:2 } }.
+
+: Reads a symbol reference (identifier or Dc) at `pos`.
+: @dc l8589983040
+pub v/tup: symRef u64 }/readSymRef l/dcVal/tokens u64/pos
+    const u64/p skipComments /tokens /pos.
+    if ge /p len /tokens } } fault.
+    if eq dcShortId get /tokens /p } } dcShortId /dcBeginIdentifier
+        const tup: l/u8 u64 }/ir mustReadIdent /tokens /p.
+        tupNew:
+            structNew symRef: false dcZero } field /ir u32:0 } }
+            field /ir u32:1
+        }.
+    else
+        const tup: b dcVal u64 }/ar readAtomDc /tokens /p.
+        if not field /ar u32:0
+            fault.
+        else
+            tupNew:
+                structNew symRef: true field /ar u32:1 } b"" }
+                field /ar u32:2
+            }.
+
+: Reads an untyped decimal `u64` literal at `pos`.
+: @dc l8589983041
+pub v/tup: u64 u64 }/readUntypedU64 l/dcVal/tokens u64/pos
+    const u64/p skipComments /tokens /pos.
+    const tup: b u32 b l/u8 u64 }/nr readNumberRaw /tokens /p.
+    if
+        or
+            not field /nr u32:0
+            or
+                ne field /nr u32:1 } dcFormatId /fmtInteger
+                field /nr u32:2
+        fault.
+    const tup: b u128Val }/dr digitsToU128 field /nr u32:3.
+    if
+        or
+            not field /dr u32:0
+            ne field field /dr u32:1 } u32:1 } u64:0
+        fault.
+    else
+        tupNew: field field /dr u32:1 } u32:0 } field /nr u32:4 } }.
+
+: Reads a `Dc 1963` (`EM3 Module Path`, or legacy `f229`) token
+: sequence
+: at `pos`.
+: @dc l8589983042
+pub v/tup: l/l/dcVal u64 }/readFilePath l/dcVal/tokens u64/pos
+    const u64/p0 skipComments /tokens /pos.
+    if ge /p0 len /tokens } } fault.
+    if eq dcShortId get /tokens /p0 } } dcShortId /dcEm3ModulePath
+        let u64/mp
+            expectShort /tokens
+                add /p0 u64:1
+                dcShortId /dcBeginList.
+        set /mp skipComments /tokens /mp.
+        if
+            and
+                lt add /mp u64:2 } len /tokens
+                and
+                    eq
+                        dcShortId get /tokens /mp
+                        dcShortId /dcBeginTypeDef
+                    eq
+                        dcShortId get /tokens add /mp u64:2
+                        dcShortId /dcEndTypeDef
+            set /mp add /mp u64:3.
+        elif
+            and
+                lt /mp len /tokens
+                eq dcShortId get /tokens /mp } } dcShortId /dcTypeAny
+            set /mp add /mp u64:1.
+        const buf/l/dcVal/msegs bufNew l/dcVal: u64:4.
+        let b/mdone false.
+        while not /mdone
+            set /mp skipComments /tokens /mp.
+            if ge /mp len /tokens } } fault.
+            const u32/msid dcShortId get /tokens /mp.
+            if eq /msid dcShortId /dcEndList
+                set /mp add /mp u64:1.
+                set /mdone true.
+            elif eq /msid dcShortId /dcListElementSeparator
+                set /mp add /mp u64:1.
+            else
+                set /mp
+                    expectShort /tokens
+                        /mp
+                        dcShortId /dcEm3ModuleName.
+                const tup: b dcVal l/dcVal u64 }/mlit
+                    readEscapedLiteral /tokens /mp.
+                if
+                    or
+                        not field /mlit u32:0
+                        or
+                            ne
+                                dcShortId field /mlit u32:1
+                                dcShortId /dcTypeString
+                            eq len field /mlit u32:2 } } u64:0
+                    fault.
+                bufPush /msegs field /mlit u32:2.
+                set /mp field /mlit u32:3.
+        if eq len /msegs } u64:0 } fault.
+        return tupNew: bufFreeze /msegs } /mp }.
+    let u64/p
+        expectShort /tokens
+            /pos
+            dcShortId /dcBeginFormatRepresentation.
+    if or ge /p len /tokens } } ne get /tokens /p } /fmtFilePath
+        fault.
+    set /p expectShort /tokens add /p u64:1 } dcShortId /dcBeginList.
+    set /p skipComments /tokens /p.
+    if
+        and
+            lt add /p u64:1 } len /tokens
+            and
+                eq
+                    dcShortId get /tokens /p
+                    dcShortId /dcTypeIntersection
+                eq get /tokens add /p u64:1 } } /fmtFileName
+        set /p add /p u64:2.
+        if
+            and
+                lt /p len /tokens
+                eq
+                    dcShortId get /tokens /p
+                    dcShortId /dcFilePathDelimiter
+            set /p add /p u64:1.
+    const buf/l/dcVal/segs bufNew l/dcVal: u64:4.
+    let b/done false.
+    while not /done
+        set /p skipComments /tokens /p.
+        if ge /p len /tokens } } fault.
+        const u32/sid dcShortId get /tokens /p.
+        if eq /sid dcShortId /dcEndList
+            set /p add /p u64:1.
+            set /done true.
+        elif eq /sid dcShortId /dcFilePathDelimiter
+            set /p add /p u64:1.
+        else
+            set /p
+                expectShort /tokens
+                    /p
+                    dcShortId /dcBeginFormatRepresentation.
+            if
+                or
+                    ge /p len /tokens
+                    ne get /tokens /p } /fmtFileName
+                fault.
+            const tup: b dcVal l/dcVal u64 }/lit
+                readEscapedLiteral /tokens add /p u64:1.
+            if
+                or
+                    not field /lit u32:0
+                    or
+                        ne
+                            dcShortId field /lit u32:1
+                            dcShortId /dcTypeString
+                        eq len field /lit u32:2 } } u64:0
+                fault.
+            bufPush /segs field /lit u32:2.
+            set /p
+                expectShort /tokens
+                    field /lit u32:3
+                    dcShortId /dcEndFormatRepresentation.
+    set /p
+        expectShort /tokens /p dcShortId /dcEndFormatRepresentation.
+    if eq len /segs } u64:0 } fault tupNew: bufFreeze /segs } /p }.

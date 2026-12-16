@@ -1,0 +1,1246 @@
+: SPDX-License-Identifier: AGPL-3.0-or-later
+:
+: This file is part of Collective Toolbox, a database and document
+: workspace and utilities.
+: Copyright (C) 2026 Collective Toolbox Developers
+: Contact: info@collectivetoolbox.com
+:
+: This program is free software: you can redistribute it and/or modify
+: it under the terms of the GNU Affero General Public License as
+: published by the Free Software Foundation, either version 3 of the
+: License, or (at your option) any later version.
+:
+: This program is distributed in the hope that it will be useful, but
+: WITHOUT ANY WARRANTY; without even the implied warranty of
+: MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
+: Affero General Public License for more details.
+:
+: You should have received a copy of the GNU Affero General Public
+: License along with this program.  If not, see
+: <https://www.gnu.org/licenses/>.
+
+: Module import resolution and top-level declaration
+: registration for StageR 3 (`std/formats/stager/validator_reg`).
+ns std/formats/stager/validator_reg.
+use std/dcs: cat formatDcShorthand }.
+use std/formats/stager/ast:
+    srComment srSpan srSymTarget srCanonTypeKey srTypeKind srType
+    srParam srFieldDecl srEnumVarDecl srUseItem srUseDecl srFieldInit
+    srMatchArm srBlockItem srTestBlock srAnonRoutine srRoutineDecl
+    srPosStructDecl srNamedStructDecl srBrandDecl srEnumDecl
+    srTopValueDecl srTopDecl srModule srExpr ekRoutineDecl
+    ekAnonRoutine ekInlineCall ekCall ekBlock ekFault mkPrimType
+    mkBaseExpr isEnclosingRoutineTokenDc formatSrType
+}.
+use std/formats/stager/lint: u64ToDecS }.
+use std/formats/stager/validator_types:
+    bufPolicyLocalAllowed bufPolicyDisallowed vVoidRes vTypeRes
+    vTypeListRes srPosStructDef srBrandDef srNamedFieldDef
+    srNamedStructDef srEnumVarDef srEnumDef srRoutineSig
+    srResolvedCall srResolvedVal srImportedVal srImportedRoutine
+    srImportedSym srLocalTypeEntry srDcTypeEntry srDcNameEntry
+    srDcSymEntry srValExportEntry srRoutineExportEntry srNsExports
+    srTypeDefs srTypeEnv formatSpan formatParamTypes emptyNsExports
+    isStagelInternalName typeRefsSlInternal canonKeyListContains
+    findPosStructDef findBrandDef findNamedStructDef findEnumDef
+    canonicalizeSrType canonicalizeSrTypeList typeContainsBufWithDefs
+    checkStagerValueTypeShape checkSrTypeWellFormed
+    checkUnguardedTypeCycles checkPubDcShorthand
+    bridgeStage1TypeForStager
+}.
+
+use std/formats/stager/validator_decls:
+    exprSyntacticallyContainsFault l regBindTopDc regNameConflictsTop
+    regTypeDefs regTypeEnv resolveUseItem srBrandDef srDcRoutineEntry
+    srDcValEntry srEnumDef srImportedSym srModuleSymReg
+    srNamedStructDef srNsExports srNsExportsEntry srPosStructDef
+    srResolvedVal srRoutineCandEntry srValCandEntry vSymRegRes
+}.
+
+: Pass 1: Resolves all explicit `use` imports in `uses`.
+: @dc l8590018046
+pub v/vSymRegRes/resolveModuleUses srModuleSymReg/initReg
+        l/srUseDecl/uses l/srNsExportsEntry/nsExports
+    let srModuleSymReg/reg /initReg.
+    foreach srUseDecl/u: /uses
+        const s/targetNs implode "//" field /u path:.
+        const srNsExports/depExp
+            match lookupNsExports /nsExports /targetNs
+                case some srNsExports/exp: /exp.
+                case none:
+                    return
+                        vSymRegRes:err
+                            cat
+                                "Unresolved namespace '"
+                                /targetNs
+                                "' in 'use' at "
+                                formatSpan field /u span:.
+        foreach srUseItem/item: field /u items:
+            match resolveUseItem /reg /targetNs /depExp /item
+                case ok srModuleSymReg/nr: set /reg /nr.
+                case err s/e: return vSymRegRes:err /e.
+    vSymRegRes:ok /reg.
+
+: Appends `(dc, sym)` onto `exports.byDc`, rejecting duplicate `pub`
+: Dc
+: bindings.
+: @dc l8590018047
+v/vSymRegRes/regExportByDc srModuleSymReg/reg dc/d srImportedSym/sym
+        srSpan/span
+    const srNsExports/exp field /reg exports:.
+    foreach srDcSymEntry/e: field /exp byDc:
+        if eq field /e dcId: } /d
+            return
+                vSymRegRes:err
+                    cat
+                        "Duplicate exported Dc shorthand 'dc//"
+                        formatDcShorthand /d
+                        "' at "
+                        formatSpan /span.
+    const srNsExports/newExp
+        with /exp byDc:
+            concat
+                field /exp byDc:
+                l/srDcSymEntry:
+                    structNew srDcSymEntry: dcId: /d sym: /sym }
+                }.
+    vSymRegRes:ok with /reg exports: /newExp.
+
+: Resolves the required `ns` string for a `pub` item in `reg`.
+: @dc l8590018048
+v/option/s/exportNsForPub srModuleSymReg/reg
+    if field /reg isStageR:
+        field /reg namespaceKey:.
+    else
+        match field /reg namespaceKey:
+            case some s/ns: option/s:some /ns.
+            case none: option/s:some "".
+
+: Registers one top-level type header onto `reg`.
+: @dc l8590018049
+v/vSymRegRes/registerOneTypeHeader srModuleSymReg/initReg s/name
+        option/dc/dcId b/pubDcSyntax b/isStructTable b/isOpaque
+        srSpan/span
+    let srModuleSymReg/reg /initReg.
+    if and field /reg forbidSlInternal: } isStagelInternalName /name
+        return
+            vSymRegRes:err
+                cat
+                    "StageL-internal type '"
+                    /name
+                    "' forbidden at "
+                    formatSpan /span.
+    if regNameConflictsTop /reg /name
+        return
+            vSymRegRes:err
+                cat
+                    "Duplicate or conflicting declaration '"
+                    /name
+                    "' at "
+                    formatSpan /span.
+    const srCanonTypeKey/k
+        structNew srCanonTypeKey:
+            namespace: field /reg namespaceKey:
+            name: /name
+        }.
+    match /dcId
+        case none: nop.
+        case some dc/d:
+            match regBindTopDc /reg /d /name /pubDcSyntax /span
+                case err s/e: return vSymRegRes:err /e.
+                case ok srModuleSymReg/nr:
+                    const srDcTypeEntry/de
+                        structNew srDcTypeEntry: dcId: /d key: /k }.
+                    if /isStructTable
+                        set /reg
+                            with /nr dcStructs:
+                                concat
+                                    field /nr dcStructs:
+                                    l/srDcTypeEntry: /de }.
+                    else
+                        set /reg
+                            with /nr dcNominals:
+                                concat
+                                    field /nr dcNominals:
+                                    l/srDcTypeEntry: /de }.
+    if /isOpaque
+        set /reg
+            with /reg localDeclaredOpaque:
+                concat
+                    field /reg localDeclaredOpaque:
+                    l/srCanonTypeKey: /k }.
+    const srLocalTypeEntry/le
+        structNew srLocalTypeEntry: localName: /name key: /k }.
+    if /isStructTable
+        vSymRegRes:ok
+            with /reg localStructs:
+                concat
+                    field /reg localStructs:
+                    l/srLocalTypeEntry: /le }.
+    else
+        vSymRegRes:ok
+            with /reg localNominals:
+                concat
+                    field /reg localNominals:
+                    l/srLocalTypeEntry: /le }.
+
+: Pass 2a: Registers top-level type headers (`struct`, `brand`/`type`,
+: `enum`) onto `reg`.
+: @dc l8590018050
+v/vSymRegRes/registerTypeHeaders srModuleSymReg/initReg
+        l/srTopDecl/items
+    let srModuleSymReg/reg /initReg.
+    foreach srTopDecl/decl: /items
+        match /decl
+            case posStruct srPosStructDecl/s:
+                if field /reg isStageR:
+                    return
+                        vSymRegRes:err
+                            cat
+                                "Positional 'struct "
+                                field /s name:
+                                "' at "
+                                formatSpan field /s span:
+                                " is forbidden in StageR 3".
+                if eq len field /s fields: } } u64:0
+                    return vSymRegRes:err "Empty positional struct".
+                match
+                    registerOneTypeHeader /reg
+                        field /s name:
+                        field /s dcId:
+                        field /s pubDcSyntax:
+                        true
+                        false
+                        field /s span:
+                    case ok srModuleSymReg/nr: set /reg /nr.
+                    case err s/e: return vSymRegRes:err /e.
+            case brandType srBrandDecl/b:
+                if not field /reg isStageR:
+                    return
+                        vSymRegRes:err
+                            "StageR brand//type forbidden in StageL".
+                match
+                    registerOneTypeHeader /reg
+                        field /b name:
+                        field /b dcId:
+                        field /b pubDcSyntax:
+                        false
+                        field /b isOpaque:
+                        field /b span:
+                    case ok srModuleSymReg/nr: set /reg /nr.
+                    case err s/e: return vSymRegRes:err /e.
+            case namedStruct srNamedStructDecl/ns:
+                if not field /reg isStageR:
+                    return
+                        vSymRegRes:err
+                            "StageR named struct forbidden in StageL".
+                match
+                    registerOneTypeHeader /reg
+                        field /ns name:
+                        field /ns dcId:
+                        field /ns pubDcSyntax:
+                        true
+                        false
+                        field /ns span:
+                    case ok srModuleSymReg/nr: set /reg /nr.
+                    case err s/e: return vSymRegRes:err /e.
+            case enumDecl srEnumDecl/en:
+                if not field /reg isStageR:
+                    return
+                        vSymRegRes:err
+                            "StageR enum forbidden in StageL".
+                match
+                    registerOneTypeHeader /reg
+                        field /en name:
+                        field /en dcId:
+                        field /en pubDcSyntax:
+                        false
+                        false
+                        field /en span:
+                    case ok srModuleSymReg/nr: set /reg /nr.
+                    case err s/e: return vSymRegRes:err /e.
+            else nop.
+    vSymRegRes:ok /reg.
+
+: Returns `true` iff `list` contains `s`.
+: @dc l8590018051
+v/b/strSeen l/s/list s/needle
+    foreach s/item: /list
+        if eq /item /needle } return true.
+    false.
+
+: Pass 2b: Canonicalizes type bodies, checks unguarded cycles,
+: verifies
+: value/buffer shapes, and records exported types on `reg`.
+: @dc l8590018052
+pub v/vSymRegRes/registerAndValidateTypes srModuleSymReg/initReg
+        l/srTopDecl/items
+    let srModuleSymReg/reg
+        match registerTypeHeaders /initReg /items
+            case ok srModuleSymReg/r: /r.
+            case err s/e: return vSymRegRes:err /e.
+    const b/forbid field /reg forbidSlInternal:.
+    let buf/srPosStructDef/localPos bufNew srPosStructDef: u64:8.
+    let buf/srBrandDef/localBrands bufNew srBrandDef: u64:8.
+    let buf/srNamedStructDef/localNamed
+        bufNew srNamedStructDef: u64:8.
+    let buf/srEnumDef/localEnums bufNew srEnumDef: u64:8.
+    let s/bodyErr "".
+    foreach srTopDecl/decl: /items
+        const srTypeEnv/tenv regTypeEnv /reg /forbid.
+        match /decl
+            case posStruct srPosStructDecl/s:
+                let buf/srType/cfs
+                    bufNew srType: len field /s fields:.
+                foreach srType/f: field /s fields:
+                    if
+                        or
+                            eq /f mkPrimType srTypeKind:primVoid
+                            eq /f mkPrimType srTypeKind:primNever
+                        set /bodyErr
+                            cat
+                                "Field of struct '"
+                                field /s name:
+                                "' cannot be void//never".
+                        break.
+                    match canonicalizeSrType /f /tenv field /s span:
+                        case ok srType/cf: bufPush /cfs /cf.
+                        case err s/e:
+                            set /bodyErr /e.
+                            break.
+                const l/srType/cflist bufFreeze /cfs.
+                if gt byteLen /bodyErr } u64:0 } break.
+                const srPosStructDef/sd
+                    structNew srPosStructDef:
+                        namespace: field /reg namespaceKey:
+                        originalName: field /s name:
+                        fields: /cflist
+                        isPub: field /s isPub:
+                        dcId: field /s dcId:
+                        span: field /s span:
+                    }.
+                bufPush /localPos /sd.
+                set /reg
+                    with /reg structDefs:
+                        concat
+                            field /reg structDefs:
+                            l/srPosStructDef: /sd }.
+            case brandType srBrandDecl/b:
+                match
+                    canonicalizeSrType
+                        field /b innerTy:
+                        /tenv
+                        field /b span:
+                    case err s/e:
+                        set /bodyErr /e.
+                        break.
+                    case ok srType/ci:
+                        const srBrandDef/bd
+                            structNew srBrandDef:
+                                namespace: field /reg namespaceKey:
+                                originalName: field /b name:
+                                isOpaque: field /b isOpaque:
+                                innerTy: /ci
+                                isPub: field /b isPub:
+                                dcId: field /b dcId:
+                                span: field /b span:
+                            }.
+                        bufPush /localBrands /bd.
+                        set /reg
+                            with /reg brandTypes:
+                                concat
+                                    field /reg brandTypes:
+                                    l/srBrandDef: /bd }.
+            case namedStruct srNamedStructDecl/ns:
+                if eq len field /ns fields: } } u64:0
+                    set /bodyErr
+                        cat
+                            "Named struct '"
+                            field /ns name:
+                            "' must have at least 1 field".
+                    break.
+                let l/s/seen l/s: }.
+                let buf/srNamedFieldDef/nfs
+                    bufNew srNamedFieldDef: len field /ns fields:.
+                foreach srFieldDecl/fd: field /ns fields:
+                    if
+                        and /forbid
+                            isStagelInternalName field /fd name:
+                        set /bodyErr
+                            cat
+                                "StageL-internal field '"
+                                field /fd name:
+                                "' forbidden at "
+                                formatSpan field /fd span:.
+                        break.
+                    if strSeen /seen field /fd name:
+                        set /bodyErr
+                            cat
+                                "Duplicate field '"
+                                field /fd name:
+                                "' in struct '"
+                                field /ns name:
+                                "'".
+                        break.
+                    set /seen concat /seen l/s: field /fd name: } }.
+                    match
+                        canonicalizeSrType
+                            field /fd ty:
+                            /tenv
+                            field /fd span:
+                        case err s/e:
+                            set /bodyErr /e.
+                            break.
+                        case ok srType/cf:
+                            bufPush /nfs
+                                structNew srNamedFieldDef:
+                                    name: field /fd name:
+                                    ty: /cf
+                                    span: field /fd span:
+                                }.
+                const l/srNamedFieldDef/nflist bufFreeze /nfs.
+                if gt byteLen /bodyErr } u64:0 } break.
+                const srNamedStructDef/nsd
+                    structNew srNamedStructDef:
+                        namespace: field /reg namespaceKey:
+                        originalName: field /ns name:
+                        fields: /nflist
+                        isPub: field /ns isPub:
+                        dcId: field /ns dcId:
+                        span: field /ns span:
+                    }.
+                bufPush /localNamed /nsd.
+                set /reg
+                    with /reg namedStructs:
+                        concat
+                            field /reg namedStructs:
+                            l/srNamedStructDef: /nsd }.
+            case enumDecl srEnumDecl/en:
+                let l/s/seen l/s: }.
+                let buf/srEnumVarDef/evs
+                    bufNew srEnumVarDef: len field /en variants:.
+                foreach srEnumVarDecl/vd: field /en variants:
+                    if
+                        and /forbid
+                            isStagelInternalName field /vd name:
+                        set /bodyErr
+                            cat
+                                "StageL-internal variant '"
+                                field /vd name:
+                                "' forbidden at "
+                                formatSpan field /vd span:.
+                        break.
+                    if strSeen /seen field /vd name:
+                        set /bodyErr
+                            cat
+                                "Duplicate variant '"
+                                field /vd name:
+                                "' in enum '"
+                                field /en name:
+                                "'".
+                        break.
+                    set /seen concat /seen l/s: field /vd name: } }.
+                    match field /vd payload:
+                        case none:
+                            bufPush /evs
+                                structNew srEnumVarDef:
+                                    name: field /vd name:
+                                    payload: option/srType:none
+                                    span: field /vd span:
+                                }.
+                        case some srType/pty:
+                            match
+                                canonicalizeSrType /pty
+                                    /tenv
+                                    field /vd span:
+                                case err s/e:
+                                    set /bodyErr /e.
+                                    break.
+                                case ok srType/cp:
+                                    bufPush /evs
+                                        structNew srEnumVarDef:
+                                            name: field /vd name:
+                                            payload:
+                                                option/srType:some /cp
+                                            span: field /vd span:
+                                        }.
+                const l/srEnumVarDef/evlist bufFreeze /evs.
+                if gt byteLen /bodyErr } u64:0 } break.
+                const srEnumDef/ed
+                    structNew srEnumDef:
+                        namespace: field /reg namespaceKey:
+                        originalName: field /en name:
+                        variants: /evlist
+                        isPub: field /en isPub:
+                        dcId: field /en dcId:
+                        span: field /en span:
+                    }.
+                bufPush /localEnums /ed.
+                set /reg
+                    with /reg enums:
+                        concat field /reg enums: } l/srEnumDef: /ed }.
+            else nop.
+    const l/srPosStructDef/posDefs bufFreeze /localPos.
+    const l/srBrandDef/brandDefs bufFreeze /localBrands.
+    const l/srNamedStructDef/namedDefs bufFreeze /localNamed.
+    const l/srEnumDef/enumDefs bufFreeze /localEnums.
+    if gt byteLen /bodyErr } u64:0 } return vSymRegRes:err /bodyErr.
+    validateAndExportTypes /reg
+        /posDefs
+        /brandDefs
+        /namedDefs
+        /enumDefs.
+
+: Checks unguarded type cycles, verifies field/variant shapes, and
+: records `pub` type exports on `reg`.
+: @dc l8590018053
+v/vSymRegRes/validateAndExportTypes srModuleSymReg/initReg
+        l/srPosStructDef/posDefs l/srBrandDef/brandDefs
+        l/srNamedStructDef/namedDefs l/srEnumDef/enumDefs
+    let srModuleSymReg/reg /initReg.
+    const srTypeDefs/defs regTypeDefs /reg.
+    match checkUnguardedTypeCycles /defs
+        case err s/e: return vSymRegRes:err /e.
+        case ok: nop.
+    foreach srPosStructDef/sd: /posDefs
+        const u8/pol
+            if field /sd isPub:
+                /bufPolicyDisallowed.
+            else
+                /bufPolicyLocalAllowed.
+        foreach srType/cf: field /sd fields:
+            match
+                checkSrTypeWellFormed /cf
+                    /defs
+                    false
+                    /pol
+                    field /sd span:
+                case err s/e: return vSymRegRes:err /e.
+                case ok: nop.
+        if field /sd isPub:
+            const s/expNs
+                match exportNsForPub /reg
+                    case some s/ns: /ns.
+                    case none:
+                        return
+                            vSymRegRes:err
+                                "'pub struct' requires module 'ns'".
+            const srPosStructDef/expSd
+                with /sd namespace: option/s:some /expNs.
+            const srNsExports/exp field /reg exports:.
+            set /reg
+                with /reg exports:
+                    with /exp structs:
+                        concat
+                            field /exp structs:
+                            l/srPosStructDef: /expSd }.
+            match field /sd dcId:
+                case none: nop.
+                case some dc/d:
+                    match
+                        regExportByDc /reg
+                            /d
+                            srImportedSym:posStructSym
+                                with /expSd dcId: option/dc:some /d
+                            field /sd span:
+                        case err s/e: return vSymRegRes:err /e.
+                        case ok srModuleSymReg/nr: set /reg /nr.
+    foreach srBrandDef/bd: /brandDefs
+        match
+            checkStagerValueTypeShape
+                field /bd innerTy:
+                /defs
+                field /bd span:
+            case err s/e: return vSymRegRes:err /e.
+            case ok: nop.
+        if field /bd isPub:
+            const s/expNs
+                match exportNsForPub /reg
+                    case some s/ns: /ns.
+                    case none:
+                        return
+                            vSymRegRes:err
+                                cat
+                                    "'pub type "
+                                    field /bd originalName:
+                                    concat
+                                        "' requires a mod"
+                                        concat
+                                            "ule 'ns' declara"
+                                            "tion".
+            const srBrandDef/expBd
+                with /bd namespace: option/s:some /expNs.
+            const srNsExports/exp field /reg exports:.
+            set /reg
+                with /reg exports:
+                    with
+                        with /exp brandTypes:
+                            concat
+                                field /exp brandTypes:
+                                l/srBrandDef: /expBd }
+                        allBrandTypes:
+                        pushUniqueBrand
+                            field /exp allBrandTypes:
+                            /expBd.
+            match field /bd dcId:
+                case none: nop.
+                case some dc/d:
+                    match
+                        regExportByDc /reg
+                            /d
+                            srImportedSym:brandSym
+                                with /expBd dcId: option/dc:some /d
+                            field /bd span:
+                        case err s/e: return vSymRegRes:err /e.
+                        case ok srModuleSymReg/nr: set /reg /nr.
+    foreach srNamedStructDef/nsd: /namedDefs
+        foreach srNamedFieldDef/nf: field /nsd fields:
+            match
+                checkStagerValueTypeShape
+                    field /nf ty:
+                    /defs
+                    field /nf span:
+                case err s/e: return vSymRegRes:err /e.
+                case ok: nop.
+        if field /nsd isPub:
+            const s/expNs
+                match exportNsForPub /reg
+                    case some s/ns: /ns.
+                    case none:
+                        return
+                            vSymRegRes:err
+                                cat
+                                    "'pub struct "
+                                    field /nsd originalName:
+                                    concat
+                                        "' requires a mod"
+                                        concat
+                                            "ule 'ns' declara"
+                                            "tion".
+            const srNamedStructDef/expNsd
+                with /nsd namespace: option/s:some /expNs.
+            const srNsExports/exp field /reg exports:.
+            set /reg
+                with /reg exports:
+                    with
+                        with /exp namedStructs:
+                            concat
+                                field /exp namedStructs:
+                                l/srNamedStructDef:
+                                    /expNsd
+                                }
+                        allNamedStructs:
+                        pushUniqueNamedStruct
+                            field /exp allNamedStructs:
+                            /expNsd.
+            match field /nsd dcId:
+                case none: nop.
+                case some dc/d:
+                    match
+                        regExportByDc /reg
+                            /d
+                            srImportedSym:namedStructSym
+                                with /expNsd dcId: option/dc:some /d
+                            field /nsd span:
+                        case err s/e: return vSymRegRes:err /e.
+                        case ok srModuleSymReg/nr: set /reg /nr.
+    foreach srEnumDef/ed: /enumDefs
+        foreach srEnumVarDef/vd: field /ed variants:
+            match field /vd payload:
+                case none: nop.
+                case some srType/pty:
+                    match
+                        checkStagerValueTypeShape /pty
+                            /defs
+                            field /vd span:
+                        case err s/e: return vSymRegRes:err /e.
+                        case ok: nop.
+        if field /ed isPub:
+            const s/expNs
+                match exportNsForPub /reg
+                    case some s/ns: /ns.
+                    case none:
+                        return
+                            vSymRegRes:err
+                                cat
+                                    "'pub enum "
+                                    field /ed originalName:
+                                    concat
+                                        "' requires a mod"
+                                        concat
+                                            "ule 'ns' declara"
+                                            "tion".
+            const srEnumDef/expEd
+                with /ed namespace: option/s:some /expNs.
+            const srNsExports/exp field /reg exports:.
+            set /reg
+                with /reg exports:
+                    with
+                        with /exp enums:
+                            concat
+                                field /exp enums:
+                                l/srEnumDef: /expEd }
+                        allEnums:
+                        pushUniqueEnum field /exp allEnums: } /expEd.
+            match field /ed dcId:
+                case none: nop.
+                case some dc/d:
+                    match
+                        regExportByDc /reg
+                            /d
+                            srImportedSym:enumSym
+                                with /expEd dcId: option/dc:some /d
+                            field /ed span:
+                        case err s/e: return vSymRegRes:err /e.
+                        case ok srModuleSymReg/nr: set /reg /nr.
+    vSymRegRes:ok /reg.
+
+: Registers one top-level `const` / `pub` value onto `reg` (Pass 3).
+: @dc l8590018054
+v/vSymRegRes/registerOneTopValue srModuleSymReg/initReg
+        srTopValueDecl/v
+    let srModuleSymReg/reg /initReg.
+    const b/forbid field /reg forbidSlInternal:.
+    const srSpan/sp field /v span:.
+    const s/vname field /v name:.
+    if and /forbid isStagelInternalName /vname
+        return
+            vSymRegRes:err
+                cat
+                    "StageL-internal constant '"
+                    /vname
+                    "' forbidden at "
+                    formatSpan /sp.
+    if regNameConflictsTop /reg /vname
+        return
+            vSymRegRes:err
+                cat
+                    "Duplicate or conflicting constant '"
+                    /vname
+                    "' at "
+                    formatSpan /sp.
+    const srType/rawTy field /v ty:.
+    if
+        or
+            eq /rawTy mkPrimType srTypeKind:primVoid
+            eq /rawTy mkPrimType srTypeKind:primNever
+        return
+            vSymRegRes:err
+                cat
+                    "Constant '"
+                    /vname
+                    "' cannot have type '"
+                    formatSrType /rawTy
+                    "' at "
+                    formatSpan /sp.
+    const srType/canonTy
+        match canonicalizeSrType /rawTy regTypeEnv /reg /forbid } /sp
+            case ok srType/ct: /ct.
+            case err s/e: return vSymRegRes:err /e.
+    const srTypeDefs/defs regTypeDefs /reg.
+    match
+        checkSrTypeWellFormed /canonTy
+            /defs
+            field /reg isStageR:
+            /bufPolicyDisallowed
+            /sp
+        case err s/e: return vSymRegRes:err /e.
+        case ok: nop.
+    if typeContainsBufWithDefs /canonTy /defs
+        return
+            vSymRegRes:err
+                cat
+                    "Module-level constant '"
+                    /vname
+                    "' cannot hold 'buf//T' at "
+                    formatSpan /sp.
+    if field /reg isStageR:
+        match checkStagerValueTypeShape /canonTy /defs /sp
+            case err s/e: return vSymRegRes:err /e.
+            case ok: nop.
+    match field /v dcId:
+        case none: nop.
+        case some dc/d:
+            match
+                regBindTopDc /reg
+                    /d
+                    /vname
+                    field /v pubDcSyntax:
+                    /sp
+                case err s/e: return vSymRegRes:err /e.
+                case ok srModuleSymReg/nr:
+                    set /reg
+                        with /nr topDcValues:
+                            concat
+                                field /nr topDcValues:
+                                l/srDcValEntry:
+                                    structNew srDcValEntry:
+                                        dcId: /d
+                                        ty: /canonTy
+                                    }
+                                }.
+    set /reg
+        with
+            with /reg valueCandidates:
+                concat
+                    field /reg valueCandidates:
+                    l/srValCandEntry:
+                        structNew srValCandEntry:
+                            name: /vname
+                            target:
+                                structNew srResolvedVal:
+                                    namespace: option/s:none
+                                    originalName: /vname
+                                    ty: /canonTy
+                                    dcId: field /v dcId:
+                                }
+                        }
+                    }
+            topValues:
+            concat field /reg topValues: } l/srTopValueDecl: /v }.
+    if field /v isPub:
+        const s/expNs
+            match exportNsForPub /reg
+                case some s/ns: /ns.
+                case none:
+                    return
+                        vSymRegRes:err
+                            cat
+                                "'pub constant "
+                                /vname
+                                concat
+                                    "' requires a module "
+                                    "'ns' declaration".
+        const srNsExports/exp field /reg exports:.
+        set /reg
+            with /reg exports:
+                with /exp values:
+                    concat
+                        field /exp values:
+                        l/srValExportEntry:
+                            structNew srValExportEntry:
+                                name: /vname
+                                ty: /canonTy
+                                dcId: field /v dcId:
+                            }
+                        }.
+        match field /v dcId:
+            case none: nop.
+            case some dc/d:
+                match
+                    regExportByDc /reg
+                        /d
+                        srImportedSym:valSym
+                            structNew srImportedVal:
+                                namespace: /expNs
+                                originalName: /vname
+                                ty: /canonTy
+                                dcId: option/dc:some /d
+                            }
+                        /sp
+                    case err s/e: return vSymRegRes:err /e.
+                    case ok srModuleSymReg/nr: set /reg /nr.
+    vSymRegRes:ok /reg.
+
+: Canonicalizes and validates formal `params` of routine `rname`.
+: @dc l8590018055
+pub v/vTypeListRes/canonicalizeRoutineParams srModuleSymReg/reg
+        s/rname l/srParam/params u8/retPol
+    const b/forbid field /reg forbidSlInternal:.
+    const srTypeEnv/tenv regTypeEnv /reg /forbid.
+    const srTypeDefs/defs regTypeDefs /reg.
+    let l/s/seenParams l/s: }.
+    let buf/srType/ptys bufNew srType: len /params.
+    let s/pErr "".
+    foreach srParam/p: /params
+        if and /forbid isStagelInternalName field /p name:
+            set /pErr
+                cat
+                    "StageL-internal parameter '"
+                    field /p name:
+                    "' forbidden at "
+                    formatSpan field /p span:.
+            break.
+        if
+            or
+                eq field /p ty: } mkPrimType srTypeKind:primVoid
+                eq field /p ty: } mkPrimType srTypeKind:primNever
+            set /pErr
+                cat
+                    "Parameter '"
+                    field /p name:
+                    "' cannot be void//never at "
+                    formatSpan field /p span:.
+            break.
+        if strSeen /seenParams field /p name:
+            set /pErr
+                cat
+                    "Duplicate parameter '"
+                    field /p name:
+                    "' in routine '"
+                    /rname
+                    "'".
+            break.
+        set /seenParams concat /seenParams l/s: field /p name: } }.
+        match canonicalizeSrType field /p ty: } /tenv field /p span:
+            case err s/e:
+                set /pErr /e.
+                break.
+            case ok srType/cp:
+                match
+                    checkSrTypeWellFormed /cp
+                        /defs
+                        field /reg isStageR:
+                        /retPol
+                        field /p span:
+                    case err s/e2:
+                        set /pErr /e2.
+                        break.
+                    case ok:
+                        if field /reg isStageR:
+                            match
+                                checkStagerValueTypeShape /cp
+                                    /defs
+                                    field /p span:
+                                case err s/e3:
+                                    set /pErr /e3.
+                                    break.
+                                case ok: bufPush /ptys /cp.
+                        else
+                            bufPush /ptys /cp.
+    const l/srType/paramTys bufFreeze /ptys.
+    if gt byteLen /pErr } u64:0
+        vTypeListRes:err /pErr.
+    else
+        vTypeListRes:ok /paramTys.
+
+: Registers one top-level routine signature onto `reg` (Pass 3).
+: @dc l8590018056
+v/vSymRegRes/registerOneTopRoutine srModuleSymReg/initReg
+        srRoutineDecl/r
+    let srModuleSymReg/reg /initReg.
+    const b/forbid field /reg forbidSlInternal:.
+    const srSpan/sp field /r span:.
+    const s/rname field /r name:.
+    if and /forbid isStagelInternalName /rname
+        return
+            vSymRegRes:err
+                cat
+                    "StageL-internal routine '"
+                    /rname
+                    "' forbidden at "
+                    formatSpan /sp.
+    if isSome lookupValCand field /reg valueCandidates: } /rname
+        return
+            vSymRegRes:err
+                cat
+                    "Routine '"
+                    /rname
+                    "' conflicts with constant at "
+                    formatSpan /sp.
+    foreach srLocalTypeEntry/e: field /reg localStructs:
+        if eq field /e localName: } /rname
+            return
+                vSymRegRes:err
+                    cat
+                        "Routine '"
+                        /rname
+                        "' conflicts with struct at "
+                        formatSpan /sp.
+    foreach srLocalTypeEntry/e: field /reg localNominals:
+        if eq field /e localName: } /rname
+            return
+                vSymRegRes:err
+                    cat
+                        "Routine '"
+                        /rname
+                        "' conflicts with type at "
+                        formatSpan /sp.
+    const srTypeEnv/tenv regTypeEnv /reg /forbid.
+    const srTypeDefs/defs regTypeDefs /reg.
+    const srType/canonRet
+        match canonicalizeSrType field /r returnType: } /tenv /sp
+            case ok srType/ct: /ct.
+            case err s/e: return vSymRegRes:err /e.
+    const u8/retPol
+        if and not field /reg isStageR: } } not field /r isPub:
+            /bufPolicyLocalAllowed.
+        else
+            /bufPolicyDisallowed.
+    match
+        checkSrTypeWellFormed /canonRet
+            /defs
+            field /reg isStageR:
+            /retPol
+            /sp
+        case err s/e: return vSymRegRes:err /e.
+        case ok: nop.
+    const l/srType/paramTys
+        match
+            canonicalizeRoutineParams /reg
+                /rname
+                field /r params:
+                /retPol
+            case ok l/srType/ps: /ps.
+            case err s/e: return vSymRegRes:err /e.
+    if field /r isSlurpy:
+        if not field /reg isStageR:
+            return
+                vSymRegRes:err
+                    cat
+                        "Slurpy routine '"
+                        /rname
+                        "' forbidden in StageL 3".
+        if eq len /paramTys } u64:0
+            return
+                vSymRegRes:err
+                    cat
+                        "Slurpy routine '"
+                        /rname
+                        "' must end with a list parameter".
+        match get /paramTys wrapSub len /paramTys } u64:1
+            case none:
+                return
+                    vSymRegRes:err "Missing final slurpy parameter".
+            case some srType/lp:
+                const b/isList
+                    match field /lp kind:
+                        case list: true.
+                        else false.
+                if not /isList
+                    return
+                        vSymRegRes:err
+                            cat
+                                "Slurpy routine '"
+                                /rname
+                                "' must end with 'l//T'".
+    match lookupRoutineCands field /reg routineCandidates: } /rname
+        case none: nop.
+        case some l/srResolvedCall/rlist:
+            match get /rlist u64:0
+                case none: nop.
+                case some srResolvedCall/fc:
+                    const srRoutineSig/fsig field /fc sig:.
+                    if ne field /fsig isSlurpy: } field /r isSlurpy:
+                        return
+                            vSymRegRes:err
+                                cat
+                                    concat
+                                        "Cannot mix slurp"
+                                        concat
+                                            "y and non-slurpy"
+                                            " overloads for '"
+                                    /rname
+                                    "'".
+                    if ne len field /fsig params: } } len /paramTys
+                        return
+                            vSymRegRes:err
+                                cat
+                                    concat
+                                        concat
+                                            "Conflicting para"
+                                            "meter count for "
+                                        concat
+                                            "overloaded routi"
+                                            "ne '"
+                                    /rname
+                                    "' at "
+                                    formatSpan /sp.
+            foreach srResolvedCall/ec: /rlist
+                if eq field field /ec sig: } params: } /paramTys
+                    return
+                        vSymRegRes:err
+                            cat
+                                "Duplicate routine '"
+                                /rname
+                                "' with parameter types ("
+                                formatParamTypes /paramTys
+                                ") at "
+                                formatSpan /sp.
+    match field /r dcId:
+        case none: nop.
+        case some dc/d:
+            match
+                regBindTopDc /reg
+                    /d
+                    /rname
+                    field /r pubDcSyntax:
+                    /sp
+                case err s/e: return vSymRegRes:err /e.
+                case ok srModuleSymReg/nr: set /reg /nr.
+    const b/bodyHasFault
+        match get field /r bodyBox: } u64:0
+            case some srExpr/b: exprSyntacticallyContainsFault /b.
+            case none: false.
+    const srRoutineSig/sig
+        structNew srRoutineSig:
+            returnType: /canonRet
+            params: /paramTys
+            isSlurpy: field /r isSlurpy:
+            isPub: field /r isPub:
+            dcId: field /r dcId:
+            mayFault: and not field /reg isStageR: } } /bodyHasFault
+        }.
+    match field /r dcId:
+        case none: nop.
+        case some dc/d:
+            set /reg
+                with /reg topDcRoutines:
+                    concat
+                        field /reg topDcRoutines:
+                        l/srDcRoutineEntry:
+                            structNew srDcRoutineEntry:
+                                dcId: /d
+                                sig: /sig
+                            }
+                        }.
+    const srResolvedCall/rc
+        structNew srResolvedCall:
+            namespace: option/s:none
+            routineName: /rname
+            sig: /sig
+        }.
+    let buf/srRoutineCandEntry/rbuf
+        bufNew srRoutineCandEntry:
+            wrapAdd len field /reg routineCandidates: } } u64:1.
+    let b/addedCand false.
+    foreach srRoutineCandEntry/ce: field /reg routineCandidates:
+        if eq field /ce name: } /rname
+            bufPush /rbuf
+                structNew srRoutineCandEntry:
+                    name: /rname
+                    cands:
+                        concat
+                            field /ce cands:
+                            l/srResolvedCall: /rc }
+                }.
+            set /addedCand true.
+        else
+            bufPush /rbuf /ce.
+    if not /addedCand
+        bufPush /rbuf
+            structNew srRoutineCandEntry:
+                name: /rname
+                cands: l/srResolvedCall: /rc }
+            }.
+    set /reg
+        with
+            with /reg routineCandidates: bufFreeze /rbuf
+            topRoutines:
+            concat field /reg topRoutines: } l/srRoutineDecl: /r }.
+    if field /r isPub:
+        const s/expNs
+            match exportNsForPub /reg
+                case some s/ns: /ns.
+                case none:
+                    return
+                        vSymRegRes:err
+                            cat
+                                "'pub routine "
+                                /rname
+                                concat
+                                    "' requires a module "
+                                    "'ns' declaration".
+        const srNsExports/exp field /reg exports:.
+        let buf/srRoutineExportEntry/ebuf
+            bufNew srRoutineExportEntry:
+                wrapAdd len field /exp routines: } } u64:1.
+        let b/addedExp false.
+        foreach srRoutineExportEntry/ee: field /exp routines:
+            if eq field /ee name: } /rname
+                bufPush /ebuf
+                    structNew srRoutineExportEntry:
+                        name: /rname
+                        sigs:
+                            concat
+                                field /ee sigs:
+                                l/srRoutineSig: /sig }
+                    }.
+                set /addedExp true.
+            else
+                bufPush /ebuf /ee.
+        if not /addedExp
+            bufPush /ebuf
+                structNew srRoutineExportEntry:
+                    name: /rname
+                    sigs: l/srRoutineSig: /sig }
+                }.
+        set /reg
+            with /reg exports: with /exp routines: bufFreeze /ebuf.
+        match field /r dcId:
+            case none: nop.
+            case some dc/d:
+                match
+                    regExportByDc /reg
+                        /d
+                        srImportedSym:routineSym
+                            structNew srImportedRoutine:
+                                namespace: /expNs
+                                originalName: /rname
+                                sig: /sig
+                            }
+                        /sp
+                    case err s/e: return vSymRegRes:err /e.
+                    case ok srModuleSymReg/nr: set /reg /nr.
+    vSymRegRes:ok /reg.
+
+: Pass 3: Registers all top-level constants and routine signatures,
+: then
+: populates transitive `all*` type tables on `reg.exports`.
+: @dc l8590018057
+pub v/vSymRegRes/registerTopValuesAndRoutines srModuleSymReg/initReg
+        l/srTopDecl/items
+    let srModuleSymReg/reg /initReg.
+    foreach srTopDecl/decl: /items
+        match /decl
+            case topValue srTopValueDecl/v:
+                match registerOneTopValue /reg /v
+                    case ok srModuleSymReg/nr: set /reg /nr.
+                    case err s/e: return vSymRegRes:err /e.
+            case routine srRoutineDecl/r:
+                match registerOneTopRoutine /reg /r
+                    case ok srModuleSymReg/nr: set /reg /nr.
+                    case err s/e: return vSymRegRes:err /e.
+            else nop.
+    const srNsExports/exp field /reg exports:.
+    if not field /reg isStageR:
+        set /reg
+            with /reg exports:
+                with /exp allStructs: field /reg structDefs:.
+    elif
+        or
+            gt len field /exp brandTypes: } } u64:0
+            or
+                gt len field /exp namedStructs: } } u64:0
+                or
+                    gt len field /exp enums: } } u64:0
+                    or
+                        gt len field /exp structs: } } u64:0
+                        or
+                            gt len field /exp values: } } u64:0
+                            gt len field /exp routines: } } u64:0
+        let srNsExports/fullExp /exp.
+        foreach srPosStructDef/sd: field /reg structDefs:
+            set /fullExp
+                with /fullExp allStructs:
+                    pushUniquePosStruct
+                        field /fullExp allStructs:
+                        /sd.
+        foreach srBrandDef/bd: field /reg brandTypes:
+            set /fullExp
+                with /fullExp allBrandTypes:
+                    pushUniqueBrand
+                        field /fullExp allBrandTypes:
+                        /bd.
+        foreach srNamedStructDef/nsd: field /reg namedStructs:
+            set /fullExp
+                with /fullExp allNamedStructs:
+                    pushUniqueNamedStruct
+                        field /fullExp allNamedStructs:
+                        /nsd.
+        foreach srEnumDef/ed: field /reg enums:
+            set /fullExp
+                with /fullExp allEnums:
+                    pushUniqueEnum field /fullExp allEnums: } /ed.
+        set /reg with /reg exports: /fullExp.
+    vSymRegRes:ok /reg.

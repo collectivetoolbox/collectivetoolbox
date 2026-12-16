@@ -41,7 +41,10 @@ use std/formats/dc_framing:
     u128Step skipAllComments skipBalancedFrame parsePinDescriptionAt
 }.
 use std/formats/dcdata/graph_client:
-    capClient capBoolRes emptyClient isControlCategoryDc
+    capClient capBoolRes emptyClient
+}.
+use std/formats/dcdata/graph_client_wasm:
+    isControlCategoryDc
 }.
 use std/formats/encoding/unicode/from_dcs: isUnicodeScalarU128 }.
 use std/formats/transformations/semantic_to_text:

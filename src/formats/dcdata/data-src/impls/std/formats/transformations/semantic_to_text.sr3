@@ -46,7 +46,10 @@ use std/formats/dc_framing:
 use std/formats/dcdata/graph_client:
     capClient capBoolRes capU128ListRes capPropListRes propEntry
     capOptNodeRes emptyClient queryNodeExpanded queryMultiProperty
-    hasAnyContextQualifier collectEquivClass dcIsEquiv dcInScriptNamed
+    hasAnyContextQualifier collectEquivClass dcIsEquiv
+}.
+use std/formats/dcdata/graph_client_wasm:
+    dcInScriptNamed
 }.
 use std/formats/encoding/unicode/from_dcs:
     maxUnicodeU128 surrogateStartU128 surrogateEndU128

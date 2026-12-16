@@ -45,6 +45,9 @@ use ctb_formats_dcstring::converters::wasm::{
 };
 use ctb_formats_dcstring::{DcChar, DcMstring};
 use ctb_utilities::format_id::FormatId;
+use std::sync::RwLock;
+
+static BACKEND_MODE_LOCK: RwLock<()> = RwLock::new(());
 
 fn tokens_to_dcmstring(tokens: &[DcChar]) -> DcMstring {
     let mut doc = DcMstring::new();
@@ -98,6 +101,9 @@ fn assert_token_slices_match(
 
 #[ctb_utilities::ctb_test]
 fn test_stage0_f1683_matches_reference_bundler_on_stage1_inputs() -> Result<()> {
+    let _mode_guard = BACKEND_MODE_LOCK
+        .read()
+        .map_err(|e| anyhow::anyhow!("BACKEND_MODE_LOCK poisoned: {e}"))?;
     let sg = SeedGraphIndex::shared()?;
     let res = default_syntax_resolver();
 
@@ -154,6 +160,9 @@ fn test_stage0_f1683_matches_reference_bundler_on_stage1_inputs() -> Result<()> 
 
 #[ctb_utilities::ctb_test]
 fn test_stage1_f1684_matches_reference_bundler_on_stager_inputs() -> Result<()> {
+    let _mode_guard = BACKEND_MODE_LOCK
+        .read()
+        .map_err(|e| anyhow::anyhow!("BACKEND_MODE_LOCK poisoned: {e}"))?;
     let sg = SeedGraphIndex::shared()?;
     let res = default_syntax_resolver();
 
@@ -198,6 +207,9 @@ fn test_stage0_f1683_matches_on_full_history_seed_graph() -> Result<()> {
     use ctb_formats_dcdata::syntax::DatasetRuleResolver;
     use std::sync::Arc;
 
+    let _mode_guard = BACKEND_MODE_LOCK
+        .read()
+        .map_err(|e| anyhow::anyhow!("BACKEND_MODE_LOCK poisoned: {e}"))?;
     let hist_sg = SeedGraphIndex::shared_with_history()?;
     let hist_res = DatasetRuleResolver::from_seed_graph_arc(Arc::clone(hist_sg))?;
 
@@ -249,6 +261,9 @@ fn test_stage0_f1683_matches_on_full_history_seed_graph() -> Result<()> {
 fn test_stage1_f1684_compiles_under_force_tinywasm() -> Result<()> {
     use ctb_formats_dcstring::converters::wasm::with_force_tinywasm_backend_for_test;
 
+    let _mode_guard = BACKEND_MODE_LOCK
+        .write()
+        .map_err(|e| anyhow::anyhow!("BACKEND_MODE_LOCK poisoned: {e}"))?;
     with_force_tinywasm_backend_for_test(|| {
         let sg = SeedGraphIndex::shared()?;
         let res = default_syntax_resolver();
@@ -271,6 +286,9 @@ fn test_stage1_f1684_matches_on_full_history_seed_graph() -> Result<()> {
     use ctb_formats_dcdata::syntax::DatasetRuleResolver;
     use std::sync::Arc;
 
+    let _mode_guard = BACKEND_MODE_LOCK
+        .read()
+        .map_err(|e| anyhow::anyhow!("BACKEND_MODE_LOCK poisoned: {e}"))?;
     let hist_sg = SeedGraphIndex::shared_with_history()?;
     let hist_res = DatasetRuleResolver::from_seed_graph_arc(Arc::clone(hist_sg))?;
 
@@ -309,6 +327,9 @@ fn test_primary_bundler_entry_matches_reference_bundler_on_stager_compiler()
 -> Result<()> {
     use ctb_formats_dcstring::converters::wasm::run_graph_stager_dcs_routine_with_quota;
 
+    let _mode_guard = BACKEND_MODE_LOCK
+        .read()
+        .map_err(|e| anyhow::anyhow!("BACKEND_MODE_LOCK poisoned: {e}"))?;
     ctb_wasm_substitutes::ensure_registered();
     let sg = SeedGraphIndex::shared()?;
     let res = default_syntax_resolver();

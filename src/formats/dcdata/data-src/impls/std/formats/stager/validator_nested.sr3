@@ -1,0 +1,426 @@
+: SPDX-License-Identifier: AGPL-3.0-or-later
+:
+: This file is part of Collective Toolbox, a database and document
+: workspace and utilities.
+: Copyright (C) 2026 Collective Toolbox Developers
+: Contact: info@collectivetoolbox.com
+:
+: This program is free software: you can redistribute it and/or modify
+: it under the terms of the GNU Affero General Public License as
+: published by the Free Software Foundation, either version 3 of the
+: License, or (at your option) any later version.
+:
+: This program is distributed in the hope that it will be useful, but
+: WITHOUT ANY WARRANTY; without even the implied warranty of
+: MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
+: Affero General Public License for more details.
+:
+: You should have received a copy of the GNU Affero General Public
+: License along with this program.  If not, see
+: <https://www.gnu.org/licenses/>.
+
+: Nested routine pre-declaration, capture verification, and call
+: effect helpers for StageR 3 (`std/formats/stager/validator_nested`).
+ns std/formats/stager/validator_nested.
+use std/dctf: dcShortId }.
+use std/dc:
+    dcLogicalAndOp dcLogicalOrOp dcSeqGetOp dcSeqLenOp dcSeqSliceOp
+    dcStagelBufExtend dcStagelBufFill dcStagelBufFreeze
+    dcStagelBufPush dcTotalBufSetOp dcTotalSeqGetOp dcTotalSeqSliceOp
+}.
+use std/dcs: cat formatDcShorthand }.
+use std/formats/stager/ast:
+    srComment srSpan srSymTarget srCanonTypeKey srTypeRef srTypeKind
+    srType srParam srFieldInit srMatchArm srBlockItem srTestCase
+    srTestBlock srRoutineDecl srTopValueDecl srExpr ekBool ekInt
+    ekBytes ekDctsString ekDcLit ekErrorTag ekList ekTupleNew
+    ekStructNew ekNamedStructNew ekEnumVariant ekOptionNone
+    ekOptionSome ekResultOk ekResultErr ekField ekNamedField ekWith
+    ekNamedWith ekBufNew ekValueRef ekLet ekConst ekSet ekRoutineDecl
+    ekAnonRoutine ekInlineCall ekCall ekBlock ekIf ekWhile ekForEach
+    ekMatch ekBreak ekContinue ekReturn ekFault ekNop ekPropagate
+    ekUnary ekBinary ekTernary ekConv ekBitcast ekWrapNominal
+    ekUnwrapNominal mkPrimType mkUnaryType isEnclosingRoutineTokenDc
+    isValidSrErrorKeyword allSrErrorKeywords srIntLitType formatSrType
+}.
+use std/formats/stager/lint: u64ToDecS }.
+use std/formats/stager/format_lit: sAtomicUnits }.
+use std/formats/stager/validator_types:
+    bufPolicyLocalAllowed bufPolicyDisallowed
+    bufPolicyStageRDirectOnly vVoidRes vTypeRes srPosStructDef
+    srNamedFieldDef srNamedStructDef srEnumVarDef srEnumDef
+    srRoutineSig srResolvedCall srTypeEnv formatSpan
+    isStagelInternalName lookupLocalTypeKey lookupDcTypeKey
+    findPosStructDef findNamedStructDef findEnumDef canonicalizeSrType
+    typeIsOrContainsBuf typeCanBeElementWithDefs
+    checkStagerValueTypeShape typesCompatible sigCheckCallArgTypes
+}.
+use std/formats/stager/validator_reg: canonicalizeRoutineParams }.
+use std/formats/stager/validator_decls:
+    srResolvedCallSite srResolvedEnumSite srModuleSymReg regTypeDefs
+    regTypeEnv lookupRoutineCands exprSyntacticallyContainsFault
+}.
+use std/formats/stager/validator_flow:
+    bindKindParam bindKindLet bindKindConst bufStateUnfrozen srBufSlot
+    srFlowState srBindingEntry srVarScope srVerbTarget srRoutineScope
+    srNestedSummary srPendingNestedCall srBodyCtx srModValState
+    srExprCheckOk vExprCheckRes vModStateRes u64ListContains
+    u64ListAddUnique u64ListUnion u64ListIntersect emptyFlowState
+    flowMarkAssigned flowIsAssigned flowSetBufState flowRemoveBufs
+    intersectFlowStates newBodyCtx forkChildCtx lookupLocalVar
+    lookupNestedVerb nameExistsInLocalOrTop pushBindingInTopScope
+    checkAndCanonicalizeType unarySidAllowedIn binarySidAllowedIn
+    ternarySidAllowedIn checkConstPurity checkTopValuesAcyclic
+    propagateStage1MayFault
+}.
+use std/formats/stager/validator_refs:
+    isStageLInt stageLBitWidth resolveIdentOverloadCall
+    lookupDcRoutineTarget checkValueRef tryCheckLocalBufTarget
+    checkNamedFieldType checkNamedWithType resolveNamedStructTarget
+    checkWrapNominalType checkUnwrapNominalType
+}.
+use std/formats/stager/validator_ops:
+    checkUnaryOpType checkBinaryOpType checkSliceOpType
+    checkConvType
+}.
+
+
+: Applies resolved capture/write summaries of nested routine `nid` at
+: call site `sp`.
+: @dc l8590018123
+pub v/vExprCheckRes/applyNestedCallEffects srModValState/vst
+        srFlowState/initFlow srBodyCtx/initCtx u64/nid s/name
+        srType/retTy srSpan/sp
+    let srFlowState/flow /initFlow.
+    let srBodyCtx/ctx /initCtx.
+    foreach srNestedSummary/sum: field /vst nestedSummaries:
+        if and eq field /sum id: } /nid } field /sum capturesResolved:
+            foreach u64/cid: field /sum capturedReads:
+                if not u64ListContains field /flow assigned: } /cid
+                    return
+                        vExprCheckRes:err
+                            cat
+                                "Calling nested routine '"
+                                /name
+                                "' at "
+                                formatSpan /sp
+                                " before captured 'let' is assigned".
+                if
+                    and
+                        u64ListContains field /ctx outerIds: } /cid
+                        not
+                            u64ListContains
+                                field /ctx alwaysWritten:
+                                /cid
+                    set /ctx
+                        with /ctx capturedReads:
+                            u64ListAddUnique
+                                field /ctx capturedReads:
+                                /cid.
+            foreach u64/wid: field /sum alwaysWritten:
+                set /flow flowMarkAssigned /flow /wid.
+                set /ctx
+                    with /ctx alwaysWritten:
+                        u64ListAddUnique
+                            field /ctx alwaysWritten:
+                            /wid.
+    vExprCheckRes:ok
+        structNew srExprCheckOk:
+            vst: /vst
+            flow: /flow
+            ctx: /ctx
+            ty: /retTy
+        }.
+
+: Pre-declares nested routines in `exprs` onto a fresh
+: `srRoutineScope`
+: frame (Phase 1 of `checkBlockExpr`).
+: @dc l8590018126
+pub v/vModStateRes/predeclareBlockRoutines srModValState/initVst
+        l/srExpr/exprs
+    let srModValState/vst /initVst.
+    const srModuleSymReg/reg field /vst reg:.
+    const b/isSr field /reg isStageR:.
+    let buf/srVerbTarget/vbuf bufNew srVerbTarget: u64:4.
+    let buf/srNestedSummary/sbuf bufNew srNestedSummary: u64:4.
+    let s/preErr "".
+    foreach srExpr/e: /exprs
+        if eq field /e kind: } /ekRoutineDecl
+            match get field /e nestedRoutines: } u64:0
+                case none: nop.
+                case some srRoutineDecl/r:
+                    const s/rn field /r name:.
+                    const srSpan/rsp field /r span:.
+                    if
+                        and
+                            field /reg forbidSlInternal:
+                            isStagelInternalName /rn
+                        set /preErr
+                            cat
+                                "StageL-internal nested routine '"
+                                /rn
+                                "' forbidden at "
+                                formatSpan /rsp.
+                        break.
+                    if
+                        or
+                            field /r isPub:
+                            or
+                                field /r pubDcSyntax:
+                                isSome field /r dcId:
+                        set /preErr
+                            cat
+                                "Nested routine '"
+                                /rn
+                                "' cannot carry 'pub' or Dc at "
+                                formatSpan /rsp.
+                        break.
+                    if nameExistsInLocalOrTop /vst /rn
+                        set /preErr
+                            cat
+                                "Nested routine '"
+                                /rn
+                                "' shadows existing symbol at "
+                                formatSpan /rsp.
+                        break.
+                    const u8/retPol
+                        if /isSr
+                            /bufPolicyDisallowed.
+                        else
+                            /bufPolicyLocalAllowed.
+                    match
+                        checkAndCanonicalizeType /reg
+                            field /r returnType:
+                            /retPol
+                            true
+                            true
+                            /rsp
+                        case err s/e2:
+                            set /preErr /e2.
+                            break.
+                        case ok srType/cret:
+                            match
+                                canonicalizeRoutineParams /reg
+                                    /rn
+                                    field /r params:
+                                    /retPol
+                                case err s/e3:
+                                    set /preErr /e3.
+                                    break.
+                                case ok l/srType/ptys:
+                                    match
+                                        checkSlurpyParamEnd /ptys
+                                            /isSr
+                                            field /r isSlurpy:
+                                        case some s/se:
+                                            set /preErr /se.
+                                            break.
+                                        case none: nop.
+                                    const u64/nid
+                                        field /vst nextBindingId:.
+                                    set /vst
+                                        with /vst nextBindingId:
+                                            wrapAdd /nid u64:1.
+                                    const srVerbTarget/vt
+                                        mkNestedVerbTarget /rn
+                                            /nid
+                                            /cret
+                                            /ptys
+                                            field /r isSlurpy:.
+                                    bufPush /vbuf /vt.
+                                    bufPush /sbuf
+                                        structNew srNestedSummary:
+                                            id: /nid
+                                            capturedReads: l/u64: }
+                                            alwaysWritten: l/u64: }
+                                            calledNested: l/u64: }
+                                            capturesResolved: false
+                                        }.
+                                    set /vst
+                                        pushVerbInTopScope /vst /vt.
+    const l/srVerbTarget/_unusedV bufFreeze /vbuf.
+    const l/srNestedSummary/newSums bufFreeze /sbuf.
+    if gt byteLen /preErr } u64:0
+        vModStateRes:err /preErr.
+    else
+        vModStateRes:ok
+            with /vst nestedSummaries:
+                concat field /vst nestedSummaries: } /newSums.
+
+: Validates slurpy parameter invariants for a nested routine.
+: @dc l8590018127
+v/option/s/checkSlurpyParamEnd l/srType/ptys b/isSr b/isSlurpy
+    if not /isSlurpy } return option/s:none.
+    if not /isSr
+        return
+            option/s:some "Slurpy nested routine forbidden in StageL".
+    match get /ptys wrapSub len /ptys } u64:1
+        case some srType/lt:
+            match field /lt kind:
+                case list: option/s:none.
+                else
+                    option/s:some
+                        "Slurpy nested routine must end with 'l//T'".
+        case none:
+            option/s:some
+                "Slurpy nested routine must end with 'l//T'".
+
+: Constructs a private nested `srVerbTarget`.
+: @dc l8590018128
+pub v/srVerbTarget/mkNestedVerbTarget s/rn u64/nid srType/cret
+        l/srType/ptys b/isSlurpy
+    structNew srVerbTarget:
+        name: /rn
+        id: /nid
+        sig:
+            structNew srRoutineSig:
+                returnType: /cret
+                params: /ptys
+                isSlurpy: /isSlurpy
+                isPub: false
+                dcId: option/dc:none
+                mayFault: false
+            }
+    }.
+
+: Appends `vt` onto the innermost `routineScopes` frame of `vst`.
+: @dc l8590018129
+pub v/srModValState/pushVerbInTopScope srModValState/vst
+        srVerbTarget/vt
+    const u64/rlen len field /vst routineScopes:.
+    match slice field /vst routineScopes: } u64:0 wrapSub /rlen u64:1
+        case none: /vst.
+        case some l/srRoutineScope/preSc:
+            match get field /vst routineScopes: } wrapSub /rlen u64:1
+                case none: /vst.
+                case some srRoutineScope/topSc:
+                    const srRoutineScope/newSc
+                        structNew srRoutineScope:
+                            verbs:
+                                concat
+                                    field /topSc verbs:
+                                    l/srVerbTarget: /vt }
+                        }.
+                    with /vst routineScopes:
+                        concat /preSc l/srRoutineScope: /newSc }.
+
+: Propagates nested `capturedReads` transitively and verifies all
+: `pendingNestedCalls` and uncalled nested routines in the current
+: block.
+: @dc l8590018130
+pub v/vExprCheckRes/verifyBlockNestedCaptures srModValState/initVst
+        srFlowState/flow srBodyCtx/initCtx l/srExpr/exprs
+        srType/lastTy
+    let srModValState/vst /initVst.
+    let srBodyCtx/ctx /initCtx.
+    let b/changed true.
+    while /changed
+        set /changed false.
+        let buf/srNestedSummary/ubuf
+            bufNew srNestedSummary: len field /vst nestedSummaries:.
+        foreach srNestedSummary/sm: field /vst nestedSummaries:
+            let l/u64/reads field /sm capturedReads:.
+            foreach u64/cal: field /sm calledNested:
+                foreach srNestedSummary/csm:
+                    field /vst nestedSummaries:
+                    if eq field /csm id: } /cal
+                        foreach u64/rid: field /csm capturedReads:
+                            if not u64ListContains /reads /rid
+                                set /reads
+                                    u64ListAddUnique /reads /rid.
+                                set /changed true.
+            bufPush /ubuf with /sm capturedReads: /reads.
+        set /vst with /vst nestedSummaries: bufFreeze /ubuf.
+    let l/u64/calledNids l/u64: }.
+    foreach srPendingNestedCall/pc: field /vst pendingNestedCalls:
+        set /calledNids u64ListAddUnique /calledNids field /pc nid:.
+        foreach srNestedSummary/sm: field /vst nestedSummaries:
+            if eq field /sm id: } field /pc nid:
+                foreach u64/reqId: field /sm capturedReads:
+                    if
+                        not
+                            u64ListContains
+                                field /pc assignedAtCall:
+                                /reqId
+                        return
+                            vExprCheckRes:err
+                                cat
+                                    "Nested routine called at "
+                                    formatSpan field /pc span:
+                                    " reads uninitialized variable".
+                    if
+                        and
+                            u64ListContains
+                                field /ctx outerIds:
+                                /reqId
+                            not
+                                u64ListContains
+                                    field /ctx alwaysWritten:
+                                    /reqId
+                        set /ctx
+                            with /ctx capturedReads:
+                                u64ListAddUnique
+                                    field /ctx capturedReads:
+                                    /reqId.
+    const u64/lsLen len field /vst localScopes:.
+    const l/srBindingEntry/curLocals
+        if gt /lsLen u64:0
+            match get field /vst localScopes: } wrapSub /lsLen u64:1
+                case some srVarScope/sc: field /sc vars:.
+                case none: l/srBindingEntry: }.
+        else
+            l/srBindingEntry: }.
+    foreach srExpr/e: /exprs
+        if eq field /e kind: } /ekRoutineDecl
+            match get field /e nestedRoutines: } u64:0
+                case none: nop.
+                case some srRoutineDecl/r:
+                    match lookupNestedVerb /vst field /r name:
+                        case none: nop.
+                        case some srVerbTarget/vt:
+                            if
+                                not
+                                    u64ListContains /calledNids
+                                        field /vt id:
+                                match
+                                    checkUncalledNestedCaptures /vst
+                                        /flow
+                                        /curLocals
+                                        field /vt id:
+                                        field /r name:
+                                    case some s/errMsg:
+                                        return
+                                            vExprCheckRes:err /errMsg.
+                                    case none: nop.
+    vExprCheckRes:ok
+        structNew srExprCheckOk:
+            vst: /vst
+            flow: /flow
+            ctx: /ctx
+            ty: /lastTy
+        }.
+
+: Checks that an uncalled nested routine `nid` does not read an
+: uninitialized `let` in `curLocals`.
+: @dc l8590018131
+v/option/s/checkUncalledNestedCaptures srModValState/vst
+        srFlowState/flow l/srBindingEntry/curLocals u64/nid s/rname
+    foreach srNestedSummary/sm: field /vst nestedSummaries:
+        if eq field /sm id: } /nid
+            foreach u64/cid: field /sm capturedReads:
+                foreach srBindingEntry/be: /curLocals
+                    if
+                        and
+                            eq field /be id: } /cid
+                            not flowIsAssigned /flow /cid
+                        return
+                            option/s:some
+                                cat
+                                    "Nested routine '"
+                                    /rname
+                                    concat
+                                        "' reads uninitia"
+                                        concat
+                                            "lized 'let' vari"
+                                            "able".
+    option/s:none.

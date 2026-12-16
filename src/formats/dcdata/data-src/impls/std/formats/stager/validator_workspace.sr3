@@ -46,25 +46,27 @@ use std/formats/stager/ast:
 }.
 use std/formats/stager/decode: decodeModuleFromDcTokens }.
 use std/formats/stager/lint: u64ToDecS }.
+use std/formats/stager/validator_overlay: mergeNsOverlay }.
 use std/formats/stager/validator_types:
     vVoidRes vNsExportsRes srPosStructDef srBrandDef srNamedStructDef
     srEnumDef srImportedSym srLocalTypeEntry srDcTypeEntry
     srDcNameEntry srDcSymEntry srNsExports emptyNsExports
-    mergeNsOverlay
+}.
+use std/formats/stager/validator_reg:
+    resolveModuleUses registerAndValidateTypes
+    registerTopValuesAndRoutines
 }.
 use std/formats/stager/validator_decls:
     srValCandEntry srRoutineCandEntry srDcValEntry srDcRoutineEntry
     srNsExportsEntry srResolvedCallSite srResolvedValSite
     srResolvedEnumSite srModuleSymReg vSymRegRes
     lowerModuleInlineCalls lookupNsExports seedRegFromExports
-    resolveModuleUses registerAndValidateTypes
-    registerTopValuesAndRoutines
 }.
 use std/formats/stager/validator_flow:
     srModValState vModStateRes newModValState u64ListContains
     u64ListAddUnique
 }.
-use std/formats/stager/validator_stmts:
+use std/formats/stager/validator_top:
     validateTopValuesAndRoutines
 }.
 

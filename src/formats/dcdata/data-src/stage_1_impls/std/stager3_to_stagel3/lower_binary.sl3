@@ -1,0 +1,1917 @@
+: SPDX-License-Identifier: AGPL-3.0-or-later
+:
+: This file is part of Collective Toolbox, a database and document
+: workspace and utilities.
+: Copyright (C) 2026 Collective Toolbox Developers
+: Contact: info@collectivetoolbox.com
+:
+: This program is free software: you can redistribute it and/or modify
+: it under the terms of the GNU Affero General Public License as
+: published by the Free Software Foundation, either version 3 of the
+: License, or (at your option) any later version.
+:
+: This program is distributed in the hope that it will be useful, but
+: WITHOUT ANY WARRANTY; without even the implied warranty of
+: MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
+: Affero General Public License for more details.
+:
+: You should have received a copy of the GNU Affero General Public
+: License along with this program.  If not, see
+: <https://www.gnu.org/licenses/>.
+
+: Binary, shift, sequence, and ternary operator lowering helpers
+: for `std/stager3_to_stagel3`.
+ns std/stager3_to_stagel3/lower_binary.
+use std/dc_val:
+    dcVal
+}.
+use std/dctf:
+    dcFormat dcFormatId dcShort dcShortId tokDcNumberU64 tokIdent
+    tokTypedNumberU128 tokTypedU64
+}.
+use std/dc:
+    dcAddOp dcAssignSet dcBeginCodeBlock dcBeginRoutineCall
+    dcBeginTuple dcBitAndOp dcBitOrOp dcBitXorOp dcConvertOp
+    dcDeclareConst dcDeclareLet dcDivOp dcEndCodeBlock
+    dcEndRoutineCall dcEndTuple dcEqOp dcGeOp dcGetPositionalFieldOp
+    dcGtOp dcIfConditional dcLeOp dcListElementSeparator
+    dcLogicalAndOp dcLogicalOrOp dcLtOp dcMakeRatOp dcMulOp dcNeOp
+    dcNoOp dcOptionOkOrOp dcOptionalAbsent dcRemOp dcRotlOp dcRotrOp
+    dcSeqConcatOp dcSeqExplodeOp dcSeqGetOp dcSeqImplodeOp dcSeqLenOp
+    dcSeqSliceOp dcShlOp dcShrOp dcStagelBufExtend dcStagelBufFill
+    dcStagelBufFreeze dcStagelBufNew dcStagelBufPush dcStagelBufSet
+    dcStagelBufType dcSubOp dcTotalAddOp dcTotalBufSetOp dcTotalDivOp
+    dcTotalModOp dcTotalMulOp dcTotalSeqGetOp dcTotalSeqSliceOp
+    dcTotalShlOp dcTotalShrOp dcTotalSubOp dcTotalTruncRemOp
+    dcUnwrapOrOp dcWhileLoop dcWrapAddOp dcWrapMulOp dcWrapSubOp
+}.
+use std/format:
+    fmtI32 fmtI64 fmtU8 fmtU32 fmtU64
+}.
+use std/u128:
+    u128New
+}.
+use std/stager3_to_stagel3/types:
+    compEnv exprNode fnCtx formatTemp modScope rType srEmitState
+    synthImport tokBool useItem
+}.
+use std/stager3_to_stagel3/parse_mod:
+    emitStdDc
+}.
+
+use std/stager3_to_stagel3/env:
+    emitDefaultVal emitLoweredType
+}.
+use std/stager3_to_stagel3/infer:
+    tokResultErrScalar tokResultOkScalar tokSignedMinLit
+    tokSignedNegOneLit fixedBitWidth inferExprType isSignedFixedKind
+    scalarFormatId
+}.
+use std/stager3_to_stagel3/lower_unary:
+    emitStdCall1 emitStdCall2 emitStdCall3 tokLocalVarRef
+}.
+
+: Allocates a fresh compiler temporary variable name.
+v/l/u8/freshTempBin buf/u64/gensym
+    const u64/id get /gensym u64:0.
+    bufSet /gensym u64:0 add /id u64:1.
+    formatTemp /id.
+
+: Appends a `std` entity reference and records its synthesized import.
+v/void/emitStdDcBin buf/dcVal/out buf/tup: u8 dcVal }/stdImports
+        l/u8/selfNsKey l/useItem/uses u8/pkgId u64/longId
+    const u64/n0 len /stdImports.
+    const buf/tup: u8 dcVal }/sb bufNew tup: u8 dcVal }: /n0.
+    let u64/_cp0 u64:0.
+    while lt /_cp0 len /stdImports
+        bufPush /sb get /stdImports /_cp0.
+        set /_cp0 add /_cp0 u64:1.
+    const srEmitState/es
+        structNew srEmitState:
+            bufFreeze /sb
+            l/tup: l/l/dcVal dcVal }: }
+            l/synthImport: }
+            u64:0
+        }.
+    const tup: l/dcVal srEmitState }/res
+        emitStdDc /es /selfNsKey /uses /pkgId /longId.
+    bufExtend /out field /res u32:0.
+    const l/tup: u8 dcVal }/ns field field /res u32:1 } u32:0.
+    let u64/i /n0.
+    while lt /i len /ns
+        bufPush /stdImports get /ns /i.
+        set /i add /i u64:1.
+
+: Appends a unary `std` helper call into `out`.
+v/void/emitStdCall1Bin buf/dcVal/out buf/tup: u8 dcVal }/stdImports
+        l/u8/selfNsKey l/useItem/uses u8/pkgId u64/longId
+        l/dcVal/arg0Toks
+    bufPush /out /dcBeginRoutineCall.
+    emitStdDcBin /out /stdImports /selfNsKey /uses /pkgId /longId.
+    bufExtend /out /arg0Toks.
+    bufPush /out /dcEndRoutineCall.
+
+: Appends a binary `std` helper call into `out`.
+v/void/emitStdCall2Bin buf/dcVal/out buf/tup: u8 dcVal }/stdImports
+        l/u8/selfNsKey l/useItem/uses u8/pkgId u64/longId
+        l/dcVal/arg0Toks l/dcVal/arg1Toks
+    bufPush /out /dcBeginRoutineCall.
+    emitStdDcBin /out /stdImports /selfNsKey /uses /pkgId /longId.
+    bufExtend /out /arg0Toks.
+    bufExtend /out /arg1Toks.
+    bufPush /out /dcEndRoutineCall.
+
+: Appends a ternary `std` helper call into `out`.
+v/void/emitStdCall3Bin buf/dcVal/out buf/tup: u8 dcVal }/stdImports
+        l/u8/selfNsKey l/useItem/uses u8/pkgId u64/longId
+        l/dcVal/arg0Toks l/dcVal/arg1Toks l/dcVal/arg2Toks
+    bufPush /out /dcBeginRoutineCall.
+    emitStdDcBin /out /stdImports /selfNsKey /uses /pkgId /longId.
+    bufExtend /out /arg0Toks.
+    bufExtend /out /arg1Toks.
+    bufExtend /out /arg2Toks.
+    bufPush /out /dcEndRoutineCall.
+
+: Appends lowered StageL 3 type tokens for `ty` into `out`.
+v/void/emitLoweredTypeBin buf/dcVal/out compEnv/env modScope/mScope
+        l/u8/selfNsKey l/useItem/uses buf/tup: u8 dcVal }/stdImports
+        buf/tup: l/l/dcVal dcVal }/crossDcs buf/synthImport/synths
+        rType/ty
+    const u64/s0 len /stdImports.
+    const buf/tup: u8 dcVal }/sb bufNew tup: u8 dcVal }: /s0.
+    let u64/_cp1 u64:0.
+    while lt /_cp1 len /stdImports
+        bufPush /sb get /stdImports /_cp1.
+        set /_cp1 add /_cp1 u64:1.
+    const u64/c0 len /crossDcs.
+    const buf/tup: l/l/dcVal dcVal }/cb
+        bufNew tup: l/l/dcVal dcVal }: /c0.
+    let u64/_cp2 u64:0.
+    while lt /_cp2 len /crossDcs
+        bufPush /cb get /crossDcs /_cp2.
+        set /_cp2 add /_cp2 u64:1.
+    const u64/y0 len /synths.
+    const buf/synthImport/yb bufNew synthImport: /y0.
+    let u64/_cp3 u64:0.
+    while lt /_cp3 len /synths
+        bufPush /yb get /synths /_cp3.
+        set /_cp3 add /_cp3 u64:1.
+    const srEmitState/es
+        structNew srEmitState:
+            bufFreeze /sb
+            bufFreeze /cb
+            bufFreeze /yb
+            u64:0
+        }.
+    const tup: l/dcVal srEmitState }/res
+        emitLoweredType /env
+            /mScope
+            /selfNsKey
+            /uses
+            /es
+            /ty.
+    bufExtend /out field /res u32:0.
+    const l/tup: u8 dcVal }/ns field field /res u32:1 } u32:0.
+    let u64/i /s0.
+    while lt /i len /ns
+        bufPush /stdImports get /ns /i.
+        set /i add /i u64:1.
+    const l/tup: l/l/dcVal dcVal }/nc field field /res u32:1 } u32:1.
+    set /i /c0.
+    while lt /i len /nc
+        bufPush /crossDcs get /nc /i.
+        set /i add /i u64:1.
+    const l/synthImport/ny field field /res u32:1 } u32:2.
+    set /i /y0.
+    while lt /i len /ny
+        bufPush /synths get /ny /i.
+        set /i add /i u64:1.
+
+: Appends canonical StageL 3 zero/default value tokens into `out`.
+v/void/emitDefaultValBin buf/dcVal/out compEnv/env modScope/mScope
+        l/u8/selfNsKey l/useItem/uses buf/tup: u8 dcVal }/stdImports
+        buf/tup: l/l/dcVal dcVal }/crossDcs buf/synthImport/synths
+        rType/ty
+    const u64/s0 len /stdImports.
+    const buf/tup: u8 dcVal }/sb bufNew tup: u8 dcVal }: /s0.
+    let u64/_cp4 u64:0.
+    while lt /_cp4 len /stdImports
+        bufPush /sb get /stdImports /_cp4.
+        set /_cp4 add /_cp4 u64:1.
+    const u64/c0 len /crossDcs.
+    const buf/tup: l/l/dcVal dcVal }/cb
+        bufNew tup: l/l/dcVal dcVal }: /c0.
+    let u64/_cp5 u64:0.
+    while lt /_cp5 len /crossDcs
+        bufPush /cb get /crossDcs /_cp5.
+        set /_cp5 add /_cp5 u64:1.
+    const u64/y0 len /synths.
+    const buf/synthImport/yb bufNew synthImport: /y0.
+    let u64/_cp6 u64:0.
+    while lt /_cp6 len /synths
+        bufPush /yb get /synths /_cp6.
+        set /_cp6 add /_cp6 u64:1.
+    const srEmitState/es
+        structNew srEmitState:
+            bufFreeze /sb
+            bufFreeze /cb
+            bufFreeze /yb
+            u64:0
+        }.
+    const tup: l/dcVal srEmitState }/res
+        emitDefaultVal /env
+            /mScope
+            /selfNsKey
+            /uses
+            /es
+            /ty.
+    bufExtend /out field /res u32:0.
+    const l/tup: u8 dcVal }/ns field field /res u32:1 } u32:0.
+    let u64/i /s0.
+    while lt /i len /ns
+        bufPush /stdImports get /ns /i.
+        set /i add /i u64:1.
+    const l/tup: l/l/dcVal dcVal }/nc field field /res u32:1 } u32:1.
+    set /i /c0.
+    while lt /i len /nc
+        bufPush /crossDcs get /nc /i.
+        set /i add /i u64:1.
+    const l/synthImport/ny field field /res u32:1 } u32:2.
+    set /i /y0.
+    while lt /i len /ny
+        bufPush /synths get /ny /i.
+        set /i add /i u64:1.
+
+: Lowers fixed-width signed `add`/`sub`/`mul` (`i32`, `i64` add/sub)
+: into
+: checked `result/T`.
+: @dc l8590005200
+v/void/lowerTotalSignedAddSubMulOp buf/dcVal/out buf/u64/gensym u32/op
+        u8/lk u32/fid l/u8/ta l/u8/tb
+    if
+        or
+            eq /op dcShortId /dcTotalAddOp
+            eq /op dcShortId /dcTotalSubOp
+        const l/u8/tr freshTempBin /gensym.
+        bufPush /out /dcDeclareConst.
+        bufPush /out /dcOptionalAbsent.
+        bufPush /out dcFormat /fid.
+        bufExtend /out tokIdent /tr.
+        bufPush /out
+            if eq /op dcShortId /dcTotalAddOp
+                /dcWrapAddOp.
+            else
+                /dcWrapSubOp.
+        bufExtend /out tokLocalVarRef /ta.
+        bufExtend /out tokLocalVarRef /tb.
+        bufPush /out /dcIfConditional.
+        bufPush /out /dcLtOp.
+        bufPush /out /dcBitAndOp.
+        bufPush /out /dcBitXorOp.
+        bufExtend /out tokLocalVarRef /ta.
+        bufExtend /out
+            tokLocalVarRef
+                if eq /op dcShortId /dcTotalAddOp } } /tr /tb.
+        bufPush /out /dcBitXorOp.
+        bufExtend /out
+            tokLocalVarRef
+                if eq /op dcShortId /dcTotalAddOp } } /tb /ta.
+        bufExtend /out tokLocalVarRef /tr.
+        bufExtend /out tokTypedU64 /fid u64:0.
+        bufExtend /out tokResultErrScalar /lk u8:0.
+        bufExtend /out tokResultOkScalar /lk /tr.
+        return.
+    : `i32 * i32` via `i64`.
+    const l/u8/tp freshTempBin /gensym.
+    bufPush /out /dcDeclareConst.
+    bufPush /out /dcOptionalAbsent.
+    bufPush /out /fmtI64.
+    bufExtend /out tokIdent /tp.
+    bufPush /out /dcMulOp.
+    bufPush /out /dcConvertOp.
+    bufExtend /out tokLocalVarRef /ta.
+    bufPush /out /fmtI64.
+    bufPush /out /dcConvertOp.
+    bufExtend /out tokLocalVarRef /tb.
+    bufPush /out /fmtI64.
+    bufPush /out /dcIfConditional.
+    bufPush /out /dcLogicalAndOp.
+    bufPush /out /dcGeOp.
+    bufExtend /out tokLocalVarRef /tp.
+    bufExtend /out
+        tokTypedNumberU128
+            dcFormatId /fmtI64
+            true
+            u128New u64:2147483648 u64:0.
+    bufPush /out /dcLeOp.
+    bufExtend /out tokLocalVarRef /tp.
+    bufExtend /out tokTypedU64 dcFormatId /fmtI64 } u64:2147483647.
+    bufPush /out /dcBeginTuple.
+    bufExtend /out tokDcNumberU64 u64:3.
+    bufExtend /out tokBool true.
+    bufPush /out /dcListElementSeparator.
+    bufPush /out /dcConvertOp.
+    bufExtend /out tokLocalVarRef /tp.
+    bufPush /out /fmtI32.
+    bufPush /out /dcListElementSeparator.
+    bufExtend /out tokTypedU64 dcFormatId /fmtU8 } u64:0.
+    bufPush /out /dcEndTuple.
+    bufExtend /out tokResultErrScalar /lk u8:0.
+
+: Lowers fixed-width unsigned `add`/`sub`/`mul` (`u8`, `u32`, `u64`)
+: into
+: checked `result/T`.
+: @dc l8590005201
+v/void/lowerTotalUnsignedAddSubMulOp buf/dcVal/out buf/u64/gensym
+        u32/op u8/lk u32/fid l/u8/ta l/u8/tb
+    if eq /op dcShortId /dcTotalAddOp
+        const l/u8/tr freshTempBin /gensym.
+        bufPush /out /dcDeclareConst.
+        bufPush /out /dcOptionalAbsent.
+        bufPush /out dcFormat /fid.
+        bufExtend /out tokIdent /tr.
+        bufPush /out /dcWrapAddOp.
+        bufExtend /out tokLocalVarRef /ta.
+        bufExtend /out tokLocalVarRef /tb.
+        bufPush /out /dcIfConditional.
+        bufPush /out /dcGeOp.
+        bufExtend /out tokLocalVarRef /tr.
+        bufExtend /out tokLocalVarRef /ta.
+        bufExtend /out tokResultOkScalar /lk /tr.
+        bufExtend /out tokResultErrScalar /lk u8:0.
+        return.
+    if eq /op dcShortId /dcTotalSubOp
+        bufPush /out /dcIfConditional.
+        bufPush /out /dcGeOp.
+        bufExtend /out tokLocalVarRef /ta.
+        bufExtend /out tokLocalVarRef /tb.
+        bufPush /out /dcBeginTuple.
+        bufExtend /out tokDcNumberU64 u64:3.
+        bufExtend /out tokBool true.
+        bufPush /out /dcListElementSeparator.
+        bufPush /out /dcWrapSubOp.
+        bufExtend /out tokLocalVarRef /ta.
+        bufExtend /out tokLocalVarRef /tb.
+        bufPush /out /dcListElementSeparator.
+        bufExtend /out tokTypedU64 dcFormatId /fmtU8 } u64:0.
+        bufPush /out /dcEndTuple.
+        bufExtend /out tokResultErrScalar /lk u8:0.
+        return.
+    if eq /lk u8:7
+        : `u64 * u64`.
+        bufPush /out /dcIfConditional.
+        bufPush /out /dcEqOp.
+        bufExtend /out tokLocalVarRef /ta.
+        bufExtend /out tokTypedU64 dcFormatId /fmtU64 } u64:0.
+        bufPush /out /dcBeginTuple.
+        bufExtend /out tokDcNumberU64 u64:3.
+        bufExtend /out tokBool true.
+        bufPush /out /dcListElementSeparator.
+        bufExtend /out tokTypedU64 dcFormatId /fmtU64 } u64:0.
+        bufPush /out /dcListElementSeparator.
+        bufExtend /out tokTypedU64 dcFormatId /fmtU8 } u64:0.
+        bufPush /out /dcEndTuple.
+        bufPush /out /dcIfConditional.
+        bufPush /out /dcLeOp.
+        bufExtend /out tokLocalVarRef /tb.
+        bufPush /out /dcDivOp.
+        bufExtend /out
+            tokTypedU64
+                dcFormatId /fmtU64
+                u64:18446744073709551615.
+        bufExtend /out tokLocalVarRef /ta.
+        bufPush /out /dcBeginTuple.
+        bufExtend /out tokDcNumberU64 u64:3.
+        bufExtend /out tokBool true.
+        bufPush /out /dcListElementSeparator.
+        bufPush /out /dcWrapMulOp.
+        bufExtend /out tokLocalVarRef /ta.
+        bufExtend /out tokLocalVarRef /tb.
+        bufPush /out /dcListElementSeparator.
+        bufExtend /out tokTypedU64 dcFormatId /fmtU8 } u64:0.
+        bufPush /out /dcEndTuple.
+        bufExtend /out tokResultErrScalar /lk u8:0.
+        return.
+    : `u8` / `u32` mul via `u64`.
+    const l/u8/tp freshTempBin /gensym.
+    const u64/maxU if eq /lk u8:3 } u64:255 u64:4294967295.
+    bufPush /out /dcDeclareConst.
+    bufPush /out /dcOptionalAbsent.
+    bufPush /out /fmtU64.
+    bufExtend /out tokIdent /tp.
+    bufPush /out /dcMulOp.
+    bufPush /out /dcConvertOp.
+    bufExtend /out tokLocalVarRef /ta.
+    bufPush /out /fmtU64.
+    bufPush /out /dcConvertOp.
+    bufExtend /out tokLocalVarRef /tb.
+    bufPush /out /fmtU64.
+    bufPush /out /dcIfConditional.
+    bufPush /out /dcLeOp.
+    bufExtend /out tokLocalVarRef /tp.
+    bufExtend /out tokTypedU64 dcFormatId /fmtU64 } /maxU.
+    bufPush /out /dcBeginTuple.
+    bufExtend /out tokDcNumberU64 u64:3.
+    bufExtend /out tokBool true.
+    bufPush /out /dcListElementSeparator.
+    bufPush /out /dcConvertOp.
+    bufExtend /out tokLocalVarRef /tp.
+    bufPush /out dcFormat /fid.
+    bufPush /out /dcListElementSeparator.
+    bufExtend /out tokTypedU64 dcFormatId /fmtU8 } u64:0.
+    bufPush /out /dcEndTuple.
+    bufExtend /out tokResultErrScalar /lk u8:0.
+
+: Lowers StageR 3 total `add`/`sub`/`mul` (`2553..2555`).
+: @dc l8590005202
+v/void/lowerTotalAddSubMulOp buf/dcVal/out compEnv/env modScope/mScope
+        fnCtx/fctx l/u8/selfNsKey l/useItem/uses
+        buf/tup: u8 dcVal }/stdImports
+        buf/tup: l/l/dcVal dcVal }/crossDcs buf/synthImport/synths
+        buf/u64/gensym u32/op u8/lk exprNode/a l/dcVal/aToks
+        exprNode/b
+        l/dcVal/bToks
+    const u64/ofs conv u64: sub /op dcShortId /dcTotalAddOp.
+    if eq /lk u8:10
+        emitStdCall2Bin /out /stdImports /selfNsKey /uses
+            u8:3 add u64:8589982122 /ofs
+            /aToks
+            /bToks.
+        return.
+    if eq /lk u8:11
+        emitStdCall2Bin /out /stdImports /selfNsKey /uses
+            u8:4 add u64:8589982170 /ofs
+            /aToks
+            /bToks.
+        return.
+    if eq /lk u8:8
+        emitStdCall2Bin /out /stdImports /selfNsKey /uses
+            u8:1 add u64:8589980721 /ofs
+            /aToks
+            /bToks.
+        return.
+    if eq /lk u8:9
+        emitStdCall2Bin /out /stdImports /selfNsKey /uses
+            u8:2 add u64:8589980773 /ofs
+            /aToks
+            /bToks.
+        return.
+    if and eq /op dcShortId /dcTotalMulOp } } eq /lk u8:6
+        : `i64 * i64` via `i128ToI64 (field (i128Mul (i128FromI64
+        : a)
+        : (i128FromI64 b)) 1)`.
+        bufPush /out /dcBeginRoutineCall.
+        emitStdDcBin /out
+            /stdImports
+            /selfNsKey
+            /uses
+            u8:1
+            u64:8589980700.
+        bufPush /out /dcGetPositionalFieldOp.
+        bufPush /out /dcBeginRoutineCall.
+        emitStdDcBin /out
+            /stdImports
+            /selfNsKey
+            /uses
+            u8:1
+            u64:8589980723.
+        emitStdCall1Bin /out /stdImports /selfNsKey /uses
+            u8:1 u64:8589980693
+            /aToks.
+        emitStdCall1Bin /out /stdImports /selfNsKey /uses
+            u8:1 u64:8589980693
+            /bToks.
+        bufPush /out /dcEndRoutineCall.
+        bufExtend /out tokDcNumberU64 u64:1.
+        bufPush /out /dcEndRoutineCall.
+        return.
+    const u32/fid scalarFormatId /lk.
+    const l/u8/ta freshTempBin /gensym.
+    const l/u8/tb freshTempBin /gensym.
+    bufPush /out /dcBeginCodeBlock.
+    bufPush /out /dcDeclareConst.
+    bufPush /out /dcOptionalAbsent.
+    bufPush /out dcFormat /fid.
+    bufExtend /out tokIdent /ta.
+    bufExtend /out /aToks.
+    bufPush /out /dcDeclareConst.
+    bufPush /out /dcOptionalAbsent.
+    bufPush /out dcFormat /fid.
+    bufExtend /out tokIdent /tb.
+    bufExtend /out /bToks.
+    if isSignedFixedKind /lk
+        lowerTotalSignedAddSubMulOp /out /gensym /op /lk /fid /ta /tb.
+    else
+        lowerTotalUnsignedAddSubMulOp /out
+            /gensym
+            /op
+            /lk
+            /fid
+            /ta
+            /tb.
+    bufPush /out /dcEndCodeBlock.
+
+: Lowers StageR 3 total `div`/`mod`/`rem` (`2556..2558`).
+: @dc l8590005203
+v/void/lowerTotalDivModOp buf/dcVal/out compEnv/env modScope/mScope
+        fnCtx/fctx l/u8/selfNsKey l/useItem/uses
+        buf/tup: u8 dcVal }/stdImports
+        buf/tup: l/l/dcVal dcVal }/crossDcs buf/synthImport/synths
+        buf/u64/gensym u32/op u8/lk exprNode/a l/dcVal/aToks
+        exprNode/b
+        l/dcVal/bToks
+    if eq /lk u8:11
+        emitStdCall2Bin /out /stdImports /selfNsKey /uses
+            u8:4 u64:8589982173
+            /aToks
+            /bToks.
+        return.
+    if eq /lk u8:10
+        const u64/lid
+            if eq /op dcShortId /dcTotalDivOp
+                u64:8589982127.
+            elif eq /op dcShortId /dcTotalModOp
+                u64:8589982129.
+            else
+                u64:8589982128.
+        emitStdCall2Bin /out /stdImports /selfNsKey /uses
+            u8:3 /lid
+            /aToks
+            /bToks.
+        return.
+    if eq /lk u8:8
+        const u64/lid
+            if eq /op dcShortId /dcTotalDivOp
+                u64:8589980724.
+            elif eq /op dcShortId /dcTotalModOp
+                u64:8589980726.
+            else
+                u64:8589980725.
+        emitStdCall2Bin /out /stdImports /selfNsKey /uses
+            u8:1 /lid
+            /aToks
+            /bToks.
+        return.
+    if eq /lk u8:9
+        const u64/lid
+            if eq /op dcShortId /dcTotalDivOp
+                u64:8589980792.
+            else
+                u64:8589980793.
+        emitStdCall2Bin /out /stdImports /selfNsKey /uses
+            u8:2 /lid
+            /aToks
+            /bToks.
+        return.
+    const u32/fid scalarFormatId /lk.
+    const l/u8/ta freshTempBin /gensym.
+    const l/u8/tb freshTempBin /gensym.
+    bufPush /out /dcBeginCodeBlock.
+    bufPush /out /dcDeclareConst.
+    bufPush /out /dcOptionalAbsent.
+    bufPush /out dcFormat /fid.
+    bufExtend /out tokIdent /ta.
+    bufExtend /out /aToks.
+    bufPush /out /dcDeclareConst.
+    bufPush /out /dcOptionalAbsent.
+    bufPush /out dcFormat /fid.
+    bufExtend /out tokIdent /tb.
+    bufExtend /out /bToks.
+    bufPush /out /dcIfConditional.
+    bufPush /out /dcEqOp.
+    bufExtend /out tokLocalVarRef /tb.
+    bufExtend /out tokTypedU64 /fid u64:0.
+    bufExtend /out tokResultErrScalar /lk u8:1.
+    if isSignedFixedKind /lk
+        if eq /op dcShortId /dcTotalDivOp
+            bufPush /out /dcIfConditional.
+            bufPush /out /dcLogicalAndOp.
+            bufPush /out /dcEqOp.
+            bufExtend /out tokLocalVarRef /ta.
+            bufExtend /out tokSignedMinLit /lk.
+            bufPush /out /dcEqOp.
+            bufExtend /out tokLocalVarRef /tb.
+            bufExtend /out tokSignedNegOneLit /lk.
+            bufExtend /out tokResultErrScalar /lk u8:0.
+            bufPush /out /dcBeginTuple.
+            bufExtend /out tokDcNumberU64 u64:3.
+            bufExtend /out tokBool true.
+            bufPush /out /dcListElementSeparator.
+            bufPush /out /dcDivOp.
+            bufExtend /out tokLocalVarRef /ta.
+            bufExtend /out tokLocalVarRef /tb.
+            bufPush /out /dcListElementSeparator.
+            bufExtend /out tokTypedU64 dcFormatId /fmtU8 } u64:0.
+            bufPush /out /dcEndTuple.
+        else
+            bufPush /out /dcIfConditional.
+            bufPush /out /dcEqOp.
+            bufExtend /out tokLocalVarRef /tb.
+            bufExtend /out tokSignedNegOneLit /lk.
+            bufPush /out /dcBeginTuple.
+            bufExtend /out tokDcNumberU64 u64:3.
+            bufExtend /out tokBool true.
+            bufPush /out /dcListElementSeparator.
+            bufExtend /out tokTypedU64 /fid u64:0.
+            bufPush /out /dcListElementSeparator.
+            bufExtend /out tokTypedU64 dcFormatId /fmtU8 } u64:0.
+            bufPush /out /dcEndTuple.
+            if eq /op dcShortId /dcTotalTruncRemOp
+                bufPush /out /dcBeginTuple.
+                bufExtend /out tokDcNumberU64 u64:3.
+                bufExtend /out tokBool true.
+                bufPush /out /dcListElementSeparator.
+                bufPush /out /dcRemOp.
+                bufExtend /out tokLocalVarRef /ta.
+                bufExtend /out tokLocalVarRef /tb.
+                bufPush /out /dcListElementSeparator.
+                bufExtend /out tokTypedU64 dcFormatId /fmtU8 } u64:0.
+                bufPush /out /dcEndTuple.
+            else
+                const l/u8/tr freshTempBin /gensym.
+                bufPush /out /dcBeginCodeBlock.
+                bufPush /out /dcDeclareConst.
+                bufPush /out /dcOptionalAbsent.
+                bufPush /out dcFormat /fid.
+                bufExtend /out tokIdent /tr.
+                bufPush /out /dcRemOp.
+                bufExtend /out tokLocalVarRef /ta.
+                bufExtend /out tokLocalVarRef /tb.
+                bufPush /out /dcBeginTuple.
+                bufExtend /out tokDcNumberU64 u64:3.
+                bufExtend /out tokBool true.
+                bufPush /out /dcListElementSeparator.
+                bufPush /out /dcIfConditional.
+                bufPush /out /dcGeOp.
+                bufExtend /out tokLocalVarRef /tr.
+                bufExtend /out tokTypedU64 /fid u64:0.
+                bufExtend /out tokLocalVarRef /tr.
+                bufPush /out /dcIfConditional.
+                bufPush /out /dcGtOp.
+                bufExtend /out tokLocalVarRef /tb.
+                bufExtend /out tokTypedU64 /fid u64:0.
+                bufPush /out /dcWrapAddOp.
+                bufExtend /out tokLocalVarRef /tr.
+                bufExtend /out tokLocalVarRef /tb.
+                bufPush /out /dcWrapSubOp.
+                bufExtend /out tokLocalVarRef /tr.
+                bufExtend /out tokLocalVarRef /tb.
+                bufPush /out /dcListElementSeparator.
+                bufExtend /out tokTypedU64 dcFormatId /fmtU8 } u64:0.
+                bufPush /out /dcEndTuple.
+                bufPush /out /dcEndCodeBlock.
+    else
+        bufPush /out /dcBeginTuple.
+        bufExtend /out tokDcNumberU64 u64:3.
+        bufExtend /out tokBool true.
+        bufPush /out /dcListElementSeparator.
+        bufPush /out
+            if eq /op dcShortId /dcTotalDivOp } } /dcDivOp /dcRemOp.
+        bufExtend /out tokLocalVarRef /ta.
+        bufExtend /out tokLocalVarRef /tb.
+        bufPush /out /dcListElementSeparator.
+        bufExtend /out tokTypedU64 dcFormatId /fmtU8 } u64:0.
+        bufPush /out /dcEndTuple.
+    bufPush /out /dcEndCodeBlock.
+
+: Lowers StageR 3 `get` (`2563`), `unwrapOr` (`2570`), and `okOr`
+: (`2571`).
+: @dc l8590005204
+v/void/lowerSeqGetOptResOp buf/dcVal/out compEnv/env modScope/mScope
+        fnCtx/fctx l/u8/selfNsKey l/useItem/uses
+        buf/tup: u8 dcVal }/stdImports
+        buf/tup: l/l/dcVal dcVal }/crossDcs buf/synthImport/synths
+        buf/u64/gensym u32/op rType/lt u8/lk exprNode/a l/dcVal/aToks
+        exprNode/b
+        l/dcVal/bToks
+    if eq /op dcShortId /dcTotalSeqGetOp
+        if eq /lk u8:13
+            emitStdCall2Bin /out /stdImports /selfNsKey /uses
+                u8:6 u64:8589982143
+                /aToks
+                /bToks.
+            return.
+        const rType/elemTy get field /lt u32:2 } u64:0.
+        const l/u8/ti freshTempBin /gensym.
+        bufPush /out /dcBeginCodeBlock.
+        if and eq /lk u8:17 } eq field /a u32:0 } u8:11
+            bufPush /out /dcDeclareConst.
+            bufPush /out /dcOptionalAbsent.
+            bufPush /out /fmtU64.
+            bufExtend /out tokIdent /ti.
+            bufExtend /out /bToks.
+            bufPush /out /dcIfConditional.
+            bufPush /out /dcLtOp.
+            bufExtend /out tokLocalVarRef /ti.
+            bufPush /out /dcSeqLenOp.
+            bufExtend /out /aToks.
+            bufPush /out /dcBeginTuple.
+            bufExtend /out tokDcNumberU64 u64:2.
+            bufExtend /out tokBool true.
+            bufPush /out /dcListElementSeparator.
+            bufPush /out /dcSeqGetOp.
+            bufExtend /out /aToks.
+            bufExtend /out tokLocalVarRef /ti.
+            bufPush /out /dcEndTuple.
+            bufPush /out /dcBeginTuple.
+            bufExtend /out tokDcNumberU64 u64:2.
+            bufExtend /out tokBool false.
+            bufPush /out /dcListElementSeparator.
+            emitDefaultValBin /out
+                /env
+                /mScope
+                /selfNsKey
+                /uses
+                /stdImports
+                /crossDcs
+                /synths
+                /elemTy.
+            bufPush /out /dcEndTuple.
+        else
+            const l/u8/ts freshTempBin /gensym.
+            bufPush /out /dcDeclareConst.
+            bufPush /out /dcOptionalAbsent.
+            emitLoweredTypeBin /out
+                /env
+                /mScope
+                /selfNsKey
+                /uses
+                /stdImports
+                /crossDcs
+                /synths
+                /lt.
+            bufExtend /out tokIdent /ts.
+            bufExtend /out /aToks.
+            bufPush /out /dcDeclareConst.
+            bufPush /out /dcOptionalAbsent.
+            bufPush /out /fmtU64.
+            bufExtend /out tokIdent /ti.
+            bufExtend /out /bToks.
+            bufPush /out /dcIfConditional.
+            bufPush /out /dcLtOp.
+            bufExtend /out tokLocalVarRef /ti.
+            bufPush /out /dcSeqLenOp.
+            bufExtend /out tokLocalVarRef /ts.
+            bufPush /out /dcBeginTuple.
+            bufExtend /out tokDcNumberU64 u64:2.
+            bufExtend /out tokBool true.
+            bufPush /out /dcListElementSeparator.
+            bufPush /out /dcSeqGetOp.
+            bufExtend /out tokLocalVarRef /ts.
+            bufExtend /out tokLocalVarRef /ti.
+            bufPush /out /dcEndTuple.
+            bufPush /out /dcBeginTuple.
+            bufExtend /out tokDcNumberU64 u64:2.
+            bufExtend /out tokBool false.
+            bufPush /out /dcListElementSeparator.
+            emitDefaultValBin /out
+                /env
+                /mScope
+                /selfNsKey
+                /uses
+                /stdImports
+                /crossDcs
+                /synths
+                /elemTy.
+            bufPush /out /dcEndTuple.
+        bufPush /out /dcEndCodeBlock.
+        return.
+    if eq /op dcShortId /dcUnwrapOrOp
+        const rType/innerTy get field /lt u32:2 } u64:0.
+        const l/u8/tl freshTempBin /gensym.
+        const l/u8/tr freshTempBin /gensym.
+        bufPush /out /dcBeginCodeBlock.
+        bufPush /out /dcDeclareConst.
+        bufPush /out /dcOptionalAbsent.
+        emitLoweredTypeBin /out
+            /env
+            /mScope
+            /selfNsKey
+            /uses
+            /stdImports
+            /crossDcs
+            /synths
+            /lt.
+        bufExtend /out tokIdent /tl.
+        bufExtend /out /aToks.
+        bufPush /out /dcDeclareConst.
+        bufPush /out /dcOptionalAbsent.
+        emitLoweredTypeBin /out
+            /env
+            /mScope
+            /selfNsKey
+            /uses
+            /stdImports
+            /crossDcs
+            /synths
+            /innerTy.
+        bufExtend /out tokIdent /tr.
+        bufExtend /out /bToks.
+        bufPush /out /dcIfConditional.
+        bufPush /out /dcGetPositionalFieldOp.
+        bufExtend /out tokLocalVarRef /tl.
+        bufExtend /out tokDcNumberU64 u64:0.
+        bufPush /out /dcGetPositionalFieldOp.
+        bufExtend /out tokLocalVarRef /tl.
+        bufExtend /out tokDcNumberU64 u64:1.
+        bufExtend /out tokLocalVarRef /tr.
+        bufPush /out /dcEndCodeBlock.
+        return.
+    const rType/innerTy get field /lt u32:2 } u64:0.
+    const l/u8/tl freshTempBin /gensym.
+    const l/u8/te freshTempBin /gensym.
+    bufPush /out /dcBeginCodeBlock.
+    bufPush /out /dcDeclareConst.
+    bufPush /out /dcOptionalAbsent.
+    emitLoweredTypeBin /out
+        /env
+        /mScope
+        /selfNsKey
+        /uses
+        /stdImports
+        /crossDcs
+        /synths
+        /lt.
+    bufExtend /out tokIdent /tl.
+    bufExtend /out /aToks.
+    bufPush /out /dcDeclareConst.
+    bufPush /out /dcOptionalAbsent.
+    bufPush /out /fmtU8.
+    bufExtend /out tokIdent /te.
+    bufExtend /out /bToks.
+    bufPush /out /dcIfConditional.
+    bufPush /out /dcGetPositionalFieldOp.
+    bufExtend /out tokLocalVarRef /tl.
+    bufExtend /out tokDcNumberU64 u64:0.
+    bufPush /out /dcBeginTuple.
+    bufExtend /out tokDcNumberU64 u64:3.
+    bufExtend /out tokBool true.
+    bufPush /out /dcListElementSeparator.
+    bufPush /out /dcGetPositionalFieldOp.
+    bufExtend /out tokLocalVarRef /tl.
+    bufExtend /out tokDcNumberU64 u64:1.
+    bufPush /out /dcListElementSeparator.
+    bufExtend /out tokTypedU64 dcFormatId /fmtU8 } u64:0.
+    bufPush /out /dcEndTuple.
+    bufPush /out /dcBeginTuple.
+    bufExtend /out tokDcNumberU64 u64:3.
+    bufExtend /out tokBool false.
+    bufPush /out /dcListElementSeparator.
+    emitDefaultValBin /out
+        /env
+        /mScope
+        /selfNsKey
+        /uses
+        /stdImports
+        /crossDcs
+        /synths
+        /innerTy.
+    bufPush /out /dcListElementSeparator.
+    bufExtend /out tokLocalVarRef /te.
+    bufPush /out /dcEndTuple.
+    bufPush /out /dcEndCodeBlock.
+
+: Lowers StageR 3 `explode` (`2614`).
+: @dc l8590005205
+v/void/lowerExplodeOp buf/dcVal/out compEnv/env modScope/mScope
+        fnCtx/fctx l/u8/selfNsKey l/useItem/uses
+        buf/tup: u8 dcVal }/stdImports
+        buf/tup: l/l/dcVal dcVal }/crossDcs buf/synthImport/synths
+        buf/u64/gensym rType/lt u8/lk exprNode/a l/dcVal/aToks
+        exprNode/b
+        l/dcVal/bToks
+    if eq /lk u8:14
+        emitStdCall2Bin /out /stdImports /selfNsKey /uses
+            u8:5 u64:8589982139
+            /aToks
+            /bToks.
+        return.
+    if eq /lk u8:13
+        emitStdCall2Bin /out /stdImports /selfNsKey /uses
+            u8:6 u64:8589982145
+            /aToks
+            /bToks.
+        return.
+    const l/u8/tsep freshTempBin /gensym.
+    const l/u8/tseq freshTempBin /gensym.
+    const l/u8/tsl freshTempBin /gensym.
+    const l/u8/tql freshTempBin /gensym.
+    const l/u8/tparts freshTempBin /gensym.
+    const l/u8/ti freshTempBin /gensym.
+    const l/u8/tstart freshTempBin /gensym.
+    bufPush /out /dcBeginCodeBlock.
+    bufPush /out /dcDeclareConst.
+    bufPush /out /dcOptionalAbsent.
+    emitLoweredTypeBin /out
+        /env
+        /mScope
+        /selfNsKey
+        /uses
+        /stdImports
+        /crossDcs
+        /synths
+        /lt.
+    bufExtend /out tokIdent /tsep.
+    bufExtend /out /aToks.
+    bufPush /out /dcDeclareConst.
+    bufPush /out /dcOptionalAbsent.
+    emitLoweredTypeBin /out
+        /env
+        /mScope
+        /selfNsKey
+        /uses
+        /stdImports
+        /crossDcs
+        /synths
+        /lt.
+    bufExtend /out tokIdent /tseq.
+    bufExtend /out /bToks.
+    bufPush /out /dcDeclareConst.
+    bufPush /out /dcOptionalAbsent.
+    bufPush /out /fmtU64.
+    bufExtend /out tokIdent /tsl.
+    bufPush /out /dcSeqLenOp.
+    bufExtend /out tokLocalVarRef /tsep.
+    bufPush /out /dcDeclareConst.
+    bufPush /out /dcOptionalAbsent.
+    bufPush /out /fmtU64.
+    bufExtend /out tokIdent /tql.
+    bufPush /out /dcSeqLenOp.
+    bufExtend /out tokLocalVarRef /tseq.
+    bufPush /out /dcDeclareConst.
+    bufPush /out /dcOptionalAbsent.
+    bufPush /out /dcStagelBufType.
+    emitLoweredTypeBin /out
+        /env
+        /mScope
+        /selfNsKey
+        /uses
+        /stdImports
+        /crossDcs
+        /synths
+        /lt.
+    bufExtend /out tokIdent /tparts.
+    bufPush /out /dcStagelBufNew.
+    emitLoweredTypeBin /out
+        /env
+        /mScope
+        /selfNsKey
+        /uses
+        /stdImports
+        /crossDcs
+        /synths
+        /lt.
+    bufExtend /out tokTypedU64 dcFormatId /fmtU64 } u64:4.
+    bufPush /out /dcIfConditional.
+    bufPush /out /dcEqOp.
+    bufExtend /out tokLocalVarRef /tsl.
+    bufExtend /out tokTypedU64 dcFormatId /fmtU64 } u64:0.
+    bufPush /out /dcBeginCodeBlock.
+    bufPush /out /dcDeclareLet.
+    bufPush /out /fmtU64.
+    bufExtend /out tokIdent /ti.
+    bufExtend /out tokTypedU64 dcFormatId /fmtU64 } u64:0.
+    bufPush /out /dcWhileLoop.
+    bufPush /out /dcLtOp.
+    bufExtend /out tokLocalVarRef /ti.
+    bufExtend /out tokLocalVarRef /tql.
+    bufPush /out /dcBeginCodeBlock.
+    bufPush /out /dcStagelBufPush.
+    bufExtend /out tokLocalVarRef /tparts.
+    bufPush /out /dcSeqSliceOp.
+    bufExtend /out tokLocalVarRef /tseq.
+    bufExtend /out tokLocalVarRef /ti.
+    bufPush /out /dcAddOp.
+    bufExtend /out tokLocalVarRef /ti.
+    bufExtend /out tokTypedU64 dcFormatId /fmtU64 } u64:1.
+    bufPush /out /dcAssignSet.
+    bufPush /out /dcOptionalAbsent.
+    bufExtend /out tokIdent /ti.
+    bufPush /out /dcAddOp.
+    bufExtend /out tokLocalVarRef /ti.
+    bufExtend /out tokTypedU64 dcFormatId /fmtU64 } u64:1.
+    bufPush /out /dcEndCodeBlock.
+    bufPush /out /dcEndCodeBlock.
+    bufPush /out /dcBeginCodeBlock.
+    bufPush /out /dcDeclareLet.
+    bufPush /out /fmtU64.
+    bufExtend /out tokIdent /tstart.
+    bufExtend /out tokTypedU64 dcFormatId /fmtU64 } u64:0.
+    bufPush /out /dcDeclareLet.
+    bufPush /out /fmtU64.
+    bufExtend /out tokIdent /ti.
+    bufExtend /out tokTypedU64 dcFormatId /fmtU64 } u64:0.
+    bufPush /out /dcWhileLoop.
+    bufPush /out /dcLogicalAndOp.
+    bufPush /out /dcLeOp.
+    bufExtend /out tokLocalVarRef /tsl.
+    bufExtend /out tokLocalVarRef /tql.
+    bufPush /out /dcLeOp.
+    bufExtend /out tokLocalVarRef /ti.
+    bufPush /out /dcSubOp.
+    bufExtend /out tokLocalVarRef /tql.
+    bufExtend /out tokLocalVarRef /tsl.
+    bufPush /out /dcIfConditional.
+    bufPush /out /dcEqOp.
+    bufPush /out /dcSeqSliceOp.
+    bufExtend /out tokLocalVarRef /tseq.
+    bufExtend /out tokLocalVarRef /ti.
+    bufPush /out /dcAddOp.
+    bufExtend /out tokLocalVarRef /ti.
+    bufExtend /out tokLocalVarRef /tsl.
+    bufExtend /out tokLocalVarRef /tsep.
+    bufPush /out /dcBeginCodeBlock.
+    bufPush /out /dcStagelBufPush.
+    bufExtend /out tokLocalVarRef /tparts.
+    bufPush /out /dcSeqSliceOp.
+    bufExtend /out tokLocalVarRef /tseq.
+    bufExtend /out tokLocalVarRef /tstart.
+    bufExtend /out tokLocalVarRef /ti.
+    bufPush /out /dcAssignSet.
+    bufPush /out /dcOptionalAbsent.
+    bufExtend /out tokIdent /ti.
+    bufPush /out /dcAddOp.
+    bufExtend /out tokLocalVarRef /ti.
+    bufExtend /out tokLocalVarRef /tsl.
+    bufPush /out /dcAssignSet.
+    bufPush /out /dcOptionalAbsent.
+    bufExtend /out tokIdent /tstart.
+    bufExtend /out tokLocalVarRef /ti.
+    bufPush /out /dcEndCodeBlock.
+    bufPush /out /dcAssignSet.
+    bufPush /out /dcOptionalAbsent.
+    bufExtend /out tokIdent /ti.
+    bufPush /out /dcAddOp.
+    bufExtend /out tokLocalVarRef /ti.
+    bufExtend /out tokTypedU64 dcFormatId /fmtU64 } u64:1.
+    bufPush /out /dcStagelBufPush.
+    bufExtend /out tokLocalVarRef /tparts.
+    bufPush /out /dcSeqSliceOp.
+    bufExtend /out tokLocalVarRef /tseq.
+    bufExtend /out tokLocalVarRef /tstart.
+    bufExtend /out tokLocalVarRef /tql.
+    bufPush /out /dcEndCodeBlock.
+    bufPush /out /dcStagelBufFreeze.
+    bufExtend /out tokLocalVarRef /tparts.
+    bufPush /out /dcEndCodeBlock.
+
+: Lowers StageR 3 `implode` (`2615`).
+: @dc l8590005206
+v/void/lowerImplodeOp buf/dcVal/out compEnv/env modScope/mScope
+        fnCtx/fctx l/u8/selfNsKey l/useItem/uses
+        buf/tup: u8 dcVal }/stdImports
+        buf/tup: l/l/dcVal dcVal }/crossDcs buf/synthImport/synths
+        buf/u64/gensym rType/lt rType/rt u8/lk exprNode/a
+        l/dcVal/aToks
+        exprNode/b l/dcVal/bToks
+    if eq /lk u8:14
+        emitStdCall2Bin /out /stdImports /selfNsKey /uses
+            u8:5 u64:8589982140
+            /aToks
+            /bToks.
+        return.
+    if eq /lk u8:13
+        emitStdCall2Bin /out /stdImports /selfNsKey /uses
+            u8:6 u64:8589982146
+            /aToks
+            /bToks.
+        return.
+    const rType/elemTy get field /lt u32:2 } u64:0.
+    const l/u8/tsep freshTempBin /gensym.
+    const l/u8/tparts freshTempBin /gensym.
+    const l/u8/tacc freshTempBin /gensym.
+    const l/u8/ti freshTempBin /gensym.
+    bufPush /out /dcBeginCodeBlock.
+    bufPush /out /dcDeclareConst.
+    bufPush /out /dcOptionalAbsent.
+    emitLoweredTypeBin /out
+        /env
+        /mScope
+        /selfNsKey
+        /uses
+        /stdImports
+        /crossDcs
+        /synths
+        /lt.
+    bufExtend /out tokIdent /tsep.
+    bufExtend /out /aToks.
+    bufPush /out /dcDeclareConst.
+    bufPush /out /dcOptionalAbsent.
+    emitLoweredTypeBin /out
+        /env
+        /mScope
+        /selfNsKey
+        /uses
+        /stdImports
+        /crossDcs
+        /synths
+        /rt.
+    bufExtend /out tokIdent /tparts.
+    bufExtend /out /bToks.
+    bufPush /out /dcDeclareConst.
+    bufPush /out /dcOptionalAbsent.
+    bufPush /out /dcStagelBufType.
+    emitLoweredTypeBin /out
+        /env
+        /mScope
+        /selfNsKey
+        /uses
+        /stdImports
+        /crossDcs
+        /synths
+        /elemTy.
+    bufExtend /out tokIdent /tacc.
+    bufPush /out /dcStagelBufNew.
+    emitLoweredTypeBin /out
+        /env
+        /mScope
+        /selfNsKey
+        /uses
+        /stdImports
+        /crossDcs
+        /synths
+        /elemTy.
+    bufExtend /out tokTypedU64 dcFormatId /fmtU64 } u64:16.
+    bufPush /out /dcDeclareLet.
+    bufPush /out /fmtU64.
+    bufExtend /out tokIdent /ti.
+    bufExtend /out tokTypedU64 dcFormatId /fmtU64 } u64:0.
+    bufPush /out /dcWhileLoop.
+    bufPush /out /dcLtOp.
+    bufExtend /out tokLocalVarRef /ti.
+    bufPush /out /dcSeqLenOp.
+    bufExtend /out tokLocalVarRef /tparts.
+    bufPush /out /dcBeginCodeBlock.
+    bufPush /out /dcIfConditional.
+    bufPush /out /dcGtOp.
+    bufExtend /out tokLocalVarRef /ti.
+    bufExtend /out tokTypedU64 dcFormatId /fmtU64 } u64:0.
+    bufPush /out /dcStagelBufExtend.
+    bufExtend /out tokLocalVarRef /tacc.
+    bufExtend /out tokLocalVarRef /tsep.
+    bufPush /out /dcNoOp.
+    bufPush /out /dcStagelBufExtend.
+    bufExtend /out tokLocalVarRef /tacc.
+    bufPush /out /dcSeqGetOp.
+    bufExtend /out tokLocalVarRef /tparts.
+    bufExtend /out tokLocalVarRef /ti.
+    bufPush /out /dcAssignSet.
+    bufPush /out /dcOptionalAbsent.
+    bufExtend /out tokIdent /ti.
+    bufPush /out /dcAddOp.
+    bufExtend /out tokLocalVarRef /ti.
+    bufExtend /out tokTypedU64 dcFormatId /fmtU64 } u64:1.
+    bufPush /out /dcEndCodeBlock.
+    bufPush /out /dcStagelBufFreeze.
+    bufExtend /out tokLocalVarRef /tacc.
+    bufPush /out /dcEndCodeBlock.
+
+: Lowers StageR 3 wrapping, bitwise, rotate, and comparison ops.
+: @dc l8590015383
+v/b/lowerWrapBitOrCmpBinaryOp buf/dcVal/out compEnv/env
+        modScope/mScope fnCtx/fctx l/u8/selfNsKey l/useItem/uses
+        buf/tup: u8 dcVal }/stdImports
+        buf/tup: l/l/dcVal dcVal }/crossDcs buf/synthImport/synths
+        buf/u64/gensym u32/op u8/lk exprNode/a l/dcVal/aToks
+        exprNode/b
+        l/dcVal/bToks
+    if
+        and
+            ge /op dcShortId /dcWrapAddOp
+            le /op dcShortId /dcBitXorOp
+        if le /lk u8:7
+            bufPush /out dcShort /op.
+            bufExtend /out /aToks.
+            bufExtend /out /bToks.
+            return true.
+        if eq /lk u8:8
+            const u64/lid
+                if eq /op dcShortId /dcWrapAddOp
+                    u64:8589980711.
+                elif eq /op dcShortId /dcWrapSubOp
+                    u64:8589980712.
+                elif eq /op dcShortId /dcWrapMulOp
+                    u64:8589980713.
+                elif eq /op dcShortId /dcBitAndOp
+                    u64:8589980727.
+                elif eq /op dcShortId /dcBitOrOp
+                    u64:8589980728.
+                else
+                    u64:8589980729.
+            emitStdCall2Bin /out /stdImports /selfNsKey /uses
+                u8:1 /lid
+                /aToks
+                /bToks.
+            return true.
+        const u64/lid
+            if eq /op dcShortId /dcWrapAddOp
+                u64:8589980765.
+            elif eq /op dcShortId /dcWrapSubOp
+                u64:8589980766.
+            elif eq /op dcShortId /dcWrapMulOp
+                u64:8589980768.
+            elif eq /op dcShortId /dcBitAndOp
+                u64:8589980776.
+            elif eq /op dcShortId /dcBitOrOp
+                u64:8589980777.
+            else
+                u64:8589980778.
+        emitStdCall2Bin /out /stdImports /selfNsKey /uses
+            u8:2 /lid
+            /aToks
+            /bToks.
+        return true.
+    if or eq /op dcShortId /dcRotlOp } } eq /op dcShortId /dcRotrOp
+        if le /lk u8:7
+            bufPush /out dcShort /op.
+            bufExtend /out /aToks.
+            bufExtend /out /bToks.
+            return true.
+        const u64/lid
+            if eq /op dcShortId /dcRotlOp
+                u64:8589980784.
+            else
+                u64:8589980785.
+        emitStdCall2Bin /out /stdImports /selfNsKey /uses
+            u8:2 /lid
+            /aToks
+            /bToks.
+        return true.
+    if and ge /op dcShortId /dcLtOp } } le /op dcShortId /dcGeOp
+        if le /lk u8:7
+            bufPush /out dcShort /op.
+            bufExtend /out /aToks.
+            bufExtend /out /bToks.
+            return true.
+        const u64/ofs conv u64: sub /op dcShortId /dcLtOp.
+        if eq /lk u8:8
+            emitStdCall2Bin /out /stdImports /selfNsKey /uses
+                u8:1 add u64:8589980707 /ofs
+                /aToks
+                /bToks.
+            return true.
+        if eq /lk u8:9
+            emitStdCall2Bin /out /stdImports /selfNsKey /uses
+                u8:2 add u64:8589980761 /ofs
+                /aToks
+                /bToks.
+            return true.
+        if eq /lk u8:10
+            emitStdCall2Bin /out /stdImports /selfNsKey /uses
+                u8:3 add u64:8589982113 /ofs
+                /aToks
+                /bToks.
+            return true.
+        emitStdCall2Bin /out /stdImports /selfNsKey /uses
+            u8:4 add u64:8589982177 /ofs
+            /aToks
+            /bToks.
+        return true.
+    false.
+
+: Lowers StageR 3 checked bit-shift ops (`Dc 2560` / `Dc 2561`).
+: @dc l8590015384
+v/void/lowerTotalShiftOp buf/dcVal/out compEnv/env modScope/mScope
+        fnCtx/fctx l/u8/selfNsKey l/useItem/uses
+        buf/tup: u8 dcVal }/stdImports
+        buf/tup: l/l/dcVal dcVal }/crossDcs buf/synthImport/synths
+        buf/u64/gensym u32/op u8/lk exprNode/a l/dcVal/aToks
+        exprNode/b
+        l/dcVal/bToks
+    if eq /lk u8:8
+        emitStdCall2Bin /out
+            /stdImports
+            /selfNsKey
+            /uses
+            u8:1
+            if eq /op dcShortId /dcTotalShlOp
+                u64:8589980731.
+            else
+                u64:8589980732.
+            /aToks
+            /bToks.
+        return.
+    if eq /lk u8:9
+        emitStdCall2Bin /out
+            /stdImports
+            /selfNsKey
+            /uses
+            u8:2
+            if eq /op dcShortId /dcTotalShlOp
+                u64:8589980782.
+            else
+                u64:8589980783.
+            /aToks
+            /bToks.
+        return.
+    const u32/fid scalarFormatId /lk.
+    const l/u8/ta freshTempBin /gensym.
+    const l/u8/tc freshTempBin /gensym.
+    bufPush /out /dcBeginCodeBlock.
+    bufPush /out /dcDeclareConst.
+    bufPush /out /dcOptionalAbsent.
+    bufPush /out dcFormat /fid.
+    bufExtend /out tokIdent /ta.
+    bufExtend /out /aToks.
+    bufPush /out /dcDeclareConst.
+    bufPush /out /dcOptionalAbsent.
+    bufPush /out /fmtU32.
+    bufExtend /out tokIdent /tc.
+    bufExtend /out /bToks.
+    bufPush /out /dcIfConditional.
+    bufPush /out /dcGeOp.
+    bufExtend /out tokLocalVarRef /tc.
+    bufExtend /out
+        tokTypedU64
+            dcFormatId /fmtU32
+            conv u64: fixedBitWidth /lk.
+    bufExtend /out tokResultErrScalar /lk u8:0.
+    bufPush /out /dcBeginTuple.
+    bufExtend /out tokDcNumberU64 u64:3.
+    bufExtend /out tokBool true.
+    bufPush /out /dcListElementSeparator.
+    bufPush /out
+        if eq /op dcShortId /dcTotalShlOp } } /dcShlOp /dcShrOp.
+    bufExtend /out tokLocalVarRef /ta.
+    bufExtend /out tokLocalVarRef /tc.
+    bufPush /out /dcListElementSeparator.
+    bufExtend /out tokTypedU64 dcFormatId /fmtU8 } u64:0.
+    bufPush /out /dcEndTuple.
+    bufPush /out /dcEndCodeBlock.
+
+: Appends lowered StageL 3 binary operator tokens into `out`.
+v/void/lowerBinaryOpBuf buf/dcVal/out compEnv/env modScope/mScope
+        fnCtx/fctx l/u8/selfNsKey l/useItem/uses
+        buf/tup: u8 dcVal }/stdImports
+        buf/tup: l/l/dcVal dcVal }/crossDcs buf/synthImport/synths
+        buf/u64/gensym u32/op exprNode/a l/dcVal/aToks exprNode/b
+        l/dcVal/bToks
+    if
+        or
+            eq /op dcShortId /dcLogicalAndOp
+            or
+                eq /op dcShortId /dcLogicalOrOp
+                or
+                    eq /op dcShortId /dcEqOp
+                    or
+                        eq /op dcShortId /dcNeOp
+                        or
+                            eq /op dcShortId /dcSeqConcatOp
+                            and
+                                ge /op dcShortId /dcStagelBufFill
+                                le /op dcShortId /dcStagelBufExtend
+        bufPush /out dcShort /op.
+        bufExtend /out /aToks.
+        bufExtend /out /bToks.
+        return.
+    const rType/lt inferExprType /env /mScope /fctx /a.
+    const rType/rt inferExprType /env /mScope /fctx /b.
+    const u8/lk field /lt u32:0.
+    const u8/rk field /rt u32:0.
+    if eq /lk u8:1
+        bufExtend /out /aToks.
+        return.
+    if eq /rk u8:1
+        if and eq /lk u8:17 } eq field /a u32:0 } u8:11
+            bufExtend /out /bToks.
+            return.
+        else
+            const l/u8/tv freshTempBin /gensym.
+            bufPush /out /dcBeginCodeBlock.
+            bufPush /out /dcDeclareConst.
+            bufPush /out /dcOptionalAbsent.
+            emitLoweredTypeBin /out
+                /env
+                /mScope
+                /selfNsKey
+                /uses
+                /stdImports
+                /crossDcs
+                /synths
+                /lt.
+            bufExtend /out tokIdent /tv.
+            bufExtend /out /aToks.
+            bufExtend /out /bToks.
+            bufPush /out /dcEndCodeBlock.
+            return.
+    if
+        lowerWrapBitOrCmpBinaryOp /out
+            /env
+            /mScope
+            /fctx
+            /selfNsKey
+            /uses
+            /stdImports
+            /crossDcs
+            /synths
+            /gensym
+            /op
+            /lk
+            /a
+            /aToks
+            /b
+            /bToks
+        return.
+    if
+        and
+            ge /op dcShortId /dcTotalAddOp
+            le /op dcShortId /dcTotalMulOp
+        lowerTotalAddSubMulOp /out
+            /env
+            /mScope
+            /fctx
+            /selfNsKey
+            /uses
+            /stdImports
+            /crossDcs
+            /synths
+            /gensym
+            /op
+            /lk
+            /a
+            /aToks
+            /b
+            /bToks.
+        return.
+    if
+        and
+            ge /op dcShortId /dcTotalDivOp
+            le /op dcShortId /dcTotalTruncRemOp
+        lowerTotalDivModOp /out
+            /env
+            /mScope
+            /fctx
+            /selfNsKey
+            /uses
+            /stdImports
+            /crossDcs
+            /synths
+            /gensym
+            /op
+            /lk
+            /a
+            /aToks
+            /b
+            /bToks.
+        return.
+    if
+        or
+            eq /op dcShortId /dcTotalShlOp
+            eq /op dcShortId /dcTotalShrOp
+        lowerTotalShiftOp /out
+            /env
+            /mScope
+            /fctx
+            /selfNsKey
+            /uses
+            /stdImports
+            /crossDcs
+            /synths
+            /gensym
+            /op
+            /lk
+            /a
+            /aToks
+            /b
+            /bToks.
+        return.
+    if
+        or
+            eq /op dcShortId /dcTotalSeqGetOp
+            or
+                eq /op dcShortId /dcUnwrapOrOp
+                eq /op dcShortId /dcOptionOkOrOp
+        lowerSeqGetOptResOp /out
+            /env
+            /mScope
+            /fctx
+            /selfNsKey
+            /uses
+            /stdImports
+            /crossDcs
+            /synths
+            /gensym
+            /op
+            /lt
+            /lk
+            /a
+            /aToks
+            /b
+            /bToks.
+        return.
+    if eq /op dcShortId /dcMakeRatOp
+        emitStdCall2Bin /out /stdImports /selfNsKey /uses
+            u8:4 u64:8589982151
+            /aToks
+            /bToks.
+        return.
+    if eq /op dcShortId /dcSeqExplodeOp
+        lowerExplodeOp /out
+            /env
+            /mScope
+            /fctx
+            /selfNsKey
+            /uses
+            /stdImports
+            /crossDcs
+            /synths
+            /gensym
+            /lt
+            /lk
+            /a
+            /aToks
+            /b
+            /bToks.
+        return.
+    if eq /op dcShortId /dcSeqImplodeOp
+        lowerImplodeOp /out
+            /env
+            /mScope
+            /fctx
+            /selfNsKey
+            /uses
+            /stdImports
+            /crossDcs
+            /synths
+            /gensym
+            /lt
+            /rt
+            /lk
+            /a
+            /aToks
+            /b
+            /bToks.
+        return.
+    fault.
+
+: Lowers StageR 3 `bufSet?` (`Dc 2565`) into StageL 3 Token Dcs.
+: @dc l8590015385
+v/void/lowerTotalBufSetOp buf/dcVal/out compEnv/env modScope/mScope
+        fnCtx/fctx l/u8/selfNsKey l/useItem/uses
+        buf/tup: u8 dcVal }/stdImports
+        buf/tup: l/l/dcVal dcVal }/crossDcs buf/synthImport/synths
+        buf/u64/gensym rType/ta exprNode/a l/dcVal/aToks exprNode/b
+        l/dcVal/bToks
+        exprNode/c l/dcVal/cToks
+    const rType/elemTy get field /ta u32:2 } u64:0.
+    const l/u8/ti freshTempBin /gensym.
+    const l/u8/tv freshTempBin /gensym.
+    bufPush /out /dcBeginCodeBlock.
+    if eq field /a u32:0 } u8:11
+        bufPush /out /dcDeclareConst.
+        bufPush /out /dcOptionalAbsent.
+        bufPush /out /fmtU64.
+        bufExtend /out tokIdent /ti.
+        bufExtend /out /bToks.
+        bufPush /out /dcDeclareConst.
+        bufPush /out /dcOptionalAbsent.
+        emitLoweredTypeBin /out
+            /env
+            /mScope
+            /selfNsKey
+            /uses
+            /stdImports
+            /crossDcs
+            /synths
+            /elemTy.
+        bufExtend /out tokIdent /tv.
+        bufExtend /out /cToks.
+        bufPush /out /dcIfConditional.
+        bufPush /out /dcLtOp.
+        bufExtend /out tokLocalVarRef /ti.
+        bufPush /out /dcSeqLenOp.
+        bufExtend /out /aToks.
+        bufPush /out /dcBeginCodeBlock.
+        bufPush /out /dcStagelBufSet.
+        bufExtend /out /aToks.
+        bufExtend /out tokLocalVarRef /ti.
+        bufExtend /out tokLocalVarRef /tv.
+        bufPush /out /dcBeginTuple.
+        bufExtend /out tokDcNumberU64 u64:2.
+        bufExtend /out tokBool true.
+        bufPush /out /dcListElementSeparator.
+        bufExtend /out tokTypedU64 dcFormatId /fmtU8 } u64:0.
+        bufPush /out /dcEndTuple.
+        bufPush /out /dcEndCodeBlock.
+        bufPush /out /dcBeginTuple.
+        bufExtend /out tokDcNumberU64 u64:2.
+        bufExtend /out tokBool false.
+        bufPush /out /dcListElementSeparator.
+        bufExtend /out tokTypedU64 dcFormatId /fmtU8 } u64:2.
+        bufPush /out /dcEndTuple.
+    else
+        const l/u8/tbuf freshTempBin /gensym.
+        bufPush /out /dcDeclareConst.
+        bufPush /out /dcOptionalAbsent.
+        emitLoweredTypeBin /out
+            /env
+            /mScope
+            /selfNsKey
+            /uses
+            /stdImports
+            /crossDcs
+            /synths
+            /ta.
+        bufExtend /out tokIdent /tbuf.
+        bufExtend /out /aToks.
+        bufPush /out /dcDeclareConst.
+        bufPush /out /dcOptionalAbsent.
+        bufPush /out /fmtU64.
+        bufExtend /out tokIdent /ti.
+        bufExtend /out /bToks.
+        bufPush /out /dcDeclareConst.
+        bufPush /out /dcOptionalAbsent.
+        emitLoweredTypeBin /out
+            /env
+            /mScope
+            /selfNsKey
+            /uses
+            /stdImports
+            /crossDcs
+            /synths
+            /elemTy.
+        bufExtend /out tokIdent /tv.
+        bufExtend /out /cToks.
+        bufPush /out /dcIfConditional.
+        bufPush /out /dcLtOp.
+        bufExtend /out tokLocalVarRef /ti.
+        bufPush /out /dcSeqLenOp.
+        bufExtend /out tokLocalVarRef /tbuf.
+        bufPush /out /dcBeginCodeBlock.
+        bufPush /out /dcStagelBufSet.
+        bufExtend /out tokLocalVarRef /tbuf.
+        bufExtend /out tokLocalVarRef /ti.
+        bufExtend /out tokLocalVarRef /tv.
+        bufPush /out /dcBeginTuple.
+        bufExtend /out tokDcNumberU64 u64:2.
+        bufExtend /out tokBool true.
+        bufPush /out /dcListElementSeparator.
+        bufExtend /out tokTypedU64 dcFormatId /fmtU8 } u64:0.
+        bufPush /out /dcEndTuple.
+        bufPush /out /dcEndCodeBlock.
+        bufPush /out /dcBeginTuple.
+        bufExtend /out tokDcNumberU64 u64:2.
+        bufExtend /out tokBool false.
+        bufPush /out /dcListElementSeparator.
+        bufExtend /out tokTypedU64 dcFormatId /fmtU8 } u64:2.
+        bufPush /out /dcEndTuple.
+    bufPush /out /dcEndCodeBlock.
+
+: Appends lowered StageL 3 ternary operator tokens into `out`.
+v/void/lowerTernaryOpBuf buf/dcVal/out compEnv/env modScope/mScope
+        fnCtx/fctx l/u8/selfNsKey l/useItem/uses
+        buf/tup: u8 dcVal }/stdImports
+        buf/tup: l/l/dcVal dcVal }/crossDcs buf/synthImport/synths
+        buf/u64/gensym u32/op exprNode/a l/dcVal/aToks exprNode/b
+        l/dcVal/bToks
+        exprNode/c l/dcVal/cToks
+    const rType/ta inferExprType /env /mScope /fctx /a.
+    const rType/tb inferExprType /env /mScope /fctx /b.
+    const rType/tc inferExprType /env /mScope /fctx /c.
+    if eq field /ta u32:0 } u8:1
+        bufExtend /out /aToks.
+        return.
+    if eq field /tb u32:0 } u8:1
+        if and eq field /ta u32:0 } u8:17 } eq field /a u32:0 } u8:11
+            bufExtend /out /bToks.
+        else
+            const l/u8/t1 freshTempBin /gensym.
+            bufPush /out /dcBeginCodeBlock.
+            bufPush /out /dcDeclareConst.
+            bufPush /out /dcOptionalAbsent.
+            emitLoweredTypeBin /out
+                /env
+                /mScope
+                /selfNsKey
+                /uses
+                /stdImports
+                /crossDcs
+                /synths
+                /ta.
+            bufExtend /out tokIdent /t1.
+            bufExtend /out /aToks.
+            bufExtend /out /bToks.
+            bufPush /out /dcEndCodeBlock.
+        return.
+    if eq field /tc u32:0 } u8:1
+        const l/u8/t2 freshTempBin /gensym.
+        bufPush /out /dcBeginCodeBlock.
+        if
+            not
+                and
+                    eq field /ta u32:0 } u8:17
+                    eq field /a u32:0 } u8:11
+            const l/u8/t1 freshTempBin /gensym.
+            bufPush /out /dcDeclareConst.
+            bufPush /out /dcOptionalAbsent.
+            emitLoweredTypeBin /out
+                /env
+                /mScope
+                /selfNsKey
+                /uses
+                /stdImports
+                /crossDcs
+                /synths
+                /ta.
+            bufExtend /out tokIdent /t1.
+            bufExtend /out /aToks.
+        bufPush /out /dcDeclareConst.
+        bufPush /out /dcOptionalAbsent.
+        emitLoweredTypeBin /out
+            /env
+            /mScope
+            /selfNsKey
+            /uses
+            /stdImports
+            /crossDcs
+            /synths
+            /tb.
+        bufExtend /out tokIdent /t2.
+        bufExtend /out /bToks.
+        bufExtend /out /cToks.
+        bufPush /out /dcEndCodeBlock.
+        return.
+    if eq /op dcShortId /dcTotalSeqSliceOp
+        if eq field /ta u32:0 } u8:13
+            emitStdCall3Bin /out /stdImports /selfNsKey /uses
+                u8:6 u64:8589982144
+                /aToks
+                /bToks
+                /cToks.
+            return.
+        const l/u8/tseq freshTempBin /gensym.
+        const l/u8/ts freshTempBin /gensym.
+        const l/u8/te freshTempBin /gensym.
+        bufPush /out /dcBeginCodeBlock.
+        bufPush /out /dcDeclareConst.
+        bufPush /out /dcOptionalAbsent.
+        emitLoweredTypeBin /out
+            /env
+            /mScope
+            /selfNsKey
+            /uses
+            /stdImports
+            /crossDcs
+            /synths
+            /ta.
+        bufExtend /out tokIdent /tseq.
+        bufExtend /out /aToks.
+        bufPush /out /dcDeclareConst.
+        bufPush /out /dcOptionalAbsent.
+        bufPush /out /fmtU64.
+        bufExtend /out tokIdent /ts.
+        bufExtend /out /bToks.
+        bufPush /out /dcDeclareConst.
+        bufPush /out /dcOptionalAbsent.
+        bufPush /out /fmtU64.
+        bufExtend /out tokIdent /te.
+        bufExtend /out /cToks.
+        bufPush /out /dcIfConditional.
+        bufPush /out /dcLogicalAndOp.
+        bufPush /out /dcLeOp.
+        bufExtend /out tokLocalVarRef /ts.
+        bufExtend /out tokLocalVarRef /te.
+        bufPush /out /dcLeOp.
+        bufExtend /out tokLocalVarRef /te.
+        bufPush /out /dcSeqLenOp.
+        bufExtend /out tokLocalVarRef /tseq.
+        bufPush /out /dcBeginTuple.
+        bufExtend /out tokDcNumberU64 u64:2.
+        bufExtend /out tokBool true.
+        bufPush /out /dcListElementSeparator.
+        bufPush /out /dcSeqSliceOp.
+        bufExtend /out tokLocalVarRef /tseq.
+        bufExtend /out tokLocalVarRef /ts.
+        bufExtend /out tokLocalVarRef /te.
+        bufPush /out /dcEndTuple.
+        bufPush /out /dcBeginTuple.
+        bufExtend /out tokDcNumberU64 u64:2.
+        bufExtend /out tokBool false.
+        bufPush /out /dcListElementSeparator.
+        emitDefaultValBin /out
+            /env
+            /mScope
+            /selfNsKey
+            /uses
+            /stdImports
+            /crossDcs
+            /synths
+            /ta.
+        bufPush /out /dcEndTuple.
+        bufPush /out /dcEndCodeBlock.
+        return.
+    if eq /op dcShortId /dcTotalBufSetOp
+        lowerTotalBufSetOp /out
+            /env
+            /mScope
+            /fctx
+            /selfNsKey
+            /uses
+            /stdImports
+            /crossDcs
+            /synths
+            /gensym
+            /ta
+            /a
+            /aToks
+            /b
+            /bToks
+            /c
+            /cToks.
+        return.
+    fault.
+
+: Lowers StageR 3 binary operators (`exprNode` kind 26).
+: @dc l8589983105
+pub v/tup: l/dcVal srEmitState }/lowerBinaryOp compEnv/env
+        modScope/mScope fnCtx/fctx l/u8/selfNsKey l/useItem/uses
+        srEmitState/es u32/op exprNode/a l/dcVal/aToks exprNode/b
+        l/dcVal/bToks
+    const buf/dcVal/out bufNew dcVal: u64:32.
+    const buf/tup: u8 dcVal }/stdImports
+        bufNew tup: u8 dcVal }: len field /es u32:0.
+    foreach tup: u8 dcVal }/_si: field /es u32:0
+        bufPush /stdImports /_si.
+    const buf/tup: l/l/dcVal dcVal }/crossDcs
+        bufNew tup: l/l/dcVal dcVal }: len field /es u32:1.
+    foreach tup: l/l/dcVal dcVal }/_ci: field /es u32:1
+        bufPush /crossDcs /_ci.
+    const buf/synthImport/synths
+        bufNew synthImport: len field /es u32:2.
+    foreach synthImport/_yi: field /es u32:2
+        bufPush /synths /_yi.
+    const buf/u64/gensym bufNew u64: u64:1.
+    bufPush /gensym field /es u32:3.
+    lowerBinaryOpBuf /out
+        /env
+        /mScope
+        /fctx
+        /selfNsKey
+        /uses
+        /stdImports
+        /crossDcs
+        /synths
+        /gensym
+        /op
+        /a
+        /aToks
+        /b
+        /bToks.
+    tupNew:
+        bufFreeze /out
+        structNew srEmitState:
+            bufFreeze /stdImports
+            bufFreeze /crossDcs
+            bufFreeze /synths
+            get /gensym u64:0
+        }
+    }.
+
+: Lowers StageR 3 ternary operators (`exprNode` kind 27: `2564`
+: `slice`, `2565` `bufSet`).
+: @dc l8589983106
+pub v/tup: l/dcVal srEmitState }/lowerTernaryOp compEnv/env
+        modScope/mScope fnCtx/fctx l/u8/selfNsKey l/useItem/uses
+        srEmitState/es u32/op exprNode/a l/dcVal/aToks exprNode/b
+        l/dcVal/bToks exprNode/c l/dcVal/cToks
+    const buf/dcVal/out bufNew dcVal: u64:32.
+    const buf/tup: u8 dcVal }/stdImports
+        bufNew tup: u8 dcVal }: len field /es u32:0.
+    foreach tup: u8 dcVal }/_si: field /es u32:0
+        bufPush /stdImports /_si.
+    const buf/tup: l/l/dcVal dcVal }/crossDcs
+        bufNew tup: l/l/dcVal dcVal }: len field /es u32:1.
+    foreach tup: l/l/dcVal dcVal }/_ci: field /es u32:1
+        bufPush /crossDcs /_ci.
+    const buf/synthImport/synths
+        bufNew synthImport: len field /es u32:2.
+    foreach synthImport/_yi: field /es u32:2
+        bufPush /synths /_yi.
+    const buf/u64/gensym bufNew u64: u64:1.
+    bufPush /gensym field /es u32:3.
+    lowerTernaryOpBuf /out
+        /env
+        /mScope
+        /fctx
+        /selfNsKey
+        /uses
+        /stdImports
+        /crossDcs
+        /synths
+        /gensym
+        /op
+        /a
+        /aToks
+        /b
+        /bToks
+        /c
+        /cToks.
+    tupNew:
+        bufFreeze /out
+        structNew srEmitState:
+            bufFreeze /stdImports
+            bufFreeze /crossDcs
+            bufFreeze /synths
+            get /gensym u64:0
+        }
+    }.

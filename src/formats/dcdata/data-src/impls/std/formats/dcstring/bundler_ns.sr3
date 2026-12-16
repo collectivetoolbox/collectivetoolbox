@@ -1,0 +1,689 @@
+: SPDX-License-Identifier: AGPL-3.0-or-later
+:
+: This file is part of Collective Toolbox, a database and document
+: workspace and utilities.
+: Copyright (C) 2026 Collective Toolbox Developers
+: Contact: info@collectivetoolbox.com
+:
+: This program is free software: you can redistribute it and/or modify
+: it under the terms of the GNU Affero General Public License as
+: published by the Free Software Foundation, either version 3 of the
+: License, or (at your option) any later version.
+:
+: This program is distributed in the hope that it will be useful, but
+: WITHOUT ANY WARRANTY; without even the implied warranty of
+: MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
+: Affero General Public License for more details.
+:
+: You should have received a copy of the GNU Affero General Public
+: License along with this program.  If not, see
+: <https://www.gnu.org/licenses/>.
+
+: Graph entry unpacking and namespace resolution for `bundler`
+: (`std/formats/dcstring/bundler_ns`).
+ns std/formats/dcstring/bundler_ns.
+use std/dctf:
+    readEscapedLiteral tokEscapedLiteral tokAtomDc tokIdent
+    readIdentBytes dcShortId dcFormatId
+}.
+use std/dc:
+    dcBeginBlockComment dcBeginBlockCommentNewLine dcBeginEnumDecl
+    dcBeginFormatRepresentation dcBeginIdentifier dcBeginKvMap
+    dcBeginKvPair dcBeginList dcBeginLiteral dcBeginModule
+    dcBeginNamedStructDecl dcBeginNamedStructValue dcBeginNumber
+    dcBeginPositionalStructDecl dcBeginPositionalStructValue
+    dcBeginRoutine dcBeginRoutineCall dcBeginRoutineDecl
+    dcBeginSingleLineComment dcBeginSingleLineCommentNewLine
+    dcBeginStagerModule dcBeginTestBlock dcBeginTypeDef
+    dcBeginUseImport dcBeginWasmProgram dcBooleanFalse dcBooleanTrue
+    dcCanonicalDecomposition dcDeclareBrandType dcDeclareConst
+    dcDeclarePub dcDecomposition dcEm3ModuleName dcEm3ModulePath
+    dcEnclosingRoutine dcEndEncapsulationBinary dcEndEnumDecl
+    dcEndFormatRepresentation dcEndIdentifier dcEndKvMap dcEndKvPair
+    dcEndList dcEndLiteral dcEndModule dcEndNamedStructDecl
+    dcEndPositionalStructDecl dcEndRoutine dcEndRoutineCall
+    dcEndRoutineDecl dcEndStagerModule dcEndTestBlock dcEndTypeDef
+    dcEndUseImport dcEndWasmProgram dcEnumVariantValue dcEqOp dcEscape
+    dcFilePathDelimiter dcHasA dcInContextOf dcListElementSeparator
+    dcNamespaceDecl dcNeOp dcOptionalAbsent dcParamSlurpy
+    dcProgrammaticIdentifier dcQuoteFollowingDcAsAtom dcRoutineParam
+    dcSelfReference dcSemanticDecomposition dcStagelBufNew
+    dcStagelBufType dcStagelListType dcStartEncapsulationBinary
+    dcTypeAny dcTypeIntersection dcTypeNominal dcTypeOption
+    dcTypeResult dcTypeString dcTypeStruct dcTypeTuple dcTypedValueRef
+    dcUseImportItem
+}.
+use std/format: fmtFileName fmtFilePath fmtU8 }.
+use std/utilities/seq:
+    noRegionId dcAtOr u8AtOr u8sToUnicodeDcs dcListEq u8ListEq
+    listContainsU128 appendUniqueU128 listContainsU8Seq
+    appendUniqueU8Seq u128Bucket64 emptyU128Set u128SetContains
+    u128SetInsert isSysRegionId formatDcShorthandAscii
+    isValidRoutineIdentAscii
+}.
+use std/formats/dc_framing:
+    u128Step skipAllComments stripLeadingComments skipBalancedFrame
+    tokensStartWasmDefinition tokensContainShortRange647To1928
+    isStageLBuiltinShortU32 isStageRShortU32 isStageRFormatU32
+}.
+use std/formats/dcdata/graph_client:
+    capClient capCallRes capRawBytesRes capOptNodeRes capU128ListRes
+    capTripleListRes tripleRec propEntry capPropListRes queryNodeRaw
+    queryNodeExpanded queryNodesByExactTokens queryTriples
+    queryMultiProperty
+}.
+use std/formats/dcdata/graph_client_wasm:
+    resolveStageLOrRDecomp resolveHasAValueAscii
+    resolveEntityProgIdentAscii
+}.
+
+use std/formats/dcstring/bundler_scan:
+    bundledMod collectLocalDcsAndStagerFlag dc
+    findFilePathContextNodes graphDeclItem inspectTopDeclMeta
+    loadNsRes parseModuleAt readFilePathSegs resolveNsSegsRes
+    skipTokenDcType tokensHasBufDc u128
+}.
+
+: Extracts `uses` (`Dc 2195..Dc 2196`) + body declaration slice from a
+: StageL/StageR `Module`
+: or standalone `TopDecl` (`2199`, `2200`, `2203`, `2217`, `2223`,
+: `2224`,
+: `2230`), stripping
+: test blocks from dependency routines and matching `wantStager`.
+: @dc l8589992867
+pub v/tup: b l/graphDeclItem }/unpackGraphEntryTokens dc/subj u128/sid
+        l/dc/rawTokens b/wantStager b/needDialectFilter
+    const l/dc/tokens stripLeadingComments /rawTokens.
+    const u64/n len /tokens.
+    if eq /n u64:0 } return tupNew: false l/graphDeclItem: } }.
+    const dc/first dcAtOr /tokens u64:0 dc:0.
+    if or eq /first /dcBeginModule } eq /first /dcBeginStagerModule
+        const tup: b bundledMod u64 }/mr
+            parseModuleAt /tokens u64:0 false false.
+        if not field /mr u32:0
+            return tupNew: false l/graphDeclItem: } }.
+        const bundledMod/bm field /mr u32:1.
+        if and /needDialectFilter ne field /bm isStager: } /wantStager
+            return tupNew: true l/graphDeclItem: } }.
+        : Extract raw body slice inside `open..uses..close`
+        : (preserving
+        : multiple decls as one bundled module entry).
+        let u64/bp skipAllComments /tokens u64:1.
+        if lt /bp /n
+            if eq dcAtOr /tokens /bp dc:0 } /dcOptionalAbsent
+                set /bp wrapAdd /bp u64:1.
+            elif eq dcAtOr /tokens /bp dc:0 } /dcNamespaceDecl
+                const tup: b l/l/u8 u64 }/fpr
+                    readFilePathSegs /tokens wrapAdd /bp u64:1.
+                set /bp field /fpr u32:2.
+        let u64/useStart /bp.
+        while lt /bp /n
+            set /bp skipAllComments /tokens /bp.
+            if
+                or
+                    ge /bp /n
+                    ne dcAtOr /tokens /bp dc:0 } /dcBeginUseImport
+                break.
+            set /bp
+                skipBalancedFrame /tokens
+                    /bp
+                    /dcBeginUseImport
+                    /dcEndUseImport.
+        const l/dc/useSlice
+            match slice /tokens /useStart /bp
+                case some l/dc/s: /s.
+                case none: l/dc: }.
+        const l/dc/bodySlice
+            match slice /tokens /bp wrapSub /n u64:1
+                case some l/dc/s: stripAllRoutineTestBlocks /s.
+                case none: l/dc: }.
+        const graphDeclItem/it
+            structNew graphDeclItem:
+                subj: /subj
+                subjId: /sid
+                isStager: field /bm isStager:
+                wasPub: true
+                hasBuf: field /bm hasBuf:
+                catRank: u8:2
+                useKeys: field /bm useKeys:
+                useTokens: /useSlice
+                localDcs: field /bm localDcs:
+                refDcs: field /bm refDcs:
+                declTokens: /bodySlice
+            }.
+        return tupNew: true l/graphDeclItem: /it } }.
+    const tup: b b u8 u128 l/u8 l/dc u64 }/meta
+        inspectTopDeclMeta /tokens u64:0.
+    if not field /meta u32:0
+        return tupNew: false l/graphDeclItem: } }.
+    const tup: l/u128 b }/locSt
+        collectLocalDcsAndStagerFlag /tokens u64:0 /n.
+    const b/isSr field /locSt u32:1.
+    if and /needDialectFilter ne /isSr /wantStager
+        return tupNew: true l/graphDeclItem: } }.
+    let l/u128/locs field /locSt u32:0.
+    if not listContainsU128 /locs /sid
+        set /locs appendUniqueU128 /locs /sid.
+    const l/dc/cleaned stripRoutineTestBlocks /tokens.
+    const graphDeclItem/it
+        structNew graphDeclItem:
+            subj: /subj
+            subjId: /sid
+            isStager: /isSr
+            wasPub: field /meta u32:1
+            hasBuf: tokensHasBufDc /cleaned u64:0 len /cleaned
+            catRank: field /meta u32:2
+            useKeys: l/l/u8: }
+            useTokens: l/dc: }
+            localDcs: /locs
+            refDcs: scanDcRefsInRange /cleaned u64:0 len /cleaned
+            declTokens: /cleaned
+        }.
+    tupNew: true l/graphDeclItem: /it } }.
+
+: Flips visibility on a private non-`buf` top-level declaration (`518
+: -> 517`
+: or `2199 -> 2200`).
+: @dc l8589992868
+v/l/dc/flipDeclTokensPub l/dc/tokens
+    if eq len /tokens } u64:0 } return /tokens.
+    const dc/h dcAtOr /tokens u64:0 dc:0.
+    if eq /h /dcDeclareConst
+        let buf/dc/out bufNew dc: len /tokens.
+        bufPush /out /dcDeclarePub.
+        match slice /tokens u64:1 len /tokens
+            case some l/dc/rest: bufExtend /out /rest.
+            case none: nop.
+        return bufFreeze /out.
+    if
+        and
+            gt len /tokens } u64:1
+            and
+                eq dcAtOr /tokens u64:1 dc:0 } /dcBooleanFalse
+                or
+                    eq /h /dcBeginRoutineDecl
+                    or
+                        eq /h /dcBeginPositionalStructDecl
+                        or
+                            eq /h /dcDeclareBrandType
+                            or
+                                eq /h /dcBeginNamedStructDecl
+                                eq /h /dcBeginEnumDecl
+        let buf/dc/out bufNew dc: len /tokens.
+        bufPush /out /h.
+        bufPush /out /dcBooleanTrue.
+        match slice /tokens u64:2 len /tokens
+            case some l/dc/rest: bufExtend /out /rest.
+            case none: nop.
+        return bufFreeze /out.
+    /tokens.
+
+: Wraps namespace, imports, and declarations into a synthetic module.
+: @dc l8589992869
+v/l/dc/buildSyntheticModuleTokens b/isStager b/hasNs l/l/u8/nsSegs
+        l/dc/useToks l/dc/bodyToks
+    let buf/dc/out
+        bufNew dc:
+            wrapAdd len /useToks } wrapAdd len /bodyToks } u64:32.
+    bufPush /out if /isStager /dcBeginStagerModule /dcBeginModule.
+    if /hasNs
+        bufPush /out /dcNamespaceDecl.
+        bufExtend /out
+            encodeFilePathVariant /nsSegs l/u128: } u8:0 u8:0.
+    else
+        bufPush /out /dcOptionalAbsent.
+    bufExtend /out /useToks.
+    bufExtend /out /bodyToks.
+    bufPush /out if /isStager /dcEndStagerModule /dcEndModule.
+    bufFreeze /out.
+
+: Deterministically sorts graph declaration items by ID.
+: @dc l8589992871
+pub v/l/graphDeclItem/sortGraphDeclItems l/graphDeclItem/items
+    const u64/n len /items.
+    if le /n u64:1 } return /items.
+    let buf/graphDeclItem/arr bufNew graphDeclItem: /n.
+    bufExtend /arr /items.
+    let u64/i u64:1.
+    while lt /i /n
+        const graphDeclItem/key
+            match get /arr /i
+                case some graphDeclItem/s: /s.
+                case none: break.
+        let u64/j /i.
+        while gt /j u64:0
+            const u64/jm1 wrapSub /j u64:1.
+            const graphDeclItem/prev
+                match get /arr /jm1
+                    case some graphDeclItem/s: /s.
+                    case none: break.
+            const b/earlier
+                or
+                    lt field /key catRank: } field /prev catRank:
+                    and
+                        eq field /key catRank: } field /prev catRank:
+                        lt field /key subjId: } field /prev subjId:.
+            if not /earlier } break.
+            match bufSet /arr /j /prev
+                case ok: nop.
+                case err error/_e: break.
+            set /j /jm1.
+        match bufSet /arr /j /key
+            case ok: nop.
+            case err error/_e: break.
+        set /i wrapAdd /i u64:1.
+    bufFreeze /arr.
+
+: Extracts top-level `use` imports excluding `excludeNsKey`.
+: @dc l8589992872
+v/l/dc/extractTopUseItems l/dc/useTokens l/u8/excludeNsKey
+    let buf/l/dc/seen bufNew l/dc: u64:4.
+    let buf/dc/out bufNew dc: len /useTokens.
+    const u64/n len /useTokens.
+    const b/checkExclude gt len /excludeNsKey } u64:0.
+    let u64/i u64:0.
+    while lt /i /n
+        set /i skipAllComments /useTokens /i.
+        if
+            or
+                ge /i /n
+                ne dcAtOr /useTokens /i dc:0 } /dcBeginUseImport
+            break.
+        const u64/endU
+            skipBalancedFrame /useTokens
+                /i
+                /dcBeginUseImport
+                /dcEndUseImport.
+        match slice /useTokens /i /endU
+            case some l/dc/oneUse:
+                let b/skipSelf false.
+                if /checkExclude
+                    const tup: b l/l/u8 u64 }/ufp
+                        readFilePathSegs /oneUse u64:1.
+                    if
+                        and
+                            field /ufp u32:0
+                            u8ListEq
+                                joinNsSegs field /ufp u32:1
+                                /excludeNsKey
+                        set /skipSelf true.
+                if not /skipSelf
+                    let b/dup false.
+                    let u64/si u64:0.
+                    while lt /si len /seen
+                        const b/matched
+                            match get /seen /si
+                                case some l/dc/ex:
+                                    dcListEq /ex /oneUse.
+                                case none: false.
+                        if /matched
+                            set /dup true.
+                            break.
+                        set /si wrapAdd /si u64:1.
+                    if not /dup
+                        bufPush /seen /oneUse.
+                        bufExtend /out /oneUse.
+            case none: nop.
+        set /i /endU.
+    const l/l/dc/_unusedSeen bufFreeze /seen.
+    bufFreeze /out.
+
+: Wraps an anonymous `Dc 2240..Dc 2241` graph routine value node into
+: a `Dc
+: 2203..Dc 2204`
+: top-level routine declaration carrying `(isPub, subj, identBytes)`.
+: Non-`2240` inputs pass through.
+: @dc l8589998206
+v/l/dc/wrapRoutineValueNodeIf2240 dc/subj b/isPub l/u8/identBytes
+        l/dc/rawTokens
+    const l/dc/tokens stripLeadingComments /rawTokens.
+    const u64/n len /tokens.
+    if
+        or
+            lt /n u64:3
+            ne
+                dcShortId dcAtOr /tokens u64:0 dc:0
+                dcShortId /dcBeginRoutine
+        return /rawTokens.
+    if
+        ne
+            dcShortId dcAtOr /tokens wrapSub /n u64:1 } dc:0
+            dcShortId /dcEndRoutine
+        return /rawTokens.
+    const u64/retStart skipAllComments /tokens u64:1.
+    const u64/retEnd skipTokenDcType /tokens /retStart.
+    const u64/bodyEnd wrapSub /n u64:1.
+    if gt /retEnd /bodyEnd } return /rawTokens.
+    let l/u8/finalIdent /identBytes.
+    if not isValidRoutineIdentAscii /finalIdent
+        let buf/u8/fb bufNew u8: u64:24.
+        bufExtend /fb b"__dc_".
+        bufExtend /fb formatDcShorthandAscii /subj.
+        set /finalIdent bufFreeze /fb.
+    let buf/dc/out bufNew dc: wrapAdd /n u64:16.
+    bufPush /out /dcBeginRoutineDecl.
+    bufPush /out if /isPub /dcBooleanTrue /dcBooleanFalse.
+    bufExtend /out tokAtomDc /subj.
+    match slice /tokens /retStart /retEnd
+        case some l/dc/rt: bufExtend /out /rt.
+        case none: nop.
+    bufExtend /out tokIdent /finalIdent.
+    match slice /tokens /retEnd /bodyEnd
+        case some l/dc/rest: bufExtend /out /rest.
+        case none: nop.
+    bufPush /out /dcEndRoutineDecl.
+    bufFreeze /out.
+
+: Loads all graph-resident StageL/StageR modules for a namespace.
+: @dc l8589992873
+pub v/loadNsRes/loadNamespaceModules capClient/cli l/l/u8/segs
+        b/allowStager
+    let capClient/curCli /cli.
+    const l/u8/nsKey joinNsSegs /segs.
+    const capU128ListRes/fpRes findFilePathContextNodes /curCli /segs.
+    set /curCli field /fpRes cli:.
+    if not field /fpRes ok:
+        return
+            structNew loadNsRes:
+                cli: /curCli
+                ok: false
+                mods: l/bundledMod: }
+                errTokens: field /fpRes errTokens:
+            }.
+    if eq len field /fpRes ids: } } u64:0
+        return
+            structNew loadNsRes:
+                cli: /curCli
+                ok: true
+                mods: l/bundledMod: }
+                errTokens: l/dc: }
+            }.
+    let buf/graphDeclItem/slItems bufNew graphDeclItem: u64:8.
+    let buf/graphDeclItem/srItems bufNew graphDeclItem: u64:8.
+    let buf/l/u128/seenSlBuckets bufFill l/u128: } u64:64.
+    let buf/l/u128/seenSrBuckets bufFill l/u128: } u64:64.
+    foreach u128/ctxId: field /fpRes ids:
+        const capTripleListRes/inCtx
+            queryTriples /curCli
+                true
+                /dcInContextOf
+                false
+                dc:0
+                true
+                dcFromU128 /ctxId.
+        set /curCli field /inCtx cli:.
+        if not field /inCtx ok:
+            return
+                structNew loadNsRes:
+                    cli: /curCli
+                    ok: false
+                    mods: l/bundledMod: }
+                    errTokens: field /inCtx errTokens:
+                }.
+        foreach tripleRec/ct: field /inCtx triples:
+            const u128/hasAId u128FromDc field /ct subj:.
+            if not isSysRegionId /hasAId } } continue.
+            const capOptNodeRes/stmtNode queryNodeRaw /curCli /hasAId.
+            set /curCli field /stmtNode cli:.
+            if eq field /stmtNode tag: } u8:2
+                return
+                    structNew loadNsRes:
+                        cli: /curCli
+                        ok: false
+                        mods: l/bundledMod: }
+                        errTokens: field /stmtNode payload:
+                    }.
+            if ne field /stmtNode tag: } u8:1 } continue.
+            const l/dc/stToks field /stmtNode payload:.
+            if
+                or
+                    ne len /stToks } u64:3
+                    or
+                        ne dcAtOr /stToks u64:0 dc:0 } /dcHasA
+                        ne
+                            dcAtOr /stToks u64:2 dc:0
+                            /dcProgrammaticIdentifier
+                continue.
+            const dc/subj dcAtOr /stToks u64:1 dc:0.
+            const u128/sid u128FromDc /subj.
+            const capOptNodeRes/declNr
+                resolveStageLOrRDecomp /curCli /subj /allowStager.
+            set /curCli field /declNr cli:.
+            if eq field /declNr tag: } u8:2
+                return
+                    structNew loadNsRes:
+                        cli: /curCli
+                        ok: false
+                        mods: l/bundledMod: }
+                        errTokens: field /declNr payload:
+                    }.
+            if ne field /declNr tag: } u8:1 } continue.
+            let l/dc/nsEntryToks field /declNr payload:.
+            const l/dc/nsStripped stripLeadingComments /nsEntryToks.
+            if
+                and
+                    gt len /nsStripped } u64:0
+                    eq
+                        dcShortId dcAtOr /nsStripped u64:0 dc:0
+                        dcShortId /dcBeginRoutine
+                const capRawBytesRes/idr
+                    resolveHasAValueAscii /curCli /hasAId.
+                set /curCli field /idr cli:.
+                if not field /idr ok:
+                    return
+                        structNew loadNsRes:
+                            cli: /curCli
+                            ok: false
+                            mods: l/bundledMod: }
+                            errTokens: field /idr errTokens:
+                        }.
+                set /nsEntryToks
+                    wrapRoutineValueNodeIf2240 /subj
+                        true
+                        field /idr rawBytes:
+                        /nsEntryToks.
+            const tup: b l/graphDeclItem }/slUnp
+                unpackGraphEntryTokens /subj
+                    /sid
+                    /nsEntryToks
+                    false
+                    true.
+            if field /slUnp u32:0
+                foreach graphDeclItem/it: field /slUnp u32:1
+                    const u128/slSid field /it subjId:.
+                    const u64/slBi u128Bucket64 /slSid.
+                    const l/u128/slB
+                        match get /seenSlBuckets /slBi
+                            case some l/u128/xs: /xs.
+                            case none: l/u128: }.
+                    if not listContainsU128 /slB /slSid
+                        let buf/u128/slNb
+                            bufNew u128: wrapAdd len /slB } u64:1.
+                        bufExtend /slNb /slB.
+                        bufPush /slNb /slSid.
+                        match
+                            bufSet /seenSlBuckets
+                                /slBi
+                                bufFreeze /slNb
+                            case ok: nop.
+                            case err error/_e: nop.
+                        bufPush /slItems /it.
+            if /allowStager
+                const tup: b l/graphDeclItem }/srUnp
+                    unpackGraphEntryTokens /subj
+                        /sid
+                        /nsEntryToks
+                        true
+                        true.
+                if field /srUnp u32:0
+                    foreach graphDeclItem/it: field /srUnp u32:1
+                        const u128/srSid field /it subjId:.
+                        const u64/srBi u128Bucket64 /srSid.
+                        const l/u128/srB
+                            match get /seenSrBuckets /srBi
+                                case some l/u128/xs: /xs.
+                                case none: l/u128: }.
+                        if not listContainsU128 /srB /srSid
+                            let buf/u128/srNb
+                                bufNew u128: wrapAdd len /srB } u64:1.
+                            bufExtend /srNb /srB.
+                            bufPush /srNb /srSid.
+                            match
+                                bufSet /seenSrBuckets
+                                    /srBi
+                                    bufFreeze /srNb
+                                case ok: nop.
+                                case err error/_e: nop.
+                            bufPush /srItems /it.
+    let buf/bundledMod/modsOut bufNew bundledMod: u64:2.
+    const l/graphDeclItem/sortedSl
+        sortGraphDeclItems bufFreeze /slItems.
+    if gt len /sortedSl } u64:0
+        let buf/dc/uToks bufNew dc: u64:16.
+        let buf/u128/locs bufNew u128: u64:16.
+        let buf/u128/refs bufNew u128: u64:32.
+        let l/l/u8/uKeys l/l/u8: }.
+        let b/anyBuf false.
+        foreach graphDeclItem/it: /sortedSl
+            foreach l/u8/uk: field /it useKeys:
+                set /uKeys appendUniqueU8Seq /uKeys /uk.
+            bufExtend /uToks field /it useTokens:.
+            bufExtend /locs field /it localDcs:.
+            bufExtend /refs field /it refDcs:.
+            if field /it hasBuf: } set /anyBuf true.
+        const l/dc/dedupUses
+            extractTopUseItems bufFreeze /uToks } /nsKey.
+        bufPush /modsOut
+            structNew bundledMod:
+                isStager: false
+                isCaller: false
+                wasPub: true
+                hasBuf: /anyBuf
+                isRealNs: true
+                isAnchor: true
+                synthDc: u128:0
+                nsKey: /nsKey
+                nsSegs: /segs
+                useKeys: /uKeys
+                useTokens: /dedupUses
+                localDcs: bufFreeze /locs
+                refDcs: bufFreeze /refs
+                items: /sortedSl
+                tokens: l/dc: }
+            }.
+    const l/graphDeclItem/sortedSr
+        sortGraphDeclItems bufFreeze /srItems.
+    if gt len /sortedSr } u64:0
+        let buf/dc/uToks bufNew dc: u64:16.
+        let buf/u128/locs bufNew u128: u64:16.
+        let buf/u128/refs bufNew u128: u64:32.
+        let l/l/u8/uKeys l/l/u8: }.
+        let b/anyBuf false.
+        foreach graphDeclItem/it: /sortedSr
+            foreach l/u8/uk: field /it useKeys:
+                set /uKeys appendUniqueU8Seq /uKeys /uk.
+            bufExtend /uToks field /it useTokens:.
+            bufExtend /locs field /it localDcs:.
+            bufExtend /refs field /it refDcs:.
+            if field /it hasBuf: } set /anyBuf true.
+        const l/dc/dedupUses
+            extractTopUseItems bufFreeze /uToks } /nsKey.
+        bufPush /modsOut
+            structNew bundledMod:
+                isStager: true
+                isCaller: false
+                wasPub: true
+                hasBuf: /anyBuf
+                isRealNs: true
+                isAnchor: true
+                synthDc: u128:0
+                nsKey: /nsKey
+                nsSegs: /segs
+                useKeys: /uKeys
+                useTokens: /dedupUses
+                localDcs: bufFreeze /locs
+                refDcs: bufFreeze /refs
+                items: /sortedSr
+                tokens: l/dc: }
+            }.
+    structNew loadNsRes:
+        cli: /curCli
+        ok: true
+        mods: bufFreeze /modsOut
+        errTokens: l/dc: }
+    }.
+
+: Resolves the declaring namespace path segments for `subj`.
+: @dc l8589992874
+pub v/resolveNsSegsRes/resolveEntityNamespace capClient/cli dc/subj
+    let capClient/curCli /cli.
+    const capPropListRes/identQ
+        queryMultiProperty /curCli /subj /dcProgrammaticIdentifier.
+    set /curCli field /identQ cli:.
+    if not field /identQ ok:
+        return
+            structNew resolveNsSegsRes:
+                cli: /curCli
+                ok: false
+                found: false
+                segs: l/l/u8: }
+                errTokens: field /identQ errTokens:
+            }.
+    foreach propEntry/it: field /identQ props:
+        const capTripleListRes/ctxQ
+            queryTriples /curCli
+                true
+                /dcInContextOf
+                true
+                dcFromU128 field /it hasAId:
+                false
+                dc:0.
+        set /curCli field /ctxQ cli:.
+        if not field /ctxQ ok:
+            return
+                structNew resolveNsSegsRes:
+                    cli: /curCli
+                    ok: false
+                    found: false
+                    segs: l/l/u8: }
+                    errTokens: field /ctxQ errTokens:
+                }.
+        foreach tripleRec/ct: field /ctxQ triples:
+            const u128/ctxId u128FromDc field /ct obj:.
+            if isSysRegionId /ctxId
+                const capOptNodeRes/nr
+                    queryNodeExpanded /curCli /ctxId.
+                set /curCli field /nr cli:.
+                if eq field /nr tag: } u8:2
+                    return
+                        structNew resolveNsSegsRes:
+                            cli: /curCli
+                            ok: false
+                            found: false
+                            segs: l/l/u8: }
+                            errTokens: field /nr payload:
+                        }.
+                if eq field /nr tag: } u8:1
+                    const tup: b l/l/u8 u64 }/fp
+                        readFilePathSegs field /nr payload: } u64:0.
+                    if
+                        and
+                            field /fp u32:0
+                            eq
+                                field /fp u32:2
+                                len field /nr payload:
+                        return
+                            structNew resolveNsSegsRes:
+                                cli: /curCli
+                                ok: true
+                                found: true
+                                segs: field /fp u32:1
+                                errTokens: l/dc: }
+                            }.
+    structNew resolveNsSegsRes:
+        cli: /curCli
+        ok: true
+        found: false
+        segs: l/l/u8: }
+        errTokens: l/dc: }
+    }.

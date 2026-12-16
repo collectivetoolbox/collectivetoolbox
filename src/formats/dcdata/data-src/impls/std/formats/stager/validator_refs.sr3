@@ -1,0 +1,888 @@
+: SPDX-License-Identifier: AGPL-3.0-or-later
+:
+: This file is part of Collective Toolbox, a database and document
+: workspace and utilities.
+: Copyright (C) 2026 Collective Toolbox Developers
+: Contact: info@collectivetoolbox.com
+:
+: This program is free software: you can redistribute it and/or modify
+: it under the terms of the GNU Affero General Public License as
+: published by the Free Software Foundation, either version 3 of the
+: License, or (at your option) any later version.
+:
+: This program is distributed in the hope that it will be useful, but
+: WITHOUT ANY WARRANTY; without even the implied warranty of
+: MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
+: Affero General Public License for more details.
+:
+: You should have received a copy of the GNU Affero General Public
+: License along with this program.  If not, see
+: <https://www.gnu.org/licenses/>.
+
+: Call resolution, value-reference, and nominal/field type checks
+: for StageR 3 (`std/formats/stager/validator_refs`).
+ns std/formats/stager/validator_refs.
+use std/dctf: dcShortId }.
+use std/dc:
+    dcAddOp dcBitAndOp dcBitNotOp dcBitOrOp dcBitXorOp dcByteLenOp
+    dcClzOp dcCtzOp dcDcFromU128Op dcDcsFromSOp dcDivOp dcEqOp dcGeOp
+    dcGtOp dcLeOp dcLogicalNotOp dcLtOp dcMakeRatOp dcMulOp dcNeOp
+    dcNegOp dcOptionIsNoneOp dcOptionIsSomeOp dcOptionOkOrOp
+    dcPopcntOp dcRemOp dcRequestHostCapabilityOp dcResultIsErrOp
+    dcResultIsOkOp dcRotlOp dcRotrOp dcSFromDcsOp dcSeqConcatOp
+    dcSeqExplodeOp dcSeqImplodeOp dcShlOp dcShrOp dcStagelBufFill
+    dcSubOp dcTotalAddOp dcTotalDivOp dcTotalModOp dcTotalMulOp
+    dcTotalNegOp dcTotalSeqSliceOp dcTotalShlOp dcTotalShrOp
+    dcTotalSubOp dcTotalTruncRemOp dcU128FromDcOp dcUnwrapOrOp
+    dcWrapAddOp dcWrapMulOp dcWrapSubOp
+}.
+use std/dcs: cat }.
+use std/formats/stager/ast:
+    srSpan srSymTarget srCanonTypeKey srTypeRef srTypeKind srType
+    mkPrimType mkUnaryType formatSrType unaryKeywordFromSid
+    binaryKeywordFromSid ternaryKeywordFromSid
+}.
+use std/formats/stager/lint: u64ToDecS }.
+use std/formats/stager/validator_types:
+    bufPolicyLocalAllowed bufPolicyDisallowed
+    bufPolicyStageRDirectOnly vVoidRes vTypeRes srPosStructDef
+    srBrandDef srNamedFieldDef srNamedStructDef srEnumVarDef srEnumDef
+    srRoutineSig srResolvedCall srResolvedVal srImportedVal
+    srImportedRoutine srImportedSym srTypeDefs formatSpan
+    formatParamTypes isStagelInternalName lookupLocalTypeKey
+    lookupDcTypeKey lookupDcName canonKeyListContains findPosStructDef
+    findBrandDef findNamedStructDef findEnumDef canonicalizeSrType
+    typeCanBeElementWithDefs checkStagerValueTypeShape
+    checkSrTypeWellFormed typesCompatible typeSupportsEq
+    isStagerFixedInt isStagerUnsignedInt isStagerInteger
+    isStagerNumeric isStagerWideningConv sigFixedArity
+    sigMatchesArgTypes
+}.
+use std/formats/stager/validator_decls:
+    srDcValEntry srDcRoutineEntry srResolvedCallSite srResolvedValSite
+    srResolvedEnumSite srModuleSymReg regTypeDefs regTypeEnv
+    lookupValCand lookupRoutineCands lookupDcSym
+}.
+use std/formats/stager/validator_flow:
+    bufStateUnfrozen bufStateFrozen srBindingEntry srFlowState
+    srBodyCtx srModValState srExprCheckOk vExprCheckRes
+    u64ListContains u64ListAddUnique flowIsAssigned flowGetBufState
+    flowSetBufState lookupLocalVar checkAndCanonicalizeType
+    unarySidAllowedIn binarySidAllowedIn ternarySidAllowedIn
+}.
+
+
+: Returns `true` iff `ty` is a StageL 3 integer (`u8`, `i32`, `u32`,
+: `i64`, `u64`).
+: @dc l8590018095
+pub v/b/isStageLInt srType/ty
+    match field /ty kind:
+        case primU8: true.
+        case primI32: true.
+        case primU32: true.
+        case primI64: true.
+        case primU64: true.
+        else false.
+
+: Returns `true` iff `ty` is a StageL 3 unsigned integer (`u8`, `u32`,
+: `u64`).
+: @dc l8590018096
+pub v/b/isStageLUnsignedInt srType/ty
+    match field /ty kind:
+        case primU8: true.
+        case primU32: true.
+        case primU64: true.
+        else false.
+
+: Returns `true` iff `ty` is a StageL 3 signed integer (`i32`, `i64`).
+: @dc l8590018097
+pub v/b/isStageLSignedInt srType/ty
+    match field /ty kind:
+        case primI32: true.
+        case primI64: true.
+        else false.
+
+: Returns the bit width of a StageL 3 integer type.
+: @dc l8590018098
+pub v/u32/stageLBitWidth srType/ty
+    match field /ty kind:
+        case primU8: u32:8.
+        case primI32: u32:32.
+        case primU32: u32:32.
+        case primI64: u32:64.
+        case primU64: u32:64.
+        else u32:0.
+
+: Resolves an overloaded/slurpy routine call by `name` and `argTys`,
+: recording `resolvedCalls` on `vst`.
+: @dc l8590018099
+pub v/vExprCheckRes/resolveIdentOverloadCall srModValState/vst
+        srFlowState/flow srBodyCtx/ctx s/name l/srType/argTys
+        srSpan/span
+    const srModuleSymReg/reg field /vst reg:.
+    const l/srResolvedCall/cands
+        match lookupRoutineCands field /reg routineCandidates: } /name
+            case some l/srResolvedCall/cs: /cs.
+            case none:
+                return
+                    vExprCheckRes:err
+                        cat
+                            "Unknown routine '"
+                            /name
+                            "' at "
+                            formatSpan /span.
+    const srResolvedCall/firstCand
+        match get /cands u64:0
+            case some srResolvedCall/fc: /fc.
+            case none:
+                return
+                    vExprCheckRes:err
+                        cat
+                            "Unknown routine '"
+                            /name
+                            "' at "
+                            formatSpan /span.
+    const srRoutineSig/fsig field /firstCand sig:.
+    if field /fsig isSlurpy:
+        const u64/minAr sigFixedArity /fsig.
+        if lt len /argTys } /minAr
+            return
+                vExprCheckRes:err
+                    cat
+                        "Slurpy routine '"
+                        /name
+                        "' at "
+                        formatSpan /span
+                        " expects at least "
+                        u64ToDecS /minAr
+                        " argument(s), found "
+                        u64ToDecS len /argTys.
+    elif ne len /argTys } len field /fsig params:
+        return
+            vExprCheckRes:err
+                cat
+                    "Routine '"
+                    /name
+                    "' at "
+                    formatSpan /span
+                    " expects "
+                    u64ToDecS len field /fsig params:
+                    " argument(s), found "
+                    u64ToDecS len /argTys.
+    let buf/srResolvedCall/mbuf bufNew srResolvedCall: len /cands.
+    foreach srResolvedCall/c: /cands
+        if sigMatchesArgTypes field /c sig: } /argTys
+            bufPush /mbuf /c.
+    const l/srResolvedCall/matches bufFreeze /mbuf.
+    if eq len /matches } u64:0
+        return
+            vExprCheckRes:err
+                cat
+                    "No matching overload for routine '"
+                    /name
+                    "' at "
+                    formatSpan /span
+                    " with argument types ("
+                    formatParamTypes /argTys
+                    ")".
+    if gt len /matches } u64:1
+        return
+            vExprCheckRes:err
+                cat
+                    "Ambiguous call to overloaded routine '"
+                    /name
+                    "' at "
+                    formatSpan /span.
+    const srResolvedCall/winner
+        match get /matches u64:0
+            case some srResolvedCall/w: /w.
+            case none:
+                return
+                    vExprCheckRes:err "Internal empty overload match".
+    const srRoutineSig/wsig field /winner sig:.
+    if
+        and
+            field /reg forbidSlInternal:
+            or
+                isStagelInternalName field /winner routineName:
+                field /wsig mayFault:
+        return
+            vExprCheckRes:err
+                cat
+                    "Faulting or StageL-internal routine '"
+                    field /winner routineName:
+                    "' cannot be called in StageR//Stage 2 at "
+                    formatSpan /span.
+    const srModValState/newVst
+        with /vst resolvedCalls:
+            concat
+                field /vst resolvedCalls:
+                l/srResolvedCallSite:
+                    structNew srResolvedCallSite:
+                        span: /span
+                        target: /winner
+                    }
+                }.
+    vExprCheckRes:ok
+        structNew srExprCheckOk:
+            vst: /newVst
+            flow: /flow
+            ctx: /ctx
+            ty: field /wsig returnType:
+        }.
+
+: Resolves a `dc/<id>` routine call (excluding `Dc 2242` `rec`,
+: handled
+: in `validator_stmts`), returning `(vst, sig)`.
+: @dc l8590018100
+pub v/option/srResolvedCall/lookupDcRoutineTarget srModuleSymReg/reg
+        dc/d
+    foreach srDcRoutineEntry/te: field /reg topDcRoutines:
+        if eq field /te dcId: } /d
+            const s/rname
+                match lookupDcName field /reg topDcNames: } /d
+                    case some s/nm: /nm.
+                    case none: "".
+            return
+                option/srResolvedCall:some
+                    structNew srResolvedCall:
+                        namespace: option/s:none
+                        routineName: /rname
+                        sig: field /te sig:
+                    }.
+    match lookupDcSym field /reg dcImports: } /d
+        case some srImportedSym/sym:
+            match /sym
+                case routineSym srImportedRoutine/ir:
+                    option/srResolvedCall:some
+                        structNew srResolvedCall:
+                            namespace:
+                                option/s:some field /ir namespace:
+                            routineName: field /ir originalName:
+                            sig: field /ir sig:
+                        }.
+                else option/srResolvedCall:none.
+        case none: option/srResolvedCall:none.
+
+: Validates an optional `[TYPE/]` annotation on a value reference.
+: @dc l8590018101
+v/vVoidRes/checkOptValueTypeAnn srModuleSymReg/reg option/srType/optTy
+        srType/expectedTy u8/pol b/wellFormed s/owner srSpan/span
+    match /optTy
+        case none: vVoidRes:ok.
+        case some srType/ann:
+            const vTypeRes/tr
+                if /wellFormed
+                    checkAndCanonicalizeType /reg
+                        /ann
+                        /pol
+                        false
+                        false
+                        /span.
+                else
+                    canonicalizeSrType /ann
+                        regTypeEnv /reg field /reg forbidSlInternal:
+                        /span.
+            match /tr
+                case err s/e: vVoidRes:err /e.
+                case ok srType/ca:
+                    if ne /ca /expectedTy
+                        vVoidRes:err
+                            cat
+                                "Type annotation mismatch on "
+                                /owner
+                                " at "
+                                formatSpan /span.
+                    else
+                        vVoidRes:ok.
+
+: Validates a `ValueRef` (`[TYPE/]name` or `[TYPE/]dc/<sh>`),
+: recording
+: `resolvedValues` and captured reads.
+: @dc l8590018102
+pub v/vExprCheckRes/checkValueRef srModValState/vst srFlowState/flow
+        srBodyCtx/ctx option/srType/optTy srSymTarget/target
+        srSpan/span b/allowBufDirect
+    const srModuleSymReg/reg field /vst reg:.
+    const b/isSr field /reg isStageR:.
+    match /target
+        case ident s/name:
+            if
+                and
+                    field /reg forbidSlInternal:
+                    isStagelInternalName /name
+                return
+                    vExprCheckRes:err
+                        cat
+                            "StageL-internal value '"
+                            /name
+                            "' forbidden at "
+                            formatSpan /span.
+            match lookupLocalVar /vst /name
+                case some srBindingEntry/entry:
+                    const u8/pol
+                        if not /isSr
+                            /bufPolicyLocalAllowed.
+                        elif /allowBufDirect
+                            /bufPolicyStageRDirectOnly.
+                        else
+                            /bufPolicyDisallowed.
+                    match
+                        checkOptValueTypeAnn /reg
+                            /optTy
+                            field /entry ty:
+                            /pol
+                            true
+                            /name
+                            /span
+                        case err s/e: return vExprCheckRes:err /e.
+                        case ok: nop.
+                    if not flowIsAssigned /flow field /entry id:
+                        return
+                            vExprCheckRes:err
+                                cat
+                                    concat
+                                        "Use of potential"
+                                        concat
+                                            "ly uninitialized"
+                                            " variable '"
+                                    /name
+                                    "' at "
+                                    formatSpan /span.
+                    let srBodyCtx/newCtx /ctx.
+                    const b/isBuf
+                        match field field /entry ty: } kind:
+                            case buf: true.
+                            else false.
+                    if
+                        u64ListContains
+                            field /ctx outerIds:
+                            field /entry id:
+                        if and /isSr /isBuf
+                            return
+                                vExprCheckRes:err
+                                    cat
+                                        "Linear buffer '"
+                                        /name
+                                        concat
+                                            "' cannot be capt"
+                                            concat
+                                                "ured in nested r"
+                                                "outine at "
+                                        formatSpan /span.
+                        if
+                            not
+                                u64ListContains
+                                    field /ctx alwaysWritten:
+                                    field /entry id:
+                            set /newCtx
+                                with /newCtx capturedReads:
+                                    u64ListAddUnique
+                                        field /newCtx capturedReads:
+                                        field /entry id:.
+                    if and /isSr and /isBuf not /allowBufDirect
+                        return
+                            vExprCheckRes:err
+                                cat
+                                    "Linear 'buf//T' variable '"
+                                    /name
+                                    "' cannot be moved as a value at "
+                                    formatSpan /span.
+                    return
+                        vExprCheckRes:ok
+                            structNew srExprCheckOk:
+                                vst: /vst
+                                flow: /flow
+                                ctx: /newCtx
+                                ty: field /entry ty:
+                            }.
+                case none: nop.
+            match lookupValCand field /reg valueCandidates: } /name
+                case none:
+                    vExprCheckRes:err
+                        cat
+                            "Unknown variable or constant '"
+                            /name
+                            "' at "
+                            formatSpan /span.
+                case some srResolvedVal/rv:
+                    match
+                        checkOptValueTypeAnn /reg
+                            /optTy
+                            field /rv ty:
+                            /bufPolicyDisallowed
+                            false
+                            /name
+                            /span
+                        case err s/e: return vExprCheckRes:err /e.
+                        case ok: nop.
+                    const srModValState/nvst
+                        with /vst resolvedValues:
+                            concat
+                                field /vst resolvedValues:
+                                l/srResolvedValSite:
+                                    structNew srResolvedValSite:
+                                        span: /span
+                                        target: /rv
+                                    }
+                                }.
+                    vExprCheckRes:ok
+                        structNew srExprCheckOk:
+                            vst: /nvst
+                            flow: /flow
+                            ctx: /ctx
+                            ty: field /rv ty:
+                        }.
+        case dcId dc/d:
+            checkValueRefDc /vst /flow /ctx /optTy /d /span.
+
+: Validates a `dc/<sh>` `ValueRef`, recording `resolvedValues`.
+: @dc l8590018103
+v/vExprCheckRes/checkValueRefDc srModValState/vst srFlowState/flow
+        srBodyCtx/ctx option/srType/optTy dc/d srSpan/span
+    const srModuleSymReg/reg field /vst reg:.
+    const b/isSr field /reg isStageR:.
+    foreach srDcValEntry/tv: field /reg topDcValues:
+        if eq field /tv dcId: } /d
+            match
+                checkOptValueTypeAnn /reg
+                    /optTy
+                    field /tv ty:
+                    /bufPolicyDisallowed
+                    false
+                    "Dc constant"
+                    /span
+                case err s/e: return vExprCheckRes:err /e.
+                case ok: nop.
+            return
+                vExprCheckRes:ok
+                    structNew srExprCheckOk:
+                        vst: /vst
+                        flow: /flow
+                        ctx: /ctx
+                        ty: field /tv ty:
+                    }.
+    match lookupDcSym field /reg dcImports: } /d
+        case none:
+            vExprCheckRes:err
+                cat
+                    "Unresolved Dc value reference at "
+                    formatSpan /span.
+        case some srImportedSym/sym:
+            match /sym
+                case valSym srImportedVal/iv:
+                    if
+                        and
+                            field /reg forbidSlInternal:
+                            isStagelInternalName
+                                field /iv originalName:
+                        return
+                            vExprCheckRes:err
+                                cat
+                                    "StageL-internal constant '"
+                                    field /iv originalName:
+                                    "' forbidden at "
+                                    formatSpan /span.
+                    match
+                        checkSrTypeWellFormed
+                            field /iv ty:
+                            regTypeDefs /reg
+                            /isSr
+                            /bufPolicyDisallowed
+                            /span
+                        case err s/e: return vExprCheckRes:err /e.
+                        case ok: nop.
+                    match
+                        checkOptValueTypeAnn /reg
+                            /optTy
+                            field /iv ty:
+                            /bufPolicyDisallowed
+                            false
+                            "Dc constant"
+                            /span
+                        case err s/e: return vExprCheckRes:err /e.
+                        case ok: nop.
+                    const srResolvedVal/rv
+                        structNew srResolvedVal:
+                            namespace:
+                                option/s:some field /iv namespace:
+                            originalName: field /iv originalName:
+                            ty: field /iv ty:
+                            dcId: field /iv dcId:
+                        }.
+                    const srModValState/nvst
+                        with /vst resolvedValues:
+                            concat
+                                field /vst resolvedValues:
+                                l/srResolvedValSite:
+                                    structNew srResolvedValSite:
+                                        span: /span
+                                        target: /rv
+                                    }
+                                }.
+                    vExprCheckRes:ok
+                        structNew srExprCheckOk:
+                            vst: /nvst
+                            flow: /flow
+                            ctx: /ctx
+                            ty: field /iv ty:
+                        }.
+                else
+                    vExprCheckRes:err
+                        cat
+                            "Dc reference at "
+                            formatSpan /span
+                            " does not refer to a constant value".
+
+: Formats the consumed-by-`bufFreeze` linear buffer diagnostic.
+: @dc l8590018104
+v/s/frozenBufUseErr s/name s/opName srSpan/span
+    cat
+        "Linear buffer '"
+        /name
+        concat
+            "' was already consumed by 'bufFreeze' and ca"
+            "nnot be used in '"
+        /opName
+        "' at "
+        formatSpan /span.
+
+: Validates a StageR 3 local `buf/T` variable target for `bufPush`,
+: `bufExtend`, `bufFreeze`, `bufSet`, `len`, or `get`.
+: @dc l8590018105
+pub v/option/vExprCheckRes/tryCheckLocalBufTarget srModValState/vst
+        srFlowState/flow srBodyCtx/ctx option/srType/optTy s/name
+        srSpan/span s/opName b/isFreeze
+    if not field field /vst reg: } isStageR:
+        return option/vExprCheckRes:none.
+    match lookupLocalVar /vst /name
+        case none: option/vExprCheckRes:none.
+        case some srBindingEntry/entry:
+            const b/isBuf
+                match field field /entry ty: } kind:
+                    case buf: true.
+                    else false.
+            if not /isBuf } return option/vExprCheckRes:none.
+            const srBodyCtx/subCtx with /ctx inTail: false.
+            match
+                checkValueRef /vst
+                    /flow
+                    /subCtx
+                    /optTy
+                    srSymTarget:ident /name
+                    /span
+                    true
+                case err s/e:
+                    option/vExprCheckRes:some vExprCheckRes:err /e.
+                case ok srExprCheckOk/rok:
+                    const srBodyCtx/restoredCtx
+                        with
+                            field /rok ctx:
+                            inTail:
+                            field /ctx inTail:.
+                    let srFlowState/curFlow field /rok flow:.
+                    match flowGetBufState /curFlow field /entry id:
+                        case none:
+                            return
+                                option/vExprCheckRes:some
+                                    vExprCheckRes:err
+                                        cat
+                                            "Linear buffer '"
+                                            /name
+                                            "' is not active for '"
+                                            /opName
+                                            "' at "
+                                            formatSpan /span.
+                        case some u8/bst:
+                            if eq /bst /bufStateFrozen
+                                return
+                                    option/vExprCheckRes:some
+                                        vExprCheckRes:err
+                                            frozenBufUseErr /name
+                                                /opName
+                                                /span.
+                    if /isFreeze
+                        if
+                            u64ListContains
+                                field /ctx loopProtectedBufs:
+                                field /entry id:
+                            return
+                                option/vExprCheckRes:some
+                                    vExprCheckRes:err
+                                        cat
+                                            concat
+                                                "Cannot freeze ou"
+                                                "ter buffer '"
+                                            /name
+                                            "' with '"
+                                            /opName
+                                            "' inside a loop at "
+                                            formatSpan /span.
+                        set /curFlow
+                            flowSetBufState /curFlow
+                                field /entry id:
+                                /bufStateFrozen.
+                    option/vExprCheckRes:some
+                        vExprCheckRes:ok
+                            structNew srExprCheckOk:
+                                vst: field /rok vst:
+                                flow: /curFlow
+                                ctx: /restoredCtx
+                                ty: field /rok ty:
+                            }.
+
+: Validates `field base name:` on a StageR 3 named struct.
+: @dc l8590018106
+pub v/vTypeRes/checkNamedFieldType srModuleSymReg/reg srType/baseTy
+        s/fieldName srSpan/span
+    if not field /reg isStageR:
+        return
+            vTypeRes:err "StageR named 'field' forbidden in StageL".
+    if eq /baseTy mkPrimType srTypeKind:primNever
+        return vTypeRes:ok /baseTy.
+    const srCanonTypeKey/ck
+        match field /baseTy kind:
+            case structRef srTypeRef/tr:
+                match /tr
+                    case canon srCanonTypeKey/k: /k.
+                    else
+                        return
+                            vTypeRes:err
+                                cat
+                                    concat
+                                        "Named 'field' re"
+                                        concat
+                                            "quires a named s"
+                                            "truct at "
+                                    formatSpan /span.
+            else
+                return
+                    vTypeRes:err
+                        cat
+                            concat
+                                "Named 'field' requires a"
+                                " named struct, found '"
+                            formatSrType /baseTy
+                            "' at "
+                            formatSpan /span.
+    match findNamedStructDef field /reg namedStructs: } /ck
+        case some srNamedStructDef/nsd:
+            foreach srNamedFieldDef/nf: field /nsd fields:
+                if eq field /nf name: } /fieldName
+                    return vTypeRes:ok field /nf ty:.
+            vTypeRes:err
+                cat
+                    "Unknown field '"
+                    /fieldName
+                    "' on struct '"
+                    field /ck name:
+                    "' at "
+                    formatSpan /span.
+        case none:
+            if isSome findPosStructDef field /reg structDefs: } /ck
+                vTypeRes:err
+                    cat
+                        "Imported Stage 1 positional struct '"
+                        field /ck name:
+                        "' is opaque in StageR 3 at "
+                        formatSpan /span.
+            else
+                vTypeRes:err
+                    cat
+                        "Unknown struct '"
+                        field /ck name:
+                        "' in 'field' at "
+                        formatSpan /span.
+
+: Validates `with base name: val` on a StageR 3 named struct.
+: @dc l8590018107
+pub v/vTypeRes/checkNamedWithType srModuleSymReg/reg srType/baseTy
+        s/fieldName srType/valTy srSpan/span
+    const srType/expected
+        match checkNamedFieldType /reg /baseTy /fieldName /span
+            case ok srType/t: /t.
+            case err s/e: return vTypeRes:err /e.
+    if eq /baseTy mkPrimType srTypeKind:primNever
+        return vTypeRes:ok /baseTy.
+    if not typesCompatible /valTy /expected
+        return
+            vTypeRes:err
+                cat
+                    "Field '"
+                    /fieldName
+                    "' in 'with' at "
+                    formatSpan /span
+                    " has type '"
+                    formatSrType /valTy
+                    "', expected '"
+                    formatSrType /expected
+                    "'".
+    if eq /valTy mkPrimType srTypeKind:primNever
+        vTypeRes:ok mkPrimType srTypeKind:primNever.
+    else
+        vTypeRes:ok /baseTy.
+
+: Resolves a `structNew` named-struct target on `reg`.
+: @dc l8590018108
+pub v/option/srNamedStructDef/resolveNamedStructTarget
+        srModuleSymReg/reg srSymTarget/target
+    const option/srCanonTypeKey/optKey
+        match /target
+            case ident s/n:
+                lookupLocalTypeKey field /reg localStructs: } /n.
+            case dcId dc/d:
+                lookupDcTypeKey field /reg dcStructs: } /d.
+    match /optKey
+        case none: option/srNamedStructDef:none.
+        case some srCanonTypeKey/ck:
+            findNamedStructDef field /reg namedStructs: } /ck.
+
+: Validates `wrap targetTy: valTy` encapsulation and representation
+: compatibility.
+: @dc l8590018109
+pub v/vTypeRes/checkWrapNominalType srModuleSymReg/reg srType/valTy
+        srType/rawTargetTy srSpan/span
+    if not field /reg isStageR:
+        return vTypeRes:err "StageR 'wrap' forbidden in StageL".
+    const srType/canonTarget
+        match
+            canonicalizeSrType /rawTargetTy
+                regTypeEnv /reg field /reg forbidSlInternal:
+                /span
+            case ok srType/ct: /ct.
+            case err s/e: return vTypeRes:err /e.
+    const srCanonTypeKey/ck
+        match field /canonTarget kind:
+            case nominalRef srTypeRef/tr:
+                match /tr
+                    case canon srCanonTypeKey/k: /k.
+                    else
+                        return
+                            vTypeRes:err
+                                cat
+                                    concat
+                                        "'wrap' target mu"
+                                        concat
+                                            "st be 'brand' or"
+                                            " 'type' at "
+                                    formatSpan /span.
+            else
+                return
+                    vTypeRes:err
+                        cat
+                            concat
+                                "'wrap' target must be 'b"
+                                "rand' or 'type', found '"
+                            formatSrType /canonTarget
+                            "' at "
+                            formatSpan /span.
+    match findBrandDef field /reg brandTypes: } /ck
+        case none:
+            if isSome findEnumDef field /reg enums: } /ck
+                vTypeRes:err
+                    cat
+                        "Cannot use 'wrap' on enum '"
+                        field /ck name:
+                        "' at "
+                        formatSpan /span.
+            else
+                vTypeRes:err
+                    cat
+                        "Unknown nominal type '"
+                        field /ck name:
+                        "' in 'wrap' at "
+                        formatSpan /span.
+        case some srBrandDef/bd:
+            if
+                and
+                    field /bd isOpaque:
+                    not
+                        canonKeyListContains
+                            field /reg localDeclaredOpaque:
+                            /ck
+                return
+                    vTypeRes:err
+                        cat
+                            "Cannot 'wrap' module-opaque type '"
+                            field /ck name:
+                            "' outside its defining module at "
+                            formatSpan /span.
+            if not typesCompatible /valTy field /bd innerTy:
+                return
+                    vTypeRes:err
+                        cat
+                            "'wrap' operand at "
+                            formatSpan /span
+                            " has type '"
+                            formatSrType /valTy
+                            "', expected '"
+                            formatSrType field /bd innerTy:
+                            "'".
+            vTypeRes:ok /canonTarget.
+
+: Validates `unwrap valTy` encapsulation and returns underlying
+: `innerTy`.
+: @dc l8590018110
+pub v/vTypeRes/checkUnwrapNominalType srModuleSymReg/reg srType/valTy
+        srSpan/span
+    if not field /reg isStageR:
+        return vTypeRes:err "StageR 'unwrap' forbidden in StageL".
+    if eq /valTy mkPrimType srTypeKind:primNever
+        return vTypeRes:ok /valTy.
+    const srCanonTypeKey/ck
+        match field /valTy kind:
+            case nominalRef srTypeRef/tr:
+                match /tr
+                    case canon srCanonTypeKey/k: /k.
+                    else
+                        return
+                            vTypeRes:err
+                                cat
+                                    concat
+                                        "'unwrap' require"
+                                        concat
+                                            "s 'brand' or 'ty"
+                                            "pe' at "
+                                    formatSpan /span.
+            else
+                return
+                    vTypeRes:err
+                        cat
+                            concat
+                                "'unwrap' requires 'brand"
+                                "' or 'type', found '"
+                            formatSrType /valTy
+                            "' at "
+                            formatSpan /span.
+    match findBrandDef field /reg brandTypes: } /ck
+        case none:
+            if isSome findEnumDef field /reg enums: } /ck
+                vTypeRes:err
+                    cat
+                        "Cannot use 'unwrap' on enum '"
+                        field /ck name:
+                        "' at "
+                        formatSpan /span.
+            else
+                vTypeRes:err
+                    cat
+                        "Unknown nominal type '"
+                        field /ck name:
+                        "' in 'unwrap' at "
+                        formatSpan /span.
+        case some srBrandDef/bd:
+            if
+                and
+                    field /bd isOpaque:
+                    not
+                        canonKeyListContains
+                            field /reg localDeclaredOpaque:
+                            /ck
+                return
+                    vTypeRes:err
+                        cat
+                            "Cannot 'unwrap' module-opaque type '"
+                            field /ck name:
+                            "' outside its defining module at "
+                            formatSpan /span.
+            vTypeRes:ok field /bd innerTy:.

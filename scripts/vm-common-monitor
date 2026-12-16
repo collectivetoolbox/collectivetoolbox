@@ -1,0 +1,531 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: AGPL-3.0-or-later
+#
+# This file is part of Collective Toolbox, a database and document workspace and utilities.
+# Copyright (C) 2026 Collective Toolbox Developers
+# Contact: info@collectivetoolbox.com
+#
+# This program is free software: you can redistribute it and/or modify it under
+# the terms of the GNU Affero General Public License as published by the Free
+# Software Foundation, either version 3 of the License, or (at your option) any
+# later version.
+#
+# This program is distributed in the hope that it will be useful, but WITHOUT ANY
+# WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR
+# A PARTICULAR PURPOSE.  See the GNU Affero General Public License for more details.
+#
+# You should have received a copy of the GNU Affero General Public License along
+# with this program.  If not, see <https://www.gnu.org/licenses/>.
+
+# Low-level utilities, QEMU monitor, VNC, input, and snapshot helpers.
+# Sourced by scripts/vm-common.
+
+set -euo pipefail
+
+cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.." || exit 1
+
+# ==============================================================================
+# Low-Level Utilities & QEMU Monitor / VNC Control
+# ==============================================================================
+
+remove_if_exists() {
+    for path in "$@"; do
+        if [[ -e "$path" || -L "$path" || -S "$path" ]]; then
+            rm -r "$path"
+        fi
+    done
+}
+
+vm_is_running() {
+    local pid_file="$1"
+    if vm_has_hook platform_is_running; then
+        platform_is_running "$pid_file"
+        return $?
+    fi
+    if [[ -f "$pid_file" ]]; then
+        local pid
+        pid="$(cat "$pid_file")"
+        if [[ -n "$pid" ]] && kill -0 "$pid" 2>/dev/null; then
+            return 0
+        fi
+    fi
+    return 1
+}
+
+vm_cmd_monitor() {
+    local monitor_sock="$1"
+    shift
+    local cmd="$*"
+
+    if [[ ! -S "$monitor_sock" ]]; then
+        echo "Error: Monitor socket $monitor_sock not found or VM not running." >&2
+        return 1
+    fi
+
+    python3 -c "
+import socket, sys, time
+s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+s.connect(sys.argv[1])
+s.recv(1024)
+s.sendall(sys.argv[2].encode() + b'\n')
+time.sleep(0.3)
+print(s.recv(4096).decode(errors='replace').strip())
+s.close()
+" "$monitor_sock" "$cmd"
+}
+
+vm_cmd_stop() {
+    local pid_file="$1"
+    local monitor_sock="$2"
+    local vnc_sock="$3"
+    local force="${4:-false}"
+    local vm_name="${5:-VM}"
+
+    if ! vm_is_running "$pid_file"; then
+        echo "$vm_name is not running."
+        remove_if_exists "$pid_file" "$monitor_sock" "$vnc_sock"
+        return 0
+    fi
+
+    local pid
+    pid="$(cat "$pid_file")"
+
+    if [[ "$force" == "true" ]]; then
+        echo "Terminating $vm_name (PID $pid)..."
+        kill -9 "$pid" 2>/dev/null || true
+        while kill -0 "$pid" 2>/dev/null; do
+            sleep 0.2
+        done
+    else
+        echo "Sending ACPI shutdown to $vm_name (PID $pid)..."
+        vm_cmd_monitor "$monitor_sock" "system_powerdown" >/dev/null 2>&1 || kill -15 "$pid" 2>/dev/null || true
+        for _ in $(seq 1 15); do
+            if ! kill -0 "$pid" 2>/dev/null; then
+                break
+            fi
+            sleep 1
+        done
+        if kill -0 "$pid" 2>/dev/null; then
+            echo "$vm_name did not shut down gracefully; stopping forcefully..."
+            kill -9 "$pid" 2>/dev/null || true
+            while kill -0 "$pid" 2>/dev/null; do
+                sleep 0.2
+            done
+            sleep 1
+        fi
+    fi
+
+    remove_if_exists "$pid_file" "$monitor_sock" "$vnc_sock"
+    echo "$vm_name stopped."
+}
+
+vm_cmd_status() {
+    local pid_file="$1"
+    local vm_name="${2:-VM}"
+    if vm_is_running "$pid_file"; then
+        local pid
+        pid="$(cat "$pid_file")"
+        echo "$vm_name is running (PID: $pid)"
+        ps -o pid,user,%cpu,%mem,rss,cmd -p "$pid"
+    else
+        echo "$vm_name is not running."
+    fi
+}
+
+vm_cmd_screenshot() {
+    local monitor_sock="$1"
+    local out_path="$2"
+    local tmp_ppm="/tmp/vm-screen-tmp-$$.ppm"
+
+    if vm_has_hook platform_screenshot; then
+        platform_screenshot "$out_path"
+        return $?
+    fi
+
+    if [[ ! -S "$monitor_sock" ]]; then
+        echo "Error: Monitor socket $monitor_sock not found or VM not running." >&2
+        return 1
+    fi
+
+    mkdir -p "$(dirname "$out_path")"
+    vm_cmd_monitor "$monitor_sock" "screendump $tmp_ppm" >/dev/null
+    sleep 0.5
+
+    if [[ -f "$tmp_ppm" ]]; then
+        ffmpeg -y -i "$tmp_ppm" "$out_path" 2>/dev/null || convert "$tmp_ppm" "$out_path"
+        remove_if_exists "$tmp_ppm"
+        echo "Screenshot saved to $out_path"
+    else
+        echo "Error: Failed to capture screen dump." >&2
+        return 1
+    fi
+}
+
+vm_cmd_screentext() {
+    local monitor_sock="$1"
+    shift
+    if vm_has_hook platform_screentext; then
+        platform_screentext "$@"
+        return $?
+    fi
+    local out_path=""
+    local extra_args=()
+
+    if [[ $# -gt 0 ]]; then
+        if [[ "$1" != -* ]]; then
+            out_path="$1"
+            shift
+        fi
+        extra_args=("$@")
+    fi
+
+    local is_temp="false"
+    local tmp_png=""
+
+    if [[ -z "$out_path" ]]; then
+        is_temp="true"
+        tmp_png="/tmp/vm-screentext-$$.png"
+        out_path="$tmp_png"
+    fi
+
+    if [[ ! -S "$monitor_sock" ]] && ! vm_has_hook platform_screenshot; then
+        echo "Error: Monitor socket $monitor_sock not found or VM not running." >&2
+        return 1
+    fi
+
+    if ! command -v tesseract >/dev/null 2>&1; then
+        echo "Error: tesseract not found in PATH." >&2
+        return 1
+    fi
+
+    if ! vm_cmd_screenshot "$monitor_sock" "$out_path" >/dev/null; then
+        if [[ "$is_temp" == "true" ]]; then
+            remove_if_exists "$tmp_png"
+        fi
+        return 1
+    fi
+
+    tesseract "$out_path" stdout "${extra_args[@]}" 2>/dev/null || {
+        local status=$?
+        if [[ "$is_temp" == "true" ]]; then
+            remove_if_exists "$tmp_png"
+        fi
+        return $status
+    }
+
+    if [[ "$is_temp" == "true" ]]; then
+        remove_if_exists "$tmp_png"
+    fi
+}
+
+vm_cmd_send_keys() {
+    local monitor_sock="$1"
+    shift
+    if vm_has_hook platform_send_keys; then
+        platform_send_keys "$@"
+        return $?
+    fi
+    for key in "$@"; do
+        vm_cmd_monitor "$monitor_sock" "sendkey $key" >/dev/null
+        sleep 0.2
+    done
+}
+
+vm_cmd_type() {
+    local monitor_sock="$1"
+    local text="$2"
+
+    if vm_has_hook platform_type; then
+        platform_type "$text"
+        return $?
+    fi
+
+    if [[ ! -S "$monitor_sock" ]]; then
+        echo "Error: Monitor socket $monitor_sock not found or VM not running." >&2
+        return 1
+    fi
+
+    python3 -c "
+import socket, sys, time
+
+monitor_sock = sys.argv[1]
+text = sys.argv[2]
+
+s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+s.connect(monitor_sock)
+s.recv(1024)
+
+def send(key):
+    s.sendall(f'sendkey {key} 20\n'.encode())
+    time.sleep(0.04)
+
+key_map = {
+    ':': 'shift-semicolon',
+    ';': 'semicolon',
+    '\\\\': 'backslash',
+    '/': 'slash',
+    '.': 'dot',
+    ',': 'comma',
+    '-': 'minus',
+    '_': 'shift-minus',
+    '=': 'equal',
+    '+': 'shift-equal',
+    ' ': 'spc',
+    '>': 'shift-dot',
+    '<': 'shift-comma',
+    '*': 'shift-8',
+    '\"': 'shift-apostrophe',
+    \"'\": 'apostrophe',
+    '|': 'shift-backslash',
+    '[': 'bracket_left',
+    ']': 'bracket_right',
+    '{': 'shift-bracket_left',
+    '}': 'shift-bracket_right',
+    '(': 'shift-9',
+    ')': 'shift-0',
+    '&': 'shift-7',
+    '%': 'shift-5',
+    '$': 'shift-4',
+    '#': 'shift-3',
+    '@': 'shift-2',
+    '!': 'shift-1',
+    '?': 'shift-slash',
+    '~': 'shift-grave_accent',
+    '\`': 'grave_accent',
+    '\n': 'ret',
+}
+
+for ch in text:
+    if ch in key_map:
+        send(key_map[ch])
+    elif ch.isupper():
+        send(f'shift-{ch.lower()}')
+    elif ch.isdigit() or ch.islower():
+        send(ch)
+    else:
+        send(ch)
+
+s.close()
+" "$monitor_sock" "$text"
+}
+
+# Send exact pixel-coordinate pointer move/click events via QEMU's VNC UNIX
+# socket using RFB PointerTypeChange (-257) absolute pointer negotiation.
+_vm_vnc_pointer() {
+    local vnc_sock="$1"
+    local x="$2"
+    local y="$3"
+    local button="${4:-0}"
+    local clicks="${5:-0}"
+    local park_after="${6:-false}"
+
+    python3 - "$vnc_sock" "$x" "$y" "$button" "$clicks" "$park_after" <<'PY'
+import socket
+import struct
+import sys
+import time
+
+vnc_sock = sys.argv[1]
+target_x = int(sys.argv[2])
+target_y = int(sys.argv[3])
+button_id = int(sys.argv[4])
+clicks = int(sys.argv[5])
+park_after = sys.argv[6] == "true"
+
+# RFB button bitmask: bit 0 = left (1), bit 1 = middle (2), bit 2 = right (4)
+btn_mask = 1 if button_id == 1 else (2 if button_id == 2 else (4 if button_id >= 3 else 0))
+
+
+def recv_exact(sock, n):
+    buf = bytearray()
+    while len(buf) < n:
+        chunk = sock.recv(n - len(buf))
+        if not chunk:
+            raise RuntimeError("VNC socket closed unexpectedly during handshake")
+        buf.extend(chunk)
+    return bytes(buf)
+
+
+s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+s.settimeout(10.0)
+s.connect(vnc_sock)
+
+recv_exact(s, 12)
+s.sendall(b"RFB 003.008\n")
+nsec = recv_exact(s, 1)[0]
+if nsec == 0:
+    err_len = struct.unpack(">I", recv_exact(s, 4))[0]
+    err_msg = recv_exact(s, err_len).decode(errors="replace")
+    raise RuntimeError(f"VNC security handshake failed: {err_msg}")
+recv_exact(s, nsec)
+s.sendall(b"\x01")  # SecurityType = None
+if struct.unpack(">I", recv_exact(s, 4))[0] != 0:
+    raise RuntimeError("VNC SecurityResult rejected")
+
+s.sendall(b"\x01")  # SharedFlag = 1
+init = recv_exact(s, 24)
+width, height = struct.unpack(">HH", init[:4])
+bytes_per_pixel = max(1, init[4] // 8)
+name_len = struct.unpack(">I", init[20:24])[0]
+recv_exact(s, name_len)
+
+# Negotiate Raw (0) + PointerTypeChange (-257) and read 1x1 update so QEMU
+# activates absolute pointer coordinates (vs->absolute = 1) synchronously.
+s.sendall(struct.pack(">BBHii", 2, 0, 2, 0, -257))
+s.sendall(struct.pack(">BBHHHH", 3, 0, 0, 0, 1, 1))
+
+while True:
+    msg_type = recv_exact(s, 1)[0]
+    if msg_type == 0:  # FramebufferUpdate
+        _, n_rects = struct.unpack(">BH", recv_exact(s, 3))
+        for _ in range(n_rects):
+            _rx, _ry, rw, rh, enc = struct.unpack(">HHHHi", recv_exact(s, 12))
+            if enc == 0:
+                recv_exact(s, rw * rh * bytes_per_pixel)
+        break
+    elif msg_type == 2:  # Bell
+        continue
+    elif msg_type == 3:  # ServerCutText
+        _, cut_len = struct.unpack(">3sI", recv_exact(s, 7))
+        recv_exact(s, cut_len)
+    else:
+        break
+
+px = max(0, min(max(0, width - 1), target_x))
+py = max(0, min(max(0, height - 1), target_y))
+
+# When clicking after the pointer was parked outside the window (Event::PointerGone),
+# send a 2-step entry (px - 4 -> px) so winit/egui first restores window hover
+# tracking and then processes an in-window move before Press and Release land on
+# separate software-rendered frames.
+if clicks > 0:
+    s.sendall(struct.pack(">BBHH", 5, 0, max(0, px - 4), py))
+    time.sleep(0.30)
+s.sendall(struct.pack(">BBHH", 5, 0, px, py))
+time.sleep(0.30 if clicks > 0 else 0.20)
+
+for _ in range(clicks):
+    s.sendall(struct.pack(">BBHH", 5, btn_mask, px, py))
+    time.sleep(0.22)
+    s.sendall(struct.pack(">BBHH", 5, 0, px, py))
+    time.sleep(0.30)
+
+if park_after:
+    s.sendall(struct.pack(">BBHH", 5, 0, 4, 4))
+    time.sleep(0.10)
+
+s.close()
+PY
+}
+
+vm_cmd_mouse_move() {
+    local vnc_sock="$1"
+    local x="$2"
+    local y="$3"
+    local monitor_sock="${4:-}"
+
+    if vm_has_hook platform_mouse_move; then
+        platform_mouse_move "$x" "$y"
+    elif [[ -S "$vnc_sock" ]]; then
+        _vm_vnc_pointer "$vnc_sock" "$x" "$y" 0 0 "false"
+    elif [[ -n "$monitor_sock" && -S "$monitor_sock" ]]; then
+        vm_cmd_monitor "$monitor_sock" "mouse_move $x $y" >/dev/null
+    else
+        echo "Error: Neither VNC socket ($vnc_sock) nor monitor socket available." >&2
+        return 1
+    fi
+}
+
+vm_cmd_mouse_click() {
+    local vnc_sock="$1"
+    local x="$2"
+    local y="$3"
+    local button="${4:-1}"
+    local clicks="${5:-1}"
+    local monitor_sock="${6:-}"
+
+    if vm_has_hook platform_click; then
+        platform_click "$x" "$y" "$button" "$clicks"
+    elif [[ -S "$vnc_sock" ]]; then
+        _vm_vnc_pointer "$vnc_sock" "$x" "$y" "$button" "$clicks" "false"
+    elif [[ -n "$monitor_sock" && -S "$monitor_sock" ]]; then
+        vm_cmd_monitor "$monitor_sock" "mouse_move $x $y" >/dev/null
+        sleep 0.15
+        local i
+        for ((i = 0; i < clicks; i++)); do
+            vm_cmd_monitor "$monitor_sock" "mouse_button $button" >/dev/null
+            sleep 0.1
+            vm_cmd_monitor "$monitor_sock" "mouse_button 0" >/dev/null
+            sleep 0.2
+        done
+    else
+        echo "Error: Neither VNC socket ($vnc_sock) nor monitor socket available." >&2
+        return 1
+    fi
+}
+
+vm_cmd_snapshot() {
+    local monitor_sock="$1"
+    local pid_file="$2"
+    local image="$3"
+    local subcmd="${4:-list}"
+    local name="${5:-}"
+
+    case "$subcmd" in
+        list)
+            qemu-img snapshot -l "$image"
+            ;;
+        create)
+            if [[ -z "$name" ]]; then
+                echo "Usage: snapshot create <name>" >&2
+                return 1
+            fi
+            if vm_is_running "$pid_file"; then
+                echo "VM is currently running. Creating live snapshot '$name'..."
+                vm_cmd_monitor "$monitor_sock" "savevm $name"
+            else
+                echo "Creating disk snapshot '$name' on $image..."
+                qemu-img snapshot -c "$name" "$image"
+            fi
+            echo "Snapshot '$name' created."
+            ;;
+        revert)
+            if [[ -z "$name" ]]; then
+                echo "Usage: snapshot revert <name>" >&2
+                return 1
+            fi
+            if [[ ! -f "$image" ]]; then
+                echo "Error: VM disk image not found at $image" >&2
+                return 1
+            fi
+            if ! qemu-img snapshot -l "$image" 2>/dev/null | awk 'NR>2 {print $2}' | grep -Fxq "$name"; then
+                echo "Error: Snapshot '$name' not found on $image." >&2
+                echo "Available snapshots:" >&2
+                qemu-img snapshot -l "$image" >&2 || true
+                return 1
+            fi
+            if vm_is_running "$pid_file"; then
+                echo "Force-stopping running VM before reverting snapshot..."
+                vm_cmd_stop "$pid_file" "$monitor_sock" "${VNC_SOCK:-}" "true" "VM"
+            fi
+            echo "Reverting $image to snapshot '$name'..."
+            qemu-img snapshot -a "$name" "$image"
+            echo "Successfully reverted to snapshot '$name'."
+            ;;
+        delete)
+            if [[ -z "$name" ]]; then
+                echo "Usage: snapshot delete <name>" >&2
+                return 1
+            fi
+            echo "Deleting snapshot '$name' from $image..."
+            qemu-img snapshot -d "$name" "$image"
+            echo "Snapshot '$name' deleted."
+            ;;
+        *)
+            echo "Unknown snapshot subcommand: $subcmd" >&2
+            echo "Supported: list, create, revert, delete" >&2
+            return 1
+            ;;
+    esac
+}
+

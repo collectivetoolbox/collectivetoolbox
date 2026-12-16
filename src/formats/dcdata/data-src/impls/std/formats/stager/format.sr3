@@ -49,8 +49,9 @@ use std/formats/stager/format_lit:
     formatCommentLine formatDeclHeaderPrefix formatUseImport
     verifyStrictFormattedLines
 }.
+use std/formats/stager/format_single: fmtOut trySingleLineExpr }.
 use std/formats/stager/format_expr:
-    fmtOut trySingleLineExpr appendExprWrapped appendRoutine
+    appendExprWrapped appendRoutine
 }.
 use std/formats/stager/lint: u64ToDecS }.
 

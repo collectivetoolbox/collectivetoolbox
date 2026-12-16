@@ -1,0 +1,352 @@
+: SPDX-License-Identifier: AGPL-3.0-or-later
+:
+: This file is part of Collective Toolbox, a database and document
+: workspace and utilities.
+: Copyright (C) 2026 Collective Toolbox Developers
+: Contact: info@collectivetoolbox.com
+:
+: This program is free software: you can redistribute it and/or modify
+: it under the terms of the GNU Affero General Public License as
+: published by the Free Software Foundation, either version 3 of the
+: License, or (at your option) any later version.
+:
+: This program is distributed in the hope that it will be useful, but
+: WITHOUT ANY WARRANTY; without even the implied warranty of
+: MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
+: Affero General Public License for more details.
+:
+: You should have received a copy of the GNU Affero General Public
+: License along with this program.  If not, see
+: <https://www.gnu.org/licenses/>.
+
+: Type-canonicalization and DC-ref rewriting helpers for
+: `std/formats/stager/graph` (`std/formats/stager/graph_types`).
+ns std/formats/stager/graph_types.
+use std/dc:
+    dcCanonicalDecomposition dcEnclosingRoutine
+    dcSemanticDecomposition dcTypeNominal dcTypeRoutine dcTypeStruct
+}.
+use std/dcs: cat formatId dcKind classifyDc formatDcShorthand }.
+use std/formats/stager/ast:
+    srComment srSpan srSymTarget srCanonTypeKey srTypeRef srTypeKind
+    srType srParam srFieldDecl srEnumVarDecl srFieldInit srMatchArm
+    srBlockItem srTestCase srTestBlock srAnonRoutine srRoutineDecl
+    srPosStructDecl srNamedStructDecl srBrandDecl srEnumDecl
+    srTopValueDecl srTopDecl srModule srExpr ekStructNew
+    ekNamedStructNew ekEnumVariant ekValueRef ekLet ekConst
+    ekRoutineDecl ekAnonRoutine ekInlineCall ekCall ekBlock ekForEach
+    ekMatch ekUnary ekBinary ekTernary nonNegIntToDecS formatSrType
+}.
+use std/formats/stager/decode:
+    decodeTopDeclAtLine decodeAnonRoutineAtLine decodeTestSuiteAtLine
+    restoreOuterSelfRefsInExpr
+}.
+use std/formats/stager/encode:
+    encodeFilePathDcTokens encodeSrTypeDcTokens
+    encodeTestSuiteToDcTokens encodeRoutineDecompToDcTokens
+    encodeTopDeclToDcTokens
+}.
+use std/formats/stager/format:
+    formatTopDeclToSl3 formatTopDeclToSr3
+}.
+use std/formats/stager/lint: u64ToDecS }.
+use std/formats/stager/validator_types:
+    srLocalTypeEntry srDcTypeEntry srResolvedCall srResolvedVal
+    srRoutineSig canonicalizeSrType
+}.
+use std/formats/stager/validator_decls:
+    srResolvedCallSite srResolvedValSite srResolvedEnumSite
+}.
+use std/formats/stager/validator_workspace:
+    srWorkspaceInput srValidatedModule srValidatedWorkspace
+    vWorkspaceRes parseAndValidateWorkspace topDeclUsesStager
+}.
+
+
+: Canonical `(namespace, originalName)` -> `dc` mapping entry.
+: @dc l8590017471
+pub struct srCanonTypeDcEntry: srCanonTypeKey/key dc/dcId.
+
+: Collected `(structDcs, nominalDcs)` tables across a workspace.
+: @dc l8590017472
+pub struct srWorkspaceTypeDcs:
+    l/srCanonTypeDcEntry/structDcs.
+    l/srCanonTypeDcEntry/nominalDcs.
+
+: Looks up `key` in `entries`.
+: @dc l8590017884
+pub v/option/dc/lookupCanonTypeDc l/srCanonTypeDcEntry/entries
+        srCanonTypeKey/key
+    foreach srCanonTypeDcEntry/e: /entries
+        if eq field /e key: } /key
+            return option/dc:some field /e dcId:.
+    option/dc:none.
+
+: Looks up `name` in `entries`.
+: @dc l8590017885
+v/option/srCanonTypeKey/lookupLocalType l/srLocalTypeEntry/entries
+        s/name
+    foreach srLocalTypeEntry/e: /entries
+        if eq field /e localName: } /name
+            return option/srCanonTypeKey:some field /e key:.
+    option/srCanonTypeKey:none.
+
+: Looks up `dcId` in `entries`.
+: @dc l8590017886
+v/option/srCanonTypeKey/lookupDcType l/srDcTypeEntry/entries dc/dcId
+    foreach srDcTypeEntry/e: /entries
+        if eq field /e dcId: } /dcId
+            return option/srCanonTypeKey:some field /e key:.
+    option/srCanonTypeKey:none.
+
+: Looks up `span` in `entries`.
+: @dc l8590017887
+v/option/dc/lookupSpanDc l/spanDcEntry/entries srSpan/span
+    foreach spanDcEntry/e: /entries
+        if eq field /e span: } /span
+            return option/dc:some field /e dcId:.
+    option/dc:none.
+
+: Collects `(structDcs, nominalDcs)` across all modules of
+: `workspace`.
+: @dc l8590017888
+pub v/srWorkspaceTypeDcs/buildWorkspaceTypeDcs
+        srValidatedWorkspace/workspace
+    let buf/srCanonTypeDcEntry/sbuf bufNew srCanonTypeDcEntry: u64:16.
+    let buf/srCanonTypeDcEntry/nbuf bufNew srCanonTypeDcEntry: u64:16.
+    foreach srValidatedModule/vm: field /workspace modules:
+        const option/s/nsKey field /vm namespaceKey:.
+        foreach srTopDecl/item: field field /vm module: } items:
+            match /item
+                case posStruct srPosStructDecl/s:
+                    match field /s dcId:
+                        case some dc/d:
+                            bufPush /sbuf
+                                structNew srCanonTypeDcEntry:
+                                    key:
+                                        structNew srCanonTypeKey:
+                                            namespace: /nsKey
+                                            name: field /s name:
+                                        }
+                                    dcId: /d
+                                }.
+                        case none: nop.
+                case namedStruct srNamedStructDecl/s:
+                    match field /s dcId:
+                        case some dc/d:
+                            bufPush /sbuf
+                                structNew srCanonTypeDcEntry:
+                                    key:
+                                        structNew srCanonTypeKey:
+                                            namespace: /nsKey
+                                            name: field /s name:
+                                        }
+                                    dcId: /d
+                                }.
+                        case none: nop.
+                case brandType srBrandDecl/b:
+                    match field /b dcId:
+                        case some dc/d:
+                            bufPush /nbuf
+                                structNew srCanonTypeDcEntry:
+                                    key:
+                                        structNew srCanonTypeKey:
+                                            namespace: /nsKey
+                                            name: field /b name:
+                                        }
+                                    dcId: /d
+                                }.
+                        case none: nop.
+                case enumDecl srEnumDecl/e:
+                    match field /e dcId:
+                        case some dc/d:
+                            bufPush /nbuf
+                                structNew srCanonTypeDcEntry:
+                                    key:
+                                        structNew srCanonTypeKey:
+                                            namespace: /nsKey
+                                            name: field /e name:
+                                        }
+                                    dcId: /d
+                                }.
+                        case none: nop.
+                else nop.
+    structNew srWorkspaceTypeDcs:
+        structDcs: bufFreeze /sbuf
+        nominalDcs: bufFreeze /nbuf
+    }.
+
+: Canonicalizes `ty` against `vm`'s resolved struct and nominal tables
+: (`ValidatedModule::canonicalize_type` parity).
+: @dc l8590017889
+pub v/srType/canonicalizeModuleType srValidatedModule/vm srType/ty
+    let buf/srType/abuf bufNew srType: len field /ty args:.
+    foreach srType/a: field /ty args:
+        bufPush /abuf canonicalizeModuleType /vm /a.
+    const l/srType/cargs bufFreeze /abuf.
+    match field /ty kind:
+        case structRef srTypeRef/tr:
+            match /tr
+                case ident s/n:
+                    match lookupLocalType field /vm localStructs: } /n
+                        case some srCanonTypeKey/ck:
+                            structNew srType:
+                                kind:
+                                    srTypeKind:structRef
+                                        srTypeRef:canon /ck
+                                args: l/srType: }
+                            }.
+                        case none:
+                            match
+                                lookupLocalType
+                                    field /vm localNominals:
+                                    /n
+                                case some srCanonTypeKey/nk:
+                                    structNew srType:
+                                        kind:
+                                            srTypeKind:nominalRef
+                                                srTypeRef:canon /nk
+                                        args: l/srType: }
+                                    }.
+                                case none: with /ty args: /cargs.
+                case dcId dc/d:
+                    match lookupDcType field /vm dcStructs: } /d
+                        case some srCanonTypeKey/ck:
+                            structNew srType:
+                                kind:
+                                    srTypeKind:structRef
+                                        srTypeRef:canon /ck
+                                args: l/srType: }
+                            }.
+                        case none:
+                            match
+                                lookupDcType
+                                    field /vm dcNominals:
+                                    /d
+                                case some srCanonTypeKey/nk:
+                                    structNew srType:
+                                        kind:
+                                            srTypeKind:nominalRef
+                                                srTypeRef:canon /nk
+                                        args: l/srType: }
+                                    }.
+                                case none: with /ty args: /cargs.
+                case canon srCanonTypeKey/_ck: with /ty args: /cargs.
+        case nominalRef srTypeRef/tr:
+            match /tr
+                case ident s/n:
+                    match
+                        lookupLocalType field /vm localNominals: } /n
+                        case some srCanonTypeKey/nk:
+                            structNew srType:
+                                kind:
+                                    srTypeKind:nominalRef
+                                        srTypeRef:canon /nk
+                                args: l/srType: }
+                            }.
+                        case none:
+                            match
+                                lookupLocalType
+                                    field /vm localStructs:
+                                    /n
+                                case some srCanonTypeKey/ck:
+                                    structNew srType:
+                                        kind:
+                                            srTypeKind:structRef
+                                                srTypeRef:canon /ck
+                                        args: l/srType: }
+                                    }.
+                                case none: with /ty args: /cargs.
+                case dcId dc/d:
+                    match lookupDcType field /vm dcNominals: } /d
+                        case some srCanonTypeKey/nk:
+                            structNew srType:
+                                kind:
+                                    srTypeKind:nominalRef
+                                        srTypeRef:canon /nk
+                                args: l/srType: }
+                            }.
+                        case none:
+                            match
+                                lookupDcType field /vm dcStructs: } /d
+                                case some srCanonTypeKey/ck:
+                                    structNew srType:
+                                        kind:
+                                            srTypeKind:structRef
+                                                srTypeRef:canon /ck
+                                        args: l/srType: }
+                                    }.
+                                case none: with /ty args: /cargs.
+                case canon srCanonTypeKey/_nk: with /ty args: /cargs.
+        else with /ty args: /cargs.
+
+: Maps canonical `srTypeRef:canon` references inside `ty` to `dc/<id>`
+: using `(allStructDcs, allNominalDcs)`.
+: @dc l8590017890
+v/srType/mapCanonTypeRefsToDcs srType/ty
+        l/srCanonTypeDcEntry/allStructDcs
+        l/srCanonTypeDcEntry/allNominalDcs
+    let buf/srType/abuf bufNew srType: len field /ty args:.
+    foreach srType/a: field /ty args:
+        bufPush /abuf
+            mapCanonTypeRefsToDcs /a /allStructDcs /allNominalDcs.
+    const l/srType/margs bufFreeze /abuf.
+    match field /ty kind:
+        case structRef srTypeRef/tr:
+            match /tr
+                case canon srCanonTypeKey/ck:
+                    const srTypeRef/ntr
+                        match lookupCanonTypeDc /allStructDcs /ck
+                            case some dc/d: srTypeRef:dcId /d.
+                            case none:
+                                srTypeRef:ident field /ck name:.
+                    structNew srType:
+                        kind: srTypeKind:structRef /ntr
+                        args: l/srType: }
+                    }.
+                else with /ty args: /margs.
+        case nominalRef srTypeRef/tr:
+            match /tr
+                case canon srCanonTypeKey/nk:
+                    const srTypeRef/ntr
+                        match lookupCanonTypeDc /allNominalDcs /nk
+                            case some dc/d: srTypeRef:dcId /d.
+                            case none:
+                                srTypeRef:ident field /nk name:.
+                    structNew srType:
+                        kind: srTypeKind:nominalRef /ntr
+                        args: l/srType: }
+                    }.
+                else with /ty args: /margs.
+        else with /ty args: /margs.
+
+: Rewrites `ty` in `vm` so all struct and nominal references use their
+: assigned `dc/<id>` (`rewrite_type_to_struct_dcs` parity).
+: @dc l8590017891
+pub v/srType/rewriteTypeToStructDcs srType/ty srValidatedModule/vm
+        l/srCanonTypeDcEntry/allStructDcs
+        l/srCanonTypeDcEntry/allNominalDcs
+    mapCanonTypeRefsToDcs
+        canonicalizeModuleType /vm /ty
+        /allStructDcs
+        /allNominalDcs.
+
+: Computes the `Dc 589` entity class Token Dcs for `decl`
+: (`Dc 280` routine, `Dc 2673` struct, `Dc 2679` nominal, or encoded
+: constant `srType` tokens).
+: @dc l8590017892
+pub v/result/l/dc/classTokensForTopDecl srTopDecl/decl
+    match /decl
+        case routine srRoutineDecl/_r:
+            result/l/dc:ok l/dc: /dcTypeRoutine }.
+        case posStruct srPosStructDecl/_s:
+            result/l/dc:ok l/dc: /dcTypeStruct }.
+        case namedStruct srNamedStructDecl/_s:
+            result/l/dc:ok l/dc: /dcTypeStruct }.
+        case brandType srBrandDecl/_b:
+            result/l/dc:ok l/dc: /dcTypeNominal }.
+        case enumDecl srEnumDecl/_e:
+            result/l/dc:ok l/dc: /dcTypeNominal }.
+        case topValue srTopValueDecl/v:
+            encodeSrTypeDcTokens field /v ty:.
+        case comment srComment/_c: result/l/dc:err error:parseFailure.

@@ -1,0 +1,1627 @@
+: SPDX-License-Identifier: AGPL-3.0-or-later
+:
+: This file is part of Collective Toolbox, a database and document
+: workspace and utilities.
+: Copyright (C) 2026 Collective Toolbox Developers
+: Contact: info@collectivetoolbox.com
+:
+: This program is free software: you can redistribute it and/or modify
+: it under the terms of the GNU Affero General Public License as
+: published by the Free Software Foundation, either version 3 of the
+: License, or (at your option) any later version.
+:
+: This program is distributed in the hope that it will be useful, but
+: WITHOUT ANY WARRANTY; without even the implied warranty of
+: MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
+: Affero General Public License for more details.
+:
+: You should have received a copy of the GNU Affero General Public
+: License along with this program.  If not, see
+: <https://www.gnu.org/licenses/>.
+
+: StageR 3 / StageL 3 expression parser for
+: `std/stager3_to_stagel3`.
+ns std/stager3_to_stagel3/parse_expr.
+use std/dc_val: dcVal }.
+use std/dctf:
+    dcNew dcShort dcFormat dcIsShort dcShortId dcIsFormat dcFormatId
+    decodeDcStream encodeDcStream skipComments readAtomDc
+    readIdentBytes readEscapedLiteral readNumberRaw digitsToU128
+    readBinaryBytes tokAtomDc tokOptAtomDc tokIdent tokEscapedLiteral
+    tokDcNumberU64 tokTypedU64 tokTypedNumberU128 tokBinaryBytes
+}.
+use std/dc:
+    dcAddOp dcAssignSet dcBeginCodeBlock dcBeginEnumDecl
+    dcBeginFormatRepresentation dcBeginIdentifier dcBeginList
+    dcBeginLiteral dcBeginMatch dcBeginModule dcBeginNamedStructDecl
+    dcBeginNamedStructValue dcBeginNumber dcBeginPositionalStructDecl
+    dcBeginPositionalStructValue dcBeginRoutine dcBeginRoutineCall
+    dcBeginRoutineDecl dcBeginStagelList dcBeginStagerModule
+    dcBeginTestBlock dcBeginTestCase dcBeginTuple dcBeginTypeDef
+    dcBeginUseImport dcBitAndOp dcBitNotOp dcBitOrOp dcBitXorOp
+    dcBitcastOp dcBooleanFalse dcBooleanTrue dcBreakLoop dcByteLenOp
+    dcClzOp dcContinueLoop dcConvertOp dcCtzOp dcDcFromU128Op
+    dcDcsFromSOp dcDeclareBrandType dcDeclareConst dcDeclareLet
+    dcDeclarePub dcDivOp dcEm3ModuleName dcEm3ModulePath
+    dcEnclosingRoutine dcEndCodeBlock dcEndEnumDecl
+    dcEndFormatRepresentation dcEndList dcEndMatch dcEndModule
+    dcEndNamedStructDecl dcEndNamedStructValue
+    dcEndPositionalStructDecl dcEndPositionalStructValue dcEndRoutine
+    dcEndRoutineCall dcEndRoutineDecl dcEndStagelList
+    dcEndStagerModule dcEndTestBlock dcEndTestCase dcEndTuple
+    dcEndTypeDef dcEndUseImport dcEnumVariantDecl dcEnumVariantValue
+    dcEqOp dcErrorTagValue dcEscape dcFaultTrap dcFilePathDelimiter
+    dcForEach dcGeOp dcGetNamedFieldOp dcGetPositionalFieldOp dcGtOp
+    dcIfConditional dcLeOp dcListElementSeparator dcLogicalAndOp
+    dcLogicalNotOp dcLogicalOrOp dcLtOp dcMakeRatOp dcMatchCaseArm
+    dcMulOp dcNamedStructFieldDecl dcNamedStructFieldInit
+    dcNamespaceDecl dcNeOp dcNegOp dcNoOp dcOptionIsNoneOp
+    dcOptionIsSomeOp dcOptionNoneValue dcOptionOkOrOp
+    dcOptionSomeValue dcOptionalAbsent dcParamSlurpy dcPopcntOp
+    dcPropagateOp dcRemOp dcRequestHostCapabilityOp dcResultErrValue
+    dcResultIsErrOp dcResultIsOkOp dcResultOkValue dcReturnRoutine
+    dcRotlOp dcRotrOp dcRoutineParam dcSFromDcsOp dcSelfReference
+    dcSeqConcatOp dcSeqExplodeOp dcSeqGetOp dcSeqImplodeOp dcSeqLenOp
+    dcSeqSliceOp dcShlOp dcShrOp dcStagelBufExtend dcStagelBufFill
+    dcStagelBufFreeze dcStagelBufNew dcStagelBufPush dcStagelBufSet
+    dcStagelBufType dcStagelListType dcStartEncapsulationBinary
+    dcSubOp dcTestExpectedOut dcTotalAddOp dcTotalBufSetOp
+    dcTotalConvertOp dcTotalDivOp dcTotalModOp dcTotalMulOp
+    dcTotalNegOp dcTotalSeqGetOp dcTotalSeqSliceOp dcTotalShlOp
+    dcTotalShrOp dcTotalSubOp dcTotalTruncRemOp dcTypeAny dcTypeAtomDc
+    dcTypeError dcTypeIntersection dcTypeNominal dcTypeOption
+    dcTypeResult dcTypeString dcTypeStruct dcTypeTuple dcTypedValueRef
+    dcU128FromDcOp dcUnwrapNominalOp dcUnwrapOrOp dcUseImportItem
+    dcWhileLoop dcWithNamedFieldOp dcWithPositionalFieldOp dcWrapAddOp
+    dcWrapMulOp dcWrapNominalOp dcWrapSubOp
+}.
+use std/format:
+    fmtBoolean fmtDcMixed fmtFileName fmtFilePath fmtI32 fmtI64
+    fmtI128 fmtInteger fmtNever fmtRational fmtU8 fmtU32 fmtU64
+    fmtU128 fmtVoid
+}.
+use std/u128: u128Val u128New le as u128Le }.
+use std/bigint: bigInt intFromBase64Digits }.
+use std/dcmst: tryDcsFromS }.
+
+use std/stager3_to_stagel3/types:
+    dcZero emptySym expectShort exprNode fieldInit makeExpr matchArm
+    mustReadIdent nopExpr paramDecl rawRoutine rawScalarType rawType
+    readBoolTok readOptAtomTok readSymRef readUntypedU64 simpleExpr
+    symRef testCase u64ToAsciiDec
+}.
+
+: Returns true iff the token at `pos` starts a StageL/StageR type.
+: @dc l8589983043
+pub v/b/peekStartsType l/dcVal/tokens u64/pos
+    const u64/p skipComments /tokens /pos.
+    if ge /p len /tokens } } return false.
+    const dcVal/tok get /tokens /p.
+    if dcIsFormat /tok } return true.
+    const u32/sid dcShortId /tok.
+    or
+        eq /sid dcShortId /dcBeginTypeDef
+        or
+            eq /sid dcShortId /dcTypeString
+            or
+                eq /sid dcShortId /dcTypeAtomDc
+                or
+                    eq /sid dcShortId /dcStagelListType
+                    or
+                        eq /sid dcShortId /dcStagelBufType
+                        and
+                            ge /sid dcShortId /dcTypeTuple
+                            le /sid dcShortId /dcTypeNominal.
+
+: Advances `pos` past a StageL or general type expression.
+: @dc l8589983044
+pub v/u64/skipGeneralOrStagelType l/dcVal/tokens u64/pos
+    const u64/p skipComments /tokens /pos.
+    if ge /p len /tokens } } fault.
+    if eq dcShortId get /tokens /p } } dcShortId /dcBeginTypeDef
+        let u64/cur add /p u64:1.
+        let u64/depth u64:1.
+        while gt /depth u64:0
+            if ge /cur len /tokens } } fault.
+            const u32/sid dcShortId get /tokens /cur.
+            if eq /sid dcShortId /dcEscape
+                set /cur add /cur u64:2.
+            else
+                if eq /sid dcShortId /dcBeginTypeDef
+                    set /depth add /depth u64:1.
+                elif eq /sid dcShortId /dcEndTypeDef
+                    set /depth sub /depth u64:1.
+                set /cur add /cur u64:1.
+        return /cur.
+    const tup: rawType u64 }/tr readRawType /tokens /p.
+    field /tr u32:1.
+
+: Parses a `rawType` expression starting at `pos`.
+: @dc l8589983045
+pub v/tup: rawType u64 }/readRawType l/dcVal/tokens u64/pos
+    const u64/p skipComments /tokens /pos.
+    if ge /p len /tokens } } fault.
+    const dcVal/tok get /tokens /p.
+    const u64/next add /p u64:1.
+    if dcIsFormat /tok
+        const u32/fid dcFormatId /tok.
+        if eq /fid dcFormatId /fmtVoid
+            return tupNew: rawScalarType u8:0 } /next }.
+        if eq /fid dcFormatId /fmtNever
+            return tupNew: rawScalarType u8:1 } /next }.
+        if eq /fid dcFormatId /fmtBoolean
+            return tupNew: rawScalarType u8:2 } /next }.
+        if eq /fid dcFormatId /fmtU8
+            return tupNew: rawScalarType u8:3 } /next }.
+        if eq /fid dcFormatId /fmtI32
+            return tupNew: rawScalarType u8:4 } /next }.
+        if eq /fid dcFormatId /fmtU32
+            return tupNew: rawScalarType u8:5 } /next }.
+        if eq /fid dcFormatId /fmtI64
+            return tupNew: rawScalarType u8:6 } /next }.
+        if eq /fid dcFormatId /fmtU64
+            return tupNew: rawScalarType u8:7 } /next }.
+        if eq /fid dcFormatId /fmtI128
+            return tupNew: rawScalarType u8:8 } /next }.
+        if eq /fid dcFormatId /fmtU128
+            return tupNew: rawScalarType u8:9 } /next }.
+        if eq /fid dcFormatId /fmtInteger
+            return tupNew: rawScalarType u8:10 } /next }.
+        if eq /fid dcFormatId /fmtRational
+            return tupNew: rawScalarType u8:11 } /next }.
+        if eq /fid dcFormatId /fmtDcMixed
+            return tupNew: rawScalarType u8:14 } /next }.
+        fault.
+    const u32/sid dcShortId /tok.
+    if eq /sid dcShortId /dcBeginTypeDef
+        const tup: rawType u64 }/inner readRawType /tokens /next.
+        const u64/after
+            expectShort /tokens
+                field /inner u32:1
+                dcShortId /dcEndTypeDef.
+        return tupNew: field /inner u32:0 } /after }.
+    if eq /sid dcShortId /dcTypeAtomDc
+        return tupNew: rawScalarType u8:12 } /next }.
+    if eq /sid dcShortId /dcTypeString
+        return tupNew: rawScalarType u8:13 } /next }.
+    if eq /sid dcShortId /dcTypeError
+        return tupNew: rawScalarType u8:15 } /next }.
+    if
+        or
+            eq /sid dcShortId /dcStagelListType
+            or
+                eq /sid dcShortId /dcStagelBufType
+                or
+                    eq /sid dcShortId /dcTypeOption
+                    eq /sid dcShortId /dcTypeResult
+        const tup: rawType u64 }/sub readRawType /tokens /next.
+        const u8/k
+            if eq /sid dcShortId /dcStagelListType
+                u8:16.
+            elif eq /sid dcShortId /dcStagelBufType
+                u8:17.
+            elif eq /sid dcShortId /dcTypeOption
+                u8:19.
+            else
+                u8:20.
+        return
+            tupNew:
+                structNew rawType:
+                    /k
+                    emptySym
+                    l/rawType: field /sub u32:0 } }
+                }
+                field /sub u32:1
+            }.
+    if eq /sid dcShortId /dcTypeTuple
+        let u64/cur expectShort /tokens /next dcShortId /dcBeginList.
+        set /cur skipComments /tokens /cur.
+        if
+            and
+                lt /cur len /tokens
+                eq
+                    dcShortId get /tokens /cur
+                    dcShortId /dcBeginNumber
+            const tup: u64 u64 }/lenSkip readUntypedU64 /tokens /cur.
+            set /cur field /lenSkip u32:1.
+        set /cur skipGeneralOrStagelType /tokens /cur.
+        const buf/rawType/slots bufNew rawType: u64:4.
+        let b/expectElem true.
+        let b/done false.
+        while not /done
+            set /cur skipComments /tokens /cur.
+            if ge /cur len /tokens } } fault.
+            const u32/csid dcShortId get /tokens /cur.
+            if eq /csid dcShortId /dcEndList
+                set /cur add /cur u64:1.
+                set /done true.
+            elif eq /csid dcShortId /dcListElementSeparator
+                if /expectElem
+                    fault.
+                else
+                    set /expectElem true.
+                    set /cur add /cur u64:1.
+            elif not /expectElem
+                fault.
+            else
+                const tup: rawType u64 }/st readRawType /tokens /cur.
+                bufPush /slots field /st u32:0.
+                set /cur field /st u32:1.
+                set /expectElem false.
+        return
+            tupNew:
+                structNew rawType:
+                    u8:18
+                    emptySym
+                    bufFreeze /slots
+                }
+                /cur
+            }.
+    if
+        or
+            eq /sid dcShortId /dcTypeStruct
+            eq /sid dcShortId /dcTypeNominal
+        const tup: symRef u64 }/sr readSymRef /tokens /next.
+        const u8/k if eq /sid dcShortId /dcTypeStruct } } u8:21 u8:22.
+        return
+            tupNew:
+                structNew rawType: /k field /sr u32:0 } l/rawType: } }
+                field /sr u32:1
+            }.
+    fault.
+
+: Maps a StageR `error:` tag keyword name to its numeric tag.
+: @dc l8589983046
+v/u32/parseErrorTagKeyword l/u8/kw
+    if eq /kw b"overflow" } return u32:0.
+    if eq /kw b"divisionByZero" } return u32:1.
+    if eq /kw b"outOfBounds" } return u32:2.
+    if eq /kw b"frozenBuffer" } return u32:3.
+    if eq /kw b"invalidEncoding" } return u32:4.
+    if eq /kw b"numberOutsideDcRange" } return u32:5.
+    if eq /kw b"parseFailure" } return u32:6.
+    if eq /kw b"unexpectedNone" } return u32:7.
+    if eq /kw b"numberOutsideShortDcRange" } return u32:8.
+    if eq /kw b"numberOutsideFormatRange" } return u32:9.
+    if eq /kw b"numberOutsideUnicodeRange" } return u32:10.
+    fault.
+
+: Returns true iff short Dc `sid` is a unary StageR operator.
+: @dc l8589983047
+v/b/isStageRUnarySid u32/sid
+    if eq /sid dcShortId /dcBitNotOp } } return true.
+    if
+        and
+            ge /sid dcShortId /dcClzOp
+            le /sid dcShortId /dcLogicalNotOp
+        return true.
+    if
+        or
+            eq /sid dcShortId /dcSeqLenOp
+            eq /sid dcShortId /dcTotalNegOp
+        return true.
+    if
+        and
+            ge /sid dcShortId /dcOptionIsSomeOp
+            le /sid dcShortId /dcResultIsErrOp
+        return true.
+    if
+        or
+            eq /sid dcShortId /dcByteLenOp
+            eq /sid dcShortId /dcStagelBufFreeze
+        return true.
+    or
+        and
+            ge /sid dcShortId /dcDcFromU128Op
+            le /sid dcShortId /dcSFromDcsOp
+        eq /sid dcShortId /dcRequestHostCapabilityOp.
+
+: Returns true iff short Dc `sid` is a binary StageR operator.
+: @dc l8589983048
+v/b/isStageRBinarySid u32/sid
+    if
+        and
+            ge /sid dcShortId /dcWrapAddOp
+            le /sid dcShortId /dcBitXorOp
+        return true.
+    if and ge /sid dcShortId /dcRotlOp } } le /sid dcShortId /dcRotrOp
+        return true.
+    if
+        and
+            ge /sid dcShortId /dcLogicalAndOp
+            le /sid dcShortId /dcGeOp
+        return true.
+    if eq /sid dcShortId /dcSeqConcatOp } } return true.
+    if
+        and
+            ge /sid dcShortId /dcTotalAddOp
+            le /sid dcShortId /dcTotalTruncRemOp
+        return true.
+    if
+        and
+            ge /sid dcShortId /dcTotalShlOp
+            le /sid dcShortId /dcTotalShrOp
+        return true.
+    if eq /sid dcShortId /dcTotalSeqGetOp } } return true.
+    if
+        and
+            ge /sid dcShortId /dcUnwrapOrOp
+            le /sid dcShortId /dcOptionOkOrOp
+        return true.
+    if
+        and
+            ge /sid dcShortId /dcStagelBufFill
+            le /sid dcShortId /dcStagelBufExtend
+        return true.
+    or
+        eq /sid dcShortId /dcMakeRatOp
+        and
+            ge /sid dcShortId /dcSeqExplodeOp
+            le /sid dcShortId /dcSeqImplodeOp.
+
+: Returns true iff short Dc `sid` is a ternary StageR operator.
+: @dc l8589983049
+v/b/isStageRTernarySid u32/sid
+    or
+        eq /sid dcShortId /dcTotalSeqSliceOp
+        eq /sid dcShortId /dcTotalBufSetOp.
+
+: Parses an anonymous inline StageR 3 routine call (`Dc 2211 Dc 2240
+: ...`).
+: @dc l8590005177
+v/tup: exprNode u64 }/readStageRInlineCall l/dcVal/tokens u64/headPos
+    const tup: rawType u64 }/rtr
+        readRawType /tokens add /headPos u64:1.
+    let u64/pcur field /rtr u32:1.
+    const buf/paramDecl/params bufNew paramDecl: u64:4.
+    let b/pdone false.
+    while not /pdone
+        set /pcur skipComments /tokens /pcur.
+        if
+            and
+                lt /pcur len /tokens
+                eq
+                    dcShortId get /tokens /pcur
+                    dcShortId /dcRoutineParam
+            const tup: rawType u64 }/ptr
+                readRawType /tokens add /pcur u64:1.
+            const tup: l/u8 u64 }/pnr
+                mustReadIdent /tokens field /ptr u32:1.
+            bufPush /params
+                structNew paramDecl:
+                    field /ptr u32:0
+                    field /pnr u32:0
+                }.
+            set /pcur field /pnr u32:1.
+        else
+            set /pdone true.
+    let b/anonSlurpy false.
+    set /pcur skipComments /tokens /pcur.
+    if
+        and
+            lt /pcur len /tokens
+            eq
+                dcShortId get /tokens /pcur
+                dcShortId /dcParamSlurpy
+        set /pcur
+            expectShort /tokens
+                add /pcur u64:1
+                dcShortId /dcRoutineParam.
+        const tup: rawType u64 }/sptr readRawType /tokens /pcur.
+        const tup: l/u8 u64 }/spnr
+            mustReadIdent /tokens field /sptr u32:1.
+        bufPush /params
+            structNew paramDecl:
+                field /sptr u32:0
+                field /spnr u32:0
+            }.
+        set /pcur skipComments /tokens field /spnr u32:1.
+        if
+            and
+                lt /pcur len /tokens
+                or
+                    eq
+                        dcShortId get /tokens /pcur
+                        dcShortId /dcRoutineParam
+                    eq
+                        dcShortId get /tokens /pcur
+                        dcShortId /dcParamSlurpy
+            fault.
+        set /anonSlurpy true.
+    const tup: exprNode u64 }/bodyRes readStageRExpr /tokens /pcur.
+    let u64/acur
+        expectShort /tokens
+            field /bodyRes u32:1
+            dcShortId /dcEndRoutine.
+    const l/u8/anonName concat b"__sr_anon_" u64ToAsciiDec /headPos.
+    const symRef/anonSym structNew symRef: false dcZero } /anonName }.
+    const exprNode/rewBody
+        rewriteSelfRefInExpr field /bodyRes u32:0 } /anonSym.
+    const rawRoutine/anonRout
+        structNew rawRoutine:
+            false tupNew: false dcZero } }
+            field /rtr u32:0
+            /anonName
+            bufFreeze /params
+            l/testCase: } /rewBody /anonSlurpy
+        }.
+    const buf/exprNode/args bufNew exprNode: u64:4.
+    let b/adone false.
+    while not /adone
+        set /acur skipComments /tokens /acur.
+        if ge /acur len /tokens } } fault.
+        if
+            eq
+                dcShortId get /tokens /acur
+                dcShortId /dcEndRoutineCall
+            set /acur add /acur u64:1.
+            set /adone true.
+        else
+            const tup: exprNode u64 }/ar readStageRExpr /tokens /acur.
+            bufPush /args field /ar u32:0.
+            set /acur field /ar u32:1.
+    const exprNode/declExpr
+        makeExpr u8:15
+            u32:0
+            dcZero
+            b""
+            l/dcVal: }
+            emptySym
+            l/rawType: }
+            l/exprNode: }
+            l/fieldInit: }
+            l/matchArm: }
+            l/rawRoutine: /anonRout }.
+    const exprNode/callExpr
+        makeExpr u8:16
+            u32:0
+            dcZero
+            b""
+            l/dcVal: }
+            /anonSym
+            l/rawType: }
+            bufFreeze /args
+            l/fieldInit: }
+            l/matchArm: }
+            l/rawRoutine: }.
+    tupNew:
+        makeExpr u8:17
+            u32:0
+            dcZero
+            b""
+            l/dcVal: }
+            emptySym
+            l/rawType: }
+            l/exprNode: /declExpr /callExpr }
+            l/fieldInit: }
+            l/matchArm: }
+            l/rawRoutine: }
+        /acur
+    }.
+
+: Parses a StageR 3 routine call (`Dc 2211 ... Dc 2212`).
+: @dc l8590005178
+v/tup: exprNode u64 }/readStageRCallExpr l/dcVal/tokens u64/next
+    const u64/headPos skipComments /tokens /next.
+    if
+        and
+            lt /headPos len /tokens
+            eq
+                dcShortId get /tokens /headPos
+                dcShortId /dcBeginRoutine
+        return readStageRInlineCall /tokens /headPos.
+    const tup: symRef u64 }/sr readSymRef /tokens /next.
+    let u64/cur field /sr u32:1.
+    const buf/exprNode/args bufNew exprNode: u64:4.
+    let b/done false.
+    while not /done
+        set /cur skipComments /tokens /cur.
+        if ge /cur len /tokens } } fault.
+        if
+            eq
+                dcShortId get /tokens /cur
+                dcShortId /dcEndRoutineCall
+            set /cur add /cur u64:1.
+            set /done true.
+        else
+            const tup: exprNode u64 }/ar readStageRExpr /tokens /cur.
+            bufPush /args field /ar u32:0.
+            set /cur field /ar u32:1.
+    tupNew:
+        makeExpr u8:16
+            u32:0
+            dcZero
+            b""
+            l/dcVal: }
+            field /sr u32:0
+            l/rawType: }
+            bufFreeze /args
+            l/fieldInit: }
+            l/matchArm: }
+            l/rawRoutine: }
+        /cur
+    }.
+
+: Parses a StageR 3 `match` expression (`Dc 2456 ... Dc 2457`).
+: @dc l8590005179
+v/tup: exprNode u64 }/readStageRMatchExpr l/dcVal/tokens u64/next
+    const tup: exprNode u64 }/scr readStageRExpr /tokens /next.
+    let u64/cur field /scr u32:1.
+    const buf/matchArm/arms bufNew matchArm: u64:4.
+    let b/done false.
+    while not /done
+        set /cur skipComments /tokens /cur.
+        if ge /cur len /tokens } } fault.
+        if ne dcShortId get /tokens /cur } } dcShortId /dcMatchCaseArm
+            set /done true.
+        else
+            set /cur add /cur u64:1.
+            const tup: l/u8 u64 }/vnr mustReadIdent /tokens /cur.
+            set /cur skipComments /tokens field /vnr u32:1.
+            let b/hasBind false.
+            let rawType/bTy rawScalarType u8:0.
+            let l/u8/bName b"".
+            if
+                and
+                    lt /cur len /tokens
+                    eq
+                        dcShortId get /tokens /cur
+                        dcShortId /dcOptionalAbsent
+                set /cur
+                    expectShort /tokens
+                        add /cur u64:1
+                        dcShortId /dcOptionalAbsent.
+            else
+                const tup: rawType u64 }/btr readRawType /tokens /cur.
+                const tup: l/u8 u64 }/bnr
+                    mustReadIdent /tokens field /btr u32:1.
+                set /hasBind true.
+                set /bTy field /btr u32:0.
+                set /bName field /bnr u32:0.
+                set /cur field /bnr u32:1.
+            const tup: exprNode u64 }/br readStageRExpr /tokens /cur.
+            bufPush /arms
+                structNew matchArm:
+                    field /vnr u32:0
+                    /hasBind /bTy /bName
+                    field /br u32:0
+                }.
+            set /cur field /br u32:1.
+    set /cur skipComments /tokens /cur.
+    let u32/hasFb u32:0.
+    let l/exprNode/mArgs l/exprNode: field /scr u32:0 } }.
+    if
+        and
+            lt /cur len /tokens
+            eq
+                dcShortId get /tokens /cur
+                dcShortId /dcOptionalAbsent
+        set /cur add /cur u64:1.
+    else
+        const tup: exprNode u64 }/fbr readStageRExpr /tokens /cur.
+        set /hasFb u32:1.
+        set /mArgs
+            l/exprNode: field /scr u32:0 } field /fbr u32:0 } }.
+        set /cur field /fbr u32:1.
+    set /cur expectShort /tokens /cur dcShortId /dcEndMatch.
+    tupNew:
+        makeExpr u8:39
+            /hasFb
+            dcZero
+            b""
+            l/dcVal: }
+            emptySym
+            l/rawType: }
+            /mArgs
+            l/fieldInit: }
+            bufFreeze /arms
+            l/rawRoutine: }
+        /cur
+    }.
+
+: Tries to parse atomic literals, sequence/tuple constructors, tuple
+: access,
+: `bufNew`, or `ValueRef`.
+: @dc l8590005180
+v/tup: b exprNode u64 }/readStageRAtomOrSeqExpr l/dcVal/tokens u64/p
+        u32/sid u64/next
+    if eq /sid dcShortId /dcBooleanTrue
+        return
+            tupNew:
+                true
+                simpleExpr u8:0 u32:1 l/exprNode: }
+                /next
+            }.
+    if eq /sid dcShortId /dcBooleanFalse
+        return
+            tupNew:
+                true
+                simpleExpr u8:0 u32:0 l/exprNode: }
+                /next
+            }.
+    if eq /sid dcShortId /dcBeginNumber
+        const tup: b u32 b l/u8 u64 }/nr readNumberRaw /tokens /p.
+        if not field /nr u32:0 } } fault.
+        const u32/fid field /nr u32:1.
+        const u32/negBit if field /nr u32:2 } u32:65536 u32:0.
+        return
+            tupNew:
+                true
+                makeExpr u8:1
+                    bitOr /fid /negBit
+                    dcZero
+                    field /nr u32:3
+                    l/dcVal: }
+                    emptySym
+                    l/rawType: }
+                    l/exprNode: }
+                    l/fieldInit: }
+                    l/matchArm: }
+                    l/rawRoutine: }
+                field /nr u32:4
+            }.
+    if eq /sid dcShortId /dcStartEncapsulationBinary
+        const tup: b l/u8 u64 }/br readBinaryBytes /tokens /p.
+        if not field /br u32:0 } } fault.
+        return
+            tupNew:
+                true
+                makeExpr u8:2
+                    u32:0
+                    dcZero
+                    field /br u32:1
+                    l/dcVal: }
+                    emptySym
+                    l/rawType: }
+                    l/exprNode: }
+                    l/fieldInit: }
+                    l/matchArm: }
+                    l/rawRoutine: }
+                field /br u32:2
+            }.
+    if eq /sid dcShortId /dcBeginLiteral
+        const tup: b dcVal l/dcVal u64 }/lit
+            readEscapedLiteral /tokens /p.
+        if not field /lit u32:0 } } fault.
+        const u32/tsid dcShortId field /lit u32:1.
+        const l/dcVal/pay field /lit u32:2.
+        if eq /tsid dcShortId /dcTypeString
+            if not field tryDcsFromS /pay } u32:0 } } fault.
+            return
+                tupNew:
+                    true
+                    makeExpr u8:3
+                        u32:0
+                        dcZero
+                        b""
+                        /pay
+                        emptySym
+                        l/rawType: }
+                        l/exprNode: }
+                        l/fieldInit: }
+                        l/matchArm: }
+                        l/rawRoutine: }
+                    field /lit u32:3
+                }.
+        if
+            and
+                eq /tsid dcShortId /dcTypeAtomDc
+                eq len /pay } u64:1
+            return
+                tupNew:
+                    true
+                    makeExpr u8:4
+                        u32:0
+                        get /pay u64:0
+                        b""
+                        l/dcVal: }
+                        emptySym
+                        l/rawType: }
+                        l/exprNode: }
+                        l/fieldInit: }
+                        l/matchArm: }
+                        l/rawRoutine: }
+                    field /lit u32:3
+                }.
+        fault.
+    if eq /sid dcShortId /dcErrorTagValue
+        const tup: l/u8 u64 }/ir mustReadIdent /tokens /next.
+        return
+            tupNew:
+                true
+                simpleExpr u8:5
+                    parseErrorTagKeyword field /ir u32:0
+                    l/exprNode: }
+                field /ir u32:1
+            }.
+    if eq /sid dcShortId /dcBeginStagelList
+        const tup: rawType u64 }/tr readRawType /tokens /next.
+        let u64/cur field /tr u32:1.
+        const buf/exprNode/elems bufNew exprNode: u64:4.
+        let b/done false.
+        while not /done
+            set /cur skipComments /tokens /cur.
+            if ge /cur len /tokens } } fault.
+            if
+                eq
+                    dcShortId get /tokens /cur
+                    dcShortId /dcEndStagelList
+                set /cur add /cur u64:1.
+                set /done true.
+            else
+                const tup: exprNode u64 }/er
+                    readStageRExpr /tokens /cur.
+                bufPush /elems field /er u32:0.
+                set /cur field /er u32:1.
+        return
+            tupNew:
+                true
+                makeExpr u8:6
+                    u32:0
+                    dcZero
+                    b""
+                    l/dcVal: }
+                    emptySym
+                    l/rawType: field /tr u32:0 } }
+                    bufFreeze /elems
+                    l/fieldInit: }
+                    l/matchArm: }
+                    l/rawRoutine: }
+                /cur
+            }.
+    if eq /sid dcShortId /dcBeginTuple
+        const tup: u64 u64 }/ar readUntypedU64 /tokens /next.
+        const u64/arity field /ar u32:0.
+        let u64/cur field /ar u32:1.
+        let u64/skipped u64:0.
+        while and lt /skipped /arity } peekStartsType /tokens /cur
+            set /cur skipGeneralOrStagelType /tokens /cur.
+            set /skipped add /skipped u64:1.
+        const buf/exprNode/elems bufNew exprNode: /arity.
+        let u64/i u64:0.
+        while lt /i /arity
+            if gt /i u64:0
+                set /cur
+                    expectShort /tokens
+                        /cur
+                        dcShortId /dcListElementSeparator.
+            const tup: exprNode u64 }/er readStageRExpr /tokens /cur.
+            bufPush /elems field /er u32:0.
+            set /cur field /er u32:1.
+            set /i add /i u64:1.
+        set /cur expectShort /tokens /cur dcShortId /dcEndTuple.
+        return
+            tupNew:
+                true
+                simpleExpr u8:7 u32:0 bufFreeze /elems
+                /cur
+            }.
+    if eq /sid dcShortId /dcGetPositionalFieldOp
+        const tup: exprNode u64 }/br readStageRExpr /tokens /next.
+        const tup: u64 u64 }/ir
+            readUntypedU64 /tokens field /br u32:1.
+        if gt field /ir u32:0 } u64:4294967295 } fault.
+        return
+            tupNew:
+                true
+                simpleExpr u8:8
+                    conv u32: field /ir u32:0
+                    l/exprNode: field /br u32:0 } }
+                field /ir u32:1
+            }.
+    if eq /sid dcShortId /dcWithPositionalFieldOp
+        const tup: exprNode u64 }/br readStageRExpr /tokens /next.
+        const tup: u64 u64 }/ir
+            readUntypedU64 /tokens field /br u32:1.
+        if gt field /ir u32:0 } u64:4294967295 } fault.
+        const tup: exprNode u64 }/vr
+            readStageRExpr /tokens field /ir u32:1.
+        return
+            tupNew:
+                true
+                simpleExpr u8:9
+                    conv u32: field /ir u32:0
+                    l/exprNode: field /br u32:0 } field /vr u32:0 } }
+                field /vr u32:1
+            }.
+    if eq /sid dcShortId /dcStagelBufNew
+        const tup: rawType u64 }/tr readRawType /tokens /next.
+        const tup: exprNode u64 }/cr
+            readStageRExpr /tokens field /tr u32:1.
+        return
+            tupNew:
+                true
+                makeExpr u8:10
+                    u32:0
+                    dcZero
+                    b""
+                    l/dcVal: }
+                    emptySym
+                    l/rawType: field /tr u32:0 } }
+                    l/exprNode: field /cr u32:0 } }
+                    l/fieldInit: }
+                    l/matchArm: }
+                    l/rawRoutine: }
+                field /cr u32:1
+            }.
+    if eq /sid dcShortId /dcTypedValueRef
+        let u64/cur skipComments /tokens /next.
+        let l/rawType/optTy l/rawType: }.
+        if
+            and
+                lt /cur len /tokens
+                eq
+                    dcShortId get /tokens /cur
+                    dcShortId /dcOptionalAbsent
+            set /cur add /cur u64:1.
+        else
+            const tup: rawType u64 }/tr readRawType /tokens /cur.
+            set /optTy l/rawType: field /tr u32:0 } }.
+            set /cur field /tr u32:1.
+        const tup: symRef u64 }/sr readSymRef /tokens /cur.
+        return
+            tupNew:
+                true
+                makeExpr u8:11
+                    u32:0
+                    dcZero
+                    b""
+                    l/dcVal: }
+                    field /sr u32:0
+                    /optTy
+                    l/exprNode: }
+                    l/fieldInit: }
+                    l/matchArm: }
+                    l/rawRoutine: }
+                field /sr u32:1
+            }.
+    tupNew: false nopExpr } u64:0 }.
+
+: Tries to parse bindings (`let`/`const`/`set`/routine), calls,
+: blocks, and
+: control flow.
+: @dc l8590005181
+v/tup: b exprNode u64 }/readStageRBindingOrControlExpr l/dcVal/tokens
+        u64/p u32/sid u64/next
+    if eq /sid dcShortId /dcDeclareLet
+        const tup: rawType u64 }/tr readRawType /tokens /next.
+        const tup: l/u8 u64 }/nr
+            mustReadIdent /tokens field /tr u32:1.
+        let u64/cur skipComments /tokens field /nr u32:1.
+        let l/exprNode/initList l/exprNode: }.
+        if
+            and
+                lt /cur len /tokens
+                eq
+                    dcShortId get /tokens /cur
+                    dcShortId /dcOptionalAbsent
+            set /cur add /cur u64:1.
+        else
+            const tup: exprNode u64 }/ir readStageRExpr /tokens /cur.
+            set /initList l/exprNode: field /ir u32:0 } }.
+            set /cur field /ir u32:1.
+        return
+            tupNew:
+                true
+                makeExpr u8:12
+                    u32:0
+                    dcZero
+                    field /nr u32:0
+                    l/dcVal: }
+                    emptySym
+                    l/rawType: field /tr u32:0 } }
+                    /initList
+                    l/fieldInit: }
+                    l/matchArm: }
+                    l/rawRoutine: }
+                /cur
+            }.
+    if eq /sid dcShortId /dcDeclareConst
+        const tup: tup: b dcVal } u64 }/or
+            readOptAtomTok /tokens /next.
+        const tup: rawType u64 }/tr
+            readRawType /tokens field /or u32:1.
+        const tup: l/u8 u64 }/nr
+            mustReadIdent /tokens field /tr u32:1.
+        const tup: exprNode u64 }/vr
+            readStageRExpr /tokens field /nr u32:1.
+        const tup: b dcVal }/od field /or u32:0.
+        return
+            tupNew:
+                true
+                makeExpr u8:13
+                    if field /od u32:0 } u32:1 u32:0
+                    field /od u32:1
+                    field /nr u32:0
+                    l/dcVal: }
+                    emptySym
+                    l/rawType: field /tr u32:0 } }
+                    l/exprNode: field /vr u32:0 } }
+                    l/fieldInit: }
+                    l/matchArm: }
+                    l/rawRoutine: }
+                field /vr u32:1
+            }.
+    if eq /sid dcShortId /dcAssignSet
+        let u64/cur skipComments /tokens /next.
+        let l/rawType/optTy l/rawType: }.
+        if
+            and
+                lt /cur len /tokens
+                eq
+                    dcShortId get /tokens /cur
+                    dcShortId /dcOptionalAbsent
+            set /cur add /cur u64:1.
+        else
+            const tup: rawType u64 }/tr readRawType /tokens /cur.
+            set /optTy l/rawType: field /tr u32:0 } }.
+            set /cur field /tr u32:1.
+        const tup: l/u8 u64 }/nr mustReadIdent /tokens /cur.
+        const tup: exprNode u64 }/vr
+            readStageRExpr /tokens field /nr u32:1.
+        return
+            tupNew:
+                true
+                makeExpr u8:14
+                    u32:0
+                    dcZero
+                    field /nr u32:0
+                    l/dcVal: }
+                    emptySym
+                    /optTy
+                    l/exprNode: field /vr u32:0 } }
+                    l/fieldInit: }
+                    l/matchArm: }
+                    l/rawRoutine: }
+                field /vr u32:1
+            }.
+    if eq /sid dcShortId /dcBeginRoutineDecl
+        const tup: rawRoutine u64 }/rr readStageRRoutine /tokens /p.
+        return
+            tupNew:
+                true
+                makeExpr u8:15
+                    u32:0
+                    dcZero
+                    b""
+                    l/dcVal: }
+                    emptySym
+                    l/rawType: }
+                    l/exprNode: }
+                    l/fieldInit: }
+                    l/matchArm: }
+                    l/rawRoutine: field /rr u32:0 } }
+                field /rr u32:1
+            }.
+    if eq /sid dcShortId /dcBeginRoutineCall
+        const tup: exprNode u64 }/cr readStageRCallExpr /tokens /next.
+        return tupNew: true field /cr u32:0 } field /cr u32:1 } }.
+    if eq /sid dcShortId /dcBeginCodeBlock
+        let u64/cur /next.
+        const buf/exprNode/stmts bufNew exprNode: u64:8.
+        let b/done false.
+        while not /done
+            set /cur skipComments /tokens /cur.
+            if ge /cur len /tokens } } fault.
+            if
+                eq
+                    dcShortId get /tokens /cur
+                    dcShortId /dcEndCodeBlock
+                set /cur add /cur u64:1.
+                set /done true.
+            else
+                const tup: exprNode u64 }/sr
+                    readStageRExpr /tokens /cur.
+                bufPush /stmts field /sr u32:0.
+                set /cur field /sr u32:1.
+        const l/exprNode/frozen bufFreeze /stmts.
+        if eq len /frozen } u64:0
+            return tupNew: true nopExpr } /cur }.
+        else
+            return
+                tupNew: true simpleExpr u8:17 u32:0 /frozen } /cur }.
+    if eq /sid dcShortId /dcIfConditional
+        const tup: exprNode u64 }/cr readStageRExpr /tokens /next.
+        const tup: exprNode u64 }/tr
+            readStageRExpr /tokens field /cr u32:1.
+        const tup: exprNode u64 }/er
+            readStageRExpr /tokens field /tr u32:1.
+        return
+            tupNew:
+                true
+                simpleExpr u8:18
+                    u32:0
+                    l/exprNode:
+                        field /cr u32:0
+                        field /tr u32:0
+                        field /er u32:0
+                    }
+                field /er u32:1
+            }.
+    if eq /sid dcShortId /dcWhileLoop
+        const tup: exprNode u64 }/cr readStageRExpr /tokens /next.
+        const tup: exprNode u64 }/br
+            readStageRExpr /tokens field /cr u32:1.
+        return
+            tupNew:
+                true
+                simpleExpr u8:19
+                    u32:0
+                    l/exprNode: field /cr u32:0 } field /br u32:0 } }
+                field /br u32:1
+            }.
+    if eq /sid dcShortId /dcForEach
+        const tup: rawType u64 }/tr readRawType /tokens /next.
+        const tup: l/u8 u64 }/nr
+            mustReadIdent /tokens field /tr u32:1.
+        const tup: exprNode u64 }/lr
+            readStageRExpr /tokens field /nr u32:1.
+        const tup: exprNode u64 }/br
+            readStageRExpr /tokens field /lr u32:1.
+        return
+            tupNew:
+                true
+                makeExpr u8:20
+                    u32:0
+                    dcZero
+                    field /nr u32:0
+                    l/dcVal: }
+                    emptySym
+                    l/rawType: field /tr u32:0 } }
+                    l/exprNode: field /lr u32:0 } field /br u32:0 } }
+                    l/fieldInit: }
+                    l/matchArm: }
+                    l/rawRoutine: }
+                field /br u32:1
+            }.
+    if eq /sid dcShortId /dcBreakLoop
+        return
+            tupNew:
+                true
+                simpleExpr u8:21 u32:0 l/exprNode: }
+                /next
+            }.
+    if eq /sid dcShortId /dcContinueLoop
+        return
+            tupNew:
+                true
+                simpleExpr u8:22 u32:0 l/exprNode: }
+                /next
+            }.
+    if eq /sid dcShortId /dcReturnRoutine
+        let u64/cur skipComments /tokens /next.
+        if
+            and
+                lt /cur len /tokens
+                eq
+                    dcShortId get /tokens /cur
+                    dcShortId /dcOptionalAbsent
+            return
+                tupNew:
+                    true
+                    simpleExpr u8:23 u32:0 l/exprNode: }
+                    add /cur u64:1
+                }.
+        else
+            const tup: exprNode u64 }/vr readStageRExpr /tokens /cur.
+            return
+                tupNew:
+                    true
+                    simpleExpr u8:23
+                        u32:0
+                        l/exprNode: field /vr u32:0 } }
+                    field /vr u32:1
+                }.
+    if eq /sid dcShortId /dcNoOp
+        return tupNew: true nopExpr } /next }.
+    tupNew: false nopExpr } u64:0 }.
+
+: Parses StageR 3 operators, nominal/struct/enum/sum constructors,
+: `match`, and
+: `?`.
+: @dc l8590005182
+v/tup: exprNode u64 }/readStageROpOrNominalExpr l/dcVal/tokens u32/sid
+        u64/next
+    if isStageRUnarySid /sid
+        const tup: exprNode u64 }/xr readStageRExpr /tokens /next.
+        return
+            tupNew:
+                simpleExpr u8:25 /sid l/exprNode: field /xr u32:0 } }
+                field /xr u32:1
+            }.
+    if isStageRBinarySid /sid
+        const tup: exprNode u64 }/lr readStageRExpr /tokens /next.
+        const tup: exprNode u64 }/rr
+            readStageRExpr /tokens field /lr u32:1.
+        return
+            tupNew:
+                simpleExpr u8:26
+                    /sid
+                    l/exprNode: field /lr u32:0 } field /rr u32:0 } }
+                field /rr u32:1
+            }.
+    if isStageRTernarySid /sid
+        const tup: exprNode u64 }/r1 readStageRExpr /tokens /next.
+        const tup: exprNode u64 }/r2
+            readStageRExpr /tokens field /r1 u32:1.
+        const tup: exprNode u64 }/r3
+            readStageRExpr /tokens field /r2 u32:1.
+        return
+            tupNew:
+                simpleExpr u8:27
+                    /sid
+                    l/exprNode:
+                        field /r1 u32:0
+                        field /r2 u32:0
+                        field /r3 u32:0
+                    }
+                field /r3 u32:1
+            }.
+    if eq /sid dcShortId /dcTotalConvertOp
+        const tup: exprNode u64 }/xr readStageRExpr /tokens /next.
+        const tup: rawType u64 }/tr
+            readRawType /tokens field /xr u32:1.
+        return
+            tupNew:
+                makeExpr u8:28
+                    u32:0
+                    dcZero
+                    b""
+                    l/dcVal: }
+                    emptySym
+                    l/rawType: field /tr u32:0 } }
+                    l/exprNode: field /xr u32:0 } }
+                    l/fieldInit: }
+                    l/matchArm: }
+                    l/rawRoutine: }
+                field /tr u32:1
+            }.
+    if eq /sid dcShortId /dcBeginNamedStructValue
+        const tup: symRef u64 }/sr readSymRef /tokens /next.
+        let u64/cur field /sr u32:1.
+        const buf/fieldInit/inits bufNew fieldInit: u64:4.
+        let b/done false.
+        while not /done
+            set /cur skipComments /tokens /cur.
+            if ge /cur len /tokens } } fault.
+            if
+                eq
+                    dcShortId get /tokens /cur
+                    dcShortId /dcEndNamedStructValue
+                set /cur add /cur u64:1.
+                set /done true.
+            else
+                set /cur
+                    expectShort /tokens
+                        /cur
+                        dcShortId /dcNamedStructFieldInit.
+                const tup: l/u8 u64 }/fnr mustReadIdent /tokens /cur.
+                const tup: exprNode u64 }/fvr
+                    readStageRExpr /tokens field /fnr u32:1.
+                bufPush /inits
+                    structNew fieldInit:
+                        field /fnr u32:0
+                        field /fvr u32:0
+                    }.
+                set /cur field /fvr u32:1.
+        if eq len /inits } u64:0 } fault.
+        return
+            tupNew:
+                makeExpr u8:29
+                    u32:0
+                    dcZero
+                    b""
+                    l/dcVal: }
+                    field /sr u32:0
+                    l/rawType: }
+                    l/exprNode: }
+                    bufFreeze /inits
+                    l/matchArm: }
+                    l/rawRoutine: }
+                /cur
+            }.
+    if eq /sid dcShortId /dcGetNamedFieldOp
+        const tup: exprNode u64 }/br readStageRExpr /tokens /next.
+        const tup: l/u8 u64 }/fr
+            mustReadIdent /tokens field /br u32:1.
+        return
+            tupNew:
+                makeExpr u8:30
+                    u32:0
+                    dcZero
+                    field /fr u32:0
+                    l/dcVal: }
+                    emptySym
+                    l/rawType: }
+                    l/exprNode: field /br u32:0 } }
+                    l/fieldInit: }
+                    l/matchArm: }
+                    l/rawRoutine: }
+                field /fr u32:1
+            }.
+    if eq /sid dcShortId /dcWithNamedFieldOp
+        const tup: exprNode u64 }/br readStageRExpr /tokens /next.
+        const tup: l/u8 u64 }/fr
+            mustReadIdent /tokens field /br u32:1.
+        const tup: exprNode u64 }/vr
+            readStageRExpr /tokens field /fr u32:1.
+        return
+            tupNew:
+                makeExpr u8:31
+                    u32:0
+                    dcZero
+                    field /fr u32:0
+                    l/dcVal: }
+                    emptySym
+                    l/rawType: }
+                    l/exprNode: field /br u32:0 } field /vr u32:0 } }
+                    l/fieldInit: }
+                    l/matchArm: }
+                    l/rawRoutine: }
+                field /vr u32:1
+            }.
+    if eq /sid dcShortId /dcEnumVariantValue
+        const tup: symRef u64 }/sr readSymRef /tokens /next.
+        const tup: l/u8 u64 }/vr
+            mustReadIdent /tokens field /sr u32:1.
+        let u64/cur skipComments /tokens field /vr u32:1.
+        let l/exprNode/pay l/exprNode: }.
+        if
+            and
+                lt /cur len /tokens
+                eq
+                    dcShortId get /tokens /cur
+                    dcShortId /dcOptionalAbsent
+            set /cur add /cur u64:1.
+        else
+            const tup: exprNode u64 }/pr readStageRExpr /tokens /cur.
+            set /pay l/exprNode: field /pr u32:0 } }.
+            set /cur field /pr u32:1.
+        return
+            tupNew:
+                makeExpr u8:32
+                    u32:0
+                    dcZero
+                    field /vr u32:0
+                    l/dcVal: }
+                    field /sr u32:0
+                    l/rawType: }
+                    /pay
+                    l/fieldInit: }
+                    l/matchArm: }
+                    l/rawRoutine: }
+                /cur
+            }.
+    if eq /sid dcShortId /dcOptionNoneValue
+        const tup: rawType u64 }/tr readRawType /tokens /next.
+        return
+            tupNew:
+                makeExpr u8:33
+                    u32:0
+                    dcZero
+                    b""
+                    l/dcVal: }
+                    emptySym
+                    l/rawType: field /tr u32:0 } }
+                    l/exprNode: }
+                    l/fieldInit: }
+                    l/matchArm: }
+                    l/rawRoutine: }
+                field /tr u32:1
+            }.
+    if
+        or
+            eq /sid dcShortId /dcOptionSomeValue
+            or
+                eq /sid dcShortId /dcResultOkValue
+                or
+                    eq /sid dcShortId /dcResultErrValue
+                    eq /sid dcShortId /dcWrapNominalOp
+        let u64/cur /next.
+        let rawType/tArg.
+        let exprNode/eArg.
+        if eq /sid dcShortId /dcWrapNominalOp
+            const tup: exprNode u64 }/er readStageRExpr /tokens /cur.
+            const tup: rawType u64 }/tr
+                readRawType /tokens field /er u32:1.
+            set /eArg field /er u32:0.
+            set /tArg field /tr u32:0.
+            set /cur field /tr u32:1.
+        else
+            const tup: rawType u64 }/tr readRawType /tokens /cur.
+            const tup: exprNode u64 }/er
+                readStageRExpr /tokens field /tr u32:1.
+            set /tArg field /tr u32:0.
+            set /eArg field /er u32:0.
+            set /cur field /er u32:1.
+        const u8/k
+            if eq /sid dcShortId /dcOptionSomeValue
+                u8:34.
+            elif eq /sid dcShortId /dcResultOkValue
+                u8:35.
+            elif eq /sid dcShortId /dcResultErrValue
+                u8:36.
+            else
+                u8:37.
+        return
+            tupNew:
+                makeExpr /k
+                    u32:0
+                    dcZero
+                    b""
+                    l/dcVal: }
+                    emptySym
+                    l/rawType: /tArg }
+                    l/exprNode: /eArg }
+                    l/fieldInit: }
+                    l/matchArm: }
+                    l/rawRoutine: }
+                /cur
+            }.
+    if
+        or
+            eq /sid dcShortId /dcUnwrapNominalOp
+            eq /sid dcShortId /dcPropagateOp
+        const tup: exprNode u64 }/xr readStageRExpr /tokens /next.
+        const u8/k
+            if eq /sid dcShortId /dcUnwrapNominalOp } } u8:38 u8:40.
+        return
+            tupNew:
+                simpleExpr /k u32:0 l/exprNode: field /xr u32:0 } }
+                field /xr u32:1
+            }.
+    if eq /sid dcShortId /dcBeginMatch
+        return readStageRMatchExpr /tokens /next.
+    fault.
+
+: Parses a single StageR 3 expression at `pos` -> `(exprNode,
+: nextPos)`.
+: @dc l8589983050
+pub v/tup: exprNode u64 }/readStageRExpr l/dcVal/tokens u64/pos
+    const u64/p skipComments /tokens /pos.
+    if ge /p len /tokens } } fault.
+    const dcVal/tok get /tokens /p.
+    const u32/sid dcShortId /tok.
+    const u64/next add /p u64:1.
+    const tup: b exprNode u64 }/atomRes
+        readStageRAtomOrSeqExpr /tokens /p /sid /next.
+    if field /atomRes u32:0
+        return
+            tupNew: field /atomRes u32:1 } field /atomRes u32:2 } }.
+    const tup: b exprNode u64 }/ctrlRes
+        readStageRBindingOrControlExpr /tokens /p /sid /next.
+    if field /ctrlRes u32:0
+        return
+            tupNew: field /ctrlRes u32:1 } field /ctrlRes u32:2 } }.
+    readStageROpOrNominalExpr /tokens /sid /next.
+
+: Rewrites outer `Dc 2242` (`EnclosingRoutine`, or legacy `Dc 599`)
+: call
+: targets in `e` to `selfSym` without
+: descending into nested `u8:15` (`RoutineDecl`) bodies (which bind
+: their own
+: self-target).
+: @dc l8589998200
+v/exprNode/rewriteSelfRefInExpr exprNode/e symRef/selfSym
+    const u8/k field /e u32:0.
+    if eq /k u8:15 } return /e.
+    const l/exprNode/inArgs field /e u32:7.
+    let l/exprNode/outArgs /inArgs.
+    if gt len /inArgs } u64:0
+        const buf/exprNode/ab bufNew exprNode: len /inArgs.
+        foreach exprNode/sub: /inArgs
+            bufPush /ab rewriteSelfRefInExpr /sub /selfSym.
+        set /outArgs bufFreeze /ab.
+    const l/fieldInit/inFields field /e u32:8.
+    let l/fieldInit/outFields /inFields.
+    if gt len /inFields } u64:0
+        const buf/fieldInit/fb bufNew fieldInit: len /inFields.
+        foreach fieldInit/fi: /inFields
+            bufPush /fb
+                structNew fieldInit:
+                    field /fi u32:0
+                    rewriteSelfRefInExpr field /fi u32:1 } /selfSym
+                }.
+        set /outFields bufFreeze /fb.
+    const l/matchArm/inArms field /e u32:9.
+    let l/matchArm/outArms /inArms.
+    if gt len /inArms } u64:0
+        const buf/matchArm/mb bufNew matchArm: len /inArms.
+        foreach matchArm/ma: /inArms
+            bufPush /mb
+                structNew matchArm:
+                    field /ma u32:0
+                    field /ma u32:1
+                    field /ma u32:2
+                    field /ma u32:3
+                    rewriteSelfRefInExpr field /ma u32:4 } /selfSym
+                }.
+        set /outArms bufFreeze /mb.
+    let symRef/outSym field /e u32:5.
+    if
+        and
+            eq /k u8:16
+            and
+                field /outSym u32:0
+                or
+                    eq
+                        dcShortId field /outSym u32:1
+                        dcShortId /dcEnclosingRoutine
+                    eq
+                        dcShortId field /outSym u32:1
+                        dcShortId /dcSelfReference
+        set /outSym /selfSym.
+    makeExpr /k
+        field /e u32:1
+        field /e u32:2
+        field /e u32:3
+        field /e u32:4
+        /outSym
+        field /e u32:6
+        /outArgs
+        /outFields
+        /outArms
+        field /e u32:10.
+
+: Parses a StageR 3 `Dc 2203 .. Dc 2204` routine declaration ->
+: `(rawRoutine,
+: nextPos)`.
+: @dc l8589983051
+pub v/tup: rawRoutine u64 }/readStageRRoutine l/dcVal/tokens u64/pos
+    let u64/cur
+        expectShort /tokens /pos dcShortId /dcBeginRoutineDecl.
+    const tup: b u64 }/pr readBoolTok /tokens /cur.
+    const tup: tup: b dcVal } u64 }/odr
+        readOptAtomTok /tokens field /pr u32:1.
+    const tup: rawType u64 }/rtr readRawType /tokens field /odr u32:1.
+    const tup: l/u8 u64 }/nr mustReadIdent /tokens field /rtr u32:1.
+    set /cur field /nr u32:1.
+    const buf/paramDecl/params bufNew paramDecl: u64:4.
+    let b/pdone false.
+    while not /pdone
+        set /cur skipComments /tokens /cur.
+        if
+            and
+                lt /cur len /tokens
+                eq
+                    dcShortId get /tokens /cur
+                    dcShortId /dcRoutineParam
+            const tup: rawType u64 }/ptr
+                readRawType /tokens add /cur u64:1.
+            const tup: l/u8 u64 }/pnr
+                mustReadIdent /tokens field /ptr u32:1.
+            bufPush /params
+                structNew paramDecl:
+                    field /ptr u32:0
+                    field /pnr u32:0
+                }.
+            set /cur field /pnr u32:1.
+        else
+            set /pdone true.
+    let b/isSlurpy false.
+    set /cur skipComments /tokens /cur.
+    if
+        and
+            lt /cur len /tokens
+            eq dcShortId get /tokens /cur } } dcShortId /dcParamSlurpy
+        set /cur
+            expectShort /tokens
+                add /cur u64:1
+                dcShortId /dcRoutineParam.
+        const tup: rawType u64 }/sptr readRawType /tokens /cur.
+        const tup: l/u8 u64 }/spnr
+            mustReadIdent /tokens field /sptr u32:1.
+        bufPush /params
+            structNew paramDecl:
+                field /sptr u32:0
+                field /spnr u32:0
+            }.
+        set /cur skipComments /tokens field /spnr u32:1.
+        if
+            and
+                lt /cur len /tokens
+                or
+                    eq
+                        dcShortId get /tokens /cur
+                        dcShortId /dcRoutineParam
+                    eq
+                        dcShortId get /tokens /cur
+                        dcShortId /dcParamSlurpy
+            fault.
+        set /isSlurpy true.
+    const tup: b dcVal }/optDcVal field /odr u32:0.
+    const symRef/selfSym
+        if field /optDcVal u32:0
+            structNew symRef: true field /optDcVal u32:1 } b"" }.
+        else
+            structNew symRef: false dcZero } field /nr u32:0 } }.
+    const buf/testCase/tests bufNew testCase: u64:4.
+    let b/tdone false.
+    while not /tdone
+        set /cur skipComments /tokens /cur.
+        if
+            and
+                lt /cur len /tokens
+                eq
+                    dcShortId get /tokens /cur
+                    dcShortId /dcBeginTestBlock
+            set /cur add /cur u64:1.
+            let b/cdone false.
+            while not /cdone
+                set /cur skipComments /tokens /cur.
+                if ge /cur len /tokens } } fault.
+                const u32/tsid dcShortId get /tokens /cur.
+                if eq /tsid dcShortId /dcEndTestBlock
+                    set /cur add /cur u64:1.
+                    set /cdone true.
+                else
+                    if ne /tsid dcShortId /dcBeginTestCase } } fault.
+                    set /cur add /cur u64:1.
+                    const buf/exprNode/ins bufNew exprNode: u64:4.
+                    let b/idone false.
+                    while not /idone
+                        set /cur skipComments /tokens /cur.
+                        if ge /cur len /tokens } } fault.
+                        if
+                            eq
+                                dcShortId get /tokens /cur
+                                dcShortId /dcTestExpectedOut
+                            set /cur add /cur u64:1.
+                            set /idone true.
+                        else
+                            const tup: exprNode u64 }/ir
+                                readStageRExpr /tokens /cur.
+                            bufPush /ins
+                                rewriteSelfRefInExpr
+                                    field /ir u32:0
+                                    /selfSym.
+                            set /cur field /ir u32:1.
+                    set /cur skipComments /tokens /cur.
+                    if ge /cur len /tokens } } fault.
+                    const u32/esid dcShortId get /tokens /cur.
+                    if eq /esid dcShortId /dcOptionalAbsent
+                        bufPush /tests
+                            structNew testCase:
+                                bufFreeze /ins
+                                u8:0
+                                nopExpr
+                            }.
+                        set /cur add /cur u64:1.
+                    elif eq /esid dcShortId /dcFaultTrap
+                        fault.
+                    else
+                        const tup: exprNode u64 }/exr
+                            readStageRExpr /tokens /cur.
+                        bufPush /tests
+                            structNew testCase:
+                                bufFreeze /ins
+                                u8:2
+                                rewriteSelfRefInExpr
+                                    field /exr u32:0
+                                    /selfSym
+                            }.
+                        set /cur field /exr u32:1.
+                    set /cur
+                        expectShort /tokens
+                            /cur
+                            dcShortId /dcEndTestCase.
+        else
+            set /tdone true.
+    const tup: exprNode u64 }/br readStageRExpr /tokens /cur.
+    set /cur
+        expectShort /tokens
+            field /br u32:1
+            dcShortId /dcEndRoutineDecl.
+    tupNew:
+        structNew rawRoutine:
+            field /pr u32:0
+            /optDcVal
+            field /rtr u32:0
+            field /nr u32:0
+            bufFreeze /params
+            bufFreeze /tests
+            rewriteSelfRefInExpr field /br u32:0 } /selfSym
+            /isSlurpy
+        }
+        /cur
+    }.

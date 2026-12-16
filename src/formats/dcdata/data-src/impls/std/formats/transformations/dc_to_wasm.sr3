@@ -26,7 +26,10 @@ ns std/formats/transformations/dc_to_wasm.
 use std/dcs: dcsToList dcsFromList }.
 use std/formats/dc_framing: dcRes }.
 use std/formats/dcdata/graph_client:
-    capClient capCallRes emptyClient parseConvertInvocationTarget
+    capClient capCallRes emptyClient
+}.
+use std/formats/dcdata/graph_client_wasm:
+    parseConvertInvocationTarget
 }.
 use std/formats/transformations/dc_to_stager3:
     evalConvertBodyWithClient

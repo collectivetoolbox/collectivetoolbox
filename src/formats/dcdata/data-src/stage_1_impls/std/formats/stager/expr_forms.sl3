@@ -1,0 +1,1390 @@
+: SPDX-License-Identifier: AGPL-3.0-or-later
+:
+: This file is part of Collective Toolbox, a database and document
+: workspace and utilities.
+: Copyright (C) 2026 Collective Toolbox Developers
+: Contact: info@collectivetoolbox.com
+:
+: This program is free software: you can redistribute it and/or modify
+: it under the terms of the GNU Affero General Public License as
+: published by the Free Software Foundation, either version 3 of the
+: License, or (at your option) any later version.
+:
+: This program is distributed in the hope that it will be useful, but
+: WITHOUT ANY WARRANTY; without even the implied warranty of
+: MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
+: Affero General Public License for more details.
+:
+: You should have received a copy of the GNU Affero General Public
+: License along with this program.  If not, see
+: <https://www.gnu.org/licenses/>.
+
+: Type-arg, `structNew`/`tupNew`, `field`/`with`, compound ctor,
+: and tail-word expression parsers for StageR 3
+: (`std/formats/stager/expr_forms`).
+ns std/formats/stager/expr_forms.
+use std/bytes: explode implode }.
+use std/dc_val: dcVal }.
+use std/dctf:
+    dcShortId tokAtomDc tokIdent tokDcNumberU64 tokEscapedLiteral
+}.
+use std/dc:
+    dcBeginNamedStructValue dcBeginPositionalStructValue
+    dcBeginRoutineCall dcBeginStagelList dcBeginTuple
+    dcEndNamedStructValue dcEndPositionalStructValue dcEndRoutineCall
+    dcEndStagelList dcEndTuple dcEnumVariantValue dcGetNamedFieldOp
+    dcGetPositionalFieldOp dcListElementSeparator
+    dcNamedStructFieldInit dcOptionNoneValue dcOptionSomeValue
+    dcOptionalAbsent dcResultErrValue dcResultOkValue dcStagelBufNew
+    dcTotalConvertOp dcTypedValueRef dcUnwrapNominalOp
+    dcWithNamedFieldOp dcWithPositionalFieldOp dcWrapNominalOp
+    dcErrorTagValue dcTypeAtomDc dcTypeOption dcTypeResult
+}.
+use std/formats/stagel/chars:
+    startsWithBytes stripPrefixBytes stripSuffixBytes fmtSpan
+    checkValidIdent parseDcShorthand findByte parseFixedTypedIntTokens
+    isEnclosingRoutineDc
+}.
+use std/formats/stagel/lexer:
+    lexTok tokDoubleColon tokWord
+}.
+use std/formats/stagel/types:
+    parseTupOuterCtors unwrapListTypeTokens
+}.
+use std/formats/stagel/state:
+    consumeCommentsIndentedPast computeCallContThreshold
+    checkExactArity stripWordProps
+}.
+use std/formats/stager/dcts_lit: parseBigIntLiteralTokens }.
+use std/formats/stager/types:
+    parseSr3ColonType parseSr3ListOpener parseSr3ValueRefWord
+    isValidSr3ErrorTag parseSr3Type parseSr3TypeSegs
+}.
+use std/formats/stager/prescan:
+    lookupSr3Verb lookupSr3LocalEnumVariant checkSr3CallArity
+}.
+use std/formats/stager/state:
+    srState setSrPosAndBlock pushSrOpenCall restoreSrOpenCalls
+    wrapPropagateTokens ensureSrOpenBeforeOperand finishSrFixedCall
+    parseSr3FieldSelector
+}.
+use std/formats/stager/expr_state:
+    srSavedFrame srParseStep emptySrSavedFrame srStepDone
+    srStepNeedExpr srStepNeedExprList srStepNeedOpenArgs
+}.
+use std/formats/stager/expr_anon: parseSr3InlineAnonCall }.
+
+: Resumes `unwrap` open call args (`frameKind = 1`).
+v/srParseStep/resumeUnwrapArgs srSavedFrame/sf srParseStep/child
+    if not field /child u32:1
+        return
+            srStepDone false l/dcVal: } field /child u32:5
+                field /child u32:6.
+    const l/l/dcVal/args field /child u32:4.
+    const l/u8/aerr
+        checkExactArity b"'unwrap'" field /sf u32:0 } field /sf u32:1
+            u64:1 len /args.
+    if gt len /aerr } u64:0
+        return srStepDone false l/dcVal: } field /child u32:5 } /aerr.
+    srStepDone true
+        concat l/dcVal: /dcUnwrapNominalOp } get /args u64:0
+        field /child u32:5
+        b"".
+
+: Resumes `bufNew`/`conv`/`wrap` after value (`frameKind = 2`).
+v/srParseStep/resumeTypeArgOpVal l/lexTok/tokens srSavedFrame/sf
+        srParseStep/child
+    const l/u64/savedOpen field /sf u32:9.
+    if not field /child u32:1
+        return
+            srStepDone false l/dcVal: }
+                restoreSrOpenCalls field /child u32:5 } /savedOpen
+                field /child u32:6.
+    const srState/done
+        restoreSrOpenCalls field /child u32:5 } /savedOpen.
+    const tup: b srState l/u8 }/fin
+        finishSrFixedCall /tokens
+            /done
+            field /sf u32:0
+            field /sf u32:1
+            field /sf u32:2
+            field /sf u32:8.
+    if not field /fin u32:0
+        return srStepDone false l/dcVal: } /done field /fin u32:2.
+    srStepDone true
+        concat field /sf u32:6 } field /child u32:3
+        field /fin u32:1
+        b"".
+
+: Parses `bufNew <TYPE>:`, `conv <TYPE>:`, `wrap <TYPE>:`, or `unwrap`
+: in StageR 3 -> `srParseStep`.
+: @dc l8590017587
+pub v/srParseStep/parseSr3TypeArgOrWrapExpr l/lexTok/tokens srState/st
+        u64/headTokIdx l/u8/word u64/line u64/col b/enclosingIsVoid
+    if eq /word b"unwrap"
+        return
+            srStepNeedOpenArgs /st /headTokIdx /line /enclosingIsVoid
+                u8:1
+                structNew srSavedFrame:
+                    /line /col u64:0 u64:0 false false l/dcVal: }
+                    l/dcVal: } b"" l/u64: } /st
+                    l/tup: l/dcVal l/dcVal }: }
+                }.
+    const l/dcVal/opToks
+        if eq /word b"bufNew"
+            l/dcVal: /dcStagelBufNew }.
+        elif eq /word b"conv"
+            l/dcVal: /dcTotalConvertOp }.
+        else
+            l/dcVal: /dcWrapNominalOp }.
+    const l/u64/savedOpen field /st u32:4.
+    const tup: u64 u64 u64 }/ct
+        computeCallContThreshold /tokens /savedOpen /headTokIdx /line.
+    const tup: b l/dcVal u64 l/u8 }/ty
+        parseSr3ColonType /tokens
+            field /st u32:0
+            field /st u32:7
+            implode b"" l/l/u8: b"after '" /word b"'" }.
+    if not field /ty u32:0
+        return
+            srStepDone false l/dcVal: }
+                with /st u32:0 field /ty u32:2
+                field /ty u32:3.
+    const l/u8/opLbl
+        if eq /word b"bufNew"
+            b"bufNew".
+        elif eq /word b"conv"
+            b"conv".
+        else
+            b"wrap".
+    const l/u8/argLbl
+        if eq /word b"bufNew"
+            b"capacity".
+        elif eq /word b"conv"
+            b"value".
+        else
+            b"inner value".
+    const tup: b srState l/u8 }/c2
+        ensureSrOpenBeforeOperand /tokens
+            pushSrOpenCall with /st u32:0 field /ty u32:2 } } /line
+            /line
+            /col
+            field /ct u32:2
+            /opLbl
+            /argLbl.
+    if not field /c2 u32:0
+        return
+            srStepDone false l/dcVal: }
+                restoreSrOpenCalls field /c2 u32:1 } /savedOpen
+                field /c2 u32:2.
+    srStepNeedExpr field /c2 u32:1 } /enclosingIsVoid u8:2
+        structNew srSavedFrame:
+            /line /col field /ct u32:2 } u64:0 false false
+            concat /opToks field /ty u32:1 } } l/dcVal: } /opLbl
+            /savedOpen /st l/tup: l/dcVal l/dcVal }: }
+        }.
+
+: Parses `structNew <Type>: ... }`.
+v/srParseStep/parseSr3StructNewExpr l/lexTok/tokens
+        srState/st u64/line u64/col b/enclosingIsVoid
+    const u64/p0 field /st u32:0.
+    if ge /p0 len /tokens
+        return
+            srStepDone false l/dcVal: } /st
+                implode
+                    b""
+                    l/l/u8:
+                        concat
+                            b"Expected '<Struct>:' af"
+                            b"ter 'structNew' at "
+                        fmtSpan /line /col
+                    }
+            .
+    const lexTok/tt get /tokens /p0.
+    if ne field /tt u32:0 } /tokWord
+        return
+            srStepDone false l/dcVal: } /st
+                implode
+                    b""
+                    l/l/u8:
+                        concat
+                            b"Expected '<Struct>:' af"
+                            b"ter 'structNew' at "
+                        fmtSpan field /tt u32:5 } field /tt u32:6
+                    }
+            .
+    const l/u8/rawT field /tt u32:1.
+    const tup: b l/u8 }/ss stripSuffixBytes /rawT b":".
+    if not field /ss u32:0
+        return
+            srStepDone false l/dcVal: } /st
+                implode
+                    b""
+                    l/l/u8:
+                        concat
+                            b"Expected ':' ending str"
+                            b"uct name in 'structNew "
+                        /rawT b"' at "
+                        fmtSpan field /tt u32:5 } field /tt u32:6
+                    }
+            .
+    const l/u8/tpref field /ss u32:1.
+    const tup: b l/u8 }/dcp stripPrefixBytes /tpref b"dc//".
+    let l/dcVal/targetToks l/dcVal: }.
+    if field /dcp u32:0
+        const tup: b dcVal l/u8 }/sh
+            parseDcShorthand field /dcp u32:1.
+        if not field /sh u32:0
+            return srStepDone false l/dcVal: } /st field /sh u32:2 }.
+        set /targetToks tokAtomDc field /sh u32:1.
+    else
+        const l/u8/idErr
+            checkValidIdent /tpref
+                field /tt u32:5
+                field /tt u32:6
+                b"structNew target".
+        if gt len /idErr } u64:0
+            return srStepDone false l/dcVal: } /st /idErr.
+        set /targetToks tokIdent /tpref.
+    const l/u64/savedStops field /st u32:5.
+    const srState/cur0
+        with with /st u32:0 add /p0 u64:1 } } u32:5 l/u64: }.
+    stepStructNewLoop /tokens /cur0 /savedStops /targetToks l/dcVal: }
+        u64:0 /rawT /line /col /enclosingIsVoid.
+
+: Steps `structNew` field initializers until `}` -> `srParseStep`.
+v/srParseStep/stepStructNewLoop l/lexTok/tokens srState/cur0
+        l/u64/savedStops l/dcVal/targetToks l/dcVal/fToks u64/fCount
+        l/u8/rawT u64/line u64/col b/enclosingIsVoid
+    const srState/cur /cur0.
+    const tup: b l/dcVal b dcVal u64 l/u8 }/pc
+        consumeCommentsIndentedPast /tokens
+            field /cur u32:0
+            u64:0
+            false.
+    if not field /pc u32:0
+        return
+            srStepDone false l/dcVal: }
+                with
+                    with /cur u32:0 field /pc u32:4
+                    u32:5
+                    /savedStops
+                field /pc u32:5.
+    const u64/fp field /pc u32:4.
+    if ge /fp len /tokens
+        return
+            srStepDone false l/dcVal: }
+                with with /cur u32:0 /fp } u32:5 /savedStops
+                implode
+                    b""
+                    l/l/u8:
+                        b"Unclosed 'structNew " /rawT
+                        b"' constructor starting at "
+                        fmtSpan /line /col
+                    }.
+    const lexTok/nt get /tokens /fp.
+    if eq field /nt u32:0 } /tokDoubleColon
+        const srState/doneCur
+            with
+                setSrPosAndBlock /cur add /fp u64:1 } false
+                u32:5
+                /savedStops.
+        if eq /fCount u64:0
+            return
+                srStepDone false l/dcVal: } /doneCur
+                    implode
+                        b""
+                        l/l/u8:
+                            b"'structNew " /rawT b"' at "
+                            fmtSpan /line /col
+                            concat
+                                b" must supply at least one "
+                                b"field initializer"
+                            }.
+        const buf/dcVal/out
+            bufNew dcVal:
+                add len /targetToks } add len /fToks } u64:4.
+        bufPush /out /dcBeginNamedStructValue.
+        bufExtend /out /targetToks.
+        bufExtend /out /fToks.
+        bufPush /out /dcEndNamedStructValue.
+        return srStepDone true bufFreeze /out } /doneCur b"".
+    if ne field /nt u32:0 } /tokWord
+        return
+            srStepDone false l/dcVal: }
+                with with /cur u32:0 /fp } u32:5 /savedStops
+                implode
+                    b""
+                    l/l/u8:
+                        concat
+                            b"Expected '<field>:' or "
+                            b"'}' in 'structNew "
+                        /rawT b"' at "
+                        fmtSpan field /nt u32:5 } field /nt u32:6
+                    }.
+    const tup: b l/u8 }/fss stripSuffixBytes field /nt u32:1 } b":".
+    if not field /fss u32:0
+        return
+            srStepDone false l/dcVal: }
+                with with /cur u32:0 /fp } u32:5 /savedStops
+                implode
+                    b""
+                    l/l/u8:
+                        b"Expected ':' after field identifier '"
+                        field /nt u32:1
+                        b"' in 'structNew " /rawT b"' at "
+                        fmtSpan field /nt u32:5 } field /nt u32:6
+                    }.
+    const l/u8/fname field /fss u32:1.
+    const l/u8/fErr
+        checkValidIdent /fname
+            field /nt u32:5
+            field /nt u32:6
+            b"named struct field".
+    if gt len /fErr } u64:0
+        return
+            srStepDone false l/dcVal: }
+                with with /cur u32:0 /fp } u32:5 /savedStops
+                /fErr.
+    const l/dcVal/nextFToks
+        concat
+            concat /fToks l/dcVal: /dcNamedStructFieldInit }
+            tokIdent /fname.
+    srStepNeedExpr with /cur u32:0 add /fp u64:1 } } /enclosingIsVoid
+        u8:3
+        structNew srSavedFrame:
+            /fCount /line /col u64:0 /enclosingIsVoid false
+            /targetToks /nextFToks /rawT /savedStops /cur
+            l/tup: l/dcVal l/dcVal }: }
+        }.
+
+: Resumes `structNew` after field initializer value (`frameKind = 3`).
+v/srParseStep/resumeStructNewVal l/lexTok/tokens srSavedFrame/sf
+        srParseStep/child
+    const l/u64/savedStops field /sf u32:9.
+    if not field /child u32:1
+        return
+            srStepDone false l/dcVal: }
+                with field /child u32:5 } u32:5 /savedStops
+                field /child u32:6.
+    const l/dcVal/nextFToks
+        concat field /sf u32:7 } field /child u32:3.
+    stepStructNewLoop /tokens field /child u32:5 } /savedStops
+        field /sf u32:6 } /nextFToks add field /sf u32:0 } u64:1
+        field /sf u32:8 } field /sf u32:1 } field /sf u32:2
+        field /sf u32:4.
+
+: Resumes `tupNew:` after collecting elements (`frameKind = 4`).
+v/srParseStep/resumeTupNew srParseStep/child
+    if not field /child u32:1
+        return
+            srStepDone false l/dcVal: } field /child u32:5
+                field /child u32:6.
+    const l/l/dcVal/items field /child u32:4.
+    const u64/cnt len /items.
+    const buf/dcVal/out
+        bufNew dcVal: add mul /cnt u64:4 } u64:6.
+    bufPush /out /dcBeginTuple.
+    bufExtend /out tokDcNumberU64 /cnt.
+    let u64/i u64:0.
+    while lt /i /cnt
+        if gt /i u64:0 } bufPush /out /dcListElementSeparator.
+        bufExtend /out get /items /i.
+        set /i add /i u64:1.
+    bufPush /out /dcEndTuple.
+    srStepDone true bufFreeze /out } field /child u32:5 } b"".
+
+: Parses `tupNew:`, `tupNew`, or `structNew` in StageR 3 ->
+: `srParseStep`.
+: @dc l8590017588
+pub v/srParseStep/parseSr3TupOrStructNewExpr l/lexTok/tokens
+        srState/st
+        l/u8/word u64/line u64/col b/enclosingIsVoid
+    if eq /word b"tupNew"
+        return
+            srStepDone false l/dcVal: } /st
+                implode
+                    b""
+                    l/l/u8:
+                        concat
+                            b"Missing ':' after 'tupNew' "
+                            b"(write 'tupNew: ... }') at "
+                        fmtSpan /line /col
+                    }.
+    if eq /word b"tupNew:"
+        return
+            srStepNeedExprList /st
+                implode
+                    b""
+                    l/l/u8:
+                        b"Unclosed 'tupNew:' constructor starting at "
+                        fmtSpan /line /col
+                    }
+                /enclosingIsVoid
+                u8:4
+                /emptySrSavedFrame.
+    parseSr3StructNewExpr /tokens /st /line /col /enclosingIsVoid.
+
+: Resumes `field` or `with` after base expression (`frameKind = 5`).
+v/srParseStep/resumeFieldOrWithBase l/lexTok/tokens srSavedFrame/sf
+        srParseStep/child
+    const l/u64/savedOpen field /sf u32:9.
+    const u64/line field /sf u32:0.
+    const u64/col field /sf u32:1.
+    const u64/contThresh field /sf u32:2.
+    const b/isField field /sf u32:4.
+    const b/enclosingIsVoid field /sf u32:5.
+    if not field /child u32:1
+        return
+            srStepDone false l/dcVal: }
+                restoreSrOpenCalls field /child u32:5 } /savedOpen
+                field /child u32:6.
+    const srState/cur
+        restoreSrOpenCalls field /child u32:5 } /savedOpen.
+    const l/dcVal/baseToks field /child u32:3.
+    const tup: b b l/dcVal u64 l/u8 }/fs
+        parseSr3FieldSelector /tokens
+            field /cur u32:0
+            /line
+            /col
+            if /isField
+                b"field".
+            else
+                b"with".
+    if not field /fs u32:0
+        return
+            srStepDone false l/dcVal: }
+                with /cur u32:0 field /fs u32:3
+                field /fs u32:4.
+    const b/isNamed field /fs u32:1.
+    const l/dcVal/selToks field /fs u32:2.
+    const srState/stAfter with /cur u32:0 field /fs u32:3.
+    if /isField
+        const tup: b srState l/u8 }/fin
+            finishSrFixedCall /tokens /stAfter /line /col /contThresh
+                b"field".
+        if not field /fin u32:0
+            return
+                srStepDone false l/dcVal: } /stAfter
+                    field /fin u32:2.
+        const dcVal/op
+            if /isNamed
+                /dcGetNamedFieldOp.
+            else
+                /dcGetPositionalFieldOp.
+        return
+            srStepDone true
+                concat concat l/dcVal: /op } /baseToks } /selToks
+                field /fin u32:1
+                b"".
+    const tup: b srState l/u8 }/c3
+        ensureSrOpenBeforeOperand /tokens
+            pushSrOpenCall /stAfter /line
+            /line
+            /col
+            /contThresh
+            b"with"
+            b"replacement value".
+    if not field /c3 u32:0
+        return
+            srStepDone false l/dcVal: }
+                restoreSrOpenCalls field /c3 u32:1 } /savedOpen
+                field /c3 u32:2.
+    srStepNeedExpr field /c3 u32:1 } /enclosingIsVoid u8:6
+        structNew srSavedFrame:
+            /line /col /contThresh u64:0 /isNamed false /baseToks
+            /selToks b"" /savedOpen /stAfter
+            l/tup: l/dcVal l/dcVal }: }
+        }.
+
+: Resumes `with` after replacement value (`frameKind = 6`).
+v/srParseStep/resumeWithVal l/lexTok/tokens srSavedFrame/sf
+        srParseStep/child
+    const l/u64/savedOpen field /sf u32:9.
+    if not field /child u32:1
+        return
+            srStepDone false l/dcVal: }
+                restoreSrOpenCalls field /child u32:5 } /savedOpen
+                field /child u32:6.
+    const srState/doneW
+        restoreSrOpenCalls field /child u32:5 } /savedOpen.
+    const tup: b srState l/u8 }/finW
+        finishSrFixedCall /tokens
+            /doneW
+            field /sf u32:0
+            field /sf u32:1
+            field /sf u32:2
+            b"with".
+    if not field /finW u32:0
+        return srStepDone false l/dcVal: } /doneW field /finW u32:2.
+    const b/isNamed field /sf u32:4.
+    const dcVal/op
+        if /isNamed
+            /dcWithNamedFieldOp.
+        else
+            /dcWithPositionalFieldOp.
+    srStepDone true
+        concat
+            concat
+                concat l/dcVal: /op } field /sf u32:6
+                field /sf u32:7
+            field /child u32:3
+        field /finW u32:1
+        b"".
+
+: Parses `field` or `with` in StageR 3 -> `srParseStep`.
+: @dc l8590017589
+pub v/srParseStep/parseSr3FieldOrWithExpr l/lexTok/tokens srState/st
+        u64/headTokIdx l/u8/word u64/line u64/col b/enclosingIsVoid
+    const b/isField eq /word b"field".
+    const l/u64/savedOpen field /st u32:4.
+    const tup: u64 u64 u64 }/ct
+        computeCallContThreshold /tokens /savedOpen /headTokIdx /line.
+    const tup: b srState l/u8 }/c1
+        ensureSrOpenBeforeOperand /tokens
+            pushSrOpenCall /st /line
+            /line
+            /col
+            field /ct u32:2
+            if /isField
+                b"field".
+            else
+                b"with".
+            b"target struct".
+    if not field /c1 u32:0
+        return
+            srStepDone false l/dcVal: }
+                restoreSrOpenCalls field /c1 u32:1 } /savedOpen
+                field /c1 u32:2.
+    srStepNeedExpr field /c1 u32:1 } /enclosingIsVoid u8:5
+        structNew srSavedFrame:
+            /line /col field /ct u32:2 } u64:0 /isField
+            /enclosingIsVoid l/dcVal: } l/dcVal: } b"" /savedOpen /st
+            l/tup: l/dcVal l/dcVal }: }
+        }.
+
+: Resumes `some` constructor args (`frameKind = 7`).
+v/srParseStep/resumeSomeCtorArgs srSavedFrame/sf srParseStep/child
+    if not field /child u32:1
+        return
+            srStepDone false l/dcVal: } field /child u32:5
+                field /child u32:6.
+    const l/l/dcVal/args field /child u32:4.
+    const l/u8/aerr
+        checkExactArity b"Option 'some'" field /sf u32:0
+            field /sf u32:1
+            u64:1 len /args.
+    if gt len /aerr } u64:0
+        return srStepDone false l/dcVal: } field /child u32:5 } /aerr.
+    const l/dcVal/out
+        concat
+            concat l/dcVal: /dcOptionSomeValue } field /sf u32:6
+            get /args u64:0.
+    srStepDone true wrapPropagateTokens /out field /sf u32:2
+        field /child u32:5 } b"".
+
+: Resumes `ok` / `err` constructor args (`frameKind = 8`).
+v/srParseStep/resumeResultCtorArgs srSavedFrame/sf srParseStep/child
+    if not field /child u32:1
+        return
+            srStepDone false l/dcVal: } field /child u32:5
+                field /child u32:6.
+    const l/l/dcVal/args field /child u32:4.
+    const b/isOk field /sf u32:4.
+    const l/u8/lbl
+        if /isOk
+            b"Result 'ok'".
+        else
+            b"Result 'err'".
+    const l/u8/aerr
+        checkExactArity /lbl field /sf u32:0 } field /sf u32:1 } u64:1
+            len /args.
+    if gt len /aerr } u64:0
+        return srStepDone false l/dcVal: } field /child u32:5 } /aerr.
+    const dcVal/rDc
+        if /isOk
+            /dcResultOkValue.
+        else
+            /dcResultErrValue.
+    const l/dcVal/out
+        concat
+            concat l/dcVal: /rDc } field /sf u32:6
+            get /args u64:0.
+    srStepDone true wrapPropagateTokens /out field /sf u32:2
+        field /child u32:5 } b"".
+
+: Parses compound type constructors (`option`/`result`).
+v/srParseStep/parseSr3CompoundCtor l/lexTok/tokens srState/st
+        u64/headTokIdx l/dcVal/tyToks l/u8/ctorKind u64/line
+        u64/col b/enclosingIsVoid u64/extraProps
+    const u64/tn len /tyToks.
+    if lt /tn u64:2
+        return
+            srStepDone
+                false l/dcVal: } /st
+                implode
+                    b""
+                    l/l/u8:
+                        b"Unexpected constructor ':" /ctorKind
+                        b"' for non-sum type at "
+                        fmtSpan /line /col
+                    }.
+    const u32/headSid dcShortId get /tyToks u64:0.
+    const l/dcVal/innerTy slice /tyToks u64:1 /tn.
+    if eq /headSid dcShortId /dcTypeOption
+        if eq /ctorKind b"none"
+            return
+                srStepDone
+                    true
+                    wrapPropagateTokens
+                        concat l/dcVal: /dcOptionNoneValue } /innerTy
+                        /extraProps
+                    /st b"".
+        if eq /ctorKind b"some"
+            return
+                srStepNeedOpenArgs /st /headTokIdx /line
+                    /enclosingIsVoid u8:7
+                    structNew srSavedFrame:
+                        /line /col /extraProps u64:0 false false
+                        /innerTy l/dcVal: } b"" l/u64: } /st
+                        l/tup: l/dcVal l/dcVal }: }
+                    }.
+        return
+            srStepDone
+                false l/dcVal: } /st
+                implode
+                    b""
+                    l/l/u8:
+                        b"Invalid option constructor ':" /ctorKind
+                        b"' at "
+                        fmtSpan /line /col
+                        b" (expected ':none' or ':some')"
+                    }.
+    if eq /headSid dcShortId /dcTypeResult
+        if or eq /ctorKind b"ok" } eq /ctorKind b"err"
+            return
+                srStepNeedOpenArgs /st /headTokIdx /line
+                    /enclosingIsVoid u8:8
+                    structNew srSavedFrame:
+                        /line /col /extraProps u64:0
+                        eq /ctorKind b"ok" } false /innerTy l/dcVal: }
+                        b"" l/u64: } /st l/tup: l/dcVal l/dcVal }: }
+                    }.
+        return
+            srStepDone
+                false l/dcVal: } /st
+                implode
+                    b""
+                    l/l/u8:
+                        b"Invalid result constructor ':" /ctorKind
+                        b"' at "
+                        fmtSpan /line /col
+                        b" (expected ':ok' or ':err')"
+                    }.
+    srStepDone
+        false l/dcVal: } /st
+        implode
+            b""
+            l/l/u8:
+                b"Unexpected constructor ':" /ctorKind
+                b"' for non-sum type at "
+                fmtSpan /line /col
+            }.
+
+: Tries StageR 3 colon-qualified expression forms (`dc:<sh>`,
+: `error:<tag>`, `option/T:...`, `result/T:...`, `Enum:variant`) ->
+: `(matched, ok, toks, nextState, errMsg)`.
+: @dc l8590017591
+pub v/tup: b srParseStep }/tryParseSr3ColonWordExpr
+        l/lexTok/tokens srState/st u64/headTokIdx l/u8/word u64/line
+        u64/col b/enclosingIsVoid
+    const tup: b u64 }/fc findByte /word u8:58.
+    if not field /fc u32:0
+        return
+            tupNew:
+                false
+                srStepDone true l/dcVal: } /st b""
+            }.
+    const u64/cidx field /fc u32:1.
+    const l/u8/prefix slice /word u64:0 /cidx.
+    const l/u8/suffix slice /word add /cidx u64:1 } len /word.
+    if eq /prefix b"dc"
+        if eq len /suffix } u64:0
+            return
+                tupNew:
+                    true
+                    srStepDone false l/dcVal: } /st
+                        implode
+                            b""
+                            l/l/u8:
+                                b"Empty Dc shorthand in 'dc:' at "
+                                fmtSpan /line /col
+                            }
+                }.
+        const tup: b dcVal l/u8 }/sh parseDcShorthand /suffix.
+        if not field /sh u32:0
+            return
+                tupNew:
+                    true
+                    srStepDone false l/dcVal: } /st field /sh u32:2
+                }.
+        return
+            tupNew:
+                true
+                srStepDone
+                    true
+                    tokEscapedLiteral /dcTypeAtomDc
+                        l/dcVal: field /sh u32:1 } }
+                    /st b""
+            }.
+    if eq /prefix b"error"
+        if not isValidSr3ErrorTag /suffix
+            return
+                tupNew:
+                    true
+                    srStepDone false l/dcVal: } /st
+                        implode
+                            b""
+                            l/l/u8:
+                                b"Unknown StageR error tag '" /word
+                                b"' at "
+                                fmtSpan /line /col
+                            }
+                }.
+        return
+            tupNew:
+                true
+                srStepDone
+                    true
+                    concat
+                        l/dcVal: /dcErrorTagValue }
+                        tokIdent /suffix
+                    /st b""
+            }.
+    if
+        or
+            eq len /suffix } u64:0
+            or
+                eq /prefix b"u8"
+                or
+                    eq /prefix b"i32"
+                    or
+                        eq /prefix b"u32"
+                        or
+                            eq /prefix b"i64"
+                            or
+                                eq /prefix b"u64"
+                                or
+                                    eq /prefix b"i128"
+                                    or
+                                        eq /prefix b"u128"
+                                        eq /prefix b"int"
+        return
+            tupNew:
+                false
+                srStepDone true l/dcVal: } /st b""
+            }.
+    const tup: b l/l/u8 }/tc parseTupOuterCtors /word true.
+    if field /tc u32:0
+        return
+            tupNew:
+                false
+                srStepDone true l/dcVal: } /st b""
+            }.
+    if
+        or
+            startsWithBytes /prefix b"option//"
+            startsWithBytes /prefix b"result//"
+        const tup: b l/dcVal l/u8 }/ty
+            parseSr3TypeSegs
+                explode b"//" /prefix
+                field /st u32:7
+                /line
+                /col.
+        if not field /ty u32:0
+            return
+                tupNew:
+                    true
+                    srStepDone false l/dcVal: } /st field /ty u32:2
+                }.
+        return
+            tupNew:
+                true
+                parseSr3CompoundCtor /tokens /st /headTokIdx
+                    field /ty u32:1 } /suffix /line /col
+                    /enclosingIsVoid u64:0
+            }.
+    let b/isIdentEnum false.
+    let l/dcVal/enumTargetToks l/dcVal: }.
+    const tup: b l/u8 }/dcp stripPrefixBytes /prefix b"dc//".
+    if field /dcp u32:0
+        const l/u8/shRaw field /dcp u32:1.
+        const tup: b u64 }/sl findByte /shRaw u8:47.
+        if not field /sl u32:0
+            const tup: b dcVal l/u8 }/sh parseDcShorthand /shRaw.
+            if not field /sh u32:0
+                return
+                    tupNew:
+                        true
+                        srStepDone false l/dcVal: } /st
+                            field /sh u32:2
+                    }.
+            set /enumTargetToks tokAtomDc field /sh u32:1.
+        else
+            return
+                tupNew:
+                    true
+                    srStepDone false l/dcVal: } /st
+                        implode
+                            b""
+                            l/l/u8:
+                                b"Invalid enum constructor '" /word
+                                b"' at "
+                                fmtSpan /line /col
+                            }
+                }.
+    else
+        const l/u8/eErr
+            checkValidIdent /prefix
+                /line
+                /col
+                b"enum constructor type".
+        if gt len /eErr } u64:0
+            return
+                tupNew:
+                    true
+                    srStepDone false l/dcVal: } /st /eErr
+                }.
+        set /isIdentEnum true.
+        set /enumTargetToks tokIdent /prefix.
+    const l/u8/vErr
+        checkValidIdent /suffix /line /col b"enum variant".
+    if gt len /vErr } u64:0
+        return
+            tupNew:
+                true
+                srStepDone false l/dcVal: } /st /vErr
+            }.
+    let b/knownLocal false.
+    let b/expPayload false.
+    if /isIdentEnum
+        const tup: b b b }/lk
+            lookupSr3LocalEnumVariant
+                field /st u32:8
+                field /st u32:9
+                /prefix
+                /suffix.
+        if field /lk u32:0
+            if not field /lk u32:1
+                return
+                    tupNew:
+                        true
+                        srStepDone false l/dcVal: } /st
+                            implode
+                                b""
+                                l/l/u8:
+                                    b"Unknown enum variant '" /word
+                                    b"' at "
+                                    fmtSpan /line /col
+                                }
+                    }.
+            set /knownLocal true.
+            set /expPayload field /lk u32:2.
+    tupNew:
+        true
+        srStepNeedOpenArgs /st /headTokIdx /line /enclosingIsVoid u8:9
+            structNew srSavedFrame:
+                /line /col u64:0 u64:0 /knownLocal /expPayload
+                /enumTargetToks tokIdent /suffix } /word l/u64: } /st
+                l/tup: l/dcVal l/dcVal }: }
+            }
+    }.
+
+: Resumes enum constructor args (`frameKind = 9`).
+v/srParseStep/resumeColonWordArgs srSavedFrame/sf srParseStep/child
+    if not field /child u32:1
+        return
+            srStepDone false l/dcVal: } field /child u32:5
+                field /child u32:6.
+    const l/l/dcVal/args field /child u32:4.
+    const u64/line field /sf u32:0.
+    const u64/col field /sf u32:1.
+    const b/knownLocal field /sf u32:4.
+    const b/expPayload field /sf u32:5.
+    const l/u8/word field /sf u32:8.
+    if /knownLocal
+        const u64/exp if /expPayload u64:1 u64:0.
+        const l/u8/aerr
+            checkExactArity
+                implode b"" l/l/u8: b"Enum constructor '" /word b"'" }
+                /line
+                /col
+                /exp
+                len /args.
+        if gt len /aerr } u64:0
+            return
+                srStepDone false l/dcVal: } field /child u32:5
+                    /aerr.
+    elif gt len /args } u64:1
+        return
+            srStepDone false l/dcVal: } field /child u32:5
+                implode
+                    b""
+                    l/l/u8:
+                        b"Enum constructor '" /word b"' at "
+                        fmtSpan /line /col
+                        b" expects at most 1 payload argument"
+                    }.
+    const l/dcVal/payToks
+        if eq len /args } u64:1
+            get /args u64:0.
+        else
+            l/dcVal: /dcOptionalAbsent }.
+    srStepDone true
+        concat
+            concat
+                concat l/dcVal: /dcEnumVariantValue } field /sf u32:6
+                field /sf u32:7
+            /payToks
+        field /child u32:5
+        b"".
+
+: Parses `tup:`-prefixed literals, constructors, and value refs.
+v/srParseStep/parseSr3TupPrefixedExpr
+        l/lexTok/tokens srState/st u64/line u64/col b/enclosingIsVoid
+    const tup: b l/dcVal lexTok u64 l/u8 }/tp
+        parseSr3Type /tokens
+            sub field /st u32:0 } u64:1
+            field /st u32:7
+            b"tuple type".
+    if not field /tp u32:0
+        return
+            srStepDone false l/dcVal: }
+                with /st u32:0 field /tp u32:3
+                field /tp u32:4
+            .
+    const lexTok/closeTok field /tp u32:2.
+    const u64/pAfter field /tp u32:3.
+    if ge /pAfter len /tokens
+        return
+            srStepDone false l/dcVal: }
+                with /st u32:0 /pAfter
+                implode
+                    b""
+                    l/l/u8:
+                        concat
+                            b"Expected '//name', '//dc//"
+                            b"<shorthand>', or constructor suffix at "
+                        fmtSpan
+                            field /closeTok u32:5
+                            field /closeTok u32:6
+                    }
+            .
+    const lexTok/nt get /tokens /pAfter.
+    if
+        not
+            and
+                eq field /nt u32:5 } field /closeTok u32:5
+                and
+                    eq field /nt u32:6 } field /closeTok u32:7
+                    eq field /nt u32:0 } /tokWord
+        return
+            srStepDone false l/dcVal: }
+                with /st u32:0 /pAfter
+                implode
+                    b""
+                    l/l/u8:
+                        concat
+                            b"Expected suffix attached w"
+                            b"ith no whitespace after tuple type at "
+                        fmtSpan
+                            field /closeTok u32:5
+                            field /closeTok u32:6
+                    }
+            .
+    const l/u8/sw field /nt u32:1.
+    if eq /sw b":"
+        const tup: b l/dcVal }/ul
+            unwrapListTypeTokens field /tp u32:1.
+        if not field /ul u32:0
+            return
+                srStepDone false l/dcVal: }
+                    with /st u32:0 /pAfter
+                    implode
+                        b""
+                        l/l/u8:
+                            concat
+                                b"Unexpected ':' list constructor "
+                                concat
+                                    b"suffix after non-li"
+                                    b"st tuple type at "
+                            fmtSpan field /nt u32:5 } field /nt u32:6
+                        }
+                .
+        return
+            srStepNeedExprList with /st u32:0 add /pAfter u64:1
+                implode
+                    b""
+                    l/l/u8:
+                        b"Unclosed 'tup:' list literal starting at "
+                        fmtSpan /line /col
+                    }
+                /enclosingIsVoid
+                u8:34
+                structNew srSavedFrame:
+                    u64:0 u64:0 u64:0 u64:0 false false
+                    field /ul u32:1 } l/dcVal: } b"" l/u64: } /st
+                    l/tup: l/dcVal l/dcVal }: }
+                }.
+    const tup: b l/u8 }/ctorPref stripPrefixBytes /sw b":".
+    if field /ctorPref u32:0
+        const tup: l/u8 u64 }/sp
+            stripWordProps field /ctorPref u32:1 } true.
+        return
+            parseSr3CompoundCtor /tokens
+                with /st u32:0 add /pAfter u64:1
+                /pAfter
+                field /tp u32:1
+                field /sp u32:0
+                field /nt u32:5
+                field /nt u32:6
+                /enclosingIsVoid
+                field /sp u32:1.
+    const tup: l/u8 u64 }/sp stripWordProps /sw true.
+    const l/u8/rawTarget field /sp u32:0.
+    const u64/sfxProps field /sp u32:1.
+    const tup: b l/u8 }/dcp stripPrefixBytes /rawTarget b"//dc//".
+    if field /dcp u32:0
+        const tup: b dcVal l/u8 }/sh
+            parseDcShorthand field /dcp u32:1.
+        if not field /sh u32:0
+            return
+                srStepDone false l/dcVal: }
+                    with /st u32:0 /pAfter
+                    field /sh u32:2
+                .
+        return
+            srStepDone true
+                wrapPropagateTokens
+                    concat
+                        concat
+                            l/dcVal: /dcTypedValueRef }
+                            field /tp u32:1
+                        tokAtomDc field /sh u32:1
+                    /sfxProps
+                with /st u32:0 add /pAfter u64:1
+                b""
+            .
+    const tup: b l/u8 }/slp stripPrefixBytes /rawTarget b"//".
+    if not field /slp u32:0
+        return
+            srStepDone false l/dcVal: }
+                with /st u32:0 /pAfter
+                implode
+                    b""
+                    l/l/u8:
+                        concat
+                            b"Expected '//name' or '//dc"
+                            b"//<shorthand>' after tuple type at "
+                        fmtSpan field /nt u32:5 } field /nt u32:6
+                    }
+            .
+    const l/u8/bname field /slp u32:1.
+    const tup: b u64 }/hasSl findByte /bname u8:47.
+    if field /hasSl u32:0
+        return
+            srStepDone false l/dcVal: }
+                with /st u32:0 /pAfter
+                implode
+                    b""
+                    l/l/u8:
+                        b"Invalid binding after tuple type at "
+                        fmtSpan field /nt u32:5 } field /nt u32:6
+                    }
+            .
+    const l/u8/idErr
+        checkValidIdent /bname
+            field /nt u32:5
+            field /nt u32:6
+            b"binding".
+    if gt len /idErr } u64:0
+        return
+            srStepDone false l/dcVal: }
+                with /st u32:0 /pAfter
+                /idErr
+            .
+    srStepDone true
+        wrapPropagateTokens
+            concat
+                concat l/dcVal: /dcTypedValueRef } field /tp u32:1
+                tokIdent /bname
+            /sfxProps
+        with /st u32:0 add /pAfter u64:1
+        b""
+    .
+
+: Parses a single-line inline anonymous routine body (`... }` on
+: `openLine`) -> `(ok, bodyToks, closeLine, nextState, errMsg)`.
+: @dc l8590017593
+: Resumes `tup:` list literal after elements (`frameKind = 34`).
+v/srParseStep/resumeTupPrefixedList srSavedFrame/sf srParseStep/child
+    if not field /child u32:1
+        return
+            srStepDone false l/dcVal: } field /child u32:5
+                field /child u32:6.
+    const l/l/dcVal/items field /child u32:4.
+    const l/dcVal/innerTy field /sf u32:6.
+    const buf/dcVal/out
+        bufNew dcVal:
+            add len /innerTy } add mul len /items } u64:4 } u64:4.
+    bufPush /out /dcBeginStagelList.
+    bufExtend /out /innerTy.
+    foreach l/dcVal/it: /items
+        bufExtend /out /it.
+    bufPush /out /dcEndStagelList.
+    srStepDone true
+        wrapPropagateTokens bufFreeze /out } field /sf u32:0
+        field /child u32:5 } b"".
+
+: Resumes `dc/<shorthand>` routine call args (`frameKind = 35`).
+v/srParseStep/resumeDcCallArgs srSavedFrame/sf srParseStep/child
+    if not field /child u32:1
+        return
+            srStepDone false l/dcVal: } field /child u32:5
+                field /child u32:6.
+    const l/l/dcVal/args field /child u32:4.
+    const u64/line field /sf u32:0.
+    const u64/col field /sf u32:1.
+    const b/isEnc field /sf u32:4.
+    const l/u8/word field /sf u32:8.
+    const srState/origSt field /sf u32:10.
+    if /isEnc
+        const l/u64/enc field /origSt u32:2.
+        const l/b/encSl field /origSt u32:3.
+        if eq len /enc } u64:0
+            return
+                srStepDone false l/dcVal: } field /child u32:5
+                    implode
+                        b""
+                        l/l/u8:
+                            concat
+                                b"Enclosing-routine reference '"
+                                /word
+                            b"' at "
+                            fmtSpan /line /col
+                            concat
+                                b" is only allowed inside "
+                                b"a routine body"
+                        }.
+        const u64/topIdx sub len /enc } u64:1.
+        const l/u8/aerr
+            checkSr3CallArity
+                implode b"" l/l/u8: b"Routine '" /word b"'" }
+                /line
+                /col
+                get /enc /topIdx
+                get /encSl /topIdx
+                len /args.
+        if gt len /aerr } u64:0
+            return
+                srStepDone
+                    false l/dcVal: } field /child u32:5 } /aerr.
+    const buf/dcVal/out
+        bufNew dcVal: add mul len /args } u64:4 } u64:4.
+    bufPush /out /dcBeginRoutineCall.
+    bufExtend /out field /sf u32:6.
+    foreach l/dcVal/a: /args
+        bufExtend /out /a.
+    bufPush /out /dcEndRoutineCall.
+    srStepDone true bufFreeze /out } field /child u32:5 } b"".
+
+: Parses a `dc/<shorthand>` routine call in StageR 3 -> `srParseStep`.
+: @dc l8590017596
+v/srParseStep/parseSr3DcCallExpr l/lexTok/tokens srState/st
+        u64/headTokIdx l/u8/word l/u8/shRaw u64/line u64/col
+        b/enclosingIsVoid
+    const tup: b dcVal l/u8 }/sh parseDcShorthand /shRaw.
+    if not field /sh u32:0
+        return srStepDone false l/dcVal: } /st field /sh u32:2.
+    const dcVal/dc field /sh u32:1.
+    srStepNeedOpenArgs /st /headTokIdx /line /enclosingIsVoid u8:35
+        structNew srSavedFrame:
+            /line /col u64:0 u64:0 isEnclosingRoutineDc /dc } false
+            tokAtomDc /dc } l/dcVal: } /word l/u64: } /st
+            l/tup: l/dcVal l/dcVal }: }
+        }.
+
+: Parses tail-word literals, lists, calls, and value refs.
+pub v/srParseStep/parseSr3TailWordExpr l/lexTok/tokens
+        srState/st u64/headTokIdx l/u8/word u64/line u64/col
+        b/enclosingIsVoid
+    const tup: b b l/dcVal l/u8 }/intLit
+        parseFixedTypedIntTokens /word /line /col true.
+    if field /intLit u32:0
+        if not field /intLit u32:1
+            return
+                srStepDone false l/dcVal: } /st field /intLit u32:3.
+        return srStepDone true field /intLit u32:2 } /st b"".
+    const tup: b b l/dcVal l/u8 }/bigLit
+        parseBigIntLiteralTokens /word /line /col.
+    if field /bigLit u32:0
+        if not field /bigLit u32:1
+            return
+                srStepDone
+                    false l/dcVal: } /st field /bigLit u32:3 }.
+        return srStepDone true field /bigLit u32:2 } /st b"".
+    const tup: b b l/dcVal l/u8 }/lo
+        parseSr3ListOpener /word field /st u32:7 } /line /col.
+    if field /lo u32:0
+        if not field /lo u32:1
+            return srStepDone false l/dcVal: } /st field /lo u32:3 }.
+        return
+            srStepNeedExprList /st
+                implode
+                    b""
+                    l/l/u8:
+                        b"Unclosed list literal '" /word
+                        b"' starting at "
+                        fmtSpan /line /col
+                    }
+                /enclosingIsVoid
+                u8:36
+                structNew srSavedFrame:
+                    u64:0 u64:0 u64:0 u64:0 false false
+                    field /lo u32:2 } l/dcVal: } b"" l/u64: } /st
+                    l/tup: l/dcVal l/dcVal }: }
+                }.
+    const tup: b l/l/u8 }/tupCtor parseTupOuterCtors /word true.
+    if field /tupCtor u32:0
+        return
+            parseSr3TupPrefixedExpr /tokens
+                /st
+                /line
+                /col
+                /enclosingIsVoid.
+    if startsWithBytes /word b"v//"
+        return
+            parseSr3InlineAnonCall /tokens
+                /st
+                /headTokIdx
+                /word
+                /line
+                /col
+                /enclosingIsVoid.
+    const tup: b u64 }/hasSlash findByte /word u8:47.
+    if field /hasSlash u32:0
+        const tup: b l/u8 }/dcCall stripPrefixBytes /word b"dc//".
+        if field /dcCall u32:0
+            const l/u8/shRaw field /dcCall u32:1.
+            const tup: b u64 }/sl2 findByte /shRaw u8:47.
+            if not field /sl2 u32:0
+                const tup: b dcVal l/u8 }/shOk
+                    parseDcShorthand /shRaw.
+                if field /shOk u32:0
+                    return
+                        parseSr3DcCallExpr /tokens
+                            /st
+                            /headTokIdx
+                            /word
+                            /shRaw
+                            /line
+                            /col
+                            /enclosingIsVoid.
+        const tup: b l/dcVal l/u8 }/vr
+            parseSr3ValueRefWord /word field /st u32:7 } /line /col.
+        if not field /vr u32:0
+            return srStepDone false l/dcVal: } /st field /vr u32:2 }.
+        return srStepDone true field /vr u32:1 } /st b"".
+    const l/u8/idErr checkValidIdent /word /line /col b"routine call".
+    if gt len /idErr } u64:0
+        return srStepDone false l/dcVal: } /st /idErr.
+    const tup: b u64 b b }/vb lookupSr3Verb field /st u32:1 } /word.
+    if not field /vb u32:0
+        return
+            srStepDone false l/dcVal: } /st
+                implode
+                    b""
+                    l/l/u8:
+                        b"Unknown routine '" /word b"' at "
+                        fmtSpan /line /col
+                    }.
+    srStepNeedOpenArgs /st /headTokIdx /line /enclosingIsVoid u8:37
+        structNew srSavedFrame:
+            /line /col field /vb u32:1 } u64:0 field /vb u32:2
+            field /vb u32:3 } l/dcVal: } l/dcVal: } /word l/u64: } /st
+            l/tup: l/dcVal l/dcVal }: }
+        }.
+
+: Resumes tail list literal (`frameKind = 36`).
+v/srParseStep/resumeTailListExpr srSavedFrame/sf srParseStep/child
+    if not field /child u32:1
+        return
+            srStepDone false l/dcVal: } field /child u32:5
+                field /child u32:6.
+    const l/l/dcVal/items field /child u32:4.
+    const l/dcVal/elemTy field /sf u32:6.
+    const buf/dcVal/out
+        bufNew dcVal:
+            add len /elemTy } add mul len /items } u64:4 } u64:4.
+    bufPush /out /dcBeginStagelList.
+    bufExtend /out /elemTy.
+    foreach l/dcVal/it: /items
+        bufExtend /out /it.
+    bufPush /out /dcEndStagelList.
+    srStepDone true bufFreeze /out } field /child u32:5 } b"".
+
+: Resumes tail routine call (`frameKind = 37`).
+v/srParseStep/resumeTailCallExpr srSavedFrame/sf srParseStep/child
+    if not field /child u32:1
+        return
+            srStepDone false l/dcVal: } field /child u32:5
+                field /child u32:6.
+    const u64/line field /sf u32:0.
+    const u64/col field /sf u32:1.
+    const u64/arity field /sf u32:2.
+    const b/isSlurpy field /sf u32:4.
+    const b/isVar field /sf u32:5.
+    const l/u8/word field /sf u32:8.
+    const l/l/dcVal/args field /child u32:4.
+    if not /isVar
+        const l/u8/aerr
+            checkSr3CallArity
+                implode b"" l/l/u8: b"Routine '" /word b"'" }
+                /line
+                /col
+                /arity
+                /isSlurpy
+                len /args.
+        if gt len /aerr } u64:0
+            return
+                srStepDone false l/dcVal: } field /child u32:5
+                    /aerr.
+    const buf/dcVal/out
+        bufNew dcVal: add mul len /args } u64:4 } u64:4.
+    bufPush /out /dcBeginRoutineCall.
+    bufExtend /out tokIdent /word.
+    foreach l/dcVal/a: /args
+        bufExtend /out /a.
+    bufPush /out /dcEndRoutineCall.
+    srStepDone true bufFreeze /out } field /child u32:5 } b"".
+
+: Dispatches trampoline resume frames `1..9` and `34..37` for
+: `expr_forms`.
+pub v/srParseStep/resumeSr3FormsFrame l/lexTok/tokens u8/frameKind
+        srSavedFrame/sf srParseStep/child
+    if eq /frameKind u8:1 } return resumeUnwrapArgs /sf /child.
+    if eq /frameKind u8:2
+        return resumeTypeArgOpVal /tokens /sf /child.
+    if eq /frameKind u8:3
+        return resumeStructNewVal /tokens /sf /child.
+    if eq /frameKind u8:4 } return resumeTupNew /child.
+    if eq /frameKind u8:5
+        return resumeFieldOrWithBase /tokens /sf /child.
+    if eq /frameKind u8:6 } return resumeWithVal /tokens /sf /child.
+    if eq /frameKind u8:7 } return resumeSomeCtorArgs /sf /child.
+    if eq /frameKind u8:8 } return resumeResultCtorArgs /sf /child.
+    if eq /frameKind u8:9 } return resumeColonWordArgs /sf /child.
+    if eq /frameKind u8:34 } return resumeTupPrefixedList /sf /child.
+    if eq /frameKind u8:35 } return resumeDcCallArgs /sf /child.
+    if eq /frameKind u8:36 } return resumeTailListExpr /sf /child.
+    resumeTailCallExpr /sf /child.

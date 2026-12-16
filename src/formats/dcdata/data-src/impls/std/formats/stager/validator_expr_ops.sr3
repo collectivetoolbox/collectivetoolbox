@@ -1,0 +1,426 @@
+: SPDX-License-Identifier: AGPL-3.0-or-later
+:
+: This file is part of Collective Toolbox, a database and document
+: workspace and utilities.
+: Copyright (C) 2026 Collective Toolbox Developers
+: Contact: info@collectivetoolbox.com
+:
+: This program is free software: you can redistribute it and/or modify
+: it under the terms of the GNU Affero General Public License as
+: published by the Free Software Foundation, either version 3 of the
+: License, or (at your option) any later version.
+:
+: This program is distributed in the hope that it will be useful, but
+: WITHOUT ANY WARRANTY; without even the implied warranty of
+: MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
+: Affero General Public License for more details.
+:
+: You should have received a copy of the GNU Affero General Public
+: License along with this program.  If not, see
+: <https://www.gnu.org/licenses/>.
+
+: Unary, binary, and ternary operator type-checking helpers
+: for StageR 3 (`std/formats/stager/validator_expr_ops`).
+ns std/formats/stager/validator_expr_ops.
+use std/dctf:
+    dcShortId
+}.
+use std/dc:
+    dcLogicalAndOp dcLogicalOrOp dcSeqGetOp dcSeqLenOp dcSeqSliceOp
+    dcStagelBufExtend dcStagelBufFreeze dcStagelBufPush
+    dcTotalBufSetOp dcTotalSeqGetOp dcTotalSeqSliceOp
+}.
+use std/dcs:
+    cat
+}.
+use std/formats/stager/ast:
+    srSpan srTypeKind srType srExpr ekUnary ekBinary ekTernary
+    mkPrimType mkUnaryType
+}.
+use std/formats/stager/validator_types:
+    formatSpan typesCompatible
+}.
+use std/formats/stager/validator_decls:
+    srModuleSymReg lookupRoutineCands
+}.
+use std/formats/stager/validator_flow:
+    srFlowState srBodyCtx srModValState srExprCheckOk vExprCheckRes
+    u64ListUnion intersectFlowStates forkChildCtx unarySidAllowedIn
+    binarySidAllowedIn ternarySidAllowedIn
+}.
+use std/formats/stager/validator_refs:
+    resolveIdentOverloadCall
+}.
+use std/formats/stager/validator_ops:
+    checkUnaryOpType checkBinaryOpType checkSliceOpType
+}.
+
+: Validates `ekUnary` (including `len`, `bufFreeze`, and general unary
+: operators).
+: @dc l8590018142
+pub v/vExprCheckRes/checkUnaryOperatorExpr srModValState/initVst
+        srFlowState/initFlow srBodyCtx/initCtx srExpr/expr
+        srExprCheckOk/opndOk
+    const u32/sid field /expr auxU32:.
+    const srSpan/sp field /expr span:.
+    const srModuleSymReg/reg field /initVst reg:.
+    const b/isSr field /reg isStageR:.
+    const srType/neverTy mkPrimType srTypeKind:primNever.
+    const srType/u64Ty mkPrimType srTypeKind:primU64.
+    if not unarySidAllowedIn /sid /isSr
+        return
+            vExprCheckRes:err
+                cat "Forbidden unary operator at " formatSpan /sp.
+    const srExpr/opnd
+        match get field /expr args: } u64:0
+            case some srExpr/e: /e.
+            case none: return vExprCheckRes:err "Malformed unary".
+    if eq /sid dcShortId /dcSeqLenOp
+        const srExprCheckOk/lok
+            /opndOk.
+        const srType/ot field /lok ty:.
+        if eq /ot /neverTy
+            const srType/rt if /isSr /neverTy /u64Ty.
+            return vExprCheckRes:ok with /lok ty: /rt.
+        const b/ok
+            match field /ot kind:
+                case list: true.
+                case buf: true.
+                case primDcs: /isSr.
+                else false.
+        if not /ok
+            return
+                vExprCheckRes:err
+                    cat
+                        "'len' requires sequence or buffer at "
+                        formatSpan /sp.
+        return vExprCheckRes:ok with /lok ty: /u64Ty.
+    if eq /sid dcShortId /dcStagelBufFreeze
+        const srExprCheckOk/fok
+            /opndOk.
+        if eq field /fok ty: } /neverTy
+            return vExprCheckRes:ok with /fok ty: /neverTy.
+        match field field /fok ty: } kind:
+            case buf:
+                match get field field /fok ty: } args: } u64:0
+                    case some srType/inT:
+                        return
+                            vExprCheckRes:ok
+                                with /fok ty:
+                                    mkUnaryType
+                                        srTypeKind:list
+                                        /inT.
+                    case none:
+                        return vExprCheckRes:err "Malformed buf".
+            else
+                return
+                    vExprCheckRes:err
+                        cat
+                            "'bufFreeze' requires 'buf//T' at "
+                            formatSpan /sp.
+    const srExprCheckOk/uok /opndOk.
+    checkUnaryOpType
+        field /uok vst:
+        field /uok flow:
+        field /uok ctx:
+        /sid
+        field /uok ty:
+        /sp.
+
+: Validates `ekBinary` (including short-circuit `and`/`or` and
+: `bufPush`/`bufExtend`/`get`).
+: @dc l8590018143
+pub v/vExprCheckRes/checkBinaryOperatorExpr srModValState/initVst
+        srFlowState/initFlow srBodyCtx/initCtx srExpr/expr
+        srExprCheckOk/lokIn srExprCheckOk/rokIn
+    const u32/sid field /expr auxU32:.
+    const srSpan/sp field /expr span:.
+    const srModuleSymReg/reg field /initVst reg:.
+    const b/isSr field /reg isStageR:.
+    const srType/neverTy mkPrimType srTypeKind:primNever.
+    const srType/voidTy mkPrimType srTypeKind:primVoid.
+    const srType/bTy mkPrimType srTypeKind:primB.
+    const srType/u64Ty mkPrimType srTypeKind:primU64.
+    if not binarySidAllowedIn /sid /isSr
+        return
+            vExprCheckRes:err
+                cat "Forbidden binary operator at " formatSpan /sp.
+    const srExpr/lhs
+        match get field /expr args: } u64:0
+            case some srExpr/e: /e.
+            case none: return vExprCheckRes:err "Malformed binary".
+    const srExpr/rhs
+        match get field /expr args: } u64:1
+            case some srExpr/e: /e.
+            case none: return vExprCheckRes:err "Malformed binary".
+    if
+        or
+            eq /sid dcShortId /dcLogicalAndOp
+            eq /sid dcShortId /dcLogicalOrOp
+        const srExprCheckOk/lok
+            /lokIn.
+        if
+            not
+                or
+                    eq field /lok ty: } /bTy
+                    eq field /lok ty: } /neverTy
+            return
+                vExprCheckRes:err
+                    cat "'and'//'or' requires 'b' at " formatSpan /sp.
+        const srBodyCtx/baseCtx field /lok ctx:.
+        const srFlowState/baseFlow field /lok flow:.
+        const srExprCheckOk/rok
+            match
+                checkExpr
+                    field /lok vst:
+                    /baseFlow
+                    forkChildCtx /baseCtx
+                        false
+                        field /baseCtx loopDepth:
+                        field /baseCtx loopProtectedBufs:
+                    /rhs
+                case ok srExprCheckOk/o: /o.
+                case err s/e: return vExprCheckRes:err /e.
+        if
+            not
+                or
+                    eq field /rok ty: } /bTy
+                    eq field /rok ty: } /neverTy
+            return
+                vExprCheckRes:err
+                    cat "'and'//'or' requires 'b' at " formatSpan /sp.
+        const srBodyCtx/nctx
+            with
+                with /baseCtx capturedReads:
+                    u64ListUnion
+                        field /baseCtx capturedReads:
+                        field
+                            field
+                                /rok
+                                ctx:
+                            capturedReads:
+                calledNested:
+                u64ListUnion
+                    field /baseCtx calledNested:
+                    field field /rok ctx: } calledNested:.
+        const srType/rt
+            if eq field /lok ty: } /neverTy } /neverTy /bTy.
+        return
+            vExprCheckRes:ok
+                structNew srExprCheckOk:
+                    vst: field /rok vst:
+                    flow:
+                        intersectFlowStates /baseFlow field /rok flow:
+                    ctx: /nctx
+                    ty: /rt
+                }.
+    if
+        or
+            eq /sid dcShortId /dcStagelBufPush
+            eq /sid dcShortId /dcStagelBufExtend
+        const s/opn
+            if eq /sid dcShortId /dcStagelBufPush
+                "bufPush".
+            else
+                "bufExtend".
+        const srExprCheckOk/bok
+            /opndOk.
+        const srExprCheckOk/vok /rokIn.
+        if eq field /bok ty: } /neverTy
+            return vExprCheckRes:ok with /vok ty: /neverTy.
+        const srType/inT
+            match field field /bok ty: } kind:
+                case buf:
+                    match get field field /bok ty: } args: } u64:0
+                        case some srType/t: /t.
+                        case none:
+                            return vExprCheckRes:err "Malformed buf".
+                else
+                    return
+                        vExprCheckRes:err
+                            cat
+                                "'"
+                                /opn
+                                "' requires 'buf//T' at "
+                                formatSpan /sp.
+        const srType/expR
+            if eq /sid dcShortId /dcStagelBufPush
+                /inT.
+            else
+                mkUnaryType srTypeKind:list } /inT.
+        if not typesCompatible field /vok ty: } /expR
+            return
+                vExprCheckRes:err
+                    cat
+                        "'"
+                        /opn
+                        "' element mismatch at "
+                        formatSpan /sp.
+        return vExprCheckRes:ok with /vok ty: /voidTy.
+    if
+        or
+            eq /sid dcShortId /dcSeqGetOp
+            eq /sid dcShortId /dcTotalSeqGetOp
+        const b/isTot eq /sid dcShortId /dcTotalSeqGetOp.
+        const srExprCheckOk/lok
+            /opndOk.
+        const srExprCheckOk/rok /rokIn.
+        const srType/lty field /lok ty:.
+        const srType/rty field /rok ty:.
+        if
+            and
+                not /isTot
+                and
+                    not /isSr
+                    isSome
+                        lookupRoutineCands
+                            field /reg routineCandidates:
+                            "get"
+            const b/seqB
+                match field /lty kind:
+                    case list: true.
+                    case buf: true.
+                    case primNever: true.
+                    else false.
+            if not /seqB
+                return
+                    resolveIdentOverloadCall
+                        field /rok vst:
+                        field /rok flow:
+                        field /rok ctx:
+                        "get"
+                        l/srType: /lty /rty }
+                        /sp.
+        if not typesCompatible /rty /u64Ty
+            return
+                vExprCheckRes:err
+                    cat
+                        "'get' index must be 'u64' at "
+                        formatSpan /sp.
+        if or eq /lty /neverTy } and /isTot eq /rty /neverTy
+            return vExprCheckRes:ok with /rok ty: /neverTy.
+        match field /lty kind:
+            case list:
+                match get field /lty args: } u64:0
+                    case none:
+                        return vExprCheckRes:err "Malformed list".
+                    case some srType/el:
+                        const srType/gt
+                            if /isTot
+                                mkUnaryType srTypeKind:option } /el.
+                            else
+                                /el.
+                        return vExprCheckRes:ok with /rok ty: /gt.
+            case buf:
+                match get field /lty args: } u64:0
+                    case none:
+                        return vExprCheckRes:err "Malformed buf".
+                    case some srType/el:
+                        const srType/gt
+                            if /isTot
+                                mkUnaryType srTypeKind:option } /el.
+                            else
+                                /el.
+                        return vExprCheckRes:ok with /rok ty: /gt.
+            case primDcs:
+                if /isTot
+                    return
+                        vExprCheckRes:ok
+                            with /rok ty:
+                                mkUnaryType
+                                    srTypeKind:option
+                                    mkPrimType srTypeKind:primDc.
+            else nop.
+        return
+            vExprCheckRes:err
+                cat "'get' invalid sequence type at " formatSpan /sp.
+    const srExprCheckOk/lok
+        /lokIn.
+    const srExprCheckOk/rok /rokIn.
+    checkBinaryOpType
+        field /rok vst:
+        field /rok flow:
+        field /rok ctx:
+        /sid
+        field /lok ty:
+        field /rok ty:
+        /sp.
+
+
+: Validates `ekTernary` (`slice` and `bufSet`).
+: @dc l8590018145
+pub v/vExprCheckRes/checkTernaryOperatorExpr srModValState/initVst
+        srFlowState/initFlow srBodyCtx/initCtx srExpr/expr
+        srExprCheckOk/o0In srExprCheckOk/o1In srExprCheckOk/o2In
+    const u32/sid field /expr auxU32:.
+    const srSpan/sp field /expr span:.
+    const srModuleSymReg/reg field /initVst reg:.
+    const b/isSr field /reg isStageR:.
+    const srType/neverTy mkPrimType srTypeKind:primNever.
+    const srType/voidTy mkPrimType srTypeKind:primVoid.
+    const srType/u64Ty mkPrimType srTypeKind:primU64.
+    if not ternarySidAllowedIn /sid /isSr
+        return
+            vExprCheckRes:err
+                cat "Forbidden ternary operator at " formatSpan /sp.
+    const srExpr/a0
+        match get field /expr args: } u64:0
+            case some srExpr/e: /e.
+            case none: return vExprCheckRes:err "Malformed ternary".
+    const srExpr/a1
+        match get field /expr args: } u64:1
+            case some srExpr/e: /e.
+            case none: return vExprCheckRes:err "Malformed ternary".
+    const srExpr/a2
+        match get field /expr args: } u64:2
+            case some srExpr/e: /e.
+            case none: return vExprCheckRes:err "Malformed ternary".
+    if
+        or
+            eq /sid dcShortId /dcSeqSliceOp
+            eq /sid dcShortId /dcTotalSeqSliceOp
+        const srExprCheckOk/o0 /o0In.
+        const srExprCheckOk/o1 /o1In.
+        const srExprCheckOk/o2 /o2In.
+        return
+            checkSliceOpType
+                field /o2 vst:
+                field /o2 flow:
+                field /o2 ctx:
+                /sid
+                field /o0 ty:
+                field /o1 ty:
+                field /o2 ty:
+                /sp.
+    const b/isTot eq /sid dcShortId /dcTotalBufSetOp.
+    const srExprCheckOk/o0
+        /opndOk.
+    const srExprCheckOk/o1 /o1In.
+    const srExprCheckOk/o2 /o2In.
+    if not typesCompatible field /o1 ty: } /u64Ty
+        return
+            vExprCheckRes:err
+                cat "'bufSet' index must be 'u64' at " formatSpan /sp.
+    if eq field /o0 ty: } /neverTy
+        const srType/rt if /isTot /neverTy /voidTy.
+        return vExprCheckRes:ok with /o2 ty: /rt.
+    const srType/inT
+        match field field /o0 ty: } kind:
+            case buf:
+                match get field field /o0 ty: } args: } u64:0
+                    case some srType/t: /t.
+                    case none:
+                        return vExprCheckRes:err "Malformed buf".
+            else
+                return
+                    vExprCheckRes:err
+                        cat
+                            "'bufSet' requires 'buf//T' at "
+                            formatSpan /sp.
+    if not typesCompatible field /o2 ty: } /inT
+        return
+            vExprCheckRes:err
+                cat "'bufSet' value mismatch at " formatSpan /sp.
+    const srType/rt
+        if /isTot mkUnaryType srTypeKind:result } /voidTy } /voidTy.
+    vExprCheckRes:ok with /o2 ty: /rt.

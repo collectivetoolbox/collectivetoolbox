@@ -1,0 +1,416 @@
+: SPDX-License-Identifier: AGPL-3.0-or-later
+:
+: This file is part of Collective Toolbox, a database and document
+: workspace and utilities.
+: Copyright (C) 2026 Collective Toolbox Developers
+: Contact: info@collectivetoolbox.com
+:
+: This program is free software: you can redistribute it and/or modify
+: it under the terms of the GNU Affero General Public License as
+: published by the Free Software Foundation, either version 3 of the
+: License, or (at your option) any later version.
+:
+: This program is distributed in the hope that it will be useful, but
+: WITHOUT ANY WARRANTY; without even the implied warranty of
+: MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
+: Affero General Public License for more details.
+:
+: You should have received a copy of the GNU Affero General Public
+: License along with this program.  If not, see
+: <https://www.gnu.org/licenses/>.
+
+: Top-level routine and constant validation for StageR 3
+: (`std/formats/stager/validator_top`).
+ns std/formats/stager/validator_top.
+use std/dctf: dcShortId }.
+use std/dc:
+    dcLogicalAndOp dcLogicalOrOp dcSeqGetOp dcSeqLenOp dcSeqSliceOp
+    dcStagelBufExtend dcStagelBufFill dcStagelBufFreeze
+    dcStagelBufPush dcTotalBufSetOp dcTotalSeqGetOp dcTotalSeqSliceOp
+}.
+use std/dcs: cat formatDcShorthand }.
+use std/formats/stager/ast:
+    srComment srSpan srSymTarget srCanonTypeKey srTypeRef srTypeKind
+    srType srParam srFieldInit srMatchArm srBlockItem srTestCase
+    srTestBlock srRoutineDecl srTopValueDecl srExpr ekBool ekInt
+    ekBytes ekDctsString ekDcLit ekErrorTag ekList ekTupleNew
+    ekStructNew ekNamedStructNew ekEnumVariant ekOptionNone
+    ekOptionSome ekResultOk ekResultErr ekField ekNamedField ekWith
+    ekNamedWith ekBufNew ekValueRef ekLet ekConst ekSet ekRoutineDecl
+    ekAnonRoutine ekInlineCall ekCall ekBlock ekIf ekWhile ekForEach
+    ekMatch ekBreak ekContinue ekReturn ekFault ekNop ekPropagate
+    ekUnary ekBinary ekTernary ekConv ekBitcast ekWrapNominal
+    ekUnwrapNominal mkPrimType mkUnaryType isEnclosingRoutineTokenDc
+    isValidSrErrorKeyword allSrErrorKeywords srIntLitType formatSrType
+}.
+use std/formats/stager/lint: u64ToDecS }.
+use std/formats/stager/format_lit: sAtomicUnits }.
+use std/formats/stager/validator_types:
+    bufPolicyLocalAllowed bufPolicyDisallowed
+    bufPolicyStageRDirectOnly vVoidRes vTypeRes srPosStructDef
+    srNamedFieldDef srNamedStructDef srEnumVarDef srEnumDef
+    srRoutineSig srResolvedCall srTypeEnv formatSpan
+    isStagelInternalName lookupLocalTypeKey lookupDcTypeKey
+    findPosStructDef findNamedStructDef findEnumDef canonicalizeSrType
+    typeIsOrContainsBuf typeCanBeElementWithDefs
+    checkStagerValueTypeShape typesCompatible sigCheckCallArgTypes
+}.
+use std/formats/stager/validator_reg: canonicalizeRoutineParams }.
+use std/formats/stager/validator_decls:
+    srResolvedCallSite srResolvedEnumSite srModuleSymReg regTypeDefs
+    regTypeEnv lookupRoutineCands exprSyntacticallyContainsFault
+}.
+use std/formats/stager/validator_flow:
+    bindKindParam bindKindLet bindKindConst bufStateUnfrozen srBufSlot
+    srFlowState srBindingEntry srVarScope srVerbTarget srRoutineScope
+    srNestedSummary srPendingNestedCall srBodyCtx srModValState
+    srExprCheckOk vExprCheckRes vModStateRes u64ListContains
+    u64ListAddUnique u64ListUnion u64ListIntersect emptyFlowState
+    flowMarkAssigned flowIsAssigned flowSetBufState flowRemoveBufs
+    intersectFlowStates newBodyCtx forkChildCtx lookupLocalVar
+    lookupNestedVerb nameExistsInLocalOrTop pushBindingInTopScope
+    checkAndCanonicalizeType unarySidAllowedIn binarySidAllowedIn
+    ternarySidAllowedIn checkConstPurity checkTopValuesAcyclic
+    propagateStage1MayFault
+}.
+use std/formats/stager/validator_refs:
+    isStageLInt stageLBitWidth resolveIdentOverloadCall
+    lookupDcRoutineTarget checkValueRef tryCheckLocalBufTarget
+    checkNamedFieldType checkNamedWithType resolveNamedStructTarget
+    checkWrapNominalType checkUnwrapNominalType
+}.
+use std/formats/stager/validator_ops:
+    checkUnaryOpType checkBinaryOpType checkSliceOpType
+    checkConvType
+}.
+
+use std/formats/stager/validator_nested:
+    checkSlurpyParamEnd pushVerbInTopScope
+}.
+use std/formats/stager/validator_stmts: checkExpr }.
+
+: Validates one constant-pure expression `expr` against `expectedTy`
+: (rejecting routine/overloaded calls).
+: @dc l8590018148
+v/vModStateRes/checkPureConstExpr srModValState/vst srExpr/expr
+        srType/expectedTy s/ownerDesc srSpan/span
+    const srModuleSymReg/reg field /vst reg:.
+    match checkConstPurity /expr field /reg isStageR:
+        case err s/e: return vModStateRes:err /e.
+        case ok: nop.
+    const u64/callsBefore len field /vst resolvedCalls:.
+    match
+        checkExpr /vst
+            emptyFlowState
+            newBodyCtx /expectedTy false
+            /expr
+        case err s/e: vModStateRes:err /e.
+        case ok srExprCheckOk/cok:
+            const srModValState/nvst field /cok vst:.
+            if ne len field /nvst resolvedCalls: } } /callsBefore
+                return
+                    vModStateRes:err
+                        cat
+                            concat
+                                "Routine calls are not al"
+                                concat
+                                    "lowed in constant expres"
+                                    "sion for "
+                            /ownerDesc
+                            " at "
+                            formatSpan /span.
+            if not typesCompatible field /cok ty: } /expectedTy
+                return
+                    vModStateRes:err
+                        cat
+                            "Constant expression type mismatch for "
+                            /ownerDesc
+                            " at "
+                            formatSpan /span
+                            ": expected '"
+                            formatSrType /expectedTy
+                            "', found '"
+                            formatSrType field /cok ty:
+                            "'".
+            vModStateRes:ok /nvst.
+
+: Validates inline `test` blocks and body of one top-level routine
+: `r`.
+: @dc l8590018149
+v/vModStateRes/validateOneTopRoutine srModValState/initVst
+        srRoutineDecl/r
+    let srModValState/vst /initVst.
+    const srModuleSymReg/reg field /vst reg:.
+    const b/isSr field /reg isStageR:.
+    const srTypeEnv/tenv regTypeEnv /reg field /reg forbidSlInternal:.
+    let buf/srType/pbuf bufNew srType: len field /r params:.
+    foreach srParam/p: field /r params:
+        match canonicalizeSrType field /p ty: } /tenv field /p span:
+            case err s/e: return vModStateRes:err /e.
+            case ok srType/cp: bufPush /pbuf /cp.
+    const l/srType/canonParams bufFreeze /pbuf.
+    const srType/canonRet
+        match
+            canonicalizeSrType
+                field /r returnType:
+                /tenv
+                field /r span:
+            case ok srType/t: /t.
+            case err s/e: return vModStateRes:err /e.
+    const srType/voidTy mkPrimType srTypeKind:primVoid.
+    foreach srTestBlock/tb: field /r tests:
+        foreach srTestCase/tc: field /tb cases:
+            const l/srExpr/ins field /tc inputs:.
+            if field /r isSlurpy:
+                const u64/fixed
+                    if gt len /canonParams } u64:0
+                        wrapSub len /canonParams } u64:1.
+                    else
+                        u64:0.
+                if lt len /ins } /fixed
+                    return
+                        vModStateRes:err
+                            cat
+                                "Slurpy test case in '"
+                                field /r name:
+                                "' expects at least "
+                                u64ToDecS /fixed
+                                " inputs at "
+                                formatSpan field /tc span:.
+                const srType/lastP
+                    match get /canonParams /fixed
+                        case some srType/t: /t.
+                        case none:
+                            return
+                                vModStateRes:err "Malformed slurpy".
+                const srType/elemTy
+                    match get field /lastP args: } u64:0
+                        case some srType/t: /t.
+                        case none:
+                            return
+                                vModStateRes:err "Malformed slurpy".
+                let u64/ii u64:0.
+                while lt /ii len /ins
+                    const srExpr/inp
+                        match get /ins /ii
+                            case some srExpr/e: /e.
+                            case none: break.
+                    const srType/pty
+                        if lt /ii /fixed
+                            match get /canonParams /ii
+                                case some srType/fp: /fp.
+                                case none: /elemTy.
+                        else
+                            /elemTy.
+                    match
+                        checkPureConstExpr /vst
+                            /inp
+                            /pty
+                            field /r name:
+                            field /tc span:
+                        case err s/e: return vModStateRes:err /e.
+                        case ok srModValState/nvst: set /vst /nvst.
+                    set /ii wrapAdd /ii u64:1.
+            else
+                if ne len /ins } len /canonParams
+                    return
+                        vModStateRes:err
+                            cat
+                                "Test case input arity mismatch in '"
+                                field /r name:
+                                "' at "
+                                formatSpan field /tc span:.
+                let u64/ii u64:0.
+                while lt /ii len /canonParams
+                    const srExpr/inp
+                        match get /ins /ii
+                            case some srExpr/e: /e.
+                            case none: break.
+                    const srType/pty
+                        match get /canonParams /ii
+                            case some srType/t: /t.
+                            case none: break.
+                    match
+                        checkPureConstExpr /vst
+                            /inp
+                            /pty
+                            field /r name:
+                            field /tc span:
+                        case err s/e: return vModStateRes:err /e.
+                        case ok srModValState/nvst: set /vst /nvst.
+                    set /ii wrapAdd /ii u64:1.
+            const u8/ek field /tc expKind:.
+            if eq /ek u8:2
+                if eq /canonRet /voidTy
+                    return
+                        vModStateRes:err
+                            cat
+                                "Void routine '"
+                                field /r name:
+                                "' test must omit 'out' value at "
+                                formatSpan field /tc span:.
+                const srExpr/expE
+                    match get field /tc expExpr: } u64:0
+                        case some srExpr/e: /e.
+                        case none:
+                            return
+                                vModStateRes:err "Malformed test out".
+                match
+                    checkPureConstExpr /vst
+                        /expE
+                        /canonRet
+                        field /r name:
+                        field /tc span:
+                    case err s/e: return vModStateRes:err /e.
+                    case ok srModValState/nvst: set /vst /nvst.
+            elif eq /ek u8:1
+                if /isSr
+                    return
+                        vModStateRes:err
+                            cat
+                                concat
+                                    "'out fault' forbidde"
+                                    "n in StageR 3 for '"
+                                field /r name:
+                                "' at "
+                                formatSpan field /tc span:.
+            elif ne /canonRet /voidTy
+                return
+                    vModStateRes:err
+                        cat
+                            "Non-void routine '"
+                            field /r name:
+                            "' test requires 'out' value at "
+                            formatSpan field /tc span:.
+    let srFlowState/flow emptyFlowState.
+    let buf/srBindingEntry/sbuf
+        bufNew srBindingEntry: len /canonParams.
+    let l/s/seenP l/s: }.
+    let u64/pi u64:0.
+    while lt /pi len /canonParams
+        const srParam/p
+            match get field /r params: } /pi
+                case some srParam/pv: /pv.
+                case none: break.
+        const srType/cpty
+            match get /canonParams /pi
+                case some srType/t: /t.
+                case none: break.
+        const s/pn field /p name:.
+        let b/dupP false.
+        foreach s/spn: /seenP
+            if eq /spn /pn } set /dupP true.
+        if or /dupP nameExistsInLocalOrTop /vst /pn
+            return
+                vModStateRes:err
+                    cat
+                        "Parameter '"
+                        /pn
+                        "' of '"
+                        field /r name:
+                        "' shadows existing binding at "
+                        formatSpan field /p span:.
+        set /seenP concat /seenP l/s: /pn }.
+        const u64/id field /vst nextBindingId:.
+        set /vst with /vst nextBindingId: wrapAdd /id u64:1.
+        set /flow flowMarkAssigned /flow /id.
+        bufPush /sbuf
+            structNew srBindingEntry:
+                name: /pn
+                id: /id
+                kind: /bindKindParam
+                ty: /cpty
+                declSpan: field /p span:
+            }.
+        set /pi wrapAdd /pi u64:1.
+    const l/srBindingEntry/paramVars bufFreeze /sbuf.
+    set /vst
+        with /vst localScopes:
+            l/srVarScope: structNew srVarScope: vars: /paramVars } }.
+    const b/allowProp
+        if not /isSr
+            false.
+        else
+            match field /canonRet kind:
+                case option: true.
+                case result: true.
+                else false.
+    const srExpr/body
+        match get field /r bodyBox: } u64:0
+            case some srExpr/b: /b.
+            case none: return vModStateRes:err "Missing routine body".
+    const srRoutineSig/selfSig
+        structNew srRoutineSig:
+            returnType: /canonRet
+            params: /canonParams
+            isSlurpy: field /r isSlurpy:
+            isPub: field /r isPub:
+            dcId: field /r dcId:
+            mayFault:
+                and not /isSr } exprSyntacticallyContainsFault /body
+        }.
+    const srBodyCtx/ctx
+        with
+            with
+                newBodyCtx /canonRet /allowProp
+                selfRoutineName:
+                option/s:some field /r name:
+            selfRoutineSig:
+            option/srRoutineSig:some /selfSig.
+    match checkExpr /vst /flow /ctx /body
+        case err s/e: vModStateRes:err /e.
+        case ok srExprCheckOk/bok:
+            const srModValState/nvst
+                with field /bok vst: } localScopes: l/srVarScope: }.
+            if and /isSr typeIsOrContainsBuf field /bok ty:
+                return
+                    vModStateRes:err
+                        cat
+                            concat
+                                "Linear 'buf//T' cannot b"
+                                "e returned from '"
+                            field /r name:
+                            "'".
+            if not typesCompatible field /bok ty: } /canonRet
+                return
+                    vModStateRes:err
+                        cat
+                            "Body of routine '"
+                            field /r name:
+                            "' evaluates to '"
+                            formatSrType field /bok ty:
+                            "', expected '"
+                            formatSrType /canonRet
+                            "' at "
+                            formatSpan field /r span:.
+            vModStateRes:ok /nvst.
+
+: Runs Passes 4 and 5 (top-level constant acyclicity/purity/types, top
+: routine inline tests & bodies, and Stage 1 `may_fault` propagation).
+: @dc l8590018150
+pub v/vModStateRes/validateTopValuesAndRoutines srModValState/initVst
+    let srModValState/vst /initVst.
+    const srModuleSymReg/reg field /vst reg:.
+    const srTypeEnv/tenv regTypeEnv /reg field /reg forbidSlInternal:.
+    match checkTopValuesAcyclic field /reg topValues:
+        case err s/e: return vModStateRes:err /e.
+        case ok: nop.
+    foreach srTopValueDecl/v: field /reg topValues:
+        const srType/cty
+            match
+                canonicalizeSrType field /v ty: } /tenv field /v span:
+                case ok srType/t: /t.
+                case err s/e: return vModStateRes:err /e.
+        match
+            checkPureConstExpr /vst
+                field /v value:
+                /cty
+                field /v name:
+                field /v span:
+            case err s/e: return vModStateRes:err /e.
+            case ok srModValState/nvst: set /vst /nvst.
+    foreach srRoutineDecl/r: field /reg topRoutines:
+        match validateOneTopRoutine /vst /r
+            case err s/e: return vModStateRes:err /e.
+            case ok srModValState/nvst: set /vst /nvst.
+    vModStateRes:ok propagateStage1MayFault /vst.

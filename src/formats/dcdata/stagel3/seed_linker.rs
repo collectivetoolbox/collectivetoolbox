@@ -2863,12 +2863,35 @@ pub v/u8/bad
         ) -> Result<Self> {
             use super::super::eval::{EvalConfig, StageLWorkspaceVm};
 
-            let compiler_src = std::fs::read_to_string(concat!(
-                env!("CARGO_MANIFEST_DIR"),
-                "/data-src/stage_1_impls/std/stager3_to_stagel3.sl3"
-            ))?;
-            let compiler_ws = parse_and_validate_module_with_seed_graph(
-                &compiler_src,
+            let data_src_dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+                .join("data-src");
+            let stager3_files = [
+                "stage_1_impls/std/stager3_to_stagel3/types.sl3",
+                "stage_1_impls/std/stager3_to_stagel3/parse_expr.sl3",
+                "stage_1_impls/std/stager3_to_stagel3/parse_mod.sl3",
+                "stage_1_impls/std/stager3_to_stagel3/env.sl3",
+                "stage_1_impls/std/stager3_to_stagel3/infer.sl3",
+                "stage_1_impls/std/stager3_to_stagel3/lower_unary.sl3",
+                "stage_1_impls/std/stager3_to_stagel3/lower_binary.sl3",
+                "stage_1_impls/std/stager3_to_stagel3/lower_expr.sl3",
+                "stage_1_impls/std/stager3_to_stagel3.sl3",
+            ];
+            let loaded: Vec<(&str, String)> = stager3_files
+                .iter()
+                .map(|&rel| {
+                    std::fs::read_to_string(data_src_dir.join(rel))
+                        .map(|s| (rel, s))
+                })
+                .collect::<std::io::Result<Vec<_>>>()?;
+            let inputs: Vec<ModuleInput<'_>> = loaded
+                .iter()
+                .map(|(rel, src)| ModuleInput {
+                    source_path: Some(rel),
+                    source: src.as_str(),
+                })
+                .collect();
+            let compiler_ws = parse_and_validate_workspace_with_seed_graph(
+                &inputs,
                 seed_graph,
             )?;
             let mod_idx = compiler_ws

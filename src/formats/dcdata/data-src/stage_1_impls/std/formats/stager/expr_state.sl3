@@ -1,0 +1,139 @@
+: SPDX-License-Identifier: AGPL-3.0-or-later
+:
+: This file is part of Collective Toolbox, a database and document
+: workspace and utilities.
+: Copyright (C) 2026 Collective Toolbox Developers
+: Contact: info@collectivetoolbox.com
+:
+: This program is free software: you can redistribute it and/or modify
+: it under the terms of the GNU Affero General Public License as
+: published by the Free Software Foundation, either version 3 of the
+: License, or (at your option) any later version.
+:
+: This program is distributed in the hope that it will be useful, but
+: WITHOUT ANY WARRANTY; without even the implied warranty of
+: MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
+: Affero General Public License for more details.
+:
+: You should have received a copy of the GNU Affero General Public
+: License along with this program.  If not, see
+: <https://www.gnu.org/licenses/>.
+
+: Trampoline step and saved-frame types for StageR 3 expression
+: parsing (`std/formats/stager/expr_state`).
+ns std/formats/stager/expr_state.
+use std/dc_val: dcVal }.
+use std/formats/stager/prescan: srVerbSig srEnumVar }.
+use std/formats/stager/state: srState }.
+
+: Saved frame state across a single trampoline sub-parse step:
+: `(u0, u1, u2, u3, b0, b1, toks0, toks1, s0, uList, st, clauses)`.
+pub struct srSavedFrame:
+    u64 u64 u64 u64 b b l/dcVal l/dcVal l/u8 l/u64 srState
+    l/tup: l/dcVal l/dcVal }.
+
+: Empty `srSavedFrame` placeholder.
+pub srSavedFrame/emptySrSavedFrame
+    structNew srSavedFrame:
+        u64:0 u64:0 u64:0 u64:0 false false l/dcVal: } l/dcVal: } b""
+        l/u64: }
+        structNew srState:
+            u64:0 l/l/srVerbSig: } l/u64: } l/b: } l/u64: } l/u64: }
+            false l/l/u8: } l/l/u8: } l/srEnumVar: }
+        }
+        l/tup: l/dcVal l/dcVal }: }
+    }.
+
+: Outcome or continuation request returned by `expr_ctrl` /
+: `expr_forms` / `expr_anon` helpers to `parseSr3Expr`:
+: `kind` = 0 (done), 1 (needExpr), 2 (needExprList), 3 (needOpenArgs),
+: 4 (needIndentedItems), 5 (needIndentedValOrBlock),
+: 6 (needRemainingArgs), 7 (needBlockStmt).
+pub struct srParseStep:
+    u8 b b l/dcVal l/l/dcVal srState l/u8 b u64 u64 u64 u64 u8
+    srSavedFrame.
+
+: Constructs a finished expression step `(ok, toks, st, err)`.
+pub v/srParseStep/srStepDone b/ok l/dcVal/toks srState/st l/u8/err
+    structNew srParseStep:
+        u8:0 /ok false /toks l/l/dcVal: } /st /err false u64:0 u64:0
+        u64:0 u64:0 u8:0 /emptySrSavedFrame
+    }.
+
+: Constructs a finished list step `(ok, tokList, st, err)`.
+pub v/srParseStep/srStepDoneList b/ok l/l/dcVal/tokList srState/st
+        l/u8/err
+    structNew srParseStep:
+        u8:0 /ok false l/dcVal: } /tokList /st /err false u64:0 u64:0
+        u64:0 u64:0 u8:0 /emptySrSavedFrame
+    }.
+
+: Requests a child `parseSr3Expr` call and resumes at `frameKind`.
+pub v/srParseStep/srStepNeedExpr srState/st b/enclosingIsVoid
+        u8/frameKind srSavedFrame/saved
+    structNew srParseStep:
+        u8:1 false false l/dcVal: } l/l/dcVal: } /st b""
+        /enclosingIsVoid u64:0 u64:0 u64:0 u64:0 /frameKind /saved
+    }.
+
+: Requests a child `parseSrExprsUntilClose` call and resumes at
+: `frameKind`.
+pub v/srParseStep/srStepNeedExprList srState/st l/u8/unclosedMsg
+        b/enclosingIsVoid u8/frameKind srSavedFrame/saved
+    structNew srParseStep:
+        u8:2 false false l/dcVal: } l/l/dcVal: } /st /unclosedMsg
+        /enclosingIsVoid u64:0 u64:0 u64:0 u64:0 /frameKind /saved
+    }.
+
+: Requests a child `collectSrOpenCallArgs` call and resumes at
+: `frameKind`.
+pub v/srParseStep/srStepNeedOpenArgs srState/st u64/headTokIdx
+        u64/headLine b/enclosingIsVoid u8/frameKind srSavedFrame/saved
+    structNew srParseStep:
+        u8:3 false false l/dcVal: } l/l/dcVal: } /st b""
+        /enclosingIsVoid /headTokIdx /headLine u64:0 u64:0 /frameKind
+        /saved
+    }.
+
+: Requests a child `parseSr3IndentedItems` (wrapped via
+: `wrapCodeBlockItems`) call and resumes at `frameKind`.
+pub v/srParseStep/srStepNeedIndentedItems srState/st u64/startPos
+        u64/bodyCol l/u8/label u64/line u64/col b/enclosingIsVoid
+        u8/frameKind srSavedFrame/saved
+    structNew srParseStep:
+        u8:4 false false l/dcVal: } l/l/dcVal: } /st /label
+        /enclosingIsVoid /startPos /bodyCol /line /col /frameKind
+        /saved
+    }.
+
+: Requests a child `parseSr3IndentedValueOrBlock` call and resumes at
+: `frameKind`.
+pub v/srParseStep/srStepNeedIndentedValOrBlock srState/st u64/startPos
+        u64/bodyCol l/u8/label u64/line u64/col b/enclosingIsVoid
+        u8/frameKind srSavedFrame/saved
+    structNew srParseStep:
+        u8:5 false false l/dcVal: } l/l/dcVal: } /st /label
+        /enclosingIsVoid /startPos /bodyCol /line /col /frameKind
+        /saved
+    }.
+
+: Requests a child `collectSrRemainingArgs` call and resumes at
+: `frameKind`.
+pub v/srParseStep/srStepNeedRemainingArgs srState/st
+        u64/headLine
+        u64/contThresh b/enclosingIsVoid u8/frameKind
+        srSavedFrame/saved
+    structNew srParseStep:
+        u8:6 false false l/dcVal: } l/l/dcVal: } /st b""
+        /enclosingIsVoid /headLine /contThresh u64:0 u64:0 /frameKind
+        /saved
+    }.
+
+: Requests a child `parseSr3BlockStmt` call and resumes at
+: `frameKind`.
+pub v/srParseStep/srStepNeedBlockStmt srState/st b/enclosingIsVoid
+        u8/frameKind srSavedFrame/saved
+    structNew srParseStep:
+        u8:7 false false l/dcVal: } l/l/dcVal: } /st b""
+        /enclosingIsVoid u64:0 u64:0 u64:0 u64:0 /frameKind /saved
+    }.

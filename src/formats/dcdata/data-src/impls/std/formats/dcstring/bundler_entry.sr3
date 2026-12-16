@@ -52,16 +52,23 @@ use std/formats/dc_framing:
 use std/formats/dcdata/graph_client:
     capClient capCallRes capRawBytesRes capOptNodeRes capBoolRes
     capU128ListRes capTripleListRes tripleRec emptyClient pinClientTo
-    queryNodeRaw queryTriples dcIsEquiv resolveStageLOrRDecomp
-    resolveHasAValueAscii
+    queryNodeRaw queryTriples dcIsEquiv
+}.
+use std/formats/dcdata/graph_client_wasm:
+    resolveStageLOrRDecomp resolveHasAValueAscii
+}.
+use std/formats/dcstring/bundler_scan:
+    bundledMod collectLocalDcsAndStagerFlag findFilePathContextNodes
+    parseCallerModuleStream readFilePathSegs resolveNsSegsRes
+    scanModRes skipTokenDcType snapshotModulePathHdrMode
+}.
+use std/formats/dcstring/bundler_ns:
+    resolveEntityNamespace
 }.
 use std/formats/dcstring/bundler:
-    bundledMod scanModRes resolveNsSegsRes readFilePathSegs
-    encodeFilePathVariant readTokAtom readTokOptAtom skipTokenDcType
-    scanDcRefsInRange collectLocalDcsAndStagerFlag
-    parseCallerModuleStream resolveEntityNamespace bundleDcModuleDeps
-    prependStage0KvMap buildStageLConverterEntryModule
-    findFilePathContextNodes snapshotModulePathHdrMode
+    buildStageLConverterEntryModule bundleDcModuleDeps
+    encodeFilePathVariant prependStage0KvMap readTokAtom
+    readTokOptAtom scanDcRefsInRange
 }.
 
 : Builds a StageR 3 `step` adapter (`v/l/u8/step l/u8/input`) calling

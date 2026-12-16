@@ -44,13 +44,18 @@ use std/formats/dcdata/graph_client:
     capPropListRes queryNodeRaw queryNodeExpanded
     queryNodesByExactTokens queryTriples isDirectStatementPresent
     queryMultiProperty hasEntityClassDef collectEquivClass
+}.
+use std/formats/dcdata/graph_client_wasm:
     resolveStageLOrRDecomp resolveWasmDecomp expandWasmTokens
     execPureWasmBytesToRawBytes execPureWasmToRawBytes
     execPureWasmBytesStep execPureWasmStep
 }.
+use std/formats/dcstring/bundler_scan:
+    snapshotModulePathHdrMode
+}.
 use std/formats/dcstring/bundler:
-    bundleDcModuleDeps prependStage0KvMap
-    buildStageLConverterEntryModule snapshotModulePathHdrMode
+    buildStageLConverterEntryModule bundleDcModuleDeps
+    prependStage0KvMap
 }.
 use std/formats/dcstring/bundler_entry:
     buildStageRBytesEntryModule buildStageRDcsEntryModuleWithHdr
