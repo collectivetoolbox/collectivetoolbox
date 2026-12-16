@@ -278,6 +278,43 @@ pub fn emit_crate_tree_with_options(
     extra_top_mods: &[(&str, &str)],
     reexport_subcrate_std: bool,
 ) -> Result<EmittedCrateTree> {
+    let empty_buf_ref_map = BTreeMap::new();
+    emit_crate_tree_with_buf_refs(
+        env,
+        crate_bucket,
+        typed_consts,
+        typed_routines,
+        &empty_buf_ref_map,
+        tail_sccs,
+        routine_to_scc,
+        entry_shims,
+        extra_top_mods,
+        reexport_subcrate_std,
+    )
+}
+
+/// Like [`emit_crate_tree_with_options`], threading the precomputed inter-procedural
+/// [`ctb_wasm_substitute_rt::BufRef`] parameter map across routines.
+///
+/// # Errors
+/// Returns an error if any expression encounters an unsupported construct.
+#[allow(
+    clippy::too_many_lines,
+    clippy::too_many_arguments,
+    reason = "Coordinates module-tree file layout, SCC trampoline placement, item emission, and mod.generated.rs wiring for a static crate"
+)]
+pub fn emit_crate_tree_with_buf_refs(
+    env: &GraphEnv,
+    crate_bucket: CrateBucket,
+    typed_consts: &BTreeMap<u128, TypedConst>,
+    typed_routines: &BTreeMap<u128, TypedRoutine>,
+    buf_ref_param_map: &BTreeMap<u128, Vec<bool>>,
+    tail_sccs: &[TailSccGroup],
+    routine_to_scc: &BTreeMap<u128, usize>,
+    entry_shims: &[EntrypointShimSpec],
+    extra_top_mods: &[(&str, &str)],
+    reexport_subcrate_std: bool,
+) -> Result<EmittedCrateTree> {
     let mut mod_buffers: BTreeMap<Vec<String>, String> = BTreeMap::new();
 
     // 1. Emit mutual tail-call SCC drivers into `__tail_sccs` module if any exist.
@@ -337,7 +374,7 @@ pub fn emit_crate_tree_with_options(
             format!("Missing TypedConst for {}", dc_gid_slug(gid))
         })?;
         let buf = get_mod_buf(&mut mod_buffers, &cdef.loc.mod_path);
-        emit_const_def(env, crate_bucket, cdef, tc, buf)?;
+        emit_const_def(env, crate_bucket, cdef, tc, buf_ref_param_map, buf)?;
     }
 
     // 4. Emit routines belonging to `crate_bucket`.
@@ -352,7 +389,15 @@ pub fn emit_crate_tree_with_options(
             .get(&gid)
             .and_then(|&idx| tail_sccs.get(idx));
         let buf = get_mod_buf(&mut mod_buffers, &rdef.loc.mod_path);
-        emit_routine_def(env, crate_bucket, rdef, tr, scc_grp, buf)?;
+        emit_routine_def(
+            env,
+            crate_bucket,
+            rdef,
+            tr,
+            buf_ref_param_map,
+            scc_grp,
+            buf,
+        )?;
     }
 
     // 5. Emit entrypoint `step` shims belonging to `crate_bucket`.
@@ -920,6 +965,7 @@ fn emit_const_def(
     crate_bucket: CrateBucket,
     cdef: &CanonConstDef,
     tc: &TypedConst,
+    buf_ref_param_map: &BTreeMap<u128, Vec<bool>>,
     out: &mut String,
 ) -> Result<()> {
     let fn_id = &cdef.loc.ident;
@@ -933,6 +979,7 @@ fn emit_const_def(
         locals: &tc.locals,
         nested_routines: &tc.nested_routines,
         param_ids: &[],
+        buf_ref_param_map,
         scc_group: None,
         return_mode: ReturnMode::Direct,
         needs_exit_call: false,
@@ -943,60 +990,38 @@ fn emit_const_def(
         out,
         "pub fn {fn_id}(ctx: &mut ctb_wasm_substitute_rt::GraphSubCtx<'_, '_>) -> std::result::Result<{rust_ty}, ctb_wasm_substitute_rt::WasmTrap> {{"
     );
+    let _ = writeln!(
+        out,
+        "    std::thread_local! {{ static CACHE: std::cell::OnceCell<{rust_ty}> = const {{ std::cell::OnceCell::new() }}; }}"
+    );
+    let read_cached = if is_copy {
+        "CACHE.with(|c| c.get().copied())"
+    } else {
+        "CACHE.with(|c| c.get().cloned())"
+    };
     if !may_deduct {
         let _ = writeln!(
             out,
-            "    static CACHE: std::sync::OnceLock<{rust_ty}> = std::sync::OnceLock::new();"
+            "    if let std::option::Option::Some(v) = {read_cached} {{\n        return std::result::Result::Ok(v);\n    }}"
         );
-        let _ = writeln!(out, "    if let std::option::Option::Some(v) = CACHE.get() {{");
-        if is_copy {
-            let _ = writeln!(out, "        return std::result::Result::Ok(*v);");
-        } else {
-            let _ = writeln!(out, "        return std::result::Result::Ok(v.clone());");
-        }
-        let _ = writeln!(out, "    }}");
-        let _ = writeln!(out, "    let computed: {rust_ty} = {{ {val_code} }};");
-        if is_copy {
-            let _ = writeln!(
-                out,
-                "    let _ = CACHE.set(computed);\n    std::result::Result::Ok(computed)\n}}"
-            );
-        } else {
-            let _ = writeln!(
-                out,
-                "    let _ = CACHE.set(computed.clone());\n    std::result::Result::Ok(computed)\n}}"
-            );
-        }
     } else {
-        // Session-exact metered constant initialization (`mark_const_init_once` runs
-        // the metered expression once per `DcWasmSession`, then caches the value!).
         let gid_lit = cdef.gid;
         let _ = writeln!(
             out,
-            "    static CACHE: std::sync::OnceLock<{rust_ty}> = std::sync::OnceLock::new();"
+            "    if !ctx.mark_const_init_once({gid_lit}u128) && let std::option::Option::Some(v) = {read_cached} {{\n        return std::result::Result::Ok(v);\n    }}"
         );
+    }
+    let _ = writeln!(out, "    let computed: {rust_ty} = {{ {val_code} }};");
+    if is_copy {
         let _ = writeln!(
             out,
-            "    if !ctx.mark_const_init_once({gid_lit}u128) && let std::option::Option::Some(v) = CACHE.get() {{"
+            "    CACHE.with(|c| {{ let _ = c.set(computed); }});\n    std::result::Result::Ok(computed)\n}}"
         );
-        if is_copy {
-            let _ = writeln!(out, "        return std::result::Result::Ok(*v);");
-        } else {
-            let _ = writeln!(out, "        return std::result::Result::Ok(v.clone());");
-        }
-        let _ = writeln!(out, "    }}");
-        let _ = writeln!(out, "    let computed: {rust_ty} = {{ {val_code} }};");
-        if is_copy {
-            let _ = writeln!(
-                out,
-                "    let _ = CACHE.set(computed);\n    std::result::Result::Ok(computed)\n}}"
-            );
-        } else {
-            let _ = writeln!(
-                out,
-                "    let _ = CACHE.set(computed.clone());\n    std::result::Result::Ok(computed)\n}}"
-            );
-        }
+    } else {
+        let _ = writeln!(
+            out,
+            "    CACHE.with(|c| {{ let _ = c.set(computed.clone()); }});\n    std::result::Result::Ok(computed)\n}}"
+        );
     }
     Ok(())
 }
@@ -1281,6 +1306,7 @@ fn emit_routine_def(
     crate_bucket: CrateBucket,
     rdef: &CanonRoutineDef,
     tr: &TypedRoutine,
+    buf_ref_param_map: &BTreeMap<u128, Vec<bool>>,
     scc_grp: Option<&TailSccGroup>,
     out: &mut String,
 ) -> Result<()> {
@@ -1295,6 +1321,7 @@ fn emit_routine_def(
             rdef.zero_cost_carrier,
             nr,
             &tr.nested_routines,
+            buf_ref_param_map,
             out,
         )?;
     }
@@ -1349,6 +1376,7 @@ fn emit_routine_def(
             locals: &tr.locals,
             nested_routines: &tr.nested_routines,
             param_ids: &tr.params,
+            buf_ref_param_map,
             scc_group: Some(grp),
             return_mode: ReturnMode::SccStep,
             needs_exit_call: false,
@@ -1382,6 +1410,17 @@ fn emit_routine_def(
             .locals
             .get(pid.0)
             .context("Param LocalId out of bounds")?;
+        if info.buf_ref_param
+            && let RType::Buf(inner) = &info.ty
+        {
+            let inner_ty = env.format_rust_type(inner, crate_bucket)?;
+            let _ = write!(
+                sig_params,
+                ", mut {}: ctb_wasm_substitute_rt::BufRef<'_, {inner_ty}>",
+                info.rust_ident
+            );
+            continue;
+        }
         let pty = env.format_rust_type(&info.ty, crate_bucket)?;
         if env.is_ref_param_type(&info.ty) {
             if info.is_ref_binding {
@@ -1406,6 +1445,7 @@ fn emit_routine_def(
         locals: &tr.locals,
         nested_routines: &tr.nested_routines,
         param_ids: &tr.params,
+        buf_ref_param_map,
         scc_group: None,
         return_mode: ReturnMode::Direct,
         needs_exit_call,
@@ -1445,6 +1485,7 @@ fn emit_nested_routine_helper(
     zero_cost_carrier: bool,
     nr: &TNestedRoutine,
     all_nested: &[TNestedRoutine],
+    buf_ref_param_map: &BTreeMap<u128, Vec<bool>>,
     out: &mut String,
 ) -> Result<()> {
     let fn_id = &nr.rust_ident;
@@ -1458,6 +1499,17 @@ fn emit_nested_routine_helper(
     let mut prologue = Vec::new();
     for &pid in &nr.params {
         let info = nr.locals.get(pid.0).context("Nested param out of bounds")?;
+        if info.buf_ref_param
+            && let RType::Buf(inner) = &info.ty
+        {
+            let inner_ty = env.format_rust_type(inner, crate_bucket)?;
+            let _ = write!(
+                sig_params,
+                ", mut {}: ctb_wasm_substitute_rt::BufRef<'_, {inner_ty}>",
+                info.rust_ident
+            );
+            continue;
+        }
         let pty = env.format_rust_type(&info.ty, crate_bucket)?;
         if env.is_ref_param_type(&info.ty) {
             if info.is_ref_binding {
@@ -1482,6 +1534,7 @@ fn emit_nested_routine_helper(
         locals: &nr.locals,
         nested_routines: all_nested,
         param_ids: &nr.params,
+        buf_ref_param_map,
         scc_group: None,
         return_mode: ReturnMode::Direct,
         needs_exit_call,

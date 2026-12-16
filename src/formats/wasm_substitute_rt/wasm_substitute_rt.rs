@@ -28,7 +28,7 @@ pub mod vm;
 use std::fmt;
 
 pub use graph_rt::{
-    CtbBuf, CtbList, CtbScalarInt, GraphStepFn, GraphSubCtx,
+    BufRef, CtbBuf, CtbList, CtbScalarInt, GraphStepFn, GraphSubCtx,
     GraphSubstituteInstance, LocalBuf, SlStep, buf_new, buf_set_checked,
     buf_set_total, i128_from_limbs, i128_hi, i128_lo, i128_with_hi,
     i128_with_lo, sl_add, sl_conv, sl_div, sl_mul, sl_neg, sl_rem, sl_shl,

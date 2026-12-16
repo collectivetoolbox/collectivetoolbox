@@ -40,6 +40,7 @@ impl<'a> FnChecker<'a> {
             decl_loop_depth: self.loop_depth,
             captured_by_nested: false,
             stack_local_buf: false,
+            buf_ref_param: false,
             is_ref_binding: false,
         });
         id

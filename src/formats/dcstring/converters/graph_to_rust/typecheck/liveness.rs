@@ -173,30 +173,187 @@ fn annotate_stack_local_bufs(
     locals: &mut [LocalInfo],
     root: &TExpr,
 ) {
+    let empty_top = BTreeMap::new();
+    let empty_nested = BTreeMap::new();
+    annotate_stack_local_bufs_with_callees(
+        param_ids,
+        locals,
+        root,
+        &empty_top,
+        &empty_nested,
+    );
+}
+
+fn annotate_stack_local_bufs_with_callees(
+    param_ids: &[LocalId],
+    locals: &mut [LocalInfo],
+    root: &TExpr,
+    top_buf_ref: &BTreeMap<u128, Vec<bool>>,
+    nested_buf_ref: &BTreeMap<NestedRoutineId, Vec<bool>>,
+) -> Vec<LocalId> {
     let mut eligible: Vec<bool> = locals
         .iter()
         .map(|info| {
             matches!(info.ty, RType::Buf(_))
+                && !info.stack_local_buf
                 && !info.captured_by_nested
                 && !param_ids.contains(&info.id)
         })
         .collect();
+    let mut newly_promoted = Vec::new();
     if !eligible.iter().any(|&b| b) {
-        return;
+        return newly_promoted;
     }
-    check_buf_escape_expr(root, &mut eligible);
+    check_buf_escape_expr(root, &mut eligible, top_buf_ref, nested_buf_ref);
     for (info, ok) in locals.iter_mut().zip(eligible) {
         if ok {
             info.stack_local_buf = true;
             info.is_mut = true;
+            newly_promoted.push(info.id);
         }
+    }
+    newly_promoted
+}
+
+fn expr_mentions_local_in_liveness(expr: &TExpr, target: LocalId) -> bool {
+    match &expr.kind {
+        TExprKind::LocalRef {
+            id,
+            is_captured_outer: false,
+            ..
+        } => *id == target,
+        TExprKind::Set { id, value } => {
+            *id == target || expr_mentions_local_in_liveness(value, target)
+        }
+        TExprKind::Block(xs)
+        | TExprKind::TupleNew(xs)
+        | TExprKind::SelfTailCall(xs) => xs
+            .iter()
+            .any(|x| expr_mentions_local_in_liveness(x, target)),
+        TExprKind::List { elems, .. } => elems
+            .iter()
+            .any(|e| expr_mentions_local_in_liveness(e, target)),
+        TExprKind::StructNew { fields, .. } => fields
+            .iter()
+            .any(|f| expr_mentions_local_in_liveness(f, target)),
+        TExprKind::TopCall { args, .. } | TExprKind::NestedCall { args, .. } => {
+            args.iter()
+                .any(|a| expr_mentions_local_in_liveness(a, target))
+        }
+        TExprKind::If {
+            cond,
+            then_br,
+            else_br,
+        }
+        | TExprKind::Ternary {
+            a: cond,
+            b: then_br,
+            c: else_br,
+            ..
+        } => {
+            expr_mentions_local_in_liveness(cond, target)
+                || expr_mentions_local_in_liveness(then_br, target)
+                || expr_mentions_local_in_liveness(else_br, target)
+        }
+        TExprKind::Match {
+            scrutinee,
+            arms,
+            fallback,
+            ..
+        } => {
+            expr_mentions_local_in_liveness(scrutinee, target)
+                || arms
+                    .iter()
+                    .any(|a| expr_mentions_local_in_liveness(&a.body, target))
+                || fallback
+                    .as_ref()
+                    .is_some_and(|fb| expr_mentions_local_in_liveness(fb, target))
+        }
+        TExprKind::StructField { base: e, .. }
+        | TExprKind::TupleField { base: e, .. }
+        | TExprKind::Carrier128Field { base: e, .. }
+        | TExprKind::BufNew { cap: e, .. }
+        | TExprKind::Let { init: Some(e), .. }
+        | TExprKind::Const { value: e, .. }
+        | TExprKind::Return(Some(e))
+        | TExprKind::Unary { arg: e, .. }
+        | TExprKind::CheckedConv { expr: e, .. }
+        | TExprKind::Bitcast { expr: e, .. }
+        | TExprKind::TotalConv { expr: e, .. }
+        | TExprKind::EnumVariant {
+            payload: Some(e), ..
+        }
+        | TExprKind::OptionSome(e)
+        | TExprKind::ResultOk(e)
+        | TExprKind::ResultErr(e)
+        | TExprKind::WrapBrand { inner: e, .. }
+        | TExprKind::UnwrapBrand(e)
+        | TExprKind::Propagate { inner: e, .. }
+        | TExprKind::BridgeS1Option(e)
+        | TExprKind::BridgeS1Result(e) => {
+            expr_mentions_local_in_liveness(e, target)
+        }
+        TExprKind::Carrier128New { lo: a, hi: b, .. }
+        | TExprKind::StructWith {
+            base: a, value: b, ..
+        }
+        | TExprKind::TupleWith {
+            base: a, value: b, ..
+        }
+        | TExprKind::Carrier128With {
+            base: a, value: b, ..
+        }
+        | TExprKind::While { cond: a, body: b }
+        | TExprKind::ForEach {
+            list: a, body: b, ..
+        }
+        | TExprKind::Binary {
+            left: a, right: b, ..
+        } => {
+            expr_mentions_local_in_liveness(a, target)
+                || expr_mentions_local_in_liveness(b, target)
+        }
+        _ => false,
     }
 }
 
-fn check_buf_escape_init_subexprs(rhs: &TExpr, eligible: &mut [bool]) {
+fn check_call_args_buf_escape(
+    args: &[TExpr],
+    callee_mask: Option<&[bool]>,
+    eligible: &mut [bool],
+    top_buf_ref: &BTreeMap<u128, Vec<bool>>,
+    nested_buf_ref: &BTreeMap<NestedRoutineId, Vec<bool>>,
+) {
+    for (idx, a) in args.iter().enumerate() {
+        let is_buf_ref_slot = callee_mask
+            .and_then(|m| m.get(idx))
+            .copied()
+            .unwrap_or(false); // Reason for fallback: unknown or out-of-range callee slots conservatively escape as CtbBuf.
+        if is_buf_ref_slot
+            && let TExprKind::LocalRef {
+                id,
+                is_captured_outer: false,
+                ..
+            } = a.kind
+            && !args.iter().enumerate().any(|(j, other)| {
+                j != idx && expr_mentions_local_in_liveness(other, id)
+            })
+        {
+            continue;
+        }
+        check_buf_escape_expr(a, eligible, top_buf_ref, nested_buf_ref);
+    }
+}
+
+fn check_buf_escape_init_subexprs(
+    rhs: &TExpr,
+    eligible: &mut [bool],
+    top_buf_ref: &BTreeMap<u128, Vec<bool>>,
+    nested_buf_ref: &BTreeMap<NestedRoutineId, Vec<bool>>,
+) {
     match &rhs.kind {
         TExprKind::BufNew { cap, .. } => {
-            check_buf_escape_expr(cap, eligible);
+            check_buf_escape_expr(cap, eligible, top_buf_ref, nested_buf_ref);
         }
         TExprKind::Binary {
             op_sid,
@@ -204,10 +361,10 @@ fn check_buf_escape_init_subexprs(rhs: &TExpr, eligible: &mut [bool]) {
             right,
             ..
         } if *op_sid == sid(DC_STAGEL_BUF_FILL) => {
-            check_buf_escape_expr(left, eligible);
-            check_buf_escape_expr(right, eligible);
+            check_buf_escape_expr(left, eligible, top_buf_ref, nested_buf_ref);
+            check_buf_escape_expr(right, eligible, top_buf_ref, nested_buf_ref);
         }
-        _ => check_buf_escape_expr(rhs, eligible),
+        _ => check_buf_escape_expr(rhs, eligible, top_buf_ref, nested_buf_ref),
     }
 }
 
@@ -215,7 +372,12 @@ fn check_buf_escape_init_subexprs(rhs: &TExpr, eligible: &mut [bool]) {
     clippy::too_many_lines,
     reason = "Exhaustive buffer escape analysis across all TExprKind forms"
 )]
-fn check_buf_escape_expr(expr: &TExpr, eligible: &mut [bool]) {
+fn check_buf_escape_expr(
+    expr: &TExpr,
+    eligible: &mut [bool],
+    top_buf_ref: &BTreeMap<u128, Vec<bool>>,
+    nested_buf_ref: &BTreeMap<NestedRoutineId, Vec<bool>>,
+) {
     match &expr.kind {
         TExprKind::LocalRef {
             id,
@@ -233,7 +395,12 @@ fn check_buf_escape_expr(expr: &TExpr, eligible: &mut [bool]) {
                 {
                     *slot = false;
                 }
-                check_buf_escape_init_subexprs(rhs, eligible);
+                check_buf_escape_init_subexprs(
+                    rhs,
+                    eligible,
+                    top_buf_ref,
+                    nested_buf_ref,
+                );
             }
         }
         TExprKind::Const { id, value } | TExprKind::Set { id, value } => {
@@ -242,7 +409,12 @@ fn check_buf_escape_expr(expr: &TExpr, eligible: &mut [bool]) {
             {
                 *slot = false;
             }
-            check_buf_escape_init_subexprs(value, eligible);
+            check_buf_escape_init_subexprs(
+                value,
+                eligible,
+                top_buf_ref,
+                nested_buf_ref,
+            );
         }
         TExprKind::Unary { op_sid, arg, .. }
             if (*op_sid == sid(DC_STAGEL_BUF_FREEZE)
@@ -271,7 +443,7 @@ fn check_buf_escape_expr(expr: &TExpr, eligible: &mut [bool]) {
                 }
             ) =>
         {
-            check_buf_escape_expr(right, eligible);
+            check_buf_escape_expr(right, eligible, top_buf_ref, nested_buf_ref);
         }
         TExprKind::Ternary {
             op_sid, a, b, c, ..
@@ -285,30 +457,45 @@ fn check_buf_escape_expr(expr: &TExpr, eligible: &mut [bool]) {
                 }
             ) =>
         {
-            check_buf_escape_expr(b, eligible);
-            check_buf_escape_expr(c, eligible);
+            check_buf_escape_expr(b, eligible, top_buf_ref, nested_buf_ref);
+            check_buf_escape_expr(c, eligible, top_buf_ref, nested_buf_ref);
         }
         TExprKind::Block(xs)
         | TExprKind::TupleNew(xs)
         | TExprKind::SelfTailCall(xs) => {
             for x in xs {
-                check_buf_escape_expr(x, eligible);
+                check_buf_escape_expr(x, eligible, top_buf_ref, nested_buf_ref);
             }
         }
         TExprKind::List { elems, .. } => {
             for e in elems {
-                check_buf_escape_expr(e, eligible);
+                check_buf_escape_expr(e, eligible, top_buf_ref, nested_buf_ref);
             }
         }
         TExprKind::StructNew { fields, .. } => {
             for f in fields {
-                check_buf_escape_expr(f, eligible);
+                check_buf_escape_expr(f, eligible, top_buf_ref, nested_buf_ref);
             }
         }
-        TExprKind::TopCall { args, .. } | TExprKind::NestedCall { args, .. } => {
-            for a in args {
-                check_buf_escape_expr(a, eligible);
-            }
+        TExprKind::TopCall {
+            callee_gid, args, ..
+        } => {
+            check_call_args_buf_escape(
+                args,
+                top_buf_ref.get(callee_gid).map(Vec::as_slice),
+                eligible,
+                top_buf_ref,
+                nested_buf_ref,
+            );
+        }
+        TExprKind::NestedCall { nested_id, args } => {
+            check_call_args_buf_escape(
+                args,
+                nested_buf_ref.get(nested_id).map(Vec::as_slice),
+                eligible,
+                top_buf_ref,
+                nested_buf_ref,
+            );
         }
         TExprKind::If {
             cond,
@@ -321,9 +508,19 @@ fn check_buf_escape_expr(expr: &TExpr, eligible: &mut [bool]) {
             c: else_br,
             ..
         } => {
-            check_buf_escape_expr(cond, eligible);
-            check_buf_escape_expr(then_br, eligible);
-            check_buf_escape_expr(else_br, eligible);
+            check_buf_escape_expr(cond, eligible, top_buf_ref, nested_buf_ref);
+            check_buf_escape_expr(
+                then_br,
+                eligible,
+                top_buf_ref,
+                nested_buf_ref,
+            );
+            check_buf_escape_expr(
+                else_br,
+                eligible,
+                top_buf_ref,
+                nested_buf_ref,
+            );
         }
         TExprKind::Match {
             scrutinee,
@@ -331,12 +528,27 @@ fn check_buf_escape_expr(expr: &TExpr, eligible: &mut [bool]) {
             fallback,
             ..
         } => {
-            check_buf_escape_expr(scrutinee, eligible);
+            check_buf_escape_expr(
+                scrutinee,
+                eligible,
+                top_buf_ref,
+                nested_buf_ref,
+            );
             for arm in arms {
-                check_buf_escape_expr(&arm.body, eligible);
+                check_buf_escape_expr(
+                    &arm.body,
+                    eligible,
+                    top_buf_ref,
+                    nested_buf_ref,
+                );
             }
             if let Some(fb) = fallback {
-                check_buf_escape_expr(fb, eligible);
+                check_buf_escape_expr(
+                    fb,
+                    eligible,
+                    top_buf_ref,
+                    nested_buf_ref,
+                );
             }
         }
         TExprKind::StructField { base: e, .. }
@@ -359,7 +571,7 @@ fn check_buf_escape_expr(expr: &TExpr, eligible: &mut [bool]) {
         | TExprKind::Propagate { inner: e, .. }
         | TExprKind::BridgeS1Option(e)
         | TExprKind::BridgeS1Result(e) => {
-            check_buf_escape_expr(e, eligible);
+            check_buf_escape_expr(e, eligible, top_buf_ref, nested_buf_ref);
         }
         TExprKind::Carrier128New { lo: a, hi: b, .. }
         | TExprKind::StructWith {
@@ -378,11 +590,208 @@ fn check_buf_escape_expr(expr: &TExpr, eligible: &mut [bool]) {
         | TExprKind::Binary {
             left: a, right: b, ..
         } => {
-            check_buf_escape_expr(a, eligible);
-            check_buf_escape_expr(b, eligible);
+            check_buf_escape_expr(a, eligible, top_buf_ref, nested_buf_ref);
+            check_buf_escape_expr(b, eligible, top_buf_ref, nested_buf_ref);
         }
         _ => {}
     }
+}
+
+/// Computes inter-procedural [`ctb_wasm_substitute_rt::BufRef`] parameter eligibility
+/// across `typed_routines` (and any referenced cross-crate `buf/T` callees in `env`)
+/// and promotes caller `buf/T` locals whose only call uses target `BufRef` parameters
+/// to zero-overhead stack [`ctb_wasm_substitute_rt::LocalBuf`] bindings.
+#[allow(
+    clippy::too_many_lines,
+    reason = "Cohesive 2-phase inter-procedural BufRef fixed-point and stack LocalBuf promotion"
+)]
+pub fn compute_and_apply_buf_ref_optimizations(
+    env: &GraphEnv,
+    typed_routines: &mut BTreeMap<u128, TypedRoutine>,
+    scc_members: &BTreeSet<u128>,
+) -> Result<BTreeMap<u128, Vec<bool>>> {
+    let mut ext_routines: BTreeMap<u128, TypedRoutine> = BTreeMap::new();
+    for (&rgid, rdef) in &env.routines {
+        if !typed_routines.contains_key(&rgid)
+            && rdef.params.iter().any(|(_, t)| matches!(t, RType::Buf(_)))
+        {
+            ext_routines.insert(rgid, typecheck_routine(env, rgid)?);
+        }
+    }
+
+    let mut top_map: BTreeMap<u128, Vec<bool>> = BTreeMap::new();
+    let mut nested_maps: BTreeMap<u128, BTreeMap<NestedRoutineId, Vec<bool>>> =
+        BTreeMap::new();
+
+    for (&gid, tr) in typed_routines.iter().chain(ext_routines.iter()) {
+        let in_scc = scc_members.contains(&gid);
+        let mask: Vec<bool> = tr
+            .params
+            .iter()
+            .map(|pid| {
+                !in_scc
+                    && tr.locals.get(pid.0).is_some_and(|info| {
+                        matches!(info.ty, RType::Buf(_))
+                            && !info.is_mut
+                            && !info.captured_by_nested
+                    })
+            })
+            .collect();
+        if mask.iter().any(|&b| b) {
+            top_map.insert(gid, mask);
+        }
+        let mut nmap = BTreeMap::new();
+        for nr in &tr.nested_routines {
+            let nmask: Vec<bool> = nr
+                .params
+                .iter()
+                .map(|pid| {
+                    !nr.has_self_tail
+                        && nr.locals.get(pid.0).is_some_and(|info| {
+                            matches!(info.ty, RType::Buf(_))
+                                && !info.is_mut
+                                && !info.captured_by_nested
+                        })
+                })
+                .collect();
+            if nmask.iter().any(|&b| b) {
+                nmap.insert(nr.id, nmask);
+            }
+        }
+        if !nmap.is_empty() {
+            nested_maps.insert(gid, nmap);
+        }
+    }
+
+    loop {
+        let mut changed = false;
+        let top_snap = top_map.clone();
+        for (&gid, tr) in typed_routines.iter().chain(ext_routines.iter()) {
+            let empty_nm = BTreeMap::new();
+            let nm_snap =
+                nested_maps.get(&gid).cloned().unwrap_or(empty_nm); // Reason for fallback: routines without nested buf/T helpers have an empty nested map.
+            if let Some(cur_mask) = top_map.get_mut(&gid)
+                && cur_mask.iter().any(|&b| b)
+            {
+                let mut local_elig = vec![false; tr.locals.len()];
+                for (k, &pid) in tr.params.iter().enumerate() {
+                    if cur_mask.get(k) == Some(&true)
+                        && let Some(slot) = local_elig.get_mut(pid.0)
+                    {
+                        *slot = true;
+                    }
+                }
+                check_buf_escape_expr(
+                    &tr.body,
+                    &mut local_elig,
+                    &top_snap,
+                    &nm_snap,
+                );
+                for nr in &tr.nested_routines {
+                    check_buf_escape_expr(
+                        &nr.body,
+                        &mut local_elig,
+                        &top_snap,
+                        &nm_snap,
+                    );
+                }
+                for (k, &pid) in tr.params.iter().enumerate() {
+                    if let Some(slot) = cur_mask.get_mut(k)
+                        && *slot
+                        && local_elig.get(pid.0) != Some(&true)
+                    {
+                        *slot = false;
+                        changed = true;
+                    }
+                }
+            }
+            if let Some(nmap) = nested_maps.get_mut(&gid) {
+                for nr in &tr.nested_routines {
+                    if let Some(nmask) = nmap.get_mut(&nr.id)
+                        && nmask.iter().any(|&b| b)
+                    {
+                        let mut local_elig = vec![false; nr.locals.len()];
+                        for (k, &pid) in nr.params.iter().enumerate() {
+                            if nmask.get(k) == Some(&true)
+                                && let Some(slot) = local_elig.get_mut(pid.0)
+                            {
+                                *slot = true;
+                            }
+                        }
+                        check_buf_escape_expr(
+                            &nr.body,
+                            &mut local_elig,
+                            &top_snap,
+                            &nm_snap,
+                        );
+                        for (k, &pid) in nr.params.iter().enumerate() {
+                            if let Some(slot) = nmask.get_mut(k)
+                                && *slot
+                                && local_elig.get(pid.0) != Some(&true)
+                            {
+                                *slot = false;
+                                changed = true;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        if !changed {
+            break;
+        }
+    }
+
+    let empty_nm = BTreeMap::new();
+    for (&gid, tr) in typed_routines.iter_mut() {
+        if let Some(mask) = top_map.get(&gid) {
+            for (k, &pid) in tr.params.iter().enumerate() {
+                if mask.get(k) == Some(&true)
+                    && let Some(info) = tr.locals.get_mut(pid.0)
+                {
+                    info.buf_ref_param = true;
+                    info.is_ref_binding = false;
+                    clear_move_last_use_for_local(&mut tr.body, pid);
+                }
+            }
+        }
+        let nmap = nested_maps.get(&gid).unwrap_or(&empty_nm);
+        for nr in &mut tr.nested_routines {
+            if let Some(nmask) = nmap.get(&nr.id) {
+                for (k, &pid) in nr.params.iter().enumerate() {
+                    if nmask.get(k) == Some(&true)
+                        && let Some(info) = nr.locals.get_mut(pid.0)
+                    {
+                        info.buf_ref_param = true;
+                        info.is_ref_binding = false;
+                        clear_move_last_use_for_local(&mut nr.body, pid);
+                    }
+                }
+            }
+            let promoted_nr = annotate_stack_local_bufs_with_callees(
+                &nr.params,
+                &mut nr.locals,
+                &nr.body,
+                &top_map,
+                nmap,
+            );
+            for lid in promoted_nr {
+                clear_move_last_use_for_local(&mut nr.body, lid);
+            }
+        }
+        let promoted = annotate_stack_local_bufs_with_callees(
+            &tr.params,
+            &mut tr.locals,
+            &tr.body,
+            &top_map,
+            nmap,
+        );
+        for lid in promoted {
+            clear_move_last_use_for_local(&mut tr.body, lid);
+        }
+    }
+
+    Ok(top_map)
 }
 
 /// Returns `true` if `expr` assigns to `target` (`Set`, `SelfTailCall` parameter update, or mutable `LocalBuf` op).
@@ -467,7 +876,21 @@ pub(super) fn expr_mutates_local(
             .any(|f| expr_mutates_local(param_ids, locals, f, target)),
         TExprKind::TopCall { args, .. } | TExprKind::NestedCall { args, .. } => args
             .iter()
-            .any(|a| expr_mutates_local(param_ids, locals, a, target)),
+            .any(|a| {
+                if let TExprKind::LocalRef {
+                    id,
+                    is_captured_outer: false,
+                    ..
+                } = a.kind
+                    && id == target
+                    && locals
+                        .get(id.0)
+                        .is_some_and(|i| i.stack_local_buf || i.buf_ref_param)
+                {
+                    return true;
+                }
+                expr_mutates_local(param_ids, locals, a, target)
+            }),
         TExprKind::If {
             cond,
             then_br,

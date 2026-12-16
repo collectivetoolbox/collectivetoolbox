@@ -70,7 +70,10 @@ impl ExprEmitter<'_> {
         arg: &TExpr,
     ) -> Result<String> {
         if op_sid == sid(DC_STAGEL_BUF_FREEZE) {
-            if let Some(bident) = self.is_stack_local_buf_expr(arg) {
+            if let Some(bident) = self
+                .is_stack_local_buf_expr(arg)
+                .or_else(|| self.is_buf_ref_param_expr(arg))
+            {
                 return Ok(format!("{bident}.freeze()?"));
             }
             let ac = self.emit_expr_borrow_if_local(arg)?;
@@ -160,6 +163,12 @@ impl ExprEmitter<'_> {
                     "{{ let __item = {rc}; ctx.local_buf_push(&mut {bident}, __item)?; }}"
                 ));
             }
+            if let Some(bident) = self.is_buf_ref_param_expr(left) {
+                let rc = self.emit_expr(right)?;
+                return Ok(format!(
+                    "{{ let __item = {rc}; ctx.buf_ref_push(&mut {bident}, __item)?; }}"
+                ));
+            }
             let lc = self.emit_expr_borrow_if_local(left)?;
             let rc = self.emit_expr(right)?;
             return Ok(format!(
@@ -173,19 +182,24 @@ impl ExprEmitter<'_> {
                 ..
             } = &left.kind
                 && let Some(info) = self.locals.get(id.0)
-                && info.stack_local_buf
+                && (info.stack_local_buf || info.buf_ref_param)
             {
                 let bident = &info.rust_ident;
+                let method = if info.stack_local_buf {
+                    "v3_local_buf_extend"
+                } else {
+                    "v3_buf_ref_extend"
+                };
                 if !expr_mentions_local(right, *id)
                     && let Some(rref) = self.can_inline_ref_arg(right, &[])
                 {
                     return Ok(format!(
-                        "ctx.v3_local_buf_extend(&mut {bident}, {rref})?"
+                        "ctx.{method}(&mut {bident}, {rref})?"
                     ));
                 }
                 let rc = self.emit_expr(right)?;
                 return Ok(format!(
-                    "{{ let __ext = {rc}; ctx.v3_local_buf_extend(&mut {bident}, &__ext)?; }}"
+                    "{{ let __ext = {rc}; ctx.{method}(&mut {bident}, &__ext)?; }}"
                 ));
             }
             let lc = self.emit_expr_borrow_if_local(left)?;
@@ -436,7 +450,10 @@ impl ExprEmitter<'_> {
             ));
         }
         if op_sid == sid(DC_STAGEL_BUF_SET) {
-            if let Some(bident) = self.is_stack_local_buf_expr(a) {
+            if let Some(bident) = self
+                .is_stack_local_buf_expr(a)
+                .or_else(|| self.is_buf_ref_param_expr(a))
+            {
                 let bc = self.emit_expr(b)?;
                 let cc = self.emit_expr(c)?;
                 return Ok(format!(
@@ -451,7 +468,10 @@ impl ExprEmitter<'_> {
             ));
         }
         if op_sid == sid(DC_TOTAL_BUF_SET_OP) {
-            if let Some(bident) = self.is_stack_local_buf_expr(a) {
+            if let Some(bident) = self
+                .is_stack_local_buf_expr(a)
+                .or_else(|| self.is_buf_ref_param_expr(a))
+            {
                 let bc = self.emit_expr(b)?;
                 let cc = self.emit_expr(c)?;
                 return Ok(format!(

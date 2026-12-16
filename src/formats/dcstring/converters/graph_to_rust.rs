@@ -55,7 +55,8 @@ pub use emit::{
     GENERATED_RUST_HEADER, emit_crate_tree,
 };
 pub use typecheck::{
-    TailSccGroup, TypedConst, TypedRoutine, compute_crate_tail_sccs,
+    TailSccGroup, TypedConst, TypedRoutine,
+    compute_and_apply_buf_ref_optimizations, compute_crate_tail_sccs,
     typecheck_const, typecheck_routine,
 };
 pub use types::{
@@ -122,10 +123,27 @@ pub fn compile_graph_env_crates(
         typed_routines.insert(rgid, tr);
     }
 
-    let mut out = BTreeMap::new();
+    let mut per_crate_sccs = BTreeMap::new();
+    let mut all_scc_members = BTreeSet::new();
     for bucket in CrateBucket::ALL {
         let (sccs, member_map) =
             compute_crate_tail_sccs(env, bucket, &typed_routines);
+        for &m in member_map.keys() {
+            all_scc_members.insert(m);
+        }
+        per_crate_sccs.insert(bucket, (sccs, member_map));
+    }
+    let buf_ref_param_map = compute_and_apply_buf_ref_optimizations(
+        env,
+        &mut typed_routines,
+        &all_scc_members,
+    )?;
+
+    let mut out = BTreeMap::new();
+    for bucket in CrateBucket::ALL {
+        let (sccs, member_map) = per_crate_sccs
+            .remove(&bucket)
+            .context("Missing precomputed SCCs for CrateBucket")?;
         let std_core_extras: &[(&str, &str)] =
             &[("stage0_wasm", "stage0_wasm.generated.rs")];
         let extras: &[(&str, &str)] = match bucket {
@@ -133,15 +151,17 @@ pub fn compile_graph_env_crates(
             CrateBucket::Umbrella => umbrella_extra_top_mods,
             _ => &[],
         };
-        let tree = emit_crate_tree(
+        let tree = emit::emit_crate_tree_with_buf_refs(
             env,
             bucket,
             &typed_consts,
             &typed_routines,
+            &buf_ref_param_map,
             &sccs,
             &member_map,
             entry_shims,
             extras,
+            bucket == CrateBucket::Umbrella,
         )?;
         out.insert(bucket, tree);
     }
@@ -570,11 +590,18 @@ pub fn compile_graph_env_single_crate(
 
     let (sccs, member_map) =
         compute_crate_tail_sccs(env, crate_bucket, &typed_routines);
-    emit::emit_crate_tree_with_options(
+    let scc_members: BTreeSet<u128> = member_map.keys().copied().collect();
+    let buf_ref_param_map = compute_and_apply_buf_ref_optimizations(
+        env,
+        &mut typed_routines,
+        &scc_members,
+    )?;
+    emit::emit_crate_tree_with_buf_refs(
         env,
         crate_bucket,
         &typed_consts,
         &typed_routines,
+        &buf_ref_param_map,
         &sccs,
         &member_map,
         entry_shims,

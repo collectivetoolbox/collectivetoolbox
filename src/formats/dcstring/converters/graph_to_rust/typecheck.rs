@@ -54,6 +54,12 @@ use super::ast::{
 };
 use super::types::GraphEnv;
 
+mod check_expr;
+mod check_ops;
+mod liveness;
+
+pub use liveness::compute_and_apply_buf_ref_optimizations;
+
 const fn sid(c: ctb_formats_dcdata::DcChar) -> u32 {
     let u = c.to_u128();
     assert!(
@@ -62,11 +68,6 @@ const fn sid(c: ctb_formats_dcdata::DcChar) -> u32 {
     );
     let diff = u.saturating_sub(SHORT_DC_REGION_START);
     let [b0, b1, b2, b3, ..] = diff.to_le_bytes();
-
-mod check_expr;
-mod check_ops;
-mod liveness;
-
     u32::from_le_bytes([b0, b1, b2, b3])
 }
 
@@ -150,8 +151,12 @@ pub struct LocalInfo {
     /// Whether this local is captured by any nested local routine.
     pub captured_by_nested: bool,
     /// `true` when escape analysis proves this `buf/T` local never escapes and can
-    /// live on the stack as `LocalBuf<T>` without `Arc<Mutex<...>>`.
+    /// live on the stack as `LocalBuf<T>` without `Rc<RefCell<...>>`.
     pub stack_local_buf: bool,
+    /// `true` when this formal `buf/T` parameter only performs non-escaping buffer
+    /// operations or forwards to other `BufRef` parameters, allowing callers to pass
+    /// stack `LocalBuf<T>` directly via [`ctb_wasm_substitute_rt::BufRef`].
+    pub buf_ref_param: bool,
     /// `true` when this local is bound as a shared Rust reference `&Ty` (an immutable
     /// non-`Copy` formal parameter or borrowed `match` arm payload).
     pub is_ref_binding: bool,

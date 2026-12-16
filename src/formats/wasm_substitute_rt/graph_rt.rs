@@ -21,12 +21,14 @@ with this program.  If not, see <https://www.gnu.org/licenses/>.
 //! `GraphSubstituteInstance`) for per-node direct Graph-to-Rust substitutes
 //! metered under `WASM_RESOURCE_ACCOUNTING_VERSION = 3`.
 
+use std::cell::RefCell;
 use std::cmp::Ordering;
 use std::collections::BTreeSet;
 use std::fmt;
 use std::hash::{Hash, Hasher};
 use std::mem::size_of;
-use std::sync::{Arc, Mutex};
+use std::rc::Rc;
+use std::sync::Arc;
 
 use crate::{
     SubstituteModuleMeta, SubstituteVm, WASM_PAGE_BYTES, WasmLinearMemory,
@@ -361,16 +363,16 @@ struct CtbBufInner<T> {
     frozen: bool,
 }
 
-/// Reference-semantic mutable StageL/StageR buffer handle (`buf/T`) supporting
-/// shared in-place mutation across helper routine calls and `O(1)` zero-copy
-/// `freeze()` into [`CtbList<T>`].
+/// Reference-semantic single-threaded mutable StageL/StageR buffer handle (`buf/T`)
+/// supporting shared in-place mutation across helper routine calls and `O(1)`
+/// zero-copy `freeze()` into [`CtbList<T>`] without atomic `Mutex` synchronization.
 #[derive(Debug)]
-pub struct CtbBuf<T>(Arc<Mutex<CtbBufInner<T>>>);
+pub struct CtbBuf<T>(Rc<RefCell<CtbBufInner<T>>>);
 
 impl<T> Clone for CtbBuf<T> {
     #[inline]
     fn clone(&self) -> Self {
-        Self(Arc::clone(&self.0))
+        Self(Rc::clone(&self.0))
     }
 }
 
@@ -384,7 +386,7 @@ impl<T> Default for CtbBuf<T> {
 impl<T> PartialEq for CtbBuf<T> {
     #[inline]
     fn eq(&self, other: &Self) -> bool {
-        Arc::ptr_eq(&self.0, &other.0)
+        Rc::ptr_eq(&self.0, &other.0)
     }
 }
 
@@ -403,14 +405,14 @@ impl<T> CtbBuf<T> {
     #[inline]
     #[must_use]
     pub fn from_vec(vec: Vec<T>) -> Self {
-        Self(Arc::new(Mutex::new(CtbBufInner { vec, frozen: false })))
+        Self(Rc::new(RefCell::new(CtbBufInner { vec, frozen: false })))
     }
 
     /// Returns the current buffer length as `u64`.
     #[inline]
     #[must_use]
     pub fn len_u64(&self) -> u64 {
-        let Ok(guard) = self.0.lock() else {
+        let Ok(guard) = self.0.try_borrow() else {
             return 0;
         };
         // Reason for fallback: buffer length in memory never exceeds u64::MAX on 32/64-bit targets.
@@ -424,7 +426,7 @@ impl<T> CtbBuf<T> {
         T: Clone,
     {
         let i = usize::try_from(idx).map_err(|_| WasmTrap::Unreachable)?;
-        let guard = self.0.lock().map_err(|_| WasmTrap::HostAbort)?;
+        let guard = self.0.try_borrow().map_err(|_| WasmTrap::HostAbort)?;
         guard.vec.get(i).cloned().ok_or(WasmTrap::Unreachable)
     }
 
@@ -436,11 +438,11 @@ impl<T> CtbBuf<T> {
         T: Clone,
     {
         let i = usize::try_from(idx).ok()?;
-        let guard = self.0.lock().ok()?;
+        let guard = self.0.try_borrow().ok()?;
         guard.vec.get(i).cloned()
     }
 
-    /// StageL checked `bufSet` (`Dc 2582`), trapping when frozen or out of bounds.
+    /// StageL checked `bufSet` (`Dc 2584`), trapping when frozen or out of bounds.
     #[inline]
     pub fn set_checked(
         &self,
@@ -448,7 +450,8 @@ impl<T> CtbBuf<T> {
         val: T,
     ) -> std::result::Result<(), WasmTrap> {
         let i = usize::try_from(idx).map_err(|_| WasmTrap::Unreachable)?;
-        let mut guard = self.0.lock().map_err(|_| WasmTrap::HostAbort)?;
+        let mut guard =
+            self.0.try_borrow_mut().map_err(|_| WasmTrap::HostAbort)?;
         if guard.frozen {
             return Err(WasmTrap::Unreachable);
         }
@@ -467,7 +470,7 @@ impl<T> CtbBuf<T> {
         frozen_err_tag: u8,
         range_err_tag: u8,
     ) -> std::result::Result<(), u8> {
-        let Ok(mut guard) = self.0.lock() else {
+        let Ok(mut guard) = self.0.try_borrow_mut() else {
             return Err(frozen_err_tag);
         };
         if guard.frozen {
@@ -487,7 +490,8 @@ impl<T> CtbBuf<T> {
     /// its backing `Vec<T>` into an immutable [`CtbList<T>`] in `O(1)` with zero element copies.
     #[inline]
     pub fn freeze(&self) -> std::result::Result<CtbList<T>, WasmTrap> {
-        let mut guard = self.0.lock().map_err(|_| WasmTrap::HostAbort)?;
+        let mut guard =
+            self.0.try_borrow_mut().map_err(|_| WasmTrap::HostAbort)?;
         if guard.frozen {
             return Err(WasmTrap::Unreachable);
         }
@@ -617,6 +621,108 @@ impl<T> LocalBuf<T> {
         self.frozen = true;
         let vec = std::mem::take(&mut self.items);
         Ok(CtbList::from_vec(vec))
+    }
+}
+
+/// Borrowed parameter handle (`buf/T`) allowing helper routines such as
+/// `encodeDctfPush` and `emit*` to mutate a caller's stack-allocated
+/// [`LocalBuf<T>`] directly in place without heap allocation or `RefCell` traffic,
+/// while still accepting shared [`CtbBuf<T>`] handles when needed.
+#[derive(Debug)]
+pub enum BufRef<'a, T> {
+    /// Direct mutable borrow of a caller's stack-allocated [`LocalBuf<T>`].
+    Stack(&'a mut LocalBuf<T>),
+    /// Shared reference to a reference-counted single-threaded [`CtbBuf<T>`].
+    Shared(&'a CtbBuf<T>),
+}
+
+impl<T> BufRef<'_, T> {
+    /// Reborrows this [`BufRef`] for forwarding to a nested helper call.
+    #[inline(always)]
+    #[must_use]
+    pub fn reborrow(&mut self) -> BufRef<'_, T> {
+        match self {
+            Self::Stack(b) => BufRef::Stack(b),
+            Self::Shared(b) => BufRef::Shared(b),
+        }
+    }
+
+    /// Returns the current buffer length as `u64`.
+    #[inline(always)]
+    #[must_use]
+    pub fn len_u64(&self) -> u64 {
+        match self {
+            Self::Stack(b) => b.len_u64(),
+            Self::Shared(b) => b.len_u64(),
+        }
+    }
+
+    /// StageL checked `get` (`Dc 2544`) on `buf/T`, trapping on out-of-bounds.
+    #[inline(always)]
+    pub fn get_checked(&self, idx: u64) -> std::result::Result<T, WasmTrap>
+    where
+        T: Clone,
+    {
+        match self {
+            Self::Stack(b) => b.get_checked(idx),
+            Self::Shared(b) => b.get_checked(idx),
+        }
+    }
+
+    /// StageR total `get` (`Dc 2600`) on `buf/T`, returning `None` on out-of-bounds.
+    #[inline(always)]
+    #[must_use]
+    pub fn get_total(&self, idx: u64) -> Option<T>
+    where
+        T: Clone,
+    {
+        match self {
+            Self::Stack(b) => b.get_total(idx),
+            Self::Shared(b) => b.get_total(idx),
+        }
+    }
+
+    /// StageL checked `bufSet` (`Dc 2584`), trapping when frozen or out of bounds.
+    #[inline(always)]
+    pub fn set_checked(
+        &mut self,
+        idx: u64,
+        val: T,
+    ) -> std::result::Result<(), WasmTrap> {
+        match self {
+            Self::Stack(b) => b.set_checked(idx, val),
+            Self::Shared(b) => b.set_checked(idx, val),
+        }
+    }
+
+    /// StageR total `bufSet` (`Dc 2602`), returning `Err(frozen_err_tag)` (`3`) when
+    /// frozen or `Err(range_err_tag)` (`2`) when out of bounds.
+    #[inline(always)]
+    pub fn set_total(
+        &mut self,
+        idx: u64,
+        val: T,
+        frozen_err_tag: u8,
+        range_err_tag: u8,
+    ) -> std::result::Result<(), u8> {
+        match self {
+            Self::Stack(b) => {
+                b.set_total(idx, val, frozen_err_tag, range_err_tag)
+            }
+            Self::Shared(b) => {
+                b.set_total(idx, val, frozen_err_tag, range_err_tag)
+            }
+        }
+    }
+
+    /// StageL/StageR `bufFreeze` (`Dc 2585`), marking this buffer frozen and reclaiming
+    /// its backing `Vec<T>` into an immutable [`CtbList<T>`] in `O(1)`.
+    #[inline(always)]
+    pub fn freeze(&mut self) -> std::result::Result<CtbList<T>, WasmTrap> {
+        match self {
+            Self::Stack(b) => b.freeze(),
+            Self::Shared(b) => b.freeze(),
+        }
     }
 }
 
@@ -1223,7 +1329,34 @@ impl<'vm, 'host> GraphSubCtx<'vm, 'host> {
         Ok(())
     }
 
-    /// Pushes `item` onto a [`CtbBuf<T>`] (`Dc 2584`), trapping if frozen and checking
+    /// Pushes `item` onto a [`BufRef<T>`] (`Dc 2582`), using the inline stack
+    /// [`LocalBuf<T>`] capacity fast path when `Stack`.
+    #[inline(always)]
+    pub fn buf_ref_push<T>(
+        &mut self,
+        buf: &mut BufRef<'_, T>,
+        item: T,
+    ) -> std::result::Result<(), WasmTrap> {
+        match buf {
+            BufRef::Stack(b) => self.local_buf_push(b, item),
+            BufRef::Shared(b) => self.ctb_buf_push(b, item),
+        }
+    }
+
+    /// Executes V3-metered `bufExtend` (`Dc 2583`) onto a [`BufRef<T>`].
+    #[inline]
+    pub fn v3_buf_ref_extend<T: Clone>(
+        &mut self,
+        buf: &mut BufRef<'_, T>,
+        list: &CtbList<T>,
+    ) -> std::result::Result<(), WasmTrap> {
+        match buf {
+            BufRef::Stack(b) => self.v3_local_buf_extend(b, list),
+            BufRef::Shared(b) => self.v3_ctb_buf_extend(b, list),
+        }
+    }
+
+    /// Pushes `item` onto a [`CtbBuf<T>`] (`Dc 2582`), trapping if frozen and checking
     /// memory ceilings when the underlying `Vec<T>` grows.
     #[inline]
     pub fn ctb_buf_push<T>(
@@ -1231,7 +1364,7 @@ impl<'vm, 'host> GraphSubCtx<'vm, 'host> {
         buf: &CtbBuf<T>,
         item: T,
     ) -> std::result::Result<(), WasmTrap> {
-        let mut guard = buf.0.lock().map_err(|_| WasmTrap::HostAbort)?;
+        let mut guard = buf.0.try_borrow_mut().map_err(|_| WasmTrap::HostAbort)?;
         if guard.frozen {
             return Err(WasmTrap::Unreachable);
         }
@@ -1273,7 +1406,7 @@ impl<'vm, 'host> GraphSubCtx<'vm, 'host> {
     ) -> std::result::Result<(), WasmTrap> {
         let cost = 1u64.saturating_add(list.len_u64() >> 6);
         self.deduct(cost)?;
-        let mut guard = buf.0.lock().map_err(|_| WasmTrap::HostAbort)?;
+        let mut guard = buf.0.try_borrow_mut().map_err(|_| WasmTrap::HostAbort)?;
         if guard.frozen {
             return Err(WasmTrap::Unreachable);
         }

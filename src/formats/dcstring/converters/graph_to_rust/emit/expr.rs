@@ -39,6 +39,7 @@ pub(super) struct ExprEmitter<'a> {
     pub(super) locals: &'a [LocalInfo],
     pub(super) nested_routines: &'a [TNestedRoutine],
     pub(super) param_ids: &'a [LocalId],
+    pub(super) buf_ref_param_map: &'a BTreeMap<u128, Vec<bool>>,
     pub(super) scc_group: Option<&'a TailSccGroup>,
     pub(super) return_mode: ReturnMode,
     pub(super) needs_exit_call: bool,
@@ -387,7 +388,7 @@ impl ExprEmitter<'_> {
             .as_str())
     }
 
-    fn is_stack_local_buf_expr(&self, expr: &TExpr) -> Option<&str> {
+    pub(super) fn is_stack_local_buf_expr(&self, expr: &TExpr) -> Option<&str> {
         if let TExprKind::LocalRef {
             id,
             is_captured_outer: false,
@@ -395,6 +396,20 @@ impl ExprEmitter<'_> {
         } = &expr.kind
             && let Some(info) = self.locals.get(id.0)
             && info.stack_local_buf
+        {
+            return Some(info.rust_ident.as_str());
+        }
+        None
+    }
+
+    pub(super) fn is_buf_ref_param_expr(&self, expr: &TExpr) -> Option<&str> {
+        if let TExprKind::LocalRef {
+            id,
+            is_captured_outer: false,
+            ..
+        } = &expr.kind
+            && let Some(info) = self.locals.get(id.0)
+            && info.buf_ref_param
         {
             return Some(info.rust_ident.as_str());
         }
@@ -655,11 +670,61 @@ impl ExprEmitter<'_> {
         Ok(Some(out))
     }
 
+    fn try_inline_buf_ref_arg(
+        &self,
+        arg: &TExpr,
+        other_args_mention_check: &[TExpr],
+    ) -> Option<String> {
+        match &arg.kind {
+            TExprKind::LocalRef {
+                id,
+                is_captured_outer: true,
+                ..
+            } => {
+                let oident = self.lookup_captured_outer_ident(*id)?;
+                Some(format!("ctb_wasm_substitute_rt::BufRef::Shared({oident})"))
+            }
+            TExprKind::LocalRef {
+                id,
+                is_captured_outer: false,
+                ..
+            } => {
+                if other_args_mention_check
+                    .iter()
+                    .any(|oa| expr_mentions_local(oa, *id))
+                {
+                    return None;
+                }
+                let info = self.locals.get(id.0)?;
+                if info.stack_local_buf {
+                    Some(format!(
+                        "ctb_wasm_substitute_rt::BufRef::Stack(&mut {})",
+                        info.rust_ident
+                    ))
+                } else if info.buf_ref_param {
+                    Some(format!("{}.reborrow()", info.rust_ident))
+                } else if info.is_ref_binding {
+                    Some(format!(
+                        "ctb_wasm_substitute_rt::BufRef::Shared({})",
+                        info.rust_ident
+                    ))
+                } else {
+                    Some(format!(
+                        "ctb_wasm_substitute_rt::BufRef::Shared(&{})",
+                        info.rust_ident
+                    ))
+                }
+            }
+            _ => None,
+        }
+    }
+
     fn emit_call_invocation(
         &self,
         callee_path: &str,
         prefix_args: Vec<String>,
         param_tys: &[RType],
+        buf_ref_flags: &[bool],
         args: &[TExpr],
         force_hoist: bool,
     ) -> Result<String> {
@@ -672,7 +737,14 @@ impl ExprEmitter<'_> {
             for (i, (arg, pty)) in args.iter().zip(param_tys.iter()).enumerate() {
                 // Reason for fallback: `i + 1 >= args.len()` yields an empty slice of later arguments.
                 let later = args.get(i.saturating_add(1)..).unwrap_or(&[]);
-                if self.env.is_ref_param_type(pty) {
+                if buf_ref_flags.get(i) == Some(&true) {
+                    if let Some(bc) = self.try_inline_buf_ref_arg(arg, later) {
+                        inline_args.push(bc);
+                    } else {
+                        all_inline = false;
+                        break;
+                    }
+                } else if self.env.is_ref_param_type(pty) {
                     if let Some(rc) = self.can_inline_ref_arg(arg, later) {
                         inline_args.push(rc);
                     } else {
@@ -693,7 +765,17 @@ impl ExprEmitter<'_> {
         for (i, (arg, pty)) in args.iter().zip(param_tys.iter()).enumerate() {
             // Reason for fallback: `i + 1 >= args.len()` yields an empty slice of later arguments.
             let later = args.get(i.saturating_add(1)..).unwrap_or(&[]);
-            if self.env.is_ref_param_type(pty) {
+            if buf_ref_flags.get(i) == Some(&true) {
+                if let Some(bc) = self.try_inline_buf_ref_arg(arg, later) {
+                    call_list.push(bc);
+                } else {
+                    let ac = self.emit_expr(arg)?;
+                    let _ = write!(stmts, "let __ca{i} = {ac}; ");
+                    call_list.push(format!(
+                        "ctb_wasm_substitute_rt::BufRef::Shared(&__ca{i})"
+                    ));
+                }
+            } else if self.env.is_ref_param_type(pty) {
                 if let Some(rc) = self.can_inline_ref_arg(arg, later) {
                     call_list.push(rc);
                 } else {
@@ -1287,11 +1369,16 @@ impl ExprEmitter<'_> {
 
                 let param_tys: Vec<RType> =
                     rdef.params.iter().map(|(_, t)| t.clone()).collect();
+                let buf_flags: &[bool] = self
+                    .buf_ref_param_map
+                    .get(callee_gid)
+                    .map_or(&[], Vec::as_slice);
                 let path = rdef.loc.format_from(self.crate_bucket);
                 self.emit_call_invocation(
                     &path,
                     vec!["ctx".to_owned()],
                     &param_tys,
+                    buf_flags,
                     args,
                     false,
                 )
@@ -1330,17 +1417,20 @@ impl ExprEmitter<'_> {
                     }
                 }
                 let mut param_tys = Vec::with_capacity(nr.params.len());
+                let mut buf_flags = Vec::with_capacity(nr.params.len());
                 for &pid in &nr.params {
                     let pinfo = nr
                         .locals
                         .get(pid.0)
                         .context("Nested param LocalId out of bounds")?;
                     param_tys.push(pinfo.ty.clone());
+                    buf_flags.push(pinfo.buf_ref_param);
                 }
                 self.emit_call_invocation(
                     &nr.rust_ident,
                     prefix,
                     &param_tys,
+                    &buf_flags,
                     args,
                     force_hoist,
                 )
