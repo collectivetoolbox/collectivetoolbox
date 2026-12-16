@@ -25,7 +25,7 @@
 ns std/runtime/kernel_entry.
 use std/dcs: dcsToList dcsFromList }.
 use std/dc:
-    dcBeginDocumentReplaySession dcDcDocumentExecutionKernel
+    dcBeginDocumentReplaySession
     dcGlobalGraphSystemBlockMostRecentNodeId dcResolveToPin
 }.
 use std/utilities/seq: dcAtOr u8sToUnicodeDcs }.
@@ -34,11 +34,13 @@ use std/formats/dc_framing:
     parsePinDescriptionAt
 }.
 use std/formats/dcdata/graph_client:
-    capClient capCallRes capRawBytesRes capOptNodeRes capU128ListRes
-    emptyClient pinClientTo mergePinnedClientCache queryWatermark
+    capClient capCallRes capRawBytesRes capU128ListRes emptyClient
+    pinClientTo mergePinnedClientCache queryWatermark
 }.
-use std/formats/dcdata/graph_client_wasm:
-    resolveStageLOrRDecomp execPureWasmBytesStep
+use std/formats/dcdata/graph_client_wasm: execPureWasmBytesStep }.
+use std/formats/dcstring/bundler_ns: loadNamespaceModules }.
+use std/formats/dcstring/bundler_scan:
+    graphDeclItem bundledMod loadNsRes inspectTopDeclMeta
 }.
 use std/formats/dcstring/converter_chain:
     convStep compileGraphRoutineWasm
@@ -178,6 +180,39 @@ pub v/dcs/renderPinnedTeletypeDcs dcs/req
                             b"Expected Dc 641 pin after Dc 1938".
     renderFrameToTeletypeDcs /req.
 
+: Resolves the active `std/runtime/kernel_entry::kernelEntryDcs`
+: routine `dc` in pinned snapshot `pCliIn` ->
+: `(pCli, ok, found, routineDc, errTokens)`.
+v/tup: capClient b b dc l/dc }/resolvePinnedKernelEntryRoutine
+        capClient/pCliIn
+    const loadNsRes/nsRes
+        loadNamespaceModules /pCliIn
+            l/l/u8: b"std" b"runtime" b"kernel_entry" }
+            true.
+    const capClient/pCli field /nsRes cli:.
+    if not field /nsRes ok:
+        return
+            tupNew:
+                /pCli false false dc:0
+                field /nsRes errTokens:
+            }.
+    foreach bundledMod/m: field /nsRes mods:
+        foreach graphDeclItem/it: field /m items:
+            if and field /it wasPub: } eq field /it catRank: } u8:2
+                const tup: b b u8 u128 l/u8 l/dc u64 }/meta
+                    inspectTopDeclMeta field /it declTokens: } u64:0.
+                if
+                    and
+                        field /meta u32:0
+                        eq field /meta u32:4 } b"kernelEntryDcs"
+                    return
+                        tupNew:
+                            /pCli true true
+                            field /it subj:
+                            l/dc: }
+                        }.
+    tupNew: /pCli true false dc:0 l/dc: } }.
+
 : Compiles `doc` into Dc-WASM (`Dc 1927`..`Dc 1928`) via the nested
 : `HEAD` outer -> `Pinned` inner `Dc 1936` kernel architecture.
 pub v/dcs/compileDocumentWithNestedKernel dcs/doc
@@ -203,19 +238,17 @@ pub v/dcs/compileDocumentWithNestedKernel dcs/doc
                 if not field /pr u32:1
                     return dcsFromList field /pr u32:2.
                 let capClient/pCli field /pr u32:0.
-                const capOptNodeRes/innerK
-                    resolveStageLOrRDecomp /pCli
-                        /dcDcDocumentExecutionKernel
-                        true.
-                set /pCli field /innerK cli:.
+                const tup: capClient b b dc l/dc }/innerK
+                    resolvePinnedKernelEntryRoutine /pCli.
+                set /pCli field /innerK u32:0.
                 set /cli mergePinnedClientCache /cli /pCli.
-                if eq field /innerK tag: } u8:2
-                    return dcsFromList field /innerK payload:.
-                if eq field /innerK tag: } u8:1
+                if not field /innerK u32:1
+                    return dcsFromList field /innerK u32:4.
+                if field /innerK u32:2
                     const capCallRes/nestedRes
                         invokePinnedDcsRoutine /cli
                             /pinId
-                            /dcDcDocumentExecutionKernel
+                            field /innerK u32:3
                             /toks.
                     return dcsFromList field /nestedRes payload:.
             const capCallRes/histRes
