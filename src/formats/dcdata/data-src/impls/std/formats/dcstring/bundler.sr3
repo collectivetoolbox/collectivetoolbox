@@ -85,7 +85,7 @@ use std/formats/dcstring/bundler_scan:
 }.
 use std/formats/dcstring/bundler_ns:
     graphDeclItem loadNamespaceModules resolveEntityNamespace
-    unpackGraphEntryTokens
+    sortGraphDeclItems unpackGraphEntryTokens
 }.
 
 : Returns true iff bundled module `m` defines `target`.

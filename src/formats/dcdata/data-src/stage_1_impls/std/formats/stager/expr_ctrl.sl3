@@ -256,8 +256,7 @@ v/srParseStep/stepInlineIfLoop l/lexTok/tokens srState/cur0
             srStepNeedExpr /cur /enclosingIsVoid u8:18
                 structNew srSavedFrame:
                     /contThresh /line /col u64:0 /enclosingIsVoid
-                    false l/dcVal: } l/dcVal: } b"" /savedOpen
-                    with /cur u32:4 /savedStops
+                    false l/dcVal: } l/dcVal: } b"" /savedOpen /cur
                     /inClauses
                 }.
     const u64/clauseCount len /inClauses.
@@ -266,8 +265,8 @@ v/srParseStep/stepInlineIfLoop l/lexTok/tokens srState/cur0
             field /cur u32:0
             /line
             /contThresh
-            field /cur u32:4
-            false.
+            field /cur u32:5
+            true.
     if not field /clClose u32:0
         return
             srStepDone false l/dcVal: }
@@ -498,7 +497,7 @@ v/srParseStep/resumeIfAfterCond l/lexTok/tokens srSavedFrame/sf
                     false /condToks l/dcVal: } b"" l/u64: } /cur
                     l/tup: l/dcVal l/dcVal }: }
                 }.
-    const l/u64/savedStops field /cur u32:4.
+    const l/u64/savedStops field /cur u32:5.
     const srState/curOpen pushSrOpenCall /cur /line.
     const tup: b srState l/u8 }/chkT
         ensureSrOpenBeforeOperand /tokens /curOpen /line /col
@@ -539,7 +538,7 @@ pub v/srParseStep/parseSr3WhileExpr l/lexTok/tokens srState/st
             srStepDone false l/dcVal: }
                 restoreSrOpenCalls field /chk u32:1 } /savedOpen
                 field /chk u32:2.
-    srStepNeedExpr field /chk u32:1 } false u8:19
+    srStepNeedExpr field /chk u32:1 } /enclosingIsVoid u8:19
         structNew srSavedFrame:
             field /ct u32:0 } field /ct u32:1 } field /ct u32:2
             /line
@@ -631,22 +630,28 @@ pub v/srParseStep/parseSr3ForEachExpr l/lexTok/tokens srState/st
     const l/u64/savedOpen field /st u32:4.
     const tup: u64 u64 u64 }/ct
         computeCallContThreshold /tokens /savedOpen /headTokIdx /line.
-    const tup: b l/dcVal l/u8 u64 u64 u64 l/u8 }/tn
-        parseSr3TypedName /tokens field /st u32:0 } field /st u32:7
+    const tup: b l/dcVal l/u8 u64 l/u8 }/bn
+        parseSr3ColonTypedName /tokens
+            field /st u32:0
+            field /st u32:7
             b"after 'foreach'".
-    if not field /tn u32:0
+    if not field /bn u32:0
         return
             srStepDone false l/dcVal: }
-                with /st u32:0 field /tn u32:5
-                field /tn u32:6.
+                with /st u32:0 field /bn u32:3
+                field /bn u32:4.
+    const u64/bindLine
+        field get /tokens sub field /bn u32:3 } u64:1 } } u32:5.
     const tup: b srState l/u8 }/chk
         ensureSrOpenBeforeOperand /tokens
-            pushSrOpenCall with /st u32:0 field /tn u32:5 } } /line
+            pushSrOpenCall
+                with /st u32:0 field /bn u32:3
+                /bindLine
             /line
             /col
             field /ct u32:2
             b"foreach"
-            b"list expression".
+            b"collection expression".
     if not field /chk u32:0
         return
             srStepDone false l/dcVal: }
@@ -654,9 +659,9 @@ pub v/srParseStep/parseSr3ForEachExpr l/lexTok/tokens srState/st
                 field /chk u32:2.
     const l/dcVal/headToks
         concat
-            concat l/dcVal: /dcForEach } field /tn u32:1
-            tokIdent field /tn u32:2.
-    srStepNeedExpr field /chk u32:1 } false u8:21
+            concat l/dcVal: /dcForEach } field /bn u32:1
+            tokIdent field /bn u32:2.
+    srStepNeedExpr field /chk u32:1 } /enclosingIsVoid u8:21
         structNew srSavedFrame:
             field /ct u32:0 } field /ct u32:1 } field /ct u32:2
             /line

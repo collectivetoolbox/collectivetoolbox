@@ -240,8 +240,7 @@ v/slParseStep/stepInlineIfLoop l/lexTok/tokens slState/cur0
             slStepNeedExpr /cur /enclosingIsVoid u8:18
                 structNew slSavedFrame:
                     /contThresh /line /col u64:0 /enclosingIsVoid
-                    false l/dcVal: } l/dcVal: } b"" /savedOpen
-                    with /cur u32:3 /savedStops
+                    false l/dcVal: } l/dcVal: } b"" /savedOpen /cur
                     /inClauses
                 }.
     const u64/clauseCount len /inClauses.
@@ -251,7 +250,7 @@ v/slParseStep/stepInlineIfLoop l/lexTok/tokens slState/cur0
             /line
             /contThresh
             field /cur u32:4
-            false.
+            true.
     if not field /clClose u32:0
         return
             slStepDone false l/dcVal: }

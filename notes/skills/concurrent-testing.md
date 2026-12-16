@@ -25,7 +25,7 @@ Use the recipes below to run cross-crate test suites with full process-level par
 ## Recipe 1: Full-Workspace `--keep-going` Sweep & True Cross-Crate Parallel Test Execution (Recommended Default)
 
 > **CRITICAL RULE FOR MASS REFACTORS & WORKSPACE-WIDE TEST FIXES**:
-> Running anything less than **100% of the workspace (`--workspace`) at once** during an initial mass build/test sweep is **strongly discouraged**. Picking off a small `-p` crate subset (or omitting `--keep-going`) causes Cargo to halt at the first broken crate per pass, wasting minutes spinning wheels one crate at a time across a 100+ crate workspace.
+> When this concurrent testing skill has been requested, running anything less than **100% of the workspace (`--workspace`) at once** during an initial mass build/test sweep is **strongly discouraged**. Picking off a small `-p` crate subset (or omitting `--keep-going`) causes Cargo to halt at the first broken crate per pass, wasting minutes spinning wheels one crate at a time across a 100+ crate workspace.
 > 1. **Always sweep 100% of the workspace up front with `--workspace --tests --keep-going`**:
 >    ```bash
 >    cargo check --workspace --tests --keep-going --offline --target=x86_64-unknown-linux-musl

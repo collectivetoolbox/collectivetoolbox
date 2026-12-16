@@ -1341,14 +1341,14 @@ pub(super) mod tests {
 
     #[cfg(unix)]
     #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-    pub(super) enum UnixTestStreamCarrier {
+    pub(crate) enum UnixTestStreamCarrier {
         NativeXattr(&'static str),
         WindowsAdsAlongside(&'static str),
     }
 
     #[cfg(unix)]
     impl UnixTestStreamCarrier {
-        pub(super) fn probe(
+        pub(crate) fn probe(
             directory: &Path,
             preferred_user_xattr: &'static str,
         ) -> Result<Self> {
@@ -1384,7 +1384,7 @@ pub(super) mod tests {
             Ok(carrier)
         }
 
-        pub(super) const fn stream_name(self) -> &'static str {
+        pub(crate) const fn stream_name(self) -> &'static str {
             match self {
                 Self::NativeXattr(name) | Self::WindowsAdsAlongside(name) => {
                     name
@@ -1392,7 +1392,7 @@ pub(super) mod tests {
             }
         }
 
-        pub(super) fn create_options(self) -> ArchiveCreateOptions {
+        pub(crate) fn create_options(self) -> ArchiveCreateOptions {
             let mut options = ArchiveCreateOptions::default();
             if matches!(self, Self::WindowsAdsAlongside(_)) {
                 options.apple_read.read_windows_ads = true;
@@ -1400,7 +1400,7 @@ pub(super) mod tests {
             options
         }
 
-        pub(super) fn write_source_stream(
+        pub(crate) fn write_source_stream(
             self,
             target_file: &Path,
             payload: &[u8],
