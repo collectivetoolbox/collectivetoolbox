@@ -22,9 +22,7 @@
 : Binary, shift, sequence, and ternary operator lowering helpers
 : for `std/stager3_to_stagel3`.
 ns std/stager3_to_stagel3/lower_binary.
-use std/dc_val:
-    dcVal
-}.
+use std/dc_val: dcVal }.
 use std/dctf:
     dcFormat dcFormatId dcShort dcShortId tokDcNumberU64 tokIdent
     tokTypedNumberU128 tokTypedU64
@@ -45,23 +43,14 @@ use std/dc:
     dcTotalShlOp dcTotalShrOp dcTotalSubOp dcTotalTruncRemOp
     dcUnwrapOrOp dcWhileLoop dcWrapAddOp dcWrapMulOp dcWrapSubOp
 }.
-use std/format:
-    fmtI32 fmtI64 fmtU8 fmtU32 fmtU64
-}.
-use std/u128:
-    u128New
-}.
+use std/format: fmtI32 fmtI64 fmtU8 fmtU32 fmtU64 }.
+use std/u128: u128New }.
 use std/stager3_to_stagel3/types:
     compEnv exprNode fnCtx formatTemp modScope rType srEmitState
     synthImport tokBool useItem
 }.
-use std/stager3_to_stagel3/parse_mod:
-    emitStdDc
-}.
-
-use std/stager3_to_stagel3/env:
-    emitDefaultVal emitLoweredType
-}.
+use std/stager3_to_stagel3/parse_mod: emitStdDc }.
+use std/stager3_to_stagel3/env: emitDefaultVal emitLoweredType }.
 use std/stager3_to_stagel3/infer:
     tokResultErrScalar tokResultOkScalar tokSignedMinLit
     tokSignedNegOneLit fixedBitWidth inferExprType isSignedFixedKind
@@ -89,9 +78,7 @@ v/void/emitStdDcBin buf/dcVal/out buf/tup: u8 dcVal }/stdImports
     const srEmitState/es
         structNew srEmitState:
             bufFreeze /sb
-            l/tup: l/l/dcVal dcVal }: }
-            l/synthImport: }
-            u64:0
+            l/tup: l/l/dcVal dcVal }: } l/synthImport: } u64:0
         }.
     const tup: l/dcVal srEmitState }/res
         emitStdDc /es /selfNsKey /uses /pkgId /longId.
@@ -164,12 +151,7 @@ v/void/emitLoweredTypeBin buf/dcVal/out compEnv/env modScope/mScope
             u64:0
         }.
     const tup: l/dcVal srEmitState }/res
-        emitLoweredType /env
-            /mScope
-            /selfNsKey
-            /uses
-            /es
-            /ty.
+        emitLoweredType /env /mScope /selfNsKey /uses /es /ty.
     bufExtend /out field /res u32:0.
     const l/tup: u8 dcVal }/ns field field /res u32:1 } u32:0.
     let u64/i /s0.
@@ -219,12 +201,7 @@ v/void/emitDefaultValBin buf/dcVal/out compEnv/env modScope/mScope
             u64:0
         }.
     const tup: l/dcVal srEmitState }/res
-        emitDefaultVal /env
-            /mScope
-            /selfNsKey
-            /uses
-            /es
-            /ty.
+        emitDefaultVal /env /mScope /selfNsKey /uses /es /ty.
     bufExtend /out field /res u32:0.
     const l/tup: u8 dcVal }/ns field field /res u32:1 } u32:0.
     let u64/i /s0.
@@ -376,9 +353,7 @@ v/void/lowerTotalUnsignedAddSubMulOp buf/dcVal/out buf/u64/gensym
         bufExtend /out tokLocalVarRef /tb.
         bufPush /out /dcDivOp.
         bufExtend /out
-            tokTypedU64
-                dcFormatId /fmtU64
-                u64:18446744073709551615.
+            tokTypedU64 dcFormatId /fmtU64 } u64:18446744073709551615.
         bufExtend /out tokLocalVarRef /ta.
         bufPush /out /dcBeginTuple.
         bufExtend /out tokDcNumberU64 u64:3.
@@ -429,30 +404,45 @@ v/void/lowerTotalAddSubMulOp buf/dcVal/out compEnv/env modScope/mScope
         buf/tup: u8 dcVal }/stdImports
         buf/tup: l/l/dcVal dcVal }/crossDcs buf/synthImport/synths
         buf/u64/gensym u32/op u8/lk exprNode/a l/dcVal/aToks
-        exprNode/b
-        l/dcVal/bToks
+        exprNode/b l/dcVal/bToks
     const u64/ofs conv u64: sub /op dcShortId /dcTotalAddOp.
     if eq /lk u8:10
-        emitStdCall2Bin /out /stdImports /selfNsKey /uses
-            u8:3 add u64:8589982122 /ofs
+        emitStdCall2Bin /out
+            /stdImports
+            /selfNsKey
+            /uses
+            u8:3
+            add u64:8589982122 /ofs
             /aToks
             /bToks.
         return.
     if eq /lk u8:11
-        emitStdCall2Bin /out /stdImports /selfNsKey /uses
-            u8:4 add u64:8589982170 /ofs
+        emitStdCall2Bin /out
+            /stdImports
+            /selfNsKey
+            /uses
+            u8:4
+            add u64:8589982170 /ofs
             /aToks
             /bToks.
         return.
     if eq /lk u8:8
-        emitStdCall2Bin /out /stdImports /selfNsKey /uses
-            u8:1 add u64:8589980721 /ofs
+        emitStdCall2Bin /out
+            /stdImports
+            /selfNsKey
+            /uses
+            u8:1
+            add u64:8589980721 /ofs
             /aToks
             /bToks.
         return.
     if eq /lk u8:9
-        emitStdCall2Bin /out /stdImports /selfNsKey /uses
-            u8:2 add u64:8589980773 /ofs
+        emitStdCall2Bin /out
+            /stdImports
+            /selfNsKey
+            /uses
+            u8:2
+            add u64:8589980773 /ofs
             /aToks
             /bToks.
         return.
@@ -475,11 +465,19 @@ v/void/lowerTotalAddSubMulOp buf/dcVal/out compEnv/env modScope/mScope
             /uses
             u8:1
             u64:8589980723.
-        emitStdCall1Bin /out /stdImports /selfNsKey /uses
-            u8:1 u64:8589980693
+        emitStdCall1Bin /out
+            /stdImports
+            /selfNsKey
+            /uses
+            u8:1
+            u64:8589980693
             /aToks.
-        emitStdCall1Bin /out /stdImports /selfNsKey /uses
-            u8:1 u64:8589980693
+        emitStdCall1Bin /out
+            /stdImports
+            /selfNsKey
+            /uses
+            u8:1
+            u64:8589980693
             /bToks.
         bufPush /out /dcEndRoutineCall.
         bufExtend /out tokDcNumberU64 u64:1.
@@ -518,11 +516,14 @@ v/void/lowerTotalDivModOp buf/dcVal/out compEnv/env modScope/mScope
         buf/tup: u8 dcVal }/stdImports
         buf/tup: l/l/dcVal dcVal }/crossDcs buf/synthImport/synths
         buf/u64/gensym u32/op u8/lk exprNode/a l/dcVal/aToks
-        exprNode/b
-        l/dcVal/bToks
+        exprNode/b l/dcVal/bToks
     if eq /lk u8:11
-        emitStdCall2Bin /out /stdImports /selfNsKey /uses
-            u8:4 u64:8589982173
+        emitStdCall2Bin /out
+            /stdImports
+            /selfNsKey
+            /uses
+            u8:4
+            u64:8589982173
             /aToks
             /bToks.
         return.
@@ -534,8 +535,12 @@ v/void/lowerTotalDivModOp buf/dcVal/out compEnv/env modScope/mScope
                 u64:8589982129.
             else
                 u64:8589982128.
-        emitStdCall2Bin /out /stdImports /selfNsKey /uses
-            u8:3 /lid
+        emitStdCall2Bin /out
+            /stdImports
+            /selfNsKey
+            /uses
+            u8:3
+            /lid
             /aToks
             /bToks.
         return.
@@ -547,8 +552,12 @@ v/void/lowerTotalDivModOp buf/dcVal/out compEnv/env modScope/mScope
                 u64:8589980726.
             else
                 u64:8589980725.
-        emitStdCall2Bin /out /stdImports /selfNsKey /uses
-            u8:1 /lid
+        emitStdCall2Bin /out
+            /stdImports
+            /selfNsKey
+            /uses
+            u8:1
+            /lid
             /aToks
             /bToks.
         return.
@@ -558,8 +567,12 @@ v/void/lowerTotalDivModOp buf/dcVal/out compEnv/env modScope/mScope
                 u64:8589980792.
             else
                 u64:8589980793.
-        emitStdCall2Bin /out /stdImports /selfNsKey /uses
-            u8:2 /lid
+        emitStdCall2Bin /out
+            /stdImports
+            /selfNsKey
+            /uses
+            u8:2
+            /lid
             /aToks
             /bToks.
         return.
@@ -682,12 +695,15 @@ v/void/lowerSeqGetOptResOp buf/dcVal/out compEnv/env modScope/mScope
         buf/tup: u8 dcVal }/stdImports
         buf/tup: l/l/dcVal dcVal }/crossDcs buf/synthImport/synths
         buf/u64/gensym u32/op rType/lt u8/lk exprNode/a l/dcVal/aToks
-        exprNode/b
-        l/dcVal/bToks
+        exprNode/b l/dcVal/bToks
     if eq /op dcShortId /dcTotalSeqGetOp
         if eq /lk u8:13
-            emitStdCall2Bin /out /stdImports /selfNsKey /uses
-                u8:6 u64:8589982143
+            emitStdCall2Bin /out
+                /stdImports
+                /selfNsKey
+                /uses
+                u8:6
+                u64:8589982143
                 /aToks
                 /bToks.
             return.
@@ -878,17 +894,24 @@ v/void/lowerExplodeOp buf/dcVal/out compEnv/env modScope/mScope
         buf/tup: u8 dcVal }/stdImports
         buf/tup: l/l/dcVal dcVal }/crossDcs buf/synthImport/synths
         buf/u64/gensym rType/lt u8/lk exprNode/a l/dcVal/aToks
-        exprNode/b
-        l/dcVal/bToks
+        exprNode/b l/dcVal/bToks
     if eq /lk u8:14
-        emitStdCall2Bin /out /stdImports /selfNsKey /uses
-            u8:5 u64:8589982139
+        emitStdCall2Bin /out
+            /stdImports
+            /selfNsKey
+            /uses
+            u8:5
+            u64:8589982139
             /aToks
             /bToks.
         return.
     if eq /lk u8:13
-        emitStdCall2Bin /out /stdImports /selfNsKey /uses
-            u8:6 u64:8589982145
+        emitStdCall2Bin /out
+            /stdImports
+            /selfNsKey
+            /uses
+            u8:6
+            u64:8589982145
             /aToks
             /bToks.
         return.
@@ -1062,17 +1085,24 @@ v/void/lowerImplodeOp buf/dcVal/out compEnv/env modScope/mScope
         buf/tup: u8 dcVal }/stdImports
         buf/tup: l/l/dcVal dcVal }/crossDcs buf/synthImport/synths
         buf/u64/gensym rType/lt rType/rt u8/lk exprNode/a
-        l/dcVal/aToks
-        exprNode/b l/dcVal/bToks
+        l/dcVal/aToks exprNode/b l/dcVal/bToks
     if eq /lk u8:14
-        emitStdCall2Bin /out /stdImports /selfNsKey /uses
-            u8:5 u64:8589982140
+        emitStdCall2Bin /out
+            /stdImports
+            /selfNsKey
+            /uses
+            u8:5
+            u64:8589982140
             /aToks
             /bToks.
         return.
     if eq /lk u8:13
-        emitStdCall2Bin /out /stdImports /selfNsKey /uses
-            u8:6 u64:8589982146
+        emitStdCall2Bin /out
+            /stdImports
+            /selfNsKey
+            /uses
+            u8:6
+            u64:8589982146
             /aToks
             /bToks.
         return.
@@ -1173,8 +1203,7 @@ v/b/lowerWrapBitOrCmpBinaryOp buf/dcVal/out compEnv/env
         buf/tup: u8 dcVal }/stdImports
         buf/tup: l/l/dcVal dcVal }/crossDcs buf/synthImport/synths
         buf/u64/gensym u32/op u8/lk exprNode/a l/dcVal/aToks
-        exprNode/b
-        l/dcVal/bToks
+        exprNode/b l/dcVal/bToks
     if
         and
             ge /op dcShortId /dcWrapAddOp
@@ -1198,8 +1227,12 @@ v/b/lowerWrapBitOrCmpBinaryOp buf/dcVal/out compEnv/env
                     u64:8589980728.
                 else
                     u64:8589980729.
-            emitStdCall2Bin /out /stdImports /selfNsKey /uses
-                u8:1 /lid
+            emitStdCall2Bin /out
+                /stdImports
+                /selfNsKey
+                /uses
+                u8:1
+                /lid
                 /aToks
                 /bToks.
             return true.
@@ -1216,8 +1249,12 @@ v/b/lowerWrapBitOrCmpBinaryOp buf/dcVal/out compEnv/env
                 u64:8589980777.
             else
                 u64:8589980778.
-        emitStdCall2Bin /out /stdImports /selfNsKey /uses
-            u8:2 /lid
+        emitStdCall2Bin /out
+            /stdImports
+            /selfNsKey
+            /uses
+            u8:2
+            /lid
             /aToks
             /bToks.
         return true.
@@ -1232,8 +1269,12 @@ v/b/lowerWrapBitOrCmpBinaryOp buf/dcVal/out compEnv/env
                 u64:8589980784.
             else
                 u64:8589980785.
-        emitStdCall2Bin /out /stdImports /selfNsKey /uses
-            u8:2 /lid
+        emitStdCall2Bin /out
+            /stdImports
+            /selfNsKey
+            /uses
+            u8:2
+            /lid
             /aToks
             /bToks.
         return true.
@@ -1245,25 +1286,41 @@ v/b/lowerWrapBitOrCmpBinaryOp buf/dcVal/out compEnv/env
             return true.
         const u64/ofs conv u64: sub /op dcShortId /dcLtOp.
         if eq /lk u8:8
-            emitStdCall2Bin /out /stdImports /selfNsKey /uses
-                u8:1 add u64:8589980707 /ofs
+            emitStdCall2Bin /out
+                /stdImports
+                /selfNsKey
+                /uses
+                u8:1
+                add u64:8589980707 /ofs
                 /aToks
                 /bToks.
             return true.
         if eq /lk u8:9
-            emitStdCall2Bin /out /stdImports /selfNsKey /uses
-                u8:2 add u64:8589980761 /ofs
+            emitStdCall2Bin /out
+                /stdImports
+                /selfNsKey
+                /uses
+                u8:2
+                add u64:8589980761 /ofs
                 /aToks
                 /bToks.
             return true.
         if eq /lk u8:10
-            emitStdCall2Bin /out /stdImports /selfNsKey /uses
-                u8:3 add u64:8589982113 /ofs
+            emitStdCall2Bin /out
+                /stdImports
+                /selfNsKey
+                /uses
+                u8:3
+                add u64:8589982113 /ofs
                 /aToks
                 /bToks.
             return true.
-        emitStdCall2Bin /out /stdImports /selfNsKey /uses
-            u8:4 add u64:8589982177 /ofs
+        emitStdCall2Bin /out
+            /stdImports
+            /selfNsKey
+            /uses
+            u8:4
+            add u64:8589982177 /ofs
             /aToks
             /bToks.
         return true.
@@ -1276,8 +1333,7 @@ v/void/lowerTotalShiftOp buf/dcVal/out compEnv/env modScope/mScope
         buf/tup: u8 dcVal }/stdImports
         buf/tup: l/l/dcVal dcVal }/crossDcs buf/synthImport/synths
         buf/u64/gensym u32/op u8/lk exprNode/a l/dcVal/aToks
-        exprNode/b
-        l/dcVal/bToks
+        exprNode/b l/dcVal/bToks
     if eq /lk u8:8
         emitStdCall2Bin /out
             /stdImports
@@ -1322,9 +1378,7 @@ v/void/lowerTotalShiftOp buf/dcVal/out compEnv/env modScope/mScope
     bufPush /out /dcGeOp.
     bufExtend /out tokLocalVarRef /tc.
     bufExtend /out
-        tokTypedU64
-            dcFormatId /fmtU32
-            conv u64: fixedBitWidth /lk.
+        tokTypedU64 dcFormatId /fmtU32 } conv u64: fixedBitWidth /lk.
     bufExtend /out tokResultErrScalar /lk u8:0.
     bufPush /out /dcBeginTuple.
     bufExtend /out tokDcNumberU64 u64:3.
@@ -1500,8 +1554,12 @@ v/void/lowerBinaryOpBuf buf/dcVal/out compEnv/env modScope/mScope
             /bToks.
         return.
     if eq /op dcShortId /dcMakeRatOp
-        emitStdCall2Bin /out /stdImports /selfNsKey /uses
-            u8:4 u64:8589982151
+        emitStdCall2Bin /out
+            /stdImports
+            /selfNsKey
+            /uses
+            u8:4
+            u64:8589982151
             /aToks
             /bToks.
         return.
@@ -1551,8 +1609,7 @@ v/void/lowerTotalBufSetOp buf/dcVal/out compEnv/env modScope/mScope
         buf/tup: u8 dcVal }/stdImports
         buf/tup: l/l/dcVal dcVal }/crossDcs buf/synthImport/synths
         buf/u64/gensym rType/ta exprNode/a l/dcVal/aToks exprNode/b
-        l/dcVal/bToks
-        exprNode/c l/dcVal/cToks
+        l/dcVal/bToks exprNode/c l/dcVal/cToks
     const rType/elemTy get field /ta u32:2 } u64:0.
     const l/u8/ti freshTempBin /gensym.
     const l/u8/tv freshTempBin /gensym.
@@ -1663,8 +1720,7 @@ v/void/lowerTernaryOpBuf buf/dcVal/out compEnv/env modScope/mScope
         buf/tup: u8 dcVal }/stdImports
         buf/tup: l/l/dcVal dcVal }/crossDcs buf/synthImport/synths
         buf/u64/gensym u32/op exprNode/a l/dcVal/aToks exprNode/b
-        l/dcVal/bToks
-        exprNode/c l/dcVal/cToks
+        l/dcVal/bToks exprNode/c l/dcVal/cToks
     const rType/ta inferExprType /env /mScope /fctx /a.
     const rType/tb inferExprType /env /mScope /fctx /b.
     const rType/tc inferExprType /env /mScope /fctx /c.
@@ -1733,8 +1789,12 @@ v/void/lowerTernaryOpBuf buf/dcVal/out compEnv/env modScope/mScope
         return.
     if eq /op dcShortId /dcTotalSeqSliceOp
         if eq field /ta u32:0 } u8:13
-            emitStdCall3Bin /out /stdImports /selfNsKey /uses
-                u8:6 u64:8589982144
+            emitStdCall3Bin /out
+                /stdImports
+                /selfNsKey
+                /uses
+                u8:6
+                u64:8589982144
                 /aToks
                 /bToks
                 /cToks.

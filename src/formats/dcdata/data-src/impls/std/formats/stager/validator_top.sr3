@@ -80,10 +80,8 @@ use std/formats/stager/validator_refs:
     checkWrapNominalType checkUnwrapNominalType
 }.
 use std/formats/stager/validator_ops:
-    checkUnaryOpType checkBinaryOpType checkSliceOpType
-    checkConvType
+    checkUnaryOpType checkBinaryOpType checkSliceOpType checkConvType
 }.
-
 use std/formats/stager/validator_nested:
     checkSlurpyParamEnd pushVerbInTopScope
 }.

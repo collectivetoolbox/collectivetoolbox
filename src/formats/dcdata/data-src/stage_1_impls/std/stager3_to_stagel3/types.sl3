@@ -84,7 +84,6 @@ use std/u128: u128Val u128New le as u128Le }.
 use std/bigint: bigInt intFromBase64Digits }.
 use std/dcmst: tryDcsFromS }.
 
-
 : --------------------------------------------------------------------
 : 0. AST, Canonical Type, and Symbol-Table Struct Definitions
 : --------------------------------------------------------------------
@@ -95,9 +94,9 @@ pub struct symRef: b dcVal l/u8.
 : Mutable compiler emit state threaded across lowering passes:
 : `stdImports`, `crossDcs`, `synths`, `gensym`.
 pub struct srEmitState:
-    l/tup: u8 dcVal }
-    l/tup: l/l/dcVal dcVal }
-    l/synthImport
+    l/tup: u8 dcVal }.
+    l/tup: l/l/dcVal dcVal }.
+    l/synthImport.
     u64.
 
 : Syntactic StageL/StageR type tree:

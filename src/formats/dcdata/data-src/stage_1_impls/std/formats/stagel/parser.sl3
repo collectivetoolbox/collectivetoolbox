@@ -47,9 +47,7 @@ use std/formats/stagel/state:
     peekSkipCommentsIdx consumeCommentsIndentedPast expectDot
 }.
 use std/formats/stagel/expr_state: slState }.
-use std/formats/stagel/exprs:
-    parseSl3Expr parseSl3RoutineDecl
-}.
+use std/formats/stagel/exprs: parseSl3Expr parseSl3RoutineDecl }.
 
 : Parses one `use <path>: <items...> }.` import ->
 : `(ok, useToks, importedLocalNames, nextPos, errMsg)`.

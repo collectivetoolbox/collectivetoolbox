@@ -83,7 +83,6 @@ use std/format:
 use std/u128: u128Val u128New le as u128Le }.
 use std/bigint: bigInt intFromBase64Digits }.
 use std/dcmst: tryDcsFromS }.
-
 use std/stager3_to_stagel3/types:
     aliasEntry brandDef compEnv exprNode fnCtx localVar matchArm
     modScope namedFieldDef namedStructDef nestedSig paramDecl
@@ -92,9 +91,8 @@ use std/stager3_to_stagel3/types:
 }.
 use std/stager3_to_stagel3/env:
     resolveModuleTypeAliases canonType canonicalizeCompEnvTypes
-    collectCompEnvStubs collectDepModSymAliases
-    registerConstsRouts resolveTypeSym
-    propagateStageLFaults
+    collectCompEnvStubs collectDepModSymAliases registerConstsRouts
+    resolveTypeSym propagateStageLFaults
 }.
 
 : Builds the per-module `modScope` list combining type, value, and
@@ -148,9 +146,7 @@ pub v/tup: compEnv l/modScope }/buildCompEnv l/parsedMod/mods
     const compEnv/typedEnv
         canonicalizeCompEnvTypes /mods /stubEnv /typeAliasLists.
     const tup: l/valDef l/routDef l/b l/l/exprNode }/reg
-        registerConstsRouts /mods
-            /typedEnv
-            /typeAliasLists.
+        registerConstsRouts /mods /typedEnv /typeAliasLists.
     const l/valDef/vList field /reg u32:0.
     const l/routDef/rList
         propagateStageLFaults /mods
@@ -864,10 +860,7 @@ pub v/l/dcVal/tokSignedMinLit u8/k
 : `k`.
 : @dc l8589983094
 pub v/l/dcVal/tokSignedNegOneLit u8/k
-    tokTypedNumberU128
-        scalarFormatId /k
-        true
-        u128New u64:1 u64:0.
+    tokTypedNumberU128 scalarFormatId /k } true u128New u64:1 u64:0.
 
 : Returns a lowered `result/T:ok` tuple wrapping scalar variable
 : `tmpVar`.

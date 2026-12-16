@@ -32,9 +32,7 @@ use std/formats/dc_framing: errRecord }.
 use std/formats/dcdata/graph_client:
     capClient capBoolRes emptyClient
 }.
-use std/formats/dcdata/graph_client_wasm:
-    isControlCategoryDc
-}.
+use std/formats/dcdata/graph_client_wasm: isControlCategoryDc }.
 use std/formats/encoding/unicode/from_dcs: isUnicodeScalarU128 }.
 use std/formats/terminal/teletype:
     encodeRenderedFrameToTeletypeUtf8

@@ -22,9 +22,7 @@
 : Expression, call, block, and match lowering for
 : `std/stager3_to_stagel3`.
 ns std/stager3_to_stagel3/lower_expr.
-use std/dc_val:
-    dcVal
-}.
+use std/dc_val: dcVal }.
 use std/dctf:
     dcFormatId tokAtomDc tokBinaryBytes tokDcNumberU64 tokIdent
     tokTypedU64
@@ -36,15 +34,12 @@ use std/dc:
     dcContinueLoop dcDeclareConst dcDeclareLet dcEndCodeBlock
     dcEndPositionalStructValue dcEndRoutineCall dcEndRoutineDecl
     dcEndStagelList dcEndTestBlock dcEndTestCase dcEndTuple
-    dcFaultTrap
-    dcForEach dcGetPositionalFieldOp dcIfConditional
+    dcFaultTrap dcForEach dcGetPositionalFieldOp dcIfConditional
     dcListElementSeparator dcLogicalNotOp dcNoOp dcOptionalAbsent
     dcReturnRoutine dcRoutineParam dcStagelBufNew dcTestExpectedOut
     dcTypeStruct dcTypedValueRef dcWhileLoop dcWithPositionalFieldOp
 }.
-use std/format:
-    fmtU8 fmtU32 fmtU64
-}.
+use std/format: fmtU8 fmtU32 fmtU64 }.
 use std/stager3_to_stagel3/types:
     brandDef compEnv enumDef enumVarDef exprNode fieldInit fnCtx
     formatTemp localVar matchArm modScope namedFieldDef namedStructDef
@@ -64,8 +59,8 @@ use std/stager3_to_stagel3/infer:
 use std/stager3_to_stagel3/lower_unary:
     isPureSimple lowerTotalConv lowerTypedIntLit lowerUnaryOp
     matchDomainVariants resolveEnumVariantIndex
-    resolveMatchVariantIndex
-    resolveNamedFieldIndex tokLocalVarRef tokMatchCaseCond
+    resolveMatchVariantIndex resolveNamedFieldIndex tokLocalVarRef
+    tokMatchCaseCond
 }.
 use std/stager3_to_stagel3/lower_binary:
     lowerBinaryOp lowerTernaryOp
@@ -138,9 +133,7 @@ v/void/emitStdDcExpr buf/dcVal/out buf/tup: u8 dcVal }/stdImports
     const srEmitState/es
         structNew srEmitState:
             bufFreeze /sb
-            l/tup: l/l/dcVal dcVal }: }
-            l/synthImport: }
-            u64:0
+            l/tup: l/l/dcVal dcVal }: } l/synthImport: } u64:0
         }.
     const tup: l/dcVal srEmitState }/res
         emitStdDc /es /selfNsKey /uses /pkgId /longId.
@@ -165,11 +158,9 @@ v/void/recordCrossDcImportExpr buf/tup: l/l/dcVal dcVal }/crossDcs
         structNew srEmitState:
             l/tup: u8 dcVal }: }
             bufFreeze /cb
-            l/synthImport: }
-            u64:0
+            l/synthImport: } u64:0
         }.
-    const srEmitState/es2
-        recordCrossDcImport /es /uses /nsSegs /c.
+    const srEmitState/es2 recordCrossDcImport /es /uses /nsSegs /c.
     const l/tup: l/l/dcVal dcVal }/nc field /es2 u32:1.
     let u64/i /c0.
     while lt /i len /nc
@@ -187,8 +178,7 @@ v/l/u8/findOrAddSynthImportExpr buf/synthImport/synths u8/kind
         set /_cp5 add /_cp5 u64:1.
     const srEmitState/es
         structNew srEmitState:
-            l/tup: u8 dcVal }: }
-            l/tup: l/l/dcVal dcVal }: }
+            l/tup: u8 dcVal }: } l/tup: l/l/dcVal dcVal }: }
             bufFreeze /yb
             u64:0
         }.
@@ -245,8 +235,7 @@ v/void/emitLoweredTypeExpr buf/dcVal/out compEnv/env modScope/mScope
         buf/tup: l/l/dcVal dcVal }/crossDcs buf/synthImport/synths
         rType/ty
     const buf/u64/g bufFill u64:0 u64:1.
-    const srEmitState/es
-        packExprEs /stdImports /crossDcs /synths /g.
+    const srEmitState/es packExprEs /stdImports /crossDcs /synths /g.
     const tup: l/dcVal srEmitState }/res
         emitLoweredType /env /mScope /selfNsKey /uses /es /ty.
     bufExtend /out field /res u32:0.
@@ -258,8 +247,7 @@ v/void/emitDefaultValExpr buf/dcVal/out compEnv/env modScope/mScope
         buf/tup: l/l/dcVal dcVal }/crossDcs buf/synthImport/synths
         rType/ty
     const buf/u64/g bufFill u64:0 u64:1.
-    const srEmitState/es
-        packExprEs /stdImports /crossDcs /synths /g.
+    const srEmitState/es packExprEs /stdImports /crossDcs /synths /g.
     const tup: l/dcVal srEmitState }/res
         emitDefaultVal /env /mScope /selfNsKey /uses /es /ty.
     bufExtend /out field /res u32:0.
@@ -278,9 +266,7 @@ v/void/lowerTypedIntLitExpr buf/dcVal/out l/u8/selfNsKey
     const srEmitState/es
         structNew srEmitState:
             bufFreeze /sb
-            l/tup: l/l/dcVal dcVal }: }
-            l/synthImport: }
-            u64:0
+            l/tup: l/l/dcVal dcVal }: } l/synthImport: } u64:0
         }.
     const tup: l/dcVal srEmitState }/res
         lowerTypedIntLit /selfNsKey /uses /es /aux /digits.
@@ -417,8 +403,15 @@ v/void/emitMatchArmBody buf/dcVal/out compEnv/env modScope/mScope
         bufPush /out /dcBeginCodeBlock.
         bufPush /out /dcDeclareConst.
         bufPush /out /dcOptionalAbsent.
-        emitLoweredTypeExpr /out /env /mScope /selfNsKey /uses
-            /stdImports /crossDcs /synths /bTy.
+        emitLoweredTypeExpr /out
+            /env
+            /mScope
+            /selfNsKey
+            /uses
+            /stdImports
+            /crossDcs
+            /synths
+            /bTy.
         bufExtend /out tokIdent /bName.
         bufPush /out /dcGetPositionalFieldOp.
         bufExtend /out tokLocalVarRef /tscr.
@@ -433,13 +426,31 @@ v/void/emitMatchArmBody buf/dcVal/out compEnv/env modScope/mScope
                 /armVars
                 field /fctx u32:2
             }.
-        lowerExprBuf /out /env /mScope /armFctx /selfNsKey /uses
-            /stdImports /crossDcs /synths /gensym field /arm u32:4.
+        lowerExprBuf /out
+            /env
+            /mScope
+            /armFctx
+            /selfNsKey
+            /uses
+            /stdImports
+            /crossDcs
+            /synths
+            /gensym
+            field /arm u32:4.
         bufPush /out /dcEndCodeBlock.
     else
         if field /vDef u32:1 } fault.
-        lowerExprBuf /out /env /mScope /fctx /selfNsKey /uses
-            /stdImports /crossDcs /synths /gensym field /arm u32:4.
+        lowerExprBuf /out
+            /env
+            /mScope
+            /fctx
+            /selfNsKey
+            /uses
+            /stdImports
+            /crossDcs
+            /synths
+            /gensym
+            field /arm u32:4.
 
 : Lowers a StageR 3 routine call (`exprNode` kind 16).
 : @dc l8590005207
@@ -504,21 +515,55 @@ v/void/lowerCallExpr buf/dcVal/out compEnv/env modScope/mScope
             get field get /calleeParams /fixed } u32:2 } u64:0.
         let u64/ai u64:0.
         while lt /ai /fixed
-            lowerExprBuf /out /env /mScope /fctx /selfNsKey /uses
-                /stdImports /crossDcs /synths /gensym get /args /ai.
+            lowerExprBuf /out
+                /env
+                /mScope
+                /fctx
+                /selfNsKey
+                /uses
+                /stdImports
+                /crossDcs
+                /synths
+                /gensym
+                get /args /ai.
             set /ai add /ai u64:1.
         bufPush /out /dcBeginStagelList.
-        emitLoweredTypeExpr /out /env /mScope /selfNsKey /uses
-            /stdImports /crossDcs /synths /elemTy.
+        emitLoweredTypeExpr /out
+            /env
+            /mScope
+            /selfNsKey
+            /uses
+            /stdImports
+            /crossDcs
+            /synths
+            /elemTy.
         while lt /ai len /args
-            lowerExprBuf /out /env /mScope /fctx /selfNsKey /uses
-                /stdImports /crossDcs /synths /gensym get /args /ai.
+            lowerExprBuf /out
+                /env
+                /mScope
+                /fctx
+                /selfNsKey
+                /uses
+                /stdImports
+                /crossDcs
+                /synths
+                /gensym
+                get /args /ai.
             set /ai add /ai u64:1.
         bufPush /out /dcEndStagelList.
     else
         foreach exprNode/a: /args
-            lowerExprBuf /out /env /mScope /fctx /selfNsKey /uses
-                /stdImports /crossDcs /synths /gensym /a.
+            lowerExprBuf /out
+                /env
+                /mScope
+                /fctx
+                /selfNsKey
+                /uses
+                /stdImports
+                /crossDcs
+                /synths
+                /gensym
+                /a.
     bufPush /out /dcEndRoutineCall.
 
 : Lowers a StageR 3 `do ... ::` block (`exprNode` kind 17).
@@ -579,8 +624,17 @@ v/void/lowerBlockExpr buf/dcVal/out compEnv/env modScope/mScope
         const l/localVar/stVars if eq /sk u8:15 } /routVars /vars.
         const fnCtx/curFctx
             structNew fnCtx: field /fctx u32:0 } /stVars /nsigs }.
-        lowerExprBuf /out /env /mScope /curFctx /selfNsKey /uses
-            /stdImports /crossDcs /synths /gensym /st.
+        lowerExprBuf /out
+            /env
+            /mScope
+            /curFctx
+            /selfNsKey
+            /uses
+            /stdImports
+            /crossDcs
+            /synths
+            /gensym
+            /st.
         if or eq /sk u8:12 } eq /sk u8:13
             const rType/vty
                 canonType /env
@@ -641,12 +695,26 @@ v/void/lowerNamedStructNewExpr buf/dcVal/out compEnv/env
     const l/u64/perm bufFreeze /permBuf.
     if or /inOrder isPureSimple /node
         bufPush /out /dcBeginPositionalStructValue.
-        emitTypeDefSymExpr /out /env /mScope /uses /crossDcs /synths
-            u8:1 /defIdx.
+        emitTypeDefSymExpr /out
+            /env
+            /mScope
+            /uses
+            /crossDcs
+            /synths
+            u8:1
+            /defIdx.
         let u64/j u64:0.
         while lt /j /m
-            lowerExprBuf /out /env /mScope /fctx /selfNsKey /uses
-                /stdImports /crossDcs /synths /gensym
+            lowerExprBuf /out
+                /env
+                /mScope
+                /fctx
+                /selfNsKey
+                /uses
+                /stdImports
+                /crossDcs
+                /synths
+                /gensym
                 field get /inits get /perm /j } } u32:1.
             set /j add /j u64:1.
         bufPush /out /dcEndPositionalStructValue.
@@ -661,23 +729,54 @@ v/void/lowerNamedStructNewExpr buf/dcVal/out compEnv/env
         const rType/ety
             inferExprType /env /mScope /fctx field /fi u32:1.
         if eq field /ety u32:0 } u8:1
-            lowerExprBuf /out /env /mScope /fctx /selfNsKey /uses
-                /stdImports /crossDcs /synths /gensym field /fi u32:1.
+            lowerExprBuf /out
+                /env
+                /mScope
+                /fctx
+                /selfNsKey
+                /uses
+                /stdImports
+                /crossDcs
+                /synths
+                /gensym
+                field /fi u32:1.
             bufPush /out /dcEndCodeBlock.
             return.
         const l/u8/tmp freshTempExpr /gensym.
         bufPush /tmpsBuf /tmp.
         bufPush /out /dcDeclareConst.
         bufPush /out /dcOptionalAbsent.
-        emitLoweredTypeExpr /out /env /mScope /selfNsKey /uses
-            /stdImports /crossDcs /synths /fty.
+        emitLoweredTypeExpr /out
+            /env
+            /mScope
+            /selfNsKey
+            /uses
+            /stdImports
+            /crossDcs
+            /synths
+            /fty.
         bufExtend /out tokIdent /tmp.
-        lowerExprBuf /out /env /mScope /fctx /selfNsKey /uses
-            /stdImports /crossDcs /synths /gensym field /fi u32:1.
+        lowerExprBuf /out
+            /env
+            /mScope
+            /fctx
+            /selfNsKey
+            /uses
+            /stdImports
+            /crossDcs
+            /synths
+            /gensym
+            field /fi u32:1.
         set /si add /si u64:1.
     const l/l/u8/tmps bufFreeze /tmpsBuf.
     bufPush /out /dcBeginPositionalStructValue.
-    emitTypeDefSymExpr /out /env /mScope /uses /crossDcs /synths u8:1
+    emitTypeDefSymExpr /out
+        /env
+        /mScope
+        /uses
+        /crossDcs
+        /synths
+        u8:1
         /defIdx.
     let u64/j u64:0.
     while lt /j /m
@@ -706,25 +805,56 @@ v/void/lowerEnumVariantExpr buf/dcVal/out compEnv/env modScope/mScope
         const rType/pty
             inferExprType /env /mScope /fctx get /args u64:0.
         if eq field /pty u32:0 } u8:1
-            lowerExprBuf /out /env /mScope /fctx /selfNsKey /uses
-                /stdImports /crossDcs /synths /gensym get /args u64:0.
+            lowerExprBuf /out
+                /env
+                /mScope
+                /fctx
+                /selfNsKey
+                /uses
+                /stdImports
+                /crossDcs
+                /synths
+                /gensym
+                get /args u64:0.
             return.
         if not rTypeCompat /pty field /ev u32:2 } } } fault.
     elif ne len /args } u64:0
         fault.
     bufPush /out /dcBeginPositionalStructValue.
-    emitTypeDefSymExpr /out /env /mScope /uses /crossDcs /synths u8:3
+    emitTypeDefSymExpr /out
+        /env
+        /mScope
+        /uses
+        /crossDcs
+        /synths
+        u8:3
         /defIdx.
     bufExtend /out tokTypedU64 dcFormatId /fmtU32 } /vi.
     const l/rType/slots field /ed u32:5.
     let u64/si u64:0.
     while lt /si len /slots
         if and field /ev u32:1 } eq conv u32: /si } field /ev u32:3
-            lowerExprBuf /out /env /mScope /fctx /selfNsKey /uses
-                /stdImports /crossDcs /synths /gensym get /args u64:0.
+            lowerExprBuf /out
+                /env
+                /mScope
+                /fctx
+                /selfNsKey
+                /uses
+                /stdImports
+                /crossDcs
+                /synths
+                /gensym
+                get /args u64:0.
         else
-            emitDefaultValExpr /out /env /mScope /selfNsKey /uses
-                /stdImports /crossDcs /synths get /slots /si.
+            emitDefaultValExpr /out
+                /env
+                /mScope
+                /selfNsKey
+                /uses
+                /stdImports
+                /crossDcs
+                /synths
+                get /slots /si.
         set /si add /si u64:1.
     bufPush /out /dcEndPositionalStructValue.
 
@@ -744,23 +874,48 @@ v/void/lowerSumOrNominalExpr buf/dcVal/out compEnv/env modScope/mScope
         bufExtend /out tokDcNumberU64 u64:2.
         bufExtend /out tokBool false.
         bufPush /out /dcListElementSeparator.
-        emitDefaultValExpr /out /env /mScope /selfNsKey /uses
-            /stdImports /crossDcs /synths /innerTy.
+        emitDefaultValExpr /out
+            /env
+            /mScope
+            /selfNsKey
+            /uses
+            /stdImports
+            /crossDcs
+            /synths
+            /innerTy.
         bufPush /out /dcEndTuple.
         return.
     if eq /k u8:34
         const exprNode/valExpr get /args u64:0.
         const rType/vt inferExprType /env /mScope /fctx /valExpr.
         if eq field /vt u32:0 } u8:1
-            lowerExprBuf /out /env /mScope /fctx /selfNsKey /uses
-                /stdImports /crossDcs /synths /gensym /valExpr.
+            lowerExprBuf /out
+                /env
+                /mScope
+                /fctx
+                /selfNsKey
+                /uses
+                /stdImports
+                /crossDcs
+                /synths
+                /gensym
+                /valExpr.
             return.
         bufPush /out /dcBeginTuple.
         bufExtend /out tokDcNumberU64 u64:2.
         bufExtend /out tokBool true.
         bufPush /out /dcListElementSeparator.
-        lowerExprBuf /out /env /mScope /fctx /selfNsKey /uses
-            /stdImports /crossDcs /synths /gensym /valExpr.
+        lowerExprBuf /out
+            /env
+            /mScope
+            /fctx
+            /selfNsKey
+            /uses
+            /stdImports
+            /crossDcs
+            /synths
+            /gensym
+            /valExpr.
         bufPush /out /dcEndTuple.
         return.
     if eq /k u8:35
@@ -768,8 +923,17 @@ v/void/lowerSumOrNominalExpr buf/dcVal/out compEnv/env modScope/mScope
         const exprNode/valExpr get /args u64:0.
         const rType/vt inferExprType /env /mScope /fctx /valExpr.
         if eq field /vt u32:0 } u8:1
-            lowerExprBuf /out /env /mScope /fctx /selfNsKey /uses
-                /stdImports /crossDcs /synths /gensym /valExpr.
+            lowerExprBuf /out
+                /env
+                /mScope
+                /fctx
+                /selfNsKey
+                /uses
+                /stdImports
+                /crossDcs
+                /synths
+                /gensym
+                /valExpr.
             return.
         if eq field /okTy u32:0 } u8:0
             if eq field /valExpr u32:0 } u8:24
@@ -781,8 +945,17 @@ v/void/lowerSumOrNominalExpr buf/dcVal/out compEnv/env modScope/mScope
                 bufPush /out /dcEndTuple.
             else
                 bufPush /out /dcBeginCodeBlock.
-                lowerExprBuf /out /env /mScope /fctx /selfNsKey /uses
-                    /stdImports /crossDcs /synths /gensym /valExpr.
+                lowerExprBuf /out
+                    /env
+                    /mScope
+                    /fctx
+                    /selfNsKey
+                    /uses
+                    /stdImports
+                    /crossDcs
+                    /synths
+                    /gensym
+                    /valExpr.
                 bufPush /out /dcBeginTuple.
                 bufExtend /out tokDcNumberU64 u64:2.
                 bufExtend /out tokBool true.
@@ -795,8 +968,17 @@ v/void/lowerSumOrNominalExpr buf/dcVal/out compEnv/env modScope/mScope
             bufExtend /out tokDcNumberU64 u64:3.
             bufExtend /out tokBool true.
             bufPush /out /dcListElementSeparator.
-            lowerExprBuf /out /env /mScope /fctx /selfNsKey /uses
-                /stdImports /crossDcs /synths /gensym /valExpr.
+            lowerExprBuf /out
+                /env
+                /mScope
+                /fctx
+                /selfNsKey
+                /uses
+                /stdImports
+                /crossDcs
+                /synths
+                /gensym
+                /valExpr.
             bufPush /out /dcListElementSeparator.
             bufExtend /out tokTypedU64 dcFormatId /fmtU8 } u64:0.
             bufPush /out /dcEndTuple.
@@ -806,27 +988,61 @@ v/void/lowerSumOrNominalExpr buf/dcVal/out compEnv/env modScope/mScope
         const exprNode/errExpr get /args u64:0.
         const rType/et inferExprType /env /mScope /fctx /errExpr.
         if eq field /et u32:0 } u8:1
-            lowerExprBuf /out /env /mScope /fctx /selfNsKey /uses
-                /stdImports /crossDcs /synths /gensym /errExpr.
+            lowerExprBuf /out
+                /env
+                /mScope
+                /fctx
+                /selfNsKey
+                /uses
+                /stdImports
+                /crossDcs
+                /synths
+                /gensym
+                /errExpr.
             return.
         if eq field /okTy u32:0 } u8:0
             bufPush /out /dcBeginTuple.
             bufExtend /out tokDcNumberU64 u64:2.
             bufExtend /out tokBool false.
             bufPush /out /dcListElementSeparator.
-            lowerExprBuf /out /env /mScope /fctx /selfNsKey /uses
-                /stdImports /crossDcs /synths /gensym /errExpr.
+            lowerExprBuf /out
+                /env
+                /mScope
+                /fctx
+                /selfNsKey
+                /uses
+                /stdImports
+                /crossDcs
+                /synths
+                /gensym
+                /errExpr.
             bufPush /out /dcEndTuple.
         else
             bufPush /out /dcBeginTuple.
             bufExtend /out tokDcNumberU64 u64:3.
             bufExtend /out tokBool false.
             bufPush /out /dcListElementSeparator.
-            emitDefaultValExpr /out /env /mScope /selfNsKey /uses
-                /stdImports /crossDcs /synths /okTy.
+            emitDefaultValExpr /out
+                /env
+                /mScope
+                /selfNsKey
+                /uses
+                /stdImports
+                /crossDcs
+                /synths
+                /okTy.
             bufPush /out /dcListElementSeparator.
-            lowerExprBuf /out /env /mScope /fctx /selfNsKey /uses
-                /stdImports /crossDcs /synths /gensym /errExpr.
+            lowerExprBuf /out
+                /env
+                /mScope
+                /fctx
+                /selfNsKey
+                /uses
+                /stdImports
+                /crossDcs
+                /synths
+                /gensym
+                /errExpr.
             bufPush /out /dcEndTuple.
         return.
     if eq /k u8:37
@@ -843,21 +1059,54 @@ v/void/lowerSumOrNominalExpr buf/dcVal/out compEnv/env modScope/mScope
         const exprNode/innerExpr get /args u64:0.
         const rType/it inferExprType /env /mScope /fctx /innerExpr.
         if eq field /it u32:0 } u8:1
-            lowerExprBuf /out /env /mScope /fctx /selfNsKey /uses
-                /stdImports /crossDcs /synths /gensym /innerExpr.
+            lowerExprBuf /out
+                /env
+                /mScope
+                /fctx
+                /selfNsKey
+                /uses
+                /stdImports
+                /crossDcs
+                /synths
+                /gensym
+                /innerExpr.
             return.
         bufPush /out /dcBeginPositionalStructValue.
-        emitTypeDefSymExpr /out /env /mScope /uses /crossDcs /synths
-            u8:2 field /targetTy u32:1.
-        lowerExprBuf /out /env /mScope /fctx /selfNsKey /uses
-            /stdImports /crossDcs /synths /gensym /innerExpr.
+        emitTypeDefSymExpr /out
+            /env
+            /mScope
+            /uses
+            /crossDcs
+            /synths
+            u8:2
+            field /targetTy u32:1.
+        lowerExprBuf /out
+            /env
+            /mScope
+            /fctx
+            /selfNsKey
+            /uses
+            /stdImports
+            /crossDcs
+            /synths
+            /gensym
+            /innerExpr.
         bufPush /out /dcEndPositionalStructValue.
         return.
     const exprNode/innerExpr get /args u64:0.
     const rType/bt inferExprType /env /mScope /fctx /innerExpr.
     if eq field /bt u32:0 } u8:1
-        lowerExprBuf /out /env /mScope /fctx /selfNsKey /uses
-            /stdImports /crossDcs /synths /gensym /innerExpr.
+        lowerExprBuf /out
+            /env
+            /mScope
+            /fctx
+            /selfNsKey
+            /uses
+            /stdImports
+            /crossDcs
+            /synths
+            /gensym
+            /innerExpr.
         return.
     if ne field /bt u32:0 } u8:23 } fault.
     const brandDef/bd
@@ -865,8 +1114,17 @@ v/void/lowerSumOrNominalExpr buf/dcVal/out compEnv/env modScope/mScope
     if and field /bd u32:2 } ne field /bd u32:0 } field /mScope u32:0
         fault.
     bufPush /out /dcGetPositionalFieldOp.
-    lowerExprBuf /out /env /mScope /fctx /selfNsKey /uses /stdImports
-        /crossDcs /synths /gensym /innerExpr.
+    lowerExprBuf /out
+        /env
+        /mScope
+        /fctx
+        /selfNsKey
+        /uses
+        /stdImports
+        /crossDcs
+        /synths
+        /gensym
+        /innerExpr.
     bufExtend /out tokDcNumberU64 u64:0.
 
 : Lowers a StageR 3 `match` expression (`exprNode` kind 39).
@@ -879,8 +1137,17 @@ v/void/lowerMatchExpr buf/dcVal/out compEnv/env modScope/mScope
     const exprNode/scr get /args u64:0.
     const rType/st inferExprType /env /mScope /fctx /scr.
     if eq field /st u32:0 } u8:1
-        lowerExprBuf /out /env /mScope /fctx /selfNsKey /uses
-            /stdImports /crossDcs /synths /gensym /scr.
+        lowerExprBuf /out
+            /env
+            /mScope
+            /fctx
+            /selfNsKey
+            /uses
+            /stdImports
+            /crossDcs
+            /synths
+            /gensym
+            /scr.
         return.
     const u8/stKind field /st u32:0.
     const l/enumVarDef/domainVars matchDomainVariants /env /st.
@@ -905,15 +1172,40 @@ v/void/lowerMatchExpr buf/dcVal/out compEnv/env modScope/mScope
     bufPush /out /dcBeginCodeBlock.
     bufPush /out /dcDeclareConst.
     bufPush /out /dcOptionalAbsent.
-    emitLoweredTypeExpr /out /env /mScope /selfNsKey /uses /stdImports
-        /crossDcs /synths /st.
+    emitLoweredTypeExpr /out
+        /env
+        /mScope
+        /selfNsKey
+        /uses
+        /stdImports
+        /crossDcs
+        /synths
+        /st.
     bufExtend /out tokIdent /tscr.
-    lowerExprBuf /out /env /mScope /fctx /selfNsKey /uses /stdImports
-        /crossDcs /synths /gensym /scr.
+    lowerExprBuf /out
+        /env
+        /mScope
+        /fctx
+        /selfNsKey
+        /uses
+        /stdImports
+        /crossDcs
+        /synths
+        /gensym
+        /scr.
     if eq len /arms } u64:0
         if eq /aux u32:1
-            lowerExprBuf /out /env /mScope /fctx /selfNsKey /uses
-                /stdImports /crossDcs /synths /gensym get /args u64:1.
+            lowerExprBuf /out
+                /env
+                /mScope
+                /fctx
+                /selfNsKey
+                /uses
+                /stdImports
+                /crossDcs
+                /synths
+                /gensym
+                get /args u64:1.
         else
             bufPush /out /dcFaultTrap.
     elif eq /aux u32:1
@@ -936,8 +1228,17 @@ v/void/lowerMatchExpr buf/dcVal/out compEnv/env modScope/mScope
                 get /domainVars /vi
                 get /arms /ci.
             set /ci add /ci u64:1.
-        lowerExprBuf /out /env /mScope /fctx /selfNsKey /uses
-            /stdImports /crossDcs /synths /gensym get /args u64:1.
+        lowerExprBuf /out
+            /env
+            /mScope
+            /fctx
+            /selfNsKey
+            /uses
+            /stdImports
+            /crossDcs
+            /synths
+            /gensym
+            get /args u64:1.
     else
         const u64/lastArm sub len /arms } u64:1.
         let u64/ci u64:0.
@@ -984,8 +1285,17 @@ v/void/lowerPropagateExpr buf/dcVal/out compEnv/env modScope/mScope
         buf/u64/gensym exprNode/inner
     const rType/pt inferExprType /env /mScope /fctx /inner.
     if eq field /pt u32:0 } u8:1
-        lowerExprBuf /out /env /mScope /fctx /selfNsKey /uses
-            /stdImports /crossDcs /synths /gensym /inner.
+        lowerExprBuf /out
+            /env
+            /mScope
+            /fctx
+            /selfNsKey
+            /uses
+            /stdImports
+            /crossDcs
+            /synths
+            /gensym
+            /inner.
         return.
     const rType/retTy field /fctx u32:0.
     const l/u8/tp freshTempExpr /gensym.
@@ -993,11 +1303,27 @@ v/void/lowerPropagateExpr buf/dcVal/out compEnv/env modScope/mScope
         bufPush /out /dcBeginCodeBlock.
         bufPush /out /dcDeclareConst.
         bufPush /out /dcOptionalAbsent.
-        emitLoweredTypeExpr /out /env /mScope /selfNsKey /uses
-            /stdImports /crossDcs /synths /pt.
+        emitLoweredTypeExpr /out
+            /env
+            /mScope
+            /selfNsKey
+            /uses
+            /stdImports
+            /crossDcs
+            /synths
+            /pt.
         bufExtend /out tokIdent /tp.
-        lowerExprBuf /out /env /mScope /fctx /selfNsKey /uses
-            /stdImports /crossDcs /synths /gensym /inner.
+        lowerExprBuf /out
+            /env
+            /mScope
+            /fctx
+            /selfNsKey
+            /uses
+            /stdImports
+            /crossDcs
+            /synths
+            /gensym
+            /inner.
         bufPush /out /dcIfConditional.
         bufPush /out /dcLogicalNotOp.
         bufPush /out /dcGetPositionalFieldOp.
@@ -1009,8 +1335,14 @@ v/void/lowerPropagateExpr buf/dcVal/out compEnv/env modScope/mScope
             bufExtend /out tokDcNumberU64 u64:2.
             bufExtend /out tokBool false.
             bufPush /out /dcListElementSeparator.
-            emitDefaultValExpr /out /env /mScope /selfNsKey /uses
-                /stdImports /crossDcs /synths
+            emitDefaultValExpr /out
+                /env
+                /mScope
+                /selfNsKey
+                /uses
+                /stdImports
+                /crossDcs
+                /synths
                 get field /retTy u32:2 } u64:0.
             bufPush /out /dcEndTuple.
         elif eq field /retTy u32:0 } u8:20
@@ -1025,8 +1357,15 @@ v/void/lowerPropagateExpr buf/dcVal/out compEnv/env modScope/mScope
                 bufExtend /out tokDcNumberU64 u64:3.
                 bufExtend /out tokBool false.
                 bufPush /out /dcListElementSeparator.
-                emitDefaultValExpr /out /env /mScope /selfNsKey /uses
-                    /stdImports /crossDcs /synths /fnOkTy.
+                emitDefaultValExpr /out
+                    /env
+                    /mScope
+                    /selfNsKey
+                    /uses
+                    /stdImports
+                    /crossDcs
+                    /synths
+                    /fnOkTy.
                 bufPush /out /dcListElementSeparator.
                 bufExtend /out tokTypedU64 dcFormatId /fmtU8 } u64:7.
             bufPush /out /dcEndTuple.
@@ -1047,11 +1386,27 @@ v/void/lowerPropagateExpr buf/dcVal/out compEnv/env modScope/mScope
         bufPush /out /dcBeginCodeBlock.
         bufPush /out /dcDeclareConst.
         bufPush /out /dcOptionalAbsent.
-        emitLoweredTypeExpr /out /env /mScope /selfNsKey /uses
-            /stdImports /crossDcs /synths /pt.
+        emitLoweredTypeExpr /out
+            /env
+            /mScope
+            /selfNsKey
+            /uses
+            /stdImports
+            /crossDcs
+            /synths
+            /pt.
         bufExtend /out tokIdent /tp.
-        lowerExprBuf /out /env /mScope /fctx /selfNsKey /uses
-            /stdImports /crossDcs /synths /gensym /inner.
+        lowerExprBuf /out
+            /env
+            /mScope
+            /fctx
+            /selfNsKey
+            /uses
+            /stdImports
+            /crossDcs
+            /synths
+            /gensym
+            /inner.
         bufPush /out /dcIfConditional.
         bufPush /out /dcLogicalNotOp.
         bufPush /out /dcGetPositionalFieldOp.
@@ -1070,8 +1425,15 @@ v/void/lowerPropagateExpr buf/dcVal/out compEnv/env modScope/mScope
             bufExtend /out tokDcNumberU64 u64:3.
             bufExtend /out tokBool false.
             bufPush /out /dcListElementSeparator.
-            emitDefaultValExpr /out /env /mScope /selfNsKey /uses
-                /stdImports /crossDcs /synths /fnOkTy.
+            emitDefaultValExpr /out
+                /env
+                /mScope
+                /selfNsKey
+                /uses
+                /stdImports
+                /crossDcs
+                /synths
+                /fnOkTy.
             bufPush /out /dcListElementSeparator.
             bufPush /out /dcGetPositionalFieldOp.
             bufExtend /out tokLocalVarRef /tp.
@@ -1117,11 +1479,19 @@ v/void/lowerAtomOrBindingExpr buf/dcVal/out compEnv/env
     if eq /k u8:3
         bufPush /out /dcBeginStagelList.
         bufPush /out /dcTypeStruct.
-        emitStdDcExpr /out /stdImports /selfNsKey /uses u8:0
+        emitStdDcExpr /out
+            /stdImports
+            /selfNsKey
+            /uses
+            u8:0
             u64:8589980641.
         foreach dcVal/ch: field /node u32:4
             bufPush /out /dcBeginPositionalStructValue.
-            emitStdDcExpr /out /stdImports /selfNsKey /uses u8:0
+            emitStdDcExpr /out
+                /stdImports
+                /selfNsKey
+                /uses
+                u8:0
                 u64:8589980641.
             bufExtend /out
                 tokTypedU64 dcFormatId /fmtU64 } field /ch u32:0.
@@ -1133,7 +1503,11 @@ v/void/lowerAtomOrBindingExpr buf/dcVal/out compEnv/env
     if eq /k u8:4
         const dcVal/c field /node u32:2.
         bufPush /out /dcBeginPositionalStructValue.
-        emitStdDcExpr /out /stdImports /selfNsKey /uses u8:0
+        emitStdDcExpr /out
+            /stdImports
+            /selfNsKey
+            /uses
+            u8:0
             u64:8589980641.
         bufExtend /out
             tokTypedU64 dcFormatId /fmtU64 } field /c u32:0.
@@ -1146,12 +1520,27 @@ v/void/lowerAtomOrBindingExpr buf/dcVal/out compEnv/env
         return.
     if eq /k u8:6
         bufPush /out /dcBeginStagelList.
-        emitLoweredTypeExpr /out /env /mScope /selfNsKey /uses
-            /stdImports /crossDcs /synths
+        emitLoweredTypeExpr /out
+            /env
+            /mScope
+            /selfNsKey
+            /uses
+            /stdImports
+            /crossDcs
+            /synths
             canonType /env /mScope true get /rts u64:0.
         foreach exprNode/el: /args
-            lowerExprBuf /out /env /mScope /fctx /selfNsKey /uses
-                /stdImports /crossDcs /synths /gensym /el.
+            lowerExprBuf /out
+                /env
+                /mScope
+                /fctx
+                /selfNsKey
+                /uses
+                /stdImports
+                /crossDcs
+                /synths
+                /gensym
+                /el.
         bufPush /out /dcEndStagelList.
         return.
     if eq /k u8:7
@@ -1160,54 +1549,126 @@ v/void/lowerAtomOrBindingExpr buf/dcVal/out compEnv/env
         let u64/i u64:0.
         while lt /i len /args
             if gt /i u64:0 } bufPush /out /dcListElementSeparator.
-            lowerExprBuf /out /env /mScope /fctx /selfNsKey /uses
-                /stdImports /crossDcs /synths /gensym get /args /i.
+            lowerExprBuf /out
+                /env
+                /mScope
+                /fctx
+                /selfNsKey
+                /uses
+                /stdImports
+                /crossDcs
+                /synths
+                /gensym
+                get /args /i.
             set /i add /i u64:1.
         bufPush /out /dcEndTuple.
         return.
     if eq /k u8:8
         bufPush /out /dcGetPositionalFieldOp.
-        lowerExprBuf /out /env /mScope /fctx /selfNsKey /uses
-            /stdImports /crossDcs /synths /gensym get /args u64:0.
+        lowerExprBuf /out
+            /env
+            /mScope
+            /fctx
+            /selfNsKey
+            /uses
+            /stdImports
+            /crossDcs
+            /synths
+            /gensym
+            get /args u64:0.
         bufExtend /out tokDcNumberU64 conv u64: /aux.
         return.
     if eq /k u8:9
         bufPush /out /dcWithPositionalFieldOp.
-        lowerExprBuf /out /env /mScope /fctx /selfNsKey /uses
-            /stdImports /crossDcs /synths /gensym get /args u64:0.
+        lowerExprBuf /out
+            /env
+            /mScope
+            /fctx
+            /selfNsKey
+            /uses
+            /stdImports
+            /crossDcs
+            /synths
+            /gensym
+            get /args u64:0.
         bufExtend /out tokDcNumberU64 conv u64: /aux.
-        lowerExprBuf /out /env /mScope /fctx /selfNsKey /uses
-            /stdImports /crossDcs /synths /gensym get /args u64:1.
+        lowerExprBuf /out
+            /env
+            /mScope
+            /fctx
+            /selfNsKey
+            /uses
+            /stdImports
+            /crossDcs
+            /synths
+            /gensym
+            get /args u64:1.
         return.
     if eq /k u8:10
         bufPush /out /dcStagelBufNew.
-        emitLoweredTypeExpr /out /env /mScope /selfNsKey /uses
-            /stdImports /crossDcs /synths
+        emitLoweredTypeExpr /out
+            /env
+            /mScope
+            /selfNsKey
+            /uses
+            /stdImports
+            /crossDcs
+            /synths
             canonType /env /mScope true get /rts u64:0.
-        lowerExprBuf /out /env /mScope /fctx /selfNsKey /uses
-            /stdImports /crossDcs /synths /gensym get /args u64:0.
+        lowerExprBuf /out
+            /env
+            /mScope
+            /fctx
+            /selfNsKey
+            /uses
+            /stdImports
+            /crossDcs
+            /synths
+            /gensym
+            get /args u64:0.
         return.
     if eq /k u8:11
         bufPush /out /dcTypedValueRef.
         if eq len /rts } u64:0
             bufPush /out /dcOptionalAbsent.
         else
-            emitLoweredTypeExpr /out /env /mScope /selfNsKey /uses
-                /stdImports /crossDcs /synths
+            emitLoweredTypeExpr /out
+                /env
+                /mScope
+                /selfNsKey
+                /uses
+                /stdImports
+                /crossDcs
+                /synths
                 canonType /env /mScope true get /rts u64:0.
         bufExtend /out tokSymTarget /sym.
         return.
     if eq /k u8:12
         bufPush /out /dcDeclareLet.
-        emitLoweredTypeExpr /out /env /mScope /selfNsKey /uses
-            /stdImports /crossDcs /synths
+        emitLoweredTypeExpr /out
+            /env
+            /mScope
+            /selfNsKey
+            /uses
+            /stdImports
+            /crossDcs
+            /synths
             canonType /env /mScope true get /rts u64:0.
         bufExtend /out tokIdent field /node u32:3.
         if eq len /args } u64:0
             bufPush /out /dcOptionalAbsent.
         else
-            lowerExprBuf /out /env /mScope /fctx /selfNsKey /uses
-                /stdImports /crossDcs /synths /gensym get /args u64:0.
+            lowerExprBuf /out
+                /env
+                /mScope
+                /fctx
+                /selfNsKey
+                /uses
+                /stdImports
+                /crossDcs
+                /synths
+                /gensym
+                get /args u64:0.
         return.
     if eq /k u8:13
         const rType/cty canonType /env /mScope true get /rts u64:0.
@@ -1216,28 +1677,69 @@ v/void/lowerAtomOrBindingExpr buf/dcVal/out compEnv/env
         bufExtend /out
             tokOptAtomPair
                 tupNew: ne /aux u32:0 } field /node u32:2 } }.
-        emitLoweredTypeExpr /out /env /mScope /selfNsKey /uses
-            /stdImports /crossDcs /synths /cty.
+        emitLoweredTypeExpr /out
+            /env
+            /mScope
+            /selfNsKey
+            /uses
+            /stdImports
+            /crossDcs
+            /synths
+            /cty.
         bufExtend /out tokIdent field /node u32:3.
-        lowerExprBuf /out /env /mScope /fctx /selfNsKey /uses
-            /stdImports /crossDcs /synths /gensym get /args u64:0.
+        lowerExprBuf /out
+            /env
+            /mScope
+            /fctx
+            /selfNsKey
+            /uses
+            /stdImports
+            /crossDcs
+            /synths
+            /gensym
+            get /args u64:0.
         return.
     if eq /k u8:14
         bufPush /out /dcAssignSet.
         if eq len /rts } u64:0
             bufPush /out /dcOptionalAbsent.
         else
-            emitLoweredTypeExpr /out /env /mScope /selfNsKey /uses
-                /stdImports /crossDcs /synths
+            emitLoweredTypeExpr /out
+                /env
+                /mScope
+                /selfNsKey
+                /uses
+                /stdImports
+                /crossDcs
+                /synths
                 canonType /env /mScope true get /rts u64:0.
         bufExtend /out tokIdent field /node u32:3.
-        lowerExprBuf /out /env /mScope /fctx /selfNsKey /uses
-            /stdImports /crossDcs /synths /gensym get /args u64:0.
+        lowerExprBuf /out
+            /env
+            /mScope
+            /fctx
+            /selfNsKey
+            /uses
+            /stdImports
+            /crossDcs
+            /synths
+            /gensym
+            get /args u64:0.
         return.
     const rawRoutine/nr get field /node u32:10 } u64:0.
-    lowerRoutineBuf /out /env /mScope field /fctx u32:1
-        field /fctx u32:2 } /selfNsKey /uses /stdImports /crossDcs
-        /synths /gensym /nr field /nr u32:3.
+    lowerRoutineBuf /out
+        /env
+        /mScope
+        field /fctx u32:1
+        field /fctx u32:2
+        /selfNsKey
+        /uses
+        /stdImports
+        /crossDcs
+        /synths
+        /gensym
+        /nr
+        field /nr u32:3.
 
 : Lowers call, block, and control-flow `exprNode` kinds (`16..=24`).
 : @dc l8590015386
@@ -1279,29 +1781,90 @@ v/void/lowerCallOrControlExpr buf/dcVal/out compEnv/env
         return.
     if eq /k u8:18
         bufPush /out /dcIfConditional.
-        lowerExprBuf /out /env /mScope /fctx /selfNsKey /uses
-            /stdImports /crossDcs /synths /gensym get /args u64:0.
-        lowerExprBuf /out /env /mScope /fctx /selfNsKey /uses
-            /stdImports /crossDcs /synths /gensym get /args u64:1.
-        lowerExprBuf /out /env /mScope /fctx /selfNsKey /uses
-            /stdImports /crossDcs /synths /gensym get /args u64:2.
+        lowerExprBuf /out
+            /env
+            /mScope
+            /fctx
+            /selfNsKey
+            /uses
+            /stdImports
+            /crossDcs
+            /synths
+            /gensym
+            get /args u64:0.
+        lowerExprBuf /out
+            /env
+            /mScope
+            /fctx
+            /selfNsKey
+            /uses
+            /stdImports
+            /crossDcs
+            /synths
+            /gensym
+            get /args u64:1.
+        lowerExprBuf /out
+            /env
+            /mScope
+            /fctx
+            /selfNsKey
+            /uses
+            /stdImports
+            /crossDcs
+            /synths
+            /gensym
+            get /args u64:2.
         return.
     if eq /k u8:19
         bufPush /out /dcWhileLoop.
-        lowerExprBuf /out /env /mScope /fctx /selfNsKey /uses
-            /stdImports /crossDcs /synths /gensym get /args u64:0.
-        lowerExprBuf /out /env /mScope /fctx /selfNsKey /uses
-            /stdImports /crossDcs /synths /gensym get /args u64:1.
+        lowerExprBuf /out
+            /env
+            /mScope
+            /fctx
+            /selfNsKey
+            /uses
+            /stdImports
+            /crossDcs
+            /synths
+            /gensym
+            get /args u64:0.
+        lowerExprBuf /out
+            /env
+            /mScope
+            /fctx
+            /selfNsKey
+            /uses
+            /stdImports
+            /crossDcs
+            /synths
+            /gensym
+            get /args u64:1.
         return.
     if eq /k u8:20
         const rType/elemTy canonType /env /mScope true get /rts u64:0.
         const l/u8/vname field /node u32:3.
         bufPush /out /dcForEach.
-        emitLoweredTypeExpr /out /env /mScope /selfNsKey /uses
-            /stdImports /crossDcs /synths /elemTy.
+        emitLoweredTypeExpr /out
+            /env
+            /mScope
+            /selfNsKey
+            /uses
+            /stdImports
+            /crossDcs
+            /synths
+            /elemTy.
         bufExtend /out tokIdent /vname.
-        lowerExprBuf /out /env /mScope /fctx /selfNsKey /uses
-            /stdImports /crossDcs /synths /gensym get /args u64:0.
+        lowerExprBuf /out
+            /env
+            /mScope
+            /fctx
+            /selfNsKey
+            /uses
+            /stdImports
+            /crossDcs
+            /synths
+            /gensym
+            get /args u64:0.
         const l/localVar/bVars
             concat
                 field /fctx u32:1
@@ -1312,8 +1875,17 @@ v/void/lowerCallOrControlExpr buf/dcVal/out compEnv/env
                 /bVars
                 field /fctx u32:2
             }.
-        lowerExprBuf /out /env /mScope /bFctx /selfNsKey /uses
-            /stdImports /crossDcs /synths /gensym get /args u64:1.
+        lowerExprBuf /out
+            /env
+            /mScope
+            /bFctx
+            /selfNsKey
+            /uses
+            /stdImports
+            /crossDcs
+            /synths
+            /gensym
+            get /args u64:1.
         return.
     if eq /k u8:21
         bufPush /out /dcBreakLoop.
@@ -1326,8 +1898,17 @@ v/void/lowerCallOrControlExpr buf/dcVal/out compEnv/env
         if eq len /args } u64:0
             bufPush /out /dcOptionalAbsent.
         else
-            lowerExprBuf /out /env /mScope /fctx /selfNsKey /uses
-                /stdImports /crossDcs /synths /gensym get /args u64:0.
+            lowerExprBuf /out
+                /env
+                /mScope
+                /fctx
+                /selfNsKey
+                /uses
+                /stdImports
+                /crossDcs
+                /synths
+                /gensym
+                get /args u64:0.
         return.
     bufPush /out /dcNoOp.
 
@@ -1337,15 +1918,24 @@ v/l/dcVal/lowerExprToToks compEnv/env modScope/mScope fnCtx/fctx
         buf/tup: l/l/dcVal dcVal }/crossDcs buf/synthImport/synths
         buf/u64/gensym exprNode/node
     const buf/dcVal/tmp bufNew dcVal: u64:16.
-    lowerExprBuf /tmp /env /mScope /fctx /selfNsKey /uses /stdImports
-        /crossDcs /synths /gensym /node.
+    lowerExprBuf /tmp
+        /env
+        /mScope
+        /fctx
+        /selfNsKey
+        /uses
+        /stdImports
+        /crossDcs
+        /synths
+        /gensym
+        /node.
     bufFreeze /tmp.
 
 : Lowers any StageR 3 `exprNode` (`0..=40`) into canonical StageL 3
 : Token Dcs.
 v/void/lowerExprBuf buf/dcVal/out compEnv/env modScope/mScope
-        fnCtx/fctx
-        l/u8/selfNsKey l/useItem/uses buf/tup: u8 dcVal }/stdImports
+        fnCtx/fctx l/u8/selfNsKey l/useItem/uses
+        buf/tup: u8 dcVal }/stdImports
         buf/tup: l/l/dcVal dcVal }/crossDcs buf/synthImport/synths
         buf/u64/gensym exprNode/node
     const u8/k field /node u32:0.
@@ -1381,48 +1971,151 @@ v/void/lowerExprBuf buf/dcVal/out compEnv/env modScope/mScope
     if eq /k u8:25
         const exprNode/u0 get /args u64:0.
         const l/dcVal/u0Toks
-            lowerExprToToks /env /mScope /fctx /selfNsKey /uses
-                /stdImports /crossDcs /synths /gensym /u0.
-        lowerUnaryOpExpr /out /env /mScope /fctx /selfNsKey /uses
-            /stdImports /crossDcs /synths /gensym /aux /u0 /u0Toks.
+            lowerExprToToks /env
+                /mScope
+                /fctx
+                /selfNsKey
+                /uses
+                /stdImports
+                /crossDcs
+                /synths
+                /gensym
+                /u0.
+        lowerUnaryOpExpr /out
+            /env
+            /mScope
+            /fctx
+            /selfNsKey
+            /uses
+            /stdImports
+            /crossDcs
+            /synths
+            /gensym
+            /aux
+            /u0
+            /u0Toks.
         return.
     if eq /k u8:26
         const exprNode/b0 get /args u64:0.
         const exprNode/b1 get /args u64:1.
         const l/dcVal/b0Toks
-            lowerExprToToks /env /mScope /fctx /selfNsKey /uses
-                /stdImports /crossDcs /synths /gensym /b0.
+            lowerExprToToks /env
+                /mScope
+                /fctx
+                /selfNsKey
+                /uses
+                /stdImports
+                /crossDcs
+                /synths
+                /gensym
+                /b0.
         const l/dcVal/b1Toks
-            lowerExprToToks /env /mScope /fctx /selfNsKey /uses
-                /stdImports /crossDcs /synths /gensym /b1.
-        lowerBinaryOpExpr /out /env /mScope /fctx /selfNsKey /uses
-            /stdImports /crossDcs /synths /gensym /aux /b0 /b0Toks
-            /b1 /b1Toks.
+            lowerExprToToks /env
+                /mScope
+                /fctx
+                /selfNsKey
+                /uses
+                /stdImports
+                /crossDcs
+                /synths
+                /gensym
+                /b1.
+        lowerBinaryOpExpr /out
+            /env
+            /mScope
+            /fctx
+            /selfNsKey
+            /uses
+            /stdImports
+            /crossDcs
+            /synths
+            /gensym
+            /aux
+            /b0
+            /b0Toks
+            /b1
+            /b1Toks.
         return.
     if eq /k u8:27
         const exprNode/t0 get /args u64:0.
         const exprNode/t1 get /args u64:1.
         const exprNode/t2 get /args u64:2.
         const l/dcVal/t0Toks
-            lowerExprToToks /env /mScope /fctx /selfNsKey /uses
-                /stdImports /crossDcs /synths /gensym /t0.
+            lowerExprToToks /env
+                /mScope
+                /fctx
+                /selfNsKey
+                /uses
+                /stdImports
+                /crossDcs
+                /synths
+                /gensym
+                /t0.
         const l/dcVal/t1Toks
-            lowerExprToToks /env /mScope /fctx /selfNsKey /uses
-                /stdImports /crossDcs /synths /gensym /t1.
+            lowerExprToToks /env
+                /mScope
+                /fctx
+                /selfNsKey
+                /uses
+                /stdImports
+                /crossDcs
+                /synths
+                /gensym
+                /t1.
         const l/dcVal/t2Toks
-            lowerExprToToks /env /mScope /fctx /selfNsKey /uses
-                /stdImports /crossDcs /synths /gensym /t2.
-        lowerTernaryOpExpr /out /env /mScope /fctx /selfNsKey /uses
-            /stdImports /crossDcs /synths /gensym /aux /t0 /t0Toks
-            /t1 /t1Toks /t2 /t2Toks.
+            lowerExprToToks /env
+                /mScope
+                /fctx
+                /selfNsKey
+                /uses
+                /stdImports
+                /crossDcs
+                /synths
+                /gensym
+                /t2.
+        lowerTernaryOpExpr /out
+            /env
+            /mScope
+            /fctx
+            /selfNsKey
+            /uses
+            /stdImports
+            /crossDcs
+            /synths
+            /gensym
+            /aux
+            /t0
+            /t0Toks
+            /t1
+            /t1Toks
+            /t2
+            /t2Toks.
         return.
     if eq /k u8:28
         const exprNode/c0 get /args u64:0.
         const l/dcVal/c0Toks
-            lowerExprToToks /env /mScope /fctx /selfNsKey /uses
-                /stdImports /crossDcs /synths /gensym /c0.
-        lowerTotalConvExpr /out /env /mScope /fctx /selfNsKey /uses
-            /stdImports /crossDcs /synths /gensym /c0 /c0Toks
+            lowerExprToToks /env
+                /mScope
+                /fctx
+                /selfNsKey
+                /uses
+                /stdImports
+                /crossDcs
+                /synths
+                /gensym
+                /c0.
+        lowerTotalConvExpr /out
+            /env
+            /mScope
+            /fctx
+            /selfNsKey
+            /uses
+            /stdImports
+            /crossDcs
+            /synths
+            /gensym
+            /c0
+            /c0Toks
             canonType /env /mScope true get /rts u64:0.
         return.
     if eq /k u8:29
@@ -1442,35 +2135,80 @@ v/void/lowerExprBuf buf/dcVal/out compEnv/env modScope/mScope
         const exprNode/baseExpr get /args u64:0.
         const rType/bt inferExprType /env /mScope /fctx /baseExpr.
         if eq field /bt u32:0 } u8:1
-            lowerExprBuf /out /env /mScope /fctx /selfNsKey /uses
-                /stdImports /crossDcs /synths /gensym /baseExpr.
+            lowerExprBuf /out
+                /env
+                /mScope
+                /fctx
+                /selfNsKey
+                /uses
+                /stdImports
+                /crossDcs
+                /synths
+                /gensym
+                /baseExpr.
             return.
         if ne field /bt u32:0 } u8:22 } fault.
         const namedStructDef/nd
             get field /env u32:4 } conv u64: field /bt u32:1.
         const u64/fIdx resolveNamedFieldIndex /nd field /node u32:3.
         bufPush /out /dcGetPositionalFieldOp.
-        lowerExprBuf /out /env /mScope /fctx /selfNsKey /uses
-            /stdImports /crossDcs /synths /gensym /baseExpr.
+        lowerExprBuf /out
+            /env
+            /mScope
+            /fctx
+            /selfNsKey
+            /uses
+            /stdImports
+            /crossDcs
+            /synths
+            /gensym
+            /baseExpr.
         bufExtend /out tokDcNumberU64 /fIdx.
         return.
     if eq /k u8:31
         const exprNode/baseExpr get /args u64:0.
         const rType/bt inferExprType /env /mScope /fctx /baseExpr.
         if eq field /bt u32:0 } u8:1
-            lowerExprBuf /out /env /mScope /fctx /selfNsKey /uses
-                /stdImports /crossDcs /synths /gensym /baseExpr.
+            lowerExprBuf /out
+                /env
+                /mScope
+                /fctx
+                /selfNsKey
+                /uses
+                /stdImports
+                /crossDcs
+                /synths
+                /gensym
+                /baseExpr.
             return.
         if ne field /bt u32:0 } u8:22 } fault.
         const namedStructDef/nd
             get field /env u32:4 } conv u64: field /bt u32:1.
         const u64/fIdx resolveNamedFieldIndex /nd field /node u32:3.
         bufPush /out /dcWithPositionalFieldOp.
-        lowerExprBuf /out /env /mScope /fctx /selfNsKey /uses
-            /stdImports /crossDcs /synths /gensym /baseExpr.
+        lowerExprBuf /out
+            /env
+            /mScope
+            /fctx
+            /selfNsKey
+            /uses
+            /stdImports
+            /crossDcs
+            /synths
+            /gensym
+            /baseExpr.
         bufExtend /out tokDcNumberU64 /fIdx.
-        lowerExprBuf /out /env /mScope /fctx /selfNsKey /uses
-            /stdImports /crossDcs /synths /gensym get /args u64:1.
+        lowerExprBuf /out
+            /env
+            /mScope
+            /fctx
+            /selfNsKey
+            /uses
+            /stdImports
+            /crossDcs
+            /synths
+            /gensym
+            get /args u64:1.
         return.
     if eq /k u8:32
         lowerEnumVariantExpr /out
@@ -1551,8 +2289,17 @@ pub v/tup: l/dcVal srEmitState }/lowerExpr compEnv/env modScope/mScope
         bufPush /synths /_yi.
     const buf/u64/gensym bufNew u64: u64:1.
     bufPush /gensym field /es u32:3.
-    lowerExprBuf /out /env /mScope /fctx /selfNsKey /uses /stdImports
-        /crossDcs /synths /gensym /node.
+    lowerExprBuf /out
+        /env
+        /mScope
+        /fctx
+        /selfNsKey
+        /uses
+        /stdImports
+        /crossDcs
+        /synths
+        /gensym
+        /node.
     tupNew:
         bufFreeze /out
         structNew srEmitState:
@@ -1575,8 +2322,15 @@ v/void/lowerRoutineBuf buf/dcVal/out compEnv/env modScope/mScope
     bufPush /out /dcBeginRoutineDecl.
     bufExtend /out tokBool field /rr u32:0.
     bufExtend /out tokOptAtomPair field /rr u32:1.
-    emitLoweredTypeExpr /out /env /mScope /selfNsKey /uses
-        /stdImports /crossDcs /synths /retTy.
+    emitLoweredTypeExpr /out
+        /env
+        /mScope
+        /selfNsKey
+        /uses
+        /stdImports
+        /crossDcs
+        /synths
+        /retTy.
     bufExtend /out tokIdent /emitName.
     const l/paramDecl/params field /rr u32:4.
     const buf/localVar/pVarsBuf
@@ -1586,8 +2340,15 @@ v/void/lowerRoutineBuf buf/dcVal/out compEnv/env modScope/mScope
         const rType/pty canonType /env /mScope true field /pd u32:0.
         if eq field /pty u32:0 } u8:17 } fault.
         bufPush /out /dcRoutineParam.
-        emitLoweredTypeExpr /out /env /mScope /selfNsKey /uses
-            /stdImports /crossDcs /synths /pty.
+        emitLoweredTypeExpr /out
+            /env
+            /mScope
+            /selfNsKey
+            /uses
+            /stdImports
+            /crossDcs
+            /synths
+            /pty.
         bufExtend /out tokIdent field /pd u32:1.
         bufPush /pVarsBuf
             structNew localVar: field /pd u32:1 } /pty }.
@@ -1617,37 +2378,85 @@ v/void/lowerRoutineBuf buf/dcVal/out compEnv/env modScope/mScope
                 const rType/elemTy get field /lastPty u32:2 } u64:0.
                 let u64/ti u64:0.
                 while lt /ti /fixed
-                    lowerExprBuf /out /env /mScope /testFctx
-                        /selfNsKey /uses /stdImports /crossDcs
-                        /synths /gensym get /ins /ti.
+                    lowerExprBuf /out
+                        /env
+                        /mScope
+                        /testFctx
+                        /selfNsKey
+                        /uses
+                        /stdImports
+                        /crossDcs
+                        /synths
+                        /gensym
+                        get /ins /ti.
                     set /ti add /ti u64:1.
                 bufPush /out /dcBeginStagelList.
-                emitLoweredTypeExpr /out /env /mScope /selfNsKey
-                    /uses /stdImports /crossDcs /synths /elemTy.
+                emitLoweredTypeExpr /out
+                    /env
+                    /mScope
+                    /selfNsKey
+                    /uses
+                    /stdImports
+                    /crossDcs
+                    /synths
+                    /elemTy.
                 while lt /ti len /ins
-                    lowerExprBuf /out /env /mScope /testFctx
-                        /selfNsKey /uses /stdImports /crossDcs
-                        /synths /gensym get /ins /ti.
+                    lowerExprBuf /out
+                        /env
+                        /mScope
+                        /testFctx
+                        /selfNsKey
+                        /uses
+                        /stdImports
+                        /crossDcs
+                        /synths
+                        /gensym
+                        get /ins /ti.
                     set /ti add /ti u64:1.
                 bufPush /out /dcEndStagelList.
             else
                 foreach exprNode/inExpr: /ins
-                    lowerExprBuf /out /env /mScope /testFctx
-                        /selfNsKey /uses /stdImports /crossDcs
-                        /synths /gensym /inExpr.
+                    lowerExprBuf /out
+                        /env
+                        /mScope
+                        /testFctx
+                        /selfNsKey
+                        /uses
+                        /stdImports
+                        /crossDcs
+                        /synths
+                        /gensym
+                        /inExpr.
             bufPush /out /dcTestExpectedOut.
             if eq field /tc u32:1 } u8:0
                 bufPush /out /dcOptionalAbsent.
             else
-                lowerExprBuf /out /env /mScope /testFctx /selfNsKey
-                    /uses /stdImports /crossDcs /synths /gensym
+                lowerExprBuf /out
+                    /env
+                    /mScope
+                    /testFctx
+                    /selfNsKey
+                    /uses
+                    /stdImports
+                    /crossDcs
+                    /synths
+                    /gensym
                     field /tc u32:2.
             bufPush /out /dcEndTestCase.
         bufPush /out /dcEndTestBlock.
     const fnCtx/bodyFctx
         structNew fnCtx: /retTy bufFreeze /pVarsBuf } /outerNsigs }.
-    lowerExprBuf /out /env /mScope /bodyFctx /selfNsKey /uses
-        /stdImports /crossDcs /synths /gensym field /rr u32:6.
+    lowerExprBuf /out
+        /env
+        /mScope
+        /bodyFctx
+        /selfNsKey
+        /uses
+        /stdImports
+        /crossDcs
+        /synths
+        /gensym
+        field /rr u32:6.
     bufPush /out /dcEndRoutineDecl.
 
 : Lowers a top-level or nested StageR 3 routine declaration (`Dc 2203
@@ -1672,8 +2481,18 @@ pub v/tup: l/dcVal srEmitState }/lowerRoutine compEnv/env
         bufPush /synths /_yi.
     const buf/u64/gensym bufNew u64: u64:1.
     bufPush /gensym field /es u32:3.
-    lowerRoutineBuf /out /env /mScope /outerVars /outerNsigs
-        /selfNsKey /uses /stdImports /crossDcs /synths /gensym /rr
+    lowerRoutineBuf /out
+        /env
+        /mScope
+        /outerVars
+        /outerNsigs
+        /selfNsKey
+        /uses
+        /stdImports
+        /crossDcs
+        /synths
+        /gensym
+        /rr
         /emitName.
     tupNew:
         bufFreeze /out

@@ -77,7 +77,6 @@ use std/formats/dcdata/graph_client_wasm:
     resolveEntityProgIdentAscii
 }.
 
-
 : Single graph-resident StageL/StageR declaration item.
 : @dc l8589992784
 pub struct graphDeclItem:

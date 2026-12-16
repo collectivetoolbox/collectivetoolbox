@@ -22,9 +22,7 @@
 : Match exhaustiveness and branch-joining helpers for
 : StageR 3 (`std/formats/stager/validator_match`).
 ns std/formats/stager/validator_match.
-use std/dcs:
-    cat
-}.
+use std/dcs: cat }.
 use std/formats/stager/ast:
     srSpan srTypeKind srType mkPrimType isValidSrErrorKeyword
     allSrErrorKeywords formatSrType
@@ -48,7 +46,6 @@ pub enum matchDomain:
 : Evaluates one `match` arm `(flow, ty, ctx)`.
 : @dc l8590017523
 pub struct matchBranchOut: srFlowState/flow srType/ty srBodyCtx/ctx.
-
 
 : Resolves the expected payload type of `arm` under `dom`
 : (`Some(None)`
@@ -89,16 +86,13 @@ pub v/option/option/srType/matchArmExpectedPayload matchDomain/dom
                         option/option/srType:some field /vd payload:.
             option/option/srType:none.
 
-
 : Verifies `match` exhaustiveness (or non-redundant `else`) and joins
 : all non-`never` branch types and flow states.
 : @dc l8590018137
 pub v/vExprCheckRes/finishMatchExhaustivenessAndJoin
-        srModValState/initVst
-        srFlowState/baseFlow srBodyCtx/initCtx matchDomain/dom
-        l/s/seen l/matchBranchOut/armBranches
-            option/srExprCheckOk/fbOk
-        srSpan/sp
+        srModValState/initVst srFlowState/baseFlow srBodyCtx/initCtx
+        matchDomain/dom l/s/seen l/matchBranchOut/armBranches
+        option/srExprCheckOk/fbOk srSpan/sp
     let srModValState/vst /initVst.
     let srBodyCtx/ctx /initCtx.
     let buf/matchBranchOut/branches
@@ -132,41 +126,38 @@ pub v/vExprCheckRes/finishMatchExhaustivenessAndJoin
                                 "Redundant 'else' branch "
                                 concat "in exhaustive 'match' at" " "
                             formatSpan /sp.
-            if true
-                    if typeIsOrContainsBuf field /fok ty:
-                        const l/matchBranchOut/_u bufFreeze /branches.
-                        return
-                            vExprCheckRes:err
-                                cat
-                                    concat
-                                        concat
-                                            "Linear 'buf//T' "
-                                            "cannot be return"
-                                        concat
-                                            "ed from 'match' "
-                                            "else at "
-                                    formatSpan /sp.
-                    set /vst field /fok vst:.
-                    set /ctx
-                        with
-                            with /ctx capturedReads:
-                                u64ListUnion
-                                    field /ctx capturedReads:
-                                    field
-                                        field
-                                            /fok
-                                            ctx:
-                                        capturedReads:
-                            calledNested:
-                            u64ListUnion
-                                field /ctx calledNested:
-                                field field /fok ctx: } calledNested:.
-                    bufPush /branches
-                        structNew matchBranchOut:
-                            flow: field /fok flow:
-                            ty: field /fok ty:
-                            ctx: field /fok ctx:
-                        }.
+            if typeIsOrContainsBuf field /fok ty:
+                const l/matchBranchOut/_u bufFreeze /branches.
+                return
+                    vExprCheckRes:err
+                        cat
+                            concat
+                                concat
+                                    "Linear 'buf//T' "
+                                    "cannot be return"
+                                concat "ed from 'match' " "else at "
+                            formatSpan /sp.
+            set /vst field /fok vst:.
+            set /ctx
+                with
+                    with /ctx capturedReads:
+                        u64ListUnion
+                            field /ctx capturedReads:
+                            field
+                                field
+                                    /fok
+                                    ctx:
+                                capturedReads:
+                    calledNested:
+                    u64ListUnion
+                        field /ctx calledNested:
+                        field field /fok ctx: } calledNested:.
+            bufPush /branches
+                structNew matchBranchOut:
+                    flow: field /fok flow:
+                    ty: field /fok ty:
+                    ctx: field /fok ctx:
+                }.
         case none:
             if gt len /missing } u64:0
                 const l/matchBranchOut/_u bufFreeze /branches.

@@ -26,9 +26,7 @@
 : `Dc 2192`..`Dc 2193` dependency modules) into canonical StageL 3
 : Token Dcs.
 ns std/stager3_to_stagel3.
-use std/dc_val:
-    dcVal
-}.
+use std/dc_val: dcVal }.
 use std/dctf:
     dcShortId decodeDcStream encodeDcStream skipComments tokIdent
 }.
@@ -41,9 +39,7 @@ use std/dc:
     dcNamespaceDecl dcOptionalAbsent dcRoutineParam dcTestExpectedOut
     dcUseImportItem
 }.
-use std/format:
-    fmtU32
-}.
+use std/format: fmtU32 }.
 use std/stager3_to_stagel3/types:
     brandDef compEnv enumDef exprNode fnCtx localVar modScope
     namedFieldDef namedStructDef nestedSig paramDecl parsedMod
@@ -53,15 +49,9 @@ use std/stager3_to_stagel3/types:
 use std/stager3_to_stagel3/parse_mod:
     parseStage1Module parseStageRModule
 }.
-use std/stager3_to_stagel3/env:
-    canonType emitLoweredType
-}.
-use std/stager3_to_stagel3/infer:
-    buildCompEnv
-}.
-use std/stager3_to_stagel3/lower_expr:
-    lowerExpr lowerRoutine
-}.
+use std/stager3_to_stagel3/env: canonType emitLoweredType }.
+use std/stager3_to_stagel3/infer: buildCompEnv }.
+use std/stager3_to_stagel3/lower_expr: lowerExpr lowerRoutine }.
 
 : Snapshots mutable emit-state buffers into `srEmitState`.
 v/srEmitState/packMainEs buf/tup: u8 dcVal }/stdImports
@@ -118,8 +108,7 @@ v/void/emitLoweredTypeMain buf/dcVal/out compEnv/env modScope/mScope
         buf/tup: l/l/dcVal dcVal }/crossDcs buf/synthImport/synths
         rType/ty
     const buf/u64/g bufFill u64:0 u64:1.
-    const srEmitState/es
-        packMainEs /stdImports /crossDcs /synths /g.
+    const srEmitState/es packMainEs /stdImports /crossDcs /synths /g.
     const tup: l/dcVal srEmitState }/res
         emitLoweredType /env /mScope /selfNsKey /uses /es /ty.
     bufExtend /out field /res u32:0.
@@ -136,7 +125,10 @@ v/void/lowerExprMain buf/dcVal/out compEnv/env modScope/mScope
     const tup: l/dcVal srEmitState }/res
         lowerExpr /env /mScope /fctx /selfNsKey /uses /es /node.
     bufExtend /out field /res u32:0.
-    unpackMainEs /stdImports /crossDcs /synths /gensym
+    unpackMainEs /stdImports
+        /crossDcs
+        /synths
+        /gensym
         field /res u32:1.
 
 : Wraps `lowerRoutine` with `srEmitState` packing/unpacking.
@@ -148,10 +140,20 @@ v/void/lowerRoutineMain buf/dcVal/out compEnv/env modScope/mScope
     const srEmitState/es
         packMainEs /stdImports /crossDcs /synths /gensym.
     const tup: l/dcVal srEmitState }/res
-        lowerRoutine /env /mScope /outerVars /outerNsigs /selfNsKey
-            /uses /es /rr /emitName.
+        lowerRoutine /env
+            /mScope
+            /outerVars
+            /outerNsigs
+            /selfNsKey
+            /uses
+            /es
+            /rr
+            /emitName.
     bufExtend /out field /res u32:0.
-    unpackMainEs /stdImports /crossDcs /synths /gensym
+    unpackMainEs /stdImports
+        /crossDcs
+        /synths
+        /gensym
         field /res u32:1.
 
 : Lowers a top-level or nested StageR 3 routine declaration (`Dc 2203

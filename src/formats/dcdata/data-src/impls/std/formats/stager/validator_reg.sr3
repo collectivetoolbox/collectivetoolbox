@@ -48,7 +48,6 @@ use std/formats/stager/validator_types:
     checkUnguardedTypeCycles checkPubDcShorthand
     bridgeStage1TypeForStager
 }.
-
 use std/formats/stager/validator_decls:
     exprSyntacticallyContainsFault lookupNsExports lookupRoutineCands
     lookupValCand pushUniqueBrand pushUniqueEnum pushUniqueNamedStruct

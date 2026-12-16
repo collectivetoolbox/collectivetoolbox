@@ -66,9 +66,7 @@ use std/formats/stager/validator_flow:
     srModValState vModStateRes newModValState u64ListContains
     u64ListAddUnique
 }.
-use std/formats/stager/validator_top:
-    validateTopValuesAndRoutines
-}.
+use std/formats/stager/validator_top: validateTopValuesAndRoutines }.
 
 : Source module input `(sourcePath, source)` for workspace validation.
 : @dc l8590017551

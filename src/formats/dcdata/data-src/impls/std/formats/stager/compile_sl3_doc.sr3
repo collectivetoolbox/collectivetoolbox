@@ -28,9 +28,8 @@ ns std/formats/stager/compile_sl3_doc.
 use std/dcs: dcIsUnicode dcsToList }.
 use std/formats/encoding/unicode/from_dcs: encodeUnicodeDcsToUtf8 }.
 use std/formats/dc_framing: errRecord }.
-use std/formats/dcstring/bundler:
-    scanDcRefsInRange bundleDcModuleDeps
-}.
+use std/formats/dcstring/bundler_scan: scanDcRefsInRange }.
+use std/formats/dcstring/bundler: bundleDcModuleDeps }.
 use std/formats/stager/ast: srModule }.
 use std/formats/stager/decode: decodeModulesFromDcTokens }.
 use std/formats/stager/encode: encodeModuleToDcTokens }.

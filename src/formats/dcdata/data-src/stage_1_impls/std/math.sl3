@@ -67,9 +67,8 @@ use std/rat:
 use std/math/checked:
     modStageLInternal as checkedModStageLInternal
     canAdd as checkedCanAdd canSub as checkedCanSub
-    canMul as checkedCanMul canDiv as checkedCanDiv
-    div as checkedDiv rem as checkedRem
-    truncRem as checkedTruncRem mod as checkedMod
+    canMul as checkedCanMul canDiv as checkedCanDiv div as checkedDiv
+    rem as checkedRem truncRem as checkedTruncRem mod as checkedMod
     shl as checkedShl shr as checkedShr
 }.
 

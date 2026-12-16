@@ -74,7 +74,6 @@ use std/formats/dc_framing:
 use std/formats/encoding/unicode/from_dcs:
     maxUnicodeU128 surrogateStartU128 surrogateEndU128
 }.
-
 use std/formats/dcdata/graph_client:
     capBoolRes capCallRes capClient capOptNodeRes capPropListRes
     capRawBytesRes capTripleListRes capU128ListRes dcIsEquiv

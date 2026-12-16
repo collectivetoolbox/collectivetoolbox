@@ -81,11 +81,10 @@ use std/formats/transformations/stagel3_to_wasm:
 }.
 use std/formats/transformations/dc_to_stager3_prim:
     docBinding docValStepRes docStreamRes docTokMatchesRole
-    lookupDocBinding pruneDocEnv scanFramedValueEnd
-    evalDocBoundRefAt checkStreamExprRole docStreamFail
-    evalDocEscapeStepAt rejectUnmatchedScopeCloser
-    buildStaticOutputStageR3Module
-    delegateCallToPinnedOrBootstrapDc2608
+    lookupDocBinding pruneDocEnv scanFramedValueEnd evalDocBoundRefAt
+    checkStreamExprRole docStreamFail evalDocEscapeStepAt
+    rejectUnmatchedScopeCloser buildStaticOutputStageR3Module
+    delegatePinnedOrBootDc2608
 }.
 
 : Evaluates a declarative document token range to output tokens.
@@ -877,8 +876,7 @@ v/docValStepRes/evalDocValueExprAt capClient/cli l/dc/tokens u64/pos
                 /dcEndWasmProgram.
         match slice /tokens /p /wEnd
             case some l/dc/wProg:
-                const capCallRes/expW
-                    expandWasmTokens /curCli /wProg.
+                const capCallRes/expW expandWasmTokens /curCli /wProg.
                 set /curCli field /expW cli:.
                 if not field /expW ok:
                     return
@@ -1376,9 +1374,7 @@ v/docValStepRes/evalDocConvertDcStringToWasmAt capClient/cliIn
     const l/dc/canonCall bufFreeze /callBuf.
     if field /cli hasPinOverride:
         const tup: capClient capCallRes b }/del
-            delegateCallToPinnedOrBootstrapDc2608 /cliIn
-                /cli
-                /canonCall.
+            delegatePinnedOrBootDc2608 /cliIn /cli /canonCall.
         set /cli field /del u32:0.
         if field /del u32:2
             const capCallRes/dr field /del u32:1.
@@ -1853,9 +1849,7 @@ pub v/capCallRes/evalConvertBodyWithClient capClient/cliIn
         bufPush /cBuf /dcConvertDcStringToWasm.
         bufExtend /cBuf tokEscapedLiteral /dcTypeString /body.
         const tup: capClient capCallRes b }/del641
-            delegateCallToPinnedOrBootstrapDc2608 /cliIn
-                /cli
-                bufFreeze /cBuf.
+            delegatePinnedOrBootDc2608 /cliIn /cli bufFreeze /cBuf.
         set /cli field /del641 u32:0.
         if field /del641 u32:2 } return field /del641 u32:1.
     const dc/firstBody dcAtOr /body u64:0 dc:0.
@@ -1911,9 +1905,7 @@ pub v/capCallRes/evalConvertBodyWithClient capClient/cliIn
     bufPush /callBuf /dcConvertDcStringToWasm.
     bufExtend /callBuf tokEscapedLiteral /dcTypeString /target.
     const tup: capClient capCallRes b }/del1938
-        delegateCallToPinnedOrBootstrapDc2608 /cli
-            /pinnedCli
-            bufFreeze /callBuf.
+        delegatePinnedOrBootDc2608 /cli /pinnedCli bufFreeze /callBuf.
     if field /del1938 u32:2 } return field /del1938 u32:1.
     const capCallRes/sub rec /pinnedCli /target.
     with /sub cli:

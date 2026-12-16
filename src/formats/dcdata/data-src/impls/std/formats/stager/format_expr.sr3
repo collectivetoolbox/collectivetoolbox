@@ -47,7 +47,6 @@ use std/formats/stager/format_lit:
     renderDctsLiteral appendByteLiteralWrapped
     appendDctsLiteralWrapped formatCommentLine formatDeclHeaderPrefix
 }.
-
 use std/formats/stager/format_single:
     fmtOut callOperand closerIf callTargetHead isAtomicExpr
     opensInlineArglist isEmptyOrNop isControlFlowOrBlock

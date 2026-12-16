@@ -63,9 +63,7 @@ use std/formats/dcstring/bundler_scan:
     readTokAtom readTokOptAtom resolveNsSegsRes scanDcRefsInRange
     scanModRes skipTokenDcType snapshotModulePathHdrMode
 }.
-use std/formats/dcstring/bundler_ns:
-    resolveEntityNamespace
-}.
+use std/formats/dcstring/bundler_ns: resolveEntityNamespace }.
 use std/formats/dcstring/bundler:
     buildStageLConverterEntryModule bundleDcModuleDeps
     prependStage0KvMap

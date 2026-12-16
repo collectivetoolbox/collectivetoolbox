@@ -84,7 +84,6 @@ use std/format:
 use std/u128: u128Val u128New le as u128Le }.
 use std/bigint: bigInt intFromBase64Digits }.
 use std/dcmst: tryDcsFromS }.
-
 use std/stager3_to_stagel3/types:
     aliasEntry brandDef compEnv dcLong dcZero emptySym enumDef
     expectShort exprNode fieldDecl fieldInit joinFilePathKey makeExpr
@@ -1134,18 +1133,14 @@ pub v/tup: l/dcVal srEmitState }/emitStdDc srEmitState/es
         l/u8/selfNsKey l/useItem/uses u8/pkgId u64/longId
     const dcVal/c dcLong /longId.
     const l/tup: u8 dcVal }/newStd
-        recordStdImport field /es u32:0
-            /selfNsKey
-            /uses
-            /pkgId
-            /c.
+        recordStdImport field /es u32:0 } /selfNsKey /uses /pkgId /c.
     tupNew: tokAtomDc /c } with /es u32:0 /newStd } }.
 
 : Records a cross-module Dc import when not already imported by
 : `uses`.
 : @dc l8589983063
-pub v/srEmitState/recordCrossDcImport srEmitState/es
-        l/useItem/uses l/l/dcVal/nsSegs dcVal/c
+pub v/srEmitState/recordCrossDcImport srEmitState/es l/useItem/uses
+        l/l/dcVal/nsSegs dcVal/c
     if usesHasUnaliasedDc /uses /c } return /es.
     const l/tup: l/l/dcVal dcVal }/crossDcs field /es u32:1.
     let u64/i u64:0.
@@ -1154,8 +1149,7 @@ pub v/srEmitState/recordCrossDcImport srEmitState/es
         if eq field /cur u32:1 } /c } return /es.
         set /i add /i u64:1.
     with /es u32:1
-        concat
-            /crossDcs
+        concat /crossDcs
             l/tup: l/l/dcVal dcVal }: tupNew: /nsSegs /c } }.
 
 : Finds or inserts a synthesized import for `(kind, defIdx)` and
@@ -1178,7 +1172,8 @@ pub v/tup: l/u8 srEmitState }/findOrAddSynthImport srEmitState/es
         concat /synths
             l/synthImport:
                 structNew synthImport:
-                    /kind /defIdx /al /nsSegs /origName }
+                    /kind /defIdx /al /nsSegs /origName
+                }
             }.
     tupNew: /al with /es u32:2 /newSynths } }.
 
@@ -1254,26 +1249,12 @@ pub v/tup: l/dcVal srEmitState }/emitTypeDefSym compEnv/env
     const l/l/dcVal/nsSegs get field /env u32:1 } conv u64: /defMod.
     if field /optDc u32:0
         const srEmitState/es2
-            recordCrossDcImport /es
-                /uses
-                /nsSegs
-                field /optDc u32:1.
-        return
-            tupNew:
-                tokAtomDc field /optDc u32:1
-                /es2
-            }.
+            recordCrossDcImport /es /uses /nsSegs field /optDc u32:1.
+        return tupNew: tokAtomDc field /optDc u32:1 } } /es2 }.
     const tup: b l/u8 }/al
         findAliasForDef field /mScope u32:1 } /kind /defIdx.
     if field /al u32:0
-        return
-            tupNew:
-                tokIdent field /al u32:1
-                /es
-            }.
+        return tupNew: tokIdent field /al u32:1 } } /es }.
     const tup: l/u8 srEmitState }/sy
         findOrAddSynthImport /es /kind /defIdx /nsSegs /origName.
-    tupNew:
-        tokIdent field /sy u32:0
-        field /sy u32:1
-    }.
+    tupNew: tokIdent field /sy u32:0 } } field /sy u32:1 } }.

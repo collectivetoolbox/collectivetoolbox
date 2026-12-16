@@ -67,11 +67,7 @@ v/l/dcVal/finishAnonItems l/tup: l/dcVal l/dcVal }/raw
 : Appends one item `(collapsible, toks)` to encoded `clauses`.
 v/l/tup: l/dcVal l/dcVal }/pushAnonItem l/tup: l/dcVal l/dcVal }/raw
         b/collapsible l/dcVal/toks
-    const l/dcVal/flag
-        if /collapsible
-            l/dcVal: /dcNoOp }.
-        else
-            l/dcVal: }.
+    const l/dcVal/flag if /collapsible l/dcVal: /dcNoOp } l/dcVal: }.
     concat /raw l/tup: l/dcVal l/dcVal }: tupNew: /flag /toks } }.
 
 : Finishes inline anon call after body by requesting remaining args.
@@ -93,22 +89,24 @@ v/srParseStep/startAnonArgs l/dcVal/bToks u64/closeLine
     const b/startsOnOpen field /outerSf u32:5.
     const u64/closeCol get /uList u64:2.
     const u64/singleContThresh get /uList u64:4.
-    const u64/argsThresh
-        if /startsOnOpen
-            /singleContThresh.
-        else
-            /closeCol.
+    const u64/argsThresh if /startsOnOpen /singleContThresh /closeCol.
     const l/u64/savedOpen field /stAfterBody u32:4.
-    srStepNeedRemainingArgs pushSrOpenCall /stAfterBody /closeLine
+    srStepNeedRemainingArgs
+        pushSrOpenCall /stAfterBody /closeLine
         /closeLine
         /argsThresh
         field /outerSf u32:4
         u8:42
         structNew srSavedFrame:
-            field /outerSf u32:0 } field /outerSf u32:1
-            field /outerSf u32:2 } field /outerSf u32:3
-            false false field /outerSf u32:6 } field /outerSf u32:7
-            b"" /savedOpen with /origSt u32:0 /closeLine
+            field /outerSf u32:0
+            field /outerSf u32:1
+            field /outerSf u32:2
+            field /outerSf u32:3
+            false false
+            field /outerSf u32:6
+            field /outerSf u32:7
+            b"" /savedOpen
+            with /origSt u32:0 /closeLine
             l/tup: l/dcVal l/dcVal }: tupNew: /bToks l/dcVal: } } }
         }.
 
@@ -152,14 +150,17 @@ v/srParseStep/stepSingleLineAnonBody l/lexTok/tokens srState/cur0
                 false.
         if not field /pc u32:0
             return
-                anonBodyError with /cur u32:0 field /pc u32:4 } } /sf
+                anonBodyError
+                    with /cur u32:0 field /pc u32:4
+                    /sf
                     field /pc u32:5.
         if gt len field /pc u32:1 } } u64:0
             set /items pushAnonItem /items false field /pc u32:1.
         set /cur with /cur u32:0 field /pc u32:4.
         if ge field /cur u32:0 } len /tokens
             return
-                anonBodyError /cur /sf
+                anonBodyError /cur
+                    /sf
                     implode
                         b""
                         l/l/u8:
@@ -169,7 +170,8 @@ v/srParseStep/stepSingleLineAnonBody l/lexTok/tokens srState/cur0
         const lexTok/nt get /tokens field /cur u32:0.
         if ne field /nt u32:5 } /openLine
             return
-                anonBodyError /cur /sf
+                anonBodyError /cur
+                    /sf
                     implode
                         b""
                         l/l/u8:
@@ -186,33 +188,35 @@ v/srParseStep/stepSingleLineAnonBody l/lexTok/tokens srState/cur0
         if eq field /nt u32:0 } /tokDoubleColon
             set /cur with /cur u32:0 add field /cur u32:0 } u64:1.
             return
-                startAnonArgs finishAnonItems /items } field /nt u32:5
-                    /cur /sf.
+                startAnonArgs
+                    finishAnonItems /items
+                    field /nt u32:5
+                    /cur
+                    /sf.
         if eq field /nt u32:0 } /tokDot
             set /cur with /cur u32:0 add field /cur u32:0 } u64:1.
             continue.
         return
-            srStepNeedExpr /cur /isVoid u8:40
-                with /sf u32:11 /items.
+            srStepNeedExpr /cur /isVoid u8:40 with /sf u32:11 /items.
     srStepDone false l/dcVal: } /cur b"Unreachable".
 
 : Resumes single-line inline anon body (`frameKind = 40`).
-v/srParseStep/resumeSingleLineAnonExpr l/lexTok/tokens
-        srSavedFrame/sf srParseStep/child
+v/srParseStep/resumeSingleLineAnonExpr l/lexTok/tokens srSavedFrame/sf
+        srParseStep/child
     if not field /child u32:1
         return
             anonBodyError field /child u32:5 } /sf field /child u32:6.
     const l/dcVal/etoks field /child u32:3.
     const l/tup: l/dcVal l/dcVal }/items
-        pushAnonItem field /sf u32:11 } isCollapsibleBlockExpr /etoks
+        pushAnonItem
+            field /sf u32:11
+            isCollapsibleBlockExpr /etoks
             /etoks.
     let srState/cur field /child u32:5.
     if
         and
             lt field /cur u32:0 } len /tokens
-            eq
-                field get /tokens field /cur u32:0 } } u32:0
-                /tokDot
+            eq field get /tokens field /cur u32:0 } } u32:0 } /tokDot
         set /cur with /cur u32:0 add field /cur u32:0 } u64:1.
     stepSingleLineAnonBody /tokens /cur with /sf u32:11 /items.
 
@@ -236,7 +240,8 @@ v/srParseStep/stepMultiLineAnonBody l/lexTok/tokens srState/cur0
             if ne field /ctok u32:0 } /tokCommentKind } break.
             if le field /ctok u32:5 } /prevLine
                 return
-                    anonBodyError /cur /sf
+                    anonBodyError /cur
+                        /sf
                         implode
                             b""
                             l/l/u8:
@@ -250,7 +255,8 @@ v/srParseStep/stepMultiLineAnonBody l/lexTok/tokens srState/cur0
                             }.
             if ne field /ctok u32:6 } /bodyCol
                 return
-                    anonBodyError /cur /sf
+                    anonBodyError /cur
+                        /sf
                         implode
                             b""
                             l/l/u8:
@@ -284,7 +290,8 @@ v/srParseStep/stepMultiLineAnonBody l/lexTok/tokens srState/cur0
             break.
         if ge field /cur u32:0 } len /tokens
             return
-                anonBodyError /cur /sf
+                anonBodyError /cur
+                    /sf
                     implode
                         b""
                         l/l/u8:
@@ -298,7 +305,8 @@ v/srParseStep/stepMultiLineAnonBody l/lexTok/tokens srState/cur0
                 eq field /nt u32:6 } /closeCol
             if le field /nt u32:5 } /prevLine
                 return
-                    anonBodyError /cur /sf
+                    anonBodyError /cur
+                        /sf
                         implode
                             b""
                             l/l/u8:
@@ -314,14 +322,18 @@ v/srParseStep/stepMultiLineAnonBody l/lexTok/tokens srState/cur0
             const srState/origSt field /sf u32:10.
             set /cur with /cur u32:1 field /origSt u32:1.
             return
-                startAnonArgs finishAnonItems /items } field /nt u32:5
-                    /cur /sf.
+                startAnonArgs
+                    finishAnonItems /items
+                    field /nt u32:5
+                    /cur
+                    /sf.
         if
             or
                 le field /nt u32:5 } /prevLine
                 ne field /nt u32:6 } /bodyCol
             return
-                anonBodyError /cur /sf
+                anonBodyError /cur
+                    /sf
                     implode
                         b""
                         l/l/u8:
@@ -340,23 +352,31 @@ v/srParseStep/stepMultiLineAnonBody l/lexTok/tokens srState/cur0
         const u64/stmtStart field /cur u32:0.
         const l/u64/uList2
             l/u64:
-                get /uList u64:0 } get /uList u64:1 } get /uList u64:2
-                get /uList u64:3 } get /uList u64:4 } /stmtStart
+                get /uList u64:0
+                get /uList u64:1
+                get /uList u64:2
+                get /uList u64:3
+                get /uList u64:4
+                /stmtStart
             }.
         return
-            srStepNeedBlockStmt /cur /isVoid u8:41
+            srStepNeedBlockStmt /cur
+                /isVoid
+                u8:41
                 with with /sf u32:9 /uList2 } u32:11 /items.
     srStepDone false l/dcVal: } /cur b"Unreachable".
 
 : Resumes multi-line inline anonymous routine body (`frameKind = 41`).
-v/srParseStep/resumeMultiLineAnonStmt l/lexTok/tokens
-        srSavedFrame/sf srParseStep/child
+v/srParseStep/resumeMultiLineAnonStmt l/lexTok/tokens srSavedFrame/sf
+        srParseStep/child
     if not field /child u32:1
         return
             anonBodyError field /child u32:5 } /sf field /child u32:6.
     const l/dcVal/stoks field /child u32:3.
     const l/tup: l/dcVal l/dcVal }/items
-        pushAnonItem field /sf u32:11 } isCollapsibleBlockExpr /stoks
+        pushAnonItem
+            field /sf u32:11
+            isCollapsibleBlockExpr /stoks
             /stoks.
     const srState/cur field /child u32:5.
     const l/u64/uList field /sf u32:9.
@@ -368,22 +388,23 @@ v/srParseStep/resumeMultiLineAnonStmt l/lexTok/tokens
         const lexTok/kt get /tokens /k.
         if lt field /kt u32:6 } /bodyCol
             return
-                anonBodyError /cur /sf
+                anonBodyError /cur
+                    /sf
                     implode
                         b""
                         l/l/u8:
                             concat
                                 b"Continuation line inside "
                                 b"inline routine body at "
-                            fmtSpan
-                                field /kt u32:5
-                                field /kt u32:6
+                            fmtSpan field /kt u32:5 } field /kt u32:6
                             b" must stay indented to column "
                             u64ToAscii /bodyCol
                         }.
         set /prevLine field /kt u32:5.
         set /k add /k u64:1.
-    stepMultiLineAnonBody /tokens /cur with /sf u32:11 /items
+    stepMultiLineAnonBody /tokens
+        /cur
+        with /sf u32:11 /items
         /prevLine.
 
 : Resumes inline anon call after collecting remaining args
@@ -427,12 +448,12 @@ v/srParseStep/resumeInlineAnonArgs srSavedFrame/sf srParseStep/child
     bufPush /out /dcEndRoutineCall.
     srStepDone true
         wrapPropagateTokens bufFreeze /out } field /sf u32:0
-        /done b"".
+        /done
+        b"".
 
 : Parses an inline anonymous routine call.
-pub v/srParseStep/parseSr3InlineAnonCall l/lexTok/tokens
-        srState/st u64/headTokIdx l/u8/word u64/line u64/col
-        b/enclosingIsVoid
+pub v/srParseStep/parseSr3InlineAnonCall l/lexTok/tokens srState/st
+        u64/headTokIdx l/u8/word u64/line u64/col b/enclosingIsVoid
     const tup: u64 u64 u64 }/ct
         computeCallContThreshold /tokens
             field /st u32:4
@@ -451,10 +472,10 @@ pub v/srParseStep/parseSr3InlineAnonCall l/lexTok/tokens
             field /st u32:7.
     if not field /ah u32:0
         return
-            srStepDone false l/dcVal: }
+            srStepDone false
+                l/dcVal: }
                 with /st u32:0 field /ah u32:3
-                field /ah u32:4
-            .
+                field /ah u32:4.
     const l/dcVal/retTyToks field /ah u32:1.
     const u64/extraProps field /ah u32:2.
     let u64/p field /ah u32:3.
@@ -466,14 +487,15 @@ pub v/srParseStep/parseSr3InlineAnonCall l/lexTok/tokens
             consumeCommentsIndentedPast /tokens /p u64:0 false.
         if not field /pc u32:0
             return
-                srStepDone false l/dcVal: }
+                srStepDone false
+                    l/dcVal: }
                     with /st u32:0 field /pc u32:4
-                    field /pc u32:5
-                .
+                    field /pc u32:5.
         set /p field /pc u32:4.
         if ge /p len /tokens
             return
-                srStepDone false l/dcVal: }
+                srStepDone false
+                    l/dcVal: }
                     with /st u32:0 /p
                     implode
                         b""
@@ -483,15 +505,15 @@ pub v/srParseStep/parseSr3InlineAnonCall l/lexTok/tokens
                                 b"line routine body "
                             b"for '" /word b"' starting at "
                             fmtSpan /line /col
-                        }
-                .
+                        }.
         const lexTok/nt get /tokens /p.
         if
             and
                 gt field /nt u32:5 } /line
                 lt field /nt u32:6 } /closeCol
             return
-                srStepDone false l/dcVal: }
+                srStepDone false
+                    l/dcVal: }
                     with /st u32:0 /p
                     implode
                         b""
@@ -502,15 +524,15 @@ pub v/srParseStep/parseSr3InlineAnonCall l/lexTok/tokens
                             fmtSpan field /nt u32:5 } field /nt u32:6
                             b" must be indented to at least column "
                             u64ToAscii /closeCol
-                        }
-                .
+                        }.
         if eq field /nt u32:0 } /tokDoubleColon
             set /openLine field /nt u32:5.
             set /p add /p u64:1.
             break.
         if eq field /nt u32:0 } /tokDot
             return
-                srStepDone false l/dcVal: }
+                srStepDone false
+                    l/dcVal: }
                     with /st u32:0 /p
                     implode
                         b""
@@ -520,8 +542,7 @@ pub v/srParseStep/parseSr3InlineAnonCall l/lexTok/tokens
                                 b"line routine body "
                             b"for '" /word b"' at "
                             fmtSpan field /nt u32:5 } field /nt u32:6
-                        }
-                .
+                        }.
         const tup: b l/dcVal l/u8 u64 u64 u64 l/u8 }/pm
             parseSr3TypedName /tokens
                 /p
@@ -529,10 +550,10 @@ pub v/srParseStep/parseSr3InlineAnonCall l/lexTok/tokens
                 b"on inline routine header".
         if not field /pm u32:0
             return
-                srStepDone false l/dcVal: }
+                srStepDone false
+                    l/dcVal: }
                     with /st u32:0 field /pm u32:5
-                    field /pm u32:6
-                .
+                    field /pm u32:6.
         bufPush /paramToks /dcRoutineParam.
         bufExtend /paramToks field /pm u32:1.
         bufExtend /paramToks tokIdent field /pm u32:2.
@@ -540,15 +561,15 @@ pub v/srParseStep/parseSr3InlineAnonCall l/lexTok/tokens
         set /p field /pm u32:5.
     if ge /p len /tokens
         return
-            srStepDone false l/dcVal: }
+            srStepDone false
+                l/dcVal: }
                 with /st u32:0 /p
                 implode
                     b""
                     l/l/u8:
                         b"Unclosed inline routine starting at "
                         fmtSpan /line /col
-                    }
-            .
+                    }.
     const b/startsOnOpen eq field get /tokens /p } u32:5 } /openLine.
     const l/u64/savedEnc field /st u32:2.
     const l/b/savedSl field /st u32:3.
@@ -568,14 +589,12 @@ pub v/srParseStep/parseSr3InlineAnonCall l/lexTok/tokens
     const srSavedFrame/outerSf
         structNew srSavedFrame:
             /extraProps /arity /line /col /enclosingIsVoid
-            /startsOnOpen
-            /retTyToks /pFrozen b""
+            /startsOnOpen /retTyToks /pFrozen b""
             l/u64:
                 /openLine /lineIndent /closeCol /bodyCol
                 /singleContThresh
             }
-            /st
-            l/tup: l/dcVal l/dcVal }: }
+            /st l/tup: l/dcVal l/dcVal }: }
         }.
     if /startsOnOpen
         return stepSingleLineAnonBody /tokens /stBody /outerSf.
@@ -587,10 +606,7 @@ pub v/srParseStep/parseSr3InlineAnonCall l/lexTok/tokens
             field /stBody u32:7
             implode
                 b""
-                l/l/u8:
-                    b"inline routine at "
-                    fmtSpan /line /col
-                }.
+                l/l/u8: b"inline routine at " fmtSpan /line /col } }.
     if not field /ps u32:0
         return srStepDone false l/dcVal: } /st field /ps u32:2.
     const l/l/srVerbSig/savedScopes field /stBody u32:1.

@@ -22,24 +22,18 @@
 : Unary, binary, and ternary operator type-checking helpers
 : for StageR 3 (`std/formats/stager/validator_expr_ops`).
 ns std/formats/stager/validator_expr_ops.
-use std/dctf:
-    dcShortId
-}.
+use std/dctf: dcShortId }.
 use std/dc:
     dcLogicalAndOp dcLogicalOrOp dcSeqGetOp dcSeqLenOp dcSeqSliceOp
     dcStagelBufExtend dcStagelBufFreeze dcStagelBufPush
     dcTotalBufSetOp dcTotalSeqGetOp dcTotalSeqSliceOp
 }.
-use std/dcs:
-    cat
-}.
+use std/dcs: cat }.
 use std/formats/stager/ast:
     srSpan srTypeKind srType srExpr ekUnary ekBinary ekTernary
     mkPrimType mkUnaryType
 }.
-use std/formats/stager/validator_types:
-    formatSpan typesCompatible
-}.
+use std/formats/stager/validator_types: formatSpan typesCompatible }.
 use std/formats/stager/validator_decls:
     srModuleSymReg lookupRoutineCands
 }.
@@ -48,9 +42,7 @@ use std/formats/stager/validator_flow:
     u64ListUnion intersectFlowStates forkChildCtx unarySidAllowedIn
     binarySidAllowedIn ternarySidAllowedIn
 }.
-use std/formats/stager/validator_refs:
-    resolveIdentOverloadCall
-}.
+use std/formats/stager/validator_refs: resolveIdentOverloadCall }.
 use std/formats/stager/validator_ops:
     checkUnaryOpType checkBinaryOpType checkSliceOpType
 }.
@@ -59,7 +51,7 @@ use std/formats/stager/validator_ops:
 : operators).
 : @dc l8590018142
 pub v/vExprCheckRes/checkUnaryOperatorExpr srModValState/initVst
-        srFlowState/initFlow srBodyCtx/initCtx srExpr/expr
+        srFlowState/_initFlow srBodyCtx/_initCtx srExpr/expr
         srExprCheckOk/opndOk
     const u32/sid field /expr auxU32:.
     const srSpan/sp field /expr span:.
@@ -71,13 +63,12 @@ pub v/vExprCheckRes/checkUnaryOperatorExpr srModValState/initVst
         return
             vExprCheckRes:err
                 cat "Forbidden unary operator at " formatSpan /sp.
-    const srExpr/opnd
+    const srExpr/_opnd
         match get field /expr args: } u64:0
             case some srExpr/e: /e.
             case none: return vExprCheckRes:err "Malformed unary".
     if eq /sid dcShortId /dcSeqLenOp
-        const srExprCheckOk/lok
-            /opndOk.
+        const srExprCheckOk/lok /opndOk.
         const srType/ot field /lok ty:.
         if eq /ot /neverTy
             const srType/rt if /isSr /neverTy /u64Ty.
@@ -96,8 +87,7 @@ pub v/vExprCheckRes/checkUnaryOperatorExpr srModValState/initVst
                         formatSpan /sp.
         return vExprCheckRes:ok with /lok ty: /u64Ty.
     if eq /sid dcShortId /dcStagelBufFreeze
-        const srExprCheckOk/fok
-            /opndOk.
+        const srExprCheckOk/fok /opndOk.
         if eq field /fok ty: } /neverTy
             return vExprCheckRes:ok with /fok ty: /neverTy.
         match field field /fok ty: } kind:
@@ -131,7 +121,7 @@ pub v/vExprCheckRes/checkUnaryOperatorExpr srModValState/initVst
 : `bufPush`/`bufExtend`/`get`).
 : @dc l8590018143
 pub v/vExprCheckRes/checkBinaryOperatorExpr srModValState/initVst
-        srFlowState/initFlow srBodyCtx/initCtx srExpr/expr
+        srFlowState/_initFlow srBodyCtx/_initCtx srExpr/expr
         srExprCheckOk/lokIn srExprCheckOk/rokIn
     const u32/sid field /expr auxU32:.
     const srSpan/sp field /expr span:.
@@ -145,11 +135,11 @@ pub v/vExprCheckRes/checkBinaryOperatorExpr srModValState/initVst
         return
             vExprCheckRes:err
                 cat "Forbidden binary operator at " formatSpan /sp.
-    const srExpr/lhs
+    const srExpr/_lhs
         match get field /expr args: } u64:0
             case some srExpr/e: /e.
             case none: return vExprCheckRes:err "Malformed binary".
-    const srExpr/rhs
+    const srExpr/_rhs
         match get field /expr args: } u64:1
             case some srExpr/e: /e.
             case none: return vExprCheckRes:err "Malformed binary".
@@ -157,8 +147,7 @@ pub v/vExprCheckRes/checkBinaryOperatorExpr srModValState/initVst
         or
             eq /sid dcShortId /dcLogicalAndOp
             eq /sid dcShortId /dcLogicalOrOp
-        const srExprCheckOk/lok
-            /lokIn.
+        const srExprCheckOk/lok /lokIn.
         if
             not
                 or
@@ -212,8 +201,7 @@ pub v/vExprCheckRes/checkBinaryOperatorExpr srModValState/initVst
                 "bufPush".
             else
                 "bufExtend".
-        const srExprCheckOk/bok
-            /lokIn.
+        const srExprCheckOk/bok /lokIn.
         const srExprCheckOk/vok /rokIn.
         if eq field /bok ty: } /neverTy
             return vExprCheckRes:ok with /vok ty: /neverTy.
@@ -251,8 +239,7 @@ pub v/vExprCheckRes/checkBinaryOperatorExpr srModValState/initVst
             eq /sid dcShortId /dcSeqGetOp
             eq /sid dcShortId /dcTotalSeqGetOp
         const b/isTot eq /sid dcShortId /dcTotalSeqGetOp.
-        const srExprCheckOk/lok
-            /opndOk.
+        const srExprCheckOk/lok /lokIn.
         const srExprCheckOk/rok /rokIn.
         const srType/lty field /lok ty:.
         const srType/rty field /rok ty:.
@@ -323,8 +310,7 @@ pub v/vExprCheckRes/checkBinaryOperatorExpr srModValState/initVst
         return
             vExprCheckRes:err
                 cat "'get' invalid sequence type at " formatSpan /sp.
-    const srExprCheckOk/lok
-        /lokIn.
+    const srExprCheckOk/lok /lokIn.
     const srExprCheckOk/rok /rokIn.
     checkBinaryOpType
         field /rok vst:
@@ -335,11 +321,10 @@ pub v/vExprCheckRes/checkBinaryOperatorExpr srModValState/initVst
         field /rok ty:
         /sp.
 
-
 : Validates `ekTernary` (`slice` and `bufSet`).
 : @dc l8590018145
 pub v/vExprCheckRes/checkTernaryOperatorExpr srModValState/initVst
-        srFlowState/initFlow srBodyCtx/initCtx srExpr/expr
+        srFlowState/_initFlow srBodyCtx/_initCtx srExpr/expr
         srExprCheckOk/o0In srExprCheckOk/o1In srExprCheckOk/o2In
     const u32/sid field /expr auxU32:.
     const srSpan/sp field /expr span:.
@@ -352,15 +337,15 @@ pub v/vExprCheckRes/checkTernaryOperatorExpr srModValState/initVst
         return
             vExprCheckRes:err
                 cat "Forbidden ternary operator at " formatSpan /sp.
-    const srExpr/a0
+    const srExpr/_a0
         match get field /expr args: } u64:0
             case some srExpr/e: /e.
             case none: return vExprCheckRes:err "Malformed ternary".
-    const srExpr/a1
+    const srExpr/_a1
         match get field /expr args: } u64:1
             case some srExpr/e: /e.
             case none: return vExprCheckRes:err "Malformed ternary".
-    const srExpr/a2
+    const srExpr/_a2
         match get field /expr args: } u64:2
             case some srExpr/e: /e.
             case none: return vExprCheckRes:err "Malformed ternary".
@@ -382,8 +367,7 @@ pub v/vExprCheckRes/checkTernaryOperatorExpr srModValState/initVst
                 field /o2 ty:
                 /sp.
     const b/isTot eq /sid dcShortId /dcTotalBufSetOp.
-    const srExprCheckOk/o0
-        /opndOk.
+    const srExprCheckOk/o0 /o0In.
     const srExprCheckOk/o1 /o1In.
     const srExprCheckOk/o2 /o2In.
     if not typesCompatible field /o1 ty: } /u64Ty

@@ -71,7 +71,6 @@ use std/formats/stager/validator_flow:
     unarySidAllowedIn binarySidAllowedIn ternarySidAllowedIn
 }.
 
-
 : Returns `true` iff `ty` is a StageL 3 integer (`u8`, `i32`, `u32`,
 : `i64`, `u64`).
 : @dc l8590018095

@@ -28,8 +28,8 @@ ns std/formats/stager/validator_stmts.
 use std/dctf: dcShortId }.
 use std/dc:
     dcLogicalAndOp dcLogicalOrOp dcSeqGetOp dcSeqLenOp dcSeqSliceOp
-    dcStagelBufExtend dcStagelBufFill dcStagelBufFreeze dcStagelBufPush
-    dcTotalSeqGetOp dcTotalSeqSliceOp
+    dcStagelBufExtend dcStagelBufFill dcStagelBufFreeze
+    dcStagelBufPush dcTotalSeqGetOp dcTotalSeqSliceOp
 }.
 use std/dcs: cat }.
 use std/formats/stager/ast:
@@ -42,18 +42,14 @@ use std/formats/stager/ast:
     ekNop ekPropagate ekUnary ekBinary ekTernary mkPrimType
     mkUnaryType isValidSrErrorKeyword srIntLitType formatSrType
 }.
-use std/formats/stager/format_lit:
-    sAtomicUnits
-}.
+use std/formats/stager/format_lit: sAtomicUnits }.
 use std/formats/stager/validator_types:
     bufPolicyLocalAllowed bufPolicyDisallowed
     bufPolicyStageRDirectOnly srEnumDef formatSpan
     isStagelInternalName findEnumDef typeIsOrContainsBuf
     checkStagerValueTypeShape typesCompatible
 }.
-use std/formats/stager/validator_decls:
-    srModuleSymReg regTypeDefs
-}.
+use std/formats/stager/validator_decls: srModuleSymReg regTypeDefs }.
 use std/formats/stager/validator_flow:
     bindKindParam bindKindLet bindKindConst bufStateUnfrozen srBufSlot
     srFlowState srBindingEntry srVarScope srVerbTarget srRoutineScope
@@ -96,7 +92,6 @@ pub v/vExprCheckRes/checkSubexpr srModValState/vst srFlowState/flow
                 with /okv ctx:
                     with field /okv ctx: } inTail: /prevTail.
 
-
 : Outcome of checking a list of child expressions left-to-right.
 enum vExprListRes: l/srExprCheckOk/ok s/err.
 
@@ -107,17 +102,22 @@ v/vExprListRes/checkSubexprList srModValState/initVst
     let srFlowState/flow /initFlow.
     let srBodyCtx/ctx /initCtx.
     let buf/srExprCheckOk/oks bufNew srExprCheckOk: len /exprs.
+    let s/errMsg "".
     foreach srExpr/e: /exprs
         match checkSubexpr /vst /flow /ctx /e
             case err s/msg:
-                const l/srExprCheckOk/_u bufFreeze /oks.
-                return vExprListRes:err /msg.
+                set /errMsg /msg.
+                break.
             case ok srExprCheckOk/o:
                 set /vst field /o vst:.
                 set /flow field /o flow:.
                 set /ctx field /o ctx:.
                 bufPush /oks /o.
-    vExprListRes:ok bufFreeze /oks.
+    const l/srExprCheckOk/frozen bufFreeze /oks.
+    if gt byteLen /errMsg } u64:0
+        vExprListRes:err /errMsg.
+    else
+        vExprListRes:ok /frozen.
 
 : Checks `inits` left-to-right, returning all `srExprCheckOk` values.
 v/vExprListRes/checkFieldInitList srModValState/initVst
@@ -1508,8 +1508,7 @@ v/vExprCheckRes/checkMatchExpr srModValState/initVst
                             field /ctx loopProtectedBufs:
                         /fbE
                     case err s/e:
-                        const l/matchBranchOut/_u
-                            bufFreeze /branches.
+                        const l/matchBranchOut/_u bufFreeze /branches.
                         return vExprCheckRes:err /e.
                     case ok srExprCheckOk/o:
                         option/srExprCheckOk:some /o.
@@ -1542,14 +1541,24 @@ v/vExprCheckRes/checkOperatorExpr srModValState/initVst
         const srExprCheckOk/opndOk
             if eq /sid dcShortId /dcStagelBufFreeze
                 match
-                    checkBufTargetExpr /initVst /initFlow /initCtx /a0
-                        "bufFreeze" /isSr true
+                    checkBufTargetExpr /initVst
+                        /initFlow
+                        /initCtx
+                        /a0
+                        "bufFreeze"
+                        /isSr
+                        true
                     case ok srExprCheckOk/o: /o.
                     case err s/e: return vExprCheckRes:err /e.
             elif eq /sid dcShortId /dcSeqLenOp
                 match
-                    checkBufTargetExpr /initVst /initFlow /initCtx /a0
-                        "len" false false
+                    checkBufTargetExpr /initVst
+                        /initFlow
+                        /initCtx
+                        /a0
+                        "len"
+                        false
+                        false
                     case ok srExprCheckOk/o: /o.
                     case err s/e: return vExprCheckRes:err /e.
             else
@@ -1557,23 +1566,31 @@ v/vExprCheckRes/checkOperatorExpr srModValState/initVst
                     case ok srExprCheckOk/o: /o.
                     case err s/e: return vExprCheckRes:err /e.
         return
-            checkUnaryOperatorExpr /initVst /initFlow /initCtx /expr
+            checkUnaryOperatorExpr /initVst
+                /initFlow
+                /initCtx
+                /expr
                 /opndOk.
     if eq /k /ekBinary
         if not binarySidAllowedIn /sid /isSr
             return
                 vExprCheckRes:err
-                    cat "Forbidden binary operator at " formatSpan /sp.
+                    cat
+                        "Forbidden binary operator at "
+                        formatSpan /sp.
         const srExpr/a0
             match get field /expr args: } u64:0
                 case some srExpr/e: /e.
-                case none: return vExprCheckRes:err "Malformed binary".
+                case none:
+                    return vExprCheckRes:err "Malformed binary".
         const srExpr/a1
             match get field /expr args: } u64:1
                 case some srExpr/e: /e.
-                case none: return vExprCheckRes:err "Malformed binary".
+                case none:
+                    return vExprCheckRes:err "Malformed binary".
         const b/isPush eq /sid dcShortId /dcStagelBufPush.
-        const b/isBufMut or /isPush eq /sid dcShortId /dcStagelBufExtend.
+        const b/isBufMut
+            or /isPush eq /sid dcShortId /dcStagelBufExtend.
         const b/isGet
             or
                 eq /sid dcShortId /dcSeqGetOp
@@ -1581,14 +1598,24 @@ v/vExprCheckRes/checkOperatorExpr srModValState/initVst
         const srExprCheckOk/lok
             if /isBufMut
                 match
-                    checkBufTargetExpr /initVst /initFlow /initCtx /a0
-                        if /isPush "bufPush" "bufExtend" } true false
+                    checkBufTargetExpr /initVst
+                        /initFlow
+                        /initCtx
+                        /a0
+                        if /isPush "bufPush" "bufExtend"
+                        true
+                        false
                     case ok srExprCheckOk/o: /o.
                     case err s/e: return vExprCheckRes:err /e.
             elif /isGet
                 match
-                    checkBufTargetExpr /initVst /initFlow /initCtx /a0
-                        "get" false false
+                    checkBufTargetExpr /initVst
+                        /initFlow
+                        /initCtx
+                        /a0
+                        "get"
+                        false
+                        false
                     case ok srExprCheckOk/o: /o.
                     case err s/e: return vExprCheckRes:err /e.
             else
@@ -1607,28 +1634,45 @@ v/vExprCheckRes/checkOperatorExpr srModValState/initVst
                         eq /lt mkPrimType srTypeKind:primNever
                 return
                     vExprCheckRes:err
-                        cat "'and'//'or' requires 'b' at " formatSpan /sp.
+                        cat
+                            "'and'//'or' requires 'b' at "
+                            formatSpan /sp.
             const srBodyCtx/bc field /lok ctx:.
             const srExprCheckOk/rokL
                 match
-                    checkExpr field /lok vst: } field /lok flow:
-                        forkChildCtx /bc false field /bc loopDepth:
+                    checkExpr
+                        field /lok vst:
+                        field /lok flow:
+                        forkChildCtx /bc
+                            false
+                            field /bc loopDepth:
                             field /bc loopProtectedBufs:
                         /a1
                     case ok srExprCheckOk/o: /o.
                     case err s/e: return vExprCheckRes:err /e.
             return
-                checkBinaryOperatorExpr /initVst /initFlow /initCtx /expr
-                    /lok /rokL.
+                checkBinaryOperatorExpr /initVst
+                    /initFlow
+                    /initCtx
+                    /expr
+                    /lok
+                    /rokL.
         const srExprCheckOk/rok
             match
-                checkSubexpr field /lok vst: field /lok flow:
-                    field /lok ctx: /a1
+                checkSubexpr
+                    field /lok vst:
+                    field /lok flow:
+                    field /lok ctx:
+                    /a1
                 case ok srExprCheckOk/o: /o.
                 case err s/e: return vExprCheckRes:err /e.
         return
-            checkBinaryOperatorExpr /initVst /initFlow /initCtx /expr
-                /lok /rok.
+            checkBinaryOperatorExpr /initVst
+                /initFlow
+                /initCtx
+                /expr
+                /lok
+                /rok.
     if not ternarySidAllowedIn /sid /isSr
         return
             vExprCheckRes:err
@@ -1656,24 +1700,40 @@ v/vExprCheckRes/checkOperatorExpr srModValState/initVst
                 case err s/e: return vExprCheckRes:err /e.
         else
             match
-                checkBufTargetExpr /initVst /initFlow /initCtx /t0
-                    "bufSet" true false
+                checkBufTargetExpr /initVst
+                    /initFlow
+                    /initCtx
+                    /t0
+                    "bufSet"
+                    true
+                    false
                 case ok srExprCheckOk/o: /o.
                 case err s/e: return vExprCheckRes:err /e.
     const srExprCheckOk/o1
         match
-            checkSubexpr field /o0 vst: field /o0 flow:
-                field /o0 ctx: /t1
+            checkSubexpr
+                field /o0 vst:
+                field /o0 flow:
+                field /o0 ctx:
+                /t1
             case ok srExprCheckOk/o: /o.
             case err s/e: return vExprCheckRes:err /e.
     const srExprCheckOk/o2
         match
-            checkSubexpr field /o1 vst: field /o1 flow:
-                field /o1 ctx: /t2
+            checkSubexpr
+                field /o1 vst:
+                field /o1 flow:
+                field /o1 ctx:
+                /t2
             case ok srExprCheckOk/o: /o.
             case err s/e: return vExprCheckRes:err /e.
-    checkTernaryOperatorExpr /initVst /initFlow /initCtx /expr /o0
-        /o1 /o2.
+    checkTernaryOperatorExpr /initVst
+        /initFlow
+        /initCtx
+        /expr
+        /o0
+        /o1
+        /o2.
 
 : Central expression type-checker.
 : @dc l8590018146

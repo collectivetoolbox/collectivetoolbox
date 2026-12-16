@@ -62,10 +62,13 @@ use std/formats/stager/validator_workspace:
     vWorkspaceRes parseAndValidateWorkspace topDeclUsesStager
 }.
 
-
 : Canonical `(namespace, originalName)` -> `dc` mapping entry.
 : @dc l8590017471
 pub struct srCanonTypeDcEntry: srCanonTypeKey/key dc/dcId.
+
+: Span -> `dc` lookup entry.
+: @dc l8590017479
+pub struct spanDcEntry: srSpan/span dc/dcId.
 
 : Collected `(structDcs, nominalDcs)` tables across a workspace.
 : @dc l8590017472

@@ -38,11 +38,10 @@ use std/formats/stagel/chars:
 }.
 use std/formats/stagel/lexer: lexTok tokWord }.
 use std/formats/stagel/state:
-    isCollapsibleBlockExpr
-    expectDot
-    peekCallClose peekSkipCommentsIdx consumeCommentsIndentedPast
-    nextStartsIndentedBlock computeCallContThreshold
-    checkExactArity foldIfClauses wrapCodeBlockItems
+    isCollapsibleBlockExpr expectDot peekCallClose peekSkipCommentsIdx
+    consumeCommentsIndentedPast nextStartsIndentedBlock
+    computeCallContThreshold checkExactArity foldIfClauses
+    wrapCodeBlockItems
 }.
 use std/formats/stager/types:
     parseSr3TypedName parseSr3OptTypedName parseSr3ColonTypedName
@@ -83,7 +82,8 @@ v/srParseStep/stepIndentedIfLoop l/lexTok/tokens srState/cur
                 false.
         if not field /pc u32:0
             return
-                srStepDone false l/dcVal: }
+                srStepDone false
+                    l/dcVal: }
                     with /cur u32:0 field /pc u32:4
                     field /pc u32:5.
         const u64/elifLine field /nx u32:2.
@@ -113,7 +113,8 @@ v/srParseStep/stepIndentedIfLoop l/lexTok/tokens srState/cur
                 false.
         if not field /pc2 u32:0
             return
-                srStepDone false l/dcVal: }
+                srStepDone false
+                    l/dcVal: }
                     with /cur u32:0 field /pc2 u32:4
                     field /pc2 u32:5.
         return
@@ -130,7 +131,8 @@ v/srParseStep/stepIndentedIfLoop l/lexTok/tokens srState/cur
                     u64:0 u64:0 u64:0 u64:0 false false l/dcVal: }
                     l/dcVal: } b"" l/u64: } /cur /clauses
                 }.
-    srStepDone true foldIfClauses /clauses l/dcVal: /dcNoOp }
+    srStepDone true
+        foldIfClauses /clauses l/dcVal: /dcNoOp }
         with /cur u32:6 true
         b"".
 
@@ -139,15 +141,22 @@ v/srParseStep/resumeIndentedIfAfterThen l/lexTok/tokens
         srSavedFrame/sf srParseStep/child
     if not field /child u32:1
         return
-            srStepDone false l/dcVal: } field /child u32:5
+            srStepDone false
+                l/dcVal: }
+                field /child u32:5
                 field /child u32:6.
     const l/tup: l/dcVal l/dcVal }/clauses
         l/tup: l/dcVal l/dcVal }:
             tupNew: field /sf u32:6 } field /child u32:3 } }
         }.
-    stepIndentedIfLoop /tokens field /child u32:5 } field /sf u32:0
-        field /sf u32:1 } field /sf u32:2 } field /sf u32:3
-        field /sf u32:4 } /clauses.
+    stepIndentedIfLoop /tokens
+        field /child u32:5
+        field /sf u32:0
+        field /sf u32:1
+        field /sf u32:2
+        field /sf u32:3
+        field /sf u32:4
+        /clauses.
 
 : Resumes indented `if` after `elif` condition (`frameKind = 12`).
 v/srParseStep/resumeIndentedIfAfterElifCond srSavedFrame/sf
@@ -155,7 +164,8 @@ v/srParseStep/resumeIndentedIfAfterElifCond srSavedFrame/sf
     const l/u64/so2 field /sf u32:9.
     if not field /child u32:1
         return
-            srStepDone false l/dcVal: }
+            srStepDone false
+                l/dcVal: }
                 restoreSrOpenCalls field /child u32:5 } /so2
                 field /child u32:6.
     const u64/lineIndent field /sf u32:0.
@@ -174,8 +184,10 @@ v/srParseStep/resumeIndentedIfAfterElifCond srSavedFrame/sf
         u8:13
         structNew srSavedFrame:
             /lineIndent /bodyCol u64:0 u64:0 /enclosingIsVoid false
-            field /child u32:3 } l/dcVal: } b"" l/u64: }
-            field /sf u32:10 } field /sf u32:11
+            field /child u32:3
+            l/dcVal: } b"" l/u64: }
+            field /sf u32:10
+            field /sf u32:11
         }.
 
 : Resumes indented `if` after `elif` branch (`frameKind = 13`).
@@ -183,7 +195,9 @@ v/srParseStep/resumeIndentedIfAfterElifBody l/lexTok/tokens
         srSavedFrame/sf srParseStep/child
     if not field /child u32:1
         return
-            srStepDone false l/dcVal: } field /child u32:5
+            srStepDone false
+                l/dcVal: }
+                field /child u32:5
                 field /child u32:6.
     const l/tup: l/dcVal l/dcVal }/clauses
         concat
@@ -191,15 +205,23 @@ v/srParseStep/resumeIndentedIfAfterElifBody l/lexTok/tokens
             l/tup: l/dcVal l/dcVal }:
                 tupNew: field /sf u32:6 } field /child u32:3 } }
             }.
-    stepIndentedIfLoop /tokens field /child u32:5 } field /sf u32:0
-        field /sf u32:1 } u64:0 u64:0 field /sf u32:4 } /clauses.
+    stepIndentedIfLoop /tokens
+        field /child u32:5
+        field /sf u32:0
+        field /sf u32:1
+        u64:0
+        u64:0
+        field /sf u32:4
+        /clauses.
 
 : Resumes indented `if` after `else` branch (`frameKind = 14`).
 v/srParseStep/resumeIndentedIfAfterElseBody srSavedFrame/sf
         srParseStep/child
     if not field /child u32:1
         return
-            srStepDone false l/dcVal: } field /child u32:5
+            srStepDone false
+                l/dcVal: }
+                field /child u32:5
                 field /child u32:6.
     srStepDone true
         foldIfClauses field /sf u32:11 } field /child u32:3
@@ -209,14 +231,14 @@ v/srParseStep/resumeIndentedIfAfterElseBody srSavedFrame/sf
 : Loops inline `if` / `elif` / `else` after `then` or `elif` body.
 v/srParseStep/stepInlineIfLoop l/lexTok/tokens srState/cur0
         l/u64/savedOpen l/u64/savedStops u64/contThresh u64/line
-        u64/col b/enclosingIsVoid
-        l/tup: l/dcVal l/dcVal }/inClauses
+        u64/col b/enclosingIsVoid l/tup: l/dcVal l/dcVal }/inClauses
     let srState/cur /cur0.
     const tup: b u8 u64 u64 l/u8 }/kw
         peekSrElifOrElse /tokens field /cur u32:0 } u64:0.
     if not field /kw u32:0
         return
-            srStepDone false l/dcVal: }
+            srStepDone false
+                l/dcVal: }
                 with
                     restoreSrOpenCalls /cur /savedOpen
                     u32:5
@@ -230,7 +252,8 @@ v/srParseStep/stepInlineIfLoop l/lexTok/tokens srState/cur0
                 false.
         if not field /pc3 u32:0
             return
-                srStepDone false l/dcVal: }
+                srStepDone false
+                    l/dcVal: }
                     with
                         restoreSrOpenCalls
                             with /cur u32:0 field /pc3 u32:4
@@ -248,12 +271,14 @@ v/srParseStep/stepInlineIfLoop l/lexTok/tokens srState/cur0
                     u8:16
                     structNew srSavedFrame:
                         /contThresh /line /col u64:0 /enclosingIsVoid
-                        false l/dcVal: } l/dcVal: } b""
-                        /savedOpen /cur /inClauses
+                        false l/dcVal: } l/dcVal: } b"" /savedOpen
+                        /cur /inClauses
                     }.
         set /cur with /cur u32:5 /savedStops.
         return
-            srStepNeedExpr /cur /enclosingIsVoid u8:18
+            srStepNeedExpr /cur
+                /enclosingIsVoid
+                u8:18
                 structNew srSavedFrame:
                     /contThresh /line /col u64:0 /enclosingIsVoid
                     false l/dcVal: } l/dcVal: } b"" /savedOpen /cur
@@ -269,7 +294,8 @@ v/srParseStep/stepInlineIfLoop l/lexTok/tokens srState/cur0
             true.
     if not field /clClose u32:0
         return
-            srStepDone false l/dcVal: }
+            srStepDone false
+                l/dcVal: }
                 with
                     restoreSrOpenCalls
                         with /cur u32:0 field /clClose u32:2
@@ -280,7 +306,8 @@ v/srParseStep/stepInlineIfLoop l/lexTok/tokens srState/cur0
     if ne field /clClose u32:1 } u8:0
         if ne /clauseCount u64:1
             return
-                srStepDone false l/dcVal: }
+                srStepDone false
+                    l/dcVal: }
                     with
                         restoreSrOpenCalls
                             with /cur u32:0 field /clClose u32:2
@@ -304,13 +331,15 @@ v/srParseStep/stepInlineIfLoop l/lexTok/tokens srState/cur0
         return
             srStepDone true
                 foldIfClauses /inClauses l/dcVal: /dcNoOp }
-                restoreSrOpenCalls with /cur u32:5 /savedStops }
+                restoreSrOpenCalls
+                    with /cur u32:5 /savedStops
                     /savedOpen
                 b"".
     set /cur with /cur u32:0 field /clClose u32:2.
     if gt /clauseCount u64:1
         return
-            srStepDone false l/dcVal: }
+            srStepDone false
+                l/dcVal: }
                 with
                     restoreSrOpenCalls /cur /savedOpen
                     u32:5
@@ -328,23 +357,28 @@ v/srParseStep/stepInlineIfLoop l/lexTok/tokens srState/cur0
                         fmtSpan /line /col
                     }.
     set /cur with /cur u32:5 /savedStops.
-    srStepNeedExpr /cur /enclosingIsVoid u8:18
+    srStepNeedExpr /cur
+        /enclosingIsVoid
+        u8:18
         structNew srSavedFrame:
             /contThresh /line /col u64:0 /enclosingIsVoid false
             l/dcVal: } l/dcVal: } b"" /savedOpen /cur /inClauses
         }.
 
 : Resumes inline `if` after `then` expression (`frameKind = 15`).
-v/srParseStep/resumeInlineIfAfterThen l/lexTok/tokens
-        srSavedFrame/sf srParseStep/child
+v/srParseStep/resumeInlineIfAfterThen l/lexTok/tokens srSavedFrame/sf
+        srParseStep/child
     const l/u64/savedOpen field /sf u32:9.
     const srState/origSt field /sf u32:10.
     const l/u64/savedStops field /origSt u32:5.
     if not field /child u32:1
         return
-            srStepDone false l/dcVal: }
+            srStepDone false
+                l/dcVal: }
                 with
-                    restoreSrOpenCalls field /child u32:5 } /savedOpen
+                    restoreSrOpenCalls
+                        field /child u32:5
+                        /savedOpen
                     u32:5
                     /savedStops
                 field /child u32:6.
@@ -352,9 +386,15 @@ v/srParseStep/resumeInlineIfAfterThen l/lexTok/tokens
         l/tup: l/dcVal l/dcVal }:
             tupNew: field /sf u32:6 } field /child u32:3 } }
         }.
-    stepInlineIfLoop /tokens field /child u32:5 } /savedOpen
-        /savedStops field /sf u32:0 } field /sf u32:1
-        field /sf u32:2 } field /sf u32:4 } /inClauses.
+    stepInlineIfLoop /tokens
+        field /child u32:5
+        /savedOpen
+        /savedStops
+        field /sf u32:0
+        field /sf u32:1
+        field /sf u32:2
+        field /sf u32:4
+        /inClauses.
 
 : Resumes inline `if` after `elif` condition (`frameKind = 16`).
 v/srParseStep/resumeInlineIfAfterElifCond srSavedFrame/sf
@@ -365,9 +405,12 @@ v/srParseStep/resumeInlineIfAfterElifCond srSavedFrame/sf
     const l/u64/so3 field /origCur u32:4.
     if not field /child u32:1
         return
-            srStepDone false l/dcVal: }
+            srStepDone false
+                l/dcVal: }
                 with
-                    restoreSrOpenCalls field /child u32:5 } /savedOpen
+                    restoreSrOpenCalls
+                        field /child u32:5
+                        /savedOpen
                     u32:5
                     /savedStops
                 field /child u32:6.
@@ -376,9 +419,15 @@ v/srParseStep/resumeInlineIfAfterElifCond srSavedFrame/sf
         field /sf u32:4
         u8:17
         structNew srSavedFrame:
-            field /sf u32:0 } field /sf u32:1 } field /sf u32:2
-            u64:0 field /sf u32:4 } false field /child u32:3
-            l/dcVal: } b"" /savedOpen /origCur field /sf u32:11
+            field /sf u32:0
+            field /sf u32:1
+            field /sf u32:2
+            u64:0
+            field /sf u32:4
+            false
+            field /child u32:3
+            l/dcVal: } b"" /savedOpen /origCur
+            field /sf u32:11
         }.
 
 : Resumes inline `if` after `elif` branch (`frameKind = 17`).
@@ -388,9 +437,12 @@ v/srParseStep/resumeInlineIfAfterElifBody l/lexTok/tokens
     const l/u64/savedStops field field /sf u32:10 } u32:5.
     if not field /child u32:1
         return
-            srStepDone false l/dcVal: }
+            srStepDone false
+                l/dcVal: }
                 with
-                    restoreSrOpenCalls field /child u32:5 } /savedOpen
+                    restoreSrOpenCalls
+                        field /child u32:5
+                        /savedOpen
                     u32:5
                     /savedStops
                 field /child u32:6.
@@ -400,9 +452,15 @@ v/srParseStep/resumeInlineIfAfterElifBody l/lexTok/tokens
             l/tup: l/dcVal l/dcVal }:
                 tupNew: field /sf u32:6 } field /child u32:3 } }
             }.
-    stepInlineIfLoop /tokens field /child u32:5 } /savedOpen
-        /savedStops field /sf u32:0 } field /sf u32:1
-        field /sf u32:2 } field /sf u32:4 } /inClauses.
+    stepInlineIfLoop /tokens
+        field /child u32:5
+        /savedOpen
+        /savedStops
+        field /sf u32:0
+        field /sf u32:1
+        field /sf u32:2
+        field /sf u32:4
+        /inClauses.
 
 : Resumes inline `if` after `else` expression (`frameKind = 18`).
 v/srParseStep/resumeInlineIfAfterElseBody l/lexTok/tokens
@@ -410,7 +468,8 @@ v/srParseStep/resumeInlineIfAfterElseBody l/lexTok/tokens
     const l/u64/savedOpen field /sf u32:9.
     if not field /child u32:1
         return
-            srStepDone false l/dcVal: }
+            srStepDone false
+                l/dcVal: }
                 restoreSrOpenCalls field /child u32:5 } /savedOpen
                 field /child u32:6.
     const tup: b srState l/u8 }/fin
@@ -422,7 +481,8 @@ v/srParseStep/resumeInlineIfAfterElseBody l/lexTok/tokens
             b"if".
     if not field /fin u32:0
         return
-            srStepDone false l/dcVal: }
+            srStepDone false
+                l/dcVal: }
                 restoreSrOpenCalls field /fin u32:1 } /savedOpen
                 field /fin u32:2.
     srStepDone true
@@ -450,10 +510,14 @@ pub v/srParseStep/parseSr3IfExpr l/lexTok/tokens srState/st
             b"condition".
     if not field /chkC u32:0
         return
-            srStepDone false l/dcVal: }
+            srStepDone false
+                l/dcVal: }
                 restoreSrOpenCalls field /chkC u32:1 } /savedOpen
                 field /chkC u32:2.
-    srStepNeedExpr field /chkC u32:1 } /enclosingIsVoid u8:10
+    srStepNeedExpr
+        field /chkC u32:1
+        /enclosingIsVoid
+        u8:10
         structNew srSavedFrame:
             /lineIndent /sameDepth /contThresh /line /enclosingIsVoid
             false l/dcVal: } l/dcVal: } b"" /savedOpen
@@ -467,7 +531,8 @@ v/srParseStep/resumeIfAfterCond l/lexTok/tokens srSavedFrame/sf
     const l/u64/savedOpen field /sf u32:9.
     if not field /child u32:1
         return
-            srStepDone false l/dcVal: }
+            srStepDone false
+                l/dcVal: }
                 restoreSrOpenCalls field /child u32:5 } /savedOpen
                 field /child u32:6.
     const srState/cur
@@ -490,8 +555,14 @@ v/srParseStep/resumeIfAfterCond l/lexTok/tokens srSavedFrame/sf
                 /condEndLine
                 /bodyCol
         return
-            srStepNeedIndentedValOrBlock /cur /lineIndent /bodyCol
-                b"'if' branch" /line /col /enclosingIsVoid u8:11
+            srStepNeedIndentedValOrBlock /cur
+                /lineIndent
+                /bodyCol
+                b"'if' branch"
+                /line
+                /col
+                /enclosingIsVoid
+                u8:11
                 structNew srSavedFrame:
                     /lineIndent /bodyCol /line /col /enclosingIsVoid
                     false /condToks l/dcVal: } b"" l/u64: } /cur
@@ -500,17 +571,27 @@ v/srParseStep/resumeIfAfterCond l/lexTok/tokens srSavedFrame/sf
     const l/u64/savedStops field /cur u32:5.
     const srState/curOpen pushSrOpenCall /cur /line.
     const tup: b srState l/u8 }/chkT
-        ensureSrOpenBeforeOperand /tokens /curOpen /line /col
-            /contThresh b"if" b"then-branch".
+        ensureSrOpenBeforeOperand /tokens
+            /curOpen
+            /line
+            /col
+            /contThresh
+            b"if"
+            b"then-branch".
     if not field /chkT u32:0
         return
-            srStepDone false l/dcVal: }
+            srStepDone false
+                l/dcVal: }
                 restoreSrOpenCalls field /chkT u32:1 } /savedOpen
                 field /chkT u32:2.
     const srState/nextSt
-        with field /chkT u32:1 } u32:5
+        with
+            field /chkT u32:1
+            u32:5
             concat /savedStops l/u64: /line }.
-    srStepNeedExpr /nextSt /enclosingIsVoid u8:15
+    srStepNeedExpr /nextSt
+        /enclosingIsVoid
+        u8:15
         structNew srSavedFrame:
             /contThresh /line /col u64:0 /enclosingIsVoid false
             /condToks l/dcVal: } b"" /savedOpen
@@ -535,15 +616,21 @@ pub v/srParseStep/parseSr3WhileExpr l/lexTok/tokens srState/st
             b"condition".
     if not field /chk u32:0
         return
-            srStepDone false l/dcVal: }
+            srStepDone false
+                l/dcVal: }
                 restoreSrOpenCalls field /chk u32:1 } /savedOpen
                 field /chk u32:2.
-    srStepNeedExpr field /chk u32:1 } /enclosingIsVoid u8:19
+    srStepNeedExpr
+        field /chk u32:1
+        /enclosingIsVoid
+        u8:19
         structNew srSavedFrame:
-            field /ct u32:0 } field /ct u32:1 } field /ct u32:2
-            /line
-            /enclosingIsVoid false l/dcVal: } l/dcVal: } b""
-            /savedOpen with /st u32:0 /col
+            field /ct u32:0
+            field /ct u32:1
+            field /ct u32:2
+            /line /enclosingIsVoid false l/dcVal: } l/dcVal: } b""
+            /savedOpen
+            with /st u32:0 /col
             l/tup: l/dcVal l/dcVal }: }
         }.
 
@@ -553,7 +640,8 @@ v/srParseStep/resumeWhileAfterCond l/lexTok/tokens srSavedFrame/sf
     const l/u64/savedOpen field /sf u32:9.
     if not field /child u32:1
         return
-            srStepDone false l/dcVal: }
+            srStepDone false
+                l/dcVal: }
                 restoreSrOpenCalls field /child u32:5 } /savedOpen
                 field /child u32:6.
     const srState/cur
@@ -575,15 +663,25 @@ v/srParseStep/resumeWhileAfterCond l/lexTok/tokens srSavedFrame/sf
                 /condEndLine
                 /bodyCol
         return
-            srStepNeedIndentedItems /cur /lineIndent /bodyCol
-                b"'while' body" /line /col field /sf u32:4 } u8:20
+            srStepNeedIndentedItems /cur
+                /lineIndent
+                /bodyCol
+                b"'while' body"
+                /line
+                /col
+                field /sf u32:4
+                u8:20
                 structNew srSavedFrame:
                     u64:0 u64:0 u64:0 u64:0 true false /condToks
                     l/dcVal: } b"" /savedOpen /cur
                     l/tup: l/dcVal l/dcVal }: }
                 }.
-    srStepNeedRemainingArgs pushSrOpenCall /cur /line } /line
-        /contThresh field /sf u32:4 } u8:20
+    srStepNeedRemainingArgs
+        pushSrOpenCall /cur /line
+        /line
+        /contThresh
+        field /sf u32:4
+        u8:20
         structNew srSavedFrame:
             /line /col u64:0 u64:0 false false /condToks l/dcVal: }
             b"" /savedOpen /cur l/tup: l/dcVal l/dcVal }: }
@@ -597,7 +695,9 @@ v/srParseStep/resumeWhileAfterBody srSavedFrame/sf srParseStep/child
     if /isIndented
         if not field /child u32:1
             return
-                srStepDone false l/dcVal: } field /child u32:5
+                srStepDone false
+                    l/dcVal: }
+                    field /child u32:5
                     field /child u32:6.
         return
             srStepDone true
@@ -612,16 +712,20 @@ v/srParseStep/resumeWhileAfterBody srSavedFrame/sf srParseStep/child
         return srStepDone false l/dcVal: } /done field /child u32:6.
     const l/l/dcVal/args field /child u32:4.
     const l/u8/aerr
-        checkExactArity b"Inline 'while'" field /sf u32:0
+        checkExactArity
+            b"Inline 'while'"
+            field /sf u32:0
             field /sf u32:1
-            u64:1 len /args.
+            u64:1
+            len /args.
     if gt len /aerr } u64:0
         return srStepDone false l/dcVal: } /done /aerr.
     srStepDone true
         concat
             concat l/dcVal: /dcWhileLoop } /condToks
             get /args u64:0
-        /done b"".
+        /done
+        b"".
 
 : Parses StageL 3 `foreach TYPE/name: LIST` loop (indented or inline).
 : @dc l8590017578
@@ -637,7 +741,8 @@ pub v/srParseStep/parseSr3ForEachExpr l/lexTok/tokens srState/st
             b"after 'foreach'".
     if not field /bn u32:0
         return
-            srStepDone false l/dcVal: }
+            srStepDone false
+                l/dcVal: }
                 with /st u32:0 field /bn u32:3
                 field /bn u32:4.
     const u64/bindLine
@@ -654,19 +759,25 @@ pub v/srParseStep/parseSr3ForEachExpr l/lexTok/tokens srState/st
             b"collection expression".
     if not field /chk u32:0
         return
-            srStepDone false l/dcVal: }
+            srStepDone false
+                l/dcVal: }
                 restoreSrOpenCalls field /chk u32:1 } /savedOpen
                 field /chk u32:2.
     const l/dcVal/headToks
         concat
             concat l/dcVal: /dcForEach } field /bn u32:1
             tokIdent field /bn u32:2.
-    srStepNeedExpr field /chk u32:1 } /enclosingIsVoid u8:21
+    srStepNeedExpr
+        field /chk u32:1
+        /enclosingIsVoid
+        u8:21
         structNew srSavedFrame:
-            field /ct u32:0 } field /ct u32:1 } field /ct u32:2
-            /line
-            /enclosingIsVoid false /headToks l/dcVal: } b""
-            /savedOpen with /st u32:0 /col
+            field /ct u32:0
+            field /ct u32:1
+            field /ct u32:2
+            /line /enclosingIsVoid false /headToks l/dcVal: } b""
+            /savedOpen
+            with /st u32:0 /col
             l/tup: l/dcVal l/dcVal }: }
         }.
 
@@ -676,7 +787,8 @@ v/srParseStep/resumeForEachAfterList l/lexTok/tokens srSavedFrame/sf
     const l/u64/savedOpen field /sf u32:9.
     if not field /child u32:1
         return
-            srStepDone false l/dcVal: }
+            srStepDone false
+                l/dcVal: }
                 restoreSrOpenCalls field /child u32:5 } /savedOpen
                 field /child u32:6.
     const srState/cur
@@ -699,15 +811,25 @@ v/srParseStep/resumeForEachAfterList l/lexTok/tokens srSavedFrame/sf
                 /listEndLine
                 /bodyCol
         return
-            srStepNeedIndentedItems /cur /lineIndent /bodyCol
-                b"'foreach' body" /line /col field /sf u32:4 } u8:22
+            srStepNeedIndentedItems /cur
+                /lineIndent
+                /bodyCol
+                b"'foreach' body"
+                /line
+                /col
+                field /sf u32:4
+                u8:22
                 structNew srSavedFrame:
                     u64:0 u64:0 u64:0 u64:0 true false /headToks
                     l/dcVal: } b"" /savedOpen /cur
                     l/tup: l/dcVal l/dcVal }: }
                 }.
-    srStepNeedRemainingArgs pushSrOpenCall /cur /line } /line
-        /contThresh field /sf u32:4 } u8:22
+    srStepNeedRemainingArgs
+        pushSrOpenCall /cur /line
+        /line
+        /contThresh
+        field /sf u32:4
+        u8:22
         structNew srSavedFrame:
             /line /col u64:0 u64:0 false false /headToks l/dcVal: }
             b"" /savedOpen /cur l/tup: l/dcVal l/dcVal }: }
@@ -721,7 +843,9 @@ v/srParseStep/resumeForEachAfterBody srSavedFrame/sf srParseStep/child
     if /isIndented
         if not field /child u32:1
             return
-                srStepDone false l/dcVal: } field /child u32:5
+                srStepDone false
+                    l/dcVal: }
+                    field /child u32:5
                     field /child u32:6.
         return
             srStepDone true
@@ -734,14 +858,15 @@ v/srParseStep/resumeForEachAfterBody srSavedFrame/sf srParseStep/child
         return srStepDone false l/dcVal: } /done field /child u32:6.
     const l/l/dcVal/args field /child u32:4.
     const l/u8/aerr
-        checkExactArity b"Inline 'foreach'" field /sf u32:0
+        checkExactArity
+            b"Inline 'foreach'"
+            field /sf u32:0
             field /sf u32:1
-            u64:1 len /args.
+            u64:1
+            len /args.
     if gt len /aerr } u64:0
         return srStepDone false l/dcVal: } /done /aerr.
-    srStepDone true
-        concat /headToks get /args u64:0
-        /done b"".
+    srStepDone true concat /headToks get /args u64:0 } } /done b"".
 
 : Resumes void `return` args (`frameKind = 23`).
 v/srParseStep/resumeReturnVoidArgs srSavedFrame/sf srParseStep/child
@@ -751,19 +876,26 @@ v/srParseStep/resumeReturnVoidArgs srSavedFrame/sf srParseStep/child
     if not field /child u32:1
         return srStepDone false l/dcVal: } /done field /child u32:6.
     const l/u8/aerr
-        checkExactArity b"Void 'return'" field /sf u32:0
+        checkExactArity
+            b"Void 'return'"
+            field /sf u32:0
             field /sf u32:1
-            u64:0 len field /child u32:4.
+            u64:0
+            len field /child u32:4.
     if gt len /aerr } u64:0
         return srStepDone false l/dcVal: } /done /aerr.
-    srStepDone true l/dcVal: /dcReturnRoutine /dcOptionalAbsent }
-        /done b"".
+    srStepDone true
+        l/dcVal: /dcReturnRoutine /dcOptionalAbsent }
+        /done
+        b"".
 
 : Resumes indented `return` block (`frameKind = 24`).
 v/srParseStep/resumeReturnBlock srParseStep/child
     if not field /child u32:1
         return
-            srStepDone false l/dcVal: } field /child u32:5
+            srStepDone false
+                l/dcVal: }
+                field /child u32:5
                 field /child u32:6.
     srStepDone true
         concat l/dcVal: /dcReturnRoutine } field /child u32:3
@@ -779,25 +911,35 @@ v/srParseStep/resumeReturnExprArgs srSavedFrame/sf srParseStep/child
         return srStepDone false l/dcVal: } /done field /child u32:6.
     const l/l/dcVal/args field /child u32:4.
     const l/u8/aerr
-        checkExactArity b"'return'" field /sf u32:0 } field /sf u32:1
-            u64:1 len /args.
+        checkExactArity
+            b"'return'"
+            field /sf u32:0
+            field /sf u32:1
+            u64:1
+            len /args.
     if gt len /aerr } u64:0
         return srStepDone false l/dcVal: } /done /aerr.
     srStepDone true
         concat l/dcVal: /dcReturnRoutine } get /args u64:0
-        /done b"".
+        /done
+        b"".
 
 : Resumes `rec` args (`frameKind = 26`).
 v/srParseStep/resumeRecArgs srSavedFrame/sf srParseStep/child
     if not field /child u32:1
         return
-            srStepDone false l/dcVal: } field /child u32:5
+            srStepDone false
+                l/dcVal: }
+                field /child u32:5
                 field /child u32:6.
     const l/l/dcVal/args field /child u32:4.
     const l/u8/aerr
-        checkExactArity b"'rec' call" field /sf u32:0
+        checkExactArity
+            b"'rec' call"
+            field /sf u32:0
             field /sf u32:1
-            field /sf u32:2 } len /args.
+            field /sf u32:2
+            len /args.
     if gt len /aerr } u64:0
         return srStepDone false l/dcVal: } field /child u32:5 } /aerr.
     const buf/dcVal/out
@@ -812,20 +954,25 @@ v/srParseStep/resumeRecArgs srSavedFrame/sf srParseStep/child
 : Parses `return` or `rec` keyword forms in StageL 3 ->
 : `(matched, step)`.
 v/tup: b srParseStep }/parseSr3ReturnOrRecExpr l/lexTok/tokens
-        srState/st
-        u64/headTokIdx l/u8/word u64/line u64/col b/enclosingIsVoid
+        srState/st u64/headTokIdx l/u8/word u64/line u64/col
+        b/enclosingIsVoid
     const l/u64/savedOpen field /st u32:4.
     if eq /word b"return"
         const tup: u64 u64 u64 }/ct
-            computeCallContThreshold /tokens /savedOpen /headTokIdx
+            computeCallContThreshold /tokens
+                /savedOpen
+                /headTokIdx
                 /line.
         if /enclosingIsVoid
             return
                 tupNew:
                     true
-                    srStepNeedRemainingArgs pushSrOpenCall /st /line
+                    srStepNeedRemainingArgs
+                        pushSrOpenCall /st /line
                         /line
-                        field /ct u32:2 } true u8:23
+                        field /ct u32:2
+                        true
+                        u8:23
                         structNew srSavedFrame:
                             /line /col u64:0 u64:0 false false
                             l/dcVal: } l/dcVal: } b"" /savedOpen /st
@@ -836,25 +983,35 @@ v/tup: b srParseStep }/parseSr3ReturnOrRecExpr l/lexTok/tokens
         if
             and
                 eq field /ct u32:1 } u64:0
-                nextStartsIndentedBlock /tokens field /st u32:0
+                nextStartsIndentedBlock /tokens
+                    field /st u32:0
                     /line
                     /bodyCol
             return
                 tupNew:
                     true
-                    srStepNeedIndentedValOrBlock /st field /ct u32:0
-                        /bodyCol b"'return' block" /line /col false
-                        u8:24 /emptySrSavedFrame
+                    srStepNeedIndentedValOrBlock /st
+                        field /ct u32:0
+                        /bodyCol
+                        b"'return' block"
+                        /line
+                        /col
+                        false
+                        u8:24
+                        /emptySrSavedFrame
                 }.
         return
             tupNew:
                 true
-                srStepNeedRemainingArgs pushSrOpenCall /st /line
+                srStepNeedRemainingArgs
+                    pushSrOpenCall /st /line
                     /line
-                    field /ct u32:2 } false u8:25
+                    field /ct u32:2
+                    false
+                    u8:25
                     structNew srSavedFrame:
-                        /line /col u64:0 u64:0 false false
-                        l/dcVal: } l/dcVal: } b"" /savedOpen /st
+                        /line /col u64:0 u64:0 false false l/dcVal: }
+                        l/dcVal: } b"" /savedOpen /st
                         l/tup: l/dcVal l/dcVal }: }
                     }
             }.
@@ -864,7 +1021,9 @@ v/tup: b srParseStep }/parseSr3ReturnOrRecExpr l/lexTok/tokens
             return
                 tupNew:
                     true
-                    srStepDone false l/dcVal: } /st
+                    srStepDone false
+                        l/dcVal: }
+                        /st
                         implode
                             b""
                             l/l/u8:
@@ -879,19 +1038,18 @@ v/tup: b srParseStep }/parseSr3ReturnOrRecExpr l/lexTok/tokens
         return
             tupNew:
                 true
-                srStepNeedOpenArgs /st /headTokIdx /line
+                srStepNeedOpenArgs /st
+                    /headTokIdx
+                    /line
                     /enclosingIsVoid
                     u8:26
                     structNew srSavedFrame:
-                        /line /col /arity u64:0 false false
-                        l/dcVal: } l/dcVal: } b"" l/u64: } /st
+                        /line /col /arity u64:0 false false l/dcVal: }
+                        l/dcVal: } b"" l/u64: } /st
                         l/tup: l/dcVal l/dcVal }: }
                     }
             }.
-    tupNew:
-        false
-        srStepDone true l/dcVal: } /st b""
-    }.
+    tupNew: false srStepDone true l/dcVal: } /st b"" } }.
 
 : Resumes `let` / `const` / `set` after indented block or remaining
 : args (`frameKind = 27`, `b0 = isIndented`, `u2 = 0/1/2`).
@@ -902,7 +1060,9 @@ v/srParseStep/resumeBindOrSetVal srSavedFrame/sf srParseStep/child
     if /isIndented
         if not field /child u32:1
             return
-                srStepDone false l/dcVal: } field /child u32:5
+                srStepDone false
+                    l/dcVal: }
+                    field /child u32:5
                     field /child u32:6.
         return
             srStepDone true
@@ -920,7 +1080,9 @@ v/srParseStep/resumeBindOrSetVal srSavedFrame/sf srParseStep/child
     if eq /mode u64:0
         if gt len /args } u64:1
             return
-                srStepDone false l/dcVal: } /done
+                srStepDone false
+                    l/dcVal: }
+                    /done
                     implode
                         b""
                         l/l/u8:
@@ -934,28 +1096,23 @@ v/srParseStep/resumeBindOrSetVal srSavedFrame/sf srParseStep/child
             return
                 srStepDone true
                     concat /headToks l/dcVal: /dcOptionalAbsent }
-                    /done b"".
+                    /done
+                    b"".
         return
             srStepDone true
                 concat /headToks get /args u64:0
-                /done b"".
-    const l/u8/lbl
-        if eq /mode u64:1
-            b"'const'".
-        else
-            b"'set'".
-    const l/u8/aerr
-        checkExactArity /lbl /line /col u64:1 len /args.
+                /done
+                b"".
+    const l/u8/lbl if eq /mode u64:1 } b"'const'" b"'set'".
+    const l/u8/aerr checkExactArity /lbl /line /col u64:1 len /args.
     if gt len /aerr } u64:0
         return srStepDone false l/dcVal: } /done /aerr.
-    srStepDone true
-        concat /headToks get /args u64:0
-        /done b"".
+    srStepDone true concat /headToks get /args u64:0 } } /done b"".
 
 : Parses `let` or local `const` in StageL 3 -> `(matched, step)`.
 v/tup: b srParseStep }/parseSr3LetOrConstExpr l/lexTok/tokens
-        srState/st
-        u64/headTokIdx l/u8/word u64/line u64/col b/enclosingIsVoid
+        srState/st u64/headTokIdx l/u8/word u64/line u64/col
+        b/enclosingIsVoid
     const l/u64/savedOpen field /st u32:4.
     if eq /word b"let"
         const u64/p0 field /st u32:0.
@@ -971,7 +1128,9 @@ v/tup: b srParseStep }/parseSr3LetOrConstExpr l/lexTok/tokens
             return
                 tupNew:
                     true
-                    srStepDone false l/dcVal: } /st
+                    srStepDone false
+                        l/dcVal: }
+                        /st
                         implode
                             b""
                             l/l/u8:
@@ -983,16 +1142,21 @@ v/tup: b srParseStep }/parseSr3LetOrConstExpr l/lexTok/tokens
                             }
                 }.
         const tup: u64 u64 u64 }/ct
-            computeCallContThreshold /tokens /savedOpen /headTokIdx
+            computeCallContThreshold /tokens
+                /savedOpen
+                /headTokIdx
                 /line.
         const tup: b l/dcVal l/u8 u64 u64 u64 l/u8 }/tn
-            parseSr3TypedName /tokens /p0 field /st u32:7
+            parseSr3TypedName /tokens
+                /p0
+                field /st u32:7
                 b"after 'let'".
         if not field /tn u32:0
             return
                 tupNew:
                     true
-                    srStepDone false l/dcVal: }
+                    srStepDone false
+                        l/dcVal: }
                         with /st u32:0 field /tn u32:5
                         field /tn u32:6
                 }.
@@ -1007,27 +1171,36 @@ v/tup: b srParseStep }/parseSr3LetOrConstExpr l/lexTok/tokens
         if
             and
                 eq field /ct u32:1 } u64:0
-                nextStartsIndentedBlock /tokens field /tn u32:5
-                    /nameEndLine /bodyCol
+                nextStartsIndentedBlock /tokens
+                    field /tn u32:5
+                    /nameEndLine
+                    /bodyCol
             return
                 tupNew:
                     true
                     srStepNeedIndentedValOrBlock /stAfter
                         field /ct u32:0
-                        /bodyCol b"'let' initializer" /line /col
-                        /enclosingIsVoid u8:27
+                        /bodyCol
+                        b"'let' initializer"
+                        /line
+                        /col
+                        /enclosingIsVoid
+                        u8:27
                         structNew srSavedFrame:
                             /line /col u64:0 u64:0 true false
-                            /headToks
-                            l/dcVal: } b"" /savedOpen /stAfter
-                            l/tup: l/dcVal l/dcVal }: }
+                            /headToks l/dcVal: } b"" /savedOpen
+                            /stAfter l/tup: l/dcVal l/dcVal }: }
                         }
                 }.
         return
             tupNew:
                 true
-                srStepNeedRemainingArgs pushSrOpenCall /stAfter /line
-                    /line field /ct u32:2 } /enclosingIsVoid u8:27
+                srStepNeedRemainingArgs
+                    pushSrOpenCall /stAfter /line
+                    /line
+                    field /ct u32:2
+                    /enclosingIsVoid
+                    u8:27
                     structNew srSavedFrame:
                         /line /col u64:0 u64:0 false false /headToks
                         l/dcVal: } b"" /savedOpen /stAfter
@@ -1047,7 +1220,9 @@ v/tup: b srParseStep }/parseSr3LetOrConstExpr l/lexTok/tokens
             return
                 tupNew:
                     true
-                    srStepDone false l/dcVal: } /st
+                    srStepDone false
+                        l/dcVal: }
+                        /st
                         implode
                             b""
                             l/l/u8:
@@ -1059,16 +1234,21 @@ v/tup: b srParseStep }/parseSr3LetOrConstExpr l/lexTok/tokens
                             }
                 }.
         const tup: u64 u64 u64 }/ct
-            computeCallContThreshold /tokens /savedOpen /headTokIdx
+            computeCallContThreshold /tokens
+                /savedOpen
+                /headTokIdx
                 /line.
         const tup: b l/dcVal l/u8 u64 u64 u64 l/u8 }/tn
-            parseSr3TypedName /tokens /p0 field /st u32:7
+            parseSr3TypedName /tokens
+                /p0
+                field /st u32:7
                 b"after 'const'".
         if not field /tn u32:0
             return
                 tupNew:
                     true
-                    srStepDone false l/dcVal: }
+                    srStepDone false
+                        l/dcVal: }
                         with /st u32:0 field /tn u32:5
                         field /tn u32:6
                 }.
@@ -1085,37 +1265,43 @@ v/tup: b srParseStep }/parseSr3LetOrConstExpr l/lexTok/tokens
         if
             and
                 eq field /ct u32:1 } u64:0
-                nextStartsIndentedBlock /tokens field /tn u32:5
-                    /nameEndLine /bodyCol
+                nextStartsIndentedBlock /tokens
+                    field /tn u32:5
+                    /nameEndLine
+                    /bodyCol
             return
                 tupNew:
                     true
                     srStepNeedIndentedValOrBlock /stAfter
                         field /ct u32:0
-                        /bodyCol b"'const' initializer" /line /col
-                        /enclosingIsVoid u8:27
+                        /bodyCol
+                        b"'const' initializer"
+                        /line
+                        /col
+                        /enclosingIsVoid
+                        u8:27
                         structNew srSavedFrame:
                             /line /col u64:1 u64:0 true false
-                            /headToks
-                            l/dcVal: } b"" /savedOpen /stAfter
-                            l/tup: l/dcVal l/dcVal }: }
+                            /headToks l/dcVal: } b"" /savedOpen
+                            /stAfter l/tup: l/dcVal l/dcVal }: }
                         }
                 }.
         return
             tupNew:
                 true
-                srStepNeedRemainingArgs pushSrOpenCall /stAfter /line
-                    /line field /ct u32:2 } /enclosingIsVoid u8:27
+                srStepNeedRemainingArgs
+                    pushSrOpenCall /stAfter /line
+                    /line
+                    field /ct u32:2
+                    /enclosingIsVoid
+                    u8:27
                     structNew srSavedFrame:
                         /line /col u64:1 u64:0 false false /headToks
                         l/dcVal: } b"" /savedOpen /stAfter
                         l/tup: l/dcVal l/dcVal }: }
                     }
             }.
-    tupNew:
-        false
-        srStepDone true l/dcVal: } /st b""
-    }.
+    tupNew: false srStepDone true l/dcVal: } /st b"" } }.
 
 : Parses `set` assignment in StageL 3 -> `(matched, step)`.
 v/tup: b srParseStep }/parseSr3SetOnlyExpr l/lexTok/tokens srState/st
@@ -1134,7 +1320,9 @@ v/tup: b srParseStep }/parseSr3SetOnlyExpr l/lexTok/tokens srState/st
             return
                 tupNew:
                     true
-                    srStepDone false l/dcVal: } /st
+                    srStepDone false
+                        l/dcVal: }
+                        /st
                         implode
                             b""
                             l/l/u8:
@@ -1145,16 +1333,21 @@ v/tup: b srParseStep }/parseSr3SetOnlyExpr l/lexTok/tokens srState/st
                             }
                 }.
         const tup: u64 u64 u64 }/ct
-            computeCallContThreshold /tokens /savedOpen /headTokIdx
+            computeCallContThreshold /tokens
+                /savedOpen
+                /headTokIdx
                 /line.
         const tup: b l/dcVal l/u8 u64 l/u8 }/on
-            parseSr3OptTypedName /tokens /p0 field /st u32:7
+            parseSr3OptTypedName /tokens
+                /p0
+                field /st u32:7
                 b"after 'set'".
         if not field /on u32:0
             return
                 tupNew:
                     true
-                    srStepDone false l/dcVal: }
+                    srStepDone false
+                        l/dcVal: }
                         with /st u32:0 field /on u32:3
                         field /on u32:4
                 }.
@@ -1169,37 +1362,43 @@ v/tup: b srParseStep }/parseSr3SetOnlyExpr l/lexTok/tokens srState/st
         if
             and
                 eq field /ct u32:1 } u64:0
-                nextStartsIndentedBlock /tokens field /on u32:3
-                    /nameEndLine /bodyCol
+                nextStartsIndentedBlock /tokens
+                    field /on u32:3
+                    /nameEndLine
+                    /bodyCol
             return
                 tupNew:
                     true
                     srStepNeedIndentedValOrBlock /stAfter
                         field /ct u32:0
-                        /bodyCol b"'set' value" /line /col
-                        /enclosingIsVoid u8:27
+                        /bodyCol
+                        b"'set' value"
+                        /line
+                        /col
+                        /enclosingIsVoid
+                        u8:27
                         structNew srSavedFrame:
                             /line /col u64:2 u64:0 true false
-                            /headToks
-                            l/dcVal: } b"" /savedOpen /stAfter
-                            l/tup: l/dcVal l/dcVal }: }
+                            /headToks l/dcVal: } b"" /savedOpen
+                            /stAfter l/tup: l/dcVal l/dcVal }: }
                         }
                 }.
         return
             tupNew:
                 true
-                srStepNeedRemainingArgs pushSrOpenCall /stAfter /line
-                    /line field /ct u32:2 } /enclosingIsVoid u8:27
+                srStepNeedRemainingArgs
+                    pushSrOpenCall /stAfter /line
+                    /line
+                    field /ct u32:2
+                    /enclosingIsVoid
+                    u8:27
                     structNew srSavedFrame:
                         /line /col u64:2 u64:0 false false /headToks
                         l/dcVal: } b"" /savedOpen /stAfter
                         l/tup: l/dcVal l/dcVal }: }
                     }
             }.
-    tupNew:
-        false
-        srStepDone true l/dcVal: } /st b""
-    }.
+    tupNew: false srStepDone true l/dcVal: } /st b"" } }.
 
 : Parses `return`, `rec`, `let`, `const`, or `set` in StageL 3 ->
 : `(matched, step)`.
@@ -1208,14 +1407,29 @@ pub v/tup: b srParseStep }/parseSr3BindingOrControlExpr
         l/lexTok/tokens srState/st u64/headTokIdx l/u8/word u64/line
         u64/col b/enclosingIsVoid
     const tup: b srParseStep }/rr
-        parseSr3ReturnOrRecExpr /tokens /st /headTokIdx /word /line
-            /col /enclosingIsVoid.
+        parseSr3ReturnOrRecExpr /tokens
+            /st
+            /headTokIdx
+            /word
+            /line
+            /col
+            /enclosingIsVoid.
     if field /rr u32:0 } return /rr.
     const tup: b srParseStep }/lc
-        parseSr3LetOrConstExpr /tokens /st /headTokIdx /word /line
-            /col /enclosingIsVoid.
+        parseSr3LetOrConstExpr /tokens
+            /st
+            /headTokIdx
+            /word
+            /line
+            /col
+            /enclosingIsVoid.
     if field /lc u32:0 } return /lc.
-    parseSr3SetOnlyExpr /tokens /st /headTokIdx /word /line /col
+    parseSr3SetOnlyExpr /tokens
+        /st
+        /headTokIdx
+        /word
+        /line
+        /col
         /enclosingIsVoid.
 
 : Starts parsing one `case` arm in `match` -> `srParseStep`.
@@ -1231,7 +1445,8 @@ v/srParseStep/startMatchCaseArm l/lexTok/tokens srState/st
             false.
     if not field /pc u32:0
         return
-            srStepDone false l/dcVal: }
+            srStepDone false
+                l/dcVal: }
                 with
                     with /st u32:0 field /pc u32:4
                     u32:5
@@ -1240,7 +1455,8 @@ v/srParseStep/startMatchCaseArm l/lexTok/tokens srState/st
     const u64/vp field /pc u32:4.
     if ge /vp len /tokens
         return
-            srStepDone false l/dcVal: }
+            srStepDone false
+                l/dcVal: }
                 with with /st u32:0 /vp } u32:5 /savedStops
                 implode
                     b""
@@ -1251,7 +1467,8 @@ v/srParseStep/startMatchCaseArm l/lexTok/tokens srState/st
     const lexTok/vtok get /tokens /vp.
     if ne field /vtok u32:0 } /tokWord
         return
-            srStepDone false l/dcVal: }
+            srStepDone false
+                l/dcVal: }
                 with with /st u32:0 /vp } u32:5 /savedStops
                 implode
                     b""
@@ -1274,7 +1491,8 @@ v/srParseStep/startMatchCaseArm l/lexTok/tokens srState/st
                 b"match case variant".
         if gt len /idErr } u64:0
             return
-                srStepDone false l/dcVal: }
+                srStepDone false
+                    l/dcVal: }
                     with /st u32:5 /savedStops
                     /idErr.
     else
@@ -1286,7 +1504,8 @@ v/srParseStep/startMatchCaseArm l/lexTok/tokens srState/st
                 b"match case variant".
         if gt len /idErr } u64:0
             return
-                srStepDone false l/dcVal: }
+                srStepDone false
+                    l/dcVal: }
                     with /st u32:5 /savedStops
                     /idErr.
         const tup: b u64 }/pk peekSkipCommentsIdx /tokens /afterHead.
@@ -1296,7 +1515,8 @@ v/srParseStep/startMatchCaseArm l/lexTok/tokens srState/st
                 const u64/expBindCol add /armCol u64:8.
                 if ne field /ctok u32:6 } /expBindCol
                     return
-                        srStepDone false l/dcVal: }
+                        srStepDone false
+                            l/dcVal: }
                             with
                                 with /st u32:0 field /pk u32:1
                                 u32:5
@@ -1319,7 +1539,8 @@ v/srParseStep/startMatchCaseArm l/lexTok/tokens srState/st
                 b"in 'case' arm".
         if not field /bn u32:0
             return
-                srStepDone false l/dcVal: }
+                srStepDone false
+                    l/dcVal: }
                     with
                         with /st u32:0 field /bn u32:3
                         u32:5
@@ -1354,22 +1575,30 @@ v/srParseStep/startMatchCaseArm l/lexTok/tokens srState/st
     bufExtend /hdr /bindToks.
     const l/dcVal/hdrToks bufFreeze /hdr.
     const l/tup: l/dcVal l/dcVal }/mClauses
-        l/tup: l/dcVal l/dcVal }:
-            tupNew: /scrToks /fbToks }
-        }.
+        l/tup: l/dcVal l/dcVal }: tupNew: /scrToks /fbToks } }.
     const srState/mMeta
         with with /st u32:0 /mIndent } u32:6 /hasFallback.
-    if nextStartsIndentedBlock /tokens /afterHead /headEndLine
+    if
+        nextStartsIndentedBlock /tokens
+            /afterHead
+            /headEndLine
             /armBodyCol
         return
-            srStepNeedIndentedValOrBlock /cur /armCol /armBodyCol
-                b"'case' arm" /caseLine /caseCol /enclosingIsVoid
+            srStepNeedIndentedValOrBlock /cur
+                /armCol
+                /armBodyCol
+                b"'case' arm"
+                /caseLine
+                /caseCol
+                /enclosingIsVoid
                 u8:28
                 structNew srSavedFrame:
                     /armCount /mLine /mCol u64:0 /enclosingIsVoid true
                     /armToks /hdrToks b"" /savedStops /mMeta /mClauses
                 }.
-    srStepNeedExpr /cur /enclosingIsVoid u8:28
+    srStepNeedExpr /cur
+        /enclosingIsVoid
+        u8:28
         structNew srSavedFrame:
             /armCount /mLine /mCol u64:0 /enclosingIsVoid false
             /armToks /hdrToks b"" /savedStops /mMeta /mClauses
@@ -1382,33 +1611,43 @@ v/srParseStep/resumeMatchCaseArm l/lexTok/tokens srSavedFrame/sf
     const l/u64/savedStops field /sf u32:9.
     if not field /child u32:1
         return
-            srStepDone false l/dcVal: }
+            srStepDone false
+                l/dcVal: }
                 with field /child u32:5 } u32:5 /savedStops
                 field /child u32:6.
     const b/indented field /sf u32:5.
     let srState/cur field /child u32:5.
     if and not /indented } not field /cur u32:6
         const tup: b u64 u64 u64 l/u8 }/dt
-            expectDot /tokens field /cur u32:0
+            expectDot /tokens
+                field /cur u32:0
                 b"after inline 'case' arm".
         if not field /dt u32:0
             return
-                srStepDone false l/dcVal: }
+                srStepDone false
+                    l/dcVal: }
                     with
                         with /cur u32:0 field /dt u32:3
                         u32:5
                         /savedStops
                     field /dt u32:4.
         set /cur with /cur u32:0 field /dt u32:3.
-    const l/dcVal/armOne
-        concat field /sf u32:7 } field /child u32:3.
+    const l/dcVal/armOne concat field /sf u32:7 } field /child u32:3.
     const l/dcVal/armToks concat field /sf u32:6 } /armOne.
     const u64/armCount add field /sf u32:0 } u64:1.
     const srState/mMeta field /sf u32:10.
     const tup: l/dcVal l/dcVal }/mc get field /sf u32:11 } u64:0.
-    stepMatchArmLoop /tokens /cur field /mc u32:0 } /armToks
-        /savedStops /armCount field /mMeta u32:6 } field /mc u32:1
-        field /mMeta u32:0 } field /sf u32:1 } field /sf u32:2
+    stepMatchArmLoop /tokens
+        /cur
+        field /mc u32:0
+        /armToks
+        /savedStops
+        /armCount
+        field /mMeta u32:6
+        field /mc u32:1
+        field /mMeta u32:0
+        field /sf u32:1
+        field /sf u32:2
         field /sf u32:4.
 
 : Starts parsing one `else` arm in `match` -> `srParseStep`.
@@ -1421,20 +1660,26 @@ v/srParseStep/startMatchElseArm l/lexTok/tokens srState/st u64/armCol
     const u64/elseLine field get /tokens sub /pos u64:1 } } u32:5.
     const u64/bodyCol add /armCol u64:4.
     const l/tup: l/dcVal l/dcVal }/mClauses
-        l/tup: l/dcVal l/dcVal }:
-            tupNew: /scrToks l/dcVal: } }
-        }.
+        l/tup: l/dcVal l/dcVal }: tupNew: /scrToks l/dcVal: } } }.
     const srState/mMeta with /st u32:0 /mIndent.
     if nextStartsIndentedBlock /tokens /pos /elseLine /bodyCol
         return
-            srStepNeedIndentedValOrBlock /cur /armCol /bodyCol
-                b"'else' arm" /line /col /enclosingIsVoid u8:29
+            srStepNeedIndentedValOrBlock /cur
+                /armCol
+                /bodyCol
+                b"'else' arm"
+                /line
+                /col
+                /enclosingIsVoid
+                u8:29
                 structNew srSavedFrame:
                     /armCount /mLine /mCol u64:0 /enclosingIsVoid true
                     /armToks l/dcVal: } b"" /savedStops /mMeta
                     /mClauses
                 }.
-    srStepNeedExpr /cur /enclosingIsVoid u8:29
+    srStepNeedExpr /cur
+        /enclosingIsVoid
+        u8:29
         structNew srSavedFrame:
             /armCount /mLine /mCol u64:0 /enclosingIsVoid false
             /armToks l/dcVal: } b"" /savedStops /mMeta /mClauses
@@ -1447,18 +1692,21 @@ v/srParseStep/resumeMatchElseArm l/lexTok/tokens srSavedFrame/sf
     const l/u64/savedStops field /sf u32:9.
     if not field /child u32:1
         return
-            srStepDone false l/dcVal: }
+            srStepDone false
+                l/dcVal: }
                 with field /child u32:5 } u32:5 /savedStops
                 field /child u32:6.
     const b/indented field /sf u32:5.
     let srState/cur field /child u32:5.
     if and not /indented } not field /cur u32:6
         const tup: b u64 u64 u64 l/u8 }/dt
-            expectDot /tokens field /cur u32:0
+            expectDot /tokens
+                field /cur u32:0
                 b"after inline 'else' arm in 'match'".
         if not field /dt u32:0
             return
-                srStepDone false l/dcVal: }
+                srStepDone false
+                    l/dcVal: }
                     with
                         with /cur u32:0 field /dt u32:3
                         u32:5
@@ -1467,9 +1715,17 @@ v/srParseStep/resumeMatchElseArm l/lexTok/tokens srSavedFrame/sf
         set /cur with /cur u32:0 field /dt u32:3.
     const srState/mMeta field /sf u32:10.
     const tup: l/dcVal l/dcVal }/mc get field /sf u32:11 } u64:0.
-    stepMatchArmLoop /tokens /cur field /mc u32:0 } field /sf u32:6
-        /savedStops field /sf u32:0 } true field /child u32:3
-        field /mMeta u32:0 } field /sf u32:1 } field /sf u32:2
+    stepMatchArmLoop /tokens
+        /cur
+        field /mc u32:0
+        field /sf u32:6
+        /savedStops
+        field /sf u32:0
+        true
+        field /child u32:3
+        field /mMeta u32:0
+        field /sf u32:1
+        field /sf u32:2
         field /sf u32:4.
 
 : Iterates `case` and `else` arms in `match`, returning `srStepNeed*`
@@ -1493,7 +1749,8 @@ v/srParseStep/stepMatchArmLoop l/lexTok/tokens srState/cur0
                 false.
         if not field /pc u32:0
             return
-                srStepDone false l/dcVal: }
+                srStepDone false
+                    l/dcVal: }
                     with
                         with /cur u32:0 field /pc u32:4
                         u32:5
@@ -1502,7 +1759,8 @@ v/srParseStep/stepMatchArmLoop l/lexTok/tokens srState/cur0
         set /cur with /cur u32:0 field /pc u32:4.
         if ge field /cur u32:0 } len /tokens
             return
-                srStepDone false l/dcVal: }
+                srStepDone false
+                    l/dcVal: }
                     with /cur u32:5 /savedStops
                     implode
                         b""
@@ -1513,7 +1771,8 @@ v/srParseStep/stepMatchArmLoop l/lexTok/tokens srState/cur0
         const lexTok/nt get /tokens field /cur u32:0.
         if ne field /nt u32:6 } /armCol
             return
-                srStepDone false l/dcVal: }
+                srStepDone false
+                    l/dcVal: }
                     with /cur u32:5 /savedStops
                     implode
                         b""
@@ -1532,7 +1791,8 @@ v/srParseStep/stepMatchArmLoop l/lexTok/tokens srState/cur0
                 eq field /nt u32:1 } b"case"
             if /hasFallback
                 return
-                    srStepDone false l/dcVal: }
+                    srStepDone false
+                        l/dcVal: }
                         with /cur u32:5 /savedStops
                         implode
                             b""
@@ -1545,18 +1805,30 @@ v/srParseStep/stepMatchArmLoop l/lexTok/tokens srState/cur0
                                     field /nt u32:6
                             }.
             return
-                startMatchCaseArm /tokens /cur field /pc u32:1
-                    /armCol field /nt u32:5 } field /nt u32:6
-                    /enclosingIsVoid /scrToks /armToks /savedStops
-                    /armCount /hasFallback
-                    /fbToks /mIndent /line /col.
+                startMatchCaseArm /tokens
+                    /cur
+                    field /pc u32:1
+                    /armCol
+                    field /nt u32:5
+                    field /nt u32:6
+                    /enclosingIsVoid
+                    /scrToks
+                    /armToks
+                    /savedStops
+                    /armCount
+                    /hasFallback
+                    /fbToks
+                    /mIndent
+                    /line
+                    /col.
         if
             and
                 eq field /nt u32:0 } /tokWord
                 eq field /nt u32:1 } b"else"
             if /hasFallback
                 return
-                    srStepDone false l/dcVal: }
+                    srStepDone false
+                        l/dcVal: }
                         with /cur u32:5 /savedStops
                         implode
                             b""
@@ -1567,12 +1839,22 @@ v/srParseStep/stepMatchArmLoop l/lexTok/tokens srState/cur0
                                     field /nt u32:6
                             }.
             return
-                startMatchElseArm /tokens /cur /armCol field /nt u32:5
-                    field /nt u32:6 } /enclosingIsVoid /scrToks
+                startMatchElseArm /tokens
+                    /cur
+                    /armCol
+                    field /nt u32:5
+                    field /nt u32:6
+                    /enclosingIsVoid
+                    /scrToks
                     /armToks
-                    /savedStops /armCount /mIndent /line /col.
+                    /savedStops
+                    /armCount
+                    /mIndent
+                    /line
+                    /col.
         return
-            srStepDone false l/dcVal: }
+            srStepDone false
+                l/dcVal: }
                 with /cur u32:5 /savedStops
                 implode
                     b""
@@ -1585,7 +1867,9 @@ v/srParseStep/stepMatchArmLoop l/lexTok/tokens srState/cur0
     set /cur with /cur u32:5 /savedStops.
     if and eq /armCount u64:0 } not /hasFallback
         return
-            srStepDone false l/dcVal: } /cur
+            srStepDone false
+                l/dcVal: }
+                /cur
                 implode
                     b""
                     l/l/u8:
@@ -1594,7 +1878,7 @@ v/srParseStep/stepMatchArmLoop l/lexTok/tokens srState/cur0
                         concat
                             b" has no 'case' or 'else' arms "
                             b"(use 'match <scrutinee> }')"
-                        }.
+                    }.
     const buf/dcVal/out
         bufNew dcVal:
             add
@@ -1625,25 +1909,28 @@ pub v/srParseStep/parseSr3MatchExpr l/lexTok/tokens srState/st
             b"scrutinee".
     if not field /chk u32:0
         return
-            srStepDone false l/dcVal: }
+            srStepDone false
+                l/dcVal: }
                 restoreSrOpenCalls field /chk u32:1 } /savedOpen
                 field /chk u32:2.
-    srStepNeedExpr field /chk u32:1 } /enclosingIsVoid u8:30
+    srStepNeedExpr
+        field /chk u32:1
+        /enclosingIsVoid
+        u8:30
         structNew srSavedFrame:
             /mIndent /line /col u64:0 /enclosingIsVoid false
-            l/dcVal: }
-            l/dcVal: } b"" /savedOpen /st
+            l/dcVal: } l/dcVal: } b"" /savedOpen /st
             l/tup: l/dcVal l/dcVal }: }
         }.
 
 : Resumes `match` after scrutinee expression (`frameKind = 30`).
 v/srParseStep/resumeMatchAfterScrutinee l/lexTok/tokens
-        srSavedFrame/sf
-        srParseStep/child
+        srSavedFrame/sf srParseStep/child
     const l/u64/savedOpen field /sf u32:9.
     if not field /child u32:1
         return
-            srStepDone false l/dcVal: }
+            srStepDone false
+                l/dcVal: }
                 restoreSrOpenCalls field /child u32:5 } /savedOpen
                 field /child u32:6.
     const srState/cur0
@@ -1656,7 +1943,8 @@ v/srParseStep/resumeMatchAfterScrutinee l/lexTok/tokens
             false.
     if not field /pc0 u32:0
         return
-            srStepDone false l/dcVal: }
+            srStepDone false
+                l/dcVal: }
                 with /cur0 u32:0 field /pc0 u32:4
                 field /pc0 u32:5.
     if
@@ -1676,14 +1964,22 @@ v/srParseStep/resumeMatchAfterScrutinee l/lexTok/tokens
                 concat
                     concat l/dcVal: /dcBeginMatch } /scrToks
                     l/dcVal: /dcOptionalAbsent /dcEndMatch }
-                setSrPosAndBlock /cur0 add field /pc0 u32:4 } u64:1
+                setSrPosAndBlock /cur0
+                    add field /pc0 u32:4 } u64:1
                     false
                 b"".
     const l/u64/savedStops field /cur0 u32:5.
-    stepMatchArmLoop /tokens with /cur0 u32:5 l/u64: } } /scrToks
-        l/dcVal: } /savedStops u64:0 false
+    stepMatchArmLoop /tokens
+        with /cur0 u32:5 l/u64: }
+        /scrToks
+        l/dcVal: }
+        /savedStops
+        u64:0
+        false
         l/dcVal: /dcOptionalAbsent }
-        field /sf u32:0 } field /sf u32:1 } field /sf u32:2
+        field /sf u32:0
+        field /sf u32:1
+        field /sf u32:2
         field /sf u32:4.
 
 : Dispatches trampoline resume frames `10..30` for `expr_ctrl`.

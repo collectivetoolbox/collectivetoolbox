@@ -48,9 +48,7 @@ use std/formats/dcdata/graph_client:
     capOptNodeRes emptyClient queryNodeExpanded queryMultiProperty
     hasAnyContextQualifier collectEquivClass dcIsEquiv
 }.
-use std/formats/dcdata/graph_client_wasm:
-    dcInScriptNamed
-}.
+use std/formats/dcdata/graph_client_wasm: dcInScriptNamed }.
 use std/formats/encoding/unicode/from_dcs:
     maxUnicodeU128 surrogateStartU128 surrogateEndU128
     isUnicodeScalarU128

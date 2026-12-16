@@ -74,7 +74,6 @@ use std/formats/stager/validator_flow:
     flowSetBufState lookupLocalVar checkAndCanonicalizeType
     unarySidAllowedIn binarySidAllowedIn ternarySidAllowedIn
 }.
-
 use std/formats/stager/validator_refs:
     isStageLInt isStageLUnsignedInt isStageLSignedInt
     resolveIdentOverloadCall stageLBitWidth

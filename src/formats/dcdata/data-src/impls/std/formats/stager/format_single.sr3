@@ -46,7 +46,6 @@ use std/formats/stager/format_lit:
     appendDctsLiteralWrapped formatCommentLine formatDeclHeaderPrefix
 }.
 
-
 : Output state `(out, needsDot)` after appending a formatted
 : expression
 : (`needsDot = false` when an indented block already ended with

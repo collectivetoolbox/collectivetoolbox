@@ -23,43 +23,33 @@
 : non-trapping overflow/division predicates (`std/math/checked`).
 ns std/math/checked.
 
-
 : Minimum signed 32-bit integer (-2^31).
-: @dc l8589978241
 const i32/i32Min i32:-2147483648.
 
 : Maximum signed 32-bit integer (2^31 - 1).
-: @dc l8589978242
 const i32/i32Max i32:2147483647.
 
 : Minimum unsigned 32-bit integer (0).
-: @dc l8589978543
 const u32/u32Min u32:0.
 
 : Maximum unsigned 32-bit integer (2^32 - 1).
-: @dc l8589978255
 const u32/u32Max u32:4294967295.
 
 : Minimum signed 64-bit integer (-2^63).
-: @dc l8589978248
 const i64/i64Min i64:-9223372036854775808.
 
 : Maximum signed 64-bit integer (2^63 - 1).
-: @dc l8589978249
 const i64/i64Max i64:9223372036854775807.
 
 : Minimum unsigned 64-bit integer (0).
-: @dc l8589978545
 const u64/u64Min u64:0.
 
 : Maximum unsigned 64-bit integer (2^64 - 1).
-: @dc l8589978260
 const u64/u64Max u64:18446744073709551615.
 
 : Unsigned 8-bit StageL-internal Euclidean modulus (`0 <=
 : (modStageLInternal
 : lhs rhs) < rhs`); faults when `rhs == 0`.
-: @dc l8589978542
 pub v/u8/modStageLInternal u8/lhs u8/rhs
     test
         in u8:7 u8:3
@@ -75,7 +65,6 @@ pub v/u8/modStageLInternal u8/lhs u8/rhs
 : Returns true iff checked `add lhs rhs` will not overflow unsigned
 : 8-bit
 : bounds.
-: @dc l8589978266
 pub v/b/canAdd u8/lhs u8/rhs
     test
         in u8:200 u8:55
@@ -91,7 +80,6 @@ pub v/b/canAdd u8/lhs u8/rhs
 : Returns true iff checked `sub lhs rhs` will not underflow unsigned
 : 8-bit
 : bounds.
-: @dc l8589978267
 pub v/b/canSub u8/lhs u8/rhs
     test
         in u8:10 u8:10
@@ -105,7 +93,6 @@ pub v/b/canSub u8/lhs u8/rhs
 : Returns true iff checked `mul lhs rhs` will not overflow unsigned
 : 8-bit
 : bounds.
-: @dc l8589978268
 pub v/b/canMul u8/lhs u8/rhs
     test
         in u8:15 u8:17
@@ -123,7 +110,6 @@ pub v/b/canMul u8/lhs u8/rhs
 : Returns true iff checked `div lhs rhs` and `rem lhs rhs` will not
 : fault (`rhs
 : != 0`).
-: @dc l8589978269
 pub v/b/canDiv u8/lhs u8/rhs
     test
         in u8:10 u8:2
@@ -140,7 +126,6 @@ pub v/b/canDiv u8/lhs u8/rhs
 : (including `modStageLInternal i32Min -1 == 0` and `modStageLInternal
 : -1
 : i32Min == i32Max`); faults when `rhs == 0`.
-: @dc l8589978243
 pub v/i32/modStageLInternal i32/lhs i32/rhs
     test
         in i32:7 i32:3
@@ -183,7 +168,6 @@ pub v/i32/modStageLInternal i32/lhs i32/rhs
 : Returns true iff checked `add lhs rhs` will not overflow signed
 : 32-bit
 : bounds.
-: @dc l8589978244
 pub v/b/canAdd i32/lhs i32/rhs
     test
         in i32:10 i32:20
@@ -204,7 +188,6 @@ pub v/b/canAdd i32/lhs i32/rhs
 : Returns true iff checked `sub lhs rhs` will not overflow signed
 : 32-bit
 : bounds.
-: @dc l8589978245
 pub v/b/canSub i32/lhs i32/rhs
     test
         in i32:10 i32:20
@@ -225,7 +208,6 @@ pub v/b/canSub i32/lhs i32/rhs
 : Returns true iff checked `mul lhs rhs` will not overflow signed
 : 32-bit
 : bounds.
-: @dc l8589978246
 pub v/b/canMul i32/lhs i32/rhs
     test
         in i32:46340 i32:46340
@@ -250,7 +232,6 @@ pub v/b/canMul i32/lhs i32/rhs
 : Returns true iff checked `div lhs rhs` and `rem lhs rhs` will not
 : fault (`rhs
 : != 0` and `!(lhs == i32Min && rhs == -1)`).
-: @dc l8589978247
 pub v/b/canDiv i32/lhs i32/rhs
     test
         in i32:10 i32:2
@@ -268,7 +249,6 @@ pub v/b/canDiv i32/lhs i32/rhs
 : Unsigned 32-bit StageL-internal Euclidean modulus (`0 <=
 : (modStageLInternal
 : lhs rhs) < rhs`); faults when `rhs == 0`.
-: @dc l8589978544
 pub v/u32/modStageLInternal u32/lhs u32/rhs
     test
         in u32:7 u32:3
@@ -284,7 +264,6 @@ pub v/u32/modStageLInternal u32/lhs u32/rhs
 : Returns true iff checked `add lhs rhs` will not overflow unsigned
 : 32-bit
 : bounds.
-: @dc l8589978256
 pub v/b/canAdd u32/lhs u32/rhs
     test
         in u32:4294967295 u32:0
@@ -300,7 +279,6 @@ pub v/b/canAdd u32/lhs u32/rhs
 : Returns true iff checked `sub lhs rhs` will not underflow unsigned
 : 32-bit
 : bounds.
-: @dc l8589978257
 pub v/b/canSub u32/lhs u32/rhs
     test
         in u32:5 u32:5
@@ -314,7 +292,6 @@ pub v/b/canSub u32/lhs u32/rhs
 : Returns true iff checked `mul lhs rhs` will not overflow unsigned
 : 32-bit
 : bounds.
-: @dc l8589978258
 pub v/b/canMul u32/lhs u32/rhs
     test
         in u32:65535 u32:65537
@@ -330,7 +307,6 @@ pub v/b/canMul u32/lhs u32/rhs
 : Returns true iff checked `div lhs rhs` and `rem lhs rhs` will not
 : fault (`rhs
 : != 0`).
-: @dc l8589978259
 pub v/b/canDiv u32/lhs u32/rhs
     test
         in u32:10 u32:2
@@ -347,7 +323,6 @@ pub v/b/canDiv u32/lhs u32/rhs
 : (including `modStageLInternal i64Min -1 == 0` and `modStageLInternal
 : -1
 : i64Min == i64Max`); faults when `rhs == 0`.
-: @dc l8589978250
 pub v/i64/modStageLInternal i64/lhs i64/rhs
     test
         in i64:7 i64:3
@@ -390,7 +365,6 @@ pub v/i64/modStageLInternal i64/lhs i64/rhs
 : Returns true iff checked `add lhs rhs` will not overflow signed
 : 64-bit
 : bounds.
-: @dc l8589978251
 pub v/b/canAdd i64/lhs i64/rhs
     test
         in i64:10 i64:20
@@ -411,7 +385,6 @@ pub v/b/canAdd i64/lhs i64/rhs
 : Returns true iff checked `sub lhs rhs` will not overflow signed
 : 64-bit
 : bounds.
-: @dc l8589978252
 pub v/b/canSub i64/lhs i64/rhs
     test
         in i64:10 i64:20
@@ -432,7 +405,6 @@ pub v/b/canSub i64/lhs i64/rhs
 : Returns true iff checked `mul lhs rhs` will not overflow signed
 : 64-bit
 : bounds.
-: @dc l8589978253
 pub v/b/canMul i64/lhs i64/rhs
     test
         in i64:3037000499 i64:3037000499
@@ -465,7 +437,6 @@ pub v/b/canMul i64/lhs i64/rhs
 : Returns true iff checked `div lhs rhs` and `rem lhs rhs` will not
 : fault (`rhs
 : != 0` and `!(lhs == i64Min && rhs == -1)`).
-: @dc l8589978254
 pub v/b/canDiv i64/lhs i64/rhs
     test
         in i64:10 i64:2
@@ -483,7 +454,6 @@ pub v/b/canDiv i64/lhs i64/rhs
 : Unsigned 64-bit StageL-internal Euclidean modulus (`0 <=
 : (modStageLInternal
 : lhs rhs) < rhs`); faults when `rhs == 0`.
-: @dc l8589978546
 pub v/u64/modStageLInternal u64/lhs u64/rhs
     test
         in u64:7 u64:3
@@ -499,7 +469,6 @@ pub v/u64/modStageLInternal u64/lhs u64/rhs
 : Returns true iff checked `add lhs rhs` will not overflow unsigned
 : 64-bit
 : bounds.
-: @dc l8589978261
 pub v/b/canAdd u64/lhs u64/rhs
     test
         in u64:18446744073709551615 u64:0
@@ -515,7 +484,6 @@ pub v/b/canAdd u64/lhs u64/rhs
 : Returns true iff checked `sub lhs rhs` will not underflow unsigned
 : 64-bit
 : bounds.
-: @dc l8589978262
 pub v/b/canSub u64/lhs u64/rhs
     test
         in u64:5 u64:5
@@ -529,7 +497,6 @@ pub v/b/canSub u64/lhs u64/rhs
 : Returns true iff checked `mul lhs rhs` will not overflow unsigned
 : 64-bit
 : bounds.
-: @dc l8589978263
 pub v/b/canMul u64/lhs u64/rhs
     test
         in u64:4294967295 u64:4294967297
@@ -545,7 +512,6 @@ pub v/b/canMul u64/lhs u64/rhs
 : Returns true iff checked `div lhs rhs` and `rem lhs rhs` will not
 : fault (`rhs
 : != 0`).
-: @dc l8589978264
 pub v/b/canDiv u64/lhs u64/rhs
     test
         in u64:10 u64:2
@@ -557,7 +523,6 @@ pub v/b/canDiv u64/lhs u64/rhs
     ne /rhs u64:0.
 
 : Checked `u8` division; faults on division by zero or overflow.
-: @dc l8589984891
 pub v/u8/div u8/lhs u8/rhs
     test
         in u8:43 u8:5
@@ -567,7 +532,6 @@ pub v/u8/div u8/lhs u8/rhs
     if not canDiv /lhs /rhs } } fault div /lhs /rhs.
 
 : Checked `u8` remainder; faults on division by zero.
-: @dc l8589984892
 pub v/u8/rem u8/lhs u8/rhs
     test
         in u8:43 u8:5
@@ -577,7 +541,6 @@ pub v/u8/rem u8/lhs u8/rhs
     if not canDiv /lhs /rhs } } fault rem /lhs /rhs.
 
 : Checked `u8` truncating remainder; faults on division by zero.
-: @dc l8589984893
 pub v/u8/truncRem u8/lhs u8/rhs
     test
         in u8:43 u8:5
@@ -587,7 +550,6 @@ pub v/u8/truncRem u8/lhs u8/rhs
     if eq /rhs u8:0 } fault rem /lhs /rhs.
 
 : Checked `u8` Euclidean modulus; faults on division by zero.
-: @dc l8589984894
 pub v/u8/mod u8/lhs u8/rhs
     test
         in u8:43 u8:5
@@ -597,7 +559,6 @@ pub v/u8/mod u8/lhs u8/rhs
     if eq /rhs u8:0 } fault modStageLInternal /lhs /rhs.
 
 : Checked `u8` left shift; faults if shift count is out of range.
-: @dc l8589984895
 pub v/u8/shl u8/lhs u32/cnt
     test
         in u8:1 u32:7
@@ -607,7 +568,6 @@ pub v/u8/shl u8/lhs u32/cnt
     if ge /cnt u32:8 } fault shl /lhs /cnt.
 
 : Checked `u8` right shift; faults if shift count is out of range.
-: @dc l8589984896
 pub v/u8/shr u8/lhs u32/cnt
     test
         in u8:128 u32:7
@@ -617,7 +577,6 @@ pub v/u8/shr u8/lhs u32/cnt
     if ge /cnt u32:8 } fault shr /lhs /cnt.
 
 : Checked `i32` division; faults on division by zero or overflow.
-: @dc l8589984901
 pub v/i32/div i32/lhs i32/rhs
     test
         in i32:-7 i32:3
@@ -629,7 +588,6 @@ pub v/i32/div i32/lhs i32/rhs
     if not canDiv /lhs /rhs } } fault div /lhs /rhs.
 
 : Checked `i32` remainder; faults on division by zero.
-: @dc l8589984902
 pub v/i32/rem i32/lhs i32/rhs
     test
         in i32:-7 i32:3
@@ -641,7 +599,6 @@ pub v/i32/rem i32/lhs i32/rhs
     if not canDiv /lhs /rhs } } fault rem /lhs /rhs.
 
 : Checked `i32` truncating remainder; faults on division by zero.
-: @dc l8589984903
 pub v/i32/truncRem i32/lhs i32/rhs
     test
         in i32:-7 i32:3
@@ -658,7 +615,6 @@ pub v/i32/truncRem i32/lhs i32/rhs
         rem /lhs /rhs.
 
 : Checked `i32` Euclidean modulus; faults on division by zero.
-: @dc l8589984904
 pub v/i32/mod i32/lhs i32/rhs
     test
         in i32:-7 i32:3
@@ -670,7 +626,6 @@ pub v/i32/mod i32/lhs i32/rhs
     if eq /rhs i32:0 } fault modStageLInternal /lhs /rhs.
 
 : Checked `i32` left shift; faults if shift count is out of range.
-: @dc l8589984905
 pub v/i32/shl i32/lhs u32/cnt
     test
         in i32:1 u32:30
@@ -680,7 +635,6 @@ pub v/i32/shl i32/lhs u32/cnt
     if ge /cnt u32:32 } fault shl /lhs /cnt.
 
 : Checked `i32` right shift; faults if shift count is out of range.
-: @dc l8589984906
 pub v/i32/shr i32/lhs u32/cnt
     test
         in i32:-8 u32:2
@@ -690,7 +644,6 @@ pub v/i32/shr i32/lhs u32/cnt
     if ge /cnt u32:32 } fault shr /lhs /cnt.
 
 : Checked `u32` division; faults on division by zero or overflow.
-: @dc l8589984910
 pub v/u32/div u32/lhs u32/rhs
     test
         in u32:43 u32:5
@@ -700,7 +653,6 @@ pub v/u32/div u32/lhs u32/rhs
     if not canDiv /lhs /rhs } } fault div /lhs /rhs.
 
 : Checked `u32` remainder; faults on division by zero.
-: @dc l8589984911
 pub v/u32/rem u32/lhs u32/rhs
     test
         in u32:43 u32:5
@@ -710,7 +662,6 @@ pub v/u32/rem u32/lhs u32/rhs
     if not canDiv /lhs /rhs } } fault rem /lhs /rhs.
 
 : Checked `u32` truncating remainder; faults on division by zero.
-: @dc l8589984912
 pub v/u32/truncRem u32/lhs u32/rhs
     test
         in u32:43 u32:5
@@ -720,7 +671,6 @@ pub v/u32/truncRem u32/lhs u32/rhs
     if eq /rhs u32:0 } fault rem /lhs /rhs.
 
 : Checked `u32` Euclidean modulus; faults on division by zero.
-: @dc l8589984913
 pub v/u32/mod u32/lhs u32/rhs
     test
         in u32:43 u32:5
@@ -730,7 +680,6 @@ pub v/u32/mod u32/lhs u32/rhs
     if eq /rhs u32:0 } fault modStageLInternal /lhs /rhs.
 
 : Checked `u32` left shift; faults if shift count is out of range.
-: @dc l8589984914
 pub v/u32/shl u32/lhs u32/cnt
     test
         in u32:1 u32:31
@@ -740,7 +689,6 @@ pub v/u32/shl u32/lhs u32/cnt
     if ge /cnt u32:32 } fault shl /lhs /cnt.
 
 : Checked `u32` right shift; faults if shift count is out of range.
-: @dc l8589984915
 pub v/u32/shr u32/lhs u32/cnt
     test
         in u32:2147483648 u32:31
@@ -750,7 +698,6 @@ pub v/u32/shr u32/lhs u32/cnt
     if ge /cnt u32:32 } fault shr /lhs /cnt.
 
 : Checked `i64` division; faults on division by zero or overflow.
-: @dc l8589984920
 pub v/i64/div i64/lhs i64/rhs
     test
         in i64:-7 i64:3
@@ -762,7 +709,6 @@ pub v/i64/div i64/lhs i64/rhs
     if not canDiv /lhs /rhs } } fault div /lhs /rhs.
 
 : Checked `i64` remainder; faults on division by zero.
-: @dc l8589984921
 pub v/i64/rem i64/lhs i64/rhs
     test
         in i64:-7 i64:3
@@ -774,7 +720,6 @@ pub v/i64/rem i64/lhs i64/rhs
     if not canDiv /lhs /rhs } } fault rem /lhs /rhs.
 
 : Checked `i64` truncating remainder; faults on division by zero.
-: @dc l8589984922
 pub v/i64/truncRem i64/lhs i64/rhs
     test
         in i64:-7 i64:3
@@ -791,7 +736,6 @@ pub v/i64/truncRem i64/lhs i64/rhs
         rem /lhs /rhs.
 
 : Checked `i64` Euclidean modulus; faults on division by zero.
-: @dc l8589984923
 pub v/i64/mod i64/lhs i64/rhs
     test
         in i64:-7 i64:3
@@ -803,7 +747,6 @@ pub v/i64/mod i64/lhs i64/rhs
     if eq /rhs i64:0 } fault modStageLInternal /lhs /rhs.
 
 : Checked `i64` left shift; faults if shift count is out of range.
-: @dc l8589984924
 pub v/i64/shl i64/lhs u32/cnt
     test
         in i64:1 u32:62
@@ -813,7 +756,6 @@ pub v/i64/shl i64/lhs u32/cnt
     if ge /cnt u32:64 } fault shl /lhs /cnt.
 
 : Checked `i64` right shift; faults if shift count is out of range.
-: @dc l8589984925
 pub v/i64/shr i64/lhs u32/cnt
     test
         in i64:-8 u32:2
@@ -823,7 +765,6 @@ pub v/i64/shr i64/lhs u32/cnt
     if ge /cnt u32:64 } fault shr /lhs /cnt.
 
 : Checked `u64` division; faults on division by zero or overflow.
-: @dc l8589984929
 pub v/u64/div u64/lhs u64/rhs
     test
         in u64:43 u64:5
@@ -833,7 +774,6 @@ pub v/u64/div u64/lhs u64/rhs
     if not canDiv /lhs /rhs } } fault div /lhs /rhs.
 
 : Checked `u64` remainder; faults on division by zero.
-: @dc l8589984930
 pub v/u64/rem u64/lhs u64/rhs
     test
         in u64:43 u64:5
@@ -843,7 +783,6 @@ pub v/u64/rem u64/lhs u64/rhs
     if not canDiv /lhs /rhs } } fault rem /lhs /rhs.
 
 : Checked `u64` truncating remainder; faults on division by zero.
-: @dc l8589984931
 pub v/u64/truncRem u64/lhs u64/rhs
     test
         in u64:43 u64:5
@@ -853,7 +792,6 @@ pub v/u64/truncRem u64/lhs u64/rhs
     if eq /rhs u64:0 } fault rem /lhs /rhs.
 
 : Checked `u64` Euclidean modulus; faults on division by zero.
-: @dc l8589984932
 pub v/u64/mod u64/lhs u64/rhs
     test
         in u64:43 u64:5
@@ -863,7 +801,6 @@ pub v/u64/mod u64/lhs u64/rhs
     if eq /rhs u64:0 } fault modStageLInternal /lhs /rhs.
 
 : Checked `u64` left shift; faults if shift count is out of range.
-: @dc l8589984933
 pub v/u64/shl u64/lhs u32/cnt
     test
         in u64:1 u32:63
@@ -873,7 +810,6 @@ pub v/u64/shl u64/lhs u32/cnt
     if ge /cnt u32:64 } fault shl /lhs /cnt.
 
 : Checked `u64` right shift; faults if shift count is out of range.
-: @dc l8589984934
 pub v/u64/shr u64/lhs u32/cnt
     test
         in u64:9223372036854775808 u32:63

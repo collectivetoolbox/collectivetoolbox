@@ -457,12 +457,13 @@ pub v/tup: b l/dcVal srState l/u8 }/parseSr3BlockStmt l/lexTok/tokens
 : Parses indented `if` / `elif` / `else` branches in StageR 3.
 : Parses a non-literal word expression in StageR 3.
 : @dc l8590017574
-v/srParseStep/parseSr3WordExprBaseStep l/lexTok/tokens
-        srState/st1 u64/headIdx l/u8/word u64/line u64/col
-        b/enclosingIsVoid
+v/srParseStep/parseSr3WordExprBaseStep l/lexTok/tokens srState/st1
+        u64/headIdx l/u8/word u64/line u64/col b/enclosingIsVoid
     if isForbiddenStageLPartialOp /word
         return
-            srStepDone false l/dcVal: } /st1
+            srStepDone false
+                l/dcVal: }
+                /st1
                 implode
                     b""
                     l/l/u8:
@@ -471,8 +472,7 @@ v/srParseStep/parseSr3WordExprBaseStep l/lexTok/tokens
                         concat
                             b" is forbidden in StageR 3 "
                             b"(total checked semantics required)"
-                    }
-            .
+                    }.
     if eq /word b"true"
         return srStepDone true l/dcVal: dcBool true } } /st1 b"".
     if eq /word b"false"
@@ -492,37 +492,40 @@ v/srParseStep/parseSr3WordExprBaseStep l/lexTok/tokens
                     eq /word b"brand"
                     or eq /word b"type" } eq /word b"enum"
         return
-            srStepDone false l/dcVal: } /st1
+            srStepDone false
+                l/dcVal: }
+                /st1
                 implode
                     b""
                     l/l/u8:
                         b"'" /word b"' at "
                         fmtSpan /line /col
                         b" is only allowed at module top level"
-                    }
-            .
+                    }.
     if or eq /word b"elif" } or eq /word b"else" } eq /word b"case"
         return
-            srStepDone false l/dcVal: } /st1
+            srStepDone false
+                l/dcVal: }
+                /st1
                 implode
                     b""
                     l/l/u8:
                         b"Unexpected '" /word
                         b"' outside 'if' or 'match' at "
                         fmtSpan /line /col
-                    }
-            .
+                    }.
     if or eq /word b"ns" } eq /word b"use"
         return
-            srStepDone false l/dcVal: } /st1
+            srStepDone false
+                l/dcVal: }
+                /st1
                 implode
                     b""
                     l/l/u8:
                         b"'" /word b"' at "
                         fmtSpan /line /col
                         b" is only allowed at module header"
-                    }
-            .
+                    }.
     if eq /word b"if"
         return
             parseSr3IfExpr /tokens
@@ -556,8 +559,13 @@ v/srParseStep/parseSr3WordExprBaseStep l/lexTok/tokens
                 /col
                 /enclosingIsVoid.
     const tup: b srParseStep }/bc
-        parseSr3BindingOrControlExpr /tokens /st1 /headIdx /word /line
-            /col /enclosingIsVoid.
+        parseSr3BindingOrControlExpr /tokens
+            /st1
+            /headIdx
+            /word
+            /line
+            /col
+            /enclosingIsVoid.
     if field /bc u32:0 } return field /bc u32:1.
     if
         or
@@ -603,10 +611,10 @@ v/srParseStep/parseSr3WordExprBaseStep l/lexTok/tokens
                 /enclosingIsVoid.
         if not field /ca u32:0
             return
-                srStepDone false l/dcVal: }
+                srStepDone false
+                    l/dcVal: }
                     field /ca u32:2
-                    field /ca u32:3
-                .
+                    field /ca u32:3.
         const l/l/dcVal/args field /ca u32:1.
         const l/u8/aerr
             checkExactArity
@@ -622,8 +630,7 @@ v/srParseStep/parseSr3WordExprBaseStep l/lexTok/tokens
             srStepDone true
                 concat l/dcVal: field /uop u32:1 } } get /args u64:0
                 field /ca u32:2
-                b""
-            .
+                b"".
     const tup: b dcVal }/bop matchSr3BinaryOp /word.
     if field /bop u32:0
         const tup: b l/l/dcVal srState l/u8 }/ca
@@ -634,10 +641,10 @@ v/srParseStep/parseSr3WordExprBaseStep l/lexTok/tokens
                 /enclosingIsVoid.
         if not field /ca u32:0
             return
-                srStepDone false l/dcVal: }
+                srStepDone false
+                    l/dcVal: }
                     field /ca u32:2
-                    field /ca u32:3
-                .
+                    field /ca u32:3.
         const l/l/dcVal/args field /ca u32:1.
         const l/u8/aerr
             checkExactArity
@@ -657,8 +664,7 @@ v/srParseStep/parseSr3WordExprBaseStep l/lexTok/tokens
                         get /args u64:0
                     get /args u64:1
                 field /ca u32:2
-                b""
-            .
+                b"".
     const tup: b dcVal }/top matchSr3TernaryOp /word.
     if field /top u32:0
         const tup: b l/l/dcVal srState l/u8 }/ca
@@ -669,10 +675,10 @@ v/srParseStep/parseSr3WordExprBaseStep l/lexTok/tokens
                 /enclosingIsVoid.
         if not field /ca u32:0
             return
-                srStepDone false l/dcVal: }
+                srStepDone false
+                    l/dcVal: }
                     field /ca u32:2
-                    field /ca u32:3
-                .
+                    field /ca u32:3.
         const l/l/dcVal/args field /ca u32:1.
         const l/u8/aerr
             checkExactArity
@@ -694,11 +700,15 @@ v/srParseStep/parseSr3WordExprBaseStep l/lexTok/tokens
                         get /args u64:1
                     get /args u64:2
                 field /ca u32:2
-                b""
-            .
+                b"".
     const tup: b srParseStep }/cw
-        tryParseSr3ColonWordExpr /tokens /st1 /headIdx /word /line
-            /col /enclosingIsVoid.
+        tryParseSr3ColonWordExpr /tokens
+            /st1
+            /headIdx
+            /word
+            /line
+            /col
+            /enclosingIsVoid.
     if field /cw u32:0 } return field /cw u32:1.
     parseSr3TailWordExpr /tokens
         /st1
@@ -723,58 +733,96 @@ v/tup: b l/dcVal srState l/u8 }/runSrParseLoop l/lexTok/tokens
             const tup: b l/dcVal srState l/u8 }/r
                 parseSr3Expr /tokens /cst /cvoid.
             set /child
-                srStepDone field /r u32:0 } field /r u32:1
-                    field /r u32:2 } field /r u32:3.
+                srStepDone
+                    field /r u32:0
+                    field /r u32:1
+                    field /r u32:2
+                    field /r u32:3.
         elif eq /sk u8:2
             const tup: b l/l/dcVal srState l/u8 }/r
-                parseSrExprsUntilClose /tokens /cst field /cur u32:6
+                parseSrExprsUntilClose /tokens
+                    /cst
+                    field /cur u32:6
                     /cvoid.
             set /child
-                srStepDoneList field /r u32:0 } field /r u32:1
-                    field /r u32:2 } field /r u32:3.
+                srStepDoneList
+                    field /r u32:0
+                    field /r u32:1
+                    field /r u32:2
+                    field /r u32:3.
         elif eq /sk u8:3
             const tup: b l/l/dcVal srState l/u8 }/r
-                collectSrOpenCallArgs /tokens /cst field /cur u32:8
-                    field /cur u32:9 } /cvoid.
+                collectSrOpenCallArgs /tokens
+                    /cst
+                    field /cur u32:8
+                    field /cur u32:9
+                    /cvoid.
             set /child
-                srStepDoneList field /r u32:0 } field /r u32:1
-                    field /r u32:2 } field /r u32:3.
+                srStepDoneList
+                    field /r u32:0
+                    field /r u32:1
+                    field /r u32:2
+                    field /r u32:3.
         elif eq /sk u8:4
             const tup: b l/tup: b l/dcVal } srState l/u8 }/r
-                parseSr3IndentedItems /tokens /cst field /cur u32:8
-                    field /cur u32:9 } field /cur u32:6
-                    field /cur u32:10 } field /cur u32:11 } /cvoid.
+                parseSr3IndentedItems /tokens
+                    /cst
+                    field /cur u32:8
+                    field /cur u32:9
+                    field /cur u32:6
+                    field /cur u32:10
+                    field /cur u32:11
+                    /cvoid.
             if field /r u32:0
                 set /child
                     srStepDone true
                         wrapCodeBlockItems field /r u32:1
-                        field /r u32:2 } b"".
+                        field /r u32:2
+                        b"".
             else
                 set /child
-                    srStepDone false l/dcVal: } field /r u32:2
+                    srStepDone false
+                        l/dcVal: }
+                        field /r u32:2
                         field /r u32:3.
         elif eq /sk u8:5
             const tup: b l/dcVal srState l/u8 }/r
-                parseSr3IndentedValueOrBlock /tokens /cst
-                    field /cur u32:8 } field /cur u32:9
-                    field /cur u32:6 } field /cur u32:10
-                    field /cur u32:11 } /cvoid.
+                parseSr3IndentedValueOrBlock /tokens
+                    /cst
+                    field /cur u32:8
+                    field /cur u32:9
+                    field /cur u32:6
+                    field /cur u32:10
+                    field /cur u32:11
+                    /cvoid.
             set /child
-                srStepDone field /r u32:0 } field /r u32:1
-                    field /r u32:2 } field /r u32:3.
+                srStepDone
+                    field /r u32:0
+                    field /r u32:1
+                    field /r u32:2
+                    field /r u32:3.
         elif eq /sk u8:6
             const tup: b l/l/dcVal srState l/u8 }/r
-                collectSrRemainingArgs /tokens /cst field /cur u32:8
-                    field /cur u32:9 } /cvoid.
+                collectSrRemainingArgs /tokens
+                    /cst
+                    field /cur u32:8
+                    field /cur u32:9
+                    /cvoid.
             set /child
-                srStepDoneList field /r u32:0 } field /r u32:1
-                    field /r u32:2 } field /r u32:3.
+                srStepDoneList
+                    field /r u32:0
+                    field /r u32:1
+                    field /r u32:2
+                    field /r u32:3.
         else
             const tup: b l/dcVal srState l/u8 }/r
                 parseSr3BlockStmt /tokens /cst /cvoid.
             set /child
-                srStepDone field /r u32:0 } field /r u32:1
-                    field /r u32:2 } field /r u32:3.
+                srStepDone
+                    field /r u32:0
+                    field /r u32:1
+                    field /r u32:2
+                    field /r u32:3.
         if lt /fk u8:10
             set /cur resumeSr3FormsFrame /tokens /fk /sf /child.
         elif lt /fk u8:34
@@ -783,8 +831,12 @@ v/tup: b l/dcVal srState l/u8 }/runSrParseLoop l/lexTok/tokens
             set /cur resumeSr3FormsFrame /tokens /fk /sf /child.
         else
             set /cur resumeSr3AnonFrame /tokens /fk /sf /child.
-    tupNew: field /cur u32:1 } field /cur u32:3 } field /cur u32:5 }
-        field /cur u32:6 } }.
+    tupNew:
+        field /cur u32:1
+        field /cur u32:3
+        field /cur u32:5
+        field /cur u32:6
+    }.
 
 : Parses one StageR 3 expression -> `(ok, toks, nextState, errMsg)`.
 : @dc l8590017599
@@ -845,8 +897,13 @@ pub v/tup: b l/dcVal srState l/u8 }/parseSr3Expr l/lexTok/tokens
     const tup: l/u8 u64 }/sp stripWordProps field /tok u32:1 } true.
     const tup: b l/dcVal srState l/u8 }/base
         runSrParseLoop /tokens
-            parseSr3WordExprBaseStep /tokens /st1 /headIdx
-                field /sp u32:0 } /line /col /enclosingIsVoid.
+            parseSr3WordExprBaseStep /tokens
+                /st1
+                /headIdx
+                field /sp u32:0
+                /line
+                /col
+                /enclosingIsVoid.
     if not field /base u32:0 } } return /base.
     tupNew:
         true

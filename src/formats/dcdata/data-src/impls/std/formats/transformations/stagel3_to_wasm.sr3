@@ -35,12 +35,8 @@ use std/utilities/seq: dcAtOr }.
 use std/formats/dc_framing:
     errRecord isRoutineNamedConstruct escapeDcsForMixedOutput
 }.
-use std/formats/dcdata/graph_client:
-    capClient capCallRes
-}.
-use std/formats/dcdata/graph_client_wasm:
-    expandWasmTokens
-}.
+use std/formats/dcdata/graph_client: capClient capCallRes }.
+use std/formats/dcdata/graph_client_wasm: expandWasmTokens }.
 use std/formats/dcstring/converter_chain:
     convStep convListRes listAllActiveConverterSteps
     findShortestConverterChain findDirectOneHopConverter

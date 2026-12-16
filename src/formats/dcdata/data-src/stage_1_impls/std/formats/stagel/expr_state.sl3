@@ -40,7 +40,17 @@ pub struct slState: u64 l/l/verbSig l/u64 l/u64 l/u64 b b.
 : Saved frame state across a single trampoline sub-parse step:
 : `(u0, u1, u2, u3, b0, b1, toks0, toks1, s0, uList, st, clauses)`.
 pub struct slSavedFrame:
-    u64 u64 u64 u64 b b l/dcVal l/dcVal l/u8 l/u64 slState
+    u64.
+    u64.
+    u64.
+    u64.
+    b.
+    b.
+    l/dcVal.
+    l/dcVal.
+    l/u8.
+    l/u64.
+    slState.
     l/tup: l/dcVal l/dcVal }.
 
 : Empty `slSavedFrame` placeholder.
@@ -61,7 +71,19 @@ pub slSavedFrame/emptySlSavedFrame
 : 4 (needIndentedItems), 5 (needIndentedValOrBlock),
 : 6 (needRemainingArgs).
 pub struct slParseStep:
-    u8 b b l/dcVal l/l/dcVal slState l/u8 b u64 u64 u64 u64 u8
+    u8.
+    b.
+    b.
+    l/dcVal.
+    l/l/dcVal.
+    slState.
+    l/u8.
+    b.
+    u64.
+    u64.
+    u64.
+    u64.
+    u8.
     slSavedFrame.
 
 : Constructs a finished expression step `(ok, toks, st, err)`.
@@ -138,8 +160,7 @@ pub v/slParseStep/slStepNeedIndentedValOrBlock slState/st u64/startPos
 
 : Requests a child `collectRemainingArgs` call and resumes at
 : `frameKind`.
-pub v/slParseStep/slStepNeedRemainingArgs slState/st
-        u64/headLine
+pub v/slParseStep/slStepNeedRemainingArgs slState/st u64/headLine
         u64/contThresh b/enclosingIsVoid u8/frameKind
         slSavedFrame/saved
     structNew slParseStep:

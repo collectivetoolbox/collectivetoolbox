@@ -286,8 +286,8 @@ pub v/optU128Step/scanFramedValueEnd l/dc/tokens u64/pos
 
 : Evaluates a `Dc 540` or `Dc 276` bound identifier reference at `p`.
 : @dc l8590005238
-pub v/docValStepRes/evalDocBoundRefAt capClient/cli l/dc/tokens u64/pos
-        u64/p b/allowOuterType l/docBinding/env
+pub v/docValStepRes/evalDocBoundRefAt capClient/cli l/dc/tokens
+        u64/pos u64/p b/allowOuterType l/docBinding/env
     let u64/ip skipAllComments /tokens wrapAdd /p u64:1.
     if and /allowOuterType lt /ip len /tokens
         const dc/th dcAtOr /tokens /ip dc:0.
@@ -381,8 +381,8 @@ pub v/capBoolRes/checkStreamExprRole capClient/cli dc/tok
 
 : Builds a failed `docStreamRes` at `pos` with `errTokens`.
 : @dc l8590005244
-pub v/docStreamRes/docStreamFail capClient/cli l/docBinding/env u64/pos
-        l/dc/errTokens
+pub v/docStreamRes/docStreamFail capClient/cli l/docBinding/env
+        u64/pos l/dc/errTokens
     structNew docStreamRes:
         cli: /cli
         ok: false
@@ -395,8 +395,8 @@ pub v/docStreamRes/docStreamFail capClient/cli l/docBinding/env u64/pos
 : Steps an escape sequence (`Dc 255` or `Dc 2239`) in `tokens` at
 : `pos`.
 : @dc l8590005245
-pub v/docStreamRes/evalDocEscapeStepAt capClient/cli l/dc/tokens u32/sid
-        u64/pos u64/n l/docBinding/env
+pub v/docStreamRes/evalDocEscapeStepAt capClient/cli l/dc/tokens
+        u32/sid u64/pos u64/n l/docBinding/env
     const u64/p1 wrapAdd /pos u64:1.
     if ge /p1 /n
         return
@@ -526,7 +526,7 @@ v/u128/preDc2608BootstrapPinNodeId
 : predates StageR `Dc 2608` and `outerCli` is newer than that floor
 : pin.
 : @dc l8590028911
-pub v/tup: capClient capCallRes b }/delegateCallToPinnedOrBootstrapDc2608
+pub v/tup: capClient capCallRes b }/delegatePinnedOrBootDc2608
         capClient/outerCliIn capClient/pinnedCliIn l/dc/canonCall
     let capClient/outerCli /outerCliIn.
     let capClient/pinnedCli /pinnedCliIn.

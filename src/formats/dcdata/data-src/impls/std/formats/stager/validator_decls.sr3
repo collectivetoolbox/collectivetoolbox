@@ -430,8 +430,7 @@ pub v/b/regNameConflictsTop srModuleSymReg/reg s/name
 : `pub dc/` rules and uniqueness.
 : @dc l8590018033
 pub v/vSymRegRes/regBindTopDc srModuleSymReg/reg dc/d s/name
-        b/pubDcSyntax
-        srSpan/span
+        b/pubDcSyntax srSpan/span
     if /pubDcSyntax
         match checkPubDcShorthand /d /span
             case ok: nop.

@@ -22,9 +22,7 @@
 : Call, composite, nominal, wrapper, projection, and cast checks
 : for StageR 3 (`std/formats/stager/validator_composite`).
 ns std/formats/stager/validator_composite.
-use std/dcs:
-    cat formatDcShorthand
-}.
+use std/dcs: cat formatDcShorthand }.
 use std/formats/stager/ast:
     srSpan srCanonTypeKey srTypeRef srTypeKind srType srFieldInit
     srExpr ekList ekTupleNew ekStructNew ekNamedStructNew
@@ -56,12 +54,8 @@ use std/formats/stager/validator_refs:
     resolveNamedStructTarget checkWrapNominalType
     checkUnwrapNominalType
 }.
-use std/formats/stager/validator_ops:
-    checkConvType
-}.
-use std/formats/stager/validator_nested:
-    applyNestedCallEffects
-}.
+use std/formats/stager/validator_ops: checkConvType }.
+use std/formats/stager/validator_nested: applyNestedCallEffects }.
 
 : Validates `ekCall` (nested routine, top/imported overload, `rec`, or
 : `dc/<id>`).
@@ -274,7 +268,6 @@ pub v/vExprCheckRes/checkCallExpr srModValState/initVst
                             ty: field /rsig returnType:
                         }.
 
-
 : Validates composite constructors (`ekList`, `ekTupleNew`,
 : `ekStructNew`,
 : `ekNamedStructNew`, `ekEnumVariant`, `ekOption*`, `ekResult*`,
@@ -397,8 +390,7 @@ pub v/option/vExprCheckRes/tryCheckCompositeExpr srModValState/initVst
                             concat "ot be stored in tupl" "e at "
                         formatSpan /esp.
                 break.
-            if eq field /eok ty: } /neverTy
-                set /anyNever true.
+            if eq field /eok ty: } /neverTy } set /anyNever true.
             set /vst field /eok vst:.
             set /flow field /eok flow:.
             set /ctx field /eok ctx:.
@@ -481,8 +473,9 @@ pub v/option/vExprCheckRes/tryCheckCompositeExpr srModValState/initVst
                     case none: break.
             match get /argOks /fi
                 case none:
-                    return option/vExprCheckRes:some
-                        vExprCheckRes:err "No arg".
+                    return
+                        option/vExprCheckRes:some
+                            vExprCheckRes:err "No arg".
                 case some srExprCheckOk/fok:
                     if not typesCompatible field /fok ty: } /fty
                         return
@@ -514,8 +507,11 @@ pub v/option/vExprCheckRes/tryCheckCompositeExpr srModValState/initVst
                                 args: l/srType: }
                             }
                     }.
-    tryCheckNamedStructOrEnumExpr /initVst /initFlow /initCtx
-            /expr /argOks.
+    tryCheckNamedStructOrEnumExpr /initVst
+        /initFlow
+        /initCtx
+        /expr
+        /argOks.
 
 : Validates StageR 3 `ekNamedStructNew` and `ekEnumVariant`
 : constructors.
@@ -583,8 +579,9 @@ v/option/vExprCheckRes/tryCheckNamedStructOrEnumExpr
                                         formatSpan field /fi span:.
             match get /argOks /fiIdx
                 case none:
-                    return option/vExprCheckRes:some
-                        vExprCheckRes:err "No fOk".
+                    return
+                        option/vExprCheckRes:some
+                            vExprCheckRes:err "No fOk".
                 case some srExprCheckOk/fok:
                     set /fiIdx wrapAdd /fiIdx u64:1.
                     if typeIsOrContainsBuf field /fok ty:
@@ -737,8 +734,10 @@ v/option/vExprCheckRes/tryCheckNamedStructOrEnumExpr
                             match get /argOks u64:0
                                 case some srExprCheckOk/o: /o.
                                 case none:
-                                    return option/vExprCheckRes:some
-                                        vExprCheckRes:err "No pOk".
+                                    return
+                                        option/vExprCheckRes:some
+                                            vExprCheckRes:err
+                                                "No pOk".
                         if typeIsOrContainsBuf field /pok ty:
                             return
                                 option/vExprCheckRes:some
@@ -800,9 +799,8 @@ v/option/vExprCheckRes/tryCheckNamedStructOrEnumExpr
 : `bufNew`, `wrap`/`unwrap`, `conv`, and `bitcast`.
 : @dc l8590018140
 pub v/option/vExprCheckRes/tryCheckWrapperOrProjExpr
-        srModValState/initVst
-        srFlowState/initFlow srBodyCtx/initCtx srExpr/expr
-        l/srExprCheckOk/argOks
+        srModValState/initVst srFlowState/initFlow srBodyCtx/initCtx
+        srExpr/expr l/srExprCheckOk/argOks
     const u8/k field /expr kind:.
     const srSpan/sp field /expr span:.
     const srModuleSymReg/reg field /initVst reg:.
@@ -900,8 +898,9 @@ pub v/option/vExprCheckRes/tryCheckWrapperOrProjExpr
                             vExprCheckRes:err "Malformed wrapper arg".
         match get /argOks u64:0
             case none:
-                return option/vExprCheckRes:some vExprCheckRes:err
-                    "Missing argOk".
+                return
+                    option/vExprCheckRes:some
+                        vExprCheckRes:err "Missing argOk".
             case some srExprCheckOk/vok:
                 if typeIsOrContainsBuf field /vok ty:
                     return
@@ -965,8 +964,9 @@ pub v/option/vExprCheckRes/tryCheckWrapperOrProjExpr
                                 vExprCheckRes:err "Malformed 'with'".
             match get /argOks u64:1
                 case none:
-                    return option/vExprCheckRes:some
-                        vExprCheckRes:err "No vOk".
+                    return
+                        option/vExprCheckRes:some
+                            vExprCheckRes:err "No vOk".
                 case some srExprCheckOk/vok:
                     if and /isSr typeIsOrContainsBuf field /vok ty:
                         return
@@ -1078,8 +1078,11 @@ pub v/option/vExprCheckRes/tryCheckWrapperOrProjExpr
                         ctx: /ctx
                         ty: /outTy
                     }.
-    tryCheckNamedProjOrCastExpr /initVst /initFlow /initCtx
-            /expr /argOks.
+    tryCheckNamedProjOrCastExpr /initVst
+        /initFlow
+        /initCtx
+        /expr
+        /argOks.
 
 : Validates `ekNamedField`, `ekNamedWith`, `ekBufNew`,
 : `ekWrapNominal`,
@@ -1135,8 +1138,9 @@ v/option/vExprCheckRes/tryCheckNamedProjOrCastExpr
             match get /argOks u64:1
                 case some srExprCheckOk/o: /o.
                 case none:
-                    return option/vExprCheckRes:some
-                        vExprCheckRes:err "No vOk".
+                    return
+                        option/vExprCheckRes:some
+                            vExprCheckRes:err "No vOk".
         if typeIsOrContainsBuf field /vok ty:
             return
                 option/vExprCheckRes:some
@@ -1205,8 +1209,9 @@ v/option/vExprCheckRes/tryCheckNamedProjOrCastExpr
                             vExprCheckRes:err "Malformed bufNew cap".
         match get /argOks u64:0
             case none:
-                return option/vExprCheckRes:some vExprCheckRes:err
-                    "Missing argOk".
+                return
+                    option/vExprCheckRes:some
+                        vExprCheckRes:err "Missing argOk".
             case some srExprCheckOk/cok:
                 if
                     not

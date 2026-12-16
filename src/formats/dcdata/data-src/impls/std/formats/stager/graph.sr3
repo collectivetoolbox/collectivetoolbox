@@ -63,13 +63,13 @@ use std/formats/stager/validator_workspace:
     srWorkspaceInput srValidatedModule srValidatedWorkspace
     vWorkspaceRes parseAndValidateWorkspace topDeclUsesStager
 }.
-
 use std/formats/stager/graph_types:
-    srCanonTypeDcEntry srWorkspaceTypeDcs lookupCanonTypeDc
-    lookupLocalType lookupSpanDc buildWorkspaceTypeDcs
-    canonicalizeModuleType rewriteTypeToStructDcs
-    classTokensForTopDecl
+    srCanonTypeDcEntry spanDcEntry srWorkspaceTypeDcs
+    lookupCanonTypeDc lookupLocalType lookupSpanDc
+    buildWorkspaceTypeDcs canonicalizeModuleType
+    rewriteTypeToStructDcs classTokensForTopDecl
 }.
+
 : Inclusive lower bound (`2^33`) of the System graph node ID region.
 : @dc l8590017882
 pub u128/systemRegionStart u128:8589934592.
@@ -123,10 +123,6 @@ pub enum vSourceRes: s/ok s/err.
 : Outcome returning compiled graph declaration artifacts or an error.
 : @dc l8590017478
 pub enum vCompiledArtifactsRes: l/srCompiledDeclArtifact/ok s/err.
-
-: Span -> `dc` lookup entry.
-: @dc l8590017479
-struct spanDcEntry: srSpan/span dc/dcId.
 
 : Seen `dc` -> location string entry for duplicate `: @dc` detection.
 : @dc l8590017480

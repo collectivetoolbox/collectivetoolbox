@@ -22,9 +22,7 @@
 : Unary, conversion, typed literal, and match-case lowering helpers
 : for `std/stager3_to_stagel3`.
 ns std/stager3_to_stagel3/lower_unary.
-use std/dc_val:
-    dcVal
-}.
+use std/dc_val: dcVal }.
 use std/dctf:
     dcFormat dcFormatId dcShort dcShortId digitsToU128 tokDcNumberU64
     tokIdent tokTypedNumberU128 tokTypedU64
@@ -44,24 +42,17 @@ use std/dc:
 use std/format:
     fmtI32 fmtI64 fmtI128 fmtInteger fmtU8 fmtU32 fmtU64 fmtU128
 }.
-use std/u128:
-    u128Val u128New le as u128Le
-}.
-use std/bigint:
-    bigInt intFromBase64Digits
-}.
+use std/u128: u128Val u128New le as u128Le }.
+use std/bigint: bigInt intFromBase64Digits }.
 use std/stager3_to_stagel3/types:
     compEnv enumDef enumVarDef exprNode fieldInit fnCtx formatTemp
     modScope namedFieldDef namedStructDef primType rType srEmitState
     synthImport tokBool useItem
 }.
-use std/stager3_to_stagel3/parse_mod:
-    emitStdDc
-}.
-
+use std/stager3_to_stagel3/parse_mod: emitStdDc }.
 use std/stager3_to_stagel3/infer:
-    tokResultErrScalar tokSignedMinLit inferExprType
-    isSignedFixedKind isWideningConv scalarFormatId
+    tokResultErrScalar tokSignedMinLit inferExprType isSignedFixedKind
+    isWideningConv scalarFormatId
 }.
 
 : Returns a local variable reference (`/name`) token sequence.
@@ -91,9 +82,7 @@ v/void/emitStdDcUn buf/dcVal/out buf/tup: u8 dcVal }/stdImports
     const srEmitState/es
         structNew srEmitState:
             bufFreeze /sb
-            l/tup: l/l/dcVal dcVal }: }
-            l/synthImport: }
-            u64:0
+            l/tup: l/l/dcVal dcVal }: } l/synthImport: } u64:0
         }.
     const tup: l/dcVal srEmitState }/res
         emitStdDc /es /selfNsKey /uses /pkgId /longId.
@@ -116,10 +105,7 @@ pub v/tup: l/dcVal srEmitState }/emitStdCall1 srEmitState/es
     bufExtend /out field /dc u32:0.
     bufExtend /out /arg0Toks.
     bufPush /out /dcEndRoutineCall.
-    tupNew:
-        bufFreeze /out
-        field /dc u32:1
-    }.
+    tupNew: bufFreeze /out } field /dc u32:1 } }.
 
 : Returns a 2-argument call to a standard-library Dc routine.
 : @dc l8589983099
@@ -135,10 +121,7 @@ pub v/tup: l/dcVal srEmitState }/emitStdCall2 srEmitState/es
     bufExtend /out /arg0Toks.
     bufExtend /out /arg1Toks.
     bufPush /out /dcEndRoutineCall.
-    tupNew:
-        bufFreeze /out
-        field /dc u32:1
-    }.
+    tupNew: bufFreeze /out } field /dc u32:1 } }.
 
 : Returns a 3-argument call to a standard-library Dc routine.
 : @dc l8589983100
@@ -154,10 +137,7 @@ pub v/tup: l/dcVal srEmitState }/emitStdCall3 srEmitState/es
     bufExtend /out /arg1Toks.
     bufExtend /out /arg2Toks.
     bufPush /out /dcEndRoutineCall.
-    tupNew:
-        bufFreeze /out
-        field /dc u32:1
-    }.
+    tupNew: bufFreeze /out } field /dc u32:1 } }.
 
 : Appends a unary `std` helper call into `out`.
 v/void/emitStdCall1Un buf/dcVal/out buf/tup: u8 dcVal }/stdImports
@@ -207,8 +187,7 @@ pub v/b/isPureSimple exprNode/e
     false.
 
 : Appends lowered StageL 3 typed integer literal tokens into `out`.
-v/void/lowerTypedIntLitBuf buf/dcVal/out l/u8/selfNsKey
-        l/useItem/uses
+v/void/lowerTypedIntLitBuf buf/dcVal/out l/u8/selfNsKey l/useItem/uses
         buf/tup: u8 dcVal }/stdImports u32/aux l/u8/digits
     const u32/fmtId bitAnd /aux u32:65535.
     const b/isNeg ne bitAnd /aux u32:65536 } u32:0.
@@ -321,8 +300,12 @@ v/void/lowerWideningConv buf/dcVal/out compEnv/env modScope/mScope
                 u64:8589980693.
             else
                 u64:8589980695.
-        emitStdCall1Un /out /stdImports /selfNsKey /uses
-            u8:1 /lid
+        emitStdCall1Un /out
+            /stdImports
+            /selfNsKey
+            /uses
+            u8:1
+            /lid
             /srcExprToks.
         return.
     if eq /dk u8:9
@@ -333,8 +316,12 @@ v/void/lowerWideningConv buf/dcVal/out compEnv/env modScope/mScope
                 u64:8589980750.
             else
                 u64:8589980749.
-        emitStdCall1Un /out /stdImports /selfNsKey /uses
-            u8:2 /lid
+        emitStdCall1Un /out
+            /stdImports
+            /selfNsKey
+            /uses
+            u8:2
+            /lid
             /srcExprToks.
         return.
     if eq /dk u8:10
@@ -353,8 +340,12 @@ v/void/lowerWideningConv buf/dcVal/out compEnv/env modScope/mScope
                 u64:8589982097.
             else
                 u64:8589982096.
-        emitStdCall1Un /out /stdImports /selfNsKey /uses
-            u8:3 /lid
+        emitStdCall1Un /out
+            /stdImports
+            /selfNsKey
+            /uses
+            u8:3
+            /lid
             /srcExprToks.
         return.
     if eq /dk u8:11
@@ -375,8 +366,12 @@ v/void/lowerWideningConv buf/dcVal/out compEnv/env modScope/mScope
                 u64:8589982160.
             else
                 u64:8589982153.
-        emitStdCall1Un /out /stdImports /selfNsKey /uses
-            u8:4 /lid
+        emitStdCall1Un /out
+            /stdImports
+            /selfNsKey
+            /uses
+            u8:4
+            /lid
             /srcExprToks.
         return.
     fault.
@@ -428,14 +423,22 @@ v/void/lowerTotalConvBuf buf/dcVal/out compEnv/env modScope/mScope
     : Fallible conversions returning `result/dst`.
     if and eq /dk u8:9 } or eq /sk u8:4 } eq /sk u8:6
         const u64/lid if eq /sk u8:4 } u64:8589980758 u64:8589980757.
-        emitStdCall1Un /out /stdImports /selfNsKey /uses
-            u8:2 /lid
+        emitStdCall1Un /out
+            /stdImports
+            /selfNsKey
+            /uses
+            u8:2
+            /lid
             /srcExprToks.
         return.
     if eq /sk u8:9
         if eq /dk u8:8
-            emitStdCall1Un /out /stdImports /selfNsKey /uses
-                u8:1 u64:8589980698
+            emitStdCall1Un /out
+                /stdImports
+                /selfNsKey
+                /uses
+                u8:1
+                u64:8589980698
                 /srcExprToks.
             return.
         const u64/lid
@@ -449,8 +452,12 @@ v/void/lowerTotalConvBuf buf/dcVal/out compEnv/env modScope/mScope
                 u64:8589980755.
             else
                 u64:8589980756.
-        emitStdCall1Un /out /stdImports /selfNsKey /uses
-            u8:2 /lid
+        emitStdCall1Un /out
+            /stdImports
+            /selfNsKey
+            /uses
+            u8:2
+            /lid
             /srcExprToks.
         return.
     if eq /sk u8:8
@@ -467,8 +474,12 @@ v/void/lowerTotalConvBuf buf/dcVal/out compEnv/env modScope/mScope
                 u64:8589980703.
             else
                 u64:8589980704.
-        emitStdCall1Un /out /stdImports /selfNsKey /uses
-            u8:1 /lid
+        emitStdCall1Un /out
+            /stdImports
+            /selfNsKey
+            /uses
+            u8:1
+            /lid
             /srcExprToks.
         return.
     if eq /sk u8:10
@@ -487,8 +498,12 @@ v/void/lowerTotalConvBuf buf/dcVal/out compEnv/env modScope/mScope
                 u64:8589982106.
             else
                 u64:8589982107.
-        emitStdCall1Un /out /stdImports /selfNsKey /uses
-            u8:3 /lid
+        emitStdCall1Un /out
+            /stdImports
+            /selfNsKey
+            /uses
+            u8:3
+            /lid
             /srcExprToks.
         return.
     if eq /sk u8:11
@@ -509,8 +524,12 @@ v/void/lowerTotalConvBuf buf/dcVal/out compEnv/env modScope/mScope
                 u64:8589982167.
             else
                 u64:8589982168.
-        emitStdCall1Un /out /stdImports /selfNsKey /uses
-            u8:4 /lid
+        emitStdCall1Un /out
+            /stdImports
+            /selfNsKey
+            /uses
+            u8:4
+            /lid
             /srcExprToks.
         return.
     : Narrowing / signed-unsigned StageL scalar `conv` (`sk` in 4..7,
@@ -619,8 +638,12 @@ v/void/lowerUnaryOpBuf buf/dcVal/out compEnv/env modScope/mScope
                     u64:8589980734.
                 else
                     u64:8589980735.
-            emitStdCall1Un /out /stdImports /selfNsKey /uses
-                u8:1 /lid
+            emitStdCall1Un /out
+                /stdImports
+                /selfNsKey
+                /uses
+                u8:1
+                /lid
                 /xToks.
             return.
         const u64/lid
@@ -632,8 +655,12 @@ v/void/lowerUnaryOpBuf buf/dcVal/out compEnv/env modScope/mScope
                 u64:8589980787.
             else
                 u64:8589980788.
-        emitStdCall1Un /out /stdImports /selfNsKey /uses
-            u8:2 /lid
+        emitStdCall1Un /out
+            /stdImports
+            /selfNsKey
+            /uses
+            u8:2
+            /lid
             /xToks.
         return.
     if eq /op dcShortId /dcTotalNegOp
@@ -662,17 +689,29 @@ v/void/lowerUnaryOpBuf buf/dcVal/out compEnv/env modScope/mScope
             bufPush /out /dcEndCodeBlock.
             return.
         if eq /xk u8:8
-            emitStdCall1Un /out /stdImports /selfNsKey /uses
-                u8:1 u64:8589980716
+            emitStdCall1Un /out
+                /stdImports
+                /selfNsKey
+                /uses
+                u8:1
+                u64:8589980716
                 /xToks.
             return.
         if eq /xk u8:10
-            emitStdCall1Un /out /stdImports /selfNsKey /uses
-                u8:3 u64:8589982117
+            emitStdCall1Un /out
+                /stdImports
+                /selfNsKey
+                /uses
+                u8:3
+                u64:8589982117
                 /xToks.
             return.
-        emitStdCall1Un /out /stdImports /selfNsKey /uses
-            u8:4 u64:8589982169
+        emitStdCall1Un /out
+            /stdImports
+            /selfNsKey
+            /uses
+            u8:4
+            u64:8589982169
             /xToks.
         return.
     if
@@ -693,33 +732,57 @@ v/void/lowerUnaryOpBuf buf/dcVal/out compEnv/env modScope/mScope
         bufExtend /out tokDcNumberU64 u64:0.
         return.
     if eq /op dcShortId /dcByteLenOp
-        emitStdCall1Un /out /stdImports /selfNsKey /uses
-            u8:5 u64:8589982134
+        emitStdCall1Un /out
+            /stdImports
+            /selfNsKey
+            /uses
+            u8:5
+            u64:8589982134
             /xToks.
         return.
     if eq /op dcShortId /dcDcFromU128Op
-        emitStdCall1Un /out /stdImports /selfNsKey /uses
-            u8:6 u64:8589984708
+        emitStdCall1Un /out
+            /stdImports
+            /selfNsKey
+            /uses
+            u8:6
+            u64:8589984708
             /xToks.
         return.
     if eq /op dcShortId /dcU128FromDcOp
-        emitStdCall1Un /out /stdImports /selfNsKey /uses
-            u8:6 u64:8589982142
+        emitStdCall1Un /out
+            /stdImports
+            /selfNsKey
+            /uses
+            u8:6
+            u64:8589982142
             /xToks.
         return.
     if eq /op dcShortId /dcDcsFromSOp
-        emitStdCall1Un /out /stdImports /selfNsKey /uses
-            u8:5 u64:8589984707
+        emitStdCall1Un /out
+            /stdImports
+            /selfNsKey
+            /uses
+            u8:5
+            u64:8589984707
             /xToks.
         return.
     if eq /op dcShortId /dcSFromDcsOp
-        emitStdCall1Un /out /stdImports /selfNsKey /uses
-            u8:5 u64:8589982136
+        emitStdCall1Un /out
+            /stdImports
+            /selfNsKey
+            /uses
+            u8:5
+            u64:8589982136
             /xToks.
         return.
     if eq /op dcShortId /dcRequestHostCapabilityOp
-        emitStdCall1Un /out /stdImports /selfNsKey /uses
-            u8:5 u64:8589992731
+        emitStdCall1Un /out
+            /stdImports
+            /selfNsKey
+            /uses
+            u8:5
+            u64:8589992731
             /xToks.
         return.
     fault.
@@ -896,8 +959,12 @@ pub v/tup: l/dcVal srEmitState }/lowerTypedIntLit l/u8/selfNsKey
         bufNew tup: u8 dcVal }: len field /es u32:0.
     foreach tup: u8 dcVal }/_si: field /es u32:0
         bufPush /stdImports /_si.
-    lowerTypedIntLitBuf
-        /out /selfNsKey /uses /stdImports /aux /digits.
+    lowerTypedIntLitBuf /out
+        /selfNsKey
+        /uses
+        /stdImports
+        /aux
+        /digits.
     tupNew:
         bufFreeze /out
         with /es u32:0 bufFreeze /stdImports

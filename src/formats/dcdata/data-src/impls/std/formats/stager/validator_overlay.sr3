@@ -28,12 +28,11 @@ use std/formats/stager/ast:
     mkUnaryType formatSrType
 }.
 use std/formats/stager/lint: u64ToDecS }.
-
 use std/formats/stager/validator_types:
     srPosStructDef srNamedStructDef srBrandDef srEnumDef srRoutineSig
-    srNsExports vNsExportsRes bridgeStage1TypeForStager
-    sigMatchesArgTypes exportsHasTypeName exportsHasValName
-    exportsHasAnyName
+    srDcSymEntry srValExportEntry srRoutineExportEntry srNsExports
+    vNsExportsRes bridgeStage1TypeForStager sigMatchesArgTypes
+    exportsHasTypeName exportsHasValName exportsHasAnyName
 }.
 
 : Bridges every parameter in `params` via `bridgeStage1TypeForStager`.
