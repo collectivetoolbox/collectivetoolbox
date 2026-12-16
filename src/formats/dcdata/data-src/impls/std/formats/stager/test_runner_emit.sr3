@@ -1,0 +1,443 @@
+: SPDX-License-Identifier: AGPL-3.0-or-later
+:
+: This file is part of Collective Toolbox, a database and document
+: workspace and utilities.
+: Copyright (C) 2026 Collective Toolbox Developers
+: Contact: info@collectivetoolbox.com
+:
+: This program is free software: you can redistribute it and/or modify
+: it under the terms of the GNU Affero General Public License as
+: published by the Free Software Foundation, either version 3 of the
+: License, or (at your option) any later version.
+:
+: This program is distributed in the hope that it will be useful, but
+: WITHOUT ANY WARRANTY; without even the implied warranty of
+: MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
+: Affero General Public License for more details.
+:
+: You should have received a copy of the GNU Affero General Public
+: License along with this program.  If not, see
+: <https://www.gnu.org/licenses/>.
+
+: AST synthesis for in-graph `Dc 1942` (`Dc 2206..Dc 2207`) routine
+: `test` execution (`std/formats/stager/test_runner_emit`), lowering
+: inline and decoupled routine test blocks into lexical per-module
+: helper routines and a trailing StageL 3 `step` dispatcher module.
+ns std/formats/stager/test_runner_emit.
+use std/dc: dcEqOp }.
+use std/dctf: dcShortId }.
+use std/dcs: cat }.
+use std/formats/stager/ast:
+    srComment srSpan srSymTarget srTypeKind srType srIntLit srParam
+    srUseItem srUseDecl srBlockItem srTestCase srTestBlock
+    srRoutineDecl srTopDecl srModule srExpr ekBool ekInt ekValueRef
+    ekLet ekCall ekBlock ekIf ekReturn ekBinary mkPrimType mkBaseExpr
+}.
+use std/formats/stager/decode: decodeTestSuiteAtLine }.
+use std/formats/stager/lint: u64ToDecS }.
+use std/formats/stager/validator_workspace: parseSl3SourceToModule }.
+
+: Static metadata for one synthesized inline or decoupled `test` case.
+: @dc l8590060475
+pub struct srTestCaseMeta:
+    option/s/namespace.
+    s/routineName.
+    option/s/blockLabel.
+    u64/caseIndex.
+    b/expectsFault.
+
+: Execution outcome for a single `Dc 1942` routine `test` case.
+: @dc l8590060476
+pub struct srTestCaseReport:
+    option/s/namespace.
+    s/routineName.
+    option/s/blockLabel.
+    u64/caseIndex.
+    b/passed.
+    s/detail.
+
+: Aggregated report across executed `Dc 1942` routine `test` cases.
+: @dc l8590060477
+pub struct srTestSuiteReport:
+    u64/passedCount.
+    u64/failedCount.
+    l/srTestCaseReport/cases.
+
+: Prepared workspace modules (with trailing `step` entry module when
+: `metas` is non-empty) and per-case metadata.
+: @dc l8590060478
+pub struct srPreparedTestWorkspace:
+    l/srModule/modules.
+    l/srTestCaseMeta/metas.
+
+: Per-module dispatch range `(nsSegs, modIdx, endCaseId)`.
+: @dc l8590060479
+struct modDispatchSlice:
+    l/s/nsSegs.
+    u64/modIdx.
+    u64/endCaseId.
+
+: Joins `segs` with `"/"` into a canonical namespace key `s`.
+: @dc l8590060490
+v/s/joinNamespaceKey l/s/segs
+    let s/acc "".
+    let u64/i u64:0.
+    foreach s/seg: /segs
+        if gt /i u64:0
+            set /acc cat /acc "//" /seg.
+        else
+            set /acc /seg.
+        set /i wrapAdd /i u64:1.
+    /acc.
+
+: Builds a `true` or `false` boolean literal `srExpr`.
+: @dc l8590060491
+v/srExpr/mkBoolLit b/val srSpan/sp
+    with mkBaseExpr /ekBool /sp } boolVal: /val.
+
+: Builds a `u64:<val>` integer literal `srExpr`.
+: @dc l8590060492
+v/srExpr/mkU64Lit u64/val srSpan/sp
+    with mkBaseExpr /ekInt /sp } intVal: srIntLit:u64Val /val.
+
+: Builds an explicit `u64/<name>` typed value reference `srExpr` valid
+: in both StageL 3 and StageR 3 modules.
+: @dc l8590060493
+v/srExpr/mkU64VarRef s/name srSpan/sp
+    const srType/u64Ty mkPrimType srTypeKind:primU64.
+    const srExpr/b0
+        with mkBaseExpr /ekValueRef /sp } types: l/srType: /u64Ty }.
+    with /b0 sym: srSymTarget:ident /name.
+
+: Builds a `Dc 2211 target args Dc 2212` routine call `srExpr`.
+: @dc l8590060494
+v/srExpr/mkCallExpr srSymTarget/target l/srExpr/args srSpan/sp
+    with
+        with mkBaseExpr /ekCall /sp } sym: /target
+        args: /args.
+
+: Builds a binary `eq lhs rhs` (`Dc 2535`) comparison `srExpr`.
+: @dc l8590060495
+v/srExpr/mkEqExpr srExpr/lhs srExpr/rhs srSpan/sp
+    with
+        with mkBaseExpr /ekBinary /sp } auxU32: dcShortId /dcEqOp
+        args: l/srExpr: /lhs /rhs }.
+
+: Builds a lexical `Dc 2213 .. Dc 2214` block from `exprs`.
+: @dc l8590060496
+v/srExpr/mkExprBlock l/srExpr/exprs srSpan/sp
+    let buf/srBlockItem/items bufNew srBlockItem: len /exprs.
+    foreach srExpr/e: /exprs
+        bufPush /items srBlockItem:expr /e.
+    with mkBaseExpr /ekBlock /sp } stmts: bufFreeze /items.
+
+: Returns `true` iff `ty` is `void` or `never`.
+: @dc l8590060497
+v/b/isVoidOrNeverType srType/ty
+    match field /ty kind:
+        case primVoid: true.
+        case primNever: true.
+        else false.
+
+: Synthesizes one private 0-parameter `v/b/__ctbTestCase_<caseId>`
+: routine declaration for `tc` on routine `r`.
+: @dc l8590060498
+v/srRoutineDecl/buildSingleTestCaseHelper srRoutineDecl/r
+        srTestCase/tc u64/caseId
+    const srSpan/sp field /tc span:.
+    const srSymTarget/callee
+        match field /r dcId:
+            case some dc/d: srSymTarget:dcId /d.
+            case none: srSymTarget:ident field /r name:.
+    const srExpr/callExpr mkCallExpr /callee field /tc inputs: } /sp.
+    const srType/retTy field /r returnType:.
+    const u8/ek field /tc expKind:.
+    const srExpr/tLit mkBoolLit true /sp.
+    const srExpr/body
+        if eq /ek u8:0
+            mkExprBlock l/srExpr: /callExpr /tLit } /sp.
+        elif eq /ek u8:1
+            if isVoidOrNeverType /retTy
+                mkExprBlock l/srExpr: /callExpr /tLit } /sp.
+            else
+                const srExpr/lb0
+                    with mkBaseExpr /ekLet /sp
+                        types: l/srType: /retTy }.
+                const srExpr/lb1 with /lb0 strVal: "__ctbFaultIgn".
+                const srExpr/letBind
+                    with /lb1 args: l/srExpr: /callExpr }.
+                mkExprBlock l/srExpr: /letBind /tLit } /sp.
+        else
+            match get field /tc expExpr: } u64:0
+                case none: mkBoolLit false /sp.
+                case some srExpr/exp:
+                    if isVoidOrNeverType /retTy
+                        mkExprBlock
+                            l/srExpr: /callExpr /exp /tLit }
+                            /sp.
+                    else
+                        mkEqExpr /callExpr /exp /sp.
+    const srType/boolTy mkPrimType srTypeKind:primB.
+    structNew srRoutineDecl:
+        isPub: false
+        pubDcSyntax: false
+        dcId: option/dc:none
+        returnType: /boolTy
+        name: cat "__ctbTestCase_" u64ToDecS /caseId
+        params: l/srParam: }
+        isSlurpy: false
+        tests: l/srTestBlock: }
+        bodyBox: l/srExpr: /body }
+        inlineBody: false
+        commentsBefore: l/srComment: }
+        span: /sp
+    }.
+
+: Synthesizes `pub v/b/__ctbModTestDispatch_<modIdx> u64/caseId`
+: dispatching `[startCaseId .. endCaseId)` inside one caller module.
+: @dc l8590060499
+v/srRoutineDecl/buildModTestDispatcher u64/modIdx u64/startCaseId
+        u64/endCaseId
+    const srSpan/sp structNew srSpan: line: u64:1 col: u64:1 }.
+    let srExpr/cur mkBoolLit false /sp.
+    let u64/cid /endCaseId.
+    while gt /cid /startCaseId
+        set /cid wrapSub /cid u64:1.
+        const srExpr/cond
+            mkEqExpr mkU64VarRef "caseId" /sp } mkU64Lit /cid /sp }
+                /sp.
+        const srExpr/callHelper
+            mkCallExpr
+                srSymTarget:ident cat "__ctbTestCase_" u64ToDecS /cid
+                l/srExpr: }
+                /sp.
+        set /cur
+            with mkBaseExpr /ekIf /sp
+                args: l/srExpr: /cond /callHelper /cur }.
+    const srType/boolTy mkPrimType srTypeKind:primB.
+    const srType/u64Ty mkPrimType srTypeKind:primU64.
+    const srParam/cidParam
+        structNew srParam: ty: /u64Ty name: "caseId" span: /sp }.
+    structNew srRoutineDecl:
+        isPub: true
+        pubDcSyntax: false
+        dcId: option/dc:none
+        returnType: /boolTy
+        name: cat "__ctbModTestDispatch_" u64ToDecS /modIdx
+        params: l/srParam: /cidParam }
+        isSlurpy: false
+        tests: l/srTestBlock: }
+        bodyBox: l/srExpr: /cur }
+        inlineBody: false
+        commentsBefore: l/srComment: }
+        span: /sp
+    }.
+
+: Strips inline `tests` blocks from `mod` (for non-caller modules).
+: @dc l8590060500
+v/srModule/stripModuleInlineTests srModule/mod
+    let buf/srTopDecl/items bufNew srTopDecl: len field /mod items:.
+    foreach srTopDecl/it: field /mod items:
+        match /it
+            case routine srRoutineDecl/r:
+                bufPush /items
+                    srTopDecl:routine with /r tests: l/srTestBlock: }.
+            else
+                bufPush /items /it.
+    with /mod items: bufFreeze /items.
+
+: Builds the trailing pure StageL 3 (`isStageR = false`) entry module
+: exporting `pub v/l/u8/step l/u8/input`.
+: @dc l8590060501
+v/option/srModule/buildEntryStepModule l/modDispatchSlice/slices
+    let s/src "".
+    foreach modDispatchSlice/sl: /slices
+        const s/nsPath joinNamespaceKey field /sl nsSegs:.
+        const s/fnName
+            cat "__ctbModTestDispatch_" u64ToDecS field /sl modIdx:.
+        set /src cat /src "use " /nsPath ": " /fnName " }./n".
+    set /src
+        cat /src
+            "/nv//u64//__ctbParseDecU64 l//u8//bs/n"
+            "    let u64//acc u64:0./n"
+            "    let u64//i u64:0./n"
+            "    let u64//n len l//u8//bs./n"
+            "    while lt u64//i u64//n/n"
+            "        let u8//b get l//u8//bs u64//i./n"
+            "        if and ge u8//b u8:48 } le u8//b u8:57/n"
+            "            set u64//acc wrapAdd wrapMul u64//acc u64:10"
+            " } conv u64: wrapSub u8//b u8:48./n"
+            "        set u64//i wrapAdd u64//i u64:1./n"
+            "    u64//acc./n/n"
+            "pub v//l//u8//step l//u8//input/n"
+            "    let u64//cid __ctbParseDecU64 l//u8//input./n".
+    foreach modDispatchSlice/sl2: /slices
+        const s/fnName2
+            cat "__ctbModTestDispatch_" u64ToDecS field /sl2 modIdx:.
+        const s/endS u64ToDecS field /sl2 endCaseId:.
+        set /src
+            cat /src
+                "    if lt u64//cid u64:"
+                /endS
+                "/n        return if "
+                /fnName2
+                " u64//cid } b/"1/" b/"0/"./n".
+    set /src cat /src "    b/"0/"./n".
+    match parseSl3SourceToModule /src
+        case ok srModule/m: option/srModule:some /m.
+        case err s/_e: option/srModule:none.
+
+: Transforms ordered `(isCaller, module)` pairs into a dependency
+: closed module list with synthesized per-case helpers and a trailing
+: StageL 3 `step` dispatcher module.
+: @dc l8590060502
+pub v/srPreparedTestWorkspace/prepareModulesForInlineTestWasm
+        l/tup: b srModule }/ordered
+    let buf/srModule/outMods
+        bufNew srModule: wrapAdd len /ordered } u64:1.
+    let buf/srTestCaseMeta/metas bufNew srTestCaseMeta: u64:16.
+    let buf/modDispatchSlice/slices bufNew modDispatchSlice: u64:4.
+    let u64/nextCaseId u64:0.
+    let u64/modIdx u64:0.
+    foreach tup: b srModule }/pair: /ordered
+        const b/isCaller field /pair u32:0.
+        const srModule/mod field /pair u32:1.
+        if not /isCaller
+            bufPush /outMods stripModuleInlineTests /mod.
+        else
+            const option/s/origNs
+                match field /mod namespace:
+                    case some l/s/segs:
+                        option/s:some joinNamespaceKey /segs.
+                    case none: option/s:none.
+            const u64/modStart /nextCaseId.
+            let buf/srTopDecl/newItems
+                bufNew srTopDecl: len field /mod items:.
+            let buf/srTopDecl/helpers bufNew srTopDecl: u64:8.
+            foreach srTopDecl/it: field /mod items:
+                match /it
+                    case routine srRoutineDecl/r:
+                        bufPush /newItems
+                            srTopDecl:routine
+                                with /r tests: l/srTestBlock: }.
+                        foreach srTestBlock/tb: field /r tests:
+                            let u64/cIdx u64:0.
+                            foreach srTestCase/tc: field /tb cases:
+                                const b/isFault
+                                    eq field /tc expKind: } u8:1.
+                                bufPush /metas
+                                    structNew srTestCaseMeta:
+                                        namespace: /origNs
+                                        routineName: field /r name:
+                                        blockLabel: field /tb label:
+                                        caseIndex: /cIdx
+                                        expectsFault: /isFault
+                                    }.
+                                bufPush /helpers
+                                    srTopDecl:routine
+                                        buildSingleTestCaseHelper /r
+                                            /tc
+                                            /nextCaseId.
+                                set /nextCaseId
+                                    wrapAdd /nextCaseId u64:1.
+                                set /cIdx wrapAdd /cIdx u64:1.
+                    else
+                        bufPush /newItems /it.
+            if gt /nextCaseId /modStart
+                bufExtend /newItems bufFreeze /helpers.
+                bufPush /newItems
+                    srTopDecl:routine
+                        buildModTestDispatcher /modIdx
+                            /modStart
+                            /nextCaseId.
+                const l/s/effNsSegs
+                    match field /mod namespace:
+                        case some l/s/segs: /segs.
+                        case none:
+                            const s/anonSeg
+                                cat "__ctb_anon_test_mod_"
+                                    u64ToDecS /modIdx.
+                            l/s: /anonSeg }.
+                bufPush /slices
+                    structNew modDispatchSlice:
+                        nsSegs: /effNsSegs
+                        modIdx: /modIdx
+                        endCaseId: /nextCaseId
+                    }.
+                const srModule/modWithNs
+                    with /mod namespace: option/l/s:some /effNsSegs.
+                bufPush /outMods
+                    with /modWithNs items: bufFreeze /newItems.
+            else
+                bufPush /outMods with /mod items: bufFreeze /newItems.
+        set /modIdx wrapAdd /modIdx u64:1.
+    const l/srTestCaseMeta/allMetas bufFreeze /metas.
+    if gt len /allMetas } u64:0
+        match buildEntryStepModule bufFreeze /slices
+            case some srModule/entryMod: bufPush /outMods /entryMod.
+            case none: nop.
+    structNew srPreparedTestWorkspace:
+        modules: bufFreeze /outMods
+        metas: /allMetas
+    }.
+
+: Decodes a decoupled `Dc 1942` (`Dc 2206..Dc 2207`) routine test
+: suite Token-Dc payload and attaches it onto `routineName` in `mod`.
+: @dc l8590060503
+pub v/option/srModule/attachDecoupledTestSuiteToModule srModule/mod
+        s/routineName l/dc/suiteTokens
+    const l/srTestBlock/blocks
+        match decodeTestSuiteAtLine /suiteTokens u64:1
+            case ok l/srTestBlock/bs: /bs.
+            case err error/_e: return option/srModule:none.
+    let b/found false.
+    let buf/srTopDecl/items bufNew srTopDecl: len field /mod items:.
+    foreach srTopDecl/it: field /mod items:
+        match /it
+            case routine srRoutineDecl/r:
+                if and not /found } eq field /r name: } /routineName
+                    set /found true.
+                    bufPush /items
+                        srTopDecl:routine
+                            with /r
+                                tests:
+                                    concat field /r tests: } /blocks.
+                else
+                    bufPush /items /it.
+            else
+                bufPush /items /it.
+    if not /found } return option/srModule:none.
+    option/srModule:some with /mod items: bufFreeze /items.
+
+: Self-test verifying `prepareModulesForInlineTestWasm` synthesizes
+: per-case helpers, dispatchers, and the trailing `step` module.
+: @dc l8590060504
+v/b/checkPrepareModulesSelfTest
+    test
+        in
+        out true
+    const srModule/sample
+        match
+            parseSl3SourceToModule
+                cat
+                    "v//u32//inc u32//x/n"
+                    "    test ok/n"
+                    "        in u32:4/n"
+                    "        out u32:5./n"
+                    "    test trap/n"
+                    "        in u32:4294967295/n"
+                    "        out fault./n"
+                    "    add u32//x u32:1./n"
+            case ok srModule/m: /m.
+            case err s/_e: return false.
+    const srPreparedTestWorkspace/prep
+        prepareModulesForInlineTestWasm
+            l/tup: b srModule }: tupNew: true /sample } }.
+    if ne len field /prep metas: } } u64:2 } return false.
+    if ne len field /prep modules: } } u64:2 } return false.
+    const b/secondFault
+        match get field /prep metas: } u64:1
+            case some srTestCaseMeta/mt: field /mt expectsFault:.
+            case none: false.
+    /secondFault.
+

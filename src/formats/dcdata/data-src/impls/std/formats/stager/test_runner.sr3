@@ -1,0 +1,368 @@
+: SPDX-License-Identifier: AGPL-3.0-or-later
+:
+: This file is part of Collective Toolbox, a database and document
+: workspace and utilities.
+: Copyright (C) 2026 Collective Toolbox Developers
+: Contact: info@collectivetoolbox.com
+:
+: This program is free software: you can redistribute it and/or modify
+: it under the terms of the GNU Affero General Public License as
+: published by the Free Software Foundation, either version 3 of the
+: License, or (at your option) any later version.
+:
+: This program is distributed in the hope that it will be useful, but
+: WITHOUT ANY WARRANTY; without even the implied warranty of
+: MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
+: Affero General Public License for more details.
+:
+: You should have received a copy of the GNU Affero General Public
+: License along with this program.  If not, see
+: <https://www.gnu.org/licenses/>.
+
+: In-graph `Dc 1942` (`Dc 2206..Dc 2207`) routine test compiler and
+: runner (`std/formats/stager/test_runner`), lowering StageL 3 and
+: StageR 3 inline and decoupled routine test blocks through `f1681` ->
+: `f1680` and executing each case inside `Dc 1940`.
+ns std/formats/stager/test_runner.
+use std/dc: dcRoutineTestSuite }.
+use std/dctf: encodeDcStream }.
+use std/dcs: cat dcsToList }.
+use std/formats/dcdata/graph_client:
+    capClient capCallRes capOptNodeRes capPropListRes capRawBytesRes
+    propEntry queryMultiProperty queryNodeExpanded
+}.
+use std/formats/dcdata/graph_client_wasm:
+    execPureWasmBytesToRawBytes resolveEntityProgIdentAscii
+}.
+use std/formats/dcstring/bundler_scan:
+    bundledMod graphDeclItem loadNsRes resolveNsSegsRes
+    scanDcRefsInRange
+}.
+use std/formats/dcstring/bundler_ns:
+    buildSyntheticModuleTokens loadNamespaceModules
+    resolveEntityNamespace
+}.
+use std/formats/dcstring/bundler:
+    bundleDcModuleDeps prependStage0KvMap
+}.
+use std/formats/dcstring/converter_chain: convStep }.
+use std/formats/transformations/stagel3_to_wasm:
+    lowerStageR3TokensToStageL3 compileStageL3TokensToWasm
+}.
+use std/formats/stager/ast: srComment srSpan srModule }.
+use std/formats/stager/decode: decodeModulesFromDcTokens }.
+use std/formats/stager/encode: encodeModuleToDcTokens }.
+use std/formats/stager/lint: u64ToDecS }.
+use std/formats/stager/validator_workspace:
+    srValidatedModule srValidatedWorkspace
+    validateOrderedLinkedModules
+}.
+use std/formats/stager/test_runner_emit:
+    srTestCaseMeta srTestCaseReport srTestSuiteReport
+    srPreparedTestWorkspace prepareModulesForInlineTestWasm
+    attachDecoupledTestSuiteToModule
+}.
+
+: Marker comment tagging caller modules across `bundleDcModuleDeps`.
+: @dc l8590060482
+const s/callerMarkerText "__ctb_caller_test_module__".
+
+: Outcome of compiling and executing a `Dc 1942` routine test suite.
+: @dc l8590060474
+pub enum srTestRunRes:
+    srTestSuiteReport/ok.
+    s/err.
+
+: Converts `l/u128` raw Dc IDs into `l/dc`.
+: @dc l8590060483
+v/l/dc/u128sToDcs l/u128/ids
+    let buf/dc/out bufNew dc: len /ids.
+    foreach u128/id: /ids
+        bufPush /out dcFromU128 /id.
+    bufFreeze /out.
+
+: Formats diagnostic `errTokens` into readable `s`.
+: @dc l8590060484
+v/s/errTokensToLossyS l/dc/toks
+    if eq len /toks } u64:0 } return "graph capability failure".
+    sFromDcs conv dcs: /toks.
+
+: Prepends `callerMarkerText` to `mod`'s leading comments.
+: @dc l8590060485
+v/srModule/markCallerModule srModule/mod
+    const srComment/mk
+        structNew srComment:
+            inline: false
+            text: /callerMarkerText
+            span: structNew srSpan: line: u64:1 col: u64:1 }
+        }.
+    with /mod
+        leadingComments:
+            concat l/srComment: /mk } field /mod leadingComments:.
+
+: Strips `callerMarkerText` if present -> `(isCaller, cleanMod)`.
+: @dc l8590060486
+v/tup: b srModule }/unmarkBundledModule srModule/mod
+    let b/found false.
+    let buf/srComment/kept
+        bufNew srComment: len field /mod leadingComments:.
+    foreach srComment/c: field /mod leadingComments:
+        if and not /found } eq field /c text: } /callerMarkerText
+            set /found true.
+        else
+            bufPush /kept /c.
+    const srModule/clean with /mod leadingComments: bufFreeze /kept.
+    tupNew: /found /clean }.
+
+: Validates, lowers (`f1681`), compiles (`f1680`), and executes all
+: inline `Dc 1942` routine test cases on caller modules in `ordered`.
+: @dc l8590060487
+pub v/srTestRunRes/runOrderedModulesTestsWasm capClient/cliIn
+        l/tup: b srModule }/ordered
+    const srPreparedTestWorkspace/prep
+        prepareModulesForInlineTestWasm /ordered.
+    const l/srTestCaseMeta/metas field /prep metas:.
+    if eq len /metas } u64:0
+        return
+            srTestRunRes:ok
+                structNew srTestSuiteReport:
+                    passedCount: u64:0
+                    failedCount: u64:0
+                    cases: l/srTestCaseReport: }
+                }.
+    let buf/tup: b srModule l/dc }/vbuf
+        bufNew tup: b srModule l/dc }: len field /prep modules:.
+    foreach srModule/m: field /prep modules:
+        const l/dc/mtoks
+            match encodeModuleToDcTokens /m
+                case ok l/dc/ts: /ts.
+                case err error/_e:
+                    return
+                        srTestRunRes:err
+                            "Failed to encode prepared test module".
+        const l/dc/refs
+            u128sToDcs scanDcRefsInRange /mtoks u64:0 len /mtoks.
+        bufPush /vbuf tupNew: false /m /refs }.
+    const srValidatedWorkspace/vws
+        match validateOrderedLinkedModules bufFreeze /vbuf
+            case ok srValidatedWorkspace/w: /w.
+            case err s/e: return srTestRunRes:err /e.
+    let b/anyStageR false.
+    let buf/dc/streamBuf bufNew dc: u64:1024.
+    foreach srValidatedModule/vm: field /vws modules:
+        const srModule/cm field /vm module:.
+        if field /cm isStageR: } set /anyStageR true.
+        match encodeModuleToDcTokens /cm
+            case ok l/dc/ts: bufExtend /streamBuf /ts.
+            case err error/_e:
+                return
+                    srTestRunRes:err
+                        "Failed to encode validated test module".
+    let capClient/cli /cliIn.
+    let l/convStep/pool l/convStep: }.
+    let l/dc/sl3Stream bufFreeze /streamBuf.
+    if /anyStageR
+        const tup: capCallRes l/convStep }/lr
+            lowerStageR3TokensToStageL3 /cli /sl3Stream /pool.
+        const capCallRes/lres field /lr u32:0.
+        set /cli field /lres cli:.
+        set /pool field /lr u32:1.
+        if not field /lres ok:
+            return
+                srTestRunRes:err
+                    cat "f1681 lowering failed: "
+                        errTokensToLossyS field /lres payload:.
+        set /sl3Stream field /lres payload:.
+    const capCallRes/kvRes prependStage0KvMap /cli /sl3Stream.
+    set /cli field /kvRes cli:.
+    if not field /kvRes ok:
+        return
+            srTestRunRes:err
+                cat "Stage 0 KV-map bundling failed: "
+                    errTokensToLossyS field /kvRes payload:.
+    const tup: capCallRes l/convStep }/cr
+        compileStageL3TokensToWasm /cli field /kvRes payload: } /pool.
+    const capCallRes/cres field /cr u32:0.
+    set /cli field /cres cli:.
+    if not field /cres ok:
+        return
+            srTestRunRes:err
+                cat "f1680 WASM compilation failed: "
+                    errTokensToLossyS field /cres payload:.
+    const l/u8/wasmBytes encodeDcStream field /cres payload:.
+    let u64/passed u64:0.
+    let u64/failed u64:0.
+    let buf/srTestCaseReport/reports
+        bufNew srTestCaseReport: len /metas.
+    let u64/cid u64:0.
+    foreach srTestCaseMeta/meta: /metas
+        const l/dc/caseIn dcsToList dcsFromS u64ToDecS /cid.
+        const capRawBytesRes/stepRes
+            execPureWasmBytesToRawBytes /cli /wasmBytes /caseIn.
+        set /cli field /stepRes cli:.
+        let b/okCase false.
+        let s/detail "".
+        if field /stepRes ok:
+            if field /meta expectsFault:
+                set /okCase false.
+                set /detail
+                    cat
+                        "expected deterministic WASM trap, "
+                        "but routine returned normally".
+            elif eq field /stepRes rawBytes: } b"1"
+                set /okCase true.
+                set /detail "ok".
+            else
+                set /okCase false.
+                set /detail "inline WASM test assertion failed".
+        elif field /meta expectsFault:
+            set /okCase true.
+            set /detail "trapped as expected".
+        else
+            set /okCase false.
+            set /detail
+                cat "unexpected WASM trap: "
+                    errTokensToLossyS field /stepRes errTokens:.
+        if /okCase
+            set /passed wrapAdd /passed u64:1.
+        else
+            set /failed wrapAdd /failed u64:1.
+        bufPush /reports
+            structNew srTestCaseReport:
+                namespace: field /meta namespace:
+                routineName: field /meta routineName:
+                blockLabel: field /meta blockLabel:
+                caseIndex: field /meta caseIndex:
+                passed: /okCase
+                detail: /detail
+            }.
+        set /cid wrapAdd /cid u64:1.
+    srTestRunRes:ok
+        structNew srTestSuiteReport:
+            passedCount: /passed
+            failedCount: /failed
+            cases: bufFreeze /reports
+        }.
+
+: Bundles transitive System-graph dependencies ahead of `callerMods`
+: and executes all inline `Dc 1942` test blocks on `callerMods`.
+: @dc l8590060488
+pub v/srTestRunRes/runBundledCallerModulesTestsWasm capClient/cliIn
+        l/srModule/callerMods
+    if eq len /callerMods } u64:0
+        return
+            srTestRunRes:ok
+                structNew srTestSuiteReport:
+                    passedCount: u64:0
+                    failedCount: u64:0
+                    cases: l/srTestCaseReport: }
+                }.
+    let b/anySr false.
+    let buf/dc/tokBuf bufNew dc: u64:512.
+    foreach srModule/cm: /callerMods
+        if field /cm isStageR: } set /anySr true.
+        match encodeModuleToDcTokens markCallerModule /cm
+            case ok l/dc/ts: bufExtend /tokBuf /ts.
+            case err error/_e:
+                return srTestRunRes:err "Caller module encode failed".
+    const capCallRes/bun
+        bundleDcModuleDeps /cliIn bufFreeze /tokBuf } /anySr.
+    if not field /bun ok:
+        return
+            srTestRunRes:err
+                cat "Dependency bundling failed: "
+                    errTokensToLossyS field /bun payload:.
+    const l/srModule/allMods
+        match decodeModulesFromDcTokens field /bun payload:
+            case ok l/srModule/ms: /ms.
+            case err error/_e:
+                return
+                    srTestRunRes:err
+                        "Bundled Token-Dc stream failed to decode".
+    let buf/tup: b srModule }/ord
+        bufNew tup: b srModule }: len /allMods.
+    foreach srModule/bm: /allMods
+        bufPush /ord unmarkBundledModule /bm.
+    runOrderedModulesTestsWasm field /bun cli: } bufFreeze /ord.
+
+: Resolves decoupled `Dc 1942` (`Routine test suite`) blocks on
+: `routineDc` in the System graph, attaches them onto `routineDc`'s
+: enclosing namespace module, and executes them in WASM via `Dc 1940`.
+: @dc l8590060489
+pub v/srTestRunRes/runGraphRoutineTestSuiteWasm capClient/cliIn
+        dc/routineDc
+    let capClient/cli /cliIn.
+    const capPropListRes/pr
+        queryMultiProperty /cli /routineDc /dcRoutineTestSuite.
+    set /cli field /pr cli:.
+    if not field /pr ok:
+        return
+            srTestRunRes:err
+                errTokensToLossyS field /pr errTokens:.
+    if eq len field /pr props: } } u64:0
+        return
+            srTestRunRes:ok
+                structNew srTestSuiteReport:
+                    passedCount: u64:0
+                    failedCount: u64:0
+                    cases: l/srTestCaseReport: }
+                }.
+    const capRawBytesRes/idRes
+        resolveEntityProgIdentAscii /cli /routineDc.
+    set /cli field /idRes cli:.
+    if not field /idRes ok:
+        return srTestRunRes:err "Missing routine programmatic ident".
+    let buf/dc/nmChars bufNew dc: len field /idRes rawBytes:.
+    foreach u8/b: field /idRes rawBytes:
+        bufPush /nmChars dcFromU128 conv u128: /b.
+    const s/routineName sFromDcs conv dcs: bufFreeze /nmChars.
+    const resolveNsSegsRes/nsRes
+        resolveEntityNamespace /cli /routineDc.
+    set /cli field /nsRes cli:.
+    const b/badNs or not field /nsRes ok: } } not field /nsRes found:.
+    if /badNs
+        return srTestRunRes:err "Failed to resolve routine namespace".
+    const loadNsRes/loadedNs
+        loadNamespaceModules /cli field /nsRes segs: } true.
+    set /cli field /loadedNs cli:.
+    if not field /loadedNs ok:
+        return srTestRunRes:err "Failed to load routine namespace".
+    let buf/srModule/nsMods
+        bufNew srModule: len field /loadedNs mods:.
+    foreach bundledMod/bm: field /loadedNs mods:
+        let buf/dc/bodyBuf bufNew dc: u64:128.
+        foreach graphDeclItem/gi: field /bm items:
+            bufExtend /bodyBuf field /gi declTokens:.
+        const l/dc/mtoks
+            buildSyntheticModuleTokens field /bm isStager:
+                true
+                field /bm nsSegs:
+                field /bm useTokens:
+                bufFreeze /bodyBuf.
+        match decodeModulesFromDcTokens /mtoks
+            case ok l/srModule/ms: bufExtend /nsMods /ms.
+            case err error/_e:
+                return srTestRunRes:err "Namespace decode failed".
+    let l/srModule/curMods bufFreeze /nsMods.
+    foreach propEntry/pe: field /pr props:
+        const capOptNodeRes/nr
+            queryNodeExpanded /cli u128FromDc field /pe val:.
+        set /cli field /nr cli:.
+        if eq field /nr tag: } u8:1
+            let buf/srModule/updMods bufNew srModule: len /curMods.
+            let b/attached false.
+            foreach srModule/m: /curMods
+                if not /attached
+                    match
+                        attachDecoupledTestSuiteToModule /m
+                            /routineName
+                            field /nr payload:
+                        case some srModule/am:
+                            set /attached true.
+                            bufPush /updMods /am.
+                        case none:
+                            bufPush /updMods /m.
+                else
+                    bufPush /updMods /m.
+            set /curMods bufFreeze /updMods.
+    runBundledCallerModulesTestsWasm /cli /curMods.
