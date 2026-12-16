@@ -1,0 +1,537 @@
+: SPDX-License-Identifier: AGPL-3.0-or-later
+:
+: This file is part of Collective Toolbox, a database and document
+: workspace and utilities.
+: Copyright (C) 2026 Collective Toolbox Developers
+: Contact: info@collectivetoolbox.com
+:
+: This program is free software: you can redistribute it and/or modify
+: it under the terms of the GNU Affero General Public License as
+: published by the Free Software Foundation, either version 3 of the
+: License, or (at your option) any later version.
+:
+: This program is distributed in the hope that it will be useful, but
+: WITHOUT ANY WARRANTY; without even the implied warranty of
+: MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
+: Affero General Public License for more details.
+:
+: You should have received a copy of the GNU Affero General Public
+: License along with this program.  If not, see
+: <https://www.gnu.org/licenses/>.
+
+: In-graph `WasmReplayLog` (`Dc 1943`..`Dc 1944`) decoder, encoder,
+: schema v1/v2 mailbox payload normalizer, and interactive "time
+: machine" prefix slicer.
+ns std/runtime/kernel_replay.
+use std/dcs: dcsToList dcsFromList }.
+use std/dctf:
+    dcShortId dcFormatId readNumberRaw digitsToU128 readBinaryBytes
+    tokDcNumberU64 tokBinaryBytes
+}.
+use std/dc:
+    dcBeginDocumentReplaySession dcBeginKvPair
+    dcCapabilityDecisionAllow
+    dcCapabilityDecisionBreakOutResumeNext dcCapabilityDecisionDeny
+    dcEffectiveResourceLimitsConfig dcEndDocumentReplaySession
+    dcEndEncapsulationBinary dcEndKvPair dcExecutionKernelPin
+    dcExecutionReplaySchemaVersion dcExecutionSessionInitialInput
+    dcExternalHostStepInterruption
+    dcGlobalGraphSystemBlockMostRecentNodeId dcHostCapabilityResponse
+    dcHostComputeQuotaGrant dcHostInterruptionTermination
+    dcListElementSeparator dcOptionalAbsent
+    dcRecordedHostInterruptionResponse dcStartEncapsulationBinary
+}.
+use std/format: fmtInteger }.
+use std/u128: u128Hi u128Lo }.
+use std/utilities/seq: dcAtOr }.
+use std/formats/dc_framing:
+    u128Step optU128Step errRecord skipAllComments skipBalancedFrame
+    parsePinDescriptionAt
+}.
+use std/runtime/kernel_pin: validateCanonicalLimitsBytes }.
+
+: Ordered host response inside a `WasmReplayLog` (`kindTag`:
+: `0 = CapabilityResponse(payloadBytes)`,
+: `1 = ComputeQuotaGrant(units)`,
+: `2 = InterruptionTermination(decisionCode: 1=Deny, 2=BreakOut)`,
+: `3 = ExternalStepInterruption(afterSteps, decisionCode: 0=Allow,
+: 1=Deny, 2=BreakOut)`).
+pub struct replayHostResp:
+    u8/kindTag.
+    l/u8/payloadBytes.
+    u64/numVal.
+    u8/decisionCode.
+
+: Decoded `WasmReplayLog` (`Dc 1943`..`Dc 1944`) with normalized
+: headerless linear-memory mailbox bytes.
+pub struct parsedReplayLog:
+    u32/schemaVersion.
+    b/hasKernelPin.
+    u128/kernelPinId.
+    l/u8/effectiveConfigBytes.
+    l/u8/initialInputBytes.
+    l/replayHostResp/hostResponses.
+
+: Result of decoding a `Dc 1943`..`Dc 1944` replay description.
+pub enum replayLogParseRes: parsedReplayLog/ok l/dc/err.
+
+: Strips the 21-byte `DcMM\0 + 16B UUID` file header from a schema v1
+: `[data]` payload while returning schema v2 headerless mailbox bytes
+: verbatim -> `(ok, mailboxBytes)`.
+pub v/tup: b l/u8 }/normalizeReplayMailboxBytes u32/schemaVer
+        l/u8/rawBytes
+    test
+        in u32:2 b"hello"
+        out tupNew: true b"hello" }
+        in
+            u32:1
+            b"DcMM/x000123456789abcdefpayload"
+        out tupNew: true b"payload" }
+        in u32:1 b"short"
+        out tupNew: false b"" }
+    if eq /schemaVer u32:2
+        return tupNew: true /rawBytes }.
+    if ne /schemaVer u32:1
+        return tupNew: false b"" }.
+    if lt len /rawBytes } u64:21
+        return tupNew: false b"" }.
+    const l/u8/magic
+        match slice /rawBytes u64:0 u64:5
+            case some l/u8/s: /s.
+            case none: b"".
+    if ne /magic b"DcMM/x00"
+        return tupNew: false b"" }.
+    const l/u8/body
+        match slice /rawBytes u64:21 len /rawBytes
+            case some l/u8/s: /s.
+            case none: b"".
+    tupNew: true /body }.
+
+: Reads an unsigned `u64` `[number:Natural0]` at `pos` ->
+: `(ok, val, nextPos)`.
+v/tup: b u64 u64 }/readNaturalU64At l/dc/tokens u64/pos
+    const u64/p skipAllComments /tokens /pos.
+    const tup: b u32 b l/u8 u64 }/nr readNumberRaw /tokens /p.
+    if
+        or
+            not field /nr u32:0
+            or
+                ne field /nr u32:1 } dcFormatId /fmtInteger
+                field /nr u32:2
+        return tupNew: false u64:0 /pos }.
+    const tup: b u128 }/dr digitsToU128 field /nr u32:3.
+    if or not field /dr u32:0 } ne u128Hi field /dr u32:1 } } u64:0
+        return tupNew: false u64:0 /pos }.
+    tupNew: true u128Lo field /dr u32:1 } } field /nr u32:4 }.
+
+: Reads a `[data]` (`Dc 203 .. Dc 204`) binary frame at `pos`,
+: stripping any optional nested `Dc 203 .. Dc 204` metadata header
+: sub-frames before decoding Base64 digits -> `(ok, bytes, nextPos)`.
+v/tup: b l/u8 u64 }/readDataFrameAt l/dc/tokens u64/pos
+    const u64/p skipAllComments /tokens /pos.
+    const u64/n len /tokens.
+    if
+        or
+            ge /p /n
+            ne
+                dcShortId dcAtOr /tokens /p dc:0
+                dcShortId /dcStartEncapsulationBinary
+        return tupNew: false b"" /pos }.
+    const tup: b u64 u64 }/lnR
+        readNaturalU64At /tokens add /p u64:1.
+    if not field /lnR u32:0
+        return tupNew: false b"" /pos }.
+    let u64/cur skipAllComments /tokens field /lnR u32:2.
+    if
+        and
+            lt /cur /n
+            eq
+                dcShortId dcAtOr /tokens /cur dc:0
+                dcShortId /dcStartEncapsulationBinary
+        let buf/dc/clean bufNew dc: sub /n /p.
+        const l/dc/hdr
+            match slice /tokens /p field /lnR u32:2
+                case some l/dc/s: /s.
+                case none: l/dc: }.
+        bufExtend /clean /hdr.
+        while
+            and
+                lt /cur /n
+                eq
+                    dcShortId dcAtOr /tokens /cur dc:0
+                    dcShortId /dcStartEncapsulationBinary
+            set /cur
+                skipBalancedFrame /tokens
+                    /cur
+                    /dcStartEncapsulationBinary
+                    /dcEndEncapsulationBinary.
+            set /cur skipAllComments /tokens /cur.
+        let u64/k /cur.
+        let b/closed false.
+        while lt /k /n
+            const dc/tk dcAtOr /tokens /k dc:0.
+            bufPush /clean /tk.
+            set /k add /k u64:1.
+            if
+                eq
+                    dcShortId /tk
+                    dcShortId /dcEndEncapsulationBinary
+                set /closed true.
+                break.
+        if not /closed } return tupNew: false b"" /pos }.
+        const tup: b l/u8 u64 }/br
+            readBinaryBytes bufFreeze /clean } u64:0.
+        if not field /br u32:0
+            return tupNew: false b"" /pos }.
+        return tupNew: true field /br u32:1 } /k }.
+    readBinaryBytes /tokens /p.
+
+: Decodes a single `Dc 1949` host response starting at `pos` (pointing
+: at the `Dc 1950`..`Dc 1953` payload verb) ->
+: `(ok, errMsg, resp, nextPos)`.
+v/tup: b l/u8 replayHostResp u64 }/parseOneHostResp l/dc/tokens
+        u64/pos u32/schemaVer
+    const replayHostResp/zeroR
+        structNew replayHostResp:
+            kindTag: u8:0
+            payloadBytes: b""
+            numVal: u64:0
+            decisionCode: u8:0
+        }.
+    const u64/p skipAllComments /tokens /pos.
+    const dc/verb dcAtOr /tokens /p dc:0.
+    if eq /verb /dcHostCapabilityResponse
+        const tup: b l/u8 u64 }/dr
+            readDataFrameAt /tokens add /p u64:1.
+        if not field /dr u32:0
+            return
+                tupNew:
+                    false b"Malformed Dc 1950 binary payload" /zeroR
+                    /pos
+                }.
+        const tup: b l/u8 }/nm
+            normalizeReplayMailboxBytes /schemaVer field /dr u32:1.
+        if not field /nm u32:0
+            return
+                tupNew:
+                    false b"Invalid Dc 1950 v1 DcMM header" /zeroR
+                    /pos
+                }.
+        return
+            tupNew:
+                true b""
+                structNew replayHostResp:
+                    kindTag: u8:0
+                    payloadBytes: field /nm u32:1
+                    numVal: u64:0
+                    decisionCode: u8:0
+                }
+                field /dr u32:2
+            }.
+    if eq /verb /dcHostComputeQuotaGrant
+        const tup: b u64 u64 }/gr
+            readNaturalU64At /tokens add /p u64:1.
+        if not field /gr u32:0
+            return
+                tupNew:
+                    false b"Malformed Dc 1951 quota grant" /zeroR /pos
+                }.
+        return
+            tupNew:
+                true b""
+                structNew replayHostResp:
+                    kindTag: u8:1
+                    payloadBytes: b""
+                    numVal: field /gr u32:1
+                    decisionCode: u8:0
+                }
+                field /gr u32:2
+            }.
+    if eq /verb /dcHostInterruptionTermination
+        const u64/dp skipAllComments /tokens add /p u64:1.
+        const dc/dt dcAtOr /tokens /dp dc:0.
+        let u8/code u8:0.
+        if eq /dt /dcCapabilityDecisionDeny
+            set /code u8:1.
+        elif eq /dt /dcCapabilityDecisionBreakOutResumeNext
+            set /code u8:2.
+        else
+            return
+                tupNew:
+                    false b"Invalid Dc 1952 termination decision"
+                    /zeroR /pos
+                }.
+        return
+            tupNew:
+                true b""
+                structNew replayHostResp:
+                    kindTag: u8:2
+                    payloadBytes: b""
+                    numVal: u64:0
+                    decisionCode: /code
+                }
+                add /dp u64:1
+            }.
+    if eq /verb /dcExternalHostStepInterruption
+        const u64/kp skipAllComments /tokens add /p u64:1.
+        if ne dcAtOr /tokens /kp dc:0 } /dcBeginKvPair
+            return
+                tupNew:
+                    false b"Expected Dc 514 in Dc 1953 pair" /zeroR
+                    /pos
+                }.
+        const tup: b u64 u64 }/sr
+            readNaturalU64At /tokens add /kp u64:1.
+        if not field /sr u32:0
+            return
+                tupNew:
+                    false b"Malformed step count in Dc 1953" /zeroR
+                    /pos
+                }.
+        const u64/sp skipAllComments /tokens field /sr u32:2.
+        if ne dcAtOr /tokens /sp dc:0 } /dcListElementSeparator
+            return
+                tupNew:
+                    false b"Expected Dc 312 separator in Dc 1953"
+                    /zeroR /pos
+                }.
+        const u64/dp skipAllComments /tokens add /sp u64:1.
+        const dc/dt dcAtOr /tokens /dp dc:0.
+        let u8/code u8:255.
+        if eq /dt /dcCapabilityDecisionAllow
+            set /code u8:0.
+        elif eq /dt /dcCapabilityDecisionDeny
+            set /code u8:1.
+        elif eq /dt /dcCapabilityDecisionBreakOutResumeNext
+            set /code u8:2.
+        if eq /code u8:255
+            return
+                tupNew:
+                    false b"Invalid decision in Dc 1953" /zeroR /pos
+                }.
+        const u64/ep skipAllComments /tokens add /dp u64:1.
+        if ne dcAtOr /tokens /ep dc:0 } /dcEndKvPair
+            return
+                tupNew:
+                    false b"Expected Dc 515 closing Dc 1953" /zeroR
+                    /pos
+                }.
+        return
+            tupNew:
+                true b""
+                structNew replayHostResp:
+                    kindTag: u8:3
+                    payloadBytes: b""
+                    numVal: field /sr u32:1
+                    decisionCode: /code
+                }
+                add /ep u64:1
+            }.
+    tupNew:
+        false b"Unknown Dc 1949 host response variant" /zeroR /pos
+    }.
+
+: Decodes a `Dc 1943`..`Dc 1944` `WasmReplayLog` token sequence
+: (supporting both schema v1 `.dcmm` payloads and schema v2 headerless
+: mailbox payloads).
+pub v/replayLogParseRes/parseWasmReplayLogTokens l/dc/tokens
+    const u64/n len /tokens.
+    let u64/p skipAllComments /tokens u64:0.
+    if
+        or
+            ge /p /n
+            ne
+                dcAtOr /tokens /p dc:0
+                /dcBeginDocumentReplaySession
+        return
+            replayLogParseRes:err
+                errRecord b"Expected opening Dc 1943 in replay log".
+    set /p skipAllComments /tokens add /p u64:1.
+    if ne dcAtOr /tokens /p dc:0 } /dcExecutionReplaySchemaVersion
+        return
+            replayLogParseRes:err
+                errRecord b"Expected Dc 1945 schema version".
+    const tup: b u64 u64 }/vr readNaturalU64At /tokens add /p u64:1.
+    if
+        or
+            not field /vr u32:0
+            or
+                lt field /vr u32:1 } u64:1
+                gt field /vr u32:1 } u64:2
+        return
+            replayLogParseRes:err
+                errRecord
+                    b"Unsupported Dc 1945 replay schema version".
+    const u32/schemaVer
+        match conv u32: field /vr u32:1
+            case ok u32/v: /v.
+            case err error/_e: u32:0.
+    set /p skipAllComments /tokens field /vr u32:2.
+    if ne dcAtOr /tokens /p dc:0 } /dcExecutionKernelPin
+        return
+            replayLogParseRes:err
+                errRecord b"Expected Dc 1946 execution kernel pin".
+    set /p skipAllComments /tokens add /p u64:1.
+    let b/hasPin false.
+    let u128/pinId u128:0.
+    if eq dcAtOr /tokens /p dc:0 } /dcOptionalAbsent
+        set /p add /p u64:1.
+    else
+        match parsePinDescriptionAt /tokens /p
+            case some u128Step/ps:
+                set /hasPin true.
+                set /pinId field /ps val:.
+                set /p field /ps nextPos:.
+            case err l/dc/eToks:
+                return replayLogParseRes:err /eToks.
+            case none:
+                return
+                    replayLogParseRes:err
+                        errRecord
+                            b"Invalid Dc 1946 execution kernel pin".
+    set /p skipAllComments /tokens /p.
+    if ne dcAtOr /tokens /p dc:0 } /dcEffectiveResourceLimitsConfig
+        return
+            replayLogParseRes:err
+                errRecord b"Expected Dc 1947 resource limits config".
+    const tup: b l/u8 u64 }/cfgR readDataFrameAt /tokens add /p u64:1.
+    if not field /cfgR u32:0
+        return
+            replayLogParseRes:err
+                errRecord b"Malformed Dc 1947 binary limits payload".
+    const tup: b l/u8 }/cfgVal
+        validateCanonicalLimitsBytes field /cfgR u32:1.
+    if
+        or
+            not field /cfgVal u32:0
+            ne len field /cfgR u32:1 } u64:76
+        return
+            replayLogParseRes:err
+                errRecord b"Invalid 76-byte Dc 1947 limits snapshot".
+    set /p skipAllComments /tokens field /cfgR u32:2.
+    if ne dcAtOr /tokens /p dc:0 } /dcExecutionSessionInitialInput
+        return
+            replayLogParseRes:err
+                errRecord b"Expected Dc 1948 initial input".
+    const tup: b l/u8 u64 }/inR readDataFrameAt /tokens add /p u64:1.
+    if not field /inR u32:0
+        return
+            replayLogParseRes:err
+                errRecord b"Malformed Dc 1948 binary input payload".
+    const tup: b l/u8 }/normIn
+        normalizeReplayMailboxBytes /schemaVer field /inR u32:1.
+    if not field /normIn u32:0
+        return
+            replayLogParseRes:err
+                errRecord b"Invalid Dc 1948 v1 DcMM header".
+    set /p skipAllComments /tokens field /inR u32:2.
+    let buf/replayHostResp/resps bufNew replayHostResp: u64:8.
+    while
+        and
+            lt /p /n
+            eq
+                dcAtOr /tokens /p dc:0
+                /dcRecordedHostInterruptionResponse
+        const tup: b l/u8 replayHostResp u64 }/rr
+            parseOneHostResp /tokens add /p u64:1 } /schemaVer.
+        if not field /rr u32:0
+            return
+                replayLogParseRes:err errRecord field /rr u32:1.
+        bufPush /resps field /rr u32:2.
+        set /p skipAllComments /tokens field /rr u32:3.
+    if
+        or
+            ge /p /n
+            ne
+                dcAtOr /tokens /p dc:0
+                /dcEndDocumentReplaySession
+        return
+            replayLogParseRes:err
+                errRecord b"Expected closing Dc 1944 in replay log".
+    const u64/endP skipAllComments /tokens add /p u64:1.
+    if ne /endP /n
+        return
+            replayLogParseRes:err
+                errRecord
+                    b"Unexpected trailing tokens after Dc 1944".
+    replayLogParseRes:ok
+        structNew parsedReplayLog:
+            schemaVersion: /schemaVer
+            hasKernelPin: /hasPin
+            kernelPinId: /pinId
+            effectiveConfigBytes: field /cfgVal u32:1
+            initialInputBytes: field /normIn u32:1
+            hostResponses: bufFreeze /resps
+        }.
+
+: Encodes `log` as a canonical schema v2 (`Dc 1945 = 2`) headerless
+: `Dc 1943`..`Dc 1944` token sequence.
+pub v/l/dc/encodeWasmReplayLogV2Tokens parsedReplayLog/log
+    let buf/dc/out bufNew dc: u64:128.
+    bufPush /out /dcBeginDocumentReplaySession.
+    bufPush /out /dcExecutionReplaySchemaVersion.
+    bufExtend /out tokDcNumberU64 u64:2.
+    bufPush /out /dcExecutionKernelPin.
+    if field /log hasKernelPin:
+        bufPush /out /dcGlobalGraphSystemBlockMostRecentNodeId.
+        bufPush /out dcFromU128 field /log kernelPinId:.
+    else
+        bufPush /out /dcOptionalAbsent.
+    bufPush /out /dcEffectiveResourceLimitsConfig.
+    bufExtend /out tokBinaryBytes field /log effectiveConfigBytes:.
+    bufPush /out /dcExecutionSessionInitialInput.
+    bufExtend /out tokBinaryBytes field /log initialInputBytes:.
+    foreach replayHostResp/r: field /log hostResponses:
+        bufPush /out /dcRecordedHostInterruptionResponse.
+        const u8/kt field /r kindTag:.
+        if eq /kt u8:0
+            bufPush /out /dcHostCapabilityResponse.
+            bufExtend /out tokBinaryBytes field /r payloadBytes:.
+        elif eq /kt u8:1
+            bufPush /out /dcHostComputeQuotaGrant.
+            bufExtend /out tokDcNumberU64 field /r numVal:.
+        elif eq /kt u8:2
+            bufPush /out /dcHostInterruptionTermination.
+            bufPush /out
+                if eq field /r decisionCode: } u8:1
+                    /dcCapabilityDecisionDeny.
+                else
+                    /dcCapabilityDecisionBreakOutResumeNext.
+        else
+            bufPush /out /dcExternalHostStepInterruption.
+            bufPush /out /dcBeginKvPair.
+            bufExtend /out tokDcNumberU64 field /r numVal:.
+            bufPush /out /dcListElementSeparator.
+            const u8/dcCode field /r decisionCode:.
+            bufPush /out
+                if eq /dcCode u8:0
+                    /dcCapabilityDecisionAllow.
+                elif eq /dcCode u8:1
+                    /dcCapabilityDecisionDeny.
+                else
+                    /dcCapabilityDecisionBreakOutResumeNext.
+            bufPush /out /dcEndKvPair.
+    bufPush /out /dcEndDocumentReplaySession.
+    bufFreeze /out.
+
+: Truncates `log` to at most `maxHostResponses` recorded host
+: interruption responses for interactive diverging "time machine"
+: prefix replay.
+pub v/parsedReplayLog/sliceReplayLogPrefix parsedReplayLog/log
+        u64/maxHostResponses
+    const l/replayHostResp/all field /log hostResponses:.
+    if ge /maxHostResponses len /all } return /log.
+    const l/replayHostResp/pref
+        match slice /all u64:0 /maxHostResponses
+            case some l/replayHostResp/s: /s.
+            case none: l/replayHostResp: }.
+    with /log hostResponses: /pref.
+
+: Validates and normalizes a `WasmReplayLog` (`Dc 1943`..`Dc 1944`)
+: `dcs` document into canonical schema v2 tokens (or an error record).
+pub v/dcs/normalizeWasmReplayLogDcs dcs/doc
+    match parseWasmReplayLogTokens dcsToList /doc
+        case ok parsedReplayLog/log:
+            dcsFromList encodeWasmReplayLogV2Tokens /log.
+        case err l/dc/eToks:
+            dcsFromList /eToks.
