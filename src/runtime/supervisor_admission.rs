@@ -1840,4 +1840,61 @@ pub v/l/u8/step l/u8/input
 
         Ok(())
     }
+
+    #[crate::ctb_test]
+    fn test_mixed_wasm_stream_eval_and_bare_opcode_literal_passthrough()
+    -> Result<()> {
+        let resolver = ctb_formats_dcstring::syntax::default_syntax_resolver();
+        let wasm_sub = build_minimal_constant_output_wasm_doc(b'W', 0)?;
+        let wasm_chars: Vec<DcChar> = wasm_sub.to_dc_string()?.chars().collect();
+
+        let mut mixed_doc = DcMstring::new();
+        mixed_doc.push_char(dc::DC_BEGIN_DOCUMENT);
+        mixed_doc.push_str("A:");
+        for &ch in &wasm_chars {
+            mixed_doc.push_char(ch);
+        }
+        mixed_doc.push_str(":");
+        // Bare unframed WASM opcodes (Dc 647..648) and stray uncompiled code token (Dc 2242)
+        // must pass through literally in forgiving mixed-document evaluation.
+        mixed_doc.push_char(DcChar::from_short(647));
+        mixed_doc.push_char(DcChar::from_short(648));
+        mixed_doc.push_char(DcChar::from_short(2242));
+        mixed_doc.push_str(":Z");
+        // Trailing unclosed Dc 1927 inside Dc 235..Dc 236 must also pass through literally.
+        mixed_doc.push_char(dc::DC_BEGIN_WASM_PROGRAM);
+        mixed_doc.push_char(dc::DC_END_DOCUMENT);
+
+        let high_adm = SystemSupervisorAdmission::admit_cli_execution_kernel()?;
+        let mut ctx = ExecutionContext::new(false)
+            .with_system_supervisor_admission(high_adm);
+        let empty_in = DcMstring::new();
+        let trace = ctx.execute_dc_document_default_with_trace(
+            &mixed_doc,
+            &empty_in,
+            resolver.as_ref(),
+        )?;
+        assert!(
+            !trace.result.broke_out_early,
+            "Mixed WASM + bare-opcode document broke out early: {:?}",
+            trace.events
+        );
+
+        let out_chars: Vec<DcChar> =
+            trace.result.output.to_dc_string()?.chars().collect();
+        let expected: Vec<DcChar> = vec![
+            DcChar::from_u128(u128::from(b'A')),
+            DcChar::from_u128(u128::from(b':')),
+            DcChar::from_u128(u128::from(b'W')),
+            DcChar::from_u128(u128::from(b':')),
+            DcChar::from_short(647),
+            DcChar::from_short(648),
+            DcChar::from_short(2242),
+            DcChar::from_u128(u128::from(b':')),
+            DcChar::from_u128(u128::from(b'Z')),
+            dc::DC_BEGIN_WASM_PROGRAM,
+        ];
+        assert_eq!(out_chars, expected);
+        Ok(())
+    }
 }
