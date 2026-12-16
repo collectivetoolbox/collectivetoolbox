@@ -834,6 +834,8 @@ If you don't understand why that diff is missing the point of this lint, re-read
     );
     let (checked_length_files, file_length_violations) =
         file_length::check_slices(
+            &header_rs_files,
+            &c_asm_files,
             &stagel_files,
             &em3_files,
             &js_files,
@@ -842,7 +844,7 @@ If you don't understand why that diff is missing the point of this lint, re-read
         )?;
     if file_length_violations.is_empty() {
         println!(
-            "file-length lint passed ({checked_length_files} .sl3/.sr3/.em3/.js/Python/Shell files checked)."
+            "file-length lint passed ({checked_length_files} .rs/.c/.sl3/.sr3/.em3/.js/Python/Shell files checked)."
         );
     } else {
         any_failure = true;

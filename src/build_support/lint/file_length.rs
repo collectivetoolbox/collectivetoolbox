@@ -20,9 +20,9 @@ with this program.  If not, see <https://www.gnu.org/licenses/>.
 //! Linter rule enforcing that non-generated source files stay under
 //! `MAX_SOURCE_FILE_LINES` (2000 lines).
 //!
-//! Currently covers `.sl3`, `.sr3`, `.em3`, `.js`/`.mjs`/`.cjs`/`.jsx`,
+//! Currently covers `.rs`, `.c`, `.sl3`, `.sr3`, `.em3`, `.js`/`.mjs`/`.cjs`/`.jsx`,
 //! Python (`.py`), and Shell scripts (`.sh`, `.bash`, and extensionless `#!`
-//! scripts). Rust and Scheme files are intentionally excluded for now.
+//! scripts). Scheme files are intentionally excluded for now.
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -89,23 +89,33 @@ pub fn check_paths(paths: &[&PathBuf]) -> Result<(usize, Vec<FileLengthViolation
     Ok((checked, violations))
 }
 
-/// Checks already-discovered `.sl3`/`.sr3`, `.em3`, `.js`, Python, and Shell
-/// file slices without cloning them.
+/// Checks already-discovered `.rs`, `.c`, `.sl3`/`.sr3`, `.em3`, `.js`, Python, and
+/// Shell file slices without cloning them.
 pub fn check_slices(
+    rs_files: &[PathBuf],
+    c_asm_files: &[PathBuf],
     stagel_files: &[PathBuf],
     em3_files: &[PathBuf],
     js_files: &[PathBuf],
     python_files: &[PathBuf],
     shell_files: &[PathBuf],
 ) -> Result<(usize, Vec<FileLengthViolation>)> {
+    let c_files: Vec<&PathBuf> = c_asm_files
+        .iter()
+        .filter(|p| p.extension().is_some_and(|e| e == "c"))
+        .collect();
     let mut paths: Vec<&PathBuf> = Vec::with_capacity(
-        stagel_files
+        rs_files
             .len()
+            .saturating_add(c_files.len())
+            .saturating_add(stagel_files.len())
             .saturating_add(em3_files.len())
             .saturating_add(js_files.len())
             .saturating_add(python_files.len())
             .saturating_add(shell_files.len()),
     );
+    paths.extend(rs_files);
+    paths.extend(c_files);
     paths.extend(stagel_files);
     paths.extend(em3_files);
     paths.extend(js_files);
@@ -114,12 +124,14 @@ pub fn check_slices(
     check_paths(&paths)
 }
 
-/// Checks all already-discovered `.sl3`, `.sr3`, `.em3`, `.js`, Python, and Shell
-/// files from `headers::DiscoveredFiles`.
+/// Checks all already-discovered `.rs`, `.c`, `.sl3`, `.sr3`, `.em3`, `.js`, Python,
+/// and Shell files from `headers::DiscoveredFiles`.
 pub fn check_discovered_files(
     discovered: &headers::DiscoveredFiles,
 ) -> Result<(usize, Vec<FileLengthViolation>)> {
     check_slices(
+        &discovered.rs_files,
+        &discovered.c_asm_files,
         &discovered.stagel_files,
         &discovered.em3_files,
         &discovered.js_files,
@@ -144,7 +156,7 @@ pub fn run(workspace_root: &Path) -> Result<()> {
     let (checked, violations) = check_workspace(workspace_root)?;
     if violations.is_empty() {
         println!(
-            "file-length lint passed ({checked} .sl3/.sr3/.em3/.js/Python/Shell files checked)."
+            "file-length lint passed ({checked} .rs/.c/.sl3/.sr3/.em3/.js/Python/Shell files checked)."
         );
         Ok(())
     } else {
