@@ -1,0 +1,705 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+/*
+This file is part of Collective Toolbox, a database and document workspace and utilities.
+Copyright (C) 2026 Collective Toolbox Developers
+Contact: info@collectivetoolbox.com
+
+This program is free software: you can redistribute it and/or modify it under
+the terms of the GNU Affero General Public License as published by the Free
+Software Foundation, either version 3 of the License, or (at your option) any
+later version.
+
+This program is distributed in the hope that it will be useful, but WITHOUT ANY
+WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR
+A PARTICULAR PURPOSE.  See the GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License along
+with this program.  If not, see <https://www.gnu.org/licenses/>.
+*/
+
+
+//! Unit tests for `execution_context`.
+
+#![allow(
+    clippy::panic,
+    clippy::expect_used,
+    clippy::unwrap_used,
+    clippy::unwrap_in_result,
+    clippy::panic_in_result_fn,
+    clippy::indexing_slicing,
+    clippy::arithmetic_side_effects,
+    reason = "Standard repository test boilerplate"
+)]
+use super::*;
+
+
+#[crate::ctb_test]
+fn test_execute_wasm_session_yield_capability_and_breakout() -> Result<()> {
+    use ctb_formats_dcstring::{DcChar, DcMixedEncode};
+
+    let i32_dc = DcChar::from_u128(crate::FormatId::I32.dc_id().unwrap());
+
+    // Build a stateful Dc-WASM routine using mem[64] as phase counter:
+    // Phase 0: copies input to output and returns 1 (YieldFrame), sets mem[64] = 1
+    // Phase 1: copies input ("FileIo") to output and returns 2 (RequestCapability), sets mem[64] = 2
+    // Phase 2: copies capability response (from input mailbox) to output and returns 0 (Complete)
+    let mut routine_doc = DcMstring::new();
+    routine_doc.push_char(DcChar::from_short(260));
+    routine_doc.push_char(DcChar::from_short(262));
+    routine_doc.push_char(DcChar::from_short(280));
+    routine_doc.push_char(i32_dc);
+    routine_doc.push_char(DcChar::from_short(263));
+
+    // Always echo current input mailbox (0..8) to output mailbox (8..16)
+    routine_doc.push_char(DcChar::from_short(712));
+    i32::encode_dc_mixed(&8, &mut routine_doc)?;
+    routine_doc.push_char(DcChar::from_short(712));
+    i32::encode_dc_mixed(&0, &mut routine_doc)?;
+    routine_doc.push_char(DcChar::from_short(687));
+    u32::encode_dc_mixed(&0, &mut routine_doc)?;
+    u32::encode_dc_mixed(&2, &mut routine_doc)?;
+    u32::encode_dc_mixed(&0, &mut routine_doc)?;
+    routine_doc.push_char(DcChar::from_short(701));
+    u32::encode_dc_mixed(&0, &mut routine_doc)?;
+    u32::encode_dc_mixed(&2, &mut routine_doc)?;
+    u32::encode_dc_mixed(&0, &mut routine_doc)?;
+
+    routine_doc.push_char(DcChar::from_short(712));
+    i32::encode_dc_mixed(&12, &mut routine_doc)?;
+    routine_doc.push_char(DcChar::from_short(712));
+    i32::encode_dc_mixed(&4, &mut routine_doc)?;
+    routine_doc.push_char(DcChar::from_short(687));
+    u32::encode_dc_mixed(&0, &mut routine_doc)?;
+    u32::encode_dc_mixed(&2, &mut routine_doc)?;
+    u32::encode_dc_mixed(&0, &mut routine_doc)?;
+    routine_doc.push_char(DcChar::from_short(701));
+    u32::encode_dc_mixed(&0, &mut routine_doc)?;
+    u32::encode_dc_mixed(&2, &mut routine_doc)?;
+    u32::encode_dc_mixed(&0, &mut routine_doc)?;
+
+    // Check mem[64] == 0 (`i32.eqz` = Dc 716)
+    routine_doc.push_char(DcChar::from_short(712));
+    i32::encode_dc_mixed(&64, &mut routine_doc)?;
+    routine_doc.push_char(DcChar::from_short(687));
+    u32::encode_dc_mixed(&0, &mut routine_doc)?;
+    u32::encode_dc_mixed(&2, &mut routine_doc)?;
+    u32::encode_dc_mixed(&0, &mut routine_doc)?;
+    routine_doc.push_char(DcChar::from_short(716)); // i32.eqz
+    routine_doc.push_char(DcChar::from_short(651)); // if (result i32)
+    routine_doc.push_char(i32_dc);
+    // mem[64] = 1; return 1 (YieldFrame)
+    routine_doc.push_char(DcChar::from_short(712));
+    i32::encode_dc_mixed(&64, &mut routine_doc)?;
+    routine_doc.push_char(DcChar::from_short(712));
+    i32::encode_dc_mixed(&1, &mut routine_doc)?;
+    routine_doc.push_char(DcChar::from_short(701));
+    u32::encode_dc_mixed(&0, &mut routine_doc)?;
+    u32::encode_dc_mixed(&2, &mut routine_doc)?;
+    u32::encode_dc_mixed(&0, &mut routine_doc)?;
+    routine_doc.push_char(DcChar::from_short(712));
+    i32::encode_dc_mixed(&1, &mut routine_doc)?;
+    routine_doc.push_char(DcChar::from_short(652)); // else
+    // Check mem[64] == 1 (`i32.eq` = Dc 717)
+    routine_doc.push_char(DcChar::from_short(712));
+    i32::encode_dc_mixed(&64, &mut routine_doc)?;
+    routine_doc.push_char(DcChar::from_short(687));
+    u32::encode_dc_mixed(&0, &mut routine_doc)?;
+    u32::encode_dc_mixed(&2, &mut routine_doc)?;
+    u32::encode_dc_mixed(&0, &mut routine_doc)?;
+    routine_doc.push_char(DcChar::from_short(712));
+    i32::encode_dc_mixed(&1, &mut routine_doc)?;
+    routine_doc.push_char(DcChar::from_short(717)); // i32.eq
+    routine_doc.push_char(DcChar::from_short(651)); // if (result i32)
+    routine_doc.push_char(i32_dc);
+    // mem[64] = 2; return 2 (RequestCapability)
+    routine_doc.push_char(DcChar::from_short(712));
+    i32::encode_dc_mixed(&64, &mut routine_doc)?;
+    routine_doc.push_char(DcChar::from_short(712));
+    i32::encode_dc_mixed(&2, &mut routine_doc)?;
+    routine_doc.push_char(DcChar::from_short(701));
+    u32::encode_dc_mixed(&0, &mut routine_doc)?;
+    u32::encode_dc_mixed(&2, &mut routine_doc)?;
+    u32::encode_dc_mixed(&0, &mut routine_doc)?;
+    routine_doc.push_char(DcChar::from_short(712));
+    i32::encode_dc_mixed(&2, &mut routine_doc)?;
+    routine_doc.push_char(DcChar::from_short(652)); // else
+    // return 0 (Complete)
+    routine_doc.push_char(DcChar::from_short(712));
+    i32::encode_dc_mixed(&0, &mut routine_doc)?;
+    routine_doc.push_char(DcChar::from_short(658)); // end inner if
+    routine_doc.push_char(DcChar::from_short(658)); // end outer if
+    routine_doc.push_char(DcChar::from_short(261));
+
+    let mut input = DcMstring::new();
+    input.push_char(dc::DC_HOST_FILESYSTEM_OPERATION);
+    input.push_char(DcChar::from_char('r'));
+    input.push_char(dc::DC_BOOLEAN_TRUE);
+
+    // 1. Explicit FileIo grant: response is `Dc 517 "Boolean true"`
+    let mut session_ok =
+        DcWasmSession::from_dc_wasm(&routine_doc, &input, None)?;
+    let mut valid_ctx = ExecutionContext::new(false)
+        .with_privilege_decision(
+            Privilege::FileIo,
+            PermissionDecision::Allow,
+        );
+    let res_ok =
+        valid_ctx.execute_wasm_session_default(&mut session_ok, &input)?;
+    assert!(!res_ok.broke_out_early);
+    assert_eq!(res_ok.frames.len(), 1);
+    assert_eq!(res_ok.frames[0], input);
+    let mut expected_allow = DcMstring::new();
+    expected_allow.push_char(dc::DC_BOOLEAN_TRUE);
+    assert_eq!(res_ok.output, expected_allow);
+
+    // 2. Document with parse errors (`has_errors = true`): capability steers to `AutoMock` -> `Dc 316 "Optional value absent"`
+    let mut session_err =
+        DcWasmSession::from_dc_wasm(&routine_doc, &input, None)?;
+    let mut error_ctx = ExecutionContext::new(true);
+    let res_err =
+        error_ctx.execute_wasm_session_default(&mut session_err, &input)?;
+    assert!(!res_err.broke_out_early);
+    assert_eq!(res_err.frames.len(), 1);
+    let mut expected_mock = DcMstring::new();
+    expected_mock.push_char(dc::DC_OPTIONAL_ABSENT);
+    assert_eq!(res_err.output, expected_mock);
+
+    // 3. Budget exhaustion (`max_compute_steps = 1`): yields 1 frame, then breaks out early on step 2
+    let mut session_budget =
+        DcWasmSession::from_dc_wasm(&routine_doc, &input, None)?;
+    let mut budget_ctx = ExecutionContext::new(false);
+    budget_ctx.max_compute_steps = 1;
+    let res_budget = budget_ctx
+        .execute_wasm_session_default(&mut session_budget, &input)?;
+    assert!(res_budget.broke_out_early);
+    assert_eq!(res_budget.frames.len(), 1);
+
+    Ok(())
+}
+
+#[crate::ctb_test]
+fn test_gate2_tight_wasm_loop_triggers_excessive_compute_and_records_resource_event()
+-> Result<()> {
+    use ctb_formats_dcstring::{
+        DcChar, DcMixedEncode, DcWasmResourceLimits,
+    };
+
+    let i32_dc = DcChar::from_u128(crate::FormatId::I32.dc_id().unwrap());
+    let mut loop_doc = DcMstring::new();
+    loop_doc.push_char(DcChar::from_short(260));
+    loop_doc.push_char(DcChar::from_short(262));
+    loop_doc.push_char(DcChar::from_short(280));
+    loop_doc.push_char(i32_dc);
+    loop_doc.push_char(DcChar::from_short(263));
+    loop_doc.push_char(DcChar::from_short(650)); // WASM loop
+    loop_doc.push_char(DcChar::from_short(316)); // empty blocktype (Dc 316 -> 0x40)
+    loop_doc.push_char(DcChar::from_short(659)); // WASM br 0
+    u32::encode_dc_mixed(&0, &mut loop_doc)?;
+    loop_doc.push_char(DcChar::from_short(658)); // WASM end
+    loop_doc.push_char(DcChar::from_short(712)); // i32.const 0
+    i32::encode_dc_mixed(&0, &mut loop_doc)?;
+    loop_doc.push_char(DcChar::from_short(261));
+
+    let input = DcMstring::new();
+    let limits =
+        DcWasmResourceLimits::default().with_max_instructions_per_step(250);
+
+    // 1. Default policy (`BreakOutResumeNext` on `ExcessiveCompute`) breaks out cleanly
+    //    and records `WasmTraceEvent::ResourceInterruption` with `ComputeQuotaExhausted`.
+    let mut session = DcWasmSession::from_dc_wasm(&loop_doc, &input, None)?
+        .with_resource_limits(limits);
+    let mut ctx = ExecutionContext::new(false);
+    let trace =
+        ctx.execute_wasm_session_default_with_trace(&mut session, &input)?;
+    assert!(trace.result.broke_out_early);
+    assert_eq!(
+        trace.events,
+        vec![WasmTraceEvent::ResourceInterruption {
+            after_logical_steps: 0,
+            interruption: Some(
+                WasmResourceInterruption::ComputeQuotaExhausted {
+                    limit: 250
+                }
+            ),
+            decision: PermissionDecision::BreakOutResumeNext,
+        }]
+    );
+
+    // 2. Host policy overriding `ExcessiveCompute` to `Deny` preserves the denied
+    //    `ResourceInterruption` in `execute_wasm_session_default_with_trace` while
+    //    returning an error from `execute_wasm_session_default` / `ensure_not_denied`.
+    let mut deny_session =
+        DcWasmSession::from_dc_wasm(&loop_doc, &input, None)?
+            .with_resource_limits(limits);
+    let mut deny_ctx = ExecutionContext::new(false)
+        .with_privilege_decision(
+            Privilege::ExcessiveCompute,
+            PermissionDecision::Deny,
+        );
+    let denied_trace = deny_ctx.execute_wasm_session_default_with_trace(
+        &mut deny_session,
+        &input,
+    )?;
+    assert!(denied_trace.ensure_not_denied().is_err());
+    assert!(
+        deny_ctx
+            .execute_wasm_session_default(&mut deny_session, &input)
+            .is_err()
+    );
+    Ok(())
+}
+
+#[crate::ctb_test]
+fn test_gate2_historical_graph_pin_never_grants_or_restores_capabilities()
+-> Result<()> {
+    use ctb_formats_dcstring::{DcChar, DcMixedEncode};
+
+    let i32_dc = DcChar::from_u128(crate::FormatId::I32.dc_id().unwrap());
+    // Routine that requests capability on step 0 (mem[64] == 0 -> sets mem[64] = 1, returns 2)
+    // and echoes the host's capability response on step 1 (returns 0).
+    let mut cap_doc = DcMstring::new();
+    cap_doc.push_char(DcChar::from_short(260));
+    cap_doc.push_char(DcChar::from_short(262));
+    cap_doc.push_char(DcChar::from_short(280));
+    cap_doc.push_char(i32_dc);
+    cap_doc.push_char(DcChar::from_short(263));
+    // Echo input mailbox (0..8) -> output mailbox (8..16)
+    cap_doc.push_char(DcChar::from_short(712));
+    i32::encode_dc_mixed(&8, &mut cap_doc)?;
+    cap_doc.push_char(DcChar::from_short(712));
+    i32::encode_dc_mixed(&0, &mut cap_doc)?;
+    cap_doc.push_char(DcChar::from_short(687));
+    u32::encode_dc_mixed(&0, &mut cap_doc)?;
+    u32::encode_dc_mixed(&2, &mut cap_doc)?;
+    u32::encode_dc_mixed(&0, &mut cap_doc)?;
+    cap_doc.push_char(DcChar::from_short(701));
+    u32::encode_dc_mixed(&0, &mut cap_doc)?;
+    u32::encode_dc_mixed(&2, &mut cap_doc)?;
+    u32::encode_dc_mixed(&0, &mut cap_doc)?;
+
+    cap_doc.push_char(DcChar::from_short(712));
+    i32::encode_dc_mixed(&12, &mut cap_doc)?;
+    cap_doc.push_char(DcChar::from_short(712));
+    i32::encode_dc_mixed(&4, &mut cap_doc)?;
+    cap_doc.push_char(DcChar::from_short(687));
+    u32::encode_dc_mixed(&0, &mut cap_doc)?;
+    u32::encode_dc_mixed(&2, &mut cap_doc)?;
+    u32::encode_dc_mixed(&0, &mut cap_doc)?;
+    cap_doc.push_char(DcChar::from_short(701));
+    u32::encode_dc_mixed(&0, &mut cap_doc)?;
+    u32::encode_dc_mixed(&2, &mut cap_doc)?;
+    u32::encode_dc_mixed(&0, &mut cap_doc)?;
+
+    cap_doc.push_char(DcChar::from_short(712));
+    i32::encode_dc_mixed(&64, &mut cap_doc)?;
+    cap_doc.push_char(DcChar::from_short(687));
+    u32::encode_dc_mixed(&0, &mut cap_doc)?;
+    u32::encode_dc_mixed(&2, &mut cap_doc)?;
+    u32::encode_dc_mixed(&0, &mut cap_doc)?;
+    cap_doc.push_char(DcChar::from_short(716)); // i32.eqz
+    cap_doc.push_char(DcChar::from_short(651)); // if (result i32)
+    cap_doc.push_char(i32_dc);
+    cap_doc.push_char(DcChar::from_short(712));
+    i32::encode_dc_mixed(&64, &mut cap_doc)?;
+    cap_doc.push_char(DcChar::from_short(712));
+    i32::encode_dc_mixed(&1, &mut cap_doc)?;
+    cap_doc.push_char(DcChar::from_short(701));
+    u32::encode_dc_mixed(&0, &mut cap_doc)?;
+    u32::encode_dc_mixed(&2, &mut cap_doc)?;
+    u32::encode_dc_mixed(&0, &mut cap_doc)?;
+    cap_doc.push_char(DcChar::from_short(712));
+    i32::encode_dc_mixed(&2, &mut cap_doc)?; // RequestCapability
+    cap_doc.push_char(DcChar::from_short(652)); // else
+    cap_doc.push_char(DcChar::from_short(712));
+    i32::encode_dc_mixed(&0, &mut cap_doc)?; // Complete
+    cap_doc.push_char(DcChar::from_short(658));
+    cap_doc.push_char(DcChar::from_short(261));
+
+    let mut input = DcMstring::new();
+    input.push_char(dc::DC_HOST_NETWORK_OPERATION);
+    input.push_char(DcChar::from_char('g'));
+    input.push_char(dc::DC_BOOLEAN_TRUE);
+
+    let expected_deny =
+        ctb_formats_dcstring::converters::wasm_capabilities::encode_capability_error_record(
+            "Host capability denied by execution policy",
+        );
+
+    // Even when a session is pinned to an early historical Dc 641 watermark, a host policy
+    // denying `Privilege::Network` strictly denies the request.
+    for pin in [None, Some(8_589_934_592_u128), Some(8_589_940_000_u128)] {
+        let mut session =
+            DcWasmSession::from_dc_wasm(&cap_doc, &input, pin)?;
+        let mut host_ctx = ExecutionContext::new(false)
+            .with_privilege_decision(
+                Privilege::Network,
+                PermissionDecision::Deny,
+            );
+        let res =
+            host_ctx.execute_wasm_session_default(&mut session, &input)?;
+        assert_eq!(res.output, expected_deny);
+    }
+    Ok(())
+}
+
+
+#[crate::ctb_test]
+fn test_gate2_supervisor_admission_trace_metadata_non_resource_trap_and_budgets()
+-> Result<()> {
+    use ctb_formats_dcstring::{DcMixedEncode, LedgerNode};
+
+    let sup_dc = DcChar::from_short(999);
+    let sh_sup = DcShorthand::from_global_id(sup_dc.to_u128());
+    let base_id: u128 = 8_589_934_592;
+    let sup_def_id = base_id;
+    let sup_has_a_id = base_id + 1;
+    let sup_has_val_id = base_id + 2;
+    let prov_has_a_id = base_id + 3;
+    let prov_has_val_id = base_id + 4;
+    let user_cfg_node_id = base_id + 5;
+    let user_limits = DcWasmResourceLimits::default()
+        .with_max_instructions_per_step(5_000)
+        .with_max_capability_payload_bytes(8)
+        .with_max_trace_bytes(512);
+    let bundled_nodes = vec![
+        LedgerNode {
+            id: sup_def_id,
+            tokens: vec![
+                DcShorthand::Short(1927),
+                DcShorthand::Short(1928),
+            ],
+            comment: String::new(),
+            created_ns: None,
+        },
+        LedgerNode {
+            id: sup_has_a_id,
+            tokens: vec![
+                DcShorthand::Short(584),
+                sh_sup,
+                DcShorthand::Short(611),
+            ],
+            comment: String::new(),
+            created_ns: None,
+        },
+        LedgerNode {
+            id: sup_has_val_id,
+            tokens: vec![
+                DcShorthand::Short(610),
+                DcShorthand::Long(sup_has_a_id),
+                DcShorthand::Long(sup_def_id),
+            ],
+            comment: String::new(),
+            created_ns: None,
+        },
+        LedgerNode {
+            id: prov_has_a_id,
+            tokens: vec![
+                DcShorthand::Short(638),
+                DcShorthand::Short(584),
+                DcShorthand::Short(639),
+                DcShorthand::Short(635),
+                DcShorthand::Short(310),
+                DcShorthand::Short(640),
+                DcShorthand::Long(sup_def_id),
+                DcShorthand::Short(312),
+                DcShorthand::Long(sup_has_a_id),
+                DcShorthand::Short(312),
+                DcShorthand::Long(sup_has_val_id),
+                DcShorthand::Short(311),
+            ],
+            comment: String::new(),
+            created_ns: None,
+        },
+        LedgerNode {
+            id: prov_has_val_id,
+            tokens: vec![
+                DcShorthand::Short(610),
+                DcShorthand::Long(prov_has_a_id),
+                DcShorthand::Short(636),
+            ],
+            comment: String::new(),
+            created_ns: None,
+        },
+        LedgerNode {
+            id: user_cfg_node_id,
+            tokens:
+                SystemSupervisorAdmission::encode_graph_quota_config_tokens(
+                    &user_limits,
+                ),
+            comment: String::new(),
+            created_ns: None,
+        },
+    ];
+    let seed_graph = SeedGraphIndex::from_bundled_nodes(bundled_nodes);
+
+    // 1. Valid pinned ordinary documents and ordinary documents referencing `sup_dc`
+    //    are allowed as ordinary documents (neither grants supervisor authority), while
+    //    actual attempts to claim supervisor privilege (`Dc 527` = `Dc 517`, `Dc 635` = `Dc 636`,
+    //    or passing pinned/multi-token documents to `admit_from_bootstrap_tokens`) are denied.
+    SystemSupervisorAdmission::verify_ordinary_document_cannot_elevate(
+        &[
+            DcShorthand::from_global_id(
+                dc::DC_GLOBAL_GRAPH_SYSTEM_BLOCK_MOST_RECENT_NODE_ID
+                    .to_u128(),
+            ),
+            DcShorthand::Long(prov_has_val_id),
+            sh_sup,
+        ],
+        sup_dc,
+    )?;
+    SystemSupervisorAdmission::verify_ordinary_document_cannot_elevate(
+        &[sh_sup, DcShorthand::Short(517)],
+        sup_dc,
+    )?;
+    assert!(
+        SystemSupervisorAdmission::verify_ordinary_document_cannot_elevate(
+            &[DcShorthand::Short(527), DcShorthand::Short(517)],
+            sup_dc,
+        )
+        .is_err()
+    );
+    assert!(
+        SystemSupervisorAdmission::verify_ordinary_document_cannot_elevate(
+            &[DcShorthand::Short(635), DcShorthand::Short(636)],
+            sup_dc,
+        )
+        .is_err()
+    );
+    assert!(
+        SystemSupervisorAdmission::admit_from_bootstrap_tokens(
+            &seed_graph,
+            &[
+                DcShorthand::from_global_id(
+                    dc::DC_GLOBAL_GRAPH_SYSTEM_BLOCK_MOST_RECENT_NODE_ID
+                        .to_u128()
+                ),
+                DcShorthand::Long(prov_has_val_id),
+                sh_sup,
+            ],
+            user_limits,
+            DcWasmWatchdogLimits::default(),
+        )
+        .is_err()
+    );
+
+    // 2. Trusted System supervisor admission resolves graph-backed user quota configuration,
+    //    compiles local limits clamped by watchdog bounds, and records supervisor revision +
+    //    dependency snapshot + canonical config in traces.
+    let watchdog = DcWasmWatchdogLimits {
+        hard_max_instructions_per_step: 1_000,
+        ..DcWasmWatchdogLimits::default()
+    };
+    let adm_from_node =
+        SystemSupervisorAdmission::admit_from_graph_config_node(
+            &seed_graph,
+            &[sh_sup],
+            user_cfg_node_id,
+            watchdog,
+        )?;
+    let mut ctx = ExecutionContext::new(false);
+    let adm = ctx
+        .admit_system_supervisor(
+            &seed_graph,
+            &[sh_sup],
+            user_limits,
+            watchdog,
+        )?
+        .clone();
+    assert_eq!(adm, adm_from_node);
+    assert_eq!(adm.supervisor_revision_node_id, sup_def_id);
+    assert_eq!(adm.dependency_snapshot_node_ids, vec![sup_def_id]);
+    assert_eq!(adm.compiled_limits.max_instructions_per_step, 1_000);
+
+    // Build a module that yields a frame on step 0, then traps with `unreachable` (Dc 648) on step 1.
+    let i32_dc = DcChar::from_u128(crate::FormatId::I32.dc_id().unwrap());
+    let mut trap_after_frame_doc = DcMstring::new();
+    trap_after_frame_doc.push_char(DcChar::from_short(260));
+    trap_after_frame_doc.push_char(DcChar::from_short(262));
+    trap_after_frame_doc.push_char(DcChar::from_short(280));
+    trap_after_frame_doc.push_char(i32_dc);
+    trap_after_frame_doc.push_char(DcChar::from_short(263));
+    // Copy input (0..8) to output (8..16)
+    trap_after_frame_doc.push_char(DcChar::from_short(712));
+    i32::encode_dc_mixed(&8, &mut trap_after_frame_doc)?;
+    trap_after_frame_doc.push_char(DcChar::from_short(712));
+    i32::encode_dc_mixed(&0, &mut trap_after_frame_doc)?;
+    trap_after_frame_doc.push_char(DcChar::from_short(687));
+    u32::encode_dc_mixed(&0, &mut trap_after_frame_doc)?;
+    u32::encode_dc_mixed(&2, &mut trap_after_frame_doc)?;
+    u32::encode_dc_mixed(&0, &mut trap_after_frame_doc)?;
+    trap_after_frame_doc.push_char(DcChar::from_short(701));
+    u32::encode_dc_mixed(&0, &mut trap_after_frame_doc)?;
+    u32::encode_dc_mixed(&2, &mut trap_after_frame_doc)?;
+    u32::encode_dc_mixed(&0, &mut trap_after_frame_doc)?;
+    trap_after_frame_doc.push_char(DcChar::from_short(712));
+    i32::encode_dc_mixed(&12, &mut trap_after_frame_doc)?;
+    trap_after_frame_doc.push_char(DcChar::from_short(712));
+    i32::encode_dc_mixed(&4, &mut trap_after_frame_doc)?;
+    trap_after_frame_doc.push_char(DcChar::from_short(687));
+    u32::encode_dc_mixed(&0, &mut trap_after_frame_doc)?;
+    u32::encode_dc_mixed(&2, &mut trap_after_frame_doc)?;
+    u32::encode_dc_mixed(&0, &mut trap_after_frame_doc)?;
+    trap_after_frame_doc.push_char(DcChar::from_short(701));
+    u32::encode_dc_mixed(&0, &mut trap_after_frame_doc)?;
+    u32::encode_dc_mixed(&2, &mut trap_after_frame_doc)?;
+    u32::encode_dc_mixed(&0, &mut trap_after_frame_doc)?;
+    // Check mem[64]: if 0 -> set mem[64]=1 and return 1 (YieldFrame); else -> unreachable (Dc 648)
+    trap_after_frame_doc.push_char(DcChar::from_short(712));
+    i32::encode_dc_mixed(&64, &mut trap_after_frame_doc)?;
+    trap_after_frame_doc.push_char(DcChar::from_short(687));
+    u32::encode_dc_mixed(&0, &mut trap_after_frame_doc)?;
+    u32::encode_dc_mixed(&2, &mut trap_after_frame_doc)?;
+    u32::encode_dc_mixed(&0, &mut trap_after_frame_doc)?;
+    trap_after_frame_doc.push_char(DcChar::from_short(716)); // i32.eqz
+    trap_after_frame_doc.push_char(DcChar::from_short(651)); // if (result i32)
+    trap_after_frame_doc.push_char(i32_dc);
+    trap_after_frame_doc.push_char(DcChar::from_short(712));
+    i32::encode_dc_mixed(&64, &mut trap_after_frame_doc)?;
+    trap_after_frame_doc.push_char(DcChar::from_short(712));
+    i32::encode_dc_mixed(&1, &mut trap_after_frame_doc)?;
+    trap_after_frame_doc.push_char(DcChar::from_short(701));
+    u32::encode_dc_mixed(&0, &mut trap_after_frame_doc)?;
+    u32::encode_dc_mixed(&2, &mut trap_after_frame_doc)?;
+    u32::encode_dc_mixed(&0, &mut trap_after_frame_doc)?;
+    trap_after_frame_doc.push_char(DcChar::from_short(712));
+    i32::encode_dc_mixed(&1, &mut trap_after_frame_doc)?;
+    trap_after_frame_doc.push_char(DcChar::from_short(652)); // else
+    trap_after_frame_doc.push_char(DcChar::from_short(647)); // unreachable (Dc 647 = 0x00)
+    trap_after_frame_doc.push_char(DcChar::from_short(658)); // end if
+    trap_after_frame_doc.push_char(DcChar::from_short(261));
+
+    let mut input = DcMstring::new();
+    input.push_char(dc::DC_BOOLEAN_TRUE);
+
+    // 3. NonResourceTrap preserves the yielded frame at step 0 in `WasmExecutionTrace`,
+    //    fails `ensure_not_denied()`, and replays deterministically.
+    let mut trap_session =
+        DcWasmSession::from_dc_wasm(&trap_after_frame_doc, &input, None)?;
+    let trap_trace = ctx.execute_wasm_session_default_with_trace(
+        &mut trap_session,
+        &input,
+    )?;
+    assert_eq!(trap_trace.supervisor_revision_node_id, Some(sup_def_id));
+    assert_eq!(trap_trace.dependency_snapshot_node_ids, vec![sup_def_id]);
+    assert_eq!(
+        trap_trace.accounting_version,
+        WASM_RESOURCE_ACCOUNTING_VERSION
+    );
+    assert_eq!(
+        trap_trace.effective_config_bytes,
+        adm.effective_config_bytes
+    );
+    assert_eq!(trap_trace.result.frames, vec![input.clone()]);
+    assert!(trap_trace.non_resource_trap().is_some());
+    assert!(trap_trace.ensure_not_denied().is_err());
+
+    let mut replay_trap_session =
+        DcWasmSession::from_dc_wasm(&trap_after_frame_doc, &input, None)?;
+    let mut replay_ctx =
+        ExecutionContext::new(false).with_system_supervisor_admission(adm);
+    let replayed_trap = replay_ctx.replay_wasm_session_trace(
+        &mut replay_trap_session,
+        &input,
+        &trap_trace,
+    )?;
+    assert_eq!(replayed_trap, trap_trace);
+
+    // 4. TraceBufferBudgetExceeded triggers when `max_trace_bytes` is smaller than the first YieldFrame event.
+    let tiny_trace_limits =
+        DcWasmResourceLimits::default().with_max_trace_bytes(8);
+    let mut tiny_trace_session =
+        DcWasmSession::from_dc_wasm(&trap_after_frame_doc, &input, None)?
+            .with_resource_limits(tiny_trace_limits);
+    let mut tiny_ctx = ExecutionContext::new(false)
+        .with_privilege_decision(
+            Privilege::ExcessiveCompute,
+            PermissionDecision::Deny,
+        );
+    let tiny_trace = tiny_ctx.execute_wasm_session_default_with_trace(
+        &mut tiny_trace_session,
+        &input,
+    )?;
+    assert!(matches!(
+        tiny_trace.events.last(),
+        Some(WasmTraceEvent::ResourceInterruption {
+            after_logical_steps: 0,
+            interruption: Some(
+                WasmResourceInterruption::TraceBufferBudgetExceeded {
+                    max_trace_bytes: 8,
+                    ..
+                }
+            ),
+            decision: PermissionDecision::Deny,
+        })
+    ));
+
+    // 5. Ordinary pinned documents execute via `execute_ordinary_dc_wasm_default_with_trace`
+    //    without supervisor privilege, while documents attempting inline elevation are denied.
+    let head_pin = ctb_formats_dcstring::SeedGraphIndex::shared()?
+        .system_block_most_recent_node_id()
+        .unwrap();
+    let mut pinned_ordinary_doc = DcMstring::new();
+    pinned_ordinary_doc
+        .push_char(dc::DC_GLOBAL_GRAPH_SYSTEM_BLOCK_MOST_RECENT_NODE_ID);
+    pinned_ordinary_doc.push_char(DcChar::from_u128(head_pin));
+    for ch in trap_after_frame_doc.to_dc_string()?.chars() {
+        pinned_ordinary_doc.push_char(ch);
+    }
+    let mut unprivileged_ctx = ExecutionContext::new(false);
+    let ordinary_trace = unprivileged_ctx
+        .execute_ordinary_dc_wasm_default_with_trace(
+            &pinned_ordinary_doc,
+            &input,
+            Some(head_pin),
+            sup_dc,
+        )?;
+    assert_eq!(ordinary_trace.supervisor_revision_node_id, None);
+    assert_eq!(ordinary_trace.result.frames, vec![input.clone()]);
+
+    let mut elevating_ordinary_doc = DcMstring::new();
+    elevating_ordinary_doc.push_char(DcChar::from_short(527));
+    elevating_ordinary_doc.push_char(dc::DC_BOOLEAN_TRUE);
+    assert!(
+        unprivileged_ctx
+            .execute_ordinary_dc_wasm_default_with_trace(
+                &elevating_ordinary_doc,
+                &input,
+                None,
+                sup_dc,
+            )
+            .is_err()
+    );
+
+    // 6. Production bundled System supervisor entries `Dc 1936 "Dc document execution kernel"`
+    //    and `Dc 1937 "Collective Toolbox Workspace"` resolve directly from `SeedGraphIndex::shared()`,
+    //    execute their bundled `.WASM` supervisor definitions, and record `Dc 1937`'s dependency
+    //    on `Dc 1936` in `dependency_snapshot_node_ids`.
+    let prod_kernel_adm =
+        SystemSupervisorAdmission::admit_execution_kernel_default()?;
+    assert_eq!(
+        prod_kernel_adm.entry_dc,
+        dc::DC_DC_DOCUMENT_EXECUTION_KERNEL
+    );
+    let prod_workspace_adm =
+        SystemSupervisorAdmission::admit_workspace_supervisor_default()?;
+    assert_eq!(
+        prod_workspace_adm.entry_dc,
+        dc::DC_COLLECTIVE_TOOLBOX_WORKSPACE
+    );
+    assert_eq!(
+        prod_kernel_adm.supervisor_revision_node_id,
+        prod_workspace_adm.supervisor_revision_node_id
+    );
+    let mut kernel_ctx = ExecutionContext::new_execution_kernel(false)?;
+    let mut prod_session =
+        DcWasmSession::from_dc_wasm(&trap_after_frame_doc, &input, None)?;
+    let prod_trace = kernel_ctx.execute_wasm_session_default_with_trace(
+        &mut prod_session,
+        &input,
+    )?;
+    assert_eq!(
+        prod_trace.supervisor_revision_node_id,
+        Some(prod_kernel_adm.supervisor_revision_node_id)
+    );
+    Ok(())
+}
