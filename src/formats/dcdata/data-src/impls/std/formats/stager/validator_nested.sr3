@@ -249,7 +249,7 @@ pub v/vModStateRes/predeclareBlockRoutines srModValState/initVst
 
 : Validates slurpy parameter invariants for a nested routine.
 : @dc l8590018127
-v/option/s/checkSlurpyParamEnd l/srType/ptys b/isSr b/isSlurpy
+pub v/option/s/checkSlurpyParamEnd l/srType/ptys b/isSr b/isSlurpy
     if not /isSlurpy } return option/s:none.
     if not /isSr
         return

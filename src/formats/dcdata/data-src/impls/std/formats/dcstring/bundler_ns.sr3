@@ -78,10 +78,11 @@ use std/formats/dcdata/graph_client_wasm:
 }.
 
 use std/formats/dcstring/bundler_scan:
-    bundledMod collectLocalDcsAndStagerFlag dc
+    bundledMod collectLocalDcsAndStagerFlag encodeFilePathVariant
     findFilePathContextNodes graphDeclItem inspectTopDeclMeta
-    loadNsRes parseModuleAt readFilePathSegs resolveNsSegsRes
-    skipTokenDcType tokensHasBufDc u128
+    joinNsSegs loadNsRes parseModuleAt readFilePathSegs
+    resolveNsSegsRes scanDcRefsInRange skipTokenDcType
+    stripAllRoutineTestBlocks stripRoutineTestBlocks tokensHasBufDc
 }.
 
 : Extracts `uses` (`Dc 2195..Dc 2196`) + body declaration slice from a
@@ -220,7 +221,7 @@ pub v/l/dc/flipDeclTokensPub l/dc/tokens
 
 : Wraps namespace, imports, and declarations into a synthetic module.
 : @dc l8589992869
-v/l/dc/buildSyntheticModuleTokens b/isStager b/hasNs l/l/u8/nsSegs
+pub v/l/dc/buildSyntheticModuleTokens b/isStager b/hasNs l/l/u8/nsSegs
         l/dc/useToks l/dc/bodyToks
     let buf/dc/out
         bufNew dc:
@@ -276,7 +277,7 @@ pub v/l/graphDeclItem/sortGraphDeclItems l/graphDeclItem/items
 
 : Extracts top-level `use` imports excluding `excludeNsKey`.
 : @dc l8589992872
-v/l/dc/extractTopUseItems l/dc/useTokens l/u8/excludeNsKey
+pub v/l/dc/extractTopUseItems l/dc/useTokens l/u8/excludeNsKey
     let buf/l/dc/seen bufNew l/dc: u64:4.
     let buf/dc/out bufNew dc: len /useTokens.
     const u64/n len /useTokens.
@@ -334,7 +335,7 @@ v/l/dc/extractTopUseItems l/dc/useTokens l/u8/excludeNsKey
 : top-level routine declaration carrying `(isPub, subj, identBytes)`.
 : Non-`2240` inputs pass through.
 : @dc l8589998206
-v/l/dc/wrapRoutineValueNodeIf2240 dc/subj b/isPub l/u8/identBytes
+pub v/l/dc/wrapRoutineValueNodeIf2240 dc/subj b/isPub l/u8/identBytes
         l/dc/rawTokens
     const l/dc/tokens stripLeadingComments /rawTokens.
     const u64/n len /tokens.

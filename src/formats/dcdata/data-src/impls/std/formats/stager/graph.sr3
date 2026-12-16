@@ -66,8 +66,9 @@ use std/formats/stager/validator_workspace:
 
 use std/formats/stager/graph_types:
     srCanonTypeDcEntry srWorkspaceTypeDcs lookupCanonTypeDc
-    buildWorkspaceTypeDcs canonicalizeModuleType
-    rewriteTypeToStructDcs classTokensForTopDecl
+    lookupLocalType lookupSpanDc buildWorkspaceTypeDcs
+    canonicalizeModuleType rewriteTypeToStructDcs
+    classTokensForTopDecl
 }.
 : Inclusive lower bound (`2^33`) of the System graph node ID region.
 : @dc l8590017882

@@ -84,7 +84,7 @@ pub v/option/dc/lookupCanonTypeDc l/srCanonTypeDcEntry/entries
 
 : Looks up `name` in `entries`.
 : @dc l8590017885
-v/option/srCanonTypeKey/lookupLocalType l/srLocalTypeEntry/entries
+pub v/option/srCanonTypeKey/lookupLocalType l/srLocalTypeEntry/entries
         s/name
     foreach srLocalTypeEntry/e: /entries
         if eq field /e localName: } /name
@@ -101,7 +101,7 @@ v/option/srCanonTypeKey/lookupDcType l/srDcTypeEntry/entries dc/dcId
 
 : Looks up `span` in `entries`.
 : @dc l8590017887
-v/option/dc/lookupSpanDc l/spanDcEntry/entries srSpan/span
+pub v/option/dc/lookupSpanDc l/spanDcEntry/entries srSpan/span
     foreach spanDcEntry/e: /entries
         if eq field /e span: } /span
             return option/dc:some field /e dcId:.

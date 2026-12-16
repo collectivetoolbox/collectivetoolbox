@@ -55,7 +55,7 @@ pub struct matchBranchOut: srFlowState/flow srType/ty srBodyCtx/ctx.
 : = unit variant, `Some(Some(ty))` = payload variant, `None` = unknown
 : variant).
 : @dc l8590018135
-v/option/option/srType/matchArmExpectedPayload matchDomain/dom
+pub v/option/option/srType/matchArmExpectedPayload matchDomain/dom
         s/variant
     match /dom
         case optDom srType/inT:

@@ -31,7 +31,7 @@ use std/formats/dcdata/graph_client:
 use std/formats/dcdata/graph_client_wasm:
     parseConvertInvocationTarget
 }.
-use std/formats/transformations/dc_to_stager3:
+use std/formats/transformations/dc_to_stager3_eval:
     evalConvertBodyWithClient
 }.
 

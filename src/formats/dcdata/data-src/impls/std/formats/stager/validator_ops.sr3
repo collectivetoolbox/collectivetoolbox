@@ -77,7 +77,7 @@ use std/formats/stager/validator_flow:
 
 use std/formats/stager/validator_refs:
     isStageLInt isStageLUnsignedInt isStageLSignedInt
-    stageLBitWidth
+    resolveIdentOverloadCall stageLBitWidth
 }.
 
 : Validates unary operators other than `len` and `bufFreeze` (which

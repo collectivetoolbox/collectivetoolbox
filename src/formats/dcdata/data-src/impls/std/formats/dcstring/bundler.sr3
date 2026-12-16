@@ -79,13 +79,14 @@ use std/formats/dcdata/graph_client_wasm:
 }.
 
 use std/formats/dcstring/bundler_scan:
-    bundledMod dc dcOwner graphDeclItem loadNsRes
-    parseCallerModuleStream resolveNsSegsRes scanModRes
-    snapshotModulePathHdrMode u128
+    bundledMod dcOwner graphDeclItem joinNsSegs loadNsRes
+    normalizeModuleStreamHdrMode parseCallerModuleStream
+    resolveNsSegsRes scanModRes snapshotModulePathHdrMode splitNsKey
 }.
 use std/formats/dcstring/bundler_ns:
-    flipDeclTokensPub graphDeclItem loadNamespaceModules
-    resolveEntityNamespace sortGraphDeclItems unpackGraphEntryTokens
+    buildSyntheticModuleTokens extractTopUseItems flipDeclTokensPub
+    loadNamespaceModules resolveEntityNamespace sortGraphDeclItems
+    unpackGraphEntryTokens wrapRoutineValueNodeIf2240
 }.
 
 : Returns true iff bundled module `m` defines `target`.

@@ -141,7 +141,7 @@ pub struct resolveNsSegsRes:
 
 : Map
 : @dc l8589992851
-v/l/u8/joinNsSegs l/l/u8/segs
+pub v/l/u8/joinNsSegs l/l/u8/segs
     test
         in l/l/u8: b"std" b"dctf" }
         out b"std//dctf"
@@ -157,7 +157,7 @@ v/l/u8/joinNsSegs l/l/u8/segs
 
 : Splits a slash-delimited ASCII namespace key into segments.
 : @dc l8589992852
-v/l/l/u8/splitNsKey l/u8/nsKey
+pub v/l/l/u8/splitNsKey l/u8/nsKey
     test
         in b"std//dctf"
         out l/l/u8: b"std" b"dctf" }
@@ -1311,7 +1311,7 @@ pub v/tup: l/u128 b }/collectLocalDcsAndStagerFlag l/dc/tokens
 : body...,
 : 2204]`).
 : @dc l8589992864
-v/l/dc/stripRoutineTestBlocks l/dc/tokens
+pub v/l/dc/stripRoutineTestBlocks l/dc/tokens
     const u64/n len /tokens.
     if
         or
@@ -1372,7 +1372,7 @@ v/l/dc/stripRoutineTestBlocks l/dc/tokens
 : Strips `Dc 2206..Dc 2207` test blocks from every top-level `Dc 2203`
 : routine declaration in `bodyTokens`.
 : @dc l8590028883
-v/l/dc/stripAllRoutineTestBlocks l/dc/bodyTokens
+pub v/l/dc/stripAllRoutineTestBlocks l/dc/bodyTokens
     const u64/n len /bodyTokens.
     let buf/dc/out bufNew dc: /n.
     let u64/copyFrom u64:0.

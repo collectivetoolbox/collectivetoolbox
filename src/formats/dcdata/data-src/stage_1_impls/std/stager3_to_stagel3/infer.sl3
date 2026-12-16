@@ -93,7 +93,7 @@ use std/stager3_to_stagel3/types:
 use std/stager3_to_stagel3/env:
     resolveModuleTypeAliases canonType canonicalizeCompEnvTypes
     collectCompEnvStubs collectDepModSymAliases
-    registerModuleConstsAndRoutines resolveTypeSym
+    registerConstsRouts resolveTypeSym
     propagateStageLFaults
 }.
 
@@ -148,7 +148,7 @@ pub v/tup: compEnv l/modScope }/buildCompEnv l/parsedMod/mods
     const compEnv/typedEnv
         canonicalizeCompEnvTypes /mods /stubEnv /typeAliasLists.
     const tup: l/valDef l/routDef l/b l/l/exprNode }/reg
-        registerModuleConstsAndRoutines /mods
+        registerConstsRouts /mods
             /typedEnv
             /typeAliasLists.
     const l/valDef/vList field /reg u32:0.

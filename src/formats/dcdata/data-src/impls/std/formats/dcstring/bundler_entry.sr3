@@ -58,8 +58,9 @@ use std/formats/dcdata/graph_client_wasm:
     resolveStageLOrRDecomp resolveHasAValueAscii
 }.
 use std/formats/dcstring/bundler_scan:
-    bundledMod collectLocalDcsAndStagerFlag findFilePathContextNodes
-    parseCallerModuleStream readFilePathSegs resolveNsSegsRes
+    bundledMod collectLocalDcsAndStagerFlag encodeFilePathVariant
+    findFilePathContextNodes parseCallerModuleStream readFilePathSegs
+    readTokAtom readTokOptAtom resolveNsSegsRes scanDcRefsInRange
     scanModRes skipTokenDcType snapshotModulePathHdrMode
 }.
 use std/formats/dcstring/bundler_ns:
@@ -67,8 +68,7 @@ use std/formats/dcstring/bundler_ns:
 }.
 use std/formats/dcstring/bundler:
     buildStageLConverterEntryModule bundleDcModuleDeps
-    encodeFilePathVariant prependStage0KvMap readTokAtom
-    readTokOptAtom scanDcRefsInRange
+    prependStage0KvMap
 }.
 
 : Builds a StageR 3 `step` adapter (`v/l/u8/step l/u8/input`) calling

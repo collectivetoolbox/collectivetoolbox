@@ -169,18 +169,7 @@ pub v/vExprCheckRes/checkBinaryOperatorExpr srModValState/initVst
                     cat "'and'//'or' requires 'b' at " formatSpan /sp.
         const srBodyCtx/baseCtx field /lok ctx:.
         const srFlowState/baseFlow field /lok flow:.
-        const srExprCheckOk/rok
-            match
-                checkExpr
-                    field /lok vst:
-                    /baseFlow
-                    forkChildCtx /baseCtx
-                        false
-                        field /baseCtx loopDepth:
-                        field /baseCtx loopProtectedBufs:
-                    /rhs
-                case ok srExprCheckOk/o: /o.
-                case err s/e: return vExprCheckRes:err /e.
+        const srExprCheckOk/rok /rokIn.
         if
             not
                 or
@@ -224,7 +213,7 @@ pub v/vExprCheckRes/checkBinaryOperatorExpr srModValState/initVst
             else
                 "bufExtend".
         const srExprCheckOk/bok
-            /opndOk.
+            /lokIn.
         const srExprCheckOk/vok /rokIn.
         if eq field /bok ty: } /neverTy
             return vExprCheckRes:ok with /vok ty: /neverTy.

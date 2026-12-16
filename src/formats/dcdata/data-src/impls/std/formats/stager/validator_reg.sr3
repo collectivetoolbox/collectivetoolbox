@@ -50,11 +50,12 @@ use std/formats/stager/validator_types:
 }.
 
 use std/formats/stager/validator_decls:
-    exprSyntacticallyContainsFault l regBindTopDc regNameConflictsTop
-    regTypeDefs regTypeEnv resolveUseItem srBrandDef srDcRoutineEntry
-    srDcValEntry srEnumDef srImportedSym srModuleSymReg
-    srNamedStructDef srNsExports srNsExportsEntry srPosStructDef
-    srResolvedVal srRoutineCandEntry srValCandEntry vSymRegRes
+    exprSyntacticallyContainsFault lookupNsExports lookupRoutineCands
+    lookupValCand pushUniqueBrand pushUniqueEnum pushUniqueNamedStruct
+    pushUniquePosStruct regBindTopDc regNameConflictsTop regTypeDefs
+    regTypeEnv resolveUseItem srDcRoutineEntry srDcValEntry
+    srModuleSymReg srNsExportsEntry srRoutineCandEntry srValCandEntry
+    vSymRegRes
 }.
 
 : Pass 1: Resolves all explicit `use` imports in `uses`.

@@ -77,22 +77,25 @@ pub v/vExprCheckRes/checkCallExpr srModValState/initVst
     const srSpan/sp field /expr span:.
     let buf/srType/atys bufNew srType: len field /expr args:.
     let s/argErr "".
+    let u64/ai u64:0.
     foreach srExprCheckOk/aok: /argOks
-        if true
-                if and /isSr typeIsOrContainsBuf field /aok ty:
-                    set /argErr
-                        cat
-                            concat
-                                "Linear 'buf//T' cannot b"
-                                concat
-                                    "e passed as call argumen"
-                                    "t at "
-                            formatSpan field /a span:.
-                    break.
-                set /vst field /aok vst:.
-                set /flow field /aok flow:.
-                set /ctx field /aok ctx:.
-                bufPush /atys field /aok ty:.
+        const srSpan/asp
+            match get field /expr args: } /ai
+                case some srExpr/ae: field /ae span:.
+                case none: /sp.
+        set /ai wrapAdd /ai u64:1.
+        if and /isSr typeIsOrContainsBuf field /aok ty:
+            set /argErr
+                cat
+                    concat
+                        "Linear 'buf//T' cannot b"
+                        concat "e passed as call argumen" "t at "
+                    formatSpan /asp.
+            break.
+        set /vst field /aok vst:.
+        set /flow field /aok flow:.
+        set /ctx field /aok ctx:.
+        bufPush /atys field /aok ty:.
     const l/srType/argTys bufFreeze /atys.
     if gt byteLen /argErr } u64:0 } return vExprCheckRes:err /argErr.
     match field /expr sym:
@@ -327,31 +330,36 @@ pub v/option/vExprCheckRes/tryCheckCompositeExpr srModValState/initVst
         let srModValState/vst /initVst.
         let srFlowState/flow /initFlow.
         let srBodyCtx/ctx /initCtx.
+        let u64/ei u64:0.
         foreach srExprCheckOk/eok: /argOks
-            if true
-                    if and /isSr typeIsOrContainsBuf field /eok ty:
-                        return
-                            option/vExprCheckRes:some
-                                vExprCheckRes:err
-                                    cat
-                                        concat
-                                            "Linear 'buf//T' "
-                                            concat
-                                                "cannot be stored"
-                                                " in list at "
-                                        formatSpan field /el span:.
-                    if not typesCompatible field /eok ty: } /canonEl
-                        return
-                            option/vExprCheckRes:some
-                                vExprCheckRes:err
-                                    cat
-                                        concat
-                                            "List element typ"
-                                            "e mismatch at "
-                                        formatSpan field /el span:.
-                    set /vst field /eok vst:.
-                    set /flow field /eok flow:.
-                    set /ctx field /eok ctx:.
+            const srSpan/esp
+                match get field /expr args: } /ei
+                    case some srExpr/el: field /el span:.
+                    case none: /sp.
+            set /ei wrapAdd /ei u64:1.
+            if and /isSr typeIsOrContainsBuf field /eok ty:
+                return
+                    option/vExprCheckRes:some
+                        vExprCheckRes:err
+                            cat
+                                concat
+                                    "Linear 'buf//T' "
+                                    concat
+                                        "cannot be stored"
+                                        " in list at "
+                                formatSpan /esp.
+            if not typesCompatible field /eok ty: } /canonEl
+                return
+                    option/vExprCheckRes:some
+                        vExprCheckRes:err
+                            cat
+                                concat
+                                    "List element typ"
+                                    "e mismatch at "
+                                formatSpan /esp.
+            set /vst field /eok vst:.
+            set /flow field /eok flow:.
+            set /ctx field /eok ctx:.
         return
             option/vExprCheckRes:some
                 vExprCheckRes:ok
@@ -368,30 +376,33 @@ pub v/option/vExprCheckRes/tryCheckCompositeExpr srModValState/initVst
         let buf/srType/sbuf bufNew srType: len field /expr args:.
         let b/anyNever false.
         let s/tErr "".
+        let u64/ti u64:0.
         foreach srExprCheckOk/eok: /argOks
-            if true
-                    if eq field /eok ty: } /voidTy
-                        set /tErr
-                            cat
-                                "Tuple element cannot be 'void' at "
-                                formatSpan field /el span:.
-                        break.
-                    if and /isSr typeIsOrContainsBuf field /eok ty:
-                        set /tErr
-                            cat
-                                concat
-                                    "Linear 'buf//T' cann"
-                                    concat
-                                        "ot be stored in tupl"
-                                        "e at "
-                                formatSpan field /el span:.
-                        break.
-                    if eq field /eok ty: } /neverTy
-                        set /anyNever true.
-                    set /vst field /eok vst:.
-                    set /flow field /eok flow:.
-                    set /ctx field /eok ctx:.
-                    bufPush /sbuf field /eok ty:.
+            const srSpan/esp
+                match get field /expr args: } /ti
+                    case some srExpr/el: field /el span:.
+                    case none: /sp.
+            set /ti wrapAdd /ti u64:1.
+            if eq field /eok ty: } /voidTy
+                set /tErr
+                    cat
+                        "Tuple element cannot be 'void' at "
+                        formatSpan /esp.
+                break.
+            if and /isSr typeIsOrContainsBuf field /eok ty:
+                set /tErr
+                    cat
+                        concat
+                            "Linear 'buf//T' cann"
+                            concat "ot be stored in tupl" "e at "
+                        formatSpan /esp.
+                break.
+            if eq field /eok ty: } /neverTy
+                set /anyNever true.
+            set /vst field /eok vst:.
+            set /flow field /eok flow:.
+            set /ctx field /eok ctx:.
+            bufPush /sbuf field /eok ty:.
         const l/srType/slots bufFreeze /sbuf.
         if gt byteLen /tErr } u64:0
             return option/vExprCheckRes:some vExprCheckRes:err /tErr.
@@ -471,7 +482,7 @@ pub v/option/vExprCheckRes/tryCheckCompositeExpr srModValState/initVst
             match get /argOks /fi
                 case none:
                     return option/vExprCheckRes:some
-                        vExprCheckRes:err \"No arg\".
+                        vExprCheckRes:err "No arg".
                 case some srExprCheckOk/fok:
                     if not typesCompatible field /fok ty: } /fty
                         return
@@ -511,7 +522,7 @@ pub v/option/vExprCheckRes/tryCheckCompositeExpr srModValState/initVst
 : @dc l8590018139
 v/option/vExprCheckRes/tryCheckNamedStructOrEnumExpr
         srModValState/initVst srFlowState/initFlow srBodyCtx/initCtx
-        srExpr/expr
+        srExpr/expr l/srExprCheckOk/argOks
     const u8/k field /expr kind:.
     const srSpan/sp field /expr span:.
     const srModuleSymReg/reg field /initVst reg:.
@@ -540,6 +551,7 @@ v/option/vExprCheckRes/tryCheckNamedStructOrEnumExpr
         let srFlowState/flow /initFlow.
         let srBodyCtx/ctx /initCtx.
         let l/s/seenF l/s: }.
+        let u64/fiIdx u64:0.
         foreach srFieldInit/fi: field /expr fields:
             const s/fn field /fi name:.
             foreach s/sf: /seenF
@@ -572,7 +584,7 @@ v/option/vExprCheckRes/tryCheckNamedStructOrEnumExpr
             match get /argOks /fiIdx
                 case none:
                     return option/vExprCheckRes:some
-                        vExprCheckRes:err \"No fOk\".
+                        vExprCheckRes:err "No fOk".
                 case some srExprCheckOk/fok:
                     set /fiIdx wrapAdd /fiIdx u64:1.
                     if typeIsOrContainsBuf field /fok ty:
@@ -720,13 +732,13 @@ v/option/vExprCheckRes/tryCheckNamedStructOrEnumExpr
                                         /vname
                                         "' requires payload at "
                                         formatSpan /sp.
-                    case some srExpr/pe:
+                    case some srExpr/_pe:
                         const srExprCheckOk/pok
                             match get /argOks u64:0
                                 case some srExprCheckOk/o: /o.
                                 case none:
                                     return option/vExprCheckRes:some
-                                        vExprCheckRes:err \"No pOk\".
+                                        vExprCheckRes:err "No pOk".
                         if typeIsOrContainsBuf field /pok ty:
                             return
                                 option/vExprCheckRes:some
@@ -879,7 +891,7 @@ pub v/option/vExprCheckRes/tryCheckWrapperOrProjExpr
                         option/vExprCheckRes:some
                             vExprCheckRes:err /e2.
                 case ok: nop.
-        const srExpr/valE
+        const srExpr/_valE
             match get field /expr args: } u64:0
                 case some srExpr/e: /e.
                 case none:
@@ -889,7 +901,7 @@ pub v/option/vExprCheckRes/tryCheckWrapperOrProjExpr
         match get /argOks u64:0
             case none:
                 return option/vExprCheckRes:some vExprCheckRes:err
-                    \"Missing argOk\".
+                    "Missing argOk".
             case some srExprCheckOk/vok:
                 if typeIsOrContainsBuf field /vok ty:
                     return
@@ -925,7 +937,7 @@ pub v/option/vExprCheckRes/tryCheckWrapperOrProjExpr
                                 ty: mkUnaryType /wk /cin
                             }.
     if or eq /k /ekField } eq /k /ekWith
-        const srExpr/baseE
+        const srExpr/_baseE
             match get field /expr args: } u64:0
                 case some srExpr/e: /e.
                 case none:
@@ -938,13 +950,13 @@ pub v/option/vExprCheckRes/tryCheckWrapperOrProjExpr
                 case none:
                     return
                         option/vExprCheckRes:some
-                            vExprCheckRes:err \"Missing argOk\".
+                            vExprCheckRes:err "Missing argOk".
         let srModValState/vst field /bok vst:.
         let srFlowState/flow field /bok flow:.
         let srBodyCtx/ctx field /bok ctx:.
         let srType/valTy /voidTy.
         if eq /k /ekWith
-            const srExpr/valE
+            const srExpr/_valE
                 match get field /expr args: } u64:1
                     case some srExpr/e: /e.
                     case none:
@@ -1075,14 +1087,14 @@ pub v/option/vExprCheckRes/tryCheckWrapperOrProjExpr
 : @dc l8590018141
 v/option/vExprCheckRes/tryCheckNamedProjOrCastExpr
         srModValState/initVst srFlowState/initFlow srBodyCtx/initCtx
-        srExpr/expr
+        srExpr/expr l/srExprCheckOk/argOks
     const u8/k field /expr kind:.
     const srSpan/sp field /expr span:.
     const srModuleSymReg/reg field /initVst reg:.
     const b/isSr field /reg isStageR:.
     const srType/neverTy mkPrimType srTypeKind:primNever.
     if or eq /k /ekNamedField } eq /k /ekNamedWith
-        const srExpr/baseE
+        const srExpr/_baseE
             match get field /expr args: } u64:0
                 case some srExpr/e: /e.
                 case none:
@@ -1096,7 +1108,7 @@ v/option/vExprCheckRes/tryCheckNamedProjOrCastExpr
                 case none:
                     return
                         option/vExprCheckRes:some
-                            vExprCheckRes:err \"Missing argOk\".
+                            vExprCheckRes:err "Missing argOk".
         if eq /k /ekNamedField
             match
                 checkNamedFieldType /reg
@@ -1111,7 +1123,7 @@ v/option/vExprCheckRes/tryCheckNamedProjOrCastExpr
                     return
                         option/vExprCheckRes:some
                             vExprCheckRes:ok with /bok ty: /fty.
-        const srExpr/valE
+        const srExpr/_valE
             match get field /expr args: } u64:1
                 case some srExpr/e: /e.
                 case none:
@@ -1184,7 +1196,7 @@ v/option/vExprCheckRes/tryCheckNamedProjOrCastExpr
                         option/vExprCheckRes:some
                             vExprCheckRes:err /e.
                 case ok: nop.
-        const srExpr/capE
+        const srExpr/_capE
             match get field /expr args: } u64:0
                 case some srExpr/e: /e.
                 case none:
@@ -1194,7 +1206,7 @@ v/option/vExprCheckRes/tryCheckNamedProjOrCastExpr
         match get /argOks u64:0
             case none:
                 return option/vExprCheckRes:some vExprCheckRes:err
-                    \"Missing argOk\".
+                    "Missing argOk".
             case some srExprCheckOk/cok:
                 if
                     not
@@ -1219,7 +1231,7 @@ v/option/vExprCheckRes/tryCheckNamedProjOrCastExpr
                             with /cok ty:
                                 mkUnaryType srTypeKind:buf } /canonEl.
     if or eq /k /ekWrapNominal } eq /k /ekUnwrapNominal
-        const srExpr/inE
+        const srExpr/_inE
             match get field /expr args: } u64:0
                 case some srExpr/e: /e.
                 case none:
@@ -1233,7 +1245,7 @@ v/option/vExprCheckRes/tryCheckNamedProjOrCastExpr
                 case none:
                     return
                         option/vExprCheckRes:some
-                            vExprCheckRes:err \"Missing argOk\".
+                            vExprCheckRes:err "Missing argOk".
         if eq /k /ekWrapNominal
             if typeIsOrContainsBuf field /iok ty:
                 return
@@ -1269,7 +1281,7 @@ v/option/vExprCheckRes/tryCheckNamedProjOrCastExpr
                     option/vExprCheckRes:some
                         vExprCheckRes:ok with /iok ty: /uty.
     if or eq /k /ekConv } eq /k /ekBitcast
-        const srExpr/inE
+        const srExpr/_inE
             match get field /expr args: } u64:0
                 case some srExpr/e: /e.
                 case none:
@@ -1291,7 +1303,7 @@ v/option/vExprCheckRes/tryCheckNamedProjOrCastExpr
                 case none:
                     return
                         option/vExprCheckRes:some
-                            vExprCheckRes:err \"Missing argOk\".
+                            vExprCheckRes:err "Missing argOk".
         if eq /k /ekConv
             match
                 checkConvType /reg

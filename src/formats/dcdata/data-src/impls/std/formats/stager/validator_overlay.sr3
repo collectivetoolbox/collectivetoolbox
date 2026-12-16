@@ -30,10 +30,10 @@ use std/formats/stager/ast:
 use std/formats/stager/lint: u64ToDecS }.
 
 use std/formats/stager/validator_types:
-    srType srPosStructDef srNamedStructDef srBrandDef srEnumDef
-    srValDef srRoutineSig srNsExports vNsExportsRes
-    bridgeStage1TypeForStager sigMatchesArgTypes
-    exportsHasTypeName exportsHasValName exportsHasAnyName
+    srPosStructDef srNamedStructDef srBrandDef srEnumDef srRoutineSig
+    srNsExports vNsExportsRes bridgeStage1TypeForStager
+    sigMatchesArgTypes exportsHasTypeName exportsHasValName
+    exportsHasAnyName
 }.
 
 : Bridges every parameter in `params` via `bridgeStage1TypeForStager`.

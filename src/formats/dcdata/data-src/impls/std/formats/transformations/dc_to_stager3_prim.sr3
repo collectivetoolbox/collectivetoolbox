@@ -1,0 +1,654 @@
+: SPDX-License-Identifier: AGPL-3.0-or-later
+:
+: This file is part of Collective Toolbox, a database and document
+: workspace and utilities.
+: Copyright (C) 2026 Collective Toolbox Developers
+: Contact: info@collectivetoolbox.com
+:
+: This program is free software: you can redistribute it and/or modify
+: it under the terms of the GNU Affero General Public License as
+: published by the Free Software Foundation, either version 3 of the
+: License, or (at your option) any later version.
+:
+: This program is distributed in the hope that it will be useful, but
+: WITHOUT ANY WARRANTY; without even the implied warranty of
+: MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
+: Affero General Public License for more details.
+:
+: You should have received a copy of the GNU Affero General Public
+: License along with this program.  If not, see
+: <https://www.gnu.org/licenses/>.
+
+: Leaf framing, binding, and pre-Dc-2608 bootstrap helpers for
+: `dc_to_stager3` (`std/formats/transformations/dc_to_stager3_prim`).
+ns std/formats/transformations/dc_to_stager3_prim.
+use std/dcs: dcsToList dcsFromList }.
+use std/dctf:
+    tokEscapedLiteral tokBinaryBytes dcShortId dcFormatId
+    encodeDcStream
+}.
+use std/dc:
+    dcAssign dcBeginDateDuration dcBeginDateMagnitude dcBeginDocument
+    dcBeginFormatRepresentation dcBeginIdentifier dcBeginKvMap
+    dcBeginList dcBeginLiteral dcBeginModule dcBeginNumber
+    dcBeginParameter dcBeginRoutineDecl dcBeginStagerModule
+    dcBeginTimeMoment dcBeginTuple dcBeginTypeDef dcBeginWasmProgram
+    dcBooleanFalse dcBooleanTrue dcConvertDcStringToWasm
+    dcEnclosingRoutine dcEndDateDuration dcEndDateMagnitude
+    dcEndDocument dcEndEncapsulationBinary dcEndFormatRepresentation
+    dcEndIdentifier dcEndKvMap dcEndList dcEndLiteral dcEndNumber
+    dcEndParameter dcEndRoutineDecl dcEndStagerModule dcEndTimeMoment
+    dcEndTuple dcEndTypeDef dcEndWasmProgram dcEnterIdentifierScope
+    dcEquivalentRepresentations dcEscape dcEvaluateValueAsAtom
+    dcExitIdentifierScope dcGlobalGraphSystemBlockMostRecentNodeId
+    dcIfConditional dcLangAssign dcLangSay dcListElementSeparator
+    dcMakeRatOp dcOptionalAbsent dcPartiallyEquivalentRepresentations
+    dcQuoteFollowingDcAsAtom dcReferenceBoundValue
+    dcReferenceNamedObject dcResolveToPin dcRoutineParam
+    dcStagelBufFreeze dcStagelListType dcStartEncapsulationBinary
+    dcTypeNominal dcTypeString
+}.
+use std/format: fmtU8 }.
+use std/utilities/seq:
+    noRegionId u128ShortBase dcAtOr u8sToUnicodeDcs dcListEq
+    listContainsU128 isSysRegionId hasAnySysRegionToken
+}.
+use std/formats/dc_framing:
+    strStep strStepRes u128Step optU128Step errRecord skipAllComments
+    stripLeadingComments skipBalancedFrame readStringLiteralAt
+    readIdentNameAt isRoutineNamedConstruct parsePinDescriptionAt
+    escapeDcsForMixedOutput
+}.
+use std/formats/dcdata/graph_client:
+    capClient capCallRes capRawBytesRes capOptNodeRes wasmDecompRes
+    capU128ListRes capBoolRes emptyClient pinClientTo
+    mergePinnedClientCache queryWatermark expandInternedNodesInner
+    dcIsEquiv collectEquivClass
+}.
+use std/formats/dcdata/graph_client_wasm:
+    resolveWasmDecomp resolveStageLOrRDecomp decodeWasmDecompTokens
+    expandWasmTokens execPureWasmBytesStep execPureWasmStep
+    parseConvertInvocationTarget stripConvertTargetPin
+}.
+use std/formats/dcstring/converter_chain:
+    convStep convListRes listAllActiveConverterSteps
+    findShortestConverterChain findDirectOneHopConverter
+    compileGraphRoutineWasm execConverterChain
+}.
+use std/formats/transformations/stagel3_to_wasm:
+    buildStaticOutputWasmProgram lowerStageR3TokensToStageL3
+    compileStageL3TokensToWasm
+}.
+
+: Declarative document evaluation variable binding `(name, value)`.
+: @dc l8590004216
+pub struct docBinding: u64/scopeDepth l/dc/identName l/dc/valTokens.
+
+: Result of evaluating a declarative document value expression.
+: @dc l8590004217
+pub struct docValStepRes:
+    capClient/cli.
+    b/ok.
+    l/dc/valTokens.
+    u64/nextPos.
+    l/dc/errTokens.
+
+: Result of evaluating a declarative document token range.
+: @dc l8590004218
+pub struct docStreamRes:
+    capClient/cli.
+    b/ok.
+    l/dc/outTokens.
+    l/docBinding/env.
+    u64/nextPos.
+    l/dc/errTokens.
+
+: Returns true iff `tok` is equivalent to `canonRoleDc`.
+: @dc l8590004227
+pub v/capBoolRes/docTokMatchesRole capClient/cli dc/tok dc/canonRoleDc
+    if eq /tok /canonRoleDc
+        return
+            structNew capBoolRes:
+                cli: /cli
+                ok: true
+                val: true
+                errTokens: l/dc: }
+            }.
+    if lt u128FromDc /tok } /u128ShortBase
+        return
+            structNew capBoolRes:
+                cli: /cli
+                ok: true
+                val: false
+                errTokens: l/dc: }
+            }.
+    if ne dcFormatId /tok } /noRegionId
+        return
+            structNew capBoolRes:
+                cli: /cli
+                ok: true
+                val: false
+                errTokens: l/dc: }
+            }.
+    dcIsEquiv /cli /tok /canonRoleDc.
+
+: Looks up a declarative document variable binding by name.
+: @dc l8590004229
+pub v/option/l/dc/lookupDocBinding l/docBinding/env l/dc/identName
+    let u64/ri len /env.
+    while gt /ri u64:0
+        set /ri wrapSub /ri u64:1.
+        match get /env /ri
+            case some docBinding/b:
+                if dcListEq field /b identName: } /identName
+                    return option/l/dc:some field /b valTokens:.
+            case none: nop.
+    option/l/dc:none.
+
+: Prunes declarative document bindings deeper than `maxDepth`.
+: @dc l8590004230
+pub v/l/docBinding/pruneDocEnv l/docBinding/env u64/maxDepth
+    let buf/docBinding/out bufNew docBinding: len /env.
+    foreach docBinding/b: /env
+        if le field /b scopeDepth: } /maxDepth } bufPush /out /b.
+    bufFreeze /out.
+
+: Scans to the closing token of a framed value expression.
+: @dc l8590004231
+pub v/optU128Step/scanFramedValueEnd l/dc/tokens u64/pos
+    const u64/n len /tokens.
+    if ge /pos /n } return optU128Step:none.
+    const dc/head dcAtOr /tokens /pos dc:0.
+    const u32/sid dcShortId /head.
+    if
+        or
+            eq /sid dcShortId /dcBooleanTrue
+            eq /sid dcShortId /dcBooleanFalse
+        return
+            optU128Step:some
+                structNew u128Step:
+                    val: u128:0
+                    nextPos: wrapAdd /pos u64:1
+                }.
+    if eq /sid dcShortId /dcStartEncapsulationBinary
+        let u64/i wrapAdd /pos u64:1.
+        while lt /i /n
+            if
+                eq
+                    dcShortId dcAtOr /tokens /i dc:0
+                    dcShortId /dcEndEncapsulationBinary
+                return
+                    optU128Step:some
+                        structNew u128Step:
+                            val: u128:0
+                            nextPos: wrapAdd /i u64:1
+                        }.
+            set /i wrapAdd /i u64:1.
+        return
+            optU128Step:err
+                errRecord
+                    b"Unclosed Dc 203..Dc 204 binary data frame".
+    let u32/openSid u32:0.
+    let u32/closeSid u32:0.
+    if eq /sid dcShortId /dcBeginLiteral
+        set /openSid dcShortId /dcBeginLiteral.
+        set /closeSid dcShortId /dcEndLiteral.
+    elif eq /sid dcShortId /dcBeginNumber
+        set /openSid dcShortId /dcBeginNumber.
+        set /closeSid dcShortId /dcEndNumber.
+    elif eq /sid dcShortId /dcBeginList
+        set /openSid dcShortId /dcBeginList.
+        set /closeSid dcShortId /dcEndList.
+    elif eq /sid dcShortId /dcBeginKvMap
+        set /openSid dcShortId /dcBeginKvMap.
+        set /closeSid dcShortId /dcEndKvMap.
+    elif eq /sid dcShortId /dcBeginTuple
+        set /openSid dcShortId /dcBeginTuple.
+        set /closeSid dcShortId /dcEndTuple.
+    elif eq /sid dcShortId /dcBeginFormatRepresentation
+        set /openSid dcShortId /dcBeginFormatRepresentation.
+        set /closeSid dcShortId /dcEndFormatRepresentation.
+    elif eq /sid dcShortId /dcBeginTimeMoment
+        set /openSid dcShortId /dcBeginTimeMoment.
+        set /closeSid dcShortId /dcEndTimeMoment.
+    elif eq /sid dcShortId /dcBeginDateMagnitude
+        set /openSid dcShortId /dcBeginDateMagnitude.
+        set /closeSid dcShortId /dcEndDateMagnitude.
+    elif eq /sid dcShortId /dcBeginDateDuration
+        set /openSid dcShortId /dcBeginDateDuration.
+        set /closeSid dcShortId /dcEndDateDuration.
+    else
+        return optU128Step:none.
+    let u64/depth u64:1.
+    let u64/i wrapAdd /pos u64:1.
+    while and lt /i /n } gt /depth u64:0
+        const u32/csid dcShortId dcAtOr /tokens /i dc:0.
+        if
+            or
+                eq /csid dcShortId /dcEscape
+                eq /csid dcShortId /dcQuoteFollowingDcAsAtom
+            const u64/i1 wrapAdd /i u64:1.
+            if
+                and
+                    eq /csid dcShortId /dcQuoteFollowingDcAsAtom
+                    and
+                        lt /i1 /n
+                        eq
+                            dcShortId dcAtOr /tokens /i1 dc:0
+                            dcShortId /dcEscape
+                set /i wrapAdd /i u64:3.
+            else
+                set /i wrapAdd /i u64:2.
+            if gt /i /n
+                return
+                    optU128Step:err
+                        errRecord
+                            b"Dangling escape inside framed value".
+        elif eq /csid dcShortId /dcBeginLiteral
+            if eq /openSid dcShortId /dcBeginLiteral
+                return
+                    optU128Step:err
+                        errRecord
+                            concat
+                                b"Unescaped Dc 260 inside lite"
+                                b"ral value".
+            let u64/li wrapAdd /i u64:1.
+            let b/lclosed false.
+            while lt /li /n
+                const u32/lsid dcShortId dcAtOr /tokens /li dc:0.
+                if eq /lsid dcShortId /dcEscape
+                    set /li wrapAdd /li u64:2.
+                elif eq /lsid dcShortId /dcEndLiteral
+                    set /li wrapAdd /li u64:1.
+                    set /lclosed true.
+                    break.
+                else
+                    set /li wrapAdd /li u64:1.
+            if not /lclosed
+                return
+                    optU128Step:err
+                        errRecord
+                            concat
+                                b"Unclosed nested Dc 260..Dc 2"
+                                b"61 literal".
+            set /i /li.
+        else
+            if eq /csid /openSid
+                set /depth wrapAdd /depth u64:1.
+            elif eq /csid /closeSid
+                set /depth wrapSub /depth u64:1.
+            set /i wrapAdd /i u64:1.
+    if gt /depth u64:0
+        return
+            optU128Step:err
+                errRecord b"Unclosed framed value container".
+    optU128Step:some structNew u128Step: val: u128:0 nextPos: /i }.
+
+: Evaluates a `Dc 540` or `Dc 276` bound identifier reference at `p`.
+: @dc l8590005238
+pub v/docValStepRes/evalDocBoundRefAt capClient/cli l/dc/tokens u64/pos
+        u64/p b/allowOuterType l/docBinding/env
+    let u64/ip skipAllComments /tokens wrapAdd /p u64:1.
+    if and /allowOuterType lt /ip len /tokens
+        const dc/th dcAtOr /tokens /ip dc:0.
+        if eq dcShortId /th } dcShortId /dcBeginTypeDef
+            match scanFramedValueEnd /tokens /ip
+                case some u128Step/ts:
+                    set /ip
+                        skipAllComments /tokens field /ts nextPos:.
+                case none:
+                    : Skip `262 .. 263` type def before
+                    : `[identifier]`.
+                    let u64/td u64:1.
+                    set /ip wrapAdd /ip u64:1.
+                    while and lt /ip len /tokens } } gt /td u64:0
+                        const u32/tsid
+                            dcShortId dcAtOr /tokens /ip dc:0.
+                        if eq /tsid dcShortId /dcEscape
+                            set /ip wrapAdd /ip u64:2.
+                        else
+                            if eq /tsid dcShortId /dcBeginTypeDef
+                                set /td wrapAdd /td u64:1.
+                            elif eq /tsid dcShortId /dcEndTypeDef
+                                set /td wrapSub /td u64:1.
+                            set /ip wrapAdd /ip u64:1.
+                    set /ip skipAllComments /tokens /ip.
+                case err l/dc/e:
+                    return
+                        structNew docValStepRes:
+                            cli: /cli
+                            ok: false
+                            valTokens: l/dc: }
+                            nextPos: /pos
+                            errTokens: /e
+                        }.
+        elif ne dcFormatId /th } /noRegionId
+            set /ip skipAllComments /tokens wrapAdd /ip u64:1.
+    match readIdentNameAt /tokens /ip
+        case ok strStep/ist:
+            match lookupDocBinding /env field /ist payload:
+                case some l/dc/bound:
+                    structNew docValStepRes:
+                        cli: /cli
+                        ok: true
+                        valTokens: /bound
+                        nextPos: field /ist nextPos:
+                        errTokens: l/dc: }
+                    }.
+                case none:
+                    structNew docValStepRes:
+                        cli: /cli
+                        ok: false
+                        valTokens: l/dc: }
+                        nextPos: /pos
+                        errTokens:
+                            errRecord
+                                concat
+                                    b"Unbound identifier reference"
+                                    b" in Dc document"
+                    }.
+        case err l/dc/e:
+            structNew docValStepRes:
+                cli: /cli
+                ok: false
+                valTokens: l/dc: }
+                nextPos: /pos
+                errTokens: /e
+            }.
+
+: Checks whether `tok` matches any stream-level value expression role
+: (`540`, `276`, `397`, `561`, `1927`, `1938`, `2608`).
+: @dc l8590005243
+pub v/capBoolRes/checkStreamExprRole capClient/cli dc/tok
+    let capClient/curCli /cli.
+    const l/dc/roles
+        l/dc:
+            /dcReferenceBoundValue /dcReferenceNamedObject
+            /dcEquivalentRepresentations
+            /dcPartiallyEquivalentRepresentations /dcBeginWasmProgram
+            /dcResolveToPin /dcConvertDcStringToWasm
+        }.
+    foreach dc/role: /roles
+        const capBoolRes/mr docTokMatchesRole /curCli /tok /role.
+        set /curCli field /mr cli:.
+        if or not field /mr ok: } } field /mr val: } } return /mr.
+    structNew capBoolRes:
+        cli: /curCli
+        ok: true
+        val: false
+        errTokens: l/dc: }
+    }.
+
+: Builds a failed `docStreamRes` at `pos` with `errTokens`.
+: @dc l8590005244
+pub v/docStreamRes/docStreamFail capClient/cli l/docBinding/env u64/pos
+        l/dc/errTokens
+    structNew docStreamRes:
+        cli: /cli
+        ok: false
+        outTokens: l/dc: }
+        env: /env
+        nextPos: /pos
+        errTokens: /errTokens
+    }.
+
+: Steps an escape sequence (`Dc 255` or `Dc 2239`) in `tokens` at
+: `pos`.
+: @dc l8590005245
+pub v/docStreamRes/evalDocEscapeStepAt capClient/cli l/dc/tokens u32/sid
+        u64/pos u64/n l/docBinding/env
+    const u64/p1 wrapAdd /pos u64:1.
+    if ge /p1 /n
+        return
+            docStreamFail /cli
+                /env
+                /pos
+                errRecord b"Dangling escape token in Dc document".
+    const dc/nx dcAtOr /tokens /p1 dc:0.
+    if
+        and
+            eq /sid dcShortId /dcQuoteFollowingDcAsAtom
+            eq dcShortId /nx } dcShortId /dcEscape
+        const u64/p2 wrapAdd /pos u64:2.
+        if ge /p2 /n
+            return
+                docStreamFail /cli
+                    /env
+                    /pos
+                    errRecord
+                        concat
+                            b"Dangling Dc 255 after Dc 2239 in"
+                            b" Dc document".
+        return
+            structNew docStreamRes:
+                cli: /cli
+                ok: true
+                outTokens: l/dc: dcAtOr /tokens /p2 dc:0 } }
+                env: /env
+                nextPos: wrapAdd /p2 u64:1
+                errTokens: l/dc: }
+            }.
+    structNew docStreamRes:
+        cli: /cli
+        ok: true
+        outTokens: l/dc: /nx }
+        env: /env
+        nextPos: wrapAdd /p1 u64:1
+        errTokens: l/dc: }
+    }.
+
+: Rejects unmatched `Dc 236` or `Dc 542` scope closers (`ok = false`
+: on error).
+: @dc l8590005246
+pub v/capBoolRes/rejectUnmatchedScopeCloser capClient/cli dc/tok
+    let capClient/curCli /cli.
+    const capBoolRes/unexp236
+        docTokMatchesRole /curCli /tok /dcEndDocument.
+    set /curCli field /unexp236 cli:.
+    if not field /unexp236 ok: } } return /unexp236.
+    if field /unexp236 val:
+        return
+            structNew capBoolRes:
+                cli: /curCli
+                ok: false
+                val: false
+                errTokens:
+                    errRecord
+                        concat
+                            concat
+                                b"Unexpected Dc 236 (End document)"
+                                b" without match"
+                            b"ing Dc 235"
+            }.
+    const capBoolRes/unexp542
+        docTokMatchesRole /curCli /tok /dcExitIdentifierScope.
+    set /curCli field /unexp542 cli:.
+    if not field /unexp542 ok: } } return /unexp542.
+    if field /unexp542 val:
+        return
+            structNew capBoolRes:
+                cli: /curCli
+                ok: false
+                val: false
+                errTokens:
+                    errRecord
+                        concat
+                            concat
+                                b"Unexpected Dc 542 (Exit identifi"
+                                b"er scope) with"
+                            b"out matching Dc 541"
+            }.
+    structNew capBoolRes:
+        cli: /curCli
+        ok: true
+        val: false
+        errTokens: l/dc: }
+    }.
+
+: Builds a StageR 3 Token-Dc module (`Dc 2221 .. Dc 2222`) whose
+: exported `step` routine emits `outDcs`.
+: @dc l8590013760
+pub v/l/dc/buildStaticOutputStageR3Module l/dc/outDcs
+    const l/u8/outBytes
+        encodeDcStream escapeDcsForMixedOutput /outDcs.
+    let buf/dc/out bufNew dc: wrapAdd len /outDcs } u64:32.
+    bufPush /out /dcBeginStagerModule.
+    bufPush /out /dcOptionalAbsent.
+    bufPush /out /dcBeginRoutineDecl.
+    bufPush /out /dcBooleanFalse.
+    bufPush /out /dcOptionalAbsent.
+    bufPush /out /dcStagelListType.
+    bufPush /out /fmtU8.
+    bufPush /out /dcBeginIdentifier.
+    bufExtend /out u8sToUnicodeDcs b"step".
+    bufPush /out /dcEndIdentifier.
+    bufPush /out /dcRoutineParam.
+    bufPush /out /dcStagelListType.
+    bufPush /out /fmtU8.
+    bufPush /out /dcBeginIdentifier.
+    bufExtend /out u8sToUnicodeDcs b"input".
+    bufPush /out /dcEndIdentifier.
+    bufExtend /out tokBinaryBytes /outBytes.
+    bufPush /out /dcEndRoutineDecl.
+    bufPush /out /dcEndStagerModule.
+    bufFreeze /out.
+
+: Returns the first System-graph node ID whose `Dc 2608` (`Convert Dc
+: string to WASM`) supports pre-StageR-`Dc 2608` snapshots
+: (`< l8589993123`).
+: @dc l8590028910
+v/u128/preDc2608BootstrapPinNodeId
+    u128:8590029659.
+
+: Delegates `canonCall` (`[Dc 2608 [string]]`) to `pinnedCli`'s own
+: StageR `Dc 2608` when present (`>= l8589993123`), or to
+: `preDc2608BootstrapPinNodeId`'s frozen `Dc 2608` when `pinnedCli`
+: predates StageR `Dc 2608` and `outerCli` is newer than that floor
+: pin.
+: @dc l8590028911
+pub v/tup: capClient capCallRes b }/delegateCallToPinnedOrBootstrapDc2608
+        capClient/outerCliIn capClient/pinnedCliIn l/dc/canonCall
+    let capClient/outerCli /outerCliIn.
+    let capClient/pinnedCli /pinnedCliIn.
+    let u128/outerMax u128:0.
+    if field /outerCli hasPinOverride:
+        set /outerMax field /outerCli pinOverride:.
+    else
+        const capU128ListRes/wm queryWatermark /outerCli.
+        set /outerCli field /wm cli:.
+        if and field /wm ok: } gt len field /wm ids: } } u64:0
+            : Reason for fallback: u128:0 is the absent-watermark
+            : sentinel checked below for synthetic graphs.
+            set /outerMax
+                unwrapOr get field /wm ids: } u64:0 } u128:0.
+    if
+        or
+            not field /pinnedCli hasPinOverride:
+            and
+                gt /outerMax u128:0
+                ge field /pinnedCli pinOverride: } /outerMax
+        const capClient/sameCli
+            mergePinnedClientCache /outerCli /pinnedCli.
+        return
+            tupNew:
+                /sameCli
+                structNew capCallRes:
+                    cli: /sameCli
+                    ok: true
+                    payload: l/dc: }
+                }
+                false
+            }.
+    const capOptNodeRes/sl2608
+        resolveStageLOrRDecomp /pinnedCli
+            /dcConvertDcStringToWasm
+            true.
+    set /pinnedCli field /sl2608 cli:.
+    if eq field /sl2608 tag: } u8:2
+        const capClient/mCli
+            mergePinnedClientCache /outerCli /pinnedCli.
+        return
+            tupNew:
+                /mCli
+                structNew capCallRes:
+                    cli: /mCli
+                    ok: false
+                    payload: field /sl2608 payload:
+                }
+                true
+            }.
+    if
+        or
+            eq field /sl2608 tag: } u8:1
+            ge field /pinnedCli pinOverride: } u128:8589993123
+        const tup: capRawBytesRes u8 l/convStep }/p2608
+            compileGraphRoutineWasm /pinnedCli
+                /dcConvertDcStringToWasm
+                l/convStep: }
+                l/convStep: }.
+        const capRawBytesRes/compRaw field /p2608 u32:0.
+        set /pinnedCli field /compRaw cli:.
+        if eq field /p2608 u32:1 } u8:2
+            const capClient/mCli
+                mergePinnedClientCache /outerCli /pinnedCli.
+            return
+                tupNew:
+                    /mCli
+                    structNew capCallRes:
+                        cli: /mCli
+                        ok: false
+                        payload: field /compRaw errTokens:
+                    }
+                    true
+                }.
+        if eq field /p2608 u32:1 } u8:1
+            const capCallRes/pRun
+                execPureWasmBytesStep /pinnedCli
+                    field /compRaw rawBytes:
+                    /canonCall.
+            const capClient/mCli
+                mergePinnedClientCache /outerCli field /pRun cli:.
+            return tupNew: /mCli with /pRun cli: /mCli } true }.
+    const u128/floorPin preDc2608BootstrapPinNodeId.
+    if gt /outerMax /floorPin
+        const tup: capClient b l/dc }/bpr
+            pinClientTo /outerCli /floorPin.
+        set /outerCli
+            mergePinnedClientCache /outerCli field /bpr u32:0.
+        if field /bpr u32:1
+            let capClient/bootCli field /bpr u32:0.
+            const tup: capRawBytesRes u8 l/convStep }/b2608
+                compileGraphRoutineWasm /bootCli
+                    /dcConvertDcStringToWasm
+                    l/convStep: }
+                    l/convStep: }.
+            const capRawBytesRes/bRaw field /b2608 u32:0.
+            set /bootCli field /bRaw cli:.
+            set /outerCli mergePinnedClientCache /outerCli /bootCli.
+            if eq field /b2608 u32:1 } u8:2
+                const capClient/mCli
+                    mergePinnedClientCache /outerCli /pinnedCli.
+                return
+                    tupNew:
+                        /mCli
+                        structNew capCallRes:
+                            cli: /mCli
+                            ok: false
+                            payload: field /bRaw errTokens:
+                        }
+                        true
+                    }.
+            if eq field /b2608 u32:1 } u8:1
+                const capCallRes/bRun
+                    execPureWasmBytesStep /pinnedCli
+                        field /bRaw rawBytes:
+                        /canonCall.
+                const capClient/mCli
+                    mergePinnedClientCache /outerCli field /bRun cli:.
+                return tupNew: /mCli with /bRun cli: /mCli } true }.
+    const capClient/mCli mergePinnedClientCache /outerCli /pinnedCli.
+    tupNew:
+        /mCli
+        structNew capCallRes: cli: /mCli ok: true payload: l/dc: } }
+        false
+    }.

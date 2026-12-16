@@ -25,16 +25,13 @@
 : routine body/test validation) for `std/formats/stager`
 : (`std/formats/stager/validator_stmts`).
 ns std/formats/stager/validator_stmts.
-use std/dctf:
-    dcShortId
-}.
+use std/dctf: dcShortId }.
 use std/dc:
-    dcSeqGetOp dcSeqSliceOp dcStagelBufFill dcTotalSeqGetOp
-    dcTotalSeqSliceOp
+    dcLogicalAndOp dcLogicalOrOp dcSeqGetOp dcSeqLenOp dcSeqSliceOp
+    dcStagelBufExtend dcStagelBufFill dcStagelBufFreeze dcStagelBufPush
+    dcTotalSeqGetOp dcTotalSeqSliceOp
 }.
-use std/dcs:
-    cat
-}.
+use std/dcs: cat }.
 use std/formats/stager/ast:
     srComment srSpan srCanonTypeKey srTypeRef srTypeKind srType
     srParam srFieldInit srMatchArm srBlockItem srRoutineDecl srExpr
@@ -66,7 +63,8 @@ use std/formats/stager/validator_flow:
     flowSetBufState flowRemoveBufs intersectFlowStates newBodyCtx
     forkChildCtx lookupLocalVar lookupNestedVerb
     nameExistsInLocalOrTop pushBindingInTopScope
-    checkAndCanonicalizeType
+    checkAndCanonicalizeType unarySidAllowedIn binarySidAllowedIn
+    ternarySidAllowedIn
 }.
 use std/formats/stager/validator_refs:
     isStageLInt checkValueRef tryCheckLocalBufTarget
@@ -1530,27 +1528,28 @@ v/vExprCheckRes/checkOperatorExpr srModValState/initVst
         srFlowState/initFlow srBodyCtx/initCtx srExpr/expr
     const u8/k field /expr kind:.
     const u32/sid field /expr auxU32:.
+    const srSpan/sp field /expr span:.
+    const b/isSr field field /initVst reg: } isStageR:.
     if eq /k /ekUnary
+        if not unarySidAllowedIn /sid /isSr
+            return
+                vExprCheckRes:err
+                    cat "Forbidden unary operator at " formatSpan /sp.
         const srExpr/a0
             match get field /expr args: } u64:0
                 case some srExpr/e: /e.
                 case none: return vExprCheckRes:err "Malformed unary".
-        const b/isFreeze eq /sid dcShortId /dcBufFreezeOp.
-        const b/isLen
-            or
-                eq /sid dcShortId /dcBufLenOp
-                eq /sid dcShortId /dcTotalBufLenOp.
         const srExprCheckOk/opndOk
-            if /isFreeze
+            if eq /sid dcShortId /dcStagelBufFreeze
                 match
-                    checkBufTargetExpr /initVst /initFlow /initCtx
-                        /a0 "bufFreeze" true true
+                    checkBufTargetExpr /initVst /initFlow /initCtx /a0
+                        "bufFreeze" /isSr true
                     case ok srExprCheckOk/o: /o.
                     case err s/e: return vExprCheckRes:err /e.
-            elif /isLen
+            elif eq /sid dcShortId /dcSeqLenOp
                 match
-                    checkBufTargetExpr /initVst /initFlow /initCtx
-                        /a0 "bufLen" false false
+                    checkBufTargetExpr /initVst /initFlow /initCtx /a0
+                        "len" false false
                     case ok srExprCheckOk/o: /o.
                     case err s/e: return vExprCheckRes:err /e.
             else
@@ -1561,24 +1560,20 @@ v/vExprCheckRes/checkOperatorExpr srModValState/initVst
             checkUnaryOperatorExpr /initVst /initFlow /initCtx /expr
                 /opndOk.
     if eq /k /ekBinary
+        if not binarySidAllowedIn /sid /isSr
+            return
+                vExprCheckRes:err
+                    cat "Forbidden binary operator at " formatSpan /sp.
         const srExpr/a0
             match get field /expr args: } u64:0
                 case some srExpr/e: /e.
-                case none: return vExprCheckRes:err "Malformed
-                    binary".
+                case none: return vExprCheckRes:err "Malformed binary".
         const srExpr/a1
             match get field /expr args: } u64:1
                 case some srExpr/e: /e.
-                case none: return vExprCheckRes:err "Malformed
-                    binary".
-        const b/isBufMut
-            or
-                eq /sid dcShortId /dcBufPushOp
-                or
-                    eq /sid dcShortId /dcTotalBufPushOp
-                    or
-                        eq /sid dcShortId /dcBufExtendOp
-                        eq /sid dcShortId /dcTotalBufExtendOp.
+                case none: return vExprCheckRes:err "Malformed binary".
+        const b/isPush eq /sid dcShortId /dcStagelBufPush.
+        const b/isBufMut or /isPush eq /sid dcShortId /dcStagelBufExtend.
         const b/isGet
             or
                 eq /sid dcShortId /dcSeqGetOp
@@ -1586,20 +1581,45 @@ v/vExprCheckRes/checkOperatorExpr srModValState/initVst
         const srExprCheckOk/lok
             if /isBufMut
                 match
-                    checkBufTargetExpr /initVst /initFlow /initCtx
-                        /a0 "bufPush//bufExtend" true false
+                    checkBufTargetExpr /initVst /initFlow /initCtx /a0
+                        if /isPush "bufPush" "bufExtend" } true false
                     case ok srExprCheckOk/o: /o.
                     case err s/e: return vExprCheckRes:err /e.
             elif /isGet
                 match
-                    checkBufTargetExpr /initVst /initFlow /initCtx
-                        /a0 "get" false false
+                    checkBufTargetExpr /initVst /initFlow /initCtx /a0
+                        "get" false false
                     case ok srExprCheckOk/o: /o.
                     case err s/e: return vExprCheckRes:err /e.
             else
                 match checkSubexpr /initVst /initFlow /initCtx /a0
                     case ok srExprCheckOk/o: /o.
                     case err s/e: return vExprCheckRes:err /e.
+        if
+            or
+                eq /sid dcShortId /dcLogicalAndOp
+                eq /sid dcShortId /dcLogicalOrOp
+            const srType/lt field /lok ty:.
+            if
+                not
+                    or
+                        eq /lt mkPrimType srTypeKind:primB
+                        eq /lt mkPrimType srTypeKind:primNever
+                return
+                    vExprCheckRes:err
+                        cat "'and'//'or' requires 'b' at " formatSpan /sp.
+            const srBodyCtx/bc field /lok ctx:.
+            const srExprCheckOk/rokL
+                match
+                    checkExpr field /lok vst: } field /lok flow:
+                        forkChildCtx /bc false field /bc loopDepth:
+                            field /bc loopProtectedBufs:
+                        /a1
+                    case ok srExprCheckOk/o: /o.
+                    case err s/e: return vExprCheckRes:err /e.
+            return
+                checkBinaryOperatorExpr /initVst /initFlow /initCtx /expr
+                    /lok /rokL.
         const srExprCheckOk/rok
             match
                 checkSubexpr field /lok vst: field /lok flow:
@@ -1609,6 +1629,10 @@ v/vExprCheckRes/checkOperatorExpr srModValState/initVst
         return
             checkBinaryOperatorExpr /initVst /initFlow /initCtx /expr
                 /lok /rok.
+    if not ternarySidAllowedIn /sid /isSr
+        return
+            vExprCheckRes:err
+                cat "Forbidden ternary operator at " formatSpan /sp.
     const srExpr/t0
         match get field /expr args: } u64:0
             case some srExpr/e: /e.
@@ -1824,11 +1848,12 @@ pub v/vExprCheckRes/checkExpr srModValState/vst srFlowState/flow
                 cat
                     "Standalone//unlowered routine expression at "
                     formatSpan /sp.
+    if or eq /k /ekUnary } or eq /k /ekBinary } eq /k /ekTernary
+        return checkOperatorExpr /vst /flow /ctx /expr.
     const l/srExprCheckOk/subOks
         if eq /k /ekNamedStructNew
             match
-                checkFieldInitList /vst /flow /ctx
-                    field /expr fieldInits:
+                checkFieldInitList /vst /flow /ctx field /expr fields:
                 case ok l/srExprCheckOk/o: /o.
                 case err s/e: return vExprCheckRes:err /e.
         else
@@ -1841,8 +1866,6 @@ pub v/vExprCheckRes/checkExpr srModValState/vst srFlowState/flow
     match tryCheckWrapperOrProjExpr /vst /flow /ctx /expr /subOks
         case some vExprCheckRes/res: return /res.
         case none: nop.
-    if or eq /k /ekUnary } or eq /k /ekBinary } eq /k /ekTernary
-        return checkOperatorExpr /vst /flow /ctx /expr.
     vExprCheckRes:err
         cat "Unhandled expression kind at " formatSpan /sp.
 
