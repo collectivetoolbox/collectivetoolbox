@@ -70,6 +70,7 @@
 - **Fresh dev container setup**: `scripts/apt-install-build-deps; scripts/apt-install-dev-tools`
 - **Linux target**: Always use the `musl` build in the dev container. Do not install extra host packages for a `glibc` build.
 - **Build & test scope**: Prefer building or testing individual workspace crates (e.g., `cargo test -p ctb-renderer`); a full build takes 5–10 minutes.
+- **Concurrent & isolated testing**: For cross-crate parallel test execution or standalone benchmarks without Cargo directory lock contention or `.rsrc` asset-bundle failures, follow `notes/skills/concurrent-testing.md`.
 - **Tests** are usually run using cargo. For testing that can't be done on the host, you can use the ci-logs/vm script. Helpful options include "screenshot", "screentext" (screenshot + OCR), and "serve" if you can't read one directly.
 - **No network ports in tests**: Tests must never listen on ports; use mocks or in-memory/socketpair transports instead.
 - **Asset bundle test failures**: If `get_test_help_bytes` or other asset-loading tests fail, inspect the failure first. When stale or missing build assets are confirmed, run `cargo clean` and re-test, but never clean while other builds or tests are running.
