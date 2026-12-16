@@ -27,6 +27,20 @@ with this program.  If not, see <https://www.gnu.org/licenses/>.
 use crate::utilities::*;
 use super::*;
 
+/// Compute-quota enforcement layer in the nested `HEAD` outer -> `Pinned` inner
+/// `Dc 1936` (`Dc document execution kernel`) architecture.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum QuotaLayer {
+    /// Outermost unpinned (`HEAD`) supervisor layer enforcing current V3 resource
+    /// limits across compilation, nested inner pinned kernel invocation, watched
+    /// replay, and live interactive diverging continuation.
+    OuterSupervisor,
+    /// Inner pinned (`Dc 641` revision `P`) document layer enforcing historic `P`
+    /// resource limits and accounting version (`V2` or `V3`) so user-facing quota
+    /// permission prompt ordinals match 1:1 during watched replay.
+    PinnedDocument,
+}
+
 /// Execution context for document evaluation and capability permission gating.
 ///
 /// Capability authorization lives strictly in the host (`ExecutionContext`). Historical
@@ -48,6 +62,11 @@ pub struct ExecutionContext {
     pub compute_quota_grant: u64,
     /// Host-configured per-privilege authorization overrides.
     privilege_overrides: HashMap<Privilege, PermissionDecision>,
+    /// Optional per-layer (`OuterSupervisor` vs. `PinnedDocument`) quota authorization overrides.
+    quota_layer_overrides: HashMap<QuotaLayer, PermissionDecision>,
+    /// Optional explicit outer (`HEAD`) supervisor resource limits enforced on top of any
+    /// inner pinned document or replay limits so historical pinning can never bypass current quotas.
+    pub outer_supervisor_limits: Option<DcWasmResourceLimits>,
     /// Optional authenticated System supervisor admission metadata recorded in execution traces.
     pub supervisor_admission: Option<SystemSupervisorAdmission>,
 }
@@ -65,6 +84,8 @@ impl ExecutionContext {
             compute_quota_grant:
                 ctb_formats_dcstring::DEFAULT_MAX_WASM_INSTRUCTIONS_PER_STEP,
             privilege_overrides: HashMap::new(),
+            quota_layer_overrides: HashMap::new(),
+            outer_supervisor_limits: None,
             supervisor_admission: None,
         }
     }
@@ -154,6 +175,51 @@ impl ExecutionContext {
     ) -> Self {
         self.set_privilege_decision(privilege, decision);
         self
+    }
+
+    /// Configures a compute-quota authorization override specifically for `layer`
+    /// ([`QuotaLayer::OuterSupervisor`] vs. [`QuotaLayer::PinnedDocument`]).
+    pub fn set_quota_layer_decision(
+        &mut self,
+        layer: QuotaLayer,
+        decision: PermissionDecision,
+    ) {
+        self.quota_layer_overrides.insert(layer, decision);
+    }
+
+    /// Builder-style method configuring a compute-quota authorization override for `layer`.
+    #[must_use]
+    pub fn with_quota_layer_decision(
+        mut self,
+        layer: QuotaLayer,
+        decision: PermissionDecision,
+    ) -> Self {
+        self.set_quota_layer_decision(layer, decision);
+        self
+    }
+
+    /// Builder-style method configuring explicit outer (`HEAD`) supervisor resource limits
+    /// enforced concurrently across pinned execution, watched replay, and diverging replay.
+    #[must_use]
+    pub const fn with_outer_supervisor_limits(
+        mut self,
+        limits: DcWasmResourceLimits,
+    ) -> Self {
+        self.outer_supervisor_limits = Some(limits);
+        self
+    }
+
+    /// Evaluates a compute-quota exhaustion request for `layer`, checking any layer-specific
+    /// policy override before falling back to `self.request_permission(&Privilege::ExcessiveCompute)`.
+    #[must_use]
+    pub fn request_quota_permission(
+        &self,
+        layer: QuotaLayer,
+    ) -> PermissionDecision {
+        if let Some(&decision) = self.quota_layer_overrides.get(&layer) {
+            return decision;
+        }
+        self.request_permission(&Privilege::ExcessiveCompute)
     }
 
     /// Evaluates a permission request against the current host policy, strongly steering
@@ -444,16 +510,74 @@ impl ExecutionContext {
     {
         self.execute_wasm_session_with_trace_inner(
             session,
-            input,
+            Some(input),
             None,
             capability_handler,
+        )
+    }
+
+    /// Resumes live interactive execution of an already-initialized [`DcWasmSession`] after a
+    /// finite prefix replay (`replay_wasm_session_prefix_from_log`) without resetting linear
+    /// memory or re-providing initial input, enforcing outer (`HEAD`) supervisor quotas.
+    ///
+    /// # Errors
+    /// Returns an error if `capability_handler` fails.
+    pub fn continue_diverged_session_with_trace<F>(
+        &mut self,
+        session: &mut DcWasmSession,
+        resolver: Option<&dyn SyntaxRuleResolver>,
+        capability_handler: F,
+    ) -> Result<WasmExecutionTrace>
+    where
+        F: FnMut(&Privilege, PermissionDecision, &DcMstr) -> Result<DcMstring>,
+    {
+        self.execute_wasm_session_with_trace_inner(
+            session,
+            None,
+            resolver,
+            capability_handler,
+        )
+    }
+
+    /// Resumes live interactive execution of a prefix-replayed [`DcWasmSession`] with the
+    /// default System-graph capability handler under outer (`HEAD`) supervisor quotas.
+    ///
+    /// # Errors
+    /// Returns an error if capability handling fails.
+    pub fn continue_diverged_session_default_with_trace(
+        &mut self,
+        session: &mut DcWasmSession,
+        resolver: &dyn SyntaxRuleResolver,
+    ) -> Result<WasmExecutionTrace> {
+        let shared_quota = session.shared_task_quota();
+        self.continue_diverged_session_with_trace(
+            session,
+            Some(resolver),
+            move |privilege, decision, req| {
+                if decision == PermissionDecision::Allow
+                    && matches!(
+                        privilege,
+                        Privilege::SystemGraphQuery
+                            | Privilege::DirectRawSystemGraphQuery
+                            | Privilege::ExecutePureWasm
+                    )
+                {
+                    return eval_pure_graph_capability_request(
+                        req,
+                        resolver,
+                        shared_quota.clone(),
+                        0,
+                    );
+                }
+                Ok(Self::default_capability_response(decision))
+            },
         )
     }
 
     fn execute_wasm_session_with_trace_inner<F>(
         &mut self,
         session: &mut DcWasmSession,
-        input: &DcMstr,
+        initial_input: Option<&DcMstr>,
         resolver: Option<&dyn SyntaxRuleResolver>,
         mut capability_handler: F,
     ) -> Result<WasmExecutionTrace>
@@ -461,19 +585,24 @@ impl ExecutionContext {
         F: FnMut(&Privilege, PermissionDecision, &DcMstr) -> Result<DcMstring>,
     {
         ctb_wasm_substitutes::ensure_registered();
-        if let Some(adm) = &self.supervisor_admission
+        if initial_input.is_some()
+            && let Some(adm) = &self.supervisor_admission
             && !session.has_shared_task_quota()
         {
             session.set_resource_limits(adm.compiled_limits);
         }
         let fallback_limits = session.resource_limits();
         let max_trace_bytes = fallback_limits.max_trace_bytes;
+        let mut outer_limit =
+            self.outer_supervisor_limits.map(|l| l.max_instructions_per_step);
         let mut frames = Vec::new();
         let mut events = Vec::new();
         let mut cumulative_trace_bytes = 0usize;
         let mut last_interrupted_op: Option<(u64, u64)> = None;
 
-        if let Err(err) = session.provide_input(input) {
+        if let Some(input) = initial_input
+            && let Err(err) = session.provide_input(input)
+        {
             return Ok(self.handle_session_error_into_trace(
                 Some(session),
                 fallback_limits,
@@ -562,8 +691,9 @@ impl ExecutionContext {
                         ) {
                             last_interrupted_op = Some((ord, cost));
                         }
-                        let decision = self
-                            .request_permission(&Privilege::ExcessiveCompute);
+                        let decision = self.request_quota_permission(
+                            QuotaLayer::PinnedDocument,
+                        );
                         if self
                             .push_trace_event_bounded(
                                 &mut events,
@@ -626,6 +756,47 @@ impl ExecutionContext {
                     ));
                 }
             };
+
+            while let Some(cur_outer_limit) = outer_limit
+                && session.total_instructions_executed() > cur_outer_limit
+            {
+                let decision = self
+                    .request_quota_permission(QuotaLayer::OuterSupervisor);
+                let _ = self.push_trace_event_bounded(
+                    &mut events,
+                    &mut cumulative_trace_bytes,
+                    max_trace_bytes,
+                    logical_step,
+                    WasmTraceEvent::ResourceInterruption {
+                        after_logical_steps: logical_step,
+                        interruption: Some(
+                            WasmResourceInterruption::ComputeQuotaExhausted {
+                                limit: cur_outer_limit,
+                            },
+                        ),
+                        decision,
+                    },
+                );
+                if decision == PermissionDecision::Allow {
+                    outer_limit = Some(
+                        cur_outer_limit
+                            .saturating_add(self.compute_quota_grant.max(1)),
+                    );
+                } else {
+                    return Ok(self.build_trace(
+                        Some(session),
+                        fallback_limits,
+                        WasmExecutionResult {
+                            output: DcMstring::new(),
+                            frames,
+                            broke_out_early: true,
+                        },
+                        events,
+                        cumulative_trace_bytes,
+                        last_interrupted_op,
+                    ));
+                }
+            }
 
             match step_outcome {
                 WasmStepOutcome::Complete(output) => {
@@ -890,7 +1061,7 @@ impl ExecutionContext {
         };
         self.execute_wasm_session_with_trace_inner(
             session,
-            input,
+            Some(input),
             Some(resolver),
             move |privilege, decision, req| {
                 if decision == PermissionDecision::Allow
@@ -978,8 +1149,9 @@ impl ExecutionContext {
                     ) =
                         err.downcast_ref::<WasmResourceInterruption>().cloned()
                     {
-                        let decision = self
-                            .request_permission(&Privilege::ExcessiveCompute);
+                        let decision = self.request_quota_permission(
+                            QuotaLayer::OuterSupervisor,
+                        );
                         if self
                             .push_trace_event_bounded(
                                 &mut compile_events,

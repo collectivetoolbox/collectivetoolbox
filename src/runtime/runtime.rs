@@ -36,7 +36,8 @@ pub use ctb_utilities::ipc::service_prelude::*;
 pub mod cli;
 pub mod trace_dc_schema;
 pub use trace_dc_schema::{
-    WASM_REPLAY_LOG_SCHEMA_VERSION, WasmReplayHostResponse, WasmReplayLog,
+    WASM_REPLAY_LOG_SCHEMA_VERSION, WasmPrefixReplayOutcome,
+    WasmReplayHostResponse, WasmReplayLog,
 };
 
 use ctb_utilities::ipc::service_traits::{

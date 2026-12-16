@@ -104,6 +104,47 @@ pub struct WasmReplayLog {
     pub host_responses: Vec<WasmReplayHostResponse>,
 }
 
+/// Outcome of replaying a finite prefix of a [`WasmReplayLog`] via
+/// [`ExecutionContext::replay_wasm_session_prefix_from_log`] for interactive
+/// diverging ("time machine") session continuation.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct WasmPrefixReplayOutcome {
+    /// Execution trace accumulated across the replayed prefix.
+    pub trace: WasmExecutionTrace,
+    /// Number of recorded `Dc 1949` host responses consumed from the replay log.
+    pub consumed_host_responses: usize,
+    /// Number of logical steps (`YieldFrame` / `CapabilityInteraction`) completed.
+    pub completed_logical_steps: usize,
+    /// `true` when replay paused cleanly at `max_host_responses` or `max_logical_steps`
+    /// with `session` live and ready to diverge via
+    /// [`ExecutionContext::continue_diverged_session_with_trace`].
+    pub paused_for_live_divergence: bool,
+    /// When `paused_for_live_divergence` stopped at an unconsumed guest capability
+    /// request or compute-quota exhaustion boundary, records any pending capability
+    /// request awaiting `session.provide_capability_response(...)`.
+    pub pending_capability_request: Option<DcMstring>,
+}
+
+impl WasmReplayLog {
+    /// Returns a copy of this replay log truncated to at most `max_host_responses`
+    /// recorded host interruption responses.
+    #[must_use]
+    pub fn slice_prefix(&self, max_host_responses: usize) -> Self {
+        let end = max_host_responses.min(self.host_responses.len());
+        Self {
+            schema_version: self.schema_version,
+            kernel_pin_most_recent_node_id: self.kernel_pin_most_recent_node_id,
+            effective_config_bytes: self.effective_config_bytes.clone(),
+            initial_input: self.initial_input.clone(),
+            host_responses: self
+                .host_responses
+                .get(..end)
+                .map(<[WasmReplayHostResponse]>::to_vec)
+                .unwrap_or_default(),
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, DcMixed)]
 #[dc(begin = 1943, end = 1944)]
 struct WasmReplayLogDcV1 {
@@ -560,16 +601,40 @@ impl ExecutionContext {
     /// accounting version is unsupported, if an interruption occurs without a
     /// matching recorded host response, or if trailing recorded host responses
     /// remain unconsumed when execution finishes.
-    #[allow(
-        clippy::too_many_lines,
-        reason = "Replay loop handles initial input, pure graph capabilities, quota grants, external step interrupts, and trace-budget bounds in one deterministic state machine"
-    )]
     pub fn replay_wasm_session_from_log(
         &mut self,
         session: &mut DcWasmSession,
         log: &WasmReplayLog,
         resolver: Option<&dyn SyntaxRuleResolver>,
     ) -> Result<WasmExecutionTrace> {
+        let outcome = self.replay_wasm_session_prefix_from_log(
+            session, log, None, None, resolver,
+        )?;
+        Ok(outcome.trace)
+    }
+
+    /// Replays a [`WasmReplayLog`] up to an optional `max_host_responses` and/or
+    /// `max_logical_steps` boundary while keeping `session` live so interactive
+    /// "time machine" callers can inspect intermediate state and diverge into live
+    /// execution under outer (`HEAD`) supervisor quotas.
+    ///
+    /// # Errors
+    /// Returns an error if `log` is malformed or diverges before reaching the
+    /// requested prefix boundary.
+    #[allow(
+        clippy::too_many_lines,
+        reason = "Unified watched + prefix-diverging replay state machine with dual inner/outer quota enforcement"
+    )]
+    pub fn replay_wasm_session_prefix_from_log(
+        &mut self,
+        session: &mut DcWasmSession,
+        log: &WasmReplayLog,
+        max_host_responses: Option<usize>,
+        max_logical_steps: Option<usize>,
+        resolver: Option<&dyn SyntaxRuleResolver>,
+    ) -> Result<WasmPrefixReplayOutcome> {
+        let is_bounded_prefix =
+            max_host_responses.is_some() || max_logical_steps.is_some();
         ctb_wasm_substitutes::ensure_registered();
         ensure!(
             log.schema_version == WASM_REPLAY_LOG_SCHEMA_VERSION,
@@ -664,12 +729,28 @@ impl ExecutionContext {
             DcWasmExecutionBackend::Auto
         };
         let max_trace_bytes = recorded_limits.max_trace_bytes;
+        let mut outer_limit =
+            self.outer_supervisor_limits.map(|l| l.max_instructions_per_step);
         let shared_quota = session.shared_task_quota();
         let mut frames = Vec::new();
         let mut events = Vec::new();
         let mut cumulative_trace_bytes = 0usize;
         let mut last_interrupted_op: Option<(u64, u64)> = None;
         let mut resp_idx = 0usize;
+
+        let finish_full =
+            |trace: WasmExecutionTrace,
+             consumed: usize,
+             steps: usize|
+             -> WasmPrefixReplayOutcome {
+                WasmPrefixReplayOutcome {
+                    trace,
+                    consumed_host_responses: consumed,
+                    completed_logical_steps: steps,
+                    paused_for_live_divergence: false,
+                    pending_capability_request: None,
+                }
+            };
 
         let consume_terminal_resource_error =
             |this: &Self,
@@ -681,7 +762,7 @@ impl ExecutionContext {
              mut events_vec: Vec<WasmTraceEvent>,
              mut trace_bytes: usize,
              interrupted_op: Option<(u64, u64)>|
-             -> Result<WasmExecutionTrace> {
+             -> Result<WasmPrefixReplayOutcome> {
                 if let Some(interruption) =
                     err.downcast_ref::<WasmResourceInterruption>().cloned()
                 {
@@ -719,22 +800,28 @@ impl ExecutionContext {
                         Some(PermissionDecision::BreakOutResumeNext),
                     );
                 }
-                ensure!(
-                    *cur_resp_idx == log.host_responses.len(),
-                    "Replay terminated at logical step {step_idx} with {} unconsumed host interruption response(s)",
-                    log.host_responses.len().saturating_sub(*cur_resp_idx)
-                );
-                Ok(this.build_trace(
-                    session_opt,
-                    recorded_limits,
-                    WasmExecutionResult {
-                        output: DcMstring::new(),
-                        frames: frames_vec,
-                        broke_out_early: true,
-                    },
-                    events_vec,
-                    trace_bytes,
-                    interrupted_op,
+                if !is_bounded_prefix {
+                    ensure!(
+                        *cur_resp_idx == log.host_responses.len(),
+                        "Replay terminated at logical step {step_idx} with {} unconsumed host interruption response(s)",
+                        log.host_responses.len().saturating_sub(*cur_resp_idx)
+                    );
+                }
+                Ok(finish_full(
+                    this.build_trace(
+                        session_opt,
+                        recorded_limits,
+                        WasmExecutionResult {
+                            output: DcMstring::new(),
+                            frames: frames_vec,
+                            broke_out_early: true,
+                        },
+                        events_vec,
+                        trace_bytes,
+                        interrupted_op,
+                    ),
+                    *cur_resp_idx,
+                    step_idx,
                 ))
             };
 
@@ -754,6 +841,26 @@ impl ExecutionContext {
 
         let mut logical_step = 0usize;
         loop {
+            if max_logical_steps.is_some_and(|max_s| logical_step >= max_s) {
+                return Ok(WasmPrefixReplayOutcome {
+                    trace: self.build_trace(
+                        Some(session),
+                        recorded_limits,
+                        WasmExecutionResult {
+                            output: DcMstring::new(),
+                            frames,
+                            broke_out_early: true,
+                        },
+                        events,
+                        cumulative_trace_bytes,
+                        last_interrupted_op,
+                    ),
+                    consumed_host_responses: resp_idx,
+                    completed_logical_steps: logical_step,
+                    paused_for_live_divergence: true,
+                    pending_capability_request: None,
+                });
+            }
             let step_u64 = u64::try_from(logical_step)
                 .context("Logical step count exceeds u64")?;
             if let Some(WasmReplayHostResponse::ExternalStepInterruption {
@@ -762,6 +869,26 @@ impl ExecutionContext {
             }) = log.host_responses.get(resp_idx)
                 && *after_logical_steps == step_u64
             {
+                if max_host_responses.is_some_and(|max_r| resp_idx >= max_r) {
+                    return Ok(WasmPrefixReplayOutcome {
+                        trace: self.build_trace(
+                            Some(session),
+                            recorded_limits,
+                            WasmExecutionResult {
+                                output: DcMstring::new(),
+                                frames,
+                                broke_out_early: true,
+                            },
+                            events,
+                            cumulative_trace_bytes,
+                            last_interrupted_op,
+                        ),
+                        consumed_host_responses: resp_idx,
+                        completed_logical_steps: logical_step,
+                        paused_for_live_divergence: true,
+                        pending_capability_request: None,
+                    });
+                }
                 resp_idx = resp_idx.saturating_add(1);
                 let _ = self.push_trace_event_bounded_with_decision(
                     &mut events,
@@ -778,28 +905,81 @@ impl ExecutionContext {
                 if *decision == PermissionDecision::Allow {
                     continue;
                 }
-                ensure!(
-                    resp_idx == log.host_responses.len(),
-                    "Replay terminated on ExternalStepInterruption at step {logical_step} with {} unconsumed host response(s)",
-                    log.host_responses.len().saturating_sub(resp_idx)
-                );
-                return Ok(self.build_trace(
-                    Some(session),
-                    recorded_limits,
-                    WasmExecutionResult {
-                        output: DcMstring::new(),
-                        frames,
-                        broke_out_early: true,
-                    },
-                    events,
-                    cumulative_trace_bytes,
-                    last_interrupted_op,
+                if !is_bounded_prefix {
+                    ensure!(
+                        resp_idx == log.host_responses.len(),
+                        "Replay terminated on ExternalStepInterruption at step {logical_step} with {} unconsumed host response(s)",
+                        log.host_responses.len().saturating_sub(resp_idx)
+                    );
+                }
+                return Ok(finish_full(
+                    self.build_trace(
+                        Some(session),
+                        recorded_limits,
+                        WasmExecutionResult {
+                            output: DcMstring::new(),
+                            frames,
+                            broke_out_early: true,
+                        },
+                        events,
+                        cumulative_trace_bytes,
+                        last_interrupted_op,
+                    ),
+                    resp_idx,
+                    logical_step,
                 ));
             }
 
             let step_outcome = match session.step() {
                 Ok(outcome) => outcome,
                 Err(err) => {
+                    while let Some(cur_outer_limit) = outer_limit
+                        && session.total_instructions_executed()
+                            > cur_outer_limit
+                    {
+                        let decision = self.request_quota_permission(
+                            QuotaLayer::OuterSupervisor,
+                        );
+                        if decision == PermissionDecision::Allow {
+                            outer_limit = Some(
+                                cur_outer_limit.saturating_add(
+                                    self.compute_quota_grant.max(1),
+                                ),
+                            );
+                        } else {
+                            let _ = self.push_trace_event_bounded(
+                                &mut events,
+                                &mut cumulative_trace_bytes,
+                                max_trace_bytes,
+                                logical_step,
+                                WasmTraceEvent::ResourceInterruption {
+                                    after_logical_steps: logical_step,
+                                    interruption: Some(
+                                        WasmResourceInterruption::ComputeQuotaExhausted {
+                                            limit: cur_outer_limit,
+                                        },
+                                    ),
+                                    decision,
+                                },
+                            );
+                            return Ok(finish_full(
+                                self.build_trace(
+                                    Some(session),
+                                    recorded_limits,
+                                    WasmExecutionResult {
+                                        output: DcMstring::new(),
+                                        frames,
+                                        broke_out_early: true,
+                                    },
+                                    events,
+                                    cumulative_trace_bytes,
+                                    last_interrupted_op,
+                                ),
+                                resp_idx,
+                                logical_step,
+                            ));
+                        }
+                    }
                     if let Some(
                         WasmResourceInterruption::ComputeQuotaExhausted {
                             limit,
@@ -812,6 +992,28 @@ impl ExecutionContext {
                             session.last_interrupted_op_required_cost(),
                         ) {
                             last_interrupted_op = Some((ord, cost));
+                        }
+                        if max_host_responses
+                            .is_some_and(|max_r| resp_idx >= max_r)
+                        {
+                            return Ok(WasmPrefixReplayOutcome {
+                                trace: self.build_trace(
+                                    Some(session),
+                                    recorded_limits,
+                                    WasmExecutionResult {
+                                        output: DcMstring::new(),
+                                        frames,
+                                        broke_out_early: true,
+                                    },
+                                    events,
+                                    cumulative_trace_bytes,
+                                    last_interrupted_op,
+                                ),
+                                consumed_host_responses: resp_idx,
+                                completed_logical_steps: logical_step,
+                                paused_for_live_divergence: true,
+                                pending_capability_request: None,
+                            });
                         }
                         match log.host_responses.get(resp_idx) {
                             Some(
@@ -849,24 +1051,30 @@ impl ExecutionContext {
                                     if exceeded_override.is_some() {
                                         resp_idx = resp_idx.saturating_add(1);
                                     }
-                                    ensure!(
-                                        resp_idx == log.host_responses.len(),
-                                        "Replay terminated on TraceBufferBudgetExceeded with {} unconsumed host response(s)",
-                                        log.host_responses
-                                            .len()
-                                            .saturating_sub(resp_idx)
-                                    );
-                                    return Ok(self.build_trace(
-                                        Some(session),
-                                        recorded_limits,
-                                        WasmExecutionResult {
-                                            output: DcMstring::new(),
-                                            frames,
-                                            broke_out_early: true,
-                                        },
-                                        events,
-                                        cumulative_trace_bytes,
-                                        last_interrupted_op,
+                                    if !is_bounded_prefix {
+                                        ensure!(
+                                            resp_idx == log.host_responses.len(),
+                                            "Replay terminated on TraceBufferBudgetExceeded with {} unconsumed host response(s)",
+                                            log.host_responses
+                                                .len()
+                                                .saturating_sub(resp_idx)
+                                        );
+                                    }
+                                    return Ok(finish_full(
+                                        self.build_trace(
+                                            Some(session),
+                                            recorded_limits,
+                                            WasmExecutionResult {
+                                                output: DcMstring::new(),
+                                                frames,
+                                                broke_out_early: true,
+                                            },
+                                            events,
+                                            cumulative_trace_bytes,
+                                            last_interrupted_op,
+                                        ),
+                                        resp_idx,
+                                        logical_step,
                                     ));
                                 }
                                 session
@@ -896,24 +1104,30 @@ impl ExecutionContext {
                                         },
                                         Some(*decision),
                                     );
-                                ensure!(
-                                    resp_idx == log.host_responses.len(),
-                                    "Replay terminated on ComputeQuotaExhausted with {} unconsumed host response(s)",
-                                    log.host_responses
-                                        .len()
-                                        .saturating_sub(resp_idx)
-                                );
-                                return Ok(self.build_trace(
-                                    Some(session),
-                                    recorded_limits,
-                                    WasmExecutionResult {
-                                        output: DcMstring::new(),
-                                        frames,
-                                        broke_out_early: true,
-                                    },
-                                    events,
-                                    cumulative_trace_bytes,
-                                    last_interrupted_op,
+                                if !is_bounded_prefix {
+                                    ensure!(
+                                        resp_idx == log.host_responses.len(),
+                                        "Replay terminated on ComputeQuotaExhausted with {} unconsumed host response(s)",
+                                        log.host_responses
+                                            .len()
+                                            .saturating_sub(resp_idx)
+                                    );
+                                }
+                                return Ok(finish_full(
+                                    self.build_trace(
+                                        Some(session),
+                                        recorded_limits,
+                                        WasmExecutionResult {
+                                            output: DcMstring::new(),
+                                            frames,
+                                            broke_out_early: true,
+                                        },
+                                        events,
+                                        cumulative_trace_bytes,
+                                        last_interrupted_op,
+                                    ),
+                                    resp_idx,
+                                    logical_step,
                                 ));
                             }
                             other => {
@@ -936,6 +1150,51 @@ impl ExecutionContext {
                     );
                 }
             };
+
+            while let Some(cur_outer_limit) = outer_limit
+                && session.total_instructions_executed() > cur_outer_limit
+            {
+                let decision = self
+                    .request_quota_permission(QuotaLayer::OuterSupervisor);
+                if decision == PermissionDecision::Allow {
+                    outer_limit = Some(
+                        cur_outer_limit
+                            .saturating_add(self.compute_quota_grant.max(1)),
+                    );
+                } else {
+                    let _ = self.push_trace_event_bounded(
+                        &mut events,
+                        &mut cumulative_trace_bytes,
+                        max_trace_bytes,
+                        logical_step,
+                        WasmTraceEvent::ResourceInterruption {
+                            after_logical_steps: logical_step,
+                            interruption: Some(
+                                WasmResourceInterruption::ComputeQuotaExhausted {
+                                    limit: cur_outer_limit,
+                                },
+                            ),
+                            decision,
+                        },
+                    );
+                    return Ok(finish_full(
+                        self.build_trace(
+                            Some(session),
+                            recorded_limits,
+                            WasmExecutionResult {
+                                output: DcMstring::new(),
+                                frames,
+                                broke_out_early: true,
+                            },
+                            events,
+                            cumulative_trace_bytes,
+                            last_interrupted_op,
+                        ),
+                        resp_idx,
+                        logical_step,
+                    ));
+                }
+            }
 
             match step_outcome {
                 WasmStepOutcome::Complete(output) => {
@@ -965,40 +1224,52 @@ impl ExecutionContext {
                         if exceeded_override.is_some() {
                             resp_idx = resp_idx.saturating_add(1);
                         }
+                        if !is_bounded_prefix {
+                            ensure!(
+                                resp_idx == log.host_responses.len(),
+                                "Replay terminated on TraceBufferBudgetExceeded with {} unconsumed host response(s)",
+                                log.host_responses.len().saturating_sub(resp_idx)
+                            );
+                        }
+                        return Ok(finish_full(
+                            self.build_trace(
+                                Some(session),
+                                recorded_limits,
+                                WasmExecutionResult {
+                                    output: DcMstring::new(),
+                                    frames,
+                                    broke_out_early: true,
+                                },
+                                events,
+                                cumulative_trace_bytes,
+                                last_interrupted_op,
+                            ),
+                            resp_idx,
+                            logical_step,
+                        ));
+                    }
+                    if !is_bounded_prefix {
                         ensure!(
                             resp_idx == log.host_responses.len(),
-                            "Replay terminated on TraceBufferBudgetExceeded with {} unconsumed host response(s)",
+                            "Replay completed at logical step {logical_step} with {} unconsumed host interruption response(s)",
                             log.host_responses.len().saturating_sub(resp_idx)
                         );
-                        return Ok(self.build_trace(
+                    }
+                    return Ok(finish_full(
+                        self.build_trace(
                             Some(session),
                             recorded_limits,
                             WasmExecutionResult {
-                                output: DcMstring::new(),
+                                output,
                                 frames,
-                                broke_out_early: true,
+                                broke_out_early: false,
                             },
                             events,
                             cumulative_trace_bytes,
                             last_interrupted_op,
-                        ));
-                    }
-                    ensure!(
-                        resp_idx == log.host_responses.len(),
-                        "Replay completed at logical step {logical_step} with {} unconsumed host interruption response(s)",
-                        log.host_responses.len().saturating_sub(resp_idx)
-                    );
-                    return Ok(self.build_trace(
-                        Some(session),
-                        recorded_limits,
-                        WasmExecutionResult {
-                            output,
-                            frames,
-                            broke_out_early: false,
-                        },
-                        events,
-                        cumulative_trace_bytes,
-                        last_interrupted_op,
+                        ),
+                        resp_idx,
+                        logical_step,
                     ));
                 }
                 WasmStepOutcome::YieldFrame(frame) => {
@@ -1028,22 +1299,28 @@ impl ExecutionContext {
                         if exceeded_override.is_some() {
                             resp_idx = resp_idx.saturating_add(1);
                         }
-                        ensure!(
-                            resp_idx == log.host_responses.len(),
-                            "Replay terminated on TraceBufferBudgetExceeded with {} unconsumed host response(s)",
-                            log.host_responses.len().saturating_sub(resp_idx)
-                        );
-                        return Ok(self.build_trace(
-                            Some(session),
-                            recorded_limits,
-                            WasmExecutionResult {
-                                output: DcMstring::new(),
-                                frames,
-                                broke_out_early: true,
-                            },
-                            events,
-                            cumulative_trace_bytes,
-                            last_interrupted_op,
+                        if !is_bounded_prefix {
+                            ensure!(
+                                resp_idx == log.host_responses.len(),
+                                "Replay terminated on TraceBufferBudgetExceeded with {} unconsumed host response(s)",
+                                log.host_responses.len().saturating_sub(resp_idx)
+                            );
+                        }
+                        return Ok(finish_full(
+                            self.build_trace(
+                                Some(session),
+                                recorded_limits,
+                                WasmExecutionResult {
+                                    output: DcMstring::new(),
+                                    frames,
+                                    broke_out_early: true,
+                                },
+                                events,
+                                cumulative_trace_bytes,
+                                last_interrupted_op,
+                            ),
+                            resp_idx,
+                            logical_step,
                         ));
                     }
                     frames.push(frame);
@@ -1120,25 +1397,31 @@ impl ExecutionContext {
                                                 resp_idx =
                                                     resp_idx.saturating_add(1);
                                             }
-                                            ensure!(
-                                                resp_idx
-                                                    == log.host_responses.len(),
-                                                "Replay terminated on TraceBufferBudgetExceeded with {} unconsumed host response(s)",
-                                                log.host_responses
-                                                    .len()
-                                                    .saturating_sub(resp_idx)
-                                            );
-                                            return Ok(self.build_trace(
-                                                Some(session),
-                                                recorded_limits,
-                                                WasmExecutionResult {
-                                                    output: DcMstring::new(),
-                                                    frames,
-                                                    broke_out_early: true,
-                                                },
-                                                events,
-                                                cumulative_trace_bytes,
-                                                last_interrupted_op,
+                                            if !is_bounded_prefix {
+                                                ensure!(
+                                                    resp_idx
+                                                        == log.host_responses.len(),
+                                                    "Replay terminated on TraceBufferBudgetExceeded with {} unconsumed host response(s)",
+                                                    log.host_responses
+                                                        .len()
+                                                        .saturating_sub(resp_idx)
+                                                );
+                                            }
+                                            return Ok(finish_full(
+                                                self.build_trace(
+                                                    Some(session),
+                                                    recorded_limits,
+                                                    WasmExecutionResult {
+                                                        output: DcMstring::new(),
+                                                        frames,
+                                                        broke_out_early: true,
+                                                    },
+                                                    events,
+                                                    cumulative_trace_bytes,
+                                                    last_interrupted_op,
+                                                ),
+                                                resp_idx,
+                                                logical_step,
                                             ));
                                         }
                                         session.increase_compute_quota(
@@ -1167,6 +1450,28 @@ impl ExecutionContext {
                             }
                         }
                     } else {
+                        if max_host_responses
+                            .is_some_and(|max_r| resp_idx >= max_r)
+                        {
+                            return Ok(WasmPrefixReplayOutcome {
+                                trace: self.build_trace(
+                                    Some(session),
+                                    recorded_limits,
+                                    WasmExecutionResult {
+                                        output: DcMstring::new(),
+                                        frames,
+                                        broke_out_early: true,
+                                    },
+                                    events,
+                                    cumulative_trace_bytes,
+                                    last_interrupted_op,
+                                ),
+                                consumed_host_responses: resp_idx,
+                                completed_logical_steps: logical_step,
+                                paused_for_live_divergence: true,
+                                pending_capability_request: Some(req_dc),
+                            });
+                        }
                         match log.host_responses.get(resp_idx) {
                             Some(
                                 WasmReplayHostResponse::CapabilityResponse(
@@ -1202,24 +1507,30 @@ impl ExecutionContext {
                                             PermissionDecision::BreakOutResumeNext,
                                         ),
                                     );
-                                ensure!(
-                                    resp_idx == log.host_responses.len(),
-                                    "Replay broke out on capability request at step {logical_step} with {} unconsumed host response(s)",
-                                    log.host_responses
-                                        .len()
-                                        .saturating_sub(resp_idx)
-                                );
-                                return Ok(self.build_trace(
-                                    Some(session),
-                                    recorded_limits,
-                                    WasmExecutionResult {
-                                        output: DcMstring::new(),
-                                        frames,
-                                        broke_out_early: true,
-                                    },
-                                    events,
-                                    cumulative_trace_bytes,
-                                    last_interrupted_op,
+                                if !is_bounded_prefix {
+                                    ensure!(
+                                        resp_idx == log.host_responses.len(),
+                                        "Replay broke out on capability request at step {logical_step} with {} unconsumed host response(s)",
+                                        log.host_responses
+                                            .len()
+                                            .saturating_sub(resp_idx)
+                                    );
+                                }
+                                return Ok(finish_full(
+                                    self.build_trace(
+                                        Some(session),
+                                        recorded_limits,
+                                        WasmExecutionResult {
+                                            output: DcMstring::new(),
+                                            frames,
+                                            broke_out_early: true,
+                                        },
+                                        events,
+                                        cumulative_trace_bytes,
+                                        last_interrupted_op,
+                                    ),
+                                    resp_idx,
+                                    logical_step,
                                 ));
                             }
                             other => {
@@ -1259,22 +1570,28 @@ impl ExecutionContext {
                         if exceeded_override.is_some() {
                             resp_idx = resp_idx.saturating_add(1);
                         }
-                        ensure!(
-                            resp_idx == log.host_responses.len(),
-                            "Replay terminated on TraceBufferBudgetExceeded with {} unconsumed host response(s)",
-                            log.host_responses.len().saturating_sub(resp_idx)
-                        );
-                        return Ok(self.build_trace(
-                            Some(session),
-                            recorded_limits,
-                            WasmExecutionResult {
-                                output: DcMstring::new(),
-                                frames,
-                                broke_out_early: true,
-                            },
-                            events,
-                            cumulative_trace_bytes,
-                            last_interrupted_op,
+                        if !is_bounded_prefix {
+                            ensure!(
+                                resp_idx == log.host_responses.len(),
+                                "Replay terminated on TraceBufferBudgetExceeded with {} unconsumed host response(s)",
+                                log.host_responses.len().saturating_sub(resp_idx)
+                            );
+                        }
+                        return Ok(finish_full(
+                            self.build_trace(
+                                Some(session),
+                                recorded_limits,
+                                WasmExecutionResult {
+                                    output: DcMstring::new(),
+                                    frames,
+                                    broke_out_early: true,
+                                },
+                                events,
+                                cumulative_trace_bytes,
+                                last_interrupted_op,
+                            ),
+                            resp_idx,
+                            logical_step,
                         ));
                     }
                     logical_step = logical_step.saturating_add(1);
