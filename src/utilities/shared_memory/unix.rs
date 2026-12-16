@@ -38,7 +38,7 @@ pub fn create_memfd(size: u64) -> Result<i32> {
     use std::ffi::CString;
 
     let off_size: libc::off_t =
-        i64::try_from(size).context("size too large for off_t")?;
+        libc::off_t::try_from(size).context("size too large for off_t")?;
 
     #[cfg(any(
         target_os = "linux",

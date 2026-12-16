@@ -1141,3 +1141,174 @@ fn test_nested_dc_1938_outer_pin_resolver_monotonic_ceiling_and_frozen_floor_pin
 
     Ok(())
 }
+
+#[crate::ctb_test]
+fn test_cross_arch_golden_sha256_historic_pin_replay_digest() -> Result<()> {
+    use sha2::{Digest, Sha256};
+
+    ctb_wasm_substitutes::ensure_registered();
+    let fixtures = load_all_replay_fixtures(&fixture_root_dir())?;
+    let head_res = default_syntax_resolver();
+    let boot_pin = kernel_pin_constant_u128("preDc2608BootstrapPin")?;
+    let boot_res = syntax_resolver_at_most_recent(boot_pin)?;
+
+    let mut hasher = Sha256::new();
+    let mut saw_pre_wasm = false;
+    let mut saw_negative = false;
+    let mut saw_binary = false;
+    let mut saw_text_wasm = false;
+
+    for fx in &fixtures {
+        let is_pre = fx.meta.evaluation_mode == "pre_wasm_dcmixed_decode";
+        let is_neg = fx.meta.expected_error_substring.is_some();
+        let is_exec = matches!(
+            fx.meta.evaluation_mode.as_str(),
+            "direct_dc_wasm" | "navigator_stream_splice" | "dc_2608_wasm"
+        );
+        let is_bin =
+            !is_neg && is_exec && fx.meta.binary_output_payload_hex.is_some();
+        let is_txt =
+            !is_neg && is_exec && fx.meta.binary_output_payload_hex.is_none();
+
+        let take = (is_pre)
+            || (is_neg && !saw_negative)
+            || (is_bin && !saw_binary)
+            || (is_txt && !saw_text_wasm);
+        if !take {
+            continue;
+        }
+
+        hasher.update(fx.commit_dir_name.as_bytes());
+        hasher.update([0u8]);
+        hasher.update(fx.meta.name.as_bytes());
+        hasher.update([0u8]);
+        hasher.update(fx.meta.pin.to_le_bytes());
+
+        let doc = DcMstring::from_slice(&fx.doc_bytes)?;
+        let input = DcMstring::from_slice(&fx.input_bytes)?;
+        let pinned_res = syntax_resolver_at_most_recent(fx.meta.pin)?;
+        let asm_res = wasm_assembly_resolver_for_pin(
+            pinned_res.as_ref(),
+            boot_res.as_ref(),
+        );
+
+        if let Some(ref want_err) = fx.meta.expected_error_substring {
+            let mut call_tokens = vec![
+                DC_RESOLVE_TO_PIN,
+                DC_GLOBAL_GRAPH_SYSTEM_BLOCK_MOST_RECENT_NODE_ID,
+                DcChar::from_u128(fx.meta.pin),
+                DC_CONVERT_DC_STRING_TO_WASM,
+            ];
+            call_tokens.extend(quote_doc_for_dc_2608(&doc, head_res.as_ref())?);
+            let evaluator =
+                SharedQuotaDcExpressionEvaluator::with_resource_limits(
+                    high_budget_limits(),
+                );
+            let res = evaluator
+                .eval_stream_splice(&call_tokens, head_res.as_ref())
+                .and_then(|chars_opt| {
+                    let chars =
+                        chars_opt.context("Expected compiled Dc-WASM tokens")?;
+                    let mut s = DcString::new();
+                    for ch in chars {
+                        s.push(ch);
+                    }
+                    let m = DcMstring::from_dc_str_with_policy_and_resolver(
+                        &s,
+                        &DcProjectionPolicy::strict(),
+                        asm_res,
+                    )?;
+                    dcmstring_to_wasm_with_resolver(&m, asm_res)
+                });
+            let Err(err) = res else {
+                bail!("Expected historic broken-pin error on {}", fx.meta.name);
+            };
+            ensure!(
+                format!("{err:#}").contains(want_err),
+                "Broken-pin error substring mismatch on {}",
+                fx.meta.name
+            );
+            hasher.update([0xEE]);
+            saw_negative = true;
+            continue;
+        }
+
+        let want_out = fx
+            .expected_output_bytes
+            .as_deref()
+            .context("Expected output.dcmm bytes")?;
+        if is_pre {
+            let decoded: DcMstring = doc.decode(&DcProjectionPolicy::strict())?;
+            ensure!(decoded.as_bytes() == want_out, "Pre-WASM decode mismatch");
+            // Reason for fallback: slice lengths always fit in u64 on 32/64-bit targets.
+            let len_u64 = u64::try_from(decoded.as_bytes().len()).unwrap_or(0);
+            hasher.update(len_u64.to_le_bytes());
+            hasher.update(decoded.as_bytes());
+            saw_pre_wasm = true;
+        } else {
+            let mut call_tokens = vec![
+                DC_RESOLVE_TO_PIN,
+                DC_GLOBAL_GRAPH_SYSTEM_BLOCK_MOST_RECENT_NODE_ID,
+                DcChar::from_u128(fx.meta.pin),
+                DC_CONVERT_DC_STRING_TO_WASM,
+            ];
+            call_tokens.extend(quote_doc_for_dc_2608(&doc, head_res.as_ref())?);
+            let evaluator =
+                SharedQuotaDcExpressionEvaluator::with_resource_limits(
+                    high_budget_limits(),
+                );
+            let wasm_chars = evaluator
+                .eval_stream_splice(&call_tokens, head_res.as_ref())?
+                .context("Expected compiled Dc-WASM tokens")?;
+            let mut wasm_str = DcString::new();
+            for ch in wasm_chars {
+                wasm_str.push(ch);
+            }
+            let wasm_doc = DcMstring::from_dc_str_with_policy_and_resolver(
+                &wasm_str,
+                &DcProjectionPolicy::strict(),
+                asm_res,
+            )?;
+            for backend in [
+                DcWasmExecutionBackend::Auto,
+                DcWasmExecutionBackend::ForceTinyWasm,
+            ] {
+                let actual = execute_compiled_dc_wasm_with_backend(
+                    &wasm_doc,
+                    &input,
+                    Some(fx.meta.pin),
+                    pinned_res.as_ref(),
+                    boot_res.as_ref(),
+                    backend,
+                )?;
+                ensure!(
+                    actual.as_bytes() == want_out,
+                    "Cross-arch pin replay mismatch under {backend:?} on {}",
+                    fx.meta.name
+                );
+                // Reason for fallback: slice lengths always fit in u64 on 32/64-bit targets.
+                let len_u64 = u64::try_from(actual.as_bytes().len()).unwrap_or(0);
+                hasher.update(len_u64.to_le_bytes());
+                hasher.update(actual.as_bytes());
+            }
+            if is_bin {
+                saw_binary = true;
+            } else {
+                saw_text_wasm = true;
+            }
+        }
+    }
+
+    ensure!(
+        saw_pre_wasm && saw_negative && saw_binary && saw_text_wasm,
+        "Expected all 4 representative historic pin categories in golden digest"
+    );
+    let digest_hex = encode_hex_bytes(&hasher.finalize());
+    const EXPECTED_HISTORIC_PIN_SHA256: &str =
+        "a49d6ded69210a960e18810caedf297f5de7ac5dba564eb0fca3db67c07ce69f";
+    ensure!(
+        digest_hex == EXPECTED_HISTORIC_PIN_SHA256,
+        "Cross-arch historic pin SHA-256 golden mismatch: got {digest_hex}, expected {EXPECTED_HISTORIC_PIN_SHA256}"
+    );
+    Ok(())
+}

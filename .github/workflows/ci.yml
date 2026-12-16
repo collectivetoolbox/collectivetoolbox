@@ -277,6 +277,56 @@ jobs:
             ci-logs/
           retention-days: 7
 
+  cross-arch-replay:
+    name: Cross-Arch Deterministic Replay (x86_64, i586, arm64, big-endian powerpc)
+    needs: lint-and-prep
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+
+    steps:
+      - name: Free unused host runner disk space
+        run: |
+          df -h /
+          for sdk_dir in \
+            /usr/share/dotnet \
+            /usr/local/lib/android \
+            /opt/ghc \
+            /usr/local/share/boost \
+            /opt/hostedtoolcache/CodeQL; do
+            if [[ -d "$sdk_dir" ]]; then
+              echo "Removing unused runner directory: $sdk_dir"
+              sudo find "$sdk_dir" -depth -delete
+            fi
+          done
+          df -h /
+
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Download shared build assets
+        uses: actions/download-artifact@v4
+        with:
+          name: ci-shared-assets
+          path: built
+
+      - name: Run cross-architecture replay golden SHA-256 verification
+        run: |
+          docker pull ghcr.io/collectivetoolbox/collectivetoolbox-2026-sept-5-2:latest
+          docker run --rm --init --shm-size=2g \
+            -e INSIDE_CONTAINER=true \
+            -e CI=true \
+            -e GITHUB_ACTIONS=true \
+            -v "$GITHUB_WORKSPACE:/workspaces/ctoolbox" \
+            -w /workspaces/ctoolbox \
+            ghcr.io/collectivetoolbox/collectivetoolbox-2026-sept-5-2:latest \
+            bash -c 'git config --global --add safe.directory "*" && exec ./scripts/test-cross-arch-replay --offline --clean-foreign-targets'
+
+      - name: Restore workspace ownership
+        if: always()
+        run: sudo chown -R "$(id -u):$(id -g)" "$GITHUB_WORKSPACE"
+
   check-two-monthly-v86:
     name: Check Two-Monthly v86 Build Schedule
     if: github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.test_initrd)

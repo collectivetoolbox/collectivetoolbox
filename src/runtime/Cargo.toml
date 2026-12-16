@@ -6,19 +6,29 @@ edition = "2024"
 path="runtime.rs"
 crate-type = ["lib"]
 
+[features]
+default = ["cli"]
+cli = ["dep:ctb-formats-conversion", "dep:clap"]
+
 [dependencies]
 ctb-utilities = { path = "../utilities" }
-ctb-formats-conversion = { path = "../formats/conversion" }
+ctb-formats-conversion = { path = "../formats/conversion", optional = true }
 ctb-formats-dcstring = { path = "../formats/dcstring" }
-ctb-formats-detection = { path = "../formats/detection" }
 ctb-formats-utilities = { path = "../formats/utilities" }
 ctb-renderer = { path = "../renderer" }
 ctb-wasm-substitutes = { path = "../formats/wasm_substitutes" }
 
 async-trait = "0.1.89"
-clap = { version = "4.5.54", features = ["derive"] }
+clap = { version = "4.5.54", features = ["derive"], optional = true }
 serde = "1.0.228"
 postcard = "1.1.3"
+
+[[test]]
+name = "cold_boot_source_bootstrap"
+required-features = ["cli"]
+
+[dev-dependencies]
+sha2 = "0.10.9"
 
 [lints]
 workspace = true

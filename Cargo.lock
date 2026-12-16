@@ -3992,13 +3992,13 @@ dependencies = [
  "clap",
  "ctb-formats-conversion",
  "ctb-formats-dcstring",
- "ctb-formats-detection",
  "ctb-formats-utilities",
  "ctb-renderer",
  "ctb-utilities",
  "ctb-wasm-substitutes",
  "postcard",
  "serde",
+ "sha2 0.10.9",
 ]
 
 [[package]]

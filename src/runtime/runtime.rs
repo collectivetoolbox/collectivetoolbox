@@ -33,6 +33,7 @@ pub(crate) use ctb_utilities::*;
 )]
 pub use ctb_utilities::ipc::service_prelude::*;
 
+#[cfg(feature = "cli")]
 pub mod cli;
 pub mod trace_dc_schema;
 pub use trace_dc_schema::{
@@ -88,6 +89,7 @@ pub async fn post_frame_to_workspace(
 ///
 /// # Errors
 /// Returns an error if format autodetection or conversion fails.
+#[cfg(feature = "cli")]
 pub fn load_document(
     bytes: &[u8],
     filename_hint: Option<&str>,

@@ -1,0 +1,180 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: AGPL-3.0-or-later
+#
+# This file is part of Collective Toolbox, a database and document workspace and utilities.
+# Copyright (C) 2026 Collective Toolbox Developers
+# Contact: info@collectivetoolbox.com
+#
+# This program is free software: you can redistribute it and/or modify it under
+# the terms of the GNU Affero General Public License as published by the Free
+# Software Foundation, either version 3 of the License, or (at your option) any
+# later version.
+#
+# This program is distributed in the hope that it will be useful, but WITHOUT ANY
+# WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR
+# A PARTICULAR PURPOSE.  See the GNU Affero General Public License for more details.
+#
+# You should have received a copy of the GNU Affero General Public License along
+# with this program.  If not, see <https://www.gnu.org/licenses/>.
+set -euo pipefail
+
+cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.." || exit 1
+REPO_ROOT="$(pwd)"
+
+if [[ ! -f .cargo/config.toml ]]; then
+    cp .cargo/config.default.toml .cargo/config.toml
+fi
+
+offline_flag=(--offline)
+clean_foreign=false
+requested_targets=()
+
+for arg in "$@"; do
+    case "$arg" in
+        --online)
+            offline_flag=()
+            ;;
+        --offline)
+            offline_flag=(--offline)
+            ;;
+        --clean-foreign-targets)
+            clean_foreign=true
+            ;;
+        -h|--help)
+            echo "Usage: ./scripts/test-cross-arch-replay [--offline|--online] [--clean-foreign-targets] [target...]"
+            echo "Default targets:"
+            echo "  x86_64-unknown-linux-musl   (64-bit little-endian native)"
+            echo "  i586-unknown-linux-musl     (32-bit little-endian native)"
+            echo "  aarch64-unknown-linux-gnu   (64-bit little-endian ARM64 via qemu-aarch64-static)"
+            echo "  powerpc-unknown-linux-gnu   (32-bit big-endian PowerPC via qemu-ppc-static)"
+            exit 0
+            ;;
+        *)
+            requested_targets+=("$arg")
+            ;;
+    esac
+done
+
+if [[ "${#requested_targets[@]}" -eq 0 ]]; then
+    requested_targets=(
+        x86_64-unknown-linux-musl
+        i586-unknown-linux-musl
+        aarch64-unknown-linux-gnu
+        powerpc-unknown-linux-gnu
+    )
+fi
+
+need_apt_deps=false
+for t in "${requested_targets[@]}"; do
+    case "$t" in
+        aarch64-unknown-linux-gnu)
+            if ! command -v qemu-aarch64-static >/dev/null 2>&1 || ! command -v aarch64-linux-gnu-gcc >/dev/null 2>&1; then
+                need_apt_deps=true
+            fi
+            ;;
+        powerpc-unknown-linux-gnu)
+            if ! command -v qemu-ppc-static >/dev/null 2>&1 || ! command -v powerpc-linux-gnu-gcc >/dev/null 2>&1; then
+                need_apt_deps=true
+            fi
+            ;;
+    esac
+done
+
+if [[ "$need_apt_deps" == "true" ]]; then
+    echo "=== Installing cross-architecture test runner dependencies ==="
+    "${REPO_ROOT}/scripts/apt-install-build-deps"
+fi
+
+# Keep debug info compact across multi-architecture target builds.
+export CARGO_PROFILE_DEV_DEBUG="${CARGO_PROFILE_DEV_DEBUG:-line-tables-only}"
+export CARGO_PROFILE_TEST_DEBUG="${CARGO_PROFILE_TEST_DEBUG:-line-tables-only}"
+
+installed_targets="$(rustup target list --installed 2>/dev/null || true)"
+
+free_disk_gib() {
+    df -BG "${REPO_ROOT}" | awk 'NR==2 { gsub(/G/, "", $4); print $4 }'
+}
+
+run_target_replay_suite() {
+    local target="$1"
+    echo "=================================================================="
+    echo "=== Cross-Architecture Deterministic Replay: ${target}"
+    echo "=================================================================="
+
+    local build_std_flags=()
+    local env_vars=()
+    local cargo_target="${target}"
+    local target_dir_name="${target}"
+    if ! grep -qx "${target}" <<< "${installed_targets}" || [[ "${target}" == "powerpc-unknown-linux-gnu" ]]; then
+        env_vars+=(RUSTC_BOOTSTRAP=1)
+        build_std_flags=(-Z "build-std=std,panic_abort,test")
+    fi
+
+    case "$target" in
+        x86_64-unknown-linux-musl|i586-unknown-linux-musl)
+            ;;
+        aarch64-unknown-linux-gnu)
+            env_vars+=(
+                CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_LINKER=aarch64-linux-gnu-gcc
+                CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_RUNNER="qemu-aarch64-static -L /usr/aarch64-linux-gnu"
+                CC_aarch64_unknown_linux_gnu=aarch64-linux-gnu-gcc
+                CXX_aarch64_unknown_linux_gnu=aarch64-linux-gnu-g++
+                AR_aarch64_unknown_linux_gnu=aarch64-linux-gnu-ar
+            )
+            ;;
+        powerpc-unknown-linux-gnu)
+            cargo_target="${REPO_ROOT}/src/build_support/linux/powerpc-unknown-linux-gnu.json"
+            target_dir_name="powerpc-unknown-linux-gnu"
+            env_vars+=(
+                CARGO_TARGET_POWERPC_UNKNOWN_LINUX_GNU_LINKER=powerpc-linux-gnu-gcc
+                CARGO_TARGET_POWERPC_UNKNOWN_LINUX_GNU_RUNNER="qemu-ppc-static -L /usr/powerpc-linux-gnu"
+                CC_powerpc_unknown_linux_gnu=powerpc-linux-gnu-gcc
+                CXX_powerpc_unknown_linux_gnu=powerpc-linux-gnu-g++
+                AR_powerpc_unknown_linux_gnu=powerpc-linux-gnu-ar
+                CFLAGS_powerpc_unknown_linux_gnu="-DOPENSSL_NO_ASM=1"
+                CXXFLAGS_powerpc_unknown_linux_gnu="-DOPENSSL_NO_ASM=1"
+            )
+            ;;
+        *)
+            echo "Unsupported cross-arch replay target: ${target}" >&2
+            exit 1
+            ;;
+    esac
+
+    env ${env_vars[@]+"${env_vars[@]}"} cargo test \
+        ${offline_flag[@]+"${offline_flag[@]}"} \
+        ${build_std_flags[@]+"${build_std_flags[@]}"} \
+        --target "${cargo_target}" \
+        -p ctb-wasm-substitute-rt --lib
+
+    env ${env_vars[@]+"${env_vars[@]}"} cargo test \
+        ${offline_flag[@]+"${offline_flag[@]}"} \
+        ${build_std_flags[@]+"${build_std_flags[@]}"} \
+        --target "${cargo_target}" \
+        --no-default-features \
+        -p ctb-runtime --test wasm_replay_v2_compat
+
+    env ${env_vars[@]+"${env_vars[@]}"} cargo test \
+        ${offline_flag[@]+"${offline_flag[@]}"} \
+        ${build_std_flags[@]+"${build_std_flags[@]}"} \
+        --target "${cargo_target}" \
+        -p ctb-formats-dcstring --test validated_pin_replay \
+        -- test_cross_arch_golden_sha256_historic_pin_replay_digest
+
+    if [[ "$target" != "x86_64-unknown-linux-musl" ]]; then
+        local avail_gib
+        avail_gib="$(free_disk_gib)"
+        if [[ "$clean_foreign" == "true" || "${CI:-}" == "true" || "$avail_gib" -lt 45 ]]; then
+            if [[ -d "${REPO_ROOT}/target/${target_dir_name}" ]]; then
+                echo "Cleaning ${REPO_ROOT}/target/${target_dir_name} to preserve >= 25 GiB free disk (${avail_gib} GiB available)..."
+                rm -r "${REPO_ROOT}/target/${target_dir_name}"
+            fi
+        fi
+    fi
+}
+
+for target in "${requested_targets[@]}"; do
+    run_target_replay_suite "$target"
+done
+
+echo "All cross-architecture deterministic replay golden SHA-256 suites passed: ${requested_targets[*]}"

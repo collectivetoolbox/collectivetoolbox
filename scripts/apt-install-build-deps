@@ -57,6 +57,11 @@ BUILD_DEPS=(
 # prefers 32-bit wine when installed, and 32-bit socketcall(2) is blocked with
 # ENOSYS under Docker's default seccomp profile.
 TEST_DEPS=(
+    gcc-aarch64-linux-gnu
+    gcc-powerpc-linux-gnu
+    libc6-dev-arm64-cross
+    libc6-dev-powerpc-cross
+    qemu-user-static
     wine
     wine64
 )
@@ -77,7 +82,7 @@ echo "Installing build dependencies..."
 apt-get install -y --no-install-recommends "${BUILD_DEPS[@]}"
 
 if [[ "$install_test_deps" == "true" ]]; then
-    echo "Installing test runner dependencies (Wine)..."
+    echo "Installing test runner dependencies (Wine & QEMU cross-arch runners)..."
     apt-get install -y --no-install-recommends "${TEST_DEPS[@]}"
 fi
 

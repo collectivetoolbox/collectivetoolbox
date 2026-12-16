@@ -30,18 +30,54 @@ use ctb_utilities::*;
 
 use anyhow::{Context, Result, ensure};
 use ctb_formats_dcstring::converters::wasm::{
-    DcWasmResourceLimits, DcWasmSession, WasmResourceInterruption,
+    DcWasmExecutionBackend, DcWasmResourceLimits, DcWasmSession,
+    WasmResourceInterruption,
 };
 use ctb_formats_dcstring::converters::wasm_capabilities::encode_capability_error_record;
-use ctb_formats_dcstring::syntax::syntax_resolver_at_most_recent;
+use ctb_formats_dcstring::converters::wat::wat_to_wasm;
+use ctb_formats_dcstring::syntax::{
+    default_syntax_resolver, syntax_resolver_at_most_recent,
+};
 use ctb_formats_dcstring::{
     DcChar, DcDocumentNavigator, DcMixedEncode, DcMstr, DcMstring, dc,
 };
 use ctb_runtime::{
-    ExecutionContext, PermissionDecision, Privilege, WasmReplayHostResponse,
-    WasmReplayLog, WasmTraceEvent,
+    ExecutionContext, PermissionDecision, Privilege, QuotaLayer,
+    WasmExecutionTrace, WasmReplayHostResponse, WasmReplayLog, WasmTraceEvent,
 };
 use ctb_utilities::format_id::FormatId;
+use sha2::{Digest, Sha256};
+
+fn encode_hex_sha256(digest: &[u8]) -> String {
+    use std::fmt::Write as _;
+    let mut out = String::with_capacity(digest.len().saturating_mul(2));
+    for &b in digest {
+        let _ = write!(out, "{b:02x}");
+    }
+    out
+}
+
+fn absorb_trace_canonical(hasher: &mut Sha256, trace: &WasmExecutionTrace) {
+    hasher.update([u8::from(trace.result.broke_out_early)]);
+    // Reason for fallback: slice lengths always fit in u64 on 32/64-bit targets.
+    let frame_count = u64::try_from(trace.result.frames.len()).unwrap_or(0);
+    hasher.update(frame_count.to_le_bytes());
+    for frame in &trace.result.frames {
+        let fb = frame.as_bytes();
+        // Reason for fallback: slice lengths always fit in u64 on 32/64-bit targets.
+        let flen = u64::try_from(fb.len()).unwrap_or(0);
+        hasher.update(flen.to_le_bytes());
+        hasher.update(fb);
+    }
+    let ob = trace.result.output.as_bytes();
+    // Reason for fallback: slice lengths always fit in u64 on 32/64-bit targets.
+    let olen = u64::try_from(ob.len()).unwrap_or(0);
+    hasher.update(olen.to_le_bytes());
+    hasher.update(ob);
+    // Reason for fallback: slice lengths always fit in u64 on 32/64-bit targets.
+    let ecnt = u64::try_from(trace.events.len()).unwrap_or(0);
+    hasher.update(ecnt.to_le_bytes());
+}
 
 const FIXTURE_V2_PIN_NODE_ID: u128 = 8_590_053_884;
 
@@ -346,6 +382,201 @@ fn test_historical_v2_replay_logs_replay_identically() -> Result<()> {
             }
         )),
         "Expected V2 ComputeQuotaExhausted grant during StageL loop replay in Fixture 05"
+    );
+
+    let mut hasher = Sha256::new();
+    for tr in [&t1, &t2, &t3, &t4, &t5] {
+        absorb_trace_canonical(&mut hasher, tr);
+    }
+    let digest_hex = encode_hex_sha256(&hasher.finalize());
+    const EXPECTED_V2_REPLAY_SHA256: &str =
+        "81bd2e9d0753331f432e77bd9801bb709368c3886ed8c163dfdc3edb594aad0a";
+    ensure!(
+        digest_hex == EXPECTED_V2_REPLAY_SHA256,
+        "Cross-arch V2 replay SHA-256 golden mismatch: got {digest_hex}, expected {EXPECTED_V2_REPLAY_SHA256}"
+    );
+    Ok(())
+}
+
+#[ctb_utilities::ctb_test]
+fn test_cross_arch_v3_dual_quota_time_machine_and_endianness_sha256()
+-> Result<()> {
+    ctb_wasm_substitutes::ensure_registered();
+
+    // Multi-byte unaligned little-endian `i32`/`i64` load/store + V3 quota
+    // loop + capability yield + interactive diverging "time machine" replay.
+    let wat = r#"
+        (module
+          (memory (export "memory") 1)
+          (global $phase (mut i32) (i32.const 0))
+          (global $__heap_ptr (mut i32) (i32.const 256))
+          (export "__heap_ptr" (global $__heap_ptr))
+          (func $__ctb_capability_yield (export "__ctb_capability_yield"))
+          (func (export "step") (result i32)
+            (local $in_ptr i32)
+            (local $in_len i32)
+            (local $acc i64)
+            (local $i i32)
+            (local.set $in_ptr (i32.load (i32.const 0)))
+            (local.set $in_len (i32.load (i32.const 4)))
+            ;; Unaligned multi-byte little-endian stores & loads at odd offset 2049.
+            (i64.store align=1 (i32.const 2049) (i64.const 0x0123456789abcdef))
+            (local.set $acc (i64.load align=1 (i32.const 2049)))
+            (local.set $i (i32.const 0))
+            (block $bdone
+              (loop $blp
+                (br_if $bdone (i32.ge_u (local.get $i) (i32.const 12)))
+                (local.set $acc
+                  (i64.xor
+                    (i64.rotl (local.get $acc) (i64.const 7))
+                    (i64.extend_i32_u (i32.load16_u align=1 (i32.add (i32.const 2049) (i32.and (local.get $i) (i32.const 3)))))))
+                (local.set $i (i32.add (local.get $i) (i32.const 1)))
+                (br $blp)))
+            (if (i32.eqz (global.get $phase))
+              (then
+                (global.set $phase (i32.const 1))
+                ;; Encode 4 nibbles of $acc as ASCII 'A'..'P' (valid DcMixed2 UTF-8).
+                (i32.store8 (i32.const 2064) (i32.add (i32.const 65) (i32.and (i32.wrap_i64 (local.get $acc)) (i32.const 15))))
+                (i32.store8 (i32.const 2065) (i32.add (i32.const 65) (i32.and (i32.wrap_i64 (i64.shr_u (local.get $acc) (i64.const 16))) (i32.const 15))))
+                (i32.store8 (i32.const 2066) (i32.add (i32.const 65) (i32.and (i32.wrap_i64 (i64.shr_u (local.get $acc) (i64.const 32))) (i32.const 15))))
+                (i32.store8 (i32.const 2067) (i32.add (i32.const 65) (i32.and (i32.wrap_i64 (i64.shr_u (local.get $acc) (i64.const 48))) (i32.const 15))))
+                (i32.store (i32.const 8) (i32.const 2064))
+                (i32.store (i32.const 12) (i32.const 4))
+                (return (i32.const 1))))
+            (global.set $__heap_ptr
+              (i32.and (i32.add (local.get $in_ptr) (i32.add (local.get $in_len) (i32.const 2079))) (i32.const -8)))
+            (i32.store (i32.const 8) (local.get $in_ptr))
+            (i32.store (i32.const 12) (local.get $in_len))
+            (call $__ctb_capability_yield)
+            (i32.store (i32.const 8) (i32.load (i32.const 0)))
+            (i32.store (i32.const 12) (i32.load (i32.const 4)))
+            (i32.const 0)))
+    "#;
+    let wasm_bytes = wat_to_wasm(wat)?;
+    let limits = DcWasmResourceLimits::default()
+        .with_max_instructions_per_step(20);
+
+    let mut req = DcMstring::new();
+    req.push_char(dc::DC_HOST_FILESYSTEM_OPERATION);
+    req.push_char(DcChar::from_char('r'));
+    req.push_char(dc::DC_BOOLEAN_TRUE);
+
+    let mut live_resp = DcMstring::new();
+    live_resp.push_str("recovered-text");
+
+    let mut hasher = Sha256::new();
+    for backend in [
+        DcWasmExecutionBackend::Auto,
+        DcWasmExecutionBackend::ForceTinyWasm,
+    ] {
+        let mut s_rec = DcWasmSession::from_wasm_bytes_with_limits_and_backend(
+            &wasm_bytes,
+            &req,
+            None,
+            limits,
+            backend,
+        )?;
+        let mut rec_ctx = ExecutionContext::new(false)
+            .with_privilege_decision(Privilege::FileIo, PermissionDecision::Allow)
+            .with_quota_layer_decision(
+                QuotaLayer::OuterSupervisor,
+                PermissionDecision::Allow,
+            )
+            .with_quota_layer_decision(
+                QuotaLayer::PinnedDocument,
+                PermissionDecision::Allow,
+            );
+        let resolver = default_syntax_resolver();
+        let rec_trace = rec_ctx.execute_wasm_session_with_trace(
+            &mut s_rec,
+            &req,
+            |_, _, _| Ok(DcMstring::from("orig-deleted")),
+        )?;
+        let log = WasmReplayLog::from_execution(
+            &req,
+            None,
+            limits.max_instructions_per_step,
+            &rec_trace,
+        )?;
+        absorb_trace_canonical(&mut hasher, &rec_trace);
+
+        // 1. Non-interactive watched replay under dual quota.
+        let mut s_watch =
+            DcWasmSession::from_wasm_bytes_with_limits_and_backend(
+                &wasm_bytes,
+                &DcMstring::new(),
+                None,
+                DcWasmResourceLimits::default(),
+                backend,
+            )?;
+        let mut watch_ctx = ExecutionContext::new(false)
+            .with_quota_layer_decision(
+                QuotaLayer::OuterSupervisor,
+                PermissionDecision::Allow,
+            )
+            .with_quota_layer_decision(
+                QuotaLayer::PinnedDocument,
+                PermissionDecision::Deny,
+            );
+        let watch_trace =
+            watch_ctx.replay_wasm_session_from_log(&mut s_watch, &log, None)?;
+        ensure!(
+            watch_trace.result == rec_trace.result,
+            "Watched replay result mismatch on {backend:?}"
+        );
+        absorb_trace_canonical(&mut hasher, &watch_trace);
+
+        // 2. Interactive "time machine" prefix replay + live divergence.
+        let mut s_div = DcWasmSession::from_wasm_bytes_with_limits_and_backend(
+            &wasm_bytes,
+            &DcMstring::new(),
+            None,
+            DcWasmResourceLimits::default(),
+            backend,
+        )?;
+        let cap_idx = log
+            .host_responses
+            .iter()
+            .position(|r| matches!(r, WasmReplayHostResponse::CapabilityResponse(_)))
+            .context("Expected CapabilityResponse in recorded log")?;
+        let prefix = watch_ctx.replay_wasm_session_prefix_from_log(
+            &mut s_div,
+            &log,
+            Some(cap_idx),
+            None,
+            None,
+        )?;
+        ensure!(
+            prefix.paused_for_live_divergence
+                && prefix.pending_capability_request == Some(req.clone()),
+            "Unexpected time-machine prefix state on {backend:?}"
+        );
+        s_div.provide_capability_response(&live_resp)?;
+        let mut live_ctx = ExecutionContext::new(false)
+            .with_quota_layer_decision(
+                QuotaLayer::OuterSupervisor,
+                PermissionDecision::Allow,
+            )
+            .with_quota_layer_decision(
+                QuotaLayer::PinnedDocument,
+                PermissionDecision::Allow,
+            );
+        let div_trace = live_ctx.continue_diverged_session_default_with_trace(
+            &mut s_div,
+            resolver.as_ref(),
+        )?;
+        ensure!(
+            div_trace.result.output == live_resp,
+            "Unexpected diverged live output on {backend:?}"
+        );
+        absorb_trace_canonical(&mut hasher, &div_trace);
+    }
+    let digest_hex = encode_hex_sha256(&hasher.finalize());
+    const EXPECTED_V3_DUAL_AND_DIVERGE_SHA256: &str =
+        "09d59c59a5ec49c341e640c3fa61127e5f0d71871a14891136c9da0baace0639";
+    ensure!(
+        digest_hex == EXPECTED_V3_DUAL_AND_DIVERGE_SHA256,
+        "Cross-arch V3 dual-quota/time-machine SHA-256 golden mismatch: got {digest_hex}, expected {EXPECTED_V3_DUAL_AND_DIVERGE_SHA256}"
     );
     Ok(())
 }
