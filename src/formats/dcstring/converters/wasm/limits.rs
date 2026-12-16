@@ -590,43 +590,55 @@ pub enum DcWasmExecutionBackend {
     ForceTinyWasm,
 }
 
-static FORCE_TINYWASM_BACKEND_DEPTH: std::sync::atomic::AtomicUsize =
-    std::sync::atomic::AtomicUsize::new(0);
+std::thread_local! {
+    static FORCE_TINYWASM_BACKEND_DEPTH: std::cell::Cell<usize> =
+        const { std::cell::Cell::new(0) };
+}
 
-struct ForceTinyWasmBackendGuard;
+pub(super) struct ForceTinyWasmBackendGuard(());
 
 impl Drop for ForceTinyWasmBackendGuard {
     fn drop(&mut self) {
         FORCE_TINYWASM_BACKEND_DEPTH
-            .fetch_sub(1, std::sync::atomic::Ordering::SeqCst);
+            .with(|d| d.set(d.get().saturating_sub(1)));
     }
 }
 
+#[inline]
+#[must_use]
+pub(super) fn is_force_tinywasm_backend_active() -> bool {
+    FORCE_TINYWASM_BACKEND_DEPTH.with(|d| d.get() != 0)
+}
+
+#[must_use]
+pub(super) fn push_force_tinywasm_backend_for_worker() -> ForceTinyWasmBackendGuard
+{
+    FORCE_TINYWASM_BACKEND_DEPTH.with(|d| d.set(d.get().saturating_add(1)));
+    ForceTinyWasmBackendGuard(())
+}
+
 /// Resolves `requested` against any active [`with_force_tinywasm_backend_for_test`]
-/// process-wide override.
+/// thread-scoped override (propagated across pooled WASM session workers).
 #[inline]
 #[must_use]
 pub fn effective_wasm_execution_backend(
     requested: DcWasmExecutionBackend,
 ) -> DcWasmExecutionBackend {
-    if FORCE_TINYWASM_BACKEND_DEPTH.load(std::sync::atomic::Ordering::SeqCst)
-        != 0
-    {
+    if is_force_tinywasm_backend_active() {
         DcWasmExecutionBackend::ForceTinyWasm
     } else {
         requested
     }
 }
 
-/// Runs `run` with process-wide enforcement (across all threads and nested
-/// compiler, bundler, capability, runtime, and renderer sessions) that native
-/// WASM substitutes are bypassed in favor of `tinywasm` bytecode execution.
+/// Runs `run` with thread-scoped enforcement (propagated into spawned WASM
+/// session workers and nested compiler, bundler, capability, runtime, and
+/// renderer sessions) that native WASM substitutes are bypassed in favor of
+/// `tinywasm` bytecode execution without interfering with sibling test threads.
 pub fn with_force_tinywasm_backend_for_test<R>(
     run: impl FnOnce() -> R,
 ) -> R {
-    FORCE_TINYWASM_BACKEND_DEPTH
-        .fetch_add(1, std::sync::atomic::Ordering::SeqCst);
-    let _guard = ForceTinyWasmBackendGuard;
+    let _guard = push_force_tinywasm_backend_for_worker();
     run()
 }
 

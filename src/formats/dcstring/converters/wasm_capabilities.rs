@@ -85,6 +85,8 @@ struct PureResultCacheKey {
     graph: SeedGraphFingerprint,
     wasm_bytes_sha256: [u8; 32],
     input_bytes_sha256: [u8; 32],
+    force_tinywasm: bool,
+    used_native_substitute: bool,
 }
 
 #[derive(Debug, Clone)]
@@ -92,6 +94,8 @@ struct CachedPureWasmResult {
     output_bytes: Arc<Vec<u8>>,
     instructions: u64,
     output_len: usize,
+    peak_memory_pages: usize,
+    peak_table_elements: usize,
 }
 
 const MAX_PURE_WASM_BYTECODE_CACHE_BYTES: usize = 8 * 1024 * 1024;
@@ -331,6 +335,7 @@ fn eval_system_graph_query(
     depth: usize,
     backend: DcWasmExecutionBackend,
 ) -> Result<DcMstring> {
+    let backend = super::wasm::effective_wasm_execution_backend(backend);
     const DC_1939_MAX_INSTRUCTIONS: u64 = 500_000_000;
     const DC_1939_MAX_MEMORY_PAGES: usize = 2048;
     const DC_1939_MAX_OUTPUT_BYTES: usize = 16 * 1024 * 1024;
@@ -544,6 +549,19 @@ fn charge_cached_pure_wasm_result(
     })?
 }
 
+fn can_use_cached_pure_wasm_result(
+    limits: &DcWasmResourceLimits,
+    cached: &CachedPureWasmResult,
+) -> bool {
+    let max_mem = limits
+        .max_memory_pages
+        .min(limits.physical_max_memory_pages);
+    let max_tbl = limits
+        .max_table_elements
+        .min(limits.physical_max_table_elements);
+    cached.peak_memory_pages <= max_mem && cached.peak_table_elements <= max_tbl
+}
+
 fn eval_execute_pure_wasm(
     rest: &[DcChar],
     resolver: &dyn SyntaxRuleResolver,
@@ -551,6 +569,7 @@ fn eval_execute_pure_wasm(
     depth: usize,
     backend: DcWasmExecutionBackend,
 ) -> Result<DcMstring> {
+    let backend = super::wasm::effective_wasm_execution_backend(backend);
     if depth >= MAX_PURE_WASM_NESTING_DEPTH {
         return Ok(encode_capability_error_record(&format!(
             "Exceeded maximum Dc 1940 pure WASM nesting depth ({MAX_PURE_WASM_NESTING_DEPTH})"
@@ -619,37 +638,42 @@ fn eval_execute_pure_wasm(
         }
     };
 
+    let limits = if let Some(ref q) = shared_quota {
+        q.snapshot()?.active_limits
+    } else {
+        DcWasmResourceLimits::default()
+    };
+
     let sg = resolver.seed_graph();
     let sg_fp = fingerprint_seed_graph(sg);
     let most_recent =
         sg.and_then(SeedGraphIndex::system_block_most_recent_node_id);
     let wasm_sha: [u8; 32] = Sha256::digest(wasm_bytes.as_slice()).into();
     let input_sha: [u8; 32] = Sha256::digest(raw_child_input.as_bytes()).into();
+    let force_tw = backend == DcWasmExecutionBackend::ForceTinyWasm;
+    let has_sub = !force_tw
+        && ctb_wasm_substitute_rt::lookup_substitute(&wasm_sha).is_some();
     let result_key = PureResultCacheKey {
         graph: sg_fp,
         wasm_bytes_sha256: wasm_sha,
         input_bytes_sha256: input_sha,
+        force_tinywasm: force_tw,
+        used_native_substitute: has_sub,
     };
     let result_cache =
         PURE_WASM_RESULT_CACHE.get_or_init(|| Mutex::new(HashMap::new()));
-    if backend == DcWasmExecutionBackend::Auto
-        && let Some(cached) = result_cache
-            .lock()
-            .map_err(|_| anyhow!("PURE_WASM_RESULT_CACHE mutex poisoned"))?
-            .get(&result_key)
-            .cloned()
+    if let Some(cached) = result_cache
+        .lock()
+        .map_err(|_| anyhow!("PURE_WASM_RESULT_CACHE mutex poisoned"))?
+        .get(&result_key)
+        .cloned()
+        && can_use_cached_pure_wasm_result(&limits, &cached)
     {
         charge_cached_pure_wasm_result(shared_quota.as_ref(), &cached)?;
         let out_mstr = DcMstring::from_slice(&cached.output_bytes)?;
         let chars: Vec<DcChar> = out_mstr.to_dc_string()?.chars().collect();
         return Ok(encode_dc_string_literal(&chars));
     }
-
-    let limits = if let Some(ref q) = shared_quota {
-        q.snapshot()?.active_limits
-    } else {
-        DcWasmResourceLimits::default()
-    };
 
     let mut child_session =
         match DcWasmSession::from_wasm_bytes_with_limits_and_backend(
@@ -694,8 +718,7 @@ fn eval_execute_pure_wasm(
             } else {
                 0
             };
-            if backend == DcWasmExecutionBackend::Auto
-                && cap_yields == 0
+            if cap_yields == 0
                 && raw_child_input.as_bytes().len()
                     <= MAX_PURE_WASM_RESULT_INPUT_BYTES
                 && output_doc.as_bytes().len()
@@ -703,10 +726,21 @@ fn eval_execute_pure_wasm(
             {
                 let output_len =
                     after_out_bytes.saturating_sub(before_out_bytes);
+                let peak_memory_pages =
+                    child_session.current_memory_pages().unwrap_or(usize::MAX); // Reason for fallback: unqueryable worker memory conservatively prevents cache hits under finite memory ceilings.
+                let peak_table_elements =
+                    child_session.current_table_elements();
+                let actual_key = PureResultCacheKey {
+                    used_native_substitute: child_session
+                        .used_native_substitute(),
+                    ..result_key
+                };
                 let cached = CachedPureWasmResult {
                     output_bytes: Arc::new(output_doc.as_bytes().to_vec()),
                     instructions: child_session.total_instructions_executed(),
                     output_len,
+                    peak_memory_pages,
+                    peak_table_elements,
                 };
                 let mut guard = result_cache.lock().map_err(|_| {
                     anyhow!("PURE_WASM_RESULT_CACHE mutex poisoned")
@@ -714,7 +748,7 @@ fn eval_execute_pure_wasm(
                 if guard.len() >= MAX_PURE_WASM_CAP_CACHE_ENTRIES {
                     guard.clear();
                 }
-                guard.insert(result_key, cached);
+                guard.insert(actual_key, cached);
             }
             let out_chars: Vec<DcChar> =
                 output_doc.to_dc_string()?.chars().collect();
@@ -951,13 +985,35 @@ pub fn eval_pure_graph_capability_request(
     shared_quota: Option<SharedWasmTaskQuota>,
     depth: usize,
 ) -> Result<DcMstring> {
+    eval_pure_graph_capability_request_with_backend(
+        request,
+        resolver,
+        shared_quota,
+        depth,
+        DcWasmExecutionBackend::Auto,
+    )
+}
+
+/// Same as [`eval_pure_graph_capability_request`], explicitly selecting `backend`
+/// (`Auto` vs. `ForceTinyWasm` for historical V2 bytecode-metered replay logs).
+///
+/// # Errors
+/// Propagates [`WasmResourceInterruption`](super::wasm::WasmResourceInterruption)
+/// or rejects unsupported capability requests.
+pub fn eval_pure_graph_capability_request_with_backend(
+    request: &DcMstr,
+    resolver: &dyn SyntaxRuleResolver,
+    shared_quota: Option<SharedWasmTaskQuota>,
+    depth: usize,
+    backend: DcWasmExecutionBackend,
+) -> Result<DcMstring> {
     let req_chars: Vec<DcChar> = request.to_dc_string()?.chars().collect();
     eval_pure_graph_capability_tokens_with_backend(
         &req_chars,
         resolver,
         shared_quota,
         depth,
-        DcWasmExecutionBackend::Auto,
+        backend,
     )
 }
 
@@ -1574,6 +1630,63 @@ mod tests {
                 .to_dc_string()?
                 .chars()
                 .collect::<Vec<_>>()
+        );
+        Ok(())
+    }
+
+    #[crate::ctb_test]
+    fn test_dc_1940_result_cache_respects_tighter_memory_ceiling() -> Result<()>
+    {
+        let resolver = default_syntax_resolver();
+        let grow_wat = r#"(module
+          (memory (export "memory") 1)
+          (func (export "step") (result i32)
+            (if (i32.lt_s (memory.grow (i32.const 3)) (i32.const 0))
+              (then (unreachable)))
+            (i32.store (i32.const 8) (i32.const 256))
+            (i32.store (i32.const 12) (i32.const 0))
+            (i32.const 0)))"#;
+        let child_prog = crate::converters::wat::wat_to_dcmstring(grow_wat)?;
+        let prog_dc_str = child_prog.to_dc_string()?;
+        let lit_in = encode_dc_string_literal(&[]);
+        let mut req_dcs = vec![DC_EXECUTE_PURE_WASM_PROGRAM];
+        req_dcs.extend(prog_dc_str.chars());
+        req_dcs.extend(lit_in.to_dc_string()?.chars());
+        let req = mstr_from_dcs(&req_dcs);
+
+        // 1. Run with generous 16-page ceiling to populate `PURE_WASM_RESULT_CACHE`.
+        let wide_limits =
+            DcWasmResourceLimits::default().with_max_memory_pages(16);
+        let wide_quota = SharedWasmTaskQuota::from_limits(wide_limits);
+        let ok_resp = eval_pure_graph_capability_request(
+            &req,
+            resolver.as_ref(),
+            Some(wide_quota),
+            0,
+        )?;
+        assert_eq!(
+            ok_resp.to_dc_string()?.chars().collect::<Vec<_>>(),
+            lit_in.to_dc_string()?.chars().collect::<Vec<_>>()
+        );
+
+        // 2. Run identical request with a tight 2-page ceiling: must NOT hit the
+        // 4-page cached entry and must deterministically interrupt on memory ceiling!
+        let tight_limits =
+            DcWasmResourceLimits::default().with_max_memory_pages(2);
+        let tight_quota = SharedWasmTaskQuota::from_limits(tight_limits);
+        let err = eval_pure_graph_capability_request(
+            &req,
+            resolver.as_ref(),
+            Some(tight_quota),
+            0,
+        )
+        .expect_err("2-page ceiling must bypass 4-page cached Dc 1940 result");
+        assert!(
+            matches!(
+                err.downcast_ref::<WasmResourceInterruption>(),
+                Some(WasmResourceInterruption::MemoryLimitExceeded { .. })
+            ),
+            "Expected MemoryLimitExceeded, got: {err:#}"
         );
         Ok(())
     }

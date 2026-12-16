@@ -958,7 +958,16 @@ fn spawn_session_worker(
     let (init_tx, init_rx) =
         std::sync::mpsc::channel::<Result<WorkerInitSuccess>>();
 
+    let inherit_force_tinywasm = is_force_tinywasm_backend_active();
+    let inherit_forbid_host_bridge =
+        ctb_formats_dcdata::stagel3::is_stager_host_bridge_forbidden();
+
     dispatch_pooled_wasm_session_worker(Box::new(move || {
+            let _tw_guard = inherit_force_tinywasm
+                .then(push_force_tinywasm_backend_for_worker);
+            let _hb_guard = inherit_forbid_host_bridge.then(
+                ctb_formats_dcdata::stagel3::push_stager_host_bridge_forbidden_for_worker,
+            );
             enum LiveEngine {
                 TinyWasm {
                     store: Store,

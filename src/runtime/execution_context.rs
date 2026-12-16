@@ -732,29 +732,92 @@ impl ExecutionContext {
                             last_interrupted_op,
                         ));
                     }
-                    let response =
+                    let response = loop {
                         match capability_handler(&privilege, decision, &req_dc)
                         {
-                            Ok(r) => r,
-                            Err(err)
-                                if err
+                            Ok(r) => break r,
+                            Err(err) => {
+                                if let Some(
+                                    WasmResourceInterruption::ComputeQuotaExhausted {
+                                        limit,
+                                    },
+                                ) = err
                                     .downcast_ref::<WasmResourceInterruption>()
-                                    .is_some() =>
-                            {
-                                return Ok(self
-                                    .handle_session_error_into_trace(
+                                    .cloned()
+                                {
+                                    let q_decision = self.request_permission(
+                                        &Privilege::ExcessiveCompute,
+                                    );
+                                    if self
+                                        .push_trace_event_bounded(
+                                            &mut events,
+                                            &mut cumulative_trace_bytes,
+                                            max_trace_bytes,
+                                            logical_step,
+                                            WasmTraceEvent::ResourceInterruption {
+                                                after_logical_steps: logical_step,
+                                                interruption: Some(
+                                                    WasmResourceInterruption::ComputeQuotaExhausted {
+                                                        limit,
+                                                    },
+                                                ),
+                                                decision: q_decision,
+                                            },
+                                        )
+                                        .is_err()
+                                    {
+                                        return Ok(self.build_trace(
+                                            Some(session),
+                                            fallback_limits,
+                                            WasmExecutionResult {
+                                                output: DcMstring::new(),
+                                                frames,
+                                                broke_out_early: true,
+                                            },
+                                            events,
+                                            cumulative_trace_bytes,
+                                            last_interrupted_op,
+                                        ));
+                                    }
+                                    if q_decision == PermissionDecision::Allow {
+                                        session.increase_compute_quota(
+                                            self.compute_quota_grant.max(1),
+                                        );
+                                        continue;
+                                    }
+                                    return Ok(self.build_trace(
                                         Some(session),
                                         fallback_limits,
-                                        err,
-                                        logical_step,
-                                        frames,
+                                        WasmExecutionResult {
+                                            output: DcMstring::new(),
+                                            frames,
+                                            broke_out_early: true,
+                                        },
                                         events,
                                         cumulative_trace_bytes,
                                         last_interrupted_op,
                                     ));
+                                }
+                                if err
+                                    .downcast_ref::<WasmResourceInterruption>()
+                                    .is_some()
+                                {
+                                    return Ok(self
+                                        .handle_session_error_into_trace(
+                                            Some(session),
+                                            fallback_limits,
+                                            err,
+                                            logical_step,
+                                            frames,
+                                            events,
+                                            cumulative_trace_bytes,
+                                            last_interrupted_op,
+                                        ));
+                                }
+                                return Err(err);
                             }
-                            Err(err) => return Err(err),
-                        };
+                        }
+                    };
                     if self
                         .push_trace_event_bounded(
                             &mut events,

@@ -21,8 +21,6 @@ with this program.  If not, see <https://www.gnu.org/licenses/>.
 //! and deterministic reference evaluator shared across `ctb-formats-dcdata` and
 //! `ctb-formats-stagel`.
 
-use std::sync::atomic::{AtomicUsize, Ordering};
-
 pub mod ast;
 pub(crate) mod cold_inspect;
 pub mod dc_tokens;
@@ -33,21 +31,38 @@ pub mod stager_host_bridge;
 pub mod stager_runner;
 pub mod validator;
 
-static STAGER_HOST_BRIDGE_FORBIDDEN_DEPTH: AtomicUsize = AtomicUsize::new(0);
+std::thread_local! {
+    static STAGER_HOST_BRIDGE_FORBIDDEN_DEPTH: std::cell::Cell<usize> =
+        const { std::cell::Cell::new(0) };
+}
 
-struct StagerHostBridgeForbiddenGuard;
+/// RAII guard restoring the current thread's `stager_host_bridge` poison depth on drop.
+pub struct StagerHostBridgeForbiddenGuard(());
 
 impl Drop for StagerHostBridgeForbiddenGuard {
     fn drop(&mut self) {
-        STAGER_HOST_BRIDGE_FORBIDDEN_DEPTH.fetch_sub(1, Ordering::SeqCst);
+        STAGER_HOST_BRIDGE_FORBIDDEN_DEPTH
+            .with(|d| d.set(d.get().saturating_sub(1)));
     }
 }
 
-/// Returns `true` when [`with_stager_host_bridge_forbidden_for_test`] is active.
+/// Pushes a thread-local `stager_host_bridge` poison guard (used to propagate
+/// [`with_stager_host_bridge_forbidden_for_test`] onto pooled WASM session workers
+/// without poisoning unrelated test threads).
+#[must_use]
+pub fn push_stager_host_bridge_forbidden_for_worker()
+-> StagerHostBridgeForbiddenGuard {
+    STAGER_HOST_BRIDGE_FORBIDDEN_DEPTH
+        .with(|d| d.set(d.get().saturating_add(1)));
+    StagerHostBridgeForbiddenGuard(())
+}
+
+/// Returns `true` when [`with_stager_host_bridge_forbidden_for_test`] is active
+/// on the current thread (or inherited by a pooled worker job).
 #[must_use]
 #[inline]
 pub fn is_stager_host_bridge_forbidden() -> bool {
-    STAGER_HOST_BRIDGE_FORBIDDEN_DEPTH.load(Ordering::SeqCst) != 0
+    STAGER_HOST_BRIDGE_FORBIDDEN_DEPTH.with(|d| d.get() != 0)
 }
 
 /// Aborts the current test if any pre-baked `stager_host_bridge` wrapper is
@@ -55,7 +70,7 @@ pub fn is_stager_host_bridge_forbidden() -> bool {
 #[inline]
 #[allow(
     clippy::panic,
-    reason = "Intentional test-only poison guard enforcing zero pre-baked stager_host_bridge execution across all threads during pure-WASM cold-boot tests"
+    reason = "Intentional test-only poison guard enforcing zero pre-baked stager_host_bridge execution during pure-WASM cold-boot tests"
 )]
 pub fn check_stager_host_bridge_allowed() {
     if is_stager_host_bridge_forbidden() {
@@ -65,12 +80,11 @@ pub fn check_stager_host_bridge_allowed() {
     }
 }
 
-/// Runs `run` with process-wide enforcement (including spawned worker threads)
-/// that zero pre-baked `stager_host_bridge` routines execute.
+/// Runs `run` with thread-scoped enforcement (propagated into spawned WASM
+/// session worker jobs) that zero pre-baked `stager_host_bridge` routines execute.
 pub fn with_stager_host_bridge_forbidden_for_test<R>(
     run: impl FnOnce() -> R,
 ) -> R {
-    STAGER_HOST_BRIDGE_FORBIDDEN_DEPTH.fetch_add(1, Ordering::SeqCst);
-    let _guard = StagerHostBridgeForbiddenGuard;
+    let _guard = push_stager_host_bridge_forbidden_for_worker();
     run()
 }

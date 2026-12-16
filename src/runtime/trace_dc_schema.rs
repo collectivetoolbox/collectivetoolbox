@@ -43,7 +43,7 @@ use ctb_formats_dcstring::converters::wasm::{
     WASM_RESOURCE_ACCOUNTING_VERSION, WASM_V2_BYTECODE_ACCOUNTING_VERSION,
     WasmResourceInterruption, WasmStepOutcome,
 };
-use ctb_formats_dcstring::converters::wasm_capabilities::eval_pure_graph_capability_request;
+use ctb_formats_dcstring::converters::wasm_capabilities::eval_pure_graph_capability_request_with_backend;
 use ctb_formats_dcstring::global_graph_layout::{
     SYSTEM_REGION_END, SYSTEM_REGION_START,
 };
@@ -645,6 +645,13 @@ impl ExecutionContext {
                 )
             };
 
+        let replay_backend = if recorded_accounting_version
+            == WASM_V2_BYTECODE_ACCOUNTING_VERSION
+        {
+            DcWasmExecutionBackend::ForceTinyWasm
+        } else {
+            DcWasmExecutionBackend::Auto
+        };
         let max_trace_bytes = recorded_limits.max_trace_bytes;
         let shared_quota = session.shared_task_quota();
         let mut frames = Vec::new();
@@ -1046,31 +1053,107 @@ impl ExecutionContext {
                         .is_some();
 
                     let (decision, response) = if is_pure_graph_cap {
-                        match eval_pure_graph_capability_request(
-                            &req_dc,
-                            active_resolver,
-                            shared_quota.clone(),
-                            0,
-                        ) {
-                            Ok(resp) => (PermissionDecision::Allow, resp),
-                            Err(err)
-                                if err
-                                    .downcast_ref::<WasmResourceInterruption>()
-                                    .is_some() =>
-                            {
-                                return consume_terminal_resource_error(
-                                    self,
-                                    Some(session),
-                                    err,
-                                    logical_step,
-                                    &mut resp_idx,
-                                    frames,
-                                    events,
-                                    cumulative_trace_bytes,
-                                    last_interrupted_op,
-                                );
+                        loop {
+                            match eval_pure_graph_capability_request_with_backend(
+                                &req_dc,
+                                active_resolver,
+                                shared_quota.clone(),
+                                0,
+                                replay_backend,
+                            ) {
+                                Ok(resp) => {
+                                    break (PermissionDecision::Allow, resp);
+                                }
+                                Err(err) => {
+                                    if let Some(
+                                        WasmResourceInterruption::ComputeQuotaExhausted {
+                                            limit,
+                                        },
+                                    ) = err
+                                        .downcast_ref::<WasmResourceInterruption>()
+                                        .cloned()
+                                        && let Some(
+                                            WasmReplayHostResponse::ComputeQuotaGrant(
+                                                grant,
+                                            ),
+                                        ) = log.host_responses.get(resp_idx)
+                                    {
+                                        resp_idx = resp_idx.saturating_add(1);
+                                        let exceeded_override = match log
+                                            .host_responses
+                                            .get(resp_idx)
+                                        {
+                                            Some(WasmReplayHostResponse::InterruptionTermination(d)) => Some(*d),
+                                            _ => None,
+                                        };
+                                        if self
+                                            .push_trace_event_bounded_with_decision(
+                                                &mut events,
+                                                &mut cumulative_trace_bytes,
+                                                max_trace_bytes,
+                                                logical_step,
+                                                WasmTraceEvent::ResourceInterruption {
+                                                    after_logical_steps: logical_step,
+                                                    interruption: Some(
+                                                        WasmResourceInterruption::ComputeQuotaExhausted {
+                                                            limit,
+                                                        },
+                                                    ),
+                                                    decision: PermissionDecision::Allow,
+                                                },
+                                                exceeded_override,
+                                            )
+                                            .is_err()
+                                        {
+                                            if exceeded_override.is_some() {
+                                                resp_idx =
+                                                    resp_idx.saturating_add(1);
+                                            }
+                                            ensure!(
+                                                resp_idx
+                                                    == log.host_responses.len(),
+                                                "Replay terminated on TraceBufferBudgetExceeded with {} unconsumed host response(s)",
+                                                log.host_responses
+                                                    .len()
+                                                    .saturating_sub(resp_idx)
+                                            );
+                                            return Ok(self.build_trace(
+                                                Some(session),
+                                                recorded_limits,
+                                                WasmExecutionResult {
+                                                    output: DcMstring::new(),
+                                                    frames,
+                                                    broke_out_early: true,
+                                                },
+                                                events,
+                                                cumulative_trace_bytes,
+                                                last_interrupted_op,
+                                            ));
+                                        }
+                                        session.increase_compute_quota(
+                                            (*grant).max(1),
+                                        );
+                                        continue;
+                                    }
+                                    if err
+                                        .downcast_ref::<WasmResourceInterruption>()
+                                        .is_some()
+                                    {
+                                        return consume_terminal_resource_error(
+                                            self,
+                                            Some(session),
+                                            err,
+                                            logical_step,
+                                            &mut resp_idx,
+                                            frames,
+                                            events,
+                                            cumulative_trace_bytes,
+                                            last_interrupted_op,
+                                        );
+                                    }
+                                    return Err(err);
+                                }
                             }
-                            Err(err) => return Err(err),
                         }
                     } else {
                         match log.host_responses.get(resp_idx) {
@@ -1771,6 +1854,89 @@ mod tests {
                 .contains("unconsumed host interruption response"),
             "Unexpected error: {trailing_err}"
         );
+        Ok(())
+    }
+
+    #[crate::ctb_test]
+    fn test_replay_shared_quota_dc_1940_compute_quota_grant_roundtrip()
+    -> Result<()> {
+        // Build a 1-capability routine: Step 0 forwards input mailbox as a
+        // capability request (`2`), Step 1 completes (`0`) with the response.
+        let parent = ctb_formats_dcstring::converters::wat::wat_to_dcmstring(
+            r#"(module
+              (memory (export "memory") 1)
+              (func (export "step") (result i32)
+                (i32.store (i32.const 8) (i32.load (i32.const 0)))
+                (i32.store (i32.const 12) (i32.load (i32.const 4)))
+                (if (result i32) (i32.eqz (i32.load (i32.const 64)))
+                  (then (i32.store (i32.const 64) (i32.const 1)) (i32.const 2))
+                  (else (i32.const 0)))))"#,
+        )?;
+        let child = ctb_formats_dcstring::converters::wat::wat_to_dcmstring(
+            r#"(module
+              (memory (export "memory") 1)
+              (func (export "step") (result i32) (local $i i32)
+                (loop $l
+                  (local.set $i (i32.add (local.get $i) (i32.const 1)))
+                  (br_if $l (i32.lt_u (local.get $i) (i32.const 40))))
+                (i32.store (i32.const 8) (i32.load (i32.const 0)))
+                (i32.store (i32.const 12) (i32.load (i32.const 4)))
+                (i32.const 0)))"#,
+        )?;
+        let mut req_input = DcMstring::new();
+        req_input.push_char(dc::DC_EXECUTE_PURE_WASM_PROGRAM);
+        for ch in child.to_dc_string()?.chars() {
+            req_input.push_char(ch);
+        }
+        req_input.push_char(dc::DC_STRING_OPEN);
+        req_input.push_char(DcChar::from_char('!'));
+        req_input.push_char(dc::DC_STRING_CLOSE);
+
+        let limits =
+            DcWasmResourceLimits::default().with_max_wasm_instructions(50);
+        let mut session =
+            DcWasmSession::from_dc_wasm(&parent, &req_input, Some(limits))?;
+        let mut ctx = ExecutionContext::new(false)
+            .with_privilege_decision(
+                Privilege::ComputeQuota,
+                PermissionDecision::Allow,
+            )
+            .with_compute_quota_grant(500);
+        let trace =
+            ctx.execute_wasm_session_default_with_trace(&mut session, &req_input)?;
+        assert!(!trace.result.broke_out_early);
+        assert!(trace.events.iter().any(|e| matches!(
+            e,
+            WasmTraceEvent::ResourceInterruption {
+                interruption: WasmResourceInterruption::ComputeQuotaExhausted { .. },
+                decision: PermissionDecision::Allow,
+                ..
+            }
+        )));
+
+        let log = WasmReplayLog::from_execution(
+            &req_input,
+            None,
+            ctx.compute_quota_grant,
+            &trace,
+        )?;
+        let log_doc = log.to_dc_document()?;
+        assert_strict_valid_replay_doc(&log_doc)?;
+        let decoded = WasmReplayLog::from_dc_document(&log_doc)?;
+
+        let mut replay_session =
+            DcWasmSession::from_dc_wasm(&parent, &DcMstring::new(), None)?;
+        let mut opposing_ctx = ExecutionContext::new(false)
+            .with_privilege_decision(
+                Privilege::ComputeQuota,
+                PermissionDecision::Deny,
+            );
+        let replayed = opposing_ctx.replay_wasm_session_from_log(
+            &mut replay_session,
+            &decoded,
+            None,
+        )?;
+        assert_eq!(replayed, trace);
         Ok(())
     }
 }
