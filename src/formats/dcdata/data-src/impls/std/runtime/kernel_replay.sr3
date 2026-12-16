@@ -54,6 +54,7 @@ use std/runtime/kernel_pin: validateCanonicalLimitsBytes }.
 : `2 = InterruptionTermination(decisionCode: 1=Deny, 2=BreakOut)`,
 : `3 = ExternalStepInterruption(afterSteps, decisionCode: 0=Allow,
 : 1=Deny, 2=BreakOut)`).
+: @dc l8590058556
 pub struct replayHostResp:
     u8/kindTag.
     l/u8/payloadBytes.
@@ -62,6 +63,7 @@ pub struct replayHostResp:
 
 : Decoded `WasmReplayLog` (`Dc 1943`..`Dc 1944`) with normalized
 : headerless linear-memory mailbox bytes.
+: @dc l8590058557
 pub struct parsedReplayLog:
     u32/schemaVersion.
     b/hasKernelPin.
@@ -71,11 +73,13 @@ pub struct parsedReplayLog:
     l/replayHostResp/hostResponses.
 
 : Result of decoding a `Dc 1943`..`Dc 1944` replay description.
+: @dc l8590058558
 pub enum replayLogParseRes: parsedReplayLog/ok l/dc/err.
 
 : Strips the 21-byte `DcMM\0 + 16B UUID` file header from a schema v1
 : `[data]` payload while returning schema v2 headerless mailbox bytes
 : verbatim -> `(ok, mailboxBytes)`.
+: @dc l8590058686
 pub v/tup: b l/u8 }/normalizeReplayMailboxBytes u32/schemaVer
         l/u8/rawBytes
     test
@@ -101,6 +105,7 @@ pub v/tup: b l/u8 }/normalizeReplayMailboxBytes u32/schemaVer
 
 : Parses an ASCII decimal digit byte slice (`0..9`) into a checked
 : `u64` -> `(ok, val)`.
+: @dc l8590058687
 v/tup: b u64 }/digitsToU64 l/u8/digits
     if eq len /digits } u64:0 } return tupNew: false u64:0 }.
     let u64/acc u64:0.
@@ -117,6 +122,7 @@ v/tup: b u64 }/digitsToU64 l/u8/digits
 
 : Reads an unsigned `u64` `[number:Natural0]` at `pos` ->
 : `(ok, val, nextPos)`.
+: @dc l8590058688
 v/tup: b u64 u64 }/readNaturalU64At l/dc/tokens u64/pos
     const u64/p skipAllComments /tokens /pos.
     const tup: b u32 b l/u8 u64 }/nr readNumberRaw /tokens /p.
@@ -134,6 +140,7 @@ v/tup: b u64 u64 }/readNaturalU64At l/dc/tokens u64/pos
 : Reads a `[data]` (`Dc 203 .. Dc 204`) binary frame at `pos`,
 : stripping any optional nested `Dc 203 .. Dc 204` metadata header
 : sub-frames before decoding Base64 digits -> `(ok, bytes, nextPos)`.
+: @dc l8590058689
 v/tup: b l/u8 u64 }/readDataFrameAt l/dc/tokens u64/pos
     const u64/p skipAllComments /tokens /pos.
     const u64/n len /tokens.
@@ -191,6 +198,7 @@ v/tup: b l/u8 u64 }/readDataFrameAt l/dc/tokens u64/pos
 : Decodes a single `Dc 1949` host response starting at `pos` (pointing
 : at the `Dc 1950`..`Dc 1953` payload verb) ->
 : `(ok, errMsg, resp, nextPos)`.
+: @dc l8590058690
 v/tup: b l/u8 replayHostResp u64 }/parseOneHostResp l/dc/tokens
         u64/pos u32/schemaVer
     const replayHostResp/zeroR
@@ -336,6 +344,7 @@ v/tup: b l/u8 replayHostResp u64 }/parseOneHostResp l/dc/tokens
 : Decodes a `Dc 1943`..`Dc 1944` `WasmReplayLog` token sequence
 : (supporting both schema v1 `.dcmm` payloads and schema v2 headerless
 : mailbox payloads).
+: @dc l8590058691
 pub v/replayLogParseRes/parseWasmReplayLogTokens l/dc/tokens
     const u64/n len /tokens.
     let u64/p skipAllComments /tokens u64:0.
@@ -462,6 +471,7 @@ pub v/replayLogParseRes/parseWasmReplayLogTokens l/dc/tokens
 
 : Encodes `log` as a canonical schema v2 (`Dc 1945 = 2`) headerless
 : `Dc 1943`..`Dc 1944` token sequence.
+: @dc l8590058692
 pub v/l/dc/encodeWasmReplayLogV2Tokens parsedReplayLog/log
     let buf/dc/out bufNew dc: u64:128.
     bufPush /out /dcBeginDocumentReplaySession.
@@ -513,6 +523,7 @@ pub v/l/dc/encodeWasmReplayLogV2Tokens parsedReplayLog/log
 : Truncates `log` to at most `maxHostResponses` recorded host
 : interruption responses for interactive diverging "time machine"
 : prefix replay.
+: @dc l8590058693
 pub v/parsedReplayLog/sliceReplayLogPrefix parsedReplayLog/log
         u64/maxHostResponses
     const l/replayHostResp/all field /log hostResponses:.
@@ -525,6 +536,7 @@ pub v/parsedReplayLog/sliceReplayLogPrefix parsedReplayLog/log
 
 : Validates and normalizes a `WasmReplayLog` (`Dc 1943`..`Dc 1944`)
 : `dcs` document into canonical schema v2 tokens (or an error record).
+: @dc l8590058694
 pub v/dcs/normalizeWasmReplayLogDcs dcs/doc
     match parseWasmReplayLogTokens dcsToList /doc
         case ok parsedReplayLog/log:

@@ -59,6 +59,7 @@ use std/runtime/kernel_replay: normalizeWasmReplayLogDcs }.
 
 : Queries the active System-block `HEAD` watermark (`0` when running
 : against a synthetic watermark-free graph) -> `(cli, watermark)`.
+: @dc l8590058657
 v/tup: capClient u128 }/readHeadWatermark capClient/cliIn
     if field /cliIn hasPinOverride:
         return tupNew: /cliIn field /cliIn pinOverride: } }.
@@ -73,6 +74,7 @@ v/tup: capClient u128 }/readHeadWatermark capClient/cliIn
 
 : Compiles and executes `dcs -> dcs` routine `routineSubj` against
 : `effPin` on `argTokens` -> `capCallRes`.
+: @dc l8590058658
 v/capCallRes/invokePinnedDcsRoutine capClient/outerCliIn u128/effPin
         dc/routineSubj l/dc/argTokens
     const tup: capClient b l/dc }/pr pinClientTo /outerCliIn /effPin.
@@ -119,6 +121,7 @@ v/capCallRes/invokePinnedDcsRoutine capClient/outerCliIn u128/effPin
 : resolving `std/runtime/runtime::prepareDisplayFrame` (`l8590013773`)
 : at the document's `Dc 641` pin (clamped to
 : `firstGraphRuntimeDisplayPin` inside the graph for older snapshots).
+: @dc l8590058659
 pub v/dcs/preparePinnedDisplayFrame dcs/doc
     const l/dc/toks dcsToList /doc.
     match scanFirstPinDescription /toks
@@ -144,6 +147,7 @@ pub v/dcs/preparePinnedDisplayFrame dcs/doc
 : Renders a drawable `dcs` frame (optionally prefixed with `Dc 1938
 : Dc 641 l<pin>` for pinned snapshots) to teletype UTF-8 bytes wrapped
 : in `Dc 203 .. Dc 204`, applying `firstGraphRendererPin` in-graph.
+: @dc l8590058660
 pub v/dcs/renderPinnedTeletypeDcs dcs/req
     const l/dc/toks dcsToList /req.
     const u64/p0 skipAllComments /toks u64:0.
@@ -183,6 +187,7 @@ pub v/dcs/renderPinnedTeletypeDcs dcs/req
 : Resolves the active `std/runtime/kernel_entry::kernelEntryDcs`
 : routine `dc` in pinned snapshot `pCliIn` ->
 : `(pCli, ok, found, routineDc, errTokens)`.
+: @dc l8590058661
 v/tup: capClient b b dc l/dc }/resolvePinnedKernelEntryRoutine
         capClient/pCliIn
     const loadNsRes/nsRes
@@ -215,6 +220,7 @@ v/tup: capClient b b dc l/dc }/resolvePinnedKernelEntryRoutine
 
 : Compiles `doc` into Dc-WASM (`Dc 1927`..`Dc 1928`) via the nested
 : `HEAD` outer -> `Pinned` inner `Dc 1936` kernel architecture.
+: @dc l8590058662
 pub v/dcs/compileDocumentWithNestedKernel dcs/doc
     const l/dc/toks dcsToList /doc.
     const l/dc/elevErr verifyOrdinaryDocNoElevation /toks.
@@ -257,6 +263,7 @@ pub v/dcs/compileDocumentWithNestedKernel dcs/doc
 
 : Attempts to extract 76 raw Latin-1 config bytes (`U+0000`..`U+00FF`)
 : from `tokens` -> `(isLatin1Config, rawBytes)`.
+: @dc l8590058663
 v/tup: b l/u8 }/tryExtractLatin1ConfigBytes l/dc/tokens
     if eq len /tokens } u64:0 } return tupNew: true b"" }.
     if ne len /tokens } u64:76 } return tupNew: false b"" }.
@@ -273,6 +280,7 @@ v/tup: b l/u8 }/tryExtractLatin1ConfigBytes l/dc/tokens
 : validates 0/76-byte `DcWasmResourceLimits` snapshots, normalizes
 : `Dc 1943`..`Dc 1944` `WasmReplayLog` sessions, and compiles ordinary
 : Dc documents through the nested `HEAD` -> `Pinned` kernel pipeline.
+: @dc l8590058664
 pub v/dcs/kernelEntryDcs dcs/input
     const l/dc/toks dcsToList /input.
     const tup: b l/u8 }/cfgTry tryExtractLatin1ConfigBytes /toks.

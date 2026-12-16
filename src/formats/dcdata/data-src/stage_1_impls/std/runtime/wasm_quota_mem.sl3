@@ -31,14 +31,17 @@ use std/runtime/wasm_quota_types:
 }.
 
 : Appends ULEB128 `v` to `out`.
+: @dc l8590058561
 v/void/pushUlebU32 u32/v buf/u8/out
     bufExtend /out encodeUlebU32 /v.
 
 : Appends `s32` SLEB128 `v` to `out`.
+: @dc l8590058562
 v/void/pushSlebI32 i32/v buf/u8/out
     bufExtend /out encodeSlebI32 /v.
 
 : Appends `s64` SLEB128 `v` to `out`.
+: @dc l8590058563
 v/void/pushSlebI64 i64/v buf/u8/out
     bufExtend /out encodeSlebI64 /v.
 
@@ -51,6 +54,7 @@ v/void/pushSlebI64 i64/v buf/u8/out
 : 19=startFuncIdx, 20=hasElemSec, 21=rawElemSec, 22=hasDataCountSec,
 : 23=rawDataCountSec, 24=codeBodies, 25=hasDataSec, 26=rawDataSec,
 : 27=isV3Preinstrumented)`.
+: @dc l8590058545
 pub struct parsedWasmModule:
     l/u8.
     l/u32.
@@ -83,6 +87,7 @@ pub struct parsedWasmModule:
 
 : Constructs an empty placeholder `parsedWasmModule` for error
 : returns.
+: @dc l8590058564
 pub v/parsedWasmModule/emptyParsedWasmModule
     structNew parsedWasmModule:
         b"" l/u32: } l/u32: } b"" l/u32: } false b"" l/tableLim: }
@@ -93,6 +98,7 @@ pub v/parsedWasmModule/emptyParsedWasmModule
 
 : Parses Section 1 (`Type`) -> `(ok, errMsg, rawTail, paramCounts,
 : resCounts)`.
+: @dc l8590058565
 v/tup: b l/u8 l/u8 l/u32 l/u32 }/parseTypeSection l/u8/sec
     const tup: b u32 u64 }/cntR readUlebU32 /sec u64:0.
     if not field /cntR u32:0
@@ -187,6 +193,7 @@ v/tup: b l/u8 l/u8 l/u32 l/u32 }/parseTypeSection l/u8/sec
     }.
 
 : Parses Section 3 (`Function`) -> `(ok, errMsg, rawTail, typeIdxs)`.
+: @dc l8590058566
 v/tup: b l/u8 l/u8 l/u32 }/parseFuncSection l/u8/sec u32/numTypes
     const tup: b u32 u64 }/cntR readUlebU32 /sec u64:0.
     if not field /cntR u32:0
@@ -222,6 +229,7 @@ v/tup: b l/u8 l/u8 l/u32 }/parseFuncSection l/u8/sec u32/numTypes
 
 : Parses Section 4 (`Table`) -> `(ok, errMsg, tables, declMax,
 : initElems)`.
+: @dc l8590058567
 v/tup: b l/u8 l/tableLim l/i64 u64 }/parseTableSection l/u8/sec
     const tup: b u32 u64 }/cntR readUlebU32 /sec u64:0.
     if not field /cntR u32:0
@@ -301,6 +309,7 @@ v/tup: b l/u8 l/tableLim l/i64 u64 }/parseTableSection l/u8/sec
     tupNew: true b"" bufFreeze /tbls } bufFreeze /maxs } /totalInit }.
 
 : Parses Section 5 (`Memory`) -> `(ok, errMsg, declMax, initPages)`.
+: @dc l8590058568
 v/tup: b l/u8 l/i64 u64 }/parseMemorySection l/u8/sec
     const tup: b u32 u64 }/cntR readUlebU32 /sec u64:0.
     if not field /cntR u32:0
@@ -373,6 +382,7 @@ v/tup: b l/u8 l/i64 u64 }/parseMemorySection l/u8/sec
     tupNew: true b"" bufFreeze /maxs } /totalInit }.
 
 : Parses Section 6 (`Global`) -> `(ok, errMsg, rawTail, globals)`.
+: @dc l8590058569
 v/tup: b l/u8 l/u8 l/globalRec }/parseGlobalSection l/u8/sec
     const tup: b u32 u64 }/cntR readUlebU32 /sec u64:0.
     if not field /cntR u32:0
@@ -504,6 +514,7 @@ v/tup: b l/u8 l/u8 l/globalRec }/parseGlobalSection l/u8/sec
 
 : Parses Section 7 (`Export`) -> `(ok, errMsg, rawTail, exports,
 : isV3)`.
+: @dc l8590058570
 v/tup: b l/u8 l/u8 l/exportRec b }/parseExportSection l/u8/sec
     const tup: b u32 u64 }/cntR readUlebU32 /sec u64:0.
     if not field /cntR u32:0
@@ -573,6 +584,7 @@ v/tup: b l/u8 l/u8 l/exportRec b }/parseExportSection l/u8/sec
     }.
 
 : Parses Section 10 (`Code`) -> `(ok, errMsg, bodies)`.
+: @dc l8590058571
 v/tup: b l/u8 l/l/u8 }/parseCodeSection l/u8/sec u32/numFuncs
     const tup: b u32 u64 }/cntR readUlebU32 /sec u64:0.
     if or not field /cntR u32:0 } } ne field /cntR u32:1 } /numFuncs
@@ -613,6 +625,7 @@ v/tup: b l/u8 l/l/u8 }/parseCodeSection l/u8/sec u32/numFuncs
 
 : Maps a non-custom WASM section ID (`1..=12`) to its canonical
 : binary order rank (`1..=12`, or `0` if unsupported).
+: @dc l8590058572
 v/u8/sectionOrderRank u8/secId
     if and ge /secId u8:1 } le /secId u8:9 } } return /secId.
     if eq /secId u8:12 } return u8:10.
@@ -622,6 +635,7 @@ v/u8/sectionOrderRank u8/secId
 
 : Parses and validates a zero-import deterministic WebAssembly binary
 : module -> `(ok, errMsg, parsedWasmModule)`.
+: @dc l8590058573
 pub v/tup: b l/u8 parsedWasmModule }/parseWasmBinaryModule
         l/u8/wasmBytes
     const parsedWasmModule/emp emptyParsedWasmModule.
@@ -863,6 +877,7 @@ pub v/tup: b l/u8 parsedWasmModule }/parseWasmBinaryModule
 
 : Encodes Section 4 (`Table`) clamping declared table maximums to
 : `maxClampedTableElems` (`10_000_000`).
+: @dc l8590058574
 pub v/l/u8/encodeClampedTableSection parsedWasmModule/m
     const l/tableLim/tbls field /m u32:7.
     if gt len /tbls } u64:0
@@ -878,11 +893,13 @@ pub v/l/u8/encodeClampedTableSection parsedWasmModule/m
     b"".
 
 : Appends `call $__ctb_deduct_1` (`1` compute unit) to `out`.
+: @dc l8590058575
 v/void/emitDeduct1 quotaIndices/idx buf/u8/out
     bufPush /out u8:16.
     pushUlebU32 field /idx u32:2 } /out.
 
 : Encodes `call $__ctb_deduct_1` (`1` compute unit).
+: @dc l8590058576
 pub v/l/u8/encodeDeduct1 quotaIndices/idx
     let buf/u8/out bufNew u8: u64:6.
     emitDeduct1 /idx /out.
@@ -890,6 +907,7 @@ pub v/l/u8/encodeDeduct1 quotaIndices/idx
 
 : Encodes dynamic `1 + u64(n)` bulk-op deduction before a bulk op
 : whose `n: i32` count is on top of the WASM operand stack.
+: @dc l8590058577
 pub v/l/u8/encodeBulkDeduct u32/scratchDelta quotaIndices/idx
     let buf/u8/out bufNew u8: u64:20.
     bufPush /out u8:34.
@@ -907,6 +925,7 @@ pub v/l/u8/encodeBulkDeduct u32/scratchDelta quotaIndices/idx
 : Encodes guarded `memory.grow` enforcing logical vs. physical page
 : limits (`__ctb_exhausted = 2` on physical denial, `-1` on logical
 : denial).
+: @dc l8590058578
 pub v/l/u8/encodeMemoryGrowSeq u32/memIdx i64/declMaxPages
         u32/scratchDelta u32/scratchRes quotaIndices/idx b/chargeQuota
     let buf/u8/out bufNew u8: u64:160.
@@ -1022,6 +1041,7 @@ pub v/l/u8/encodeMemoryGrowSeq u32/memIdx i64/declMaxPages
 : Encodes guarded `table.grow` enforcing logical vs. physical element
 : limits (`__ctb_exhausted = 3` on physical denial, sentinel delta
 : `0x4000_0000` -> `-1` on logical denial).
+: @dc l8590058579
 pub v/l/u8/encodeTableGrowSeq u32/tableIdx i64/declMaxElems
         u32/scratchDelta u32/scratchRes quotaIndices/idx b/chargeQuota
     let buf/u8/out bufNew u8: u64:176.
@@ -1146,11 +1166,13 @@ pub v/l/u8/encodeTableGrowSeq u32/tableIdx i64/declMaxElems
     bufFreeze /out.
 
 : Encodes `$__ctb_suspend_yield` (`() -> ()`, body `(unreachable)`).
+: @dc l8590058580
 pub v/l/u8/encodeSuspendYieldBody
     b"/0/0/v".
 
 : Encodes `$__ctb_deduct` (`(param $cost i64) -> ()`), calling
 : `$__ctb_suspend_yield` on exhaustion before re-testing in a loop.
+: @dc l8590058581
 pub v/l/u8/encodeDeductHelperBody quotaIndices/idx
     let buf/u8/b bufNew u8: u64:96.
     bufPush /b u8:0.
@@ -1216,6 +1238,7 @@ pub v/l/u8/encodeDeductHelperBody quotaIndices/idx
 
 : Encodes `$__ctb_deduct_1` (`() -> ()`), calling
 : `$__ctb_suspend_yield` on exhaustion before re-testing in a loop.
+: @dc l8590058582
 pub v/l/u8/encodeDeduct1HelperBody quotaIndices/idx
     let buf/u8/b bufNew u8: u64:88.
     bufPush /b u8:0.

@@ -41,40 +41,50 @@ use std/runtime/wasm_quota_mem:
 }.
 
 : Appends ULEB128 `v` to `out`.
+: @dc l8590058623
 v/void/pushUlebU32 u32/v buf/u8/out
     bufExtend /out encodeUlebU32 /v.
 
 : Appends `s32` SLEB128 `v` to `out`.
+: @dc l8590058624
 v/void/pushSlebI32 i32/v buf/u8/out
     bufExtend /out encodeSlebI32 /v.
 
 : Appends `s64` SLEB128 `v` to `out`.
+: @dc l8590058625
 v/void/pushSlebI64 i64/v buf/u8/out
     bufExtend /out encodeSlebI64 /v.
 
 : Appends length-prefixed `nm` to `out`.
+: @dc l8590058626
 v/void/pushName l/u8/nm buf/u8/out
     bufExtend /out encodeName /nm.
 
 : Appends section `secId` + `pay` to `out`.
+: @dc l8590058627
 v/void/pushSection u8/secId l/u8/pay buf/u8/out
     bufExtend /out encodeSection /secId /pay.
 
 : V2 control-flow frame `(0=isLoop, 1=savedOps, 2=hasThenEnd,
 : 3=thenEndOps)`.
+: @dc l8590058550
 pub struct v2Frame: b u32 b u32.
 
 : V2 checkpoint planner state `(0=opsSinceCp, 1=stack)`.
+: @dc l8590058551
 pub struct v2Planner: u32 l/v2Frame.
 
 : Decoded local run `(0=count, 1=valtypeByte)`.
+: @dc l8590058552
 pub struct localRun: u32 u8.
 
 : Constructs an initial `v2Planner` at function entry.
+: @dc l8590058628
 pub v/v2Planner/v2New
     structNew v2Planner: u32:0 l/v2Frame: } }.
 
 : Updates `pl` after a `loop` header (resets straight-line counter).
+: @dc l8590058629
 pub v/v2Planner/v2OnLoopHeader v2Planner/pl
     const l/v2Frame/old field /pl u32:1.
     let buf/v2Frame/st bufNew v2Frame: add len /old } u64:1.
@@ -84,6 +94,7 @@ pub v/v2Planner/v2OnLoopHeader v2Planner/pl
 
 : Updates `pl` before an ordinary non-loop/non-bulk op -> `(emitCp,
 : nextPl)`.
+: @dc l8590058630
 pub v/tup: b v2Planner }/v2BeforeOrdinaryOp v2Planner/pl
     test
         in structNew v2Planner: u32:255 l/v2Frame: } }
@@ -103,6 +114,7 @@ pub v/tup: b v2Planner }/v2BeforeOrdinaryOp v2Planner/pl
         }.
 
 : Updates `pl` before a `block` or `if` header -> `(emitCp, nextPl)`.
+: @dc l8590058631
 pub v/tup: b v2Planner }/v2BeforeBlockOrIf v2Planner/pl
     const tup: b v2Planner }/ord v2BeforeOrdinaryOp /pl.
     const v2Planner/p1 field /ord u32:1.
@@ -117,6 +129,7 @@ pub v/tup: b v2Planner }/v2BeforeBlockOrIf v2Planner/pl
     }.
 
 : Updates `pl` at an `else` delimiter.
+: @dc l8590058632
 pub v/v2Planner/v2OnElse v2Planner/pl
     const l/v2Frame/st field /pl u32:1.
     const u64/n len /st.
@@ -136,6 +149,7 @@ pub v/v2Planner/v2OnElse v2Planner/pl
     structNew v2Planner: field /top u32:1 } bufFreeze /nb } }.
 
 : Updates `pl` at a nested `end` delimiter.
+: @dc l8590058633
 pub v/v2Planner/v2OnEnd v2Planner/pl
     const l/v2Frame/st field /pl u32:1.
     const u64/n len /st.
@@ -151,11 +165,13 @@ pub v/v2Planner/v2OnEnd v2Planner/pl
     structNew v2Planner: /mx /popped }.
 
 : Resets straight-line counter before a bulk or `*.grow` op.
+: @dc l8590058634
 pub v/v2Planner/v2BeforeBulkOrGrow v2Planner/pl
     structNew v2Planner: u32:0 field /pl u32:1 } }.
 
 : Parses function local declarations at `bodyBytes[0..]` ->
 : `(ok, errMsg, codeStart, totalLocals, localRuns)`.
+: @dc l8590058635
 pub v/tup: b l/u8 u64 u32 l/localRun }/parseFuncLocals l/u8/bodyBytes
         u32/numParams
     const tup: b u32 u64 }/nr readUlebU32 /bodyBytes u64:0.
@@ -203,6 +219,7 @@ pub v/tup: b l/u8 u64 u32 l/localRun }/parseFuncLocals l/u8/bodyBytes
 
 : Encodes `runs` (plus two extra `i32` scratch locals when
 : `addScratch` is true).
+: @dc l8590058636
 pub v/l/u8/encodeLocalsHeader l/localRun/runs b/addScratch
     let buf/u8/out bufNew u8: add mul len /runs } u64:3 } u64:8.
     const u32/extra if /addScratch u32:1 u32:0.
@@ -219,6 +236,7 @@ pub v/l/u8/encodeLocalsHeader l/localRun/runs b/addScratch
 : reading `opcode`) -> `(ok, errMsg, kindTag, immIdx, nextPos)` where
 : `kindTag`: `0=ordinary`, `1=bulk`, `2=memGrow`, `3=tblGrow`,
 : `4=directCall`.
+: @dc l8590058637
 pub v/tup: b l/u8 u8 u32 u64 }/scanNonBlockInstr l/u8/bytes u8/opcode
         u64/pos
     if eq /opcode u8:64
@@ -497,6 +515,7 @@ pub v/tup: b l/u8 u8 u32 u64 }/scanNonBlockInstr l/u8/bytes u8/opcode
 : Instruments a single V2 WASM function body with `deduct-before-
 : effect` checkpoints and memory/table growth guards -> `(ok,
 : bytesOrErr)`.
+: @dc l8590058638
 pub v/tup: b l/u8 }/instrumentV2FuncBody l/u8/bodyBytes u32/numParams
         l/i64/memDeclMax l/i64/tableDeclMax quotaIndices/idx
     const tup: b l/u8 u64 u32 l/localRun }/lr
@@ -601,6 +620,7 @@ pub v/tup: b l/u8 }/instrumentV2FuncBody l/u8/bodyBytes u32/numParams
 : Validates that an uninstrumented guest module declares no reserved
 : `"__ctb_*"` exports other than optional `"__ctb_capability_yield"`
 : (`() -> ()`).
+: @dc l8590058639
 v/tup: b l/u8 }/validateRawGuestExports parsedWasmModule/m
     const l/u32/typeParams field /m u32:1.
     const l/u32/typeResults field /m u32:2.
@@ -643,6 +663,7 @@ v/tup: b l/u8 }/validateRawGuestExports parsedWasmModule/m
     tupNew: true b"" }.
 
 : Appends the 13 canonical `__ctb_*` globals to Global section `sec`.
+: @dc l8590058640
 v/void/append13QuotaGlobals i64/initMem i64/initTbl buf/u8/sec
     const l/i64/inits
         l/i64:
@@ -668,6 +689,7 @@ v/void/append13QuotaGlobals i64/initMem i64/initTbl buf/u8/sec
 
 : Appends the 13 `__ctb_*` global exports + `__ctb_suspend_yield` +
 : optional `__ctb_wasm_start` to Export section `sec`.
+: @dc l8590058641
 v/void/appendQuotaExports quotaIndices/idx b/hasStart u32/startIdx
         buf/u8/sec
     const l/l/u8/names
@@ -695,6 +717,7 @@ v/void/appendQuotaExports quotaIndices/idx b/hasStart u32/startIdx
 
 : Instruments a parsed uninstrumented WebAssembly module with V2
 : basic-block checkpoints -> `(ok, wasmBytesOrErr)`.
+: @dc l8590058642
 pub v/tup: b l/u8 }/instrumentParsedModuleV2 parsedWasmModule/m
     const tup: b l/u8 }/ev validateRawGuestExports /m.
     if not field /ev u32:0 } } return /ev.

@@ -41,43 +41,52 @@ use std/formats/dc_framing:
 }.
 
 : Matched `Dc 641` `[pin_description]` slice and System-block node ID.
+: @dc l8590058554
 pub struct pinScanHit: l/dc/pinTokens u128/pinId.
 
 : Result of scanning a document for its leading unquoted `Dc 641` pin.
+: @dc l8590058555
 pub enum pinScanRes: :none pinScanHit/some l/dc/err.
 
 : First System-block revision where `Dc 2608` gained a StageR 3 graph
 : decomposition.
+: @dc l8590058665
 pub v/u128/firstStagerDc2608Pin
     u128:8589993123.
 
 : First System-block revision where `std/runtime/runtime`
 : display-frame lowering (`prepareDisplayFrame`) was finalized.
+: @dc l8590058666
 pub v/u128/firstGraphRuntimeDisplayPin
     u128:8590015381.
 
 : First System-block revision where `std/renderer/renderer` teletype
 : rendering (`renderFrameToTeletypeDcs`) was finalized in the graph.
+: @dc l8590058667
 pub v/u128/firstGraphRendererPin
     u128:8590015381.
 
 : First System-block revision whose `Dc 2608` bootstraps pre-StageR
 : snapshots (`< l8589993123`).
+: @dc l8590058668
 pub v/u128/preDc2608BootstrapPin
     u128:8590029659.
 
 : First System-block revision where Stage 0 `f1683` and Stage 1
 : `f1684` bootstrap bundlers stabilized.
+: @dc l8590058669
 pub v/u128/firstStableBundlerPin
     u128:8590046225.
 
 : First System-block revision where `f1680` switched from V2 bytecode
 : accounting (`2`) to V3 pre-instrumented checkpoint accounting (`3`).
+: @dc l8590058670
 pub v/u128/firstV3AccountingPin
     u128:8590054126.
 
 : Returns the historic compute-quota accounting version (`2` or `3`)
 : active at System-block snapshot `pinId`.
+: @dc l8590058671
 pub v/u32/eraAccountingVersionForPin u128/pinId
     test
         in u128:8589958834
@@ -89,6 +98,7 @@ pub v/u32/eraAccountingVersionForPin u128/pinId
 : Verifies that an ordinary document does not assert `Dc 527 = true`
 : or inline `Dc 635 = Dc 636` bundled seed-graph provenance; returns
 : `l/dc: }` if permitted or a `Dc 552..Dc 553` error record.
+: @dc l8590058672
 pub v/l/dc/verifyOrdinaryDocNoElevation l/dc/docTokens
     test
         in l/dc: dc:u48 dc:u69 }
@@ -121,6 +131,7 @@ pub v/l/dc/verifyOrdinaryDocNoElevation l/dc/docTokens
 
 : Maps an opener Short Dc ID (`literal`, `identifier`, `binary`, or
 : `comment`) to its closer Short Dc ID (`0` if not a skipped frame).
+: @dc l8590058673
 v/u32/skipCloserShortIdForOpener u32/sid
     if eq /sid dcShortId /dcBeginLiteral
         return dcShortId /dcEndLiteral.
@@ -143,6 +154,7 @@ v/u32/skipCloserShortIdForOpener u32/sid
 : Scans `docTokens` Dc-by-Dc (skipping escaped tokens, literals,
 : identifiers, binary payloads, and comments) for the first unquoted
 : `Dc 641` `[pin_description]`.
+: @dc l8590058674
 pub v/pinScanRes/scanFirstPinDescription l/dc/docTokens
     test
         in
@@ -216,6 +228,7 @@ pub v/pinScanRes/scanFirstPinDescription l/dc/docTokens
 
 : Quotes `docTokens` as a typed `[string]` literal
 : (`[Dc 260, Dc 262, Dc 264, Dc 263, ...escaped..., Dc 261]`).
+: @dc l8590058675
 pub v/l/dc/quoteDocAsStringLiteral l/dc/docTokens
     test
         in l/dc: dc:u41 /dcEndLiteral }
@@ -243,6 +256,7 @@ pub v/l/dc/quoteDocAsStringLiteral l/dc/docTokens
     bufFreeze /out.
 
 : Reads a little-endian `u32` at `pos` in `bs`.
+: @dc l8590058676
 v/u32/readLeU32At l/u8/bs u64/pos
     bitOr
         conv u32: u8AtOr /bs /pos u8:0
@@ -259,6 +273,7 @@ v/u32/readLeU32At l/u8/bs u64/pos
                     u32:16777216.
 
 : Reads a little-endian `u64` at `pos` in `bs`.
+: @dc l8590058677
 v/u64/readLeU64At l/u8/bs u64/pos
     bitOr
         conv u64: readLeU32At /bs /pos
@@ -267,30 +282,35 @@ v/u64/readLeU64At l/u8/bs u64/pos
             u64:4294967296.
 
 : Masks the low 8 bits of `v` into `u8`.
+: @dc l8590058678
 v/u8/lowByteU8 u32/v
     : Reason for fallback: bitAnd with 255 masks operand to 0..=255,
     : which always fits in u8.
     unwrapOr conv u8: bitAnd /v u32:255 } } u8:0.
 
 : Masks the low 32 bits of `v` into `u32`.
+: @dc l8590058679
 v/u32/lowU32FromU64 u64/v
     : Reason for fallback: bitAnd with 0xFFFF_FFFF masks operand to
     : 0..=u32::MAX, which always fits in u32.
     unwrapOr conv u32: bitAnd /v u64:4294967295 } } u32:0.
 
 : Logical right shift of `v` by a fixed byte-shift count (`< 32`).
+: @dc l8590058680
 v/u32/fixedShrU32 u32/v u32/bits
     : Reason for fallback: callers pass fixed constants 8, 16, or 24
     : (< 32), so shr never fails.
     unwrapOr shr /v /bits } u32:0.
 
 : Logical right shift of `v` by a fixed word-shift count (`32`).
+: @dc l8590058681
 v/u64/fixedShrU64 u64/v u32/bits
     : Reason for fallback: callers pass fixed constant 32 (< 64), so
     : shr never fails.
     unwrapOr shr /v /bits } u64:0.
 
 : Encodes a little-endian `u32` as 4 bytes.
+: @dc l8590058682
 v/l/u8/encodeLeU32 u32/v
     l/u8:
         lowByteU8 /v
@@ -300,6 +320,7 @@ v/l/u8/encodeLeU32 u32/v
     }.
 
 : Encodes a little-endian `u64` as 8 bytes.
+: @dc l8590058683
 v/l/u8/encodeLeU64 u64/v
     concat
         encodeLeU32 lowU32FromU64 /v
@@ -307,6 +328,7 @@ v/l/u8/encodeLeU64 u64/v
 
 : Synthesizes the canonical 76-byte V3 default `DcWasmResourceLimits`
 : configuration record.
+: @dc l8590058684
 pub v/l/u8/defaultCanonicalLimitsBytes
     let buf/u8/out bufNew u8: u64:76.
     bufExtend /out encodeLeU32 u32:3.
@@ -323,6 +345,7 @@ pub v/l/u8/defaultCanonicalLimitsBytes
 
 : Validates an optional 76-byte canonical `DcWasmResourceLimits`
 : record (`len == 0` -> canonical V3 defaults) -> `(ok, cfgOrErr)`.
+: @dc l8590058685
 pub v/tup: b l/u8 }/validateCanonicalLimitsBytes l/u8/cfgBytes
     test
         in b"short"

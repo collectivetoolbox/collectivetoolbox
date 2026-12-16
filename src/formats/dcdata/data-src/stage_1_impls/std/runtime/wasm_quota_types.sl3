@@ -25,71 +25,93 @@
 ns std/runtime/wasm_quota_types.
 
 : Standard 8-byte WebAssembly binary magic and version header.
+: @dc l8590058583
 pub l/u8/wasmMagicHeader b"/0asm/x01/0/0/0".
 
 : Maximum declared table capacity (`10_000_000`) clamped in Section 4.
+: @dc l8590058584
 pub u32/maxClampedTableElems u32:10000000.
 
 : Sentinel delta (`0x4000_0000`) passed to `table.grow` on logical
 : denial.
+: @dc l8590058585
 pub i32/tableDenySentinelDelta i32:1073741824.
 
 : Maximum straight-line non-loop/non-bulk ops before a V2 stride
 : checkpoint.
+: @dc l8590058586
 pub u32/v2MaxStraightLineOps u32:256.
 
 : Exported `i64` global holding remaining compute quota units.
+: @dc l8590058587
 pub l/u8/expQuotaRem b"__ctb_quota_remaining".
 
 : Exported `i64` global holding consumed compute quota units.
+: @dc l8590058588
 pub l/u8/expQuotaConsumed b"__ctb_quota_consumed".
 
 : Exported `i32` global indicating interruption status (`0..=3`).
+: @dc l8590058589
 pub l/u8/expExhausted b"__ctb_exhausted".
 
 : Exported `i64` global recording interrupted 1-based op ordinal.
+: @dc l8590058590
 pub l/u8/expInterruptedOp b"__ctb_interrupted_op".
 
 : Exported `i64` global recording interrupted op required cost.
+: @dc l8590058591
 pub l/u8/expRequiredCost b"__ctb_required_cost".
 
 : Exported `i64` global tracking 1-based metered op ordinal.
+: @dc l8590058592
 pub l/u8/expOpOrdinal b"__ctb_op_ordinal".
 
 : Exported `i64` global tracking total allocated 64 KiB pages.
+: @dc l8590058593
 pub l/u8/expTotalMemPages b"__ctb_total_mem_pages".
 
 : Exported `i64` global holding logical max 64 KiB pages.
+: @dc l8590058594
 pub l/u8/expMaxMemPages b"__ctb_max_mem_pages".
 
 : Exported `i64` global holding physical max 64 KiB pages.
+: @dc l8590058595
 pub l/u8/expPhysMaxMemPages b"__ctb_phys_max_mem_pages".
 
 : Exported `i64` global tracking total allocated table elements.
+: @dc l8590058596
 pub l/u8/expTotalTableElems b"__ctb_total_table_elems".
 
 : Exported `i64` global holding logical max table elements.
+: @dc l8590058597
 pub l/u8/expMaxTableElems b"__ctb_max_table_elems".
 
 : Exported `i64` global holding physical max table elements.
+: @dc l8590058598
 pub l/u8/expPhysMaxTableElems b"__ctb_phys_max_table_elems".
 
 : Exported `i64` global holding continuation fast-forward target op.
+: @dc l8590058599
 pub l/u8/expResumeTargetOp b"__ctb_resume_target_op".
 
 : Exported `() -> ()` function hoisted from Section 8 (`Start`).
+: @dc l8590058600
 pub l/u8/expWasmStart b"__ctb_wasm_start".
 
 : Exported `() -> ()` guest capability suspension hook.
+: @dc l8590058601
 pub l/u8/expCapabilityYield b"__ctb_capability_yield".
 
 : Exported `() -> ()` guest quota suspension hook.
+: @dc l8590058602
 pub l/u8/expSuspendYield b"__ctb_suspend_yield".
 
 : Exported `(i64) -> ()` V3 quota deduction helper.
+: @dc l8590058603
 pub l/u8/expV3Deduct b"__ctb_v3_deduct".
 
 : Exported `() -> ()` V3 1-unit quota deduction helper.
+: @dc l8590058604
 pub l/u8/expV3Deduct1 b"__ctb_v3_deduct_1".
 
 : Function and global index table for compute-quota instrumentation:
@@ -98,6 +120,7 @@ pub l/u8/expV3Deduct1 b"__ctb_v3_deduct_1".
 : 8=gOpOrdinal, 9=gTotalMemPages, 10=gMaxMemPages,
 : 11=gPhysMaxMemPages, 12=gTotalTableElems, 13=gMaxTableElems,
 : 14=gPhysMaxTableElems, 15=gResumeTargetOp)`.
+: @dc l8590058546
 pub struct quotaIndices:
     u32.
     u32.
@@ -118,16 +141,20 @@ pub struct quotaIndices:
 
 : Parsed table limits entry `(0=elemTypeByte, 1=initial,
 : 2=clampedMax)`.
+: @dc l8590058547
 pub struct tableLim: u8 u32 u32.
 
 : Parsed export entry `(0=name, 1=kindByte, 2=index)`.
+: @dc l8590058548
 pub struct exportRec: l/u8 u8 u32.
 
 : Parsed global entry `(0=valtypeByte, 1=mutableByte, 2=rawInitExpr)`.
+: @dc l8590058549
 pub struct globalRec: u8 u8 l/u8.
 
 : Returns `true` iff `vt` is a deterministic WebAssembly value-type
 : byte (`i32`, `i64`, `v128`, `funcref`, `externref`).
+: @dc l8590058605
 pub v/b/isDetValtypeByte u8/vt
     test
         in u8:127
@@ -146,6 +173,7 @@ pub v/b/isDetValtypeByte u8/vt
 
 : Returns `true` iff single-byte WASM opcode `op` is deterministic
 : under `BootstrapKernelVersion::V1`.
+: @dc l8590058606
 pub v/b/isDetSingleByteOpcode u8/op
     test
         in u8:0
@@ -172,6 +200,7 @@ pub v/b/isDetSingleByteOpcode u8/op
 
 : Returns `true` iff `0xFC` subopcode `subop` is deterministic under
 : `BootstrapKernelVersion::V1` (`8..=17`, bulk memory/table ops).
+: @dc l8590058607
 pub v/b/isDetFcSubop u32/subop
     test
         in u32:8
@@ -184,6 +213,7 @@ pub v/b/isDetFcSubop u32/subop
 
 : Returns `true` iff `0xFD` SIMD subopcode `subop` is deterministic
 : under `BootstrapKernelVersion::V1` (integer/bitwise SIMD only).
+: @dc l8590058608
 pub v/b/isDetFdSubop u32/subop
     test
         in u32:12
@@ -213,6 +243,7 @@ pub v/b/isDetFdSubop u32/subop
     and ge /subop u32:213 } le /subop u32:223.
 
 : Returns `true` iff `bs` starts with `prefix`.
+: @dc l8590058609
 pub v/b/startsWithPrefix l/u8/bs l/u8/prefix
     test
         in b"__ctb_quota" b"__ctb_"
@@ -228,6 +259,7 @@ pub v/b/startsWithPrefix l/u8/bs l/u8/prefix
     true.
 
 : Reads one byte at `pos` in `bytes` -> `(ok, byte, nextPos)`.
+: @dc l8590058610
 pub v/tup: b u8 u64 }/readByte l/u8/bytes u64/pos
     test
         in b"AB" u64:1
@@ -240,6 +272,7 @@ pub v/tup: b u8 u64 }/readByte l/u8/bytes u64/pos
         tupNew: true get /bytes /pos } add /pos u64:1 } }.
 
 : Reads a WASM `u32` ULEB128 at `pos` -> `(ok, val, nextPos)`.
+: @dc l8590058611
 pub v/tup: b u32 u64 }/readUlebU32 l/u8/bytes u64/pos
     test
         in b"/0" u64:0
@@ -266,6 +299,7 @@ pub v/tup: b u32 u64 }/readUlebU32 l/u8/bytes u64/pos
 
 : Skips a LEB128 immediate of at most `maxBytes` bytes -> `(ok,
 : nextPos)`.
+: @dc l8590058612
 pub v/tup: b u64 }/skipLeb l/u8/bytes u64/pos u64/maxBytes
     test
         in b"/x80/x01X" u64:0 u64:5
@@ -285,6 +319,7 @@ pub v/tup: b u64 }/skipLeb l/u8/bytes u64/pos u64/maxBytes
 
 : Validates and skips a structured control-flow `blocktype` immediate
 : (`s33`) at `pos` -> `(ok, nextPos)`.
+: @dc l8590058613
 pub v/tup: b u64 }/skipBlocktype l/u8/bytes u64/pos
     test
         in b"@" u64:0
@@ -329,6 +364,7 @@ pub v/tup: b u64 }/skipBlocktype l/u8/bytes u64/pos
 
 : Skips a WebAssembly `memarg` (`align_flags`, optional `mem_idx`,
 : `offset`) at `pos` -> `(ok, nextPos)`.
+: @dc l8590058614
 pub v/tup: b u64 }/skipMemarg l/u8/bytes u64/pos
     const tup: b u32 u64 }/af readUlebU32 /bytes /pos.
     if not field /af u32:0 } } return tupNew: false /pos }.
@@ -340,6 +376,7 @@ pub v/tup: b u64 }/skipMemarg l/u8/bytes u64/pos
     skipLeb /bytes /p u64:10.
 
 : Appends `val` encoded as ULEB128 to `out`.
+: @dc l8590058615
 v/void/pushUlebU32 u32/val buf/u8/out
     let u32/v /val.
     let b/more true.
@@ -353,6 +390,7 @@ v/void/pushUlebU32 u32/val buf/u8/out
         bufPush /out /byte.
 
 : Appends `val` encoded as `s32` SLEB128 to `out`.
+: @dc l8590058616
 v/void/pushSlebI32 i32/val buf/u8/out
     let i32/v /val.
     let b/more true.
@@ -371,6 +409,7 @@ v/void/pushSlebI32 i32/val buf/u8/out
             bufPush /out bitOr /byte u8:128.
 
 : Appends `val` encoded as `s64` SLEB128 to `out`.
+: @dc l8590058617
 v/void/pushSlebI64 i64/val buf/u8/out
     let i64/v /val.
     let b/more true.
@@ -389,24 +428,28 @@ v/void/pushSlebI64 i64/val buf/u8/out
             bufPush /out bitOr /byte u8:128.
 
 : Encodes `val` as ULEB128 bytes.
+: @dc l8590058618
 pub v/l/u8/encodeUlebU32 u32/val
     let buf/u8/out bufNew u8: u64:5.
     pushUlebU32 /val /out.
     bufFreeze /out.
 
 : Encodes `val` as `s32` SLEB128 bytes.
+: @dc l8590058619
 pub v/l/u8/encodeSlebI32 i32/val
     let buf/u8/out bufNew u8: u64:5.
     pushSlebI32 /val /out.
     bufFreeze /out.
 
 : Encodes `val` as `s64` SLEB128 bytes.
+: @dc l8590058620
 pub v/l/u8/encodeSlebI64 i64/val
     let buf/u8/out bufNew u8: u64:10.
     pushSlebI64 /val /out.
     bufFreeze /out.
 
 : Encodes a length-prefixed UTF-8 export `name`.
+: @dc l8590058621
 pub v/l/u8/encodeName l/u8/name
     let buf/u8/out bufNew u8: add len /name } u64:5.
     pushUlebU32 conv u32: len /name } } /out.
@@ -414,6 +457,7 @@ pub v/l/u8/encodeName l/u8/name
     bufFreeze /out.
 
 : Encodes WebAssembly section `secId` with `payload`.
+: @dc l8590058622
 pub v/l/u8/encodeSection u8/secId l/u8/payload
     let buf/u8/out bufNew u8: add len /payload } u64:6.
     bufPush /out /secId.
