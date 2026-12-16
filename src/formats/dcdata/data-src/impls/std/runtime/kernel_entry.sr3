@@ -1,0 +1,263 @@
+: SPDX-License-Identifier: AGPL-3.0-or-later
+:
+: This file is part of Collective Toolbox, a database and document
+: workspace and utilities.
+: Copyright (C) 2026 Collective Toolbox Developers
+: Contact: info@collectivetoolbox.com
+:
+: This program is free software: you can redistribute it and/or modify
+: it under the terms of the GNU Affero General Public License as
+: published by the Free Software Foundation, either version 3 of the
+: License, or (at your option) any later version.
+:
+: This program is distributed in the hope that it will be useful, but
+: WITHOUT ANY WARRANTY; without even the implied warranty of
+: MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
+: Affero General Public License for more details.
+:
+: You should have received a copy of the GNU Affero General Public
+: License along with this program.  If not, see
+: <https://www.gnu.org/licenses/>.
+
+: Nested `Dc 1936` (`Dc document execution kernel`) supervisor entry
+: (`HEAD` outer kernel -> `Pinned` inner kernel -> target document),
+: pinned display-frame preparation, and pinned teletype rendering.
+ns std/runtime/kernel_entry.
+use std/dcs: dcsToList dcsFromList }.
+use std/dc:
+    dcBeginDocumentReplaySession dcDcDocumentExecutionKernel
+    dcGlobalGraphSystemBlockMostRecentNodeId dcResolveToPin
+}.
+use std/utilities/seq: dcAtOr u8sToUnicodeDcs }.
+use std/formats/dc_framing:
+    u128Step optU128Step errRecord skipAllComments
+    parsePinDescriptionAt
+}.
+use std/formats/dcdata/graph_client:
+    capClient capCallRes capRawBytesRes capOptNodeRes capU128ListRes
+    emptyClient pinClientTo mergePinnedClientCache queryWatermark
+}.
+use std/formats/dcdata/graph_client_wasm:
+    resolveStageLOrRDecomp execPureWasmBytesStep
+}.
+use std/formats/dcstring/converter_chain:
+    convStep compileGraphRoutineWasm
+}.
+use std/formats/transformations/dc_to_stager3_eval:
+    evalConvertBodyWithClient
+}.
+use std/renderer/renderer: renderFrameToTeletypeDcs }.
+use std/runtime/runtime: prepareDisplayFrame }.
+use std/runtime/kernel_pin:
+    pinScanHit pinScanRes firstGraphRuntimeDisplayPin
+    firstGraphRendererPin verifyOrdinaryDocNoElevation
+    scanFirstPinDescription validateCanonicalLimitsBytes
+}.
+use std/runtime/kernel_replay: normalizeWasmReplayLogDcs }.
+
+: Queries the active System-block `HEAD` watermark (`0` when running
+: against a synthetic watermark-free graph) -> `(cli, watermark)`.
+v/tup: capClient u128 }/readHeadWatermark capClient/cliIn
+    if field /cliIn hasPinOverride:
+        return tupNew: /cliIn field /cliIn pinOverride: }.
+    const capU128ListRes/wm queryWatermark /cliIn.
+    const capClient/cli field /wm cli:.
+    if and field /wm ok: } gt len field /wm ids: } } u64:0
+        : Reason for fallback: u128:0 is the absent-watermark sentinel
+        : for synthetic test graphs without a System-block node.
+        const u128/id unwrapOr get field /wm ids: } u64:0 } u128:0.
+        return tupNew: /cli /id }.
+    tupNew: /cli u128:0 }.
+
+: Compiles and executes `dcs -> dcs` routine `routineSubj` against
+: `effPin` on `argTokens` -> `capCallRes`.
+v/capCallRes/invokePinnedDcsRoutine capClient/outerCliIn u128/effPin
+        dc/routineSubj l/dc/argTokens
+    const tup: capClient b l/dc }/pr pinClientTo /outerCliIn /effPin.
+    let capClient/outerCli
+        mergePinnedClientCache /outerCliIn field /pr u32:0.
+    if not field /pr u32:1
+        return
+            structNew capCallRes:
+                cli: /outerCli
+                ok: false
+                payload: field /pr u32:2
+            }.
+    let capClient/pCli field /pr u32:0.
+    const tup: capRawBytesRes u8 l/convStep }/comp
+        compileGraphRoutineWasm /pCli
+            /routineSubj
+            l/convStep: }
+            l/convStep: }.
+    const capRawBytesRes/cRaw field /comp u32:0.
+    set /pCli field /cRaw cli:.
+    if ne field /comp u32:1 } u8:1
+        set /outerCli mergePinnedClientCache /outerCli /pCli.
+        const l/dc/errToks
+            if eq field /comp u32:1 } u8:2
+                field /cRaw errTokens:.
+            else
+                errRecord
+                    b"Pinned graph routine missing decomposition".
+        return
+            structNew capCallRes:
+                cli: /outerCli
+                ok: false
+                payload: /errToks
+            }.
+    const capCallRes/runRes
+        execPureWasmBytesStep /pCli
+            field /cRaw rawBytes:
+            /argTokens.
+    const capClient/merged
+        mergePinnedClientCache /outerCli field /runRes cli:.
+    with /runRes cli: /merged.
+
+: Prepares an evaluated `dcs` document as a drawable display frame,
+: resolving `std/runtime/runtime::prepareDisplayFrame` (`l8590013773`)
+: at the document's `Dc 641` pin (clamped to
+: `firstGraphRuntimeDisplayPin` inside the graph for older snapshots).
+pub v/dcs/preparePinnedDisplayFrame dcs/doc
+    const l/dc/toks dcsToList /doc.
+    match scanFirstPinDescription /toks
+        case none:
+            prepareDisplayFrame /doc.
+        case err l/dc/eToks:
+            dcsFromList /eToks.
+        case some pinScanHit/hit:
+            const tup: capClient u128 }/wm
+                readHeadWatermark emptyClient.
+            const capClient/cli field /wm u32:0.
+            const u128/headId field /wm u32:1.
+            const u128/pinId field /hit pinId:.
+            if and gt /headId u128:0 } ge /pinId /headId
+                return prepareDisplayFrame /doc.
+            const u128/floor firstGraphRuntimeDisplayPin.
+            const u128/effPin if lt /pinId /floor } /floor /pinId.
+            const capCallRes/res
+                invokePinnedDcsRoutine /cli
+                    /effPin
+                    dcFromU128 u128:8590013773
+                    /toks.
+            dcsFromList field /res payload:.
+
+: Renders a drawable `dcs` frame (optionally prefixed with `Dc 1938
+: Dc 641 l<pin>` for pinned snapshots) to teletype UTF-8 bytes wrapped
+: in `Dc 203 .. Dc 204`, applying `firstGraphRendererPin` in-graph.
+pub v/dcs/renderPinnedTeletypeDcs dcs/req
+    const l/dc/toks dcsToList /req.
+    const u64/p0 skipAllComments /toks u64:0.
+    if eq dcAtOr /toks /p0 dc:0 } /dcResolveToPin
+        const u64/p1 skipAllComments /toks add /p0 u64:1.
+        match parsePinDescriptionAt /toks /p1
+            case some u128Step/ps:
+                const l/dc/frameToks
+                    match slice /toks field /ps nextPos: } len /toks
+                        case some l/dc/s: /s.
+                        case none: l/dc: }.
+                const tup: capClient u128 }/wm
+                    readHeadWatermark emptyClient.
+                const u128/headId field /wm u32:1.
+                const u128/pinId field /ps val:.
+                if and gt /headId u128:0 } ge /pinId /headId
+                    return
+                        renderFrameToTeletypeDcs
+                            dcsFromList /frameToks.
+                const u128/floor firstGraphRendererPin.
+                const u128/effPin if lt /pinId /floor } /floor /pinId.
+                const capCallRes/res
+                    invokePinnedDcsRoutine field /wm u32:0
+                        /effPin
+                        dcFromU128 u128:8590015101
+                        /frameToks.
+                return dcsFromList field /res payload:.
+            case err l/dc/eToks:
+                return dcsFromList /eToks.
+            case none:
+                return
+                    dcsFromList
+                        errRecord
+                            b"Expected Dc 641 pin after Dc 1938".
+    renderFrameToTeletypeDcs /req.
+
+: Compiles `doc` into Dc-WASM (`Dc 1927`..`Dc 1928`) via the nested
+: `HEAD` outer -> `Pinned` inner `Dc 1936` kernel architecture.
+pub v/dcs/compileDocumentWithNestedKernel dcs/doc
+    const l/dc/toks dcsToList /doc.
+    const l/dc/elevErr verifyOrdinaryDocNoElevation /toks.
+    if gt len /elevErr } u64:0
+        return dcsFromList /elevErr.
+    match scanFirstPinDescription /toks
+        case err l/dc/eToks:
+            dcsFromList /eToks.
+        case none:
+            const capCallRes/res
+                evalConvertBodyWithClient emptyClient } /toks.
+            dcsFromList field /res payload:.
+        case some pinScanHit/hit:
+            const tup: capClient u128 }/wm
+                readHeadWatermark emptyClient.
+            let capClient/cli field /wm u32:0.
+            const u128/headId field /wm u32:1.
+            const u128/pinId field /hit pinId:.
+            if and gt /headId u128:0 } lt /pinId /headId
+                const tup: capClient b l/dc }/pr
+                    pinClientTo /cli /pinId.
+                set /cli
+                    mergePinnedClientCache /cli field /pr u32:0.
+                if not field /pr u32:1
+                    return dcsFromList field /pr u32:2.
+                let capClient/pCli field /pr u32:0.
+                const capOptNodeRes/innerK
+                    resolveStageLOrRDecomp /pCli
+                        /dcDcDocumentExecutionKernel
+                        true.
+                set /pCli field /innerK cli:.
+                set /cli mergePinnedClientCache /cli /pCli.
+                if eq field /innerK tag: } u8:2
+                    return dcsFromList field /innerK payload:.
+                if eq field /innerK tag: } u8:1
+                    const capCallRes/nestedRes
+                        invokePinnedDcsRoutine /cli
+                            /pinId
+                            /dcDcDocumentExecutionKernel
+                            /toks.
+                    return dcsFromList field /nestedRes payload:.
+            const capCallRes/histRes
+                evalConvertBodyWithClient /cli /toks.
+            dcsFromList field /histRes payload:.
+
+: Attempts to extract 76 raw Latin-1 config bytes (`U+0000`..`U+00FF`)
+: from `tokens` -> `(isLatin1Config, rawBytes)`.
+v/tup: b l/u8 }/tryExtractLatin1ConfigBytes l/dc/tokens
+    if eq len /tokens } u64:0
+        return tupNew: true b"" }.
+    if ne len /tokens } u64:76
+        return tupNew: false b"" }.
+    let buf/u8/out bufNew u8: u64:76.
+    foreach dc/ch: /tokens
+        const u128/u u128FromDc /ch.
+        if gt /u u128:255
+            return tupNew: false b"" }.
+        match conv u8: /u
+            case ok u8/b: bufPush /out /b.
+            case err error/_e: return tupNew: false b"" }.
+    tupNew: true bufFreeze /out } }.
+
+: Master in-graph `Dc 1936` (`Dc document execution kernel`) routine:
+: validates 0/76-byte `DcWasmResourceLimits` snapshots, normalizes
+: `Dc 1943`..`Dc 1944` `WasmReplayLog` sessions, and compiles ordinary
+: Dc documents through the nested `HEAD` -> `Pinned` kernel pipeline.
+pub v/dcs/kernelEntryDcs dcs/input
+    const l/dc/toks dcsToList /input.
+    const tup: b l/u8 }/cfgTry tryExtractLatin1ConfigBytes /toks.
+    if field /cfgTry u32:0
+        const tup: b l/u8 }/vr
+            validateCanonicalLimitsBytes field /cfgTry u32:1.
+        if field /vr u32:0
+            return dcsFromList u8sToUnicodeDcs field /vr u32:1.
+        return dcsFromList errRecord field /vr u32:1.
+    const u64/p0 skipAllComments /toks u64:0.
+    if eq dcAtOr /toks /p0 dc:0 } /dcBeginDocumentReplaySession
+        return normalizeWasmReplayLogDcs /input.
+    compileDocumentWithNestedKernel /input.
