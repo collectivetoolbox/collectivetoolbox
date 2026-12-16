@@ -225,16 +225,15 @@ fn build_stage1_bytes_entry_module_tokens(
     Ok(out)
 }
 
-/// First System-block node ID at which Stage 0 `f1683` (`BundleStage1ForWasm`),
-/// Stage 1 `f1684` (`BundleStageRBootstrap`), and the `(dcs -> dcs)` primary
-/// StageR 3 bundler entrypoints (`bundler_entry::*`) stabilized.
-const FIRST_STABLE_BOOTSTRAP_BUNDLER_PIN_NODE_ID: u128 = 8_590_046_225;
-
 fn snapshot_has_stable_bootstrap_bundlers(
     sg: &ctb_formats_dcdata::seed_graph::SeedGraphIndex,
 ) -> bool {
+    let Ok(floor) = super::kernel_pin_constant_u128("firstStableBundlerPin")
+    else {
+        return false;
+    };
     sg.system_block_most_recent_node_id()
-        .is_none_or(|pin| pin >= FIRST_STABLE_BOOTSTRAP_BUNDLER_PIN_NODE_ID)
+        .is_none_or(|pin| pin >= floor)
 }
 
 pub(super) fn seed_graph_cache_identity(

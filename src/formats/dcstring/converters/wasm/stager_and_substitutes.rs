@@ -499,17 +499,95 @@ pub fn run_graph_stager_dcs_routine_with_quota(
     Ok(Some(output))
 }
 
-/// First immutable System-graph node ID whose `Dc 2608` (`Convert Dc string to
-/// WASM`) supports pre-StageR-`Dc 2608` snapshots (`< l8589993123`) and
-/// in-graph `Dc 1938` (`Resolve to pin`).
-pub const PRE_DC_2608_BOOTSTRAP_PIN_NODE_ID: u128 = 8_590_029_659;
+/// Reads a `u128` historical pin-floor constant (`firstStagerDc2608Pin`,
+/// `firstGraphRuntimeDisplayPin`, `firstGraphRendererPin`,
+/// `preDc2608BootstrapPin`, `firstStableBundlerPin`, `firstV3AccountingPin`)
+/// directly from `std/runtime/kernel_pin` in the bundled System graph so the
+/// graph remains the single source of truth with zero duplicate host constants.
+///
+/// # Errors
+/// Returns an error if the bundled System graph cannot be loaded or `name` is
+/// missing or not a `u128` literal routine in `std/runtime/kernel_pin`.
+pub fn kernel_pin_constant_u128(name: &str) -> Result<u128> {
+    use ctb_storage_minimal::shorthand::DcShorthand;
+
+    static CACHE: std::sync::OnceLock<
+        std::sync::Mutex<std::collections::HashMap<String, u128>>,
+    > = std::sync::OnceLock::new();
+
+    let map = CACHE.get_or_init(|| {
+        std::sync::Mutex::new(std::collections::HashMap::new())
+    });
+    if let Ok(guard) = map.lock()
+        && let Some(&cached) = guard.get(name)
+    {
+        return Ok(cached);
+    }
+
+    let sg = ctb_formats_dcdata::seed_graph::SeedGraphIndex::shared()?;
+    let ns = [
+        "std".to_owned(),
+        "runtime".to_owned(),
+        "kernel_pin".to_owned(),
+    ];
+    let exports = sg.resolve_stagel_namespace_exports(&ns)?;
+    let &subj_sh = exports
+        .get(name)
+        .and_then(|v| v.first())
+        .with_context(|| {
+            format!("Missing std/runtime/kernel_pin::{name} in System graph")
+        })?;
+    let tokens = sg
+        .resolve_stagel_decomposition_tokens(subj_sh)?
+        .with_context(|| {
+            format!(
+                "Missing StageR decomposition for std/runtime/kernel_pin::{name}"
+            )
+        })?;
+    let expanded = sg.expand_interned_string_nodes(tokens);
+    let mut idx = 0usize;
+    let mut found: Option<u128> = None;
+    while let Some(&tok) = expanded.get(idx) {
+        if tok == DcShorthand::Short(6) {
+            idx = idx.saturating_add(2); // skip `Dc 6` and format tag (`f211`)
+            let mut acc = 0u128;
+            let mut saw_digit = false;
+            while let Some(&dtok) = expanded.get(idx) {
+                if dtok == DcShorthand::Short(7) {
+                    if saw_digit {
+                        found = Some(acc);
+                    }
+                    break;
+                }
+                if let DcShorthand::Short(d @ 127..=190) = dtok {
+                    acc = (acc << 6) | u128::from(d - 127);
+                    saw_digit = true;
+                }
+                idx = idx.saturating_add(1);
+            }
+            if found.is_some() {
+                break;
+            }
+        }
+        idx = idx.saturating_add(1);
+    }
+    let val = found.with_context(|| {
+        format!(
+            "Failed to decode u128 constant from std/runtime/kernel_pin::{name}"
+        )
+    })?;
+    if let Ok(mut guard) = map.lock() {
+        guard.insert(name.to_owned(), val);
+    }
+    Ok(val)
+}
 
 /// Loads the frozen [`DatasetRuleResolver`](ctb_formats_dcdata::syntax::DatasetRuleResolver)
-/// at [`PRE_DC_2608_BOOTSTRAP_PIN_NODE_ID`].
+/// at `std/runtime/kernel_pin::preDc2608BootstrapPin`.
 pub(crate) fn pre_dc_2608_bootstrap_syntax_resolver()
 -> Result<std::sync::Arc<ctb_formats_dcdata::syntax::DatasetRuleResolver>> {
     ctb_formats_dcdata::syntax::syntax_resolver_at_most_recent(
-        PRE_DC_2608_BOOTSTRAP_PIN_NODE_ID,
+        kernel_pin_constant_u128("preDc2608BootstrapPin")?,
     )
 }
 
@@ -519,9 +597,9 @@ pub(crate) fn pre_dc_2608_bootstrap_syntax_resolver()
 /// `shared_quota`.
 ///
 /// When `resolver`'s snapshot predates `Dc 2608` having an active StageR 3
-/// decomposition (`< l8589993361`), instantiates the frozen `Dc 2608` WASM at
-/// [`PRE_DC_2608_BOOTSTRAP_PIN_NODE_ID`] while executing all `Dc 1939` /
-/// `Dc 1940` capabilities strictly against `resolver`.
+/// decomposition, instantiates the frozen `Dc 2608` WASM at
+/// `std/runtime/kernel_pin::preDc2608BootstrapPin` while executing all
+/// `Dc 1939` / `Dc 1940` capabilities strictly against `resolver`.
 ///
 /// # Errors
 /// Returns an error on bootstrap compilation failure, quota exhaustion
@@ -537,15 +615,15 @@ pub fn run_graph_stager_dc_2608_with_quota(
     const BOOTSTRAP_DC_2608_MAX_STEP_OUTPUT_BYTES: usize = 32 * 1024 * 1024;
     const BOOTSTRAP_DC_2608_MAX_SESSION_OUTPUT_BYTES: usize = 64 * 1024 * 1024;
 
-    const FIRST_STAGER_DC_2608_PIN_NODE_ID: u128 = 8_589_993_123;
-
     let Some(sg) = resolver.seed_graph() else {
         return Ok(None);
     };
+    let first_stager_dc_2608_pin =
+        kernel_pin_constant_u128("firstStagerDc2608Pin")?;
     let dc2608 = ctb_formats_dcdata::dc::DC_CONVERT_DC_STRING_TO_WASM;
     if sg
         .system_block_most_recent_node_id()
-        .is_none_or(|pin| pin >= FIRST_STAGER_DC_2608_PIN_NODE_ID)
+        .is_none_or(|pin| pin >= first_stager_dc_2608_pin)
     {
         if let Some(wasm_shorthands) =
             resolver.resolve_wasm_definition_tokens(dc2608.to_u128())

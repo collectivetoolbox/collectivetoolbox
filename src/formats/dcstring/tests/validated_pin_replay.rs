@@ -66,8 +66,8 @@ use ctb_formats_dcdata::{DcCharExt, DcShorthand, SeedGraphIndex};
 use ctb_formats_dcstring::converters::encode_dc_string_literal;
 use ctb_formats_dcstring::converters::wasm::{
     DcWasmExecutionBackend, DcWasmResourceLimits, DcWasmSession,
-    PRE_DC_2608_BOOTSTRAP_PIN_NODE_ID, SharedWasmTaskQuota,
-    compile_system_subject_wasm_bytes, dcmstring_to_wasm_with_resolver,
+    SharedWasmTaskQuota, compile_system_subject_wasm_bytes,
+    dcmstring_to_wasm_with_resolver, kernel_pin_constant_u128,
 };
 use ctb_formats_dcstring::converters::wasm_capabilities::run_wasm_session_pure_with_graph_capabilities;
 use ctb_formats_dcstring::{
@@ -459,8 +459,8 @@ fn test_validated_historic_pin_replay_vectors_auto_and_tinywasm() -> Result<()>
     ctb_wasm_substitutes::ensure_registered();
 
     let head_res = default_syntax_resolver();
-    let boot_res =
-        syntax_resolver_at_most_recent(PRE_DC_2608_BOOTSTRAP_PIN_NODE_ID)?;
+    let boot_pin = kernel_pin_constant_u128("preDc2608BootstrapPin")?;
+    let boot_res = syntax_resolver_at_most_recent(boot_pin)?;
     let head_dc_2608_wasm = compile_system_subject_wasm_bytes(
         DcShorthand::from_global_id(DC_CONVERT_DC_STRING_TO_WASM.to_u128()),
         head_res.as_ref(),
@@ -807,12 +807,12 @@ fn test_nested_dc_1938_outer_pin_resolver_monotonic_ceiling_and_frozen_floor_pin
     let head_pin = shared_sg
         .system_block_most_recent_node_id()
         .context("Missing HEAD System-graph watermark")?;
+    let boot_pin = kernel_pin_constant_u128("preDc2608BootstrapPin")?;
     ensure!(
-        head_pin >= PRE_DC_2608_BOOTSTRAP_PIN_NODE_ID,
-        "HEAD watermark l{head_pin} is older than PRE_DC_2608_BOOTSTRAP_PIN_NODE_ID l{PRE_DC_2608_BOOTSTRAP_PIN_NODE_ID}"
+        head_pin >= boot_pin,
+        "HEAD watermark l{head_pin} is older than preDc2608BootstrapPin l{boot_pin}"
     );
-    let boot_res =
-        syntax_resolver_at_most_recent(PRE_DC_2608_BOOTSTRAP_PIN_NODE_ID)?;
+    let boot_res = syntax_resolver_at_most_recent(boot_pin)?;
     // `load_at_most_recent_from_asset_bundle(head_pin)` shortcuts to `shared()`
     // (active-only split bundle without superseded historical nodes), so load
     // `head_pin - 1` (`active + history`) and append the `head_pin` node(s) from

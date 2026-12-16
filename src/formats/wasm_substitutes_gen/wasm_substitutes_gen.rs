@@ -83,16 +83,24 @@ const MANIFEST_END_MARKER: &str = "// @manifest-v3-end";
 /// unclosed `dc:260` literal interning repaired at `l8589997484`), which must
 /// never have an ahistoric substitute registered.
 const BROKEN_WIP_8853F856E_PIN_NODE_ID: u128 = 8_589_995_915;
-const FIRST_STAGER_DC_2608_PIN_NODE_ID: u128 = 8_589_993_123;
 
-/// Fixed historical fallback pins referenced by `ctb-runtime`, `ctb-renderer`,
-/// and `ctb-formats-dcstring` bootstrap paths.
-const FIXED_HISTORICAL_FALLBACK_PINS: &[u128] = &[
-    8_589_993_361,
-    8_590_015_381,
-    8_590_029_659,
-    8_590_046_225,
-];
+fn first_stager_dc_2608_pin() -> Result<u128> {
+    ctb_formats_dcstring::converters::wasm::kernel_pin_constant_u128(
+        "firstStagerDc2608Pin",
+    )
+}
+
+/// Loads historical fallback pins from `std/runtime/kernel_pin` in the System graph.
+fn fixed_historical_fallback_pins() -> Result<Vec<u128>> {
+    use ctb_formats_dcstring::converters::wasm::kernel_pin_constant_u128;
+
+    Ok(vec![
+        8_589_993_361,
+        kernel_pin_constant_u128("firstGraphRuntimeDisplayPin")?,
+        kernel_pin_constant_u128("preDc2608BootstrapPin")?,
+        kernel_pin_constant_u128("firstStableBundlerPin")?,
+    ])
+}
 
 /// Synthetic global-ID base (`2^120`) for module-local private declarations inside
 /// whole-module (`Dc 2192..2193` / `Dc 2221..2222`) decompositions.
@@ -273,9 +281,10 @@ fn read_graph_head_watermark_node_id(repo_root: &Path) -> Result<u128> {
 }
 
 fn collect_allowlisted_test_pins(repo_root: Option<&Path>, head_id: u128) -> BTreeSet<u128> {
-    let mut pins: BTreeSet<u128> = FIXED_HISTORICAL_FALLBACK_PINS
-        .iter()
-        .copied()
+    // Reason for fallback: empty fallback set is used only if bundled kernel_pin cannot be read.
+    let fallback_pins = fixed_historical_fallback_pins().unwrap_or_default();
+    let mut pins: BTreeSet<u128> = fallback_pins
+        .into_iter()
         .filter(|&p| p < head_id && p != BROKEN_WIP_8853F856E_PIN_NODE_ID)
         .collect();
     if let Some(root) = repo_root {

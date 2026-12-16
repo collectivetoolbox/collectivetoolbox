@@ -369,9 +369,10 @@ pub fn generate_crate_files_for_nodes(
     let mut historical_pin_mods: Vec<String> = Vec::new();
     let mut fallback_hist_wasm_mods: Vec<(String, String)> = Vec::new();
 
+    let first_stager_pin = first_stager_dc_2608_pin()?;
     for &pin_id in &allowlisted_pins {
         {
-            if pin_id < FIRST_STAGER_DC_2608_PIN_NODE_ID {
+            if pin_id < first_stager_pin {
                 continue;
             }
             let Some((pin_sg, pin_res)) =
