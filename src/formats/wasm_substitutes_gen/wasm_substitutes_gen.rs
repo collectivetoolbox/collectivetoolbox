@@ -1023,11 +1023,11 @@ fn collect_snapshot_raw_decls(
         } else {
             CrateBucket::Umbrella
         };
-        // Reason for fallback: unnamespaced standalone items in `Umbrella` group under `unnamespaced`.
+        // Reason for fallback: unnamespaced standalone items in `Umbrella` group under `other`.
         let target_mod_path = meta
             .home_namespace
             .clone()
-            .unwrap_or_else(|| vec![String::from("unnamespaced")]);
+            .unwrap_or_else(|| vec![String::from("other")]);
 
         match decoded {
             DecodedGraphItem::Struct(mut s) => {
@@ -1119,10 +1119,10 @@ fn collect_snapshot_raw_decls(
                 } else {
                     CrateBucket::Umbrella
                 };
-                // Reason for fallback: unnamespaced standalone modules emit under `unnamespaced/mod_<slug>`.
+                // Reason for fallback: unnamespaced standalone modules emit under `other/mod_<slug>`.
                 let mod_path = m.namespace.clone().unwrap_or_else(|| {
                     vec![
-                        String::from("unnamespaced"),
+                        String::from("other"),
                         format!("mod_{}", dc_gid_slug(gid)),
                     ]
                 });

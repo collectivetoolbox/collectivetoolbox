@@ -251,7 +251,7 @@ pub fn generate_crate_files_for_nodes(
                 );
             };
             let doc_mod_path = vec![
-                String::from("unnamespaced"),
+                String::from("other"),
                 format!("doc_{}", dc_gid_slug(target.global_id)),
             ];
             let step_gid = ingest_module_into_decls(
