@@ -680,7 +680,7 @@ impl SystemSupervisorAdmission {
                     DcChar::from_u128(gid),
                     &doc_chars,
                     head_res.as_ref(),
-                    Some(shared_quota),
+                    Some(shared_quota.clone()),
                 )?
             {
                 return Ok((compiled_doc, pin_id));

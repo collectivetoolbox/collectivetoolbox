@@ -53,8 +53,8 @@ use ctb_formats_dcstring::{
 };
 
 use super::{
-    ExecutionContext, PermissionDecision, Privilege, WasmExecutionResult,
-    WasmExecutionTrace, WasmTraceEvent,
+    ExecutionContext, PermissionDecision, Privilege, QuotaLayer,
+    WasmExecutionResult, WasmExecutionTrace, WasmTraceEvent,
 };
 
 /// Current canonical Document Character schema version for [`WasmReplayLog`].

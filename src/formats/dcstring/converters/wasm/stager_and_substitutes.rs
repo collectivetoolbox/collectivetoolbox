@@ -537,29 +537,30 @@ pub fn kernel_pin_constant_u128(name: &str) -> Result<u128> {
         .with_context(|| {
             format!("Missing std/runtime/kernel_pin::{name} in System graph")
         })?;
-    let tokens = sg
+    let (_, expanded) = sg
         .resolve_stagel_decomposition_tokens(subj_sh)?
         .with_context(|| {
             format!(
                 "Missing StageR decomposition for std/runtime/kernel_pin::{name}"
             )
         })?;
-    let expanded = sg.expand_interned_string_nodes(tokens);
     let mut idx = 0usize;
     let mut found: Option<u128> = None;
     while let Some(&tok) = expanded.get(idx) {
-        if tok == DcShorthand::Short(6) {
+        if tok == DcChar::from_short(6) {
             idx = idx.saturating_add(2); // skip `Dc 6` and format tag (`f211`)
             let mut acc = 0u128;
             let mut saw_digit = false;
             while let Some(&dtok) = expanded.get(idx) {
-                if dtok == DcShorthand::Short(7) {
+                if dtok == DcChar::from_short(7) {
                     if saw_digit {
                         found = Some(acc);
                     }
                     break;
                 }
-                if let DcShorthand::Short(d @ 127..=190) = dtok {
+                if let DcShorthand::Short(d @ 127..=190) =
+                    DcShorthand::from_global_id(dtok.to_u128())
+                {
                     acc = (acc << 6) | u128::from(d - 127);
                     saw_digit = true;
                 }
