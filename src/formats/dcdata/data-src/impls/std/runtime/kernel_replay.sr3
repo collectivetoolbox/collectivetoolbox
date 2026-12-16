@@ -26,21 +26,23 @@ ns std/runtime/kernel_replay.
 use std/dcs: dcsToList dcsFromList }.
 use std/dctf:
     dcShortId dcFormatId readNumberRaw readBinaryBytes tokDcNumberU64
-    tokBinaryBytes
+    tokTypedU64 tokBinaryBytes
 }.
 use std/dc:
-    dcBeginDocumentReplaySession dcBeginKvPair
-    dcCapabilityDecisionAllow dcCapabilityDecisionBreakOutResumeNext
-    dcCapabilityDecisionDeny dcEffectiveResourceLimitsConfig
-    dcEndDocumentReplaySession dcEndEncapsulationBinary dcEndKvPair
+    dcBeginDocumentReplaySession dcBeginKvPair dcBeginList
+    dcBeginTypeDef dcCapabilityDecisionAllow
+    dcCapabilityDecisionBreakOutResumeNext dcCapabilityDecisionDeny
+    dcEffectiveResourceLimitsConfig dcEndDocumentReplaySession
+    dcEndEncapsulationBinary dcEndKvPair dcEndList dcEndTypeDef
     dcExecutionKernelPin dcExecutionReplaySchemaVersion
     dcExecutionSessionInitialInput dcExternalHostStepInterruption
     dcGlobalGraphSystemBlockMostRecentNodeId dcHostCapabilityResponse
     dcHostComputeQuotaGrant dcHostInterruptionTermination
     dcListElementSeparator dcOptionalAbsent
     dcRecordedHostInterruptionResponse dcStartEncapsulationBinary
+    dcTypeAny
 }.
-use std/format: fmtInteger }.
+use std/format: fmtInteger fmtU32 fmtU64 }.
 use std/utilities/seq: dcAtOr }.
 use std/formats/dc_framing:
     u128Step optU128Step errRecord skipAllComments skipBalancedFrame
@@ -103,35 +105,36 @@ pub v/tup: b l/u8 }/normalizeReplayMailboxBytes u32/schemaVer
             case none: b"".
     tupNew: true /body }.
 
-: Parses an ASCII decimal digit byte slice (`0..9`) into a checked
-: `u64` -> `(ok, val)`.
+: Parses MSB-first 6-bit Base64 digit bytes (`0..=63`) from
+: `readNumberRaw` into a checked `u64` -> `(ok, val)`.
 : @dc l8590058687
 v/tup: b u64 }/digitsToU64 l/u8/digits
     if eq len /digits } u64:0 } return tupNew: false u64:0 }.
     let u64/acc u64:0.
     foreach u8/d: /digits
-        if or lt /d u8:48 } gt /d u8:57
-            return tupNew: false u64:0 }.
-        match mul /acc u64:10
+        if gt /d u8:63 } return tupNew: false u64:0 }.
+        match mul /acc u64:64
             case ok u64/m:
-                match add /m conv u64: wrapSub /d u8:48
+                match add /m conv u64: /d
                     case ok u64/nx: set /acc /nx.
                     case err error/_e: return tupNew: false u64:0 }.
             case err error/_e: return tupNew: false u64:0 }.
     tupNew: true /acc }.
 
-: Reads an unsigned `u64` `[number:Natural0]` at `pos` ->
+: Reads an unsigned `u64` (`f199` / `f207` / `f209`) at `pos` ->
 : `(ok, val, nextPos)`.
 : @dc l8590058688
 v/tup: b u64 u64 }/readNaturalU64At l/dc/tokens u64/pos
     const u64/p skipAllComments /tokens /pos.
     const tup: b u32 b l/u8 u64 }/nr readNumberRaw /tokens /p.
-    if
+    const u32/fid field /nr u32:1.
+    const b/fmtOk
         or
-            not field /nr u32:0
+            eq /fid dcFormatId /fmtInteger
             or
-                ne field /nr u32:1 } dcFormatId /fmtInteger
-                field /nr u32:2
+                eq /fid dcFormatId /fmtU32
+                eq /fid dcFormatId /fmtU64.
+    if or not field /nr u32:0 } } or not /fmtOk } field /nr u32:2
         return tupNew: false u64:0 /pos }.
     const tup: b u64 }/dr digitsToU64 field /nr u32:3.
     if not field /dr u32:0 } } return tupNew: false u64:0 /pos }.
@@ -284,14 +287,22 @@ v/tup: b l/u8 replayHostResp u64 }/parseOneHostResp l/dc/tokens
             }.
     if eq /verb /dcExternalHostStepInterruption
         const u64/kp skipAllComments /tokens wrapAdd /p u64:1.
-        if ne dcAtOr /tokens /kp dc:0 } /dcBeginKvPair
+        const dc/openTok dcAtOr /tokens /kp dc:0.
+        const b/isList eq /openTok /dcBeginList.
+        if and not /isList } ne /openTok /dcBeginKvPair
             return
                 tupNew:
-                    false b"Expected Dc 514 in Dc 1953 pair" /zeroR
-                    /pos
+                    false b"Expected tuple or kv_pair in Dc 1953"
+                    /zeroR /pos
                 }.
-        const tup: b u64 u64 }/sr
-            readNaturalU64At /tokens wrapAdd /kp u64:1.
+        let u64/elemP skipAllComments /tokens wrapAdd /kp u64:1.
+        if and /isList eq dcAtOr /tokens /elemP dc:0 } /dcBeginTypeDef
+            set /elemP
+                skipBalancedFrame /tokens
+                    /elemP
+                    /dcBeginTypeDef
+                    /dcEndTypeDef.
+        const tup: b u64 u64 }/sr readNaturalU64At /tokens /elemP.
         if not field /sr u32:0
             return
                 tupNew:
@@ -320,11 +331,12 @@ v/tup: b l/u8 replayHostResp u64 }/parseOneHostResp l/dc/tokens
                     false b"Invalid decision in Dc 1953" /zeroR /pos
                 }.
         const u64/ep skipAllComments /tokens wrapAdd /dp u64:1.
-        if ne dcAtOr /tokens /ep dc:0 } /dcEndKvPair
+        const dc/wantClose if /isList /dcEndList /dcEndKvPair.
+        if ne dcAtOr /tokens /ep dc:0 } /wantClose
             return
                 tupNew:
-                    false b"Expected Dc 515 closing Dc 1953" /zeroR
-                    /pos
+                    false b"Expected closing delimiter in Dc 1953"
+                    /zeroR /pos
                 }.
         return
             tupNew:
@@ -476,7 +488,7 @@ pub v/l/dc/encodeWasmReplayLogV2Tokens parsedReplayLog/log
     let buf/dc/out bufNew dc: u64:128.
     bufPush /out /dcBeginDocumentReplaySession.
     bufPush /out /dcExecutionReplaySchemaVersion.
-    bufExtend /out tokDcNumberU64 u64:2.
+    bufExtend /out tokTypedU64 dcFormatId /fmtU32 } u64:2.
     bufPush /out /dcExecutionKernelPin.
     if field /log hasKernelPin:
         bufPush /out /dcGlobalGraphSystemBlockMostRecentNodeId.
@@ -495,7 +507,8 @@ pub v/l/dc/encodeWasmReplayLogV2Tokens parsedReplayLog/log
             bufExtend /out tokBinaryBytes field /r payloadBytes:.
         elif eq /kt u8:1
             bufPush /out /dcHostComputeQuotaGrant.
-            bufExtend /out tokDcNumberU64 field /r numVal:.
+            bufExtend /out
+                tokTypedU64 dcFormatId /fmtU64 } field /r numVal:.
         elif eq /kt u8:2
             bufPush /out /dcHostInterruptionTermination.
             bufPush /out
@@ -505,8 +518,12 @@ pub v/l/dc/encodeWasmReplayLogV2Tokens parsedReplayLog/log
                     /dcCapabilityDecisionBreakOutResumeNext.
         else
             bufPush /out /dcExternalHostStepInterruption.
-            bufPush /out /dcBeginKvPair.
-            bufExtend /out tokDcNumberU64 field /r numVal:.
+            bufPush /out /dcBeginList.
+            bufPush /out /dcBeginTypeDef.
+            bufPush /out /dcTypeAny.
+            bufPush /out /dcEndTypeDef.
+            bufExtend /out
+                tokTypedU64 dcFormatId /fmtU64 } field /r numVal:.
             bufPush /out /dcListElementSeparator.
             const u8/dcCode field /r decisionCode:.
             bufPush /out
@@ -516,7 +533,7 @@ pub v/l/dc/encodeWasmReplayLogV2Tokens parsedReplayLog/log
                     /dcCapabilityDecisionDeny.
                 else
                     /dcCapabilityDecisionBreakOutResumeNext.
-            bufPush /out /dcEndKvPair.
+            bufPush /out /dcEndList.
     bufPush /out /dcEndDocumentReplaySession.
     bufFreeze /out.
 

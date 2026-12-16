@@ -43,7 +43,8 @@ use anyhow::{Context, Result, ensure};
 use ctb_formats_conversion::convert_api::SupportedDcInputFormat;
 use ctb_formats_dcstring::converters::wasm::{
     DcWasmExecutionBackend, DcWasmResourceLimits, DcWasmSession,
-    compile_system_subject_wasm_bytes, with_force_tinywasm_backend_for_test,
+    compile_system_subject_wasm_bytes, dcmstring_to_wasm_with_resolver,
+    with_force_tinywasm_backend_for_test,
 };
 use ctb_formats_dcstring::converters::wat::wat_to_wasm;
 use ctb_formats_dcstring::stagel3::with_stager_host_bridge_forbidden_for_test;
@@ -52,8 +53,8 @@ use ctb_formats_dcstring::{
     DcChar, DcMstring, DcShorthand, SeedGraphIndex, dc,
 };
 use ctb_formats_utilities::{CliAutoDocumentInputArgs, CliInputSourceArgs};
-use ctb_runtime::ExecutionContext;
 use ctb_runtime::cli::{RunArgs, execute_cli_run};
+use ctb_runtime::{ExecutionContext, WasmReplayLog};
 
 fn run_args_from_str(
     src: &str,
@@ -297,6 +298,157 @@ fn test_cold_boot_dc_1939_from_unlowered_source_without_host_bridge_or_substitut
             );
             Ok(())
         })
+    })
+}
+
+#[ctb_utilities::ctb_test]
+fn test_dc_1936_stage0_stub_boots_kernel_entry_on_dc_document_and_replay_log()
+-> Result<()> {
+    let _serial_guard = COLD_BOOT_TEST_LOCK
+        .lock()
+        .map_err(|e| anyhow::anyhow!("COLD_BOOT_TEST_LOCK poisoned: {e}"))?;
+    ctb_wasm_substitutes::ensure_registered();
+
+    with_stager_host_bridge_forbidden_for_test(|| {
+        let resolver = default_syntax_resolver();
+        let sg = SeedGraphIndex::shared()?;
+        let watermark = sg
+            .system_block_most_recent_node_id()
+            .context("Missing bundled System-graph watermark")?;
+        let dc_1936_wasm = compile_system_subject_wasm_bytes(
+            DcShorthand::Short(1936),
+            resolver.as_ref(),
+        )?;
+        let boot_limits = DcWasmResourceLimits::default()
+            .with_max_instructions_per_step(4_000_000_000)
+            .with_max_memory_pages(16384)
+            .with_max_step_output_bytes(64 * 1024 * 1024)
+            .with_max_session_output_bytes(128 * 1024 * 1024)
+            .with_max_capability_payload_bytes(64 * 1024 * 1024)
+            .with_max_trace_bytes(128 * 1024 * 1024);
+
+        // 1. Pass a framed Dc document (`Dc 235 "Hi\n" Dc 236`) directly into
+        //    Stage 0 `Dc 1936` (`1936_dc_document_execution_kernel.wat`),
+        //    forcing the `.wat` stub itself to run in TinyWasm so its
+        //    `f1683` -> `f1680` -> `f1684` -> `f1681` -> `kernelEntryDcs`
+        //    cold-boot chain executes end-to-end.
+        let mut doc = DcMstring::new();
+        doc.push_char(DcChar::from_short(235));
+        doc.push_char(DcChar::from_char('H'));
+        doc.push_char(DcChar::from_char('i'));
+        doc.push_char(DcChar::from_char('\n'));
+        doc.push_char(DcChar::from_short(236));
+
+        let mut k_session =
+            DcWasmSession::from_wasm_bytes_with_limits_and_backend(
+                &dc_1936_wasm,
+                &doc,
+                Some(watermark),
+                boot_limits,
+                DcWasmExecutionBackend::ForceTinyWasm,
+            )?;
+        ensure!(
+            !k_session.used_native_substitute(),
+            "Expected Stage 0 Dc 1936 stub session to run in TinyWasm"
+        );
+        let mut ctx = ExecutionContext::new(false);
+        let k_trace = ctx
+            .execute_wasm_session_default_with_resolver_and_trace(
+                &mut k_session,
+                &doc,
+                resolver.as_ref(),
+            )?;
+        ensure!(
+            !k_trace.result.broke_out_early,
+            "Dc 1936 Stage 0 stub broke out early on Dc document: {:?}",
+            k_trace.events
+        );
+        let out_dc_str = k_trace.result.output.to_dc_string()?;
+        let out_chars: Vec<DcChar> = out_dc_str.chars().collect();
+        if out_chars.first().copied() == Some(DcChar::from_short(552)) {
+            let err_text: String = out_chars
+                .iter()
+                .filter_map(|c| {
+                    u32::try_from(c.to_u128()).ok().and_then(char::from_u32)
+                })
+                .collect();
+            anyhow::bail!(
+                "Dc 1936 Stage 0 stub returned Dc 552 error record: {err_text:?} (tokens={:?})",
+                out_chars.iter().take(24).collect::<Vec<_>>()
+            );
+        }
+        let compiled_wasm = dcmstring_to_wasm_with_resolver(
+            &k_trace.result.output,
+            resolver.as_ref(),
+        )?;
+        let empty_in = DcMstring::new();
+        let mut prog_session = DcWasmSession::from_wasm_bytes_with_limits(
+            &compiled_wasm,
+            &empty_in,
+            Some(watermark),
+            DcWasmResourceLimits::default(),
+        )?;
+        let prog_trace = ctx
+            .execute_wasm_session_default_with_resolver_and_trace(
+                &mut prog_session,
+                &empty_in,
+                resolver.as_ref(),
+            )?;
+        ensure!(
+            prog_trace.result.output.to_string() == "Hi\n",
+            "Unexpected compiled document output from Dc 1936 kernelEntryDcs: {:?}",
+            prog_trace.result.output.to_string()
+        );
+
+        // 2. Pass a `Dc 1943`..`Dc 1944` `WasmReplayLog` into Stage 0 `Dc 1936`
+        //    and confirm `kernelEntryDcs` -> `normalizeWasmReplayLogDcs`
+        //    validates and round-trips it cleanly.
+        let mut sample_input = DcMstring::new();
+        sample_input.push_char(DcChar::from_char('o'));
+        sample_input.push_char(DcChar::from_char('k'));
+        let sample_log = WasmReplayLog {
+            schema_version: ctb_runtime::WASM_REPLAY_LOG_SCHEMA_VERSION,
+            kernel_pin_most_recent_node_id: Some(watermark),
+            effective_config_bytes: DcWasmResourceLimits::default()
+                .encode_canonical_config_bytes()
+                .to_vec(),
+            initial_input: sample_input,
+            host_responses: Vec::new(),
+        };
+        let log_doc = sample_log.to_dc_document()?;
+        let mut log_session =
+            DcWasmSession::from_wasm_bytes_with_limits_and_backend(
+                &dc_1936_wasm,
+                &log_doc,
+                Some(watermark),
+                boot_limits,
+                DcWasmExecutionBackend::ForceTinyWasm,
+            )?;
+        let log_trace = ctx
+            .execute_wasm_session_default_with_resolver_and_trace(
+                &mut log_session,
+                &log_doc,
+                resolver.as_ref(),
+            )?;
+        ensure!(
+            !log_trace.result.broke_out_early,
+            "Dc 1936 Stage 0 stub broke out early on WasmReplayLog"
+        );
+        let log_out_str = log_trace.result.output.to_dc_string()?;
+        let log_out_chars: Vec<DcChar> = log_out_str.chars().collect();
+        ensure!(
+            log_out_chars.first().copied() == Some(DcChar::from_short(1943))
+                && log_out_chars.get(1).copied()
+                    == Some(DcChar::from_short(1945))
+                && log_out_chars.get(4).copied()
+                    == Some(DcChar::from_short(129))
+                && log_out_chars.contains(&DcChar::from_u128(watermark))
+                && log_out_chars.last().copied()
+                    == Some(DcChar::from_short(1944)),
+            "Unexpected normalized v2 WasmReplayLog tokens from Dc 1936 kernelEntryDcs: {:?}",
+            log_out_chars.iter().take(24).collect::<Vec<_>>()
+        );
+        Ok(())
     })
 }
 

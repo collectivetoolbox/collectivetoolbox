@@ -177,10 +177,10 @@ fn test_substitute_parity_dc_1936_and_dc_641_fallback() -> Result<()> {
         );
     }
 
-    // Invalid short config input must trap on both backends.
-    let invalid_input = bytes_to_dcmstring(b"bad");
+    // Invalid truncated binary config input must trap on both backends.
+    let invalid_cfg_input = bytes_to_dcmstring(&custom_cfg[..12]);
     let (mut s_bad_auto, mut s_bad_tw) =
-        create_pair_sessions(&dc_1936_wasm, &invalid_input, limits)?;
+        create_pair_sessions(&dc_1936_wasm, &invalid_cfg_input, limits)?;
     ensure!(
         s_bad_auto.step().is_err(),
         "Expected Dc 1936 Auto to reject invalid short config"
@@ -188,6 +188,18 @@ fn test_substitute_parity_dc_1936_and_dc_641_fallback() -> Result<()> {
     ensure!(
         s_bad_tw.step().is_err(),
         "Expected Dc 1936 ForceTinyWasm to reject invalid short config"
+    );
+
+    // Non-config document input enters the Stage 0 -> kernelEntryDcs cold-boot
+    // path with identical capability request and instruction count on both backends.
+    let doc_probe_input = bytes_to_dcmstring(b"bad");
+    let (mut s_doc_auto, mut s_doc_tw) =
+        create_pair_sessions(&dc_1936_wasm, &doc_probe_input, limits)?;
+    ensure!(
+        s_doc_auto.step()? == s_doc_tw.step()?
+            && s_doc_auto.total_instructions_executed()
+                == s_doc_tw.total_instructions_executed(),
+        "Expected Dc 1936 cold-boot first step parity across Auto and ForceTinyWasm"
     );
 
     // Append a valid WASM custom section ("pin" -> b"old") simulating a Dc 641

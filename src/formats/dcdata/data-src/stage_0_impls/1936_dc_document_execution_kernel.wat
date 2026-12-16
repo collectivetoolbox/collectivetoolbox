@@ -54,17 +54,29 @@
   (const $CFG_ARENA_CAP            132)
 
   ;; Canonical global Dc IDs (`u64`) for Stage 0 -> Stage 1 -> Stage 2 cold-boot
+  (const $DC_BEGIN_NUMBER          1114118) ;; Dc 6
+  (const $DC_END_NUMBER            1114119) ;; Dc 7
+  (const $DC_BASE64_START          1114239) ;; Dc 127
+  (const $DC_BASE64_PADDING        1114307) ;; Dc 195
+  (const $DC_START_ENCAP_BINARY    1114315) ;; Dc 203
+  (const $DC_END_ENCAP_BINARY      1114316) ;; Dc 204
   (const $DC_ESCAPE                1114367) ;; Dc 255
   (const $DC_BEGIN_LITERAL         1114372) ;; Dc 260
   (const $DC_END_LITERAL           1114373) ;; Dc 261
   (const $DC_BEGIN_TYPE_DEF        1114374) ;; Dc 262
   (const $DC_END_TYPE_DEF          1114375) ;; Dc 263
   (const $DC_TYPE_STRING           1114376) ;; Dc 264
+  (const $DC_BEGIN_IDENT           1114382) ;; Dc 270
+  (const $DC_END_IDENT             1114383) ;; Dc 271
+  (const $DC_OPT_ABSENT            1114428) ;; Dc 316
+  (const $DC_BOOL_FALSE            1114630) ;; Dc 518
   (const $DC_BEGIN_ERROR_RECORD    1114664) ;; Dc 552
-  (const $DC_CANONICAL_DECOMP      1114687) ;; Dc 575
+  (const $DC_DECOMP                1114683) ;; Dc 571
   (const $DC_HAS_A                 1114696) ;; Dc 584
   (const $DC_WILDCARD              1114712) ;; Dc 600
   (const $DC_HAS_VALUE             1114722) ;; Dc 610
+  (const $DC_CANONICAL_DECOMP      1114723) ;; Dc 611
+  (const $DC_SEMANTIC_DECOMP       1114726) ;; Dc 614
   (const $DC_BEGIN_NODE_DEF        1114729) ;; Dc 617
   (const $DC_END_NODE_DEF          1114730) ;; Dc 618
   (const $DC_BEGIN_WASM_PROG       1116039) ;; Dc 1927
@@ -72,7 +84,18 @@
   (const $DC_MINIMAL_QUERY         1116051) ;; Dc 1939
   (const $DC_EXEC_PURE_WASM        1116052) ;; Dc 1940
   (const $DC_RAW_SYSTEM_QUERY      1116073) ;; Dc 1961
+  (const $DC_BEGIN_MODULE          1116304) ;; Dc 2192
+  (const $DC_END_MODULE            1116305) ;; Dc 2193
+  (const $DC_TYPED_VALUE_REF       1116314) ;; Dc 2202
+  (const $DC_BEGIN_ROUTINE_DECL    1116315) ;; Dc 2203
+  (const $DC_END_ROUTINE_DECL      1116316) ;; Dc 2204
+  (const $DC_ROUTINE_PARAM         1116317) ;; Dc 2205
+  (const $DC_BEGIN_ROUTINE_CALL    1116323) ;; Dc 2211
+  (const $DC_END_ROUTINE_CALL      1116324) ;; Dc 2212
   (const $DC_QUOTE_ATOM            1116351) ;; Dc 2239
+  (const $DC_STAGEL_LIST_TYPE      1116688) ;; Dc 2576
+  (const $FMT_INTEGER              2228423) ;; f199
+  (const $FMT_U8                   2228427) ;; f203
   (const $FMT_STAGEL3_TO_WASM      2229904) ;; f1680
   (const $FMT_STAGER3_TO_STAGEL3   2229905) ;; f1681
   (const $FMT_BUNDLE_STAGE1        2229907) ;; f1683
@@ -292,8 +315,8 @@
     (call $buf_push_bytes $out $rptr $rlen)
     (get $out))
 
-  ;; Returns the last System-block node ID (`l<id>`) in `$resp_b` (traps if none).
-  (func $last_sys_id_in_buf (param $resp_b i32) (result i64)
+  ;; Returns the last System-block node ID (`l<id>`) in `$resp_b`, or `0` if none.
+  (func $try_last_sys_id_in_buf (param $resp_b i32) (result i64)
     (local $p    i32)
     (local $end  i32)
     (local $step i32)
@@ -313,6 +336,12 @@
             (i64.le_u $ret_tok (i64.const $SYS_REGION_END)))
           (set $last $ret_tok))
         (br $lp)))
+    (get $last))
+
+  ;; Returns the last System-block node ID (`l<id>`) in `$resp_b` (traps if none).
+  (func $last_sys_id_in_buf (param $resp_b i32) (result i64)
+    (local $last i64)
+    (set $last (call $try_last_sys_id_in_buf $resp_b))
     (when (i64.eqz $last) (unreachable))
     (get $last))
 
@@ -404,21 +433,28 @@
               (else (call $encode_dctf_u64 $out_b $tok)))))
         (br $elp))))
 
+  ;; Queries active `has_a` node ID for `($subj, $pred)` via `Dc 1939`, or `0` if absent.
+  (func $query_active_has_a_id (param $subj i64) (param $pred i64) (result i64)
+    (local $req_b i32)
+    (set $req_b (call $buf_new 48))
+    (call $encode_dctf_u64 $req_b (i64.const $DC_MINIMAL_QUERY))
+    (call $encode_dctf_u64 $req_b (i64.const $DC_HAS_A))
+    (call $encode_dctf_u64 $req_b $subj)
+    (call $encode_dctf_u64 $req_b $pred)
+    (call $try_last_sys_id_in_buf (call $call_cap $req_b)))
+
   ;; Resolves and expands the active Stage 0 `.WASM` program of `$subj` (`f1683` or `f1680`).
   (func $load_stage0_wasm (param $subj i64) (result i32)
     (local $req_b    i32)
     (local $has_a_id i64)
     (local $wasm_id  i64)
     (local $wasm_b   i32)
-    (set $req_b (call $buf_new 48))
-    (call $encode_dctf_u64 $req_b (i64.const $DC_RAW_SYSTEM_QUERY))
-    (call $encode_dctf_u64 $req_b (i64.const $DC_BEGIN_NODE_DEF))
-    (call $encode_dctf_u64 $req_b (i64.const $DC_WILDCARD))
-    (call $encode_dctf_u64 $req_b (i64.const $DC_HAS_A))
-    (call $encode_dctf_u64 $req_b $subj)
-    (call $encode_dctf_u64 $req_b (i64.const $DC_CANONICAL_DECOMP))
-    (call $encode_dctf_u64 $req_b (i64.const $DC_END_NODE_DEF))
-    (set $has_a_id (call $last_sys_id_in_buf (call $call_cap $req_b)))
+    (set $has_a_id (call $query_active_has_a_id $subj (i64.const $DC_CANONICAL_DECOMP)))
+    (when (i64.eqz $has_a_id)
+      (set $has_a_id (call $query_active_has_a_id $subj (i64.const $DC_DECOMP))))
+    (when (i64.eqz $has_a_id)
+      (set $has_a_id (call $query_active_has_a_id $subj (i64.const $DC_SEMANTIC_DECOMP))))
+    (when (i64.eqz $has_a_id) (unreachable))
 
     (set $req_b (call $buf_new 48))
     (call $encode_dctf_u64 $req_b (i64.const $DC_MINIMAL_QUERY))
@@ -430,6 +466,217 @@
     (set $wasm_b (call $buf_new 4096))
     (call $expand_wasm_node_into $wasm_b $wasm_id 0)
     (get $wasm_b))
+
+  ;; Reads low 32 bits of a 16-byte big-endian `u128` at `$ptr` (trapping if upper 96 bits != 0).
+  (func $read_be_u128_u32 (param $ptr i32) (result i32)
+    (when (i64.ne (i64.load align=1 $ptr) (i64.const 0)) (unreachable))
+    (when (i32.ne (i32.load align=1 offset=8 $ptr) 0) (unreachable))
+    (i32.or
+      (i32.shl (i32.load8_u offset=12 $ptr) 24)
+      (i32.or
+        (i32.shl (i32.load8_u offset=13 $ptr) 16)
+        (i32.or
+          (i32.shl (i32.load8_u offset=14 $ptr) 8)
+          (i32.load8_u offset=15 $ptr)))))
+
+  ;; Encodes unsigned integer `$val` as `[number: $val]` (`Dc 6 f199 <Base64 Dcs> Dc 7`).
+  (func $encode_dc_num_u32 (param $out_b i32) (param $val i32)
+    (local $sh i32)
+    (call $encode_dctf_u64 $out_b (i64.const $DC_BEGIN_NUMBER))
+    (call $encode_dctf_u64 $out_b (i64.const $FMT_INTEGER))
+    (if (i32.eqz $val)
+      (then (call $encode_dctf_u64 $out_b (i64.const $DC_BASE64_START)))
+      (else
+        (set $sh (i32.mul (i32.div_u (i32.sub 31 (i32.clz $val)) 6) 6))
+        (block $done
+          (loop $lp
+            (br_if $done (i32.lt_s $sh 0))
+            (call $encode_dctf_u64
+              $out_b
+              (i64.add
+                (i64.const $DC_BASE64_START)
+                (i64.extend_i32_u (i32.and (i32.shr_u $val $sh) 63))))
+            (set $sh (i32.sub $sh 6))
+            (br $lp)))))
+    (call $encode_dctf_u64 $out_b (i64.const $DC_END_NUMBER)))
+
+  ;; Encodes `$dlen` raw bytes at `$dptr` into Base64 Document Characters (`Dc 127..190`, pad `Dc 195`).
+  (func $encode_b64_dcs (param $out_b i32) (param $dptr i32) (param $dlen i32)
+    (local $i   i32)
+    (local $rem i32)
+    (local $b0  i32)
+    (local $b1  i32)
+    (local $b2  i32)
+    (set $i 0)
+    (block $done
+      (loop $lp
+        (set $rem (i32.sub $dlen $i))
+        (br_if $done (i32.le_s $rem 0))
+        (set $b0 (i32.load8_u (i32.add $dptr $i)))
+        (if (i32.ge_s $rem 3)
+          (then
+            (set $b1 (i32.load8_u (i32.add $dptr (i32.add $i 1))))
+            (set $b2 (i32.load8_u (i32.add $dptr (i32.add $i 2))))
+            (call $encode_dctf_u64 $out_b (i64.add (i64.const $DC_BASE64_START) (i64.extend_i32_u (i32.shr_u $b0 2))))
+            (call $encode_dctf_u64 $out_b (i64.add (i64.const $DC_BASE64_START) (i64.extend_i32_u (i32.or (i32.shl (i32.and $b0 3) 4) (i32.shr_u $b1 4)))))
+            (call $encode_dctf_u64 $out_b (i64.add (i64.const $DC_BASE64_START) (i64.extend_i32_u (i32.or (i32.shl (i32.and $b1 15) 2) (i32.shr_u $b2 6)))))
+            (call $encode_dctf_u64 $out_b (i64.add (i64.const $DC_BASE64_START) (i64.extend_i32_u (i32.and $b2 63))))
+            (set $i (i32.add $i 3)))
+          (else
+            (if (i32.eq $rem 2)
+              (then
+                (set $b1 (i32.load8_u (i32.add $dptr (i32.add $i 1))))
+                (call $encode_dctf_u64 $out_b (i64.add (i64.const $DC_BASE64_START) (i64.extend_i32_u (i32.shr_u $b0 2))))
+                (call $encode_dctf_u64 $out_b (i64.add (i64.const $DC_BASE64_START) (i64.extend_i32_u (i32.or (i32.shl (i32.and $b0 3) 4) (i32.shr_u $b1 4)))))
+                (call $encode_dctf_u64 $out_b (i64.add (i64.const $DC_BASE64_START) (i64.extend_i32_u (i32.shl (i32.and $b1 15) 2))))
+                (call $encode_dctf_u64 $out_b (i64.const $DC_BASE64_PADDING))
+                (set $i (i32.add $i 2)))
+              (else
+                (call $encode_dctf_u64 $out_b (i64.add (i64.const $DC_BASE64_START) (i64.extend_i32_u (i32.shr_u $b0 2))))
+                (call $encode_dctf_u64 $out_b (i64.add (i64.const $DC_BASE64_START) (i64.extend_i32_u (i32.shl (i32.and $b0 3) 4))))
+                (call $encode_dctf_u64 $out_b (i64.const $DC_BASE64_PADDING))
+                (call $encode_dctf_u64 $out_b (i64.const $DC_BASE64_PADDING))
+                (set $i (i32.add $i 1))))))
+        (br $lp))))
+
+  ;; Copies `[$src .. $src + $len)` into a fresh pure-DcTF `$buf`, converting any `DcMixed2`
+  ;; direct binary frames (`Dc 203` + type `{0, 2, 3}`) into `Dc 203 .. Dc 204` Base64 Dcs.
+  (func $normalize_dcmixed_to_dctf (param $src i32) (param $len i32) (result i32)
+    (local $out   i32)
+    (local $p     i32)
+    (local $end   i32)
+    (local $step  i32)
+    (local $tb    i32)
+    (local $dlen  i32)
+    (local $mlen  i32)
+    (set $out (call $buf_new (i32.add $len 64)))
+    (set $p $src)
+    (set $end (i32.add $src $len))
+    (block $done
+      (loop $lp
+        (br_if $done (i32.ge_u $p $end))
+        (set $step (call $decode_dctf_u64 $p $end))
+        (when (i32.eqz $step) (unreachable))
+        (if
+          (i32.and
+            (i64.eq $ret_tok (i64.const $DC_START_ENCAP_BINARY))
+            (i32.lt_u (i32.add $p $step) $end))
+          (then
+            (set $tb (i32.load8_u (i32.add $p $step)))
+            (if (i32.or (i32.eqz $tb) (i32.or (i32.eq $tb 2) (i32.eq $tb 3)))
+              (then
+                (call $buf_push_bytes $out $p $step)
+                (set $p (i32.add (i32.add $p $step) 1))
+                (when (i32.gt_u (i32.add $p 16) $end) (unreachable))
+                (set $dlen (call $read_be_u128_u32 $p))
+                (call $encode_dc_num_u32 $out $dlen)
+                (set $p (i32.add $p 16))
+                (when (i32.eq $tb 2)
+                  (when (i32.gt_u (i32.add $p 16) $end) (unreachable))
+                  (set $mlen (call $read_be_u128_u32 $p))
+                  (set $p (i32.add $p 16))
+                  (when (i32.gt_u (i32.add $p $mlen) $end) (unreachable))
+                  (call $buf_push_bytes $out $p $mlen)
+                  (set $p (i32.add $p $mlen)))
+                (when (i32.eq $tb 3)
+                  (when (i32.gt_u (i32.add $p 32) $end) (unreachable))
+                  (set $p (i32.add $p 32)))
+                (when (i32.gt_u (i32.add $p $dlen) $end) (unreachable))
+                (call $encode_b64_dcs $out $p $dlen)
+                (set $p (i32.add $p $dlen))
+                (call $encode_dctf_u64 $out (i64.const $DC_END_ENCAP_BINARY)))
+              (else
+                (call $buf_push_bytes $out $p $step)
+                (set $p (i32.add $p $step)))))
+          (else
+            (call $buf_push_bytes $out $p $step)
+            (set $p (i32.add $p $step))))
+        (br $lp)))
+    (get $out))
+
+  ;; Builds the 26-token StageL 3 `(l/u8 -> l/u8)` `step` entry module for `f1683`.
+  (func $build_stage1_bytes_entry_mod (param $routine_dc i64) (result i32)
+    (local $b i32)
+    (set $b (call $buf_new 128))
+    (call $encode_dctf_u64 $b (i64.const $DC_BEGIN_MODULE))
+    (call $encode_dctf_u64 $b (i64.const $DC_OPT_ABSENT))
+    (call $encode_dctf_u64 $b (i64.const $DC_BEGIN_ROUTINE_DECL))
+    (call $encode_dctf_u64 $b (i64.const $DC_BOOL_FALSE))
+    (call $encode_dctf_u64 $b (i64.const $DC_OPT_ABSENT))
+    (call $encode_dctf_u64 $b (i64.const $DC_STAGEL_LIST_TYPE))
+    (call $encode_dctf_u64 $b (i64.const $FMT_U8))
+    (call $encode_dctf_u64 $b (i64.const $DC_BEGIN_IDENT))
+    (call $buf_push_u8 $b 115) ;; 's'
+    (call $buf_push_u8 $b 116) ;; 't'
+    (call $buf_push_u8 $b 101) ;; 'e'
+    (call $buf_push_u8 $b 112) ;; 'p'
+    (call $encode_dctf_u64 $b (i64.const $DC_END_IDENT))
+    (call $encode_dctf_u64 $b (i64.const $DC_ROUTINE_PARAM))
+    (call $encode_dctf_u64 $b (i64.const $DC_STAGEL_LIST_TYPE))
+    (call $encode_dctf_u64 $b (i64.const $FMT_U8))
+    (call $encode_dctf_u64 $b (i64.const $DC_BEGIN_IDENT))
+    (call $buf_push_u8 $b 105) ;; 'i'
+    (call $buf_push_u8 $b 110) ;; 'n'
+    (call $buf_push_u8 $b 112) ;; 'p'
+    (call $buf_push_u8 $b 117) ;; 'u'
+    (call $buf_push_u8 $b 116) ;; 't'
+    (call $encode_dctf_u64 $b (i64.const $DC_END_IDENT))
+    (call $encode_dctf_u64 $b (i64.const $DC_BEGIN_ROUTINE_CALL))
+    (call $encode_dctf_u64 $b $routine_dc)
+    (call $encode_dctf_u64 $b (i64.const $DC_TYPED_VALUE_REF))
+    (call $encode_dctf_u64 $b (i64.const $DC_OPT_ABSENT))
+    (call $encode_dctf_u64 $b (i64.const $DC_BEGIN_IDENT))
+    (call $buf_push_u8 $b 105) ;; 'i'
+    (call $buf_push_u8 $b 110) ;; 'n'
+    (call $buf_push_u8 $b 112) ;; 'p'
+    (call $buf_push_u8 $b 117) ;; 'u'
+    (call $buf_push_u8 $b 116) ;; 't'
+    (call $encode_dctf_u64 $b (i64.const $DC_END_IDENT))
+    (call $encode_dctf_u64 $b (i64.const $DC_END_ROUTINE_CALL))
+    (call $encode_dctf_u64 $b (i64.const $DC_END_ROUTINE_DECL))
+    (call $encode_dctf_u64 $b (i64.const $DC_END_MODULE))
+    (get $b))
+
+  ;; Unwraps a `Dc 260 262 264 263 <Dc-255-escaped payload...> Dc 261` `[string]` literal
+  ;; returned by `Dc 1940` (or returns `$resp_b` unchanged on a `Dc 552` error record).
+  (func $unwrap_dc_1940_resp (param $resp_b i32) (result i32)
+    (local $p    i32)
+    (local $end  i32)
+    (local $step i32)
+    (local $idx  i32)
+    (local $out  i32)
+    (set $p (i32.load $resp_b))
+    (set $end (i32.add $p (i32.load offset=4 $resp_b)))
+    (when (i32.eqz (call $decode_dctf_u64 $p $end)) (return $resp_b))
+    (when (i64.eq $ret_tok (i64.const $DC_BEGIN_ERROR_RECORD)) (return $resp_b))
+    (when (i64.ne $ret_tok (i64.const $DC_BEGIN_LITERAL)) (return $resp_b))
+    (set $idx 0)
+    (block $hdone
+      (loop $hlp
+        (br_if $hdone (i32.eq $idx 4))
+        (set $step (call $decode_dctf_u64 $p $end))
+        (when (i32.eqz $step) (unreachable))
+        (set $p (i32.add $p $step))
+        (set $idx (i32.add $idx 1))
+        (br $hlp)))
+    (set $out (call $buf_new (i32.add (i32.sub $end $p) 16)))
+    (block $pdone
+      (loop $plp
+        (br_if $pdone (i32.ge_u $p $end))
+        (set $step (call $decode_dctf_u64 $p $end))
+        (when (i32.eqz $step) (unreachable))
+        (set $p (i32.add $p $step))
+        (br_if $pdone (i64.eq $ret_tok (i64.const $DC_END_LITERAL)))
+        (if (i64.eq $ret_tok (i64.const $DC_ESCAPE))
+          (then
+            (set $step (call $decode_dctf_u64 $p $end))
+            (when (i32.eqz $step) (unreachable))
+            (call $buf_push_bytes $out $p $step)
+            (set $p (i32.add $p $step)))
+          (else
+            (call $buf_push_bytes $out (i32.sub $p $step) $step)))
+        (br $plp)))
+    (get $out))
 
   ;; Executes pure `[wasm_program]` `$prog_b` on DcTF slice `[$in_ptr .. $in_ptr + $in_len)` via `Dc 1940`.
   (func $exec_pure_wasm (param $prog_b i32) (param $in_ptr i32) (param $in_len i32) (result i32)
@@ -463,7 +710,7 @@
         (set $p (i32.add $p $step))
         (br $lp)))
     (call $encode_dctf_u64 $req_b (i64.const $DC_END_LITERAL))
-    (call $call_cap $req_b))
+    (call $unwrap_dc_1940_resp (call $call_cap $req_b)))
 
   ;; Returns `1` iff `$resp_b` begins with `Dc 552` (`Begin error record`).
   (func $is_err_buf (param $resp_b i32) (result i32)
@@ -584,24 +831,21 @@
       (i32.store $MB_OUT_LEN (i32.sub $out_ptr $in_end))
       (return 0))
 
-    ;; 2. Full-source cold-boot path: copy original input before capability yields mutate mailbox.
-    (set $in_copy (call $buf_new (i32.add $orig_len 16)))
-    (call $buf_push_bytes $in_copy $orig_ptr $orig_len)
+    ;; 2. Full-source cold-boot path: normalize input to pure DcTF before capability yields mutate mailbox.
+    (set $in_copy (call $normalize_dcmixed_to_dctf $orig_ptr $orig_len))
 
     (set $f1683_wasm (call $load_stage0_wasm (i64.const $FMT_BUNDLE_STAGE1)))
     (set $f1680_wasm (call $load_stage0_wasm (i64.const $FMT_STAGEL3_TO_WASM)))
 
     ;; Bundle & compile Stage 1 `f1684` (`std/bootstrap_bundler.sl3`).
-    (set $arg_b (call $buf_new 16))
-    (call $encode_dctf_u64 $arg_b (i64.const $FMT_BUNDLE_STAGER_BOOT))
+    (set $arg_b (call $build_stage1_bytes_entry_mod (i64.const $FMT_BUNDLE_STAGER_BOOT)))
     (set $f1684_sl3 (call $exec_pure_wasm $f1683_wasm (i32.load $arg_b) (i32.load offset=4 $arg_b)))
     (when (call $is_err_buf $f1684_sl3) (return (call $write_out_buf $f1684_sl3)))
     (set $f1684_wasm (call $exec_pure_wasm $f1680_wasm (i32.load $f1684_sl3) (i32.load offset=4 $f1684_sl3)))
     (when (call $is_err_buf $f1684_wasm) (return (call $write_out_buf $f1684_wasm)))
 
     ;; Bundle & compile Stage 1 `f1681` (`std/stager3_to_stagel3.sl3`).
-    (set $arg_b (call $buf_new 16))
-    (call $encode_dctf_u64 $arg_b (i64.const $FMT_STAGER3_TO_STAGEL3))
+    (set $arg_b (call $build_stage1_bytes_entry_mod (i64.const $FMT_STAGER3_TO_STAGEL3)))
     (set $f1681_sl3 (call $exec_pure_wasm $f1683_wasm (i32.load $arg_b) (i32.load offset=4 $arg_b)))
     (when (call $is_err_buf $f1681_sl3) (return (call $write_out_buf $f1681_sl3)))
     (set $f1681_wasm (call $exec_pure_wasm $f1680_wasm (i32.load $f1681_sl3) (i32.load offset=4 $f1681_sl3)))
@@ -614,6 +858,8 @@
     (set $kern_sr3 (call $exec_pure_wasm $f1684_wasm (i32.load $arg_b) (i32.load offset=4 $arg_b)))
     (when (call $is_err_buf $kern_sr3) (return (call $write_out_buf $kern_sr3)))
     (set $kern_sl3 (call $exec_pure_wasm $f1681_wasm (i32.load $kern_sr3) (i32.load offset=4 $kern_sr3)))
+    (when (call $is_err_buf $kern_sl3) (return (call $write_out_buf $kern_sl3)))
+    (set $kern_sl3 (call $exec_pure_wasm $f1683_wasm (i32.load $kern_sl3) (i32.load offset=4 $kern_sl3)))
     (when (call $is_err_buf $kern_sl3) (return (call $write_out_buf $kern_sl3)))
     (set $kern_wasm (call $exec_pure_wasm $f1680_wasm (i32.load $kern_sl3) (i32.load offset=4 $kern_sl3)))
     (when (call $is_err_buf $kern_wasm) (return (call $write_out_buf $kern_wasm)))

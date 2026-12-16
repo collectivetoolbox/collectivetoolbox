@@ -11,6 +11,7 @@ doc = false
 ctb-wasm-substitute-rt = { path = "../wasm_substitute_rt" }
 ctb-sub-std-core = { path = "../sub_std_core" }
 ctb-sub-std-formats = { path = "../sub_std_formats" }
+ctb-sub-std-renderer = { path = "../sub_std_renderer" }
 
 [lints.rust]
 unsafe_code = "deny"

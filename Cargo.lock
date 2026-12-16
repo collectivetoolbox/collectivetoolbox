@@ -4090,6 +4090,7 @@ version = "0.0.0"
 dependencies = [
  "ctb-sub-std-core",
  "ctb-sub-std-formats",
+ "ctb-sub-std-renderer",
  "ctb-wasm-substitute-rt",
 ]
 
