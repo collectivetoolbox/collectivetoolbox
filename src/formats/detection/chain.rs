@@ -455,6 +455,9 @@ use crate::utilities::*;
 use crate::detection::extension::resolve_extension_candidates;
 use crate::format_id::FormatId;
 
+mod tie_boost;
+use tie_boost::boost_common_implied_ancestors;
+
 /// Represents a candidate chain of format layers with associated likelihood score.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ProbableFormatChain {
@@ -649,79 +652,6 @@ pub fn guess_format_chains(
     guess_format_chains_bounded(filename, platform, DEFAULT_MAX_CHAIN_LAYERS)
 }
 
-/// Boosts, by one point, each chain in an exact-score tie group whose
-/// branching format at any layer is transitively implied by all other
-/// siblings that match on every other layer. When an ambiguous extension
-/// resolves to a format family whose members all `@implies()` a shared
-/// general format (e.g. the `CscJournal` variants), the extension could not
-/// distinguish between the candidates, so the undifferentiated superset gets
-/// a minimal +1 nudge to rank first without distorting the wider score tiers
-/// used for confidence.
-///
-/// Multi-layer chains (such as `.cscjournal.sz`) branch at each ambiguous
-/// extension independently. Sibling comparison is performed per-layer: two
-/// chains are siblings at layer `k` if they share the exact same formats at all
-/// other layers `j != k`, are tied in score, and differ at layer `k`.
-fn boost_common_implied_ancestors(chains: &mut [ProbableFormatChain]) {
-    let mut boosts = vec![0u32; chains.len()];
-
-    for (idx, chain) in chains.iter().enumerate() {
-        let n = chain.layers.len();
-        if n == 0 {
-            continue;
-        }
-        let mut is_boosted = false;
-        for k in 0..n {
-            let Some(&chain_fmt_at_k) = chain.layers.get(k) else {
-                continue;
-            };
-
-            let mut siblings_at_k = Vec::new();
-            for (other_idx, other) in chains.iter().enumerate() {
-                if other_idx == idx
-                    || other.score != chain.score
-                    || other.layers.len() != n
-                {
-                    continue;
-                }
-                let matches_others = (0..n).all(|j| {
-                    if j == k {
-                        other.layers.get(j) != Some(&chain_fmt_at_k)
-                    } else {
-                        other.layers.get(j) == chain.layers.get(j)
-                    }
-                });
-                if matches_others {
-                    if let Some(&other_fmt) = other.layers.get(k) {
-                        siblings_at_k.push(other_fmt);
-                    }
-                }
-            }
-
-            if !siblings_at_k.is_empty()
-                && siblings_at_k.iter().all(|other_fmt| {
-                    other_fmt.implies().contains(&chain_fmt_at_k)
-                })
-            {
-                is_boosted = true;
-                break;
-            }
-        }
-
-        if is_boosted {
-            if let Some(b) = boosts.get_mut(idx) {
-                *b = 1;
-            }
-        }
-    }
-
-    for (chain, &b) in chains.iter_mut().zip(&boosts) {
-        if b > 0 {
-            chain.score = chain.score.saturating_add(b);
-        }
-    }
-}
-
 /// Parses a filename or path into a single structured `FormatChain`.
 pub fn parse_format_chain(filename: &str) -> Option<FormatChain> {
     let chains = guess_format_chains(filename, None);
@@ -748,6 +678,7 @@ pub fn parse_format_chain(filename: &str) -> Option<FormatChain> {
 mod tests {
     use super::*;
 
+
     #[ctb_test]
     fn test_parse_format_chain() {
         let chain = parse_format_chain("example.html.gz").unwrap();
@@ -766,108 +697,6 @@ mod tests {
         assert_eq!(chains[0].inner, Some(FormatId::AppleSingle));
     }
 
-    #[ctb_test]
-    fn test_tie_boost_common_implied_ancestor() {
-        // Each CscJournal variant @implies() the base CscJournal format, so a
-        // .cscjournal filename yields six chains tied at 50; the
-        // undifferentiated superset gets the +1 nudge while the variants keep
-        // their catalog order.
-        let chains = guess_format_chains("v4_dcmixed.cscjournal", None);
-        assert_eq!(chains.len(), 6);
-        assert_eq!(chains[0].outer, FormatId::CscJournal);
-        assert_eq!(chains[0].score, 51);
-        assert_eq!(
-            chains[1..]
-                .iter()
-                .map(|chain| (chain.outer, chain.score))
-                .collect::<Vec<_>>(),
-            vec![
-                (FormatId::CscJournal1Meta1, 50),
-                (FormatId::CscJournal1Meta2, 50),
-                (FormatId::CscJournal1Meta3, 50),
-                (FormatId::CscJournal4, 50),
-                (FormatId::CscJournal5, 50),
-            ]
-        );
-    }
-
-    #[ctb_test]
-    fn test_tie_boost_inner_layer_of_two_layer_chain() {
-        // With a two-layer filename, every chain shares the Gzip outermost
-        // format, so the tie branches on the ambiguous inner extension; the
-        // +1 nudge keys on the inner payload format and lifts the
-        // undifferentiated CscJournal superset to the top.
-        let chains = guess_format_chains("v4_dcmixed.cscjournal.gz", None);
-        assert_eq!(chains.len(), 6);
-        assert_eq!(chains[0].outer, FormatId::Gzip);
-        assert_eq!(chains[0].inner, Some(FormatId::CscJournal));
-        assert_eq!(chains[0].stem, "v4_dcmixed");
-        assert_eq!(chains[0].score, 51);
-        assert_eq!(
-            chains[1..]
-                .iter()
-                .map(|chain| (chain.inner, chain.score))
-                .collect::<Vec<_>>(),
-            vec![
-                (Some(FormatId::CscJournal1Meta1), 50),
-                (Some(FormatId::CscJournal1Meta2), 50),
-                (Some(FormatId::CscJournal1Meta3), 50),
-                (Some(FormatId::CscJournal4), 50),
-                (Some(FormatId::CscJournal5), 50),
-            ]
-        );
-
-        // The structured chain parser now resolves the superset payload
-        // rather than an arbitrary variant.
-        let chain = parse_format_chain("v4_dcmixed.cscjournal.gz").unwrap();
-        assert_eq!(chain.outer, FormatId::Gzip);
-        assert_eq!(chain.inner, Some(FormatId::CscJournal));
-        assert_eq!(chain.to_format_spec_string(), "CscJournal > Gzip");
-    }
-
-    #[ctb_test]
-    fn test_no_boost_without_common_implied_ancestor() {
-        // A sole candidate for its extension forms no tie group and must keep
-        // its raw extension score.
-        let chains = guess_format_chains("archive.gz", None);
-        assert_eq!(chains.len(), 1);
-        assert_eq!(chains[0].outer, FormatId::Gzip);
-        assert_eq!(chains[0].score, 50);
-
-        // Tied two-layer chains branch on the inner payload format; the
-        // formats the .html extension resolves to imply neither one another
-        // nor a shared superset candidate, so nothing is nudged.
-        let chains = guess_format_chains("page.html.gz", None);
-        assert_eq!(chains.len(), 2);
-        assert!(chains.iter().all(|chain| chain.outer == FormatId::Gzip));
-        assert!(chains.iter().all(|chain| chain.score == 50));
-    }
-
-    #[ctb_test]
-    fn test_tie_boost_multi_ambiguous_layers() {
-        // Both .sz (5 candidates) and .cscjournal (6 candidates) branch, producing
-        // 30 chains. Sibling comparison per-layer allows CscJournal to be recognized
-        // as the superset at the inner layer for every outer variant, giving it
-        // score 51 over the 50-scored variant inner formats.
-        let chains = guess_format_chains("v4_dcmixed.cscjournal.sz", None);
-        assert_eq!(chains.len(), 30);
-        // The top candidate has CscJournal inner format with boosted score 51
-        assert_eq!(chains[0].outer, FormatId::Szip);
-        assert_eq!(chains[0].inner, Some(FormatId::CscJournal));
-        assert_eq!(chains[0].score, 51);
-
-        // Every outer variant's CscJournal chain is boosted to 51
-        let boosted_inners: Vec<(FormatId, Option<FormatId>, u32)> = chains
-            .iter()
-            .filter(|c| c.score == 51)
-            .map(|c| (c.outer, c.inner, c.score))
-            .collect();
-        assert_eq!(boosted_inners.len(), 5);
-        for (_, inner, score) in boosted_inners {
-            assert_eq!(inner, Some(FormatId::CscJournal));
-            assert_eq!(score, 51);
-        }
-    }
 
     #[ctb_test]
     fn test_indefinite_peeling_three_layers() {
@@ -928,6 +757,7 @@ mod tests {
         assert!(chains.len() <= 128);
     }
 }
+
 /*
 /*
  * Adapted from: apptype.c, Written by Eberhard Mattes and put into the

@@ -458,6 +458,9 @@ use crate::types::{
 };
 use ctb_utilities::FormatId;
 
+mod custom_text;
+pub use custom_text::*;
+
 /// Evaluates small textual sources to produce candidate classifications for
 /// IP addresses, UUIDs, checksums, math expressions/relations, and base numerals.
 #[must_use]
@@ -773,284 +776,8 @@ pub fn detect_small_format_candidates(
         return candidates;
     }
 
-    // 8. Checksum detection (via ctb-formats-checksum)
-    if let Some(csum_det) = ctb_formats_checksum::detect_checksum(trimmed) {
-        let fmt = csum_det.format_id;
-        let mapping = FORMAT_CATALOG.lookup_ident(fmt.ident());
-        let dc_id = mapping.map(|m| m.dc_id);
-        let mime = mapping.and_then(|m| m.mime_types.first().cloned());
-        let base_score = if csum_det.is_manifest {
-            85u32
-        } else if has_uuid_hex32 {
-            80u32
-        } else {
-            85u32
-        };
-        let mut score = base_score;
-        let mut evidence = vec![DetectionEvidence::CtbRule {
-            description: csum_det.description.clone(),
-            score: base_score,
-        }];
-
-        if let Some(h) = hint {
-            if let Some(exp_cat) = h.expected_category {
-                if fmt.category() == exp_cat {
-                    score = score.saturating_add(20);
-                    evidence.push(DetectionEvidence::CategoryMatch {
-                        category: exp_cat,
-                        score: 20,
-                    });
-                }
-            }
-        }
-
-        let confidence = if score >= 85 {
-            ConfidenceTier::HighestConfidence
-        } else {
-            ConfidenceTier::Strong
-        };
-
-        candidates.push(DetectionCandidate {
-            format_id: Some(fmt),
-            dc_id,
-            mime,
-            description: csum_det.description,
-            confidence,
-            score,
-            evidence,
-            chain_layers: None,
-        });
-        if !has_uuid_hex32 {
-            return candidates;
-        }
-    }
-
-    if has_uuid_hex32 {
-        return candidates;
-    }
-
-    // 9. Mathematical expressions and relations (via ctb-formats-math)
-    if let Some(math_det) = ctb_formats_math::detect_math_format(trimmed) {
-        let fmt = math_det.format_id;
-        let mapping = FORMAT_CATALOG.lookup_ident(fmt.ident());
-        let dc_id = mapping.map(|m| m.dc_id);
-        let mime = mapping.and_then(|m| m.mime_types.first().cloned());
-        let mut score = 85u32;
-        let mut evidence = vec![DetectionEvidence::CtbRule {
-            description: math_det.description.clone(),
-            score: 85,
-        }];
-
-        if let Some(h) = hint {
-            if let Some(exp_cat) = h.expected_category {
-                if fmt.category() == exp_cat {
-                    score = score.saturating_add(20);
-                    evidence.push(DetectionEvidence::CategoryMatch {
-                        category: exp_cat,
-                        score: 20,
-                    });
-                }
-            }
-        }
-
-        candidates.push(DetectionCandidate {
-            format_id: Some(fmt),
-            dc_id,
-            mime,
-            description: math_det.description,
-            confidence: ConfidenceTier::HighestConfidence,
-            score,
-            evidence,
-            chain_layers: None,
-        });
-        return candidates;
-    }
-
-    // 10. Numeric and base numeral formats (via ctb-formats-math)
-    if let Some(num_det) = ctb_formats_math::detect_numeric_format(trimmed) {
-        let fmt = num_det.format_id;
-        let mapping = FORMAT_CATALOG.lookup_ident(fmt.ident());
-        let dc_id = mapping.map(|m| m.dc_id);
-        let mime = mapping.and_then(|m| m.mime_types.first().cloned());
-        let mut score = 75u32;
-        let mut evidence = vec![DetectionEvidence::CtbRule {
-            description: num_det.description.clone(),
-            score: 75,
-        }];
-
-        if let Some(h) = hint {
-            if let Some(exp_cat) = h.expected_category {
-                if fmt.category() == exp_cat {
-                    score = score.saturating_add(20);
-                    evidence.push(DetectionEvidence::CategoryMatch {
-                        category: exp_cat,
-                        score: 20,
-                    });
-                }
-            }
-        }
-
-        candidates.push(DetectionCandidate {
-            format_id: Some(fmt),
-            dc_id,
-            mime,
-            description: num_det.description,
-            confidence: ConfidenceTier::Strong,
-            score,
-            evidence,
-            chain_layers: None,
-        });
-        return candidates;
-    }
-
+    custom_text::append_checksum_and_math_candidates(trimmed, &mut candidates);
     candidates
-}
-
-/// Detects custom text document formats (such as DcText with `@<token>@` tokens
-/// or `DcIntegerList` / Dcal integer lists) within `sample`.
-///
-/// In compat mode (`hint.compat == true`), this returns `None` so that output
-/// strictly matches upstream UNIX `file`.
-#[must_use]
-pub fn detect_custom_text_format_candidate(
-    sample: &[u8],
-    hint: Option<&DetectionHint>,
-) -> Option<DetectionCandidate> {
-    if hint.is_some_and(|h| h.compat) {
-        return None;
-    }
-
-    let Ok(sample_str) = std::str::from_utf8(sample) else {
-        return None;
-    };
-
-    // 1. Check for @...@ token document formats (DcText, Dcts, CdceLegacy, Cdce)
-    if sample_str.contains('@') {
-        let parts: Vec<&str> = sample_str.split('@').collect();
-        if parts.len() >= 3 {
-            let mut has_dctext_token = false;
-            let mut has_dcts_prefix_token = false;
-            let mut has_legacy_cdce_token = false;
-
-            let closed_parts_end = parts.len().saturating_sub(1);
-            for (idx, part) in parts.iter().enumerate() {
-                if idx < closed_parts_end
-                    && idx.checked_rem(2) == Some(1)
-                    && !part.is_empty()
-                {
-                    if part.chars().all(|c| c.is_ascii_digit()) {
-                        has_dctext_token = true;
-                        if let Ok(val) = part.parse::<u32>()
-                            && (1..=12).contains(&val)
-                        {
-                            has_legacy_cdce_token = true;
-                        }
-                    } else if part.starts_with('L')
-                        && part.len() > 1
-                        && part.get(1..).is_some_and(|s| {
-                            s.chars().all(|c| c.is_ascii_digit())
-                        })
-                    {
-                        has_dctext_token = true;
-                    } else if (part.starts_with('l')
-                        && part.len() > 1
-                        && part.get(1..).is_some_and(|s| {
-                            s.chars().all(|c| c.is_ascii_digit())
-                        }))
-                        || ((part.starts_with('u') || part.starts_with('U'))
-                            && part.len() > 1
-                            && part.get(1..).is_some_and(|s| {
-                                s.chars().all(|c| c.is_ascii_hexdigit())
-                            }))
-                        || ((part.starts_with('f') || part.starts_with('F'))
-                            && part.len() > 1
-                            && part.get(1..).is_some_and(|s| {
-                                s.chars().all(|c| c.is_ascii_digit())
-                            }))
-                    {
-                        has_dctext_token = true;
-                        has_dcts_prefix_token = true;
-                    }
-                }
-            }
-
-            if has_dctext_token {
-                let hint_ext = hint.and_then(|h| {
-                    h.extension.as_deref().or_else(|| {
-                        h.filename.as_deref().and_then(|f| {
-                            f.rsplit(['/', '\\'])
-                                .next()?
-                                .rsplit_once('.')
-                                .map(|(_, ext)| ext)
-                        })
-                    })
-                });
-                let fmt = if hint_ext
-                    .is_some_and(|ext| ext.eq_ignore_ascii_case("legacy_cdce"))
-                    && has_legacy_cdce_token
-                {
-                    FormatId::CdceLegacy
-                } else if hint_ext
-                    .is_some_and(|ext| ext.eq_ignore_ascii_case("cdce"))
-                {
-                    FormatId::Cdce
-                } else if hint_ext
-                    .is_some_and(|ext| ext.eq_ignore_ascii_case("edceditable"))
-                    && !has_dcts_prefix_token
-                {
-                    FormatId::EdfEditableDcList
-                } else if hint_ext
-                    .is_some_and(|ext| ext.eq_ignore_ascii_case("dcts"))
-                    || has_dcts_prefix_token
-                {
-                    FormatId::Dcts
-                } else {
-                    FormatId::DcText
-                };
-
-                let mapping = FORMAT_CATALOG.lookup_ident(fmt.ident());
-                let dc_id = mapping.map(|m| m.dc_id);
-                let mime = mapping
-                    .and_then(|m| m.mime_types.first().cloned())
-                    .or_else(|| Some("text/plain".to_string()));
-                // Reason for fallback: unmapped format identifier falls back to standard DcText document label
-                let description = mapping.map_or_else(
-                    || "DcText document".to_string(),
-                    |m| format!("{} document", m.label),
-                );
-                let mut score = 85u32;
-                let mut evidence = vec![DetectionEvidence::CtbRule {
-                    description: format!("{} @token@ document", fmt.ident()),
-                    score: 85,
-                }];
-
-                if let Some(h) = hint {
-                    if let Some(exp_cat) = h.expected_category {
-                        if fmt.category() == exp_cat {
-                            score = score.saturating_add(20);
-                            evidence.push(DetectionEvidence::CategoryMatch {
-                                category: exp_cat,
-                                score: 20,
-                            });
-                        }
-                    }
-                }
-
-                return Some(DetectionCandidate {
-                    format_id: Some(fmt),
-                    dc_id,
-                    mime,
-                    description,
-                    confidence: ConfidenceTier::Strong,
-                    score,
-                    evidence,
-                    chain_layers: None,
-                });
-            }
-        }
-    }
-
-    None
 }
 
 #[cfg(test)]
@@ -1066,6 +793,7 @@ pub fn detect_custom_text_format_candidate(
 )]
 mod tests {
     use super::*;
+
 
     #[crate::ctb_test]
     fn test_detect_small_format_ip() {
@@ -1096,45 +824,6 @@ mod tests {
         assert_eq!(urn[0].format_id, Some(FormatId::UuidUrn));
     }
 
-    #[crate::ctb_test]
-    fn test_detect_small_format_checksum() {
-        let sha256 =
-            b"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855";
-        let cands = detect_small_format_candidates(sha256, None, None);
-        assert!(!cands.is_empty());
-        assert_eq!(cands[0].format_id, Some(FormatId::Sha256));
-    }
-
-    #[crate::ctb_test]
-    fn test_detect_small_format_math() {
-        let eq = detect_small_format_candidates(b"2x = 6", None, None);
-        assert_eq!(eq[0].format_id, Some(FormatId::Equation));
-
-        let ineq =
-            detect_small_format_candidates(b"x^2 + y^2 <= 1", None, None);
-        assert_eq!(ineq[0].format_id, Some(FormatId::Inequality));
-
-        let approx =
-            detect_small_format_candidates(b"1 oz ~= 28 g", None, None);
-        assert_eq!(approx[0].format_id, Some(FormatId::Approximation));
-
-        let arith =
-            detect_small_format_candidates(b"(23 mod 2) + 6", None, None);
-        assert_eq!(arith[0].format_id, Some(FormatId::ArithmeticExpression));
-
-        let symb = detect_small_format_candidates(b"1 + 2x", None, None);
-        assert_eq!(symb[0].format_id, Some(FormatId::SymbolicExpression));
-    }
-
-    #[crate::ctb_test]
-    fn test_detect_small_format_numbers() {
-        let int_cand = detect_small_format_candidates(b"12345", None, None);
-        assert_eq!(int_cand[0].format_id, Some(FormatId::Integer));
-
-        let hex_cand =
-            detect_small_format_candidates(b"0xDEADBEEF", None, None);
-        assert_eq!(hex_cand[0].format_id, Some(FormatId::HexadecimalNumeral));
-    }
 
     #[crate::ctb_test]
     fn test_detect_small_format_uri_and_scheme() {
@@ -1169,54 +858,8 @@ mod tests {
         let creator_cand = detect_small_format_candidates(b"alis", None, None);
         assert_eq!(creator_cand[0].format_id, Some(FormatId::MacAlias));
     }
-
-    #[crate::ctb_test]
-    fn test_detect_custom_text_format_dctext() {
-        let input = b"Hello @65@ world";
-        let cand = detect_custom_text_format_candidate(input, None)
-            .expect("detect dctext");
-        assert_eq!(cand.format_id, Some(FormatId::DcText));
-
-        let dcts_input = b"Hello @u0041@ world";
-        let dcts_cand = detect_custom_text_format_candidate(dcts_input, None)
-            .expect("detect dcts");
-        assert_eq!(dcts_cand.format_id, Some(FormatId::Dcts));
-
-        let cdce_hint = DetectionHint {
-            filename: Some("datetime_string.legacy_cdce".to_string()),
-            ..Default::default()
-        };
-        let cdce_cand = detect_custom_text_format_candidate(
-            b"@9@@2@1@3@@10@2012",
-            Some(&cdce_hint),
-        )
-        .expect("detect legacy_cdce");
-        assert_eq!(cdce_cand.format_id, Some(FormatId::CdceLegacy));
-
-        let edceditable_hint = DetectionHint {
-            filename: Some("doc.edceditable".to_string()),
-            ..Default::default()
-        };
-        let edceditable_cand = detect_custom_text_format_candidate(
-            b"Hello @1@ World!",
-            Some(&edceditable_hint),
-        )
-        .expect("detect edceditable");
-        assert_eq!(
-            edceditable_cand.format_id,
-            Some(FormatId::EdfEditableDcList)
-        );
-
-        let compat_hint = DetectionHint {
-            compat: true,
-            ..Default::default()
-        };
-        assert!(
-            detect_custom_text_format_candidate(input, Some(&compat_hint))
-                .is_none()
-        );
-    }
 }
+
 /*
 /*
  * Adapted from: apptype.c, Written by Eberhard Mattes and put into the

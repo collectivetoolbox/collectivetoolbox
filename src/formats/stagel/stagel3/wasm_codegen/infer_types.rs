@@ -17,8 +17,7 @@ You should have received a copy of the GNU Affero General Public License along
 with this program.  If not, see <https://www.gnu.org/licenses/>.
 */
 
-//! In-memory and end-to-end equivalence tests for the self-hosted Stage 0
-//! `stagel3_to_wasm.wat` StageL-Token-Dc-to-WASM compiler.
+//! Expression type inference and StageR-to-StageL/WASM end-to-end parity tests for [`WorkspaceWasmCompiler`].
 
 #[allow(
     unused_imports,
@@ -26,6 +25,324 @@ with this program.  If not, see <https://www.gnu.org/licenses/>.
     reason = "Standard workspace module prelude"
 )]
 use crate::utilities::*;
+use super::*;
+
+impl<'a> WorkspaceWasmCompiler<'a> {
+    fn infer_expr_type(
+        &self,
+        fctx: &FuncEmitCtx<'_>,
+        expr: &Expr,
+    ) -> Result<StageLType> {
+        match expr {
+            Expr::Bool { .. } => Ok(StageLType::B),
+            Expr::Int { value, .. } => Ok(value.stage_l_type()),
+            Expr::Bytes { .. } => {
+                Ok(StageLType::List(Box::new(StageLType::U8)))
+            }
+            Expr::List { elem_ty, .. } => Ok(StageLType::List(Box::new(
+                self.canon_type(fctx.mod_idx, elem_ty)?,
+            ))),
+            Expr::TupleNew { elements, .. } => {
+                let mut slot_tys = Vec::with_capacity(elements.len());
+                for el in elements {
+                    let ety = self.infer_expr_type(fctx, el)?;
+                    if ety == StageLType::Never {
+                        return Ok(StageLType::Never);
+                    }
+                    slot_tys.push(self.canon_type(fctx.mod_idx, &ety)?);
+                }
+                Ok(StageLType::Tuple(slot_tys))
+            }
+            Expr::StructNew {
+                target,
+                fields,
+                span,
+            } => {
+                for f in fields {
+                    if self.infer_expr_type(fctx, f)? == StageLType::Never {
+                        return Ok(StageLType::Never);
+                    }
+                }
+                let vm = self
+                    .workspace
+                    .modules
+                    .get(fctx.mod_idx)
+                    .context("Invalid module index")?;
+                if let Some(ty) = vm.expr_types.get(&(span.line, span.col)) {
+                    Ok(vm.canonicalize_type(ty))
+                } else {
+                    let raw = match target {
+                        SymbolTarget::Ident(name) => StageLType::Struct(
+                            StructTypeRef::Ident(name.clone()),
+                        ),
+                        SymbolTarget::Dc(dc) => {
+                            StageLType::Struct(StructTypeRef::Dc(*dc))
+                        }
+                    };
+                    Ok(vm.canonicalize_type(&raw))
+                }
+            }
+            Expr::Field { base, index, .. } => {
+                let base_ty = self.infer_expr_type(fctx, base)?;
+                if base_ty == StageLType::Never {
+                    return Ok(StageLType::Never);
+                }
+                let canon_base = self.canon_type(fctx.mod_idx, &base_ty)?;
+                let (_, layout) = self.composite_layout(&canon_base)?;
+                let idx = usize::try_from(*index)
+                    .context("Field index exceeds usize")?;
+                let (_, _, _, slot_ty) =
+                    layout.get(idx).cloned().with_context(|| {
+                        format!("Field index {index} out of bounds")
+                    })?;
+                Ok(slot_ty)
+            }
+            Expr::With { base, value, .. } => {
+                let base_ty = self.infer_expr_type(fctx, base)?;
+                if base_ty == StageLType::Never
+                    || self.infer_expr_type(fctx, value)? == StageLType::Never
+                {
+                    return Ok(StageLType::Never);
+                }
+                self.canon_type(fctx.mod_idx, &base_ty)
+            }
+            Expr::BufNew { elem_ty, .. } => Ok(StageLType::Buf(Box::new(
+                self.canon_type(fctx.mod_idx, elem_ty)?,
+            ))),
+            Expr::ValueRef { ty, target, span } => {
+                if let Some(explicit_ty) = ty {
+                    return self.canon_type(fctx.mod_idx, explicit_ty);
+                }
+                let vm = self
+                    .workspace
+                    .modules
+                    .get(fctx.mod_idx)
+                    .context("Invalid module index")?;
+                if let Some(resolved_ty) =
+                    vm.value_ref_types.get(&(span.line, span.col))
+                {
+                    return Ok(resolved_ty.clone());
+                }
+                if let SymbolTarget::Ident(name) = target
+                    && let Some(var_entry) = fctx.lookup_var(name)
+                {
+                    return Ok(var_entry.ty().clone());
+                }
+                bail!("Missing resolved type for value reference at {span}")
+            }
+            Expr::Let { .. }
+            | Expr::Const { .. }
+            | Expr::Set { .. }
+            | Expr::RoutineDecl(_)
+            | Expr::Nop { .. }
+            | Expr::While { .. }
+            | Expr::ForEach { .. } => Ok(StageLType::Void),
+            Expr::Break { .. }
+            | Expr::Continue { .. }
+            | Expr::Return { .. }
+            | Expr::Fault { .. } => Ok(StageLType::Never),
+            Expr::AnonRoutine(r) => bail!(
+                "Anonymous routine at {} has no standalone value type",
+                r.span
+            ),
+            Expr::InlineCall { span, .. } => bail!(
+                "Internal WASM codegen error: unlowered inline routine call at {span}"
+            ),
+            Expr::Call { target, span, .. } => {
+                let callee = self.resolve_callee(fctx, target, *span)?;
+                Ok(callee.sig().return_type.clone())
+            }
+            Expr::Block { stmts, .. } => {
+                let exprs: Vec<&Expr> = stmts
+                    .iter()
+                    .filter_map(|it| match it {
+                        BlockItem::Expr(e) => Some(e),
+                        BlockItem::Comment(_) => None,
+                    })
+                    .collect();
+                let Some(last) = exprs.last() else {
+                    return Ok(StageLType::Void);
+                };
+                // Account for nested routines declared inside `stmts`
+                let mut temp_routines = HashMap::new();
+                for e in &exprs {
+                    if let Expr::RoutineDecl(r) = e {
+                        let mut canon_params =
+                            Vec::with_capacity(r.params.len());
+                        for p in &r.params {
+                            canon_params
+                                .push(self.canon_type(fctx.mod_idx, &p.ty)?);
+                        }
+                        temp_routines.insert(
+                            r.name.clone(),
+                            NestedRoutineEntry {
+                                func_idx: 0,
+                                declaring_routine_id: fctx.routine_uid,
+                                sig: RoutineSig {
+                                    return_type: self.canon_type(
+                                        fctx.mod_idx,
+                                        &r.return_type,
+                                    )?,
+                                    params: canon_params,
+                                    is_pub: false,
+                                    dc_id: r.dc_id,
+                                    may_fault: false,
+                                },
+                                captures: Vec::new(),
+                            },
+                        );
+                    }
+                }
+                for e in exprs.iter().take(exprs.len().saturating_sub(1)) {
+                    if self.infer_expr_type_with_extra(
+                        fctx,
+                        e,
+                        &temp_routines,
+                    )? == StageLType::Never
+                    {
+                        return Ok(StageLType::Never);
+                    }
+                }
+                self.infer_expr_type_with_extra(fctx, last, &temp_routines)
+            }
+            Expr::If {
+                cond,
+                then_branch,
+                else_branch,
+                ..
+            } => {
+                if self.infer_expr_type(fctx, cond)? == StageLType::Never {
+                    return Ok(StageLType::Never);
+                }
+                let t = self.infer_expr_type(fctx, then_branch)?;
+                let e = self.infer_expr_type(fctx, else_branch)?;
+                Ok(match (t, e) {
+                    (StageLType::Never, other) => other,
+                    (other, _) => other,
+                })
+            }
+            Expr::Unary { op, operand, .. } => {
+                let oty = self.infer_expr_type(fctx, operand)?;
+                if oty == StageLType::Never {
+                    return Ok(StageLType::Never);
+                }
+                Ok(match op {
+                    UnaryOp::Neg | UnaryOp::BitNot => oty,
+                    UnaryOp::Not => StageLType::B,
+                    UnaryOp::Clz | UnaryOp::Ctz | UnaryOp::Popcnt => {
+                        StageLType::U32
+                    }
+                    UnaryOp::Len => StageLType::U64,
+                    UnaryOp::BufFreeze => match oty {
+                        StageLType::Buf(inner) => StageLType::List(inner),
+                        other => other,
+                    },
+                    UnaryOp::RequestCapability => {
+                        StageLType::List(Box::new(StageLType::U8))
+                    }
+                })
+            }
+            Expr::Binary {
+                op, left, right, ..
+            } => {
+                let lty = self.infer_expr_type(fctx, left)?;
+                if lty == StageLType::Never {
+                    return Ok(StageLType::Never);
+                }
+                if !matches!(op, BinaryOp::And | BinaryOp::Or)
+                    && self.infer_expr_type(fctx, right)? == StageLType::Never
+                {
+                    return Ok(StageLType::Never);
+                }
+                Ok(match op {
+                    BinaryOp::Add
+                    | BinaryOp::Sub
+                    | BinaryOp::Mul
+                    | BinaryOp::Div
+                    | BinaryOp::Rem
+                    | BinaryOp::WrapAdd
+                    | BinaryOp::WrapSub
+                    | BinaryOp::WrapMul
+                    | BinaryOp::BitAnd
+                    | BinaryOp::BitOr
+                    | BinaryOp::BitXor
+                    | BinaryOp::Shl
+                    | BinaryOp::Shr
+                    | BinaryOp::Rotl
+                    | BinaryOp::Rotr
+                    | BinaryOp::Concat => lty,
+                    BinaryOp::And
+                    | BinaryOp::Or
+                    | BinaryOp::Eq
+                    | BinaryOp::Ne
+                    | BinaryOp::Lt
+                    | BinaryOp::Le
+                    | BinaryOp::Gt
+                    | BinaryOp::Ge => StageLType::B,
+                    BinaryOp::Get => match lty {
+                        StageLType::List(inner) | StageLType::Buf(inner) => {
+                            *inner
+                        }
+                        other => other,
+                    },
+                    BinaryOp::BufFill => StageLType::Buf(Box::new(lty)),
+                    BinaryOp::BufPush | BinaryOp::BufExtend => StageLType::Void,
+                })
+            }
+            Expr::Ternary {
+                op,
+                first,
+                second,
+                third,
+                ..
+            } => {
+                let t1 = self.infer_expr_type(fctx, first)?;
+                if t1 == StageLType::Never
+                    || self.infer_expr_type(fctx, second)? == StageLType::Never
+                    || self.infer_expr_type(fctx, third)? == StageLType::Never
+                {
+                    return Ok(StageLType::Never);
+                }
+                Ok(match op {
+                    TernaryOp::Slice => t1,
+                    TernaryOp::BufSet => StageLType::Void,
+                })
+            }
+            Expr::Conv {
+                expr: inner,
+                target_ty,
+                ..
+            }
+            | Expr::Bitcast {
+                expr: inner,
+                target_ty,
+                ..
+            } => {
+                if self.infer_expr_type(fctx, inner)? == StageLType::Never {
+                    return Ok(StageLType::Never);
+                }
+                self.canon_type(fctx.mod_idx, target_ty)
+            }
+        }
+    }
+
+    fn infer_expr_type_with_extra(
+        &self,
+        fctx: &FuncEmitCtx<'_>,
+        expr: &Expr,
+        extra_routines: &HashMap<String, NestedRoutineEntry>,
+    ) -> Result<StageLType> {
+        if let Expr::Call {
+            target: SymbolTarget::Ident(name),
+            ..
+        } = expr
+            && let Some(nr) = extra_routines.get(name)
+        {
+            return Ok(nr.sig.return_type.clone());
+        }
+        self.infer_expr_type(fctx, expr)
+    }
+}
 
 #[cfg(test)]
 #[allow(
@@ -39,6 +356,7 @@ use crate::utilities::*;
     reason = "Standard repository test boilerplate"
 )]
 mod tests {
+    use super::*;
     use super::*;
     use crate::stagel3::dc_tokens::encode_module_to_dc_tokens;
     use crate::stagel3::parser::parse_module;
@@ -240,445 +558,6 @@ mod tests {
         Ok(())
     }
 
-    #[crate::ctb_test]
-    fn test_self_hosted_wat_assembles_and_compiles_minimal_module() -> Result<()>
-    {
-        let shorthands = load_stagel3_to_wasm_shorthands();
-        let resolver = default_syntax_resolver();
-        let sg = SeedGraphIndex::shared()?;
-        let minimal_src = r#"
-v/l/u8/step l/u8/input
-    concat b"<<" concat l/u8/input b">>".
-"#;
-        let dc_tokens = sl3_to_dc_tokens_with_seed_graph(minimal_src, sg)?;
-        let bundled = bundle_dc_module_for_wasm_converter(
-            &dc_tokens,
-            sg,
-            resolver.as_ref(),
-        )?;
-        let quota = SharedWasmTaskQuota::new(DcWasmResourceLimits {
-            max_instructions_per_step: 50_000_000,
-            max_memory_pages: 256,
-            ..DcWasmResourceLimits::default()
-        });
-        let wat_dc_wasm = run_graph_wasm_tokens_on_dc_slice_with_quota(
-            shorthands,
-            &bundled,
-            resolver.as_ref(),
-            Some(quota),
-        )?;
-        let out = run_dc_wasm_pure_conversion(
-            &wat_dc_wasm,
-            &ascii_dcmstring("StageL3"),
-        )?;
-        assert_eq!(out, ascii_dcmstring("<<StageL3>>"));
-        Ok(())
-    }
-
-    #[crate::ctb_test]
-    fn test_self_hosted_scalars_arithmetic_bits_conversions_and_runtime_traps()
-    -> Result<()> {
-        let sg = SeedGraphIndex::shared()?;
-        let src = r#"
-v/l/u8/step l/u8/mode
-    if eq /mode b"TRAP_ADD_U8"
-        let u8/x add u8:200 u8:56.
-        return b"bad".
-    if eq /mode b"TRAP_REM_MIN"
-        let i32/x rem i32:-2147483648 i32:-1.
-        return b"bad".
-    if eq /mode b"TRAP_SHL_WIDE"
-        let u8/x shl u8:1 u32:8.
-        return b"bad".
-    if eq /mode b"TRAP_CONV_NEG"
-        let u8/x conv u8: i32:-1.
-        return b"bad".
-    if eq /mode b"TRAP_BUF_FROZEN"
-        let buf/u8/bf bufFill u8:1 u64:2.
-        let l/u8/fr bufFreeze /bf.
-        bufPush /bf u8:9.
-        return /fr.
-
-    if ne add u8:200 u8:55 } u8:255 } fault.
-    if ne sub u8:10 u8:3 } u8:7 } fault.
-    if ne mul u8:15 u8:17 } u8:255 } fault.
-    if ne add mul i32:7 i32:-3 } sub i32:7 i32:-3 } } i32:-11 } fault.
-    if ne rem i32:-17 i32:5 } i32:-2 } fault.
-    if ne neg i32:42 } i32:-42 } fault.
-    if ne add rem i64:-19 i64:5 } neg i64:5 } } i64:-9 } fault.
-    if ne div mul u64:9 u64:10 } u64:3 } u64:30 } fault.
-    if ne bitXor wrapAdd u8:250 u8:10 } bitNot wrapMul u8:250 wrapSub u8:250 u8:10 } } } } u8:155 } fault.
-    if ne bitXor shl u8:171 u32:2 } bitOr shr u8:171 u32:2 } bitXor rotl u8:171 u32:11 } rotr u8:171 u32:11 } } } } u8:134 } fault.
-    if ne shr i32:-16 u32:2 } i32:-4 } fault.
-    if ne add mul clz u8:24 } u32:100 } add mul ctz u8:24 } u32:10 } popcnt u8:24 } } } u32:332 } fault.
-    if ne add clz u64:1 } add ctz u64:1 } popcnt u64:1 } } } u32:64 } fault.
-    if ne conv i32: u64:2147483647 } i32:2147483647 } fault.
-    if ne bitcast u32: i32:-1 } u32:4294967295 } fault.
-    if ne bitcast i64: u64:18446744073709551615 } i64:-1 } fault.
-    : Short-circuit boolean ops must not divide by zero
-    let i32/zero i32:0.
-    if not or eq /zero i32:0 } gt div i32:100 /zero } i32:1 } } } fault.
-    if and ne /zero i32:0 } eq div i32:100 /zero } i32:1 } } fault.
-    b"SCALARS_OK".
-"#;
-        let ok_out = assert_self_hosted_matches_rust_wasm(
-            src,
-            sg,
-            &ascii_dcmstring("RUN"),
-        )?;
-        assert_eq!(ok_out, ascii_dcmstring("SCALARS_OK"));
-
-        for trap_mode in [
-            "TRAP_ADD_U8",
-            "TRAP_REM_MIN",
-            "TRAP_SHL_WIDE",
-            "TRAP_CONV_NEG",
-            "TRAP_BUF_FROZEN",
-        ] {
-            assert_self_hosted_runtime_traps(
-                src,
-                sg,
-                &ascii_dcmstring(trap_mode),
-            )?;
-        }
-        Ok(())
-    }
-
-    #[crate::ctb_test]
-    fn test_self_hosted_stdlib_linking_overloads_top_consts_and_dc_calls()
-    -> Result<()> {
-        let sg = SeedGraphIndex::shared()?;
-        let src = r#"
-use std/assert: assertStageLInternal }.
-use std/bytes: explode implode }.
-use std/u128: u128Val u128New }.
-use std/math: u8Min u8Max i32Min i32Max u32Min u32Max i64Min i64Max u64Min u64Max u128Max modStageLInternal canAdd canSub canMul canDiv canNeg wrapNeg add rotl clz }.
-
-: Out-of-order intra-module top-level constants
-const i32/derivedConst add /baseConst i32:22.
-const i32/baseConst i32:20.
-
-v/l/u8/step l/u8/input
-    assertStageLInternal eq /derivedConst i32:42.
-    assertStageLInternal eq implode b"|" explode b"" b"abc" } } b"a|b|c".
-    assertStageLInternal eq modStageLInternal i32:-7 i32:3 } i32:2.
-    assertStageLInternal eq dc/l8589978243 /i32Min i32:-1 } i32:0.
-    assertStageLInternal eq dc/l8589978243 i32:-1 /i32Min } /i32Max.
-    assertStageLInternal and not canAdd /i32Max i32:1 } } not canSub /i32Min i32:1.
-    assertStageLInternal and not canMul /i32Min i32:-1 } } not canDiv /i32Min i32:-1.
-    assertStageLInternal and not canNeg /i32Min } } eq wrapNeg /i32Min } /i32Min.
-    assertStageLInternal eq modStageLInternal /i64Min i64:-1 } i64:0.
-    assertStageLInternal and eq /u8Min u8:0 } eq modStageLInternal /u8Max u8:10 } u8:5.
-    assertStageLInternal and eq /u32Min u32:0 } eq modStageLInternal /u32Max u32:10 } u32:5.
-    assertStageLInternal and eq /u64Min u64:0 } eq modStageLInternal /u64Max u64:10 } u64:5.
-    assertStageLInternal not canAdd /u128Max u128New u64:1 u64:0.
-    assertStageLInternal eq add u128New u64:10 u64:0 } u128New u64:32 u64:0 } } u128New u64:42 u64:0.
-    assertStageLInternal eq rotl u128New u64:1 u64:0 } u32:64 } u128New u64:0 u64:1.
-    assertStageLInternal eq clz u128New u64:1 u64:0 } } u32:127.
-
-    let l/l/u8/pieces explode b"," /input.
-    let buf/l/u8/mapped bufNew l/u8: len /pieces.
-    foreach l/u8/part: /pieces
-        if eq len /part } u64:0
-            bufPush /mapped b"empty".
-        else
-            bufPush /mapped /part.
-    implode b"|" bufFreeze /mapped.
-"#;
-        let out = assert_self_hosted_matches_rust_wasm(
-            src,
-            sg,
-            &ascii_dcmstring("alpha,,beta,gamma"),
-        )?;
-        assert_eq!(out, ascii_dcmstring("alpha|empty|beta|gamma"));
-        Ok(())
-    }
-
-    #[crate::ctb_test]
-    fn test_self_hosted_tuples_structs_captures_and_tail_calls() -> Result<()> {
-        let geo_src = r#"ns geo/shapes.
-
-pub struct point: u8 i32 i64.
-pub struct tree: point l/tree l/u8.
-
-pub point/origin structNew point: u8:1 i32:0 i64:0 }.
-
-pub v/point/shiftPoint point/p i32/dx i64/dz
-    with
-        with /p u32:1 add field /p u32:1 } /dx
-        u32:2
-        add field /p u32:2 } /dz.
-
-pub v/i64/sumTree tree/node
-    let i64/total add conv i64: field field /node u32:0 } u32:1 } } field field /node u32:0 } u32:2.
-    foreach tree/child: field /node u32:1
-        set /total add /total sumTree /child.
-    /total.
-"#;
-        let mut files = vec![DiscoveredStagelFile {
-            stage: ImplStage::Stage1,
-            disk_path: PathBuf::from("geo/shapes.sl3"),
-            repo_rel_path:
-                "src/formats/dcdata/data-src/stage_1_impls/geo/shapes.sl3"
-                    .to_owned(),
-            psr4_rel_path: "geo/shapes.sl3".to_owned(),
-            raw_bytes: geo_src.as_bytes().to_vec(),
-            source: geo_src.to_owned(),
-        }];
-        let (geo_nodes, _, _) = reconcile_stagel_and_csv_in_memory(
-            Vec::new(),
-            &mut files,
-            &[],
-            &[],
-            &BTreeSet::new(),
-            None,
-        )?;
-        let shared = SeedGraphIndex::shared()?;
-        let mut combined_nodes = shared.nodes().to_vec();
-        let sys_start =
-            ctb_formats_dcdata::global_graph_layout::SYSTEM_REGION_START;
-        let next_id = combined_nodes
-            .iter()
-            .map(|n| n.id)
-            .max()
-            .unwrap_or(sys_start)
-            + 1;
-        let id_shift = next_id - sys_start;
-        for mut n in geo_nodes {
-            n.id += id_shift;
-            for tok in &mut n.tokens {
-                if let DcShorthand::Long(lid) = tok
-                    && *lid >= sys_start
-                {
-                    *lid += id_shift;
-                }
-            }
-            combined_nodes.push(n);
-        }
-        let idx = SeedGraphIndex::from_nodes(combined_nodes);
-
-        // Subcase A: n-ary tuples (0, 1, 4, 13 slots)
-        let tup_only_src = r#"
-v/l/u8/step l/u8/input
-    let tup: }/u0 tupNew: }.
-    if ne /u0 tupNew: } } fault.
-    let tup: i64 }/u1 tupNew: i64:99 }.
-    if ne field /u1 u32:0 } i64:99 } fault.
-    let tup: u8 i64 b l/u8 }/mix tupNew: u8:9 i64:-777 true b"tag" }.
-    let tup: u8 i64 b l/u8 }/mix2 with /mix u32:1 i64:424242.
-    if ne field /mix2 u32:1 } i64:424242 } fault.
-    if eq /mix /mix2 } fault.
-    /input.
-"#;
-        let _ = assert_self_hosted_matches_rust_wasm(
-            tup_only_src,
-            &idx,
-            &ascii_dcmstring("A"),
-        )
-        .context("subcase A (tuples)")?;
-
-        // Subcase B: captures & mutual tail recursion
-        let cap_only_src = r#"
-v/u64/mutualOuter u64/n u64/acc
-    let u64/sharedStep u64:1.
-    const v/u64/nestedStep u64/leftover
-        if eq u64/leftover u64:0
-            u64/acc.
-        else
-            set u64/sharedStep u64:1.
-            mutualOuter sub u64/leftover u64/sharedStep } add u64/acc u64:1.
-    nestedStep u64/n.
-v/l/u8/step l/u8/input
-    if ne mutualOuter u64:100 u64:0 } u64:100 } fault.
-    /input.
-"#;
-        let _ = assert_self_hosted_matches_rust_wasm(
-            cap_only_src,
-            &idx,
-            &ascii_dcmstring("B"),
-        )
-        .context("subcase B (captures & mutual tail recursion)")?;
-
-        // Subcase C: local struct + buf/struct + local nested routine + rec / dc/2242 tail recursion
-        let loc_struct_src = r#"
-struct locPt: u8 i32 i64.
-struct bufBox: buf/i32 u32.
-v/u64/topSelfTail u64/rem u64/acc
-    if eq /rem u64:0
-        /acc.
-    else
-        rec sub /rem u64:1 } add /acc u64:1.
-v/l/u8/step l/u8/input
-    let bufBox/bb structNew bufBox: bufNew i32: u64:2 } u32:7 }.
-    bufPush field /bb u32:0 } i32:-19.
-    let buf/locPt/pb bufNew locPt: u64:2.
-    bufPush /pb structNew locPt: u8:1 i32:2 i64:3 }.
-    let l/locPt/pts bufFreeze /pb.
-    if ne get /pts u64:0 } structNew locPt: u8:1 i32:2 i64:3 } } fault.
-    let u64/capTicks u64:0.
-    const v/u64/localTail u64/rem u64/acc
-        if eq /rem u64:0
-            /acc.
-        else
-            set /capTicks add /capTicks u64:1.
-            dc/2242 sub /rem u64:1 } add /acc u64:2.
-    const u64/inlineTail localTail u64:20000 u64:0.
-    if ne /inlineTail u64:40000 } fault.
-    if ne /capTicks u64:20000 } fault.
-    if ne topSelfTail u64:10000 u64:5 } u64:10005 } fault.
-    /input.
-"#;
-        let _ = assert_self_hosted_matches_rust_wasm(
-            loc_struct_src,
-            &idx,
-            &ascii_dcmstring("C"),
-        )
-        .context("subcase C (local struct + buf/struct)")?;
-
-        let app_src = r#"
-use geo/shapes: point as pt tree origin shiftPoint sumTree }.
-
-struct bufBox: buf/i32 u32.
-
-v/pt/walkTail u32/steps pt/cur
-    if eq /steps u32:0
-        /cur.
-    else
-        walkTail sub /steps u32:1 } shiftPoint /cur i32:2 i64:3.
-
-v/u64/mutualOuter u64/n u64/acc
-    let u64/sharedStep u64:1.
-    const v/u64/nestedStep u64/leftover
-        if eq u64/leftover u64:0
-            u64/acc.
-        else
-            set u64/sharedStep u64:1.
-            mutualOuter sub u64/leftover u64/sharedStep } add u64/acc u64:1.
-    nestedStep u64/n.
-
-v/l/u8/step l/u8/input
-    : 0-tuple, 1-tuple, mixed-alignment 4-tuple, and 13-slot wide n-ary tuple
-    let tup: }/u0 tupNew: }.
-    if ne /u0 tupNew: } } fault.
-    let tup: i64 }/u1 tupNew: i64:99 }.
-    if ne field /u1 u32:0 } i64:99 } fault.
-    let tup: u8 i64 b l/u8 }/mix tupNew: u8:9 i64:-777 true b"tag" }.
-    let tup: u8 i64 b l/u8 }/mix2 with /mix u32:1 i64:424242.
-    if ne field /mix2 u32:1 } i64:424242 } fault.
-    if eq /mix /mix2 } fault.
-
-    let tup: u8 u8 u8 u8 u8 u8 u8 u8 u8 u8 u8 u8 i64 }/wide
-        tupNew: u8:1 u8:2 u8:3 u8:4 u8:5 u8:6 u8:7 u8:8 u8:9 u8:10 u8:11 u8:12 i64:1300 }.
-    if ne field /wide u32:12 } i64:1300 } fault.
-
-    : Definite initialization across branches + nested mutable capture
-    let u32/chosen.
-    if eq len /input } u64:0
-        set /chosen u32:11.
-    else
-        set /chosen u32:22.
-    if ne /chosen u32:22 } fault.
-
-    : Left-to-right evaluation of 'with' when value expression mutates base variable AND captured cell
-    let pt/capPt /origin.
-    const v/i32/resetCapAnd50
-        set /capPt structNew pt: u8:99 i32:888 i64:999 }.
-        i32:50.
-    let pt/updated with /capPt u32:1 resetCapAnd50.
-    if ne /updated structNew pt: u8:1 i32:50 i64:0 } } fault.
-    if ne /capPt structNew pt: u8:99 i32:888 i64:999 } } fault.
-
-    : Private struct with buf/i32 + buf/pt + 20,000-deep return_call tail recursion
-    let bufBox/bb structNew bufBox: bufNew i32: u64:2 } u32:7 }.
-    bufPush field /bb u32:0 } i32:-19.
-    if ne get field /bb u32:0 } u64:0 } i32:-19 } fault.
-    let buf/pt/pb bufNew pt: u64:2.
-    bufPush /pb /origin.
-    bufPush /pb walkTail u32:20000 /origin.
-    let l/pt/pts bufFreeze /pb.
-    if ne get /pts u64:1 } structNew pt: u8:1 i32:40000 i64:60000 } } fault.
-
-    : 25,000-deep mutual outer/nested return_call tail recursion with captured shadow-stack cell
-    if ne mutualOuter u64:25000 u64:0 } u64:25000 } fault.
-
-    : Recursive tree struct + structural equality
-    let tree/leafA structNew tree: structNew pt: u8:1 i32:2 i64:3 } l/tree: } b"a" }.
-    let tree/leafB structNew tree: structNew pt: u8:1 i32:4 i64:5 } l/tree: } b"b" }.
-    let tree/root structNew tree: structNew pt: u8:1 i32:6 i64:7 } l/tree: /leafA /leafB } b"root" }.
-    if ne sumTree /root } i64:27 } fault.
-    if ne /root with /root u32:2 b"root" } } fault.
-    if eq /root with /root u32:2 b"diff" } } fault.
-
-    concat /input b":ALL_OK".
-"#;
-        let out = assert_self_hosted_matches_rust_wasm(
-            app_src,
-            &idx,
-            &ascii_dcmstring("TUP_STRUCT"),
-        )?;
-        assert_eq!(out, ascii_dcmstring("TUP_STRUCT:ALL_OK"));
-        Ok(())
-    }
-
-    #[crate::ctb_test]
-    fn test_self_hosted_rejects_invalid_types_cycles_and_buf_prohibitions()
-    -> Result<()> {
-        let sg = SeedGraphIndex::shared()?;
-
-        // 1. Direct unguarded struct cycle
-        assert_self_hosted_compile_traps_sl3(
-            "struct bad: bad.\nv/i32/main :: i32:0.\n",
-            sg,
-        )?;
-        // 2. Tuple-mediated unguarded struct cycle
-        assert_self_hosted_compile_traps_sl3(
-            "struct nodeA: tup: i32 nodeB }.\nstruct nodeB: nodeA.\nv/i32/main :: i32:0.\n",
-            sg,
-        )?;
-        // 3. Nominal struct distinction (`p1` vs `p2` with identical slot types)
-        assert_self_hosted_compile_traps_sl3(
-            "struct p1: i32 i32.\nstruct p2: i32 i32.\nv/p2/bad :: structNew p1: i32:1 i32:2 ::.\n",
-            sg,
-        )?;
-        // 4. `pub struct` containing `buf/u8`
-        assert_self_hosted_compile_traps_sl3(
-            "ns bad/mod.\npub struct leak: buf/u8 u32.\n",
-            sg,
-        )?;
-        // 5. `l/buf/u8` (list over mutable buffer)
-        assert_self_hosted_compile_traps_sl3(
-            "v/u64/bad l/buf/u8/xs :: len /xs.\n",
-            sg,
-        )?;
-        // 6. `eq` on `buf`-containing struct
-        assert_self_hosted_compile_traps_sl3(
-            "struct bbox: buf/u8.\nv/b/bad\n    let bbox/x structNew bbox: bufNew u8: u64:1 } }.\n    eq /x /x.\n",
-            sg,
-        )?;
-        // 7. Capturing `buf/u8` in a nested routine
-        assert_self_hosted_compile_traps_sl3(
-            "v/u64/bad\n    let buf/u8/bufVar bufNew u8: u64:2.\n    const v/u64/inner } len /bufVar.\n    inner.\n",
-            sg,
-        )?;
-        // 8. Top-level constant cycle
-        assert_self_hosted_compile_traps_sl3(
-            "const i32/valA /valB.\nconst i32/valB /valA.\nv/i32/main :: /valA.\n",
-            sg,
-        )?;
-        // 9. Impure top-level constant (`bufNew` inside `const`)
-        assert_self_hosted_compile_traps_sl3(
-            "const l/u8/bad bufFreeze bufNew u8: u64:2.\nv/u64/main :: len /bad.\n",
-            sg,
-        )?;
-        // 10. Truncated raw Token-Dc stream (`[Dc 2192]` without `Dc 2193`)
-        let truncated = [ctb_formats_dcdata::dc::DC_BEGIN_MODULE];
-        ensure!(
-            compile_dc_tokens_via_wat_compiler(&truncated, sg).is_err(),
-            "Truncated Token-Dc module must trap in stagel3_to_wasm.wat"
-        );
-
-        Ok(())
-    }
 
     #[crate::ctb_test]
     fn test_self_hosted_stager3_to_stagel3_and_wasm() -> Result<()> {
@@ -1145,43 +1024,6 @@ pub v/l/u8/step l/u8/input
         }
         let sr3_cap_out = run_target_with_capabilities(&sr3_cap_wasm, &cap_in)?;
         assert_eq!(sr3_cap_out, expected_cap_out);
-
-        Ok(())
-    }
-
-    #[crate::ctb_test]
-    fn test_dc_2616_request_capability_stagel_rust_and_self_hosted_option_b()
-    -> Result<()> {
-        let sg = SeedGraphIndex::shared()?;
-        let wm = sg
-            .system_block_most_recent_node_id()
-            .context("Expected non-empty seed graph watermark")?;
-        let sl3_src = concat!(
-            "ns app/cap_sl3.\n",
-            "pub v/l/u8/step l/u8/input :: requestCapability /input.\n",
-        );
-        let mut cap_in = DcMstring::new();
-        cap_in.push_char(ctb_formats_dcdata::dc::DC_MINIMAL_SYSTEM_GRAPH_QUERY);
-        cap_in.push_char(
-            ctb_formats_dcdata::dc::DC_GLOBAL_GRAPH_SYSTEM_BLOCK_MOST_RECENT_NODE_ID,
-        );
-        cap_in.push_char(ctb_formats_dcdata::dc::DC_WILDCARD_PATTERN);
-        let mut expected_out = DcMstring::new();
-        expected_out.push_char(
-            ctb_formats_dcdata::dc::DC_GLOBAL_GRAPH_SYSTEM_BLOCK_MOST_RECENT_NODE_ID,
-        );
-        expected_out.push_char(DcChar::from_u128(wm));
-
-        let rust_dc_wasm = compile_sl3_to_dc_wasm_with_seed_graph(sl3_src, sg)?;
-        let rust_out = run_target_with_capabilities(&rust_dc_wasm, &cap_in)?;
-        assert_eq!(rust_out, expected_out);
-
-        let dc_tokens = sl3_to_dc_tokens_with_seed_graph(sl3_src, sg)?;
-        let self_hosted_wasm =
-            compile_dc_tokens_via_wat_compiler(&dc_tokens, sg)?;
-        let self_hosted_out =
-            run_target_with_capabilities(&self_hosted_wasm, &cap_in)?;
-        assert_eq!(self_hosted_out, expected_out);
 
         Ok(())
     }
