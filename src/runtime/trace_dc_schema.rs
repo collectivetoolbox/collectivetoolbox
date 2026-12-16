@@ -618,6 +618,17 @@ impl ExecutionContext {
             } else {
                 session.set_resource_limits(recorded_limits);
             }
+            let replay_shared_quota = match session.shared_task_quota() {
+                Some(existing) => {
+                    existing.stage_boundary_limits(recorded_limits)?;
+                    let _ = existing.apply_staged_boundary_limits()?;
+                    existing
+                }
+                None => ctb_formats_dcstring::converters::wasm::SharedWasmTaskQuota::new(
+                    recorded_limits,
+                ),
+            };
+            session.set_shared_task_quota(replay_shared_quota)?;
         }
 
         let owned_resolver = if resolver.is_none() {

@@ -878,7 +878,16 @@ impl ExecutionContext {
         input: &DcMstr,
         resolver: &dyn SyntaxRuleResolver,
     ) -> Result<WasmExecutionTrace> {
-        let shared_quota = session.shared_task_quota();
+        let shared_quota = match session.shared_task_quota() {
+            Some(q) => Some(q),
+            None => {
+                let q = ctb_formats_dcstring::converters::wasm::SharedWasmTaskQuota::new(
+                    session.resource_limits(),
+                );
+                session.set_shared_task_quota(q.clone())?;
+                Some(q)
+            }
+        };
         self.execute_wasm_session_with_trace_inner(
             session,
             input,

@@ -463,8 +463,11 @@ impl DcWasmSession {
                 state.remaining_compute_quota.saturating_sub(start_used);
             state.total_instructions_executed =
                 state.total_instructions_executed.saturating_add(start_used);
+            self.resource_limits = state.active_limits;
             self.remaining_compute_quota = state.remaining_compute_quota;
             self.current_compute_quota_limit =
+                state.current_compute_quota_limit;
+            self.resource_limits.max_instructions_per_step =
                 state.current_compute_quota_limit;
             self.cumulative_output_bytes = state.cumulative_output_bytes;
             self.resource_limits.max_session_output_bytes =
@@ -475,6 +478,11 @@ impl DcWasmSession {
             self.last_resource_interruption = Some(interruption.clone());
             return Err(anyhow::Error::new(interruption));
         }
+        let synced_limits = self.resource_limits;
+        let _ = self.query_worker(|reply| WorkerCommand::ConfigureLimits {
+            limits: synced_limits,
+            reply,
+        });
         self.shared_task_quota = Some(shared);
         Ok(())
     }
