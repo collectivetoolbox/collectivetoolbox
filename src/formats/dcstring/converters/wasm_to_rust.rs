@@ -44,10 +44,6 @@ use super::wasm_quota::{
     read_byte, read_memarg, read_sleb_i32, read_sleb_i64, read_uleb_u32,
 };
 
-const MAX_FUNCS_PER_CHUNK_FILE: usize = 120;
-const MAX_BYTES_PER_CHUNK_FILE: usize = 750_000;
-const MAX_DESCS_PER_DESC_FILE: usize = 16;
-const MAX_BYTES_PER_DESC_FILE: usize = 750_000;
 const MAX_FOLDED_EXPR_LEN: usize = 240;
 const INLINE_NEVER_BYTECODE_THRESHOLD: usize = 512;
 
@@ -58,314 +54,6 @@ pub struct TranspileWasmOptions<'a> {
     pub name: &'a str,
     /// Optional generator input fingerprint emitted as `// input-sha256: <hex>`.
     pub input_sha256_hex: Option<&'a str>,
-}
-
-/// Single compiled WebAssembly snapshot fed into [`transpile_wasm_bundle_to_safe_rust`].
-#[derive(Debug, Clone, Copy)]
-pub struct SubstituteBundleInput<'a> {
-    /// Uniform `.ctbnodes` chunk stem owning this snapshot (e.g. `"85899_75792"`).
-    pub chunk_prefix: &'a str,
-    /// Human-readable diagnostic label stored in `SubstituteModuleMeta::name`.
-    pub label: &'a str,
-    /// Uninstrumented canonical `.wasm` binary bytes.
-    pub wasm_bytes: &'a [u8],
-    /// Optional System-graph `(target_global_id, revision_sha256)` closure key.
-    pub graph_target: Option<(u128, [u8; 32])>,
-}
-
-/// Metadata for an already-emitted `chunks/<file_stem>/chunk.generated.rs` shard crate on disk.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct PersistedShardEntry {
-    /// Owning `.ctbnodes` chunk stem (e.g. `"85899_75792"`).
-    pub chunk_prefix: String,
-    /// Zero-based sub-shard index within `chunk_prefix`.
-    pub sub_idx: usize,
-    /// File stem (`"<chunk_prefix>"` when `sub_idx == 0`, else `"<chunk_prefix>_<sub_idx>"`).
-    pub file_stem: String,
-    /// Rust submodule identifier (`"c_<file_stem>"`).
-    pub rust_mod_ident: String,
-    /// SHA-256 digest of the shard `chunk.generated.rs` UTF-8 contents on disk.
-    pub content_sha256: [u8; 32],
-    /// Earlier shard `file_stem`s referenced by descriptors in this shard crate.
-    pub dep_file_stems: BTreeSet<String>,
-}
-
-/// Metadata for an already-emitted `descriptors/<file_stem>.generated.rs` descriptor file on disk.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct PersistedDescShardEntry {
-    /// Owning `.ctbnodes` chunk stem (e.g. `"85899_75792"`).
-    pub chunk_prefix: String,
-    /// Zero-based sub-shard index within `chunk_prefix`.
-    pub sub_idx: usize,
-    /// File stem (`"<chunk_prefix>"` when `sub_idx == 0`, else `"<chunk_prefix>_<sub_idx>"`).
-    pub file_stem: String,
-    /// Rust submodule identifier (`"d_<file_stem>"`).
-    pub rust_mod_ident: String,
-    /// SHA-256 digest of `descriptors/<file_stem>.generated.rs` UTF-8 contents on disk.
-    pub content_sha256: [u8; 32],
-}
-
-/// Returns the Cargo package name for a generated WASM substitute chunk crate.
-#[must_use]
-pub fn shard_crate_package_name(file_stem: &str) -> String {
-    format!("ctb-wasm-sub-{}", file_stem.replace('_', "-"))
-}
-
-/// Returns the Rust crate identifier for a generated WASM substitute chunk crate.
-#[must_use]
-pub fn shard_crate_ident(file_stem: &str) -> String {
-    format!("ctb_wasm_sub_{file_stem}")
-}
-
-/// Returns the shared `[lints]` TOML table for generated WASM substitute crates.
-///
-/// Preserves safety-critical workspace denials (`unsafe_code`, `as_conversions`,
-/// `indexing_slicing`, `unwrap_used`, `panic`, `arithmetic_side_effects`, etc.)
-/// while allowing repetitive style/complexity lints globally so generated `.rs`
-/// files do not repeat per-item `#[allow(...)]` attributes.
-#[must_use]
-pub const fn substitute_crate_lints_toml() -> &'static str {
-    "[lints.rust]\n\
-unsafe_code = \"deny\"\n\
-unused_must_use = \"deny\"\n\
-dead_code = \"allow\"\n\
-non_camel_case_types = \"allow\"\n\
-unused_mut = \"allow\"\n\
-unused_variables = \"allow\"\n\
-unused_assignments = \"allow\"\n\
-unreachable_code = \"allow\"\n\
-unused_imports = \"allow\"\n\
-unused_parens = \"allow\"\n\
-\n\
-[lints.clippy]\n\
-as_conversions = \"deny\"\n\
-unnecessary_fallible_conversions = \"deny\"\n\
-try_err = \"deny\"\n\
-ok_expect = \"deny\"\n\
-expect_used = \"deny\"\n\
-unwrap_in_result = \"deny\"\n\
-panic_in_result_fn = \"deny\"\n\
-string_slice = \"deny\"\n\
-indexing_slicing = \"deny\"\n\
-unwrap_used = \"deny\"\n\
-panic = \"deny\"\n\
-get_unwrap = \"deny\"\n\
-unchecked_time_subtraction = \"deny\"\n\
-host_endian_bytes = \"deny\"\n\
-lossy_float_literal = \"deny\"\n\
-cast_sign_loss = \"deny\"\n\
-invalid_upcast_comparisons = \"deny\"\n\
-cast_possible_wrap = \"deny\"\n\
-cast_precision_loss = \"deny\"\n\
-cast_possible_truncation = \"deny\"\n\
-arithmetic_side_effects = \"deny\"\n\
-rc_mutex = \"deny\"\n\
-debug_assert_with_mut_call = \"deny\"\n\
-iter_not_returning_iterator = \"deny\"\n\
-expl_impl_clone_on_copy = \"deny\"\n\
-infallible_try_from = \"deny\"\n\
-dbg_macro = \"deny\"\n\
-too_many_lines = \"allow\"\n\
-cognitive_complexity = \"allow\"\n\
-needless_continue = \"allow\"\n\
-redundant_else = \"allow\"\n\
-collapsible_if = \"allow\"\n\
-collapsible_else_if = \"allow\"\n\
-unnecessary_wraps = \"allow\"\n\
-match_same_arms = \"allow\"\n\
-single_match_else = \"allow\"\n\
-too_many_arguments = \"allow\"\n\
-let_and_return = \"allow\"\n\
-manual_let_else = \"allow\"\n\
-shadow_unrelated = \"allow\"\n\
-type_complexity = \"allow\"\n\
-almost_swapped = \"allow\"\n\
-needless_update = \"allow\"\n\
-wildcard_imports = \"allow\"\n\
-must_use_candidate = \"allow\"\n\
-large_enum_variant = \"allow\"\n"
-}
-
-/// Renders `dispatch/Cargo.toml` for the shared `ctb-wasm-substitutes-dispatch` crate.
-#[must_use]
-pub fn emit_dispatch_cargo_toml() -> String {
-    format!(
-        "# @generated by ctb-wasm-substitutes-gen\n\
-[package]\n\
-name = \"ctb-wasm-substitutes-dispatch\"\n\
-edition = \"2024\"\n\
-\n\
-[lib]\n\
-path = \"dispatch.generated.rs\"\n\
-crate-type = [\"lib\"]\n\
-doc = false\n\
-\n\
-[dependencies]\n\
-ctb-wasm-substitute-rt = {{ path = \"../../wasm_substitute_rt\" }}\n\
-\n\
-{}",
-        substitute_crate_lints_toml()
-    )
-}
-
-/// Renders `chunks/<file_stem>/Cargo.toml` for an individual WASM substitute shard crate.
-#[must_use]
-pub fn emit_chunk_cargo_toml(
-    file_stem: &str,
-    dep_file_stems: &BTreeSet<String>,
-) -> String {
-    let pkg_name = shard_crate_package_name(file_stem);
-    let mut out = format!(
-        "# @generated by ctb-wasm-substitutes-gen\n\
-[package]\n\
-name = \"{pkg_name}\"\n\
-edition = \"2024\"\n\
-\n\
-[lib]\n\
-path = \"chunk.generated.rs\"\n\
-crate-type = [\"lib\"]\n\
-doc = false\n\
-\n\
-[dependencies]\n\
-ctb-wasm-substitute-rt = {{ path = \"../../../wasm_substitute_rt\" }}\n\
-ctb-wasm-substitutes-dispatch = {{ path = \"../../dispatch\" }}\n"
-    );
-    for dep_stem in dep_file_stems {
-        let dep_pkg = shard_crate_package_name(dep_stem);
-        let _ = writeln!(out, "{dep_pkg} = {{ path = \"../{dep_stem}\" }}");
-    }
-    out.push('\n');
-    out.push_str(substitute_crate_lints_toml());
-    out
-}
-
-/// Renders `src/formats/wasm_substitutes/Cargo.toml` for the umbrella `ctb-wasm-substitutes` crate.
-#[must_use]
-pub fn emit_umbrella_cargo_toml(state: &IncrementalBundleState) -> String {
-    let mut out = String::from(
-        "# @generated by ctb-wasm-substitutes-gen\n\
-[package]\n\
-name = \"ctb-wasm-substitutes\"\n\
-edition = \"2024\"\n\
-\n\
-[lib]\n\
-path = \"wasm_substitutes.rs\"\n\
-crate-type = [\"lib\"]\n\
-doc = false\n\
-\n\
-[dependencies]\n\
-ctb-wasm-substitute-rt = { path = \"../wasm_substitute_rt\" }\n\
-ctb-wasm-substitutes-dispatch = { path = \"dispatch\" }\n",
-    );
-    for shard in &state.shards {
-        let pkg = shard_crate_package_name(&shard.file_stem);
-        let _ = writeln!(
-            out,
-            "{pkg} = {{ path = \"chunks/{}\" }}",
-            shard.file_stem
-        );
-    }
-    out.push('\n');
-    out.push_str(substitute_crate_lints_toml());
-    out
-}
-
-/// Metadata for a signature-normalized deduplicated function emitted in a shard.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct PersistedNormFnEntry {
-    /// Signature-normalized SHA-256 function digest (`ctb-wasm-norm-v4`).
-    pub hash: [u8; 32],
-    /// Rust submodule identifier owning `ChunkFns::<symbol_name>`.
-    pub rust_mod_ident: String,
-    /// Generated Rust function identifier (`f_<hex>`).
-    pub symbol_name: String,
-    /// Whether `ChunkFns::<symbol_name>_step` is also emitted for cross-function `return_call`.
-    pub has_step: bool,
-}
-
-/// Metadata for a module descriptor `desc_<local_desc_idx>` emitted in a shard.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct PersistedDescriptorEntry {
-    /// SHA-256 digest of the canonical uninstrumented `.wasm` module bytes.
-    pub wasm_sha256: [u8; 32],
-    /// Rust submodule identifier owning `desc_<local_desc_idx>`.
-    pub rust_mod_ident: String,
-    /// Zero-based descriptor index within `rust_mod_ident`.
-    pub local_desc_idx: usize,
-}
-
-/// Cross-shard `(target_global_id, revision_sha256)` alias pointing to an existing descriptor.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct PersistedGraphAliasEntry {
-    /// Rust submodule identifier owning `desc_<local_desc_idx>`.
-    pub rust_mod_ident: String,
-    /// Zero-based descriptor index within `rust_mod_ident`.
-    pub local_desc_idx: usize,
-    /// Resolved 128-bit global Document Character ID.
-    pub target_global_id: u128,
-    /// Revision closure SHA-256 digest.
-    pub revision_sha256: [u8; 32],
-}
-
-/// Inclusive bundled System-graph watermark span `[min_pin_node_id, max_pin_node_id]`
-/// mapped directly to an emitted substitute descriptor.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct PersistedBundledPinSpanEntry {
-    /// Rust submodule identifier owning `desc_<local_desc_idx>`.
-    pub rust_mod_ident: String,
-    /// Zero-based descriptor index within `rust_mod_ident`.
-    pub local_desc_idx: usize,
-    /// Resolved 128-bit global Document Character ID.
-    pub target_global_id: u128,
-    /// Compact 1-byte ABI classification tag (`SystemWasmSubstituteTargetKind::abi_kind_tag`).
-    pub abi_kind_tag: u8,
-    /// First bundled System-graph watermark node ID at which this descriptor is active.
-    pub min_pin_node_id: u128,
-    /// Last bundled System-graph node ID before the next code-touching batch event.
-    pub max_pin_node_id: u128,
-}
-
-/// Persisted bundle index enabling incremental substitute generation without
-/// re-converting already-emitted shards.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub struct IncrementalBundleState {
-    /// Ordered list of emitted function shards (`chunks/<file_stem>/`).
-    pub shards: Vec<PersistedShardEntry>,
-    /// Ordered list of emitted descriptor module files (`descriptors/<file_stem>.generated.rs`).
-    pub desc_shards: Vec<PersistedDescShardEntry>,
-    /// Union of canonical `p_<params>_ret_<results>` signature slugs across all shards.
-    pub sig_slugs: BTreeSet<String>,
-    /// Deduplicated `ChunkFns` functions emitted across all shards.
-    pub norm_fns: Vec<PersistedNormFnEntry>,
-    /// Ordered module descriptors emitted across all shards.
-    pub descriptors: Vec<PersistedDescriptorEntry>,
-    /// Cross-shard graph-target revision aliases registered in `registry.generated.rs`.
-    pub aliases: Vec<PersistedGraphAliasEntry>,
-    /// Bundled System-graph `[min_pin_node_id, max_pin_node_id]` spans registered in `registry.generated.rs`.
-    pub pin_spans: Vec<PersistedBundledPinSpanEntry>,
-}
-
-/// Result of incrementally transpiling newly discovered WASM snapshots on top of
-/// an existing [`IncrementalBundleState`].
-#[derive(Debug, Clone)]
-pub struct IncrementalTranspileOutput {
-    /// Newly generated `<file_stem>.generated.rs` shard files (excludes pre-existing shards).
-    pub new_shard_files: BTreeMap<String, String>,
-    /// Merged bundle state covering both pre-existing and newly generated shards.
-    pub state: IncrementalBundleState,
-}
-
-/// Optional header and footer metadata lines emitted into `registry.generated.rs`.
-#[derive(Debug, Clone, Copy, Default)]
-pub struct RegistryManifestOptions<'a> {
-    /// Bundle state fingerprint emitted as `// input-sha256: <hex>`.
-    pub input_sha256_hex: Option<&'a str>,
-    /// Substitute generator source fingerprint emitted as `// codegen-sha256: <hex>`.
-    pub codegen_sha256_hex: Option<&'a str>,
-    /// Highest graph node ID covered by this bundle (`// watermark-node-id: <id>`).
-    pub watermark_node_id: Option<u128>,
-    /// Trailing `// @manifest-v1-...` comment block appended at EOF.
-    pub trailing_manifest_block: Option<&'a str>,
 }
 
 /// Returns a deterministic SHA-256 fingerprint of the transpiler and V2 metering
@@ -451,27 +139,6 @@ impl RustValTy {
         }
     }
 
-    fn from_slug(slug: &str) -> Result<Self> {
-        match slug {
-            "i32" => Ok(Self::I32),
-            "i64" => Ok(Self::I64),
-            "f32" => Ok(Self::F32),
-            "f64" => Ok(Self::F64),
-            "ref" => Ok(Self::Ref),
-            other => bail!("Unknown WASM value type slug '{other}'"),
-        }
-    }
-
-    const fn wire_tag(self) -> u8 {
-        match self {
-            Self::I32 => 1,
-            Self::I64 => 2,
-            Self::F32 => 3,
-            Self::F64 => 4,
-            Self::Ref => 5,
-        }
-    }
-
     const fn array_idx(self) -> usize {
         match self {
             Self::I32 => 0,
@@ -505,46 +172,6 @@ fn ret_sig_slug(results: &[RustValTy]) -> String {
         let parts: Vec<&str> = results.iter().map(|t| t.slug()).collect();
         parts.join("_")
     }
-}
-
-fn full_fn_sig_slug(sig: &FnSigInfo) -> String {
-    let params_part = if sig.params.is_empty() {
-        "unit".to_owned()
-    } else {
-        let parts: Vec<&str> = sig.params.iter().map(|t| t.slug()).collect();
-        parts.join("_")
-    };
-    format!("p_{params_part}_ret_{}", ret_sig_slug(&sig.results))
-}
-
-fn parse_fn_sig_slug(slug: &str) -> Result<FnSigInfo> {
-    let rest = slug.strip_prefix("p_").with_context(|| {
-        format!("Invalid function signature slug '{slug}': missing 'p_' prefix")
-    })?;
-    let (params_str, ret_str) = rest.split_once("_ret_").with_context(|| {
-        format!(
-            "Invalid function signature slug '{slug}': missing '_ret_' delimiter"
-        )
-    })?;
-    let params = if params_str == "unit" {
-        Vec::new()
-    } else {
-        let mut out = Vec::new();
-        for tok in params_str.split('_') {
-            out.push(RustValTy::from_slug(tok)?);
-        }
-        out
-    };
-    let results = if ret_str == "void" {
-        Vec::new()
-    } else {
-        let mut out = Vec::new();
-        for tok in ret_str.split('_') {
-            out.push(RustValTy::from_slug(tok)?);
-        }
-        out
-    };
-    Ok(FnSigInfo { params, results })
 }
 
 fn rust_i32_literal(v: i32) -> String {
@@ -620,67 +247,6 @@ fn emit_agpl_header(
          \x20   WasmTable, WasmTrap, ops,\n\
          };\n\n",
     );
-}
-
-fn emit_chunk_file_header(out: &mut String, file_stem: &str) {
-    emit_agpl_banner(out);
-    let _ = writeln!(
-        out,
-        "//! Generated native Rust WebAssembly substitute chunk `{file_stem}`."
-    );
-    out.push_str(
-        "//! Do not edit by hand; regenerate via `./scripts/generate-wasm-substitutes`.\n\n\
-         use ctb_wasm_substitute_rt::{\n\
-         \x20   SubstituteVm, WasmSubstituteHost, WasmTrap, ops,\n\
-         };\n\n",
-    );
-}
-
-fn emit_descriptor_file_header(out: &mut String, file_stem: &str) {
-    emit_agpl_banner(out);
-    let _ = writeln!(
-        out,
-        "//! Generated native Rust WebAssembly substitute descriptors `{file_stem}`."
-    );
-    out.push_str(
-        "//! Do not edit by hand; regenerate via `./scripts/generate-wasm-substitutes`.\n\n\
-         use ctb_wasm_substitute_rt::{\n\
-         \x20   SubstituteModuleMeta, SubstituteVm, WasmLinearMemory,\n\
-         \x20   WasmSubstituteDescriptor, WasmSubstituteHost, WasmSubstituteInstance,\n\
-         \x20   WasmTable, WasmTrap, ops,\n\
-         };\n\n",
-    );
-}
-
-fn emit_dispatch_file_header(out: &mut String) {
-    emit_agpl_banner(out);
-    out.push_str(
-        "//! Generated shared dispatch types for native Rust WebAssembly substitutes.\n\
-         //! Do not edit by hand; regenerate via `./scripts/generate-wasm-substitutes`.\n\n\
-         use ctb_wasm_substitute_rt::{\n\
-         \x20   SubstituteVm, WasmSubstituteHost, WasmTrap,\n\
-         };\n\n",
-    );
-}
-
-fn emit_registry_header(
-    out: &mut String,
-    manifest_opts: &RegistryManifestOptions<'_>,
-) {
-    emit_agpl_banner(out);
-    out.push_str(
-        "// @generated by ctb-wasm-substitutes-gen\n\
-         // Do not edit by hand; regenerate via `./scripts/generate-wasm-substitutes`.\n",
-    );
-    if let Some(hex) = manifest_opts.input_sha256_hex {
-        let _ = writeln!(out, "// input-sha256: {hex}");
-    }
-    if let Some(codegen_hex) = manifest_opts.codegen_sha256_hex {
-        let _ = writeln!(out, "// codegen-sha256: {codegen_hex}");
-    }
-    if let Some(wm) = manifest_opts.watermark_node_id {
-        let _ = writeln!(out, "// watermark-node-id: {wm}");
-    }
 }
 
 fn emit_bytes_const(out: &mut String, const_name: &str, bytes: &[u8]) {
@@ -854,26 +420,9 @@ enum GlobalSlot {
     Typed(RustValTy, usize),
 }
 
-#[derive(Debug, Clone)]
-struct FuncNormalizedInfo {
-    hash: [u8; 32],
-    own_globals: Vec<(RustValTy, usize)>,
-    own_callees: Vec<usize>,
-    has_cross_return_call: bool,
-}
-
-struct NormalizedFnTarget {
-    symbol_name: String,
-    rust_mod_ident: String,
-    has_step: bool,
-    repr: Option<(usize, usize)>,
-}
-
 struct AnalyzedModule<'a> {
-    chunk_prefix: &'a str,
     name: &'a str,
     wasm_sha256: [u8; 32],
-    graph_targets: Vec<(u128, [u8; 32])>,
     parsed: TinyWasmModule,
     code_bodies: Vec<CodeBodyRaw<'a>>,
     initial_memory_pages: usize,
@@ -891,16 +440,12 @@ struct AnalyzedModule<'a> {
     scc_id: Vec<usize>,
     tail_target_fns: BTreeSet<usize>,
     has_self_tail: Vec<bool>,
-    has_local_tail_step: Vec<bool>,
-    norm_info: Vec<Option<FuncNormalizedInfo>>,
-    bound_idx_by_fn: Vec<Option<(String, usize)>>,
 }
 
 struct CallGraphSummary {
     scc_id: Vec<usize>,
     tail_target_fns: BTreeSet<usize>,
     has_self_tail: Vec<bool>,
-    has_local_tail_step: Vec<bool>,
 }
 
 fn tarjan_scc_bottom_up(
@@ -1031,9 +576,7 @@ fn compute_call_graph_and_sccs(
 ) -> Result<CallGraphSummary> {
     let n = bodies.len();
     let mut adj_sets: Vec<BTreeSet<usize>> = vec![BTreeSet::new(); n];
-    let mut distinct_callers: Vec<BTreeSet<usize>> = vec![BTreeSet::new(); n];
     let mut has_self_tail: Vec<bool> = vec![false; n];
-    let mut has_local_tail_step: Vec<bool> = vec![false; n];
     let mut indirect_tail_targets: BTreeSet<usize> = BTreeSet::new();
     let mut cross_return_edges: Vec<(usize, usize)> = Vec::new();
 
@@ -1048,11 +591,6 @@ fn compute_call_graph_and_sccs(
                         usize::try_from(read_uleb_u32(bytes, &mut pos)?)?;
                     if let Some(set) = adj_sets.get_mut(fn_idx) {
                         set.insert(target);
-                    }
-                    if target != fn_idx
-                        && let Some(callers) = distinct_callers.get_mut(target)
-                    {
-                        callers.insert(fn_idx);
                     }
                 }
                 0x11 => {
@@ -1084,24 +622,11 @@ fn compute_call_graph_and_sccs(
                         if let Some(slot) = has_self_tail.get_mut(fn_idx) {
                             *slot = true;
                         }
-                    } else {
-                        if Some(target) != cap_yield_func_idx
-                            && let Some(slot) =
-                                has_local_tail_step.get_mut(fn_idx)
-                        {
-                            *slot = true;
-                        }
+                    } else if Some(target) != cap_yield_func_idx {
                         cross_return_edges.push((fn_idx, target));
-                        if let Some(callers) = distinct_callers.get_mut(target)
-                        {
-                            callers.insert(fn_idx);
-                        }
                     }
                 }
                 0x13 => {
-                    if let Some(slot) = has_local_tail_step.get_mut(fn_idx) {
-                        *slot = true;
-                    }
                     let type_idx =
                         usize::try_from(read_uleb_u32(bytes, &mut pos)?)?;
                     let _table_idx = read_uleb_u32(bytes, &mut pos)?;
@@ -1135,7 +660,6 @@ fn compute_call_graph_and_sccs(
         .map(|s| s.into_iter().collect())
         .collect();
     let (scc_id, _scc_size, _topo_sccs_bottom_up) = tarjan_scc_bottom_up(&adj)?;
-    let _ = distinct_callers;
 
     let mut tail_target_fns = indirect_tail_targets;
     for (caller, target) in cross_return_edges {
@@ -1148,285 +672,7 @@ fn compute_call_graph_and_sccs(
         scc_id,
         tail_target_fns,
         has_self_tail,
-        has_local_tail_step,
     })
-}
-
-#[allow(
-    clippy::too_many_arguments,
-    reason = "Canonicalizes one WASM function body into a signature-normalized SHA-256 hash"
-)]
-fn canonicalize_and_hash_function(
-    fn_idx: usize,
-    sig: &FnSigInfo,
-    body: &CodeBodyRaw<'_>,
-    fn_sigs: &[FnSigInfo],
-    block_types: &[FnSigInfo],
-    global_slots: &[GlobalSlot],
-    cap_yield_func_idx: Option<usize>,
-) -> Result<Option<FuncNormalizedInfo>> {
-    let mut hasher = Sha256::new();
-    hasher.update(b"ctb-wasm-norm-v4");
-    hasher.update(u64::try_from(sig.params.len())?.to_le_bytes());
-    for p in &sig.params {
-        hasher.update([p.wire_tag()]);
-    }
-    hasher.update(u64::try_from(sig.results.len())?.to_le_bytes());
-    for r in &sig.results {
-        hasher.update([r.wire_tag()]);
-    }
-    hasher.update(u64::try_from(body.non_param_locals.len())?.to_le_bytes());
-    for l in &body.non_param_locals {
-        hasher.update([l.wire_tag()]);
-    }
-
-    let mut own_globals: Vec<(RustValTy, usize)> = Vec::new();
-    let mut global_pos_map: BTreeMap<(RustValTy, usize), usize> =
-        BTreeMap::new();
-    let mut own_callees: Vec<usize> = Vec::new();
-    let mut callee_pos_map: BTreeMap<usize, usize> = BTreeMap::new();
-    let mut has_cross_return_call = false;
-    let bytes = body.code_bytes;
-    let mut pos = 0usize;
-
-    let register_global =
-        |ty: RustValTy,
-         slot: usize,
-         own_globals: &mut Vec<(RustValTy, usize)>,
-         pos_map: &mut BTreeMap<(RustValTy, usize), usize>|
-         -> usize {
-            if let Some(&existing) = pos_map.get(&(ty, slot)) {
-                return existing;
-            }
-            let next_idx = own_globals.len();
-            own_globals.push((ty, slot));
-            pos_map.insert((ty, slot), next_idx);
-            next_idx
-        };
-
-    while pos < bytes.len() {
-        let opcode = read_byte(bytes, &mut pos)?;
-        hasher.update([opcode]);
-        match opcode {
-            0x02 | 0x03 | 0x04 => {
-                let bt = read_blocktype(bytes, &mut pos)?;
-                let (b_params, b_results) = match bt {
-                    WasmBlockType::Empty => (Vec::new(), Vec::new()),
-                    WasmBlockType::ValType(b) => {
-                        (Vec::new(), vec![RustValTy::from_wire_byte(b)?])
-                    }
-                    WasmBlockType::TypeIdx(idx) => {
-                        let s = block_types
-                            .get(usize::try_from(idx)?)
-                            .with_context(|| {
-                                format!(
-                                    "WASM blocktype index {idx} out of bounds"
-                                )
-                            })?;
-                        (s.params.clone(), s.results.clone())
-                    }
-                };
-                hasher.update([0xA0]);
-                hasher.update(u64::try_from(b_params.len())?.to_le_bytes());
-                for p in b_params {
-                    hasher.update([p.wire_tag()]);
-                }
-                hasher.update(u64::try_from(b_results.len())?.to_le_bytes());
-                for r in b_results {
-                    hasher.update([r.wire_tag()]);
-                }
-            }
-            0x0C | 0x0D | 0x20 | 0x21 | 0x22 | 0x25 | 0x26 | 0x3F | 0x40 => {
-                let v = read_uleb_u32(bytes, &mut pos)?;
-                hasher.update(v.to_le_bytes());
-            }
-            0x0E => {
-                let count = read_uleb_u32(bytes, &mut pos)?;
-                hasher.update(count.to_le_bytes());
-                for _ in 0..count {
-                    hasher
-                        .update(read_uleb_u32(bytes, &mut pos)?.to_le_bytes());
-                }
-                hasher.update(read_uleb_u32(bytes, &mut pos)?.to_le_bytes());
-            }
-            0x10 | 0x12 => {
-                let target_idx =
-                    usize::try_from(read_uleb_u32(bytes, &mut pos)?)?;
-                if target_idx == fn_idx {
-                    hasher.update([0x01]);
-                } else if Some(target_idx) == cap_yield_func_idx {
-                    hasher.update([0x02]);
-                } else {
-                    if opcode == 0x12 {
-                        has_cross_return_call = true;
-                    }
-                    let callee_sig =
-                        fn_sigs.get(target_idx).with_context(|| {
-                            format!(
-                                "WASM callee index {target_idx} out of bounds"
-                            )
-                        })?;
-                    let local_c_pos = if let Some(&existing) =
-                        callee_pos_map.get(&target_idx)
-                    {
-                        existing
-                    } else {
-                        let next_c = own_callees.len();
-                        own_callees.push(target_idx);
-                        callee_pos_map.insert(target_idx, next_c);
-                        next_c
-                    };
-                    hasher.update([0x04]);
-                    hasher.update(u32::try_from(local_c_pos)?.to_le_bytes());
-                    hasher.update(
-                        u64::try_from(callee_sig.params.len())?.to_le_bytes(),
-                    );
-                    for p in &callee_sig.params {
-                        hasher.update([p.wire_tag()]);
-                    }
-                    hasher.update(
-                        u64::try_from(callee_sig.results.len())?.to_le_bytes(),
-                    );
-                    for r in &callee_sig.results {
-                        hasher.update([r.wire_tag()]);
-                    }
-                }
-            }
-            0x11 | 0x13 | 0xD2 => return Ok(None),
-            0x1C => {
-                let count = read_uleb_u32(bytes, &mut pos)?;
-                hasher.update(count.to_le_bytes());
-                for _ in 0..count {
-                    hasher.update([read_byte(bytes, &mut pos)?]);
-                }
-            }
-            0x23 | 0x24 => {
-                let g_idx = usize::try_from(read_uleb_u32(bytes, &mut pos)?)?;
-                let slot = global_slots.get(g_idx).with_context(|| {
-                    format!("WASM global index {g_idx} out of bounds")
-                })?;
-                match slot {
-                    GlobalSlot::HeapPtr => {
-                        hasher.update([0x10]);
-                    }
-                    GlobalSlot::Typed(ty, per_type_slot) => {
-                        let mapped_pos = register_global(
-                            *ty,
-                            *per_type_slot,
-                            &mut own_globals,
-                            &mut global_pos_map,
-                        );
-                        hasher.update([0x11, ty.wire_tag()]);
-                        hasher.update(u32::try_from(mapped_pos)?.to_le_bytes());
-                    }
-                }
-            }
-            0x28..=0x3E => {
-                let (mem_idx, offset) = read_memarg(bytes, &mut pos)?;
-                hasher.update(u32::try_from(mem_idx)?.to_le_bytes());
-                hasher.update(offset.to_le_bytes());
-            }
-            0x41 => {
-                hasher.update(read_sleb_i32(bytes, &mut pos)?.to_le_bytes());
-            }
-            0x42 | 0xD0 => {
-                hasher.update(read_sleb_i64(bytes, &mut pos)?.to_le_bytes());
-            }
-            0x43 => {
-                let end = pos
-                    .checked_add(4)
-                    .context("Unexpected EOF reading f32.const")?;
-                let slice = bytes
-                    .get(pos..end)
-                    .context("Unexpected EOF reading f32.const")?;
-                pos = end;
-                hasher.update(slice);
-            }
-            0x44 => {
-                let end = pos
-                    .checked_add(8)
-                    .context("Unexpected EOF reading f64.const")?;
-                let slice = bytes
-                    .get(pos..end)
-                    .context("Unexpected EOF reading f64.const")?;
-                pos = end;
-                hasher.update(slice);
-            }
-            0xFC => {
-                let subop = read_uleb_u32(bytes, &mut pos)?;
-                hasher.update(subop.to_le_bytes());
-                match subop {
-                    0..=7 => {}
-                    8 | 9 | 12 | 13 => return Ok(None),
-                    10 | 14 => {
-                        hasher.update(
-                            read_uleb_u32(bytes, &mut pos)?.to_le_bytes(),
-                        );
-                        hasher.update(
-                            read_uleb_u32(bytes, &mut pos)?.to_le_bytes(),
-                        );
-                    }
-                    11 | 15 | 16 | 17 => {
-                        hasher.update(
-                            read_uleb_u32(bytes, &mut pos)?.to_le_bytes(),
-                        );
-                    }
-                    other => {
-                        bail!(
-                            "Unsupported 0xFC sub-opcode {other} in native substitute transpiler"
-                        );
-                    }
-                }
-            }
-            0xFD => {
-                bail!(
-                    "WebAssembly SIMD (0xFD) instructions are not supported in native substitutes"
-                );
-            }
-            _ => {}
-        }
-    }
-
-    hasher.update(u64::try_from(own_globals.len())?.to_le_bytes());
-    for &(g_ty, _) in &own_globals {
-        hasher.update([g_ty.wire_tag()]);
-    }
-    Ok(Some(FuncNormalizedInfo {
-        hash: hasher.finalize().into(),
-        own_globals,
-        own_callees,
-        has_cross_return_call,
-    }))
-}
-
-fn compute_module_normalized_info(
-    code_bodies: &[CodeBodyRaw<'_>],
-    fn_sigs: &[FnSigInfo],
-    block_types: &[FnSigInfo],
-    global_slots: &[GlobalSlot],
-    cap_yield_func_idx: Option<usize>,
-) -> Result<Vec<Option<FuncNormalizedInfo>>> {
-    let mut info: Vec<Option<FuncNormalizedInfo>> =
-        Vec::with_capacity(code_bodies.len());
-    for (fn_idx, body) in code_bodies.iter().enumerate() {
-        if Some(fn_idx) == cap_yield_func_idx {
-            info.push(None);
-            continue;
-        }
-        let sig = fn_sigs
-            .get(fn_idx)
-            .with_context(|| format!("Function signature {fn_idx} missing"))?;
-        info.push(canonicalize_and_hash_function(
-            fn_idx,
-            sig,
-            body,
-            fn_sigs,
-            block_types,
-            global_slots,
-            cap_yield_func_idx,
-        )?);
-    }
-    Ok(info)
 }
 
 fn build_global_slots(
@@ -1454,7 +700,6 @@ fn build_global_slots(
 }
 
 fn analyze_module<'a>(
-    chunk_prefix: &'a str,
     name: &'a str,
     wasm_bytes: &'a [u8],
 ) -> Result<AnalyzedModule<'a>> {
@@ -1495,37 +740,13 @@ fn analyze_module<'a>(
         &block_types,
         cap_yield_func_idx,
     )?;
-    let norm_info = compute_module_normalized_info(
-        &code_bodies,
-        &fn_sigs,
-        &block_types,
-        &global_slots,
-        cap_yield_func_idx,
-    )?;
-
-    let mut per_sig_counts: BTreeMap<String, usize> = BTreeMap::new();
-    let mut bound_idx_by_fn: Vec<Option<(String, usize)>> =
-        Vec::with_capacity(fn_sigs.len());
-    for (fn_idx, sig) in fn_sigs.iter().enumerate() {
-        if Some(fn_idx) == cap_yield_func_idx {
-            bound_idx_by_fn.push(None);
-        } else {
-            let slug = full_fn_sig_slug(sig);
-            let slot_entry = per_sig_counts.entry(slug.clone()).or_insert(0);
-            let assigned = *slot_entry;
-            *slot_entry = assigned.saturating_add(1);
-            bound_idx_by_fn.push(Some((slug, assigned)));
-        }
-    }
 
     let wasm_sha256: [u8; 32] = Sha256::digest(wasm_bytes).into();
     let static_data_end = compute_static_data_end(&parsed);
 
     Ok(AnalyzedModule {
-        chunk_prefix,
         name,
         wasm_sha256,
-        graph_targets: Vec::new(),
         parsed,
         code_bodies,
         initial_memory_pages,
@@ -1543,9 +764,6 @@ fn analyze_module<'a>(
         scc_id: cg.scc_id,
         tail_target_fns: cg.tail_target_fns,
         has_self_tail: cg.has_self_tail,
-        has_local_tail_step: cg.has_local_tail_step,
-        norm_info,
-        bound_idx_by_fn,
     })
 }
 
@@ -1646,126 +864,23 @@ struct CtrlFrame {
     unreachable: bool,
 }
 
-enum BundleCallMode<'a> {
-    StandaloneSingleModule,
-    BundleDescriptorLocal,
-    NormalizedChunkFn {
-        self_symbol_name: &'a str,
-        global_pos_map: BTreeMap<(RustValTy, usize), usize>,
-        callee_pos_map: BTreeMap<usize, usize>,
-    },
-}
-
 fn format_call_invocation(
     target_idx: usize,
     arg_exprs: &[String],
     module: &AnalyzedModule<'_>,
-    call_mode: &BundleCallMode<'_>,
-    caller_fn_idx: Option<usize>,
-    manage_call_depth: bool,
-) -> Result<(String, bool)> {
+) -> String {
     if Some(target_idx) == module.cap_yield_func_idx {
-        return Ok((
-            "{ vm.sync_fast_budget(); let __cap_res = host.request_capability(vm); vm.rearm_fast_budget(); __cap_res }".to_owned(),
-            false,
-        ));
+        return "{ vm.sync_fast_budget(); let __cap_res = host.request_capability(vm); vm.rearm_fast_budget(); __cap_res }".to_owned();
     }
 
-    match call_mode {
-        BundleCallMode::StandaloneSingleModule => {
-            let mut call_args =
-                Vec::with_capacity(arg_exprs.len().saturating_add(2));
-            call_args.push("vm".to_owned());
-            call_args.extend(arg_exprs.iter().cloned());
-            call_args.push("host".to_owned());
-            Ok((
-                format!(
-                    "SubstituteInstance::fn_{target_idx}({})",
-                    call_args.join(", ")
-                ),
-                false,
-            ))
-        }
-        BundleCallMode::BundleDescriptorLocal => {
-            let (sig_slug, bound_idx) = module
-                .bound_idx_by_fn
-                .get(target_idx)
-                .and_then(Option::as_ref)
-                .with_context(|| {
-                    format!(
-                        "Callee fn_{target_idx} missing from module dispatch table"
-                    )
-                })?;
-            let mut call_args =
-                Vec::with_capacity(arg_exprs.len().saturating_add(3));
-            call_args.push("vm".to_owned());
-            call_args.push(format!("{bound_idx}usize"));
-            call_args.extend(arg_exprs.iter().cloned());
-            call_args.push("host".to_owned());
-            let method_prefix = if manage_call_depth {
-                "call_direct"
-            } else {
-                "call_unentered_direct"
-            };
-            Ok((
-                format!(
-                    "DISPATCH.{method_prefix}_{sig_slug}({})",
-                    call_args.join(", ")
-                ),
-                manage_call_depth,
-            ))
-        }
-        BundleCallMode::NormalizedChunkFn {
-            self_symbol_name,
-            callee_pos_map,
-            ..
-        } => {
-            if caller_fn_idx == Some(target_idx) {
-                let mut call_args =
-                    Vec::with_capacity(arg_exprs.len().saturating_add(5));
-                call_args.push("vm".to_owned());
-                call_args.push("dispatch".to_owned());
-                call_args.push("g_map".to_owned());
-                call_args.push("c_map".to_owned());
-                call_args.extend(arg_exprs.iter().cloned());
-                call_args.push("host".to_owned());
-                return Ok((
-                    format!(
-                        "Self::{self_symbol_name}({})",
-                        call_args.join(", ")
-                    ),
-                    false,
-                ));
-            }
-            let local_c_pos = callee_pos_map
-                .get(&target_idx)
-                .copied()
-                .with_context(|| {
-                    format!(
-                        "Normalized function missing local callee slot for fn_{target_idx}"
-                    )
-                })?;
-            let callee_sig =
-                module.fn_sigs.get(target_idx).with_context(|| {
-                    format!("Callee signature fn_{target_idx} out of bounds")
-                })?;
-            let sig_slug = full_fn_sig_slug(callee_sig);
-            let mut call_args =
-                Vec::with_capacity(arg_exprs.len().saturating_add(4));
-            call_args.push("vm".to_owned());
-            call_args.push("c_map".to_owned());
-            call_args.push(format!("{local_c_pos}usize"));
-            call_args.extend(arg_exprs.iter().cloned());
-            call_args.push("host".to_owned());
-            Ok((
-                format!(
-                    "dispatch.call_{sig_slug}({})",
-                    call_args.join(", ")
-                ),
-                true,
-            ))
-        }
-    }
+    let mut call_args = Vec::with_capacity(arg_exprs.len().saturating_add(2));
+    call_args.push("vm".to_owned());
+    call_args.extend(arg_exprs.iter().cloned());
+    call_args.push("host".to_owned());
+    format!(
+        "SubstituteInstance::fn_{target_idx}({})",
+        call_args.join(", ")
+    )
 }
 
 #[derive(Debug, Clone)]
@@ -1783,7 +898,6 @@ struct FuncLowerer<'a> {
     fn_idx: usize,
     fn_results: Vec<RustValTy>,
     module: &'a AnalyzedModule<'a>,
-    call_mode: &'a BundleCallMode<'a>,
     locals: Vec<RustValTy>,
     num_params: usize,
     val_stack: Vec<StackVal>,
@@ -1801,7 +915,6 @@ impl<'a> FuncLowerer<'a> {
     fn new(
         fn_idx: usize,
         module: &'a AnalyzedModule<'a>,
-        call_mode: &'a BundleCallMode<'a>,
         is_cross_tail_step: bool,
         use_self_tail_loop: bool,
     ) -> Result<Self> {
@@ -1834,7 +947,6 @@ impl<'a> FuncLowerer<'a> {
             fn_idx,
             fn_results,
             module,
-            call_mode,
             locals,
             num_params,
             val_stack: Vec::new(),
@@ -2114,17 +1226,7 @@ impl<'a> FuncLowerer<'a> {
         };
         if self.is_cross_tail_step {
             let ret_slug = ret_sig_slug(&self.fn_results);
-            match self.call_mode {
-                BundleCallMode::StandaloneSingleModule => {
-                    format!("TailStep_{ret_slug}::Done({inner})")
-                }
-                BundleCallMode::BundleDescriptorLocal
-                | BundleCallMode::NormalizedChunkFn { .. } => {
-                    format!(
-                        "ctb_wasm_substitutes_dispatch::TailStep_{ret_slug}::Done({inner})"
-                    )
-                }
-            }
+            format!("TailStep_{ret_slug}::Done({inner})")
         } else {
             inner
         }
@@ -2823,18 +1925,12 @@ impl<'a> FuncLowerer<'a> {
                     arg_exprs.push(self.pop_expr(Some(pt))?.0);
                 }
                 arg_exprs.reverse();
-                let (expr, managed) = format_call_invocation(
-                    fn_idx,
-                    &arg_exprs,
-                    self.module,
-                    self.call_mode,
-                    Some(self.fn_idx),
-                    true,
-                )?;
+                let expr =
+                    format_call_invocation(fn_idx, &arg_exprs, self.module);
                 self.emit_call_and_push_results(
                     &expr,
                     &callee_sig.results,
-                    managed,
+                    false,
                 );
             }
             0x11 => {
@@ -2882,14 +1978,11 @@ impl<'a> FuncLowerer<'a> {
                     if cand_sig.params == expected_sig.params
                         && cand_sig.results == expected_sig.results
                     {
-                        let (cand_call, _) = format_call_invocation(
+                        let cand_call = format_call_invocation(
                             cand_idx,
                             &temps,
                             self.module,
-                            self.call_mode,
-                            None,
-                            false,
-                        )?;
+                        );
                         self.emit_line_at(
                             indent.saturating_add(1),
                             &format!("{cand_idx}u32 => {cand_call},"),
@@ -2962,89 +2055,33 @@ impl<'a> FuncLowerer<'a> {
                     let done_expr = self.return_expr_from_slots(&[]);
                     self.emit_line(&format!("return Ok({done_expr});"));
                 } else {
-                    match self.call_mode {
-                        BundleCallMode::StandaloneSingleModule => {
-                            let caller_scc =
-                                self.module.scc_id.get(self.fn_idx);
-                            let target_scc = self.module.scc_id.get(target_idx);
-                            if caller_scc == target_scc {
-                                let ret_slug =
-                                    ret_sig_slug(&callee_sig.results);
-                                let arg_str = temps.join(", ");
-                                if self.is_cross_tail_step {
-                                    self.emit_line(&format!(
-                                        "return Ok(TailStep_{ret_slug}::Tail(TailTarget_{ret_slug}::Func{target_idx}({arg_str})));"
-                                    ));
-                                } else {
-                                    self.emit_line(&format!(
-                                        "return SubstituteInstance::tail_dispatch_{ret_slug}(vm, TailStep_{ret_slug}::Tail(TailTarget_{ret_slug}::Func{target_idx}({arg_str})), host);"
-                                    ));
-                                }
-                            } else {
-                                let (call_expr, _) = format_call_invocation(
-                                    target_idx,
-                                    &temps,
-                                    self.module,
-                                    self.call_mode,
-                                    Some(self.fn_idx),
-                                    false,
-                                )?;
-                                if self.is_cross_tail_step {
-                                    let ret_slug =
-                                        ret_sig_slug(&callee_sig.results);
-                                    self.emit_line(&format!(
-                                        "return {call_expr}.map(TailStep_{ret_slug}::Done);"
-                                    ));
-                                } else {
-                                    self.emit_line(&format!(
-                                        "return {call_expr};"
-                                    ));
-                                }
-                            }
-                        }
-                        BundleCallMode::NormalizedChunkFn {
-                            callee_pos_map,
-                            ..
-                        } => {
-                            let local_c_pos = callee_pos_map
-                                .get(&target_idx)
-                                .copied()
-                                .with_context(|| {
-                                    format!(
-                                        "Normalized function missing local callee slot for tail fn_{target_idx}"
-                                    )
-                                })?;
-                            let callee_sig_slug = full_fn_sig_slug(&callee_sig);
-                            let mut tail_args =
-                                Vec::with_capacity(temps.len().saturating_add(2));
-                            tail_args.push("c_map".to_owned());
-                            tail_args.push(format!("{local_c_pos}usize"));
-                            tail_args.extend(temps);
+                    let caller_scc = self.module.scc_id.get(self.fn_idx);
+                    let target_scc = self.module.scc_id.get(target_idx);
+                    if caller_scc == target_scc {
+                        let ret_slug = ret_sig_slug(&callee_sig.results);
+                        let arg_str = temps.join(", ");
+                        if self.is_cross_tail_step {
                             self.emit_line(&format!(
-                                "return dispatch.tail_step_{callee_sig_slug}({});",
-                                tail_args.join(", ")
+                                "return Ok(TailStep_{ret_slug}::Tail(TailTarget_{ret_slug}::Func{target_idx}({arg_str})));"
+                            ));
+                        } else {
+                            self.emit_line(&format!(
+                                "return SubstituteInstance::tail_dispatch_{ret_slug}(vm, TailStep_{ret_slug}::Tail(TailTarget_{ret_slug}::Func{target_idx}({arg_str})), host);"
                             ));
                         }
-                        BundleCallMode::BundleDescriptorLocal => {
-                            let (callee_sig_slug, bound_idx) = self
-                                .module
-                                .bound_idx_by_fn
-                                .get(target_idx)
-                                .and_then(Option::as_ref)
-                                .with_context(|| {
-                                    format!(
-                                        "Tail callee fn_{target_idx} missing from module dispatch table"
-                                    )
-                                })?;
+                    } else {
+                        let call_expr = format_call_invocation(
+                            target_idx,
+                            &temps,
+                            self.module,
+                        );
+                        if self.is_cross_tail_step {
                             let ret_slug = ret_sig_slug(&callee_sig.results);
-                            let mut variant_args =
-                                Vec::with_capacity(temps.len().saturating_add(1));
-                            variant_args.push(format!("{bound_idx}usize"));
-                            variant_args.extend(temps);
                             self.emit_line(&format!(
-                                "return Ok(ctb_wasm_substitutes_dispatch::TailStep_{ret_slug}::Call_{callee_sig_slug}({}));",
-                                variant_args.join(", ")
+                                "return {call_expr}.map(TailStep_{ret_slug}::Done);"
                             ));
+                        } else {
+                            self.emit_line(&format!("return {call_expr};"));
                         }
                     }
                 }
@@ -3087,119 +2124,54 @@ impl<'a> FuncLowerer<'a> {
                 let ret_slug = ret_sig_slug(&expected_sig.results);
                 let arg_str = temps.join(", ");
                 let indent = self.current_indent();
-                match self.call_mode {
-                    BundleCallMode::StandaloneSingleModule => {
-                        if self.is_cross_tail_step {
-                            self.emit_line(&format!(
-                                "return match {target_var} {{"
-                            ));
-                            for (cand_idx, cand_sig) in
-                                self.module.fn_sigs.iter().enumerate()
-                            {
-                                if cand_sig.params == expected_sig.params
-                                    && cand_sig.results == expected_sig.results
-                                {
-                                    self.emit_line_at(
-                                        indent.saturating_add(1),
-                                        &format!(
-                                            "{cand_idx}u32 => Ok(TailStep_{ret_slug}::Tail(TailTarget_{ret_slug}::Func{cand_idx}({arg_str}))),"
-                                        ),
-                                    );
-                                }
-                            }
-                            self.emit_line_at(
-                                indent.saturating_add(1),
-                                "_ => Err(WasmTrap::IndirectCallTypeMismatch),",
-                            );
-                            self.emit_line("};");
-                        } else {
-                            let step_var = self.alloc_temp();
-                            self.emit_line(&format!(
-                                "let {step_var} = match {target_var} {{"
-                            ));
-                            for (cand_idx, cand_sig) in
-                                self.module.fn_sigs.iter().enumerate()
-                            {
-                                if cand_sig.params == expected_sig.params
-                                    && cand_sig.results == expected_sig.results
-                                {
-                                    self.emit_line_at(
-                                        indent.saturating_add(1),
-                                        &format!(
-                                            "{cand_idx}u32 => TailStep_{ret_slug}::Tail(TailTarget_{ret_slug}::Func{cand_idx}({arg_str})),"
-                                        ),
-                                    );
-                                }
-                            }
-                            self.emit_line_at(
-                                indent.saturating_add(1),
-                                "_ => return Err(WasmTrap::IndirectCallTypeMismatch),",
-                            );
-                            self.emit_line("};");
-                            self.emit_line(&format!(
-                                "return SubstituteInstance::tail_dispatch_{ret_slug}(vm, {step_var}, host);"
-                            ));
-                        }
-                    }
-                    BundleCallMode::BundleDescriptorLocal => {
-                        self.emit_line(&format!(
-                            "return match {target_var} {{"
-                        ));
-                        for (cand_idx, cand_sig) in
-                            self.module.fn_sigs.iter().enumerate()
+                if self.is_cross_tail_step {
+                    self.emit_line(&format!("return match {target_var} {{"));
+                    for (cand_idx, cand_sig) in
+                        self.module.fn_sigs.iter().enumerate()
+                    {
+                        if cand_sig.params == expected_sig.params
+                            && cand_sig.results == expected_sig.results
                         {
-                            if cand_sig.params == expected_sig.params
-                                && cand_sig.results == expected_sig.results
-                            {
-                                if Some(cand_idx)
-                                    == self.module.cap_yield_func_idx
-                                {
-                                    let done_expr =
-                                        self.return_expr_from_slots(&[]);
-                                    self.emit_line_at(
-                                        indent.saturating_add(1),
-                                        &format!(
-                                            "{cand_idx}u32 => {{ vm.sync_fast_budget(); let __cap_res = host.request_capability(vm); vm.rearm_fast_budget(); __cap_res?; Ok({done_expr}) }},"
-                                        ),
-                                    );
-                                } else {
-                                    let (cand_sig_slug, bound_idx) = self
-                                        .module
-                                        .bound_idx_by_fn
-                                        .get(cand_idx)
-                                        .and_then(Option::as_ref)
-                                        .with_context(|| {
-                                            format!(
-                                                "Indirect tail callee fn_{cand_idx} missing from module dispatch table"
-                                            )
-                                        })?;
-                                    let mut variant_args = Vec::with_capacity(
-                                        temps.len().saturating_add(1),
-                                    );
-                                    variant_args
-                                        .push(format!("{bound_idx}usize"));
-                                    variant_args.extend(temps.iter().cloned());
-                                    self.emit_line_at(
-                                        indent.saturating_add(1),
-                                        &format!(
-                                            "{cand_idx}u32 => Ok(ctb_wasm_substitutes_dispatch::TailStep_{ret_slug}::Call_{cand_sig_slug}({})),",
-                                            variant_args.join(", ")
-                                        ),
-                                    );
-                                }
-                            }
+                            self.emit_line_at(
+                                indent.saturating_add(1),
+                                &format!(
+                                    "{cand_idx}u32 => Ok(TailStep_{ret_slug}::Tail(TailTarget_{ret_slug}::Func{cand_idx}({arg_str}))),"
+                                ),
+                            );
                         }
-                        self.emit_line_at(
-                            indent.saturating_add(1),
-                            "_ => Err(WasmTrap::IndirectCallTypeMismatch),",
-                        );
-                        self.emit_line("};");
                     }
-                    BundleCallMode::NormalizedChunkFn { .. } => {
-                        bail!(
-                            "NormalizedChunkFn cannot contain return_call_indirect (0x13)"
-                        );
+                    self.emit_line_at(
+                        indent.saturating_add(1),
+                        "_ => Err(WasmTrap::IndirectCallTypeMismatch),",
+                    );
+                    self.emit_line("};");
+                } else {
+                    let step_var = self.alloc_temp();
+                    self.emit_line(&format!(
+                        "let {step_var} = match {target_var} {{"
+                    ));
+                    for (cand_idx, cand_sig) in
+                        self.module.fn_sigs.iter().enumerate()
+                    {
+                        if cand_sig.params == expected_sig.params
+                            && cand_sig.results == expected_sig.results
+                        {
+                            self.emit_line_at(
+                                indent.saturating_add(1),
+                                &format!(
+                                    "{cand_idx}u32 => TailStep_{ret_slug}::Tail(TailTarget_{ret_slug}::Func{cand_idx}({arg_str})),"
+                                ),
+                            );
+                        }
                     }
+                    self.emit_line_at(
+                        indent.saturating_add(1),
+                        "_ => return Err(WasmTrap::IndirectCallTypeMismatch),",
+                    );
+                    self.emit_line("};");
+                    self.emit_line(&format!(
+                        "return SubstituteInstance::tail_dispatch_{ret_slug}(vm, {step_var}, host);"
+                    ));
                 }
                 self.set_unreachable()?;
             }
@@ -3288,27 +2260,8 @@ impl<'a> FuncLowerer<'a> {
                         self.push_impure(RustValTy::I32, "vm.heap_ptr");
                     }
                     GlobalSlot::Typed(ty, per_type_slot) => {
-                        let expr = if let BundleCallMode::NormalizedChunkFn {
-                            global_pos_map,
-                            ..
-                        } = self.call_mode
-                        {
-                            let param_pos = global_pos_map
-                                .get(&(*ty, *per_type_slot))
-                                .copied()
-                                .context(
-                                    "Normalized global.get slot missing",
-                                )?;
-                            format!(
-                                "vm.get_mapped_{}(g_map, {param_pos}usize)?",
-                                ty.slug()
-                            )
-                        } else {
-                            format!(
-                                "vm.get_{}({per_type_slot}usize)?",
-                                ty.slug()
-                            )
-                        };
+                        let expr =
+                            format!("vm.get_{}({per_type_slot}usize)?", ty.slug());
                         self.push_impure(*ty, &expr);
                     }
                 }
@@ -3327,27 +2280,10 @@ impl<'a> FuncLowerer<'a> {
                     }
                     GlobalSlot::Typed(ty, per_type_slot) => {
                         let (val, _, _, _) = self.pop_expr(Some(*ty))?;
-                        if let BundleCallMode::NormalizedChunkFn {
-                            global_pos_map,
-                            ..
-                        } = self.call_mode
-                        {
-                            let param_pos = global_pos_map
-                                .get(&(*ty, *per_type_slot))
-                                .copied()
-                                .context(
-                                    "Normalized global.set slot missing",
-                                )?;
-                            self.emit_line(&format!(
-                                "vm.set_mapped_{}(g_map, {param_pos}usize, {val})?;",
-                                ty.slug()
-                            ));
-                        } else {
-                            self.emit_line(&format!(
-                                "vm.set_{}({per_type_slot}usize, {val})?;",
-                                ty.slug()
-                            ));
-                        }
+                        self.emit_line(&format!(
+                            "vm.set_{}({per_type_slot}usize, {val})?;",
+                            ty.slug()
+                        ));
                     }
                 }
             }
@@ -4387,23 +3323,7 @@ fn emit_struct_and_instantiate(
         .iter()
         .map(|b| format!("0x{b:02x}"))
         .collect();
-    let graph_targets_ref = if module.graph_targets.is_empty() {
-        "&[]".to_owned()
-    } else {
-        let mut items: Vec<String> =
-            Vec::with_capacity(module.graph_targets.len());
-        for &(gid, rev) in &module.graph_targets {
-            let rev_hex: Vec<String> =
-                rev.iter().map(|b| format!("0x{b:02x}")).collect();
-            items.push(format!("    ({gid}u128, [{}]),", rev_hex.join(", ")));
-        }
-        let _ = writeln!(
-            out,
-            "const GRAPH_TARGETS: &[(u128, [u8; 32])] = &[\n{}\n];\n",
-            items.join("\n")
-        );
-        "GRAPH_TARGETS".to_owned()
-    };
+    let graph_targets_ref = "&[]";
     let _ = writeln!(
         out,
         "const MODULE_META: SubstituteModuleMeta = SubstituteModuleMeta {{\n\
@@ -4547,7 +3467,6 @@ fn emit_struct_and_instantiate(
 fn emit_trait_impl(
     out: &mut String,
     module: &AnalyzedModule<'_>,
-    call_mode: &BundleCallMode<'_>,
     emit_item_allows: bool,
 ) -> Result<()> {
     if emit_item_allows {
@@ -4634,14 +3553,7 @@ fn emit_trait_impl(
     match module.parsed.start_func {
         Some(start_u32) => {
             let start_idx = usize::try_from(start_u32)?;
-            let (start_call, _) = format_call_invocation(
-                start_idx,
-                &[],
-                module,
-                call_mode,
-                None,
-                false,
-            )?;
+            let start_call = format_call_invocation(start_idx, &[], module);
             let _ = writeln!(
                 out,
                 "    fn call_start(&mut self, host: &mut dyn WasmSubstituteHost) -> std::result::Result<(), WasmTrap> {{\n\
@@ -4671,14 +3583,8 @@ fn emit_trait_impl(
             vec!["in_ptr".to_owned(), "in_len".to_owned()]
         }
     };
-    let (entry_call, _) = format_call_invocation(
-        module.entry_idx,
-        &raw_entry_args,
-        module,
-        call_mode,
-        None,
-        false,
-    )?;
+    let entry_call =
+        format_call_invocation(module.entry_idx, &raw_entry_args, module);
     let entry_body = match module.entry_sig {
         EntrySignatureKind::UnitToI32 | EntrySignatureKind::I32PairToI32 => {
             entry_call
@@ -4708,7 +3614,6 @@ fn emit_local_functions_impl(
     out: &mut String,
     module: &AnalyzedModule<'_>,
     local_fn_indices: &[usize],
-    call_mode: &BundleCallMode<'_>,
     emit_item_allows: bool,
 ) -> Result<()> {
     if local_fn_indices.is_empty() {
@@ -4728,18 +3633,7 @@ fn emit_local_functions_impl(
             .get(fn_idx)
             .context("Function signature out of bounds during emission")?;
         let ret_slug = ret_sig_slug(&sig.results);
-        let is_cross_tail_step = match call_mode {
-            BundleCallMode::StandaloneSingleModule => {
-                module.tail_target_fns.contains(&fn_idx)
-            }
-            BundleCallMode::BundleDescriptorLocal
-            | BundleCallMode::NormalizedChunkFn { .. } => *module
-                .has_local_tail_step
-                .get(fn_idx)
-                .context(
-                    "Function index out of bounds in has_local_tail_step",
-                )?,
-        };
+        let is_cross_tail_step = module.tail_target_fns.contains(&fn_idx);
         let use_self_tail = *module
             .has_self_tail
             .get(fn_idx)
@@ -4757,27 +3651,12 @@ fn emit_local_functions_impl(
         forward_args.push("host".to_owned());
 
         let ret_ty = ret_type_expr(&sig.results);
-        let mut lowerer = FuncLowerer::new(
-            fn_idx,
-            module,
-            call_mode,
-            is_cross_tail_step,
-            use_self_tail,
-        )?;
+        let mut lowerer =
+            FuncLowerer::new(fn_idx, module, is_cross_tail_step, use_self_tail)?;
         let lowered_body = lowerer.lower_body(body.code_bytes)?;
 
         if is_cross_tail_step {
-            let step_ret_ty = match call_mode {
-                BundleCallMode::StandaloneSingleModule => {
-                    format!("TailStep_{ret_slug}")
-                }
-                BundleCallMode::BundleDescriptorLocal
-                | BundleCallMode::NormalizedChunkFn { .. } => {
-                    format!(
-                        "ctb_wasm_substitutes_dispatch::TailStep_{ret_slug}"
-                    )
-                }
-            };
+            let step_ret_ty = format!("TailStep_{ret_slug}");
             out.push_str("    #[inline(never)]\n");
             let _ = writeln!(
                 out,
@@ -4787,9 +3666,6 @@ fn emit_local_functions_impl(
             out.push_str(&lowered_body);
             out.push_str("    }\n\n");
 
-            if !matches!(call_mode, BundleCallMode::StandaloneSingleModule) {
-                out.push_str("    #[inline(never)]\n");
-            }
             let _ = writeln!(
                 out,
                 "    fn fn_{fn_idx}({}) -> std::result::Result<{ret_ty}, WasmTrap> {{",
@@ -4800,26 +3676,13 @@ fn emit_local_functions_impl(
                 "        let step = SubstituteInstance::fn_{fn_idx}_step({});",
                 forward_args.join(", ")
             );
-            match call_mode {
-                BundleCallMode::StandaloneSingleModule => {
-                    let _ = writeln!(
-                        out,
-                        "        SubstituteInstance::tail_dispatch_{ret_slug}(vm, step?, host)"
-                    );
-                }
-                BundleCallMode::BundleDescriptorLocal
-                | BundleCallMode::NormalizedChunkFn { .. } => {
-                    let _ = writeln!(
-                        out,
-                        "        DISPATCH.trampoline_{ret_slug}(vm, step?, host)"
-                    );
-                }
-            }
+            let _ = writeln!(
+                out,
+                "        SubstituteInstance::tail_dispatch_{ret_slug}(vm, step?, host)"
+            );
             out.push_str("    }\n\n");
         } else {
-            if !matches!(call_mode, BundleCallMode::StandaloneSingleModule)
-                || body.code_bytes.len() > INLINE_NEVER_BYTECODE_THRESHOLD
-            {
+            if body.code_bytes.len() > INLINE_NEVER_BYTECODE_THRESHOLD {
                 out.push_str("    #[inline(never)]\n");
             }
             let _ = writeln!(
@@ -4852,15 +3715,8 @@ fn emit_standalone_module_source(
     );
 
     let all_fn_indices: Vec<usize> = (0..module.code_bodies.len()).collect();
-    let call_mode = BundleCallMode::StandaloneSingleModule;
-    emit_local_functions_impl(
-        &mut out,
-        module,
-        &all_fn_indices,
-        &call_mode,
-        true,
-    )?;
-    emit_trait_impl(&mut out, module, &call_mode, true)?;
+    emit_local_functions_impl(&mut out, module, &all_fn_indices, true)?;
+    emit_trait_impl(&mut out, module, true)?;
 
     let _ = writeln!(
         out,
@@ -4877,1236 +3733,6 @@ fn emit_standalone_module_source(
     Ok(out)
 }
 
-fn encode_hex_prefix_lower(bytes: &[u8], hex_chars: usize) -> String {
-    let mut out = String::with_capacity(hex_chars);
-    for &b in bytes {
-        if out.len() >= hex_chars {
-            break;
-        }
-        let _ = write!(out, "{b:02x}");
-    }
-    out.truncate(hex_chars);
-    out
-}
-
-fn validate_bundle_chunk_prefix(prefix: &str) -> Result<()> {
-    ensure!(
-        !prefix.is_empty(),
-        "Substitute bundle chunk prefix must not be empty"
-    );
-    ensure!(
-        prefix != "registry" && !prefix.starts_with("shared_"),
-        "Reserved substitute bundle chunk prefix '{prefix}'"
-    );
-    ensure!(
-        !prefix.starts_with('_') && !prefix.ends_with('_'),
-        "Substitute bundle chunk prefix '{prefix}' must not start or end with '_'"
-    );
-    ensure!(
-        prefix
-            .chars()
-            .all(|c| c.is_ascii_alphanumeric() || c == '_'),
-        "Substitute bundle chunk prefix '{prefix}' contains invalid characters"
-    );
-    Ok(())
-}
-
-fn emit_bundle_descriptor_body(
-    module: &AnalyzedModule<'_>,
-    norm_by_hash: &BTreeMap<[u8; 32], NormalizedFnTarget>,
-) -> Result<String> {
-    let mut inner =
-        String::with_capacity(module.code_bodies.len().saturating_mul(128));
-    emit_data_and_elem_consts(&mut inner, &module.parsed);
-
-    let mut local_fn_indices: Vec<usize> = Vec::new();
-    for fn_idx in 0..module.code_bodies.len() {
-        if Some(fn_idx) == module.cap_yield_func_idx {
-            continue;
-        }
-        if let Some(Some(norm)) = module.norm_info.get(fn_idx) {
-            if !norm.own_globals.is_empty() {
-                let g_vals: Vec<String> = norm
-                    .own_globals
-                    .iter()
-                    .map(|&(_ty, slot)| format!("{slot}usize"))
-                    .collect();
-                let _ = writeln!(
-                    inner,
-                    "const FN_{fn_idx}_GLOBALS: &[usize] = &[{}];",
-                    g_vals.join(", ")
-                );
-            }
-            if !norm.own_callees.is_empty() {
-                let mut c_vals: Vec<String> =
-                    Vec::with_capacity(norm.own_callees.len());
-                for &callee_fn_idx in &norm.own_callees {
-                    let (_, bound_idx) = module
-                        .bound_idx_by_fn
-                        .get(callee_fn_idx)
-                        .and_then(Option::as_ref)
-                        .with_context(|| {
-                            format!(
-                                "Normalized callee fn_{callee_fn_idx} missing bound dispatch slot"
-                            )
-                        })?;
-                    c_vals.push(format!("{bound_idx}usize"));
-                }
-                let _ = writeln!(
-                    inner,
-                    "const FN_{fn_idx}_CALLEES: &[usize] = &[{}];",
-                    c_vals.join(", ")
-                );
-            }
-        } else {
-            local_fn_indices.push(fn_idx);
-            let sig = module
-                .fn_sigs
-                .get(fn_idx)
-                .context("Local function signature out of bounds")?;
-            let has_local_step = *module
-                .has_local_tail_step
-                .get(fn_idx)
-                .context(
-                    "Function index out of bounds in has_local_tail_step",
-                )?;
-            let mut adapter_params = vec![
-                "vm: &mut SubstituteVm".to_owned(),
-                "_dispatch: &'static ctb_wasm_substitutes_dispatch::ModuleDispatch".to_owned(),
-                "_g_map: &'static [usize]".to_owned(),
-                "_c_map: &'static [usize]".to_owned(),
-            ];
-            let mut fwd_args =
-                Vec::with_capacity(sig.params.len().saturating_add(2));
-            fwd_args.push("vm".to_owned());
-            for (i, pt) in sig.params.iter().enumerate() {
-                adapter_params.push(format!("p{i}: {}", pt.rust_ty()));
-                fwd_args.push(format!("p{i}"));
-            }
-            adapter_params.push("host: &mut dyn WasmSubstituteHost".to_owned());
-            fwd_args.push("host".to_owned());
-            let ret_ty = ret_type_expr(&sig.results);
-            let params_joined = adapter_params.join(", ");
-            let args_joined = fwd_args.join(", ");
-            let _ = writeln!(
-                inner,
-                "fn bound_adapter_{fn_idx}({params_joined}) -> std::result::Result<{ret_ty}, WasmTrap> {{\n    SubstituteInstance::fn_{fn_idx}({args_joined})\n}}\n",
-            );
-            if has_local_step {
-                let ret_slug = ret_sig_slug(&sig.results);
-                let _ = writeln!(
-                    inner,
-                    "fn bound_step_adapter_{fn_idx}({params_joined}) -> std::result::Result<ctb_wasm_substitutes_dispatch::TailStep_{ret_slug}, WasmTrap> {{\n    SubstituteInstance::fn_{fn_idx}_step({args_joined})\n}}\n",
-                );
-            }
-        }
-    }
-
-    let module_sig_slugs: BTreeSet<String> = module
-        .bound_idx_by_fn
-        .iter()
-        .flatten()
-        .map(|(s, _)| s.clone())
-        .collect();
-
-    for sig_slug in &module_sig_slugs {
-        let mut entries: Vec<String> = Vec::new();
-        for fn_idx in 0..module.fn_sigs.len() {
-            let Some((f_slug, _)) =
-                module.bound_idx_by_fn.get(fn_idx).and_then(Option::as_ref)
-            else {
-                continue;
-            };
-            if f_slug != sig_slug {
-                continue;
-            }
-            if let Some(Some(norm)) = module.norm_info.get(fn_idx) {
-                let target =
-                    norm_by_hash.get(&norm.hash).with_context(|| {
-                        format!(
-                            "Normalized hash missing for fn_{fn_idx} in '{}'",
-                            module.name
-                        )
-                    })?;
-                let g_ref = if norm.own_globals.is_empty() {
-                    "&[]".to_owned()
-                } else {
-                    format!("FN_{fn_idx}_GLOBALS")
-                };
-                let c_ref = if norm.own_callees.is_empty() {
-                    "&[]".to_owned()
-                } else {
-                    format!("FN_{fn_idx}_CALLEES")
-                };
-                let dep_stem = target
-                    .rust_mod_ident
-                    .strip_prefix("c_")
-                    .with_context(|| {
-                        format!(
-                            "Unexpected shard mod ident '{}'",
-                            target.rust_mod_ident
-                        )
-                    })?;
-                let fn_path = format!(
-                    "{}::ChunkFns::{}",
-                    shard_crate_ident(dep_stem),
-                    target.symbol_name
-                );
-                let step_ref = if target.has_step {
-                    format!("Some({fn_path}_step)")
-                } else {
-                    "None".to_owned()
-                };
-                entries.push(format!(
-                    "    ctb_wasm_substitutes_dispatch::Bound_{sig_slug} {{ func: {fn_path}, step: {step_ref}, globals: {g_ref}, callees: {c_ref} }},",
-                ));
-            } else {
-                let has_local_step = *module
-                    .has_local_tail_step
-                    .get(fn_idx)
-                    .context(
-                        "Function index out of bounds in has_local_tail_step",
-                    )?;
-                let step_ref = if has_local_step {
-                    format!("Some(bound_step_adapter_{fn_idx})")
-                } else {
-                    "None".to_owned()
-                };
-                entries.push(format!(
-                    "    ctb_wasm_substitutes_dispatch::Bound_{sig_slug} {{ func: bound_adapter_{fn_idx}, step: {step_ref}, globals: &[], callees: &[] }},"
-                ));
-            }
-        }
-        if !entries.is_empty() {
-            let sig_upper = sig_slug.to_ascii_uppercase();
-            let _ = writeln!(
-                inner,
-                "static BOUND_SIG_{sig_upper}: &[ctb_wasm_substitutes_dispatch::Bound_{sig_slug}] = &[\n{}\n];\n",
-                entries.join("\n")
-            );
-        }
-    }
-
-    if module_sig_slugs.is_empty() {
-        inner.push_str(
-            "static DISPATCH: ctb_wasm_substitutes_dispatch::ModuleDispatch = ctb_wasm_substitutes_dispatch::ModuleDispatch::EMPTY;\n\n",
-        );
-    } else {
-        inner.push_str(
-            "static DISPATCH: ctb_wasm_substitutes_dispatch::ModuleDispatch = ctb_wasm_substitutes_dispatch::ModuleDispatch {\n",
-        );
-        for sig_slug in &module_sig_slugs {
-            let sig_upper = sig_slug.to_ascii_uppercase();
-            let _ =
-                writeln!(inner, "    sig_{sig_slug}: BOUND_SIG_{sig_upper},");
-        }
-        inner.push_str(
-            "    ..ctb_wasm_substitutes_dispatch::ModuleDispatch::EMPTY\n};\n\n",
-        );
-    }
-
-    emit_struct_and_instantiate(&mut inner, module, false)?;
-    let call_mode = BundleCallMode::BundleDescriptorLocal;
-    emit_local_functions_impl(
-        &mut inner,
-        module,
-        &local_fn_indices,
-        &call_mode,
-        false,
-    )?;
-    emit_trait_impl(&mut inner, module, &call_mode, false)?;
-
-    let _ = writeln!(
-        inner,
-        "#[must_use]\n\
-         pub fn descriptor() -> WasmSubstituteDescriptor {{\n\
-         \x20   WasmSubstituteDescriptor {{\n\
-         \x20       meta: MODULE_META,\n\
-         \x20       instantiate: instantiate_substitute,\n\
-         \x20   }}\n\
-         }}"
-    );
-
-    Ok(inner)
-}
-
-fn lower_normalized_chunk_fn(
-    symbol_name: &str,
-    module: &AnalyzedModule<'_>,
-    fn_idx: usize,
-) -> Result<(String, bool)> {
-    let body = module
-        .code_bodies
-        .get(fn_idx)
-        .context("Representative code body out of bounds")?;
-    let sig = module
-        .fn_sigs
-        .get(fn_idx)
-        .context("Representative signature out of bounds")?;
-    let norm = module
-        .norm_info
-        .get(fn_idx)
-        .and_then(Option::as_ref)
-        .context("Normalized function missing metadata")?;
-
-    let mut global_pos_map: BTreeMap<(RustValTy, usize), usize> =
-        BTreeMap::new();
-    for (pos, &g_key) in norm.own_globals.iter().enumerate() {
-        global_pos_map.insert(g_key, pos);
-    }
-    let mut callee_pos_map: BTreeMap<usize, usize> = BTreeMap::new();
-    for (pos, &c_idx) in norm.own_callees.iter().enumerate() {
-        callee_pos_map.insert(c_idx, pos);
-    }
-    let call_mode = BundleCallMode::NormalizedChunkFn {
-        self_symbol_name: symbol_name,
-        global_pos_map,
-        callee_pos_map,
-    };
-
-    let use_self_tail = *module
-        .has_self_tail
-        .get(fn_idx)
-        .context("Function index out of bounds in has_self_tail")?;
-    let has_step = norm.has_cross_return_call;
-    let mut lowerer = FuncLowerer::new(
-        fn_idx,
-        module,
-        &call_mode,
-        has_step,
-        use_self_tail,
-    )?;
-    let lowered_body = lowerer.lower_body(body.code_bytes)?;
-
-    let mut params_decl = vec![
-        "vm: &mut SubstituteVm".to_owned(),
-        "dispatch: &'static ctb_wasm_substitutes_dispatch::ModuleDispatch"
-            .to_owned(),
-        "g_map: &'static [usize]".to_owned(),
-        "c_map: &'static [usize]".to_owned(),
-    ];
-    let mut fwd_args = vec![
-        "vm".to_owned(),
-        "dispatch".to_owned(),
-        "g_map".to_owned(),
-        "c_map".to_owned(),
-    ];
-    for (i, pt) in sig.params.iter().enumerate() {
-        params_decl.push(format!("p{i}: {}", pt.rust_ty()));
-        fwd_args.push(format!("p{i}"));
-    }
-    params_decl.push("host: &mut dyn WasmSubstituteHost".to_owned());
-    fwd_args.push("host".to_owned());
-
-    let ret_ty = ret_type_expr(&sig.results);
-    let params_joined = params_decl.join(", ");
-    let mut out = String::with_capacity(lowered_body.len().saturating_add(256));
-    if has_step {
-        let ret_slug = ret_sig_slug(&sig.results);
-        out.push_str("    #[inline(never)]\n");
-        let _ = writeln!(
-            out,
-            "    pub fn {symbol_name}_step({params_joined}) -> std::result::Result<ctb_wasm_substitutes_dispatch::TailStep_{ret_slug}, WasmTrap> {{",
-        );
-        out.push_str(&lowered_body);
-        out.push_str("    }\n\n");
-
-        out.push_str("    #[inline(never)]\n");
-        let _ = writeln!(
-            out,
-            "    pub fn {symbol_name}({params_joined}) -> std::result::Result<{ret_ty}, WasmTrap> {{",
-        );
-        let _ = writeln!(
-            out,
-            "        let step = Self::{symbol_name}_step({})?;",
-            fwd_args.join(", ")
-        );
-        let _ = writeln!(
-            out,
-            "        dispatch.trampoline_{ret_slug}(vm, step, host)"
-        );
-        out.push_str("    }\n\n");
-    } else {
-        out.push_str("    #[inline(never)]\n");
-        let _ = writeln!(
-            out,
-            "    pub fn {symbol_name}({params_joined}) -> std::result::Result<{ret_ty}, WasmTrap> {{",
-        );
-        out.push_str(&lowered_body);
-        out.push_str("    }\n\n");
-    }
-    Ok((out, has_step))
-}
-
-fn emit_chunk_shard_source(
-    file_stem: &str,
-    rendered_fns: &[&str],
-) -> String {
-    let body_bytes: usize = rendered_fns.iter().map(|s| s.len()).sum();
-    let mut out = String::with_capacity(body_bytes.saturating_add(1024));
-    emit_chunk_file_header(&mut out, file_stem);
-    if !rendered_fns.is_empty() {
-        out.push_str(
-            "/// Signature-normalized deduplicated WebAssembly functions first defined in this `.ctbnodes` chunk.\npub struct ChunkFns;\n\n",
-        );
-        out.push_str("impl ChunkFns {\n");
-        for fn_src in rendered_fns {
-            out.push_str(fn_src);
-        }
-        out.push_str("}\n");
-    }
-    out
-}
-
-fn emit_desc_shard_source(
-    file_stem: &str,
-    rendered_descs: &[&str],
-) -> String {
-    let body_bytes: usize = rendered_descs.iter().map(|s| s.len()).sum();
-    let mut out = String::with_capacity(body_bytes.saturating_add(1024));
-    emit_descriptor_file_header(&mut out, file_stem);
-    for (local_desc_idx, body) in rendered_descs.iter().enumerate() {
-        let _ = writeln!(out, "pub mod desc_{local_desc_idx} {{");
-        out.push_str("use super::*;\n\n");
-        out.push_str(body);
-        out.push_str("}\n\n");
-    }
-    out
-}
-
-#[allow(
-    clippy::type_complexity,
-    reason = "Groups return signatures with their ordered `(sig_slug, params)` call variants"
-)]
-fn emit_registry_dispatch_types(
-    reg_out: &mut String,
-    bundle_sigs: &BTreeMap<String, FnSigInfo>,
-) {
-    let mut ret_groups: BTreeMap<
-        String,
-        (Vec<RustValTy>, Vec<(String, Vec<RustValTy>)>),
-    > = BTreeMap::new();
-    for (sig_slug, sig) in bundle_sigs {
-        let ret_slug = ret_sig_slug(&sig.results);
-        ret_groups
-            .entry(ret_slug)
-            .or_insert_with(|| (sig.results.clone(), Vec::new()))
-            .1
-            .push((sig_slug.clone(), sig.params.clone()));
-    }
-
-    for (ret_slug, (results, variants)) in &ret_groups {
-        let ret_ty = ret_type_expr(results);
-        let _ = writeln!(reg_out, "pub enum TailStep_{ret_slug} {{");
-        let _ = writeln!(reg_out, "    Done({ret_ty}),");
-        for (sig_slug, params) in variants {
-            let mut fields = Vec::with_capacity(params.len().saturating_add(1));
-            fields.push("usize".to_owned());
-            for pt in params {
-                fields.push(pt.rust_ty().to_owned());
-            }
-            let _ = writeln!(
-                reg_out,
-                "    Call_{sig_slug}({}),",
-                fields.join(", ")
-            );
-        }
-        reg_out.push_str("}\n\n");
-    }
-
-    for (sig_slug, sig) in bundle_sigs {
-        let mut fn_ptr_params = vec![
-            "&mut SubstituteVm".to_owned(),
-            "&'static ModuleDispatch".to_owned(),
-            "&'static [usize]".to_owned(),
-            "&'static [usize]".to_owned(),
-        ];
-        for pt in &sig.params {
-            fn_ptr_params.push(pt.rust_ty().to_owned());
-        }
-        fn_ptr_params.push("&mut dyn WasmSubstituteHost".to_owned());
-        let ret_ty = ret_type_expr(&sig.results);
-        let ret_slug = ret_sig_slug(&sig.results);
-        let ptr_params_joined = fn_ptr_params.join(", ");
-        let _ = writeln!(
-            reg_out,
-            "pub type Callee_{sig_slug} = fn({ptr_params_joined}) -> std::result::Result<{ret_ty}, WasmTrap>;\n",
-        );
-        let _ = writeln!(
-            reg_out,
-            "pub type StepCallee_{sig_slug} = fn({ptr_params_joined}) -> std::result::Result<TailStep_{ret_slug}, WasmTrap>;\n",
-        );
-        let _ = writeln!(
-            reg_out,
-            "#[derive(Clone, Copy)]\npub struct Bound_{sig_slug} {{\n    pub func: Callee_{sig_slug},\n    pub step: Option<StepCallee_{sig_slug}>,\n    pub globals: &'static [usize],\n    pub callees: &'static [usize],\n}}\n"
-        );
-    }
-
-    reg_out.push_str("pub struct ModuleDispatch {\n");
-    for sig_slug in bundle_sigs.keys() {
-        let _ = writeln!(
-            reg_out,
-            "    pub sig_{sig_slug}: &'static [Bound_{sig_slug}],",
-        );
-    }
-    reg_out.push_str("}\n\n");
-
-    reg_out.push_str("impl ModuleDispatch {\n");
-    if bundle_sigs.is_empty() {
-        reg_out.push_str("    pub const EMPTY: Self = Self {};\n");
-    } else {
-        reg_out.push_str("    pub const EMPTY: Self = Self {\n");
-        for sig_slug in bundle_sigs.keys() {
-            let _ = writeln!(reg_out, "        sig_{sig_slug}: &[],");
-        }
-        reg_out.push_str("    };\n\n");
-    }
-
-    for (ret_slug, (results, variants)) in &ret_groups {
-        let ret_ty = ret_type_expr(results);
-        let _ = writeln!(
-            reg_out,
-            "    #[inline(never)]\n    pub fn trampoline_{ret_slug}(&'static self, vm: &mut SubstituteVm, mut step: TailStep_{ret_slug}, host: &mut dyn WasmSubstituteHost) -> std::result::Result<{ret_ty}, WasmTrap> {{\n        loop {{\n            match step {{\n                TailStep_{ret_slug}::Done(val) => return Ok(val),"
-        );
-        for (sig_slug, params) in variants {
-            let mut pat_vars =
-                Vec::with_capacity(params.len().saturating_add(1));
-            pat_vars.push("bound_idx".to_owned());
-            let mut invoke_args = vec![
-                "vm".to_owned(),
-                "self".to_owned(),
-                "bound.globals".to_owned(),
-                "bound.callees".to_owned(),
-            ];
-            for i in 0..params.len() {
-                let p = format!("p{i}");
-                pat_vars.push(p.clone());
-                invoke_args.push(p);
-            }
-            invoke_args.push("host".to_owned());
-            let pat_joined = pat_vars.join(", ");
-            let invoke_joined = invoke_args.join(", ");
-            let _ = writeln!(
-                reg_out,
-                "                TailStep_{ret_slug}::Call_{sig_slug}({pat_joined}) => {{\n                    let bound = self.sig_{sig_slug}.get(bound_idx).ok_or(WasmTrap::Unreachable)?;\n                    if let Some(step_fn) = bound.step {{\n                        step = step_fn({invoke_joined})?;\n                    }} else {{\n                        return (bound.func)({invoke_joined});\n                    }}\n                }}"
-            );
-        }
-        reg_out.push_str("            }\n        }\n    }\n\n");
-    }
-
-    for (sig_slug, sig) in bundle_sigs {
-        let ret_ty = ret_type_expr(&sig.results);
-        let ret_slug = ret_sig_slug(&sig.results);
-        let mut call_params = vec![
-            "&'static self".to_owned(),
-            "vm: &mut SubstituteVm".to_owned(),
-            "c_map: &'static [usize]".to_owned(),
-            "local_slot: usize".to_owned(),
-        ];
-        let mut direct_params = vec![
-            "&'static self".to_owned(),
-            "vm: &mut SubstituteVm".to_owned(),
-            "bound_idx: usize".to_owned(),
-        ];
-        let mut tail_step_params = vec![
-            "&'static self".to_owned(),
-            "c_map: &'static [usize]".to_owned(),
-            "local_slot: usize".to_owned(),
-        ];
-        let mut invoke_args = vec![
-            "vm".to_owned(),
-            "self".to_owned(),
-            "bound.globals".to_owned(),
-            "bound.callees".to_owned(),
-        ];
-        let mut variant_args = vec!["idx".to_owned()];
-        for (i, pt) in sig.params.iter().enumerate() {
-            let p_decl = format!("p{i}: {}", pt.rust_ty());
-            call_params.push(p_decl.clone());
-            direct_params.push(p_decl.clone());
-            tail_step_params.push(p_decl);
-            invoke_args.push(format!("p{i}"));
-            variant_args.push(format!("p{i}"));
-        }
-        call_params.push("host: &mut dyn WasmSubstituteHost".to_owned());
-        direct_params.push("host: &mut dyn WasmSubstituteHost".to_owned());
-        invoke_args.push("host".to_owned());
-        let invoke_str = invoke_args.join(", ");
-        let direct_joined = direct_params.join(", ");
-        let variant_joined = variant_args.join(", ");
-
-        let _ = writeln!(
-            reg_out,
-            "    #[inline(never)]\n    pub fn call_{sig_slug}({}) -> std::result::Result<{ret_ty}, WasmTrap> {{\n        let idx = *c_map.get(local_slot).ok_or(WasmTrap::Unreachable)?;\n        let bound = self.sig_{sig_slug}.get(idx).ok_or(WasmTrap::Unreachable)?;\n        vm.enter_call()?;\n        let res = (bound.func)({invoke_str});\n        vm.exit_call();\n        res\n    }}\n",
-            call_params.join(", ")
-        );
-        let _ = writeln!(
-            reg_out,
-            "    #[inline(never)]\n    pub fn call_direct_{sig_slug}({direct_joined}) -> std::result::Result<{ret_ty}, WasmTrap> {{\n        let bound = self.sig_{sig_slug}.get(bound_idx).ok_or(WasmTrap::Unreachable)?;\n        vm.enter_call()?;\n        let res = (bound.func)({invoke_str});\n        vm.exit_call();\n        res\n    }}\n",
-        );
-        let _ = writeln!(
-            reg_out,
-            "    #[inline(never)]\n    pub fn call_unentered_direct_{sig_slug}({direct_joined}) -> std::result::Result<{ret_ty}, WasmTrap> {{\n        let bound = self.sig_{sig_slug}.get(bound_idx).ok_or(WasmTrap::Unreachable)?;\n        (bound.func)({invoke_str})\n    }}\n",
-        );
-        let _ = writeln!(
-            reg_out,
-            "    #[inline(always)]\n    pub fn tail_step_{sig_slug}({}) -> std::result::Result<TailStep_{ret_slug}, WasmTrap> {{\n        let idx = *c_map.get(local_slot).ok_or(WasmTrap::Unreachable)?;\n        Ok(TailStep_{ret_slug}::Call_{sig_slug}({variant_joined}))\n    }}\n",
-            tail_step_params.join(", ")
-        );
-    }
-    reg_out.push_str("}\n");
-}
-
-/// Renders `dispatch/dispatch.generated.rs` for the shared
-/// `ctb-wasm-substitutes-dispatch` crate from a merged [`IncrementalBundleState`].
-///
-/// # Errors
-/// Returns an error if any persisted signature slug in `state.sig_slugs` is malformed.
-pub fn emit_dispatch_generated_source(
-    state: &IncrementalBundleState,
-) -> Result<String> {
-    let mut bundle_sigs: BTreeMap<String, FnSigInfo> = BTreeMap::new();
-    for slug in &state.sig_slugs {
-        bundle_sigs.insert(slug.clone(), parse_fn_sig_slug(slug)?);
-    }
-    let mut out = String::new();
-    emit_dispatch_file_header(&mut out);
-    emit_registry_dispatch_types(&mut out, &bundle_sigs);
-    Ok(out)
-}
-
-fn format_byte_array_literal(bytes: &[u8; 32]) -> String {
-    let mut out = String::with_capacity(196);
-    out.push('[');
-    for (idx, &b) in bytes.iter().enumerate() {
-        if idx > 0 {
-            out.push_str(", ");
-        }
-        let _ = write!(out, "0x{b:02x}");
-    }
-    out.push(']');
-    out
-}
-
-fn resolve_descriptor_module_path(rust_mod_ident: &str) -> Result<String> {
-    if rust_mod_ident.starts_with("d_") {
-        return Ok(format!("self::{rust_mod_ident}"));
-    }
-    if let Some(file_stem) = rust_mod_ident.strip_prefix("c_") {
-        return Ok(shard_crate_ident(file_stem));
-    }
-    bail!("Unexpected descriptor module ident '{rust_mod_ident}'")
-}
-
-/// Renders `registry.generated.rs` from a merged [`IncrementalBundleState`] and
-/// optional [`RegistryManifestOptions`].
-///
-/// # Errors
-/// Returns an error if any persisted signature slug or shard identifier is malformed.
-pub fn emit_registry_generated_source(
-    state: &IncrementalBundleState,
-    manifest_opts: &RegistryManifestOptions<'_>,
-) -> Result<String> {
-    for slug in &state.sig_slugs {
-        let _ = parse_fn_sig_slug(slug)?;
-    }
-
-    let mut reg_out = String::new();
-    emit_registry_header(&mut reg_out, manifest_opts);
-    if !state.desc_shards.is_empty() {
-        reg_out.push('\n');
-        for dshard in &state.desc_shards {
-            let _ = writeln!(
-                reg_out,
-                "#[path = \"descriptors/{}.generated.rs\"]\nmod {};",
-                dshard.file_stem, dshard.rust_mod_ident
-            );
-        }
-    }
-    reg_out.push_str("\nfn register_all_substitutes() {\n");
-    for desc in &state.descriptors {
-        let mod_path = resolve_descriptor_module_path(&desc.rust_mod_ident)?;
-        let _ = writeln!(
-            reg_out,
-            "    ctb_wasm_substitute_rt::register_substitute({mod_path}::desc_{}::descriptor());",
-            desc.local_desc_idx
-        );
-    }
-    for alias in &state.aliases {
-        let mod_path = resolve_descriptor_module_path(&alias.rust_mod_ident)?;
-        let _ = writeln!(
-            reg_out,
-            "    ctb_wasm_substitute_rt::register_substitute_graph_target_alias({mod_path}::desc_{}::descriptor(), {}u128, {});",
-            alias.local_desc_idx,
-            alias.target_global_id,
-            format_byte_array_literal(&alias.revision_sha256),
-        );
-    }
-    for span in &state.pin_spans {
-        let mod_path = resolve_descriptor_module_path(&span.rust_mod_ident)?;
-        let _ = writeln!(
-            reg_out,
-            "    ctb_wasm_substitute_rt::register_substitute_bundled_pin_span({mod_path}::desc_{}::descriptor(), {}u128, {}u8, {}u128, {}u128);",
-            span.local_desc_idx,
-            span.target_global_id,
-            span.abi_kind_tag,
-            span.min_pin_node_id,
-            span.max_pin_node_id,
-        );
-    }
-    reg_out.push_str("}\n");
-    if let Some(trailing) = manifest_opts.trailing_manifest_block {
-        if !trailing.starts_with('\n') {
-            reg_out.push('\n');
-        }
-        reg_out.push_str(trailing);
-        if !trailing.ends_with('\n') {
-            reg_out.push('\n');
-        }
-    }
-    Ok(reg_out)
-}
-
-/// Incrementally transpiles newly discovered WebAssembly snapshots (`new_inputs`)
-/// on top of an already-emitted [`IncrementalBundleState`], emitting **only** new
-/// `chunks/<file_stem>/chunk.generated.rs` and `descriptors/<file_stem>.generated.rs`
-/// files without modifying or re-converting prior shards.
-///
-/// # Errors
-/// Returns an error if any chunk prefix or persisted signature slug is invalid,
-/// if any new module fails parsing/validation, or if codegen encounters unsupported opcodes.
-const BASELINE_STAGED_SIG_SLUGS: &[&str] = &[
-    "p_i32_i32_i32_i32_i32_i32_i32_i32_i32_i32_i32_i32_i32_i32_i32_ret_void",
-    "p_i32_i32_i32_i32_i32_i32_i32_i32_i32_i32_i32_i32_i32_i32_ret_i32",
-    "p_i32_i32_i32_i32_i32_i32_i32_i32_i32_i32_i32_i32_i32_i32_ret_void",
-    "p_i32_i32_i32_i32_i32_i32_i32_i32_i32_i32_i32_i32_i32_ret_void",
-    "p_i32_i32_i32_i32_i32_i32_i32_i32_i32_i32_i32_i32_ret_void",
-    "p_i32_i32_i32_i32_i32_i32_i32_i32_i32_i32_i32_ret_i32",
-    "p_i32_i32_i32_i32_i32_i32_i32_i32_i32_i32_i32_ret_void",
-    "p_i32_i32_i32_i32_i32_i32_i32_i32_i32_ret_i32",
-    "p_i32_i32_i32_i32_i32_i32_i32_i32_i32_ret_void",
-    "p_i32_i32_i32_i32_i32_i32_i32_i32_ret_i32",
-    "p_i32_i32_i32_i32_i32_i32_i32_i32_ret_void",
-    "p_i32_i32_i32_i32_i32_i32_i32_ret_i32",
-    "p_i32_i32_i32_i32_i32_i32_i32_ret_void",
-    "p_i32_i32_i32_i32_i32_i32_i64_ret_i32",
-    "p_i32_i32_i32_i32_i32_i32_ret_i32",
-    "p_i32_i32_i32_i32_i32_i32_ret_void",
-    "p_i32_i32_i32_i32_i32_i64_i32_i32_i32_i32_i32_i32_i32_i32_i32_ret_void",
-    "p_i32_i32_i32_i32_i32_i64_i32_i32_i32_i32_i32_i32_i32_i32_ret_void",
-    "p_i32_i32_i32_i32_i32_i64_i32_i32_i32_i32_i32_i32_i32_ret_void",
-    "p_i32_i32_i32_i32_i32_i64_i64_i64_i32_ret_i32",
-    "p_i32_i32_i32_i32_i32_i64_ret_void",
-    "p_i32_i32_i32_i32_i32_ret_i32",
-    "p_i32_i32_i32_i32_i32_ret_void",
-    "p_i32_i32_i32_i32_i64_i64_i64_i32_ret_i32",
-    "p_i32_i32_i32_i32_i64_ret_i32",
-    "p_i32_i32_i32_i32_ret_i32",
-    "p_i32_i32_i32_i32_ret_void",
-    "p_i32_i32_i32_i64_i32_i32_i32_ret_i32",
-    "p_i32_i32_i32_i64_i32_i32_ret_i32",
-    "p_i32_i32_i32_i64_i32_ret_i32",
-    "p_i32_i32_i32_i64_i64_i32_ret_i32",
-    "p_i32_i32_i32_i64_i64_i64_i32_ret_i32",
-    "p_i32_i32_i32_i64_i64_i64_i64_i32_ret_i32",
-    "p_i32_i32_i32_i64_ret_i32",
-    "p_i32_i32_i32_i64_ret_void",
-    "p_i32_i32_i32_ret_i32",
-    "p_i32_i32_i32_ret_void",
-    "p_i32_i32_i64_i32_i32_i32_i32_ret_i32",
-    "p_i32_i32_i64_i32_i32_i32_ret_i32",
-    "p_i32_i32_i64_i32_i32_i64_i32_ret_i32",
-    "p_i32_i32_i64_i32_i32_i64_i64_i32_ret_i32",
-    "p_i32_i32_i64_i32_i32_ret_i32",
-    "p_i32_i32_i64_i32_i64_i64_i32_ret_i32",
-    "p_i32_i32_i64_i32_ret_i32",
-    "p_i32_i32_i64_i64_i32_i32_ret_i32",
-    "p_i32_i32_i64_i64_i32_i64_i64_i32_ret_i32",
-    "p_i32_i32_i64_i64_i32_i64_i64_ret_i32",
-    "p_i32_i32_i64_i64_i32_ret_i32",
-    "p_i32_i32_i64_i64_i64_i32_i32_i32_ret_i32",
-    "p_i32_i32_i64_i64_i64_i32_i32_ret_i32",
-    "p_i32_i32_i64_i64_i64_i32_ret_i32",
-    "p_i32_i32_i64_i64_i64_i64_i64_i32_ret_i32",
-    "p_i32_i32_i64_i64_i64_i64_i64_i64_i32_ret_i32",
-    "p_i32_i32_i64_i64_i64_ret_i32",
-    "p_i32_i32_i64_i64_ret_i32",
-    "p_i32_i32_i64_i64_ret_i64",
-    "p_i32_i32_i64_ret_i32",
-    "p_i32_i32_i64_ret_i64",
-    "p_i32_i32_i64_ret_void",
-    "p_i32_i32_ret_i32",
-    "p_i32_i32_ret_i64",
-    "p_i32_i32_ret_void",
-    "p_i32_i64_i32_i32_i32_i32_i32_i32_i64_i64_ret_i32",
-    "p_i32_i64_i32_i32_i32_i32_i32_i32_ret_i64",
-    "p_i32_i64_i32_i32_i32_i32_i32_i64_i64_ret_i32",
-    "p_i32_i64_i32_i32_i32_i32_i64_i64_ret_i32",
-    "p_i32_i64_i32_i32_i32_i32_ret_i32",
-    "p_i32_i64_i32_i32_i32_i32_ret_i64",
-    "p_i32_i64_i32_i32_i32_ret_i32",
-    "p_i32_i64_i32_i32_i64_i64_ret_i32",
-    "p_i32_i64_i32_i32_ret_i32",
-    "p_i32_i64_i32_i32_ret_i64",
-    "p_i32_i64_i32_i64_i32_i32_i32_ret_i32",
-    "p_i32_i64_i32_i64_i32_i64_i64_ret_i32",
-    "p_i32_i64_i32_i64_i64_ret_i32",
-    "p_i32_i64_i32_i64_ret_i32",
-    "p_i32_i64_i32_ret_i32",
-    "p_i32_i64_i32_ret_i64",
-    "p_i32_i64_i32_ret_void",
-    "p_i32_i64_i64_i32_i32_i64_ret_i32",
-    "p_i32_i64_i64_i32_i32_ret_i64",
-    "p_i32_i64_i64_i32_i64_i32_ret_i32",
-    "p_i32_i64_i64_i32_ret_i32",
-    "p_i32_i64_i64_i32_ret_i64",
-    "p_i32_i64_i64_i32_ret_void",
-    "p_i32_i64_i64_i64_i32_i32_i32_ret_i32",
-    "p_i32_i64_i64_i64_i32_i32_ret_i32",
-    "p_i32_i64_i64_i64_i32_i64_ret_i32",
-    "p_i32_i64_i64_i64_i32_ret_i32",
-    "p_i32_i64_i64_i64_i64_i32_ret_i32",
-    "p_i32_i64_i64_i64_i64_ret_i32",
-    "p_i32_i64_i64_i64_ret_i32",
-    "p_i32_i64_i64_i64_ret_i64",
-    "p_i32_i64_i64_ret_i32",
-    "p_i32_i64_i64_ret_i64",
-    "p_i32_i64_i64_ret_void",
-    "p_i32_i64_ret_i32",
-    "p_i32_i64_ret_i64",
-    "p_i32_i64_ret_void",
-    "p_i32_ret_i32",
-    "p_i32_ret_i64",
-    "p_i32_ret_void",
-    "p_i64_i32_i32_i32_i32_i32_ret_i32",
-    "p_i64_i32_i32_i32_ret_i32",
-    "p_i64_i32_i32_ret_void",
-    "p_i64_i32_ret_i32",
-    "p_i64_i32_ret_i64",
-    "p_i64_i32_ret_void",
-    "p_i64_i64_i32_i32_i32_ret_i32",
-    "p_i64_i64_i32_i32_ret_i32",
-    "p_i64_i64_i32_ret_i32",
-    "p_i64_i64_i32_ret_i64",
-    "p_i64_i64_i64_i64_ret_i32",
-    "p_i64_i64_ret_i32",
-    "p_i64_i64_ret_i64",
-    "p_i64_ret_i32",
-    "p_i64_ret_i64",
-    "p_unit_ret_i32",
-    "p_unit_ret_i64",
-    "p_unit_ret_void",
-];
-
-#[allow(
-    clippy::too_many_lines,
-    reason = "Coordinates incremental Merkle function deduplication, byte-budgeted shard packing, and descriptor separation"
-)]
-pub fn transpile_wasm_bundle_incremental(
-    prior: &IncrementalBundleState,
-    new_inputs: &[SubstituteBundleInput<'_>],
-) -> Result<IncrementalTranspileOutput> {
-    let mut sig_slugs: BTreeSet<String> = prior.sig_slugs.clone();
-    for &base_slug in BASELINE_STAGED_SIG_SLUGS {
-        sig_slugs.insert(String::from(base_slug));
-    }
-    for slug in &sig_slugs {
-        let _ = parse_fn_sig_slug(slug)?;
-    }
-
-    let mut norm_by_hash: BTreeMap<[u8; 32], NormalizedFnTarget> =
-        BTreeMap::new();
-    let mut used_symbol_names: BTreeSet<String> = BTreeSet::new();
-    for entry in &prior.norm_fns {
-        used_symbol_names.insert(entry.symbol_name.clone());
-        norm_by_hash.insert(
-            entry.hash,
-            NormalizedFnTarget {
-                symbol_name: entry.symbol_name.clone(),
-                rust_mod_ident: entry.rust_mod_ident.clone(),
-                has_step: entry.has_step,
-                repr: None,
-            },
-        );
-    }
-
-    let mut existing_desc_by_wasm: BTreeMap<[u8; 32], (String, usize)> =
-        BTreeMap::new();
-    for desc in &prior.descriptors {
-        existing_desc_by_wasm.insert(
-            desc.wasm_sha256,
-            (desc.rust_mod_ident.clone(), desc.local_desc_idx),
-        );
-    }
-
-    let mut next_fn_sub_idx_by_prefix: BTreeMap<String, usize> =
-        BTreeMap::new();
-    for shard in &prior.shards {
-        let candidate_next = shard.sub_idx.saturating_add(1);
-        let slot = next_fn_sub_idx_by_prefix
-            .entry(shard.chunk_prefix.clone())
-            .or_insert(0);
-        if candidate_next > *slot {
-            *slot = candidate_next;
-        }
-    }
-
-    let mut next_desc_sub_idx_by_prefix: BTreeMap<String, usize> =
-        BTreeMap::new();
-    for dshard in &prior.desc_shards {
-        let candidate_next = dshard.sub_idx.saturating_add(1);
-        let slot = next_desc_sub_idx_by_prefix
-            .entry(dshard.chunk_prefix.clone())
-            .or_insert(0);
-        if candidate_next > *slot {
-            *slot = candidate_next;
-        }
-    }
-
-    let mut merged_aliases: Vec<PersistedGraphAliasEntry> =
-        prior.aliases.clone();
-    let mut seen_aliases: BTreeSet<(u128, [u8; 32])> = merged_aliases
-        .iter()
-        .map(|a| (a.target_global_id, a.revision_sha256))
-        .collect();
-
-    let mut mod_idx_by_wasm_sha256: BTreeMap<[u8; 32], usize> = BTreeMap::new();
-    let mut analyzed_modules: Vec<AnalyzedModule<'_>> =
-        Vec::with_capacity(new_inputs.len());
-    for input in new_inputs {
-        validate_bundle_chunk_prefix(input.chunk_prefix)?;
-        let digest: [u8; 32] = Sha256::digest(input.wasm_bytes).into();
-        if let Some((mod_ident, local_desc_idx)) =
-            existing_desc_by_wasm.get(&digest)
-        {
-            if let Some((tid, rev)) = input.graph_target
-                && seen_aliases.insert((tid, rev))
-            {
-                merged_aliases.push(PersistedGraphAliasEntry {
-                    rust_mod_ident: mod_ident.clone(),
-                    local_desc_idx: *local_desc_idx,
-                    target_global_id: tid,
-                    revision_sha256: rev,
-                });
-            }
-            continue;
-        }
-        if let Some(&existing_idx) = mod_idx_by_wasm_sha256.get(&digest) {
-            if let Some(gt) = input.graph_target
-                && let Some(existing_mod) =
-                    analyzed_modules.get_mut(existing_idx)
-                && !existing_mod.graph_targets.contains(&gt)
-            {
-                existing_mod.graph_targets.push(gt);
-            }
-            continue;
-        }
-        let mut analyzed =
-            analyze_module(input.chunk_prefix, input.label, input.wasm_bytes)?;
-        if let Some(gt) = input.graph_target {
-            analyzed.graph_targets.push(gt);
-        }
-        let assigned_idx = analyzed_modules.len();
-        analyzed_modules.push(analyzed);
-        mod_idx_by_wasm_sha256.insert(digest, assigned_idx);
-    }
-
-    let mut first_repr: BTreeMap<[u8; 32], (usize, usize)> = BTreeMap::new();
-    let mut fn_hashes_by_prefix: BTreeMap<String, Vec<[u8; 32]>> =
-        BTreeMap::new();
-    let mut desc_mods_by_prefix: BTreeMap<String, Vec<usize>> = BTreeMap::new();
-
-    for (mod_idx, m) in analyzed_modules.iter().enumerate() {
-        for (fn_idx, sig) in m.fn_sigs.iter().enumerate() {
-            if Some(fn_idx) != m.cap_yield_func_idx {
-                sig_slugs.insert(full_fn_sig_slug(sig));
-            }
-        }
-        for (fn_idx, info_opt) in m.norm_info.iter().enumerate() {
-            if let Some(info) = info_opt
-                && !norm_by_hash.contains_key(&info.hash)
-                && !first_repr.contains_key(&info.hash)
-            {
-                first_repr.insert(info.hash, (mod_idx, fn_idx));
-                fn_hashes_by_prefix
-                    .entry(m.chunk_prefix.to_owned())
-                    .or_default()
-                    .push(info.hash);
-            }
-        }
-        desc_mods_by_prefix
-            .entry(m.chunk_prefix.to_owned())
-            .or_default()
-            .push(mod_idx);
-    }
-
-    let new_norm_hashes: Vec<[u8; 32]> = first_repr.keys().copied().collect();
-    let mut prefix_hex_len = 12usize;
-    for candidate_len in [12usize, 16, 24, 64] {
-        let mut names_check: BTreeSet<String> = used_symbol_names.clone();
-        let all_unique = new_norm_hashes.iter().all(|h| {
-            let sym = format!("f_{}", encode_hex_prefix_lower(h, candidate_len));
-            names_check.insert(sym)
-        });
-        if all_unique {
-            prefix_hex_len = candidate_len;
-            break;
-        }
-    }
-
-    struct LoweredNormFn {
-        hash: [u8; 32],
-        symbol_name: String,
-        has_step: bool,
-        repr: (usize, usize),
-        rendered_src: String,
-    }
-
-    let mut new_shard_files: BTreeMap<String, String> = BTreeMap::new();
-    let mut merged_shards: Vec<PersistedShardEntry> = prior.shards.clone();
-    let mut merged_desc_shards: Vec<PersistedDescShardEntry> =
-        prior.desc_shards.clone();
-    let mut merged_norm_fns: Vec<PersistedNormFnEntry> = prior.norm_fns.clone();
-    let mut merged_descriptors: Vec<PersistedDescriptorEntry> =
-        prior.descriptors.clone();
-
-    let empty_deps: BTreeSet<String> = BTreeSet::new();
-
-    for (chunk_prefix, hashes) in &fn_hashes_by_prefix {
-        // Reason for fallback: chunks with no pre-existing function shards begin at sub-shard 0.
-        let mut sub_idx = next_fn_sub_idx_by_prefix
-            .get(chunk_prefix)
-            .copied()
-            .unwrap_or(0);
-
-        let mut lowered_list: Vec<LoweredNormFn> =
-            Vec::with_capacity(hashes.len());
-        for &hash in hashes {
-            let &(repr_mod_idx, repr_fn_idx) = first_repr
-                .get(&hash)
-                .context("Normalized hash missing representative")?;
-            let hex_prefix = encode_hex_prefix_lower(&hash, prefix_hex_len);
-            let symbol_name = format!("f_{hex_prefix}");
-            used_symbol_names.insert(symbol_name.clone());
-            let module = analyzed_modules
-                .get(repr_mod_idx)
-                .context("Representative module index out of bounds")?;
-            let (rendered_src, has_step) =
-                lower_normalized_chunk_fn(&symbol_name, module, repr_fn_idx)?;
-            lowered_list.push(LoweredNormFn {
-                hash,
-                symbol_name,
-                has_step,
-                repr: (repr_mod_idx, repr_fn_idx),
-                rendered_src,
-            });
-        }
-
-        let mut batch_start = 0usize;
-        while batch_start < lowered_list.len() {
-            let mut batch_end = batch_start;
-            let mut batch_bytes = 0usize;
-            while let Some(item) = lowered_list.get(batch_end) {
-                let count = batch_end.saturating_sub(batch_start);
-                let next_bytes =
-                    batch_bytes.saturating_add(item.rendered_src.len());
-                if count > 0
-                    && (count >= MAX_FUNCS_PER_CHUNK_FILE
-                        || next_bytes > MAX_BYTES_PER_CHUNK_FILE)
-                {
-                    break;
-                }
-                batch_bytes = next_bytes;
-                batch_end = batch_end.saturating_add(1);
-            }
-
-            let file_stem = if sub_idx == 0 {
-                chunk_prefix.clone()
-            } else {
-                format!("{chunk_prefix}_{sub_idx}")
-            };
-            let rust_mod_ident = format!("c_{file_stem}");
-            let batch_slice = lowered_list
-                .get(batch_start..batch_end)
-                .context("Function shard batch slice out of bounds")?;
-            let mut rendered_refs: Vec<&str> =
-                Vec::with_capacity(batch_slice.len());
-            for item in batch_slice {
-                rendered_refs.push(item.rendered_src.as_str());
-                norm_by_hash.insert(
-                    item.hash,
-                    NormalizedFnTarget {
-                        symbol_name: item.symbol_name.clone(),
-                        rust_mod_ident: rust_mod_ident.clone(),
-                        has_step: item.has_step,
-                        repr: Some(item.repr),
-                    },
-                );
-                merged_norm_fns.push(PersistedNormFnEntry {
-                    hash: item.hash,
-                    rust_mod_ident: rust_mod_ident.clone(),
-                    symbol_name: item.symbol_name.clone(),
-                    has_step: item.has_step,
-                });
-            }
-
-            let src = emit_chunk_shard_source(&file_stem, &rendered_refs);
-            let content_sha256: [u8; 32] = Sha256::digest(src.as_bytes()).into();
-            let cargo_toml = emit_chunk_cargo_toml(&file_stem, &empty_deps);
-            merged_shards.push(PersistedShardEntry {
-                chunk_prefix: chunk_prefix.clone(),
-                sub_idx,
-                file_stem: file_stem.clone(),
-                rust_mod_ident,
-                content_sha256,
-                dep_file_stems: BTreeSet::new(),
-            });
-            new_shard_files.insert(
-                format!("chunks/{file_stem}/chunk.generated.rs"),
-                src,
-            );
-            new_shard_files.insert(
-                format!("chunks/{file_stem}/Cargo.toml"),
-                cargo_toml,
-            );
-
-            sub_idx = sub_idx.saturating_add(1);
-            batch_start = batch_end;
-        }
-    }
-
-    for (chunk_prefix, mod_indices) in &desc_mods_by_prefix {
-        // Reason for fallback: chunks with no pre-existing descriptor files begin at sub-shard 0.
-        let mut sub_idx = next_desc_sub_idx_by_prefix
-            .get(chunk_prefix)
-            .copied()
-            .unwrap_or(0);
-
-        let mut rendered_descs: Vec<(usize, String)> =
-            Vec::with_capacity(mod_indices.len());
-        for &mod_idx in mod_indices {
-            let module = analyzed_modules
-                .get(mod_idx)
-                .context("Descriptor module index out of bounds")?;
-            let body = emit_bundle_descriptor_body(module, &norm_by_hash)?;
-            rendered_descs.push((mod_idx, body));
-        }
-
-        let mut batch_start = 0usize;
-        while batch_start < rendered_descs.len() {
-            let mut batch_end = batch_start;
-            let mut batch_bytes = 0usize;
-            while let Some((_, body)) = rendered_descs.get(batch_end) {
-                let count = batch_end.saturating_sub(batch_start);
-                let next_bytes = batch_bytes.saturating_add(body.len());
-                if count > 0
-                    && (count >= MAX_DESCS_PER_DESC_FILE
-                        || next_bytes > MAX_BYTES_PER_DESC_FILE)
-                {
-                    break;
-                }
-                batch_bytes = next_bytes;
-                batch_end = batch_end.saturating_add(1);
-            }
-
-            let file_stem = if sub_idx == 0 {
-                chunk_prefix.clone()
-            } else {
-                format!("{chunk_prefix}_{sub_idx}")
-            };
-            let rust_mod_ident = format!("d_{file_stem}");
-            let batch_slice = rendered_descs
-                .get(batch_start..batch_end)
-                .context("Descriptor batch slice out of bounds")?;
-            let body_refs: Vec<&str> =
-                batch_slice.iter().map(|(_, b)| b.as_str()).collect();
-            let src = emit_desc_shard_source(&file_stem, &body_refs);
-            let content_sha256: [u8; 32] = Sha256::digest(src.as_bytes()).into();
-
-            merged_desc_shards.push(PersistedDescShardEntry {
-                chunk_prefix: chunk_prefix.clone(),
-                sub_idx,
-                file_stem: file_stem.clone(),
-                rust_mod_ident: rust_mod_ident.clone(),
-                content_sha256,
-            });
-            for (local_d, &(mod_idx, _)) in batch_slice.iter().enumerate() {
-                let m = analyzed_modules
-                    .get(mod_idx)
-                    .context("Planned descriptor module index out of bounds")?;
-                merged_descriptors.push(PersistedDescriptorEntry {
-                    wasm_sha256: m.wasm_sha256,
-                    rust_mod_ident: rust_mod_ident.clone(),
-                    local_desc_idx: local_d,
-                });
-            }
-            new_shard_files.insert(
-                format!("descriptors/{file_stem}.generated.rs"),
-                src,
-            );
-
-            sub_idx = sub_idx.saturating_add(1);
-            batch_start = batch_end;
-        }
-    }
-
-    Ok(IncrementalTranspileOutput {
-        new_shard_files,
-        state: IncrementalBundleState {
-            shards: merged_shards,
-            desc_shards: merged_desc_shards,
-            sig_slugs,
-            norm_fns: merged_norm_fns,
-            descriptors: merged_descriptors,
-            aliases: merged_aliases,
-            pin_spans: prior.pin_spans.clone(),
-        },
-    })
-}
-
-/// Transpiles a bundle of uninstrumented canonical WebAssembly snapshots into
-/// uniform `.ctbnodes`-prefixed safe-Rust chunk files (`<chunk_prefix>.generated.rs`)
-/// plus a generated `registry.generated.rs` manifest.
-///
-/// Functions across historical and current snapshots are deduplicated by
-/// signature-normalized SHA-256 (`ctb-wasm-norm-v3`) and dispatched via static
-/// per-module [`ModuleDispatch`] tables with zero leaf-edit hash cascade and
-/// zero cross-revision LLVM inlining hazard.
-///
-/// # Errors
-/// Returns an error if any chunk prefix is invalid, if any module fails parsing
-/// or validation, or if codegen encounters unsupported opcodes.
-pub fn transpile_wasm_bundle_to_safe_rust(
-    inputs: &[SubstituteBundleInput<'_>],
-    input_sha256_hex: Option<&str>,
-) -> Result<BTreeMap<String, String>> {
-    let mut out = transpile_wasm_bundle_incremental(
-        &IncrementalBundleState::default(),
-        inputs,
-    )?;
-    let dispatch_src = emit_dispatch_generated_source(&out.state)?;
-    let reg_src = emit_registry_generated_source(
-        &out.state,
-        &RegistryManifestOptions {
-            input_sha256_hex,
-            ..RegistryManifestOptions::default()
-        },
-    )?;
-    out.new_shard_files.insert(
-        "dispatch/dispatch.generated.rs".to_owned(),
-        dispatch_src,
-    );
-    out.new_shard_files
-        .insert("dispatch/Cargo.toml".to_owned(), emit_dispatch_cargo_toml());
-    out.new_shard_files.insert(
-        "Cargo.toml".to_owned(),
-        emit_umbrella_cargo_toml(&out.state),
-    );
-    out.new_shard_files
-        .insert("registry.generated.rs".to_owned(), reg_src);
-    Ok(out.new_shard_files)
-}
-
 /// Validates whether `wasm_bytes` can be analyzed into a safe-Rust substitute
 /// module (supported imports, value types, opcodes, and `"step"`/`"main"` entry)
 /// without formatting standalone Rust source text.
@@ -6117,7 +3743,7 @@ pub fn validate_wasm_for_substitute(
     name: &str,
     wasm_bytes: &[u8],
 ) -> Result<()> {
-    let _ = analyze_module(name, name, wasm_bytes)?;
+    let _ = analyze_module(name, wasm_bytes)?;
     Ok(())
 }
 
@@ -6133,7 +3759,7 @@ pub fn transpile_wasm_to_safe_rust(
     wasm_bytes: &[u8],
     opts: &TranspileWasmOptions<'_>,
 ) -> Result<String> {
-    let analyzed = analyze_module(opts.name, opts.name, wasm_bytes)?;
+    let analyzed = analyze_module(opts.name, wasm_bytes)?;
     emit_standalone_module_source(&analyzed, opts.input_sha256_hex)
 }
 
@@ -6375,222 +4001,6 @@ mod tests {
     }
 
     #[crate::ctb_test]
-    fn test_transpile_wasm_bundle_merkle_dedup_and_global_remapping()
-    -> Result<()> {
-        // Module A: $cnt at typed i32 slot 0, $__heap_ptr at global 1,
-        // $init_vals sets $cnt, mutual SCC tail-recursive $even/$odd, and
-        // $sum_rec + $work share structure with Module B.
-        let wat_a = r#"(module
-            (memory (export "memory") 1)
-            (global $cnt (mut i32) (i32.const 10))
-            (global $__heap_ptr (export "__heap_ptr") (mut i32) (i32.const 256))
-            (func $init_vals
-                (global.set $cnt (i32.const 20))
-            )
-            (func $even (param $n i32) (result i32)
-                (if (result i32) (i32.eqz (local.get $n))
-                    (then (i32.const 1))
-                    (else (return_call $odd (i32.sub (local.get $n) (i32.const 1))))
-                )
-            )
-            (func $odd (param $n i32) (result i32)
-                (if (result i32) (i32.eqz (local.get $n))
-                    (then (i32.const 0))
-                    (else (return_call $even (i32.sub (local.get $n) (i32.const 1))))
-                )
-            )
-            (func $sum_rec (param $n i32) (param $acc i32) (result i32)
-                (if (result i32) (i32.eqz (local.get $n))
-                    (then (local.get $acc))
-                    (else
-                        (return_call $sum_rec
-                            (i32.sub (local.get $n) (i32.const 1))
-                            (i32.add (local.get $acc) (local.get $n))
-                        )
-                    )
-                )
-            )
-            (func $work (param $x i32) (result i32)
-                (call $init_vals)
-                (block (result i32)
-                    (i32.add (local.get $x) (global.get $cnt))
-                    (global.set $__heap_ptr (i32.add (global.get $__heap_ptr) (i32.const 8)))
-                )
-                (return_call $sum_rec (call $even (i32.const 4)))
-            )
-            (func (export "step") (result i32)
-                (call $init_vals)
-                (i32.add (call $work (i32.const 5)) (global.get $cnt))
-            )
-        )"#;
-
-        // Module B: introduces a leading unique signature ($extra_sig) so all
-        // WASM type indices shift, reorders globals ($__heap_ptr first, extra $pad
-        // at typed slot 0 -> $cnt is typed slot 1!), plus unique step body, while
-        // reusing mutual SCC tail-recursive $even/$odd, $sum_rec, and $work!
-        let wat_b = r#"(module
-            (memory (export "memory") 1)
-            (global $__heap_ptr (export "__heap_ptr") (mut i32) (i32.const 512))
-            (global $pad (mut i32) (i32.const 99))
-            (global $cnt (mut i32) (i32.const 30))
-            (func $extra_sig (param $v i64) (result i64)
-                (i64.add (local.get $v) (i64.const 1))
-            )
-            (func $init_vals_b
-                (global.set $cnt (i32.add (global.get $pad) (i32.const 1)))
-            )
-            (func $even (param $n i32) (result i32)
-                (if (result i32) (i32.eqz (local.get $n))
-                    (then (i32.const 1))
-                    (else (return_call $odd (i32.sub (local.get $n) (i32.const 1))))
-                )
-            )
-            (func $odd (param $n i32) (result i32)
-                (if (result i32) (i32.eqz (local.get $n))
-                    (then (i32.const 0))
-                    (else (return_call $even (i32.sub (local.get $n) (i32.const 1))))
-                )
-            )
-            (func $sum_rec (param $n i32) (param $acc i32) (result i32)
-                (if (result i32) (i32.eqz (local.get $n))
-                    (then (local.get $acc))
-                    (else
-                        (return_call $sum_rec
-                            (i32.sub (local.get $n) (i32.const 1))
-                            (i32.add (local.get $acc) (local.get $n))
-                        )
-                    )
-                )
-            )
-            (func $work (param $x i32) (result i32)
-                (call $init_vals_b)
-                (block (result i32)
-                    (i32.add (local.get $x) (global.get $cnt))
-                    (global.set $__heap_ptr (i32.add (global.get $__heap_ptr) (i32.const 8)))
-                )
-                (return_call $sum_rec (call $even (i32.const 4)))
-            )
-            (func (export "step") (result i32)
-                (call $init_vals_b)
-                (drop (call $extra_sig (i64.const 7)))
-                (i32.mul (call $work (i32.const 6)) (i32.const 2))
-            )
-        )"#;
-
-        let wasm_a = wat_to_wasm(wat_a)?;
-        let wasm_b = wat_to_wasm(wat_b)?;
-        let files = transpile_wasm_bundle_to_safe_rust(
-            &[
-                SubstituteBundleInput {
-                    chunk_prefix: "85899_34592",
-                    label: "85899_34592/rev1",
-                    wasm_bytes: &wasm_a,
-                    graph_target: Some((1936, [0x11; 32])),
-                },
-                SubstituteBundleInput {
-                    chunk_prefix: "85899_34692",
-                    label: "85899_34692/rev2",
-                    wasm_bytes: &wasm_b,
-                    graph_target: Some((2608, [0x22; 32])),
-                },
-            ],
-            Some("bundle123"),
-        )?;
-
-        let keys: Vec<&str> = files.keys().map(String::as_str).collect();
-        assert_eq!(
-            keys,
-            vec![
-                "Cargo.toml",
-                "chunks/85899_34592/Cargo.toml",
-                "chunks/85899_34592/chunk.generated.rs",
-                "chunks/85899_34692/Cargo.toml",
-                "chunks/85899_34692/chunk.generated.rs",
-                "descriptors/85899_34592.generated.rs",
-                "descriptors/85899_34692.generated.rs",
-                "dispatch/Cargo.toml",
-                "dispatch/dispatch.generated.rs",
-                "registry.generated.rs",
-            ]
-        );
-
-        let chunk_a_rs = files
-            .get("chunks/85899_34592/chunk.generated.rs")
-            .context("Missing chunks/85899_34592/chunk.generated.rs")?;
-        let chunk_b_rs = files
-            .get("chunks/85899_34692/chunk.generated.rs")
-            .context("Missing chunks/85899_34692/chunk.generated.rs")?;
-        let desc_a_rs = files
-            .get("descriptors/85899_34592.generated.rs")
-            .context("Missing descriptors/85899_34592.generated.rs")?;
-        let desc_b_rs = files
-            .get("descriptors/85899_34692.generated.rs")
-            .context("Missing descriptors/85899_34692.generated.rs")?;
-        let chunk_b_toml = files
-            .get("chunks/85899_34692/Cargo.toml")
-            .context("Missing chunks/85899_34692/Cargo.toml")?;
-        assert_clean_rust_common(chunk_a_rs);
-        assert_clean_rust_common(chunk_b_rs);
-        assert_clean_rust_common(desc_a_rs);
-        assert_clean_rust_common(desc_b_rs);
-        assert!(!chunk_a_rs.contains("#[allow("));
-        assert!(!chunk_b_rs.contains("#[allow("));
-        assert!(!desc_a_rs.contains("#[allow("));
-        assert!(!desc_b_rs.contains("#[allow("));
-        assert!(chunk_a_rs.contains("pub struct ChunkFns;"));
-        assert!(chunk_b_rs.contains("pub struct ChunkFns;"));
-        assert!(!chunk_a_rs.contains("pub mod desc_0"));
-        assert!(!chunk_b_rs.contains("pub mod desc_0"));
-        assert!(desc_a_rs.contains("pub mod desc_0"));
-        assert!(desc_b_rs.contains("pub mod desc_0"));
-        assert!(chunk_a_rs.contains("vm.heap_ptr"));
-        assert!(chunk_a_rs.contains("'self_tail: loop"));
-        // Zero leaf-edit cascade AND mutual SCC `return_call` deduplication:
-        // `$even`, `$odd`, and `$work` each emit `f_*_step` + `f_*` (3*2 = 6),
-        // plus `$init_vals`, `$sum_rec`, `step_a` (3) = 9 `pub fn f_` in chunk A,
-        // and NONE of `$even`, `$odd`, `$sum_rec`, or `$work` are re-emitted in chunk B
-        // (only 3 new functions: `$extra_sig`, `$init_vals_b`, `step_b`)!
-        assert_eq!(chunk_a_rs.matches("pub fn f_").count(), 9);
-        assert_eq!(chunk_b_rs.matches("pub fn f_").count(), 3);
-        assert!(!chunk_b_rs.contains("'self_tail: loop"));
-        assert!(!chunk_b_rs.contains("vm.heap_ptr"));
-        // Zero cross-shard Cargo dependencies (`chunks/*` compile 100% in parallel);
-        // cross-shard references live in `descriptors/` inside `ctb-wasm-substitutes`.
-        assert!(!chunk_b_toml.contains("ctb-wasm-sub-85899-34592"));
-        assert!(desc_b_rs.contains("ctb_wasm_sub_85899_34592::ChunkFns::f_"));
-        assert!(!desc_a_rs.contains("impl SubstituteInstance"));
-        assert!(!desc_b_rs.contains("impl SubstituteInstance"));
-        // Module A maps `$cnt` to typed i32 slot `0usize`; Module B maps `$cnt` to `1usize`.
-        assert!(desc_a_rs.contains("&[0usize]"));
-        assert!(desc_b_rs.contains("&[1usize]"));
-
-        let dispatch_rs = files
-            .get("dispatch/dispatch.generated.rs")
-            .context("Missing dispatch/dispatch.generated.rs")?;
-        assert!(!dispatch_rs.contains("#[allow("));
-        assert!(dispatch_rs.contains("pub struct ModuleDispatch"));
-        assert!(dispatch_rs.contains("pub enum TailStep_i32"));
-        assert!(dispatch_rs.contains("pub fn trampoline_i32"));
-
-        let reg_rs = files
-            .get("registry.generated.rs")
-            .context("Missing registry.generated.rs")?;
-        assert!(reg_rs.contains("// @generated by ctb-wasm-substitutes-gen"));
-        assert!(reg_rs.contains("// input-sha256: bundle123"));
-        assert!(!reg_rs.contains("#[allow("));
-        assert!(
-            reg_rs.contains("#[path = \"descriptors/85899_34592.generated.rs\"]")
-        );
-        assert!(reg_rs.contains(
-            "register_substitute(self::d_85899_34592::desc_0::descriptor());"
-        ));
-        assert!(reg_rs.contains(
-            "register_substitute(self::d_85899_34692::desc_0::descriptor());"
-        ));
-        Ok(())
-    }
-
-    #[crate::ctb_test]
     fn test_transpile_real_dc_1936_and_f1680_from_seed_graph() -> Result<()> {
         let resolver = default_syntax_resolver();
         let sg = resolver
@@ -6655,112 +4065,4 @@ mod tests {
         Ok(())
     }
 
-    #[crate::ctb_test]
-    fn test_transpile_wasm_bundle_incremental_preserves_prior_shards_and_aliases()
-    -> Result<()> {
-        let wat_a = r#"(module
-            (memory (export "memory") 1)
-            (func $shared_leaf (param $x i32) (result i32)
-                (i32.add (local.get $x) (i32.const 42))
-            )
-            (func (export "step") (result i32)
-                (call $shared_leaf (i32.const 1))
-            )
-        )"#;
-        let wat_b = r#"(module
-            (memory (export "memory") 1)
-            (func $new_sig_i64 (param $v i64) (result i64)
-                (i64.add (local.get $v) (i64.const 9))
-            )
-            (func $shared_leaf (param $x i32) (result i32)
-                (i32.add (local.get $x) (i32.const 42))
-            )
-            (func (export "step") (result i32)
-                (drop (call $new_sig_i64 (i64.const 3)))
-                (call $shared_leaf (i32.const 2))
-            )
-        )"#;
-        let wasm_a = wat_to_wasm(wat_a)?;
-        let wasm_b = wat_to_wasm(wat_b)?;
-
-        let step1 = transpile_wasm_bundle_incremental(
-            &IncrementalBundleState::default(),
-            &[SubstituteBundleInput {
-                chunk_prefix: "85899_34592",
-                label: "85899_34592/a",
-                wasm_bytes: &wasm_a,
-                graph_target: Some((1936, [0x01; 32])),
-            }],
-        )?;
-        assert_eq!(step1.new_shard_files.len(), 3);
-        let desc_a_rs = step1
-            .new_shard_files
-            .get("descriptors/85899_34592.generated.rs")
-            .context("Missing descriptor A")?;
-        assert!(desc_a_rs.contains(
-            "..ctb_wasm_substitutes_dispatch::ModuleDispatch::EMPTY"
-        ));
-
-        // Incremental step 2: pass ONLY `step1.state` (NOT `wasm_a` for chunk A's shard!)
-        // plus `wasm_b` (introducing `i64 -> i64` and sharing `$shared_leaf`) AND a new
-        // graph target alias that compiles to `wasm_a`'s exact bytes!
-        let step2 = transpile_wasm_bundle_incremental(
-            &step1.state,
-            &[
-                SubstituteBundleInput {
-                    chunk_prefix: "85899_34592",
-                    label: "85899_34592/b_same_prefix",
-                    wasm_bytes: &wasm_b,
-                    graph_target: Some((2608, [0x02; 32])),
-                },
-                SubstituteBundleInput {
-                    chunk_prefix: "85899_34692",
-                    label: "85899_34692/alias_to_a",
-                    wasm_bytes: &wasm_a,
-                    graph_target: Some((9999, [0x03; 32])),
-                },
-            ],
-        )?;
-        // Prior shard `85899_34592` is NOT re-emitted; same-prefix overflow
-        // allocates non-destructive sub-shard `85899_34592_1`!
-        assert!(
-            !step2
-                .new_shard_files
-                .contains_key("chunks/85899_34592/chunk.generated.rs")
-        );
-        assert!(
-            !step2
-                .new_shard_files
-                .contains_key("descriptors/85899_34592.generated.rs")
-        );
-        let chunk_a1_rs = step2
-            .new_shard_files
-            .get("chunks/85899_34592_1/chunk.generated.rs")
-            .context("Missing incremental sub-shard 85899_34592_1")?;
-        let desc_a1_rs = step2
-            .new_shard_files
-            .get("descriptors/85899_34592_1.generated.rs")
-            .context("Missing incremental descriptor 85899_34592_1")?;
-        assert_clean_rust_common(chunk_a1_rs);
-        assert_clean_rust_common(desc_a1_rs);
-        // `$shared_leaf` is reused from `ctb_wasm_sub_85899_34592::ChunkFns`, never re-emitted!
-        assert!(desc_a1_rs.contains("ctb_wasm_sub_85899_34592::ChunkFns::f_"));
-        assert_eq!(chunk_a1_rs.matches("pub fn f_").count(), 2);
-
-        let dispatch_rs = emit_dispatch_generated_source(&step2.state)?;
-        assert!(dispatch_rs.contains("pub const EMPTY: Self = Self"));
-        assert!(dispatch_rs.contains("sig_p_i64_ret_i64"));
-
-        let reg_rs = emit_registry_generated_source(
-            &step2.state,
-            &RegistryManifestOptions {
-                input_sha256_hex: Some("inc_hash"),
-                codegen_sha256_hex: Some("cg_hash"),
-                watermark_node_id: Some(8_589_934_692),
-                trailing_manifest_block: None,
-            },
-        )?;
-        assert!(reg_rs.contains("register_substitute_graph_target_alias(self::d_85899_34592::desc_0::descriptor(), 9999u128"));
-        Ok(())
-    }
 }

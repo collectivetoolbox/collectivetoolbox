@@ -222,10 +222,8 @@ pub struct SystemWasmSubstituteTarget {
     pub subject: DcShorthand,
     /// Resolved 128-bit global Document Character ID.
     pub global_id: u128,
-    /// Defining graph value/statement node ID attributing this revision to a `.ctbnodes` chunk.
+    /// Defining graph value/statement node ID of this revision.
     pub defining_node_id: u128,
-    /// Uniform `.ctbnodes` chunk stem (e.g. `"85899_75792"` -> `"85899_75792.generated.rs"`).
-    pub chunk_prefix: String,
     /// How this target should be lowered to an uninstrumented `.wasm` module.
     pub kind: SystemWasmSubstituteTargetKind,
 }
@@ -234,7 +232,7 @@ pub struct SystemWasmSubstituteTarget {
 /// revisions present in an arbitrary [`LedgerNode`] slice.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct GraphWasmSubstituteSnapshot {
-    /// Discovered runnable target and its `.ctbnodes` chunk attribution.
+    /// Discovered runnable target.
     pub target: SystemWasmSubstituteTarget,
     /// Snapshot watermark node ID at which this exact revision closure is evaluated.
     pub pin_node_id: u128,
@@ -245,34 +243,6 @@ pub struct GraphWasmSubstituteSnapshot {
     /// Inclusive `[min_pin_node_id, max_pin_node_id]` spans within the input ledger slice
     /// during which this exact revision closure is active and untouched by subsequent code edits.
     pub active_pin_spans: Vec<(u128, u128)>,
-}
-
-/// Returns the uniform `.ctbnodes` chunk stem (e.g. `"85899_75792"`) owning `node_id`.
-///
-/// System-block node IDs align to `SYSTEM_REGION_START` via [`chunk_filename_for_node_id`];
-/// node IDs in any other graph block align to `MAX_NODES_PER_CHUNK` boundaries via
-/// [`format_chunk_filename`].
-#[must_use]
-pub fn substitute_chunk_prefix_for_node_id(node_id: u128) -> String {
-    let filename =
-        if (SYSTEM_REGION_START..=SYSTEM_REGION_END).contains(&node_id) {
-            chunk_filename_for_node_id(node_id)
-        } else {
-            // Reason for fallback: MAX_NODES_PER_CHUNK is a small usize constant (100) that always fits in u128.
-            let max_u128 = u128::try_from(MAX_NODES_PER_CHUNK).unwrap_or(100);
-            // Reason for fallback: max_u128 >= 1 so checked_div never divides by zero.
-            let chunk_start = node_id
-                .checked_div(max_u128)
-                .unwrap_or(0)
-                .saturating_mul(max_u128);
-            format_chunk_filename(chunk_start)
-        };
-    // Reason for fallback: format_chunk_filename always ends with ".ctbnodes".
-    let stem = filename.strip_suffix(".ctbnodes").unwrap_or(&filename);
-    // Reason for fallback: unsharded root-level chunk filenames contain no '/' directory separator and are already the bare chunk stem.
-    stem.rsplit_once('/')
-        .map_or(stem, |(_, base)| base)
-        .to_owned()
 }
 
 /// Decoupled non-executable metadata attached to a StageL/StageR routine entity
@@ -5932,9 +5902,6 @@ impl SeedGraphIndex {
                 subject: step.subject,
                 global_id: step.subject.to_global_id()?,
                 defining_node_id,
-                chunk_prefix: substitute_chunk_prefix_for_node_id(
-                    defining_node_id,
-                ),
                 kind,
             });
         }
@@ -6033,9 +6000,6 @@ impl SeedGraphIndex {
                 subject: subj,
                 global_id: subj.to_global_id()?,
                 defining_node_id,
-                chunk_prefix: substitute_chunk_prefix_for_node_id(
-                    defining_node_id,
-                ),
                 kind,
             });
         }
@@ -6218,9 +6182,6 @@ impl SeedGraphIndex {
                     subject: subj,
                     global_id: subj_gid,
                     defining_node_id,
-                    chunk_prefix: substitute_chunk_prefix_for_node_id(
-                        defining_node_id,
-                    ),
                     kind,
                 });
                 continue;
@@ -6234,9 +6195,6 @@ impl SeedGraphIndex {
                     subject: subj,
                     global_id: subj_gid,
                     defining_node_id,
-                    chunk_prefix: substitute_chunk_prefix_for_node_id(
-                        defining_node_id,
-                    ),
                     kind: SystemWasmSubstituteTargetKind::ComputableDcDocument,
                 });
             }
@@ -6263,9 +6221,6 @@ impl SeedGraphIndex {
                         subject: subj,
                         global_id: subj.to_global_id()?,
                         defining_node_id: node.id,
-                        chunk_prefix: substitute_chunk_prefix_for_node_id(
-                            node.id,
-                        ),
                         kind:
                             SystemWasmSubstituteTargetKind::StandaloneWasmValueNode {
                                 node_id: node.id,
@@ -7301,8 +7256,7 @@ pub fn first_code_event_node_id_after(
 ///
 /// Every revision closure present across code-touching batch watermarks in `nodes`
 /// (including superseded or retracted historical implementations as well as raw
-/// unowned `Dc 1927..Dc 1928` `.WASM` value nodes) is discovered once and attributed
-/// via [`substitute_chunk_prefix_for_node_id`] to the `.ctbnodes` chunk of its
+/// unowned `Dc 1927..Dc 1928` `.WASM` value nodes) is discovered once with its
 /// defining node ID.
 ///
 /// # Errors
@@ -7702,7 +7656,6 @@ pub fn discover_graph_wasm_substitute_snapshots_filtered_since(
                 subject: subj,
                 global_id: gid,
                 defining_node_id: 0,
-                chunk_prefix: String::new(),
                 kind,
             };
             if include_target(&probe) {
@@ -7725,7 +7678,6 @@ pub fn discover_graph_wasm_substitute_snapshots_filtered_since(
             subject: DcShorthand::Long(raw_id),
             global_id: raw_id,
             defining_node_id: raw_id,
-            chunk_prefix: String::new(),
             kind: SystemWasmSubstituteTargetKind::StandaloneWasmValueNode {
                 node_id: raw_id,
             },
@@ -7842,7 +7794,6 @@ pub fn discover_graph_wasm_substitute_snapshots_filtered_since(
                     subject: DcShorthand::from_global_id(subj_gid),
                     global_id: subj_gid,
                     defining_node_id: 0,
-                    chunk_prefix: String::new(),
                     kind: SystemWasmSubstituteTargetKind::StageRRoutineDcs,
                 };
                 include_target(&probe)
@@ -9521,18 +9472,6 @@ mod tests {
             "Expected standalone computable Dc document idiomatic-hello-world (l8590053886) to be auto-discovered from graph"
         );
         for target in &targets {
-            assert_eq!(
-                target.chunk_prefix,
-                substitute_chunk_prefix_for_node_id(target.defining_node_id),
-                "Expected chunk_prefix to match defining_node_id {}",
-                target.defining_node_id
-            );
-            assert!(
-                target.chunk_prefix.contains('_')
-                    && target.chunk_prefix.len() == 11,
-                "Expected NNNNN_NNNNN .ctbnodes chunk prefix, got {}",
-                target.chunk_prefix
-            );
             assert!(
                 (SYSTEM_REGION_START..=SYSTEM_REGION_END)
                     .contains(&target.defining_node_id)
@@ -9650,13 +9589,10 @@ mod tests {
         let snaps = discover_graph_wasm_substitute_snapshots(&slice)?;
         assert_eq!(snaps.len(), 3);
         assert_eq!(snaps[0].target.subject, subj);
-        assert_eq!(snaps[0].target.chunk_prefix, "85899_34592");
         assert!(!snaps[0].is_head);
         assert_eq!(snaps[1].target.subject, subj);
-        assert_eq!(snaps[1].target.chunk_prefix, "85899_34692");
         assert!(snaps[1].is_head);
         assert_eq!(snaps[2].target.subject, DcShorthand::Long(base + 205));
-        assert_eq!(snaps[2].target.chunk_prefix, "85899_34792");
         assert!(snaps[2].is_head);
 
         let inc_snaps = discover_graph_wasm_substitute_snapshots_since(

@@ -7032,7 +7032,6 @@ fn run_active_converter_step_on_dc_slice_inner(
                         subject: step.subject,
                         global_id: subject_gid,
                         defining_node_id: 0,
-                        chunk_prefix: String::new(),
                         kind: ctb_formats_dcdata::seed_graph::SystemWasmSubstituteTargetKind::WasmConverter {
                             src: step.src,
                             dst: step.dst,
@@ -7081,7 +7080,6 @@ fn run_active_converter_step_on_dc_slice_inner(
                         subject: step.subject,
                         global_id: subject_gid,
                         defining_node_id: 0,
-                        chunk_prefix: String::new(),
                         kind: ctb_formats_dcdata::seed_graph::SystemWasmSubstituteTargetKind::StageLConverter {
                             src: step.src,
                             dst: step.dst,
@@ -7645,7 +7643,6 @@ fn compile_and_cache_stage0_f1683_wasm_bytes(
             subject: f1683_sh,
             global_id: f1683_gid,
             defining_node_id: 0,
-            chunk_prefix: String::new(),
             kind: SystemWasmSubstituteTargetKind::StandaloneWasm,
         };
     let sub_desc =
@@ -7769,7 +7766,6 @@ fn compile_and_cache_stage1_f1684_wasm_bytes(
             subject: f1684_sh,
             global_id: f1684_gid,
             defining_node_id: 0,
-            chunk_prefix: String::new(),
             kind: SystemWasmSubstituteTargetKind::StageLRoutineBytes,
         };
     let sub_desc =
@@ -8645,9 +8641,6 @@ pub fn instantiate_graph_computable_dc_document_session_with_limits_and_backend(
         subject: subj,
         global_id: doc_dc.to_u128(),
         defining_node_id: def_node_id,
-        chunk_prefix: ctb_formats_dcdata::seed_graph::substitute_chunk_prefix_for_node_id(
-            def_node_id,
-        ),
         kind: SystemWasmSubstituteTargetKind::ComputableDcDocument,
     };
     if backend == DcWasmExecutionBackend::Auto
@@ -8732,7 +8725,6 @@ pub fn instantiate_graph_stager_dcs_routine_session_with_limits_and_backend(
                 subject: routine_sh,
                 global_id: routine_dc.to_u128(),
                 defining_node_id: 0,
-                chunk_prefix: String::new(),
                 kind: ctb_formats_dcdata::seed_graph::SystemWasmSubstituteTargetKind::StageRRoutineDcs,
             };
         if let Ok(Some(desc)) =
@@ -9127,8 +9119,8 @@ pub fn compile_system_substitute_target_wasm_bytes(
                 .resolve_wasm_helper_shorthand(target.subject)?
                 .with_context(|| {
                     format!(
-                        "Target {} ({}) missing active standalone WASM decomposition",
-                        target.subject, target.chunk_prefix
+                        "Target {} (l{}) missing active standalone WASM decomposition",
+                        target.subject, target.defining_node_id
                     )
                 })?;
             let doc =
@@ -9138,8 +9130,7 @@ pub fn compile_system_substitute_target_wasm_bytes(
         SystemWasmSubstituteTargetKind::StandaloneWasmValueNode { node_id } => {
             let node = sg.get_active_node(*node_id).with_context(|| {
                 format!(
-                    "Standalone WASM value node l{node_id} ({}) missing from snapshot",
-                    target.chunk_prefix
+                    "Standalone WASM value node l{node_id} missing from snapshot"
                 )
             })?;
             let doc = expand_graph_wasm_shorthands_to_dcmstring(
@@ -9164,15 +9155,15 @@ pub fn compile_system_substitute_target_wasm_bytes(
                 .find(|s| s.subject == target.subject)
                 .with_context(|| {
                     format!(
-                        "WASM converter {} ({} -> {}, {}) missing from System graph",
-                        target.subject, src, dst, target.chunk_prefix
+                        "WASM converter {} ({} -> {}, l{}) missing from System graph",
+                        target.subject, src, dst, target.defining_node_id
                     )
                 })?;
             let ActiveConverterBody::Wasm(tokens) = step.body else {
                 bail!(
-                    "Converter {} ({}) is not a .WASM implementation",
+                    "Converter {} (l{}) is not a .WASM implementation",
                     target.subject,
-                    target.chunk_prefix
+                    target.defining_node_id
                 );
             };
             let doc =
@@ -9244,8 +9235,8 @@ pub fn compile_system_substitute_target_wasm_bytes(
                 )?
                 .with_context(|| {
                     format!(
-                        "Routine {} ({}) missing active decomposition in System graph",
-                        target.subject, target.chunk_prefix
+                        "Routine {} (l{}) missing active decomposition in System graph",
+                        target.subject, target.defining_node_id
                     )
                 })?;
             Ok(compiled.as_ref().clone())
@@ -9257,8 +9248,8 @@ pub fn compile_system_substitute_target_wasm_bytes(
                 )?
                 .with_context(|| {
                     format!(
-                        "Computable Dc document {} ({}) missing active decomposition in System graph",
-                        target.subject, target.chunk_prefix
+                        "Computable Dc document {} (l{}) missing active decomposition in System graph",
+                        target.subject, target.defining_node_id
                     )
                 })?;
             let f1682_dc =
@@ -9436,10 +9427,9 @@ pub fn compile_graph_substitute_snapshot_wasm_bytes_with_cache(
             }
             Err(err) if !snapshot.is_head => {
                 warn_fmt!(
-                    "Skipping historical substitute snapshot {} at l{} ({}): resolver build failed: {err:#}",
+                    "Skipping historical substitute snapshot {} at l{}: resolver build failed: {err:#}",
                     snapshot.target.subject,
-                    snapshot.pin_node_id,
-                    snapshot.target.chunk_prefix
+                    snapshot.pin_node_id
                 );
                 resolver_cache.insert(snapshot.pin_node_id, None);
                 return Ok(None);
@@ -9454,10 +9444,9 @@ pub fn compile_graph_substitute_snapshot_wasm_bytes_with_cache(
         Ok(bytes) => Ok(Some(bytes)),
         Err(err) if !snapshot.is_head => {
             warn_fmt!(
-                "Skipping historical substitute snapshot {} at l{} ({}): {err:#}",
+                "Skipping historical substitute snapshot {} at l{}: {err:#}",
                 snapshot.target.subject,
-                snapshot.pin_node_id,
-                snapshot.target.chunk_prefix
+                snapshot.pin_node_id
             );
             Ok(None)
         }
