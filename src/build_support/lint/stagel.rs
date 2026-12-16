@@ -19,7 +19,7 @@ with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 //! Source linters for StageL 3 (`.sl3`), StageR 3 (`.sr3`), and EM3 (`.em3`),
 //! delegating analysis to the transpiled in-graph `std/formats/stager/lint`
-//! implementation (`super::stagel_linter::bridge_lint_source`):
+//! implementation (`ctb_sub_std_formats::host_bridge::lint_source`):
 //!
 //! 1. **Strict `<= 70`-column & formatting lint (`.sl3` and `.sr3` only, not `.em3`)**:
 //!    - Maximum 70 Unicode scalar columns per line.
@@ -179,7 +179,7 @@ fn collect_lang_files_recursive(
 }
 
 fn decode_raw_lint_items(
-    items: &[super::stagel_linter::RawLintItem],
+    items: &[ctb_sub_std_formats::host_bridge::RawLintItem],
 ) -> Vec<(String, usize, String)> {
     items
         .iter()
@@ -206,11 +206,26 @@ pub fn lint_lang_source(
     kind: LangFileKind,
     content: &str,
 ) -> StagelLintReport {
-    let (counts, lists) = super::stagel_linter::bridge_lint_source(
+    let (counts, lists) = match ctb_sub_std_formats::host_bridge::lint_source(
         kind.bridge_code(),
         rel_path.as_bytes(),
         content.as_bytes(),
-    );
+    ) {
+        Ok(res) => res,
+        Err(trap) => {
+            return StagelLintReport {
+                files_checked: 1,
+                style_and_fn_violations: vec![StagelLintViolation {
+                    file: rel_path.to_owned(),
+                    line: 1,
+                    message: format!(
+                        "in-graph stagel linter substitute unavailable or trapped ({trap:?}); run ./scripts/generate-wasm-substitutes first"
+                    ),
+                }],
+                ..StagelLintReport::default()
+            };
+        }
+    };
     let &[fc, uo_tot, uo_ver] = counts.as_ref() else {
         unreachable!("bridgeLintSource always returns 3 summary counters");
     };
@@ -395,9 +410,25 @@ fn parse_module_deps_for_lint(
 fn std_top_domain_crate_for_ns(ns: &str) -> Option<String> {
     let rest = ns.strip_prefix("std/")?;
     let first = rest.split('/').next()?;
-    if first == "utilities"
-        || first == "bootstrap_bundler"
-        || !rest.contains('/')
+    if matches!(
+        first,
+        "assert"
+            | "bigint"
+            | "bootstrap_bundler"
+            | "bytes"
+            | "dc"
+            | "dc_val"
+            | "dcmst"
+            | "dcs"
+            | "dctf"
+            | "format"
+            | "i128"
+            | "math"
+            | "rat"
+            | "stager3_to_stagel3"
+            | "u128"
+            | "utilities"
+    ) || !rest.contains('/')
     {
         return Some("std::<core>".to_owned());
     }

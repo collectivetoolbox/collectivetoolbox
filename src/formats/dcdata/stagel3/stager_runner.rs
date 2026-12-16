@@ -815,14 +815,19 @@ pub(crate) fn graph_tokens_use_stager(
     seed_graph: &SeedGraphIndex,
     tokens: &[DcChar],
 ) -> Result<bool> {
+    if !stager_host_bridge::HAS_GENERATED_SUBSTITUTES
+        && !super::is_stager_host_bridge_forbidden()
+    {
+        return super::cold_inspect::cold_graph_tokens_use_stager(
+            seed_graph, tokens,
+        );
+    }
     let dctf = encode_tokens_to_dctf(tokens);
     let (ok, uses_sr, err_dctf) =
         with_seed_graph_capability_handler(seed_graph, move || {
             stager_host_bridge::graph_tokens_use_stager(&dctf)
         })?;
-    if !ok {
-        bail!("{}", format_bridge_error_dctf(&err_dctf));
-    }
+    ensure!(ok, "{}", format_bridge_error_dctf(&err_dctf));
     Ok(uses_sr)
 }
 
@@ -831,6 +836,13 @@ pub(crate) fn inspect_standalone_graph_routine(
     seed_graph: &SeedGraphIndex,
     target_sh: DcShorthand,
 ) -> Result<Option<StandaloneGraphRoutineKind>> {
+    if !stager_host_bridge::HAS_GENERATED_SUBSTITUTES
+        && !super::is_stager_host_bridge_forbidden()
+    {
+        return super::cold_inspect::cold_inspect_standalone_graph_routine(
+            seed_graph, target_sh,
+        );
+    }
     let Ok(gid) = target_sh.to_global_id() else {
         return Ok(None);
     };
@@ -839,9 +851,7 @@ pub(crate) fn inspect_standalone_graph_routine(
         with_seed_graph_capability_handler(seed_graph, move || {
             stager_host_bridge::inspect_graph_routine(&dctf)
         })?;
-    if !ok {
-        bail!("{}", format_bridge_error_dctf(&err_dctf));
-    }
+    ensure!(ok, "{}", format_bridge_error_dctf(&err_dctf));
     Ok(match kind_tag {
         1 => Some(StandaloneGraphRoutineKind::StageLBytes),
         2 => Some(StandaloneGraphRoutineKind::StageRBytes),
@@ -1461,7 +1471,7 @@ pub(crate) fn lower_ordered_modules_to_stagel3(
                 let lowered_dctf =
                     stager_host_bridge::lower_stager3_dctf_to_stagel3(
                         &combined_dctf,
-                    );
+                    )?;
                 let lowered_toks = decode_dctf_to_tokens(&lowered_dctf)?;
                 let mods = decode_modules_from_dc_tokens(&lowered_toks).context(
                     "Failed to decode pure StageL 3 modules after StageR lowering",

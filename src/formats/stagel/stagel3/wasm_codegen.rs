@@ -28,6 +28,7 @@ with this program.  If not, see <https://www.gnu.org/licenses/>.
 )]
 use crate::utilities::*;
 
+mod capture_helpers;
 pub mod linker;
 pub mod runner;
 #[cfg(test)]
@@ -56,7 +57,7 @@ use super::ast::{
     SymbolTarget, TernaryOp, TestExpected, TopDecl, TopValueDecl, TypedIntLit,
     UnaryOp,
 };
-use super::rust_codegen::{
+use capture_helpers::{
     analyze_block_captures, sanitize_ident, stagel_params_slug,
     stagel_type_slug, topo_sort_top_values,
 };

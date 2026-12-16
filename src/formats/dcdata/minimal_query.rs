@@ -632,9 +632,17 @@ pub fn eval_seed_graph_capability_dctf(
     let raw_cb: Rc<dyn Fn(&[u8]) -> Vec<u8>> = Rc::new(move |raw_req: &[u8]| {
         eval_raw_only_capability_dctf(&raw_sg_arc, raw_req)
     });
-    let resp_arc = stager_host_bridge::with_capability_handler(raw_cb, move || {
+    let resp_res = stager_host_bridge::with_capability_handler(raw_cb, move || {
         stager_host_bridge::eval_minimal_system_graph_query_dctf(&req_for_eval)
     });
+    let resp_arc = match resp_res {
+        Ok(r) => r,
+        Err(err) => {
+            return encode_tokens_dctf(&encode_error_record_tokens(&format!(
+                "{err:#}"
+            )));
+        }
+    };
     if can_cache_req && resp_arc.len() <= MAX_DC_1939_CACHE_RESP_BYTES {
         let cache = DC_1939_BRIDGE_CACHE.get_or_init(|| {
             std::sync::RwLock::new(std::collections::HashMap::new())

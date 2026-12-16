@@ -19,6 +19,8 @@ with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 //! Overlaid `std/formats/**` native graph substitutes.
 
+pub mod host_bridge;
+
 #[cfg(ctb_has_generated_substitutes)]
 include!(concat!(env!("OUT_DIR"), "/domain_bridge.rs"));
 

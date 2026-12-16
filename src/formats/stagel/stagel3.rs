@@ -36,8 +36,6 @@ use crate::utilities::*;
 pub use ctb_formats_dcdata::stagel3::{
     ast, dc_tokens, eval, parser, seed_linker, stager_host_bridge, validator,
 };
-pub mod rust_codegen;
-pub mod stager_codegen;
 pub mod wasm_codegen;
 
 /// Returns `true` iff `b` belongs to the 32-character StageL 3 intermediate
@@ -545,5 +543,321 @@ v/u32/useIdents u32/in u32/out u32/len u32/type u32/error
             .is_err()
         );
         Ok(())
+    }
+
+    fn collect_lang_files_under(
+        dir: &std::path::Path,
+        out: &mut Vec<std::path::PathBuf>,
+    ) {
+        if !dir.exists() {
+            return;
+        }
+        let mut entries: Vec<_> = std::fs::read_dir(dir)
+            .unwrap()
+            .map(|e| e.unwrap().path())
+            .collect();
+        entries.sort();
+        for p in entries {
+            if p.is_dir() {
+                collect_lang_files_under(&p, out);
+            } else if matches!(
+                p.extension().and_then(|s| s.to_str()),
+                Some("sl3" | "sr3")
+            ) {
+                out.push(p);
+            }
+        }
+    }
+
+    #[crate::ctb_test]
+    fn test_stager_host_bridge_full_corpus_parity() -> Result<()> {
+        use std::sync::Arc;
+
+        let handle = std::thread::Builder::new()
+            .name(String::from("stager_corpus_parity"))
+            .stack_size(64 * 1024 * 1024)
+            .spawn(|| -> Result<()> {
+                let repo_root = ctb_formats_dcdata::find_repository_root()?;
+                let data_src = repo_root.join("src/formats/dcdata/data-src");
+                let mut repo_files = Vec::new();
+                collect_lang_files_under(
+                    &data_src.join("stage_1_impls"),
+                    &mut repo_files,
+                );
+                collect_lang_files_under(
+                    &data_src.join("stage_2_impls"),
+                    &mut repo_files,
+                );
+                collect_lang_files_under(
+                    &data_src.join("impls"),
+                    &mut repo_files,
+                );
+                assert!(
+                    repo_files.len() >= 77,
+                    "Expected >= 77 .sl3/.sr3 files, found {}",
+                    repo_files.len()
+                );
+
+                let sl3_fix =
+                    get_stagel_data("fixtures/sl3/input.sl3").unwrap();
+                let (ok_sl, bridge_sl_fix) =
+                    stager_host_bridge::normalize_sl3(&sl3_fix);
+                assert!(ok_sl);
+                assert_eq!(
+                    bridge_sl_fix.as_ref(),
+                    normalize(&sl3_fix)?.as_slice()
+                );
+
+                let sr3_fix =
+                    get_stagel_data("fixtures/sr3/input.sr3").unwrap();
+                let (ok_sr, bridge_sr_fix) =
+                    stager_host_bridge::normalize_sr3(&sr3_fix);
+                assert!(ok_sr);
+                assert_eq!(
+                    bridge_sr_fix.as_ref(),
+                    normalize_stager3(&sr3_fix)?.as_slice()
+                );
+
+                let (ok_dec, dec_bytes) = stager_host_bridge::decode_sri3_body(
+                    b"A/XGC/XGD/XAA/N/\"//",
+                );
+                assert!(ok_dec);
+                assert_eq!(
+                    dec_bytes.as_ref(),
+                    decode_sli3_byte_literal_body(b"A/XGC/XGD/XAA/N/\"//")?
+                        .as_slice()
+                );
+
+                for bad_sl in [
+                    &b"\"bare dcts\""[..],
+                    &b"add? /x /y.\n"[..],
+                    &b"v/void/bad { ::\n"[..],
+                    &b"t\"abc\""[..],
+                    &b"v/u32/foo-bar :: u32:0.\n"[..],
+                ] {
+                    assert!(!stager_host_bridge::normalize_sl3(bad_sl).0);
+                }
+                for bad_sr in [
+                    &b"\"unclosed"[..],
+                    &b"\"bad /q escape\""[..],
+                    &b"?bad.\n"[..],
+                    &b"foo?bar.\n"[..],
+                    &b"u32?:1.\n"[..],
+                ] {
+                    assert!(!stager_host_bridge::normalize_sr3(bad_sr).0);
+                }
+
+                let mut loaded = Vec::with_capacity(repo_files.len());
+                for p in &repo_files {
+                    let rel = p
+                        .strip_prefix(&repo_root)
+                        .unwrap()
+                        .to_string_lossy()
+                        .replace('\\', "/");
+                    let raw = std::fs::read(p)?;
+                    let is_sr = rel.ends_with(".sr3");
+                    if is_sr {
+                        let (ok, b_norm) =
+                            stager_host_bridge::normalize_sr3(&raw);
+                        let rust_norm = normalize_stager3(&raw);
+                        assert_eq!(
+                            ok,
+                            rust_norm.is_ok(),
+                            "normalize_sr3 ok/err mismatch on {rel}"
+                        );
+                        if let Ok(expected) = rust_norm {
+                            assert_eq!(
+                                b_norm.as_ref(),
+                                expected.as_slice(),
+                                "normalize_sr3 mismatch on {rel}"
+                            );
+                        }
+                    } else {
+                        let (ok, b_norm) =
+                            stager_host_bridge::normalize_sl3(&raw);
+                        let rust_norm = normalize(&raw);
+                        assert_eq!(
+                            ok,
+                            rust_norm.is_ok(),
+                            "normalize_sl3 ok/err mismatch on {rel}"
+                        );
+                        if let Ok(expected) = rust_norm {
+                            assert_eq!(
+                                b_norm.as_ref(),
+                                expected.as_slice(),
+                                "normalize_sl3 mismatch on {rel}"
+                            );
+                        }
+                    }
+                    loaded.push((rel, String::from_utf8(raw)?));
+                }
+
+                let bridge_ws_inputs: Vec<(bool, Arc<[u8]>, Arc<[u8]>)> =
+                    loaded
+                        .iter()
+                        .map(|(rel, src)| {
+                            (
+                                true,
+                                Arc::from(rel.as_bytes()),
+                                Arc::from(src.as_bytes()),
+                            )
+                        })
+                        .collect();
+                let (ws_ok, ws_err) = stager_host_bridge::validate_workspace(
+                    &bridge_ws_inputs,
+                    false,
+                );
+                assert!(
+                    ws_ok,
+                    "bridgeValidateWorkspace failed on repo workspace: {}",
+                    String::from_utf8_lossy(&ws_err)
+                );
+
+                for bad_sr_src in [
+                    "ns bad/m.\npub v/u32/f b/x } /x.\n",
+                    "ns bad/m.\npub v/u32/f option/u32/x\n    match /x\n        case some u32/v: /v.\n",
+                    "ns bad/m.\npub v/u32/f\n    let u32/x.\n    /x.\n",
+                    "ns bad/m.\npub v/l/u8/f\n    let buf/u8/b bufNew u8: u64:1.\n    const l/u8/out bufFreeze /b.\n    bufPush /b u8:1.\n    /out.\n",
+                    "ns bad/m.\npub v/u32/f } fault.\n",
+                    "ns bad/m.\npub v/u32/badSlurpy: u32/x } /x.\n",
+                ] {
+                    let neg_in = [(
+                        true,
+                        Arc::from(&b"bad/m.sr3"[..]),
+                        Arc::from(bad_sr_src.as_bytes()),
+                    )];
+                    assert!(
+                        !stager_host_bridge::validate_workspace(&neg_in, true)
+                            .0,
+                        "Expected bridgeValidateWorkspace to reject:\n{bad_sr_src}"
+                    );
+                }
+
+                for (rel, src) in &loaded {
+                    let is_sr = rel.ends_with(".sr3");
+                    let (p_ok, dctf_arc) =
+                        stager_host_bridge::parse_source_to_module_dc_tokens(
+                            src.as_bytes(),
+                            is_sr,
+                        );
+                    assert!(
+                        p_ok,
+                        "parse_source_to_module_dc_tokens failed on {rel}: {}",
+                        String::from_utf8_lossy(&dctf_arc)
+                    );
+                    let dctf = dctf_arc.to_vec();
+
+                    let (rt_ok, rt_list) =
+                        stager_host_bridge::roundtrip_modules_dc_tokens(&dctf);
+                    assert!(
+                        rt_ok,
+                        "roundtrip_modules_dc_tokens failed on {rel}"
+                    );
+                    assert_eq!(rt_list.len(), 1);
+                    assert_eq!(
+                        rt_list[0].as_ref(),
+                        dctf.as_slice(),
+                        "Token-Dc roundtrip mismatch on {rel}"
+                    );
+
+                    let expected_fmt = if is_sr {
+                        dc_tokens::format_sr3_source_strict(src)?
+                    } else {
+                        dc_tokens::format_sl3_source_strict(src)?
+                    };
+                    let (fmt_ok, actual_fmt_bytes) =
+                        stager_host_bridge::format_module_dc_tokens(
+                            &dctf, is_sr, true,
+                        );
+                    assert!(
+                        fmt_ok,
+                        "format_module_dc_tokens failed on {rel}: {}",
+                        String::from_utf8_lossy(&actual_fmt_bytes)
+                    );
+                    let actual_fmt =
+                        String::from_utf8(actual_fmt_bytes.to_vec())?;
+                    assert_eq!(
+                        actual_fmt, expected_fmt,
+                        "Formatter mismatch on {rel}"
+                    );
+                }
+
+                let mut art_inputs: Vec<(Arc<[u8]>, Arc<[u8]>)> = loaded
+                    .iter()
+                    .map(|(rel, src)| {
+                        (Arc::from(rel.as_bytes()), Arc::from(src.as_bytes()))
+                    })
+                    .collect();
+                let (su_ok, unassigned, su_err) =
+                    stager_host_bridge::scan_unassigned(&art_inputs, false);
+                assert!(
+                    su_ok,
+                    "scan_unassigned failed on repo workspace: {}",
+                    String::from_utf8_lossy(&su_err)
+                );
+                if !unassigned.is_empty() {
+                    let mut per_file: std::collections::BTreeMap<
+                        usize,
+                        Vec<(u64, Arc<[u8]>)>,
+                    > = std::collections::BTreeMap::new();
+                    for (idx, (fidx, line_no, _, _)) in
+                        unassigned.iter().enumerate()
+                    {
+                        let temp_id = 9_500_000_000u128
+                            .saturating_add(u128::try_from(idx).unwrap());
+                        per_file
+                            .entry(usize::try_from(*fidx).unwrap())
+                            .or_default()
+                            .push((
+                                *line_no,
+                                Arc::from(temp_id.to_string().into_bytes()),
+                            ));
+                    }
+                    for (fidx, ins) in per_file {
+                        let (ins_ok, updated) =
+                            stager_host_bridge::insert_dc_directives(
+                                &art_inputs[fidx].1,
+                                &ins,
+                            );
+                        assert!(ins_ok, "insert_dc_directives failed");
+                        art_inputs[fidx].1 = updated;
+                    }
+                }
+                let (art_ok, arts, art_err) =
+                    stager_host_bridge::compile_artifacts(&art_inputs);
+                assert!(
+                    art_ok,
+                    "compile_artifacts failed on repo workspace: {}",
+                    String::from_utf8_lossy(&art_err)
+                );
+                assert!(!arts.is_empty());
+                for art in arts.iter() {
+                    let flags = art[5].first().copied().unwrap_or(0);
+                    let is_pub = (flags & 1) != 0;
+                    let pub_dc_syntax = (flags & 2) != 0;
+                    let is_routine = (flags & 4) != 0;
+                    if is_routine {
+                        let name_bytes = &art[3];
+                        let decomp_dctf = &art[9];
+                        let (rf_ok, _) =
+                            stager_host_bridge::format_routine_decomp_dc_tokens(
+                                decomp_dctf,
+                                name_bytes,
+                                is_pub,
+                                pub_dc_syntax,
+                                &art[0],
+                                false,
+                            );
+                        assert!(
+                            rf_ok,
+                            "format_routine_decomp_dc_tokens failed on {}",
+                            String::from_utf8_lossy(&art[4])
+                        );
+                    }
+                }
+
+                Ok(())
+            })?;
+        handle.join().unwrap()
     }
 }

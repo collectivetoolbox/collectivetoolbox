@@ -14,6 +14,7 @@ test = false
 [dependencies]
 ctb-utilities = { path = "../../utilities" }
 ctb-build-support = { path = "../../build_support" }
+ctb-sub-std-formats = { path = "../sub_std_formats" }
 ctb-formats-unicode = { path = "../unicode" }
 ctb-storage-asset-bundle = { path = "../../storage/asset_bundle" }
 ctb-storage-minimal = { path = "../../storage/minimal" }

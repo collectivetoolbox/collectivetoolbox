@@ -2135,7 +2135,7 @@ pub fn validate_system_graph_wasm_and_stagel_boundaries(
                         )
                     } else {
                         let is_sr =
-                            stager_host_bridge::top_decl_uses_stager(&dctf);
+                            stager_host_bridge::top_decl_uses_stager(&dctf)?;
                         stager_host_bridge::format_top_decl_dc_tokens(
                             &dctf, is_sr,
                         )
