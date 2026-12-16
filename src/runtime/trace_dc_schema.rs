@@ -1878,7 +1878,7 @@ mod tests {
               (func (export "step") (result i32) (local $i i32)
                 (loop $l
                   (local.set $i (i32.add (local.get $i) (i32.const 1)))
-                  (br_if $l (i32.lt_u (local.get $i) (i32.const 40))))
+                  (br_if $l (i32.lt_u (local.get $i) (i32.const 80))))
                 (i32.store (i32.const 8) (i32.load (i32.const 0)))
                 (i32.store (i32.const 12) (i32.load (i32.const 4)))
                 (i32.const 0)))"#,

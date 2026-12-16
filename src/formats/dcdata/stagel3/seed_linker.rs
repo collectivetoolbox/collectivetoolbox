@@ -1105,16 +1105,18 @@ mod tests {
     -> Result<()> {
         let seed_graph = SeedGraphIndex::shared()?;
 
-        let good_src = r#"ns app/math_ok.
-use std/math: u8Max ::.
-
-pub v/b/checkMax
-    test imports public u8Max from shared seed graph
-        in.
-        out true
-    eq /u8Max u8/dc/l8589978265.
-"#;
-        let rep = eval_sr3_inline_tests_with_seed_graph(good_src, &seed_graph)?;
+        let math_exports = seed_graph.resolve_stagel_namespace_exports(&[
+            String::from("std"),
+            String::from("math"),
+        ])?;
+        let u8_max_sh = math_exports
+            .get("u8Max")
+            .and_then(|v| v.first())
+            .expect("std/math must export u8Max");
+        let good_src = format!(
+            "ns app/math_ok.\nuse std/math: u8Max ::.\n\npub v/b/checkMax\n    test imports public u8Max from shared seed graph\n        in.\n        out true\n    eq /u8Max u8/dc/{u8_max_sh}.\n"
+        );
+        let rep = eval_sr3_inline_tests_with_seed_graph(&good_src, &seed_graph)?;
         assert_eq!(rep.ensure_all_passed()?, 1);
 
         let bad_use_src = r#"ns app/math_bad_use.

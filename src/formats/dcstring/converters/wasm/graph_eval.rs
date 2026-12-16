@@ -1234,11 +1234,16 @@ mod tests {
 
         emit_op(&mut doc, 658); // end if in_len == 0
 
-        // 3. Validate accounting_version == 3, max_instructions_per_step > 0, max_memory_pages > 0
+        // 3. Validate accounting_version in {2, 3}, max_instructions_per_step > 0, max_memory_pages > 0
         emit_i32(&mut doc, 712, 64)?;
         emit_mem(&mut doc, 687, 2, 0)?;
         emit_i32(&mut doc, 712, 3)?;
         emit_op(&mut doc, 718);
+        emit_i32(&mut doc, 712, 64)?;
+        emit_mem(&mut doc, 687, 2, 0)?;
+        emit_i32(&mut doc, 712, 2)?;
+        emit_op(&mut doc, 718);
+        emit_op(&mut doc, 760); // i32.and
         emit_trap_if(&mut doc);
 
         emit_i32(&mut doc, 712, 68)?;

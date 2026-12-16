@@ -1439,7 +1439,7 @@ v/l/u8/step l/u8/input
 v/l/u8/step l/u8/inp
     let u32/i u32:0.
     let u64/acc u64:0.
-    while lt /i u32:600
+    while lt /i u32:1200
         set /acc wrapAdd /acc conv u64: /i.
         set /i add /i u32:1.
     if eq /acc u64:0 } fault.

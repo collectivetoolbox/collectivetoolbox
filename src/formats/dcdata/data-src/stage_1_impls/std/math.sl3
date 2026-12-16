@@ -72,6 +72,14 @@ use std/math/checked:
     shl as checkedShl shr as checkedShr
 }.
 
+: Minimum unsigned 8-bit integer (0).
+: @dc l8590058524
+pub u8/u8Min u8:0.
+
+: Maximum unsigned 8-bit integer (255).
+: @dc l8590058525
+pub u8/u8Max u8:255.
+
 : Unsigned 8-bit StageL-internal Euclidean modulus (`0 <=
 : (modStageLInternal
 : lhs rhs) < rhs`); faults when `rhs == 0`.

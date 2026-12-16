@@ -1673,18 +1673,36 @@ mod tests {
             lit_in.to_dc_string()?.chars().collect::<Vec<_>>()
         );
 
-        // 2. Run identical request with a tight 2-page ceiling: must NOT hit the
-        // 4-page cached entry and must deterministically interrupt on memory ceiling!
-        let tight_limits =
+        // 2. Run identical request with a tight 2-page logical ceiling: must NOT hit the
+        // 4-page cached entry (logical denial returns `-1` to `memory.grow`, trapping child).
+        let tight_logical =
             DcWasmResourceLimits::default().with_max_memory_pages(2);
-        let tight_quota = SharedWasmTaskQuota::new(tight_limits);
+        let logical_resp = eval_pure_graph_capability_request(
+            &req,
+            resolver.as_ref(),
+            Some(SharedWasmTaskQuota::new(tight_logical)),
+            0,
+        )?;
+        assert_ne!(
+            logical_resp, ok_resp,
+            "2-page logical ceiling must bypass 4-page cached Dc 1940 result"
+        );
+        assert_eq!(
+            logical_resp.to_dc_string()?.chars().next(),
+            Some(DC_BEGIN_ERROR_RECORD)
+        );
+
+        // 3. Run identical request with a tight 2-page physical ceiling: must bypass cache
+        // and deterministically raise `WasmResourceInterruption::MemoryLimitExceeded`.
+        let tight_phys =
+            DcWasmResourceLimits::default().with_physical_max_memory_pages(2);
         let err = eval_pure_graph_capability_request(
             &req,
             resolver.as_ref(),
-            Some(tight_quota),
+            Some(SharedWasmTaskQuota::new(tight_phys)),
             0,
         )
-        .expect_err("2-page ceiling must bypass 4-page cached Dc 1940 result");
+        .expect_err("2-page physical ceiling must raise MemoryLimitExceeded");
         assert!(
             matches!(
                 err.downcast_ref::<WasmResourceInterruption>(),

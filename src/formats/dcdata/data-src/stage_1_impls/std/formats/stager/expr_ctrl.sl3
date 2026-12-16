@@ -36,7 +36,7 @@ use std/formats/stagel/chars:
     startsWithBytes stripSuffixBytes u64ToAscii fmtSpan
     checkValidIdent
 }.
-use std/formats/stagel/lexer: lexTok tokWord }.
+use std/formats/stagel/lexer: lexTok tokWord tokDoubleColon }.
 use std/formats/stagel/state:
     isCollapsibleBlockExpr expectDot peekCallClose peekSkipCommentsIdx
     consumeCommentsIndentedPast nextStartsIndentedBlock
@@ -1966,29 +1966,25 @@ v/srParseStep/resumeMatchAfterScrutinee l/lexTok/tokens
     const srState/cur0
         restoreSrOpenCalls field /child u32:5 } /savedOpen.
     const l/dcVal/scrToks field /child u32:3.
-    const tup: b l/dcVal b dcVal u64 l/u8 }/pc0
-        consumeCommentsIndentedPast /tokens
-            field /cur0 u32:0
-            u64:0
-            false.
-    if not field /pc0 u32:0
-        return
-            srStepDone false
-                l/dcVal: }
-                with /cur0 u32:0 field /pc0 u32:4
-                field /pc0 u32:5.
+    const tup: b u64 }/pk0
+        peekSkipCommentsIdx /tokens field /cur0 u32:0.
     if
         and
-            eq len field /pc0 u32:1 } } u64:0
-            and
-                lt field /pc0 u32:4 } len /tokens
-                and
-                    eq
-                        field get /tokens field /pc0 u32:4 } } u32:0
-                        /tokWord
-                    eq
-                        field get /tokens field /pc0 u32:4 } } u32:1
-                        b"}"
+            field /pk0 u32:0
+            eq
+                field get /tokens field /pk0 u32:1 } } u32:0
+                /tokDoubleColon
+        const tup: b l/dcVal b dcVal u64 l/u8 }/pc0
+            consumeCommentsIndentedPast /tokens
+                field /cur0 u32:0
+                u64:0
+                false.
+        if not field /pc0 u32:0
+            return
+                srStepDone false
+                    l/dcVal: }
+                    with /cur0 u32:0 field /pc0 u32:4
+                    field /pc0 u32:5.
         return
             srStepDone true
                 concat
