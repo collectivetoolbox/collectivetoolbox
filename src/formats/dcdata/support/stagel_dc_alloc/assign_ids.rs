@@ -262,7 +262,9 @@ pub fn format_all_stagel_files_in_repo(
     }
 
     let formatted_results = parallel_map_slice(&files, |f| -> Result<String> {
-        if f.psr4_rel_path.ends_with(".sr3") {
+        if f.psr4_rel_path.ends_with(".em3") {
+            Ok(f.source.clone())
+        } else if f.psr4_rel_path.ends_with(".sr3") {
             format_sr3_source_strict(&f.source).with_context(|| {
                 format!("Strict <=70-col formatting failed in {}", f.repo_rel_path)
             })
@@ -313,7 +315,9 @@ pub fn format_all_stagel_files_in_repo(
         files.iter().zip(formatted_sources.iter()).collect();
     let idempotency_checks =
         parallel_map_slice(&pairs, |(f, first_fmt)| -> Result<()> {
-            let second_fmt = if f.psr4_rel_path.ends_with(".sr3") {
+            let second_fmt = if f.psr4_rel_path.ends_with(".em3") {
+                (*first_fmt).clone()
+            } else if f.psr4_rel_path.ends_with(".sr3") {
                 format_sr3_source_strict(first_fmt)?
             } else {
                 format_sl3_source_strict(first_fmt)?
@@ -1006,6 +1010,77 @@ pub v/result/u64/runCheck
             assign_stagel_dc_ids_in_memory(Vec::new(), &mut stage1_bad)
                 .is_err()
         );
+        Ok(())
+    }
+
+    #[crate::ctb_test]
+    fn test_em3_dc_alloc_and_system_graph_reconciliation() -> Result<()> {
+        let scripts = BTreeSet::new();
+        let mut files = vec![make_mem_file(
+            ImplStage::Impls,
+            "impls_demo/em3_seed.em3",
+            concat!(
+                "@EM3Syntax(Default 3.0)\n",
+                "ns impls_demo/em3_seed;\n\n",
+                ": Constant offset.\n",
+                "pub const u32 $OFFSET = 7_u32;\n\n",
+                ": Adds the constant offset to `$x`.\n",
+                "pub fn addOffset(u32 $x): u32 {\n",
+                "    test adds_offset\n",
+                "        in 5_u32\n",
+                "        out 12_u32\n",
+                "    return wrapAdd($x, $OFFSET);\n",
+                "}\n",
+            ),
+        )];
+
+        let (nodes1, alloc1, stats1) = reconcile_stagel_and_csv_in_memory(
+            Vec::new(),
+            &mut files,
+            &[],
+            &[],
+            &scripts,
+            None,
+        )?;
+        assert_eq!(alloc1.entities_allocated, 2);
+        assert_eq!(alloc1.files_updated, 1);
+        assert!(files[0].source.contains(": @dc l"));
+        assert!(stats1.nodes_appended > 0);
+        assert_eq!(stats1.nodes_superseded, 0);
+
+        // Second reconciliation pass must be 100% idempotent.
+        let (nodes2, alloc2, stats2) = reconcile_stagel_and_csv_in_memory(
+            nodes1.clone(),
+            &mut files,
+            &[],
+            &[],
+            &scripts,
+            None,
+        )?;
+        assert_eq!(alloc2.entities_allocated, 0);
+        assert_eq!(alloc2.files_updated, 0);
+        assert_eq!(stats2.nodes_appended, 0);
+        assert_eq!(stats2.nodes_superseded, 0);
+        assert_eq!(nodes1, nodes2);
+
+        // External `.sr3` caller must resolve and link the `.em3` module's exports.
+        let single_props = single_valued_property_set();
+        let idx =
+            SeedGraphIndex::from_nodes_with_single_props(nodes2, &single_props);
+        let caller_sr3 = concat!(
+            "ns app/use_em3.\n",
+            "use impls_demo/em3_seed: addOffset OFFSET }.\n\n",
+            "pub v/u32/run\n",
+            "    test calls_em3_export\n",
+            "        in\n",
+            "        out u32:27\n",
+            "    wrapAdd addOffset u32:13 } /OFFSET.\n",
+        );
+        let report =
+            crate::stagel3::seed_linker::eval_sr3_inline_tests_with_seed_graph(
+                caller_sr3, &idx,
+            )?;
+        assert_eq!(report.ensure_all_passed()?, 1);
         Ok(())
     }
 }

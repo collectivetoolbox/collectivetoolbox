@@ -175,9 +175,18 @@ pub(crate) fn decode_dctf_to_tokens(bytes: &[u8]) -> Result<Vec<DcChar>> {
     Ok(out)
 }
 
-/// Returns `true` when `source_path` denotes a StageR 3 module (`.sr3`/`.sri3`),
-/// falling back to `default_is_stager` when `source_path` is `None` or lacks a
-/// StageL/StageR extension.
+/// Returns `true` when `source_path` denotes an EM3 module (`.em3` / `.generated.em3`).
+#[must_use]
+pub(crate) fn is_em3_path(source_path: Option<&str>) -> bool {
+    source_path.is_some_and(|p| {
+        let norm = p.replace('\\', "/");
+        norm.ends_with(".em3")
+    })
+}
+
+/// Returns `true` when `source_path` denotes a StageR 3 or EM3 module
+/// (`.sr3`/`.sri3`/`.em3`), falling back to `default_is_stager` when
+/// `source_path` is `None` or lacks a StageL/StageR/EM3 extension.
 #[must_use]
 pub(crate) fn is_stager_path(
     source_path: Option<&str>,
@@ -187,7 +196,10 @@ pub(crate) fn is_stager_path(
         return default_is_stager;
     };
     let norm = p.replace('\\', "/");
-    if norm.ends_with(".sr3") || norm.ends_with(".sri3") {
+    if norm.ends_with(".sr3")
+        || norm.ends_with(".sri3")
+        || norm.ends_with(".em3")
+    {
         true
     } else if norm.ends_with(".sl3") || norm.ends_with(".sli3") {
         false
@@ -276,7 +288,9 @@ pub(crate) fn validate_and_assemble_stager_with_seed_graph(
                 "Stage 1 ('stage_1_impls/') only allows StageL 3 (.sl3/.sli3) modules, not StageR 3 ('{sp}')"
             );
         }
-        let toks = parse_source_to_dc_tokens_via_bridge(inp.source, is_sr)?;
+        let dialect = dialect_for_path(inp.source_path, default_is_stager);
+        let toks =
+            parse_dialect_source_to_dc_tokens_via_bridge(inp.source, dialect)?;
         let sc = scan_token_dc_module(&toks)?;
         if let Some(ref ns_segs) = sc.namespace {
             let ns_key = ns_segs.join("/");

@@ -502,6 +502,46 @@ pub fn parse_source_to_module_dc_tokens(
     })
 }
 
+/// Compiles `.em3` source UTF-8/DcTF bytes into StageR 3 module Token-Dc DcTF bytes.
+pub fn compile_em3_source_to_module_dc_tokens(
+    source_utf8: &[u8],
+) -> Result<(bool, Arc<[u8]>), WasmTrap> {
+    run_with_ctx(|ctx| {
+        #[cfg(ctb_has_generated_substitutes)]
+        {
+            let arg = CtbList::from_slice(source_utf8);
+            match crate::std::formats::em3::r_compileEm3BytesToStageR3_l8590015098(
+                ctx, &arg,
+            )? {
+                crate::std::formats::em3::diag::E_em3DcsRes_l8590008332::V_ok(
+                    toks,
+                ) => {
+                    let enc =
+                        ctb_sub_std_core::std::dcs::r_encodeDcsDctf_l8589987672(
+                            ctx, &toks,
+                        )?;
+                    Ok((true, to_arc_bytes(&enc)))
+                }
+                crate::std::formats::em3::diag::E_em3DcsRes_l8590008332::V_err(
+                    diag,
+                ) => {
+                    let span = diag.0.f_span;
+                    let msg = format!(
+                        "EM3 compile error at {}:{}",
+                        span.f_line, span.f_col
+                    );
+                    Ok((false, Arc::from(msg.into_bytes())))
+                }
+            }
+        }
+        #[cfg(not(ctb_has_generated_substitutes))]
+        {
+            let _ = (ctx, source_utf8);
+            Err(WasmTrap::HostAbort)
+        }
+    })
+}
+
 /// Returns `true` iff standalone top-level declaration `dctf_bytes` uses StageR 3.
 pub fn top_decl_uses_stager(dctf_bytes: &[u8]) -> Result<bool, WasmTrap> {
     run_with_ctx(|ctx| {

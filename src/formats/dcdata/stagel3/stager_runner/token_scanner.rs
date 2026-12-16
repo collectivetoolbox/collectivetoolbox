@@ -802,14 +802,50 @@ pub(super) fn assemble_via_in_graph_bundler(
     Ok((AssembledTokenWorkspace { ordered_modules }, ordered_forbids))
 }
 
-pub(super) fn parse_source_to_dc_tokens_via_bridge(
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub(crate) enum SourceDialect {
+    StageL3,
+    StageR3,
+    Em3,
+}
+
+#[must_use]
+pub(crate) fn dialect_for_path(
+    source_path: Option<&str>,
+    default_is_stager: bool,
+) -> SourceDialect {
+    if is_em3_path(source_path) {
+        SourceDialect::Em3
+    } else if is_stager_path(source_path, default_is_stager) {
+        SourceDialect::StageR3
+    } else {
+        SourceDialect::StageL3
+    }
+}
+
+pub(super) fn parse_dialect_source_to_dc_tokens_via_bridge(
     source: &str,
-    is_sr: bool,
+    dialect: SourceDialect,
 ) -> Result<Vec<DcChar>> {
-    let (ok, payload) = stager_host_bridge::parse_source_to_module_dc_tokens(
-        source.as_bytes(),
-        is_sr,
-    );
+    let (ok, payload) = match dialect {
+        SourceDialect::StageL3 => {
+            stager_host_bridge::parse_source_to_module_dc_tokens(
+                source.as_bytes(),
+                false,
+            )
+        }
+        SourceDialect::StageR3 => {
+            stager_host_bridge::parse_source_to_module_dc_tokens(
+                source.as_bytes(),
+                true,
+            )
+        }
+        SourceDialect::Em3 => {
+            stager_host_bridge::compile_em3_source_to_module_dc_tokens(
+                source.as_bytes(),
+            )
+        }
+    };
     if !ok {
         bail!("{}", String::from_utf8_lossy(&payload));
     }
@@ -817,7 +853,7 @@ pub(super) fn parse_source_to_dc_tokens_via_bridge(
 }
 
 type ScannedSourceCacheMap =
-    HashMap<(bool, String), Arc<ScannedTokenModule>>;
+    HashMap<(SourceDialect, String), Arc<ScannedTokenModule>>;
 
 fn scanned_source_cache() -> &'static std::sync::Mutex<ScannedSourceCacheMap> {
     static CACHE: OnceLock<std::sync::Mutex<ScannedSourceCacheMap>> =
@@ -825,12 +861,12 @@ fn scanned_source_cache() -> &'static std::sync::Mutex<ScannedSourceCacheMap> {
     CACHE.get_or_init(|| std::sync::Mutex::new(HashMap::new()))
 }
 
-pub(crate) fn parse_and_scan_source_cached(
+pub(crate) fn parse_and_scan_source_cached_with_dialect(
     source: &str,
-    is_sr: bool,
+    dialect: SourceDialect,
 ) -> Result<Arc<ScannedTokenModule>> {
     let key = (
-        is_sr,
+        dialect,
         crate::graph_ledger::sha256_bytes_hex(source.as_bytes()),
     );
     if let Ok(guard) = scanned_source_cache().lock()
@@ -838,7 +874,7 @@ pub(crate) fn parse_and_scan_source_cached(
     {
         return Ok(Arc::clone(hit));
     }
-    let toks = parse_source_to_dc_tokens_via_bridge(source, is_sr)?;
+    let toks = parse_dialect_source_to_dc_tokens_via_bridge(source, dialect)?;
     let scanned = Arc::new(scan_token_dc_module(&toks)?);
     if let Ok(mut guard) = scanned_source_cache().lock() {
         if guard.len() >= 512 {
@@ -856,9 +892,12 @@ pub(super) fn parse_and_scan_inputs_parallel(
     let results = crate::stagel_dc_alloc::parallel_map_slice(
         inputs,
         |inp| -> Result<(Option<u8>, bool, ScannedTokenModule)> {
-            let is_sr = is_stager_path(inp.source_path, default_is_stager);
+            let dialect = dialect_for_path(inp.source_path, default_is_stager);
+            let is_sr = dialect != SourceDialect::StageL3;
             let rank = stage_rank_for_path(inp.source_path);
-            let sc = parse_and_scan_source_cached(inp.source, is_sr)?;
+            let sc = parse_and_scan_source_cached_with_dialect(
+                inp.source, dialect,
+            )?;
             Ok((rank, is_sr, (*sc).clone()))
         },
     )?;

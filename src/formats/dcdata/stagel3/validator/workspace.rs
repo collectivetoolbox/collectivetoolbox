@@ -43,7 +43,9 @@ use std::collections::HashMap;
 fn is_sr3_source_path(source_path: Option<&str>) -> bool {
     source_path.is_some_and(|p| {
         let norm = p.replace('\\', "/");
-        norm.ends_with(".sr3") || norm.ends_with(".sri3")
+        norm.ends_with(".sr3")
+            || norm.ends_with(".sri3")
+            || norm.ends_with(".em3")
     })
 }
 
@@ -307,13 +309,14 @@ pub fn validate_ordered_stagel3_modules(
 }
 
 /// Returns `true` when `source_path` designates a Stage 2 (`stage_2_impls/`),
-/// general (`impls/`), or StageR 3 (`.sr3`/`.sri3`) source file.
+/// general (`impls/`), StageR 3 (`.sr3`/`.sri3`), or EM3 (`.em3`) source file.
 pub(crate) fn is_stage2_or_sr3_path(source_path: &str) -> bool {
     let norm = source_path.replace('\\', "/");
     norm.split('/')
         .any(|seg| seg == "stage_2_impls" || seg == "impls")
         || norm.ends_with(".sr3")
         || norm.ends_with(".sri3")
+        || norm.ends_with(".em3")
 }
 
 /// Returns `true` for identifiers ending with `StageLInternal`
@@ -330,10 +333,12 @@ pub(crate) fn verify_psr4_path(source_path: &str, ns_key: &str) -> Result<()> {
         ".generated.sli3",
         ".generated.sr3",
         ".generated.sri3",
+        ".generated.em3",
         ".sl3",
         ".sli3",
         ".sr3",
         ".sri3",
+        ".em3",
     ]
     .iter()
     .any(|ext| {

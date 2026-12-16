@@ -55,7 +55,8 @@ use crate::stagel3::dc_tokens::{
 use crate::stagel3::eval::EvalConfig;
 use crate::stagel3::stager_host_bridge;
 use crate::stagel3::stager_runner::{
-    ScannedTokenModule, is_stager_path, parse_and_scan_source_cached,
+    ScannedTokenModule, dialect_for_path,
+    parse_and_scan_source_cached_with_dialect,
     run_prevalidated_stager_or_mixed_workspace_inline_tests,
     run_stager_or_mixed_workspace_inline_tests, topo_sort_dag,
     validate_stager_or_mixed_workspace,
@@ -230,10 +231,18 @@ fn collect_subdir_files_recursive(
                     path.display()
                 );
             }
-            ImplStage::Stage2 | ImplStage::Impls => {
+            ImplStage::Stage2 => {
                 ensure!(
                     ext == "sl3" || ext == "sr3",
                     "Unsupported file extension '.{ext}' in {}: expected .sl3 or .sr3 namespace modules in {}/",
+                    path.display(),
+                    stage.dir_name()
+                );
+            }
+            ImplStage::Impls => {
+                ensure!(
+                    ext == "sl3" || ext == "sr3" || ext == "em3",
+                    "Unsupported file extension '.{ext}' in {}: expected .sl3, .sr3, or .em3 namespace modules in {}/",
                     path.display(),
                     stage.dir_name()
                 );
@@ -372,10 +381,15 @@ fn validate_psr4_file_headers(
             .psr4_rel_path
             .strip_suffix(".generated.sl3")
             .or_else(|| f.psr4_rel_path.strip_suffix(".generated.sr3"))
+            .or_else(|| f.psr4_rel_path.strip_suffix(".generated.em3"))
             .or_else(|| f.psr4_rel_path.strip_suffix(".sl3"))
             .or_else(|| f.psr4_rel_path.strip_suffix(".sr3"))
+            .or_else(|| f.psr4_rel_path.strip_suffix(".em3"))
             .with_context(|| {
-                format!("Expected .sl3 or .sr3 suffix on '{}'", f.repo_rel_path)
+                format!(
+                    "Expected .sl3, .sr3, or .em3 suffix on '{}'",
+                    f.repo_rel_path
+                )
             })?
             .to_owned();
         if let Some(prev_idx) =
@@ -414,8 +428,9 @@ fn scan_stagel_files_parallel(
     let scanned_res = parallel_map_slice(
         files,
         |f| -> Result<std::sync::Arc<ScannedTokenModule>> {
-            let is_sr = is_stager_path(Some(f.repo_rel_path.as_str()), false);
-            parse_and_scan_source_cached(&f.source, is_sr)
+            let dialect =
+                dialect_for_path(Some(f.repo_rel_path.as_str()), false);
+            parse_and_scan_source_cached_with_dialect(&f.source, dialect)
         },
     )?;
     let mut scanned = Vec::with_capacity(scanned_res.len());
