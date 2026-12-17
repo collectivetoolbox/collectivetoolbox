@@ -27,6 +27,10 @@
 : (`std/formats/stager/validator_decls`).
 ns std/formats/stager/validator_decls.
 use std/dcs: cat formatDcShorthand }.
+use std/map:
+    hashIndex hashIndexBuildFirstWins hashIndexEmpty hashIndexFirst
+    hashIndexNext hashU64 hashU64Pair
+}.
 use std/formats/stager/ast:
     srComment srSpan srSymTarget srCanonTypeKey srTypeKind srType
     srParam srFieldDecl srEnumVarDecl srUseItem srUseDecl srFieldInit
@@ -114,6 +118,9 @@ pub struct srModuleSymReg:
     srNsExports/exports.
     l/srTopValueDecl/topValues.
     l/srRoutineDecl/topRoutines.
+    hashIndex/valCandIdx.
+    hashIndex/routCandIdx.
+    hashIndex/dcImportIdx.
 
 : Validation outcome returning `srModuleSymReg`.
 : @dc l8590017502
@@ -409,6 +416,114 @@ pub v/option/srImportedSym/lookupDcSym l/srDcSymEntry/list dc/d
     foreach srDcSymEntry/e: /list
         if eq field /e dcId: } /d
             return option/srImportedSym:some field /e sym:.
+    option/srImportedSym:none.
+
+: Computes a 64-bit hash of a StageR `dc` value without UTF-8
+: allocation.
+v/u64/hashSrDc dc/d
+    const u128/raw u128FromDc /d.
+    const u64/lo
+        : Reason for fallback: masked to 64-bit `0..=u64::MAX`.
+        unwrapOr
+            conv u64: bitAnd /raw u128:18446744073709551615
+            u64:0.
+    const u64/hi
+        : Reason for fallback: `u128 >> 64` fits in `u64`.
+        unwrapOr
+            conv u64:
+                : Reason for fallback: shift amount `64 < 128`.
+                unwrapOr shr /raw u32:64 } u128:0
+            u64:0.
+    hashU64Pair /lo /hi.
+
+: Computes a 64-bit FNV-1a + SplitMix64 hash of StageR string `str`.
+v/u64/hashSrStr s/str
+    let u64/h u64:14695981039346656037.
+    foreach dc/ch: conv l/dc: dcsFromS /str
+        const u64/lo
+            : Reason for fallback: masked to 64-bit `0..=u64::MAX`.
+            unwrapOr
+                conv u64:
+                    bitAnd u128FromDc /ch } u128:18446744073709551615
+                u64:0.
+        set /h wrapMul bitXor /h /lo } u64:1099511628211.
+    hashU64 /h.
+
+: Rebuilds `valCandIdx`, `routCandIdx`, and `dcImportIdx` on `reg` for
+: `O(1)` symbol lookups during routine-body validation.
+pub v/srModuleSymReg/rebuildModuleSymRegIndexes srModuleSymReg/reg
+    const l/srValCandEntry/vcs field /reg valueCandidates:.
+    let buf/u64/vh bufNew u64: len /vcs.
+    foreach srValCandEntry/ve: /vcs
+        bufPush /vh hashSrStr field /ve name:.
+    const l/srRoutineCandEntry/rcs field /reg routineCandidates:.
+    let buf/u64/rh bufNew u64: len /rcs.
+    foreach srRoutineCandEntry/re: /rcs
+        bufPush /rh hashSrStr field /re name:.
+    const l/srDcSymEntry/dcs field /reg dcImports:.
+    let buf/u64/dh bufNew u64: len /dcs.
+    foreach srDcSymEntry/de: /dcs
+        bufPush /dh hashSrDc field /de dcId:.
+    with
+        with
+            with /reg valCandIdx:
+                hashIndexBuildFirstWins bufFreeze /vh
+            routCandIdx:
+            hashIndexBuildFirstWins bufFreeze /rh
+        dcImportIdx:
+        hashIndexBuildFirstWins bufFreeze /dh.
+
+: Looks up `name` in `reg`'s `valueCandidates` using `valCandIdx` when
+: synchronized.
+pub v/option/srResolvedVal/regLookupValCand srModuleSymReg/reg s/name
+    const l/srValCandEntry/list field /reg valueCandidates:.
+    const hashIndex/idx field /reg valCandIdx:.
+    if ne len field /idx u32:2 } } len /list
+        return lookupValCand /list /name.
+    let u64/cur hashIndexFirst /idx hashSrStr /name.
+    while gt /cur u64:0
+        match get /list wrapSub /cur u64:1
+            case some srValCandEntry/e:
+                if eq field /e name: } /name
+                    return option/srResolvedVal:some field /e target:.
+            case none: nop.
+        set /cur hashIndexNext /idx /cur.
+    option/srResolvedVal:none.
+
+: Looks up `name` in `reg`'s `routineCandidates` using `routCandIdx`
+: when synchronized.
+pub v/option/l/srResolvedCall/regLookupRoutineCands
+        srModuleSymReg/reg s/name
+    const l/srRoutineCandEntry/list field /reg routineCandidates:.
+    const hashIndex/idx field /reg routCandIdx:.
+    if ne len field /idx u32:2 } } len /list
+        return lookupRoutineCands /list /name.
+    let u64/cur hashIndexFirst /idx hashSrStr /name.
+    while gt /cur u64:0
+        match get /list wrapSub /cur u64:1
+            case some srRoutineCandEntry/e:
+                if eq field /e name: } /name
+                    return
+                        option/l/srResolvedCall:some field /e cands:.
+            case none: nop.
+        set /cur hashIndexNext /idx /cur.
+    option/l/srResolvedCall:none.
+
+: Looks up `d` in `reg`'s `dcImports` using `dcImportIdx` when
+: synchronized.
+pub v/option/srImportedSym/regLookupDcImport srModuleSymReg/reg dc/d
+    const l/srDcSymEntry/list field /reg dcImports:.
+    const hashIndex/idx field /reg dcImportIdx:.
+    if ne len field /idx u32:2 } } len /list
+        return lookupDcSym /list /d.
+    let u64/cur hashIndexFirst /idx hashSrDc /d.
+    while gt /cur u64:0
+        match get /list wrapSub /cur u64:1
+            case some srDcSymEntry/e:
+                if eq field /e dcId: } /d
+                    return option/srImportedSym:some field /e sym:.
+            case none: nop.
+        set /cur hashIndexNext /idx /cur.
     option/srImportedSym:none.
 
 : Returns `true` iff `name` conflicts with any top-level value,

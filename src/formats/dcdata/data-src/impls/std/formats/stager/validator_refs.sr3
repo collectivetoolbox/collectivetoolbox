@@ -61,7 +61,7 @@ use std/formats/stager/validator_types:
 use std/formats/stager/validator_decls:
     srDcValEntry srDcRoutineEntry srResolvedCallSite srResolvedValSite
     srResolvedEnumSite srModuleSymReg regTypeDefs regTypeEnv
-    lookupValCand lookupRoutineCands lookupDcSym
+    regLookupValCand regLookupRoutineCands regLookupDcImport
 }.
 use std/formats/stager/validator_flow:
     bufStateUnfrozen bufStateFrozen srBindingEntry srFlowState
@@ -120,7 +120,7 @@ pub v/vExprCheckRes/resolveIdentOverloadCall srModValState/vst
         srSpan/span
     const srModuleSymReg/reg field /vst reg:.
     const l/srResolvedCall/cands
-        match lookupRoutineCands field /reg routineCandidates: } /name
+        match regLookupRoutineCands /reg /name
             case some l/srResolvedCall/cs: /cs.
             case none:
                 return
@@ -249,7 +249,7 @@ pub v/option/srResolvedCall/lookupDcRoutineTarget srModuleSymReg/reg
                         routineName: /rname
                         sig: field /te sig:
                     }.
-    match lookupDcSym field /reg dcImports: } /d
+    match regLookupDcImport /reg /d
         case some srImportedSym/sym:
             match /sym
                 case routineSym srImportedRoutine/ir:
@@ -396,7 +396,7 @@ pub v/vExprCheckRes/checkValueRef srModValState/vst srFlowState/flow
                                 ty: field /entry ty:
                             }.
                 case none: nop.
-            match lookupValCand field /reg valueCandidates: } /name
+            match regLookupValCand /reg /name
                 case none:
                     vExprCheckRes:err
                         cat
@@ -461,7 +461,7 @@ v/vExprCheckRes/checkValueRefDc srModValState/vst srFlowState/flow
                         ctx: /ctx
                         ty: field /tv ty:
                     }.
-    match lookupDcSym field /reg dcImports: } /d
+    match regLookupDcImport /reg /d
         case none:
             vExprCheckRes:err
                 cat

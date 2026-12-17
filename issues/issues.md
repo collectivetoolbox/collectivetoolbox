@@ -383,6 +383,7 @@ EM3:
 
 Maybe already addressed - CLI help should use branding switch for name.
 
+- Should there be another language in between StageR and EM3? Like not-quite-EM3, a subset of it that's more forgiving/a bit more 'normal' to program in than StageR, or does implementing full EM3 in StageR make sense?
 
 
 - Look for uses of word "ledger" and consider finding a clearer term (in effect it seems to basically just be used synonymously with "graph"; maybe it can be replaced with "graph" or omitted?)

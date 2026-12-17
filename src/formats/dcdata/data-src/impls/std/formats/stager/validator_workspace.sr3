@@ -50,6 +50,7 @@ use std/formats/stager/ast:
 }.
 use std/formats/stager/decode: decodeModuleFromDcTokens }.
 use std/formats/stager/lint: u64ToDecS }.
+use std/map: hashIndexEmpty }.
 use std/formats/stager/validator_overlay: mergeNsOverlay }.
 use std/formats/stager/validator_types:
     vVoidRes vNsExportsRes srPosStructDef srBrandDef srNamedStructDef
@@ -64,7 +65,8 @@ use std/formats/stager/validator_decls:
     srValCandEntry srRoutineCandEntry srDcValEntry srDcRoutineEntry
     srNsExportsEntry srResolvedCallSite srResolvedValSite
     srResolvedEnumSite srModuleSymReg vSymRegRes
-    lowerModuleInlineCalls lookupNsExports seedRegFromExports
+    lowerModuleInlineCalls lookupNsExports
+    rebuildModuleSymRegIndexes seedRegFromExports
 }.
 use std/formats/stager/validator_flow:
     srModValState vModStateRes newModValState u64ListContains
@@ -507,14 +509,17 @@ pub v/vValidatedModRes/validateModuleWithRegistry srModule/rawModule
             exports: emptyNsExports
             topValues: l/srTopValueDecl: }
             topRoutines: l/srRoutineDecl: }
+            valCandIdx: hashIndexEmpty
+            routCandIdx: hashIndexEmpty
+            dcImportIdx: hashIndexEmpty
         }.
     const srModuleSymReg/reg1
         match seedRegFromExports /reg0 /nsExports /extraDcImports
-            case ok srModuleSymReg/r: /r.
+            case ok srModuleSymReg/r: rebuildModuleSymRegIndexes /r.
             case err s/e: return vValidatedModRes:err /e.
     const srModuleSymReg/reg2
         match resolveModuleUses /reg1 field /module uses: } /nsExports
-            case ok srModuleSymReg/r: /r.
+            case ok srModuleSymReg/r: rebuildModuleSymRegIndexes /r.
             case err s/e: return vValidatedModRes:err /e.
     const srModuleSymReg/reg3
         match registerAndValidateTypes /reg2 field /module items:
@@ -522,7 +527,7 @@ pub v/vValidatedModRes/validateModuleWithRegistry srModule/rawModule
             case err s/e: return vValidatedModRes:err /e.
     const srModuleSymReg/reg4
         match registerTopValuesAndRoutines /reg3 field /module items:
-            case ok srModuleSymReg/r: /r.
+            case ok srModuleSymReg/r: rebuildModuleSymRegIndexes /r.
             case err s/e: return vValidatedModRes:err /e.
     const srModValState/vstDone
         match validateTopValuesAndRoutines newModValState /reg4

@@ -35,7 +35,7 @@ use std/formats/stager/ast:
 }.
 use std/formats/stager/validator_types: formatSpan typesCompatible }.
 use std/formats/stager/validator_decls:
-    srModuleSymReg lookupRoutineCands
+    srModuleSymReg regLookupRoutineCands
 }.
 use std/formats/stager/validator_flow:
     srFlowState srBodyCtx srModValState srExprCheckOk vExprCheckRes
@@ -248,10 +248,7 @@ pub v/vExprCheckRes/checkBinaryOperatorExpr srModValState/initVst
                 not /isTot
                 and
                     not /isSr
-                    isSome
-                        lookupRoutineCands
-                            field /reg routineCandidates:
-                            "get"
+                    isSome regLookupRoutineCands /reg "get"
             const b/seqB
                 match field /lty kind:
                     case list: true.

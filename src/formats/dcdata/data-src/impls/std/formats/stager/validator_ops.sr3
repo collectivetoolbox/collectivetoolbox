@@ -65,7 +65,7 @@ use std/formats/stager/validator_types:
 use std/formats/stager/validator_decls:
     srDcValEntry srDcRoutineEntry srResolvedCallSite srResolvedValSite
     srResolvedEnumSite srModuleSymReg regTypeDefs regTypeEnv
-    lookupValCand lookupRoutineCands lookupDcSym
+    regLookupRoutineCands
 }.
 use std/formats/stager/validator_flow:
     bufStateUnfrozen bufStateFrozen srBindingEntry srFlowState
@@ -134,10 +134,7 @@ pub v/vExprCheckRes/checkUnaryOpType srModValState/vst
                     not /isSr
                     and
                         not isStageLInt /opndTy
-                        isSome
-                            lookupRoutineCands
-                                field /reg routineCandidates:
-                                /kw
+                        isSome regLookupRoutineCands /reg /kw
                 return
                     resolveIdentOverloadCall /vst
                         /flow
@@ -228,10 +225,7 @@ pub v/vExprCheckRes/checkUnaryOpType srModValState/vst
         if
             and
                 not /isSr
-                isSome
-                    lookupRoutineCands
-                        field /reg routineCandidates:
-                        /kw
+                isSome regLookupRoutineCands /reg /kw
             return
                 resolveIdentOverloadCall /vst
                     /flow
@@ -291,10 +285,7 @@ pub v/vExprCheckRes/checkUnaryOpType srModValState/vst
         if
             and
                 not /isSr
-                isSome
-                    lookupRoutineCands
-                        field /reg routineCandidates:
-                        /kw
+                isSome regLookupRoutineCands /reg /kw
             return
                 resolveIdentOverloadCall /vst
                     /flow
@@ -826,10 +817,7 @@ pub v/vExprCheckRes/checkBinaryOpType srModValState/vst
                                 and
                                     isStageLInt /lty
                                     isStageLInt /rty
-                            isSome
-                                lookupRoutineCands
-                                    field /reg routineCandidates:
-                                    /kw
+                            isSome regLookupRoutineCands /reg /kw
                     return
                         resolveIdentOverloadCall /vst
                             /flow
@@ -961,10 +949,7 @@ pub v/vExprCheckRes/checkBinaryOpType srModValState/vst
                                 and
                                     isStageLInt /lty
                                     isStageLInt /rty
-                            isSome
-                                lookupRoutineCands
-                                    field /reg routineCandidates:
-                                    /kw
+                            isSome regLookupRoutineCands /reg /kw
                     return
                         resolveIdentOverloadCall /vst
                             /flow
@@ -1035,10 +1020,7 @@ v/vExprCheckRes/checkShiftCmpBinaryOpType srModValState/vst
                 not /isSr
                 and
                     not isStageLInt /lty
-                    isSome
-                        lookupRoutineCands
-                            field /reg routineCandidates:
-                            /kw
+                    isSome regLookupRoutineCands /reg /kw
             return
                 resolveIdentOverloadCall /vst
                     /flow
@@ -1084,10 +1066,7 @@ v/vExprCheckRes/checkShiftCmpBinaryOpType srModValState/vst
                 not /isSr
                 and
                     not isStageLInt /lty
-                    isSome
-                        lookupRoutineCands
-                            field /reg routineCandidates:
-                            /kw
+                    isSome regLookupRoutineCands /reg /kw
             return
                 resolveIdentOverloadCall /vst
                     /flow
@@ -1136,10 +1115,7 @@ v/vExprCheckRes/checkShiftCmpBinaryOpType srModValState/vst
         if
             and
                 not /isSr
-                isSome
-                    lookupRoutineCands
-                        field /reg routineCandidates:
-                        /kw
+                isSome regLookupRoutineCands /reg /kw
             return
                 resolveIdentOverloadCall /vst
                     /flow
@@ -1188,10 +1164,7 @@ v/vExprCheckRes/checkShiftCmpBinaryOpType srModValState/vst
                                 and
                                     isStageLInt /lty
                                     isStageLInt /rty
-                            isSome
-                                lookupRoutineCands
-                                    field /reg routineCandidates:
-                                    /kw
+                            isSome regLookupRoutineCands /reg /kw
                     return
                         resolveIdentOverloadCall /vst
                             /flow
@@ -1231,10 +1204,7 @@ pub v/vExprCheckRes/checkSliceOpType srModValState/vst
             not /isTot
             and
                 not /isSr
-                isSome
-                    lookupRoutineCands
-                        field /reg routineCandidates:
-                        "slice"
+                isSome regLookupRoutineCands /reg "slice"
         const b/seqBuiltin
             match field /seqTy kind:
                 case list: true.
