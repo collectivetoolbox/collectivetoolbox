@@ -380,7 +380,7 @@ pub v/u64/hashDcAtom dcVal/d
 : Hashes an optional `(hasDc, dcVal)` pair (`0` when absent).
 v/u64/hashOptDcPair tup: b dcVal }/od
     if field /od u32:0
-        hashDcAtom field /od u32:1
+        hashDcAtom field /od u32:1.
     else
         u64:0.
 

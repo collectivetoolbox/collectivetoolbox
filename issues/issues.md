@@ -378,12 +378,15 @@ EM3:
 - Aspect oriented programming?
 - Formal verification?
 - Any cool ideas from Ada?
-- Cool ideas from F#?
+- Cool ideas from F#/ML/Scala?
 - Reducing/prohibiting allocation? (e.g. annotation that bans allocation in a function)
+- Syntax options: Template (starts in template mode), Shell (starts in shell mode), Default (starts in code mode), Literate (starts in comment mode), Speakable (not like the others! Simply a subset of default that disallows non-speakable tokens, not to implement yet).
 
 Maybe already addressed - CLI help should use branding switch for name.
 
 - Should there be another language in between StageR and EM3? Like not-quite-EM3, a subset of it that's more forgiving/a bit more 'normal' to program in than StageR, or does implementing full EM3 in StageR make sense?
+- It might be nice to allow directly using Rust in in-graph code by implementing support for direct Rust->EM3 translation in EM3?
+- Reorganize workspace so the new "main" implementation is no longer buried in src/formats/dcdata/data-src/impls/std/....em3 but instead is src/{std,stage0/std,stage1/std,stage2/std}/....em3 or something like that, and the Rust runtime could be in src/host/...?
 
 
 - Look for uses of word "ledger" and consider finding a clearer term (in effect it seems to basically just be used synonymously with "graph"; maybe it can be replaced with "graph" or omitted?)

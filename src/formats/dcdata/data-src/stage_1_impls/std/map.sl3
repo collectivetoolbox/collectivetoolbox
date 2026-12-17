@@ -91,7 +91,7 @@ pub v/u64/hashBytesAsciiLowerFnv1a l/u8/bytes
         const u8/raw get /bytes /i.
         const u8/folded
             if and ge /raw u8:65 } le /raw u8:90
-                add /raw u8:32
+                add /raw u8:32.
             else
                 /raw.
         set /h
@@ -115,7 +115,7 @@ v/u64/nextPow2TableCap u64/count
     let u64/cap u64:8.
     const u64/need
         if lt /count u64:4611686018427387904
-            mul /count u64:2
+            mul /count u64:2.
         else
             /count.
     while lt /cap /need
@@ -237,7 +237,11 @@ v/u64Map/u64MapBuildImpl l/u64/keys l/u64/vals b/overwrite
                 set /slot bitAnd add /slot u64:1 } /mask.
                 set /steps add /steps u64:1.
         set /i add /i u64:1.
-    structNew u64Map: /inserted /mask bufFreeze /slots }.
+    structNew u64Map:
+        /inserted
+        /mask
+        bufFreeze /slots
+    }.
 
 : Builds an open-addressing `u64Map` where the first occurrence of
 : any duplicate key wins.
@@ -253,17 +257,19 @@ pub v/u64Map/u64MapBuildLastWins l/u64/keys l/u64/vals
 : `(found, value)`.
 pub v/tup: b u64 }/u64MapGet u64Map/m u64/key
     test
-        in u64MapBuildFirstWins
-            l/u64: u64:0 u64:42 u64:42 }
-            l/u64: u64:7 u64:100 u64:999 }
+        in
+            u64MapBuildFirstWins
+                l/u64: u64:0 u64:42 u64:42 }
+                l/u64: u64:7 u64:100 u64:999 }
             u64:42
         out tupNew: true u64:100 }
-        in u64MapBuildLastWins
-            l/u64: u64:0 u64:42 u64:42 }
-            l/u64: u64:7 u64:100 u64:999 }
+        in
+            u64MapBuildLastWins
+                l/u64: u64:0 u64:42 u64:42 }
+                l/u64: u64:7 u64:100 u64:999 }
             u64:0
         out tupNew: true u64:7 }
-        in u64MapEmpty u64:42
+        in u64MapEmpty } u64:42
         out tupNew: false u64:0 }
     const l/u64/slots field /m u32:2.
     const u64/sLen len /slots.
@@ -277,7 +283,11 @@ pub v/tup: b u64 }/u64MapGet u64Map/m u64/key
         const u64/occ get /slots /base.
         if eq /occ u64:0 } return tupNew: false u64:0 }.
         if eq get /slots add /base u64:1 } } /key
-            return tupNew: true get /slots add /base u64:2 } }.
+            return
+                tupNew:
+                    true
+                    get /slots add /base u64:2
+                }.
         set /slot bitAnd add /slot u64:1 } /mask.
         set /steps add /steps u64:1.
     tupNew: false u64:0 }.
@@ -285,8 +295,12 @@ pub v/tup: b u64 }/u64MapGet u64Map/m u64/key
 : Returns `true` iff `key` is present in `m`.
 pub v/b/u64MapContains u64Map/m u64/key
     test
-        in u64MapBuildFirstWins l/u64: u64:99 } l/u64: u64:1 } u64:99
+        in
+            u64MapBuildFirstWins l/u64: u64:99 } l/u64: u64:1 }
+            u64:99
         out true
-        in u64MapBuildFirstWins l/u64: u64:99 } l/u64: u64:1 } u64:5
+        in
+            u64MapBuildFirstWins l/u64: u64:99 } l/u64: u64:1 }
+            u64:5
         out false
     field u64MapGet /m /key } u32:0.

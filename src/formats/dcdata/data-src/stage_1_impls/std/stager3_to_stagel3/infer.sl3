@@ -88,11 +88,11 @@ use std/map:
     hashScopedBytes
 }.
 use std/stager3_to_stagel3/types:
-    aliasEntry brandDef compEnv compEnvIdx exprNode fnCtx hashDcAtom
-    localVar makeCompEnv makeModScope matchArm modScope namedFieldDef
-    namedStructDef nestedSig paramDecl parsedMod primType rType
-    rawRoutine rawType routDef symRef synthImport tokBool unaryRType
-    useItem valDef
+    aliasEntry brandDef compEnv compEnvIdx enumDef exprNode fnCtx
+    hashDcAtom localVar makeCompEnv makeModScope matchArm modScope
+    namedFieldDef namedStructDef nestedSig paramDecl parsedMod
+    primType rType rawRoutine rawType routDef s1StructDef symRef
+    synthImport tokBool unaryRType useItem valDef
 }.
 use std/stager3_to_stagel3/env:
     resolveModuleTypeAliases canonType canonicalizeCompEnvTypes
