@@ -1275,6 +1275,52 @@ impl<'vm, 'host> GraphSubCtx<'vm, 'host> {
         Ok(CtbList::from_vec(out))
     }
 
+    /// Copy-on-write variant of [`Self::v3_concat`] (`Dc 2544`): charges the exact same V3
+    /// compute quota (`1 + ((a.len + b.len) >> 6)`) and enforces the exact same memory-page
+    /// ceiling, while reclaiming `a`'s backing `Vec<T>` buffer in place via
+    /// [`CtbList::into_vec_cow`] whenever `a` has `Arc::strong_count == 1`.
+    pub fn v3_concat_cow<T: Clone>(
+        &mut self,
+        a: CtbList<T>,
+        b: &CtbList<T>,
+    ) -> std::result::Result<CtbList<T>, WasmTrap> {
+        let total_u64 = a.len_u64().saturating_add(b.len_u64());
+        let cost = 1u64.saturating_add(total_u64 >> 6);
+        self.deduct(cost)?;
+        if a.is_empty() {
+            return Ok(b.clone());
+        }
+        if b.is_empty() {
+            return Ok(a);
+        }
+        let total_len = a
+            .len()
+            .checked_add(b.len())
+            .ok_or(WasmTrap::OutOfBoundsMemoryAccess)?;
+        self.check_alloc_elems::<T>(total_len)?;
+        let mut out = a.into_vec_cow();
+        if out.try_reserve(b.len()).is_err() {
+            self.vm.exhausted = 2;
+            self.vm.interrupted_op = self.vm.max_mem_pages.saturating_add(1);
+            return Err(WasmTrap::Unreachable);
+        }
+        out.extend_from_slice(b.as_slice());
+        Ok(CtbList::from_vec(out))
+    }
+
+    /// In-place mutable-place variant of [`Self::v3_concat_cow`] for `set /x (concat /x rhs)`
+    /// and `with /x f: (concat (field /x f) rhs)` updates.
+    pub fn v3_concat_in_place<T: Clone>(
+        &mut self,
+        a: &mut CtbList<T>,
+        b: &CtbList<T>,
+    ) -> std::result::Result<(), WasmTrap> {
+        let taken = std::mem::replace(a, CtbList::empty());
+        let next = self.v3_concat_cow(taken, b)?;
+        *a = next;
+        Ok(())
+    }
+
     /// Executes V3-metered `bufFill` (`Dc 2581`): charges `1 + (count >> 6)` before
     /// allocating `count` copies of `val`.
     pub fn v3_buf_fill<T: Clone>(
@@ -1889,6 +1935,40 @@ mod tests {
             assert_eq!(ctx.v3_list_eq_flat(&a, &b), Ok(true));
         }
         vm.end_fast_epoch();
+        assert_eq!(vm.quota_consumed, 2);
+    }
+
+    #[test]
+    fn v3_concat_cow_reuses_unique_allocation_with_exact_quota_parity() {
+        let mut vm = SubstituteVm::new(
+            vec![WasmLinearMemory::new(1, None)],
+            Vec::new(),
+            Vec::new(),
+            Vec::new(),
+        );
+        vm.quota_remaining = 100;
+        let mut host = DummyHost;
+        let mut consts = BTreeSet::new();
+        let mut backing = Vec::with_capacity(128);
+        backing.extend_from_slice(&[1u32, 2, 3]);
+        let orig_ptr = backing.as_ptr();
+        let mut unique = CtbList::from_vec(backing);
+        let suffix = CtbList::from_vec(vec![4u32, 5]);
+        {
+            let mut ctx = GraphSubCtx::new(&mut vm, &mut host, &mut consts);
+            assert_eq!(ctx.v3_concat_in_place(&mut unique, &suffix), Ok(()));
+        }
+        assert_eq!(unique.as_slice(), &[1, 2, 3, 4, 5]);
+        assert_eq!(unique.as_slice().as_ptr(), orig_ptr);
+        assert_eq!(vm.quota_consumed, 1);
+
+        let snapshot = unique.clone();
+        {
+            let mut ctx = GraphSubCtx::new(&mut vm, &mut host, &mut consts);
+            assert_eq!(ctx.v3_concat_in_place(&mut unique, &suffix), Ok(()));
+        }
+        assert_eq!(snapshot.as_slice(), &[1, 2, 3, 4, 5]);
+        assert_eq!(unique.as_slice(), &[1, 2, 3, 4, 5, 4, 5]);
         assert_eq!(vm.quota_consumed, 2);
     }
 }

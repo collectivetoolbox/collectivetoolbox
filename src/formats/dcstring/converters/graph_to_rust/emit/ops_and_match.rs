@@ -216,6 +216,31 @@ impl ExprEmitter<'_> {
             ));
         }
         if op_sid == sid(DC_SEQ_CONCAT_OP) {
+            let can_cow_left = match &left.kind {
+                TExprKind::Bytes(_) | TExprKind::StringLit(_) => false,
+                TExprKind::LocalRef {
+                    id,
+                    is_captured_outer,
+                    move_last_use,
+                } => {
+                    !*is_captured_outer
+                        && *move_last_use
+                        && right.ty != RType::Never
+                        && !self
+                            .locals
+                            .get(id.0)
+                            .is_some_and(|info| info.is_ref_binding)
+                        && !expr_mentions_local(right, *id)
+                }
+                _ => right.ty != RType::Never,
+            };
+            if can_cow_left {
+                let lc = self.emit_expr(left)?;
+                let rc = self.emit_expr_borrow_if_local(right)?;
+                return Ok(format!(
+                    "{{ let __ca = {lc}; let __cb = &({rc}); ctx.v3_concat_cow(__ca, __cb)? }}"
+                ));
+            }
             let lc = self.emit_expr_borrow_if_local(left)?;
             let rc = self.emit_expr_borrow_if_local(right)?;
             return Ok(format!(

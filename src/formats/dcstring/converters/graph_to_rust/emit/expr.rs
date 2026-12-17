@@ -603,6 +603,62 @@ impl ExprEmitter<'_> {
         }
         steps.reverse();
         let name = self.local_ident(target_id)?;
+        if steps.len() == 1
+            && !self
+                .locals
+                .get(target_id.0)
+                .is_some_and(|info| info.is_ref_binding)
+            && let Some(WithStep::Struct {
+                struct_gid,
+                field_idx,
+                val,
+            }) = steps.first()
+            && let TExprKind::Binary {
+                op_sid,
+                left,
+                right,
+            } = &val.kind
+            && *op_sid == sid(DC_SEQ_CONCAT_OP)
+            && right.ty != RType::Never
+            && !expr_mentions_local(right, target_id)
+            && let TExprKind::StructField {
+                struct_gid: lgid,
+                base: fbase,
+                field_idx: lfidx,
+            } = &left.kind
+            && lgid == struct_gid
+            && lfidx == field_idx
+            && matches!(
+                &fbase.kind,
+                TExprKind::LocalRef {
+                    id: fid,
+                    is_captured_outer: false,
+                    ..
+                } if *fid == target_id
+            )
+        {
+            let sdef = self
+                .env
+                .structs
+                .get(struct_gid)
+                .context("Missing struct in with-concat chain")?;
+            let fdef = sdef
+                .fields
+                .get(*field_idx)
+                .context("Missing struct field in with-concat chain")?;
+            let rc = self.emit_expr_borrow_if_local(right)?;
+            return if sdef.is_inline_copy {
+                Ok(Some(format!(
+                    "{{ let __cb = &({rc}); ctx.v3_concat_in_place(&mut {name}.{}, __cb)?; }}",
+                    fdef.rust_ident
+                )))
+            } else {
+                Ok(Some(format!(
+                    "{{ let __cb = &({rc}); let __wm = std::sync::Arc::make_mut(&mut {name}.0); ctx.v3_concat_in_place(&mut __wm.{}, __cb)?; }}",
+                    fdef.rust_ident
+                )))
+            };
+        }
         let mut out = String::from("{ ");
         for (i, step) in steps.iter().enumerate() {
             let val_expr = match step {
@@ -1175,6 +1231,51 @@ impl ExprEmitter<'_> {
                     .fields
                     .get(*field_idx)
                     .context("Field index out of bounds")?;
+                if let TExprKind::LocalRef {
+                    id: base_id,
+                    is_captured_outer: false,
+                    ..
+                } = &base.kind
+                    && let Some(binfo) = self.locals.get(base_id.0)
+                    && !binfo.is_ref_binding
+                    && let TExprKind::Binary {
+                        op_sid,
+                        left,
+                        right,
+                    } = &value.kind
+                    && *op_sid == sid(DC_SEQ_CONCAT_OP)
+                    && right.ty != RType::Never
+                    && !expr_mentions_local(right, *base_id)
+                    && let TExprKind::StructField {
+                        struct_gid: lgid,
+                        base: fbase,
+                        field_idx: lfidx,
+                    } = &left.kind
+                    && lgid == struct_gid
+                    && lfidx == field_idx
+                    && matches!(
+                        &fbase.kind,
+                        TExprKind::LocalRef {
+                            id: fid,
+                            is_captured_outer: false,
+                            move_last_use: true,
+                        } if *fid == *base_id
+                    )
+                {
+                    let rc = self.emit_expr_borrow_if_local(right)?;
+                    let ident = &binfo.rust_ident;
+                    return if sdef.is_inline_copy {
+                        Ok(format!(
+                            "{{ let __cb = &({rc}); let mut __s = {ident}; ctx.v3_concat_in_place(&mut __s.{}, __cb)?; __s }}",
+                            fdef.rust_ident
+                        ))
+                    } else {
+                        Ok(format!(
+                            "{{ let __cb = &({rc}); let mut __s = {ident}; ctx.v3_concat_in_place(&mut std::sync::Arc::make_mut(&mut __s.0).{}, __cb)?; __s }}",
+                            fdef.rust_ident
+                        ))
+                    };
+                }
                 let bc = self.emit_expr(base)?;
                 let vc = self.emit_expr(value)?;
                 if sdef.is_inline_copy {
@@ -1310,6 +1411,30 @@ impl ExprEmitter<'_> {
                 if info.stack_local_buf {
                     let rhs = self.emit_stack_local_buf_init(value)?;
                     return Ok(format!("{} = {rhs}", info.rust_ident));
+                }
+                if !info.is_ref_binding
+                    && let TExprKind::Binary {
+                        op_sid,
+                        left,
+                        right,
+                    } = &value.kind
+                    && *op_sid == sid(DC_SEQ_CONCAT_OP)
+                    && right.ty != RType::Never
+                    && !expr_mentions_local(right, *id)
+                    && matches!(
+                        &left.kind,
+                        TExprKind::LocalRef {
+                            id: lid,
+                            is_captured_outer: false,
+                            ..
+                        } if *lid == *id
+                    )
+                {
+                    let rc = self.emit_expr_borrow_if_local(right)?;
+                    return Ok(format!(
+                        "{{ let __cb = &({rc}); ctx.v3_concat_in_place(&mut {}, __cb)?; }}",
+                        info.rust_ident
+                    ));
                 }
                 if let Some(in_place) =
                     self.emit_in_place_set_with_chain(*id, value)?
