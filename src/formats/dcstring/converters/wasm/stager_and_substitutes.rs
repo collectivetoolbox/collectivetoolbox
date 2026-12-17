@@ -915,6 +915,154 @@ pub fn compile_system_substitute_target_wasm_bytes(
     Ok(wasm_bytes)
 }
 
+/// Inspects the trailing entry module of a bundled StageL 3 input stream passed
+/// to an in-graph `Dc 1940` compiler call (such as `f1680`) and ensures any
+/// referenced System-graph routine substitute at `resolver` has its authentic
+/// `.wasm` bytecode SHA-256 alias registered before subsequent `Dc 1940`
+/// execution of the compiled bytes.
+pub(crate) fn maybe_hydrate_substitute_wasm_sha256_for_stagel_input(
+    raw_child_input: &DcMstr,
+    resolver: &dyn SyntaxRuleResolver,
+) {
+    #[cfg(not(any(test, feature = "wasm-substitutes")))]
+    {
+        let _ = (raw_child_input, resolver);
+    }
+
+    #[cfg(any(test, feature = "wasm-substitutes"))]
+    {
+        use ctb_formats_dcdata::dc::{
+            DC_BEGIN_MODULE, DC_BEGIN_ROUTINE_CALL, DC_END_MODULE, DC_ESCAPE,
+        };
+        use ctb_formats_dcdata::seed_graph::{
+            SystemWasmSubstituteTarget, SystemWasmSubstituteTargetKind,
+        };
+        use ctb_storage_minimal::shorthand::DcShorthand;
+
+        std::thread_local! {
+            static IN_HYDRATION: std::cell::Cell<bool> =
+                const { std::cell::Cell::new(false) };
+        }
+        struct HydrationGuard;
+        impl Drop for HydrationGuard {
+            fn drop(&mut self) {
+                IN_HYDRATION.with(|f| f.set(false));
+            }
+        }
+        static HYDRATED_TARGETS: std::sync::OnceLock<
+            std::sync::Mutex<std::collections::HashSet<((u64, u128), u128)>>,
+        > = std::sync::OnceLock::new();
+        static MODULE_DELIM_BYTES: std::sync::OnceLock<(Vec<u8>, Vec<u8>)> =
+            std::sync::OnceLock::new();
+
+        if IN_HYDRATION.with(std::cell::Cell::get) {
+            return;
+        }
+        let Some(sg) = resolver.seed_graph() else {
+            return;
+        };
+        let payload = raw_child_input.payload_bytes();
+        let (begin_bytes, end_bytes) = MODULE_DELIM_BYTES.get_or_init(|| {
+            let mut b_str = DcString::new();
+            b_str.push(DC_BEGIN_MODULE);
+            let mut e_str = DcString::new();
+            e_str.push(DC_END_MODULE);
+            (b_str.as_bytes().to_vec(), e_str.as_bytes().to_vec())
+        });
+        if begin_bytes.is_empty() || !payload.ends_with(end_bytes.as_slice()) {
+            return;
+        }
+        let search_start = payload.len().saturating_sub(4096);
+        let Some(window_slice) = payload.get(search_start..) else {
+            return;
+        };
+        let Some(rel_pos) = window_slice
+            .windows(begin_bytes.len())
+            .rposition(|w| w == begin_bytes.as_slice())
+        else {
+            return;
+        };
+        let Some(tail_bytes) = window_slice.get(rel_pos..) else {
+            return;
+        };
+        let Ok(tail_str) = DcStr::from_bytes(tail_bytes) else {
+            return;
+        };
+
+        let sg_id = seed_graph_cache_identity(sg);
+        let hydrated_set = HYDRATED_TARGETS.get_or_init(|| {
+            std::sync::Mutex::new(std::collections::HashSet::new())
+        });
+
+        let mut iter = tail_str.chars();
+        while let Some(tok) = iter.next() {
+            if tok != DC_BEGIN_ROUTINE_CALL {
+                continue;
+            }
+            let Some(mut cand_dc) = iter.next() else {
+                break;
+            };
+            if cand_dc == DC_ESCAPE {
+                let Some(escaped) = iter.next() else {
+                    break;
+                };
+                cand_dc = escaped;
+            }
+            let cand_gid = cand_dc.to_u128();
+            let cand_sh = DcShorthand::from_global_id(cand_gid);
+            if !matches!(
+                cand_sh,
+                DcShorthand::Short(_)
+                    | DcShorthand::Format(_)
+                    | DcShorthand::Long(8_589_934_592..=17_179_869_183)
+            ) {
+                continue;
+            }
+            let already_tried = if let Ok(mut guard) = hydrated_set.lock() {
+                if guard.len() >= 4096 {
+                    guard.clear();
+                }
+                !guard.insert((sg_id, cand_gid))
+            } else {
+                true
+            };
+            if already_tried {
+                continue;
+            }
+            if !matches!(
+                sg.resolve_stagel_decomposition_tokens(cand_sh),
+                Ok(Some(_))
+            ) {
+                continue;
+            }
+            for kind in [
+                SystemWasmSubstituteTargetKind::StageLRoutineBytes,
+                SystemWasmSubstituteTargetKind::StageRRoutineDcs,
+                SystemWasmSubstituteTargetKind::StageRRoutineBytes,
+            ] {
+                let cand_target = SystemWasmSubstituteTarget {
+                    subject: cand_sh,
+                    global_id: cand_gid,
+                    defining_node_id: 0,
+                    kind,
+                };
+                if matches!(
+                    lookup_graph_target_substitute_any_backend(sg, &cand_target),
+                    Ok(Some(_))
+                ) {
+                    IN_HYDRATION.with(|f| f.set(true));
+                    let _guard = HydrationGuard;
+                    let _ = compile_system_substitute_target_wasm_bytes(
+                        &cand_target,
+                        resolver,
+                    );
+                    break;
+                }
+            }
+        }
+    }
+}
+
 /// Lowers and assembles the uninstrumented canonical `.wasm` bytes for a
 /// discovered [`ctb_formats_dcdata::seed_graph::GraphWasmSubstituteSnapshot`]
 /// reconstructed at `snapshot.pin_node_id` from an ordered `LedgerNode` slice.

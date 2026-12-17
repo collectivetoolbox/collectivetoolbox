@@ -131,6 +131,42 @@ fn resolve_primary_bundler_exports_from_sg(
     Ok(resolved)
 }
 
+fn resolve_kernel_entry_routine_from_sg(
+    sg: &ctb_formats_dcdata::seed_graph::SeedGraphIndex,
+) -> Result<Option<DcChar>> {
+    type CacheKey = (u64, Option<u128>);
+    static CACHE: std::sync::OnceLock<
+        std::sync::Mutex<std::collections::HashMap<CacheKey, Option<DcChar>>>,
+    > = std::sync::OnceLock::new();
+
+    let key: CacheKey =
+        (sg.instance_id(), sg.system_block_most_recent_node_id());
+    let map = CACHE.get_or_init(|| {
+        std::sync::Mutex::new(std::collections::HashMap::new())
+    });
+    if let Ok(guard) = map.lock()
+        && let Some(&cached) = guard.get(&key)
+    {
+        return Ok(cached);
+    }
+    let exports = sg.resolve_stagel_namespace_exports(&[
+        String::from("std"),
+        String::from("runtime"),
+        String::from("kernel_entry"),
+    ])?;
+    let resolved = match exports.get("kernelEntryDcs").and_then(|v| v.first()) {
+        Some(&sh) => Some(DcChar::from_u128(sh.to_global_id()?)),
+        None => None,
+    };
+    if let Ok(mut guard) = map.lock() {
+        if guard.len() >= 128 {
+            guard.clear();
+        }
+        guard.insert(key, resolved);
+    }
+    Ok(resolved)
+}
+
 fn is_stage1_bytes_seed_routine(
     routine_dc: DcChar,
     sg: &ctb_formats_dcdata::seed_graph::SeedGraphIndex,
@@ -158,6 +194,11 @@ fn is_bootstrap_infrastructure_routine(
     {
         return true;
     }
+    if let Ok(Some(k_dc)) = resolve_kernel_entry_routine_from_sg(sg)
+        && routine_dc == k_dc
+    {
+        return true;
+    }
     if let Ok(Some(ex)) = resolve_primary_bundler_exports_from_sg(sg)
         && (routine_dc == ex.for_wasm_converter
             || routine_dc == ex.module_deps
@@ -165,13 +206,19 @@ fn is_bootstrap_infrastructure_routine(
     {
         return true;
     }
-    if let Ok(head_sg) = ctb_formats_dcdata::SeedGraphIndex::shared()
-        && let Ok(Some(ex)) = resolve_primary_bundler_exports_from_sg(head_sg)
-        && (routine_dc == ex.for_wasm_converter
-            || routine_dc == ex.module_deps
-            || routine_dc == ex.routine_entry)
-    {
-        return true;
+    if let Ok(head_sg) = ctb_formats_dcdata::SeedGraphIndex::shared() {
+        if let Ok(Some(k_dc)) = resolve_kernel_entry_routine_from_sg(head_sg)
+            && routine_dc == k_dc
+        {
+            return true;
+        }
+        if let Ok(Some(ex)) = resolve_primary_bundler_exports_from_sg(head_sg)
+            && (routine_dc == ex.for_wasm_converter
+                || routine_dc == ex.module_deps
+                || routine_dc == ex.routine_entry)
+        {
+            return true;
+        }
     }
     false
 }

@@ -82,7 +82,7 @@ struct CompiledWasmCacheKey {
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 struct PureResultCacheKey {
-    graph: SeedGraphFingerprint,
+    accounting_version: u32,
     wasm_bytes_sha256: [u8; 32],
     input_bytes_sha256: [u8; 32],
     force_tinywasm: bool,
@@ -98,9 +98,24 @@ struct CachedPureWasmResult {
     peak_table_elements: usize,
 }
 
-const MAX_PURE_WASM_BYTECODE_CACHE_BYTES: usize = 8 * 1024 * 1024;
-const MAX_PURE_WASM_RESULT_INPUT_BYTES: usize = 256 * 1024;
-const MAX_PURE_WASM_RESULT_OUTPUT_BYTES: usize = 1024 * 1024;
+const MAX_PURE_WASM_BYTECODE_CACHE_BYTES: usize =
+    if cfg!(target_pointer_width = "32") {
+        8 * 1024 * 1024
+    } else {
+        32 * 1024 * 1024
+    };
+const MAX_PURE_WASM_RESULT_INPUT_BYTES: usize =
+    if cfg!(target_pointer_width = "32") {
+        256 * 1024
+    } else {
+        8 * 1024 * 1024
+    };
+const MAX_PURE_WASM_RESULT_OUTPUT_BYTES: usize =
+    if cfg!(target_pointer_width = "32") {
+        1024 * 1024
+    } else {
+        16 * 1024 * 1024
+    };
 const MAX_PURE_WASM_CAP_CACHE_ENTRIES: usize =
     if cfg!(target_pointer_width = "32") {
         64
@@ -793,19 +808,31 @@ fn eval_execute_pure_wasm(
     };
 
     let sg = resolver.seed_graph();
-    let sg_fp = fingerprint_seed_graph(sg);
     let most_recent =
         sg.and_then(SeedGraphIndex::system_block_most_recent_node_id);
     let input_sha: [u8; 32] = Sha256::digest(raw_child_input.as_bytes()).into();
     let force_tw = backend == DcWasmExecutionBackend::ForceTinyWasm;
+    if !force_tw
+        && limits.accounting_version
+            != super::wasm::WASM_V2_BYTECODE_ACCOUNTING_VERSION
+    {
+        #[cfg(any(test, feature = "wasm-substitutes"))]
+        ctb_wasm_substitutes::ensure_registered();
+        super::wasm::maybe_hydrate_substitute_wasm_sha256_for_stagel_input(
+            &raw_child_input,
+            env_res,
+        );
+    }
     let has_sub = !force_tw
+        && limits.accounting_version
+            != super::wasm::WASM_V2_BYTECODE_ACCOUNTING_VERSION
         && ctb_wasm_substitute_rt::lookup_substitute(
             super::wasm::WASM_RESOURCE_ACCOUNTING_VERSION,
             &wasm_sha,
         )
         .is_some();
     let result_key = PureResultCacheKey {
-        graph: sg_fp,
+        accounting_version: limits.accounting_version,
         wasm_bytes_sha256: wasm_sha,
         input_bytes_sha256: input_sha,
         force_tinywasm: force_tw,
