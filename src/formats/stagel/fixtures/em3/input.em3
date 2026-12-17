@@ -26,14 +26,14 @@ with this program.  If not, see <https://www.gnu.org/licenses/>.
     s $wholeFileParameter = "baz"
     s $fooBarParameter = "qux"
     ...s $multipleStrings = ["a", "b"]
-// File streams uncaptured expressions into its returned `s` value, propagates errors via `?`, and declares all host capabilities it uses (`impure with ...`; routines and files are pure by default across all profiles, and pure `&` subprocesses inherit their expression's capabilities):
-): s throws Throwable|error|SyncError impure with fs, sync, graph, clock
+// File declares `: out s` return-stream mode (streaming `?>...<?`, shell outputs, and uncaptured top-level `s` expressions into its returned `s` value, rolling back partial output atomically on `err`/`?`; ordinary `: s` functions never implicitly concatenate statements), and declares all host capabilities it uses (`impure with ...`):
+): out s throws Throwable|error|SyncError impure with fs, sync, graph, clock
 
-// Those parameters have default values, so you could run the file like:
+// Because `$wholeFileParameter` and `$fooBarParameter` have `= default` alongside slurpy `...s $multipleStrings`, they act as `--flag` CLI options while `...s $multipleStrings` collects positional CLI arguments:
 
 // `./input.em3 --foo-bar-parameter=123 a e i "o u"`
 
-// Stripping `-` from `--foo-bar-parameter` matches case-insensitive `$fooBarParameter`, setting `$wholeFileParameter` to `"baz"`, `$fooBarParameter` to `"123"`, and `$multipleStrings` to `["a", "e", "i", "o u"]`.
+// Stripping `-` from `--foo-bar-parameter` matches case-insensitive `$fooBarParameter`, keeping `$wholeFileParameter` at `"baz"`, setting `$fooBarParameter` to `"123"`, and setting `$multipleStrings` to `["a", "e", "i", "o u"]`.
 
 use std/bytes: explode, implode.
 use std/float: f64, ieeeDiv.
@@ -158,8 +158,8 @@ ufcsSum = 5_i32.truncRem(3_i32)?;
 ufcsGreeting = $wholeFileParameter.formatGreeting(false);
 (&mut mutableFoo).addToFoo(&extraFoo)?;
 
-// Arrow function syntax (explicit parameter types); trailing spaced `->` creates an anonymous graph Node
-double = (u32 $x): Node => { DoubleFoo::double($x) ->. }.
+// Arrow function syntax (explicit parameter types); trailing spaced `->` allocates/persists an anonymous `Node` in the active live graph (`impure with graph`):
+double = (u32 $x): Node impure with graph => { DoubleFoo::double($x) ->. }.
 
 # Distinct alternative class for `Foo|Bar` (`Dc 516` alternative type).
 class Bar {}
@@ -189,8 +189,8 @@ fn describeFooOrBar(Foo|Bar $item): s {
     };
 }
 
-# Template syntax: `?>` switches from code to literal output; `<?` switches back to code; inside `?>...<?`, `{{expr}}` interpolates expressions and `@shorthand@` inserts a Dc (`@@` for literal `@`).
-v/s/formatGreeting = (s/name, b/upper): s => {
+# Template syntax (`: out s` return-stream mode): `?>` switches from code to literal output; `<?` switches back to code; inside `?>...<?`, `{{expr}}` interpolates expressions and `@shorthand@` inserts a Dc (`@@` for literal `@`).
+v/out s/formatGreeting = (s/name, b/upper): out s => {
     if ($upper) {
         ?>Hello@u123@, {{ upper($name) }}!<?
     } else {
@@ -198,13 +198,13 @@ v/s/formatGreeting = (s/name, b/upper): s => {
     }
 }.
 
-# Equivalent to `formatGreeting`, using `"..."` `$`-triggered interpolation (`"$var"`, `"{$var}"`, `"$(expr)"`; lone `{` stays literal), short-circuit `&&`, and spaced ` . ` concat.
+# Ordinary `: s` value-returning equivalent (never implicitly streams statements; returns `return` or final expression), using `"..."` `$`-triggered interpolation (`"$var"`, `"{$var}"`, `"$(expr)"`; lone `{` stays literal), short-circuit `&&`, and spaced ` . ` concat.
 v/s/formatGreeting2 = (s/name, b/upper): s => {
     $upper && return "Hello@u123@, $(upper($name))!"
     "Hello, " . $name . "!"
 }.
 
-// Calling a function at the top level (in `: s` functions/files, uncaptured `s` values append to the return stream; there is no separate stdout buffer):
+// Calling a function at the top level (in `: out s` routines/files, uncaptured `s` values append to the return stream, rolled back atomically on `err`; use `const _ = ...` to discard):
 
 formatGreeting("Some Name", false);
 
@@ -230,11 +230,12 @@ sleep 10 // no &, so this is blocking
 echo "$(tail -n 10 $~res)" // if $~res isn't ready yet, blocks until it is and then prints
 cat ./1 &
 cat ./2 &
-wait all
+wait all // in shell mode, `wait all` auto-propagates `?` across fallible jobs (`wait all?` in code mode)
 cat ./3 &
 let job = $%
 cat ./4 &
-wait $job // only wait until ./3 is done reading
+wait $job // wait until ./3 is done reading
+wait all  // observe remaining fallible `./4` job before leaving scope
 '''
 
 // Prefix/shell-style calls also work; variables are one argument unless explicitly split:
@@ -366,7 +367,7 @@ grammar KeyValGrammar {
     rule TOP: r/<s, i64> {
         $<pairs>=<pair>+ % ';' {
             make r/ from foreach ($<pairs> as $p) {
-                yield $p.0: $p.1;
+                yield $p[0]: $p[1];
             };
         }
     }
@@ -710,13 +711,13 @@ consTopSum = sumTopTwoCons(&consStack)?;
 
 # Swaps the first two elements of single-level `&mut xs` in `O(1)` inside
 # `noalloc`: the `[$first, $second, ...]` pattern statically proves `len >= 2`,
-# so `&mut xs[0]` and `&mut xs[1]` are infallible without `?` (callers sharing
-# `b = $a` unshare at the `&mut` call site outside `noalloc`).
+# justifying proof-checked `&mut xs[0]!` and `&mut xs[1]!` writes without
+# changing bare `$xs[0]`'s `option/<u32>` type.
 fn swapFirstTwo(u32[] &mut xs): void noalloc {
     match (&xs) {
         [$first, $second, ...] => {
-            &mut xs[0] = $second;
-            &mut xs[1] = $first;
+            &mut xs[0]! = $second;
+            &mut xs[1]! = $first;
         },
         else => {}
     }
@@ -965,11 +966,11 @@ $sharedCounter.withLockPersistOnError((u64 &mut n): void throws error => {
 let u64 $firstThreeEvensSum = 0;
 let u32 $takenEvens = 0;
 foreach ($lazyEvens as $ev)? {
+    $firstThreeEvensSum = $firstThreeEvensSum +? $ev;
+    $takenEvens = $takenEvens +! 1;
     if ($takenEvens >= 3) {
         break;
     }
-    $firstThreeEvensSum = $firstThreeEvensSum +? $ev;
-    $takenEvens = $takenEvens +! 1;
 }
 
 # Checks secret borrow length without copying (`Secret/<T>` test helper below).
@@ -977,17 +978,16 @@ fn secretByteCount(s &!tok): u64 {
     return byteLen(&!tok);
 }
 
-# Demonstrates PHP-style `[]` indexing & `_` (`Dc 275` dynamic `any`, banned in
-# `Strict 3.0`) across both `l/_` lists and `r/<s, _>` key-value arrays:
-# statically proven slots/keys return their narrowed type directly without `?`,
-# whereas unproven indices/keys require `?` (returning `error:outOfBounds`).
+# Demonstrates type-stable 3-way `[]` (`option`) / `[]?` (runtime propagate) /
+# `[]!` (proven) indexing across `Ordinary`-only `l/_`, `r/<s, _>`, and nested `option/<u32>[]` (where `[0]?` and `[0]!` both unwrap only the
+# outer bounds layer to `option/<u32>`).
 fn phpStyleIndexDemo(u64 $probeIdx, s $probeKey): (u64, _, _) throws error {
     let l/_ $hetList = ['a', 0_u64];
-    const u64 $provenSlot = $hetList[1];
+    const u64 $provenSlot = $hetList[1]!;
     &mut hetList[] = true;
 
     let r/<s, _> $hetKv = ['name': 'Alice', 'age': 42_u64];
-    const u64 $provenAge = $hetKv['age'];
+    const u64 $provenAge = $hetKv['age']!;
     &mut hetKv['active'] = true;
 
     return (
@@ -995,6 +995,18 @@ fn phpStyleIndexDemo(u64 $probeIdx, s $probeKey): (u64, _, _) throws error {
         $hetList[$probeIdx]?,
         $hetKv[$probeKey]?
     );
+}
+
+# Demonstrates `: out s` return-stream mode (`const _ = ...` suppresses
+# appending a non-`void` string call; `return;` exits early with accumulated
+# stream; `err`/`?` rolls back partial output atomically).
+fn renderBanner(s $title, bool $short): out s {
+    const _ = formatGreeting2($title, false);
+    ?>[{{ $title }}]<?
+    if ($short) {
+        return;
+    }
+    " - ready";
 }
 
 # Module-level fault-allowed `test [label] { ... }` block (preserved in
@@ -1010,6 +1022,11 @@ test showcase_contracts_and_types {
     assertEq($resolvedPort, 8080);
     const (u64, _, _) $idxOk = phpStyleIndexDemo(2, 'active')?;
     assertEq($idxOk[0], 42);
+    const option/<u32>[] $nestedOpts = [option/<u32>::none, some(7_u32)];
+    assertEq($nestedOpts[0]!, option/<u32>::none);
+    assertEq($nestedOpts[1]?, some(7_u32));
+    assertEq(renderBanner("EM3", true), "[EM3]");
+    assertEq(renderBanner("EM3", false), "[EM3] - ready");
     assertEq($altVerbHead, 10);
     assertEq($altVerbPort, 8080);
     assertEq($altVerbSlice, b"0123");
