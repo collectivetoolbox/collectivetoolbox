@@ -382,6 +382,7 @@ EM3:
 - Cool ideas from F#/ML/Scala?
 - Reducing/prohibiting allocation? (e.g. annotation that bans allocation in a function)
 - Syntax options: Template (starts in template mode), Shell (starts in shell mode), Default (starts in code mode), Literate (starts in comment mode), Speakable (not like the others! Simply a subset of default that disallows non-speakable tokens, not to implement yet).
+- Are block tests (where a whole block is in test mode, like in Rust) supported in language spec yet?
 
 Maybe already addressed - CLI help should use branding switch for name.
 

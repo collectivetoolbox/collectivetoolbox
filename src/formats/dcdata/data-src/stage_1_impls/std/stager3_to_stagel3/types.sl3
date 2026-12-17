@@ -294,6 +294,7 @@ pub struct routDef: u32 b tup: b dcVal } l/u8 l/u8 rType l/rType b.
 : `4`=nsByModNameIdx, `5`=brandByDcIdx, `6`=brandByModNameIdx,
 : `7`=enumByDcIdx, `8`=enumByModNameIdx, `9`=valByDcIdx,
 : `10`=valByModNameIdx, `11`=routByDcIdx, `12`=routByModNameIdx.
+: @dc l8590061750
 pub struct compEnvIdx:
     hashIndex.
     hashIndex.

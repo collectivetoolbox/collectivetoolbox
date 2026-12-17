@@ -27,11 +27,13 @@ ns std/map.
 : Collision-safe bucket-chain hash index over an arbitrary sequence:
 : slot 0 = `mask` (`cap - 1`), slot 1 = `headsPlusOne` (`l/u64`),
 : slot 2 = `nextLinksPlusOne` (`l/u64`).
+: @dc l8590061748
 pub struct hashIndex: u64 l/u64 l/u64.
 
 : Open-addressing linear-probing `u64 -> u64` hash map:
 : slot 0 = `count`, slot 1 = `mask` (`cap - 1`),
 : slot 2 = `slots` (`[occupiedFlag, key, val]` stride-3 `l/u64`).
+: @dc l8590061749
 pub struct u64Map: u64 u64 l/u64.
 
 : Mixes a 64-bit integer with the SplitMix64 finalizer.
