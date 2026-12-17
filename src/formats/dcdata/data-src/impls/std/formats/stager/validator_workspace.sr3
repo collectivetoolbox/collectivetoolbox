@@ -27,10 +27,6 @@
 ns std/formats/stager/validator_workspace.
 use std/dcs: cat }.
 use std/formats/encoding/unicode/from_dcs: encodeUnicodeDcsToUtf8 }.
-use std/formats/em3: lexEm3 compileEm3ToStageR3 }.
-use std/formats/em3/chars: eqIgnoreAsciiCase }.
-use std/formats/em3/diag: em3Diag }.
-use std/formats/em3/token: tokKind em3Token }.
 use std/formats/stagel/parser: tryParseSl3ToDcVals }.
 use std/formats/stager/parser: tryParseSr3WithDeclLines }.
 use std/formats/stager/ast:
@@ -350,125 +346,6 @@ pub v/vParsedModRes/parseSr3SourceToModule s/source
         case err error/_e:
             vParsedModRes:err "Failed to decode StageR 3 Token Dcs".
 
-: Returns `true` when `w` can start an EM3 top-level declaration.
-: @dc l8590061202
-v/b/isEm3TopDeclWord l/u8/w
-    or
-        eqIgnoreAsciiCase /w b"pub"
-        or
-            eqIgnoreAsciiCase /w b"fn"
-            or
-                eqIgnoreAsciiCase /w b"v"
-                or
-                    eqIgnoreAsciiCase /w b"struct"
-                    or
-                        eqIgnoreAsciiCase /w b"enum"
-                        or
-                            eqIgnoreAsciiCase /w b"brand"
-                            or
-                                eqIgnoreAsciiCase /w b"opaque"
-                                or
-                                    eqIgnoreAsciiCase /w b"type"
-                                    eqIgnoreAsciiCase /w b"const".
-
-: Scans 1-based line numbers of top-level declarations in `.em3`
-: `source`.
-: @dc l8590061203
-v/l/u64/scanEm3TopDeclLines s/source
-    const l/em3Token/toks
-        match lexEm3 /source
-            case ok l/em3Token/ts: /ts.
-            case err em3Diag/_d: return l/u64: }.
-    let buf/u64/out bufNew u64: u64:16.
-    let u64/braceDepth u64:0.
-    let u64/parenDepth u64:0.
-    let b/inHeaderStmt false.
-    let b/inItem false.
-    let b/sawBodyBrace false.
-    foreach em3Token/tk: /toks
-        const tokKind/kd field /tk kind:.
-        if and eq /braceDepth u64:0 } eq /parenDepth u64:0
-            if /inHeaderStmt
-                match /kd
-                    case semi: set /inHeaderStmt false.
-                    case dotTerm: set /inHeaderStmt false.
-                    case doubleColon: set /inHeaderStmt false.
-                    else nop.
-            elif /inItem
-                match /kd
-                    case lParen:
-                        set /parenDepth wrapAdd /parenDepth u64:1.
-                    case lBrace:
-                        set /sawBodyBrace true.
-                        set /braceDepth u64:1.
-                    case semi:
-                        if not /sawBodyBrace } set /inItem false.
-                    case dotTerm:
-                        if not /sawBodyBrace } set /inItem false.
-                    else nop.
-            else
-                match /kd
-                    case ident l/u8/w:
-                        if
-                            or
-                                eqIgnoreAsciiCase /w b"ns"
-                                eqIgnoreAsciiCase /w b"use"
-                            set /inHeaderStmt true.
-                        elif isEm3TopDeclWord /w
-                            const u32/ln32
-                                field field /tk span: } line:.
-                            bufPush /out conv u64: /ln32.
-                            set /inItem true.
-                            set /sawBodyBrace false.
-                    else nop.
-        else
-            match /kd
-                case lParen:
-                    set /parenDepth wrapAdd /parenDepth u64:1.
-                case rParen:
-                    if gt /parenDepth u64:0
-                        set /parenDepth wrapSub /parenDepth u64:1.
-                case lBrace:
-                    if eq /parenDepth u64:0 } set /sawBodyBrace true.
-                    set /braceDepth wrapAdd /braceDepth u64:1.
-                case rBrace:
-                    if gt /braceDepth u64:0
-                        set /braceDepth wrapSub /braceDepth u64:1.
-                        const b/atTop
-                            and
-                                eq /braceDepth u64:0
-                                eq /parenDepth u64:0.
-                        if and /atTop /sawBodyBrace
-                            set /inItem false.
-                            set /sawBodyBrace false.
-                else nop.
-    bufFreeze /out.
-
-: Parses EM3 `.em3` source text into an AST `srModule` with 1-based
-: top-level declaration line numbers.
-: @dc l8590061204
-pub v/vParsedModRes/parseEm3SourceToModule s/source
-    const dcs/sr3Toks
-        match compileEm3ToStageR3 /source
-            case ok dcs/ts: /ts.
-            case err em3Diag/d:
-                const u64/ln conv u64: field field /d span: } line:.
-                const u64/cl conv u64: field field /d span: } col:.
-                return
-                    vParsedModRes:err
-                        cat
-                            "EM3 compile error at "
-                            u64ToDecS /ln
-                            ":"
-                            u64ToDecS /cl.
-    match decodeModuleFromDcTokens conv l/dc: /sr3Toks
-        case ok srModule/m:
-            const l/u64/dLines scanEm3TopDeclLines /source.
-            vParsedModRes:ok applyDeclLinesToModule /m /dLines.
-        case err error/_e:
-            vParsedModRes:err
-                "Failed to decode lowered EM3 Token Dcs".
-
 : Runs all 6 validation passes (`lowerModuleInlineCalls`, Pass 0 seed,
 : Pass 1 `use` imports, Pass 2 types/cycles, Pass 3 value/routine
 : sigs,
@@ -614,12 +491,7 @@ pub v/b/dialectIsStageRForPath option/s/sourcePath b/defaultIsStageR
         case none: /defaultIsStageR.
         case some s/p:
             const s/norm normalizeSlashes /p.
-            if
-                or
-                    sHasSuffix /norm ".sr3"
-                    or
-                        sHasSuffix /norm ".sri3"
-                        sHasSuffix /norm ".em3"
+            if or sHasSuffix /norm ".sr3" } sHasSuffix /norm ".sri3"
                 true.
             elif or sHasSuffix /norm ".sl3" } sHasSuffix /norm ".sli3"
                 false.
@@ -634,15 +506,11 @@ pub v/b/isEm3SourcePath option/s/sourcePath
         case some s/p: sHasSuffix normalizeSlashes /p } ".em3".
 
 : Returns `true` when `sourcePath` is in `stage_2_impls/`, `impls/`,
-: or
-: ends with `.sr3`/`.sri3`/`.em3`.
+: or ends with `.sr3`/`.sri3`.
 : @dc l8590018224
 pub v/b/isStage2OrSr3Path s/sourcePath
     const s/norm normalizeSlashes /sourcePath.
-    if
-        or
-            sHasSuffix /norm ".sr3"
-            or sHasSuffix /norm ".sri3" } sHasSuffix /norm ".em3"
+    if or sHasSuffix /norm ".sr3" } sHasSuffix /norm ".sri3"
         return true.
     foreach s/seg: splitSlashSegs /norm
         if or eq /seg "stage_2_impls" } eq /seg "impls"
@@ -656,8 +524,7 @@ pub v/vVoidRes/verifyPsr4Path s/sourcePath s/nsKey
     const l/s/exts
         l/s:
             ".generated.sl3" ".generated.sli3" ".generated.sr3"
-            ".generated.sri3" ".generated.em3" ".sl3" ".sli3" ".sr3"
-            ".sri3" ".em3"
+            ".generated.sri3" ".sl3" ".sli3" ".sr3" ".sri3"
         }.
     foreach s/ext: /exts
         const s/suf cat /nsKey /ext.
@@ -786,17 +653,15 @@ v/vPreparedRes/prepareWorkspaceItems l/srWorkspaceInput/inputs
                 /defaultIsStageR.
         const option/u8/rank
             stageRankForSourcePath field /inp sourcePath:.
+        if /isEm3
+            set /prepErr
+                concat
+                    "Direct .em3 source compilation is prohibited; "
+                    "tokenize .em3 to EM3 Dcs first".
+            break.
         match field /inp sourcePath:
             case none: nop.
             case some s/sp:
-                if and /isEm3 eq /rank option/u8:some u8:2
-                    set /prepErr
-                        cat
-                            "Stage 2 ('stage_2_impls//') only allows "
-                            ".sl3//.sr3 modules, not EM3 ('"
-                            /sp
-                            "')".
-                    break.
                 if and /isSr eq /rank option/u8:some u8:1
                     set /prepErr
                         cat
@@ -811,9 +676,7 @@ v/vPreparedRes/prepareWorkspaceItems l/srWorkspaceInput/inputs
                             "')".
                     break.
         const vParsedModRes/pm
-            if /isEm3
-                parseEm3SourceToModule field /inp source:.
-            elif /isSr
+            if /isSr
                 parseSr3SourceToModule field /inp source:.
             else
                 parseSl3SourceToModule field /inp source:.

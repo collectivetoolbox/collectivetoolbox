@@ -496,12 +496,7 @@ pub v/vSourceRes/insertDcDirectivesIntoSource s/original
     if eq len /insertions } u64:0 } return vSourceRes:ok /original.
     const l/s/lines explode "/n" /original.
     const u64/nLines len /lines.
-    const l/dc/origChars conv l/dc: dcsFromS /original.
-    const b/isEm3Src
-        match get /origChars u64:0
-            case some dc/ch0: or eq /ch0 dc:u23 } eq /ch0 dc:u40.
-            case none: false.
-    const s/dcDirPrefix if /isEm3Src "//// @@dc l" ": @@dc l".
+    const s/dcDirPrefix ": @@dc l".
     foreach srLineDcInsertion/ins: /insertions
         const u64/ln field /ins oneBasedLine:.
         if or lt /ln u64:1 } gt /ln /nLines

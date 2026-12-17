@@ -72,7 +72,8 @@ v/lexCur/skipOptionalShebang dcs/src
         startLexCur.
 
 : Scans `@EM3Syntax(...)` starting at `startCur` (`'@'`), validating
-: known profile names (`Default`, `Shell`, `Speakable`).
+: known profile names (`Default`, `Strict`, `Literate`, `Shell`,
+: `Template`, `Speakable`).
 : @dc l8590008441
 v/tokStepRes/scanSyntaxHeader dcs/src lexCur/startCur
     const u64/p0 field /startCur pos:.
@@ -98,8 +99,14 @@ v/tokStepRes/scanSyntaxHeader dcs/src lexCur/startCur
     const option/em3Profile/profOpt
         if eqIgnoreAsciiCase field /prof name: } b"Default"
             option/em3Profile:some em3Profile:default30.
+        elif eqIgnoreAsciiCase field /prof name: } b"Strict"
+            option/em3Profile:some em3Profile:strict30.
+        elif eqIgnoreAsciiCase field /prof name: } b"Literate"
+            option/em3Profile:some em3Profile:literate30.
         elif eqIgnoreAsciiCase field /prof name: } b"Shell"
             option/em3Profile:some em3Profile:shell30.
+        elif eqIgnoreAsciiCase field /prof name: } b"Template"
+            option/em3Profile:some em3Profile:template30.
         elif eqIgnoreAsciiCase field /prof name: } b"Speakable"
             option/em3Profile:some em3Profile:speakable30.
         else

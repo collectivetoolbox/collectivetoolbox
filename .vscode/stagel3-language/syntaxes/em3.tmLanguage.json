@@ -1,0 +1,2346 @@
+{
+    "$schema": "https://raw.githubusercontent.com/martinring/tmlanguage/master/tmlanguage.json",
+    "name": "EM3",
+    "scopeName": "source.em3",
+    "fileTypes": [
+        "em3"
+    ],
+    "patterns": [
+        {
+            "include": "#headers"
+        },
+        {
+            "include": "#code-elements"
+        }
+    ],
+    "repository": {
+        "headers": {
+            "patterns": [
+                {
+                    "name": "comment.line.number-sign.shebang.em3",
+                    "match": "^#!.*$"
+                },
+                {
+                    "name": "meta.header.literate.em3",
+                    "begin": "^\\s*(@(?i:EM3Syntax))(\\()\\s*((?i:Literate))\\s+([0-9]+(?:\\.[0-9]+)*)\\s*(\\))",
+                    "beginCaptures": {
+                        "1": {
+                            "name": "keyword.control.directive.em3"
+                        },
+                        "2": {
+                            "name": "punctuation.section.parens.begin.em3"
+                        },
+                        "3": {
+                            "name": "constant.language.syntax-profile.em3"
+                        },
+                        "4": {
+                            "name": "constant.numeric.version.em3"
+                        },
+                        "5": {
+                            "name": "punctuation.section.parens.end.em3"
+                        }
+                    },
+                    "end": "\\*/",
+                    "endCaptures": {
+                        "0": {
+                            "name": "punctuation.definition.comment.end.em3"
+                        }
+                    },
+                    "contentName": "comment.block.documentation.literate.em3",
+                    "patterns": [
+                        {
+                            "include": "#block-comment"
+                        }
+                    ]
+                },
+                {
+                    "name": "meta.header.shell.em3",
+                    "begin": "^\\s*(@(?i:EM3Syntax))(\\()\\s*((?i:Shell))\\s+([0-9]+(?:\\.[0-9]+)*)\\s*(\\))",
+                    "beginCaptures": {
+                        "1": {
+                            "name": "keyword.control.directive.em3"
+                        },
+                        "2": {
+                            "name": "punctuation.section.parens.begin.em3"
+                        },
+                        "3": {
+                            "name": "constant.language.syntax-profile.em3"
+                        },
+                        "4": {
+                            "name": "constant.numeric.version.em3"
+                        },
+                        "5": {
+                            "name": "punctuation.section.parens.end.em3"
+                        }
+                    },
+                    "end": "'''",
+                    "endCaptures": {
+                        "0": {
+                            "name": "punctuation.section.embedded.end.shell.em3"
+                        }
+                    },
+                    "patterns": [
+                        {
+                            "include": "#shell-mode"
+                        }
+                    ]
+                },
+                {
+                    "name": "meta.header.template.em3",
+                    "begin": "^\\s*(@(?i:EM3Syntax))(\\()\\s*((?i:Template))\\s+([0-9]+(?:\\.[0-9]+)*)\\s*(\\))",
+                    "beginCaptures": {
+                        "1": {
+                            "name": "keyword.control.directive.em3"
+                        },
+                        "2": {
+                            "name": "punctuation.section.parens.begin.em3"
+                        },
+                        "3": {
+                            "name": "constant.language.syntax-profile.em3"
+                        },
+                        "4": {
+                            "name": "constant.numeric.version.em3"
+                        },
+                        "5": {
+                            "name": "punctuation.section.parens.end.em3"
+                        }
+                    },
+                    "end": "<\\?",
+                    "endCaptures": {
+                        "0": {
+                            "name": "punctuation.section.embedded.end.template.em3"
+                        }
+                    },
+                    "contentName": "string.unquoted.template.em3",
+                    "patterns": [
+                        {
+                            "include": "#template-body"
+                        }
+                    ]
+                },
+                {
+                    "name": "meta.header.syntax.em3",
+                    "match": "(@(?i:EM3Syntax))(\\()\\s*((?i:Default|Strict|Literate|Shell|Template|Speakable|[A-Za-z_][A-Za-z0-9_]*))\\s+([0-9]+(?:\\.[0-9]+)*)\\s*(\\))",
+                    "captures": {
+                        "1": {
+                            "name": "keyword.control.directive.em3"
+                        },
+                        "2": {
+                            "name": "punctuation.section.parens.begin.em3"
+                        },
+                        "3": {
+                            "name": "constant.language.syntax-profile.em3"
+                        },
+                        "4": {
+                            "name": "constant.numeric.version.em3"
+                        },
+                        "5": {
+                            "name": "punctuation.section.parens.end.em3"
+                        }
+                    }
+                }
+            ]
+        },
+        "code-elements": {
+            "patterns": [
+                {
+                    "include": "#comments"
+                },
+                {
+                    "include": "#line-continuation"
+                },
+                {
+                    "include": "#templates-and-raw-dc"
+                },
+                {
+                    "include": "#shell-blocks"
+                },
+                {
+                    "include": "#quasi-quotes"
+                },
+                {
+                    "include": "#grammar-and-rx"
+                },
+                {
+                    "include": "#strings"
+                },
+                {
+                    "include": "#test-declarations"
+                },
+                {
+                    "include": "#declarations"
+                },
+                {
+                    "include": "#impure-clause"
+                },
+                {
+                    "include": "#generic-args"
+                },
+                {
+                    "include": "#members-and-static"
+                },
+                {
+                    "include": "#cli-options"
+                },
+                {
+                    "include": "#literals"
+                },
+                {
+                    "include": "#sigils-and-variables"
+                },
+                {
+                    "include": "#keywords"
+                },
+                {
+                    "include": "#types"
+                },
+                {
+                    "include": "#operators"
+                },
+                {
+                    "include": "#identifiers-and-calls"
+                },
+                {
+                    "include": "#balanced-groups"
+                },
+                {
+                    "include": "#punctuation"
+                }
+            ]
+        },
+        "comments": {
+            "patterns": [
+                {
+                    "include": "#block-comment"
+                },
+                {
+                    "name": "comment.line.double-slash.documentation.em3",
+                    "match": "//!.*$"
+                },
+                {
+                    "name": "comment.line.double-slash.directive.em3",
+                    "match": "(//)\\s+(@(?i:dc))\\s+([lL]?\\d+|f\\d+|u[0-9a-fA-F]+)\\b.*$",
+                    "captures": {
+                        "1": {
+                            "name": "punctuation.definition.comment.em3"
+                        },
+                        "2": {
+                            "name": "keyword.other.directive.em3"
+                        },
+                        "3": {
+                            "name": "constant.numeric.dc.em3"
+                        }
+                    }
+                },
+                {
+                    "name": "comment.line.double-slash.em3",
+                    "match": "//.*$"
+                },
+                {
+                    "name": "comment.line.colon.directive.em3",
+                    "match": "^\\s*(:)\\s+(@(?i:dc))\\s+([lL]?\\d+|f\\d+|u[0-9a-fA-F]+)\\b.*$",
+                    "captures": {
+                        "1": {
+                            "name": "punctuation.definition.comment.em3"
+                        },
+                        "2": {
+                            "name": "keyword.other.directive.em3"
+                        },
+                        "3": {
+                            "name": "constant.numeric.dc.em3"
+                        }
+                    }
+                },
+                {
+                    "name": "comment.line.colon.em3",
+                    "match": "^\\s*:(?:\\s.*)?$"
+                },
+                {
+                    "name": "comment.line.number-sign.directive.em3",
+                    "match": "(#)\\s+(@(?i:dc))\\s+([lL]?\\d+|f\\d+|u[0-9a-fA-F]+)\\b.*$",
+                    "captures": {
+                        "1": {
+                            "name": "punctuation.definition.comment.em3"
+                        },
+                        "2": {
+                            "name": "keyword.other.directive.em3"
+                        },
+                        "3": {
+                            "name": "constant.numeric.dc.em3"
+                        }
+                    }
+                },
+                {
+                    "name": "comment.line.number-sign.em3",
+                    "match": "#.*$"
+                }
+            ]
+        },
+        "block-comment": {
+            "name": "comment.block.em3",
+            "begin": "/\\*",
+            "beginCaptures": {
+                "0": {
+                    "name": "punctuation.definition.comment.begin.em3"
+                }
+            },
+            "end": "\\*/",
+            "endCaptures": {
+                "0": {
+                    "name": "punctuation.definition.comment.end.em3"
+                }
+            },
+            "patterns": [
+                {
+                    "include": "#block-comment"
+                }
+            ]
+        },
+        "line-continuation": {
+            "patterns": [
+                {
+                    "name": "constant.character.escape.line-continuation.em3",
+                    "match": "\\\\$"
+                }
+            ]
+        },
+        "templates-and-raw-dc": {
+            "patterns": [
+                {
+                    "name": "meta.template-block.em3",
+                    "begin": "\\?>",
+                    "beginCaptures": {
+                        "0": {
+                            "name": "punctuation.section.embedded.begin.template.em3"
+                        }
+                    },
+                    "end": "<\\?",
+                    "endCaptures": {
+                        "0": {
+                            "name": "punctuation.section.embedded.end.template.em3"
+                        }
+                    },
+                    "contentName": "string.unquoted.template.em3",
+                    "patterns": [
+                        {
+                            "include": "#template-body"
+                        }
+                    ]
+                },
+                {
+                    "name": "meta.raw-dc-block.em3",
+                    "begin": "@>",
+                    "beginCaptures": {
+                        "0": {
+                            "name": "punctuation.section.embedded.begin.raw-dc.em3"
+                        }
+                    },
+                    "end": "<\\?",
+                    "endCaptures": {
+                        "0": {
+                            "name": "punctuation.section.embedded.end.raw-dc.em3"
+                        }
+                    },
+                    "patterns": [
+                        {
+                            "include": "#template-body"
+                        }
+                    ]
+                }
+            ]
+        },
+        "template-body": {
+            "patterns": [
+                {
+                    "name": "meta.interpolation.template.em3",
+                    "begin": "\\{\\{",
+                    "beginCaptures": {
+                        "0": {
+                            "name": "punctuation.section.interpolation.begin.em3"
+                        }
+                    },
+                    "end": "\\}\\}",
+                    "endCaptures": {
+                        "0": {
+                            "name": "punctuation.section.interpolation.end.em3"
+                        }
+                    },
+                    "patterns": [
+                        {
+                            "include": "#code-elements"
+                        }
+                    ]
+                },
+                {
+                    "name": "constant.character.escape.dc-token.em3",
+                    "match": "@(?:[lL]?\\d+|f\\d+|u[0-9a-fA-F]+|@)@"
+                },
+                {
+                    "include": "#line-continuation"
+                }
+            ]
+        },
+        "shell-blocks": {
+            "patterns": [
+                {
+                    "name": "meta.shell-block.em3",
+                    "begin": ",,,",
+                    "beginCaptures": {
+                        "0": {
+                            "name": "punctuation.section.embedded.begin.shell.em3"
+                        }
+                    },
+                    "end": "'''",
+                    "endCaptures": {
+                        "0": {
+                            "name": "punctuation.section.embedded.end.shell.em3"
+                        }
+                    },
+                    "patterns": [
+                        {
+                            "include": "#shell-mode"
+                        }
+                    ]
+                },
+                {
+                    "name": "meta.shell-redirect-bareword.em3",
+                    "begin": "(->)(,)",
+                    "beginCaptures": {
+                        "1": {
+                            "name": "keyword.operator.redirect.em3"
+                        },
+                        "2": {
+                            "name": "keyword.operator.mode-switch.em3"
+                        }
+                    },
+                    "end": "(?=[;?|&)\\]}]|//|/\\*|<-|->|$)",
+                    "patterns": [
+                        {
+                            "include": "#shell-bareword-args"
+                        }
+                    ]
+                },
+                {
+                    "name": "meta.shell-command-bareword.em3",
+                    "begin": "(?:^|(?<=[;{]))\\s*(?!(?i:use|impure|control|return|yield|break|continue|case|else|default)\\b)([A-Za-z_][A-Za-z0-9_]*)(,)(?=[ ]+[^\\s;,|&)}])",
+                    "beginCaptures": {
+                        "1": {
+                            "name": "entity.name.function.call.em3"
+                        },
+                        "2": {
+                            "name": "keyword.operator.mode-switch.em3"
+                        }
+                    },
+                    "end": "(?=[;?|&)\\]}]|//|/\\*|<-|->|$)",
+                    "patterns": [
+                        {
+                            "include": "#shell-bareword-args"
+                        }
+                    ]
+                }
+            ]
+        },
+        "shell-bareword-args": {
+            "patterns": [
+                {
+                    "include": "#line-continuation"
+                },
+                {
+                    "name": "constant.character.escape.shell.em3",
+                    "match": "\\\\."
+                },
+                {
+                    "include": "#strings"
+                },
+                {
+                    "include": "#cli-options"
+                },
+                {
+                    "include": "#sigils-and-variables"
+                },
+                {
+                    "name": "string.unquoted.bareword.em3",
+                    "match": "[^\\s;?|&)\\]$\"'-]+"
+                }
+            ]
+        },
+        "shell-mode": {
+            "patterns": [
+                {
+                    "include": "#comments"
+                },
+                {
+                    "include": "#line-continuation"
+                },
+                {
+                    "name": "meta.shell-code-escape.em3",
+                    "begin": "(?<![A-Za-z0-9_/:.@$-])([A-Za-z_][A-Za-z0-9_]*)(')",
+                    "beginCaptures": {
+                        "1": {
+                            "name": "entity.name.function.call.em3"
+                        },
+                        "2": {
+                            "name": "keyword.operator.mode-switch.em3"
+                        }
+                    },
+                    "end": "(?=$|//|/\\*|'''|;)",
+                    "patterns": [
+                        {
+                            "include": "#code-elements"
+                        }
+                    ]
+                },
+                {
+                    "name": "constant.character.escape.shell.em3",
+                    "match": "\\\\[ \\t]"
+                },
+                {
+                    "include": "#strings"
+                },
+                {
+                    "name": "meta.shell-let-header.em3",
+                    "match": "^\\s*((?i:let|const|dim|relet|reconst))\\b(?:\\s+((?i:bool|b|[ui](?:[1-9]|[1-5][0-9]|6[0-4]|128)|int|rat|f(?:16|32|64|128)|dc|dcs|s|code|view|cursor|void|never|error))\\b)?\\s*(?:(\\$~|\\$|&!(?i:mut)\\s+|&!|&(?i:mut)\\s+|&)?([A-Za-z_][A-Za-z0-9_]*))\\s*(=)",
+                    "captures": {
+                        "1": {
+                            "name": "keyword.declaration.em3"
+                        },
+                        "2": {
+                            "name": "storage.type.primitive.em3"
+                        },
+                        "3": {
+                            "name": "punctuation.definition.variable.em3"
+                        },
+                        "4": {
+                            "name": "variable.other.declaration.em3"
+                        },
+                        "5": {
+                            "name": "keyword.operator.assignment.em3"
+                        }
+                    }
+                },
+                {
+                    "name": "meta.shell-wait.em3",
+                    "match": "(?:^|(?<=[;|])|(?<=&&)|(?<=\\|\\|))\\s*((?i:wait))(?:\\s+((?i:all))(?![A-Za-z0-9_/@]))?",
+                    "captures": {
+                        "1": {
+                            "name": "keyword.control.concurrency.em3"
+                        },
+                        "2": {
+                            "name": "constant.language.em3"
+                        }
+                    }
+                },
+                {
+                    "name": "entity.name.function.call.shell.em3",
+                    "match": "(?:^|(?<=[;|=])|(?<=&&)|(?<=\\|\\|))\\s*([A-Za-z_][A-Za-z0-9_]*)(?![A-Za-z0-9_/:@'=])",
+                    "captures": {
+                        "1": {
+                            "name": "entity.name.function.call.em3"
+                        }
+                    }
+                },
+                {
+                    "name": "string.unquoted.bareword.path.shell.em3",
+                    "match": "(?:\\.\\.?/|/(?![/*]))[^\\s;|&)?\"'$#\\\\]*"
+                },
+                {
+                    "include": "#cli-options"
+                },
+                {
+                    "include": "#literals"
+                },
+                {
+                    "include": "#sigils-and-variables"
+                },
+                {
+                    "name": "keyword.operator.shell.em3",
+                    "match": "&&|\\|\\||->|<-|[|&;?]"
+                },
+                {
+                    "name": "string.unquoted.bareword.shell.em3",
+                    "match": "[^\\s;|&)?\"'$#/\\\\]+"
+                }
+            ]
+        },
+        "quasi-quotes": {
+            "patterns": [
+                {
+                    "name": "meta.quasi-quote.em3",
+                    "begin": "`\\{",
+                    "beginCaptures": {
+                        "0": {
+                            "name": "punctuation.section.quasi-quote.begin.em3"
+                        }
+                    },
+                    "end": "\\}",
+                    "endCaptures": {
+                        "0": {
+                            "name": "punctuation.section.quasi-quote.end.em3"
+                        }
+                    },
+                    "patterns": [
+                        {
+                            "include": "#code-elements"
+                        }
+                    ]
+                },
+                {
+                    "name": "keyword.operator.splice.em3",
+                    "match": "~\\.\\.\\."
+                },
+                {
+                    "name": "keyword.operator.unquote.em3",
+                    "match": "~(?=[$(])"
+                }
+            ]
+        },
+        "grammar-and-rx": {
+            "patterns": [
+                {
+                    "name": "meta.rx-block.em3",
+                    "begin": "(?<![A-Za-z0-9_/:.@$-])((?i:rx))\\s*(\\{)",
+                    "beginCaptures": {
+                        "1": {
+                            "name": "keyword.other.rx.em3"
+                        },
+                        "2": {
+                            "name": "punctuation.section.braces.begin.em3"
+                        }
+                    },
+                    "end": "\\}",
+                    "endCaptures": {
+                        "0": {
+                            "name": "punctuation.section.braces.end.em3"
+                        }
+                    },
+                    "patterns": [
+                        {
+                            "include": "#regex-body"
+                        }
+                    ]
+                },
+                {
+                    "name": "meta.selector-block.em3",
+                    "begin": "(?<![A-Za-z0-9_/:.@$-])((?i:sel))\\s*(\\{)",
+                    "beginCaptures": {
+                        "1": {
+                            "name": "keyword.other.selector.em3"
+                        },
+                        "2": {
+                            "name": "punctuation.section.braces.begin.em3"
+                        }
+                    },
+                    "end": "\\}",
+                    "endCaptures": {
+                        "0": {
+                            "name": "punctuation.section.braces.end.em3"
+                        }
+                    },
+                    "patterns": [
+                        {
+                            "include": "#selector-body"
+                        }
+                    ]
+                },
+                {
+                    "name": "meta.grammar-declaration.em3",
+                    "begin": "(?<![A-Za-z0-9_/:.@$-])((?i:grammar))\\s+([A-Za-z_](?:[A-Za-z0-9_]|@(?:[lL]?\\d+|f\\d+|u[0-9a-fA-F]+|@)@)*)(?:\\s+((?i:over))\\s+([A-Za-z_][A-Za-z0-9_]*))?\\s*(\\{)",
+                    "beginCaptures": {
+                        "1": {
+                            "name": "keyword.declaration.grammar.em3"
+                        },
+                        "2": {
+                            "name": "entity.name.type.grammar.em3"
+                        },
+                        "3": {
+                            "name": "keyword.other.over.em3"
+                        },
+                        "4": {
+                            "name": "storage.type.em3"
+                        },
+                        "5": {
+                            "name": "punctuation.section.braces.begin.em3"
+                        }
+                    },
+                    "end": "\\}",
+                    "endCaptures": {
+                        "0": {
+                            "name": "punctuation.section.braces.end.em3"
+                        }
+                    },
+                    "patterns": [
+                        {
+                            "include": "#grammar-body"
+                        }
+                    ]
+                }
+            ]
+        },
+        "grammar-body": {
+            "patterns": [
+                {
+                    "include": "#comments"
+                },
+                {
+                    "include": "#line-continuation"
+                },
+                {
+                    "match": "(?<![A-Za-z0-9_/:.@$-])((?i:token|rule|regex))\\s+([A-Za-z_](?:[A-Za-z0-9_]|@(?:[lL]?\\d+|f\\d+|u[0-9a-fA-F]+|@)@)*)",
+                    "captures": {
+                        "1": {
+                            "name": "keyword.declaration.rule.em3"
+                        },
+                        "2": {
+                            "name": "entity.name.function.rule.em3"
+                        }
+                    }
+                },
+                {
+                    "name": "meta.record-shape.em3",
+                    "begin": "([rR]/)(\\{)",
+                    "beginCaptures": {
+                        "1": {
+                            "name": "storage.type.container.em3"
+                        },
+                        "2": {
+                            "name": "punctuation.section.braces.begin.em3"
+                        }
+                    },
+                    "end": "\\}",
+                    "endCaptures": {
+                        "0": {
+                            "name": "punctuation.section.braces.end.em3"
+                        }
+                    },
+                    "patterns": [
+                        {
+                            "include": "#code-elements"
+                        }
+                    ]
+                },
+                {
+                    "name": "meta.rule-body.em3",
+                    "begin": "\\{",
+                    "beginCaptures": {
+                        "0": {
+                            "name": "punctuation.section.braces.begin.em3"
+                        }
+                    },
+                    "end": "\\}",
+                    "endCaptures": {
+                        "0": {
+                            "name": "punctuation.section.braces.end.em3"
+                        }
+                    },
+                    "patterns": [
+                        {
+                            "include": "#regex-body"
+                        }
+                    ]
+                },
+                {
+                    "include": "#generic-args"
+                },
+                {
+                    "include": "#types"
+                },
+                {
+                    "include": "#balanced-groups"
+                },
+                {
+                    "include": "#punctuation"
+                }
+            ]
+        },
+        "regex-body": {
+            "patterns": [
+                {
+                    "include": "#comments"
+                },
+                {
+                    "include": "#line-continuation"
+                },
+                {
+                    "include": "#strings"
+                },
+                {
+                    "name": "meta.regex-action.em3",
+                    "begin": "\\{",
+                    "beginCaptures": {
+                        "0": {
+                            "name": "punctuation.section.braces.begin.em3"
+                        }
+                    },
+                    "end": "\\}",
+                    "endCaptures": {
+                        "0": {
+                            "name": "punctuation.section.braces.end.em3"
+                        }
+                    },
+                    "patterns": [
+                        {
+                            "include": "#code-elements"
+                        }
+                    ]
+                },
+                {
+                    "name": "meta.regex-predicate.em3",
+                    "begin": "([?!])(\\[)",
+                    "beginCaptures": {
+                        "1": {
+                            "name": "keyword.operator.predicate.regexp.em3"
+                        },
+                        "2": {
+                            "name": "punctuation.section.brackets.begin.em3"
+                        }
+                    },
+                    "end": "\\]",
+                    "endCaptures": {
+                        "0": {
+                            "name": "punctuation.section.brackets.end.em3"
+                        }
+                    },
+                    "patterns": [
+                        {
+                            "include": "#code-elements"
+                        }
+                    ]
+                },
+                {
+                    "name": "meta.regex-group.em3",
+                    "begin": "\\(",
+                    "beginCaptures": {
+                        "0": {
+                            "name": "punctuation.section.parens.begin.regexp.em3"
+                        }
+                    },
+                    "end": "\\)",
+                    "endCaptures": {
+                        "0": {
+                            "name": "punctuation.section.parens.end.regexp.em3"
+                        }
+                    },
+                    "patterns": [
+                        {
+                            "include": "#regex-body"
+                        }
+                    ]
+                },
+                {
+                    "name": "constant.other.character-class.regexp.em3",
+                    "match": "<?!?\\[[^\\]]*\\]>"
+                },
+                {
+                    "match": "(\\$<[A-Za-z_][A-Za-z0-9_]*>)(=)?",
+                    "captures": {
+                        "1": {
+                            "name": "variable.other.capture.em3"
+                        },
+                        "2": {
+                            "name": "keyword.operator.assignment.regexp.em3"
+                        }
+                    }
+                },
+                {
+                    "name": "entity.name.tag.subrule.regexp.em3",
+                    "match": "<(?:\\.?[A-Za-z_][A-Za-z0-9_]*|~~)>"
+                },
+                {
+                    "name": "constant.numeric.dc.em3",
+                    "match": "@(?:[lL]?\\d+|f\\d+|u[0-9a-fA-F]+|@)@"
+                },
+                {
+                    "name": "keyword.other.modifier.regexp.em3",
+                    "match": ":(?i:exact|ratchet|sigspace)\\b"
+                },
+                {
+                    "name": "keyword.operator.edge.regexp.em3",
+                    "match": "--|->|<-"
+                },
+                {
+                    "name": "keyword.operator.quantifier.regexp.em3",
+                    "match": "\\*\\*|[*+?%]|\\.\\.=?|\\^|\\$(?![A-Za-z_<~/!%])|\\|\\||[|&!.]"
+                },
+                {
+                    "include": "#literals"
+                },
+                {
+                    "include": "#sigils-and-variables"
+                }
+            ]
+        },
+        "selector-body": {
+            "patterns": [
+                {
+                    "include": "#comments"
+                },
+                {
+                    "include": "#line-continuation"
+                },
+                {
+                    "name": "constant.numeric.dc.em3",
+                    "match": "@(?:[lL]?\\d+|f\\d+|u[0-9a-fA-F]+|@)@"
+                },
+                {
+                    "name": "entity.name.tag.equiv.selector.em3",
+                    "match": "<[A-Za-z_][A-Za-z0-9_]*>"
+                },
+                {
+                    "name": "entity.other.attribute-name.pseudo-class.selector.em3",
+                    "match": ":(?i:has|not)\\b"
+                },
+                {
+                    "name": "meta.selector-where.em3",
+                    "begin": "\\[",
+                    "beginCaptures": {
+                        "0": {
+                            "name": "punctuation.section.brackets.begin.em3"
+                        }
+                    },
+                    "end": "\\]",
+                    "endCaptures": {
+                        "0": {
+                            "name": "punctuation.section.brackets.end.em3"
+                        }
+                    },
+                    "patterns": [
+                        {
+                            "include": "#code-elements"
+                        }
+                    ]
+                },
+                {
+                    "name": "meta.selector-parens.em3",
+                    "begin": "\\(",
+                    "beginCaptures": {
+                        "0": {
+                            "name": "punctuation.section.parens.begin.em3"
+                        }
+                    },
+                    "end": "\\)",
+                    "endCaptures": {
+                        "0": {
+                            "name": "punctuation.section.parens.end.em3"
+                        }
+                    },
+                    "patterns": [
+                        {
+                            "include": "#selector-body"
+                        }
+                    ]
+                },
+                {
+                    "name": "keyword.operator.combinator.selector.em3",
+                    "match": "[>+~]"
+                },
+                {
+                    "name": "entity.name.type.selector.em3",
+                    "match": "[A-Za-z_][A-Za-z0-9_]*"
+                }
+            ]
+        },
+        "strings": {
+            "patterns": [
+                {
+                    "name": "string.quoted.double.pic.em3",
+                    "begin": "(?<![A-Za-z0-9_/@$])((?i:pic))(\")",
+                    "beginCaptures": {
+                        "1": {
+                            "name": "storage.type.pic.em3"
+                        },
+                        "2": {
+                            "name": "punctuation.definition.string.begin.em3"
+                        }
+                    },
+                    "end": "\"",
+                    "endCaptures": {
+                        "0": {
+                            "name": "punctuation.definition.string.end.em3"
+                        }
+                    },
+                    "patterns": [
+                        {
+                            "include": "#double-string-escapes"
+                        }
+                    ]
+                },
+                {
+                    "name": "string.quoted.single.pic.em3",
+                    "begin": "(?<![A-Za-z0-9_/@$])((?i:pic))('(?!''))",
+                    "beginCaptures": {
+                        "1": {
+                            "name": "storage.type.pic.em3"
+                        },
+                        "2": {
+                            "name": "punctuation.definition.string.begin.em3"
+                        }
+                    },
+                    "end": "'",
+                    "endCaptures": {
+                        "0": {
+                            "name": "punctuation.definition.string.end.em3"
+                        }
+                    },
+                    "patterns": [
+                        {
+                            "include": "#single-string-escapes"
+                        }
+                    ]
+                },
+                {
+                    "name": "string.quoted.double.bytes.em3",
+                    "begin": "(?<![A-Za-z0-9_/@$])([bB])(\")",
+                    "beginCaptures": {
+                        "1": {
+                            "name": "storage.type.string.em3"
+                        },
+                        "2": {
+                            "name": "punctuation.definition.string.begin.em3"
+                        }
+                    },
+                    "end": "\"",
+                    "endCaptures": {
+                        "0": {
+                            "name": "punctuation.definition.string.end.em3"
+                        }
+                    },
+                    "patterns": [
+                        {
+                            "include": "#byte-string-escapes"
+                        }
+                    ]
+                },
+                {
+                    "name": "constant.character.quoted.double.dc.em3",
+                    "begin": "(?<![A-Za-z0-9_/@$])((?i:dc))(\")",
+                    "beginCaptures": {
+                        "1": {
+                            "name": "storage.type.string.em3"
+                        },
+                        "2": {
+                            "name": "punctuation.definition.string.begin.em3"
+                        }
+                    },
+                    "end": "\"",
+                    "endCaptures": {
+                        "0": {
+                            "name": "punctuation.definition.string.end.em3"
+                        }
+                    },
+                    "patterns": [
+                        {
+                            "include": "#double-string-escapes"
+                        },
+                        {
+                            "name": "constant.character.escape.dc-token.em3",
+                            "match": "@(?:[lL]?\\d+|f\\d+|u[0-9a-fA-F]+|@)@"
+                        }
+                    ]
+                },
+                {
+                    "name": "constant.character.quoted.single.dc.em3",
+                    "begin": "(?<![A-Za-z0-9_/@$])((?i:dc))('(?!''))",
+                    "beginCaptures": {
+                        "1": {
+                            "name": "storage.type.string.em3"
+                        },
+                        "2": {
+                            "name": "punctuation.definition.string.begin.em3"
+                        }
+                    },
+                    "end": "'",
+                    "endCaptures": {
+                        "0": {
+                            "name": "punctuation.definition.string.end.em3"
+                        }
+                    },
+                    "patterns": [
+                        {
+                            "include": "#single-string-escapes"
+                        }
+                    ]
+                },
+                {
+                    "name": "string.quoted.double.dcs.em3",
+                    "begin": "(?<![A-Za-z0-9_/@$])((?i:dcs))(\")",
+                    "beginCaptures": {
+                        "1": {
+                            "name": "storage.type.string.em3"
+                        },
+                        "2": {
+                            "name": "punctuation.definition.string.begin.em3"
+                        }
+                    },
+                    "end": "\"",
+                    "endCaptures": {
+                        "0": {
+                            "name": "punctuation.definition.string.end.em3"
+                        }
+                    },
+                    "patterns": [
+                        {
+                            "include": "#double-string-escapes"
+                        },
+                        {
+                            "include": "#string-interpolation"
+                        },
+                        {
+                            "name": "constant.character.escape.dc-token.em3",
+                            "match": "@(?:[lL]?\\d+|f\\d+|u[0-9a-fA-F]+|@)@"
+                        }
+                    ]
+                },
+                {
+                    "name": "string.quoted.single.dcs.empty.em3",
+                    "match": "(?<![A-Za-z0-9_/@$])((?i:dcs))('')(?!')",
+                    "captures": {
+                        "1": {
+                            "name": "storage.type.string.em3"
+                        },
+                        "2": {
+                            "name": "punctuation.definition.string.em3"
+                        }
+                    }
+                },
+                {
+                    "name": "string.quoted.single.dcs.em3",
+                    "begin": "(?<![A-Za-z0-9_/@$])((?i:dcs))('(?!''))",
+                    "beginCaptures": {
+                        "1": {
+                            "name": "storage.type.string.em3"
+                        },
+                        "2": {
+                            "name": "punctuation.definition.string.begin.em3"
+                        }
+                    },
+                    "end": "'",
+                    "endCaptures": {
+                        "0": {
+                            "name": "punctuation.definition.string.end.em3"
+                        }
+                    },
+                    "patterns": [
+                        {
+                            "include": "#single-string-escapes"
+                        }
+                    ]
+                },
+                {
+                    "name": "string.quoted.double.em3",
+                    "begin": "\"",
+                    "beginCaptures": {
+                        "0": {
+                            "name": "punctuation.definition.string.begin.em3"
+                        }
+                    },
+                    "end": "\"",
+                    "endCaptures": {
+                        "0": {
+                            "name": "punctuation.definition.string.end.em3"
+                        }
+                    },
+                    "patterns": [
+                        {
+                            "include": "#double-string-escapes"
+                        },
+                        {
+                            "include": "#string-interpolation"
+                        },
+                        {
+                            "name": "constant.character.escape.dc-token.em3",
+                            "match": "@(?:[lL]?\\d+|f\\d+|u[0-9a-fA-F]+|@)@"
+                        }
+                    ]
+                },
+                {
+                    "name": "string.quoted.single.empty.em3",
+                    "match": "''(?!')"
+                },
+                {
+                    "name": "string.quoted.single.em3",
+                    "begin": "'(?!'')",
+                    "beginCaptures": {
+                        "0": {
+                            "name": "punctuation.definition.string.begin.em3"
+                        }
+                    },
+                    "end": "'",
+                    "endCaptures": {
+                        "0": {
+                            "name": "punctuation.definition.string.end.em3"
+                        }
+                    },
+                    "patterns": [
+                        {
+                            "include": "#single-string-escapes"
+                        }
+                    ]
+                }
+            ]
+        },
+        "double-string-escapes": {
+            "patterns": [
+                {
+                    "name": "constant.character.escape.em3",
+                    "match": "\\\\(?:[nrt0\\\\\"$]|x[0-7][0-9a-fA-F]|u\\{[0-9a-fA-F]{1,6}\\})"
+                },
+                {
+                    "include": "#line-continuation"
+                }
+            ]
+        },
+        "byte-string-escapes": {
+            "patterns": [
+                {
+                    "name": "constant.character.escape.em3",
+                    "match": "\\\\(?:[nrt0\\\\\"]|x[0-9a-fA-F]{2})"
+                },
+                {
+                    "include": "#line-continuation"
+                }
+            ]
+        },
+        "single-string-escapes": {
+            "patterns": [
+                {
+                    "name": "constant.character.escape.em3",
+                    "match": "\\\\['\\\\]"
+                },
+                {
+                    "include": "#line-continuation"
+                }
+            ]
+        },
+        "string-interpolation": {
+            "patterns": [
+                {
+                    "name": "meta.interpolation.command.em3",
+                    "begin": "\\$\\(",
+                    "beginCaptures": {
+                        "0": {
+                            "name": "punctuation.section.interpolation.begin.em3"
+                        }
+                    },
+                    "end": "\\)",
+                    "endCaptures": {
+                        "0": {
+                            "name": "punctuation.section.interpolation.end.em3"
+                        }
+                    },
+                    "patterns": [
+                        {
+                            "include": "#code-elements"
+                        }
+                    ]
+                },
+                {
+                    "name": "meta.interpolation.braced.em3",
+                    "begin": "\\{(?=\\$)",
+                    "beginCaptures": {
+                        "0": {
+                            "name": "punctuation.section.interpolation.begin.em3"
+                        }
+                    },
+                    "end": "\\}",
+                    "endCaptures": {
+                        "0": {
+                            "name": "punctuation.section.interpolation.end.em3"
+                        }
+                    },
+                    "patterns": [
+                        {
+                            "include": "#code-elements"
+                        }
+                    ]
+                },
+                {
+                    "name": "variable.other.interpolated.em3",
+                    "match": "\\$(?:~?[A-Za-z_](?:[A-Za-z0-9_]|@(?:[lL]?\\d+|f\\d+|u[0-9a-fA-F]+|@)@)*|[%!_])"
+                }
+            ]
+        },
+        "test-declarations": {
+            "patterns": [
+                {
+                    "name": "meta.test.block-declaration.em3",
+                    "match": "^\\s*((?i:test))(?:\\s+([^{]+?))?\\s*(?=\\{)",
+                    "captures": {
+                        "1": {
+                            "name": "keyword.declaration.test.em3"
+                        },
+                        "2": {
+                            "name": "entity.name.function.test.em3"
+                        }
+                    }
+                },
+                {
+                    "name": "meta.test.inline-declaration.em3",
+                    "match": "^\\s*((?i:test))(?:\\s+(?![{])(.*))?$",
+                    "captures": {
+                        "1": {
+                            "name": "keyword.declaration.test.em3"
+                        },
+                        "2": {
+                            "name": "meta.test-name.em3"
+                        }
+                    }
+                }
+            ]
+        },
+        "declarations": {
+            "patterns": [
+                {
+                    "match": "(?<![A-Za-z0-9_/:.@$-])((?i:ns|use))\\s+((?:[A-Za-z_]|@(?:[lL]?\\d+|f\\d+|u[0-9a-fA-F]+|@)@)(?:[A-Za-z0-9_/]|@(?:[lL]?\\d+|f\\d+|u[0-9a-fA-F]+|@)@)*)",
+                    "captures": {
+                        "1": {
+                            "name": "keyword.declaration.namespace.em3"
+                        },
+                        "2": {
+                            "name": "entity.name.namespace.em3"
+                        }
+                    }
+                },
+                {
+                    "match": "(?<![A-Za-z0-9_/:.@$-])((?i:fn))\\s+((?:[A-Za-z_]|@(?:[lL]?\\d+|f\\d+|u[0-9a-fA-F]+|@)@)(?:[A-Za-z0-9_]|@(?:[lL]?\\d+|f\\d+|u[0-9a-fA-F]+|@)@)*)",
+                    "captures": {
+                        "1": {
+                            "name": "keyword.declaration.function.em3"
+                        },
+                        "2": {
+                            "name": "entity.name.function.em3"
+                        }
+                    }
+                },
+                {
+                    "match": "(?<![A-Za-z0-9_/:.@$-])((?i:macro))\\s+((?:[A-Za-z_]|@(?:[lL]?\\d+|f\\d+|u[0-9a-fA-F]+|@)@)(?:[A-Za-z0-9_]|@(?:[lL]?\\d+|f\\d+|u[0-9a-fA-F]+|@)@)*)",
+                    "captures": {
+                        "1": {
+                            "name": "keyword.declaration.macro.em3"
+                        },
+                        "2": {
+                            "name": "entity.name.function.macro.em3"
+                        }
+                    }
+                },
+                {
+                    "name": "entity.name.function.constructor.em3",
+                    "match": "(?<![A-Za-z0-9_/:.@$-])(?i:__construct)(?=\\s*\\()"
+                },
+                {
+                    "match": "(?<![A-Za-z0-9_/:.@$-])((?i:private))(\\()((?i:set))(\\))",
+                    "captures": {
+                        "1": {
+                            "name": "storage.modifier.visibility.em3"
+                        },
+                        "2": {
+                            "name": "punctuation.section.parens.begin.em3"
+                        },
+                        "3": {
+                            "name": "storage.modifier.accessor.em3"
+                        },
+                        "4": {
+                            "name": "punctuation.section.parens.end.em3"
+                        }
+                    }
+                },
+                {
+                    "name": "meta.property.header.em3",
+                    "begin": "(?<![A-Za-z0-9_/:.@$-])((?i:prop))\\b",
+                    "beginCaptures": {
+                        "1": {
+                            "name": "keyword.declaration.property.em3"
+                        }
+                    },
+                    "end": "(?=\\{)",
+                    "patterns": [
+                        {
+                            "include": "#comments"
+                        },
+                        {
+                            "include": "#line-continuation"
+                        },
+                        {
+                            "include": "#generic-args"
+                        },
+                        {
+                            "name": "variable.other.property.declaration.em3",
+                            "match": "([A-Za-z_](?:[A-Za-z0-9_]|@(?:[lL]?\\d+|f\\d+|u[0-9a-fA-F]+|@)@)*)(?=\\s*\\{)"
+                        },
+                        {
+                            "include": "#types"
+                        },
+                        {
+                            "include": "#operators"
+                        },
+                        {
+                            "name": "entity.name.type.em3",
+                            "match": "[A-Za-z_][A-Za-z0-9_]*"
+                        }
+                    ]
+                },
+                {
+                    "name": "keyword.declaration.accessor.em3",
+                    "match": "(?<![A-Za-z0-9_/:.@$-])(?i:get(?=\\s*\\{)|set(?=\\s*[\\({]))"
+                },
+                {
+                    "match": "(?<![A-Za-z0-9_/:.@$-])((?i:struct))\\s+([A-Za-z_](?:[A-Za-z0-9_]|@(?:[lL]?\\d+|f\\d+|u[0-9a-fA-F]+|@)@)*)(?:\\s+((?i:endian))\\s+((?i:big|little))\\b)?",
+                    "captures": {
+                        "1": {
+                            "name": "keyword.declaration.type.em3"
+                        },
+                        "2": {
+                            "name": "entity.name.type.em3"
+                        },
+                        "3": {
+                            "name": "storage.modifier.endian.em3"
+                        },
+                        "4": {
+                            "name": "constant.language.endian.em3"
+                        }
+                    }
+                },
+                {
+                    "match": "(?<![A-Za-z0-9_/:.@$-])((?i:class|interface|enum))\\s+([A-Za-z_](?:[A-Za-z0-9_]|@(?:[lL]?\\d+|f\\d+|u[0-9a-fA-F]+|@)@)*)",
+                    "captures": {
+                        "1": {
+                            "name": "keyword.declaration.type.em3"
+                        },
+                        "2": {
+                            "name": "entity.name.type.em3"
+                        }
+                    }
+                },
+                {
+                    "match": "(?<![A-Za-z0-9_/:.@$-])((?i:brand|type))\\s+((?:(?i:l|buf|option|result)/)*)([A-Za-z_][A-Za-z0-9_]*)(/)([A-Za-z_](?:[A-Za-z0-9_]|@(?:[lL]?\\d+|f\\d+|u[0-9a-fA-F]+|@)@)*)(?![A-Za-z0-9_/:@<])",
+                    "captures": {
+                        "1": {
+                            "name": "keyword.declaration.type.em3"
+                        },
+                        "2": {
+                            "name": "storage.type.container.em3"
+                        },
+                        "3": {
+                            "name": "storage.type.value.em3"
+                        },
+                        "4": {
+                            "name": "punctuation.separator.slash.em3"
+                        },
+                        "5": {
+                            "name": "entity.name.type.em3"
+                        }
+                    }
+                },
+                {
+                    "match": "(?<![A-Za-z0-9_/:.@$-])((?i:brand|opaque|alias|unit))\\s+([A-Za-z_](?:[A-Za-z0-9_]|@(?:[lL]?\\d+|f\\d+|u[0-9a-fA-F]+|@)@)*)",
+                    "captures": {
+                        "1": {
+                            "name": "keyword.declaration.type.em3"
+                        },
+                        "2": {
+                            "name": "entity.name.type.em3"
+                        }
+                    }
+                },
+                {
+                    "match": "(?<![A-Za-z0-9_/:.@$-])((?i:report))\\s+([A-Za-z_](?:[A-Za-z0-9_]|@(?:[lL]?\\d+|f\\d+|u[0-9a-fA-F]+|@)@)*)(?:\\s+((?i:over))\\s+([A-Za-z_][A-Za-z0-9_]*))?",
+                    "captures": {
+                        "1": {
+                            "name": "keyword.declaration.report.em3"
+                        },
+                        "2": {
+                            "name": "entity.name.type.report.em3"
+                        },
+                        "3": {
+                            "name": "keyword.other.over.em3"
+                        },
+                        "4": {
+                            "name": "entity.name.type.em3"
+                        }
+                    }
+                },
+                {
+                    "match": "(?<![A-Za-z0-9_/:.@$-])((?i:derive))\\s+([A-Za-z_](?:[A-Za-z0-9_]|@(?:[lL]?\\d+|f\\d+|u[0-9a-fA-F]+|@)@)*)",
+                    "captures": {
+                        "1": {
+                            "name": "keyword.declaration.derive.em3"
+                        },
+                        "2": {
+                            "name": "entity.name.function.derive.em3"
+                        }
+                    }
+                },
+                {
+                    "match": "(?<![A-Za-z0-9_/:.@$-])((?i:pattern))\\s+([A-Za-z_](?:[A-Za-z0-9_]|@(?:[lL]?\\d+|f\\d+|u[0-9a-fA-F]+|@)@)*)",
+                    "captures": {
+                        "1": {
+                            "name": "keyword.declaration.pattern.em3"
+                        },
+                        "2": {
+                            "name": "entity.name.type.pattern.em3"
+                        }
+                    }
+                },
+                {
+                    "name": "meta.function.verb.paren-return.em3",
+                    "begin": "(?<![A-Za-z0-9_/:.@$-])([vV]/)(\\()",
+                    "beginCaptures": {
+                        "1": {
+                            "name": "storage.type.verb.em3"
+                        },
+                        "2": {
+                            "name": "punctuation.section.parens.begin.em3"
+                        }
+                    },
+                    "end": "(\\))(?:(/)([A-Za-z_](?:[A-Za-z0-9_]|@(?:[lL]?\\d+|f\\d+|u[0-9a-fA-F]+|@)@)*))?([/?]+)?",
+                    "endCaptures": {
+                        "1": {
+                            "name": "punctuation.section.parens.end.em3"
+                        },
+                        "2": {
+                            "name": "punctuation.separator.slash.em3"
+                        },
+                        "3": {
+                            "name": "entity.name.function.em3"
+                        },
+                        "4": {
+                            "name": "keyword.operator.try.em3"
+                        }
+                    },
+                    "patterns": [
+                        {
+                            "include": "#code-elements"
+                        }
+                    ]
+                },
+                {
+                    "name": "meta.function.verb.tuple.em3",
+                    "begin": "(?<![A-Za-z0-9_/:.@$-])([vV]/)((?:(?i:l|buf|option|result)/)*)((?i:tup):)",
+                    "beginCaptures": {
+                        "1": {
+                            "name": "storage.type.verb.em3"
+                        },
+                        "2": {
+                            "name": "storage.type.container.em3"
+                        },
+                        "3": {
+                            "name": "storage.type.tup.em3"
+                        }
+                    },
+                    "end": "(::|\\})(?:(/[A-Za-z_](?:[A-Za-z0-9_]|@(?:[lL]?\\d+|f\\d+|u[0-9a-fA-F]+|@)@)*)|((?:/(?!<)|\\?)+))?",
+                    "endCaptures": {
+                        "1": {
+                            "name": "storage.type.tup.em3"
+                        },
+                        "2": {
+                            "name": "entity.name.function.em3"
+                        },
+                        "3": {
+                            "name": "keyword.operator.try.em3"
+                        }
+                    },
+                    "patterns": [
+                        {
+                            "include": "#code-elements"
+                        }
+                    ]
+                },
+                {
+                    "name": "meta.function.verb.em3",
+                    "match": "(?<![A-Za-z0-9_/:.@$-])([vV]/)(?:((?i:out))\\s+)?((?:(?i:l|buf|option|result)/)*)((?i:dc)/(?:[lL]?\\d+|f\\d+|u[0-9a-fA-F]+)|[A-Za-z_](?:[A-Za-z0-9_]|@(?:[lL]?\\d+|f\\d+|u[0-9a-fA-F]+|@)@)*)(?:(/)([A-Za-z_](?:[A-Za-z0-9_]|@(?:[lL]?\\d+|f\\d+|u[0-9a-fA-F]+|@)@)*)|((?:/(?!<)|\\?)+))?(?![A-Za-z0-9_:@?]|/(?!<))",
+                    "captures": {
+                        "1": {
+                            "name": "storage.type.verb.em3"
+                        },
+                        "2": {
+                            "name": "storage.modifier.out.em3"
+                        },
+                        "3": {
+                            "name": "storage.type.container.em3"
+                        },
+                        "4": {
+                            "name": "storage.type.return.em3"
+                        },
+                        "5": {
+                            "name": "punctuation.separator.slash.em3"
+                        },
+                        "6": {
+                            "name": "entity.name.function.em3"
+                        },
+                        "7": {
+                            "name": "keyword.operator.try.em3"
+                        }
+                    }
+                },
+                {
+                    "match": "(?<![A-Za-z0-9_/:.@$-])((?i:breakTo|continueTo|goto))\\s+([A-Za-z_][A-Za-z0-9_]*|\\d+)\\b",
+                    "captures": {
+                        "1": {
+                            "name": "keyword.control.jump.em3"
+                        },
+                        "2": {
+                            "name": "entity.name.label.em3"
+                        }
+                    }
+                },
+                {
+                    "match": "^\\s*(\\d+)(:)(?=\\s+(?:(?i:const|let|dim|relet|reconst|if|while|foreach|loop|match|return|goto|do|set|try|defer|errdefer)\\b|[A-Za-z_$&]))",
+                    "captures": {
+                        "1": {
+                            "name": "entity.name.label.numeric.em3"
+                        },
+                        "2": {
+                            "name": "punctuation.separator.colon.em3"
+                        }
+                    }
+                },
+                {
+                    "match": "(?<![A-Za-z0-9_/:.@$-])([A-Za-z_][A-Za-z0-9_]*)(:)(?=\\s+(?i:loop|foreach|while|if|match|do|try)\\b)",
+                    "captures": {
+                        "1": {
+                            "name": "entity.name.label.em3"
+                        },
+                        "2": {
+                            "name": "punctuation.separator.colon.em3"
+                        }
+                    }
+                }
+            ]
+        },
+        "impure-clause": {
+            "patterns": [
+                {
+                    "name": "meta.impure-clause.em3",
+                    "begin": "(?<![A-Za-z0-9_/:.@$-])((?i:impure))\\s+((?i:with))\\b",
+                    "beginCaptures": {
+                        "1": {
+                            "name": "storage.modifier.effect.em3"
+                        },
+                        "2": {
+                            "name": "storage.modifier.effect.em3"
+                        }
+                    },
+                    "end": "(?=[^A-Za-z0-9_,\\s]|\\b(?i:noalloc|requires|ensures|unchecked|throws)\\b|$)",
+                    "patterns": [
+                        {
+                            "name": "support.constant.capability.em3",
+                            "match": "\\b(?i:fs|net|clock|sync|graph)\\b"
+                        },
+                        {
+                            "name": "entity.other.capability.em3",
+                            "match": "[A-Za-z_][A-Za-z0-9_]*"
+                        },
+                        {
+                            "name": "punctuation.separator.comma.em3",
+                            "match": ","
+                        }
+                    ]
+                }
+            ]
+        },
+        "generic-args": {
+            "patterns": [
+                {
+                    "name": "meta.generic-arguments.em3",
+                    "begin": "/<",
+                    "beginCaptures": {
+                        "0": {
+                            "name": "punctuation.definition.typeparameters.begin.em3"
+                        }
+                    },
+                    "end": ">",
+                    "endCaptures": {
+                        "0": {
+                            "name": "punctuation.definition.typeparameters.end.em3"
+                        }
+                    },
+                    "patterns": [
+                        {
+                            "include": "#comments"
+                        },
+                        {
+                            "include": "#line-continuation"
+                        },
+                        {
+                            "include": "#strings"
+                        },
+                        {
+                            "include": "#generic-args"
+                        },
+                        {
+                            "name": "storage.modifier.unit.em3",
+                            "match": "\\b(?i:unit)\\b"
+                        },
+                        {
+                            "name": "support.constant.capability.em3",
+                            "match": "\\b(?i:fs|net|clock|sync|graph)\\b"
+                        },
+                        {
+                            "include": "#types"
+                        },
+                        {
+                            "include": "#literals"
+                        },
+                        {
+                            "name": "keyword.operator.type.em3",
+                            "match": "[|&:*^/]"
+                        },
+                        {
+                            "name": "punctuation.separator.comma.em3",
+                            "match": ","
+                        },
+                        {
+                            "name": "entity.name.type.parameter.em3",
+                            "match": "[A-Za-z_](?:[A-Za-z0-9_]|@(?:[lL]?\\d+|f\\d+|u[0-9a-fA-F]+|@)@)*"
+                        }
+                    ]
+                }
+            ]
+        },
+        "members-and-static": {
+            "patterns": [
+                {
+                    "match": "(\\.)((?i:to))(?=\\s*(?:\\(|/<))",
+                    "captures": {
+                        "1": {
+                            "name": "punctuation.accessor.dot.em3"
+                        },
+                        "2": {
+                            "name": "support.function.builtin.conversion.em3"
+                        }
+                    }
+                },
+                {
+                    "match": "(\\.)([A-Za-z_](?:[A-Za-z0-9_]|@(?:[lL]?\\d+|f\\d+|u[0-9a-fA-F]+|@)@)*)(?=\\s*(?:\\(|/<))",
+                    "captures": {
+                        "1": {
+                            "name": "punctuation.accessor.dot.em3"
+                        },
+                        "2": {
+                            "name": "entity.name.function.member.em3"
+                        }
+                    }
+                },
+                {
+                    "match": "(\\.)([A-Za-z_](?:[A-Za-z0-9_]|@(?:[lL]?\\d+|f\\d+|u[0-9a-fA-F]+|@)@)*)",
+                    "captures": {
+                        "1": {
+                            "name": "punctuation.accessor.dot.em3"
+                        },
+                        "2": {
+                            "name": "variable.other.property.em3"
+                        }
+                    }
+                },
+                {
+                    "match": "(?<=\\S)(::)((?i:some|none|ok|err))(?![A-Za-z0-9_/@])",
+                    "captures": {
+                        "1": {
+                            "name": "punctuation.accessor.double-colon.em3"
+                        },
+                        "2": {
+                            "name": "constant.language.variant.em3"
+                        }
+                    }
+                },
+                {
+                    "match": "(?<=\\S)(::)([A-Z][A-Za-z0-9_]*)",
+                    "captures": {
+                        "1": {
+                            "name": "punctuation.accessor.double-colon.em3"
+                        },
+                        "2": {
+                            "name": "variable.other.enummember.em3"
+                        }
+                    }
+                },
+                {
+                    "match": "(?<=\\S)(::)([A-Za-z_](?:[A-Za-z0-9_]|@(?:[lL]?\\d+|f\\d+|u[0-9a-fA-F]+|@)@)*)(?=\\s*(?:\\(|/<))",
+                    "captures": {
+                        "1": {
+                            "name": "punctuation.accessor.double-colon.em3"
+                        },
+                        "2": {
+                            "name": "entity.name.function.static.em3"
+                        }
+                    }
+                },
+                {
+                    "match": "(?<=\\S)(::)([A-Za-z_](?:[A-Za-z0-9_]|@(?:[lL]?\\d+|f\\d+|u[0-9a-fA-F]+|@)@)*)",
+                    "captures": {
+                        "1": {
+                            "name": "punctuation.accessor.double-colon.em3"
+                        },
+                        "2": {
+                            "name": "variable.other.constant.em3"
+                        }
+                    }
+                }
+            ]
+        },
+        "cli-options": {
+            "patterns": [
+                {
+                    "name": "variable.parameter.option.long.em3",
+                    "match": "(?<=\\s|^|\\()--[A-Za-z_][A-Za-z0-9_-]*"
+                },
+                {
+                    "name": "variable.parameter.option.short.em3",
+                    "match": "(?<=\\s)-[A-Za-z][A-Za-z0-9]*(?=\\s|$)"
+                }
+            ]
+        },
+        "literals": {
+            "patterns": [
+                {
+                    "name": "constant.language.boolean.em3",
+                    "match": "(?<![A-Za-z0-9_/:.@$-])(?i:true|false)(?![A-Za-z0-9_/@])"
+                },
+                {
+                    "name": "constant.language.nop.em3",
+                    "match": "(?<![A-Za-z0-9_/:.@$-])(?i:nop)(?![A-Za-z0-9_/@])"
+                },
+                {
+                    "match": "(?<![A-Za-z0-9_/:.@$-])((?i:error))(:)((?i:overflow|divisionByZero|outOfBounds|frozenBuffer|invalidEncoding|numberOutsideDcRange|parseFailure|unexpectedNone|numberOutsideShortDcRange|numberOutsideFormatRange|numberOutsideUnicodeRange))(?![A-Za-z0-9_/@])",
+                    "captures": {
+                        "1": {
+                            "name": "storage.type.primitive.em3"
+                        },
+                        "2": {
+                            "name": "punctuation.separator.colon.em3"
+                        },
+                        "3": {
+                            "name": "variable.other.enummember.em3"
+                        }
+                    }
+                },
+                {
+                    "name": "meta.sum-constructor.stager.em3",
+                    "match": "(?<![A-Za-z0-9_/:.@$-])((?:(?i:option|result)/(?:(?i:l|buf|option|result)/)*))([A-Za-z_][A-Za-z0-9_]*)(:)((?i:some|none|ok|err))([/?]+)?(?![A-Za-z0-9_/:?@])",
+                    "captures": {
+                        "1": {
+                            "name": "storage.type.container.em3"
+                        },
+                        "2": {
+                            "name": "storage.type.element.em3"
+                        },
+                        "3": {
+                            "name": "punctuation.separator.colon.em3"
+                        },
+                        "4": {
+                            "name": "constant.language.variant.em3"
+                        },
+                        "5": {
+                            "name": "keyword.operator.try.em3"
+                        }
+                    }
+                },
+                {
+                    "name": "constant.language.variant.em3",
+                    "match": "(?<![A-Za-z0-9_/:.@$-])(?i:some|none|ok|err)(?![A-Za-z0-9_/@])"
+                },
+                {
+                    "name": "constant.numeric.typed.em3",
+                    "match": "(?<![A-Za-z0-9_/:.@$-])(?i:[ui](?:[1-9]|[1-5][0-9]|6[0-4]|128)|int):-?\\d[\\d_]*(?![A-Za-z0-9_])"
+                },
+                {
+                    "name": "constant.numeric.dc.em3",
+                    "match": "(?<![A-Za-z0-9_/:.@$-])(?i:dc):(?:[lL]?\\d+|f\\d+|u[0-9a-fA-F]+)(?![A-Za-z0-9_])"
+                },
+                {
+                    "name": "constant.numeric.dc.shorthand.em3",
+                    "match": "(?<![A-Za-z0-9_$])@(?:[lL]?\\d+|f\\d+|u[0-9a-fA-F]+|@)@(?![A-Za-z0-9_@])"
+                },
+                {
+                    "name": "constant.numeric.hex.em3",
+                    "match": "(?<![A-Za-z0-9_$])0[xX][0-9a-fA-F][0-9a-fA-F_]*(?:_(?i:[ui](?:[1-9]|[1-5][0-9]|6[0-4]|128)|int))?(?![A-Za-z0-9_])"
+                },
+                {
+                    "name": "constant.numeric.binary.em3",
+                    "match": "(?<![A-Za-z0-9_$])0[bB][01][01_]*(?:_(?i:[ui](?:[1-9]|[1-5][0-9]|6[0-4]|128)|int))?(?![A-Za-z0-9_])"
+                },
+                {
+                    "name": "constant.numeric.octal.em3",
+                    "match": "(?<![A-Za-z0-9_$])0[oO][0-7][0-7_]*(?:_(?i:[ui](?:[1-9]|[1-5][0-9]|6[0-4]|128)|int))?(?![A-Za-z0-9_])"
+                },
+                {
+                    "name": "constant.numeric.float.em3",
+                    "match": "(?<![A-Za-z0-9_$])\\d[\\d_]*(?:\\.(?!\\.)\\d[\\d_]*)?(?:[eE][+-]?\\d[\\d_]*)?_(?i:f(?:16|32|64|128))(?![A-Za-z0-9_])"
+                },
+                {
+                    "name": "constant.numeric.decimal.em3",
+                    "match": "(?<![A-Za-z0-9_$])\\d[\\d_]*(?:\\.(?!\\.)\\d[\\d_]*)?[dD](?![A-Za-z0-9_])"
+                },
+                {
+                    "name": "constant.numeric.rational.em3",
+                    "match": "(?<![A-Za-z0-9_$])\\d[\\d_]*(?:\\.(?!\\.)\\d[\\d_]*)?[rR](?![A-Za-z0-9_])"
+                },
+                {
+                    "name": "constant.numeric.integer.em3",
+                    "match": "(?<![A-Za-z0-9_$])\\d[\\d_]*(?:_(?i:[ui](?:[1-9]|[1-5][0-9]|6[0-4]|128)|int))?(?![A-Za-z0-9_])"
+                }
+            ]
+        },
+        "sigils-and-variables": {
+            "patterns": [
+                {
+                    "name": "variable.language.em3",
+                    "match": "\\$(?i:this|super)(?![A-Za-z0-9_@])|(?<![A-Za-z0-9_/:.@$-])(?i:self)(?![A-Za-z0-9_/@])"
+                },
+                {
+                    "name": "variable.language.special.em3",
+                    "match": "\\$[%!/]|\\$_(?![A-Za-z0-9_@])"
+                },
+                {
+                    "name": "variable.other.capture.em3",
+                    "match": "\\$<[A-Za-z_][A-Za-z0-9_]*>"
+                },
+                {
+                    "match": "(&!(?i:mut))\\s+((?:[A-Za-z_]|@(?:[lL]?\\d+|f\\d+|u[0-9a-fA-F]+|@)@)(?:[A-Za-z0-9_]|@(?:[lL]?\\d+|f\\d+|u[0-9a-fA-F]+|@)@)*)",
+                    "captures": {
+                        "1": {
+                            "name": "storage.modifier.borrow.secret.em3"
+                        },
+                        "2": {
+                            "name": "variable.other.secret.em3"
+                        }
+                    }
+                },
+                {
+                    "match": "(&!)\\s*((?:[A-Za-z_]|@(?:[lL]?\\d+|f\\d+|u[0-9a-fA-F]+|@)@)(?:[A-Za-z0-9_]|@(?:[lL]?\\d+|f\\d+|u[0-9a-fA-F]+|@)@)*)",
+                    "captures": {
+                        "1": {
+                            "name": "storage.modifier.borrow.secret.em3"
+                        },
+                        "2": {
+                            "name": "variable.other.secret.em3"
+                        }
+                    }
+                },
+                {
+                    "match": "(&(?i:mut))\\s+((?:[A-Za-z_]|@(?:[lL]?\\d+|f\\d+|u[0-9a-fA-F]+|@)@)(?:[A-Za-z0-9_]|@(?:[lL]?\\d+|f\\d+|u[0-9a-fA-F]+|@)@)*)",
+                    "captures": {
+                        "1": {
+                            "name": "storage.modifier.borrow.mut.em3"
+                        },
+                        "2": {
+                            "name": "variable.other.mut.em3"
+                        }
+                    }
+                },
+                {
+                    "name": "storage.modifier.borrow.mut.em3",
+                    "match": "&(?i:mut)(?![A-Za-z0-9_@])"
+                },
+                {
+                    "match": "(?<![A-Za-z0-9_>\\]@$&|])(&)(?!(?:[bB]|(?i:dcs|dc|pic))[\"']|(?i:[lrv])/|(?i:mut)\\b)((?:[A-Za-z_]|@(?:[lL]?\\d+|f\\d+|u[0-9a-fA-F]+|@)@)(?:[A-Za-z0-9_]|@(?:[lL]?\\d+|f\\d+|u[0-9a-fA-F]+|@)@)*)",
+                    "captures": {
+                        "1": {
+                            "name": "keyword.operator.borrow.em3"
+                        },
+                        "2": {
+                            "name": "variable.other.borrowed.em3"
+                        }
+                    }
+                },
+                {
+                    "match": "(\\$~)((?:[A-Za-z_]|@(?:[lL]?\\d+|f\\d+|u[0-9a-fA-F]+|@)@)(?:[A-Za-z0-9_]|@(?:[lL]?\\d+|f\\d+|u[0-9a-fA-F]+|@)@)*)",
+                    "captures": {
+                        "1": {
+                            "name": "punctuation.definition.variable.deferred.em3"
+                        },
+                        "2": {
+                            "name": "variable.other.deferred.em3"
+                        }
+                    }
+                },
+                {
+                    "match": "(\\$)((?:[A-Za-z_]|@(?:[lL]?\\d+|f\\d+|u[0-9a-fA-F]+|@)@)(?:[A-Za-z0-9_]|@(?:[lL]?\\d+|f\\d+|u[0-9a-fA-F]+|@)@)*)",
+                    "captures": {
+                        "1": {
+                            "name": "punctuation.definition.variable.em3"
+                        },
+                        "2": {
+                            "name": "variable.other.em3"
+                        }
+                    }
+                },
+                {
+                    "match": "(?<![A-Za-z0-9_/:.@$-])((?i:var))\\s+(?:((?i:bool|b|[ui](?:[1-9]|[1-5][0-9]|6[0-4]|128)|int|rat|f(?:16|32|64|128)|dc|dcs|s|code|view|cursor|void|never|error))(?![A-Za-z0-9_/@])|((?:[A-Za-z_]|@(?:[lL]?\\d+|f\\d+|u[0-9a-fA-F]+|@)@)(?:[A-Za-z0-9_]|@(?:[lL]?\\d+|f\\d+|u[0-9a-fA-F]+|@)@)*))",
+                    "captures": {
+                        "1": {
+                            "name": "storage.modifier.sigil.em3"
+                        },
+                        "2": {
+                            "name": "storage.type.primitive.em3"
+                        },
+                        "3": {
+                            "name": "variable.other.em3"
+                        }
+                    }
+                },
+                {
+                    "match": "(?<![A-Za-z0-9_/:.@$-])([rR]/)(\\[\\])",
+                    "captures": {
+                        "1": {
+                            "name": "storage.type.container.em3"
+                        },
+                        "2": {
+                            "name": "punctuation.section.brackets.em3"
+                        }
+                    }
+                },
+                {
+                    "match": "(?<![A-Za-z0-9_/:.@$-])([lL]/)(_)(?![A-Za-z0-9_@])",
+                    "captures": {
+                        "1": {
+                            "name": "storage.type.container.em3"
+                        },
+                        "2": {
+                            "name": "storage.type.any.em3"
+                        }
+                    }
+                },
+                {
+                    "name": "meta.list-opener.stager.em3",
+                    "match": "(?<![A-Za-z0-9_/:.@$-])((?i:l)/(?:(?i:l|buf|option|result)/)*)([A-Za-z_][A-Za-z0-9_]*)(:)(?![A-Za-z0-9_/:?])",
+                    "captures": {
+                        "1": {
+                            "name": "storage.type.container.em3"
+                        },
+                        "2": {
+                            "name": "storage.type.element.em3"
+                        },
+                        "3": {
+                            "name": "punctuation.separator.colon.em3"
+                        }
+                    }
+                },
+                {
+                    "name": "variable.other.typed.stager.em3",
+                    "match": "(?<![A-Za-z0-9_/:@$-]|(?<!\\.)\\.)((?:(?i:l|buf|option|result)/)*)((?i:dc)/(?:[lL]?\\d+|f\\d+|u[0-9a-fA-F]+)|(?!(?i:l|r|buf|option|result|tup|v)(?=/))[A-Za-z_][A-Za-z0-9_]*)((?:/(?i:dc)/(?:[lL]?\\d+|f\\d+|u[0-9a-fA-F]+)|/(?:[A-Za-z_]|@(?:[lL]?\\d+|f\\d+|u[0-9a-fA-F]+|@)@)(?:[A-Za-z0-9_]|@(?:[lL]?\\d+|f\\d+|u[0-9a-fA-F]+|@)@)*))((?:/(?!<)|\\?)+)?(?![A-Za-z0-9_/:?@<])",
+                    "captures": {
+                        "1": {
+                            "name": "storage.type.container.em3"
+                        },
+                        "2": {
+                            "name": "storage.type.value.em3"
+                        },
+                        "3": {
+                            "name": "variable.other.em3"
+                        },
+                        "4": {
+                            "name": "keyword.operator.try.em3"
+                        }
+                    }
+                },
+                {
+                    "name": "variable.other.bare.stager.em3",
+                    "match": "(?<![A-Za-z0-9_\\]@/$])((?:/(?i:dc)/(?:[lL]?\\d+|f\\d+|u[0-9a-fA-F]+)|/(?:[A-Za-z_]|@(?:[lL]?\\d+|f\\d+|u[0-9a-fA-F]+|@)@)(?:[A-Za-z0-9_]|@(?:[lL]?\\d+|f\\d+|u[0-9a-fA-F]+|@)@)*))((?:/(?!<)|\\?)+)?(?![A-Za-z0-9_/:?@<])",
+                    "captures": {
+                        "1": {
+                            "name": "variable.other.em3"
+                        },
+                        "2": {
+                            "name": "keyword.operator.try.em3"
+                        }
+                    }
+                }
+            ]
+        },
+        "keywords": {
+            "patterns": [
+                {
+                    "match": "(?<![A-Za-z0-9_/:.@$-])((?i:from))(\\?)?(?![A-Za-z0-9_/@])",
+                    "captures": {
+                        "1": {
+                            "name": "keyword.control.from.em3"
+                        },
+                        "2": {
+                            "name": "keyword.operator.try.em3"
+                        }
+                    }
+                },
+                {
+                    "match": "(?<![A-Za-z0-9_/:@$-]|(?<!\\.)\\.)((?i:if|match|do|rec))((?:/(?!<)|\\?)+)?(?![A-Za-z0-9_:@?]|/(?!<))",
+                    "captures": {
+                        "1": {
+                            "name": "keyword.control.em3"
+                        },
+                        "2": {
+                            "name": "keyword.operator.try.em3"
+                        }
+                    }
+                },
+                {
+                    "name": "keyword.control.contract.em3",
+                    "match": "(?<![A-Za-z0-9_/:@$-]|(?<!\\.)\\.)(?i:requires|ensures|invariant|decreases|unchecked)(?![A-Za-z0-9_@]|/(?!<))"
+                },
+                {
+                    "name": "keyword.control.exception.em3",
+                    "match": "(?<![A-Za-z0-9_/:@$-]|(?<!\\.)\\.)(?i:try|catch|throw|throws|defer|errdefer)(?![A-Za-z0-9_@]|/(?!<))"
+                },
+                {
+                    "name": "keyword.control.concurrency.em3",
+                    "match": "(?<![A-Za-z0-9_/:@$-]|(?<!\\.)\\.)(?i:parScope|parJoin|par|spawn|join|wait)(?![A-Za-z0-9_@]|/(?!<))"
+                },
+                {
+                    "name": "keyword.control.metaprogramming.em3",
+                    "match": "(?<![A-Za-z0-9_/:@$-]|(?<!\\.)\\.)(?i:evalWith|eval)(?![A-Za-z0-9_@]|/(?!<))"
+                },
+                {
+                    "name": "keyword.control.report.em3",
+                    "match": "(?<![A-Za-z0-9_/:@$-]|(?<!\\.)\\.)(?i:control|final|reportHeading|pageHeading|controlHeading|detail|controlFooting|pageFooting|reportFooting)(?![A-Za-z0-9_/:@])"
+                },
+                {
+                    "name": "keyword.control.em3",
+                    "match": "(?<![A-Za-z0-9_/:@$-]|(?<!\\.)\\.)(?i:elif|else|case|default|while|foreach|as|loop|break|continue|breakTo|continueTo|return|goto|yield|make|query|for|over|where|deriving|fault|unimplemented)(?![A-Za-z0-9_@]|/(?!<))"
+                },
+                {
+                    "name": "storage.modifier.em3",
+                    "match": "(?<![A-Za-z0-9_/:@$-]|(?<!\\.)\\.)(?i:pub|private|static|extends|implements|packed|linear|indirect|impure|pure|noalloc|in|out|var)(?![A-Za-z0-9_@]|/(?!<))"
+                },
+                {
+                    "name": "keyword.declaration.em3",
+                    "match": "(?<![A-Za-z0-9_/:@$-]|(?<!\\.)\\.)(?i:ns|use|const|let|dim|relet|reconst|set|impl|new|struct|class|interface|prop|enum|brand|opaque|type|alias|unit|pattern|grammar|token|rule|regex|derive|report|test|macro)(?![A-Za-z0-9_@]|/(?!<))"
+                }
+            ]
+        },
+        "types": {
+            "patterns": [
+                {
+                    "name": "storage.type.function.em3",
+                    "match": "(?<![A-Za-z0-9_/:@$-]|(?<!\\.)\\.)(?i:fn)(?=\\s*(?:\\(|/<))"
+                },
+                {
+                    "name": "keyword.operator.type.keyof.em3",
+                    "match": "(?<![A-Za-z0-9_/:@$-]|(?<!\\.)\\.)(?i:keyof)(?![A-Za-z0-9_@]|/(?!<))"
+                },
+                {
+                    "name": "storage.type.dc.em3",
+                    "match": "(?<![A-Za-z0-9_/:@$-]|(?<!\\.)\\.)(?i:dc)/(?:[lL]?\\d+|f\\d+|u[0-9a-fA-F]+)(?![A-Za-z0-9_/:@])"
+                },
+                {
+                    "name": "storage.type.tup.em3",
+                    "match": "(?<![A-Za-z0-9_/:@$-]|(?<!\\.)\\.)(?i:tup):"
+                },
+                {
+                    "name": "storage.type.container.em3",
+                    "match": "(?<![A-Za-z0-9_:@$-]|(?<!\\.)\\.)(?:(?i:[lr])(?=/<)|(?i:l|r|buf|option|result)/(?!<))"
+                },
+                {
+                    "name": "storage.type.primitive.em3",
+                    "match": "(?<![A-Za-z0-9_:@$-]|(?<!\\.)\\.)(?i:bool|b|[ui](?:[1-9]|[1-5][0-9]|6[0-4]|128)|int|rat|f(?:16|32|64|128)|ieeeF(?:16|32|64|128)|dc|dcs|s|code|view|cursor|void|never|error|option|result|seq|stream|pic)(?![A-Za-z0-9_@]|/(?!<))"
+                },
+                {
+                    "name": "support.type.builtin.em3",
+                    "match": "(?<![A-Za-z0-9_:@$-]|(?<!\\.)\\.)(?:Add|Sub|Mul|Div|Pick|Omit|Partial|Range|Job|Task|Channel|HostLock|Reducer|Secret|Box|Cons|NonEmpty|NonZero[UI](?:8|16|32|64|128)|Ordinary|Affine|Linear|Drop|Eq|Ord|Numeric|Integer|Bitwise|Iterable|Node|Path|File|Throwable|SyncError)(?![A-Za-z0-9_@]|/(?!<))"
+                },
+                {
+                    "name": "storage.type.any.em3",
+                    "match": "(?<![A-Za-z0-9_/:@$-]|(?<!\\.)\\.)_(?=\\s*\\[|\\s*[,>)])"
+                },
+                {
+                    "name": "variable.language.wildcard.em3",
+                    "match": "(?<![A-Za-z0-9_/:@$-]|(?<!\\.)\\.)_(?![A-Za-z0-9_@])"
+                }
+            ]
+        },
+        "operators": {
+            "patterns": [
+                {
+                    "match": "(?<![A-Za-z0-9_/:@$-]|(?<!\\.)\\.)((?i:add|sub|mul|div|rem|truncRem|mod|neg|wrapAdd|wrapSub|wrapMul|wrapNeg|canAdd|canSub|canMul|canDiv|canNeg|tryAdd|trySub|tryMul|tryDiv|tryMod|tryTruncRem|bitAnd|bitOr|bitXor|bitNot|shl|shr|rotl|rotr|clz|ctz|popcnt|not|and|or|eq|ne|lt|le|gt|ge|conv|bitcast|len|byteLen|get|slice|concat|explode|implode|bufNew|tupNew|structNew|bufFill|bufPush|bufExtend|bufSet|bufFreeze|wrap|unwrap|field|with|isSome|isNone|unwrapOr|okOr|unwrapSome|isOk|isErr|unwrapOk|unwrapErr|makeRat|dcFromU128|u128FromDc|dcsFromS|sFromDcs|codeFromDcs|dcsFromCode|requestCapability|assert|assertEq|copy|deepCopy|cons|car|cdr|head|nonEmpty|subst))((?:/(?!<)|\\?)+)?(?![A-Za-z0-9_:@?]|/(?!<))",
+                    "captures": {
+                        "1": {
+                            "name": "support.function.builtin.em3"
+                        },
+                        "2": {
+                            "name": "keyword.operator.try.em3"
+                        }
+                    }
+                },
+                {
+                    "name": "keyword.operator.bitwise.em3",
+                    "match": "[|^&~]'"
+                },
+                {
+                    "name": "keyword.operator.arithmetic.checked.em3",
+                    "match": "[+\\-*/%]\\?"
+                },
+                {
+                    "name": "keyword.operator.arithmetic.proof.em3",
+                    "match": "[+\\-*/%]!"
+                },
+                {
+                    "name": "keyword.operator.range.em3",
+                    "match": "\\.\\.\\.\\^|\\.\\.\\.|\\.\\.=|\\.\\."
+                },
+                {
+                    "name": "keyword.operator.pattern-match.em3",
+                    "match": "=~|!~"
+                },
+                {
+                    "name": "keyword.operator.arrow.em3",
+                    "match": "=>"
+                },
+                {
+                    "name": "keyword.operator.redirect.em3",
+                    "match": "->|<-"
+                },
+                {
+                    "name": "keyword.operator.logical.em3",
+                    "match": "&&|\\|\\|"
+                },
+                {
+                    "name": "keyword.operator.comparison.em3",
+                    "match": "==|!=|<=|>=|<|>"
+                },
+                {
+                    "name": "keyword.operator.concat.em3",
+                    "match": "(?<=\\s)\\.(?=\\s)"
+                },
+                {
+                    "name": "keyword.operator.try.em3",
+                    "match": "!\\?|\\?\\?|\\?"
+                },
+                {
+                    "name": "keyword.operator.proof-or-not.em3",
+                    "match": "!"
+                },
+                {
+                    "name": "keyword.operator.arithmetic.em3",
+                    "match": "[+\\-*/%^]"
+                },
+                {
+                    "name": "keyword.operator.pipe-or-union.em3",
+                    "match": "\\|"
+                },
+                {
+                    "name": "keyword.operator.amp.em3",
+                    "match": "&"
+                },
+                {
+                    "name": "keyword.operator.assignment.em3",
+                    "match": "="
+                }
+            ]
+        },
+        "identifiers-and-calls": {
+            "patterns": [
+                {
+                    "match": "(?<![A-Za-z0-9_/:.@$-])([A-Za-z_][A-Za-z0-9_]*)(:)(?=\\s)",
+                    "captures": {
+                        "1": {
+                            "name": "variable.parameter.named.em3"
+                        },
+                        "2": {
+                            "name": "punctuation.separator.key-value.em3"
+                        }
+                    }
+                },
+                {
+                    "name": "variable.other.declaration.em3",
+                    "match": "(?<![A-Za-z0-9_/:.@$-])[A-Za-z_](?:[A-Za-z0-9_]|@(?:[lL]?\\d+|f\\d+|u[0-9a-fA-F]+|@)@)*(?=\\s*=(?![=>~]))"
+                },
+                {
+                    "name": "entity.name.type.em3",
+                    "match": "(?<![A-Za-z0-9_/:@$-]|(?<!\\.)\\.)[A-Z][A-Za-z0-9_]*(?![A-Za-z0-9_@]|/(?!<))"
+                },
+                {
+                    "match": "(?<![A-Za-z0-9_/:@$-]|(?<!\\.)\\.)((?:[A-Za-z_]|@(?:[lL]?\\d+|f\\d+|u[0-9a-fA-F]+|@)@)(?:[A-Za-z0-9_]|@(?:[lL]?\\d+|f\\d+|u[0-9a-fA-F]+|@)@)*)((?:/(?!<)|\\?)+)?(?![A-Za-z0-9_:@?]|/(?!<))",
+                    "captures": {
+                        "1": {
+                            "name": "entity.name.function.call.em3"
+                        },
+                        "2": {
+                            "name": "keyword.operator.try.em3"
+                        }
+                    }
+                }
+            ]
+        },
+        "balanced-groups": {
+            "patterns": [
+                {
+                    "name": "meta.brace-group.em3",
+                    "begin": "\\{",
+                    "beginCaptures": {
+                        "0": {
+                            "name": "punctuation.section.braces.begin.em3"
+                        }
+                    },
+                    "end": "\\}",
+                    "endCaptures": {
+                        "0": {
+                            "name": "punctuation.section.braces.end.em3"
+                        }
+                    },
+                    "patterns": [
+                        {
+                            "include": "#code-elements"
+                        }
+                    ]
+                },
+                {
+                    "name": "meta.paren-group.em3",
+                    "begin": "\\(",
+                    "beginCaptures": {
+                        "0": {
+                            "name": "punctuation.section.parens.begin.em3"
+                        }
+                    },
+                    "end": "\\)",
+                    "endCaptures": {
+                        "0": {
+                            "name": "punctuation.section.parens.end.em3"
+                        }
+                    },
+                    "patterns": [
+                        {
+                            "include": "#code-elements"
+                        }
+                    ]
+                },
+                {
+                    "name": "meta.bracket-group.em3",
+                    "begin": "\\[",
+                    "beginCaptures": {
+                        "0": {
+                            "name": "punctuation.section.brackets.begin.em3"
+                        }
+                    },
+                    "end": "\\]",
+                    "endCaptures": {
+                        "0": {
+                            "name": "punctuation.section.brackets.end.em3"
+                        }
+                    },
+                    "patterns": [
+                        {
+                            "include": "#code-elements"
+                        }
+                    ]
+                }
+            ]
+        },
+        "punctuation": {
+            "patterns": [
+                {
+                    "name": "punctuation.section.block.end.em3",
+                    "match": "::|\\}"
+                },
+                {
+                    "name": "punctuation.terminator.statement.em3",
+                    "match": ";|\\."
+                },
+                {
+                    "name": "punctuation.separator.comma.em3",
+                    "match": ","
+                },
+                {
+                    "name": "punctuation.separator.colon.em3",
+                    "match": ":"
+                }
+            ]
+        }
+    }
+}
