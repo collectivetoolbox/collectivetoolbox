@@ -620,6 +620,32 @@
                     ]
                 },
                 {
+                    "name": "meta.selector-shorthand.em3",
+                    "begin": "(\\.)(\\$)(\\()",
+                    "beginCaptures": {
+                        "1": {
+                            "name": "punctuation.accessor.dot.em3"
+                        },
+                        "2": {
+                            "name": "keyword.other.selector.em3"
+                        },
+                        "3": {
+                            "name": "punctuation.section.parens.begin.selector.em3"
+                        }
+                    },
+                    "end": "\\)",
+                    "endCaptures": {
+                        "0": {
+                            "name": "punctuation.section.parens.end.selector.em3"
+                        }
+                    },
+                    "patterns": [
+                        {
+                            "include": "#selector-body"
+                        }
+                    ]
+                },
+                {
                     "name": "meta.selector-block.em3",
                     "begin": "(?<![A-Za-z0-9_/:.@$-])((?i:sel))\\s*(\\{)",
                     "beginCaptures": {
@@ -876,6 +902,9 @@
                 },
                 {
                     "include": "#line-continuation"
+                },
+                {
+                    "include": "#strings"
                 },
                 {
                     "name": "constant.numeric.dc.em3",
@@ -2133,7 +2162,7 @@
                 },
                 {
                     "name": "support.type.builtin.em3",
-                    "match": "(?<![A-Za-z0-9_:@$-]|(?<!\\.)\\.)(?:Add|Sub|Mul|Div|Pick|Omit|Partial|Range|Job|Task|Channel|HostLock|Reducer|Secret|Box|Cons|NonEmpty|NonZero[UI](?:8|16|32|64|128)|Ordinary|Affine|Linear|Drop|Eq|Ord|Numeric|Integer|Bitwise|Iterable|Node|Path|File|Throwable|SyncError)(?![A-Za-z0-9_@]|/(?!<))"
+                    "match": "(?<![A-Za-z0-9_:@$-]|(?<!\\.)\\.)(?:Add|Sub|Mul|Div|Pick|Omit|Partial|Range|Selection|Job|Task|Channel|HostLock|Reducer|Secret|Box|Cons|NonEmpty|NonZero[UI](?:8|16|32|64|128)|Ordinary|Affine|Linear|Drop|Eq|Ord|Numeric|Integer|Bitwise|Iterable|Node|Path|File|Throwable|SyncError)(?![A-Za-z0-9_@]|/(?!<))"
                 },
                 {
                     "name": "storage.type.any.em3",

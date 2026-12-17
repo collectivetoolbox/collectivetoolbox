@@ -618,8 +618,8 @@ v/void/unitChoice b/condition :: if /condition nop do ::.
 // Recursive ADTs & `Cons`, `.copy()` / `.deepCopy()`, `impure with`,
 // `noalloc`, `linear`, Typed Indexing, `NonEmpty`, `NonZero*`, Proof-Checked
 // `!`, Active Patterns, `packed struct`, Compile-Time-Proven Contracts &
-// `unchecked` Opt-Out, `sel { ... }` Zippers, Virtual Datalog, Tier 2 DSLs,
-// `prop` `private set`, `evalWith`, and Module-Level `test { ... }` Blocks
+// `unchecked` Opt-Out, `sel { ... }` / `.$(...)` `Selection`, Virtual Datalog,
+// Tier 2 DSLs, `prop` `private set`, `evalWith`, and Module-Level `test { ... }`
 // ============================================================================
 
 // Syntax profiles (`@EM3Syntax(...)` is mandatory on full `.em3` files and
@@ -866,20 +866,28 @@ fn verifiedPrefixSum(u32 $n): u64 noalloc
 
 provenTenSum = verifiedPrefixSum(10);
 
-// Compile-time Dc tree selectors (`sel { ... }`) & functional CoW zippers
-// operating uniformly across UI/document frames (`s`/`dcs`) and `code` ASTs:
-sampleUiTree = new VBox(
+// Compile-time Dc tree selectors (`sel { ... }` in `Strict 3.0`, jQuery-style
+// `.$(...)` shorthand in `Default 3.0`) & unified `Selection/<T>` operating
+// across UI/document frames (`s`/`dcs`) and `code` ASTs (directly iterable &
+// indexable, `.to()` casts `Selection/<T> -> T[]`, `.replaceWith` / `.remove`
+// rewrite the outer tree non-destructively or in place on `(&mut tree)`):
+const s $sampleUiTree = new VBox(
     Label(text: "Title")
     Button(label: "Save")
     Button(label: "Cancel")
 );
-matchedButtons = $sampleUiTree.select(sel { VBox > Button }).query();
-relabeledUiTree = $sampleUiTree
-    .select(sel { VBox > Button })
-    .map((s $btn): s => { $btn });
-matchedRoutineAsts = `{
+# Focused `Selection/<s>` over direct-child `Button` frames via `.$(...)`.
+const Selection/<s> $matchedButtons = $sampleUiTree.$(VBox > Button);
+# Plain `s[]` list materialized from `Selection/<s>` via `.to()` deduction.
+const s[] $matchedButtonList = $sampleUiTree.$(VBox > Button).to();
+# Non-destructive CoW outer-tree rewrite via `.$(...).replaceWith(...)`.
+const s $relabeledUiTree = $sampleUiTree
+    .$(VBox > Button)
+    .replaceWith((s $btn): s => { $btn });
+# Canonical `Strict 3.0` `.select(sel { ... })` over a `code` AST + `.to()`.
+const code[] $matchedRoutineAsts = `{
     fn localHelper(u32 $x): u32 { return $x; }
-}.select(sel { @2203@ }).query();
+}.select(sel { @2203@ }).to();
 
 # Virtual/intensional Datalog `derive` rule: implies `(containsWord, $doc, $w)`
 # and chained `(atPosition, $derivedStmt, $offset)` from pure `splitWords`
@@ -1060,6 +1068,10 @@ test showcase_contracts_and_types {
     assertEq($schemeTotal, 43);
     assertEq($elidedDoubleStr, "ab");
     assertEq($elidedSingleStr, "it's C:\\dir/file");
+    assertEq(len(&matchedButtons), 2);
+    assertEq(len(&matchedButtonList), 2);
+    assertEq($relabeledUiTree, $sampleUiTree);
+    assertEq(len(&matchedRoutineAsts), 1);
     const Secret/<s> $testSecret = Secret::fromTestLiteral("ephemeral-key");
     assertEq(secretByteCount(&!testSecret), 13);
 }

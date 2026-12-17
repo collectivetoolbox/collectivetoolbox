@@ -36,7 +36,7 @@
         "editor.formatOnSave": true,
         "terminal.integrated.defaultProfile.linux": "bash"
       },
-      "extensions": ["denoland.vscode-deno", "rust-lang.rust-analyzer", "bradlc.vscode-tailwindcss", "wayou.vscode-todo-highlight", "${containerWorkspaceFolder}/.vscode/stagel3-language-0.0.3.vsix"]
+      "extensions": ["denoland.vscode-deno", "rust-lang.rust-analyzer", "bradlc.vscode-tailwindcss", "wayou.vscode-todo-highlight", "${containerWorkspaceFolder}/.vscode/stagel3-language-0.0.4.vsix"]
     },
     "vscode": {
       "extensions": [
@@ -44,7 +44,7 @@
         "dbaeumer.vscode-eslint",
         "bradlc.vscode-tailwindcss",
         "rust-lang.rust-analyzer",
-        "${containerWorkspaceFolder}/.vscode/stagel3-language-0.0.3.vsix",
+        "${containerWorkspaceFolder}/.vscode/stagel3-language-0.0.4.vsix",
         "undefined_publisher.stagel3-language"
       ]
     }
