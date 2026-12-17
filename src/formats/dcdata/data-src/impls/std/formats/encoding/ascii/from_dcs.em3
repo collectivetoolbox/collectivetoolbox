@@ -49,8 +49,8 @@ pub fn dcsToAsciiBytes(dcs &doc, bool $permissive): u8[] throws error {
     return $out;
 }
 
-// Encodes a `dcs` Document Character string into ASCII Safe Subset bytes (`f3`:
-// printable ASCII `0x20..=0x7E` with CRLF line endings).
+// Encodes a `dcs` Document Character string into ASCII Safe Subset bytes
+// (`f3`: printable ASCII `0x20..=0x7E` with CRLF line endings).
 pub fn dcsToAsciiSafeSubsetBytes(
     dcs &doc,
     bool $permissive
