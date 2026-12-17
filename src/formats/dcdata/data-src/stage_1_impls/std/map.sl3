@@ -1,0 +1,292 @@
+: SPDX-License-Identifier: AGPL-3.0-or-later
+:
+: This file is part of Collective Toolbox, a database and document
+: workspace and utilities.
+: Copyright (C) 2026 Collective Toolbox Developers
+: Contact: info@collectivetoolbox.com
+:
+: This program is free software: you can redistribute it and/or modify
+: it under the terms of the GNU Affero General Public License as
+: published by the Free Software Foundation, either version 3 of the
+: License, or (at your option) any later version.
+:
+: This program is distributed in the hope that it will be useful, but
+: WITHOUT ANY WARRANTY; without even the implied warranty of
+: MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
+: Affero General Public License for more details.
+:
+: You should have received a copy of the GNU Affero General Public
+: License along with this program.  If not, see
+: <https://www.gnu.org/licenses/>.
+
+: Stage 1 deterministic 64-bit hash functions, open-addressing
+: `u64Map` hash tables, and `O(1)` bucket-chain `hashIndex` tables
+: constructed in linear time over `buf/u64` (`Dc 2577`).
+ns std/map.
+
+: Collision-safe bucket-chain hash index over an arbitrary sequence:
+: slot 0 = `mask` (`cap - 1`), slot 1 = `headsPlusOne` (`l/u64`),
+: slot 2 = `nextLinksPlusOne` (`l/u64`).
+pub struct hashIndex: u64 l/u64 l/u64.
+
+: Open-addressing linear-probing `u64 -> u64` hash map:
+: slot 0 = `count`, slot 1 = `mask` (`cap - 1`),
+: slot 2 = `slots` (`[occupiedFlag, key, val]` stride-3 `l/u64`).
+pub struct u64Map: u64 u64 l/u64.
+
+: Mixes a 64-bit integer with the SplitMix64 finalizer.
+pub v/u64/hashU64 u64/x
+    test
+        in u64:0
+        out u64:0
+        in u64:1
+        out u64:6238096401192439749
+    const u64/h1
+        wrapMul
+            bitXor /x shr /x u32:30
+            u64:13787848793156543929.
+    const u64/h2
+        wrapMul
+            bitXor /h1 shr /h1 u32:27
+            u64:10723151780598845931.
+    bitXor /h2 shr /h2 u32:31.
+
+: Combines two 64-bit integers into a deterministic 64-bit hash.
+pub v/u64/hashU64Pair u64/a u64/b
+    test
+        in u64:1 u64:2
+        out hashU64
+            bitXor
+                hashU64 u64:1
+                wrapAdd u64:2 u64:11400714819323198485
+    hashU64
+        bitXor
+            hashU64 /a
+            wrapAdd /b u64:11400714819323198485.
+
+: Computes a 64-bit FNV-1a + SplitMix64 hash of `bytes`.
+pub v/u64/hashBytesFnv1a l/u8/bytes
+    test
+        in b""
+        out hashU64 u64:14695981039346656037
+    let u64/h u64:14695981039346656037.
+    let u64/i u64:0.
+    const u64/n len /bytes.
+    while lt /i /n
+        const u64/b conv u64: get /bytes /i.
+        set /h wrapMul bitXor /h /b } u64:1099511628211.
+        set /i add /i u64:1.
+    hashU64 /h.
+
+: Computes an ASCII-case-insensitive 64-bit FNV-1a + SplitMix64 hash
+: of `bytes` (`'A'..'Z'` folded to `'a'..'z'`).
+pub v/u64/hashBytesAsciiLowerFnv1a l/u8/bytes
+    test
+        in b"FooBar_1"
+        out hashBytesAsciiLowerFnv1a b"foobar_1"
+    let u64/h u64:14695981039346656037.
+    let u64/i u64:0.
+    const u64/n len /bytes.
+    while lt /i /n
+        const u8/raw get /bytes /i.
+        const u8/folded
+            if and ge /raw u8:65 } le /raw u8:90
+                add /raw u8:32
+            else
+                /raw.
+        set /h
+            wrapMul
+                bitXor /h conv u64: /folded
+                u64:1099511628211.
+        set /i add /i u64:1.
+    hashU64 /h.
+
+: Hashes a `(scopeId, bytes)` pair into a 64-bit key hash.
+pub v/u64/hashScopedBytes u32/scopeId l/u8/bytes
+    test
+        in u32:3 b"alpha"
+        out hashU64Pair u64:3 hashBytesFnv1a b"alpha"
+    hashU64Pair conv u64: /scopeId } hashBytesFnv1a /bytes.
+
+: Computes a power-of-two table capacity `>= max(8, 2 * count)`
+: (`0` when `count == 0`).
+v/u64/nextPow2TableCap u64/count
+    if eq /count u64:0 } return u64:0.
+    let u64/cap u64:8.
+    const u64/need
+        if lt /count u64:4611686018427387904
+            mul /count u64:2
+        else
+            /count.
+    while lt /cap /need
+        set /cap mul /cap u64:2.
+    /cap.
+
+: Returns an empty `hashIndex`.
+pub v/hashIndex/hashIndexEmpty
+    structNew hashIndex: u64:0 l/u64: } l/u64: } }.
+
+: Builds a `hashIndex` whose bucket chains visit matching indices in
+: ascending (`0 .. len - 1`) first-wins order.
+pub v/hashIndex/hashIndexBuildFirstWins l/u64/hashes
+    test
+        in l/u64: u64:9 u64:3 u64:9 }
+        out structNew hashIndex:
+            u64:7
+            l/u64:
+                u64:0 u64:1 u64:0 u64:2 u64:0 u64:0 u64:0 u64:0
+            }
+            l/u64: u64:3 u64:0 u64:0 }
+        }
+    const u64/n len /hashes.
+    if eq /n u64:0 } return hashIndexEmpty.
+    const u64/cap nextPow2TableCap /n.
+    const u64/mask sub /cap u64:1.
+    const buf/u64/heads bufFill u64:0 /cap.
+    const buf/u64/nexts bufFill u64:0 /n.
+    let u64/i /n.
+    while gt /i u64:0
+        set /i sub /i u64:1.
+        const u64/b bitAnd get /hashes /i } /mask.
+        bufSet /nexts /i get /heads /b.
+        bufSet /heads /b add /i u64:1.
+    structNew hashIndex:
+        /mask
+        bufFreeze /heads
+        bufFreeze /nexts
+    }.
+
+: Builds a `hashIndex` whose bucket chains visit matching indices in
+: descending (`len - 1 .. 0`) newest-first lexical shadowing order.
+pub v/hashIndex/hashIndexBuildNewestFirst l/u64/hashes
+    test
+        in l/u64: u64:9 u64:3 u64:9 }
+        out structNew hashIndex:
+            u64:7
+            l/u64:
+                u64:0 u64:3 u64:0 u64:2 u64:0 u64:0 u64:0 u64:0
+            }
+            l/u64: u64:0 u64:0 u64:1 }
+        }
+    const u64/n len /hashes.
+    if eq /n u64:0 } return hashIndexEmpty.
+    const u64/cap nextPow2TableCap /n.
+    const u64/mask sub /cap u64:1.
+    const buf/u64/heads bufFill u64:0 /cap.
+    const buf/u64/nexts bufFill u64:0 /n.
+    let u64/i u64:0.
+    while lt /i /n
+        const u64/b bitAnd get /hashes /i } /mask.
+        bufSet /nexts /i get /heads /b.
+        bufSet /heads /b add /i u64:1.
+        set /i add /i u64:1.
+    structNew hashIndex:
+        /mask
+        bufFreeze /heads
+        bufFreeze /nexts
+    }.
+
+: Returns the 1-based head index (`0` if empty) for `hash` in `idx`.
+pub v/u64/hashIndexFirst hashIndex/idx u64/hash
+    const l/u64/heads field /idx u32:1.
+    if eq len /heads } u64:0 } return u64:0.
+    get /heads bitAnd /hash field /idx u32:0.
+
+: Advances to the next 1-based index (`0` at chain end) in `idx`.
+pub v/u64/hashIndexNext hashIndex/idx u64/curPlusOne
+    if eq /curPlusOne u64:0 } return u64:0.
+    const l/u64/nexts field /idx u32:2.
+    if gt /curPlusOne len /nexts } } return u64:0.
+    get /nexts sub /curPlusOne u64:1.
+
+: Returns an empty open-addressing `u64Map`.
+pub v/u64Map/u64MapEmpty
+    structNew u64Map: u64:0 u64:0 l/u64: } }.
+
+: Internal open-addressing `u64Map` builder (`overwrite == false`
+: keeps the earliest entry; `overwrite == true` keeps the latest).
+v/u64Map/u64MapBuildImpl l/u64/keys l/u64/vals b/overwrite
+    const u64/nk len /keys.
+    const u64/nv len /vals.
+    const u64/n if lt /nk /nv } /nk /nv.
+    if eq /n u64:0 } return u64MapEmpty.
+    const u64/cap nextPow2TableCap /n.
+    const u64/mask sub /cap u64:1.
+    const buf/u64/slots bufFill u64:0 mul /cap u64:3.
+    let u64/inserted u64:0.
+    let u64/i u64:0.
+    while lt /i /n
+        const u64/k get /keys /i.
+        const u64/v get /vals /i.
+        let u64/slot bitAnd hashU64 /k } /mask.
+        let u64/steps u64:0.
+        while lt /steps /cap
+            const u64/base mul /slot u64:3.
+            const u64/occ get /slots /base.
+            if eq /occ u64:0
+                bufSet /slots /base u64:1.
+                bufSet /slots add /base u64:1 } /k.
+                bufSet /slots add /base u64:2 } /v.
+                set /inserted add /inserted u64:1.
+                set /steps /cap.
+            elif eq get /slots add /base u64:1 } } /k
+                if /overwrite
+                    bufSet /slots add /base u64:2 } /v.
+                set /steps /cap.
+            else
+                set /slot bitAnd add /slot u64:1 } /mask.
+                set /steps add /steps u64:1.
+        set /i add /i u64:1.
+    structNew u64Map: /inserted /mask bufFreeze /slots }.
+
+: Builds an open-addressing `u64Map` where the first occurrence of
+: any duplicate key wins.
+pub v/u64Map/u64MapBuildFirstWins l/u64/keys l/u64/vals
+    u64MapBuildImpl /keys /vals false.
+
+: Builds an open-addressing `u64Map` where the last occurrence of
+: any duplicate key overwrites prior values.
+pub v/u64Map/u64MapBuildLastWins l/u64/keys l/u64/vals
+    u64MapBuildImpl /keys /vals true.
+
+: Looks up `key` in open-addressing `u64Map` `m`, returning
+: `(found, value)`.
+pub v/tup: b u64 }/u64MapGet u64Map/m u64/key
+    test
+        in u64MapBuildFirstWins
+            l/u64: u64:0 u64:42 u64:42 }
+            l/u64: u64:7 u64:100 u64:999 }
+            u64:42
+        out tupNew: true u64:100 }
+        in u64MapBuildLastWins
+            l/u64: u64:0 u64:42 u64:42 }
+            l/u64: u64:7 u64:100 u64:999 }
+            u64:0
+        out tupNew: true u64:7 }
+        in u64MapEmpty u64:42
+        out tupNew: false u64:0 }
+    const l/u64/slots field /m u32:2.
+    const u64/sLen len /slots.
+    if eq /sLen u64:0 } return tupNew: false u64:0 }.
+    const u64/mask field /m u32:1.
+    const u64/cap add /mask u64:1.
+    let u64/slot bitAnd hashU64 /key } /mask.
+    let u64/steps u64:0.
+    while lt /steps /cap
+        const u64/base mul /slot u64:3.
+        const u64/occ get /slots /base.
+        if eq /occ u64:0 } return tupNew: false u64:0 }.
+        if eq get /slots add /base u64:1 } } /key
+            return tupNew: true get /slots add /base u64:2 } }.
+        set /slot bitAnd add /slot u64:1 } /mask.
+        set /steps add /steps u64:1.
+    tupNew: false u64:0 }.
+
+: Returns `true` iff `key` is present in `m`.
+pub v/b/u64MapContains u64Map/m u64/key
+    test
+        in u64MapBuildFirstWins l/u64: u64:99 } l/u64: u64:1 } u64:99
+        out true
+        in u64MapBuildFirstWins l/u64: u64:99 } l/u64: u64:1 } u64:5
+        out false
+    field u64MapGet /m /key } u32:0.

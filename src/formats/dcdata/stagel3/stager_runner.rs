@@ -77,6 +77,7 @@ pub(crate) use token_scanner::*;
 const STAGE1_STDLIB_REL_PATHS: &[&str] = &[
     "stage_1_impls/std/assert.sl3",
     "stage_1_impls/std/bytes.sl3",
+    "stage_1_impls/std/map.sl3",
     "stage_1_impls/std/u128.sl3",
     "stage_1_impls/std/i128.sl3",
     "stage_1_impls/std/bigint.sl3",

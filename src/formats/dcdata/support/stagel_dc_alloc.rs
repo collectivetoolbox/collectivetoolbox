@@ -583,6 +583,7 @@ fn build_stagel_file_shards(
                 f.psr4_rel_path.as_str(),
                 "std/assert.sl3"
                     | "std/bytes.sl3"
+                    | "std/map.sl3"
                     | "std/u128.sl3"
                     | "std/i128.sl3"
                     | "std/bigint.sl3"
