@@ -1044,7 +1044,7 @@ pub v/result/u64/runCheck
         )?;
         assert_eq!(alloc1.entities_allocated, 2);
         assert_eq!(alloc1.files_updated, 1);
-        assert!(files[0].source.contains(": @dc l"));
+        assert!(files[0].source.contains("// @dc l"));
         assert!(stats1.nodes_appended > 0);
         assert_eq!(stats1.nodes_superseded, 0);
 

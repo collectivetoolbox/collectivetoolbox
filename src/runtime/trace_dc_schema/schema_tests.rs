@@ -853,6 +853,7 @@ fn test_replay_log_v2_headerless_mailbox_and_v1_dcmm_backward_compat()
     initial_input.push_char(DcChar::from_char('h'));
 
     let mut cap_resp = DcMstring::new();
+    cap_resp.push_char(dc::DC_HOST_FILESYSTEM_OPERATION);
     cap_resp.push_char(DcChar::from_char('K'));
 
     let mut rec_session =
