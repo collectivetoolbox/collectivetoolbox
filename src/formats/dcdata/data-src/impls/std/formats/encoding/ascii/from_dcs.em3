@@ -1,0 +1,96 @@
+: SPDX-License-Identifier: AGPL-3.0-or-later
+:
+: This file is part of Collective Toolbox, a database and document
+: workspace and utilities.
+: Copyright (C) 2026 Collective Toolbox Developers
+: Contact: info@collectivetoolbox.com
+:
+: This program is free software: you can redistribute it and/or modify
+: it under the terms of the GNU Affero General Public License as
+: published by the Free Software Foundation, either version 3 of the
+: License, or (at your option) any later version.
+:
+: This program is distributed in the hope that it will be useful, but
+: WITHOUT ANY WARRANTY; without even the implied warranty of
+: MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
+: General Public License for more details.
+:
+: You should have received a copy of the GNU Affero General Public
+: License along with this program.  If not, see
+: <https://www.gnu.org/licenses/>.
+
+@EM3Syntax(Default 3.0)
+: In-graph `dcs`-to-7-bit-ASCII (`f4`) and ASCII Safe Subset (`f3`) encoders
+: (`std/formats/encoding/ascii/from_dcs`).
+ns std/formats/encoding/ascii/from_dcs;
+
+: Encodes a `dcs` Document Character string into 7-bit ASCII bytes (`f4`),
+: skipping unmappable characters when `$permissive` is `true` and returning
+: `error:invalidEncoding` in strict mode.
+: @dc l8590061375
+pub fn dcsToAsciiBytes(dcs $doc, bool $permissive): u8[] throws error {
+    test encode_ascii
+        in dcs"Hello 123\n" false
+        out result/<u8[]>:ok b"Hello 123\n"
+        in dcs"Hi\u{00e9}!" true
+        out result/<u8[]>:ok b"Hi!"
+        in dcs"Hi\u{00e9}!" false
+        out result/<u8[]>:err error:invalidEncoding
+    const dc[] $chars = $doc.to/<l/dc>();
+    let $out = bufFill(0_u8, 0_u64);
+    foreach ($chars as dc $ch) {
+        const u128 $cp = u128FromDc($ch);
+        if ($cp <= 127_u128) {
+            : Reason for fallback: `$cp <= 127` fits losslessly in `u8`.
+            bufPush($out, unwrapOr($cp.to/<u8>(), 0_u8));
+        } elif (!$permissive) {
+            return result/<u8[]>:err error:invalidEncoding;
+        }
+    }
+    return result/<u8[]>:ok bufFreeze($out);
+}
+
+: Encodes a `dcs` Document Character string into ASCII Safe Subset bytes (`f3`:
+: printable ASCII `0x20..=0x7E` with CRLF line endings).
+: @dc l8590061376
+pub fn dcsToAsciiSafeSubsetBytes(dcs $doc, bool $permissive): u8[] throws error {
+    test encode_safe_subset
+        in dcs"A\nB\r\nC" false
+        out result/<u8[]>:ok b"A\r\nB\r\nC"
+        in dcs"A\tB" true
+        out result/<u8[]>:ok b"AB"
+        in dcs"A\tB" false
+        out result/<u8[]>:err error:invalidEncoding
+    const dc[] $chars = $doc.to/<l/dc>();
+    const u64 $n = len($chars);
+    let $out = bufFill(0_u8, 0_u64);
+    let u64 $i = 0_u64;
+    while ($i < $n) {
+        : Reason for fallback: loop invariant guarantees `$i < len($chars)`.
+        const u128 $cp = u128FromDc(unwrapOr(get($chars, $i), dc' '));
+        if ($cp == 13_u128) {
+            bufPush($out, 13_u8);
+            bufPush($out, 10_u8);
+            const u64 $nextIdx = wrapAdd($i, 1_u64);
+            : Reason for fallback: out-of-range lookahead yields space (not LF).
+            if ($nextIdx < $n && u128FromDc(unwrapOr(get($chars, $nextIdx), dc' ')) == 10_u128) {
+                $i = wrapAdd($i, 2_u64);
+            } else {
+                $i = $nextIdx;
+            }
+        } elif ($cp == 10_u128) {
+            bufPush($out, 13_u8);
+            bufPush($out, 10_u8);
+            $i = wrapAdd($i, 1_u64);
+        } elif ($cp >= 32_u128 && $cp <= 126_u128) {
+            : Reason for fallback: `$cp <= 126` fits losslessly in `u8`.
+            bufPush($out, unwrapOr($cp.to/<u8>(), 32_u8));
+            $i = wrapAdd($i, 1_u64);
+        } elif ($permissive) {
+            $i = wrapAdd($i, 1_u64);
+        } else {
+            return result/<u8[]>:err error:invalidEncoding;
+        }
+    }
+    return result/<u8[]>:ok bufFreeze($out);
+}

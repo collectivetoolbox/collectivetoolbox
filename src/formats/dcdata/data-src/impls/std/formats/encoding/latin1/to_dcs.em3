@@ -1,0 +1,84 @@
+: SPDX-License-Identifier: AGPL-3.0-or-later
+:
+: This file is part of Collective Toolbox, a database and document
+: workspace and utilities.
+: Copyright (C) 2026 Collective Toolbox Developers
+: Contact: info@collectivetoolbox.com
+:
+: This program is free software: you can redistribute it and/or modify
+: it under the terms of the GNU Affero General Public License as
+: published by the Free Software Foundation, either version 3 of the
+: License, or (at your option) any later version.
+:
+: This program is distributed in the hope that it will be useful, but
+: WITHOUT ANY WARRANTY; without even the implied warranty of
+: MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
+: General Public License for more details.
+:
+: You should have received a copy of the GNU Affero General Public
+: License along with this program.  If not, see
+: <https://www.gnu.org/licenses/>.
+
+@EM3Syntax(Default 3.0)
+: In-graph ISO 8859-1 (`f542`) and Windows-1252 (`f325`) byte-to-`dcs` decoders
+: (`std/formats/encoding/latin1/to_dcs`).
+ns std/formats/encoding/latin1/to_dcs;
+
+: WHATWG Windows-1252 `0x80..=0x9F` Unicode codepoint table (with `0x81`,
+: `0x8D`, `0x8F`, `0x90`, and `0x9D` preserving their C1 control codepoints).
+: @dc l8590061383
+const u32[] $WIN1252_C1_TABLE = [
+    8364_u32, 129_u32, 8218_u32, 402_u32, 8222_u32, 8230_u32, 8224_u32, 8225_u32,
+    710_u32, 8240_u32, 352_u32, 8249_u32, 338_u32, 141_u32, 381_u32, 143_u32,
+    144_u32, 8216_u32, 8217_u32, 8220_u32, 8221_u32, 8226_u32, 8211_u32, 8212_u32,
+    732_u32, 8482_u32, 353_u32, 8250_u32, 339_u32, 157_u32, 382_u32, 376_u32
+];
+
+: Maps a single Windows-1252 byte (`0x00..=0xFF`) to its Unicode scalar value.
+: @dc l8590061384
+pub fn win1252ByteToCodepoint(u8 $b): u32 {
+    test c1_and_latin1
+        in 65_u8
+        out 65_u32
+        in 128_u8
+        out 8364_u32
+        in 129_u8
+        out 129_u32
+        in 153_u8
+        out 8482_u32
+        in 233_u8
+        out 233_u32
+    if ($b >= 128_u8 && $b <= 159_u8) {
+        const u64 $idx = wrapSub($b.to/<u64>(), 128_u64);
+        : Reason for fallback: `$b in 128..=159` yields `$idx in 0..=31` within 32-entry table.
+        return unwrapOr(get($WIN1252_C1_TABLE, $idx), $b.to/<u32>());
+    }
+    return $b.to/<u32>();
+}
+
+: Decodes ISO 8859-1 (Latin-1, `f542`) bytes directly to `U+0000..=U+00FF` `dcs`.
+: @dc l8590061385
+pub fn iso88591BytesToDcs(u8[] $bytes): dcs {
+    test decode_iso88591
+        in b"caf\xe9"
+        out dcs"caf\u{00e9}"
+    let $out = bufFill(dc'a', 0_u64);
+    foreach ($bytes as u8 $b) {
+        bufPush($out, dcFromU128($b.to/<u128>()));
+    }
+    return bufFreeze($out).to/<dcs>();
+}
+
+: Decodes Windows-1252 (`f325`) bytes to `dcs` via the WHATWG `0x80..=0x9F`
+: mapping table.
+: @dc l8590061386
+pub fn win1252BytesToDcs(u8[] $bytes): dcs {
+    test decode_win1252
+        in b"\x80100 caf\xe9"
+        out dcs"\u{20ac}100 caf\u{00e9}"
+    let $out = bufFill(dc'a', 0_u64);
+    foreach ($bytes as u8 $b) {
+        bufPush($out, dcFromU128(win1252ByteToCodepoint($b).to/<u128>()));
+    }
+    return bufFreeze($out).to/<dcs>();
+}

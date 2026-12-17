@@ -1,0 +1,101 @@
+: SPDX-License-Identifier: AGPL-3.0-or-later
+:
+: This file is part of Collective Toolbox, a database and document
+: workspace and utilities.
+: Copyright (C) 2026 Collective Toolbox Developers
+: Contact: info@collectivetoolbox.com
+:
+: This program is free software: you can redistribute it and/or modify
+: it under the terms of the GNU Affero General Public License as
+: published by the Free Software Foundation, either version 3 of the
+: License, or (at your option) any later version.
+:
+: This program is distributed in the hope that it will be useful, but
+: WITHOUT ANY WARRANTY; without even the implied warranty of
+: MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
+: General Public License for more details.
+:
+: You should have received a copy of the GNU Affero General Public
+: License along with this program.  If not, see
+: <https://www.gnu.org/licenses/>.
+
+@EM3Syntax(Default 3.0)
+: In-graph 7-bit ASCII (`f4`) and ASCII Safe Subset (`f3`) byte-to-`dcs`
+: decoders (`std/formats/encoding/ascii/to_dcs`).
+ns std/formats/encoding/ascii/to_dcs;
+
+: Returns `true` when `$b` is printable 7-bit ASCII (`0x20..=0x7E`).
+: @dc l8590061377
+pub fn isAsciiPrintableByte(u8 $b): bool {
+    test printable_bounds
+        in 32_u8
+        out true
+        in 126_u8
+        out true
+        in 31_u8
+        out false
+        in 127_u8
+        out false
+    return $b >= 32_u8 && $b <= 126_u8;
+}
+
+: Decodes 7-bit ASCII bytes (`f4`) into a `dcs` Document Character string,
+: replacing bytes `>= 0x80` with `U+FFFD` when `$permissive` is `true` and
+: rejecting them with `error:invalidEncoding` in strict mode.
+: @dc l8590061378
+pub fn asciiBytesToDcs(u8[] $bytes, bool $permissive): dcs throws error {
+    test decode_ascii
+        in b"Hello, ASCII!\n" false
+        out result/<dcs>:ok dcs"Hello, ASCII!\n"
+        in b"bad\xff" false
+        out result/<dcs>:err error:invalidEncoding
+    let $out = bufFill(dc'a', 0_u64);
+    foreach ($bytes as u8 $b) {
+        if ($b <= 127_u8) {
+            bufPush($out, dcFromU128($b.to/<u128>()));
+        } elif ($permissive) {
+            bufPush($out, dcFromU128(65533_u128));
+        } else {
+            return result/<dcs>:err error:invalidEncoding;
+        }
+    }
+    return result/<dcs>:ok (bufFreeze($out).to/<dcs>());
+}
+
+: Decodes ASCII Safe Subset bytes (`f3`: printable ASCII plus CR/LF/CRLF,
+: normalizing `\r\n` and bare `\r` to `\n`) into `dcs`.
+: @dc l8590061379
+pub fn asciiSafeSubsetBytesToDcs(u8[] $bytes, bool $permissive): dcs throws error {
+    test decode_safe_subset
+        in b"Line 1\r\nLine 2\rLine 3\n" false
+        out result/<dcs>:ok dcs"Line 1\nLine 2\nLine 3\n"
+        in b"tab\there" false
+        out result/<dcs>:err error:invalidEncoding
+        in b"tab\there" true
+        out result/<dcs>:ok dcs"tabhere"
+    let $out = bufFill(dc'a', 0_u64);
+    const u64 $n = len($bytes);
+    let u64 $i = 0_u64;
+    while ($i < $n) {
+        : Reason for fallback: loop invariant guarantees `$i < len($bytes)`.
+        const u8 $b = unwrapOr(get($bytes, $i), 0_u8);
+        if ($b == 13_u8) {
+            bufPush($out, dcFromU128(10_u128));
+            const u64 $nextIdx = wrapAdd($i, 1_u64);
+            : Reason for fallback: out-of-range lookahead yields 0 (not LF).
+            if ($nextIdx < $n && unwrapOr(get($bytes, $nextIdx), 0_u8) == 10_u8) {
+                $i = wrapAdd($i, 2_u64);
+            } else {
+                $i = $nextIdx;
+            }
+        } elif ($b == 10_u8 || isAsciiPrintableByte($b)) {
+            bufPush($out, dcFromU128($b.to/<u128>()));
+            $i = wrapAdd($i, 1_u64);
+        } elif ($permissive) {
+            $i = wrapAdd($i, 1_u64);
+        } else {
+            return result/<dcs>:err error:invalidEncoding;
+        }
+    }
+    return result/<dcs>:ok (bufFreeze($out).to/<dcs>());
+}
