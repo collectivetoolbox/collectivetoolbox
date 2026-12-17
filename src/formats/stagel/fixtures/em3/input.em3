@@ -272,7 +272,7 @@ firstFiveFibs = l/ from $fibs[0..5];
 
 // Eager collection building with `l/ from foreach` + `yield` / `yield from`, `O(1)` `Range/<T>` (`1..=2`), strict `match` (`if (let ...)` is omitted so all variants are handled explicitly), value-returning `found: loop`, and explicit `breakTo`:
 flattened = l/ from foreach (1_u32..=2 as $key) {
-    match (get(&arr, $key)) {
+    match (&arr[$key]) {
         some($sub) => { yield from $sub; },
         none => {}
     }
@@ -300,6 +300,8 @@ relet r/{1_u32: l/u32, 2_u32: l/u32} $arr = [
     2_u32: [3_u32, 4_u32, 5_u32]
     // but not: `3_u32: [4_u32, 5_u32, 6_u32]`, because `3_u32` is not a permitted key
 ];
+// Closed record shape key `1_u32` is statically proven present, so `$arr[1_u32]` returns `l/u32` directly without `?`:
+closedFirstRow = $arr[1_u32];
 
 emptyMap = r/[].
 
@@ -622,7 +624,8 @@ v/void/unitChoice b/condition :: if /condition nop do ::.
 // Syntax profiles (`@EM3Syntax(...)` is mandatory on full `.em3` files and
 // optional inside `` `{ ... } `` / `eval` snippets):
 // - `@EM3Syntax(Strict 3.0)`   is the canonical idiomatic subset of `Default`
-//   (one spelling per concept; canonical `Dc -> .em3` output target).
+//   (one spelling per concept, disallows `_` `any` type, sole profile accepted
+//   directly by the Tier 1 StageR 3 compiler, and `Dc -> .em3` output target).
 // - `@EM3Syntax(Literate 3.0)` == `@EM3Syntax(Default 3.0)/*` (closes at EOF)
 // - `@EM3Syntax(Shell 3.0)`    == `@EM3Syntax(Default 3.0),,,` (closes at EOF)
 // - `@EM3Syntax(Template 3.0)` == `@EM3Syntax(Default 3.0)?>`  (closes at EOF)
@@ -706,23 +709,24 @@ fn sumTopTwoCons(Cons/<u32> &xs): u32 throws error {
 consTopSum = sumTopTwoCons(&consStack)?;
 
 # Swaps the first two elements of single-level `&mut xs` in `O(1)` inside
-# `noalloc` using sequence pattern matching and proof-checked `!` indexing
-# (callers sharing `b = $a` unshare at the `&mut` call site outside `noalloc`).
+# `noalloc`: the `[$first, $second, ...]` pattern statically proves `len >= 2`,
+# so `&mut xs[0]` and `&mut xs[1]` are infallible without `?` (callers sharing
+# `b = $a` unshare at the `&mut` call site outside `noalloc`).
 fn swapFirstTwo(u32[] &mut xs): void noalloc {
     match (&xs) {
         [$first, $second, ...] => {
-            &mut xs[0]! = $second;
-            &mut xs[1]! = $first;
+            &mut xs[0] = $second;
+            &mut xs[1] = $first;
         },
         else => {}
     }
 }
 
 # Materializes an owned CoW value via `.copy()` vs. eager physical backing
-# detachment via `.deepCopy()`.
+# detachment via `.deepCopy()` using PHP-style `[]` slice indexing.
 fn detachSmallWindow(u8[] &largeBuf): u8[] {
     const u8[] $logicalShare = &largeBuf.copy();
-    return match (slice($logicalShare, 0, 4)) {
+    return match ($logicalShare[0..4]) {
         some($win) => $win.deepCopy(),
         none => b""
     };
@@ -758,14 +762,15 @@ committedTxId = commitTx($activeTx);
 # Distinct index brand for Ada-style strongly-typed sequence indexing.
 brand SlotIdx = u64 deriving (Eq, Ord);
 
-# Reads an element from a `SlotIdx`-indexed list (passing a raw `u64` or wrong
-# index brand is a compile-time error) and pairs it with `NonEmpty/<u32>`.
+# Reads an element from a `SlotIdx`-indexed list via `[]` (passing a raw `u64`
+# or wrong index brand is a compile-time error) and `&nums[0]` from `NonEmpty`
+# (statically proven in-bounds -> `u32` directly without `?`).
 fn headAndSlot(
     NonEmpty/<u32> &nums,
     l/<s, SlotIdx> &labels,
     SlotIdx $idx
 ): (u32, option/<s>) {
-    return (&nums.head(), get(&labels, $idx));
+    return (&nums[0], &labels[$idx]);
 }
 
 nonEmptySample = nonEmpty(10_u32, [20_u32, 30_u32]);
@@ -787,12 +792,12 @@ pub pattern Even(u64 $half) | Odd(u64 $half) for ParityNat {
     }
 }
 
-# Demonstrates a genuine domain `unwrapOr` fallback (expected absence of an
-# optional user override, with mandatory rationale comment).
+# Demonstrates a genuine domain `unwrapOr` fallback on dynamic `r/<s, u16>`
+# `[]` lookup (expected absence of an optional override, with rationale).
 fn configuredPortOrDefault(r/<s, u16> &cfg): u16 {
     // Reason for fallback: port 8080 is the documented default when "port" is
     // omitted from user configuration.
-    return unwrapOr(get(&cfg, "port"), 8080);
+    return unwrapOr(&cfg["port"], 8080);
 }
 
 # Matches exhaustively on `ParityNat` via its `Even` | `Odd` active pattern.
@@ -972,6 +977,26 @@ fn secretByteCount(s &!tok): u64 {
     return byteLen(&!tok);
 }
 
+# Demonstrates PHP-style `[]` indexing & `_` (`Dc 275` dynamic `any`, banned in
+# `Strict 3.0`) across both `l/_` lists and `r/<s, _>` key-value arrays:
+# statically proven slots/keys return their narrowed type directly without `?`,
+# whereas unproven indices/keys require `?` (returning `error:outOfBounds`).
+fn phpStyleIndexDemo(u64 $probeIdx, s $probeKey): (u64, _, _) throws error {
+    let l/_ $hetList = ['a', 0_u64];
+    const u64 $provenSlot = $hetList[1];
+    &mut hetList[] = true;
+
+    let r/<s, _> $hetKv = ['name': 'Alice', 'age': 42_u64];
+    const u64 $provenAge = $hetKv['age'];
+    &mut hetKv['active'] = true;
+
+    return (
+        $provenSlot +? $provenAge,
+        $hetList[$probeIdx]?,
+        $hetKv[$probeKey]?
+    );
+}
+
 # Module-level fault-allowed `test [label] { ... }` block (preserved in
 # `.ctbnodes`, stripped from production codegen; white-box access to private
 # items, `Secret::fromTestLiteral`, `assertEq`, and `unchecked` contract runs).
@@ -983,6 +1008,8 @@ test showcase_contracts_and_types {
     assertEq($gaugeSample, 100);
     assertEq($doubledNoalloc, 18);
     assertEq($resolvedPort, 8080);
+    const (u64, _, _) $idxOk = phpStyleIndexDemo(2, 'active')?;
+    assertEq($idxOk[0], 42);
     assertEq($elidedDoubleStr, "ab");
     assertEq($elidedSingleStr, "it's C:\\dir/file");
     const Secret/<s> $testSecret = Secret::fromTestLiteral("ephemeral-key");
