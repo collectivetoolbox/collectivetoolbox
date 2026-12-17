@@ -1013,6 +1013,8 @@ test showcase_contracts_and_types {
     assertEq($altVerbHead, 10);
     assertEq($altVerbPort, 8080);
     assertEq($altVerbSlice, b"0123");
+    assertEq($dequeSummary, (5, 40, 10, 30, 20));
+    assertEq($lispCarCdr, (10, 20, "pair-key", 99));
     assertEq($elidedDoubleStr, "ab");
     assertEq($elidedSingleStr, "it's C:\\dir/file");
     const Secret/<s> $testSecret = Secret::fromTestLiteral("ephemeral-key");
@@ -1031,8 +1033,9 @@ elidedSingleStr = 'it\'s C:\\dir\
 Foo|\
 Bar $tightWrappedAlt = Foo(3);
 
-// StageR / Speakable verb forms `get`, `slice`, and `head` remain valid
-// alternate syntax in `Default 3.0` (`Strict 3.0` enforces `[]` / `[a..b]`):
+// StageR / Speakable verb forms `get`, `slice`, `head`, and Lisp `car` / `cdr`
+// remain valid alternate syntax in `Default 3.0` (`Strict 3.0` enforces `[]`,
+// `[a..b]`, `.first()`, `.last()`, and `.rest()`, while omitting `.tail()`):
 # Alternate `get`, `slice`, and `head` verb demo (`Default` / `Speakable`).
 fn verbIndexingAltDemo(
     NonEmpty/<u32> &nums,
@@ -1050,3 +1053,32 @@ fn verbIndexingAltDemo(
 
 let u32 $altVerbHead, u16 $altVerbPort, u8[] $altVerbSlice from
     verbIndexingAltDemo(&nonEmptySample, &r/[], &b"01234567");
+
+# Canonical `.first()` / `.last()` / `.rest()` and `&mut` CoW list/deque ops
+# (`.push`, `.pop`, `.shift`, `.unshift`, and multi-element `.append`).
+fn listDequeOpsDemo(): (u32, u32, u32, u32, u32) throws error {
+    let u32[] $q = [10, 20];
+    (&mut q).unshift(5);
+    (&mut q).push(30);
+    (&mut q).append(&[40]);
+    const u32 $front = (&mut q).shift()?;
+    const u32 $back = (&mut q).pop()?;
+    const u32 $headElem = $q.first()?;
+    const u32 $lastElem = $q.last()?;
+    const u32[] $afterFirst = $q.rest()?;
+    return ($front, $back, $headElem, $lastElem, $afterFirst.first()?);
+}
+
+dequeSummary = listDequeOpsDemo()?;
+
+# Lisp `.car()` and `.cdr()` aliases in `Default 3.0` on `Cons/<T>` and 2-tuple
+# dotted pairs `(A, B)`.
+fn lispCarCdrDemo(Cons/<u32> &cells): (u32, u32, s, u32) throws error {
+    const u32 $firstCell = &cells.car()?;
+    const Cons/<u32> $restCells = &cells.cdr()?;
+    const u32 $secondCell = $restCells.car()?;
+    const (s, u32) $dottedPair = ("pair-key", 99);
+    return ($firstCell, $secondCell, $dottedPair.car(), $dottedPair.cdr());
+}
+
+lispCarCdr = lispCarCdrDemo(&consStack)?;
