@@ -527,8 +527,7 @@ pub v/vSourceRes/insertDcDirectivesIntoSource s/original
                             option/dc:some dc:ud.
                 const s/nl if /hasCr "/r/n" "/n".
                 bufPush /out
-                    cat
-                        /dcDirPrefix
+                    cat /dcDirPrefix
                         nonNegIntToDecS conv int: /eid
                         /nl.
         bufPush /out /rawLine.

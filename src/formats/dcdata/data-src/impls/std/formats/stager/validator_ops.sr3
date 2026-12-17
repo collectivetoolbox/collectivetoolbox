@@ -222,10 +222,7 @@ pub v/vExprCheckRes/checkUnaryOpType srModValState/vst
                         ctx: /ctx
                         ty: /opndTy
                     }.
-        if
-            and
-                not /isSr
-                isSome regLookupRoutineCands /reg /kw
+        if and not /isSr } isSome regLookupRoutineCands /reg /kw
             return
                 resolveIdentOverloadCall /vst
                     /flow
@@ -282,10 +279,7 @@ pub v/vExprCheckRes/checkUnaryOpType srModValState/vst
                         ctx: /ctx
                         ty: mkPrimType srTypeKind:primU32
                     }.
-        if
-            and
-                not /isSr
-                isSome regLookupRoutineCands /reg /kw
+        if and not /isSr } isSome regLookupRoutineCands /reg /kw
             return
                 resolveIdentOverloadCall /vst
                     /flow
@@ -1112,10 +1106,7 @@ v/vExprCheckRes/checkShiftCmpBinaryOpType srModValState/vst
                         ctx: /ctx
                         ty: mkPrimType srTypeKind:primB
                     }.
-        if
-            and
-                not /isSr
-                isSome regLookupRoutineCands /reg /kw
+        if and not /isSr } isSome regLookupRoutineCands /reg /kw
             return
                 resolveIdentOverloadCall /vst
                     /flow
@@ -1202,9 +1193,7 @@ pub v/vExprCheckRes/checkSliceOpType srModValState/vst
     if
         and
             not /isTot
-            and
-                not /isSr
-                isSome regLookupRoutineCands /reg "slice"
+            and not /isSr } isSome regLookupRoutineCands /reg "slice"
         const b/seqBuiltin
             match field /seqTy kind:
                 case list: true.

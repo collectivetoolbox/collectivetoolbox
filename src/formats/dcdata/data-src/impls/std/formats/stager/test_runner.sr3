@@ -66,9 +66,7 @@ const s/callerMarkerText "__ctb_caller_test_module__".
 
 : Outcome of compiling and executing a `Dc 1942` routine test suite.
 : @dc l8590060474
-pub enum srTestRunRes:
-    srTestSuiteReport/ok.
-    s/err.
+pub enum srTestRunRes: srTestSuiteReport/ok s/err.
 
 : Converts `l/u128` raw Dc IDs into `l/dc`.
 : @dc l8590060483
@@ -93,9 +91,8 @@ v/srModule/markCallerModule srModule/mod
             text: /callerMarkerText
             span: structNew srSpan: line: u64:1 col: u64:1 }
         }.
-    with /mod
-        leadingComments:
-            concat l/srComment: /mk } field /mod leadingComments:.
+    with /mod leadingComments:
+        concat l/srComment: /mk } field /mod leadingComments:.
 
 : Strips `callerMarkerText` if present -> `(isCaller, cleanMod)`.
 : @dc l8590060486
@@ -148,7 +145,8 @@ v/srTestRunRes/executePreparedTestWorkspaceWasm capClient/cliIn
         if not field /lres ok:
             return
                 srTestRunRes:err
-                    cat "f1681 lowering failed: "
+                    cat
+                        "f1681 lowering failed: "
                         errTokensToLossyS field /lres payload:.
         set /sl3Stream field /lres payload:.
     else
@@ -184,7 +182,8 @@ v/srTestRunRes/executePreparedTestWorkspaceWasm capClient/cliIn
         if not field /kvRes ok:
             return
                 srTestRunRes:err
-                    cat "Stage 0 KV-map bundling failed: "
+                    cat
+                        "Stage 0 KV-map bundling failed: "
                         errTokensToLossyS field /kvRes payload:.
         set /sl3Stream field /kvRes payload:.
     const tup: capCallRes l/convStep }/cr
@@ -194,7 +193,8 @@ v/srTestRunRes/executePreparedTestWorkspaceWasm capClient/cliIn
     if not field /cres ok:
         return
             srTestRunRes:err
-                cat "f1680 WASM compilation failed: "
+                cat
+                    "f1680 WASM compilation failed: "
                     errTokensToLossyS field /cres payload:.
     const l/u8/wasmBytes encodeDcStream field /cres payload:.
     let u64/passed u64:0.
@@ -228,7 +228,8 @@ v/srTestRunRes/executePreparedTestWorkspaceWasm capClient/cliIn
         else
             set /okCase false.
             set /detail
-                cat "unexpected WASM trap: "
+                cat
+                    "unexpected WASM trap: "
                     errTokensToLossyS field /stepRes errTokens:.
         if /okCase
             set /passed wrapAdd /passed u64:1.
@@ -292,7 +293,8 @@ pub v/srTestRunRes/runBundledCallerModulesTestsWasm capClient/cliIn
     if not field /bun ok:
         return
             srTestRunRes:err
-                cat "Dependency bundling failed: "
+                cat
+                    "Dependency bundling failed: "
                     errTokensToLossyS field /bun payload:.
     const l/srModule/allMods
         match decodeModulesFromDcTokens field /bun payload:
@@ -327,8 +329,7 @@ pub v/srTestRunRes/runGraphRoutineTestSuiteWasm capClient/cliIn
     set /cli field /pr cli:.
     if not field /pr ok:
         return
-            srTestRunRes:err
-                errTokensToLossyS field /pr errTokens:.
+            srTestRunRes:err errTokensToLossyS field /pr errTokens:.
     if eq len field /pr props: } } u64:0
         return
             srTestRunRes:ok
@@ -343,7 +344,8 @@ pub v/srTestRunRes/runGraphRoutineTestSuiteWasm capClient/cliIn
     if ne field /dr tag: } u8:1
         return
             srTestRunRes:err
-                cat "Missing StageL//StageR decomposition "
+                cat
+                    "Missing StageL//StageR decomposition "
                     "on Dc 1942 target".
     const capRawBytesRes/idRes
         resolveEntityProgIdentAscii /cli /routineDc.
@@ -419,7 +421,8 @@ pub v/srTestRunRes/runGraphRoutineTestSuiteWasm capClient/cliIn
     if not field /bun ok:
         return
             srTestRunRes:err
-                cat "Dc 1942 dependency bundling failed: "
+                cat
+                    "Dc 1942 dependency bundling failed: "
                     errTokensToLossyS field /bun payload:.
     const l/srModule/bundledMods
         match decodeModulesFromDcTokens field /bun payload:
@@ -428,9 +431,7 @@ pub v/srTestRunRes/runGraphRoutineTestSuiteWasm capClient/cliIn
                 return
                     srTestRunRes:err
                         "Failed to decode Dc 1942 bundled modules".
-    match
-        attachSuitesToBundledModules /bundledMods /routineDc /suites
+    match attachSuitesToBundledModules /bundledMods /routineDc /suites
         case some l/tup: b srModule }/ordered:
             runOrderedModulesTestsWasm /cli /ordered.
-        case none:
-            executePreparedTestWorkspaceWasm /cli /probePrep.
+        case none: executePreparedTestWorkspaceWasm /cli /probePrep.

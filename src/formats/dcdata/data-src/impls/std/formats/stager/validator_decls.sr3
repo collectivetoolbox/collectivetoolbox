@@ -431,9 +431,7 @@ v/u64/hashSrDc dc/d
     const u64/hi
         : Reason for fallback: `u128 >> 64` fits in `u64`.
         unwrapOr
-            conv u64:
-                : Reason for fallback: shift amount `64 < 128`.
-                unwrapOr shr /raw u32:64 } u128:0
+            conv u64: unwrapOr shr /raw u32:64 } u128:0
             u64:0.
     hashU64Pair /lo /hi.
 
@@ -497,8 +495,8 @@ pub v/option/srResolvedVal/regLookupValCand srModuleSymReg/reg s/name
 : Looks up `name` in `reg`'s `routineCandidates` using `routCandIdx`
 : when synchronized.
 : @dc l8590061781
-pub v/option/l/srResolvedCall/regLookupRoutineCands
-        srModuleSymReg/reg s/name
+pub v/option/l/srResolvedCall/regLookupRoutineCands srModuleSymReg/reg
+        s/name
     const l/srRoutineCandEntry/list field /reg routineCandidates:.
     const hashIndex/idx field /reg routCandIdx:.
     if ne hashIndexItemCount /idx } len /list

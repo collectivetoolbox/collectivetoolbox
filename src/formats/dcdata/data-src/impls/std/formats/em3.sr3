@@ -26,9 +26,7 @@
 : verified for lossless `Dc -> .em3` round-tripping.
 ns std/formats/em3.
 use std/dcs: decodeDcsDctf }.
-use std/formats/em3/diag:
-    em3Diag em3DiagKind zeroSpan makeDiag
-}.
+use std/formats/em3/diag: em3Diag em3DiagKind zeroSpan makeDiag }.
 use std/formats/em3/token: em3Token em3LexRes }.
 use std/formats/em3/lexer: lexEm3Dcs as rawLexDcs lexEm3 as rawLexS }.
 
@@ -65,7 +63,7 @@ v/b/checkLexEm3ProfilesAndDctf
         match
             lexEm3
                 concat
-                    "#!/usr/bin/env em3/n@@EM3Syntax(Strict 3.0)/n"
+                    "#!//usr//bin//env em3/n@@EM3Syntax(Strict 3.0)/n"
                     "////! Doc/npub fn id(u32 $x): u32 { $x; }"
             case ok l/em3Token/ts: gt len /ts } u64:5.
             case err em3Diag/_d: false.

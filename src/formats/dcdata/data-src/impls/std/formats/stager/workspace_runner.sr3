@@ -157,7 +157,8 @@ pub v/srTestRunRes/runSl3SourceTestsWasm s/source
     match parseSl3SourceToModule /source
         case err s/e: srTestRunRes:err /e.
         case ok srModule/m:
-            runBundledCallerModulesTestsWasm emptyClient }
+            runBundledCallerModulesTestsWasm
+                emptyClient
                 l/srModule: /m }.
 
 : Parses `.sr3` `source`, bundles System-graph dependencies, lowers
@@ -167,7 +168,8 @@ pub v/srTestRunRes/runSr3SourceTestsWasm s/source
     match parseSr3SourceToModule /source
         case err s/e: srTestRunRes:err /e.
         case ok srModule/m:
-            runBundledCallerModulesTestsWasm emptyClient }
+            runBundledCallerModulesTestsWasm
+                emptyClient
                 l/srModule: /m }.
 
 : Decodes Token-Dc module stream `tokens`, bundles System-graph
@@ -185,7 +187,8 @@ pub v/srTestRunRes/runDcTokensTestsWasm l/dc/tokens
         match get /tokens u64:1
             case some dc/targetDc:
                 return
-                    runGraphRoutineTestSuiteWasm emptyClient }
+                    runGraphRoutineTestSuiteWasm
+                        emptyClient
                         /targetDc.
             case none:
                 return srTestRunRes:err "Missing Dc 1942 target Dc".

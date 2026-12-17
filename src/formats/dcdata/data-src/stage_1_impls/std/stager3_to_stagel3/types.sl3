@@ -382,10 +382,7 @@ pub v/u64/hashDcAtom dcVal/d
 : Hashes an optional `(hasDc, dcVal)` pair (`0` when absent).
 : @dc l8590061774
 v/u64/hashOptDcPair tup: b dcVal }/od
-    if field /od u32:0
-        hashDcAtom field /od u32:1.
-    else
-        u64:0.
+    if field /od u32:0 } hashDcAtom field /od u32:1 } } u64:0.
 
 : Builds a `modScope` with a precomputed `aliasByNameIdx` hash index.
 : @dc l8590061775
@@ -395,9 +392,7 @@ pub v/modScope/makeModScope u32/mIdx l/aliasEntry/als
     foreach aliasEntry/ae: /als
         bufPush /ah hashBytesFnv1a field /ae u32:0.
     structNew modScope:
-        /mIdx
-        /als
-        /synths
+        /mIdx /als /synths
         hashIndexBuildFirstWins bufFreeze /ah
     }.
 
@@ -405,9 +400,9 @@ pub v/modScope/makeModScope u32/mIdx l/aliasEntry/als
 : indexes.
 : @dc l8590061776
 pub v/compEnv/makeCompEnv l/b/isSrList l/l/l/dcVal/nsSegsList
-        l/l/u8/nsKeysList l/s1StructDef/s1List
-        l/namedStructDef/nsList l/brandDef/bList l/enumDef/eList
-        l/valDef/vList l/routDef/rList
+        l/l/u8/nsKeysList l/s1StructDef/s1List l/namedStructDef/nsList
+        l/brandDef/bList l/enumDef/eList l/valDef/vList
+        l/routDef/rList
     const buf/u64/nsKh bufNew u64: len /nsKeysList.
     foreach l/u8/nk: /nsKeysList
         bufPush /nsKh hashBytesFnv1a /nk.
@@ -442,15 +437,8 @@ pub v/compEnv/makeCompEnv l/b/isSrList l/l/l/dcVal/nsSegsList
         bufPush /rDh hashOptDcPair field /d u32:2.
         bufPush /rNh hashScopedBytes field /d u32:0 } field /d u32:3.
     structNew compEnv:
-        /isSrList
-        /nsSegsList
-        /nsKeysList
-        /s1List
-        /nsList
-        /bList
-        /eList
-        /vList
-        /rList
+        /isSrList /nsSegsList /nsKeysList /s1List /nsList /bList
+        /eList /vList /rList
         structNew compEnvIdx:
             hashIndexBuildFirstWins bufFreeze /nsKh
             hashIndexBuildFirstWins bufFreeze /s1Dh

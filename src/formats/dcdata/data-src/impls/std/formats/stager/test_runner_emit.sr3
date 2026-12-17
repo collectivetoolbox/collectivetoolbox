@@ -77,10 +77,7 @@ pub struct srPreparedTestWorkspace:
 
 : Per-module dispatch range `(nsSegs, modIdx, endCaseId)`.
 : @dc l8590060479
-struct modDispatchSlice:
-    l/s/nsSegs.
-    u64/modIdx.
-    u64/endCaseId.
+struct modDispatchSlice: l/s/nsSegs u64/modIdx u64/endCaseId.
 
 : Joins `segs` with `"/"` into a canonical namespace key `s`.
 : @dc l8590060490
@@ -117,16 +114,18 @@ v/srExpr/mkU64VarRef s/name srSpan/sp
 : Builds a `Dc 2211 target args Dc 2212` routine call `srExpr`.
 : @dc l8590060494
 v/srExpr/mkCallExpr srSymTarget/target l/srExpr/args srSpan/sp
-    with
-        with mkBaseExpr /ekCall /sp } sym: /target
-        args: /args.
+    with with mkBaseExpr /ekCall /sp } sym: /target } args: /args.
 
 : Builds a binary `eq lhs rhs` (`Dc 2535`) comparison `srExpr`.
 : @dc l8590060495
 v/srExpr/mkEqExpr srExpr/lhs srExpr/rhs srSpan/sp
     with
-        with mkBaseExpr /ekBinary /sp } auxU32: dcShortId /dcEqOp
-        args: l/srExpr: /lhs /rhs }.
+        with
+            mkBaseExpr /ekBinary /sp
+            auxU32:
+            dcShortId /dcEqOp
+        args:
+        l/srExpr: /lhs /rhs }.
 
 : Builds a lexical `Dc 2213 .. Dc 2214` block from `exprs`.
 : @dc l8590060496
@@ -166,8 +165,10 @@ v/srRoutineDecl/buildSingleTestCaseHelper srRoutineDecl/r
                 mkExprBlock l/srExpr: /callExpr /tLit } /sp.
             else
                 const srExpr/lb0
-                    with mkBaseExpr /ekLet /sp
-                        types: l/srType: /retTy }.
+                    with
+                        mkBaseExpr /ekLet /sp
+                        types:
+                        l/srType: /retTy }.
                 const srExpr/lb1 with /lb0 strVal: "__ctbFaultIgn".
                 const srExpr/letBind
                     with /lb1 args: l/srExpr: /callExpr }.
@@ -209,7 +210,9 @@ v/srRoutineDecl/buildModTestDispatcher u64/modIdx u64/startCaseId
     while gt /cid /startCaseId
         set /cid wrapSub /cid u64:1.
         const srExpr/cond
-            mkEqExpr mkU64VarRef "caseId" /sp } mkU64Lit /cid /sp }
+            mkEqExpr
+                mkU64VarRef "caseId" /sp
+                mkU64Lit /cid /sp
                 /sp.
         const srExpr/callHelper
             mkCallExpr
@@ -217,8 +220,10 @@ v/srRoutineDecl/buildModTestDispatcher u64/modIdx u64/startCaseId
                 l/srExpr: }
                 /sp.
         set /cur
-            with mkBaseExpr /ekIf /sp
-                args: l/srExpr: /cond /callHelper /cur }.
+            with
+                mkBaseExpr /ekIf /sp
+                args:
+                l/srExpr: /cond /callHelper /cur }.
     const srType/boolTy mkPrimType srTypeKind:primB.
     const srType/u64Ty mkPrimType srTypeKind:primU64.
     const srParam/cidParam
@@ -247,8 +252,7 @@ v/srModule/stripModuleInlineTests srModule/mod
             case routine srRoutineDecl/r:
                 bufPush /items
                     srTopDecl:routine with /r tests: l/srTestBlock: }.
-            else
-                bufPush /items /it.
+            else bufPush /items /it.
     with /mod items: bufFreeze /items.
 
 : Builds the trailing entry module exporting `pub v/l/u8/step
@@ -371,8 +375,7 @@ pub v/srPreparedTestWorkspace/prepareModulesForInlineTestWasm
                                 set /nextCaseId
                                     wrapAdd /nextCaseId u64:1.
                                 set /cIdx wrapAdd /cIdx u64:1.
-                    else
-                        bufPush /newItems /it.
+                    else bufPush /newItems /it.
             if gt /nextCaseId /modStart
                 bufExtend /newItems bufFreeze /helpers.
                 bufPush /newItems
@@ -385,8 +388,7 @@ pub v/srPreparedTestWorkspace/prepareModulesForInlineTestWasm
                         case some l/s/segs: /segs.
                         case none:
                             const s/anonSeg
-                                cat "__anon_mod_"
-                                    u64ToDecS /modIdx.
+                                cat "__anon_mod_" u64ToDecS /modIdx.
                             l/s: "__ctb_test" /anonSeg }.
                 bufPush /slices
                     structNew modDispatchSlice:
@@ -426,8 +428,7 @@ pub v/option/l/tup: b srModule }/attachSuitesToBundledModules
     foreach l/dc/st: /suitePayloads
         match decodeTestSuiteAtLine /st u64:1
             case ok l/srTestBlock/bs: bufExtend /allBlocks /bs.
-            case err error/_e:
-                return option/l/tup: b srModule }:none.
+            case err error/_e: return option/l/tup: b srModule }:none.
     const l/srTestBlock/blocks bufFreeze /allBlocks.
     const l/s/probeNs l/s: "__ctb_test" "__decoupled_suite" }.
     let buf/tup: b srModule }/out
@@ -463,8 +464,7 @@ pub v/option/l/tup: b srModule }/attachSuitesToBundledModules
                         bufPush /newItems /updDecl.
                     else
                         bufPush /newItems /it.
-                else
-                    bufPush /newItems /it.
+                else bufPush /newItems /it.
         if /modHit
             const srModule/m1 with /m isStageR: /needsSr.
             const srModule/m2 with /m1 items: bufFreeze /newItems.
@@ -612,4 +612,3 @@ v/b/checkPrepareModulesSelfTest
             case some srTestCaseMeta/mt: field /mt expectsFault:.
             case none: false.
     /secondFault.
-

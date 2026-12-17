@@ -61,8 +61,8 @@ use std/formats/stager/validator_decls:
     srValCandEntry srRoutineCandEntry srDcValEntry srDcRoutineEntry
     srNsExportsEntry srResolvedCallSite srResolvedValSite
     srResolvedEnumSite srModuleSymReg vSymRegRes
-    lowerModuleInlineCalls lookupNsExports
-    rebuildModuleSymRegIndexes seedRegFromExports
+    lowerModuleInlineCalls lookupNsExports rebuildModuleSymRegIndexes
+    seedRegFromExports
 }.
 use std/formats/stager/validator_flow:
     srModValState vModStateRes newModValState u64ListContains

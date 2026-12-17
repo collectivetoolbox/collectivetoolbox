@@ -28,7 +28,11 @@ use std/formats/em3/diag: em3Span em3Diag }.
 : Declared `@EM3Syntax(...)` surface profile of an `.em3` document.
 : @dc l8590008362
 pub enum em3Profile:
-    :default30 :strict30 :literate30 :shell30 :template30
+    :default30.
+    :strict30.
+    :literate30.
+    :shell30.
+    :template30.
     :speakable30.
 
 : Segment within an interpolated string (`"..."`, `dcs"..."`),

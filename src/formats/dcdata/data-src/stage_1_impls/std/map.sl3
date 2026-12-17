@@ -45,9 +45,7 @@ pub v/u64/hashU64 u64/x
         in u64:1
         out u64:6238072747940578789
     const u64/h1
-        wrapMul
-            bitXor /x shr /x u32:30
-            u64:13787848793156543929.
+        wrapMul bitXor /x shr /x u32:30 } } u64:13787848793156543929.
     const u64/h2
         wrapMul
             bitXor /h1 shr /h1 u32:27
@@ -60,10 +58,7 @@ pub v/u64/hashU64Pair u64/a u64/b
     test
         in u64:1 u64:2
         out u64:8838824622515724777
-    hashU64
-        bitXor
-            hashU64 /a
-            wrapAdd /b u64:11400714819323198485.
+    hashU64 bitXor hashU64 /a } wrapAdd /b u64:11400714819323198485.
 
 : Computes a 64-bit FNV-1a + SplitMix64 hash of `bytes`.
 : @dc l8590061755
@@ -102,9 +97,7 @@ pub v/u64/hashBytesAsciiLowerFnv1a l/u8/bytes
             else
                 /raw.
         set /h
-            wrapMul
-                bitXor /h conv u64: /folded
-                u64:1099511628211.
+            wrapMul bitXor /h conv u64: /folded } } u64:1099511628211.
         set /i add /i u64:1.
     hashU64 /h.
 
@@ -150,13 +143,14 @@ pub v/u64/hashIndexItemCount hashIndex/idx
 pub v/hashIndex/hashIndexBuildFirstWins l/u64/hashes
     test
         in l/u64: u64:9 u64:3 u64:9 }
-        out structNew hashIndex:
-            u64:7
-            l/u64:
-                u64:0 u64:1 u64:0 u64:2 u64:0 u64:0 u64:0 u64:0
+        out
+            structNew hashIndex:
+                u64:7
+                l/u64:
+                    u64:0 u64:1 u64:0 u64:2 u64:0 u64:0 u64:0 u64:0
+                }
+                l/u64: u64:3 u64:0 u64:0 }
             }
-            l/u64: u64:3 u64:0 u64:0 }
-        }
     const u64/n len /hashes.
     if eq /n u64:0 } return hashIndexEmpty.
     const u64/cap nextPow2TableCap /n.
@@ -181,13 +175,14 @@ pub v/hashIndex/hashIndexBuildFirstWins l/u64/hashes
 pub v/hashIndex/hashIndexBuildNewestFirst l/u64/hashes
     test
         in l/u64: u64:9 u64:3 u64:9 }
-        out structNew hashIndex:
-            u64:7
-            l/u64:
-                u64:0 u64:3 u64:0 u64:2 u64:0 u64:0 u64:0 u64:0
+        out
+            structNew hashIndex:
+                u64:7
+                l/u64:
+                    u64:0 u64:3 u64:0 u64:2 u64:0 u64:0 u64:0 u64:0
+                }
+                l/u64: u64:0 u64:0 u64:1 }
             }
-            l/u64: u64:0 u64:0 u64:1 }
-        }
     const u64/n len /hashes.
     if eq /n u64:0 } return hashIndexEmpty.
     const u64/cap nextPow2TableCap /n.
@@ -254,36 +249,29 @@ v/u64Map/u64MapBuildImpl l/u64/keys l/u64/vals b/overwrite
                 set /inserted add /inserted u64:1.
                 set /steps /cap.
             elif eq get /slots add /base u64:1 } } /k
-                if /overwrite
-                    bufSet /slots add /base u64:2 } /v.
+                if /overwrite bufSet /slots add /base u64:2 } /v.
                 set /steps /cap.
             else
                 set /slot bitAnd add /slot u64:1 } /mask.
                 set /steps add /steps u64:1.
         set /i add /i u64:1.
-    structNew u64Map:
-        /inserted
-        /mask
-        bufFreeze /slots
-    }.
+    structNew u64Map: /inserted /mask bufFreeze /slots } }.
 
 : Builds an open-addressing `u64Map` where the first occurrence of
 : any duplicate key wins.
 : @dc l8590061767
 pub v/u64Map/u64MapBuildFirstWins l/u64/keys l/u64/vals
     test
-        in
-            l/u64: u64:0 u64:42 u64:42 }
-            l/u64: u64:7 u64:100 u64:999 }
-        out structNew u64Map:
-            u64:2
-            u64:7
-            l/u64:
-                u64:1 u64:0 u64:7 u64:0 u64:0 u64:0 u64:1 u64:42
-                u64:100 u64:0 u64:0 u64:0 u64:0 u64:0 u64:0 u64:0
-                u64:0 u64:0 u64:0 u64:0 u64:0 u64:0 u64:0 u64:0
+        in l/u64: u64:0 u64:42 u64:42 } l/u64: u64:7 u64:100 u64:999 }
+        out
+            structNew u64Map:
+                u64:2 u64:7
+                l/u64:
+                    u64:1 u64:0 u64:7 u64:0 u64:0 u64:0 u64:1 u64:42
+                    u64:100 u64:0 u64:0 u64:0 u64:0 u64:0 u64:0 u64:0
+                    u64:0 u64:0 u64:0 u64:0 u64:0 u64:0 u64:0 u64:0
+                }
             }
-        }
     u64MapBuildImpl /keys /vals false.
 
 : Builds an open-addressing `u64Map` where the last occurrence of
@@ -291,18 +279,16 @@ pub v/u64Map/u64MapBuildFirstWins l/u64/keys l/u64/vals
 : @dc l8590061768
 pub v/u64Map/u64MapBuildLastWins l/u64/keys l/u64/vals
     test
-        in
-            l/u64: u64:0 u64:42 u64:42 }
-            l/u64: u64:7 u64:100 u64:999 }
-        out structNew u64Map:
-            u64:2
-            u64:7
-            l/u64:
-                u64:1 u64:0 u64:7 u64:0 u64:0 u64:0 u64:1 u64:42
-                u64:999 u64:0 u64:0 u64:0 u64:0 u64:0 u64:0 u64:0
-                u64:0 u64:0 u64:0 u64:0 u64:0 u64:0 u64:0 u64:0
+        in l/u64: u64:0 u64:42 u64:42 } l/u64: u64:7 u64:100 u64:999 }
+        out
+            structNew u64Map:
+                u64:2 u64:7
+                l/u64:
+                    u64:1 u64:0 u64:7 u64:0 u64:0 u64:0 u64:1 u64:42
+                    u64:999 u64:0 u64:0 u64:0 u64:0 u64:0 u64:0 u64:0
+                    u64:0 u64:0 u64:0 u64:0 u64:0 u64:0 u64:0 u64:0
+                }
             }
-        }
     u64MapBuildImpl /keys /vals true.
 
 : Looks up `key` in open-addressing `u64Map` `m`, returning
@@ -312,8 +298,7 @@ pub v/tup: b u64 }/u64MapGet u64Map/m u64/key
     test
         in
             structNew u64Map:
-                u64:2
-                u64:7
+                u64:2 u64:7
                 l/u64:
                     u64:1 u64:0 u64:7 u64:0 u64:0 u64:0 u64:1 u64:42
                     u64:100 u64:0 u64:0 u64:0 u64:0 u64:0 u64:0 u64:0
@@ -336,11 +321,7 @@ pub v/tup: b u64 }/u64MapGet u64Map/m u64/key
         const u64/occ get /slots /base.
         if eq /occ u64:0 } return tupNew: false u64:0 }.
         if eq get /slots add /base u64:1 } } /key
-            return
-                tupNew:
-                    true
-                    get /slots add /base u64:2
-                }.
+            return tupNew: true get /slots add /base u64:2 } } }.
         set /slot bitAnd add /slot u64:1 } /mask.
         set /steps add /steps u64:1.
     tupNew: false u64:0 }.
@@ -351,8 +332,7 @@ pub v/b/u64MapContains u64Map/m u64/key
     test
         in
             structNew u64Map:
-                u64:1
-                u64:7
+                u64:1 u64:7
                 l/u64:
                     u64:0 u64:0 u64:0 u64:1 u64:99 u64:1 u64:0 u64:0
                     u64:0 u64:0 u64:0 u64:0 u64:0 u64:0 u64:0 u64:0
