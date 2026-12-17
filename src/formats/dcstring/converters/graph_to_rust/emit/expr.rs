@@ -617,6 +617,7 @@ impl ExprEmitter<'_> {
                 op_sid,
                 left,
                 right,
+                ..
             } = &val.kind
             && *op_sid == sid(DC_SEQ_CONCAT_OP)
             && right.ty != RType::Never
@@ -1242,6 +1243,7 @@ impl ExprEmitter<'_> {
                         op_sid,
                         left,
                         right,
+                        ..
                     } = &value.kind
                     && *op_sid == sid(DC_SEQ_CONCAT_OP)
                     && right.ty != RType::Never
@@ -1417,6 +1419,7 @@ impl ExprEmitter<'_> {
                         op_sid,
                         left,
                         right,
+                        ..
                     } = &value.kind
                     && *op_sid == sid(DC_SEQ_CONCAT_OP)
                     && right.ty != RType::Never
