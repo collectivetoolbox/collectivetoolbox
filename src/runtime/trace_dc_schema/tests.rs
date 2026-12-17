@@ -842,3 +842,74 @@ fn test_time_machine_prefix_replay_and_interactive_live_divergence() -> Result<(
     assert_eq!(diverged_trace.result.output, recovered);
     Ok(())
 }
+
+#[crate::ctb_test]
+fn test_replay_log_v2_headerless_mailbox_and_v1_dcmm_backward_compat()
+-> Result<()> {
+    assert_eq!(WASM_REPLAY_LOG_SCHEMA_VERSION, 2);
+    let routine_doc = build_two_capability_streaming_routine()?;
+    let mut initial_input = DcMstring::new();
+    initial_input.push_char(dc::DC_HOST_FILESYSTEM_OPERATION);
+    initial_input.push_char(DcChar::from_char('h'));
+
+    let mut cap_resp = DcMstring::new();
+    cap_resp.push_char(DcChar::from_char('K'));
+
+    let mut rec_session =
+        DcWasmSession::from_dc_wasm(&routine_doc, &initial_input, None)?;
+    let mut rec_ctx = ExecutionContext::new(false).with_privilege_decision(
+        Privilege::FileIo,
+        PermissionDecision::Allow,
+    );
+    let resp_clone = cap_resp.clone();
+    let live_trace = rec_ctx.execute_wasm_session_with_trace(
+        &mut rec_session,
+        &initial_input,
+        move |_priv, _dec, _req| Ok(resp_clone.clone()),
+    )?;
+
+    let v2_log = WasmReplayLog::from_execution(
+        &initial_input,
+        None,
+        rec_ctx.compute_quota_grant,
+        &live_trace,
+    )?;
+    assert_eq!(v2_log.schema_version, 2);
+    assert_eq!(v2_log.host_responses.len(), 2);
+
+    let mut v1_log = v2_log.clone();
+    v1_log.schema_version = 1;
+
+    let v2_doc = v2_log.to_dc_document()?;
+    let v1_doc = v1_log.to_dc_document()?;
+    assert_strict_valid_replay_doc(&v2_doc)?;
+    assert_strict_valid_replay_doc(&v1_doc)?;
+
+    // Schema v2 strips the 21-byte `DcMM\0 + UUID` header from `Dc 1948`
+    // (`initial_input`) and both `Dc 1950` (`CapabilityResponse`) entries = 63 bytes saved!
+    assert_eq!(
+        v1_doc.as_bytes().len().saturating_sub(v2_doc.as_bytes().len()),
+        3 * ctb_formats_dcstring::DCMM_HEADER_LEN
+    );
+
+    let decoded_v2 = WasmReplayLog::from_dc_document(&v2_doc)?;
+    let decoded_v1 = WasmReplayLog::from_dc_document(&v1_doc)?;
+    assert_eq!(decoded_v2, v2_log);
+    assert_eq!(decoded_v1, v1_log);
+
+    for log_variant in [&decoded_v2, &decoded_v1] {
+        let mut replay_session = DcWasmSession::from_dc_wasm(
+            &routine_doc,
+            &DcMstring::new(),
+            None,
+        )?;
+        let mut replay_ctx = ExecutionContext::new(false);
+        let replayed = replay_ctx.replay_wasm_session_from_log(
+            &mut replay_session,
+            log_variant,
+            None,
+        )?;
+        assert_eq!(replayed, live_trace);
+    }
+    Ok(())
+}

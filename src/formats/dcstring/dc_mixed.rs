@@ -748,6 +748,21 @@ impl DcMstring {
         Ok(Self { inner: bytes })
     }
 
+    /// Prepends the canonical 21-byte `DcMixed` header (`DCMM_MAGIC` + `DCMM_UUID`)
+    /// onto headerless mailbox payload bytes (`payload`) and validates the resulting
+    /// mixed-mode stream.
+    ///
+    /// # Errors
+    /// Returns `DcMixedError` if `payload` is not a valid `DcMixed` body.
+    pub fn from_payload_bytes(payload: &[u8]) -> Result<Self, DcMixedError> {
+        let mut full =
+            Vec::with_capacity(DCMM_HEADER_LEN.saturating_add(payload.len()));
+        full.extend_from_slice(&DCMM_MAGIC);
+        full.extend_from_slice(&DCMM_UUID);
+        full.extend_from_slice(payload);
+        Self::from_bytes(full)
+    }
+
     /// Validates an owned `Vec<u8>` as `DcMixed` using `policy` and wraps it in `DcMstring`.
     ///
     /// # Errors

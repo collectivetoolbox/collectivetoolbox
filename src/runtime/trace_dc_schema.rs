@@ -58,7 +58,15 @@ use super::{
 };
 
 /// Current canonical Document Character schema version for [`WasmReplayLog`].
-pub const WASM_REPLAY_LOG_SCHEMA_VERSION: u32 = 1;
+///
+/// Schema v2 stores headerless linear-memory mailbox payload bytes (`:~ [data]`,
+/// omitting the 21-byte on-disk `DcMM\0 + UUID` file header) inside `Dc 1948`
+/// (`ExecutionSessionInitialInput`) and `Dc 1950` (`HostCapabilityResponse`).
+pub const WASM_REPLAY_LOG_SCHEMA_VERSION: u32 = 2;
+
+/// Legacy [`WasmReplayLog`] schema version (`1`) whose `Dc 1948` and `Dc 1950`
+/// payloads included the 21-byte `DcMM\0 + UUID` file header.
+const LEGACY_DCMM_REPLAY_LOG_SCHEMA_VERSION: u32 = 1;
 
 /// Ordered host response supplied when document execution interrupted back to
 /// the host.
@@ -272,13 +280,19 @@ impl KernelPinDcV1 {
 }
 
 impl HostInterruptionResponseDcV1 {
-    fn try_from_response(resp: &WasmReplayHostResponse) -> Result<Self> {
+    fn try_from_response(
+        resp: &WasmReplayHostResponse,
+        schema_version: u32,
+    ) -> Result<Self> {
         match resp {
-            WasmReplayHostResponse::CapabilityResponse(payload) => Ok(
-                Self::CapabilityResponse(BinaryPayload(
-                    payload.as_bytes().to_vec(),
-                )),
-            ),
+            WasmReplayHostResponse::CapabilityResponse(payload) => {
+                let raw = if schema_version == WASM_REPLAY_LOG_SCHEMA_VERSION {
+                    payload.payload_bytes().to_vec()
+                } else {
+                    payload.as_bytes().to_vec()
+                };
+                Ok(Self::CapabilityResponse(BinaryPayload(raw)))
+            }
             WasmReplayHostResponse::ComputeQuotaGrant(units) => {
                 Ok(Self::ComputeQuotaGrant(*units))
             }
@@ -297,15 +311,24 @@ impl HostInterruptionResponseDcV1 {
         }
     }
 
-    fn into_response(self) -> Result<WasmReplayHostResponse> {
+    fn into_response(
+        self,
+        schema_version: u32,
+    ) -> Result<WasmReplayHostResponse> {
         match self {
-            Self::CapabilityResponse(payload) => Ok(
-                WasmReplayHostResponse::CapabilityResponse(
+            Self::CapabilityResponse(payload) => {
+                let decoded = if schema_version == WASM_REPLAY_LOG_SCHEMA_VERSION
+                {
+                    DcMstring::from_payload_bytes(&payload.0).context(
+                        "Invalid headerless mailbox bytes in HostCapabilityResponse (Dc 1950)",
+                    )?
+                } else {
                     DcMstring::from_bytes(payload.0).context(
                         "Invalid .dcmm bytes in HostCapabilityResponse (Dc 1950)",
-                    )?,
-                ),
-            ),
+                    )?
+                };
+                Ok(WasmReplayHostResponse::CapabilityResponse(decoded))
+            }
             Self::ComputeQuotaGrant(units) => {
                 Ok(WasmReplayHostResponse::ComputeQuotaGrant(units))
             }
@@ -483,10 +506,12 @@ impl WasmReplayLog {
     /// or any host response fails validation or encoding.
     pub fn to_dc_document(&self) -> Result<DcMstring> {
         ensure!(
-            self.schema_version == WASM_REPLAY_LOG_SCHEMA_VERSION,
-            "Unsupported WasmReplayLog schema_version {} (supported: {})",
+            self.schema_version == WASM_REPLAY_LOG_SCHEMA_VERSION
+                || self.schema_version == LEGACY_DCMM_REPLAY_LOG_SCHEMA_VERSION,
+            "Unsupported WasmReplayLog schema_version {} (supported: {} or legacy {})",
             self.schema_version,
-            WASM_REPLAY_LOG_SCHEMA_VERSION
+            WASM_REPLAY_LOG_SCHEMA_VERSION,
+            LEGACY_DCMM_REPLAY_LOG_SCHEMA_VERSION
         );
         let _ = DcWasmResourceLimits::decode_canonical_config_bytes(
             &self.effective_config_bytes,
@@ -494,21 +519,30 @@ impl WasmReplayLog {
         .context(
             "EffectiveResourceLimitsConfig (Dc 1947) is not a valid 76-byte DcWasmResourceLimits snapshot",
         )?;
+        let initial_bytes =
+            if self.schema_version == WASM_REPLAY_LOG_SCHEMA_VERSION {
+                self.initial_input.payload_bytes().to_vec()
+            } else {
+                self.initial_input.as_bytes().to_vec()
+            };
+        let schema_ver = self.schema_version;
         let wire = WasmReplayLogDcV1 {
-            schema_version: self.schema_version,
+            schema_version: schema_ver,
             kernel_pin: KernelPinDcV1::try_from_opt_pin(
                 self.kernel_pin_most_recent_node_id,
             )?,
             effective_config_bytes: BinaryPayload(
                 self.effective_config_bytes.clone(),
             ),
-            initial_input_dcmm: BinaryPayload(
-                self.initial_input.as_bytes().to_vec(),
-            ),
+            initial_input_dcmm: BinaryPayload(initial_bytes),
             host_responses: self
                 .host_responses
                 .iter()
-                .map(HostInterruptionResponseDcV1::try_from_response)
+                .map(|r| {
+                    HostInterruptionResponseDcV1::try_from_response(
+                        r, schema_ver,
+                    )
+                })
                 .collect::<Result<Vec<_>>>()?,
         };
         let mut out = DcMstring::new();
@@ -533,10 +567,12 @@ impl WasmReplayLog {
         )?;
         let v1 = doc.decode::<WasmReplayLogDcV1>(&DcProjectionPolicy::strict())?;
         ensure!(
-            v1.schema_version == WASM_REPLAY_LOG_SCHEMA_VERSION,
-            "Unsupported ExecutionReplaySchemaVersion (Dc 1945): got {}, runtime supports {}",
+            v1.schema_version == WASM_REPLAY_LOG_SCHEMA_VERSION
+                || v1.schema_version == LEGACY_DCMM_REPLAY_LOG_SCHEMA_VERSION,
+            "Unsupported ExecutionReplaySchemaVersion (Dc 1945): got {}, runtime supports {} (and legacy {})",
             v1.schema_version,
-            WASM_REPLAY_LOG_SCHEMA_VERSION
+            WASM_REPLAY_LOG_SCHEMA_VERSION,
+            LEGACY_DCMM_REPLAY_LOG_SCHEMA_VERSION
         );
         let _ = DcWasmResourceLimits::decode_canonical_config_bytes(
             &v1.effective_config_bytes.0,
@@ -545,14 +581,20 @@ impl WasmReplayLog {
             "Decoded EffectiveResourceLimitsConfig (Dc 1947) is not a valid canonical DcWasmResourceLimits snapshot",
         )?;
         let kernel_pin_most_recent_node_id = v1.kernel_pin.into_opt_pin()?;
-        let initial_input =
+        let schema_ver = v1.schema_version;
+        let initial_input = if schema_ver == WASM_REPLAY_LOG_SCHEMA_VERSION {
+            DcMstring::from_payload_bytes(&v1.initial_input_dcmm.0).context(
+                "Invalid headerless mailbox bytes in ExecutionSessionInitialInput (Dc 1948)",
+            )?
+        } else {
             DcMstring::from_bytes(v1.initial_input_dcmm.0).context(
                 "Invalid .dcmm bytes in ExecutionSessionInitialInput (Dc 1948)",
-            )?;
+            )?
+        };
         let host_responses = v1
             .host_responses
             .into_iter()
-            .map(HostInterruptionResponseDcV1::into_response)
+            .map(|r| r.into_response(schema_ver))
             .collect::<Result<Vec<_>>>()?;
 
         Ok(Self {
@@ -637,10 +679,12 @@ impl ExecutionContext {
             max_host_responses.is_some() || max_logical_steps.is_some();
         ctb_wasm_substitutes::ensure_registered();
         ensure!(
-            log.schema_version == WASM_REPLAY_LOG_SCHEMA_VERSION,
-            "Unsupported WasmReplayLog schema_version {} (supported: {})",
+            log.schema_version == WASM_REPLAY_LOG_SCHEMA_VERSION
+                || log.schema_version == LEGACY_DCMM_REPLAY_LOG_SCHEMA_VERSION,
+            "Unsupported WasmReplayLog schema_version {} (supported: {} or legacy {})",
             log.schema_version,
-            WASM_REPLAY_LOG_SCHEMA_VERSION
+            WASM_REPLAY_LOG_SCHEMA_VERSION,
+            LEGACY_DCMM_REPLAY_LOG_SCHEMA_VERSION
         );
         let recorded_limits =
             DcWasmResourceLimits::decode_canonical_config_bytes(
@@ -825,7 +869,9 @@ impl ExecutionContext {
                 ))
             };
 
-        if let Err(err) = session.provide_input(&log.initial_input) {
+        if let Err(err) =
+            session.provide_input_bytes(log.initial_input.payload_bytes())
+        {
             return consume_terminal_resource_error(
                 self,
                 Some(session),
@@ -1595,8 +1641,10 @@ impl ExecutionContext {
                         ));
                     }
                     logical_step = logical_step.saturating_add(1);
-                    if let Err(err) =
-                        session.provide_capability_response(&response)
+                    if let Err(err) = session
+                        .provide_capability_response_bytes(
+                            response.payload_bytes(),
+                        )
                     {
                         return consume_terminal_resource_error(
                             self,

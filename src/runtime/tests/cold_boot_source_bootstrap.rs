@@ -448,6 +448,12 @@ fn test_dc_1936_stage0_stub_boots_kernel_entry_on_dc_document_and_replay_log()
             "Unexpected normalized v2 WasmReplayLog tokens from Dc 1936 kernelEntryDcs: {:?}",
             log_out_chars.iter().take(24).collect::<Vec<_>>()
         );
+        let roundtripped_log =
+            WasmReplayLog::from_dc_document(&log_trace.result.output)?;
+        ensure!(
+            roundtripped_log == sample_log,
+            "Host WasmReplayLog v2 projection mismatch vs kernelEntryDcs output"
+        );
         Ok(())
     })
 }
