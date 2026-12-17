@@ -1010,6 +1010,9 @@ test showcase_contracts_and_types {
     assertEq($resolvedPort, 8080);
     const (u64, _, _) $idxOk = phpStyleIndexDemo(2, 'active')?;
     assertEq($idxOk[0], 42);
+    assertEq($altVerbHead, 10);
+    assertEq($altVerbPort, 8080);
+    assertEq($altVerbSlice, b"0123");
     assertEq($elidedDoubleStr, "ab");
     assertEq($elidedSingleStr, "it's C:\\dir/file");
     const Secret/<s> $testSecret = Secret::fromTestLiteral("ephemeral-key");
@@ -1027,3 +1030,23 @@ elidedSingleStr = 'it\'s C:\\dir\
 /file';
 Foo|\
 Bar $tightWrappedAlt = Foo(3);
+
+// StageR / Speakable verb forms `get`, `slice`, and `head` remain valid
+// alternate syntax in `Default 3.0` (`Strict 3.0` enforces `[]` / `[a..b]`):
+# Alternate `get`, `slice`, and `head` verb demo (`Default` / `Speakable`).
+fn verbIndexingAltDemo(
+    NonEmpty/<u32> &nums,
+    r/<s, u16> &cfg,
+    u8[] &buf
+): (u32, u16, u8[]) {
+    // Reason for fallback: default port 8080 when "port" key is absent.
+    const u16 $port = unwrapOr(get(&cfg, "port"), 8080);
+    const u8[] $win = match (slice(&buf, 0, 4)) {
+        some($s) => $s.copy(),
+        none => b""
+    };
+    return (&nums.head(), $port, $win);
+}
+
+let u32 $altVerbHead, u16 $altVerbPort, u8[] $altVerbSlice from
+    verbIndexingAltDemo(&nonEmptySample, &r/[], &b"01234567");
