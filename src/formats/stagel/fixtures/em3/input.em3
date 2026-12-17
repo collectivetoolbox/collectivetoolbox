@@ -1015,6 +1015,7 @@ test showcase_contracts_and_types {
     assertEq($altVerbSlice, b"0123");
     assertEq($dequeSummary, (5, 40, 10, 30, 20));
     assertEq($lispCarCdr, (10, 20, "pair-key", 99));
+    assertEq($schemeTotal, 185);
     assertEq($elidedDoubleStr, "ab");
     assertEq($elidedSingleStr, "it's C:\\dir/file");
     const Secret/<s> $testSecret = Secret::fromTestLiteral("ephemeral-key");
@@ -1082,3 +1083,37 @@ fn lispCarCdrDemo(Cons/<u32> &cells): (u32, u32, s, u32) throws error {
 }
 
 lispCarCdr = lispCarCdrDemo(&consStack)?;
+
+// Scheme / Lisp S-expression parenthesization & indentation in `Default 3.0`
+// (standalone `(...)` without top-level `,` groups declarations, prefix calls,
+// `if`, `do`, `const`, `let`, `set`, and closures unambiguously):
+# Higher-order tail-recursive `Cons/<u32>` fold in Scheme S-expression style.
+(v/u32/schemeFoldCons
+  ((Cons/<u32>)/xs
+   u32/acc
+   (fn(u32, u32): u32 throws error)/step)
+  throws error
+  (if (eq /xs (Cons/<u32>::Nil))
+      /acc
+      (rec?
+        (cdr? /xs)
+        (step? /acc (car? /xs))
+        /step)))
+
+# Builds and folds a `Cons/<u32>` list with Scheme parentheses and indentation.
+(v/u32/schemeStyleDemo (u32/bonus) throws error
+  (do
+    (const (Cons/<u32>)/nums
+      (cons 10_u32
+        (cons 20_u32
+          (cons 30_u32
+            (Cons/<u32>::Nil)))))
+    (let u32/scale 2_u32)
+    (set /scale (add? /scale 1_u32))
+    (schemeFoldCons?
+      /nums
+      /bonus
+      ((u32 $sum, u32 $n): u32 throws error =>
+        (add? $sum (mul? $n /scale))))))
+
+schemeTotal = (schemeStyleDemo? 5_u32);
