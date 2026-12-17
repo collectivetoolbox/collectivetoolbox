@@ -881,4 +881,18 @@ test showcase_contracts_and_types {
     assertEq(consTopSum, 30_u32);
     assertEq(verifiedPrefixSum(4_u32)?, 10_u64);
     assertEq(describeParity(ParityNat(6_u64)), "even(2*3)");
+    assertEq($elidedDoubleStr, "ab");
+    assertEq($elidedSingleStr, "it's C:\\dir/file");
 }
+
+// Zero-width `\<newline>` (`\n`, `\r`, `\r\n`, `U+0085` NEL) line continuation
+// (`Dc 253 "Split source line here"`): elided completely as 0 characters
+// outside single-line comments so >79-column unbreakable strings, URLs,
+// identifiers, and tight `Foo|Bar` types split cleanly across physical lines,
+// plus `\'`, `\\`, and `\<newline>` in single-quoted `'...'` strings:
+elidedDoubleStr = "a\
+b";
+elidedSingleStr = 'it\'s C:\\dir\
+/file';
+Foo|\
+Bar $tightWrappedAlt = Foo(3_u32);
