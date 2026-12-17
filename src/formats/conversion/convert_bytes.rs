@@ -391,37 +391,9 @@ pub fn convert_bytes_to_dcmstring(
             )?
         }
         SupportedDcInputFormat::Em3 => {
-            let (dctf_doc, dctf_log) =
-                ctb_formats_dcstring::converters::utf8::dctf_to_dcmstring_with_options(
-                    bytes,
-                    options.permissive,
-                )?;
-            let default_res =
-                ctb_formats_dcstring::syntax::default_syntax_resolver();
-            let sg = ctb_formats_dcstring::SeedGraphIndex::shared()?;
-            let exports = sg.resolve_stagel_namespace_exports(&[
-                "std".to_string(),
-                "formats".to_string(),
-                "em3".to_string(),
-            ])?;
-            let subj_sh = exports
-                .get("compileEm3DocToStageR3Dcs")
-                .and_then(|v| v.first())
-                .copied()
-                .context("Missing std/formats/em3::compileEm3DocToStageR3Dcs in System graph")?;
-            let routine_dc =
-                ctb_formats_dcstring::DcChar::from_u128(subj_sh.to_global_id()?);
-            let chars: Vec<ctb_formats_dcstring::DcChar> =
-                dctf_doc.to_dc_string()?.chars().collect();
-            let lowered =
-                ctb_formats_dcstring::converters::wasm::run_graph_stager_dcs_routine_with_quota(
-                    routine_dc,
-                    &chars,
-                    default_res.as_ref(),
-                    None,
-                )?
-                .context("std/formats/em3::compileEm3DocToStageR3Dcs has no active StageR decomposition")?;
-            (lowered, dctf_log)
+            bail!(
+                "EM3 (.em3) -> Dc conversion is not yet implemented: .em3 text must first be tokenized into high-level EM3 Document Characters (pending Short Dc allocation) with lossless Dc -> .em3 round-trip verification rather than lowered directly to StageR 3"
+            )
         }
         SupportedDcInputFormat::StageL3 => {
             let _ = std::str::from_utf8(bytes)

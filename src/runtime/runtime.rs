@@ -85,12 +85,7 @@ pub async fn post_frame_to_workspace(
 }
 
 /// Loads a serialized document into native [`ctb_formats_dcstring::DcMstring`]
-/// representation, delegating bootstrap text/source formats (`UTF-8`, `DcTF`,
-/// `ASCII`, `ASCII Safe Subset`, `ISO 8859-1`, `Windows-1252`, `StageL 3`,
-/// `StageR 3`, `EM3`, and `Auto` when detected among them) to the in-graph
-/// `std/formats/conversion/conversion::loadDocumentDcsEntry` routine and
-/// falling back to [`ctb_formats_conversion`] for legacy container/archive
-/// formats.
+/// representation via [`ctb_formats_conversion`].
 ///
 /// # Errors
 /// Returns an error if format autodetection or conversion fails.
@@ -102,99 +97,10 @@ pub fn load_document(
     permissive: bool,
 ) -> Result<ctb_formats_conversion::convert_api::DcConversionResult> {
     use ctb_formats_conversion::convert_api::{
-        DcConversionOptions, DcConversionResult, FormatSpec,
-        SupportedDcInputFormat, convert_bytes_to_dcmstring,
+        DcConversionOptions, FormatSpec, convert_bytes_to_dcmstring,
     };
-    use ctb_formats_dcstring::{DcChar, DcMstring, FormatLog};
 
     ctb_wasm_substitutes::ensure_registered();
-
-    let graph_fmt_opt: Option<Option<FormatId>> = match from {
-        None => Some(None),
-        Some(
-            fmt @ (SupportedDcInputFormat::Utf8
-            | SupportedDcInputFormat::DcTf
-            | SupportedDcInputFormat::Ascii
-            | SupportedDcInputFormat::AsciiSafeSubset
-            | SupportedDcInputFormat::Iso88591
-            | SupportedDcInputFormat::Win1252
-            | SupportedDcInputFormat::StageL3
-            | SupportedDcInputFormat::StageR3
-            | SupportedDcInputFormat::Em3),
-        ) => Some(Some(fmt.to_format_id())),
-        Some(_) => None,
-    };
-
-    if let Some(explicit_fid_opt) = graph_fmt_opt {
-        let head_res = ctb_formats_dcstring::syntax::default_syntax_resolver();
-        if let Some(routine_dc) =
-            lookup_graph_load_document_routine(head_res.as_ref())
-        {
-            let explicit_dc = match explicit_fid_opt {
-                Some(fid) => {
-                    let gid = fid.dc_id().context(
-                        "SupportedDcInputFormat FormatId lacks global Dc ID",
-                    )?;
-                    DcChar::from_u128(gid)
-                }
-                None => DcChar::from_u128(0),
-            };
-            // Reason for fallback: `filename_hint == None` represents stdin/in-memory bytes with
-            // no filename, encoded in `loadDocumentDcsEntry`'s wire request as a 0-byte hint prefix.
-            let hint_bytes = filename_hint.map_or(&b""[..], str::as_bytes);
-            let mut req_tokens = Vec::with_capacity(
-                3usize
-                    .saturating_add(hint_bytes.len())
-                    .saturating_add(bytes.len()),
-            );
-            req_tokens.push(explicit_dc);
-            req_tokens.push(DcChar::from_u128(u128::from(permissive)));
-            req_tokens.push(DcChar::from_u128(
-                u128::try_from(hint_bytes.len())
-                    .context("Filename hint length exceeds u128")?,
-            ));
-            for &hb in hint_bytes {
-                req_tokens.push(DcChar::from_u128(u128::from(hb)));
-            }
-            for &b in bytes {
-                req_tokens.push(DcChar::from_u128(u128::from(b)));
-            }
-
-            if let Some(out_doc) =
-                ctb_formats_dcstring::converters::wasm::run_graph_stager_dcs_routine_with_quota(
-                    routine_dc,
-                    &req_tokens,
-                    head_res.as_ref(),
-                    None,
-                )?
-            {
-                let out_str = out_doc.to_dc_string()?;
-                let mut chars = out_str.chars();
-                if let Some(first_dc) = chars.next()
-                    && first_dc.to_u128() != 0
-                {
-                    let detected_format =
-                        FormatId::from_dc_id(first_dc.to_u128()).with_context(
-                            || {
-                                format!(
-                                    "In-graph loadDocumentDcsEntry returned non-FormatId token {first_dc}"
-                                )
-                            },
-                        )?;
-                    let mut document = DcMstring::new();
-                    for ch in chars {
-                        document.push_char(ch);
-                    }
-                    return Ok(DcConversionResult {
-                        document,
-                        detected_format,
-                        log: FormatLog::default(),
-                    });
-                }
-            }
-        }
-    }
-
     let options = DcConversionOptions {
         format: match from {
             Some(fmt) => FormatSpec::Format(fmt),
@@ -204,23 +110,6 @@ pub fn load_document(
         permissive,
     };
     convert_bytes_to_dcmstring(bytes, filename_hint, &options)
-}
-
-#[cfg(feature = "cli")]
-fn lookup_graph_load_document_routine(
-    resolver: &dyn ctb_formats_dcstring::SyntaxRuleResolver,
-) -> Option<ctb_formats_dcstring::DcChar> {
-    let sg = resolver.seed_graph()?;
-    let ns = [
-        "std".to_string(),
-        "formats".to_string(),
-        "conversion".to_string(),
-        "conversion".to_string(),
-    ];
-    let exports = sg.resolve_stagel_namespace_exports(&ns).ok()?;
-    let subj_sh = *exports.get("loadDocumentDcsEntry")?.first()?;
-    let gid = subj_sh.to_global_id().ok()?;
-    Some(ctb_formats_dcstring::DcChar::from_u128(gid))
 }
 
 /// Constructs a validated drawable display frame from an evaluated [`DcMstr`]

@@ -423,21 +423,19 @@ mod tests {
         let out_sl3 = execute_cli_run(sl3_args, |_| Ok(Vec::new()))?.unwrap();
         assert_eq!(String::from_utf8(out_sl3)?, "sl3:ok\n");
 
-        // DcTF-encoded `.em3` with `@shorthand@` in module path and identifier
+        // `.em3` text must never be compiled/lowered/run directly; until EM3
+        // Short Dcs and lossless `.em3 <-> Dc` round-tripping are implemented,
+        // `SupportedDcInputFormat::Em3` rejects direct compilation.
         let em3_src = concat!(
-            "ns app/@256@hello.\n",
-            "fn helper@u20@msg(u8[] $in@256@bytes): u8[] {\n",
-            "    return concat(b\"em3:\", concat($in@256@bytes, b\"\\n\"));\n",
-            "}\n",
-            "pub fn step(u8[] $input): u8[] {\n",
-            "    return helper@u20@msg($input);\n",
+            "#!/usr/bin/env em3\n",
+            "@EM3Syntax(Strict 3.0)\n",
+            "pub fn step(u8[] &input): u8[] {\n",
+            "    return concat(b\"em3:\", concat($input, b\"\\n\"));\n",
             "}\n",
         );
-        let mut em3_args =
+        let em3_args =
             run_args_from_str(em3_src, SupportedDcInputFormat::Em3);
-        em3_args.program_input = Some("dctf".to_string());
-        let out_em3 = execute_cli_run(em3_args, |_| Ok(Vec::new()))?.unwrap();
-        assert_eq!(String::from_utf8(out_em3)?, "em3:dctf\n");
+        assert!(execute_cli_run(em3_args, |_| Ok(Vec::new())).is_err());
 
         let wat_src =
             r#"(module (func (export "main") (result i32) (i32.const 0)))"#;

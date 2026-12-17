@@ -76,13 +76,14 @@ fn run_args_from_str(
 }
 
 #[ctb_utilities::ctb_test]
-fn test_full_pipeline_sl3_sr3_em3_emd_and_historical_pin_without_host_bridge()
+fn test_full_pipeline_sl3_sr3_emd_and_historical_pin_without_host_bridge()
 -> Result<()> {
-    // Executes every text/document input pipeline (`.sl3`, `.sr3`, `.em3`,
+    // Executes every active text/document input pipeline (`.sl3`, `.sr3`,
     // `.emd`, `Dc 1939`, `Dc 2608`, `runtime.sr3`, `renderer.sr3`, and
     // historical `Dc 641` pinned replay) with `stager_host_bridge` poisoned
     // process-wide, proving zero pre-transpiled host-bridge calls remain on
-    // any runtime or conversion code path.
+    // any runtime or conversion code path (and verifying `.em3` text is never
+    // compiled or executed directly without EM3 Dcs).
     let _serial_guard = COLD_BOOT_TEST_LOCK
         .lock()
         .map_err(|e| anyhow::anyhow!("COLD_BOOT_TEST_LOCK poisoned: {e}"))?;
@@ -128,23 +129,23 @@ fn test_full_pipeline_sl3_sr3_em3_emd_and_historical_pin_without_host_bridge()
         );
 
         let em3_src = concat!(
-            "ns app/cold_boot_em3.\n",
-            "pub fn step(u8[] $input): u8[] {\n",
+            "#!/usr/bin/env em3\n",
+            "@EM3Syntax(Strict 3.0)\n",
+            "pub fn step(u8[] &input): u8[] {\n",
             "    return concat(b\"em3:\", concat($input, b\"\\n\"));\n",
             "}\n",
         );
-        let out_em3 = execute_cli_run(
-            run_args_from_str(
-                em3_src,
-                SupportedDcInputFormat::Em3,
-                Some("source"),
-            ),
-            |_| Ok(Vec::new()),
-        )?
-        .context("Expected stdout bytes from .em3 execute_cli_run")?;
         ensure!(
-            String::from_utf8(out_em3)? == "em3:source\n",
-            "Unexpected poison-guarded .em3 output"
+            execute_cli_run(
+                run_args_from_str(
+                    em3_src,
+                    SupportedDcInputFormat::Em3,
+                    Some("source"),
+                ),
+                |_| Ok(Vec::new()),
+            )
+            .is_err(),
+            "Direct .em3 compilation/execution must be rejected until EM3 Short Dcs and lossless Dc <-> .em3 round-tripping exist"
         );
 
         let emd_path = Path::new(env!("CARGO_MANIFEST_DIR")).join(
