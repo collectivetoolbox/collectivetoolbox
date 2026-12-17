@@ -806,7 +806,6 @@ pub(super) fn assemble_via_in_graph_bundler(
 pub(crate) enum SourceDialect {
     StageL3,
     StageR3,
-    Em3,
 }
 
 #[must_use]
@@ -814,9 +813,7 @@ pub(crate) fn dialect_for_path(
     source_path: Option<&str>,
     default_is_stager: bool,
 ) -> SourceDialect {
-    if is_em3_path(source_path) {
-        SourceDialect::Em3
-    } else if is_stager_path(source_path, default_is_stager) {
+    if is_stager_path(source_path, default_is_stager) {
         SourceDialect::StageR3
     } else {
         SourceDialect::StageL3
@@ -838,11 +835,6 @@ pub(super) fn parse_dialect_source_to_dc_tokens_via_bridge(
             stager_host_bridge::parse_source_to_module_dc_tokens(
                 source.as_bytes(),
                 true,
-            )
-        }
-        SourceDialect::Em3 => {
-            stager_host_bridge::compile_em3_source_to_module_dc_tokens(
-                source.as_bytes(),
             )
         }
     };

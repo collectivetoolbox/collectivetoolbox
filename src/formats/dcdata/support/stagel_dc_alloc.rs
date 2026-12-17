@@ -240,9 +240,16 @@ fn collect_subdir_files_recursive(
                 );
             }
             ImplStage::Impls => {
+                // `.em3` files in `impls/` are editing-convenience source files
+                // that must never be compiled, lowered, or allocated directly to
+                // StageR 3; skip them here until EM3 Short Dcs and lossless
+                // `.em3 <-> Dc` round-tripping exist.
+                if ext == "em3" {
+                    continue;
+                }
                 ensure!(
-                    ext == "sl3" || ext == "sr3" || ext == "em3",
-                    "Unsupported file extension '.{ext}' in {}: expected .sl3, .sr3, or .em3 namespace modules in {}/",
+                    ext == "sl3" || ext == "sr3",
+                    "Unsupported file extension '.{ext}' in {}: expected .sl3 or .sr3 namespace modules in {}/",
                     path.display(),
                     stage.dir_name()
                 );
@@ -381,13 +388,11 @@ fn validate_psr4_file_headers(
             .psr4_rel_path
             .strip_suffix(".generated.sl3")
             .or_else(|| f.psr4_rel_path.strip_suffix(".generated.sr3"))
-            .or_else(|| f.psr4_rel_path.strip_suffix(".generated.em3"))
             .or_else(|| f.psr4_rel_path.strip_suffix(".sl3"))
             .or_else(|| f.psr4_rel_path.strip_suffix(".sr3"))
-            .or_else(|| f.psr4_rel_path.strip_suffix(".em3"))
             .with_context(|| {
                 format!(
-                    "Expected .sl3, .sr3, or .em3 suffix on '{}'",
+                    "Expected .sl3 or .sr3 suffix on '{}'",
                     f.repo_rel_path
                 )
             })?

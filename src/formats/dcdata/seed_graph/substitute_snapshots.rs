@@ -456,7 +456,6 @@ pub fn discover_graph_wasm_substitute_snapshots_filtered_since(
         "bundleRoutineEntryForWasmDcs",
         "compileSl3DocToDcTokens",
         "compileSr3DocToDcTokens",
-        "compileEm3DocToStageR3Dcs",
         "prepareDisplayFrame",
         "renderFrameToTeletypeDcs",
     ]);

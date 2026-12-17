@@ -246,23 +246,6 @@ pub fn parse_source_to_module_dc_tokens(
     }
 }
 
-/// Compiles `.em3` source UTF-8/DcTF bytes into StageR 3 module Token-Dc DcTF bytes.
-#[must_use]
-pub fn compile_em3_source_to_module_dc_tokens(
-    source_utf8: &[u8],
-) -> (bool, Arc<[u8]>) {
-    super::check_stager_host_bridge_allowed();
-    match ctb_sub_std_formats::host_bridge::compile_em3_source_to_module_dc_tokens(
-        source_utf8,
-    ) {
-        Ok(res) => res,
-        Err(t) => (
-            false,
-            trap_utf8("compile_em3_source_to_module_dc_tokens", t),
-        ),
-    }
-}
-
 /// Returns `true` iff standalone top-level declaration `dctf_bytes` uses StageR 3.
 pub fn top_decl_uses_stager(dctf_bytes: &[u8]) -> Result<bool> {
     super::check_stager_host_bridge_allowed();
