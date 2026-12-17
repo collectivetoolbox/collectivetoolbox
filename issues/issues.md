@@ -337,17 +337,21 @@ Maybe it could print the surrounding area, like Rust does.
 
 - scan_first_pin_description and prepare_display_frame_with_resolver rely on FIRST_GRAPH_RUNTIME_DISPLAY_NODE_ID and PIN_DESCRIPTION_INTRODUCED_NODE_ID. Seems like something isn't in the graph that should be, since if the logic for running documents were all properly in the graph, this would all be handled by the underlying document's original pin. I guess it should be a high priority to get all of this logic migrated into the graph, because the longer it stays outside, the more hacks like that will need to accumulate, probably.
 
-# EM3 to-do/TBD
+# EM3 Specification & Implementation (`In Progress`)
 
-## TBD features
+Spec design questions reviewed and incorporated into `src/formats/stagel/docs/em3.md` and `src/formats/stagel/fixtures/em3/input.em3` (two-tier self-hosted compiler architecture—Tier 1 EM3 Core in StageR 3 + Tier 2 passes/DSLs in EM3 Core without a separate intermediate language; mandatory `@EM3Syntax(...)` on full `.em3` files with `Literate` == `Default` + `/*`, `Shell` == `Default` + `,,,`, `Template` == `Default` + `?>`, and reserved `Speakable`; strict `match` retiring `if (let ...)` and leading `|`; pure-by-default routines/files with `impure with ...` and pure pinned global-graph reads; `noalloc` with `refcount == 1` CoW `&mut` unsharing; `.copy()` vs. `.deepCopy()`; `indirect enum` + optional `Box/<T>` + persistent `Cons/<T>`; phantom `brand` type parameters; graph-backed Units of Measure `unit` + `Num/<UnitExpr>`; `linear` must-consume types; `l/<Elem, IndexType>` typed indexing + `NonEmpty/<T>`; F# Active Patterns `pub pattern`; bit-level `packed struct` layouts; Ada/SPARK `requires`/`ensures`/`invariant`/`decreases` + `verified` formal proofs; `sel { ... }` Dc tree selectors & CoW zippers; virtual/intensional Datalog `derive`/`query` + in-graph storage/index/migration layer; Tier 2 `std/table`, `std/math/sym`, and `std/chart`/`std/draw`; module-level `test { ... }` blocks; emergent Dc GUI terminal rendering vs. `inspectDcs`/`bat`; and out-of-band graph debug symbols).
 
-- Selecting parts of a document like jQuery? Blocks of code and graphical document regions are both tree-ish structures. Doesn't necessarily need to be restricted to graphical elements.
-- Graph queries.
-- Spreadsheet-style table operations?
-- Math, maybe something like Wolfram Language.
-- Note that in Dc native gui terminal, cat of a document would show it rendered/interactive like in Mathematica, since everything is a string. To inspect a file… maybe bat?
-- Notebook syntax - special kind of comment maybe, like the template mode but it’s documentation/notes instead of template content?
-- Chart definitions; drawings.
+## Pending Work
+
+- Implement Tier 1 EM3 Core in `src/formats/dcdata/data-src/impls/std/formats/em3/`:
+  - Enforce mandatory `@EM3Syntax(<Profile> <Version>)` on full `.em3` document compilation (while keeping `` `{ ... } `` and `eval` snippets header-optional), add `Literate` and `Template` profile support in `lexer.sr3`, and extend `std/formats/stager/lint` (`lint.sr3`) for `Literate` initial block-comment depth and new top-level declaration keywords (`unit`, `indirect`, `linear`, `packed`, `pattern`, `derive`, `test`). (`lint_em3_file` in `src/build_support/lint/headers/file_linters.rs` already enforces line-1 `#!/usr/bin/env em3`, line-2 `@EM3Syntax(...)`, and `DEFAULT_AGPL_HEADER` across repository `.em3` files.)
+  - Implement multi-line `A | B` / `A & B` type parsing in unambiguous type contexts (rejecting leading `|`), whole-file routine signature lowering, strict `match`, generics & phantom `brand` monomorphization, `unit` dimensional checking, `indirect` / `Box/<T>` / `Cons/<T>`, `l/<Elem, IndexType>` & `NonEmpty/<T>`, `linear` obligation checking, `refcount == 1` CoW `&mut` unsharing + `.copy()` / `.deepCopy()`, `impure with ...` capability checking, `noalloc` verification, module-level `test [label] { ... }` blocks (and migrate `.em3` modules to include block tests where useful), hygienic `macro` expansion, `parScope` / `Job/<T>`, and `Dc -> .em3` round-trip formatting.
+- Implement Tier 2 self-hosted EM3 compiler passes & domain/stdlib layers (in EM3 Core): Value/CoW `class` OOP, `.d.ts` shape operators, `pub pattern` active patterns, `requires`/`ensures`/`invariant`/`decreases` test instrumentation & `verified` formal proof checker, `packed struct` bit codecs, `grammar` / `rx`, `sel { ... }` Dc tree selectors & CoW zippers, virtual/intensional Datalog `derive` / `query` (with distributed/cluster pre-indexing vs. on-demand evaluation) & in-graph storage/index/migration engine over minimal host ordered-KV capabilities, COBOL `pic` / `.formatPic` / `report`, `std/table` (`Table/<Row>` & `sheet { ... }`), `std/math/sym` (`sym { ... }` & `rules { ... }`), `std/chart` & `std/draw`, `std/float`, Dc-native GUI terminal + `inspectDcs`/`bat`, and out-of-band graph debug symbol metadata.
+
+## Deferred Extensions
+
+- Direct Rust -> EM3 translation in EM3 (specifically valuable for translating `unsafe` Rust and inline assembly into deterministic, guaranteed-replayable EM3 state transitions -> StageR -> safe Rust / WASM).
+- Opt-in specialized `@EM3Syntax(...)` profiles/extensions lowering into ordinary explicit EM3 Core (such as Lisp/Scheme fluid dynamic bindings & condition/restart handlers, or explicit aspect-oriented decorators/interceptors), keeping the `Default` profile low on non-local magic.
 
 
 # Runtime and renderer architecture (`Partially Implemented`)
@@ -360,34 +364,16 @@ Maybe it could print the surrounding area, like Rust does.
 
 - Audit direct uses of generic `Dc 547 "Begin operation session description"`..`Dc 548 "End operation session description"` across the codebase (such as CSC transfer journals in `src/io/csc/journal.rs:208` and `src/io/csc/journal/scanner.rs:148`) and define/migrate each subsystem to a domain-specific session refinement rather than emitting the unspecific base delimiters directly.
 
-- Supporting `cons` cells in EM3?
-- Is there anything you can do in Lisp/Scheme. that you *can't* do in EM3 in one way or another, that makes it substantially less useful/capable?
 - ctoolbox -h is much slower than build from b1ccf7faa30ff4af3467e5fdd31e99ae41ddf114
-- How will EM3 programs interact with the graph storage? Probably EM3 should hold all the logic for migrations and such in some database-independent way, so that it can hold the logic for indexing, schemas, inferred/derived graph statements from documents, etc. rather than leaving that to the host.
-- Make sure there's some nice way to do a deep copy in EM3.
 - Dithering
 - E2e installer test in VM
-- Is there any class of bug that Haskell can catch at compile time that em3 can’t
-- Debugging symbols in em3
 - (`Partially Implemented`) Host <-> WASM capability communication stability (`Dc 2616 "Request host capability"`): capability domain classification in `src/runtime/runtime.rs` now uses typed semantic Short Dcs (`Dc 1939 "Minimal query of system graph"`, `Dc 1940 "Execute pure WASM program"`, `Dc 1957 "Host filesystem operation"`, `Dc 1958 "Host network operation"`, `Dc 1959 "Host clock or timer operation"`, `Dc 1960 "Request additional compute quota"`, and `Dc 1961 "Direct raw query of System block of global graph"`) with graph syntax rules, `Dc 552 "Begin error record"`..`Dc 553 "End error record"` denial records, and ASCII scraping retired.
   - **Pending Work**: Define concrete `[atom_dc]` sub-operation vocabularies and sandboxed live host handlers for `Dc 1957 "Host filesystem operation"`, `Dc 1958 "Host network operation"`, and `Dc 1959 "Host clock or timer operation"` once effectful EM3 documents invoke them.
 - Surface semantic statements omitted from mixed-document display frames in an inspector / document-properties UI window rather than only omitting them from document content output.
-- Require match on enum cases rather than if?
 - Real subprocesses for WASM subdocs
-
-EM3:
-- Aspect oriented programming?
-- Formal verification?
-- Any cool ideas from Ada?
-- Cool ideas from F#/ML/Scala?
-- Reducing/prohibiting allocation? (e.g. annotation that bans allocation in a function)
-- Syntax options: Template (starts in template mode), Shell (starts in shell mode), Default (starts in code mode), Literate (starts in comment mode), Speakable (not like the others! Simply a subset of default that disallows non-speakable tokens, not to implement yet).
-- Are block tests (where a whole block is in test mode, like in Rust) supported in language spec yet?
 
 Maybe already addressed - CLI help should use branding switch for name.
 
-- Should there be another language in between StageR and EM3? Like not-quite-EM3, a subset of it that's more forgiving/a bit more 'normal' to program in than StageR, or does implementing full EM3 in StageR make sense?
-- It might be nice to allow directly using Rust in in-graph code by implementing support for direct Rust->EM3 translation in EM3?
 - Reorganize workspace so the new "main" implementation is no longer buried in src/formats/dcdata/data-src/impls/std/....em3 but instead is src/{std,stage0/std,stage1/std,stage2/std}/....em3 or something like that, and the Rust runtime could be in src/host/...?
 - Determining the closure of a node? (=The node and everything it depends on)
 - CTBNBDL file format update: for first system graph block, start with a Markdown instruction block outlining the general idea and how to build/bootstrap/run Collective Toolbox given a WASM interpreter immediately after binary header; 'nestable' region checksums like Git; maybe a newline after each set of statements so it's semi-readable as text? (ctbnbdl is a DcMM document which is a fairly loose format so these changes should just require new Dc for "checksum of region plus preceding region's checksum+date" sort of thing and then dropping the text in, I think.)
@@ -396,8 +382,6 @@ Maybe already addressed - CLI help should use branding switch for name.
 - Look for uses of word "ledger" and consider finding a clearer term (in effect it seems to basically just be used synonymously with "graph"; maybe it can be replaced with "graph" or omitted?)
 - docs search page reloads endlessly
 - Don't get too hung up on supporting 'tag-soup' documents in the bootstrap parsers - it's fine if those fail early/loudly on mangled input, probably. Just make sure it is expressly treated as a deliberate simplification for bootstrapping (and e.g. if such a limitation is intentionally present in a document transformation, mark the transformation Format Dc *as* a bootstrap version in its description, with plans to add an equivalent robust document transformation Format Dc that uses a future robust EM3-implemented navigator - the bootstrap transformation and the "real" transformation would get different Dcs. Like given a StageRToStageL transformation that's implemented as a bootstrap stage, it might make sense to define both a BootstrapStageRToStageL transformation that is implemented *in* StageL and doesn't depend on an eventual robust parser/navigator, *and* an as-yet-unimplemented generic StageRToStageL transformation (if not allocated a Dc, then noted in issues.md) that will work on any document you throw at it.
-
-- Issues observed in em3 files in system block: Header is invalid (first two lines must match input.em3 - shebang and syntax declaration); license block is using StageL style but should probably use AGPL_COPYRIGHT_BLOCK; only inline tests and no block tests (maybe fine/unneeded, but looks like they may just be forgotten as StageR/StageL don't support block test functions). (Linter should catch the license issues; parser should catch the invalid header.)
 
 # Deferred Bootstrappability, Substitute Performance, & Deterministic Replay Roadmap (Next Plan)
 

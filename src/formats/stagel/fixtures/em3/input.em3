@@ -26,8 +26,8 @@ with this program.  If not, see <https://www.gnu.org/licenses/>.
     s $wholeFileParameter = "baz"
     s $fooBarParameter = "qux"
     ...s $multipleStrings = ["a", "b"]
-// File streams uncaptured expressions into its returned `s` value, and may propagate errors via `?`
-): s throws Throwable|error
+// File streams uncaptured expressions into its returned `s` value, propagates errors via `?`, and declares all host capabilities it uses (`impure with ...`; routines and files are pure by default across all profiles):
+): s throws Throwable|error impure with fs, proc, sync, graph
 
 // Those parameters have default values, so you could run the file like:
 
@@ -262,10 +262,11 @@ lazyEvens = from foreach (0_u64.. as $idx) {
 };
 firstFiveFibs = l/ from $fibs[0_u64..5_u64];
 
-// Eager collection building with `l/ from foreach` + `yield` / `yield from`, `O(1)` `Range/<T>` (`1..=2`), `loop` + `break $val`, and `breakTo`:
+// Eager collection building with `l/ from foreach` + `yield` / `yield from`, `O(1)` `Range/<T>` (`1..=2`), strict `match` (`if (let ...)` is omitted so all variants are handled explicitly), `loop` + `break $val`, and `breakTo`:
 flattened = l/ from foreach (1_u32..=2_u32 as $key) {
-    if (let some($sub) = get(&arr, $key)) {
-        yield from $sub;
+    match (get(&arr, $key)) {
+        some($sub) => { yield from $sub; },
+        none => {}
     }
 }.
 
@@ -415,10 +416,9 @@ struct SaleRow {
     Usd $amount;
 }
 
-# `.d.ts`-style structural `alias` with singleton literal discriminated union, `Pick`, and indexed `SaleRow["dept"]` field lookup.
-// FIXME: `|` = "or", but nothing precedes the first
+# `.d.ts`-style structural `alias` with singleton literal discriminated union, `Pick`, and indexed `SaleRow["dept"]` field lookup (multi-line `|` in type-only contexts without leading `|`).
 alias SaleEvent =
-    | r/{kind: "paid", summary: Pick/<SaleRow, "region"|"amount">}
+    r/{kind: "paid", summary: Pick/<SaleRow, "region"|"amount">}
     | r/{kind: "void", dept: SaleRow["dept"]};
 
 # Declarative COBOL-style streaming `report` (verifies monotonic `control` keys, rolls up `sum`/`count` across breaks, and emits semantic Dc report/table frames in `s`).
@@ -586,3 +586,299 @@ v/l/u32/copyList l/u32/items
 
 : nop and empty do blocks return unit of type void.
 v/void/unitChoice b/condition :: if /condition nop do ::.
+
+
+// ============================================================================
+// Extended EM3 Showcase: Profiles, Units, Recursive ADTs & `Cons`, `.copy()` /
+// `.deepCopy()`, `impure with`, `noalloc`, `linear`, Typed Indexing &
+// `NonEmpty`, Active Patterns, `packed struct`, SPARK `verified` Contracts,
+// `sel { ... }` Dc Tree Zippers, Virtual Datalog (`derive` / `query`), Tier 2
+// Domain DSLs (`Table`/`sheet`, `sym`/`rules`, `Chart`/`Drawing`), and
+// Module-Level `test { ... }` Blocks
+// ============================================================================
+
+// Syntax profile equivalences (`@EM3Syntax(...)` is mandatory on full `.em3`
+// files and optional inside `` `{ ... } `` / `eval` snippets):
+// - `@EM3Syntax(Literate 3.0)` == `@EM3Syntax(Default 3.0)/*` (closes at EOF)
+// - `@EM3Syntax(Shell 3.0)`    == `@EM3Syntax(Default 3.0),,,` (closes at EOF)
+// - `@EM3Syntax(Template 3.0)` == `@EM3Syntax(Default 3.0)?>`  (closes at EOF)
+// - `@EM3Syntax(Speakable 3.0)` is a reserved speakable subset of `Default`.
+// Because Dc unifies `[string]` and `[document]`, `cat` in a Dc-native GUI
+// terminal renders rich interactive Dc frames directly, while inert raw token
+// inspection uses `inspectDcs` / `bat`.
+
+# Uninhabited phantom tag distinguishing user IDs from document IDs.
+struct UserTag {}
+
+# Uninhabited phantom tag distinguishing document IDs from user IDs.
+struct DocTag {}
+
+# Nominal brand with a zero-cost phantom type parameter (`EntityId/<UserTag>`
+# and `EntityId/<DocTag>` cannot be mixed at compile time).
+brand EntityId/<Tag> = u64 deriving (Eq, Ord);
+
+userEntityId = EntityId/<UserTag>(42_u64);
+docEntityId = EntityId/<DocTag>(42_u64);
+
+# SI base length unit (auto-assigned a System-block `: @dc` identity).
+unit Meter;
+
+# Time unit bound directly to existing Format Dc `f488` ("Second").
+unit Second = @f488@;
+
+# Display coordinate unit for vector drawings and charts.
+unit Pixel;
+
+# Computes dimensional speed (`L / T`) over any length and time units; unit
+# expressions check at compile time and erase completely in StageR 3.
+fn computeSpeed/<unit L, unit T>(
+    f64/<L> $dist,
+    f64/<T> $elapsed
+): f64/<L / T> throws error {
+    return $dist /? $elapsed;
+}
+
+runnerSpeed = computeSpeed(100.0_f64/<Meter>, 9.58_f64/<Second>)?;
+
+# Recursive expression ADT using declaration-only `indirect` (CoW heap
+# indirection on recursive variants; leaf `Lit` stays unboxed; zero `Box(...)`
+# wrapper noise at construction or nested `match` sites).
+indirect enum IntExpr {
+    Lit(i64),
+    Add(IntExpr, IntExpr)
+}
+
+# Evaluates an `IntExpr` using nested `match` destructuring without `Box`.
+fn evalIntExpr(IntExpr &expr): i64 throws error {
+    return match (&expr) {
+        Lit($n) => $n,
+        Add(Lit(0_i64), $rhs) => evalIntExpr(&rhs)?,
+        Add($lhs, $rhs) => evalIntExpr(&lhs)? +? evalIntExpr(&rhs)?
+    };
+}
+
+sampleAst = IntExpr::Add(IntExpr::Lit(0_i64), IntExpr::Lit(7_i64));
+sampleAstVal = evalIntExpr(&sampleAst)?;
+
+// Explicit `Box/<T>` remains available for heap-boxing large non-recursive
+// payloads (e.g. keeping a rare variant compact on the stack):
+boxedSaleRow = Box/<SaleRow>(
+    SaleRow(region: "WEST".to()?, dept: "TOOLS".to()?, amount: Usd(9.99d))
+);
+
+// Typed persistent `Cons/<T>` linked lists (`O(1)` prepend and structural tail
+// sharing) complement contiguous `l/T` arrays and `(A, B)` tuples:
+consStack = cons(10_u32, cons(20_u32, Cons/<u32>::Nil));
+
+# Sums the head and second element of a persistent `Cons/<u32>` list.
+fn sumTopTwoCons(Cons/<u32> &xs): u32 throws error {
+    return match (&xs) {
+        Cons::Nil => 0_u32,
+        Cons::Cell($first, Cons::Nil) => $first,
+        Cons::Cell($first, Cons::Cell($second, _)) => $first +? $second
+    };
+}
+
+consTopSum = sumTopTwoCons(&consStack)?;
+
+# Swaps the first two elements of `&mut xs` in `O(1)` with `noalloc`: taking
+# `&mut` guarantees CoW `refcount == 1` at the call boundary before entering
+# `swapFirstTwo`, so in-place element writes never allocate inside `noalloc`.
+fn swapFirstTwo(u32[] &mut xs): void noalloc {
+    if (len(&xs) >= 2_u64) {
+        match (get(&xs, 0_u64)) {
+            some($first) => match (get(&xs, 1_u64)) {
+                some($second) => {
+                    &mut xs[0_u64] = $second;
+                    &mut xs[1_u64] = $first;
+                },
+                none => {}
+            },
+            none => {}
+        }
+    }
+}
+
+# Materializes an owned CoW value via `.copy()` vs. eager physical backing
+# detachment via `.deepCopy()`.
+fn detachSmallWindow(u8[] &largeBuf): u8[] {
+    const u8[] $logicalShare = &largeBuf.copy();
+    return match (slice($logicalShare, 0_u64, 4_u64)) {
+        some($win) => $win.deepCopy(),
+        none => b""
+    };
+}
+
+let u32[] $inPlaceNums = [1_u32, 2_u32, 3_u32];
+swapFirstTwo(&mut inPlaceNums);
+detachedWindow = detachSmallWindow(&b"0123456789abcdef");
+
+# Routines are pure by default (pinned global-graph reads are referentially
+# transparent and pure); host effects require explicit `impure with ...`.
+fn appendAuditLine(s $entry): void throws error impure with fs, clock {
+    ($entry . "\n" -> "audit.log")?;
+}
+
+appendAuditLine("boot-check")?;
+
+# Must-consume `linear` handle: unlike `Drop`, letting a `WriteTx` go out of
+# scope on any path (including `?`) without calling `commitTx` or `rollbackTx`
+# is a compile-time error.
+linear struct WriteTx {
+    u64 $txId;
+}
+
+# Consumes a `WriteTx` linearly, discharging its compile-time obligation.
+fn commitTx(WriteTx $tx): u64 {
+    return $tx.txId;
+}
+
+activeTx = WriteTx(txId: 7_u64);
+committedTxId = commitTx($activeTx);
+
+# Distinct index brand for Ada-style strongly-typed sequence indexing.
+brand SlotIdx = u64 deriving (Eq, Ord);
+
+# Reads an element from a `SlotIdx`-indexed list (passing a raw `u64` or wrong
+# index brand is a compile-time error) and pairs it with `NonEmpty/<u32>`.
+fn headAndSlot(
+    NonEmpty/<u32> &nums,
+    l/<s, SlotIdx> &labels,
+    SlotIdx $idx
+): (u32, option/<s>) {
+    return (&nums.head(), get(&labels, $idx));
+}
+
+nonEmptySample = nonEmpty(10_u32, [20_u32, 30_u32]);
+
+# Module-opaque natural number exposing an F# Active Pattern view without
+# leaking its private `u64` representation outside this module.
+opaque ParityNat = u64;
+
+# Total exhaustive active pattern partitioning `ParityNat` into `Even` | `Odd`.
+pub pattern Even(u64 $half) | Odd(u64 $half) for ParityNat {
+    const u64 $raw = $subject.unwrap();
+    // Reason for fallback: divisor 2_u64 is a non-zero constant.
+    const u64 $q = unwrapOr($raw / 2_u64, 0_u64);
+    // Reason for fallback: divisor 2_u64 is a non-zero constant.
+    if (unwrapOr($raw % 2_u64, 0_u64) == 0_u64) {
+        return Even($q);
+    } else {
+        return Odd($q);
+    }
+}
+
+# Matches exhaustively on `ParityNat` via its `Even` | `Odd` active pattern.
+fn describeParity(ParityNat $n): s {
+    return match ($n) {
+        Even($h) => "even(2*{$h})",
+        Odd($h) => "odd(2*{$h}+1)"
+    };
+}
+
+parityLabel = describeParity(ParityNat(9_u64));
+
+# Ada/Erlang-style bit-level `packed struct` layout (compile-time bit-width
+# check; Tier 2 EM3 generates total `.decode(view)` and `.encode()` codecs).
+packed struct PacketHdr endian big {
+    u4 $version;
+    u4 $flags;
+    u16 $payloadLen;
+}
+
+decodedHdr = PacketHdr::decode(viewFromBytes(b"\x45\x00\x28"))?;
+encodedHdrBytes = $decodedHdr.encode();
+
+# Ada/SPARK Design-by-Contract (`requires`, `ensures`, loop `invariant`,
+# `decreases`) checked automatically in `test` runs and statically proven at
+# compile time under `verified` (with zero production `fault` traps).
+fn verifiedPrefixSum(u32 $n): u64 throws error noalloc verified
+    requires { $n <= 1000_u32 }
+    ensures ($sum) { $sum >= $n.to/<u64>() || $n == 0_u32 }
+{
+    let u64 $acc = 0_u64;
+    let u32 $i = 0_u32;
+    while ($i < $n)
+        invariant { $i <= $n }
+        decreases ($n - $i)
+    {
+        $i = $i +? 1_u32;
+        $acc = $acc +? $i.to/<u64>();
+    }
+    return $acc;
+}
+
+provenTenSum = verifiedPrefixSum(10_u32)?;
+
+// Compile-time Dc tree selectors (`sel { ... }`) & functional CoW zippers
+// operating uniformly across UI/document frames (`s`/`dcs`) and `code` ASTs:
+sampleUiTree = new VBox(
+    Label(text: "Title")
+    Button(label: "Save")
+    Button(label: "Cancel")
+);
+matchedButtons = $sampleUiTree.select(sel { VBox > Button }).query();
+relabeledUiTree = $sampleUiTree
+    .select(sel { VBox > Button })
+    .map((s $btn): s => { $btn });
+matchedRoutineAsts = `{
+    fn localHelper(u32 $x): u32 { return $x; }
+}.select(sel { @2203@ }).query();
+
+# Virtual/intensional Datalog `derive` rule: implies `(containsWord, $doc, $w)`
+# and chained `(atPosition, $derivedStmt, $offset)` from pure `splitWords`
+# without writing derived triples into the append-only graph (indexable across
+# local/team clusters or evaluated on demand with identical query semantics).
+derive wordOccurrences(Node $doc) {
+    foreach (splitWords(nodeContent($doc)) as ($wordNode, u64 $offset)) {
+        stmt = yield (containsWord, $doc, $wordNode);
+        yield (atPosition, $stmt, $offset);
+    }
+}
+
+worldMatches = query {
+    (containsWord, $abc, $wordNode),
+    (atPosition, $occStmt, u64 $byteOffset)
+};
+
+// Tier 2 `code`/macro domain layers (`std/table`, `std/math/sym`, `std/chart`,
+// `std/draw`; debug symbols live out-of-band on graph routine metadata):
+use std/table: Table, sheet.
+use std/math/sym: sym, rules, rewriteSym.
+use std/chart: Chart, seriesBar.
+use std/draw: Drawing, rectShape.
+
+salesTable = Table::fromRows($salesRows);
+projectedSheet = sheet {
+    source: $salesTable;
+    column withTax = $amount +? Usd(1.00d);
+};
+
+trigIdentity = sym { sin($theta)^2 + cos($theta)^2 };
+pythagoreanRule = rules { sin($x)^2 + cos($x)^2 => 1 };
+simplifiedSym = rewriteSym(&trigIdentity, &pythagoreanRule);
+
+salesChart = Chart::bar(
+    data: $salesTable,
+    x: "dept",
+    y: "amount",
+    width: 320_u32/<Pixel>,
+    height: 180_u32/<Pixel>
+);
+badgeDrawing = Drawing::canvas(
+    width: 64_u32/<Pixel>,
+    height: 24_u32/<Pixel>,
+    shapes: [
+        rectShape(0_u32/<Pixel>, 0_u32/<Pixel>, 64_u32/<Pixel>, 24_u32/<Pixel>)
+    ]
+);
+
+# Module-level fault-allowed `test [label] { ... }` block (preserved in
+# `.ctbnodes`, stripped from production codegen; white-box access to private
+# items, `assertEq`, and runtime contract assertions).
+test showcase_contracts_and_types {
+    assertEq(evalIntExpr(&sampleAst)?, 7_i64);
+    assertEq(consTopSum, 30_u32);
+    assertEq(verifiedPrefixSum(4_u32)?, 10_u64);
+    assertEq(describeParity(ParityNat(6_u64)), "even(2*3)");
+}
