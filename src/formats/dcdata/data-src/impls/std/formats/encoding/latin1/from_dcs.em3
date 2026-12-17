@@ -1,5 +1,5 @@
 #!/usr/bin/env em3
-@EM3Syntax(Default 3.0)
+@EM3Syntax(Strict 3.0)
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /*
 This file is part of Collective Toolbox, a database and document workspace and utilities.
@@ -22,91 +22,89 @@ with this program.  If not, see <https://www.gnu.org/licenses/>.
 //! In-graph `dcs`-to-ISO-8859-1 (`f542`) and Windows-1252 (`f325`) encoders
 //! (`std/formats/encoding/latin1/from_dcs`).
 
-ns std/formats/encoding/latin1/from_dcs;
 use std/formats/encoding/latin1/to_dcs: win1252ByteToCodepoint;
 
 // Maps a Document Character scalar `$cp` to its single Windows-1252 byte when
 // representable.
-// @dc l8590061380
 pub fn codepointToWin1252Byte(u128 $cp): option/<u8> {
     test reverse_win1252
         in 65_u128
-        out option/<u8>:some 65_u8
+        out some(65_u8)
         in 8364_u128
-        out option/<u8>:some 128_u8
+        out some(128_u8)
         in 8482_u128
-        out option/<u8>:some 153_u8
+        out some(153_u8)
         in 233_u128
-        out option/<u8>:some 233_u8
+        out some(233_u8)
         in 128_u128
-        out option/<u8>:none
-    if ($cp <= 127_u128 || ($cp >= 160_u128 && $cp <= 255_u128)) {
-        // Reason for fallback: `$cp <= 255` fits losslessly in `u8`.
-        return option/<u8>:some unwrapOr($cp.to/<u8>(), 0_u8);
+        out none
+    if ($cp <= 127 || ($cp >= 160 && $cp <= 255)) {
+        return $cp.to/<u8>();
     }
-    if ($cp > 65535_u128) {
-        return option/<u8>:none;
+    if ($cp > 65535) {
+        return none;
     }
-    // Reason for fallback: `$cp <= 65535` fits losslessly in `u32`.
-    const u32 $target = unwrapOr($cp.to/<u32>(), 0_u32);
-    let u8 $cand = 128_u8;
-    while ($cand <= 159_u8) {
+    const u32 $target = match ($cp.to/<u32>()) {
+        some($v) => $v,
+        none => return none,
+    };
+    foreach (128_u8..=159_u8 as $cand) {
         if (win1252ByteToCodepoint($cand) == $target) {
-            return option/<u8>:some $cand;
+            return some($cand);
         }
-        $cand = wrapAdd($cand, 1_u8);
     }
-    return option/<u8>:none;
+    return none;
 }
 
 // Encodes `dcs` into ISO 8859-1 (`f542`) bytes, skipping unmappable characters
-// when `$permissive` is `true` and returning `error:invalidEncoding` in strict
+// when `$permissive` is `true` and throwing `error:invalidEncoding` in strict
 // mode.
-// @dc l8590061381
-pub fn dcsToIso88591Bytes(dcs $doc, bool $permissive): u8[] throws error {
+pub fn dcsToIso88591Bytes(dcs &doc, bool $permissive): u8[] throws error {
     test encode_iso88591
         in dcs"caf\u{00e9}" false
-        out result/<u8[]>:ok b"caf\xe9"
+        out ok(b"caf\xe9")
         in dcs"\u{20ac}10" false
-        out result/<u8[]>:err error:invalidEncoding
+        out err(error:invalidEncoding)
         in dcs"\u{20ac}10" true
-        out result/<u8[]>:ok b"10"
-    const dc[] $chars = $doc.to/<l/dc>();
-    let $out = bufFill(0_u8, 0_u64);
-    foreach ($chars as dc $ch) {
-        const u128 $cp = u128FromDc($ch);
-        if ($cp <= 255_u128) {
-            // Reason for fallback: `$cp <= 255` fits losslessly in `u8`.
-            bufPush($out, unwrapOr($cp.to/<u8>(), 0_u8));
+        out ok(b"10")
+    const dc[] $chars = &doc.to/<dc[]>();
+    let u8[] $out = [];
+    foreach (&chars as &ch) {
+        const u128 $cp = u128FromDc(&ch);
+        if ($cp <= 255) {
+            match ($cp.to/<u8>()) {
+                some($b) => (&mut out).push($b),
+                none => throw error:invalidEncoding,
+            }
         } elif (!$permissive) {
-            return result/<u8[]>:err error:invalidEncoding;
+            throw error:invalidEncoding;
         }
     }
-    return result/<u8[]>:ok bufFreeze($out);
+    return $out;
 }
 
 // Encodes `dcs` into Windows-1252 (`f325`) bytes, skipping unmappable
-// characters when `$permissive` is `true` and returning `error:invalidEncoding`
+// characters when `$permissive` is `true` and throwing `error:invalidEncoding`
 // in strict mode.
-// @dc l8590061382
-pub fn dcsToWin1252Bytes(dcs $doc, bool $permissive): u8[] throws error {
+pub fn dcsToWin1252Bytes(dcs &doc, bool $permissive): u8[] throws error {
     test encode_win1252
         in dcs"\u{20ac}100 caf\u{00e9}" false
-        out result/<u8[]>:ok b"\x80100 caf\xe9"
+        out ok(b"\x80100 caf\xe9")
         in dcs"\u{2603}ok" false
-        out result/<u8[]>:err error:invalidEncoding
+        out err(error:invalidEncoding)
         in dcs"\u{2603}ok" true
-        out result/<u8[]>:ok b"ok"
-    const dc[] $chars = $doc.to/<l/dc>();
-    let $out = bufFill(0_u8, 0_u64);
-    foreach ($chars as dc $ch) {
-        const option/<u8> $mapped = codepointToWin1252Byte(u128FromDc($ch));
-        if (isSome($mapped)) {
-            // Reason for fallback: guarded by `isSome($mapped)`.
-            bufPush($out, unwrapOr($mapped, 0_u8));
-        } elif (!$permissive) {
-            return result/<u8[]>:err error:invalidEncoding;
+        out ok(b"ok")
+    const dc[] $chars = &doc.to/<dc[]>();
+    let u8[] $out = [];
+    foreach (&chars as &ch) {
+        match (codepointToWin1252Byte(u128FromDc(&ch))) {
+            some($b) => (&mut out).push($b),
+            none => {
+                if (!$permissive) {
+                    throw error:invalidEncoding;
+                }
+            }
         }
     }
-    return result/<u8[]>:ok bufFreeze($out);
+    return $out;
 }
