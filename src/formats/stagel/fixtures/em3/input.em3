@@ -214,11 +214,11 @@ let &temp = "Never copy this.";
 let Secret/<s> $apiSecret = readEnvSecret("DEMO_TOKEN")?;
 relet &!temp = &!apiSecret;
 
-// Trailing `&` binds at the statement level, spawning a background job in a new runtime/renderer process, returning `Job/<T>`, and updating `$%` / `$!`. Parenthesize `(expr &)` to capture the `Job/<T>` handle itself (instead of binding a deferred `$~` value); `$sixtySixJob.wait()?` / `wait` blocks cleanly with no `async`/`await` coloring:
+// Trailing `&` binds at the statement level, spawning an isolated execution session, returning `Job/<T, E>`, and updating `$%` (script-local job ID assigned deterministically in spawn order) and `$!` (kernel-assigned execution-session ID, never a host OS PID). Parenthesize `(expr &)` to capture the `Job` handle itself (instead of binding a deferred `$~` value); `$sixtySixJob.wait()?` / `wait` blocks cleanly with no `async`/`await` coloring:
 let sixtySixJob = (double 33_u32 &);
 
 jobId = $%
-pid = $!
+sessionPid = $!
 sixtySixNode = $sixtySixJob.wait()?;
 
 // Backgrounding a `let` statement (`let s $~res = expr &` == `(let s $~res = expr) &`) requires the `$~` deferred sigil at both declaration and read sites so blocking-on-read variables are visually explicit:
