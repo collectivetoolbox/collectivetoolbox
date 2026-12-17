@@ -61,12 +61,19 @@ use sha2::{Digest, Sha256};
 mod bootstrap_bundler;
 mod converter_chain;
 mod graph_eval;
+mod inline_sub;
 mod limits;
 mod module_encoder;
 mod quota_state;
 mod session;
 mod stager_and_substitutes;
 mod worker;
+
+pub(crate) use inline_sub::{
+    run_substitute_descriptor_inline_with_capability_fn,
+    try_lookup_stager_dcs_routine_substitute,
+};
+pub(crate) use worker::decode_output_bytes_to_dcmstring as worker_decode_output_bytes;
 
 pub use quota_state::{
     CTB_CAPABILITY_YIELD_EXPORT, CTB_EXHAUSTED_EXPORT,
@@ -240,7 +247,8 @@ impl<'a> TokenCursor<'a> {
     }
 
     fn token_fills_role(&self, ch: DcChar, role: DcRole) -> bool {
-        self.resolver.token_fills_role(ch.to_u128(), role)
+        let gid = ch.to_u128();
+        role.matches_canonical(gid) || self.resolver.token_fills_role(gid, role)
     }
 
     fn read_number(&mut self) -> Result<Integer> {

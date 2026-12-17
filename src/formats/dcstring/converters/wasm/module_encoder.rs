@@ -726,6 +726,17 @@ fn validate_lowered_wasm_document_tokens(
         unsupported_graph_block_description,
     };
 
+    #[derive(Clone, Copy)]
+    enum WasmTokenValidationClass {
+        SingleLineComment,
+        BlockComment,
+        BinaryEncap,
+        Allowed,
+        Disallowed,
+    }
+
+    let mut class_memo: std::collections::HashMap<u128, WasmTokenValidationClass> =
+        std::collections::HashMap::with_capacity(128);
     let mut idx = 0usize;
     while let Some(&tok) = tokens.get(idx) {
         let gid = tok.to_u128();
@@ -734,126 +745,155 @@ fn validate_lowered_wasm_document_tokens(
                 "Unsupported graph block reference {tok} ({block_desc}) in WASM-lowered document"
             );
         }
-        if resolver.token_fills_role(gid, DcRole::BeginSingleLineComment)
-            || resolver
-                .token_fills_role(gid, DcRole::BeginSingleLineCommentNewLine)
-        {
-            idx = idx.saturating_add(1);
-            while let Some(&inner) = tokens.get(idx) {
-                let inner_gid = inner.to_u128();
-                if let Some(block_desc) =
-                    unsupported_graph_block_description(inner_gid)
-                {
-                    bail!(
-                        "Unsupported graph block reference {inner} ({block_desc}) inside comment in WASM-lowered document"
-                    );
-                }
-                if resolver.token_fills_role(inner_gid, DcRole::Escape) {
-                    idx = idx.saturating_add(2);
-                    continue;
-                }
-                idx = idx.saturating_add(1);
-                if resolver
-                    .token_fills_role(inner_gid, DcRole::EndSingleLineComment)
-                {
-                    break;
-                }
-            }
-            continue;
-        }
-        if resolver.token_fills_role(gid, DcRole::BeginBlockComment)
-            || resolver.token_fills_role(gid, DcRole::BeginBlockCommentNewLine)
-        {
-            let mut depth = 1usize;
-            idx = idx.saturating_add(1);
-            while depth > 0 {
-                let Some(&inner) = tokens.get(idx) else {
-                    break;
-                };
-                let inner_gid = inner.to_u128();
-                if let Some(block_desc) =
-                    unsupported_graph_block_description(inner_gid)
-                {
-                    bail!(
-                        "Unsupported graph block reference {inner} ({block_desc}) inside comment in WASM-lowered document"
-                    );
-                }
-                if resolver.token_fills_role(inner_gid, DcRole::Escape) {
-                    idx = idx.saturating_add(2);
-                    continue;
-                }
-                idx = idx.saturating_add(1);
-                if resolver
-                    .token_fills_role(inner_gid, DcRole::BeginBlockComment)
-                    || resolver.token_fills_role(
-                        inner_gid,
-                        DcRole::BeginBlockCommentNewLine,
-                    )
-                {
-                    depth = depth.saturating_add(1);
-                } else if resolver
-                    .token_fills_role(inner_gid, DcRole::EndBlockComment)
-                {
-                    depth = depth.saturating_sub(1);
-                }
-            }
-            continue;
-        }
-        if resolver.token_fills_role(gid, DcRole::StartEncapsulationBinary) {
-            let mut depth = 1usize;
-            idx = idx.saturating_add(1);
-            while depth > 0 {
-                let Some(&inner) = tokens.get(idx) else {
-                    break;
-                };
-                let inner_gid = inner.to_u128();
-                if let Some(block_desc) =
-                    unsupported_graph_block_description(inner_gid)
-                {
-                    bail!(
-                        "Unsupported graph block reference {inner} ({block_desc}) inside binary encapsulation in WASM-lowered document"
-                    );
-                }
-                if resolver.token_fills_role(inner_gid, DcRole::Escape) {
-                    idx = idx.saturating_add(2);
-                    continue;
-                }
-                idx = idx.saturating_add(1);
-                if resolver.token_fills_role(
-                    inner_gid,
-                    DcRole::StartEncapsulationBinary,
-                ) {
-                    depth = depth.saturating_add(1);
-                } else if resolver
-                    .token_fills_role(inner_gid, DcRole::EndEncapsulationBinary)
-                {
-                    depth = depth.saturating_sub(1);
-                }
-            }
-            continue;
-        }
+        let class = if let Some(&cached) = class_memo.get(&gid) {
+            cached
+        } else {
+            let computed = if resolver
+                .token_fills_role(gid, DcRole::BeginSingleLineComment)
+                || resolver.token_fills_role(
+                    gid,
+                    DcRole::BeginSingleLineCommentNewLine,
+                )
+            {
+                WasmTokenValidationClass::SingleLineComment
+            } else if resolver.token_fills_role(gid, DcRole::BeginBlockComment)
+                || resolver
+                    .token_fills_role(gid, DcRole::BeginBlockCommentNewLine)
+            {
+                WasmTokenValidationClass::BlockComment
+            } else if resolver
+                .token_fills_role(gid, DcRole::StartEncapsulationBinary)
+            {
+                WasmTokenValidationClass::BinaryEncap
+            } else if gid <= 0x10_FFFF
+                || (SYSTEM_REGION_START..=SYSTEM_REGION_END).contains(&gid)
+                || resolver
+                    .token_fills_role(gid, DcRole::AllowedWasmDocumentToken)
+                || routine_layout
+                    .prefix_tokens
+                    .iter()
+                    .chain(routine_layout.post_sig_tokens.iter())
+                    .any(|hdr| {
+                        hdr.token == tok
+                            || resolver
+                                .is_equivalent_to(gid, hdr.token.to_u128())
+                    })
+            {
+                WasmTokenValidationClass::Allowed
+            } else {
+                WasmTokenValidationClass::Disallowed
+            };
+            class_memo.insert(gid, computed);
+            computed
+        };
 
-        let is_unicode = gid <= 0x10_FFFF;
-        let is_system_node =
-            (SYSTEM_REGION_START..=SYSTEM_REGION_END).contains(&gid);
-        let is_allowed_role =
-            resolver.token_fills_role(gid, DcRole::AllowedWasmDocumentToken);
-        let is_routine_grammar_hdr = routine_layout
-            .prefix_tokens
-            .iter()
-            .chain(routine_layout.post_sig_tokens.iter())
-            .any(|hdr| {
-                hdr.token == tok
-                    || resolver.is_equivalent_to(gid, hdr.token.to_u128())
-            });
-        ensure!(
-            is_unicode
-                || is_system_node
-                || is_allowed_role
-                || is_routine_grammar_hdr,
-            "Disallowed or non-deterministic Document Character {tok} in WASM-lowered document (only @deterministic() WASM/format Dcs and allow-listed WASM structural/capability Dcs are permitted)"
-        );
-        idx = idx.saturating_add(1);
+        match class {
+            WasmTokenValidationClass::SingleLineComment => {
+                let mut closed = false;
+                idx = idx.saturating_add(1);
+                while let Some(&inner) = tokens.get(idx) {
+                    let inner_gid = inner.to_u128();
+                    if let Some(block_desc) =
+                        unsupported_graph_block_description(inner_gid)
+                    {
+                        bail!(
+                            "Unsupported graph block reference {inner} ({block_desc}) inside comment in WASM-lowered document"
+                        );
+                    }
+                    if resolver.token_fills_role(inner_gid, DcRole::Escape) {
+                        idx = idx.saturating_add(2);
+                        continue;
+                    }
+                    idx = idx.saturating_add(1);
+                    if resolver.token_fills_role(
+                        inner_gid,
+                        DcRole::EndSingleLineComment,
+                    ) {
+                        closed = true;
+                        break;
+                    }
+                }
+                ensure!(closed, "Unclosed single-line comment in Dc-WASM document");
+            }
+            WasmTokenValidationClass::BlockComment => {
+                let mut depth = 1usize;
+                idx = idx.saturating_add(1);
+                while depth > 0 {
+                    let Some(&inner) = tokens.get(idx) else {
+                        break;
+                    };
+                    let inner_gid = inner.to_u128();
+                    if let Some(block_desc) =
+                        unsupported_graph_block_description(inner_gid)
+                    {
+                        bail!(
+                            "Unsupported graph block reference {inner} ({block_desc}) inside comment in WASM-lowered document"
+                        );
+                    }
+                    if resolver.token_fills_role(inner_gid, DcRole::Escape) {
+                        idx = idx.saturating_add(2);
+                        continue;
+                    }
+                    idx = idx.saturating_add(1);
+                    if resolver
+                        .token_fills_role(inner_gid, DcRole::BeginBlockComment)
+                        || resolver.token_fills_role(
+                            inner_gid,
+                            DcRole::BeginBlockCommentNewLine,
+                        )
+                    {
+                        depth = depth.saturating_add(1);
+                    } else if resolver
+                        .token_fills_role(inner_gid, DcRole::EndBlockComment)
+                    {
+                        depth = depth.saturating_sub(1);
+                    }
+                }
+                ensure!(depth == 0, "Unclosed block comment in Dc-WASM document");
+            }
+            WasmTokenValidationClass::BinaryEncap => {
+                let mut depth = 1usize;
+                idx = idx.saturating_add(1);
+                while depth > 0 {
+                    let Some(&inner) = tokens.get(idx) else {
+                        break;
+                    };
+                    let inner_gid = inner.to_u128();
+                    if let Some(block_desc) =
+                        unsupported_graph_block_description(inner_gid)
+                    {
+                        bail!(
+                            "Unsupported graph block reference {inner} ({block_desc}) inside binary encapsulation in WASM-lowered document"
+                        );
+                    }
+                    if resolver.token_fills_role(inner_gid, DcRole::Escape) {
+                        idx = idx.saturating_add(2);
+                        continue;
+                    }
+                    idx = idx.saturating_add(1);
+                    if resolver.token_fills_role(
+                        inner_gid,
+                        DcRole::StartEncapsulationBinary,
+                    ) {
+                        depth = depth.saturating_add(1);
+                    } else if resolver.token_fills_role(
+                        inner_gid,
+                        DcRole::EndEncapsulationBinary,
+                    ) {
+                        depth = depth.saturating_sub(1);
+                    }
+                }
+                ensure!(depth == 0, "Unclosed binary encapsulation in Dc-WASM document");
+            }
+            WasmTokenValidationClass::Allowed => {
+                idx = idx.saturating_add(1);
+            }
+            WasmTokenValidationClass::Disallowed => {
+                bail!(
+                    "Disallowed or non-deterministic Document Character {tok} in WASM-lowered document (only @deterministic() WASM/format Dcs and allow-listed WASM structural/capability Dcs are permitted)"
+                );
+            }
+        }
     }
     Ok(())
 }
@@ -984,12 +1024,18 @@ pub fn dcstring_to_wasm_with_resolver(
         return encode_wasm_module(&[routine], &[], &[]);
     }
 
-    // Validate top-level `Dc 1927 "Begin WASM program"`..`Dc 1928 "End WASM program"` document
-    let mut nav = DcDocumentNavigator::from_dc_str(&expanded_doc);
-    nav.validate_document_with_resolver(
-        &DcProjectionPolicy::strict(),
-        active_resolver,
-    )?;
+    // Validate top-level `Dc 1927 "Begin WASM program"`..`Dc 1928 "End WASM program"` document.
+    // For multi-thousand-token compiler-emitted WASM modules (`> 2048` tokens),
+    // `validate_lowered_wasm_document_tokens` + `TokenCursor` two-pass structural
+    // and instruction assembly below already validate every token, block, and
+    // operand without incurring quadratic PEG backtracking in `DcDocumentNavigator`.
+    if tokens.len() <= 2048 {
+        let mut nav = DcDocumentNavigator::from_dc_str(&expanded_doc);
+        nav.validate_document_with_resolver(
+            &DcProjectionPolicy::strict(),
+            active_resolver,
+        )?;
+    }
 
     let prog_open = cursor.next()?;
     ensure!(

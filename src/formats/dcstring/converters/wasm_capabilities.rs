@@ -478,7 +478,56 @@ fn eval_system_graph_query(
         .with_max_session_output_bytes(DC_1939_MAX_OUTPUT_BYTES)
         .with_max_capability_payload_bytes(DC_1939_MAX_OUTPUT_BYTES);
 
-    let out_doc: DcMstring = if let Some(mut dc1939_session) =
+    let out_doc: DcMstring = if let Some((desc, most_recent)) =
+        super::wasm::try_lookup_stager_dcs_routine_substitute(
+            DC_MINIMAL_SYSTEM_GRAPH_QUERY,
+            routine_res,
+            backend,
+        )
+    {
+        let child_depth = depth.saturating_add(1);
+        let (out_bytes, _, _, _) =
+            super::wasm::run_substitute_descriptor_inline_with_capability_fn(
+                desc,
+                query_input.payload_bytes(),
+                most_recent,
+                dc1939_limits,
+                &mut |req_bytes: &[u8]| -> Result<Vec<u8>> {
+                    let req_chars: Vec<DcChar> =
+                        if let Ok(dc_str) = DcStr::from_bytes(req_bytes) {
+                            dc_str.chars().collect()
+                        } else {
+                            super::wasm::worker_decode_output_bytes(req_bytes)?
+                                .to_dc_string()?
+                                .chars()
+                                .collect()
+                        };
+                    let resp = eval_pure_graph_capability_tokens_with_backend(
+                        &req_chars,
+                        raw_backing_res,
+                        None,
+                        child_depth,
+                        backend,
+                    )?;
+                    Ok(resp.payload_bytes().to_vec())
+                },
+            )?;
+        if let Ok(dc_str) = DcStr::from_bytes(&out_bytes) {
+            let mut pure_dctf = DcMstring::with_capacity(
+                crate::dc_mixed::DCMM_HEADER_LEN.saturating_add(dc_str.len()),
+            );
+            pure_dctf.push_dc_str(dc_str);
+            pure_dctf
+        } else {
+            let doc = super::wasm::worker_decode_output_bytes(&out_bytes)?;
+            let dc_str = doc.to_dc_string()?;
+            let mut pure_dctf = DcMstring::with_capacity(
+                crate::dc_mixed::DCMM_HEADER_LEN.saturating_add(dc_str.len()),
+            );
+            pure_dctf.push_dc_str(&dc_str);
+            pure_dctf
+        }
+    } else if let Some(mut dc1939_session) =
         super::wasm::instantiate_graph_stager_dcs_routine_session_with_limits_and_backend(
             DC_MINIMAL_SYSTEM_GRAPH_QUERY,
             &query_input,
@@ -614,6 +663,38 @@ fn can_use_cached_pure_wasm_result(
     cached.peak_memory_pages <= max_mem && cached.peak_table_elements <= max_tbl
 }
 
+fn try_fast_split_canonical_wasm_program(rest: &[DcChar]) -> Option<usize> {
+    use ctb_formats_dcdata::dc::{
+        DC_BEGIN_WASM_PROGRAM, DC_END_WASM_PROGRAM,
+        DC_QUOTE_FOLLOWING_DC_AS_ATOM,
+    };
+
+    if rest.first().copied() != Some(DC_BEGIN_WASM_PROGRAM) {
+        return None;
+    }
+    let mut depth = 0usize;
+    let mut idx = 0usize;
+    while let Some(&ch) = rest.get(idx) {
+        if ch == DC_ESCAPE || ch == DC_QUOTE_FOLLOWING_DC_AS_ATOM {
+            idx = idx.saturating_add(2);
+            continue;
+        }
+        idx = idx.saturating_add(1);
+        if ch == DC_BEGIN_WASM_PROGRAM {
+            depth = depth.saturating_add(1);
+        } else if ch == DC_END_WASM_PROGRAM {
+            depth = depth.saturating_sub(1);
+            if depth == 0 {
+                if rest.get(idx) == Some(&DC_BEGIN_LITERAL) {
+                    return Some(idx);
+                }
+                return None;
+            }
+        }
+    }
+    None
+}
+
 fn eval_execute_pure_wasm(
     rest: &[DcChar],
     resolver: &dyn SyntaxRuleResolver,
@@ -638,38 +719,52 @@ fn eval_execute_pure_wasm(
         None => resolver,
     };
 
-    let mut rest_dc_str = DcString::new();
-    for &ch in rest {
-        rest_dc_str.push(ch);
-    }
-    let mut nav = DcDocumentNavigator::from_dc_str(&rest_dc_str);
-    let start_pos = nav.position();
-    let mut ctx = SyntaxEvalContext::new(env_res, None);
-    let matched_prog = nav.eval_term_single(
-        &SyntaxTerm::NamedConstruct {
-            name: "wasm_program".to_owned(),
-            subtype: None,
-            capture_var: None,
-        },
-        &mut ctx,
-    )?;
-    if !matched_prog || ctx.has_errors || nav.position() <= start_pos {
-        return Ok(encode_capability_error_record(
-            "Invalid [wasm_program] operand in Dc 1940 capability request",
-        ));
-    }
-    let prog_end = nav.position();
-    let prog_u128s =
-        nav.read_tokens_in_span(DcByteSpan::new(start_pos, prog_end))?;
-    let mut wasm_dc_str = DcString::new();
-    for tok in &prog_u128s {
-        wasm_dc_str.push(DcChar::from_u128(*tok));
-    }
-
-    let Some(str_slice) = rest.get(prog_u128s.len()..) else {
-        return Ok(encode_capability_error_record(
-            "Expected valid [string] input operand after [wasm_program] in Dc 1940",
-        ));
+    let (wasm_dc_str, str_slice) = if let Some(fast_prog_len) =
+        try_fast_split_canonical_wasm_program(rest)
+        && let (Some(prog_slice), Some(tail_slice)) =
+            (rest.get(..fast_prog_len), rest.get(fast_prog_len..))
+    {
+        let mut s = DcString::with_capacity(prog_slice.len().saturating_mul(4));
+        for &ch in prog_slice {
+            s.push(ch);
+        }
+        (s, tail_slice)
+    } else {
+        let mut rest_dc_str =
+            DcString::with_capacity(rest.len().saturating_mul(4));
+        for &ch in rest {
+            rest_dc_str.push(ch);
+        }
+        let mut nav = DcDocumentNavigator::from_dc_str(&rest_dc_str);
+        let start_pos = nav.position();
+        let mut ctx = SyntaxEvalContext::new(env_res, None);
+        let matched_prog = nav.eval_term_single(
+            &SyntaxTerm::NamedConstruct {
+                name: "wasm_program".to_owned(),
+                subtype: None,
+                capture_var: None,
+            },
+            &mut ctx,
+        )?;
+        if !matched_prog || ctx.has_errors || nav.position() <= start_pos {
+            return Ok(encode_capability_error_record(
+                "Invalid [wasm_program] operand in Dc 1940 capability request",
+            ));
+        }
+        let prog_end = nav.position();
+        let prog_u128s =
+            nav.read_tokens_in_span(DcByteSpan::new(start_pos, prog_end))?;
+        let mut s =
+            DcString::with_capacity(prog_u128s.len().saturating_mul(4));
+        for tok in &prog_u128s {
+            s.push(DcChar::from_u128(*tok));
+        }
+        let Some(tail_slice) = rest.get(prog_u128s.len()..) else {
+            return Ok(encode_capability_error_record(
+                "Expected valid [string] input operand after [wasm_program] in Dc 1940",
+            ));
+        };
+        (s, tail_slice)
     };
     let raw_child_input =
         match decode_dc_1940_string_literal_payload(str_slice, env_res) {

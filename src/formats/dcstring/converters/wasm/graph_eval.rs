@@ -92,6 +92,18 @@ pub(super) fn expand_graph_wasm_shorthands(
         shorthand: Option<DcShorthand>,
     }
 
+    #[derive(Clone, Copy)]
+    enum CachedShortDisposition<'a> {
+        EscapeOrQuote,
+        Helper(Option<u128>, &'a [DcShorthand]),
+        Plain { opens_prog: bool, closes_prog: bool },
+    }
+
+    let opt_sg = resolver.seed_graph();
+    let mut short_memo: std::collections::HashMap<
+        DcShorthand,
+        CachedShortDisposition<'_>,
+    > = std::collections::HashMap::with_capacity(128);
     let mut visited_nodes = std::collections::HashSet::new();
     let mut visited_shorthands = std::collections::HashSet::new();
     let mut wasm_prog_depth = 0usize;
@@ -117,28 +129,13 @@ pub(super) fn expand_graph_wasm_shorthands(
         let gid = sh
             .to_global_id()
             .map_err(|e| anyhow!("Invalid graph WASM shorthand {sh}: {e}"))?;
-        if resolver.token_fills_role(gid, DcRole::Escape)
-            || resolver.token_fills_role(gid, DcRole::QuoteFollowingDcAsAtom)
-        {
-            out_doc.push_char(DcChar::from_u128(gid));
-            let escaped_sh = frame.iter.next().copied().context(
-                "Dangling escape or atom quote in graph WASM definition",
-            )?;
-            let escaped_gid = escaped_sh.to_global_id().map_err(|e| {
-                anyhow!(
-                    "Invalid escaped graph WASM shorthand {escaped_sh}: {e}"
-                )
-            })?;
-            out_doc.push_char(DcChar::from_u128(escaped_gid));
-            continue;
-        }
         if let DcShorthand::Long(node_id) = sh {
             if let Some(block_desc) = ctb_storage_minimal::global_graph_layout::unsupported_graph_block_description(node_id) {
                 bail!(
                     "Graph WASM helper or value reference l{node_id} targets unsupported graph block ({block_desc})"
                 );
             }
-            let Some(sg) = resolver.seed_graph() else {
+            let Some(sg) = opt_sg else {
                 bail!(
                     "Graph WASM helper or value reference l{node_id} requires a seed graph snapshot on the active SyntaxRuleResolver"
                 );
@@ -153,7 +150,7 @@ pub(super) fn expand_graph_wasm_shorthands(
             let Some(node) = sg.get_active_node(node_id) else {
                 if sg.retracted_by(node_id).is_some() {
                     bail!(
-                        "Graph WASM helper or value node l{node_id} was retracted in the active System graph snapshot"
+                        "Graph WASM helper or value node l{node_id} was retracted in the System graph snapshot"
                     );
                 }
                 bail!(
@@ -215,65 +212,111 @@ pub(super) fn expand_graph_wasm_shorthands(
             });
             continue;
         }
-        if matches!(sh, DcShorthand::Short(_) | DcShorthand::Format(_))
-            && !is_non_helper_wasm_stream_token(gid, resolver)
-        {
-            if let Some(sg) = resolver.seed_graph() {
-                if let Some((opt_node_id, helper_tokens)) =
-                    sg.resolve_wasm_helper_shorthand(sh)?
-                {
-                    ensure!(
-                        visited_shorthands.insert(sh),
-                        "Cycle detected while expanding graph WASM helper shorthand {sh}"
-                    );
-                    if let Some(nid) = opt_node_id {
-                        ensure!(
-                            visited_nodes.insert(nid),
-                            "Cycle detected while expanding graph WASM helper node l{nid}"
-                        );
-                    }
-                    let child_tokens = strip_nested_wasm_program_delimiters(
-                        helper_tokens,
-                        wasm_prog_depth,
-                        resolver,
-                    );
-                    frames.push(WasmExpansionFrame {
-                        iter: child_tokens.iter(),
-                        node_id: opt_node_id,
-                        shorthand: Some(sh),
-                    });
-                    continue;
-                }
-            } else if let Some(def_tokens) =
-                resolver.resolve_wasm_definition_tokens(gid)
+
+        let disp = if let Some(&cached) = short_memo.get(&sh) {
+            cached
+        } else {
+            let computed = if resolver.token_fills_role(gid, DcRole::Escape)
+                || resolver.token_fills_role(gid, DcRole::QuoteFollowingDcAsAtom)
             {
+                CachedShortDisposition::EscapeOrQuote
+            } else if matches!(sh, DcShorthand::Short(_) | DcShorthand::Format(_))
+                && !is_non_helper_wasm_stream_token(gid, resolver)
+            {
+                if let Some(sg) = opt_sg {
+                    if let Some((opt_node_id, helper_tokens)) =
+                        sg.resolve_wasm_helper_shorthand(sh)?
+                    {
+                        CachedShortDisposition::Helper(opt_node_id, helper_tokens)
+                    } else {
+                        CachedShortDisposition::Plain {
+                            opens_prog: resolver
+                                .token_fills_role(gid, DcRole::BeginWasmProgram)
+                                || resolver
+                                    .token_fills_role(gid, DcRole::BeginLiteral),
+                            closes_prog: resolver
+                                .token_fills_role(gid, DcRole::EndWasmProgram)
+                                || resolver
+                                    .token_fills_role(gid, DcRole::EndLiteral),
+                        }
+                    }
+                } else if let Some(def_tokens) =
+                    resolver.resolve_wasm_definition_tokens(gid)
+                {
+                    CachedShortDisposition::Helper(None, def_tokens)
+                } else {
+                    CachedShortDisposition::Plain {
+                        opens_prog: resolver
+                            .token_fills_role(gid, DcRole::BeginWasmProgram)
+                            || resolver
+                                .token_fills_role(gid, DcRole::BeginLiteral),
+                        closes_prog: resolver
+                            .token_fills_role(gid, DcRole::EndWasmProgram)
+                            || resolver
+                                .token_fills_role(gid, DcRole::EndLiteral),
+                    }
+                }
+            } else {
+                CachedShortDisposition::Plain {
+                    opens_prog: resolver
+                        .token_fills_role(gid, DcRole::BeginWasmProgram)
+                        || resolver.token_fills_role(gid, DcRole::BeginLiteral),
+                    closes_prog: resolver
+                        .token_fills_role(gid, DcRole::EndWasmProgram)
+                        || resolver.token_fills_role(gid, DcRole::EndLiteral),
+                }
+            };
+            short_memo.insert(sh, computed);
+            computed
+        };
+
+        match disp {
+            CachedShortDisposition::EscapeOrQuote => {
+                out_doc.push_char(DcChar::from_u128(gid));
+                let escaped_sh = frame.iter.next().copied().context(
+                    "Dangling escape or atom quote in graph WASM definition",
+                )?;
+                let escaped_gid = escaped_sh.to_global_id().map_err(|e| {
+                    anyhow!(
+                        "Invalid escaped graph WASM shorthand {escaped_sh}: {e}"
+                    )
+                })?;
+                out_doc.push_char(DcChar::from_u128(escaped_gid));
+            }
+            CachedShortDisposition::Helper(opt_node_id, helper_tokens) => {
                 ensure!(
                     visited_shorthands.insert(sh),
                     "Cycle detected while expanding graph WASM helper shorthand {sh}"
                 );
+                if let Some(nid) = opt_node_id {
+                    ensure!(
+                        visited_nodes.insert(nid),
+                        "Cycle detected while expanding graph WASM helper node l{nid}"
+                    );
+                }
                 let child_tokens = strip_nested_wasm_program_delimiters(
-                    def_tokens,
+                    helper_tokens,
                     wasm_prog_depth,
                     resolver,
                 );
                 frames.push(WasmExpansionFrame {
                     iter: child_tokens.iter(),
-                    node_id: None,
+                    node_id: opt_node_id,
                     shorthand: Some(sh),
                 });
-                continue;
+            }
+            CachedShortDisposition::Plain {
+                opens_prog,
+                closes_prog,
+            } => {
+                if opens_prog {
+                    wasm_prog_depth = wasm_prog_depth.saturating_add(1);
+                } else if closes_prog {
+                    wasm_prog_depth = wasm_prog_depth.saturating_sub(1);
+                }
+                expanded_dc_str.push(DcChar::from_u128(gid));
             }
         }
-        if resolver.token_fills_role(gid, DcRole::BeginWasmProgram)
-            || resolver.token_fills_role(gid, DcRole::BeginLiteral)
-        {
-            wasm_prog_depth = wasm_prog_depth.saturating_add(1);
-        } else if resolver.token_fills_role(gid, DcRole::EndWasmProgram)
-            || resolver.token_fills_role(gid, DcRole::EndLiteral)
-        {
-            wasm_prog_depth = wasm_prog_depth.saturating_sub(1);
-        }
-        expanded_dc_str.push(DcChar::from_u128(gid));
     }
     let parsed_mstr = DcMstring::from_dc_str_with_policy_and_resolver(
         &expanded_dc_str,

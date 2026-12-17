@@ -121,7 +121,10 @@ fn configure_store_limits(
     write_store_global_u64(store, addrs.phys_max_table_elems, phys_max_tbl);
 }
 
-fn configure_vm_limits(vm: &mut SubstituteVm, limits: &DcWasmResourceLimits) {
+pub(super) fn configure_vm_limits(
+    vm: &mut SubstituteVm,
+    limits: &DcWasmResourceLimits,
+) {
     // Reason for fallback: on hypothetical >64-bit usize platforms, values above u64::MAX
     // saturate to u64::MAX in the 64-bit VM resource ceiling.
     vm.max_mem_pages =
@@ -140,7 +143,7 @@ fn configure_vm_limits(vm: &mut SubstituteVm, limits: &DcWasmResourceLimits) {
         u64::try_from(limits.physical_max_table_elements).unwrap_or(u64::MAX);
 }
 
-trait HostLinearMemory {
+pub(super) trait HostLinearMemory {
     fn mem_page_count(&mut self) -> usize;
     fn mem_load(&self, offset: usize, len: usize) -> Result<Vec<u8>>;
     fn mem_store(&mut self, offset: usize, bytes: &[u8]) -> Result<()>;
@@ -190,7 +193,7 @@ impl HostLinearMemory for WasmLinearMemory {
     }
 }
 
-fn read_output_mailbox_header_from_mem<M: HostLinearMemory>(
+pub(super) fn read_output_mailbox_header_from_mem<M: HostLinearMemory>(
     mem: &M,
 ) -> Result<(usize, usize)> {
     let hdr = mem.mem_load(8, 8).map_err(|e| {
@@ -212,7 +215,7 @@ fn read_output_mailbox_header_from_mem<M: HostLinearMemory>(
     clippy::too_many_arguments,
     reason = "Shared mailbox write and growth helper across WASM and substitute engines"
 )]
-fn write_input_on_memory<M: HostLinearMemory>(
+pub(super) fn write_input_on_memory<M: HostLinearMemory>(
     mem: &mut M,
     input_ptr: usize,
     payload: &[u8],
@@ -254,7 +257,7 @@ fn write_input_on_memory<M: HostLinearMemory>(
     Ok(new_total_store_pages)
 }
 
-fn apply_capability_response_on_memory<M: HostLinearMemory>(
+pub(super) fn apply_capability_response_on_memory<M: HostLinearMemory>(
     mem: &mut M,
     base_io_offset: usize,
     response_bytes: &[u8],
@@ -348,7 +351,7 @@ fn reset_output_mailbox_on_mem<M: HostLinearMemory>(
     }
 }
 
-fn last_nonzero_memory_end_on_slice(slice: &[u8]) -> usize {
+pub(super) fn last_nonzero_memory_end_on_slice(slice: &[u8]) -> usize {
     // Reason for fallback: an all-zero initial memory has 0 nonzero bytes written.
     slice
         .iter()
@@ -356,7 +359,7 @@ fn last_nonzero_memory_end_on_slice(slice: &[u8]) -> usize {
         .map_or(0, |idx| idx.saturating_add(1))
 }
 
-fn map_start_section_error(
+pub(super) fn map_start_section_error(
     exhausted: i32,
     interrupted_op: u64,
     limit: u64,

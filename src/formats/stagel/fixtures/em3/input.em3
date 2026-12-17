@@ -302,7 +302,7 @@ $writtenOnce = true;
 goto makeFile; // only writes the file once. Labels can also be numbers (BASIC-style) when definite-init is respected:
 10: CONST U32 FIVE = 5_U32.
 
-// Note that makinge a file returns a File, which in Collective Toolbox workspace environment would typically be backed by a Node representing the data with graph statements relating its enclosing directories to it and its name (basically "links" in the hardlink/Unix sense).
+// Note that making a file returns a File, which in Collective Toolbox workspace environment would typically be backed by a Node representing the data with graph statements relating its enclosing directories to it and its name (basically "links" in the hardlink/Unix sense).
 echo "a" -> "example.txt"
 
 // Creates an anonymous node in the current graph with no path when nothing follows spaced `->`:
