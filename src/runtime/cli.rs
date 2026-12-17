@@ -447,6 +447,30 @@ mod tests {
             loaded_wat.detected_format,
             ctb_utilities::FormatId::WebAssemblyText
         );
+
+        let loaded_win1252 = load_document(
+            b"\x80100 caf\xe9",
+            Some("price.win1252"),
+            None,
+            false,
+        )?;
+        assert_eq!(
+            loaded_win1252.detected_format,
+            ctb_utilities::FormatId::Win1252
+        );
+        assert_eq!(loaded_win1252.document.to_string(), "\u{20ac}100 caf\u{00e9}");
+
+        let loaded_safe_ascii = load_document(
+            b"A\r\nB\n",
+            None,
+            Some(SupportedDcInputFormat::AsciiSafeSubset),
+            false,
+        )?;
+        assert_eq!(
+            loaded_safe_ascii.detected_format,
+            ctb_utilities::FormatId::AsciiSafeSubset
+        );
+        assert_eq!(loaded_safe_ascii.document.to_string(), "A\nB\n");
         Ok(())
     }
 
