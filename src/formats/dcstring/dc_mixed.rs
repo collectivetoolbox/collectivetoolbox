@@ -760,7 +760,17 @@ impl DcMstring {
         full.extend_from_slice(&DCMM_MAGIC);
         full.extend_from_slice(&DCMM_UUID);
         full.extend_from_slice(payload);
-        Self::from_bytes(full)
+        match Self::from_bytes(full) {
+            Ok(mst) => Ok(mst),
+            Err(mixed_err) => {
+                if let Ok(dc_str) = DcStr::from_bytes(payload)
+                    && let Ok(mst) = Self::from_dc_str(dc_str)
+                {
+                    return Ok(mst);
+                }
+                Err(mixed_err)
+            }
+        }
     }
 
     /// Validates an owned `Vec<u8>` as `DcMixed` using `policy` and wraps it in `DcMstring`.

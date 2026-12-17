@@ -470,13 +470,53 @@ fn eval_raw_only_capability_dctf(
     } else {
         sg
     };
-    match eval_direct_raw_system_graph_query_tokens(target_sg, max_pin, q_rest)
-    {
-        Ok(resp) => encode_tokens_dctf(&resp),
-        Err(err) => {
-            encode_tokens_dctf(&encode_error_record_tokens(&err.to_string()))
+    const MAX_RAW_DC_1961_CACHE_ENTRIES: usize =
+        if cfg!(target_pointer_width = "32") {
+            4096
+        } else {
+            65_536
+        };
+    const MAX_RAW_DC_1961_REQ_TOKENS: usize = 512;
+    const MAX_RAW_DC_1961_RESP_BYTES: usize = 2 * 1024 * 1024;
+    type RawDc1961Key = (u64, Option<u128>, Vec<u128>);
+    static RAW_DC_1961_DCTF_CACHE: std::sync::OnceLock<
+        std::sync::RwLock<std::collections::HashMap<RawDc1961Key, Arc<[u8]>>>,
+    > = std::sync::OnceLock::new();
+
+    let cache_key = (q_rest.len() <= MAX_RAW_DC_1961_REQ_TOKENS)
+        .then(|| (target_sg.instance_id(), max_pin, q_rest.to_vec()));
+    if let Some(ref key) = cache_key {
+        let cache = RAW_DC_1961_DCTF_CACHE.get_or_init(|| {
+            std::sync::RwLock::new(std::collections::HashMap::new())
+        });
+        if let Ok(guard) = cache.read()
+            && let Some(hit) = guard.get(key)
+        {
+            return hit.to_vec();
         }
     }
+    let encoded =
+        match eval_direct_raw_system_graph_query_tokens(target_sg, max_pin, q_rest)
+        {
+            Ok(resp) => encode_tokens_dctf(&resp),
+            Err(err) => {
+                encode_tokens_dctf(&encode_error_record_tokens(&err.to_string()))
+            }
+        };
+    if let Some(key) = cache_key
+        && encoded.len() <= MAX_RAW_DC_1961_RESP_BYTES
+    {
+        let cache = RAW_DC_1961_DCTF_CACHE.get_or_init(|| {
+            std::sync::RwLock::new(std::collections::HashMap::new())
+        });
+        if let Ok(mut guard) = cache.write() {
+            if guard.len() >= MAX_RAW_DC_1961_CACHE_ENTRIES {
+                guard.clear();
+            }
+            guard.insert(key, Arc::from(encoded.as_slice()));
+        }
+    }
+    encoded
 }
 
 /// Services a `DirectRawQueryOfSystemBlockOfGlobalGraph` (`Dc 1961`) or

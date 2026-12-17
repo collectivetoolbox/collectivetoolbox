@@ -788,13 +788,19 @@ fn unpack_instrumenter_mailbox_output(out: &[u8]) -> Result<Vec<u8>> {
     }
 }
 
-fn resolve_instrumenter_target(
+fn resolve_instrumenter_dc_id(
     sg: &ctb_formats_dcdata::seed_graph::SeedGraphIndex,
-) -> ctb_formats_dcdata::seed_graph::SystemWasmSubstituteTarget {
-    use ctb_formats_dcdata::seed_graph::{
-        SystemWasmSubstituteTarget, SystemWasmSubstituteTargetKind,
-    };
-    use ctb_storage_minimal::shorthand::DcShorthand;
+) -> u128 {
+    type Key = (u64, Option<u128>);
+    static CACHE: OnceLock<Mutex<HashMap<Key, u128>>> = OnceLock::new();
+
+    let key: Key = (sg.instance_id(), sg.system_block_most_recent_node_id());
+    let map = CACHE.get_or_init(|| Mutex::new(HashMap::new()));
+    if let Ok(guard) = map.lock()
+        && let Some(&cached) = guard.get(&key)
+    {
+        return cached;
+    }
 
     let ns = [
         "std".to_owned(),
@@ -813,6 +819,33 @@ fn resolve_instrumenter_target(
         // Reason for fallback: permanent allocated entity ID of
         // `std/runtime/wasm_quota_v3::instrumentWasmModuleMailbox` in the bundled seed graph.
         .unwrap_or(DEFAULT_INSTRUMENT_MAILBOX_DC_ID);
+    if let Ok(mut guard) = map.lock() {
+        if guard.len() >= 128 {
+            guard.clear();
+        }
+        guard.insert(key, dc_id);
+    }
+    dc_id
+}
+
+pub(super) fn is_stage1_quota_instrumenter_routine_dc(
+    routine_dc: crate::DcChar,
+    sg: &ctb_formats_dcdata::seed_graph::SeedGraphIndex,
+) -> bool {
+    let gid = routine_dc.to_u128();
+    gid == DEFAULT_INSTRUMENT_MAILBOX_DC_ID
+        || gid == resolve_instrumenter_dc_id(sg)
+}
+
+fn resolve_instrumenter_target(
+    sg: &ctb_formats_dcdata::seed_graph::SeedGraphIndex,
+) -> ctb_formats_dcdata::seed_graph::SystemWasmSubstituteTarget {
+    use ctb_formats_dcdata::seed_graph::{
+        SystemWasmSubstituteTarget, SystemWasmSubstituteTargetKind,
+    };
+    use ctb_storage_minimal::shorthand::DcShorthand;
+
+    let dc_id = resolve_instrumenter_dc_id(sg);
     SystemWasmSubstituteTarget {
         subject: DcShorthand::from_global_id(dc_id),
         global_id: dc_id,
@@ -881,11 +914,11 @@ fn cold_boot_self_finalized_instrumenter(
 pub fn instrument_wasm_module_bytes(
     wasm_bytes: &[u8],
 ) -> Result<InstrumentedWasmModule> {
-    const MAX_CACHED_MODULE_BYTES: usize = 4 * 1024 * 1024;
+    const MAX_CACHED_MODULE_BYTES: usize = 16 * 1024 * 1024;
     const MAX_CACHE_ENTRIES: usize = if cfg!(target_pointer_width = "32") {
         16
     } else {
-        64
+        128
     };
     static CACHE: OnceLock<Mutex<HashMap<[u8; 32], Arc<InstrumentedWasmModule>>>> =
         OnceLock::new();

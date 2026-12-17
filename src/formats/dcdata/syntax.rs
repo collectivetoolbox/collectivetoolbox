@@ -86,7 +86,12 @@ impl DatasetRuleResolver {
 static DEFAULT_RESOLVER: LazyLock<Arc<DatasetRuleResolver>> =
     LazyLock::new(|| Arc::new(DatasetRuleResolver::load()));
 
-const MAX_HISTORICAL_RESOLVER_CACHE_ENTRIES: usize = 2;
+const MAX_HISTORICAL_RESOLVER_CACHE_ENTRIES: usize =
+    if cfg!(target_pointer_width = "32") {
+        2
+    } else {
+        12
+    };
 
 static REGISTERED_HISTORICAL_RESOLVERS: LazyLock<
     std::sync::Mutex<std::collections::HashMap<u128, Arc<DatasetRuleResolver>>>,

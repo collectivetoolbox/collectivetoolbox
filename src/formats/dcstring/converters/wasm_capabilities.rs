@@ -115,7 +115,7 @@ const MAX_SYSTEM_GRAPH_QUERY_CACHE_ENTRIES: usize =
     };
 
 static PURE_WASM_BYTECODE_CACHE: OnceLock<
-    Mutex<HashMap<CompiledWasmCacheKey, Arc<Vec<u8>>>>,
+    Mutex<HashMap<CompiledWasmCacheKey, (Arc<Vec<u8>>, [u8; 32])>>,
 > = OnceLock::new();
 
 static PURE_WASM_RESULT_CACHE: OnceLock<
@@ -123,6 +123,10 @@ static PURE_WASM_RESULT_CACHE: OnceLock<
 > = OnceLock::new();
 
 fn fingerprint_seed_graph(sg: Option<&SeedGraphIndex>) -> SeedGraphFingerprint {
+    type FastKey = (u64, bool, Option<u128>, usize);
+    static CACHE: OnceLock<std::sync::RwLock<HashMap<FastKey, SeedGraphFingerprint>>> =
+        OnceLock::new();
+
     let Some(index) = sg else {
         return SeedGraphFingerprint {
             synthetic_instance_id: 0,
@@ -131,12 +135,24 @@ fn fingerprint_seed_graph(sg: Option<&SeedGraphIndex>) -> SeedGraphFingerprint {
             tail_digest: [0u8; 32],
         };
     };
-    let synthetic_instance_id = if index.is_pure_bundled_system_snapshot() {
+    let is_pure_bundled = index.is_pure_bundled_system_snapshot();
+    let watermark = index.system_block_most_recent_node_id();
+    let nodes = index.nodes();
+    let fast_key: FastKey =
+        (index.instance_id(), is_pure_bundled, watermark, nodes.len());
+    let cache =
+        CACHE.get_or_init(|| std::sync::RwLock::new(HashMap::new()));
+    if let Ok(guard) = cache.read()
+        && let Some(hit) = guard.get(&fast_key)
+    {
+        return hit.clone();
+    }
+
+    let synthetic_instance_id = if is_pure_bundled {
         0
     } else {
         index.instance_id()
     };
-    let nodes = index.nodes();
     let mut hasher = Sha256::new();
     for sample in [nodes.first(), nodes.get(nodes.len() >> 1), nodes.last()]
         .into_iter()
@@ -152,12 +168,19 @@ fn fingerprint_seed_graph(sg: Option<&SeedGraphIndex>) -> SeedGraphFingerprint {
             }
         }
     }
-    SeedGraphFingerprint {
+    let fp = SeedGraphFingerprint {
         synthetic_instance_id,
-        watermark: index.system_block_most_recent_node_id(),
+        watermark,
         node_count: nodes.len(),
         tail_digest: hasher.finalize().into(),
+    };
+    if let Ok(mut guard) = cache.write() {
+        if guard.len() >= 256 {
+            guard.clear();
+        }
+        guard.insert(fast_key, fp.clone());
     }
+    fp
 }
 
 /// Encodes `chars` as a typed `[string]` literal
@@ -274,7 +297,7 @@ struct CachedSystemGraphQueryKey {
 }
 
 static SYSTEM_GRAPH_QUERY_CACHE: OnceLock<
-    Mutex<HashMap<CachedSystemGraphQueryKey, Arc<Vec<DcChar>>>>,
+    Mutex<HashMap<CachedSystemGraphQueryKey, Arc<DcMstring>>>,
 > = OnceLock::new();
 
 fn eval_direct_raw_system_graph_query(
@@ -282,6 +305,13 @@ fn eval_direct_raw_system_graph_query(
     resolver: &dyn SyntaxRuleResolver,
     explicit_pin: Option<u128>,
 ) -> Result<DcMstring> {
+    const MAX_RAW_QUERY_REQ_TOKENS: usize = 512;
+    const MAX_RAW_QUERY_RESP_BYTES: usize = 2 * 1024 * 1024;
+    type RawPayloadKey = (u64, Option<u128>, Vec<u128>);
+    static RAW_PAYLOAD_CACHE: OnceLock<
+        std::sync::RwLock<HashMap<RawPayloadKey, Arc<DcMstring>>>,
+    > = OnceLock::new();
+
     let Some(sg) = resolver.seed_graph() else {
         return Ok(encode_capability_error_record(
             "Missing SeedGraphIndex snapshot for raw System graph query",
@@ -294,7 +324,7 @@ fn eval_direct_raw_system_graph_query(
         return Ok(encode_capability_error_record(
             "Dc 1938 pin exceeds active System graph snapshot",
         ));
-    }
+    };
     let is_pure_bundled = sg.is_pure_bundled_system_snapshot();
     let target_sg: &SeedGraphIndex = if is_pure_bundled
         && let Some(pin_id) = explicit_pin
@@ -316,6 +346,19 @@ fn eval_direct_raw_system_graph_query(
         sg
     };
     let rest_u128s: Vec<u128> = rest.iter().map(|c| c.to_u128()).collect();
+    let can_cache = rest_u128s.len() <= MAX_RAW_QUERY_REQ_TOKENS;
+    let cache_key = can_cache.then(|| {
+        (target_sg.instance_id(), explicit_pin, rest_u128s.clone())
+    });
+    if let Some(ref key) = cache_key {
+        let cache = RAW_PAYLOAD_CACHE
+            .get_or_init(|| std::sync::RwLock::new(HashMap::new()));
+        if let Ok(guard) = cache.read()
+            && let Some(hit) = guard.get(key)
+        {
+            return Ok((**hit).clone());
+        }
+    }
     let resp_tokens = eval_direct_raw_system_graph_query_tokens(
         target_sg,
         explicit_pin,
@@ -324,6 +367,18 @@ fn eval_direct_raw_system_graph_query(
     let mut out = DcMstring::new();
     for tok in resp_tokens {
         out.push_char(DcChar::from_u128(tok.0));
+    }
+    if let Some(key) = cache_key
+        && out.payload_bytes().len() <= MAX_RAW_QUERY_RESP_BYTES
+    {
+        let cache = RAW_PAYLOAD_CACHE
+            .get_or_init(|| std::sync::RwLock::new(HashMap::new()));
+        if let Ok(mut guard) = cache.write() {
+            if guard.len() >= MAX_SYSTEM_GRAPH_QUERY_CACHE_ENTRIES {
+                guard.clear();
+            }
+            guard.insert(key, Arc::new(out.clone()));
+        }
     }
     Ok(out)
 }
@@ -407,17 +462,13 @@ fn eval_system_graph_query(
     };
     let query_cache =
         SYSTEM_GRAPH_QUERY_CACHE.get_or_init(|| Mutex::new(HashMap::new()));
-    if let Some(hit_chars) = query_cache
+    if let Some(hit_doc) = query_cache
         .lock()
         .map_err(|_| anyhow!("SYSTEM_GRAPH_QUERY_CACHE mutex poisoned"))?
         .get(&cache_key)
         .cloned()
     {
-        let mut hit_doc = DcMstring::new();
-        for &ch in hit_chars.iter() {
-            hit_doc.push_char(ch);
-        }
-        return Ok(hit_doc);
+        return Ok((*hit_doc).clone());
     }
 
     let dc1939_limits = DcWasmResourceLimits::default()
@@ -427,7 +478,7 @@ fn eval_system_graph_query(
         .with_max_session_output_bytes(DC_1939_MAX_OUTPUT_BYTES)
         .with_max_capability_payload_bytes(DC_1939_MAX_OUTPUT_BYTES);
 
-    let out_chars: Vec<DcChar> = if let Some(mut dc1939_session) =
+    let out_doc: DcMstring = if let Some(mut dc1939_session) =
         super::wasm::instantiate_graph_stager_dcs_routine_session_with_limits_and_backend(
             DC_MINIMAL_SYSTEM_GRAPH_QUERY,
             &query_input,
@@ -442,17 +493,17 @@ fn eval_system_graph_query(
             None,
             depth.saturating_add(1),
         )?;
-        doc.to_dc_string()?.chars().collect()
+        let dc_str = doc.to_dc_string()?;
+        let mut pure_dctf = DcMstring::with_capacity(
+            crate::dc_mixed::DCMM_HEADER_LEN.saturating_add(dc_str.len()),
+        );
+        pure_dctf.push_dc_str(&dc_str);
+        pure_dctf
     } else {
         return Ok(encode_capability_error_record(
             "Missing Dc 1939 graph routine in active System graph",
         ));
     };
-
-    let mut out_doc = DcMstring::new();
-    for &ch in &out_chars {
-        out_doc.push_char(ch);
-    }
 
     if query_input.as_bytes().len() <= MAX_PURE_WASM_RESULT_INPUT_BYTES
         && out_doc.as_bytes().len() <= MAX_PURE_WASM_RESULT_OUTPUT_BYTES
@@ -463,7 +514,7 @@ fn eval_system_graph_query(
         if guard.len() >= MAX_SYSTEM_GRAPH_QUERY_CACHE_ENTRIES {
             guard.clear();
         }
-        guard.insert(cache_key, Arc::new(out_chars));
+        guard.insert(cache_key, Arc::new(out_doc.clone()));
     }
     Ok(out_doc)
 }
@@ -471,7 +522,7 @@ fn eval_system_graph_query(
 fn compile_cached_wasm_doc(
     wasm_dc_str: &DcStr,
     resolver: &dyn SyntaxRuleResolver,
-) -> Result<Arc<Vec<u8>>> {
+) -> Result<(Arc<Vec<u8>>, [u8; 32])> {
     let sg_fp = fingerprint_seed_graph(resolver.seed_graph());
     let doc_sha: [u8; 32] = Sha256::digest(wasm_dc_str.as_bytes()).into();
     let cache_key = CompiledWasmCacheKey {
@@ -492,6 +543,7 @@ fn compile_cached_wasm_doc(
         wasm_dc_str,
         resolver,
     )?);
+    let wasm_sha: [u8; 32] = Sha256::digest(assembled.as_slice()).into();
     if assembled.len() <= MAX_PURE_WASM_BYTECODE_CACHE_BYTES {
         let mut guard = cache
             .lock()
@@ -499,9 +551,9 @@ fn compile_cached_wasm_doc(
         if guard.len() >= MAX_PURE_WASM_CAP_CACHE_ENTRIES {
             guard.clear();
         }
-        guard.insert(cache_key, Arc::clone(&assembled));
+        guard.insert(cache_key, (Arc::clone(&assembled), wasm_sha));
     }
-    Ok(assembled)
+    Ok((assembled, wasm_sha))
 }
 
 fn charge_cached_pure_wasm_result(
@@ -629,14 +681,15 @@ fn eval_execute_pure_wasm(
             }
         };
 
-    let wasm_bytes = match compile_cached_wasm_doc(&wasm_dc_str, env_res) {
-        Ok(b) => b,
-        Err(err) => {
-            return Ok(encode_capability_error_record(&format!(
-                "Failed to assemble Dc 1940 [wasm_program]: {err}"
-            )));
-        }
-    };
+    let (wasm_bytes, wasm_sha) =
+        match compile_cached_wasm_doc(&wasm_dc_str, env_res) {
+            Ok(pair) => pair,
+            Err(err) => {
+                return Ok(encode_capability_error_record(&format!(
+                    "Failed to assemble Dc 1940 [wasm_program]: {err}"
+                )));
+            }
+        };
 
     let limits = if let Some(ref q) = shared_quota {
         q.snapshot()?.active_limits
@@ -648,7 +701,6 @@ fn eval_execute_pure_wasm(
     let sg_fp = fingerprint_seed_graph(sg);
     let most_recent =
         sg.and_then(SeedGraphIndex::system_block_most_recent_node_id);
-    let wasm_sha: [u8; 32] = Sha256::digest(wasm_bytes.as_slice()).into();
     let input_sha: [u8; 32] = Sha256::digest(raw_child_input.as_bytes()).into();
     let force_tw = backend == DcWasmExecutionBackend::ForceTinyWasm;
     let has_sub = !force_tw

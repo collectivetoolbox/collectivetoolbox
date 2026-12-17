@@ -131,6 +131,20 @@ fn resolve_primary_bundler_exports_from_sg(
     Ok(resolved)
 }
 
+fn is_stage1_bytes_seed_routine(
+    routine_dc: DcChar,
+    sg: &ctb_formats_dcdata::seed_graph::SeedGraphIndex,
+) -> bool {
+    use ctb_utilities::format_id::FormatId;
+
+    let gid = routine_dc.to_u128();
+    FormatId::StageR3ToStageL3.dc_id() == Some(gid)
+        || FormatId::BundleStageRBootstrap.dc_id() == Some(gid)
+        || super::quota_state::is_stage1_quota_instrumenter_routine_dc(
+            routine_dc, sg,
+        )
+}
+
 fn is_bootstrap_infrastructure_routine(
     routine_dc: DcChar,
     sg: &ctb_formats_dcdata::seed_graph::SeedGraphIndex,
@@ -139,9 +153,8 @@ fn is_bootstrap_infrastructure_routine(
 
     let gid = routine_dc.to_u128();
     if gid == ctb_formats_dcdata::dc::DC_MINIMAL_SYSTEM_GRAPH_QUERY.to_u128()
-        || FormatId::StageR3ToStageL3.dc_id() == Some(gid)
         || FormatId::BundleStage1ForWasm.dc_id() == Some(gid)
-        || FormatId::BundleStageRBootstrap.dc_id() == Some(gid)
+        || is_stage1_bytes_seed_routine(routine_dc, sg)
     {
         return true;
     }
@@ -443,37 +456,40 @@ fn compile_and_cache_stage1_f1684_wasm_bytes(
         return Ok((std::sync::Arc::clone(hit), None));
     }
 
-    let entry_mod =
-        build_stage1_bytes_entry_module_tokens(DcChar::from_u128(f1684_gid))?;
-    let bundled = run_stage0_f1683_bundler(&entry_mod, boot_sg, boot_res)?;
-    let stagel_src_sh = DcShorthand::from_global_id(
-        ctb_formats_dcdata::dc::DC_BEGIN_MODULE.to_u128(),
-    );
-    let wasm_dst_sh = DcShorthand::from_global_id(
-        ctb_formats_dcdata::dc::DC_BEGIN_WASM_PROGRAM.to_u128(),
-    );
-    let (_, stagel_to_wasm_tokens) = boot_sg
-        .resolve_active_converter_routine(stagel_src_sh, wasm_dst_sh)?
-        .context("Missing Stage 0 f1680 (StageL3ToWasm) while compiling f1684")?;
-    let raw_wasm_doc = run_graph_wasm_tokens_on_dc_slice_with_quota(
-        stagel_to_wasm_tokens,
-        &bundled,
-        boot_res,
-        Some(SharedWasmTaskQuota::new(default_bootstrap_bundler_limits())),
-    )
-    .with_context(|| {
-        format!(
-            "Stage 0 f1680 compilation of Stage 1 f1684 failed (bundled_len={}, boot_pin={:?}, boot_from_bundle={}, entry_mod_len={})",
-            bundled.len(),
-            boot_sg.system_block_most_recent_node_id(),
-            boot_sg.is_from_asset_bundle(),
-            entry_mod.len(),
+    let bytes = with_bootstrap_bundler_depth_if(true, || -> Result<std::sync::Arc<Vec<u8>>> {
+        let entry_mod = build_stage1_bytes_entry_module_tokens(
+            DcChar::from_u128(f1684_gid),
+        )?;
+        let bundled = run_stage0_f1683_bundler(&entry_mod, boot_sg, boot_res)?;
+        let stagel_src_sh = DcShorthand::from_global_id(
+            ctb_formats_dcdata::dc::DC_BEGIN_MODULE.to_u128(),
+        );
+        let wasm_dst_sh = DcShorthand::from_global_id(
+            ctb_formats_dcdata::dc::DC_BEGIN_WASM_PROGRAM.to_u128(),
+        );
+        let (_, stagel_to_wasm_tokens) = boot_sg
+            .resolve_active_converter_routine(stagel_src_sh, wasm_dst_sh)?
+            .context("Missing Stage 0 f1680 (StageL3ToWasm) while compiling f1684")?;
+        let raw_wasm_doc = run_graph_wasm_tokens_on_dc_slice_with_quota(
+            stagel_to_wasm_tokens,
+            &bundled,
+            boot_res,
+            Some(SharedWasmTaskQuota::new(default_bootstrap_bundler_limits())),
         )
+        .with_context(|| {
+            format!(
+                "Stage 0 f1680 compilation of Stage 1 f1684 failed (bundled_len={}, boot_pin={:?}, boot_from_bundle={}, entry_mod_len={})",
+                bundled.len(),
+                boot_sg.system_block_most_recent_node_id(),
+                boot_sg.is_from_asset_bundle(),
+                entry_mod.len(),
+            )
+        })?;
+        Ok(std::sync::Arc::new(assemble_compiled_wasm_doc(
+            &raw_wasm_doc,
+            boot_res,
+        )?))
     })?;
-    let bytes = std::sync::Arc::new(assemble_compiled_wasm_doc(
-        &raw_wasm_doc,
-        boot_res,
-    )?);
     if let Ok(mut guard) = map.lock() {
         if guard.len() >= 16 {
             guard.clear();
@@ -691,11 +707,7 @@ pub(super) fn bundle_routine_entry_in_graph(
     sg: &ctb_formats_dcdata::seed_graph::SeedGraphIndex,
     resolver: &dyn SyntaxRuleResolver,
 ) -> Result<Vec<DcChar>> {
-    let gid = routine_dc.to_u128();
-    if ctb_utilities::format_id::FormatId::StageR3ToStageL3.dc_id() == Some(gid)
-        || ctb_utilities::format_id::FormatId::BundleStageRBootstrap.dc_id()
-            == Some(gid)
-    {
+    if is_stage1_bytes_seed_routine(routine_dc, sg) {
         return build_stage1_bytes_entry_module_tokens(routine_dc);
     }
 
@@ -779,10 +791,7 @@ pub(super) fn cached_bundle_stagel_converter_entry_for_wasm(
         return Ok(std::sync::Arc::clone(hit));
     }
 
-    let is_seed = ctb_utilities::format_id::FormatId::StageR3ToStageL3.dc_id()
-        == Some(converter_dc.to_u128())
-        || ctb_utilities::format_id::FormatId::BundleStageRBootstrap.dc_id()
-            == Some(converter_dc.to_u128());
+    let is_seed = is_stage1_bytes_seed_routine(converter_dc, sg);
     let bundled = with_bootstrap_bundler_depth_if(is_seed, || {
         let entry_or_bundled = bundle_routine_entry_in_graph(
             converter_dc,
