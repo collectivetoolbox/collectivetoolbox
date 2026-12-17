@@ -83,25 +83,114 @@ use std/format:
 use std/u128: u128Val u128New le as u128Le }.
 use std/bigint: bigInt intFromBase64Digits }.
 use std/dcmst: tryDcsFromS }.
+use std/map:
+    hashBytesFnv1a hashIndex hashIndexFirst hashIndexNext
+    hashScopedBytes
+}.
 use std/stager3_to_stagel3/types:
-    aliasEntry brandDef compEnv exprNode fnCtx localVar matchArm
-    modScope namedFieldDef namedStructDef nestedSig paramDecl
-    parsedMod primType rType rawRoutine rawType routDef symRef
-    synthImport tokBool unaryRType useItem valDef
+    aliasEntry brandDef compEnv compEnvIdx exprNode fnCtx hashDcAtom
+    localVar makeCompEnv makeModScope matchArm modScope namedFieldDef
+    namedStructDef nestedSig paramDecl parsedMod primType rType
+    rawRoutine rawType routDef symRef synthImport tokBool unaryRType
+    useItem valDef
 }.
 use std/stager3_to_stagel3/env:
     resolveModuleTypeAliases canonType canonicalizeCompEnvTypes
-    collectCompEnvStubs collectDepModSymAliases registerConstsRouts
-    resolveTypeSym propagateStageLFaults
+    collectCompEnvStubs registerConstsRouts resolveTypeSym
+    propagateStageLFaults
 }.
 
-: Builds the per-module `modScope` list combining type, value, and
-: routine
-: aliases.
-: @dc l8590005195
-pub v/l/modScope/buildModuleScopes l/parsedMod/mods
-        l/l/aliasEntry/typeAliasLists l/valDef/vList l/routDef/rList
+: Appends imported value and routine aliases from `depMod` matching
+: `(ts, alRaw)` into `als` using `compEnvIdx` in `O(1)` expected time.
+v/void/pushDepModSymAliasesIndexed buf/aliasEntry/als compEnv/env
+        u32/depMod symRef/ts l/u8/alRaw
+    const l/valDef/vList field /env u32:7.
+    const l/routDef/rList field /env u32:8.
+    const compEnvIdx/eidx field /env u32:9.
+    if field /ts u32:0
+        if eq len /alRaw } u64:0 } return.
+        const dcVal/tdc field /ts u32:1.
+        const u64/dh hashDcAtom /tdc.
+        const hashIndex/vIdx field /eidx u32:9.
+        let u64/cur hashIndexFirst /vIdx /dh.
+        while gt /cur u64:0
+            const u64/k sub /cur u64:1.
+            const valDef/vd get /vList /k.
+            const tup: b dcVal }/od field /vd u32:2.
+            if
+                and
+                    eq field /vd u32:0 } /depMod
+                    and
+                        field /vd u32:1
+                        and
+                            field /od u32:0
+                            eq field /od u32:1 } /tdc
+                bufPush /als
+                    structNew aliasEntry:
+                        /alRaw u8:4
+                        conv u32: /k
+                    }.
+            set /cur hashIndexNext /vIdx /cur.
+        const hashIndex/rIdx field /eidx u32:11.
+        set /cur hashIndexFirst /rIdx /dh.
+        while gt /cur u64:0
+            const u64/k sub /cur u64:1.
+            const routDef/rd get /rList /k.
+            const tup: b dcVal }/od field /rd u32:2.
+            if
+                and
+                    eq field /rd u32:0 } /depMod
+                    and
+                        field /rd u32:1
+                        and
+                            field /od u32:0
+                            eq field /od u32:1 } /tdc
+                bufPush /als
+                    structNew aliasEntry:
+                        /alRaw u8:5
+                        conv u32: /k
+                    }.
+            set /cur hashIndexNext /rIdx /cur.
+        return.
+    const l/u8/orig field /ts u32:2.
+    const l/u8/localName if eq len /alRaw } u64:0 } /orig /alRaw.
+    const u64/mnh hashScopedBytes /depMod /orig.
+    const hashIndex/vIdx field /eidx u32:10.
+    let u64/cur hashIndexFirst /vIdx /mnh.
+    while gt /cur u64:0
+        const u64/k sub /cur u64:1.
+        const valDef/vd get /vList /k.
+        if
+            and
+                eq field /vd u32:0 } /depMod
+                and field /vd u32:1 } eq field /vd u32:3 } /orig
+            bufPush /als
+                structNew aliasEntry:
+                    /localName u8:4
+                    conv u32: /k
+                }.
+        set /cur hashIndexNext /vIdx /cur.
+    const hashIndex/rIdx field /eidx u32:12.
+    set /cur hashIndexFirst /rIdx /mnh.
+    while gt /cur u64:0
+        const u64/k sub /cur u64:1.
+        const routDef/rd get /rList /k.
+        if
+            and
+                eq field /rd u32:0 } /depMod
+                and field /rd u32:1 } eq field /rd u32:3 } /orig
+            bufPush /als
+                structNew aliasEntry:
+                    /localName u8:5
+                    conv u32: /k
+                }.
+        set /cur hashIndexNext /rIdx /cur.
+
+: Builds per-module `modScope`s using `fullEnv`'s `O(1)` hash indexes.
+v/l/modScope/buildModuleScopesIndexed l/parsedMod/mods
+        l/l/aliasEntry/typeAliasLists compEnv/fullEnv
     const u64/mCount len /mods.
+    const hashIndex/nsKeyIdx field field /fullEnv u32:9 } u32:0.
     const buf/modScope/scopesBuf bufNew modScope: /mCount.
     let u64/mi u64:0.
     while lt /mi /mCount
@@ -113,28 +202,52 @@ pub v/l/modScope/buildModuleScopes l/parsedMod/mods
             const l/u8/depKey field /ui u32:1.
             const symRef/ts field /ui u32:2.
             const l/u8/alRaw field /ui u32:3.
-            let u64/di u64:0.
-            while lt /di /mi
-                const parsedMod/dpm get /mods /di.
-                if
-                    and
-                        field /dpm u32:3
-                        eq field /dpm u32:5 } /depKey
-                    bufExtend /als
-                        collectDepModSymAliases /vList
-                            /rList
+            let u64/cur
+                hashIndexFirst /nsKeyIdx hashBytesFnv1a /depKey.
+            while gt /cur u64:0
+                const u64/di sub /cur u64:1.
+                if lt /di /mi
+                    const parsedMod/dpm get /mods /di.
+                    if
+                        and
+                            field /dpm u32:3
+                            eq field /dpm u32:5 } /depKey
+                        pushDepModSymAliasesIndexed /als
+                            /fullEnv
                             conv u32: /di
                             /ts
                             /alRaw.
-                set /di add /di u64:1.
+                set /cur hashIndexNext /nsKeyIdx /cur.
         bufPush /scopesBuf
-            structNew modScope:
-                /mIdx
-                bufFreeze /als
-                l/synthImport: }
-            }.
+            makeModScope /mIdx bufFreeze /als } l/synthImport: }.
         set /mi add /mi u64:1.
     bufFreeze /scopesBuf.
+
+: Builds the per-module `modScope` list combining type, value, and
+: routine
+: aliases.
+: @dc l8590005195
+pub v/l/modScope/buildModuleScopes l/parsedMod/mods
+        l/l/aliasEntry/typeAliasLists l/valDef/vList l/routDef/rList
+    const buf/b/isSrBuf bufNew b: len /mods.
+    const buf/l/l/dcVal/nsSegsBuf bufNew l/l/dcVal: len /mods.
+    const buf/l/u8/nsKeysBuf bufNew l/u8: len /mods.
+    foreach parsedMod/pm: /mods
+        bufPush /isSrBuf field /pm u32:0.
+        bufPush /nsSegsBuf field /pm u32:4.
+        bufPush /nsKeysBuf field /pm u32:5.
+    const compEnv/tmpEnv
+        makeCompEnv
+            bufFreeze /isSrBuf
+            bufFreeze /nsSegsBuf
+            bufFreeze /nsKeysBuf
+            l/s1StructDef: }
+            l/namedStructDef: }
+            l/brandDef: }
+            l/enumDef: }
+            /vList
+            /rList.
+    buildModuleScopesIndexed /mods /typeAliasLists /tmpEnv.
 
 : Builds the complete multi-module `compEnv` and per-module `modScope`
 : list.
@@ -154,10 +267,8 @@ pub v/tup: compEnv l/modScope }/buildCompEnv l/parsedMod/mods
             field /reg u32:1
             field /reg u32:2
             field /reg u32:3.
-    const l/modScope/scopes
-        buildModuleScopes /mods /typeAliasLists /vList /rList.
-    tupNew:
-        structNew compEnv:
+    const compEnv/fullEnv
+        makeCompEnv
             field /typedEnv u32:0
             field /typedEnv u32:1
             field /typedEnv u32:2
@@ -165,10 +276,11 @@ pub v/tup: compEnv l/modScope }/buildCompEnv l/parsedMod/mods
             field /typedEnv u32:4
             field /typedEnv u32:5
             field /typedEnv u32:6
-            /vList /rList
-        }
-        /scopes
-    }.
+            /vList
+            /rList.
+    const l/modScope/scopes
+        buildModuleScopesIndexed /mods /typeAliasLists /fullEnv.
+    tupNew: /fullEnv /scopes }.
 
 : Static StageR 3 type predicates & overload/value resolution helpers.
 : @dc l8589983079
@@ -246,12 +358,18 @@ v/rType/unifyBranchTypes rType/a rType/b
 v/rType/resolveValueRefType compEnv/env modScope/mScope fnCtx/fctx
         symRef/sym
     const u32/mIdx field /mScope u32:0.
+    const l/valDef/vs field /env u32:7.
+    const compEnvIdx/eidx field /env u32:9.
     if field /sym u32:0
         const dcVal/tdc field /sym u32:1.
-        foreach valDef/vd: field /env u32:7
+        const hashIndex/vDcIdx field /eidx u32:9.
+        let u64/cur hashIndexFirst /vDcIdx hashDcAtom /tdc.
+        while gt /cur u64:0
+            const valDef/vd get /vs sub /cur u64:1.
             const tup: b dcVal }/od field /vd u32:2.
             if and field /od u32:0 } eq field /od u32:1 } /tdc
                 return field /vd u32:4.
+            set /cur hashIndexNext /vDcIdx /cur.
         fault.
     else
         const l/u8/name field /sym u32:2.
@@ -260,23 +378,31 @@ v/rType/resolveValueRefType compEnv/env modScope/mScope fnCtx/fctx
             set /li sub /li u64:1.
             const localVar/lv get field /fctx u32:1 } /li.
             if eq field /lv u32:0 } /name } return field /lv u32:1.
-        foreach valDef/vd: field /env u32:7
+        const hashIndex/vModIdx field /eidx u32:10.
+        let u64/cur
+            hashIndexFirst /vModIdx hashScopedBytes /mIdx /name.
+        while gt /cur u64:0
+            const valDef/vd get /vs sub /cur u64:1.
             if
                 and
                     eq field /vd u32:0 } /mIdx
                     eq field /vd u32:3 } /name
                 return field /vd u32:4.
-        foreach aliasEntry/ae: field /mScope u32:1
+            set /cur hashIndexNext /vModIdx /cur.
+        const l/aliasEntry/als field /mScope u32:1.
+        const hashIndex/alIdx field /mScope u32:3.
+        set /cur hashIndexFirst /alIdx hashBytesFnv1a /name.
+        while gt /cur u64:0
+            const aliasEntry/ae get /als sub /cur u64:1.
             if
                 and
                     eq field /ae u32:0 } /name
                     eq field /ae u32:1 } u8:4
                 return
                     field
-                        get
-                            field /env u32:7
-                            conv u64: field /ae u32:2
+                        get /vs conv u64: field /ae u32:2
                         u32:4.
+            set /cur hashIndexNext /alIdx /cur.
         fault.
 
 : Returns true iff argument types `argTys` match parameter types
@@ -313,11 +439,14 @@ v/b/paramsMatchArgs b/isSlurpy l/rType/paramTys l/rType/argTys
 pub v/tup: b u32 rType }/resolveCallTarget compEnv/env modScope/mScope
         fnCtx/fctx symRef/sym l/rType/argTys
     const u32/mIdx field /mScope u32:0.
+    const l/routDef/rs field /env u32:8.
+    const compEnvIdx/eidx field /env u32:9.
     if field /sym u32:0
         const dcVal/tdc field /sym u32:1.
-        let u64/i u64:0.
-        const l/routDef/rs field /env u32:8.
-        while lt /i len /rs
+        const hashIndex/rDcIdx field /eidx u32:11.
+        let u64/cur hashIndexFirst /rDcIdx hashDcAtom /tdc.
+        while gt /cur u64:0
+            const u64/i sub /cur u64:1.
             const routDef/rd get /rs /i.
             const tup: b dcVal }/od field /rd u32:2.
             if and field /od u32:0 } eq field /od u32:1 } /tdc
@@ -331,7 +460,7 @@ pub v/tup: b u32 rType }/resolveCallTarget compEnv/env modScope/mScope
                     fault.
                 return
                     tupNew: false conv u32: /i } field /rd u32:5 } }.
-            set /i add /i u64:1.
+            set /cur hashIndexNext /rDcIdx /cur.
         fault.
     else
         const l/u8/name field /sym u32:2.
@@ -352,9 +481,11 @@ pub v/tup: b u32 rType }/resolveCallTarget compEnv/env modScope/mScope
         let u32/matchCount u32:0.
         let u32/matchedIdx u32:0.
         let rType/matchedRet primType u8:0.
-        let u64/i u64:0.
-        const l/routDef/rs field /env u32:8.
-        while lt /i len /rs
+        const hashIndex/rModIdx field /eidx u32:12.
+        let u64/cur
+            hashIndexFirst /rModIdx hashScopedBytes /mIdx /name.
+        while gt /cur u64:0
+            const u64/i sub /cur u64:1.
             const routDef/rd get /rs /i.
             if
                 and
@@ -368,8 +499,12 @@ pub v/tup: b u32 rType }/resolveCallTarget compEnv/env modScope/mScope
                     set /matchCount add /matchCount u32:1.
                     set /matchedIdx conv u32: /i.
                     set /matchedRet field /rd u32:5.
-            set /i add /i u64:1.
-        foreach aliasEntry/ae: field /mScope u32:1
+            set /cur hashIndexNext /rModIdx /cur.
+        const l/aliasEntry/als field /mScope u32:1.
+        const hashIndex/alIdx field /mScope u32:3.
+        set /cur hashIndexFirst /alIdx hashBytesFnv1a /name.
+        while gt /cur u64:0
+            const aliasEntry/ae get /als sub /cur u64:1.
             if
                 and
                     eq field /ae u32:0 } /name
@@ -384,6 +519,7 @@ pub v/tup: b u32 rType }/resolveCallTarget compEnv/env modScope/mScope
                     set /matchCount add /matchCount u32:1.
                     set /matchedIdx /rIdx.
                     set /matchedRet field /rd u32:5.
+            set /cur hashIndexNext /alIdx /cur.
         if ne /matchCount u32:1 } fault.
         if
             eq

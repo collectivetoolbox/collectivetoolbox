@@ -83,6 +83,10 @@ use std/format:
 use std/u128: u128Val u128New le as u128Le }.
 use std/bigint: bigInt intFromBase64Digits }.
 use std/dcmst: tryDcsFromS }.
+use std/map:
+    hashBytesFnv1a hashIndex hashIndexBuildFirstWins hashScopedBytes
+    hashU64Pair
+}.
 
 : --------------------------------------------------------------------
 : 0. AST, Canonical Type, and Symbol-Table Struct Definitions
@@ -285,6 +289,26 @@ pub struct valDef: u32 b tup: b dcVal } l/u8 rType.
 : @dc l8589983003
 pub struct routDef: u32 b tup: b dcVal } l/u8 l/u8 rType l/rType b.
 
+: Pre-built `O(1)` symbol-table `hashIndex` bundle for `compEnv`:
+: `0`=nsKeyIdx, `1`=s1ByDcIdx, `2`=s1ByModNameIdx, `3`=nsByDcIdx,
+: `4`=nsByModNameIdx, `5`=brandByDcIdx, `6`=brandByModNameIdx,
+: `7`=enumByDcIdx, `8`=enumByModNameIdx, `9`=valByDcIdx,
+: `10`=valByModNameIdx, `11`=routByDcIdx, `12`=routByModNameIdx.
+pub struct compEnvIdx:
+    hashIndex.
+    hashIndex.
+    hashIndex.
+    hashIndex.
+    hashIndex.
+    hashIndex.
+    hashIndex.
+    hashIndex.
+    hashIndex.
+    hashIndex.
+    hashIndex.
+    hashIndex.
+    hashIndex.
+
 : Global read-only compilation environment across all modules.
 : @dc l8589983004
 pub struct compEnv:
@@ -297,6 +321,7 @@ pub struct compEnv:
     l/enumDef.
     l/valDef.
     l/routDef.
+    compEnvIdx.
 
 : Resolved per-module `use` alias entry (`aliasBytes`, `kind`:
 : 0=s1Struct,
@@ -311,9 +336,10 @@ pub struct aliasEntry: l/u8 u8 u32.
 : @dc l8589983006
 pub struct synthImport: u8 u32 l/u8 l/l/dcVal l/u8.
 
-: Per-module name resolution scope (aliases and synthesized imports).
+: Per-module name resolution scope (aliases, synthesized imports, and
+: `aliasByNameIdx`).
 : @dc l8589983007
-pub struct modScope: u32 l/aliasEntry l/synthImport.
+pub struct modScope: u32 l/aliasEntry l/synthImport hashIndex.
 
 : Local lexical binding inside a routine (`name`, `ty`) and nested
 : routine
@@ -346,6 +372,96 @@ pub v/dcVal/dcLong u64/id
 : @dc l8589983015
 pub v/symRef/emptySym
     structNew symRef: false dcZero } b"" }.
+
+: Hashes a 128-bit `dcVal` atom into a 64-bit hash key.
+pub v/u64/hashDcAtom dcVal/d
+    hashU64Pair field /d u32:0 } field /d u32:1.
+
+: Hashes an optional `(hasDc, dcVal)` pair (`0` when absent).
+v/u64/hashOptDcPair tup: b dcVal }/od
+    if field /od u32:0
+        hashDcAtom field /od u32:1
+    else
+        u64:0.
+
+: Builds a `modScope` with a precomputed `aliasByNameIdx` hash index.
+pub v/modScope/makeModScope u32/mIdx l/aliasEntry/als
+        l/synthImport/synths
+    const buf/u64/ah bufNew u64: len /als.
+    foreach aliasEntry/ae: /als
+        bufPush /ah hashBytesFnv1a field /ae u32:0.
+    structNew modScope:
+        /mIdx
+        /als
+        /synths
+        hashIndexBuildFirstWins bufFreeze /ah
+    }.
+
+: Builds a `compEnv` together with all 13 `O(1)` symbol-table hash
+: indexes.
+pub v/compEnv/makeCompEnv l/b/isSrList l/l/l/dcVal/nsSegsList
+        l/l/u8/nsKeysList l/s1StructDef/s1List
+        l/namedStructDef/nsList l/brandDef/bList l/enumDef/eList
+        l/valDef/vList l/routDef/rList
+    const buf/u64/nsKh bufNew u64: len /nsKeysList.
+    foreach l/u8/nk: /nsKeysList
+        bufPush /nsKh hashBytesFnv1a /nk.
+    const buf/u64/s1Dh bufNew u64: len /s1List.
+    const buf/u64/s1Nh bufNew u64: len /s1List.
+    foreach s1StructDef/d: /s1List
+        bufPush /s1Dh hashOptDcPair field /d u32:2.
+        bufPush /s1Nh hashScopedBytes field /d u32:0 } field /d u32:3.
+    const buf/u64/nsDh bufNew u64: len /nsList.
+    const buf/u64/nsNh bufNew u64: len /nsList.
+    foreach namedStructDef/d: /nsList
+        bufPush /nsDh hashOptDcPair field /d u32:2.
+        bufPush /nsNh hashScopedBytes field /d u32:0 } field /d u32:3.
+    const buf/u64/bDh bufNew u64: len /bList.
+    const buf/u64/bNh bufNew u64: len /bList.
+    foreach brandDef/d: /bList
+        bufPush /bDh hashOptDcPair field /d u32:3.
+        bufPush /bNh hashScopedBytes field /d u32:0 } field /d u32:4.
+    const buf/u64/eDh bufNew u64: len /eList.
+    const buf/u64/eNh bufNew u64: len /eList.
+    foreach enumDef/d: /eList
+        bufPush /eDh hashOptDcPair field /d u32:2.
+        bufPush /eNh hashScopedBytes field /d u32:0 } field /d u32:3.
+    const buf/u64/vDh bufNew u64: len /vList.
+    const buf/u64/vNh bufNew u64: len /vList.
+    foreach valDef/d: /vList
+        bufPush /vDh hashOptDcPair field /d u32:2.
+        bufPush /vNh hashScopedBytes field /d u32:0 } field /d u32:3.
+    const buf/u64/rDh bufNew u64: len /rList.
+    const buf/u64/rNh bufNew u64: len /rList.
+    foreach routDef/d: /rList
+        bufPush /rDh hashOptDcPair field /d u32:2.
+        bufPush /rNh hashScopedBytes field /d u32:0 } field /d u32:3.
+    structNew compEnv:
+        /isSrList
+        /nsSegsList
+        /nsKeysList
+        /s1List
+        /nsList
+        /bList
+        /eList
+        /vList
+        /rList
+        structNew compEnvIdx:
+            hashIndexBuildFirstWins bufFreeze /nsKh
+            hashIndexBuildFirstWins bufFreeze /s1Dh
+            hashIndexBuildFirstWins bufFreeze /s1Nh
+            hashIndexBuildFirstWins bufFreeze /nsDh
+            hashIndexBuildFirstWins bufFreeze /nsNh
+            hashIndexBuildFirstWins bufFreeze /bDh
+            hashIndexBuildFirstWins bufFreeze /bNh
+            hashIndexBuildFirstWins bufFreeze /eDh
+            hashIndexBuildFirstWins bufFreeze /eNh
+            hashIndexBuildFirstWins bufFreeze /vDh
+            hashIndexBuildFirstWins bufFreeze /vNh
+            hashIndexBuildFirstWins bufFreeze /rDh
+            hashIndexBuildFirstWins bufFreeze /rNh
+        }
+    }.
 
 : Constructs a scalar `rawType` with the given kind tag.
 : @dc l8589983016
