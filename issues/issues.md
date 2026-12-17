@@ -75,7 +75,6 @@ assuming the current code still has the reported fault.
   - Native Windows 7 full-workspace test suite 1,800-second timeout during JavaScript tests.
 - [ ] Decide how to lint JavaScript licensing for LibreJS, including vendor
   files, and report newer versions of vendored dependencies.
-- [ ] Remove duplicate exclude-path configuration in Deno.
 - [ ] Add cache-busting to asset URLs.
 - [ ] [Priority: low] Evaluate output minification without introducing unapproved dependencies:
   [HTML](https://crates.io/crates/swc_html_minifier),
@@ -122,84 +121,7 @@ The glass theme has broken for some reason. I haven't changed anything related t
 
 - I'd also like to make it do content-defined chunking of nodes that exceed a certain size - adding a node that contains say, >16KB? of data would slice it into sections by content (using some algorithm that is hopefully tuned to have a fairly low proportion that hit the 16KB or whatever cap - there are various algorithms for this; I think one is already used in the installer, but it's possible it's not optimal) and thus uploading a large node would actually save several smaller nodes and then one that ties them together.
 
-# Add elif?
-
-What do you think of adding `elif` to StageR 3? It was included in the original StageL:
-
-```stagel
-                if ne 0 n/dcBasenbUuidMonitorReprocessNeededCount
-                    # Reprocessing non-UUID chars that could have been a UUID. Again, FIXME same as for the start UUID reprocessing bug mentioned in the earlier FIXME.
-                    set n/dcBasenbUuidMonitorReprocessNeededCount sub n/dcBasenbUuidMonitorReprocessNeededCount 1
-                else
-                    # Look for a dcbasenb region end UUID.
-                    if eq n/dcBasenbUuidMonitorState 0
-                        if arrEq an/latestChar ( 243 188 133 185 )
-                            set n/dcBasenbUuidMonitorState 1
-                    elif eq n/dcBasenbUuidMonitorState 1
-                        if arrEq an/latestChar ( 243 180 182 175 )
-                            set n/dcBasenbUuidMonitorState 2
-                        else
-                            set n/dcBasenbUuidMonitorReprocessNeededCount n/dcBasenbUuidMonitorState
-                            set n/dcBasenbUuidMonitorState 0
-                    elif eq n/dcBasenbUuidMonitorState 2
-                        if arrEq an/latestChar ( 244 136 161 186 )
-```
-
-I feel like it might make certain patterns more elegant:
-
-```sl3
-    if isWideningConv /srcTy /dstTy
-        do
-            if and le /sk u8:7 le /dk u8:7
-                do
-                    emitShort /out u32:2541.
-                    lowerExpr /out /env /mScope /fctx /selfNsKey /uses /stdImports /crossDcs /synths /gensym /srcExpr.
-                    emitFormat /out scalarFormatId /dk.
-                    return.
-                ::
-                nop.
-            if eq /dk u8:8
-                do
-                    const u64/lid if eq /sk u8:3 u64:8589980697 if eq /sk u8:4 u64:8589980694 if eq /sk u8:5 u64:8589980696 if eq /sk u8:6 u64:8589980693 u64:8589980695.
-                    emitStdCall1 /out /stdImports /selfNsKey /uses u8:1 /lid /env /mScope /fctx /crossDcs /synths /gensym /srcExpr.
-                    return.
-                ::
-                nop.
-            if eq /dk u8:9
-                do
-                    const u64/lid if eq /sk u8:3 u64:8589980751 if eq /sk u8:5 u64:8589980750 u64:8589980749.
-                    emitStdCall1 /out /stdImports /selfNsKey /uses u8:2 /lid /env /mScope /fctx /crossDcs /synths /gensym /srcExpr.
-                    return.
-                ::
-                nop.
-```
-I think this is basically an elif chain, but it had to be written as a series of ifs with nop else parameters. (That particular sample is StageL 3 rather than StageR 3 so it wouldn't help that particular case, but it seemed like a good example of what I mean.)
-
-Basically:
-
-```sr3
-if gt /i u64:0
-    nop.
-elif gt /i u64:0
-    set /i 2.
-    nop.
-```
-
-would desugar to
-
-```sr3
-if gt /i u64:0
-    nop.
-    if gt /i u64:0
-        set /i 2.
-        nop.
-```
-
-or something like that. Does that seem like a good idea?
-
 # Possible further performance tuning for WASM substitutes:
-
-*(Note: Inline `mem0` fast-path access on `SubstituteVm`, `opt-level = 2` in dev/test, auto-discovery of runnable System-block snapshots, and Merkle-deduplicated shared-function codegen across snapshots are now implemented in `src/formats/wasm_substitute_rt/vm.rs` and `src/formats/dcstring/converters/wasm_to_rust.rs`.)*
 
 1. **`#[inline(never)]` threshold on medium helpers ([wasm_to_rust.rs](file:///workspaces/ctoolbox/src/formats/dcstring/converters/wasm_to_rust.rs#L54)):**
    `INLINE_NEVER_BYTECODE_THRESHOLD` is currently `512` WASM bytes to keep Stage 0 `.WASM` substitute compile times bounded. In release builds (`opt-level = 3`), `#[inline(never)]` still prevents LLVM from inlining helpers larger than `512` WASM bytes inside tight loops; if profiling shows hot medium helpers in `f1680` / `f1683` / `Dc 1936`, consider raising the threshold or restricting `#[inline(never)]` to `tail_dispatch_*` and genuinely large functions.
@@ -334,17 +256,12 @@ Maybe it could print the surrounding area, like Rust does.
 
 - `README.dc-blocks.csv` and `README.format-blocks.csv` are weird. I keep seeing agents edit them but they are just documentation; they should be managed by the same script that assigns and allocates Dcs into blocks. Confirm that's working as intended and makes sense.
 
-
-- scan_first_pin_description and prepare_display_frame_with_resolver rely on FIRST_GRAPH_RUNTIME_DISPLAY_NODE_ID and PIN_DESCRIPTION_INTRODUCED_NODE_ID. Seems like something isn't in the graph that should be, since if the logic for running documents were all properly in the graph, this would all be handled by the underlying document's original pin. I guess it should be a high priority to get all of this logic migrated into the graph, because the longer it stays outside, the more hacks like that will need to accumulate, probably.
-
 # EM3 Specification & Implementation (`In Progress`)
-
-Spec design questions reviewed and incorporated into `src/formats/stagel/docs/em3.md` and `src/formats/stagel/fixtures/em3/input.em3` (two-tier self-hosted compiler architecture—Tier 1 EM3 Core in StageR 3 + Tier 2 passes/DSLs in EM3 Core without a separate intermediate language; mandatory `@EM3Syntax(...)` on full `.em3` files with `Literate` == `Default` + `/*`, `Shell` == `Default` + `,,,`, `Template` == `Default` + `?>`, and reserved `Speakable`; strict `match` retiring `if (let ...)` and leading `|`; pure-by-default routines/files with `impure with ...` and pure pinned global-graph reads; `noalloc` with `refcount == 1` CoW `&mut` unsharing; `.copy()` vs. `.deepCopy()`; `indirect enum` + optional `Box/<T>` + persistent `Cons/<T>`; phantom `brand` type parameters; graph-backed Units of Measure `unit` + `Num/<UnitExpr>`; `linear` must-consume types; `l/<Elem, IndexType>` typed indexing + `NonEmpty/<T>`; F# Active Patterns `pub pattern`; bit-level `packed struct` layouts; Ada/SPARK `requires`/`ensures`/`invariant`/`decreases` + `verified` formal proofs; `sel { ... }` Dc tree selectors & CoW zippers; virtual/intensional Datalog `derive`/`query` + in-graph storage/index/migration layer; Tier 2 `std/table`, `std/math/sym`, and `std/chart`/`std/draw`; module-level `test { ... }` blocks; emergent Dc GUI terminal rendering vs. `inspectDcs`/`bat`; and out-of-band graph debug symbols).
 
 ## Pending Work
 
 - Implement Tier 1 EM3 Core in `src/formats/dcdata/data-src/impls/std/formats/em3/`:
-  - Enforce mandatory `@EM3Syntax(<Profile> <Version>)` on full `.em3` document compilation (while keeping `` `{ ... } `` and `eval` snippets header-optional), add `Literate` and `Template` profile support and zero-width `\<newline>` (`\n`, `\r`, `\r\n`, `U+0085` NEL -> `Dc 253 "Split source line here"`, excluded inside single-line comments) + single-quoted `\'` / `\\` / `\<newline>` support in `lexer.sr3` / `lexer_str.sr3`, and extend `std/formats/stager/lint` (`lint.sr3`) for `Literate` initial block-comment depth, single-quoted `\'` / `\\` in `skipQuotedOnLine`, and new top-level declaration keywords (`unit`, `indirect`, `linear`, `packed`, `pattern`, `derive`, `test`). (`lint_em3_file` in `src/build_support/lint/headers/file_linters.rs` already enforces line-1 `#!/usr/bin/env em3`, line-2 `@EM3Syntax(...)`, and `DEFAULT_AGPL_HEADER` across repository `.em3` files.)
+  - Enforce mandatory `@EM3Syntax(<Profile> <Version>)` on full `.em3` document compilation (while keeping `` `{ ... } `` and `eval` snippets header-optional), add `Literate` and `Template` profile support and zero-width `\<newline>` (`\n`, `\r`, `\r\n`, `U+0085` NEL -> `Dc 253 "Split source line here"`, excluded inside single-line comments) + single-quoted `\'` / `\\` / `\<newline>` support in `lexer.sr3` / `lexer_str.sr3`, and extend `std/formats/stager/lint` (`lint.sr3`) for `Literate` initial block-comment depth, single-quoted `\'` / `\\` in `skipQuotedOnLine`, and new top-level declaration keywords (`unit`, `indirect`, `linear`, `packed`, `pattern`, `derive`, `test`).
   - Implement multi-line `A | B` / `A & B` type parsing in unambiguous type contexts (rejecting leading `|`), whole-file routine signature lowering, strict `match`, generics & phantom `brand` monomorphization, `unit` dimensional checking, `indirect` / `Box/<T>` / `Cons/<T>`, `l/<Elem, IndexType>` & `NonEmpty/<T>`, `linear` obligation checking, `refcount == 1` CoW `&mut` unsharing + `.copy()` / `.deepCopy()`, `impure with ...` capability checking, `noalloc` verification, module-level `test [label] { ... }` blocks (and migrate `.em3` modules to include block tests where useful), hygienic `macro` expansion, `parScope` / `Job/<T>`, and `Dc -> .em3` round-trip formatting.
 - Implement Tier 2 self-hosted EM3 compiler passes & domain/stdlib layers (in EM3 Core): Value/CoW `class` OOP, `.d.ts` shape operators, `pub pattern` active patterns, `requires`/`ensures`/`invariant`/`decreases` test instrumentation & `verified` formal proof checker, `packed struct` bit codecs, `grammar` / `rx`, `sel { ... }` Dc tree selectors & CoW zippers, virtual/intensional Datalog `derive` / `query` (with distributed/cluster pre-indexing vs. on-demand evaluation) & in-graph storage/index/migration engine over minimal host ordered-KV capabilities, COBOL `pic` / `.formatPic` / `report`, `std/table` (`Table/<Row>` & `sheet { ... }`), `std/math/sym` (`sym { ... }` & `rules { ... }`), `std/chart` & `std/draw`, `std/float`, Dc-native GUI terminal + `inspectDcs`/`bat`, and out-of-band graph debug symbol metadata.
 
@@ -367,12 +284,10 @@ Spec design questions reviewed and incorporated into `src/formats/stagel/docs/em
 - ctoolbox -h is much slower than build from b1ccf7faa30ff4af3467e5fdd31e99ae41ddf114
 - Dithering
 - E2e installer test in VM
-- (`Partially Implemented`) Host <-> WASM capability communication stability (`Dc 2616 "Request host capability"`): capability domain classification in `src/runtime/runtime.rs` now uses typed semantic Short Dcs (`Dc 1939 "Minimal query of system graph"`, `Dc 1940 "Execute pure WASM program"`, `Dc 1957 "Host filesystem operation"`, `Dc 1958 "Host network operation"`, `Dc 1959 "Host clock or timer operation"`, `Dc 1960 "Request additional compute quota"`, and `Dc 1961 "Direct raw query of System block of global graph"`) with graph syntax rules, `Dc 552 "Begin error record"`..`Dc 553 "End error record"` denial records, and ASCII scraping retired.
+- (`Partially Implemented`) Host <-> WASM capability communication (`Dc 2616 "Request host capability"`):
   - **Pending Work**: Define concrete `[atom_dc]` sub-operation vocabularies and sandboxed live host handlers for `Dc 1957 "Host filesystem operation"`, `Dc 1958 "Host network operation"`, and `Dc 1959 "Host clock or timer operation"` once effectful EM3 documents invoke them.
 - Surface semantic statements omitted from mixed-document display frames in an inspector / document-properties UI window rather than only omitting them from document content output.
 - Real subprocesses for WASM subdocs
-
-Maybe already addressed - CLI help should use branding switch for name.
 
 - Reorganize workspace so the new "main" implementation is no longer buried in src/formats/dcdata/data-src/impls/std/....em3 but instead is src/{std,stage0/std,stage1/std,stage2/std}/....em3 or something like that, and the Rust runtime could be in src/host/...?
 - Determining the closure of a node? (=The node and everything it depends on)
@@ -383,34 +298,26 @@ Maybe already addressed - CLI help should use branding switch for name.
 - docs search page reloads endlessly
 - Don't get too hung up on supporting 'tag-soup' documents in the bootstrap parsers - it's fine if those fail early/loudly on mangled input, probably. Just make sure it is expressly treated as a deliberate simplification for bootstrapping (and e.g. if such a limitation is intentionally present in a document transformation, mark the transformation Format Dc *as* a bootstrap version in its description, with plans to add an equivalent robust document transformation Format Dc that uses a future robust EM3-implemented navigator - the bootstrap transformation and the "real" transformation would get different Dcs. Like given a StageRToStageL transformation that's implemented as a bootstrap stage, it might make sense to define both a BootstrapStageRToStageL transformation that is implemented *in* StageL and doesn't depend on an eventual robust parser/navigator, *and* an as-yet-unimplemented generic StageRToStageL transformation (if not allocated a Dc, then noted in issues.md) that will work on any document you throw at it.
 
-# Deferred Bootstrappability, Substitute Performance, & Deterministic Replay Roadmap (Next Plan)
+# Deferred Bootstrappability, Substitute Performance, & Deterministic Replay Roadmap (`Partially Implemented`)
 
-Moving the compiler, bundler, `Dc 1938 "Resolve to pin"` / `Dc 641 "Global graph system block most recent node ID at time of document creation"` delegation, and `Dc 1939 "Minimal query of system graph"` active-statement folding (`Dc 591 "Supersedes"`, `Dc 592 "Retracts"`, cascading `Dc 610 "Has value"` / `Dc 570 "Preferred"` inactivation, `Dc 638 "Distribute statement over each element"` + `Dc 643 "Range"` expansion, dynamic `.Semantic:Relationship` verb classification, `Unicode-17.0.0` `Dc 583 "Unicode general category"` `Dc 638 "Distribute statement over each element"` / `Dc 646 "In context of"` graph nodes, and historical pin-floor compatibility over `Dc 1961 "Direct raw query of System block of global graph"`) into the graph—plus prohibiting floating-point, GC, and relaxed-SIMD WebAssembly instructions and floating-point value-type formats fail-closed via `Dc 2736 "Is deterministic"` (`DcRole::DeterministicWasmToken` / `DcRole::AllowedWasmDocumentToken`), replacing ad-hoc capability scraping and output-storing traces with typed capability verbs (`Dc 1957 "Host filesystem operation"`..`Dc 1961 "Direct raw query of System block of global graph"`) and the minimal output-free `WasmReplayLog` (`Dc 1943 "Begin Dc document operation session replay description"`..`Dc 1944 "End Dc document operation session replay description"` in `src/runtime/trace_dc_schema.rs`, `WASM_REPLAY_LOG_SCHEMA_VERSION = 1`), fixing `Dc 1940 "Execute pure WASM program"` result-cache backend/resource-ceiling isolation and V2/V3 `WasmReplayLog` quota-grant replay parity, isolating per-job `ForceTinyWasm` / `stager_host_bridge` worker guards, deriving `graph_to_rust` crate/module buckets directly from `Dc 1963 "EM3 Module Path"` (with unnamespaced items under `other`), and switching `CtbBuf<T>` to `Rc<RefCell<...>>` with cross-call `BufRef<'_, T>` stack-buffer borrowing—leaves the following noticeably non-trivial items grouped together for the next plan:
+1. **In-Graph `WasmReplayLog` Orchestrator & Remaining `PRE_DC_2608_BOOTSTRAP_PIN_NODE_ID` Host Pin Floor**
+   - Move `WasmReplayLog` (`Dc 1943 "Begin Dc document operation session replay description"`..`Dc 1944 "End Dc document operation session replay description"`) replay orchestration (`src/runtime/trace_dc_schema.rs`, including historical `accounting_version == 2` replay dispatch) into Stage 0 `.wat` (`Dc 1936 "Dc document execution kernel"`) + StageR 3 / EM3 in-graph keyed by `Dc 1946 "Execution kernel pin"`, retiring the temporary Rust `accounting_version == 2` `ForceTinyWasm` replay route and the remaining `PRE_DC_2608_BOOTSTRAP_PIN_NODE_ID` fallback reference in `src/formats/dcstring/converters/wasm/stager_and_substitutes.rs` so the host wrapper stays minimal.
 
-1. **Always-Latest Stage 0 `.wat` `Dc 1936 "Dc document execution kernel"` Entry, Stage 0 Compute-Quota Instrumenter, & In-Graph `WasmReplayLog` Orchestrator**
-   - **Full-source document-startup bootstrap ladder (resolved)**: Cold-boot document startup executes 100% from unlowered human-readable source in the System graph without executing any pre-baked Rust-transpiled `stager_host_bridge` pieces: Stage 0 `.wat` `f1683 "Bundle Stage 1 Dcs for WASM"` + `f1680 "StageL 3 Dcs to WASM"` over `Dc 1961 "Direct raw query of System block of global graph"` compile Stage 1 `f1681 "StageR 3 Dcs to StageL 3 Dcs"` and `f1684 "Bundle StageR bootstrap Dcs"`, which in turn compile `Dc 1939 "Minimal query of system graph"` and `std/formats/dcstring/bundler_entry` (and `.sl3`/`.sr3`/`.em3` loaders in `std/formats/stager/compile_sl3_doc`, `std/formats/stager/compile_sr3_doc`, and `std/formats/em3`) before handing off to `Dc 2608 "Convert Dc string to WASM"`, `runtime.sr3`, and `renderer.sr3`. Native `ctb-wasm-substitutes` remain strictly optional Guix-style bit-identical accelerators in `Auto` mode (`ForceTinyWasm` runs purely through the WASM runtime).
-   - **Remaining gaps**:
-     - Live System-block nodes ship in the signed `.ctbrsrc` resource bundle verified at startup to match the binary version, giving them the same trust level as native code. Live execution should enter through the unpinned latest Stage 0 `.wat` `Dc 1936 "Dc document execution kernel"` (acting like an `initrd` outer supervisor layer that boots and hands off to the target document like `PID 1`), enforcing the latest compute-quota metering rules (so pinning to an older graph snapshot cannot bypass resource-exhaustion fixes while functional document execution at the document's pin remains bit-for-bit identical) and resolving document pins in-graph (retiring host-side pin-floor constants `FIRST_GRAPH_RUNTIME_DISPLAY_NODE_ID` and `PIN_DESCRIPTION_INTRODUCED_NODE_ID` in `src/runtime/runtime.rs`, `FIRST_GRAPH_RENDERER_NODE_ID` in `src/renderer/renderer.rs`, and `PRE_DC_2608_BOOTSTRAP_PIN_NODE_ID` and `FIRST_STABLE_BOOTSTRAP_BUNDLER_PIN_NODE_ID` in `src/formats/dcstring/converters/wasm/limits.rs`). During `WasmReplayLog` replay (`Dc 1943 "Begin Dc document operation session replay description"`..`Dc 1944 "End Dc document operation session replay description"`), `Dc 1946 "Execution kernel pin"` records the kernel pin at trace capture time when exact interruption-checkpoint replay across kernel metering revisions is needed.
-     - Per Bootstrappable.org constraints, mechanical WASM-Dc (`Dc 1927 "Begin WASM program"`..`Dc 1928 "End WASM program"`) -> binary `\0asm` lowering belongs in the minimal host wrapper (since a standard unmodified WASM runtime consumes `\0asm` binary bytecode), whereas V2/V3 compute-quota checkpoint instrumentation on WASM-Dc token streams (`src/formats/dcstring/converters/wasm_quota.rs`) and `WasmReplayLog` (`Dc 1943 "Begin Dc document operation session replay description"`..`Dc 1944 "End Dc document operation session replay description"`) replay orchestration (`src/runtime/trace_dc_schema.rs`, including historical `accounting_version == 2` replay dispatch) must move into Stage 0 `.wat` (`Dc 1936 "Dc document execution kernel"`) + StageR 3 / EM3 in-graph keyed by `Dc 1946 "Execution kernel pin"`, retiring `wasm_quota.rs` and the temporary Rust `accounting_version == 2` `ForceTinyWasm` replay route so the host wrapper stays minimal.
+2. **Retiring Remaining Host-Side Orchestration & Format-Conversion Bridges into Graph Source**
+   - Port the remaining host orchestration logic in `src/formats/dcdata/stagel3/stager_runner.rs` into StageR 3 / EM3 implementations in the graph so `stager_runner.rs` becomes a trivial native filesystem I/O wrapper.
+   - Migrate the remaining non-bootstrap container/archive and non-Latin-1 encoding converters out of `ctb_formats_conversion` (`src/formats/conversion/conversion.rs`) into `impls/std/formats/conversion/conversion.em3` and `impls/std/formats/encoding/.../*.em3` so `load_document` no longer needs a host `ctb_formats_conversion` fallback.
+   - Reject bare unframed WebAssembly instruction tokens `Dc 647 "WASM unreachable"`..`Dc 1926 "WASM Reserved 0xFD 0xFF 0x03"` fail-closed in `src/formats/dcdata/data-src/impls/std/formats/transformations/dc_to_stager3.sr3` (`f1682 "Dc string to StageR 3 Dcs"`).
 
-2. **Retiring Remaining Host-Side Bootstrap, Inline Test, & Format-Conversion Bridges into Graph Source (+ Seed-Graph Reconciliation of Split `.sl3` Modules)**
-   - Reconcile the newly split `src/formats/dcdata/data-src/stage_1_impls/std/{formats,stager3_to_stagel3}/*.sl3` modules into the seed graph via `validate-data-tables --dry-run` / `validate-data-tables --write` and regenerate `ctb-wasm-substitutes`.
-   - Replace the remaining host-side StageL 3 -> Dc-WASM compiler (`src/formats/stagel/stagel3/wasm_codegen.rs` and `src/formats/stagel/stagel3/wasm_codegen/`, ~7.6k LoC, used only for host-side `Dc 1942 "Routine test suite"` / `Dc 2206 "Begin routine test block"`..`Dc 2207 "End routine test block"` inline test execution and `self_hosted_tests.rs` parity checks) with an in-graph test runner executing directly over `f1680 "StageL 3 Dcs to WASM"` and `Dc 1936 "Dc document execution kernel"`.
-   - Port the remaining host orchestration logic in `src/formats/dcdata/stager_runner.rs` into StageR 3 / EM3 implementations in the graph so `stager_runner.rs` becomes a trivial native filesystem I/O wrapper.
-   - Move `load_document` into StageR 3 / EM3 backed by `impls/std/formats/conversion/conversion.em3` (mirroring `src/formats/conversion/conversion.rs`), and add non-Unicode `impls/std/formats/encoding/{ascii,...}/from_dcs.em3` encoders.
-   - Tighten mixed-WASM stream handling in `src/formats/dcdata/data-src/impls/std/formats/transformations/dc_to_stager3.sr3` (`f1682 "Dc string to StageR 3 Dcs"`): support top-level stream-position `Dc 1927 "Begin WASM program"`..`Dc 1928 "End WASM program"` execution in `checkStreamExprRole`, and reject bare unframed WebAssembly instruction tokens `Dc 647 "WASM unreachable"`..`Dc 1926 "WASM Reserved 0xFD 0xFF 0x03"` fail-closed in `isUncompiledCodeToken`.
+3. **Eliminating Remaining 21-Byte `DcMM` File-Header Wrapping on `DcMstring`-Based `DcWasmSession` Callers**
+   - Headerless `provide_input_bytes` / `provide_capability_response_bytes` / `step_bytes` and `WasmReplayLog` schema v2 exist, but `DcWasmSession::provide_input`, `DcWasmSession::provide_capability_response`, and `decode_output_bytes_to_dcmstring` in `src/formats/dcstring/converters/wasm/{session.rs,worker.rs}` still slice off or prepend `DCMM_HEADER_LEN` (21 bytes) when bridging `DcMstring` callers across the WASM mailbox.
 
-3. **Eliminating Redundant 21-Byte `DcMM` File Headers Across Host <-> WASM IPC & `WasmReplayLog` Serialization**
-   - In `src/formats/dcstring/converters/wasm/session.rs` (and `wasm.rs`), `DcWasmSession::provide_input` and `DcWasmSession::provide_capability_response` currently slice off `DCMM_HEADER_LEN` (21 bytes) before writing raw DcTF bytes into WASM linear memory, while `decode_output_bytes_to_dcmstring` allocates and prepends `DCMM_MAGIC` + `DCMM_UUID` on every guest output / capability request to construct a `DcMstring`.
-   - In `src/runtime/trace_dc_schema.rs`, `WasmReplayLog::to_dc_document` / `HostInterruptionResponseDcV1::try_from_response` store `Dc 1948 "Execution session initial input"` and `Dc 1950 "Host capability response"` via `BinaryPayload` (`Dc 203 "Begin encapsulated binary data"`..`Dc 204 "End encapsulated binary data"`) calling `.as_bytes()` (which includes each inner `DcMstring`'s 21-byte `DcMM` header) instead of embedding the Dc stream directly. [Operator note: The `DcMM` header is mostly relevant for writing files to disk; it is redundant in IPC and embedded Dc replay streams where both ends already speak DcTF.]
-
-4. **In-Graph StageL 3 Hash Tables (`map/<K, V>`) & StageR 3 / EM3 Linear/CoW Buffer Mutation**
-   - Replace linear `l/entry` symbol-table scans in the StageR 3 / EM3 compiler (`4.22x` `parse+validate` gap on large modules like `u128.sl3`) with an in-graph StageL 3 open-addressing hash table (`map/<K, V>` / `r/<K, V>`) built directly over `buf/T` (`Dc 2577 "StageL buffer type"`), requiring zero changes to Stage 0 `.wat` `f1680 "StageL 3 Dcs to WASM"`.
-   - In the current StageR 3 -> StageL 3 lowering, `&mut` does not lower to mutable linear `buf/T` parameters or CoW uniqueness-checked buffers—so mutating large `l/u8` sequences across StageR 3 / EM3 call boundaries is not `O(1)` in-place yet unless either linear `buf/T` parameter lowering or runtime CoW uniqueness tracking (`Arc::make_mut` / `Rc::make_mut` parity across WASM and `graph_to_rust`) is added.
+4. **EM3 Compiler Hash-Indexed Lookups & StageR 3 / EM3 `O(1)` In-Place `&mut` Buffer Mutation**
+   - Switch the remaining linear name scans in `src/formats/dcdata/data-src/impls/std/formats/em3/` (`parser_types.sr3`, `lower_env.sr3`) to `std/map` hash indexes.
+   - Add `refcount == 1` CoW uniqueness tracking (`Arc::make_mut` / `Rc::make_mut` parity across WASM and `graph_to_rust`) or linear `buf/T` parameter lowering so mutating large sequences via `&mut` across StageR 3 / EM3 call boundaries is `O(1)` in place (beyond `concat` CoW).
 
 5. **Strictly Monotonic Global Graph Pinning, Parent-Hash Chaining, & Distributed History Availability**
    - Rather than per-block watermarks for Wikidata or other datasets, global graph node allocation should be strictly monotonic in-order with Git-like parent-hash chaining on each subsequent node (so a `git-fsck` equivalent can verify the entire append-only graph up to any node ID from that node alone). Given the System-block pin (`Dc 641 "Global graph system block most recent node ID at time of document creation"`), the global graph pin, and an optional local/team overlay graph pin when a document exists inside a local or team graph, the complete graph state is uniquely and verifiably determined.
    - Because superseded historical nodes are split into `system_graph_history.rsrc`, deployments without local history bundles (or with future distributed graph shards) will need deterministic on-demand fetching of verified append-only history chunks.
 
-6. **Cross-Architecture Deterministic Replay CI (`i586`, `arm64`, Big-Endian `powerpc`)**
-   - Running `src/formats/dcstring/tests/validated_pin_replay.rs` and end-to-end document replay suites across `linux-x86` (`i586`), `mac-arm64`, and big-endian `mac-ppc` (`powerpc-apple-darwin8`) will mechanically verify endianness, 32-bit vs. 64-bit host `usize` handling, and bit-identical document byte output across architectures (covering all document outputs uniformly, without any special distinction between raster pixels and other deterministic byte outputs).
+6. **Darwin (`mac-arm64` & Big-Endian `mac-ppc`) Cross-Architecture Deterministic Replay CI**
+   - Extend cross-architecture deterministic replay verification beyond the 4 Linux targets (`x86_64`, `i586`, `aarch64`, and big-endian `powerpc-unknown-linux-gnu` in `scripts/test-cross-arch-replay`) to native/emulated `mac-arm64` and `mac-ppc` (`powerpc-apple-darwin8`).
