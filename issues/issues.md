@@ -390,6 +390,7 @@ Maybe already addressed - CLI help should use branding switch for name.
 - It might be nice to allow directly using Rust in in-graph code by implementing support for direct Rust->EM3 translation in EM3?
 - Reorganize workspace so the new "main" implementation is no longer buried in src/formats/dcdata/data-src/impls/std/....em3 but instead is src/{std,stage0/std,stage1/std,stage2/std}/....em3 or something like that, and the Rust runtime could be in src/host/...?
 - Determining the closure of a node? (=The node and everything it depends on)
+- CTBNBDL file format update: for first system graph block, start with a Markdown instruction block outlining the general idea and how to build/bootstrap/run Collective Toolbox given a WASM interpreter immediately after binary header; 'nestable' region checksums like Git; maybe a newline after each set of statements so it's semi-readable as text? (ctbnbdl is a DcMM document which is a fairly loose format so these changes should just require new Dc for "checksum of region plus preceding region's checksum+date" sort of thing and then dropping the text in, I think.)
 
 
 - Look for uses of word "ledger" and consider finding a clearer term (in effect it seems to basically just be used synonymously with "graph"; maybe it can be replaced with "graph" or omitted?)
