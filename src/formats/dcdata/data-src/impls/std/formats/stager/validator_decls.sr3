@@ -29,7 +29,7 @@ ns std/formats/stager/validator_decls.
 use std/dcs: cat formatDcShorthand }.
 use std/map:
     hashIndex hashIndexBuildFirstWins hashIndexEmpty hashIndexFirst
-    hashIndexNext hashU64 hashU64Pair
+    hashIndexItemCount hashIndexNext hashU64 hashU64Pair
 }.
 use std/formats/stager/ast:
     srComment srSpan srSymTarget srCanonTypeKey srTypeKind srType
@@ -478,7 +478,7 @@ pub v/srModuleSymReg/rebuildModuleSymRegIndexes srModuleSymReg/reg
 pub v/option/srResolvedVal/regLookupValCand srModuleSymReg/reg s/name
     const l/srValCandEntry/list field /reg valueCandidates:.
     const hashIndex/idx field /reg valCandIdx:.
-    if ne len field /idx u32:2 } } len /list
+    if ne hashIndexItemCount /idx } len /list
         return lookupValCand /list /name.
     let u64/cur hashIndexFirst /idx hashSrStr /name.
     while gt /cur u64:0
@@ -496,7 +496,7 @@ pub v/option/l/srResolvedCall/regLookupRoutineCands
         srModuleSymReg/reg s/name
     const l/srRoutineCandEntry/list field /reg routineCandidates:.
     const hashIndex/idx field /reg routCandIdx:.
-    if ne len field /idx u32:2 } } len /list
+    if ne hashIndexItemCount /idx } len /list
         return lookupRoutineCands /list /name.
     let u64/cur hashIndexFirst /idx hashSrStr /name.
     while gt /cur u64:0
@@ -514,7 +514,7 @@ pub v/option/l/srResolvedCall/regLookupRoutineCands
 pub v/option/srImportedSym/regLookupDcImport srModuleSymReg/reg dc/d
     const l/srDcSymEntry/list field /reg dcImports:.
     const hashIndex/idx field /reg dcImportIdx:.
-    if ne len field /idx u32:2 } } len /list
+    if ne hashIndexItemCount /idx } len /list
         return lookupDcSym /list /d.
     let u64/cur hashIndexFirst /idx hashSrDc /d.
     while gt /cur u64:0

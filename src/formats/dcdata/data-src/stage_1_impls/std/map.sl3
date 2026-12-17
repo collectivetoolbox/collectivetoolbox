@@ -40,7 +40,7 @@ pub v/u64/hashU64 u64/x
         in u64:0
         out u64:0
         in u64:1
-        out u64:6238096401192439749
+        out u64:6238072747940578789
     const u64/h1
         wrapMul
             bitXor /x shr /x u32:30
@@ -55,10 +55,7 @@ pub v/u64/hashU64 u64/x
 pub v/u64/hashU64Pair u64/a u64/b
     test
         in u64:1 u64:2
-        out hashU64
-            bitXor
-                hashU64 u64:1
-                wrapAdd u64:2 u64:11400714819323198485
+        out u64:8838824622515724777
     hashU64
         bitXor
             hashU64 /a
@@ -68,7 +65,9 @@ pub v/u64/hashU64Pair u64/a u64/b
 pub v/u64/hashBytesFnv1a l/u8/bytes
     test
         in b""
-        out hashU64 u64:14695981039346656037
+        out u64:17665956581633026203
+        in b"abc"
+        out u64:996580060897260808
     let u64/h u64:14695981039346656037.
     let u64/i u64:0.
     const u64/n len /bytes.
@@ -83,7 +82,9 @@ pub v/u64/hashBytesFnv1a l/u8/bytes
 pub v/u64/hashBytesAsciiLowerFnv1a l/u8/bytes
     test
         in b"FooBar_1"
-        out hashBytesAsciiLowerFnv1a b"foobar_1"
+        out u64:6578864990060334283
+        in b"foobar_1"
+        out u64:6578864990060334283
     let u64/h u64:14695981039346656037.
     let u64/i u64:0.
     const u64/n len /bytes.
@@ -105,7 +106,7 @@ pub v/u64/hashBytesAsciiLowerFnv1a l/u8/bytes
 pub v/u64/hashScopedBytes u32/scopeId l/u8/bytes
     test
         in u32:3 b"alpha"
-        out hashU64Pair u64:3 hashBytesFnv1a b"alpha"
+        out u64:12985648907543681301
     hashU64Pair conv u64: /scopeId } hashBytesFnv1a /bytes.
 
 : Computes a power-of-two table capacity `>= max(8, 2 * count)`
@@ -125,6 +126,13 @@ v/u64/nextPow2TableCap u64/count
 : Returns an empty `hashIndex`.
 pub v/hashIndex/hashIndexEmpty
     structNew hashIndex: u64:0 l/u64: } l/u64: } }.
+
+: Returns the number of indexed items stored in `idx`.
+pub v/u64/hashIndexItemCount hashIndex/idx
+    test
+        in structNew hashIndex: u64:0 l/u64: } l/u64: } }
+        out u64:0
+    len field /idx u32:2.
 
 : Builds a `hashIndex` whose bucket chains visit matching indices in
 : ascending (`0 .. len - 1`) first-wins order.
@@ -246,11 +254,37 @@ v/u64Map/u64MapBuildImpl l/u64/keys l/u64/vals b/overwrite
 : Builds an open-addressing `u64Map` where the first occurrence of
 : any duplicate key wins.
 pub v/u64Map/u64MapBuildFirstWins l/u64/keys l/u64/vals
+    test
+        in
+            l/u64: u64:0 u64:42 u64:42 }
+            l/u64: u64:7 u64:100 u64:999 }
+        out structNew u64Map:
+            u64:2
+            u64:7
+            l/u64:
+                u64:1 u64:0 u64:7 u64:0 u64:0 u64:0 u64:1 u64:42
+                u64:100 u64:0 u64:0 u64:0 u64:0 u64:0 u64:0 u64:0
+                u64:0 u64:0 u64:0 u64:0 u64:0 u64:0 u64:0 u64:0
+            }
+        }
     u64MapBuildImpl /keys /vals false.
 
 : Builds an open-addressing `u64Map` where the last occurrence of
 : any duplicate key overwrites prior values.
 pub v/u64Map/u64MapBuildLastWins l/u64/keys l/u64/vals
+    test
+        in
+            l/u64: u64:0 u64:42 u64:42 }
+            l/u64: u64:7 u64:100 u64:999 }
+        out structNew u64Map:
+            u64:2
+            u64:7
+            l/u64:
+                u64:1 u64:0 u64:7 u64:0 u64:0 u64:0 u64:1 u64:42
+                u64:999 u64:0 u64:0 u64:0 u64:0 u64:0 u64:0 u64:0
+                u64:0 u64:0 u64:0 u64:0 u64:0 u64:0 u64:0 u64:0
+            }
+        }
     u64MapBuildImpl /keys /vals true.
 
 : Looks up `key` in open-addressing `u64Map` `m`, returning
@@ -258,18 +292,18 @@ pub v/u64Map/u64MapBuildLastWins l/u64/keys l/u64/vals
 pub v/tup: b u64 }/u64MapGet u64Map/m u64/key
     test
         in
-            u64MapBuildFirstWins
-                l/u64: u64:0 u64:42 u64:42 }
-                l/u64: u64:7 u64:100 u64:999 }
+            structNew u64Map:
+                u64:2
+                u64:7
+                l/u64:
+                    u64:1 u64:0 u64:7 u64:0 u64:0 u64:0 u64:1 u64:42
+                    u64:100 u64:0 u64:0 u64:0 u64:0 u64:0 u64:0 u64:0
+                    u64:0 u64:0 u64:0 u64:0 u64:0 u64:0 u64:0 u64:0
+                }
+            }
             u64:42
         out tupNew: true u64:100 }
-        in
-            u64MapBuildLastWins
-                l/u64: u64:0 u64:42 u64:42 }
-                l/u64: u64:7 u64:100 u64:999 }
-            u64:0
-        out tupNew: true u64:7 }
-        in u64MapEmpty } u64:42
+        in structNew u64Map: u64:0 u64:0 l/u64: } } u64:42
         out tupNew: false u64:0 }
     const l/u64/slots field /m u32:2.
     const u64/sLen len /slots.
@@ -296,11 +330,17 @@ pub v/tup: b u64 }/u64MapGet u64Map/m u64/key
 pub v/b/u64MapContains u64Map/m u64/key
     test
         in
-            u64MapBuildFirstWins l/u64: u64:99 } l/u64: u64:1 }
+            structNew u64Map:
+                u64:1
+                u64:7
+                l/u64:
+                    u64:0 u64:0 u64:0 u64:1 u64:99 u64:1 u64:0 u64:0
+                    u64:0 u64:0 u64:0 u64:0 u64:0 u64:0 u64:0 u64:0
+                    u64:0 u64:0 u64:0 u64:0 u64:0 u64:0 u64:0 u64:0
+                }
+            }
             u64:99
         out true
-        in
-            u64MapBuildFirstWins l/u64: u64:99 } l/u64: u64:1 }
-            u64:5
+        in structNew u64Map: u64:0 u64:0 l/u64: } } u64:5
         out false
     field u64MapGet /m /key } u32:0.

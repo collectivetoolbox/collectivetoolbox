@@ -360,13 +360,14 @@ Maybe it could print the surrounding area, like Rust does.
 
 - Audit direct uses of generic `Dc 547 "Begin operation session description"`..`Dc 548 "End operation session description"` across the codebase (such as CSC transfer journals in `src/io/csc/journal.rs:208` and `src/io/csc/journal/scanner.rs:148`) and define/migrate each subsystem to a domain-specific session refinement rather than emitting the unspecific base delimiters directly.
 
-- `cons`
+- Supporting `cons` cells in EM3?
+- Is there anything you can do in Lisp/Scheme. that you *can't* do in EM3 in one way or another, that makes it substantially less useful/capable?
 - ctoolbox -h is much slower than build from b1ccf7faa30ff4af3467e5fdd31e99ae41ddf114
 - How will EM3 programs interact with the graph storage? Probably EM3 should hold all the logic for migrations and such in some database-independent way, so that it can hold the logic for indexing, schemas, inferred/derived graph statements from documents, etc. rather than leaving that to the host.
 - Make sure there's some nice way to do a deep copy in EM3.
 - Dithering
 - E2e installer test in VM
-- Is there any clsss of bug that Haskell can catch at compile time that em3 can’t
+- Is there any class of bug that Haskell can catch at compile time that em3 can’t
 - Debugging symbols in em3
 - (`Partially Implemented`) Host <-> WASM capability communication stability (`Dc 2616 "Request host capability"`): capability domain classification in `src/runtime/runtime.rs` now uses typed semantic Short Dcs (`Dc 1939 "Minimal query of system graph"`, `Dc 1940 "Execute pure WASM program"`, `Dc 1957 "Host filesystem operation"`, `Dc 1958 "Host network operation"`, `Dc 1959 "Host clock or timer operation"`, `Dc 1960 "Request additional compute quota"`, and `Dc 1961 "Direct raw query of System block of global graph"`) with graph syntax rules, `Dc 552 "Begin error record"`..`Dc 553 "End error record"` denial records, and ASCII scraping retired.
   - **Pending Work**: Define concrete `[atom_dc]` sub-operation vocabularies and sandboxed live host handlers for `Dc 1957 "Host filesystem operation"`, `Dc 1958 "Host network operation"`, and `Dc 1959 "Host clock or timer operation"` once effectful EM3 documents invoke them.
