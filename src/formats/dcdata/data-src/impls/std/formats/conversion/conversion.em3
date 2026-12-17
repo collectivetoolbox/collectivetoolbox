@@ -1,28 +1,28 @@
-: SPDX-License-Identifier: AGPL-3.0-or-later
-:
-: This file is part of Collective Toolbox, a database and document
-: workspace and utilities.
-: Copyright (C) 2026 Collective Toolbox Developers
-: Contact: info@collectivetoolbox.com
-:
-: This program is free software: you can redistribute it and/or modify
-: it under the terms of the GNU Affero General Public License as
-: published by the Free Software Foundation, either version 3 of the
-: License, or (at your option) any later version.
-:
-: This program is distributed in the hope that it will be useful, but
-: WITHOUT ANY WARRANTY; without even the implied warranty of
-: MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
-: General Public License for more details.
-:
-: You should have received a copy of the GNU Affero General Public
-: License along with this program.  If not, see
-: <https://www.gnu.org/licenses/>.
-
+#!/usr/bin/env em3
 @EM3Syntax(Default 3.0)
-: In-graph document loader and format conversion dispatcher
-: (`std/formats/conversion/conversion`) routing UTF-8, DcTF, ASCII, ASCII Safe
-: Subset, ISO 8859-1, Windows-1252, StageL 3, StageR 3, and EM3 documents.
+// SPDX-License-Identifier: AGPL-3.0-or-later
+/*
+This file is part of Collective Toolbox, a database and document workspace and utilities.
+Copyright (C) 2026 Collective Toolbox Developers
+Contact: info@collectivetoolbox.com
+
+This program is free software: you can redistribute it and/or modify it under
+the terms of the GNU Affero General Public License as published by the Free
+Software Foundation, either version 3 of the License, or (at your option) any
+later version.
+
+This program is distributed in the hope that it will be useful, but WITHOUT ANY
+WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR
+A PARTICULAR PURPOSE.  See the GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License along
+with this program.  If not, see <https://www.gnu.org/licenses/>.
+*/
+
+//! In-graph document loader and format conversion dispatcher
+//! (`std/formats/conversion/conversion`) routing UTF-8, DcTF, ASCII, ASCII Safe
+//! Subset, ISO 8859-1, Windows-1252, StageL 3, StageR 3, and EM3 documents.
+
 ns std/formats/conversion/conversion;
 use std/dcs: decodeDcsDctf;
 use std/format:
@@ -37,26 +37,27 @@ use std/formats/encoding/ascii/to_dcs:
 use std/formats/encoding/latin1/to_dcs: iso88591BytesToDcs, win1252BytesToDcs;
 use std/formats/conversion/detect: detectInputFormat, isValidUtf8Bytes;
 
-: Decodes UTF-8 bytes into `dcs` in permissive mode, replacing each malformed
-: RFC 3629 maximal subpart with `U+FFFD`.
-: @dc l8590061362
+// Decodes UTF-8 bytes into `dcs` in permissive mode, replacing each malformed
+// RFC 3629 maximal subpart with `U+FFFD`.
+// @dc l8590061362
 fn decodeUtf8Permissive(u8[] $bytes): dcs {
     const u64 $n = len($bytes);
     let $out = bufFill(dc'a', 0_u64);
     let u64 $i = 0_u64;
     while ($i < $n) {
-        : Reason for fallback: `$i < len($bytes)`.
+        // Reason for fallback: `$i < len($bytes)`.
         const u8 $b0 = unwrapOr(get($bytes, $i), 0_u8);
         if ($b0 <= 127_u8) {
             bufPush($out, dcFromU128($b0.to/<u128>()));
             $i = wrapAdd($i, 1_u64);
         } elif ($b0 >= 194_u8 && $b0 <= 223_u8 && wrapAdd($i, 1_u64) < $n) {
+            // Reason for fallback: `$i + 2 <= len($bytes)` checked by `elif` guard.
             const u8[] $chunk = unwrapOr(
                 slice($bytes, $i, wrapAdd($i, 2_u64)),
                 b""
             );
             if (isValidUtf8Bytes($chunk)) {
-                : Reason for fallback: validated 2-byte UTF-8 decodes as 1 `dc` via DcTF.
+                // Reason for fallback: validated 2-byte UTF-8 decodes as 1 `dc` via DcTF.
                 const dcs $dec = unwrapOr(decodeDcsDctf($chunk), dcs"\u{fffd}");
                 bufExtend($out, $dec.to/<l/dc>());
                 $i = wrapAdd($i, 2_u64);
@@ -65,12 +66,13 @@ fn decodeUtf8Permissive(u8[] $bytes): dcs {
                 $i = wrapAdd($i, 1_u64);
             }
         } elif ($b0 >= 224_u8 && $b0 <= 239_u8 && wrapAdd($i, 2_u64) < $n) {
+            // Reason for fallback: `$i + 3 <= len($bytes)` checked by `elif` guard.
             const u8[] $chunk = unwrapOr(
                 slice($bytes, $i, wrapAdd($i, 3_u64)),
                 b""
             );
             if (isValidUtf8Bytes($chunk)) {
-                : Reason for fallback: validated 3-byte UTF-8 decodes as 1 `dc` via DcTF.
+                // Reason for fallback: validated 3-byte UTF-8 decodes as 1 `dc` via DcTF.
                 const dcs $dec = unwrapOr(decodeDcsDctf($chunk), dcs"\u{fffd}");
                 bufExtend($out, $dec.to/<l/dc>());
                 $i = wrapAdd($i, 3_u64);
@@ -79,12 +81,13 @@ fn decodeUtf8Permissive(u8[] $bytes): dcs {
                 $i = wrapAdd($i, 1_u64);
             }
         } elif ($b0 >= 240_u8 && $b0 <= 244_u8 && wrapAdd($i, 3_u64) < $n) {
+            // Reason for fallback: `$i + 4 <= len($bytes)` checked by `elif` guard.
             const u8[] $chunk = unwrapOr(
                 slice($bytes, $i, wrapAdd($i, 4_u64)),
                 b""
             );
             if (isValidUtf8Bytes($chunk)) {
-                : Reason for fallback: validated 4-byte UTF-8 decodes as 1 `dc` via DcTF.
+                // Reason for fallback: validated 4-byte UTF-8 decodes as 1 `dc` via DcTF.
                 const dcs $dec = unwrapOr(decodeDcsDctf($chunk), dcs"\u{fffd}");
                 bufExtend($out, $dec.to/<l/dc>());
                 $i = wrapAdd($i, 4_u64);
@@ -100,8 +103,8 @@ fn decodeUtf8Permissive(u8[] $bytes): dcs {
     return bufFreeze($out).to/<dcs>();
 }
 
-: Decodes UTF-8 (`f0`) bytes into `dcs` in strict or permissive mode.
-: @dc l8590061363
+// Decodes UTF-8 (`f0`) bytes into `dcs` in strict or permissive mode.
+// @dc l8590061363
 pub fn utf8BytesToDcs(u8[] $bytes, bool $permissive): dcs throws error {
     test decode_utf8
         in b"Hello, \xc3\xa9!" false
@@ -119,9 +122,9 @@ pub fn utf8BytesToDcs(u8[] $bytes, bool $permissive): dcs throws error {
     return result/<dcs>:err error:invalidEncoding;
 }
 
-: Converts `$bytes` according to an explicit `$formatDc`, returning `none` when
-: `$formatDc` is not handled by the in-graph bootstrap conversion table.
-: @dc l8590061364
+// Converts `$bytes` according to an explicit `$formatDc`, returning `none` when
+// `$formatDc` is not handled by the in-graph bootstrap conversion table.
+// @dc l8590061364
 pub fn convertKnownFormatToDcs(
     dc $formatDc,
     bool $permissive,
@@ -159,7 +162,7 @@ pub fn convertKnownFormatToDcs(
         if (isErr($srcRes) && !$permissive) {
             return option/<result/<dcs>>:some $srcRes;
         }
-        : Reason for fallback: permissive mode falls back to UTF-8 replacement decoding.
+        // Reason for fallback: permissive mode falls back to UTF-8 replacement decoding.
         const dcs $srcDcs = unwrapOr($srcRes, decodeUtf8Permissive($bytes));
         const dcs $compiled = compileEm3DocToStageR3Dcs($srcDcs);
         if (isErrorRecord($compiled.to/<l/dc>())) {
@@ -171,7 +174,7 @@ pub fn convertKnownFormatToDcs(
         if (!isValidUtf8Bytes($bytes)) {
             return option/<result/<dcs>>:some (result/<dcs>:err error:invalidEncoding);
         }
-        : Reason for fallback: `isValidUtf8Bytes($bytes)` guarantees valid DcTF.
+        // Reason for fallback: `isValidUtf8Bytes($bytes)` guarantees valid DcTF.
         const dcs $srcDcs = unwrapOr(decodeDcsDctf($bytes), dcs"");
         const dcs $compiled = compileSl3DocToDcTokens($srcDcs);
         if (isErrorRecord($compiled.to/<l/dc>())) {
@@ -183,7 +186,7 @@ pub fn convertKnownFormatToDcs(
         if (!isValidUtf8Bytes($bytes)) {
             return option/<result/<dcs>>:some (result/<dcs>:err error:invalidEncoding);
         }
-        : Reason for fallback: `isValidUtf8Bytes($bytes)` guarantees valid DcTF.
+        // Reason for fallback: `isValidUtf8Bytes($bytes)` guarantees valid DcTF.
         const dcs $srcDcs = unwrapOr(decodeDcsDctf($bytes), dcs"");
         const dcs $compiled = compileSr3DocToDcTokens($srcDcs);
         if (isErrorRecord($compiled.to/<l/dc>())) {
@@ -194,30 +197,30 @@ pub fn convertKnownFormatToDcs(
     return option/<result/<dcs>>:none;
 }
 
-: Extracts `0..=255` raw bytes from a `dc[]` slice (`$start..$end`), returning
-: `none` if any token exceeds `255`.
-: @dc l8590061365
+// Extracts `0..=255` raw bytes from a `dc[]` slice (`$start..$end`), returning
+// `none` if any token exceeds `255`.
+// @dc l8590061365
 fn extractRawBytesSlice(dc[] $toks, u64 $start, u64 $end): option/<u8[]> {
     let $out = bufFill(0_u8, 0_u64);
     let u64 $i = $start;
     while ($i < $end) {
-        : Reason for fallback: caller bounds `$end <= len($toks)`.
+        // Reason for fallback: caller bounds `$end <= len($toks)`.
         const u128 $cp = u128FromDc(unwrapOr(get($toks, $i), dcFromU128(256_u128)));
         if ($cp > 255_u128) {
             return option/<u8[]>:none;
         }
-        : Reason for fallback: `$cp <= 255` checked immediately above.
+        // Reason for fallback: `$cp <= 255` checked immediately above.
         bufPush($out, unwrapOr($cp.to/<u8>(), 0_u8));
         $i = wrapAdd($i, 1_u64);
     }
     return option/<u8[]>:some bufFreeze($out);
 }
 
-: Standalone `(dcs -> dcs)` System-graph entry point for `load_document`:
-: Input framing: `[explicitFmtOrZero, permissiveFlag, hintLen, ...hintBytes, ...docBytes]`.
-: Output framing: `[resolvedFormatDc, ...docDcs]`, `[dc:0]` when unhandled, or
-: a `Dc 552..Dc 553` error record on strict format errors.
-: @dc l8590061366
+// Standalone `(dcs -> dcs)` System-graph entry point for `load_document`:
+// Input framing: `[explicitFmtOrZero, permissiveFlag, hintLen, ...hintBytes, ...docBytes]`.
+// Output framing: `[resolvedFormatDc, ...docDcs]`, `[dc:0]` when unhandled, or
+// a `Dc 552..Dc 553` error record on strict format errors.
+// @dc l8590061366
 pub fn loadDocumentDcsEntry(dcs $req): dcs {
     const dc[] $toks = $req.to/<l/dc>();
     const u64 $total = len($toks);
@@ -227,16 +230,16 @@ pub fn loadDocumentDcsEntry(dcs $req): dcs {
     if ($total < 3_u64) {
         return errRecord(b"Malformed loadDocumentDcsEntry request").to/<dcs>();
     }
-    : Reason for fallback: `$total >= 3` checked above.
+    // Reason for fallback: `$total >= 3` checked above.
     const dc $explicitFmt = unwrapOr(get($toks, 0_u64), $zeroDc);
-    : Reason for fallback: `$total >= 3` checked above.
+    // Reason for fallback: `$total >= 3` checked above.
     const bool $permissive = u128FromDc(unwrapOr(get($toks, 1_u64), $zeroDc)) != 0_u128;
-    : Reason for fallback: `$total >= 3` checked above.
+    // Reason for fallback: `$total >= 3` checked above.
     const result/<u64> $hintLenRes = u128FromDc(unwrapOr(get($toks, 2_u64), $zeroDc)).to/<u64>();
     if (isErr($hintLenRes)) {
         return errRecord(b"Filename hint length overflow").to/<dcs>();
     }
-    : Reason for fallback: guarded by `!isErr($hintLenRes)`.
+    // Reason for fallback: guarded by `!isErr($hintLenRes)`.
     const u64 $hintLen = unwrapOr($hintLenRes, 0_u64);
     const u64 $payloadStart = wrapAdd(3_u64, $hintLen);
     if ($payloadStart < 3_u64 || $payloadStart > $total) {
@@ -247,9 +250,9 @@ pub fn loadDocumentDcsEntry(dcs $req): dcs {
     if (isNone($hintOpt) || isNone($bytesOpt)) {
         return errRecord(b"Non-byte token in loadDocumentDcsEntry payload").to/<dcs>();
     }
-    : Reason for fallback: guarded by `!isNone($hintOpt)`.
+    // Reason for fallback: guarded by `!isNone($hintOpt)`.
     const u8[] $hintBytes = unwrapOr($hintOpt, b"");
-    : Reason for fallback: guarded by `!isNone($bytesOpt)`.
+    // Reason for fallback: guarded by `!isNone($bytesOpt)`.
     const u8[] $docBytes = unwrapOr($bytesOpt, b"");
     let dc $resolvedFmt = $explicitFmt;
     if ($resolvedFmt == $zeroDc) {
@@ -257,7 +260,7 @@ pub fn loadDocumentDcsEntry(dcs $req): dcs {
         if (isNone($det)) {
             return $unhandled;
         }
-        : Reason for fallback: guarded by `!isNone($det)`.
+        // Reason for fallback: guarded by `!isNone($det)`.
         $resolvedFmt = unwrapOr($det, $zeroDc);
     }
     if ($resolvedFmt == $fmtText) {
@@ -271,12 +274,12 @@ pub fn loadDocumentDcsEntry(dcs $req): dcs {
     if (isNone($convOpt)) {
         return $unhandled;
     }
-    : Reason for fallback: guarded by `!isNone($convOpt)`.
+    // Reason for fallback: guarded by `!isNone($convOpt)`.
     const result/<dcs> $convRes = unwrapOr($convOpt, result/<dcs>:err error:invalidEncoding);
     if (isErr($convRes)) {
         return errRecord(b"In-graph document format conversion failed").to/<dcs>();
     }
-    : Reason for fallback: guarded by `!isErr($convRes)`.
+    // Reason for fallback: guarded by `!isErr($convRes)`.
     const dcs $docDcs = unwrapOr($convRes, dcs"");
     let $resp = bufFill($resolvedFmt, 1_u64);
     bufExtend($resp, $docDcs.to/<l/dc>());

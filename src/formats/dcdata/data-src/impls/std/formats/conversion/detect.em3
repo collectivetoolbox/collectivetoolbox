@@ -1,35 +1,35 @@
-: SPDX-License-Identifier: AGPL-3.0-or-later
-:
-: This file is part of Collective Toolbox, a database and document
-: workspace and utilities.
-: Copyright (C) 2026 Collective Toolbox Developers
-: Contact: info@collectivetoolbox.com
-:
-: This program is free software: you can redistribute it and/or modify
-: it under the terms of the GNU Affero General Public License as
-: published by the Free Software Foundation, either version 3 of the
-: License, or (at your option) any later version.
-:
-: This program is distributed in the hope that it will be useful, but
-: WITHOUT ANY WARRANTY; without even the implied warranty of
-: MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
-: General Public License for more details.
-:
-: You should have received a copy of the GNU Affero General Public
-: License along with this program.  If not, see
-: <https://www.gnu.org/licenses/>.
-
+#!/usr/bin/env em3
 @EM3Syntax(Default 3.0)
-: In-graph filename-hint and content-sniffing format detector for
-: `std/formats/conversion` (`std/formats/conversion/detect`).
+// SPDX-License-Identifier: AGPL-3.0-or-later
+/*
+This file is part of Collective Toolbox, a database and document workspace and utilities.
+Copyright (C) 2026 Collective Toolbox Developers
+Contact: info@collectivetoolbox.com
+
+This program is free software: you can redistribute it and/or modify it under
+the terms of the GNU Affero General Public License as published by the Free
+Software Foundation, either version 3 of the License, or (at your option) any
+later version.
+
+This program is distributed in the hope that it will be useful, but WITHOUT ANY
+WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR
+A PARTICULAR PURPOSE.  See the GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License along
+with this program.  If not, see <https://www.gnu.org/licenses/>.
+*/
+
+//! In-graph filename-hint and content-sniffing format detector for
+//! `std/formats/conversion` (`std/formats/conversion/detect`).
+
 ns std/formats/conversion/detect;
 use std/dcs: decodeDcsDctf;
 use std/format:
     fmtAscii fmtDcTf fmtEm3 fmtIso88591 fmtStageL3 fmtStageR3 fmtUtf8
     fmtWin1252;
 
-: Lowercases an ASCII uppercase byte (`A..=Z` -> `a..=z`).
-: @dc l8590061367
+// Lowercases an ASCII uppercase byte (`A..=Z` -> `a..=z`).
+// @dc l8590061367
 fn toAsciiLowerByte(u8 $b): u8 {
     if ($b >= 65_u8 && $b <= 90_u8) {
         return wrapAdd($b, 32_u8);
@@ -37,8 +37,8 @@ fn toAsciiLowerByte(u8 $b): u8 {
     return $b;
 }
 
-: Returns `true` when `$bytes` starts with `$prefix`.
-: @dc l8590061368
+// Returns `true` when `$bytes` starts with `$prefix`.
+// @dc l8590061368
 pub fn hasBytePrefix(u8[] $bytes, u8[] $prefix): bool {
     test check_prefix
         in b"@EM3Syntax(Default 3.0)" b"@EM3Syntax("
@@ -51,7 +51,7 @@ pub fn hasBytePrefix(u8[] $bytes, u8[] $prefix): bool {
     }
     let u64 $i = 0_u64;
     while ($i < $pLen) {
-        : Reason for fallback: `$i < len($prefix) <= len($bytes)`.
+        // Reason for fallback: `$i < len($prefix) <= len($bytes)`.
         if (unwrapOr(get($bytes, $i), 0_u8) != unwrapOr(get($prefix, $i), 1_u8)) {
             return false;
         }
@@ -60,8 +60,8 @@ pub fn hasBytePrefix(u8[] $bytes, u8[] $prefix): bool {
     return true;
 }
 
-: Returns `true` when `$name` ends with `$suffix` (ASCII case-insensitive).
-: @dc l8590061369
+// Returns `true` when `$name` ends with `$suffix` (ASCII case-insensitive).
+// @dc l8590061369
 pub fn hasAsciiSuffixIgnoreCase(u8[] $name, u8[] $suffix): bool {
     test suffix_match
         in b"dir/Prog.EM3" b".em3"
@@ -76,9 +76,9 @@ pub fn hasAsciiSuffixIgnoreCase(u8[] $name, u8[] $suffix): bool {
     const u64 $off = wrapSub($nLen, $sLen);
     let u64 $i = 0_u64;
     while ($i < $sLen) {
-        : Reason for fallback: `$off + $i < len($name)` and `$i < len($suffix)`.
+        // Reason for fallback: `$off + $i < len($name)` and `$i < len($suffix)`.
         const u8 $a = toAsciiLowerByte(unwrapOr(get($name, wrapAdd($off, $i)), 0_u8));
-        : Reason for fallback: `$i < len($suffix)`.
+        // Reason for fallback: `$i < len($suffix)`.
         const u8 $b = toAsciiLowerByte(unwrapOr(get($suffix, $i), 1_u8));
         if ($a != $b) {
             return false;
@@ -88,15 +88,15 @@ pub fn hasAsciiSuffixIgnoreCase(u8[] $name, u8[] $suffix): bool {
     return true;
 }
 
-: Returns `true` when `$name`'s final path component contains a non-leading
-: `.ext` suffix.
-: @dc l8590061370
+// Returns `true` when `$name`'s final path component contains a non-leading
+// `.ext` suffix.
+// @dc l8590061370
 fn hasAnyDotExtension(u8[] $name): bool {
     const u64 $n = len($name);
     let u64 $baseStart = 0_u64;
     let u64 $i = 0_u64;
     while ($i < $n) {
-        : Reason for fallback: `$i < len($name)`.
+        // Reason for fallback: `$i < len($name)`.
         const u8 $b = unwrapOr(get($name, $i), 0_u8);
         if ($b == 47_u8 || $b == 92_u8) {
             $baseStart = wrapAdd($i, 1_u64);
@@ -105,7 +105,7 @@ fn hasAnyDotExtension(u8[] $name): bool {
     }
     let u64 $j = wrapAdd($baseStart, 1_u64);
     while ($j < $n) {
-        : Reason for fallback: `$j < len($name)`.
+        // Reason for fallback: `$j < len($name)`.
         if (unwrapOr(get($name, $j), 0_u8) == 46_u8) {
             return wrapAdd($j, 1_u64) < $n;
         }
@@ -114,15 +114,15 @@ fn hasAnyDotExtension(u8[] $name): bool {
     return false;
 }
 
-: Returns `true` when `$b` is a RFC 3629 UTF-8 continuation byte (`0x80..=0xBF`).
-: @dc l8590061371
+// Returns `true` when `$b` is an RFC 3629 UTF-8 continuation byte (`0x80..=0xBF`).
+// @dc l8590061371
 fn isUtf8Cont(u8 $b): bool {
     return $b >= 128_u8 && $b <= 191_u8;
 }
 
-: Validates strict RFC 3629 UTF-8 (rejecting overlong sequences, UTF-16
-: surrogates `0xD800..=0xDFFF`, and bytes `>= 0xF5`).
-: @dc l8590061372
+// Validates strict RFC 3629 UTF-8 (rejecting overlong sequences, UTF-16
+// surrogates `0xD800..=0xDFFF`, and bytes `>= 0xF5`).
+// @dc l8590061372
 pub fn isValidUtf8Bytes(u8[] $bytes): bool {
     test utf8_check
         in b"Hello, \xc3\xa9!"
@@ -134,7 +134,7 @@ pub fn isValidUtf8Bytes(u8[] $bytes): bool {
     const u64 $n = len($bytes);
     let u64 $i = 0_u64;
     while ($i < $n) {
-        : Reason for fallback: `$i < len($bytes)`.
+        // Reason for fallback: `$i < len($bytes)`.
         const u8 $b0 = unwrapOr(get($bytes, $i), 0_u8);
         if ($b0 <= 127_u8) {
             $i = wrapAdd($i, 1_u64);
@@ -142,7 +142,7 @@ pub fn isValidUtf8Bytes(u8[] $bytes): bool {
             if (wrapAdd($i, 1_u64) >= $n) {
                 return false;
             }
-            : Reason for fallback: `$i + 1 < len($bytes)` checked above.
+            // Reason for fallback: `$i + 1 < len($bytes)` checked above.
             if (!isUtf8Cont(unwrapOr(get($bytes, wrapAdd($i, 1_u64)), 0_u8))) {
                 return false;
             }
@@ -151,9 +151,9 @@ pub fn isValidUtf8Bytes(u8[] $bytes): bool {
             if (wrapAdd($i, 2_u64) >= $n) {
                 return false;
             }
-            : Reason for fallback: `$i + 2 < len($bytes)` checked above.
+            // Reason for fallback: `$i + 2 < len($bytes)` checked above.
             const u8 $b1 = unwrapOr(get($bytes, wrapAdd($i, 1_u64)), 0_u8);
-            : Reason for fallback: `$i + 2 < len($bytes)` checked above.
+            // Reason for fallback: `$i + 2 < len($bytes)` checked above.
             const u8 $b2 = unwrapOr(get($bytes, wrapAdd($i, 2_u64)), 0_u8);
             if (!isUtf8Cont($b1) || !isUtf8Cont($b2)) {
                 return false;
@@ -166,11 +166,11 @@ pub fn isValidUtf8Bytes(u8[] $bytes): bool {
             if (wrapAdd($i, 3_u64) >= $n) {
                 return false;
             }
-            : Reason for fallback: `$i + 3 < len($bytes)` checked above.
+            // Reason for fallback: `$i + 3 < len($bytes)` checked above.
             const u8 $b1 = unwrapOr(get($bytes, wrapAdd($i, 1_u64)), 0_u8);
-            : Reason for fallback: `$i + 3 < len($bytes)` checked above.
+            // Reason for fallback: `$i + 3 < len($bytes)` checked above.
             const u8 $b2 = unwrapOr(get($bytes, wrapAdd($i, 2_u64)), 0_u8);
-            : Reason for fallback: `$i + 3 < len($bytes)` checked above.
+            // Reason for fallback: `$i + 3 < len($bytes)` checked above.
             const u8 $b3 = unwrapOr(get($bytes, wrapAdd($i, 3_u64)), 0_u8);
             if (!isUtf8Cont($b1) || !isUtf8Cont($b2) || !isUtf8Cont($b3)) {
                 return false;
@@ -186,9 +186,9 @@ pub fn isValidUtf8Bytes(u8[] $bytes): bool {
     return true;
 }
 
-: Returns `true` when `$bytes` contains a `0x00` byte or starts with a binary /
-: container / WAT magic prefix handled outside plain text/DcTF autodetection.
-: @dc l8590061373
+// Returns `true` when `$bytes` contains a `0x00` byte or starts with a binary /
+// container / WAT magic prefix handled outside plain text/DcTF autodetection.
+// @dc l8590061373
 fn hasNonTextMagicOrNul(u8[] $bytes): bool {
     if (hasBytePrefix($bytes, b"DcMM\x00") ||
         hasBytePrefix($bytes, b"DcM1") ||
@@ -206,14 +206,16 @@ fn hasNonTextMagicOrNul(u8[] $bytes): bool {
     return false;
 }
 
-: Autodetects an in-graph input `FormatId` Dc from `$filenameHint` and `$bytes`,
-: returning `option/<dc>:none` when the format belongs to an external/legacy
-: detector or cannot be determined unambiguously.
-: @dc l8590061374
+// Autodetects an in-graph input `FormatId` Dc from `$filenameHint` and `$bytes`,
+// returning `option/<dc>:none` when the format belongs to an external/legacy
+// detector or cannot be determined unambiguously.
+// @dc l8590061374
 pub fn detectInputFormat(u8[] $bytes, u8[] $filenameHint): option/<dc> {
     test detect_formats
         in b"ns demo/a.\n" b"demo/a.sr3"
         out option/<dc>:some $fmtStageR3
+        in b"#!/usr/bin/env em3\n@EM3Syntax(Default 3.0)\n" b""
+        out option/<dc>:some $fmtEm3
         in b"@EM3Syntax(Default 3.0)\n" b""
         out option/<dc>:some $fmtEm3
         in b"Hello, world!\n" b""
@@ -261,8 +263,27 @@ pub fn detectInputFormat(u8[] $bytes, u8[] $filenameHint): option/<dc> {
     if (hasNonTextMagicOrNul($bytes)) {
         return option/<dc>:none;
     }
-    if (hasBytePrefix($bytes, b"@EM3Syntax(")) {
+    if (hasBytePrefix($bytes, b"@EM3Syntax(") ||
+        hasBytePrefix($bytes, b"#!/usr/bin/env em3\n") ||
+        hasBytePrefix($bytes, b"#!/usr/bin/env em3\r\n")) {
         return option/<dc>:some $fmtEm3;
+    }
+    if (hasBytePrefix($bytes, b"#!")) {
+        const u64 $n = len($bytes);
+        let u64 $nl = 2_u64;
+        while ($nl < $n) {
+            // Reason for fallback: `$nl < len($bytes)`.
+            if (unwrapOr(get($bytes, $nl), 0_u8) == 10_u8) {
+                // Reason for fallback: `$nl + 1 <= len($bytes)` yields valid tail slice.
+                const u8[] $afterLine1 = unwrapOr(slice($bytes, wrapAdd($nl, 1_u64), $n), b"");
+                if (hasBytePrefix($afterLine1, b"@EM3Syntax(")) {
+                    return option/<dc>:some $fmtEm3;
+                }
+                $nl = $n;
+            } else {
+                $nl = wrapAdd($nl, 1_u64);
+            }
+        }
     }
     if (isValidUtf8Bytes($bytes)) {
         return option/<dc>:some $fmtUtf8;

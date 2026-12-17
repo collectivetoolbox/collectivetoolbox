@@ -17,7 +17,9 @@ You should have received a copy of the GNU Affero General Public License along
 with this program.  If not, see <https://www.gnu.org/licenses/>.
 */
 
-#[allow(
+//! Unit and workspace parity tests for the in-graph `Dc 1942` test runner.
+
+#![allow(
     clippy::panic,
     clippy::expect_used,
     clippy::unwrap_used,

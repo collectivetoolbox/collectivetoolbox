@@ -1,33 +1,33 @@
-: SPDX-License-Identifier: AGPL-3.0-or-later
-:
-: This file is part of Collective Toolbox, a database and document
-: workspace and utilities.
-: Copyright (C) 2026 Collective Toolbox Developers
-: Contact: info@collectivetoolbox.com
-:
-: This program is free software: you can redistribute it and/or modify
-: it under the terms of the GNU Affero General Public License as
-: published by the Free Software Foundation, either version 3 of the
-: License, or (at your option) any later version.
-:
-: This program is distributed in the hope that it will be useful, but
-: WITHOUT ANY WARRANTY; without even the implied warranty of
-: MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
-: General Public License for more details.
-:
-: You should have received a copy of the GNU Affero General Public
-: License along with this program.  If not, see
-: <https://www.gnu.org/licenses/>.
-
+#!/usr/bin/env em3
 @EM3Syntax(Default 3.0)
-: In-graph `dcs`-to-ISO-8859-1 (`f542`) and Windows-1252 (`f325`) encoders
-: (`std/formats/encoding/latin1/from_dcs`).
+// SPDX-License-Identifier: AGPL-3.0-or-later
+/*
+This file is part of Collective Toolbox, a database and document workspace and utilities.
+Copyright (C) 2026 Collective Toolbox Developers
+Contact: info@collectivetoolbox.com
+
+This program is free software: you can redistribute it and/or modify it under
+the terms of the GNU Affero General Public License as published by the Free
+Software Foundation, either version 3 of the License, or (at your option) any
+later version.
+
+This program is distributed in the hope that it will be useful, but WITHOUT ANY
+WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR
+A PARTICULAR PURPOSE.  See the GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License along
+with this program.  If not, see <https://www.gnu.org/licenses/>.
+*/
+
+//! In-graph `dcs`-to-ISO-8859-1 (`f542`) and Windows-1252 (`f325`) encoders
+//! (`std/formats/encoding/latin1/from_dcs`).
+
 ns std/formats/encoding/latin1/from_dcs;
 use std/formats/encoding/latin1/to_dcs: win1252ByteToCodepoint;
 
-: Maps a Document Character scalar `$cp` to its single Windows-1252 byte when
-: representable.
-: @dc l8590061380
+// Maps a Document Character scalar `$cp` to its single Windows-1252 byte when
+// representable.
+// @dc l8590061380
 pub fn codepointToWin1252Byte(u128 $cp): option/<u8> {
     test reverse_win1252
         in 65_u128
@@ -41,13 +41,13 @@ pub fn codepointToWin1252Byte(u128 $cp): option/<u8> {
         in 128_u128
         out option/<u8>:none
     if ($cp <= 127_u128 || ($cp >= 160_u128 && $cp <= 255_u128)) {
-        : Reason for fallback: `$cp <= 255` fits losslessly in `u8`.
+        // Reason for fallback: `$cp <= 255` fits losslessly in `u8`.
         return option/<u8>:some unwrapOr($cp.to/<u8>(), 0_u8);
     }
     if ($cp > 65535_u128) {
         return option/<u8>:none;
     }
-    : Reason for fallback: `$cp <= 65535` fits losslessly in `u32`.
+    // Reason for fallback: `$cp <= 65535` fits losslessly in `u32`.
     const u32 $target = unwrapOr($cp.to/<u32>(), 0_u32);
     let u8 $cand = 128_u8;
     while ($cand <= 159_u8) {
@@ -59,10 +59,10 @@ pub fn codepointToWin1252Byte(u128 $cp): option/<u8> {
     return option/<u8>:none;
 }
 
-: Encodes `dcs` into ISO 8859-1 (`f542`) bytes, skipping unmappable characters
-: when `$permissive` is `true` and returning `error:invalidEncoding` in strict
-: mode.
-: @dc l8590061381
+// Encodes `dcs` into ISO 8859-1 (`f542`) bytes, skipping unmappable characters
+// when `$permissive` is `true` and returning `error:invalidEncoding` in strict
+// mode.
+// @dc l8590061381
 pub fn dcsToIso88591Bytes(dcs $doc, bool $permissive): u8[] throws error {
     test encode_iso88591
         in dcs"caf\u{00e9}" false
@@ -76,7 +76,7 @@ pub fn dcsToIso88591Bytes(dcs $doc, bool $permissive): u8[] throws error {
     foreach ($chars as dc $ch) {
         const u128 $cp = u128FromDc($ch);
         if ($cp <= 255_u128) {
-            : Reason for fallback: `$cp <= 255` fits losslessly in `u8`.
+            // Reason for fallback: `$cp <= 255` fits losslessly in `u8`.
             bufPush($out, unwrapOr($cp.to/<u8>(), 0_u8));
         } elif (!$permissive) {
             return result/<u8[]>:err error:invalidEncoding;
@@ -85,10 +85,10 @@ pub fn dcsToIso88591Bytes(dcs $doc, bool $permissive): u8[] throws error {
     return result/<u8[]>:ok bufFreeze($out);
 }
 
-: Encodes `dcs` into Windows-1252 (`f325`) bytes, skipping unmappable
-: characters when `$permissive` is `true` and returning `error:invalidEncoding`
-: in strict mode.
-: @dc l8590061382
+// Encodes `dcs` into Windows-1252 (`f325`) bytes, skipping unmappable
+// characters when `$permissive` is `true` and returning `error:invalidEncoding`
+// in strict mode.
+// @dc l8590061382
 pub fn dcsToWin1252Bytes(dcs $doc, bool $permissive): u8[] throws error {
     test encode_win1252
         in dcs"\u{20ac}100 caf\u{00e9}" false
@@ -102,7 +102,7 @@ pub fn dcsToWin1252Bytes(dcs $doc, bool $permissive): u8[] throws error {
     foreach ($chars as dc $ch) {
         const option/<u8> $mapped = codepointToWin1252Byte(u128FromDc($ch));
         if (isSome($mapped)) {
-            : Reason for fallback: guarded by `isSome($mapped)`.
+            // Reason for fallback: guarded by `isSome($mapped)`.
             bufPush($out, unwrapOr($mapped, 0_u8));
         } elif (!$permissive) {
             return result/<u8[]>:err error:invalidEncoding;

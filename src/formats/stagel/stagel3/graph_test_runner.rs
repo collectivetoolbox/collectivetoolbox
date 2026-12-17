@@ -300,4 +300,4 @@ pub fn run_graph_routine_test_suite_wasm(
 }
 
 #[cfg(test)]
-mod tests;
+mod runner_tests;

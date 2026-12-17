@@ -1665,4 +1665,4 @@ impl ExecutionContext {
 }
 
 #[cfg(test)]
-mod tests;
+mod schema_tests;

@@ -571,6 +571,69 @@ pub fn lint_stagel_file(
     )
 }
 
+/// Lint a single EM3 (`.em3`) file for the required `#!/usr/bin/env em3` shebang,
+/// `@EM3Syntax(...)` syntax declaration, SPDX license identifier, and `AGPL_COPYRIGHT_BLOCK`.
+pub fn lint_em3_file(
+    file_path: &Path,
+    allowed_licenses: &BTreeSet<String>,
+    violations: &mut Vec<Violation>,
+) -> Result<()> {
+    let content = fs::read_to_string(file_path)
+        .with_context(|| format!("failed to read {}", file_path.display()))?;
+    let normalized = normalize_newlines(&content);
+    let lines: Vec<&str> = normalized.lines().collect();
+    if lines.first().copied() != Some("#!/usr/bin/env em3") {
+        violations.push(Violation {
+            file: file_path.to_path_buf(),
+            line: 1,
+            message: "EM3 file must start with `#!/usr/bin/env em3` on line 1"
+                .to_string(),
+        });
+        return Ok(());
+    }
+    let Some(&line2) = lines.get(1) else {
+        violations.push(Violation {
+            file: file_path.to_path_buf(),
+            line: 2,
+            message:
+                "EM3 file must have `@EM3Syntax(...)` declaration on line 2"
+                    .to_string(),
+        });
+        return Ok(());
+    };
+    if !line2.starts_with("@EM3Syntax(") || !line2.ends_with(')') {
+        violations.push(Violation {
+            file: file_path.to_path_buf(),
+            line: 2,
+            message:
+                "EM3 file must have `@EM3Syntax(...)` declaration on line 2"
+                    .to_string(),
+        });
+        return Ok(());
+    }
+    // Reason for fallback: lines 1..=2 were validated above; a 2-line file yields an empty slice that fails license parsing cleanly.
+    let rest = lines.get(2..).unwrap_or(&[]).join("\n");
+    let parsed_header = match parse_license_header(&rest, file_path) {
+        Ok(h) => h,
+        Err((rel_line, err)) => {
+            violations.push(Violation {
+                file: file_path.to_path_buf(),
+                line: rel_line.saturating_add(2),
+                message: err,
+            });
+            return Ok(());
+        }
+    };
+    check_header_licenses(
+        file_path,
+        &rest,
+        &parsed_header,
+        allowed_licenses,
+        violations,
+    );
+    Ok(())
+}
+
 /// Lint a single C (`.c`) or assembly (`.S`) file for a valid license header.
 pub fn lint_c_or_asm_file(
     file_path: &Path,

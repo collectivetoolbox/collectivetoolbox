@@ -276,6 +276,28 @@ pub fn run_all(
         }
     });
 
+    em3_files.par_iter().for_each(|f| {
+        let mut v = Vec::new();
+        match headers::lint_em3_file(f, &allowed_licenses, &mut v) {
+            Ok(()) => {
+                if !v.is_empty() {
+                    if let Ok(mut lock) = non_rs_violations.lock() {
+                        lock.extend(v);
+                    }
+                }
+            }
+            Err(e) => {
+                if let Ok(mut lock) = parallel_io_errors.lock() {
+                    lock.push(format!(
+                        "failed to check EM3 file {}: {:#}",
+                        f.display(),
+                        e
+                    ));
+                }
+            }
+        }
+    });
+
     c_asm_files.par_iter().for_each(|f| {
         let mut v = Vec::new();
         match headers::lint_c_or_asm_file(f, &allowed_licenses, &mut v) {

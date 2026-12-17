@@ -829,7 +829,7 @@ pub fn run(workspace_root: &Path, do_add_headers: bool) -> Result<()> {
         python_files,
         wat_files,
         stagel_files,
-        em3_files: _,
+        em3_files,
         c_asm_files,
         js_files,
         ts_files,
@@ -994,6 +994,9 @@ pub fn run(workspace_root: &Path, do_add_headers: bool) -> Result<()> {
     }
     for file_path in &stagel_files {
         lint_stagel_file(file_path, &allowed_licenses, &mut violations)?;
+    }
+    for file_path in &em3_files {
+        lint_em3_file(file_path, &allowed_licenses, &mut violations)?;
     }
     for file_path in &c_asm_files {
         lint_c_or_asm_file(file_path, &allowed_licenses, &mut violations)?;
