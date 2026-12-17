@@ -979,8 +979,9 @@ fn secretByteCount(s &!tok): u64 {
 }
 
 # Demonstrates type-stable 3-way `[]` (`option`) / `[]?` (runtime propagate) /
-# `[]!` (proven) indexing across `Ordinary`-only `l/_`, `r/<s, _>`, and nested `option/<u32>[]` (where `[0]?` and `[0]!` both unwrap only the
-# outer bounds layer to `option/<u32>`).
+# `[]!` (proven) indexing across `Ordinary`-only `l/_`, `r/<s, _>`, and nested
+# `option/<u32>[]` (where `[0]?` and `[0]!` both unwrap only the outer bounds
+# layer to `option/<u32>`).
 fn phpStyleIndexDemo(u64 $probeIdx, s $probeKey): (u64, _, _) throws error {
     let l/_ $hetList = ['a', 0_u64];
     const u64 $provenSlot = $hetList[1]!;
