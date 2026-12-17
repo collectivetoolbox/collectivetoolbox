@@ -1015,7 +1015,7 @@ test showcase_contracts_and_types {
     assertEq($altVerbSlice, b"0123");
     assertEq($dequeSummary, (5, 40, 10, 30, 20));
     assertEq($lispCarCdr, (10, 20, "pair-key", 99));
-    assertEq($schemeTotal, 185);
+    assertEq($schemeTotal, 43);
     assertEq($elidedDoubleStr, "ab");
     assertEq($elidedSingleStr, "it's C:\\dir/file");
     const Secret/<s> $testSecret = Secret::fromTestLiteral("ephemeral-key");
@@ -1084,36 +1084,87 @@ fn lispCarCdrDemo(Cons/<u32> &cells): (u32, u32, s, u32) throws error {
 
 lispCarCdr = lispCarCdrDemo(&consStack)?;
 
-// Scheme / Lisp S-expression parenthesization & indentation in `Default 3.0`
-// (standalone `(...)` without top-level `,` groups declarations, prefix calls,
-// `if`, `do`, `const`, `let`, `set`, and closures unambiguously):
-# Higher-order tail-recursive `Cons/<u32>` fold in Scheme S-expression style.
+// Scheme / Lisp S-expression parenthesization, indentation, and purely
+// functional higher-order idioms in `Default 3.0` (currying, function
+// composition, first-class function references `/isEvenU32` & `/addU32`, and
+// `filter` / `map` / tail-recursive `fold` over persistent `Cons/<u32>`):
+# Returns true iff `n` is even, passed by value as `/isEvenU32`.
+(v/b/isEvenU32 (u32/n)
+  (eq (/n %! 2_u32) 0_u32))
+
+# Checked `u32` sum verb passed as a first-class function value (`/addU32`).
+(v/u32/addU32 (u32/a u32/b) throws error
+  (add? /a /b))
+
+# Curried adder returning a cycle-free first-class closure capturing `/delta`.
+(v/(fn(u32): u32 throws error)/schemeMakeAdder (u32/delta)
+  ((u32 $x): u32 throws error =>
+    (add? $x /delta)))
+
+# Curried multiplier returning a first-class closure capturing `/factor`.
+(v/(fn(u32): u32 throws error)/schemeMakeMultiplier (u32/factor)
+  ((u32 $x): u32 throws error =>
+    (mul? $x /factor)))
+
+# Composes two first-class unary functions (`x -> f(g(x))`).
+(v/(fn(u32): u32 throws error)/schemeCompose
+  ((fn(u32): u32 throws error)/f
+   (fn(u32): u32 throws error)/g)
+  ((u32 $x): u32 throws error =>
+    (/f? (/g? $x))))
+
+# Pure persistent `filter` over `Cons/<u32>` in Scheme S-expression style.
+(v/(Cons/<u32>)/schemeFilterCons
+  ((fn(u32): b)/pred
+   (Cons/<u32>)/xs)
+  throws error
+  (if (eq /xs (Cons/<u32>::Nil))
+      (Cons/<u32>::Nil)
+      (if (/pred (car? /xs))
+          (cons (car? /xs) (rec? /pred (cdr? /xs)))
+          (rec? /pred (cdr? /xs)))))
+
+# Pure persistent `map` over `Cons/<u32>` in Scheme S-expression style.
+(v/(Cons/<u32>)/schemeMapCons
+  ((fn(u32): u32 throws error)/f
+   (Cons/<u32>)/xs)
+  throws error
+  (if (eq /xs (Cons/<u32>::Nil))
+      (Cons/<u32>::Nil)
+      (cons (/f? (car? /xs))
+            (rec? /f (cdr? /xs)))))
+
+# Tail-recursive `fold` over `Cons/<u32>` in Scheme S-expression style.
 (v/u32/schemeFoldCons
-  ((Cons/<u32>)/xs
+  ((fn(u32, u32): u32 throws error)/step
    u32/acc
-   (fn(u32, u32): u32 throws error)/step)
+   (Cons/<u32>)/xs)
   throws error
   (if (eq /xs (Cons/<u32>::Nil))
       /acc
       (rec?
-        (cdr? /xs)
-        (step? /acc (car? /xs))
-        /step)))
+        /step
+        (/step? /acc (car? /xs))
+        (cdr? /xs))))
 
-# Builds and folds a `Cons/<u32>` list with Scheme parentheses and indentation.
+# Pure functional pipeline (`fold /addU32 bonus (map (f o g) (filter even xs))`).
 (v/u32/schemeStyleDemo (u32/bonus) throws error
   (do
     (const (Cons/<u32>)/nums
-      (cons 10_u32
-        (cons 20_u32
-          (cons 30_u32
-            (Cons/<u32>::Nil)))))
-    (let u32/scale 2_u32)
-    (set /scale (add? /scale 1_u32))
+      (cons 1_u32
+        (cons 2_u32
+          (cons 3_u32
+            (cons 4_u32
+              (Cons/<u32>::Nil))))))
+    (const (fn(u32): u32 throws error)/tripleThenAddTen
+      (schemeCompose
+        (schemeMakeAdder 10_u32)
+        (schemeMakeMultiplier 3_u32)))
     (schemeFoldCons?
-      /nums
+      /addU32
       /bonus
-      ((u32 $sum, u32 $n): u32 throws error =>
-        (add? $sum (mul? $n /scale))))))
+      (schemeMapCons?
+        /tripleThenAddTen
+        (schemeFilterCons? /isEvenU32 /nums)))))
 
 schemeTotal = (schemeStyleDemo? 5_u32);
