@@ -420,6 +420,7 @@ pub v/option/srImportedSym/lookupDcSym l/srDcSymEntry/list dc/d
 
 : Computes a 64-bit hash of a StageR `dc` value without UTF-8
 : allocation.
+: @dc l8590061777
 v/u64/hashSrDc dc/d
     const u128/raw u128FromDc /d.
     const u64/lo
@@ -437,6 +438,7 @@ v/u64/hashSrDc dc/d
     hashU64Pair /lo /hi.
 
 : Computes a 64-bit FNV-1a + SplitMix64 hash of StageR string `str`.
+: @dc l8590061778
 v/u64/hashSrStr s/str
     let u64/h u64:14695981039346656037.
     foreach dc/ch: conv l/dc: dcsFromS /str
@@ -451,6 +453,7 @@ v/u64/hashSrStr s/str
 
 : Rebuilds `valCandIdx`, `routCandIdx`, and `dcImportIdx` on `reg` for
 : `O(1)` symbol lookups during routine-body validation.
+: @dc l8590061779
 pub v/srModuleSymReg/rebuildModuleSymRegIndexes srModuleSymReg/reg
     const l/srValCandEntry/vcs field /reg valueCandidates:.
     let buf/u64/vh bufNew u64: len /vcs.
@@ -475,6 +478,7 @@ pub v/srModuleSymReg/rebuildModuleSymRegIndexes srModuleSymReg/reg
 
 : Looks up `name` in `reg`'s `valueCandidates` using `valCandIdx` when
 : synchronized.
+: @dc l8590061780
 pub v/option/srResolvedVal/regLookupValCand srModuleSymReg/reg s/name
     const l/srValCandEntry/list field /reg valueCandidates:.
     const hashIndex/idx field /reg valCandIdx:.
@@ -492,6 +496,7 @@ pub v/option/srResolvedVal/regLookupValCand srModuleSymReg/reg s/name
 
 : Looks up `name` in `reg`'s `routineCandidates` using `routCandIdx`
 : when synchronized.
+: @dc l8590061781
 pub v/option/l/srResolvedCall/regLookupRoutineCands
         srModuleSymReg/reg s/name
     const l/srRoutineCandEntry/list field /reg routineCandidates:.
@@ -511,6 +516,7 @@ pub v/option/l/srResolvedCall/regLookupRoutineCands
 
 : Looks up `d` in `reg`'s `dcImports` using `dcImportIdx` when
 : synchronized.
+: @dc l8590061782
 pub v/option/srImportedSym/regLookupDcImport srModuleSymReg/reg dc/d
     const l/srDcSymEntry/list field /reg dcImports:.
     const hashIndex/idx field /reg dcImportIdx:.

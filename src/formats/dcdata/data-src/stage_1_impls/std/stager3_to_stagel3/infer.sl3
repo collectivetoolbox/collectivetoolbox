@@ -102,6 +102,7 @@ use std/stager3_to_stagel3/env:
 
 : Appends imported value and routine aliases from `depMod` matching
 : `(ts, alRaw)` into `als` using `compEnvIdx` in `O(1)` expected time.
+: @dc l8590061771
 v/void/pushDepModSymAliasesIndexed buf/aliasEntry/als compEnv/env
         u32/depMod symRef/ts l/u8/alRaw
     const l/valDef/vList field /env u32:7.
@@ -187,6 +188,7 @@ v/void/pushDepModSymAliasesIndexed buf/aliasEntry/als compEnv/env
         set /cur hashIndexNext /rIdx /cur.
 
 : Builds per-module `modScope`s using `fullEnv`'s `O(1)` hash indexes.
+: @dc l8590061772
 v/l/modScope/buildModuleScopesIndexed l/parsedMod/mods
         l/l/aliasEntry/typeAliasLists compEnv/fullEnv
     const u64/mCount len /mods.

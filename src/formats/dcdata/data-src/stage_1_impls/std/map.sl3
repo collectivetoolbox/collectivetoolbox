@@ -37,6 +37,7 @@ pub struct hashIndex: u64 l/u64 l/u64.
 pub struct u64Map: u64 u64 l/u64.
 
 : Mixes a 64-bit integer with the SplitMix64 finalizer.
+: @dc l8590061753
 pub v/u64/hashU64 u64/x
     test
         in u64:0
@@ -54,6 +55,7 @@ pub v/u64/hashU64 u64/x
     bitXor /h2 shr /h2 u32:31.
 
 : Combines two 64-bit integers into a deterministic 64-bit hash.
+: @dc l8590061754
 pub v/u64/hashU64Pair u64/a u64/b
     test
         in u64:1 u64:2
@@ -64,6 +66,7 @@ pub v/u64/hashU64Pair u64/a u64/b
             wrapAdd /b u64:11400714819323198485.
 
 : Computes a 64-bit FNV-1a + SplitMix64 hash of `bytes`.
+: @dc l8590061755
 pub v/u64/hashBytesFnv1a l/u8/bytes
     test
         in b""
@@ -81,6 +84,7 @@ pub v/u64/hashBytesFnv1a l/u8/bytes
 
 : Computes an ASCII-case-insensitive 64-bit FNV-1a + SplitMix64 hash
 : of `bytes` (`'A'..'Z'` folded to `'a'..'z'`).
+: @dc l8590061756
 pub v/u64/hashBytesAsciiLowerFnv1a l/u8/bytes
     test
         in b"FooBar_1"
@@ -105,6 +109,7 @@ pub v/u64/hashBytesAsciiLowerFnv1a l/u8/bytes
     hashU64 /h.
 
 : Hashes a `(scopeId, bytes)` pair into a 64-bit key hash.
+: @dc l8590061757
 pub v/u64/hashScopedBytes u32/scopeId l/u8/bytes
     test
         in u32:3 b"alpha"
@@ -113,6 +118,7 @@ pub v/u64/hashScopedBytes u32/scopeId l/u8/bytes
 
 : Computes a power-of-two table capacity `>= max(8, 2 * count)`
 : (`0` when `count == 0`).
+: @dc l8590061758
 v/u64/nextPow2TableCap u64/count
     if eq /count u64:0 } return u64:0.
     let u64/cap u64:8.
@@ -126,10 +132,12 @@ v/u64/nextPow2TableCap u64/count
     /cap.
 
 : Returns an empty `hashIndex`.
+: @dc l8590061759
 pub v/hashIndex/hashIndexEmpty
     structNew hashIndex: u64:0 l/u64: } l/u64: } }.
 
 : Returns the number of indexed items stored in `idx`.
+: @dc l8590061760
 pub v/u64/hashIndexItemCount hashIndex/idx
     test
         in structNew hashIndex: u64:0 l/u64: } l/u64: } }
@@ -138,6 +146,7 @@ pub v/u64/hashIndexItemCount hashIndex/idx
 
 : Builds a `hashIndex` whose bucket chains visit matching indices in
 : ascending (`0 .. len - 1`) first-wins order.
+: @dc l8590061761
 pub v/hashIndex/hashIndexBuildFirstWins l/u64/hashes
     test
         in l/u64: u64:9 u64:3 u64:9 }
@@ -168,6 +177,7 @@ pub v/hashIndex/hashIndexBuildFirstWins l/u64/hashes
 
 : Builds a `hashIndex` whose bucket chains visit matching indices in
 : descending (`len - 1 .. 0`) newest-first lexical shadowing order.
+: @dc l8590061762
 pub v/hashIndex/hashIndexBuildNewestFirst l/u64/hashes
     test
         in l/u64: u64:9 u64:3 u64:9 }
@@ -197,12 +207,14 @@ pub v/hashIndex/hashIndexBuildNewestFirst l/u64/hashes
     }.
 
 : Returns the 1-based head index (`0` if empty) for `hash` in `idx`.
+: @dc l8590061763
 pub v/u64/hashIndexFirst hashIndex/idx u64/hash
     const l/u64/heads field /idx u32:1.
     if eq len /heads } u64:0 } return u64:0.
     get /heads bitAnd /hash field /idx u32:0.
 
 : Advances to the next 1-based index (`0` at chain end) in `idx`.
+: @dc l8590061764
 pub v/u64/hashIndexNext hashIndex/idx u64/curPlusOne
     if eq /curPlusOne u64:0 } return u64:0.
     const l/u64/nexts field /idx u32:2.
@@ -210,11 +222,13 @@ pub v/u64/hashIndexNext hashIndex/idx u64/curPlusOne
     get /nexts sub /curPlusOne u64:1.
 
 : Returns an empty open-addressing `u64Map`.
+: @dc l8590061765
 pub v/u64Map/u64MapEmpty
     structNew u64Map: u64:0 u64:0 l/u64: } }.
 
 : Internal open-addressing `u64Map` builder (`overwrite == false`
 : keeps the earliest entry; `overwrite == true` keeps the latest).
+: @dc l8590061766
 v/u64Map/u64MapBuildImpl l/u64/keys l/u64/vals b/overwrite
     const u64/nk len /keys.
     const u64/nv len /vals.
@@ -255,6 +269,7 @@ v/u64Map/u64MapBuildImpl l/u64/keys l/u64/vals b/overwrite
 
 : Builds an open-addressing `u64Map` where the first occurrence of
 : any duplicate key wins.
+: @dc l8590061767
 pub v/u64Map/u64MapBuildFirstWins l/u64/keys l/u64/vals
     test
         in
@@ -273,6 +288,7 @@ pub v/u64Map/u64MapBuildFirstWins l/u64/keys l/u64/vals
 
 : Builds an open-addressing `u64Map` where the last occurrence of
 : any duplicate key overwrites prior values.
+: @dc l8590061768
 pub v/u64Map/u64MapBuildLastWins l/u64/keys l/u64/vals
     test
         in
@@ -291,6 +307,7 @@ pub v/u64Map/u64MapBuildLastWins l/u64/keys l/u64/vals
 
 : Looks up `key` in open-addressing `u64Map` `m`, returning
 : `(found, value)`.
+: @dc l8590061769
 pub v/tup: b u64 }/u64MapGet u64Map/m u64/key
     test
         in
@@ -329,6 +346,7 @@ pub v/tup: b u64 }/u64MapGet u64Map/m u64/key
     tupNew: false u64:0 }.
 
 : Returns `true` iff `key` is present in `m`.
+: @dc l8590061770
 pub v/b/u64MapContains u64Map/m u64/key
     test
         in

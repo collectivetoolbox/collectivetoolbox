@@ -375,10 +375,12 @@ pub v/symRef/emptySym
     structNew symRef: false dcZero } b"" }.
 
 : Hashes a 128-bit `dcVal` atom into a 64-bit hash key.
+: @dc l8590061773
 pub v/u64/hashDcAtom dcVal/d
     hashU64Pair field /d u32:0 } field /d u32:1.
 
 : Hashes an optional `(hasDc, dcVal)` pair (`0` when absent).
+: @dc l8590061774
 v/u64/hashOptDcPair tup: b dcVal }/od
     if field /od u32:0
         hashDcAtom field /od u32:1.
@@ -386,6 +388,7 @@ v/u64/hashOptDcPair tup: b dcVal }/od
         u64:0.
 
 : Builds a `modScope` with a precomputed `aliasByNameIdx` hash index.
+: @dc l8590061775
 pub v/modScope/makeModScope u32/mIdx l/aliasEntry/als
         l/synthImport/synths
     const buf/u64/ah bufNew u64: len /als.
@@ -400,6 +403,7 @@ pub v/modScope/makeModScope u32/mIdx l/aliasEntry/als
 
 : Builds a `compEnv` together with all 13 `O(1)` symbol-table hash
 : indexes.
+: @dc l8590061776
 pub v/compEnv/makeCompEnv l/b/isSrList l/l/l/dcVal/nsSegsList
         l/l/u8/nsKeysList l/s1StructDef/s1List
         l/namedStructDef/nsList l/brandDef/bList l/enumDef/eList

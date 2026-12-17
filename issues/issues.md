@@ -389,6 +389,7 @@ Maybe already addressed - CLI help should use branding switch for name.
 - Should there be another language in between StageR and EM3? Like not-quite-EM3, a subset of it that's more forgiving/a bit more 'normal' to program in than StageR, or does implementing full EM3 in StageR make sense?
 - It might be nice to allow directly using Rust in in-graph code by implementing support for direct Rust->EM3 translation in EM3?
 - Reorganize workspace so the new "main" implementation is no longer buried in src/formats/dcdata/data-src/impls/std/....em3 but instead is src/{std,stage0/std,stage1/std,stage2/std}/....em3 or something like that, and the Rust runtime could be in src/host/...?
+- Determining the closure of a node? (=The node and everything it depends on)
 
 
 - Look for uses of word "ledger" and consider finding a clearer term (in effect it seems to basically just be used synonymously with "graph"; maybe it can be replaced with "graph" or omitted?)
