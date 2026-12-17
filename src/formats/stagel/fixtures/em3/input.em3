@@ -1147,7 +1147,7 @@ lispCarCdr = lispCarCdrDemo(&consStack)?;
         (/step? /acc (car? /xs))
         (cdr? /xs))))
 
-# Pure functional pipeline (`fold /addU32 bonus (map (f o g) (filter even xs))`).
+# Pure functional pipeline (`fold /addU32` over `map` + `filter`).
 (v/u32/schemeStyleDemo (u32/bonus) throws error
   (do
     (const (Cons/<u32>)/nums
