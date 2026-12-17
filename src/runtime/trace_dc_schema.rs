@@ -138,7 +138,6 @@ impl WasmReplayLog {
     /// recorded host interruption responses.
     #[must_use]
     pub fn slice_prefix(&self, max_host_responses: usize) -> Self {
-        let end = max_host_responses.min(self.host_responses.len());
         Self {
             schema_version: self.schema_version,
             kernel_pin_most_recent_node_id: self.kernel_pin_most_recent_node_id,
@@ -146,9 +145,10 @@ impl WasmReplayLog {
             initial_input: self.initial_input.clone(),
             host_responses: self
                 .host_responses
-                .get(..end)
-                .map(<[WasmReplayHostResponse]>::to_vec)
-                .unwrap_or_default(),
+                .iter()
+                .take(max_host_responses)
+                .cloned()
+                .collect(),
         }
     }
 }
@@ -1665,4 +1665,14 @@ impl ExecutionContext {
 }
 
 #[cfg(test)]
+#[allow(
+    clippy::panic,
+    clippy::expect_used,
+    clippy::unwrap_used,
+    clippy::unwrap_in_result,
+    clippy::panic_in_result_fn,
+    clippy::indexing_slicing,
+    clippy::arithmetic_side_effects,
+    reason = "Standard repository test boilerplate"
+)]
 mod schema_tests;

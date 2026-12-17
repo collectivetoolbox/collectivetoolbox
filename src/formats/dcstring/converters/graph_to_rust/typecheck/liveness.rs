@@ -755,6 +755,8 @@ pub fn compute_and_apply_buf_ref_optimizations(
                 }
             }
         }
+        // Reason for fallback: `nested_maps` is sparse and omits routines without nested
+        // `buf/T`-parameter helpers (`!nmap.is_empty()` at insertion).
         let nmap = nested_maps.get(&gid).unwrap_or(&empty_nm);
         for nr in &mut tr.nested_routines {
             if let Some(nmask) = nmap.get(&nr.id) {

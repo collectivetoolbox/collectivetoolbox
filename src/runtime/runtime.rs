@@ -139,6 +139,8 @@ pub fn load_document(
                 }
                 None => DcChar::from_u128(0),
             };
+            // Reason for fallback: `filename_hint == None` represents stdin/in-memory bytes with
+            // no filename, encoded in `loadDocumentDcsEntry`'s wire request as a 0-byte hint prefix.
             let hint_bytes = filename_hint.map_or(&b""[..], str::as_bytes);
             let mut req_tokens = Vec::with_capacity(
                 3usize

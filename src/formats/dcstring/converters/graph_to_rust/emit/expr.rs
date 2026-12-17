@@ -1497,6 +1497,9 @@ impl ExprEmitter<'_> {
 
                 let param_tys: Vec<RType> =
                     rdef.params.iter().map(|(_, t)| t.clone()).collect();
+                // Reason for fallback: `buf_ref_param_map` is sparse and only records routines
+                // with at least one `&mut Vec<T>` promoted `buf/T` parameter; omitted routines
+                // pass all parameters by standard ABI (`&[]`).
                 let buf_flags: &[bool] = self
                     .buf_ref_param_map
                     .get(callee_gid)

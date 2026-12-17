@@ -75,7 +75,10 @@ use crate::support::syntax_ast::{
 use crate::support::syntax_parser::format_extension_regex_pattern;
 
 mod syntax_decode;
-#[allow(unused_imports)]
+#[allow(
+    unused_imports,
+    reason = "Re-exports syntax_decode helpers for sibling support modules"
+)]
 pub(crate) use syntax_decode::*;
 
 #[must_use]

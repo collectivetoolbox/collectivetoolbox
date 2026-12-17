@@ -348,6 +348,9 @@ fn tokens_have_direct_stager_construct(
             if range_has_buf_type(tokens, p, ret_end) {
                 return true;
             }
+            // Reason for fallback: `tokens_have_direct_stager_construct` scans arbitrary raw
+            // graph node token slices that may end right after `ret_end`; retaining `ret_end`
+            // terminates the parameter scan cleanly at EOF.
             p = skip_ident_or_atom(tokens, ret_end).unwrap_or(ret_end);
             while p < n {
                 p = skip_all_comments(tokens, p);
@@ -365,6 +368,8 @@ fn tokens_have_direct_stager_construct(
                 if range_has_buf_type(tokens, p_ty_start, p_ty_end) {
                     return true;
                 }
+                // Reason for fallback: Raw/truncated token slices ending right after a parameter
+                // type lack a trailing identifier; retaining `p_ty_end` exits the loop cleanly.
                 p = skip_ident_or_atom(tokens, p_ty_end).unwrap_or(p_ty_end);
             }
         }

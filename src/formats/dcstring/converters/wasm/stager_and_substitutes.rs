@@ -561,7 +561,7 @@ pub fn kernel_pin_constant_u128(name: &str) -> Result<u128> {
                 if let DcShorthand::Short(d @ 127..=190) =
                     DcShorthand::from_global_id(dtok.to_u128())
                 {
-                    acc = (acc << 6) | u128::from(d - 127);
+                    acc = (acc << 6) | u128::from(d.saturating_sub(127));
                     saw_digit = true;
                 }
                 idx = idx.saturating_add(1);
