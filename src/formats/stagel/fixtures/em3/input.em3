@@ -214,12 +214,12 @@ let &temp = "Never copy this.";
 let Secret/<s> $apiSecret = readEnvSecret("DEMO_TOKEN")?;
 relet &!temp = &!apiSecret;
 
-// Trailing `&` binds at the statement level, spawning an isolated execution session, returning `Job/<T, E>`, and updating `$%` (script-local job ID assigned deterministically in spawn order) and `$!` (kernel-assigned execution-session ID, never a host OS PID). Parenthesize `(expr &)` to capture the `Job` handle itself (instead of binding a deferred `$~` value); `$sixtySixJob.wait()?` / `wait` blocks cleanly with no `async`/`await` coloring:
+// Trailing `&` binds at the statement level, spawning an isolated execution session, returning `Job/<T, E>`, and updating `$%` (script-local job ID assigned deterministically in spawn order) and `$!` (kernel-assigned execution-session ID, never a host OS PID). Parenthesize `(expr &)` to capture the `Job` handle itself (instead of binding a deferred `$~` value); because `double` is infallible (`Job/<Node, never>`), `$sixtySixJob.wait()` returns `Node` directly without `?`:
 let sixtySixJob = (double 33_u32 &);
 
 jobId = $%
 sessionPid = $!
-sixtySixNode = $sixtySixJob.wait()?;
+sixtySixNode = $sixtySixJob.wait();
 
 // Backgrounding a `let` statement (`let s $~res = expr &` == `(let s $~res = expr) &`) requires the `$~` deferred sigil at both declaration and read sites so blocking-on-read variables are visually explicit:
 ,,,
@@ -269,7 +269,7 @@ fibs = from 0_int, 1_int, (int $prev2, int $prev1): int => { $prev2 + $prev1 } .
 lazyEvens = stream from foreach (0_u64.. as $idx) {
     yield $idx *? 2;
 };
-firstFiveFibs = l/ from $fibs[0..5];
+firstFiveFibs = l/ from $fibs[0..5]!;
 
 // Eager collection building with `l/ from foreach` + `yield` / `yield from`, `O(1)` `Range/<T>` (`1..=2`), strict `match` (`if (let ...)` is omitted so all variants are handled explicitly), value-returning `found: loop`, and explicit `breakTo`:
 flattened = l/ from foreach (1_u32..=2 as $key) {
@@ -752,13 +752,27 @@ linear struct WriteTx {
     u64 $txId;
 }
 
-# Consumes a `WriteTx` linearly, discharging its compile-time obligation.
+# Consumes a `WriteTx` linearly on success, discharging its obligation.
 fn commitTx(WriteTx $tx): u64 {
     return $tx.txId;
 }
 
-activeTx = WriteTx(txId: 7_u64);
-committedTxId = commitTx($activeTx);
+# Rolls back and consumes a `WriteTx` linearly on error exit.
+fn rollbackTx(WriteTx $tx): void {
+    const _ = $tx.txId;
+}
+
+# Discharges `Linear` `WriteTx` across both `?` error exits (`errdefer` is
+# armed while `$tx` is live) and the happy path (`commitTx($tx)` consumes `$tx`
+# and statically disarms `errdefer` so `$tx` is never double-consumed).
+fn runLinearTxStep(u32 $delta): u64 throws error {
+    const WriteTx $tx = WriteTx(txId: 7);
+    errdefer { rollbackTx($tx); }
+    const u32 $validated = $delta +? 1;
+    return commitTx($tx) +? $validated.to/<u64>();
+}
+
+committedTxId = runLinearTxStep(2)?;
 
 # Distinct index brand for Ada-style strongly-typed sequence indexing.
 brand SlotIdx = u64 deriving (Eq, Ord);
@@ -999,8 +1013,10 @@ fn phpStyleIndexDemo(u64 $probeIdx, s $probeKey): (u64, _, _) throws error {
 }
 
 # Demonstrates `: out s` return-stream mode (`const _ = ...` suppresses
-# appending a non-`void` string call; `return;` exits early with accumulated
-# stream; `err`/`?` rolls back partial output atomically).
+# appending a non-`void` `Ordinary` string call while rejecting `Linear` and
+# unhandled `result`; `return;` exits early with accumulated stream; `err`/`?`
+# rolls back partial output atomically), plus two-axis `seq/<u64, error>`
+# indexing (`[3]!?` proves bounds via `!` and propagates error `E` via `?`).
 fn renderBanner(s $title, bool $short): out s {
     const _ = formatGreeting2($title, false);
     ?>[{{ $title }}]<?
@@ -1010,12 +1026,20 @@ fn renderBanner(s $title, bool $short): out s {
     " - ready";
 }
 
+fallibleDoublesSeq = seq from foreach (0_u64.. as $idx) {
+    yield $idx *? 2;
+};
+thirdFallibleDouble = $fallibleDoublesSeq[3]!;
+unwrappedThirdDouble = $fallibleDoublesSeq[3]!? +? $thirdFallibleDouble?;
+
 # Module-level fault-allowed `test [label] { ... }` block (preserved in
 # `.ctbnodes`, stripped from production codegen; white-box access to private
 # items, `Secret::fromTestLiteral`, `assertEq`, and `unchecked` contract runs).
 test showcase_contracts_and_types {
     assertEq(evalIntExpr(&sampleAst)?, 7_i64);
     assertEq($consTopSum, 30);
+    assertEq($committedTxId, 10);
+    assertEq($unwrappedThirdDouble, 12);
     assertEq(verifiedPrefixSum(4), 10);
     assertEq(describeParity(ParityNat(6)), "even(2*3)");
     assertEq($gaugeSample, 100);
