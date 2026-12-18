@@ -571,8 +571,9 @@ pub fn lint_stagel_file(
     )
 }
 
-/// Lint a single EM3 (`.em3`) file for the required `#!/usr/bin/env ctoolbox` shebang,
-/// `@EM3Syntax(...)` syntax declaration, SPDX license identifier, and `AGPL_COPYRIGHT_BLOCK`.
+/// Lint a single EM3 (`.em3`) file for the required `#!/usr/bin/env ctoolbox`
+/// shebang, optional `@pin(...)` snapshot line, `@EM3Syntax(...)` syntax
+/// declaration, SPDX license identifier, and `AGPL_COPYRIGHT_BLOCK`.
 pub fn lint_em3_file(
     file_path: &Path,
     allowed_licenses: &BTreeSet<String>,
@@ -597,29 +598,59 @@ pub fn lint_em3_file(
             file: file_path.to_path_buf(),
             line: 2,
             message:
-                "EM3 file must have `@EM3Syntax(...)` declaration on line 2"
+                "EM3 file must have `@EM3Syntax(...)` (or `@pin(...)` followed by `@EM3Syntax(...)`) on line 2"
                     .to_string(),
         });
         return Ok(());
     };
-    if !line2.starts_with("@EM3Syntax(") || !line2.ends_with(')') {
+    let syntax_idx = if let Some(pin_body) = line2
+        .strip_prefix("@pin(")
+        .and_then(|s| s.strip_suffix(')'))
+    {
+        if pin_body.trim().is_empty() {
+            violations.push(Violation {
+                file: file_path.to_path_buf(),
+                line: 2,
+                message:
+                    "EM3 `@pin(...)` declaration on line 2 must contain at least one Dc pin ID"
+                        .to_string(),
+            });
+            return Ok(());
+        }
+        2usize
+    } else {
+        1usize
+    };
+    let syntax_line_no = syntax_idx.saturating_add(1);
+    let Some(&syntax_line) = lines.get(syntax_idx) else {
         violations.push(Violation {
             file: file_path.to_path_buf(),
-            line: 2,
-            message:
-                "EM3 file must have `@EM3Syntax(...)` declaration on line 2"
-                    .to_string(),
+            line: syntax_line_no,
+            message: format!(
+                "EM3 file must have `@EM3Syntax(...)` declaration on line {syntax_line_no}"
+            ),
+        });
+        return Ok(());
+    };
+    if !syntax_line.starts_with("@EM3Syntax(") || !syntax_line.ends_with(')') {
+        violations.push(Violation {
+            file: file_path.to_path_buf(),
+            line: syntax_line_no,
+            message: format!(
+                "EM3 file must have `@EM3Syntax(...)` declaration on line {syntax_line_no}"
+            ),
         });
         return Ok(());
     }
-    // Reason for fallback: lines 1..=2 were validated above; a 2-line file yields an empty slice that fails license parsing cleanly.
-    let rest = lines.get(2..).unwrap_or(&[]).join("\n");
+    let header_start_idx = syntax_idx.saturating_add(1);
+    // Reason for fallback: lines up to header_start_idx were validated above; a header-only file yields an empty slice that fails license parsing cleanly.
+    let rest = lines.get(header_start_idx..).unwrap_or(&[]).join("\n");
     let parsed_header = match parse_license_header(&rest, file_path) {
         Ok(h) => h,
         Err((rel_line, err)) => {
             violations.push(Violation {
                 file: file_path.to_path_buf(),
-                line: rel_line.saturating_add(2),
+                line: rel_line.saturating_add(header_start_idx),
                 message: err,
             });
             return Ok(());
@@ -1651,6 +1682,31 @@ mod tests {
                 .any(|err| err.line == 2 && err.message.contains("`MIT`")),
             "unlisted MIT in derived HTML must report line 2: {v:?}"
         );
+
+        // 5. EM3: optional `@pin(...)` on line 2 before `@EM3Syntax(...)` on line 3
+        let em3_pinned = temp_dir.join("speakable.em3");
+        fs::write(
+            &em3_pinned,
+            format!(
+                "#!/usr/bin/env ctoolbox\n@pin(@l8590018002@)\n@EM3Syntax(Speakable 3.0)\n{DEFAULT_AGPL_HEADER}\n\nreturns void stop\n"
+            ),
+        )
+        .unwrap();
+        v.clear();
+        lint_em3_file(&em3_pinned, &allowed, &mut v).unwrap();
+        assert!(v.is_empty(), "pinned EM3 file should pass: {v:?}");
+
+        let em3_empty_pin = temp_dir.join("empty_pin.em3");
+        fs::write(
+            &em3_empty_pin,
+            format!(
+                "#!/usr/bin/env ctoolbox\n@pin( )\n@EM3Syntax(Speakable 3.0)\n{DEFAULT_AGPL_HEADER}\n"
+            ),
+        )
+        .unwrap();
+        v.clear();
+        lint_em3_file(&em3_empty_pin, &allowed, &mut v).unwrap();
+        assert_eq!(v.len(), 1, "empty @pin() must fail: {v:?}");
 
         fs::remove_dir_all(&temp_dir).ok();
     }

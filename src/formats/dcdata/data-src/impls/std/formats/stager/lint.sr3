@@ -26,6 +26,18 @@
 ns std/formats/stager/lint.
 use std/dcs: cat }.
 use std/formats/em3/chars: asciiLowerByte }.
+use std/formats/stager/lint_em3:
+    advanceSpokenComment
+    hasSpokenStopWord
+    isEm3PinHeader
+    isEm3SpokenFileSigStart
+    matchSpokenCommentOpen
+    spokenModeComment
+    spokenModeDocblock
+    spokenModeFiledoc
+    spokenModeNone
+    stripInlineEm3Docblocks
+}.
 
 : Dialect kind tag: StageL 3 (`.sl3`).
 : @dc l8590017953
@@ -427,14 +439,28 @@ v/b/isSingleLineNormalComment l/dc/trimmed u8/kind
         return true.
     and eq /kind /langKindEm3 } dcsStartsWithAscii /trimmed b"#".
 
+: Emits a classified comment entry for EM3 spoken comment `mode`
+: (`comment`, `docblock`, or `filedoc`) with `col0` and `body`.
+v/srLineCommentKind/spokenCommentKindForMode u8/mode b/col0 l/dc/body
+    const s/txt sFromDcs conv dcs: trimWsDcs /body.
+    if eq /mode /spokenModeFiledoc
+        srLineCommentKind:innerDoc /txt.
+    elif eq /mode /spokenModeComment
+        srLineCommentKind:normal tupNew: false /txt }.
+    else
+        srLineCommentKind:normal tupNew: /col0 /txt }.
+
 : Classifies every line in `lines` for `.sl3`, `.sr3`, or `.em3`
-: comment structure (including nested `/* ... */` in `.em3`).
+: comment structure (including nested `/* ... */` and spoken
+: `[spelled] comment`/`docblock`/`filedoc` spans in `.em3`).
 : @dc l8590017974
 v/l/srLineCommentKind/classifySourceLines l/l/dc/lines u8/kind
     let buf/srLineCommentKind/out
         bufNew srLineCommentKind: len /lines.
     let u64/blockDepth u64:0.
     let b/blockCol0 false.
+    let u8/spokenMode /spokenModeNone.
+    let b/spokenCol0 false.
     const u64/n len /lines.
     let u64/idx u64:0.
     while lt /idx /n
@@ -449,7 +475,35 @@ v/l/srLineCommentKind/classifySourceLines l/l/dc/lines u8/kind
                     const u128/u u128FromDc /c0.
                     and ne /u u128:32 } ne /u u128:9.
         const l/dc/trimmed trimWsDcs /line.
-        if gt /blockDepth u64:0
+        if gt /spokenMode /spokenModeNone
+            const tup: u8 l/dc option/l/dc }/sadv
+                advanceSpokenComment /trimmed /spokenMode.
+            const u8/prevMode /spokenMode.
+            set /spokenMode field /sadv u32:0.
+            match field /sadv u32:2
+                case none:
+                    bufPush /out
+                        spokenCommentKindForMode /prevMode
+                            /spokenCol0
+                            /trimmed.
+                case some l/dc/afterSpoken:
+                    if
+                        or
+                            eq len /afterSpoken } u64:0
+                            or
+                                eq /afterSpoken l/dc: dc:u2e }
+                                or
+                                    eq /afterSpoken l/dc: dc:u3b }
+                                    isSingleLineNormalComment
+                                        /afterSpoken
+                                        /kind
+                        bufPush /out
+                            spokenCommentKindForMode /prevMode
+                                /spokenCol0
+                                field /sadv u32:1.
+                    else
+                        bufPush /out srLineCommentKind:code.
+        elif gt /blockDepth u64:0
             const tup: u64 l/dc option/l/dc }/adv
                 advanceNestedBlockComment /trimmed /blockDepth.
             set /blockDepth field /adv u32:0.
@@ -569,6 +623,45 @@ v/l/srLineCommentKind/classifySourceLines l/l/dc/lines u8/kind
                                 }.
                     else
                         bufPush /out srLineCommentKind:code.
+        elif
+            and
+                eq /kind /langKindEm3
+                isSome matchSpokenCommentOpen /trimmed
+            match matchSpokenCommentOpen /trimmed
+                case none: bufPush /out srLineCommentKind:code.
+                case some tup: u8 l/dc }/sop:
+                    const u8/m field /sop u32:0.
+                    const tup: u8 l/dc option/l/dc }/sadv
+                        advanceSpokenComment field /sop u32:1 } /m.
+                    set /spokenMode field /sadv u32:0.
+                    set /spokenCol0 /col0.
+                    match field /sadv u32:2
+                        case none:
+                            bufPush /out
+                                spokenCommentKindForMode /m
+                                    /col0
+                                    field /sop u32:1.
+                        case some l/dc/afterSpoken:
+                            if
+                                or
+                                    eq len /afterSpoken } u64:0
+                                    or
+                                        eq
+                                            /afterSpoken
+                                            l/dc: dc:u2e }
+                                        or
+                                            eq
+                                                /afterSpoken
+                                                l/dc: dc:u3b }
+                                            isSingleLineNormalComment
+                                                /afterSpoken
+                                                /kind
+                                bufPush /out
+                                    spokenCommentKindForMode /m
+                                        /col0
+                                        field /sadv u32:1.
+                            else
+                                bufPush /out srLineCommentKind:code.
         else
             bufPush /out srLineCommentKind:code.
         set /idx wrapAdd /idx u64:1.
@@ -703,10 +796,12 @@ v/s/extractVerbName l/dc/vSig
 v/b/isEm3TopDeclPrefix l/dc/trimmed
     const l/l/u8/kws
         l/l/u8:
-            b"pub " b"fn " b"v//" b"const " b"struct " b"alias "
-            b"brand " b"opaque " b"type " b"enum " b"class "
+            b"pub " b"fn " b"fun " b"v//" b"const " b"struct "
+            b"linear struct " b"packed struct " b"alias " b"brand "
+            b"opaque " b"linear opaque " b"unit " b"type " b"enum "
+            b"indirect enum " b"pattern " b"class "
             b"abstract class " b"interface " b"macro " b"grammar "
-            b"token " b"rule " b"regex " b"report "
+            b"token " b"rule " b"regex " b"report " b"derive "
         }.
     foreach l/u8/kw: /kws
         if dcsStartsWithAsciiMode /trimmed /kw true } return true.
@@ -727,18 +822,25 @@ v/b/isTopLevelDeclLine l/l/dc/lines l/srLineCommentKind/classified
         case none: return false.
         case some dc/c0:
             if or eq /c0 dc:u20 } eq /c0 dc:u9 } } return false.
-    const l/dc/trimmed trimWsDcs /line.
+    const l/dc/rawTrimmed trimWsDcs /line.
+    const l/dc/trimmed
+        if eq /kind /langKindEm3
+            field stripInlineEm3Docblocks /rawTrimmed } u32:1.
+        else
+            /rawTrimmed.
     if eq len /trimmed } u64:0 } return false.
     if
         or
-            dcsStartsWithAscii /trimmed b"ns "
+            dcsStartsWithAsciiMode /trimmed b"ns " true
             or
-                dcsStartsWithAscii /trimmed b"use "
+                dcsStartsWithAsciiMode /trimmed b"namespace " true
                 or
-                    dcsStartsWithAscii /trimmed b"::"
+                    dcsStartsWithAsciiMode /trimmed b"use " true
                     or
-                        dcsStartsWithAscii /trimmed b"}"
-                        dcsStartsWithAscii /trimmed b")"
+                        dcsStartsWithAscii /trimmed b"::"
+                        or
+                            dcsStartsWithAscii /trimmed b"}"
+                            dcsStartsWithAscii /trimmed b")"
         return false.
     if eq /kind /langKindEm3 } return isEm3TopDeclPrefix /trimmed.
     true.
@@ -1280,6 +1382,13 @@ v/l/srLintViolation/checkInnerDocblocks s/relPath l/l/dc/lines
                                             eq /kind /langKindEm3
                                             and
                                                 not /sawEm3Syntax
+                                                isEm3PinHeader /tr
+                                        nop.
+                                    elif
+                                        and
+                                            eq /kind /langKindEm3
+                                            and
+                                                not /sawEm3Syntax
                                                 /isEm3Hdr
                                         set /sawEm3Syntax true.
                                     elif /sawEm3Syntax
@@ -1407,6 +1516,7 @@ v/l/srLintViolation/checkStyleAndDocRules s/relPath l/l/dc/lines
                                     }.
             set /idx wrapAdd /idx u64:1.
     let b/inEm3FileSig false.
+    let b/inEm3SpokenSig false.
     let b/seenEm3Code false.
     let u64/di u64:0.
     while lt /di /n
@@ -1423,12 +1533,21 @@ v/l/srLintViolation/checkStyleAndDocRules s/relPath l/l/dc/lines
                     not isCommentAt /classified /di
                     and
                         gt len /tr } u64:0
-                        not
-                            dcsStartsWithAsciiMode /tr
-                                b"@em3syntax("
-                                true
+                        and
+                            not isEm3PinHeader /tr
+                            not
+                                dcsStartsWithAsciiMode /tr
+                                    b"@em3syntax("
+                                    true
             if and not /seenEm3Code } dcsStartsWithAscii /tr b"("
                 set /inEm3FileSig not dcsContainsAscii /tr b")" false.
+                set /seenEm3Code true.
+                set /skipDocCheck true.
+            elif
+                and
+                    not /seenEm3Code
+                    isEm3SpokenFileSigStart /tr
+                set /inEm3SpokenSig not hasSpokenStopWord /tr.
                 set /seenEm3Code true.
                 set /skipDocCheck true.
             elif /inEm3FileSig
@@ -1438,8 +1557,17 @@ v/l/srLintViolation/checkStyleAndDocRules s/relPath l/l/dc/lines
                         dcsContainsAscii /tr b"):" false
                     set /inEm3FileSig false.
                 set /skipDocCheck true.
+            elif /inEm3SpokenSig
+                if hasSpokenStopWord /tr
+                    set /inEm3SpokenSig false.
+                set /skipDocCheck true.
             else
                 set /seenEm3Code true.
+        const b/hasInlineEm3Doc
+            if eq /kind /langKindEm3
+                field stripInlineEm3Docblocks /tr } u32:0.
+            else
+                false.
         if
             and
                 not /skipDocCheck
@@ -1448,8 +1576,11 @@ v/l/srLintViolation/checkStyleAndDocRules s/relPath l/l/dc/lines
                         /classified
                         /di
                         /kind
-                        /inEm3FileSig
-                    not hasPrecedingDocblock /classified /di
+                        or /inEm3FileSig /inEm3SpokenSig
+                    not
+                        or
+                            /hasInlineEm3Doc
+                            hasPrecedingDocblock /classified /di
             bufPush /violations
                 structNew srLintViolation:
                     file: /relPath
@@ -1702,10 +1833,14 @@ v/b/checkSr3LinterSelfTest
     const s/emGood
         cat
             "#!//usr//bin//env ctb/n"
-            "@@EM3Syntax(2026)/n"
-            "////! Inner doc./n"
-            "//* Doc *///n"
-            "pub fn f() -> u32 { 1 }/n".
+            "@@pin(@@l123@@)/n"
+            "@@EM3Syntax(Speakable 3.0)/n"
+            "filedoc spoken inner doc enddoc/n"
+            "fileparams u32 var n returns u32 stop/n"
+            "docblock doubles n enddoc/n"
+            "fun dbl params u32 var x returns u32 do/n"
+            "    return var x stop/n"
+            "end/n".
     if lintReportHasFailures lintEm3Source "ok.em3" /emGood
         return false.
     const s/badSrc

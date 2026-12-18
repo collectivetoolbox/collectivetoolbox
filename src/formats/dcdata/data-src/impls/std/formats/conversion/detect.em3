@@ -205,6 +205,10 @@ pub fn detectInputFormat(u8[] &bytes, u8[] &filenameHint): option/<dc> {
         out some($fmtStageR3)
         in b"#!/usr/bin/env ctoolbox\n@EM3Syntax(Strict 3.0)\n" b""
         out some($fmtEm3)
+        in b"#!/usr/bin/env ctoolbox\n@pin(@l8590018002@)\n@EM3Syntax(Speakable 3.0)\n" b""
+        out some($fmtEm3)
+        in b"@pin(@l8590018002@)\n@EM3Syntax(Strict 3.0)\n" b""
+        out some($fmtEm3)
         in b"@EM3Syntax(Strict 3.0)\n" b""
         out some($fmtEm3)
         in b"Hello, world!\n" b""
@@ -262,6 +266,7 @@ pub fn detectInputFormat(u8[] &bytes, u8[] &filenameHint): option/<dc> {
     }
     if (
         hasBytePrefix(&bytes, b"@EM3Syntax(")
+        || hasBytePrefix(&bytes, b"@pin(")
         || hasBytePrefix(&bytes, b"#!/usr/bin/env ctoolbox\n")
         || hasBytePrefix(&bytes, b"#!/usr/bin/env ctoolbox\r\n")
     ) {
@@ -273,7 +278,10 @@ pub fn detectInputFormat(u8[] &bytes, u8[] &filenameHint): option/<dc> {
         while ($nl < $n) {
             if (&bytes[$nl]! == 10) {
                 const u8[] $afterLine1 = &bytes[($nl +! 1)..$n]!;
-                if (hasBytePrefix(&afterLine1, b"@EM3Syntax(")) {
+                if (
+                    hasBytePrefix(&afterLine1, b"@EM3Syntax(")
+                    || hasBytePrefix(&afterLine1, b"@pin(")
+                ) {
                     return some($fmtEm3);
                 }
                 break;

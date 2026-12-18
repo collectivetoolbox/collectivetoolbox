@@ -1,0 +1,292 @@
+: SPDX-License-Identifier: AGPL-3.0-or-later
+:
+: This file is part of Collective Toolbox, a database and document
+: workspace and utilities.
+: Copyright (C) 2026 Collective Toolbox Developers
+: Contact: info@collectivetoolbox.com
+:
+: This program is free software: you can redistribute it and/or modify
+: it under the terms of the GNU Affero General Public License as
+: published by the Free Software Foundation, either version 3 of the
+: License, or (at your option) any later version.
+:
+: This program is distributed in the hope that it will be useful, but
+: WITHOUT ANY WARRANTY; without even the implied warranty of
+: MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
+: Affero General Public License for more details.
+:
+: You should have received a copy of the GNU Affero General Public
+: License along with this program.  If not, see
+: <https://www.gnu.org/licenses/>.
+
+: EM3 `@pin(...)`, spoken whole-file signature, and spoken comment /
+: docblock (`[spelled] comment ... endcomment`,
+: `[spelled] docblock ... enddoc`, `[spelled] filedoc ... enddoc`)
+: helpers for `std/formats/stager/lint`.
+ns std/formats/stager/lint_em3.
+use std/formats/em3/chars: asciiLowerByte }.
+
+: Active spoken-comment state: not inside a spoken comment.
+pub u8/spokenModeNone u8:0.
+
+: Active spoken-comment state: `[spelled] comment ... endcomment`.
+pub u8/spokenModeComment u8:1.
+
+: Active spoken-comment state: `[spelled] docblock ... enddoc`.
+pub u8/spokenModeDocblock u8:2.
+
+: Active spoken-comment state: `[spelled] filedoc ... enddoc`.
+pub u8/spokenModeFiledoc u8:3.
+
+: Returns `true` iff `c` is ASCII whitespace (`' '`, `'\t'`, `'\r'`,
+: `'\n'`).
+v/b/isWsEm3Dc dc/c
+    const u128/u u128FromDc /c.
+    or
+        eq /u u128:32
+        or eq /u u128:9 } or eq /u u128:13 } eq /u u128:10.
+
+: Returns `chars[start..end]` or `l/dc: }` when out of bounds.
+v/l/dc/subDcsEm3 l/dc/chars u64/start u64/end
+    match slice /chars /start /end
+        case some l/dc/s: /s.
+        case none: l/dc: }.
+
+: Trims leading and trailing ASCII whitespace from `chars`.
+v/l/dc/trimWsEm3 l/dc/chars
+    const u64/n len /chars.
+    let u64/start u64:0.
+    while lt /start /n
+        match get /chars /start
+            case none: break.
+            case some dc/c:
+                if isWsEm3Dc /c
+                    set /start wrapAdd /start u64:1.
+                else
+                    break.
+    let u64/end /n.
+    while gt /end /start
+        match get /chars wrapSub /end u64:1
+            case none: break.
+            case some dc/c:
+                if isWsEm3Dc /c
+                    set /end wrapSub /end u64:1.
+                else
+                    break.
+    subDcsEm3 /chars /start /end.
+
+: Checks whether `chars` starts case-insensitively with ASCII
+: `prefix`.
+v/b/startsWithCiAscii l/dc/chars l/u8/prefix
+    const u64/pn len /prefix.
+    if lt len /chars } /pn } return false.
+    let u64/i u64:0.
+    while lt /i /pn
+        const b/ok
+            match get /chars /i
+                case none: false.
+                case some dc/c:
+                    match get /prefix /i
+                        case none: false.
+                        case some u8/nb:
+                            const u128/cu u128FromDc /c.
+                            if gt /cu u128:127
+                                false.
+                            else
+                                : Reason for fallback: cu <= 127
+                                : checked immediately above.
+                                const u8/cb
+                                    unwrapOr conv u8: /cu } u8:0.
+                                eq
+                                    asciiLowerByte /cb
+                                    asciiLowerByte /nb.
+        if not /ok } return false.
+        set /i wrapAdd /i u64:1.
+    true.
+
+: Checks whether `word` equals ASCII `target` case-insensitively.
+v/b/wordEqCiAscii l/dc/word l/u8/target
+    and
+        eq len /word } len /target
+        startsWithCiAscii /word /target.
+
+: Checks whether `chars` starts with standalone case-insensitive ASCII
+: keyword `kw` (followed by end-of-slice or whitespace), returning the
+: trimmed remainder when matched.
+v/option/l/dc/stripLeadingKeywordCi l/dc/chars l/u8/kw
+    const u64/kn len /kw.
+    const u64/cn len /chars.
+    if not startsWithCiAscii /chars /kw } return option/l/dc:none.
+    if eq /cn /kn } return option/l/dc:some l/dc: }.
+    match get /chars /kn
+        case none: option/l/dc:none.
+        case some dc/next:
+            if isWsEm3Dc /next
+                option/l/dc:some
+                    trimWsEm3 subDcsEm3 /chars /kn /cn.
+            else
+                option/l/dc:none.
+
+: Returns `true` iff `trimmed` is an EM3 `@pin(...)` snapshot header
+: line.
+pub v/b/isEm3PinHeader l/dc/trimmed
+    test
+        in l/dc: dc:u40 dc:u70 dc:u69 dc:u6e dc:u28 dc:u29 }
+        out true
+    and
+        startsWithCiAscii /trimmed b"@pin("
+        gt len /trimmed } u64:5.
+
+: Returns `true` iff `trimmed` starts a spoken whole-file signature
+: (`fileparams ...` or `returns ...`).
+pub v/b/isEm3SpokenFileSigStart l/dc/trimmed
+    or
+        isSome stripLeadingKeywordCi /trimmed b"fileparams"
+        isSome stripLeadingKeywordCi /trimmed b"returns".
+
+: Scans the next whitespace-delimited word from `text` starting at or
+: after `pos`, returning `(wordStart, wordEnd, word)`.
+v/option/tup: u64 u64 l/dc }/nextWsWord l/dc/text u64/pos
+    const u64/n len /text.
+    let u64/i /pos.
+    while lt /i /n
+        match get /text /i
+            case none: break.
+            case some dc/c:
+                if isWsEm3Dc /c
+                    set /i wrapAdd /i u64:1.
+                else
+                    break.
+    if ge /i /n } return option/tup: u64 u64 l/dc }:none.
+    const u64/start /i.
+    while lt /i /n
+        match get /text /i
+            case none: break.
+            case some dc/c:
+                if isWsEm3Dc /c } break set /i wrapAdd /i u64:1.
+    option/tup: u64 u64 l/dc }:some
+        tupNew: /start /i subDcsEm3 /text /start /i }.
+
+: Returns `true` iff `trimmed` ends a spoken whole-file signature via
+: a standalone `stop` token (ignoring `lit stop`) or trailing `.`/`;`.
+pub v/b/hasSpokenStopWord l/dc/trimmed
+    const u64/n len /trimmed.
+    if eq /n u64:0 } return false.
+    const option/dc/last get /trimmed wrapSub /n u64:1.
+    if
+        or
+            eq /last option/dc:some dc:u2e
+            eq /last option/dc:some dc:u3b
+        return true.
+    let u64/pos u64:0.
+    while lt /pos /n
+        match nextWsWord /trimmed /pos
+            case none: break.
+            case some tup: u64 u64 l/dc }/tok:
+                const u64/endPos field /tok u32:1.
+                const l/dc/w field /tok u32:2.
+                if wordEqCiAscii /w b"lit"
+                    match nextWsWord /trimmed /endPos
+                        case none: return false.
+                        case some tup: u64 u64 l/dc }/esc:
+                            set /pos field /esc u32:1.
+                elif wordEqCiAscii /w b"stop"
+                    return true.
+                else
+                    set /pos /endPos.
+    false.
+
+: Checks whether `trimmed` opens a spoken comment
+: (`[spelled] comment`,
+: `[spelled] docblock`, or `[spelled] filedoc`), returning
+: `(spokenMode, afterOpen)`.
+pub v/option/tup: u8 l/dc }/matchSpokenCommentOpen l/dc/trimmed
+    const l/dc/body
+        match stripLeadingKeywordCi /trimmed b"spelled"
+            case some l/dc/afterSpelled: /afterSpelled.
+            case none: /trimmed.
+    match stripLeadingKeywordCi /body b"comment"
+        case some l/dc/rest:
+            return
+                option/tup: u8 l/dc }:some
+                    tupNew: /spokenModeComment /rest }.
+        case none: nop.
+    match stripLeadingKeywordCi /body b"docblock"
+        case some l/dc/rest:
+            return
+                option/tup: u8 l/dc }:some
+                    tupNew: /spokenModeDocblock /rest }.
+        case none: nop.
+    match stripLeadingKeywordCi /body b"filedoc"
+        case some l/dc/rest:
+            return
+                option/tup: u8 l/dc }:some
+                    tupNew: /spokenModeFiledoc /rest }.
+        case none: option/tup: u8 l/dc }:none.
+
+: Advances active spoken-comment `mode` (`1..=3`) across `text`
+: (honoring `lit <word>` escapes), returning
+: `(newMode, bodyBeforeClose, optAfterClose)`.
+pub v/tup: u8 l/dc option/l/dc }/advanceSpokenComment l/dc/text
+        u8/mode
+    const l/u8/closer
+        if eq /mode /spokenModeComment } b"endcomment" } b"enddoc".
+    const u64/n len /text.
+    let u64/pos u64:0.
+    while lt /pos /n
+        match nextWsWord /text /pos
+            case none: break.
+            case some tup: u64 u64 l/dc }/tok:
+                const u64/wStart field /tok u32:0.
+                const u64/wEnd field /tok u32:1.
+                const l/dc/w field /tok u32:2.
+                if wordEqCiAscii /w b"lit"
+                    match nextWsWord /text /wEnd
+                        case none:
+                            return
+                                tupNew:
+                                    /mode
+                                    /text
+                                    option/l/dc:none
+                                }.
+                        case some tup: u64 u64 l/dc }/esc:
+                            set /pos field /esc u32:1.
+                elif wordEqCiAscii /w /closer
+                    return
+                        tupNew:
+                            /spokenModeNone
+                            trimWsEm3 subDcsEm3 /text u64:0 /wStart
+                            option/l/dc:some
+                                trimWsEm3 subDcsEm3 /text /wEnd /n
+                        }.
+                else
+                    set /pos /wEnd.
+    tupNew: /mode /text option/l/dc:none }.
+
+: Strips any leading single-line `[spelled] comment ... endcomment`
+: and `[spelled] docblock ... enddoc` spans from `trimmed`, returning
+: `(sawNonEmptyDocblock, remainingCode)`.
+pub v/tup: b l/dc }/stripInlineEm3Docblocks l/dc/trimmed
+    let b/hasDoc false.
+    let l/dc/cur /trimmed.
+    while gt len /cur } u64:0
+        match matchSpokenCommentOpen /cur
+            case none: return tupNew: /hasDoc /cur }.
+            case some tup: u8 l/dc }/op:
+                const u8/m field /op u32:0.
+                if eq /m /spokenModeFiledoc
+                    return tupNew: /hasDoc /cur }.
+                const tup: u8 l/dc option/l/dc }/adv
+                    advanceSpokenComment field /op u32:1 } /m.
+                match field /adv u32:2
+                    case none: return tupNew: /hasDoc /cur }.
+                    case some l/dc/after:
+                        if eq /m /spokenModeDocblock
+                            const l/dc/btxt field /adv u32:1.
+                            if
+                                and
+                                    gt len /btxt } u64:0
+                                    not startsWithCiAscii /btxt b"@dc"
+                                set /hasDoc true.
+                        set /cur /after.
+    tupNew: /hasDoc /cur }.

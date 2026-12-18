@@ -1240,6 +1240,24 @@ eastSalesTotal = totalRowAmounts(
     filterRegionRows($salesRows, "EAST".to()?)
 )?;
 
+# `: lazyout T[]` structured-`SIGPIPE` return-stream producer: unlike `: out`
+# (which preserves eager error/effect completion when side-effecting or fallible,
+# while pure/infallible `: out` may optionally stop early as an unobservable
+# optimization), `: lazyout` explicitly permits stopping early at a deterministic
+# emission boundary on partial consumption even when `impure` or `throws`,
+# running `defer` / `Drop` cleanups cleanly.
+fn infiniteHeartbeatIds(): lazyout u32[] throws error impure with clock {
+    defer { /* runs cleanly if downstream consumer stops early */ }
+    let u32 $tick = 1;
+    while (true) {
+        sleep(0);
+        $tick;
+        $tick = wrapAdd($tick, 1);
+    }
+}
+
+firstTwoHeartbeats = takeBoundedPrefix(infiniteHeartbeatIds()?, 2)?;
+
 # `std/io` `Affine` `Reader/<u32[]>` chunked pull cursor (safe to drop early on
 # `break;`) paired with `Linear` `VecWriter/<u32>` (`errdefer` abort on `?`
 # error exit + mandatory `.finish()?` on normal exit). Checks `$copied < $limit`
@@ -1353,6 +1371,7 @@ test showcase_contracts_and_types {
     const _ = emitSpokenRawNop();
     assertEq(renderSpokenTemplate("Ada"), "Hello Ada!");
     assertEq($eastSalesTotal, Usd(62.45d));
+    assertEq($firstTwoHeartbeats, [1_u32, 2_u32]);
     assertEq(takeBoundedPrefix([10_u32, 20_u32, 30_u32, 40_u32], 0)?, []);
     assertEq(takeBoundedPrefix([10_u32, 20_u32, 30_u32, 40_u32], 1)?, [10_u32]);
     assertEq($boundedPrefixSample, [10_u32, 20_u32]);

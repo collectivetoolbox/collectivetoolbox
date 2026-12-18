@@ -350,12 +350,28 @@ fn parse_module_deps_for_lint(
 
         if indent == 0
             && out.namespace.is_none()
-            && let Some(rest) = clean.strip_prefix("ns ")
+            && let Some(rest) = clean
+                .strip_prefix("ns ")
+                .or_else(|| clean.strip_prefix("namespace "))
         {
-            let ns = rest.trim_end_matches(['.', ';']).trim();
+            let trimmed_ns = rest.trim_end_matches(['.', ';']).trim();
+            // Reason for fallback: non-Speakable `ns` lines end in `.`/`;` rather than ` stop`, so keeping `trimmed_ns` unchanged parses `ns path/to/mod`.
+            let raw_ns = trimmed_ns
+                .strip_suffix(" stop")
+                .unwrap_or(trimmed_ns)
+                .trim();
+            let ns = if raw_ns.contains('/') {
+                raw_ns.to_owned()
+            } else {
+                raw_ns
+                    .split_whitespace()
+                    .map(|seg| if seg.eq_ignore_ascii_case("standard") { "std" } else { seg })
+                    .collect::<Vec<_>>()
+                    .join("/")
+            };
             if !ns.is_empty() {
                 out.ns_line = line_no;
-                out.namespace = Some(ns.to_owned());
+                out.namespace = Some(ns);
             }
             continue;
         }
@@ -363,14 +379,28 @@ fn parse_module_deps_for_lint(
         if indent == 0
             && let Some(rest) = clean.strip_prefix("use ")
         {
-            let ns_part = if let Some((lhs, _)) = rest.split_once(':') {
-                lhs
+            let target_ns = if let Some((lhs, _)) = rest.split_once(':') {
+                lhs.trim().to_owned()
+            } else if rest.contains('/') {
+                rest.trim_end_matches(['.', ';']).trim().to_owned()
             } else {
-                rest.trim_end_matches(['.', ';'])
+                let before_import = rest
+                    .split_once(" import ")
+                    .map_or(rest, |(lhs, _)| lhs);
+                let trimmed_imp =
+                    before_import.trim_end_matches(['.', ';']).trim();
+                // Reason for fallback: non-Speakable `use` lines without `:` end in `.`/`;` rather than ` stop`, so keeping `trimmed_imp` unchanged parses `use path/to/mod`.
+                let before_stop = trimmed_imp
+                    .strip_suffix(" stop")
+                    .unwrap_or(trimmed_imp);
+                before_stop
+                    .split_whitespace()
+                    .map(|seg| if seg.eq_ignore_ascii_case("standard") { "std" } else { seg })
+                    .collect::<Vec<_>>()
+                    .join("/")
             };
-            let target_ns = ns_part.trim();
             if !target_ns.is_empty() {
-                out.uses.push((line_no, target_ns.to_owned()));
+                out.uses.push((line_no, target_ns));
             }
             continue;
         }
@@ -863,6 +893,47 @@ mod tests {
             .style_and_fn_violations
             .len(),
             2
+        );
+
+        // `@pin(...)` before `@EM3Syntax(...)`, `[spelled] filedoc ... enddoc`,
+        // `fileparams ... returns ... stop`, and `[spelled] docblock ... enddoc`
+        // (both multi-line and single-line collapsed continuous speech) work cleanly,
+        // whereas detached `comment ... endcomment` does NOT satisfy a docblock.
+        let speakable_ok = concat!(
+            "#!/usr/bin/env ctoolbox\n",
+            "@pin(@l8590018002@)\n",
+            "@EM3Syntax(Speakable 3.0)\n",
+            "filedoc spoken file description lit enddoc ok enddoc\n",
+            "fileparams u32 var count returns out string throws error stop\n",
+            "comment detached note endcomment\n",
+            "docblock doubles an unsigned integer enddoc\n",
+            "fun double params u32 var x returns u32 throws error do\n",
+            "    return mulku var x 2 par stop\n",
+            "end\n",
+            "spelled docblock caps oscar kilo par enddoc fun inlineok returns void do end\n",
+        );
+        let sp_rep =
+            lint_lang_source("speakable.em3", LangFileKind::Em3, speakable_ok);
+        assert!(
+            sp_rep.style_and_fn_violations.is_empty(),
+            "unexpected speakable violations: {:?}",
+            sp_rep.style_and_fn_violations
+        );
+
+        let detached_comment_not_doc = concat!(
+            "@EM3Syntax(Speakable 3.0)\n",
+            "comment detached comment only endcomment\n",
+            "fun missingdoc returns void do end\n",
+        );
+        assert_eq!(
+            lint_lang_source(
+                "b8.em3",
+                LangFileKind::Em3,
+                detached_comment_not_doc
+            )
+            .style_and_fn_violations
+            .len(),
+            1
         );
     }
 

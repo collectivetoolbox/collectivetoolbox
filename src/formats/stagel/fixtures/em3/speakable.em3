@@ -1,0 +1,336 @@
+#!/usr/bin/env ctoolbox
+@pin(@l8590018002@)
+@EM3Syntax(Speakable 3.0)
+// SPDX-License-Identifier: AGPL-3.0-or-later
+/*
+This file is part of Collective Toolbox, a database and document workspace and utilities.
+Copyright (C) 2026 Collective Toolbox Developers
+Contact: info@collectivetoolbox.com
+
+This program is free software: you can redistribute it and/or modify it under
+the terms of the GNU Affero General Public License as published by the Free
+Software Foundation, either version 3 of the License, or (at your option) any
+later version.
+
+This program is distributed in the hope that it will be useful, but WITHOUT ANY
+WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR
+A PARTICULAR PURPOSE.  See the GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License along
+with this program.  If not, see <https://www.gnu.org/licenses/>.
+*/
+
+filedoc
+    standalone pure speakable 3 point 0 conformance fixture exercising
+    pinned lexicon framing spoken whole file parameters and capabilities
+    module imports nested generics fixed arrays typed sequence indexing
+    higher order functions ku and su propagation borrowing and nested mut
+    sub places sequence patterns word level and spelled literals semantic
+    prose with that hygienic macros generalized grammars codemode exits
+    lazyout streaming and spoken shell commands with zero body punctuation
+    even if all newlines and indentation are collapsed to single spaces
+    lit enddoc
+enddoc
+
+fileparams
+    opt string var greetingprefix string welcome strend
+    opt u32 var maxentries 2
+    rest string var extratags
+returns out string
+throws error
+impure with fs clock sync
+stop
+
+use standard io import reader vecwriter stop
+use standard math import nonzerou64 div wrapadd stop
+
+comment
+    detached spoken comment before declarations demonstrating that comment
+    spans never attach as item docblocks and survive newline collapsing
+endcomment
+
+docblock
+    nominal zero cost index brand for strongly typed audit table lookups
+enddoc
+brand slotidx is u64 deriving eq ord par stop
+
+docblock
+    audit entry combining a typed slot index a fixed 4 byte signature array
+    a dynamic counter list and an escaped multi word identifier field
+enddoc
+struct auditentry do
+    slotidx var slot
+    arrayof u8 4 var sig
+    listof u32 var counts
+    string var ident customer label endident
+end
+
+docblock
+    looks up an item in a strongly typed indexedlist paired with a nested
+    generic option result tuple
+enddoc
+fun lookupindexed
+    gen elem isa eq par
+    params
+        indexedlist elem slotidx ref table
+        slotidx var idx
+    returns option gen elem par
+do
+    return get ref table var idx par stop
+end
+
+docblock
+    applies a fallible higher order transform to each u32 count using ku
+    error propagation tua widening conku narrowing and lexical atom ditto
+enddoc
+fun mapcountswithditto
+    params
+        listof u32 ref items
+        funtype u32 par returns u32 throws error var stepfn
+    returns tuptype listof u32 u32 disichar par
+    throws error
+do
+    let listof u32 var out listfromku foreach ref items as var item do
+        const u32 var stepped ku call var stepfn var item par stop
+        const u32 var doubled addku that dipre daun par stop
+        yield var doubled stop
+    end par stop
+    const u32 var baseline addsu u32 17 dipre dato par stop
+    const u64 var wide tua var baseline stop
+    const u32 var back conku u32 var wide stop
+    const disichar var fmt disi format six five eight diyend stop
+    return newtup var out var back var fmt par stop
+end
+
+docblock
+    mutates nested mutable sub places in place via mutfield mutatsu and
+    sequence pattern length refinement inside noalloc
+enddoc
+fun swapentryfirsttwo
+    params
+        auditentry mut entry
+    returns void
+    noalloc
+do
+    match field ref entry counts do
+        case listpat var first var second rest var tail par then do
+            setatsu mutfield mut entry counts 0 var second stop
+            set mutatsu mutfield mut entry counts 1 par var first stop
+        end
+        case wild then do
+        end
+    end
+end
+
+docblock
+    streams bounded lazyout heartbeat ids stopping cleanly at a
+    deterministic chunk boundary when partially consumed
+enddoc
+fun heartbeatstream
+    returns lazyout listof u32
+    throws error
+    impure with clock
+do
+    defer do
+        nop stop
+    end
+    let u32 var tick 1 stop
+    while true do
+        call sleep 0 stop
+        var tick stop
+        set var tick call wrapadd var tick 1 par stop
+    end
+end
+
+docblock
+    reads at most limit elements from any u32 list or lazyout stream using
+    reader and linear vecwriter with proof checked remaining bounds
+enddoc
+fun takebounded
+    params
+        listof u32 var items
+        u64 var limit
+    returns listof u32
+    throws error
+do
+    let reader gen listof u32 par var r callon var items reader par stop
+    let vecwriter gen u32 par var w call vecwriter gen u32 par par stop
+    errdefer do
+        callon mut w abort stop
+    end
+    let u64 var copied 0 stop
+    while lt var copied var limit par do
+        const u64 var rem subsu var limit var copied par stop
+        const u64 var req iif lt var rem 2 par var rem u64 2 par stop
+        match ku callon mut r readchunk var req par do
+            case some var chunk then do
+                ku callon mut w write var chunk par stop
+                set var copied addku var copied call len ref chunk par par stop
+            end
+            case none then do
+                break stop
+            end
+        end
+    end
+    return ku callon var w finish par stop
+end
+
+docblock
+    hygienic compile time macro duplicating a statement block via quote
+    unquote and splice
+enddoc
+macro runtwice
+    params
+        code var step
+    returns code
+    throws error
+do
+    const listof code var pair list var step dipre daun par stop
+    return quote do
+        do
+            splice var pair
+        end
+    end stop
+end
+
+docblock
+    generalized grammar parsing key equals integer pairs using capture
+    capvar matchvar and typed inline action payloads
+enddoc
+grammar auditkvgrammar do
+    rule top returns dictof string i64 do
+        onemore capture pairs subrule pair par sepby dechar semicolon
+        action do
+            make dictfrom foreach capvar pairs as var p do
+                yield get var p 0 par get var p 1 par stop
+            end par stop
+        end
+    end
+    rule pair returns tuptype string i64 par do
+        capture key subrule identtok par
+        dechar equals
+        capture val subrule signednum par
+        action do
+            make newtup
+                callon capvar key str par
+                callon capvar val val par
+            par stop
+        end
+    end
+    token identtok do
+        subrule alpha zeromore subrule alnum
+    end
+    token signednum returns i64 do
+        optpat dechar dash onemore subrule digit
+        action do
+            make conku i64 callon matchvar str par stop
+        end
+    end
+end
+
+spelled docblock
+    caps oscar kilo par space alfa uniform delta india tango
+enddoc
+fun formatspokenaudit
+    params
+        string var who
+        u32 var total
+    returns string
+do
+    const string var litplain plainst var who strend stop
+    const listof u8 var okbytes
+        spelled bytest caps oscar kilo par strend stop
+    const disistring var badge
+        spelled disistring
+            caps alfa disi two five six diyend par
+        strend stop
+    const wild var litplain stop
+    const wild var okbytes stop
+    const wild var badge stop
+    return string
+        capfirst report for var who colon
+        interp addsu var total 0 par endinterp
+    strend stop
+end
+
+docblock
+    runs a small audit workflow combining semantic prose with that
+    codemode routine calls and spoken shell commands
+enddoc
+fun runauditapp
+    params
+        string var prefix
+        u32 var limit
+    returns out string
+    throws error
+    impure with fs clock
+do
+    doing see i you voc friend-stranger stop
+    did meet i noun ronald stop
+    is that good stop
+    is daun noun foobar handbook par good stop
+    is to dipre noun foobar handbook par good stop
+    logout stop
+
+    codemode do
+        let u32 var tally 0 stop
+        runtwice do
+            set var tally addku var tally 3 par stop
+        end stop
+        const listof u32 var ticks
+            ku takebounded ku heartbeatstream par tua var limit par stop
+        const string var summary
+            formatspokenaudit var prefix addku var tally call len ref ticks par par par stop
+        var summary stop
+    end
+
+    shellcmd echo capfirst audit complete stop
+    spelled shellcmd
+        echo space dash november space caps oscar kilo par
+    stop
+end
+
+call runauditapp var greetingprefix var maxentries stop
+
+test speakableconformance do
+    let auditentry var sample call auditentry
+        arg slot call slotidx 0 par
+        arg sig spelled bytest caps alfa bravo charlie delta par strend
+        arg counts list u32 9 u32 4 u32 7 par
+        arg ident customer label endident string capfirst ada strend
+    par stop
+    call swapentryfirsttwo mut sample stop
+    call asserteq
+        su get field ref sample counts 0 par
+        u32 4
+    stop
+    const tuptype listof u32 u32 disichar par var mapped
+        ku call mapcountswithditto
+            field ref sample counts
+            lambda params u32 var n returns u32 throws error do
+                return addku var n 1 par stop
+            end
+        par stop
+    call asserteq
+        get var mapped 1 par
+        u32 34
+    stop
+    call asserteq
+        get var mapped 2 par
+        disi format 658 diyend
+    stop
+    call asserteq
+        ku call takebounded list u32 10 u32 20 u32 30 par 2 par
+        list u32 10 u32 20 par
+    stop
+    call asserteq
+        ku call takebounded list u32 10 u32 20 par 0 par
+        list par
+    stop
+    const string var ident stop endident
+        plainst interp literal words endinterp strend stop
+    call asserteq
+        var ident stop endident
+        string lit interp literal words lit endinterp strend
+    stop
+end
