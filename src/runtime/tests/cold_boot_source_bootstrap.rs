@@ -129,7 +129,7 @@ fn test_full_pipeline_sl3_sr3_emd_and_historical_pin_without_host_bridge()
         );
 
         let em3_src = concat!(
-            "#!/usr/bin/env em3\n",
+            "#!/usr/bin/env ctoolbox\n",
             "@EM3Syntax(Strict 3.0)\n",
             "pub fn step(u8[] &input): u8[] {\n",
             "    return concat(b\"em3:\", concat($input, b\"\\n\"));\n",

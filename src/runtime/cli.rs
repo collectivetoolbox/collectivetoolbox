@@ -427,7 +427,7 @@ mod tests {
         // Short Dcs and lossless `.em3 <-> Dc` round-tripping are implemented,
         // `SupportedDcInputFormat::Em3` rejects direct compilation.
         let em3_src = concat!(
-            "#!/usr/bin/env em3\n",
+            "#!/usr/bin/env ctoolbox\n",
             "@EM3Syntax(Strict 3.0)\n",
             "pub fn step(u8[] &input): u8[] {\n",
             "    return concat(b\"em3:\", concat($input, b\"\\n\"));\n",

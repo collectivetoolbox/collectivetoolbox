@@ -1,4 +1,4 @@
-#!/usr/bin/env em3
+#!/usr/bin/env ctoolbox
 @EM3Syntax(Strict 3.0)
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /*

@@ -1,4 +1,4 @@
-#!/usr/bin/env em3
+#!/usr/bin/env ctoolbox
 @EM3Syntax(Strict 3.0)
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /*
@@ -203,7 +203,7 @@ pub fn detectInputFormat(u8[] &bytes, u8[] &filenameHint): option/<dc> {
     test detect_formats
         in b"ns demo/a.\n" b"demo/a.sr3"
         out some($fmtStageR3)
-        in b"#!/usr/bin/env em3\n@EM3Syntax(Strict 3.0)\n" b""
+        in b"#!/usr/bin/env ctoolbox\n@EM3Syntax(Strict 3.0)\n" b""
         out some($fmtEm3)
         in b"@EM3Syntax(Strict 3.0)\n" b""
         out some($fmtEm3)
@@ -262,8 +262,8 @@ pub fn detectInputFormat(u8[] &bytes, u8[] &filenameHint): option/<dc> {
     }
     if (
         hasBytePrefix(&bytes, b"@EM3Syntax(")
-        || hasBytePrefix(&bytes, b"#!/usr/bin/env em3\n")
-        || hasBytePrefix(&bytes, b"#!/usr/bin/env em3\r\n")
+        || hasBytePrefix(&bytes, b"#!/usr/bin/env ctoolbox\n")
+        || hasBytePrefix(&bytes, b"#!/usr/bin/env ctoolbox\r\n")
     ) {
         return some($fmtEm3);
     }

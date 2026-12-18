@@ -571,7 +571,7 @@ pub fn lint_stagel_file(
     )
 }
 
-/// Lint a single EM3 (`.em3`) file for the required `#!/usr/bin/env em3` shebang,
+/// Lint a single EM3 (`.em3`) file for the required `#!/usr/bin/env ctoolbox` shebang,
 /// `@EM3Syntax(...)` syntax declaration, SPDX license identifier, and `AGPL_COPYRIGHT_BLOCK`.
 pub fn lint_em3_file(
     file_path: &Path,
@@ -582,12 +582,13 @@ pub fn lint_em3_file(
         .with_context(|| format!("failed to read {}", file_path.display()))?;
     let normalized = normalize_newlines(&content);
     let lines: Vec<&str> = normalized.lines().collect();
-    if lines.first().copied() != Some("#!/usr/bin/env em3") {
+    if lines.first().copied() != Some("#!/usr/bin/env ctoolbox") {
         violations.push(Violation {
             file: file_path.to_path_buf(),
             line: 1,
-            message: "EM3 file must start with `#!/usr/bin/env em3` on line 1"
-                .to_string(),
+            message:
+                "EM3 file must start with `#!/usr/bin/env ctoolbox` on line 1"
+                    .to_string(),
         });
         return Ok(());
     }

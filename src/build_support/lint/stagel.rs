@@ -782,8 +782,8 @@ mod tests {
         // `:`, `//`, `#`, and `/* ... */` comments all satisfy the docblock rule in EM3,
         // and `//!` inner docblocks are allowed strictly after `@EM3Syntax(...)` before statements.
         let em3_src = concat!(
-            "#!/usr/bin/env em3\n",
-            "@EM3Syntax(Default 3.0)\n",
+            "#!/usr/bin/env ctoolbox\n",
+            "@EM3Syntax(Flexible 3.0)\n",
             "/* License header\n",
             " * line 2\n",
             " */\n\n",
@@ -805,14 +805,14 @@ mod tests {
 
         // `//!` before `@EM3Syntax(...)`, after statements, or in `.sr3` is rejected,
         // and `//!` does not satisfy a following declaration's docblock requirement.
-        let bad_inner_before = "//! Too early\n@EM3Syntax(Default 3.0)\n";
+        let bad_inner_before = "//! Too early\n@EM3Syntax(Flexible 3.0)\n";
         assert_eq!(
             lint_lang_source("b1.em3", LangFileKind::Em3, bad_inner_before)
                 .style_and_fn_violations
                 .len(),
             1
         );
-        let bad_inner_after = "@EM3Syntax(Default 3.0)\nuse std/math: add.\n//! Too late\n";
+        let bad_inner_after = "@EM3Syntax(Flexible 3.0)\nuse std/math: add.\n//! Too late\n";
         assert_eq!(
             lint_lang_source("b2.em3", LangFileKind::Em3, bad_inner_after)
                 .style_and_fn_violations
@@ -820,7 +820,7 @@ mod tests {
             1
         );
         let bad_inner_as_decl_doc =
-            "@EM3Syntax(Default 3.0)\n//! Inner doc\nfn missingOwnDoc(): void {}\n";
+            "@EM3Syntax(Flexible 3.0)\n//! Inner doc\nfn missingOwnDoc(): void {}\n";
         assert_eq!(
             lint_lang_source(
                 "b3.em3",

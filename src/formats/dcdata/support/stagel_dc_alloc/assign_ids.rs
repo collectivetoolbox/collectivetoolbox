@@ -1016,7 +1016,7 @@ pub v/result/u64/runCheck
             ImplStage::Impls,
             "impls_demo/em3_seed.em3",
             concat!(
-                "#!/usr/bin/env em3\n",
+                "#!/usr/bin/env ctoolbox\n",
                 "@EM3Syntax(Strict 3.0)\n",
                 "// Constant offset.\n",
                 "pub const u32 $OFFSET = 7;\n",
@@ -1040,7 +1040,7 @@ pub v/result/u64/runCheck
         std::fs::create_dir_all(&impls_sub)?;
         std::fs::write(
             impls_sub.join("sample.em3"),
-            "#!/usr/bin/env em3\n@EM3Syntax(Strict 3.0)\n",
+            "#!/usr/bin/env ctoolbox\n@EM3Syntax(Strict 3.0)\n",
         )?;
         std::fs::write(
             impls_sub.join("active.sr3"),
