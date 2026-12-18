@@ -19,7 +19,7 @@ You should have received a copy of the GNU Affero General Public License along
 with this program.  If not, see <https://www.gnu.org/licenses/>.
 */
 
-//! Flexible profile: builds on StageR 3's semantic core with familiar expression/OO ergonomics, UFCS (`5_i32.add(3_i32)?` and `.to()` / `.to()?` conversions), checked generics (`/<T: Bound>`), `alias`/`brand`/`opaque` & `.d.ts`-style literal unions + `keyof`/`Pick` + `where` refinements, scoped second-class borrows (`&`, `&mut`, `&!`, `&!mut` without `*` or `'a`), scoped `Drop` + `defer`, tight `.` member access, `,,,`..`'''` shell bareword blocks (`verb,` / `verb'`), `@>...<?` raw Dc passthrough, Lisp-style homoiconic `code` / hygienic `macro`s / isolated `eval`, Raku-style lazy `from` sequences (`seq/<T>`) & generalized `grammar`/`rx` parsers, COBOL-style exact `pic` types & declarative `report` writer, flexible `match`, unified `throws`/`try`/`catch`/`result` checked errors, value/copy-on-write classes, nodes and files, and sync-by-default task management. `//!` inner docblocks are allowed strictly here after `@EM3Syntax(...)` (with only normal comments and blank lines intervening) to document the whole-file routine/module:
+//! Flexible profile: builds on StageR 3's semantic core with familiar expression/OO ergonomics, UFCS (`5_i32.add(3_i32)?` and `.to()` / `.to()?` conversions), checked generics (`/<T: Bound>`), `alias`/`brand`/`opaque` & `.d.ts`-style literal unions + `keyof`/`Pick` + `where` refinements, scoped second-class borrows (`&`, `&mut`, `&!`, `&!mut` without `*` or `'a`), scoped `Drop` + `defer`, tight `.` member access, `,,,`..`'''` shell bareword blocks (`verb,` / `verb,-` / `verb'`), `@>...<?` raw Dc passthrough, Lisp-style homoiconic `code` / hygienic `macro`s / isolated `eval`, Raku-style lazy `from` sequences (`seq/<T>`) & generalized `grammar`/`rx` parsers, COBOL-style exact `pic` types & declarative `report` writer, flexible `match`, unified `throws`/`try`/`catch`/`result` checked errors, value/copy-on-write classes, nodes and files, and sync-by-default task management. `//!` inner docblocks are allowed strictly here after `@EM3Syntax(...)` (with only normal comments and blank lines intervening) to document the whole-file routine/module:
 
 // Arguments for the file (newlines inside `(...)` and `[...]` separate items just like `,`)
 (
@@ -308,7 +308,7 @@ closedFirstRow = $arr[1_u32];
 emptyMap = r/[].
 
 let b/writtenOnce = false;
-// Spaced `<-` and `->` redirect input/output; `->,-` (available in all modes, with `->,` sugar outside Speakable) takes a bareword path up to newline/operator; `makeFile:` is a scope-safe intra-routine label:
+// Spaced `<-` and `->` redirect input/output; `->,` (outside Speakable; `->,-` inside Speakable) takes a bareword path up to newline/operator; `makeFile:` is a scope-safe intra-routine label:
 makeFile: if (!$writtenOnce) {
     ("abc" ->, example.txt)?;
     $writtenOnce = true;
@@ -322,8 +322,8 @@ echo "a" -> "example.txt"
 // Creates an anonymous node in the current graph with no path when nothing follows spaced `->`:
 Node $abc = "abc" ->;
 
-// `cmd,-` enters single-command shell bare-string mode in any mode (`cmd,` is sugar for `cmd,-` outside Speakable, while inside Speakable trailing `,` is sugar for `voc`), `cmd'` flips back to code mode, and `,,,`..`'''` switches multi-line shell bareword mode:
-mkdir,- subdir?; cd, subdir?
+// `cmd,` enters single-command shell bare-string mode outside Speakable (while inside Speakable `cmd,-` enters shell mode because trailing `,` is sugar for `voc`), `cmd'` flips back to code mode, and `,,,`..`'''` switches multi-line shell bareword mode:
+mkdir, subdir?; cd, subdir?
 ,,,
 ls
 echo' ("Back in code mode: " . $wholeFileParameter)
@@ -332,9 +332,9 @@ echo' ("Back in code mode: " . $wholeFileParameter)
 // `@>...<?` uses the exact same Dcts + `{{expr}}` inner syntax and `<?` closer as `?>...<?`, emitting verbatim unquoted Dcs directly into the serialized Dc stream for lossless `Dc <-> .em3` round-tripping:
 @>@2455@<?
 
-// Case-insensitive spoken-style VSO syntax works natively (`var` is Speakable's `/` noun sigil):
-Let var i32 var spokenBar 0_i32.
-Let var i32 var spokenFoo var i32 var spokenBar.
+// Case-insensitive spoken-style VSO syntax works natively (`var` is Speakable's `$` noun sigil):
+Let i32 var spokenBar 0_i32.
+Let i32 var spokenFoo var spokenBar.
 
 // Lisp-style homoiconic code-as-data (`code` wraps a balanced Token Dc `dcs` AST), `` `{ ... } `` quasi-quoting with typed `~$x` / `~...$xs` unquoting, hygienic compile-time `macro`s, trailing-block `f { ... }` sugar, and lexically isolated `eval`:
 
@@ -498,7 +498,8 @@ parSquares = l/ parallel from foreach (1_u32..=4_u32 as $k) {
 };
 
 sharedCounter = HostLock::open/<u64>("demo/counter", initial: 0)?;
-// `.transaction` commits updated `T` on `ok` and discards `&mut` changes on `err`/`?` (whereas `.withLock` accepts only infallible closures):
+// `.transaction` commits updated `T` on `ok` and discards `&mut` changes on
+// `err`/`?` (whereas `.withLock` accepts only infallible closures):
 $sharedCounter.transaction((u64 &mut n): void throws error => {
     &mut n = &n +? 1;
 })?;
@@ -508,7 +509,7 @@ $sharedCounter.withLock((u64 &mut n): void => {
 
 new VBox(
     Label(
-        text: t { Let var i32 5_i32. } // or: t { let var i32 i32 5 stop }
+        text: t { Let i32 var count 5_i32. } // or: t { let i32 var count i32 5 stop }
     )
     // `new` is optional syntax sugar; a class name is a constructor
     new Button(
@@ -518,7 +519,8 @@ new VBox(
 
 "abc" // literal streams into the file's returned `s`
 
-// Below this line - StageR-style VSO declarations (including `elif` + `else`, EM3's uniform `\` string escapes, and total `result/T` math)
+// Below this line - StageR-style VSO declarations (including `elif` + `else`,
+// EM3's uniform `\` string escapes, and total `result/T` math)
 
 : Computes signed truncating remainder via `std/math:truncRem`.
 v/result/i32/remStep i32/a i32/b
@@ -620,7 +622,7 @@ v/void/unitChoice b/condition :: if /condition nop do ::.
 // `noalloc`, `linear`, Typed Indexing, `NonEmpty`, `NonZero*`, Proof-Checked
 // `!`, Active Patterns, `packed struct`, Compile-Time-Proven Contracts &
 // `unchecked` Opt-Out, `sel { ... }` / `.$(...)` `Selection`, Virtual Datalog,
-// Tier 2 DSLs, `prop` `private set`, `evalWith`, and Module-Level `test { ... }`
+// Tier 2 DSLs, `prop` `private set`, `evalWith`, & Module-Level `test { ... }`
 // ============================================================================
 
 // Syntax profiles (`@EM3Syntax(<Profile> <Version> [<Modifier>...])` is
@@ -634,7 +636,7 @@ v/void/unitChoice b/condition :: if /condition nop do ::.
 // - `@EM3Syntax(Shell 3.0)`    == `@EM3Syntax(Flexible 3.0),,,` (stored files
 //   stay pure unless `impure with ...` is declared; interactive REPL prompts
 //   implicitly enable the session's host capabilities at top level)
-// - `@EM3Syntax(Template 3.0)` == `@EM3Syntax(Flexible 3.0)?>`  (closes at EOF)
+// - `@EM3Syntax(Template 3.0)` == `@EM3Syntax(Flexible 3.0)?>` (closes at EOF)
 // - `@EM3Syntax(Speakable 3.0 [Lang_*])` is the speakable subset of `Flexible`
 //   with 1-to-1 spoken correspondences for every punctuation construct.
 // Because Dc unifies `[string]` and `[document]`, `cat` in a Dc-native GUI
@@ -1060,7 +1062,7 @@ fn classifyLoad(u32 $pct): s {
 # prefix parameter list closed by `}`, `par`, `;`, `.`, or `stop`) plus closed
 # lowercase `*ku` and compile-time-proven `su` / `*su` verbs.
 fn speakableKuMathDemo(u32[] &pair): u32 throws error {
-    let u32 $a, u32 $b fromku &pair;
+    let u32 var a u32 var b fromku &pair;
     const u32 $sum = ? add $a $b;
     const u32 $prod = ku mul $sum 3_u32;
     const u32 $nested = ku add ? sub $prod 2_u32 par daun 1_u32;
@@ -1071,15 +1073,15 @@ fn speakableKuMathDemo(u32[] &pair): u32 throws error {
 // NATO phonetic / spoken literals (`spelled string` / `plainst` / `disistring`
 // / `plaindisi` / `bytest` .. `strend`, `dechar`, `disi` / `disi format` /
 // `disi uni 3c0` + `par`, `scinum` / `point`, lowercase by default, `cap` /
-// `caps .. nocaps`, paired optional visual quotes, & `var` / `interp`):
-spelledUpperCode = spelled string caps zulu romeo strend;
+// `caps .. par`, paired optional visual quotes, & `var` / `interp`):
+spelledUpperCode = spelled string caps zulu romeo par strend;
 spelledPlainDc = spelled plainst' cap zulu romeo disi three two zero 'strend;
 spelledFmtDc =
     spelled plainst cap zulu romeo disi format six five eight strend;
 spelledPiAlpha =
     spelled disistring disi uni three charlie zero par alfa strend;
 wordPlainDcs = plaindisi' capfirst cafe 'strend;
-spelledBytes = spelled bytest" caps oscar kilo "strend;
+spelledBytes = spelled bytest" caps oscar kilo par "strend;
 spokenCharA = dechar alfa;
 spokenPiDc = disi uni 3c0;
 spokenMilli = f64 1.5 scinum neg 3;
@@ -1125,9 +1127,10 @@ fun speakabledemo
     returns tuptype u32 disichar string par
     throws error
 do
-    const listof u32 var fixed list u32 10 u32 20 par stop
+    let listof u32 var fixed list u32 10 u32 20 par stop
     const u32 var firstfixed su get var fixed 0 par stop
     const u32 var bumped addsu var firstfixed 5 stop
+    setatsu mut fixed 1 var bumped stop
     let listof u32 var work copy ref nums stop
     callon mut work push var bumped par stop
     const u32 var headval ku callon var work first par stop
@@ -1142,7 +1145,7 @@ do
         case none then u32 0 stop
     end stop
     const string var tag iif var flag
-        spelled string caps oscar kilo strend
+        spelled string caps oscar kilo par strend
         spelled string november oscar strend stop
     return newtup var resolved var fmtchar var tag par stop
 end
@@ -1166,10 +1169,10 @@ fn renderVocabGreeting(): out s {
     speakable {
         Is did meet par good, of I friend.
         is did meet par good voc of I friend stop
-        is of defend par place grand.
+        is of defend par place par grand.
         defend I good.
-        say, dear-friend.
-        is of wismem place grand.
+        say well-wish, dear-friend.
+        is of wismem place par grand.
         call formatSpokenTag arg who string capfirst ada strend par.
     }
     ---
@@ -1187,9 +1190,16 @@ const u32 $fiveForQuote = 5_u32;
 const code $spokenQuote = quote do addsu unquote var fiveForQuote u32 2 end;
 let u32 convar bgFortyTwo = tucon DoubleFoo::double(21_u32);
 
-# Emits a raw `Dc 2455 "No-op"` token via `rawdisi ... endrawdisi`.
+# Emits a verbatim `Dc 2455 "No-op"` token via `spelled rawdisi ... endrawdisi`
+# (no implicit spaces) and a space-joined `template ... endtemplate` greeting.
 fn emitSpokenRawNop(): out s {
-    rawdisi interp disi 2455 endinterp endrawdisi
+    spelled rawdisi disi 2455 endrawdisi
+}
+
+# Demonstrates space-joined `template ... endtemplate` vs. `spelled template`.
+fn renderSpokenTemplate(s $who): out s {
+    template capfirst hello var who endtemplate
+    spelled template bang endtemplate
 }
 
 # Streaming `: out SaleRow[]` producer emitting bounded-FIFO `SaleRow` batches
@@ -1323,6 +1333,7 @@ test showcase_contracts_and_types {
     assertEq(eval/<u32>(&spokenQuote)?, 7_u32);
     assertEq(convar bgFortyTwo, 42_u32);
     const _ = emitSpokenRawNop();
+    assertEq(renderSpokenTemplate("Ada"), "Hello Ada!");
     assertEq($eastSalesTotal, Usd(62.45d));
     assertEq($boundedPrefixSample, [10_u32, 20_u32]);
     assertEq($elidedDoubleStr, "ab");
