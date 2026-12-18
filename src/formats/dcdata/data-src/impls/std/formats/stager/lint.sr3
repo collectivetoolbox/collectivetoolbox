@@ -441,6 +441,7 @@ v/b/isSingleLineNormalComment l/dc/trimmed u8/kind
 
 : Emits a classified comment entry for EM3 spoken comment `mode`
 : (`comment`, `docblock`, or `filedoc`) with `col0` and `body`.
+: @dc l8590064439
 v/srLineCommentKind/spokenCommentKindForMode u8/mode b/col0 l/dc/body
     const s/txt sFromDcs conv dcs: trimWsDcs /body.
     if eq /mode /spokenModeFiledoc

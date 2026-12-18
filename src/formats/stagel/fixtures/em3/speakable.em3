@@ -273,6 +273,7 @@ do
     logout stop
 
     codemode do
+        const wild semword well-wish stop
         let u32 var tally 0 stop
         runtwice do
             set var tally addku var tally 3 par stop
@@ -281,8 +282,8 @@ do
             ku takebounded ku heartbeatstream par tua var limit par stop
         const string var summary
             formatspokenaudit var prefix addku var tally call len ref ticks par par par stop
-        var summary stop
     end
+    var summary stop
 
     shellcmd echo capfirst audit complete stop
     spelled shellcmd

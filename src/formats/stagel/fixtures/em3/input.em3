@@ -1094,6 +1094,8 @@ spokenCharA = dechar alfa;
 spokenPiDc = disi uni 3c0 diyend;
 spokenMilli = f64 1.5 scinum neg 3;
 spokenHalfRat = rat 1 point 5;
+
+# Escaped multi-word spoken identifier (`ident ... endident` <-> `$customer@u20@count`).
 const u32 var ident customer count endident = 7_u32;
 
 # Formats a greeting using `spelled string" ... "strend` spoken interpolation.
@@ -1161,14 +1163,15 @@ end
 
 # Demonstrates two-pass in-sentence lexical-atom `daun`/`dato` (`-1`) > `dipre`
 # (`-2`) ditto tokens (`17_u32 daun` -> `17_u32 17_u32` vs. two-atom
-# `u32 17 dipre daun` -> `u32 17 u32 17` and `var x dipre daun` -> `var x var x`)
-# and Semantic Vocabulary Mode opt-ins (`speakable { ... }`, `---`..`---`, and
-# single-statement `verb-,`, plus `that`, adverbal modifier chaining,
-# verbs-as-nouns, `"something that is X"` adjective-y nouns, post-sentence
-# vocative `,` / `voc`, and `verb,-` / `shellcmd` shell transitions).
+# `u32 17 dipre daun` -> `u32 17 u32 17` and `var x dipre daun` -> `var x var x`),
+# one-off `` `word `` Speakable-vocabulary lookups in ordinary code mode
+# (`` `handbook ``, `` `well-wish ``, `` `is(...) ``—disjoint from `` `{ ``
+# quasi-quotes), and full Semantic Vocabulary Mode opt-ins (`speakable { ... }`,
+# `---`..`---`, and single-statement `verb-,`).
 fn semanticVocabDemo(u32 $x): (u32, u32, s) throws error {
     const u32 $doubled = addku var x dipre daun par stop
     const u32 $thirtyFour = addsu 17_u32 daun par +! addsu u32 0 dipre dato par;
+    const _ = (`handbook, `well-wish, `is(`handbook, `good));
     const s $prose = renderVocabGreeting();
     return ($doubled, $thirtyFour, $prose);
 }
@@ -1199,7 +1202,11 @@ spokenSelectedBtns =
     callon var sampleUiTree select sel do selchi vbox button end par;
 boolean $hasSpeakableRx = patmatch "abc" rx do onemore subrule alpha end par;
 pipedWordCap = (string hello strend pipe cap);
+
+# Seed constant spliced into `$spokenQuote` via 1-operand `unquote`.
 const u32 $fiveForQuote = 5_u32;
+
+# Homoiconic `code` quote in Speakable form (`quote do ... unquote ... end`).
 const code $spokenQuote =
     quote do addsu unquote var fiveForQuote u32 2 stop end;
 let u32 convar bgFortyTwo = tucon DoubleFoo::double(21_u32);
