@@ -298,6 +298,32 @@ Maybe it could print the surrounding area, like Rust does.
 - docs search page reloads endlessly
 - Don't get too hung up on supporting 'tag-soup' documents in the bootstrap parsers - it's fine if those fail early/loudly on mangled input, probably. Just make sure it is expressly treated as a deliberate simplification for bootstrapping (and e.g. if such a limitation is intentionally present in a document transformation, mark the transformation Format Dc *as* a bootstrap version in its description, with plans to add an equivalent robust document transformation Format Dc that uses a future robust EM3-implemented navigator - the bootstrap transformation and the "real" transformation would get different Dcs. Like given a StageRToStageL transformation that's implemented as a bootstrap stage, it might make sense to define both a BootstrapStageRToStageL transformation that is implemented *in* StageL and doesn't depend on an eventual robust parser/navigator, *and* an as-yet-unimplemented generic StageRToStageL transformation (if not allocated a Dc, then noted in issues.md) that will work on any document you throw at it.
 
+
+- Allow impure in shell profile. Array prepend, shift, unshift.
+Only allow impure in shell when it is actually an interactive repl/terminal I guess.
+
+Rename Default profile to Flexible
+Use /usr/bin/env ctoolbox as shebang? Possible without breaking other uses of ctoolbox binary?
+
+“ku” pronounced coo for ? in operators? Like +=add +?=addku or sumku *?=mulku -?=subku /?=divku
+The etymology is I was thinking of some other one syllable suffix ideas (ti or ki) and this one seemed easiest to say I guess.
+And phonetically distinctive
+Maybe ku by itself as a verb to unwrap and propagate (? equivalent, but maybe prefix?) like foo.bar()? = call foo bar par ku
+Or Ku call foo bar par
+
+Alpha tango whiskey type words for reading strings, optionally? Maybe like: ‘spelled string zulu romeo strend' for “ZR”.
+Or “spelled plainst zulu romeo disi three two zero strend” for ‘ZR@320@‘
+Optionally write plainst’ or string” etc, with the normal punctuation (which is not required and not spoken) to make it visually easier to read.
+
+SpeakableEn, SpeakableFr
+
+Since there is no ternary operator , offer IIf ,oriented to expressions rather than blocks?
+(As a built in, not evaluating the non selected branch)
+
+How does streaming work in em3? Like if you want to process a really big file through several functions, it should be simple and non-syntaxy.
+
+Like std::io::Write in Rust. Elegant ways to allow functions that take string, data, etc. parameters to operate on FIFO type of basis, without needing to use | pipe syntax.`
+
 # Deferred Bootstrappability, Substitute Performance, & Deterministic Replay Roadmap (`Partially Implemented`)
 
 1. **In-Graph `WasmReplayLog` Orchestrator & Remaining `PRE_DC_2608_BOOTSTRAP_PIN_NODE_ID` Host Pin Floor**
