@@ -1,5 +1,5 @@
-#!/usr/bin/env em3
-@EM3Syntax(Default 3.0)
+#!/usr/bin/env ctoolbox
+@EM3Syntax(Flexible 3.0)
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /*
 This file is part of Collective Toolbox, a database and document workspace and utilities.
@@ -19,7 +19,7 @@ You should have received a copy of the GNU Affero General Public License along
 with this program.  If not, see <https://www.gnu.org/licenses/>.
 */
 
-//! Default profile: builds on StageR 3's semantic core with familiar expression/OO ergonomics, UFCS (`5_i32.add(3_i32)?` and `.to()` / `.to()?` conversions), checked generics (`/<T: Bound>`), `alias`/`brand`/`opaque` & `.d.ts`-style literal unions + `keyof`/`Pick` + `where` refinements, scoped second-class borrows (`&`, `&mut`, `&!`, `&!mut` without `*` or `'a`), scoped `Drop` + `defer`, tight `.` member access, `,,,`..`'''` shell bareword blocks (`verb,` / `verb'`), `@>...<?` raw Dc passthrough, Lisp-style homoiconic `code` / hygienic `macro`s / isolated `eval`, Raku-style lazy `from` sequences (`seq/<T>`) & generalized `grammar`/`rx` parsers, COBOL-style exact `pic` types & declarative `report` writer, flexible `match`, unified `throws`/`try`/`catch`/`result` checked errors, value/copy-on-write classes, nodes and files, and sync-by-default task management. `//!` inner docblocks are allowed strictly here after `@EM3Syntax(...)` (with only normal comments and blank lines intervening) to document the whole-file routine/module:
+//! Flexible profile: builds on StageR 3's semantic core with familiar expression/OO ergonomics, UFCS (`5_i32.add(3_i32)?` and `.to()` / `.to()?` conversions), checked generics (`/<T: Bound>`), `alias`/`brand`/`opaque` & `.d.ts`-style literal unions + `keyof`/`Pick` + `where` refinements, scoped second-class borrows (`&`, `&mut`, `&!`, `&!mut` without `*` or `'a`), scoped `Drop` + `defer`, tight `.` member access, `,,,`..`'''` shell bareword blocks (`verb,` / `verb'`), `@>...<?` raw Dc passthrough, Lisp-style homoiconic `code` / hygienic `macro`s / isolated `eval`, Raku-style lazy `from` sequences (`seq/<T>`) & generalized `grammar`/`rx` parsers, COBOL-style exact `pic` types & declarative `report` writer, flexible `match`, unified `throws`/`try`/`catch`/`result` checked errors, value/copy-on-write classes, nodes and files, and sync-by-default task management. `//!` inner docblocks are allowed strictly here after `@EM3Syntax(...)` (with only normal comments and blank lines intervening) to document the whole-file routine/module:
 
 // Arguments for the file (newlines inside `(...)` and `[...]` separate items just like `,`)
 (
@@ -37,6 +37,7 @@ with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 use std/bytes: explode, implode.
 use std/float: f64, ieeeDiv.
+use std/io: Reader, VecWriter.
 use std/math: NonZeroU64, div, mod, truncRem, wrapAdd, wrapMul.
 use std/secret: Secret, readEnvSecret.
 use std/sync: Channel, HostLock, SyncError.
@@ -622,15 +623,20 @@ v/void/unitChoice b/condition :: if /condition nop do ::.
 // Tier 2 DSLs, `prop` `private set`, `evalWith`, and Module-Level `test { ... }`
 // ============================================================================
 
-// Syntax profiles (`@EM3Syntax(...)` is mandatory on full `.em3` files and
-// optional inside `` `{ ... } `` / `eval` snippets):
-// - `@EM3Syntax(Strict 3.0)`   is the canonical idiomatic subset of `Default`
+// Syntax profiles (`@EM3Syntax(<Profile> <Version> [<Modifier>...])` is
+// mandatory on full `.em3` files and optional inside `` `{ ... } `` / `eval`
+// snippets; optional trailing `Lang_*` modifiers from `formats/language.csv`
+// such as `Lang_En` or `Lang_Fr` default to `Lang_En`):
+// - `@EM3Syntax(Strict 3.0)`   is the canonical idiomatic subset of `Flexible`
 //   (one spelling per concept, disallows `_` `any` type, sole profile accepted
 //   directly by the Tier 1 StageR 3 compiler, and `Dc -> .em3` output target).
-// - `@EM3Syntax(Literate 3.0)` == `@EM3Syntax(Default 3.0)/*` (closes at EOF)
-// - `@EM3Syntax(Shell 3.0)`    == `@EM3Syntax(Default 3.0),,,` (closes at EOF)
-// - `@EM3Syntax(Template 3.0)` == `@EM3Syntax(Default 3.0)?>`  (closes at EOF)
-// - `@EM3Syntax(Speakable 3.0)` is a reserved speakable subset of `Default`.
+// - `@EM3Syntax(Literate 3.0)` == `@EM3Syntax(Flexible 3.0)/*` (closes at EOF)
+// - `@EM3Syntax(Shell 3.0)`    == `@EM3Syntax(Flexible 3.0),,,` (stored files
+//   stay pure unless `impure with ...` is declared; interactive REPL prompts
+//   implicitly enable the session's host capabilities at top level)
+// - `@EM3Syntax(Template 3.0)` == `@EM3Syntax(Flexible 3.0)?>`  (closes at EOF)
+// - `@EM3Syntax(Speakable 3.0 [Lang_*])` is the speakable subset of `Flexible`
+//   with 1-to-1 spoken correspondences for every punctuation construct.
 // Because Dc unifies `[string]` and `[document]`, `cat` in a Dc-native GUI
 // terminal renders rich interactive Dc frames directly, while inert raw token
 // inspection uses `inspectDcs` / `bat`.
@@ -867,7 +873,7 @@ fn verifiedPrefixSum(u32 $n): u64 noalloc
 provenTenSum = verifiedPrefixSum(10);
 
 // Compile-time Dc tree selectors (`sel { ... }` in `Strict 3.0`, jQuery-style
-// `.$(...)` shorthand in `Default 3.0`) & unified `Selection/<T>` operating
+// `.$(...)` shorthand in `Flexible 3.0`) & unified `Selection/<T>` operating
 // across UI/document frames (`s`/`dcs`) and `code` ASTs (directly iterable &
 // indexable, `.to()` casts `Selection/<T> -> T[]`, `.replaceWith` / `.remove`
 // rewrite the outer tree non-destructively or in place on `(&mut tree)`):
@@ -1040,6 +1046,91 @@ fallibleDoublesSeq = seq from foreach (0_u64.. as $idx) {
 thirdFallibleDouble = $fallibleDoublesSeq[3]!;
 unwrappedThirdDouble = $fallibleDoublesSeq[3]!? +? $thirdFallibleDouble?;
 
+# Lazy 3-arg expression conditional `iif` (`Flexible 3.0` / `Speakable 3.0`),
+# lowering to `Dc 2448` without evaluating the unselected branch.
+fn classifyLoad(u32 $pct): s {
+    return iif(
+        $pct >= 90,
+        { nop; "high" },
+        ($pct >= 50).iif("medium", "low")
+    );
+}
+
+# Spaced prefix `?` and `ku` ("coo") unary propagation verbs (each opening a
+# prefix parameter list closed by `}`, `;`, or `.`) plus compound `*Ku` verbs.
+fn speakableKuMathDemo(u32[] &pair): u32 throws error {
+    let u32 $a, u32 $b fromKu &pair;
+    const u32 $sum = ? add $a $b;
+    const u32 $prod = ku mul $sum 3_u32;
+    const u32 $nested = ku add { ? sub $prod 2_u32 } 1_u32;
+    const u32 $combined = divKu(addKu($nested, 5_u32), 2_u32);
+    return modKu(subKu($combined, 2_u32), 10_u32);
+}
+
+// NATO phonetic / spoken literals (`spelled string` / `plainst` / `bytest` ..
+// `strend`, lowercase by default, `cap` / `caps .. nocaps`, `disi`, paired
+// optional visual quotes, and inline `var` / `interp .. endinterp`):
+spelledUpperCode = spelled string caps zulu romeo strend;
+spelledPlainDc = spelled plainst' cap zulu romeo disi three two zero 'strend;
+spelledBytes = spelled bytest" caps oscar kilo "strend;
+
+# Formats a greeting using `spelled string" ... "strend` spoken interpolation.
+fn formatSpokenTag(s $who): s {
+    return spelled string"
+        cap hotel india space var who colon space
+        interp byteLen($who) endinterp
+    "strend;
+}
+
+# Streaming `: out SaleRow[]` producer emitting bounded-FIFO `SaleRow` batches
+# across ordinary nested calls (`O(1)` WASM memory; atomic rollback on `err`).
+fn filterRegionRows(SaleRow[] $rows, pic"X(8)" $region): out SaleRow[] {
+    foreach ($rows as $row) {
+        if ($row.region == $region) {
+            $row;
+        }
+    }
+}
+
+# Consumes any `SaleRow[]` (eager buffer or `: out SaleRow[]` bounded FIFO)
+# sequentially in `O(1)` WASM memory via `Iterable/<SaleRow>` without `|`.
+fn totalRowAmounts(SaleRow[] $rows): Usd throws error {
+    let Usd $sum = Usd(0.00d);
+    foreach ($rows as $row) {
+        $sum = $sum +? $row.amount;
+    }
+    return $sum;
+}
+
+eastSalesTotal = totalRowAmounts(
+    filterRegionRows($salesRows, "EAST".to()?)
+)?;
+
+# `std/io` `Affine` `Reader/<u32[]>` chunked pull cursor (safe to drop early on
+# `break;`) paired with `Linear` `VecWriter/<u32>` (`errdefer` abort on `?`
+# error exit + mandatory `.finish()?` on normal exit).
+fn takeBoundedPrefix(u32[] $items, u64 $limit): u32[] throws error {
+    let Reader/<u32[]> $r = $items.reader();
+    let VecWriter/<u32> $w = VecWriter/<u32>();
+    errdefer { (&mut w).abort(); }
+    let u64 $copied = 0;
+    while (true) {
+        match ((&mut r).readChunk(2)?) {
+            some($chunk) => {
+                (&mut w).write($chunk)?;
+                $copied = $copied +? len(&chunk);
+                if ($copied >= $limit) {
+                    break;
+                }
+            }
+            none => { break; }
+        }
+    }
+    return $w.finish()?;
+}
+
+boundedPrefixSample = takeBoundedPrefix([10_u32, 20_u32, 30_u32, 40_u32], 2)?;
+
 # Module-level fault-allowed `test [label] { ... }` block (preserved in
 # `.ctbnodes`, stripped from production codegen; white-box access to private
 # items, `Secret::fromTestLiteral`, `assertEq`, and `unchecked` contract runs).
@@ -1063,9 +1154,19 @@ test showcase_contracts_and_types {
     assertEq($altVerbHead, 10);
     assertEq($altVerbPort, 8080);
     assertEq($altVerbSlice, b"0123");
-    assertEq($dequeSummary, (5, 40, 10, 30, 20));
+    assertEq($dequeSummary, (1, 40, 2, 30, 5));
     assertEq($lispCarCdr, (10, 20, "pair-key", 99));
     assertEq($schemeTotal, 43);
+    assertEq(classifyLoad(95), "high");
+    assertEq(classifyLoad(60), "medium");
+    assertEq(classifyLoad(20), "low");
+    assertEq(speakableKuMathDemo(&[4_u32, 6_u32])?, 5);
+    assertEq($spelledUpperCode, "ZR");
+    assertEq($spelledPlainDc, "Zr@320@");
+    assertEq($spelledBytes, b"OK");
+    assertEq(formatSpokenTag("Ada"), "Hi Ada: 3");
+    assertEq($eastSalesTotal, Usd(62.45d));
+    assertEq($boundedPrefixSample, [10_u32, 20_u32]);
     assertEq($elidedDoubleStr, "ab");
     assertEq($elidedSingleStr, "it's C:\\dir/file");
     assertEq(len(&matchedButtons), 2);
@@ -1089,9 +1190,9 @@ Foo|\
 Bar $tightWrappedAlt = Foo(3);
 
 // StageR / Speakable verb forms `get`, `slice`, `head`, and Lisp `car` / `cdr`
-// remain valid alternate syntax in `Default 3.0` (`Strict 3.0` enforces `[]`,
+// remain valid alternate syntax in `Flexible 3.0` (`Strict 3.0` enforces `[]`,
 // `[a..b]`, `.first()`, `.last()`, and `.rest()`, while omitting `.tail()`):
-# Alternate `get`, `slice`, and `head` verb demo (`Default` / `Speakable`).
+# Alternate `get`, `slice`, and `head` verb demo (`Flexible` / `Speakable`).
 fn verbIndexingAltDemo(
     NonEmpty/<u32> &nums,
     r/<s, u16> &cfg,
@@ -1110,10 +1211,11 @@ let u32 $altVerbHead, u16 $altVerbPort, u8[] $altVerbSlice from
     verbIndexingAltDemo(&nonEmptySample, &r/[], &b"01234567");
 
 # Canonical `.first()` / `.last()` / `.rest()` and `&mut` CoW list/deque ops
-# (`.push`, `.pop`, `.shift`, `.unshift`, and multi-element `.append`).
+# (`.push`, `.pop`, `.shift`, `.unshift`, `.prepend`, and `.append`).
 fn listDequeOpsDemo(): (u32, u32, u32, u32, u32) throws error {
     let u32[] $q = [10, 20];
     (&mut q).unshift(5);
+    (&mut q).prepend(&[1, 2]);
     (&mut q).push(30);
     (&mut q).append(&[40]);
     const u32 $front = (&mut q).shift()?;
@@ -1126,8 +1228,8 @@ fn listDequeOpsDemo(): (u32, u32, u32, u32, u32) throws error {
 
 dequeSummary = listDequeOpsDemo()?;
 
-# Lisp `.car()` and `.cdr()` aliases in `Default 3.0` on `Cons/<T>` and 2-tuple
-# dotted pairs `(A, B)`.
+# Lisp `.car()` and `.cdr()` aliases in `Flexible 3.0` on `Cons/<T>` and
+# 2-tuple dotted pairs `(A, B)`.
 fn lispCarCdrDemo(Cons/<u32> &cells): (u32, u32, s, u32) throws error {
     const u32 $firstCell = &cells.car()?;
     const Cons/<u32> $restCells = &cells.cdr()?;
@@ -1139,7 +1241,7 @@ fn lispCarCdrDemo(Cons/<u32> &cells): (u32, u32, s, u32) throws error {
 lispCarCdr = lispCarCdrDemo(&consStack)?;
 
 // Scheme / Lisp S-expression parenthesization, indentation, and purely
-// functional higher-order idioms in `Default 3.0` (currying, function
+// functional higher-order idioms in `Flexible 3.0` (currying, function
 // composition, first-class function references `/isEvenU32` & `/addU32`, and
 // `filter` / `map` / tail-recursive `fold` over persistent `Cons/<u32>`):
 # Returns true iff `n` is even, passed by value as `/isEvenU32`.
