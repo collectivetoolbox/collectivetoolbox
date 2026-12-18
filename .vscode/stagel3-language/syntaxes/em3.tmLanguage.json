@@ -22,7 +22,7 @@
                 },
                 {
                     "name": "meta.header.literate.em3",
-                    "begin": "^\\s*(@(?i:EM3Syntax))(\\()\\s*((?i:Literate))\\s+([0-9]+(?:\\.[0-9]+)*)\\s*(\\))",
+                    "begin": "^\\s*(@(?i:EM3Syntax))(\\()\\s*((?i:Literate))\\s+([0-9]+(?:\\.[0-9]+)*)(?:\\s+([A-Za-z_][A-Za-z0-9_]*(?:\\s+[A-Za-z_][A-Za-z0-9_]*)*))?\\s*(\\))",
                     "beginCaptures": {
                         "1": {
                             "name": "keyword.control.directive.em3"
@@ -37,6 +37,9 @@
                             "name": "constant.numeric.version.em3"
                         },
                         "5": {
+                            "name": "constant.language.locale.em3"
+                        },
+                        "6": {
                             "name": "punctuation.section.parens.end.em3"
                         }
                     },
@@ -55,7 +58,7 @@
                 },
                 {
                     "name": "meta.header.shell.em3",
-                    "begin": "^\\s*(@(?i:EM3Syntax))(\\()\\s*((?i:Shell))\\s+([0-9]+(?:\\.[0-9]+)*)\\s*(\\))",
+                    "begin": "^\\s*(@(?i:EM3Syntax))(\\()\\s*((?i:Shell))\\s+([0-9]+(?:\\.[0-9]+)*)(?:\\s+([A-Za-z_][A-Za-z0-9_]*(?:\\s+[A-Za-z_][A-Za-z0-9_]*)*))?\\s*(\\))",
                     "beginCaptures": {
                         "1": {
                             "name": "keyword.control.directive.em3"
@@ -70,6 +73,9 @@
                             "name": "constant.numeric.version.em3"
                         },
                         "5": {
+                            "name": "constant.language.locale.em3"
+                        },
+                        "6": {
                             "name": "punctuation.section.parens.end.em3"
                         }
                     },
@@ -87,7 +93,7 @@
                 },
                 {
                     "name": "meta.header.template.em3",
-                    "begin": "^\\s*(@(?i:EM3Syntax))(\\()\\s*((?i:Template))\\s+([0-9]+(?:\\.[0-9]+)*)\\s*(\\))",
+                    "begin": "^\\s*(@(?i:EM3Syntax))(\\()\\s*((?i:Template))\\s+([0-9]+(?:\\.[0-9]+)*)(?:\\s+([A-Za-z_][A-Za-z0-9_]*(?:\\s+[A-Za-z_][A-Za-z0-9_]*)*))?\\s*(\\))",
                     "beginCaptures": {
                         "1": {
                             "name": "keyword.control.directive.em3"
@@ -102,6 +108,9 @@
                             "name": "constant.numeric.version.em3"
                         },
                         "5": {
+                            "name": "constant.language.locale.em3"
+                        },
+                        "6": {
                             "name": "punctuation.section.parens.end.em3"
                         }
                     },
@@ -120,7 +129,7 @@
                 },
                 {
                     "name": "meta.header.syntax.em3",
-                    "match": "(@(?i:EM3Syntax))(\\()\\s*((?i:Default|Strict|Literate|Shell|Template|Speakable|[A-Za-z_][A-Za-z0-9_]*))\\s+([0-9]+(?:\\.[0-9]+)*)\\s*(\\))",
+                    "match": "(@(?i:EM3Syntax))(\\()\\s*((?i:Flexible|Strict|Literate|Shell|Template|Speakable|[A-Za-z_][A-Za-z0-9_]*))\\s+([0-9]+(?:\\.[0-9]+)*)(?:\\s+([A-Za-z_][A-Za-z0-9_]*(?:\\s+[A-Za-z_][A-Za-z0-9_]*)*))?\\s*(\\))",
                     "captures": {
                         "1": {
                             "name": "keyword.control.directive.em3"
@@ -135,6 +144,9 @@
                             "name": "constant.numeric.version.em3"
                         },
                         "5": {
+                            "name": "constant.language.locale.em3"
+                        },
+                        "6": {
                             "name": "punctuation.section.parens.end.em3"
                         }
                     }
@@ -971,6 +983,174 @@
         "strings": {
             "patterns": [
                 {
+                    "name": "string.spelled.quoted.double.em3",
+                    "begin": "(?<![A-Za-z0-9_/:.@$-])((?i:spelled))\\s+((?i:string))(\")",
+                    "beginCaptures": {
+                        "1": {
+                            "name": "keyword.other.spelled.begin.em3"
+                        },
+                        "2": {
+                            "name": "storage.type.string.spelled.em3"
+                        },
+                        "3": {
+                            "name": "punctuation.definition.string.begin.em3"
+                        }
+                    },
+                    "end": "(\")((?i:strend))(?![A-Za-z0-9_/@])",
+                    "endCaptures": {
+                        "1": {
+                            "name": "punctuation.definition.string.end.em3"
+                        },
+                        "2": {
+                            "name": "keyword.other.spelled.end.em3"
+                        }
+                    },
+                    "patterns": [
+                        {
+                            "include": "#spelled-interpolation"
+                        },
+                        {
+                            "include": "#spelled-phonetic-tokens"
+                        }
+                    ]
+                },
+                {
+                    "name": "string.spelled.unquoted.em3",
+                    "begin": "(?<![A-Za-z0-9_/:.@$-])((?i:spelled))\\s+((?i:string))(?=\\s|$)",
+                    "beginCaptures": {
+                        "1": {
+                            "name": "keyword.other.spelled.begin.em3"
+                        },
+                        "2": {
+                            "name": "storage.type.string.spelled.em3"
+                        }
+                    },
+                    "end": "(?<![A-Za-z0-9_/@\"])((?i:strend))(?![A-Za-z0-9_/@])",
+                    "endCaptures": {
+                        "1": {
+                            "name": "keyword.other.spelled.end.em3"
+                        }
+                    },
+                    "patterns": [
+                        {
+                            "include": "#spelled-interpolation"
+                        },
+                        {
+                            "include": "#spelled-phonetic-tokens"
+                        }
+                    ]
+                },
+                {
+                    "name": "string.spelled.plainst.quoted.single.em3",
+                    "begin": "(?<![A-Za-z0-9_/:.@$-])((?i:spelled))\\s+((?i:plainst))(')",
+                    "beginCaptures": {
+                        "1": {
+                            "name": "keyword.other.spelled.begin.em3"
+                        },
+                        "2": {
+                            "name": "storage.type.string.spelled.em3"
+                        },
+                        "3": {
+                            "name": "punctuation.definition.string.begin.em3"
+                        }
+                    },
+                    "end": "(')((?i:strend))(?![A-Za-z0-9_/@])",
+                    "endCaptures": {
+                        "1": {
+                            "name": "punctuation.definition.string.end.em3"
+                        },
+                        "2": {
+                            "name": "keyword.other.spelled.end.em3"
+                        }
+                    },
+                    "patterns": [
+                        {
+                            "include": "#spelled-phonetic-tokens"
+                        }
+                    ]
+                },
+                {
+                    "name": "string.spelled.plainst.unquoted.em3",
+                    "begin": "(?<![A-Za-z0-9_/:.@$-])((?i:spelled))\\s+((?i:plainst))(?=\\s|$)",
+                    "beginCaptures": {
+                        "1": {
+                            "name": "keyword.other.spelled.begin.em3"
+                        },
+                        "2": {
+                            "name": "storage.type.string.spelled.em3"
+                        }
+                    },
+                    "end": "(?<![A-Za-z0-9_/@'])((?i:strend))(?![A-Za-z0-9_/@])",
+                    "endCaptures": {
+                        "1": {
+                            "name": "keyword.other.spelled.end.em3"
+                        }
+                    },
+                    "patterns": [
+                        {
+                            "include": "#spelled-phonetic-tokens"
+                        }
+                    ]
+                },
+                {
+                    "name": "string.spelled.bytest.quoted.double.em3",
+                    "begin": "(?<![A-Za-z0-9_/:.@$-])((?i:spelled))\\s+((?i:bytest))(\")",
+                    "beginCaptures": {
+                        "1": {
+                            "name": "keyword.other.spelled.begin.em3"
+                        },
+                        "2": {
+                            "name": "storage.type.string.spelled.em3"
+                        },
+                        "3": {
+                            "name": "punctuation.definition.string.begin.em3"
+                        }
+                    },
+                    "end": "(\")((?i:strend))(?![A-Za-z0-9_/@])",
+                    "endCaptures": {
+                        "1": {
+                            "name": "punctuation.definition.string.end.em3"
+                        },
+                        "2": {
+                            "name": "keyword.other.spelled.end.em3"
+                        }
+                    },
+                    "patterns": [
+                        {
+                            "include": "#spelled-byte-tokens"
+                        },
+                        {
+                            "include": "#spelled-phonetic-tokens"
+                        }
+                    ]
+                },
+                {
+                    "name": "string.spelled.bytest.unquoted.em3",
+                    "begin": "(?<![A-Za-z0-9_/:.@$-])((?i:spelled))\\s+((?i:bytest))(?=\\s|$)",
+                    "beginCaptures": {
+                        "1": {
+                            "name": "keyword.other.spelled.begin.em3"
+                        },
+                        "2": {
+                            "name": "storage.type.string.spelled.em3"
+                        }
+                    },
+                    "end": "(?<![A-Za-z0-9_/@\"])((?i:strend))(?![A-Za-z0-9_/@])",
+                    "endCaptures": {
+                        "1": {
+                            "name": "keyword.other.spelled.end.em3"
+                        }
+                    },
+                    "patterns": [
+                        {
+                            "include": "#spelled-byte-tokens"
+                        },
+                        {
+                            "include": "#spelled-phonetic-tokens"
+                        }
+                    ]
+                },
+                {
                     "name": "string.quoted.double.pic.em3",
                     "begin": "(?<![A-Za-z0-9_/@$])((?i:pic))(\")",
                     "beginCaptures": {
@@ -1285,6 +1465,72 @@
                 {
                     "name": "variable.other.interpolated.em3",
                     "match": "\\$(?:~?[A-Za-z_](?:[A-Za-z0-9_]|@(?:[lL]?\\d+|f\\d+|u[0-9a-fA-F]+|@)@)*|[%!_])"
+                }
+            ]
+        },
+        "spelled-interpolation": {
+            "patterns": [
+                {
+                    "name": "meta.interpolation.spelled.em3",
+                    "begin": "\\b((?i:interp))\\b",
+                    "beginCaptures": {
+                        "1": {
+                            "name": "punctuation.section.interpolation.begin.spelled.em3"
+                        }
+                    },
+                    "end": "\\b((?i:endinterp))\\b",
+                    "endCaptures": {
+                        "1": {
+                            "name": "punctuation.section.interpolation.end.spelled.em3"
+                        }
+                    },
+                    "patterns": [
+                        {
+                            "include": "#code-elements"
+                        }
+                    ]
+                },
+                {
+                    "match": "\\b((?i:var))\\s+([A-Za-z_](?:[A-Za-z0-9_]|@(?:[lL]?\\d+|f\\d+|u[0-9a-fA-F]+|@)@)*)",
+                    "captures": {
+                        "1": {
+                            "name": "storage.modifier.sigil.spelled.em3"
+                        },
+                        "2": {
+                            "name": "variable.other.interpolated.em3"
+                        }
+                    }
+                }
+            ]
+        },
+        "spelled-byte-tokens": {
+            "patterns": [
+                {
+                    "name": "keyword.other.spelled.hex.em3",
+                    "match": "\\b(?i:hex)\\b"
+                }
+            ]
+        },
+        "spelled-phonetic-tokens": {
+            "patterns": [
+                {
+                    "include": "#line-continuation"
+                },
+                {
+                    "name": "keyword.other.spelled.modifier.em3",
+                    "match": "\\b(?i:caps|nocaps|cap|disi)\\b"
+                },
+                {
+                    "name": "constant.character.spelled.letter.em3",
+                    "match": "\\b(?i:alfa|alpha|bravo|charlie|delta|echo|foxtrot|golf|hotel|india|juliett|juliet|kilo|lima|mike|november|oscar|papa|quebec|romeo|sierra|tango|uniform|victor|whiskey|xray|yankee|zulu)\\b"
+                },
+                {
+                    "name": "constant.character.spelled.digit.em3",
+                    "match": "\\b(?i:zero|one|two|three|four|five|six|seven|eight|nine)\\b"
+                },
+                {
+                    "name": "constant.character.spelled.punctuation.em3",
+                    "match": "\\b(?i:space|newline|tab|period|dot|comma|colon|semicolon|slash|backslash|dash|hyphen|underscore|quote|apostrophe|bang|question|atsign|dollar|percent|ampersand|star|plus|equals|lparen|rparen|lbracket|rbracket|lbrace|rbrace|lt|gt|pipe|tilde|caret|backtick)\\b"
                 }
             ]
         },
@@ -1739,6 +1985,28 @@
                     }
                 },
                 {
+                    "match": "(\\.)((?i:iif))(?=\\s*\\()",
+                    "captures": {
+                        "1": {
+                            "name": "punctuation.accessor.dot.em3"
+                        },
+                        "2": {
+                            "name": "keyword.control.conditional.em3"
+                        }
+                    }
+                },
+                {
+                    "match": "(\\.)((?i:ku))(?=\\s*\\()",
+                    "captures": {
+                        "1": {
+                            "name": "punctuation.accessor.dot.em3"
+                        },
+                        "2": {
+                            "name": "keyword.operator.try.em3"
+                        }
+                    }
+                },
+                {
                     "match": "(\\.)([A-Za-z_](?:[A-Za-z0-9_]|@(?:[lL]?\\d+|f\\d+|u[0-9a-fA-F]+|@)@)*)(?=\\s*(?:\\(|/<))",
                     "captures": {
                         "1": {
@@ -2079,18 +2347,21 @@
         "keywords": {
             "patterns": [
                 {
-                    "match": "(?<![A-Za-z0-9_/:.@$-])((?i:from))(\\?)?(?![A-Za-z0-9_/@])",
+                    "match": "(?<![A-Za-z0-9_/:.@$-])(?:((?i:fromKu))|((?i:from))(\\?)?)(?![A-Za-z0-9_/@])",
                     "captures": {
                         "1": {
                             "name": "keyword.control.from.em3"
                         },
                         "2": {
+                            "name": "keyword.control.from.em3"
+                        },
+                        "3": {
                             "name": "keyword.operator.try.em3"
                         }
                     }
                 },
                 {
-                    "match": "(?<![A-Za-z0-9_/:@$-]|(?<!\\.)\\.)((?i:if|match|do|rec))((?:/(?!<)|\\?)+)?(?![A-Za-z0-9_:@?]|/(?!<))",
+                    "match": "(?<![A-Za-z0-9_/:@$-]|(?<!\\.)\\.)((?i:if|iif|match|do|rec))((?:/(?!<)|\\?)+)?(?![A-Za-z0-9_:@?]|/(?!<))",
                     "captures": {
                         "1": {
                             "name": "keyword.control.em3"
@@ -2162,7 +2433,7 @@
                 },
                 {
                     "name": "support.type.builtin.em3",
-                    "match": "(?<![A-Za-z0-9_:@$-]|(?<!\\.)\\.)(?:Add|Sub|Mul|Div|Pick|Omit|Partial|Range|Selection|Job|Task|Channel|HostLock|Reducer|Secret|Box|Cons|NonEmpty|NonZero[UI](?:8|16|32|64|128)|Ordinary|Affine|Linear|Drop|Eq|Ord|Numeric|Integer|Bitwise|Iterable|Node|Path|File|Throwable|SyncError)(?![A-Za-z0-9_@]|/(?!<))"
+                    "match": "(?<![A-Za-z0-9_:@$-]|(?<!\\.)\\.)(?:Add|Sub|Mul|Div|Pick|Omit|Partial|Range|Selection|Reader|Writer|VecWriter|FileReader|FileWriter|ZstdReader|ZstdWriter|Job|Task|Channel|HostLock|Reducer|Secret|Box|Cons|NonEmpty|NonZero[UI](?:8|16|32|64|128)|Ordinary|Affine|Linear|Drop|Eq|Ord|Numeric|Integer|Bitwise|Iterable|Node|Path|File|Throwable|SyncError)(?![A-Za-z0-9_@]|/(?!<))"
                 },
                 {
                     "name": "storage.type.any.em3",
@@ -2177,7 +2448,11 @@
         "operators": {
             "patterns": [
                 {
-                    "match": "(?<![A-Za-z0-9_/:@$-]|(?<!\\.)\\.)((?i:add|sub|mul|div|rem|truncRem|mod|neg|wrapAdd|wrapSub|wrapMul|wrapNeg|canAdd|canSub|canMul|canDiv|canNeg|tryAdd|trySub|tryMul|tryDiv|tryMod|tryTruncRem|bitAnd|bitOr|bitXor|bitNot|shl|shr|rotl|rotr|clz|ctz|popcnt|not|and|or|eq|ne|lt|le|gt|ge|conv|bitcast|len|byteLen|get|slice|concat|explode|implode|bufNew|tupNew|structNew|bufFill|bufPush|bufExtend|bufSet|bufFreeze|wrap|unwrap|field|with|isSome|isNone|unwrapOr|okOr|unwrapSome|isOk|isErr|unwrapOk|unwrapErr|makeRat|dcFromU128|u128FromDc|dcsFromS|sFromDcs|codeFromDcs|dcsFromCode|requestCapability|assert|assertEq|copy|deepCopy|cons|car|cdr|head|nonEmpty|subst))((?:/(?!<)|\\?)+)?(?![A-Za-z0-9_:@?]|/(?!<))",
+                    "name": "keyword.operator.try.em3",
+                    "match": "(?<![A-Za-z0-9_/:@$-]|(?<!\\.)\\.)(?i:ku)(?![A-Za-z0-9_@]|/(?!<))"
+                },
+                {
+                    "match": "(?<![A-Za-z0-9_/:@$-]|(?<!\\.)\\.)((?i:addKu|subKu|mulKu|divKu|modKu|remKu|add|sub|mul|div|rem|truncRem|mod|neg|wrapAdd|wrapSub|wrapMul|wrapNeg|canAdd|canSub|canMul|canDiv|canNeg|tryAdd|trySub|tryMul|tryDiv|tryMod|tryTruncRem|bitAnd|bitOr|bitXor|bitNot|shl|shr|rotl|rotr|clz|ctz|popcnt|not|and|or|eq|ne|lt|le|gt|ge|conv|bitcast|len|byteLen|get|slice|concat|explode|implode|bufNew|tupNew|structNew|bufFill|bufPush|bufExtend|bufSet|bufFreeze|wrap|unwrap|field|with|isSome|isNone|unwrapOr|okOr|unwrapSome|isOk|isErr|unwrapOk|unwrapErr|makeRat|dcFromU128|u128FromDc|dcsFromS|sFromDcs|codeFromDcs|dcsFromCode|requestCapability|assert|assertEq|copy|deepCopy|cons|car|cdr|head|nonEmpty|subst))((?:/(?!<)|\\?)+)?(?![A-Za-z0-9_:@?]|/(?!<))",
                     "captures": {
                         "1": {
                             "name": "support.function.builtin.em3"
