@@ -308,7 +308,7 @@ closedFirstRow = $arr[1_u32];
 emptyMap = r/[].
 
 let b/writtenOnce = false;
-// Spaced `<-` and `->` redirect input/output; `->,` (like `cmd,`) takes a bareword path up to newline/operator; `makeFile:` is a scope-safe intra-routine label:
+// Spaced `<-` and `->` redirect input/output; `->,-` (available in all modes, with `->,` sugar outside Speakable) takes a bareword path up to newline/operator; `makeFile:` is a scope-safe intra-routine label:
 makeFile: if (!$writtenOnce) {
     ("abc" ->, example.txt)?;
     $writtenOnce = true;
@@ -322,8 +322,8 @@ echo "a" -> "example.txt"
 // Creates an anonymous node in the current graph with no path when nothing follows spaced `->`:
 Node $abc = "abc" ->;
 
-// `cmd,` is the tightly attached single-command shell bare-string escape hatch, `cmd'` is its inverse inside shell mode, and `,,,`..`'''` switches into/out of multi-line shell bareword mode (where fallible commands auto-propagate via `?`, while `sleep` and `: void` `wait` are infallible):
-mkdir, subdir?; cd, subdir?
+// `cmd,-` enters single-command shell bare-string mode in any mode (`cmd,` is sugar for `cmd,-` outside Speakable, while inside Speakable trailing `,` is sugar for `voc`), `cmd'` flips back to code mode, and `,,,`..`'''` switches multi-line shell bareword mode:
+mkdir,- subdir?; cd, subdir?
 ,,,
 ls
 echo' ("Back in code mode: " . $wholeFileParameter)
@@ -508,11 +508,11 @@ $sharedCounter.withLock((u64 &mut n): void => {
 
 new VBox(
     Label(
-        text: t { let bool var flag true stop }
+        text: t { Let var i32 5_i32. } // or: t { let var i32 i32 5 stop }
     )
     // `new` is optional syntax sugar; a class name is a constructor
     new Button(
-        label: t { do logout stop }
+        label: t { Do logout. } // or: t { do logout stop }
     )
 )
 
@@ -1063,21 +1063,27 @@ fn speakableKuMathDemo(u32[] &pair): u32 throws error {
     let u32 $a, u32 $b fromku &pair;
     const u32 $sum = ? add $a $b;
     const u32 $prod = ku mul $sum 3_u32;
-    const u32 $nested = ku add { ? sub $prod 2_u32 } 1_u32;
+    const u32 $nested = ku add ? sub $prod 2_u32 par daun 1_u32;
     const u32 $combined = divku(addku($nested, 5_u32), 2_u32);
     return modku(subku($combined, 2_u32), 10_u32);
 }
 
-// NATO phonetic / spoken literals (`spelled string` / `plainst` / `bytest` ..
-// `strend`, `dechar`, `disi` / `disi format` / `disi uni`, lowercase by
-// default, `cap` / `caps .. nocaps`, paired optional visual quotes, and inline
-// `var` / `interp .. endinterp`):
+// NATO phonetic / spoken literals (`spelled string` / `plainst` / `disistring`
+// / `plaindisi` / `bytest` .. `strend`, `dechar`, `disi` / `disi format` /
+// `disi uni 3c0` + `par`, `scinum` / `point`, lowercase by default, `cap` /
+// `caps .. nocaps`, paired optional visual quotes, & `var` / `interp`):
 spelledUpperCode = spelled string caps zulu romeo strend;
 spelledPlainDc = spelled plainst' cap zulu romeo disi three two zero 'strend;
-spelledFmtDc = spelled plainst cap zulu romeo disi format six five eight strend;
+spelledFmtDc =
+    spelled plainst cap zulu romeo disi format six five eight strend;
+spelledPiAlpha =
+    spelled disistring disi uni three charlie zero par alfa strend;
+wordPlainDcs = plaindisi' capfirst cafe 'strend;
 spelledBytes = spelled bytest" caps oscar kilo "strend;
 spokenCharA = dechar alfa;
-spokenPiDc = disi uni 03c0;
+spokenPiDc = disi uni 3c0;
+spokenMilli = f64 1.5 scinum neg 3;
+spokenHalfRat = rat 1 point 5;
 
 # Formats a greeting using `spelled string" ... "strend` spoken interpolation.
 fn formatSpokenTag(s $who): s {
@@ -1087,15 +1093,35 @@ fn formatSpokenTag(s $who): s {
     "strend;
 }
 
+// Non-spelled word-level `string ... strend` & Talon text-case verbs (`cap`,
+// `capfirst`, `lowfirst`, `caps`, `capeach`, `caseunder`, `casethrough`,
+// `casejoin`, `casecamel`, `casepasc`, `lit <word>`, plus `par daun` / `dato`
+// elegant variation on stacked `par`s; also callable as general code verbs):
+talonWordCases = [
+    string cap foo strend,
+    string caps foo bar par strend,
+    string capfirst foo strend,
+    string capeach foo bar par strend,
+    string caseunder foo bar par strend,
+    string casethrough foo bar par strend,
+    string casejoin foo bar par strend,
+    string capfirst caseunder foo bar par strend,
+    string lowfirst casejoin capeach foo bar par daun strend,
+    string casecamel foo bar par strend,
+    string casepasc foo bar par strend,
+    string lit cap lit par strend,
+    caseunder("foo", "bar").capfirst()
+];
+
 # Pure all-lowercase punctuation-free Speakable routine (`fun` .. `params` ..
-# `returns` .. `do` .. `end`, `of` .. `par`, `listof`, `tuptype`, `ref` /
-# `mut` / `var`, `su` / `addsu`, `ku` / `conku`, `callon` / `call`, `inscope`,
-# `list` / `newtup`, `match` .. `case` .. `then`, and `stop` terminators).
+# `returns` .. `do` .. `end`, `gen` .. `par`, `listof`, `tuptype`, `ref` /
+# `mut` / `var`, `su` / `addsu`, `ku` / `tua` / `conku`, `callon` / `call`,
+# `inscope`, `list` / `newtup`, `match` .. `case` .. `then`, and `stop`).
 fun speakabledemo
     params
         listof u32 ref nums
         funtype u32 par returns u32 throws error var stepfn
-        opt bool flag true
+        opt bool var flag true
     returns tuptype u32 disichar string par
     throws error
 do
@@ -1106,10 +1132,10 @@ do
     callon mut work push var bumped par stop
     const u32 var headval ku callon var work first par stop
     const u32 var mapped ku call var stepfn var headval par stop
-    const u64 var widened conku u64 var mapped stop
+    const u64 var widened tua var mapped stop
     const u32 var narrowed conku u32 var widened stop
     const disichar var fmtchar disi format 658 stop
-    const option of u32 par var maybe
+    const option gen u32 par var maybe
         inscope option some var narrowed par stop
     const u32 var resolved match var maybe do
         case some var v then var v stop
@@ -1121,8 +1147,50 @@ do
     return newtup var resolved var fmtchar var tag par stop
 end
 
+# Demonstrates two-pass `daun`/`dato` (`-1`) > `dipre` (`-2`) ditto tokens
+# (`var x dipre daun` -> `var x var x`) and Semantic Vocabulary Mode opt-ins
+# (`speakable { ... }`, `---`..`---`, and single-statement `verb-,`, plus
+# adverbal modifier chaining, verbs-as-nouns, `"something that is X"`
+# adjective-y nouns, post-sentence vocative `,` / `voc`, and `verb,-` shell).
+fn semanticVocabDemo(u32 $x): (u32, s) throws error {
+    const u32 $doubled = addku var x dipre daun stop
+    const s $prose = renderVocabGreeting();
+    return ($doubled, $prose);
+}
+
+# Emits semantic prose using `speakable { ... }`, `---`..`---`, and `verb-,`.
+fn renderVocabGreeting(): out s {
+    doing-, see I you, friend-stranger.
+    is-, daun noun Foobar handbook par good.
+    is-, to dipre noun Foobar handbook par good.
+    speakable {
+        Is did meet par good, of I friend.
+        is did meet par good voc of I friend stop
+        is of defend par place grand.
+        defend I good.
+        say, dear-friend.
+        is of wismem place grand.
+        call formatSpokenTag arg who string capfirst ada strend par.
+    }
+    ---
+    did meet I dear-friend.
+    echo,- bare-shell-from-speakable
+    formatSpokenTag("Ronald");
+    ---
+}
+
 spokenSelectedBtns =
-    callon var sampleUiTree select sel do child vbox button end par;
+    callon var sampleUiTree select sel do selchi vbox button end par;
+boolean $hasSpeakableRx = patmatch "abc" rx do onemore subrule alpha end;
+pipedWordCap = string hello strend pipe cap;
+const u32 $fiveForQuote = 5_u32;
+const code $spokenQuote = quote do addsu unquote var fiveForQuote u32 2 end;
+let u32 convar bgFortyTwo = tucon DoubleFoo::double(21_u32);
+
+# Emits a raw `Dc 2455 "No-op"` token via `rawdisi ... endrawdisi`.
+fn emitSpokenRawNop(): out s {
+    rawdisi interp disi 2455 endinterp endrawdisi
+}
 
 # Streaming `: out SaleRow[]` producer emitting bounded-FIFO `SaleRow` batches
 # across ordinary nested calls (`O(1)` WASM memory; atomic rollback on `err`).
@@ -1206,10 +1274,32 @@ test showcase_contracts_and_types {
     assertEq($spelledUpperCode, "ZR");
     assertEq($spelledPlainDc, "Zr@320@");
     assertEq($spelledFmtDc, "Zr@f658@");
+    assertEq($spelledPiAlpha, dcs"πa");
+    assertEq($wordPlainDcs, dcs"Cafe");
     assertEq($spelledBytes, b"OK");
     assertEq($spokenCharA, dc'a');
     assertEq($spokenPiDc, dc'π');
+    assertEq($spokenMilli, 1.5e-3_f64);
+    assertEq($spokenHalfRat, 1.5r);
     assertEq(formatSpokenTag("Ada"), "Hi Ada: 3");
+    assertEq(
+        $talonWordCases,
+        [
+            "FOO",
+            "FOO BAR",
+            "Foo",
+            "Foo Bar",
+            "foo_bar",
+            "foo-bar",
+            "foobar",
+            "Foo_bar",
+            "fooBar",
+            "fooBar",
+            "FooBar",
+            "cap par",
+            "Foo_bar"
+        ]
+    );
     assertEq(
         speakabledemo(
             &[4_u32],
@@ -1217,7 +1307,22 @@ test showcase_contracts_and_types {
         )?,
         (8_u32, dc:f658, "OK")
     );
+    assertEq(
+        speakabledemo(
+            &[4_u32],
+            (u32 $x): u32 throws error => { $x *? 2 },
+            arg flag false
+        )?,
+        (8_u32, dc:f658, "no")
+    );
+    const (u32, s) $vocabOut = semanticVocabDemo(9_u32)?;
+    assertEq($vocabOut[0], 18_u32);
     assertEq(len(&spokenSelectedBtns), 2);
+    assertEq($hasSpeakableRx, true);
+    assertEq($pipedWordCap, "HELLO");
+    assertEq(eval/<u32>(&spokenQuote)?, 7_u32);
+    assertEq(convar bgFortyTwo, 42_u32);
+    const _ = emitSpokenRawNop();
     assertEq($eastSalesTotal, Usd(62.45d));
     assertEq($boundedPrefixSample, [10_u32, 20_u32]);
     assertEq($elidedDoubleStr, "ab");
