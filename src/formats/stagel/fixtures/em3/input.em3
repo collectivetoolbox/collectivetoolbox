@@ -487,13 +487,13 @@ pureDcBanner = dcs"Café π \u{1F680} @256@";
 tauApprox = 3.141592653589793_f64 *? 2.0_f64;
 ieeeInfSample = ieeeDiv(1.0_f64, 0.0_f64);
 
-// Deterministic multi-core `parScope` (`spawn`/`join` & `l/ par from foreach` — pure `&`/`$` captures only, lowest-index error semantics, sequential WASM polyfill) vs. `Dc 2616` `std/sync` cross-job coordination (`Channel`, `HostLock.withLock` recorded in `WasmTraceEvent::CapabilityInteraction`):
+// Deterministic multi-core `parScope` (`spawn`/`join` & `l/ parallel from foreach` — pure `&`/`$` captures only, lowest-index error semantics, sequential WASM polyfill) vs. `Dc 2616` `std/sync` cross-job coordination (`Channel`, `HostLock.withLock` recorded in `WasmTraceEvent::CapabilityInteraction`):
 let u32 $parLeft, u32 $parRight from parScope {
     tA = spawn { DoubleFoo::double(10_u32) };
     tB = spawn { DoubleFoo::double(20_u32) };
     [$tA.join(), $tB.join()]
 };
-parSquares = l/ par from foreach (1_u32..=4_u32 as $k) {
+parSquares = l/ parallel from foreach (1_u32..=4_u32 as $k) {
     yield $k *? $k;
 };
 
@@ -508,11 +508,11 @@ $sharedCounter.withLock((u64 &mut n): void => {
 
 new VBox(
     Label(
-        text: t { Let var i32 5_i32. }
+        text: t { let bool var flag true stop }
     )
     // `new` is optional syntax sugar; a class name is a constructor
     new Button(
-        label: t { Do logout. }
+        label: t { do logout stop }
     )
 )
 
@@ -943,11 +943,11 @@ badgeDrawing = Drawing::canvas(
     ]
 );
 
-# Class demonstrating an explicit `prop` with `private set` (publicly readable
-# as `$g.level`, writable only inside `BoundedGauge`'s own methods; `pure`,
-# infallible, and non-`&mut`-borrowable).
+# Class demonstrating `privaset` (`private(set)`) on a field and an explicit
+# `prop` with `private set` (publicly readable as `$g.level`, writable only
+# inside `BoundedGauge`'s own methods; `pure`, infallible, non-`&mut`).
 class BoundedGauge {
-    u32 $rawLevel;
+    pub privaset u32 $rawLevel;
 
     __construct(u32 $initial) {
         $this.level = $initial;
@@ -1057,22 +1057,27 @@ fn classifyLoad(u32 $pct): s {
 }
 
 # Spaced prefix `?` and `ku` ("coo") unary propagation verbs (each opening a
-# prefix parameter list closed by `}`, `;`, or `.`) plus compound `*Ku` verbs.
+# prefix parameter list closed by `}`, `par`, `;`, `.`, or `stop`) plus closed
+# lowercase `*ku` and compile-time-proven `su` / `*su` verbs.
 fn speakableKuMathDemo(u32[] &pair): u32 throws error {
-    let u32 $a, u32 $b fromKu &pair;
+    let u32 $a, u32 $b fromku &pair;
     const u32 $sum = ? add $a $b;
     const u32 $prod = ku mul $sum 3_u32;
     const u32 $nested = ku add { ? sub $prod 2_u32 } 1_u32;
-    const u32 $combined = divKu(addKu($nested, 5_u32), 2_u32);
-    return modKu(subKu($combined, 2_u32), 10_u32);
+    const u32 $combined = divku(addku($nested, 5_u32), 2_u32);
+    return modku(subku($combined, 2_u32), 10_u32);
 }
 
 // NATO phonetic / spoken literals (`spelled string` / `plainst` / `bytest` ..
-// `strend`, lowercase by default, `cap` / `caps .. nocaps`, `disi`, paired
-// optional visual quotes, and inline `var` / `interp .. endinterp`):
+// `strend`, `dechar`, `disi` / `disi format` / `disi uni`, lowercase by
+// default, `cap` / `caps .. nocaps`, paired optional visual quotes, and inline
+// `var` / `interp .. endinterp`):
 spelledUpperCode = spelled string caps zulu romeo strend;
 spelledPlainDc = spelled plainst' cap zulu romeo disi three two zero 'strend;
+spelledFmtDc = spelled plainst cap zulu romeo disi format six five eight strend;
 spelledBytes = spelled bytest" caps oscar kilo "strend;
+spokenCharA = dechar alfa;
+spokenPiDc = disi uni 03c0;
 
 # Formats a greeting using `spelled string" ... "strend` spoken interpolation.
 fn formatSpokenTag(s $who): s {
@@ -1081,6 +1086,43 @@ fn formatSpokenTag(s $who): s {
         interp byteLen($who) endinterp
     "strend;
 }
+
+# Pure all-lowercase punctuation-free Speakable routine (`fun` .. `params` ..
+# `returns` .. `do` .. `end`, `of` .. `par`, `listof`, `tuptype`, `ref` /
+# `mut` / `var`, `su` / `addsu`, `ku` / `conku`, `callon` / `call`, `inscope`,
+# `list` / `newtup`, `match` .. `case` .. `then`, and `stop` terminators).
+fun speakabledemo
+    params
+        listof u32 ref nums
+        funtype u32 par returns u32 throws error var stepfn
+        opt bool flag true
+    returns tuptype u32 disichar string par
+    throws error
+do
+    const listof u32 var fixed list u32 10 u32 20 par stop
+    const u32 var firstfixed su get var fixed 0 par stop
+    const u32 var bumped addsu var firstfixed 5 stop
+    let listof u32 var work copy ref nums stop
+    callon mut work push var bumped par stop
+    const u32 var headval ku callon var work first par stop
+    const u32 var mapped ku call var stepfn var headval par stop
+    const u64 var widened conku u64 var mapped stop
+    const u32 var narrowed conku u32 var widened stop
+    const disichar var fmtchar disi format 658 stop
+    const option of u32 par var maybe
+        inscope option some var narrowed par stop
+    const u32 var resolved match var maybe do
+        case some var v then var v stop
+        case none then u32 0 stop
+    end stop
+    const string var tag iif var flag
+        spelled string caps oscar kilo strend
+        spelled string november oscar strend stop
+    return newtup var resolved var fmtchar var tag par stop
+end
+
+spokenSelectedBtns =
+    callon var sampleUiTree select sel do child vbox button end par;
 
 # Streaming `: out SaleRow[]` producer emitting bounded-FIFO `SaleRow` batches
 # across ordinary nested calls (`O(1)` WASM memory; atomic rollback on `err`).
@@ -1163,8 +1205,19 @@ test showcase_contracts_and_types {
     assertEq(speakableKuMathDemo(&[4_u32, 6_u32])?, 5);
     assertEq($spelledUpperCode, "ZR");
     assertEq($spelledPlainDc, "Zr@320@");
+    assertEq($spelledFmtDc, "Zr@f658@");
     assertEq($spelledBytes, b"OK");
+    assertEq($spokenCharA, dc'a');
+    assertEq($spokenPiDc, dc'π');
     assertEq(formatSpokenTag("Ada"), "Hi Ada: 3");
+    assertEq(
+        speakabledemo(
+            &[4_u32],
+            (u32 $x): u32 throws error => { $x *? 2 }
+        )?,
+        (8_u32, dc:f658, "OK")
+    );
+    assertEq(len(&spokenSelectedBtns), 2);
     assertEq($eastSalesTotal, Usd(62.45d));
     assertEq($boundedPrefixSample, [10_u32, 20_u32]);
     assertEq($elidedDoubleStr, "ab");
