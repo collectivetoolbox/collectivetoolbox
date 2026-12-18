@@ -509,7 +509,7 @@ $sharedCounter.withLock((u64 &mut n): void => {
 
 new VBox(
     Label(
-        text: t { Let i32 var count 5_i32. } // or: t { let i32 var count i32 5 stop }
+        text: t { Let i32 var n 5_i32. } // or: t { let i32 var n i32 5 stop }
     )
     // `new` is optional syntax sugar; a class name is a constructor
     new Button(
