@@ -272,9 +272,10 @@ do
     is to dipre noun foobar handbook par good stop
     logout stop
 
-    codemode do
+    codecmd let u32 var tally 1 stop
+
+    codemode
         const wild semword well-wish stop
-        let u32 var tally 0 stop
         runtwice do
             set var tally addku var tally 3 par stop
         end stop
@@ -282,10 +283,14 @@ do
             ku takebounded ku heartbeatstream par tua var limit par stop
         const string var summary
             formatspokenaudit var prefix addku var tally call len ref ticks par par par stop
-    end
+    endcodemode
     var summary stop
 
-    shellcmd echo capfirst audit complete stop
+    shellmode
+        echo capfirst audit complete stop
+        echo semword handbook stop
+        codecmd set var tally addku var tally 1 par stop
+    endshell
     spelled shellcmd
         echo space dash november space caps oscar kilo par
     stop

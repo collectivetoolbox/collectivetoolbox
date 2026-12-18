@@ -327,6 +327,11 @@ mkdir, subdir?; cd, subdir?
 ,,,
 ls
 echo' ("Back in code mode: " . $wholeFileParameter)
+echo `well-wish
+codemode
+    const s $fromCodeInShell = "scope-transparent";
+endcodemode
+echo $fromCodeInShell
 '''
 
 // `@>...<?` uses the exact same Dcts + `{{expr}}` inner syntax and `<?` closer as `?>...<?`, emitting verbatim unquoted Dcs directly into the serialized Dc stream for lossless `Dc <-> .em3` round-tripping:
