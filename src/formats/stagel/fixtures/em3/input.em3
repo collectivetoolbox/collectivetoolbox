@@ -320,8 +320,8 @@ makeFile: if (!$writtenOnce) {
 }
 10: LET U32 $FIVE = 5_U32.
 
-// Note that making a file returns a File, which in Collective Toolbox workspace environment would typically be backed by a Node representing the data with graph statements relating its enclosing directories to it and its name (basically "links" in the hardlink/Unix sense).
-const _ = (echo("a") -> "example.txt")?;
+// Note that making a file returns a File, which in Collective Toolbox workspace environment would typically be backed by a Node representing the data with graph statements relating its enclosing directories to it and its name (basically "links" in the hardlink/Unix sense); in `Shell` mode (and `Flexible` code mode, with an optional lint/warning outside `Shell`), a statement-position `->` redirection auto-propagates `?` and implicitly discards an uncaptured `File` reference (`Strict` requires `const _ = (...)?;`).
+echo "a" -> "example.txt"
 
 // Creates an anonymous node in the current graph with no path via spaced postfix `:>`:
 let Node $abc = "abc" :>;
