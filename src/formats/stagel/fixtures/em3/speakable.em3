@@ -105,13 +105,17 @@ end
 
 docblock
     mutates a directly borrowed single level u32 list in place via mutatsu
-    and sequence pattern length refinement inside noalloc
+    preserving list length via ensures inside noalloc halts
 enddoc
 fun swapentryfirsttwo
     params
         listof u32 mut counts
     returns void
     noalloc
+    halts
+    ensures do
+        eq call len ref counts par call old call len ref counts par par par
+    end
 do
     match ref counts do
         case listpat var first var second rest wild par then do
@@ -157,7 +161,7 @@ do
     let reader gen listof u32 par var r callon var items reader par stop
     let vecwriter gen u32 par var w call vecwriter gen u32 par par stop
     errdefer do
-        callon mut w abort stop
+        callon var w abort par stop
     end
     let u64 var copied 0 stop
     while lt var copied var limit par do
@@ -249,7 +253,7 @@ do
     const wild var okbytes stop
     const wild var badge stop
     return string
-        capfirst report for var who colon
+        capfirst report for casejoin var who dechar colon par
         interp addsu var total 0 par endinterp
     strend stop
 end
@@ -298,7 +302,7 @@ do
         codecmd set var tally addku var tally 1 par stop
     speakable
     spelled shellcmd
-        echo space dash november space caps oscar kilo par
+        echo charlie hotel oscar space dash november space caps oscar kilo par
     stop
 end
 
