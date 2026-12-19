@@ -1210,19 +1210,28 @@ fn semanticVocabDemo(u32 $x): (u32, u32, s) throws error {
     return ($doubled, $thirtyFour, $prose);
 }
 
-# Emits semantic prose using `speakable { ... }`, `---`..`'''`, and `verb-,`.
+# Checks unquoted semantic prose (lowering to `nop`), emits localized semantic
+# `s` via `t { ... }`, and queries local facts via `reason { ... }`.
 fn renderVocabGreeting(): out s {
     doing-, see I you, friend-stranger.
     is-, daun noun Foobar handbook par good.
-    is-, to dipre noun Foobar handbook par good.
+    is-, fact dipre noun Foobar handbook par good.
     speakable {
-        Is did meet par good, of I friend.
-        is did meet par good voc of I friend stop
         is of defend par place par grand.
         defend I good.
-        say well-wish, dear-friend.
-        is of wismem place par grand.
+        did say multinoun Ada Lovelace par quote imp open the door par.
+        is cet of wismem place par.
         call formatSpokenTag arg who string capfirst ada strend.
+    }
+    t {
+        Is did meet par good, of I friend.
+        Imp say well-wish, dear-friend.
+    }
+    reason {
+        did open noun Bob the door.
+        imply hyp did open ex the door par hyp did sound the alarm par.
+        const bool $rang = quest did sound the alarm;
+        const _ = $rang;
     }
     ---
     did meet I noun Ronald.

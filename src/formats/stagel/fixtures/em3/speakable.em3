@@ -262,7 +262,8 @@ do
 end
 
 docblock
-    runs a small audit workflow combining semantic prose with that
+    runs a small audit workflow combining statically checked semantic prose
+    with that t do end localized emission reason do end fact querying
     codemode routine calls and spoken shell commands
 enddoc
 fun runauditapp
@@ -273,12 +274,27 @@ fun runauditapp
     throws error
     impure with fs clock
 do
-    doing see i you voc friend-stranger stop
     did meet i noun ronald stop
     is that good stop
     is daun noun foobar handbook par good stop
-    is to dipre noun foobar handbook par good stop
-    logout stop
+    is fact dipre noun foobar handbook par good stop
+    did say multinoun ada lovelace lit par par
+        quote imp open the enth 2 door par stop
+    must not open za yon plural door stop
+    t do
+        doing see i you voc friend-stranger stop
+        imp say well-wish voc of i friend stop
+        logout stop
+    end stop
+    reason do
+        did open noun bob the door stop
+        imply
+            hyp did open is ex person par the door par
+            hyp did sound the alarm par
+        stop
+        const bool var rang quest did sound the alarm stop
+        const wild var rang stop
+    end stop
 
     codecmd let u32 var tally 1 stop
 
