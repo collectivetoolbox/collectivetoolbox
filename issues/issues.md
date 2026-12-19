@@ -324,9 +324,7 @@ How does streaming work in em3? Like if you want to process a really big file th
 
 Like std::io::Write in Rust. Elegant ways to allow functions that take string, data, etc. parameters to operate on FIFO type of basis, without needing to use | pipe syntax.`
 
-EM3: new operator table
-new fixtures?
-grill on grammar next steps
+- Non-lexical blocks? Like the opposite of how () make a subshell in Bash, an equivalent to {} that doesn't open a new scope.
 - Expand Speakable natural-language proposition, assertion-vs-mention, and clause-structure grammar coverage (e.g. transitive/aspectual sentences such as `"Alice opened the door."` and systematic gap/collision analysis against test-sentence corpora).
 
 # Deferred Bootstrappability, Substitute Performance, & Deterministic Replay Roadmap (`Partially Implemented`)
