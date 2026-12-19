@@ -372,6 +372,7 @@ repeatTwice {
 const code $snippet = `{ ~$counter +? 40_u32 };
 # Lexically isolated runtime `eval/<u32>` and generalized `$doc(...)` call sugar (cached by `(snapshot_pin, target_type, capability_mask, profile_lang, blake3(code_dcs))`; host graph lookups upper-bound `snapshot_pin` at the enclosing document's pin).
 const u32 $evaluated = eval/<u32>(&snippet)?;
+# Evaluates a first-class `code` value directly via generalized `$doc(...)` call sugar.
 const u32 $calledCodeVal = $snippet()?;
 
 // Because `f { ... }` is general sugar for `` f(`{ ... }) `` whenever `f` expects `code`, `t { ... }` is simply an ordinary localization `fn t(code &ast): s` call whose block enables non-restrictive Speakable mode:
@@ -443,6 +444,7 @@ opaque ValidatedSku = pic"X(12)" where rx { ^ <[A..Z 0..9 -]>+ ' '* $ };
 let Usd $unitPrice = Usd(19.95d);
 # Validated at compile time against `0.0000d..=1.0000d`.
 const TaxRate $nyTax = TaxRate(0.0825d);
+# Explicit per-line half-even rounding policy passed to `scaleAmount`.
 const RoundingPolicy $nyTaxRounding = RoundingPolicy(
     mode: RoundingMode::HalfEven,
     stage: RoundingStage::PerLine
@@ -770,6 +772,7 @@ fn detachSmallWindow(u8[] &largeBuf): u8[] {
 }
 
 let u32[] $inPlaceNums = [1, 2, 3];
+# Immediate 1-level physical snapshot via `.clone()` before in-place `&mut` mutation.
 const u32[] $beforeSwapSnap = (&mut inPlaceNums).clone();
 swapFirstTwo(&mut inPlaceNums);
 let $detachedWindow = detachSmallWindow(&b"0123456789abcdef");
@@ -941,6 +944,7 @@ derive wordOccurrences(Node $doc) {
     }
 }
 
+# Immutable snapshot of pending `:>?` session writes for pure `query (&sessionView)`.
 const GraphView $sessionView = sessionGraphView();
 let $worldMatches = query (&sessionView) {
     $occStmt = (containsWord, $abc, $wordNode),
