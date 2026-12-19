@@ -26,7 +26,7 @@ While `?` propagation short-circuits on the first failure in procedural code, en
          };
      }
      ```
-   - Dependent checks (such as validating a postal code using the parsed country) sequence normally with `?` before or around independent `validate { ... }` blocks, and `.toResult()` converts `Validation/<T, E> -> result/<T, NonEmpty/<E>>`.
+   - **Dependent `const` bindings inside `validate { ... }` (zero duplicate parsing or placeholder fallbacks)**: A `validate { ... }` block may bind validated intermediate values (`const $date = parseEffectiveDateCell($doc, $idx, &raw.effectiveFromIso);`) ahead of the final record constructor (`effectiveFrom: $date, intakeIsoWeek: $date.isoWeek()`): if `$date` fails validation, its `ImportIssue` is accumulated and any downstream field expression referencing `$date` is automatically skipped without producing spurious secondary errors—while all unrelated independent field validations in the same `validate { ... }` block still run and accumulate their diagnostics. `.toResult()` converts `Validation/<T, E> -> result/<T, NonEmpty/<E>>`.
 3. **Graph- & document-linked structured diagnostics (`ImportIssue`)**:
    - Standard diagnostic records link directly to the originating graph `Node`, sheet/table, row index, cell/field path, validation rule `: @dc`, raw input value, optional proposed fix, and `@pin(...)` snapshot—allowing the Collective Toolbox workspace to render validation failures as clickable inline annotations directly on the source spreadsheet or import preview.
 
@@ -35,8 +35,8 @@ Instead of conflating distinct business states under `null`, `std/patch` provide
 1. **`Patch/<T>` & structural `PatchOf/<Record>`**:
    - `enum Patch/<T> { Unchanged, Clear, Set(T) }` separates *"field omitted from update payload (`Unchanged`)"* from *"explicitly clear field (`Clear`)"* and *"set new value (`Set($v)`)"* (including `Set("")` or `Set(0)`).
    - `PatchOf/<Record>` derives a typed update shape over `struct` / `r/{...}` fields using `.d.ts` compile-time record operators (`Patch/<U>` on clearable `option/<U>` fields, and `Unchanged | Set(F)` on non-clearable required fields).
-2. **Raw tabular import cells (`Cell/<T>`)**:
-   - `enum Cell/<T> { Missing, Blank, Value(T), Invalid(s) }` preserves the distinction between a missing column, whitespace-only cell, parsed value, and unparseable raw cell text during staging and reconciliation.
+2. **Raw tabular import cells (`Cell/<T>`, Speakable/Flexible alias `Zell/<T>`)**:
+   - `enum Cell/<T> { Missing, Blank, Value(T), Invalid(s) }` (canonical `Cell` in `Strict 3.0`, with `Zell` / `zell` as its `Speakable`/`Flexible` alias avoiding `sel`/`sell` homophony) preserves the distinction between a missing column, whitespace-only cell, parsed value, and unparseable raw cell text during staging and reconciliation.
 3. **Domain-level unknown vs. inapplicable attributes (`FieldPresence/<T>`)**:
    - `enum FieldPresence/<T> { Known(T), Unknown, NotApplicable }` models domain attributes where *"a real-world value exists but is not currently known (`Unknown`)"* must stay distinct from *"this attribute does not apply to this entity category (`NotApplicable`, e.g. spouse tax ID on a corporate vendor)"*—preventing `option/<T>::none` from conflating missing knowledge with structural inapplicability in joins, linkage evidence, and regulatory reports.
 4. **Forward-compatible external enumerations (`ExternalValue/<E>`)**:

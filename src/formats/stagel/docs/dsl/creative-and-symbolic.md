@@ -11,7 +11,7 @@ Because EM3's trailing-block `f { ... }` call sugar (`fn f(code &ast): ...`), ho
 3. **Parametric 3D Scenes & Spatial Documents (`std/scene3d`)**:
    - Trailing-block scene and CSG/mesh builders emitting semantic `n`-D / 3D Document Character trees (`s`) with `unit`-checked physical dimensions, materials, cameras, and deterministic projection down to 2D `Raster`, `Vector`, or interactive workspace viewports.
 4. **Music Engraving, Pattern Combinators, MIDI, & Signal/Event Graphs (`std/music`)**:
-   - Designed so a single unified DSL family over `code` blocks, exact `rat` metric time, `unit`s (`Hz`, `Db`, `Beat`), and `noalloc` / `stream` kernels can express:
+   - Designed so a single unified DSL family over `code` blocks, exact `rat` metric time, `unit`s (`Hz`, `Db`, `Beat`), and `noalloc conststack` / `stream` kernels can express:
      - **Score & notation engraving** (LilyPond-style pitch/duration/voice blocks compiling to semantic musical-score Document Characters renderable both as engraved sheet music and interactive playable widgets).
      - **Live-coding cyclic pattern combinators & MIDI/event streams** (TidalCycles-style subdivisions, Euclidean rhythms, and polyrhythmic `rat`-timed event transformations).
-     - **Deterministic patcher & DAW-style signal/control graphs** (Max/MSP-style typed event + `noalloc` audio-buffer node graphs compiled to zero-allocation StageL/WASM kernels).
+     - **Deterministic patcher & low-latency multitrack DAW signal/control graphs** (Max/MSP-style typed event + `noalloc conststack halts` audio-buffer node graphs compiled to zero-heap-allocation, constant-stack StageL/WASM kernels for xrun-free real-time multitrack audio).

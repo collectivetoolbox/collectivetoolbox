@@ -25,8 +25,9 @@ See [`../em3.md`](../em3.md) for the core EM3 language specification and [`../ds
 ## 2. Financial Rounding Policies, Exact Allocation, & Multi-Currency `Money` (`std/money`)
 Complementing compile-time nominal currency brands (`brand Usd = pic"S9(7)V99" deriving (Add, Sub, Ord, Eq);`), `std/money` provides enterprise accounting primitives passed as explicit immutable policy values (never mutable global config):
 
-1. **Explicit rounding mode & `RoundingStage`**:
+1. **Explicit rounding mode, `RoundingStage`, & brand-preserving `scaleAmount`**:
    - Separates *how* to round (`HalfEven`, `HalfUp`, `HalfDown`, `Floor`, `Ceiling`, `TowardZero`) from ***when* rounding occurs** (`enum RoundingStage { PerUnit, PerLine, PerGroup, PerInvoice }`), making per-line vs. invoice-level tax/discount differences explicit, versioned, and auditable.
+   - **`scaleAmount($amount, $rate, &roundingPolicy)? -> Amt`**: Multiplies a nominally branded `pic` monetary amount (`Usd`) by a dimensionless `pic` or `rat` rate (`RateFraction`, `TaxRate`) in widened exact decimal precision and rounds back to `Amt` under `&roundingPolicy`—preserving strict nominal `brand` non-coercion without raw `pic` unwrap/rewrap boilerplate.
 2. **Sum-preserving proportional allocation (`allocate`)**:
    - Splits an exact `pic` or `Money` total across weighted buckets (`allocate(Usd(100.00d), [1_u32, 1_u32, 1_u32], method: LargestRemainder)?` -> `[Usd(33.34d), Usd(33.33d), Usd(33.33d)]`) with deterministic index-order tie-breaking, explicit zero-weight handling (rejecting all-zero weight vectors with `err`), sign-symmetric negative/refund allocation, and the postcondition `sum(&shares) == $total`.
 3. **Runtime-currency `Money` & provenance-carrying `ExchangeRate`**:
