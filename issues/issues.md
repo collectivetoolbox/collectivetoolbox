@@ -326,6 +326,15 @@ Like std::io::Write in Rust. Elegant ways to allow functions that take string, d
 
 - Non-lexical blocks? Like the opposite of how () make a subshell in Bash, an equivalent to {} that doesn't open a new scope.
 - Expand Speakable natural-language proposition, assertion-vs-mention, and clause-structure grammar coverage (e.g. transitive/aspectual sentences such as `"Alice opened the door."` and systematic gap/collision analysis against test-sentence corpora).
+- Declare that Every s value has a canonical representation.
+- Dcs inside identifiers while specifying ASCII case-insensitivity - yes, case-insensitive only for ASCII. Would encourage formatting using Dc shorthand for anything that's not ASCII.
+- cet -> ket
+- cel -> kel
+- cell -> zell
+- ignore for/four collision, can say four with two syllables to make it clearer
+- not sure about to/two
+- agree that ,- vs -, distinction is hard to remember and spot. maybe ,' vs ,- so they're more different looking? and forbid them in Strict.
+
 
 # Deferred Bootstrappability, Substitute Performance, & Deterministic Replay Roadmap (`Partially Implemented`)
 
