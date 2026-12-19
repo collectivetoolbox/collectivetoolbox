@@ -1,6 +1,6 @@
 #!/usr/bin/env ctoolbox
 @pin(@l8590018002@)
-@EM3Syntax(Speakable 3.0)
+@EM3Syntax(SpeakableStrict 3.0)
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /*
 This file is part of Collective Toolbox, a database and document workspace and utilities.
@@ -21,14 +21,15 @@ with this program.  If not, see <https://www.gnu.org/licenses/>.
 */
 
 filedoc
-    standalone pure speakable 3 point 0 conformance fixture exercising
+    standalone pure speakablestrict 3 point 0 conformance fixture exercising
     pinned lexicon framing spoken whole file parameters and capabilities
     module imports nested generics fixed arrays typed sequence indexing
-    higher order functions ku and su propagation borrowing and nested mut
-    sub places sequence patterns word level and spelled literals semantic
-    prose with that hygienic macros generalized grammars codemode exits
-    lazyout streaming and spoken shell commands with zero body punctuation
-    even if all newlines and indentation are collapsed to single spaces
+    higher order functions ku and su propagation borrowing and single level
+    noalloc mut slices sequence patterns word level and spelled literals
+    semantic prose with that hygienic macros generalized grammars target mode
+    switches without closer keywords out stream streaming and spoken shell
+    commands with zero body punctuation even if all newlines and indentation
+    are collapsed to single spaces
     lit enddoc
 enddoc
 
@@ -92,7 +93,7 @@ fun mapcountswithditto
 do
     let listof u32 var out listfromku foreach ref items as var item do
         const u32 var stepped ku call var stepfn var item par stop
-        const u32 var doubled addku that dipre daun par stop
+        const u32 var doubled addku that daun par stop
         yield var doubled stop
     end par stop
     const u32 var baseline addsu u32 17 dipre dato par stop
@@ -103,19 +104,19 @@ do
 end
 
 docblock
-    mutates nested mutable sub places in place via mutfield mutatsu and
-    sequence pattern length refinement inside noalloc
+    mutates a directly borrowed single level u32 list in place via mutatsu
+    and sequence pattern length refinement inside noalloc
 enddoc
 fun swapentryfirsttwo
     params
-        auditentry mut entry
+        listof u32 mut counts
     returns void
     noalloc
 do
-    match field ref entry counts do
-        case listpat var first var second rest var tail par then do
-            setatsu mutfield mut entry counts 0 var second stop
-            set mutatsu mutfield mut entry counts 1 par var first stop
+    match ref counts do
+        case listpat var first var second rest wild par then do
+            setatsu mut counts 0 var second stop
+            set mutatsu mut counts 1 par var first stop
         end
         case wild then do
         end
@@ -123,11 +124,11 @@ do
 end
 
 docblock
-    streams bounded lazyout heartbeat ids stopping cleanly at a
-    deterministic chunk boundary when partially consumed
+    streams single pass affine heartbeat ids via out stream stopping cleanly
+    at a deterministic emission boundary when dropped early
 enddoc
 fun heartbeatstream
-    returns lazyout listof u32
+    returns out stream gen u32 par
     throws error
     impure with clock
 do
@@ -143,8 +144,8 @@ do
 end
 
 docblock
-    reads at most limit elements from any u32 list or lazyout stream using
-    reader and linear vecwriter with proof checked remaining bounds
+    reads at most limit elements from a u32 list using reader and linear
+    vecwriter with proof checked remaining bounds
 enddoc
 fun takebounded
     params
@@ -280,23 +281,28 @@ do
             set var tally addku var tally 3 par stop
         end stop
         const listof u32 var ticks
-            ku takebounded ku heartbeatstream par tua var limit par stop
+            listfromku
+                callon call heartbeatstream par take tua var limit par
+            par stop
         const string var summary
-            formatspokenaudit var prefix addku var tally call len ref ticks par par par stop
-    endcodemode
+            formatspokenaudit
+                var prefix
+                addku var tally conku u32 call len ref ticks par par
+            par stop
+    speakable
     var summary stop
 
     shellmode
         echo capfirst audit complete stop
         echo semword handbook stop
         codecmd set var tally addku var tally 1 par stop
-    endshell
+    speakable
     spelled shellcmd
         echo space dash november space caps oscar kilo par
     stop
 end
 
-call runauditapp var greetingprefix var maxentries stop
+ku call runauditapp var greetingprefix var maxentries par stop
 
 test speakableconformance do
     let auditentry var sample call auditentry
@@ -305,7 +311,7 @@ test speakableconformance do
         arg counts list u32 9 u32 4 u32 7 par
         arg ident customer label endident string capfirst ada strend
     par stop
-    call swapentryfirsttwo mut sample stop
+    call swapentryfirsttwo mutfield mut sample counts stop
     call asserteq
         su get field ref sample counts 0 par
         u32 4

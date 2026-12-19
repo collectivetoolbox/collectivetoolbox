@@ -132,8 +132,8 @@ class DoubleFoo extends Foo {
 }.
 
 // Computed properties on `class` use explicit `pure`, infallible `prop` blocks (ordinary `get*()` methods never trigger without `()`, and omitting `set` makes a `prop` read-only).
-// Bare `name = expr` binds an immutable `const`; rebinding/shadowing (even with a new type) requires `relet`.
-doubledVal = new DoubleFoo(2).doubledVal;
+// Every binding declaration requires an explicit declarator (`const`, `let`, `dim`, `reconst`, `relet`) and noun sigil (`$`); rebinding/shadowing requires `relet` / `reconst`.
+let $doubledVal = new DoubleFoo(2).doubledVal;
 
 # Mutates a `Foo` in place via an explicit scoped `&mut` borrow (strict sigils everywhere: `&` reads `&`/`&mut` bindings, `&mut` writes/re-borrows; no `*` deref or `'a` lifetimes needed because borrows cannot be stored in types or returned).
 fn addToFoo(Foo &mut target, Foo &extra): void throws error {
@@ -142,11 +142,11 @@ fn addToFoo(Foo &mut target, Foo &extra): void throws error {
 
 let Foo $mutableFoo = Foo(10_u32);
 // Passing the same root variable twice when either borrow is `&mut` (`addToFoo(&mut mutableFoo, &mutableFoo)`) is a compile-time error:
-extraFoo = Foo(5_u32);
+let $extraFoo = Foo(5_u32);
 addToFoo(&mut mutableFoo, &extraFoo)?;
 
 // `try`/`catch` is sugar over `match` on `result/<T, E>`, and `defer { ... }` runs in LIFO order on every scope exit:
-caughtVal = try {
+let $caughtVal = try {
     defer { /* cleanup runs on both normal exit and `?` / `throw` */ }
     new DoubleFoo(2_u32).throwSomething()?;
     0_u32
@@ -155,12 +155,12 @@ caughtVal = try {
 };
 
 // Uniform Function Call Syntax (UFCS): any free function is callable as a method on its first parameter's type (`()` required; member/free-function collisions require explicit `use ... as ...` aliasing; `&mut` receivers stay explicit; post-call `?` on dot/paren calls):
-ufcsSum = 5_i32.truncRem(3_i32)?;
-ufcsGreeting = $wholeFileParameter.formatGreeting(false);
+let $ufcsSum = 5_i32.truncRem(3_i32)?;
+let $ufcsGreeting = $wholeFileParameter.formatGreeting(false);
 (&mut mutableFoo).addToFoo(&extraFoo)?;
 
-// Arrow function syntax (explicit parameter types); trailing spaced `->` allocates/persists an anonymous `Node` in the active live graph (`impure with graph`):
-double = (u32 $x): Node impure with graph => { DoubleFoo::double($x) ->. }.
+// Arrow function syntax (explicit parameter types); spaced postfix `:>` allocates/persists an anonymous `Node` in the active live graph (`impure with graph`):
+let $double = (u32 $x): Node impure with graph => { DoubleFoo::double($x) :>. }.
 
 # Distinct alternative class for `Foo|Bar` (`Dc 516` alternative type).
 class Bar {}
@@ -216,11 +216,11 @@ let Secret/<s> $apiSecret = readEnvSecret("DEMO_TOKEN")?;
 relet &!temp = &!apiSecret;
 
 // Trailing `&` binds at the statement level, spawning an isolated execution session, returning `Job/<T, E>`, and updating `$%` (script-local job ID assigned deterministically in spawn order) and `$!` (kernel-assigned execution-session ID, never a host OS PID). Parenthesize `(expr &)` to capture the `Job` handle itself (instead of binding a deferred `$~` value); because `double` is infallible (`Job/<Node, never>`), `$sixtySixJob.wait()` returns `Node` directly without `?`:
-let sixtySixJob = (double 33_u32 &);
+let $sixtySixJob = ($double(33_u32) &);
 
-jobId = $%
-sessionPid = $!
-sixtySixNode = $sixtySixJob.wait();
+let $jobId = $%
+let $sessionPid = $!
+let $sixtySixNode = $sixtySixJob.wait();
 
 // Backgrounding a `let` statement (`let s $~res = expr &` == `(let s $~res = expr) &`) requires the `$~` deferred sigil at both declaration and read sites so blocking-on-read variables are visually explicit:
 ,,,
@@ -233,7 +233,7 @@ cat ./1 &
 cat ./2 &
 wait all // in shell mode, `wait all` auto-propagates `?` across fallible jobs (`wait all?` in code mode)
 cat ./3 &
-let job = $%
+let $job = $%
 cat ./4 &
 wait $job // wait until ./3 is done reading
 wait all  // observe remaining fallible `./4` job before leaving scope
@@ -263,24 +263,24 @@ foreach (&mut arr as $k => &mut v) {
 }
 
 // Raku-style `from ...` creates a persistent prefix-memoized `seq/<T>`, `stream from foreach` creates a single-pass `O(1)`-memory `stream/<T, E>` (whose `?` errors propagate at consumer pull sites), and `l/ from` / `r/ from` eagerly materialize contiguous `l/T` and `r/<K, V>` values:
-powers = from 2_int, { 2_int ^ $_ } ...; // infinite memoized `seq/<int>`: 2, 4, 16, 65536, 2^65536, ...
-fourthPowerChars = byteLen(toS($powers[4]?)); // $powers[4] returns option/<int> (indices 0..=4 cached); ? unwraps int
+let $powers = from 2_int, { 2_int ^ $_ } ...; // infinite memoized `seq/<int>`: 2, 4, 16, 65536, 2^65536, ...
+let $fourthPowerChars = byteLen(toS($powers[4]?)); // $powers[4] returns option/<int> (indices 0..=4 cached); ? unwraps int
 
-fibs = from 0_int, 1_int, (int $prev2, int $prev1): int => { $prev2 + $prev1 } ...;
-lazyEvens = stream from foreach (0_u64.. as $idx) {
+let $fibs = from 0_int, 1_int, (int $prev2, int $prev1): int => { $prev2 + $prev1 } ...;
+let $lazyEvens = stream from foreach (0_u64.. as $idx) {
     yield $idx *? 2;
 };
-firstFiveFibs = l/ from $fibs[0..5]!;
+let $firstFiveFibs = l/ from $fibs[0..5]!;
 
 // Eager collection building with `l/ from foreach` + `yield` / `yield from`, `O(1)` `Range/<T>` (`1..=2`), strict `match` (`if (let ...)` is omitted so all variants are handled explicitly), value-returning `found: loop`, and explicit `breakTo`:
-flattened = l/ from foreach (1_u32..=2 as $key) {
+let $flattened = l/ from foreach (1_u32..=2 as $key) {
     match (&arr[$key]) {
         some($sub) => { yield from $sub; },
         none => {}
     }
 }.
 
-firstOverFour = found: loop {
+let $firstOverFour = found: loop {
     outer: foreach ($flattened as $n) {
         if ($n > 4) {
             breakTo found $n;
@@ -303,24 +303,24 @@ relet r/{1_u32: l/u32, 2_u32: l/u32} $arr = [
     // but not: `3_u32: [4_u32, 5_u32, 6_u32]`, because `3_u32` is not a permitted key
 ];
 // Closed record shape key `1_u32` is statically proven present, so `$arr[1_u32]` returns `l/u32` directly without `?`:
-closedFirstRow = $arr[1_u32];
+let $closedFirstRow = $arr[1_u32];
 
-emptyMap = r/[].
+let $emptyMap = r/[].
 
 let b/writtenOnce = false;
 // Spaced `<-` and `->` redirect input/output; `->,` (outside Speakable; `->,-` inside Speakable) takes a bareword path up to newline/operator; `makeFile:` is a scope-safe intra-routine label:
 makeFile: if (!$writtenOnce) {
-    ("abc" ->, example.txt)?;
+    const _ = ("abc" ->, example.txt)?;
     $writtenOnce = true;
     goto makeFile; // jumps back once, sees $writtenOnce == true, and proceeds. Labels can also be numbers (BASIC-style):
 }
-10: CONST U32 FIVE = 5_U32.
+10: LET U32 $FIVE = 5_U32.
 
 // Note that making a file returns a File, which in Collective Toolbox workspace environment would typically be backed by a Node representing the data with graph statements relating its enclosing directories to it and its name (basically "links" in the hardlink/Unix sense).
 echo "a" -> "example.txt"
 
-// Creates an anonymous node in the current graph with no path when nothing follows spaced `->`:
-Node $abc = "abc" ->;
+// Creates an anonymous node in the current graph with no path via spaced postfix `:>`:
+let Node $abc = "abc" :>;
 
 // `cmd,` enters single-command shell bare-string mode outside Speakable (while inside Speakable `cmd,-` enters shell mode because trailing `,` is sugar for `voc`), `cmd'` flips back to code mode, and `,,,`..`'''` switches multi-line shell bareword mode:
 mkdir, subdir?; cd, subdir?
@@ -330,7 +330,7 @@ echo' ("Back in code mode: " . $wholeFileParameter)
 echo `well-wish
 codemode
     const s $fromCodeInShell = "scope-transparent";
-endcodemode
+shellmode
 echo $fromCodeInShell
 '''
 
@@ -343,11 +343,13 @@ Let i32 var spokenFoo var spokenBar.
 
 // Lisp-style homoiconic code-as-data (`code` wraps a balanced Token Dc `dcs` AST), `` `{ ... } `` quasi-quoting with typed `~$x` / `~...$xs` unquoting, hygienic compile-time `macro`s, trailing-block `f { ... }` sugar, and lexically isolated `eval`:
 
-# Hygienic compile-time `macro` (`code -> result/<code, error>`): expands before codegen with zero runtime cost; local `started` inside `` `{ ... } `` cannot collide with caller bindings.
+# Hygienic compile-time `macro` (`code -> result/<code, error>`): expands before codegen with zero runtime cost; local `$started` inside `` `{ ... } `` cannot collide with caller bindings.
 macro repeatTwice(code $step): code throws error {
     const l/code $pair = [$step, $step];
     return `{
         do {
+            const bool $started = true;
+            const _ = $started;
             ~...$pair
         }
     };
@@ -360,13 +362,13 @@ repeatTwice {
 
 # First-class `code` value with typed data lifting (`~$counter` splices a typed `u32` literal frame; no raw string escaping).
 const code $snippet = `{ ~$counter +? 40_u32 };
-# Lexically isolated runtime `eval/<u32>` (preserving 100% of AOT substitutes in callers; cached by `(snapshot_pin, hash)`).
+# Lexically isolated runtime `eval/<u32>` (preserving 100% of AOT substitutes in callers; cached by `(snapshot_pin, capability_mask, blake3(code_dcs))`; host graph lookups upper-bound `snapshot_pin` at the enclosing document's pin so `eval` cannot use a newer pin).
 const u32 $evaluated = eval/<u32>(&snippet)?;
 
-// Because `f { ... }` is general sugar for `` f(`{ ... }) `` whenever `f` expects `code`, `t { ... }` is simply an ordinary `fn t(code &ast): s` call over quoted semantic Dcs:
+// Because `f { ... }` is general sugar for `` f(`{ ... }) `` whenever `f` expects `code`, `t { ... }` is simply an ordinary localization `fn t(code &ast): s` call whose block enables non-restrictive Speakable mode:
 
 // Raku-style `rx { ... }` and `grammar` generalized across `s`/`dcs` (`<equiv>` & balanced-frame aware, lowered to `.Semantic:Pattern` `Dc 594` & `Dc 599`..`Dc 607`), `u8` (`l/u8`/`view`), `T` (`l/T`/`seq/<T>`), and graph `Node`s:
-hasDigits = "item-42" =~ rx { ^ <[a..z]>+ '-' <digit>+ $ };
+let $hasDigits = "item-42" =~ rx { ^ <[a..z]>+ '-' <digit>+ $ };
 
 # Parses `key = 123` pairs over `s`/`dcs` using ratcheted `:sigspace` `rule` and ratcheted `token`, with inline typed `make` payloads or monomorphized `actions:`.
 grammar KeyValGrammar {
@@ -395,7 +397,7 @@ grammar KeyValGrammar {
 # Binary `over u8` grammar (`token` needs no `<ws>`; `rule` would require defining `token ws`).
 grammar PngSigGrammar over u8 {
     token TOP {
-        b"\x89PNG\r\n\x1a\n" $<width>=<u32be> $<height>=<u32be>
+        b"\x89PNG\r\n\x1a\n" b"\x00\x00\x00\x0dIHDR" $<width>=<u32be> $<height>=<u32be>
     }
 }
 
@@ -413,7 +415,7 @@ grammar SupersessionChain over Node {
     }
 }
 
-parsedKv = KeyValGrammar.parse("alpha = 10; beta = -3")?;
+let $parsedKv = KeyValGrammar.parse("alpha = 10; beta = -3")?;
 
 // COBOL-style computational `pic` types paired with nominal `brand` (`Dc 2223`), module-private `opaque`, structural `alias`, `.d.ts`-style literal unions + `keyof`/`Pick`, and `where` compile-time refinements:
 
@@ -434,7 +436,7 @@ let Usd $unitPrice = Usd(19.95d);
 const TaxRate $nyTax = TaxRate(0.0825d);
 let Usd $taxAmount = Usd(($unitPrice.unwrap() *? $nyTax.unwrap()).roundHalfEven/<"S9(7)V99">()?);
 let Usd $lineTotal = $unitPrice +? $taxAmount;
-formattedTotal = $lineTotal.formatPic("$$$,$$9.99CR");
+let $formattedTotal = $lineTotal.formatPic("$$$,$$9.99CR");
 
 # Sales input row using fixed-width `pic"X(8)"` / `pic"X(12)"` codes and nominal `Usd` amount.
 struct SaleRow {
@@ -476,33 +478,33 @@ report DeptSalesReport over SaleRow {
 }
 
 // UFCS `.to()` / `.to()?` (and `.to/<T>()`) invokes explicit conversion (`Dc 2562 "Convert value"`) with target-type deduction:
-salesRows = [
+let $salesRows = [
     SaleRow(region: "EAST".to()?, dept: "BOOKS".to()?, amount: Usd(19.95d)),
     SaleRow(region: "EAST".to()?, dept: "MUSIC".to()?, amount: Usd(42.50d))
 ];
-salesSummary = ($salesRows | DeptSalesReport)?;
+let $salesSummary = ($salesRows | DeptSalesReport)?;
 
 // Direct UTF-8 Unicode in `s` and `dcs` literals (`dcs"..."`, `dcs'...'`, `\u{HEX}`), single-scalar `dc'...'` / `dc"..."` literals, and deterministic software `std/float` (`_f64` checked-finite by default; `ieee*` for canonical-NaN/Inf):
-dcAsciiA = dc'a';
-dcPi = dc'π';
-dcNewline = dc"\n";
-dcBeginSay = dc"@256@";
-pureDcBanner = dcs"Café π \u{1F680} @256@";
+let $dcAsciiA = dc'a';
+let $dcPi = dc'π';
+let $dcNewline = dc"\n";
+let $dcBeginSay = dc"@256@";
+let $pureDcBanner = dcs"Café π \u{1F680} @256@";
 
-tauApprox = 3.141592653589793_f64 *? 2.0_f64;
-ieeeInfSample = ieeeDiv(1.0_f64, 0.0_f64);
+let $tauApprox = 3.141592653589793_f64 *? 2.0_f64;
+let $ieeeInfSample = ieeeDiv(1.0_f64, 0.0_f64);
 
 // Deterministic multi-core `parScope` (`spawn`/`join` & `l/ parallel from foreach` — pure `&`/`$` captures only, lowest-index error semantics, sequential WASM polyfill) vs. `Dc 2616` `std/sync` cross-job coordination (`Channel`, `HostLock.withLock` recorded in `WasmTraceEvent::CapabilityInteraction`):
 let u32 $parLeft, u32 $parRight from parScope {
-    tA = spawn { DoubleFoo::double(10_u32) };
-    tB = spawn { DoubleFoo::double(20_u32) };
+    const $tA = spawn { DoubleFoo::double(10_u32) };
+    const $tB = spawn { DoubleFoo::double(20_u32) };
     [$tA.join(), $tB.join()]
 };
-parSquares = l/ parallel from foreach (1_u32..=4_u32 as $k) {
+let $parSquares = l/ parallel from foreach (1_u32..=4_u32 as $k) {
     yield $k *? $k;
 };
 
-sharedCounter = HostLock::open/<u64>("demo/counter", initial: 0)?;
+let $sharedCounter = HostLock::open/<u64>("demo/counter", initial: 0)?;
 // `.transaction` commits updated `T` on `ok` and discards `&mut` changes on
 // `err`/`?` (whereas `.withLock` accepts only infallible closures):
 $sharedCounter.transaction((u64 &mut n): void throws error => {
@@ -622,12 +624,13 @@ v/void/unitChoice b/condition :: if /condition nop do ::.
 
 
 // ============================================================================
-// Extended EM3 Showcase: 6 Profiles (`Strict`), Contextual Ints, Units,
-// Recursive ADTs & `Cons`, `.copy()` / `.deepCopy()`, `impure with`,
-// `noalloc`, `linear`, Typed Indexing, `NonEmpty`, `NonZero*`, Proof-Checked
-// `!`, Active Patterns, `packed struct`, Compile-Time-Proven Contracts &
-// `unchecked` Opt-Out, `sel { ... }` / `.$(...)` `Selection`, Virtual Datalog,
-// Tier 2 DSLs, `prop` `private set`, `evalWith`, & Module-Level `test { ... }`
+// Extended EM3 Showcase: 7 Profiles (`Strict`, `SpeakableStrict`), Contextual
+// Ints, Units, Recursive ADTs & `Cons`, `.copy()` / `.deepCopy()`, `impure
+// with`, `noalloc`, `linear`, Typed Indexing, `NonEmpty`, `NonZero*`,
+// Proof-Checked `!`, Active Patterns, `packed struct`, Compile-Time-Proven
+// Contracts & `unverified` Opt-Out, `sel { ... }` / `.$(...)` `Selection`,
+// Virtual Datalog, Tier 2 DSLs, `mut fn` & `prop` `private set`, `evalWith`,
+// & Module-Level `test { ... }`
 // ============================================================================
 
 // Syntax profiles (optional `@pin(@l123@, ...)` precedes `@EM3Syntax(...)` on
@@ -637,20 +640,22 @@ v/void/unitChoice b/condition :: if /condition nop do ::.
 // optional trailing `Lang_*` modifiers from `formats/language.csv` such as
 // `Lang_En` or `Lang_Fr` default to `Lang_En`):
 // - `@EM3Syntax(Strict 3.0)`   is the canonical idiomatic subset of `Flexible`
-//   (one spelling per concept, disallows `_` `any` type, sole profile accepted
-//   directly by the Tier 1 StageR 3 compiler, and `Dc -> .em3` output target).
+//   (one spelling per concept, mandatory `$` on declarations, zero `\<newline>`
+//   elision, disallows `_` `any` type; `Core A`+`Core B` is the preliminary
+//   Tier 1 StageR 3 bootstrap subset, and `Strict` is `Dc -> .em3` output).
 // - `@EM3Syntax(Literate 3.0)` == `@EM3Syntax(Flexible 3.0)/*` (closes at EOF)
 // - `@EM3Syntax(Shell 3.0)`    == `@EM3Syntax(Flexible 3.0),,,` (stored files
 //   stay pure unless `impure with ...` is declared; interactive REPL prompts
 //   implicitly enable the session's host capabilities at top level)
 // - `@EM3Syntax(Template 3.0)` == `@EM3Syntax(Flexible 3.0)?>` (closes at EOF)
-// - `@EM3Syntax(Speakable 3.0 [Lang_*])` == `Flexible 3.0` + initial Semantic
-//   Vocabulary Mode (without a new lexical variable scope) + restricted spoken
-//   token repertoire, with 1-to-1 spoken correspondences and normative
-//   newline-independence across the body.
+// - `@EM3Syntax(Speakable 3.0 [Lang_*])` == `@EM3Syntax(Flexible 3.0)---`
+//   (starts in non-restrictive `Lang_*` semantic dictionary mode, matching
+//   `---`, `speakable`, `speakable { ... }`, and `t { ... }`).
+// - `@EM3Syntax(SpeakableStrict 3.0 [Lang_*])` is the punctuation-free,
+//   newline-independent spoken subset of `Speakable 3.0`.
 // Because Dc unifies `[string]` and `[document]`, `cat` in a Dc-native GUI
-// terminal renders rich interactive Dc frames directly, while inert raw token
-// inspection uses `inspectDcs` / `bat`.
+// terminal displays rich interactive Dc frames directly (with zero automatic
+// capability grant), while inert raw token inspection uses `inspectDcs` / `bat`.
 
 # Zero-variant uninhabited phantom tag distinguishing user IDs from doc IDs.
 enum UserTag {}
@@ -662,8 +667,8 @@ enum DocTag {}
 # and `EntityId/<DocTag>` cannot be mixed at compile time).
 brand EntityId/<Tag> = u64 deriving (Eq, Ord);
 
-userEntityId = EntityId/<UserTag>(42);
-docEntityId = EntityId/<DocTag>(42);
+let $userEntityId = EntityId/<UserTag>(42);
+let $docEntityId = EntityId/<DocTag>(42);
 
 # SI base length unit (auto-assigned a System-block `: @dc` identity).
 unit Meter;
@@ -683,7 +688,7 @@ fn computeSpeed/<unit L, unit T>(
     return $dist /? $elapsed;
 }
 
-runnerSpeed = computeSpeed(100.0_f64/<Meter>, 9.58_f64/<Second>)?;
+let $runnerSpeed = computeSpeed(100.0_f64/<Meter>, 9.58_f64/<Second>)?;
 
 # Recursive expression ADT using declaration-only `indirect` (CoW heap
 # indirection on recursive variants; leaf `Lit` stays unboxed; zero `Box(...)`
@@ -702,18 +707,18 @@ fn evalIntExpr(IntExpr &expr): i64 throws error {
     };
 }
 
-sampleAst = IntExpr::Add(IntExpr::Lit(0_i64), IntExpr::Lit(7_i64));
-sampleAstVal = evalIntExpr(&sampleAst)?;
+let $sampleAst = IntExpr::Add(IntExpr::Lit(0_i64), IntExpr::Lit(7_i64));
+let $sampleAstVal = evalIntExpr(&sampleAst)?;
 
 // Explicit `Box/<T>` remains available for heap-boxing large non-recursive
 // payloads (e.g. keeping a rare variant compact on the stack):
-boxedSaleRow = Box/<SaleRow>(
+let $boxedSaleRow = Box/<SaleRow>(
     SaleRow(region: "WEST".to()?, dept: "TOOLS".to()?, amount: Usd(9.99d))
 );
 
 // Typed persistent `Cons/<T>` linked lists (`O(1)` prepend and structural tail
 // sharing) complement contiguous `l/T` arrays and `(A, B)` tuples:
-consStack = cons(10_u32, cons(20_u32, Cons/<u32>::Nil));
+let $consStack = cons(10_u32, cons(20_u32, Cons/<u32>::Nil));
 
 # Sums the head and second element of a persistent `Cons/<u32>` list.
 fn sumTopTwoCons(Cons/<u32> &xs): u32 throws error {
@@ -724,7 +729,7 @@ fn sumTopTwoCons(Cons/<u32> &xs): u32 throws error {
     };
 }
 
-consTopSum = sumTopTwoCons(&consStack)?;
+let $consTopSum = sumTopTwoCons(&consStack)?;
 
 # Swaps the first two elements of single-level `&mut xs` in `O(1)` inside
 # `noalloc`: the `[$first, $second, ...]` pattern statically proves `len >= 2`,
@@ -752,12 +757,12 @@ fn detachSmallWindow(u8[] &largeBuf): u8[] {
 
 let u32[] $inPlaceNums = [1, 2, 3];
 swapFirstTwo(&mut inPlaceNums);
-detachedWindow = detachSmallWindow(&b"0123456789abcdef");
+let $detachedWindow = detachSmallWindow(&b"0123456789abcdef");
 
 # Routines are pure by default (pinned global-graph reads are referentially
 # transparent and pure); host effects require explicit `impure with ...`.
 fn appendAuditLine(s $entry): void throws error impure with fs, clock {
-    ($entry . "\n" -> "audit.log")?;
+    const _ = ($entry . "\n" -> "audit.log")?;
 }
 
 appendAuditLine("boot-check")?;
@@ -789,7 +794,7 @@ fn runLinearTxStep(u32 $delta): u64 throws error {
     return commitTx($tx) +? $validated.to/<u64>();
 }
 
-committedTxId = runLinearTxStep(2)?;
+let $committedTxId = runLinearTxStep(2)?;
 
 # Distinct index brand for Ada-style strongly-typed sequence indexing.
 brand SlotIdx = u64 deriving (Eq, Ord);
@@ -805,7 +810,7 @@ fn headAndSlot(
     return (&nums[0], &labels[$idx]);
 }
 
-nonEmptySample = nonEmpty(10_u32, [20_u32, 30_u32]);
+let $nonEmptySample = nonEmpty(10_u32, [20_u32, 30_u32]);
 
 # Module-opaque natural number exposing an F# Active Pattern view without
 # leaking its private `u64` representation outside this module.
@@ -840,8 +845,8 @@ fn describeParity(ParityNat $n): s {
     };
 }
 
-parityLabel = describeParity(ParityNat(9));
-resolvedPort = configuredPortOrDefault(&r/[]);
+let $parityLabel = describeParity(ParityNat(9));
+let $resolvedPort = configuredPortOrDefault(&r/[]);
 
 # Ada/Erlang-style bit-level `packed struct` layout (compile-time bit-width
 # check; Tier 2 EM3 generates total `.decode(view)` and `.encode()` codecs).
@@ -851,19 +856,19 @@ packed struct PacketHdr endian big {
     u16 $payloadLen;
 }
 
-decodedHdr = PacketHdr::decode(viewFromBytes(b"\x45\x00\x28"))?;
-encodedHdrBytes = $decodedHdr.encode();
+let $decodedHdr = PacketHdr::decode(viewFromBytes(b"\x45\x00\x28"))?;
+let $encodedHdrBytes = $decodedHdr.encode();
 
 # Design-by-Contract: bare `requires`, `ensures`, `invariant`, and `decreases`
 # require compile-time formal proof by default (exact `.to/<int>()` math in
 # spec clauses proves Gauss's closed form and `+!` overflow freedom), while
-# `unchecked ensures` opts out to `test`-time runtime checking.
+# `unverified ensures` opts out to `test`-time runtime checking.
 fn verifiedPrefixSum(u32 $n): u64 noalloc
     requires { $n <= 1000 }
     ensures ($sum) {
         $sum.to/<int>() * 2_int == $n.to/<int>() * ($n.to/<int>() + 1_int)
     }
-    unchecked ensures ($sum) { $sum <= 500500 }
+    unverified ensures ($sum) { $sum <= 500500 }
 {
     let u64 $acc = 0;
     let u32 $i = 0;
@@ -881,7 +886,7 @@ fn verifiedPrefixSum(u32 $n): u64 noalloc
     return $acc;
 }
 
-provenTenSum = verifiedPrefixSum(10);
+let $provenTenSum = verifiedPrefixSum(10);
 
 // Compile-time Dc tree selectors (`sel { ... }` in `Strict 3.0`, jQuery-style
 // `.$(...)` shorthand in `Flexible 3.0`) & unified `Selection/<T>` operating
@@ -912,12 +917,12 @@ const code[] $matchedRoutineAsts = `{
 # local/team clusters or evaluated on demand with identical query semantics).
 derive wordOccurrences(Node $doc) {
     foreach (splitWords(nodeContent($doc)) as ($wordNode, u64 $offset)) {
-        stmt = yield (containsWord, $doc, $wordNode);
+        const $stmt = yield (containsWord, $doc, $wordNode);
         yield (atPosition, $stmt, $offset);
     }
 }
 
-worldMatches = query {
+let $worldMatches = query {
     $occStmt = (containsWord, $abc, $wordNode),
     (atPosition, $occStmt, u64 $byteOffset)
 };
@@ -929,24 +934,24 @@ use std/math/sym: sym, rules, rewriteSym.
 use std/chart: Chart, seriesBar.
 use std/draw: Drawing, rectShape.
 
-salesTable = Table::fromRows($salesRows);
-projectedSheet = sheet {
+let $salesTable = Table::fromRows($salesRows);
+let $projectedSheet = sheet {
     source: $salesTable;
     column withTax = $amount +? Usd(1.00d);
 };
 
-trigIdentity = sym { sin($theta) ^ 2 + cos($theta) ^ 2 };
-pythagoreanRule = rules { sin($x) ^ 2 + cos($x) ^ 2 => 1 };
-simplifiedSym = rewriteSym(&trigIdentity, &pythagoreanRule);
+let $trigIdentity = sym { sin($theta) ^ 2 + cos($theta) ^ 2 };
+let $pythagoreanRule = rules { sin($x) ^ 2 + cos($x) ^ 2 => 1 };
+let $simplifiedSym = rewriteSym(&trigIdentity, &pythagoreanRule);
 
-salesChart = Chart::bar(
+let $salesChart = Chart::bar(
     data: $salesTable,
     x: "dept",
     y: "amount",
     width: 320_u32/<Pixel>,
     height: 180_u32/<Pixel>
 );
-badgeDrawing = Drawing::canvas(
+let $badgeDrawing = Drawing::canvas(
     width: 64_u32/<Pixel>,
     height: 24_u32/<Pixel>,
     shapes: [
@@ -954,9 +959,10 @@ badgeDrawing = Drawing::canvas(
     ]
 );
 
-# Class demonstrating `privaset` (`private(set)`) on a field and an explicit
+# Class demonstrating `privaset` (`private(set)`) on a field, an explicit
 # `prop` with `private set` (publicly readable as `$g.level`, writable only
-# inside `BoundedGauge`'s own methods; `pure`, infallible, non-`&mut`).
+# inside `BoundedGauge`'s own methods; `pure`, infallible, non-`&mut`), and
+# explicit `pub mut fn` receiver mutability called via `(&mut gauge).bump(...)`.
 class BoundedGauge {
     pub privaset u32 $rawLevel;
 
@@ -973,12 +979,14 @@ class BoundedGauge {
         }
     }
 
-    pub fn bump(u32 $delta): void {
+    pub mut fn bump(u32 $delta): void {
         $this.level = wrapAdd($this.rawLevel, $delta);
     }
 }
 
-gaugeSample = BoundedGauge(120).level;
+let BoundedGauge $gauge = BoundedGauge(90);
+(&mut gauge).bump(20);
+let $gaugeSample = $gauge.level;
 
 # Effect- and `noalloc`-annotated function type (`fn(u32): u32 noalloc` rejects
 # closures that allocate or request `impure` capabilities).
@@ -986,7 +994,7 @@ fn applyNoallocOp(fn(u32): u32 noalloc $op, u32 $x): u32 noalloc {
     return $op($x);
 }
 
-doubledNoalloc = applyNoallocOp(
+let $doubledNoalloc = applyNoallocOp(
     (u32 $v): u32 noalloc => { wrapAdd($v, $v) },
     9
 );
@@ -1004,7 +1012,9 @@ $sharedCounter.withLockPersistOnError((u64 &mut n): void throws error => {
 
 let u64 $firstThreeEvensSum = 0;
 let u32 $takenEvens = 0;
-foreach ($lazyEvens as $ev)? {
+foreach ($lazyEvens as $ev)?
+    invariant { $takenEvens < 3 }
+{
     $firstThreeEvensSum = $firstThreeEvensSum +? $ev;
     $takenEvens = $takenEvens +! 1;
     if ($takenEvens >= 3) {
@@ -1051,11 +1061,11 @@ fn renderBanner(s $title, bool $short): out s {
     " - ready";
 }
 
-fallibleDoublesSeq = seq from foreach (0_u64.. as $idx) {
+let $fallibleDoublesSeq = seq from foreach (0_u64.. as $idx) {
     yield $idx *? 2;
 };
-thirdFallibleDouble = $fallibleDoublesSeq[3]!;
-unwrappedThirdDouble = $fallibleDoublesSeq[3]!? +? $thirdFallibleDouble?;
+let $thirdFallibleDouble = $fallibleDoublesSeq[3]!;
+let $unwrappedThirdDouble = $fallibleDoublesSeq[3]!? +? $thirdFallibleDouble?;
 
 # Lazy 3-arg expression conditional `iif` (`Flexible 3.0` / `Speakable 3.0`),
 # lowering to `Dc 2448` without evaluating the unselected branch.
@@ -1085,20 +1095,20 @@ fn speakableKuMathDemo(u32[] &pair): u32 throws error {
 // `dechar`, mandatory `disi .. diyend`, `scinum` / `point`, lowercase by
 // default, `cap` / `caps .. par`, paired optional visual quotes, & `var` /
 // `interp` strictly in interpolated spans):
-spelledUpperCode = spelled string caps zulu romeo par strend;
-spelledPlainDc =
+let $spelledUpperCode = spelled string caps zulu romeo par strend;
+let $spelledPlainDc =
     spelled plainst' cap zulu romeo disi three two zero diyend 'strend;
-spelledFmtDc =
+let $spelledFmtDc =
     spelled plainst cap zulu romeo disi format six five eight diyend strend;
-spelledPiAlpha =
+let $spelledPiAlpha =
     spelled disistring disi uni three charlie zero diyend alfa strend;
-wordPlainDcs = plaindisi' capfirst cafe 'strend;
-literalPlainVar = plainst var who strend;
-spelledBytes = spelled bytest" caps oscar kilo par "strend;
-spokenCharA = dechar alfa;
-spokenPiDc = disi uni 3c0 diyend;
-spokenMilli = f64 1.5 scinum neg 3;
-spokenHalfRat = rat 1 point 5;
+let $wordPlainDcs = plaindisi' capfirst cafe 'strend;
+let $literalPlainVar = plainst var who strend;
+let $spelledBytes = spelled bytest" caps oscar kilo par "strend;
+let $spokenCharA = dechar alfa;
+let $spokenPiDc = disi uni 3c0 diyend;
+let $spokenMilli = f64 1.5 scinum neg 3;
+let $spokenHalfRat = rat 1 point 5;
 
 # Escaped multi-word spoken identifier (`ident ... endident` <-> `$customer@u20@count`).
 const u32 var ident customer count endident = 7_u32;
@@ -1115,7 +1125,7 @@ fn formatSpokenTag(s $who): s {
 // `capfirst`, `lowfirst`, `caps`, `capeach`, `caseunder`, `casethrough`,
 // `casejoin`, `casecamel`, `casepasc`, `lit <word>`, plus `par daun` / `dato`
 // elegant variation on stacked `par`s; also callable as general code verbs):
-talonWordCases = [
+let $talonWordCases = [
     string cap foo strend,
     string caps foo bar par strend,
     string capfirst foo strend,
@@ -1166,22 +1176,23 @@ do
     return newtup var resolved var fmtchar var tag par stop
 end
 
-# Demonstrates two-pass in-sentence lexical-atom `daun`/`dato` (`-1`) > `dipre`
-# (`-2`) ditto tokens (`17_u32 daun` -> `17_u32 17_u32` vs. two-atom
-# `u32 17 dipre daun` -> `u32 17 u32 17` and `var x dipre daun` -> `var x var x`),
-# one-off `` `word `` Speakable-vocabulary lookups in ordinary code mode
-# (`` `handbook ``, `` `well-wish ``, `` `is(...) ``—disjoint from `` `{ ``
-# quasi-quotes), and full Semantic Vocabulary Mode opt-ins (`speakable { ... }`,
-# `---`..`---`, and single-statement `verb-,`).
+# Demonstrates two-pass in-sentence spoken-atom `daun`/`dato` (`-1`) > `dipre`
+# (`-2`) ditto tokens (`u32 17 dipre daun` -> `u32 17 u32 17` and
+# `var x dipre daun` -> `var x var x`, while symbolic mixtures like `17_u32 daun`
+# are rejected), one-off `` `word `` Speakable-vocabulary lookups in ordinary
+# code mode (`` `handbook ``, `` `well-wish ``, `` `is(...) ``—disjoint from
+# `` `{ `` quasi-quotes), and Speakable Mode opt-ins (`speakable { ... }`,
+# `---`..`'''`, and single-statement `verb-,`).
 fn semanticVocabDemo(u32 $x): (u32, u32, s) throws error {
     const u32 $doubled = addku var x dipre daun par stop
-    const u32 $thirtyFour = addsu 17_u32 daun par +! addsu u32 0 dipre dato par;
+    const u32 $thirtyFour =
+        addsu u32 17 dipre daun par +! addsu u32 0 dipre dato par;
     const _ = (`handbook, `well-wish, `is(`handbook, `good));
     const s $prose = renderVocabGreeting();
     return ($doubled, $thirtyFour, $prose);
 }
 
-# Emits semantic prose using `speakable { ... }`, `---`..`---`, and `verb-,`.
+# Emits semantic prose using `speakable { ... }`, `---`..`'''`, and `verb-,`.
 fn renderVocabGreeting(): out s {
     doing-, see I you, friend-stranger.
     is-, daun noun Foobar handbook par good.
@@ -1200,13 +1211,14 @@ fn renderVocabGreeting(): out s {
     is that good.
     echo,- bare-shell-from-speakable
     formatSpokenTag("Ronald");
-    ---
+    '''
 }
 
-spokenSelectedBtns =
+let $spokenSelectedBtns =
     callon var sampleUiTree select sel do selchi vbox button end par;
-boolean $hasSpeakableRx = patmatch "abc" rx do onemore subrule alpha end par;
-pipedWordCap = (string hello strend pipe cap);
+let boolean $hasSpeakableRx =
+    patmatch "abc" rx do onemore subrule alpha end par;
+let $pipedWordCap = (string hello strend pipe cap);
 
 # Seed constant spliced into `$spokenQuote` via 1-operand `unquote`.
 const u32 $fiveForQuote = 5_u32;
@@ -1248,17 +1260,16 @@ fn totalRowAmounts(SaleRow[] $rows): Usd throws error {
     return $sum;
 }
 
-eastSalesTotal = totalRowAmounts(
+let $eastSalesTotal = totalRowAmounts(
     filterRegionRows($salesRows, "EAST".to()?)
 )?;
 
-# `: lazyout T[]` structured-`SIGPIPE` return-stream producer: unlike `: out`
-# (which preserves eager error/effect completion when side-effecting or fallible,
-# while pure/infallible `: out` may optionally stop early as an unobservable
-# optimization), `: lazyout` explicitly permits stopping early at a deterministic
-# emission boundary on partial consumption even when `impure` or `throws`,
-# running `defer` / `Drop` cleanups cleanly.
-fn infiniteHeartbeatIds(): lazyout u32[] throws error impure with clock {
+# `: out stream/<T>` single-pass `Affine` producer (`stream/<u32, error> impure
+# with clock`): unlike value-semantic `: out Seq` (whose early stop requires
+# `pure`, infallible, `decreases`-proven routines), `: out stream/<T>` returns a
+# move-only `stream` carrying suspended error/effect types and unwinds cleanly
+# along a deterministic `defer` / `Drop` early-close path when dropped early.
+fn infiniteHeartbeatIds(): out stream/<u32> throws error impure with clock {
     defer { /* runs cleanly if downstream consumer stops early */ }
     let u32 $tick = 1;
     while (true) {
@@ -1268,7 +1279,7 @@ fn infiniteHeartbeatIds(): lazyout u32[] throws error impure with clock {
     }
 }
 
-firstTwoHeartbeats = takeBoundedPrefix(infiniteHeartbeatIds()?, 2)?;
+let $firstTwoHeartbeats = l/ from? infiniteHeartbeatIds().take(2);
 
 # `std/io` `Affine` `Reader/<u32[]>` chunked pull cursor (safe to drop early on
 # `break;`) paired with `Linear` `VecWriter/<u32>` (`errdefer` abort on `?`
@@ -1294,11 +1305,11 @@ fn takeBoundedPrefix(u32[] $items, u64 $limit): u32[] throws error {
     return $w.finish()?;
 }
 
-boundedPrefixSample = takeBoundedPrefix([10_u32, 20_u32, 30_u32, 40_u32], 2)?;
+let $boundedPrefixSample = takeBoundedPrefix([10_u32, 20_u32, 30_u32, 40_u32], 2)?;
 
 # Module-level fault-allowed `test [label] { ... }` block (preserved in
 # `.ctbnodes`, stripped from production codegen; white-box access to private
-# items, `Secret::fromTestLiteral`, `assertEq`, and `unchecked` contract runs).
+# items, `Secret::fromTestLiteral`, `assertEq`, and `unverified` contract runs).
 test showcase_contracts_and_types {
     assertEq(evalIntExpr(&sampleAst)?, 7_i64);
     assertEq($consTopSum, 30);
@@ -1405,16 +1416,16 @@ test showcase_contracts_and_types {
     assertEq(secretByteCount(&!testSecret), 13);
 }
 
-// Zero-width `\<newline>` (`\n`, `\r`, `\r\n`, `U+0085` NEL) line continuation
-// (`Dc 253 "Split source line here"`): elided completely as 0 characters
-// outside single-line comments so >79-column unbreakable strings, URLs,
-// identifiers, and tight `Foo|Bar` types split cleanly across physical lines,
-// plus `\'`, `\\`, and `\<newline>` in single-quoted `'...'` strings:
-elidedDoubleStr = "a\
+// `Flexible 3.0`-only zero-width `\<newline>` (`\n`, `\r`, `\r\n`, `U+0085`
+// NEL) line continuation (`Dc 253 "Split source line here"`, disallowed in
+// `Strict 3.0` where strings concatenate via spaced ` . `): elided completely
+// as 0 characters outside single-line comments, plus `\'`, `\\`, and
+// `\<newline>` in single-quoted `'...'` strings:
+let $elidedDoubleStr = "a\
 b";
-elidedSingleStr = 'it\'s C:\\dir\
+let $elidedSingleStr = 'it\'s C:\\dir\
 /file';
-Foo|\
+let Foo|\
 Bar $tightWrappedAlt = Foo(3);
 
 // StageR / Speakable verb forms `get`, `slice`, `head`, and Lisp `car` / `cdr`
@@ -1454,7 +1465,7 @@ fn listDequeOpsDemo(): (u32, u32, u32, u32, u32) throws error {
     return ($front, $back, $headElem, $lastElem, $afterFirst.first()?);
 }
 
-dequeSummary = listDequeOpsDemo()?;
+let $dequeSummary = listDequeOpsDemo()?;
 
 # Lisp `.car()` and `.cdr()` aliases in `Flexible 3.0` on `Cons/<T>` and
 # 2-tuple dotted pairs `(A, B)`.
@@ -1466,7 +1477,7 @@ fn lispCarCdrDemo(Cons/<u32> &cells): (u32, u32, s, u32) throws error {
     return ($firstCell, $secondCell, $dottedPair.car(), $dottedPair.cdr());
 }
 
-lispCarCdr = lispCarCdrDemo(&consStack)?;
+let $lispCarCdr = lispCarCdrDemo(&consStack)?;
 
 // Scheme / Lisp S-expression parenthesization, indentation, and purely
 // functional higher-order idioms in `Flexible 3.0` (currying, function
@@ -1551,4 +1562,4 @@ lispCarCdr = lispCarCdrDemo(&consStack)?;
         /tripleThenAddTen
         (schemeFilterCons? /isEvenU32 /nums)))))
 
-schemeTotal = (schemeStyleDemo? 5_u32);
+let $schemeTotal = (schemeStyleDemo? 5_u32);
