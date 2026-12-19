@@ -1,6 +1,6 @@
 #!/usr/bin/env ctoolbox
 @pin(@l8590018002@)
-@EM3Syntax(SpeakableStrict 3.0)
+@EM3Syntax(SpeakableOnly 3.0)
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /*
 This file is part of Collective Toolbox, a database and document workspace and utilities.
@@ -21,15 +21,15 @@ with this program.  If not, see <https://www.gnu.org/licenses/>.
 */
 
 filedoc
-    standalone pure speakablestrict 3 point 0 conformance fixture exercising
+    standalone pure speakableonly 3 point 0 conformance fixture exercising
     pinned lexicon framing spoken whole file parameters and capabilities
     module imports nested generics fixed arrays typed sequence indexing
-    higher order functions ku and su propagation borrowing and single level
-    noalloc mut slices sequence patterns word level and spelled literals
-    semantic prose with that hygienic macros generalized grammars target mode
-    switches without closer keywords out stream streaming and spoken shell
-    commands with zero body punctuation even if all newlines and indentation
-    are collapsed to single spaces
+    dynamic any containers higher order functions ku and su propagation
+    borrowing and single level noalloc mut slices sequence patterns word level
+    and spelled literals semantic prose with that hygienic macros generalized
+    grammars target mode switches without closer keywords out stream streaming
+    and spoken shell commands with zero body punctuation even if all newlines
+    and indentation are collapsed to single spaces
     lit enddoc
 enddoc
 
@@ -95,7 +95,7 @@ do
         const u32 var stepped ku call var stepfn var item par stop
         const u32 var doubled addku that daun par stop
         yield var doubled stop
-    end par stop
+    end stop
     const u32 var baseline addsu u32 17 dipre dato par stop
     const u64 var wide tua var baseline stop
     const u32 var back conku u32 var wide stop
@@ -208,7 +208,7 @@ grammar auditkvgrammar do
         action do
             make dictfrom foreach capvar pairs as var p do
                 yield get var p 0 par get var p 1 par stop
-            end par stop
+            end stop
         end
     end
     rule pair returns tuptype string i64 par do
@@ -249,9 +249,12 @@ do
         spelled disistring
             caps alfa disi two five six diyend par
         strend stop
+    const listof any var anypair
+        list u32 1 string ok strend par stop
     const wild var litplain stop
     const wild var okbytes stop
     const wild var badge stop
+    const wild var anypair stop
     return string
         capfirst report for casejoin var who dechar colon par
         interp addsu var total 0 par endinterp
@@ -287,7 +290,7 @@ do
         const listof u32 var ticks
             listfromku
                 callon call heartbeatstream par take tua var limit par
-            par stop
+            stop
         const string var summary
             formatspokenaudit
                 var prefix

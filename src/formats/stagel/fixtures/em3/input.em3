@@ -129,8 +129,8 @@ class DoubleFoo extends Foo {
         throw new ExampleException();
     }
 
-    static fn double(u32 $v): u32 {
-        new self($v).doubledVal
+    pub static fn double(u32 $v): u32 {
+        new Self($v).doubledVal
     }
 }.
 
@@ -157,13 +157,13 @@ let $caughtVal = try {
     1_u32
 };
 
-// Uniform Function Call Syntax (UFCS): any free function is callable as a method on its first parameter's type (`()` required; member/free-function collisions require explicit `use ... as ...` aliasing; `&mut` receivers stay explicit; post-call `?` on dot/paren calls):
+// Uniform Function Call Syntax (UFCS): any free function is callable as a method on its first parameter's type (`()` required; member/free-function collisions require explicit `use ... as ...` aliasing; `Strict` requires explicit `(&mut mutableFoo).addToFoo(...)` while `Flexible` also allows `$mutableFoo.addToFoo(...)` on mutable `let` bindings; post-call `?` on dot/paren calls):
 let $ufcsSum = 5_i32.truncRem(3_i32)?;
 let $ufcsGreeting = $wholeFileParameter.formatGreeting(false);
 (&mut mutableFoo).addToFoo(&extraFoo)?;
 
-// Arrow function syntax (explicit parameter types); spaced postfix `:>` allocates/persists an anonymous `Node` in the active live graph (`impure with graph`):
-let $double = (u32 $x): Node impure with graph => { DoubleFoo::double($x) :>. }.
+// Arrow function syntax (explicit parameter types); spaced postfix `:>` allocates/persists an anonymous `Node` in the active live graph (`result/<Node, error>` under `impure with graph`, unwrapped via `:>?`):
+let $double = (u32 $x): Node throws error impure with graph => { DoubleFoo::double($x) :>? }.
 
 # Distinct alternative class for `Foo|Bar` (`Dc 516` alternative type).
 class Bar {}
@@ -218,12 +218,13 @@ let &temp = "Never copy this.";
 let Secret/<s> $apiSecret = readEnvSecret("DEMO_TOKEN")?;
 relet &!temp = &!apiSecret;
 
-// Trailing `&` binds at the statement level, spawning an isolated execution session, returning `Job/<T, E>`, and updating `$%` (script-local job ID assigned deterministically in spawn order) and `$!` (kernel-assigned execution-session ID, never a host OS PID). Parenthesize `(expr &)` to capture the `Job` handle itself (instead of binding a deferred `$~` value); because `double` is infallible (`Job/<Node, never>`), `$sixtySixJob.wait()` returns `Node` directly without `?`:
-let $sixtySixJob = ($double(33_u32) &);
+// Trailing `&` binds at the statement level, spawning an isolated execution session, returning `Job/<T, E>`, and updating `$%` (script-local job ID assigned deterministically in spawn order) and `$!` (kernel-assigned execution-session ID, never a host OS PID). Parenthesize `(expr &)` to capture the `Job` handle itself (instead of binding a deferred `$~` value); because `DoubleFoo::double` is infallible (`Job/<u32, never>`), `$sixtySixJob.wait()` returns `u32` directly without `?` (whereas fallible `$double(33_u32) &` yields `Linear` `Job/<Node, error>` requiring `.wait()?`):
+let $sixtySixJob = (DoubleFoo::double(33_u32) &);
 
 let $jobId = $%
 let $sessionPid = $!
-let $sixtySixNode = $sixtySixJob.wait();
+let $sixtySixVal = $sixtySixJob.wait();
+let $sixtySixNode = ($double(33_u32) &).wait()?;
 
 // Backgrounding a `let` statement (`let s $~res = expr &` == `(let s $~res = expr) &`) requires the `$~` deferred sigil at both declaration and read sites so blocking-on-read variables are visually explicit:
 ,,,
@@ -320,11 +321,11 @@ makeFile: if (!$writtenOnce) {
 }
 10: LET U32 $FIVE = 5_U32.
 
-// Note that making a file returns `result/<File, error>` (where `File` is typically backed by a data `Node` + directory link statements in the workspace graph): Code mode requires explicit `?` (auto-`?` is specific to `Shell` mode, such as `echo, a -> "example.txt"` or inside `,,,`), while `Flexible` allows silently discarding the unwrapped `Ordinary` `File` value without `const _ = ...` (`Strict` requires `const _ = (...)?;`).
+// Note that making a file returns `result/<File, error>` (where `File` is typically backed by a data `Node` + directory link statements in the workspace graph): Code mode requires explicit `?` (auto-`?` is specific to `Shell` mode, such as `echo, a -> "example.txt"` or inside `,,,`), while `Flexible` allows implicitly discarding the unwrapped `Ordinary` `File` value without `const _ = ...` (optionally warnable via lint; `Strict` requires `const _ = (...)?;`).
 (echo "a" -> "example.txt")?;
 
-// Creates an anonymous node in the current graph with no path via spaced postfix `:>`:
-let Node $abc = "abc" :>;
+// Creates an anonymous node in the current graph with no path via spaced postfix `:>` (`result/<Node, error>`, unwrapped via `:>?`):
+let Node $abc = "abc" :>?;
 
 // `cmd,` enters single-command shell bare-string mode outside Speakable (while inside Speakable `cmd,-` enters shell mode because trailing `,` is sugar for `voc`), `cmd'` flips back to code mode, and `,,,`..`'''` switches multi-line shell bareword mode:
 mkdir, subdir?; cd, subdir?
@@ -561,8 +562,8 @@ v/i32/signBucket i32/x
 : Concatenates two `u32` lists.
 v/l/u32/appendU32 l/u32/a l/u32/b
     test concatenates two lists
-        in l/u32: u32:0 u32:1 :: l/u32: u32:2 u32:3 ::
-        out l/u32: u32:0 u32:1 u32:2 u32:3 ::
+        in l/u32: u32:0 u32:1 } l/u32: u32:2 u32:3 }
+        out l/u32: u32:0 u32:1 u32:2 u32:3 }
     concat l/u32/a l/u32/b.
 
 : Splits and rejoins byte slices around `sep`.
@@ -593,7 +594,7 @@ v/u32/lexicalCapture u32/initial
         in u32:7
         out u32:9
     let u32/captured u32/initial.
-    const v/u32/readCaptured :: u32/captured.
+    const v/u32/readCaptured } u32/captured.
     const v/u32/callFromSibling
         const u32/callerLocal u32:99.
         readCaptured.
@@ -609,25 +610,25 @@ v/b/tailFirst b/stop
     if b/stop true tailSecond true.
 
 : Mutual tail-call partner for `tailFirst`.
-v/b/tailSecond b/stop :: if b/stop false tailFirst true.
+v/b/tailSecond b/stop } if b/stop false tailFirst true.
 
 : let, set, and foreach return unit of type void; the final expression returns
 : the copied list.
 v/l/u32/copyList l/u32/items
     test copies list snapshot
-        in l/u32: u32:2 u32:3 ::
-        out l/u32: u32:2 u32:3 ::
-    let l/u32/copied l/u32: ::.
+        in l/u32: u32:2 u32:3 }
+        out l/u32: u32:2 u32:3 }
+    let l/u32/copied l/u32: }.
     foreach u32/elem: l/u32/items
-        set l/u32/copied concat l/u32/copied l/u32: u32/elem ::.
+        set l/u32/copied concat l/u32/copied l/u32: u32/elem }.
     l/u32/copied.
 
-: nop and empty do blocks return unit of type void.
-v/void/unitChoice b/condition :: if /condition nop do ::.
+: nop and one-armed if return unit of type void.
+v/void/unitChoice b/condition } if /condition nop.
 
 
 // ============================================================================
-// Extended EM3 Showcase: 7 Profiles (`Strict`, `SpeakableStrict`), Contextual
+// Extended EM3 Showcase: 7 Profiles (`Strict`, `SpeakableOnly`), Contextual
 // Ints, Units, Recursive ADTs & `Cons`, `.copy()` / `.deepCopy()`, `impure
 // with`, `noalloc`, `linear`, Typed Indexing, `NonEmpty`, `NonZero*`,
 // Proof-Checked `!`, Active Patterns, `packed struct`, Compile-Time-Proven
@@ -654,8 +655,9 @@ v/void/unitChoice b/condition :: if /condition nop do ::.
 // - `@EM3Syntax(Speakable 3.0 [Lang_*])` == `@EM3Syntax(Flexible 3.0)---`
 //   (starts in non-restrictive `Lang_*` semantic dictionary mode, matching
 //   `---`, `speakable`, `speakable { ... }`, and `t { ... }`).
-// - `@EM3Syntax(SpeakableStrict 3.0 [Lang_*])` is the punctuation-free,
-//   newline-independent spoken subset of `Speakable 3.0`.
+// - `@EM3Syntax(SpeakableOnly 3.0 [Lang_*])` is the punctuation-free,
+//   newline-independent spoken profile of `Speakable 3.0` (`Flexible` power,
+//   disallowing non-speakable symbolic tokens).
 // Because Dc unifies `[string]` and `[document]`, `cat` in a Dc-native GUI
 // terminal displays rich interactive Dc frames directly (with zero automatic
 // capability grant), while inert raw token inspection uses `inspectDcs` / `bat`.
@@ -999,7 +1001,8 @@ class BoundedGauge {
 }
 
 let BoundedGauge $gauge = BoundedGauge(90);
-(&mut gauge).bump(20);
+$gauge.bump(5); // `Flexible` auto-borrows `&mut` on mutable `let` bindings
+(&mut gauge).bump(15); // `Strict`-compatible explicit `&mut` receiver
 let $gaugeSample = $gauge.level;
 
 # Effect- and `noalloc`-annotated function type (`fn(u32): u32 noalloc` rejects
@@ -1135,10 +1138,11 @@ fn formatSpokenTag(s $who): s {
     "strend;
 }
 
-// Non-spelled word-level `string ... strend` & Talon text-case verbs (`cap`,
-// `capfirst`, `lowfirst`, `caps`, `capeach`, `caseunder`, `casethrough`,
-// `casejoin`, `casecamel`, `casepasc`, `lit <word>`, plus `par daun` / `dato`
-// elegant variation on stacked `par`s; also callable as general code verbs):
+// Non-spelled word-level `string ... strend` & Talon-inspired text-case verbs
+// (`cap`, `capfirst`, `lowfirst`, `caps`, `capeach`, `caseunder`,
+// `casethrough`, `casejoin`, `casecamel`, `casepasc`, `lit <word>`, plus `par
+// daun` / `dato` elegant variation on stacked `par`s; also callable as general
+// code verbs):
 let $talonWordCases = [
     string cap foo strend,
     string caps foo bar par strend,

@@ -108,11 +108,11 @@ At file top level, all declarations are immutable (`let` and `set` are local-blo
 
 | Declaration Scope & Form | Visibility | Graph Node Allocation |
 | :--- | :--- | :--- |
-| **Nested `const v/RET/name ...` or inline `v/RET PARAM* :: BODY :: ARG*`** (inside a verb or `do ... ::` block) | Enclosing block / call site | **No separate entity Dc** (compiled inside enclosing verb's `Dc 2240 "Begin routine"`..`Dc 2241 "End routine"` value node; shares lexical frame) |
+| **Nested `const v/RET/name ...` or StageR 3 inline `v/RET PARAM* } BODY } ARG*`** (inside a verb or indented block) | Enclosing block / call site | **No separate entity Dc** (compiled inside enclosing verb's `Dc 2240 "Begin routine"`..`Dc 2241 "End routine"` value node; shares lexical frame) |
 | **Top-level `v/...`** | File-private | **Dedicated System-region entity Dc (`l<id>`)**: `Dc 611 "Canonical decomposition"` -> pure anonymous `Dc 2240 "Begin routine"`..`Dc 2241 "End routine"` value node (using `Dc 2242 "Enclosing routine"` `rec` for self-calls), uncontextualized `Dc 584 "Has a"` `Dc 574 "Programmatic identifier"`, `Dc 598 "Is associated with"` `Dc 1963 "EM3 Module Path"` namespace node, optional `Dc 573 "Description"` (doc comments), and optional `Dc 1942 "Routine test suite"` -> `Dc 2206 "Begin routine test block"`..`Dc 2207 "End routine test block"` |
-| **Top-level `const TYPE/name ...` or `struct NAME :: ...`** | File-private | **Dedicated System-region Dc (`l<id>`)** (`Dc 586 "Is an instance of"` `Dc 615 "Enclosing document"` `<type>` for values or `Dc 2673 "Built-in type identifier: Struct"` for structs, plus `Dc 611 "Canonical decomposition"`) |
+| **Top-level `const TYPE/name ...` or `struct NAME: ...`** | File-private | **Dedicated System-region Dc (`l<id>`)** (`Dc 586 "Is an instance of"` `Dc 615 "Enclosing document"` `<type>` for values or `Dc 2673 "Built-in type identifier: Struct"` for structs, plus `Dc 611 "Canonical decomposition"`) |
 | **Top-level `pub v/...`** | Exported from `ns` | **Dedicated System-region entity Dc (`l<id>`)**: `Dc 611 "Canonical decomposition"` -> pure anonymous `Dc 2240 "Begin routine"`..`Dc 2241 "End routine"` value node, `Dc 584 "Has a"` `Dc 574 "Programmatic identifier"` qualified by `Dc 646 "In context of"` `Dc 1963 "EM3 Module Path"` namespace node, optional `Dc 573 "Description"`, and optional `Dc 1942 "Routine test suite"` -> `Dc 2206`..`Dc 2207` |
-| **Top-level `pub TYPE/name ...` or `pub struct NAME :: ...`** | Exported from `ns` | **Dedicated System-region Dc (`l<id>`)** + `Dc 584 "Has a"` `Dc 574 "Programmatic identifier"` qualified by `Dc 646 "In context of"` `Dc 1963 "EM3 Module Path"` namespace node |
+| **Top-level `pub TYPE/name ...` or `pub struct NAME: ...`** | Exported from `ns` | **Dedicated System-region Dc (`l<id>`)** + `Dc 584 "Has a"` `Dc 574 "Programmatic identifier"` qualified by `Dc 646 "In context of"` `Dc 1963 "EM3 Module Path"` namespace node |
 | **Top-level `pub dc/<id> ...`** (or `<id>_*.sl3` root file) | Exported / Global Dc | **Attaches `Dc 614 "Semantic decomposition"` (for routines -> `Dc 2240`..`Dc 2241` plus optional `Dc 1942` -> `Dc 2206`..`Dc 2207`) or `Dc 611 "Canonical decomposition"` to pre-assigned Short/Format Dc `<id>`** |
 
 #### Auto-Assigned `: @dc <shorthand>` Directive Comments
@@ -155,7 +155,7 @@ v/RETURN/name TYPE/param1 TYPE/param2 ...
 - **Fixed-arity exact-parameter-type implementation dispatch & single-definition constant names**:
   - Multiple top-level (`v/...` / `pub v/...`) or `use`-imported routines may share an identifier **iff** they have the **exact same parameter arity** and **pairwise-distinct concrete parameter type tuples** `(T_1, ..., T_n)`. Return-type-only overloading and arity overloading are prohibited, no identifier may denote both a constant and a routine, and a call with a `never` argument (`fault`, `return`, `break`, `continue`) must still select a **unique** candidate overload.
   - Constant and variable names have **at most one definition** in scope (constant-by-type overloading is disallowed; use descriptive camelCase names such as `i32Min` / `i64Min` so `/i32Min` is always unambiguous).
-  - Nested lexical routines (`const v/...` inside a verb or `do ... ::` block) and local bindings (`let` / `const`) remain strictly non-overloaded and non-shadowing.
+  - Nested lexical routines (`const v/...` inside a verb or indented block) and local bindings (`let` / `const`) remain strictly non-overloaded and non-shadowing.
   - Each overloaded top-level routine receives its own System-block `l<id>` node, and calls/references inside System-graph bodies resolve statically at compile time to direct `dc/l<id>` references with zero runtime dispatch overhead.
 - **Optional type prefix on value references (`/name` vs `TYPE/name`)**:
   - Value reads (`Dc 2202 "Typed value reference"`) may omit the type prefix (`/lhs`, `/dc/l8589978241`), inferring the type from the single declaration in scope, or include an explicit type annotation (`u32/lhs`, `i32/dc/l8589978241`), which the validator verifies against the declared type.
@@ -166,7 +166,7 @@ v/RETURN/name TYPE/param1 TYPE/param2 ...
   - Any valid `[A-Za-z_][A-Za-z0-9_]*` identifier is permitted for `/`-prefixed bindings, named struct fields, enum variants, and `use`-imported items (so words such as `in`, `out`, `s`, `b`, `len`, `type`, or `error` remain usable in delimited contexts without a global reserved-word table).
   - Type declarations (`struct`, `brand`, `type`, `enum`) reject the built-in type keywords (`BUILTIN_TYPE_WORDS`, checked ASCII case-insensitively), and routine declarations (`v/RETURN/name`) reject the built-in head forms and core verbs (`BUILTIN_HEAD_WORDS`, checked ASCII case-insensitively). Both tables are unified across StageL 3 and StageR 3 so every valid identifier on a StageL 3 declaration remains valid in StageR 3 (preserving the narrow StageL 3 bootstrap exception for `std/bytes::{explode, implode}`), while `struct` declaration and field/slot syntax differs by dialect (positional `struct NAME: T_0 ... .` in `.sl3` vs. named-field `struct name: T_0/f_0 ... .` in `.sr3`).
 
-Inside a verb or `do ... ::` block:
+Inside a verb or indented statement block:
 1. **`let TYPE/name [EXPR]`** — Declares a new **mutable** local variable in the current block and returns `void` (unit).
    - With `EXPR` (`let u32/x u32:0.`): declares and initializes `x`.
    - Without `EXPR` (`let u32/x.`): declares `x` in an uninitialized state; `x` **must** be definitely assigned via `set` on all control-flow paths before any read (including reads via nested verbs that capture `x`). Reading a potentially uninitialized `let` variable is a **compile-time error**.
@@ -189,7 +189,7 @@ Every normally completing construct is an expression returning a value:
 - **`fault` (`Dc 2454 "Fault trap"`)**: Type `never`; deterministically aborts execution with an unrecoverable trap.
 
 ### Mandatory Constant-Stack Tail Calls & Lexical Capture Lowering
-- **Tail-position guarantee**: Any direct call whose result is returned directly by the enclosing verb—including at the end of a verb body, inside `return`, at the end of a tail-position `do ... ::` block, or in either branch of a tail-position `if`—**must not grow the WASM call stack**, including across mutual recursion (`Dc 665 "WASM return_call"`).
+- **Tail-position guarantee**: Any direct call whose result is returned directly by the enclosing verb—including at the end of a verb body, inside `return`, at the end of a tail-position indented statement block, or in any branch of a tail-position `if` / `elif` / `else` (or StageR 3 `match`)—**must not grow the WASM call stack**, including across mutual recursion (`Dc 665 "WASM return_call"`).
 - **Lexical capture**: Named nested verbs capture shared bindings from their **definition site**, not their call site; mutations via `set` are visible to all readers/writers sharing that binding, and bindings never outlive the defining verb invocation in StageL 3 / StageR 3.
 - **WAT lowering without leaking linear memory across tail calls**:
   - Uncaptured `const` and `let` locals live in native WASM locals.
