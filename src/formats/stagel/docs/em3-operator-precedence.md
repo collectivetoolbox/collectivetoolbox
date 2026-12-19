@@ -13,7 +13,7 @@ Before precedence parsing begins, the lexer separates **tightly attached tokens*
 | Tight Form (No Space) | Spaced Form (Whitespace Required) | Disambiguation Rule |
 | :--- | :--- | :--- |
 | `$obj.field`, `$obj.m()`, `$obj.@u73@top` | `"a" . "b"` | Tight `.` + identifier-start atom is member/UFCS access (`12.34d` requires `[0-9]` after `.`); spaced ` . ` is `concat` |
-| `$tree.$(VBox > Button)` | `"$(expr)"` (inside `"..."`) | Tight `.$(...)` on an expression is `Flexible` selector sugar; `"$(...)"` occurs only inside double-quoted literals |
+| `$tree.$(VBox > Button)` | `"$(expr)"` (inside `"..."`) | Tight `.$(...)` on an expression is `Flexible` selector sugar; `"$(...)"` occurs only directly inside double-quoted literals (e.g. `"$($tree.$(VBox > Button))"` interpolates) |
 | `expr?`, `expr!`, `$seq[$i]!?`, `$seq[$i]??` | `? expr` (`Flexible` 1-op prefix) | Tight postfix `?` (`Dc 2459 "Propagate error or absence operator"`) and `!` bind at Level 3; spaced `!` is disallowed (`!$cond` is tight prefix boolean `not`) |
 | `-2_i32`, `-2147483648_i32`, `-$x` | `$a - $b`, `$a -? $b`, `$a -! $b` | Tight `-` before digits lexes as a single signed integer literal (`i32::MIN` valid directly); tight `-$x` is unary negation; spaced `-` is binary subtraction |
 | `Box/<T>`, `fn/<T>(...)`, `f64/<Meter>` | `$a < $b`, `$a > $b`, `$a / $b` | Tight `/<...>` opens generic/unit arguments; relational `<` / `>` and division `/` require spaces |
