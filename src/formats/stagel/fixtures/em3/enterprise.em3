@@ -1,0 +1,832 @@
+#!/usr/bin/env ctoolbox
+@pin(@l8590018002@)
+@EM3Syntax(Strict 3.0)
+// SPDX-License-Identifier: AGPL-3.0-or-later
+/*
+This file is part of Collective Toolbox, a database and document workspace and utilities.
+Copyright (C) 2026 Collective Toolbox Developers
+Contact: info@collectivetoolbox.com
+
+This program is free software: you can redistribute it and/or modify it under
+the terms of the GNU Affero General Public License as published by the Free
+Software Foundation, either version 3 of the License, or (at your option) any
+later version.
+
+This program is distributed in the hope that it will be useful, but WITHOUT ANY
+WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR
+A PARTICULAR PURPOSE.  See the GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License along
+with this program.  If not, see <https://www.gnu.org/licenses/>.
+*/
+
+//! End-to-end `@EM3Syntax(Strict 3.0)` enterprise ERP integration, validation,
+//! record-linking, bitemporal adjustment, reconciliation, semantic exception
+//! reporting, previewable `ChangeSet` approval, and replay-backed calculation
+//! provenance conformance fixture.
+
+(
+    Node $rawLegacyFeedNode,
+    Node[] $existingCustomerNodes,
+    Pin $priorSnapshotPin,
+    Pin $currentSnapshotPin,
+    IdempotencyKey $batchOpKey
+): out s throws CurrencyMismatch|TimelineOverlap|DuplicateJoinKey|error
+    impure with graph
+;
+
+use std/linkage:
+    ConfirmedMatch, Evidence, LinkRouting, MatchCandidate, MatchScore,
+    ProposedMatch, RejectedMatch, exact, routeCandidates, similarAddress,
+    similarName;
+use std/money:
+    CurrencyId, CurrencyMismatch, Decimal, ExchangeRate, LargestRemainder,
+    Money, RoundingMode, RoundingPolicy, RoundingStage, allocate,
+    convertCurrency;
+use std/patch:
+    Cell, Collation, ExternalValue, FieldPresence, Patch, PatchOf, Sensitive,
+    normalizeAddress, normalizeName, normalizePostcode;
+use std/reconcile:
+    ChangeSet, ComparisonPolicy, Conflict, Difference, FieldDiff,
+    IdempotencyKey, Pin, Update, applyChanges, reconcile;
+use std/table:
+    DuplicateJoinKey, JoinCardinality, SortedBy, Table, UniqueBy;
+use std/time:
+    BusinessCalendar, Date, DateRange, FiscalPeriod, IsoWeek, MonthEndPolicy,
+    TimelineOverlap;
+use std/validate:
+    FieldPath, ImportIssue, IssueCode, NonEmpty, Severity, SourceLocation,
+    Validation;
+
+// Non-numeric fixed-width customer account code preserving leading zeros.
+brand CustomerNumber = pic"X(10)" deriving (Eq, Ord)
+    where rx { ^ <[A..Z 0..9 -]>+ ' '* $ };
+
+// Non-numeric fixed-width postal code preserving alphanumeric formatting.
+brand PostalCode = pic"X(12)" deriving (Eq, Ord);
+
+// Six-character region code aligned with enterprise cost-center tables.
+brand RegionCode = pic"X(6)" deriving (Eq, Ord);
+
+// Statically branded US dollar currency amount (`pic"S9(7)V99"`).
+brand Usd = pic"S9(7)V99" deriving (Add, Sub, Eq, Ord);
+
+// Validated discount or tax fraction in `[0.0000, 1.0000]`.
+brand RateFraction = pic"9V9999" deriving (Eq, Ord)
+    where 0.0000d..=1.0000d;
+
+// Internal lifecycle states known to the current ERP schema pin.
+enum AccountStatus {
+    Active,
+    OnHold,
+    Closed
+}
+
+// Raw cell-level customer row projected lazily from a raw-bytes graph `Node`.
+struct RawLegacyCustomerRow {
+    Node $sourceDoc;
+    u64 $rowIndex;
+    Cell/<s> $accountNo;
+    Cell/<s> $displayName;
+    Cell/<s> $streetAddress;
+    Cell/<s> $postalCode;
+    Cell/<s> $regionCode;
+    Cell/<s> $statusText;
+    Cell/<s> $taxId;
+    Cell/<s> $parentVatId;
+    Cell/<s> $openBalanceUsd;
+    Cell/<s> $effectiveFromIso;
+}
+
+// Validated, normalized customer record with `Sensitive` PII metadata,
+// `FieldPresence` (`Unknown` vs. `NotApplicable`), and `ExternalValue`.
+struct ValidatedCustomer {
+    Node $sourceRowNode;
+    CustomerNumber $id;
+    s $name;
+    s $normalizedName;
+    s $address;
+    PostalCode $postcode;
+    RegionCode $region;
+    ExternalValue/<AccountStatus> $status;
+    Sensitive/<s> $taxId;
+    FieldPresence/<s> $parentVatId;
+    Usd $legacyBalance;
+    Date $effectiveFrom;
+    IsoWeek $intakeIsoWeek;
+}
+
+// Authoritative ERP ledger customer snapshot used for joins & reconciliation.
+struct ErpCustomerLedgerRow {
+    Node $entityNode;
+    CustomerNumber $id;
+    s $name;
+    s $address;
+    PostalCode $postcode;
+    RegionCode $region;
+    Sensitive/<s> $taxId;
+    Usd $erpBalance;
+    bool $isPreferred;
+}
+
+// Reconciled exception row fed into the control-break exception `report`.
+struct ReconciledExceptionRow {
+    RegionCode $region;
+    CustomerNumber $id;
+    s $customerName;
+    Usd $erpBalance;
+    Usd $legacyBalance;
+    Usd $variance;
+    s $findingSummary;
+}
+
+// Summary bundle produced by pure dry-run import planning before approval.
+struct PlannedImportBundle {
+    ValidatedCustomer[] $validCustomers;
+    ImportIssue[] $validationIssues;
+    MatchCandidate/<ValidatedCustomer, ErpCustomerLedgerRow>[] $reviewQueue;
+    ReconciledExceptionRow[] $exceptions;
+    ChangeSet/<ErpCustomerLedgerRow> $changeSet;
+    s $exceptionReport;
+    s $changePreview;
+}
+
+// Stage 2 virtual `derive`r projecting raw `Cell/<s>` rows on demand from an
+// ingested raw-bytes graph `Node` while retaining exact byte-span provenance.
+derive legacyCustomerRawRows(
+    Node $rawDoc,
+    RawLegacyCustomerRow $derivedRow
+) {
+    (hasFormat, $rawDoc, LegacyCustomerTabularFeed),
+    $derivedRow = extractTabularRowCells($rawDoc)
+}
+
+// Verified dual-presentation `decision` table computing volume/tier discounts.
+decision CustomerDiscountRules(
+    bool $isPreferred,
+    Usd $orderAmount
+): RateFraction policy Unique {
+    ($isPreferred && $orderAmount >= Usd(1000.00d)) => RateFraction(0.1500d),
+    ($isPreferred && $orderAmount < Usd(1000.00d))  => RateFraction(0.1000d),
+    (!$isPreferred && $orderAmount >= Usd(1000.00d)) => RateFraction(0.0500d),
+    (!$isPreferred && $orderAmount < Usd(1000.00d))  => RateFraction(0.0000d)
+}
+
+// Declarative `link` rules separating postcode blocking from missing-safe
+// weighted supporting and conflicting evidence (never implicitly transitive).
+link CustomerEntityLink over ValidatedCustomer, ErpCustomerLedgerRow {
+    block {
+        normalizePostcode(&left.postcode)
+            == normalizePostcode(&right.postcode);
+    }
+    compare {
+        exact(&left.taxId, &right.taxId) weight 80 conflictWeight -90;
+        similarName(&left.normalizedName, &right.name) weight 25;
+        similarAddress(&left.address, &right.address) weight 20;
+    }
+}
+
+// Declarative schema `mapping` from validated legacy import rows onto ERP
+// ledger rows (statically checking required target fields and types).
+mapping ValidatedCustomer to ErpCustomerLedgerRow {
+    entityNode  = $source.sourceRowNode;
+    id          = $source.id;
+    name        = $source.name;
+    address     = $source.address;
+    postcode    = $source.postcode;
+    region      = $source.region;
+    taxId       = $source.taxId;
+    erpBalance  = $source.legacyBalance;
+    isPreferred = false;
+}
+
+// Streaming control-break exception `report` accumulating totals in a widened
+// exact `int`-backed decimal before checked conversion to presentation masks.
+report BalanceReconciliationReport over ReconciledExceptionRow
+    collation Collation::Binary
+{
+    control final, $row.region;
+
+    reportHeading {
+        ?>=== ERP vs. Legacy Customer Balance Exception Report ===<?
+    }
+
+    controlHeading($row.region) {
+        ?>Region: {{ $row.region }}<?
+    }
+
+    detail {
+        ?>  {{ $row.id }} | {{ $row.customerName }} | <?
+        ?>ERP {{ $row.erpBalance.formatPic("$$$,$$9.99CR") }} | <?
+        ?>Legacy {{ $row.legacyBalance.formatPic("$$$,$$9.99CR") }} | <?
+        ?>Delta {{ $row.variance.formatPic("$$$,$$9.99CR") }} | <?
+        ?>{{ $row.findingSummary }}<?
+    }
+
+    controlFooting($row.region) {
+        ?>  Region Variance Subtotal ({{ count() }} acct): <?
+        ?>{{ sum($row.variance).formatPic("$$$$,$$$,$$9.99CR") }}<?
+    }
+
+    reportFooting {
+        ?>Grand Total Variance ({{ count() }} exceptions): <?
+        ?>{{ sum($row.variance).formatPic("$$$$,$$$,$$9.99CR") }}<?
+    }
+}
+
+// Builds a graph-linked `ImportIssue` pointing directly at the raw document
+// `Node`, row index, and field path for clickable workspace annotations.
+fn makeRowIssue(
+    Node $doc,
+    u64 $rowIdx,
+    s $fieldName,
+    s $codeTag,
+    s $msg,
+    option/<s> $fix
+): ImportIssue halts {
+    return ImportIssue(
+        code: IssueCode($codeTag),
+        severity: Severity::Error,
+        source: SourceLocation::tableCell(
+            $doc,
+            "customers",
+            $rowIdx,
+            $fieldName
+        ),
+        field: FieldPath::single($fieldName),
+        message: $msg,
+        suggestion: $fix
+    );
+}
+
+// Validates a mandatory fixed-width `CustomerNumber` cell without truncating.
+fn parseCustomerNumberCell(
+    Node $doc,
+    u64 $rowIdx,
+    Cell/<s> &cell
+): result/<CustomerNumber, ImportIssue> {
+    return match (&cell) {
+        Cell::Value($raw) => match ($raw.to/<CustomerNumber>()) {
+            ok($id) => ok($id),
+            err(_) => err(makeRowIssue(
+                $doc,
+                $rowIdx,
+                "accountNo",
+                "INVALID_ACCOUNT_NO",
+                "Customer number exceeds pic\"X(10)\" or contains bad chars",
+                none
+            ))
+        },
+        else => err(makeRowIssue(
+            $doc,
+            $rowIdx,
+            "accountNo",
+            "MISSING_ACCOUNT_NO",
+            "Customer account number is required",
+            none
+        ))
+    };
+}
+
+// Parses an external lifecycle status losslessly into `ExternalValue` so new
+// upstream status codes survive import/export without dropping whole records.
+fn parseExternalStatusCell(
+    Cell/<s> &cell
+): result/<ExternalValue/<AccountStatus>, ImportIssue> halts {
+    return match (&cell) {
+        Cell::Value($raw) => match ($raw) {
+            "ACTIVE" => ok(ExternalValue::Known(AccountStatus::Active)),
+            "HOLD"   => ok(ExternalValue::Known(AccountStatus::OnHold)),
+            "CLOSED" => ok(ExternalValue::Known(AccountStatus::Closed)),
+            else     => ok(ExternalValue::Unknown($raw))
+        },
+        else => ok(ExternalValue::Unknown(""))
+    };
+}
+
+// Distinguishes `Known`, `Unknown` ("?"), and `NotApplicable` ("N/A") parent
+// VAT attributes via `FieldPresence/<s >`.
+fn parseParentVatPresence(
+    Cell/<s> &cell
+): result/<FieldPresence/<s>, ImportIssue> halts {
+    return match (&cell) {
+        Cell::Missing => ok(FieldPresence::Unknown),
+        Cell::Blank => ok(FieldPresence::Unknown),
+        Cell::Value($raw) => match ($raw) {
+            "N/A" => ok(FieldPresence::NotApplicable),
+            "?"   => ok(FieldPresence::Unknown),
+            else  => ok(FieldPresence::Known($raw))
+        },
+        Cell::Invalid($bad) => ok(FieldPresence::Unknown)
+    };
+}
+
+// Parses a mandatory `Usd` (`pic"S9(7)V99"`) balance cell.
+fn parseUsdBalanceCell(
+    Node $doc,
+    u64 $rowIdx,
+    Cell/<s> &cell
+): result/<Usd, ImportIssue> {
+    return match (&cell) {
+        Cell::Value($raw) => match ($raw.to/<Usd>()) {
+            ok($amt) => ok($amt),
+            err(_) => err(makeRowIssue(
+                $doc,
+                $rowIdx,
+                "openBalanceUsd",
+                "INVALID_USD_AMOUNT",
+                "Balance is not a valid pic\"S9(7)V99\" decimal amount",
+                some("0.00")
+            ))
+        },
+        else => err(makeRowIssue(
+            $doc,
+            $rowIdx,
+            "openBalanceUsd",
+            "MISSING_USD_AMOUNT",
+            "Open balance cell is missing or blank",
+            some("0.00")
+        ))
+    };
+}
+
+// Parses a mandatory ISO-8601 `Date` cell (`YYYY-MM-DD`).
+fn parseEffectiveDateCell(
+    Node $doc,
+    u64 $rowIdx,
+    Cell/<s> &cell
+): result/<Date, ImportIssue> {
+    return match (&cell) {
+        Cell::Value($raw) => match (Date::parseIso($raw)) {
+            ok($d) => ok($d),
+            err(_) => err(makeRowIssue(
+                $doc,
+                $rowIdx,
+                "effectiveFromIso",
+                "INVALID_EFFECTIVE_DATE",
+                "Effective date must use ISO-8601 YYYY-MM-DD format",
+                none
+            ))
+        },
+        else => err(makeRowIssue(
+            $doc,
+            $rowIdx,
+            "effectiveFromIso",
+            "MISSING_EFFECTIVE_DATE",
+            "Effective date is required",
+            none
+        ))
+    };
+}
+
+// Parses a non-empty customer display name cell.
+fn parseCustomerNameCell(
+    Node $doc,
+    u64 $rowIdx,
+    Cell/<s> &cell
+): result/<s, ImportIssue> {
+    return match (&cell) {
+        Cell::Value($raw) => {
+            const s $norm = normalizeName($raw);
+            if (byteLen(&norm) == 0) {
+                return err(makeRowIssue(
+                    $doc,
+                    $rowIdx,
+                    "displayName",
+                    "EMPTY_CUSTOMER_NAME",
+                    "Customer display name normalizes to empty text",
+                    none
+                ));
+            }
+            return ok($raw);
+        },
+        else => err(makeRowIssue(
+            $doc,
+            $rowIdx,
+            "displayName",
+            "MISSING_CUSTOMER_NAME",
+            "Customer display name is required",
+            none
+        ))
+    };
+}
+
+// Parses a fixed-width `PostalCode` (`pic"X(12)"`) cell.
+fn parsePostalCell(
+    Node $doc,
+    u64 $rowIdx,
+    Cell/<s> &cell
+): result/<PostalCode, ImportIssue> {
+    return match (&cell) {
+        Cell::Value($raw) => {
+            const s $norm = normalizePostcode($raw);
+            return match ($norm.to/<PostalCode>()) {
+                ok($pc) => ok($pc),
+                err(_) => err(makeRowIssue(
+                    $doc,
+                    $rowIdx,
+                    "postalCode",
+                    "INVALID_POSTAL_CODE",
+                    "Postal code exceeds pic\"X(12)\"",
+                    none
+                ))
+            };
+        },
+        else => err(makeRowIssue(
+            $doc,
+            $rowIdx,
+            "postalCode",
+            "MISSING_POSTAL_CODE",
+            "Postal code is required",
+            none
+        ))
+    };
+}
+
+// Parses a fixed-width `RegionCode` (`pic"X(6)"`) cell.
+fn parseRegionCell(
+    Node $doc,
+    u64 $rowIdx,
+    Cell/<s> &cell
+): result/<RegionCode, ImportIssue> {
+    return match (&cell) {
+        Cell::Value($raw) => match ($raw.to/<RegionCode>()) {
+            ok($reg) => ok($reg),
+            err(_) => err(makeRowIssue(
+                $doc,
+                $rowIdx,
+                "regionCode",
+                "INVALID_REGION_CODE",
+                "Region code exceeds pic\"X(6)\"",
+                none
+            ))
+        },
+        else => err(makeRowIssue(
+            $doc,
+            $rowIdx,
+            "regionCode",
+            "MISSING_REGION_CODE",
+            "Region code is required",
+            none
+        ))
+    };
+}
+
+// Accumulates all independent column errors on a raw row in a single pass via
+// `validate { ... }` instead of aborting on the first bad cell.
+fn validateLegacyCustomerRow(
+    Node $rowNode,
+    RawLegacyCustomerRow &raw
+): Validation/<ValidatedCustomer, ImportIssue> {
+    const s $normAddr = match (&raw.streetAddress) {
+        Cell::Value($a) => normalizeAddress($a),
+        else => ""
+    };
+    const Sensitive/<s> $maskedTax = match (&raw.taxId) {
+        Cell::Value($t) => Sensitive::wrap($t),
+        else => Sensitive::wrap("")
+    };
+    const s $preNormName = match (&raw.displayName) {
+        Cell::Value($n) => normalizeName($n),
+        else => ""
+    };
+    const IsoWeek $preIsoWeek = match (&raw.effectiveFromIso) {
+        Cell::Value($iso) => match (Date::parseIso($iso)) {
+            ok($d) => $d.isoWeek(),
+            err(_) => IsoWeek(1970, 1, 4)
+        },
+        else => IsoWeek(1970, 1, 4)
+    };
+    const Node $doc = $raw.sourceDoc;
+    const u64 $idx = $raw.rowIndex;
+    return validate {
+        ValidatedCustomer(
+            sourceRowNode: $rowNode,
+            id: parseCustomerNumberCell($doc, $idx, &raw.accountNo),
+            name: parseCustomerNameCell($doc, $idx, &raw.displayName),
+            normalizedName: ok($preNormName),
+            address: ok($normAddr),
+            postcode: parsePostalCell($doc, $idx, &raw.postalCode),
+            region: parseRegionCell($doc, $idx, &raw.regionCode),
+            status: parseExternalStatusCell(&raw.statusText),
+            taxId: ok($maskedTax),
+            parentVatId: parseParentVatPresence(&raw.parentVatId),
+            legacyBalance: parseUsdBalanceCell(
+                $doc,
+                $idx,
+                &raw.openBalanceUsd
+            ),
+            effectiveFrom: parseEffectiveDateCell(
+                $doc,
+                $idx,
+                &raw.effectiveFromIso
+            ),
+            intakeIsoWeek: ok($preIsoWeek)
+        )
+    };
+}
+
+// Computes a bitemporal retroactive invoice/credit adjustment between two
+// transaction-time snapshots (`$priorPin` vs. `$currentPin`), converts an EUR
+// surcharge via provenance-carrying `ExchangeRate`, allocates departmental
+// shares via sum-preserving `LargestRemainder`, and links provenance via
+// `explain { ... }`.
+fn computeBitemporalInvoiceAdjustment(
+    Node $customerEntity,
+    Date $asOfEffectiveDate,
+    BusinessCalendar &calendar,
+    Money $eurSurcharge,
+    ExchangeRate &eurToUsdRate,
+    Pin $priorPin,
+    Pin $currentPin
+): (Usd, Date, Usd[]) throws CurrencyMismatch|TimelineOverlap|error {
+    const RoundingPolicy $invPolicy = RoundingPolicy(
+        mode: RoundingMode::HalfEven,
+        stage: RoundingStage::PerInvoice
+    );
+    const Usd $priorKnownBal = balanceHistory($customerEntity)
+        .validAt($asOfEffectiveDate)
+        .knownAt($priorPin)?;
+    const Usd $currentKnownBal = balanceHistory($customerEntity)
+        .validAt($asOfEffectiveDate)
+        .knownAt($currentPin)?;
+    const Money $usdSurchargeMoney = convertCurrency(
+        $eurSurcharge,
+        &eurToUsdRate,
+        &$invPolicy
+    )?;
+    const Usd $usdSurcharge = $usdSurchargeMoney.amount.to/<Usd>()?;
+    const RateFraction $disc = CustomerDiscountRules(true, $currentKnownBal);
+    const Usd $netAdjustment = explain {
+        const Usd $rawDelta = $currentKnownBal -? $priorKnownBal;
+        const Usd $withSurcharge = $rawDelta +? $usdSurcharge;
+        const pic"S9(8)V9(6)" $grossDisc = $currentKnownBal *? $disc;
+        const Usd $roundedDisc = $grossDisc.roundHalfEven/<"S9(7)V99">()?;
+        $withSurcharge -? $roundedDisc
+    };
+    const Date $settlementDue = $asOfEffectiveDate
+        .addMonths(1, MonthEndPolicy::ClampEnd)
+        .addBusinessDays(15, &calendar)?;
+    const Usd[] $deptShares = allocate(
+        $netAdjustment,
+        [2_u32, 1_u32, 1_u32],
+        method: LargestRemainder
+    )?;
+    return ($netAdjustment, $settlementDue, $deptShares);
+}
+
+// Builds a selective `PatchOf/<ErpCustomerLedgerRow>` update leaving
+// unverified fields `Unchanged` while setting the reconciled legacy balance.
+fn buildBalanceUpdatePatch(
+    ValidatedCustomer &incoming
+): PatchOf/<ErpCustomerLedgerRow> halts {
+    return PatchOf/<ErpCustomerLedgerRow>(
+        entityNode: Patch::Unchanged,
+        id: Patch::Unchanged,
+        name: Patch::Unchanged,
+        address: Patch::Set($incoming.address),
+        postcode: Patch::Set($incoming.postcode),
+        region: Patch::Unchanged,
+        taxId: Patch::Unchanged,
+        erpBalance: Patch::Set($incoming.legacyBalance),
+        isPreferred: Patch::Unchanged
+    );
+}
+
+// Executes the pure 10-step dry-run migration plan over raw derived rows and
+// committed ERP customer entities without mutating graph state until approved.
+fn planCustomerMigration(
+    Node $rawDocNode,
+    ErpCustomerLedgerRow[] &erpRows,
+    Pin $basePin
+): PlannedImportBundle throws DuplicateJoinKey|error {
+    const (Node, RawLegacyCustomerRow)[] $derivedPairs = query {
+        $rowNode = (legacyCustomerRawRows, $rawDocNode, $derivedRow)
+    };
+
+    let ValidatedCustomer[] $validRows = [];
+    let ImportIssue[] $allIssues = [];
+    foreach (&derivedPairs as $pair) {
+        match (validateLegacyCustomerRow($pair[0], &$pair[1])) {
+            Validation::Valid($cust) => {
+                (&mut validRows).push($cust);
+            },
+            Validation::Invalid($issues) => {
+                (&mut allIssues).append(&$issues.toList());
+            }
+        }
+    }
+
+    const Table/<ValidatedCustomer> $incomingTbl = Table::fromRows($validRows);
+    const Table/<ValidatedCustomer> $dupIncoming =
+        $incomingTbl.duplicatesBy("id");
+    const UniqueBy/<ErpCustomerLedgerRow, "id"> $uniqueErp =
+        Table::fromRows($erpRows.copy()).assertUniqueBy("id")?;
+    const _ = $incomingTbl.leftJoin(
+        &$uniqueErp,
+        on: "id",
+        cardinality: JoinCardinality::ManyToOne
+    )?;
+
+    const LinkRouting/<ValidatedCustomer, ErpCustomerLedgerRow> $routed =
+        routeCandidates(
+            CustomerEntityLink.scoreAll(&$validRows, &erpRows),
+            autoConfirmAt: MatchScore(85),
+            reviewAt: MatchScore(45)
+        );
+
+    const ComparisonPolicy $balancePolicy = ComparisonPolicy::strict()
+        .ignoreTrailingPadding()
+        .ignoreCaseOn(["name", "address"])
+        .omitFields(["entityNode", "isPreferred"]);
+    const Table/<ErpCustomerLedgerRow> $mappedIncoming = Table::fromRows(
+        l/ from foreach (&validRows as &c) {
+            yield ValidatedCustomer::mapTo/<ErpCustomerLedgerRow>(&c);
+        }
+    );
+    const Difference/<CustomerNumber, ErpCustomerLedgerRow>[] $diffs =
+        reconcile(
+            &$uniqueErp.asTable(),
+            &$mappedIncoming,
+            key: "id",
+            policy: &$balancePolicy
+        )?;
+
+    let ReconciledExceptionRow[] $exceptions = [];
+    let ErpCustomerLedgerRow[] $inserts = [];
+    let Update/<ErpCustomerLedgerRow>[] $updates = [];
+    let Conflict[] $conflicts = [];
+
+    foreach (&dupIncoming.rows() as &dup) {
+        (&mut conflicts).push(
+            Conflict::duplicateIncomingKey(&dup.sourceRowNode, "id")
+        );
+    }
+
+    foreach (&diffs as &d) {
+        match (&d) {
+            Difference::OnlyLeft($id, $erpOnly) => {
+                (&mut exceptions).push(ReconciledExceptionRow(
+                    region: $erpOnly.region,
+                    id: $id,
+                    customerName: $erpOnly.name,
+                    erpBalance: $erpOnly.erpBalance,
+                    legacyBalance: Usd(0.00d),
+                    variance: $erpOnly.erpBalance,
+                    findingSummary: "Missing from legacy export"
+                ));
+            },
+            Difference::OnlyRight($id, $newCust) => {
+                (&mut inserts).push($newCust);
+                (&mut exceptions).push(ReconciledExceptionRow(
+                    region: $newCust.region,
+                    id: $id,
+                    customerName: $newCust.name,
+                    erpBalance: Usd(0.00d),
+                    legacyBalance: $newCust.erpBalance,
+                    variance: Usd(0.00d) -? $newCust.erpBalance,
+                    findingSummary: "New customer pending onboarding"
+                ));
+            },
+            Difference::Changed($id, $erpCur, $legMapped, $fieldDiffs) => {
+                const Usd $delta = $erpCur.erpBalance -? $legMapped.erpBalance;
+                (&mut exceptions).push(ReconciledExceptionRow(
+                    region: $erpCur.region,
+                    id: $id,
+                    customerName: $erpCur.name,
+                    erpBalance: $erpCur.erpBalance,
+                    legacyBalance: $legMapped.erpBalance,
+                    variance: $delta,
+                    findingSummary: "Changed fields: $(len(&fieldDiffs))"
+                ));
+            },
+            Difference::Equal(_, _) => {}
+        }
+    }
+
+    foreach (&validRows as &inc) {
+        if (&routed.hasConfirmedMatch(&inc.id)) {
+            (&mut updates).push(Update::fromPatch(
+                &inc.id,
+                buildBalanceUpdatePatch(&inc)
+            ));
+        }
+    }
+
+    const SortedBy/<ReconciledExceptionRow, "region"|"id"> $sortedEx =
+        Table::fromRows($exceptions).sortBy("region", "id", Collation::Binary);
+    const s $repDoc = $sortedEx.runReport(BalanceReconciliationReport)?;
+    const ChangeSet/<ErpCustomerLedgerRow> $cs = ChangeSet(
+        inserts: $inserts,
+        updates: $updates,
+        deletes: [],
+        conflicts: $conflicts,
+        baseRevision: $basePin
+    );
+    const s $previewDoc = $cs.renderReport();
+
+    return PlannedImportBundle(
+        validCustomers: $validRows,
+        validationIssues: $allIssues,
+        reviewQueue: $routed.humanReview,
+        exceptions: $sortedEx.rows(),
+        changeSet: $cs,
+        exceptionReport: $repDoc,
+        changePreview: $previewDoc
+    );
+}
+
+// Loads authoritative ERP customer rows at `$currentSnapshotPin` for planning.
+const ErpCustomerLedgerRow[] $liveErpRows =
+    loadErpCustomers(&$existingCustomerNodes, $currentSnapshotPin)?;
+
+// Computes the pure dry-run migration plan and human-reviewable diff report.
+const PlannedImportBundle $plan = planCustomerMigration(
+    $rawLegacyFeedNode,
+    &$liveErpRows,
+    $currentSnapshotPin
+)?;
+
+$plan.exceptionReport;
+$plan.changePreview;
+
+if (
+    len(&$plan.validationIssues) == 0
+    && len(&$plan.changeSet.conflicts) == 0
+    && len(&$plan.reviewQueue) == 0
+) {
+    applyChanges(
+        &$plan.changeSet,
+        expectedRevision: $currentSnapshotPin,
+        idempotencyKey: $batchOpKey
+    )?;
+}
+
+test enterpriseWorkflow {
+    const Node $mockDoc = Node::fromTestFixture("legacy-customers-2026-w51");
+    const RawLegacyCustomerRow $badRow = RawLegacyCustomerRow(
+        sourceDoc: $mockDoc,
+        rowIndex: 173,
+        accountNo: Cell::Missing,
+        displayName: Cell::Value("   "),
+        streetAddress: Cell::Blank,
+        postalCode: Cell::Value("94107"),
+        regionCode: Cell::Value("TOO-LONG-REGION"),
+        statusText: Cell::Value("FUTURE_ERP_V9_STATE"),
+        taxId: Cell::Value("12-3456789"),
+        parentVatId: Cell::Value("N/A"),
+        openBalanceUsd: Cell::Invalid("not-a-number"),
+        effectiveFromIso: Cell::Value("2026-12-31")
+    );
+
+    // Accumulating validation reports all 4 broken columns on row 173 at once!
+    match (validateLegacyCustomerRow($mockDoc, &$badRow)) {
+        Validation::Valid(_) => fault,
+        Validation::Invalid($issues) => {
+            assertEq(len(&$issues.toList()), 4);
+        }
+    }
+
+    const RawLegacyCustomerRow $goodRow = RawLegacyCustomerRow(
+        sourceDoc: $mockDoc,
+        rowIndex: 174,
+        accountNo: Cell::Value("00042-A"),
+        displayName: Cell::Value("  Acme   Industrial, Inc. "),
+        streetAddress: Cell::Value("100 Main St."),
+        postalCode: Cell::Value("94107-1200"),
+        regionCode: Cell::Value("WEST"),
+        statusText: Cell::Value("FUTURE_ERP_V9_STATE"),
+        taxId: Cell::Value("98-7654321"),
+        parentVatId: Cell::Value("?"),
+        openBalanceUsd: Cell::Value("1250.50"),
+        effectiveFromIso: Cell::Value("2026-01-01")
+    );
+
+    match (validateLegacyCustomerRow($mockDoc, &$goodRow)) {
+        Validation::Invalid(_) => fault,
+        Validation::Valid($cust) => {
+            assertEq($cust.id, "00042-A   ".to/<CustomerNumber>()?);
+            assertEq(
+                $cust.status,
+                ExternalValue::Unknown("FUTURE_ERP_V9_STATE")
+            );
+            assertEq($cust.parentVatId, FieldPresence::Unknown);
+            assertEq($cust.intakeIsoWeek.week, 1);
+            assertEq(
+                CustomerDiscountRules(true, $cust.legacyBalance),
+                RateFraction(0.1500d)
+            );
+        }
+    }
+
+    // Sum-preserving LargestRemainder allocation guarantees exact $100.00 sum.
+    const Usd[] $shares = allocate(
+        Usd(100.00d),
+        [1_u32, 1_u32, 1_u32],
+        method: LargestRemainder
+    )?;
+    assertEq($shares[0]!, Usd(33.34d));
+    assertEq($shares[1]!, Usd(33.33d));
+    assertEq($shares[2]!, Usd(33.33d));
+    assertEq($shares[0]! +? $shares[1]! +? $shares[2]!, Usd(100.00d));
+}
