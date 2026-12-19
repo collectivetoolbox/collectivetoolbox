@@ -45,6 +45,7 @@ stop
 use standard io import reader vecwriter stop
 use standard logic import truth stop
 use standard math import nonzerou64 tdiv wrapadd stop
+use standard time import today stop
 
 comment
     detached spoken comment before declarations demonstrating that comment
@@ -143,6 +144,7 @@ do
     end
     let u32 var tick 1 stop
     while true do
+        const wild call today par stop
         call sleep 0 stop
         var tick stop
         set var tick call wrapadd var tick 1 par stop

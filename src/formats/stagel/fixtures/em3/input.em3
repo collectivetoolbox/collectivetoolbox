@@ -44,6 +44,7 @@ use std/math: NonZeroU64, div, ediv, mod, rem, tdiv, truncRem, wrapAdd, wrapMul.
 use std/money: RoundingMode, RoundingPolicy, RoundingStage, scaleAmount.
 use std/secret: Secret, readEnvSecret.
 use std/sync: Channel, HostLock, SyncError.
+use std/time: today.
 
 # Returns true when `items` has length zero (`:`, `//`, `/* */`, and `#` all attach as docblocks when on the line before a declaration).
 fn isEmpty(u32[] $items): bool {
@@ -234,7 +235,8 @@ let $sixtySixNode = ($double(33_u32) &).wait()?;
 let s $~res = cat ./bigFile.txt &
 // do some stuff
 echo Started\ reading...
-sleep 10 // no &, so this is blocking
+sleep 10 // no &, so this is blocking (invoking built-in `sleep` is `pure`)
+`see noun Alice `house // one-off `` ` `` semantic-vocabulary VSO clause in shell mode
 echo "$(tail -n 10 $~res)" // if $~res isn't ready yet, blocks until it is and then prints
 cat ./1 &
 cat ./2 &
@@ -368,8 +370,8 @@ repeatTwice {
     $counter +=? 1_u32;
 };
 
-# First-class `code` value with typed data lifting (`~$counter` splices a typed `u32` literal frame; no raw string escaping).
-const code $snippet = `{ ~$counter +? 40_u32 };
+# First-class `code` value with typed data lifting (`~$counter` splices a typed `u32` literal frame; invoking built-in `sleep` is `pure`).
+const code $snippet = `{ sleep(0); ~$counter +? 40_u32 };
 # Lexically isolated runtime `eval/<u32>` and generalized `$doc(...)` call sugar (cached by `(snapshot_pin, target_type, capability_mask, profile_lang, blake3(code_dcs))`; host graph lookups upper-bound `snapshot_pin` at the enclosing document's pin).
 const u32 $evaluated = eval/<u32>(&snippet)?;
 # Evaluates a first-class `code` value directly via generalized `$doc(...)` call sugar.
@@ -777,9 +779,9 @@ const u32[] $beforeSwapSnap = (&mut inPlaceNums).clone();
 swapFirstTwo(&mut inPlaceNums);
 let $detachedWindow = detachSmallWindow(&b"0123456789abcdef");
 
-# Routines are pure by default (pinned global-graph reads are referentially
-# transparent and pure); host effects require explicit `impure with ...`.
-fn appendAuditLine(s $entry): void throws error impure with fs, clock {
+# Routines are pure by default (pinned global-graph reads and built-in `sleep`
+# are pure); host effects require explicit `impure with ...`.
+fn appendAuditLine(s $entry): void throws error impure with fs {
     const _ = ($entry . "\n" >> "audit.log")?;
 }
 
@@ -1033,8 +1035,8 @@ let $doubledNoalloc = applyNoallocOp(
     9
 );
 
-# Dynamic `code` snippet invoking `sleep(0)` under `clock` capability.
-const code $clockSnippet = `{ sleep(0); 7_u32 };
+# Dynamic `code` snippet reading `today()` under `clock` capability.
+const code $clockSnippet = `{ const _ = today(); 7_u32 };
 
 # Capability-bounded `evalWith` (unlike pure-only `eval/<T>`, explicitly grants
 # bounded capability domains and requires them on the caller).
@@ -1223,6 +1225,7 @@ fn semanticVocabDemo(u32 $x): (u32, u32, s) throws error {
     const u32 $thirtyFour =
         addsu u32 17 dipre daun par +! addsu u32 0 dipre dato par;
     const _ = (`handbook, `well-wish, `is(`handbook, `good));
+    `see noun Alice `house;
     const s $prose = renderVocabGreeting();
     return ($doubled, $thirtyFour, $prose);
 }
@@ -1327,6 +1330,7 @@ fn infiniteHeartbeatIds(): out stream/<u32> throws error impure with clock {
     defer { /* runs cleanly if downstream consumer stops early */ }
     let u32 $tick = 1;
     while (true) {
+        const _ = today();
         sleep(0);
         $tick;
         $tick = wrapAdd($tick, 1);
