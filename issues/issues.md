@@ -337,6 +337,9 @@ Like std::io::Write in Rust. Elegant ways to allow functions that take string, d
 - -- end-of-argument separator is not yet handled
 - "The interaction between // comments and URLs." - I guess maybe you can't open a // in a string, might fix that?
 - document clearly that presentation is (typically) independent of storage, since usually you wouldn't save an em3 file to disk and would just use it as a DcMM etc.
+- Let's add "zathe" for one slot back before "zapre". (might also imply dithe?) (etym: from za + "third")
+- Let's add n-back backreferences like daun: the back-one words (daun, za, maybe others? *not* "that") can be modified with "aby" (pronounced similar to name "Abby" [I'd previously said similar to "a bye" but I think this is easier to pronounce], etym: from "[go/look b]a[ck] by"), so daun aby 1 would be synonymous with daun, daun aby 2 would be synonymous with dipre, etc. Previous agent said this would make inserting a noun previously in the text would cause all indices to shift implying it's disadvantageous, but I'm not clear how that works or if it's a problem. I suspect it was thinking to count the indices forward like regex captures, not back.
+- "did meet I noun Ronald." and similar - FWIW, I think in ordinary speech you'd elide "noun" as long as it was implicit based on context, but in formal writing or computers, you'd include it (or maybe capitalization could imply it? Probably messy compared to requiring "noun").
 
 
 # Deferred Bootstrappability, Substitute Performance, & Deterministic Replay Roadmap (`Partially Implemented`)
