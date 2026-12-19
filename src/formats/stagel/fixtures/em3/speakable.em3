@@ -43,7 +43,8 @@ impure with fs clock sync
 stop
 
 use standard io import reader vecwriter stop
-use standard math import nonzerou64 div wrapadd stop
+use standard logic import truth stop
+use standard math import nonzerou64 tdiv wrapadd stop
 
 comment
     detached spoken comment before declarations demonstrating that comment
@@ -112,6 +113,7 @@ fun swapentryfirsttwo
         listof u32 mut counts
     returns void
     noalloc
+    conststack
     halts
     ensures do
         eq call len ref counts par call old call len ref counts par par par
@@ -278,13 +280,16 @@ do
     is that good stop
     is daun noun foobar handbook par good stop
     is fact dipre noun foobar handbook par good stop
+    is ket of wismem place par stop
+    did give noun alice na book to noun bob stop
+    did thank za zathe stop
     did say multinoun ada lovelace lit par par
         quote imp open the enth 2 door par stop
-    must not open za yon plural door stop
+    must not open za aby 1 yon plural door stop
     t do
         doing see i you voc friend-stranger stop
         imp say well-wish voc of i friend stop
-        logout stop
+        imp logout stop
     end stop
     reason do
         did open noun bob the door stop
@@ -292,8 +297,8 @@ do
             hyp did open is ex person par the door par
             hyp did sound the alarm par
         stop
-        const bool var rang quest did sound the alarm stop
-        const wild var rang stop
+        const truth var rang quest did sound the alarm par stop
+        const wild callon var rang issupported par stop
     end stop
 
     codecmd let u32 var tally 1 stop
@@ -301,7 +306,7 @@ do
     codemode
         const wild semword well-wish stop
         runtwice do
-            set var tally addku var tally 3 par stop
+            addseku var tally 3 stop
         end stop
         const listof u32 var ticks
             listfromku
@@ -336,7 +341,7 @@ test speakableconformance do
     par stop
     call swapentryfirsttwo mutfield mut sample counts stop
     call asserteq
-        su get field ref sample counts 0 par
+        getsu field ref sample counts 0 par
         u32 4
     stop
     const tuptype listof u32 u32 disichar par var mapped

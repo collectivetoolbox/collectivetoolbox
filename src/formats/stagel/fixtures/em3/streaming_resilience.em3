@@ -34,6 +34,7 @@ with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 use std/crypto: blake3Hex;
 use std/io: FileReader, FileWriter, Path, Reader, StagedStringWriter, Writer;
+use std/money: RoundingMode, RoundingPolicy, RoundingStage, scaleAmount;
 use std/patch: Collation;
 
 // Fixed-width six-character sales region code (`pic"X(6)"`).
@@ -76,12 +77,12 @@ struct EnrichedSaleRow {
     Usd $grossTotal;
 }
 
-// Allocation-free (`noalloc`) running telemetry counters updated per record.
+// Allocation-free (`noalloc conststack`) running telemetry counters updated
+// per record across both retained and filtered-out rows.
 struct StreamTelemetry {
     u64 $linesRead;
     u64 $activeEmitted;
     u64 $filteredOut;
-    bool $sourceClosedCleanly;
 }
 
 // Atomic outcome of a streaming report run: either complete committed output
@@ -166,17 +167,17 @@ report LargeFileSalesReport over EnrichedSaleRow
     }
 }
 
-// Updates `StreamTelemetry` in place with zero heap allocation (`noalloc`) and
-// statically proven termination (`halts`).
+// Updates `StreamTelemetry` in place with zero heap allocation (`noalloc`),
+// constant call-stack depth (`conststack`), and proven termination (`halts`).
 fn recordTelemetryStep(
     StreamTelemetry &mut stats,
     bool $kept
-): void throws error noalloc halts {
-    &mut stats.linesRead = &stats.linesRead +? 1;
+): void throws error noalloc conststack halts {
+    &mut stats.linesRead +=? 1;
     if ($kept) {
-        &mut stats.activeEmitted = &stats.activeEmitted +? 1;
+        &mut stats.activeEmitted +=? 1;
     } else {
-        &mut stats.filteredOut = &stats.filteredOut +? 1;
+        &mut stats.filteredOut +=? 1;
     }
 }
 
@@ -279,8 +280,15 @@ fn streamSalesFromReader(
                 const (s[], s) $split = splitCompleteLines($combined);
                 const s[] $completeLines = $split[0];
                 $carry = $split[1];
+                if (byteLen(&carry) > 65536) {
+                    throw StreamParseError(
+                        lineNumber: $lineNo +? 1,
+                        rawLine: "",
+                        detail: "Unfinished record exceeds 64 KiB maxRecordLen"
+                    );
+                }
                 foreach (&completeLines as &line) {
-                    $lineNo = $lineNo +? 1;
+                    $lineNo +=? 1;
                     if (byteLen(&line) > 0) {
                         yield parseSingleSaleLine($lineNo, &line.copy())?;
                     }
@@ -288,7 +296,7 @@ fn streamSalesFromReader(
             },
             none => {
                 if (byteLen(&carry) > 0) {
-                    $lineNo = $lineNo +? 1;
+                    $lineNo +=? 1;
                     yield parseSingleSaleLine($lineNo, $carry)?;
                 }
                 break;
@@ -297,12 +305,19 @@ fn streamSalesFromReader(
     }
 }
 
-// Pure exact decimal line-item tax and gross calculation (`halts`).
+// Pure exact decimal line-item tax and gross calculation (`conststack halts`).
 fn enrichActiveSale(
     ParsedSaleRecord &rec
-): EnrichedSaleRow throws error halts {
-    const pic"S9(8)V9(6)" $rawTax = &rec.netAmount *? &rec.taxRate;
-    const Usd $roundedTax = $rawTax.roundHalfEven/<"S9(7)V99">()?;
+): EnrichedSaleRow throws error conststack halts {
+    const RoundingPolicy $linePolicy = RoundingPolicy(
+        mode: RoundingMode::HalfEven,
+        stage: RoundingStage::PerLine
+    );
+    const Usd $roundedTax = scaleAmount(
+        &rec.netAmount,
+        &rec.taxRate,
+        &linePolicy
+    )?;
     const Usd $gross = &rec.netAmount +? $roundedTax;
     return EnrichedSaleRow(
         region: &rec.region,
@@ -325,32 +340,25 @@ fn runAtomicStreamingReport(
     let StreamTelemetry $stats = StreamTelemetry(
         linesRead: 0,
         activeEmitted: 0,
-        filteredOut: 0,
-        sourceClosedCleanly: false
+        filteredOut: 0
     );
     return try {
         let StagedStringWriter $staged = StagedStringWriter::new();
         errdefer {
             $staged.abort();
         }
-        let stream/<EnrichedSaleRow, StreamParseError|error> impure with fs
-            $filtered = stream from foreach (
-                streamSalesFromReader($reader) as $rec
-            )? {
-                const bool $keep =
-                    $rec.isActive && ($rec.region != $excludedRegion);
-                if ($keep) {
-                    yield enrichActiveSale(&rec)?;
-                }
-            };
-
         let ReportStreamer/<EnrichedSaleRow> $rep =
             LargeFileSalesReport.beginStreaming();
-        foreach ($filtered as $row)? {
-            recordTelemetryStep(&mut stats, true)?;
-            const s $emittedChunk = (&mut rep).pushRow($row)?;
-            if (byteLen(&emittedChunk) > 0) {
-                (&mut staged).write($emittedChunk)?;
+        foreach (streamSalesFromReader($reader) as $rec)? {
+            const bool $keep =
+                $rec.isActive && ($rec.region != $excludedRegion);
+            recordTelemetryStep(&mut stats, $keep)?;
+            if ($keep) {
+                const EnrichedSaleRow $row = enrichActiveSale(&rec)?;
+                const s $emittedChunk = (&mut rep).pushRow($row)?;
+                if (byteLen(&emittedChunk) > 0) {
+                    (&mut staged).write($emittedChunk)?;
+                }
             }
         }
         const s $tailChunk = $rep.finishStreaming()?;
@@ -358,10 +366,8 @@ fn runAtomicStreamingReport(
             (&mut staged).write($tailChunk)?;
         }
         const s $committedReport = $staged.finish()?;
-        &mut stats.sourceClosedCleanly = true;
         StreamRunOutcome::Committed($committedReport, $stats)
     } catch (StreamParseError $parseErr) {
-        &mut stats.sourceClosedCleanly = true;
         StreamRunOutcome::RecoveredFromError($parseErr, $stats)
     };
 }
@@ -415,71 +421,82 @@ match ($liveOutcome) {
         }
         (&mut outFile).write($reportDoc)?;
         $outFile.finish()?;
-        $reportDoc;
+        yield $reportDoc;
     },
     StreamRunOutcome::RecoveredFromError($errInfo, $telemetry) => {
-        "Recovered cleanly at line $($errInfo.lineNumber): "
+        yield "Recovered cleanly at line $($errInfo.lineNumber): "
             . $errInfo.detail
             . " (0 partial bytes written)";
     }
 }
 
 test streamingAtomicRollbackAndResilience {
-    // 1. Multi-chunk synthetic stream exceeding a tight per-session WASM page
-    //    budget when materialized eagerly, processed incrementally in 64 KiB
-    //    windows with identical blake3 digest across WASM and native backends.
-    const Reader/<s> $bigValidFeed = syntheticRepeatingSalesReader(
-        "EAST  |HARDWARE    |100.00|0.0750|1\n",
-        25000_u64
-    );
+    // 1. Multi-chunk synthetic stream (~875 KiB raw input across 25,000 rows,
+    //    exceeding the test harness's explicit 512 KiB per-session WASM page
+    //    cap if materialized eagerly), processed incrementally in 64 KiB
+    //    windows; harness verifies identical blake3 digest across WASM and
+    //    native substitute execution.
+    const (Reader/<s>, MockReaderHandle) $trackedValid =
+        syntheticTrackedRepeatingSalesReader(
+            "EAST  |HARDWARE    |100.00|0.0750|1\n",
+            25000_u64
+        );
     const StreamRunOutcome $okRun = runAtomicStreamingReport(
-        $bigValidFeed,
+        $trackedValid[0],
         "SKIP  ".to/<RegionCode>()?
     )?;
+    assertEq($trackedValid[1].closedCleanly(), true);
     const s $committedDigest = match ($okRun) {
         StreamRunOutcome::Committed($doc, $stats) => {
+            assertEq($stats.linesRead, 25000);
             assertEq($stats.activeEmitted, 25000);
-            assertEq($stats.sourceClosedCleanly, true);
+            assertEq($stats.filteredOut, 0);
             blake3Hex(&doc)
         },
         StreamRunOutcome::RecoveredFromError(_, _) => fault
     };
-    assert(byteLen(&committedDigest) == 64);
+    assertEq($committedDigest, expectedSales25kDigest());
 
     // 2. Near-EOF recoverable error after 24,999 valid streamed rows: caught
     //    cleanly by `try`/`catch`, `errdefer { $staged.abort(); }` discards
-    //    all staged report chunks, and zero partial output leaks.
-    const Reader/<s> $corruptTailFeed = syntheticSalesReaderWithTail(
-        "EAST  |HARDWARE    |100.00|0.0750|1\n",
-        24999_u64,
-        "EAST  |HARDWARE    |BROKEN_DECIMAL|0.0750|1\n"
-    );
+    //    all staged report chunks, `defer { $r.closeCleanly(); }` closes the
+    //    underlying reader, and zero partial output leaks.
+    const (Reader/<s>, MockReaderHandle) $trackedCorrupt =
+        syntheticTrackedSalesReaderWithTail(
+            "EAST  |HARDWARE    |100.00|0.0750|1\n",
+            24999_u64,
+            "EAST  |HARDWARE    |BROKEN_DECIMAL|0.0750|1\n"
+        );
     match (
         runAtomicStreamingReport(
-            $corruptTailFeed,
+            $trackedCorrupt[0],
             "SKIP  ".to/<RegionCode>()?
         )?
     ) {
         StreamRunOutcome::Committed(_, _) => fault,
         StreamRunOutcome::RecoveredFromError($e, $stats) => {
             assertEq($e.lineNumber, 25000);
+            assertEq($stats.linesRead, 24999);
             assertEq($stats.activeEmitted, 24999);
-            assertEq($stats.sourceClosedCleanly, true);
+            assertEq($stats.filteredOut, 0);
         }
     }
+    assertEq($trackedCorrupt[1].closedCleanly(), true);
 
-    // 3. Lazy start & early-drop cancellation: `.take(2)` never pulls line 3
-    //    (which is malformed!), proving deterministic early-close `defer`
-    //    cleanup without spurious downstream error evaluation.
-    const Reader/<s> $earlyStopFeed = syntheticSalesReaderWithTail(
-        "WEST  |TOOLS       |50.00|0.0800|1\n",
-        2_u64,
-        "CORRUPT_THIRD_LINE_NEVER_PULLED\n"
-    );
+    // 3. Lazy start & early-drop cancellation: `.take(2)` never decodes line 3
+    //    (which is malformed!), and `$earlyStop[1].closedCleanly()` verifies
+    //    that `streamSalesFromReader`'s `defer` ran on early drop.
+    const (Reader/<s>, MockReaderHandle) $earlyStop =
+        syntheticTrackedSalesReaderWithTail(
+            "WEST  |TOOLS       |50.00|0.0800|1\n",
+            2_u64,
+            "CORRUPT_THIRD_LINE_NEVER_PULLED\n"
+        );
     const EnrichedSaleRow[] $twoRows =
-        runBoundedPrefixAndCancelProbe($earlyStopFeed, 2)?;
+        runBoundedPrefixAndCancelProbe($earlyStop[0], 2)?;
     assertEq(len(&twoRows), 2);
     assertEq($twoRows[0]!.grossTotal, Usd(54.00d));
+    assertEq($earlyStop[1].closedCleanly(), true);
 
     // 4. `.take(0)` starts zero generator body statements and pulls 0 chunks.
     const Reader/<s> $unstartedFeed = (

@@ -19,7 +19,7 @@ You should have received a copy of the GNU Affero General Public License along
 with this program.  If not, see <https://www.gnu.org/licenses/>.
 */
 
-//! Flexible profile: builds on StageR 3's semantic core with familiar expression/OO ergonomics, UFCS (`5_i32.add(3_i32)?` and `.to()` / `.to()?` conversions), checked generics (`/<T: Bound>`), `alias`/`brand`/`opaque` & `.d.ts`-style literal unions + `keyof`/`Pick` + `where` refinements, scoped second-class borrows (`&`, `&mut`, `&!`, `&!mut` without `*` or `'a`), scoped `Drop` + `defer`, tight `.` member access, `,,,`..`'''` shell bareword blocks (`verb,` / `verb,-` / `verb'`), `@>...<?` raw Dc passthrough, Lisp-style homoiconic `code` / hygienic `macro`s / isolated `eval`, Raku-style lazy `from` sequences (`seq/<T>`) & generalized `grammar`/`rx` parsers, COBOL-style exact `pic` types & declarative `report` writer, flexible `match`, unified `throws`/`try`/`catch`/`result` checked errors, value/copy-on-write classes, nodes and files, and sync-by-default task management. `//!` inner docblocks are allowed strictly here after `@EM3Syntax(...)` (with only normal comments and blank lines intervening) to document the whole-file routine/module:
+//! Flexible profile: builds on StageR 3's semantic core with familiar expression/OO ergonomics, UFCS (`5_i32.add(3_i32)?` and `.to()` / `.to()?` conversions), checked generics (`/<T: Bound>`), `alias`/`brand`/`opaque` & `.d.ts`-style literal unions + `keyof`/`Pick` + `where` refinements, scoped second-class borrows (`&`, `&mut`, `&!`, `&!mut` without `*` or `'a`), `.copy()` / `.clone()` / `.deepCopy()`, scoped `Drop` + `defer`, `noalloc` + `conststack` + `halts`, tight `.` member access, `shell { ... }` & `,,,`..`'''` shell bareword blocks (`verb,` / `verb,'` / `verb,-` / `verb'`), `e(...)` inline subdocument framing & `{!! ... !!}` / `{! ... }` unframed splicing, `@>...<?` raw Dc passthrough, Lisp-style homoiconic `code` / hygienic `macro`s / isolated `eval` & callable `$doc(...)`, Raku-style lazy `from` sequences (`seq/<T>`) & generalized `grammar`/`rx` parsers, COBOL-style exact `pic` types & declarative `report` writer, flexible `match`, unified `throws`/`try`/`catch`/`result` checked errors, value/copy-on-write classes, nodes and files, and sync-by-default task management. `//!` inner docblocks are allowed strictly here after `@EM3Syntax(...)` (with only normal comments and blank lines intervening) to document the whole-file routine/module:
 
 // Arguments for the file (newlines inside `(...)` and `[...]` separate items just like `,`)
 (
@@ -37,8 +37,11 @@ with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 use std/bytes: explode, implode.
 use std/float: f64, ieeeDiv.
+use std/graph: GraphView.
 use std/io: Reader, VecWriter.
-use std/math: NonZeroU64, div, mod, truncRem, wrapAdd, wrapMul.
+use std/logic: Truth.
+use std/math: NonZeroU64, div, ediv, mod, rem, tdiv, truncRem, wrapAdd, wrapMul.
+use std/money: RoundingMode, RoundingPolicy, RoundingStage, scaleAmount.
 use std/secret: Secret, readEnvSecret.
 use std/sync: Channel, HostLock, SyncError.
 
@@ -73,7 +76,7 @@ fn bitMix(u32 $a, u32 $b): u32 {
 }
 
 # Definition-checked monomorphized generic function (`/<T: Ord>`), callable as `clampVal(5_u32, 0_u32, 10_u32)` or `clampVal/<u32>(...)` with no turbofish (`halts` + `ensures` establishes range refinement for callers).
-fn clampVal/<T: Ord>(T $x, T $lo, T $hi): T noalloc halts
+fn clampVal/<T: Ord>(T $x, T $lo, T $hi): T noalloc conststack halts
     requires { $lo <= $hi }
     ensures ($ret) { $ret >= $lo && $ret <= $hi }
 {
@@ -259,9 +262,9 @@ let r/<u32, l/u32> $arr = [
     2_u32 => [3_u32, 4_u32, 5_u32]
 ].
 
-// In-place Value/CoW map value mutation via explicit `&mut` (keys `$k` are read-only during iteration):
+// In-place Value/CoW map value mutation via explicit `&mut` (keys `$k` are read-only during iteration; `l/ from?` propagates `*?` overflow errors):
 foreach (&mut arr as $k => &mut v) {
-    &mut v = l/ from foreach (&v as $elem) {
+    &mut v = l/ from? foreach (&v as $elem) {
         yield $elem *? 2_u32;
     };
 }
@@ -313,7 +316,7 @@ let $closedFirstRow = $arr[1_u32];
 let $emptyMap = r/[].
 
 let b/writtenOnce = false;
-// Spaced `<-` and `->` redirect input/output; `->,` (outside Speakable; `->,-` inside Speakable) takes a bareword path up to newline/operator; `makeFile:` is a scope-safe intra-routine label:
+// Spaced `<-`, `->`, and `>>` redirect input/overwrite/append (`<- src` / `<-./path` also works as unary file slurp in `Flexible`/`Shell`); `->,` (outside Speakable; `->,'` inside Speakable) takes a bareword path up to newline/operator; `makeFile:` is a scope-safe intra-routine label:
 makeFile: if (!$writtenOnce) {
     ("abc" ->, example.txt)?;
     $writtenOnce = true;
@@ -321,14 +324,14 @@ makeFile: if (!$writtenOnce) {
 }
 10: LET U32 $FIVE = 5_U32.
 
-// Note that making a file returns `result/<File, error>` (where `File` is typically backed by a data `Node` + directory link statements in the workspace graph): Code mode requires explicit `?` (auto-`?` is specific to `Shell` mode, such as `echo, a -> "example.txt"` or inside `,,,`), while `Flexible` allows implicitly discarding the unwrapped `Ordinary` `File` value without `const _ = ...` (optionally warnable via lint; `Strict` requires `const _ = (...)?;`).
+// Note that making a file returns `result/<File, error>` (where `File` is typically backed by a data `Node` + directory link statements in the workspace graph): Code mode requires explicit `?` (auto-`?` is specific to `Shell` mode, such as `echo, a -> "example.txt"` or inside `shell { ... }` / `,,,`), while `Flexible` allows implicitly discarding the unwrapped `Ordinary` `File` value without `const _ = ...` (optionally warnable via lint; `Strict` requires `const _ = (...)?;`).
 (echo "a" -> "example.txt")?;
 
 // Creates an anonymous node in the current graph with no path via spaced postfix `:>` (`result/<Node, error>`, unwrapped via `:>?`):
 let Node $abc = "abc" :>?;
 
-// `cmd,` enters single-command shell bare-string mode outside Speakable (while inside Speakable `cmd,-` enters shell mode because trailing `,` is sugar for `voc`), `cmd'` flips back to code mode, and `,,,`..`'''` switches multi-line shell bareword mode:
-mkdir, subdir?; cd, subdir?
+// `cmd,` enters single-command shell bare-string mode outside Speakable (while inside Speakable `cmd,'` enters shell mode because trailing `,` is sugar for `voc`, and `cmd,-` enters Speakable mode), `cmd'` flips back to code mode, and `,,,`..`'''` (or `shell { ... }`) switches multi-line shell bareword mode (where `?` in barewords is literal because commands auto-propagate `?`):
+mkdir, subdir; cd, subdir
 ,,,
 ls
 echo' ("Back in code mode: " . $wholeFileParameter)
@@ -362,13 +365,14 @@ macro repeatTwice(code $step): code throws error {
 
 let u32 $counter = 0_u32;
 repeatTwice {
-    $counter = $counter +? 1_u32;
+    $counter +=? 1_u32;
 };
 
 # First-class `code` value with typed data lifting (`~$counter` splices a typed `u32` literal frame; no raw string escaping).
 const code $snippet = `{ ~$counter +? 40_u32 };
-# Lexically isolated runtime `eval/<u32>` (preserving 100% of AOT substitutes in callers; cached by `(snapshot_pin, capability_mask, blake3(code_dcs))`; host graph lookups upper-bound `snapshot_pin` at the enclosing document's pin so `eval` cannot use a newer pin).
+# Lexically isolated runtime `eval/<u32>` and generalized `$doc(...)` call sugar (cached by `(snapshot_pin, target_type, capability_mask, profile_lang, blake3(code_dcs))`; host graph lookups upper-bound `snapshot_pin` at the enclosing document's pin).
 const u32 $evaluated = eval/<u32>(&snippet)?;
+const u32 $calledCodeVal = $snippet()?;
 
 // Because `f { ... }` is general sugar for `` f(`{ ... }) `` whenever `f` expects `code`, `t { ... }` is simply an ordinary localization `fn t(code &ast): s` call whose block enables non-restrictive Speakable mode:
 
@@ -439,7 +443,11 @@ opaque ValidatedSku = pic"X(12)" where rx { ^ <[A..Z 0..9 -]>+ ' '* $ };
 let Usd $unitPrice = Usd(19.95d);
 # Validated at compile time against `0.0000d..=1.0000d`.
 const TaxRate $nyTax = TaxRate(0.0825d);
-let Usd $taxAmount = Usd(($unitPrice.unwrap() *? $nyTax.unwrap()).roundHalfEven/<"S9(7)V99">()?);
+const RoundingPolicy $nyTaxRounding = RoundingPolicy(
+    mode: RoundingMode::HalfEven,
+    stage: RoundingStage::PerLine
+);
+let Usd $taxAmount = scaleAmount($unitPrice, $nyTax, &nyTaxRounding)?;
 let Usd $lineTotal = $unitPrice +? $taxAmount;
 let $formattedTotal = $lineTotal.formatPic("$$$,$$9.99CR");
 
@@ -505,15 +513,15 @@ let u32 $parLeft, u32 $parRight from parScope {
     const $tB = spawn { DoubleFoo::double(20_u32) };
     [$tA.join(), $tB.join()]
 };
-let $parSquares = l/ parallel from foreach (1_u32..=4_u32 as $k) {
+let $parSquares = l/ parallel from? foreach (1_u32..=4_u32 as $k) {
     yield $k *? $k;
 };
 
 let $sharedCounter = HostLock::open/<u64>("demo/counter", initial: 0)?;
-// `.transaction` commits updated `T` on `ok` and discards `&mut` changes on
-// `err`/`?` (whereas `.withLock` accepts only infallible closures):
+// `.transaction` runs lock-free against an immutable snapshot and commits via
+// atomic CAS on `ok` (discarding `&mut` changes on `err`/`?`):
 $sharedCounter.transaction((u64 &mut n): void throws error => {
-    &mut n = &n +? 1;
+    &mut n +=? 1;
 })?;
 $sharedCounter.withLock((u64 &mut n): void => {
     &mut n = wrapAdd(&n, 1);
@@ -525,7 +533,7 @@ new VBox(
     )
     // `new` is optional syntax sugar; a class name is a constructor
     new Button(
-        label: t { Logout. } // or: t { logout stop }
+        label: t { Imp logout. } // or: t { imp logout stop }
     )
 )
 
@@ -750,8 +758,9 @@ fn swapFirstTwo(u32[] &mut xs): void noalloc {
     }
 }
 
-# Materializes an owned CoW value via `.copy()` vs. eager physical backing
-# detachment via `.deepCopy()` using PHP-style `[]` slice indexing.
+# Materializes an owned CoW value via `.copy()`, immediate 1-level physical copy
+# via `.clone()` (permitted on active `&mut` borrows), and recursive physical
+# backing detachment via `.deepCopy()` using PHP-style `[]` slice indexing.
 fn detachSmallWindow(u8[] &largeBuf): u8[] {
     const u8[] $logicalShare = &largeBuf.copy();
     return match ($logicalShare[0..4]) {
@@ -761,13 +770,14 @@ fn detachSmallWindow(u8[] &largeBuf): u8[] {
 }
 
 let u32[] $inPlaceNums = [1, 2, 3];
+const u32[] $beforeSwapSnap = (&mut inPlaceNums).clone();
 swapFirstTwo(&mut inPlaceNums);
 let $detachedWindow = detachSmallWindow(&b"0123456789abcdef");
 
 # Routines are pure by default (pinned global-graph reads are referentially
 # transparent and pure); host effects require explicit `impure with ...`.
 fn appendAuditLine(s $entry): void throws error impure with fs, clock {
-    const _ = ($entry . "\n" -> "audit.log")?;
+    const _ = ($entry . "\n" >> "audit.log")?;
 }
 
 appendAuditLine("boot-check")?;
@@ -792,13 +802,15 @@ fn rollbackTx(WriteTx $tx): void {
 }
 
 # Discharges `Linear` `WriteTx` across both `?` error exits (`errdefer` is
-# armed while `$tx` is live) and the happy path (`commitTx($tx)` consumes `$tx`
-# and statically disarms `errdefer` so `$tx` is never double-consumed).
+# armed while `$tx` is live) and the happy path: all fallible `+?` arithmetic
+# completes BEFORE `commitTx($tx)` consumes `$tx` and disarms `errdefer`.
 fn runLinearTxStep(u32 $delta): u64 throws error {
     const WriteTx $tx = WriteTx(txId: 7);
     errdefer { rollbackTx($tx); }
     const u32 $validated = $delta +? 1;
-    return commitTx($tx) +? $validated.to/<u64>();
+    const u64 $total = $tx.txId +? $validated.to/<u64>();
+    const _ = commitTx($tx);
+    return $total;
 }
 
 let $committedTxId = runLinearTxStep(2)?;
@@ -824,11 +836,11 @@ let $nonEmptySample = nonEmpty(10_u32, [20_u32, 30_u32]);
 opaque ParityNat = u64;
 
 # Total exhaustive active pattern partitioning `ParityNat` into `Even` | `Odd`
-# using `NonZeroU64(2)` infallible division and proof-checked `%!` remainder
-# (no dummy `unwrapOr` needed when impossibility of zero is statically proven).
+# using `NonZeroU64(2)` infallible truncating `tdiv` and proof-checked `%!`
+# Euclidean modulus (no dummy `unwrapOr` needed).
 pub pattern Even(u64 $half) | Odd(u64 $half) for ParityNat {
     const u64 $raw = $subject.unwrap();
-    const u64 $q = div($raw, NonZeroU64(2));
+    const u64 $q = tdiv($raw, NonZeroU64(2));
     if ($raw %! 2 == 0) {
         return Even($q);
     } else {
@@ -929,7 +941,8 @@ derive wordOccurrences(Node $doc) {
     }
 }
 
-let $worldMatches = query {
+const GraphView $sessionView = sessionGraphView();
+let $worldMatches = query (&sessionView) {
     $occStmt = (containsWord, $abc, $wordNode),
     (atPosition, $occStmt, u64 $byteOffset)
 };
@@ -1024,7 +1037,7 @@ const code $clockSnippet = `{ sleep(0); 7_u32 };
 const u32 $timedEval = evalWith/<u32, clock>(&clockSnippet)?;
 
 $sharedCounter.withLockPersistOnError((u64 &mut n): void throws error => {
-    &mut n = &n +? 1;
+    &mut n +=? 1;
 })?;
 
 let u64 $firstThreeEvensSum = 0;
@@ -1100,11 +1113,11 @@ fn classifyLoad(u32 $pct): s {
 # compile-time-proven `su` / `*su` verbs.
 fn speakableKuMathDemo(u32[] &pair): u32 throws error {
     let u32 var a u32 var b fromku &pair;
-    const u32 $sum = ? add $a $b par;
-    const u32 $prod = ku mul $sum 3_u32 par;
-    const u32 $nested = ku add ? sub $prod 2_u32 par 1_u32 par;
-    const u32 $combined = divku(addku($nested, 5_u32), 2_u32);
-    return modku(subku($combined, 2_u32), 10_u32);
+    const u32 $sum = ? add $a $b par; // [4, 6] -> 10
+    const u32 $prod = ku mul $sum 3_u32 par; // 10 * 3 -> 30
+    const u32 $nested = ku add ? sub $prod 2_u32 par 1_u32 par; // 28 + 1 -> 29
+    const u32 $combined = divku(addku($nested, 5_u32), 2_u32); // exact 34 / 2 -> 17
+    return modku(subku($combined, 2_u32), 10_u32); // (17 - 2) % 10 -> 5
 }
 
 // NATO phonetic / spoken literals (`spelled string` / `plainst` / `disistring`
@@ -1172,7 +1185,7 @@ fun speakabledemo
     throws error
 do
     let listof u32 var fixed list u32 10 u32 20 par stop
-    const u32 var firstfixed su get var fixed 0 par stop
+    const u32 var firstfixed getsu var fixed 0 par stop
     const u32 var bumped addsu var firstfixed 5 par stop
     setatsu mut fixed 1 that stop
     let listof u32 var work copy ref nums par stop
@@ -1200,7 +1213,7 @@ end
 # are rejected), one-off `` `word `` Speakable-vocabulary lookups in ordinary
 # code mode (`` `handbook ``, `` `well-wish ``, `` `is(...) ``—disjoint from
 # `` `{ `` quasi-quotes), and Speakable Mode opt-ins (`speakable { ... }`,
-# `---`..`'''`, and single-statement `verb-,`).
+# `---`..`'''`, and single-statement `verb,-`).
 fn semanticVocabDemo(u32 $x): (u32, u32, s) throws error {
     const u32 $doubled = addku var x dipre daun par stop
     const u32 $thirtyFour =
@@ -1211,18 +1224,21 @@ fn semanticVocabDemo(u32 $x): (u32, u32, s) throws error {
 }
 
 # Checks unquoted semantic prose (lowering to `nop`), emits localized semantic
-# `s` via `t { ... }`, and queries local facts via `reason { ... }`.
+# `s` via `t { ... }` (zero execution), and queries open-world `Truth` via
+# `reason { ... }`, plus `e(...)` inline framing and `{!! ... !!}` / `{! ... }`.
 fn renderVocabGreeting(): out s {
-    doing-, see I you, friend-stranger.
-    is-, daun noun Foobar handbook par good.
-    is-, fact dipre noun Foobar handbook par good.
+    doing,- see I you, friend-stranger.
+    is,- daun noun Foobar handbook par good.
+    is,- fact dipre noun Foobar handbook par good.
     speakable {
         Is did meet par good, of I friend.
         is did meet par good voc of I friend stop
         is of defend par place par grand.
         defend I good.
+        did give Alice na book to Bob.
+        did thank za zathe.
         did say multinoun Ada Lovelace par quote imp open the door par.
-        is cet of wismem place par.
+        is ket of wismem place par.
         call formatSpokenTag arg who string capfirst ada strend.
     }
     t {
@@ -1232,15 +1248,19 @@ fn renderVocabGreeting(): out s {
     reason {
         did open noun Bob the door.
         imply hyp did open ex the door par hyp did sound the alarm par.
-        const bool $rang = quest did sound the alarm;
-        const _ = $rang;
+        const Truth $rang = quest did sound the alarm;
+        const _ = $rang.isSupported();
     }
     ---
-    did meet I noun Ronald.
+    did meet I Ronald.
     is that good.
-    echo,- bare-shell-from-speakable
+    echo,' bare-shell-from-speakable
     formatSpokenTag("Ronald");
     '''
+    unscoped {
+        const s $framedHello = e("inline-framed");
+    }
+    ?>{!! $framedHello !!}{! "" }<?
 }
 
 let $spokenSelectedBtns =
@@ -1346,6 +1366,8 @@ test showcase_contracts_and_types {
     const Cons/<u32> $stack = cons(10_u32, cons(20_u32, Cons/<u32>::Nil));
     assertEq(sumTopTwoCons(&stack)?, 30);
     assertEq(runLinearTxStep(2)?, 10);
+    assertEq(6_u32 /! 2_u32, 3_u32);
+    assertEq(`{ 3_u32 +! 4 }`()!, 7_u32);
     const $doublesSeq = seq from foreach (0_u64.. as $idx) {
         yield $idx *? 2;
     };

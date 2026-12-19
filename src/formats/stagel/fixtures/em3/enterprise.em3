@@ -42,7 +42,7 @@ use std/linkage:
 use std/money:
     CurrencyId, CurrencyMismatch, Decimal, ExchangeRate, LargestRemainder,
     Money, RoundingMode, RoundingPolicy, RoundingStage, allocate,
-    convertCurrency;
+    convertCurrency, scaleAmount;
 use std/patch:
     Cell, Collation, ExternalValue, FieldPresence, Patch, PatchOf, Sensitive,
     normalizeAddress, normalizeName, normalizePostcode;
@@ -500,16 +500,14 @@ fn validateLegacyCustomerRow(
         Cell::Value($n) => normalizeName($n),
         else => ""
     };
-    const IsoWeek $preIsoWeek = match (&raw.effectiveFromIso) {
-        Cell::Value($iso) => match (Date::parseIso($iso)) {
-            ok($d) => $d.isoWeek(),
-            err(_) => IsoWeek(1970, 1, 4)
-        },
-        else => IsoWeek(1970, 1, 4)
-    };
     const Node $doc = &raw.sourceDoc;
     const u64 $idx = &raw.rowIndex;
     return validate {
+        const Date $effDate = parseEffectiveDateCell(
+            $doc,
+            $idx,
+            &raw.effectiveFromIso
+        );
         ValidatedCustomer(
             sourceRowNode: $rowNode,
             id: parseCustomerNumberCell($doc, $idx, &raw.accountNo),
@@ -526,12 +524,8 @@ fn validateLegacyCustomerRow(
                 $idx,
                 &raw.openBalanceUsd
             ),
-            effectiveFrom: parseEffectiveDateCell(
-                $doc,
-                $idx,
-                &raw.effectiveFromIso
-            ),
-            intakeIsoWeek: ok($preIsoWeek)
+            effectiveFrom: $effDate,
+            intakeIsoWeek: $effDate.isoWeek()
         )
     };
 }
@@ -570,8 +564,11 @@ fn computeBitemporalInvoiceAdjustment(
     const Usd $netAdjustment = explain {
         const Usd $rawDelta = $currentKnownBal -? $priorKnownBal;
         const Usd $withSurcharge = $rawDelta +? $usdSurcharge;
-        const pic"S9(8)V9(6)" $grossDisc = $currentKnownBal *? $disc;
-        const Usd $roundedDisc = $grossDisc.roundHalfEven/<"S9(7)V99">()?;
+        const Usd $roundedDisc = scaleAmount(
+            $currentKnownBal,
+            $disc,
+            &invPolicy
+        )?;
         $withSurcharge -? $roundedDisc
     };
     const Date $settlementDue = $asOfEffectiveDate
@@ -616,8 +613,8 @@ fn planCustomerMigration(
 
     let ValidatedCustomer[] $validRows = [];
     let ImportIssue[] $allIssues = [];
-    foreach (&derivedPairs as $pair) {
-        match (validateLegacyCustomerRow($pair[0], &pair[1])) {
+    foreach (&derivedPairs as &pair) {
+        match (validateLegacyCustomerRow(&pair[0], &pair[1])) {
             Validation::Valid($cust) => {
                 (&mut validRows).push($cust);
             },
@@ -725,7 +722,7 @@ fn planCustomerMigration(
         }
     }
 
-    const SortedBy/<ReconciledExceptionRow, "region"|"id"> $sortedEx =
+    const SortedBy/<ReconciledExceptionRow, ("region", "id")> $sortedEx =
         Table::fromRows($exceptions).sortBy("region", "id", Collation::Binary);
     const s $repDoc = $sortedEx.runReport(BalanceReconciliationReport)?;
     const ChangeSet/<ErpCustomerLedgerRow> $cs = ChangeSet(
@@ -759,8 +756,8 @@ const PlannedImportBundle $plan = planCustomerMigration(
     $currentSnapshotPin
 )?;
 
-$plan.exceptionReport;
-$plan.changePreview;
+yield $plan.exceptionReport;
+yield $plan.changePreview;
 
 if (
     len(&plan.validationIssues) == 0
