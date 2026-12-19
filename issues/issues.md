@@ -327,13 +327,16 @@ Like std::io::Write in Rust. Elegant ways to allow functions that take string, d
 - Non-lexical blocks? Like the opposite of how () make a subshell in Bash, an equivalent to {} that doesn't open a new scope.
 - Expand Speakable natural-language proposition, assertion-vs-mention, and clause-structure grammar coverage (e.g. transitive/aspectual sentences such as `"Alice opened the door."` and systematic gap/collision analysis against test-sentence corpora).
 - Declare that Every s value has a canonical representation.
-- Dcs inside identifiers while specifying ASCII case-insensitivity - yes, case-insensitive only for ASCII. Would encourage formatting using Dc shorthand for anything that's not ASCII.
+- Dcs inside identifiers while specifying ASCII case-insensitivity - yes, case-insensitive only for ASCII I think. Would encourage formatting using Dc shorthand for anything that's not ASCII.
 - cet -> ket
 - cel -> kel
 - cell -> zell
 - ignore for/four collision, can say four with two syllables to make it clearer
 - not sure about to/two
 - agree that ,- vs -, distinction is hard to remember and spot. maybe ,' vs ,- so they're more different looking? and forbid them in Strict.
+- -- end-of-argument separator is not yet handled
+- "The interaction between // comments and URLs." - I guess maybe you can't open a // in a string, might fix that?
+- document clearly that presentation is (typically) independent of storage, since usually you wouldn't save an em3 file to disk and would just use it as a DcMM etc.
 
 
 # Deferred Bootstrappability, Substitute Performance, & Deterministic Replay Roadmap (`Partially Implemented`)
