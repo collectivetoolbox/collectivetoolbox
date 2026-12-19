@@ -1,0 +1,49 @@
+# EM3 Standard Library: Accumulating Validation, Patch Semantics, & Data Policies (`std/validate`, `std/patch`)
+
+See [`../em3.md`](../em3.md) for the core EM3 language specification.
+
+While `?` propagation short-circuits on the first failure in procedural code, enterprise imports, ERP integrations, and bulk spreadsheets require **accumulating every independent field/row error in a single pass** and distinguishing absent, cleared, blank, and invalid inputs without a universal `null`:
+
+## 1. Accumulating Validation (`Validation/<T, E>` & `validate { ... }`)
+1. **`Validation/<T, E>` sum type**:
+   ```text
+   enum Validation/<T, E> {
+       Valid(T),
+       Invalid(NonEmpty/<E>)
+   }
+   ```
+2. **Applicative `validate { ... }` macro builder (without category-theory ceremony)**:
+   - Evaluates independent field/record validations (`result/<F, E>` or `Validation/<F, E>`) without short-circuiting, returning `Valid(Target(...))` when all succeed or `Invalid($allIssues)` preserving deterministic field/row order when one or more fail:
+     ```text
+     fn validateCustomer(RawCustomer &row): Validation/<Customer, ImportIssue> {
+         return validate {
+             Customer(
+                 id: parseCustomerId(&row.id),
+                 name: parseName(&row.name),
+                 email: parseEmail(&row.email),
+                 region: parseRegion(&row.region)
+             )
+         };
+     }
+     ```
+   - Dependent checks (such as validating a postal code using the parsed country) sequence normally with `?` before or around independent `validate { ... }` blocks, and `.toResult()` converts `Validation/<T, E> -> result/<T, NonEmpty/<E>>`.
+3. **Graph- & document-linked structured diagnostics (`ImportIssue`)**:
+   - Standard diagnostic records link directly to the originating graph `Node`, sheet/table, row index, cell/field path, validation rule `: @dc`, raw input value, optional proposed fix, and `@pin(...)` snapshot—allowing the Collective Toolbox workspace to render validation failures as clickable inline annotations directly on the source spreadsheet or import preview.
+
+## 2. Explicit Missing, Unchanged, Clear, Blank, Invalid, & Unknown Types
+Instead of conflating distinct business states under `null`, `std/patch` provides composable value types:
+1. **`Patch/<T>` & structural `PatchOf/<Record>`**:
+   - `enum Patch/<T> { Unchanged, Clear, Set(T) }` separates *"field omitted from update payload (`Unchanged`)"* from *"explicitly clear field (`Clear`)"* and *"set new value (`Set($v)`)"* (including `Set("")` or `Set(0)`).
+   - `PatchOf/<Record>` derives a typed update shape over `struct` / `r/{...}` fields using `.d.ts` compile-time record operators (`Patch/<U>` on clearable `option/<U>` fields, and `Unchanged | Set(F)` on non-clearable required fields).
+2. **Raw tabular import cells (`Cell/<T>`)**:
+   - `enum Cell/<T> { Missing, Blank, Value(T), Invalid(s) }` preserves the distinction between a missing column, whitespace-only cell, parsed value, and unparseable raw cell text during staging and reconciliation.
+3. **Forward-compatible external enumerations (`ExternalValue/<E>`)**:
+   - `enum ExternalValue/<E> { Known(E), Unknown(s) }` preserves unrecognized future status/category codes from external ERP systems losslessly across import/export round-trips instead of rejecting whole documents.
+
+## 3. External Identifiers, Versioned Normalization, Collation, & `Sensitive` Metadata
+1. **Type-safe non-numeric external identifiers**:
+   - Identifiers that contain digits without supporting arithmetic (`brand CustomerNumber = pic"X(10)";`, `brand PostalCode = pic"X(12)";`, `brand Sku = pic"X(18)";`) preserve leading zeros, significant fixed-width padding, and nominal type safety.
+2. **Explicit, pinned normalization & collation policies**:
+   - Domain normalizers (`normalizeName`, `normalizeAddress`, `normalizePhone($raw, $country)`) and explicit `Collation` comparators (`Binary`, `CaseInsensitive`, `Locale(Lang_*)`, `NaturalNumeric` ordering `"Item2"` before `"Item10"`, and custom business orderings) are pure, versioned graph routines whose behavior is frozen by `@pin(...)` and shared directly between `std/table` sorting and `report` monotonic control-break checks.
+3. **Declarative `Sensitive` field metadata (distinct from `Secret/<T>`)**:
+   - Whereas `Secret/<T>` (`Affine`, non-copyable, non-serializable, zeroized) protects credentials and cryptographic keys, copyable enterprise PII/PHI fields (`SSN`, tax IDs, bank account numbers, salaries) use `Ordinary` values annotated with schema-level `Sensitive` metadata governing default workspace masking, audit logging, and export redaction without breaking value copying or table joins.

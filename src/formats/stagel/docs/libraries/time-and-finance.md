@@ -1,0 +1,39 @@
+# EM3 Standard Library: Dates, Business Calendars, & Financial Arithmetic (`std/time`, `std/money`)
+
+See [`../em3.md`](../em3.md) for the core EM3 language specification and [`../dsl/report.md`](../dsl/report.md) for `pic` fixed-point types.
+
+## 1. Deterministic Dates, Times, & Pinned Business Calendars (`std/time`)
+`std/time` keeps all calendar, timezone, and fiscal-period arithmetic **`pure` and `@pin(...)`-reproducible**, requiring `impure with clock` strictly when querying the live host clock (`now()`, `today()`):
+
+| Type | Semantics |
+| :--- | :--- |
+| `Date` | Proleptic ISO-8601 calendar date (`YYYY-MM-DD`) without time or timezone |
+| `Time` | Wall-clock time of day (`00:00:00..23:59:59.999999999`) without date |
+| `LocalDateTime` | Unzoned calendar `Date` + wall-clock `Time` |
+| `Instant` | Unambiguous point on the physical timeline (`i128` nanoseconds from epoch) |
+| `ZonedDateTime` | `Instant` paired with an immutable, graph-pinned IANA timezone definition |
+| `Duration` | Exact physical elapsed time (`24` hours != `1` calendar day across DST transitions) |
+| `Period` | Calendar-relative delta (`months`, `days`) with explicit `MonthEndPolicy` (`ClampEnd`, `OverflowNextMonth`, `Reject`) |
+| `DateRange` | Half-open `[start, end)` calendar validity interval (used by `asOfJoin` and bitemporal `validAt`) |
+| `BusinessCalendar` | Immutable value encoding weekend rules, pinned holiday schedules, and ad-hoc closure/working-day exceptions |
+| `FiscalPeriod` | Accounting year/quarter/period (`4-4-5`, calendar-month, custom cutoff) under a `BusinessCalendar` |
+
+- **Explicit DST gap/fold & month-end policies**: Converting `LocalDateTime` into `ZonedDateTime` requires an explicit `DstDisambiguation` (`Earlier`, `Later`, `RejectAmbiguousAndGap`) so spring-forward gaps and fall-back folds never pick arbitrary offsets silently; adding months to `Jan 31` requires an explicit `MonthEndPolicy` (`addMonths(1, ClampEnd)`).
+- **Pinned historical reproducibility**: Because timezone databases, holiday calendars, and tax/payroll schedules are immutable graph nodes covered by `@pin(...)`, re-running a historical payroll or due-date calculation (`$invoiceDate.addBusinessDays(30, &companyCalendar)?`) always uses the exact calendar rules in force when it was recorded.
+
+## 2. Financial Rounding Policies, Exact Allocation, & Multi-Currency `Money` (`std/money`)
+Complementing compile-time nominal currency brands (`brand Usd = pic"S9(7)V99" deriving (Add, Sub, Ord, Eq);`), `std/money` provides enterprise accounting primitives passed as explicit immutable policy values (never mutable global config):
+
+1. **Explicit rounding mode & `RoundingStage`**:
+   - Separates *how* to round (`HalfEven`, `HalfUp`, `HalfDown`, `Floor`, `Ceiling`, `TowardZero`) from ***when* rounding occurs** (`enum RoundingStage { PerUnit, PerLine, PerGroup, PerInvoice }`), making per-line vs. invoice-level tax/discount differences explicit, versioned, and auditable.
+2. **Sum-preserving proportional allocation (`allocate`)**:
+   - Splits an exact `pic` or `Money` total across weighted buckets (`allocate(Usd(100.00d), [1_u32, 1_u32, 1_u32], method: LargestRemainder)?` -> `[Usd(33.34d), Usd(33.33d), Usd(33.33d)]`) with deterministic index-order tie-breaking, explicit zero-weight handling (rejecting all-zero weight vectors with `err`), sign-symmetric negative/refund allocation, and the postcondition `sum(&shares) == $total`.
+3. **Runtime-currency `Money` & provenance-carrying `ExchangeRate`**:
+   - For multi-currency ERP ledgers where currency codes come from runtime data:
+     ```text
+     struct Money {
+         CurrencyId $currency;
+         Decimal $amount;
+     }
+     ```
+   - `Money +? Money` and `Money -? Money` statically return `result/<Money, CurrencyMismatch|error>`, rejecting cross-currency arithmetic unless converted explicitly via `convertCurrency($money, &exchangeRate, &roundingPolicy)?`, where `ExchangeRate` records source/target `CurrencyId`, exact `rat`/`pic` rate, effective `Date`/`Instant`, rate-table `Node` provenance, and rounding mode.
