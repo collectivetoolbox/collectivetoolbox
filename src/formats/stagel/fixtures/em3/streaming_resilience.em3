@@ -124,7 +124,10 @@ report LargeFileSalesReport over EnrichedSaleRow
     control final, $row.region, $row.dept;
 
     reportHeading {
-        ?>=== Bounded-Memory Streaming Departmental Sales Report ===<?
+        |?>
+        === Bounded-Memory Streaming Departmental Sales Report ===
+        Mode: O(1) traversal memory | Atomic staged rollback
+        <?
     }
 
     controlHeading($row.region) {
@@ -132,25 +135,34 @@ report LargeFileSalesReport over EnrichedSaleRow
     }
 
     detail {
-        ?>  {{ $row.dept }}<?
-        ?> | Net {{ $row.netAmount.formatPic("$$$,$$9.99") }}<?
-        ?> | Tax {{ $row.taxAmount.formatPic("$$,$$9.99") }}<?
-        ?> | Gross {{ $row.grossTotal.formatPic("$$$,$$9.99") }}<?
+        ?>  {{ $row.dept }} | Net {{
+            $row.netAmount.formatPic("$$$,$$9.99")
+        }} | Tax {{
+            $row.taxAmount.formatPic("$$,$$9.99")
+        }} | Gross {{
+            $row.grossTotal.formatPic("$$$,$$9.99")
+        }}<?
     }
 
     controlFooting($row.dept) {
-        ?>  Dept {{ $row.dept }} Subtotal ({{ count() }}): <?
-        ?>{{ sum($row.grossTotal).formatPic("$$$$,$$$,$$9.99") }}<?
+        ?>  Dept {{ $row.dept }} Subtotal ({{ count() }}): {{
+            sum($row.grossTotal).formatPic("$$$$,$$$,$$9.99")
+        }}<?
     }
 
     controlFooting($row.region) {
-        ?>Region {{ $row.region }} Subtotal ({{ count() }}): <?
-        ?>{{ sum($row.grossTotal).formatPic("$$$$,$$$,$$9.99") }}<?
+        ?>Region {{ $row.region }} Subtotal ({{ count() }}): {{
+            sum($row.grossTotal).formatPic("$$$$,$$$,$$9.99")
+        }}<?
     }
 
     reportFooting {
-        ?>Grand Total ({{ count() }} records): <?
-        ?>{{ sum($row.grossTotal).formatPic("$$$$,$$$,$$9.99") }}<?
+        |?>
+        ------------------------------------------------------------
+        Grand Total ({{ count() }} records): {{
+            sum($row.grossTotal).formatPic("$$$$,$$$,$$9.99")
+        }}
+        <?
     }
 }
 

@@ -208,7 +208,10 @@ report BalanceReconciliationReport over ReconciledExceptionRow
     control final, $row.region;
 
     reportHeading {
-        ?>=== ERP vs. Legacy Customer Balance Exception Report ===<?
+        |?>
+        === ERP vs. Legacy Customer Balance Exception Report ===
+        Policy: Trailing-padding & case-normalized reconciliation
+        <?
     }
 
     controlHeading($row.region) {
@@ -216,21 +219,28 @@ report BalanceReconciliationReport over ReconciledExceptionRow
     }
 
     detail {
-        ?>  {{ $row.id }} | {{ $row.customerName }} | <?
-        ?>ERP {{ $row.erpBalance.formatPic("$$$,$$9.99CR") }} | <?
-        ?>Legacy {{ $row.legacyBalance.formatPic("$$$,$$9.99CR") }} | <?
-        ?>Delta {{ $row.variance.formatPic("$$$,$$9.99CR") }} | <?
-        ?>{{ $row.findingSummary }}<?
+        ?>  {{ $row.id }} | {{ $row.customerName }} | ERP {{
+            $row.erpBalance.formatPic("$$$,$$9.99CR")
+        }} | Legacy {{
+            $row.legacyBalance.formatPic("$$$,$$9.99CR")
+        }} | Delta {{
+            $row.variance.formatPic("$$$,$$9.99CR")
+        }} | {{ $row.findingSummary }}<?
     }
 
     controlFooting($row.region) {
-        ?>  Region Variance Subtotal ({{ count() }} acct): <?
-        ?>{{ sum($row.variance).formatPic("$$$$,$$$,$$9.99CR") }}<?
+        ?>  Region Variance Subtotal ({{ count() }} acct): {{
+            sum($row.variance).formatPic("$$$$,$$$,$$9.99CR")
+        }}<?
     }
 
     reportFooting {
-        ?>Grand Total Variance ({{ count() }} exceptions): <?
-        ?>{{ sum($row.variance).formatPic("$$$$,$$$,$$9.99CR") }}<?
+        |?>
+        ------------------------------------------------------------
+        Grand Total Variance ({{ count() }} exceptions): {{
+            sum($row.variance).formatPic("$$$$,$$$,$$9.99CR")
+        }}
+        <?
     }
 }
 
