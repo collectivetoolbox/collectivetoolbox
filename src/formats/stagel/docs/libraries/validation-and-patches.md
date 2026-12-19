@@ -37,7 +37,9 @@ Instead of conflating distinct business states under `null`, `std/patch` provide
    - `PatchOf/<Record>` derives a typed update shape over `struct` / `r/{...}` fields using `.d.ts` compile-time record operators (`Patch/<U>` on clearable `option/<U>` fields, and `Unchanged | Set(F)` on non-clearable required fields).
 2. **Raw tabular import cells (`Cell/<T>`)**:
    - `enum Cell/<T> { Missing, Blank, Value(T), Invalid(s) }` preserves the distinction between a missing column, whitespace-only cell, parsed value, and unparseable raw cell text during staging and reconciliation.
-3. **Forward-compatible external enumerations (`ExternalValue/<E>`)**:
+3. **Domain-level unknown vs. inapplicable attributes (`FieldPresence/<T>`)**:
+   - `enum FieldPresence/<T> { Known(T), Unknown, NotApplicable }` models domain attributes where *"a real-world value exists but is not currently known (`Unknown`)"* must stay distinct from *"this attribute does not apply to this entity category (`NotApplicable`, e.g. spouse tax ID on a corporate vendor)"*—preventing `option/<T>::none` from conflating missing knowledge with structural inapplicability in joins, linkage evidence, and regulatory reports.
+4. **Forward-compatible external enumerations (`ExternalValue/<E>`)**:
    - `enum ExternalValue/<E> { Known(E), Unknown(s) }` preserves unrecognized future status/category codes from external ERP systems losslessly across import/export round-trips instead of rejecting whole documents.
 
 ## 3. External Identifiers, Versioned Normalization, Collation, & `Sensitive` Metadata

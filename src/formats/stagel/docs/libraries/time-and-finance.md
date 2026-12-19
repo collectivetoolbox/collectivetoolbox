@@ -15,6 +15,7 @@ See [`../em3.md`](../em3.md) for the core EM3 language specification and [`../ds
 | `Duration` | Exact physical elapsed time (`24` hours != `1` calendar day across DST transitions) |
 | `Period` | Calendar-relative delta (`months`, `days`) with explicit `MonthEndPolicy` (`ClampEnd`, `OverflowNextMonth`, `Reject`) |
 | `DateRange` | Half-open `[start, end)` calendar validity interval (used by `asOfJoin` and bitemporal `validAt`) |
+| `IsoWeek` | ISO-8601 week-numbering date (`isoYear`, `week` `1..=53`, `weekday` `1..=7` Mon..Sun; explicitly distinct from calendar `Date.year` around Jan 1 / Dec 31 boundaries) |
 | `BusinessCalendar` | Immutable value encoding weekend rules, pinned holiday schedules, and ad-hoc closure/working-day exceptions |
 | `FiscalPeriod` | Accounting year/quarter/period (`4-4-5`, calendar-month, custom cutoff) under a `BusinessCalendar` |
 
