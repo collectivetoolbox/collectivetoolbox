@@ -314,14 +314,14 @@ let $emptyMap = r/[].
 let b/writtenOnce = false;
 // Spaced `<-` and `->` redirect input/output; `->,` (outside Speakable; `->,-` inside Speakable) takes a bareword path up to newline/operator; `makeFile:` is a scope-safe intra-routine label:
 makeFile: if (!$writtenOnce) {
-    const _ = ("abc" ->, example.txt)?;
+    ("abc" ->, example.txt)?;
     $writtenOnce = true;
     goto makeFile; // jumps back once, sees $writtenOnce == true, and proceeds. Labels can also be numbers (BASIC-style):
 }
 10: LET U32 $FIVE = 5_U32.
 
-// Note that making a file returns a File, which in Collective Toolbox workspace environment would typically be backed by a Node representing the data with graph statements relating its enclosing directories to it and its name (basically "links" in the hardlink/Unix sense); in `Shell` mode (and `Flexible` code mode, with an optional lint/warning outside `Shell`), a statement-position `->` redirection auto-propagates `?` and implicitly discards an uncaptured `File` reference (`Strict` requires `const _ = (...)?;`).
-echo "a" -> "example.txt"
+// Note that making a file returns `result/<File, error>` (where `File` is typically backed by a data `Node` + directory link statements in the workspace graph): Code mode requires explicit `?` (auto-`?` is specific to `Shell` mode, such as `echo, a -> "example.txt"` or inside `,,,`), while `Flexible` allows silently discarding the unwrapped `Ordinary` `File` value without `const _ = ...` (`Strict` requires `const _ = (...)?;`).
+(echo "a" -> "example.txt")?;
 
 // Creates an anonymous node in the current graph with no path via spaced postfix `:>`:
 let Node $abc = "abc" :>;
