@@ -2,6 +2,7 @@
 """Extract concise operator prompts and ask_question Q&A from an Antigravity transcript."""
 
 import argparse
+from dataclasses import dataclass
 import json
 import os
 import re
@@ -19,6 +20,13 @@ ANSWER_HEADER_RE = re.compile(
     r"^(?:Created At|Completed At|Duration):[^\n]*\n?", re.MULTILINE
 )
 ANSWER_LINE_RE = re.compile(r"^A(\d+):\s*(.*)")
+RECOMMENDED_WORD_RE = re.compile(r"\brecommended\b", re.IGNORECASE)
+
+
+@dataclass
+class Question:
+    text: str
+    options: list[str]
 
 
 def extract_user_prompt(content: str) -> str:
@@ -45,7 +53,7 @@ def extract_user_prompt(content: str) -> str:
     return text
 
 
-def parse_questions(tc_args) -> list[str]:
+def parse_questions(tc_args) -> list[Question]:
     if isinstance(tc_args, str):
         try:
             tc_args = json.loads(tc_args)
@@ -61,12 +69,18 @@ def parse_questions(tc_args) -> list[str]:
             return []
     if not isinstance(raw_qs, list):
         return []
-    out = []
+    out: list[Question] = []
     for q in raw_qs:
         if isinstance(q, dict) and q.get("question"):
-            out.append(str(q["question"]).strip())
+            raw_opts = q.get("options") or []
+            opts = (
+                [str(o).strip() for o in raw_opts if str(o).strip()]
+                if isinstance(raw_opts, list)
+                else []
+            )
+            out.append(Question(text=str(q["question"]).strip(), options=opts))
         elif isinstance(q, str) and q.strip():
-            out.append(q.strip())
+            out.append(Question(text=q.strip(), options=[]))
     return out
 
 
@@ -110,22 +124,54 @@ def parse_answers(resp_body: str) -> dict[int, str]:
     return answers
 
 
-def format_qa(step: int, questions: list[str], raw_resp: str | None) -> str:
+def recommended_options(options: list[str]) -> list[str]:
+    tagged = [opt for opt in options if "(recommended)" in opt.lower()]
+    if tagged:
+        return tagged
+    return options[:1]
+
+
+def format_qa(
+    step: int,
+    questions: list[Question],
+    raw_resp: str | None,
+    all_options: bool = False,
+) -> str:
     lines = [f"[step {step}] Q&A:"]
     body = strip_tool_meta(raw_resp) if raw_resp else ""
     answers = parse_answers(body) if body else {}
     if questions and answers:
         for i, q in enumerate(questions, 1):
-            lines.append(f"Q{i}: {q}")
+            lines.append(f"Q{i}: {q.text}")
+            if all_options and q.options:
+                for opt in q.options:
+                    lines.append(f"  - {opt}")
             ans = answers.get(i, "(no response)")
             lines.append(f"A{i}: {ans}")
+            if not all_options and q.options and RECOMMENDED_WORD_RE.search(ans):
+                for rec_opt in recommended_options(q.options):
+                    if rec_opt not in ans:
+                        lines.append(f"  [Recommended option]: {rec_opt}")
         for k in sorted(answers):
             if k > len(questions):
                 lines.append(f"A{k}: {answers[k]}")
     else:
         for i, q in enumerate(questions, 1):
-            lines.append(f"Q{i}: {q}")
-        lines.append(f"A: {body if body else '(no response)'}")
+            lines.append(f"Q{i}: {q.text}")
+            if all_options and q.options:
+                for opt in q.options:
+                    lines.append(f"  - {opt}")
+        ans_text = body if body else "(no response)"
+        lines.append(f"A: {ans_text}")
+        if (
+            not all_options
+            and len(questions) == 1
+            and questions[0].options
+            and RECOMMENDED_WORD_RE.search(ans_text)
+        ):
+            for rec_opt in recommended_options(questions[0].options):
+                if rec_opt not in ans_text:
+                    lines.append(f"  [Recommended option]: {rec_opt}")
     return "\n".join(lines)
 
 
@@ -141,6 +187,11 @@ def main() -> int:
         "--app-data-dir",
         default=os.path.expanduser("~/.gemini/antigravity"),
         help="Antigravity app data directory (default: ~/.gemini/antigravity)",
+    )
+    parser.add_argument(
+        "--all-options",
+        action="store_true",
+        help="Include all question options for every ask_question entry",
     )
     args = parser.parse_args()
 
@@ -186,7 +237,9 @@ def main() -> int:
             if isinstance(tc, dict) and tc.get("name") == "ask_question":
                 questions = parse_questions(tc.get("args"))
                 raw_resp = find_ask_question_response(objs, idx, tc_pos)
-                entries.append(format_qa(step, questions, raw_resp))
+                entries.append(
+                    format_qa(step, questions, raw_resp, all_options=args.all_options)
+                )
 
     if entries:
         print("\n\n".join(entries))
