@@ -324,6 +324,10 @@ How does streaming work in em3? Like if you want to process a really big file th
 
 Like std::io::Write in Rust. Elegant ways to allow functions that take string, data, etc. parameters to operate on FIFO type of basis, without needing to use | pipe syntax.`
 
+EM3: new operator table
+new fixtures?
+grill on grammar next steps
+
 # Deferred Bootstrappability, Substitute Performance, & Deterministic Replay Roadmap (`Partially Implemented`)
 
 1. **In-Graph `WasmReplayLog` Orchestrator & Remaining `PRE_DC_2608_BOOTSTRAP_PIN_NODE_ID` Host Pin Floor**
