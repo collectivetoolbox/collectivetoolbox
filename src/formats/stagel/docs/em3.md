@@ -464,7 +464,7 @@ Whereas `brand` models non-dimensional nominal identifiers (`UserId`, `Sku`, `No
     - Any method (on `class` or `impl`) that mutates receiver fields or properties must declare **`mut fn`** (`pub mut fn bump(u32 $delta): void`, Speakable `pub mut fun bump ...`), lowering to an explicit `Self &mut this` receiver parameter: field/property writes `$this.level = ...` (or `&mut this.level = ...`) are permitted strictly inside `__construct`, `prop { set(...) }`, and `mut fn` bodies, and **every call site must pass an explicit mutable borrow `(&mut gauge).bump(5)`** (Speakable `callon mut gauge bump 5 par`)—matching free-function UFCS (`(&mut mutableFoo).addToFoo(...)`) and keeping receiver mutability distinct from capability `impure with ...` purity (a `mut fn` with no host capability calls remains `pure`).
   - **Closed-world tagged-enum lowering (no slicing, no GC)**: When a `class` has subclasses (e.g. `DoubleFoo extends Foo`) or an `interface` is used as a runtime value type (e.g. `throws Throwable`, `l/Labelable`), the compiler lowers that base class or interface to a closed-world StageR tagged `enum` of its concrete subtypes/implementors—preserving all subclass fields and dynamic method dispatch (`$x.getVal()`) with zero garbage collector and zero overhead on leaf classes without subclasses.
   - **Tight `.` member access & explicit `pure`/infallible `prop` blocks (no magic `get*` name-stripping)**:
-    - Member and method access uses tight `.` followed immediately by `[A-Za-z_]` (`$obj.val`, `$super.getVal()`, `new DoubleFoo(2).doubledVal`); `a->b` is intentionally disallowed so a spacing typo can never turn member access into `->` file redirection (`$obj.$var` dynamic reflection is also disallowed, leaving tight `.$(...)` unambiguous as the `Flexible 3.0` Dc tree selector shorthand in Section 8.5). `new Foo(...)` and `Foo(...)` are equivalent.
+    - Member and method access uses tight `.` followed immediately by `[A-Za-z_]` (`$obj.val`, `$super.getVal()`, `new DoubleFoo(2).doubledVal`); `a->b` is intentionally disallowed so a spacing typo can never turn member access into `->` file redirection (`$obj.$var` dynamic reflection is also disallowed, leaving tight `.$(...)` unambiguous as the `Flexible 3.0` Dc tree selector shorthand in [`dsl/selectors.md`](./dsl/selectors.md)). `new Foo(...)` and `Foo(...)` are equivalent.
     - Ordinary methods named `getVal()` or `getNextByte()` **never** trigger implicitly on `.val` or `.nextByte`. Computed properties on `class` must be declared explicitly with `prop`:
       `pub prop u32 doubledVal { get { return wrapMul($this.getVal(), 2); } [set(u32 $v) { ... } | private set(u32 $v) { ... }] }`
     - **Read-only & `private set` access**: Omitting `set` makes a `prop` **read-only**; declaring `private set(T $v) { ... }` inside a `prop` (or `pub private(set) T $field;` on a stored field) exposes public `.name` reads while restricting writes strictly to the declaring class's own methods.
@@ -675,119 +675,11 @@ Because every EM3, StageR 3, and Speakable construct compiles to a balanced Toke
 
 ---
 
-## 8. Raku-Style Grammars & Regexes Generalized Over Sequences & Graph `Node`s
-
-EM3 incorporates Raku's composable `grammar` / `token` / `rule` / `regex` / `rx` architecture generalized from Unicode text to **all sequence-like types (`s`, `dcs`, `l/u8`, `view`/`cursor`, `l/T`, `seq/<T>`, `stream/<T>`) and graph `Node`s**:
-
-1. **Brace-Delimited Syntax (`rx { ... }`, `grammar`, `token`, `rule`, `regex`) & Typed Match Ops**:
-   - Patterns are always brace-delimited (`rx { ... }`, `token name { ... }`, `rule name { ... }`, `regex name { ... }`, `grammar Name [over Elem] { ... }`), never bare `/.../`, so pattern literals never collide with StageR `/var` value references, `l/T` slash types, or ` / ` division.
-   - Matching uses typed `.parse(...)`, `.match(...)`, `subst(...)` (`Dc 607 "Pattern replacement"`), and infix `=~` / `!~` (strictly typed against the pattern's input domain without Raku's `~~` loose smartmatch coercions).
-   - Inside pattern braces: `'...'` / `"..."` / `b"..."` / `@shorthand@` match literal atoms/sequences; `*`, `+`, `?`, `** min..max` quantify (`Dc 603 "Pattern repetition"`); `|` performs Longest-Token Matching (LTM) alternation and `||` ordered first-match alternation (`Dc 602 "Pattern alternation"`); `&` performs conjunction (`Dc 601 "Pattern conjunction"`); `!` / `![...]` negates (`Dc 604 "Negated pattern"`); `<subrule>` / `<.silent>` invokes subrules (`Dc 605 "Subpattern match"`, with `<~~>` for `Dc 599 "Self reference"`); and `$<name>=...` binds named captures (`Dc 606 "Pattern capture"`).
-2. **Direct `.Semantic:Pattern` Token Dc Lowering & Speakable VSO Parity**:
-   - Every `rx` and `grammar` declaration lowers directly onto `Dc 594 "Syntax rule"` and `.Semantic:Pattern` (`Dc 599 "Self reference"`..`Dc 607 "Pattern replacement"` plus ratcheting, anchor, and stream-domain Dcs).
-   - `@EM3Syntax(Speakable)` (and `Flexible`) exposes 1-to-1 lowercase VSO verbs inside `rx do ... end` and `grammar name [over elem] do ... end` (`token`/`rule`/`regex <name> [returns <type>] do ... [action do ... end] end`, `alt` `|`, `firstalt` `||`, `bothpat` `&`, `notpat` `!`, `optpat` `?`, `zeromore` `*`, `onemore` `+`, `repeat min max` `** min..max`, `sepby` `%`, `subrule` `<name>`, `silentsub` `<.name>`, `selfrule` `<~~>`, `capture <name> <pat> par` `$<name>=...`, `capvar <name>` `$<name>`, `matchvar` `$/`, `charclass ... par` `<[...]>`, `anychar` `.`, `startline` `^`, `endline` `$`) emitting the **exact same** `.Semantic:Pattern` Token Dc stream.
-3. **Parameterized Stream Domains (`grammar Name [over Elem]`)**:
-   - **`over dc` (default, matching `s` and `dcs`)**:
-     - Resolves `<equiv>` equivalence relationships and `Dc 608 "Dc general category"` via the shared Dc syntax resolver by default (`<digit>`, `<alpha>`, `<ws>`, `@260@`), with `:exact` opting into raw bit-for-bit `DcChar` code comparison when needed.
-     - `.` (`Dc 600 "Wildcard pattern"`) and frame patterns `@[ ... ]` respect balanced Dc syntactic frames (`Dc 260 "Begin literal value"`..`Dc 261 "End literal value"`, `Dc 203 "Begin encapsulated binary data"`..`Dc 204 "End encapsulated binary data"`) so wildcards never tear multi-Dc frames mid-token.
-   - **`over u8` (matching `l/u8`, `view`, and `cursor`)**:
-     - Matches `b"..."` byte runs, byte literals (`0x89_u8`), byte classes (`<[0x00..0x7F]>`), and fixed-width binary subrules (`<u16le>`, `<u32be>`, `<u64le>`).
-   - **`over T` (matching `l/T`, `seq/<T>`, and single-pass `stream/<T>` for any `T`)**:
-     - Matches `Eq` values, StageR/EM3 structural `match` patterns (`?[Foo($f) if $f.val > 0]`), and nested element properties.
-   - **`over Node` (typed graph path & subgraph grammars)**:
-     - Edge-step patterns (`-- pred -> <targetRule>` and `<- pred -- <sourceRule>`) compose with `*`, `+`, `?`, `|`, and `&` to express structured graph queries.
-     - Kleene `*` / `+` closures over `Node` edges automatically track visited `(node_id, rule_id)` pairs along the active branch so cyclic graphs always terminate deterministically.
-   - **Compile-time `:sigspace` (`rule` vs. `token`) check**:
-     - `token` (ratcheted `:ratchet`, no implicit whitespace) is valid on **every** `over T`.
-     - `rule` (ratcheted `:ratchet` + `:sigspace`, inserting `<.ws>` at pattern whitespace) provides built-in `<ws>` only on `over dc` (`s` / `dcs`); using `rule` in a grammar `over u8`, `over T`, or `over Node` without defining `token ws` in that grammar is a **compile-time error**.
-     - `regex` opts into backtracking within the deterministic StageR/WASM compute quota.
-4. **Static Typing via Inline `: Ret` + `make` & Monomorphized Raku `Actions`, Plus Streaming Release**:
-   - **Inline typed payloads**: Rules may declare a static payload type (`rule pair: tup: s i64 :: { $<k>=<ident> '=' $<v>=<intLit> { make tupNew: $<k>.str() $<v>.val() :: } }`).
-   - **Decoupled monomorphized `Actions`**: A single grammar can also be paired with multiple separate action classes (`KeyValGrammar.parse($text, actions: AstActions())`, `actions: LintActions()`) whose action methods declare concrete static return types—monomorphized into StageR 3 with **zero `Any` boxing**.
-   - **Streaming prefix release**: When parsing a sliding-window `view`/`cursor` or single-pass `stream/<T>` using ratcheted `token`/`rule` and an `actions:` reducer (without retaining the root raw `Match` slice or memoizing via `seq/<T>`), committed prefix chunks are released incrementally so traversal state stays `O(1)` with respect to previously consumed input length (excluding active rule recursion depth, retained captures, and reducer-owned state).
-
-### 8.5 Compile-Time Dc Tree Selectors (`sel { ... }`, `.$(...)`) & jQuery-Style `Selection/<T>`
-Because UI widget hierarchies (`VBox`, `Button`), structured documents/reports, and tokenized `code` ASTs (`Dc 2203 "Begin routine declaration"`..`Dc 2204 "End routine declaration"`) are all well-balanced opener..closer Document Character trees, EM3 provides jQuery/CSS-style structural selection and non-destructive CoW rewriting uniformly across `s`, `dcs`, and `code` through a single `Selection/<T>` type (`T` in `{s, dcs, code}`):
-- **Canonical `sel { ... }` & `Flexible 3.0` jQuery-style `.$(...)` shorthand**:
-  - `@EM3Syntax(Strict 3.0)` uses brace-delimited `$doc.select(sel { VBox > Button })` (parallel to `rx { ... }`), validated at compile time against the pinned graph's opener..closer framing and `<equiv>` equivalence relationships.
-  - `@EM3Syntax(Flexible 3.0)` (and `Literate`/`Shell`/`Template`) additionally supports receiver-attached tight **`$doc.$(VBox > Button)`** as 1-to-1 syntactic sugar for `$doc.select(sel { VBox > Button })`—lexically unambiguous because `$obj.$var` dynamic member reflection is disallowed, string concatenation requires whitespace (`$a . $b`), `"$(...)"` substitution occurs only inside double-quoted strings, and parentheses inside valid selectors (`:has(...)`, `:not(...)`, `[where ...]`) are balanced outside string/character literals. (Selector calls are always attached to an explicit tree or `Selection/<T>` receiver so pure code never depends on an implicit global document.)
-- **Hierarchical axes & typed predicates**: Supports element/frame matchers (`Button`, `@2203@`, `<heading>`), direct child (`A > B`, Speakable `selchi a b`), descendant (`A B`, Speakable `descend a b`), adjacent/following sibling (`A + B` / `A ~ B`, Speakable `nextsib a b` / `sibafter a b`), structural filters (`:has(...)` / `:not(...)`, Speakable `selhas` / `selnot`), and typed `[where ...]` (`selwhere`) predicates inside `sel { ... }` or Speakable `sel do ... end`.
-- **Unified jQuery-style `Selection/<T>` (collection access, `.to()` casting, & CoW tree rewriting without `.query()`)**:
-  - **Direct collection & chaining operations**: `Selection/<T>` holds `(rootTree, matchedSpanOffsets)` via CoW sharing (zero deep cloning) and acts directly as an ordered collection without a separate `.query()` step—supporting `Iterable/<T>` (`foreach ($doc.$(VBox > Button) as $btn)`, `l/ from ...`), `len(&sel)`, 3-way indexing (`$sel[$i]`, `$sel[$i]?`, `$sel[$i]!`), `.first()` / `.last()` / `.rest()`, `.map(fn)` (`-> R[]`, mapping each matched subtree to an `R` value just like ordinary lists), `.filter(pred)` (`-> Selection/<T>`, narrowing selected matches), and chained sub-selection (`$sel.select(sel { ... })` / `$sel.$(...)`).
-  - **Infallible `.to()` conversion to `T[]` (`Dc 2562 "Convert value"`)**: Whenever a plain `T[]` list (`s[]`, `dcs[]`, `code[]`) is expected by a parameter or binding—or when detaching matched slices so the outer `rootTree` CoW reference can be dropped—infallible `.to()` converts `Selection/<T> -> T[]` using target-type deduction (`renderButtons($doc.$(VBox > Button).to())`, `const s[] $btns = $doc.$(VBox > Button).to();`, or explicit `.to/<s[]>()`), requiring no dedicated `.toList()` or `.query()` method.
-  - **Non-destructive & in-place `&mut` CoW tree rewriting (`.replaceWith(...)` & `.remove()`)**: Calling `.replaceWith(T $replacement)` / `.replaceWith(fn(T): T $mapper)` (propagating errors via `?` if `$mapper` throws) or `.remove()` rewrites all matched subtrees in a single linear pass and returns an updated outer `T` (`s`, `dcs`, or balanced `code`) without mutating shared copies; on an explicit `&mut` receiver (`(&mut doc).$(VBox > Button).replaceWith(...)`, `(&mut doc).select(sel { ... }).remove()`), it updates `&mut doc` in place via CoW (`: void`).
-
-### 8.6 Virtual/Intensional Datalog (`derive` & `query`) & In-Graph Storage Architecture
-Complementing path-based `grammar ... over Node`, EM3 supports declarative relational Datalog derivation rules and queries over graph statements while keeping all database indexing, schema, and migration logic inside the graph:
-1. **Virtual (intensional) `derive` rules — provably finite Datalog fragment vs. quota-bounded pure EM3 generators**:
-   - A derivation rule node in the graph implies derived semantic triples logically from existing nodes without writing derived triples back into the append-only graph itself—for example, invoking a pure EM3 helper such as `splitWords` on document content to imply `(containsWord, $doc, $word)` alongside chained metadata `(atPosition, $prevDerivedStmt, $offset)` referencing the derived statement via its deterministic structural/content-addressed derived identity.
-   - EM3 distinguishes two derivation tiers with explicit guarantees:
-     - **Provably finite Datalog fragment**: Recursive rules enforce **stratified negation**, range-restricted variables over the finite stored graph domain, and **zero fresh identity invention inside recursive cycles** (allowing only `Terminating` `decreases`-proven finite helpers), guaranteeing finite fixed-point termination given sufficient compute quota.
-     - **General pure EM3 data-source generators**: Non-recursive or external pure EM3 generators may be queried as virtual relations bounded by the session's deterministic compute quota without claiming static finiteness.
-2. **Explicit statement-identity joins, domain-scoped reverse queries, & unpredictable unindexed derivation cost**:
-   - Inside `query { ... }` (Speakable `query do ... end`), prefixing a triple pattern with `$stmtVar = (pred, $subj, $obj)` (Speakable `bindtriple var stmtvar pred var subj var obj stop`, vs. unbound `triple pred var subj var obj stop`) binds `$stmtVar` to that matched (stored or derived) statement's `Node` identity so subsequent triple patterns such as `(atPosition, $stmtVar, u64 $byteOffset)` join directly on that statement rather than forming an unjoined Cartesian product; `derive name(...) { ... }` corresponds 1-to-1 to Speakable `derive name [params ...] do ... end`.
-   - **Reverse queries search the finite stored graph domain and have index-dependent cost**: Querying a derived relation in reverse (e.g. matching existing graph data nodes against a target hash) searches over the **existing stored graph domain** (never mathematically inverting arbitrary functions over unstored inputs), and its compute cost depends sharply on indexing: common pre-indexed derivations (such as full-text word splitting or standard content hashes shared across local/team/cluster indexes) resolve in `O(1)`/`O(log N)`, whereas an unindexed reverse lookup over an obscure derived trait (such as an unindexed FNV-0 hash rule) must evaluate the derivation across candidate graph nodes on demand—producing identical logical results if given enough compute, but potentially requiring a massive scan that triggers a user-facing compute-quota prompt.
-3. **Database-independent EM3 storage, schemas, & migrations**:
-   - The host provides only a minimal ordered key-value / tuple scan-and-transaction capability (`Dc 2616 "Request host capability"`), while materialized index definitions, schema invariants, and format/schema migrations are authored directly in EM3 inside the graph.
-
----
-
-## 9. COBOL-Style `pic` (`PICTURE`) Types, Edit Masks, & Declarative `report` Writer
-
-### 9.1 Computational & Fixed-Width `pic` Value Types (`f214` `Fixed` & `f374` `DecimalNumeral`)
-EM3 adopts COBOL's `PICTURE` (`PIC`) fixed-point decimal and bounded-character model while eliminating classic COBOL's silent truncation traps:
-
-1. **Compile-time-validated `pic/<"...">` value types** (with shorthand `pic"..."` and Speakable `pic spelled plainst ... strend` / `pic plainst ... strend` or `pic gen ... par`):
-   - **Exact base-10 fixed-point decimals (`pic"S9(7)V99"`, `pic"9(5)"`, `P` scaling)**:
-     - `S` marks signed values; `9(n)` counts decimal digits; `V` marks the implied base-10 decimal point (`0` storage bytes).
-     - Lowered directly to exact scaled StageR integers (`i64` for `<= 18` total digits, `i128` for `<= 38` digits, `int` above `38` digits, corresponding to `f214` `Fixed` and `f374` `DecimalNumeral`), with exact base-10 decimal literals (`12.34d`, `-0.05d`) and **zero** binary floating-point rounding (`0.10d +? 0.20d == 0.30d`).
-   - **Fixed-width character & digit fields (`pic"X(20)"`, `pic"A(8)"`)**:
-     - Backed by validated `dcs` of exact compile-time character width `n` (space-padded on the right when constructed from shorter strings; `A(n)` enforces alphabetic + space characters).
-2. **Checked overflow & explicit rounding (no silent COBOL truncation)**:
-   - High-order digit overflow (e.g. `100.00d` into `pic"9(2)V99"`) and overlong strings for `X(n)` / `A(n)` **always** return `result` (`error:overflow`), never silently dropping leading digits or trailing characters (unless explicit `.padTrunc()` is called on `X(n)`).
-   - Same-scale `+` and `-` preserve scale (`pic"S9(7)V99" -> result/<pic"S9(7)V99", error>`); `*` widens fractional scale (`V99 * V99 -> V9(4)`); narrowing fractional scale (or dividing into a fixed scale) requires an explicit rounding method—`.roundHalfEven/<"S9(7)V99">()?`, `.roundHalfUp/<"...">()?`, or `.trunc/<"...">()?`.
-
-### 9.2 Separated Edited Display Masks (`.formatPic(...)`)
-- Display/edit masks (`"$$$,$$9.99CR"`, `"Z,ZZ9.99"`, `"999-99-9999"`) are decoupled from computational `pic` storage and applied via `.formatPic(mask)` (callable via UFCS on any `pic`, `int`, `rat`, fixed-width integer, or `s`) and `report` column specifications.
-- Formatting honors optional locale currency, grouping, and decimal-point Document Characters so arithmetic types stay fast and locale-independent.
-
-### 9.3 Declarative COBOL-Style Report Writer (`report Name over Row { ... }`)
-EM3 modernizes COBOL's `REPORT SECTION` as a pure, streaming, multi-target declarative report construct:
-
-1. **Declarative hierarchical control breaks & rolling accumulators**:
-   - `control final, $row.region, $row.dept;` declares hierarchical control-break keys from coarsest (`final` whole-report summary) to finest.
-   - Supports `reportHeading`, `pageHeading` (with optional `pageLimit:` hint for paginated targets), `controlHeading($key)`, `detail`, `controlFooting($key)`, `pageFooting`, and `reportFooting`.
-   - Built-in streaming aggregators (`sum($row.amount)`, `count()`, `min(...)`, `max(...)`) accumulate across `detail` rows in `O(1)` space per break level, automatically rolling subtotals up to parent break levels and resetting child accumulators at each control break.
-   - Column definitions support `pic:` edit masks, alignment, and `groupIndicate` (suppressing repeated control-key values on consecutive detail rows until the next control break or page break).
-2. **Pure streaming execution & monotonic-key check**:
-   - Invoked via pipe or UFCS (`$sales | DeptSalesReport` or `$sales.runReport(DeptSalesReport)` -> `result/<s, error>`) over any `Iterable/<Row>` (`l/Row`, lazy `seq/<Row>`) without stateful global `INITIATE`/`GENERATE`/`TERMINATE` cursor variables.
-   - By default, streaming verifies that incoming `control` keys are monotonically non-decreasing (returning an `error` if unsorted rows arrive out of order, with explicit `order: groupAdjacent` or `order: preSort` options when intended), preventing COBOL's classic duplicate-subtotal bug on unsorted inputs.
-3. **Semantic Dc output (`s`) across Teletype/Print and Web/GUI**:
-   - Emits structured semantic Document Character report/table/group frames (`s`): **Teletype / Videoterminal / Print** renderers produce classic fixed-column `PIC`-aligned text with paginated headers/footers, while **Web / GUI Workspace** renderers present interactive semantic tables with collapsible control-break groups and subtotals.
-
----
-
-## 10. Deterministic Software Floating-Point Library (`std/float`, Not Language Built-In)
-
-Floating-point (`f16`, `f32`, `f64`, `f128` anchored to `f213` `Float` and `f348` `FloatIeee754`) is **intentionally a pure StageR 3 standard-library module (`std/float`)**, **not** a StageL 3, StageR 3, or EM3 hardware/WASM built-in:
-
-1. **Definitive bit-exact software reference**:
-   - Implemented entirely over StageR integer bit patterns (`u16`, `u32`, `u64`, `u128`) so hardware differences—x86/ARM/PowerPC/WASM `NaN` sign/payload non-determinism, 80-bit x87 extended precision, implicit FMA fusion, and `libm` ULP variations—can **never** cause divergent results across machines or historical graph snapshots.
-   - Every `NaN`-producing IEEE operation normalizes its result to a **single canonical quiet-`NaN` bit pattern** (e.g. `0x7FF8_0000_0000_0000` for `f64`), and transcendentals (`sin`, `cos`, `tan`, `exp`, `log`, `pow`) are defined by a bit-exact `<= 0.5 ULP` correctly rounded software implementation alongside explicit IEEE rounding-mode verbs.
-2. **Optional verified runtime acceleration (`ctb-wasm-substitutes` & native backends)**:
-   - Because every `std/float` routine has a permanent `: @dc l<id>` graph node ID, runtimes and native backends may substitute hardware floating-point instructions **only** when proven bit-for-bit identical to the canonical `std/float` StageR 3 implementation (including canonical `NaN` normalization where needed).
-3. **Explicit float suffixes & checked-finite default (`ieee*` for `NaN`/`Inf` propagation)**:
-   - Unsuffixed `12.34` literals are rejected at compile time—callers write `12.34d` for exact base-10 decimal/`pic`, `12.34r` for exact `rat`, or `12.34_f64` / `1.5e-3_f32` (parsed via exact round-to-nearest-even when `std/float` is in scope)—so binary-float rounding (`0.1 + 0.2 != 0.3`) never occurs silently.
-   - Default `f16`/`f32`/`f64`/`f128` infix `+`, `-`, `*`, `/` are **checked finite** (`-> result/<f64, error>`, returning `err` on `+-Inf` overflow or `NaN` domain errors such as `0.0_f64 / 0.0_f64`, mirroring integer `add` vs `wrapAdd` so finite `f64` satisfies full reflexive `Eq` and total `Ord`).
-   - Explicit `ieeeAdd`, `ieeeSub`, `ieeeMul`, `ieeeDiv`, `ieeeSqrt` (and `ieeeF64` wrapper types) provide full IEEE-754 `+-Inf` and canonical-`NaN` propagation when desired.
-
----
-
-## 11. Deterministic Multi-Core Parallelism, Interrupts, & Host-Brokered Synchronization (`std/sync`)
+## 8. Deterministic Multi-Core Parallelism, Interrupts, & Host-Brokered Synchronization (`std/sync`)
 
 EM3 separates **intra-document multi-core compute** (provably deterministic, lock-free) from **inter-job / external coordination** (mediated at explicit `Dc 2616 "Request host capability"` trace boundaries):
 
-### 11.1 Deterministic Multi-Core Compute (`parScope`, `spawn`/`join`, `parallel from foreach`, & `Reducer`s)
+### 8.1 Deterministic Multi-Core Compute (`parScope`, `spawn`/`join`, `parallel from foreach`, & `Reducer`s)
 1. **Pure structured fork-join & data parallelism**:
    - `parScope { let $a = spawn { heavyA(&data) }; let $b = spawn { heavyB(&data) }; ($a.join()?, $b.join()?) }`, `parJoin(...)`, and `l/ parallel from foreach (&items as &item) { yield transform(&item)?; }` (Speakable `parallel listfrom foreach ...`, keeping `par` reserved unambiguously as the spoken parameter-list closer) express intra-document multi-core parallelism (`spawn { expr }` returns `Task/<R>` where `.join(): R` preserves `expr`'s exact return type—`T` directly when `expr` is infallible, or `result/<T, E>` requiring `?` when `expr` throws).
    - **Compile-time purity & aliasing rules**: Code inside `parScope` / `spawn` / `parallel from foreach` must be **pure** (`Dc 2616 "Request host capability"` calls—including I/O, channels, `Job/<T>` spawning, and host locks—are rejected at compile time) and may capture outer bindings only via read-only `&` borrows (shared zero-copy across cores) or `$` CoW values (with explicit disjoint slice splits for in-place buffer construction).
@@ -797,12 +689,12 @@ EM3 separates **intra-document multi-core compute** (provably deterministic, loc
    - If multiple parallel tasks return `err`, the reported error is **always** the **lowest-index failing task** (runtimes may cancel *higher*-index tasks early without altering observable results), and logical compute quota sums deterministically across the completed/prefix task tree.
    - Consequently, single-threaded WASM (`Dc 1936 "Dc document execution kernel"`) evaluates `spawn` blocks sequentially left-to-right as a trivial polyfill, while multi-core native/worker runtimes distribute pure tasks across CPU cores with **identical** bit-for-bit results.
 
-### 11.2 GUI / Hardware Interrupts & Speculative Preemption (No Async Signal Handlers)
+### 8.2 GUI / Hardware Interrupts & Speculative Preemption (No Async Signal Handlers)
 - External inputs (mouse/keyboard actions, device hotplug, timers, network messages, OS `SIGINT`/window-close events) **never** invoke asynchronous POSIX-style signal handlers mid-expression.
 - Instead, external events enter strictly as typed payloads at explicit `YieldFrame` (`1`) and `RequestCapability` (`2`, `Dc 2616 "Request host capability"`) step boundaries (`WasmTraceEvent` in [`src/runtime/runtime.rs`](../../../runtime/runtime.rs)), so `(initialInputs, recordedTrace) -> outcome` remains **100% deterministic and replayable**.
 - Because a pure `parScope` or frame-reducer step commits **zero** side effects until it yields, if a user cancels or types a superseding input while a heavy computation is running, the host supervisor can **preempt/abort** the uncommitted pure step at deterministic V2 compute-quota checkpoints without corrupting state.
 
-### 11.3 Cross-Job Synchronization via `Dc 2616 "Request host capability"` (`std/sync`)
+### 8.3 Cross-Job Synchronization via `Dc 2616 "Request host capability"` (`std/sync`)
 - Each background `Job/<T>` (`expr &`) executes in its own isolated `DcWasmSession` linear memory (there is no shared mutable C/POSIX heap across jobs, and in-memory `pthread_mutex_t` spinlocks do not exist). Because the host suspends and resumes sessions transparently at `Dc 2616 "Request host capability"` boundaries, all `std/sync` operations are ordinary synchronous calls with zero `async`/`await` function coloring, throwing domain `enum SyncError { Deadlock, Closed, Timeout, Cancelled }` (combinable via `throws error|SyncError` without extending StageR 3's closed 11-tag built-in `error` set).
 - Cross-job coordination uses `std/sync` capabilities (`impure with sync`, disallowed inside pure `parScope`):
   1. **Typed message `Channel/<T>` & `Job/<T>` coordination** (`send`, `recv`, `recvTimeout`, `$job.tryWait()`, `$job.cancel()`, and multi-source `select(...)`; deterministic `$job.wait()` and `$~res` inherit the spawned job's own capabilities) for deadlock-free pipeline and actor communication.
@@ -815,7 +707,7 @@ EM3 separates **intra-document multi-core compute** (provably deterministic, loc
 
 ---
 
-## 12. Testing: Inline `test ... in ... out ...` & Fault-Allowed `test { ... }` Blocks
+## 9. Testing: Inline `test ... in ... out ...` & Fault-Allowed `test { ... }` Blocks
 
 EM3 supports two complementary levels of built-in tests:
 
@@ -841,13 +733,18 @@ EM3 supports two complementary levels of built-in tests:
 
 ---
 
-## 13. Tier 2 `code`/Macro Domain Layers (`std/table`, `std/math/sym`, `std/chart`, `std/draw`) & Out-of-Band Debug Symbols
+## 10. Tier 2 Domain DSLs (`dsl/*.md`), Standard Libraries (`libraries/*.md`), & Out-of-Band Debug Symbols
 
-1. **Spreadsheet & Relational Table Pipelines (`std/table`)**:
-   - Built in Tier 2 EM3 atop nominal `struct`s, `r/{...}` closed record shapes, `.d.ts` `keyof`/`Pick`/`Omit` shape operators, Units of Measure, and trailing-block `code` macros (`Table/<Row>` and `sheet { ... }` reactive DAG column/cell formulas) with **zero** extra core grammar keywords, piping directly into `report` and `std/chart` and serializing as semantic Dc table frames (`s`).
-2. **Wolfram-Style Symbolic Algebra & Term Rewriting (`std/math/sym`)**:
-   - Built directly on homoiconic `code` (`sym { sin($x) ^ 2 + cos($x) ^ 2 }` and `rules { $pat => $replacement }` via `f { ... }` trailing `code` blocks), supporting algebraic simplification, symbolic differentiation/solving, unit-aware symbolic expressions, and deterministic rule-based term rewriting without altering numeric operator semantics in ordinary code.
-3. **Declarative Charts & Vector Drawings (`std/chart` & `std/draw`)**:
-   - Pure Tier 2 builders (`Chart`, `Plot`, `Drawing`) parameterized by typed data columns and `unit`-typed coordinates, emitting semantic Document Character chart and vector-drawing frames (`s`) rendered deterministically bit-for-bit across `Teletype`, `Videoterminal`, `Web`, `Raster`, `Vector`, and `Print` targets at the document's pin.
-4. **Out-of-Band Graph Debug Symbols**:
-   - Source spans, local binding names, original display casing, and deterministic compute-quota checkpoint-ordinal mappings are stored as **out-of-band graph metadata statements** attached to routine entities (mirroring `Dc 1942 "Routine test suite"` and `Dc 573 "Description"`), never inside content-addressed `Dc 2240 "Begin routine"`..`Dc 2241 "End routine"` value nodes—so stripping or regenerating debug symbols never alters routine node hashes, compilation caches, or execution behavior.
+To keep the core EM3 language specification slim, Tier 2 domain DSLs and standard-library modules are specified in dedicated companion documents:
+
+- **Domain DSLs (`src/formats/stagel/docs/dsl/`)**:
+  - [`dsl/grammar.md`](./dsl/grammar.md) — Raku-style Grammars & Regexes (`grammar`, `token`, `rule`, `regex`, `rx`) generalized over sequences and graph `Node`s.
+  - [`dsl/selectors.md`](./dsl/selectors.md) — Compile-time Dc tree selectors (`sel { ... }`, `.$(...)`) and jQuery-style `Selection/<T>`.
+  - [`dsl/datalog.md`](./dsl/datalog.md) — Virtual/intensional Datalog (`derive` & `query`) and in-graph storage architecture.
+  - [`dsl/report.md`](./dsl/report.md) — COBOL-style `pic` (`PICTURE`) value types, `.formatPic(...)` edit masks, and declarative `report` writer.
+  - [`dsl/creative-and-symbolic.md`](./dsl/creative-and-symbolic.md) — Symbolic algebra (`std/math/sym`), declarative charts (`std/chart`), and vector drawings (`std/draw`).
+- **Standard Libraries (`src/formats/stagel/docs/libraries/`)**:
+  - [`libraries/float.md`](./libraries/float.md) — Deterministic software floating-point (`std/float`).
+  - [`libraries/tables-and-reconciliation.md`](./libraries/tables-and-reconciliation.md) — Relational tables and reactive spreadsheets (`std/table`).
+- **Out-of-Band Graph Debug Symbols**:
+  - Source spans, local binding names, original display casing, and deterministic compute-quota checkpoint-ordinal mappings are stored as **out-of-band graph metadata statements** attached to routine entities (mirroring `Dc 1942 "Routine test suite"` and `Dc 573 "Description"`), never inside content-addressed `Dc 2240 "Begin routine"`..`Dc 2241 "End routine"` value nodes—so stripping or regenerating debug symbols never alters routine node hashes, compilation caches, or execution behavior.
