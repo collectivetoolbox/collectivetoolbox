@@ -497,8 +497,8 @@ fn validateLegacyCustomerRow(
         },
         else => IsoWeek(1970, 1, 4)
     };
-    const Node $doc = $raw.sourceDoc;
-    const u64 $idx = $raw.rowIndex;
+    const Node $doc = &raw.sourceDoc;
+    const u64 $idx = &raw.rowIndex;
     return validate {
         ValidatedCustomer(
             sourceRowNode: $rowNode,
@@ -553,7 +553,7 @@ fn computeBitemporalInvoiceAdjustment(
     const Money $usdSurchargeMoney = convertCurrency(
         $eurSurcharge,
         &eurToUsdRate,
-        &$invPolicy
+        &invPolicy
     )?;
     const Usd $usdSurcharge = $usdSurchargeMoney.amount.to/<Usd>()?;
     const RateFraction $disc = CustomerDiscountRules(true, $currentKnownBal);
@@ -584,11 +584,11 @@ fn buildBalanceUpdatePatch(
         entityNode: Patch::Unchanged,
         id: Patch::Unchanged,
         name: Patch::Unchanged,
-        address: Patch::Set($incoming.address),
-        postcode: Patch::Set($incoming.postcode),
+        address: Patch::Set(&incoming.address.copy()),
+        postcode: Patch::Set(&incoming.postcode),
         region: Patch::Unchanged,
         taxId: Patch::Unchanged,
-        erpBalance: Patch::Set($incoming.legacyBalance),
+        erpBalance: Patch::Set(&incoming.legacyBalance),
         isPreferred: Patch::Unchanged
     );
 }
@@ -607,12 +607,13 @@ fn planCustomerMigration(
     let ValidatedCustomer[] $validRows = [];
     let ImportIssue[] $allIssues = [];
     foreach (&derivedPairs as $pair) {
-        match (validateLegacyCustomerRow($pair[0], &$pair[1])) {
+        match (validateLegacyCustomerRow($pair[0], &pair[1])) {
             Validation::Valid($cust) => {
                 (&mut validRows).push($cust);
             },
             Validation::Invalid($issues) => {
-                (&mut allIssues).append(&$issues.toList());
+                const ImportIssue[] $issueList = $issues.toList();
+                (&mut allIssues).append(&issueList);
             }
         }
     }
@@ -621,16 +622,16 @@ fn planCustomerMigration(
     const Table/<ValidatedCustomer> $dupIncoming =
         $incomingTbl.duplicatesBy("id");
     const UniqueBy/<ErpCustomerLedgerRow, "id"> $uniqueErp =
-        Table::fromRows($erpRows.copy()).assertUniqueBy("id")?;
+        Table::fromRows(&erpRows.copy()).assertUniqueBy("id")?;
     const _ = $incomingTbl.leftJoin(
-        &$uniqueErp,
+        &uniqueErp,
         on: "id",
         cardinality: JoinCardinality::ManyToOne
     )?;
 
     const LinkRouting/<ValidatedCustomer, ErpCustomerLedgerRow> $routed =
         routeCandidates(
-            CustomerEntityLink.scoreAll(&$validRows, &erpRows),
+            CustomerEntityLink.scoreAll(&validRows, &erpRows),
             autoConfirmAt: MatchScore(85),
             reviewAt: MatchScore(45)
         );
@@ -644,12 +645,13 @@ fn planCustomerMigration(
             yield ValidatedCustomer::mapTo/<ErpCustomerLedgerRow>(&c);
         }
     );
+    const Table/<ErpCustomerLedgerRow> $erpBaseTbl = $uniqueErp.asTable();
     const Difference/<CustomerNumber, ErpCustomerLedgerRow>[] $diffs =
         reconcile(
-            &$uniqueErp.asTable(),
-            &$mappedIncoming,
+            &erpBaseTbl,
+            &mappedIncoming,
             key: "id",
-            policy: &$balancePolicy
+            policy: &balancePolicy
         )?;
 
     let ReconciledExceptionRow[] $exceptions = [];
@@ -738,12 +740,12 @@ fn planCustomerMigration(
 
 // Loads authoritative ERP customer rows at `$currentSnapshotPin` for planning.
 const ErpCustomerLedgerRow[] $liveErpRows =
-    loadErpCustomers(&$existingCustomerNodes, $currentSnapshotPin)?;
+    loadErpCustomers(&existingCustomerNodes, $currentSnapshotPin)?;
 
 // Computes the pure dry-run migration plan and human-reviewable diff report.
 const PlannedImportBundle $plan = planCustomerMigration(
     $rawLegacyFeedNode,
-    &$liveErpRows,
+    &liveErpRows,
     $currentSnapshotPin
 )?;
 
@@ -751,12 +753,12 @@ $plan.exceptionReport;
 $plan.changePreview;
 
 if (
-    len(&$plan.validationIssues) == 0
-    && len(&$plan.changeSet.conflicts) == 0
-    && len(&$plan.reviewQueue) == 0
+    len(&plan.validationIssues) == 0
+    && len(&plan.changeSet.conflicts) == 0
+    && len(&plan.reviewQueue) == 0
 ) {
     applyChanges(
-        &$plan.changeSet,
+        &plan.changeSet,
         expectedRevision: $currentSnapshotPin,
         idempotencyKey: $batchOpKey
     )?;
@@ -780,10 +782,11 @@ test enterpriseWorkflow {
     );
 
     // Accumulating validation reports all 4 broken columns on row 173 at once!
-    match (validateLegacyCustomerRow($mockDoc, &$badRow)) {
+    match (validateLegacyCustomerRow($mockDoc, &badRow)) {
         Validation::Valid(_) => fault,
         Validation::Invalid($issues) => {
-            assertEq(len(&$issues.toList()), 4);
+            const ImportIssue[] $badList = $issues.toList();
+            assertEq(len(&badList), 4);
         }
     }
 
@@ -802,7 +805,7 @@ test enterpriseWorkflow {
         effectiveFromIso: Cell::Value("2026-01-01")
     );
 
-    match (validateLegacyCustomerRow($mockDoc, &$goodRow)) {
+    match (validateLegacyCustomerRow($mockDoc, &goodRow)) {
         Validation::Invalid(_) => fault,
         Validation::Valid($cust) => {
             assertEq($cust.id, "00042-A   ".to/<CustomerNumber>()?);

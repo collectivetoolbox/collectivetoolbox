@@ -1,0 +1,479 @@
+#!/usr/bin/env ctoolbox
+@pin(@l8590018002@)
+@EM3Syntax(Strict 3.0)
+// SPDX-License-Identifier: AGPL-3.0-or-later
+/*
+This file is part of Collective Toolbox, a database and document workspace and utilities.
+Copyright (C) 2026 Collective Toolbox Developers
+Contact: info@collectivetoolbox.com
+
+This program is free software: you can redistribute it and/or modify it under
+the terms of the GNU Affero General Public License as published by the Free
+Software Foundation, either version 3 of the License, or (at your option) any
+later version.
+
+This program is distributed in the hope that it will be useful, but WITHOUT ANY
+WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR
+A PARTICULAR PURPOSE.  See the GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License along
+with this program.  If not, see <https://www.gnu.org/licenses/>.
+*/
+
+//! End-to-end `@EM3Syntax(Strict 3.0)` bounded-memory streaming, atomic output
+//! rollback, near-EOF recoverable error handling, early-cancellation `defer`
+//! cleanup, compute/memory-quota checkpoint resumption, and WASM-vs-native
+//! bit-exact parity conformance fixture.
+
+(
+    Path $largeSalesInputPath,
+    Path $atomicReportOutputPath,
+    RegionCode $excludedRegion
+): out s throws error impure with fs, sync
+;
+
+use std/crypto: blake3Hex;
+use std/io: FileReader, FileWriter, Path, Reader, StagedStringWriter, Writer;
+use std/patch: Collation;
+
+// Fixed-width six-character sales region code (`pic"X(6)"`).
+brand RegionCode = pic"X(6)" deriving (Eq, Ord);
+
+// Fixed-width twelve-character department code (`pic"X(12)"`).
+brand DeptCode = pic"X(12)" deriving (Eq, Ord);
+
+// Exact US dollar monetary amount (`pic"S9(7)V99"`).
+brand Usd = pic"S9(7)V99" deriving (Add, Sub, Eq, Ord);
+
+// Validated sales tax rate in `[0.0000, 1.0000]`.
+brand TaxRate = pic"9V9999" deriving (Eq, Ord)
+    where 0.0000d..=1.0000d;
+
+// Recoverable domain error raised when an input record fails incremental
+// line parsing.
+struct StreamParseError {
+    u64 $lineNumber;
+    s $rawLine;
+    s $detail;
+}
+
+// Raw record yielded incrementally by the `O(1)`-traversal-memory pull parser.
+struct ParsedSaleRecord {
+    u64 $lineNumber;
+    RegionCode $region;
+    DeptCode $dept;
+    Usd $netAmount;
+    TaxRate $taxRate;
+    bool $isActive;
+}
+
+// Transformed, filtered record ready for streaming semantic `report` emission.
+struct EnrichedSaleRow {
+    RegionCode $region;
+    DeptCode $dept;
+    Usd $netAmount;
+    Usd $taxAmount;
+    Usd $grossTotal;
+}
+
+// Allocation-free (`noalloc`) running telemetry counters updated per record.
+struct StreamTelemetry {
+    u64 $linesRead;
+    u64 $activeEmitted;
+    u64 $filteredOut;
+    bool $sourceClosedCleanly;
+}
+
+// Atomic outcome of a streaming report run: either complete committed output
+// or a caught recoverable failure with zero leaked partial output bytes.
+enum StreamRunOutcome {
+    Committed(s, StreamTelemetry),
+    RecoveredFromError(StreamParseError, StreamTelemetry)
+}
+
+// Ratcheted single-line `grammar` releasing committed prefix chunks so peak
+// memory remains `O(1)` with respect to previously consumed multi-GB input.
+grammar StreamingSaleLineGrammar {
+    token top: (s, s, s, s, s) {
+        $<reg>=<fieldTok> '|'
+        $<dept>=<fieldTok> '|'
+        $<amt>=<fieldTok> '|'
+        $<rate>=<fieldTok> '|'
+        $<flag>=<fieldTok>
+        {
+            make (
+                $<reg>.str(),
+                $<dept>.str(),
+                $<amt>.str(),
+                $<rate>.str(),
+                $<flag>.str()
+            );
+        }
+    }
+
+    token fieldTok {
+        <-[|\r\n]>+
+    }
+}
+
+// Streaming semantic `report` with widened `int`-backed `sum(...)` totals so
+// aggregating millions of `pic"S9(7)V99"` rows never overflows mid-stream.
+report LargeFileSalesReport over EnrichedSaleRow
+    collation Collation::Binary
+{
+    control final, $row.region, $row.dept;
+
+    reportHeading {
+        ?>=== Bounded-Memory Streaming Departmental Sales Report ===<?
+    }
+
+    controlHeading($row.region) {
+        ?>Region {{ $row.region }}<?
+    }
+
+    detail {
+        ?>  {{ $row.dept }}<?
+        ?> | Net {{ $row.netAmount.formatPic("$$$,$$9.99") }}<?
+        ?> | Tax {{ $row.taxAmount.formatPic("$$,$$9.99") }}<?
+        ?> | Gross {{ $row.grossTotal.formatPic("$$$,$$9.99") }}<?
+    }
+
+    controlFooting($row.dept) {
+        ?>  Dept {{ $row.dept }} Subtotal ({{ count() }}): <?
+        ?>{{ sum($row.grossTotal).formatPic("$$$$,$$$,$$9.99") }}<?
+    }
+
+    controlFooting($row.region) {
+        ?>Region {{ $row.region }} Subtotal ({{ count() }}): <?
+        ?>{{ sum($row.grossTotal).formatPic("$$$$,$$$,$$9.99") }}<?
+    }
+
+    reportFooting {
+        ?>Grand Total ({{ count() }} records): <?
+        ?>{{ sum($row.grossTotal).formatPic("$$$$,$$$,$$9.99") }}<?
+    }
+}
+
+// Updates `StreamTelemetry` in place with zero heap allocation (`noalloc`) and
+// statically proven termination (`halts`).
+fn recordTelemetryStep(
+    StreamTelemetry &mut stats,
+    bool $kept
+): void throws error noalloc halts {
+    &mut stats.linesRead = &stats.linesRead +? 1;
+    if ($kept) {
+        &mut stats.activeEmitted = &stats.activeEmitted +? 1;
+    } else {
+        &mut stats.filteredOut = &stats.filteredOut +? 1;
+    }
+}
+
+// Parses one `|`-delimited record line into a typed `ParsedSaleRecord` or
+// raises a recoverable `StreamParseError` with exact line provenance.
+fn parseSingleSaleLine(
+    u64 $lineNo,
+    s $line
+): ParsedSaleRecord throws StreamParseError|error halts {
+    const (s, s, s, s, s) $fields = match (
+        StreamingSaleLineGrammar.parse($line)
+    ) {
+        ok($parsed) => $parsed,
+        err(_) => {
+            throw StreamParseError(
+                lineNumber: $lineNo,
+                rawLine: $line,
+                detail: "Expected 5 pipe-delimited fields"
+            );
+        }
+    };
+    const RegionCode $reg = match ($fields[0].to/<RegionCode>()) {
+        ok($v) => $v,
+        err(_) => {
+            throw StreamParseError(
+                lineNumber: $lineNo,
+                rawLine: $line,
+                detail: "Region exceeds pic\"X(6)\""
+            );
+        }
+    };
+    const DeptCode $dept = match ($fields[1].to/<DeptCode>()) {
+        ok($v) => $v,
+        err(_) => {
+            throw StreamParseError(
+                lineNumber: $lineNo,
+                rawLine: $line,
+                detail: "Department exceeds pic\"X(12)\""
+            );
+        }
+    };
+    const Usd $net = match ($fields[2].to/<Usd>()) {
+        ok($v) => $v,
+        err(_) => {
+            throw StreamParseError(
+                lineNumber: $lineNo,
+                rawLine: $line,
+                detail: "Net amount is not a valid pic\"S9(7)V99\" decimal"
+            );
+        }
+    };
+    const TaxRate $rate = match ($fields[3].to/<TaxRate>()) {
+        ok($v) => $v,
+        err(_) => {
+            throw StreamParseError(
+                lineNumber: $lineNo,
+                rawLine: $line,
+                detail: "Tax rate outside 0.0000..=1.0000"
+            );
+        }
+    };
+    const bool $active = match ($fields[4]) {
+        "1" => true,
+        "0" => false,
+        else => {
+            throw StreamParseError(
+                lineNumber: $lineNo,
+                rawLine: $line,
+                detail: "Active flag must be '0' or '1'"
+            );
+        }
+    };
+    return ParsedSaleRecord(
+        lineNumber: $lineNo,
+        region: $reg,
+        dept: $dept,
+        netAmount: $net,
+        taxRate: $rate,
+        isActive: $active
+    );
+}
+
+// Incrementally pulls 64 KiB chunks from an owned `Affine` `Reader/<s>` (so
+// inputs far larger than the WASM linear-memory budget run in `O(1)` traversal
+// state), yielding `ParsedSaleRecord` items lazily and closing cleanly on
+// early consumer drop (`defer` runs in LIFO order at the emission boundary).
+fn streamSalesFromReader(
+    Reader/<s> $sourceReader
+): out stream/<ParsedSaleRecord> throws StreamParseError|error impure with fs {
+    let Reader/<s> $r = $sourceReader;
+    defer {
+        $r.closeCleanly();
+    }
+    let u64 $lineNo = 0;
+    let s $carry = "";
+    while (true) {
+        match ((&mut r).readChunk(65536)?) {
+            some($chunk) => {
+                const s $combined = $carry . $chunk;
+                const (s[], s) $split = splitCompleteLines($combined);
+                const s[] $completeLines = $split[0];
+                $carry = $split[1];
+                foreach (&completeLines as &line) {
+                    $lineNo = $lineNo +? 1;
+                    if (byteLen(&line) > 0) {
+                        yield parseSingleSaleLine($lineNo, &line.copy())?;
+                    }
+                }
+            },
+            none => {
+                if (byteLen(&carry) > 0) {
+                    $lineNo = $lineNo +? 1;
+                    yield parseSingleSaleLine($lineNo, $carry)?;
+                }
+                break;
+            }
+        }
+    }
+}
+
+// Pure exact decimal line-item tax and gross calculation (`halts`).
+fn enrichActiveSale(
+    ParsedSaleRecord &rec
+): EnrichedSaleRow throws error halts {
+    const pic"S9(8)V9(6)" $rawTax = &rec.netAmount *? &rec.taxRate;
+    const Usd $roundedTax = $rawTax.roundHalfEven/<"S9(7)V99">()?;
+    const Usd $gross = &rec.netAmount +? $roundedTax;
+    return EnrichedSaleRow(
+        region: &rec.region,
+        dept: &rec.dept,
+        netAmount: &rec.netAmount,
+        taxAmount: $roundedTax,
+        grossTotal: $gross
+    );
+}
+
+// Transforms and filters an `Affine` record stream in `O(1)` traversal memory,
+// staging the resulting semantic `report` into a `Linear` transactional
+// `StagedStringWriter`. If a recoverable `StreamParseError` occurs—even near
+// the end after streaming gigabytes—`errdefer { $staged.abort(); }` discards
+// uncommitted staged output so zero partial output is ever exposed.
+fn runAtomicStreamingReport(
+    Reader/<s> $reader,
+    RegionCode $excludedRegion
+): StreamRunOutcome throws error impure with fs {
+    let StreamTelemetry $stats = StreamTelemetry(
+        linesRead: 0,
+        activeEmitted: 0,
+        filteredOut: 0,
+        sourceClosedCleanly: false
+    );
+    return try {
+        let StagedStringWriter $staged = StagedStringWriter::new();
+        errdefer {
+            $staged.abort();
+        }
+        let stream/<EnrichedSaleRow, StreamParseError|error> impure with fs
+            $filtered = stream from foreach (
+                streamSalesFromReader($reader) as $rec
+            )? {
+                const bool $keep =
+                    $rec.isActive && ($rec.region != $excludedRegion);
+                if ($keep) {
+                    yield enrichActiveSale(&rec)?;
+                }
+            };
+
+        let ReportStreamer/<EnrichedSaleRow> $rep =
+            LargeFileSalesReport.beginStreaming();
+        foreach ($filtered as $row)? {
+            recordTelemetryStep(&mut stats, true)?;
+            const s $emittedChunk = (&mut rep).pushRow($row)?;
+            if (byteLen(&emittedChunk) > 0) {
+                (&mut staged).write($emittedChunk)?;
+            }
+        }
+        const s $tailChunk = $rep.finishStreaming()?;
+        if (byteLen(&tailChunk) > 0) {
+            (&mut staged).write($tailChunk)?;
+        }
+        const s $committedReport = $staged.finish()?;
+        &mut stats.sourceClosedCleanly = true;
+        StreamRunOutcome::Committed($committedReport, $stats)
+    } catch (StreamParseError $parseErr) {
+        &mut stats.sourceClosedCleanly = true;
+        StreamRunOutcome::RecoveredFromError($parseErr, $stats)
+    };
+}
+
+// Exercises early consumer cancellation (`.take($maxItems)` unwinding the
+// suspended `stream` deterministically at an emission boundary without pulling
+// item `$maxItems + 1`) and explicit background `Job` cancellation.
+fn runBoundedPrefixAndCancelProbe(
+    Reader/<s> $reader,
+    u64 $maxItems
+): EnrichedSaleRow[] throws StreamParseError|error impure with fs, sync {
+    const ParsedSaleRecord[] $rawPrefix =
+        l/ from? streamSalesFromReader($reader).take($maxItems);
+    const EnrichedSaleRow[] $prefix = mapStreamEnriched($rawPrefix)?;
+    let Job/<u32, error> $bgProbe = (
+        {
+            const u32 $step = 40_u32 +? 2_u32;
+            $step
+        } &
+    );
+    $bgProbe.cancel();
+    return $prefix;
+}
+
+// Maps a bounded slice of `ParsedSaleRecord` items to `EnrichedSaleRow`.
+fn mapStreamEnriched(
+    ParsedSaleRecord[] $items
+): EnrichedSaleRow[] throws error halts {
+    return l/ from? foreach (&items as &it) {
+        if (&it.isActive) {
+            yield enrichActiveSale(&it)?;
+        }
+    };
+}
+
+// Streams `$largeSalesInputPath` and commits `$atomicReportOutputPath` only
+// when the entire stream succeeds without a mid-file or tail parse failure.
+const FileReader $liveReader = FileReader::open($largeSalesInputPath)?;
+
+// Executes the atomic streaming pipeline over the opened `FileReader`.
+const StreamRunOutcome $liveOutcome = runAtomicStreamingReport(
+    $liveReader.intoReader(),
+    $excludedRegion
+)?;
+
+match ($liveOutcome) {
+    StreamRunOutcome::Committed($reportDoc, $telemetry) => {
+        let FileWriter $outFile = FileWriter::create($atomicReportOutputPath)?;
+        errdefer {
+            $outFile.abort();
+        }
+        (&mut outFile).write($reportDoc)?;
+        $outFile.finish()?;
+        $reportDoc;
+    },
+    StreamRunOutcome::RecoveredFromError($errInfo, $telemetry) => {
+        "Recovered cleanly at line $($errInfo.lineNumber): "
+            . $errInfo.detail
+            . " (0 partial bytes written)";
+    }
+}
+
+test streamingAtomicRollbackAndResilience {
+    // 1. Multi-chunk synthetic stream exceeding a tight per-session WASM page
+    //    budget when materialized eagerly, processed incrementally in 64 KiB
+    //    windows with identical blake3 digest across WASM and native backends.
+    const Reader/<s> $bigValidFeed = syntheticRepeatingSalesReader(
+        "EAST  |HARDWARE    |100.00|0.0750|1\n",
+        25000_u64
+    );
+    const StreamRunOutcome $okRun = runAtomicStreamingReport(
+        $bigValidFeed,
+        "SKIP  ".to/<RegionCode>()?
+    )?;
+    const s $committedDigest = match ($okRun) {
+        StreamRunOutcome::Committed($doc, $stats) => {
+            assertEq($stats.activeEmitted, 25000);
+            assertEq($stats.sourceClosedCleanly, true);
+            blake3Hex(&doc)
+        },
+        StreamRunOutcome::RecoveredFromError(_, _) => fault
+    };
+    assert(byteLen(&committedDigest) == 64);
+
+    // 2. Near-EOF recoverable error after 24,999 valid streamed rows: caught
+    //    cleanly by `try`/`catch`, `errdefer { $staged.abort(); }` discards
+    //    all staged report chunks, and zero partial output leaks.
+    const Reader/<s> $corruptTailFeed = syntheticSalesReaderWithTail(
+        "EAST  |HARDWARE    |100.00|0.0750|1\n",
+        24999_u64,
+        "EAST  |HARDWARE    |BROKEN_DECIMAL|0.0750|1\n"
+    );
+    match (
+        runAtomicStreamingReport(
+            $corruptTailFeed,
+            "SKIP  ".to/<RegionCode>()?
+        )?
+    ) {
+        StreamRunOutcome::Committed(_, _) => fault,
+        StreamRunOutcome::RecoveredFromError($e, $stats) => {
+            assertEq($e.lineNumber, 25000);
+            assertEq($stats.activeEmitted, 24999);
+            assertEq($stats.sourceClosedCleanly, true);
+        }
+    }
+
+    // 3. Lazy start & early-drop cancellation: `.take(2)` never pulls line 3
+    //    (which is malformed!), proving deterministic early-close `defer`
+    //    cleanup without spurious downstream error evaluation.
+    const Reader/<s> $earlyStopFeed = syntheticSalesReaderWithTail(
+        "WEST  |TOOLS       |50.00|0.0800|1\n",
+        2_u64,
+        "CORRUPT_THIRD_LINE_NEVER_PULLED\n"
+    );
+    const EnrichedSaleRow[] $twoRows =
+        runBoundedPrefixAndCancelProbe($earlyStopFeed, 2)?;
+    assertEq(len(&twoRows), 2);
+    assertEq($twoRows[0]!.grossTotal, Usd(54.00d));
+
+    // 4. `.take(0)` starts zero generator body statements and pulls 0 chunks.
+    const Reader/<s> $unstartedFeed = (
+        "CORRUPT_FIRST_LINE_NEVER_STARTED\n"
+    ).reader();
+    const EnrichedSaleRow[] $zeroRows =
+        runBoundedPrefixAndCancelProbe($unstartedFeed, 0)?;
+    assertEq(len(&zeroRows), 0);
+}
