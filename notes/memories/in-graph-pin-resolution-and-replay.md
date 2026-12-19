@@ -20,6 +20,9 @@
    - `wasm_substitutes_gen` enforces `enforce_no_substitute_regressions` across `--check`, incremental sync, and `--force`/full regeneration: no previously `ok:<sha256>` `@rev` entry in `src/formats/wasm_substitutes/registry.generated.rs` may ever regress to `skip` or disappear, and every StageR `Dc 2608` snapshot (`>= l8589993123`) must compile (`ok:<sha256>`, with only the single pre-StageR `_start`-ABI Stage 0 `.WASM` literal-unescaper `l8589979096` skipped by the `"step"`/`"main"` substitute ABI).
    - `src/formats/dcstring/tests/validated_pin_replay.rs` enforces bit-for-bit replay of recorded historical input/output vectors across System-graph epochs (`Stage 0 .WASM`, `Stage 1 .sl3`, pre-`Dc 2240` `Dc 2203` StageR `l8589993361..l8589998125`, post-`Dc 2240` StageR, nested `Dc 1938` `P_1 -> P_2`, and monotonic `P_2 > P_1` rejection) under both `DcWasmExecutionBackend::Auto` and `DcWasmExecutionBackend::ForceTinyWasm`.
 
+5. **Full Source Bootstrap Chain Retained in Live Graph Nodes (Zero History `.rsrc` Dependency)**:
+   - Every stage of the language bootstrap chain (`Stage 0 .WASM -> Stage 1 StageL 3 -> StageR 3 -> Tier 1 StageR 3 EM3 lowerer -> Tier 2 EM3 compiler`, plus any intermediate EM3 stage if a higher compiler pass ever uses `Core C`/`Core D` constructs beyond Tier 1's `Strict 3.0` `Core A` + `Core B` subset) **must remain permanently active in live graph nodes** (never retired into superseded history nodes or bootstrapped from an older historical compiler snapshot). A runtime with **only** the live graph bundle (without the history `.rsrc`) must always be able to bootstrap 100% of StageL, StageR, and EM3 directly from human-readable source.
+
 ## Future Design Considerations
 
 - **Distributed graph indexing beyond single-machine triple scans**:
