@@ -658,7 +658,7 @@ int dc_assemble_wasm(const cp_t *src, size_t src_len,
             /* number global */
             asm_global_t g;
             memset(&g, 0, sizeof(g));
-            strncpy(g.name, mname, MAX_SYM - 1);
+            memcpy(g.name, mname, MAX_SYM);
             if (dc_read_number(src, src_len, &p, &g.init_neg, &g.init_mag) != 0) {
                 mod_free(&m);
                 return -1;
@@ -688,7 +688,7 @@ int dc_assemble_wasm(const cp_t *src, size_t src_len,
             }
             m.data_cursor += (unsigned long)blen;
             memset(&g, 0, sizeof(g));
-            strncpy(g.name, mname, MAX_SYM - 1);
+            memcpy(g.name, mname, MAX_SYM);
             g.type = 0x7f;
             g.is_mut = 0;
             g.is_data_offset = 1;
@@ -705,7 +705,7 @@ int dc_assemble_wasm(const cp_t *src, size_t src_len,
             int nr;
             int depth;
             memset(&f, 0, sizeof(f));
-            strncpy(f.name, mname, MAX_SYM - 1);
+            memcpy(f.name, mname, MAX_SYM);
 
             if (!is_short(src, src_len, p, 260UL) ||
                 !is_short(src, src_len, p + 1, 262UL) ||

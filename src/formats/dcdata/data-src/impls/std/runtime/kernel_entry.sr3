@@ -57,7 +57,7 @@ use std/runtime/kernel_pin:
     scanMinEffectivePin validateCanonicalLimitsBytes
 }.
 use std/runtime/kernel_dcmm2_compat:
-    maybeWrapPreDcMixed3GuestWasm
+    maybeWrapPreDcMixed3GuestWasm tryExtractLeadingPinnedWasmProgram
 }.
 use std/runtime/kernel_replay: normalizeWasmReplayLogDcs }.
 
@@ -243,6 +243,17 @@ pub v/dcs/compileDocumentWithNestedKernel dcs/doc
             immu u128/pinId field /hit pinId:.
             immu u128/effPin scanMinEffectivePin /toks /pinId.
             immu b/needsDcmm2Wrap lt /effPin firstDcMixed3Pin.
+            if and gt /headId u128:0 } le /pinId /headId
+                immu tup: b l/dc }/preW
+                    tryExtractLeadingPinnedWasmProgram /toks.
+                if field /preW u32:0
+                    immu l/dc/wPay field /preW u32:1.
+                    immu l/dc/wOut
+                        if /needsDcmm2Wrap
+                            maybeWrapPreDcMixed3GuestWasm /wPay.
+                        else
+                            /wPay.
+                    return dcsFromList /wOut.
             if and gt /headId u128:0 } lt /pinId /headId
                 immu tup: capClient b l/dc }/pr
                     pinClientTo /cli /pinId.

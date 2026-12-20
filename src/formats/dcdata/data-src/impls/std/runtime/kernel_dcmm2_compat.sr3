@@ -32,9 +32,11 @@ use std/dc:
     dcBeginLiteral dcBeginNumber dcBeginTypeDef dcBeginWasmProgram
     dcEndEncapsulationBinary dcEndIdentifier dcEndKvMap dcEndKvPair
     dcEndList dcEndLiteral dcEndNumber dcEndTypeDef dcEndWasmProgram
-    dcEntityType dcEscape dcListElementSeparator dcOptionalAbsent
-    dcQuoteFollowingDcAsAtom dcStartEncapsulationBinary dcTypeAny
-    dcTypeRoutine dcWasmBlock dcWasmBr dcWasmBrIf dcWasmCall
+    dcEntityType dcEscape
+    dcGlobalGraphSystemBlockMostRecentNodeId dcListElementSeparator
+    dcOptionalAbsent dcQuoteFollowingDcAsAtom
+    dcStartEncapsulationBinary dcTypeAny dcTypeRoutine dcWasmBlock
+    dcWasmBr dcWasmBrIf dcWasmCall
     dcWasmElse dcWasmEnd dcWasmI32Add dcWasmI32And dcWasmI32Const
     dcWasmI32Eq dcWasmI32Eqz dcWasmI32GeU dcWasmI32GtU dcWasmI32LeU
     dcWasmI32Load dcWasmI32Load8U dcWasmI32LtU dcWasmI32Ne
@@ -46,8 +48,9 @@ use std/dc:
 use std/format: fmtI32 }.
 use std/utilities/seq: noRegionId dcAtOr u8ListEq asciiBytesOfDcs }.
 use std/formats/dc_framing:
-    strStep isErrorRecord skipAllComments stripLeadingComments
-    skipBalancedFrame readIdentNameAt
+    u128Step optU128Step strStep isErrorRecord skipAllComments
+    stripLeadingComments skipBalancedFrame readIdentNameAt
+    parsePinDescriptionAt
 }.
 
 : Parsed Dc-WASM routine signature metadata for wrapper generation.
@@ -91,10 +94,10 @@ v/l/dc/emitLocalSet u64/idx
 v/l/dc/emitLocalTee u64/idx
     concat l/dc: /dcWasmLocalTee } tokDcNumberU64 /idx.
 
-: Returns symbolic `call <funcName>` tokens.
+: Returns numeric `call <funcIdx>` tokens.
 : @dc l8590065891
-v/l/dc/emitCallSym l/u8/funcName
-    concat l/dc: /dcWasmCall } tokIdent /funcName.
+v/l/dc/emitCallIdx u64/funcIdx
+    concat l/dc: /dcWasmCall } tokDcNumberU64 /funcIdx.
 
 : Returns a memory instruction (`op`) with `(0, align, offset)`.
 : @dc l8590065892
@@ -467,6 +470,7 @@ v/l/dc/emitDc203FrameStep
 : sequence (with `prefixTokens` preserved and optional V3 quota call).
 : @dc l8590065897
 v/l/dc/buildNormDcmm2RoutineTokens l/dc/prefixTokens b/hasV3Deduct1
+        u64/v3Deduct1Idx
     let buf/dc/out bufNew dc: u64:512.
     bufExtend /out /prefixTokens.
     bufPush /out /dcBeginLiteral.
@@ -527,7 +531,7 @@ v/l/dc/buildNormDcmm2RoutineTokens l/dc/prefixTokens b/hasV3Deduct1
     bufPush /out /dcWasmBrIf.
     bufExtend /out tokDcNumberU64 u64:1.
     if /hasV3Deduct1
-        bufExtend /out emitCallSym b"__ctb_v3_deduct_1".
+        bufExtend /out emitCallIdx /v3Deduct1Idx.
     bufExtend /out emitLocalGet u64:0.
     bufExtend /out emitMemOp /dcWasmI32Load8U u64:0 u64:0.
     bufExtend /out emitLocalSet u64:2.
@@ -733,11 +737,11 @@ v/tup: b l/dc wasmEntrySig }/inspectRoutineTokens l/dc/valTokens
     tupNew: true /pref field /sr u32:1 } }.
 
 : Builds the outer `"step"` or `"main"` wrapper `wasm_routine` calling
-: `"_dc1936_guest_entry"` and running `"_dc1936_norm_dcmm2"` on
-: completion (`0`) or frame yield (`1`).
+: `entryFuncIdx` and running `normFuncIdx` on completion (`0`) or
+: frame yield (`1`).
 : @dc l8590065901
 v/l/dc/buildEntryWrapperRoutineTokens l/dc/prefixTokens
-        wasmEntrySig/sig
+        wasmEntrySig/sig u64/entryFuncIdx u64/normFuncIdx
     immu l/dc/effSig
         if field /sig isBare:
             l/dc:
@@ -760,13 +764,13 @@ v/l/dc/buildEntryWrapperRoutineTokens l/dc/prefixTokens
         while lt /pi /pCnt
             bufExtend /out emitLocalGet /pi.
             set /pi wrapAdd /pi u64:1.
-        bufExtend /out emitCallSym b"_dc1936_guest_entry".
+        bufExtend /out emitCallIdx /entryFuncIdx.
         bufExtend /out emitLocalTee /pCnt.
         bufExtend /out emitI32Const u64:1.
         bufPush /out /dcWasmI32LeU.
         bufPush /out /dcWasmIf.
         bufPush /out /dcOptionalAbsent.
-        bufExtend /out emitCallSym b"_dc1936_norm_dcmm2".
+        bufExtend /out emitCallIdx /normFuncIdx.
         bufPush /out /dcWasmEnd.
         bufExtend /out emitLocalGet /pCnt.
     else
@@ -774,15 +778,16 @@ v/l/dc/buildEntryWrapperRoutineTokens l/dc/prefixTokens
         while lt /pi /pCnt
             bufExtend /out emitLocalGet /pi.
             set /pi wrapAdd /pi u64:1.
-        bufExtend /out emitCallSym b"_dc1936_guest_entry".
-        bufExtend /out emitCallSym b"_dc1936_norm_dcmm2".
+        bufExtend /out emitCallIdx /entryFuncIdx.
+        bufExtend /out emitCallIdx /normFuncIdx.
     bufPush /out /dcEndLiteral.
     bufFreeze /out.
 
 : Rewrites any symbolic `call`, `return_call`, or `ref.func` target
-: matching `oldEntryName` inside `tokens` to `"_dc1936_guest_entry"`.
+: matching `oldEntryName` inside `tokens` to numeric `entryFuncIdx`.
 : @dc l8590065902
 v/l/dc/rewriteSymCallsInSlice l/dc/tokens l/u8/oldEntryName
+        u64/entryFuncIdx
     immu u64/n len /tokens.
     let buf/dc/out bufNew dc: /n.
     let u64/i u64:0.
@@ -853,8 +858,7 @@ v/l/dc/rewriteSymCallsInSlice l/dc/tokens l/u8/oldEntryName
                                             bufExtend /out /cm.
                                         case none: nop.
                                     bufExtend /out
-                                        tokIdent
-                                            b"_dc1936_guest_entry".
+                                        tokDcNumberU64 /entryFuncIdx.
                                     set /i field /st nextPos:.
                                     set /rewrote true.
                             case none: nop.
@@ -961,9 +965,13 @@ v/l/dc/wrapKvMapWasmProgram l/dc/tokens l/dc/origTokens
     let buf/l/dc/rawPairs bufNew l/dc: u64:16.
     let b/hasStep false.
     let u64/stepIdx u64:0.
+    let u64/stepFuncIdx u64:0.
     let b/hasMain false.
     let u64/mainIdx u64:0.
+    let u64/mainFuncIdx u64:0.
     let b/hasV3Deduct1 false.
+    let u64/v3Deduct1FuncIdx u64:0.
+    let u64/routCount u64:0.
     let b/sawClose560 false.
     while lt /cur /n
         set /cur skipAllComments /tokens /cur.
@@ -992,8 +1000,6 @@ v/l/dc/wrapKvMapWasmProgram l/dc/tokens l/dc/origTokens
         if not field /kr u32:0 } } return /origTokens.
         immu l/u8/nm field /kr u32:1.
         if u8ListEq /nm b"_dc1936_norm_dcmm2" } return /origTokens.
-        if u8ListEq /nm b"__ctb_v3_deduct_1"
-            set /hasV3Deduct1 true.
         immu u64/sepPos skipAllComments /tokens field /kr u32:5.
         immu dc/sepTok dcAtOr /tokens /sepPos dc:0.
         if
@@ -1015,12 +1021,19 @@ v/l/dc/wrapKvMapWasmProgram l/dc/tokens l/dc/origTokens
                     ne /vf /dcBeginNumber
                     ne /vf /dcStartEncapsulationBinary.
         immu u64/mIdx len /members.
-        if and /isRout u8ListEq /nm b"step"
-            set /hasStep true.
-            set /stepIdx /mIdx.
-        elif and /isRout u8ListEq /nm b"main"
-            set /hasMain true.
-            set /mainIdx /mIdx.
+        if /isRout
+            if u8ListEq /nm b"__ctb_v3_deduct_1"
+                set /hasV3Deduct1 true.
+                set /v3Deduct1FuncIdx /routCount.
+            if u8ListEq /nm b"step"
+                set /hasStep true.
+                set /stepIdx /mIdx.
+                set /stepFuncIdx /routCount.
+            elif u8ListEq /nm b"main"
+                set /hasMain true.
+                set /mainIdx /mIdx.
+                set /mainFuncIdx /routCount.
+            set /routCount wrapAdd /routCount u64:1.
         immu l/dc/pairSlice
             match slice /tokens /cur /pairEnd
                 case some l/dc/s: /s.
@@ -1049,6 +1062,8 @@ v/l/dc/wrapKvMapWasmProgram l/dc/tokens l/dc/origTokens
     if and not /hasStep } not /hasMain
         return /origTokens.
     immu u64/entryIdx if /hasStep /stepIdx /mainIdx.
+    immu u64/entryFuncIdx if /hasStep /stepFuncIdx /mainFuncIdx.
+    immu u64/normFuncIdx /routCount.
     immu l/wasmKvMember/memList bufFreeze /members.
     immu l/wasmEntrySig/kSigList bufFreeze /keySigs.
     immu l/b/hasKSigList bufFreeze /hasKeySigs.
@@ -1093,7 +1108,8 @@ v/l/dc/wrapKvMapWasmProgram l/dc/tokens l/dc/origTokens
             bufExtend /out
                 rewriteSymCallsInSlice
                     field /entryMem valTokens:
-                    /entryName.
+                    /entryName
+                    /entryFuncIdx.
             bufPush /out /dcEndKvPair.
         else
             match get /memList /mi
@@ -1108,7 +1124,8 @@ v/l/dc/wrapKvMapWasmProgram l/dc/tokens l/dc/origTokens
                         bufExtend /out
                             rewriteSymCallsInSlice
                                 field /cm valTokens:
-                                /entryName.
+                                /entryName
+                                /entryFuncIdx.
                         bufPush /out /dcEndKvPair.
                     else
                         match get /pairList /mi
@@ -1119,12 +1136,21 @@ v/l/dc/wrapKvMapWasmProgram l/dc/tokens l/dc/origTokens
     bufPush /out /dcBeginKvPair.
     bufExtend /out tokIdent b"_dc1936_norm_dcmm2".
     bufPush /out /dcListElementSeparator.
-    bufExtend /out buildNormDcmm2RoutineTokens /pref /hasV3Deduct1.
+    bufExtend /out
+        buildNormDcmm2RoutineTokens
+            /pref
+            /hasV3Deduct1
+            /v3Deduct1FuncIdx.
     bufPush /out /dcEndKvPair.
     bufPush /out /dcBeginKvPair.
     bufExtend /out tokIdent /entryName.
     bufPush /out /dcListElementSeparator.
-    bufExtend /out buildEntryWrapperRoutineTokens /pref /effSig.
+    bufExtend /out
+        buildEntryWrapperRoutineTokens
+            /pref
+            /effSig
+            /entryFuncIdx
+            /normFuncIdx.
     bufPush /out /dcEndKvPair.
     bufPush /out /dcEndKvMap.
     bufPush /out /dcEndWasmProgram.
@@ -1147,17 +1173,18 @@ v/l/dc/wrapStandaloneRoutineWasm l/dc/routSlice l/dc/origTokens
     bufPush /out /dcBeginKvPair.
     bufExtend /out tokIdent b"_dc1936_guest_entry".
     bufPush /out /dcListElementSeparator.
-    bufExtend /out rewriteSymCallsInSlice /routSlice b"main".
+    bufExtend /out rewriteSymCallsInSlice /routSlice b"main" u64:0.
     bufPush /out /dcEndKvPair.
     bufPush /out /dcBeginKvPair.
     bufExtend /out tokIdent b"_dc1936_norm_dcmm2".
     bufPush /out /dcListElementSeparator.
-    bufExtend /out buildNormDcmm2RoutineTokens /pref false.
+    bufExtend /out buildNormDcmm2RoutineTokens /pref false u64:0.
     bufPush /out /dcEndKvPair.
     bufPush /out /dcBeginKvPair.
     bufExtend /out tokIdent b"main".
     bufPush /out /dcListElementSeparator.
-    bufExtend /out buildEntryWrapperRoutineTokens /pref /sig.
+    bufExtend /out
+        buildEntryWrapperRoutineTokens /pref /sig u64:0 u64:1.
     bufPush /out /dcEndKvPair.
     bufPush /out /dcEndKvMap.
     bufPush /out /dcEndWasmProgram.
@@ -1223,3 +1250,56 @@ pub v/l/dc/maybeWrapPreDcMixed3GuestWasm l/dc/wasmTokens
     bufExtend /synthRout /rawInstrs.
     bufPush /synthRout /dcEndLiteral.
     wrapStandaloneRoutineWasm bufFreeze /synthRout } /wasmTokens.
+
+: Extracts `(true, wasmProgramSlice)` when `tokens` consists solely
+: of optional comments, a leading `Dc 641` pin description, and a
+: single balanced `Dc 1927 .. Dc 1928` WASM program.
+pub v/tup: b l/dc }/tryExtractLeadingPinnedWasmProgram l/dc/tokens
+    test
+        in
+            l/dc:
+                /dcGlobalGraphSystemBlockMostRecentNodeId
+                dc:l8589979364 /dcBeginWasmProgram /dcEndWasmProgram
+            }
+        out
+            tupNew:
+                true l/dc: /dcBeginWasmProgram /dcEndWasmProgram }
+            }
+    immu tup: b l/dc }/noHit tupNew: false l/dc: } }.
+    immu u64/n len /tokens.
+    immu u64/p0 skipAllComments /tokens u64:0.
+    if
+        or
+            ge /p0 /n
+            ne
+                dcAtOr /tokens /p0 dc:0 }
+                /dcGlobalGraphSystemBlockMostRecentNodeId
+        return /noHit.
+    match parsePinDescriptionAt /tokens /p0
+        case some u128Step/ps:
+            immu u64/p1 skipAllComments /tokens field /ps nextPos:.
+            if
+                or
+                    ge /p1 /n
+                    ne dcAtOr /tokens /p1 dc:0 } /dcBeginWasmProgram
+                return /noHit.
+            immu u64/wEnd
+                skipBalancedFrame /tokens
+                    /p1
+                    /dcBeginWasmProgram
+                    /dcEndWasmProgram.
+            immu u64/afterEnd skipAllComments /tokens /wEnd.
+            if
+                or
+                    le /wEnd /p1
+                    or
+                        ne
+                            dcAtOr /tokens wrapSub /wEnd u64:1 } dc:0
+                            /dcEndWasmProgram
+                        ne /afterEnd /n
+                return /noHit.
+            match slice /tokens /p1 /wEnd
+                case some l/dc/ws: tupNew: true /ws }.
+                case none: /noHit.
+        case err l/dc/_e: /noHit.
+        case none: /noHit.

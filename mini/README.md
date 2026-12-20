@@ -37,9 +37,18 @@ CC=clang OUT=dc-exec-clang ./build.sh
   -v
 ```
 
+Or more simply:
+
+```bash
+./dc-exec \
+  --bundle /path/to/85899_34592.ctbnbdl \
+  --doc-hex 48690a \
+  -v
+```
+
 ### 2. Run the `"Hello, World!"` document stored in the graph
 
-In `85899_34592.ctbnbdl`, node `8590053885` contains `"Hello, World!"`:
+In `85899_34592.ctbnbdl`, node `8590053885` prints `"Hello, World!"`, using some programming syntax for demonstration:
 
 ```bash
 ./dc-exec \

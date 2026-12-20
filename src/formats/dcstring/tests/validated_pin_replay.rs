@@ -336,6 +336,19 @@ fn wasm_assembly_resolver_for_pin<'a>(
     }
 }
 
+fn append_dcmstr(dst: &mut DcMstring, src: &DcMstr) -> Result<()> {
+    for chunk in src.chunks() {
+        match chunk {
+            DcMixedChunk::Text(s) => dst.push_dc_str(s),
+            DcMixedChunk::Binary { data, .. } => dst.push_binary(data),
+            DcMixedChunk::BinaryWithMetadata { metadata, data } => {
+                dst.push_binary_with_metadata(data, metadata)?;
+            }
+        }
+    }
+    Ok(())
+}
+
 fn cached_head_dc_1936_wasm_bytes(
     head_res: &dyn SyntaxRuleResolver,
 ) -> Result<&'static [u8]> {
@@ -405,7 +418,7 @@ fn compile_doc_via_dc_1936_kernel_with_backend(
             kernel_in_doc.push_char(DcChar::from_u128(pin_id));
         }
     }
-    kernel_in_doc.push_mstr(doc);
+    append_dcmstr(&mut kernel_in_doc, doc)?;
 
     let kernel_most_recent = kernel_res
         .seed_graph()
@@ -1640,7 +1653,7 @@ fn test_direct_dc_1936_kernel_compiles_and_wraps_historic_dcmm2_fixtures()
     let mut pinned_guest = DcMstring::new();
     pinned_guest.push_char(DC_GLOBAL_GRAPH_SYSTEM_BLOCK_MOST_RECENT_NODE_ID);
     pinned_guest.push_char(DcChar::from_u128(pre_pin));
-    pinned_guest.push_mstr(&guest_wasm_doc);
+    append_dcmstr(&mut pinned_guest, &guest_wasm_doc)?;
 
     let sg = head_res
         .seed_graph()
@@ -1732,21 +1745,21 @@ fn test_dc_1936_pre_dcmixed3_wrapper_normalizes_types_0_2_3_and_escapes()
             "Expected 3 binary chunks ({backend:?}), got {}",
             chunks.len()
         );
-        match chunks[0] {
+        match &chunks[0] {
             DcMixedChunk::Binary { data, sha256 } => {
-                ensure!(data == b"raw" && sha256.is_none());
+                ensure!(*data == b"raw" && sha256.is_none());
             }
             other => bail!("Unexpected chunk 0: {other:?}"),
         }
-        match chunks[1] {
+        match &chunks[1] {
             DcMixedChunk::BinaryWithMetadata { metadata, data } => {
-                ensure!(metadata.to_string() == "M" && data == b"DATA");
+                ensure!(metadata.to_string() == "M" && *data == b"DATA");
             }
             other => bail!("Unexpected chunk 1: {other:?}"),
         }
-        match chunks[2] {
+        match &chunks[2] {
             DcMixedChunk::Binary { data, sha256 } => {
-                ensure!(data == b"abc" && sha256 == Some(&abc_sha));
+                ensure!(*data == b"abc" && *sha256 == Some(abc_sha));
             }
             other => bail!("Unexpected chunk 2: {other:?}"),
         }
@@ -1782,7 +1795,7 @@ fn test_dc_1936_pre_dcmixed3_wrapper_normalizes_types_0_2_3_and_escapes()
     )?;
     let esc_chunks: Vec<_> = out_esc.chunks().collect();
     ensure!(esc_chunks.len() == 2, "Expected 1 text chunk + 1 binary chunk");
-    match esc_chunks[0] {
+    match &esc_chunks[0] {
         DcMixedChunk::Text(s) => {
             let chars: Vec<DcChar> = s.chars().collect();
             ensure!(
@@ -1799,8 +1812,8 @@ fn test_dc_1936_pre_dcmixed3_wrapper_normalizes_types_0_2_3_and_escapes()
         }
         other => bail!("Expected Text chunk 0, got {other:?}"),
     }
-    match esc_chunks[1] {
-        DcMixedChunk::Binary { data, .. } => ensure!(data == b"ok"),
+    match &esc_chunks[1] {
+        DcMixedChunk::Binary { data, .. } => ensure!(*data == b"ok"),
         other => bail!("Expected Binary chunk 1, got {other:?}"),
     }
     Ok(())
