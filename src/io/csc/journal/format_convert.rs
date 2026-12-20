@@ -339,6 +339,7 @@ pub fn convert_cscarchive2_to_dcmstring_with_policy(
 pub fn dcmstring_to_cscjournal(
     doc: &DcMstring,
 ) -> Result<(Vec<u8>, ctb_formats_utilities::FormatLog)> {
+    doc.validate_for_legacy_write()?;
     let mut out =
         Vec::with_capacity(JOURNAL_MAGIC_V5.len().saturating_add(doc.len()));
     out.extend_from_slice(JOURNAL_MAGIC_V5);
@@ -369,6 +370,7 @@ pub fn dcmstring_to_cscarchive1(
 pub fn dcmstring_to_cscarchive2(
     doc: &DcMstring,
 ) -> Result<(Vec<u8>, ctb_formats_utilities::FormatLog)> {
+    doc.validate_for_legacy_write()?;
     let mut out =
         Vec::with_capacity(ARCHIVE_MAGIC_V2.len().saturating_add(doc.len()));
     out.extend_from_slice(ARCHIVE_MAGIC_V2);
@@ -1242,6 +1244,24 @@ mod tests {
         )?;
         assert_eq!(direct.warnings, snapshot.warnings);
 
+        Ok(())
+    }
+
+    #[crate::ctb_test]
+    fn test_csc_exporters_reject_ambiguous_literal_dc203_framing() -> Result<()>
+    {
+        for cp in ['\u{0000}', '\u{0001}', '\u{0002}', '\u{0003}', '\u{0004}'] {
+            let mut mst = DcMstring::new();
+            mst.push_char(ctb_formats_dcstring::DcChar::from_short(203));
+            mst.push_char(cp);
+            for _ in 0..32 {
+                mst.push_char('\0');
+            }
+            assert!(dcmstring_to_cscjournal(&mst).is_err());
+            assert!(dcmstring_to_cscarchive(&mst).is_err());
+            assert!(dcmstring_to_cscarchive1(&mst).is_err());
+            assert!(dcmstring_to_cscarchive2(&mst).is_err());
+        }
         Ok(())
     }
 }

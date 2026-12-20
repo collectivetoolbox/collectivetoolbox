@@ -313,6 +313,7 @@ pub fn stream_reader_to_dcmwriter<R: Read, W: Write>(
                 },
             )?;
             log = res.log;
+            res.document.validate_for_legacy_write()?;
 
             let payload = res.document.payload_bytes();
             writer.write_all(payload)?;

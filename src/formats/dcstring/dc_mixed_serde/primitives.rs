@@ -95,6 +95,7 @@ impl DcMixedEncode for crate::DcMstr {
 
 impl DcMixedEncode for crate::DcMstring {
     fn encode_dc_mixed_to(&self, mst: &mut crate::DcWriter<'_>) -> Result<()> {
+        self.validate_for_legacy_write()?;
         let mstr: &crate::DcMstr = self.as_ref();
         mstr.encode_dc_mixed_to(mst)
     }

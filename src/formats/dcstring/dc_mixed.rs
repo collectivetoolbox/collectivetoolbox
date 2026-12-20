@@ -172,6 +172,15 @@ pub enum DcMixedError {
         /// Underlying UTF-8e-128 error.
         source: DcUtfError,
     },
+    /// Unescaped literal `Dc 203` (`Begin encapsulated binary data`) or `Dc 255`
+    /// (`Ignore following Dc`) followed by bytes that legacy `DcMixed1`/`DcMixed2`
+    /// readers cannot disambiguate from an encapsulation frame.
+    AmbiguousEncapsulationFraming {
+        /// Byte offset where the ambiguous sequence begins.
+        offset: usize,
+        /// Explanation of why the sequence cannot be disambiguated.
+        message: String,
+    },
 }
 
 impl fmt::Display for DcMixedError {
@@ -237,6 +246,12 @@ impl fmt::Display for DcMixedError {
                 write!(
                     f,
                     "Invalid UTF-8e-128 sequence at offset {offset}: {source}"
+                )
+            }
+            Self::AmbiguousEncapsulationFraming { offset, message } => {
+                write!(
+                    f,
+                    "Ambiguous DcMixed encapsulation framing at offset {offset}: {message}"
                 )
             }
         }
@@ -658,6 +673,8 @@ impl ToOwned for DcMstr {
     fn to_owned(&self) -> Self::Owned {
         DcMstring {
             inner: self.inner.to_vec(),
+            tail_state: None,
+            ambiguous_error: None,
         }
     }
 }
@@ -703,9 +720,41 @@ impl fmt::Debug for DcMstr {
 }
 
 /// An owned, growable buffer containing valid `DcMixed` (Dc mixed mode) format data (`.dcmm`). Analogous to `DcString` and Rust's `String`.
-#[derive(Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[derive(Clone)]
 pub struct DcMstring {
     pub(crate) inner: Vec<u8>,
+    pub(crate) tail_state: Option<DcMixedTailState>,
+    pub(crate) ambiguous_error: Option<DcMixedError>,
+}
+
+impl PartialEq for DcMstring {
+    #[inline]
+    fn eq(&self, other: &Self) -> bool {
+        self.as_mstr() == other.as_mstr()
+    }
+}
+
+impl Eq for DcMstring {}
+
+impl PartialOrd for DcMstring {
+    #[inline]
+    fn partial_cmp(&self, other: &Self) -> Option<std::cmp::Ordering> {
+        Some(self.cmp(other))
+    }
+}
+
+impl Ord for DcMstring {
+    #[inline]
+    fn cmp(&self, other: &Self) -> std::cmp::Ordering {
+        self.as_mstr().cmp(other.as_mstr())
+    }
+}
+
+impl std::hash::Hash for DcMstring {
+    #[inline]
+    fn hash<H: std::hash::Hasher>(&self, state: &mut H) {
+        self.as_mstr().hash(state);
+    }
 }
 
 impl Default for DcMstring {
@@ -715,9 +764,54 @@ impl Default for DcMstring {
 }
 
 impl DcMstring {
+    pub(crate) fn ensure_tail_state(
+        &mut self,
+    ) -> Result<&mut DcMixedTailState, DcMixedError> {
+        if self.tail_state.is_none() {
+            let computed = validate_dcmst_with_policy(
+                &self.inner,
+                &crate::DcProjectionPolicy::forgiving(),
+            )?;
+            self.tail_state = Some(computed);
+        }
+        #[expect(
+            clippy::expect_used,
+            reason = "self.tail_state was populated immediately above when None"
+        )]
+        Ok(self.tail_state.as_mut().expect("tail_state initialized"))
+    }
+
+    /// Validates that this `DcMstring` contains no unescaped literal `Dc 203`
+    /// or `Dc 255` framing ambiguities and conforms strictly to `DcMixed2`.
+    ///
+    /// # Errors
+    /// Returns [`DcMixedError`] if the written character/frame sequence cannot
+    /// be unambiguously decoded by legacy `DcMixed1`/`DcMixed2` readers.
+    pub fn validate_for_legacy_write(&self) -> Result<(), DcMixedError> {
+        if let Some(err) = &self.ambiguous_error {
+            return Err(err.clone());
+        }
+        validate_dcmst(&self.inner)
+    }
+
     /// Appends through the same encoder used for direct streaming output.
     pub fn writer(&mut self) -> crate::DcWriter<'_> {
-        crate::DcWriter::new(&mut self.inner)
+        let initial_tail = match self.tail_state {
+            Some(state) => state,
+            None => validate_dcmst_with_policy(
+                &self.inner,
+                &crate::DcProjectionPolicy::forgiving(),
+            )
+            // Reason for fallback: if prior bytes were already invalid, ambiguous_error or validate_for_legacy_write catches them; Normal lets DcWriter still check subsequent writes.
+            .unwrap_or(DcMixedTailState::Normal),
+        };
+        self.tail_state = Some(initial_tail);
+        crate::DcWriter::for_dcmstring(
+            &mut self.inner,
+            &mut self.tail_state,
+            &mut self.ambiguous_error,
+            initial_tail,
+        )
     }
 
     /// Creates a new, empty `DcMstring` initialized with the standard 21-byte header.
@@ -726,7 +820,11 @@ impl DcMstring {
         let mut inner = Vec::with_capacity(DCMM_HEADER_LEN);
         inner.extend_from_slice(&DCMM_MAGIC);
         inner.extend_from_slice(&DCMM_UUID);
-        Self { inner }
+        Self {
+            inner,
+            tail_state: Some(DcMixedTailState::Normal),
+            ambiguous_error: None,
+        }
     }
 
     /// Creates an empty `DcMstring` with pre-allocated capacity in bytes.
@@ -736,7 +834,11 @@ impl DcMstring {
         let mut inner = Vec::with_capacity(cap);
         inner.extend_from_slice(&DCMM_MAGIC);
         inner.extend_from_slice(&DCMM_UUID);
-        Self { inner }
+        Self {
+            inner,
+            tail_state: Some(DcMixedTailState::Normal),
+            ambiguous_error: None,
+        }
     }
 
     /// Validates an owned `Vec<u8>` as `DcMixed` and wraps it in `DcMstring`.
@@ -744,8 +846,15 @@ impl DcMstring {
     /// # Errors
     /// Returns `DcMixedError` if the bytes do not conform to the `DcMixed` specification.
     pub fn from_bytes(bytes: Vec<u8>) -> Result<Self, DcMixedError> {
-        validate_dcmst(&bytes)?;
-        Ok(Self { inner: bytes })
+        let tail = validate_dcmst_with_policy(
+            &bytes,
+            &crate::DcProjectionPolicy::strict(),
+        )?;
+        Ok(Self {
+            inner: bytes,
+            tail_state: Some(tail),
+            ambiguous_error: None,
+        })
     }
 
     /// Prepends the canonical 21-byte `DcMixed` header (`DCMM_MAGIC` + `DCMM_UUID`)
@@ -781,8 +890,12 @@ impl DcMstring {
         bytes: Vec<u8>,
         policy: &crate::DcProjectionPolicy,
     ) -> Result<Self, DcMixedError> {
-        let _ = DcMstr::from_bytes_with_policy(&bytes, policy)?;
-        Ok(Self { inner: bytes })
+        let tail = validate_dcmst_with_policy(&bytes, policy)?;
+        Ok(Self {
+            inner: bytes,
+            tail_state: Some(tail),
+            ambiguous_error: None,
+        })
     }
 
     /// Validates a borrowed `&[u8]` as `DcMixed` and creates an owned `DcMstring`.
@@ -790,9 +903,14 @@ impl DcMstring {
     /// # Errors
     /// Returns `DcMixedError` if the slice does not conform to the `DcMixed` specification.
     pub fn from_slice(bytes: &[u8]) -> Result<Self, DcMixedError> {
-        validate_dcmst(bytes)?;
+        let tail = validate_dcmst_with_policy(
+            bytes,
+            &crate::DcProjectionPolicy::strict(),
+        )?;
         Ok(Self {
             inner: bytes.to_vec(),
+            tail_state: Some(tail),
+            ambiguous_error: None,
         })
     }
 
@@ -804,9 +922,11 @@ impl DcMstring {
         bytes: &[u8],
         policy: &crate::DcProjectionPolicy,
     ) -> Result<Self, DcMixedError> {
-        let _ = DcMstr::from_bytes_with_policy(bytes, policy)?;
+        let tail = validate_dcmst_with_policy(bytes, policy)?;
         Ok(Self {
             inner: bytes.to_vec(),
+            tail_state: Some(tail),
+            ambiguous_error: None,
         })
     }
 
@@ -820,7 +940,11 @@ impl DcMstring {
         reason = "Caller guarantees bytes are valid DcMixed format"
     )]
     pub const unsafe fn from_bytes_unchecked(bytes: Vec<u8>) -> Self {
-        Self { inner: bytes }
+        Self {
+            inner: bytes,
+            tail_state: None,
+            ambiguous_error: None,
+        }
     }
 
     /// Converts a standard `DcStr` (DcUtf) into a `DcMstring` document.
@@ -869,13 +993,13 @@ impl DcMstring {
             let ch = DcChar(val);
             if escaped {
                 escaped = false;
-                mst.push_char(ch);
+                mst.try_push_char_with_resolver(ch, resolver)?;
                 offset = offset.saturating_add(char_len);
                 continue;
             }
             if ch.fills_role_with(DcRole::Escape, resolver) {
                 escaped = true;
-                mst.push_char(ch);
+                mst.try_push_char_with_resolver(ch, resolver)?;
                 offset = offset.saturating_add(char_len);
                 continue;
             }
@@ -900,11 +1024,11 @@ impl DcMstring {
                     )?;
                     offset = offset.saturating_add(consumed);
                 } else {
-                    mst.push_char(ch);
+                    mst.try_push_char_with_resolver(ch, resolver)?;
                     offset = offset.saturating_add(char_len);
                 }
             } else {
-                mst.push_char(ch);
+                mst.try_push_char_with_resolver(ch, resolver)?;
                 offset = offset.saturating_add(char_len);
             }
         }
@@ -952,14 +1076,115 @@ impl DcMstring {
         self.inner
     }
 
+    /// Fallibly appends a UTF-8 string slice as text, returning an error if it
+    /// cannot be disambiguated after an unescaped literal `Dc 203`.
+    pub fn try_push_str(&mut self, s: &str) -> Result<(), DcMixedError> {
+        if let Some(err) = &self.ambiguous_error {
+            return Err(err.clone());
+        }
+        let resolver = ctb_formats_dcdata::syntax::default_syntax_resolver();
+        let str_offset = self.inner.len();
+        self.ensure_tail_state()?.advance_utf8_str(
+            str_offset,
+            s,
+            resolver.as_ref(),
+        )?;
+        self.inner.extend_from_slice(s.as_bytes());
+        Ok(())
+    }
+
     /// Appends a standard UTF-8 string slice as text.
     pub fn push_str(&mut self, s: &str) {
+        let resolver = ctb_formats_dcdata::syntax::default_syntax_resolver();
+        let str_offset = self.inner.len();
+        match self.ensure_tail_state() {
+            Ok(tail) => {
+                if let Err(err) =
+                    tail.advance_utf8_str(str_offset, s, resolver.as_ref())
+                    && self.ambiguous_error.is_none()
+                {
+                    self.ambiguous_error = Some(err);
+                }
+            }
+            Err(err) => {
+                if self.ambiguous_error.is_none() {
+                    self.ambiguous_error = Some(err);
+                }
+            }
+        }
         self.inner.extend_from_slice(s.as_bytes());
+    }
+
+    /// Fallibly appends a `DcStr` slice as text, returning an error if any
+    /// character sequence cannot be disambiguated in legacy `DcMixed`.
+    pub fn try_push_dc_str(&mut self, s: &DcStr) -> Result<(), DcMixedError> {
+        if let Some(err) = &self.ambiguous_error {
+            return Err(err.clone());
+        }
+        let resolver = ctb_formats_dcdata::syntax::default_syntax_resolver();
+        let base_offset = self.inner.len();
+        let mut candidate = *self.ensure_tail_state()?;
+        candidate.advance_dc_str(base_offset, s, resolver.as_ref())?;
+        self.tail_state = Some(candidate);
+        self.inner.extend_from_slice(s.as_bytes());
+        Ok(())
     }
 
     /// Appends a `DcStr` slice as text.
     pub fn push_dc_str(&mut self, s: &DcStr) {
+        let resolver = ctb_formats_dcdata::syntax::default_syntax_resolver();
+        let base_offset = self.inner.len();
+        match self.ensure_tail_state() {
+            Ok(tail) => {
+                if let Err(err) =
+                    tail.advance_dc_str(base_offset, s, resolver.as_ref())
+                    && self.ambiguous_error.is_none()
+                {
+                    self.ambiguous_error = Some(err);
+                }
+            }
+            Err(err) => {
+                if self.ambiguous_error.is_none() {
+                    self.ambiguous_error = Some(err);
+                }
+            }
+        }
         self.inner.extend_from_slice(s.as_bytes());
+    }
+
+    pub(crate) fn try_push_char_with_resolver(
+        &mut self,
+        ch: impl Into<DcChar>,
+        resolver: &dyn crate::SyntaxRuleResolver,
+    ) -> Result<(), DcMixedError> {
+        if let Some(err) = &self.ambiguous_error {
+            return Err(err.clone());
+        }
+        let dc = ch.into();
+        let mut buf = [0u8; 24];
+        let n = encode_dctf_buf(&mut buf, dc.0);
+        let first_byte = buf.first().copied().unwrap_or(0);
+        let char_offset = self.inner.len();
+        self.ensure_tail_state()?.advance_char(
+            char_offset,
+            dc,
+            first_byte,
+            resolver,
+        )?;
+        if let Some(slice) = buf.get(..n) {
+            self.inner.extend_from_slice(slice);
+        }
+        Ok(())
+    }
+
+    /// Fallibly appends a single character (`DcChar` or `char`) as text, returning
+    /// an error if it cannot be disambiguated in legacy `DcMixed`.
+    pub fn try_push_char(
+        &mut self,
+        ch: impl Into<DcChar>,
+    ) -> Result<(), DcMixedError> {
+        let resolver = ctb_formats_dcdata::syntax::default_syntax_resolver();
+        self.try_push_char_with_resolver(ch, resolver.as_ref())
     }
 
     /// Appends a single character (`DcChar` or `char`) as text.
@@ -967,13 +1192,68 @@ impl DcMstring {
         let dc = ch.into();
         let mut buf = [0u8; 24];
         let n = encode_dctf_buf(&mut buf, dc.0);
+        let first_byte = buf.first().copied().unwrap_or(0);
+        let resolver = ctb_formats_dcdata::syntax::default_syntax_resolver();
+        let char_offset = self.inner.len();
+        match self.ensure_tail_state() {
+            Ok(tail) => {
+                if let Err(err) = tail.advance_char(
+                    char_offset,
+                    dc,
+                    first_byte,
+                    resolver.as_ref(),
+                ) && self.ambiguous_error.is_none()
+                {
+                    self.ambiguous_error = Some(err);
+                }
+            }
+            Err(err) => {
+                if self.ambiguous_error.is_none() {
+                    self.ambiguous_error = Some(err);
+                }
+            }
+        }
         if let Some(slice) = buf.get(..n) {
             self.inner.extend_from_slice(slice);
         }
     }
 
+    /// Fallibly appends a type-2 binary payload with an empty metadata block.
+    pub fn try_push_binary(&mut self, data: &[u8]) -> Result<(), DcMixedError> {
+        if let Some(err) = &self.ambiguous_error {
+            return Err(err.clone());
+        }
+        let frame_offset = self.inner.len();
+        self.ensure_tail_state()?
+            .advance_binary_frame(frame_offset)?;
+        #[expect(
+            clippy::expect_used,
+            reason = "usize is at most 64 bits and always fits into u64 on supported architectures"
+        )]
+        let len_u64 = u64::try_from(data.len()).expect("usize fits into u64");
+        self.write_encapsulation_header(TYPE_BINARY_METADATA, len_u64, None);
+        self.inner.extend_from_slice(&0u128.to_be_bytes());
+        self.inner.extend_from_slice(data);
+        Ok(())
+    }
+
     /// Appends a type-2 binary payload with an empty metadata block.
     pub fn push_binary(&mut self, data: &[u8]) {
+        let frame_offset = self.inner.len();
+        match self.ensure_tail_state() {
+            Ok(tail) => {
+                if let Err(err) = tail.advance_binary_frame(frame_offset)
+                    && self.ambiguous_error.is_none()
+                {
+                    self.ambiguous_error = Some(err);
+                }
+            }
+            Err(err) => {
+                if self.ambiguous_error.is_none() {
+                    self.ambiguous_error = Some(err);
+                }
+            }
+        }
         #[expect(
             clippy::expect_used,
             reason = "usize is at most 64 bits and always fits into u64 on supported architectures"
@@ -1076,7 +1356,11 @@ impl DcMstring {
         let size_usize = usize::try_from(size).context(
             "Payload size exceeds addressable memory size for in-memory buffer; use write_binary_encapsulation instead",
         )?;
+        if let Some(err) = &self.ambiguous_error {
+            return Err(err.clone().into());
+        }
         let start = self.inner.len();
+        self.ensure_tail_state()?.advance_binary_frame(start)?;
         self.inner.reserve(size_usize);
         let result = Self::write_binary_encapsulation(
             &mut self.inner,
@@ -1157,7 +1441,7 @@ impl DcMstring {
     /// Returns an error for invalid type-2 metadata or checksum.
     pub fn push_chunk(&mut self, chunk: &DcMixed<'_>) -> Result<()> {
         match chunk {
-            DcMixed::Text(text) => self.push_dc_str(text),
+            DcMixed::Text(text) => self.try_push_dc_str(text)?,
             DcMixed::BinaryWithMetadata { data, metadata } => {
                 self.push_binary_with_metadata(data, metadata)?;
             }
@@ -1165,6 +1449,12 @@ impl DcMstring {
                 data,
                 sha256: Some(sha),
             } => {
+                if let Some(err) = &self.ambiguous_error {
+                    return Err(err.clone().into());
+                }
+                let frame_offset = self.inner.len();
+                self.ensure_tail_state()?
+                    .advance_binary_frame(frame_offset)?;
                 let len_u64 = u64::try_from(data.len())?;
                 self.write_encapsulation_header(
                     TYPE_BINARY_SHA256,
@@ -1174,7 +1464,7 @@ impl DcMstring {
                 self.inner.extend_from_slice(data);
             }
             DcMixed::Binary { data, sha256: None } => {
-                self.push_binary(data);
+                self.try_push_binary(data)?;
             }
         }
         Ok(())
@@ -1186,13 +1476,26 @@ impl DcMstring {
     pub fn truncate(&mut self, new_len: usize) {
         let min_len = DCMM_HEADER_LEN;
         if new_len >= min_len && new_len <= self.inner.len() {
-            self.inner.truncate(new_len);
+            if new_len < self.inner.len() {
+                self.inner.truncate(new_len);
+                self.tail_state = None;
+                if let Some(DcMixedError::AmbiguousEncapsulationFraming {
+                    offset,
+                    ..
+                }) = &self.ambiguous_error
+                    && new_len <= offset.saturating_add(DC_203_BYTES.len())
+                {
+                    self.ambiguous_error = None;
+                }
+            }
         }
     }
 
     /// Clears the body of the document, resetting to an empty document with the 21-byte header.
     pub fn clear(&mut self) {
         self.inner.truncate(DCMM_HEADER_LEN);
+        self.tail_state = Some(DcMixedTailState::Normal);
+        self.ambiguous_error = None;
     }
 
     /// Reserves capacity for at least `additional` more bytes.

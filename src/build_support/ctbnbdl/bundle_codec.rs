@@ -374,17 +374,49 @@ pub(crate) fn encode_bare_node_and_timestamp_dcmm2_bytes_with(
             push_dctf_token(&mut out, framing.escape)?;
             push_dctf_token(&mut out, tok)?;
             i = i.saturating_add(1);
-        } else if tok == DcShorthand::Short(203)
-            && let Some((raw_bytes, next_i)) =
+        } else if tok == DcShorthand::Short(203) {
+            if let Some((raw_bytes, next_i)) =
                 try_parse_textual_encapsulation(&node.tokens, i)?
-        {
-            out.extend_from_slice(&DC_203_DCTF_BYTES);
-            out.push(DCMM_TYPE_BINARY_METADATA);
-            let payload_len = u128::try_from(raw_bytes.len())?;
-            out.extend_from_slice(&payload_len.to_be_bytes());
-            out.extend_from_slice(&0u128.to_be_bytes());
-            out.extend_from_slice(&raw_bytes);
-            i = next_i;
+            {
+                out.extend_from_slice(&DC_203_DCTF_BYTES);
+                out.push(DCMM_TYPE_BINARY_METADATA);
+                let payload_len = u128::try_from(raw_bytes.len())?;
+                out.extend_from_slice(&payload_len.to_be_bytes());
+                out.extend_from_slice(&0u128.to_be_bytes());
+                out.extend_from_slice(&raw_bytes);
+                i = next_i;
+            } else {
+                let next_emitted_tok =
+                    match node.tokens.get(i.saturating_add(1)).copied() {
+                        Some(next)
+                            if next == framing.escape
+                                || next == framing.end_node =>
+                        {
+                            framing.escape
+                        }
+                        Some(next) => next,
+                        None => framing.end_node,
+                    };
+                let mut peek_buf = [0u8; 24];
+                let next_gid = next_emitted_tok.to_global_id()?;
+                let next_len = encode_dctf_buf(&mut peek_buf, next_gid);
+                let first_byte = peek_buf
+                    .get(..next_len)
+                    .and_then(|s| s.first())
+                    .copied()
+                    .context("Encoded DcTF token cannot be empty")?;
+                ensure!(
+                    first_byte >= 0xF4
+                        && !matches!(
+                            next_emitted_tok,
+                            DcShorthand::Short(6 | 127..=190 | 195 | 203 | 204)
+                        ),
+                    "Cannot unambiguously encode literal Dc 203 followed by {next_emitted_tok} (first byte 0x{first_byte:02X}) in legacy DcMixed2 / .ctbnbdl node l{}",
+                    node.id
+                );
+                push_dctf_token(&mut out, tok)?;
+                i = i.saturating_add(1);
+            }
         } else {
             push_dctf_token(&mut out, tok)?;
             i = i.saturating_add(1);
@@ -536,15 +568,69 @@ pub fn pre_encode_chained_node_sections(
     Ok(out)
 }
 
+/// Builds the pure-ASCII bootstrap preamble embedded in the first unsplit and
+/// first live split `.ctbnbdl` fragments: `CTBNBDL_BOOTSTRAP_MARKDOWN` followed
+/// by the `mini/` portable C reference implementation files with byte lengths
+/// and SHA-256 digests.
+#[must_use]
+pub fn build_ctbnbdl_bootstrap_preamble() -> String {
+    use crate::sha2::{Digest, Sha256};
+    use std::fmt::Write as _;
+
+    let extra_cap = CTBNBDL_BOOTSTRAP_MINI_FILES
+        .iter()
+        .map(|(name, content)| content.len().saturating_add(name.len() * 2 + 128))
+        .sum::<usize>();
+    let mut out = String::with_capacity(
+        CTBNBDL_BOOTSTRAP_MARKDOWN
+            .len()
+            .saturating_add(extra_cap)
+            .saturating_add(256),
+    );
+    out.push_str(CTBNBDL_BOOTSTRAP_MARKDOWN);
+    if !out.ends_with('\n') {
+        out.push('\n');
+    }
+    out.push_str("\n## Appendix: Portable C reference implementation (mini/)\n\n");
+    out.push_str(
+        "The files below are verbatim pure-ASCII copies of `mini/` (including\n\
+         licenses). Extract each block between the `=== BEGIN FILE: ... ===`\n\
+         and `=== END FILE: ... ===` lines to a directory, then build with:\n\
+         `chmod +x build.sh && ./build.sh`\n",
+    );
+    for (name, content) in CTBNBDL_BOOTSTRAP_MINI_FILES {
+        let digest: [u8; 32] = Sha256::digest(content.as_bytes()).into();
+        let _ = write!(
+            out,
+            "\n=== BEGIN FILE: {name} ({} bytes, sha256 ",
+            content.len()
+        );
+        for byte in digest {
+            let _ = write!(out, "{byte:02x}");
+        }
+        out.push_str(") ===\n");
+        out.push_str(content);
+        if !content.ends_with('\n') {
+            out.push('\n');
+        }
+        let _ = writeln!(out, "=== END FILE: {name} ===");
+    }
+    out
+}
+
 pub(crate) fn encode_ctbnbdl_header_bytes_with_options(
     most_recent_node_id: Option<u128>,
     include_bootstrap_markdown: bool,
     framing: CtbnbdlFramingDcs,
 ) -> Result<Vec<u8>> {
-    let md_extra = if include_bootstrap_markdown {
-        CTBNBDL_BOOTSTRAP_MARKDOWN.len().saturating_add(2)
+    let preamble = if include_bootstrap_markdown {
+        Some(build_ctbnbdl_bootstrap_preamble())
     } else {
-        0
+        None
+    };
+    let md_extra = match &preamble {
+        Some(text) => text.len().saturating_add(2),
+        None => 0,
     };
     let mut header = Vec::with_capacity(
         CTBNBDL_MAGIC
@@ -555,10 +641,10 @@ pub(crate) fn encode_ctbnbdl_header_bytes_with_options(
     );
     header.extend_from_slice(&CTBNBDL_MAGIC);
     header.extend_from_slice(&DCMM_HEADER);
-    if include_bootstrap_markdown {
+    if let Some(text) = &preamble {
         header.push(b'\n');
-        header.extend_from_slice(CTBNBDL_BOOTSTRAP_MARKDOWN.as_bytes());
-        if !CTBNBDL_BOOTSTRAP_MARKDOWN.ends_with('\n') {
+        header.extend_from_slice(text.as_bytes());
+        if !text.ends_with('\n') {
             header.push(b'\n');
         }
     }

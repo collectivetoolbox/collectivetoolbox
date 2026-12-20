@@ -6,13 +6,13 @@ Designed for simplicity, readability, and inspecting replay/determinism behavior
 
 ## Files
 
-- `dctf.h` / `dctf.c` — DcTF byte/codepoint codec, 128-bit `cp_t` helpers, dynamic buffers, and Dc `number` / `string` codecs.
-- `graph.h` / `graph.c` — `.ctbnbdl` v3 bundle reader, binary-frame-to-character conversion, sorted node store, `591`/`592` inactive marking, property source resolution (`611`/`571`/`614`), recursive System ID expansion for Wasm source, and raw `1961` query engine (with `1938 641 P` pinning and a 64-bit per-node occurrence Bloom filter).
-- `wasm_asm.h` / `wasm_asm.c` — Dc Wasm source (`1927 559 275 275 ... 560 1928`) to WebAssembly binary assembler. Intercepts `__ctb_capability_yield()` by importing `env::__ctb_capability_yield` at function index `0` and replacing its stub body with `call 0; end`.
-- `host.h` / `host.c` — `wasmrt` execution host implementing the `0..31` memory header, `step() -> i32` loop (`0` done, `1` frame, `2` service request), `__ctb_capability_yield()` callback, `1940` nested execution, `1939` active query bootstrapping (`f1683`, `f1680`, `f1684`, `f1681`), and interactive/CLI request answering.
-- `main.c` — Minimal debugging CLI.
-- `wasmrt.h` / `LICENSE.wasmrt` — Vendored in-tree copy of `abdimoallim/wasmrt` (Apache-2.0) with fixes noted below.
-- `build.sh` — Builds `dc-exec` with `gcc` on Linux.
+- `dctf.h` / `dctf.c` -- DcTF byte/codepoint codec, 128-bit `cp_t` helpers, dynamic buffers, and Dc `number` / `string` codecs.
+- `graph.h` / `graph.c` -- `.ctbnbdl` v3 bundle reader, binary-frame-to-character conversion, sorted node store, `591`/`592` inactive marking, property source resolution (`611`/`571`/`614`), recursive System ID expansion for Wasm source, and raw `1961` query engine (with `1938 641 P` pinning and a 64-bit per-node occurrence Bloom filter).
+- `wasm_asm.h` / `wasm_asm.c` -- Dc Wasm source (`1927 559 275 275 ... 560 1928`) to WebAssembly binary assembler. Intercepts `__ctb_capability_yield()` by importing `env::__ctb_capability_yield` at function index `0` and replacing its stub body with `call 0; end`.
+- `host.h` / `host.c` -- `wasmrt` execution host implementing the `0..31` memory header, `step() -> i32` loop (`0` done, `1` frame, `2` service request), `__ctb_capability_yield()` callback, `1940` nested execution, `1939` active query bootstrapping (`f1683`, `f1680`, `f1684`, `f1681`), and interactive/CLI request answering.
+- `main.c` -- Minimal debugging CLI.
+- `wasmrt.h` / `LICENSE.wasmrt` -- Vendored in-tree copy of `abdimoallim/wasmrt` (Apache-2.0) with fixes noted below.
+- `build.sh` -- Builds `dc-exec` with `gcc` on Linux.
 
 ## Building
 

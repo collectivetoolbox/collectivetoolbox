@@ -62,6 +62,9 @@ pub struct DcWriter<'output> {
     bytes: u64,
     source: Option<&'output dyn DcBinarySource>,
     grammar: Option<std::io::BufWriter<std::fs::File>>,
+    tail_state: crate::dc_mixed::DcMixedTailState,
+    owner_tail_state: Option<&'output mut Option<crate::dc_mixed::DcMixedTailState>>,
+    owner_ambiguous_error: Option<&'output mut Option<crate::DcMixedError>>,
 }
 
 impl<'output> DcWriter<'output> {
@@ -71,6 +74,9 @@ impl<'output> DcWriter<'output> {
             bytes: 0,
             source: None,
             grammar: None,
+            tail_state: crate::dc_mixed::DcMixedTailState::Normal,
+            owner_tail_state: None,
+            owner_ambiguous_error: None,
         }
     }
 
@@ -83,6 +89,40 @@ impl<'output> DcWriter<'output> {
             bytes: 0,
             source: Some(source),
             grammar: None,
+            tail_state: crate::dc_mixed::DcMixedTailState::Normal,
+            owner_tail_state: None,
+            owner_ambiguous_error: None,
+        }
+    }
+
+    pub(crate) fn for_dcmstring(
+        output: &'output mut Vec<u8>,
+        owner_tail_state: &'output mut Option<crate::dc_mixed::DcMixedTailState>,
+        owner_ambiguous_error: &'output mut Option<crate::DcMixedError>,
+        initial_tail: crate::dc_mixed::DcMixedTailState,
+    ) -> Self {
+        let initial_bytes = u64::try_from(output.len()).unwrap_or(u64::MAX);
+        Self {
+            output,
+            bytes: initial_bytes,
+            source: None,
+            grammar: None,
+            tail_state: initial_tail,
+            owner_tail_state: Some(owner_tail_state),
+            owner_ambiguous_error: Some(owner_ambiguous_error),
+        }
+    }
+
+    fn check_owner_clean(&self) -> Result<()> {
+        if let Some(Some(err)) = self.owner_ambiguous_error.as_deref() {
+            return Err(err.clone().into());
+        }
+        Ok(())
+    }
+
+    fn sync_owner_tail(&mut self) {
+        if let Some(slot) = self.owner_tail_state.as_deref_mut() {
+            *slot = Some(self.tail_state);
         }
     }
 
@@ -122,25 +162,58 @@ impl<'output> DcWriter<'output> {
     }
 
     pub fn push_char(&mut self, character: impl Into<DcChar>) -> Result<()> {
+        self.check_owner_clean()?;
         let character = character.into();
         let mut buffer = [0_u8; 24];
         let length =
             ctb_formats_dctf::encode_dctf_buf(&mut buffer, character.0);
+        let first_byte = buffer.first().copied().unwrap_or(0);
+        let resolver = ctb_formats_dcdata::syntax::default_syntax_resolver();
+        let cur_offset = usize::try_from(self.bytes).unwrap_or(usize::MAX);
+        let mut next_tail = self.tail_state;
+        next_tail.advance_char(
+            cur_offset,
+            character,
+            first_byte,
+            resolver.as_ref(),
+        )?;
         self.emit(
             buffer
                 .get(..length)
                 .context("Invalid encoded Dc character length")?,
         )?;
+        self.tail_state = next_tail;
+        self.sync_owner_tail();
         Ok(())
     }
 
     pub fn push_str(&mut self, text: &str) -> Result<()> {
+        self.check_owner_clean()?;
+        if text.is_empty() {
+            return Ok(());
+        }
+        let resolver = ctb_formats_dcdata::syntax::default_syntax_resolver();
+        let cur_offset = usize::try_from(self.bytes).unwrap_or(usize::MAX);
+        let mut next_tail = self.tail_state;
+        next_tail.advance_utf8_str(cur_offset, text, resolver.as_ref())?;
         self.emit(text.as_bytes())?;
+        self.tail_state = next_tail;
+        self.sync_owner_tail();
         Ok(())
     }
 
     pub fn push_dc_str(&mut self, text: &DcStr) -> Result<()> {
+        self.check_owner_clean()?;
+        if text.is_empty() {
+            return Ok(());
+        }
+        let resolver = ctb_formats_dcdata::syntax::default_syntax_resolver();
+        let cur_offset = usize::try_from(self.bytes).unwrap_or(usize::MAX);
+        let mut next_tail = self.tail_state;
+        next_tail.advance_dc_str(cur_offset, text, resolver.as_ref())?;
         self.emit(text.as_bytes())?;
+        self.tail_state = next_tail;
+        self.sync_owner_tail();
         Ok(())
     }
 
@@ -181,6 +254,10 @@ impl<'output> DcWriter<'output> {
         policy: &crate::DcProjectionPolicy,
         resolver: &dyn crate::SyntaxRuleResolver,
     ) -> Result<()> {
+        self.check_owner_clean()?;
+        let cur_offset = usize::try_from(self.bytes).unwrap_or(usize::MAX);
+        let mut next_tail = self.tail_state;
+        next_tail.advance_binary_frame(cur_offset)?;
         crate::encapsulation::validate_metadata_with_policy_and_resolver(
             metadata, bytes, policy, resolver,
         )?;
@@ -190,6 +267,8 @@ impl<'output> DcWriter<'output> {
         self.emit(&u128::try_from(metadata.len())?.to_be_bytes())?;
         self.emit(metadata.as_bytes())?;
         self.emit(bytes)?;
+        self.tail_state = next_tail;
+        self.sync_owner_tail();
         Ok(())
     }
 
@@ -218,12 +297,18 @@ impl<'output> DcWriter<'output> {
         size: u64,
         sha256: Option<[u8; 32]>,
     ) -> Result<()> {
+        self.check_owner_clean()?;
+        let cur_offset = usize::try_from(self.bytes).unwrap_or(usize::MAX);
+        let mut next_tail = self.tail_state;
+        next_tail.advance_binary_frame(cur_offset)?;
         DcMstring::write_binary_encapsulation(
             &mut RawOutput(self),
             reader,
             size,
             sha256,
         )?;
+        self.tail_state = next_tail;
+        self.sync_owner_tail();
         Ok(())
     }
 
@@ -256,6 +341,9 @@ pub fn validate_and_write_dc_record(
         bytes: 0,
         source,
         grammar: Some(grammar),
+        tail_state: crate::dc_mixed::DcMixedTailState::Normal,
+        owner_tail_state: None,
+        owner_ambiguous_error: None,
     };
     encode(&mut writer)?;
     let grammar = writer
@@ -359,6 +447,9 @@ mod tests {
                     bytes: 0,
                     source: None,
                     grammar: Some(grammar),
+                    tail_state: crate::dc_mixed::DcMixedTailState::Normal,
+                    owner_tail_state: None,
+                    owner_ambiguous_error: None,
                 };
                 writer.push_binary_with_metadata(&payload, &metadata)?;
                 let recorded = writer

@@ -80,6 +80,7 @@ impl<W: Write> JournalWriter<W> {
         let mut header = DcMstring::new();
         header.push_system_graph_most_recent()?;
         session.encode_dc_mixed(&mut header)?;
+        header.validate_for_legacy_write()?;
         ctb_formats_dcstring::validate_dc_mixed_strict(&header)?;
         writer.write_all(match magic {
             JournalMagic::JournalV5 => super::JOURNAL_MAGIC_V5,

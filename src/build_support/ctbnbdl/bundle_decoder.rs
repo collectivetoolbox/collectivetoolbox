@@ -828,6 +828,12 @@ mod tests {
             CTBNBDL_BOOTSTRAP_MARKDOWN.is_ascii(),
             "Bootstrap Markdown header must remain 100% pure ASCII"
         );
+        for (name, content) in CTBNBDL_BOOTSTRAP_MINI_FILES {
+            assert!(
+                name.is_ascii() && content.is_ascii(),
+                "Embedded mini/{name} must remain 100% pure ASCII"
+            );
+        }
         let framing = test_framing();
         let base = SYSTEM_REGION_START;
         // Build 6 nodes:
@@ -905,12 +911,17 @@ mod tests {
         assert!(sets.history_bundles.len() >= 2);
 
         let expected_md_prefix = {
+            let preamble = build_ctbnbdl_bootstrap_preamble();
+            assert!(
+                preamble.is_ascii(),
+                "Combined bootstrap preamble must remain 100% pure ASCII"
+            );
             let mut p = Vec::new();
             p.extend_from_slice(&CTBNBDL_MAGIC);
             p.extend_from_slice(&DCMM_HEADER);
             p.push(b'\n');
-            p.extend_from_slice(CTBNBDL_BOOTSTRAP_MARKDOWN.as_bytes());
-            if !CTBNBDL_BOOTSTRAP_MARKDOWN.ends_with('\n') {
+            p.extend_from_slice(preamble.as_bytes());
+            if !preamble.ends_with('\n') {
                 p.push(b'\n');
             }
             p
@@ -1127,6 +1138,88 @@ mod tests {
         assert!(write_node_checksums_to_dir(&dir, &mutated).is_err());
 
         std::fs::remove_dir_all(&dir)?;
+        Ok(())
+    }
+
+    #[test]
+    fn test_encode_rejects_ambiguous_literal_dc203_followers() -> Result<()> {
+        let framing = test_framing();
+
+        // Literal Dc 203 followed by U+0000..=U+0004 (or any < 0xF4 byte, even after
+        // a node-body 255 which doubles to 255 255 on the wire) cannot be disambiguated
+        // in CtbNodeBundle3 / DcMixed2 and must fail when writing.
+        for cp in [0u32, 1, 2, 3, 4, u32::from(b'A'), 0x0080, 0x1000] {
+            let mut direct_tokens = vec![
+                DcShorthand::Short(203),
+                DcShorthand::Unicode(cp),
+            ];
+            // Pad with 16 NULs so it would otherwise silently mimic a valid binary frame header.
+            direct_tokens.resize(18, DcShorthand::Unicode(0));
+            let direct_node = LedgerNode {
+                id: SYSTEM_REGION_START,
+                tokens: direct_tokens,
+                comment: String::new(),
+                created_ns: None,
+            };
+            assert!(
+                encode_node_definition_dcmm2_bytes_with(&direct_node, framing)
+                    .is_err(),
+                "Expected error encoding literal Dc 203 followed by U+{cp:04X}"
+            );
+            assert!(
+                encode_nodes_to_ctbnbdl_bytes_with(&[direct_node], framing)
+                    .is_err()
+            );
+
+            let escaped_in_body = LedgerNode {
+                id: SYSTEM_REGION_START,
+                tokens: vec![
+                    DcShorthand::Short(255),
+                    DcShorthand::Short(203),
+                    DcShorthand::Unicode(cp),
+                ],
+                comment: String::new(),
+                created_ns: None,
+            };
+            assert!(
+                encode_node_definition_dcmm2_bytes_with(
+                    &escaped_in_body,
+                    framing
+                )
+                .is_err(),
+                "Expected error encoding 255 203 U+{cp:04X} (which writes 255 255 203 on wire)"
+            );
+        }
+
+        // Adjacent literal Dc 203 followed by Dc 203 is also ambiguous and rejected.
+        let double_203 = LedgerNode {
+            id: SYSTEM_REGION_START,
+            tokens: vec![DcShorthand::Short(203), DcShorthand::Short(203)],
+            comment: String::new(),
+            created_ns: None,
+        };
+        assert!(
+            encode_node_definition_dcmm2_bytes_with(&double_203, framing)
+                .is_err()
+        );
+
+        // Unambiguous standalone Dc 203 (at end of node body or followed by >= 0xF4 non-encap Dc) still succeeds.
+        let valid_node = LedgerNode {
+            id: SYSTEM_REGION_START,
+            tokens: vec![
+                DcShorthand::Short(298),
+                DcShorthand::Short(203),
+                DcShorthand::Short(299),
+                DcShorthand::Short(203),
+            ],
+            comment: String::new(),
+            created_ns: None,
+        };
+        let encoded =
+            encode_nodes_to_ctbnbdl_bytes_with(std::slice::from_ref(&valid_node), framing)?;
+        let (_, decoded) = decode_ctbnbdl_bundle_with(&encoded, framing)?;
+        assert_eq!(decoded, vec![valid_node]);
+
         Ok(())
     }
 }

@@ -93,6 +93,27 @@ pub const CTBNBDL_MAGIC_V1: [u8; 8] = *b"CTBNBDL\x01";
 pub const CTBNBDL_BOOTSTRAP_MARKDOWN: &str =
     include_str!("../../assets/data/bootstrapping-dc.md");
 
+/// Portable pure-ASCII C reference implementation (`mini/`, including licenses) appended
+/// after `CTBNBDL_BOOTSTRAP_MARKDOWN` on the first unsplit global graph bundle fragment
+/// and on the first live split system graph bundle fragment.
+/// Keep this list in sync when files are added to or removed from `mini/`.
+pub const CTBNBDL_BOOTSTRAP_MINI_FILES: &[(&str, &str)] = &[
+    ("README.md", include_str!("../../mini/README.md")),
+    ("build.sh", include_str!("../../mini/build.sh")),
+    ("dctf.h", include_str!("../../mini/dctf.h")),
+    ("dctf.c", include_str!("../../mini/dctf.c")),
+    ("graph.h", include_str!("../../mini/graph.h")),
+    ("graph.c", include_str!("../../mini/graph.c")),
+    ("wasm_asm.h", include_str!("../../mini/wasm_asm.h")),
+    ("wasm_asm.c", include_str!("../../mini/wasm_asm.c")),
+    ("host.h", include_str!("../../mini/host.h")),
+    ("host.c", include_str!("../../mini/host.c")),
+    ("main.c", include_str!("../../mini/main.c")),
+    ("wasmrt.h", include_str!("../../mini/wasmrt.h")),
+    ("LICENSE.wasmrt", include_str!("../../mini/LICENSE.wasmrt")),
+    ("LICENSE.md", include_str!("../../mini/LICENSE.md")),
+];
+
 /// Standard 21-byte `DcMixed2` (`f643`) header (`DcMM\0` + UUID `b0327a84-b745-492c-b39d-77c2827e3a6f`).
 pub const DCMM_HEADER: [u8; 21] = [
     b'D', b'c', b'M', b'M', 0, 0xb0, 0x32, 0x7a, 0x84, 0xb7, 0x45, 0x49, 0x2c,

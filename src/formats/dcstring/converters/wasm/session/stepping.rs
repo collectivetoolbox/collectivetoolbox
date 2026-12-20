@@ -554,6 +554,8 @@ pub(crate) fn try_charge_cached_pure_conversion(
     }
     Ok(Some(DcMstring {
         inner: (*entry.output_doc_bytes).clone(),
+        tail_state: None,
+        ambiguous_error: None,
     }))
 }
 

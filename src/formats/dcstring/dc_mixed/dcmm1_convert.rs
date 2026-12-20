@@ -376,6 +376,7 @@ pub fn dcmm1_to_dcmstring(
                 tracker.resolver.as_ref(),
             )
         {
+            out_tail.advance_binary_frame(out.len())?;
             let closed_section = tracker.on_binary_chunk(offset)?;
             let after_dc203 = offset.saturating_add(DC_203_BYTES_V1.len());
             let Some(&type_byte) = bytes.get(after_dc203) else {
@@ -669,12 +670,14 @@ pub fn dcmm1_to_dcmstring(
 pub fn dcmstring_to_dcmm1(
     doc: &DcMstring,
 ) -> Result<(Vec<u8>, ctb_formats_utilities::FormatLog)> {
+    doc.validate_for_legacy_write()?;
     let bytes = doc.as_bytes();
     let mut out = Vec::with_capacity(bytes.len());
     out.extend_from_slice(&DCMM_MAGIC);
     out.extend_from_slice(&DCMM_UUID_V1);
 
     let mut tracker = ChecksumSectionTracker::new();
+    let mut out_tail = DcMixedTailState::Normal;
     let mut char_buf = [0u8; 24];
     let mut offset = DCMM_HEADER_LEN;
     while offset < bytes.len() {
@@ -689,6 +692,7 @@ pub fn dcmstring_to_dcmm1(
                 tracker.resolver.as_ref(),
             )
         {
+            out_tail.advance_binary_frame(out.len())?;
             let closed_section = tracker.on_binary_chunk(offset)?;
             let after_dc203 = offset.saturating_add(DC_203_BYTES.len());
             let Some(&type_byte) = bytes.get(after_dc203) else {
@@ -970,6 +974,13 @@ pub fn dcmstring_to_dcmm1(
             };
             let dst_start = out.len();
             let n = encode_utf_8e_128_buf(&mut char_buf, val);
+            let first_byte = char_buf.first().copied().unwrap_or(0);
+            out_tail.advance_char(
+                dst_start,
+                DcChar(val),
+                first_byte,
+                tracker.resolver.as_ref(),
+            )?;
             if let Some(s) = char_buf.get(..n) {
                 out.extend_from_slice(s);
             }

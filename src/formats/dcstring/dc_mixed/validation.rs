@@ -27,6 +27,155 @@ with this program.  If not, see <https://www.gnu.org/licenses/>.
 use crate::utilities::*;
 use super::*;
 
+/// Trailing escape / literal `Dc 203` state of a `DcMixed` byte stream writer,
+/// used to detect and reject character or frame sequences that legacy
+/// `DcMixed1`/`DcMixed2` readers cannot disambiguate.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
+pub(crate) enum DcMixedTailState {
+    #[default]
+    Normal,
+    Escaped {
+        offset: usize,
+    },
+    PendingUnescapedDc203 {
+        offset: usize,
+    },
+}
+
+impl DcMixedTailState {
+    pub(crate) fn advance_char(
+        &mut self,
+        char_offset: usize,
+        ch: DcChar,
+        first_byte: u8,
+        resolver: &dyn crate::SyntaxRuleResolver,
+    ) -> Result<(), DcMixedError> {
+        match *self {
+            Self::PendingUnescapedDc203 {
+                offset: dc203_offset,
+            } => {
+                if first_byte < 0xF4
+                    || is_textual_encapsulation_follower(ch, resolver)
+                {
+                    return Err(DcMixedError::AmbiguousEncapsulationFraming {
+                        offset: dc203_offset,
+                        message: format!(
+                            "Unescaped literal Dc 203 followed by U+{:04X} (first byte 0x{first_byte:02X}) cannot be disambiguated from an encapsulation frame in legacy DcMixed",
+                            ch.0
+                        ),
+                    });
+                }
+            }
+            Self::Escaped { .. } => {
+                *self = Self::Normal;
+                return Ok(());
+            }
+            Self::Normal => {}
+        }
+
+        if ch.fills_role_with(DcRole::Escape, resolver) {
+            *self = Self::Escaped {
+                offset: char_offset,
+            };
+        } else if ch == DC_START_ENCAPSULATION_BINARY
+            || ch.fills_role_with(DcRole::StartEncapsulationBinary, resolver)
+        {
+            *self = Self::PendingUnescapedDc203 {
+                offset: char_offset,
+            };
+        } else {
+            *self = Self::Normal;
+        }
+        Ok(())
+    }
+
+    pub(crate) fn advance_utf8_str(
+        &mut self,
+        str_offset: usize,
+        s: &str,
+        resolver: &dyn crate::SyntaxRuleResolver,
+    ) -> Result<(), DcMixedError> {
+        let Some(first_char) = s.chars().next() else {
+            return Ok(());
+        };
+        let first_byte = s.as_bytes().first().copied().unwrap_or(0);
+        if matches!(*self, Self::PendingUnescapedDc203 { .. }) {
+            self.advance_char(
+                str_offset,
+                DcChar::from(first_char),
+                first_byte,
+                resolver,
+            )?;
+        }
+        *self = Self::Normal;
+        Ok(())
+    }
+
+    pub(crate) fn advance_dc_str(
+        &mut self,
+        base_offset: usize,
+        s: &DcStr,
+        resolver: &dyn crate::SyntaxRuleResolver,
+    ) -> Result<(), DcMixedError> {
+        let raw = s.as_bytes();
+        if raw.is_empty() {
+            return Ok(());
+        }
+        if *self == Self::Normal && !raw.iter().any(|&b| b >= 0xF4) {
+            return Ok(());
+        }
+        let mut rel = 0usize;
+        while rel < raw.len() {
+            let Some(rem) = raw.get(rel..) else {
+                break;
+            };
+            let first_byte = rem.first().copied().unwrap_or(0);
+            let Some((val, char_len)) = decode_dctf_buf(rem) else {
+                return Err(DcMixedError::InvalidUtf8e128 {
+                    offset: base_offset.saturating_add(rel),
+                    source: DcUtfError {
+                        valid_up_to: 0,
+                        error_len: determine_dctf_error_len(rem),
+                    },
+                });
+            };
+            self.advance_char(
+                base_offset.saturating_add(rel),
+                DcChar(val),
+                first_byte,
+                resolver,
+            )?;
+            rel = rel.saturating_add(char_len);
+        }
+        Ok(())
+    }
+
+    pub(crate) fn advance_binary_frame(
+        &mut self,
+        frame_offset: usize,
+    ) -> Result<(), DcMixedError> {
+        match *self {
+            Self::Escaped { offset: esc_offset } => {
+                Err(DcMixedError::AmbiguousEncapsulationFraming {
+                    offset: esc_offset,
+                    message: format!(
+                        "Binary encapsulation frame at offset {frame_offset} immediately follows unescaped Dc 255 escape character and would be misread as literal Dc 203"
+                    ),
+                })
+            }
+            Self::PendingUnescapedDc203 {
+                offset: dc203_offset,
+            } => Err(DcMixedError::AmbiguousEncapsulationFraming {
+                offset: dc203_offset,
+                message: format!(
+                    "Unescaped literal Dc 203 followed immediately by binary encapsulation frame at offset {frame_offset} cannot be disambiguated in legacy DcMixed"
+                ),
+            }),
+            Self::Normal => Ok(()),
+        }
+    }
+}
+
 /// Returns true if `ch` can immediately follow `Dc 203` (`StartEncapsulationBinary`)
 /// in a textual base64 encapsulation (`203 [type]? (6..7)? [checksum]? 127..190* 195* 204`).
 pub(crate) fn is_textual_encapsulation_follower(
@@ -379,29 +528,35 @@ fn metadata_region(
 /// # Errors
 /// Returns `DcMixedError` describing the first encountered validation error.
 pub fn validate_dcmst(bytes: &[u8]) -> Result<(), DcMixedError> {
-    validate_dcmst_with_policy(bytes, &crate::DcProjectionPolicy::strict())
+    let _ = validate_dcmst_with_policy(
+        bytes,
+        &crate::DcProjectionPolicy::strict(),
+    )?;
+    Ok(())
 }
 
 pub(super) fn validate_dcmst_with_policy(
     bytes: &[u8],
     policy: &crate::DcProjectionPolicy,
-) -> Result<(), DcMixedError> {
+) -> Result<DcMixedTailState, DcMixedError> {
     validate_header(bytes)?;
     let resolver = ctb_formats_dcdata::syntax::default_syntax_resolver();
 
     let mut offset = DCMM_HEADER_LEN;
-    let mut escaped = false;
+    let mut tail_state = DcMixedTailState::Normal;
     while offset < bytes.len() {
         let Some(slice) = bytes.get(offset..) else {
             break;
         };
+        let escaped = matches!(tail_state, DcMixedTailState::Escaped { .. });
         if !escaped
             && slice.starts_with(&DC_203_BYTES)
             && !is_non_encapsulating_dc203_at(slice, false, resolver.as_ref())
         {
+            tail_state.advance_binary_frame(offset)?;
             offset = validate_encapsulation_region(bytes, offset, policy)?;
-            escaped = false;
         } else {
+            let first_byte = slice.first().copied().unwrap_or(0);
             let Some((val, char_len)) = decode_dctf_buf(slice) else {
                 return Err(DcMixedError::InvalidUtf8e128 {
                     offset,
@@ -411,14 +566,17 @@ pub(super) fn validate_dcmst_with_policy(
                     },
                 });
             };
-            escaped = !escaped
-                && DcChar(val)
-                    .fills_role_with(DcRole::Escape, resolver.as_ref());
+            tail_state.advance_char(
+                offset,
+                DcChar(val),
+                first_byte,
+                resolver.as_ref(),
+            )?;
             offset = offset.saturating_add(char_len);
         }
     }
 
-    Ok(())
+    Ok(tail_state)
 }
 
 /// Slice alias for consistency.
@@ -817,6 +975,7 @@ pub fn dcmstring_to_dcmm(
 pub fn dcmstring_to_dcmm2(
     doc: &DcMstring,
 ) -> Result<(Vec<u8>, ctb_formats_utilities::FormatLog)> {
+    doc.validate_for_legacy_write()?;
     Ok((
         doc.as_bytes().to_vec(),
         ctb_formats_utilities::FormatLog::default(),
@@ -1049,6 +1208,78 @@ mod tests {
         let dc_str = doc.to_dc_string()?;
         let restored = DcMstring::from_dc_str(&dc_str)?;
         assert_eq!(restored.as_bytes(), doc.as_bytes());
+
+        Ok(())
+    }
+
+    #[crate::ctb_test]
+    fn test_legacy_writers_reject_ambiguous_literal_dc203_and_escape_framing()
+    -> Result<()> {
+        // 1. Unescaped literal Dc 203 followed by U+0000..=U+0004 (or any < 0xF4 byte),
+        // even when padded with 32 zero bytes that would otherwise mimic a valid type-0
+        // or type-2 binary frame header, must error across all legacy writers.
+        for cp in ['\u{0000}', '\u{0001}', '\u{0002}', '\u{0003}', '\u{0004}', 'A', '\u{0080}'] {
+            let mut dc_str = DcString::new();
+            dc_str.push(DcChar::from_short(203));
+            dc_str.push(DcChar::from(cp));
+            for _ in 0..32 {
+                dc_str.push(DcChar::from('\0'));
+            }
+            let err = DcMstring::from_dc_str(&dc_str).unwrap_err();
+            assert!(
+                matches!(
+                    err.downcast_ref::<DcMixedError>(),
+                    Some(DcMixedError::AmbiguousEncapsulationFraming { .. })
+                ),
+                "Expected AmbiguousEncapsulationFraming for U+{:04X}, got: {err:#}",
+                u32::from(cp)
+            );
+
+            // DcWriter must reject before emitting the ambiguous follower.
+            let mut sink = Vec::new();
+            let mut writer = crate::DcWriter::new(&mut sink);
+            writer.push_char(DcChar::from_short(203))?;
+            let w_err = writer.push_char(cp).unwrap_err();
+            assert!(matches!(
+                w_err.downcast_ref::<DcMixedError>(),
+                Some(DcMixedError::AmbiguousEncapsulationFraming { .. })
+            ));
+            assert_eq!(sink, DC_203_BYTES);
+
+            // DcMstring built via infallible push_char must error when exported to
+            // DcMixed1, DcMixed2, CtbNodeBundle1..3, or validated for legacy write.
+            let mut mst = DcMstring::new();
+            mst.push_char(DcChar::from_short(203));
+            mst.push_char(cp);
+            for _ in 0..32 {
+                mst.push_char('\0');
+            }
+            assert!(matches!(
+                mst.validate_for_legacy_write(),
+                Err(DcMixedError::AmbiguousEncapsulationFraming { .. })
+            ));
+            assert!(dcmstring_to_dcmm(&mst).is_err());
+            assert!(dcmstring_to_dcmm2(&mst).is_err());
+            assert!(dcmstring_to_dcmm1(&mst).is_err());
+            assert!(crate::converters::dcal::dcmstring_to_ctbnbdl1(&mst).is_err());
+            assert!(crate::converters::dcal::dcmstring_to_ctbnbdl2(&mst).is_err());
+            assert!(crate::converters::dcal::dcmstring_to_ctbnbdl3(&mst).is_err());
+        }
+
+        // 2. Unescaped literal Dc 203 followed immediately by a binary frame, or unescaped
+        // single Dc 255 followed immediately by a binary frame, must also error.
+        for prefix_dc in [203u32, 255] {
+            let mut sink = Vec::new();
+            let mut writer = crate::DcWriter::new(&mut sink);
+            writer.push_char(DcChar::from_short(prefix_dc))?;
+            assert!(writer.push_binary(b"payload").is_err());
+
+            let mut mst = DcMstring::new();
+            mst.push_char(DcChar::from_short(prefix_dc));
+            mst.push_binary(b"payload");
+            assert!(dcmstring_to_dcmm2(&mst).is_err());
+            assert!(dcmstring_to_dcmm1(&mst).is_err());
+        }
 
         Ok(())
     }

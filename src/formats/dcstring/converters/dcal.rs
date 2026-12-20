@@ -699,6 +699,7 @@ pub fn dcmstring_to_ctbnbdl1(
 pub fn dcmstring_to_ctbnbdl2(
     doc: &crate::DcMstring,
 ) -> Result<(Vec<u8>, FormatLog)> {
+    doc.validate_for_legacy_write()?;
     let mut out =
         Vec::with_capacity(CTBNBDL_MAGIC_V2.len().saturating_add(doc.len()));
     out.extend_from_slice(&CTBNBDL_MAGIC_V2);
@@ -710,6 +711,7 @@ pub fn dcmstring_to_ctbnbdl2(
 pub fn dcmstring_to_ctbnbdl3(
     doc: &crate::DcMstring,
 ) -> Result<(Vec<u8>, FormatLog)> {
+    doc.validate_for_legacy_write()?;
     let mut out =
         Vec::with_capacity(CTBNBDL_MAGIC_V3.len().saturating_add(doc.len()));
     out.extend_from_slice(&CTBNBDL_MAGIC_V3);

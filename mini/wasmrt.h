@@ -2724,7 +2724,7 @@ static wasm_err exec_code_inner(wasm_instance* inst, func_def* fn, func_type* ft
       blocks[++block_depth] = (block_entry){0x06, frame.sp - pc, rc, rc, r.p};
       break;
     }
-    case 0x07: { /* catch $tag — reached normally, skip remaining catch bodies */
+    case 0x07: { /* catch $tag -- reached normally, skip remaining catch bodies */
       uint32_t tag;
       if (rd_u32_leb(&r, &tag))
         return wasm_err_trap;
@@ -2764,7 +2764,7 @@ static wasm_err exec_code_inner(wasm_instance* inst, func_def* fn, func_type* ft
       (void)d;
       goto do_throw; /* exception already in inst->thrown_* */
     }
-    case 0x18: { /* delegate $depth — propagate to enclosing try */
+    case 0x18: { /* delegate $depth -- propagate to enclosing try */
       uint32_t d;
       if (rd_u32_leb(&r, &d))
         return wasm_err_trap;
@@ -2772,7 +2772,7 @@ static wasm_err exec_code_inner(wasm_instance* inst, func_def* fn, func_type* ft
       frame.sp = blocks[block_depth].sp;
       block_depth--;
       if (ti > 0 && blocks[ti].label_type == 0x06) {
-        /* found enclosing try — scan its catch */
+        /* found enclosing try -- scan its catch */
         reader sr = {blocks[ti].cont, fn->code + fn->code_len};
         uint32_t ct;
         int res = scan_to_catch(&sr, &ct);
@@ -2796,7 +2796,7 @@ static wasm_err exec_code_inner(wasm_instance* inst, func_def* fn, func_type* ft
       }
       return wasm_err_thrown;
     }
-    case 0x19: { /* catch_all — reached normally, skip to end */
+    case 0x19: { /* catch_all -- reached normally, skip to end */
       int ea = blocks[block_depth].end_arity;
       wasm_val mv[8];
       for (int i = ea - 1; i >= 0; i--)
@@ -4613,7 +4613,7 @@ static wasm_err exec_code_inner(wasm_instance* inst, func_def* fn, func_type* ft
         V128_PUSH(r);
         break;
       }
-      case 0xE6: /* LLVM10 draft f32x4.mul; final spec f32x4.sub — prefer LLVM10 */
+      case 0xE6: /* LLVM10 draft f32x4.mul; final spec f32x4.sub -- prefer LLVM10 */
       case 0xE7: {
         V128_POP(b);
         V128_POP(a);
@@ -4854,7 +4854,7 @@ static wasm_err exec_code_inner(wasm_instance* inst, func_def* fn, func_type* ft
       break;
     }
 
-    case 0xFE: { /* atomics — implemented as non-atomic equivalents for single-threaded use */
+    case 0xFE: { /* atomics -- implemented as non-atomic equivalents for single-threaded use */
       uint32_t sub;
       if (rd_u32_leb(&r, &sub))
         return wasm_err_trap;
@@ -4869,7 +4869,7 @@ static wasm_err exec_code_inner(wasm_instance* inst, func_def* fn, func_type* ft
       uint32_t align, offs;
       if (rd_u32_leb(&r, &align) || rd_u32_leb(&r, &offs))
         return wasm_err_trap;
-      /* memory.atomic.notify [addr i32, count i32] → [notified i32] */
+      /* memory.atomic.notify [addr i32, count i32] -> [notified i32] */
       if (sub == 0) {
         pop(&frame);
         pop(&frame);
@@ -4878,7 +4878,7 @@ static wasm_err exec_code_inner(wasm_instance* inst, func_def* fn, func_type* ft
         push(&frame, v);
         break;
       }
-      /* memory.atomic.wait32 [addr i32, expected i32, timeout i64] → [i32] */
+      /* memory.atomic.wait32 [addr i32, expected i32, timeout i64] -> [i32] */
       if (sub == 1) {
         wasm_val to = pop(&frame), ex = pop(&frame), av = pop(&frame);
         uint32_t addr = (uint32_t)av.val.i32 + offs;
@@ -4892,7 +4892,7 @@ static wasm_err exec_code_inner(wasm_instance* inst, func_def* fn, func_type* ft
         push(&frame, v);
         break;
       }
-      /* memory.atomic.wait64 [addr i32, expected i64, timeout i64] → [i32] */
+      /* memory.atomic.wait64 [addr i32, expected i64, timeout i64] -> [i32] */
       if (sub == 2) {
         wasm_val to = pop(&frame), ex = pop(&frame), av = pop(&frame);
         uint32_t addr = (uint32_t)av.val.i32 + offs;
@@ -5029,7 +5029,7 @@ static wasm_err exec_code_inner(wasm_instance* inst, func_def* fn, func_type* ft
       }
       /* RMW ops 0x1E-0x4E
            Sub-opcodes cycle through 7 widths per operation:
-           [i32/4, i64/8, i32←u8/1, i32←u16/2, i64←u8/1, i64←u16/2, i64←u32/4]
+           [i32/4, i64/8, i32<-u8/1, i32<-u16/2, i64<-u8/1, i64<-u16/2, i64<-u32/4]
            Operations: add(0) sub(1) and(2) or(3) xor(4) xchg(5) cmpxchg(6) */
       if (sub >= 0x1E && sub <= 0x4E) {
         int w = (int)(sub - 0x1E) % 7;  /* width index */
@@ -5877,7 +5877,7 @@ static wasm_val wasi_path_open(wasm_instance* inst, wasm_val* args, int argc) {
   char path[1024];
   memcpy(path, inst->mem.data + path_ptr, path_len);
   path[path_len] = 0;
-  /* map WASI oflags → host open flags (FD_READ=0x02, FD_WRITE=0x40) */
+  /* map WASI oflags -> host open flags (FD_READ=0x02, FD_WRITE=0x40) */
   int flags = O_BINARY;
   uint64_t rb = args[5].val.i64;
   int can_read = (rb & 0x02) != 0;
