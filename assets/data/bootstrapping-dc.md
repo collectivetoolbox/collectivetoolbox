@@ -220,8 +220,10 @@ and intersect lists rather than scanning all bodies per request.
 A `1938 641 P` query prefix restricts reads and watermark to P; never
 invent missing history.
 
-For `1940 module string(input)`, assemble and run that module with the
-unwrapped input and these same services. Return `string(output)`.
+For `1940 module string(input)`, expand any System IDs in `module` (as
+for Wasm source above), assemble it and run it with the unwrapped
+input and these same services. Return `string(output)`. Memoizing pure
+`1940` and `1939` results avoids repeating bootstrap calls.
 
 For 1939 (active graph query), run the graph's query program on the
 whole request, including 1939 and any pin prefix, and return its
