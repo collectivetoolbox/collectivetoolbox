@@ -1,174 +1,168 @@
-# Bootstrapping and Running Dc Documents
+# Collective Toolbox: how to read and run Document Characters
 
-This text is self-contained. With a standard WebAssembly implementation, a
-compiler/interpreter, and the live `.ctbnbdl` System graph file(s), you can
-decode the graph and run Dc documents without any other documentation.
+A Dc document is a sequence of integers. Some are Unicode characters; others
+name things, describe structure or specify operations. This file is part of
+the System graph: a dictionary of those meanings **and the source code that
+interprets them**. Keeping the interpreter with the definitions lets a reader
+rebuild it without the original application.
 
----
+For a first run, gather all live `.ctbnbdl` files from one snapshot. Use any
+programming language and a WebAssembly (Wasm) engine, or implement one from
+the Wasm specification. Build a graph reader, a small Wasm assembler and a
+host as below. The graph supplies the higher-level compilers. Live files alone
+need not contain earlier revisions required by historical documents.
 
-## 1. Finding and Parsing `.ctbnbdl`
+## Bytes to characters
 
-If human-readable text precedes the binary bundle, scan forward to the 8-byte
-magic:
+Find these 29 consecutive bytes in each file (hex, version 2). Skip them
+and any preceding text.
 
-- Magic (v2): `43 54 42 4e 42 44 4c 02` (`CTBNBDL\x02`; legacy v1: `CTBNBDL\x01`).
-- Next 21 bytes (`DcMixed2` header): `44 63 4d 4d 00` (`DcMM\0`) followed by
-  UUID `b0 32 7a 84 b7 45 49 2c b3 9d 77 c2 82 7e 3a 6f`.
-- Optional watermark: `Dc 641` (`"Global graph system block most recent node ID at time of document creation"`)
-  followed by `[atom_dc: l<max_node_id>]`.
-- Remainder of file: a stream of checksummed node sections, each formatted as:
-  1. `Dc 543` (`"Begin checksummed document section"`)
-  2. `Dc 617` (`"Begin graph node definition"`) + `[atom_dc: l<id>]` +
-     `<body tokens>` + `Dc 618` (`"End graph node definition"`)
-  3. Optional timestamp: `Dc 1941` (`"Section timestamp: node creation time"`) +
-     `Dc 390` `f487` `Dc 6` `f199` `[Dc 11]` `<base64 digits>` `Dc 7` `Dc 391`
-     (signed nanoseconds since Unix epoch; `Dc 11` denotes negative).
-  4. `Dc 544` (`"End checksummed document section"`)
-  5. `Dc 545` (`"Section digest"`) + a `Dc 203` type `0x02` binary frame
-     carrying the 32-byte SHA-256 of the raw bytes strictly between `Dc 543` and
-     `Dc 544` (metadata token: `f245`).
+    43 54 42 4e 42 44 4c 02  44 63 4d 4d 00
+    b0 32 7a 84 b7 45 49 2c  b3 9d 77 c2 82 7e 3a 6f
 
-Escaping: `Dc 255` (`"Ignore following Dc"`) quotes the next token literally.
-Inside a node body it escapes `Dc 255` and `Dc 618`; inside `[atom_dc]` it also
-escapes `Dc 203` and `Dc 616` (`"Evaluate value as atom"`).
+Read one unsigned integer per character (DcTF). A byte below 128 is itself.
+Otherwise count leading one bits `n` (2..7); take the bits below the first
+zero, then append the low six bits of each of `n-1` continuation bytes
+(`10xxxxxx`), most significant group first. For `ff` instead read `10kkkktt`,
+start with the two `tt` bits and append `6+k` continuation groups. Use the
+shortest form, at most 128 bits. Do not apply Unicode validity checks.
 
----
+Notation below (decimal, not ASCII digits): `lN` means integer N itself;
+`"text"` means its Unicode code points; bare N means 1114112+N (short Dc);
+`fN` means 2228224+N (format). System node IDs are 8589934592..12884901887.
+For example `543 617 l8589934592` is `f4 90 88 9f f4 90 89 a9 fe 88 80 80 80 80 80`.
+Brackets mean optional, `*` repetition, `+` one or more.
 
-## 2. Token Encoding (`DcTF`), Binary Frames, and ID Regions
+    number = 6 f199 [11] digit+ 7
+    string = 260 262 264 263 escaped-characters 261
 
-Each token is a non-negative integer encoded in `DcTF` (UTF-8 extended to 128
-bits, big-endian 6-bit groups, continuation bytes `10xxxxxx`):
+Digits 127..190 mean 0..63, most significant first; 11 negates. In a string
+prefix each 255, 261 or 2239 with 255. Remove one escape layer when reading.
 
-| Value range                     | Bytes  | Layout                                          |
-| ------------------------------- | ------ | ----------------------------------------------- |
-| `0 ..= 0x7F`                    | 1      | `0xxxxxxx`                                      |
-| `0x80 ..= 0x7FF`                | 2      | `110xxxxx 10xxxxxx`                             |
-| `0x800 ..= 0xFFFF`              | 3      | `1110xxxx 10xxxxxx` (x2)                        |
-| `0x10000 ..= 0x1FFFFF`          | 4      | `11110xxx 10xxxxxx` (x3)                        |
-| `0x200000 ..= 0x3FFFFFF`        | 5      | `111110xx 10xxxxxx` (x4)                        |
-| `0x4000000 ..= 0x7FFFFFFF`      | 6      | `1111110x 10xxxxxx` (x5)                        |
-| `0x80000000 ..= 0xFFFFFFFFF`    | 7      | `11111110 10xxxxxx` (x6)                        |
-| `> 0xFFFFFFFFF` (up to 128-bit) | `8+k`  | `11111111 10kkkktt 10xxxxxx` (x`6+k`), `k=0..15`|
+## Characters to graph
 
-Direct binary frames in `DcMixed2` begin with `Dc 203` (`f4 90 83 8b`) followed
-by a type byte:
+Read optional `641 ID` (snapshot watermark), then records to end of file:
 
-- `0x00`: `u128` BE `payload_len` + `payload_bytes`.
-- `0x02`: `u128` BE `payload_len` + `u128` BE `meta_len` + `meta_bytes` + `payload_bytes`.
-- `0x03`: `u128` BE `payload_len` + 32-byte SHA-256 + `payload_bytes`.
+    543 617 ID body 618 [1941 390 f487 number 391] 544 545 digest
 
-Textual fallback for `Dc 203` (used inside pure `DcTF` streams):
-`Dc 203` + optional `[number]` length + base64 digits `Dc 127..190`
-(padding `Dc 195`) + `Dc 204` (`"End encapsulated binary data"`).
+ID is one character. In the body, 255 quotes the next 255 or 618. Stop only
+at an unquoted 618 outside binary frames. The optional time is nanoseconds
+since the Unix epoch. The digest is a type 2 frame with metadata `f245` and
+32 payload bytes: SHA-256 of the original bytes between 543 and 544, excluding
+both delimiters. Index bodies by ID across files; gaps are normal. Use the
+watermark as HEAD, or the greatest ID if absent.
 
-Global ID (`l<id>`) regions:
+A binary frame starts with `203` (`f4 90 83 8b`), then a raw type byte and
+payload byte count. Counts are 16-byte big-endian unsigned integers. Before
+the payload read: type 0, nothing; type 2, metadata byte count then that many
+DcTF bytes; type 3, 32 bytes of payload SHA-256. Consume exactly the payload
+length. For graph bodies and pure DcTF transport replace the frame by:
 
-- `0 ..= 1_114_111`: Unicode scalar values
-- `1_114_112 ..= 2_228_223`: Short Dcs (`Dc n` = `1_114_112 + n`)
-- `2_228_224 ..= 3_342_335`: Format IDs (`fn` = `2_228_224 + n`)
-- `4_294_967_296 ..= 8_589_934_591`: Reserved Data block
-- `8_589_934_592 ..= 12_884_901_887`: System block (nodes in `.ctbnbdl`)
+    203 metadata-characters number(payload length) base64-payload 204
 
----
+Encode bytes in groups of three, high bits first, as four six-bit digits
+127..190; zero-fill the last group and use 195 for each missing byte's
+padding position. This character form has no raw type byte.
 
-## 3. Reading the Graph
+To find source, scan nodes newest first, skipping inactive IDs. Statements
+`591 replacement old` (supersedes) and `592 subject old` (retracts) mark
+`old` inactive. Keep even inactive bodies for raw reads. For subject S find
+an active node A with body `584 S P` (property), trying P = 611, 571, 614
+in order. Find `610 A V` (value); use the newest active match at each step.
+Read node V. For Wasm source only, recursively splice in bodies of System
+IDs, dropping enclosing `1927 ... 1928` on nested bodies. Copy 2239 and its
+following character together without expansion. Reject cycles.
 
-The graph is strictly append-only in ascending `node_id`. When evaluating at a
-historical pin `P`, ignore all nodes with `id > P`.
+## Wasm source to module
 
-Core statement nodes:
+Start with subject 1936, the document execution kernel. Its expanded source
+and the modules produced during boot use this grammar:
 
-- `Dc 584` (`"Has a"`) `<subject>` `<predicate>`: declares a property slot.
-- `Dc 610` (`"Has value"`) `<has_a_node_id>` `<value>`: binds a value to that slot.
-- `Dc 591` (`"Supersedes"`) `<old_id>` and `Dc 592` (`"Retracts"`) `<old_id>`:
-  deactivate earlier node `<old_id>`.
+    module   = 1927 559 275 275 member* 560 1928
+    member   = 514 name 312 (number | binary | function) 515
+    name     = 270 [type] Unicode-characters 271
+    function = 260 262 280 [type | 316] [params] 263 [locals] instructions 261
+    params   = 310 275 name (312 name)* 311
+    locals   = 310 565 type (312 type)* 311
 
-Resolving a program attached to `<subj>` (for example, `Dc 1936`, `f1683`, or
-`f1680`):
+Types `f208 f210 f216 f217 f212` are respectively i32, i64, f32, f64, v128.
+The function's first type is its result (316 or missing: none); parameter
+names carry types. Number functions and globals separately from zero in
+member order before resolving names. Export each by name. A number defines a
+mutable global of the name's type (if absent, i32 if it fits, else i64).
+A binary defines an active data segment and an immutable i32 global holding
+its offset. Pack segments consecutively from byte 32. Export one memory as
+`memory`, initially enough 64 KiB pages for the data, at least one.
 
-1. Find the active `Dc 584 <subj> <pred>` node checking predicates in order:
-   `Dc 611` (`"Canonical decomposition"`), `Dc 571` (`"Decomposition"`),
-   `Dc 614` (`"Semantic decomposition"`).
-2. Find the active `Dc 610 <has_a_id> <wasm_node_id>` node.
-3. Read `<wasm_node_id>` and expand any unquoted System-block `l<id>`
-   references recursively. Strip inner `Dc 1927`..`Dc 1928` wrappers during
-   expansion. Do not expand the token immediately after `Dc 2239`
-   (`"Quote following Dc as atom"`).
+Translate instruction N to Wasm opcode `N-647` for 647..902. For 903..1158,
+1159..1414 and 1415..1926 use prefix `fb`, `fc`, `fd` respectively and
+subtract the range's lower bound for the subopcode. Follow Wasm operand order:
 
----
+- Read each integer immediate as `number`, not a single character. Calls and
+  global accesses may instead give a `name`. Local indices count parameters
+  first. Floating constants give bit patterns.
+- A block type is 316 (empty), a type or a numeric type index. A branch
+  table is `310 element-type numbers-separated-by-312 311` then default.
+- Loads/stores take three numbers: memory index (zero here), alignment
+  exponent, byte offset. Emit only the last two for memory zero. Memory
+  size/grow/copy/fill include their memory indices.
 
-## 4. Lowering WASM-Dc to Standard `\0asm`
+Use Wasm binary encodings, not DcTF, in the module: unsigned LEB128 for
+indices and subopcodes, signed for integer constants. Append a function
+`end` at 261. For example `712 6 f199 135 127 7` is `i32.const 512`.
 
-System programs are stored as human-readable WASM-Dc token streams delimited by
-`Dc 1927` (`"Begin WASM program"`) .. `Dc 1928` (`"End WASM program"`), not
-precompiled binaries.
+## Host and first run
 
-Tokens `Dc 647`..`Dc 1926` map directly to WebAssembly binary opcodes and
-constructs (for example: `Dc 647` = `0x00` `unreachable`, `Dc 648` = `0x01`
-`nop`, `Dc 649` = `0x02` `block`, `Dc 650` = `0x03` `loop`, `Dc 651` = `0x04`
-`if`, `Dc 652` = `0x05` `else`, `Dc 658` = `0x0B` `end`, `Dc 659` = `0x0C` `br`,
-`Dc 663` = `0x10` `call`, `Dc 679` = `0x20` `local.get`). Complete definitions
-and opcode numbers are stored in the System graph itself. Assemble the lowered
-sections into a standard `\0asm\x01\x00\x00\x00` module before instantiating.
+Use fresh instances. Exchange headerless character streams in memory.
+Bytes 0..15 are four little-endian u32s: input pointer, input byte length,
+output pointer, output byte length. Write the snapshot ID (HEAD initially)
+as a little-endian u128 at bytes 16..31. Put input at the next 8-byte boundary
+at or above 256, the end of static data and exported `__heap_ptr` if present.
+Initialize output to the aligned input end, length zero. Reserve at least
+4096 bytes or twice the input length there, whichever is larger. Grow memory as
+needed; check bounds and limit computation and memory across nested calls.
 
----
+Call `step() -> i32`. Read the output slice: 0 means finished; 1 delivers a
+frame, then step again; 2 requests a service, reply as input and step again.
+Also intercept calls to the exported `__ctb_capability_yield()` **inside**
+step: replace its stub body with a call to an imported host function when
+assembling (adjust function indices for the import). Service the output and
+return to the suspended caller, not a new step. Place replies aligned above
+both buffers and the current heap pointer, update input fields and advance
+`__heap_ptr` to the aligned reply end. Stop on traps or `552 ... 553` errors.
 
-## 5. Host ABI and Running a Document
+Implement raw graph requests starting with 1961. A result list is `310`
+then zero or more items separated by 312, then `311`. Return IDs ascending.
 
-Payloads passed through linear memory are headerless raw `DcTF`/`DcMixed2` byte
-streams (no 21-byte `DcMM` file header).
+    1961 641 600               -> 641 HEAD
+    1961 617 ID 600 618        -> string(body) or 316 if missing
+    1961 617 600 body 618      -> list of IDs with exactly that body
+    1961 after number(limit) 310 640 required 311
+                               -> list of 617 ID string(body) 618
 
-### Linear-Memory Mailbox (bytes `0..16`, little-endian `u32`)
+Last form: take up to min(limit,4096) IDs strictly after `after` (316 starts
+at the beginning) whose bodies contain every required character, in any
+order. `required` is zero or more characters separated by 312; 255 quotes
+the next character. Index occurrences for speed. A `1938 641 P` query
+prefix restricts reads and watermark to P; never invent missing history.
 
-| Offset  | Field     | Direction / Meaning                         |
-| ------- | --------- | ------------------------------------------- |
-| `0..4`  | `in_ptr`  | Host writes input/response bytes here       |
-| `4..8`  | `in_len`  | Byte length of input/response               |
-| `8..12` | `out_ptr` | Guest writes output/request bytes here      |
-| `12..16`| `out_len` | Byte length of output/request               |
+For `1940 module string(input)`, assemble and run that module with the
+unwrapped input and these same services. Return `string(output)`.
 
-Bytes `16..32` are reserved mailbox padding; guest heap starts at `>= 32`
-(typically `>= 512`, 8-byte aligned).
+For 1939 (active graph query), run the graph's query program on the whole
+request, including 1939 and any pin prefix, and return its output directly.
+Build it once using only raw queries. Resolve and assemble `f1683` (bundler)
+and `f1680` (compiler) as for 1936. For each R = `f1684`, `f1681`, feed this
+sequence to `f1683`, feed its output to `f1680`, then assemble the result:
 
-### Module Exports
+    2192 316 2203 518 316 2576 f203 270 "step" 271
+    2205 2576 f203 270 "input" 271 2211 R 2202 316 270 "input" 271
+    2212 2204 2193
 
-- `memory`: linear memory containing the mailbox.
-- `step() -> i32`: runs one quantum. Return codes:
-  - `0`: Complete — read final result from `[out_ptr .. out_ptr + out_len)`.
-  - `1`: YieldFrame — read frame from `[out_ptr .. out_ptr + out_len)` and call `step()` again.
-  - `2`: RequestCapability — handle request at `[out_ptr .. out_ptr + out_len)`, write response, update `in_ptr`/`in_len`, and resume.
-- `__ctb_capability_yield()`: invoked by the guest after setting `out_ptr`/`out_len`
-  for a capability request. Service the request, write the response into linear
-  memory, update `in_ptr`/`in_len`, and return to the guest.
+Pass `264 1939` through `f1684`, `f1681`, `f1683`, `f1680` in that order.
+Assemble the resulting query program. Check: `1939 641 600` returns `641 HEAD`.
 
-### Minimal Host Capabilities
-
-1. **`Dc 1961` (`"Direct raw query of System block of global graph"`)** — raw,
-   semantics-free lookup against `.ctbnbdl`:
-   - `Dc 1961 Dc 641 Dc 600` -> `Dc 641 l<max_id>` (or `Dc 316` if absent).
-   - `Dc 1961 Dc 617 l<id> Dc 600 Dc 618` -> raw body tokens of `l<id>` wrapped
-     in a `[string]` literal: `Dc 260 262 264 263 <escaped tokens> Dc 261`
-     (escape `Dc 255`, `Dc 261`, `Dc 2239` with `Dc 255`).
-   - `Dc 1961 Dc 617 Dc 600 <tokens...> Dc 618` -> exact-token reverse lookup.
-2. **`Dc 1939` (`"Minimal query of system graph"`)** — active-state query
-   respecting `Dc 591` (`"Supersedes"`) / `Dc 592` (`"Retracts"`), e.g.:
-   - `Dc 1939 Dc 584 <subj> <pred>` -> active `has_a` node ID(s).
-   - `Dc 1939 Dc 610 <has_a_id> Dc 600` -> active value node ID(s).
-3. **`Dc 1940` (`"Execute pure WASM program"`)**:
-   - Request: `Dc 1940` + `Dc 1927 .. Dc 1928` + `Dc 260 262 264 263 <escaped input> Dc 261`.
-   - Action: lower the WASM-Dc program to `\0asm`, run it purely on the
-     unescaped input bytes, and return its output wrapped in
-     `Dc 260 262 264 263 <escaped output> Dc 261` (or `Dc 552 .. Dc 553` error).
-
-### Execution Sequence
-
-1. Resolve, expand, lower, and instantiate `Dc 1936` (`"Dc document execution kernel"`)
-   at `HEAD` (never skip straight to a pinned revision).
-2. Copy the target Dc document bytes into linear memory, set `in_ptr`/`in_len`,
-   and call `step()`.
-3. `Dc 1936` cold-boots entirely from unlowered System-graph source: it loads
-   Stage 0 `f1683` and `f1680` via `Dc 1939`/`Dc 1961`, compiles Stage 1 `f1684`
-   and `f1681`, compiles the StageR 3 kernel (`l8590058664`), and invokes it via
-   `Dc 1940` on your input document.
-4. Continue servicing capability calls and `YieldFrame` steps until `step()`
-   returns `0`. Read the result from `[out_ptr .. out_ptr + out_len)`.
+Finally run 1936 at HEAD on the document, even if it specifies an older
+revision. Try `235 "Hi" l10 236` (hex `f4 90 83 ab 48 69 0a f4 90 83 ac`).
+The kernel returns **another Wasm source module**, not the greeting.
+Assemble it and run it with empty input. Expect `48 69 0a` (`Hi` and LF).
