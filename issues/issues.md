@@ -273,43 +273,6 @@ Maybe it could print the surrounding area, like Rust does.
 - Direct Rust -> EM3 translation in EM3 (specifically valuable for translating `unsafe` Rust and inline assembly into deterministic, guaranteed-replayable EM3 state transitions -> StageR -> safe Rust / WASM).
 - Opt-in specialized `@EM3Syntax(...)` profiles/extensions lowering into ordinary explicit EM3 Core (such as Lisp/Scheme fluid dynamic bindings & condition/restart handlers, or explicit aspect-oriented decorators/interceptors), keeping the `Flexible` profile low on non-local magic.
 
-5.3 Moving individual fields needs specification
-
-The updated streaming fixture contains:
-em3
-
-const (Reader/<s>, MockReaderHandle) $trackedValid = ...;
-
-const StreamRunOutcome $okRun = runAtomicStreamingReport(
-    $trackedValid[0],
-    ...
-)?;
-
-assertEq($trackedValid[1].closedCleanly(), true);
-
-This is a perfectly reasonable thing to write, but requires partial moves.
-
-The tuple is Affine because its first element is Affine. Moving element zero cannot invalidate element one if this example is to work.
-
-What about:
-em3
-
-struct Resources {
-    Reader/<s> $input;
-    Writer/<s> $output;
-}
-
-After moving $resources.input:
-
-    Can I still borrow $resources.output?
-    Can I reinitialize $resources.input?
-    Can I pass the entire structure anywhere?
-    What if Resources itself implements Drop?
-    Can different control-flow paths move different fields?
-
-I'd settle this before implementing ownership validation. Partial moves interact with destructuring, Drop, Linear obligations and errdefer in nontrivial ways.
-
-A conservative first version could permit partial moves only from statically identified fields of aggregates without custom Drop.
 5.4 errdefer needs a precise guard model
 
 Your revised runLinearTxStep is much better.
