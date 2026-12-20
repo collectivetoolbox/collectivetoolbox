@@ -1328,8 +1328,24 @@ mod tests {
             for _ in 0..32 {
                 mst.push_char('\0');
             }
-            assert!(dcmstring_to_cscjournal(&mst).is_err());
-            assert!(dcmstring_to_cscarchive(&mst).is_err());
+            // CscJournal6 / CscArchive3 (DcMixed3) round-trip losslessly.
+            let (j6, _) = dcmstring_to_cscjournal(&mst)?;
+            let (j6_back, _) = convert_cscjournal_to_dcmstring_with_options(
+                &j6,
+                &ctb_formats_dcstring::DcProjectionPolicy::strict(),
+                false,
+            )?;
+            assert_eq!(j6_back.to_dc_string()?, mst.to_dc_string()?);
+
+            let (a3, _) = dcmstring_to_cscarchive(&mst)?;
+            let (a3_back, _) = convert_cscarchive3_to_dcmstring_with_policy(
+                &a3,
+                &ctb_formats_dcstring::DcProjectionPolicy::strict(),
+            )?;
+            assert_eq!(a3_back.to_dc_string()?, mst.to_dc_string()?);
+
+            // Legacy CscJournal5 / CscArchive1 / CscArchive2 MUST reject.
+            assert!(dcmstring_to_cscjournal5(&mst).is_err());
             assert!(dcmstring_to_cscarchive1(&mst).is_err());
             assert!(dcmstring_to_cscarchive2(&mst).is_err());
         }

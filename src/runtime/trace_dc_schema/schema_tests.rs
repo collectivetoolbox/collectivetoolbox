@@ -848,7 +848,7 @@ fn test_time_machine_prefix_replay_and_interactive_live_divergence() -> Result<(
 #[crate::ctb_test]
 fn test_replay_log_v2_headerless_mailbox_and_v1_dcmm_backward_compat()
 -> Result<()> {
-    assert_eq!(WASM_REPLAY_LOG_SCHEMA_VERSION, 2);
+    assert_eq!(WASM_REPLAY_LOG_SCHEMA_VERSION, 3);
     let routine_doc = build_two_capability_streaming_routine()?;
     let mut initial_input = DcMstring::new();
     initial_input.push_char(dc::DC_HOST_FILESYSTEM_OPERATION);
@@ -871,36 +871,58 @@ fn test_replay_log_v2_headerless_mailbox_and_v1_dcmm_backward_compat()
         move |_priv, _dec, _req| Ok(resp_clone.clone()),
     )?;
 
-    let v2_log = WasmReplayLog::from_execution(
+    let v3_log = WasmReplayLog::from_execution(
         &initial_input,
         None,
         rec_ctx.compute_quota_grant,
         &live_trace,
     )?;
-    assert_eq!(v2_log.schema_version, 2);
-    assert_eq!(v2_log.host_responses.len(), 2);
+    assert_eq!(v3_log.schema_version, 3);
+    assert_eq!(v3_log.host_responses.len(), 2);
 
-    let mut v1_log = v2_log.clone();
+    let mut v2_log = v3_log.clone();
+    v2_log.schema_version = 2;
+
+    let mut v1_log = v3_log.clone();
     v1_log.schema_version = 1;
 
+    let v3_doc = v3_log.to_dc_document()?;
     let v2_doc = v2_log.to_dc_document()?;
     let v1_doc = v1_log.to_dc_document()?;
+    assert_strict_valid_replay_doc(&v3_doc)?;
     assert_strict_valid_replay_doc(&v2_doc)?;
     assert_strict_valid_replay_doc(&v1_doc)?;
 
-    // Schema v2 strips the 21-byte `DcMM\0 + UUID` header from `Dc 1948`
+    // Schema v3 (and legacy v2) strip the 21-byte `DcMM\0 + UUID` header from `Dc 1948`
     // (`initial_input`) and both `Dc 1950` (`CapabilityResponse`) entries = 63 bytes saved!
+    assert_eq!(
+        v1_doc.as_bytes().len().saturating_sub(v3_doc.as_bytes().len()),
+        3 * ctb_formats_dcstring::DCMM_HEADER_LEN
+    );
     assert_eq!(
         v1_doc.as_bytes().len().saturating_sub(v2_doc.as_bytes().len()),
         3 * ctb_formats_dcstring::DCMM_HEADER_LEN
     );
 
+    let decoded_v3 = WasmReplayLog::from_dc_document(&v3_doc)?;
     let decoded_v2 = WasmReplayLog::from_dc_document(&v2_doc)?;
     let decoded_v1 = WasmReplayLog::from_dc_document(&v1_doc)?;
+    assert_eq!(decoded_v3, v3_log);
     assert_eq!(decoded_v2, v2_log);
     assert_eq!(decoded_v1, v1_log);
 
-    for log_variant in [&decoded_v2, &decoded_v1] {
+    // Legacy v2 writer MUST reject un-disambiguatable literal Dc 203 + U+0000.
+    let mut ambig = DcMstring::new();
+    ambig.push_char(DcChar::from_short(203));
+    ambig.push_char('\0');
+    let mut ambig_v3 = v3_log.clone();
+    ambig_v3.initial_input = ambig.clone();
+    assert!(ambig_v3.to_dc_document().is_ok());
+    let mut ambig_v2 = v2_log.clone();
+    ambig_v2.initial_input = ambig;
+    assert!(ambig_v2.to_dc_document().is_err());
+
+    for log_variant in [&decoded_v3, &decoded_v2, &decoded_v1] {
         let mut replay_session = DcWasmSession::from_dc_wasm(
             &routine_doc,
             &DcMstring::new(),
