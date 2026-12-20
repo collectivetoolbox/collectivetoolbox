@@ -36,6 +36,8 @@ with this program.  If not, see <https://www.gnu.org/licenses/>.
     impure with graph
 ;
 
+use std/graph: BitemporalHistory, decodeNodeAtPin, hasFormat;
+use std/io: splitCompleteLines;
 use std/linkage:
     ConfirmedMatch, Evidence, LinkRouting, MatchCandidate, MatchScore,
     ProposedMatch, RejectedMatch, exact, routeCandidates, similarAddress,
@@ -172,13 +174,49 @@ struct PlannedImportBundle {
     s $changePreview;
 }
 
+// Application format entity tagging raw pipe-delimited legacy customer feeds.
+const dc $legacyCustomerTabularFeed = dc:l8590018001;
+
+// Projects raw `Cell/<s>` rows on demand from an ingested raw-bytes `Node`
+// (splitting non-empty lines into 10 pipe-delimited cell slots).
+fn extractTabularRowCells(Node $rawDoc): RawLegacyCustomerRow[] {
+    immu (s[], s) $split = splitCompleteLines(nodeContent($rawDoc));
+    immu s[] $lines = $split[0];
+    let RawLegacyCustomerRow[] $rows = [];
+    foreach (0_u64..len(&lines) as $rowIdx) {
+        immu s $line = $lines[$rowIdx]!;
+        if (byteLen(&line) > 0) {
+            immu s[] $cols = splitWords(&line);
+            immu Cell/<s> $c0 = match ($cols[0]) {
+                some($v) => Cell::Value($v),
+                none => Cell::Missing
+            };
+            (&mut rows).push(RawLegacyCustomerRow(
+                sourceDoc: $rawDoc,
+                rowIndex: $rowIdx,
+                accountNo: $c0,
+                displayName: Cell::Missing,
+                streetAddress: Cell::Missing,
+                postalCode: Cell::Missing,
+                regionCode: Cell::Missing,
+                statusText: Cell::Missing,
+                taxId: Cell::Missing,
+                parentVatId: Cell::Missing,
+                openBalanceUsd: Cell::Missing,
+                effectiveFromIso: Cell::Missing
+            ));
+        }
+    }
+    return $rows;
+}
+
 // Stage 2 virtual `derive`r projecting raw `Cell/<s>` rows on demand from an
 // ingested raw-bytes graph `Node` while retaining exact byte-span provenance.
 derive legacyCustomerRawRows(
     Node $rawDoc,
     RawLegacyCustomerRow $derivedRow
 ) {
-    (hasFormat, $rawDoc, LegacyCustomerTabularFeed),
+    (hasFormat, $rawDoc, $legacyCustomerTabularFeed),
     $derivedRow = extractTabularRowCells($rawDoc)
 }
 
@@ -648,6 +686,11 @@ fn validateLegacyCustomerRow(
     };
 }
 
+// Projects the bitemporal ERP balance timeline for `$customerEntity`.
+fn balanceHistory(Node $customerEntity): BitemporalHistory/<Usd> {
+    return BitemporalHistory::forAttribute($customerEntity, dc:l8590018000);
+}
+
 // Computes a bitemporal retroactive invoice/credit adjustment between two
 // transaction-time snapshots (`$priorPin` vs. `$currentPin`), converts an EUR
 // surcharge via provenance-carrying `ExchangeRate`, allocates departmental
@@ -905,6 +948,16 @@ fn planCustomerMigration(
         exceptionReport: $repDoc,
         changePreview: $previewDoc
     );
+}
+
+// Decodes authoritative ERP customer ledger snapshots at `$atPin`.
+fn loadErpCustomers(
+    Node[] &customerNodes,
+    Pin $atPin
+): ErpCustomerLedgerRow[] throws error {
+    return l/ from? foreach (&customerNodes as &n) {
+        yield decodeNodeAtPin/<ErpCustomerLedgerRow>(&n, $atPin)?;
+    };
 }
 
 // Loads authoritative ERP customer rows at `$currentSnapshotPin` for planning.

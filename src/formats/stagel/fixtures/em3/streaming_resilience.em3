@@ -38,6 +38,7 @@ use std/io:
     Writer, splitCompleteLines;
 use std/money: RoundingMode, RoundingPolicy, RoundingStage, scaleAmount;
 use std/patch: Collation;
+use std/report: ReportStreamer;
 
 // Fixed-width six-character sales region code (`pic"X(6)"`).
 brand RegionCode = pic"X(6)" deriving (Eq, Ord);
@@ -520,6 +521,58 @@ match ($liveOutcome) {
 //   (c) identical `blake3Hex` output and `WasmReplayLog` trace parity across
 //       quota-sliced WASM, uninterrupted WASM, and native substitute runs.
 test streamingAtomicRollbackAndResilience {
+    use std/testing/io_mock:
+        MockReaderHandle, MockStageHandle, MockStagedWriter,
+        trackedChunkedReader, trackedRepeatingReader,
+        trackedRepeatingReaderWithTail, trackedStagedWriter;
+
+    fn syntheticTrackedRepeatingSalesReader(
+        s $row,
+        u64 $count
+    ): (Reader/<s>, MockReaderHandle) {
+        return trackedRepeatingReader($row, $count, chunkBytes: 65536);
+    }
+
+    fn syntheticTrackedSalesReaderWithTail(
+        s $row,
+        u64 $count,
+        s $tail
+    ): (Reader/<s>, MockReaderHandle) {
+        return trackedRepeatingReaderWithTail(
+            $row,
+            $count,
+            $tail,
+            chunkBytes: 65536
+        );
+    }
+
+    fn syntheticTrackedChunkedSalesReader(
+        s[] $chunks
+    ): (Reader/<s>, MockReaderHandle) {
+        return trackedChunkedReader($chunks);
+    }
+
+    fn syntheticTrackedStagedWriter(): (MockStagedWriter, MockStageHandle) {
+        return trackedStagedWriter();
+    }
+
+    fn expectedSales25kDigest(): s throws error {
+        immu EnrichedSaleRow $row = enrichActiveSale(&ParsedSaleRecord(
+            lineNumber: 1,
+            region: "EAST  ".to/<RegionCode>()?,
+            dept: "HARDWARE    ".to/<DeptCode>()?,
+            netAmount: Usd(100.00d),
+            taxRate: TaxRate(0.0750d),
+            isActive: true
+        ))?;
+        immu EnrichedSaleRow[] $batch =
+            l/ from foreach (0_u64..25000_u64 as _) {
+                yield $row.copy();
+            };
+        immu s $batchDoc = $batch.runReport(LargeFileSalesReport)?;
+        return blake3Hex(&batchDoc);
+    }
+
     // 1. Multi-chunk synthetic stream (~875 KiB raw input across 25,000 rows,
     //    exceeding the outer harness's 512 KiB per-session WASM page cap if
     //    materialized eagerly), processed incrementally in 64 KiB windows.
@@ -544,7 +597,7 @@ test streamingAtomicRollbackAndResilience {
         },
         StreamRunOutcome::RecoveredFromError(_, _) => fault
     };
-    assertEq($committedDigest, expectedSales25kDigest());
+    assertEq($committedDigest, expectedSales25kDigest()?);
 
     // 2. Near-EOF recoverable error after 24,999 valid streamed rows: caught
     //    cleanly by `try`/`catch`, fixture-only `MockStageHandle` confirms

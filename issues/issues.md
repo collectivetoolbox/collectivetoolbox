@@ -276,13 +276,6 @@ Maybe it could print the surrounding area, like Rust does.
 13. Smaller inconsistencies and specification details
 
 These aren't all major design flaws, but I'd resolve them before treating the examples as normative conformance inputs.
-streaming_resilience.em3: missing supporting declarations
-
-Several helpers and types are referenced without definitions or explicit imports, including MockReaderHandle, ReportStreamer, splitCompleteLines, and the synthetic-reader helpers.
-
-Likewise, enterprise.em3 relies on application-specific helpers such as balanceHistory and loadErpCustomers.
-
-These are fine in illustrative pseudocode, but actual standalone conformance fixtures should specify their harness-provided environment or import everything needed explicitly.
 em3-all.md: exact division and rem terminology
 
 One early implementation-status sentence describes Euclidean % as equivalent to mod and rem, whereas the detailed arithmetic section correctly defines rem as truncating.
