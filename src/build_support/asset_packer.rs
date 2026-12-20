@@ -1145,11 +1145,31 @@ fn prepare_runtime_assets(
         graph_bundles_dir.join(crate::ctbnbdl::GRAPH_BUNDLES_SPLIT_LIVE_SUBDIR);
     let history_split_dir = graph_bundles_dir
         .join(crate::ctbnbdl::GRAPH_BUNDLES_SPLIT_HISTORY_SUBDIR);
+    let journal_exists = project_root
+        .join(crate::ctbnbdl::LEDGER_JOURNAL_REL_PATH)
+        .is_file();
+    if journal_exists
+        && crate::ctbnbdl::recover_pending_ledger_journal(
+            project_root,
+            None,
+            true,
+        )
+        .context(
+            "Failed to inspect .ctbnbdl bundle refresh status during asset preparation",
+        )?
+    {
+        crate::ctbnbdl::recover_pending_ledger_journal(
+            project_root,
+            None,
+            false,
+        )
+        .context(
+            "Failed to refresh .ctbnbdl bundles and ledger journal during asset preparation",
+        )?;
+    }
     let bundles_already_verified = live_split_dir.is_dir()
         && history_split_dir.is_dir()
-        && project_root
-            .join(crate::ctbnbdl::LEDGER_JOURNAL_REL_PATH)
-            .is_file()
+        && journal_exists
         && crate::ctbnbdl::load_ledger_nodes_from_dir(&input_graph_dir).is_ok();
     if !bundles_already_verified {
         let framing_dcs =

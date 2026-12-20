@@ -542,15 +542,23 @@ where
 
     let parsed = inspect_ledger_journal(&journal_path)?;
     if dry_run && recovered_pending {
-        let pending_items =
-            parsed.open_pending.as_ref().map_or(0, |p| p.items.len());
-        return Ok(DurableTransactionOutcome {
-            resumed_or_already_committed: true,
-            files_written: 0,
-            appended_count: pending_items,
-            total_nodes: 0,
-            planner_payload: None,
-        });
+        let ledger_clean_on_disk = parsed.open_pending.is_none()
+            && parsed.torn_trailing_fragment.is_none()
+            && parsed.last_committed.as_ref().is_some_and(|last_c| {
+                compute_ledger_dir_sha256(&repo_root.join("assets/data/graph"))
+                    .is_ok_and(|sha| sha == last_c.final_ledger_sha256)
+            });
+        if !ledger_clean_on_disk {
+            let pending_items =
+                parsed.open_pending.as_ref().map_or(0, |p| p.items.len());
+            return Ok(DurableTransactionOutcome {
+                resumed_or_already_committed: true,
+                files_written: 0,
+                appended_count: pending_items,
+                total_nodes: 0,
+                planner_payload: None,
+            });
+        }
     }
 
     // Step 2: If a required manifest was supplied and the latest BATCH_COMMITTED already matches
@@ -1105,10 +1113,20 @@ mod tests {
         )
         .unwrap();
         let after_bytes = fs::read(&unsplit_path).unwrap();
+        let (_, before_body_off) =
+            crate::ctbnbdl::verify_ctbnbdl_preamble_body_sha256(&before_bytes)
+                .unwrap()
+                .expect("before_bytes must carry post-newline SHA-256 footer");
+        let (_, after_body_off) =
+            crate::ctbnbdl::verify_ctbnbdl_preamble_body_sha256(&after_bytes)
+                .unwrap()
+                .expect("after_bytes must carry post-newline SHA-256 footer");
+        assert_eq!(before_body_off, after_body_off);
         assert!(
             after_bytes.len() > before_bytes.len()
-                && after_bytes.starts_with(&before_bytes),
-            "Unsplit in-repo .ctbnbdl must remain a strict byte prefix even when an earlier statement is invalidated!"
+                && after_bytes[after_body_off..]
+                    .starts_with(&before_bytes[before_body_off..]),
+            "Unsplit in-repo .ctbnbdl post-preamble node stream must remain a strict byte prefix even when an earlier statement is invalidated!"
         );
     }
 }

@@ -664,7 +664,11 @@ pub fn build_ctbnbdl_bootstrap_preamble() -> String {
 
     let extra_cap = CTBNBDL_BOOTSTRAP_MINI_FILES
         .iter()
-        .map(|(name, content)| content.len().saturating_add(name.len() * 2 + 128))
+        .map(|(name, content)| {
+            content
+                .len()
+                .saturating_add(name.len().saturating_mul(2).saturating_add(128))
+        })
         .sum::<usize>();
     let mut out = String::with_capacity(
         CTBNBDL_BOOTSTRAP_MARKDOWN
@@ -672,11 +676,8 @@ pub fn build_ctbnbdl_bootstrap_preamble() -> String {
             .saturating_add(extra_cap)
             .saturating_add(256),
     );
-    out.push_str(CTBNBDL_BOOTSTRAP_MARKDOWN);
-    if !out.ends_with('\n') {
-        out.push('\n');
-    }
-    out.push_str("\n## Appendix: Portable C reference implementation (mini/)\n\n");
+    out.push_str(CTBNBDL_BOOTSTRAP_MARKDOWN.trim_end_matches('\n'));
+    out.push_str("\n\n## Appendix: Portable C reference implementation (mini/)\n\n");
     out.push_str(
         "The files below are verbatim pure-ASCII copies of `mini/` (including\n\
          licenses). Extract each block between the `=== BEGIN FILE: ... ===`\n\
@@ -703,12 +704,52 @@ pub fn build_ctbnbdl_bootstrap_preamble() -> String {
     out
 }
 
-pub(crate) fn encode_ctbnbdl_header_bytes_with_version_and_options(
+#[derive(Debug, Clone)]
+pub(crate) struct EncodedBundleHeader {
+    pub bytes: Vec<u8>,
+    /// `(sha_hex_offset, post_preamble_offset)` for V3/V4 headers carrying a preamble SHA-256 footer.
+    pub body_sha256_slot: Option<(usize, usize)>,
+}
+
+pub(crate) fn finalize_ctbnbdl_body_sha256_footer(
+    bundle: &mut [u8],
+    body_sha256_slot: Option<(usize, usize)>,
+) -> Result<()> {
+    use crate::sha2::{Digest, Sha256};
+
+    let Some((sha_hex_offset, post_preamble_offset)) = body_sha256_slot else {
+        return Ok(());
+    };
+    let body = bundle
+        .get(post_preamble_offset..)
+        .context("Bundle post-preamble offset out of bounds")?;
+    let digest: [u8; 32] = Sha256::digest(body).into();
+    let mut hex_buf = [0u8; 64];
+    const HEX_DIGITS: [u8; 16] = *b"0123456789abcdef";
+    for (i, &byte) in digest.iter().enumerate() {
+        let hi_idx = usize::from(byte >> 4);
+        let lo_idx = usize::from(byte & 0x0f);
+        if let (Some(&hi), Some(&lo), Some(pair)) = (
+            HEX_DIGITS.get(hi_idx),
+            HEX_DIGITS.get(lo_idx),
+            hex_buf.get_mut(i.saturating_mul(2)..i.saturating_mul(2).saturating_add(2)),
+        ) {
+            pair.copy_from_slice(&[hi, lo]);
+        }
+    }
+    let slot = bundle
+        .get_mut(sha_hex_offset..sha_hex_offset.saturating_add(64))
+        .context("Bundle preamble SHA-256 hex slot out of bounds")?;
+    slot.copy_from_slice(&hex_buf);
+    Ok(())
+}
+
+pub(crate) fn encode_ctbnbdl_header_with_footer_offsets(
     version: BundleFormatVersion,
     most_recent_node_id: Option<u128>,
     include_bootstrap_markdown: bool,
     framing: CtbnbdlFramingDcs,
-) -> Result<Vec<u8>> {
+) -> Result<EncodedBundleHeader> {
     use std::borrow::Cow;
 
     let (magic, dcmm_hdr): (&[u8], &[u8]) = match version {
@@ -727,8 +768,13 @@ pub(crate) fn encode_ctbnbdl_header_bytes_with_version_and_options(
         }
         BundleFormatVersion::V1 | BundleFormatVersion::V2 => None,
     };
+    let footer_len = CTBNBDL_BODY_SHA256_FOOTER_PREFIX
+        .len()
+        .saturating_add(64)
+        .saturating_add(CTBNBDL_BODY_SHA256_FOOTER_SUFFIX.len())
+        .saturating_add(1);
     let md_extra = match &preamble {
-        Some(text) => text.len().saturating_add(2),
+        Some(text) => text.len().saturating_add(2).saturating_add(footer_len),
         None => 0,
     };
     let mut header = Vec::with_capacity(
@@ -740,12 +786,20 @@ pub(crate) fn encode_ctbnbdl_header_bytes_with_version_and_options(
     );
     header.extend_from_slice(magic);
     header.extend_from_slice(dcmm_hdr);
+    let mut body_sha256_slot = None;
     if let Some(text) = &preamble {
         header.push(b'\n');
         header.extend_from_slice(text.as_bytes());
         if !text.ends_with('\n') {
             header.push(b'\n');
         }
+        header.push(b'\n');
+        header.extend_from_slice(CTBNBDL_BODY_SHA256_FOOTER_PREFIX.as_bytes());
+        let sha_hex_offset = header.len();
+        header.extend_from_slice(&[b'0'; 64]);
+        header.extend_from_slice(CTBNBDL_BODY_SHA256_FOOTER_SUFFIX.as_bytes());
+        let post_preamble_offset = header.len();
+        body_sha256_slot = Some((sha_hex_offset, post_preamble_offset));
     }
     if let Some(wm_id) = most_recent_node_id {
         ensure!(
@@ -769,7 +823,25 @@ pub(crate) fn encode_ctbnbdl_header_bytes_with_version_and_options(
         }
         header.push(b'\n');
     }
-    Ok(header)
+    Ok(EncodedBundleHeader {
+        bytes: header,
+        body_sha256_slot,
+    })
+}
+
+pub(crate) fn encode_ctbnbdl_header_bytes_with_version_and_options(
+    version: BundleFormatVersion,
+    most_recent_node_id: Option<u128>,
+    include_bootstrap_markdown: bool,
+    framing: CtbnbdlFramingDcs,
+) -> Result<Vec<u8>> {
+    Ok(encode_ctbnbdl_header_with_footer_offsets(
+        version,
+        most_recent_node_id,
+        include_bootstrap_markdown,
+        framing,
+    )?
+    .bytes)
 }
 
 pub(crate) fn encode_ctbnbdl_header_bytes_with_options(
@@ -792,25 +864,31 @@ pub(crate) fn encode_ctbnbdl_header_bytes(
     encode_ctbnbdl_header_bytes_with_options(most_recent_node_id, false, framing)
 }
 
-/// Compiles a slice of `LedgerNode` entries into a `.ctbnbdl` (`CtbNodeBundle3`) binary buffer:
-/// 8-byte `CTBNBDL\x03` magic + 21-byte `DcMixed2` header + optional `641 l<max_node_id>\n`
-/// + `DcTF` encoded `543 [1964 <prev>]? 617 .. 618 [<ts>]? 544 545 <checksum>\n` chained sections.
+/// Compiles a slice of `LedgerNode` entries into a `.ctbnbdl` (`CtbNodeBundle4`) binary buffer:
+/// 8-byte `CTBNBDL\x04` magic + 21-byte `DcMixed3` header + ASCII preamble with post-newline
+/// SHA-256 footer + optional `641 l<max_node_id>\n` + `DcTF` encoded
+/// `543 [1964 <prev>]? 617 .. 618 [<ts>]? 544 545 <checksum>\n` chained sections.
 pub fn encode_nodes_to_ctbnbdl_bytes_with(
     nodes: &[LedgerNode],
     framing: CtbnbdlFramingDcs,
 ) -> Result<Vec<u8>> {
     let most_recent_node_id = nodes.iter().map(|n| n.id).max();
-    let header_bytes =
-        encode_ctbnbdl_header_bytes(most_recent_node_id, framing)?;
+    let hdr = encode_ctbnbdl_header_with_footer_offsets(
+        BundleFormatVersion::V4,
+        most_recent_node_id,
+        false,
+        framing,
+    )?;
     let sections = pre_encode_chained_node_sections(nodes, framing)?;
     let body_bytes: usize =
         sections.iter().map(|s| s.section_bytes.len()).sum();
     let mut bytes =
-        Vec::with_capacity(header_bytes.len().saturating_add(body_bytes));
-    bytes.extend_from_slice(&header_bytes);
+        Vec::with_capacity(hdr.bytes.len().saturating_add(body_bytes));
+    bytes.extend_from_slice(&hdr.bytes);
     for sec in &sections {
         bytes.extend_from_slice(&sec.section_bytes);
     }
+    finalize_ctbnbdl_body_sha256_footer(&mut bytes, hdr.body_sha256_slot)?;
     Ok(bytes)
 }
 
@@ -1199,21 +1277,21 @@ where
         max_nodes_per_bundle > 0,
         "max_nodes_per_bundle must be greater than 0"
     );
-    let make_headers = |ver: BundleFormatVersion| -> Result<(Vec<u8>, Vec<u8>)> {
-        let sub = encode_ctbnbdl_header_bytes_with_version_and_options(
+    let make_headers = |ver: BundleFormatVersion| -> Result<(EncodedBundleHeader, EncodedBundleHeader)> {
+        let sub = encode_ctbnbdl_header_with_footer_offsets(
             ver,
             most_recent_node_id,
             false,
             framing,
         )?;
         let first = if include_bootstrap_markdown_on_first {
-            let with_md = encode_ctbnbdl_header_bytes_with_version_and_options(
+            let with_md = encode_ctbnbdl_header_with_footer_offsets(
                 ver,
                 most_recent_node_id,
                 true,
                 framing,
             )?;
-            if with_md.len() < max_bytes_per_bundle {
+            if with_md.bytes.len() < max_bytes_per_bundle {
                 with_md
             } else {
                 sub.clone()
@@ -1222,9 +1300,9 @@ where
             sub.clone()
         };
         ensure!(
-            max_bytes_per_bundle > sub.len(),
+            max_bytes_per_bundle > sub.bytes.len(),
             "max_bytes_per_bundle ({max_bytes_per_bundle}) must exceed the {}-byte .ctbnbdl header",
-            sub.len()
+            sub.bytes.len()
         );
         Ok((first, sub))
     };
@@ -1232,12 +1310,13 @@ where
     let (first_v3, sub_v3) = make_headers(BundleFormatVersion::V3)?;
     let (first_v4, sub_v4) = make_headers(BundleFormatVersion::V4)?;
 
-    let max_nodes_u128 =
-        u128::try_from(max_nodes_per_bundle).unwrap_or(1_000_000);
+    let max_nodes_u128 = u128::try_from(max_nodes_per_bundle)
+        .context("max_nodes_per_bundle exceeds u128")?;
     let mut bundles: Vec<(u128, Vec<u8>)> = Vec::new();
     let mut current_first_id: Option<u128> = None;
     let mut current_bucket: u128 = 0;
     let mut current_version: Option<BundleFormatVersion> = None;
+    let mut current_sha_slot: Option<(usize, usize)> = None;
     let mut current_bytes: Vec<u8> = Vec::new();
 
     for sec in sections {
@@ -1245,19 +1324,19 @@ where
         let want_md = include_bootstrap_markdown_on_first
             && bundles.is_empty()
             && current_first_id.is_none();
-        let active_hdr_bytes = match (sec.bundle_version, want_md) {
+        let active_hdr = match (sec.bundle_version, want_md) {
             (BundleFormatVersion::V4, true) => &first_v4,
             (BundleFormatVersion::V4, false) => &sub_v4,
             (_, true) => &first_v3,
             (_, false) => &sub_v3,
         };
         ensure!(
-            active_hdr_bytes.len().saturating_add(node_bytes.len())
+            active_hdr.bytes.len().saturating_add(node_bytes.len())
                 <= max_bytes_per_bundle,
             "Single encoded node l{} ({} bytes + {}-byte header) exceeds max_bytes_per_bundle ({max_bytes_per_bundle})",
             sec.id,
             node_bytes.len(),
-            active_hdr_bytes.len()
+            active_hdr.bytes.len()
         );
 
         let bucket = sec
@@ -1274,9 +1353,14 @@ where
                 .saturating_add(node_bytes.len())
                 > max_bytes_per_bundle;
             if crosses_bucket || crosses_version || exceeds_bytes {
+                finalize_ctbnbdl_body_sha256_footer(
+                    &mut current_bytes,
+                    current_sha_slot,
+                )?;
                 bundles.push((first_id, std::mem::take(&mut current_bytes)));
                 current_first_id = None;
                 current_version = None;
+                current_sha_slot = None;
             }
         }
 
@@ -1292,12 +1376,17 @@ where
                 (_, true) => &first_v3,
                 (_, false) => &sub_v3,
             };
-            current_bytes.extend_from_slice(hdr);
+            current_sha_slot = hdr.body_sha256_slot;
+            current_bytes.extend_from_slice(&hdr.bytes);
         }
         current_bytes.extend_from_slice(node_bytes);
     }
 
     if let Some(first_id) = current_first_id {
+        finalize_ctbnbdl_body_sha256_footer(
+            &mut current_bytes,
+            current_sha_slot,
+        )?;
         bundles.push((first_id, current_bytes));
     }
 

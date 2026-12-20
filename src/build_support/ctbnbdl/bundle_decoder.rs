@@ -483,7 +483,97 @@ pub(crate) fn find_next_record_resync_offset(
     payload.len()
 }
 
-/// Decodes a `.ctbnbdl` (`CtbNodeBundle1`, `CtbNodeBundle2`, or `CtbNodeBundle3`) binary buffer
+/// Extracts `(expected_sha256, post_preamble_offset)` from a v3/v4 `.ctbnbdl` bundle's
+/// ASCII preamble SHA-256 footer if present, verifying that `Sha256(bytes[post_preamble_offset..])`
+/// equals `expected_sha256`.
+///
+/// Returns `Ok(None)` for v1/v2 bundles or older v3/v4 buffers that do not end their ASCII
+/// preamble with `CTBNBDL_BODY_SHA256_FOOTER_SUFFIX`.
+pub fn verify_ctbnbdl_preamble_body_sha256(
+    bytes: &[u8],
+) -> Result<Option<([u8; 32], usize)>> {
+    use crate::sha2::{Digest, Sha256};
+
+    let header_len = CTBNBDL_MAGIC.len().saturating_add(DCMM_HEADER.len());
+    if bytes.len() < header_len {
+        return Ok(None);
+    }
+    if !bytes.starts_with(&CTBNBDL_MAGIC)
+        && !bytes.starts_with(&CTBNBDL_MAGIC_V3)
+    {
+        return Ok(None);
+    }
+    let Some(after_hdr) = bytes.get(header_len..) else {
+        return Ok(None);
+    };
+    // Reason for fallback: an empty v3/v4 bundle with zero nodes contains no non-ASCII DcTF bytes, so its ASCII preamble spans to EOF.
+    let ascii_len = after_hdr
+        .iter()
+        .position(|&b| b >= 0x80)
+        .unwrap_or(after_hdr.len());
+    let Some(ascii_preamble) = after_hdr.get(..ascii_len) else {
+        return Ok(None);
+    };
+    let Some(before_suffix) = ascii_preamble
+        .strip_suffix(CTBNBDL_BODY_SHA256_FOOTER_SUFFIX.as_bytes())
+    else {
+        return Ok(None);
+    };
+    ensure!(
+        before_suffix.len()
+            >= 64usize.saturating_add(CTBNBDL_BODY_SHA256_FOOTER_PREFIX.len()),
+        "Truncated preamble SHA-256 footer in .ctbnbdl buffer"
+    );
+    let hex_start = before_suffix.len().saturating_sub(64);
+    let (before_hex, hex_bytes) = before_suffix.split_at(hex_start);
+    ensure!(
+        before_hex.ends_with(CTBNBDL_BODY_SHA256_FOOTER_PREFIX.as_bytes()),
+        "Malformed preamble SHA-256 footer prefix before 64-byte hex digest in .ctbnbdl buffer"
+    );
+    let decode_nibble = |b: u8| -> Option<u8> {
+        char::from(b)
+            .to_digit(16)
+            .and_then(|d| u8::try_from(d).ok())
+    };
+    let mut expected_sha = [0u8; 32];
+    for (idx, slot) in expected_sha.iter_mut().enumerate() {
+        let hi_b = hex_bytes
+            .get(idx.saturating_mul(2))
+            .copied()
+            .and_then(decode_nibble)
+            .context("Non-hex digit in .ctbnbdl preamble SHA-256 footer")?;
+        let lo_b = hex_bytes
+            .get(idx.saturating_mul(2).saturating_add(1))
+            .copied()
+            .and_then(decode_nibble)
+            .context("Non-hex digit in .ctbnbdl preamble SHA-256 footer")?;
+        *slot = (hi_b << 4) | lo_b;
+    }
+
+    let post_preamble_offset = header_len.saturating_add(ascii_len);
+    let body = bytes
+        .get(post_preamble_offset..)
+        .context("Bundle post-preamble offset out of bounds")?;
+    let actual_sha: [u8; 32] = Sha256::digest(body).into();
+    if actual_sha != expected_sha {
+        let fmt_hex = |d: &[u8; 32]| -> String {
+            use std::fmt::Write as _;
+            let mut s = String::with_capacity(64);
+            for byte in d {
+                let _ = write!(s, "{byte:02x}");
+            }
+            s
+        };
+        bail!(
+            "Post-preamble SHA-256 mismatch in .ctbnbdl footer: expected {}, found {}",
+            fmt_hex(&expected_sha),
+            fmt_hex(&actual_sha)
+        );
+    }
+    Ok(Some((actual_sha, post_preamble_offset)))
+}
+
+/// Decodes a `.ctbnbdl` (`CtbNodeBundle1`, `CtbNodeBundle2`, `CtbNodeBundle3`, or `CtbNodeBundle4`) binary buffer
 /// into its optional leading `Dc 641` watermark, decoded [`DecodedBundleNode`] records (including
 /// verified `Dc 545` and `PreviousSectionDigest` SHA-256 digests), and any non-fatal warnings.
 #[allow(
@@ -720,6 +810,15 @@ pub fn decode_ctbnbdl_bundle_with_digests_inner(
         }
     }
 
+    if let Err(err) = verify_ctbnbdl_preamble_body_sha256(bytes) {
+        if !resilient {
+            return Err(err);
+        }
+        warnings.push(format!(
+            "Preamble post-newline SHA-256 footer mismatch: {err:#}"
+        ));
+    }
+
     Ok((most_recent_node_id, decoded_nodes, warnings))
 }
 
@@ -734,7 +833,7 @@ pub(crate) fn decode_ctbnbdl_bundle_inner(
     Ok((wm, nodes, warnings))
 }
 
-/// Decodes a `.ctbnbdl` (`CtbNodeBundle1`, `CtbNodeBundle2`, or `CtbNodeBundle3`) binary buffer
+/// Decodes a `.ctbnbdl` (`CtbNodeBundle1`, `CtbNodeBundle2`, `CtbNodeBundle3`, or `CtbNodeBundle4`) binary buffer
 /// into its optional leading `Dc 641` system block most recent node ID and its list of
 /// `LedgerNode` entries, strictly verifying every `Dc 543..544 545` section digest and
 /// contiguous `PreviousSectionDigest` link (while emitting warnings rather than failing on
@@ -767,7 +866,7 @@ pub fn decode_ctbnbdl_bundle_resilient_with(
     decode_ctbnbdl_bundle_inner(bytes, framing, true)
 }
 
-/// Decodes a `.ctbnbdl` (`CtbNodeBundle1`, `CtbNodeBundle2`, or `CtbNodeBundle3`) binary buffer
+/// Decodes a `.ctbnbdl` (`CtbNodeBundle1`, `CtbNodeBundle2`, `CtbNodeBundle3`, or `CtbNodeBundle4`) binary buffer
 /// back into a list of `LedgerNode` entries (with empty comments, as `.ctbnbdl` stores only the
 /// semantic Dc stream).
 pub fn decode_nodes_from_ctbnbdl_bytes_with(
@@ -1002,9 +1101,17 @@ mod tests {
                     .starts_with(&expected_subsequent_prefix),
                 "V4 cutover fragment must carry short pointer notice, not duplicate full bootstrap preamble"
             );
+            assert!(
+                verify_ctbnbdl_preamble_body_sha256(&cutover_bundles[0].1)?
+                    .is_some()
+            );
+            assert!(
+                verify_ctbnbdl_preamble_body_sha256(&cutover_bundles[1].1)?
+                    .is_some()
+            );
         }
 
-        // Every bundle ends with `\n`
+        // Every bundle ends with `\n` and carries a valid post-newline SHA-256 footer!
         for (_, b) in sets
             .unsplit_bundles
             .iter()
@@ -1012,6 +1119,35 @@ mod tests {
             .chain(sets.history_bundles.iter())
         {
             assert_eq!(b.last(), Some(&b'\n'));
+            let Some((expected_sha, post_off)) =
+                verify_ctbnbdl_preamble_body_sha256(b)?
+            else {
+                panic!("Expected every v3/v4 bundle to carry post-newline SHA-256 footer");
+            };
+            let actual_sha: [u8; 32] = Sha256::digest(&b[post_off..]).into();
+            assert_eq!(expected_sha, actual_sha);
+
+            // Tampering with trailing whitespace after the last section (outside `Dc 543..544`)
+            // must be caught by the post-newline SHA-256 footer in strict mode and emit a
+            // warning while recovering all nodes in resilient mode!
+            let mut extra_ws = b.clone();
+            extra_ws.push(b'\n');
+            let footer_err =
+                decode_ctbnbdl_bundle_with(&extra_ws, framing).unwrap_err();
+            assert!(
+                format!("{footer_err:#}")
+                    .contains("Post-preamble SHA-256 mismatch"),
+                "Expected Post-preamble SHA-256 mismatch error, got: {footer_err:#}"
+            );
+            let (_, res_nodes, res_warnings) =
+                decode_ctbnbdl_bundle_resilient_with(&extra_ws, framing)?;
+            assert!(!res_nodes.is_empty());
+            assert!(
+                res_warnings
+                    .iter()
+                    .any(|w| w.contains("Post-preamble SHA-256 mismatch")),
+                "Expected resilient footer warning, got: {res_warnings:?}"
+            );
         }
 
         // 2. Decode all unsplit fragments with zero warnings and verify unbroken cross-fragment hash chain!

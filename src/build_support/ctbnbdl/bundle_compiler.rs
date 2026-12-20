@@ -788,90 +788,12 @@ pub fn partition_active_and_inactive_nodes_with(
     (active_nodes, inactive_nodes)
 }
 
-/// Verifies an existing untouched `CTBNBDL\x03` bundle on disk against a freshly
-/// generated `CTBNBDL\x03` bundle by matching preamble presence and the raw
-/// post-preamble (`Dc 641` watermark + `Dc 543` node sections) body byte-for-byte,
-/// and also fully unpacking and checksumming every node against the expected
-/// decoded node slice when `framing` is provided.
-pub(crate) fn frozen_v3_bundle_body_matches(
-    existing: &[u8],
-    generated: &[u8],
-    framing: Option<CtbnbdlFramingDcs>,
-) -> bool {
-    if !existing.starts_with(&CTBNBDL_MAGIC_V3)
-        || !generated.starts_with(&CTBNBDL_MAGIC_V3)
-    {
-        return false;
-    }
-    let header_len = CTBNBDL_MAGIC_V3.len().saturating_add(DCMM_HEADER_V2.len());
-    if existing.len() < header_len || generated.len() < header_len {
-        return false;
-    }
-    if existing.get(..header_len) != generated.get(..header_len) {
-        return false;
-    }
-    if (existing.get(header_len) == Some(&b'\n'))
-        != (generated.get(header_len) == Some(&b'\n'))
-    {
-        return false;
-    }
-    // Both v3 post-preamble bodies begin with either the optional `Dc 641`
-    // (`f4 90 8a 81`) watermark or the first `Dc 543` (`f4 90 88 9f`) section opener.
-    const DC_641_BYTES: [u8; 4] = [0xF4, 0x90, 0x8A, 0x81];
-    const DC_543_BYTES: [u8; 4] = [0xF4, 0x90, 0x88, 0x9F];
-    let first_body_offset = |buf: &[u8]| -> Option<usize> {
-        let tail = buf.get(header_len..)?;
-        let p543 = tail
-            .windows(DC_543_BYTES.len())
-            .position(|w| w == DC_543_BYTES)?;
-        let p641 = tail
-            .get(..p543)
-            .and_then(|pre| {
-                pre.windows(DC_641_BYTES.len())
-                    .position(|w| w == DC_641_BYTES)
-            });
-        // Reason for fallback: unsplit bundles omit the optional `Dc 641` watermark, so their post-preamble body begins at `Dc 543`.
-        Some(header_len.saturating_add(p641.unwrap_or(p543)))
-    };
-    let Some(gen_off) = first_body_offset(generated) else {
-        return false;
-    };
-    let Some(ex_off) = first_body_offset(existing) else {
-        return false;
-    };
-    if existing.get(ex_off..) != generated.get(gen_off..) {
-        return false;
-    }
-    if let Some(f) = framing {
-        let Ok((_, ex_nodes, _)) =
-            decode_ctbnbdl_bundle_with_digests_inner(existing, f, false)
-        else {
-            return false;
-        };
-        let Ok((_, gen_nodes, _)) =
-            decode_ctbnbdl_bundle_with_digests_inner(generated, f, false)
-        else {
-            return false;
-        };
-        if ex_nodes != gen_nodes {
-            return false;
-        }
-    }
-    true
-}
-
-pub(crate) fn write_bytes_if_changed_with_framing(
-    path: &Path,
-    bytes: &[u8],
-    framing: Option<CtbnbdlFramingDcs>,
-) -> Result<bool> {
+pub(crate) fn write_bytes_if_changed(path: &Path, bytes: &[u8]) -> Result<bool> {
     use std::io::Write;
 
     if path.is_file() {
         if let Ok(existing) = std::fs::read(path) {
-            if existing == bytes
-                || frozen_v3_bundle_body_matches(&existing, bytes, framing)
-            {
+            if existing == bytes {
                 return Ok(false);
             }
             if let Some(tail) = bytes.strip_prefix(existing.as_slice()) {
@@ -911,20 +833,6 @@ pub(crate) fn write_ctbnbdl_bundles_to_dir(
     bundles: &[(u128, Vec<u8>)],
     remove_stale_ctbnodes: bool,
 ) -> Result<usize> {
-    write_ctbnbdl_bundles_to_dir_with_framing(
-        dst_dir,
-        bundles,
-        remove_stale_ctbnodes,
-        None,
-    )
-}
-
-pub(crate) fn write_ctbnbdl_bundles_to_dir_with_framing(
-    dst_dir: &Path,
-    bundles: &[(u128, Vec<u8>)],
-    remove_stale_ctbnodes: bool,
-    framing: Option<CtbnbdlFramingDcs>,
-) -> Result<usize> {
     std::fs::create_dir_all(dst_dir).with_context(|| {
         format!(
             "Failed to create destination directory {}",
@@ -939,7 +847,7 @@ pub(crate) fn write_ctbnbdl_bundles_to_dir_with_framing(
         let filename = format_chunk_bundle_filename(*first_id);
         let dst_path = dst_dir.join(&filename);
         expected_bundle_names.insert(filename);
-        if write_bytes_if_changed_with_framing(&dst_path, bytes, framing)? {
+        if write_bytes_if_changed(&dst_path, bytes)? {
             compiled_count = compiled_count.saturating_add(1);
         }
     }
@@ -1068,27 +976,24 @@ pub fn compile_graph_bundles_from_ctbnodes_dir_with_limits(
         max_nodes_per_bundle,
         max_bytes_per_bundle,
     )?;
-    let unsplit_written = write_ctbnbdl_bundles_to_dir_with_framing(
+    let unsplit_written = write_ctbnbdl_bundles_to_dir(
         bundles_dir,
         &sets.unsplit_bundles,
         true,
-        Some(framing),
     )?;
 
     let split_live_dir = bundles_dir.join(GRAPH_BUNDLES_SPLIT_LIVE_SUBDIR);
-    let live_written = write_ctbnbdl_bundles_to_dir_with_framing(
+    let live_written = write_ctbnbdl_bundles_to_dir(
         &split_live_dir,
         &sets.active_bundles,
         true,
-        Some(framing),
     )?;
     let split_history_dir =
         bundles_dir.join(GRAPH_BUNDLES_SPLIT_HISTORY_SUBDIR);
-    let history_written = write_ctbnbdl_bundles_to_dir_with_framing(
+    let history_written = write_ctbnbdl_bundles_to_dir(
         &split_history_dir,
         &sets.history_bundles,
         true,
-        Some(framing),
     )?;
 
     if framing.previous_section_digest.is_some() {

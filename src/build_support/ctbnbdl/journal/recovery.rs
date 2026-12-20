@@ -614,32 +614,26 @@ pub(crate) fn try_synthesize_pending_for_bundle_format_refresh(
     let split_live_dir = bundles_dir.join(GRAPH_BUNDLES_SPLIT_LIVE_SUBDIR);
     let split_history_dir =
         bundles_dir.join(GRAPH_BUNDLES_SPLIT_HISTORY_SUBDIR);
-    let effective_sha_map = |dir: &Path,
-                             bundles: &[(u128, Vec<u8>)]|
-     -> BTreeMap<String, String> {
+    let canonical_sha_map = |bundles: &[(u128, Vec<u8>)]| -> BTreeMap<String, String> {
         let mut map = BTreeMap::new();
         for (first_id, bytes) in bundles {
-            let fname = format_chunk_bundle_filename(*first_id);
-            let disk_path = dir.join(&fname);
-            let sha = if let Ok(existing) = fs::read(&disk_path)
-                && frozen_v3_bundle_body_matches(&existing, bytes, Some(framing))
-            {
-                sha256_bytes_hex(&existing)
-            } else {
-                sha256_bytes_hex(bytes)
-            };
-            map.insert(fname, sha);
+            map.insert(
+                format_chunk_bundle_filename(*first_id),
+                sha256_bytes_hex(bytes),
+            );
         }
         map
     };
-    let canonical_unsplit_sha =
-        effective_sha_map(&bundles_dir, &sets.unsplit_bundles);
-    let canonical_active_sha =
-        effective_sha_map(&split_live_dir, &sets.active_bundles);
-    let canonical_history_sha =
-        effective_sha_map(&split_history_dir, &sets.history_bundles);
+    let canonical_unsplit_sha = canonical_sha_map(&sets.unsplit_bundles);
+    let canonical_active_sha = canonical_sha_map(&sets.active_bundles);
+    let canonical_history_sha = canonical_sha_map(&sets.history_bundles);
 
     let disk_unsplit_sha = compute_bundle_dir_sha256s(&bundles_dir)?;
+    let split_live_matches = !split_live_dir.is_dir()
+        || compute_bundle_dir_sha256s(&split_live_dir)? == canonical_active_sha;
+    let split_history_matches = !split_history_dir.is_dir()
+        || compute_bundle_dir_sha256s(&split_history_dir)?
+            == canonical_history_sha;
     let checksums_missing = framing.previous_section_digest.is_some()
         && !checksums_dir_for_graph_dir(&graph_dir).is_dir();
 
@@ -648,6 +642,8 @@ pub(crate) fn try_synthesize_pending_for_bundle_format_refresh(
         && disk_unsplit_sha == canonical_unsplit_sha
         && canonical_active_sha == last_committed.active_bundles_sha256
         && canonical_history_sha == last_committed.history_bundles_sha256
+        && split_live_matches
+        && split_history_matches
     {
         return Ok(None);
     }

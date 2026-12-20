@@ -144,6 +144,17 @@ This file is a Collective Toolbox graph bundle. Instructions for
 using it can be found in the numerically lowest file: look for
 `85899_34592.ctbnbdl`.";
 
+/// Leading line of the post-newline SHA-256 footer placed at the end of every `.ctbnbdl`
+/// v3/v4 ASCII preamble immediately before the 64-character lowercase hex digest line.
+pub const CTBNBDL_BODY_SHA256_FOOTER_PREFIX: &str =
+    "The SHA-256 of this file should be as follows:\n";
+
+/// Final line of the `.ctbnbdl` v3/v4 ASCII preamble placed immediately after the 64-character
+/// lowercase hex digest line. Its trailing `\n` is "the following newline", after which the
+/// hashed binary/DcTF payload (optional `Dc 641` watermark + `Dc 543` sections) begins.
+pub const CTBNBDL_BODY_SHA256_FOOTER_SUFFIX: &str =
+    "\n(computed over all bytes subsequent to the following newline).\n";
+
 /// Portable pure-ASCII C reference implementation (`mini/`, including licenses) appended
 /// after `CTBNBDL_BOOTSTRAP_MARKDOWN` on the first unsplit global graph bundle fragment
 /// and on the first live split system graph bundle fragment.
