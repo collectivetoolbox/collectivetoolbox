@@ -273,13 +273,13 @@ Maybe it could print the surrounding area, like Rust does.
 - Direct Rust -> EM3 translation in EM3 (specifically valuable for translating `unsafe` Rust and inline assembly into deterministic, guaranteed-replayable EM3 state transitions -> StageR -> safe Rust / WASM).
 - Opt-in specialized `@EM3Syntax(...)` profiles/extensions lowering into ordinary explicit EM3 Core (such as Lisp/Scheme fluid dynamic bindings & condition/restart handlers, or explicit aspect-oriented decorators/interceptors), keeping the `Flexible` profile low on non-local magic.
 
-- Check StageR 3 / `f1681` ("StageR 3 Dcs to StageL 3 Dcs") primitives so `f1681` does not need a Tier-2-verified passthrough exception for operations that ordinary StageR 3 code cannot express safely, and document compiler warnings + stdlib/system linter bans on raw `@2454@` (`Dc 2454 "Fault trap"`) `@-codes` outside `test` blocks.
-
 # Runtime and renderer architecture (`Partially Implemented`)
 
 - Does the existing StageL/StageR infrastructure correctly follow the "Zero stringish cross-node references" principle? Worth checking.
 
 ## Pending Work
+
+- Accept explicit bottom-typed `fault` (`Dc 2454 "Fault trap"`, `Dc f1426 "Never"`) in StageR 3 Token Dcs and `f1681` (`stage_1_impls/std/stager3_to_stagel3` and `impls/std/formats/stager`) for unreachable `match` arms lowered from verified EM3 `!` operations, while enforcing the ban on hand-written `fault` / raw `@2454@` outside `test` blocks across System-block and `std/*` `.sr3`/`.em3` files in `ctb-lint stagel` (and emitting compiler/converter warnings on raw `@2454@` in user `.em3` files).
 
 - Migrate the modular StageR 3 standard-library, runtime, and renderer modules (`impls/std/.../*.sr3`) to `.em3` once EM3 bootstrap lowering is complete, and retire the remaining Rust `ctb-renderer` IPC shim and non-bootstrap `ctb-runtime` wrappers so `ctb-workspace` spawns the graph runtime and renderer documents directly over the WASM/capability host.
 - Terminal rendering: Replace the temporary fixed four-space (`U+0020` x 4) tab expansion and unconditional `U+0085` line-break mapping with configurable user/document tab stops and terminal capability negotiation.
