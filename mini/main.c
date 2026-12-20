@@ -1,3 +1,4 @@
+#include <stdio.h>
 /* SPDX-License-Identifier: AGPL-3.0-or-later */
 /*
  * This file is part of Collective Toolbox, a database and document workspace and utilities.
@@ -17,14 +18,15 @@
  * with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include "dctf.h"
 #include "graph.h"
 #include "host.h"
 
-static void usage(const char *prog) {
+static int usage(prog)
+char * prog;
+{
     fprintf(stderr,
         "Usage: %s --bundle <file.ctbnbdl> [options]\n"
         "\n"
@@ -49,7 +51,10 @@ static void usage(const char *prog) {
         prog);
 }
 
-static int parse_hex(const char *s, bytebuf_t *out) {
+static int parse_hex(s, out)
+char * s;
+bytebuf_t * out;
+{
     int hi;
     hi = -1;
     while (*s) {
@@ -70,7 +75,10 @@ static int parse_hex(const char *s, bytebuf_t *out) {
     return (hi < 0) ? 0 : -1;
 }
 
-static int read_file_all(const char *path, bytebuf_t *out) {
+static int read_file_all(path, out)
+char * path;
+bytebuf_t * out;
+{
     FILE *fp;
     unsigned char tmp[4096];
     size_t n;
@@ -86,7 +94,9 @@ static int read_file_all(const char *path, bytebuf_t *out) {
     return 0;
 }
 
-static cp_t parse_dec_u128(const char *s) {
+static cp_t parse_dec_u128(s)
+char * s;
+{
     cp_t val;
     val = cp_zero();
     while (*s >= '0' && *s <= '9') {
@@ -106,22 +116,25 @@ static cp_t parse_dec_u128(const char *s) {
     return val;
 }
 
-int main(int argc, char **argv) {
-    const char *bundles[64];
+int main(argc, argv)
+int argc;
+char ** argv;
+{
+    char *bundles[64];
     int nbundles;
-    const char *doc_hex;
-    const char *doc_file;
-    const char *doc_node_str;
-    const char *input_text;
-    const char *input_hex;
-    const char *answer_hex;
+    char *doc_hex;
+    char *doc_file;
+    char *doc_node_str;
+    char *input_text;
+    char *input_hex;
+    char *answer_hex;
     int verbose;
     int interactive;
     int no_active_query;
     int hex_out;
     int max_steps;
-    const char *dump_kernel;
-    const char *dump_doc;
+    char *dump_kernel;
+    char *dump_doc;
     int i;
 
     graph_t graph;
@@ -224,7 +237,7 @@ int main(int argc, char **argv) {
         }
     } else {
         cp_t nid;
-        const graph_node_t *nd;
+        graph_node_t *nd;
         nid = parse_dec_u128(doc_node_str);
         nd = graph_find(&graph, nid, NULL);
         if (!nd) {
@@ -245,7 +258,7 @@ int main(int argc, char **argv) {
     }
 
     if (input_text) {
-        bb_append(&in_bytes, (const unsigned char *)input_text, strlen(input_text));
+        bb_append(&in_bytes, (unsigned char *)input_text, strlen(input_text));
     } else if (input_hex) {
         if (parse_hex(input_hex, &in_bytes) != 0) {
             fprintf(stderr, "error: invalid --input-hex\n");

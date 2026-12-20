@@ -1,3 +1,4 @@
+#include <stdio.h>
 /* SPDX-License-Identifier: AGPL-3.0-or-later */
 /*
  * This file is part of Collective Toolbox, a database and document workspace and utilities.
@@ -17,13 +18,12 @@
  * with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include "graph.h"
 
 /* 29-byte CTBNBDL v4 (DcMixed3) header magic */
-static const unsigned char CTB_MAGIC_V4[29] = {
+static unsigned char CTB_MAGIC_V4[29] = {
     0x43, 0x54, 0x42, 0x4e, 0x42, 0x44, 0x4c, 0x04,
     0x44, 0x63, 0x4d, 0x4d, 0x00, 0xd7, 0xe4, 0xf8,
     0x3d, 0xff, 0x7d, 0x40, 0x41, 0x82, 0xce, 0x1a,
@@ -31,14 +31,16 @@ static const unsigned char CTB_MAGIC_V4[29] = {
 };
 
 /* Legacy 29-byte CTBNBDL v3 (DcMixed2) header magic */
-static const unsigned char CTB_MAGIC_V3[29] = {
+static unsigned char CTB_MAGIC_V3[29] = {
     0x43, 0x54, 0x42, 0x4e, 0x42, 0x44, 0x4c, 0x03,
     0x44, 0x63, 0x4d, 0x4d, 0x00, 0xb0, 0x32, 0x7a,
     0x84, 0xb7, 0x45, 0x49, 0x2c, 0xb3, 0x9d, 0x77,
     0xc2, 0x82, 0x7e, 0x3a, 0x6f
 };
 
-static unsigned long cp_hash(cp_t c) {
+static unsigned long cp_hash(c)
+cp_t c;
+{
     unsigned long h;
     int i;
     h = 2166136261UL;
@@ -49,9 +51,11 @@ static unsigned long cp_hash(cp_t c) {
     return h;
 }
 
-static void occ_free(graph_t *g) {
+static int occ_free(g)
+graph_t * g;
+{
     size_t i;
-    if (!g->occ_buckets) return;
+    if (!g->occ_buckets) return 0;
     for (i = 0; i < g->occ_nbuckets; i++) {
         occ_entry_t *e = g->occ_buckets[i];
         while (e) {
@@ -66,7 +70,10 @@ static void occ_free(graph_t *g) {
     g->occ_nbuckets = 0;
 }
 
-static occ_entry_t *occ_find(const graph_t *g, cp_t c) {
+static occ_entry_t *occ_find(g, c)
+graph_t * g;
+cp_t c;
+{
     unsigned long h;
     size_t idx;
     occ_entry_t *e;
@@ -79,7 +86,11 @@ static occ_entry_t *occ_find(const graph_t *g, cp_t c) {
     return NULL;
 }
 
-static void occ_add(graph_t *g, cp_t c, size_t node_idx) {
+static int occ_add(g, c, node_idx)
+graph_t * g;
+cp_t c;
+size_t node_idx;
+{
     unsigned long h;
     size_t idx;
     occ_entry_t *e;
@@ -87,13 +98,13 @@ static void occ_add(graph_t *g, cp_t c, size_t node_idx) {
     idx = (size_t)(h % g->occ_nbuckets);
     for (e = g->occ_buckets[idx]; e; e = e->next) {
         if (e->hash == h && cp_eq(e->ch, c)) {
-            if (e->len > 0 && e->node_idxs[e->len - 1] == node_idx) return;
+            if (e->len > 0 && e->node_idxs[e->len - 1] == node_idx) return 0;
             break;
         }
     }
     if (!e) {
         e = (occ_entry_t *)calloc(1, sizeof(occ_entry_t));
-        if (!e) return;
+        if (!e) return 0;
         e->ch = c;
         e->hash = h;
         e->next = g->occ_buckets[idx];
@@ -102,31 +113,35 @@ static void occ_add(graph_t *g, cp_t c, size_t node_idx) {
     if (e->len >= e->cap) {
         size_t ncap = e->cap ? e->cap * 2 : 4;
         size_t *nn = (size_t *)realloc(e->node_idxs, ncap * sizeof(size_t));
-        if (!nn) return;
+        if (!nn) return 0;
         e->node_idxs = nn;
         e->cap = ncap;
     }
     e->node_idxs[e->len++] = node_idx;
 }
 
-static void occ_build(graph_t *g) {
+static int occ_build(g)
+graph_t * g;
+{
     size_t i, j;
     occ_free(g);
     g->occ_nbuckets = 262144;
     g->occ_buckets = (occ_entry_t **)calloc(g->occ_nbuckets, sizeof(occ_entry_t *));
     if (!g->occ_buckets) {
         g->occ_nbuckets = 0;
-        return;
+        return 0;
     }
     for (i = 0; i < g->count; i++) {
-        const graph_node_t *nd = &g->nodes[i];
+        graph_node_t *nd = &g->nodes[i];
         for (j = 0; j < nd->body_len; j++) {
             occ_add(g, nd->body[j], i);
         }
     }
 }
 
-void graph_init(graph_t *g) {
+int graph_init(g)
+graph_t * g;
+{
     g->nodes = NULL;
     g->count = 0;
     g->cap = 0;
@@ -137,7 +152,9 @@ void graph_init(graph_t *g) {
     g->occ_nbuckets = 0;
 }
 
-void graph_free(graph_t *g) {
+int graph_free(g)
+graph_t * g;
+{
     size_t i;
     occ_free(g);
     for (i = 0; i < g->count; i++) {
@@ -147,7 +164,10 @@ void graph_free(graph_t *g) {
     graph_init(g);
 }
 
-static void bloom_set(unsigned char bloom[8], cp_t c) {
+static int bloom_set(bloom, c)
+unsigned char bloom[8];
+cp_t c;
+{
     unsigned long h1;
     unsigned long h2;
     int i;
@@ -164,7 +184,12 @@ static void bloom_set(unsigned char bloom[8], cp_t c) {
     bloom[h2 >> 3] |= (unsigned char)(1U << (h2 & 7UL));
 }
 
-static int graph_add_node(graph_t *g, cp_t id, const cp_t *body, size_t body_len) {
+static int graph_add_node(g, id, body, body_len)
+graph_t * g;
+cp_t id;
+cp_t * body;
+size_t body_len;
+{
     cp_t *copy;
     size_t i;
     if (g->count >= g->cap) {
@@ -195,7 +220,10 @@ static int graph_add_node(graph_t *g, cp_t id, const cp_t *body, size_t body_len
     return 0;
 }
 
-static unsigned long read_be_u128_low(const unsigned char *p, int *overflow) {
+static unsigned long read_be_u128_low(p, overflow)
+unsigned char * p;
+int * overflow;
+{
     int i;
     unsigned long v;
     *overflow = 0;
@@ -209,7 +237,11 @@ static unsigned long read_be_u128_low(const unsigned char *p, int *overflow) {
     return v;
 }
 
-static int encode_b64_dc(const unsigned char *payload, size_t plen, cpbuf_t *out) {
+static int encode_b64_dc(payload, plen, out)
+unsigned char * payload;
+size_t plen;
+cpbuf_t * out;
+{
     size_t i;
     for (i = 0; i < plen; i += 3) {
         unsigned long b0;
@@ -236,13 +268,22 @@ static int encode_b64_dc(const unsigned char *payload, size_t plen, cpbuf_t *out
     return 0;
 }
 
-static int is_frame_type_byte(unsigned char b, int is_v4) {
+static int is_frame_type_byte(b, is_v4)
+unsigned char b;
+int is_v4;
+{
     if (is_v4) return (b & 0xC0) == 0x80;
     return b <= 4;
 }
 
-static int read_bin_frame(const unsigned char *buf, size_t len, size_t *pos,
-                          int is_v4, int keep_body, cpbuf_t *out) {
+static int read_bin_frame(buf, len, pos, is_v4, keep_body, out)
+unsigned char * buf;
+size_t len;
+size_t * pos;
+int is_v4;
+int keep_body;
+cpbuf_t * out;
+{
     size_t p;
     unsigned char btype;
     unsigned long plen;
@@ -308,8 +349,12 @@ static int read_bin_frame(const unsigned char *buf, size_t len, size_t *pos,
     return 0;
 }
 
-static int skip_digest(const unsigned char *buf, size_t len, size_t *pos,
-                       int is_v4) {
+static int skip_digest(buf, len, pos, is_v4)
+unsigned char * buf;
+size_t len;
+size_t * pos;
+int is_v4;
+{
     cp_t c;
     unsigned long n;
     if (dctf_decode_one(buf, len, pos, &c) != 0) return -1;
@@ -319,8 +364,14 @@ static int skip_digest(const unsigned char *buf, size_t len, size_t *pos,
     return read_bin_frame(buf, len, pos, is_v4, 0, NULL);
 }
 
-static int parse_section(graph_t *g, const unsigned char *buf, size_t len,
-                         size_t *pos, int is_v4, cpbuf_t *scratch) {
+static int parse_section(g, buf, len, pos, is_v4, scratch)
+graph_t * g;
+unsigned char * buf;
+size_t len;
+size_t * pos;
+int is_v4;
+cpbuf_t * scratch;
+{
     cp_t c;
     unsigned long n;
     size_t p2;
@@ -396,7 +447,11 @@ static int parse_section(graph_t *g, const unsigned char *buf, size_t len,
     }
 }
 
-int graph_load_file(graph_t *g, const char *path, int verbose) {
+int graph_load_file(g, path, verbose)
+graph_t * g;
+char * path;
+int verbose;
+{
     FILE *fp;
     long fsz;
     unsigned char *buf;
@@ -528,15 +583,21 @@ int graph_load_file(graph_t *g, const char *path, int verbose) {
     return 0;
 }
 
-static int node_cmp(const void *a, const void *b) {
-    const graph_node_t *na;
-    const graph_node_t *nb;
-    na = (const graph_node_t *)a;
-    nb = (const graph_node_t *)b;
+static int node_cmp(a, b)
+void * a;
+void * b;
+{
+    graph_node_t *na;
+    graph_node_t *nb;
+    na = (graph_node_t *)a;
+    nb = (graph_node_t *)b;
     return cp_cmp(na->id, nb->id);
 }
 
-static long graph_find_idx(const graph_t *g, cp_t id) {
+static long graph_find_idx(g, id)
+graph_t * g;
+cp_t id;
+{
     size_t lo;
     size_t hi;
     lo = 0;
@@ -553,7 +614,9 @@ static long graph_find_idx(const graph_t *g, cp_t id) {
     return -1;
 }
 
-void graph_finalize(graph_t *g) {
+int graph_finalize(g)
+graph_t * g;
+{
     size_t i;
     if (g->count > 1) {
         qsort(g->nodes, g->count, sizeof(graph_node_t), node_cmp);
@@ -595,7 +658,11 @@ void graph_finalize(graph_t *g) {
     occ_build(g);
 }
 
-const graph_node_t *graph_find(const graph_t *g, cp_t id, const cp_t *pin) {
+graph_node_t *graph_find(g, id, pin)
+graph_t * g;
+cp_t id;
+cp_t * pin;
+{
     long idx;
     if (pin && cp_cmp(id, *pin) > 0) return NULL;
     idx = graph_find_idx(g, id);
@@ -603,7 +670,12 @@ const graph_node_t *graph_find(const graph_t *g, cp_t id, const cp_t *pin) {
     return &g->nodes[idx];
 }
 
-int graph_resolve_source(const graph_t *g, cp_t subj, const cp_t *pin, cp_t *out_val_id) {
+int graph_resolve_source(g, subj, pin, out_val_id)
+graph_t * g;
+cp_t subj;
+cp_t * pin;
+cp_t * out_val_id;
+{
     unsigned long props[3];
     int pi;
     cp_t lim;
@@ -622,7 +694,7 @@ int graph_resolve_source(const graph_t *g, cp_t subj, const cp_t *pin, cp_t *out
         p_cp = cp_short(props[pi]);
 
         for (i = g->count; i > 0; i--) {
-            const graph_node_t *nd;
+            graph_node_t *nd;
             nd = &g->nodes[i - 1];
             if (cp_cmp(nd->id, lim) > 0) continue;
             if (nd->inactive) continue;
@@ -638,7 +710,7 @@ int graph_resolve_source(const graph_t *g, cp_t subj, const cp_t *pin, cp_t *out
         }
         if (found_attr) {
             for (i = g->count; i > 0; i--) {
-                const graph_node_t *nd;
+                graph_node_t *nd;
                 nd = &g->nodes[i - 1];
                 if (cp_cmp(nd->id, lim) > 0) continue;
                 if (nd->inactive) continue;
@@ -656,13 +728,20 @@ int graph_resolve_source(const graph_t *g, cp_t subj, const cp_t *pin, cp_t *out
     return -1;
 }
 
-static int expand_wasm_seq_rec(const graph_t *g, const cp_t *src, size_t src_len,
-                               const cp_t *pin, cpbuf_t *out, cp_t *stack,
+static int expand_wasm_seq_rec(graph_t *g, cp_t *src, size_t src_len,
+                               cp_t *pin, cpbuf_t *out, cp_t *stack,
                                int depth, int top);
 
-static int expand_wasm_rec(const graph_t *g, cp_t val_id, const cp_t *pin,
-                           cpbuf_t *out, cp_t *stack, int depth, int top) {
-    const graph_node_t *nd;
+static int expand_wasm_rec(g, val_id, pin, out, stack, depth, top)
+graph_t * g;
+cp_t val_id;
+cp_t * pin;
+cpbuf_t * out;
+cp_t * stack;
+int depth;
+int top;
+{
+    graph_node_t *nd;
     int s;
 
     if (depth > 64) return -1;
@@ -676,9 +755,16 @@ static int expand_wasm_rec(const graph_t *g, cp_t val_id, const cp_t *pin,
                                depth + 1, top);
 }
 
-static int expand_wasm_seq_rec(const graph_t *g, const cp_t *src, size_t src_len,
-                               const cp_t *pin, cpbuf_t *out, cp_t *stack,
-                               int depth, int top) {
+static int expand_wasm_seq_rec(g, src, src_len, pin, out, stack, depth, top)
+graph_t * g;
+cp_t * src;
+size_t src_len;
+cp_t * pin;
+cpbuf_t * out;
+cp_t * stack;
+int depth;
+int top;
+{
     size_t start;
     size_t end;
     size_t i;
@@ -713,18 +799,32 @@ static int expand_wasm_seq_rec(const graph_t *g, const cp_t *src, size_t src_len
     return 0;
 }
 
-int graph_expand_wasm(const graph_t *g, cp_t val_id, const cp_t *pin, cpbuf_t *out) {
+int graph_expand_wasm(g, val_id, pin, out)
+graph_t * g;
+cp_t val_id;
+cp_t * pin;
+cpbuf_t * out;
+{
     cp_t stack[65];
     return expand_wasm_rec(g, val_id, pin, out, stack, 0, 1);
 }
 
-int graph_expand_wasm_seq(const graph_t *g, const cp_t *src, size_t src_len,
-                          const cp_t *pin, cpbuf_t *out) {
+int graph_expand_wasm_seq(g, src, src_len, pin, out)
+graph_t * g;
+cp_t * src;
+size_t src_len;
+cp_t * pin;
+cpbuf_t * out;
+{
     cp_t stack[65];
     return expand_wasm_seq_rec(g, src, src_len, pin, out, stack, 0, 1);
 }
 
-static int body_eq(const graph_node_t *nd, const cp_t *b, size_t blen) {
+static int body_eq(nd, b, blen)
+graph_node_t * nd;
+cp_t * b;
+size_t blen;
+{
     size_t i;
     if (nd->body_len != blen) return 0;
     for (i = 0; i < blen; i++) {
@@ -733,7 +833,10 @@ static int body_eq(const graph_node_t *nd, const cp_t *b, size_t blen) {
     return 1;
 }
 
-static int body_contains(const graph_node_t *nd, cp_t target) {
+static int body_contains(nd, target)
+graph_node_t * nd;
+cp_t target;
+{
     size_t i;
     for (i = 0; i < nd->body_len; i++) {
         if (cp_eq(nd->body[i], target)) return 1;
@@ -741,12 +844,17 @@ static int body_contains(const graph_node_t *nd, cp_t target) {
     return 0;
 }
 
-int graph_handle_raw_query(const graph_t *g, const cp_t *req, size_t req_len, cpbuf_t *resp) {
+int graph_handle_raw_query(g, req, req_len, resp)
+graph_t * g;
+cp_t * req;
+size_t req_len;
+cpbuf_t * resp;
+{
     size_t p;
     unsigned long n;
     int has_pin;
     cp_t pin;
-    const cp_t *pin_ptr;
+    cp_t *pin_ptr;
 
     p = 0;
     has_pin = 0;
@@ -793,7 +901,7 @@ int graph_handle_raw_query(const graph_t *g, const cp_t *req, size_t req_len, cp
             if (cb_push(resp, cp_short(310UL)) != 0) return -1;
             first = 1;
             for (i = 0; i < g->count; i++) {
-                const graph_node_t *nd;
+                graph_node_t *nd;
                 nd = &g->nodes[i];
                 if (has_pin && cp_cmp(nd->id, pin) > 0) break;
                 if (body_eq(nd, req + bstart, bend - bstart)) {
@@ -806,7 +914,7 @@ int graph_handle_raw_query(const graph_t *g, const cp_t *req, size_t req_len, cp
         } else if (p + 2 <= req_len) {
             /* 1961 617 ID 600 618 -> string(body) or 316 */
             cp_t id;
-            const graph_node_t *nd;
+            graph_node_t *nd;
             id = req[p];
             nd = graph_find(g, id, pin_ptr);
             if (!nd) return cb_push(resp, cp_short(316UL));
@@ -893,7 +1001,7 @@ int graph_handle_raw_query(const graph_t *g, const cp_t *req, size_t req_len, cp
         {
             unsigned char qbloom[8];
             size_t r;
-            const occ_entry_t *best = NULL;
+            occ_entry_t *best = NULL;
             int missing = 0;
             size_t pos_idx = 0;
             size_t total_cands = g->count;
@@ -901,7 +1009,7 @@ int graph_handle_raw_query(const graph_t *g, const cp_t *req, size_t req_len, cp
             for (r = 0; r < req_chars.len; r++) {
                 bloom_set(qbloom, req_chars.data[r]);
                 if (g->occ_buckets) {
-                    const occ_entry_t *e = occ_find(g, req_chars.data[r]);
+                    occ_entry_t *e = occ_find(g, req_chars.data[r]);
                     if (!e) {
                         missing = 1;
                         break;
@@ -928,7 +1036,7 @@ int graph_handle_raw_query(const graph_t *g, const cp_t *req, size_t req_len, cp
                     pos_idx = i;
                 }
                 for (; pos_idx < total_cands && found < limit; pos_idx++) {
-                    const graph_node_t *nd;
+                    graph_node_t *nd;
                     int ok;
                     int bi;
                     nd = best ? &g->nodes[best->node_idxs[pos_idx]] : &g->nodes[pos_idx];

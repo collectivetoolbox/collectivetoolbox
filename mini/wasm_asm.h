@@ -1,3 +1,5 @@
+#ifndef DC_WASM_ASM_H
+#define DC_WASM_ASM_H
 /* SPDX-License-Identifier: AGPL-3.0-or-later */
 /*
  * This file is part of Collective Toolbox, a database and document workspace and utilities.
@@ -17,8 +19,6 @@
  * with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-#ifndef DC_WASM_ASM_H
-#define DC_WASM_ASM_H
 
 /* Minimal Dc Wasm source -> WebAssembly binary assembler.
  * Intercepts __ctb_capability_yield() by replacing it with an import
@@ -32,10 +32,6 @@
  * Sets *out_data_end to the end byte offset of packed active data segments.
  * Returns 0 on success, -1 on error.
  */
-int dc_assemble_wasm(const cp_t *src, size_t src_len,
-                     bytebuf_t *out,
-                     int *out_has_yield,
-                     unsigned long *out_data_end,
-                     int verbose);
+int dc_assemble_wasm();
 
 #endif

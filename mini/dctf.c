@@ -1,3 +1,4 @@
+#include <stdio.h>
 /* SPDX-License-Identifier: AGPL-3.0-or-later */
 /*
  * This file is part of Collective Toolbox, a database and document workspace and utilities.
@@ -17,19 +18,20 @@
  * with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include "dctf.h"
 
-cp_t cp_zero(void) {
+cp_t cp_zero() {
     cp_t r;
     int i;
     for (i = 0; i < 16; i++) r.b[i] = 0;
     return r;
 }
 
-cp_t cp_from_ulong(unsigned long v) {
+cp_t cp_from_ulong(v)
+unsigned long v;
+{
     cp_t r;
     int i;
     r = cp_zero();
@@ -40,15 +42,21 @@ cp_t cp_from_ulong(unsigned long v) {
     return r;
 }
 
-cp_t cp_short(unsigned long n) {
+cp_t cp_short(n)
+unsigned long n;
+{
     return cp_from_ulong(DC_SHORT_BASE + n);
 }
 
-cp_t cp_fmt(unsigned long n) {
+cp_t cp_fmt(n)
+unsigned long n;
+{
     return cp_from_ulong(DC_FMT_BASE + n);
 }
 
-int cp_is_zero(cp_t a) {
+int cp_is_zero(a)
+cp_t a;
+{
     int i;
     for (i = 0; i < 16; i++) {
         if (a.b[i] != 0) return 0;
@@ -56,7 +64,10 @@ int cp_is_zero(cp_t a) {
     return 1;
 }
 
-int cp_eq(cp_t a, cp_t b) {
+int cp_eq(a, b)
+cp_t a;
+cp_t b;
+{
     int i;
     for (i = 0; i < 16; i++) {
         if (a.b[i] != b.b[i]) return 0;
@@ -64,7 +75,10 @@ int cp_eq(cp_t a, cp_t b) {
     return 1;
 }
 
-int cp_cmp(cp_t a, cp_t b) {
+int cp_cmp(a, b)
+cp_t a;
+cp_t b;
+{
     int i;
     for (i = 15; i >= 0; i--) {
         if (a.b[i] < b.b[i]) return -1;
@@ -73,7 +87,9 @@ int cp_cmp(cp_t a, cp_t b) {
     return 0;
 }
 
-int cp_fits_ulong(cp_t a) {
+int cp_fits_ulong(a)
+cp_t a;
+{
     int i;
     int maxb;
     maxb = (int)sizeof(unsigned long);
@@ -83,7 +99,9 @@ int cp_fits_ulong(cp_t a) {
     return 1;
 }
 
-unsigned long cp_to_ulong(cp_t a) {
+unsigned long cp_to_ulong(a)
+cp_t a;
+{
     unsigned long v;
     int i;
     int maxb;
@@ -96,7 +114,10 @@ unsigned long cp_to_ulong(cp_t a) {
     return v;
 }
 
-int cp_is_short(cp_t a, unsigned long *out_n) {
+int cp_is_short(a, out_n)
+cp_t a;
+unsigned long * out_n;
+{
     unsigned long v;
     if (!cp_fits_ulong(a)) return 0;
     v = cp_to_ulong(a);
@@ -107,7 +128,10 @@ int cp_is_short(cp_t a, unsigned long *out_n) {
     return 0;
 }
 
-int cp_is_fmt(cp_t a, unsigned long *out_n) {
+int cp_is_fmt(a, out_n)
+cp_t a;
+unsigned long * out_n;
+{
     unsigned long v;
     if (!cp_fits_ulong(a)) return 0;
     v = cp_to_ulong(a);
@@ -118,7 +142,9 @@ int cp_is_fmt(cp_t a, unsigned long *out_n) {
     return 0;
 }
 
-int cp_is_sys(cp_t a) {
+int cp_is_sys(a)
+cp_t a;
+{
     int i;
     for (i = 5; i < 16; i++) {
         if (a.b[i] != 0) return 0;
@@ -126,7 +152,9 @@ int cp_is_sys(cp_t a) {
     return a.b[4] == 2;
 }
 
-int cp_bitlen(cp_t a) {
+int cp_bitlen(a)
+cp_t a;
+{
     int i;
     int bit;
     for (i = 15; i >= 0; i--) {
@@ -141,12 +169,18 @@ int cp_bitlen(cp_t a) {
     return 0;
 }
 
-int cp_get_bit(cp_t a, int bit) {
+int cp_get_bit(a, bit)
+cp_t a;
+int bit;
+{
     if (bit < 0 || bit >= 128) return 0;
     return (a.b[bit >> 3] >> (bit & 7)) & 1;
 }
 
-void cp_shl6_or(cp_t *a, unsigned int sixbits) {
+int cp_shl6_or(a, sixbits)
+cp_t * a;
+unsigned int sixbits;
+{
     int i;
     unsigned int carry;
     carry = sixbits & 0x3fU;
@@ -158,7 +192,9 @@ void cp_shl6_or(cp_t *a, unsigned int sixbits) {
     }
 }
 
-void cp_shr6(cp_t *a) {
+int cp_shr6(a)
+cp_t * a;
+{
     int i;
     for (i = 0; i < 15; i++) {
         a->b[i] = (unsigned char)((a->b[i] >> 6) | ((a->b[i + 1] & 0x3fU) << 2));
@@ -166,7 +202,10 @@ void cp_shr6(cp_t *a) {
     a->b[15] = (unsigned char)(a->b[15] >> 6);
 }
 
-void cp_print(cp_t a, FILE *fp) {
+int cp_print(a, fp)
+cp_t a;
+FILE * fp;
+{
     unsigned long n;
     if (cp_is_short(a, &n)) {
         fprintf(fp, "%lu", n);
@@ -191,7 +230,11 @@ void cp_print(cp_t a, FILE *fp) {
     }
 }
 
-void cp_print_seq(const cp_t *cps, size_t len, FILE *fp) {
+int cp_print_seq(cps, len, fp)
+cp_t * cps;
+size_t len;
+FILE * fp;
+{
     size_t i;
     for (i = 0; i < len; i++) {
         if (i > 0) fputc(' ', fp);
@@ -200,24 +243,33 @@ void cp_print_seq(const cp_t *cps, size_t len, FILE *fp) {
 }
 
 /* Dynamic byte buffer */
-void bb_init(bytebuf_t *b) {
+int bb_init(b)
+bytebuf_t * b;
+{
     b->data = NULL;
     b->len = 0;
     b->cap = 0;
 }
 
-void bb_free(bytebuf_t *b) {
+int bb_free(b)
+bytebuf_t * b;
+{
     free(b->data);
     b->data = NULL;
     b->len = 0;
     b->cap = 0;
 }
 
-void bb_clear(bytebuf_t *b) {
+int bb_clear(b)
+bytebuf_t * b;
+{
     b->len = 0;
 }
 
-int bb_reserve(bytebuf_t *b, size_t extra) {
+int bb_reserve(b, extra)
+bytebuf_t * b;
+size_t extra;
+{
     size_t need;
     size_t ncap;
     unsigned char *nd;
@@ -232,13 +284,20 @@ int bb_reserve(bytebuf_t *b, size_t extra) {
     return 0;
 }
 
-int bb_push(bytebuf_t *b, unsigned char c) {
+int bb_push(b, c)
+bytebuf_t * b;
+unsigned char c;
+{
     if (bb_reserve(b, 1) != 0) return -1;
     b->data[b->len++] = c;
     return 0;
 }
 
-int bb_append(bytebuf_t *b, const unsigned char *src, size_t n) {
+int bb_append(b, src, n)
+bytebuf_t * b;
+unsigned char * src;
+size_t n;
+{
     if (n == 0) return 0;
     if (bb_reserve(b, n) != 0) return -1;
     memcpy(b->data + b->len, src, n);
@@ -246,7 +305,10 @@ int bb_append(bytebuf_t *b, const unsigned char *src, size_t n) {
     return 0;
 }
 
-int bb_append_u32_le(bytebuf_t *b, unsigned long v) {
+int bb_append_u32_le(b, v)
+bytebuf_t * b;
+unsigned long v;
+{
     unsigned char tmp[4];
     tmp[0] = (unsigned char)(v & 0xffUL);
     tmp[1] = (unsigned char)((v >> 8) & 0xffUL);
@@ -255,7 +317,10 @@ int bb_append_u32_le(bytebuf_t *b, unsigned long v) {
     return bb_append(b, tmp, 4);
 }
 
-int bb_append_uleb(bytebuf_t *b, unsigned long v) {
+int bb_append_uleb(b, v)
+bytebuf_t * b;
+unsigned long v;
+{
     do {
         unsigned char byte;
         byte = (unsigned char)(v & 0x7fUL);
@@ -266,7 +331,10 @@ int bb_append_uleb(bytebuf_t *b, unsigned long v) {
     return 0;
 }
 
-int bb_append_sleb(bytebuf_t *b, long v) {
+int bb_append_sleb(b, v)
+bytebuf_t * b;
+long v;
+{
     int more;
     more = 1;
     while (more) {
@@ -283,7 +351,11 @@ int bb_append_sleb(bytebuf_t *b, long v) {
     return 0;
 }
 
-int bb_append_sleb_cp(bytebuf_t *b, int neg, cp_t mag) {
+int bb_append_sleb_cp(b, neg, mag)
+bytebuf_t * b;
+int neg;
+cp_t mag;
+{
     /* Encode signed 64-bit magnitude as SLEB128 via two's complement bytes */
     unsigned char val[16];
     int i;
@@ -331,24 +403,33 @@ int bb_append_sleb_cp(bytebuf_t *b, int neg, cp_t mag) {
 }
 
 /* Dynamic codepoint buffer */
-void cb_init(cpbuf_t *b) {
+int cb_init(b)
+cpbuf_t * b;
+{
     b->data = NULL;
     b->len = 0;
     b->cap = 0;
 }
 
-void cb_free(cpbuf_t *b) {
+int cb_free(b)
+cpbuf_t * b;
+{
     free(b->data);
     b->data = NULL;
     b->len = 0;
     b->cap = 0;
 }
 
-void cb_clear(cpbuf_t *b) {
+int cb_clear(b)
+cpbuf_t * b;
+{
     b->len = 0;
 }
 
-int cb_push(cpbuf_t *b, cp_t c) {
+int cb_push(b, c)
+cpbuf_t * b;
+cp_t c;
+{
     if (b->len >= b->cap) {
         size_t ncap;
         cp_t *nd;
@@ -362,7 +443,11 @@ int cb_push(cpbuf_t *b, cp_t c) {
     return 0;
 }
 
-int cb_append(cpbuf_t *b, const cp_t *src, size_t n) {
+int cb_append(b, src, n)
+cpbuf_t * b;
+cp_t * src;
+size_t n;
+{
     size_t i;
     if (n == 0) return 0;
     if (b->len + n > b->cap) {
@@ -381,7 +466,12 @@ int cb_append(cpbuf_t *b, const cp_t *src, size_t n) {
 }
 
 /* DcTF decoding */
-int dctf_decode_one(const unsigned char *buf, size_t len, size_t *pos, cp_t *out) {
+int dctf_decode_one(buf, len, pos, out)
+unsigned char * buf;
+size_t len;
+size_t * pos;
+cp_t * out;
+{
     size_t p;
     unsigned char b0;
     cp_t val;
@@ -442,7 +532,10 @@ int dctf_decode_one(const unsigned char *buf, size_t len, size_t *pos, cp_t *out
     }
 }
 
-int dctf_encode_one(cp_t c, bytebuf_t *out) {
+int dctf_encode_one(c, out)
+cp_t c;
+bytebuf_t * out;
+{
     int blen;
     int n;
     blen = cp_bitlen(c);
@@ -511,7 +604,11 @@ int dctf_encode_one(cp_t c, bytebuf_t *out) {
     return -1;
 }
 
-int dctf_decode_all(const unsigned char *buf, size_t len, cpbuf_t *out) {
+int dctf_decode_all(buf, len, out)
+unsigned char * buf;
+size_t len;
+cpbuf_t * out;
+{
     size_t pos;
     pos = 0;
     while (pos < len) {
@@ -522,7 +619,11 @@ int dctf_decode_all(const unsigned char *buf, size_t len, cpbuf_t *out) {
     return 0;
 }
 
-int dctf_encode_all(const cp_t *cps, size_t len, bytebuf_t *out) {
+int dctf_encode_all(cps, len, out)
+cp_t * cps;
+size_t len;
+bytebuf_t * out;
+{
     size_t i;
     for (i = 0; i < len; i++) {
         if (dctf_encode_one(cps[i], out) != 0) return -1;
@@ -530,7 +631,13 @@ int dctf_encode_all(const cp_t *cps, size_t len, bytebuf_t *out) {
     return 0;
 }
 
-int dc_read_number(const cp_t *cps, size_t len, size_t *pos, int *neg, cp_t *mag) {
+int dc_read_number(cps, len, pos, neg, mag)
+cp_t * cps;
+size_t len;
+size_t * pos;
+int * neg;
+cp_t * mag;
+{
     size_t p;
     unsigned long n;
     cp_t val;
@@ -563,7 +670,11 @@ int dc_read_number(const cp_t *cps, size_t len, size_t *pos, int *neg, cp_t *mag
     return 0;
 }
 
-int dc_write_number(cp_t mag, int neg, cpbuf_t *out) {
+int dc_write_number(mag, neg, out)
+cp_t mag;
+int neg;
+cpbuf_t * out;
+{
     unsigned char digits[24];
     int nd;
     int i;
@@ -587,11 +698,18 @@ int dc_write_number(cp_t mag, int neg, cpbuf_t *out) {
     return cb_push(out, cp_short(7));
 }
 
-int dc_write_ulong(unsigned long v, cpbuf_t *out) {
+int dc_write_ulong(v, out)
+unsigned long v;
+cpbuf_t * out;
+{
     return dc_write_number(cp_from_ulong(v), 0, out);
 }
 
-int dc_write_string(const cp_t *raw, size_t raw_len, cpbuf_t *out) {
+int dc_write_string(raw, raw_len, out)
+cp_t * raw;
+size_t raw_len;
+cpbuf_t * out;
+{
     size_t i;
     if (cb_push(out, cp_short(260)) != 0) return -1;
     if (cb_push(out, cp_short(262)) != 0) return -1;
@@ -607,7 +725,12 @@ int dc_write_string(const cp_t *raw, size_t raw_len, cpbuf_t *out) {
     return cb_push(out, cp_short(261));
 }
 
-int dc_read_string(const cp_t *cps, size_t len, size_t *pos, cpbuf_t *out) {
+int dc_read_string(cps, len, pos, out)
+cp_t * cps;
+size_t len;
+size_t * pos;
+cpbuf_t * out;
+{
     size_t p;
     unsigned long n;
     p = *pos;

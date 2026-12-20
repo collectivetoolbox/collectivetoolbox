@@ -1,3 +1,4 @@
+#include <stdio.h>
 /* SPDX-License-Identifier: AGPL-3.0-or-later */
 /*
  * This file is part of Collective Toolbox, a database and document workspace and utilities.
@@ -17,7 +18,6 @@
  * with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include "host.h"
@@ -32,32 +32,42 @@ typedef struct active_ctx {
     wasm_instance *inst;
     int heap_global_idx;
     unsigned long data_end;
-    const char *label;
+    char *label;
     int error;
     struct active_ctx *prev;
 } active_ctx_t;
 
 static active_ctx_t *g_ctx = NULL;
 
-static unsigned long align8(unsigned long x) {
+static unsigned long align8(x)
+unsigned long x;
+{
     return (x + 7UL) & ~7UL;
 }
 
-static unsigned long read_u32_le(const unsigned char *p) {
+static unsigned long read_u32_le(p)
+unsigned char * p;
+{
     return (unsigned long)p[0] |
            ((unsigned long)p[1] << 8) |
            ((unsigned long)p[2] << 16) |
            ((unsigned long)p[3] << 24);
 }
 
-static void write_u32_le(unsigned char *p, unsigned long v) {
+static int write_u32_le(p, v)
+unsigned char * p;
+unsigned long v;
+{
     p[0] = (unsigned char)(v & 0xffUL);
     p[1] = (unsigned char)((v >> 8) & 0xffUL);
     p[2] = (unsigned char)((v >> 16) & 0xffUL);
     p[3] = (unsigned char)((v >> 24) & 0xffUL);
 }
 
-static int ensure_mem(wasm_instance *inst, unsigned long need) {
+static int ensure_mem(inst, need)
+wasm_instance * inst;
+unsigned long need;
+{
     size_t pages;
     size_t new_size;
     unsigned char *nd;
@@ -77,7 +87,10 @@ static int ensure_mem(wasm_instance *inst, unsigned long need) {
     return 0;
 }
 
-static int find_global_export(wasm_module *mod, const char *name) {
+static int find_global_export(mod, name)
+wasm_module * mod;
+char * name;
+{
     int i;
     for (i = 0; i < mod->export_count; i++) {
         if (mod->exports[i].kind == ext_global &&
@@ -88,17 +101,26 @@ static int find_global_export(wasm_module *mod, const char *name) {
     return -1;
 }
 
-static unsigned long get_heap_ptr(active_ctx_t *ctx) {
+static unsigned long get_heap_ptr(ctx)
+active_ctx_t * ctx;
+{
     if (ctx->heap_global_idx < 0) return 0UL;
     return (unsigned long)(uint32_t)ctx->inst->globals[ctx->heap_global_idx].val.i32;
 }
 
-static void set_heap_ptr(active_ctx_t *ctx, unsigned long v) {
-    if (ctx->heap_global_idx < 0) return;
+static int set_heap_ptr(ctx, v)
+active_ctx_t * ctx;
+unsigned long v;
+{
+    if (ctx->heap_global_idx < 0) return 0;
     ctx->inst->globals[ctx->heap_global_idx].val.i32 = (int32_t)(uint32_t)v;
 }
 
-static int write_file_bytes(const char *path, const unsigned char *data, size_t len) {
+static int write_file_bytes(path, data, len)
+char * path;
+unsigned char * data;
+size_t len;
+{
     FILE *fp;
     fp = fopen(path, "wb");
     if (!fp) return -1;
@@ -110,7 +132,10 @@ static int write_file_bytes(const char *path, const unsigned char *data, size_t 
     return 0;
 }
 
-static int parse_hex_line(const char *s, bytebuf_t *out) {
+static int parse_hex_line(s, out)
+char * s;
+bytebuf_t * out;
+{
     int hi;
     hi = -1;
     while (*s) {
@@ -131,8 +156,11 @@ static int parse_hex_line(const char *s, bytebuf_t *out) {
     return (hi < 0) ? 0 : -1;
 }
 
-static int prompt_interactive_answer(const cp_t *req_cps, size_t req_len,
-                                     bytebuf_t *reply_bytes) {
+static int prompt_interactive_answer(req_cps, req_len, reply_bytes)
+cp_t * req_cps;
+size_t req_len;
+bytebuf_t * reply_bytes;
+{
     char line[4096];
     fprintf(stderr, "\n[interactive] host request (%lu codepoints):\n  ",
             (unsigned long)req_len);
@@ -150,7 +178,10 @@ static int prompt_interactive_answer(const cp_t *req_cps, size_t req_len,
     return parse_hex_line(line, reply_bytes);
 }
 
-static int is_error_frame(const cp_t *cps, size_t len) {
+static int is_error_frame(cps, len)
+cp_t * cps;
+size_t len;
+{
     unsigned long a, b;
     if (len >= 2 && cp_is_short(cps[0], &a) && a == 552UL &&
         cp_is_short(cps[len - 1], &b) && b == 553UL) {
@@ -159,9 +190,13 @@ static int is_error_frame(const cp_t *cps, size_t len) {
     return 0;
 }
 
-static unsigned long memo_hash(unsigned char kind,
-                               const unsigned char *a, size_t a_len,
-                               const unsigned char *b, size_t b_len) {
+static unsigned long memo_hash(kind, a, a_len, b, b_len)
+unsigned char kind;
+unsigned char * a;
+size_t a_len;
+unsigned char * b;
+size_t b_len;
+{
     unsigned long h;
     size_t i;
     h = 2166136261UL;
@@ -180,9 +215,11 @@ static unsigned long memo_hash(unsigned char kind,
     return h;
 }
 
-static void memo_free(dc_host_t *h) {
+static int memo_free(h)
+dc_host_t * h;
+{
     size_t i;
-    if (!h->memo_buckets) return;
+    if (!h->memo_buckets) return 0;
     for (i = 0; i < h->memo_nbuckets; i++) {
         memo_entry_t *e = h->memo_buckets[i];
         while (e) {
@@ -199,10 +236,15 @@ static void memo_free(dc_host_t *h) {
     h->memo_nbuckets = 0;
 }
 
-static int memo_lookup(dc_host_t *h, unsigned char kind,
-                       const unsigned char *a, size_t a_len,
-                       const unsigned char *b, size_t b_len,
-                       bytebuf_t *out) {
+static int memo_lookup(h, kind, a, a_len, b, b_len, out)
+dc_host_t * h;
+unsigned char kind;
+unsigned char * a;
+size_t a_len;
+unsigned char * b;
+size_t b_len;
+bytebuf_t * out;
+{
     unsigned long hash;
     size_t idx;
     memo_entry_t *e;
@@ -226,10 +268,16 @@ static int memo_lookup(dc_host_t *h, unsigned char kind,
     return 0;
 }
 
-static void memo_insert(dc_host_t *h, unsigned char kind,
-                        const unsigned char *a, size_t a_len,
-                        const unsigned char *b, size_t b_len,
-                        const unsigned char *val, size_t val_len) {
+static int memo_insert(h, kind, a, a_len, b, b_len, val, val_len)
+dc_host_t * h;
+unsigned char kind;
+unsigned char * a;
+size_t a_len;
+unsigned char * b;
+size_t b_len;
+unsigned char * val;
+size_t val_len;
+{
     unsigned long hash;
     size_t idx;
     memo_entry_t *e;
@@ -238,7 +286,7 @@ static void memo_insert(dc_host_t *h, unsigned char kind,
         h->memo_buckets = (memo_entry_t **)calloc(h->memo_nbuckets, sizeof(memo_entry_t *));
         if (!h->memo_buckets) {
             h->memo_nbuckets = 0;
-            return;
+            return 0;
         }
     }
     hash = memo_hash(kind, a, a_len, b, b_len);
@@ -248,11 +296,11 @@ static void memo_insert(dc_host_t *h, unsigned char kind,
             e->a_len == a_len && e->b_len == b_len &&
             (a_len == 0 || memcmp(e->a, a, a_len) == 0) &&
             (b_len == 0 || memcmp(e->b, b, b_len) == 0)) {
-            return;
+            return 0;
         }
     }
     e = (memo_entry_t *)calloc(1, sizeof(memo_entry_t));
-    if (!e) return;
+    if (!e) return 0;
     e->kind = kind;
     e->hash = hash;
     e->a_len = a_len;
@@ -260,17 +308,17 @@ static void memo_insert(dc_host_t *h, unsigned char kind,
     e->val_len = val_len;
     if (a_len > 0) {
         e->a = (unsigned char *)malloc(a_len);
-        if (!e->a) { free(e); return; }
+        if (!e->a) { free(e); return 0; }
         memcpy(e->a, a, a_len);
     }
     if (b_len > 0) {
         e->b = (unsigned char *)malloc(b_len);
-        if (!e->b) { free(e->a); free(e); return; }
+        if (!e->b) { free(e->a); free(e); return 0; }
         memcpy(e->b, b, b_len);
     }
     if (val_len > 0) {
         e->val = (unsigned char *)malloc(val_len);
-        if (!e->val) { free(e->a); free(e->b); free(e); return; }
+        if (!e->val) { free(e->a); free(e->b); free(e); return 0; }
         memcpy(e->val, val, val_len);
     }
     e->next = h->memo_buckets[idx];
@@ -278,15 +326,18 @@ static void memo_insert(dc_host_t *h, unsigned char kind,
 }
 
 static int host_run_wasm_module(dc_host_t *h,
-                                const char *label,
+                                char *label,
                                 wasm_module *mod,
                                 unsigned long data_end,
-                                const unsigned char *in_bytes, size_t in_len,
+                                unsigned char *in_bytes, size_t in_len,
                                 bytebuf_t *out_bytes);
 
-static int service_request(dc_host_t *h,
-                           const unsigned char *req_bytes, size_t req_len,
-                           bytebuf_t *reply_bytes) {
+static int service_request(h, req_bytes, req_len, reply_bytes)
+dc_host_t * h;
+unsigned char * req_bytes;
+size_t req_len;
+bytebuf_t * reply_bytes;
+{
     cpbuf_t req_cps;
     cpbuf_t resp_cps;
     size_t p;
@@ -487,7 +538,11 @@ static int service_request(dc_host_t *h,
     return rc;
 }
 
-static int place_reply(active_ctx_t *ctx, const unsigned char *reply, size_t reply_len) {
+static int place_reply(ctx, reply, reply_len)
+active_ctx_t * ctx;
+unsigned char * reply;
+size_t reply_len;
+{
     unsigned long in_ptr, in_len, out_ptr, out_len;
     unsigned long cur_heap, base, new_ptr;
 
@@ -517,15 +572,19 @@ static int place_reply(active_ctx_t *ctx, const unsigned char *reply, size_t rep
     return 0;
 }
 
-static wasm_val host_capability_yield(wasm_instance *inst, wasm_val *args, int argc) {
+static wasm_val host_capability_yield(inst, args, argc)
+wasm_instance * inst;
+wasm_val * args;
+int argc;
+{
     active_ctx_t *ctx;
     unsigned long out_ptr, out_len;
     bytebuf_t reply;
     wasm_val r;
 
-    (void)inst;
-    (void)args;
-    (void)argc;
+    inst;
+    args;
+    argc;
     r.type = val_i32;
     r.val.i32 = 0;
 
@@ -562,7 +621,10 @@ static wasm_val host_capability_yield(wasm_instance *inst, wasm_val *args, int a
     return r;
 }
 
-void host_init(dc_host_t *h, const graph_t *g) {
+int host_init(h, g)
+dc_host_t * h;
+graph_t * g;
+{
     memset(h, 0, sizeof(*h));
     h->graph = g;
     h->max_depth = 16;
@@ -571,7 +633,9 @@ void host_init(dc_host_t *h, const graph_t *g) {
     bb_init(&h->active_query_wasm);
 }
 
-void host_free(dc_host_t *h) {
+int host_free(h)
+dc_host_t * h;
+{
     if (h->verbose) {
         fprintf(stderr, "[memo] hits=%lu misses=%lu\n",
                 h->memo_hits, h->memo_misses);
@@ -583,12 +647,15 @@ void host_free(dc_host_t *h) {
     h->active_query_mod = NULL;
 }
 
-static int host_run_wasm_module(dc_host_t *h,
-                                const char *label,
-                                wasm_module *mod,
-                                unsigned long data_end,
-                                const unsigned char *in_bytes, size_t in_len,
-                                bytebuf_t *out_bytes) {
+static int host_run_wasm_module(h, label, mod, data_end, in_bytes, in_len, out_bytes)
+dc_host_t * h;
+char * label;
+wasm_module * mod;
+unsigned long data_end;
+unsigned char * in_bytes;
+size_t in_len;
+bytebuf_t * out_bytes;
+{
     wasm_instance *inst;
     wasm_err err;
     int step_fn;
@@ -747,12 +814,16 @@ static int host_run_wasm_module(dc_host_t *h,
     return rc;
 }
 
-int host_run_wasm_binary(dc_host_t *h,
-                         const char *label,
-                         const unsigned char *wasm_bytes, size_t wasm_len,
-                         unsigned long data_end,
-                         const unsigned char *in_bytes, size_t in_len,
-                         bytebuf_t *out_bytes) {
+int host_run_wasm_binary(h, label, wasm_bytes, wasm_len, data_end, in_bytes, in_len, out_bytes)
+dc_host_t * h;
+char * label;
+unsigned char * wasm_bytes;
+size_t wasm_len;
+unsigned long data_end;
+unsigned char * in_bytes;
+size_t in_len;
+bytebuf_t * out_bytes;
+{
     wasm_module *mod;
     wasm_err err;
     int rc;
@@ -772,11 +843,15 @@ int host_run_wasm_binary(dc_host_t *h,
     return rc;
 }
 
-int host_run_wasm_source(dc_host_t *h,
-                         const char *label,
-                         const cp_t *src, size_t src_len,
-                         const unsigned char *in_bytes, size_t in_len,
-                         bytebuf_t *out_bytes) {
+int host_run_wasm_source(h, label, src, src_len, in_bytes, in_len, out_bytes)
+dc_host_t * h;
+char * label;
+cp_t * src;
+size_t src_len;
+unsigned char * in_bytes;
+size_t in_len;
+bytebuf_t * out_bytes;
+{
     bytebuf_t wasm;
     int has_yield;
     unsigned long data_end;
@@ -805,7 +880,11 @@ int host_run_wasm_source(dc_host_t *h,
     return rc;
 }
 
-static int resolve_and_expand_fmt(dc_host_t *h, unsigned long fmt_num, cpbuf_t *out) {
+static int resolve_and_expand_fmt(h, fmt_num, out)
+dc_host_t * h;
+unsigned long fmt_num;
+cpbuf_t * out;
+{
     cp_t val_id;
     if (graph_resolve_source(h->graph, cp_fmt(fmt_num), NULL, &val_id) != 0) {
         fprintf(stderr, "host error: cannot resolve f%lu\n", fmt_num);
@@ -814,13 +893,16 @@ static int resolve_and_expand_fmt(dc_host_t *h, unsigned long fmt_num, cpbuf_t *
     return graph_expand_wasm(h->graph, val_id, NULL, out);
 }
 
-static int build_bundle_wrapper(cp_t r_cp, cpbuf_t *out) {
+static int build_bundle_wrapper(r_cp, out)
+cp_t r_cp;
+cpbuf_t * out;
+{
     /* 2192 316 2203 518 316 2576 f203 270 "step" 271
      * 2205 2576 f203 270 "input" 271 2211 R 2202 316 270 "input" 271
      * 2212 2204 2193
      */
-    const char *s_step = "step";
-    const char *s_input = "input";
+    char *s_step = "step";
+    char *s_input = "input";
     int i;
     cb_push(out, cp_short(2192)); cb_push(out, cp_short(316));
     cb_push(out, cp_short(2203)); cb_push(out, cp_short(518));
@@ -840,7 +922,9 @@ static int build_bundle_wrapper(cp_t r_cp, cpbuf_t *out) {
     return 0;
 }
 
-int host_ensure_active_query(dc_host_t *h) {
+int host_ensure_active_query(h)
+dc_host_t * h;
+{
     cpbuf_t bundler_src, compiler_src;
     bytebuf_t bundler_wasm, compiler_wasm;
     bytebuf_t stage_in[2];
@@ -1016,10 +1100,14 @@ done:
     return rc;
 }
 
-int host_run_document(dc_host_t *h,
-                      const unsigned char *doc_bytes, size_t doc_len,
-                      const unsigned char *doc_input, size_t doc_input_len,
-                      bytebuf_t *doc_output) {
+int host_run_document(h, doc_bytes, doc_len, doc_input, doc_input_len, doc_output)
+dc_host_t * h;
+unsigned char * doc_bytes;
+size_t doc_len;
+unsigned char * doc_input;
+size_t doc_input_len;
+bytebuf_t * doc_output;
+{
     cp_t kernel_val;
     cpbuf_t kernel_src;
     bytebuf_t kernel_out;

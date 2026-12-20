@@ -1,3 +1,4 @@
+#include <stdio.h>
 /* SPDX-License-Identifier: AGPL-3.0-or-later */
 /*
  * This file is part of Collective Toolbox, a database and document workspace and utilities.
@@ -17,7 +18,6 @@
  * with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include "wasm_asm.h"
@@ -83,14 +83,18 @@ typedef struct {
     int yield_type_idx; /* type index of ()->(), or -1 */
 } asm_mod_t;
 
-static void mod_init(asm_mod_t *m) {
+static int mod_init(m)
+asm_mod_t * m;
+{
     memset(m, 0, sizeof(*m));
     m->data_cursor = 32UL;
     m->yield_func_idx = -1;
     m->yield_type_idx = -1;
 }
 
-static void mod_free(asm_mod_t *m) {
+static int mod_free(m)
+asm_mod_t * m;
+{
     int i;
     for (i = 0; i < m->ndatas; i++) free(m->datas[i].bytes);
     free(m->types);
@@ -100,7 +104,10 @@ static void mod_free(asm_mod_t *m) {
     mod_init(m);
 }
 
-static int parse_valtype(cp_t c, unsigned char *out) {
+static int parse_valtype(c, out)
+cp_t c;
+unsigned char * out;
+{
     unsigned long n;
     if (!cp_is_fmt(c, &n)) return -1;
     if (n == 208UL) { *out = 0x7f; return 0; } /* i32 */
@@ -111,15 +118,26 @@ static int parse_valtype(cp_t c, unsigned char *out) {
     return -1;
 }
 
-static int is_short(const cp_t *src, size_t len, size_t pos, unsigned long expected) {
+static int is_short(src, len, pos, expected)
+cp_t * src;
+size_t len;
+size_t pos;
+unsigned long expected;
+{
     unsigned long n;
     if (pos >= len) return 0;
     return cp_is_short(src[pos], &n) && n == expected;
 }
 
-static int read_name(const cp_t *src, size_t len, size_t *pos,
-                     char *out_name, size_t max_name,
-                     int *has_type, unsigned char *out_type) {
+static int read_name(src, len, pos, out_name, max_name, has_type, out_type)
+cp_t * src;
+size_t len;
+size_t * pos;
+char * out_name;
+size_t max_name;
+int * has_type;
+unsigned char * out_type;
+{
     size_t p;
     size_t ni;
     unsigned char vt;
@@ -146,7 +164,9 @@ static int read_name(const cp_t *src, size_t len, size_t *pos,
     return 0;
 }
 
-static int b64_digit(cp_t c) {
+static int b64_digit(c)
+cp_t c;
+{
     unsigned long n;
     if (!cp_is_short(c, &n)) return -1;
     if (n >= 127UL && n <= 190UL) return (int)(n - 127UL);
@@ -154,8 +174,13 @@ static int b64_digit(cp_t c) {
     return -1;
 }
 
-static int read_binary_member(const cp_t *src, size_t len, size_t *pos,
-                              unsigned char **out_bytes, size_t *out_len) {
+static int read_binary_member(src, len, pos, out_bytes, out_len)
+cp_t * src;
+size_t len;
+size_t * pos;
+unsigned char ** out_bytes;
+size_t * out_len;
+{
     size_t p;
     int neg;
     cp_t plen_cp;
@@ -210,8 +235,13 @@ static int read_binary_member(const cp_t *src, size_t len, size_t *pos,
     return 0;
 }
 
-static int add_type(asm_mod_t *m, const unsigned char *params, int nparams,
-                    const unsigned char *results, int nresults) {
+static int add_type(m, params, nparams, results, nresults)
+asm_mod_t * m;
+unsigned char * params;
+int nparams;
+unsigned char * results;
+int nresults;
+{
     int i;
     for (i = 0; i < m->ntypes; i++) {
         asm_type_t *t;
@@ -243,7 +273,10 @@ static int add_type(asm_mod_t *m, const unsigned char *params, int nparams,
     return m->ntypes++;
 }
 
-static int add_global(asm_mod_t *m, asm_global_t g) {
+static int add_global(m, g)
+asm_mod_t * m;
+asm_global_t g;
+{
     if (m->nglobals >= m->cap_globals) {
         int nc;
         asm_global_t *ng;
@@ -257,7 +290,12 @@ static int add_global(asm_mod_t *m, asm_global_t g) {
     return m->nglobals++;
 }
 
-static int add_data(asm_mod_t *m, unsigned long offset, unsigned char *bytes, size_t len) {
+static int add_data(m, offset, bytes, len)
+asm_mod_t * m;
+unsigned long offset;
+unsigned char * bytes;
+size_t len;
+{
     if (m->ndatas >= m->cap_datas) {
         int nc;
         asm_data_t *nd;
@@ -273,7 +311,10 @@ static int add_data(asm_mod_t *m, unsigned long offset, unsigned char *bytes, si
     return m->ndatas++;
 }
 
-static int add_func(asm_mod_t *m, asm_func_t f) {
+static int add_func(m, f)
+asm_mod_t * m;
+asm_func_t f;
+{
     if (m->nfuncs >= m->cap_funcs) {
         int nc;
         asm_func_t *nf;
@@ -287,7 +328,10 @@ static int add_func(asm_mod_t *m, asm_func_t f) {
     return m->nfuncs++;
 }
 
-static int find_global(const asm_mod_t *m, const char *name) {
+static int find_global(m, name)
+asm_mod_t * m;
+char * name;
+{
     int i;
     for (i = 0; i < m->nglobals; i++) {
         if (strcmp(m->globals[i].name, name) == 0) return i;
@@ -295,7 +339,10 @@ static int find_global(const asm_mod_t *m, const char *name) {
     return -1;
 }
 
-static int find_func_wasm_idx(const asm_mod_t *m, const char *name) {
+static int find_func_wasm_idx(m, name)
+asm_mod_t * m;
+char * name;
+{
     int i;
     int shift;
     shift = (m->yield_func_idx >= 0) ? 1 : 0;
@@ -310,13 +357,19 @@ static int find_func_wasm_idx(const asm_mod_t *m, const char *name) {
     return -1;
 }
 
-static int map_func_num_idx(const asm_mod_t *m, unsigned long orig_idx) {
+static int map_func_num_idx(m, orig_idx)
+asm_mod_t * m;
+unsigned long orig_idx;
+{
     if (m->yield_func_idx < 0) return (int)orig_idx;
     if ((int)orig_idx == m->yield_func_idx) return 0;
     return (int)orig_idx + 1;
 }
 
-static int fits_i32(int neg, cp_t mag) {
+static int fits_i32(neg, mag)
+int neg;
+cp_t mag;
+{
     unsigned long v;
     if (!cp_fits_ulong(mag)) return 0;
     v = cp_to_ulong(mag);
@@ -324,20 +377,32 @@ static int fits_i32(int neg, cp_t mag) {
     return v <= 0x80000000UL;
 }
 
-static int write_section(bytebuf_t *out, unsigned char id, const bytebuf_t *payload) {
+static int write_section(out, id, payload)
+bytebuf_t * out;
+unsigned char id;
+bytebuf_t * payload;
+{
     if (bb_push(out, id) != 0) return -1;
     if (bb_append_uleb(out, (unsigned long)payload->len) != 0) return -1;
     return bb_append(out, payload->data, payload->len);
 }
 
-static int write_wasm_name(bytebuf_t *out, const char *s) {
+static int write_wasm_name(out, s)
+bytebuf_t * out;
+char * s;
+{
     size_t l;
     l = strlen(s);
     if (bb_append_uleb(out, (unsigned long)l) != 0) return -1;
-    return bb_append(out, (const unsigned char *)s, l);
+    return bb_append(out, (unsigned char *)s, l);
 }
 
-static int emit_num_uleb(const cp_t *src, size_t len, size_t *pos, bytebuf_t *out) {
+static int emit_num_uleb(src, len, pos, out)
+cp_t * src;
+size_t len;
+size_t * pos;
+bytebuf_t * out;
+{
     int neg;
     cp_t mag;
     if (dc_read_number(src, len, pos, &neg, &mag) != 0) return -1;
@@ -345,14 +410,24 @@ static int emit_num_uleb(const cp_t *src, size_t len, size_t *pos, bytebuf_t *ou
     return bb_append_uleb(out, cp_to_ulong(mag));
 }
 
-static int emit_num_sleb(const cp_t *src, size_t len, size_t *pos, bytebuf_t *out) {
+static int emit_num_sleb(src, len, pos, out)
+cp_t * src;
+size_t len;
+size_t * pos;
+bytebuf_t * out;
+{
     int neg;
     cp_t mag;
     if (dc_read_number(src, len, pos, &neg, &mag) != 0) return -1;
     return bb_append_sleb_cp(out, neg, mag);
 }
 
-static int emit_memarg(const cp_t *src, size_t len, size_t *pos, bytebuf_t *out) {
+static int emit_memarg(src, len, pos, out)
+cp_t * src;
+size_t len;
+size_t * pos;
+bytebuf_t * out;
+{
     int neg;
     cp_t mem_idx, align_exp, offset;
     if (dc_read_number(src, len, pos, &neg, &mem_idx) != 0) return -1;
@@ -366,8 +441,13 @@ static int emit_memarg(const cp_t *src, size_t len, size_t *pos, bytebuf_t *out)
     return bb_append_uleb(out, cp_to_ulong(offset));
 }
 
-static int emit_func_body(const asm_mod_t *m, const asm_func_t *f,
-                          const cp_t *src, size_t len, bytebuf_t *code) {
+static int emit_func_body(m, f, src, len, code)
+asm_mod_t * m;
+asm_func_t * f;
+cp_t * src;
+size_t len;
+bytebuf_t * code;
+{
     size_t p;
     /* locals */
     if (bb_append_uleb(code, (unsigned long)f->nlocals) != 0) return -1;
@@ -519,12 +599,12 @@ static int emit_func_body(const asm_mod_t *m, const asm_func_t *f,
                 break;
             }
 
-            case 0x41: /* i32.const */
-            case 0x42: /* i64.const */
+            case 0x41: /* i32.*/
+            case 0x42: /* i64.*/
                 if (emit_num_sleb(src, len, &p, code) != 0) return -1;
                 break;
 
-            case 0x43: { /* f32.const (4-byte LE bit pattern) */
+            case 0x43: { /* f32.(4-byte LE bit pattern) */
                 int neg;
                 cp_t mag;
                 if (dc_read_number(src, len, &p, &neg, &mag) != 0) return -1;
@@ -532,7 +612,7 @@ static int emit_func_body(const asm_mod_t *m, const asm_func_t *f,
                 break;
             }
 
-            case 0x44: { /* f64.const (8-byte LE bit pattern) */
+            case 0x44: { /* f64.(8-byte LE bit pattern) */
                 int neg;
                 cp_t mag;
                 if (dc_read_number(src, len, &p, &neg, &mag) != 0) return -1;
@@ -583,7 +663,7 @@ static int emit_func_body(const asm_mod_t *m, const asm_func_t *f,
             if (sub <= 11UL || sub == 92UL || sub == 93UL) {
                 if (emit_memarg(src, len, &p, code) != 0) return -1;
             } else if (sub == 12UL || sub == 13UL) {
-                /* v128.const / i8x16.shuffle: 16 bytes */
+                /* v128./ i8x16.shuffle: 16 bytes */
                 int neg;
                 cp_t mag;
                 if (dc_read_number(src, len, &p, &neg, &mag) != 0) return -1;
@@ -600,11 +680,14 @@ static int emit_func_body(const asm_mod_t *m, const asm_func_t *f,
     return bb_push(code, 0x0b);
 }
 
-int dc_assemble_wasm(const cp_t *src, size_t src_len,
-                     bytebuf_t *out,
-                     int *out_has_yield,
-                     unsigned long *out_data_end,
-                     int verbose) {
+int dc_assemble_wasm(src, src_len, out, out_has_yield, out_data_end, verbose)
+cp_t * src;
+size_t src_len;
+bytebuf_t * out;
+int * out_has_yield;
+unsigned long * out_data_end;
+int verbose;
+{
     asm_mod_t m;
     size_t p;
     int i;
@@ -911,7 +994,7 @@ int dc_assemble_wasm(const cp_t *src, size_t src_len,
             bb_push(&sec, g->type);
             bb_push(&sec, (unsigned char)(g->is_mut ? 1 : 0));
             if (g->is_data_offset) {
-                bb_push(&sec, 0x41); /* i32.const */
+                bb_push(&sec, 0x41); /* i32.*/
                 bb_append_sleb(&sec, (long)g->init_u32_lo);
             } else if (g->type == 0x7f) {
                 bb_push(&sec, 0x41);
@@ -986,7 +1069,7 @@ int dc_assemble_wasm(const cp_t *src, size_t src_len,
         bb_append_uleb(&sec, (unsigned long)m.ndatas);
         for (i = 0; i < m.ndatas; i++) {
             bb_push(&sec, 0x00); /* active, mem 0 */
-            bb_push(&sec, 0x41); /* i32.const offset */
+            bb_push(&sec, 0x41); /* i32.offset */
             bb_append_sleb(&sec, (long)m.datas[i].offset);
             bb_push(&sec, 0x0b);
             bb_append_uleb(&sec, (unsigned long)m.datas[i].len);
