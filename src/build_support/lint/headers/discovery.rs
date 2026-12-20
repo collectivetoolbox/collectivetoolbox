@@ -146,6 +146,11 @@ pub(crate) fn find_files_internal(
             if file_name.ends_with(".dockerignore") {
                 continue;
             }
+            let rel_path = path.strip_prefix(root).unwrap_or(&path);
+            let rel_str = rel_path.to_string_lossy().replace('\\', "/");
+            if rel_str == "mini/wasmrt.h" {
+                continue;
+            }
 
             let ext = path.extension().and_then(|s| s.to_str());
             let ext_lower = ext.map(str::to_ascii_lowercase);
