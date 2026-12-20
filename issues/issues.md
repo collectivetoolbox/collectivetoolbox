@@ -273,15 +273,6 @@ Maybe it could print the surrounding area, like Rust does.
 - Direct Rust -> EM3 translation in EM3 (specifically valuable for translating `unsafe` Rust and inline assembly into deterministic, guaranteed-replayable EM3 state transitions -> StageR -> safe Rust / WASM).
 - Opt-in specialized `@EM3Syntax(...)` profiles/extensions lowering into ordinary explicit EM3 Core (such as Lisp/Scheme fluid dynamic bindings & condition/restart handlers, or explicit aspect-oriented decorators/interceptors), keeping the `Flexible` profile low on non-local magic.
 
-13. Smaller inconsistencies and specification details
-
-These aren't all major design flaws, but I'd resolve them before treating the examples as normative conformance inputs.
-em3-all.md: canonical identifier spelling
-
-ASCII-only case folding combined with explicit shorthand rendering for non-ASCII Dcs is a good decision.
-
-However, the CLI normalization rule strips hyphens while EM3 identifiers can contain arbitrary escaped Dcs, including hyphens. I'd reject exported CLI parameter sets whose names collide after CLI normalization.
-
 - Is 8690b992afa039b925a8be4466f1bbf08e53c887 likely to make the language more difficult to use because whether partial moves are permitted becomes dependent on whether it has custom Drop etc. which may be a surprising non-local change (like if you implement Drop on a struct that is partially moved in an unrelated file, are you then going to have to deal with a nonlocal build failure?)
 
 - Check StageR 3 / `f1681` ("StageR 3 Dcs to StageL 3 Dcs") primitives so `f1681` does not need a Tier-2-verified passthrough exception for operations that ordinary StageR 3 code cannot express safely, and document compiler warnings + stdlib/system linter bans on raw `@2454@` (`Dc 2454 "Fault trap"`) `@-codes` outside `test` blocks.
