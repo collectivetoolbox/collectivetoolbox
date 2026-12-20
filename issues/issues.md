@@ -276,21 +276,6 @@ Maybe it could print the surrounding area, like Rust does.
 13. Smaller inconsistencies and specification details
 
 These aren't all major design flaws, but I'd resolve them before treating the examples as normative conformance inputs.
-streaming_resilience.em3: cancellation effects
-
-runBoundedPrefixAndCancelProbe declares:
-em3
-
-throws StreamParseError|error impure with fs, sync
-
-but calls:
-em3
-
-$bgProbe.cancel();
-
-The synchronization section broadly describes operations as throwing SyncError. Is cancellation an infallible consuming operation, a fallible operation, or a request that might race with completion?
-
-The fixture implies the first. I'd make that normative.
 streaming_resilience.em3: missing supporting declarations
 
 Several helpers and types are referenced without definitions or explicit imports, including MockReaderHandle, ReportStreamer, splitCompleteLines, and the synthetic-reader helpers.
