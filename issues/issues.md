@@ -273,39 +273,6 @@ Maybe it could print the surrounding area, like Rust does.
 - Direct Rust -> EM3 translation in EM3 (specifically valuable for translating `unsafe` Rust and inline assembly into deterministic, guaranteed-replayable EM3 state transitions -> StageR -> safe Rust / WASM).
 - Opt-in specialized `@EM3Syntax(...)` profiles/extensions lowering into ordinary explicit EM3 Core (such as Lisp/Scheme fluid dynamic bindings & condition/restart handlers, or explicit aspect-oriented decorators/interceptors), keeping the `Flexible` profile low on non-local magic.
 
-9.5 HostLock is no longer really a lock
-
-Your optimistic implementation is much safer and more appropriate for this environment.
-
-However, this:
-em3
-
-$sharedCounter.withLock(...)?;
-
-suggests that a lock is held and that the callback executes exactly once.
-
-Neither is necessarily true.
-
-I'd consider names such as:
-em3
-
-SharedValue/<T>
-VersionedCell/<T>
-HostCell/<T>
-
-with operations like:
-em3
-
-$counter.update(...)?;
-$counter.transaction(...)?;
-
-The callback retry semantics are important even for pure computations:
-
-    It might run an expensive calculation repeatedly.
-    It might consume substantial quota.
-    It might return a different result on a retry because the input snapshot changed.
-
-I'd explicitly specify that only the result of the successfully committed attempt is returned, and define how callback errors interact with concurrent revision changes.
 9.6 sleep being pure is still questionable
 
 I understand and accept the argument that:

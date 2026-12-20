@@ -43,7 +43,7 @@ use std/logic: Truth.
 use std/math: NonZeroU64, div, ediv, mod, rem, tdiv, truncRem, wrapAdd, wrapMul.
 use std/money: RoundingMode, RoundingPolicy, RoundingStage, scaleAmount.
 use std/secret: Secret, readEnvSecret.
-use std/sync: Channel, HostLock, SyncError.
+use std/sync: Channel, OptimisticCell, SyncError.
 use std/time: today.
 
 # Returns true when `items` has length zero (`:`, `//`, `/* */`, and `#` all attach as docblocks when on the line before a declaration).
@@ -511,7 +511,7 @@ let $pureDcBanner = dcs"Café π \u{1F680} @256@";
 let $tauApprox = 3.141592653589793_f64 *? 2.0_f64;
 let $ieeeInfSample = ieeeDiv(1.0_f64, 0.0_f64);
 
-// Deterministic multi-core `parScope` (`spawn`/`join` & `l/ parallel from foreach` — pure `&`/`$` captures only, lowest-index error semantics, sequential WASM polyfill) vs. `Dc 2616` `std/sync` cross-job coordination (`Channel`, `HostLock.withLock` recorded in `WasmTraceEvent::CapabilityInteraction`):
+// Deterministic multi-core `parScope` (`spawn`/`join` & `l/ parallel from foreach` — pure `&`/`$` captures only, lowest-index error semantics, sequential WASM polyfill) vs. `Dc 2616` `std/sync` cross-job coordination (`Channel`, `OptimisticCell.update` recorded in `WasmTraceEvent::CapabilityInteraction`):
 let u32 $parLeft, u32 $parRight from parScope {
     const $tA = spawn { DoubleFoo::double(10_u32) };
     const $tB = spawn { DoubleFoo::double(20_u32) };
@@ -521,13 +521,13 @@ let $parSquares = l/ parallel from? foreach (1_u32..=4_u32 as $k) {
     yield $k *? $k;
 };
 
-let $sharedCounter = HostLock::open/<u64>("demo/counter", initial: 0)?;
+let $sharedCounter = OptimisticCell::open/<u64>("demo/counter", initial: 0)?;
 // `.transaction` runs lock-free against an immutable snapshot and commits via
 // atomic CAS on `ok` (discarding `&mut` changes on `err`/`?`):
 $sharedCounter.transaction((u64 &mut n): void throws error => {
     &mut n +=? 1;
 })?;
-$sharedCounter.withLock((u64 &mut n): void => {
+$sharedCounter.update((u64 &mut n): void => {
     &mut n = wrapAdd(&n, 1);
 })?;
 
@@ -1042,9 +1042,11 @@ const code $clockSnippet = `{ const _ = today(); 7_u32 };
 # bounded capability domains and requires them on the caller).
 const u32 $timedEval = evalWith/<u32, clock>(&clockSnippet)?;
 
-$sharedCounter.withLockPersistOnError((u64 &mut n): void throws error => {
-    &mut n +=? 1;
-})?;
+$sharedCounter.transactionPersistOnError(
+    (u64 &mut n): void throws error => {
+        &mut n +=? 1;
+    }
+)?;
 
 let u64 $firstThreeEvensSum = 0;
 let u32 $takenEvens = 0;
