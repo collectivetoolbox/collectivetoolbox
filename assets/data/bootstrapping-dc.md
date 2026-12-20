@@ -21,6 +21,12 @@ small Wasm assembler and a host as below. The graph supplies the
 higher-level compilers. Live files alone need not contain earlier
 revisions required by historical documents.
 
+Even the "Hi" example needs the active graph query program and the
+full compiler bootstrap. Choose an engine with bulk memory and room
+to grow: the bundler (f1683) can use over 100 MiB of linear memory.
+Expect modules with over 500 functions, 1100 globals, 1600 exports
+and 3200 locals in one function. These are examples, not limits.
+
 ## Bytes to characters
 
 Each file begins with these 29 consecutive bytes (hex, version 3), or
@@ -30,7 +36,7 @@ find and skip past them if reading an embedded copy:
     b0 32 7a 84 b7 45 49 2c  b3 9d 77 c2 82 7e 3a 6f
 
 Read one unsigned integer per character (DcTF). A byte below 128 is
-itself. Otherwise count leading one bits `n` (2..7); take the bits
+itself. Otherwise count leading one bits `n` (2..7); take `7-n` bits
 below the first zero, then append the low six bits of each of `n-1`
 continuation bytes (`10xxxxxx`), most significant group first. For
 `ff` instead read `10kkkktt`, start with the two `tt` bits and append
@@ -41,8 +47,9 @@ Notation below (decimal, not ASCII digits): `lN` means integer N
 itself; `"text"` means its Unicode code points; bare N means
 1114112+N (short Dc); `fN` means 2228224+N (format). System node IDs
 are 8589934592..12884901887. For example `543 617 l8589934592` is
-`f4 90 88 9f f4 90 89 a9 fe 88 80 80 80 80 80`. Brackets mean
-optional, `*` repetition, `+` one or more.
+`f4 90 88 9f f4 90 89 a9 fe 88 80 80 80 80 80`; `f203` is
+`f8 88 a0 83 8b`. Brackets mean optional, `*` repetition, `+` one
+or more.
 
     number = 6 f199 [11] digit+ 7
     string = 260 262 264 263 escaped-characters 261
@@ -75,12 +82,17 @@ node's original digests, so gaps occur where inactive nodes were
 omitted. Index bodies by ID across files; gaps are normal. Use the
 watermark as HEAD, or the greatest ID if absent.
 
-A binary frame starts with `203` (`f4 90 83 8b`), then a raw type byte
-and payload byte count. Counts are 16-byte big-endian unsigned
-integers. Before the payload read: type 0, nothing; type 2, metadata
-byte count then that many DcTF bytes; type 3, 32 bytes of payload
-SHA-256. Consume exactly the payload length. For graph bodies and
-pure DcTF transport replace the frame by:
+After `203` (`f4 90 83 8b`), peek at the next raw byte. Only 0, 2
+or 3 (also legacy 1 or 4) starts a binary frame. Otherwise keep 203
+and leave the next byte unread. Thus `255 255 203 299` in a body
+decodes to `255 203 299`: the first 255 quotes only the second.
+
+Read the type byte, then the payload byte count. Counts are 16-byte
+big-endian unsigned integers. Before the payload read: type 0 or 1,
+nothing; type 2, metadata byte count then that many DcTF bytes;
+type 3 or 4, 32 bytes of payload SHA-256. Consume exactly the
+payload length. For graph bodies and pure DcTF transport replace
+the frame by:
 
     203 metadata-characters number(payload length) base64-payload 204
 
@@ -156,9 +168,11 @@ and limit computation and memory across nested calls.
 Call `step() -> i32`. Read the output slice: 0 means finished; 1
 delivers a frame, then step again; 2 requests a service, reply as
 input and step again. Also intercept calls to the exported
-`__ctb_capability_yield()` **inside** step: replace its stub body with
-a call to an imported host function when assembling (adjust function
-indices for the import). Service the output and return to the
+`__ctb_capability_yield()` **inside** step. Keep the exported stub
+but replace its body with a call to a new `() -> ()` host import
+at function index 0. Add one to every original function index,
+including numeric calls, `ref.func` and exports, not to type or
+table indices (`call_indirect`). Service the output and return to the
 suspended caller, not a new step. Place replies aligned above both
 buffers and the current heap pointer, update input fields and advance
 `__heap_ptr` to the aligned reply end. Stop on traps or `552 ... 553`
@@ -177,9 +191,11 @@ ascending.
 Last form: take up to min(limit,4096) IDs strictly after `after` (316
 starts at the beginning) whose bodies contain every required
 character, in any order. `required` is zero or more characters
-separated by 312; 255 quotes the next character. Index occurrences for
-speed. A `1938 641 P` query prefix restricts reads and watermark to P;
-never invent missing history.
+separated by 312; 255 quotes the next character. Boot makes thousands
+of these queries. Index each character to a sorted list of node IDs
+and intersect lists rather than scanning all bodies per request.
+A `1938 641 P` query prefix restricts reads and watermark to P; never
+invent missing history.
 
 For `1940 module string(input)`, assemble and run that module with the
 unwrapped input and these same services. Return `string(output)`.
@@ -187,9 +203,11 @@ unwrapped input and these same services. Return `string(output)`.
 For 1939 (active graph query), run the graph's query program on the
 whole request, including 1939 and any pin prefix, and return its
 output directly. Build it once using only raw queries. Resolve and
-assemble `f1683` (bundler) and `f1680` (compiler) as for 1936. For
-each R = `f1684`, `f1681`, feed this sequence to `f1683`, feed its
-output to `f1680`, then assemble the result:
+assemble `f1683` (bundler) and `f1680` (compiler) as for 1936.
+`f1684` and `f1681` are routines (`2240 ... 2241`), not Wasm
+modules. For each, put its format character at R below, feed the
+sequence to `f1683`, feed its output to `f1680`, then assemble the
+result:
 
     2192 316 2203 518 316 2576 f203 270 "step" 271
     2205 2576 f203 270 "input" 271 2211 R 2202 316 270 "input" 271
