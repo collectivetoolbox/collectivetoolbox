@@ -506,6 +506,7 @@ pub fn generate_format_support_code_from_index(
         ("CscJournal1Meta3", "CscJournal"),
         ("CscJournal4", "CscJournal"),
         ("CscJournal5", "CscJournal"),
+        ("CscJournal6", "CscJournal"),
     ];
 
     let dc_in_primary: Vec<FormatSupportRow> = doc_rows

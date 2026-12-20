@@ -50,17 +50,27 @@ impl DcMixedTailState {
         first_byte: u8,
         resolver: &dyn crate::SyntaxRuleResolver,
     ) -> Result<(), DcMixedError> {
+        self.advance_char_with_mode(char_offset, ch, first_byte, resolver, false)
+    }
+
+    pub(crate) fn advance_char_with_mode(
+        &mut self,
+        char_offset: usize,
+        ch: DcChar,
+        first_byte: u8,
+        resolver: &dyn crate::SyntaxRuleResolver,
+        reject_legacy_lead_bytes: bool,
+    ) -> Result<(), DcMixedError> {
         match *self {
             Self::PendingUnescapedDc203 {
                 offset: dc203_offset,
             } => {
-                if first_byte < 0xF4
-                    || is_textual_encapsulation_follower(ch, resolver)
-                {
+                let bad_lead = reject_legacy_lead_bytes && first_byte < 0xF4;
+                if bad_lead || is_textual_encapsulation_follower(ch, resolver) {
                     return Err(DcMixedError::AmbiguousEncapsulationFraming {
                         offset: dc203_offset,
                         message: format!(
-                            "Unescaped literal Dc 203 followed by U+{:04X} (first byte 0x{first_byte:02X}) cannot be disambiguated from an encapsulation frame in legacy DcMixed",
+                            "Unescaped literal Dc 203 followed by U+{:04X} (first byte 0x{first_byte:02X}) cannot be disambiguated from an encapsulation frame in DcMixed",
                             ch.0
                         ),
                     });
@@ -196,8 +206,16 @@ pub(crate) fn is_textual_encapsulation_follower(
         || resolver.matches_named_type_starter("base64_transport_control", val)
 }
 
-/// Returns true if `slice` starts with a raw `DcMixed2` binary encapsulation header
-/// (`DC_203_BYTES` followed by a valid binary encapsulation type byte `0`, `2`, or `3`).
+/// Returns `true` if `byte` is in the `DcTF` continuation-byte range (`0x80..=0xBF`),
+/// which is structurally disjoint from every valid `DcTF` character lead byte.
+#[inline]
+#[must_use]
+pub const fn is_dctf_continuation_byte(byte: u8) -> bool {
+    (byte & 0xC0) == 0x80
+}
+
+/// Returns true if `slice` starts with a raw `DcMixed3` binary encapsulation header
+/// (`DC_203_BYTES` followed by a valid continuation-byte frame type tag `0x80`, `0x82`, or `0x83`).
 pub(crate) fn is_binary_encapsulation_at(slice: &[u8]) -> bool {
     slice.starts_with(&DC_203_BYTES)
         && matches!(
@@ -213,7 +231,25 @@ pub(crate) fn is_non_encapsulating_dc203_at(
     is_v1: bool,
     resolver: &dyn crate::SyntaxRuleResolver,
 ) -> bool {
-    let dc203_bytes: &[u8] = if is_v1 {
+    is_non_encapsulating_dc203_at_version(
+        slice,
+        if is_v1 {
+            DcmmVersion::V1
+        } else {
+            DcmmVersion::V3
+        },
+        resolver,
+    )
+}
+
+/// Returns true if `slice` starts with `Dc 203` acting as a standalone character token
+/// under the given `DcmmVersion` framing rules.
+pub(crate) fn is_non_encapsulating_dc203_at_version(
+    slice: &[u8],
+    version: DcmmVersion,
+    resolver: &dyn crate::SyntaxRuleResolver,
+) -> bool {
+    let dc203_bytes: &[u8] = if version == DcmmVersion::V1 {
         &DC_203_BYTES_V1
     } else {
         &DC_203_BYTES
@@ -224,10 +260,19 @@ pub(crate) fn is_non_encapsulating_dc203_at(
     let Some(&first_byte) = after.first() else {
         return true;
     };
-    if first_byte < 0xF4 {
-        return false;
+    match version {
+        DcmmVersion::V3 => {
+            if is_dctf_continuation_byte(first_byte) {
+                return false;
+            }
+        }
+        DcmmVersion::V1 | DcmmVersion::V2 => {
+            if first_byte < 0xF4 {
+                return false;
+            }
+        }
     }
-    let decoded = if is_v1 {
+    let decoded = if version == DcmmVersion::V1 {
         decode_utf_8e_128_buf(after)
     } else {
         decode_dctf_buf(after)
@@ -380,7 +425,7 @@ fn validate_encapsulation_region(
             available: bytes.len().saturating_sub(enc_start),
         });
     };
-    if matches!(type_byte, 1 | 4) {
+    if matches!(type_byte, TYPE_LEGACY_TEXT | TYPE_LEGACY_SHA256) {
         return Err(DcMixedError::UnsupportedLegacyType {
             offset: after_dc203,
             type_byte,
@@ -523,7 +568,7 @@ fn metadata_region(
     Ok((end, metadata))
 }
 
-/// Validates that `bytes` contains valid `DcMixed` format data.
+/// Validates that `bytes` contains valid `DcMixed3` format data.
 ///
 /// # Errors
 /// Returns `DcMixedError` describing the first encountered validation error.
@@ -535,9 +580,31 @@ pub fn validate_dcmst(bytes: &[u8]) -> Result<(), DcMixedError> {
     Ok(())
 }
 
+/// Validates that a `DcMixed3` document contains no unescaped literal `Dc 203`
+/// or `Dc 255` sequences that legacy `DcMixed1`/`DcMixed2` writers cannot
+/// disambiguate.
+pub(super) fn validate_dcmst_for_legacy_write(
+    bytes: &[u8],
+) -> Result<(), DcMixedError> {
+    let _ = validate_dcmst_with_policy_and_mode(
+        bytes,
+        &crate::DcProjectionPolicy::strict(),
+        true,
+    )?;
+    Ok(())
+}
+
 pub(super) fn validate_dcmst_with_policy(
     bytes: &[u8],
     policy: &crate::DcProjectionPolicy,
+) -> Result<DcMixedTailState, DcMixedError> {
+    validate_dcmst_with_policy_and_mode(bytes, policy, false)
+}
+
+fn validate_dcmst_with_policy_and_mode(
+    bytes: &[u8],
+    policy: &crate::DcProjectionPolicy,
+    reject_legacy_lead_bytes: bool,
 ) -> Result<DcMixedTailState, DcMixedError> {
     validate_header(bytes)?;
     let resolver = ctb_formats_dcdata::syntax::default_syntax_resolver();
@@ -551,7 +618,11 @@ pub(super) fn validate_dcmst_with_policy(
         let escaped = matches!(tail_state, DcMixedTailState::Escaped { .. });
         if !escaped
             && slice.starts_with(&DC_203_BYTES)
-            && !is_non_encapsulating_dc203_at(slice, false, resolver.as_ref())
+            && !is_non_encapsulating_dc203_at_version(
+                slice,
+                DcmmVersion::V3,
+                resolver.as_ref(),
+            )
         {
             tail_state.advance_binary_frame(offset)?;
             offset = validate_encapsulation_region(bytes, offset, policy)?;
@@ -566,11 +637,12 @@ pub(super) fn validate_dcmst_with_policy(
                     },
                 });
             };
-            tail_state.advance_char(
+            tail_state.advance_char_with_mode(
                 offset,
                 DcChar(val),
                 first_byte,
                 resolver.as_ref(),
+                reject_legacy_lead_bytes,
             )?;
             offset = offset.saturating_add(char_len);
         }
@@ -582,7 +654,7 @@ pub(super) fn validate_dcmst_with_policy(
 /// Slice alias for consistency.
 pub type DcMstSlice = DcMstr;
 
-/// Decodes in-memory `.dcmm` bytes (`DcMixed2` or legacy `DcMixed1`) into a `DcMstring`.
+/// Decodes in-memory `.dcmm` bytes (`DcMixed3`, legacy `DcMixed2`, or legacy `DcMixed1`) into a `DcMstring`.
 #[must_use]
 pub fn dcmm_to_dcmstring(
     bytes: &[u8],
@@ -590,7 +662,7 @@ pub fn dcmm_to_dcmstring(
     dcmm_to_dcmstring_with_options(bytes, &DcmmStreamOptions::default())
 }
 
-/// Decodes in-memory `.dcmm` bytes (`DcMixed2` or legacy `DcMixed1`) into a `DcMstring`
+/// Decodes in-memory `.dcmm` bytes (`DcMixed3`, legacy `DcMixed2`, or legacy `DcMixed1`) into a `DcMstring`
 /// with explicit strict or permissive (`best_effort`) options.
 pub fn dcmm_to_dcmstring_with_options(
     bytes: &[u8],
@@ -599,33 +671,37 @@ pub fn dcmm_to_dcmstring_with_options(
     if !options.best_effort {
         if bytes.len() >= DCMM_HEADER_LEN
             && bytes.get(..5) == Some(DCMM_MAGIC.as_slice())
-            && bytes.get(5..21) == Some(DCMM_UUID_V1.as_slice())
         {
-            return dcmm1_to_dcmstring(bytes);
+            if bytes.get(5..21) == Some(DCMM_UUID_V1.as_slice()) {
+                return dcmm1_to_dcmstring(bytes);
+            }
+            if bytes.get(5..21) == Some(DCMM_UUID_V2.as_slice()) {
+                return dcmm2_to_dcmstring(bytes);
+            }
         }
-        return dcmm2_to_dcmstring(bytes);
+        return dcmm3_to_dcmstring(bytes);
     }
     decode_dcmm_slice_best_effort(bytes, false)
 }
 
-/// Decodes in-memory `DcMixed2` (`.dcmm`) bytes into a `DcMstring`.
-pub fn dcmm2_to_dcmstring(
+/// Decodes in-memory `DcMixed3` (`.dcmm`) bytes into a `DcMstring`.
+pub fn dcmm3_to_dcmstring(
     bytes: &[u8],
 ) -> Result<(DcMstring, ctb_formats_utilities::FormatLog)> {
     let doc = DcMstring::from_slice(bytes).context(
-        "Input bytes do not conform to valid DcMixed2 (.dcmm) format",
+        "Input bytes do not conform to valid DcMixed3 (.dcmm) format",
     )?;
     Ok((doc, ctb_formats_utilities::FormatLog::default()))
 }
 
-/// Decodes in-memory `DcMixed2` (`.dcmm`) bytes into a `DcMstring` with explicit
+/// Decodes in-memory `DcMixed3` (`.dcmm`) bytes into a `DcMstring` with explicit
 /// strict or permissive (`best_effort`) options.
-pub fn dcmm2_to_dcmstring_with_options(
+pub fn dcmm3_to_dcmstring_with_options(
     bytes: &[u8],
     options: &DcmmStreamOptions,
 ) -> Result<(DcMstring, ctb_formats_utilities::FormatLog)> {
     if !options.best_effort {
-        return dcmm2_to_dcmstring(bytes);
+        return dcmm3_to_dcmstring(bytes);
     }
     decode_dcmm_slice_best_effort(bytes, false)
 }
@@ -649,21 +725,31 @@ fn decode_dcmm_slice_best_effort(
     let mut log = ctb_formats_utilities::FormatLog::default();
     let mut mst =
         DcMstring::with_capacity(bytes.len().saturating_add(DCMM_HEADER_LEN));
-    let mut is_v1 = default_v1;
+    let mut version = if default_v1 {
+        DcmmVersion::V1
+    } else {
+        DcmmVersion::V3
+    };
     let mut offset = 0usize;
     let mut had_valid_initial_header = false;
 
     if bytes.len() >= DCMM_HEADER_LEN
         && bytes.get(..5) == Some(DCMM_MAGIC.as_slice())
     {
-        if bytes.get(5..21) == Some(DCMM_UUID.as_slice()) {
+        if bytes.get(5..21) == Some(DCMM_UUID_V3.as_slice()) {
+            if default_v1 {
+                log.warn("Expected DcMixed1 UUID at offset 5, found DcMixed3 UUID; decoding as DcMixed3");
+            }
+            version = DcmmVersion::V3;
+            had_valid_initial_header = true;
+        } else if bytes.get(5..21) == Some(DCMM_UUID_V2.as_slice()) {
             if default_v1 {
                 log.warn("Expected DcMixed1 UUID at offset 5, found DcMixed2 UUID; decoding as DcMixed2");
             }
-            is_v1 = false;
+            version = DcmmVersion::V2;
             had_valid_initial_header = true;
         } else if bytes.get(5..21) == Some(DCMM_UUID_V1.as_slice()) {
-            is_v1 = true;
+            version = DcmmVersion::V1;
             had_valid_initial_header = true;
         } else {
             log.warn("Corrupted DcMixed header UUID at offset 5; synthesizing valid header");
@@ -685,11 +771,19 @@ fn decode_dcmm_slice_best_effort(
             && slice.len() >= DCMM_HEADER_LEN
             && slice.get(..5) == Some(DCMM_MAGIC.as_slice())
         {
-            if slice.get(5..21) == Some(DCMM_UUID.as_slice()) {
+            if slice.get(5..21) == Some(DCMM_UUID_V3.as_slice()) {
+                log.warn(&format!(
+                    "Found embedded DcMixed3 header at offset {offset}; aligning stream"
+                ));
+                version = DcmmVersion::V3;
+                escaped = false;
+                offset = offset.saturating_add(DCMM_HEADER_LEN);
+                continue;
+            } else if slice.get(5..21) == Some(DCMM_UUID_V2.as_slice()) {
                 log.warn(&format!(
                     "Found embedded DcMixed2 header at offset {offset}; aligning stream"
                 ));
-                is_v1 = false;
+                version = DcmmVersion::V2;
                 escaped = false;
                 offset = offset.saturating_add(DCMM_HEADER_LEN);
                 continue;
@@ -697,13 +791,14 @@ fn decode_dcmm_slice_best_effort(
                 log.warn(&format!(
                     "Found embedded DcMixed1 header at offset {offset}; aligning stream"
                 ));
-                is_v1 = true;
+                version = DcmmVersion::V1;
                 escaped = false;
                 offset = offset.saturating_add(DCMM_HEADER_LEN);
                 continue;
             }
         }
 
+        let is_v1 = version == DcmmVersion::V1;
         let dc203_bytes: &[u8] = if is_v1 {
             &DC_203_BYTES_V1
         } else {
@@ -712,7 +807,11 @@ fn decode_dcmm_slice_best_effort(
 
         if !escaped
             && slice.starts_with(dc203_bytes)
-            && !is_non_encapsulating_dc203_at(slice, is_v1, resolver.as_ref())
+            && !is_non_encapsulating_dc203_at_version(
+                slice,
+                version,
+                resolver.as_ref(),
+            )
         {
             let dc203_len = dc203_bytes.len();
             let after_dc203 = offset.saturating_add(dc203_len);
@@ -728,27 +827,62 @@ fn decode_dcmm_slice_best_effort(
                 continue;
             };
 
-            let effective_type = if matches!(type_byte, 1 | 4) {
-                log.warn(&format!(
-                    "Unsupported legacy encapsulation type {type_byte} at offset {after_dc203}; treating as binary"
-                ));
-                if type_byte == 4 {
-                    TYPE_BINARY_SHA256
-                } else {
-                    TYPE_BINARY
+            let effective_type = match version {
+                DcmmVersion::V3 => {
+                    if matches!(type_byte, TYPE_LEGACY_TEXT | TYPE_LEGACY_SHA256)
+                    {
+                        log.warn(&format!(
+                            "Unsupported legacy encapsulation type 0x{type_byte:02X} at offset {after_dc203}; treating as binary"
+                        ));
+                        if type_byte == TYPE_LEGACY_SHA256 {
+                            TYPE_BINARY_SHA256
+                        } else {
+                            TYPE_BINARY
+                        }
+                    } else if matches!(
+                        type_byte,
+                        TYPE_BINARY
+                            | TYPE_BINARY_METADATA
+                            | TYPE_BINARY_SHA256
+                    ) {
+                        type_byte
+                    } else {
+                        log.warn(&format!(
+                            "Invalid encapsulation type byte 0x{type_byte:02X} at offset {after_dc203}; substituting replacement character"
+                        ));
+                        mst.push_char(DcChar::from('\u{FFFD}'));
+                        offset = after_dc203;
+                        continue;
+                    }
                 }
-            } else if matches!(
-                type_byte,
-                TYPE_BINARY | TYPE_BINARY_METADATA | TYPE_BINARY_SHA256
-            ) {
-                type_byte
-            } else {
-                log.warn(&format!(
-                    "Invalid encapsulation type byte {type_byte} at offset {after_dc203}; substituting replacement character"
-                ));
-                mst.push_char(DcChar::from('\u{FFFD}'));
-                offset = after_dc203;
-                continue;
+                DcmmVersion::V1 | DcmmVersion::V2 => {
+                    if matches!(
+                        type_byte,
+                        LEGACY_TYPE_LEGACY_TEXT | LEGACY_TYPE_LEGACY_SHA256
+                    ) {
+                        log.warn(&format!(
+                            "Unsupported legacy encapsulation type {type_byte} at offset {after_dc203}; treating as binary"
+                        ));
+                        if type_byte == LEGACY_TYPE_LEGACY_SHA256 {
+                            TYPE_BINARY_SHA256
+                        } else {
+                            TYPE_BINARY
+                        }
+                    } else if type_byte == LEGACY_TYPE_BINARY {
+                        TYPE_BINARY
+                    } else if type_byte == LEGACY_TYPE_BINARY_METADATA {
+                        TYPE_BINARY_METADATA
+                    } else if type_byte == LEGACY_TYPE_BINARY_SHA256 {
+                        TYPE_BINARY_SHA256
+                    } else {
+                        log.warn(&format!(
+                            "Invalid encapsulation type byte {type_byte} at offset {after_dc203}; substituting replacement character"
+                        ));
+                        mst.push_char(DcChar::from('\u{FFFD}'));
+                        offset = after_dc203;
+                        continue;
+                    }
+                }
             };
 
             let Some(size_bytes) = bytes.get(size_start..size_end) else {
@@ -930,6 +1064,7 @@ fn decode_dcmm_slice_best_effort(
                 }
             }
         } else {
+            let is_v1 = version == DcmmVersion::V1;
             let decoded = if is_v1 {
                 decode_utf_8e_128_buf(slice)
             } else {
@@ -964,18 +1099,18 @@ fn decode_dcmm_slice_best_effort(
     Ok((mst, log))
 }
 
-/// Encodes a `DcMstring` into `DcMixed2` (`.dcmm`) bytes.
+/// Encodes a `DcMstring` into canonical `DcMixed3` (`.dcmm`) bytes.
 pub fn dcmstring_to_dcmm(
     doc: &DcMstring,
 ) -> Result<(Vec<u8>, ctb_formats_utilities::FormatLog)> {
-    dcmstring_to_dcmm2(doc)
+    dcmstring_to_dcmm3(doc)
 }
 
-/// Encodes a `DcMstring` into `DcMixed2` (`.dcmm`) bytes.
-pub fn dcmstring_to_dcmm2(
+/// Encodes a `DcMstring` into `DcMixed3` (`.dcmm`) bytes.
+pub fn dcmstring_to_dcmm3(
     doc: &DcMstring,
 ) -> Result<(Vec<u8>, ctb_formats_utilities::FormatLog)> {
-    doc.validate_for_legacy_write()?;
+    validate_dcmst(doc.as_bytes())?;
     Ok((
         doc.as_bytes().to_vec(),
         ctb_formats_utilities::FormatLog::default(),

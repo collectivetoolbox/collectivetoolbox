@@ -386,7 +386,10 @@ pub fn dcmm1_to_dcmstring(
                 }
                 .into());
             };
-            if matches!(type_byte, 1 | 4) {
+            if matches!(
+                type_byte,
+                LEGACY_TYPE_LEGACY_TEXT | LEGACY_TYPE_LEGACY_SHA256
+            ) {
                 return Err(DcMixedError::UnsupportedLegacyType {
                     offset: after_dc203,
                     type_byte,
@@ -395,7 +398,9 @@ pub fn dcmm1_to_dcmstring(
             }
             if !matches!(
                 type_byte,
-                TYPE_BINARY | TYPE_BINARY_METADATA | TYPE_BINARY_SHA256
+                LEGACY_TYPE_BINARY
+                    | LEGACY_TYPE_BINARY_METADATA
+                    | LEGACY_TYPE_BINARY_SHA256
             ) {
                 return Err(DcMixedError::InvalidEncapsulationType {
                     offset: after_dc203,
@@ -424,7 +429,7 @@ pub fn dcmm1_to_dcmstring(
                 .into());
             };
             match type_byte {
-                TYPE_BINARY => {
+                LEGACY_TYPE_BINARY => {
                     let payload_end = size_end.checked_add(size_usize).ok_or(
                         DcMixedError::SizeOverflow {
                             offset,
@@ -464,7 +469,7 @@ pub fn dcmm1_to_dcmstring(
                     }
                     offset = payload_end;
                 }
-                TYPE_BINARY_METADATA => {
+                LEGACY_TYPE_BINARY_METADATA => {
                     let meta_len_end =
                         size_end.checked_add(16).ok_or_else(|| {
                             DcMixedError::InvalidMetadata {
@@ -562,7 +567,7 @@ pub fn dcmm1_to_dcmstring(
                     }
                     offset = payload_end;
                 }
-                TYPE_BINARY_SHA256 => {
+                LEGACY_TYPE_BINARY_SHA256 => {
                     let sha_end = size_end.saturating_add(32);
                     let Some(sha_slice) = bytes.get(size_end..sha_end) else {
                         return Err(DcMixedError::TruncatedEncapsulation {
@@ -702,7 +707,7 @@ pub fn dcmstring_to_dcmm1(
                 }
                 .into());
             };
-            if matches!(type_byte, 1 | 4) {
+            if matches!(type_byte, TYPE_LEGACY_TEXT | TYPE_LEGACY_SHA256) {
                 return Err(DcMixedError::UnsupportedLegacyType {
                     offset: after_dc203,
                     type_byte,
@@ -760,14 +765,14 @@ pub fn dcmstring_to_dcmm1(
                         let new_digest = closed
                             .recompute_untyped_sha256_digest(payload, offset)?;
                         out.extend_from_slice(&DC_203_BYTES_V1);
-                        out.push(TYPE_BINARY);
+                        out.push(LEGACY_TYPE_BINARY);
                         out.extend_from_slice(
                             &u128::try_from(new_digest.len())?.to_be_bytes(),
                         );
                         out.extend_from_slice(&new_digest);
                     } else {
                         out.extend_from_slice(&DC_203_BYTES_V1);
-                        out.push(TYPE_BINARY);
+                        out.push(LEGACY_TYPE_BINARY);
                         out.extend_from_slice(
                             &u128::try_from(payload.len())?.to_be_bytes(),
                         );
@@ -862,7 +867,7 @@ pub fn dcmstring_to_dcmm1(
                             tracker.resolver.as_ref(),
                         )?;
                         out.extend_from_slice(&DC_203_BYTES_V1);
-                        out.push(TYPE_BINARY_METADATA);
+                        out.push(LEGACY_TYPE_BINARY_METADATA);
                         out.extend_from_slice(
                             &u128::try_from(new_digest.len())?.to_be_bytes(),
                         );
@@ -873,7 +878,7 @@ pub fn dcmstring_to_dcmm1(
                         out.extend_from_slice(&new_digest);
                     } else {
                         out.extend_from_slice(&DC_203_BYTES_V1);
-                        out.push(TYPE_BINARY_METADATA);
+                        out.push(LEGACY_TYPE_BINARY_METADATA);
                         out.extend_from_slice(
                             &u128::try_from(payload.len())?.to_be_bytes(),
                         );
@@ -926,7 +931,7 @@ pub fn dcmstring_to_dcmm1(
                             .recompute_untyped_sha256_digest(payload, offset)?;
                         let new_sha = Sha256::digest(new_digest);
                         out.extend_from_slice(&DC_203_BYTES_V1);
-                        out.push(TYPE_BINARY_SHA256);
+                        out.push(LEGACY_TYPE_BINARY_SHA256);
                         out.extend_from_slice(
                             &u128::try_from(new_digest.len())?.to_be_bytes(),
                         );
@@ -934,7 +939,7 @@ pub fn dcmstring_to_dcmm1(
                         out.extend_from_slice(&new_digest);
                     } else {
                         out.extend_from_slice(&DC_203_BYTES_V1);
-                        out.push(TYPE_BINARY_SHA256);
+                        out.push(LEGACY_TYPE_BINARY_SHA256);
                         out.extend_from_slice(
                             &u128::try_from(payload.len())?.to_be_bytes(),
                         );
@@ -974,11 +979,12 @@ pub fn dcmstring_to_dcmm1(
             let dst_start = out.len();
             let n = encode_utf_8e_128_buf(&mut char_buf, val);
             let first_byte = char_buf.first().copied().unwrap_or(0);
-            out_tail.advance_char(
+            out_tail.advance_char_with_mode(
                 dst_start,
                 DcChar(val),
                 first_byte,
                 tracker.resolver.as_ref(),
+                true,
             )?;
             if let Some(s) = char_buf.get(..n) {
                 out.extend_from_slice(s);

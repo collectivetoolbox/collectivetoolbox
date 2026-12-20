@@ -45,6 +45,10 @@
 !:mime	application/octet-stream
 !:ext	dcmm
 
+0	string		DcMM\0\xd7\xe4\xf8\x3d\xff\x7d\x40\x41\x82\xce\x1a\x1a\xb2\x2a\xf3\xba	Dc Mixed Mode document, version 3
+!:mime	application/octet-stream
+!:ext	dcmm
+
 0	string		DcMM\0\xb0\x32\x7a\x84\xb7\x45\x49\x2c\xb3\x9d\x77\xc2\x82\x7e\x3a\x6f	Dc Mixed Mode document, version 2
 !:mime	application/octet-stream
 !:ext	dcmm
@@ -62,7 +66,15 @@
 !:mime	application/octet-stream
 !:ext	ctbnbdl
 
+0	string		CTBNBDL\x04	Collective Toolbox Node Bundle, version 4
+!:mime	application/octet-stream
+!:ext	ctbnbdl
+
 # Collective Toolbox csc journal
+0	string		CTBCSCJ\x06	Collective Toolbox csc journal, version 6
+!:mime	application/octet-stream
+!:ext	cscjournal
+
 0	string		CTBCSCJ\x05	Collective Toolbox csc journal, version 5
 !:mime	application/octet-stream
 !:ext	cscjournal
@@ -76,6 +88,10 @@
 !:ext	cscjournal
 
 # Collective Toolbox csc archive
+0	string		CTBCSCA\x03	Collective Toolbox csc archive, version 3
+!:mime	application/octet-stream
+!:ext	cscarchive
+
 0	string		CTBCSCA\x02	Collective Toolbox csc archive, version 2
 !:mime	application/octet-stream
 !:ext	cscarchive

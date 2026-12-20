@@ -48,20 +48,42 @@ pub use ctb_formats_utilities::FormatLog;
 use ctb_utilities::format_support::SupportedHashFormat;
 
 mod dcmm1_convert;
+mod dcmm2_convert;
 mod stream_chars;
 mod stream_copy;
 mod validation;
 
 pub use dcmm1_convert::*;
+pub use dcmm2_convert::*;
 pub use stream_chars::*;
 pub use stream_copy::*;
 pub use validation::*;
 
+/// Identifies the binary framing revision of a `DcMixed` document.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum DcmmVersion {
+    /// Legacy `DcMixed1` (`f642`, `DcUtf`, frame tags `0..=4`).
+    V1,
+    /// Legacy `DcMixed2` (`f643`, `DcTF`, frame tags `0..=4`).
+    V2,
+    /// Current `DcMixed3` (`DcTF`, continuation-byte frame tags `0x80..=0xBF`).
+    V3,
+}
+
 /// Magic header bytes for the `DcMixed` format (`DcMM\0`).
 pub const DCMM_MAGIC: [u8; 5] = [b'D', b'c', b'M', b'M', 0];
 
-/// Binary equivalent of `DcMixed2` format UUID `b0327a84-b745-492c-b39d-77c2827e3a6f`.
-pub const DCMM_UUID: [u8; 16] = [
+/// Binary equivalent of current `DcMixed3` format UUID `d7e4f83d-ff7d-4041-82ce-1a1ab22af3ba`.
+pub const DCMM_UUID_V3: [u8; 16] = [
+    0xd7, 0xe4, 0xf8, 0x3d, 0xff, 0x7d, 0x40, 0x41, 0x82, 0xce, 0x1a, 0x1a,
+    0xb2, 0x2a, 0xf3, 0xba,
+];
+
+/// Binary equivalent of the canonical in-memory `DcMixed` format UUID (`DcMixed3`).
+pub const DCMM_UUID: [u8; 16] = DCMM_UUID_V3;
+
+/// Binary equivalent of legacy `DcMixed2` format UUID `b0327a84-b745-492c-b39d-77c2827e3a6f`.
+pub const DCMM_UUID_V2: [u8; 16] = [
     0xb0, 0x32, 0x7a, 0x84, 0xb7, 0x45, 0x49, 0x2c, 0xb3, 0x9d, 0x77, 0xc2,
     0x82, 0x7e, 0x3a, 0x6f,
 ];
@@ -75,15 +97,35 @@ pub const DCMM_UUID_V1: [u8; 16] = [
 /// Total length of the `DcMixed` document header (21 bytes).
 pub const DCMM_HEADER_LEN: usize = 21;
 
-/// Type byte indicating direct binary encapsulation (unchecksummed).
-pub const TYPE_BINARY: u8 = 0;
+/// `DcMixed3` type byte indicating direct binary encapsulation (unchecksummed).
+pub const TYPE_BINARY: u8 = 0x80;
 
-/// Direct binary payload with a length-delimited DcTF metadata block.
-pub const TYPE_BINARY_METADATA: u8 = 2;
+/// Retired `DcMixed3` type byte mirroring legacy type 1 (rejected by readers).
+pub const TYPE_LEGACY_TEXT: u8 = 0x81;
 
-/// Type byte indicating direct binary encapsulation with a 32-byte SHA-256
-/// checksum.
-pub const TYPE_BINARY_SHA256: u8 = 3;
+/// `DcMixed3` type byte indicating direct binary payload with a length-delimited DcTF metadata block.
+pub const TYPE_BINARY_METADATA: u8 = 0x82;
+
+/// `DcMixed3` type byte indicating direct binary encapsulation with a 32-byte SHA-256 checksum.
+pub const TYPE_BINARY_SHA256: u8 = 0x83;
+
+/// Retired `DcMixed3` type byte mirroring legacy type 4 (rejected by readers).
+pub const TYPE_LEGACY_SHA256: u8 = 0x84;
+
+/// Legacy `DcMixed1`/`DcMixed2` type byte for direct binary encapsulation (unchecksummed).
+pub const LEGACY_TYPE_BINARY: u8 = 0;
+
+/// Legacy `DcMixed1`/`DcMixed2` retired type byte 1.
+pub const LEGACY_TYPE_LEGACY_TEXT: u8 = 1;
+
+/// Legacy `DcMixed1`/`DcMixed2` type byte for binary payload with metadata block.
+pub const LEGACY_TYPE_BINARY_METADATA: u8 = 2;
+
+/// Legacy `DcMixed1`/`DcMixed2` type byte for binary payload with 32-byte SHA-256 checksum.
+pub const LEGACY_TYPE_BINARY_SHA256: u8 = 3;
+
+/// Legacy `DcMixed1`/`DcMixed2` retired type byte 4.
+pub const LEGACY_TYPE_LEGACY_SHA256: u8 = 4;
 
 pub use ctb_formats_dcdata::dc::{
     DC_END_ENCAPSULATION_BINARY, DC_START_ENCAPSULATION_BINARY,
@@ -782,7 +824,8 @@ impl DcMstring {
     }
 
     /// Validates that this `DcMstring` contains no unescaped literal `Dc 203`
-    /// or `Dc 255` framing ambiguities and conforms strictly to `DcMixed2`.
+    /// or `Dc 255` framing ambiguities and can be unambiguously represented in
+    /// legacy `DcMixed1`/`DcMixed2` formats.
     ///
     /// # Errors
     /// Returns [`DcMixedError`] if the written character/frame sequence cannot
@@ -791,7 +834,7 @@ impl DcMstring {
         if let Some(err) = &self.ambiguous_error {
             return Err(err.clone());
         }
-        validate_dcmst(&self.inner)
+        validate_dcmst_for_legacy_write(&self.inner)
     }
 
     /// Appends through the same encoder used for direct streaming output.
