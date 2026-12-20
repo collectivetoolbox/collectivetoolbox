@@ -69,7 +69,7 @@ use ctb_formats_dcstring::converters::wasm::{
     SharedWasmTaskQuota, WasmStepOutcome, compile_system_subject_wasm_bytes,
     dcmstring_to_wasm_with_resolver,
     instantiate_graph_stager_dcs_routine_session_with_limits_and_backend,
-    kernel_pin_constant_u128,
+    kernel_pin_constant_u128, run_graph_stager_dcs_routine_with_quota,
 };
 use ctb_formats_dcstring::converters::wasm_capabilities::run_wasm_session_pure_with_graph_capabilities;
 use ctb_formats_dcstring::dc_mixed::{DCMM_MAGIC, DCMM_UUID_V2};
@@ -412,41 +412,26 @@ fn compile_doc_via_dc_1936_kernel_with_backend(
     };
     let entry_dc = resolve_kernel_entry_compile_dc(kernel_res)?;
 
-    let mut kernel_in_doc = DcMstring::new();
+    let doc_dc_str = doc.to_dc_string()?;
+    let mut kernel_in_chars: Vec<DcChar> = Vec::new();
     if let Some(pin_id) = pin {
-        let already_starts_with_641 = doc
-            .chunks()
-            .next()
-            .and_then(|c| match c {
-                DcMixedChunk::Text(s) => s.chars().next(),
-                DcMixedChunk::Binary { .. }
-                | DcMixedChunk::BinaryWithMetadata { .. } => None,
-            })
-            == Some(DC_GLOBAL_GRAPH_SYSTEM_BLOCK_MOST_RECENT_NODE_ID);
-        if !already_starts_with_641 {
-            kernel_in_doc.push_char(
-                DC_GLOBAL_GRAPH_SYSTEM_BLOCK_MOST_RECENT_NODE_ID,
-            );
-            kernel_in_doc.push_char(DcChar::from_u128(pin_id));
+        if doc_dc_str.chars().next()
+            != Some(DC_GLOBAL_GRAPH_SYSTEM_BLOCK_MOST_RECENT_NODE_ID)
+        {
+            kernel_in_chars
+                .push(DC_GLOBAL_GRAPH_SYSTEM_BLOCK_MOST_RECENT_NODE_ID);
+            kernel_in_chars.push(DcChar::from_u128(pin_id));
         }
     }
-    append_dcmstr(&mut kernel_in_doc, doc)?;
+    kernel_in_chars.extend(doc_dc_str.chars());
 
-    let mut kernel_session =
-        instantiate_graph_stager_dcs_routine_session_with_limits_and_backend(
-            entry_dc,
-            &kernel_in_doc,
-            kernel_res,
-            limits,
-            DcWasmExecutionBackend::Auto,
-        )?
-        .context("Missing StageR routine session for compileDocumentWithNestedKernel")?
-        .with_shared_task_quota(quota.clone())?;
-    let wrapped_doc = run_wasm_session_pure_with_graph_capabilities(
-        &mut kernel_session,
+    let wrapped_doc = run_graph_stager_dcs_routine_with_quota(
+        entry_dc,
+        &kernel_in_chars,
         kernel_res,
         Some(quota),
-    )?;
+    )?
+    .context("Missing StageR routine decomposition for compileDocumentWithNestedKernel")?;
     let first_tok = wrapped_doc.chunks().next().and_then(|c| match c {
         DcMixedChunk::Text(s) => s.chars().next(),
         DcMixedChunk::Binary { .. }
