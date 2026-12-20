@@ -276,17 +276,6 @@ Maybe it could print the surrounding area, like Rust does.
 13. Smaller inconsistencies and specification details
 
 These aren't all major design flaws, but I'd resolve them before treating the examples as normative conformance inputs.
-em3-all.md: s normalization complexity
-
-The new unconditional canonical encoding law is excellent:
-Text
-
-dcsFromS(sFromDcs(d)) == d
-sFromDcs(dcsFromS(s)) == s
-
-But completing an arbitrarily large previously unfinished binary frame across a concatenation seam could require substantial rescanning or rewriting.
-
-I'd specify the complexity expectations of concat, particularly repeated .= operations on partial frames. A naïve implementation could become quadratic.
 em3-all.md: shift overflow
 
 You define an error when the shift count exceeds the word width.
