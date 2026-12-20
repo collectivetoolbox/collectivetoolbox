@@ -30,7 +30,8 @@ with this program.  If not, see <https://www.gnu.org/licenses/>.
     Node[] $existingCustomerNodes,
     Pin $priorSnapshotPin,
     Pin $currentSnapshotPin,
-    IdempotencyKey $batchOpKey
+    IdempotencyKey $batchOpKey,
+    option/<ChangeApproval> $approval = none
 ): out s throws CurrencyMismatch|TimelineOverlap|DuplicateJoinKey|error
     impure with graph
 ;
@@ -47,8 +48,9 @@ use std/patch:
     Cell, Collation, ExternalValue, FieldPresence, Patch, PatchOf, Sensitive,
     normalizeAddress, normalizeName, normalizePostcode;
 use std/reconcile:
-    ChangeSet, ComparisonPolicy, Conflict, Difference, FieldDiff,
-    IdempotencyKey, Pin, Update, applyChanges, reconcile;
+    ApprovedChangeSet, ChangeApproval, ChangeSet, ComparisonPolicy, Conflict,
+    Difference, FieldDiff, IdempotencyKey, Pin, Update, applyChanges,
+    approveChangeSet, reconcile;
 use std/table:
     DuplicateJoinKey, JoinCardinality, SortedBy, Table, UniqueBy;
 use std/time:
@@ -759,16 +761,28 @@ immu PlannedImportBundle $plan = planCustomerMigration(
 yield $plan.exceptionReport;
 yield $plan.changePreview;
 
-if (
-    len(&plan.validationIssues) == 0
-    && len(&plan.changeSet.conflicts) == 0
-    && len(&plan.reviewQueue) == 0
-) {
-    applyChanges(
-        &plan.changeSet,
-        expectedRevision: $currentSnapshotPin,
-        idempotencyKey: $batchOpKey
-    )?;
+// Default invocation (`$approval == none`) is a pure zero-write dry-run so
+// reviewers receive `$plan.exceptionReport` and `$plan.changePreview` first;
+// committing requires an explicit `ChangeApproval` bound to this exact
+// `ChangeSet` digest, `baseRevision`, and zero validation/conflict/review
+// blockers.
+match ($approval) {
+    none => {},
+    some($signedApproval) => {
+        immu u64 $blockerCount =
+            len(&plan.validationIssues) +? len(&plan.reviewQueue);
+        immu ApprovedChangeSet/<ErpCustomerLedgerRow> $approved =
+            approveChangeSet(
+                &plan.changeSet,
+                &$signedApproval,
+                blockerCount: $blockerCount
+            )?;
+        applyChanges(
+            &approved,
+            expectedRevision: $currentSnapshotPin,
+            idempotencyKey: $batchOpKey
+        )?;
+    }
 }
 
 test enterpriseWorkflow {
@@ -840,14 +854,43 @@ test enterpriseWorkflow {
     assertEq($shares[2]!, Usd(33.33d));
     assertEq($shares[0]! +? $shares[1]! +? $shares[2]!, Usd(100.00d));
 
-    // Exercises the enclosing whole-file `: out s` routine via `super(...)`.
+    // Exercises the enclosing whole-file `: out s` routine in zero-write
+    // dry-run preview mode (`$approval == none`) via `super(...)`, and
+    // verifies `approveChangeSet` rejects blocked or digest-mismatched plans.
     immu Pin $testPin = Pin::fromDc(@l8590018002@);
     immu s $renderedOut = super(
         $mockDoc,
         [],
         $testPin,
         $testPin,
-        IdempotencyKey("erp-import-2026-w51-dryrun")
+        IdempotencyKey("erp-import-2026-w51-dryrun"),
+        none
     )?;
     assert(byteLen(&renderedOut) > 0);
+
+    immu ChangeSet/<ErpCustomerLedgerRow> $sampleCs = ChangeSet(
+        inserts: [],
+        updates: [],
+        deletes: [],
+        conflicts: [],
+        baseRevision: $testPin
+    );
+    immu ChangeApproval $staleApproval = ChangeApproval(
+        changeSetDigest: "stale-digest",
+        baseRevision: $testPin,
+        policyPin: $testPin
+    );
+    match (approveChangeSet(&sampleCs, &staleApproval, blockerCount: 0)) {
+        ok(_) => fault,
+        err(_) => {}
+    }
+    immu ChangeApproval $matchingApproval = ChangeApproval(
+        changeSetDigest: $sampleCs.digest(),
+        baseRevision: $testPin,
+        policyPin: $testPin
+    );
+    match (approveChangeSet(&sampleCs, &matchingApproval, blockerCount: 1)) {
+        ok(_) => fault,
+        err(_) => {}
+    }
 }

@@ -276,36 +276,6 @@ Maybe it could print the surrounding area, like Rust does.
 11. Enterprise programming: excellent abstractions, but several fixture footguns
 
 This is worth examining closely because example programs often become the de facto language tutorial.
-11.1 The migration isn't actually approved
-
-At the end of enterprise.em3:
-em3
-
-yield $plan.exceptionReport;
-yield $plan.changePreview;
-
-if (
-    len(&plan.validationIssues) == 0
-    && len(&plan.changeSet.conflicts) == 0
-    && len(&plan.reviewQueue) == 0
-) {
-    applyChanges(...)?;
-}
-
-This automatically applies changes when the checks pass.
-
-More importantly, because this is an atomic : out s routine, the caller may not even receive the preview until after the changes have been applied successfully.
-
-That contradicts the stated Plan → Preview → Approve → Commit workflow.
-
-I'd make approval a separate explicit operation, potentially represented by a typed value:
-em3
-
-ApprovedChangeSet/<ErpCustomerLedgerRow>
-
-bound to the exact change set, revision and relevant policy versions.
-
-This would be an excellent demonstration of the language's opaque types and graph-backed identity model.
 11.2 Linkage and reconciliation use different identities
 
 The migration matches customers by fuzzy evidence:
