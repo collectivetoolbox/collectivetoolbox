@@ -1438,10 +1438,10 @@ pub(crate) mod tests {
             }
         );
 
-        // Unknown encapsulation type byte
+        // Unknown continuation encapsulation type byte (0x85)
         let mut unknown_type = DcMstring::new().into_bytes();
         unknown_type.extend_from_slice(&DC_203_BYTES);
-        unknown_type.push(99);
+        unknown_type.push(0x85);
         unknown_type.extend_from_slice(&5u128.to_be_bytes());
         unknown_type.extend_from_slice(b"12345");
         let err = validate_and_copy_dcmm_stream(
@@ -1454,7 +1454,7 @@ pub(crate) mod tests {
             *dc_err,
             DcMixedError::InvalidEncapsulationType {
                 offset: 25,
-                type_byte: 99
+                type_byte: 0x85
             }
         );
 
