@@ -70,10 +70,27 @@ use ctb_formats_dcstring::converters::wasm::{
     dcmstring_to_wasm_with_resolver, kernel_pin_constant_u128,
 };
 use ctb_formats_dcstring::converters::wasm_capabilities::run_wasm_session_pure_with_graph_capabilities;
+use ctb_formats_dcstring::dc_mixed::{DCMM_MAGIC, DCMM_UUID_V2};
 use ctb_formats_dcstring::{
     DcChar, DcExpressionEvaluator, DcMixedChunk, DcMstr, DcMstring,
     DcProjectionPolicy, DcString, SharedQuotaDcExpressionEvaluator,
+    dcmm_to_dcmstring, dcmstring_to_dcmm2,
 };
+
+fn fixture_output_bytes_for_expected(
+    actual: &DcMstring,
+    expected_bytes: &[u8],
+) -> Result<Vec<u8>> {
+    if expected_bytes.starts_with(&DCMM_MAGIC)
+        && expected_bytes
+            .get(DCMM_MAGIC.len()..DCMM_MAGIC.len().saturating_add(16))
+            == Some(DCMM_UUID_V2.as_slice())
+    {
+        Ok(dcmstring_to_dcmm2(actual)?.0)
+    } else {
+        Ok(actual.as_bytes().to_vec())
+    }
+}
 
 #[derive(Debug, Clone, serde::Deserialize)]
 struct ReplaySnapshotMeta {
@@ -524,10 +541,12 @@ fn test_validated_historic_pin_replay_vectors_auto_and_tinywasm() -> Result<()>
             pinned_res.as_ref(),
             boot_res.as_ref(),
         );
-        let doc = DcMstring::from_slice(&fx.doc_bytes)
-            .with_context(|| format!("Invalid document.dcmm in {case_label}"))?;
-        let input = DcMstring::from_slice(&fx.input_bytes)
-            .with_context(|| format!("Invalid input.dcmm in {case_label}"))?;
+        let doc = dcmm_to_dcmstring(&fx.doc_bytes)
+            .with_context(|| format!("Invalid document.dcmm in {case_label}"))?
+            .0;
+        let input = dcmm_to_dcmstring(&fx.input_bytes)
+            .with_context(|| format!("Invalid input.dcmm in {case_label}"))?
+            .0;
 
         if let Some(ref want_err) = fx.meta.expected_error_substring {
             let res = compile_via_splice_at_pin(
@@ -573,11 +592,15 @@ fn test_validated_historic_pin_replay_vectors_auto_and_tinywasm() -> Result<()>
                     doc.decode(&DcProjectionPolicy::strict()).with_context(
                         || format!("pre-WASM DcMstr::decode failed on {case_label}"),
                     )?;
+                let decoded_bytes = fixture_output_bytes_for_expected(
+                    &decoded,
+                    expected_out_bytes,
+                )?;
                 ensure!(
-                    decoded.as_bytes() == expected_out_bytes,
+                    decoded_bytes.as_slice() == expected_out_bytes,
                     "Pre-WASM DcMstr::decode mismatch on {case_label}: expected {}, got {}",
                     encode_hex_bytes(expected_out_bytes),
-                    encode_hex_bytes(decoded.as_bytes()),
+                    encode_hex_bytes(&decoded_bytes),
                 );
                 pre_wasm_checked = pre_wasm_checked.saturating_add(1);
 
@@ -605,8 +628,12 @@ fn test_validated_historic_pin_replay_vectors_auto_and_tinywasm() -> Result<()>
                             boot_res.as_ref(),
                             backend,
                         )?;
+                        let out_bytes = fixture_output_bytes_for_expected(
+                            &out,
+                            expected_out_bytes,
+                        )?;
                         ensure!(
-                            out.as_bytes() == expected_out_bytes,
+                            out_bytes.as_slice() == expected_out_bytes,
                             "Declarative WASM parity mismatch ({backend:?}) on pre-WASM case {case_label}"
                         );
                     }
@@ -640,15 +667,23 @@ fn test_validated_historic_pin_replay_vectors_auto_and_tinywasm() -> Result<()>
                     boot_res.as_ref(),
                     DcWasmExecutionBackend::ForceTinyWasm,
                 )?;
+                let out_auto_bytes = fixture_output_bytes_for_expected(
+                    &out_auto,
+                    expected_out_bytes,
+                )?;
+                let out_tw_bytes = fixture_output_bytes_for_expected(
+                    &out_tw,
+                    expected_out_bytes,
+                )?;
                 ensure!(
-                    out_auto.as_bytes() == expected_out_bytes,
+                    out_auto_bytes.as_slice() == expected_out_bytes,
                     "Historic replay mismatch (Auto) on {case_label} ({}): expected {}, got {}",
                     fx.case_dir.display(),
                     encode_hex_bytes(expected_out_bytes),
-                    encode_hex_bytes(out_auto.as_bytes()),
+                    encode_hex_bytes(&out_auto_bytes),
                 );
                 ensure!(
-                    out_tw.as_bytes() == expected_out_bytes,
+                    out_tw_bytes.as_slice() == expected_out_bytes,
                     "Historic replay mismatch (ForceTinyWasm) on {case_label}",
                 );
 
@@ -688,8 +723,12 @@ fn test_validated_historic_pin_replay_vectors_auto_and_tinywasm() -> Result<()>
                         boot_res.as_ref(),
                         DcWasmExecutionBackend::Auto,
                     )?;
+                    let out_in_graph_bytes = fixture_output_bytes_for_expected(
+                        &out_in_graph,
+                        expected_out_bytes,
+                    )?;
                     ensure!(
-                        out_in_graph.as_bytes() == expected_out_bytes,
+                        out_in_graph_bytes.as_slice() == expected_out_bytes,
                         "In-graph Dc 641 narrowing mismatch on {case_label}",
                     );
                     path2_checked = path2_checked.saturating_add(1);
@@ -707,11 +746,15 @@ fn test_validated_historic_pin_replay_vectors_auto_and_tinywasm() -> Result<()>
                         "Transpile-only splice failed on {case_label}"
                     )
                 })?;
+                let emitted_splice_bytes = fixture_output_bytes_for_expected(
+                    &emitted_splice,
+                    expected_out_bytes,
+                )?;
                 ensure!(
-                    emitted_splice.as_bytes() == expected_out_bytes,
+                    emitted_splice_bytes.as_slice() == expected_out_bytes,
                     "Transpiled WASM-Dc mismatch (splice) on {case_label}: expected {} bytes, got {} bytes",
                     expected_out_bytes.len(),
-                    emitted_splice.as_bytes().len(),
+                    emitted_splice_bytes.len(),
                 );
 
                 let emitted_direct = compile_via_in_graph_dc_2608_with_backend(
@@ -720,8 +763,12 @@ fn test_validated_historic_pin_replay_vectors_auto_and_tinywasm() -> Result<()>
                     head_res.as_ref(),
                     DcWasmExecutionBackend::Auto,
                 )?;
+                let emitted_direct_bytes = fixture_output_bytes_for_expected(
+                    &emitted_direct,
+                    expected_out_bytes,
+                )?;
                 ensure!(
-                    emitted_direct.as_bytes() == expected_out_bytes,
+                    emitted_direct_bytes.as_slice() == expected_out_bytes,
                     "Transpiled WASM-Dc mismatch (in-graph Dc 2608) on {case_label}",
                 );
 
@@ -730,7 +777,7 @@ fn test_validated_historic_pin_replay_vectors_auto_and_tinywasm() -> Result<()>
                     &fx.meta.verify_compiled_output_hex,
                 ) {
                     let verify_in =
-                        DcMstring::from_bytes(decode_hex_bytes(in_hex)?)?;
+                        dcmm_to_dcmstring(&decode_hex_bytes(in_hex)?)?.0;
                     let want_verify_out = decode_hex_bytes(out_hex)?;
                     for backend in [
                         DcWasmExecutionBackend::Auto,
@@ -744,8 +791,12 @@ fn test_validated_historic_pin_replay_vectors_auto_and_tinywasm() -> Result<()>
                             boot_res.as_ref(),
                             backend,
                         )?;
+                        let actual_bytes = fixture_output_bytes_for_expected(
+                            &actual_out,
+                            want_verify_out.as_slice(),
+                        )?;
                         ensure!(
-                            actual_out.as_bytes()
+                            actual_bytes.as_slice()
                                 == want_verify_out.as_slice(),
                             "Executing transpiled WASM-Dcs failed ({backend:?}) on {case_label}",
                         );
@@ -1184,8 +1235,8 @@ fn test_cross_arch_golden_sha256_historic_pin_replay_digest() -> Result<()> {
         hasher.update([0u8]);
         hasher.update(fx.meta.pin.to_le_bytes());
 
-        let doc = DcMstring::from_slice(&fx.doc_bytes)?;
-        let input = DcMstring::from_slice(&fx.input_bytes)?;
+        let doc = dcmm_to_dcmstring(&fx.doc_bytes)?.0;
+        let input = dcmm_to_dcmstring(&fx.input_bytes)?.0;
         let pinned_res = syntax_resolver_at_most_recent(fx.meta.pin)?;
         let asm_res = wasm_assembly_resolver_for_pin(
             pinned_res.as_ref(),
@@ -1239,11 +1290,13 @@ fn test_cross_arch_golden_sha256_historic_pin_replay_digest() -> Result<()> {
             .context("Expected output.dcmm bytes")?;
         if is_pre {
             let decoded: DcMstring = doc.decode(&DcProjectionPolicy::strict())?;
-            ensure!(decoded.as_bytes() == want_out, "Pre-WASM decode mismatch");
+            let decoded_bytes =
+                fixture_output_bytes_for_expected(&decoded, want_out)?;
+            ensure!(decoded_bytes.as_slice() == want_out, "Pre-WASM decode mismatch");
             // Reason for fallback: slice lengths always fit in u64 on 32/64-bit targets.
-            let len_u64 = u64::try_from(decoded.as_bytes().len()).unwrap_or(0);
+            let len_u64 = u64::try_from(decoded_bytes.len()).unwrap_or(0);
             hasher.update(len_u64.to_le_bytes());
-            hasher.update(decoded.as_bytes());
+            hasher.update(&decoded_bytes);
             saw_pre_wasm = true;
         } else {
             let mut call_tokens = vec![
@@ -1281,15 +1334,17 @@ fn test_cross_arch_golden_sha256_historic_pin_replay_digest() -> Result<()> {
                     boot_res.as_ref(),
                     backend,
                 )?;
+                let actual_bytes =
+                    fixture_output_bytes_for_expected(&actual, want_out)?;
                 ensure!(
-                    actual.as_bytes() == want_out,
+                    actual_bytes.as_slice() == want_out,
                     "Cross-arch pin replay mismatch under {backend:?} on {}",
                     fx.meta.name
                 );
                 // Reason for fallback: slice lengths always fit in u64 on 32/64-bit targets.
-                let len_u64 = u64::try_from(actual.as_bytes().len()).unwrap_or(0);
+                let len_u64 = u64::try_from(actual_bytes.len()).unwrap_or(0);
                 hasher.update(len_u64.to_le_bytes());
-                hasher.update(actual.as_bytes());
+                hasher.update(&actual_bytes);
             }
             if is_bin {
                 saw_binary = true;

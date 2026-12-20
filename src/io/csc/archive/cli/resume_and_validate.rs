@@ -718,7 +718,7 @@ mod tests {
         })?;
         ensure!(matches!(result, ToolResult::Immediate { exit_code: 0, .. }));
 
-        // 1. Verify leading magic is JOURNAL_MAGIC (b"CTBCSCJ\x05")
+        // 1. Verify leading magic is JOURNAL_MAGIC (b"CTBCSCJ\x06")
         let mut f = File::open(&journal_path)?;
         let mut magic = [0_u8; 8];
         f.read_exact(&mut magic)?;

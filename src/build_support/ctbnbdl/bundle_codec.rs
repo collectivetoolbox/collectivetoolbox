@@ -830,24 +830,6 @@ pub(crate) enum StreamItem<'a> {
     },
 }
 
-pub(crate) fn read_stream_item<'a>(
-    payload: &'a [u8],
-    pos: usize,
-    is_v2: bool,
-    escaped: bool,
-) -> Result<(StreamItem<'a>, usize)> {
-    read_stream_item_for_version(
-        payload,
-        pos,
-        if is_v2 {
-            BundleFormatVersion::V3
-        } else {
-            BundleFormatVersion::V1
-        },
-        escaped,
-    )
-}
-
 pub(crate) fn read_stream_item_for_version<'a>(
     payload: &'a [u8],
     pos: usize,
