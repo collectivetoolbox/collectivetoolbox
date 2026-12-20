@@ -274,33 +274,6 @@ Maybe it could print the surrounding area, like Rust does.
 - Opt-in specialized `@EM3Syntax(...)` profiles/extensions lowering into ordinary explicit EM3 Core (such as Lisp/Scheme fluid dynamic bindings & condition/restart handlers, or explicit aspect-oriented decorators/interceptors), keeping the `Flexible` profile low on non-local magic.
 
 12. Macro hygiene, quoted code and presentation independence
-12.1 Deterministic hygiene needs expansion-instance scoping
-
-The proposed binder identity is:
-Text
-
-(macro_identity_dc, lexical_binder_ordinal, deterministic_nesting_depth)
-
-This produces identical identities for two expansions of the same macro at the same nesting depth.
-
-That is desirable for content-addressed equality, but potentially problematic when the two expansions introduce bindings into the same enclosing lexical scope.
-
-For example:
-em3
-
-declareTemporary(...);
-declareTemporary(...);
-
-If each macro produces an unscoped local declaration, do the generated bindings collide?
-
-I would distinguish:
-
-    A canonical binder identity local to the generated syntax fragment.
-    Its resolved identity in the containing syntax tree.
-
-An approach based on local binder slots or relative lexical references can preserve identical quoted data while keeping separately inserted occurrences distinct.
-
-This matters especially because the language also supports unscoped blocks and general AST splicing.
 12.2 code well-formedness and partial fragments
 
 The specification now requires code to be syntactically valid rather than merely balanced. That's good.

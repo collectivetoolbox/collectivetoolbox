@@ -353,20 +353,23 @@ Let i32 var spokenFoo var spokenBar.
 
 // Lisp-style homoiconic code-as-data (`code` wraps a balanced Token Dc `dcs` AST), `` `{ ... } `` quasi-quoting with typed `~$x` / `~...$xs` unquoting, hygienic compile-time `macro`s, trailing-block `f { ... }` sugar, and lexically isolated `eval`:
 
-# Hygienic compile-time `macro` (`code -> result/<code, error>`): expands before codegen with zero runtime cost; local `$started` inside `` `{ ... } `` cannot collide with caller bindings.
+# Compile-time `macro` (`~repeatTwice { ... }`): `hypush` seals `$started`
+# from caller locals while same-quote `hypop` restores caller scope for `$pair`.
 macro repeatTwice(code $step): code throws error {
     immu l/code $pair = [$step, $step];
     return `{
-        do {
+        hypush {
             immu bool $started = true;
             immu _ = $started;
-            ~...$pair
+            hypop {
+                ~...$pair
+            }
         }
     };
 }
 
 let u32 $counter = 0_u32;
-repeatTwice {
+~repeatTwice {
     $counter +=? 1_u32;
 };
 
@@ -961,7 +964,7 @@ use std/chart: Chart, seriesBar.
 use std/draw: Drawing, rectShape.
 
 let $salesTable = Table::fromRows($salesRows);
-let $projectedSheet = sheet {
+let $projectedSheet = ~sheet {
     source: $salesTable;
     column withTax = $amount +? Usd(1.00d);
 };

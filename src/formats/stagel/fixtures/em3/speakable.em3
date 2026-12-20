@@ -185,8 +185,8 @@ do
 end
 
 docblock
-    hygienic compile time macro duplicating a statement block via quote
-    unquote and splice
+    compile time macro duplicating a statement block via quote hypush hypop
+    and splice invoked explicitly via expand
 enddoc
 macro runtwice
     params
@@ -196,8 +196,10 @@ macro runtwice
 do
     immu listof code var pair list var step dipre daun par stop
     return quote do
-        do
-            splice var pair
+        hypush do
+            hypop do
+                splice var pair
+            end
         end
     end stop
 end
@@ -311,7 +313,7 @@ do
 
     codemode
         immu wild semword well-wish stop
-        runtwice do
+        expand runtwice do
             addseku var tally 3 stop
         end stop
         immu listof u32 var ticks
