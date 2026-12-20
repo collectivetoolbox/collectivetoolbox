@@ -376,7 +376,6 @@ pub fn dcmm1_to_dcmstring(
                 tracker.resolver.as_ref(),
             )
         {
-            out_tail.advance_binary_frame(out.len())?;
             let closed_section = tracker.on_binary_chunk(offset)?;
             let after_dc203 = offset.saturating_add(DC_203_BYTES_V1.len());
             let Some(&type_byte) = bytes.get(after_dc203) else {
