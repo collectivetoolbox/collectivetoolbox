@@ -135,6 +135,15 @@ impl BundleFormatVersion {
 pub const CTBNBDL_BOOTSTRAP_MARKDOWN: &str =
     include_str!("../../assets/data/bootstrapping-dc.md");
 
+/// Short pure-ASCII pointer notice placed immediately after `DCMM_HEADER` (bracketed by `\n`)
+/// on `.ctbnbdl` v3/v4 bundle files that do not carry the full bootstrap Markdown + `mini/`
+/// preamble (subsequent unsplit global graph fragments, subsequent live split system graph
+/// fragments, and all split history bundles).
+pub const CTBNBDL_SUBSEQUENT_PREAMBLE: &str = "\
+This file is a Collective Toolbox graph bundle. Instructions for
+using it can be found in the numerically lowest file: look for
+`85899_34592.ctbnbdl`.";
+
 /// Portable pure-ASCII C reference implementation (`mini/`, including licenses) appended
 /// after `CTBNBDL_BOOTSTRAP_MARKDOWN` on the first unsplit global graph bundle fragment
 /// and on the first live split system graph bundle fragment.

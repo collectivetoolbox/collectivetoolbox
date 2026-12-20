@@ -610,29 +610,35 @@ pub(crate) fn try_synthesize_pending_for_bundle_format_refresh(
         MAX_BYTES_PER_BUNDLE,
     )?;
 
-    let mut canonical_unsplit_sha = BTreeMap::new();
-    for (first_id, bytes) in &sets.unsplit_bundles {
-        canonical_unsplit_sha.insert(
-            format_chunk_bundle_filename(*first_id),
-            sha256_bytes_hex(bytes),
-        );
-    }
-    let mut canonical_active_sha = BTreeMap::new();
-    for (first_id, bytes) in &sets.active_bundles {
-        canonical_active_sha.insert(
-            format_chunk_bundle_filename(*first_id),
-            sha256_bytes_hex(bytes),
-        );
-    }
-    let mut canonical_history_sha = BTreeMap::new();
-    for (first_id, bytes) in &sets.history_bundles {
-        canonical_history_sha.insert(
-            format_chunk_bundle_filename(*first_id),
-            sha256_bytes_hex(bytes),
-        );
-    }
-
     let bundles_dir = bundles_dir_for_graph_dir(&graph_dir);
+    let split_live_dir = bundles_dir.join(GRAPH_BUNDLES_SPLIT_LIVE_SUBDIR);
+    let split_history_dir =
+        bundles_dir.join(GRAPH_BUNDLES_SPLIT_HISTORY_SUBDIR);
+    let effective_sha_map = |dir: &Path,
+                             bundles: &[(u128, Vec<u8>)]|
+     -> BTreeMap<String, String> {
+        let mut map = BTreeMap::new();
+        for (first_id, bytes) in bundles {
+            let fname = format_chunk_bundle_filename(*first_id);
+            let disk_path = dir.join(&fname);
+            let sha = if let Ok(existing) = fs::read(&disk_path)
+                && frozen_v3_bundle_body_matches(&existing, bytes, Some(framing))
+            {
+                sha256_bytes_hex(&existing)
+            } else {
+                sha256_bytes_hex(bytes)
+            };
+            map.insert(fname, sha);
+        }
+        map
+    };
+    let canonical_unsplit_sha =
+        effective_sha_map(&bundles_dir, &sets.unsplit_bundles);
+    let canonical_active_sha =
+        effective_sha_map(&split_live_dir, &sets.active_bundles);
+    let canonical_history_sha =
+        effective_sha_map(&split_history_dir, &sets.history_bundles);
+
     let disk_unsplit_sha = compute_bundle_dir_sha256s(&bundles_dir)?;
     let checksums_missing = framing.previous_section_digest.is_some()
         && !checksums_dir_for_graph_dir(&graph_dir).is_dir();

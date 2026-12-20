@@ -709,16 +709,23 @@ pub(crate) fn encode_ctbnbdl_header_bytes_with_version_and_options(
     include_bootstrap_markdown: bool,
     framing: CtbnbdlFramingDcs,
 ) -> Result<Vec<u8>> {
+    use std::borrow::Cow;
+
     let (magic, dcmm_hdr): (&[u8], &[u8]) = match version {
         BundleFormatVersion::V4 => (&CTBNBDL_MAGIC, &DCMM_HEADER),
         BundleFormatVersion::V3 => (&CTBNBDL_MAGIC_V3, &DCMM_HEADER_V2),
         BundleFormatVersion::V2 => (&CTBNBDL_MAGIC_V2, &DCMM_HEADER_V2),
         BundleFormatVersion::V1 => (&CTBNBDL_MAGIC_V1, &DCMM_HEADER_V1),
     };
-    let preamble = if include_bootstrap_markdown {
-        Some(build_ctbnbdl_bootstrap_preamble())
-    } else {
-        None
+    let preamble: Option<Cow<'static, str>> = match version {
+        BundleFormatVersion::V3 | BundleFormatVersion::V4 => {
+            if include_bootstrap_markdown {
+                Some(Cow::Owned(build_ctbnbdl_bootstrap_preamble()))
+            } else {
+                Some(Cow::Borrowed(CTBNBDL_SUBSEQUENT_PREAMBLE))
+            }
+        }
+        BundleFormatVersion::V1 | BundleFormatVersion::V2 => None,
     };
     let md_extra = match &preamble {
         Some(text) => text.len().saturating_add(2),
@@ -1231,13 +1238,13 @@ where
     let mut current_first_id: Option<u128> = None;
     let mut current_bucket: u128 = 0;
     let mut current_version: Option<BundleFormatVersion> = None;
-    let mut emitted_v4_bootstrap = false;
     let mut current_bytes: Vec<u8> = Vec::new();
 
     for sec in sections {
         let node_bytes = sec.section_bytes.as_slice();
-        let want_md = bundles.is_empty()
-            || (sec.bundle_version.is_v4() && !emitted_v4_bootstrap);
+        let want_md = include_bootstrap_markdown_on_first
+            && bundles.is_empty()
+            && current_first_id.is_none();
         let active_hdr_bytes = match (sec.bundle_version, want_md) {
             (BundleFormatVersion::V4, true) => &first_v4,
             (BundleFormatVersion::V4, false) => &sub_v4,
@@ -1277,14 +1284,10 @@ where
             current_first_id = Some(sec.id);
             current_bucket = bucket;
             current_version = Some(sec.bundle_version);
-            let use_md = include_bootstrap_markdown_on_first
-                && (bundles.is_empty()
-                    || (sec.bundle_version.is_v4() && !emitted_v4_bootstrap));
+            let use_md =
+                include_bootstrap_markdown_on_first && bundles.is_empty();
             let hdr = match (sec.bundle_version, use_md) {
-                (BundleFormatVersion::V4, true) => {
-                    emitted_v4_bootstrap = true;
-                    &first_v4
-                }
+                (BundleFormatVersion::V4, true) => &first_v4,
                 (BundleFormatVersion::V4, false) => &sub_v4,
                 (_, true) => &first_v3,
                 (_, false) => &sub_v3,

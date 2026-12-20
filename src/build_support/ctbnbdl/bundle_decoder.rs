@@ -930,17 +930,78 @@ mod tests {
             p
         };
 
+        let expected_subsequent_prefix = {
+            assert!(
+                CTBNBDL_SUBSEQUENT_PREAMBLE.is_ascii(),
+                "Subsequent bundle pointer notice must remain 100% pure ASCII"
+            );
+            let mut p = Vec::new();
+            p.extend_from_slice(&CTBNBDL_MAGIC);
+            p.extend_from_slice(&DCMM_HEADER);
+            p.push(b'\n');
+            p.extend_from_slice(CTBNBDL_SUBSEQUENT_PREAMBLE.as_bytes());
+            if !CTBNBDL_SUBSEQUENT_PREAMBLE.ends_with('\n') {
+                p.push(b'\n');
+            }
+            p
+        };
+
         // 1. First unsplit fragment & first active fragment start with exact pure-ASCII Markdown block;
-        //    subsequent unsplit/active fragments and ALL history fragments do NOT!
+        //    subsequent unsplit/active fragments and ALL history fragments start with the short
+        //    `CTBNBDL_SUBSEQUENT_PREAMBLE` pointer notice instead!
         assert!(sets.unsplit_bundles[0].1.starts_with(&expected_md_prefix));
-        assert!(!sets.unsplit_bundles[1].1.starts_with(&expected_md_prefix));
-        assert!(!sets.unsplit_bundles[2].1.starts_with(&expected_md_prefix));
+        assert!(
+            sets.unsplit_bundles[1]
+                .1
+                .starts_with(&expected_subsequent_prefix)
+        );
+        assert!(
+            sets.unsplit_bundles[2]
+                .1
+                .starts_with(&expected_subsequent_prefix)
+        );
 
         assert!(sets.active_bundles[0].1.starts_with(&expected_md_prefix));
-        assert!(!sets.active_bundles[1].1.starts_with(&expected_md_prefix));
+        assert!(
+            sets.active_bundles[1]
+                .1
+                .starts_with(&expected_subsequent_prefix)
+        );
 
         for (_, hist_bytes) in &sets.history_bundles {
-            assert!(!hist_bytes.starts_with(&expected_md_prefix));
+            assert!(hist_bytes.starts_with(&expected_subsequent_prefix));
+        }
+
+        // 1b. Also verify a V3 -> V4 version cutover within the same bundle set:
+        //     only the very first (V3) bundle gets the full bootstrap preamble, while
+        //     the V4 cutover bundle gets `CTBNBDL_SUBSEQUENT_PREAMBLE`!
+        {
+            let mut mixed_secs = pre_encode_chained_node_sections(&nodes[..2], framing)?;
+            mixed_secs[0].bundle_version = BundleFormatVersion::V3;
+            mixed_secs[1].bundle_version = BundleFormatVersion::V4;
+            let cutover_bundles = pack_pre_encoded_sections_into_bundles(
+                mixed_secs.iter(),
+                framing,
+                MAX_NODES_PER_BUNDLE,
+                MAX_BYTES_PER_BUNDLE,
+                None,
+                true,
+            )?;
+            assert_eq!(cutover_bundles.len(), 2);
+            let mut v3_boot_prefix = Vec::new();
+            v3_boot_prefix.extend_from_slice(&CTBNBDL_MAGIC_V3);
+            v3_boot_prefix.extend_from_slice(&DCMM_HEADER_V2);
+            v3_boot_prefix.push(b'\n');
+            v3_boot_prefix.extend_from_slice(
+                build_ctbnbdl_bootstrap_preamble().as_bytes(),
+            );
+            assert!(cutover_bundles[0].1.starts_with(&v3_boot_prefix));
+            assert!(
+                cutover_bundles[1]
+                    .1
+                    .starts_with(&expected_subsequent_prefix),
+                "V4 cutover fragment must carry short pointer notice, not duplicate full bootstrap preamble"
+            );
         }
 
         // Every bundle ends with `\n`

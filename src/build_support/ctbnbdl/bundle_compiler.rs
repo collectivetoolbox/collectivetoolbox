@@ -789,10 +789,11 @@ pub fn partition_active_and_inactive_nodes_with(
 }
 
 /// Verifies an existing untouched `CTBNBDL\x03` bundle on disk against a freshly
-/// generated `CTBNBDL\x03` bundle by matching the raw post-preamble node section
-/// body byte-for-byte, and also fully unpacking and checksumming every node
-/// against the expected decoded node slice when `framing` is provided.
-fn frozen_v3_bundle_body_matches(
+/// generated `CTBNBDL\x03` bundle by matching preamble presence and the raw
+/// post-preamble (`Dc 641` watermark + `Dc 543` node sections) body byte-for-byte,
+/// and also fully unpacking and checksumming every node against the expected
+/// decoded node slice when `framing` is provided.
+pub(crate) fn frozen_v3_bundle_body_matches(
     existing: &[u8],
     generated: &[u8],
     framing: Option<CtbnbdlFramingDcs>,
@@ -809,24 +810,36 @@ fn frozen_v3_bundle_body_matches(
     if existing.get(..header_len) != generated.get(..header_len) {
         return false;
     }
-    // Both v3 bodies begin with the first `Dc 543` (`f4 90 88 9f`) section opener
-    // after the optional Markdown bootstrap preamble and optional `Dc 641` watermark.
+    if (existing.get(header_len) == Some(&b'\n'))
+        != (generated.get(header_len) == Some(&b'\n'))
+    {
+        return false;
+    }
+    // Both v3 post-preamble bodies begin with either the optional `Dc 641`
+    // (`f4 90 8a 81`) watermark or the first `Dc 543` (`f4 90 88 9f`) section opener.
+    const DC_641_BYTES: [u8; 4] = [0xF4, 0x90, 0x8A, 0x81];
     const DC_543_BYTES: [u8; 4] = [0xF4, 0x90, 0x88, 0x9F];
-    let Some(gen_body_rel) = generated
-        .get(header_len..)
-        .and_then(|s| s.windows(DC_543_BYTES.len()).position(|w| w == DC_543_BYTES))
-    else {
+    let first_body_offset = |buf: &[u8]| -> Option<usize> {
+        let tail = buf.get(header_len..)?;
+        let p543 = tail
+            .windows(DC_543_BYTES.len())
+            .position(|w| w == DC_543_BYTES)?;
+        let p641 = tail
+            .get(..p543)
+            .and_then(|pre| {
+                pre.windows(DC_641_BYTES.len())
+                    .position(|w| w == DC_641_BYTES)
+            });
+        // Reason for fallback: unsplit bundles omit the optional `Dc 641` watermark, so their post-preamble body begins at `Dc 543`.
+        Some(header_len.saturating_add(p641.unwrap_or(p543)))
+    };
+    let Some(gen_off) = first_body_offset(generated) else {
         return false;
     };
-    let Some(ex_body_rel) = existing
-        .get(header_len..)
-        .and_then(|s| s.windows(DC_543_BYTES.len()).position(|w| w == DC_543_BYTES))
-    else {
+    let Some(ex_off) = first_body_offset(existing) else {
         return false;
     };
-    let gen_body = generated.get(header_len.saturating_add(gen_body_rel)..);
-    let ex_body = existing.get(header_len.saturating_add(ex_body_rel)..);
-    if ex_body != gen_body {
+    if existing.get(ex_off..) != generated.get(gen_off..) {
         return false;
     }
     if let Some(f) = framing {
