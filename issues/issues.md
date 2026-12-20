@@ -273,31 +273,6 @@ Maybe it could print the surrounding area, like Rust does.
 - Direct Rust -> EM3 translation in EM3 (specifically valuable for translating `unsafe` Rust and inline assembly into deterministic, guaranteed-replayable EM3 state transitions -> StageR -> safe Rust / WASM).
 - Opt-in specialized `@EM3Syntax(...)` profiles/extensions lowering into ordinary explicit EM3 Core (such as Lisp/Scheme fluid dynamic bindings & condition/restart handlers, or explicit aspect-oriented decorators/interceptors), keeping the `Flexible` profile low on non-local magic.
 
-5.4 errdefer needs a precise guard model
-
-Your revised runLinearTxStep is much better.
-
-However, what happens here?
-em3
-
-errdefer {
-    rollbackTx($tx);
-    releaseReservation($reservation);
-}
-
-If $tx is subsequently consumed but $reservation is still live, does the entire errdefer become disarmed?
-
-Similarly:
-em3
-
-errdefer {
-    logFailure();
-    rollbackTx($tx);
-}
-
-Should successful consumption of $tx suppress logFailure() on a later error?
-
-I'd recommend distinguishing general error-exit actions from resource-guarded cleanup, perhaps through an explicit guarded form or a rule requiring each automatically disarmed cleanup block to govern exactly one ownership obligation.
 5.5 noalloc conststack halts still isn't a real-time guarantee
 
 Adding conststack was exactly right.
