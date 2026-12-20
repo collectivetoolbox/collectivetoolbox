@@ -547,100 +547,120 @@ new VBox(
 
 "abc" // literal streams into the file's returned `s`
 
-// Below this line - StageR-style VSO declarations (including `elif` + `else`,
-// EM3's uniform `\` string escapes, and total `result/T` math)
+// Below this line - StageR-style VSO declarations in `Flexible 3.0` (using
+// EM3's indentation-insensitive `{ ... }` blocks with balanced braces,
+// explicit `par` closers on nested prefix calls, `\` escapes, and `result/T`)
 
 : Computes signed truncating remainder via `std/math:truncRem`.
-v/result/i32/remStep i32/a i32/b
-    test computes signed truncated remainder
-        in i32:-7 i32:3
-        out result/i32:ok i32:-1
+v/result/i32/remStep i32/a i32/b {
+    test "computes signed truncated remainder" {
+        in i32:-7 i32:3.
+        out result/i32:ok i32:-1.
+    }
     truncRem i32/a i32/b.
+}
 
 : Classifies an integer's sign using `elif` and `else`.
-v/i32/signBucket i32/x
-    test negative
-        in i32:-4
-        out i32:-1
-    test zero
-        in i32:0
-        out i32:0
-    test positive
-        in i32:9
-        out i32:1
-    if lt /x i32:0
-        i32:-1
-    elif eq /x i32:0
-        i32:0
-    else
+v/i32/signBucket i32/x {
+    test "negative" { in i32:-4. out i32:-1. }
+    test "zero" { in i32:0. out i32:0. }
+    test "positive" { in i32:9. out i32:1. }
+    if lt /x i32:0 par {
+        i32:-1.
+    } elif eq /x i32:0 par {
+        i32:0.
+    } else {
         i32:1.
+    }
+}
 
 : Concatenates two `u32` lists.
-v/l/u32/appendU32 l/u32/a l/u32/b
-    test concatenates two lists
-        in l/u32: u32:0 u32:1 } l/u32: u32:2 u32:3 }
-        out l/u32: u32:0 u32:1 u32:2 u32:3 }
+v/l/u32/appendU32 l/u32/a l/u32/b {
+    test "concatenates two lists" {
+        in [u32:0, u32:1] [u32:2, u32:3].
+        out [u32:0, u32:1, u32:2, u32:3].
+    }
     concat l/u32/a l/u32/b.
+}
 
 : Splits and rejoins byte slices around `sep`.
-v/l/u8/roundTripBytes l/u8/sep l/u8/input
-    test splits and rejoins case preserving byte slices
-        in b"//" b"Abc//def\x5c\n"
-        out b"Abc//def\x5c\n"
-    immu l/l/u8/parts explode l/u8/sep l/u8/input.
+v/l/u8/roundTripBytes l/u8/sep l/u8/input {
+    test "splits and rejoins case preserving byte slices" {
+        in b"//" b"Abc//def\x5c\n".
+        out b"Abc//def\x5c\n".
+    }
+    immu l/l/u8/parts explode l/u8/sep l/u8/input par.
     implode l/u8/sep l/l/u8/parts.
+}
 
 : Uninitialized let must be definitely assigned via set before any read; immu
 : is immutable.
-v/result/u32/definiteInit b/pickFirst u32/a u32/b
-    test initializes in both branches before reading
-        in false u32:3 u32:8
-        out result/u32:ok u32:18
+v/result/u32/definiteInit b/pickFirst u32/a u32/b {
+    test "initializes in both branches before reading" {
+        in false u32:3 u32:8.
+        out result/u32:ok u32:18.
+    }
     immu u32/bonus u32:10.
     let u32/chosen.
-    if /pickFirst
-        set /chosen /a
+    if /pickFirst {
+        set /chosen /a.
+    } else {
         set /chosen /b.
+    }
     add /chosen /bonus.
+}
 
 : Nested verb captures definition-site mutable let binding even when called
 : from a sibling verb.
-v/u32/lexicalCapture u32/initial
-    test reads shared binding after mutation
-        in u32:7
-        out u32:9
+v/u32/lexicalCapture u32/initial {
+    test "reads shared binding after mutation" {
+        in u32:7.
+        out u32:9.
+    }
     let u32/captured u32/initial.
-    const v/u32/readCaptured } u32/captured.
-    const v/u32/callFromSibling
+    v/u32/readCaptured { u32/captured. }
+    v/u32/callFromSibling {
         immu u32/callerLocal u32:99.
+        immu _ = /callerLocal.
         readCaptured.
+    }
     set u32/captured u32:9.
     callFromSibling.
+}
 
 : Both directions of this mutual recursion are tail calls, including through if
 : branches.
-v/b/tailFirst b/stop
-    test takes mutual tail call
-        in false
-        out false
-    if b/stop true tailSecond true.
+v/b/tailFirst b/stop {
+    test "takes mutual tail call" {
+        in false.
+        out false.
+    }
+    if b/stop { true. } else { tailSecond true. }
+}
 
 : Mutual tail-call partner for `tailFirst`.
-v/b/tailSecond b/stop } if b/stop false tailFirst true.
+v/b/tailSecond b/stop {
+    if b/stop { false. } else { tailFirst true. }
+}
 
 : let, set, and foreach return unit of type void; the final expression returns
 : the copied list.
-v/l/u32/copyList l/u32/items
-    test copies list snapshot
-        in l/u32: u32:2 u32:3 }
-        out l/u32: u32:2 u32:3 }
-    let l/u32/copied l/u32: }.
-    foreach u32/elem: l/u32/items
-        set l/u32/copied concat l/u32/copied l/u32: u32/elem }.
+v/l/u32/copyList l/u32/items {
+    test "copies list snapshot" {
+        in [u32:2, u32:3].
+        out [u32:2, u32:3].
+    }
+    let l/u32/copied [].
+    foreach (l/u32/items as u32/elem) {
+        set l/u32/copied concat l/u32/copied [u32/elem] par.
+    }
     l/u32/copied.
+}
 
 : nop and one-armed if return unit of type void.
-v/void/unitChoice b/condition } if /condition nop.
+v/void/unitChoice b/condition {
+    if /condition { nop. }
+}
 
 
 // ============================================================================

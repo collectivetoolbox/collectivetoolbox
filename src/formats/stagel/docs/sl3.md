@@ -92,7 +92,7 @@ StageL 3 and StageR 3 support two file layouts under `stage_1_impls/`, `stage_2_
      use std/bytes/slice: startsWith endsWith }.
      use std/ascii/char: isDigit as isAsciiDigit }.
      ```
-   - `use` imports explicitly named `pub` types (`pub struct` in StageL 3; `pub brand`, `pub type`, `pub struct`, and `pub enum` in StageR 3), `pub` verbs, and `pub` constant values from other namespaces (wildcard `*` imports are disallowed so pass-1 signature collection always knows every verb's fixed arity, and `use` dependencies must form an acyclic DAG).
+   - `use` imports explicitly named `pub` types (`pub struct` in StageL 3; `pub brand`, `pub type`, `pub struct`, and `pub enum` in StageR 3), `pub` verbs, and `pub` constant values from other namespaces (wildcard `*` imports are disallowed so pass-1 signature collection can validate every verb's fixed arity after explicit `}` / `.` / dedent call closing, and `use` dependencies must form an acyclic DAG).
    - **Multi-stage namespace overlaying**: Across the ordered stage directories (`stage_0_impls/` < `stage_1_impls/` < `stage_2_impls/` < `impls/`), a file in a higher stage may declare the same `ns path/to/mod.` as a lower-stage file to supplement that namespace (e.g. `stage_2_impls/std/math.sr3` overlaying `stage_1_impls/std/math.sl3`). Every higher-stage stratum has direct module-local access to definitions declared in lower strata of the same namespace, while cross-stratum `pub` export collisions (duplicate constants, types, or routines with identical parameter signatures) are compile-time errors, and lower stages may never `use` symbols defined in higher stages.
 
 ### 4.2 Unified Top-Level `const` / `pub` Model & Auto-Assigned `: @dc` Annotations
