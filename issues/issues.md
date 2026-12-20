@@ -273,20 +273,6 @@ Maybe it could print the surrounding area, like Rust does.
 - Direct Rust -> EM3 translation in EM3 (specifically valuable for translating `unsafe` Rust and inline assembly into deterministic, guaranteed-replayable EM3 state transitions -> StageR -> safe Rust / WASM).
 - Opt-in specialized `@EM3Syntax(...)` profiles/extensions lowering into ordinary explicit EM3 Core (such as Lisp/Scheme fluid dynamic bindings & condition/restart handlers, or explicit aspect-oriented decorators/interceptors), keeping the `Flexible` profile low on non-local magic.
 
-- there is an unresolved interpretation for assignments:
-em3
-
-let $x = 5_u32;
-add($x, that)
-
-Does that represent the value of the binding at the moment it was established, or another read of $x when evaluated?
-
-The distinction becomes relevant when an earlier argument of the next statement mutates the binding.
-
-The current wording suggests a read of the binding after assignment, whereas expression statements use a captured temporary.
-
-I'd standardize on one interpretation where practical, or state this distinction explicitly.
-
 One likely spoken-fixture inconsistency
 
 In speakable.em3:
