@@ -1,4 +1,8 @@
-# Collective Toolbox: how to read and run Document Characters
+# Collective Toolbox: how to use this file
+
+Collective Toolbox is a computing software environment that operates using graphs, meaning records of concepts and the relationships between them.
+
+This text tells you how to use this file to interact with Collective Toolbox.
 
 A Dc document is a sequence of integers. Some are Unicode characters; others
 name things, describe structure or specify operations. This file is part of
