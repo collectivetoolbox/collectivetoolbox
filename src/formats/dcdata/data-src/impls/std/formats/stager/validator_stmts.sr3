@@ -28,39 +28,36 @@ ns std/formats/stager/validator_stmts.
 use std/dctf: dcShortId }.
 use std/dc:
     dcLogicalAndOp dcLogicalOrOp dcSeqGetOp dcSeqLenOp dcSeqSliceOp
-    dcStagelBufExtend dcStagelBufFill dcStagelBufFreeze
-    dcStagelBufPush dcTotalSeqGetOp dcTotalSeqSliceOp
+    dcStagelBufExtend dcStagelBufFreeze dcStagelBufPush
+    dcTotalSeqGetOp dcTotalSeqSliceOp
 }.
 use std/dcs: cat }.
 use std/formats/stager/ast:
     srComment srSpan srCanonTypeKey srTypeRef srTypeKind srType
     srParam srFieldInit srMatchArm srBlockItem srRoutineDecl srExpr
     ekBool ekInt ekBytes ekDctsString ekDcLit ekErrorTag
-    ekNamedStructNew ekBufNew ekValueRef ekLet ekConst ekSet
-    ekRoutineDecl ekAnonRoutine ekInlineCall ekCall ekBlock ekIf
-    ekWhile ekForEach ekMatch ekBreak ekContinue ekReturn ekFault
-    ekNop ekPropagate ekUnary ekBinary ekTernary mkPrimType
-    mkUnaryType isValidSrErrorKeyword srIntLitType formatSrType
+    ekNamedStructNew ekValueRef ekLet ekConst ekSet ekRoutineDecl
+    ekAnonRoutine ekInlineCall ekCall ekBlock ekIf ekWhile ekForEach
+    ekMatch ekBreak ekContinue ekReturn ekFault ekNop ekPropagate
+    ekUnary ekBinary ekTernary mkPrimType mkUnaryType
+    isValidSrErrorKeyword srIntLitType formatSrType
 }.
 use std/formats/stager/format_lit: sAtomicUnits }.
 use std/formats/stager/validator_types:
-    bufPolicyLocalAllowed bufPolicyDisallowed
-    bufPolicyStageRDirectOnly srEnumDef formatSpan
-    isStagelInternalName findEnumDef typeIsOrContainsBuf
-    checkStagerValueTypeShape typesCompatible
+    bufPolicyDisallowed srEnumDef formatSpan isStagelInternalName
+    findEnumDef typeIsOrContainsBuf checkStagerValueTypeShape
+    typesCompatible
 }.
 use std/formats/stager/validator_decls: srModuleSymReg regTypeDefs }.
 use std/formats/stager/validator_flow:
-    bindKindParam bindKindLet bindKindConst bufStateUnfrozen srBufSlot
-    srFlowState srBindingEntry srVarScope srVerbTarget srRoutineScope
-    srNestedSummary srPendingNestedCall srBodyCtx srModValState
-    srExprCheckOk vExprCheckRes vModStateRes u64ListContains
-    u64ListAddUnique u64ListUnion u64ListIntersect flowMarkAssigned
-    flowSetBufState flowRemoveBufs intersectFlowStates newBodyCtx
-    forkChildCtx lookupLocalVar lookupNestedVerb
-    nameExistsInLocalOrTop pushBindingInTopScope
-    checkAndCanonicalizeType unarySidAllowedIn binarySidAllowedIn
-    ternarySidAllowedIn
+    bindKindParam bindKindConst srBufSlot srFlowState srBindingEntry
+    srVarScope srVerbTarget srRoutineScope srNestedSummary
+    srPendingNestedCall srBodyCtx srModValState srExprCheckOk
+    vExprCheckRes vModStateRes u64ListAddUnique u64ListUnion
+    u64ListIntersect flowMarkAssigned flowRemoveBufs
+    intersectFlowStates newBodyCtx forkChildCtx lookupNestedVerb
+    nameExistsInLocalOrTop checkAndCanonicalizeType unarySidAllowedIn
+    binarySidAllowedIn ternarySidAllowedIn
 }.
 use std/formats/stager/validator_refs:
     isStageLInt checkValueRef tryCheckLocalBufTarget
@@ -76,8 +73,10 @@ use std/formats/stager/validator_composite:
     checkCallExpr tryCheckCompositeExpr tryCheckWrapperOrProjExpr
 }.
 use std/formats/stager/validator_expr_ops:
+    letDeclPrep vLetPrepRes constOrSetPrep vConstOrSetPrepRes
     checkUnaryOperatorExpr checkBinaryOperatorExpr
-    checkTernaryOperatorExpr
+    checkTernaryOperatorExpr prepareLetDecl finishLetDecl
+    prepareConstOrSetDecl finishConstOrSetDecl
 }.
 
 : Checks a non-tail subexpression while preserving caller `inTail`.
@@ -171,384 +170,32 @@ v/vExprCheckRes/checkBufTargetExpr srModValState/vst srFlowState/flow
 : @dc l8590018121
 v/vExprCheckRes/checkLetExpr srModValState/vst srFlowState/flow
         srBodyCtx/ctx srExpr/expr
-    const srModuleSymReg/reg field /vst reg:.
-    const b/isSr field /reg isStageR:.
-    const srSpan/sp field /expr span:.
-    const s/name field /expr strVal:.
-    if and field /reg forbidSlInternal: } isStagelInternalName /name
-        return
-            vExprCheckRes:err
-                cat
-                    "StageL-internal variable '"
-                    /name
-                    "' forbidden at "
-                    formatSpan /sp.
-    if nameExistsInLocalOrTop /vst /name
-        return
-            vExprCheckRes:err
-                cat
-                    "Local variable '"
-                    /name
-                    "' duplicates//shadows existing binding at "
-                    formatSpan /sp.
-    const srType/rawTy
-        match get field /expr types: } u64:0
-            case some srType/t: /t.
-            case none: return vExprCheckRes:err "Malformed 'let'".
-    const u8/pol
-        if /isSr /bufPolicyStageRDirectOnly /bufPolicyLocalAllowed.
-    const srType/canonTy
-        match
-            checkAndCanonicalizeType /reg /rawTy /pol false false /sp
-            case ok srType/ct: /ct.
+    const letDeclPrep/prep
+        match prepareLetDecl /vst /expr
+            case ok letDeclPrep/p: /p.
             case err s/e: return vExprCheckRes:err /e.
-    const b/isBuf
-        match field /canonTy kind:
-            case buf: true.
-            else false.
-    if and /isSr /isBuf
-        const srExpr/initE
-            match get field /expr args: } u64:0
-                case some srExpr/ie: /ie.
-                case none:
-                    return
-                        vExprCheckRes:err
-                            cat
-                                "Linear 'buf//T' variable '"
-                                /name
-                                concat
-                                    "' must be initialize"
-                                    concat
-                                        "d with 'bufNew' or '"
-                                        "bufFill' at "
-                                formatSpan /sp.
-        const u8/ik field /initE kind:.
-        const b/validInit
-            or
-                eq /ik /ekBufNew
-                and
-                    eq /ik /ekBinary
-                    eq
-                        field /initE auxU32:
-                        dcShortId /dcStagelBufFill.
-        if not /validInit
-            return
-                vExprCheckRes:err
-                    cat
-                        "Linear 'buf//T' variable '"
-                        /name
-                        concat
-                            "' must be initialized direct"
-                            concat
-                                "ly with 'bufNew' or 'bufFill"
-                                "' at "
-                        formatSpan /sp.
-        match checkSubexpr /vst /flow /ctx /initE
-            case err s/e: return vExprCheckRes:err /e.
-            case ok srExprCheckOk/iok:
-                if not typesCompatible field /iok ty: } /canonTy
-                    return
-                        vExprCheckRes:err
-                            cat
-                                "Buffer variable '"
-                                /name
-                                "' type mismatch at "
-                                formatSpan /sp.
-                const srModValState/ivst field /iok vst:.
-                const u64/id field /ivst nextBindingId:.
-                const srModValState/nvst
-                    pushBindingInTopScope
-                        with /ivst nextBindingId: wrapAdd /id u64:1
-                        structNew srBindingEntry:
-                            name: /name
-                            id: /id
-                            kind: /bindKindLet
-                            ty: /canonTy
-                            declSpan: /sp
-                        }.
-                const srFlowState/nflow
-                    flowSetBufState
-                        flowMarkAssigned field /iok flow: } /id
-                        /id
-                        /bufStateUnfrozen.
-                return
-                    vExprCheckRes:ok
-                        structNew srExprCheckOk:
-                            vst: /nvst
-                            flow: /nflow
-                            ctx: field /iok ctx:
-                            ty: mkPrimType srTypeKind:primVoid
-                        }.
-    if /isSr
-        match
-            checkStagerValueTypeShape /canonTy regTypeDefs /reg } /sp
-            case err s/e: return vExprCheckRes:err /e.
-            case ok: nop.
-    let srModValState/curVst /vst.
-    let srFlowState/curFlow /flow.
-    let srBodyCtx/curCtx /ctx.
-    let b/hasInit false.
-    match get field /expr args: } u64:0
-        case none: nop.
-        case some srExpr/initE:
-            match checkSubexpr /curVst /curFlow /curCtx /initE
-                case err s/e: return vExprCheckRes:err /e.
-                case ok srExprCheckOk/iok:
-                    if and /isSr typeIsOrContainsBuf field /iok ty:
-                        return
-                            vExprCheckRes:err
-                                cat
-                                    concat
-                                        "Linear 'buf//T' "
-                                        concat
-                                            "cannot initializ"
-                                            "e '"
-                                    /name
-                                    "' at "
-                                    formatSpan /sp.
-                    if not typesCompatible field /iok ty: } /canonTy
-                        return
-                            vExprCheckRes:err
-                                cat
-                                    "Variable '"
-                                    /name
-                                    "' at "
-                                    formatSpan /sp
-                                    " has declared type '"
-                                    formatSrType /canonTy
-                                    "', initialized with '"
-                                    formatSrType field /iok ty:
-                                    "'".
-                    set /curVst field /iok vst:.
-                    set /curFlow field /iok flow:.
-                    set /curCtx field /iok ctx:.
-                    set /hasInit true.
-    const u64/id field /curVst nextBindingId:.
-    if /hasInit set /curFlow flowMarkAssigned /curFlow /id.
-    const srModValState/nvst
-        pushBindingInTopScope
-            with /curVst nextBindingId: wrapAdd /id u64:1
-            structNew srBindingEntry:
-                name: /name
-                id: /id
-                kind: /bindKindLet
-                ty: /canonTy
-                declSpan: /sp
-            }.
-    vExprCheckRes:ok
-        structNew srExprCheckOk:
-            vst: /nvst
-            flow: /curFlow
-            ctx: /curCtx
-            ty: mkPrimType srTypeKind:primVoid
-        }.
+    const option/srExprCheckOk/initOk
+        match field /prep optInit:
+            case none: option/srExprCheckOk:none.
+            case some srExpr/initE:
+                match checkSubexpr /vst /flow /ctx /initE
+                    case err s/e: return vExprCheckRes:err /e.
+                    case ok srExprCheckOk/iok:
+                        option/srExprCheckOk:some /iok.
+    finishLetDecl /vst /flow /ctx /expr /prep /initOk.
 
-: Validates `const TYPE/name val` and `set [TYPE/]name val`.
+: Validates `immu TYPE/name val` and `set [TYPE/]name val`.
 : @dc l8590018122
 v/vExprCheckRes/checkConstOrSetExpr srModValState/vst srFlowState/flow
         srBodyCtx/ctx srExpr/expr
-    const srModuleSymReg/reg field /vst reg:.
-    const b/isSr field /reg isStageR:.
-    const srSpan/sp field /expr span:.
-    const s/name field /expr strVal:.
-    if eq field /expr kind: } /ekConst
-        if
-            and
-                field /reg forbidSlInternal:
-                isStagelInternalName /name
-            return
-                vExprCheckRes:err
-                    cat
-                        "StageL-internal constant '"
-                        /name
-                        "' forbidden at "
-                        formatSpan /sp.
-        if nameExistsInLocalOrTop /vst /name
-            return
-                vExprCheckRes:err
-                    cat
-                        "Local constant '"
-                        /name
-                        "' duplicates//shadows existing binding at "
-                        formatSpan /sp.
-        const srType/rawTy
-            match get field /expr types: } u64:0
-                case some srType/t: /t.
-                case none:
-                    return vExprCheckRes:err "Malformed 'const'".
-        const u8/pol
-            if /isSr /bufPolicyDisallowed /bufPolicyLocalAllowed.
-        const srType/canonTy
-            match
-                checkAndCanonicalizeType /reg
-                    /rawTy
-                    /pol
-                    false
-                    false
-                    /sp
-                case ok srType/ct: /ct.
-                case err s/e: return vExprCheckRes:err /e.
-        if /isSr
-            match
-                checkStagerValueTypeShape /canonTy
-                    regTypeDefs /reg
-                    /sp
-                case err s/e: return vExprCheckRes:err /e.
-                case ok: nop.
-        const srExpr/valE
-            match get field /expr args: } u64:0
-                case some srExpr/ve: /ve.
-                case none:
-                    return vExprCheckRes:err "Malformed 'const'".
-        match checkSubexpr /vst /flow /ctx /valE
+    const constOrSetPrep/prep
+        match prepareConstOrSetDecl /vst /expr
+            case ok constOrSetPrep/p: /p.
             case err s/e: return vExprCheckRes:err /e.
-            case ok srExprCheckOk/vok:
-                if and /isSr typeIsOrContainsBuf field /vok ty:
-                    return
-                        vExprCheckRes:err
-                            cat
-                                concat
-                                    "Linear 'buf//T' cann"
-                                    concat
-                                        "ot initialize consta"
-                                        "nt '"
-                                /name
-                                "' at "
-                                formatSpan /sp.
-                if not typesCompatible field /vok ty: } /canonTy
-                    return
-                        vExprCheckRes:err
-                            cat
-                                "Local constant '"
-                                /name
-                                "' type mismatch at "
-                                formatSpan /sp.
-                const srModValState/vvst field /vok vst:.
-                const u64/id field /vvst nextBindingId:.
-                const srModValState/nvst
-                    pushBindingInTopScope
-                        with /vvst nextBindingId: wrapAdd /id u64:1
-                        structNew srBindingEntry:
-                            name: /name
-                            id: /id
-                            kind: /bindKindConst
-                            ty: /canonTy
-                            declSpan: /sp
-                        }.
-                return
-                    vExprCheckRes:ok
-                        structNew srExprCheckOk:
-                            vst: /nvst
-                            flow:
-                                flowMarkAssigned
-                                    field /vok flow:
-                                    /id
-                            ctx: field /vok ctx:
-                            ty: mkPrimType srTypeKind:primVoid
-                        }.
-    const srBindingEntry/entry
-        match lookupLocalVar /vst /name
-            case some srBindingEntry/be: /be.
-            case none:
-                return
-                    vExprCheckRes:err
-                        cat
-                            concat
-                                "Cannot 'set' unknown or "
-                                "module-constant '"
-                            /name
-                            "' at "
-                            formatSpan /sp.
-    if ne field /entry kind: } /bindKindLet
-        return
-            vExprCheckRes:err
-                cat
-                    "Cannot reassign immutable '"
-                    /name
-                    "' at "
-                    formatSpan /sp.
-    if /isSr
-        match field field /entry ty: } kind:
-            case buf:
-                return
-                    vExprCheckRes:err
-                        cat
-                            "Cannot reassign linear buffer '"
-                            /name
-                            "' with 'set' at "
-                            formatSpan /sp.
-            else nop.
-    match get field /expr types: } u64:0
-        case none: nop.
-        case some srType/ann:
-            const u8/pol
-                if /isSr /bufPolicyDisallowed /bufPolicyLocalAllowed.
-            match
-                checkAndCanonicalizeType /reg
-                    /ann
-                    /pol
-                    false
-                    false
-                    /sp
-                case err s/e: return vExprCheckRes:err /e.
-                case ok srType/ca:
-                    if ne /ca field /entry ty:
-                        return
-                            vExprCheckRes:err
-                                cat
-                                    concat
-                                        "Type annotation "
-                                        concat
-                                            "mismatch on 'set"
-                                            "' at "
-                                    formatSpan /sp.
-    const srExpr/valE
-        match get field /expr args: } u64:0
-            case some srExpr/ve: /ve.
-            case none: return vExprCheckRes:err "Malformed 'set'".
-    match checkSubexpr /vst /flow /ctx /valE
-        case err s/e: return vExprCheckRes:err /e.
+    match checkSubexpr /vst /flow /ctx field /prep valExpr:
+        case err s/e: vExprCheckRes:err /e.
         case ok srExprCheckOk/vok:
-            if and /isSr typeIsOrContainsBuf field /vok ty:
-                return
-                    vExprCheckRes:err
-                        cat
-                            concat
-                                "Linear 'buf//T' cannot b"
-                                "e assigned via 'set' at "
-                            formatSpan /sp.
-            if not typesCompatible field /vok ty: } field /entry ty:
-                return
-                    vExprCheckRes:err
-                        cat
-                            "Cannot assign '"
-                            formatSrType field /vok ty:
-                            "' to '"
-                            /name
-                            "' ('"
-                            formatSrType field /entry ty:
-                            "') at "
-                            formatSpan /sp.
-            let srBodyCtx/nctx field /vok ctx:.
-            if
-                u64ListContains
-                    field /nctx outerIds:
-                    field /entry id:
-                set /nctx
-                    with /nctx alwaysWritten:
-                        u64ListAddUnique
-                            field /nctx alwaysWritten:
-                            field /entry id:.
-            vExprCheckRes:ok
-                structNew srExprCheckOk:
-                    vst: field /vok vst:
-                    flow:
-                        flowMarkAssigned
-                            field /vok flow:
-                            field /entry id:
-                    ctx: /nctx
-                    ty: mkPrimType srTypeKind:primVoid
-                }.
+            finishConstOrSetDecl /expr /prep /vok.
 
 : Validates a nested routine body at its declaration point inside a
 : block and records its `srNestedSummary`.

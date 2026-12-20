@@ -88,14 +88,16 @@ use std/formats/stager/expr_state:
 }.
 use std/formats/stager/expr_ctrl:
     parseSr3IfExpr parseSr3WhileExpr parseSr3ForEachExpr
-    parseSr3MatchExpr parseSr3BindingOrControlExpr resumeSr3CtrlFrame
+    parseSr3BindingOrControlExpr resumeSr3CtrlFrame
 }.
 use std/formats/stager/expr_forms:
     parseSr3TypeArgOrWrapExpr parseSr3TupOrStructNewExpr
     parseSr3FieldOrWithExpr tryParseSr3ColonWordExpr
     parseSr3TailWordExpr resumeSr3FormsFrame
 }.
-use std/formats/stager/expr_anon: resumeSr3AnonFrame }.
+use std/formats/stager/expr_anon:
+    parseSr3MatchExpr resumeSr3AnonFrame
+}.
 
 : Collects open-call argument expressions in StageR 3 until closed ->
 : `(ok, argTokenLists, nextState, errMsg)`.
@@ -826,8 +828,10 @@ v/tup: b l/dcVal srState l/u8 }/runSrParseLoop l/lexTok/tokens
                     field /r u32:3.
         if lt /fk u8:10
             set /cur resumeSr3FormsFrame /tokens /fk /sf /child.
-        elif lt /fk u8:34
+        elif lt /fk u8:28
             set /cur resumeSr3CtrlFrame /tokens /fk /sf /child.
+        elif lt /fk u8:34
+            set /cur resumeSr3AnonFrame /tokens /fk /sf /child.
         elif lt /fk u8:40
             set /cur resumeSr3FormsFrame /tokens /fk /sf /child.
         else

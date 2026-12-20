@@ -84,14 +84,16 @@ pub v/u128/firstStableBundlerPin
 pub v/u128/firstV3AccountingPin
     u128:8590054126.
 
-: First System-block revision where `Dc 1939` (`minimal_query`) and the
-: stable bootstrap bundlers (`f1683`/`f1684`) are both present in-graph.
+: First System-block revision where `Dc 1939` (`minimal_query`) and
+: the stable bootstrap bundlers (`f1683`/`f1684`) are both present
+: in-graph.
 : @dc l8590064678
 pub v/u128/firstInGraphDc1939Pin
     u128:8590046225.
 
 : First System-block revision where `std/runtime/wasm_quota_v3`
-: (`instrumentWasmModuleMailbox`, `l8590058656`) was wired into the graph.
+: (`instrumentWasmModuleMailbox`, `l8590058656`) was wired into the
+: graph.
 : @dc l8590064679
 pub v/u128/firstInGraphQuotaInstrumenterPin
     u128:8590060388.
