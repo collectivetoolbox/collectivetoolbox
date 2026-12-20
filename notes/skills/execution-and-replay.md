@@ -73,3 +73,13 @@ When refactoring host Rust or in-graph (`.wat` / `.sl3` / `.sr3` / `.em3`) code,
    - Migrating `.sr3` routines to `.em3` must preserve hardcoded entity IDs (`l8590058664` `kernelEntryDcs`, `l8590013773` `prepareDisplayFrame`, `l8590015101` `renderFrameToTeletypeDcs`, `l8590058656` `instrumentWasmModuleMailbox`) via `Dc 591 "Supersedes"` rather than allocating new entity IDs, and must keep the live-graph bootstrap chain acyclic without requiring `system_graph_history.rsrc`.
 3. **System-Block Pin Scope & History Availability**:
    - `Dc 641 "Global graph system block most recent node ID at time of document creation"` and `Dc 1946 "Execution kernel pin"` currently pin only the System block (`l8589934592..=l17179869183`), and replaying superseded pins requires `system_graph_history.rsrc` (or on-demand history fetch).
+
+---
+
+## 6. Zero Stringish Cross-Node References (`SL3` / `SR3` / `EM3`)
+
+From `src/formats/stagel/docs/em3.md` (and `notes/memories/dc-runtime.md`):
+
+- **Anything referenceable outside a single `DcMM`/graph document** (exported types, routines, module imports, and built-in/`std` error or `enum` variants) must be referenced in stored Token Dcs **strictly by immutable graph Dc identity**—Short Dcs for core built-ins (allocated only after explicit prior operator approval per Short Dc) and System-block `l<id>` / local `L<id>` entity Dcs for `std/*` and user items, with human-readable names attached via graph statements (`Dc 584 "Has a"` `Dc 574 "Programmatic identifier"`).
+- **Never** identify cross-node items by stringish or mutable identifiers (such as StageR 3's bootstrap `Dc 2238 "Error tag value"` `[identifier]`). Stringish identifiers are strictly for single-document-local bindings/labels, preventing renames in one file from silently breaking or hijacking other documents.
+- **StageR bootstrap isolation**: EM3 is **not** constrained to StageR 3's bootstrap-only types (such as StageR's string-tag `Dc 2238 "Error tag value"` 11-tag `error`—StageR bootstrap types may be isolated under `std/bootstrap` while primary EM3 built-ins and `std/*` expose idiomatic Dc-backed interfaces and error variants).
