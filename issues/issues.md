@@ -273,39 +273,6 @@ Maybe it could print the surrounding area, like Rust does.
 - Direct Rust -> EM3 translation in EM3 (specifically valuable for translating `unsafe` Rust and inline assembly into deterministic, guaranteed-replayable EM3 state transitions -> StageR -> safe Rust / WASM).
 - Opt-in specialized `@EM3Syntax(...)` profiles/extensions lowering into ordinary explicit EM3 Core (such as Lisp/Scheme fluid dynamic bindings & condition/restart handlers, or explicit aspect-oriented decorators/interceptors), keeping the `Flexible` profile low on non-local magic.
 
-10. Generic programming and language consistency
-10.1 Automatic forwarding of halts, conststack, and noalloc
-
-I like the ergonomics, but this needs a precise contract.
-
-For example:
-em3
-
-fn apply/<T>(
-    fn(T): T $op,
-    T $value
-): T {
-    return $op($value);
-}
-
-If I pass a noalloc conststack halts function, apply should acquire those properties for that instantiation.
-
-But what happens if the callback is passed through an intermediate binding?
-em3
-
-const fn(u32): u32 $f = myGuaranteedFunction;
-
-Does this erase the guarantees?
-
-I'd expect it to, unless the type explicitly retains them.
-
-More importantly, since you promise generic definition checking, the compiler should distinguish:
-
-    Generic correctness, established once at definition.
-    Conditional resource guarantees, established from declared or inferred requirements.
-    Concrete specialization optimizations.
-
-Otherwise, users may encounter surprising differences between nearly identical higher-order calls.
 10.2 Infinite generic specialization
 
 Monomorphization requires a policy for expanding recursive type arguments.
