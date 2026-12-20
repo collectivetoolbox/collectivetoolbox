@@ -1254,6 +1254,7 @@ pub v/l/dc/maybeWrapPreDcMixed3GuestWasm l/dc/wasmTokens
 : Extracts `(true, wasmProgramSlice)` when `tokens` consists solely
 : of optional comments, a leading `Dc 641` pin description, and a
 : single balanced `Dc 1927 .. Dc 1928` WASM program.
+: @dc l8590070736
 pub v/tup: b l/dc }/tryExtractLeadingPinnedWasmProgram l/dc/tokens
     test
         in
