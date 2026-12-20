@@ -873,9 +873,15 @@ pub enum SupportedDcInputFormat {
     /// Collective Toolbox csc archive, version 2
     #[value(name = "cscarchive2", alias = "CscArchive2", alias = "f648")]
     CscArchive2,
+    /// Collective Toolbox csc archive, version 3
+    #[value(name = "cscarchive3", alias = "CscArchive3", alias = "f1937")]
+    CscArchive3,
     /// Collective Toolbox csc journal
     #[value(name = "cscjournal", alias = "CscJournal", alias = "f410", alias = "cscjournal1meta1", alias = "CscJournal1Meta1", alias = "cscjournal1meta2", alias = "CscJournal1Meta2", alias = "cscjournal1meta3", alias = "CscJournal1Meta3", alias = "cscjournal4", alias = "CscJournal4", alias = "cscjournal5", alias = "CscJournal5")]
     CscJournal,
+    /// Collective Toolbox csc journal, version 6
+    #[value(name = "cscjournal6", alias = "CscJournal6", alias = "f1936")]
+    CscJournal6,
     /// Comma-separated Dc list (long Dcs)
     #[value(name = "csdl", alias = "Csdl", alias = "f344")]
     Csdl,
@@ -891,6 +897,9 @@ pub enum SupportedDcInputFormat {
     /// Collective Toolbox Node Bundle, version 3
     #[value(name = "ctbnbdl3", alias = "ctbnodebundle3", alias = "CtbNodeBundle3", alias = "f922")]
     CtbNodeBundle3,
+    /// Collective Toolbox Node Bundle, version 4
+    #[value(name = "ctbnbdl4", alias = "ctbnodebundle4", alias = "CtbNodeBundle4", alias = "f924")]
+    CtbNodeBundle4,
     /// Collective Toolbox incoming graph node (shorthand text)
     #[value(name = "ctbnode-incoming", alias = "ctbnodeincoming", alias = "CtbNodeIncoming", alias = "f651")]
     CtbNodeIncoming,
@@ -942,6 +951,9 @@ pub enum SupportedDcInputFormat {
     /// Dc mixed mode, version 2 (DcTF)
     #[value(name = "dcmm2", alias = "dcmixed2", alias = "DcMixed2", alias = "f643")]
     DcMixed2,
+    /// Dc mixed mode, version 3 (DcTF, continuation frame tags)
+    #[value(name = "dcmm3", alias = "dcmixed3", alias = "DcMixed3", alias = "f923")]
+    DcMixed3,
     /// Dc shorthand ASCII list
     #[value(name = "dcsh", alias = "Dcsh", alias = "f635")]
     Dcsh,
@@ -1037,12 +1049,15 @@ impl SupportedDcInputFormat {
         Self::CscArchive,
         Self::CscArchive1,
         Self::CscArchive2,
+        Self::CscArchive3,
         Self::CscJournal,
+        Self::CscJournal6,
         Self::Csdl,
         Self::CtbNodeBundle,
         Self::CtbNodeBundle1,
         Self::CtbNodeBundle2,
         Self::CtbNodeBundle3,
+        Self::CtbNodeBundle4,
         Self::CtbNodeIncoming,
         Self::CtbNodes,
         Self::DcIdList,
@@ -1060,6 +1075,7 @@ impl SupportedDcInputFormat {
         Self::DcMixed,
         Self::DcMixed1,
         Self::DcMixed2,
+        Self::DcMixed3,
         Self::Dcsh,
         Self::DcText,
         Self::DcTf,
@@ -1103,12 +1119,15 @@ impl SupportedDcInputFormat {
         FormatId::CscArchive,
         FormatId::CscArchive1,
         FormatId::CscArchive2,
+        FormatId::CscArchive3,
         FormatId::CscJournal,
+        FormatId::CscJournal6,
         FormatId::Csdl,
         FormatId::CtbNodeBundle,
         FormatId::CtbNodeBundle1,
         FormatId::CtbNodeBundle2,
         FormatId::CtbNodeBundle3,
+        FormatId::CtbNodeBundle4,
         FormatId::CtbNodeIncoming,
         FormatId::CtbNodes,
         FormatId::DcIdList,
@@ -1126,6 +1145,7 @@ impl SupportedDcInputFormat {
         FormatId::DcMixed,
         FormatId::DcMixed1,
         FormatId::DcMixed2,
+        FormatId::DcMixed3,
         FormatId::Dcsh,
         FormatId::DcText,
         FormatId::DcTf,
@@ -1174,12 +1194,15 @@ impl SupportedDcInputFormat {
             Self::CscArchive => "cscarchive",
             Self::CscArchive1 => "cscarchive1",
             Self::CscArchive2 => "cscarchive2",
+            Self::CscArchive3 => "cscarchive3",
             Self::CscJournal => "cscjournal",
+            Self::CscJournal6 => "cscjournal6",
             Self::Csdl => "csdl",
             Self::CtbNodeBundle => "ctbnbdl",
             Self::CtbNodeBundle1 => "ctbnbdl1",
             Self::CtbNodeBundle2 => "ctbnbdl2",
             Self::CtbNodeBundle3 => "ctbnbdl3",
+            Self::CtbNodeBundle4 => "ctbnbdl4",
             Self::CtbNodeIncoming => "ctbnode-incoming",
             Self::CtbNodes => "ctbnodes",
             Self::DcIdList => "dc_id_list",
@@ -1197,6 +1220,7 @@ impl SupportedDcInputFormat {
             Self::DcMixed => "dcmm",
             Self::DcMixed1 => "dcmm1",
             Self::DcMixed2 => "dcmm2",
+            Self::DcMixed3 => "dcmm3",
             Self::Dcsh => "dcsh",
             Self::DcText => "dctext",
             Self::DcTf => "dctf",
@@ -1243,12 +1267,15 @@ impl SupportedDcInputFormat {
             Self::CscArchive => FormatId::CscArchive,
             Self::CscArchive1 => FormatId::CscArchive1,
             Self::CscArchive2 => FormatId::CscArchive2,
+            Self::CscArchive3 => FormatId::CscArchive3,
             Self::CscJournal => FormatId::CscJournal,
+            Self::CscJournal6 => FormatId::CscJournal6,
             Self::Csdl => FormatId::Csdl,
             Self::CtbNodeBundle => FormatId::CtbNodeBundle,
             Self::CtbNodeBundle1 => FormatId::CtbNodeBundle1,
             Self::CtbNodeBundle2 => FormatId::CtbNodeBundle2,
             Self::CtbNodeBundle3 => FormatId::CtbNodeBundle3,
+            Self::CtbNodeBundle4 => FormatId::CtbNodeBundle4,
             Self::CtbNodeIncoming => FormatId::CtbNodeIncoming,
             Self::CtbNodes => FormatId::CtbNodes,
             Self::DcIdList => FormatId::DcIdList,
@@ -1266,6 +1293,7 @@ impl SupportedDcInputFormat {
             Self::DcMixed => FormatId::DcMixed,
             Self::DcMixed1 => FormatId::DcMixed1,
             Self::DcMixed2 => FormatId::DcMixed2,
+            Self::DcMixed3 => FormatId::DcMixed3,
             Self::Dcsh => FormatId::Dcsh,
             Self::DcText => FormatId::DcText,
             Self::DcTf => FormatId::DcTf,
@@ -1312,12 +1340,15 @@ impl SupportedDcInputFormat {
             FormatId::CscArchive => Some(Self::CscArchive),
             FormatId::CscArchive1 => Some(Self::CscArchive1),
             FormatId::CscArchive2 => Some(Self::CscArchive2),
+            FormatId::CscArchive3 => Some(Self::CscArchive3),
             FormatId::CscJournal => Some(Self::CscJournal),
+            FormatId::CscJournal6 => Some(Self::CscJournal6),
             FormatId::Csdl => Some(Self::Csdl),
             FormatId::CtbNodeBundle => Some(Self::CtbNodeBundle),
             FormatId::CtbNodeBundle1 => Some(Self::CtbNodeBundle1),
             FormatId::CtbNodeBundle2 => Some(Self::CtbNodeBundle2),
             FormatId::CtbNodeBundle3 => Some(Self::CtbNodeBundle3),
+            FormatId::CtbNodeBundle4 => Some(Self::CtbNodeBundle4),
             FormatId::CtbNodeIncoming => Some(Self::CtbNodeIncoming),
             FormatId::CtbNodes => Some(Self::CtbNodes),
             FormatId::DcIdList => Some(Self::DcIdList),
@@ -1335,6 +1366,7 @@ impl SupportedDcInputFormat {
             FormatId::DcMixed => Some(Self::DcMixed),
             FormatId::DcMixed1 => Some(Self::DcMixed1),
             FormatId::DcMixed2 => Some(Self::DcMixed2),
+            FormatId::DcMixed3 => Some(Self::DcMixed3),
             FormatId::Dcsh => Some(Self::Dcsh),
             FormatId::DcText => Some(Self::DcText),
             FormatId::DcTf => Some(Self::DcTf),
@@ -1469,9 +1501,15 @@ pub enum SupportedDcOutputFormat {
     /// Collective Toolbox csc archive, version 2
     #[value(name = "cscarchive2", alias = "CscArchive2", alias = "f648")]
     CscArchive2,
+    /// Collective Toolbox csc archive, version 3
+    #[value(name = "cscarchive3", alias = "CscArchive3", alias = "f1937")]
+    CscArchive3,
     /// Collective Toolbox csc journal
     #[value(name = "cscjournal", alias = "CscJournal", alias = "f410", alias = "cscjournal1meta1", alias = "CscJournal1Meta1", alias = "cscjournal1meta2", alias = "CscJournal1Meta2", alias = "cscjournal1meta3", alias = "CscJournal1Meta3", alias = "cscjournal4", alias = "CscJournal4", alias = "cscjournal5", alias = "CscJournal5")]
     CscJournal,
+    /// Collective Toolbox csc journal, version 6
+    #[value(name = "cscjournal6", alias = "CscJournal6", alias = "f1936")]
+    CscJournal6,
     /// Comma-separated Dc list (long Dcs)
     #[value(name = "csdl", alias = "Csdl", alias = "f344")]
     Csdl,
@@ -1487,6 +1525,9 @@ pub enum SupportedDcOutputFormat {
     /// Collective Toolbox Node Bundle, version 3
     #[value(name = "ctbnbdl3", alias = "ctbnodebundle3", alias = "CtbNodeBundle3", alias = "f922")]
     CtbNodeBundle3,
+    /// Collective Toolbox Node Bundle, version 4
+    #[value(name = "ctbnbdl4", alias = "ctbnodebundle4", alias = "CtbNodeBundle4", alias = "f924")]
+    CtbNodeBundle4,
     /// Collective Toolbox graph nodes (shorthand text)
     #[value(name = "ctbnodes", alias = "CtbNodes", alias = "f639")]
     CtbNodes,
@@ -1535,6 +1576,9 @@ pub enum SupportedDcOutputFormat {
     /// Dc mixed mode, version 2 (DcTF)
     #[value(name = "dcmm2", alias = "dcmixed2", alias = "DcMixed2", alias = "f643")]
     DcMixed2,
+    /// Dc mixed mode, version 3 (DcTF, continuation frame tags)
+    #[value(name = "dcmm3", alias = "dcmixed3", alias = "DcMixed3", alias = "f923")]
+    DcMixed3,
     /// Dc shorthand ASCII list
     #[value(name = "dcsh", alias = "Dcsh", alias = "f635")]
     Dcsh,
@@ -1626,12 +1670,15 @@ impl SupportedDcOutputFormat {
         Self::CscArchive,
         Self::CscArchive1,
         Self::CscArchive2,
+        Self::CscArchive3,
         Self::CscJournal,
+        Self::CscJournal6,
         Self::Csdl,
         Self::CtbNodeBundle,
         Self::CtbNodeBundle1,
         Self::CtbNodeBundle2,
         Self::CtbNodeBundle3,
+        Self::CtbNodeBundle4,
         Self::CtbNodes,
         Self::DcIdList,
         Self::Dcal,
@@ -1648,6 +1695,7 @@ impl SupportedDcOutputFormat {
         Self::DcMixed,
         Self::DcMixed1,
         Self::DcMixed2,
+        Self::DcMixed3,
         Self::Dcsh,
         Self::DcText,
         Self::DcTf,
@@ -1689,12 +1737,15 @@ impl SupportedDcOutputFormat {
         FormatId::CscArchive,
         FormatId::CscArchive1,
         FormatId::CscArchive2,
+        FormatId::CscArchive3,
         FormatId::CscJournal,
+        FormatId::CscJournal6,
         FormatId::Csdl,
         FormatId::CtbNodeBundle,
         FormatId::CtbNodeBundle1,
         FormatId::CtbNodeBundle2,
         FormatId::CtbNodeBundle3,
+        FormatId::CtbNodeBundle4,
         FormatId::CtbNodes,
         FormatId::DcIdList,
         FormatId::Dcal,
@@ -1711,6 +1762,7 @@ impl SupportedDcOutputFormat {
         FormatId::DcMixed,
         FormatId::DcMixed1,
         FormatId::DcMixed2,
+        FormatId::DcMixed3,
         FormatId::Dcsh,
         FormatId::DcText,
         FormatId::DcTf,
@@ -1754,12 +1806,15 @@ impl SupportedDcOutputFormat {
             Self::CscArchive => "cscarchive",
             Self::CscArchive1 => "cscarchive1",
             Self::CscArchive2 => "cscarchive2",
+            Self::CscArchive3 => "cscarchive3",
             Self::CscJournal => "cscjournal",
+            Self::CscJournal6 => "cscjournal6",
             Self::Csdl => "csdl",
             Self::CtbNodeBundle => "ctbnbdl",
             Self::CtbNodeBundle1 => "ctbnbdl1",
             Self::CtbNodeBundle2 => "ctbnbdl2",
             Self::CtbNodeBundle3 => "ctbnbdl3",
+            Self::CtbNodeBundle4 => "ctbnbdl4",
             Self::CtbNodes => "ctbnodes",
             Self::DcIdList => "dc_id_list",
             Self::Dcal => "dcal",
@@ -1776,6 +1831,7 @@ impl SupportedDcOutputFormat {
             Self::DcMixed => "dcmm",
             Self::DcMixed1 => "dcmm1",
             Self::DcMixed2 => "dcmm2",
+            Self::DcMixed3 => "dcmm3",
             Self::Dcsh => "dcsh",
             Self::DcText => "dctext",
             Self::DcTf => "dctf",
@@ -1820,12 +1876,15 @@ impl SupportedDcOutputFormat {
             Self::CscArchive => FormatId::CscArchive,
             Self::CscArchive1 => FormatId::CscArchive1,
             Self::CscArchive2 => FormatId::CscArchive2,
+            Self::CscArchive3 => FormatId::CscArchive3,
             Self::CscJournal => FormatId::CscJournal,
+            Self::CscJournal6 => FormatId::CscJournal6,
             Self::Csdl => FormatId::Csdl,
             Self::CtbNodeBundle => FormatId::CtbNodeBundle,
             Self::CtbNodeBundle1 => FormatId::CtbNodeBundle1,
             Self::CtbNodeBundle2 => FormatId::CtbNodeBundle2,
             Self::CtbNodeBundle3 => FormatId::CtbNodeBundle3,
+            Self::CtbNodeBundle4 => FormatId::CtbNodeBundle4,
             Self::CtbNodes => FormatId::CtbNodes,
             Self::DcIdList => FormatId::DcIdList,
             Self::Dcal => FormatId::Dcal,
@@ -1842,6 +1901,7 @@ impl SupportedDcOutputFormat {
             Self::DcMixed => FormatId::DcMixed,
             Self::DcMixed1 => FormatId::DcMixed1,
             Self::DcMixed2 => FormatId::DcMixed2,
+            Self::DcMixed3 => FormatId::DcMixed3,
             Self::Dcsh => FormatId::Dcsh,
             Self::DcText => FormatId::DcText,
             Self::DcTf => FormatId::DcTf,
@@ -1886,12 +1946,15 @@ impl SupportedDcOutputFormat {
             FormatId::CscArchive => Some(Self::CscArchive),
             FormatId::CscArchive1 => Some(Self::CscArchive1),
             FormatId::CscArchive2 => Some(Self::CscArchive2),
+            FormatId::CscArchive3 => Some(Self::CscArchive3),
             FormatId::CscJournal => Some(Self::CscJournal),
+            FormatId::CscJournal6 => Some(Self::CscJournal6),
             FormatId::Csdl => Some(Self::Csdl),
             FormatId::CtbNodeBundle => Some(Self::CtbNodeBundle),
             FormatId::CtbNodeBundle1 => Some(Self::CtbNodeBundle1),
             FormatId::CtbNodeBundle2 => Some(Self::CtbNodeBundle2),
             FormatId::CtbNodeBundle3 => Some(Self::CtbNodeBundle3),
+            FormatId::CtbNodeBundle4 => Some(Self::CtbNodeBundle4),
             FormatId::CtbNodes => Some(Self::CtbNodes),
             FormatId::DcIdList => Some(Self::DcIdList),
             FormatId::Dcal => Some(Self::Dcal),
@@ -1908,6 +1971,7 @@ impl SupportedDcOutputFormat {
             FormatId::DcMixed => Some(Self::DcMixed),
             FormatId::DcMixed1 => Some(Self::DcMixed1),
             FormatId::DcMixed2 => Some(Self::DcMixed2),
+            FormatId::DcMixed3 => Some(Self::DcMixed3),
             FormatId::Dcsh => Some(Self::Dcsh),
             FormatId::DcText => Some(Self::DcText),
             FormatId::DcTf => Some(Self::DcTf),

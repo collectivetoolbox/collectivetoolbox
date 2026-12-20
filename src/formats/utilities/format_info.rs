@@ -742,38 +742,44 @@ mod tests {
                 FormatId::DcMixed,
                 FormatId::DcMixed1,
                 FormatId::DcMixed2,
+                FormatId::DcMixed3,
                 FormatId::CtbNodeBundle,
                 FormatId::CtbNodeBundle1,
                 FormatId::CtbNodeBundle2,
                 FormatId::CtbNodeBundle3,
+                FormatId::CtbNodeBundle4,
                 FormatId::CscArchive,
                 FormatId::CscArchive1,
                 FormatId::CscArchive2,
+                FormatId::CscArchive3,
             ],
         );
         let expected_dcmm = "\
-    dcmm, dcmstr (DcMixed): Dc mixed mode (default: dcmm2)
+    dcmm, dcmstr (DcMixed): Dc mixed mode (default: dcmm3)
         dcmm1 (DcMixed1): Dc mixed mode, version 1 (DcUtf)
-        dcmm2 (DcMixed2): Dc mixed mode, version 2 (DcTF)";
+        dcmm2 (DcMixed2): Dc mixed mode, version 2 (DcTF)
+        dcmm3 (DcMixed3): Dc mixed mode, version 3 (DcTF, continuation frame tags)";
         assert!(
             table.contains(expected_dcmm),
             "table was:\n{table}\nexpected to contain:\n{expected_dcmm}"
         );
 
         let expected_ctbnbdl = "\
-    ctbnbdl (CtbNodeBundle): Collective Toolbox Node Bundle (default: ctbnbdl3)
+    ctbnbdl (CtbNodeBundle): Collective Toolbox Node Bundle (default: ctbnbdl4)
         ctbnbdl1 (CtbNodeBundle1): Collective Toolbox Node Bundle, version 1
         ctbnbdl2 (CtbNodeBundle2): Collective Toolbox Node Bundle, version 2
-        ctbnbdl3 (CtbNodeBundle3): Collective Toolbox Node Bundle, version 3";
+        ctbnbdl3 (CtbNodeBundle3): Collective Toolbox Node Bundle, version 3
+        ctbnbdl4 (CtbNodeBundle4): Collective Toolbox Node Bundle, version 4";
         assert!(
             table.contains(expected_ctbnbdl),
             "table was:\n{table}\nexpected to contain:\n{expected_ctbnbdl}"
         );
 
         let expected_cscarchive = "\
-    cscarchive (CscArchive): Collective Toolbox csc archive (default: cscarchive2)
+    cscarchive (CscArchive): Collective Toolbox csc archive (default: cscarchive3)
         cscarchive1 (CscArchive1): Collective Toolbox csc archive, version 1
-        cscarchive2 (CscArchive2): Collective Toolbox csc archive, version 2";
+        cscarchive2 (CscArchive2): Collective Toolbox csc archive, version 2
+        cscarchive3 (CscArchive3): Collective Toolbox csc archive, version 3";
         assert!(
             table.contains(expected_cscarchive),
             "table was:\n{table}\nexpected to contain:\n{expected_cscarchive}"

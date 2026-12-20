@@ -351,6 +351,12 @@ pub fn convert_bytes_to_dcmstring(
                 options.permissive,
             )?
         }
+        SupportedDcInputFormat::CtbNodeBundle4 => {
+            ctb_formats_dcstring::converters::dcal::ctbnbdl4_to_dcmstring_with_options(
+                bytes,
+                options.permissive,
+            )?
+        }
         SupportedDcInputFormat::DcIntegerList => {
             ctb_formats_dcstring::converters::eite::dcil_to_dcmstring_with_options(
                 bytes,
@@ -365,6 +371,9 @@ pub fn convert_bytes_to_dcmstring(
         }
         SupportedDcInputFormat::DcMixed2 => {
             ctb_formats_dcstring::dc_mixed::dcmm2_to_dcmstring_with_options(bytes, &dcmm_opts)?
+        }
+        SupportedDcInputFormat::DcMixed3 => {
+            ctb_formats_dcstring::dc_mixed::dcmm3_to_dcmstring_with_options(bytes, &dcmm_opts)?
         }
         SupportedDcInputFormat::DcTf => {
             ctb_formats_dcstring::converters::utf8::dctf_to_dcmstring_with_options(
@@ -530,6 +539,14 @@ pub fn convert_bytes_to_dcmstring(
             };
             ctb_io_csc::journal::convert_cscarchive2_to_dcmstring_with_policy(bytes, &policy)?
         }
+        SupportedDcInputFormat::CscArchive3 => {
+            let policy = if options.permissive {
+                ctb_formats_dcstring::DcProjectionPolicy::forgiving()
+            } else {
+                ctb_formats_dcstring::DcProjectionPolicy::strict()
+            };
+            ctb_io_csc::journal::convert_cscarchive3_to_dcmstring_with_policy(bytes, &policy)?
+        }
         SupportedDcInputFormat::Cp437
         | SupportedDcInputFormat::MacRoman
         | SupportedDcInputFormat::Win1252
@@ -651,6 +668,9 @@ pub fn convert_dcmstring_to_bytes(
         SupportedDcOutputFormat::CtbNodeBundle3 => {
             ctb_formats_dcstring::converters::dcal::dcmstring_to_ctbnbdl3(doc)?
         }
+        SupportedDcOutputFormat::CtbNodeBundle4 => {
+            ctb_formats_dcstring::converters::dcal::dcmstring_to_ctbnbdl4(doc)?
+        }
         SupportedDcOutputFormat::DcIntegerList => {
             ctb_formats_dcstring::converters::eite::dcmstring_to_dcil(doc)?
         }
@@ -674,6 +694,9 @@ pub fn convert_dcmstring_to_bytes(
         }
         SupportedDcOutputFormat::DcMixed2 => {
             ctb_formats_dcstring::dc_mixed::dcmstring_to_dcmm2(doc)?
+        }
+        SupportedDcOutputFormat::DcMixed3 => {
+            ctb_formats_dcstring::dc_mixed::dcmstring_to_dcmm3(doc)?
         }
         SupportedDcOutputFormat::DcTf => {
             ctb_formats_dcstring::converters::utf8::dcmstring_to_dctf(doc)?
@@ -712,6 +735,9 @@ pub fn convert_dcmstring_to_bytes(
         }
         SupportedDcOutputFormat::CscArchive2 => {
             ctb_io_csc::journal::dcmstring_to_cscarchive2(doc)?
+        }
+        SupportedDcOutputFormat::CscArchive3 => {
+            ctb_io_csc::journal::dcmstring_to_cscarchive3(doc)?
         }
         SupportedDcOutputFormat::Cp437
         | SupportedDcOutputFormat::MacRoman

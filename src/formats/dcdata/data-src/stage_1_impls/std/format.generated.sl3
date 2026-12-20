@@ -3055,6 +3055,25 @@ pub dcVal/fmtEdfEditableDcList structNew dcVal: u64:2229145 u64:0 }.
 : @dc l8590064729
 pub dcVal/fmtCtbNodeBundle3 structNew dcVal: u64:2229146 u64:0 }.
 
+: Like DcMixed2, but begins with magic DcMM\0 followed by UUID
+: d7e4f83d-ff7d-4041-82ce-1a1ab22af3ba as 16 binary bytes, and sets
+: bit 7 on binary encapsulation frame type bytes (0x80 = raw binary,
+: 0x82 = binary with DcTF metadata, 0x83 = binary with 32-byte
+: SHA-256; 0x81 and 0x84 retired, 0x85..=0xBF reserved) so frame
+: headers lie strictly in the DcTF continuation-byte range and can
+: never collide with any valid DcTF character lead byte. (Dc f923).
+: @dc l8590065143
+pub dcVal/fmtDcMixed3 structNew dcVal: u64:2229147 u64:0 }.
+
+: DcMixed3 document prefixed with CTBNBDL\04 containing optional
+: post-header Markdown bootstrap instructions, newline-separated
+: Global Graph node definitions (Dc 617 .. Dc 618), and Git-style
+: chained/nestable checksummed sections (Dc 543 .. Dc 544 Dc 545 with
+: PreviousSectionDigest, chaining from the final CtbNodeBundle3
+: section digest at cutover). (Dc f924).
+: @dc l8590065144
+pub dcVal/fmtCtbNodeBundle4 structNew dcVal: u64:2229148 u64:0 }.
+
 : Legacy text encoding entry (format code asciilatin, *.txt) listed in
 : Ember 1.0.51 (2015). Only an empty converter stub
 : (convert_asciilatin_to_dc) and no mapping rows in edf.sqlite
@@ -3103,3 +3122,14 @@ pub dcVal/fmtBundleStage1ForWasm structNew dcVal: u64:2229907 u64:0 }.
 : @dc l8590044079
 pub dcVal/fmtBundleStageRBootstrap
     structNew dcVal: u64:2229908 u64:0 }.
+
+: DcMixed3 document prepended with CTBCSCJ\06. Removing those eight
+: leading bytes yields a valid DcMixed3 document (magic 44 63 4D 4D 00
+: D7 E4 F8 3D FF 7D 40 41 82 CE 1A 1A B2 2A F3 BA). (Dc f1936).
+: @dc l8590065145
+pub dcVal/fmtCscJournal6 structNew dcVal: u64:2230160 u64:0 }.
+
+: DcMixed3 document prefixed with CTBCSCA\03 containing file metadata
+: and primary file data under Dc 392. (Dc f1937).
+: @dc l8590065146
+pub dcVal/fmtCscArchive3 structNew dcVal: u64:2230161 u64:0 }.

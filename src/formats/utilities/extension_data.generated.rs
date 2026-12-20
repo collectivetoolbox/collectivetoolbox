@@ -480,6 +480,14 @@ pub static EXTENSION_REGISTRY: &[ExtensionEntry] = &[
         rule: ExtensionRule::insensitive("cscarchive"),
     },
     ExtensionEntry {
+        format_id: FormatId::CscJournal6,
+        rule: ExtensionRule::insensitive("cscjournal"),
+    },
+    ExtensionEntry {
+        format_id: FormatId::CscArchive3,
+        rule: ExtensionRule::insensitive("cscarchive"),
+    },
+    ExtensionEntry {
         format_id: FormatId::Videoterminal,
         rule: ExtensionRule::insensitive("txt"),
     },
@@ -777,6 +785,14 @@ pub static EXTENSION_REGISTRY: &[ExtensionEntry] = &[
     },
     ExtensionEntry {
         format_id: FormatId::CtbNodeBundle3,
+        rule: ExtensionRule::insensitive("ctbnbdl"),
+    },
+    ExtensionEntry {
+        format_id: FormatId::DcMixed3,
+        rule: ExtensionRule::insensitive("dcmm"),
+    },
+    ExtensionEntry {
+        format_id: FormatId::CtbNodeBundle4,
         rule: ExtensionRule::insensitive("ctbnbdl"),
     },
     ExtensionEntry {
