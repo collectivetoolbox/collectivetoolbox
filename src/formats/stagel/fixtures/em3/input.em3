@@ -1255,7 +1255,7 @@ fn renderVocabGreeting(): out s {
     reason {
         did open noun Bob the door.
         imply hyp did open ex the door par hyp did sound the alarm par.
-        const Truth $rang = quest did sound the alarm;
+        const Truth $rang = quest did sound the alarm par;
         const _ = $rang.isSupported();
     }
     ---
@@ -1375,7 +1375,7 @@ test showcase_contracts_and_types {
     assertEq(sumTopTwoCons(&stack)?, 30);
     assertEq(runLinearTxStep(2)?, 10);
     assertEq(6_u32 /! 2_u32, 3_u32);
-    assertEq(`{ 3_u32 +! 4 }`()!, 7_u32);
+    assertEq(`{ 3_u32 +! 4 }()!, 7_u32);
     const $doublesSeq = seq from foreach (0_u64.. as $idx) {
         yield $idx *? 2;
     };
