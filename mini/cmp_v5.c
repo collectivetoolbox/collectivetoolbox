@@ -23,6 +23,7 @@
 struct cfile {
     int fd;
     int eof;
+    int pos;
 };
 
 C_FILE *c_open(path, mode)
@@ -30,7 +31,7 @@ char *path;
 char *mode;
 {
     int fd;
-    C_FILE *fp;
+    struct cfile *h;
     if (!path || !mode) return C_NULL;
     if (mode[0] == 'r') {
         fd = open(path, 0);
@@ -40,23 +41,26 @@ char *mode;
         return C_NULL;
     }
     if (fd < 0) return C_NULL;
-    fp = alloc(4);
-    if (!fp) {
+    h = alloc(6);
+    if (!h) {
         close(fd);
         return C_NULL;
     }
-    fp->fd = fd;
-    fp->eof = 0;
-    return fp;
+    h->fd = fd;
+    h->eof = 0;
+    h->pos = 0;
+    return h;
 }
 
 int c_close(fp)
 C_FILE *fp;
 {
+    struct cfile *h;
     int r;
     if (!fp) return -1;
-    r = close(fp->fd);
-    free(fp);
+    h = fp;
+    r = close(h->fd);
+    free(h);
     return r;
 }
 
@@ -65,11 +69,14 @@ C_FILE *fp;
 char *buf;
 int n;
 {
+    struct cfile *h;
     int r;
     if (!fp || n <= 0) return 0;
-    r = read(fp->fd, buf, n);
-    if (r == 0) fp->eof = 1;
+    h = fp;
+    r = read(h->fd, buf, n);
+    if (r == 0) h->eof = 1;
     if (r < 0) return 0;
+    h->pos = h->pos + r;
     return r;
 }
 
@@ -78,8 +85,13 @@ C_FILE *fp;
 char *buf;
 int n;
 {
+    struct cfile *h;
+    int r;
     if (!fp || n <= 0) return 0;
-    return write(fp->fd, buf, n);
+    h = fp;
+    r = write(h->fd, buf, n);
+    if (r > 0) h->pos = h->pos + r;
+    return r;
 }
 
 int c_seek(fp, off, whence)
@@ -87,16 +99,26 @@ C_FILE *fp;
 int off;
 int whence;
 {
+    struct cfile *h;
+    int r;
     if (!fp) return -1;
-    fp->eof = 0;
-    return seek(fp->fd, off, whence);
+    h = fp;
+    h->eof = 0;
+    r = seek(h->fd, off, whence);
+    if (r == 0) {
+        if (whence == C_SSET) h->pos = off;
+        else if (whence == C_SCUR) h->pos = h->pos + off;
+    }
+    return r;
 }
 
 int c_tell(fp)
 C_FILE *fp;
 {
+    struct cfile *h;
     if (!fp) return -1;
-    return tell(fp->fd);
+    h = fp;
+    return h->pos;
 }
 
 char *c_alloc(n)

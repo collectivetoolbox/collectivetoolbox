@@ -1,4 +1,8 @@
-#define DC_COMPAT_H 1
+#define C_SSET 0
+#define C_SCUR 1
+#define C_SEND 2
+#define C_NULL 0
+#define C_FILE char
 /* SPDX-License-Identifier: AGPL-3.0-or-later */
 /*
  * This file is part of Collective Toolbox, a database and document workspace and utilities.
@@ -22,20 +26,13 @@
  * Minimal compatibility shim header shared by modern ANSI/ISO C (link cmp_std.c)
  * and pre-ANSI 1974 Research UNIX V5 /bin/cc (link cmp_v5.c).
  *
- * UNIX V5 /bin/cc constraints:
+ * UNIX V5 /bin/cc constraints discovered empirically:
  * - First byte of every preprocessed file must be '#'.
  * - Only #define and #include exist (no #ifdef/#ifndef/#else/#endif).
+ * - Put #defines at the top of included headers before multiline comments.
  * - Identifiers must be unique in their first 8 characters.
  * - No typedef, const, void, enum, unsigned, long, or prototypes.
  */
-
-#define C_SSET 0
-#define C_SCUR 1
-#define C_SEND 2
-#define C_NULL 0
-
-/* Opaque handle pointer: wraps FILE * in cmp_std.c, fd in cmp_v5.c. */
-#define C_FILE struct cfile
 
 /* File I/O (fopen/fread/fwrite/fseek/ftell/fclose on modern OS). */
 C_FILE *c_open();

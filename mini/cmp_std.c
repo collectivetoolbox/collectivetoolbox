@@ -32,26 +32,28 @@ char *path;
 char *mode;
 {
     FILE *f;
-    C_FILE *h;
+    struct cfile *h;
     if (!path || !mode) return C_NULL;
     f = fopen(path, mode);
     if (!f) return C_NULL;
-    h = (C_FILE *)malloc(sizeof(C_FILE));
+    h = (struct cfile *)malloc(sizeof(struct cfile));
     if (!h) {
         fclose(f);
         return C_NULL;
     }
     h->fp = f;
-    return h;
+    return (C_FILE *)h;
 }
 
 int c_close(fp)
 C_FILE *fp;
 {
+    struct cfile *h;
     int r;
     if (!fp) return -1;
-    r = fclose(fp->fp);
-    free(fp);
+    h = (struct cfile *)fp;
+    r = fclose(h->fp);
+    free(h);
     return r;
 }
 
@@ -60,8 +62,10 @@ C_FILE *fp;
 char *buf;
 int n;
 {
+    struct cfile *h;
     if (!fp || n <= 0) return 0;
-    return (int)fread(buf, 1, (size_t)n, fp->fp);
+    h = (struct cfile *)fp;
+    return (int)fread(buf, 1, (size_t)n, h->fp);
 }
 
 int c_write(fp, buf, n)
@@ -69,8 +73,10 @@ C_FILE *fp;
 char *buf;
 int n;
 {
+    struct cfile *h;
     if (!fp || n <= 0) return 0;
-    return (int)fwrite(buf, 1, (size_t)n, fp->fp);
+    h = (struct cfile *)fp;
+    return (int)fwrite(buf, 1, (size_t)n, h->fp);
 }
 
 int c_seek(fp, off, whence)
@@ -78,19 +84,23 @@ C_FILE *fp;
 int off;
 int whence;
 {
+    struct cfile *h;
     int w;
     if (!fp) return -1;
+    h = (struct cfile *)fp;
     w = SEEK_SET;
     if (whence == C_SCUR) w = SEEK_CUR;
     else if (whence == C_SEND) w = SEEK_END;
-    return fseek(fp->fp, (long)off, w);
+    return fseek(h->fp, (long)off, w);
 }
 
 int c_tell(fp)
 C_FILE *fp;
 {
+    struct cfile *h;
     if (!fp) return -1;
-    return (int)ftell(fp->fp);
+    h = (struct cfile *)fp;
+    return (int)ftell(h->fp);
 }
 
 char *c_alloc(n)
