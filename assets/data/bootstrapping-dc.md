@@ -29,17 +29,20 @@ configure a Wasm implementation accordingly.
 
 ## Bytes to characters
 
-Each file begins with a 29-byte header. The first bundle's header is:
+Each file begins with a 29-byte header. The first bundle(s) you
+encounter will use the following header:
 
     43 54 42 4e 42 44 4c 03  44 63 4d 4d 00
     b0 32 7a 84 b7 45 49 2c  b3 9d 77 c2 82 7e 3a 6f
 
-indicating version 3 format. Later bundles' headers use:
+indicating "version 3" format.
+
+You may also find bundle(s) with headers using:
 
     43 54 42 4e 42 44 4c 04  44 63 4d 4d 00
     d7 e4 f8 3d ff 7d 40 41  82 ce 1a 1a b2 2a f3 ba
 
-indicating version 4 format.
+indicating "version 4" format.
 
 Read one unsigned integer per character (DcTF). A byte below 128 is
 itself. Otherwise count leading one bits `n` (2..7); take `7-n` bits
