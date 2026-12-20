@@ -1208,7 +1208,7 @@ v/tup: b slParseStep }/parseSl3LetOrConstExpr l/lexTok/tokens
                         l/tup: l/dcVal l/dcVal }: }
                     }
             }.
-    if eq /word b"const"
+    if or eq /word b"immu" } eq /word b"const"
         const u64/p0 field /st u32:0.
         if
             and
@@ -1228,10 +1228,12 @@ v/tup: b slParseStep }/parseSl3LetOrConstExpr l/lexTok/tokens
                             b""
                             l/l/u8:
                                 concat
-                                    b"Local 'const' routine declarati"
+                                    b"Local routine declarati"
                                     b"on at "
                                 fmtSpan /line /col
-                                b" is not yet supported"
+                                concat
+                                    b" must be a direct 'cons"
+                                    b"t v//...' statement"
                             }
                 }.
         const tup: u64 u64 u64 }/ct
@@ -1240,7 +1242,7 @@ v/tup: b slParseStep }/parseSl3LetOrConstExpr l/lexTok/tokens
                 /headTokIdx
                 /line.
         const tup: b l/dcVal l/u8 u64 u64 u64 l/u8 }/tn
-            parseSl3TypedName /tokens /p0 b"after 'const'".
+            parseSl3TypedName /tokens /p0 b"after 'immu'".
         if not field /tn u32:0
             return
                 tupNew:
@@ -1273,7 +1275,7 @@ v/tup: b slParseStep }/parseSl3LetOrConstExpr l/lexTok/tokens
                     slStepNeedIndentedValOrBlock /stAfter
                         field /ct u32:0
                         /bodyCol
-                        b"'const' initializer"
+                        b"'immu' initializer"
                         /line
                         /col
                         /enclosingIsVoid

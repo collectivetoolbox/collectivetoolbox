@@ -1227,7 +1227,7 @@ v/tup: b l/dcVal srState l/u8 }/parseSr3TopDecl l/lexTok/tokens
                         b" must precede all declarations"
                     }
             }.
-    if or eq /w b"let" } eq /w b"set"
+    if or eq /w b"let" } or eq /w b"immu" } eq /w b"set"
         return
             tupNew:
                 false l/dcVal: } /st

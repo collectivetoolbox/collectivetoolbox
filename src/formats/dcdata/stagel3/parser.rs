@@ -81,8 +81,9 @@ const BUILTIN_HEAD_WORDS: &[&str] = &[
     "type",
     "enum",
     "test",
-    // Binding, control-flow, pattern, & literal head forms (19)
+    // Binding, control-flow, pattern, & literal head forms (20)
     "let",
+    "immu",
     "const",
     "set",
     "if",

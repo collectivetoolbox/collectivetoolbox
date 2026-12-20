@@ -406,7 +406,7 @@ impl Parser {
                 "'use' import at {} must precede all declarations and routines",
                 first_tok.span
             ),
-            "let" | "set" => bail!(
+            "let" | "immu" | "set" => bail!(
                 "'{w}' at {} is local-block-only and disallowed at module top level",
                 first_tok.span
             ),

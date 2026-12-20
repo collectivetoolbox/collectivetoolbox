@@ -722,19 +722,25 @@ impl Parser {
                     span,
                 }))
             }
-            "const" => {
+            "immu" | "const" => {
                 if let Some(target) = self.peek()
                     && let LexKind::Word(tw) = &target.kind
                     && tw.starts_with("v/")
                 {
+                    if word == "immu" {
+                        bail!(
+                            "Nested routine declarations use 'const {tw} ...', not 'immu' at {span}"
+                        );
+                    }
                     bail!(
                         "Nested routine declaration 'const {tw}' at {span} is only allowed as a direct statement inside an indented block"
                     );
                 }
                 let (line_indent_col, same_line_depth, cont_threshold) =
                     self.compute_call_cont_threshold(head_tok_idx, span.line);
-                let (ty, name, _) =
-                    self.parse_typed_name_from_tokens("after 'const'")?;
+                let (ty, name, _) = self.parse_typed_name_from_tokens(
+                    &format!("after '{word}'"),
+                )?;
                 let name_end_line = self.prev_token_line()?;
                 let expected_body_col = line_indent_col.saturating_add(4);
                 let value = if same_line_depth == 0
@@ -746,7 +752,7 @@ impl Parser {
                     let val = self.parse_indented_value_or_block(
                         line_indent_col,
                         expected_body_col,
-                        "'const' initializer",
+                        &format!("'{word}' initializer"),
                         span,
                         enclosing_is_void,
                     )?;
@@ -762,7 +768,7 @@ impl Parser {
                             )
                         })?;
                     Self::ensure_arity(
-                        &format!("'const {ty}/{name}'"),
+                        &format!("'{word} {ty}/{name}'"),
                         span,
                         1,
                         args.len(),

@@ -607,7 +607,7 @@ v/result/option/fmtOut/tryAppendBindOrBlockWrapped s/out srExpr/expr
                 okOr? get /types u64:0 } error:parseFailure.
             set /cur
                 cat /cur
-                    "const "
+                    "immu "
                     formatSrType /ty
                     "//"
                     field /expr strVal:.

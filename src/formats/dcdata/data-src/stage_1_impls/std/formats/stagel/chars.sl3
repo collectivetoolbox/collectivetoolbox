@@ -367,8 +367,9 @@ const l/l/u8/builtinTypeWords
 const l/l/u8/builtinHeadWords
     l/l/u8:
         b"ns" b"use" b"pub" b"struct" b"brand" b"type" b"enum" b"test"
-        b"let" b"const" b"set" b"if" b"elif" b"while" b"foreach"
-        b"match" b"case" b"else" b"break" b"continue" b"return" b"rec"
+        b"let" b"immu" b"const" b"set" b"if" b"elif" b"while"
+        b"foreach" b"match" b"case" b"else" b"break" b"continue"
+        b"return" b"rec"
         b"fault" b"nop" b"true" b"false" b"unimplemented" b"bufNew"
         b"tupNew" b"structNew" b"field" b"with" b"wrap" b"unwrap"
         b"conv" b"bitcast" b"neg" b"bitNot" b"not" b"clz" b"ctz"
