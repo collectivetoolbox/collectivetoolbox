@@ -247,3 +247,9 @@ older revision. Try `235 "Hi" l10 236` (hex
 `f4 90 83 ab 48 69 0a f4 90 83 ac`). The kernel returns **another Wasm
 source module**, not the greeting. Assemble it and run it with empty
 input. Expect `48 69 0a` (`Hi` and LF).
+
+## Example implementation
+
+This is an unoptimized implementation (intentionally so, to keep it
+readily understandable). Expect things to run on a scale of hours.
+

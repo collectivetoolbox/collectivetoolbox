@@ -51,6 +51,7 @@ use std/formats/dc_framing:
 }.
 
 : Parsed Dc-WASM routine signature metadata for wrapper generation.
+: @dc l8590065383
 pub struct wasmEntrySig:
     b/isBare.
     b/hasResult.
@@ -58,6 +59,7 @@ pub struct wasmEntrySig:
     l/dc/sigTokens.
 
 : Parsed KV-map member record inside `Dc 1927 559 ... 560 1928`.
+: @dc l8590065384
 struct wasmKvMember:
     l/u8/nameAscii.
     l/dc/keyTypePrefix.
