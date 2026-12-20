@@ -273,27 +273,6 @@ Maybe it could print the surrounding area, like Rust does.
 - Direct Rust -> EM3 translation in EM3 (specifically valuable for translating `unsafe` Rust and inline assembly into deterministic, guaranteed-replayable EM3 state transitions -> StageR -> safe Rust / WASM).
 - Opt-in specialized `@EM3Syntax(...)` profiles/extensions lowering into ordinary explicit EM3 Core (such as Lisp/Scheme fluid dynamic bindings & condition/restart handlers, or explicit aspect-oriented decorators/interceptors), keeping the `Flexible` profile low on non-local magic.
 
-9.4 The early-drop tests should observe more than output length
-
-The new MockReaderHandle is a substantial improvement.
-
-For .take(0), though:
-em3
-
-assertEq(len(&zeroRows), 0);
-
-doesn't independently demonstrate zero body execution or zero chunk pulls.
-
-I'd have the mock record:
-
-    Number of read requests.
-    Number of bytes fetched.
-    Number of records decoded.
-    Number and kind of close operations.
-
-Similarly, the fixture describes quota suspension and resumption, but the supplied test body does not itself demonstrate the suspension boundary. That may be provided by the external harness, but I'd make its required observations explicit.
-
-The same applies to atomic rollback: ideally the test should independently inspect the staged destination or transaction trace, not just the returned RecoveredFromError variant.
 9.5 HostLock is no longer really a lock
 
 Your optimistic implementation is much safer and more appropriate for this environment.

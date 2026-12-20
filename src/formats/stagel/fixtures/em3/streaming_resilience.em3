@@ -394,12 +394,28 @@ fn enrichActiveSale(
 
 // Transforms and filters an `Affine` record stream in `O(1)` traversal memory,
 // staging the resulting semantic `report` into a `Linear` transactional
-// `StagedStringWriter`. If a recoverable `StreamParseError` occurs—even near
-// the end after streaming gigabytes—`errdefer { $staged.abort(); }` discards
-// uncommitted staged output so zero partial output is ever exposed.
+// `StagedStringWriter`.
 fn runAtomicStreamingReport(
     Reader/<s> $reader,
     RegionCode $excludedRegion
+): StreamRunOutcome throws error impure with fs {
+    return runAtomicStreamingReportWithStage(
+        $reader,
+        $excludedRegion,
+        StagedStringWriter::new()
+    )?;
+}
+
+// Generic staging pipeline parameterized over any `Linear` `Writer/<s, s>` so
+// production callers use `std/io::StagedStringWriter` untouched while tests
+// inject a fixture/harness-only `MockStagedWriter` to audit `abort()`
+// rollback directly. If a recoverable `StreamParseError` occurs (even near
+// EOF after streaming gigabytes), `errdefer { $staged.abort(); }` discards
+// uncommitted staged output so zero partial output is ever exposed.
+fn runAtomicStreamingReportWithStage/<W: Linear&Writer/<s, s>>(
+    Reader/<s> $reader,
+    RegionCode $excludedRegion,
+    W $initialStage
 ): StreamRunOutcome throws error impure with fs {
     let StreamTelemetry $stats = StreamTelemetry(
         recordsParsed: 0,
@@ -407,7 +423,7 @@ fn runAtomicStreamingReport(
         filteredOut: 0
     );
     return try {
-        let StagedStringWriter $staged = StagedStringWriter::new();
+        let W $staged = $initialStage;
         errdefer {
             $staged.abort();
         }
@@ -494,12 +510,19 @@ match ($liveOutcome) {
     }
 }
 
+// Guest-side deterministic resilience assertions. Because compute-quota and
+// logical-memory-quota suspension boundaries (`Dc 1936` / `DcWasmSession`) are
+// intentionally unobservable inside guest EM3 code (preserving quota-invariant
+// deterministic replay), the outer `DcWasmSession` conformance harness wraps
+// this test and independently verifies:
+//   (a) >= 1 mid-stream compute-quota suspension & checkpoint resumption,
+//   (b) peak WASM linear memory <= 512 KiB (8 pages) across the ~875 KiB feed,
+//   (c) identical `blake3Hex` output and `WasmReplayLog` trace parity across
+//       quota-sliced WASM, uninterrupted WASM, and native substitute runs.
 test streamingAtomicRollbackAndResilience {
     // 1. Multi-chunk synthetic stream (~875 KiB raw input across 25,000 rows,
-    //    exceeding the test harness's explicit 512 KiB per-session WASM page
-    //    cap if materialized eagerly), processed incrementally in 64 KiB
-    //    windows; harness verifies identical blake3 digest across WASM and
-    //    native substitute execution.
+    //    exceeding the outer harness's 512 KiB per-session WASM page cap if
+    //    materialized eagerly), processed incrementally in 64 KiB windows.
     const (Reader/<s>, MockReaderHandle) $trackedValid =
         syntheticTrackedRepeatingSalesReader(
             "EAST  |HARDWARE    |100.00|0.0750|1\n",
@@ -510,6 +533,8 @@ test streamingAtomicRollbackAndResilience {
         "SKIP  ".to/<RegionCode>()?
     )?;
     assertEq($trackedValid[1].closedCleanly(), true);
+    assertEq($trackedValid[1].explicitCloseCount(), 1);
+    assertEq($trackedValid[1].dropCloseCount(), 0);
     const s $committedDigest = match ($okRun) {
         StreamRunOutcome::Committed($doc, $stats) => {
             assertEq($stats.recordsParsed, 25000);
@@ -522,19 +547,23 @@ test streamingAtomicRollbackAndResilience {
     assertEq($committedDigest, expectedSales25kDigest());
 
     // 2. Near-EOF recoverable error after 24,999 valid streamed rows: caught
-    //    cleanly by `try`/`catch`, `errdefer { $staged.abort(); }` discards
-    //    all staged report chunks, `defer { $r.closeCleanly(); }` closes the
-    //    underlying reader, and zero partial output leaks.
+    //    cleanly by `try`/`catch`, fixture-only `MockStageHandle` confirms
+    //    report chunks were actively staged before failure and discarded via
+    //    `errdefer { $staged.abort(); }` with 0 exposed bytes, and `defer`
+    //    closes the underlying reader.
     const (Reader/<s>, MockReaderHandle) $trackedCorrupt =
         syntheticTrackedSalesReaderWithTail(
             "EAST  |HARDWARE    |100.00|0.0750|1\n",
             24999_u64,
             "EAST  |HARDWARE    |BROKEN_DECIMAL|0.0750|1\n"
         );
+    const (MockStagedWriter, MockStageHandle) $trackedStage =
+        syntheticTrackedStagedWriter();
     match (
-        runAtomicStreamingReport(
+        runAtomicStreamingReportWithStage(
             $trackedCorrupt[0],
-            "SKIP  ".to/<RegionCode>()?
+            "SKIP  ".to/<RegionCode>()?,
+            $trackedStage[0]
         )?
     ) {
         StreamRunOutcome::Committed(_, _) => fault,
@@ -546,29 +575,62 @@ test streamingAtomicRollbackAndResilience {
         }
     }
     assertEq($trackedCorrupt[1].closedCleanly(), true);
+    assertEq($trackedCorrupt[1].explicitCloseCount(), 1);
+    assertEq($trackedStage[1].writeCalls() > 0, true);
+    assertEq($trackedStage[1].bytesStaged() > 0, true);
+    assertEq($trackedStage[1].aborted(), true);
+    assertEq($trackedStage[1].committed(), false);
+    assertEq($trackedStage[1].exposedBytes(), 0);
 
-    // 3. Lazy start & early-drop cancellation: `.take(2)` never decodes line 3
-    //    (which is malformed!), and `$earlyStop[1].closedCleanly()` verifies
-    //    that `streamSalesFromReader`'s `defer` ran on early drop.
-    const (Reader/<s>, MockReaderHandle) $earlyStop =
+    // 3. Lazy start & early-drop cancellation: `.take(2)` stops at the 2nd
+    //    emission boundary—neither pulling chunk 3 on a chunk-per-record
+    //    reader (`readRequests() == 2`, `bytesFetched() == 70`) nor decoding
+    //    line 3 when buffered in a single chunk—and runs `defer` close once.
+    const (Reader/<s>, MockReaderHandle) $earlyStopChunks =
+        syntheticTrackedChunkedSalesReader([
+            "WEST  |TOOLS       |50.00|0.0800|1\n",
+            "WEST  |TOOLS       |50.00|0.0800|1\n",
+            "CORRUPT_THIRD_LINE_NEVER_PULLED\n"
+        ]);
+    const EnrichedSaleRow[] $twoChunkRows =
+        runBoundedPrefixAndCancelProbe($earlyStopChunks[0], 2)?;
+    assertEq(len(&twoChunkRows), 2);
+    assertEq($twoChunkRows[0]!.grossTotal, Usd(54.00d));
+    assertEq($earlyStopChunks[1].readRequests(), 2);
+    assertEq($earlyStopChunks[1].bytesFetched(), 70);
+    assertEq($earlyStopChunks[1].explicitCloseCount(), 1);
+    assertEq($earlyStopChunks[1].dropCloseCount(), 0);
+    assertEq($earlyStopChunks[1].closedCleanly(), true);
+
+    const (Reader/<s>, MockReaderHandle) $earlyStopBuffered =
         syntheticTrackedSalesReaderWithTail(
             "WEST  |TOOLS       |50.00|0.0800|1\n",
             2_u64,
             "CORRUPT_THIRD_LINE_NEVER_PULLED\n"
         );
     const EnrichedSaleRow[] $twoRows =
-        runBoundedPrefixAndCancelProbe($earlyStop[0], 2)?;
+        runBoundedPrefixAndCancelProbe($earlyStopBuffered[0], 2)?;
     assertEq(len(&twoRows), 2);
-    assertEq($twoRows[0]!.grossTotal, Usd(54.00d));
-    assertEq($earlyStop[1].closedCleanly(), true);
+    assertEq($earlyStopBuffered[1].explicitCloseCount(), 1);
+    assertEq($earlyStopBuffered[1].closedCleanly(), true);
 
-    // 4. `.take(0)` starts zero generator body statements and pulls 0 chunks.
-    const Reader/<s> $unstartedFeed = (
-        "CORRUPT_FIRST_LINE_NEVER_STARTED\n"
-    ).reader();
+    // 4. `.take(0)` enters zero generator body statements (0 read requests,
+    //    0 bytes fetched, 0 body `defer` closes) while still dropping the
+    //    unconsumed `Affine` `Reader/<s>` cleanly once via `Drop`.
+    const (Reader/<s>, MockReaderHandle) $unstarted =
+        syntheticTrackedSalesReaderWithTail(
+            "CORRUPT_FIRST_LINE_NEVER_STARTED\n",
+            1_u64,
+            ""
+        );
     const EnrichedSaleRow[] $zeroRows =
-        runBoundedPrefixAndCancelProbe($unstartedFeed, 0)?;
+        runBoundedPrefixAndCancelProbe($unstarted[0], 0)?;
     assertEq(len(&zeroRows), 0);
+    assertEq($unstarted[1].readRequests(), 0);
+    assertEq($unstarted[1].bytesFetched(), 0);
+    assertEq($unstarted[1].explicitCloseCount(), 0);
+    assertEq($unstarted[1].dropCloseCount(), 1);
+    assertEq($unstarted[1].closedCleanly(), true);
 
     // 5. Cross-chunk 80 KiB record split 60 KiB + 20 KiB across chunks after
     //    1 valid line: both `streamSalesFromReader` (`readRecord`) and
