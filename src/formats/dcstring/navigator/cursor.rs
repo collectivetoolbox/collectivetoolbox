@@ -288,21 +288,24 @@ impl<'a> DcDocumentNavigator<'a> {
         reader
             .read_exact(&mut header)
             .context("Failed to read DcMixed header")?;
-        ensure!(
-            header.get(..5) == Some(DCMM_MAGIC.as_slice())
-                && (header.get(5..21) == Some(DCMM_UUID.as_slice())
-                    || header.get(5..21)
-                        == Some(crate::DCMM_UUID_V1.as_slice())),
-            "Invalid DcMixed (.dcmm) header magic or UUID"
-        );
-        let is_v1 = header.get(5..21) == Some(crate::DCMM_UUID_V1.as_slice());
+        let dcmm_version = if header.get(..5) != Some(DCMM_MAGIC.as_slice()) {
+            bail!("Invalid DcMixed (.dcmm) header magic");
+        } else if header.get(5..21) == Some(crate::DCMM_UUID_V3.as_slice()) {
+            crate::DcmmVersion::V3
+        } else if header.get(5..21) == Some(crate::DCMM_UUID_V2.as_slice()) {
+            crate::DcmmVersion::V2
+        } else if header.get(5..21) == Some(crate::DCMM_UUID_V1.as_slice()) {
+            crate::DcmmVersion::V1
+        } else {
+            bail!("Invalid DcMixed (.dcmm) header UUID");
+        };
         let mut nav = Self {
             backend: NavBackend::SeekableFile {
                 reader,
                 reader_pos: Some(header_end),
                 base_offset,
                 end_offset: file_len,
-                is_v1,
+                dcmm_version,
             },
             cursor: header_end,
             active_span: DcByteSpan::new(header_end, file_len),
@@ -373,21 +376,24 @@ impl<'a> DcDocumentNavigator<'a> {
         reader
             .read_exact(&mut header)
             .context("Failed to read DcMixed header")?;
-        ensure!(
-            header.get(..5) == Some(DCMM_MAGIC.as_slice())
-                && (header.get(5..21) == Some(DCMM_UUID.as_slice())
-                    || header.get(5..21)
-                        == Some(crate::DCMM_UUID_V1.as_slice())),
-            "Invalid DcMixed (.dcmm) header magic or UUID"
-        );
-        let is_v1 = header.get(5..21) == Some(crate::DCMM_UUID_V1.as_slice());
+        let dcmm_version = if header.get(..5) != Some(DCMM_MAGIC.as_slice()) {
+            bail!("Invalid DcMixed (.dcmm) header magic");
+        } else if header.get(5..21) == Some(crate::DCMM_UUID_V3.as_slice()) {
+            crate::DcmmVersion::V3
+        } else if header.get(5..21) == Some(crate::DCMM_UUID_V2.as_slice()) {
+            crate::DcmmVersion::V2
+        } else if header.get(5..21) == Some(crate::DCMM_UUID_V1.as_slice()) {
+            crate::DcmmVersion::V1
+        } else {
+            bail!("Invalid DcMixed (.dcmm) header UUID");
+        };
         let mut nav = Self {
             backend: NavBackend::SeekableFile {
                 reader,
                 reader_pos: Some(header_end),
                 base_offset,
                 end_offset: file_len,
-                is_v1,
+                dcmm_version,
             },
             cursor: header_end,
             active_span: DcByteSpan::new(header_end, file_len),

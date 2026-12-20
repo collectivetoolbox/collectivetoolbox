@@ -505,10 +505,27 @@ pub(crate) fn dc_char_dctf_len(ch: DcChar) -> u64 {
 }
 
 impl DcDocumentNavigator<'_> {
+    /// Returns the `DcMixed` framing version of the underlying stream.
+    #[must_use]
+    pub const fn dcmm_version(&self) -> crate::DcmmVersion {
+        match self.backend {
+            NavBackend::SeekableFile { dcmm_version, .. } => dcmm_version,
+            NavBackend::MemoryMstr(_) | NavBackend::MemoryText(_) => {
+                crate::DcmmVersion::V3
+            }
+        }
+    }
+
     /// Returns true if the navigator is backed by a `DcMixed1` (`DcUtf`) file.
     #[must_use]
     pub const fn is_v1_encoding(&self) -> bool {
-        matches!(self.backend, NavBackend::SeekableFile { is_v1: true, .. })
+        matches!(
+            self.backend,
+            NavBackend::SeekableFile {
+                dcmm_version: crate::DcmmVersion::V1,
+                ..
+            }
+        )
     }
 
     /// Returns the encoded byte length of `ch` in the underlying stream's Dc encoding

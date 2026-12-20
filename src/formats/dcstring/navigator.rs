@@ -100,7 +100,7 @@ pub(super) enum NavBackend<'a> {
         reader_pos: Option<u64>,
         base_offset: u64,
         end_offset: u64,
-        is_v1: bool,
+        dcmm_version: crate::DcmmVersion,
     },
 }
 

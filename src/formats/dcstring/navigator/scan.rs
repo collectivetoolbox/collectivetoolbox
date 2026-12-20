@@ -98,11 +98,12 @@ impl<'a> DcDocumentNavigator<'a> {
             NavBackend::SeekableFile {
                 reader,
                 reader_pos,
-                is_v1,
+                dcmm_version,
                 ..
             } => {
                 use std::io::BufRead as _;
 
+                let is_v1 = *dcmm_version == crate::DcmmVersion::V1;
                 seek_buffered_file(reader, reader_pos, offset)?;
                 let rem = match reader.fill_buf() {
                     Ok(buf) => buf,
@@ -114,7 +115,7 @@ impl<'a> DcDocumentNavigator<'a> {
                 if rem.is_empty() {
                     return Ok(None);
                 }
-                let fast_decoded = if *is_v1 {
+                let fast_decoded = if is_v1 {
                     decode_utf_8e_128_buf(rem)
                 } else {
                     decode_dctf_buf(rem)
@@ -142,7 +143,7 @@ impl<'a> DcDocumentNavigator<'a> {
                 }
                 let mut buf = [0_u8; 32];
                 buf[0] = first[0];
-                if *is_v1 {
+                if is_v1 {
                     let seq_len = if first[0] < 0x80 {
                         1usize
                     } else if (first[0] & 0xE0) == 0xC0 {
@@ -369,9 +370,10 @@ impl<'a> DcDocumentNavigator<'a> {
                 reader_pos,
                 base_offset,
                 end_offset,
-                is_v1,
+                dcmm_version,
             } => {
-                let expected_prefix: &[u8] = if *is_v1 {
+                let is_v1 = *dcmm_version == crate::DcmmVersion::V1;
+                let expected_prefix: &[u8] = if is_v1 {
                     &crate::dc_mixed::DC_203_BYTES_V1
                 } else {
                     &crate::dc_mixed::DC_203_BYTES
@@ -406,24 +408,44 @@ impl<'a> DcDocumentNavigator<'a> {
                 let Some(&encap_type) = probe_buf.get(dc203_len) else {
                     return Ok(None);
                 };
-                if encap_type >= 0xF4 {
+                let is_v3 = *dcmm_version == crate::DcmmVersion::V3;
+                if is_v3 {
+                    if !crate::dc_mixed::is_dctf_continuation_byte(encap_type) {
+                        return Ok(None);
+                    }
+                } else if encap_type >= 0xF4 {
                     return Ok(None);
                 }
                 let rel_offset =
                     usize::try_from(after_dc203.saturating_sub(*base_offset))?;
-                if matches!(encap_type, 1 | 4) {
+                let (legacy1, legacy4, t_bin, t_meta, t_sha) = if is_v3 {
+                    (
+                        crate::dc_mixed::TYPE_LEGACY_TEXT,
+                        crate::dc_mixed::TYPE_LEGACY_SHA256,
+                        crate::dc_mixed::TYPE_BINARY,
+                        crate::dc_mixed::TYPE_BINARY_METADATA,
+                        crate::dc_mixed::TYPE_BINARY_SHA256,
+                    )
+                } else {
+                    (
+                        crate::dc_mixed::LEGACY_TYPE_LEGACY_TEXT,
+                        crate::dc_mixed::LEGACY_TYPE_LEGACY_SHA256,
+                        crate::dc_mixed::LEGACY_TYPE_BINARY,
+                        crate::dc_mixed::LEGACY_TYPE_BINARY_METADATA,
+                        crate::dc_mixed::LEGACY_TYPE_BINARY_SHA256,
+                    )
+                };
+                if encap_type == legacy1 || encap_type == legacy4 {
                     return Err(crate::DcMixedError::UnsupportedLegacyType {
                         offset: rel_offset,
                         type_byte: encap_type,
                     }
                     .into());
                 }
-                if !matches!(
-                    encap_type,
-                    crate::dc_mixed::TYPE_BINARY
-                        | crate::dc_mixed::TYPE_BINARY_METADATA
-                        | crate::dc_mixed::TYPE_BINARY_SHA256
-                ) {
+                if encap_type != t_bin
+                    && encap_type != t_meta
+                    && encap_type != t_sha
+                {
                     return Err(
                         crate::DcMixedError::InvalidEncapsulationType {
                             offset: rel_offset,
@@ -455,8 +477,8 @@ impl<'a> DcDocumentNavigator<'a> {
                 let mut data_type = None;
                 let mut checksum = None;
                 match encap_type {
-                    crate::dc_mixed::TYPE_BINARY => {}
-                    crate::dc_mixed::TYPE_BINARY_METADATA => {
+                    t if t == t_bin => {}
+                    t if t == t_meta => {
                         let after_meta_len = cur_pos
                             .checked_add(16)
                             .context("Metadata header offset overflow")?;
@@ -507,7 +529,7 @@ impl<'a> DcDocumentNavigator<'a> {
                         }
                         cur_pos = metadata_end;
                         *reader_pos = Some(cur_pos);
-                        if *is_v1 {
+                        if is_v1 {
                             let meta_owned =
                                 crate::DcString::from_dcutf(meta_bytes)?;
                             let parsed = crate::encapsulation::parse_metadata_with_policy_and_resolver(&meta_owned, policy, resolver)?;
@@ -520,7 +542,7 @@ impl<'a> DcDocumentNavigator<'a> {
                             checksum = parsed.checksum_spec;
                         }
                     }
-                    crate::dc_mixed::TYPE_BINARY_SHA256 => {
+                    t if t == t_sha => {
                         let after_digest = cur_pos
                             .checked_add(32)
                             .context("Binary payload offset overflow")?;

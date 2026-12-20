@@ -202,7 +202,7 @@ pub fn validate_and_copy_dcmm_stream_with_options<
 
     let mut buffer: Vec<u8> = Vec::with_capacity(64 * 1024);
     let mut eof_reached = false;
-    let mut is_v1 = false;
+    let mut stream_ver = DcmmVersion::V3;
 
     if header_read < DCMM_HEADER_LEN {
         if !options.best_effort {
@@ -222,19 +222,25 @@ pub fn validate_and_copy_dcmm_stream_with_options<
     } else {
         let magic_matches =
             header_buf.get(..5).is_some_and(|m| m == DCMM_MAGIC);
-        let uuid_matches =
-            header_buf.get(5..21).is_some_and(|u| u == DCMM_UUID);
+        let uuid_v3_matches =
+            header_buf.get(5..21).is_some_and(|u| u == DCMM_UUID_V3);
+        let uuid_v2_matches =
+            header_buf.get(5..21).is_some_and(|u| u == DCMM_UUID_V2);
         let uuid_v1_matches =
             header_buf.get(5..21).is_some_and(|u| u == DCMM_UUID_V1);
 
-        if magic_matches && uuid_v1_matches {
-            is_v1 = true;
+        if magic_matches && (uuid_v1_matches || uuid_v2_matches) {
+            stream_ver = if uuid_v1_matches {
+                DcmmVersion::V1
+            } else {
+                DcmmVersion::V2
+            };
             writer.write_all(&DCMM_MAGIC)?;
             writer.write_all(&DCMM_UUID)?;
             let hdr_len_u64 = u64::try_from(DCMM_HEADER_LEN)?;
             bytes_written = bytes_written.saturating_add(hdr_len_u64);
             stream_offset = stream_offset.saturating_add(DCMM_HEADER_LEN);
-        } else if magic_matches && uuid_matches {
+        } else if magic_matches && uuid_v3_matches {
             writer.write_all(&header_buf)?;
             let hdr_len_u64 = u64::try_from(DCMM_HEADER_LEN)?;
             bytes_written = bytes_written.saturating_add(hdr_len_u64);
@@ -262,6 +268,8 @@ pub fn validate_and_copy_dcmm_stream_with_options<
         }
     }
 
+    let is_v1 = stream_ver == DcmmVersion::V1;
+    let transcode_sections = stream_ver != DcmmVersion::V3;
     let dc203_bytes: &[u8] = if is_v1 {
         &DC_203_BYTES_V1
     } else {
@@ -312,15 +320,15 @@ pub fn validate_and_copy_dcmm_stream_with_options<
         }
         let is_encapsulation = !escaped
             && buffer.starts_with(dc203_bytes)
-            && !is_non_encapsulating_dc203_at(
+            && !is_non_encapsulating_dc203_at_version(
                 &buffer,
-                is_v1,
+                stream_ver,
                 tracker.resolver.as_ref(),
             );
 
         if is_encapsulation {
             let enc_start = stream_offset;
-            let closed_section = if is_v1 {
+            let closed_section = if transcode_sections {
                 match tracker.on_binary_chunk(enc_start) {
                     Ok(cs) => cs,
                     Err(err) => {
@@ -365,9 +373,27 @@ pub fn validate_and_copy_dcmm_stream_with_options<
             let Some(&type_byte) = buffer.get(encap_type_idx) else {
                 unreachable!()
             };
+            let (legacy1, legacy4, t_bin, t_meta, t_sha) =
+                if stream_ver == DcmmVersion::V3 {
+                    (
+                        TYPE_LEGACY_TEXT,
+                        TYPE_LEGACY_SHA256,
+                        TYPE_BINARY,
+                        TYPE_BINARY_METADATA,
+                        TYPE_BINARY_SHA256,
+                    )
+                } else {
+                    (
+                        LEGACY_TYPE_LEGACY_TEXT,
+                        LEGACY_TYPE_LEGACY_SHA256,
+                        LEGACY_TYPE_BINARY,
+                        LEGACY_TYPE_BINARY_METADATA,
+                        LEGACY_TYPE_BINARY_SHA256,
+                    )
+                };
             let mut effective_type = type_byte;
 
-            if matches!(type_byte, 1 | 4) {
+            if type_byte == legacy1 || type_byte == legacy4 {
                 if !options.best_effort {
                     return Err(DcMixedError::UnsupportedLegacyType {
                         offset: enc_start.saturating_add(encap_type_idx),
@@ -376,18 +402,21 @@ pub fn validate_and_copy_dcmm_stream_with_options<
                     .into());
                 }
                 log.warn(&format!(
-                    "Unsupported legacy encapsulation type {type_byte} at offset {}; treating as binary",
+                    "Unsupported legacy encapsulation type 0x{type_byte:02X} at offset {}; treating as binary",
                     enc_start.saturating_add(encap_type_idx)
                 ));
-                effective_type = if type_byte == 4 {
+                effective_type = if type_byte == legacy4 {
                     TYPE_BINARY_SHA256
                 } else {
                     TYPE_BINARY
                 };
-            } else if type_byte != TYPE_BINARY
-                && type_byte != TYPE_BINARY_METADATA
-                && type_byte != TYPE_BINARY_SHA256
-            {
+            } else if type_byte == t_bin {
+                effective_type = TYPE_BINARY;
+            } else if type_byte == t_meta {
+                effective_type = TYPE_BINARY_METADATA;
+            } else if type_byte == t_sha {
+                effective_type = TYPE_BINARY_SHA256;
+            } else {
                 if !options.best_effort {
                     return Err(DcMixedError::InvalidEncapsulationType {
                         offset: enc_start.saturating_add(encap_type_idx),
@@ -510,7 +539,7 @@ pub fn validate_and_copy_dcmm_stream_with_options<
                         stream_offset = stream_offset.saturating_add(total_len);
                         buffer.drain(..total_len);
                     } else {
-                        if is_v1 {
+                        if transcode_sections {
                             let mut dst_hdr = [0u8; ENCAP_SIZE_END];
                             if let Some(slot) = dst_hdr.get_mut(..4) {
                                 slot.copy_from_slice(&DC_203_BYTES);
@@ -557,7 +586,7 @@ pub fn validate_and_copy_dcmm_stream_with_options<
                             total_hdr_len,
                             enc_start,
                             None,
-                            is_v1.then_some(&mut tracker),
+                            transcode_sections.then_some(&mut tracker),
                             &mut bytes_written,
                             &mut stream_offset,
                             options,
@@ -663,7 +692,7 @@ pub fn validate_and_copy_dcmm_stream_with_options<
                         stream_offset = stream_offset.saturating_add(total_len);
                         buffer.drain(..total_len);
                     } else {
-                        if is_v1 {
+                        if transcode_sections {
                             let mut dst_hdr = [0u8; ENCAP_SHA256_END];
                             if let Some(slot) = dst_hdr.get_mut(..4) {
                                 slot.copy_from_slice(&DC_203_BYTES);
@@ -720,7 +749,7 @@ pub fn validate_and_copy_dcmm_stream_with_options<
                             total_hdr_len,
                             enc_start,
                             hasher.as_mut(),
-                            is_v1.then_some(&mut tracker),
+                            transcode_sections.then_some(&mut tracker),
                             &mut bytes_written,
                             &mut stream_offset,
                             options,
@@ -982,7 +1011,7 @@ pub fn validate_and_copy_dcmm_stream_with_options<
                             None
                         };
 
-                        if is_v1 {
+                        if transcode_sections {
                             // Reason for fallback: when section metadata is absent (meta_owned is None), metadata payload defaults to an empty byte slice.
                             let meta_dctf_bytes = meta_owned
                                 .as_deref()
@@ -1038,7 +1067,7 @@ pub fn validate_and_copy_dcmm_stream_with_options<
                             total_hdr_len,
                             enc_start,
                             hasher.as_mut(),
-                            is_v1.then_some(&mut tracker),
+                            transcode_sections.then_some(&mut tracker),
                             &mut bytes_written,
                             &mut stream_offset,
                             options,
@@ -1097,15 +1126,19 @@ pub fn validate_and_copy_dcmm_stream_with_options<
                             DcRole::Escape,
                             tracker.resolver.as_ref(),
                         );
-                    if is_v1 {
-                        let dctf_len = encode_dctf_buf(&mut dctf_buf, val);
-                        if let (Some(src_char), Some(dst_char)) =
-                            (slice.get(..char_len), dctf_buf.get(..dctf_len))
-                        {
+                    if transcode_sections {
+                        if let Some(src_char) = slice.get(..char_len) {
+                            let dst_char_slice = if is_v1 {
+                                let dctf_len =
+                                    encode_dctf_buf(&mut dctf_buf, val);
+                                dctf_buf.get(..dctf_len).unwrap_or(src_char)
+                            } else {
+                                src_char
+                            };
                             if let Err(err) = tracker.on_char(
                                 ch,
                                 src_char,
-                                dst_char,
+                                dst_char_slice,
                                 stream_offset.saturating_add(pos),
                             ) {
                                 if !options.best_effort {
@@ -1113,7 +1146,10 @@ pub fn validate_and_copy_dcmm_stream_with_options<
                                 }
                                 log.warn(&format!("{err:#}"));
                             }
-                            transcoded_text.extend_from_slice(dst_char);
+                            if is_v1 {
+                                transcoded_text
+                                    .extend_from_slice(dst_char_slice);
+                            }
                         }
                     }
                     pos = pos.saturating_add(char_len);
@@ -1211,7 +1247,7 @@ pub fn validate_and_copy_dcmm_stream_with_options<
         }
     }
 
-    if is_v1 {
+    if transcode_sections {
         if let Err(err) = tracker.finish() {
             if !options.best_effort {
                 return Err(err);

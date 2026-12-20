@@ -31,13 +31,15 @@ use super::*;
 /// input.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum DcmmVersionExpectation {
-    /// Accept either `DcMixed2` (`DCMM_UUID`) or legacy `DcMixed1`
-    /// (`DCMM_UUID_V1`).
+    /// Accept `DcMixed3` (`DCMM_UUID_V3`), legacy `DcMixed2` (`DCMM_UUID_V2`),
+    /// or legacy `DcMixed1` (`DCMM_UUID_V1`).
     Any,
     /// Expect legacy `DcMixed1` (`DCMM_UUID_V1`).
     V1Only,
-    /// Expect `DcMixed2` (`DCMM_UUID`).
+    /// Expect legacy `DcMixed2` (`DCMM_UUID_V2`).
     V2Only,
+    /// Expect `DcMixed3` (`DCMM_UUID_V3`).
+    V3Only,
 }
 
 const SMALL_STREAM_ENCAP_THRESHOLD: usize = 64 * 1024;
@@ -211,7 +213,13 @@ where
 
     let mut buffer: Vec<u8> = Vec::with_capacity(64 * 1024);
     let mut eof_reached = header_read < DCMM_HEADER_LEN;
-    let mut is_v1 = version == DcmmVersionExpectation::V1Only;
+    let mut stream_ver = match version {
+        DcmmVersionExpectation::V1Only => DcmmVersion::V1,
+        DcmmVersionExpectation::V2Only => DcmmVersion::V2,
+        DcmmVersionExpectation::Any | DcmmVersionExpectation::V3Only => {
+            DcmmVersion::V3
+        }
+    };
     let mut had_valid_initial_header = false;
 
     if header_read < DCMM_HEADER_LEN {
@@ -227,8 +235,10 @@ where
     } else {
         let magic_matches =
             header_buf.get(..5).is_some_and(|m| m == DCMM_MAGIC);
+        let uuid_v3_matches =
+            header_buf.get(5..21).is_some_and(|u| u == DCMM_UUID_V3);
         let uuid_v2_matches =
-            header_buf.get(5..21).is_some_and(|u| u == DCMM_UUID);
+            header_buf.get(5..21).is_some_and(|u| u == DCMM_UUID_V2);
         let uuid_v1_matches =
             header_buf.get(5..21).is_some_and(|u| u == DCMM_UUID_V1);
 
@@ -242,23 +252,30 @@ where
             }
             let valid_uuid = match version {
                 DcmmVersionExpectation::Any => {
-                    if uuid_v1_matches {
-                        is_v1 = true;
+                    if uuid_v3_matches {
+                        stream_ver = DcmmVersion::V3;
                         true
                     } else if uuid_v2_matches {
-                        is_v1 = false;
+                        stream_ver = DcmmVersion::V2;
+                        true
+                    } else if uuid_v1_matches {
+                        stream_ver = DcmmVersion::V1;
                         true
                     } else {
                         false
                     }
                 }
                 DcmmVersionExpectation::V1Only => {
-                    is_v1 = true;
+                    stream_ver = DcmmVersion::V1;
                     uuid_v1_matches
                 }
                 DcmmVersionExpectation::V2Only => {
-                    is_v1 = false;
+                    stream_ver = DcmmVersion::V2;
                     uuid_v2_matches
+                }
+                DcmmVersionExpectation::V3Only => {
+                    stream_ver = DcmmVersion::V3;
+                    uuid_v3_matches
                 }
             };
             if !valid_uuid {
@@ -271,21 +288,35 @@ where
             had_valid_initial_header = true;
             stream_offset = DCMM_HEADER_LEN;
         } else if magic_matches {
-            if uuid_v2_matches {
-                if version == DcmmVersionExpectation::V1Only {
+            if uuid_v3_matches {
+                if version != DcmmVersionExpectation::Any
+                    && version != DcmmVersionExpectation::V3Only
+                {
                     log.warn(
-                        "Expected DcMixed1 UUID at offset 5, found DcMixed2 UUID; decoding as DcMixed2",
+                        "Found DcMixed3 UUID at offset 5 differing from expectation; decoding as DcMixed3",
                     );
                 }
-                is_v1 = false;
+                stream_ver = DcmmVersion::V3;
+                had_valid_initial_header = true;
+            } else if uuid_v2_matches {
+                if version == DcmmVersionExpectation::V1Only
+                    || version == DcmmVersionExpectation::V3Only
+                {
+                    log.warn(
+                        "Found DcMixed2 UUID at offset 5 differing from expectation; decoding as DcMixed2",
+                    );
+                }
+                stream_ver = DcmmVersion::V2;
                 had_valid_initial_header = true;
             } else if uuid_v1_matches {
-                if version == DcmmVersionExpectation::V2Only {
+                if version == DcmmVersionExpectation::V2Only
+                    || version == DcmmVersionExpectation::V3Only
+                {
                     log.warn(
-                        "Expected DcMixed2 UUID at offset 5, found DcMixed1 UUID; decoding as DcMixed1",
+                        "Found DcMixed1 UUID at offset 5 differing from expectation; decoding as DcMixed1",
                     );
                 }
-                is_v1 = true;
+                stream_ver = DcmmVersion::V1;
                 had_valid_initial_header = true;
             } else {
                 log.warn(
@@ -334,11 +365,21 @@ where
             if buffer.len() >= DCMM_HEADER_LEN
                 && buffer.get(..5) == Some(DCMM_MAGIC.as_slice())
             {
-                if buffer.get(5..21) == Some(DCMM_UUID.as_slice()) {
+                if buffer.get(5..21) == Some(DCMM_UUID_V3.as_slice()) {
+                    log.warn(&format!(
+                        "Found embedded DcMixed3 header at offset {stream_offset}; aligning stream"
+                    ));
+                    stream_ver = DcmmVersion::V3;
+                    escaped = false;
+                    stream_offset =
+                        stream_offset.saturating_add(DCMM_HEADER_LEN);
+                    buffer.drain(..DCMM_HEADER_LEN);
+                    continue;
+                } else if buffer.get(5..21) == Some(DCMM_UUID_V2.as_slice()) {
                     log.warn(&format!(
                         "Found embedded DcMixed2 header at offset {stream_offset}; aligning stream"
                     ));
-                    is_v1 = false;
+                    stream_ver = DcmmVersion::V2;
                     escaped = false;
                     stream_offset =
                         stream_offset.saturating_add(DCMM_HEADER_LEN);
@@ -348,7 +389,7 @@ where
                     log.warn(&format!(
                         "Found embedded DcMixed1 header at offset {stream_offset}; aligning stream"
                     ));
-                    is_v1 = true;
+                    stream_ver = DcmmVersion::V1;
                     escaped = false;
                     stream_offset =
                         stream_offset.saturating_add(DCMM_HEADER_LEN);
@@ -358,6 +399,7 @@ where
             }
         }
 
+        let is_v1 = stream_ver == DcmmVersion::V1;
         let dc203_bytes: &[u8] = if is_v1 {
             &DC_203_BYTES_V1
         } else {
@@ -385,9 +427,9 @@ where
 
         let is_encapsulation = !escaped
             && buffer.starts_with(dc203_bytes)
-            && !is_non_encapsulating_dc203_at(
+            && !is_non_encapsulating_dc203_at_version(
                 &buffer,
-                is_v1,
+                stream_ver,
                 tracker.resolver.as_ref(),
             );
 
@@ -428,7 +470,26 @@ where
             let Some(&type_byte) = buffer.get(encap_type_idx) else {
                 unreachable!()
             };
-            let effective_type = if matches!(type_byte, 1 | 4) {
+            let (legacy1, legacy4, t_bin, t_meta, t_sha) =
+                if stream_ver == DcmmVersion::V3 {
+                    (
+                        TYPE_LEGACY_TEXT,
+                        TYPE_LEGACY_SHA256,
+                        TYPE_BINARY,
+                        TYPE_BINARY_METADATA,
+                        TYPE_BINARY_SHA256,
+                    )
+                } else {
+                    (
+                        LEGACY_TYPE_LEGACY_TEXT,
+                        LEGACY_TYPE_LEGACY_SHA256,
+                        LEGACY_TYPE_BINARY,
+                        LEGACY_TYPE_BINARY_METADATA,
+                        LEGACY_TYPE_BINARY_SHA256,
+                    )
+                };
+            let effective_type = if type_byte == legacy1 || type_byte == legacy4
+            {
                 if !options.best_effort {
                     return Err(DcMixedError::UnsupportedLegacyType {
                         offset: enc_start.saturating_add(encap_type_idx),
@@ -437,19 +498,20 @@ where
                     .into());
                 }
                 log.warn(&format!(
-                    "Unsupported legacy encapsulation type {type_byte} at offset {}; treating as binary",
+                    "Unsupported legacy encapsulation type 0x{type_byte:02X} at offset {}; treating as binary",
                     enc_start.saturating_add(encap_type_idx)
                 ));
-                if type_byte == 4 {
+                if type_byte == legacy4 {
                     TYPE_BINARY_SHA256
                 } else {
                     TYPE_BINARY
                 }
-            } else if matches!(
-                type_byte,
-                TYPE_BINARY | TYPE_BINARY_METADATA | TYPE_BINARY_SHA256
-            ) {
-                type_byte
+            } else if type_byte == t_bin {
+                TYPE_BINARY
+            } else if type_byte == t_meta {
+                TYPE_BINARY_METADATA
+            } else if type_byte == t_sha {
+                TYPE_BINARY_SHA256
             } else {
                 if !options.best_effort {
                     return Err(DcMixedError::InvalidEncapsulationType {
