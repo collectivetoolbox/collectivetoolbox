@@ -1166,6 +1166,7 @@ However, the CLI normalization rule strips hyphens while EM3 identifiers can con
 
 - I'd explicitly specify that reified clauses do not themselves enter the NP antecedent stack, though, since your second interpretation is a reasonable question given that fact makes propositions usable in noun slots.
 
+- Is 8690b992afa039b925a8be4466f1bbf08e53c887 likely to make the language more difficult to use because whether partial moves are permitted becomes dependent on whether it has custom Drop etc. which may be a surprising non-local change (like if you implement Drop on a struct that is partially moved in an unrelated file, are you then going to have to deal with a nonlocal build failure?)
 
 # Runtime and renderer architecture (`Partially Implemented`)
 
