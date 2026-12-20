@@ -153,7 +153,7 @@ static int read_bin_frame(const unsigned char *buf, size_t len, size_t *pos,
     if (ov) return -1;
 
     cb_init(&meta);
-    if (btype == 0) {
+    if (btype == 0 || btype == 1) {
         /* no metadata */
     } else if (btype == 2) {
         unsigned long mlen;
@@ -176,7 +176,7 @@ static int read_bin_frame(const unsigned char *buf, size_t len, size_t *pos,
                 }
             }
         }
-    } else if (btype == 3) {
+    } else if (btype == 3 || btype == 4) {
         if (p + 32 > len) return -1;
         p += 32;
     } else {
@@ -245,10 +245,9 @@ static int parse_section(graph_t *g, const unsigned char *buf, size_t len,
             if (cp_is_short(ch, &sn) && sn == 255UL) {
                 cp_t nxt;
                 if (dctf_decode_one(buf, len, pos, &nxt) != 0) return -1;
-                if (cb_push(scratch, ch) != 0) return -1;
                 if (cb_push(scratch, nxt) != 0) return -1;
             } else if (cp_is_short(ch, &sn) && sn == 203UL &&
-                       *pos < len && (buf[*pos] == 0 || buf[*pos] == 2 || buf[*pos] == 3)) {
+                       *pos < len && buf[*pos] <= 4) {
                 if (read_bin_frame(buf, len, pos, 1, scratch) != 0) return -1;
             } else if (cp_is_short(ch, &sn) && sn == 618UL) {
                 break;
