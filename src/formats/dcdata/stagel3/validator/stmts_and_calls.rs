@@ -381,7 +381,7 @@ impl<'a> ModuleValidator<'a> {
         Ok(StageLType::Void)
     }
 
-    /// Validates an immutable local constant (`const TYPE/name value`).
+    /// Validates a runtime-immutable local binding (`immu TYPE/name value`).
     pub(super) fn check_local_const(
         &mut self,
         ty: &StageLType,

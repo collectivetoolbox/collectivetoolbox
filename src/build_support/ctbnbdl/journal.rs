@@ -35,7 +35,6 @@ use super::{
     bundles_dir_for_graph_dir, checksums_dir_for_graph_dir,
     chunk_rel_path_from_graph_dir, decode_ctbnbdl_bundle_with_digests,
     encode_all_graph_bundle_sets_with_limits,
-    encode_nodes_to_ctbnbdl_bundles_with_limits_and_most_recent,
     format_checksum_chunk_rel_path,
     format_chunk_bundle_filename, format_chunk_rel_path, format_ctbnodes_lines,
     highwater_shadow_dirs, list_chunk_files, load_ledger_nodes_from_dir_raw,
@@ -1566,7 +1565,10 @@ fn stamp_journal_initialized_marker(repo_root: &Path) -> Result<()> {
     reason = "Standard repository test boilerplate"
 )]
 mod tests {
-    use super::super::encode_nodes_to_ctbnbdl_bundles_with_limits;
+    use super::super::{
+        encode_nodes_to_ctbnbdl_bundles_with_limits,
+        encode_nodes_to_ctbnbdl_bundles_with_limits_and_most_recent,
+    };
     use super::*;
     use crate::ctbnbdl::load_ledger_nodes_from_dir;
     use std::sync::atomic::{AtomicUsize, Ordering};

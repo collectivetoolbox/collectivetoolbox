@@ -699,10 +699,10 @@ pub v/u32/roundTripDemo u32/x i32/y l/u8/raw
         out fault.
     : Local bindings and literals
     let u32/acc.
-    const b/flag true.
-    const l/u32/items l/u32: u32:1 u32:2 u32:3 }.
-    const i32/minSigned i32:-2147483648.
-    const i64/minWide i64:-9223372036854775808.
+    immu b/flag true.
+    immu l/u32/items l/u32: u32:1 u32:2 u32:3 }.
+    immu i32/minSigned i32:-2147483648.
+    immu i64/minWide i64:-9223372036854775808.
     const v/u32/helper u32/n } add /n /baseOffset.
     if /flag
         set /acc /x.
@@ -865,8 +865,8 @@ pub point/ORIGIN structNew point: i32:0 i32:0 }.
 
 pub v/tup: i32 b l/u8 }/step point/p
     let tup: i32 }/single tupNew: field /p u32:0 } }.
-    const point/moved with /p u32:1 add field /single u32:0 } i32:5.
-    const treeNode/root structNew treeNode: /moved l/treeNode: } }.
+    immu point/moved with /p u32:1 add field /single u32:0 } i32:5.
+    immu treeNode/root structNew treeNode: /moved l/treeNode: } }.
     tupNew: field field /root u32:0 } u32:1 } eq /moved /ORIGIN } b"ok" }.
 "#;
         let tokens1 = sl3_to_dc_tokens(src).expect("encode tuples/structs");
@@ -927,35 +927,35 @@ pub v/result/i32/exerciseOps i32/a i32/rhs
     test checks roundtrip ops
         in i32:4 i32:2
         out result/i32:ok i32:6
-    const meter/m wrap meter: /a.
-    const i32/unw unwrap /m.
-    const point/p structNew point: x: /unw y: /rhs }.
-    const point/p2 with /p x: field /p y:.
-    const dcs/k dcsFromS "k".
-    const inlinePair/ip structNew inlinePair: label: sFromDcs /k } key: /k }.
-    const u64/blen byteLen field /ip label:.
-    const dc/rd dcFromU128 u128FromDc /ATOM_CONST.
-    const option/dc/missing option/dc:none.
-    const option/dc/present option/dc:some /FMT_CONST.
-    const b/chk1 and eq /rd /ATOM_CONST } and isSome /present } isNone /missing.
-    const choice/c choice:empty.
-    const choice/c2 choice:pt /p2.
-    const result/rat/r makeRat int:123456789012345678901234567890 int:-4.
-    const i32/m1 neg? shl? shr? /unw u32:1 } u32:1.
-    const i32/m2 truncRem? mod? /m1 /rhs } /rhs.
-    const result/i32/fin okOr get l/i32: i32:1 i32:2 } u64:0 } error:parseFailure.
-    const i32/finUnw unwrapOr /fin i32:0.
-    const option/l/i32/sl slice l/i32: i32:1 i32:2 } u64:0 u64:1.
-    const l/s/parts explode ":" "a:b".
-    const s/joined implode ":" /parts.
-    const b/bok and isOk /fin } isErr result/i32:err error:overflow.
+    immu meter/m wrap meter: /a.
+    immu i32/unw unwrap /m.
+    immu point/p structNew point: x: /unw y: /rhs }.
+    immu point/p2 with /p x: field /p y:.
+    immu dcs/k dcsFromS "k".
+    immu inlinePair/ip structNew inlinePair: label: sFromDcs /k } key: /k }.
+    immu u64/blen byteLen field /ip label:.
+    immu dc/rd dcFromU128 u128FromDc /ATOM_CONST.
+    immu option/dc/missing option/dc:none.
+    immu option/dc/present option/dc:some /FMT_CONST.
+    immu b/chk1 and eq /rd /ATOM_CONST } and isSome /present } isNone /missing.
+    immu choice/c choice:empty.
+    immu choice/c2 choice:pt /p2.
+    immu result/rat/r makeRat int:123456789012345678901234567890 int:-4.
+    immu i32/m1 neg? shl? shr? /unw u32:1 } u32:1.
+    immu i32/m2 truncRem? mod? /m1 /rhs } /rhs.
+    immu result/i32/fin okOr get l/i32: i32:1 i32:2 } u64:0 } error:parseFailure.
+    immu i32/finUnw unwrapOr /fin i32:0.
+    immu option/l/i32/sl slice l/i32: i32:1 i32:2 } u64:0 u64:1.
+    immu l/s/parts explode ":" "a:b".
+    immu s/joined implode ":" /parts.
+    immu b/bok and isOk /fin } isErr result/i32:err error:overflow.
     let buf/i32/scratch bufNew i32: u64:2.
-    const result/void/bw bufSet /scratch u64:0 /m2.
-    const i32/matched
+    immu result/void/bw bufSet /scratch u64:0 /m2.
+    immu i32/matched
         match /c2
             case empty: i32:0.
             case pt point/inner: field /inner x:.
-    const i32/errVal
+    immu i32/errVal
         match error:invalidEncoding
             case overflow: i32:1.
             case divisionByZero: i32:2.
@@ -965,14 +965,14 @@ pub v/result/i32/exerciseOps i32/a i32/rhs
             case unexpectedNone: i32:6.
             case frozenBuffer: i32:7.
             else i32:8.
-    const result/i32/tailCheck
+    immu result/i32/tailCheck
         if or /chk1 /bok
             result/i32:ok /matched.
         else
             result/i32:err error:unexpectedNone.
-    const i32/finv
+    immu i32/finv
         v/result/i32? }
-                const i32/tcVal /tailCheck?.
+                immu i32/tcVal /tailCheck?.
                 result/i32:ok add? /tcVal conv? i32: int:5.
             }.
     result/i32:ok add? add? /finv /finUnw } /errVal.
@@ -1039,8 +1039,8 @@ pub v/result/u32/runSr3Inline u32/x
             set /acc wrapAdd /acc /delta.
             set /acc wrapAdd /acc u32:0.
         } u32:5.
-    const u32/zeroArg v/u32 } u32:7 }.
-    const u32/summed v/result/u32? u32/n u32/cur }
+    immu u32/zeroArg v/u32 } u32:7 }.
+    immu u32/summed v/result/u32? u32/n u32/cur }
             if eq /n u32:0
                 result/u32:ok /cur.
             else
@@ -1099,7 +1099,7 @@ pub v/u32/recur u32/n
     else
         const v/u32/nestedHelper u32/k
             if eq /k u32:0 } u32:1 rec wrapSub /k u32:1.
-        const u32/innerSelf v/u32 u32/m }
+        immu u32/innerSelf v/u32 u32/m }
                 if eq /m u32:0 } nestedHelper u32:2 } rec wrapSub /m u32:1.
             } u32:1.
         wrapMul wrapAdd /n wrapSub /innerSelf u32:1 } } recur wrapSub /n u32:1.

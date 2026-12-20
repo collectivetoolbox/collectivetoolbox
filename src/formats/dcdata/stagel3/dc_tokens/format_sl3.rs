@@ -110,7 +110,7 @@ pub v/l/u8/longMsg u32/firstParam u32/secondParam u32/thirdParam u32/fourthParam
     test splits overlong byte literal losslessly
         in u32:1 u32:2 u32:3 u32:4 u32:5
         out b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-extra-tail-bytes!/n".
-    const u32/sum wrapAdd /firstParam wrapAdd /secondParam wrapAdd /thirdParam wrapAdd /fourthParam /fifthParam.
+    immu u32/sum wrapAdd /firstParam wrapAdd /secondParam wrapAdd /thirdParam wrapAdd /fourthParam /fifthParam.
     if eq /sum u32:15
         b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-extra-tail-bytes!/n".
     else

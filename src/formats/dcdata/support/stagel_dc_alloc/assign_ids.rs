@@ -876,9 +876,9 @@ pub v/b/runCheck
     test linkedGraphStructs
         in
         out true
-    const vec2/p1 translate /ORIGIN tupNew: i32:4 i32:6 }.
-    const tree/child structNew tree: /p1 l/tree: } }.
-    const tree/root structNew tree: structNew vec2: i32:1 i32:2 } l/tree: /child } }.
+    immu vec2/p1 translate /ORIGIN tupNew: i32:4 i32:6 }.
+    immu tree/child structNew tree: /p1 l/tree: } }.
+    immu tree/root structNew tree: structNew vec2: i32:1 i32:2 } l/tree: /child } }.
     eq sumTree /root } i32:13.
 "#;
         let report =
@@ -986,8 +986,8 @@ pub v/result/u64/runCheck
     test links graph StageR nominal types
         in
         out result/u64:ok u64:2
-    const nonZero/_nz mkNz? u64:5.
-    const shape/sq shape:boxShape /UNIT_SQUARE.
+    immu nonZero/_nz mkNz? u64:5.
+    immu shape/sq shape:boxShape /UNIT_SQUARE.
     result/u64:ok wrapAdd area /sq } u64:1.
 "#;
         let report =

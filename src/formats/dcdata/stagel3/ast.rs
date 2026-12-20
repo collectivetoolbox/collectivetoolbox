@@ -765,7 +765,7 @@ pub enum Expr {
         /// Source location.
         span: Span,
     },
-    /// Local constant declaration (`const TYPE/name init`, `Dc 2199`).
+    /// Local runtime-immutable binding (`immu TYPE/name init`, `Dc 2199`).
     Const {
         /// Optional assigned Dc identity (`None` for locals).
         dc_id: Option<DcChar>,

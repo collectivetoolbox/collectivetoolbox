@@ -592,23 +592,23 @@ pub v/b/verifyAll
     test fullCheck
         in
         out true
-    const tup: }/u1 tupNew: }.
-    const tup: }/u2 tupNew: }.
-    const tup: i32 }/one tupNew: i32:42 }.
-    const tup: i32 b l/u8 }/tri tupNew: i32:10 false b"ab" }.
-    const tup: i32 b l/u8 }/triUpdated with /tri u32:1 true.
+    immu tup: }/u1 tupNew: }.
+    immu tup: }/u2 tupNew: }.
+    immu tup: i32 }/one tupNew: i32:42 }.
+    immu tup: i32 b l/u8 }/tri tupNew: i32:10 false b"ab" }.
+    immu tup: i32 b l/u8 }/triUpdated with /tri u32:1 true.
     : Original 'tri' must remain unchanged (value semantics)
     if field /tri u32:1 } return false.
     if not field /triUpdated u32:1 } } return false.
 
-    const pt/p1 with /ORIGIN u32:0 i32:5.
-    const pt/p2 with /p1 u32:1 i32:8.
+    immu pt/p1 with /ORIGIN u32:0 i32:5.
+    immu pt/p2 with /p1 u32:1 i32:8.
     if ne field /ORIGIN u32:0 } i32:0 } return false.
 
-    const tree/leafA structNew tree: /p1 l/tree: } }.
-    const tree/leafB structNew tree: /p2 l/tree: } }.
-    const tree/root1 structNew tree: /ORIGIN l/tree: /leafA /leafB } }.
-    const tree/root2 structNew tree: structNew pt: i32:0 i32:0 } l/tree: structNew tree: structNew pt: i32:5 i32:0 } l/tree: } } structNew tree: structNew pt: i32:5 i32:8 } l/tree: } } } }.
+    immu tree/leafA structNew tree: /p1 l/tree: } }.
+    immu tree/leafB structNew tree: /p2 l/tree: } }.
+    immu tree/root1 structNew tree: /ORIGIN l/tree: /leafA /leafB } }.
+    immu tree/root2 structNew tree: structNew pt: i32:0 i32:0 } l/tree: structNew tree: structNew pt: i32:5 i32:0 } l/tree: } } structNew tree: structNew pt: i32:5 i32:8 } l/tree: } } } }.
     and eq /u1 /u2 } and eq field /one u32:0 } i32:42 } and eq /root1 /root2 } eq sumTree /root1 } i32:18.
 "#,
             },
@@ -627,32 +627,32 @@ pub v/b/checkWideLimits
     test checks i128 u128 overflow and mod truncRem MIN -1
         in.
         out true
-    const i128/min i128:-170141183460469231731687303715884105728.
-    const b/ok1 eq neg /min } result/i128:err error:overflow.
-    const b/ok2 eq div /min i128:-1 } result/i128:err error:overflow.
-    const b/ok3 eq mod /min i128:-1 } result/i128:ok i128:0.
-    const b/ok4 eq truncRem /min i128:-1 } result/i128:ok i128:0.
-    const b/ok5 eq sub u128:0 u128:1 } result/u128:err error:overflow.
-    const b/ok6 eq shl u32:1 u32:31 } result/u32:ok u32:2147483648.
-    const b/ok7 eq shl u32:1 u32:32 } result/u32:err error:overflow.
-    const b/ok8 eq shr u128:8 u32:127 } result/u128:ok u128:0.
-    const b/ok9 eq shr u128:8 u32:128 } result/u128:err error:overflow.
+    immu i128/min i128:-170141183460469231731687303715884105728.
+    immu b/ok1 eq neg /min } result/i128:err error:overflow.
+    immu b/ok2 eq div /min i128:-1 } result/i128:err error:overflow.
+    immu b/ok3 eq mod /min i128:-1 } result/i128:ok i128:0.
+    immu b/ok4 eq truncRem /min i128:-1 } result/i128:ok i128:0.
+    immu b/ok5 eq sub u128:0 u128:1 } result/u128:err error:overflow.
+    immu b/ok6 eq shl u32:1 u32:31 } result/u32:ok u32:2147483648.
+    immu b/ok7 eq shl u32:1 u32:32 } result/u32:err error:overflow.
+    immu b/ok8 eq shr u128:8 u32:127 } result/u128:ok u128:0.
+    immu b/ok9 eq shr u128:8 u32:128 } result/u128:err error:overflow.
     and /ok1 and /ok2 and /ok3 and /ok4 and /ok5 and /ok6 and /ok7 and /ok8 /ok9.
 
 pub v/result/b/checkBigIntAndRat
     test checks arbitrary int and canonical rational arithmetic
         in
         out result/b:ok true
-    const int/big mul int:100000000000000000000000000000 int:200000000000000000000000000000.
-    const b/okInt
+    immu int/big mul int:100000000000000000000000000000 int:200000000000000000000000000000.
+    immu b/okInt
         and
             eq /big int:20000000000000000000000000000000000000000000000000000000000
             eq div int:5 int:0 } result/int:err error:divisionByZero.
-    const rat/r1 makeRat? int:6 int:-4.
-    const rat/r2 makeRat? int:-3 int:2.
-    const rat/r3 add makeRat? int:1 int:3 } makeRat? int:1 int:6.
-    const rat/half makeRat? int:1 int:2.
-    const b/badDen eq makeRat int:1 int:0 } result/rat:err error:divisionByZero.
+    immu rat/r1 makeRat? int:6 int:-4.
+    immu rat/r2 makeRat? int:-3 int:2.
+    immu rat/r3 add makeRat? int:1 int:3 } makeRat? int:1 int:6.
+    immu rat/half makeRat? int:1 int:2.
+    immu b/badDen eq makeRat int:1 int:0 } result/rat:err error:divisionByZero.
     result/b:ok and /okInt and eq /r1 /r2 } and eq /r3 /half } /badDen.
 "#;
         let report = run_sr3_module_inline_tests(src)?;
@@ -669,29 +669,29 @@ pub v/result/b/checkModAndTruncRem
     test checks euclidean mod vs truncRem across signed operands
         in.
         out result/b:ok true
-    const i32/m1 mod? i32:-7 i32:3.
-    const i32/m2 mod? i32:-7 i32:-3.
-    const i32/t1 truncRem? i32:-7 i32:3.
-    const i32/t2 truncRem? i32:-7 i32:-3.
-    const i32/m0 mod? i32:5 i32:-1.
-    const i32/t0 truncRem? i32:5 i32:-1.
-    const b/okMod and eq /m1 i32:2 } and eq /m2 i32:2 } eq /m0 i32:0.
-    const b/okRem and eq /t1 i32:-1 } and eq /t2 i32:-1 } eq /t0 i32:0.
+    immu i32/m1 mod? i32:-7 i32:3.
+    immu i32/m2 mod? i32:-7 i32:-3.
+    immu i32/t1 truncRem? i32:-7 i32:3.
+    immu i32/t2 truncRem? i32:-7 i32:-3.
+    immu i32/m0 mod? i32:5 i32:-1.
+    immu i32/t0 truncRem? i32:5 i32:-1.
+    immu b/okMod and eq /m1 i32:2 } and eq /m2 i32:2 } eq /m0 i32:0.
+    immu b/okRem and eq /t1 i32:-1 } and eq /t2 i32:-1 } eq /t0 i32:0.
     result/b:ok and /okMod /okRem.
 
 pub v/result/b/checkExactConv
     test checks exact value-preserving conv rules
         in
         out result/b:ok true
-    const rat/exactIntRat makeRat? int:6 int:2.
-    const rat/nonIntRat makeRat? int:5 int:2.
-    const int/fromRat conv? int: /exactIntRat.
-    const b/okExact eq /fromRat int:3.
-    const b/failNonInt eq conv int: /nonIntRat } result/int:err error:overflow.
-    const b/okNarrow eq conv u8: int:255 } result/u8:ok u8:255.
-    const b/failRange eq conv u8: int:256 } result/u8:err error:overflow.
-    const rat/wide conv rat: int:-42.
-    const b/okWide eq /wide makeRat? int:-42 int:1.
+    immu rat/exactIntRat makeRat? int:6 int:2.
+    immu rat/nonIntRat makeRat? int:5 int:2.
+    immu int/fromRat conv? int: /exactIntRat.
+    immu b/okExact eq /fromRat int:3.
+    immu b/failNonInt eq conv int: /nonIntRat } result/int:err error:overflow.
+    immu b/okNarrow eq conv u8: int:255 } result/u8:ok u8:255.
+    immu b/failRange eq conv u8: int:256 } result/u8:err error:overflow.
+    immu rat/wide conv rat: int:-42.
+    immu b/okWide eq /wide makeRat? int:-42 int:1.
     result/b:ok and /okExact and /failNonInt and /okNarrow and /failRange /okWide.
 "#;
         let report = run_sr3_module_inline_tests(src)?;
@@ -708,51 +708,51 @@ pub v/result/b/checkDcAndStrings
     test checks dcFromU128 dcsFromS sFromDcs byteLen and explode implode
         in.
         out result/b:ok true
-    const dc/cu100 dcFromU128 u128:256.
-    const dc/c256 dcFromU128 u128:1114368.
-    const dc/csur dcFromU128 u128:55296.
-    const b/okDc and eq /cu100 dc:u100 } and eq /c256 dc:256 } and eq u128FromDc /c256 } u128:1114368 } eq u128FromDc /csur } u128:55296.
-    const b/okSurrLit and eq /csur dc:ud800 } eq len dcsFromS "@ud800@" } } u64:1.
+    immu dc/cu100 dcFromU128 u128:256.
+    immu dc/c256 dcFromU128 u128:1114368.
+    immu dc/csur dcFromU128 u128:55296.
+    immu b/okDc and eq /cu100 dc:u100 } and eq /c256 dc:256 } and eq u128FromDc /c256 } u128:1114368 } eq u128FromDc /csur } u128:55296.
+    immu b/okSurrLit and eq /csur dc:ud800 } eq len dcsFromS "@ud800@" } } u64:1.
 
-    const dcs/pure dcsFromS "hi @256@".
-    const b/okLen and eq len /pure } u64:4 } eq get /pure u64:3 } option/dc:some dc:256.
-    const b/okOob and eq get /pure u64:9 } option/dc:none } eq slice /pure u64:3 u64:1 } option/dcs:none.
-    const dcs/sl slice? /pure u64:1 u64:3.
-    const s/back sFromDcs /sl.
-    const b/okRound eq /back "i ".
+    immu dcs/pure dcsFromS "hi @256@".
+    immu b/okLen and eq len /pure } u64:4 } eq get /pure u64:3 } option/dc:some dc:256.
+    immu b/okOob and eq get /pure u64:9 } option/dc:none } eq slice /pure u64:3 u64:1 } option/dcs:none.
+    immu dcs/sl slice? /pure u64:1 u64:3.
+    immu s/back sFromDcs /sl.
+    immu b/okRound eq /back "i ".
 
     : Embedded valid Base64 binary run Dc 203..204 (21-byte header + 3 payload bytes = 24 bytes)
-    const s/withBin "pre:@203@@127@@127@@127@@127@@204@:post".
-    const dcs/binDcs dcsFromS /withBin.
-    const b/binRoundtrip eq sFromDcs /binDcs } /withBin.
-    const u64/blen byteLen /withBin.
-    const l/s/parts explode ":" /withBin.
-    const s/rejoined implode ":" /parts.
-    const l/s/chars explode "" "a@256@@203@@127@@127@@127@@127@@204@".
-    const b/okBinSplit and eq /rejoined /withBin } and eq len /parts } u64:3 } and eq len /chars } u64:3 } eq get /parts u64:1 } option/s:some "@203@@127@@127@@127@@127@@204@".
+    immu s/withBin "pre:@203@@127@@127@@127@@127@@204@:post".
+    immu dcs/binDcs dcsFromS /withBin.
+    immu b/binRoundtrip eq sFromDcs /binDcs } /withBin.
+    immu u64/blen byteLen /withBin.
+    immu l/s/parts explode ":" /withBin.
+    immu s/rejoined implode ":" /parts.
+    immu l/s/chars explode "" "a@256@@203@@127@@127@@127@@127@@204@".
+    immu b/okBinSplit and eq /rejoined /withBin } and eq len /parts } u64:3 } and eq len /chars } u64:3 } eq get /parts u64:1 } option/s:some "@203@@127@@127@@127@@127@@204@".
 
-    const l/i32/ints l/i32: i32:10 i32:20 i32:30 }.
-    const l/l/i32/iParts explode l/i32: i32:20 } /ints.
-    const b/okIntList and eq implode l/i32: i32:20 } /iParts } /ints } eq len /iParts } u64:2.
+    immu l/i32/ints l/i32: i32:10 i32:20 i32:30 }.
+    immu l/l/i32/iParts explode l/i32: i32:20 } /ints.
+    immu b/okIntList and eq implode l/i32: i32:20 } /iParts } /ints } eq len /iParts } u64:2.
 
     let buf/i32/mbuf bufFill i32:0 u64:2.
-    const b/okSet0 eq bufSet /mbuf u64:0 i32:11 } result/void:ok nop.
-    const b/okMatchSet
+    immu b/okSet0 eq bufSet /mbuf u64:0 i32:11 } result/void:ok nop.
+    immu b/okMatchSet
         match bufSet /mbuf u64:1 i32:99
             case ok: true.
             case err error/_ev: false.
-    const b/badSet eq bufSet /mbuf u64:5 i32:1 } result/void:err error:outOfBounds.
-    const l/i32/frozen bufFreeze /mbuf.
-    const b/okFrozen and eq get /frozen u64:0 } option/i32:some i32:11 } } eq get /frozen u64:1 } option/i32:some i32:99.
+    immu b/badSet eq bufSet /mbuf u64:5 i32:1 } result/void:err error:outOfBounds.
+    immu l/i32/frozen bufFreeze /mbuf.
+    immu b/okFrozen and eq get /frozen u64:0 } option/i32:some i32:11 } } eq get /frozen u64:1 } option/i32:some i32:99.
 
     : Escaped Dc 255 + Dc 203 / Dc 204 marker roundtrip + padded Base64 frame + trailing empty explode part
-    const dcs/escMarkers conv dcs: l/dc: dc:u61 dc:255 dc:203 dc:255 dc:255 dc:255 dc:204 dc:u7a }.
-    const s/escWide sFromDcs /escMarkers.
-    const b/okEscRound and gt byteLen /escWide } u64:0 } eq dcsFromS /escWide } /escMarkers.
-    const s/padBin "p@203@@127@@127@@127@@195@@204@q".
-    const b/okPadBin eq sFromDcs dcsFromS /padBin } } /padBin.
-    const l/s/trailParts explode ":" "alpha:beta:".
-    const b/okTrail and eq len /trailParts } u64:3 } and eq get /trailParts u64:2 } option/s:some "" } } eq implode ":" /trailParts } "alpha:beta:".
+    immu dcs/escMarkers conv dcs: l/dc: dc:u61 dc:255 dc:203 dc:255 dc:255 dc:255 dc:204 dc:u7a }.
+    immu s/escWide sFromDcs /escMarkers.
+    immu b/okEscRound and gt byteLen /escWide } u64:0 } eq dcsFromS /escWide } /escMarkers.
+    immu s/padBin "p@203@@127@@127@@127@@195@@204@q".
+    immu b/okPadBin eq sFromDcs dcsFromS /padBin } } /padBin.
+    immu l/s/trailParts explode ":" "alpha:beta:".
+    immu b/okTrail and eq len /trailParts } u64:3 } and eq get /trailParts u64:2 } option/s:some "" } } eq implode ":" /trailParts } "alpha:beta:".
 
     result/b:ok and /okDc and /okSurrLit and /okLen and /okOob and /okRound and /binRoundtrip and gt /blen u64:24 } and /okBinSplit and /okIntList and /okSet0 and /okMatchSet and /badSet and /okFrozen and /okEscRound and /okPadBin /okTrail.
 "#;
@@ -771,11 +771,11 @@ enum step:
     int/next.
 
 v/option/i32/optPropagate option/i32/x
-    const i32/unw /x?.
+    immu i32/unw /x?.
     option/i32:some wrapAdd /unw i32:1.
 
 v/result/i32/optToRes option/i32/x
-    const i32/unw /x/.
+    immu i32/unw /x/.
     result/i32:ok /unw.
 
 v/int/countRec step/st int/acc
@@ -797,9 +797,9 @@ pub v/b/checkPropagation
     test verifies option and result propagation conversions
         in
         out true
-    const b/o1 eq optPropagate option/i32:none } option/i32:none.
-    const b/o2 eq optToRes option/i32:none } result/i32:err error:unexpectedNone.
-    const b/o3 eq optToRes option/i32:some i32:7 } } result/i32:ok i32:7.
+    immu b/o1 eq optPropagate option/i32:none } option/i32:none.
+    immu b/o2 eq optToRes option/i32:none } result/i32:err error:unexpectedNone.
+    immu b/o3 eq optToRes option/i32:some i32:7 } } result/i32:ok i32:7.
     and /o1 and /o2 /o3.
 "#;
         let report = run_sr3_module_inline_tests_with_config(
@@ -867,10 +867,10 @@ pub v/tup: i32 b }/getBufAndFreeze
         out tupNew: i32:42 true }
     let buf/i32/b bufNew i32: u64:2.
     bufPush /b i32:42.
-    const option/i32/hit get /b u64:0.
-    const option/i32/miss get /b u64:5.
-    const l/i32/out bufFreeze /b.
-    const u64/_n len /out.
+    immu option/i32/hit get /b u64:0.
+    immu option/i32/miss get /b u64:5.
+    immu l/i32/out bufFreeze /b.
+    immu u64/_n len /out.
     tupNew: unwrapOr /hit i32:0 } eq /miss option/i32:none } }.
 "#;
         let report = run_sr3_module_inline_tests(src)?;
@@ -891,7 +891,7 @@ pub pair/defaultPair structNew pair: u32:7 u32:9 }.
             cases.push_str(&format!("        in u32:{k}\n        out u32:{expected}\n"));
         }
         let mod_b = format!(
-            "ns eval/paruse.\nuse eval/parbase: pair seedOffsets defaultPair }}.\npub v/u32/compute u32/x\n    test parallel cases\n{cases}    const u32/p0 field /defaultPair u32:0.\n    const u32/s0 get /seedOffsets u64:0.\n    add add /x /p0 }} /s0.\n"
+            "ns eval/paruse.\nuse eval/parbase: pair seedOffsets defaultPair }}.\npub v/u32/compute u32/x\n    test parallel cases\n{cases}    immu u32/p0 field /defaultPair u32:0.\n    immu u32/s0 get /seedOffsets u64:0.\n    add add /x /p0 }} /s0.\n"
         );
         let ws = parse_and_validate_workspace(&[
             ModuleInput {

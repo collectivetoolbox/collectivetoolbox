@@ -992,10 +992,10 @@ pub v/b/checkAll b/abortEarly
         let i32/acc i32:0.
         set /acc modStageLInternal i32:41 i32:42.
         if eq /acc i32:41 } nop fault.
-        const u8/res8 stepAdd u8:2 /u8Unit.
-        const i32/res32 stepAdd i32:40 /i32Unit.
-        const i64/res64 stepAdd i64:99 /i64Unit.
-        const l/u8/resBytes stepAdd b"abcdef" u64:3.
+        immu u8/res8 stepAdd u8:2 /u8Unit.
+        immu i32/res32 stepAdd i32:40 /i32Unit.
+        immu i64/res64 stepAdd i64:99 /i64Unit.
+        immu l/u8/resBytes stepAdd b"abcdef" u64:3.
         and eq /res8 u8:3 } and eq /res32 i32:41 } and eq /res64 i64:100 } eq /resBytes b"abc".
 "#;
         let ws = parse_and_validate_workspace(&[
@@ -1188,10 +1188,10 @@ pub v/i32/norm i32/x } /x.
 use geo/core: point as pt tree ORIGIN norm }.
 
 pub v/b/check pt/a
-    const tup: }/u tupNew: }.
-    const tup: pt b }/pair tupNew: with /a u32:0 i32:9 } true }.
-    const tree/t1 structNew tree: field /pair u32:0 } l/tree: } }.
-    const tree/t2 structNew tree: structNew pt: i32:9 field /a u32:1 } } l/tree: } }.
+    immu tup: }/u tupNew: }.
+    immu tup: pt b }/pair tupNew: with /a u32:0 i32:9 } true }.
+    immu tree/t1 structNew tree: field /pair u32:0 } l/tree: } }.
+    immu tree/t2 structNew tree: structNew pt: i32:9 field /a u32:1 } } l/tree: } }.
     and eq /u tupNew: } } and eq /t1 /t2 } eq norm /ORIGIN } norm i32:0.
 "#;
         let ws = parse_and_validate_workspace(&[
@@ -1273,15 +1273,15 @@ v/i32/allArms color/c option/i32/opt error/e result/void/rv
     match /c
         case red: set /assigned i32:1.
         case rgb i32/val: set /assigned /val.
-    const i32/optVal
+    immu i32/optVal
         match /opt
             case none: i32:0.
             case some i32/x: /x.
-    const i32/rvVal
+    immu i32/rvVal
         match /rv
             case ok: i32:0.
             case err error/_ev: i32:1.
-    const i32/errVal
+    immu i32/errVal
         match /e
             case overflow: i32:1.
             case divisionByZero: i32:2.
@@ -1381,8 +1381,8 @@ pub v/u64/expose secretId/sec :: unwrap /sec.
 use demo/opaque: secretId publicTag make expose }.
 
 pub v/result/u64/useBoth u64/x
-    const secretId/sec make /x.
-    const publicTag/pubVal wrap publicTag: /x.
+    immu secretId/sec make /x.
+    immu publicTag/pubVal wrap publicTag: /x.
     add expose /sec } unwrap /pubVal.
 "#;
         parse_and_validate_stager_workspace(&[
@@ -1504,8 +1504,8 @@ v/result/i64/narrow rat/r } conv i64: /r.
         let use_after_freeze = r#"ns demo/b1.
 v/result/void/bad
     let buf/i32/mbuf bufNew i32: u64:2.
-    const l/i32/frozen bufFreeze /mbuf.
-    const u64/_len len /frozen.
+    immu l/i32/frozen bufFreeze /mbuf.
+    immu u64/_len len /frozen.
     bufSet /mbuf u64:0 i32:9.
 "#;
         assert!(validate_sr3(use_after_freeze).is_err());
@@ -1590,7 +1590,7 @@ pub v/i32/useOpaque i32/a i32/b
     test passes opaque Stage 1 positional struct through StageR named struct
         in i32:3 i32:4
         out i32:7
-    const holder/h structNew holder: item: mkPair /a /b } }.
+    immu holder/h structNew holder: item: mkPair /a /b } }.
     sumPair field /h item:.
 "#;
         let rep = run_stager_or_mixed_workspace_inline_tests(
@@ -1649,7 +1649,7 @@ v/result/i32/peekFirst
     bufPush /b i32:7.
     let option/i32/x get /b u64:0.
     let l/i32/out bufFreeze /b.
-    const u64/_n len /out.
+    immu u64/_n len /out.
     okOr /x error:unexpectedNone.
 "#;
         validate_sr3(valid_src)?;
@@ -1659,7 +1659,7 @@ v/option/i32/peekAfterFreeze
     let buf/i32/b bufNew i32: u64:2.
     bufPush /b i32:7.
     let l/i32/out bufFreeze /b.
-    const u64/_n len /out.
+    immu u64/_n len /out.
     get /b u64:0.
 "#;
         let err = validate_sr3(frozen_src)
@@ -1717,16 +1717,16 @@ v/option/l/u8/subList } slice l/u8: u8:1 u8:2 } u64:0 u64:1.
             "ns app/caller.\n",
             "use std/mxs: baseInc STEP over toDcs toList mkSurr }.\n",
             "pub v/i32/run\n",
-            "    const dc/surr mkSurr.\n",
-            "    const dcs/chars toDcs l/dc: /surr dc:ud800 }.\n",
-            "    const l/dc/back toList /chars.\n",
-            "    const error/e1 error:numberOutsideDcRange.\n",
-            "    const error/e2 error:numberOutsideShortDcRange.\n",
-            "    const error/e3 error:numberOutsideFormatRange.\n",
-            "    const error/e4 error:numberOutsideUnicodeRange.\n",
-            "    const i32/o1 over baseInc i32:3.\n",
-            "    const u32/o2 over u32:9.\n",
-            "    const b/chk and eq len /back } u64:2 } and eq /o2 u32:9 } and ne /e1 /e2 } ne /e3 /e4.\n",
+            "    immu dc/surr mkSurr.\n",
+            "    immu dcs/chars toDcs l/dc: /surr dc:ud800 }.\n",
+            "    immu l/dc/back toList /chars.\n",
+            "    immu error/e1 error:numberOutsideDcRange.\n",
+            "    immu error/e2 error:numberOutsideShortDcRange.\n",
+            "    immu error/e3 error:numberOutsideFormatRange.\n",
+            "    immu error/e4 error:numberOutsideUnicodeRange.\n",
+            "    immu i32/o1 over baseInc i32:3.\n",
+            "    immu u32/o2 over u32:9.\n",
+            "    immu b/chk and eq len /back } u64:2 } and eq /o2 u32:9 } and ne /e1 /e2 } ne /e3 /e4.\n",
             "    if /chk /o1 /STEP.\n",
         );
         validate_stager_or_mixed_workspace(

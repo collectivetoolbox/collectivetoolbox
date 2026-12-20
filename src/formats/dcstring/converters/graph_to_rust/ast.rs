@@ -609,7 +609,7 @@ pub enum ExprNode {
         /// Optional initializer (`None` defaults to StageL zero value).
         init: Option<Box<ExprNode>>,
     },
-    /// Immutable local constant declaration (`const T/name val`, `Dc 2199`).
+    /// Runtime-immutable local binding (`immu T/name val`, `Dc 2199`).
     Const {
         /// Declared local type.
         ty: RawType,

@@ -1212,7 +1212,7 @@ pub v/b/verifyAll
     test
         in.
         out true.
-    const b/okMath
+    immu b/okMath
         and canAdd u64:1 u64:2 }
             and eq wrapAdd u32:4294967295 u32:1 } u32:0 }
                 and eq bitAnd i128:15 i128:6 } i128:6 }
@@ -1224,44 +1224,44 @@ pub v/b/verifyAll
                                         and eq lcm int:-12 int:18 } int:36 }
                                             eq abs i32:-42 } result/i32:ok i32:42.
 
-    const dc/surr1 dcFromU128 u128:55296.
-    const dc/surr2 dc:ud800.
-    const dc/surrParsed unwrapOr parseDcShorthand "ud800" } dc:u0.
-    const dcs/surrS dcsFromS "@ud800@".
-    const dcs/seq dcsFromList l/dc: /surr1 dc:256 dc:f657 }.
-    const l/u8/enc encodeDcsDctf /seq.
-    const b/okSurrDctf
+    immu dc/surr1 dcFromU128 u128:55296.
+    immu dc/surr2 dc:ud800.
+    immu dc/surrParsed unwrapOr parseDcShorthand "ud800" } dc:u0.
+    immu dcs/surrS dcsFromS "@ud800@".
+    immu dcs/seq dcsFromList l/dc: /surr1 dc:256 dc:f657 }.
+    immu l/u8/enc encodeDcsDctf /seq.
+    immu b/okSurrDctf
         match decodeDcsDctf /enc
             case ok dcs/dec: eq /dec /seq.
             case err error/ignoredErr: false.
-    const b/okKind
+    immu b/okKind
         match classifyDc /surr2
             case unicode u32/cp: eq /cp u32:55296.
             else false.
-    const b/okFmt
+    immu b/okFmt
         match formatIdFromShorthand "f657"
             case ok formatId/fid: and eq formatIdShorthand /fid } "f657" } eq dcFromFormat /fid } dc:f657.
             case err error/ignoredErr: false.
-    const b/okOpts
+    immu b/okOpts
         and eq dcUnicode /surr1 } option/u32:some u32:55296 } }
             and eq dcShort dc:256 } option/u32:some u32:256 } }
                 and isSome dcFormat dc:f657 } }
                     and eq dcLong dc:l8589934592 } option/u128:some u128:8589934592 } }
                         dcIsUnicode /surr1.
 
-    const b/okErr1
+    immu b/okErr1
         match dcFromInt int:-1
             case err error/e: eq errCode /e } u32:1.
             else false.
-    const b/okErr2
+    immu b/okErr2
         match dcFromShort u32:1114112
             case err error/e: eq errCode /e } u32:2.
             else false.
-    const b/okErr3
+    immu b/okErr3
         match formatIdFromShorthand "f1114112"
             case err error/e: eq errCode /e } u32:3.
             else false.
-    const b/okErr4
+    immu b/okErr4
         match dcFromUnicode u32:1114112
             case err error/e: eq errCode /e } u32:4.
             else false.

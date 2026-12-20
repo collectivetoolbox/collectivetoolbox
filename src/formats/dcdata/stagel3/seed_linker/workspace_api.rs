@@ -947,9 +947,9 @@ enum op:
     i32/shift.
 
 v/result/i32/applyOp boxPair/bp op/act
-    const u32/raw unwrap field /bp id:.
-    const i32/base conv? i32: /raw.
-    const i32/sum add? /base field /bp delta:.
+    immu u32/raw unwrap field /bp id:.
+    immu i32/base conv? i32: /raw.
+    immu i32/sum add? /base field /bp delta:.
     match /act
         case keep: result/i32:ok /sum.
         case shift i32/s: add /sum /s.
@@ -958,13 +958,13 @@ pub v/l/u8/step l/u8/input
     test
         in b"hi"
         out b"<hi>".
-    const boxPair/bp structNew boxPair:
+    immu boxPair/bp structNew boxPair:
         delta: i32:-5
         id: wrap tag: u32:40
     }.
-    const result/i32/res applyOp /bp op:shift i32:7.
+    immu result/i32/res applyOp /bp op:shift i32:7.
     if isOk /res
-        const i32/v unwrapOr okOr get l/i32: i32:42 } u64:0 } error:unexpectedNone } i32:0.
+        immu i32/v unwrapOr okOr get l/i32: i32:42 } u64:0 } error:unexpectedNone } i32:0.
         if and eq /res result/i32:ok i32:42 } } eq /v i32:42
             concat b"<" concat /input b">".
         else
@@ -1053,7 +1053,7 @@ pub v/i64/describe u64/x
 use demo/defs: meter secretToken point action unitMeter mintToken revealToken describe }.
 
 v/i64/evalAction point/p action/a
-    const u64/sumM wrapAdd unwrap field /p x: } } unwrap field /p y:.
+    immu u64/sumM wrapAdd unwrap field /p x: } } unwrap field /p y:.
     match /a
         case idle: describe /sumM.
         case stepBy i32/dx: wrapAdd describe /sumM } describe /dx.
@@ -1066,15 +1066,15 @@ pub v/result/i64/runMulti u64/seed
         out result/i64:ok i64:1278.
         in u64:0
         out result/i64:err error:outOfBounds.
-    const secretToken/t mintToken? /seed.
-    const secretToken/t2 mintToken? /seed.
+    immu secretToken/t mintToken? /seed.
+    immu secretToken/t2 mintToken? /seed.
     if not eq /t /t2
         return result/i64:err error:unexpectedNone.
-    const point/pt structNew point: y: wrap meter: u64:7 } x: /unitMeter }.
-    const i64/a1 evalAction /pt action:stepBy i32:3.
-    const i64/a2 evalAction /pt action:jumpBy i32:5.
-    const i64/a3 evalAction /pt action:resetTo u64:99.
-    const i64/tokVal conv? i64: revealToken /t.
+    immu point/pt structNew point: y: wrap meter: u64:7 } x: /unitMeter }.
+    immu i64/a1 evalAction /pt action:stepBy i32:3.
+    immu i64/a2 evalAction /pt action:jumpBy i32:5.
+    immu i64/a3 evalAction /pt action:resetTo u64:99.
+    immu i64/tokVal conv? i64: revealToken /t.
     result/i64:ok wrapAdd wrapAdd /a1 /a2 } wrapAdd /a3 /tokVal.
 "#;
                 verify_workspace(
@@ -1095,7 +1095,7 @@ pub v/result/i64/runMulti u64/seed
                 let flow_and_buf_src = r#"ns demo/flow.
 
 v/option/i32/doubleOpt option/i32/mx
-    const i32/x /mx?.
+    immu i32/x /mx?.
     option/i32:some unwrapOr mul /x i32:2 } i32:0.
 
 v/result/l/i32/buildTwo u64/idx i32/val
@@ -1120,25 +1120,25 @@ pub v/b/checkFlow
     test
         in.
         out true.
-    const option/i32/o1 doubleOpt option/i32:some i32:21.
-    const option/i32/o2 doubleOpt option/i32:none.
-    const i32/m1
+    immu option/i32/o1 doubleOpt option/i32:some i32:21.
+    immu option/i32/o2 doubleOpt option/i32:none.
+    immu i32/m1
         match /o1
             case some i32/v: /v.
             case none: i32:-1.
-    const i32/m2
+    immu i32/m2
         match /o2
             case some i32/v: /v.
             else i32:77.
-    const result/l/i32/wOk buildTwo u64:0 i32:5.
-    const result/void/wBad checkWriteBounds u64:3.
-    const l/i32/frozen unwrapOr /wOk l/i32: }.
-    const i32/wErrCode
+    immu result/l/i32/wOk buildTwo u64:0 i32:5.
+    immu result/void/wBad checkWriteBounds u64:3.
+    immu l/i32/frozen unwrapOr /wOk l/i32: }.
+    immu i32/wErrCode
         match /wBad
             case ok: i32:0.
             case err error/e: codeForErr /e.
-    const option/l/i32/slOk slice /frozen u64:0 u64:2.
-    const option/l/i32/slBad slice /frozen u64:2 u64:5.
+    immu option/l/i32/slOk slice /frozen u64:0 u64:2.
+    immu option/l/i32/slBad slice /frozen u64:2 u64:5.
     and eq /m1 i32:42 }
         and eq /m2 i32:77 }
             and isOk /wOk }
@@ -1161,17 +1161,17 @@ pub v/b/checkWideInts
     test
         in.
         out true.
-    const i128/a i128:-170141183460469231731687303715884105728.
-    const result/i128/negMin neg /a.
-    const result/i128/divMin div /a i128:-1.
-    const result/i128/modMin mod /a i128:-1.
-    const result/i128/remNeg truncRem i128:-7 i128:3.
-    const result/i128/modNeg mod i128:-7 i128:3.
-    const u128/uMax u128:340282366920938463463374607431768211455.
-    const result/u128/uOv add /uMax u128:1.
-    const result/u128/shBad shl u128:1 u32:128.
-    const result/u128/shOk shl u128:1 u32:100.
-    const u32/pc popcnt /uMax.
+    immu i128/a i128:-170141183460469231731687303715884105728.
+    immu result/i128/negMin neg /a.
+    immu result/i128/divMin div /a i128:-1.
+    immu result/i128/modMin mod /a i128:-1.
+    immu result/i128/remNeg truncRem i128:-7 i128:3.
+    immu result/i128/modNeg mod i128:-7 i128:3.
+    immu u128/uMax u128:340282366920938463463374607431768211455.
+    immu result/u128/uOv add /uMax u128:1.
+    immu result/u128/shBad shl u128:1 u32:128.
+    immu result/u128/shOk shl u128:1 u32:100.
+    immu u32/pc popcnt /uMax.
     and isErr /negMin }
         and isErr /divMin }
             and eq /modMin result/i128:ok i128:0 } }
@@ -1186,18 +1186,18 @@ pub v/result/b/checkBigIntAndRat
     test
         in.
         out result/b:ok true.
-    const int/big mul int:1000000000000000000000000000000000000000 int:-3.
-    const result/int/q div /big int:1000000000000000000000000000000000000000.
-    const result/int/em mod int:-7 int:-3.
-    const result/int/tr truncRem int:-7 int:-3.
-    const rat/r1 makeRat? int:-6 int:8.
-    const rat/r2 makeRat? int:1 int:4.
-    const rat/rSum add /r1 /r2.
-    const rat/rWhole mul /rSum makeRat? int:-4 int:1.
-    const result/int/cBad conv int: /rSum.
-    const result/int/cGood conv int: /rWhole.
-    const result/rat/rDiv0 div /r1 makeRat? int:0 int:1.
-    const rat/wide conv rat: int:-42.
+    immu int/big mul int:1000000000000000000000000000000000000000 int:-3.
+    immu result/int/q div /big int:1000000000000000000000000000000000000000.
+    immu result/int/em mod int:-7 int:-3.
+    immu result/int/tr truncRem int:-7 int:-3.
+    immu rat/r1 makeRat? int:-6 int:8.
+    immu rat/r2 makeRat? int:1 int:4.
+    immu rat/rSum add /r1 /r2.
+    immu rat/rWhole mul /rSum makeRat? int:-4 int:1.
+    immu result/int/cBad conv int: /rSum.
+    immu result/int/cGood conv int: /rWhole.
+    immu result/rat/rDiv0 div /r1 makeRat? int:0 int:1.
+    immu rat/wide conv rat: int:-42.
     result/b:ok
         and eq /q result/int:ok int:-3 } }
             and eq /em result/int:ok int:2 } }
@@ -1223,39 +1223,39 @@ pub v/result/b/checkDcAndStrings
     test
         in.
         out result/b:ok true.
-    const dc/cu100 dcFromU128 u128:256.
-    const dc/c256 dcFromU128 u128:1114368.
-    const dc/csur dcFromU128 u128:55296.
-    const b/okDc and eq /cu100 dc:u100 } and eq /c256 dc:256 } and eq u128FromDc /c256 } u128:1114368 } eq u128FromDc /csur } u128:55296.
-    const b/okSurrLit and eq /csur dc:ud800 } eq len dcsFromS "@ud800@" } } u64:1.
+    immu dc/cu100 dcFromU128 u128:256.
+    immu dc/c256 dcFromU128 u128:1114368.
+    immu dc/csur dcFromU128 u128:55296.
+    immu b/okDc and eq /cu100 dc:u100 } and eq /c256 dc:256 } and eq u128FromDc /c256 } u128:1114368 } eq u128FromDc /csur } u128:55296.
+    immu b/okSurrLit and eq /csur dc:ud800 } eq len dcsFromS "@ud800@" } } u64:1.
 
-    const dcs/pure dcsFromS "hi @256@".
-    const b/okLen and eq len /pure } u64:4 } eq get /pure u64:3 } option/dc:some dc:256.
-    const b/okOob and eq get /pure u64:9 } option/dc:none } eq slice /pure u64:3 u64:1 } option/dcs:none.
-    const dcs/sl slice? /pure u64:1 u64:3.
-    const s/back sFromDcs /sl.
-    const b/okRound eq /back "i ".
+    immu dcs/pure dcsFromS "hi @256@".
+    immu b/okLen and eq len /pure } u64:4 } eq get /pure u64:3 } option/dc:some dc:256.
+    immu b/okOob and eq get /pure u64:9 } option/dc:none } eq slice /pure u64:3 u64:1 } option/dcs:none.
+    immu dcs/sl slice? /pure u64:1 u64:3.
+    immu s/back sFromDcs /sl.
+    immu b/okRound eq /back "i ".
 
-    const dcs/dsub dcsFromS "a:b:c".
-    const dcs/dcolon dcsFromS ":".
-    const dcs/ddash dcsFromS "-".
-    const l/dcs/dparts explode /dcolon /dsub.
-    const dcs/drejoined implode /ddash /dparts.
-    const b/okDcsSplit eq sFromDcs /drejoined } "a-b-c".
+    immu dcs/dsub dcsFromS "a:b:c".
+    immu dcs/dcolon dcsFromS ":".
+    immu dcs/ddash dcsFromS "-".
+    immu l/dcs/dparts explode /dcolon /dsub.
+    immu dcs/drejoined implode /ddash /dparts.
+    immu b/okDcsSplit eq sFromDcs /drejoined } "a-b-c".
 
-    const s/withBin "pre:@203@@127@@127@@127@@127@@204@:post".
-    const dcs/binDcs dcsFromS /withBin.
-    const b/binRoundtrip eq sFromDcs /binDcs } /withBin.
-    const u64/blen byteLen /withBin.
-    const l/s/parts explode ":" /withBin.
-    const s/rejoined implode ":" /parts.
-    const l/s/chars explode "" "a@256@@203@@127@@127@@127@@127@@204@".
-    const b/okBinSplit and eq /rejoined /withBin } and eq len /parts } u64:3 } and eq len /chars } u64:3 } eq get /parts u64:1 } option/s:some "@203@@127@@127@@127@@127@@204@".
+    immu s/withBin "pre:@203@@127@@127@@127@@127@@204@:post".
+    immu dcs/binDcs dcsFromS /withBin.
+    immu b/binRoundtrip eq sFromDcs /binDcs } /withBin.
+    immu u64/blen byteLen /withBin.
+    immu l/s/parts explode ":" /withBin.
+    immu s/rejoined implode ":" /parts.
+    immu l/s/chars explode "" "a@256@@203@@127@@127@@127@@127@@204@".
+    immu b/okBinSplit and eq /rejoined /withBin } and eq len /parts } u64:3 } and eq len /chars } u64:3 } eq get /parts u64:1 } option/s:some "@203@@127@@127@@127@@127@@204@".
 
-    const l/l/i32/lparts explode l/i32: i32:0 } l/i32: i32:1 i32:0 i32:2 i32:3 }.
-    const l/i32/ljoined implode l/i32: i32:9 } /lparts.
-    const l/l/i32/charsSplit explode l/i32: } l/i32: i32:7 i32:8 }.
-    const b/okListSplit and eq /ljoined l/i32: i32:1 i32:9 i32:2 i32:3 } } eq len /charsSplit } u64:2.
+    immu l/l/i32/lparts explode l/i32: i32:0 } l/i32: i32:1 i32:0 i32:2 i32:3 }.
+    immu l/i32/ljoined implode l/i32: i32:9 } /lparts.
+    immu l/l/i32/charsSplit explode l/i32: } l/i32: i32:7 i32:8 }.
+    immu b/okListSplit and eq /ljoined l/i32: i32:1 i32:9 i32:2 i32:3 } } eq len /charsSplit } u64:2.
 
     result/b:ok and /okDc and /okSurrLit and /okLen and /okOob and /okRound and /okDcsSplit and /binRoundtrip and gt /blen u64:24 } and /okBinSplit /okListSplit.
 "#;
@@ -1354,30 +1354,30 @@ pub v/result/b/checkStdMath
     test
         in.
         out result/b:ok true.
-    const i128/negMin /i128Min.
-    const u128/uMax /u128Max.
-    const b/okCan
+    immu i128/negMin /i128Min.
+    immu u128/uMax /u128Max.
+    immu b/okCan
         and canAdd int:5 int:7 }
             and not canAdd /negMin i128:-1 }
                 and not canAdd /uMax u128:1 }
                     and not canNeg /negMin }
                         and canNeg int:-5 }
                             canDiv makeRat? int:1 int:2 } makeRat? int:3 int:4.
-    const b/okWrap and eq wrapNeg /negMin } /negMin } eq wrapAdd u8:250 u8:10 } u8:4.
-    const b/okBit
+    immu b/okWrap and eq wrapNeg /negMin } /negMin } eq wrapAdd u8:250 u8:10 } u8:4.
+    immu b/okBit
         and eq bitAnd i128:15 i128:7 } i128:7 }
             and eq rotl u128:1 u32:64 } u128:18446744073709551616 }
                 eq clz u128:1 } u32:127.
-    const b/okTotal
+    immu b/okTotal
         and eq totalAdd int:5 int:7 } int:12 }
             eq totalAdd makeRat? int:1 int:2 } makeRat? int:1 int:3 } } makeRat? int:5 int:6.
-    const b/okConv
+    immu b/okConv
         and eq u128From u64:42 } u128:42 }
             and eq i128From i32:-7 } i128:-7 }
                 and eq gcd int:-12 int:18 } int:6 }
                     eq abs int:-9 } int:9.
-    const i128/biSum add? i128:5 i128:7.
-    const b/okRel and lt /negMin i128:0 } and eq /biSum i128:12 } eq eq i32:3 i32:3 } true.
+    immu i128/biSum add? i128:5 i128:7.
+    immu b/okRel and lt /negMin i128:0 } and eq /biSum i128:12 } eq eq i32:3 i32:3 } true.
     result/b:ok and /okCan and /okWrap and /okBit and /okTotal and /okConv /okRel.
 "#;
                 let sr3_ws = parse_and_validate_stager_workspace_with_seed_graph(
@@ -1470,19 +1470,19 @@ pub v/b/checkStageLOverloads
     test
         in.
         out true.
-    const u128Val/ua add u128From u64:10 } u128From u64:32.
-    const u128Val/ur rem div u128From u64:43 } u128From u64:5 } } u128From u64:3.
-    const u128Val/ub rotl shl u128From u64:1 } u32:2 } u32:62.
-    const i128Val/ia neg sub i128From i32:10 } i128From i32:17.
-    const i128Val/im mod truncRem /ia i128From i32:5 } } i128From i32:4.
-    const bigInt/bi mul intFrom i32:-6 } intFrom i32:7.
-    const bigInt/bq add div /bi intFrom i32:2 } } intFrom i32:100.
-    const ratVal/ra makeRat intFrom i32:6 } intFrom i32:4.
-    const ratVal/rb div sub mul /ra ratFrom i32:2 } } ratFrom i32:1 } } ratFrom i32:2.
-    const dcVal/ch dcFromU128 u128From u64:65.
-    const l/dcVal/colon l/dcVal: dcFromU128 u128From u64:58 } } }.
-    const l/dcVal/joined dcsImplode /colon dcsExplode /colon l/dcVal: /ch /ch }.
-    const l/dcVal/pure dcsFromS sFromDcs /joined.
+    immu u128Val/ua add u128From u64:10 } u128From u64:32.
+    immu u128Val/ur rem div u128From u64:43 } u128From u64:5 } } u128From u64:3.
+    immu u128Val/ub rotl shl u128From u64:1 } u32:2 } u32:62.
+    immu i128Val/ia neg sub i128From i32:10 } i128From i32:17.
+    immu i128Val/im mod truncRem /ia i128From i32:5 } } i128From i32:4.
+    immu bigInt/bi mul intFrom i32:-6 } intFrom i32:7.
+    immu bigInt/bq add div /bi intFrom i32:2 } } intFrom i32:100.
+    immu ratVal/ra makeRat intFrom i32:6 } intFrom i32:4.
+    immu ratVal/rb div sub mul /ra ratFrom i32:2 } } ratFrom i32:1 } } ratFrom i32:2.
+    immu dcVal/ch dcFromU128 u128From u64:65.
+    immu l/dcVal/colon l/dcVal: dcFromU128 u128From u64:58 } } }.
+    immu l/dcVal/joined dcsImplode /colon dcsExplode /colon l/dcVal: /ch /ch }.
+    immu l/dcVal/pure dcsFromS sFromDcs /joined.
     and eq /ua u128From u64:42 } }
         and eq /ur u128From u64:2 } }
             and eq /ub u128New u64:0 u64:1 } }

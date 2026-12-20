@@ -644,21 +644,21 @@ enum op:
     i32/shift.
 
 v/result/i32/applyOp boxPair/bp op/act
-    const u32/raw unwrap field /bp id:.
-    const i32/base conv? i32: /raw.
-    const i32/sum add? /base field /bp delta:.
+    immu u32/raw unwrap field /bp id:.
+    immu i32/base conv? i32: /raw.
+    immu i32/sum add? /base field /bp delta:.
     match /act
         case keep: result/i32:ok /sum.
         case shift i32/s: add /sum /s.
 
 pub v/l/u8/step l/u8/input
-    const boxPair/bp structNew boxPair:
+    immu boxPair/bp structNew boxPair:
         delta: i32:-5
         id: wrap tag: u32:40
     }.
-    const result/i32/res applyOp /bp op:shift i32:7.
+    immu result/i32/res applyOp /bp op:shift i32:7.
     if isOk /res
-        const i32/v unwrapOr okOr get l/i32: i32:42 } u64:0 } error:unexpectedNone } i32:0.
+        immu i32/v unwrapOr okOr get l/i32: i32:42 } u64:0 } error:unexpectedNone } i32:0.
         if and eq /res result/i32:ok i32:42 } } eq /v i32:42
             concat b"<" concat /input b">".
         else

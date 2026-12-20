@@ -770,6 +770,20 @@ v/b/has254Indented l/dc/cs
                 .expect_err("let v/... must fail");
         assert!(err_let_nested.to_string().contains("const v/u32/g"));
 
+        let err_immu_nested =
+            parse_module("v/u32/f u32/a\n    immu v/u32/g } u32/a.\n    g.\n")
+                .expect_err("immu v/... must fail");
+        assert!(err_immu_nested.to_string().contains("const v/u32/g"));
+
+        let err_local_const_val =
+            parse_module("v/u32/f u32/a\n    const u32/x u32/a.\n    /x.\n")
+                .expect_err("local value const must fail in favor of immu");
+        assert!(err_local_const_val.to_string().contains("immu"));
+
+        let err_top_immu = parse_module("immu u32/x u32:1.\n")
+            .expect_err("top-level immu must fail as local-block-only");
+        assert!(err_top_immu.to_string().contains("only valid inside"));
+
         let err_top_const = parse_module("const v/u32/f u32/a } u32/a.\n")
             .expect_err("top-level const v/... must remain disallowed");
         assert!(err_top_const.to_string().contains("Redundant 'const'"));
@@ -779,8 +793,9 @@ v/b/has254Indented l/dc/cs
         in u32:10
         out u32:15
     let u32/acc u32/a.
+    immu u32/step u32:5.
     const v/u32/readAcc
-        const v/u32/plusFive } add u32/acc u32:5.
+        const v/u32/plusFive } add u32/acc /step.
         plusFive.
     readAcc.
 "#;
