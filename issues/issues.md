@@ -273,22 +273,6 @@ Maybe it could print the surrounding area, like Rust does.
 - Direct Rust -> EM3 translation in EM3 (specifically valuable for translating `unsafe` Rust and inline assembly into deterministic, guaranteed-replayable EM3 state transitions -> StageR -> safe Rust / WASM).
 - Opt-in specialized `@EM3Syntax(...)` profiles/extensions lowering into ordinary explicit EM3 Core (such as Lisp/Scheme fluid dynamic bindings & condition/restart handlers, or explicit aspect-oriented decorators/interceptors), keeping the `Flexible` profile low on non-local magic.
 
-6.3 The proof fragment is better specified, but the trusted boundary matters
-
-The independent differential reference evaluator is an excellent addition.
-
-I would also make the provenance of Tier-2-verified output explicit.
-
-The design now allows f1681 to accept certain operations that ordinary StageR code cannot express safely. That means there must be a robust distinction between:
-
-    Ordinary StageR Token Dcs.
-    Compiler-originated, verified intermediate operations.
-
-Since arbitrary Token Dcs are themselves documents and can be constructed programmatically, this distinction cannot just be an assertion inside the input document that it has been verified.
-
-It should be established by the trusted compilation pipeline or independently checked proof evidence.
-
-This is worth designing early rather than retrofitting.
 6.4 A remaining subtlety with seq indexing
 
 The new compound-operator definition largely resolves my previous criticism.
@@ -1041,6 +1025,8 @@ However, the CLI normalization rule strips hyphens while EM3 identifiers can con
 - I'd explicitly specify that reified clauses do not themselves enter the NP antecedent stack, though, since your second interpretation is a reasonable question given that fact makes propositions usable in noun slots.
 
 - Is 8690b992afa039b925a8be4466f1bbf08e53c887 likely to make the language more difficult to use because whether partial moves are permitted becomes dependent on whether it has custom Drop etc. which may be a surprising non-local change (like if you implement Drop on a struct that is partially moved in an unrelated file, are you then going to have to deal with a nonlocal build failure?)
+
+- Check StageR 3 / `f1681` ("StageR 3 Dcs to StageL 3 Dcs") primitives so `f1681` does not need a Tier-2-verified passthrough exception for operations that ordinary StageR 3 code cannot express safely, and document compiler warnings + stdlib/system linter bans on raw `@2454@` (`Dc 2454 "Fault trap"`) `@-codes` outside `test` blocks.
 
 # Runtime and renderer architecture (`Partially Implemented`)
 
