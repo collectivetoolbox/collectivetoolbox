@@ -20,7 +20,7 @@ with this program.  If not, see <https://www.gnu.org/licenses/>.
 //! Validated historical pin replay integration suite.
 //!
 //! Walks the split fixture tree under
-//! `src/formats/dcstring/tests/fixtures/historic_pin_replay/<YYYYMMDD>_<short_commit>/<case_name>/`
+//! `src/formats/dcstring/tests/fixtures/historic_pin_replay/<YYYY>/<YYYYMMDD>_<short_commit>/<case_name>/`
 //! harvested from historic `ctoolbox` commits (`2026-11-04` `60dfe654e` through
 //! `HEAD`) via `scripts/historic-pins/generate_replay_test_cases`, verifying:
 //! 1. Bit-for-bit identical output bytes via 100% in-graph `Dc 2608` /
@@ -185,18 +185,42 @@ fn load_all_replay_fixtures(root: &Path) -> Result<Vec<LoadedReplayFixture>> {
     );
 
     let mut commit_dirs: Vec<(String, PathBuf)> = Vec::new();
-    for entry_res in fs::read_dir(root)
+    for year_res in fs::read_dir(root)
         .with_context(|| format!("Failed to read {}", root.display()))?
     {
-        let entry = entry_res?;
-        if !entry.file_type()?.is_dir() {
+        let year_entry = year_res?;
+        if !year_entry.file_type()?.is_dir() {
             continue;
         }
-        let name = entry
+        let year_name = year_entry
             .file_name()
             .into_string()
-            .map_err(|_| anyhow::anyhow!("Non-UTF-8 commit dir name"))?;
-        commit_dirs.push((name, entry.path()));
+            .map_err(|_| anyhow::anyhow!("Non-UTF-8 year dir name"))?;
+        ensure!(
+            year_name.len() == 4
+                && year_name.bytes().all(|b| b.is_ascii_digit()),
+            "Expected 4-digit year directory under {}, found '{year_name}'",
+            root.display()
+        );
+        let year_path = year_entry.path();
+        for entry_res in fs::read_dir(&year_path).with_context(|| {
+            format!("Failed to read {}", year_path.display())
+        })? {
+            let entry = entry_res?;
+            if !entry.file_type()?.is_dir() {
+                continue;
+            }
+            let name = entry
+                .file_name()
+                .into_string()
+                .map_err(|_| anyhow::anyhow!("Non-UTF-8 commit dir name"))?;
+            ensure!(
+                name.starts_with(&year_name),
+                "Commit directory '{name}' does not match parent year directory '{year_name}' in {}",
+                year_path.display()
+            );
+            commit_dirs.push((name, entry.path()));
+        }
     }
     commit_dirs.sort_by(|a, b| a.0.cmp(&b.0));
 

@@ -8,12 +8,13 @@ Each snapshot lives in its own directory, automatically discovered by `src/forma
 
 ```text
 src/formats/dcstring/tests/fixtures/historic_pin_replay/
-  <YYYYMMDD>_<short_commit>/
-    <case_name>/
-      document.dcmm    # DcMixed2 document pinned via Dc 641 (or Dc 1938 / Dc 2608)
-      input.dcmm       # DcMixed2 program input (21-byte header only for zero-input cases)
-      output.dcmm      # Exact DcMixed2 output (omit only when expected_error_substring is set)
-      snapshot.json    # Case metadata (name, commit, commit_short, commit_date, pin, evaluation_mode, ...)
+  <YYYY>/
+    <YYYYMMDD>_<short_commit>/
+      <case_name>/
+        document.dcmm    # DcMixed2 document pinned via Dc 641 (or Dc 1938 / Dc 2608)
+        input.dcmm       # DcMixed2 program input (21-byte header only for zero-input cases)
+        output.dcmm      # Exact DcMixed2 output (omit only when expected_error_substring is set)
+        snapshot.json    # Case metadata (name, commit, commit_short, commit_date, pin, evaluation_mode, ...)
 ```
 
 - `<short_commit>` is the 9-character Git commit prefix.

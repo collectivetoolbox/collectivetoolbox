@@ -1081,7 +1081,6 @@ fn main() -> Result<()> {
 }
 RS_72839D32B
             ;;
-        *)
         *) return 1 ;;
     esac
 }

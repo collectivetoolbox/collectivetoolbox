@@ -713,7 +713,7 @@ fn test_execution_context_replays_historic_pre_dcmixed3_binary_document()
     ctb_wasm_substitutes::ensure_registered();
 
     let fx_dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../formats/dcstring/tests/fixtures/historic_pin_replay/20261114_d0b04de19/p3_8589979364_head_stagel3_multi_arg_binary");
+        .join("../formats/dcstring/tests/fixtures/historic_pin_replay/2026/20261114_d0b04de19/p3_8589979364_head_stagel3_multi_arg_binary");
     let doc_bytes = std::fs::read(fx_dir.join("document.dcmm"))?;
     let in_bytes = std::fs::read(fx_dir.join("input.dcmm"))?;
     let expected_out_bytes = std::fs::read(fx_dir.join("output.dcmm"))?;

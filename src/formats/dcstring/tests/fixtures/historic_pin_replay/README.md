@@ -7,7 +7,7 @@ cases ("pin examples") harvested directly by building and running historic
 
 The integration test suite in
 `src/formats/dcstring/tests/validated_pin_replay.rs` walks every
-`<YYYYMMDD>_<short_commit>/<case_name>/` subdirectory and verifies bit-for-bit
+`<YYYY>/<YYYYMMDD>_<short_commit>/<case_name>/` subdirectory and verifies bit-for-bit
 replay parity against `HEAD`'s in-graph pin resolution under both
 `DcWasmExecutionBackend::Auto` (native Rust WASM substitutes where registered)
 and `DcWasmExecutionBackend::ForceTinyWasm` (pure `tinywasm` WebAssembly
@@ -19,12 +19,13 @@ earliest `Dc 641` document-header pin commits.
 ```text
 historic_pin_replay/
   README.md
-  <YYYYMMDD>_<short_commit>/
-    <case_name>/
-      document.dcmm
-      input.dcmm
-      output.dcmm          # omitted only when `expected_error_substring` is set
-      snapshot.json
+  <YYYY>/
+    <YYYYMMDD>_<short_commit>/
+      <case_name>/
+        document.dcmm
+        input.dcmm
+        output.dcmm          # omitted only when `expected_error_substring` is set
+        snapshot.json
 ```
 
 Each pin example directory contains:
