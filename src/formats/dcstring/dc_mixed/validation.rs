@@ -1171,7 +1171,7 @@ mod tests {
 
     #[crate::ctb_test]
     fn test_rejects_retired_dcutf_types() -> Result<()> {
-        for type_byte in [1, 4] {
+        for type_byte in [TYPE_LEGACY_TEXT, TYPE_LEGACY_SHA256] {
             let payload = b"legacy";
             let mut bytes = DcMstring::new().into_bytes();
             bytes.extend_from_slice(&DC_203_BYTES);
@@ -1181,7 +1181,7 @@ mod tests {
             bytes.extend_from_slice(
                 &u128::try_from(payload.len())?.to_be_bytes(),
             );
-            if type_byte == 4 {
+            if type_byte == TYPE_LEGACY_SHA256 {
                 bytes.extend_from_slice(&ctb_formats_checksum::sha256(payload));
             }
             bytes.extend_from_slice(payload);
@@ -1215,18 +1215,18 @@ mod tests {
     #[crate::ctb_test]
     fn test_invalid_encapsulation_type_reported_before_size_overflow()
     -> Result<()> {
-        // When an invalid encapsulation type byte (e.g. 99) is followed by 16 bytes
-        // whose u128 value exceeds usize::MAX, validation must report
-        // InvalidEncapsulationType rather than a bogus SizeOverflow.
+        // When an invalid continuation encapsulation type byte (e.g. 0x85) is
+        // followed by 16 bytes whose u128 value exceeds usize::MAX, validation
+        // must report InvalidEncapsulationType rather than a bogus SizeOverflow.
         let mut bad_bytes = DcMstring::new().into_bytes();
         bad_bytes.extend_from_slice(&DC_203_BYTES);
-        bad_bytes.push(99);
+        bad_bytes.push(0x85);
         bad_bytes.extend_from_slice(&u128::MAX.to_be_bytes());
         assert_eq!(
             validate_dcmst(&bad_bytes),
             Err(DcMixedError::InvalidEncapsulationType {
                 offset: 25,
-                type_byte: 99,
+                type_byte: 0x85,
             })
         );
         Ok(())
@@ -1350,9 +1350,10 @@ mod tests {
     #[crate::ctb_test]
     fn test_legacy_writers_reject_ambiguous_literal_dc203_and_escape_framing()
     -> Result<()> {
-        // 1. Unescaped literal Dc 203 followed by U+0000..=U+0004 (or any < 0xF4 byte),
-        // even when padded with 32 zero bytes that would otherwise mimic a valid type-0
-        // or type-2 binary frame header, must error across all legacy writers.
+        // 1. Unescaped literal Dc 203 followed by U+0000..=U+0004 (or any < 0xF4 byte)
+        // is valid and lossless in DcMixed3 / CtbNodeBundle4, while all legacy writers
+        // (DcMixed1, DcMixed2, CtbNodeBundle1..3) MUST reject it with
+        // AmbiguousEncapsulationFraming.
         for cp in ['\u{0000}', '\u{0001}', '\u{0002}', '\u{0003}', '\u{0004}', 'A', '\u{0080}'] {
             let mut dc_str = DcString::new();
             dc_str.push(DcChar::from_short(203));
@@ -1360,45 +1361,38 @@ mod tests {
             for _ in 0..32 {
                 dc_str.push(DcChar::from('\0'));
             }
-            let err = DcMstring::from_dc_str(&dc_str).unwrap_err();
-            assert!(
-                matches!(
-                    err.downcast_ref::<DcMixedError>(),
-                    Some(DcMixedError::AmbiguousEncapsulationFraming { .. })
-                ),
-                "Expected AmbiguousEncapsulationFraming for U+{:04X}, got: {err:#}",
-                u32::from(cp)
-            );
+            let from_dc = DcMstring::from_dc_str(&dc_str)?;
+            validate_dcmst(from_dc.as_bytes())?;
+            let (dcmm3_bytes, _) = dcmstring_to_dcmm(&from_dc)?;
+            let (roundtripped, _) = dcmm3_to_dcmstring(&dcmm3_bytes)?;
+            assert_eq!(roundtripped.to_dc_string()?, dc_str);
 
-            // DcWriter must reject before emitting the ambiguous follower.
+            // DcWriter emits DcMixed3 and accepts literal Dc 203 + U+0000..=U+0004 cleanly.
             let mut sink = Vec::new();
             let mut writer = crate::DcWriter::new(&mut sink);
             writer.push_char(DcChar::from_short(203))?;
-            let w_err = writer.push_char(cp).unwrap_err();
-            assert!(matches!(
-                w_err.downcast_ref::<DcMixedError>(),
-                Some(DcMixedError::AmbiguousEncapsulationFraming { .. })
-            ));
-            assert_eq!(sink, DC_203_BYTES);
+            writer.push_char(cp)?;
+            assert!(sink.starts_with(&DC_203_BYTES));
 
-            // DcMstring built via infallible push_char must error when exported to
-            // DcMixed1, DcMixed2, CtbNodeBundle1..3, or validated for legacy write.
-            let mut mst = DcMstring::new();
-            mst.push_char(DcChar::from_short(203));
-            mst.push_char(cp);
-            for _ in 0..32 {
-                mst.push_char('\0');
-            }
+            // Legacy exporters MUST error with AmbiguousEncapsulationFraming.
             assert!(matches!(
-                mst.validate_for_legacy_write(),
+                from_dc.validate_for_legacy_write(),
                 Err(DcMixedError::AmbiguousEncapsulationFraming { .. })
             ));
-            assert!(dcmstring_to_dcmm(&mst).is_err());
-            assert!(dcmstring_to_dcmm2(&mst).is_err());
-            assert!(dcmstring_to_dcmm1(&mst).is_err());
-            assert!(crate::converters::dcal::dcmstring_to_ctbnbdl1(&mst).is_err());
-            assert!(crate::converters::dcal::dcmstring_to_ctbnbdl2(&mst).is_err());
-            assert!(crate::converters::dcal::dcmstring_to_ctbnbdl3(&mst).is_err());
+            assert!(dcmstring_to_dcmm2(&from_dc).is_err());
+            assert!(dcmstring_to_dcmm1(&from_dc).is_err());
+            assert!(crate::converters::dcal::dcmstring_to_ctbnbdl1(&from_dc).is_err());
+            assert!(crate::converters::dcal::dcmstring_to_ctbnbdl2(&from_dc).is_err());
+            assert!(crate::converters::dcal::dcmstring_to_ctbnbdl3(&from_dc).is_err());
+
+            // CtbNodeBundle4 succeeds!
+            let (v4_bundle, _) =
+                crate::converters::dcal::dcmstring_to_ctbnbdl4(&from_dc)?;
+            let (decoded_v4, _) =
+                crate::converters::dcal::ctbnbdl4_to_dcmstring_with_options(
+                    &v4_bundle, false,
+                )?;
+            assert_eq!(decoded_v4.to_dc_string()?, dc_str);
         }
 
         // 2. Unescaped literal Dc 203 followed immediately by a binary frame, or unescaped

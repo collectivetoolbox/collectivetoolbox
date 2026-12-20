@@ -90,13 +90,19 @@ pub use ctb_formats_dcdata::{stagel_dc_alloc, stagel3};
 pub use ctb_formats_utilities::FormatLog;
 pub use dc_char::{DcChar, DcCharExt};
 pub use dc_mixed::{
-    DCMM_HEADER_LEN, DCMM_MAGIC, DCMM_UUID, DCMM_UUID_V1, DcMixed,
-    DcMixedChunk, DcMixedError, DcMixedOwned, DcMstSlice, DcMstr, DcMstring,
-    DcmmStreamOptions, DcmmVersionExpectation, dcmm_to_dcmstring,
-    dcmm_to_dcmstring_with_options, dcmm1_to_dcmstring,
-    dcmm1_to_dcmstring_with_options, dcmm2_to_dcmstring,
-    dcmm2_to_dcmstring_with_options, dcmstring_to_dcmm, dcmstring_to_dcmm1,
-    dcmstring_to_dcmm2, stream_dcmm_chars_with_options,
+    DCMM_HEADER_LEN, DCMM_MAGIC, DCMM_UUID, DCMM_UUID_V1, DCMM_UUID_V2,
+    DCMM_UUID_V3, DcMixed, DcMixedChunk, DcMixedError, DcMixedOwned,
+    DcMstSlice, DcMstr, DcMstring, DcmmStreamOptions, DcmmVersion,
+    DcmmVersionExpectation, LEGACY_TYPE_BINARY, LEGACY_TYPE_BINARY_METADATA,
+    LEGACY_TYPE_BINARY_SHA256, LEGACY_TYPE_LEGACY_SHA256,
+    LEGACY_TYPE_LEGACY_TEXT, TYPE_BINARY, TYPE_BINARY_METADATA,
+    TYPE_BINARY_SHA256, TYPE_LEGACY_SHA256, TYPE_LEGACY_TEXT,
+    dcmm_to_dcmstring, dcmm_to_dcmstring_with_options, dcmm1_to_dcmstring,
+    dcmm1_to_dcmstring_with_options, dcmm2_payload_to_dcmstring,
+    dcmm2_to_dcmstring, dcmm2_to_dcmstring_with_options, dcmm3_to_dcmstring,
+    dcmm3_to_dcmstring_with_options, dcmstring_to_dcmm, dcmstring_to_dcmm1,
+    dcmstring_to_dcmm2, dcmstring_to_dcmm2_payload, dcmstring_to_dcmm3,
+    stream_dcmm_chars_with_options,
     stream_dctf_or_dcutf_chars_with_options, validate_and_copy_dcmm_stream,
     validate_and_copy_dcmm_stream_with_options, validate_dcmst,
 };
