@@ -1849,6 +1849,52 @@ fn test_dc_1936_pre_dcmixed3_wrapper_normalizes_types_0_2_3_and_escapes()
         DcMixedChunk::Binary { data, .. } => ensure!(*data == b"ok"),
         other => bail!("Expected Binary chunk 1, got {other:?}"),
     }
+
+    // 3. Retired legacy DcUtf text-encapsulation tags (1 and 4), reserved legacy
+    //    follower bytes (< 0xF4, e.g. 5 or ASCII 'A'), and < 21-byte truncated
+    //    Dc 203 + 0x00 frames must be rejected by the host mailbox decoder rather
+    //    than silently parsed as literal Dc 203 + ASCII characters.
+    for (bad_payload, want_err_substr) in [
+        (
+            vec![0xF4, 0x90, 0x83, 0x8B, 0x01],
+            "Unsupported legacy DcMixed type 129",
+        ),
+        (
+            vec![0xF4, 0x90, 0x83, 0x8B, 0x04],
+            "Unsupported legacy DcMixed type 132",
+        ),
+        (
+            vec![0xF4, 0x90, 0x83, 0x8B, 0x05],
+            "Invalid encapsulation type 133",
+        ),
+        (
+            vec![0xF4, 0x90, 0x83, 0x8B, b'A'],
+            "Invalid encapsulation type 133",
+        ),
+        (
+            vec![0xF4, 0x90, 0x83, 0x8B, 0x00, 0x00, 0x00],
+            "Truncated encapsulation at offset",
+        ),
+    ] {
+        let bad_doc = build_raw_bytes_emitter_dc_wasm(&bad_payload)?;
+        let Err(err) = execute_compiled_dc_wasm_with_backend(
+            &bad_doc,
+            &DcMstring::new(),
+            Some(pre_pin),
+            pre_res.as_ref(),
+            boot_res.as_ref(),
+            DcWasmExecutionBackend::ForceTinyWasm,
+        ) else {
+            bail!(
+                "Expected pre-DcMixed3 malformed/retired frame {bad_payload:02x?} to fail with '{want_err_substr}'"
+            );
+        };
+        let err_msg = format!("{err:#}");
+        ensure!(
+            err_msg.contains(want_err_substr),
+            "Expected '{want_err_substr}' for {bad_payload:02x?}, got '{err_msg}'"
+        );
+    }
     Ok(())
 }
 

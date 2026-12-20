@@ -2,6 +2,17 @@
 #include <stdlib.h>
 #include <string.h>
 #include "compat.h"
+#undef memcpy
+#undef memmove
+#undef memset
+#undef memcmp
+#undef strlen
+#undef strcmp
+#undef strncmp
+#undef malloc
+#undef calloc
+#undef putchar
+#undef puts
 /* SPDX-License-Identifier: AGPL-3.0-or-later */
 /*
  * This file is part of Collective Toolbox, a database and document workspace and utilities.

@@ -21,13 +21,17 @@
 
 : In-graph `Dc 1936` (`Dc document execution kernel`) compatibility
 : wrapper for pre-`DcMixed3` (`pin < firstDcMixed3Pin`) compiled
-: Dc-WASM guest modules, translating legacy `DcMixed2` (`0, 2, 3`)
-: binary frame tags in `[out_ptr .. out_ptr + out_len)` to `DcMixed3`
-: (`0x80, 0x82, 0x83`) in place on `step()` / `main()` completion or
-: frame yield. Binary frame types 1 (CRC-32) and 4 (inline
-: uncompressed payload length) are intentionally left unrewritten by
-: "_dc1936_norm_dcmm2" so the host mailbox decoder continues
-: rejecting them with UnsupportedLegacyType.
+: Dc-WASM guest modules. Rewrites legacy `DcMixed2` (`f643`) `Dc 203`
+: binary encapsulation frame tags in `[out_ptr .. out_ptr + out_len)`
+: to `DcMixed3` (`f923`) continuation-byte tags in place on `step()` /
+: `main()` completion (`0`) or frame yield (`1`): active types `0`
+: (raw binary), `2` (`DcTF` metadata), and `3` (32-byte SHA-256) map
+: to `0x80`, `0x82`, and `0x83`; retired legacy `DcUtf` text tags `1`
+: (unchecksummed) and `4` (SHA-256) map to `0x81` and `0x84` so the
+: host `DcMixed3` decoder rejects them with `UnsupportedLegacyType`;
+: other legacy non-character follower bytes (`< 0xF4`) map to reserved
+: continuation tag `0x85` so the host rejects them with
+: `InvalidEncapsulationType`.
 ns std/runtime/kernel_dcmm2_compat.
 use std/dctf: dcShortId dcFormatId tokIdent tokDcNumberU64 }.
 use std/dc:
@@ -140,9 +144,11 @@ v/l/dc/emitLoadBeU32AtP u64/pLocal u64/baseOff
     bufFreeze /out.
 
 : Emits optional 21-byte `DcMM\0` + `DCMM_UUID_V2` -> `DCMM_UUID_V3`
-: in-place file-header upgrade at `local.get $p`.
+: in-place file-header upgrade at `local.get $p` when at least 21
+: bytes remain (`end - p >= 21`), returning early without modifying
+: the buffer if a `DcMM\0` header carries a non-V2 UUID.
 : @dc l8590065894
-v/l/dc/emitOptionalDcmmHeaderUpgrade u64/pLocal
+v/l/dc/emitOptionalDcmmHeaderUpgrade u64/pLocal u64/endLocal
     immu l/u8/v2Uuid
         concat
             b"/xb0/x32/x7a/x84/xb7/x45/x49/x2c"
@@ -151,11 +157,17 @@ v/l/dc/emitOptionalDcmmHeaderUpgrade u64/pLocal
         concat
             b"/xd7/xe4/xf8/x3d/xff/x7d/x40/x41"
             b"/x82/xce/x1a/x1a/xb2/x2a/xf3/xba".
-    let buf/dc/out bufNew dc: u64:256.
+    let buf/dc/out bufNew dc: u64:272.
+    bufExtend /out emitLocalGet /endLocal.
+    bufExtend /out emitLocalGet /pLocal.
+    bufPush /out /dcWasmI32Sub.
+    bufExtend /out emitI32Const u64:21.
+    bufPush /out /dcWasmI32GeU.
     bufExtend /out emitLocalGet /pLocal.
     bufExtend /out emitMemOp /dcWasmI32Load u64:0 u64:0.
     bufExtend /out emitI32Const u64:1296917316.
     bufPush /out /dcWasmI32Eq.
+    bufPush /out /dcWasmI32And.
     bufExtend /out emitLocalGet /pLocal.
     bufExtend /out emitMemOp /dcWasmI32Load8U u64:0 u64:4.
     bufPush /out /dcWasmI32Eqz.
@@ -294,10 +306,17 @@ v/l/dc/emitDctfStepWidth
 
 : Emits `Dc 255` escape and `Dc 203` `DcMixed2 -> DcMixed3` in-place
 : frame rewrite step inside `_dc1936_norm_dcmm2` when `step == 4` and
-: `[p..p+3) == [0xF4, 0x90, 0x83]`.
+: `[p..p+3) == [0xF4, 0x90, 0x83]`:
+: - `0, 2, 3` -> `0x80, 0x82, 0x83` before bounds checks so truncated
+:   or oversized frames still fail host `DcMixed3` validation with
+:   `TruncatedEncapsulation`, `InvalidMetadata`, or `SizeOverflow`;
+: - retired legacy `DcUtf` text tags `1, 4` -> `0x81, 0x84` + `return`
+:   (`UnsupportedLegacyType`);
+: - other non-character bytes `< 0xF4` -> `0x85` + `return`
+:   (`InvalidEncapsulationType`).
 : @dc l8590065896
 v/l/dc/emitDc203FrameStep
-    let buf/dc/out bufNew dc: u64:384.
+    let buf/dc/out bufNew dc: u64:448.
     bufExtend /out emitLocalGet u64:0.
     bufExtend /out emitMemOp /dcWasmI32Load8U u64:0 u64:3.
     bufExtend /out emitLocalTee u64:5.
@@ -313,17 +332,39 @@ v/l/dc/emitDc203FrameStep
     bufExtend /out emitLocalGet u64:5.
     bufExtend /out emitI32Const u64:139.
     bufPush /out /dcWasmI32Eq.
+    bufExtend /out emitLocalGet u64:9.
     bufExtend /out emitLocalGet u64:1.
-    bufExtend /out emitLocalGet u64:0.
-    bufPush /out /dcWasmI32Sub.
-    bufExtend /out emitI32Const u64:21.
-    bufPush /out /dcWasmI32GeU.
+    bufPush /out /dcWasmI32LtU.
     bufPush /out /dcWasmI32And.
     bufPush /out /dcWasmIf.
     bufPush /out /dcOptionalAbsent.
     bufExtend /out emitLocalGet u64:0.
     bufExtend /out emitMemOp /dcWasmI32Load8U u64:0 u64:4.
     bufExtend /out emitLocalTee u64:5.
+    bufExtend /out emitI32Const u64:244.
+    bufPush /out /dcWasmI32GeU.
+    bufPush /out /dcWasmIf.
+    bufPush /out /dcOptionalAbsent.
+    bufExtend /out emitLocalGet u64:9.
+    bufExtend /out emitLocalSet u64:0.
+    bufPush /out /dcWasmElemitDc203FrameStepse.
+    bufExtend /out emitLocalGet u64:5.
+    bufExtend /out emitI32Const u64:1.
+    bufPush /out /dcWasmI32Eq.
+    bufExtend /out emitLocalGet u64:5.
+    bufExtend /out emitI32Const u64:4.
+    bufPush /out /dcWasmI32Eq.
+    bufPush /out /dcWasmI32Or.
+    bufPush /out /dcWasmIf.
+    bufPush /out /dcOptionalAbsent.
+    bufExtend /out emitLocalGet u64:0.
+    bufExtend /out emitLocalGet u64:5.
+    bufExtend /out emitI32Const u64:128.
+    bufPush /out /dcWasmI32Or.
+    bufExtend /out emitMemOp /dcWasmI32Store8 u64:0 u64:4.
+    bufPush /out /dcWasmReturn.
+    bufPush /out /dcWasmEnd.
+    bufExtend /out emitLocalGet u64:5.
     bufExtend /out emitI32Const u64:127.
     bufPush /out /dcWasmI32And.
     bufExtend /out emitLocalSet u64:6.
@@ -347,8 +388,42 @@ v/l/dc/emitDc203FrameStep
     bufPush /out /dcWasmI32Or.
     bufPush /out /dcWasmI32Or.
     bufPush /out /dcWasmI32And.
+    bufPush /out /dcWasmI32Eqz.
     bufPush /out /dcWasmIf.
     bufPush /out /dcOptionalAbsent.
+    bufExtend /out emitLocalGet u64:5.
+    bufExtend /out emitI32Const u64:192.
+    bufPush /out /dcWasmI32And.
+    bufExtend /out emitI32Const u64:128.
+    bufPush /out /dcWasmI32Ne.
+    bufPush /out /dcWasmIf.
+    bufPush /out /dcOptionalAbsent.
+    bufExtend /out emitLocalGet u64:0.
+    bufExtend /out emitI32Const u64:133.
+    bufExtend /out emitMemOp /dcWasmI32Store8 u64:0 u64:4.
+    bufPush /out /dcWasmEnd.
+    bufPush /out /dcWasmReturn.
+    bufPush /out /dcWasmEnd.
+    bufExtend /out emitLocalGet u64:5.
+    bufExtend /out emitI32Const u64:5.
+    bufPush /out /dcWasmI32LtU.
+    bufPush /out /dcWasmIf.
+    bufPush /out /dcOptionalAbsent.
+    bufExtend /out emitLocalGet u64:0.
+    bufExtend /out emitLocalGet u64:5.
+    bufExtend /out emitI32Const u64:128.
+    bufPush /out /dcWasmI32Or.
+    bufExtend /out emitMemOp /dcWasmI32Store8 u64:0 u64:4.
+    bufPush /out /dcWasmEnd.
+    bufExtend /out emitLocalGet u64:1.
+    bufExtend /out emitLocalGet u64:0.
+    bufPush /out /dcWasmI32Sub.
+    bufExtend /out emitI32Const u64:21.
+    bufPush /out /dcWasmI32LtU.
+    bufPush /out /dcWasmIf.
+    bufPush /out /dcOptionalAbsent.
+    bufPush /out /dcWasmReturn.
+    bufPush /out /dcWasmEnd.
     bufExtend /out emitLocalGet u64:0.
     bufExtend /out emitMemOp /dcWasmI64Load u64:0 u64:5.
     bufExtend /out emitI64Const u64:0.
@@ -443,23 +518,9 @@ v/l/dc/emitDc203FrameStep
     bufPush /out /dcOptionalAbsent.
     bufPush /out /dcWasmReturn.
     bufPush /out /dcWasmEnd.
-    bufExtend /out emitLocalGet u64:5.
-    bufExtend /out emitI32Const u64:5.
-    bufPush /out /dcWasmI32LtU.
-    bufPush /out /dcWasmIf.
-    bufPush /out /dcOptionalAbsent.
-    bufExtend /out emitLocalGet u64:0.
-    bufExtend /out emitLocalGet u64:5.
-    bufExtend /out emitI32Const u64:128.
-    bufPush /out /dcWasmI32Or.
-    bufExtend /out emitMemOp /dcWasmI32Store8 u64:0 u64:4.
-    bufPush /out /dcWasmEnd.
     bufExtend /out emitLocalGet u64:9.
     bufExtend /out emitLocalGet u64:7.
     bufPush /out /dcWasmI32Add.
-    bufExtend /out emitLocalSet u64:0.
-    bufPush /out /dcWasmElse.
-    bufExtend /out emitLocalGet u64:9.
     bufExtend /out emitLocalSet u64:0.
     bufPush /out /dcWasmEnd.
     bufPush /out /dcWasmElse.
@@ -474,7 +535,7 @@ v/l/dc/emitDc203FrameStep
 : @dc l8590065897
 v/l/dc/buildNormDcmm2RoutineTokens l/dc/prefixTokens b/hasV3Deduct1
         u64/v3Deduct1Idx
-    let buf/dc/out bufNew dc: u64:512.
+    let buf/dc/out bufNew dc: u64:576.
     bufExtend /out /prefixTokens.
     bufPush /out /dcBeginLiteral.
     bufPush /out /dcBeginTypeDef.
@@ -495,8 +556,7 @@ v/l/dc/buildNormDcmm2RoutineTokens l/dc/prefixTokens b/hasV3Deduct1
     bufExtend /out emitI32Const u64:12.
     bufExtend /out emitMemOp /dcWasmI32Load u64:2 u64:0.
     bufExtend /out emitLocalTee u64:7.
-    bufExtend /out emitI32Const u64:21.
-    bufPush /out /dcWasmI32LtU.
+    bufPush /out /dcWasmI32Eqz.
     bufPush /out /dcWasmIf.
     bufPush /out /dcOptionalAbsent.
     bufPush /out /dcWasmReturn.
@@ -521,7 +581,7 @@ v/l/dc/buildNormDcmm2RoutineTokens l/dc/prefixTokens b/hasV3Deduct1
     bufPush /out /dcOptionalAbsent.
     bufPush /out /dcWasmReturn.
     bufPush /out /dcWasmEnd.
-    bufExtend /out emitOptionalDcmmHeaderUpgrade u64:0.
+    bufExtend /out emitOptionalDcmmHeaderUpgrade u64:0 u64:1.
     bufExtend /out emitI32Const u64:0.
     bufExtend /out emitLocalSet u64:4.
     bufPush /out /dcWasmBlock.
@@ -552,6 +612,39 @@ v/l/dc/buildNormDcmm2RoutineTokens l/dc/prefixTokens b/hasV3Deduct1
     bufPush /out /dcWasmIf.
     bufPush /out /dcOptionalAbsent.
     bufPush /out /dcWasmReturn.
+    bufPush /out /dcWasmEnd.
+    bufExtend /out emitI32Const u64:1.
+    bufExtend /out emitLocalSet u64:8.
+    bufPush /out /dcWasmBlock.
+    bufPush /out /dcOptionalAbsent.
+    bufPush /out /dcWasmLoop.
+    bufPush /out /dcOptionalAbsent.
+    bufExtend /out emitLocalGet u64:8.
+    bufExtend /out emitLocalGet u64:3.
+    bufPush /out /dcWasmI32GeU.
+    bufPush /out /dcWasmBrIf.
+    bufExtend /out tokDcNumberU64 u64:1.
+    if /hasV3Deduct1
+        bufExtend /out emitCallIdx /v3Deduct1Idx.
+    bufExtend /out emitLocalGet u64:0.
+    bufExtend /out emitLocalGet u64:8.
+    bufPush /out /dcWasmI32Add.
+    bufExtend /out emitMemOp /dcWasmI32Load8U u64:0 u64:0.
+    bufExtend /out emitI32Const u64:192.
+    bufPush /out /dcWasmI32And.
+    bufExtend /out emitI32Const u64:128.
+    bufPush /out /dcWasmI32Ne.
+    bufPush /out /dcWasmIf.
+    bufPush /out /dcOptionalAbsent.
+    bufPush /out /dcWasmReturn.
+    bufPush /out /dcWasmEnd.
+    bufExtend /out emitLocalGet u64:8.
+    bufExtend /out emitI32Const u64:1.
+    bufPush /out /dcWasmI32Add.
+    bufExtend /out emitLocalSet u64:8.
+    bufPush /out /dcWasmBr.
+    bufExtend /out tokDcNumberU64 u64:0.
+    bufPush /out /dcWasmEnd.
     bufPush /out /dcWasmEnd.
     bufExtend /out emitLocalGet u64:4.
     bufPush /out /dcWasmIf.
@@ -936,12 +1029,24 @@ v/tup: b l/u8 l/dc wasmEntrySig b u64 }/parseKeyIdentAt l/dc/tokens
         case err l/dc/_e:
             tupNew: false b"" l/dc: } /emp false /pos }.
 
+: Returns `true` when `sig` returns either void (`()`) or `i32`
+: (`fmtI32`), matching the host entry ABI (`() -> ()`, `() -> i32`,
+: `(i32, i32) -> ()`, `(i32, i32) -> i32`).
+: @dc l8590070798
+v/b/sigResultIsVoidOrI32 wasmEntrySig/sig
+    if not field /sig hasResult: } } return true.
+    immu l/dc/st field /sig sigTokens:.
+    immu u64/n len /st.
+    immu u64/p280 skipAllComments /st u64:1.
+    immu u64/pRes skipAllComments /st wrapAdd /p280 u64:1.
+    and lt /pRes /n } eq dcAtOr /st /pRes dc:0 } /fmtI32.
+
 : Wraps a `Dc 1927 559 ... 560 1928` KV-map Dc-WASM module (`tokens`
-: already stripped of leading comments).
+: already stripped of leading comments, with `Dc 559` at `kvOpenPos`).
 : @dc l8590065905
-v/l/dc/wrapKvMapWasmProgram l/dc/tokens l/dc/origTokens
+v/l/dc/wrapKvMapWasmProgram l/dc/tokens u64/kvOpenPos l/dc/origTokens
     immu u64/n len /tokens.
-    let u64/cur skipAllComments /tokens u64:2.
+    let u64/cur skipAllComments /tokens wrapAdd /kvOpenPos u64:1.
     if and lt /cur /n } eq dcAtOr /tokens /cur dc:0 } /dcBeginNumber
         set /cur
             skipBalancedFrame /tokens
@@ -949,6 +1054,7 @@ v/l/dc/wrapKvMapWasmProgram l/dc/tokens l/dc/origTokens
                 /dcBeginNumber
                 /dcEndNumber.
         set /cur skipAllComments /tokens /cur.
+    immu u64/hdrStart /cur.
     let u64/hdrIdx u64:0.
     while lt /hdrIdx u64:2
         if ge /cur /n } return /origTokens.
@@ -962,6 +1068,10 @@ v/l/dc/wrapKvMapWasmProgram l/dc/tokens l/dc/origTokens
             set /cur wrapAdd /cur u64:1.
         set /cur skipAllComments /tokens /cur.
         set /hdrIdx wrapAdd /hdrIdx u64:1.
+    immu l/dc/kvHdrSlice
+        match slice /tokens /hdrStart /cur
+            case some l/dc/hs: /hs.
+            case none: l/dc: /dcTypeAny /dcTypeAny }.
     let buf/wasmKvMember/members bufNew wasmKvMember: u64:16.
     let buf/wasmEntrySig/keySigs bufNew wasmEntrySig: u64:16.
     let buf/b/hasKeySigs bufNew b: u64:16.
@@ -1002,7 +1112,11 @@ v/l/dc/wrapKvMapWasmProgram l/dc/tokens l/dc/origTokens
             parseKeyIdentAt /tokens /kPos.
         if not field /kr u32:0 } } return /origTokens.
         immu l/u8/nm field /kr u32:1.
-        if u8ListEq /nm b"_dc1936_norm_dcmm2" } return /origTokens.
+        if
+            or
+                u8ListEq /nm b"_dc1936_norm_dcmm2"
+                u8ListEq /nm b"_dc1936_guest_entry"
+            return /origTokens.
         immu u64/sepPos skipAllComments /tokens field /kr u32:5.
         immu dc/sepTok dcAtOr /tokens /sepPos dc:0.
         if
@@ -1093,12 +1207,12 @@ v/l/dc/wrapKvMapWasmProgram l/dc/tokens l/dc/origTokens
             /kSigEntry.
         else
             /inlSig.
+    if not sigResultIsVoidOrI32 /effSig } } return /origTokens.
     immu l/u8/entryName field /entryMem nameAscii:.
     let buf/dc/out bufNew dc: wrapAdd /n u64:640.
     bufPush /out /dcBeginWasmProgram.
     bufPush /out /dcBeginKvMap.
-    bufPush /out /dcTypeAny.
-    bufPush /out /dcTypeAny.
+    bufExtend /out /kvHdrSlice.
     let u64/mi u64:0.
     while lt /mi len /memList
         if eq /mi /entryIdx
@@ -1168,6 +1282,7 @@ v/l/dc/wrapStandaloneRoutineWasm l/dc/routSlice l/dc/origTokens
     if not field /ir u32:0 } } return /origTokens.
     immu l/dc/pref field /ir u32:1.
     immu wasmEntrySig/sig field /ir u32:2.
+    if not sigResultIsVoidOrI32 /sig } } return /origTokens.
     let buf/dc/out bufNew dc: wrapAdd len /routSlice } u64:640.
     bufPush /out /dcBeginWasmProgram.
     bufPush /out /dcBeginKvMap.
@@ -1194,10 +1309,12 @@ v/l/dc/wrapStandaloneRoutineWasm l/dc/routSlice l/dc/origTokens
     bufFreeze /out.
 
 : Wraps a pre-`DcMixed3` compiled Dc-WASM program (`Dc 1927..Dc 1928`
-: or standalone `wasm_routine`) so its entry routine normalizes any
-: `DcMixed2` (`0, 2, 3`) binary frame tags in `[out_ptr..+out_len)`
-: in place to `DcMixed3` (`0x80, 0x82, 0x83`); idempotent and leaves
-: `Dc 552..Dc 553` error records unchanged.
+: or standalone `wasm_routine`) so its entry routine rewrites legacy
+: `DcMixed2` (`f643`) binary frame tags in `[out_ptr..+out_len)` in
+: place to `DcMixed3` (`f923`) continuation-byte tags (`0, 2, 3` ->
+: `0x80, 0x82, 0x83`; retired `1, 4` -> `0x81, 0x84`; other `< 0xF4`
+: -> `0x85`); idempotent and leaves `Dc 552..Dc 553` error records
+: unchanged.
 : @dc l8590065907
 pub v/l/dc/maybeWrapPreDcMixed3GuestWasm l/dc/wasmTokens
     test
@@ -1227,7 +1344,7 @@ pub v/l/dc/maybeWrapPreDcMixed3GuestWasm l/dc/wasmTokens
         return /wasmTokens.
     immu dc/bodyFirst dcAtOr /trimmed /p1 dc:0.
     if eq /bodyFirst /dcBeginKvMap
-        return wrapKvMapWasmProgram /trimmed /wasmTokens.
+        return wrapKvMapWasmProgram /trimmed /p1 /wasmTokens.
     if eq /bodyFirst /dcBeginLiteral
         immu u64/litEnd
             skipBalancedFrame /trimmed

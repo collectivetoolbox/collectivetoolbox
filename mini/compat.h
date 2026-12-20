@@ -3,6 +3,17 @@
 #define C_SEND 2
 #define C_NULL 0
 #define C_FILE char
+#define memcpy c_mcpy
+#define memmove c_mmov
+#define memset c_mset
+#define memcmp c_mcmp
+#define strlen c_slen
+#define strcmp c_scmp
+#define strncmp c_sncmp
+#define malloc c_alloc
+#define calloc c_calloc
+#define putchar c_putch
+#define puts c_puts
 /* SPDX-License-Identifier: AGPL-3.0-or-later */
 /*
  * This file is part of Collective Toolbox, a database and document workspace and utilities.

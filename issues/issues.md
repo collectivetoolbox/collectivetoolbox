@@ -287,6 +287,8 @@ Maybe it could print the surrounding area, like Rust does.
 
 - Audit direct uses of generic `Dc 547 "Begin operation session description"`..`Dc 548 "End operation session description"` across the codebase (such as CSC transfer journals in `src/io/csc/journal.rs:208` and `src/io/csc/journal/scanner.rs:148`) and define/migrate each subsystem to a domain-specific session refinement rather than emitting the unspecific base delimiters directly.
 
+- put those long WASM-y things like emitDc203FrameStep into WAT (or StageR lowered to WAT) and then convert them to WASM Dcs - agent writes "there is no deep requirement to hand-assemble dcWasm* tokens line-by-line other than what converters currently exist in-graph vs. on the host"
+
 - ctoolbox -h is much slower than build from b1ccf7faa30ff4af3467e5fdd31e99ae41ddf114
 - Dithering
 - E2e installer test in VM

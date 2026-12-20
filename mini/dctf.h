@@ -1,5 +1,7 @@
-#ifndef DC_DCTF_H
-#define DC_DCTF_H
+#define DC_DCTF_H 1
+#define cp_t struct dc_cp
+#define bytebuf_t struct dc_bb
+#define cpbuf_t struct dc_cb
 /* SPDX-License-Identifier: AGPL-3.0-or-later */
 /*
  * This file is part of Collective Toolbox, a database and document workspace and utilities.
@@ -19,55 +21,52 @@
  * with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-
-/* DcTF (Dc Transformation Format) and 128-bit codepoint helpers.
- * Written in portable C89/K&R-friendly style (no compiler extensions).
+/*
+ * DcTF (Dc Transformation Format) and 128-bit codepoint helpers.
+ * Pure pre-ANSI K&R C (compiles cleanly under both modern GCC and UNIX V5 /bin/cc).
+ *
+ * Because UNIX V5 /bin/cc has no typedef, no unsigned/long, no pass/return struct
+ * by value, and truncates identifiers at 8 characters:
+ * - cp_t is passed and filled via pointers (cp_t *).
+ * - Public names are unique in their first 8 characters.
  */
 
-#include <stddef.h>
-#include <stdio.h>
+struct dc_cp {
+    char b[16]; /* little-endian 128-bit unsigned integer (mask with & 0377) */
+};
 
-#define DC_SHORT_BASE 1114112UL  /* 0x110000: bare N means 1114112 + N */
-#define DC_FMT_BASE   2228224UL  /* 0x220000: fN means 2228224 + N */
-#define DC_SYS_LO_HI  2UL        /* 8589934592 = 0x200000000 */
-#define DC_SYS_HI_HI  2UL        /* 12884901887 = 0x2ffffffff */
+struct dc_bb {
+    char *data;
+    int len;
+    int cap;
+};
 
-typedef struct {
-    unsigned char b[16]; /* little-endian 128-bit unsigned integer */
-} cp_t;
-
-typedef struct {
-    unsigned char *data;
-    size_t len;
-    size_t cap;
-} bytebuf_t;
-
-typedef struct {
+struct dc_cb {
     cp_t *data;
-    size_t len;
-    size_t cap;
-} cpbuf_t;
+    int len;
+    int cap;
+};
 
 /* 128-bit codepoint helpers */
-cp_t cp_zero();
-cp_t cp_from_ulong();
-cp_t cp_short();
-cp_t cp_fmt();
+int cp_zero();
+int cp_from_int();
+int cp_short();
+int cp_fmt();
+int cp_copy();
 int cp_is_zero();
 int cp_eq();
 int cp_cmp();
-int cp_fits_ulong();
-unsigned long cp_to_ulong();
+int cp_fits_int();
+int cp_to_int();
 int cp_is_short();
 int cp_is_fmt();
 int cp_is_sys();
-int cp_is_neg_signed(); /* true if high bit not needed */
 int cp_bitlen();
 int cp_get_bit();
 int cp_shl6_or();
 int cp_shr6();
 int cp_print();
-int cp_print_seq();
+int cp_pseq();
 
 /* Dynamic byte buffer */
 int bb_init();
@@ -75,30 +74,28 @@ int bb_free();
 int bb_clear();
 int bb_reserve();
 int bb_push();
-int bb_append();
-int bb_append_u32_le();
-int bb_append_uleb();
-int bb_append_sleb();
-int bb_append_sleb_cp();
+int bb_app();
+int bb_au32();
+int bb_auleb();
+int bb_asleb();
+int bb_ascp();
 
 /* Dynamic codepoint buffer */
 int cb_init();
 int cb_free();
 int cb_clear();
 int cb_push();
-int cb_append();
+int cb_app();
 
 /* DcTF codec */
-int dctf_decode_one();
-int dctf_encode_one();
-int dctf_decode_all();
-int dctf_encode_all();
+int dt_dec1();
+int dt_enc1();
+int dt_deca();
+int dt_enca();
 
 /* Dc number (6 f199 [11] digit+ 7) and string (260 262 264 263 ... 261) */
-int dc_read_number();
-int dc_write_number();
-int dc_write_ulong();
-int dc_write_string();
-int dc_read_string();
-
-#endif
+int dc_rnum();
+int dc_wnum();
+int dc_wint();
+int dc_wstr();
+int dc_rstr();
