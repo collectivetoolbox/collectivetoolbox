@@ -276,31 +276,6 @@ Maybe it could print the surrounding area, like Rust does.
 11. Enterprise programming: excellent abstractions, but several fixture footguns
 
 This is worth examining closely because example programs often become the de facto language tutorial.
-11.5 RoundingStage may currently be metadata rather than behavior
-
-Consider:
-em3
-
-scaleAmount($amount, $rate, &policy)?
-
-where the policy specifies PerInvoice.
-
-A scalar function receiving only one amount cannot tell whether that amount represents a unit, line, group, or invoice.
-
-For example, three five-cent items taxed at 10%, with half-even rounding:
-
-    Per line: each 0.005 rounds to 0.00; total 0.00.
-    Per invoice: 0.015 rounds to 0.02.
-
-Passing PerInvoice to a scalar operation three times doesn't produce invoice-level rounding.
-
-I'd specify whether RoundingStage is:
-
-    A checked assertion about the calling context.
-    Descriptive provenance supplied by the caller.
-    An instruction interpreted by a higher-level financial aggregation API.
-
-The third would be especially useful. The first two can also be valuable, but shouldn't be mistaken for automatically enforcing the business rule.
 11.6 Report display masks need overflow semantics
 
 For example:

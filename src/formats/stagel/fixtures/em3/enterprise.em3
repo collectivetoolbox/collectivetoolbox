@@ -43,7 +43,7 @@ use std/linkage:
 use std/money:
     CurrencyBrand, CurrencyId, CurrencyMismatch, Decimal, ExchangeRate,
     LargestRemainder, Money, RoundingMode, RoundingPolicy, RoundingStage,
-    allocate, convertCurrency, scaleAmount;
+    allocate, convertCurrency, scaleAmount, scaleLines;
 use std/patch:
     Cell, Collation, ExternalValue, FieldPresence, Patch, PatchOf, Sensitive,
     normalizeAddress, normalizeName, normalizePostcode;
@@ -1097,4 +1097,25 @@ test enterpriseWorkflow {
         err(CurrencyMismatch(_)) => {},
         err(_) => fault
     }
+
+    // `scaleLines` interprets `RoundingStage` behaviorally across a batch:
+    // three $0.05 lines @ 10% under `HalfEven` yield $0.00 `PerLine` vs.
+    // $0.02 `PerInvoice` (`0.005 * 3 == 0.015` rounded once).
+    immu Usd[] $threeNickels = [Usd(0.05d), Usd(0.05d), Usd(0.05d)];
+    const RoundingPolicy $perLineHalfEven = RoundingPolicy(
+        mode: RoundingMode::HalfEven,
+        stage: RoundingStage::PerLine
+    );
+    const RoundingPolicy $perInvHalfEven = RoundingPolicy(
+        mode: RoundingMode::HalfEven,
+        stage: RoundingStage::PerInvoice
+    );
+    assertEq(
+        scaleLines(&threeNickels, RateFraction(0.1000d), &perLineHalfEven)?,
+        Usd(0.00d)
+    );
+    assertEq(
+        scaleLines(&threeNickels, RateFraction(0.1000d), &perInvHalfEven)?,
+        Usd(0.02d)
+    );
 }
