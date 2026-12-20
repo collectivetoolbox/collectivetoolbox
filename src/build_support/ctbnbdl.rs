@@ -91,7 +91,7 @@ pub const CTBNBDL_MAGIC_V1: [u8; 8] = *b"CTBNBDL\x01";
 /// (bracketed by `\n`) on the first unsplit global graph bundle fragment and on the first
 /// live split system graph bundle fragment.
 pub const CTBNBDL_BOOTSTRAP_MARKDOWN: &str =
-    include_str!("../../docs/bootstrapping-dc.md");
+    include_str!("../../assets/data/bootstrapping-dc.md");
 
 /// Standard 21-byte `DcMixed2` (`f643`) header (`DcMM\0` + UUID `b0327a84-b745-492c-b39d-77c2827e3a6f`).
 pub const DCMM_HEADER: [u8; 21] = [
