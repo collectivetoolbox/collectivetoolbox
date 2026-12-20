@@ -43,12 +43,15 @@ use ctb_utilities::format_id::{
 };
 
 pub use crate::ctbnbdl::{
-    CREATED_NS_COMMENT_PREFIX, CTBNBDL_MAGIC, CtbnbdlFramingDcs,
-    DC_SYSTEM_BLOCK_MOST_RECENT_NODE_ID, DCMM_HEADER,
-    DurableTransactionOutcome, FaultInjectionPoint, ForEachTargetSpan,
-    LEDGER_JOURNAL_REL_PATH, LedgerNode, LedgerReadGuard, MAX_BYTES_PER_BUNDLE,
-    MAX_NODES_PER_BUNDLE, MAX_NODES_PER_CHUNK, PlannedLedgerItem,
-    TransactionManifest, chunk_filename_for_node_id,
+    CREATED_NS_COMMENT_PREFIX, CTBNBDL_BOOTSTRAP_MARKDOWN, CTBNBDL_MAGIC,
+    CTBNBDL_MAGIC_V1, CTBNBDL_MAGIC_V2, CompiledGraphBundleSets,
+    CtbnbdlFramingDcs, DC_SYSTEM_BLOCK_MOST_RECENT_NODE_ID, DCMM_HEADER,
+    DecodedBundleNode, DurableTransactionOutcome, FaultInjectionPoint,
+    ForEachTargetSpan, GRAPH_CHECKSUMS_REL_PATH, LEDGER_JOURNAL_REL_PATH,
+    LedgerNode, LedgerReadGuard, MAX_BYTES_PER_BUNDLE, MAX_NODES_PER_BUNDLE,
+    MAX_NODES_PER_CHUNK, PlannedLedgerItem, PreEncodedNodeSection,
+    TransactionManifest, checksums_dir_for_bundles_dir,
+    checksums_dir_for_graph_dir, chunk_filename_for_node_id,
     compile_ctbnodes_dir_to_ctbnbdl,
     compile_ctbnodes_dir_to_ctbnbdl_with_limits,
     compile_ctbnodes_file_to_ctbnbdl_bytes,
@@ -56,26 +59,34 @@ pub use crate::ctbnbdl::{
     compile_inactive_ctbnodes_dir_to_ctbnbdl_with_limits,
     compute_nodes_slice_ledger_sha256, consume_atom_dc_with,
     current_unix_timestamp_ns, decode_ctbnbdl_bundle_resilient_with,
-    decode_ctbnbdl_bundle_with, decode_nodes_from_ctbnbdl_bytes_with,
+    decode_ctbnbdl_bundle_with, decode_ctbnbdl_bundle_with_digests,
+    decode_nodes_from_ctbnbdl_bytes_with,
+    encode_all_graph_bundle_sets_with_limits,
     encode_for_each_statement_spans_with,
     encode_for_each_statement_tokens_with,
     encode_node_definition_dcmm2_bytes_with,
+    encode_node_definition_dcmm2_bytes_with_prev,
     encode_node_definition_tokens_with,
     encode_nodes_to_ctbnbdl_bundles_with_limits,
     encode_nodes_to_ctbnbdl_bundles_with_limits_and_most_recent,
     encode_nodes_to_ctbnbdl_bytes_with, ensure_ledger_journal_clean,
     execute_durable_ledger_transaction_with_planner,
+    format_checksum_chunk_filename, format_checksum_chunk_rel_path,
     format_chunk_bundle_filename, format_chunk_filename, format_ctbnodes_lines,
-    inspect_ledger_journal, is_relationship_verb_with, list_chunk_files,
+    format_node_checksum_lines, inspect_ledger_journal,
+    is_relationship_verb_with, list_checksum_chunk_files, list_chunk_files,
     load_ledger_nodes_from_dir, load_ledger_nodes_from_file,
-    load_ledger_nodes_from_str, parse_chunk_bundle_filename_start_id,
-    parse_chunk_filename_start_id, parse_for_each_statement_spans_with,
-    parse_for_each_statement_tokens_with, parse_statement_tokens_with,
-    partition_active_and_inactive_nodes_with, push_atom_dc_with,
-    resolve_ctbnbdl_framing_dcs_from_nodes, sanitize_comment, sha256_bytes_hex,
-    sync_highwater_shadow_ledgers, verify_nodes_append_only_against_baseline,
-    verify_repo_graph_append_only, write_chunk_file_append_only,
-    write_ledger_nodes_to_dir,
+    load_ledger_nodes_from_str, load_node_checksums_from_dir,
+    load_node_checksums_from_str, parse_checksum_chunk_filename_start_id,
+    parse_chunk_bundle_filename_start_id, parse_chunk_filename_start_id,
+    parse_for_each_statement_spans_with, parse_for_each_statement_tokens_with,
+    parse_node_checksum_line, parse_statement_tokens_with,
+    partition_active_and_inactive_nodes_with, pre_encode_chained_node_sections,
+    push_atom_dc_with, resolve_ctbnbdl_framing_dcs_from_nodes,
+    sanitize_comment, sha256_bytes_hex, sync_highwater_shadow_ledgers,
+    verify_nodes_append_only_against_baseline, verify_repo_graph_append_only,
+    write_chunk_file_append_only, write_ledger_nodes_to_dir,
+    write_node_checksums_to_dir,
 };
 
 pub mod inbox;
@@ -166,6 +177,7 @@ pub fn default_ctbnbdl_framing_dcs() -> CtbnbdlFramingDcs {
             begin_checksummed_section: sh(DC_BEGIN_CHECKSUMMED_SECTION),
             end_checksummed_section: sh(DC_END_CHECKSUMMED_SECTION),
             section_digest: sh(DC_SECTION_DIGEST),
+            previous_section_digest: None,
             begin_time_moment: sh(DC_BEGIN_TIME_MOMENT),
             end_time_moment: sh(DC_END_TIME_MOMENT),
             section_node_creation_time: Some(sh(
@@ -1656,9 +1668,10 @@ mod tests {
         // so that the third bundle lines back up at node 100 (`SYSTEM_REGION_START + 100`).
         let single_node_bundle = encode_nodes_to_ctbnbdl_bytes(&nodes[..1])?;
         let two_node_bundle = encode_nodes_to_ctbnbdl_bytes(&nodes[..2])?;
-        let bytes_per_node = two_node_bundle.len() - single_node_bundle.len();
-        let header_len = single_node_bundle.len() - bytes_per_node;
-        let max_bytes_for_60_nodes = header_len + bytes_per_node * 60;
+        let three_node_bundle = encode_nodes_to_ctbnbdl_bytes(&nodes[..3])?;
+        let chained_node_bytes = three_node_bundle.len() - two_node_bundle.len();
+        let max_bytes_for_60_nodes =
+            single_node_bundle.len() + chained_node_bytes * 59;
 
         let split_bundles = encode_nodes_to_ctbnbdl_bundles_with_limits(
             &nodes,

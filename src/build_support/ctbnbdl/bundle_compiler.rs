@@ -876,12 +876,87 @@ pub(crate) fn write_ctbnbdl_bundles_to_dir(
     Ok(compiled_count)
 }
 
+/// Complete set of compiled `.ctbnbdl` bundle buffers (`unsplit`, `active`, and `history`)
+/// together with each node's canonical Git-style chained `Dc 545` section SHA-256 digest.
+#[derive(Debug, Clone)]
+pub struct CompiledGraphBundleSets {
+    /// Tracked unsplit append-friendly `.ctbnbdl` bundles (no `Dc 641` watermark; Markdown on first fragment).
+    pub unsplit_bundles: Vec<(u128, Vec<u8>)>,
+    /// Live active `.ctbnbdl` bundles (`Dc 641` watermark; Markdown on first fragment; canonical `PreviousSectionDigest`s).
+    pub active_bundles: Vec<(u128, Vec<u8>)>,
+    /// Historical inactive `.ctbnbdl` bundles (`Dc 641` watermark; no Markdown; canonical `PreviousSectionDigest`s).
+    pub history_bundles: Vec<(u128, Vec<u8>)>,
+    /// Canonical `(node_id, section_sha256)` list across all `nodes` in ascending ID order.
+    pub node_digests: Vec<(u128, [u8; 32])>,
+}
+
+/// Encodes `nodes` once into canonical chained sections and packs them into `unsplit`,
+/// `split/live`, and `split/history` `.ctbnbdl` bundle sets plus the `(node_id, sha256)` list.
+pub fn encode_all_graph_bundle_sets_with_limits(
+    nodes: &[LedgerNode],
+    framing: CtbnbdlFramingDcs,
+    max_nodes_per_bundle: usize,
+    max_bytes_per_bundle: usize,
+) -> Result<CompiledGraphBundleSets> {
+    if nodes.is_empty() {
+        return Ok(CompiledGraphBundleSets {
+            unsplit_bundles: Vec::new(),
+            active_bundles: Vec::new(),
+            history_bundles: Vec::new(),
+            node_digests: Vec::new(),
+        });
+    }
+    let sections = pre_encode_chained_node_sections(nodes, framing)?;
+    let node_digests: Vec<(u128, [u8; 32])> = sections
+        .iter()
+        .map(|s| (s.id, s.section_digest))
+        .collect();
+    let unsplit_bundles = pack_pre_encoded_sections_into_bundles(
+        sections.iter(),
+        framing,
+        max_nodes_per_bundle,
+        max_bytes_per_bundle,
+        None,
+        true,
+    )?;
+
+    let most_recent_node_id = nodes.iter().map(|n| n.id).max();
+    let active_ids = compute_active_node_ids_with(nodes, framing);
+    let active_bundles = pack_pre_encoded_sections_into_bundles(
+        sections.iter().filter(|s| active_ids.contains(&s.id)),
+        framing,
+        max_nodes_per_bundle,
+        max_bytes_per_bundle,
+        most_recent_node_id,
+        true,
+    )?;
+    let history_bundles = pack_pre_encoded_sections_into_bundles(
+        sections.iter().filter(|s| !active_ids.contains(&s.id)),
+        framing,
+        max_nodes_per_bundle,
+        max_bytes_per_bundle,
+        most_recent_node_id,
+        false,
+    )?;
+
+    Ok(CompiledGraphBundleSets {
+        unsplit_bundles,
+        active_bundles,
+        history_bundles,
+        node_digests,
+    })
+}
+
 /// Compiles all `.ctbnodes` chunk files in `src_dir` into:
 /// 1. Unsplit append-friendly `.ctbnbdl` bundle files directly in `bundles_dir`
 ///    (containing all `LedgerNode`s in ascending ID order without a `Dc 641` watermark header,
-///    so newly appended nodes extend the tail of the bundle without rewriting invalidated entries),
-/// 2. Live (active) `.ctbnbdl` bundle files in `bundles_dir/split/live/` (with `Dc 641` watermark), and
-/// 3. Historical (inactive) `.ctbnbdl` bundle files in `bundles_dir/split/history/` (with `Dc 641` watermark).
+///    with bootstrap Markdown on the first fragment),
+/// 2. Live (active) `.ctbnbdl` bundle files in `bundles_dir/split/live/` (with `Dc 641` watermark
+///    and bootstrap Markdown on the first fragment),
+/// 3. Historical (inactive) `.ctbnbdl` bundle files in `bundles_dir/split/history/` (with `Dc 641`
+///    watermark and no bootstrap Markdown), and
+/// 4. Git-tracked append-only 100-node `.sha256` checksum lists in `graph-checksums/` (when
+///    `framing.previous_section_digest.is_some()`).
 ///
 /// Returns `(unsplit_written, live_written, history_written)`.
 pub fn compile_graph_bundles_from_ctbnodes_dir_with_limits(
@@ -895,47 +970,36 @@ pub fn compile_graph_bundles_from_ctbnodes_dir_with_limits(
         return Ok((0, 0, 0));
     }
     let nodes = load_ledger_nodes_from_dir(src_dir)?;
-    let unsplit_bundles =
-        encode_nodes_to_ctbnbdl_bundles_with_limits_and_most_recent(
-            &nodes,
-            framing,
-            max_nodes_per_bundle,
-            max_bytes_per_bundle,
-            None,
-        )?;
-    let unsplit_written =
-        write_ctbnbdl_bundles_to_dir(bundles_dir, &unsplit_bundles, true)?;
-
-    let most_recent_node_id = nodes.iter().map(|n| n.id).max();
-    let (active_nodes, inactive_nodes) =
-        partition_active_and_inactive_nodes_with(&nodes, framing);
-    let active_bundles =
-        encode_nodes_to_ctbnbdl_bundles_with_limits_and_most_recent(
-            &active_nodes,
-            framing,
-            max_nodes_per_bundle,
-            max_bytes_per_bundle,
-            most_recent_node_id,
-        )?;
-    let inactive_bundles =
-        encode_nodes_to_ctbnbdl_bundles_with_limits_and_most_recent(
-            &inactive_nodes,
-            framing,
-            max_nodes_per_bundle,
-            max_bytes_per_bundle,
-            most_recent_node_id,
-        )?;
+    let sets = encode_all_graph_bundle_sets_with_limits(
+        &nodes,
+        framing,
+        max_nodes_per_bundle,
+        max_bytes_per_bundle,
+    )?;
+    let unsplit_written = write_ctbnbdl_bundles_to_dir(
+        bundles_dir,
+        &sets.unsplit_bundles,
+        true,
+    )?;
 
     let split_live_dir = bundles_dir.join(GRAPH_BUNDLES_SPLIT_LIVE_SUBDIR);
-    let live_written =
-        write_ctbnbdl_bundles_to_dir(&split_live_dir, &active_bundles, true)?;
+    let live_written = write_ctbnbdl_bundles_to_dir(
+        &split_live_dir,
+        &sets.active_bundles,
+        true,
+    )?;
     let split_history_dir =
         bundles_dir.join(GRAPH_BUNDLES_SPLIT_HISTORY_SUBDIR);
     let history_written = write_ctbnbdl_bundles_to_dir(
         &split_history_dir,
-        &inactive_bundles,
+        &sets.history_bundles,
         true,
     )?;
+
+    if framing.previous_section_digest.is_some() {
+        let checksums_dir = checksums_dir_for_bundles_dir(bundles_dir);
+        write_node_checksums_to_dir(&checksums_dir, &sets.node_digests)?;
+    }
 
     Ok((unsplit_written, live_written, history_written))
 }
@@ -1006,17 +1070,16 @@ pub fn compile_ctbnodes_dir_to_ctbnbdl_with_limits(
 
     let nodes = load_ledger_nodes_from_dir(src_dir)?;
     let most_recent_node_id = nodes.iter().map(|n| n.id).max();
-    let (active_nodes, _inactive_nodes) =
-        partition_active_and_inactive_nodes_with(&nodes, framing);
-
-    let active_bundles =
-        encode_nodes_to_ctbnbdl_bundles_with_limits_and_most_recent(
-            &active_nodes,
-            framing,
-            max_nodes_per_bundle,
-            max_bytes_per_bundle,
-            most_recent_node_id,
-        )?;
+    let sections = pre_encode_chained_node_sections(&nodes, framing)?;
+    let active_ids = compute_active_node_ids_with(&nodes, framing);
+    let active_bundles = pack_pre_encoded_sections_into_bundles(
+        sections.iter().filter(|s| active_ids.contains(&s.id)),
+        framing,
+        max_nodes_per_bundle,
+        max_bytes_per_bundle,
+        most_recent_node_id,
+        true,
+    )?;
     write_ctbnbdl_bundles_to_dir(dst_dir, &active_bundles, true)
 }
 
@@ -1059,16 +1122,16 @@ pub fn compile_inactive_ctbnodes_dir_to_ctbnbdl_with_limits(
     }
     let nodes = load_ledger_nodes_from_dir(src_dir)?;
     let most_recent_node_id = nodes.iter().map(|n| n.id).max();
-    let (_active_nodes, inactive_nodes) =
-        partition_active_and_inactive_nodes_with(&nodes, framing);
-    let inactive_bundles =
-        encode_nodes_to_ctbnbdl_bundles_with_limits_and_most_recent(
-            &inactive_nodes,
-            framing,
-            max_nodes_per_bundle,
-            max_bytes_per_bundle,
-            most_recent_node_id,
-        )?;
+    let sections = pre_encode_chained_node_sections(&nodes, framing)?;
+    let active_ids = compute_active_node_ids_with(&nodes, framing);
+    let inactive_bundles = pack_pre_encoded_sections_into_bundles(
+        sections.iter().filter(|s| !active_ids.contains(&s.id)),
+        framing,
+        max_nodes_per_bundle,
+        max_bytes_per_bundle,
+        most_recent_node_id,
+        false,
+    )?;
     write_ctbnbdl_bundles_to_dir(history_dst_dir, &inactive_bundles, true)
 }
 
@@ -1112,6 +1175,7 @@ mod tests {
             begin_checksummed_section: DcShorthand::Short(543),
             end_checksummed_section: DcShorthand::Short(544),
             section_digest: DcShorthand::Short(545),
+            previous_section_digest: Some(DcShorthand::Short(1964)),
             begin_time_moment: DcShorthand::Short(390),
             end_time_moment: DcShorthand::Short(391),
             section_node_creation_time: Some(DcShorthand::Short(1941)),

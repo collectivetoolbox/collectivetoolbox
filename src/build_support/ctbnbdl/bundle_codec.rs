@@ -327,24 +327,35 @@ pub(crate) fn try_parse_textual_encapsulation(
     bail!("Unterminated Dc 203 textual encapsulation (missing Dc 204)");
 }
 
-/// Encodes a single `LedgerNode` into `DcMixed2` checksummed-section bytes:
-/// `543 617 [atom_dc: l<id>] <escaped body tokens...> 618 [<SectionTimestampNodeCreationTime> 390 f487 6 f199 [11?] <base64> 7 391]? 544 545 <SHA-256 checksum>`.
-pub fn encode_node_definition_dcmm2_bytes_with(
+pub(crate) fn push_sha256_binary_frame(
+    out: &mut Vec<u8>,
+    digest: &[u8; 32],
+    framing: CtbnbdlFramingDcs,
+) -> Result<()> {
+    let mut meta_bytes = Vec::with_capacity(8);
+    push_dctf_token(&mut meta_bytes, framing.sha256_format)?;
+    out.extend_from_slice(&DC_203_DCTF_BYTES);
+    out.push(DCMM_TYPE_BINARY_METADATA);
+    out.extend_from_slice(&32u128.to_be_bytes());
+    out.extend_from_slice(&u128::try_from(meta_bytes.len())?.to_be_bytes());
+    out.extend_from_slice(&meta_bytes);
+    out.extend_from_slice(digest);
+    Ok(())
+}
+
+/// Encodes the bare `617 l<id> <escaped body...> 618 [<1941> 390 f487 <num> 391]?` payload
+/// inside a node's checksummed section (prior to wrapping with `543 [<PrevDigest>]? ... 544 545`).
+pub(crate) fn encode_bare_node_and_timestamp_dcmm2_bytes_with(
     node: &LedgerNode,
     framing: CtbnbdlFramingDcs,
 ) -> Result<Vec<u8>> {
-    use crate::sha2::{Digest, Sha256};
-
     let mut out = Vec::with_capacity(
         node.tokens
             .len()
             .saturating_add(16)
             .saturating_mul(4)
-            .saturating_add(80),
+            .saturating_add(32),
     );
-    push_dctf_token(&mut out, framing.begin_checksummed_section)?;
-    let section_body_start = out.len();
-
     push_dctf_token(&mut out, framing.begin_node)?;
 
     let mut id_tokens = Vec::with_capacity(2);
@@ -403,6 +414,30 @@ pub fn encode_node_definition_dcmm2_bytes_with(
         push_dctf_token(&mut out, framing.end_time_moment)?;
     }
 
+    Ok(out)
+}
+
+pub(crate) fn wrap_checksummed_node_section_dcmm2_bytes_with(
+    bare_node_and_ts: &[u8],
+    prev_digest: Option<[u8; 32]>,
+    append_newline: bool,
+    framing: CtbnbdlFramingDcs,
+) -> Result<(Vec<u8>, [u8; 32])> {
+    use crate::sha2::{Digest, Sha256};
+
+    let mut out = Vec::with_capacity(bare_node_and_ts.len().saturating_add(160));
+    push_dctf_token(&mut out, framing.begin_checksummed_section)?;
+    let section_body_start = out.len();
+
+    if let (Some(prev_dc), Some(prev_sha)) =
+        (framing.previous_section_digest, prev_digest)
+    {
+        push_dctf_token(&mut out, prev_dc)?;
+        push_sha256_binary_frame(&mut out, &prev_sha, framing)?;
+    }
+
+    out.extend_from_slice(bare_node_and_ts);
+
     let section_body_end = out.len();
     let section_body = out
         .get(section_body_start..section_body_end)
@@ -411,31 +446,122 @@ pub fn encode_node_definition_dcmm2_bytes_with(
 
     push_dctf_token(&mut out, framing.end_checksummed_section)?;
     push_dctf_token(&mut out, framing.section_digest)?;
+    push_sha256_binary_frame(&mut out, &digest, framing)?;
+    if append_newline {
+        out.push(b'\n');
+    }
 
-    let mut meta_bytes = Vec::with_capacity(8);
-    push_dctf_token(&mut meta_bytes, framing.sha256_format)?;
-    out.extend_from_slice(&DC_203_DCTF_BYTES);
-    out.push(DCMM_TYPE_BINARY_METADATA);
-    out.extend_from_slice(&32u128.to_be_bytes());
-    out.extend_from_slice(&u128::try_from(meta_bytes.len())?.to_be_bytes());
-    out.extend_from_slice(&meta_bytes);
-    out.extend_from_slice(&digest);
+    Ok((out, digest))
+}
 
+/// Encodes a single `LedgerNode` into `DcMixed2` checksummed-section bytes with an optional
+/// leading `PreviousSectionDigest` (`Dc 1964`) inside the hashed `543..544` section and an
+/// optional trailing `\n` (`0x0A`), returning `(encoded_bytes, section_sha256)`.
+pub fn encode_node_definition_dcmm2_bytes_with_prev(
+    node: &LedgerNode,
+    prev_digest: Option<[u8; 32]>,
+    append_newline: bool,
+    framing: CtbnbdlFramingDcs,
+) -> Result<(Vec<u8>, [u8; 32])> {
+    let bare = encode_bare_node_and_timestamp_dcmm2_bytes_with(node, framing)?;
+    wrap_checksummed_node_section_dcmm2_bytes_with(
+        &bare,
+        prev_digest,
+        append_newline,
+        framing,
+    )
+}
+
+/// Encodes a single standalone `LedgerNode` into `DcMixed2` checksummed-section bytes:
+/// `543 617 [atom_dc: l<id>] <escaped body tokens...> 618 [<SectionTimestampNodeCreationTime> 390 f487 6 f199 [11?] <base64> 7 391]? 544 545 <SHA-256 checksum>\n`.
+pub fn encode_node_definition_dcmm2_bytes_with(
+    node: &LedgerNode,
+    framing: CtbnbdlFramingDcs,
+) -> Result<Vec<u8>> {
+    let (bytes, _) =
+        encode_node_definition_dcmm2_bytes_with_prev(node, None, true, framing)?;
+    Ok(bytes)
+}
+
+/// Pre-encoded canonical `.ctbnbdl` v3 node section (`543 [1964 <prev>]? 617 .. 618 [1941 ..]? 544 545 <digest>\n`)
+/// along with its persistent Git-style chained SHA-256 identity.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PreEncodedNodeSection {
+    /// Global node ID (`l<id>`).
+    pub id: u128,
+    /// Full encoded section bytes including trailing `\n`.
+    pub section_bytes: Vec<u8>,
+    /// Canonical `PreviousSectionDigest` (`None` on the genesis node or pre-1964 framing).
+    pub prev_digest: Option<[u8; 32]>,
+    /// Canonical `Dc 545` SHA-256 digest of this node's `543..544` body.
+    pub section_digest: [u8; 32],
+}
+
+/// Pre-encodes an ordered slice of `LedgerNode` entries into chained `.ctbnbdl` v3 sections,
+/// parallelizing per-node body serialization and sequentially chaining `PreviousSectionDigest`
+/// across the full slice.
+pub fn pre_encode_chained_node_sections(
+    nodes: &[LedgerNode],
+    framing: CtbnbdlFramingDcs,
+) -> Result<Vec<PreEncodedNodeSection>> {
+    let bare_results: Vec<Result<Vec<u8>>> =
+        super::parallel_indexed_map(nodes, |_, node| {
+            encode_bare_node_and_timestamp_dcmm2_bytes_with(node, framing)
+        });
+
+    let mut out = Vec::with_capacity(nodes.len());
+    let mut prev_digest: Option<[u8; 32]> = None;
+    for (node, bare_res) in nodes.iter().zip(bare_results) {
+        let bare = bare_res?;
+        let effective_prev = if framing.previous_section_digest.is_some() {
+            prev_digest
+        } else {
+            None
+        };
+        let (section_bytes, section_digest) =
+            wrap_checksummed_node_section_dcmm2_bytes_with(
+                &bare,
+                effective_prev,
+                true,
+                framing,
+            )?;
+        out.push(PreEncodedNodeSection {
+            id: node.id,
+            section_bytes,
+            prev_digest: effective_prev,
+            section_digest,
+        });
+        prev_digest = Some(section_digest);
+    }
     Ok(out)
 }
 
-pub(crate) fn encode_ctbnbdl_header_bytes(
+pub(crate) fn encode_ctbnbdl_header_bytes_with_options(
     most_recent_node_id: Option<u128>,
+    include_bootstrap_markdown: bool,
     framing: CtbnbdlFramingDcs,
 ) -> Result<Vec<u8>> {
+    let md_extra = if include_bootstrap_markdown {
+        CTBNBDL_BOOTSTRAP_MARKDOWN.len().saturating_add(2)
+    } else {
+        0
+    };
     let mut header = Vec::with_capacity(
         CTBNBDL_MAGIC
             .len()
             .saturating_add(DCMM_HEADER.len())
-            .saturating_add(16),
+            .saturating_add(md_extra)
+            .saturating_add(18),
     );
     header.extend_from_slice(&CTBNBDL_MAGIC);
     header.extend_from_slice(&DCMM_HEADER);
+    if include_bootstrap_markdown {
+        header.push(b'\n');
+        header.extend_from_slice(CTBNBDL_BOOTSTRAP_MARKDOWN.as_bytes());
+        if !CTBNBDL_BOOTSTRAP_MARKDOWN.ends_with('\n') {
+            header.push(b'\n');
+        }
+    }
     if let Some(wm_id) = most_recent_node_id {
         ensure!(
             (SYSTEM_REGION_START..=SYSTEM_REGION_END).contains(&wm_id),
@@ -456,13 +582,21 @@ pub(crate) fn encode_ctbnbdl_header_bytes(
                 header.extend_from_slice(slice);
             }
         }
+        header.push(b'\n');
     }
     Ok(header)
 }
 
-/// Compiles a slice of `LedgerNode` entries into a `.ctbnbdl` (`CtbNodeBundle2`) binary buffer:
-/// 8-byte `CTBNBDL\x02` magic + 21-byte `DcMixed2` header + optional `641 l<max_node_id>` most_recent
-/// + `DcTF` encoded `543 617 .. 618 [<ts>]? 544 545 <checksum>` checksummed node sections.
+pub(crate) fn encode_ctbnbdl_header_bytes(
+    most_recent_node_id: Option<u128>,
+    framing: CtbnbdlFramingDcs,
+) -> Result<Vec<u8>> {
+    encode_ctbnbdl_header_bytes_with_options(most_recent_node_id, false, framing)
+}
+
+/// Compiles a slice of `LedgerNode` entries into a `.ctbnbdl` (`CtbNodeBundle3`) binary buffer:
+/// 8-byte `CTBNBDL\x03` magic + 21-byte `DcMixed2` header + optional `641 l<max_node_id>\n`
+/// + `DcTF` encoded `543 [1964 <prev>]? 617 .. 618 [<ts>]? 544 545 <checksum>\n` chained sections.
 pub fn encode_nodes_to_ctbnbdl_bytes_with(
     nodes: &[LedgerNode],
     framing: CtbnbdlFramingDcs,
@@ -470,16 +604,14 @@ pub fn encode_nodes_to_ctbnbdl_bytes_with(
     let most_recent_node_id = nodes.iter().map(|n| n.id).max();
     let header_bytes =
         encode_ctbnbdl_header_bytes(most_recent_node_id, framing)?;
-    let mut bytes = Vec::with_capacity(
-        header_bytes
-            .len()
-            .saturating_add(nodes.len().saturating_mul(96)),
-    );
+    let sections = pre_encode_chained_node_sections(nodes, framing)?;
+    let body_bytes: usize =
+        sections.iter().map(|s| s.section_bytes.len()).sum();
+    let mut bytes =
+        Vec::with_capacity(header_bytes.len().saturating_add(body_bytes));
     bytes.extend_from_slice(&header_bytes);
-    for node in nodes {
-        let node_bytes =
-            encode_node_definition_dcmm2_bytes_with(node, framing)?;
-        bytes.extend_from_slice(&node_bytes);
+    for sec in &sections {
+        bytes.extend_from_slice(&sec.section_bytes);
     }
     Ok(bytes)
 }
@@ -822,422 +954,6 @@ pub(crate) fn parse_signed_dc_i128_at(
     }
 }
 
-pub(crate) fn parse_node_record_at(
-    payload: &[u8],
-    pos: &mut usize,
-    is_v2: bool,
-    framing: CtbnbdlFramingDcs,
-) -> Result<LedgerNode> {
-    use crate::sha2::{Digest, Sha256};
-
-    let (first_item, after_first) =
-        read_stream_item(payload, *pos, is_v2, false)?;
-    let StreamItem::Token(first_tok) = first_item else {
-        bail!(
-            "Expected section opener or node opener in .ctbnbdl, found binary encapsulation"
-        );
-    };
-
-    if first_tok == framing.begin_node {
-        let (id, tokens) = parse_bare_node_at(payload, pos, is_v2, framing)?;
-        return Ok(LedgerNode {
-            id,
-            tokens,
-            comment: String::new(),
-            created_ns: None,
-        });
-    }
-
-    ensure!(
-        first_tok == framing.begin_checksummed_section,
-        "Expected {} (Begin checksummed section) or {} (Begin graph node definition), found {first_tok}",
-        framing.begin_checksummed_section,
-        framing.begin_node
-    );
-    let section_body_start = after_first;
-    *pos = after_first;
-
-    let (id, tokens) = parse_bare_node_at(payload, pos, is_v2, framing)?;
-
-    let before_meta_or_end = *pos;
-    let (after_node_item, after_meta_tok_pos) = read_stream_item(
-        payload,
-        before_meta_or_end,
-        is_v2,
-        false,
-    )
-    .with_context(|| {
-        format!(
-            "Truncated checksummed section after node l{id} (missing {})",
-            framing.end_checksummed_section
-        )
-    })?;
-    let StreamItem::Token(after_node_tok) = after_node_item else {
-        bail!(
-            "Unexpected binary chunk after node l{id} inside checksummed section"
-        );
-    };
-
-    let (created_ns, section_body_end) = if after_node_tok
-        == framing.end_checksummed_section
-    {
-        *pos = after_meta_tok_pos;
-        (None, before_meta_or_end)
-    } else {
-        if let Some(expected_ts_dc) = framing.section_node_creation_time {
-            ensure!(
-                after_node_tok == expected_ts_dc,
-                "Expected {} (SectionTimestampNodeCreationTime) or {} after node l{id}, found {after_node_tok}",
-                expected_ts_dc,
-                framing.end_checksummed_section
-            );
-        }
-        *pos = after_meta_tok_pos;
-        let (tm_open, after_tm_open) =
-            read_stream_item(payload, *pos, is_v2, false)?;
-        ensure!(
-            matches!(tm_open, StreamItem::Token(t) if t == framing.begin_time_moment),
-            "Expected {} (Begin time moment) after SectionTimestampNodeCreationTime for l{id}",
-            framing.begin_time_moment
-        );
-        let (tm_fmt, after_tm_fmt) =
-            read_stream_item(payload, after_tm_open, is_v2, false)?;
-        ensure!(
-            matches!(tm_fmt, StreamItem::Token(t) if t == framing.ns_since_epoch_format),
-            "Expected {} (NsSinceEpoch) in creation timestamp for l{id}",
-            framing.ns_since_epoch_format
-        );
-        *pos = after_tm_fmt;
-        let ts_ns = parse_signed_dc_i128_at(payload, pos, is_v2)?;
-        let (tm_close, after_tm_close) =
-            read_stream_item(payload, *pos, is_v2, false)?;
-        ensure!(
-            matches!(tm_close, StreamItem::Token(t) if t == framing.end_time_moment),
-            "Expected {} (End time moment) after creation timestamp integer for l{id}",
-            framing.end_time_moment
-        );
-        let sec_end = after_tm_close;
-        let (sec_close, after_sec_close) =
-            read_stream_item(payload, sec_end, is_v2, false)?;
-        ensure!(
-            matches!(sec_close, StreamItem::Token(t) if t == framing.end_checksummed_section),
-            "Expected {} (End checksummed section) after creation timestamp for l{id}",
-            framing.end_checksummed_section
-        );
-        *pos = after_sec_close;
-        (Some(ts_ns), sec_end)
-    };
-
-    let (digest_tag_item, after_digest_tag) = read_stream_item(
-        payload, *pos, is_v2, false,
-    )
-    .with_context(|| {
-        format!(
-            "Missing {} (Section digest) after checksummed section for l{id}",
-            framing.section_digest
-        )
-    })?;
-    ensure!(
-        matches!(digest_tag_item, StreamItem::Token(t) if t == framing.section_digest),
-        "Expected {} (Section digest) after {} for l{id}",
-        framing.section_digest,
-        framing.end_checksummed_section
-    );
-    *pos = after_digest_tag;
-
-    let (ck_item, after_ck) = read_stream_item(payload, *pos, is_v2, false)
-        .with_context(|| {
-            format!("Missing [checksum] payload after SectionDigest for l{id}")
-        })?;
-    *pos = after_ck;
-
-    let expected_digest_bytes: &[u8] = match ck_item {
-        StreamItem::Binary {
-            meta_tokens,
-            bin_payload,
-            ..
-        } => {
-            ensure!(
-                meta_tokens.as_slice() == [framing.sha256_format]
-                    && bin_payload.len() == 32,
-                "Expected 32-byte {} checksum for node l{id}, found meta={meta_tokens:?} len={}",
-                framing.sha256_format,
-                bin_payload.len()
-            );
-            bin_payload
-        }
-        StreamItem::Token(DcShorthand::Short(203)) => {
-            // Also accept textual Dc 203 [sha256_format] [6 f199 ... 7]? <base64> 204 checksums
-            let mut ck_tokens = vec![DcShorthand::Short(203)];
-            let mut closed_204 = false;
-            while *pos < payload.len() {
-                let (it, np) = read_stream_item(payload, *pos, is_v2, false)?;
-                *pos = np;
-                let StreamItem::Token(t) = it else {
-                    bail!(
-                        "Unexpected binary chunk inside textual checksum for l{id}"
-                    );
-                };
-                ck_tokens.push(t);
-                if t == DcShorthand::Short(204) {
-                    closed_204 = true;
-                    break;
-                }
-            }
-            ensure!(closed_204, "Unterminated textual checksum for l{id}");
-            ensure!(
-                ck_tokens.get(1) == Some(&framing.sha256_format),
-                "Unsupported textual checksum format for l{id}"
-            );
-            let mut synth = Vec::with_capacity(ck_tokens.len());
-            synth.push(DcShorthand::Short(203));
-            if let Some(rest) = ck_tokens.get(2..) {
-                synth.extend_from_slice(rest);
-            }
-            let (decoded_ck, consumed_ck) =
-                try_parse_textual_encapsulation(&synth, 0)?
-                    .context("Malformed textual checksum encapsulation")?;
-            ensure!(
-                consumed_ck == synth.len() && decoded_ck.len() == 32,
-                "Expected 32-byte textual SHA-256 digest for l{id}"
-            );
-            let section_slice = payload
-                .get(section_body_start..section_body_end)
-                .context("Invalid checksummed section byte span")?;
-            let actual_digest: [u8; 32] = Sha256::digest(section_slice).into();
-            ensure!(
-                actual_digest.as_slice() == decoded_ck.as_slice(),
-                "Checksum mismatch in .ctbnbdl section for node l{id}"
-            );
-            return Ok(LedgerNode {
-                id,
-                tokens,
-                comment: String::new(),
-                created_ns,
-            });
-        }
-        StreamItem::Token(other) => {
-            bail!(
-                "Expected Dc 203 [checksum] after SectionDigest for l{id}, found {other}"
-            );
-        }
-    };
-
-    let section_slice = payload
-        .get(section_body_start..section_body_end)
-        .context("Invalid checksummed section byte span")?;
-    let actual_digest: [u8; 32] = Sha256::digest(section_slice).into();
-    ensure!(
-        actual_digest.as_slice() == expected_digest_bytes,
-        "Checksum mismatch in .ctbnbdl section for node l{id}"
-    );
-
-    Ok(LedgerNode {
-        id,
-        tokens,
-        comment: String::new(),
-        created_ns,
-    })
-}
-
-pub(crate) fn find_next_record_resync_offset(
-    payload: &[u8],
-    from_pos: usize,
-    is_v2: bool,
-    framing: CtbnbdlFramingDcs,
-    checksummed_only: bool,
-) -> usize {
-    if !is_v2 || from_pos >= payload.len() {
-        return payload.len();
-    }
-    let mut sec_marker = Vec::with_capacity(8);
-    if push_dctf_token(&mut sec_marker, framing.begin_checksummed_section)
-        .is_err()
-        || sec_marker.is_empty()
-    {
-        return payload.len();
-    }
-    let mut node_marker = Vec::with_capacity(8);
-    if !checksummed_only {
-        let _ = push_dctf_token(&mut node_marker, framing.begin_node);
-    }
-
-    let mut cur = from_pos;
-    while cur < payload.len() {
-        // Reason for fallback: cur < payload.len() guarantees cur.. is in-bounds.
-        let tail = payload.get(cur..).unwrap_or_default();
-        if tail.starts_with(&sec_marker)
-            || (!node_marker.is_empty() && tail.starts_with(&node_marker))
-        {
-            return cur;
-        }
-        cur = cur.saturating_add(1);
-    }
-    payload.len()
-}
-
-pub(crate) fn decode_ctbnbdl_bundle_inner(
-    bytes: &[u8],
-    framing: CtbnbdlFramingDcs,
-    resilient: bool,
-) -> Result<(Option<u128>, Vec<LedgerNode>, Vec<String>)> {
-    let header_len = CTBNBDL_MAGIC.len().saturating_add(DCMM_HEADER.len());
-    ensure!(
-        bytes.len() >= header_len,
-        ".ctbnbdl buffer is shorter than the {header_len}-byte header ({} bytes)",
-        bytes.len()
-    );
-    // Reason for fallback: bytes.len() >= header_len was just verified above.
-    let magic_part = bytes.get(..CTBNBDL_MAGIC.len()).unwrap_or_default();
-    // Reason for fallback: bytes.len() >= header_len was just verified above.
-    let dcmm_part = bytes
-        .get(CTBNBDL_MAGIC.len()..header_len)
-        .unwrap_or_default();
-    let is_v2 = if magic_part == CTBNBDL_MAGIC {
-        ensure!(
-            dcmm_part == DCMM_HEADER,
-            "Invalid DcMixed2 header in v2 .ctbnbdl buffer"
-        );
-        true
-    } else if magic_part == CTBNBDL_MAGIC_V1 {
-        ensure!(
-            dcmm_part == DCMM_HEADER_V1,
-            "Invalid DcMixed1 header in v1 .ctbnbdl buffer"
-        );
-        false
-    } else {
-        bail!(
-            "Invalid .ctbnbdl magic bytes: expected {CTBNBDL_MAGIC:?} or {CTBNBDL_MAGIC_V1:?}, found {magic_part:?}"
-        );
-    };
-
-    // Reason for fallback: bytes.len() >= header_len was verified above.
-    let payload = bytes.get(header_len..).unwrap_or_default();
-    let mut pos = 0usize;
-    let mut most_recent_node_id = None;
-    let mut warnings = Vec::new();
-
-    if pos < payload.len() {
-        if let Ok((
-            StreamItem::Token(DC_SYSTEM_BLOCK_MOST_RECENT_NODE_ID),
-            after_641,
-        )) = read_stream_item(payload, pos, is_v2, false)
-        {
-            let mut wm_pos = after_641;
-            match read_atom_dc_from_bytes(payload, &mut wm_pos, is_v2, framing)
-                .and_then(|wm_sh| wm_sh.to_global_id())
-            {
-                Ok(wm_id)
-                    if (SYSTEM_REGION_START..=SYSTEM_REGION_END)
-                        .contains(&wm_id) =>
-                {
-                    most_recent_node_id = Some(wm_id);
-                    pos = wm_pos;
-                }
-                Ok(wm_id) => {
-                    let msg = format!(
-                        "System graph most_recent node ID l{wm_id} in .ctbnbdl is outside the System block ({SYSTEM_REGION_START}..={SYSTEM_REGION_END})"
-                    );
-                    if !resilient {
-                        bail!("{msg}");
-                    }
-                    warnings.push(msg);
-                    pos = find_next_record_resync_offset(
-                        payload, after_641, is_v2, framing, false,
-                    );
-                }
-                Err(err) => {
-                    if !resilient {
-                        return Err(err.context(
-                            "Invalid or missing [atom_dc] node ID after Dc 641 in .ctbnbdl",
-                        ));
-                    }
-                    warnings.push(format!(
-                        "Corrupted Dc 641 header pin at byte offset {}: {err:#}",
-                        header_len.saturating_add(pos)
-                    ));
-                    pos = find_next_record_resync_offset(
-                        payload, after_641, is_v2, framing, false,
-                    );
-                }
-            }
-        }
-    }
-
-    let mut sec_marker = Vec::with_capacity(8);
-    if is_v2 {
-        let _ =
-            push_dctf_token(&mut sec_marker, framing.begin_checksummed_section);
-    }
-    let mut saw_checksummed_section = false;
-    let mut nodes = Vec::new();
-    while pos < payload.len() {
-        let rec_start = pos;
-        // Reason for fallback: rec_start < payload.len() guarantees rec_start.. is in-bounds.
-        let starts_with_sec = !sec_marker.is_empty()
-            && payload
-                .get(rec_start..)
-                .unwrap_or_default()
-                .starts_with(&sec_marker);
-        if starts_with_sec {
-            saw_checksummed_section = true;
-        }
-        match parse_node_record_at(payload, &mut pos, is_v2, framing) {
-            Ok(node) => nodes.push(node),
-            Err(err) => {
-                if !resilient {
-                    return Err(err);
-                }
-                warnings.push(format!(
-                    "Quarantined corrupted .ctbnbdl node section at byte offset {}: {err:#}",
-                    header_len.saturating_add(rec_start)
-                ));
-                pos = find_next_record_resync_offset(
-                    payload,
-                    rec_start.saturating_add(1),
-                    is_v2,
-                    framing,
-                    saw_checksummed_section,
-                );
-            }
-        }
-    }
-
-    Ok((most_recent_node_id, nodes, warnings))
-}
-
-/// Decodes a `.ctbnbdl` (`CtbNodeBundle1` or `CtbNodeBundle2`) binary buffer into its optional
-/// leading `Dc 641` system block most recent node ID and its list of `LedgerNode` entries,
-/// strictly verifying every `Dc 543..544 545` section digest.
-pub fn decode_ctbnbdl_bundle_with(
-    bytes: &[u8],
-    framing: CtbnbdlFramingDcs,
-) -> Result<(Option<u128>, Vec<LedgerNode>)> {
-    let (most_recent_node_id, nodes, _) =
-        decode_ctbnbdl_bundle_inner(bytes, framing, false)?;
-    Ok((most_recent_node_id, nodes))
-}
-
-/// Resiliently decodes a `.ctbnbdl` (`CtbNodeBundle1` or `CtbNodeBundle2`) binary buffer,
-/// quarantining any corrupted or checksum-mismatched node section while recovering all
-/// remaining valid nodes and returning diagnostic warnings for every skipped section.
-pub fn decode_ctbnbdl_bundle_resilient_with(
-    bytes: &[u8],
-    framing: CtbnbdlFramingDcs,
-) -> Result<(Option<u128>, Vec<LedgerNode>, Vec<String>)> {
-    decode_ctbnbdl_bundle_inner(bytes, framing, true)
-}
-
-/// Decodes a `.ctbnbdl` (`CtbNodeBundle1` or `CtbNodeBundle2`) binary buffer back into a list of
-/// `LedgerNode` entries (with empty comments, as `.ctbnbdl` stores only the semantic Dc stream).
-pub fn decode_nodes_from_ctbnbdl_bytes_with(
-    bytes: &[u8],
-    framing: CtbnbdlFramingDcs,
-) -> Result<Vec<LedgerNode>> {
-    let (_most_recent, nodes) = decode_ctbnbdl_bundle_with(bytes, framing)?;
-    Ok(nodes)
-}
-
 /// Parses a `.ctbnodes` file on disk and compiles its node definitions into `.ctbnbdl` bytes.
 pub fn compile_ctbnodes_file_to_ctbnbdl_bytes(
     path: &Path,
@@ -1245,6 +961,113 @@ pub fn compile_ctbnodes_file_to_ctbnbdl_bytes(
 ) -> Result<Vec<u8>> {
     let nodes = load_ledger_nodes_from_file(path)?;
     encode_nodes_to_ctbnbdl_bytes_with(&nodes, framing)
+}
+
+/// Splits pre-encoded [`PreEncodedNodeSection`] references into one or more `.ctbnbdl` bundle
+/// buffers (`(first_node_id, bundle_bytes)`), optionally embedding `CTBNBDL_BOOTSTRAP_MARKDOWN`
+/// immediately after `DCMM_HEADER` on the **first** emitted bundle fragment only.
+pub fn pack_pre_encoded_sections_into_bundles<'a, I>(
+    sections: I,
+    framing: CtbnbdlFramingDcs,
+    max_nodes_per_bundle: usize,
+    max_bytes_per_bundle: usize,
+    most_recent_node_id: Option<u128>,
+    include_bootstrap_markdown_on_first: bool,
+) -> Result<Vec<(u128, Vec<u8>)>>
+where
+    I: IntoIterator<Item = &'a PreEncodedNodeSection>,
+{
+    ensure!(
+        max_nodes_per_bundle > 0,
+        "max_nodes_per_bundle must be greater than 0"
+    );
+    let subsequent_header_bytes = encode_ctbnbdl_header_bytes_with_options(
+        most_recent_node_id,
+        false,
+        framing,
+    )?;
+    let first_header_bytes = if include_bootstrap_markdown_on_first {
+        let with_md = encode_ctbnbdl_header_bytes_with_options(
+            most_recent_node_id,
+            true,
+            framing,
+        )?;
+        // When synthetic tests pass a tiny `max_bytes_per_bundle` smaller than the 10 KB
+        // bootstrap Markdown guide, only check against the base header if it wouldn't fit;
+        // production 50 MB limits always fit `with_md`.
+        if with_md.len() < max_bytes_per_bundle {
+            with_md
+        } else {
+            subsequent_header_bytes.clone()
+        }
+    } else {
+        subsequent_header_bytes.clone()
+    };
+
+    ensure!(
+        max_bytes_per_bundle > subsequent_header_bytes.len(),
+        "max_bytes_per_bundle ({max_bytes_per_bundle}) must exceed the {}-byte .ctbnbdl header",
+        subsequent_header_bytes.len()
+    );
+
+    let max_nodes_u128 =
+        u128::try_from(max_nodes_per_bundle).unwrap_or(1_000_000);
+    let mut bundles: Vec<(u128, Vec<u8>)> = Vec::new();
+    let mut current_first_id: Option<u128> = None;
+    let mut current_bucket: u128 = 0;
+    let mut current_bytes: Vec<u8> = Vec::new();
+
+    for sec in sections {
+        let node_bytes = sec.section_bytes.as_slice();
+        let active_hdr_len = if bundles.is_empty() && current_first_id.is_none()
+        {
+            first_header_bytes.len()
+        } else {
+            subsequent_header_bytes.len()
+        };
+        ensure!(
+            active_hdr_len.saturating_add(node_bytes.len())
+                <= max_bytes_per_bundle,
+            "Single encoded node l{} ({} bytes + {active_hdr_len}-byte header) exceeds max_bytes_per_bundle ({max_bytes_per_bundle})",
+            sec.id,
+            node_bytes.len()
+        );
+
+        let bucket = sec
+            .id
+            .saturating_sub(SYSTEM_REGION_START)
+            .checked_div(max_nodes_u128)
+            .unwrap_or(0);
+
+        if let Some(first_id) = current_first_id {
+            let crosses_bucket = bucket != current_bucket;
+            let exceeds_bytes = current_bytes
+                .len()
+                .saturating_add(node_bytes.len())
+                > max_bytes_per_bundle;
+            if crosses_bucket || exceeds_bytes {
+                bundles.push((first_id, std::mem::take(&mut current_bytes)));
+                current_first_id = None;
+            }
+        }
+
+        if current_first_id.is_none() {
+            current_first_id = Some(sec.id);
+            current_bucket = bucket;
+            if bundles.is_empty() {
+                current_bytes.extend_from_slice(&first_header_bytes);
+            } else {
+                current_bytes.extend_from_slice(&subsequent_header_bytes);
+            }
+        }
+        current_bytes.extend_from_slice(node_bytes);
+    }
+
+    if let Some(first_id) = current_first_id {
+        bundles.push((first_id, current_bytes));
+    }
+
+    Ok(bundles)
 }
 
 /// Splits a slice of `LedgerNode` entries into one or more `.ctbnbdl` bundle buffers,
@@ -1261,64 +1084,24 @@ pub fn encode_nodes_to_ctbnbdl_bundles_with_limits_and_most_recent(
         max_nodes_per_bundle > 0,
         "max_nodes_per_bundle must be greater than 0"
     );
-    let header_bytes =
-        encode_ctbnbdl_header_bytes(most_recent_node_id, framing)?;
-    let header_len = header_bytes.len();
+    let base_hdr = encode_ctbnbdl_header_bytes(most_recent_node_id, framing)?;
     ensure!(
-        max_bytes_per_bundle > header_len,
-        "max_bytes_per_bundle ({max_bytes_per_bundle}) must exceed the {header_len}-byte .ctbnbdl header"
+        max_bytes_per_bundle > base_hdr.len(),
+        "max_bytes_per_bundle ({max_bytes_per_bundle}) must exceed the {}-byte .ctbnbdl header",
+        base_hdr.len()
     );
     if nodes.is_empty() {
         return Ok(Vec::new());
     }
-
-    let max_nodes_u128 =
-        u128::try_from(max_nodes_per_bundle).unwrap_or(1_000_000);
-    let mut bundles: Vec<(u128, Vec<u8>)> = Vec::new();
-    let mut current_first_id: Option<u128> = None;
-    let mut current_bucket: u128 = 0;
-    let mut current_bytes: Vec<u8> = Vec::new();
-
-    for node in nodes {
-        let node_bytes =
-            encode_node_definition_dcmm2_bytes_with(node, framing)?;
-        ensure!(
-            header_len.saturating_add(node_bytes.len()) <= max_bytes_per_bundle,
-            "Single encoded node l{} ({} bytes + {header_len}-byte header) exceeds max_bytes_per_bundle ({max_bytes_per_bundle})",
-            node.id,
-            node_bytes.len()
-        );
-
-        let bucket = node
-            .id
-            .saturating_sub(SYSTEM_REGION_START)
-            .checked_div(max_nodes_u128)
-            .unwrap_or(0);
-
-        if let Some(first_id) = current_first_id {
-            let crosses_bucket = bucket != current_bucket;
-            let exceeds_bytes =
-                current_bytes.len().saturating_add(node_bytes.len())
-                    > max_bytes_per_bundle;
-            if crosses_bucket || exceeds_bytes {
-                bundles.push((first_id, std::mem::take(&mut current_bytes)));
-                current_first_id = None;
-            }
-        }
-
-        if current_first_id.is_none() {
-            current_first_id = Some(node.id);
-            current_bucket = bucket;
-            current_bytes.extend_from_slice(&header_bytes);
-        }
-        current_bytes.extend_from_slice(&node_bytes);
-    }
-
-    if let Some(first_id) = current_first_id {
-        bundles.push((first_id, current_bytes));
-    }
-
-    Ok(bundles)
+    let sections = pre_encode_chained_node_sections(nodes, framing)?;
+    pack_pre_encoded_sections_into_bundles(
+        sections.iter(),
+        framing,
+        max_nodes_per_bundle,
+        max_bytes_per_bundle,
+        most_recent_node_id,
+        false,
+    )
 }
 
 /// Splits a slice of `LedgerNode` entries into one or more `.ctbnbdl` bundle buffers,
@@ -1421,6 +1204,7 @@ mod tests {
             begin_checksummed_section: DcShorthand::Short(543),
             end_checksummed_section: DcShorthand::Short(544),
             section_digest: DcShorthand::Short(545),
+            previous_section_digest: Some(DcShorthand::Short(1964)),
             begin_time_moment: DcShorthand::Short(390),
             end_time_moment: DcShorthand::Short(391),
             section_node_creation_time: Some(DcShorthand::Short(1941)),

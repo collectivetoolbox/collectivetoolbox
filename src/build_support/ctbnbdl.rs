@@ -40,9 +40,15 @@ use crate::shorthand::DcShorthand;
 #[path = "ctbnbdl/bundle_codec.rs"]
 mod bundle_codec;
 pub use bundle_codec::*;
+#[path = "ctbnbdl/bundle_decoder.rs"]
+mod bundle_decoder;
+pub use bundle_decoder::*;
 #[path = "ctbnbdl/bundle_compiler.rs"]
 mod bundle_compiler;
 pub use bundle_compiler::*;
+#[path = "ctbnbdl/node_checksums.rs"]
+mod node_checksums;
+pub use node_checksums::*;
 
 /// Maximum number of node declarations stored in a single `.ctbnodes` chunk file.
 pub const MAX_NODES_PER_CHUNK: usize = 100;
@@ -57,6 +63,9 @@ pub const CHUNKS_PER_SUBFOLDER: usize = 1000;
 /// Relative repository path to the tracked unsplit `.ctbnbdl` bundle directory.
 pub const GRAPH_BUNDLES_REL_PATH: &str = "assets/data/graph-bundles";
 
+/// Relative repository path to the git-tracked append-only per-node chained section SHA-256 lists.
+pub const GRAPH_CHECKSUMS_REL_PATH: &str = "assets/data/graph-checksums";
+
 /// Subdirectory under `assets/data/graph-bundles/` holding gitignored live (active) `.ctbnbdl` bundles.
 pub const GRAPH_BUNDLES_SPLIT_LIVE_SUBDIR: &str = "split/live";
 
@@ -69,11 +78,20 @@ pub const MAX_NODES_PER_BUNDLE: usize = 1_000_000;
 /// Maximum size in bytes of a single `.ctbnbdl` binary bundle file (50 MB).
 pub const MAX_BYTES_PER_BUNDLE: usize = 50_000_000;
 
-/// Leading 8-byte magic header for `.ctbnbdl` (`CtbNodeBundle2`, `f645`) files.
-pub const CTBNBDL_MAGIC: [u8; 8] = *b"CTBNBDL\x02";
+/// Leading 8-byte magic header for `.ctbnbdl` (`CtbNodeBundle3`) files.
+pub const CTBNBDL_MAGIC: [u8; 8] = *b"CTBNBDL\x03";
+
+/// Legacy 8-byte magic header for v2 `.ctbnbdl` (`CtbNodeBundle2`, `f645`) files.
+pub const CTBNBDL_MAGIC_V2: [u8; 8] = *b"CTBNBDL\x02";
 
 /// Legacy 8-byte magic header for v1 `.ctbnbdl` (`CtbNodeBundle1`, `f644`) files.
 pub const CTBNBDL_MAGIC_V1: [u8; 8] = *b"CTBNBDL\x01";
+
+/// Pure-ASCII Markdown bootstrap instruction text placed immediately after `DCMM_HEADER`
+/// (bracketed by `\n`) on the first unsplit global graph bundle fragment and on the first
+/// live split system graph bundle fragment.
+pub const CTBNBDL_BOOTSTRAP_MARKDOWN: &str =
+    include_str!("../../docs/bootstrapping-dc.md");
 
 /// Standard 21-byte `DcMixed2` (`f643`) header (`DcMM\0` + UUID `b0327a84-b745-492c-b39d-77c2827e3a6f`).
 pub const DCMM_HEADER: [u8; 21] = [
@@ -120,6 +138,8 @@ pub struct CtbnbdlFramingDcs {
     pub end_checksummed_section: DcShorthand,
     /// `SectionDigest` (`Dc 545`).
     pub section_digest: DcShorthand,
+    /// `PreviousSectionDigest` (`Dc 1964`), or `None` on historical prefixes prior to its introduction.
+    pub previous_section_digest: Option<DcShorthand>,
     /// `BeginTimeMoment` (`Dc 390`).
     pub begin_time_moment: DcShorthand,
     /// `EndTimeMoment` (`Dc 391`).

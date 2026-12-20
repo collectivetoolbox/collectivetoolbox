@@ -29,18 +29,20 @@ with this program.  If not, see <https://www.gnu.org/licenses/>.
 use crate::utilities::*;
 
 use super::{
-    CtbnbdlFramingDcs, GRAPH_BUNDLES_SPLIT_HISTORY_SUBDIR,
+    CtbnbdlFramingDcs, DecodedBundleNode, GRAPH_BUNDLES_SPLIT_HISTORY_SUBDIR,
     GRAPH_BUNDLES_SPLIT_LIVE_SUBDIR, LedgerNode, MAX_BYTES_PER_BUNDLE,
     MAX_NODES_PER_BUNDLE, MAX_NODES_PER_CHUNK, SYSTEM_REGION_START,
-    bundles_dir_for_graph_dir, chunk_rel_path_from_graph_dir,
-    decode_nodes_from_ctbnbdl_bytes_with,
+    bundles_dir_for_graph_dir, checksums_dir_for_graph_dir,
+    chunk_rel_path_from_graph_dir, decode_ctbnbdl_bundle_with_digests,
+    encode_all_graph_bundle_sets_with_limits,
     encode_nodes_to_ctbnbdl_bundles_with_limits_and_most_recent,
+    format_checksum_chunk_rel_path,
     format_chunk_bundle_filename, format_chunk_rel_path, format_ctbnodes_lines,
     highwater_shadow_dirs, list_chunk_files, load_ledger_nodes_from_dir_raw,
-    load_ledger_nodes_from_str, parse_chunk_rel_path_start_id,
-    partition_active_and_inactive_nodes_with,
+    load_ledger_nodes_from_str, load_node_checksums_from_dir,
+    parse_chunk_rel_path_start_id, partition_active_and_inactive_nodes_with,
     verify_nodes_append_only_against_baseline, write_chunk_file_append_only,
-    write_ctbnbdl_bundles_to_dir,
+    write_ctbnbdl_bundles_to_dir, write_node_checksums_to_dir,
 };
 use crate::fs2::FileExt;
 use crate::sha2::{Digest, Sha256};
@@ -282,6 +284,9 @@ pub fn resolve_ctbnbdl_framing_dcs_from_nodes(
         begin_checksummed_section: get_req("BeginChecksummedSection")?,
         end_checksummed_section: get_req("EndChecksummedSection")?,
         section_digest: get_req("SectionDigest")?,
+        previous_section_digest: active_ident_to_short
+            .get("PreviousSectionDigest")
+            .copied(),
         begin_time_moment: get_req("BeginTimeMoment")?,
         end_time_moment: get_req("EndTimeMoment")?,
         section_node_creation_time: active_ident_to_short
@@ -926,10 +931,10 @@ pub fn compute_bundle_dir_sha256s(
     Ok(map)
 }
 
-fn decode_bundle_dir_nodes(
+fn decode_bundle_dir_nodes_with_digests(
     dir: &Path,
     framing: CtbnbdlFramingDcs,
-) -> Result<Vec<LedgerNode>> {
+) -> Result<Vec<DecodedBundleNode>> {
     if !dir.is_dir() {
         return Ok(Vec::new());
     }
@@ -961,15 +966,16 @@ fn decode_bundle_dir_nodes(
     }
     keyed_files.sort_by(|a, b| a.0.cmp(&b.0).then_with(|| a.1.cmp(&b.1)));
 
-    let decoded_batches: Vec<Result<(PathBuf, Vec<LedgerNode>)>> =
+    let decoded_batches: Vec<Result<(PathBuf, Vec<DecodedBundleNode>)>> =
         super::parallel_indexed_map(&keyed_files, |_, (_, path)| {
             let bytes = fs::read(path).with_context(|| {
                 format!("Failed to read bundle {}", path.display())
             })?;
-            let decoded = decode_nodes_from_ctbnbdl_bytes_with(&bytes, framing)
-                .with_context(|| {
-                    format!("Failed to decode bundle {}", path.display())
-                })?;
+            let (_, decoded, _) =
+                decode_ctbnbdl_bundle_with_digests(&bytes, framing)
+                    .with_context(|| {
+                        format!("Failed to decode bundle {}", path.display())
+                    })?;
             Ok((path.clone(), decoded))
         });
 
@@ -977,18 +983,18 @@ fn decode_bundle_dir_nodes(
     let mut prev_id: Option<u128> = None;
     for batch_res in decoded_batches {
         let (path, decoded) = batch_res?;
-        for node in decoded {
+        for entry in decoded {
             if let Some(prev) = prev_id {
                 ensure!(
-                    node.id > prev,
+                    entry.node.id > prev,
                     "Decoded .ctbnbdl node IDs in {} are not strictly ascending: l{} followed by l{}",
                     path.display(),
                     prev,
-                    node.id
+                    entry.node.id
                 );
             }
-            prev_id = Some(node.id);
-            all_nodes.push(node);
+            prev_id = Some(entry.node.id);
+            all_nodes.push(entry);
         }
     }
     Ok(all_nodes)
@@ -1017,6 +1023,15 @@ pub fn verify_compiled_bundles_match_ledger(
             .collect()
     }
 
+    fn project_decoded_id_tokens(
+        slice: &[DecodedBundleNode],
+    ) -> Vec<(u128, Option<i128>, &[crate::shorthand::DcShorthand])> {
+        slice
+            .iter()
+            .map(|d| (d.node.id, d.node.created_ns, d.node.tokens.as_slice()))
+            .collect()
+    }
+
     let bundles_dir = bundles_dir_for_graph_dir(graph_dir);
     let actual_unsplit_sha256 = compute_bundle_dir_sha256s(&bundles_dir)?;
     if let Some(expected) = expected_digests
@@ -1031,8 +1046,9 @@ pub fn verify_compiled_bundles_match_ledger(
         );
     }
 
-    let decoded_unsplit = decode_bundle_dir_nodes(&bundles_dir, framing)?;
-    let decoded_unsplit_pairs = project_node_id_tokens(&decoded_unsplit);
+    let decoded_unsplit =
+        decode_bundle_dir_nodes_with_digests(&bundles_dir, framing)?;
+    let decoded_unsplit_pairs = project_decoded_id_tokens(&decoded_unsplit);
     let committed_pairs = project_node_id_tokens(committed_nodes);
     ensure!(
         decoded_unsplit_pairs == committed_pairs,
@@ -1041,6 +1057,44 @@ pub fn verify_compiled_bundles_match_ledger(
         bundles_dir.display(),
         committed_pairs.len()
     );
+
+    // Verify unbroken cross-fragment Git-style PreviousSectionDigest chain across unsplit bundles
+    // whenever the bundle was compiled with PreviousSectionDigest links, and verify `graph-checksums/`.
+    let unsplit_has_prev_chain = framing.previous_section_digest.is_some()
+        && decoded_unsplit
+            .get(1)
+            .is_some_and(|d| d.previous_section_digest.is_some());
+    if unsplit_has_prev_chain {
+        let mut expected_prev: Option<[u8; 32]> = None;
+        for entry in &decoded_unsplit {
+            ensure!(
+                entry.previous_section_digest == expected_prev,
+                "Broken cross-bundle PreviousSectionDigest chain at node l{} in {}",
+                entry.node.id,
+                bundles_dir.display()
+            );
+            expected_prev = entry.section_digest;
+        }
+    }
+
+    let checksums_dir = checksums_dir_for_graph_dir(graph_dir);
+    if framing.previous_section_digest.is_some()
+        && (checksums_dir.exists()
+            || (require_split && unsplit_has_prev_chain))
+    {
+        let on_disk_checksums = load_node_checksums_from_dir(&checksums_dir)?;
+        let expected_checksums: Vec<(u128, [u8; 32])> = decoded_unsplit
+            .iter()
+            .filter_map(|d| d.section_digest.map(|sha| (d.node.id, sha)))
+            .collect();
+        ensure!(
+            on_disk_checksums == expected_checksums,
+            "Node checksum lists in {} ({} entries) do not match verified .ctbnbdl section digests ({} entries)",
+            checksums_dir.display(),
+            on_disk_checksums.len(),
+            expected_checksums.len()
+        );
+    }
 
     let live_dir = bundles_dir.join(GRAPH_BUNDLES_SPLIT_LIVE_SUBDIR);
     let history_dir = bundles_dir.join(GRAPH_BUNDLES_SPLIT_HISTORY_SUBDIR);
@@ -1070,13 +1124,15 @@ pub fn verify_compiled_bundles_match_ledger(
         );
     }
 
-    let decoded_active = decode_bundle_dir_nodes(&live_dir, framing)?;
-    let decoded_history = decode_bundle_dir_nodes(&history_dir, framing)?;
+    let decoded_active =
+        decode_bundle_dir_nodes_with_digests(&live_dir, framing)?;
+    let decoded_history =
+        decode_bundle_dir_nodes_with_digests(&history_dir, framing)?;
 
     let active_ids: HashSet<u128> =
-        decoded_active.iter().map(|n| n.id).collect();
+        decoded_active.iter().map(|d| d.node.id).collect();
     let history_ids: HashSet<u128> =
-        decoded_history.iter().map(|n| n.id).collect();
+        decoded_history.iter().map(|d| d.node.id).collect();
     ensure!(
         active_ids.is_disjoint(&history_ids),
         "Active and historical .ctbnbdl bundles in {} are not disjoint!",
@@ -1086,7 +1142,7 @@ pub fn verify_compiled_bundles_match_ledger(
     let (expected_active, expected_history) =
         partition_active_and_inactive_nodes_with(committed_nodes, framing);
 
-    let decoded_active_pairs = project_node_id_tokens(&decoded_active);
+    let decoded_active_pairs = project_decoded_id_tokens(&decoded_active);
     let expected_active_pairs = project_node_id_tokens(&expected_active);
     ensure!(
         decoded_active_pairs == expected_active_pairs,
@@ -1096,7 +1152,7 @@ pub fn verify_compiled_bundles_match_ledger(
         expected_active_pairs.len()
     );
 
-    let decoded_history_pairs = project_node_id_tokens(&decoded_history);
+    let decoded_history_pairs = project_decoded_id_tokens(&decoded_history);
     let expected_history_pairs = project_node_id_tokens(&expected_history);
     ensure!(
         decoded_history_pairs == expected_history_pairs,
@@ -1105,6 +1161,34 @@ pub fn verify_compiled_bundles_match_ledger(
         history_dir.display(),
         expected_history_pairs.len()
     );
+
+    if unsplit_has_prev_chain {
+        let mut merged_digests: Vec<(
+            u128,
+            Option<[u8; 32]>,
+            Option<[u8; 32]>,
+        )> = Vec::with_capacity(
+            decoded_active.len().saturating_add(decoded_history.len()),
+        );
+        merged_digests.extend(decoded_active.iter().map(|d| {
+            (d.node.id, d.previous_section_digest, d.section_digest)
+        }));
+        merged_digests.extend(decoded_history.iter().map(|d| {
+            (d.node.id, d.previous_section_digest, d.section_digest)
+        }));
+        merged_digests.sort_by_key(|(id, _, _)| *id);
+        let unsplit_digests: Vec<(u128, Option<[u8; 32]>, Option<[u8; 32]>)> =
+            decoded_unsplit
+                .iter()
+                .map(|d| {
+                    (d.node.id, d.previous_section_digest, d.section_digest)
+                })
+                .collect();
+        ensure!(
+            merged_digests == unsplit_digests,
+            "Split active + history .ctbnbdl chained section digests do not match canonical unsplit digests!"
+        );
+    }
 
     let mut merged_decoded: Vec<(
         u128,
@@ -1150,53 +1234,35 @@ pub fn compile_nodes_slice_to_ctbnbdl_with_write_guard(
     framing: CtbnbdlFramingDcs,
 ) -> Result<CompiledBundleDigests> {
     let bundles_dir = bundles_dir_for_graph_dir(graph_dir);
-    let unsplit_bundles =
-        encode_nodes_to_ctbnbdl_bundles_with_limits_and_most_recent(
-            nodes,
-            framing,
-            MAX_NODES_PER_BUNDLE,
-            MAX_BYTES_PER_BUNDLE,
-            None,
-        )?;
-    write_ctbnbdl_bundles_to_dir(&bundles_dir, &unsplit_bundles, true)?;
-    for (first_id, _) in &unsplit_bundles {
+    let sets = encode_all_graph_bundle_sets_with_limits(
+        nodes,
+        framing,
+        MAX_NODES_PER_BUNDLE,
+        MAX_BYTES_PER_BUNDLE,
+    )?;
+    write_ctbnbdl_bundles_to_dir(&bundles_dir, &sets.unsplit_bundles, true)?;
+    for (first_id, _) in &sets.unsplit_bundles {
         let filename = format_chunk_bundle_filename(*first_id);
         fsync_file(&bundles_dir.join(filename))?;
     }
     fsync_dir(&bundles_dir)?;
 
-    let most_recent_node_id = nodes.iter().map(|n| n.id).max();
-    let (active_nodes, inactive_nodes) =
-        partition_active_and_inactive_nodes_with(nodes, framing);
-
-    let active_bundles =
-        encode_nodes_to_ctbnbdl_bundles_with_limits_and_most_recent(
-            &active_nodes,
-            framing,
-            MAX_NODES_PER_BUNDLE,
-            MAX_BYTES_PER_BUNDLE,
-            most_recent_node_id,
-        )?;
     let split_live_dir = bundles_dir.join(GRAPH_BUNDLES_SPLIT_LIVE_SUBDIR);
-    write_ctbnbdl_bundles_to_dir(&split_live_dir, &active_bundles, true)?;
-    for (first_id, _) in &active_bundles {
+    write_ctbnbdl_bundles_to_dir(&split_live_dir, &sets.active_bundles, true)?;
+    for (first_id, _) in &sets.active_bundles {
         let filename = format_chunk_bundle_filename(*first_id);
         fsync_file(&split_live_dir.join(filename))?;
     }
     fsync_dir(&split_live_dir)?;
 
-    let inactive_bundles =
-        encode_nodes_to_ctbnbdl_bundles_with_limits_and_most_recent(
-            &inactive_nodes,
-            framing,
-            MAX_NODES_PER_BUNDLE,
-            MAX_BYTES_PER_BUNDLE,
-            most_recent_node_id,
-        )?;
     let split_history_dir =
         bundles_dir.join(GRAPH_BUNDLES_SPLIT_HISTORY_SUBDIR);
-    write_ctbnbdl_bundles_to_dir(&split_history_dir, &inactive_bundles, true)?;
-    for (first_id, _) in &inactive_bundles {
+    write_ctbnbdl_bundles_to_dir(
+        &split_history_dir,
+        &sets.history_bundles,
+        true,
+    )?;
+    for (first_id, _) in &sets.history_bundles {
         let filename = format_chunk_bundle_filename(*first_id);
         fsync_file(&split_history_dir.join(filename))?;
     }
@@ -1205,12 +1271,25 @@ pub fn compile_nodes_slice_to_ctbnbdl_with_write_guard(
         fsync_dir(split_root)?;
     }
 
+    if framing.previous_section_digest.is_some() {
+        let checksums_dir = checksums_dir_for_graph_dir(graph_dir);
+        write_node_checksums_to_dir(&checksums_dir, &sets.node_digests)?;
+        for chunk in sets.node_digests.chunks(MAX_NODES_PER_CHUNK) {
+            if let Some(&(first_id, _)) = chunk.first() {
+                let rel = format_checksum_chunk_rel_path(first_id);
+                let p = checksums_dir.join(&rel);
+                fsync_file(&p)?;
+            }
+        }
+        fsync_dir(&checksums_dir)?;
+    }
+
     let runtime_graph_dir =
         write_guard.repo_root().join("built/assets/data/graph");
     if runtime_graph_dir.is_dir() {
         write_ctbnbdl_bundles_to_dir(
             &runtime_graph_dir,
-            &active_bundles,
+            &sets.active_bundles,
             true,
         )?;
     }
@@ -1220,7 +1299,7 @@ pub fn compile_nodes_slice_to_ctbnbdl_with_write_guard(
     if staged_history_dir.is_dir() {
         write_ctbnbdl_bundles_to_dir(
             &staged_history_dir,
-            &inactive_bundles,
+            &sets.history_bundles,
             true,
         )?;
     }

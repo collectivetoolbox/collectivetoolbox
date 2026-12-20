@@ -603,50 +603,29 @@ pub(crate) fn try_synthesize_pending_for_bundle_format_refresh(
     }
 
     let framing = resolve_ctbnbdl_framing_dcs_from_nodes(&disk_nodes)?;
-    let unsplit_bundles =
-        encode_nodes_to_ctbnbdl_bundles_with_limits_and_most_recent(
-            &disk_nodes,
-            framing,
-            MAX_NODES_PER_BUNDLE,
-            MAX_BYTES_PER_BUNDLE,
-            None,
-        )?;
-    let most_recent_node_id = disk_nodes.iter().map(|n| n.id).max();
-    let (active_nodes, inactive_nodes) =
-        partition_active_and_inactive_nodes_with(&disk_nodes, framing);
-    let active_bundles =
-        encode_nodes_to_ctbnbdl_bundles_with_limits_and_most_recent(
-            &active_nodes,
-            framing,
-            MAX_NODES_PER_BUNDLE,
-            MAX_BYTES_PER_BUNDLE,
-            most_recent_node_id,
-        )?;
-    let inactive_bundles =
-        encode_nodes_to_ctbnbdl_bundles_with_limits_and_most_recent(
-            &inactive_nodes,
-            framing,
-            MAX_NODES_PER_BUNDLE,
-            MAX_BYTES_PER_BUNDLE,
-            most_recent_node_id,
-        )?;
+    let sets = encode_all_graph_bundle_sets_with_limits(
+        &disk_nodes,
+        framing,
+        MAX_NODES_PER_BUNDLE,
+        MAX_BYTES_PER_BUNDLE,
+    )?;
 
     let mut canonical_unsplit_sha = BTreeMap::new();
-    for (first_id, bytes) in &unsplit_bundles {
+    for (first_id, bytes) in &sets.unsplit_bundles {
         canonical_unsplit_sha.insert(
             format_chunk_bundle_filename(*first_id),
             sha256_bytes_hex(bytes),
         );
     }
     let mut canonical_active_sha = BTreeMap::new();
-    for (first_id, bytes) in &active_bundles {
+    for (first_id, bytes) in &sets.active_bundles {
         canonical_active_sha.insert(
             format_chunk_bundle_filename(*first_id),
             sha256_bytes_hex(bytes),
         );
     }
     let mut canonical_history_sha = BTreeMap::new();
-    for (first_id, bytes) in &inactive_bundles {
+    for (first_id, bytes) in &sets.history_bundles {
         canonical_history_sha.insert(
             format_chunk_bundle_filename(*first_id),
             sha256_bytes_hex(bytes),
@@ -655,8 +634,11 @@ pub(crate) fn try_synthesize_pending_for_bundle_format_refresh(
 
     let bundles_dir = bundles_dir_for_graph_dir(&graph_dir);
     let disk_unsplit_sha = compute_bundle_dir_sha256s(&bundles_dir)?;
+    let checksums_missing = framing.previous_section_digest.is_some()
+        && !checksums_dir_for_graph_dir(&graph_dir).is_dir();
 
-    if canonical_unsplit_sha == last_committed.unsplit_bundles_sha256
+    if !checksums_missing
+        && canonical_unsplit_sha == last_committed.unsplit_bundles_sha256
         && disk_unsplit_sha == canonical_unsplit_sha
         && canonical_active_sha == last_committed.active_bundles_sha256
         && canonical_history_sha == last_committed.history_bundles_sha256
