@@ -499,7 +499,7 @@ pub fn ctbnodes_to_dcmstring_with_options(
         best_effort: permissive,
     };
     let (doc, dcmm_log) =
-        crate::dcmm2_to_dcmstring_with_options(&raw_dcmm2, &opts)?;
+        crate::dcmm3_to_dcmstring_with_options(&raw_dcmm2, &opts)?;
     for w in dcmm_log.get_warnings() {
         log.warn(&w);
     }

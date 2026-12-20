@@ -1010,7 +1010,7 @@ mod tests {
             &DcConversionOptions::default(),
         )
         .expect("convert dcmm");
-        assert_eq!(res.detected_format, FormatId::DcMixed2);
+        assert_eq!(res.detected_format, FormatId::DcMixed3);
         assert_eq!(res.document.as_bytes(), bytes);
 
         let export = convert_dcmstring_to_bytes(
@@ -1361,7 +1361,7 @@ mod tests {
             &DcExportOptions::default(),
         )
         .expect("cscarchive export");
-        assert!(arch_out.bytes.starts_with(b"CTBCSCA\x02"));
+        assert!(arch_out.bytes.starts_with(b"CTBCSCA\x03"));
         let arch_in = convert_bytes_to_dcmstring(
             &arch_out.bytes,
             Some("test.cscarchive"),
