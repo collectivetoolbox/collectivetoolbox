@@ -25,6 +25,18 @@
 #include "dctf.h"
 #include "graph.h"
 
+typedef struct memo_entry {
+    unsigned char kind; /* 1 = 1939-query, 2 = 1940-sub */
+    unsigned long hash;
+    unsigned char *a;
+    size_t a_len;
+    unsigned char *b;
+    size_t b_len;
+    unsigned char *val;
+    size_t val_len;
+    struct memo_entry *next;
+} memo_entry_t;
+
 typedef struct {
     const graph_t *graph;
     int verbose;          /* --trace / -v */
@@ -50,6 +62,12 @@ typedef struct {
     int depth;
     unsigned long total_steps;
     unsigned long total_yields;
+
+    /* Memoization cache for immutable 1939-query and 1940-sub calls */
+    memo_entry_t **memo_buckets;
+    size_t memo_nbuckets;
+    unsigned long memo_hits;
+    unsigned long memo_misses;
 } dc_host_t;
 
 void host_init(dc_host_t *h, const graph_t *g);

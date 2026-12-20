@@ -159,6 +159,124 @@ static int is_error_frame(const cp_t *cps, size_t len) {
     return 0;
 }
 
+static unsigned long memo_hash(unsigned char kind,
+                               const unsigned char *a, size_t a_len,
+                               const unsigned char *b, size_t b_len) {
+    unsigned long h;
+    size_t i;
+    h = 2166136261UL;
+    h ^= (unsigned long)kind;
+    h *= 16777619UL;
+    for (i = 0; i < a_len; i++) {
+        h ^= (unsigned long)a[i];
+        h *= 16777619UL;
+    }
+    h ^= 0xffUL;
+    h *= 16777619UL;
+    for (i = 0; i < b_len; i++) {
+        h ^= (unsigned long)b[i];
+        h *= 16777619UL;
+    }
+    return h;
+}
+
+static void memo_free(dc_host_t *h) {
+    size_t i;
+    if (!h->memo_buckets) return;
+    for (i = 0; i < h->memo_nbuckets; i++) {
+        memo_entry_t *e = h->memo_buckets[i];
+        while (e) {
+            memo_entry_t *next = e->next;
+            free(e->a);
+            free(e->b);
+            free(e->val);
+            free(e);
+            e = next;
+        }
+    }
+    free(h->memo_buckets);
+    h->memo_buckets = NULL;
+    h->memo_nbuckets = 0;
+}
+
+static int memo_lookup(dc_host_t *h, unsigned char kind,
+                       const unsigned char *a, size_t a_len,
+                       const unsigned char *b, size_t b_len,
+                       bytebuf_t *out) {
+    unsigned long hash;
+    size_t idx;
+    memo_entry_t *e;
+    if (!h->memo_buckets || h->memo_nbuckets == 0) return 0;
+    hash = memo_hash(kind, a, a_len, b, b_len);
+    idx = (size_t)(hash % h->memo_nbuckets);
+    for (e = h->memo_buckets[idx]; e; e = e->next) {
+        if (e->kind == kind && e->hash == hash &&
+            e->a_len == a_len && e->b_len == b_len &&
+            (a_len == 0 || memcmp(e->a, a, a_len) == 0) &&
+            (b_len == 0 || memcmp(e->b, b, b_len) == 0)) {
+            bb_clear(out);
+            if (e->val_len > 0 && bb_append(out, e->val, e->val_len) != 0) {
+                return -1;
+            }
+            h->memo_hits++;
+            return 1;
+        }
+    }
+    h->memo_misses++;
+    return 0;
+}
+
+static void memo_insert(dc_host_t *h, unsigned char kind,
+                        const unsigned char *a, size_t a_len,
+                        const unsigned char *b, size_t b_len,
+                        const unsigned char *val, size_t val_len) {
+    unsigned long hash;
+    size_t idx;
+    memo_entry_t *e;
+    if (!h->memo_buckets) {
+        h->memo_nbuckets = 1024;
+        h->memo_buckets = (memo_entry_t **)calloc(h->memo_nbuckets, sizeof(memo_entry_t *));
+        if (!h->memo_buckets) {
+            h->memo_nbuckets = 0;
+            return;
+        }
+    }
+    hash = memo_hash(kind, a, a_len, b, b_len);
+    idx = (size_t)(hash % h->memo_nbuckets);
+    for (e = h->memo_buckets[idx]; e; e = e->next) {
+        if (e->kind == kind && e->hash == hash &&
+            e->a_len == a_len && e->b_len == b_len &&
+            (a_len == 0 || memcmp(e->a, a, a_len) == 0) &&
+            (b_len == 0 || memcmp(e->b, b, b_len) == 0)) {
+            return;
+        }
+    }
+    e = (memo_entry_t *)calloc(1, sizeof(memo_entry_t));
+    if (!e) return;
+    e->kind = kind;
+    e->hash = hash;
+    e->a_len = a_len;
+    e->b_len = b_len;
+    e->val_len = val_len;
+    if (a_len > 0) {
+        e->a = (unsigned char *)malloc(a_len);
+        if (!e->a) { free(e); return; }
+        memcpy(e->a, a, a_len);
+    }
+    if (b_len > 0) {
+        e->b = (unsigned char *)malloc(b_len);
+        if (!e->b) { free(e->a); free(e); return; }
+        memcpy(e->b, b, b_len);
+    }
+    if (val_len > 0) {
+        e->val = (unsigned char *)malloc(val_len);
+        if (!e->val) { free(e->a); free(e->b); free(e); return; }
+        memcpy(e->val, val, val_len);
+    }
+    e->next = h->memo_buckets[idx];
+    h->memo_buckets[idx] = e;
+}
+
 static int host_run_wasm_module(dc_host_t *h,
                                 const char *label,
                                 wasm_module *mod,
@@ -240,6 +358,7 @@ static int service_request(dc_host_t *h,
     } else if (p < req_cps.len && cp_is_short(req_cps.data[p], &n) && n == 1940UL) {
         /* 1940 module string(input) -> string(output) */
         size_t mp;
+        size_t mod_end;
         int depth;
         cpbuf_t sub_in;
         bytebuf_t sub_in_bytes;
@@ -256,20 +375,58 @@ static int service_request(dc_host_t *h,
                 mp++;
             }
         }
+        mod_end = mp;
         cb_init(&sub_in);
         bb_init(&sub_in_bytes);
         bb_init(&sub_out_bytes);
         cb_init(&sub_out_cps);
 
         if (dc_read_string(req_cps.data, req_cps.len, &mp, &sub_in) == 0 &&
-            dctf_encode_all(sub_in.data, sub_in.len, &sub_in_bytes) == 0 &&
-            host_run_wasm_source(h, "1940-sub", req_cps.data + p + 1,
-                                 (mp - (p + 1)), sub_in_bytes.data, sub_in_bytes.len,
-                                 &sub_out_bytes) == 0 &&
-            dctf_decode_all(sub_out_bytes.data, sub_out_bytes.len, &sub_out_cps) == 0 &&
-            dc_write_string(sub_out_cps.data, sub_out_cps.len, &resp_cps) == 0 &&
-            dctf_encode_all(resp_cps.data, resp_cps.len, reply_bytes) == 0) {
-            rc = 0;
+            dctf_encode_all(sub_in.data, sub_in.len, &sub_in_bytes) == 0) {
+            bytebuf_t sub_wasm;
+            int sub_has_yield = 0;
+            unsigned long sub_data_end = 32UL;
+            bb_init(&sub_wasm);
+            if (dc_assemble_wasm(req_cps.data + p + 1, mod_end - (p + 1),
+                                 &sub_wasm, &sub_has_yield, &sub_data_end,
+                                 h->verbose) == 0) {
+                int mrc = 0;
+                if (!h->interactive) {
+                    mrc = memo_lookup(h, 2, sub_wasm.data, sub_wasm.len,
+                                      sub_in_bytes.data, sub_in_bytes.len,
+                                      &sub_out_bytes);
+                }
+                if (mrc == 1) {
+                    if (h->verbose) {
+                        fprintf(stderr, "[memo] hit 1940-sub (%lu wasm, %lu in -> %lu out)\n",
+                                (unsigned long)sub_wasm.len,
+                                (unsigned long)sub_in_bytes.len,
+                                (unsigned long)sub_out_bytes.len);
+                    }
+                    if (dctf_decode_all(sub_out_bytes.data, sub_out_bytes.len, &sub_out_cps) == 0 &&
+                        dc_write_string(sub_out_cps.data, sub_out_cps.len, &resp_cps) == 0 &&
+                        dctf_encode_all(resp_cps.data, resp_cps.len, reply_bytes) == 0) {
+                        rc = 0;
+                    }
+                } else if (mrc == 0 &&
+                           host_run_wasm_binary(h, "1940-sub",
+                                                sub_wasm.data, sub_wasm.len,
+                                                sub_data_end,
+                                                sub_in_bytes.data, sub_in_bytes.len,
+                                                &sub_out_bytes) == 0) {
+                    if (!h->interactive) {
+                        memo_insert(h, 2, sub_wasm.data, sub_wasm.len,
+                                    sub_in_bytes.data, sub_in_bytes.len,
+                                    sub_out_bytes.data, sub_out_bytes.len);
+                    }
+                    if (dctf_decode_all(sub_out_bytes.data, sub_out_bytes.len, &sub_out_cps) == 0 &&
+                        dc_write_string(sub_out_cps.data, sub_out_cps.len, &resp_cps) == 0 &&
+                        dctf_encode_all(resp_cps.data, resp_cps.len, reply_bytes) == 0) {
+                        rc = 0;
+                    }
+                }
+            }
+            bb_free(&sub_wasm);
         }
         cb_free(&sub_in);
         bb_free(&sub_in_bytes);
@@ -280,11 +437,23 @@ static int service_request(dc_host_t *h,
         if (h->no_active_query) {
             fprintf(stderr, "host error: 1939 requested but --no-active-query set\n");
         } else if (host_ensure_active_query(h) == 0) {
-            rc = host_run_wasm_module(h, "1939-query",
-                                      (wasm_module *)h->active_query_mod,
-                                      256UL,
-                                      req_bytes, req_len,
-                                      reply_bytes);
+            int mrc = 0;
+            if (!h->interactive) {
+                mrc = memo_lookup(h, 1, req_bytes, req_len, NULL, 0, reply_bytes);
+            }
+            if (mrc == 1) {
+                rc = 0;
+            } else if (mrc == 0) {
+                rc = host_run_wasm_module(h, "1939-query",
+                                          (wasm_module *)h->active_query_mod,
+                                          256UL,
+                                          req_bytes, req_len,
+                                          reply_bytes);
+                if (rc == 0 && !h->interactive) {
+                    memo_insert(h, 1, req_bytes, req_len, NULL, 0,
+                                reply_bytes->data, reply_bytes->len);
+                }
+            }
         }
     } else if (h->has_default_answer) {
         rc = bb_append(reply_bytes, h->default_answer.data, h->default_answer.len);
@@ -390,6 +559,11 @@ void host_init(dc_host_t *h, const graph_t *g) {
 }
 
 void host_free(dc_host_t *h) {
+    if (h->verbose) {
+        fprintf(stderr, "[memo] hits=%lu misses=%lu\n",
+                h->memo_hits, h->memo_misses);
+    }
+    memo_free(h);
     bb_free(&h->default_answer);
     bb_free(&h->active_query_wasm);
     free(h->active_query_mod);
@@ -712,6 +886,11 @@ int host_ensure_active_query(dc_host_t *h) {
 
         if (host_run_wasm_binary(h, "boot-bundler", bundler_wasm.data, bundler_wasm.len,
                                  b_end, wrap_bytes.data, wrap_bytes.len, &bundled) == 0) {
+            if (!h->interactive) {
+                memo_insert(h, 2, bundler_wasm.data, bundler_wasm.len,
+                            wrap_bytes.data, wrap_bytes.len,
+                            bundled.data, bundled.len);
+            }
             if (h->verbose) {
                 cpbuf_t bdbg;
                 cb_init(&bdbg);
@@ -725,6 +904,11 @@ int host_ensure_active_query(dc_host_t *h) {
             }
             if (host_run_wasm_binary(h, "boot-compiler", compiler_wasm.data, compiler_wasm.len,
                                      c_end, bundled.data, bundled.len, &compiled_bytes) == 0) {
+                if (!h->interactive) {
+                    memo_insert(h, 2, compiler_wasm.data, compiler_wasm.len,
+                                bundled.data, bundled.len,
+                                compiled_bytes.data, compiled_bytes.len);
+                }
                 if (dctf_decode_all(compiled_bytes.data, compiled_bytes.len, &compiled_cps) != 0) {
                     size_t k;
                     fprintf(stderr, "[boot] compiler(f%lu) dctf_decode_all FAILED (len=%lu) head:",
