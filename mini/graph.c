@@ -313,6 +313,7 @@ int graph_load_file(graph_t *g, const char *path, int verbose) {
     size_t pos;
     size_t i;
     int found_magic;
+    int is_v4;
     size_t before;
     cpbuf_t scratch;
 
@@ -344,22 +345,20 @@ int graph_load_file(graph_t *g, const char *path, int verbose) {
     /* Find and skip 29-byte magic header (v4 or legacy v3) */
     pos = 0;
     found_magic = 0;
-    {
-        int is_v4 = 0;
-        if (len >= 29) {
-            for (i = 0; i + 29 <= len; i++) {
-                if (memcmp(buf + i, CTB_MAGIC_V4, 29) == 0) {
-                    pos = i + 29;
-                    found_magic = 1;
-                    is_v4 = 1;
-                    break;
-                }
-                if (memcmp(buf + i, CTB_MAGIC_V3, 29) == 0) {
-                    pos = i + 29;
-                    found_magic = 1;
-                    is_v4 = 0;
-                    break;
-                }
+    is_v4 = 0;
+    if (len >= 29) {
+        for (i = 0; i + 29 <= len; i++) {
+            if (memcmp(buf + i, CTB_MAGIC_V4, 29) == 0) {
+                pos = i + 29;
+                found_magic = 1;
+                is_v4 = 1;
+                break;
+            }
+            if (memcmp(buf + i, CTB_MAGIC_V3, 29) == 0) {
+                pos = i + 29;
+                found_magic = 1;
+                is_v4 = 0;
+                break;
             }
         }
     }
