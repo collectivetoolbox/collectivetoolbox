@@ -782,7 +782,7 @@ v/b/has254Indented l/dc/cs
 
         let err_top_immu = parse_module("immu u32/x u32:1.\n")
             .expect_err("top-level immu must fail as local-block-only");
-        assert!(err_top_immu.to_string().contains("only valid inside"));
+        assert!(err_top_immu.to_string().contains("local-block-only"));
 
         let err_top_const = parse_module("const v/u32/f u32/a } u32/a.\n")
             .expect_err("top-level const v/... must remain disallowed");
