@@ -112,11 +112,11 @@ struct ValidatedCustomer {
     LegacyCustomerNumber $legacyId;
     s $name;
     s $normalizedName;
-    s $address;
+    Patch/<s> $addressPatch;
     PostalCode $postcode;
     RegionCode $region;
-    ExternalValue/<AccountStatus> $status;
-    Sensitive/<s> $taxId;
+    option/<ExternalValue/<AccountStatus>> $status;
+    option/<Sensitive/<s>> $taxId;
     FieldPresence/<s> $parentVatId;
     Usd $legacyBalance;
     Date $effectiveFrom;
@@ -128,10 +128,10 @@ struct ErpCustomerLedgerRow {
     Node $entityNode;
     ErpCustomerNumber $id;
     s $name;
-    s $address;
+    option/<s> $address;
     PostalCode $postcode;
     RegionCode $region;
-    Sensitive/<s> $taxId;
+    option/<Sensitive/<s>> $taxId;
     Usd $erpBalance;
     bool $isPreferred;
 }
@@ -195,23 +195,32 @@ link CustomerEntityLink over ValidatedCustomer, ErpCustomerLedgerRow {
     compare {
         exact(&left.taxId, &right.taxId) weight 80 conflictWeight -90;
         similarName(&left.normalizedName, &right.name) weight 25;
-        similarAddress(&left.address, &right.address) weight 20;
+        similarAddress(
+            patchToOption(&left.addressPatch),
+            &right.address
+        ) weight 20;
     }
 }
 
 // Declarative schema `mapping` from confirmed `(ValidatedCustomer, ERP)`
 // matches onto ERP ledger rows, preserving the authoritative ERP `entityNode`,
-// `ErpCustomerNumber`, and `isPreferred` tier from `$source.right`.
+// `ErpCustomerNumber`, `isPreferred`, and any `Unchanged` optional fields.
 mapping ConfirmedMatch/<ValidatedCustomer, ErpCustomerLedgerRow>
     to ErpCustomerLedgerRow
 {
     entityNode  = $source.right.entityNode;
     id          = $source.right.id;
     name        = $source.left.name;
-    address     = $source.left.address;
+    address     = applyOptionPatch(
+        &$source.right.address,
+        &$source.left.addressPatch
+    );
     postcode    = $source.left.postcode;
     region      = $source.left.region;
-    taxId       = $source.left.taxId;
+    taxId       = match (&$source.left.taxId) {
+        some($t) => some($t.copy()),
+        none => $source.right.taxId
+    };
     erpBalance  = $source.left.legacyBalance;
     isPreferred = $source.right.isPreferred;
 }
@@ -314,36 +323,121 @@ fn parseLegacyCustomerNumberCell(
     };
 }
 
-// Parses an external lifecycle status losslessly into `ExternalValue` so new
-// upstream status codes survive import/export without dropping whole records.
-fn parseExternalStatusCell(
+// Projects a `Patch/<s>` onto `option/<s>` for onboarding and missing-safe
+// linkage (`Unchanged` and `Clear` both yield `none` without a prior row).
+fn patchToOption(Patch/<s> &p): option/<s> halts {
+    return match (&p) {
+        Patch::Set($v) => some($v.copy()),
+        Patch::Unchanged, Patch::Clear => none
+    };
+}
+
+// Applies a `Patch/<s>` against an existing `option/<s>` field so `Unchanged`
+// preserves the authoritative ERP value during reconciliation and patching.
+fn applyOptionPatch(
+    option/<s> &existing,
+    Patch/<s> &patch
+): option/<s> halts {
+    return match (&patch) {
+        Patch::Unchanged => &existing.copy(),
+        Patch::Clear => none,
+        Patch::Set($v) => some($v.copy())
+    };
+}
+
+// Parses an optional street-address cell into `Patch/<s>` so `Missing` leaves
+// an existing ERP address `Unchanged`, `Blank` emits `Clear`, and `Invalid`
+// reports a structured `ImportIssue`.
+fn parseStreetAddressPatchCell(
+    Node $doc,
+    u64 $rowIdx,
     Cell/<s> &cell
-): result/<ExternalValue/<AccountStatus>, ImportIssue> halts {
+): result/<Patch/<s>, ImportIssue> {
     return match (&cell) {
+        Cell::Missing => ok(Patch::Unchanged),
+        Cell::Blank => ok(Patch::Clear),
+        Cell::Value($raw) => ok(Patch::Set(normalizeAddress($raw))),
+        Cell::Invalid(_) => err(makeRowIssue(
+            $doc,
+            $rowIdx,
+            "streetAddress",
+            "INVALID_ADDRESS_CELL",
+            "Street address cell could not be decoded",
+            none
+        ))
+    };
+}
+
+// Parses an optional `Sensitive/<s>` tax ID cell, keeping `Missing`/`Blank` as
+// `none` and surfacing `Invalid` cells rather than fabricating `""`.
+fn parseOptionalTaxIdCell(
+    Node $doc,
+    u64 $rowIdx,
+    Cell/<s> &cell
+): result/<option/<Sensitive/<s>>, ImportIssue> halts {
+    return match (&cell) {
+        Cell::Missing, Cell::Blank => ok(none),
+        Cell::Value($raw) => ok(some(Sensitive::wrap($raw))),
+        Cell::Invalid(_) => err(makeRowIssue(
+            $doc,
+            $rowIdx,
+            "taxId",
+            "INVALID_TAX_ID_CELL",
+            "Tax ID cell could not be decoded",
+            none
+        ))
+    };
+}
+
+// Parses an external lifecycle status losslessly into `ExternalValue` so new
+// upstream status codes survive import/export without fabricating `""` on
+// missing or invalid cells.
+fn parseExternalStatusCell(
+    Node $doc,
+    u64 $rowIdx,
+    Cell/<s> &cell
+): result/<option/<ExternalValue/<AccountStatus>>, ImportIssue> halts {
+    return match (&cell) {
+        Cell::Missing, Cell::Blank => ok(none),
         Cell::Value($raw) => match ($raw) {
-            "ACTIVE" => ok(ExternalValue::Known(AccountStatus::Active)),
-            "HOLD"   => ok(ExternalValue::Known(AccountStatus::OnHold)),
-            "CLOSED" => ok(ExternalValue::Known(AccountStatus::Closed)),
-            else     => ok(ExternalValue::Unknown($raw))
+            "ACTIVE" => ok(some(ExternalValue::Known(AccountStatus::Active))),
+            "HOLD"   => ok(some(ExternalValue::Known(AccountStatus::OnHold))),
+            "CLOSED" => ok(some(ExternalValue::Known(AccountStatus::Closed))),
+            else     => ok(some(ExternalValue::Unknown($raw)))
         },
-        else => ok(ExternalValue::Unknown(""))
+        Cell::Invalid(_) => err(makeRowIssue(
+            $doc,
+            $rowIdx,
+            "statusText",
+            "INVALID_STATUS_CELL",
+            "Account status cell could not be decoded",
+            none
+        ))
     };
 }
 
 // Distinguishes `Known`, `Unknown` ("?"), and `NotApplicable` ("N/A") parent
-// VAT attributes via `FieldPresence/<s >`.
+// VAT attributes via `FieldPresence/<s>`, rejecting malformed raw cells.
 fn parseParentVatPresence(
+    Node $doc,
+    u64 $rowIdx,
     Cell/<s> &cell
 ): result/<FieldPresence/<s>, ImportIssue> halts {
     return match (&cell) {
-        Cell::Missing => ok(FieldPresence::Unknown),
-        Cell::Blank => ok(FieldPresence::Unknown),
+        Cell::Missing, Cell::Blank => ok(FieldPresence::Unknown),
         Cell::Value($raw) => match ($raw) {
             "N/A" => ok(FieldPresence::NotApplicable),
             "?"   => ok(FieldPresence::Unknown),
             else  => ok(FieldPresence::Known($raw))
         },
-        Cell::Invalid($bad) => ok(FieldPresence::Unknown)
+        Cell::Invalid(_) => err(makeRowIssue(
+            $doc,
+            $rowIdx,
+            "parentVatId",
+            "INVALID_PARENT_VAT_CELL",
+            "Parent VAT cell could not be decoded",
+            none
+        ))
     };
 }
 
@@ -504,14 +598,6 @@ fn validateLegacyCustomerRow(
     Node $rowNode,
     RawLegacyCustomerRow &raw
 ): Validation/<ValidatedCustomer, ImportIssue> {
-    immu s $normAddr = match (&raw.streetAddress) {
-        Cell::Value($a) => normalizeAddress($a),
-        else => ""
-    };
-    immu Sensitive/<s> $maskedTax = match (&raw.taxId) {
-        Cell::Value($t) => Sensitive::wrap($t),
-        else => Sensitive::wrap("")
-    };
     immu s $preNormName = match (&raw.displayName) {
         Cell::Value($n) => normalizeName($n),
         else => ""
@@ -533,12 +619,16 @@ fn validateLegacyCustomerRow(
             ),
             name: parseCustomerNameCell($doc, $idx, &raw.displayName),
             normalizedName: ok($preNormName),
-            address: ok($normAddr),
+            addressPatch: parseStreetAddressPatchCell(
+                $doc,
+                $idx,
+                &raw.streetAddress
+            ),
             postcode: parsePostalCell($doc, $idx, &raw.postalCode),
             region: parseRegionCell($doc, $idx, &raw.regionCode),
-            status: parseExternalStatusCell(&raw.statusText),
-            taxId: ok($maskedTax),
-            parentVatId: parseParentVatPresence(&raw.parentVatId),
+            status: parseExternalStatusCell($doc, $idx, &raw.statusText),
+            taxId: parseOptionalTaxIdCell($doc, $idx, &raw.taxId),
+            parentVatId: parseParentVatPresence($doc, $idx, &raw.parentVatId),
             legacyBalance: parseUsdBalanceCell(
                 $doc,
                 $idx,
@@ -607,14 +697,18 @@ fn computeBitemporalInvoiceAdjustment(
 fn buildBalanceUpdatePatch(
     ValidatedCustomer &incoming
 ): PatchOf/<ErpCustomerLedgerRow> halts {
+    immu Patch/<Sensitive/<s>> $taxPatch = match (&incoming.taxId) {
+        some($t) => Patch::Set($t.copy()),
+        none => Patch::Unchanged
+    };
     return PatchOf/<ErpCustomerLedgerRow>(
         entityNode: Patch::Unchanged,
         id: Patch::Unchanged,
         name: Patch::Unchanged,
-        address: Patch::Set(&incoming.address.copy()),
+        address: &incoming.addressPatch.copy(),
         postcode: Patch::Set(&incoming.postcode),
         region: Patch::Unchanged,
-        taxId: Patch::Unchanged,
+        taxId: $taxPatch,
         erpBalance: Patch::Set(&incoming.legacyBalance),
         isPreferred: Patch::Unchanged
     );
@@ -630,7 +724,7 @@ fn mintOnboardingErpRow(
         entityNode: &newCust.sourceRowNode,
         id: $mintedId,
         name: &newCust.name.copy(),
-        address: &newCust.address.copy(),
+        address: patchToOption(&newCust.addressPatch),
         postcode: &newCust.postcode,
         region: &newCust.region,
         taxId: &newCust.taxId.copy(),
@@ -893,7 +987,7 @@ test enterpriseWorkflow {
             );
             assertEq(
                 $cust.status,
-                ExternalValue::Unknown("FUTURE_ERP_V9_STATE")
+                some(ExternalValue::Unknown("FUTURE_ERP_V9_STATE"))
             );
             assertEq($cust.parentVatId, FieldPresence::Unknown);
             assertEq($cust.intakeIsoWeek.week, 1);
@@ -901,6 +995,30 @@ test enterpriseWorkflow {
                 CustomerDiscountRules(true, $cust.legacyBalance),
                 RateFraction(0.1500d)
             );
+        }
+    }
+
+    // `Cell::Missing` on `streetAddress` preserves `Patch::Unchanged` (never
+    // overwriting existing ERP addresses with `""`), while `Cell::Blank`
+    // emits `Patch::Clear`.
+    let RawLegacyCustomerRow $missingAddrRow = $goodRow.copy();
+    $missingAddrRow.streetAddress = Cell::Missing;
+    match (validateLegacyCustomerRow($mockDoc, &missingAddrRow)) {
+        Validation::Invalid(_) => fault,
+        Validation::Valid($custMissingAddr) => {
+            immu PatchOf/<ErpCustomerLedgerRow> $p =
+                buildBalanceUpdatePatch(&custMissingAddr);
+            assertEq($p.address, Patch::Unchanged);
+        }
+    }
+    let RawLegacyCustomerRow $blankAddrRow = $goodRow.copy();
+    $blankAddrRow.streetAddress = Cell::Blank;
+    match (validateLegacyCustomerRow($mockDoc, &blankAddrRow)) {
+        Validation::Invalid(_) => fault,
+        Validation::Valid($custBlankAddr) => {
+            immu PatchOf/<ErpCustomerLedgerRow> $p =
+                buildBalanceUpdatePatch(&custBlankAddr);
+            assertEq($p.address, Patch::Clear);
         }
     }
 

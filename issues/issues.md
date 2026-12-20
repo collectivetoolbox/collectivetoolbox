@@ -276,35 +276,6 @@ Maybe it could print the surrounding area, like Rust does.
 11. Enterprise programming: excellent abstractions, but several fixture footguns
 
 This is worth examining closely because example programs often become the de facto language tutorial.
-11.3 Missing addresses can overwrite real addresses
-
-The validation function currently contains:
-em3
-
-const s $normAddr = match (&raw.streetAddress) {
-    Cell::Value($a) => normalizeAddress($a),
-    else => ""
-};
-
-The patch subsequently does:
-em3
-
-address: Patch::Set(&incoming.address.copy()),
-
-So a missing, blank or invalid source address can overwrite an existing address with an empty string.
-
-This is exactly what your otherwise excellent Cell, FieldPresence and Patch distinctions are designed to prevent.
-
-The validated representation needs to retain enough information to determine whether the original source actually authorized a change.
-
-For example:
-Incoming cell	Possible patch policy
-Missing	Unchanged
-Blank	Clear or Set(""), according to schema
-Invalid	Validation issue
-Value	Set(normalizedValue)
-
-The same criticism applies, to a lesser extent, to converting invalid VAT cells to FieldPresence::Unknown and missing/invalid external statuses to ExternalValue::Unknown("").
 11.4 Dynamic currency can lose its currency identity
 
 In computeBitemporalInvoiceAdjustment:
