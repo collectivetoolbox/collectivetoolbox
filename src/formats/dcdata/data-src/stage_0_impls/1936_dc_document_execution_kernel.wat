@@ -539,58 +539,80 @@
                 (set $i (i32.add $i 1))))))
         (br $lp))))
 
-  ;; Copies `[$src .. $src + $len)` into a fresh pure-DcTF `$buf`, converting any `DcMixed2`
-  ;; direct binary frames (`Dc 203` + type `{0, 2, 3}`) into `Dc 203 .. Dc 204` Base64 Dcs.
+  ;; Copies `[$src .. $src + $len)` into a fresh pure-DcTF `$buf`, tracking `Dc 255`
+  ;; escapes and converting any `DcMixed3` (`0x80, 0x82, 0x83`) or legacy `DcMixed2`
+  ;; (`0, 2, 3`) direct binary frames after unescaped `Dc 203` into `Dc 203 .. Dc 204`
+  ;; Base64 Dcs. Handling legacy `DcMixed2` frames here keeps host runtimes free of
+  ;; pin-aware mailbox translation branches.
   (func $normalize_dcmixed_to_dctf (param $src i32) (param $len i32) (result i32)
-    (local $out   i32)
-    (local $p     i32)
-    (local $end   i32)
-    (local $step  i32)
-    (local $tb    i32)
-    (local $dlen  i32)
-    (local $mlen  i32)
+    (local $out     i32)
+    (local $p       i32)
+    (local $end     i32)
+    (local $step    i32)
+    (local $tb      i32)
+    (local $tb_norm i32)
+    (local $dlen    i32)
+    (local $mlen    i32)
+    (local $escaped i32)
     (set $out (call $buf_new (i32.add $len 64)))
     (set $p $src)
     (set $end (i32.add $src $len))
+    (set $escaped 0)
     (block $done
       (loop $lp
         (br_if $done (i32.ge_u $p $end))
         (set $step (call $decode_dctf_u64 $p $end))
         (when (i32.eqz $step) (unreachable))
-        (if
-          (i32.and
-            (i64.eq $ret_tok (i64.const $DC_START_ENCAP_BINARY))
-            (i32.lt_u (i32.add $p $step) $end))
+        (if $escaped
           (then
-            (set $tb (i32.load8_u (i32.add $p $step)))
-            (if (i32.or (i32.eqz $tb) (i32.or (i32.eq $tb 2) (i32.eq $tb 3)))
-              (then
-                (call $buf_push_bytes $out $p $step)
-                (set $p (i32.add (i32.add $p $step) 1))
-                (when (i32.gt_u (i32.add $p 16) $end) (unreachable))
-                (set $dlen (call $read_be_u128_u32 $p))
-                (call $encode_dc_num_u32 $out $dlen)
-                (set $p (i32.add $p 16))
-                (when (i32.eq $tb 2)
-                  (when (i32.gt_u (i32.add $p 16) $end) (unreachable))
-                  (set $mlen (call $read_be_u128_u32 $p))
-                  (set $p (i32.add $p 16))
-                  (when (i32.gt_u (i32.add $p $mlen) $end) (unreachable))
-                  (call $buf_push_bytes $out $p $mlen)
-                  (set $p (i32.add $p $mlen)))
-                (when (i32.eq $tb 3)
-                  (when (i32.gt_u (i32.add $p 32) $end) (unreachable))
-                  (set $p (i32.add $p 32)))
-                (when (i32.gt_u (i32.add $p $dlen) $end) (unreachable))
-                (call $encode_b64_dcs $out $p $dlen)
-                (set $p (i32.add $p $dlen))
-                (call $encode_dctf_u64 $out (i64.const $DC_END_ENCAP_BINARY)))
-              (else
-                (call $buf_push_bytes $out $p $step)
-                (set $p (i32.add $p $step)))))
-          (else
+            (set $escaped 0)
             (call $buf_push_bytes $out $p $step)
-            (set $p (i32.add $p $step))))
+            (set $p (i32.add $p $step)))
+          (else
+            (if (i64.eq $ret_tok (i64.const $DC_ESCAPE))
+              (then
+                (set $escaped 1)
+                (call $buf_push_bytes $out $p $step)
+                (set $p (i32.add $p $step)))
+              (else
+                (if
+                  (i32.and
+                    (i64.eq $ret_tok (i64.const $DC_START_ENCAP_BINARY))
+                    (i32.lt_u (i32.add $p $step) $end))
+                  (then
+                    (set $tb (i32.load8_u (i32.add $p $step)))
+                    (set $tb_norm (i32.and $tb 127))
+                    (if
+                      (i32.and
+                        (i32.or (i32.lt_u $tb 5) (i32.eq (i32.and $tb 192) 128))
+                        (i32.or (i32.eqz $tb_norm) (i32.or (i32.eq $tb_norm 2) (i32.eq $tb_norm 3))))
+                      (then
+                        (call $buf_push_bytes $out $p $step)
+                        (set $p (i32.add (i32.add $p $step) 1))
+                        (when (i32.gt_u (i32.add $p 16) $end) (unreachable))
+                        (set $dlen (call $read_be_u128_u32 $p))
+                        (call $encode_dc_num_u32 $out $dlen)
+                        (set $p (i32.add $p 16))
+                        (when (i32.eq $tb_norm 2)
+                          (when (i32.gt_u (i32.add $p 16) $end) (unreachable))
+                          (set $mlen (call $read_be_u128_u32 $p))
+                          (set $p (i32.add $p 16))
+                          (when (i32.gt_u (i32.add $p $mlen) $end) (unreachable))
+                          (call $buf_push_bytes $out $p $mlen)
+                          (set $p (i32.add $p $mlen)))
+                        (when (i32.eq $tb_norm 3)
+                          (when (i32.gt_u (i32.add $p 32) $end) (unreachable))
+                          (set $p (i32.add $p 32)))
+                        (when (i32.gt_u (i32.add $p $dlen) $end) (unreachable))
+                        (call $encode_b64_dcs $out $p $dlen)
+                        (set $p (i32.add $p $dlen))
+                        (call $encode_dctf_u64 $out (i64.const $DC_END_ENCAP_BINARY)))
+                      (else
+                        (call $buf_push_bytes $out $p $step)
+                        (set $p (i32.add $p $step)))))
+                  (else
+                    (call $buf_push_bytes $out $p $step)
+                    (set $p (i32.add $p $step))))))))
         (br $lp)))
     (get $out))
 

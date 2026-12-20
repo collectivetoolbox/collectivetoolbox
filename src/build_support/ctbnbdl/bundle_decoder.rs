@@ -43,13 +43,6 @@ pub struct DecodedBundleNode {
 
 const MAX_SECTION_NESTING_DEPTH: usize = 64;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum BundleFormatVersion {
-    V1,
-    V2,
-    V3,
-}
-
 const fn is_ascii_whitespace_shorthand(tok: DcShorthand) -> bool {
     matches!(tok, DcShorthand::Unicode(0x09 | 0x0A | 0x0D | 0x20))
 }
@@ -57,11 +50,11 @@ const fn is_ascii_whitespace_shorthand(tok: DcShorthand) -> bool {
 fn skip_ascii_whitespace_at(
     payload: &[u8],
     pos: &mut usize,
-    is_dctf: bool,
+    version: BundleFormatVersion,
 ) {
     while *pos < payload.len() {
         if let Ok((StreamItem::Token(tok), next_pos)) =
-            read_stream_item(payload, *pos, is_dctf, false)
+            read_stream_item_for_version(payload, *pos, version, false)
             && is_ascii_whitespace_shorthand(tok)
         {
             *pos = next_pos;
@@ -74,14 +67,15 @@ fn skip_ascii_whitespace_at(
 fn parse_sha256_checksum_item_at(
     payload: &[u8],
     pos: &mut usize,
-    is_dctf: bool,
+    version: BundleFormatVersion,
     framing: CtbnbdlFramingDcs,
     context_label: &str,
 ) -> Result<[u8; 32]> {
-    let (ck_item, after_ck) = read_stream_item(payload, *pos, is_dctf, false)
-        .with_context(|| {
-            format!("Missing [checksum] payload in {context_label}")
-        })?;
+    let (ck_item, after_ck) =
+        read_stream_item_for_version(payload, *pos, version, false)
+            .with_context(|| {
+                format!("Missing [checksum] payload in {context_label}")
+            })?;
     *pos = after_ck;
 
     match ck_item {
@@ -105,7 +99,7 @@ fn parse_sha256_checksum_item_at(
             let mut ck_tokens = vec![DcShorthand::Short(203)];
             let mut closed_204 = false;
             while *pos < payload.len() {
-                let (it, np) = read_stream_item(payload, *pos, is_dctf, false)?;
+                let (it, np) = read_stream_item_for_version(payload, *pos, version, false)?;
                 *pos = np;
                 let StreamItem::Token(t) = it else {
                     bail!(
@@ -163,7 +157,7 @@ fn parse_sha256_checksum_item_at(
 pub(crate) fn parse_record_or_region_at(
     payload: &[u8],
     pos: &mut usize,
-    is_dctf: bool,
+    version: BundleFormatVersion,
     framing: CtbnbdlFramingDcs,
     depth: usize,
     last_leaf_digest: &mut Option<(u128, [u8; 32])>,
@@ -177,7 +171,7 @@ pub(crate) fn parse_record_or_region_at(
     );
 
     let (first_item, after_first) =
-        read_stream_item(payload, *pos, is_dctf, false)?;
+        read_stream_item_for_version(payload, *pos, version, false)?;
     let StreamItem::Token(first_tok) = first_item else {
         bail!(
             "Expected section opener or node opener in .ctbnbdl, found binary encapsulation"
@@ -185,7 +179,7 @@ pub(crate) fn parse_record_or_region_at(
     };
 
     if first_tok == framing.begin_node {
-        let (id, tokens) = parse_bare_node_at(payload, pos, is_dctf, framing)?;
+        let (id, tokens) = parse_bare_node_at(payload, pos, version, framing)?;
         out_nodes.push(DecodedBundleNode {
             node: LedgerNode {
                 id,
@@ -208,27 +202,27 @@ pub(crate) fn parse_record_or_region_at(
     let section_body_start = after_first;
     *pos = after_first;
 
-    skip_ascii_whitespace_at(payload, pos, is_dctf);
+    skip_ascii_whitespace_at(payload, pos, version);
 
     let mut recorded_prev_digest: Option<[u8; 32]> = None;
     if let Some(prev_dc) = framing.previous_section_digest
         && let Ok((StreamItem::Token(peek_tok), after_prev_tag)) =
-            read_stream_item(payload, *pos, is_dctf, false)
+            read_stream_item_for_version(payload, *pos, version, false)
         && peek_tok == prev_dc
     {
         *pos = after_prev_tag;
         let prev_sha = parse_sha256_checksum_item_at(
             payload,
             pos,
-            is_dctf,
+            version,
             framing,
             "PreviousSectionDigest",
         )?;
         recorded_prev_digest = Some(prev_sha);
-        skip_ascii_whitespace_at(payload, pos, is_dctf);
+        skip_ascii_whitespace_at(payload, pos, version);
     }
 
-    let (inner_peek, _) = read_stream_item(payload, *pos, is_dctf, false)
+    let (inner_peek, _) = read_stream_item_for_version(payload, *pos, version, false)
         .context("Truncated checksummed section in .ctbnbdl")?;
     let StreamItem::Token(inner_tok) = inner_peek else {
         bail!(
@@ -237,15 +231,16 @@ pub(crate) fn parse_record_or_region_at(
     };
 
     if inner_tok == framing.begin_node {
-        let (id, tokens) = parse_bare_node_at(payload, pos, is_dctf, framing)?;
+        let (id, tokens) = parse_bare_node_at(payload, pos, version, framing)?;
 
         let before_meta_or_end = *pos;
-        let (after_node_item, after_meta_tok_pos) = read_stream_item(
-            payload,
-            before_meta_or_end,
-            is_dctf,
-            false,
-        )
+        let (after_node_item, after_meta_tok_pos) =
+            read_stream_item_for_version(
+                payload,
+                before_meta_or_end,
+                version,
+                false,
+            )
         .with_context(|| {
             format!(
                 "Truncated checksummed section after node l{id} (missing {})",
@@ -274,23 +269,23 @@ pub(crate) fn parse_record_or_region_at(
             }
             *pos = after_meta_tok_pos;
             let (tm_open, after_tm_open) =
-                read_stream_item(payload, *pos, is_dctf, false)?;
+                read_stream_item_for_version(payload, *pos, version, false)?;
             ensure!(
                 matches!(tm_open, StreamItem::Token(t) if t == framing.begin_time_moment),
                 "Expected {} (Begin time moment) after SectionTimestampNodeCreationTime for l{id}",
                 framing.begin_time_moment
             );
             let (tm_fmt, after_tm_fmt) =
-                read_stream_item(payload, after_tm_open, is_dctf, false)?;
+                read_stream_item_for_version(payload, after_tm_open, version, false)?;
             ensure!(
                 matches!(tm_fmt, StreamItem::Token(t) if t == framing.ns_since_epoch_format),
                 "Expected {} (NsSinceEpoch) in creation timestamp for l{id}",
                 framing.ns_since_epoch_format
             );
             *pos = after_tm_fmt;
-            let ts_ns = parse_signed_dc_i128_at(payload, pos, is_dctf)?;
+            let ts_ns = parse_signed_dc_i128_at(payload, pos, version)?;
             let (tm_close, after_tm_close) =
-                read_stream_item(payload, *pos, is_dctf, false)?;
+                read_stream_item_for_version(payload, *pos, version, false)?;
             ensure!(
                 matches!(tm_close, StreamItem::Token(t) if t == framing.end_time_moment),
                 "Expected {} (End time moment) after creation timestamp integer for l{id}",
@@ -298,7 +293,7 @@ pub(crate) fn parse_record_or_region_at(
             );
             let sec_end = after_tm_close;
             let (sec_close, after_sec_close) =
-                read_stream_item(payload, sec_end, is_dctf, false)?;
+                read_stream_item_for_version(payload, sec_end, version, false)?;
             ensure!(
                 matches!(sec_close, StreamItem::Token(t) if t == framing.end_checksummed_section),
                 "Expected {} (End checksummed section) after creation timestamp for l{id}",
@@ -309,7 +304,7 @@ pub(crate) fn parse_record_or_region_at(
         };
 
         let (digest_tag_item, after_digest_tag) =
-            read_stream_item(payload, *pos, is_dctf, false).with_context(
+            read_stream_item_for_version(payload, *pos, version, false).with_context(
                 || {
                     format!(
                         "Missing {} (Section digest) after checksummed section for l{id}",
@@ -327,7 +322,7 @@ pub(crate) fn parse_record_or_region_at(
 
         let label = format!("SectionDigest for l{id}");
         let expected_digest = parse_sha256_checksum_item_at(
-            payload, pos, is_dctf, framing, &label,
+            payload, pos, version, framing, &label,
         )?;
         let section_slice = payload
             .get(section_body_start..section_body_end)
@@ -366,10 +361,10 @@ pub(crate) fn parse_record_or_region_at(
     let mut prev_child_region_digest: Option<[u8; 32]> = None;
     let mut section_body_end: Option<usize> = None;
     while *pos < payload.len() {
-        skip_ascii_whitespace_at(payload, pos, is_dctf);
+        skip_ascii_whitespace_at(payload, pos, version);
         let item_pos = *pos;
         let (child_item, after_child_tok) =
-            read_stream_item(payload, item_pos, is_dctf, false)?;
+            read_stream_item_for_version(payload, item_pos, version, false)?;
         let StreamItem::Token(child_tok) = child_item else {
             bail!(
                 "Unexpected binary encapsulation inside nested .ctbnbdl checksummed region"
@@ -387,7 +382,7 @@ pub(crate) fn parse_record_or_region_at(
                 parse_record_or_region_at(
                     payload,
                     pos,
-                    is_dctf,
+                    version,
                     framing,
                     depth.saturating_add(1),
                     last_leaf_digest,
@@ -419,7 +414,7 @@ pub(crate) fn parse_record_or_region_at(
         )
     })?;
     let (digest_tag_item, after_digest_tag) =
-        read_stream_item(payload, *pos, is_dctf, false).with_context(|| {
+        read_stream_item_for_version(payload, *pos, version, false).with_context(|| {
             format!(
                 "Missing {} (Section digest) after nested checksummed region",
                 framing.section_digest
@@ -436,7 +431,7 @@ pub(crate) fn parse_record_or_region_at(
     let expected_outer_digest = parse_sha256_checksum_item_at(
         payload,
         pos,
-        is_dctf,
+        version,
         framing,
         "nested region SectionDigest",
     )?;
@@ -515,12 +510,18 @@ pub fn decode_ctbnbdl_bundle_with_digests_inner(
     let (version, is_dctf) = if magic_part == CTBNBDL_MAGIC {
         ensure!(
             dcmm_part == DCMM_HEADER,
+            "Invalid DcMixed3 header in v4 .ctbnbdl buffer"
+        );
+        (BundleFormatVersion::V4, true)
+    } else if magic_part == CTBNBDL_MAGIC_V3 {
+        ensure!(
+            dcmm_part == DCMM_HEADER_V2,
             "Invalid DcMixed2 header in v3 .ctbnbdl buffer"
         );
         (BundleFormatVersion::V3, true)
     } else if magic_part == CTBNBDL_MAGIC_V2 {
         ensure!(
-            dcmm_part == DCMM_HEADER,
+            dcmm_part == DCMM_HEADER_V2,
             "Invalid DcMixed2 header in v2 .ctbnbdl buffer"
         );
         (BundleFormatVersion::V2, true)
@@ -532,7 +533,7 @@ pub fn decode_ctbnbdl_bundle_with_digests_inner(
         (BundleFormatVersion::V1, false)
     } else {
         bail!(
-            "Invalid .ctbnbdl magic bytes: expected {CTBNBDL_MAGIC:?}, {CTBNBDL_MAGIC_V2:?}, or {CTBNBDL_MAGIC_V1:?}, found {magic_part:?}"
+            "Invalid .ctbnbdl magic bytes: expected {CTBNBDL_MAGIC:?}, {CTBNBDL_MAGIC_V3:?}, {CTBNBDL_MAGIC_V2:?}, or {CTBNBDL_MAGIC_V1:?}, found {magic_part:?}"
         );
     };
 
@@ -544,7 +545,7 @@ pub fn decode_ctbnbdl_bundle_with_digests_inner(
     let mut warned_preamble_noise = false;
 
     while pos < payload.len() {
-        match read_stream_item(payload, pos, is_dctf, false) {
+        match read_stream_item_for_version(payload, pos, version, false) {
             Ok((StreamItem::Token(tok), next_pos)) => {
                 if tok == framing.begin_checksummed_section
                     || tok == framing.begin_node
@@ -556,7 +557,7 @@ pub fn decode_ctbnbdl_bundle_with_digests_inner(
                 {
                     let mut wm_pos = next_pos;
                     match read_atom_dc_from_bytes(
-                        payload, &mut wm_pos, is_dctf, framing,
+                        payload, &mut wm_pos, version, framing,
                     )
                     .and_then(|wm_sh| wm_sh.to_global_id())
                     {
@@ -597,8 +598,10 @@ pub fn decode_ctbnbdl_bundle_with_digests_inner(
                     continue;
                 }
                 let is_expected_preamble = is_ascii_whitespace_shorthand(tok)
-                    || (version == BundleFormatVersion::V3
-                        && matches!(tok, DcShorthand::Unicode(_)));
+                    || (matches!(
+                        version,
+                        BundleFormatVersion::V3 | BundleFormatVersion::V4
+                    ) && matches!(tok, DcShorthand::Unicode(_)));
                 if !is_expected_preamble && !warned_preamble_noise {
                     warnings.push(format!(
                         "Ignored unexpected preamble token {tok} before first node at byte offset {}",
@@ -648,7 +651,7 @@ pub fn decode_ctbnbdl_bundle_with_digests_inner(
     let mut prev_top_region_digest: Option<[u8; 32]> = None;
 
     while pos < payload.len() {
-        skip_ascii_whitespace_at(payload, &mut pos, is_dctf);
+        skip_ascii_whitespace_at(payload, &mut pos, version);
         if pos >= payload.len() {
             break;
         }
@@ -667,7 +670,7 @@ pub fn decode_ctbnbdl_bundle_with_digests_inner(
         match parse_record_or_region_at(
             payload,
             &mut pos,
-            is_dctf,
+            version,
             framing,
             0,
             &mut last_leaf_digest,
@@ -1068,7 +1071,7 @@ mod tests {
         // Also inject a legacy v2 header with unexpected Short(517) noise before Dc 641 / first node:
         // decoder must warn rather than rejecting!
         let mut buf = Vec::new();
-        buf.extend_from_slice(&CTBNBDL_MAGIC_V2);
+        buf.extend_from_slice(&CTBNBDL_MAGIC);
         buf.extend_from_slice(&DCMM_HEADER);
         push_dctf_token(&mut buf, DcShorthand::Short(517))?; // stray noise token before first node
         buf.extend_from_slice(&outer0);
@@ -1147,13 +1150,14 @@ mod tests {
 
         // Literal Dc 203 followed by U+0000..=U+0004 (or any < 0xF4 byte, even after
         // a node-body 255 which doubles to 255 255 on the wire) cannot be disambiguated
-        // in CtbNodeBundle3 / DcMixed2 and must fail when writing.
+        // in legacy CtbNodeBundle3 / DcMixed2 and must fail when writing V3, while
+        // CtbNodeBundle4 / DcMixed3 encodes and decodes them losslessly!
         for cp in [0u32, 1, 2, 3, 4, u32::from(b'A'), 0x0080, 0x1000] {
             let mut direct_tokens = vec![
                 DcShorthand::Short(203),
                 DcShorthand::Unicode(cp),
             ];
-            // Pad with 16 NULs so it would otherwise silently mimic a valid binary frame header.
+            // Pad with 16 NULs so it would otherwise silently mimic a valid binary frame header in V3.
             direct_tokens.resize(18, DcShorthand::Unicode(0));
             let direct_node = LedgerNode {
                 id: SYSTEM_REGION_START,
@@ -1162,14 +1166,22 @@ mod tests {
                 created_ns: None,
             };
             assert!(
-                encode_node_definition_dcmm2_bytes_with(&direct_node, framing)
-                    .is_err(),
-                "Expected error encoding literal Dc 203 followed by U+{cp:04X}"
+                encode_bare_node_and_timestamp_dcmm2_bytes_with_version(
+                    &direct_node,
+                    framing,
+                    BundleFormatVersion::V3,
+                )
+                .is_err(),
+                "Expected V3 error encoding literal Dc 203 followed by U+{cp:04X}"
             );
-            assert!(
-                encode_nodes_to_ctbnbdl_bytes_with(&[direct_node], framing)
-                    .is_err()
-            );
+
+            // V4 (CtbNodeBundle4 / DcMixed3) round-trips losslessly!
+            let v4_bytes = encode_nodes_to_ctbnbdl_bytes_with(
+                std::slice::from_ref(&direct_node),
+                framing,
+            )?;
+            let (_, v4_decoded) = decode_ctbnbdl_bundle_with(&v4_bytes, framing)?;
+            assert_eq!(v4_decoded, vec![direct_node]);
 
             let escaped_in_body = LedgerNode {
                 id: SYSTEM_REGION_START,
@@ -1182,16 +1194,24 @@ mod tests {
                 created_ns: None,
             };
             assert!(
-                encode_node_definition_dcmm2_bytes_with(
+                encode_bare_node_and_timestamp_dcmm2_bytes_with_version(
                     &escaped_in_body,
-                    framing
+                    framing,
+                    BundleFormatVersion::V3,
                 )
                 .is_err(),
-                "Expected error encoding 255 203 U+{cp:04X} (which writes 255 255 203 on wire)"
+                "Expected V3 error encoding 255 203 U+{cp:04X} (which writes 255 255 203 on wire)"
             );
+            let v4_esc_bytes = encode_nodes_to_ctbnbdl_bytes_with(
+                std::slice::from_ref(&escaped_in_body),
+                framing,
+            )?;
+            let (_, v4_esc_decoded) =
+                decode_ctbnbdl_bundle_with(&v4_esc_bytes, framing)?;
+            assert_eq!(v4_esc_decoded, vec![escaped_in_body]);
         }
 
-        // Adjacent literal Dc 203 followed by Dc 203 is also ambiguous and rejected.
+        // Adjacent literal Dc 203 followed by Dc 203 is also ambiguous in V3 and rejected.
         let double_203 = LedgerNode {
             id: SYSTEM_REGION_START,
             tokens: vec![DcShorthand::Short(203), DcShorthand::Short(203)],
@@ -1199,8 +1219,12 @@ mod tests {
             created_ns: None,
         };
         assert!(
-            encode_node_definition_dcmm2_bytes_with(&double_203, framing)
-                .is_err()
+            encode_bare_node_and_timestamp_dcmm2_bytes_with_version(
+                &double_203,
+                framing,
+                BundleFormatVersion::V3,
+            )
+            .is_err()
         );
 
         // Unambiguous standalone Dc 203 (at end of node body or followed by >= 0xF4 non-encap Dc) still succeeds.

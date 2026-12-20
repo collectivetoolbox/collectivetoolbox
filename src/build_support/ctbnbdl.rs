@@ -78,14 +78,56 @@ pub const MAX_NODES_PER_BUNDLE: usize = 1_000_000;
 /// Maximum size in bytes of a single `.ctbnbdl` binary bundle file (50 MB).
 pub const MAX_BYTES_PER_BUNDLE: usize = 50_000_000;
 
-/// Leading 8-byte magic header for `.ctbnbdl` (`CtbNodeBundle3`) files.
-pub const CTBNBDL_MAGIC: [u8; 8] = *b"CTBNBDL\x03";
+/// Leading 8-byte magic header for `.ctbnbdl` (`CtbNodeBundle4`) files.
+pub const CTBNBDL_MAGIC: [u8; 8] = *b"CTBNBDL\x04";
+
+/// Legacy 8-byte magic header for v3 `.ctbnbdl` (`CtbNodeBundle3`, `f922`) files.
+pub const CTBNBDL_MAGIC_V3: [u8; 8] = *b"CTBNBDL\x03";
 
 /// Legacy 8-byte magic header for v2 `.ctbnbdl` (`CtbNodeBundle2`, `f645`) files.
 pub const CTBNBDL_MAGIC_V2: [u8; 8] = *b"CTBNBDL\x02";
 
 /// Legacy 8-byte magic header for v1 `.ctbnbdl` (`CtbNodeBundle1`, `f644`) files.
 pub const CTBNBDL_MAGIC_V1: [u8; 8] = *b"CTBNBDL\x01";
+
+/// First System-block node ID encoded in `CtbNodeBundle4` (`CTBNBDL\x04` + `DcMixed3`)
+/// immediately following the frozen `CtbNodeBundle3` fragment ending at `l8590065142`.
+pub const CTBNBDL_V4_START_NODE_ID: u128 = 8_590_065_143;
+
+/// Canonical genesis `Dc 545` SHA-256 digest of System graph node `l8589934592`
+/// encoded under `CtbNodeBundle3` (`b0677fb023184029af3437104765d1fc0675ee73d46c8c8ec4046689bbd4206d`).
+pub const CTBNBDL_SYSTEM_GENESIS_V3_SHA256: [u8; 32] = [
+    0xb0, 0x67, 0x7f, 0xb0, 0x23, 0x18, 0x40, 0x29, 0xaf, 0x34, 0x37, 0x10,
+    0x47, 0x65, 0xd1, 0xfc, 0x06, 0x75, 0xee, 0x73, 0xd4, 0x6c, 0x8c, 0x8e,
+    0xc4, 0x04, 0x66, 0x89, 0xbb, 0xd4, 0x20, 0x6d,
+];
+
+/// Binary framing revision of a `.ctbnbdl` bundle file.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum BundleFormatVersion {
+    /// Legacy `CtbNodeBundle1` (`CTBNBDL\x01` + `DcMixed1` / `DcUtf`, tags `0..=4`).
+    V1,
+    /// Legacy `CtbNodeBundle2` (`CTBNBDL\x02` + `DcMixed2` / `DcTF`, tags `0..=4`).
+    V2,
+    /// Legacy `CtbNodeBundle3` (`CTBNBDL\x03` + `DcMixed2` / `DcTF`, tags `0..=4`).
+    V3,
+    /// Current `CtbNodeBundle4` (`CTBNBDL\x04` + `DcMixed3` / `DcTF`, tags `0x80..=0x84`).
+    V4,
+}
+
+impl BundleFormatVersion {
+    /// Returns `true` for versions encoded with `DcTF` (`V2`, `V3`, `V4`).
+    #[must_use]
+    pub const fn is_dctf(self) -> bool {
+        !matches!(self, Self::V1)
+    }
+
+    /// Returns `true` for `CtbNodeBundle4` (`DcMixed3` continuation-byte frame tags).
+    #[must_use]
+    pub const fn is_v4(self) -> bool {
+        matches!(self, Self::V4)
+    }
+}
 
 /// Pure-ASCII Markdown bootstrap instruction text placed immediately after `DCMM_HEADER`
 /// (bracketed by `\n`) on the first unsplit global graph bundle fragment and on the first
@@ -114,8 +156,14 @@ pub const CTBNBDL_BOOTSTRAP_MINI_FILES: &[(&str, &str)] = &[
     ("LICENSE.md", include_str!("../../mini/LICENSE.md")),
 ];
 
-/// Standard 21-byte `DcMixed2` (`f643`) header (`DcMM\0` + UUID `b0327a84-b745-492c-b39d-77c2827e3a6f`).
+/// Standard 21-byte `DcMixed3` header (`DcMM\0` + UUID `d7e4f83d-ff7d-4041-82ce-1a1ab22af3ba`).
 pub const DCMM_HEADER: [u8; 21] = [
+    b'D', b'c', b'M', b'M', 0, 0xd7, 0xe4, 0xf8, 0x3d, 0xff, 0x7d, 0x40, 0x41,
+    0x82, 0xce, 0x1a, 0x1a, 0xb2, 0x2a, 0xf3, 0xba,
+];
+
+/// Legacy 21-byte `DcMixed2` (`f643`) header (`DcMM\0` + UUID `b0327a84-b745-492c-b39d-77c2827e3a6f`).
+pub const DCMM_HEADER_V2: [u8; 21] = [
     b'D', b'c', b'M', b'M', 0, 0xb0, 0x32, 0x7a, 0x84, 0xb7, 0x45, 0x49, 0x2c,
     0xb3, 0x9d, 0x77, 0xc2, 0x82, 0x7e, 0x3a, 0x6f,
 ];
@@ -133,6 +181,11 @@ const DCMM_TYPE_LEGACY_TEXT: u8 = 1;
 const DCMM_TYPE_BINARY_METADATA: u8 = 2;
 const DCMM_TYPE_BINARY_SHA256: u8 = 3;
 const DCMM_TYPE_LEGACY_SHA256: u8 = 4;
+const DCMM_V3_TYPE_BINARY: u8 = 0x80;
+const DCMM_V3_TYPE_LEGACY_TEXT: u8 = 0x81;
+const DCMM_V3_TYPE_BINARY_METADATA: u8 = 0x82;
+const DCMM_V3_TYPE_BINARY_SHA256: u8 = 0x83;
+const DCMM_V3_TYPE_LEGACY_SHA256: u8 = 0x84;
 const BASE64_DIGIT_START: u32 = 127;
 const BASE64_DIGIT_END: u32 = 190;
 const BASE64_PADDING_DC: u32 = 195;

@@ -327,15 +327,20 @@ pub(crate) fn try_parse_textual_encapsulation(
     bail!("Unterminated Dc 203 textual encapsulation (missing Dc 204)");
 }
 
-pub(crate) fn push_sha256_binary_frame(
+pub(crate) fn push_sha256_binary_frame_for_version(
     out: &mut Vec<u8>,
     digest: &[u8; 32],
     framing: CtbnbdlFramingDcs,
+    version: BundleFormatVersion,
 ) -> Result<()> {
     let mut meta_bytes = Vec::with_capacity(8);
     push_dctf_token(&mut meta_bytes, framing.sha256_format)?;
     out.extend_from_slice(&DC_203_DCTF_BYTES);
-    out.push(DCMM_TYPE_BINARY_METADATA);
+    out.push(if version.is_v4() {
+        DCMM_V3_TYPE_BINARY_METADATA
+    } else {
+        DCMM_TYPE_BINARY_METADATA
+    });
     out.extend_from_slice(&32u128.to_be_bytes());
     out.extend_from_slice(&u128::try_from(meta_bytes.len())?.to_be_bytes());
     out.extend_from_slice(&meta_bytes);
@@ -343,11 +348,36 @@ pub(crate) fn push_sha256_binary_frame(
     Ok(())
 }
 
+pub(crate) fn push_sha256_binary_frame(
+    out: &mut Vec<u8>,
+    digest: &[u8; 32],
+    framing: CtbnbdlFramingDcs,
+) -> Result<()> {
+    push_sha256_binary_frame_for_version(
+        out,
+        digest,
+        framing,
+        BundleFormatVersion::V4,
+    )
+}
+
 /// Encodes the bare `617 l<id> <escaped body...> 618 [<1941> 390 f487 <num> 391]?` payload
 /// inside a node's checksummed section (prior to wrapping with `543 [<PrevDigest>]? ... 544 545`).
 pub(crate) fn encode_bare_node_and_timestamp_dcmm2_bytes_with(
     node: &LedgerNode,
     framing: CtbnbdlFramingDcs,
+) -> Result<Vec<u8>> {
+    encode_bare_node_and_timestamp_dcmm2_bytes_with_version(
+        node,
+        framing,
+        BundleFormatVersion::V4,
+    )
+}
+
+pub(crate) fn encode_bare_node_and_timestamp_dcmm2_bytes_with_version(
+    node: &LedgerNode,
+    framing: CtbnbdlFramingDcs,
+    version: BundleFormatVersion,
 ) -> Result<Vec<u8>> {
     let mut out = Vec::with_capacity(
         node.tokens
@@ -379,41 +409,49 @@ pub(crate) fn encode_bare_node_and_timestamp_dcmm2_bytes_with(
                 try_parse_textual_encapsulation(&node.tokens, i)?
             {
                 out.extend_from_slice(&DC_203_DCTF_BYTES);
-                out.push(DCMM_TYPE_BINARY_METADATA);
+                out.push(if version.is_v4() {
+                    DCMM_V3_TYPE_BINARY_METADATA
+                } else {
+                    DCMM_TYPE_BINARY_METADATA
+                });
                 let payload_len = u128::try_from(raw_bytes.len())?;
                 out.extend_from_slice(&payload_len.to_be_bytes());
                 out.extend_from_slice(&0u128.to_be_bytes());
                 out.extend_from_slice(&raw_bytes);
                 i = next_i;
             } else {
-                let next_emitted_tok =
-                    match node.tokens.get(i.saturating_add(1)).copied() {
-                        Some(next)
-                            if next == framing.escape
-                                || next == framing.end_node =>
-                        {
-                            framing.escape
-                        }
-                        Some(next) => next,
-                        None => framing.end_node,
-                    };
-                let mut peek_buf = [0u8; 24];
-                let next_gid = next_emitted_tok.to_global_id()?;
-                let next_len = encode_dctf_buf(&mut peek_buf, next_gid);
-                let first_byte = peek_buf
-                    .get(..next_len)
-                    .and_then(|s| s.first())
-                    .copied()
-                    .context("Encoded DcTF token cannot be empty")?;
-                ensure!(
-                    first_byte >= 0xF4
-                        && !matches!(
-                            next_emitted_tok,
-                            DcShorthand::Short(6 | 127..=190 | 195 | 203 | 204)
-                        ),
-                    "Cannot unambiguously encode literal Dc 203 followed by {next_emitted_tok} (first byte 0x{first_byte:02X}) in legacy DcMixed2 / .ctbnbdl node l{}",
-                    node.id
-                );
+                if !version.is_v4() {
+                    let next_emitted_tok =
+                        match node.tokens.get(i.saturating_add(1)).copied() {
+                            Some(next)
+                                if next == framing.escape
+                                    || next == framing.end_node =>
+                            {
+                                framing.escape
+                            }
+                            Some(next) => next,
+                            None => framing.end_node,
+                        };
+                    let mut peek_buf = [0u8; 24];
+                    let next_gid = next_emitted_tok.to_global_id()?;
+                    let next_len = encode_dctf_buf(&mut peek_buf, next_gid);
+                    let first_byte = peek_buf
+                        .get(..next_len)
+                        .and_then(|s| s.first())
+                        .copied()
+                        .context("Encoded DcTF token cannot be empty")?;
+                    ensure!(
+                        first_byte >= 0xF4
+                            && !matches!(
+                                next_emitted_tok,
+                                DcShorthand::Short(
+                                    6 | 127..=190 | 195 | 203 | 204
+                                )
+                            ),
+                        "Cannot unambiguously encode literal Dc 203 followed by {next_emitted_tok} (first byte 0x{first_byte:02X}) in legacy DcMixed2 / .ctbnbdl node l{}",
+                        node.id
+                    );
+                }
                 push_dctf_token(&mut out, tok)?;
                 i = i.saturating_add(1);
             }
@@ -455,6 +493,22 @@ pub(crate) fn wrap_checksummed_node_section_dcmm2_bytes_with(
     append_newline: bool,
     framing: CtbnbdlFramingDcs,
 ) -> Result<(Vec<u8>, [u8; 32])> {
+    wrap_checksummed_node_section_dcmm2_bytes_with_version(
+        bare_node_and_ts,
+        prev_digest,
+        append_newline,
+        framing,
+        BundleFormatVersion::V4,
+    )
+}
+
+pub(crate) fn wrap_checksummed_node_section_dcmm2_bytes_with_version(
+    bare_node_and_ts: &[u8],
+    prev_digest: Option<[u8; 32]>,
+    append_newline: bool,
+    framing: CtbnbdlFramingDcs,
+    version: BundleFormatVersion,
+) -> Result<(Vec<u8>, [u8; 32])> {
     use crate::sha2::{Digest, Sha256};
 
     let mut out = Vec::with_capacity(bare_node_and_ts.len().saturating_add(160));
@@ -465,7 +519,7 @@ pub(crate) fn wrap_checksummed_node_section_dcmm2_bytes_with(
         (framing.previous_section_digest, prev_digest)
     {
         push_dctf_token(&mut out, prev_dc)?;
-        push_sha256_binary_frame(&mut out, &prev_sha, framing)?;
+        push_sha256_binary_frame_for_version(&mut out, &prev_sha, framing, version)?;
     }
 
     out.extend_from_slice(bare_node_and_ts);
@@ -478,7 +532,7 @@ pub(crate) fn wrap_checksummed_node_section_dcmm2_bytes_with(
 
     push_dctf_token(&mut out, framing.end_checksummed_section)?;
     push_dctf_token(&mut out, framing.section_digest)?;
-    push_sha256_binary_frame(&mut out, &digest, framing)?;
+    push_sha256_binary_frame_for_version(&mut out, &digest, framing, version)?;
     if append_newline {
         out.push(b'\n');
     }
@@ -515,12 +569,14 @@ pub fn encode_node_definition_dcmm2_bytes_with(
     Ok(bytes)
 }
 
-/// Pre-encoded canonical `.ctbnbdl` v3 node section (`543 [1964 <prev>]? 617 .. 618 [1941 ..]? 544 545 <digest>\n`)
+/// Pre-encoded canonical `.ctbnbdl` v3/v4 node section (`543 [1964 <prev>]? 617 .. 618 [1941 ..]? 544 545 <digest>\n`)
 /// along with its persistent Git-style chained SHA-256 identity.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PreEncodedNodeSection {
     /// Global node ID (`l<id>`).
     pub id: u128,
+    /// Framing version used for this node section (`V3` for frozen pre-cutover System nodes, `V4` otherwise).
+    pub bundle_version: BundleFormatVersion,
     /// Full encoded section bytes including trailing `\n`.
     pub section_bytes: Vec<u8>,
     /// Canonical `PreviousSectionDigest` (`None` on the genesis node or pre-1964 framing).
@@ -529,36 +585,78 @@ pub struct PreEncodedNodeSection {
     pub section_digest: [u8; 32],
 }
 
-/// Pre-encodes an ordered slice of `LedgerNode` entries into chained `.ctbnbdl` v3 sections,
-/// parallelizing per-node body serialization and sequentially chaining `PreviousSectionDigest`
-/// across the full slice.
+/// Pre-encodes an ordered slice of `LedgerNode` entries into chained `.ctbnbdl` sections,
+/// keeping pre-cutover System graph nodes (`id < CTBNBDL_V4_START_NODE_ID`) in frozen
+/// `CtbNodeBundle3` framing and encoding post-cutover (and non-system) nodes in
+/// `CtbNodeBundle4` (`DcMixed3`) framing chained seamlessly onto the preceding digest.
 pub fn pre_encode_chained_node_sections(
     nodes: &[LedgerNode],
     framing: CtbnbdlFramingDcs,
 ) -> Result<Vec<PreEncodedNodeSection>> {
-    let bare_results: Vec<Result<Vec<u8>>> =
+    let is_system_graph = nodes
+        .first()
+        .is_some_and(|first| {
+            if first.id != SYSTEM_REGION_START
+                || framing.previous_section_digest.is_none()
+            {
+                return false;
+            }
+            let Ok(bare) =
+                encode_bare_node_and_timestamp_dcmm2_bytes_with_version(
+                    first,
+                    framing,
+                    BundleFormatVersion::V3,
+                )
+            else {
+                return false;
+            };
+            let Ok((_, digest)) =
+                wrap_checksummed_node_section_dcmm2_bytes_with_version(
+                    &bare,
+                    None,
+                    true,
+                    framing,
+                    BundleFormatVersion::V3,
+                )
+            else {
+                return false;
+            };
+            digest == CTBNBDL_SYSTEM_GENESIS_V3_SHA256
+        });
+
+    let bare_results: Vec<Result<(BundleFormatVersion, Vec<u8>)>> =
         super::parallel_indexed_map(nodes, |_, node| {
-            encode_bare_node_and_timestamp_dcmm2_bytes_with(node, framing)
+            let ver = if is_system_graph && node.id < CTBNBDL_V4_START_NODE_ID {
+                BundleFormatVersion::V3
+            } else {
+                BundleFormatVersion::V4
+            };
+            let bare = encode_bare_node_and_timestamp_dcmm2_bytes_with_version(
+                node, framing, ver,
+            )?;
+            Ok((ver, bare))
         });
 
     let mut out = Vec::with_capacity(nodes.len());
     let mut prev_digest: Option<[u8; 32]> = None;
     for (node, bare_res) in nodes.iter().zip(bare_results) {
-        let bare = bare_res?;
+        let (ver, bare) = bare_res?;
         let effective_prev = if framing.previous_section_digest.is_some() {
             prev_digest
         } else {
             None
         };
         let (section_bytes, section_digest) =
-            wrap_checksummed_node_section_dcmm2_bytes_with(
+            wrap_checksummed_node_section_dcmm2_bytes_with_version(
                 &bare,
                 effective_prev,
                 true,
                 framing,
+                ver,
             )?;
         out.push(PreEncodedNodeSection {
             id: node.id,
+            bundle_version: ver,
             section_bytes,
             prev_digest: effective_prev,
             section_digest,
@@ -618,11 +716,18 @@ pub fn build_ctbnbdl_bootstrap_preamble() -> String {
     out
 }
 
-pub(crate) fn encode_ctbnbdl_header_bytes_with_options(
+pub(crate) fn encode_ctbnbdl_header_bytes_with_version_and_options(
+    version: BundleFormatVersion,
     most_recent_node_id: Option<u128>,
     include_bootstrap_markdown: bool,
     framing: CtbnbdlFramingDcs,
 ) -> Result<Vec<u8>> {
+    let (magic, dcmm_hdr): (&[u8], &[u8]) = match version {
+        BundleFormatVersion::V4 => (&CTBNBDL_MAGIC, &DCMM_HEADER),
+        BundleFormatVersion::V3 => (&CTBNBDL_MAGIC_V3, &DCMM_HEADER_V2),
+        BundleFormatVersion::V2 => (&CTBNBDL_MAGIC_V2, &DCMM_HEADER_V2),
+        BundleFormatVersion::V1 => (&CTBNBDL_MAGIC_V1, &DCMM_HEADER_V1),
+    };
     let preamble = if include_bootstrap_markdown {
         Some(build_ctbnbdl_bootstrap_preamble())
     } else {
@@ -633,14 +738,14 @@ pub(crate) fn encode_ctbnbdl_header_bytes_with_options(
         None => 0,
     };
     let mut header = Vec::with_capacity(
-        CTBNBDL_MAGIC
+        magic
             .len()
-            .saturating_add(DCMM_HEADER.len())
+            .saturating_add(dcmm_hdr.len())
             .saturating_add(md_extra)
             .saturating_add(18),
     );
-    header.extend_from_slice(&CTBNBDL_MAGIC);
-    header.extend_from_slice(&DCMM_HEADER);
+    header.extend_from_slice(magic);
+    header.extend_from_slice(dcmm_hdr);
     if let Some(text) = &preamble {
         header.push(b'\n');
         header.extend_from_slice(text.as_bytes());
@@ -671,6 +776,19 @@ pub(crate) fn encode_ctbnbdl_header_bytes_with_options(
         header.push(b'\n');
     }
     Ok(header)
+}
+
+pub(crate) fn encode_ctbnbdl_header_bytes_with_options(
+    most_recent_node_id: Option<u128>,
+    include_bootstrap_markdown: bool,
+    framing: CtbnbdlFramingDcs,
+) -> Result<Vec<u8>> {
+    encode_ctbnbdl_header_bytes_with_version_and_options(
+        BundleFormatVersion::V4,
+        most_recent_node_id,
+        include_bootstrap_markdown,
+        framing,
+    )
 }
 
 pub(crate) fn encode_ctbnbdl_header_bytes(
@@ -718,25 +836,59 @@ pub(crate) fn read_stream_item<'a>(
     is_v2: bool,
     escaped: bool,
 ) -> Result<(StreamItem<'a>, usize)> {
+    read_stream_item_for_version(
+        payload,
+        pos,
+        if is_v2 {
+            BundleFormatVersion::V3
+        } else {
+            BundleFormatVersion::V1
+        },
+        escaped,
+    )
+}
+
+pub(crate) fn read_stream_item_for_version<'a>(
+    payload: &'a [u8],
+    pos: usize,
+    version: BundleFormatVersion,
+    escaped: bool,
+) -> Result<(StreamItem<'a>, usize)> {
+    let is_dctf = version.is_dctf();
+    let is_v4 = version.is_v4();
     let rem = payload
         .get(pos..)
         .context("Stream cursor out of bounds in .ctbnbdl")?;
-    let dc203_bytes: &[u8] = if is_v2 {
+    let dc203_bytes: &[u8] = if is_dctf {
         &DC_203_DCTF_BYTES
     } else {
         &DC_203_UTF8E128_BYTES
     };
+    let (t_bin, t_leg1, t_meta, t_sha, t_leg4) = if is_v4 {
+        (
+            DCMM_V3_TYPE_BINARY,
+            DCMM_V3_TYPE_LEGACY_TEXT,
+            DCMM_V3_TYPE_BINARY_METADATA,
+            DCMM_V3_TYPE_BINARY_SHA256,
+            DCMM_V3_TYPE_LEGACY_SHA256,
+        )
+    } else {
+        (
+            DCMM_TYPE_BINARY,
+            DCMM_TYPE_LEGACY_TEXT,
+            DCMM_TYPE_BINARY_METADATA,
+            DCMM_TYPE_BINARY_SHA256,
+            DCMM_TYPE_LEGACY_SHA256,
+        )
+    };
     if !escaped
         && let Some(after_dc203) = rem.strip_prefix(dc203_bytes)
         && let Some(&type_byte) = after_dc203.first()
-        && matches!(
-            type_byte,
-            DCMM_TYPE_BINARY
-                | DCMM_TYPE_LEGACY_TEXT
-                | DCMM_TYPE_BINARY_METADATA
-                | DCMM_TYPE_BINARY_SHA256
-                | DCMM_TYPE_LEGACY_SHA256
-        )
+        && (type_byte == t_bin
+            || type_byte == t_leg1
+            || type_byte == t_meta
+            || type_byte == t_sha
+            || type_byte == t_leg4)
     {
         let size_bytes: [u8; 16] = after_dc203
             .get(1..17)
@@ -749,7 +901,7 @@ pub(crate) fn read_stream_item<'a>(
 
         let mut cursor = 17usize;
         let mut meta_bytes: &[u8] = &[];
-        if type_byte == DCMM_TYPE_BINARY_METADATA {
+        if type_byte == t_meta {
             let meta_len_bytes: [u8; 16] = after_dc203
                 .get(cursor..cursor.saturating_add(16))
                 .context("Truncated DcMixed metadata length in .ctbnbdl")?
@@ -764,9 +916,7 @@ pub(crate) fn read_stream_item<'a>(
                 .get(cursor..meta_end)
                 .context("Truncated DcMixed metadata in .ctbnbdl")?;
             cursor = meta_end;
-        } else if type_byte == DCMM_TYPE_BINARY_SHA256
-            || type_byte == DCMM_TYPE_LEGACY_SHA256
-        {
+        } else if type_byte == t_sha || type_byte == t_leg4 {
             let sha_end = cursor.saturating_add(32);
             ensure!(
                 after_dc203.len() >= sha_end,
@@ -785,7 +935,7 @@ pub(crate) fn read_stream_item<'a>(
         let mut meta_tokens = Vec::new();
         let mut meta_rem = meta_bytes;
         while !meta_rem.is_empty() {
-            let decoded = if is_v2 {
+            let decoded = if is_dctf {
                 decode_dctf_buf(meta_rem)
             } else {
                 decode_utf_8e_128_buf(meta_rem)
@@ -814,7 +964,7 @@ pub(crate) fn read_stream_item<'a>(
         ));
     }
 
-    let decoded = if is_v2 {
+    let decoded = if is_dctf {
         decode_dctf_buf(rem)
     } else {
         decode_utf_8e_128_buf(rem)
@@ -850,10 +1000,11 @@ pub(crate) fn push_binary_item_as_textual_tokens(
 pub(crate) fn read_atom_dc_from_bytes(
     payload: &[u8],
     pos: &mut usize,
-    is_v2: bool,
+    version: BundleFormatVersion,
     framing: CtbnbdlFramingDcs,
 ) -> Result<DcShorthand> {
-    let (item, next_pos) = read_stream_item(payload, *pos, is_v2, false)?;
+    let (item, next_pos) =
+        read_stream_item_for_version(payload, *pos, version, false)?;
     let StreamItem::Token(tok) = item else {
         bail!(
             "Unexpected binary encapsulation in [atom_dc] position in .ctbnbdl"
@@ -862,7 +1013,7 @@ pub(crate) fn read_atom_dc_from_bytes(
     *pos = next_pos;
     if tok == framing.escape {
         let (esc_item, after_esc) =
-            read_stream_item(payload, *pos, is_v2, true)?;
+            read_stream_item_for_version(payload, *pos, version, true)?;
         let StreamItem::Token(escaped) = esc_item else {
             bail!("Unexpected binary encapsulation after escape in [atom_dc]");
         };
@@ -884,11 +1035,11 @@ pub(crate) fn read_atom_dc_from_bytes(
 pub(crate) fn parse_bare_node_at(
     payload: &[u8],
     pos: &mut usize,
-    is_v2: bool,
+    version: BundleFormatVersion,
     framing: CtbnbdlFramingDcs,
 ) -> Result<(u128, Vec<DcShorthand>)> {
     let (open_item, after_open) =
-        read_stream_item(payload, *pos, is_v2, false)?;
+        read_stream_item_for_version(payload, *pos, version, false)?;
     let StreamItem::Token(open_tok) = open_item else {
         bail!(
             "Expected {} (Begin graph node definition), found binary encapsulation",
@@ -901,15 +1052,17 @@ pub(crate) fn parse_bare_node_at(
         framing.begin_node
     );
     *pos = after_open;
-    let id_sh = read_atom_dc_from_bytes(payload, pos, is_v2, framing).context(
-        "Invalid or missing [atom_dc] node ID after BeginGraphNodeDefinition",
-    )?;
+    let id_sh = read_atom_dc_from_bytes(payload, pos, version, framing)
+        .context(
+            "Invalid or missing [atom_dc] node ID after BeginGraphNodeDefinition",
+        )?;
     let id = id_sh.to_global_id()?;
 
     let mut body_tokens = Vec::new();
     let mut closed = false;
     while *pos < payload.len() {
-        let (item, next_pos) = read_stream_item(payload, *pos, is_v2, false)?;
+        let (item, next_pos) =
+            read_stream_item_for_version(payload, *pos, version, false)?;
         *pos = next_pos;
         match item {
             StreamItem::Token(tok) => {
@@ -918,8 +1071,8 @@ pub(crate) fn parse_bare_node_at(
                     break;
                 }
                 if tok == framing.escape {
-                    let (esc_item, after_esc) = read_stream_item(
-                        payload, *pos, is_v2, true,
+                    let (esc_item, after_esc) = read_stream_item_for_version(
+                        payload, *pos, version, true,
                     )
                     .context(
                         "Trailing escape token at end of .ctbnbdl node body",
@@ -966,14 +1119,16 @@ pub(crate) fn parse_bare_node_at(
 pub(crate) fn parse_signed_dc_i128_at(
     payload: &[u8],
     pos: &mut usize,
-    is_v2: bool,
+    version: BundleFormatVersion,
 ) -> Result<i128> {
-    let (n_open, p1) = read_stream_item(payload, *pos, is_v2, false)?;
+    let (n_open, p1) =
+        read_stream_item_for_version(payload, *pos, version, false)?;
     ensure!(
         matches!(n_open, StreamItem::Token(DcShorthand::Short(6))),
         "Expected Dc 6 (Begin number) in node creation timestamp"
     );
-    let (fmt_tok, p2) = read_stream_item(payload, p1, is_v2, false)?;
+    let (fmt_tok, p2) =
+        read_stream_item_for_version(payload, p1, version, false)?;
     ensure!(
         matches!(fmt_tok, StreamItem::Token(DcShorthand::Format(199))),
         "Expected f199 (Integer) in node creation timestamp"
@@ -982,7 +1137,7 @@ pub(crate) fn parse_signed_dc_i128_at(
 
     let mut is_negative = false;
     let (peek_item, p_after_sign) =
-        read_stream_item(payload, *pos, is_v2, false)?;
+        read_stream_item_for_version(payload, *pos, version, false)?;
     if matches!(peek_item, StreamItem::Token(DcShorthand::Short(11))) {
         is_negative = true;
         *pos = p_after_sign;
@@ -992,7 +1147,8 @@ pub(crate) fn parse_signed_dc_i128_at(
     let mut digit_count = 0usize;
     let mut closed = false;
     while *pos < payload.len() {
-        let (item, next_pos) = read_stream_item(payload, *pos, is_v2, false)?;
+        let (item, next_pos) =
+            read_stream_item_for_version(payload, *pos, version, false)?;
         *pos = next_pos;
         match item {
             StreamItem::Token(DcShorthand::Short(7)) => {
@@ -1067,56 +1223,65 @@ where
         max_nodes_per_bundle > 0,
         "max_nodes_per_bundle must be greater than 0"
     );
-    let subsequent_header_bytes = encode_ctbnbdl_header_bytes_with_options(
-        most_recent_node_id,
-        false,
-        framing,
-    )?;
-    let first_header_bytes = if include_bootstrap_markdown_on_first {
-        let with_md = encode_ctbnbdl_header_bytes_with_options(
+    let make_headers = |ver: BundleFormatVersion| -> Result<(Vec<u8>, Vec<u8>)> {
+        let sub = encode_ctbnbdl_header_bytes_with_version_and_options(
+            ver,
             most_recent_node_id,
-            true,
+            false,
             framing,
         )?;
-        // When synthetic tests pass a tiny `max_bytes_per_bundle` smaller than the 10 KB
-        // bootstrap Markdown guide, only check against the base header if it wouldn't fit;
-        // production 50 MB limits always fit `with_md`.
-        if with_md.len() < max_bytes_per_bundle {
-            with_md
+        let first = if include_bootstrap_markdown_on_first {
+            let with_md = encode_ctbnbdl_header_bytes_with_version_and_options(
+                ver,
+                most_recent_node_id,
+                true,
+                framing,
+            )?;
+            if with_md.len() < max_bytes_per_bundle {
+                with_md
+            } else {
+                sub.clone()
+            }
         } else {
-            subsequent_header_bytes.clone()
-        }
-    } else {
-        subsequent_header_bytes.clone()
+            sub.clone()
+        };
+        ensure!(
+            max_bytes_per_bundle > sub.len(),
+            "max_bytes_per_bundle ({max_bytes_per_bundle}) must exceed the {}-byte .ctbnbdl header",
+            sub.len()
+        );
+        Ok((first, sub))
     };
 
-    ensure!(
-        max_bytes_per_bundle > subsequent_header_bytes.len(),
-        "max_bytes_per_bundle ({max_bytes_per_bundle}) must exceed the {}-byte .ctbnbdl header",
-        subsequent_header_bytes.len()
-    );
+    let (first_v3, sub_v3) = make_headers(BundleFormatVersion::V3)?;
+    let (first_v4, sub_v4) = make_headers(BundleFormatVersion::V4)?;
 
     let max_nodes_u128 =
         u128::try_from(max_nodes_per_bundle).unwrap_or(1_000_000);
     let mut bundles: Vec<(u128, Vec<u8>)> = Vec::new();
     let mut current_first_id: Option<u128> = None;
     let mut current_bucket: u128 = 0;
+    let mut current_version: Option<BundleFormatVersion> = None;
+    let mut emitted_v4_bootstrap = false;
     let mut current_bytes: Vec<u8> = Vec::new();
 
     for sec in sections {
         let node_bytes = sec.section_bytes.as_slice();
-        let active_hdr_len = if bundles.is_empty() && current_first_id.is_none()
-        {
-            first_header_bytes.len()
-        } else {
-            subsequent_header_bytes.len()
+        let want_md = bundles.is_empty()
+            || (sec.bundle_version.is_v4() && !emitted_v4_bootstrap);
+        let active_hdr_bytes = match (sec.bundle_version, want_md) {
+            (BundleFormatVersion::V4, true) => &first_v4,
+            (BundleFormatVersion::V4, false) => &sub_v4,
+            (_, true) => &first_v3,
+            (_, false) => &sub_v3,
         };
         ensure!(
-            active_hdr_len.saturating_add(node_bytes.len())
+            active_hdr_bytes.len().saturating_add(node_bytes.len())
                 <= max_bytes_per_bundle,
-            "Single encoded node l{} ({} bytes + {active_hdr_len}-byte header) exceeds max_bytes_per_bundle ({max_bytes_per_bundle})",
+            "Single encoded node l{} ({} bytes + {}-byte header) exceeds max_bytes_per_bundle ({max_bytes_per_bundle})",
             sec.id,
-            node_bytes.len()
+            node_bytes.len(),
+            active_hdr_bytes.len()
         );
 
         let bucket = sec
@@ -1127,24 +1292,35 @@ where
 
         if let Some(first_id) = current_first_id {
             let crosses_bucket = bucket != current_bucket;
+            let crosses_version = current_version != Some(sec.bundle_version);
             let exceeds_bytes = current_bytes
                 .len()
                 .saturating_add(node_bytes.len())
                 > max_bytes_per_bundle;
-            if crosses_bucket || exceeds_bytes {
+            if crosses_bucket || crosses_version || exceeds_bytes {
                 bundles.push((first_id, std::mem::take(&mut current_bytes)));
                 current_first_id = None;
+                current_version = None;
             }
         }
 
         if current_first_id.is_none() {
             current_first_id = Some(sec.id);
             current_bucket = bucket;
-            if bundles.is_empty() {
-                current_bytes.extend_from_slice(&first_header_bytes);
-            } else {
-                current_bytes.extend_from_slice(&subsequent_header_bytes);
-            }
+            current_version = Some(sec.bundle_version);
+            let use_md = include_bootstrap_markdown_on_first
+                && (bundles.is_empty()
+                    || (sec.bundle_version.is_v4() && !emitted_v4_bootstrap));
+            let hdr = match (sec.bundle_version, use_md) {
+                (BundleFormatVersion::V4, true) => {
+                    emitted_v4_bootstrap = true;
+                    &first_v4
+                }
+                (BundleFormatVersion::V4, false) => &sub_v4,
+                (_, true) => &first_v3,
+                (_, false) => &sub_v3,
+            };
+            current_bytes.extend_from_slice(hdr);
         }
         current_bytes.extend_from_slice(node_bytes);
     }

@@ -22,8 +22,16 @@
 #include <string.h>
 #include "graph.h"
 
-/* 29-byte CTBNBDL v3 header magic */
-static const unsigned char CTB_MAGIC[29] = {
+/* 29-byte CTBNBDL v4 (DcMixed3) header magic */
+static const unsigned char CTB_MAGIC_V4[29] = {
+    0x43, 0x54, 0x42, 0x4e, 0x42, 0x44, 0x4c, 0x04,
+    0x44, 0x63, 0x4d, 0x4d, 0x00, 0xd7, 0xe4, 0xf8,
+    0x3d, 0xff, 0x7d, 0x40, 0x41, 0x82, 0xce, 0x1a,
+    0x1a, 0xb2, 0x2a, 0xf3, 0xba
+};
+
+/* Legacy 29-byte CTBNBDL v3 (DcMixed2) header magic */
+static const unsigned char CTB_MAGIC_V3[29] = {
     0x43, 0x54, 0x42, 0x4e, 0x42, 0x44, 0x4c, 0x03,
     0x44, 0x63, 0x4d, 0x4d, 0x00, 0xb0, 0x32, 0x7a,
     0x84, 0xb7, 0x45, 0x49, 0x2c, 0xb3, 0x9d, 0x77,
@@ -137,8 +145,13 @@ static int encode_b64_dc(const unsigned char *payload, size_t plen, cpbuf_t *out
     return 0;
 }
 
+static int is_frame_type_byte(unsigned char b, int is_v4) {
+    if (is_v4) return (b & 0xC0) == 0x80;
+    return b <= 4;
+}
+
 static int read_bin_frame(const unsigned char *buf, size_t len, size_t *pos,
-                          int keep_body, cpbuf_t *out) {
+                          int is_v4, int keep_body, cpbuf_t *out) {
     size_t p;
     unsigned char btype;
     unsigned long plen;
@@ -148,6 +161,7 @@ static int read_bin_frame(const unsigned char *buf, size_t len, size_t *pos,
     p = *pos;
     if (p + 17 > len) return -1;
     btype = buf[p++];
+    if (is_v4) btype = (unsigned char)(btype & 0x7F);
     plen = read_be_u128_low(buf + p, &ov);
     p += 16;
     if (ov) return -1;
@@ -203,18 +217,19 @@ static int read_bin_frame(const unsigned char *buf, size_t len, size_t *pos,
     return 0;
 }
 
-static int skip_digest(const unsigned char *buf, size_t len, size_t *pos) {
+static int skip_digest(const unsigned char *buf, size_t len, size_t *pos,
+                       int is_v4) {
     cp_t c;
     unsigned long n;
     if (dctf_decode_one(buf, len, pos, &c) != 0) return -1;
     if (!cp_is_short(c, &n) || n != 545UL) return -1;
     if (dctf_decode_one(buf, len, pos, &c) != 0) return -1;
     if (!cp_is_short(c, &n) || n != 203UL) return -1;
-    return read_bin_frame(buf, len, pos, 0, NULL);
+    return read_bin_frame(buf, len, pos, is_v4, 0, NULL);
 }
 
 static int parse_section(graph_t *g, const unsigned char *buf, size_t len,
-                         size_t *pos, cpbuf_t *scratch) {
+                         size_t *pos, int is_v4, cpbuf_t *scratch) {
     cp_t c;
     unsigned long n;
     size_t p2;
@@ -228,7 +243,7 @@ static int parse_section(graph_t *g, const unsigned char *buf, size_t len,
         *pos = p2;
         if (dctf_decode_one(buf, len, pos, &c) != 0) return -1;
         if (!cp_is_short(c, &n) || n != 203UL) return -1;
-        if (read_bin_frame(buf, len, pos, 0, NULL) != 0) return -1;
+        if (read_bin_frame(buf, len, pos, is_v4, 0, NULL) != 0) return -1;
         p2 = *pos;
         if (dctf_decode_one(buf, len, &p2, &c) != 0) return -1;
     }
@@ -247,8 +262,8 @@ static int parse_section(graph_t *g, const unsigned char *buf, size_t len,
                 if (dctf_decode_one(buf, len, pos, &nxt) != 0) return -1;
                 if (cb_push(scratch, nxt) != 0) return -1;
             } else if (cp_is_short(ch, &sn) && sn == 203UL &&
-                       *pos < len && buf[*pos] <= 4) {
-                if (read_bin_frame(buf, len, pos, 1, scratch) != 0) return -1;
+                       *pos < len && is_frame_type_byte(buf[*pos], is_v4)) {
+                if (read_bin_frame(buf, len, pos, is_v4, 1, scratch) != 0) return -1;
             } else if (cp_is_short(ch, &sn) && sn == 618UL) {
                 break;
             } else {
@@ -271,7 +286,7 @@ static int parse_section(graph_t *g, const unsigned char *buf, size_t len,
         }
         if (dctf_decode_one(buf, len, pos, &c) != 0) return -1;
         if (!cp_is_short(c, &n) || n != 544UL) return -1;
-        return skip_digest(buf, len, pos);
+        return skip_digest(buf, len, pos, is_v4);
     }
 
     /* Nested sections */
@@ -284,9 +299,9 @@ static int parse_section(graph_t *g, const unsigned char *buf, size_t len,
         }
         if (cp_is_short(c, &n) && n == 544UL) {
             *pos = p2;
-            return skip_digest(buf, len, pos);
+            return skip_digest(buf, len, pos, is_v4);
         }
-        if (parse_section(g, buf, len, pos, scratch) != 0) return -1;
+        if (parse_section(g, buf, len, pos, is_v4, scratch) != 0) return -1;
     }
 }
 
@@ -326,15 +341,25 @@ int graph_load_file(graph_t *g, const char *path, int verbose) {
     }
     fclose(fp);
 
-    /* Find and skip 29-byte magic header */
+    /* Find and skip 29-byte magic header (v4 or legacy v3) */
     pos = 0;
     found_magic = 0;
-    if (len >= 29) {
-        for (i = 0; i + 29 <= len; i++) {
-            if (memcmp(buf + i, CTB_MAGIC, 29) == 0) {
-                pos = i + 29;
-                found_magic = 1;
-                break;
+    {
+        int is_v4 = 0;
+        if (len >= 29) {
+            for (i = 0; i + 29 <= len; i++) {
+                if (memcmp(buf + i, CTB_MAGIC_V4, 29) == 0) {
+                    pos = i + 29;
+                    found_magic = 1;
+                    is_v4 = 1;
+                    break;
+                }
+                if (memcmp(buf + i, CTB_MAGIC_V3, 29) == 0) {
+                    pos = i + 29;
+                    found_magic = 1;
+                    is_v4 = 0;
+                    break;
+                }
             }
         }
     }
@@ -392,7 +417,7 @@ int graph_load_file(graph_t *g, const char *path, int verbose) {
             continue;
         }
         if (cp_is_short(c, &n) && n == 543UL) {
-            if (parse_section(g, buf, len, &pos, &scratch) != 0) {
+            if (parse_section(g, buf, len, &pos, is_v4, &scratch) != 0) {
                 fprintf(stderr, "error: section parse failed at offset %lu in '%s'\n",
                         (unsigned long)pos, path);
                 cb_free(&scratch);
