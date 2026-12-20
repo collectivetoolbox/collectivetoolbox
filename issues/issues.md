@@ -1333,6 +1333,8 @@ ASCII-only case folding combined with explicit shorthand rendering for non-ASCII
 
 However, the CLI normalization rule strips hyphens while EM3 identifiers can contain arbitrary escaped Dcs, including hyphens. I'd reject exported CLI parameter sets whose names collide after CLI normalization.
 
+- I'd explicitly specify that reified clauses do not themselves enter the NP antecedent stack, though, since your second interpretation is a reasonable question given that fact makes propositions usable in noun slots.
+
 
 # Runtime and renderer architecture (`Partially Implemented`)
 
