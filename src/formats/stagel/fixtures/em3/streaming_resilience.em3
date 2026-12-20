@@ -33,7 +33,9 @@ with this program.  If not, see <https://www.gnu.org/licenses/>.
 ;
 
 use std/crypto: blake3Hex;
-use std/io: FileReader, FileWriter, Path, Reader, StagedStringWriter, Writer;
+use std/io:
+    FileReader, FileWriter, Path, Reader, RecordTooLong, StagedStringWriter,
+    Writer, splitCompleteLines;
 use std/money: RoundingMode, RoundingPolicy, RoundingStage, scaleAmount;
 use std/patch: Collation;
 
@@ -100,7 +102,7 @@ grammar StreamingSaleLineGrammar {
         $<dept>=<fieldTok> '|'
         $<amt>=<fieldTok> '|'
         $<rate>=<fieldTok> '|'
-        $<flag>=<fieldTok>
+        $<flag>=<fieldTok> '\r'?
         {
             make (
                 $<reg>.str(),
@@ -260,11 +262,56 @@ fn parseSingleSaleLine(
     );
 }
 
-// Incrementally pulls 64 KiB chunks from an owned `Affine` `Reader/<s>` (so
-// inputs far larger than the WASM linear-memory budget run in `O(1)` traversal
-// state), yielding `ParsedSaleRecord` items lazily and closing cleanly on
-// early consumer drop (`defer` runs in LIFO order at the emission boundary).
+// Incrementally pulls bounded `"\n"`-delimited records (`maxRecordLen: 65536`)
+// from an owned `Affine` `Reader/<s>` (so inputs far larger than the WASM
+// linear-memory budget run in `O(1)` traversal state), yielding
+// `ParsedSaleRecord` items lazily and closing cleanly on early consumer drop
+// (`defer` runs in LIFO order at the emission boundary).
 fn streamSalesFromReader(
+    Reader/<s> $sourceReader
+): out stream/<ParsedSaleRecord> throws StreamParseError|error impure with fs {
+    let Reader/<s> $r = $sourceReader;
+    defer {
+        $r.closeCleanly();
+    }
+    let u64 $lineNo = 0;
+    while (true) {
+        const option/<s> $next = match (
+            (&mut r).readRecord("\n", maxRecordLen: 65536)
+        ) {
+            ok($opt) => $opt,
+            err(RecordTooLong(_)) => {
+                throw StreamParseError(
+                    lineNumber: $lineNo +? 1,
+                    rawLine: "",
+                    detail: "Record exceeds 64 KiB maxRecordLen"
+                );
+            },
+            err($ioErr) => {
+                throw $ioErr;
+            }
+        };
+        match ($next) {
+            some($line) => {
+                $lineNo +=? 1;
+                if (byteLen(&line) > 0 && $line != "\r") {
+                    yield parseSingleSaleLine($lineNo, $line)?;
+                }
+            },
+            none => {
+                break;
+            }
+        }
+    }
+}
+
+// Alternate explicit manual-chunking equivalent (`readChunk(65536)` +
+// `splitCompleteLines`) retained for side-by-side comparison and parity
+// testing: enforces `byteLen(&line) <= 65536` on completed cross-chunk lines
+// as well as EOF/unfinished carry, and checks carry overflow *after* yielding
+// preceding completed lines in the chunk so yield order and `$lineNo +? 1`
+// stay exact.
+fn streamSalesFromReaderManualChunks(
     Reader/<s> $sourceReader
 ): out stream/<ParsedSaleRecord> throws StreamParseError|error impure with fs {
     let Reader/<s> $r = $sourceReader;
@@ -280,23 +327,37 @@ fn streamSalesFromReader(
                 const (s[], s) $split = splitCompleteLines($combined);
                 const s[] $completeLines = $split[0];
                 $carry = $split[1];
+                foreach (&completeLines as $line) {
+                    $lineNo +=? 1;
+                    if (byteLen(&line) > 65536) {
+                        throw StreamParseError(
+                            lineNumber: $lineNo,
+                            rawLine: "",
+                            detail: "Record exceeds 64 KiB maxRecordLen"
+                        );
+                    }
+                    if (byteLen(&line) > 0 && $line != "\r") {
+                        yield parseSingleSaleLine($lineNo, $line)?;
+                    }
+                }
                 if (byteLen(&carry) > 65536) {
                     throw StreamParseError(
                         lineNumber: $lineNo +? 1,
                         rawLine: "",
-                        detail: "Unfinished record exceeds 64 KiB maxRecordLen"
+                        detail: "Record exceeds 64 KiB maxRecordLen"
                     );
-                }
-                foreach (&completeLines as &line) {
-                    $lineNo +=? 1;
-                    if (byteLen(&line) > 0) {
-                        yield parseSingleSaleLine($lineNo, &line.copy())?;
-                    }
                 }
             },
             none => {
-                if (byteLen(&carry) > 0) {
+                if (byteLen(&carry) > 0 && $carry != "\r") {
                     $lineNo +=? 1;
+                    if (byteLen(&carry) > 65536) {
+                        throw StreamParseError(
+                            lineNumber: $lineNo,
+                            rawLine: "",
+                            detail: "Record exceeds 64 KiB maxRecordLen"
+                        );
+                    }
                     yield parseSingleSaleLine($lineNo, $carry)?;
                 }
                 break;
@@ -505,4 +566,56 @@ test streamingAtomicRollbackAndResilience {
     const EnrichedSaleRow[] $zeroRows =
         runBoundedPrefixAndCancelProbe($unstartedFeed, 0)?;
     assertEq(len(&zeroRows), 0);
+
+    // 5. Cross-chunk 80 KiB record split 60 KiB + 20 KiB across chunks after
+    //    1 valid line: both `streamSalesFromReader` (`readRecord`) and
+    //    `streamSalesFromReaderManualChunks` yield line 1 first and then raise
+    //    `StreamParseError` at line 2.
+    let s $oneKiB = "0123456789ABCDEF";
+    foreach (1_u32..=6_u32 as _) {
+        $oneKiB = $oneKiB . $oneKiB;
+    }
+    let s $sixtyKiB = "";
+    foreach (1_u32..=60_u32 as _) {
+        $sixtyKiB .= $oneKiB;
+    }
+    let s $twentyKiB = "";
+    foreach (1_u32..=20_u32 as _) {
+        $twentyKiB .= $oneKiB;
+    }
+    const s[] $seamChunks = [
+        "EAST  |HARDWARE    |100.00|0.0750|1\n" . $sixtyKiB,
+        $twentyKiB . "\nWEST  |TOOLS       |50.00|0.0800|1\n"
+    ];
+    let u64 $readRecSeen = 0;
+    const u64 $readRecErrLine = try {
+        foreach (
+            streamSalesFromReader(Reader::fromChunks($seamChunks.copy()))
+            as $rec
+        )? {
+            $readRecSeen +=? 1;
+            assertEq($rec.lineNumber, 1);
+        }
+        fault
+    } catch (StreamParseError $e) {
+        $e.lineNumber
+    };
+    assertEq($readRecSeen, 1);
+    assertEq($readRecErrLine, 2);
+
+    let u64 $manualSeen = 0;
+    const u64 $manualErrLine = try {
+        foreach (
+            streamSalesFromReaderManualChunks(Reader::fromChunks($seamChunks))
+            as $rec
+        )? {
+            $manualSeen +=? 1;
+            assertEq($rec.lineNumber, 1);
+        }
+        fault
+    } catch (StreamParseError $e) {
+        $e.lineNumber
+    };
+    assertEq($manualSeen, 1);
+    assertEq($manualErrLine, 2);
 }

@@ -273,40 +273,6 @@ Maybe it could print the surrounding area, like Rust does.
 - Direct Rust -> EM3 translation in EM3 (specifically valuable for translating `unsafe` Rust and inline assembly into deterministic, guaranteed-replayable EM3 state transitions -> StageR -> safe Rust / WASM).
 - Opt-in specialized `@EM3Syntax(...)` profiles/extensions lowering into ordinary explicit EM3 Core (such as Lisp/Scheme fluid dynamic bindings & condition/restart handlers, or explicit aspect-oriented decorators/interceptors), keeping the `Flexible` profile low on non-local magic.
 
-streaming_resilience.em3 still has a record-length bug
-
-This code:
-em3
-
-const s $combined = $carry . $chunk;
-const (s[], s) $split = splitCompleteLines($combined);
-const s[] $completeLines = $split[0];
-$carry = $split[1];
-
-if (byteLen(&carry) > 65536) {
-    ...
-}
-
-checks only the unfinished suffix.
-
-Suppose:
-
-    The first chunk contains 60 KiB of one record.
-    The second chunk contains another 20 KiB of that record followed by a newline.
-
-The now-complete 80 KiB record goes into $completeLines. $carry may be empty, so the record-length check never fires.
-
-There is also an ordering issue: the carry error is checked before previously completed lines in the same chunk are yielded. Depending on the reader's chunk semantics, this can cause a later error to become visible before an earlier requested element.
-
-I'd use the newly specified:
-em3
-
-(&mut r).readRecord(..., maxRecordLen: 65536)?
-
-for this fixture, and separately test the low-level chunk splitter implementation.
-
-The line-number calculation on an oversized carry should also take preceding complete lines into account.
-
 9.3 Telemetry is improved, but clarify what is counted
 
 The revised telemetry correctly sees both active and filtered records.
