@@ -273,39 +273,6 @@ Maybe it could print the surrounding area, like Rust does.
 - Direct Rust -> EM3 translation in EM3 (specifically valuable for translating `unsafe` Rust and inline assembly into deterministic, guaranteed-replayable EM3 state transitions -> StageR -> safe Rust / WASM).
 - Opt-in specialized `@EM3Syntax(...)` profiles/extensions lowering into ordinary explicit EM3 Core (such as Lisp/Scheme fluid dynamic bindings & condition/restart handlers, or explicit aspect-oriented decorators/interceptors), keeping the `Flexible` profile low on non-local magic.
 
-Arithmetic and proofs
-6.1 Exact integer division is an excellent choice
-
-I like this considerably more than silently truncating:
-em3
-
-6_u32 /! 2     // 3
-1_u32 /? 2     // error
-tdiv(1_u32, 2)? // 0
-
-Especially in a language intended for finance, mathematics, business logic and scientific work.
-
-The Euclidean/truncating distinction is now also very clear.
-
-My one criticism is the error category.
-em3
-
-1_u32 /? 2
-
-returning error:overflow is semantically odd. The result is not too large; it's non-integral.
-
-I understand this is inherited from StageR's closed error representation, but I'd consider an EM3-level arithmetic error distinction such as:
-em3
-
-enum ArithmeticError {
-    Overflow,
-    DivisionByZero,
-    Inexact,
-    InvalidDomain
-}
-
-Even if the lower-level representation remains unchanged, users should receive diagnostics that distinguish these cases.
-
 +! over generic types needs more than Ord
 
 A particularly interesting example is:
