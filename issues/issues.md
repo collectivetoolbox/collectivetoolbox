@@ -273,45 +273,6 @@ Maybe it could print the surrounding area, like Rust does.
 - Direct Rust -> EM3 translation in EM3 (specifically valuable for translating `unsafe` Rust and inline assembly into deterministic, guaranteed-replayable EM3 state transitions -> StageR -> safe Rust / WASM).
 - Opt-in specialized `@EM3Syntax(...)` profiles/extensions lowering into ordinary explicit EM3 Core (such as Lisp/Scheme fluid dynamic bindings & condition/restart handlers, or explicit aspect-oriented decorators/interceptors), keeping the `Flexible` profile low on non-local magic.
 
-6.4 A remaining subtlety with seq indexing
-
-The new compound-operator definition largely resolves my previous criticism.
-
-However, there is still an inconsistency in the spoken correspondence.
-
-The general mapping says:
-Text
-
-getku -> []?
-
-But the fallible-sequence table says:
-Text
-
-$seq[$i]?   -> option/<T>
-$seq[$i]??  -> T             (getku)
-
-Which means getku does not always correspond to []?.
-
-I would prefer literal structural correspondence:
-Symbolic	Spoken
-$seq[$i]	get var seq var i par
-$seq[$i]?	getku var seq var i par
-$seq[$i]??	ku getku var seq var i par
-$seq[$i]!	getsu var seq var i par
-$seq[$i]!?	ku getsu var seq var i par
-
-That seems more consistent with the rest of the language.
-
-There's also an interesting unresolved question about bounds proofs on fallible sequences.
-
-Suppose a sequence fails during generation of element two. What does a proof that element ten exists actually establish?
-
-Presumably something like:
-
-    If generation reaches this index without an error, the sequence cannot terminate normally before producing the requested element.
-
-That's a useful conditional guarantee, but different from proving the element exists unconditionally. I'd state it explicitly.
-
  Pronouns can currently escape hypothetical worlds
 
 This is a deeper semantic issue.
@@ -970,9 +931,6 @@ em3-all.md: exact division and rem terminology
 One early implementation-status sentence describes Euclidean % as equivalent to mod and rem, whereas the detailed arithmetic section correctly defines rem as truncating.
 
 I'd remove that ambiguity in favor of the detailed definitions.
-em3-all.md: getku correspondence
-
-As discussed earlier, the fallible-sequence table and the universal correspondence table need to agree.
 em3-all.md: signed remainder lowering
 
 The -1 guard prevents StageL's MIN % -1 trap, but Euclidean modulus on negative dividends additionally requires correcting the truncating remainder.
