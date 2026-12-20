@@ -273,35 +273,6 @@ Maybe it could print the surrounding area, like Rust does.
 - Direct Rust -> EM3 translation in EM3 (specifically valuable for translating `unsafe` Rust and inline assembly into deterministic, guaranteed-replayable EM3 state transitions -> StageR -> safe Rust / WASM).
 - Opt-in specialized `@EM3Syntax(...)` profiles/extensions lowering into ordinary explicit EM3 Core (such as Lisp/Scheme fluid dynamic bindings & condition/restart handlers, or explicit aspect-oriented decorators/interceptors), keeping the `Flexible` profile low on non-local magic.
 
-11. Enterprise programming: excellent abstractions, but several fixture footguns
-
-This is worth examining closely because example programs often become the de facto language tutorial.
-11.6 Report display masks need overflow semantics
-
-For example:
-em3
-
-brand Usd = pic"S9(7)V99";
-
-can represent 9,999,999.99, but several examples use:
-em3
-
-.formatPic("$$$,$$9.99CR")
-
-which appears to provide fewer integral display positions.
-
-Similarly, widened accumulators can exceed any fixed display mask.
-
-What does .formatPic(...) do in that case?
-
-    Return an error?
-    Emit an explicit overflow indicator?
-    Expand the field?
-    Produce an interactive semantic value with an alternate presentation?
-
-The specification prohibits silent computational truncation, which is excellent. I'd extend that commitment explicitly to presentation.
-
-Also, the report specification should distinguish constant-scale from constant-space arithmetic. An arbitrary-precision accumulator can require logarithmically increasing storage as the number of rows rises.
 12. Macro hygiene, quoted code and presentation independence
 12.1 Deterministic hygiene needs expansion-instance scoping
 

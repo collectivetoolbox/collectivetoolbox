@@ -453,7 +453,7 @@ const RoundingPolicy $nyTaxRounding = RoundingPolicy(
 );
 let Usd $taxAmount = scaleAmount($unitPrice, $nyTax, &nyTaxRounding)?;
 let Usd $lineTotal = $unitPrice +? $taxAmount;
-let $formattedTotal = $lineTotal.formatPic("$$$,$$9.99CR");
+let $formattedTotal = $lineTotal.formatPic("$$,$$$,$$9.99CR");
 
 # Sales input row using fixed-width `pic"X(8)"` / `pic"X(12)"` codes and nominal `Usd` amount.
 struct SaleRow {

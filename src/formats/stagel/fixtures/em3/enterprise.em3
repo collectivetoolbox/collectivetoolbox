@@ -253,11 +253,11 @@ report BalanceReconciliationReport over ReconciledExceptionRow
 
     detail {
         ?>  {{ $row.id }} | {{ $row.customerName }} | ERP {{
-            $row.erpBalance.formatPic("$$$,$$9.99CR")
+            $row.erpBalance.formatPic("$$,$$$,$$9.99CR")
         }} | Legacy {{
-            $row.legacyBalance.formatPic("$$$,$$9.99CR")
+            $row.legacyBalance.formatPic("$$,$$$,$$9.99CR")
         }} | Delta {{
-            $row.variance.formatPic("$$$,$$9.99CR")
+            $row.variance.formatPic("$$,$$$,$$9.99CR")
         }} | {{ $row.findingSummary }}<?
     }
 

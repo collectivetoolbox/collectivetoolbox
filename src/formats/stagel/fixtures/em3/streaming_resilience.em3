@@ -142,23 +142,23 @@ report LargeFileSalesReport over EnrichedSaleRow
 
     detail {
         ?>  {{ $row.dept }} | Net {{
-            $row.netAmount.formatPic("$$$,$$9.99")
+            $row.netAmount.formatPic("$$,$$$,$$9.99CR")
         }} | Tax {{
-            $row.taxAmount.formatPic("$$,$$9.99")
+            $row.taxAmount.formatPic("$$,$$$,$$9.99CR")
         }} | Gross {{
-            $row.grossTotal.formatPic("$$$,$$9.99")
+            $row.grossTotal.formatPic("$$,$$$,$$9.99CR")
         }}<?
     }
 
     controlFooting($row.dept) {
         ?>  Dept {{ $row.dept }} Subtotal ({{ count() }}): {{
-            sum($row.grossTotal).formatPic("$$$$,$$$,$$9.99")
+            sum($row.grossTotal).formatPic("$$$$,$$$,$$9.99CR")
         }}<?
     }
 
     controlFooting($row.region) {
         ?>Region {{ $row.region }} Subtotal ({{ count() }}): {{
-            sum($row.grossTotal).formatPic("$$$$,$$$,$$9.99")
+            sum($row.grossTotal).formatPic("$$$$,$$$,$$9.99CR")
         }}<?
     }
 
@@ -166,7 +166,7 @@ report LargeFileSalesReport over EnrichedSaleRow
         |?>
         ------------------------------------------------------------
         Grand Total ({{ count() }} records): {{
-            sum($row.grossTotal).formatPic("$$$$,$$$,$$9.99")
+            sum($row.grossTotal).formatPic("$$$$,$$$,$$9.99CR")
         }}
         <?
     }
