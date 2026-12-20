@@ -201,9 +201,12 @@ impl DcWasmSession {
                     }
                 }
             };
-            let inst_res = resolver.or_else(|| {
-                held_pin_res.as_deref().map(|r| r as &dyn SyntaxRuleResolver)
-            });
+            let inst_res: Option<&dyn SyntaxRuleResolver> =
+                match (resolver, held_pin_res.as_deref()) {
+                    (Some(r), _) => Some(r),
+                    (None, Some(r)) => Some(r),
+                    (None, None) => None,
+                };
             let instrumented = instrument_wasm_module_bytes_with_resolver(
                 wasm_bytes,
                 inst_res,
@@ -493,9 +496,14 @@ impl DcWasmSession {
                     )
                     .ok()
                 });
+            let opt_pin_res: Option<&dyn SyntaxRuleResolver> =
+                match pin_res.as_deref() {
+                    Some(r) => Some(r),
+                    None => None,
+                };
             match instrument_wasm_module_bytes_with_resolver(
                 &materialized,
-                pin_res.as_deref().map(|r| r as &dyn SyntaxRuleResolver),
+                opt_pin_res,
             ) {
                 Ok(m) => m.wasm_bytes,
                 Err(err) => {

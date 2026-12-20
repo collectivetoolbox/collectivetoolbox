@@ -353,15 +353,15 @@ Let i32 var spokenFoo var spokenBar.
 
 // Lisp-style homoiconic code-as-data (`code` wraps a balanced Token Dc `dcs` AST), `` `{ ... } `` quasi-quoting with typed `~$x` / `~...$xs` unquoting, hygienic compile-time `macro`s, trailing-block `f { ... }` sugar, and lexically isolated `eval`:
 
-# Compile-time `macro` (`~repeatTwice { ... }`): `hypush` seals `$started`
-# from caller locals while same-quote `hypop` restores caller scope for `$pair`.
+# Compile-time `macro` (`~repeatTwice { ... }`): `scopush` seals `$started`
+# from caller locals while same-quote `scopop` restores caller scope for `$pair`.
 macro repeatTwice(code $step): code throws error {
     immu l/code $pair = [$step, $step];
     return `{
-        hypush {
+        scopush {
             immu bool $started = true;
             immu _ = $started;
-            hypop {
+            scopop {
                 ~...$pair
             }
         }

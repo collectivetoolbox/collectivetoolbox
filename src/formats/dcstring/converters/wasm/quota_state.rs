@@ -873,13 +873,16 @@ fn cold_boot_self_finalized_instrumenter(
     limits: DcWasmResourceLimits,
 ) -> Result<(Vec<u8>, Arc<InstrumentedWasmModule>)> {
     static COLD_BOOT_INSTRUMENTER: OnceLock<
-        Mutex<HashMap<(u128, u128), (Vec<u8>, Arc<InstrumentedWasmModule>)>>,
+        Mutex<
+            HashMap<
+                (Option<u128>, u128),
+                (Vec<u8>, Arc<InstrumentedWasmModule>),
+            >,
+        >,
     > = OnceLock::new();
 
-    let cache_key = (
-        sg.system_block_most_recent_node_id().unwrap_or(0),
-        sub_target.defining_node_id,
-    );
+    let watermark = sg.system_block_most_recent_node_id();
+    let cache_key = (watermark, sub_target.defining_node_id);
     let cold_cache =
         COLD_BOOT_INSTRUMENTER.get_or_init(|| Mutex::new(HashMap::new()));
     if let Ok(guard) = cold_cache.lock()
@@ -897,7 +900,6 @@ fn cold_boot_self_finalized_instrumenter(
                 "Failed to cold-boot in-graph wasm_quota_v3::instrumentWasmModuleMailbox from unlowered source",
             )?;
     let empty_doc = crate::DcMstring::new();
-    let watermark = sg.system_block_most_recent_node_id();
     let mut self_session = DcWasmSession::from_wasm_bytes_with_limits_and_backend(
         &raw_wasm,
         &empty_doc,
@@ -963,7 +965,9 @@ pub fn instrument_wasm_module_bytes_with_resolver(
         128
     };
     static CACHE: OnceLock<
-        Mutex<HashMap<(u128, u128, [u8; 32]), Arc<InstrumentedWasmModule>>>,
+        Mutex<
+            HashMap<(Option<u128>, u128, [u8; 32]), Arc<InstrumentedWasmModule>>,
+        >,
     > = OnceLock::new();
 
     if IN_COLD_BOOT_INSTRUMENTER.with(Cell::get) {
@@ -1012,15 +1016,17 @@ pub fn instrument_wasm_module_bytes_with_resolver(
         .context("Syntax resolver missing SeedGraphIndex")?;
     let watermark = sg.system_block_most_recent_node_id();
     let mut sub_target = resolve_instrumenter_target(sg);
-    let defining_node_id = sg
+    let (defining_node_id, _) = sg
         .resolve_stagel_decomposition_tokens(sub_target.subject)?
-        .map_or(0, |(nid, _)| nid);
+        .context(
+            "Missing StageL decomposition for wasm_quota_v3::instrumentWasmModuleMailbox",
+        )?;
     sub_target.defining_node_id = defining_node_id;
 
     let cache_map = CACHE.get_or_init(|| Mutex::new(HashMap::new()));
     let opt_key = (wasm_bytes.len() <= MAX_CACHED_MODULE_BYTES).then(|| {
         let sha: [u8; 32] = Sha256::digest(wasm_bytes).into();
-        (watermark.unwrap_or(0), defining_node_id, sha)
+        (watermark, defining_node_id, sha)
     });
     if let Some(key) = opt_key
         && let Ok(guard) = cache_map.lock()
@@ -1064,7 +1070,7 @@ pub fn instrument_wasm_module_bytes_with_resolver(
                 instrumenter_limits,
             )?;
         let self_key = (
-            watermark.unwrap_or(0),
+            watermark,
             defining_node_id,
             Sha256::digest(&finalized_bytes).into(),
         );

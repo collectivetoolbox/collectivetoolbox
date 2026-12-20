@@ -274,32 +274,6 @@ Maybe it could print the surrounding area, like Rust does.
 - Opt-in specialized `@EM3Syntax(...)` profiles/extensions lowering into ordinary explicit EM3 Core (such as Lisp/Scheme fluid dynamic bindings & condition/restart handlers, or explicit aspect-oriented decorators/interceptors), keeping the `Flexible` profile low on non-local magic.
 
 12. Macro hygiene, quoted code and presentation independence
-12.2 code well-formedness and partial fragments
-
-The specification now requires code to be syntactically valid rather than merely balanced. That's good.
-
-But the macro API also wants to support splicing:
-
-    Arguments.
-    Statements.
-    Potentially declarations.
-    DSL fragments.
-    Expressions.
-
-These are not necessarily interchangeable.
-
-For instance, a syntactically valid statement is not necessarily a valid expression operand.
-
-I'd consider an internal syntactic-category model, perhaps eventually exposing types such as:
-em3
-
-code/<Expr>
-code/<Stmt>
-code/<Decl>
-
-This needn't be mandatory for ordinary users. A general code value could still exist.
-
-But it would allow the compiler to reject many invalid macro compositions at the definition site rather than only after expansion.
 12.3 Formatting inside code conflicts with hard line limits
 
 You correctly prohibit semantic rewriting inside observable quoted ASTs.

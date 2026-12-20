@@ -185,7 +185,7 @@ do
 end
 
 docblock
-    compile time macro duplicating a statement block via quote hypush hypop
+    compile time macro duplicating a statement block via quote scopush scopop
     and splice invoked explicitly via expand
 enddoc
 macro runtwice
@@ -196,8 +196,8 @@ macro runtwice
 do
     immu listof code var pair list var step dipre daun par stop
     return quote do
-        hypush do
-            hypop do
+        scopush do
+            scopop do
                 splice var pair
             end
         end
