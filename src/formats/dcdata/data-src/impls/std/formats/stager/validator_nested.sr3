@@ -137,8 +137,8 @@ pub v/vExprCheckRes/applyNestedCallEffects srModValState/vst
 pub v/vModStateRes/predeclareBlockRoutines srModValState/initVst
         l/srExpr/exprs
     let srModValState/vst /initVst.
-    const srModuleSymReg/reg field /vst reg:.
-    const b/isSr field /reg isStageR:.
+    immu srModuleSymReg/reg field /vst reg:.
+    immu b/isSr field /reg isStageR:.
     let buf/srVerbTarget/vbuf bufNew srVerbTarget: u64:4.
     let buf/srNestedSummary/sbuf bufNew srNestedSummary: u64:4.
     let s/preErr "".
@@ -147,8 +147,8 @@ pub v/vModStateRes/predeclareBlockRoutines srModValState/initVst
             match get field /e nestedRoutines: } u64:0
                 case none: nop.
                 case some srRoutineDecl/r:
-                    const s/rn field /r name:.
-                    const srSpan/rsp field /r span:.
+                    immu s/rn field /r name:.
+                    immu srSpan/rsp field /r span:.
                     if
                         and
                             field /reg forbidSlInternal:
@@ -181,7 +181,7 @@ pub v/vModStateRes/predeclareBlockRoutines srModValState/initVst
                                 "' shadows existing symbol at "
                                 formatSpan /rsp.
                         break.
-                    const u8/retPol
+                    immu u8/retPol
                         if /isSr
                             /bufPolicyDisallowed.
                         else
@@ -214,12 +214,12 @@ pub v/vModStateRes/predeclareBlockRoutines srModValState/initVst
                                             set /preErr /se.
                                             break.
                                         case none: nop.
-                                    const u64/nid
+                                    immu u64/nid
                                         field /vst nextBindingId:.
                                     set /vst
                                         with /vst nextBindingId:
                                             wrapAdd /nid u64:1.
-                                    const srVerbTarget/vt
+                                    immu srVerbTarget/vt
                                         mkNestedVerbTarget /rn
                                             /nid
                                             /cret
@@ -236,8 +236,8 @@ pub v/vModStateRes/predeclareBlockRoutines srModValState/initVst
                                         }.
                                     set /vst
                                         pushVerbInTopScope /vst /vt.
-    const l/srVerbTarget/_unusedV bufFreeze /vbuf.
-    const l/srNestedSummary/newSums bufFreeze /sbuf.
+    immu l/srVerbTarget/_unusedV bufFreeze /vbuf.
+    immu l/srNestedSummary/newSums bufFreeze /sbuf.
     if gt byteLen /preErr } u64:0
         vModStateRes:err /preErr.
     else
@@ -285,14 +285,14 @@ pub v/srVerbTarget/mkNestedVerbTarget s/rn u64/nid srType/cret
 : @dc l8590018129
 pub v/srModValState/pushVerbInTopScope srModValState/vst
         srVerbTarget/vt
-    const u64/rlen len field /vst routineScopes:.
+    immu u64/rlen len field /vst routineScopes:.
     match slice field /vst routineScopes: } u64:0 wrapSub /rlen u64:1
         case none: /vst.
         case some l/srRoutineScope/preSc:
             match get field /vst routineScopes: } wrapSub /rlen u64:1
                 case none: /vst.
                 case some srRoutineScope/topSc:
-                    const srRoutineScope/newSc
+                    immu srRoutineScope/newSc
                         structNew srRoutineScope:
                             verbs:
                                 concat
@@ -360,8 +360,8 @@ pub v/vExprCheckRes/verifyBlockNestedCaptures srModValState/initVst
                                 u64ListAddUnique
                                     field /ctx capturedReads:
                                     /reqId.
-    const u64/lsLen len field /vst localScopes:.
-    const l/srBindingEntry/curLocals
+    immu u64/lsLen len field /vst localScopes:.
+    immu l/srBindingEntry/curLocals
         if gt /lsLen u64:0
             match get field /vst localScopes: } wrapSub /lsLen u64:1
                 case some srVarScope/sc: field /sc vars:.

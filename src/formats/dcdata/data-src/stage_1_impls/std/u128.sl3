@@ -320,9 +320,9 @@ pub v/u128Val/wrapAdd u128Val/a u128Val/b
             }
             structNew u128Val: u64:1 u64:0 }
         out structNew u128Val: u64:0 u64:0 }
-    const u64/lo wrapAdd field /a u32:0 } field /b u32:0.
-    const u64/carry if lt /lo field /a u32:0 } } u64:1 u64:0.
-    const u64/hi
+    immu u64/lo wrapAdd field /a u32:0 } field /b u32:0.
+    immu u64/carry if lt /lo field /a u32:0 } } u64:1 u64:0.
+    immu u64/hi
         wrapAdd wrapAdd field /a u32:1 } field /b u32:1 } } /carry.
     structNew u128Val: /lo /hi }.
 
@@ -341,10 +341,10 @@ pub v/u128Val/wrapSub u128Val/a u128Val/b
             structNew u128Val:
                 u64:18446744073709551615 u64:18446744073709551615
             }
-    const u64/lo wrapSub field /a u32:0 } field /b u32:0.
-    const u64/borrow
+    immu u64/lo wrapSub field /a u32:0 } field /b u32:0.
+    immu u64/borrow
         if lt field /a u32:0 } field /b u32:0 } } u64:1 u64:0.
-    const u64/hi
+    immu u64/hi
         wrapSub wrapSub field /a u32:1 } field /b u32:1 } } /borrow.
     structNew u128Val: /lo /hi }.
 
@@ -356,22 +356,22 @@ pub v/u128Val/mul64Wide u64/x u64/y
         out structNew u128Val: u64:1 u64:18446744073709551614 }
         in u64:4294967296 u64:4294967296
         out structNew u128Val: u64:0 u64:1 }
-    const u64/mask32 u64:4294967295.
-    const u64/x0 bitAnd /x /mask32.
-    const u64/x1 shr /x u32:32.
-    const u64/y0 bitAnd /y /mask32.
-    const u64/y1 shr /y u32:32.
-    const u64/p00 mul /x0 /y0.
-    const u64/p01 mul /x0 /y1.
-    const u64/p10 mul /x1 /y0.
-    const u64/p11 mul /x1 /y1.
-    const u64/mid
+    immu u64/mask32 u64:4294967295.
+    immu u64/x0 bitAnd /x /mask32.
+    immu u64/x1 shr /x u32:32.
+    immu u64/y0 bitAnd /y /mask32.
+    immu u64/y1 shr /y u32:32.
+    immu u64/p00 mul /x0 /y0.
+    immu u64/p01 mul /x0 /y1.
+    immu u64/p10 mul /x1 /y0.
+    immu u64/p11 mul /x1 /y1.
+    immu u64/mid
         add
             add shr /p00 u32:32 } bitAnd /p01 /mask32
             bitAnd /p10 /mask32.
-    const u64/lo
+    immu u64/lo
         bitOr bitAnd /p00 /mask32 } shl bitAnd /mid /mask32 } u32:32.
-    const u64/hi
+    immu u64/hi
         add /p11
             add
                 shr /p01 u32:32
@@ -390,8 +390,8 @@ pub v/u128Val/wrapMul u128Val/a u128Val/b
             structNew u128Val: u64:0 u64:1 }
             structNew u128Val: u64:0 u64:1 }
         out structNew u128Val: u64:0 u64:0 }
-    const u128Val/lowProd mul64Wide field /a u32:0 } field /b u32:0.
-    const u64/cross
+    immu u128Val/lowProd mul64Wide field /a u32:0 } field /b u32:0.
+    immu u64/cross
         wrapAdd
             wrapMul field /a u32:0 } field /b u32:1
             wrapMul field /a u32:1 } field /b u32:0.
@@ -444,16 +444,16 @@ pub v/b/canMul u128Val/a u128Val/b
             structNew u128Val: u64:2 u64:0 }
             structNew u128Val: u64:0 u64:9223372036854775808 }
         out false
-    const u64/ahi field /a u32:1.
-    const u64/bhi field /b u32:1.
+    immu u64/ahi field /a u32:1.
+    immu u64/bhi field /b u32:1.
     if and ne /ahi u64:0 } ne /bhi u64:0 } } return false.
-    const u128Val/lowProd mul64Wide field /a u32:0 } field /b u32:0.
-    const u128Val/c1 mul64Wide field /a u32:0 } /bhi.
-    const u128Val/c2 mul64Wide /ahi field /b u32:0.
-    const u64/cHi bitOr field /c1 u32:1 } field /c2 u32:1.
+    immu u128Val/lowProd mul64Wide field /a u32:0 } field /b u32:0.
+    immu u128Val/c1 mul64Wide field /a u32:0 } /bhi.
+    immu u128Val/c2 mul64Wide /ahi field /b u32:0.
+    immu u64/cHi bitOr field /c1 u32:1 } field /c2 u32:1.
     if ne /cHi u64:0 } return false.
-    const u64/cLo bitOr field /c1 u32:0 } field /c2 u32:0.
-    const u64/sumHi wrapAdd field /lowProd u32:1 } /cLo.
+    immu u64/cLo bitOr field /c1 u32:0 } field /c2 u32:0.
+    immu u64/sumHi wrapAdd field /lowProd u32:1 } /cLo.
     ge /sumHi field /lowProd u32:1.
 
 : Predicate returning true iff `b != 0`.
@@ -464,7 +464,7 @@ pub v/b/canDiv u128Val/a u128Val/b
             structNew u128Val: u64:10 u64:0 }
             structNew u128Val: u64:0 u64:0 }
         out false
-    const u128Val/_unused /a.
+    immu u128Val/_unused /a.
     ne /b /u128Zero.
 
 : Total StageR 3 `add` for `u128` (`tup: b u128Val u8 ::`).
@@ -481,7 +481,7 @@ pub v/tup: b u128Val u8 }/tryAdd u128Val/a u128Val/b
             }
             structNew u128Val: u64:1 u64:0 }
         out tupNew: false structNew u128Val: u64:0 u64:0 } u8:0 }
-    const u128Val/sum wrapAdd /a /b.
+    immu u128Val/sum wrapAdd /a /b.
     if ge /sum /a
         tupNew: true /sum u8:0 }.
     else
@@ -579,8 +579,8 @@ pub v/u128Val/u128ShlRaw u128Val/a u32/cnt
         out structNew u128Val: u64:0 u64:1 }
         in structNew u128Val: u64:3 u64:0 } u32:63
         out structNew u128Val: u64:9223372036854775808 u64:1 }
-    const u64/lo field /a u32:0.
-    const u64/hi field /a u32:1.
+    immu u64/lo field /a u32:0.
+    immu u64/hi field /a u32:1.
     if eq /cnt u32:0
         /a.
     elif lt /cnt u32:64
@@ -601,8 +601,8 @@ pub v/u128Val/u128ShrRaw u128Val/a u32/cnt
         out structNew u128Val: u64:1 u64:0 }
         in structNew u128Val: u64:9223372036854775808 u64:1 } u32:63
         out structNew u128Val: u64:3 u64:0 }
-    const u64/lo field /a u32:0.
-    const u64/hi field /a u32:1.
+    immu u64/lo field /a u32:0.
+    immu u64/hi field /a u32:1.
     if eq /cnt u32:0
         /a.
     elif lt /cnt u32:64
@@ -656,7 +656,7 @@ pub v/u128Val/rotl u128Val/a u32/cnt
         out structNew u128Val: u64:1 u64:0 }
         in structNew u128Val: u64:5 u64:7 } u32:128
         out structNew u128Val: u64:5 u64:7 }
-    const u32/k bitAnd /cnt u32:127.
+    immu u32/k bitAnd /cnt u32:127.
     if eq /k u32:0
         /a.
     else
@@ -668,7 +668,7 @@ pub v/u128Val/rotr u128Val/a u32/cnt
     test
         in structNew u128Val: u64:1 u64:0 } u32:1
         out structNew u128Val: u64:0 u64:9223372036854775808 }
-    const u32/k bitAnd /cnt u32:127.
+    immu u32/k bitAnd /cnt u32:127.
     if eq /k u32:0
         /a.
     else
@@ -684,7 +684,7 @@ pub v/u32/clz u128Val/a
         out u32:127
         in structNew u128Val: u64:0 u64:9223372036854775808 }
         out u32:0
-    const u64/hi field /a u32:1.
+    immu u64/hi field /a u32:1.
     if ne /hi u64:0 } clz /hi } add u32:64 clz field /a u32:0.
 
 : Count trailing zeros (`0..=128`).
@@ -695,7 +695,7 @@ pub v/u32/ctz u128Val/a
         out u32:128
         in structNew u128Val: u64:0 u64:1 }
         out u32:64
-    const u64/lo field /a u32:0.
+    immu u64/lo field /a u32:0.
     if ne /lo u64:0 } ctz /lo } add u32:64 ctz field /a u32:1.
 
 : Population count (`0..=128`).
@@ -779,8 +779,8 @@ pub v/tup: b u128Val u128Val u8 }/u128DivMod u128Val/a u128Val/b
         return tupNew: false /u128Zero /u128Zero /errDivisionByZero }.
     if lt /a /b } return tupNew: true /u128Zero /a u8:0 }.
     if and eq field /a u32:1 } u64:0 } eq field /b u32:1 } u64:0
-        const u64/alo field /a u32:0.
-        const u64/blo field /b u32:0.
+        immu u64/alo field /a u32:0.
+        immu u64/blo field /b u32:0.
         return
             tupNew:
                 true structNew u128Val: div /alo /blo } u64:0 }
@@ -789,12 +789,12 @@ pub v/tup: b u128Val u128Val u8 }/u128DivMod u128Val/a u128Val/b
     let u128Val/quot /u128Zero.
     let u128Val/remVal /u128Zero.
     let i32/bit i32:127.
-    const u64/msbMask u64:9223372036854775808.
+    immu u64/msbMask u64:9223372036854775808.
     while ge /bit i32:0
-        const u32/uBit conv u32: /bit.
-        const b/remMsb
+        immu u32/uBit conv u32: /bit.
+        immu b/remMsb
             ne bitAnd field /remVal u32:1 } /msbMask } u64:0.
-        const u64/inBit u128BitAt /a /uBit.
+        immu u64/inBit u128BitAt /a /uBit.
         set /remVal
             bitOr
                 u128ShlRaw /remVal u32:1
@@ -813,7 +813,7 @@ pub v/tup: b u128Val u8 }/tryDiv u128Val/a u128Val/b
             structNew u128Val: u64:100 u64:0 }
             structNew u128Val: u64:7 u64:0 }
         out tupNew: true structNew u128Val: u64:14 u64:0 } u8:0 }
-    const tup: b u128Val u128Val u8 }/dm u128DivMod /a /b.
+    immu tup: b u128Val u128Val u8 }/dm u128DivMod /a /b.
     tupNew: field /dm u32:0 } field /dm u32:1 } field /dm u32:3 } }.
 
 : Total StageR 3 `mod` (and `truncRem`) for `u128` (`tup: b u128Val u8
@@ -825,7 +825,7 @@ pub v/tup: b u128Val u8 }/tryMod u128Val/a u128Val/b
             structNew u128Val: u64:100 u64:0 }
             structNew u128Val: u64:7 u64:0 }
         out tupNew: true structNew u128Val: u64:2 u64:0 } u8:0 }
-    const tup: b u128Val u128Val u8 }/dm u128DivMod /a /b.
+    immu tup: b u128Val u128Val u8 }/dm u128DivMod /a /b.
     tupNew: field /dm u32:0 } field /dm u32:2 } field /dm u32:3 } }.
 
 : Checked StageL `add` on `u128Val`, faulting on overflow.
@@ -842,7 +842,7 @@ pub v/u128Val/add u128Val/a u128Val/b
             }
             structNew u128Val: u64:1 u64:0 }
         out fault
-    const tup: b u128Val u8 }/r tryAdd /a /b.
+    immu tup: b u128Val u8 }/r tryAdd /a /b.
     if not field /r u32:0 } } fault field /r u32:1.
 
 : Checked StageL `sub` on `u128Val`, faulting on underflow.
@@ -857,7 +857,7 @@ pub v/u128Val/sub u128Val/a u128Val/b
             structNew u128Val: u64:0 u64:0 }
             structNew u128Val: u64:1 u64:0 }
         out fault
-    const tup: b u128Val u8 }/r trySub /a /b.
+    immu tup: b u128Val u8 }/r trySub /a /b.
     if not field /r u32:0 } } fault field /r u32:1.
 
 : Checked StageL `mul` on `u128Val`, faulting on overflow.
@@ -872,7 +872,7 @@ pub v/u128Val/mul u128Val/a u128Val/b
             structNew u128Val: u64:0 u64:1 }
             structNew u128Val: u64:0 u64:1 }
         out fault
-    const tup: b u128Val u8 }/r tryMul /a /b.
+    immu tup: b u128Val u8 }/r tryMul /a /b.
     if not field /r u32:0 } } fault field /r u32:1.
 
 : Checked StageL `div` on `u128Val`, faulting on division by zero.
@@ -887,7 +887,7 @@ pub v/u128Val/div u128Val/a u128Val/b
             structNew u128Val: u64:43 u64:0 }
             structNew u128Val: u64:0 u64:0 }
         out fault
-    const tup: b u128Val u8 }/r tryDiv /a /b.
+    immu tup: b u128Val u8 }/r tryDiv /a /b.
     if not field /r u32:0 } } fault field /r u32:1.
 
 : Checked StageL `rem` on `u128Val`, faulting on division by zero.
@@ -902,7 +902,7 @@ pub v/u128Val/rem u128Val/a u128Val/b
             structNew u128Val: u64:43 u64:0 }
             structNew u128Val: u64:0 u64:0 }
         out fault
-    const tup: b u128Val u8 }/r tryMod /a /b.
+    immu tup: b u128Val u8 }/r tryMod /a /b.
     if not field /r u32:0 } } fault field /r u32:1.
 
 : Checked StageL `truncRem` on `u128Val`, faulting on division by
@@ -918,7 +918,7 @@ pub v/u128Val/truncRem u128Val/a u128Val/b
             structNew u128Val: u64:43 u64:0 }
             structNew u128Val: u64:0 u64:0 }
         out fault
-    const tup: b u128Val u8 }/r tryMod /a /b.
+    immu tup: b u128Val u8 }/r tryMod /a /b.
     if not field /r u32:0 } } fault field /r u32:1.
 
 : Checked StageL `mod` on `u128Val`, faulting on division by zero.
@@ -933,7 +933,7 @@ pub v/u128Val/mod u128Val/a u128Val/b
             structNew u128Val: u64:43 u64:0 }
             structNew u128Val: u64:0 u64:0 }
         out fault
-    const tup: b u128Val u8 }/r tryMod /a /b.
+    immu tup: b u128Val u8 }/r tryMod /a /b.
     if not field /r u32:0 } } fault field /r u32:1.
 
 : Checked StageL `shl` on `u128Val`, faulting when `cnt >= 128`.
@@ -944,7 +944,7 @@ pub v/u128Val/shl u128Val/a u32/cnt
         out structNew u128Val: u64:0 u64:3 }
         in structNew u128Val: u64:1 u64:0 } u32:128
         out fault
-    const tup: b u128Val u8 }/r tryShl /a /cnt.
+    immu tup: b u128Val u8 }/r tryShl /a /cnt.
     if not field /r u32:0 } } fault field /r u32:1.
 
 : Checked StageL `shr` on `u128Val`, faulting when `cnt >= 128`.
@@ -955,5 +955,5 @@ pub v/u128Val/shr u128Val/a u32/cnt
         out structNew u128Val: u64:3 u64:0 }
         in structNew u128Val: u64:1 u64:0 } u32:128
         out fault
-    const tup: b u128Val u8 }/r tryShr /a /cnt.
+    immu tup: b u128Val u8 }/r tryShr /a /cnt.
     if not field /r u32:0 } } fault field /r u32:1.

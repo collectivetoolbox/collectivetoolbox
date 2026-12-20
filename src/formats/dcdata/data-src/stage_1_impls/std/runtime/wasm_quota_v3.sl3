@@ -73,18 +73,18 @@ v/u8/typeFirstParamByte l/u8/rawTypesTail u32/typeIdx
     let u64/p u64:0.
     let u32/i u32:0.
     while le /i /typeIdx
-        const tup: b u8 u64 }/tg readByte /rawTypesTail /p.
+        immu tup: b u8 u64 }/tg readByte /rawTypesTail /p.
         if not field /tg u32:0 } } return u8:0.
-        const tup: b u32 u64 }/pc
+        immu tup: b u32 u64 }/pc
             readUlebU32 /rawTypesTail field /tg u32:2.
         if not field /pc u32:0 } } return u8:0.
-        const u32/pCount field /pc u32:1.
+        immu u32/pCount field /pc u32:1.
         set /p field /pc u32:2.
         if eq /i /typeIdx
             if eq /pCount u32:0 } return u8:0.
             return get /rawTypesTail /p.
         set /p add /p conv u64: /pCount.
-        const tup: b u32 u64 }/rc readUlebU32 /rawTypesTail /p.
+        immu tup: b u32 u64 }/rc readUlebU32 /rawTypesTail /p.
         if not field /rc u32:0 } } return u8:0.
         set /p add field /rc u32:2 } conv u64: field /rc u32:1.
         set /i add /i u32:1.
@@ -117,14 +117,14 @@ v/b/isAllowedV3ReservedExport l/u8/nm
 : @dc l8590058649
 v/tup: b u32 }/findV3GlobalExport parsedWasmModule/m l/u8/name
         u8/expectedVt
-    const l/globalRec/globs field /m u32:15.
+    immu l/globalRec/globs field /m u32:15.
     foreach exportRec/e: field /m u32:17
         if eq field /e u32:0 } /name
             if ne field /e u32:1 } u8:3
                 return tupNew: false u32:0 }.
-            const u64/gi conv u64: field /e u32:2.
+            immu u64/gi conv u64: field /e u32:2.
             if ge /gi len /globs } } return tupNew: false u32:0 }.
-            const globalRec/g get /globs /gi.
+            immu globalRec/g get /globs /gi.
             if
                 or
                     ne field /g u32:1 } u8:1
@@ -138,17 +138,17 @@ v/tup: b u32 }/findV3GlobalExport parsedWasmModule/m l/u8/name
 : @dc l8590058650
 v/tup: b b u32 }/findV3FuncExport parsedWasmModule/m l/u8/name
         u32/expParams u8/expFirstVt
-    const l/u32/typeParams field /m u32:1.
-    const l/u32/typeResults field /m u32:2.
-    const l/u32/funcTypes field /m u32:4.
+    immu l/u32/typeParams field /m u32:1.
+    immu l/u32/typeResults field /m u32:2.
+    immu l/u32/funcTypes field /m u32:4.
     foreach exportRec/e: field /m u32:17
         if eq field /e u32:0 } /name
             if ne field /e u32:1 } u8:0
                 return tupNew: true false u32:0 }.
-            const u64/fi conv u64: field /e u32:2.
+            immu u64/fi conv u64: field /e u32:2.
             if ge /fi len /funcTypes
                 return tupNew: true false u32:0 }.
-            const u32/ti get /funcTypes /fi.
+            immu u32/ti get /funcTypes /fi.
             if
                 or
                     ne get /typeParams conv u64: /ti } } /expParams
@@ -170,31 +170,31 @@ v/tup: b b u32 }/findV3FuncExport parsedWasmModule/m l/u8/name
 v/tup: b l/u8 l/u8 b l/u32 }/rewriteAndScanV3Body l/u8/bodyBytes
         u32/numParams u32/numFuncs l/i64/memDeclMax l/i64/tableDeclMax
         quotaIndices/idx
-    const tup: b l/u8 u64 u32 l/localRun }/lr
+    immu tup: b l/u8 u64 u32 l/localRun }/lr
         parseFuncLocals /bodyBytes /numParams.
     if not field /lr u32:0
         return tupNew: false field /lr u32:1 } b"" false l/u32: } }.
     let u64/pos field /lr u32:2.
-    const u32/scratchDelta field /lr u32:3.
-    const u32/scratchRes add /scratchDelta u32:1.
-    const u32/deductIdx field /idx u32:1.
-    const u32/deduct1Idx field /idx u32:2.
-    const u64/n len /bodyBytes.
+    immu u32/scratchDelta field /lr u32:3.
+    immu u32/scratchRes add /scratchDelta u32:1.
+    immu u32/deductIdx field /idx u32:1.
+    immu u32/deduct1Idx field /idx u32:2.
+    immu u64/n len /bodyBytes.
     let buf/u8/code bufNew u8: add /n u64:32.
     let buf/u32/calls bufNew u32: u64:8.
     let b/sawGrow false.
     let b/callsDeduct false.
     let b/sawFinalEnd false.
     while lt /pos /n
-        const u64/instrStart /pos.
-        const tup: b u8 u64 }/opR readByte /bodyBytes /pos.
+        immu u64/instrStart /pos.
+        immu tup: b u8 u64 }/opR readByte /bodyBytes /pos.
         if not field /opR u32:0
             return
                 tupNew:
                     false b"Truncated V3 WASM function body" b"" false
                     l/u32: }
                 }.
-        const u8/op field /opR u32:1.
+        immu u8/op field /opR u32:1.
         set /pos field /opR u32:2.
         if and eq /op u8:11 } eq /pos /n
             bufPush /code u8:11.
@@ -202,7 +202,7 @@ v/tup: b l/u8 l/u8 b l/u32 }/rewriteAndScanV3Body l/u8/bodyBytes
         elif or eq /op u8:5 } eq /op u8:11
             bufPush /code /op.
         elif or eq /op u8:2 } or eq /op u8:3 } eq /op u8:4
-            const tup: b u64 }/bt skipBlocktype /bodyBytes /pos.
+            immu tup: b u64 }/bt skipBlocktype /bodyBytes /pos.
             if not field /bt u32:0
                 return
                     tupNew:
@@ -212,7 +212,7 @@ v/tup: b l/u8 l/u8 b l/u32 }/rewriteAndScanV3Body l/u8/bodyBytes
             set /pos field /bt u32:1.
             bufExtend /code slice /bodyBytes /instrStart /pos.
         else
-            const tup: b l/u8 u8 u32 u64 }/sc
+            immu tup: b l/u8 u8 u32 u64 }/sc
                 scanNonBlockInstr /bodyBytes /op /pos.
             if not field /sc u32:0
                 return
@@ -221,8 +221,8 @@ v/tup: b l/u8 l/u8 b l/u32 }/rewriteAndScanV3Body l/u8/bodyBytes
                         field /sc u32:1
                         b"" false l/u32: }
                     }.
-            const u8/kind field /sc u32:2.
-            const u32/imm field /sc u32:3.
+            immu u8/kind field /sc u32:2.
+            immu u32/imm field /sc u32:3.
             set /pos field /sc u32:4.
             if eq /kind u8:2
                 if ge conv u64: /imm } len /memDeclMax
@@ -273,7 +273,7 @@ v/tup: b l/u8 l/u8 b l/u32 }/rewriteAndScanV3Body l/u8/bodyBytes
                 true b"" /bodyBytes /callsDeduct
                 bufFreeze /calls
             }.
-    const l/u8/rewrittenCode bufFreeze /code.
+    immu l/u8/rewrittenCode bufFreeze /code.
     let buf/u8/out bufNew u8: add len /rewrittenCode } u64:16.
     bufExtend /out encodeLocalsHeader field /lr u32:4 } true.
     bufExtend /out /rewrittenCode.
@@ -294,12 +294,12 @@ pub v/b/verifyNoUnmeteredV3Cycles l/b/metered l/l/u32/unmeteredEdges
         out true
         in l/b: false false } l/l/u32: l/u32: u32:1 } l/u32: u32:0 } }
         out false
-    const u64/n len /metered.
+    immu u64/n len /metered.
     if eq /n u64:0 } return true.
     let buf/u8/color bufFill u8:0 /n.
     let u64/start u64:0.
     while lt /start /n
-        const l/u8/curCol bufFreeze /color.
+        immu l/u8/curCol bufFreeze /color.
         set /color bufNew u8: /n.
         bufExtend /color /curCol.
         if
@@ -310,23 +310,23 @@ pub v/b/verifyNoUnmeteredV3Cycles l/b/metered l/l/u32/unmeteredEdges
             let l/dfsFrame/stack
                 l/dfsFrame: structNew dfsFrame: /start u64:0 } }.
             while gt len /stack } u64:0
-                const u64/topIdx sub len /stack } u64:1.
-                const dfsFrame/top get /stack /topIdx.
-                const u64/u field /top u32:0.
-                const u64/ei field /top u32:1.
-                const l/u32/nbrs get /unmeteredEdges /u.
+                immu u64/topIdx sub len /stack } u64:1.
+                immu dfsFrame/top get /stack /topIdx.
+                immu u64/u field /top u32:0.
+                immu u64/ei field /top u32:1.
+                immu l/u32/nbrs get /unmeteredEdges /u.
                 if lt /ei len /nbrs
                     let buf/dfsFrame/ns
                         bufNew dfsFrame: add len /stack } u64:1.
                     bufExtend /ns slice /stack u64:0 /topIdx.
                     bufPush /ns
                         structNew dfsFrame: /u add /ei u64:1 } }.
-                    const u64/v conv u64: get /nbrs /ei.
+                    immu u64/v conv u64: get /nbrs /ei.
                     if not get /metered /v
-                        const l/u8/snap bufFreeze /color.
+                        immu l/u8/snap bufFreeze /color.
                         set /color bufNew u8: /n.
                         bufExtend /color /snap.
-                        const u8/vc get /snap /v.
+                        immu u8/vc get /snap /v.
                         if eq /vc u8:1 } return false.
                         if eq /vc u8:0
                             bufSet /color /v u8:1.
@@ -343,13 +343,13 @@ pub v/b/verifyNoUnmeteredV3Cycles l/b/metered l/l/u32/unmeteredEdges
 : pre-instrumented module -> `(ok, errMsg, quotaIndices)`.
 : @dc l8590058653
 v/tup: b l/u8 quotaIndices }/resolveV3QuotaIndices parsedWasmModule/m
-    const quotaIndices/zeroIdx
+    immu quotaIndices/zeroIdx
         structNew quotaIndices:
             u32:0 u32:0 u32:0 u32:0 u32:0 u32:0 u32:0 u32:0 u32:0
             u32:0 u32:0 u32:0 u32:0 u32:0 u32:0 u32:0
         }.
     foreach exportRec/e: field /m u32:17
-        const l/u8/nm field /e u32:0.
+        immu l/u8/nm field /e u32:0.
         if startsWithPrefix /nm b"__ctb_"
             if not isAllowedV3ReservedExport /nm
                 return
@@ -360,7 +360,7 @@ v/tup: b l/u8 quotaIndices }/resolveV3QuotaIndices parsedWasmModule/m
                             b"unexpected '__ctb_*' export"
                         /zeroIdx
                     }.
-    const tup: b b u32 }/sy
+    immu tup: b b u32 }/sy
         findV3FuncExport /m /expSuspendYield u32:0 u8:0.
     if not field /sy u32:1
         return
@@ -368,21 +368,21 @@ v/tup: b l/u8 quotaIndices }/resolveV3QuotaIndices parsedWasmModule/m
                 false b"Invalid V3 __ctb_suspend_yield export"
                 /zeroIdx
             }.
-    const tup: b b u32 }/dd
+    immu tup: b b u32 }/dd
         findV3FuncExport /m /expV3Deduct u32:1 u8:126.
     if not field /dd u32:1
         return
             tupNew:
                 false b"Invalid V3 __ctb_v3_deduct export" /zeroIdx
             }.
-    const tup: b b u32 }/d1
+    immu tup: b b u32 }/d1
         findV3FuncExport /m /expV3Deduct1 u32:0 u8:0.
     if not field /d1 u32:1
         return
             tupNew:
                 false b"Invalid V3 __ctb_v3_deduct_1 export" /zeroIdx
             }.
-    const tup: b b u32 }/cy
+    immu tup: b b u32 }/cy
         findV3FuncExport /m /expCapabilityYield u32:0 u8:0.
     if and field /cy u32:0 } not field /cy u32:1
         return
@@ -390,30 +390,29 @@ v/tup: b l/u8 quotaIndices }/resolveV3QuotaIndices parsedWasmModule/m
                 false b"Invalid V3 __ctb_capability_yield export"
                 /zeroIdx
             }.
-    const tup: b u32 }/g0 findV3GlobalExport /m /expQuotaRem u8:126.
-    const tup: b u32 }/g1
+    immu tup: b u32 }/g0 findV3GlobalExport /m /expQuotaRem u8:126.
+    immu tup: b u32 }/g1
         findV3GlobalExport /m /expQuotaConsumed u8:126.
-    const tup: b u32 }/g2 findV3GlobalExport /m /expExhausted u8:127.
-    const tup: b u32 }/g3
+    immu tup: b u32 }/g2 findV3GlobalExport /m /expExhausted u8:127.
+    immu tup: b u32 }/g3
         findV3GlobalExport /m /expInterruptedOp u8:126.
-    const tup: b u32 }/g4
+    immu tup: b u32 }/g4
         findV3GlobalExport /m /expRequiredCost u8:126.
-    const tup: b u32 }/g5 findV3GlobalExport /m /expOpOrdinal u8:126.
-    const tup: b u32 }/g6
+    immu tup: b u32 }/g5 findV3GlobalExport /m /expOpOrdinal u8:126.
+    immu tup: b u32 }/g6
         findV3GlobalExport /m /expTotalMemPages u8:126.
-    const tup: b u32 }/g7
-        findV3GlobalExport /m /expMaxMemPages u8:126.
-    const tup: b u32 }/g8
+    immu tup: b u32 }/g7 findV3GlobalExport /m /expMaxMemPages u8:126.
+    immu tup: b u32 }/g8
         findV3GlobalExport /m /expPhysMaxMemPages u8:126.
-    const tup: b u32 }/g9
+    immu tup: b u32 }/g9
         findV3GlobalExport /m /expTotalTableElems u8:126.
-    const tup: b u32 }/g10
+    immu tup: b u32 }/g10
         findV3GlobalExport /m /expMaxTableElems u8:126.
-    const tup: b u32 }/g11
+    immu tup: b u32 }/g11
         findV3GlobalExport /m /expPhysMaxTableElems u8:126.
-    const tup: b u32 }/g12
+    immu tup: b u32 }/g12
         findV3GlobalExport /m /expResumeTargetOp u8:126.
-    const b/allOk
+    immu b/allOk
         and
             field /g0 u32:0
             and
@@ -475,22 +474,22 @@ v/tup: b l/u8 quotaIndices }/resolveV3QuotaIndices parsedWasmModule/m
 : wasmBytesOrErr)`.
 : @dc l8590058654
 pub v/tup: b l/u8 }/finalizeParsedModuleV3 parsedWasmModule/m
-    const tup: b l/u8 quotaIndices }/ir resolveV3QuotaIndices /m.
+    immu tup: b l/u8 quotaIndices }/ir resolveV3QuotaIndices /m.
     if not field /ir u32:0
         return tupNew: false field /ir u32:1 } }.
-    const quotaIndices/idx field /ir u32:2.
-    const l/u32/typeParams field /m u32:1.
-    const l/u32/funcTypes field /m u32:4.
-    const u32/numFuncs conv u32: len /funcTypes.
-    const l/l/u8/bodies field /m u32:24.
+    immu quotaIndices/idx field /ir u32:2.
+    immu l/u32/typeParams field /m u32:1.
+    immu l/u32/funcTypes field /m u32:4.
+    immu u32/numFuncs conv u32: len /funcTypes.
+    immu l/l/u8/bodies field /m u32:24.
     let buf/l/u8/rewritten bufNew l/u8: conv u64: /numFuncs.
     let buf/b/metered bufNew b: conv u64: /numFuncs.
     let buf/l/u32/unmetered bufNew l/u32: conv u64: /numFuncs.
     let u32/fi u32:0.
     while lt /fi /numFuncs
-        const u32/ti get /funcTypes conv u64: /fi.
-        const u32/np get /typeParams conv u64: /ti.
-        const tup: b l/u8 l/u8 b l/u32 }/rb
+        immu u32/ti get /funcTypes conv u64: /fi.
+        immu u32/np get /typeParams conv u64: /ti.
+        immu tup: b l/u8 l/u8 b l/u32 }/rb
             rewriteAndScanV3Body
                 get /bodies conv u64: /fi
                 /np
@@ -501,7 +500,7 @@ pub v/tup: b l/u8 }/finalizeParsedModuleV3 parsedWasmModule/m
         if not field /rb u32:0
             return tupNew: false field /rb u32:1 } }.
         bufPush /rewritten field /rb u32:2.
-        const b/isHelper
+        immu b/isHelper
             or eq /fi field /idx u32:1 } } eq /fi field /idx u32:2.
         if or /isHelper field /rb u32:3
             bufPush /metered true.
@@ -524,7 +523,7 @@ pub v/tup: b l/u8 }/finalizeParsedModuleV3 parsedWasmModule/m
             }.
     let buf/u8/out bufNew u8: u64:512.
     bufExtend /out /wasmMagicHeader.
-    const l/u8/rawTypes field /m u32:0.
+    immu l/u8/rawTypes field /m u32:0.
     if gt len /typeParams } u64:0
         let buf/u8/tSec bufNew u8: add len /rawTypes } u64:8.
         pushUlebU32 conv u32: len /typeParams } } /tSec.
@@ -537,14 +536,14 @@ pub v/tup: b l/u8 }/finalizeParsedModuleV3 parsedWasmModule/m
         pushSection u8:3 bufFreeze /fSec } /out.
     bufExtend /out encodeClampedTableSection /m.
     if field /m u32:10 } pushSection u8:5 field /m u32:11 } /out.
-    const l/globalRec/globs field /m u32:15.
+    immu l/globalRec/globs field /m u32:15.
     if gt len /globs } u64:0
         let buf/u8/gSec bufNew u8: mul len /globs } u64:10.
         pushUlebU32 conv u32: len /globs } } /gSec.
         let u32/gi u32:0.
-        const u32/gn conv u32: len /globs.
+        immu u32/gn conv u32: len /globs.
         while lt /gi /gn
-            const globalRec/g get /globs conv u64: /gi.
+            immu globalRec/g get /globs conv u64: /gi.
             bufPush /gSec field /g u32:0.
             bufPush /gSec field /g u32:1.
             if eq /gi field /idx u32:9
@@ -559,8 +558,8 @@ pub v/tup: b l/u8 }/finalizeParsedModuleV3 parsedWasmModule/m
                 bufExtend /gSec field /g u32:2.
             set /gi add /gi u32:1.
         pushSection u8:6 bufFreeze /gSec } /out.
-    const l/exportRec/exps field /m u32:17.
-    const u32/numExps conv u32: len /exps.
+    immu l/exportRec/exps field /m u32:17.
+    immu u32/numExps conv u32: len /exps.
     if field /m u32:18
         let buf/u8/eSec bufNew u8: add len field /m u32:16 } } u64:32.
         pushUlebU32 add /numExps u32:1 } /eSec.
@@ -576,7 +575,7 @@ pub v/tup: b l/u8 }/finalizeParsedModuleV3 parsedWasmModule/m
         pushSection u8:7 bufFreeze /eSec } /out.
     if field /m u32:20 } pushSection u8:9 field /m u32:21 } /out.
     if field /m u32:22 } pushSection u8:12 field /m u32:23 } /out.
-    const l/l/u8/finalBodies bufFreeze /rewritten.
+    immu l/l/u8/finalBodies bufFreeze /rewritten.
     if gt len /finalBodies } u64:0
         let buf/u8/cSec bufNew u8: u64:512.
         pushUlebU32 conv u32: len /finalBodies } } /cSec.
@@ -601,11 +600,11 @@ pub v/tup: b l/u8 }/instrumentWasmModuleBytes l/u8/wasmBytes
                 false
                 b"Invalid WebAssembly binary magic//version header"
             }
-    const tup: b l/u8 parsedWasmModule }/pr
+    immu tup: b l/u8 parsedWasmModule }/pr
         parseWasmBinaryModule /wasmBytes.
     if not field /pr u32:0
         return tupNew: false field /pr u32:1 } }.
-    const parsedWasmModule/m field /pr u32:2.
+    immu parsedWasmModule/m field /pr u32:2.
     if field /m u32:27
         finalizeParsedModuleV3 /m.
     else
@@ -617,8 +616,8 @@ pub v/tup: b l/u8 }/instrumentWasmModuleBytes l/u8/wasmBytes
 : over the linear-memory byte mailbox without `DcTF` escaping.
 : @dc l8590058656
 pub v/l/u8/instrumentWasmModuleMailbox l/u8/wasmBytes
-    const tup: b l/u8 }/res instrumentWasmModuleBytes /wasmBytes.
-    const l/u8/pay field /res u32:1.
+    immu tup: b l/u8 }/res instrumentWasmModuleBytes /wasmBytes.
+    immu l/u8/pay field /res u32:1.
     let buf/u8/out bufNew u8: add len /pay } u64:1.
     bufPush /out if field /res u32:0 } u8:1 u8:0.
     bufExtend /out /pay.

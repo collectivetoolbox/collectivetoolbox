@@ -202,7 +202,7 @@ pub v/slState/restoreOpenCalls slState/st l/u64/saved
 pub v/tup: b slState l/u8 }/ensureOpenBeforeOperand l/lexTok/tokens
         slState/st u64/headLine u64/headCol u64/contThresh l/u8/opName
         l/u8/opDesc
-    const tup: b u8 u64 l/u8 }/cl
+    immu tup: b u8 u64 l/u8 }/cl
         peekCallClose /tokens
             field /st u32:0
             /headLine
@@ -236,7 +236,7 @@ pub v/tup: b slState l/u8 }/ensureOpenBeforeOperand l/lexTok/tokens
 : @dc l8590015614
 pub v/tup: b slState l/u8 }/finishFixedCall l/lexTok/tokens slState/st
         u64/headLine u64/headCol u64/contThresh l/u8/opName
-    const tup: b u8 u64 l/u8 }/cl
+    immu tup: b u8 u64 l/u8 }/cl
         peekCallClose /tokens
             field /st u32:0
             /headLine
@@ -250,19 +250,19 @@ pub v/tup: b slState l/u8 }/finishFixedCall l/lexTok/tokens slState/st
                 with /st u32:0 field /cl u32:2
                 field /cl u32:3
             }.
-    const u8/stCode field /cl u32:1.
-    const u64/nextPos field /cl u32:2.
+    immu u8/stCode field /cl u32:1.
+    immu u64/nextPos field /cl u32:2.
     if eq /stCode u8:2
         return tupNew: true setPosAndBlock /st /nextPos false } b"" }.
     if eq /stCode u8:1
         return tupNew: true with /st u32:0 /nextPos } b"" }.
-    const tup: b u64 }/pk peekSkipCommentsIdx /tokens /nextPos.
-    const u64/el
+    immu tup: b u64 }/pk peekSkipCommentsIdx /tokens /nextPos.
+    immu u64/el
         if field /pk u32:0
             field get /tokens field /pk u32:1 } } u32:5.
         else
             /headLine.
-    const u64/ec
+    immu u64/ec
         if field /pk u32:0
             field get /tokens field /pk u32:1 } } u32:6.
         else

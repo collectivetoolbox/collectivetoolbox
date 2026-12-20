@@ -26,8 +26,8 @@ ns std/formats/stager/validator_expr_ops.
 use std/dctf: dcShortId }.
 use std/dc:
     dcLogicalAndOp dcLogicalOrOp dcSeqGetOp dcSeqLenOp dcSeqSliceOp
-    dcStagelBufExtend dcStagelBufFill dcStagelBufFreeze dcStagelBufPush
-    dcTotalBufSetOp dcTotalSeqGetOp dcTotalSeqSliceOp
+    dcStagelBufExtend dcStagelBufFill dcStagelBufFreeze
+    dcStagelBufPush dcTotalBufSetOp dcTotalSeqGetOp dcTotalSeqSliceOp
 }.
 use std/dcs: cat }.
 use std/formats/stager/ast:
@@ -62,27 +62,27 @@ use std/formats/stager/validator_ops:
 pub v/vExprCheckRes/checkUnaryOperatorExpr srModValState/initVst
         srFlowState/_initFlow srBodyCtx/_initCtx srExpr/expr
         srExprCheckOk/opndOk
-    const u32/sid field /expr auxU32:.
-    const srSpan/sp field /expr span:.
-    const srModuleSymReg/reg field /initVst reg:.
-    const b/isSr field /reg isStageR:.
-    const srType/neverTy mkPrimType srTypeKind:primNever.
-    const srType/u64Ty mkPrimType srTypeKind:primU64.
+    immu u32/sid field /expr auxU32:.
+    immu srSpan/sp field /expr span:.
+    immu srModuleSymReg/reg field /initVst reg:.
+    immu b/isSr field /reg isStageR:.
+    immu srType/neverTy mkPrimType srTypeKind:primNever.
+    immu srType/u64Ty mkPrimType srTypeKind:primU64.
     if not unarySidAllowedIn /sid /isSr
         return
             vExprCheckRes:err
                 cat "Forbidden unary operator at " formatSpan /sp.
-    const srExpr/_opnd
+    immu srExpr/_opnd
         match get field /expr args: } u64:0
             case some srExpr/e: /e.
             case none: return vExprCheckRes:err "Malformed unary".
     if eq /sid dcShortId /dcSeqLenOp
-        const srExprCheckOk/lok /opndOk.
-        const srType/ot field /lok ty:.
+        immu srExprCheckOk/lok /opndOk.
+        immu srType/ot field /lok ty:.
         if eq /ot /neverTy
-            const srType/rt if /isSr /neverTy /u64Ty.
+            immu srType/rt if /isSr /neverTy /u64Ty.
             return vExprCheckRes:ok with /lok ty: /rt.
-        const b/ok
+        immu b/ok
             match field /ot kind:
                 case list: true.
                 case buf: true.
@@ -96,7 +96,7 @@ pub v/vExprCheckRes/checkUnaryOperatorExpr srModValState/initVst
                         formatSpan /sp.
         return vExprCheckRes:ok with /lok ty: /u64Ty.
     if eq /sid dcShortId /dcStagelBufFreeze
-        const srExprCheckOk/fok /opndOk.
+        immu srExprCheckOk/fok /opndOk.
         if eq field /fok ty: } /neverTy
             return vExprCheckRes:ok with /fok ty: /neverTy.
         match field field /fok ty: } kind:
@@ -117,7 +117,7 @@ pub v/vExprCheckRes/checkUnaryOperatorExpr srModValState/initVst
                         cat
                             "'bufFreeze' requires 'buf//T' at "
                             formatSpan /sp.
-    const srExprCheckOk/uok /opndOk.
+    immu srExprCheckOk/uok /opndOk.
     checkUnaryOpType
         field /uok vst:
         field /uok flow:
@@ -132,23 +132,23 @@ pub v/vExprCheckRes/checkUnaryOperatorExpr srModValState/initVst
 pub v/vExprCheckRes/checkBinaryOperatorExpr srModValState/initVst
         srFlowState/_initFlow srBodyCtx/_initCtx srExpr/expr
         srExprCheckOk/lokIn srExprCheckOk/rokIn
-    const u32/sid field /expr auxU32:.
-    const srSpan/sp field /expr span:.
-    const srModuleSymReg/reg field /initVst reg:.
-    const b/isSr field /reg isStageR:.
-    const srType/neverTy mkPrimType srTypeKind:primNever.
-    const srType/voidTy mkPrimType srTypeKind:primVoid.
-    const srType/bTy mkPrimType srTypeKind:primB.
-    const srType/u64Ty mkPrimType srTypeKind:primU64.
+    immu u32/sid field /expr auxU32:.
+    immu srSpan/sp field /expr span:.
+    immu srModuleSymReg/reg field /initVst reg:.
+    immu b/isSr field /reg isStageR:.
+    immu srType/neverTy mkPrimType srTypeKind:primNever.
+    immu srType/voidTy mkPrimType srTypeKind:primVoid.
+    immu srType/bTy mkPrimType srTypeKind:primB.
+    immu srType/u64Ty mkPrimType srTypeKind:primU64.
     if not binarySidAllowedIn /sid /isSr
         return
             vExprCheckRes:err
                 cat "Forbidden binary operator at " formatSpan /sp.
-    const srExpr/_lhs
+    immu srExpr/_lhs
         match get field /expr args: } u64:0
             case some srExpr/e: /e.
             case none: return vExprCheckRes:err "Malformed binary".
-    const srExpr/_rhs
+    immu srExpr/_rhs
         match get field /expr args: } u64:1
             case some srExpr/e: /e.
             case none: return vExprCheckRes:err "Malformed binary".
@@ -156,7 +156,7 @@ pub v/vExprCheckRes/checkBinaryOperatorExpr srModValState/initVst
         or
             eq /sid dcShortId /dcLogicalAndOp
             eq /sid dcShortId /dcLogicalOrOp
-        const srExprCheckOk/lok /lokIn.
+        immu srExprCheckOk/lok /lokIn.
         if
             not
                 or
@@ -165,9 +165,9 @@ pub v/vExprCheckRes/checkBinaryOperatorExpr srModValState/initVst
             return
                 vExprCheckRes:err
                     cat "'and'//'or' requires 'b' at " formatSpan /sp.
-        const srBodyCtx/baseCtx field /lok ctx:.
-        const srFlowState/baseFlow field /lok flow:.
-        const srExprCheckOk/rok /rokIn.
+        immu srBodyCtx/baseCtx field /lok ctx:.
+        immu srFlowState/baseFlow field /lok flow:.
+        immu srExprCheckOk/rok /rokIn.
         if
             not
                 or
@@ -176,7 +176,7 @@ pub v/vExprCheckRes/checkBinaryOperatorExpr srModValState/initVst
             return
                 vExprCheckRes:err
                     cat "'and'//'or' requires 'b' at " formatSpan /sp.
-        const srBodyCtx/nctx
+        immu srBodyCtx/nctx
             with
                 with /baseCtx capturedReads:
                     u64ListUnion
@@ -190,7 +190,7 @@ pub v/vExprCheckRes/checkBinaryOperatorExpr srModValState/initVst
                 u64ListUnion
                     field /baseCtx calledNested:
                     field field /rok ctx: } calledNested:.
-        const srType/rt
+        immu srType/rt
             if eq field /lok ty: } /neverTy } /neverTy /bTy.
         return
             vExprCheckRes:ok
@@ -205,16 +205,16 @@ pub v/vExprCheckRes/checkBinaryOperatorExpr srModValState/initVst
         or
             eq /sid dcShortId /dcStagelBufPush
             eq /sid dcShortId /dcStagelBufExtend
-        const s/opn
+        immu s/opn
             if eq /sid dcShortId /dcStagelBufPush
                 "bufPush".
             else
                 "bufExtend".
-        const srExprCheckOk/bok /lokIn.
-        const srExprCheckOk/vok /rokIn.
+        immu srExprCheckOk/bok /lokIn.
+        immu srExprCheckOk/vok /rokIn.
         if eq field /bok ty: } /neverTy
             return vExprCheckRes:ok with /vok ty: /neverTy.
-        const srType/inT
+        immu srType/inT
             match field field /bok ty: } kind:
                 case buf:
                     match get field field /bok ty: } args: } u64:0
@@ -229,7 +229,7 @@ pub v/vExprCheckRes/checkBinaryOperatorExpr srModValState/initVst
                                 /opn
                                 "' requires 'buf//T' at "
                                 formatSpan /sp.
-        const srType/expR
+        immu srType/expR
             if eq /sid dcShortId /dcStagelBufPush
                 /inT.
             else
@@ -247,18 +247,18 @@ pub v/vExprCheckRes/checkBinaryOperatorExpr srModValState/initVst
         or
             eq /sid dcShortId /dcSeqGetOp
             eq /sid dcShortId /dcTotalSeqGetOp
-        const b/isTot eq /sid dcShortId /dcTotalSeqGetOp.
-        const srExprCheckOk/lok /lokIn.
-        const srExprCheckOk/rok /rokIn.
-        const srType/lty field /lok ty:.
-        const srType/rty field /rok ty:.
+        immu b/isTot eq /sid dcShortId /dcTotalSeqGetOp.
+        immu srExprCheckOk/lok /lokIn.
+        immu srExprCheckOk/rok /rokIn.
+        immu srType/lty field /lok ty:.
+        immu srType/rty field /rok ty:.
         if
             and
                 not /isTot
                 and
                     not /isSr
                     isSome regLookupRoutineCands /reg "get"
-            const b/seqB
+            immu b/seqB
                 match field /lty kind:
                     case list: true.
                     case buf: true.
@@ -287,7 +287,7 @@ pub v/vExprCheckRes/checkBinaryOperatorExpr srModValState/initVst
                     case none:
                         return vExprCheckRes:err "Malformed list".
                     case some srType/el:
-                        const srType/gt
+                        immu srType/gt
                             if /isTot
                                 mkUnaryType srTypeKind:option } /el.
                             else
@@ -298,7 +298,7 @@ pub v/vExprCheckRes/checkBinaryOperatorExpr srModValState/initVst
                     case none:
                         return vExprCheckRes:err "Malformed buf".
                     case some srType/el:
-                        const srType/gt
+                        immu srType/gt
                             if /isTot
                                 mkUnaryType srTypeKind:option } /el.
                             else
@@ -316,8 +316,8 @@ pub v/vExprCheckRes/checkBinaryOperatorExpr srModValState/initVst
         return
             vExprCheckRes:err
                 cat "'get' invalid sequence type at " formatSpan /sp.
-    const srExprCheckOk/lok /lokIn.
-    const srExprCheckOk/rok /rokIn.
+    immu srExprCheckOk/lok /lokIn.
+    immu srExprCheckOk/rok /rokIn.
     checkBinaryOpType
         field /rok vst:
         field /rok flow:
@@ -332,26 +332,26 @@ pub v/vExprCheckRes/checkBinaryOperatorExpr srModValState/initVst
 pub v/vExprCheckRes/checkTernaryOperatorExpr srModValState/initVst
         srFlowState/_initFlow srBodyCtx/_initCtx srExpr/expr
         srExprCheckOk/o0In srExprCheckOk/o1In srExprCheckOk/o2In
-    const u32/sid field /expr auxU32:.
-    const srSpan/sp field /expr span:.
-    const srModuleSymReg/reg field /initVst reg:.
-    const b/isSr field /reg isStageR:.
-    const srType/neverTy mkPrimType srTypeKind:primNever.
-    const srType/voidTy mkPrimType srTypeKind:primVoid.
-    const srType/u64Ty mkPrimType srTypeKind:primU64.
+    immu u32/sid field /expr auxU32:.
+    immu srSpan/sp field /expr span:.
+    immu srModuleSymReg/reg field /initVst reg:.
+    immu b/isSr field /reg isStageR:.
+    immu srType/neverTy mkPrimType srTypeKind:primNever.
+    immu srType/voidTy mkPrimType srTypeKind:primVoid.
+    immu srType/u64Ty mkPrimType srTypeKind:primU64.
     if not ternarySidAllowedIn /sid /isSr
         return
             vExprCheckRes:err
                 cat "Forbidden ternary operator at " formatSpan /sp.
-    const srExpr/_a0
+    immu srExpr/_a0
         match get field /expr args: } u64:0
             case some srExpr/e: /e.
             case none: return vExprCheckRes:err "Malformed ternary".
-    const srExpr/_a1
+    immu srExpr/_a1
         match get field /expr args: } u64:1
             case some srExpr/e: /e.
             case none: return vExprCheckRes:err "Malformed ternary".
-    const srExpr/_a2
+    immu srExpr/_a2
         match get field /expr args: } u64:2
             case some srExpr/e: /e.
             case none: return vExprCheckRes:err "Malformed ternary".
@@ -359,9 +359,9 @@ pub v/vExprCheckRes/checkTernaryOperatorExpr srModValState/initVst
         or
             eq /sid dcShortId /dcSeqSliceOp
             eq /sid dcShortId /dcTotalSeqSliceOp
-        const srExprCheckOk/o0 /o0In.
-        const srExprCheckOk/o1 /o1In.
-        const srExprCheckOk/o2 /o2In.
+        immu srExprCheckOk/o0 /o0In.
+        immu srExprCheckOk/o1 /o1In.
+        immu srExprCheckOk/o2 /o2In.
         return
             checkSliceOpType
                 field /o2 vst:
@@ -372,18 +372,18 @@ pub v/vExprCheckRes/checkTernaryOperatorExpr srModValState/initVst
                 field /o1 ty:
                 field /o2 ty:
                 /sp.
-    const b/isTot eq /sid dcShortId /dcTotalBufSetOp.
-    const srExprCheckOk/o0 /o0In.
-    const srExprCheckOk/o1 /o1In.
-    const srExprCheckOk/o2 /o2In.
+    immu b/isTot eq /sid dcShortId /dcTotalBufSetOp.
+    immu srExprCheckOk/o0 /o0In.
+    immu srExprCheckOk/o1 /o1In.
+    immu srExprCheckOk/o2 /o2In.
     if not typesCompatible field /o1 ty: } /u64Ty
         return
             vExprCheckRes:err
                 cat "'bufSet' index must be 'u64' at " formatSpan /sp.
     if eq field /o0 ty: } /neverTy
-        const srType/rt if /isTot /neverTy /voidTy.
+        immu srType/rt if /isTot /neverTy /voidTy.
         return vExprCheckRes:ok with /o2 ty: /rt.
-    const srType/inT
+    immu srType/inT
         match field field /o0 ty: } kind:
             case buf:
                 match get field field /o0 ty: } args: } u64:0
@@ -400,7 +400,7 @@ pub v/vExprCheckRes/checkTernaryOperatorExpr srModValState/initVst
         return
             vExprCheckRes:err
                 cat "'bufSet' value mismatch at " formatSpan /sp.
-    const srType/rt
+    immu srType/rt
         if /isTot mkUnaryType srTypeKind:result } /voidTy } /voidTy.
     vExprCheckRes:ok with /o2 ty: /rt.
 
@@ -420,10 +420,10 @@ pub enum vLetPrepRes: letDeclPrep/ok s/err.
 : Pre-validates `let TYPE/name [init]` before checking `init`.
 : @dc l8590064828
 pub v/vLetPrepRes/prepareLetDecl srModValState/vst srExpr/expr
-    const srModuleSymReg/reg field /vst reg:.
-    const b/isSr field /reg isStageR:.
-    const srSpan/sp field /expr span:.
-    const s/name field /expr strVal:.
+    immu srModuleSymReg/reg field /vst reg:.
+    immu b/isSr field /reg isStageR:.
+    immu srSpan/sp field /expr span:.
+    immu s/name field /expr strVal:.
     if and field /reg forbidSlInternal: } isStagelInternalName /name
         return
             vLetPrepRes:err
@@ -440,23 +440,23 @@ pub v/vLetPrepRes/prepareLetDecl srModValState/vst srExpr/expr
                     /name
                     "' duplicates//shadows existing binding at "
                     formatSpan /sp.
-    const srType/rawTy
+    immu srType/rawTy
         match get field /expr types: } u64:0
             case some srType/t: /t.
             case none: return vLetPrepRes:err "Malformed 'let'".
-    const u8/pol
+    immu u8/pol
         if /isSr /bufPolicyStageRDirectOnly /bufPolicyLocalAllowed.
-    const srType/canonTy
+    immu srType/canonTy
         match
             checkAndCanonicalizeType /reg /rawTy /pol false false /sp
             case ok srType/ct: /ct.
             case err s/e: return vLetPrepRes:err /e.
-    const b/isBuf
+    immu b/isBuf
         match field /canonTy kind:
             case buf: true.
             else false.
     if and /isSr /isBuf
-        const srExpr/initE
+        immu srExpr/initE
             match get field /expr args: } u64:0
                 case some srExpr/ie: /ie.
                 case none:
@@ -471,8 +471,8 @@ pub v/vLetPrepRes/prepareLetDecl srModValState/vst srExpr/expr
                                         "d with 'bufNew' or '"
                                         "bufFill' at "
                                 formatSpan /sp.
-        const u8/ik field /initE kind:.
-        const b/validInit
+        immu u8/ik field /initE kind:.
+        immu b/validInit
             or
                 eq /ik /ekBufNew
                 and
@@ -516,12 +516,12 @@ pub v/vLetPrepRes/prepareLetDecl srModValState/vst srExpr/expr
 pub v/vExprCheckRes/finishLetDecl srModValState/vst srFlowState/flow
         srBodyCtx/ctx srExpr/expr letDeclPrep/prep
         option/srExprCheckOk/initOk
-    const b/isSr field field /vst reg: } isStageR:.
-    const srSpan/sp field /expr span:.
-    const s/name field /expr strVal:.
-    const srType/canonTy field /prep canonTy:.
+    immu b/isSr field field /vst reg: } isStageR:.
+    immu srSpan/sp field /expr span:.
+    immu s/name field /expr strVal:.
+    immu srType/canonTy field /prep canonTy:.
     if field /prep isSrBuf:
-        const srExprCheckOk/iok
+        immu srExprCheckOk/iok
             match /initOk
                 case some srExprCheckOk/o: /o.
                 case none: return vExprCheckRes:err "Malformed 'let'".
@@ -533,9 +533,9 @@ pub v/vExprCheckRes/finishLetDecl srModValState/vst srFlowState/flow
                         /name
                         "' type mismatch at "
                         formatSpan /sp.
-        const srModValState/ivst field /iok vst:.
-        const u64/id field /ivst nextBindingId:.
-        const srModValState/nvst
+        immu srModValState/ivst field /iok vst:.
+        immu u64/id field /ivst nextBindingId:.
+        immu srModValState/nvst
             pushBindingInTopScope
                 with /ivst nextBindingId: wrapAdd /id u64:1
                 structNew srBindingEntry:
@@ -545,7 +545,7 @@ pub v/vExprCheckRes/finishLetDecl srModValState/vst srFlowState/flow
                     ty: /canonTy
                     declSpan: /sp
                 }.
-        const srFlowState/nflow
+        immu srFlowState/nflow
             flowSetBufState
                 flowMarkAssigned field /iok flow: } /id
                 /id
@@ -571,9 +571,7 @@ pub v/vExprCheckRes/finishLetDecl srModValState/vst srFlowState/flow
                         cat
                             concat
                                 "Linear 'buf//T' "
-                                concat
-                                    "cannot initializ"
-                                    "e '"
+                                concat "cannot initializ" "e '"
                             /name
                             "' at "
                             formatSpan /sp.
@@ -594,9 +592,9 @@ pub v/vExprCheckRes/finishLetDecl srModValState/vst srFlowState/flow
             set /curFlow field /iok flow:.
             set /curCtx field /iok ctx:.
             set /hasInit true.
-    const u64/id field /curVst nextBindingId:.
+    immu u64/id field /curVst nextBindingId:.
     if /hasInit set /curFlow flowMarkAssigned /curFlow /id.
-    const srModValState/nvst
+    immu srModValState/nvst
         pushBindingInTopScope
             with /curVst nextBindingId: wrapAdd /id u64:1
             structNew srBindingEntry:
@@ -633,10 +631,10 @@ pub enum vConstOrSetPrepRes: constOrSetPrep/ok s/err.
 : @dc l8590064830
 pub v/vConstOrSetPrepRes/prepareConstOrSetDecl srModValState/vst
         srExpr/expr
-    const srModuleSymReg/reg field /vst reg:.
-    const b/isSr field /reg isStageR:.
-    const srSpan/sp field /expr span:.
-    const s/name field /expr strVal:.
+    immu srModuleSymReg/reg field /vst reg:.
+    immu b/isSr field /reg isStageR:.
+    immu srSpan/sp field /expr span:.
+    immu s/name field /expr strVal:.
     if eq field /expr kind: } /ekConst
         if
             and
@@ -657,14 +655,14 @@ pub v/vConstOrSetPrepRes/prepareConstOrSetDecl srModValState/vst
                         /name
                         "' duplicates//shadows existing binding at "
                         formatSpan /sp.
-        const srType/rawTy
+        immu srType/rawTy
             match get field /expr types: } u64:0
                 case some srType/t: /t.
                 case none:
                     return vConstOrSetPrepRes:err "Malformed 'immu'".
-        const u8/pol
+        immu u8/pol
             if /isSr /bufPolicyDisallowed /bufPolicyLocalAllowed.
-        const srType/canonTy
+        immu srType/canonTy
             match
                 checkAndCanonicalizeType /reg
                     /rawTy
@@ -681,7 +679,7 @@ pub v/vConstOrSetPrepRes/prepareConstOrSetDecl srModValState/vst
                     /sp
                 case err s/e: return vConstOrSetPrepRes:err /e.
                 case ok: nop.
-        const srExpr/valE
+        immu srExpr/valE
             match get field /expr args: } u64:0
                 case some srExpr/ve: /ve.
                 case none:
@@ -694,7 +692,7 @@ pub v/vConstOrSetPrepRes/prepareConstOrSetDecl srModValState/vst
                     setId: u64:0
                     valExpr: /valE
                 }.
-    const srBindingEntry/entry
+    immu srBindingEntry/entry
         match lookupLocalVar /vst /name
             case some srBindingEntry/be: /be.
             case none:
@@ -729,7 +727,7 @@ pub v/vConstOrSetPrepRes/prepareConstOrSetDecl srModValState/vst
     match get field /expr types: } u64:0
         case none: nop.
         case some srType/ann:
-            const u8/pol
+            immu u8/pol
                 if /isSr /bufPolicyDisallowed /bufPolicyLocalAllowed.
             match
                 checkAndCanonicalizeType /reg
@@ -750,10 +748,11 @@ pub v/vConstOrSetPrepRes/prepareConstOrSetDecl srModValState/vst
                                             "mismatch on 'set"
                                             "' at "
                                     formatSpan /sp.
-    const srExpr/valE
+    immu srExpr/valE
         match get field /expr args: } u64:0
             case some srExpr/ve: /ve.
-            case none: return vConstOrSetPrepRes:err "Malformed 'set'".
+            case none:
+                return vConstOrSetPrepRes:err "Malformed 'set'".
     vConstOrSetPrepRes:ok
         structNew constOrSetPrep:
             isConst: false
@@ -762,15 +761,15 @@ pub v/vConstOrSetPrepRes/prepareConstOrSetDecl srModValState/vst
             valExpr: /valE
         }.
 
-: Finishes `immu TYPE/name val` or `set [TYPE/]name val` after checking
-: `val`.
+: Finishes `immu TYPE/name val` or `set [TYPE/]name val` after
+: checking `val`.
 : @dc l8590064831
 pub v/vExprCheckRes/finishConstOrSetDecl srExpr/expr
         constOrSetPrep/prep srExprCheckOk/vok
-    const b/isSr field field field /vok vst: } reg: } isStageR:.
-    const srSpan/sp field /expr span:.
-    const s/name field /expr strVal:.
-    const srType/canonTy field /prep canonTy:.
+    immu b/isSr field field field /vok vst: } reg: } isStageR:.
+    immu srSpan/sp field /expr span:.
+    immu s/name field /expr strVal:.
+    immu srType/canonTy field /prep canonTy:.
     if field /prep isConst:
         if and /isSr typeIsOrContainsBuf field /vok ty:
             return
@@ -778,9 +777,7 @@ pub v/vExprCheckRes/finishConstOrSetDecl srExpr/expr
                     cat
                         concat
                             "Linear 'buf//T' cann"
-                            concat
-                                "ot initialize consta"
-                                "nt '"
+                            concat "ot initialize consta" "nt '"
                         /name
                         "' at "
                         formatSpan /sp.
@@ -792,9 +789,9 @@ pub v/vExprCheckRes/finishConstOrSetDecl srExpr/expr
                         /name
                         "' type mismatch at "
                         formatSpan /sp.
-        const srModValState/vvst field /vok vst:.
-        const u64/id field /vvst nextBindingId:.
-        const srModValState/nvst
+        immu srModValState/vvst field /vok vst:.
+        immu u64/id field /vvst nextBindingId:.
+        immu srModValState/nvst
             pushBindingInTopScope
                 with /vvst nextBindingId: wrapAdd /id u64:1
                 structNew srBindingEntry:
@@ -843,9 +840,7 @@ pub v/vExprCheckRes/finishConstOrSetDecl srExpr/expr
         structNew srExprCheckOk:
             vst: field /vok vst:
             flow:
-                flowMarkAssigned
-                    field /vok flow:
-                    field /prep setId:
+                flowMarkAssigned field /vok flow: } field /prep setId:
             ctx: /nctx
             ty: mkPrimType srTypeKind:primVoid
         }.

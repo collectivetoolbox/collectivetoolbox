@@ -290,19 +290,19 @@ pub v/result/b/roundtripCheck dc/inDc
     test runs sr3 end to end
         in dc:256
         out result/b:ok true
-    const meter/m wrap meter: u64:7.
-    const spanVal/sp structNew spanVal: start: unwrap /m } spanLen: u64:2 }.
-    const nonZeroU64/nzVal nz? u64:3.
-    const dcs/txt dcsFromS "hi".
-    const tag/t tag:named /txt.
-    const u64/nval
+    immu meter/m wrap meter: u64:7.
+    immu spanVal/sp structNew spanVal: start: unwrap /m } spanLen: u64:2 }.
+    immu nonZeroU64/nzVal nz? u64:3.
+    immu dcs/txt dcsFromS "hi".
+    immu tag/t tag:named /txt.
+    immu u64/nval
         match /t
             case unit: u64:0.
             case named dcs/inner: len /inner.
-    const b/ok1 eq /inDc dc:256.
-    const b/ok2 eq readNonZero /nzVal } u64:3.
-    const b/ok3 eq /nval u64:2.
-    const b/ok4 eq field /sp start: } u64:7.
+    immu b/ok1 eq /inDc dc:256.
+    immu b/ok2 eq readNonZero /nzVal } u64:3.
+    immu b/ok3 eq /nval u64:2.
+    immu b/ok4 eq field /sp start: } u64:7.
     result/b:ok and /ok1 and /ok2 and /ok3 /ok4.
 "#;
         // 1. Parse, Token-Dc encode/decode, and re-parse through stagel3::dc_tokens
@@ -337,8 +337,8 @@ pub v/result/u64/doubleNz u64/x
     test uses opaque type across module boundary
         in u64:9
         out result/u64:ok u64:18
-    const nonZeroU64/nzVal nz? /x.
-    const u64/raw readNonZero /nzVal.
+    immu nonZeroU64/nzVal nz? /x.
+    immu u64/raw readNonZero /nzVal.
     mul /raw u64:2.
 "#;
         let ws_report =
@@ -450,7 +450,7 @@ pub v/u64/useFields u64/in u64/out u64/s u64/b u64/len u64/type u64/error
     test checks contextual identifiers in bindings fields and variants
         in u64:1 u64:2 u64:3 u64:4 u64:5 u64:6 u64:7
         out u64:30
-    const rec/r structNew rec:
+    immu rec/r structNew rec:
         in: /in
         out: /out
         s: /s
@@ -459,8 +459,8 @@ pub v/u64/useFields u64/in u64/out u64/s u64/b u64/len u64/type u64/error
         type: /type
         error: /error
     }.
-    const tag/t tag:out field /r in:.
-    const u64/v
+    immu tag/t tag:out field /r in:.
+    immu u64/v
         match /t
             case in: u64:0.
             case out u64/x: wrapAdd /x u64:2.
@@ -481,8 +481,8 @@ v/u32/useIdents u32/in u32/out u32/len u32/type u32/error
     test allows non-type words in StageL 3
         in u32:1 u32:2 u32:3 u32:4 u32:5
         out u32:20
-    const rec/r structNew rec: /in /out /len }.
-    const boxU32/wrap structNew boxU32: b /error } }.
+    immu rec/r structNew rec: /in /out /len }.
+    immu boxU32/wrap structNew boxU32: b /error } }.
     add field /r u32:0 } add field /r u32:1 } add field /r u32:2 } add field /wrap u32:0 } add /type /error.
 "#;
         let sl3_parsed = parser::parse_module(sl3_program)?;
@@ -717,7 +717,7 @@ v/u32/useIdents u32/in u32/out u32/len u32/type u32/error
                     "ns bad/m.\npub v/u32/f b/x } /x.\n",
                     "ns bad/m.\npub v/u32/f option/u32/x\n    match /x\n        case some u32/v: /v.\n",
                     "ns bad/m.\npub v/u32/f\n    let u32/x.\n    /x.\n",
-                    "ns bad/m.\npub v/l/u8/f\n    let buf/u8/b bufNew u8: u64:1.\n    const l/u8/out bufFreeze /b.\n    bufPush /b u8:1.\n    /out.\n",
+                    "ns bad/m.\npub v/l/u8/f\n    let buf/u8/b bufNew u8: u64:1.\n    immu l/u8/out bufFreeze /b.\n    bufPush /b u8:1.\n    /out.\n",
                     "ns bad/m.\npub v/u32/f } fault.\n",
                     "ns bad/m.\npub v/u32/badSlurpy: u32/x } /x.\n",
                 ] {

@@ -160,7 +160,7 @@ pub v/l/l/u8/splitNsKey l/u8/nsKey
     test
         in b"std//dctf"
         out l/l/u8: b"std" b"dctf" }
-    const u64/n len /nsKey.
+    immu u64/n len /nsKey.
     let buf/l/u8/out bufNew l/u8: u64:4.
     let u64/start u64:0.
     while lt /start /n
@@ -180,7 +180,7 @@ pub v/l/l/u8/splitNsKey l/u8/nsKey
 : `pos`.
 : @dc l8589992853
 pub v/tup: b l/l/u8 u64 }/readFilePathSegs l/dc/tokens u64/pos
-    const u64/n len /tokens.
+    immu u64/n len /tokens.
     let u64/p skipAllComments /tokens /pos.
     if eq dcAtOr /tokens /p dc:0 } /dcEm3ModulePath
         set /p skipAllComments /tokens wrapAdd /p u64:1.
@@ -206,7 +206,7 @@ pub v/tup: b l/l/u8 u64 }/readFilePathSegs l/dc/tokens u64/pos
             if ge /p /n
                 set /mfailed true.
                 break.
-            const dc/mtok dcAtOr /tokens /p dc:0.
+            immu dc/mtok dcAtOr /tokens /p dc:0.
             if eq /mtok /dcEndList
                 set /p wrapAdd /p u64:1.
                 set /mdone true.
@@ -219,7 +219,7 @@ pub v/tup: b l/l/u8 u64 }/readFilePathSegs l/dc/tokens u64/pos
                     ne dcAtOr /tokens /p dc:0 } /dcEm3ModuleName
                 set /mfailed true.
                 break.
-            const tup: b dc l/dc u64 }/mlit
+            immu tup: b dc l/dc u64 }/mlit
                 readEscapedLiteral /tokens wrapAdd /p u64:1.
             if
                 or
@@ -234,7 +234,7 @@ pub v/tup: b l/l/u8 u64 }/readFilePathSegs l/dc/tokens u64/pos
                     case err error/_e: nop.
             bufPush /msegs bufFreeze /mseg.
             set /p field /mlit u32:3.
-        const l/l/u8/mfrozen bufFreeze /msegs.
+        immu l/l/u8/mfrozen bufFreeze /msegs.
         if or /mfailed eq len /mfrozen } u64:0
             return tupNew: false l/l/u8: } /pos }.
         return tupNew: true /mfrozen /p }.
@@ -275,7 +275,7 @@ pub v/tup: b l/l/u8 u64 }/readFilePathSegs l/dc/tokens u64/pos
         if ge /p /n
             set /failed true.
             break.
-        const dc/tok dcAtOr /tokens /p dc:0.
+        immu dc/tok dcAtOr /tokens /p dc:0.
         if eq /tok /dcEndList
             set /p wrapAdd /p u64:1.
             set /done true.
@@ -294,7 +294,7 @@ pub v/tup: b l/l/u8 u64 }/readFilePathSegs l/dc/tokens u64/pos
                         /fmtFileName
             set /failed true.
             break.
-        const tup: b dc l/dc u64 }/lit
+        immu tup: b dc l/dc u64 }/lit
             readEscapedLiteral /tokens wrapAdd /p u64:2.
         if
             or
@@ -302,7 +302,7 @@ pub v/tup: b l/l/u8 u64 }/readFilePathSegs l/dc/tokens u64/pos
                 ne field /lit u32:1 } /dcTypeString
             set /failed true.
             break.
-        const u64/endFname skipAllComments /tokens field /lit u32:3.
+        immu u64/endFname skipAllComments /tokens field /lit u32:3.
         if
             or
                 ge /endFname /n
@@ -318,7 +318,7 @@ pub v/tup: b l/l/u8 u64 }/readFilePathSegs l/dc/tokens u64/pos
                 case err error/_e: nop.
         bufPush /segs bufFreeze /seg.
         set /p wrapAdd /endFname u64:1.
-    const l/l/u8/frozenSegs bufFreeze /segs.
+    immu l/l/u8/frozenSegs bufFreeze /segs.
     if or /failed eq len /frozenSegs } u64:0
         return tupNew: false l/l/u8: } /pos }.
     set /p skipAllComments /tokens /p.
@@ -349,11 +349,11 @@ pub v/l/dc/encodeFilePathVariant l/l/u8/segs l/u128/internedSegIds
         while lt /mi len /segs
             if gt /mi u64:0 } bufPush /out /dcListElementSeparator.
             bufPush /out /dcEm3ModuleName.
-            const l/u8/mseg
+            immu l/u8/mseg
                 match get /segs /mi
                     case some l/u8/s: /s.
                     case none: b"".
-            const u128/msid
+            immu u128/msid
                 match get /internedSegIds /mi
                     case some u128/v: /v.
                     case none: u128:0.
@@ -373,7 +373,7 @@ pub v/l/dc/encodeFilePathVariant l/l/u8/segs l/u128/internedSegIds
             set /mi wrapAdd /mi u64:1.
         bufPush /out /dcEndList.
         return bufFreeze /out.
-    const u8/lhm wrapSub /hdrMode u8:2.
+    immu u8/lhm wrapSub /hdrMode u8:2.
     bufPush /out /dcBeginFormatRepresentation.
     bufPush /out /fmtFilePath.
     bufPush /out /dcBeginList.
@@ -386,11 +386,11 @@ pub v/l/dc/encodeFilePathVariant l/l/u8/segs l/u128/internedSegIds
         if gt /i u64:0 } bufPush /out /dcFilePathDelimiter.
         bufPush /out /dcBeginFormatRepresentation.
         bufPush /out /fmtFileName.
-        const l/u8/seg
+        immu l/u8/seg
             match get /segs /i
                 case some l/u8/s: /s.
                 case none: b"".
-        const u128/sid
+        immu u128/sid
             match get /internedSegIds /i
                 case some u128/v: /v.
                 case none: u128:0.
@@ -436,44 +436,44 @@ pub v/capU128ListRes/findFilePathContextNodes capClient/cli
     let buf/l/u128/strPerSeg bufNew l/u128: len /segs.
     let buf/l/u128/uniPerSeg bufNew l/u128: len /segs.
     foreach l/u8/seg: /segs
-        const l/dc/uChars u8sToUnicodeDcs /seg.
-        const l/dc/strLit tokEscapedLiteral /dcTypeString /uChars.
-        const capU128ListRes/sr
+        immu l/dc/uChars u8sToUnicodeDcs /seg.
+        immu l/dc/strLit tokEscapedLiteral /dcTypeString /uChars.
+        immu capU128ListRes/sr
             queryNodesByExactTokens /curCli /strLit.
         set /curCli field /sr cli:.
         if not field /sr ok: } } return /sr.
         bufPush /strPerSeg field /sr ids:.
-        const capU128ListRes/ur
+        immu capU128ListRes/ur
             queryNodesByExactTokens /curCli /uChars.
         set /curCli field /ur cli:.
         if not field /ur ok: } } return /ur.
         bufPush /uniPerSeg field /ur ids:.
-    const l/l/u128/strCombos expandCombos bufFreeze /strPerSeg.
-    const l/l/u128/uniCombos expandCombos bufFreeze /uniPerSeg.
+    immu l/l/u128/strCombos expandCombos bufFreeze /strPerSeg.
+    immu l/l/u128/uniCombos expandCombos bufFreeze /uniPerSeg.
     let l/u128/found l/u128: }.
-    const l/u8/hdrModes l/u8: u8:0 u8:1 u8:2 u8:3 u8:4 }.
+    immu l/u8/hdrModes l/u8: u8:0 u8:1 u8:2 u8:3 u8:4 }.
     foreach u8/hm: /hdrModes
         if and eq /hm u8:2 } gt len /found } u64:0 } } break.
         foreach l/u128/strIdList: /strCombos
-            const l/dc/q1
+            immu l/dc/q1
                 encodeFilePathVariant /segs /strIdList u8:1 /hm.
-            const capU128ListRes/r1
+            immu capU128ListRes/r1
                 queryNodesByExactTokens /curCli /q1.
             set /curCli field /r1 cli:.
             if not field /r1 ok: } } return /r1.
             foreach u128/id: field /r1 ids:
                 set /found appendUniqueU128 /found /id.
         foreach l/u128/uniIdList: /uniCombos
-            const l/dc/q2
+            immu l/dc/q2
                 encodeFilePathVariant /segs /uniIdList u8:2 /hm.
-            const capU128ListRes/r2
+            immu capU128ListRes/r2
                 queryNodesByExactTokens /curCli /q2.
             set /curCli field /r2 cli:.
             if not field /r2 ok: } } return /r2.
             foreach u128/id: field /r2 ids:
                 set /found appendUniqueU128 /found /id.
-        const l/dc/q0 encodeFilePathVariant /segs l/u128: } u8:0 /hm.
-        const capU128ListRes/r0 queryNodesByExactTokens /curCli /q0.
+        immu l/dc/q0 encodeFilePathVariant /segs l/u128: } u8:0 /hm.
+        immu capU128ListRes/r0 queryNodesByExactTokens /curCli /q0.
         set /curCli field /r0 cli:.
         if not field /r0 ok: } } return /r0.
         foreach u128/id: field /r0 ids:
@@ -492,7 +492,7 @@ pub v/capU128ListRes/findFilePathContextNodes capClient/cli
 : @dc l8590053892
 pub v/tup: capClient b u8 l/dc }/snapshotModulePathHdrMode
         capClient/cliIn
-    const capTripleListRes/tr
+    immu capTripleListRes/tr
         queryTriples /cliIn
             true
             /dcHasA
@@ -507,7 +507,7 @@ pub v/tup: capClient b u8 l/dc }/snapshotModulePathHdrMode
                 false u8:0
                 field /tr errTokens:
             }.
-    const u8/hm if gt len field /tr triples: } } u64:0 } u8:0 u8:2.
+    immu u8/hm if gt len field /tr triples: } } u64:0 } u8:0 u8:2.
     tupNew: field /tr cli: } true /hm l/dc: } }.
 
 : Rewrites top-level `Dc 2194` and `Dc 2195` module-path headers in a
@@ -516,26 +516,26 @@ pub v/tup: capClient b u8 l/dc }/snapshotModulePathHdrMode
 : @dc l8590053893
 pub v/l/dc/normalizeModuleStreamHdrMode l/dc/tokens u8/hdrMode
     if eq /hdrMode u8:0 } return /tokens.
-    const u64/n len /tokens.
+    immu u64/n len /tokens.
     let buf/dc/out bufNew dc: wrapAdd /n u64:64.
     let u64/pos u64:0.
     while lt /pos /n
-        const u64/openPos skipAllComments /tokens /pos.
+        immu u64/openPos skipAllComments /tokens /pos.
         match slice /tokens /pos /openPos
             case some l/dc/pre: bufExtend /out /pre.
             case none: nop.
         if ge /openPos /n } break.
-        const dc/openTok dcAtOr /tokens /openPos dc:0.
+        immu dc/openTok dcAtOr /tokens /openPos dc:0.
         let dc/closeTok /dcEndModule.
         if eq /openTok /dcBeginStagerModule
             set /closeTok /dcEndStagerModule.
         elif ne /openTok /dcBeginModule
             return /tokens.
-        const u64/modEnd
+        immu u64/modEnd
             skipBalancedFrame /tokens /openPos /openTok /closeTok.
         bufPush /out /openTok.
         let u64/p wrapAdd /openPos u64:1.
-        const u64/nsPos skipAllComments /tokens /p.
+        immu u64/nsPos skipAllComments /tokens /p.
         match slice /tokens /p /nsPos
             case some l/dc/c1: bufExtend /out /c1.
             case none: nop.
@@ -545,7 +545,7 @@ pub v/l/dc/normalizeModuleStreamHdrMode l/dc/tokens u8/hdrMode
                 bufPush /out /dcOptionalAbsent.
                 set /p wrapAdd /p u64:1.
             elif eq dcAtOr /tokens /p dc:0 } /dcNamespaceDecl
-                const tup: b l/l/u8 u64 }/fpr
+                immu tup: b l/l/u8 u64 }/fpr
                     readFilePathSegs /tokens wrapAdd /p u64:1.
                 if not field /fpr u32:0 } } return /tokens.
                 bufPush /out /dcNamespaceDecl.
@@ -557,7 +557,7 @@ pub v/l/dc/normalizeModuleStreamHdrMode l/dc/tokens u8/hdrMode
                         /hdrMode.
                 set /p field /fpr u32:2.
         while lt /p /modEnd
-            const u64/uPos skipAllComments /tokens /p.
+            immu u64/uPos skipAllComments /tokens /p.
             if
                 or
                     ge /uPos /modEnd
@@ -566,10 +566,10 @@ pub v/l/dc/normalizeModuleStreamHdrMode l/dc/tokens u8/hdrMode
             match slice /tokens /p /uPos
                 case some l/dc/cu: bufExtend /out /cu.
                 case none: nop.
-            const tup: b l/l/u8 u64 }/ufp
+            immu tup: b l/l/u8 u64 }/ufp
                 readFilePathSegs /tokens wrapAdd /uPos u64:1.
             if not field /ufp u32:0 } } return /tokens.
-            const u64/endU
+            immu u64/endU
                 skipBalancedFrame /tokens
                     /uPos
                     /dcBeginUseImport
@@ -594,11 +594,11 @@ pub v/l/dc/normalizeModuleStreamHdrMode l/dc/tokens u8/hdrMode
 : Reads `[255 | 2239 255?]? <atom>` in Token-Dc encoding.
 : @dc l8589992856
 pub v/option/u128Step/readTokAtom l/dc/tokens u64/pos
-    const u64/n len /tokens.
+    immu u64/n len /tokens.
     if ge /pos /n } return option/u128Step:none.
-    const dc/tok dcAtOr /tokens /pos dc:0.
+    immu dc/tok dcAtOr /tokens /pos dc:0.
     if eq /tok /dcEscape
-        const u64/p1 wrapAdd /pos u64:1.
+        immu u64/p1 wrapAdd /pos u64:1.
         if ge /p1 /n } return option/u128Step:none.
         return
             option/u128Step:some
@@ -607,11 +607,11 @@ pub v/option/u128Step/readTokAtom l/dc/tokens u64/pos
                     nextPos: wrapAdd /p1 u64:1
                 }.
     if eq /tok /dcQuoteFollowingDcAsAtom
-        const u64/p1 wrapAdd /pos u64:1.
+        immu u64/p1 wrapAdd /pos u64:1.
         if ge /p1 /n } return option/u128Step:none.
-        const dc/nx dcAtOr /tokens /p1 dc:0.
+        immu dc/nx dcAtOr /tokens /p1 dc:0.
         if eq /nx /dcEscape
-            const u64/p2 wrapAdd /pos u64:2.
+            immu u64/p2 wrapAdd /pos u64:2.
             if ge /p2 /n } return option/u128Step:none.
             return
                 option/u128Step:some
@@ -649,14 +649,14 @@ pub v/option/u128Step/readTokOptAtom l/dc/tokens u64/pos
 : Skips a Token-Dc type expression starting at `pos`.
 : @dc l8589992859
 pub v/u64/skipTokenDcType l/dc/tokens u64/pos
-    const u64/n len /tokens.
+    immu u64/n len /tokens.
     let u64/i /pos.
     let u64/need u64:1.
     while and lt /i /n } gt /need u64:0
         set /i skipAllComments /tokens /i.
         if ge /i /n } break.
-        const dc/t dcAtOr /tokens /i dc:0.
-        const u32/sid dcShortId /t.
+        immu dc/t dcAtOr /tokens /i dc:0.
+        immu u32/sid dcShortId /t.
         if
             or
                 eq /sid dcShortId /dcStagelListType
@@ -693,7 +693,7 @@ pub v/u64/skipTokenDcType l/dc/tokens u64/pos
                     eq
                         dcShortId dcAtOr /tokens /i dc:0
                         dcShortId /dcBeginIdentifier
-                    const tup: b l/u8 u64 }/id
+                    immu tup: b l/u8 u64 }/id
                         readIdentBytes /tokens /i.
                     set /i field /id u32:2.
                 else
@@ -710,9 +710,9 @@ pub v/u64/skipTokenDcType l/dc/tokens u64/pos
 : Advances past a `Dc 255` or `Dc 2239` atom escape at `pos`.
 : @dc l8590028882
 v/u64/skipEscapedAtomAt l/dc/tokens u64/pos u64/limit
-    const u32/sid dcShortId dcAtOr /tokens /pos dc:0.
-    const u64/p1 wrapAdd /pos u64:1.
-    const u64/step
+    immu u32/sid dcShortId dcAtOr /tokens /pos dc:0.
+    immu u64/p1 wrapAdd /pos u64:1.
+    immu u64/step
         if
             and
                 eq /sid dcShortId /dcQuoteFollowingDcAsAtom
@@ -724,7 +724,7 @@ v/u64/skipEscapedAtomAt l/dc/tokens u64/pos u64/limit
             u64:3.
         else
             u64:2.
-    const u64/nx wrapAdd /pos /step.
+    immu u64/nx wrapAdd /pos /step.
     if gt /nx /limit } /limit /nx.
 
 : Scans Token-Dc stream `tokens[start..end]` (stopping before module
@@ -735,8 +735,8 @@ pub v/l/u128/scanDcRefsInRange l/dc/tokens u64/start u64/end
     let buf/u128/refs bufNew u128: u64:16.
     let u64/i /start.
     while lt /i /end
-        const dc/t dcAtOr /tokens /i dc:0.
-        const u32/sid dcShortId /t.
+        immu dc/t dcAtOr /tokens /i dc:0.
+        immu u32/sid dcShortId /t.
         if
             or
                 eq /sid dcShortId /dcEscape
@@ -757,7 +757,7 @@ pub v/l/u128/scanDcRefsInRange l/dc/tokens u64/start u64/end
         if eq /sid dcShortId /dcStartEncapsulationBinary
             set /i wrapAdd /i u64:1.
             while lt /i /end
-                const u32/bsid dcShortId dcAtOr /tokens /i dc:0.
+                immu u32/bsid dcShortId dcAtOr /tokens /i dc:0.
                 set /i wrapAdd /i u64:1.
                 if eq /bsid dcShortId /dcEndEncapsulationBinary
                     break.
@@ -781,7 +781,7 @@ pub v/l/u128/scanDcRefsInRange l/dc/tokens u64/start u64/end
         if eq /sid dcShortId /dcBeginRoutineCall
             set /i skipAllComments /tokens wrapAdd /i u64:1.
             if lt /i /end
-                const u32/hsid dcShortId dcAtOr /tokens /i dc:0.
+                immu u32/hsid dcShortId dcAtOr /tokens /i dc:0.
                 if eq /hsid dcShortId /dcBeginRoutine
                     set /i wrapAdd /i u64:1.
                 elif ne /hsid dcShortId /dcBeginIdentifier
@@ -834,10 +834,10 @@ pub v/l/u128/scanDcRefsInRange l/dc/tokens u64/start u64/end
                         dcShortId /dcOptionalAbsent
                     set /i wrapAdd /i u64:1.
                 else
-                    const u64/typeStart /i.
-                    const u64/typeEnd
+                    immu u64/typeStart /i.
+                    immu u64/typeEnd
                         skipTokenDcType /tokens /typeStart.
-                    const l/u128/typeRefs
+                    immu l/u128/typeRefs
                         scanDcRefsInRange /tokens /typeStart /typeEnd.
                     bufExtend /refs /typeRefs.
                     set /i /typeEnd.
@@ -868,10 +868,10 @@ pub v/tup: b b u8 u128 l/u8 l/dc u64 }/inspectTopDeclMeta l/dc/tokens
     : + end
     : position.
     let u64/i skipAllComments /tokens /pos.
-    const u64/n len /tokens.
+    immu u64/n len /tokens.
     if ge /i /n
         return tupNew: false false u8:2 u128:0 l/u8: } l/dc: } /pos }.
-    const dc/head dcAtOr /tokens /i dc:0.
+    immu dc/head dcAtOr /tokens /i dc:0.
     let b/wasPub false.
     let b/hasBuf false.
     let u8/catRank u8:2.
@@ -882,7 +882,7 @@ pub v/tup: b b u8 u128 l/u8 l/dc u64 }/inspectTopDeclMeta l/dc/tokens
         set /wasPub eq /head /dcDeclarePub.
         set /catRank u8:1.
         let u64/p wrapAdd /i u64:1.
-        const b/isNone
+        immu b/isNone
             and
                 lt /p /n
                 eq dcAtOr /tokens /p dc:0 } /dcOptionalAbsent.
@@ -906,7 +906,7 @@ pub v/tup: b b u8 u128 l/u8 l/dc u64 }/inspectTopDeclMeta l/dc/tokens
                 tupNew:
                     false false u8:2 u128:0 l/u8: } l/dc: } /pos
                 }.
-        const tup: b l/u8 u64 }/idr readIdentBytes /tokens /p.
+        immu tup: b l/u8 u64 }/idr readIdentBytes /tokens /p.
         set /p field /idr u32:2.
         : Scan value expression until end of enclosing module or
         : next top
@@ -946,7 +946,7 @@ pub v/tup: b b u8 u128 l/u8 l/dc u64 }/inspectTopDeclMeta l/dc/tokens
                         eq /head /dcBeginNamedStructDecl
                         eq /head /dcBeginEnumDecl
             set /catRank u8:0.
-        const b/isNone
+        immu b/isNone
             and
                 lt /p /n
                 eq dcAtOr /tokens /p dc:0 } /dcOptionalAbsent.
@@ -970,7 +970,7 @@ pub v/tup: b b u8 u128 l/u8 l/dc u64 }/inspectTopDeclMeta l/dc/tokens
 v/b/tokensRawRangeHas2577 l/dc/tokens u64/start u64/end
     let u64/i /start.
     while lt /i /end
-        const u32/sid dcShortId dcAtOr /tokens /i dc:0.
+        immu u32/sid dcShortId dcAtOr /tokens /i dc:0.
         if
             or
                 eq /sid dcShortId /dcEscape
@@ -1005,7 +1005,7 @@ v/b/tokensRawRangeHas2577 l/dc/tokens u64/start u64/end
         if eq /sid dcShortId /dcStartEncapsulationBinary
             set /i wrapAdd /i u64:1.
             while lt /i /end
-                const u32/bsid dcShortId dcAtOr /tokens /i dc:0.
+                immu u32/bsid dcShortId dcAtOr /tokens /i dc:0.
                 set /i wrapAdd /i u64:1.
                 if eq /bsid dcShortId /dcEndEncapsulationBinary
                     break.
@@ -1018,7 +1018,7 @@ v/b/tokensRawRangeHas2577 l/dc/tokens u64/start u64/end
 pub v/b/tokensHasBufDc l/dc/tokens u64/start u64/end
     let u64/i skipAllComments /tokens /start.
     while lt /i /end
-        const u32/sid dcShortId dcAtOr /tokens /i dc:0.
+        immu u32/sid dcShortId dcAtOr /tokens /i dc:0.
         if
             or
                 eq /sid dcShortId /dcEscape
@@ -1052,7 +1052,7 @@ pub v/b/tokensHasBufDc l/dc/tokens u64/start u64/end
         if eq /sid dcShortId /dcStartEncapsulationBinary
             set /i wrapAdd /i u64:1.
             while lt /i /end
-                const u32/bsid dcShortId dcAtOr /tokens /i dc:0.
+                immu u32/bsid dcShortId dcAtOr /tokens /i dc:0.
                 set /i wrapAdd /i u64:1.
                 if eq /bsid dcShortId /dcEndEncapsulationBinary
                     break.
@@ -1062,8 +1062,8 @@ pub v/b/tokensHasBufDc l/dc/tokens u64/start u64/end
             match readTokOptAtom /tokens /p
                 case some u128Step/st: set /p field /st nextPos:.
                 case none: nop.
-            const u64/retEnd skipTokenDcType /tokens /p.
-            const u64/retStop if lt /retEnd /end } /retEnd /end.
+            immu u64/retEnd skipTokenDcType /tokens /p.
+            immu u64/retStop if lt /retEnd /end } /retEnd /end.
             if tokensRawRangeHas2577 /tokens /p /retStop
                 return true.
             set /p /retEnd.
@@ -1073,12 +1073,12 @@ pub v/b/tokensHasBufDc l/dc/tokens u64/start u64/end
                     eq
                         dcShortId dcAtOr /tokens /p dc:0
                         dcShortId /dcBeginIdentifier
-                const tup: b l/u8 u64 }/idr readIdentBytes /tokens /p.
+                immu tup: b l/u8 u64 }/idr readIdentBytes /tokens /p.
                 set /p field /idr u32:2.
             while lt /p /end
                 set /p skipAllComments /tokens /p.
                 if ge /p /end } break.
-                const u32/psid dcShortId dcAtOr /tokens /p dc:0.
+                immu u32/psid dcShortId dcAtOr /tokens /p dc:0.
                 if eq /psid dcShortId /dcParamSlurpy
                     set /p skipAllComments /tokens wrapAdd /p u64:1.
                 elif ne /psid dcShortId /dcRoutineParam
@@ -1091,8 +1091,8 @@ pub v/b/tokensHasBufDc l/dc/tokens u64/start u64/end
                             dcShortId /dcRoutineParam
                     break.
                 set /p wrapAdd /p u64:1.
-                const u64/pEnd skipTokenDcType /tokens /p.
-                const u64/pStop if lt /pEnd /end } /pEnd /end.
+                immu u64/pEnd skipTokenDcType /tokens /p.
+                immu u64/pStop if lt /pEnd /end } /pEnd /end.
                 if tokensRawRangeHas2577 /tokens /p /pStop
                     return true.
                 set /p /pEnd.
@@ -1102,7 +1102,7 @@ pub v/b/tokensHasBufDc l/dc/tokens u64/start u64/end
                         eq
                             dcShortId dcAtOr /tokens /p dc:0
                             dcShortId /dcBeginIdentifier
-                    const tup: b l/u8 u64 }/pidr
+                    immu tup: b l/u8 u64 }/pidr
                         readIdentBytes /tokens /p.
                     set /p field /pidr u32:2.
             set /i
@@ -1126,8 +1126,8 @@ pub v/b/tokensHasBufDc l/dc/tokens u64/start u64/end
             match readTokOptAtom /tokens /p
                 case some u128Step/st: set /p field /st nextPos:.
                 case none: nop.
-            const u64/tyEnd skipTokenDcType /tokens /p.
-            const u64/tyStop if lt /tyEnd /end } /tyEnd /end.
+            immu u64/tyEnd skipTokenDcType /tokens /p.
+            immu u64/tyStop if lt /tyEnd /end } /tyEnd /end.
             if tokensRawRangeHas2577 /tokens /p /tyStop } return true.
             set /i /tyEnd.
             continue.
@@ -1136,13 +1136,13 @@ pub v/b/tokensHasBufDc l/dc/tokens u64/start u64/end
             match readTokOptAtom /tokens /p
                 case some u128Step/st: set /p field /st nextPos:.
                 case none: nop.
-            const u64/tyEnd skipTokenDcType /tokens /p.
-            const u64/tyStop if lt /tyEnd /end } /tyEnd /end.
+            immu u64/tyEnd skipTokenDcType /tokens /p.
+            immu u64/tyStop if lt /tyEnd /end } /tyEnd /end.
             if tokensRawRangeHas2577 /tokens /p /tyStop } return true.
             set /i /tyEnd.
             continue.
         if eq /sid dcShortId /dcBeginPositionalStructDecl
-            const u64/endF
+            immu u64/endF
                 skipBalancedFrame /tokens
                     /i
                     /dcBeginPositionalStructDecl
@@ -1155,7 +1155,7 @@ pub v/b/tokensHasBufDc l/dc/tokens u64/start u64/end
             set /i /endF.
             continue.
         if eq /sid dcShortId /dcBeginNamedStructDecl
-            const u64/endF
+            immu u64/endF
                 skipBalancedFrame /tokens
                     /i
                     /dcBeginNamedStructDecl
@@ -1168,7 +1168,7 @@ pub v/b/tokensHasBufDc l/dc/tokens u64/start u64/end
             set /i /endF.
             continue.
         if eq /sid dcShortId /dcBeginEnumDecl
-            const u64/endF
+            immu u64/endF
                 skipBalancedFrame /tokens
                     /i
                     /dcBeginEnumDecl
@@ -1194,8 +1194,8 @@ pub v/tup: l/u128 b }/collectLocalDcsAndStagerFlag l/dc/tokens
     let b/prevWasDc6 false.
     let u64/i /start.
     while lt /i /end
-        const dc/t dcAtOr /tokens /i dc:0.
-        const u32/sid dcShortId /t.
+        immu dc/t dcAtOr /tokens /i dc:0.
+        immu u32/sid dcShortId /t.
         if
             or
                 eq /sid dcShortId /dcEscape
@@ -1219,7 +1219,7 @@ pub v/tup: l/u128 b }/collectLocalDcsAndStagerFlag l/dc/tokens
         if eq /sid dcShortId /dcStartEncapsulationBinary
             set /i wrapAdd /i u64:1.
             while lt /i /end
-                const u32/bsid dcShortId dcAtOr /tokens /i dc:0.
+                immu u32/bsid dcShortId dcAtOr /tokens /i dc:0.
                 set /i wrapAdd /i u64:1.
                 if eq /bsid dcShortId /dcEndEncapsulationBinary
                     break.
@@ -1248,7 +1248,7 @@ pub v/tup: l/u128 b }/collectLocalDcsAndStagerFlag l/dc/tokens
                 or
                     eq /sid dcShortId /dcDeclareConst
                     eq /sid dcShortId /dcDeclarePub
-                const u64/p wrapAdd /i u64:1.
+                immu u64/p wrapAdd /i u64:1.
                 if
                     and
                         lt /p /end
@@ -1267,7 +1267,7 @@ pub v/tup: l/u128 b }/collectLocalDcsAndStagerFlag l/dc/tokens
                         or
                             eq /sid dcShortId /dcBeginNamedStructDecl
                             eq /sid dcShortId /dcBeginEnumDecl
-                const u64/p wrapAdd /i u64:2.
+                immu u64/p wrapAdd /i u64:2.
                 if
                     and
                         lt /p /end
@@ -1279,7 +1279,7 @@ pub v/tup: l/u128 b }/collectLocalDcsAndStagerFlag l/dc/tokens
                             bufPush /locs field /st val:.
                         case none: nop.
             elif eq /sid dcShortId /dcDeclareBrandType
-                const u64/p wrapAdd /i u64:3.
+                immu u64/p wrapAdd /i u64:3.
                 if
                     and
                         lt /p /end
@@ -1293,7 +1293,7 @@ pub v/tup: l/u128 b }/collectLocalDcsAndStagerFlag l/dc/tokens
             set /prevWasDc6 eq /sid dcShortId /dcBeginNumber.
             set /i wrapAdd /i u64:1.
             continue.
-        const u32/fid dcFormatId /t.
+        immu u32/fid dcFormatId /t.
         if
             and
                 ne /fid /noRegionId
@@ -1311,7 +1311,7 @@ pub v/tup: l/u128 b }/collectLocalDcsAndStagerFlag l/dc/tokens
 : 2204]`).
 : @dc l8589992864
 pub v/l/dc/stripRoutineTestBlocks l/dc/tokens
-    const u64/n len /tokens.
+    immu u64/n len /tokens.
     if
         or
             eq /n u64:0
@@ -1324,12 +1324,12 @@ pub v/l/dc/stripRoutineTestBlocks l/dc/tokens
     set /p skipTokenDcType /tokens /p.
     if or ge /p /n } ne dcAtOr /tokens /p dc:0 } /dcBeginIdentifier
         return /tokens.
-    const tup: b l/u8 u64 }/idr readIdentBytes /tokens /p.
+    immu tup: b l/u8 u64 }/idr readIdentBytes /tokens /p.
     set /p field /idr u32:2.
     while lt /p /n
         set /p skipAllComments /tokens /p.
         if ge /p /n } break.
-        const dc/ptok dcAtOr /tokens /p dc:0.
+        immu dc/ptok dcAtOr /tokens /p dc:0.
         if eq /ptok /dcParamSlurpy
             set /p skipAllComments /tokens wrapAdd /p u64:1.
         elif ne /ptok /dcRoutineParam
@@ -1342,12 +1342,12 @@ pub v/l/dc/stripRoutineTestBlocks l/dc/tokens
                 ge /p /n
                 ne dcAtOr /tokens /p dc:0 } /dcBeginIdentifier
             return /tokens.
-        const tup: b l/u8 u64 }/pidr readIdentBytes /tokens /p.
+        immu tup: b l/u8 u64 }/pidr readIdentBytes /tokens /p.
         set /p field /pidr u32:2.
     set /p skipAllComments /tokens /p.
     if or ge /p /n } ne dcAtOr /tokens /p dc:0 } /dcBeginTestBlock
         return /tokens.
-    const u64/testStart /p.
+    immu u64/testStart /p.
     let u64/testEnd /testStart.
     while
         and
@@ -1372,13 +1372,13 @@ pub v/l/dc/stripRoutineTestBlocks l/dc/tokens
 : routine declaration in `bodyTokens`.
 : @dc l8590028883
 pub v/l/dc/stripAllRoutineTestBlocks l/dc/bodyTokens
-    const u64/n len /bodyTokens.
+    immu u64/n len /bodyTokens.
     let buf/dc/out bufNew dc: /n.
     let u64/copyFrom u64:0.
     let u64/i u64:0.
     let b/changed false.
     while lt /i /n
-        const u32/sid dcShortId dcAtOr /bodyTokens /i dc:0.
+        immu u32/sid dcShortId dcAtOr /bodyTokens /i dc:0.
         if
             or
                 eq /sid dcShortId /dcEscape
@@ -1388,7 +1388,7 @@ pub v/l/dc/stripAllRoutineTestBlocks l/dc/bodyTokens
         if eq /sid dcShortId /dcStartEncapsulationBinary
             set /i wrapAdd /i u64:1.
             while lt /i /n
-                const u32/bsid dcShortId dcAtOr /bodyTokens /i dc:0.
+                immu u32/bsid dcShortId dcAtOr /bodyTokens /i dc:0.
                 set /i wrapAdd /i u64:1.
                 if eq /bsid dcShortId /dcEndEncapsulationBinary
                     break.
@@ -1418,7 +1418,7 @@ pub v/l/dc/stripAllRoutineTestBlocks l/dc/bodyTokens
                     /dcEndIdentifier.
             continue.
         if eq /sid dcShortId /dcBeginRoutineDecl
-            const u64/endR
+            immu u64/endR
                 skipBalancedFrame /bodyTokens
                     /i
                     /dcBeginRoutineDecl
@@ -1428,8 +1428,7 @@ pub v/l/dc/stripAllRoutineTestBlocks l/dc/bodyTokens
                 case none: nop.
             match slice /bodyTokens /i /endR
                 case some l/dc/rSlice:
-                    const l/dc/stripped
-                        stripRoutineTestBlocks /rSlice.
+                    immu l/dc/stripped stripRoutineTestBlocks /rSlice.
                     if ne len /stripped } len /rSlice
                         set /changed true.
                     bufExtend /out /stripped.
@@ -1450,8 +1449,8 @@ pub v/l/dc/stripAllRoutineTestBlocks l/dc/bodyTokens
 : @dc l8589992865
 pub v/tup: b bundledMod u64 }/parseModuleAt l/dc/tokens u64/pos
         b/isCaller b/isStagerCaller
-    const u64/n len /tokens.
-    const u64/openPos skipAllComments /tokens /pos.
+    immu u64/n len /tokens.
+    immu u64/openPos skipAllComments /tokens /pos.
     if ge /openPos /n
         return
             tupNew:
@@ -1475,7 +1474,7 @@ pub v/tup: b bundledMod u64 }/parseModuleAt l/dc/tokens u64/pos
                 }
                 /pos
             }.
-    const dc/openTok dcAtOr /tokens /openPos dc:0.
+    immu dc/openTok dcAtOr /tokens /openPos dc:0.
     let b/isStager false.
     let dc/closeTok /dcEndModule.
     if eq /openTok /dcBeginStagerModule
@@ -1504,9 +1503,9 @@ pub v/tup: b bundledMod u64 }/parseModuleAt l/dc/tokens u64/pos
                 }
                 /pos
             }.
-    const u64/modEnd
+    immu u64/modEnd
         skipBalancedFrame /tokens /openPos /openTok /closeTok.
-    const l/dc/modSlice
+    immu l/dc/modSlice
         match slice /tokens /openPos /modEnd
             case some l/dc/s: /s.
             case none:
@@ -1539,7 +1538,7 @@ pub v/tup: b bundledMod u64 }/parseModuleAt l/dc/tokens u64/pos
         if eq dcAtOr /tokens /p dc:0 } /dcOptionalAbsent
             set /p wrapAdd /p u64:1.
         elif eq dcAtOr /tokens /p dc:0 } /dcNamespaceDecl
-            const tup: b l/l/u8 u64 }/fpr
+            immu tup: b l/l/u8 u64 }/fpr
                 readFilePathSegs /tokens wrapAdd /p u64:1.
             if not field /fpr u32:0
                 return
@@ -1598,7 +1597,7 @@ pub v/tup: b bundledMod u64 }/parseModuleAt l/dc/tokens u64/pos
                 ge /p /modEnd
                 ne dcAtOr /tokens /p dc:0 } /dcBeginUseImport
             break.
-        const tup: b l/l/u8 u64 }/ufp
+        immu tup: b l/l/u8 u64 }/ufp
             readFilePathSegs /tokens wrapAdd /p u64:1.
         if not field /ufp u32:0
             return
@@ -1626,7 +1625,7 @@ pub v/tup: b bundledMod u64 }/parseModuleAt l/dc/tokens u64/pos
         bufPush /useKeys joinNsSegs field /ufp u32:1.
         set /p skipAllComments /tokens field /ufp u32:2.
         while lt /p /modEnd
-            const dc/ut dcAtOr /tokens /p dc:0.
+            immu dc/ut dcAtOr /tokens /p dc:0.
             if eq /ut /dcEndUseImport
                 set /p wrapAdd /p u64:1.
                 break.
@@ -1656,7 +1655,7 @@ pub v/tup: b bundledMod u64 }/parseModuleAt l/dc/tokens u64/pos
             set /p wrapAdd /p u64:1.
             if ge /p /modEnd } break.
             if eq dcAtOr /tokens /p dc:0 } /dcBeginIdentifier
-                const tup: b l/u8 u64 }/tid readIdentBytes /tokens /p.
+                immu tup: b l/u8 u64 }/tid readIdentBytes /tokens /p.
                 set /p field /tid u32:2.
             else
                 match readTokAtom /tokens /p
@@ -1666,16 +1665,16 @@ pub v/tup: b bundledMod u64 }/parseModuleAt l/dc/tokens u64/pos
                 if eq dcAtOr /tokens /p dc:0 } /dcOptionalAbsent
                     set /p wrapAdd /p u64:1.
                 else
-                    const tup: b l/u8 u64 }/aid
+                    immu tup: b l/u8 u64 }/aid
                         readIdentBytes /tokens /p.
                     set /p field /aid u32:2.
-    const u64/bodyEnd wrapSub /modEnd u64:1.
-    const tup: l/u128 b }/locRes
+    immu u64/bodyEnd wrapSub /modEnd u64:1.
+    immu tup: l/u128 b }/locRes
         collectLocalDcsAndStagerFlag /tokens /p /bodyEnd.
-    const l/u128/locs field /locRes u32:0.
-    const l/u128/refs
+    immu l/u128/locs field /locRes u32:0.
+    immu l/u128/refs
         scanDcRefsInRange /tokens wrapAdd /openPos u64:1 } /bodyEnd.
-    const b/bufFlag tokensHasBufDc /tokens /p /bodyEnd.
+    immu b/bufFlag tokensHasBufDc /tokens /p /bodyEnd.
     tupNew:
         true
         structNew bundledMod:
@@ -1703,11 +1702,11 @@ pub v/tup: b bundledMod u64 }/parseModuleAt l/dc/tokens u64/pos
 pub v/scanModRes/parseCallerModuleStream l/dc/tokens
     let buf/bundledMod/mods bufNew bundledMod: u64:4.
     let u64/p u64:0.
-    const u64/n len /tokens.
+    immu u64/n len /tokens.
     while lt /p /n
         set /p skipAllComments /tokens /p.
         if ge /p /n } break.
-        const tup: b bundledMod u64 }/mr
+        immu tup: b bundledMod u64 }/mr
             parseModuleAt /tokens /p true false.
         if not field /mr u32:0
             return
@@ -1717,7 +1716,7 @@ pub v/scanModRes/parseCallerModuleStream l/dc/tokens
                 }.
         bufPush /mods field /mr u32:1.
         set /p field /mr u32:2.
-    const l/bundledMod/frozen bufFreeze /mods.
+    immu l/bundledMod/frozen bufFreeze /mods.
     if eq len /frozen } u64:0
         return
             structNew scanModRes: ok: false mods: l/bundledMod: } }.

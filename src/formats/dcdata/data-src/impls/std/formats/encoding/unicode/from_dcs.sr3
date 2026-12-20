@@ -87,7 +87,7 @@ pub v/l/u8/encodeUnicodeDcsToUtf8 l/dc/chars
         out l/u8: u8:239 u8:191 u8:189 u8:239 u8:191 u8:189 }
     let buf/u8/out bufNew u8: wrapMul len /chars } u64:4.
     foreach dc/ch: /chars
-        const u128/gid u128FromDc /ch.
+        immu u128/gid u128FromDc /ch.
         if not isUnicodeScalarU128 /gid
             bufPush /out u8:239.
             bufPush /out u8:191.
@@ -96,7 +96,7 @@ pub v/l/u8/encodeUnicodeDcsToUtf8 l/dc/chars
             : Reason for fallback: isUnicodeScalarU128 restricts
             : /gid to <=
             : 0x10FFFF, fitting in u32.
-            const u32/cp unwrapOr conv u32: /gid } u32:65533.
+            immu u32/cp unwrapOr conv u32: /gid } u32:65533.
             if le /cp u32:127
                 bufPush /out lowByteU8 /cp.
             elif le /cp u32:2047

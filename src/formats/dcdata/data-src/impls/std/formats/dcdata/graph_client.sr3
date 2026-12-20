@@ -196,9 +196,9 @@ v/l/dc/encodeCapAtom l/dc/outPrefix dc/c b/escapeWildcard
 : Reads one capability protocol atom starting at `pos`.
 : @dc l8589992819
 v/capAtomStep/consumeCapAtom l/dc/tokens u64/pos
-    const dc/first dcAtOr /tokens /pos dc:0.
+    immu dc/first dcAtOr /tokens /pos dc:0.
     if or eq /first /dcEscape } eq /first /dcQuoteFollowingDcAsAtom
-        const u64/p1 wrapAdd /pos u64:1.
+        immu u64/p1 wrapAdd /pos u64:1.
         if ge /p1 len /tokens
             return
                 structNew capAtomStep:
@@ -206,9 +206,9 @@ v/capAtomStep/consumeCapAtom l/dc/tokens u64/pos
                     escaped: true
                     nextPos: len /tokens
                 }.
-        const dc/nx dcAtOr /tokens /p1 dc:0.
+        immu dc/nx dcAtOr /tokens /p1 dc:0.
         if and eq /first /dcQuoteFollowingDcAsAtom } eq /nx /dcEscape
-            const u64/p2 wrapAdd /pos u64:2.
+            immu u64/p2 wrapAdd /pos u64:2.
             if ge /p2 len /tokens
                 return
                     structNew capAtomStep:
@@ -237,8 +237,8 @@ v/capAtomStep/consumeCapAtom l/dc/tokens u64/pos
 : Looks up a cached capability response by hash and request.
 : @dc l8589992820
 v/option/l/dc/lookupCapCache l/l/capEntry/buckets u64/reqHash l/dc/req
-    const u64/bIdx bitAnd /reqHash u64:63.
-    const l/capEntry/bucket
+    immu u64/bIdx bitAnd /reqHash u64:63.
+    immu l/capEntry/bucket
         match get /buckets /bIdx
             case some l/capEntry/b: /b.
             case none: return option/l/dc:none.
@@ -254,8 +254,8 @@ v/option/l/dc/lookupCapCache l/l/capEntry/buckets u64/reqHash l/dc/req
 : @dc l8589992821
 v/l/l/capEntry/insertCapCache l/l/capEntry/buckets u64/reqHash
         l/dc/req l/dc/resp
-    const u64/bIdx bitAnd /reqHash u64:63.
-    const l/capEntry/oldB
+    immu u64/bIdx bitAnd /reqHash u64:63.
+    immu l/capEntry/oldB
         match get /buckets /bIdx
             case some l/capEntry/b: /b.
             case none: l/capEntry: }.
@@ -263,7 +263,7 @@ v/l/l/capEntry/insertCapCache l/l/capEntry/buckets u64/reqHash
     bufExtend /nb /oldB.
     bufPush /nb
         structNew capEntry: reqHash: /reqHash req: /req resp: /resp }.
-    const l/capEntry/newB bufFreeze /nb.
+    immu l/capEntry/newB bufFreeze /nb.
     let buf/l/capEntry/out bufNew l/capEntry: u64:64.
     bufExtend /out /buckets.
     match bufSet /out /bIdx /newB
@@ -276,7 +276,7 @@ v/l/l/capEntry/insertCapCache l/l/capEntry/buckets u64/reqHash
 : @dc l8590028879
 pub v/l/dc/wrapReqWithClientPin capClient/cli l/dc/req
     if not field /cli hasPinOverride: } } return /req.
-    const dc/pinDc dcFromU128 field /cli pinOverride:.
+    immu dc/pinDc dcFromU128 field /cli pinOverride:.
     let buf/dc/out bufNew dc: wrapAdd len /req } u64:4.
     bufPush /out /dcResolveToPin.
     bufPush /out /dcGlobalGraphSystemBlockMostRecentNodeId.
@@ -296,8 +296,8 @@ pub v/l/dc/wrapReqWithClientPin capClient/cli l/dc/req
 : Executes a capability request using `cli`'s query cache.
 : @dc l8589992822
 v/capCallRes/capCallCached capClient/cli l/dc/req
-    const l/dc/effReq wrapReqWithClientPin /cli /req.
-    const u64/reqHash hashDcList /effReq.
+    immu l/dc/effReq wrapReqWithClientPin /cli /req.
+    immu u64/reqHash hashDcList /effReq.
     match lookupCapCache field /cli buckets: } /reqHash /effReq
         case some l/dc/resp:
             return
@@ -307,7 +307,7 @@ v/capCallRes/capCallCached capClient/cli l/dc/req
                     payload: /resp
                 }.
         case none:
-            const l/u8/respBytes
+            immu l/u8/respBytes
                 requestCapabilityBytes encodeDcStream /effReq.
             if eq /respBytes b"/xf4/x90/x88/x86"
                 return
@@ -318,7 +318,7 @@ v/capCallRes/capCallCached capClient/cli l/dc/req
                             errRecord
                                 b"Host capability invocation failed"
                     }.
-            const tup: b l/dc }/dec decodeDcStream /respBytes.
+            immu tup: b l/dc }/dec decodeDcStream /respBytes.
             if not field /dec u32:0
                 return
                     structNew capCallRes:
@@ -328,7 +328,7 @@ v/capCallRes/capCallCached capClient/cli l/dc/req
                             errRecord
                                 b"Host capability invocation failed"
                     }.
-            const l/dc/resp field /dec u32:1.
+            immu l/dc/resp field /dec u32:1.
             if isErrorRecord /resp
                 return
                     structNew capCallRes:
@@ -336,7 +336,7 @@ v/capCallRes/capCallCached capClient/cli l/dc/req
                         ok: false
                         payload: /resp
                     }.
-            const capClient/nextCli
+            immu capClient/nextCli
                 with /cli buckets:
                     insertCapCache
                         field /cli buckets:
@@ -353,9 +353,8 @@ v/capCallRes/capCallCached capClient/cli l/dc/req
 : Executes a capability request directly without caching.
 : @dc l8589992823
 v/capCallRes/capCallUncached capClient/cli l/dc/req
-    const l/dc/effReq wrapReqWithClientPin /cli /req.
-    const l/u8/respBytes
-        requestCapabilityBytes encodeDcStream /effReq.
+    immu l/dc/effReq wrapReqWithClientPin /cli /req.
+    immu l/u8/respBytes requestCapabilityBytes encodeDcStream /effReq.
     if eq /respBytes b"/xf4/x90/x88/x86"
         return
             structNew capCallRes:
@@ -365,7 +364,7 @@ v/capCallRes/capCallUncached capClient/cli l/dc/req
                     errRecord
                         b"Dc 1940 host capability invocation failed"
             }.
-    const tup: b l/dc }/dec decodeDcStream /respBytes.
+    immu tup: b l/dc }/dec decodeDcStream /respBytes.
     if not field /dec u32:0
         return
             structNew capCallRes:
@@ -375,7 +374,7 @@ v/capCallRes/capCallUncached capClient/cli l/dc/req
                     errRecord
                         b"Dc 1940 host capability invocation failed"
             }.
-    const l/dc/resp field /dec u32:1.
+    immu l/dc/resp field /dec u32:1.
     if isErrorRecord /resp
         return
             structNew capCallRes:
@@ -399,18 +398,18 @@ v/capOptNodeRes/expandBareChildSysTokens capClient/cli l/dc/child
                 payload: /child
             }.
     let capClient/curCli /cli.
-    const u64/clen len /child.
+    immu u64/clen len /child.
     let buf/dc/ebuf bufNew dc: /clen.
     let u64/ci u64:0.
     while lt /ci /clen
-        const dc/ct dcAtOr /child /ci dc:0.
-        const u32/csid dcShortId /ct.
+        immu dc/ct dcAtOr /child /ci dc:0.
+        immu u32/csid dcShortId /ct.
         if
             or
                 eq /csid dcShortId /dcEscape
                 eq /csid dcShortId /dcQuoteFollowingDcAsAtom
             bufPush /ebuf /ct.
-            const u64/ci1 wrapAdd /ci u64:1.
+            immu u64/ci1 wrapAdd /ci u64:1.
             if lt /ci1 /clen
                 bufPush /ebuf dcAtOr /child /ci1 dc:0.
                 set /ci wrapAdd /ci1 u64:1.
@@ -418,9 +417,9 @@ v/capOptNodeRes/expandBareChildSysTokens capClient/cli l/dc/child
                 set /ci /ci1.
             continue.
         if and eq /csid /noRegionId } isSysRegionDc /ct
-            const u128/cu u128FromDc /ct.
+            immu u128/cu u128FromDc /ct.
             if not listContainsU128 /nextVis /cu
-                const capOptNodeRes/subNr
+                immu capOptNodeRes/subNr
                     expandInternedNodesInner /curCli
                         l/dc: /dcBeginLiteral /ct /dcEndLiteral }
                         /nextVis.
@@ -450,17 +449,17 @@ v/capOptNodeRes/expandBareChildSysTokens capClient/cli l/dc/child
 : @dc l8590005216
 v/l/dc/formatBareChildInFrame l/dc/expChild u32/frameCloseSid
         b/escLeadType
-    const u64/elen len /expChild.
+    immu u64/elen len /expChild.
     let buf/dc/out bufNew dc: /elen.
     let u64/ri u64:0.
     while lt /ri /elen
-        const dc/rt dcAtOr /expChild /ri dc:0.
-        const u32/rsid dcShortId /rt.
+        immu dc/rt dcAtOr /expChild /ri dc:0.
+        immu u32/rsid dcShortId /rt.
         if eq /rsid dcShortId /dcQuoteFollowingDcAsAtom
             bufPush /out /rt.
-            const u64/ri1 wrapAdd /ri u64:1.
+            immu u64/ri1 wrapAdd /ri u64:1.
             if lt /ri1 /elen
-                const dc/rnx dcAtOr /expChild /ri1 dc:0.
+                immu dc/rnx dcAtOr /expChild /ri1 dc:0.
                 if
                     and
                         eq dcShortId /rnx } dcShortId /dcEscape
@@ -479,14 +478,14 @@ v/l/dc/formatBareChildInFrame l/dc/expChild u32/frameCloseSid
             continue.
         if eq /rsid dcShortId /dcEscape
             bufPush /out /rt.
-            const u64/ri1 wrapAdd /ri u64:1.
+            immu u64/ri1 wrapAdd /ri u64:1.
             if lt /ri1 /elen
                 bufPush /out dcAtOr /expChild /ri1 dc:0.
                 set /ri wrapAdd /ri1 u64:1.
             else
                 set /ri /ri1.
             continue.
-        const b/needEsc
+        immu b/needEsc
             or
                 eq /rsid /frameCloseSid
                 and /escLeadType
@@ -506,7 +505,7 @@ v/l/dc/formatBareChildInFrame l/dc/expChild u32/frameCloseSid
 : @dc l8590005217
 v/capOptNodeRes/tryExpandFrameSysToken capClient/cli dc/tok
         l/u128/visIds u32/frameCloseSid b/escLeadType
-    const u128/u u128FromDc /tok.
+    immu u128/u u128FromDc /tok.
     if listContainsU128 /visIds /u
         return
             structNew capOptNodeRes:
@@ -515,13 +514,13 @@ v/capOptNodeRes/tryExpandFrameSysToken capClient/cli dc/tok
                 payload: l/dc: }
             }.
     let capClient/curCli /cli.
-    const capOptNodeRes/nr queryNodeRaw /curCli /u.
+    immu capOptNodeRes/nr queryNodeRaw /curCli /u.
     set /curCli field /nr cli:.
     if ne field /nr tag: } u8:1 } return /nr.
-    const l/dc/child field /nr payload:.
-    const u64/clen len /child.
-    const u32/csid0 dcShortId dcAtOr /child u64:0 dc:0.
-    const b/isStmtVerb
+    immu l/dc/child field /nr payload:.
+    immu u64/clen len /child.
+    immu u32/csid0 dcShortId dcAtOr /child u64:0 dc:0.
+    immu b/isStmtVerb
         or
             and
                 ge /csid0 dcShortId /dcHasA
@@ -536,7 +535,7 @@ v/capOptNodeRes/tryExpandFrameSysToken capClient/cli dc/tok
                         or
                             eq /csid0 dcShortId /dcIsStable
                             eq /csid0 dcShortId /dcInContextOf.
-    const b/isTopDecl
+    immu b/isTopDecl
         or
             or
                 or
@@ -559,7 +558,7 @@ v/capOptNodeRes/tryExpandFrameSysToken capClient/cli dc/tok
                     or
                         eq /csid0 dcShortId /dcDeclareConst
                         eq /csid0 dcShortId /dcDeclarePub.
-    const b/isBare
+    immu b/isBare
         and
             gt /clen u64:0
             and
@@ -580,12 +579,12 @@ v/capOptNodeRes/tryExpandFrameSysToken capClient/cli dc/tok
                 tag: u8:0
                 payload: l/dc: }
             }.
-    const l/u128/nextVis appendUniqueU128 /visIds /u.
-    const capOptNodeRes/expRes
+    immu l/u128/nextVis appendUniqueU128 /visIds /u.
+    immu capOptNodeRes/expRes
         expandBareChildSysTokens /curCli /child /nextVis.
     set /curCli field /expRes cli:.
     if eq field /expRes tag: } u8:2 } return /expRes.
-    const l/dc/escaped
+    immu l/dc/escaped
         formatBareChildInFrame
             field /expRes payload:
             /frameCloseSid
@@ -603,7 +602,7 @@ v/capOptNodeRes/tryExpandFrameSysToken capClient/cli dc/tok
 v/u64/scanUnescapedFrameClose l/dc/tokens u64/start u64/n u32/closeSid
     let u64/si /start.
     while lt /si /n
-        const u32/ssid dcShortId dcAtOr /tokens /si dc:0.
+        immu u32/ssid dcShortId dcAtOr /tokens /si dc:0.
         if eq /ssid dcShortId /dcEscape
             set /si wrapAdd /si u64:2.
         elif eq /ssid /closeSid
@@ -621,7 +620,7 @@ v/u64/scanTypeDefCloseBefore l/dc/tokens u64/afterOpen u64/scanEnd
     let u64/td u64:1.
     let u64/ti /afterOpen.
     while and lt /ti /scanEnd } gt /td u64:0
-        const u32/tsid dcShortId dcAtOr /tokens /ti dc:0.
+        immu u32/tsid dcShortId dcAtOr /tokens /ti dc:0.
         if eq /tsid dcShortId /dcEscape
             set /ti wrapAdd /ti u64:2.
         else
@@ -637,13 +636,13 @@ v/u64/scanTypeDefCloseBefore l/dc/tokens u64/afterOpen u64/scanEnd
 : returning `(found, prevSid, nextIdx)`.
 : @dc l8590005220
 v/tup: b u32 u64 }/findIdentLeadTypeEnd l/dc/tokens u64/i u64/n
-    const u64/scanEnd
+    immu u64/scanEnd
         scanUnescapedFrameClose /tokens
             wrapAdd /i u64:1
             /n
             dcShortId /dcEndIdentifier.
     if ge /scanEnd /n } return tupNew: false /noRegionId /i }.
-    const dc/nx1Tok dcAtOr /tokens wrapAdd /i u64:1 } dc:0.
+    immu dc/nx1Tok dcAtOr /tokens wrapAdd /i u64:1 } dc:0.
     if
         and
             ne dcFormatId /nx1Tok } /noRegionId
@@ -651,7 +650,7 @@ v/tup: b u32 u64 }/findIdentLeadTypeEnd l/dc/tokens u64/i u64/n
         return tupNew: true /noRegionId wrapAdd /i u64:2 } }.
     if ne dcShortId /nx1Tok } dcShortId /dcBeginTypeDef
         return tupNew: false /noRegionId /i }.
-    const u64/tEnd
+    immu u64/tEnd
         scanTypeDefCloseBefore /tokens wrapAdd /i u64:2 } /scanEnd /n.
     if ge wrapAdd /tEnd u64:1 } /scanEnd
         return tupNew: false /noRegionId /i }.
@@ -661,13 +660,13 @@ v/tup: b u32 u64 }/findIdentLeadTypeEnd l/dc/tokens u64/i u64/n
 : nextIdx)`.
 : @dc l8590005221
 v/tup: b u64 }/findLitLeadTypeEnd l/dc/tokens u64/i u64/n
-    const u64/scanEnd
+    immu u64/scanEnd
         scanUnescapedFrameClose /tokens
             wrapAdd /i u64:1
             /n
             dcShortId /dcEndLiteral.
     if ge /scanEnd /n } return tupNew: false /i }.
-    const u64/tEnd
+    immu u64/tEnd
         scanTypeDefCloseBefore /tokens wrapAdd /i u64:2 } /scanEnd /n.
     if ge /tEnd /scanEnd } return tupNew: false /i }.
     tupNew: true wrapAdd /tEnd u64:1 } }.
@@ -678,8 +677,8 @@ v/tup: b u64 }/findLitLeadTypeEnd l/dc/tokens u64/i u64/n
 : @dc l8590005222
 v/capOptNodeRes/tryTopExpandInternedSysToken capClient/cli dc/tok
         l/u128/visIds b/hasPrev u32/prevSid
-    const u128/u u128FromDc /tok.
-    const b/canTopExpand
+    immu u128/u u128FromDc /tok.
+    immu b/canTopExpand
         and
             not listContainsU128 /visIds /u
             or
@@ -695,11 +694,11 @@ v/capOptNodeRes/tryTopExpandInternedSysToken capClient/cli dc/tok
                 payload: l/dc: }
             }.
     let capClient/curCli /cli.
-    const capOptNodeRes/nr queryNodeRaw /curCli /u.
+    immu capOptNodeRes/nr queryNodeRaw /curCli /u.
     set /curCli field /nr cli:.
     if ne field /nr tag: } u8:1 } return /nr.
-    const l/dc/child field /nr payload:.
-    const b/isClosedFrame
+    immu l/dc/child field /nr payload:.
+    immu b/isClosedFrame
         or
             isClosedStringLiteralNode /child
             or
@@ -721,7 +720,7 @@ v/capOptNodeRes/tryTopExpandInternedSysToken capClient/cli dc/tok
 : Constructs an empty 64-bucket memoized capability client.
 : @dc l8589992791
 pub v/capClient/emptyClient
-    const l/capEntry/emptyB l/capEntry: }.
+    immu l/capEntry/emptyB l/capEntry: }.
     let buf/l/capEntry/bs bufNew l/capEntry: u64:64.
     let u64/i u64:0.
     while lt /i u64:64
@@ -749,8 +748,8 @@ pub v/tup: capClient b l/dc }/pinClientTo capClient/cliIn u128/pinId
                             b"ID in Dc 641 "
                         b"pin_description"
             }.
-    const capU128ListRes/wmRes queryWatermark /cliIn.
-    const capClient/cli field /wmRes cli:.
+    immu capU128ListRes/wmRes queryWatermark /cliIn.
+    immu capClient/cli field /wmRes cli:.
     if not field /wmRes ok:
         return tupNew: /cli false field /wmRes errTokens: } }.
     if eq len field /wmRes ids: } } u64:0
@@ -782,7 +781,7 @@ pub v/tup: capClient b l/dc }/pinClientTo capClient/cliIn u128/pinId
             field /cli hasPinOverride:
             eq field /cli pinOverride: } /pinId
         return tupNew: /cli true l/dc: } }.
-    const capClient/pinned
+    immu capClient/pinned
         with
             with
                 with
@@ -812,13 +811,13 @@ pub v/capU128ListRes/queryWatermark capClient/cli
                 ids: l/u128: field /cli watermark: } }
                 errTokens: l/dc: }
             }.
-    const l/dc/req
+    immu l/dc/req
         l/dc:
             /dcMinimalSystemGraphQuery
             /dcGlobalGraphSystemBlockMostRecentNodeId
             /dcWildcardPattern
         }.
-    const capCallRes/cr capCallCached /cli /req.
+    immu capCallRes/cr capCallCached /cli /req.
     if not field /cr ok:
         return
             structNew capU128ListRes:
@@ -827,7 +826,7 @@ pub v/capU128ListRes/queryWatermark capClient/cli
                 ids: l/u128: }
                 errTokens: field /cr payload:
             }.
-    const l/dc/resp field /cr payload:.
+    immu l/dc/resp field /cr payload:.
     if
         and
             eq len /resp } u64:1
@@ -853,8 +852,8 @@ pub v/capU128ListRes/queryWatermark capClient/cli
                 errTokens:
                     errRecord b"Malformed Dc 1939 watermark response"
             }.
-    const u128/wm u128FromDc dcAtOr /resp u64:1 dc:0.
-    const capClient/nextCli
+    immu u128/wm u128FromDc dcAtOr /resp u64:1 dc:0.
+    immu capClient/nextCli
         with
             with field /cr cli: } hasWatermark: true
             watermark:
@@ -872,7 +871,7 @@ pub v/capOptNodeRes/queryNodeRaw capClient/cli u128/nodeId
     let buf/dc/reqBuf bufNew dc: u64:5.
     bufPush /reqBuf /dcMinimalSystemGraphQuery.
     bufPush /reqBuf /dcBeginGraphNodeDefinition.
-    const dc/idDc dcFromU128 /nodeId.
+    immu dc/idDc dcFromU128 /nodeId.
     if
         or
             eq /idDc /dcStartEncapsulationBinary
@@ -881,7 +880,7 @@ pub v/capOptNodeRes/queryNodeRaw capClient/cli u128/nodeId
     bufPush /reqBuf /idDc.
     bufPush /reqBuf /dcWildcardPattern.
     bufPush /reqBuf /dcEndGraphNodeDefinition.
-    const capCallRes/cr capCallCached /cli bufFreeze /reqBuf.
+    immu capCallRes/cr capCallCached /cli bufFreeze /reqBuf.
     if not field /cr ok:
         return
             structNew capOptNodeRes:
@@ -889,7 +888,7 @@ pub v/capOptNodeRes/queryNodeRaw capClient/cli u128/nodeId
                 tag: u8:2
                 payload: field /cr payload:
             }.
-    const l/dc/resp field /cr payload:.
+    immu l/dc/resp field /cr payload:.
     if
         and
             eq len /resp } u64:1
@@ -900,7 +899,7 @@ pub v/capOptNodeRes/queryNodeRaw capClient/cli u128/nodeId
                 tag: u8:0
                 payload: l/dc: }
             }.
-    const tup: b dc l/dc u64 }/lit readEscapedLiteral /resp u64:0.
+    immu tup: b dc l/dc u64 }/lit readEscapedLiteral /resp u64:0.
     if
         or
             not field /lit u32:0
@@ -926,7 +925,7 @@ pub v/nodeRawBytesRes/queryNodeRawBytes capClient/cli u128/nodeId
     let buf/dc/reqBuf bufNew dc: u64:6.
     bufPush /reqBuf /dcMinimalSystemGraphQuery.
     bufPush /reqBuf /dcBeginGraphNodeDefinition.
-    const dc/idDc dcFromU128 /nodeId.
+    immu dc/idDc dcFromU128 /nodeId.
     if
         or
             eq /idDc /dcStartEncapsulationBinary
@@ -935,9 +934,8 @@ pub v/nodeRawBytesRes/queryNodeRawBytes capClient/cli u128/nodeId
     bufPush /reqBuf /idDc.
     bufPush /reqBuf /dcWildcardPattern.
     bufPush /reqBuf /dcEndGraphNodeDefinition.
-    const l/dc/effReq wrapReqWithClientPin /cli bufFreeze /reqBuf.
-    const l/u8/respBytes
-        requestCapabilityBytes encodeDcStream /effReq.
+    immu l/dc/effReq wrapReqWithClientPin /cli bufFreeze /reqBuf.
+    immu l/u8/respBytes requestCapabilityBytes encodeDcStream /effReq.
     if eq /respBytes b"/xf4/x90/x84/xbc"
         return
             structNew nodeRawBytesRes:
@@ -955,12 +953,12 @@ pub v/nodeRawBytesRes/queryNodeRawBytes capClient/cli u128/nodeId
                 errTokens: errRecord b"Host denied Dc 1939 node query"
             }.
     if ge len /respBytes } u64:4
-        const b/isErrRec
+        immu b/isErrRec
             match slice /respBytes u64:0 u64:4
                 case some l/u8/s: eq /s b"/xf4/x90/x88/xa8".
                 case none: false.
         if /isErrRec
-            const tup: b l/dc }/edec decodeDcStream /respBytes.
+            immu tup: b l/dc }/edec decodeDcStream /respBytes.
             if field /edec u32:0
                 return
                     structNew nodeRawBytesRes:
@@ -980,7 +978,7 @@ pub v/nodeRawBytesRes/queryNodeRawBytes capClient/cli u128/nodeId
                                 b"Malformed Dc 1939 node e"
                                 b"rror response"
                 }.
-    const tup: b l/u8 }/un unescapeDctfStringLitBytes /respBytes.
+    immu tup: b l/u8 }/un unescapeDctfStringLitBytes /respBytes.
     if not field /un u32:0
         return
             structNew nodeRawBytesRes:
@@ -1017,8 +1015,8 @@ pub v/capOptNodeRes/expandInternedNodesInner capClient/cli l/dc/tokens
                 tag: u8:1
                 payload: /tokens
             }.
-    const u64/n len /tokens.
-    const u64/pad if ge /n u64:4096 } u64:4096 u64:256.
+    immu u64/n len /tokens.
+    immu u64/pad if ge /n u64:4096 } u64:4096 u64:256.
     let buf/dc/out bufNew dc: wrapAdd /n /pad.
     let capClient/curCli /cli.
     let b/inComment false.
@@ -1032,16 +1030,16 @@ pub v/capOptNodeRes/expandInternedNodesInner capClient/cli l/dc/tokens
     let b/hasPrev false.
     let u64/i u64:0.
     while lt /i /n
-        const dc/tok dcAtOr /tokens /i dc:0.
-        const u32/sid dcShortId /tok.
+        immu dc/tok dcAtOr /tokens /i dc:0.
+        immu u32/sid dcShortId /tok.
         if
             or
                 eq /sid dcShortId /dcEscape
                 eq /sid dcShortId /dcQuoteFollowingDcAsAtom
             bufPush /out /tok.
-            const u64/i1 wrapAdd /i u64:1.
+            immu u64/i1 wrapAdd /i u64:1.
             if lt /i1 /n
-                const dc/nx dcAtOr /tokens /i1 dc:0.
+                immu dc/nx dcAtOr /tokens /i1 dc:0.
                 bufPush /out /nx.
                 set /prevSid dcShortId /nx.
                 set /hasPrev true.
@@ -1053,7 +1051,7 @@ pub v/capOptNodeRes/expandInternedNodesInner capClient/cli l/dc/tokens
             if /inIdent set /identHasPayload true.
             continue.
         if or /inComment or /inIdent /inLit
-            const u32/frameCloseSid
+            immu u32/frameCloseSid
                 if /inComment
                     /commentCloseSid.
                 elif /inIdent
@@ -1072,7 +1070,7 @@ pub v/capOptNodeRes/expandInternedNodesInner capClient/cli l/dc/tokens
                 set /hasPrev true.
                 set /i wrapAdd /i u64:1.
                 continue.
-            const b/notAtomPrev
+            immu b/notAtomPrev
                 or
                     not /inLit
                     or
@@ -1081,17 +1079,17 @@ pub v/capOptNodeRes/expandInternedNodesInner capClient/cli l/dc/tokens
                             ne /prevSid
                                 dcShortId /dcEvaluateValueAsAtom
                             ne /prevSid dcShortId /dcTypeAtomDc.
-            const b/allowInFrame
+            immu b/allowInFrame
                 and
                     or /inComment or /inIdent not /litIsAtomDc
                     and
                         eq /sid /noRegionId
                         and isSysRegionDc /tok } /notAtomPrev.
             if /allowInFrame
-                const b/escLeadType
+                immu b/escLeadType
                     and /inIdent
                         and not /identHasType } not /identHasPayload.
-                const capOptNodeRes/fr
+                immu capOptNodeRes/fr
                     tryExpandFrameSysToken /curCli
                         /tok
                         /visIds
@@ -1139,7 +1137,7 @@ pub v/capOptNodeRes/expandInternedNodesInner capClient/cli l/dc/tokens
             set /inIdent true.
             set /identHasType false.
             set /identHasPayload false.
-            const tup: b u32 u64 }/ltRes
+            immu tup: b u32 u64 }/ltRes
                 findIdentLeadTypeEnd /tokens /i /n.
             if field /ltRes u32:0
                 match
@@ -1158,11 +1156,11 @@ pub v/capOptNodeRes/expandInternedNodesInner capClient/cli l/dc/tokens
             set /i wrapAdd /i u64:1.
             continue.
         if eq /sid dcShortId /dcBeginLiteral
-            const u32/nx1
+            immu u32/nx1
                 dcShortId dcAtOr /tokens wrapAdd /i u64:1 } dc:0.
-            const u32/nx2
+            immu u32/nx2
                 dcShortId dcAtOr /tokens wrapAdd /i u64:2 } dc:0.
-            const u32/nx3
+            immu u32/nx3
                 dcShortId dcAtOr /tokens wrapAdd /i u64:3 } dc:0.
             bufPush /out /tok.
             if
@@ -1185,7 +1183,7 @@ pub v/capOptNodeRes/expandInternedNodesInner capClient/cli l/dc/tokens
                     and
                         not /litIsAtomDc
                         eq /nx1 dcShortId /dcBeginTypeDef
-                    const tup: b u64 }/litLt
+                    immu tup: b u64 }/litLt
                         findLitLeadTypeEnd /tokens /i /n.
                     if field /litLt u32:0
                         match
@@ -1204,7 +1202,7 @@ pub v/capOptNodeRes/expandInternedNodesInner capClient/cli l/dc/tokens
             set /i wrapAdd /i u64:1.
             continue.
         if and eq /sid /noRegionId } isSysRegionDc /tok
-            const capOptNodeRes/topExp
+            immu capOptNodeRes/topExp
                 tryTopExpandInternedSysToken /curCli
                     /tok
                     /visIds
@@ -1231,7 +1229,7 @@ pub v/capOptNodeRes/expandInternedNodesInner capClient/cli l/dc/tokens
 : Queries and recursively expands tokens for graph node `nodeId`.
 : @dc l8589992827
 pub v/capOptNodeRes/queryNodeExpanded capClient/cli u128/nodeId
-    const capOptNodeRes/raw queryNodeRaw /cli /nodeId.
+    immu capOptNodeRes/raw queryNodeRaw /cli /nodeId.
     if ne field /raw tag: } u8:1 } return /raw.
     expandInternedNodesInner
         field /raw cli:
@@ -1256,7 +1254,7 @@ pub v/capU128ListRes/queryNodesByExactTokens capClient/cli
     bufPush /reqBuf /dcWildcardPattern.
     bufExtend /reqBuf /targetTokens.
     bufPush /reqBuf /dcEndGraphNodeDefinition.
-    const capCallRes/cr capCallCached /cli bufFreeze /reqBuf.
+    immu capCallRes/cr capCallCached /cli bufFreeze /reqBuf.
     if not field /cr ok:
         return
             structNew capU128ListRes:
@@ -1265,8 +1263,8 @@ pub v/capU128ListRes/queryNodesByExactTokens capClient/cli
                 ids: l/u128: }
                 errTokens: field /cr payload:
             }.
-    const l/dc/resp field /cr payload:.
-    const u64/n len /resp.
+    immu l/dc/resp field /cr payload:.
+    immu u64/n len /resp.
     if
         or
             lt /n u64:2
@@ -1286,10 +1284,10 @@ pub v/capU128ListRes/queryNodesByExactTokens capClient/cli
             }.
     let buf/u128/ids bufNew u128: wrapSub /n u64:2.
     let u64/i u64:1.
-    const u64/end wrapSub /n u64:1.
+    immu u64/end wrapSub /n u64:1.
     let b/wantElem true.
     while lt /i /end
-        const dc/tok dcAtOr /resp /i dc:0.
+        immu dc/tok dcAtOr /resp /i dc:0.
         if /wantElem
             if eq /tok /dcListElementSeparator
                 return
@@ -1346,7 +1344,7 @@ pub v/capTripleListRes/queryTriples capClient/cli b/hasVerb dc/verb
         bufExtend /reqBuf encodeCapAtom l/dc: } /obj true.
     else
         bufPush /reqBuf /dcWildcardPattern.
-    const capCallRes/cr capCallCached /cli bufFreeze /reqBuf.
+    immu capCallRes/cr capCallCached /cli bufFreeze /reqBuf.
     if not field /cr ok:
         return
             structNew capTripleListRes:
@@ -1355,8 +1353,8 @@ pub v/capTripleListRes/queryTriples capClient/cli b/hasVerb dc/verb
                 triples: l/tripleRec: }
                 errTokens: field /cr payload:
             }.
-    const l/dc/resp field /cr payload:.
-    const u64/n len /resp.
+    immu l/dc/resp field /cr payload:.
+    immu u64/n len /resp.
     if
         or
             lt /n u64:2
@@ -1374,7 +1372,7 @@ pub v/capTripleListRes/queryTriples capClient/cli b/hasVerb dc/verb
             }.
     let buf/tripleRec/out bufNew tripleRec: u64:8.
     let u64/i u64:1.
-    const u64/end wrapSub /n u64:1.
+    immu u64/end wrapSub /n u64:1.
     while lt /i /end
         if ne dcAtOr /resp /i dc:0 } /dcBeginGraphNodeDefinition
             return
@@ -1395,8 +1393,8 @@ pub v/capTripleListRes/queryTriples capClient/cli b/hasVerb dc/verb
                     errTokens:
                         errRecord b"Truncated Dc 617 triple item"
                 }.
-        const u128/stmtId u128FromDc dcAtOr /resp /i dc:0.
-        const dc/vdc dcAtOr /resp wrapAdd /i u64:1 } dc:0.
+        immu u128/stmtId u128FromDc dcAtOr /resp /i dc:0.
+        immu dc/vdc dcAtOr /resp wrapAdd /i u64:1 } dc:0.
         set /i wrapAdd /i u64:2.
         if ge /i /end
             return
@@ -1410,7 +1408,7 @@ pub v/capTripleListRes/queryTriples capClient/cli b/hasVerb dc/verb
                                 b"Missing triple subject in Dc 193"
                                 b"9 response"
                 }.
-        const capAtomStep/ss consumeCapAtom /resp /i.
+        immu capAtomStep/ss consumeCapAtom /resp /i.
         set /i field /ss nextPos:.
         if ge /i /end
             return
@@ -1424,7 +1422,7 @@ pub v/capTripleListRes/queryTriples capClient/cli b/hasVerb dc/verb
                                 b"Missing triple object in Dc 1939"
                                 b" response"
                 }.
-        const capAtomStep/os consumeCapAtom /resp /i.
+        immu capAtomStep/os consumeCapAtom /resp /i.
         set /i field /os nextPos:.
         if
             or
@@ -1471,7 +1469,7 @@ pub v/capTripleListRes/queryTriples capClient/cli b/hasVerb dc/verb
 : Returns true iff statement `stmtId` has any context qualifier.
 : @dc l8589992830
 pub v/capBoolRes/hasAnyContextQualifier capClient/cli u128/stmtId
-    const capTripleListRes/tr
+    immu capTripleListRes/tr
         queryTriples /cli
             true
             /dcInContextOf
@@ -1498,7 +1496,7 @@ pub v/capBoolRes/hasAnyContextQualifier capClient/cli u128/stmtId
 : @dc l8589992831
 pub v/capBoolRes/isDirectStatementPresent capClient/cli dc/verb
         dc/subj dc/obj
-    const capTripleListRes/tr
+    immu capTripleListRes/tr
         queryTriples /cli true /verb true /subj true /obj.
     if not field /tr ok:
         return
@@ -1521,7 +1519,7 @@ pub v/capBoolRes/isDirectStatementPresent capClient/cli dc/verb
 : @dc l8589992832
 pub v/capPropListRes/queryMultiProperty capClient/cli dc/subj
         dc/propDc
-    const capTripleListRes/hasA
+    immu capTripleListRes/hasA
         queryTriples /cli true /dcHasA true /subj true /propDc.
     let capClient/curCli field /hasA cli:.
     if not field /hasA ok:
@@ -1534,8 +1532,8 @@ pub v/capPropListRes/queryMultiProperty capClient/cli dc/subj
             }.
     let buf/propEntry/out bufNew propEntry: len field /hasA triples:.
     foreach tripleRec/ht: field /hasA triples:
-        const u128/hasAId field /ht stmtId:.
-        const capTripleListRes/valQ
+        immu u128/hasAId field /ht stmtId:.
+        immu capTripleListRes/valQ
             queryTriples /curCli
                 true
                 /dcHasValue
@@ -1573,7 +1571,7 @@ v/tup: capBoolRes l/u128 }/stepEquiv585Edges capClient/cli dc/cur
         b/checkTarget u128/target
     let capClient/curCli /cli.
     let buf/u128/out bufNew u128: u64:4.
-    const capTripleListRes/f585
+    immu capTripleListRes/f585
         queryTriples /curCli true /dcIsEqualTo true /cur false dc:0.
     set /curCli field /f585 cli:.
     if not field /f585 ok:
@@ -1588,7 +1586,7 @@ v/tup: capBoolRes l/u128 }/stepEquiv585Edges capClient/cli dc/cur
                 l/u128: }
             }.
     foreach tripleRec/t: field /f585 triples:
-        const u128/ou u128FromDc field /t obj:.
+        immu u128/ou u128FromDc field /t obj:.
         if and /checkTarget eq /ou /target
             return
                 tupNew:
@@ -1601,7 +1599,7 @@ v/tup: capBoolRes l/u128 }/stepEquiv585Edges capClient/cli dc/cur
                     l/u128: }
                 }.
         bufPush /out /ou.
-    const capTripleListRes/r585
+    immu capTripleListRes/r585
         queryTriples /curCli true /dcIsEqualTo false dc:0 true /cur.
     set /curCli field /r585 cli:.
     if not field /r585 ok:
@@ -1616,7 +1614,7 @@ v/tup: capBoolRes l/u128 }/stepEquiv585Edges capClient/cli dc/cur
                 l/u128: }
             }.
     foreach tripleRec/t: field /r585 triples:
-        const u128/su u128FromDc field /t subj:.
+        immu u128/su u128FromDc field /t subj:.
         if and /checkTarget eq /su /target
             return
                 tupNew:
@@ -1647,7 +1645,7 @@ v/tup: capBoolRes l/u128 }/stepEquivFwd611Edges capClient/cli dc/cur
         b/checkTarget u128/target
     let capClient/curCli /cli.
     let buf/u128/out bufNew u128: u64:4.
-    const capPropListRes/f611
+    immu capPropListRes/f611
         queryMultiProperty /curCli /cur /dcCanonicalDecomposition.
     set /curCli field /f611 cli:.
     if not field /f611 ok:
@@ -1662,16 +1660,16 @@ v/tup: capBoolRes l/u128 }/stepEquivFwd611Edges capClient/cli dc/cur
                 l/u128: }
             }.
     foreach propEntry/pe: field /f611 props:
-        const capBoolRes/qc
+        immu capBoolRes/qc
             hasAnyContextQualifier /curCli field /pe hasAId:.
         set /curCli field /qc cli:.
         if not field /qc ok: } } return tupNew: /qc l/u128: } }.
         if field /qc val: } continue.
-        const u128/nu u128FromDc field /pe val:.
+        immu u128/nu u128FromDc field /pe val:.
         let b/hasSingle false.
         let u128/single u128:0.
         if isSysRegionId /nu
-            const capOptNodeRes/nr queryNodeExpanded /curCli /nu.
+            immu capOptNodeRes/nr queryNodeExpanded /curCli /nu.
             set /curCli field /nr cli:.
             if eq field /nr tag: } u8:2
                 return
@@ -1725,7 +1723,7 @@ v/tup: capBoolRes l/u128 }/stepEquivRev611Edges capClient/cli
         u128/curU dc/cur b/checkTarget u128/target
     let capClient/curCli /cli.
     let buf/u128/out bufNew u128: u64:4.
-    const capU128ListRes/revNodes
+    immu capU128ListRes/revNodes
         queryNodesByExactTokens /curCli l/dc: /cur }.
     set /curCli field /revNodes cli:.
     if not field /revNodes ok:
@@ -1739,13 +1737,13 @@ v/tup: capBoolRes l/u128 }/stepEquivRev611Edges capClient/cli
                 }
                 l/u128: }
             }.
-    const l/u128/revTargetIds
+    immu l/u128/revTargetIds
         if isSysRegionId /curU
             field /revNodes ids:.
         else
             appendUniqueU128 field /revNodes ids: } /curU.
     foreach u128/nid: /revTargetIds
-        const capTripleListRes/r610
+        immu capTripleListRes/r610
             queryTriples /curCli
                 true
                 /dcHasValue
@@ -1766,9 +1764,9 @@ v/tup: capBoolRes l/u128 }/stepEquivRev611Edges capClient/cli
                     l/u128: }
                 }.
         foreach tripleRec/t: field /r610 triples:
-            const u128/hasAId u128FromDc field /t subj:.
+            immu u128/hasAId u128FromDc field /t subj:.
             if not isSysRegionId /hasAId } } continue.
-            const capOptNodeRes/hn queryNodeExpanded /curCli /hasAId.
+            immu capOptNodeRes/hn queryNodeExpanded /curCli /hasAId.
             set /curCli field /hn cli:.
             if eq field /hn tag: } u8:2
                 return
@@ -1781,7 +1779,7 @@ v/tup: capBoolRes l/u128 }/stepEquivRev611Edges capClient/cli
                         }
                         l/u128: }
                     }.
-            const l/dc/hp field /hn payload:.
+            immu l/dc/hp field /hn payload:.
             if
                 not
                     and
@@ -1794,12 +1792,11 @@ v/tup: capBoolRes l/u128 }/stepEquivRev611Edges capClient/cli
                                     dcAtOr /hp u64:2 dc:0
                                     /dcCanonicalDecomposition
                 continue.
-            const capBoolRes/qc
-                hasAnyContextQualifier /curCli /hasAId.
+            immu capBoolRes/qc hasAnyContextQualifier /curCli /hasAId.
             set /curCli field /qc cli:.
             if not field /qc ok: } } return tupNew: /qc l/u128: } }.
             if not field /qc val:
-                const u128/su u128FromDc dcAtOr /hp u64:1 dc:0.
+                immu u128/su u128FromDc dcAtOr /hp u64:1 dc:0.
                 if and /checkTarget eq /su /target
                     return
                         tupNew:
@@ -1836,40 +1833,40 @@ pub v/capBoolRes/dcIsEquiv capClient/cli dc/a dc/b
                 val: true
                 errTokens: l/dc: }
             }.
-    const u128/target u128FromDc /b.
+    immu u128/target u128FromDc /b.
     let buf/u128/queue bufNew u128: u64:8.
     bufPush /queue u128FromDc /a.
     let l/u128/visited l/u128: u128FromDc /a } }.
     let u64/qi u64:0.
     let capClient/curCli /cli.
     while lt /qi len /queue
-        const u128/curU
+        immu u128/curU
             match get /queue /qi
                 case some u128/v: /v.
                 case none: u128:0.
         set /qi wrapAdd /qi u64:1.
-        const dc/cur dcFromU128 /curU.
-        const tup: capBoolRes l/u128 }/r1
+        immu dc/cur dcFromU128 /curU.
+        immu tup: capBoolRes l/u128 }/r1
             stepEquiv585Edges /curCli /cur true /target.
-        const capBoolRes/s1 field /r1 u32:0.
+        immu capBoolRes/s1 field /r1 u32:0.
         set /curCli field /s1 cli:.
         if or not field /s1 ok: } } field /s1 val: } } return /s1.
         foreach u128/nb: field /r1 u32:1
             if not listContainsU128 /visited /nb
                 set /visited appendUniqueU128 /visited /nb.
                 bufPush /queue /nb.
-        const tup: capBoolRes l/u128 }/r2
+        immu tup: capBoolRes l/u128 }/r2
             stepEquivFwd611Edges /curCli /cur true /target.
-        const capBoolRes/s2 field /r2 u32:0.
+        immu capBoolRes/s2 field /r2 u32:0.
         set /curCli field /s2 cli:.
         if or not field /s2 ok: } } field /s2 val: } } return /s2.
         foreach u128/nb: field /r2 u32:1
             if not listContainsU128 /visited /nb
                 set /visited appendUniqueU128 /visited /nb.
                 bufPush /queue /nb.
-        const tup: capBoolRes l/u128 }/r3
+        immu tup: capBoolRes l/u128 }/r3
             stepEquivRev611Edges /curCli /curU /cur true /target.
-        const capBoolRes/s3 field /r3 u32:0.
+        immu capBoolRes/s3 field /r3 u32:0.
         set /curCli field /s3 cli:.
         if or not field /s3 ok: } } field /s3 val: } } return /s3.
         foreach u128/nb: field /r3 u32:1
@@ -1888,21 +1885,21 @@ pub v/capBoolRes/dcIsEquiv capClient/cli dc/a dc/b
 : @dc l8589992835
 pub v/capU128ListRes/collectEquivClass capClient/cli dc/start
     let buf/u128/queue bufNew u128: u64:4.
-    const u128/startU u128FromDc /start.
+    immu u128/startU u128FromDc /start.
     bufPush /queue /startU.
     let l/u128/visited l/u128: /startU }.
     let u64/qi u64:0.
     let capClient/curCli /cli.
     while lt /qi len /queue
-        const u128/curU
+        immu u128/curU
             match get /queue /qi
                 case some u128/v: /v.
                 case none: u128:0.
         set /qi wrapAdd /qi u64:1.
-        const dc/cur dcFromU128 /curU.
-        const tup: capBoolRes l/u128 }/r1
+        immu dc/cur dcFromU128 /curU.
+        immu tup: capBoolRes l/u128 }/r1
             stepEquiv585Edges /curCli /cur false /u128Zero.
-        const capBoolRes/s1 field /r1 u32:0.
+        immu capBoolRes/s1 field /r1 u32:0.
         set /curCli field /s1 cli:.
         if not field /s1 ok:
             return
@@ -1916,9 +1913,9 @@ pub v/capU128ListRes/collectEquivClass capClient/cli dc/start
             if not listContainsU128 /visited /nb
                 set /visited appendUniqueU128 /visited /nb.
                 bufPush /queue /nb.
-        const tup: capBoolRes l/u128 }/r2
+        immu tup: capBoolRes l/u128 }/r2
             stepEquivFwd611Edges /curCli /cur false /u128Zero.
-        const capBoolRes/s2 field /r2 u32:0.
+        immu capBoolRes/s2 field /r2 u32:0.
         set /curCli field /s2 cli:.
         if not field /s2 ok:
             return
@@ -1932,9 +1929,9 @@ pub v/capU128ListRes/collectEquivClass capClient/cli dc/start
             if not listContainsU128 /visited /nb
                 set /visited appendUniqueU128 /visited /nb.
                 bufPush /queue /nb.
-        const tup: capBoolRes l/u128 }/r3
+        immu tup: capBoolRes l/u128 }/r3
             stepEquivRev611Edges /curCli /curU /cur false /u128Zero.
-        const capBoolRes/s3 field /r3 u32:0.
+        immu capBoolRes/s3 field /r3 u32:0.
         set /curCli field /s3 cli:.
         if not field /s3 ok:
             return

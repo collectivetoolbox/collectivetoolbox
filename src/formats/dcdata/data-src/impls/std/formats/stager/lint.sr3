@@ -27,15 +27,9 @@ ns std/formats/stager/lint.
 use std/dcs: cat }.
 use std/formats/em3/chars: asciiLowerByte }.
 use std/formats/stager/lint_em3:
-    advanceSpokenComment
-    hasSpokenStopWord
-    isEm3PinHeader
-    isEm3SpokenFileSigStart
-    matchSpokenCommentOpen
-    spokenModeComment
-    spokenModeDocblock
-    spokenModeFiledoc
-    spokenModeNone
+    advanceSpokenComment hasSpokenStopWord isEm3PinHeader
+    isEm3SpokenFileSigStart matchSpokenCommentOpen spokenModeComment
+    spokenModeDocblock spokenModeFiledoc spokenModeNone
     stripInlineEm3Docblocks
 }.
 
@@ -146,11 +140,11 @@ pub v/s/u64ToDecS u64/val
     let u64/cur /val.
     while gt /cur u64:0
         : Reason for fallback: divisor u64:10 is a non-zero constant.
-        const u64/rem unwrapOr mod /cur u64:10 } u64:0.
+        immu u64/rem unwrapOr mod /cur u64:10 } u64:0.
         bufPush /rev dcFromU128 conv u128: wrapAdd u64:48 /rem.
         : Reason for fallback: divisor u64:10 is a non-zero constant.
         set /cur unwrapOr div /cur u64:10 } u64:0.
-    const l/dc/digits bufFreeze /rev.
+    immu l/dc/digits bufFreeze /rev.
     let buf/dc/out bufNew dc: len /digits.
     let u64/i len /digits.
     while gt /i u64:0
@@ -164,7 +158,7 @@ pub v/s/u64ToDecS u64/val
 : `'\n'`).
 : @dc l8590017962
 v/b/isWsDc dc/c
-    const u128/u u128FromDc /c.
+    immu u128/u u128FromDc /c.
     or
         eq /u u128:32
         or eq /u u128:9 } or eq /u u128:13 } eq /u u128:10.
@@ -179,7 +173,7 @@ v/l/dc/subsliceDcs l/dc/chars u64/start u64/end
 : Trims leading and trailing ASCII whitespace from `chars`.
 : @dc l8590017964
 v/l/dc/trimWsDcs l/dc/chars
-    const u64/n len /chars.
+    immu u64/n len /chars.
     let u64/start u64:0.
     while lt /start /n
         match get /chars /start
@@ -200,13 +194,13 @@ v/l/dc/trimWsDcs l/dc/chars
 : Trims leading spaces and tabs from `chars`.
 : @dc l8590017965
 v/l/dc/trimStartHorizDcs l/dc/chars
-    const u64/n len /chars.
+    immu u64/n len /chars.
     let u64/start u64:0.
     while lt /start /n
         match get /chars /start
             case none: break.
             case some dc/c:
-                const u128/u u128FromDc /c.
+                immu u128/u u128FromDc /c.
                 if or eq /u u128:32 } eq /u u128:9
                     set /start wrapAdd /start u64:1.
                 else
@@ -226,8 +220,8 @@ pub v/l/s/splitSourceLines s/src
         out l/s: "a" "" }
         in "a/r/nb"
         out l/s: "a" "b" }
-    const l/dc/raw conv l/dc: dcsFromS /src.
-    const u64/rawLen len /raw.
+    immu l/dc/raw conv l/dc: dcsFromS /src.
+    immu u64/rawLen len /raw.
     if eq /rawLen u64:0 } return l/s: }.
     let buf/dc/normBuf bufNew dc: /rawLen.
     let u64/i u64:0.
@@ -246,9 +240,9 @@ pub v/l/s/splitSourceLines s/src
                 else
                     bufPush /normBuf /c.
                     set /i wrapAdd /i u64:1.
-    const l/dc/norm bufFreeze /normBuf.
-    const u64/normLen len /norm.
-    const u64/effLen
+    immu l/dc/norm bufFreeze /normBuf.
+    immu u64/normLen len /norm.
+    immu u64/effLen
         if
             and
                 gt /normLen u64:0
@@ -259,8 +253,8 @@ pub v/l/s/splitSourceLines s/src
         else
             /normLen.
     : Reason for fallback: effLen <= normLen by construction above.
-    const l/dc/trimmed unwrapOr slice /norm u64:0 /effLen } l/dc: }.
-    const l/l/dc/parts explode l/dc: dc:ua } /trimmed.
+    immu l/dc/trimmed unwrapOr slice /norm u64:0 /effLen } l/dc: }.
+    immu l/l/dc/parts explode l/dc: dc:ua } /trimmed.
     let buf/s/out bufNew s: len /parts.
     foreach l/dc/p: /parts
         bufPush /out sFromDcs conv dcs: /p.
@@ -269,11 +263,11 @@ pub v/l/s/splitSourceLines s/src
 : Checks whether `chars` starts with ASCII `prefix`.
 : @dc l8590017967
 v/b/dcsStartsWithAscii l/dc/chars l/u8/prefix
-    const u64/pn len /prefix.
+    immu u64/pn len /prefix.
     if lt len /chars } /pn } return false.
     let u64/i u64:0.
     while lt /i /pn
-        const b/ok
+        immu b/ok
             match get /chars /i
                 case none: false.
                 case some dc/c:
@@ -289,30 +283,30 @@ v/b/dcsStartsWithAscii l/dc/chars l/u8/prefix
 : (case-insensitively when `lowerFold` is true).
 : @dc l8590017968
 v/b/dcsContainsAscii l/dc/chars l/u8/needle b/lowerFold
-    const u64/cn len /chars.
-    const u64/nn len /needle.
+    immu u64/cn len /chars.
+    immu u64/nn len /needle.
     if eq /nn u64:0 } return true.
     if lt /cn /nn } return false.
-    const u64/limit wrapSub /cn /nn.
+    immu u64/limit wrapSub /cn /nn.
     let u64/start u64:0.
     while le /start /limit
         let b/matchHere true.
         let u64/j u64:0.
         while and lt /j /nn } /matchHere
-            const b/eqAt
+            immu b/eqAt
                 match get /chars wrapAdd /start /j
                     case none: false.
                     case some dc/c:
                         match get /needle /j
                             case none: false.
                             case some u8/nb:
-                                const u128/cu u128FromDc /c.
+                                immu u128/cu u128FromDc /c.
                                 if gt /cu u128:127
                                     false.
                                 else
                                     : Reason for fallback: cu <= 127
                                     : checked immediately above.
-                                    const u8/cb
+                                    immu u8/cb
                                         unwrapOr conv u8: /cu } u8:0.
                                     if /lowerFold
                                         eq
@@ -331,24 +325,24 @@ v/b/dcsContainsAscii l/dc/chars l/u8/needle b/lowerFold
 : when `lowerFold` is `true`).
 : @dc l8590017969
 v/b/dcsStartsWithAsciiMode l/dc/chars l/u8/prefix b/lowerFold
-    const u64/pn len /prefix.
+    immu u64/pn len /prefix.
     if lt len /chars } /pn } return false.
     let u64/i u64:0.
     while lt /i /pn
-        const b/ok
+        immu b/ok
             match get /chars /i
                 case none: false.
                 case some dc/c:
                     match get /prefix /i
                         case none: false.
                         case some u8/nb:
-                            const u128/cu u128FromDc /c.
+                            immu u128/cu u128FromDc /c.
                             if gt /cu u128:127
                                 false.
                             else
                                 : Reason for fallback: cu <= 127
                                 : checked immediately above.
-                                const u8/cb
+                                immu u8/cb
                                     unwrapOr conv u8: /cu } u8:0.
                                 if /lowerFold
                                     eq
@@ -363,8 +357,8 @@ v/b/dcsStartsWithAsciiMode l/dc/chars l/u8/prefix b/lowerFold
 : Trims whitespace, leading `'*'` characters, and inner whitespace.
 : @dc l8590017970
 v/l/dc/trimLeadingStarsAndWs l/dc/chars
-    const l/dc/t0 trimWsDcs /chars.
-    const u64/n len /t0.
+    immu l/dc/t0 trimWsDcs /chars.
+    immu u64/n len /t0.
     let u64/i u64:0.
     while lt /i /n
         if eq get /t0 /i } option/dc:some dc:u2a
@@ -376,7 +370,7 @@ v/l/dc/trimLeadingStarsAndWs l/dc/chars
 : Trims whitespace, outer `'*'` characters, and inner whitespace.
 : @dc l8590017971
 v/l/dc/trimOuterStarsAndWs l/dc/chars
-    const l/dc/t1 trimLeadingStarsAndWs /chars.
+    immu l/dc/t1 trimLeadingStarsAndWs /chars.
     let u64/end len /t1.
     while gt /end u64:0
         if eq get /t1 wrapSub /end u64:1 } } option/dc:some dc:u2a
@@ -391,7 +385,7 @@ v/l/dc/trimOuterStarsAndWs l/dc/chars
 : @dc l8590017972
 v/tup: u64 l/dc option/l/dc }/advanceNestedBlockComment l/dc/text
         u64/initDepth
-    const u64/n len /text.
+    immu u64/n len /text.
     let u64/depth /initDepth.
     let u64/i u64:0.
     while lt /i /n
@@ -443,7 +437,7 @@ v/b/isSingleLineNormalComment l/dc/trimmed u8/kind
 : (`comment`, `docblock`, or `filedoc`) with `col0` and `body`.
 : @dc l8590064439
 v/srLineCommentKind/spokenCommentKindForMode u8/mode b/col0 l/dc/body
-    const s/txt sFromDcs conv dcs: trimWsDcs /body.
+    immu s/txt sFromDcs conv dcs: trimWsDcs /body.
     if eq /mode /spokenModeFiledoc
         srLineCommentKind:innerDoc /txt.
     elif eq /mode /spokenModeComment
@@ -462,24 +456,24 @@ v/l/srLineCommentKind/classifySourceLines l/l/dc/lines u8/kind
     let b/blockCol0 false.
     let u8/spokenMode /spokenModeNone.
     let b/spokenCol0 false.
-    const u64/n len /lines.
+    immu u64/n len /lines.
     let u64/idx u64:0.
     while lt /idx /n
-        const l/dc/line
+        immu l/dc/line
             match get /lines /idx
                 case some l/dc/l: /l.
                 case none: l/dc: }.
-        const b/col0
+        immu b/col0
             match get /line u64:0
                 case none: true.
                 case some dc/c0:
-                    const u128/u u128FromDc /c0.
+                    immu u128/u u128FromDc /c0.
                     and ne /u u128:32 } ne /u u128:9.
-        const l/dc/trimmed trimWsDcs /line.
+        immu l/dc/trimmed trimWsDcs /line.
         if gt /spokenMode /spokenModeNone
-            const tup: u8 l/dc option/l/dc }/sadv
+            immu tup: u8 l/dc option/l/dc }/sadv
                 advanceSpokenComment /trimmed /spokenMode.
-            const u8/prevMode /spokenMode.
+            immu u8/prevMode /spokenMode.
             set /spokenMode field /sadv u32:0.
             match field /sadv u32:2
                 case none:
@@ -505,7 +499,7 @@ v/l/srLineCommentKind/classifySourceLines l/l/dc/lines u8/kind
                     else
                         bufPush /out srLineCommentKind:code.
         elif gt /blockDepth u64:0
-            const tup: u64 l/dc option/l/dc }/adv
+            immu tup: u64 l/dc option/l/dc }/adv
                 advanceNestedBlockComment /trimmed /blockDepth.
             set /blockDepth field /adv u32:0.
             match field /adv u32:2
@@ -519,7 +513,7 @@ v/l/srLineCommentKind/classifySourceLines l/l/dc/lines u8/kind
                                         trimLeadingStarsAndWs /trimmed
                             }.
                 case some l/dc/afterClose:
-                    const l/dc/tr trimWsDcs /afterClose.
+                    immu l/dc/tr trimWsDcs /afterClose.
                     if
                         or
                             eq len /tr } u64:0
@@ -548,14 +542,14 @@ v/l/srLineCommentKind/classifySourceLines l/l/dc/lines u8/kind
                     dcsStartsWithAscii /trimmed b"#!"
             bufPush /out srLineCommentKind:shebang.
         elif dcsStartsWithAscii /trimmed b"////!"
-            const l/dc/rest subsliceDcs /trimmed u64:3 len /trimmed.
+            immu l/dc/rest subsliceDcs /trimmed u64:3 len /trimmed.
             bufPush /out
                 srLineCommentKind:innerDoc
                     sFromDcs conv dcs: trimWsDcs /rest.
         elif eq /trimmed l/dc: dc:u3a }
             bufPush /out srLineCommentKind:normal tupNew: /col0 "" }.
         elif dcsStartsWithAscii /trimmed b": "
-            const l/dc/rest subsliceDcs /trimmed u64:2 len /trimmed.
+            immu l/dc/rest subsliceDcs /trimmed u64:2 len /trimmed.
             bufPush /out
                 srLineCommentKind:normal
                     tupNew:
@@ -563,7 +557,7 @@ v/l/srLineCommentKind/classifySourceLines l/l/dc/lines u8/kind
                         sFromDcs conv dcs: trimWsDcs /rest
                     }.
         elif dcsStartsWithAscii /trimmed b"////"
-            const l/dc/rest subsliceDcs /trimmed u64:2 len /trimmed.
+            immu l/dc/rest subsliceDcs /trimmed u64:2 len /trimmed.
             bufPush /out
                 srLineCommentKind:normal
                     tupNew:
@@ -574,7 +568,7 @@ v/l/srLineCommentKind/classifySourceLines l/l/dc/lines u8/kind
             and
                 eq /kind /langKindEm3
                 dcsStartsWithAscii /trimmed b"#"
-            const l/dc/rest subsliceDcs /trimmed u64:1 len /trimmed.
+            immu l/dc/rest subsliceDcs /trimmed u64:1 len /trimmed.
             bufPush /out
                 srLineCommentKind:normal
                     tupNew:
@@ -585,9 +579,9 @@ v/l/srLineCommentKind/classifySourceLines l/l/dc/lines u8/kind
             and
                 eq /kind /langKindEm3
                 dcsStartsWithAscii /trimmed b"//*"
-            const l/dc/afterOpen
+            immu l/dc/afterOpen
                 subsliceDcs /trimmed u64:2 len /trimmed.
-            const tup: u64 l/dc option/l/dc }/adv
+            immu tup: u64 l/dc option/l/dc }/adv
                 advanceNestedBlockComment /afterOpen u64:1.
             set /blockDepth field /adv u32:0.
             set /blockCol0 /col0.
@@ -603,7 +597,7 @@ v/l/srLineCommentKind/classifySourceLines l/l/dc/lines u8/kind
                                             /afterOpen
                             }.
                 case some l/dc/afterClose:
-                    const l/dc/tr trimWsDcs /afterClose.
+                    immu l/dc/tr trimWsDcs /afterClose.
                     if
                         or
                             eq len /tr } u64:0
@@ -631,8 +625,8 @@ v/l/srLineCommentKind/classifySourceLines l/l/dc/lines u8/kind
             match matchSpokenCommentOpen /trimmed
                 case none: bufPush /out srLineCommentKind:code.
                 case some tup: u8 l/dc }/sop:
-                    const u8/m field /sop u32:0.
-                    const tup: u8 l/dc option/l/dc }/sadv
+                    immu u8/m field /sop u32:0.
+                    immu tup: u8 l/dc option/l/dc }/sadv
                         advanceSpokenComment field /sop u32:1 } /m.
                     set /spokenMode field /sadv u32:0.
                     set /spokenCol0 /col0.
@@ -647,12 +641,9 @@ v/l/srLineCommentKind/classifySourceLines l/l/dc/lines u8/kind
                                 or
                                     eq len /afterSpoken } u64:0
                                     or
-                                        eq
-                                            /afterSpoken
-                                            l/dc: dc:u2e }
+                                        eq /afterSpoken l/dc: dc:u2e }
                                         or
-                                            eq
-                                                /afterSpoken
+                                            eq /afterSpoken
                                                 l/dc: dc:u3b }
                                             isSingleLineNormalComment
                                                 /afterSpoken
@@ -681,7 +672,7 @@ v/b/isCommentAt l/srLineCommentKind/classified u64/idx
 : Counts leading `' '` spaces on `line`.
 : @dc l8590017976
 v/u64/countLeadingSpaces l/dc/line
-    const u64/n len /line.
+    immu u64/n len /line.
     let u64/i u64:0.
     while lt /i /n
         match get /line /i
@@ -700,11 +691,11 @@ v/option/l/dc/topLevelVerbSuffix l/dc/line
         return option/l/dc:some subsliceDcs /line u64:4 len /line.
     if dcsStartsWithAscii /line b"pub dc//"
         let u64/i u64:7.
-        const u64/n len /line.
+        immu u64/n len /line.
         while lt /i /n
             if eq get /line /i } option/dc:some dc:u20
-                const u64/afterSp wrapAdd /i u64:1.
-                const l/dc/tail subsliceDcs /line /afterSp /n.
+                immu u64/afterSp wrapAdd /i u64:1.
+                immu l/dc/tail subsliceDcs /line /afterSp /n.
                 if dcsStartsWithAscii /tail b"v//"
                     return option/l/dc:some /tail.
                 return option/l/dc:none.
@@ -723,7 +714,7 @@ v/option/l/dc/nestedVerbSuffix l/dc/trimmed
 : Extracts the display routine name from a `v/<ret>/<name>` signature.
 : @dc l8590017979
 v/s/extractVerbName l/dc/vSig
-    const u64/n len /vSig.
+    immu u64/n len /vSig.
     let u64/wEnd u64:0.
     while lt /wEnd /n
         match get /vSig /wEnd
@@ -731,7 +722,7 @@ v/s/extractVerbName l/dc/vSig
             case some dc/c:
                 if isWsDc /c } break set /wEnd wrapAdd /wEnd u64:1.
     : Reason for fallback: 0 <= wEnd <= n by loop guard above.
-    const l/dc/firstWord unwrapOr slice /vSig u64:0 /wEnd } l/dc: }.
+    immu l/dc/firstWord unwrapOr slice /vSig u64:0 /wEnd } l/dc: }.
     if
         and
             gt /wEnd u64:0
@@ -740,14 +731,14 @@ v/s/extractVerbName l/dc/vSig
                 option/dc:some dc:u3a
         let u64/i u64:0.
         while lt wrapAdd /i u64:1 } /n
-            const b/isCloseSlash
+            immu b/isCloseSlash
                 and
                     eq get /vSig /i } option/dc:some dc:u7d
                     eq
                         get /vSig wrapAdd /i u64:1
                         option/dc:some dc:u2f.
             if /isCloseSlash
-                const u64/ns wrapAdd /i u64:2.
+                immu u64/ns wrapAdd /i u64:2.
                 let u64/neIdx /ns.
                 while lt /neIdx /n
                     match get /vSig /neIdx
@@ -762,7 +753,7 @@ v/s/extractVerbName l/dc/vSig
                 if gt /neIdx /ns
                     : Reason for fallback: ns < neIdx <= n checked
                     : above.
-                    const l/dc/nm
+                    immu l/dc/nm
                         unwrapOr slice /vSig /ns /neIdx } l/dc: }.
                     return sFromDcs conv dcs: /nm.
             set /i wrapAdd /i u64:1.
@@ -773,11 +764,10 @@ v/s/extractVerbName l/dc/vSig
             set /lastSlash /k.
         set /k wrapAdd /k u64:1.
     if lt /lastSlash /wEnd
-        const u64/ns wrapAdd /lastSlash u64:1.
+        immu u64/ns wrapAdd /lastSlash u64:1.
         let u64/neIdx /wEnd.
         while gt /neIdx /ns
-            const option/dc/tailCh
-                get /firstWord wrapSub /neIdx u64:1.
+            immu option/dc/tailCh get /firstWord wrapSub /neIdx u64:1.
             if
                 or
                     eq /tailCh option/dc:some dc:u2e
@@ -786,7 +776,7 @@ v/s/extractVerbName l/dc/vSig
             else
                 break.
         : Reason for fallback: ns <= neIdx <= wEnd is invariant above.
-        const l/dc/nm unwrapOr slice /firstWord /ns /neIdx } l/dc: }.
+        immu l/dc/nm unwrapOr slice /firstWord /ns /neIdx } l/dc: }.
         return sFromDcs conv dcs: /nm.
     sFromDcs conv dcs: /firstWord.
 
@@ -795,14 +785,14 @@ v/s/extractVerbName l/dc/vSig
 : keyword (ASCII case-insensitive).
 : @dc l8590017980
 v/b/isEm3TopDeclPrefix l/dc/trimmed
-    const l/l/u8/kws
+    immu l/l/u8/kws
         l/l/u8:
             b"pub " b"fn " b"fun " b"v//" b"const " b"struct "
             b"linear struct " b"packed struct " b"alias " b"brand "
             b"opaque " b"linear opaque " b"unit " b"type " b"enum "
-            b"indirect enum " b"pattern " b"class "
-            b"abstract class " b"interface " b"macro " b"grammar "
-            b"token " b"rule " b"regex " b"report " b"derive "
+            b"indirect enum " b"pattern " b"class " b"abstract class "
+            b"interface " b"macro " b"grammar " b"token " b"rule "
+            b"regex " b"report " b"derive "
         }.
     foreach l/u8/kw: /kws
         if dcsStartsWithAsciiMode /trimmed /kw true } return true.
@@ -814,7 +804,7 @@ v/b/isEm3TopDeclPrefix l/dc/trimmed
 v/b/isTopLevelDeclLine l/l/dc/lines l/srLineCommentKind/classified
         u64/idx u8/kind b/inEm3FileSig
     if or /inEm3FileSig isCommentAt /classified /idx } } return false.
-    const l/dc/line
+    immu l/dc/line
         match get /lines /idx
             case some l/dc/l: /l.
             case none: return false.
@@ -823,8 +813,8 @@ v/b/isTopLevelDeclLine l/l/dc/lines l/srLineCommentKind/classified
         case none: return false.
         case some dc/c0:
             if or eq /c0 dc:u20 } eq /c0 dc:u9 } } return false.
-    const l/dc/rawTrimmed trimWsDcs /line.
-    const l/dc/trimmed
+    immu l/dc/rawTrimmed trimWsDcs /line.
+    immu l/dc/trimmed
         if eq /kind /langKindEm3
             field stripInlineEm3Docblocks /rawTrimmed } u32:1.
         else
@@ -859,7 +849,7 @@ v/b/hasPrecedingDocblock l/srLineCommentKind/classified u64/declIdx
                 match /ck
                     case normal tup: b s }/pair:
                         if not field /pair u32:0 } } return false.
-                        const l/dc/body
+                        immu l/dc/body
                             conv l/dc: dcsFromS field /pair u32:1.
                         if
                             and
@@ -873,10 +863,10 @@ v/b/hasPrecedingDocblock l/srLineCommentKind/classified u64/declIdx
 : line.
 : @dc l8590017983
 v/u64/skipQuotedOnLine l/dc/chars u64/startPos dc/quote
-    const u64/n len /chars.
+    immu u64/n len /chars.
     let u64/i /startPos.
     while lt /i /n
-        const option/dc/chOpt get /chars /i.
+        immu option/dc/chOpt get /chars /i.
         set /i wrapAdd /i u64:1.
         if eq /chOpt option/dc:some /quote } } return /i.
         if
@@ -914,12 +904,12 @@ v/b/isWordBreakDc dc/c
 : @dc l8590017985
 v/l/l/dc/scanCodeWordsAndDelims l/dc/line b/isComment
     if /isComment return l/l/dc: }.
-    const l/dc/chars trimStartHorizDcs /line.
-    const u64/n len /chars.
+    immu l/dc/chars trimStartHorizDcs /line.
+    immu u64/n len /chars.
     let buf/l/dc/out bufNew l/dc: u64:8.
     let u64/i u64:0.
     while lt /i /n
-        const dc/c
+        immu dc/c
             match get /chars /i
                 case some dc/v: /v.
                 case none: break.
@@ -974,9 +964,9 @@ v/l/l/dc/scanCodeWordsAndDelims l/dc/line b/isComment
         elif isWordBreakDc /c
             set /i wrapAdd /i u64:1.
         else
-            const u64/start /i.
+            immu u64/start /i.
             while lt /i /n
-                const dc/wc
+                immu dc/wc
                     match get /chars /i
                         case some dc/v: /v.
                         case none: break.
@@ -998,20 +988,20 @@ v/l/l/dc/scanCodeWordsAndDelims l/dc/line b/isComment
 : @dc l8590017986
 v/option/u64/inlineRoutineEndIdx l/l/dc/lines
         l/srLineCommentKind/classified u64/sigIdx u64/declIndent
-    const u64/paramContIndent wrapAdd /declIndent u64:8.
-    const u64/n len /lines.
+    immu u64/paramContIndent wrapAdd /declIndent u64:8.
+    immu u64/n len /lines.
     let u64/idx /sigIdx.
     while lt /idx /n
-        const l/dc/line
+        immu l/dc/line
             match get /lines /idx
                 case some l/dc/l: /l.
                 case none: break.
         if gt /idx /sigIdx
-            const l/dc/tr trimWsDcs /line.
+            immu l/dc/tr trimWsDcs /line.
             if or eq len /tr } u64:0 } isCommentAt /classified /idx
                 break.
             if ne countLeadingSpaces /line } /paramContIndent } break.
-        const l/l/dc/toks
+        immu l/l/dc/toks
             scanCodeWordsAndDelims /line isCommentAt /classified /idx.
         let b/hasInlineSep false.
         foreach l/dc/w: /toks
@@ -1020,14 +1010,14 @@ v/option/u64/inlineRoutineEndIdx l/l/dc/lines
         if /hasInlineSep
             let u64/endI /idx.
             while lt /endI /n
-                const l/dc/bline
+                immu l/dc/bline
                     match get /lines /endI
                         case some l/dc/l: /l.
                         case none: break.
-                const l/dc/btr trimWsDcs /bline.
-                const u64/bn len /btr.
+                immu l/dc/btr trimWsDcs /bline.
+                immu u64/bn len /btr.
                 if gt /bn u64:0
-                    const option/dc/lastCh get /btr wrapSub /bn u64:1.
+                    immu option/dc/lastCh get /btr wrapSub /bn u64:1.
                     if
                         or
                             eq /lastCh option/dc:some dc:u2e
@@ -1054,15 +1044,15 @@ v/u64/topRoutineEndIdx l/l/dc/lines l/srLineCommentKind/classified
     match inlineRoutineEndIdx /lines /classified /sigIdx u64:0
         case some u64/ie: return /ie.
         case none: nop.
-    const u64/n len /lines.
+    immu u64/n len /lines.
     let u64/nextTop /n.
     let u64/i wrapAdd /sigIdx u64:1.
     while lt /i /n
-        const l/dc/line
+        immu l/dc/line
             match get /lines /i
                 case some l/dc/l: /l.
                 case none: break.
-        const l/dc/tr trimWsDcs /line.
+        immu l/dc/tr trimWsDcs /line.
         if and gt len /tr } u64:0 } not isCommentAt /classified /i
             if eq countLeadingSpaces /line } u64:0
                 set /nextTop /i.
@@ -1071,8 +1061,8 @@ v/u64/topRoutineEndIdx l/l/dc/lines l/srLineCommentKind/classified
     let u64/endExcl /nextTop.
     if lt /nextTop /n
         while gt /endExcl wrapAdd /sigIdx u64:1
-            const u64/prev wrapSub /endExcl u64:1.
-            const b/isCol0Comment
+            immu u64/prev wrapSub /endExcl u64:1.
+            immu b/isCol0Comment
                 match get /classified /prev
                     case none: false.
                     case some srLineCommentKind/ck:
@@ -1081,8 +1071,8 @@ v/u64/topRoutineEndIdx l/l/dc/lines l/srLineCommentKind/classified
                             else false.
             if /isCol0Comment set /endExcl /prev } break.
     while gt /endExcl wrapAdd /sigIdx u64:1
-        const u64/prev wrapSub /endExcl u64:1.
-        const b/isBlank
+        immu u64/prev wrapSub /endExcl u64:1.
+        immu b/isBlank
             match get /lines /prev
                 case none: false.
                 case some l/dc/pl: eq len trimWsDcs /pl } } u64:0.
@@ -1097,23 +1087,23 @@ v/u64/nestedRoutineEndIdx l/l/dc/lines l/srLineCommentKind/classified
     match inlineRoutineEndIdx /lines /classified /sigIdx /declIndent
         case some u64/ie: return /ie.
         case none: nop.
-    const u64/n len /lines.
+    immu u64/n len /lines.
     let u64/endExcl /n.
     let u64/i wrapAdd /sigIdx u64:1.
     while lt /i /n
-        const l/dc/line
+        immu l/dc/line
             match get /lines /i
                 case some l/dc/l: /l.
                 case none: break.
-        const l/dc/tr trimWsDcs /line.
+        immu l/dc/tr trimWsDcs /line.
         if and gt len /tr } u64:0 } not isCommentAt /classified /i
             if le countLeadingSpaces /line } /declIndent
                 set /endExcl /i.
                 break.
         set /i wrapAdd /i u64:1.
     while gt /endExcl wrapAdd /sigIdx u64:1
-        const u64/prev wrapSub /endExcl u64:1.
-        const b/dropPrev
+        immu u64/prev wrapSub /endExcl u64:1.
+        immu b/dropPrev
             match get /lines /prev
                 case none: false.
                 case some l/dc/pl:
@@ -1130,7 +1120,7 @@ v/u64/nestedRoutineEndIdx l/l/dc/lines l/srLineCommentKind/classified
 v/b/isUnwrapOrWord l/dc/word
     let u64/end len /word.
     while gt /end u64:0
-        const option/dc/last get /word wrapSub /end u64:1.
+        immu option/dc/last get /word wrapSub /end u64:1.
         if
             or
                 eq /last option/dc:some dc:u3f
@@ -1139,8 +1129,8 @@ v/b/isUnwrapOrWord l/dc/word
         else
             break.
     : Reason for fallback: 0 <= end <= len(word) maintained by loop.
-    const l/dc/base unwrapOr slice /word u64:0 /end } l/dc: }.
-    const s/bs sFromDcs conv dcs: /base.
+    immu l/dc/base unwrapOr slice /word u64:0 /end } l/dc: }.
+    immu s/bs sFromDcs conv dcs: /base.
     or
         eq /bs "unwrapOr"
         or
@@ -1157,19 +1147,19 @@ v/b/isUnwrapOrWord l/dc/word
 : non-whitespace rationale text.
 : @dc l8590017990
 v/b/hasNonEmptyFallbackReason l/dc/text
-    const l/u8/marker b"Reason for fallback:".
-    const u64/tn len /text.
-    const u64/mn len /marker.
+    immu l/u8/marker b"Reason for fallback:".
+    immu u64/tn len /text.
+    immu u64/mn len /marker.
     if lt /tn /mn } return false.
-    const u64/lim wrapSub /tn /mn.
+    immu u64/lim wrapSub /tn /mn.
     let u64/i u64:0.
     while le /i /lim
         : Reason for fallback: i <= tn is guaranteed by i <= tn - mn.
-        const l/dc/tail unwrapOr slice /text /i /tn } l/dc: }.
+        immu l/dc/tail unwrapOr slice /text /i /tn } l/dc: }.
         if dcsStartsWithAscii /tail /marker
-            const u64/after wrapAdd /i /mn.
+            immu u64/after wrapAdd /i /mn.
             : Reason for fallback: after <= tn since i <= tn - mn.
-            const l/dc/rem unwrapOr slice /text /after /tn } l/dc: }.
+            immu l/dc/rem unwrapOr slice /text /after /tn } l/dc: }.
             return gt len trimWsDcs /rem } } u64:0.
         set /i wrapAdd /i u64:1.
     false.
@@ -1182,7 +1172,7 @@ v/l/dc/collectCommentsAbove l/srLineCommentKind/classified
     let u64/idx /anchorIdx.
     while gt /idx u64:0
         set /idx wrapSub /idx u64:1.
-        const b/keep
+        immu b/keep
             match get /classified /idx
                 case none: false.
                 case some srLineCommentKind/ck:
@@ -1192,7 +1182,7 @@ v/l/dc/collectCommentsAbove l/srLineCommentKind/classified
                             true.
                         else false.
         if not /keep } break.
-    const l/s/revParts bufFreeze /rev.
+    immu l/s/revParts bufFreeze /rev.
     let buf/s/fwd bufNew s: len /revParts.
     let u64/ri len /revParts.
     while gt /ri u64:0
@@ -1207,7 +1197,7 @@ v/l/dc/collectCommentsAbove l/srLineCommentKind/classified
 : @dc l8590017992
 v/b/isVerifiedUnwrapOrAt l/l/dc/lines l/srLineCommentKind/classified
         u64/lineIdx
-    const l/dc/curLine
+    immu l/dc/curLine
         match get /lines /lineIdx
             case some l/dc/l: /l.
             case none: return false.
@@ -1219,8 +1209,8 @@ v/b/isVerifiedUnwrapOrAt l/l/dc/lines l/srLineCommentKind/classified
     let u64/minIndent countLeadingSpaces /curLine.
     let u64/scanIdx /lineIdx.
     while gt /scanIdx u64:0
-        const u64/prevIdx wrapSub /scanIdx u64:1.
-        const l/dc/pline
+        immu u64/prevIdx wrapSub /scanIdx u64:1.
+        immu l/dc/pline
             match get /lines /prevIdx
                 case some l/dc/l: /l.
                 case none: break.
@@ -1228,7 +1218,7 @@ v/b/isVerifiedUnwrapOrAt l/l/dc/lines l/srLineCommentKind/classified
         if isCommentAt /classified /prevIdx
             set /scanIdx /prevIdx.
         else
-            const u64/pindent countLeadingSpaces /pline.
+            immu u64/pindent countLeadingSpaces /pline.
             if
                 and
                     eq /pindent u64:0
@@ -1250,7 +1240,7 @@ v/b/isVerifiedUnwrapOrAt l/l/dc/lines l/srLineCommentKind/classified
 : @dc l8590017993
 v/l/srLintWarning/collectFallbackWarnings s/relPath
         l/srLineCommentKind/classified
-    const u64/n len /classified.
+    immu u64/n len /classified.
     let buf/srLintWarning/out bufNew srLintWarning: u64:2.
     let u64/i u64:0.
     while lt /i /n
@@ -1259,7 +1249,7 @@ v/l/srLintWarning/collectFallbackWarnings s/relPath
             case some srLineCommentKind/ck:
                 match /ck
                     case normal tup: b s }/p:
-                        const l/dc/bChars
+                        immu l/dc/bChars
                             conv l/dc: dcsFromS field /p u32:1.
                         if
                             dcsContainsAscii /bChars
@@ -1269,7 +1259,7 @@ v/l/srLintWarning/collectFallbackWarnings s/relPath
                             bufPush /parts field /p u32:1.
                             let u64/j wrapAdd /i u64:1.
                             while lt /j /n
-                                const b/more
+                                immu b/more
                                     match get /classified /j
                                         case none: false.
                                         case some
@@ -1287,11 +1277,11 @@ v/l/srLintWarning/collectFallbackWarnings s/relPath
                                     set /j wrapAdd /j u64:1.
                                 else
                                     break.
-                            const l/dc/joined
+                            immu l/dc/joined
                                 conv l/dc:
                                     dcsFromS
                                         implode " " bufFreeze /parts.
-                            const b/warn
+                            immu b/warn
                                 or
                                     dcsContainsAscii /joined
                                         b"within bounds"
@@ -1324,10 +1314,10 @@ v/l/srLintViolation/checkInnerDocblocks s/relPath l/l/dc/lines
     let b/sawEm3Syntax false.
     let b/sawBefore false.
     let b/sawAfter false.
-    const u64/n len /classified.
+    immu u64/n len /classified.
     let u64/idx u64:0.
     while lt /idx /n
-        const u64/lineNo wrapAdd /idx u64:1.
+        immu u64/lineNo wrapAdd /idx u64:1.
         match get /classified /idx
             case none: nop.
             case some srLineCommentKind/ck:
@@ -1372,9 +1362,9 @@ v/l/srLintViolation/checkInnerDocblocks s/relPath l/l/dc/lines
                         match get /lines /idx
                             case none: nop.
                             case some l/dc/line:
-                                const l/dc/tr trimWsDcs /line.
+                                immu l/dc/tr trimWsDcs /line.
                                 if gt len /tr } u64:0
-                                    const b/isEm3Hdr
+                                    immu b/isEm3Hdr
                                         dcsStartsWithAsciiMode /tr
                                             b"@em3syntax("
                                             true.
@@ -1409,16 +1399,16 @@ v/l/srLintViolation/checkStyleAndDocRules s/relPath l/l/dc/lines
     let buf/srLintViolation/violations bufNew srLintViolation: u64:4.
     bufExtend /violations
         checkInnerDocblocks /relPath /lines /classified /kind.
-    const u64/n len /lines.
+    immu u64/n len /lines.
     if ne /kind /langKindEm3
         let u64/idx u64:0.
         while lt /idx /n
-            const u64/lineNo wrapAdd /idx u64:1.
-            const l/dc/line
+            immu u64/lineNo wrapAdd /idx u64:1.
+            immu l/dc/line
                 match get /lines /idx
                     case some l/dc/l: /l.
                     case none: l/dc: }.
-            const u64/cols len /line.
+            immu u64/cols len /line.
             if gt /cols /maxSr3LineCols
                 bufPush /violations
                     structNew srLintViolation:
@@ -1433,7 +1423,7 @@ v/l/srLintViolation/checkStyleAndDocRules s/relPath l/l/dc/lines
                                 "-char limit for SL3//SR3)"
                     }.
             if gt /cols u64:0
-                const option/dc/last get /line wrapSub /cols u64:1.
+                immu option/dc/last get /line wrapSub /cols u64:1.
                 if
                     or
                         eq /last option/dc:some dc:u20
@@ -1470,9 +1460,9 @@ v/l/srLintViolation/checkStyleAndDocRules s/relPath l/l/dc/lines
                                     " indentation level)"
                         }.
                 else
-                    const u64/lead countLeadingSpaces /line.
+                    immu u64/lead countLeadingSpaces /line.
                     : Reason for fallback: divisor u64:4 is non-zero.
-                    const u64/rem4 unwrapOr mod /lead u64:4 } u64:0.
+                    immu u64/rem4 unwrapOr mod /lead u64:4 } u64:0.
                     if ne /rem4 u64:0
                         bufPush /violations
                             structNew srLintViolation:
@@ -1488,8 +1478,8 @@ v/l/srLintViolation/checkStyleAndDocRules s/relPath l/l/dc/lines
             if isSome topLevelVerbSuffix /line
                 let u64/blockStart /idx.
                 while gt /blockStart u64:0
-                    const u64/prev wrapSub /blockStart u64:1.
-                    const b/col0Norm
+                    immu u64/prev wrapSub /blockStart u64:1.
+                    immu b/col0Norm
                         match get /classified /prev
                             case none: false.
                             case some srLineCommentKind/ck:
@@ -1499,7 +1489,7 @@ v/l/srLintViolation/checkStyleAndDocRules s/relPath l/l/dc/lines
                                     else false.
                     if /col0Norm set /blockStart /prev } break.
                 if gt /blockStart u64:0
-                    const u64/prevIdx wrapSub /blockStart u64:1.
+                    immu u64/prevIdx wrapSub /blockStart u64:1.
                     match get /lines /prevIdx
                         case none: nop.
                         case some l/dc/prevLine:
@@ -1521,11 +1511,11 @@ v/l/srLintViolation/checkStyleAndDocRules s/relPath l/l/dc/lines
     let b/seenEm3Code false.
     let u64/di u64:0.
     while lt /di /n
-        const l/dc/dline
+        immu l/dc/dline
             match get /lines /di
                 case some l/dc/l: /l.
                 case none: l/dc: }.
-        const l/dc/tr trimWsDcs /dline.
+        immu l/dc/tr trimWsDcs /dline.
         let b/skipDocCheck false.
         if
             and
@@ -1544,10 +1534,7 @@ v/l/srLintViolation/checkStyleAndDocRules s/relPath l/l/dc/lines
                 set /inEm3FileSig not dcsContainsAscii /tr b")" false.
                 set /seenEm3Code true.
                 set /skipDocCheck true.
-            elif
-                and
-                    not /seenEm3Code
-                    isEm3SpokenFileSigStart /tr
+            elif and not /seenEm3Code } isEm3SpokenFileSigStart /tr
                 set /inEm3SpokenSig not hasSpokenStopWord /tr.
                 set /seenEm3Code true.
                 set /skipDocCheck true.
@@ -1559,12 +1546,11 @@ v/l/srLintViolation/checkStyleAndDocRules s/relPath l/l/dc/lines
                     set /inEm3FileSig false.
                 set /skipDocCheck true.
             elif /inEm3SpokenSig
-                if hasSpokenStopWord /tr
-                    set /inEm3SpokenSig false.
+                if hasSpokenStopWord /tr } set /inEm3SpokenSig false.
                 set /skipDocCheck true.
             else
                 set /seenEm3Code true.
-        const b/hasInlineEm3Doc
+        immu b/hasInlineEm3Doc
             if eq /kind /langKindEm3
                 field stripInlineEm3Docblocks /tr } u32:0.
             else
@@ -1579,8 +1565,7 @@ v/l/srLintViolation/checkStyleAndDocRules s/relPath l/l/dc/lines
                         /kind
                         or /inEm3FileSig /inEm3SpokenSig
                     not
-                        or
-                            /hasInlineEm3Doc
+                        or /hasInlineEm3Doc
                             hasPrecedingDocblock /classified /di
             bufPush /violations
                 structNew srLintViolation:
@@ -1601,29 +1586,29 @@ v/l/srLintViolation/checkStyleAndDocRules s/relPath l/l/dc/lines
 v/l/srLintViolation/checkRoutineLengths s/relPath l/l/dc/lines
         l/srLineCommentKind/classified
     let buf/srLintViolation/violations bufNew srLintViolation: u64:4.
-    const u64/n len /lines.
+    immu u64/n len /lines.
     let u64/idx u64:0.
     while lt /idx /n
-        const l/dc/line
+        immu l/dc/line
             match get /lines /idx
                 case some l/dc/l: /l.
                 case none: l/dc: }.
-        const l/dc/trimmed trimWsDcs /line.
+        immu l/dc/trimmed trimWsDcs /line.
         if
             and
                 gt len /trimmed } u64:0
                 not isCommentAt /classified /idx
-            const u64/indent countLeadingSpaces /line.
+            immu u64/indent countLeadingSpaces /line.
             if eq /indent u64:0
                 match topLevelVerbSuffix /line
                     case none: nop.
                     case some l/dc/vSig:
-                        const u64/endIdx
+                        immu u64/endIdx
                             topRoutineEndIdx /lines /classified /idx.
-                        const u64/fnLines
+                        immu u64/fnLines
                             wrapAdd wrapSub /endIdx /idx } u64:1.
                         if gt /fnLines /maxSr3RoutineLines
-                            const s/fnName extractVerbName /vSig.
+                            immu s/fnName extractVerbName /vSig.
                             bufPush /violations
                                 structNew srLintViolation:
                                     file: /relPath
@@ -1649,15 +1634,15 @@ v/l/srLintViolation/checkRoutineLengths s/relPath l/l/dc/lines
                 match nestedVerbSuffix /trimmed
                     case none: nop.
                     case some l/dc/vSig:
-                        const u64/endIdx
+                        immu u64/endIdx
                             nestedRoutineEndIdx /lines
                                 /classified
                                 /idx
                                 /indent.
-                        const u64/fnLines
+                        immu u64/fnLines
                             wrapAdd wrapSub /endIdx /idx } u64:1.
                         if gt /fnLines /maxSr3RoutineLines
-                            const s/fnName extractVerbName /vSig.
+                            immu s/fnName extractVerbName /vSig.
                             bufPush /violations
                                 structNew srLintViolation:
                                     file: /relPath
@@ -1685,10 +1670,10 @@ v/l/srLintViolation/checkRoutineLengths s/relPath l/l/dc/lines
 : Classifies `.sl3`, `.sr3`, or `.em3` file extension on `path`.
 : @dc l8590017997
 pub v/option/u8/langKindFromPath s/path
-    const l/dc/chars conv l/dc: dcsFromS /path.
-    const u64/n len /chars.
+    immu l/dc/chars conv l/dc: dcsFromS /path.
+    immu u64/n len /chars.
     if lt /n u64:4 } return option/u8:none.
-    const l/dc/tail subsliceDcs /chars wrapSub /n u64:4 } /n.
+    immu l/dc/tail subsliceDcs /chars wrapSub /n u64:4 } /n.
     if dcsStartsWithAscii /tail b".sl3"
         option/u8:some /langKindSl3.
     elif dcsStartsWithAscii /tail b".sr3"
@@ -1702,37 +1687,37 @@ pub v/option/u8/langKindFromPath s/path
 : its `srLintReport`.
 : @dc l8590017998
 pub v/srLintReport/lintLangSource s/relPath u8/kind s/content
-    const l/s/strLines splitSourceLines /content.
+    immu l/s/strLines splitSourceLines /content.
     let buf/l/dc/dcLinesBuf bufNew l/dc: len /strLines.
     foreach s/sl: /strLines
         bufPush /dcLinesBuf conv l/dc: dcsFromS /sl.
-    const l/l/dc/lines bufFreeze /dcLinesBuf.
-    const l/srLineCommentKind/classified
+    immu l/l/dc/lines bufFreeze /dcLinesBuf.
+    immu l/srLineCommentKind/classified
         classifySourceLines /lines /kind.
-    const l/srLintViolation/violations
+    immu l/srLintViolation/violations
         concat
             checkStyleAndDocRules /relPath /lines /classified /kind
             checkRoutineLengths /relPath /lines /classified.
-    const l/srLintWarning/warnings
+    immu l/srLintWarning/warnings
         collectFallbackWarnings /relPath /classified.
     let u64/unwrapTotal u64:0.
     let u64/unwrapVerified u64:0.
     let buf/srUnverifiedUnwrap/unverified
         bufNew srUnverifiedUnwrap: u64:2.
     let option/u64/activeTestIndent option/u64:none.
-    const u64/n len /lines.
+    immu u64/n len /lines.
     let u64/idx u64:0.
     while lt /idx /n
-        const l/dc/line
+        immu l/dc/line
             match get /lines /idx
                 case some l/dc/l: /l.
                 case none: l/dc: }.
-        const l/dc/trimmed trimWsDcs /line.
+        immu l/dc/trimmed trimWsDcs /line.
         if
             and
                 gt len /trimmed } u64:0
                 not isCommentAt /classified /idx
-            const u64/indent countLeadingSpaces /line.
+            immu u64/indent countLeadingSpaces /line.
             let b/skipLine false.
             match /activeTestIndent
                 case none: nop.
@@ -1748,14 +1733,14 @@ pub v/srLintReport/lintLangSource s/relPath u8/kind s/content
                         dcsStartsWithAscii /trimmed b"test "
                     set /activeTestIndent option/u64:some /indent.
                 else
-                    const l/l/dc/words
+                    immu l/l/dc/words
                         scanCodeWordsAndDelims /line false.
                     let u64/uCount u64:0.
                     foreach l/dc/w: /words
                         if isUnwrapOrWord /w
                             set /uCount wrapAdd /uCount u64:1.
                     if gt /uCount u64:0
-                        const b/ver
+                        immu b/ver
                             isVerifiedUnwrapOrAt /lines
                                 /classified
                                 /idx.
@@ -1808,7 +1793,7 @@ v/b/checkSr3LinterSelfTest
     test
         in
         out true
-    const s/goodSrc
+    immu s/goodSrc
         cat
             "ns demo//ok./n/n"
             ": Valid doc./n"
@@ -1820,18 +1805,18 @@ v/b/checkSr3LinterSelfTest
                 "    : Reason for fallback: default 0 for"
                 " absent counter./n"
             "    unwrapOr //x u32:0./n".
-    const srLintReport/goodRep lintSr3Source "ok.sr3" /goodSrc.
+    immu srLintReport/goodRep lintSr3Source "ok.sr3" /goodSrc.
     if lintReportHasFailures /goodRep } return false.
     if ne field /goodRep unwrapOrTotal: } u64:1 } return false.
     if ne field /goodRep unwrapOrVerified: } u64:1 } return false.
-    const s/slGood
+    immu s/slGood
         cat
             "ns demo//sl./n/n"
             ": StageL doc./n"
             "pub v//u32//id u32//x } //x./n".
     if lintReportHasFailures lintSl3Source "ok.sl3" /slGood
         return false.
-    const s/emGood
+    immu s/emGood
         cat
             "#!//usr//bin//env ctb/n"
             "@@pin(@@l123@@)/n"
@@ -1844,12 +1829,12 @@ v/b/checkSr3LinterSelfTest
             "end/n".
     if lintReportHasFailures lintEm3Source "ok.em3" /emGood
         return false.
-    const s/badSrc
+    immu s/badSrc
         cat
             "////! Forbidden inner doc/n"
             "pub v//u32//noDoc option//u32//x/n"
             "    unwrapOr //x u32:0./n".
-    const srLintReport/badRep lintSr3Source "bad.sr3" /badSrc.
+    immu srLintReport/badRep lintSr3Source "bad.sr3" /badSrc.
     and
         lintReportHasFailures /badRep
         and

@@ -59,7 +59,7 @@ v/b/checkLexEm3ProfilesAndDctf
     test
         in
         out true
-    const b/strictOk
+    immu b/strictOk
         match
             lexEm3
                 concat
@@ -67,14 +67,14 @@ v/b/checkLexEm3ProfilesAndDctf
                     "////! Doc/npub fn id(u32 $x): u32 { $x; }"
             case ok l/em3Token/ts: gt len /ts } u64:5.
             case err em3Diag/_d: false.
-    const b/lateDocRejected
+    immu b/lateDocRejected
         match lexEm3 "fn f(): void {}/n////! too late"
             case ok l/em3Token/_ts: false.
             case err em3Diag/d:
                 match field /d kind:
                     case invalidInnerDocblock: true.
                     else false.
-    const b/badDctfRejected
+    immu b/badDctfRejected
         match lexEm3Bytes b"fn f(): void { /xff }"
             case ok l/em3Token/_ts: false.
             case err em3Diag/d:

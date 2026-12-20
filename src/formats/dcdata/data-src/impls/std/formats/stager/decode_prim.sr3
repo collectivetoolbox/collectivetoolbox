@@ -171,7 +171,7 @@ pub v/result/u64/expectShortSid l/dc/tokens u64/pos u32/expectedSid
 : Reads a boolean token (`Dc 517` true or `Dc 518` false) at `pos`.
 : @dc l8590017767
 pub v/result/boolStep/readBoolTok l/dc/tokens u64/pos
-    const u32/sid shortSidAt /tokens /pos.
+    immu u32/sid shortSidAt /tokens /pos.
     if eq /sid dcShortId /dcBooleanTrue
         result/boolStep:ok
             structNew boolStep:
@@ -191,10 +191,10 @@ pub v/result/boolStep/readBoolTok l/dc/tokens u64/pos
 : `Dc 2239` quote if present).
 : @dc l8590017768
 pub v/result/dcStep/readAtomDc l/dc/tokens u64/pos
-    const dc/tok okOr? get /tokens /pos } error:parseFailure.
-    const u32/sid shortSidAt /tokens /pos.
+    immu dc/tok okOr? get /tokens /pos } error:parseFailure.
+    immu u32/sid shortSidAt /tokens /pos.
     if eq /sid dcShortId /dcEscape
-        const dc/esc
+        immu dc/esc
             okOr?
                 get /tokens wrapAdd /pos u64:1
                 error:parseFailure.
@@ -204,9 +204,9 @@ pub v/result/dcStep/readAtomDc l/dc/tokens u64/pos
                 nextPos: wrapAdd /pos u64:2
             }.
     elif eq /sid dcShortId /dcQuoteFollowingDcAsAtom
-        const u64/p1 wrapAdd /pos u64:1.
+        immu u64/p1 wrapAdd /pos u64:1.
         if eq shortSidAt /tokens /p1 } dcShortId /dcEscape
-            const dc/esc2
+            immu dc/esc2
                 okOr?
                     get /tokens wrapAdd /pos u64:2
                     error:parseFailure.
@@ -216,7 +216,7 @@ pub v/result/dcStep/readAtomDc l/dc/tokens u64/pos
                     nextPos: wrapAdd /pos u64:3
                 }.
         else
-            const dc/q okOr? get /tokens /p1 } error:parseFailure.
+            immu dc/q okOr? get /tokens /p1 } error:parseFailure.
             result/dcStep:ok
                 structNew dcStep:
                     val: /q
@@ -239,7 +239,7 @@ pub v/result/optDcStep/readOptAtomDc l/dc/tokens u64/pos
                 nextPos: wrapAdd /pos u64:1
             }.
     else
-        const dcStep/ds readAtomDc? /tokens /pos.
+        immu dcStep/ds readAtomDc? /tokens /pos.
         result/optDcStep:ok
             structNew optDcStep:
                 val: option/dc:some field /ds val:
@@ -251,7 +251,7 @@ pub v/result/optDcStep/readOptAtomDc l/dc/tokens u64/pos
 : surrogate `0xD800..=0xDFFF`).
 : @dc l8590017770
 v/b/isUnicodeScalarDc dc/c
-    const u128/u u128FromDc /c.
+    immu u128/u u128FromDc /c.
     and
         le /u u128:1114111
         not and ge /u u128:55296 } le /u u128:57343.
@@ -262,24 +262,24 @@ pub v/result/strStep/readIdentS l/dc/tokens u64/pos
     let u64/cur
         expectShortSid? /tokens /pos dcShortId /dcBeginIdentifier.
     let buf/dc/out bufNew dc: u64:16.
-    const u64/n len /tokens.
+    immu u64/n len /tokens.
     let b/closed false.
     while and lt /cur /n } not /closed
-        const u32/sid shortSidAt /tokens /cur.
+        immu u32/sid shortSidAt /tokens /cur.
         if eq /sid dcShortId /dcEndIdentifier
             set /cur wrapAdd /cur u64:1.
             set /closed true.
         else
-            const dc/ch
+            immu dc/ch
                 if eq /sid dcShortId /dcEscape
-                    const dc/ec
+                    immu dc/ec
                         okOr?
                             get /tokens wrapAdd /cur u64:1
                             error:parseFailure.
                     set /cur wrapAdd /cur u64:2.
                     /ec.
                 else
-                    const dc/rc
+                    immu dc/rc
                         okOr? get /tokens /cur } error:parseFailure.
                     set /cur wrapAdd /cur u64:1.
                     /rc.
@@ -287,7 +287,7 @@ pub v/result/strStep/readIdentS l/dc/tokens u64/pos
                 return result/strStep:err error:invalidEncoding.
             bufPush /out /ch.
     if not /closed } return result/strStep:err error:parseFailure.
-    const l/dc/chars bufFreeze /out.
+    immu l/dc/chars bufFreeze /out.
     if eq len /chars } u64:0
         return result/strStep:err error:parseFailure.
     result/strStep:ok
@@ -300,14 +300,14 @@ pub v/result/strStep/readIdentS l/dc/tokens u64/pos
 : @dc l8590017772
 pub v/result/symStep/readSymTarget l/dc/tokens u64/pos
     if eq shortSidAt /tokens /pos } dcShortId /dcBeginIdentifier
-        const strStep/is readIdentS? /tokens /pos.
+        immu strStep/is readIdentS? /tokens /pos.
         result/symStep:ok
             structNew symStep:
                 val: srSymTarget:ident field /is val:
                 nextPos: field /is nextPos:
             }.
     else
-        const dcStep/ds readAtomDc? /tokens /pos.
+        immu dcStep/ds readAtomDc? /tokens /pos.
         result/symStep:ok
             structNew symStep:
                 val: srSymTarget:dcId field /ds val:
@@ -318,14 +318,14 @@ pub v/result/symStep/readSymTarget l/dc/tokens u64/pos
 : @dc l8590017773
 pub v/result/typeRefStep/readTypeRef l/dc/tokens u64/pos
     if eq shortSidAt /tokens /pos } dcShortId /dcBeginIdentifier
-        const strStep/is readIdentS? /tokens /pos.
+        immu strStep/is readIdentS? /tokens /pos.
         result/typeRefStep:ok
             structNew typeRefStep:
                 val: srTypeRef:ident field /is val:
                 nextPos: field /is nextPos:
             }.
     else
-        const dcStep/ds readAtomDc? /tokens /pos.
+        immu dcStep/ds readAtomDc? /tokens /pos.
         result/typeRefStep:ok
             structNew typeRefStep:
                 val: srTypeRef:dcId field /ds val:
@@ -338,23 +338,23 @@ pub v/result/typeRefStep/readTypeRef l/dc/tokens u64/pos
 pub v/result/dcsListStep/readEscapedLiteralDcs l/dc/tokens
         u64/startPos
     let buf/dc/out bufNew dc: u64:16.
-    const u64/n len /tokens.
+    immu u64/n len /tokens.
     let u64/cur /startPos.
     let b/closed false.
     while and lt /cur /n } not /closed
-        const u32/sid shortSidAt /tokens /cur.
+        immu u32/sid shortSidAt /tokens /cur.
         if eq /sid dcShortId /dcEndLiteral
             set /cur wrapAdd /cur u64:1.
             set /closed true.
         elif eq /sid dcShortId /dcEscape
-            const dc/ec
+            immu dc/ec
                 okOr?
                     get /tokens wrapAdd /cur u64:1
                     error:parseFailure.
             bufPush /out /ec.
             set /cur wrapAdd /cur u64:2.
         else
-            const dc/rc okOr? get /tokens /cur } error:parseFailure.
+            immu dc/rc okOr? get /tokens /cur } error:parseFailure.
             bufPush /out /rc.
             set /cur wrapAdd /cur u64:1.
     if not /closed } return result/dcsListStep:err error:parseFailure.
@@ -366,48 +366,48 @@ pub v/result/dcsListStep/readEscapedLiteralDcs l/dc/tokens
 : @dc l8590017775
 pub v/result/commentsStep/collectComments l/dc/tokens u64/pos u64/line
     let buf/srComment/out bufNew srComment: u64:4.
-    const u64/n len /tokens.
+    immu u64/n len /tokens.
     let u64/cur /pos.
     while lt /cur /n
-        const u32/sid shortSidAt /tokens /cur.
-        const b/isSingle
+        immu u32/sid shortSidAt /tokens /cur.
+        immu b/isSingle
             or
                 eq /sid dcShortId /dcBeginSingleLineComment
                 eq /sid dcShortId /dcBeginSingleLineCommentNewLine.
-        const b/isBlock
+        immu b/isBlock
             or
                 eq /sid dcShortId /dcBeginBlockComment
                 eq /sid dcShortId /dcBeginBlockCommentNewLine.
         if not or /isSingle /isBlock } } break.
-        const u32/closeSid
+        immu u32/closeSid
             if /isSingle
                 dcShortId /dcEndSingleLineComment.
             else
                 dcShortId /dcEndBlockComment.
-        const b/inline
+        immu b/inline
             or
                 eq /sid dcShortId /dcBeginSingleLineComment
                 eq /sid dcShortId /dcBeginBlockComment.
-        const srSpan/sp spanAt /line /cur.
+        immu srSpan/sp spanAt /line /cur.
         set /cur wrapAdd /cur u64:1.
         let buf/dc/txt bufNew dc: u64:32.
         let b/closed false.
         while and lt /cur /n } not /closed
-            const u32/csid shortSidAt /tokens /cur.
+            immu u32/csid shortSidAt /tokens /cur.
             if eq /csid /closeSid
                 set /cur wrapAdd /cur u64:1.
                 set /closed true.
             else
-                const dc/ch
+                immu dc/ch
                     if eq /csid dcShortId /dcEscape
-                        const dc/ec
+                        immu dc/ec
                             okOr?
                                 get /tokens wrapAdd /cur u64:1
                                 error:parseFailure.
                         set /cur wrapAdd /cur u64:2.
                         /ec.
                     else
-                        const dc/rc
+                        immu dc/rc
                             okOr?
                                 get /tokens /cur
                                 error:parseFailure.
@@ -419,8 +419,8 @@ pub v/result/commentsStep/collectComments l/dc/tokens u64/pos u64/line
                 bufPush /txt /ch.
         if not /closed
             return result/commentsStep:err error:parseFailure.
-        const l/dc/tchars bufFreeze /txt.
-        const s/tstr
+        immu l/dc/tchars bufFreeze /txt.
+        immu s/tstr
             if eq /tchars l/dc: dc:u20 }
                 "".
             else
@@ -450,7 +450,7 @@ v/result/strStep/readFileNameSeg l/dc/tokens u64/pos
             expectShortSid? /tokens /mcur dcShortId /dcTypeString.
         set /mcur
             expectShortSid? /tokens /mcur dcShortId /dcEndTypeDef.
-        const dcsListStep/mraw readEscapedLiteralDcs? /tokens /mcur.
+        immu dcsListStep/mraw readEscapedLiteralDcs? /tokens /mcur.
         foreach dc/mch: field /mraw val:
             if not isUnicodeScalarDc /mch
                 return result/strStep:err error:invalidEncoding.
@@ -473,7 +473,7 @@ v/result/strStep/readFileNameSeg l/dc/tokens u64/pos
     set /cur expectShortSid? /tokens /cur dcShortId /dcBeginTypeDef.
     set /cur expectShortSid? /tokens /cur dcShortId /dcTypeString.
     set /cur expectShortSid? /tokens /cur dcShortId /dcEndTypeDef.
-    const dcsListStep/raw readEscapedLiteralDcs? /tokens /cur.
+    immu dcsListStep/raw readEscapedLiteralDcs? /tokens /cur.
     foreach dc/ch: field /raw val:
         if not isUnicodeScalarDc /ch
             return result/strStep:err error:invalidEncoding.
@@ -509,22 +509,22 @@ pub v/result/strListStep/readFilePathSegs l/dc/tokens u64/pos
         elif eq shortSidAt /tokens /mcur } dcShortId /dcTypeAny
             set /mcur wrapAdd /mcur u64:1.
         let buf/s/msegs bufNew s: u64:4.
-        const u64/mn len /tokens.
+        immu u64/mn len /tokens.
         let b/mclosed false.
         while and lt /mcur /mn } not /mclosed
-            const u32/msid shortSidAt /tokens /mcur.
+            immu u32/msid shortSidAt /tokens /mcur.
             if eq /msid dcShortId /dcEndList
                 set /mcur wrapAdd /mcur u64:1.
                 set /mclosed true.
             elif eq /msid dcShortId /dcListElementSeparator
                 set /mcur wrapAdd /mcur u64:1.
             else
-                const strStep/mss readFileNameSeg? /tokens /mcur.
+                immu strStep/mss readFileNameSeg? /tokens /mcur.
                 bufPush /msegs field /mss val:.
                 set /mcur field /mss nextPos:.
         if not /mclosed
             return result/strListStep:err error:parseFailure.
-        const l/s/mfrozen bufFreeze /msegs.
+        immu l/s/mfrozen bufFreeze /msegs.
         if eq len /mfrozen } u64:0
             return result/strListStep:err error:parseFailure.
         return
@@ -550,17 +550,17 @@ pub v/result/strListStep/readFilePathSegs l/dc/tokens u64/pos
         if eq shortSidAt /tokens /cur } dcShortId /dcFilePathDelimiter
             set /cur wrapAdd /cur u64:1.
     let buf/s/segs bufNew s: u64:4.
-    const u64/n len /tokens.
+    immu u64/n len /tokens.
     let b/closed false.
     while and lt /cur /n } not /closed
-        const u32/sid shortSidAt /tokens /cur.
+        immu u32/sid shortSidAt /tokens /cur.
         if eq /sid dcShortId /dcEndList
             set /cur wrapAdd /cur u64:1.
             set /closed true.
         elif eq /sid dcShortId /dcFilePathDelimiter
             set /cur wrapAdd /cur u64:1.
         else
-            const strStep/ss readFileNameSeg? /tokens /cur.
+            immu strStep/ss readFileNameSeg? /tokens /cur.
             bufPush /segs field /ss val:.
             set /cur field /ss nextPos:.
     if not /closed } return result/strListStep:err error:parseFailure.
@@ -568,7 +568,7 @@ pub v/result/strListStep/readFilePathSegs l/dc/tokens u64/pos
         expectShortSid? /tokens
             /cur
             dcShortId /dcEndFormatRepresentation.
-    const l/s/frozen bufFreeze /segs.
+    immu l/s/frozen bufFreeze /segs.
     if eq len /frozen } u64:0
         return result/strListStep:err error:parseFailure.
     result/strListStep:ok
@@ -578,7 +578,7 @@ pub v/result/strListStep/readFilePathSegs l/dc/tokens u64/pos
 : `Dc 195`) to `0..=64` (`64` = padding `Dc 195`).
 : @dc l8590017778
 v/result/u8/base64DigitVal dc/tok
-    const u32/sid okOr? dcShort /tok } error:parseFailure.
+    immu u32/sid okOr? dcShort /tok } error:parseFailure.
     if
         and
             ge /sid dcShortId /dcBase64Start
@@ -597,7 +597,7 @@ pub v/result/u64Step/readDcNumberU64 l/dc/tokens u64/pos
         set /cur wrapAdd /cur u64:1.
     if eq shortSidAt /tokens /cur } dcShortId /dcNegative
         return result/u64Step:err error:parseFailure.
-    const u64/n len /tokens.
+    immu u64/n len /tokens.
     let u64/acc u64:0.
     let u64/digits u64:0.
     let b/closed false.
@@ -606,11 +606,11 @@ pub v/result/u64Step/readDcNumberU64 l/dc/tokens u64/pos
             set /cur wrapAdd /cur u64:1.
             set /closed true.
         else
-            const dc/dt okOr? get /tokens /cur } error:parseFailure.
-            const u8/dig base64DigitVal? /dt.
+            immu dc/dt okOr? get /tokens /cur } error:parseFailure.
+            immu u8/dig base64DigitVal? /dt.
             if ge /dig u8:64
                 return result/u64Step:err error:parseFailure.
-            const u64/prod mul? /acc u64:64.
+            immu u64/prod mul? /acc u64:64.
             set /acc add? /prod conv u64: /dig.
             set /digits wrapAdd /digits u64:1.
             set /cur wrapAdd /cur u64:1.
@@ -623,13 +623,13 @@ pub v/result/u64Step/readDcNumberU64 l/dc/tokens u64/pos
 : @dc l8590017780
 pub v/result/intLitStep/readTypedIntLit l/dc/tokens u64/pos
     let u64/cur expectShortSid? /tokens /pos dcShortId /dcBeginNumber.
-    const u32/fmt formatIdAt /tokens /cur.
+    immu u32/fmt formatIdAt /tokens /cur.
     if eq /fmt /noRoleId
         return result/intLitStep:err error:parseFailure.
     set /cur wrapAdd /cur u64:1.
-    const b/isNeg eq shortSidAt /tokens /cur } dcShortId /dcNegative.
+    immu b/isNeg eq shortSidAt /tokens /cur } dcShortId /dcNegative.
     if /isNeg set /cur wrapAdd /cur u64:1.
-    const u64/n len /tokens.
+    immu u64/n len /tokens.
     let int/mag int:0.
     let u64/digits u64:0.
     let b/closed false.
@@ -638,8 +638,8 @@ pub v/result/intLitStep/readTypedIntLit l/dc/tokens u64/pos
             set /cur wrapAdd /cur u64:1.
             set /closed true.
         else
-            const dc/dt okOr? get /tokens /cur } error:parseFailure.
-            const u8/dig base64DigitVal? /dt.
+            immu dc/dt okOr? get /tokens /cur } error:parseFailure.
+            immu u8/dig base64DigitVal? /dt.
             if ge /dig u8:64
                 return result/intLitStep:err error:parseFailure.
             set /mag add mul /mag int:64 } conv int: /dig.
@@ -649,8 +649,8 @@ pub v/result/intLitStep/readTypedIntLit l/dc/tokens u64/pos
         return result/intLitStep:err error:parseFailure.
     if and /isNeg eq /mag int:0
         return result/intLitStep:err error:parseFailure.
-    const int/signed if /isNeg neg /mag } /mag.
-    const srIntLit/lit
+    immu int/signed if /isNeg neg /mag } /mag.
+    immu srIntLit/lit
         if eq /fmt dcFormatId /fmtInteger
             srIntLit:intVal /signed.
         elif eq /fmt dcFormatId /fmtU8
@@ -685,11 +685,11 @@ pub v/result/bytesStep/readBinaryBytes l/dc/tokens u64/pos
             dcShortId /dcStartEncapsulationBinary.
     let option/u64/expLen option/u64:none.
     if eq shortSidAt /tokens /cur } dcShortId /dcBeginNumber
-        const u64Step/ls readDcNumberU64? /tokens /cur.
+        immu u64Step/ls readDcNumberU64? /tokens /cur.
         set /expLen option/u64:some field /ls val:.
         set /cur field /ls nextPos:.
     let buf/u8/digs bufNew u8: u64:16.
-    const u64/n len /tokens.
+    immu u64/n len /tokens.
     let b/closed false.
     while and lt /cur /n } not /closed
         if
@@ -699,49 +699,48 @@ pub v/result/bytesStep/readBinaryBytes l/dc/tokens u64/pos
             set /cur wrapAdd /cur u64:1.
             set /closed true.
         else
-            const dc/dt okOr? get /tokens /cur } error:parseFailure.
+            immu dc/dt okOr? get /tokens /cur } error:parseFailure.
             bufPush /digs base64DigitVal? /dt.
             set /cur wrapAdd /cur u64:1.
     if not /closed } return result/bytesStep:err error:parseFailure.
-    const l/u8/dlist bufFreeze /digs.
-    const u64/dn len /dlist.
+    immu l/u8/dlist bufFreeze /digs.
+    immu u64/dn len /dlist.
     : Reason for fallback: divisor u64:4 is non-zero.
     if ne unwrapOr mod /dn u64:4 } u64:1 } u64:0
         return result/bytesStep:err error:parseFailure.
     let buf/u8/bytes bufNew u8: /dn.
     let u64/di u64:0.
     while lt /di /dn
-        const u8/d0 okOr? get /dlist /di } error:parseFailure.
-        const u8/d1
+        immu u8/d0 okOr? get /dlist /di } error:parseFailure.
+        immu u8/d1
             okOr? get /dlist wrapAdd /di u64:1 } } error:parseFailure.
-        const u8/d2
+        immu u8/d2
             okOr? get /dlist wrapAdd /di u64:2 } } error:parseFailure.
-        const u8/d3
+        immu u8/d3
             okOr? get /dlist wrapAdd /di u64:3 } } error:parseFailure.
         if or ge /d0 u8:64 } ge /d1 u8:64
             return result/bytesStep:err error:parseFailure.
         : Reason for fallback: d0 < 64 and shift counts < 8 fit in u8.
-        const u8/b0Hi unwrapOr shl /d0 u32:2 } u8:0.
+        immu u8/b0Hi unwrapOr shl /d0 u32:2 } u8:0.
         : Reason for fallback: shift count u32:4 < 8 fits in u8.
-        const u8/b0Lo unwrapOr shr /d1 u32:4 } u8:0.
+        immu u8/b0Lo unwrapOr shr /d1 u32:4 } u8:0.
         bufPush /bytes bitOr /b0Hi /b0Lo.
         if lt /d2 u8:64
             : Reason for fallback: (d1 & 15) <= 15 so shl 4 fits in
             : u8.
-            const u8/b1Hi
-                unwrapOr shl bitAnd /d1 u8:15 } u32:4 } u8:0.
+            immu u8/b1Hi unwrapOr shl bitAnd /d1 u8:15 } u32:4 } u8:0.
             : Reason for fallback: shift count u32:2 < 8 fits in u8.
-            const u8/b1Lo unwrapOr shr /d2 u32:2 } u8:0.
+            immu u8/b1Lo unwrapOr shr /d2 u32:2 } u8:0.
             bufPush /bytes bitOr /b1Hi /b1Lo.
             if lt /d3 u8:64
                 : Reason for fallback: (d2 & 3) <= 3 so shl 6 fits u8.
-                const u8/b2Hi
+                immu u8/b2Hi
                     unwrapOr shl bitAnd /d2 u8:3 } u32:6 } u8:0.
                 bufPush /bytes bitOr /b2Hi /d3.
         elif lt /d3 u8:64
             return result/bytesStep:err error:parseFailure.
         set /di wrapAdd /di u64:4.
-    const l/u8/outBytes bufFreeze /bytes.
+    immu l/u8/outBytes bufFreeze /bytes.
     match /expLen
         case none: nop.
         case some u64/exp:
@@ -755,7 +754,7 @@ pub v/result/bytesStep/readBinaryBytes l/dc/tokens u64/pos
 : @dc l8590017782
 pub v/b/peekStartsSrOrGeneralType l/dc/tokens u64/pos
     if ne formatIdAt /tokens /pos } /noRoleId } return true.
-    const u32/sid shortSidAt /tokens /pos.
+    immu u32/sid shortSidAt /tokens /pos.
     or
         or
             or
@@ -788,9 +787,9 @@ pub v/result/u64/skipOneTypeOrSrType l/dc/tokens u64/pos
     if eq shortSidAt /tokens /pos } dcShortId /dcBeginTypeDef
         let u64/depth u64:1.
         let u64/cur wrapAdd /pos u64:1.
-        const u64/n len /tokens.
+        immu u64/n len /tokens.
         while and gt /depth u64:0 } lt /cur /n
-            const u32/sid shortSidAt /tokens /cur.
+            immu u32/sid shortSidAt /tokens /cur.
             if eq /sid dcShortId /dcEscape
                 if ge wrapAdd /cur u64:1 } /n
                     return result/u64:err error:parseFailure.
@@ -805,17 +804,17 @@ pub v/result/u64/skipOneTypeOrSrType l/dc/tokens u64/pos
                 set /cur wrapAdd /cur u64:1.
         if ne /depth u64:0 } return result/u64:err error:parseFailure.
         return result/u64:ok /cur.
-    const typeStep/ts readSrType? /tokens /pos.
+    immu typeStep/ts readSrType? /tokens /pos.
     result/u64:ok field /ts nextPos:.
 
 : Reads a canonical StageL 3 / StageR 3 static type at `pos`.
 : @dc l8590017784
 pub v/result/typeStep/readSrType l/dc/tokens u64/pos
-    const u32/sid shortSidAt /tokens /pos.
-    const u64/next wrapAdd /pos u64:1.
+    immu u32/sid shortSidAt /tokens /pos.
+    immu u64/next wrapAdd /pos u64:1.
     if eq /sid dcShortId /dcBeginTypeDef
-        const typeStep/inner readSrType? /tokens /next.
-        const u64/endPos
+        immu typeStep/inner readSrType? /tokens /next.
+        immu u64/endPos
             expectShortSid? /tokens
                 field /inner nextPos:
                 dcShortId /dcEndTypeDef.
@@ -833,8 +832,8 @@ pub v/result/typeStep/readSrType l/dc/tokens u64/pos
                 or
                     eq /sid dcShortId /dcStagelListType
                     eq /sid dcShortId /dcStagelBufType
-        const typeStep/inner readSrType? /tokens /next.
-        const srTypeKind/k
+        immu typeStep/inner readSrType? /tokens /next.
+        immu srTypeKind/k
             if eq /sid dcShortId /dcTypeOption
                 srTypeKind:option.
             elif eq /sid dcShortId /dcTypeResult
@@ -853,15 +852,15 @@ pub v/result/typeStep/readSrType l/dc/tokens u64/pos
         let u64/cur
             expectShortSid? /tokens /next dcShortId /dcBeginList.
         if eq shortSidAt /tokens /cur } dcShortId /dcBeginNumber
-            const u64Step/ns readDcNumberU64? /tokens /cur.
+            immu u64Step/ns readDcNumberU64? /tokens /cur.
             set /cur field /ns nextPos:.
         set /cur skipOneTypeOrSrType? /tokens /cur.
         let buf/srType/elems bufNew srType: u64:4.
         let b/expectElem true.
-        const u64/n len /tokens.
+        immu u64/n len /tokens.
         let b/closed false.
         while and lt /cur /n } not /closed
-            const u32/lsid shortSidAt /tokens /cur.
+            immu u32/lsid shortSidAt /tokens /cur.
             if eq /lsid dcShortId /dcEndList
                 set /cur wrapAdd /cur u64:1.
                 set /closed true.
@@ -873,7 +872,7 @@ pub v/result/typeStep/readSrType l/dc/tokens u64/pos
             else
                 if not /expectElem
                     return result/typeStep:err error:parseFailure.
-                const typeStep/es readSrType? /tokens /cur.
+                immu typeStep/es readSrType? /tokens /cur.
                 bufPush /elems field /es val:.
                 set /cur field /es nextPos:.
                 set /expectElem false.
@@ -893,8 +892,8 @@ pub v/result/typeStep/readSrType l/dc/tokens u64/pos
         or
             eq /sid dcShortId /dcTypeStruct
             eq /sid dcShortId /dcTypeNominal
-        const typeRefStep/trs readTypeRef? /tokens /next.
-        const srTypeKind/k
+        immu typeRefStep/trs readTypeRef? /tokens /next.
+        immu srTypeKind/k
             if eq /sid dcShortId /dcTypeStruct
                 srTypeKind:structRef field /trs val:.
             else
@@ -940,8 +939,8 @@ pub v/result/typeStep/readSrType l/dc/tokens u64/pos
                     val: mkPrimType srTypeKind:primCursor
                     nextPos: /next
                 }.
-    const u32/fmt formatIdAt /tokens /pos.
-    const srTypeKind/fk
+    immu u32/fmt formatIdAt /tokens /pos.
+    immu srTypeKind/fk
         if eq /fmt dcFormatId /fmtBoolean
             srTypeKind:primB.
         elif eq /fmt dcFormatId /fmtU8
@@ -983,7 +982,7 @@ pub v/result/optTypeStep/readOptSrType l/dc/tokens u64/pos
                 nextPos: wrapAdd /pos u64:1
             }.
     else
-        const typeStep/ts readSrType? /tokens /pos.
+        immu typeStep/ts readSrType? /tokens /pos.
         result/optTypeStep:ok
             structNew optTypeStep:
                 val: option/srType:some field /ts val:

@@ -77,7 +77,7 @@ struct ttLookupRes: ttState/st b/found u8/kind l/dc/chars.
 : Constructs an empty [`ttState`] with 64 empty hash buckets.
 : @dc l8590004239
 v/ttState/emptyTtState
-    const l/ttCacheEntry/emptyBucket l/ttCacheEntry: }.
+    immu l/ttCacheEntry/emptyBucket l/ttCacheEntry: }.
     let buf/l/ttCacheEntry/bs bufNew l/ttCacheEntry: u64:64.
     let u64/i u64:0.
     while lt /i u64:64
@@ -88,8 +88,8 @@ v/ttState/emptyTtState
 : Looks up a cached teletype resolution entry by global Dc ID.
 : @dc l8590004240
 v/option/ttCacheEntry/lookupTtCache l/l/ttCacheEntry/buckets u128/id
-    const u64/bIdx bitAnd u128Lo /id } u64:63.
-    const l/ttCacheEntry/bucket
+    immu u64/bIdx bitAnd u128Lo /id } u64:63.
+    immu l/ttCacheEntry/bucket
         match get /buckets /bIdx
             case some l/ttCacheEntry/b: /b.
             case none: return option/ttCacheEntry:none.
@@ -102,8 +102,8 @@ v/option/ttCacheEntry/lookupTtCache l/l/ttCacheEntry/buckets u128/id
 : present.
 : @dc l8590004241
 v/ttState/insertTtCache ttState/st u128/id u8/kind l/dc/chars
-    const u64/bIdx bitAnd u128Lo /id } u64:63.
-    const l/ttCacheEntry/oldB
+    immu u64/bIdx bitAnd u128Lo /id } u64:63.
+    immu l/ttCacheEntry/oldB
         match get field /st buckets: } /bIdx
             case some l/ttCacheEntry/b: /b.
             case none: l/ttCacheEntry: }.
@@ -127,7 +127,7 @@ v/ttState/insertTtCache ttState/st u128/id u8/kind l/dc/chars
 : @dc l8590004242
 v/b/isNonTextDecompPayload l/dc/tokens
     if eq len /tokens } u64:0 } return true.
-    const u32/s0 dcShortId dcAtOr /tokens u64:0 dc:0.
+    immu u32/s0 dcShortId dcAtOr /tokens u64:0 dc:0.
     if
         or
             eq /s0 dcShortId /dcBeginWasmProgram
@@ -171,7 +171,7 @@ v/capBoolRes/isNonPrintingTeletypeDc capClient/cli dc/ch
             /dcBeginUnboundedContent /dcEndUnboundedContent
             /dcBeginDocument /dcEndDocument
         }
-        const capBoolRes/eqCtrl dcIsEquiv /curCli /ch /ctrl.
+        immu capBoolRes/eqCtrl dcIsEquiv /curCli /ch /ctrl.
         set /curCli field /eqCtrl cli:.
         if not field /eqCtrl ok: } } return /eqCtrl.
         if field /eqCtrl val:
@@ -184,7 +184,7 @@ v/capBoolRes/isNonPrintingTeletypeDc capClient/cli dc/ch
                 }.
     foreach l/u8/scr:
         l/l/u8: b".Styling" b".DCE" b".DCE sheets" b".DCE versions" }
-        const capBoolRes/inScr dcInScriptNamed /curCli /ch /scr.
+        immu capBoolRes/inScr dcInScriptNamed /curCli /ch /scr.
         set /curCli field /inScr cli:.
         if not field /inScr ok: } } return /inScr.
         if field /inScr val:
@@ -209,7 +209,7 @@ v/capBoolRes/isNonPrintingTeletypeDc capClient/cli dc/ch
 v/ttLookupRes/resolveSysDecompNodeToUnicode ttState/st u128/valId
         u64/depth
     let ttState/curSt /st.
-    const capOptNodeRes/nr
+    immu capOptNodeRes/nr
         queryNodeExpanded field /curSt cli: } /valId.
     set /curSt with /curSt cli: field /nr cli:.
     if
@@ -225,7 +225,7 @@ v/ttLookupRes/resolveSysDecompNodeToUnicode ttState/st u128/valId
             }.
     let buf/dc/seqOut bufNew dc: len field /nr payload:.
     foreach dc/dtok: field /nr payload:
-        const ttLookupRes/sub
+        immu ttLookupRes/sub
             resolveDcForTeletype /curSt /dtok wrapAdd /depth u64:1.
         set /curSt field /sub st:.
         if not and field /sub found: } eq field /sub kind: } u8:0
@@ -237,7 +237,7 @@ v/ttLookupRes/resolveSysDecompNodeToUnicode ttState/st u128/valId
                     chars: l/dc: }
                 }.
         bufExtend /seqOut field /sub chars:.
-    const l/dc/frozen bufFreeze /seqOut.
+    immu l/dc/frozen bufFreeze /seqOut.
     if eq len /frozen } u64:0
         return
             structNew ttLookupRes:
@@ -261,7 +261,7 @@ v/ttLookupRes/resolveDecompPropToUnicode ttState/st l/u128/eqIds
         dc/propDc b/_isReplacementAtom u64/depth
     let ttState/curSt /st.
     foreach u128/eid: /eqIds
-        const capPropListRes/pr
+        immu capPropListRes/pr
             queryMultiProperty
                 field /curSt cli:
                 dcFromU128 /eid
@@ -276,7 +276,7 @@ v/ttLookupRes/resolveDecompPropToUnicode ttState/st l/u128/eqIds
                     chars: l/dc: }
                 }.
         foreach propEntry/pe: field /pr props:
-            const capBoolRes/qc
+            immu capBoolRes/qc
                 hasAnyContextQualifier
                     field /curSt cli:
                     field /pe hasAId:.
@@ -290,8 +290,8 @@ v/ttLookupRes/resolveDecompPropToUnicode ttState/st l/u128/eqIds
                         chars: l/dc: }
                     }.
             if field /qc val: } continue.
-            const u128/valId u128FromDc field /pe val:.
-            const ttLookupRes/sub
+            immu u128/valId u128FromDc field /pe val:.
+            immu ttLookupRes/sub
                 if isSysRegionId /valId
                     resolveSysDecompNodeToUnicode /curSt
                         /valId
@@ -315,7 +315,7 @@ v/ttLookupRes/resolveDecompPropToUnicode ttState/st l/u128/eqIds
 : caching results in `st` up to `depth`.
 : @dc l8590004248
 v/ttLookupRes/resolveDcForTeletype ttState/st dc/ch u64/depth
-    const u128/gid u128FromDc /ch.
+    immu u128/gid u128FromDc /ch.
     if le /gid /maxUnicodeU128
         if and ge /gid /surrogateStartU128 } le /gid /surrogateEndU128
             return
@@ -354,7 +354,7 @@ v/ttLookupRes/resolveDcForTeletype ttState/st dc/ch u64/depth
     let ttState/curSt /st.
     : 1. Exact 1-character Unicode equivalence (`Dc 585` + 1-token `Dc
     : 611`).
-    const capU128ListRes/eqRes
+    immu capU128ListRes/eqRes
         collectEquivClass field /curSt cli: } /ch.
     set /curSt with /curSt cli: field /eqRes cli:.
     if field /eqRes ok:
@@ -366,7 +366,7 @@ v/ttLookupRes/resolveDcForTeletype ttState/st dc/ch u64/depth
                     set /hasBest true.
                     set /bestCp /cand.
         if /hasBest
-            const l/dc/mapped l/dc: dcFromU128 /bestCp } }.
+            immu l/dc/mapped l/dc: dcFromU128 /bestCp } }.
             set /curSt insertTtCache /curSt /gid u8:0 /mapped.
             return
                 structNew ttLookupRes:
@@ -378,7 +378,7 @@ v/ttLookupRes/resolveDcForTeletype ttState/st dc/ch u64/depth
         : 2. Multi-character `<equiv>` (`Dc 611`), `<prefer>` (`Dc
         : 569`),
         : `<compat>` (`Dc 612`), `<approx>` (`Dc 613`).
-        const ttLookupRes/r611
+        immu ttLookupRes/r611
             resolveDecompPropToUnicode /curSt
                 field /eqRes ids:
                 /dcCanonicalDecomposition
@@ -395,7 +395,7 @@ v/ttLookupRes/resolveDcForTeletype ttState/st dc/ch u64/depth
                     kind: u8:0
                     chars: field /r611 chars:
                 }.
-        const ttLookupRes/r569
+        immu ttLookupRes/r569
             resolveDecompPropToUnicode /curSt
                 field /eqRes ids:
                 /dcReplacement
@@ -412,7 +412,7 @@ v/ttLookupRes/resolveDcForTeletype ttState/st dc/ch u64/depth
                     kind: u8:0
                     chars: field /r569 chars:
                 }.
-        const ttLookupRes/r612
+        immu ttLookupRes/r612
             resolveDecompPropToUnicode /curSt
                 field /eqRes ids:
                 /dcCompatibilityDecomposition
@@ -429,7 +429,7 @@ v/ttLookupRes/resolveDcForTeletype ttState/st dc/ch u64/depth
                     kind: u8:0
                     chars: field /r612 chars:
                 }.
-        const ttLookupRes/r613
+        immu ttLookupRes/r613
             resolveDecompPropToUnicode /curSt
                 field /eqRes ids:
                 /dcApproximateDecomposition
@@ -461,7 +461,7 @@ v/ttLookupRes/resolveDcForTeletype ttState/st dc/ch u64/depth
                     kind: u8:3
                     chars: l/dc: }
                 }.
-        const capBoolRes/np
+        immu capBoolRes/np
             isNonPrintingTeletypeDc field /curSt cli: } /ch.
         set /curSt with /curSt cli: field /np cli:.
         if and field /np ok: } field /np val:
@@ -473,7 +473,7 @@ v/ttLookupRes/resolveDcForTeletype ttState/st dc/ch u64/depth
                     kind: u8:1
                     chars: l/dc: }
                 }.
-    const l/dc/repl l/dc: dc:ufffd }.
+    immu l/dc/repl l/dc: dc:ufffd }.
     set /curSt insertTtCache /curSt /gid u8:2 /repl.
     structNew ttLookupRes:
         st: /curSt
@@ -488,14 +488,14 @@ v/ttLookupRes/resolveDcForTeletype ttState/st dc/ch u64/depth
 : @dc l8590004249
 pub v/l/dc/lowerSemanticTokensToUnicode l/dc/tokens
     let ttState/st emptyTtState.
-    const u64/n len /tokens.
+    immu u64/n len /tokens.
     let u64/pos skipAllComments /tokens u64:0.
     if lt /pos /n
-        const dc/first dcAtOr /tokens /pos dc:0.
+        immu dc/first dcAtOr /tokens /pos dc:0.
         let b/startsPin
             eq /first /dcGlobalGraphSystemBlockMostRecentNodeId.
         if and not /startsPin } gt u128FromDc /first } /maxUnicodeU128
-            const capBoolRes/pe
+            immu capBoolRes/pe
                 dcIsEquiv
                     field /st cli:
                     /first
@@ -517,31 +517,31 @@ pub v/l/dc/lowerSemanticTokensToUnicode l/dc/tokens
     while lt /pos /n
         set /pos skipAllComments /tokens /pos.
         if ge /pos /n } break.
-        const dc/tok dcAtOr /tokens /pos dc:0.
-        const u32/sid dcShortId /tok.
+        immu dc/tok dcAtOr /tokens /pos dc:0.
+        immu u32/sid dcShortId /tok.
         : Unescape `Dc 255` / `Dc 2239` before lowering target
         : character.
         if
             or
                 eq /sid dcShortId /dcEscape
                 eq /sid dcShortId /dcQuoteFollowingDcAsAtom
-            const u64/p1 wrapAdd /pos u64:1.
+            immu u64/p1 wrapAdd /pos u64:1.
             if ge /p1 /n
                 bufPush /out dc:ufffd.
                 set /pos /n.
                 continue.
-            const dc/nx dcAtOr /tokens /p1 dc:0.
+            immu dc/nx dcAtOr /tokens /p1 dc:0.
             let dc/escapedCh /nx.
             let u64/afterEsc wrapAdd /p1 u64:1.
             if
                 and
                     eq /sid dcShortId /dcQuoteFollowingDcAsAtom
                     eq dcShortId /nx } dcShortId /dcEscape
-                const u64/p2 wrapAdd /pos u64:2.
+                immu u64/p2 wrapAdd /pos u64:2.
                 if lt /p2 /n
                     set /escapedCh dcAtOr /tokens /p2 dc:0.
                     set /afterEsc wrapAdd /p2 u64:1.
-            const ttLookupRes/lr
+            immu ttLookupRes/lr
                 resolveDcForTeletype /st /escapedCh u64:0.
             set /st field /lr st:.
             bufExtend /out field /lr chars:.
@@ -554,14 +554,14 @@ pub v/l/dc/lowerSemanticTokensToUnicode l/dc/tokens
             bufExtend /out u8sToUnicodeDcs b"[error: ".
             let u64/ei wrapAdd /pos u64:1.
             while lt /ei /n
-                const dc/ech dcAtOr /tokens /ei dc:0.
-                const u32/esid dcShortId /ech.
+                immu dc/ech dcAtOr /tokens /ei dc:0.
+                immu u32/esid dcShortId /ech.
                 if eq /esid dcShortId /dcEndErrorRecord
                     set /ei wrapAdd /ei u64:1.
                     break.
                 let dc/actual /ech.
                 if eq /esid dcShortId /dcEscape
-                    const u64/eni wrapAdd /ei u64:1.
+                    immu u64/eni wrapAdd /ei u64:1.
                     if lt /eni /n
                         set /actual dcAtOr /tokens /eni dc:0.
                         set /ei wrapAdd /eni u64:1.
@@ -569,14 +569,14 @@ pub v/l/dc/lowerSemanticTokensToUnicode l/dc/tokens
                         set /ei /n.
                 else
                     set /ei wrapAdd /ei u64:1.
-                const ttLookupRes/elr
+                immu ttLookupRes/elr
                     resolveDcForTeletype /st /actual u64:0.
                 set /st field /elr st:.
                 bufExtend /out field /elr chars:.
             bufExtend /out u8sToUnicodeDcs b"]/n".
             set /pos /ei.
             continue.
-        const ttLookupRes/lr resolveDcForTeletype /st /tok u64:0.
+        immu ttLookupRes/lr resolveDcForTeletype /st /tok u64:0.
         set /st field /lr st:.
         if eq field /lr kind: } u8:3
             : `Dc 304` (`Begin set text color`): skip optional
@@ -584,9 +584,9 @@ pub v/l/dc/lowerSemanticTokensToUnicode l/dc/tokens
             : argument if present.
             let u64/nextP wrapAdd /pos u64:1.
             if lt /nextP /n
-                const dc/candCol dcAtOr /tokens /nextP dc:0.
+                immu dc/candCol dcAtOr /tokens /nextP dc:0.
                 if gt u128FromDc /candCol } /maxUnicodeU128
-                    const capBoolRes/isCol
+                    immu capBoolRes/isCol
                         dcInScriptNamed
                             field /st cli:
                             /candCol

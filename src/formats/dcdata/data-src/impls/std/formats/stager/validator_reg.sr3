@@ -63,8 +63,8 @@ pub v/vSymRegRes/resolveModuleUses srModuleSymReg/initReg
         l/srUseDecl/uses l/srNsExportsEntry/nsExports
     let srModuleSymReg/reg /initReg.
     foreach srUseDecl/u: /uses
-        const s/targetNs implode "//" field /u path:.
-        const srNsExports/depExp
+        immu s/targetNs implode "//" field /u path:.
+        immu srNsExports/depExp
             match lookupNsExports /nsExports /targetNs
                 case some srNsExports/exp: /exp.
                 case none:
@@ -87,7 +87,7 @@ pub v/vSymRegRes/resolveModuleUses srModuleSymReg/initReg
 : @dc l8590018047
 v/vSymRegRes/regExportByDc srModuleSymReg/reg dc/d srImportedSym/sym
         srSpan/span
-    const srNsExports/exp field /reg exports:.
+    immu srNsExports/exp field /reg exports:.
     foreach srDcSymEntry/e: field /exp byDc:
         if eq field /e dcId: } /d
             return
@@ -97,7 +97,7 @@ v/vSymRegRes/regExportByDc srModuleSymReg/reg dc/d srImportedSym/sym
                         formatDcShorthand /d
                         "' at "
                         formatSpan /span.
-    const srNsExports/newExp
+    immu srNsExports/newExp
         with /exp byDc:
             concat
                 field /exp byDc:
@@ -138,7 +138,7 @@ v/vSymRegRes/registerOneTypeHeader srModuleSymReg/initReg s/name
                     /name
                     "' at "
                     formatSpan /span.
-    const srCanonTypeKey/k
+    immu srCanonTypeKey/k
         structNew srCanonTypeKey:
             namespace: field /reg namespaceKey:
             name: /name
@@ -149,7 +149,7 @@ v/vSymRegRes/registerOneTypeHeader srModuleSymReg/initReg s/name
             match regBindTopDc /reg /d /name /pubDcSyntax /span
                 case err s/e: return vSymRegRes:err /e.
                 case ok srModuleSymReg/nr:
-                    const srDcTypeEntry/de
+                    immu srDcTypeEntry/de
                         structNew srDcTypeEntry: dcId: /d key: /k }.
                     if /isStructTable
                         set /reg
@@ -169,7 +169,7 @@ v/vSymRegRes/registerOneTypeHeader srModuleSymReg/initReg s/name
                 concat
                     field /reg localDeclaredOpaque:
                     l/srCanonTypeKey: /k }.
-    const srLocalTypeEntry/le
+    immu srLocalTypeEntry/le
         structNew srLocalTypeEntry: localName: /name key: /k }.
     if /isStructTable
         vSymRegRes:ok
@@ -279,7 +279,7 @@ pub v/vSymRegRes/registerAndValidateTypes srModuleSymReg/initReg
         match registerTypeHeaders /initReg /items
             case ok srModuleSymReg/r: /r.
             case err s/e: return vSymRegRes:err /e.
-    const b/forbid field /reg forbidSlInternal:.
+    immu b/forbid field /reg forbidSlInternal:.
     let buf/srPosStructDef/localPos bufNew srPosStructDef: u64:8.
     let buf/srBrandDef/localBrands bufNew srBrandDef: u64:8.
     let buf/srNamedStructDef/localNamed
@@ -287,7 +287,7 @@ pub v/vSymRegRes/registerAndValidateTypes srModuleSymReg/initReg
     let buf/srEnumDef/localEnums bufNew srEnumDef: u64:8.
     let s/bodyErr "".
     foreach srTopDecl/decl: /items
-        const srTypeEnv/tenv regTypeEnv /reg /forbid.
+        immu srTypeEnv/tenv regTypeEnv /reg /forbid.
         match /decl
             case posStruct srPosStructDecl/s:
                 let buf/srType/cfs
@@ -308,9 +308,9 @@ pub v/vSymRegRes/registerAndValidateTypes srModuleSymReg/initReg
                         case err s/e:
                             set /bodyErr /e.
                             break.
-                const l/srType/cflist bufFreeze /cfs.
+                immu l/srType/cflist bufFreeze /cfs.
                 if gt byteLen /bodyErr } u64:0 } break.
-                const srPosStructDef/sd
+                immu srPosStructDef/sd
                     structNew srPosStructDef:
                         namespace: field /reg namespaceKey:
                         originalName: field /s name:
@@ -335,7 +335,7 @@ pub v/vSymRegRes/registerAndValidateTypes srModuleSymReg/initReg
                         set /bodyErr /e.
                         break.
                     case ok srType/ci:
-                        const srBrandDef/bd
+                        immu srBrandDef/bd
                             structNew srBrandDef:
                                 namespace: field /reg namespaceKey:
                                 originalName: field /b name:
@@ -398,9 +398,9 @@ pub v/vSymRegRes/registerAndValidateTypes srModuleSymReg/initReg
                                     ty: /cf
                                     span: field /fd span:
                                 }.
-                const l/srNamedFieldDef/nflist bufFreeze /nfs.
+                immu l/srNamedFieldDef/nflist bufFreeze /nfs.
                 if gt byteLen /bodyErr } u64:0 } break.
-                const srNamedStructDef/nsd
+                immu srNamedStructDef/nsd
                     structNew srNamedStructDef:
                         namespace: field /reg namespaceKey:
                         originalName: field /ns name:
@@ -464,9 +464,9 @@ pub v/vSymRegRes/registerAndValidateTypes srModuleSymReg/initReg
                                                 option/srType:some /cp
                                             span: field /vd span:
                                         }.
-                const l/srEnumVarDef/evlist bufFreeze /evs.
+                immu l/srEnumVarDef/evlist bufFreeze /evs.
                 if gt byteLen /bodyErr } u64:0 } break.
-                const srEnumDef/ed
+                immu srEnumDef/ed
                     structNew srEnumDef:
                         namespace: field /reg namespaceKey:
                         originalName: field /en name:
@@ -480,10 +480,10 @@ pub v/vSymRegRes/registerAndValidateTypes srModuleSymReg/initReg
                     with /reg enums:
                         concat field /reg enums: } l/srEnumDef: /ed }.
             else nop.
-    const l/srPosStructDef/posDefs bufFreeze /localPos.
-    const l/srBrandDef/brandDefs bufFreeze /localBrands.
-    const l/srNamedStructDef/namedDefs bufFreeze /localNamed.
-    const l/srEnumDef/enumDefs bufFreeze /localEnums.
+    immu l/srPosStructDef/posDefs bufFreeze /localPos.
+    immu l/srBrandDef/brandDefs bufFreeze /localBrands.
+    immu l/srNamedStructDef/namedDefs bufFreeze /localNamed.
+    immu l/srEnumDef/enumDefs bufFreeze /localEnums.
     if gt byteLen /bodyErr } u64:0 } return vSymRegRes:err /bodyErr.
     validateAndExportTypes /reg
         /posDefs
@@ -498,12 +498,12 @@ v/vSymRegRes/validateAndExportTypes srModuleSymReg/initReg
         l/srPosStructDef/posDefs l/srBrandDef/brandDefs
         l/srNamedStructDef/namedDefs l/srEnumDef/enumDefs
     let srModuleSymReg/reg /initReg.
-    const srTypeDefs/defs regTypeDefs /reg.
+    immu srTypeDefs/defs regTypeDefs /reg.
     match checkUnguardedTypeCycles /defs
         case err s/e: return vSymRegRes:err /e.
         case ok: nop.
     foreach srPosStructDef/sd: /posDefs
-        const u8/pol
+        immu u8/pol
             if field /sd isPub:
                 /bufPolicyDisallowed.
             else
@@ -518,16 +518,16 @@ v/vSymRegRes/validateAndExportTypes srModuleSymReg/initReg
                 case err s/e: return vSymRegRes:err /e.
                 case ok: nop.
         if field /sd isPub:
-            const s/expNs
+            immu s/expNs
                 match exportNsForPub /reg
                     case some s/ns: /ns.
                     case none:
                         return
                             vSymRegRes:err
                                 "'pub struct' requires module 'ns'".
-            const srPosStructDef/expSd
+            immu srPosStructDef/expSd
                 with /sd namespace: option/s:some /expNs.
-            const srNsExports/exp field /reg exports:.
+            immu srNsExports/exp field /reg exports:.
             set /reg
                 with /reg exports:
                     with /exp structs:
@@ -554,7 +554,7 @@ v/vSymRegRes/validateAndExportTypes srModuleSymReg/initReg
             case err s/e: return vSymRegRes:err /e.
             case ok: nop.
         if field /bd isPub:
-            const s/expNs
+            immu s/expNs
                 match exportNsForPub /reg
                     case some s/ns: /ns.
                     case none:
@@ -568,9 +568,9 @@ v/vSymRegRes/validateAndExportTypes srModuleSymReg/initReg
                                         concat
                                             "ule 'ns' declara"
                                             "tion".
-            const srBrandDef/expBd
+            immu srBrandDef/expBd
                 with /bd namespace: option/s:some /expNs.
-            const srNsExports/exp field /reg exports:.
+            immu srNsExports/exp field /reg exports:.
             set /reg
                 with /reg exports:
                     with
@@ -603,7 +603,7 @@ v/vSymRegRes/validateAndExportTypes srModuleSymReg/initReg
                 case err s/e: return vSymRegRes:err /e.
                 case ok: nop.
         if field /nsd isPub:
-            const s/expNs
+            immu s/expNs
                 match exportNsForPub /reg
                     case some s/ns: /ns.
                     case none:
@@ -617,9 +617,9 @@ v/vSymRegRes/validateAndExportTypes srModuleSymReg/initReg
                                         concat
                                             "ule 'ns' declara"
                                             "tion".
-            const srNamedStructDef/expNsd
+            immu srNamedStructDef/expNsd
                 with /nsd namespace: option/s:some /expNs.
-            const srNsExports/exp field /reg exports:.
+            immu srNsExports/exp field /reg exports:.
             set /reg
                 with /reg exports:
                     with
@@ -656,7 +656,7 @@ v/vSymRegRes/validateAndExportTypes srModuleSymReg/initReg
                         case err s/e: return vSymRegRes:err /e.
                         case ok: nop.
         if field /ed isPub:
-            const s/expNs
+            immu s/expNs
                 match exportNsForPub /reg
                     case some s/ns: /ns.
                     case none:
@@ -670,9 +670,9 @@ v/vSymRegRes/validateAndExportTypes srModuleSymReg/initReg
                                         concat
                                             "ule 'ns' declara"
                                             "tion".
-            const srEnumDef/expEd
+            immu srEnumDef/expEd
                 with /ed namespace: option/s:some /expNs.
-            const srNsExports/exp field /reg exports:.
+            immu srNsExports/exp field /reg exports:.
             set /reg
                 with /reg exports:
                     with
@@ -700,9 +700,9 @@ v/vSymRegRes/validateAndExportTypes srModuleSymReg/initReg
 v/vSymRegRes/registerOneTopValue srModuleSymReg/initReg
         srTopValueDecl/v
     let srModuleSymReg/reg /initReg.
-    const b/forbid field /reg forbidSlInternal:.
-    const srSpan/sp field /v span:.
-    const s/vname field /v name:.
+    immu b/forbid field /reg forbidSlInternal:.
+    immu srSpan/sp field /v span:.
+    immu s/vname field /v name:.
     if and /forbid isStagelInternalName /vname
         return
             vSymRegRes:err
@@ -719,7 +719,7 @@ v/vSymRegRes/registerOneTopValue srModuleSymReg/initReg
                     /vname
                     "' at "
                     formatSpan /sp.
-    const srType/rawTy field /v ty:.
+    immu srType/rawTy field /v ty:.
     if
         or
             eq /rawTy mkPrimType srTypeKind:primVoid
@@ -733,11 +733,11 @@ v/vSymRegRes/registerOneTopValue srModuleSymReg/initReg
                     formatSrType /rawTy
                     "' at "
                     formatSpan /sp.
-    const srType/canonTy
+    immu srType/canonTy
         match canonicalizeSrType /rawTy regTypeEnv /reg /forbid } /sp
             case ok srType/ct: /ct.
             case err s/e: return vSymRegRes:err /e.
-    const srTypeDefs/defs regTypeDefs /reg.
+    immu srTypeDefs/defs regTypeDefs /reg.
     match
         checkSrTypeWellFormed /canonTy
             /defs
@@ -799,7 +799,7 @@ v/vSymRegRes/registerOneTopValue srModuleSymReg/initReg
             topValues:
             concat field /reg topValues: } l/srTopValueDecl: /v }.
     if field /v isPub:
-        const s/expNs
+        immu s/expNs
             match exportNsForPub /reg
                 case some s/ns: /ns.
                 case none:
@@ -811,7 +811,7 @@ v/vSymRegRes/registerOneTopValue srModuleSymReg/initReg
                                 concat
                                     "' requires a module "
                                     "'ns' declaration".
-        const srNsExports/exp field /reg exports:.
+        immu srNsExports/exp field /reg exports:.
         set /reg
             with /reg exports:
                 with /exp values:
@@ -846,9 +846,9 @@ v/vSymRegRes/registerOneTopValue srModuleSymReg/initReg
 : @dc l8590018055
 pub v/vTypeListRes/canonicalizeRoutineParams srModuleSymReg/reg
         s/rname l/srParam/params u8/retPol
-    const b/forbid field /reg forbidSlInternal:.
-    const srTypeEnv/tenv regTypeEnv /reg /forbid.
-    const srTypeDefs/defs regTypeDefs /reg.
+    immu b/forbid field /reg forbidSlInternal:.
+    immu srTypeEnv/tenv regTypeEnv /reg /forbid.
+    immu srTypeDefs/defs regTypeDefs /reg.
     let l/s/seenParams l/s: }.
     let buf/srType/ptys bufNew srType: len /params.
     let s/pErr "".
@@ -908,7 +908,7 @@ pub v/vTypeListRes/canonicalizeRoutineParams srModuleSymReg/reg
                                 case ok: bufPush /ptys /cp.
                         else
                             bufPush /ptys /cp.
-    const l/srType/paramTys bufFreeze /ptys.
+    immu l/srType/paramTys bufFreeze /ptys.
     if gt byteLen /pErr } u64:0
         vTypeListRes:err /pErr.
     else
@@ -919,9 +919,9 @@ pub v/vTypeListRes/canonicalizeRoutineParams srModuleSymReg/reg
 v/vSymRegRes/registerOneTopRoutine srModuleSymReg/initReg
         srRoutineDecl/r
     let srModuleSymReg/reg /initReg.
-    const b/forbid field /reg forbidSlInternal:.
-    const srSpan/sp field /r span:.
-    const s/rname field /r name:.
+    immu b/forbid field /reg forbidSlInternal:.
+    immu srSpan/sp field /r span:.
+    immu s/rname field /r name:.
     if and /forbid isStagelInternalName /rname
         return
             vSymRegRes:err
@@ -956,13 +956,13 @@ v/vSymRegRes/registerOneTopRoutine srModuleSymReg/initReg
                         /rname
                         "' conflicts with type at "
                         formatSpan /sp.
-    const srTypeEnv/tenv regTypeEnv /reg /forbid.
-    const srTypeDefs/defs regTypeDefs /reg.
-    const srType/canonRet
+    immu srTypeEnv/tenv regTypeEnv /reg /forbid.
+    immu srTypeDefs/defs regTypeDefs /reg.
+    immu srType/canonRet
         match canonicalizeSrType field /r returnType: } /tenv /sp
             case ok srType/ct: /ct.
             case err s/e: return vSymRegRes:err /e.
-    const u8/retPol
+    immu u8/retPol
         if and not field /reg isStageR: } } not field /r isPub:
             /bufPolicyLocalAllowed.
         else
@@ -975,7 +975,7 @@ v/vSymRegRes/registerOneTopRoutine srModuleSymReg/initReg
             /sp
         case err s/e: return vSymRegRes:err /e.
         case ok: nop.
-    const l/srType/paramTys
+    immu l/srType/paramTys
         match
             canonicalizeRoutineParams /reg
                 /rname
@@ -1003,7 +1003,7 @@ v/vSymRegRes/registerOneTopRoutine srModuleSymReg/initReg
                 return
                     vSymRegRes:err "Missing final slurpy parameter".
             case some srType/lp:
-                const b/isList
+                immu b/isList
                     match field /lp kind:
                         case list: true.
                         else false.
@@ -1020,7 +1020,7 @@ v/vSymRegRes/registerOneTopRoutine srModuleSymReg/initReg
             match get /rlist u64:0
                 case none: nop.
                 case some srResolvedCall/fc:
-                    const srRoutineSig/fsig field /fc sig:.
+                    immu srRoutineSig/fsig field /fc sig:.
                     if ne field /fsig isSlurpy: } field /r isSlurpy:
                         return
                             vSymRegRes:err
@@ -1068,11 +1068,11 @@ v/vSymRegRes/registerOneTopRoutine srModuleSymReg/initReg
                     /sp
                 case err s/e: return vSymRegRes:err /e.
                 case ok srModuleSymReg/nr: set /reg /nr.
-    const b/bodyHasFault
+    immu b/bodyHasFault
         match get field /r bodyBox: } u64:0
             case some srExpr/b: exprSyntacticallyContainsFault /b.
             case none: false.
-    const srRoutineSig/sig
+    immu srRoutineSig/sig
         structNew srRoutineSig:
             returnType: /canonRet
             params: /paramTys
@@ -1094,7 +1094,7 @@ v/vSymRegRes/registerOneTopRoutine srModuleSymReg/initReg
                                 sig: /sig
                             }
                         }.
-    const srResolvedCall/rc
+    immu srResolvedCall/rc
         structNew srResolvedCall:
             namespace: option/s:none
             routineName: /rname
@@ -1129,7 +1129,7 @@ v/vSymRegRes/registerOneTopRoutine srModuleSymReg/initReg
             topRoutines:
             concat field /reg topRoutines: } l/srRoutineDecl: /r }.
     if field /r isPub:
-        const s/expNs
+        immu s/expNs
             match exportNsForPub /reg
                 case some s/ns: /ns.
                 case none:
@@ -1141,7 +1141,7 @@ v/vSymRegRes/registerOneTopRoutine srModuleSymReg/initReg
                                 concat
                                     "' requires a module "
                                     "'ns' declaration".
-        const srNsExports/exp field /reg exports:.
+        immu srNsExports/exp field /reg exports:.
         let buf/srRoutineExportEntry/ebuf
             bufNew srRoutineExportEntry:
                 wrapAdd len field /exp routines: } } u64:1.
@@ -1202,7 +1202,7 @@ pub v/vSymRegRes/registerTopValuesAndRoutines srModuleSymReg/initReg
                     case ok srModuleSymReg/nr: set /reg /nr.
                     case err s/e: return vSymRegRes:err /e.
             else nop.
-    const srNsExports/exp field /reg exports:.
+    immu srNsExports/exp field /reg exports:.
     if not field /reg isStageR:
         set /reg
             with /reg exports:

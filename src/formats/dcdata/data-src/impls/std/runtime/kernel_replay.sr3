@@ -94,12 +94,12 @@ pub v/tup: b l/u8 }/normalizeReplayMailboxBytes u32/schemaVer
     if eq /schemaVer u32:2 } return tupNew: true /rawBytes }.
     if ne /schemaVer u32:1 } return tupNew: false b"" }.
     if lt len /rawBytes } u64:21 } return tupNew: false b"" }.
-    const l/u8/magic
+    immu l/u8/magic
         match slice /rawBytes u64:0 u64:5
             case some l/u8/s: /s.
             case none: b"".
     if ne /magic b"DcMM/0" } return tupNew: false b"" }.
-    const l/u8/body
+    immu l/u8/body
         match slice /rawBytes u64:21 len /rawBytes
             case some l/u8/s: /s.
             case none: b"".
@@ -125,10 +125,10 @@ v/tup: b u64 }/digitsToU64 l/u8/digits
 : `(ok, val, nextPos)`.
 : @dc l8590058688
 v/tup: b u64 u64 }/readNaturalU64At l/dc/tokens u64/pos
-    const u64/p skipAllComments /tokens /pos.
-    const tup: b u32 b l/u8 u64 }/nr readNumberRaw /tokens /p.
-    const u32/fid field /nr u32:1.
-    const b/fmtOk
+    immu u64/p skipAllComments /tokens /pos.
+    immu tup: b u32 b l/u8 u64 }/nr readNumberRaw /tokens /p.
+    immu u32/fid field /nr u32:1.
+    immu b/fmtOk
         or
             eq /fid dcFormatId /fmtInteger
             or
@@ -136,7 +136,7 @@ v/tup: b u64 u64 }/readNaturalU64At l/dc/tokens u64/pos
                 eq /fid dcFormatId /fmtU64.
     if or not field /nr u32:0 } } or not /fmtOk } field /nr u32:2
         return tupNew: false u64:0 /pos }.
-    const tup: b u64 }/dr digitsToU64 field /nr u32:3.
+    immu tup: b u64 }/dr digitsToU64 field /nr u32:3.
     if not field /dr u32:0 } } return tupNew: false u64:0 /pos }.
     tupNew: true field /dr u32:1 } field /nr u32:4 } }.
 
@@ -145,8 +145,8 @@ v/tup: b u64 u64 }/readNaturalU64At l/dc/tokens u64/pos
 : sub-frames before decoding Base64 digits -> `(ok, bytes, nextPos)`.
 : @dc l8590058689
 v/tup: b l/u8 u64 }/readDataFrameAt l/dc/tokens u64/pos
-    const u64/p skipAllComments /tokens /pos.
-    const u64/n len /tokens.
+    immu u64/p skipAllComments /tokens /pos.
+    immu u64/n len /tokens.
     if
         or
             ge /p /n
@@ -154,7 +154,7 @@ v/tup: b l/u8 u64 }/readDataFrameAt l/dc/tokens u64/pos
                 dcShortId dcAtOr /tokens /p dc:0
                 dcShortId /dcStartEncapsulationBinary
         return tupNew: false b"" /pos }.
-    const tup: b u64 u64 }/lnR
+    immu tup: b u64 u64 }/lnR
         readNaturalU64At /tokens wrapAdd /p u64:1.
     if not field /lnR u32:0 } } return tupNew: false b"" /pos }.
     let u64/cur skipAllComments /tokens field /lnR u32:2.
@@ -165,7 +165,7 @@ v/tup: b l/u8 u64 }/readDataFrameAt l/dc/tokens u64/pos
                 dcShortId dcAtOr /tokens /cur dc:0
                 dcShortId /dcStartEncapsulationBinary
         let buf/dc/clean bufNew dc: wrapSub /n /p.
-        const l/dc/hdr
+        immu l/dc/hdr
             match slice /tokens /p field /lnR u32:2
                 case some l/dc/s: /s.
                 case none: l/dc: }.
@@ -185,14 +185,14 @@ v/tup: b l/u8 u64 }/readDataFrameAt l/dc/tokens u64/pos
         let u64/k /cur.
         let b/closed false.
         while lt /k /n
-            const dc/tk dcAtOr /tokens /k dc:0.
+            immu dc/tk dcAtOr /tokens /k dc:0.
             bufPush /clean /tk.
             set /k wrapAdd /k u64:1.
             if eq dcShortId /tk } dcShortId /dcEndEncapsulationBinary
                 set /closed true.
                 break.
         if not /closed } return tupNew: false b"" /pos }.
-        const tup: b l/u8 u64 }/br
+        immu tup: b l/u8 u64 }/br
             readBinaryBytes bufFreeze /clean } u64:0.
         if not field /br u32:0 } } return tupNew: false b"" /pos }.
         return tupNew: true field /br u32:1 } /k }.
@@ -204,17 +204,17 @@ v/tup: b l/u8 u64 }/readDataFrameAt l/dc/tokens u64/pos
 : @dc l8590058690
 v/tup: b l/u8 replayHostResp u64 }/parseOneHostResp l/dc/tokens
         u64/pos u32/schemaVer
-    const replayHostResp/zeroR
+    immu replayHostResp/zeroR
         structNew replayHostResp:
             kindTag: u8:0
             payloadBytes: b""
             numVal: u64:0
             decisionCode: u8:0
         }.
-    const u64/p skipAllComments /tokens /pos.
-    const dc/verb dcAtOr /tokens /p dc:0.
+    immu u64/p skipAllComments /tokens /pos.
+    immu dc/verb dcAtOr /tokens /p dc:0.
     if eq /verb /dcHostCapabilityResponse
-        const tup: b l/u8 u64 }/dr
+        immu tup: b l/u8 u64 }/dr
             readDataFrameAt /tokens wrapAdd /p u64:1.
         if not field /dr u32:0
             return
@@ -222,7 +222,7 @@ v/tup: b l/u8 replayHostResp u64 }/parseOneHostResp l/dc/tokens
                     false b"Malformed Dc 1950 binary payload" /zeroR
                     /pos
                 }.
-        const tup: b l/u8 }/nm
+        immu tup: b l/u8 }/nm
             normalizeReplayMailboxBytes /schemaVer field /dr u32:1.
         if not field /nm u32:0
             return
@@ -242,7 +242,7 @@ v/tup: b l/u8 replayHostResp u64 }/parseOneHostResp l/dc/tokens
                 field /dr u32:2
             }.
     if eq /verb /dcHostComputeQuotaGrant
-        const tup: b u64 u64 }/gr
+        immu tup: b u64 u64 }/gr
             readNaturalU64At /tokens wrapAdd /p u64:1.
         if not field /gr u32:0
             return
@@ -261,8 +261,8 @@ v/tup: b l/u8 replayHostResp u64 }/parseOneHostResp l/dc/tokens
                 field /gr u32:2
             }.
     if eq /verb /dcHostInterruptionTermination
-        const u64/dp skipAllComments /tokens wrapAdd /p u64:1.
-        const dc/dt dcAtOr /tokens /dp dc:0.
+        immu u64/dp skipAllComments /tokens wrapAdd /p u64:1.
+        immu dc/dt dcAtOr /tokens /dp dc:0.
         let u8/code u8:0.
         if eq /dt /dcCapabilityDecisionDeny
             set /code u8:1.
@@ -286,9 +286,9 @@ v/tup: b l/u8 replayHostResp u64 }/parseOneHostResp l/dc/tokens
                 wrapAdd /dp u64:1
             }.
     if eq /verb /dcExternalHostStepInterruption
-        const u64/kp skipAllComments /tokens wrapAdd /p u64:1.
-        const dc/openTok dcAtOr /tokens /kp dc:0.
-        const b/isList eq /openTok /dcBeginList.
+        immu u64/kp skipAllComments /tokens wrapAdd /p u64:1.
+        immu dc/openTok dcAtOr /tokens /kp dc:0.
+        immu b/isList eq /openTok /dcBeginList.
         if and not /isList } ne /openTok /dcBeginKvPair
             return
                 tupNew:
@@ -302,22 +302,22 @@ v/tup: b l/u8 replayHostResp u64 }/parseOneHostResp l/dc/tokens
                     /elemP
                     /dcBeginTypeDef
                     /dcEndTypeDef.
-        const tup: b u64 u64 }/sr readNaturalU64At /tokens /elemP.
+        immu tup: b u64 u64 }/sr readNaturalU64At /tokens /elemP.
         if not field /sr u32:0
             return
                 tupNew:
                     false b"Malformed step count in Dc 1953" /zeroR
                     /pos
                 }.
-        const u64/sp skipAllComments /tokens field /sr u32:2.
+        immu u64/sp skipAllComments /tokens field /sr u32:2.
         if ne dcAtOr /tokens /sp dc:0 } /dcListElementSeparator
             return
                 tupNew:
                     false b"Expected Dc 312 separator in Dc 1953"
                     /zeroR /pos
                 }.
-        const u64/dp skipAllComments /tokens wrapAdd /sp u64:1.
-        const dc/dt dcAtOr /tokens /dp dc:0.
+        immu u64/dp skipAllComments /tokens wrapAdd /sp u64:1.
+        immu dc/dt dcAtOr /tokens /dp dc:0.
         let u8/code u8:255.
         if eq /dt /dcCapabilityDecisionAllow
             set /code u8:0.
@@ -330,8 +330,8 @@ v/tup: b l/u8 replayHostResp u64 }/parseOneHostResp l/dc/tokens
                 tupNew:
                     false b"Invalid decision in Dc 1953" /zeroR /pos
                 }.
-        const u64/ep skipAllComments /tokens wrapAdd /dp u64:1.
-        const dc/wantClose if /isList /dcEndList /dcEndKvPair.
+        immu u64/ep skipAllComments /tokens wrapAdd /dp u64:1.
+        immu dc/wantClose if /isList /dcEndList /dcEndKvPair.
         if ne dcAtOr /tokens /ep dc:0 } /wantClose
             return
                 tupNew:
@@ -358,7 +358,7 @@ v/tup: b l/u8 replayHostResp u64 }/parseOneHostResp l/dc/tokens
 : mailbox payloads).
 : @dc l8590058691
 pub v/replayLogParseRes/parseWasmReplayLogTokens l/dc/tokens
-    const u64/n len /tokens.
+    immu u64/n len /tokens.
     let u64/p skipAllComments /tokens u64:0.
     if
         or
@@ -372,7 +372,7 @@ pub v/replayLogParseRes/parseWasmReplayLogTokens l/dc/tokens
         return
             replayLogParseRes:err
                 errRecord b"Expected Dc 1945 schema version".
-    const tup: b u64 u64 }/vr
+    immu tup: b u64 u64 }/vr
         readNaturalU64At /tokens wrapAdd /p u64:1.
     if
         or
@@ -382,7 +382,7 @@ pub v/replayLogParseRes/parseWasmReplayLogTokens l/dc/tokens
             replayLogParseRes:err
                 errRecord
                     b"Unsupported Dc 1945 replay schema version".
-    const u32/schemaVer
+    immu u32/schemaVer
         match conv u32: field /vr u32:1
             case ok u32/v: /v.
             case err error/_e: u32:0.
@@ -413,13 +413,13 @@ pub v/replayLogParseRes/parseWasmReplayLogTokens l/dc/tokens
         return
             replayLogParseRes:err
                 errRecord b"Expected Dc 1947 resource limits config".
-    const tup: b l/u8 u64 }/cfgR
+    immu tup: b l/u8 u64 }/cfgR
         readDataFrameAt /tokens wrapAdd /p u64:1.
     if not field /cfgR u32:0
         return
             replayLogParseRes:err
                 errRecord b"Malformed Dc 1947 binary limits payload".
-    const tup: b l/u8 }/cfgVal
+    immu tup: b l/u8 }/cfgVal
         validateCanonicalLimitsBytes field /cfgR u32:1.
     if
         or
@@ -433,13 +433,13 @@ pub v/replayLogParseRes/parseWasmReplayLogTokens l/dc/tokens
         return
             replayLogParseRes:err
                 errRecord b"Expected Dc 1948 initial input".
-    const tup: b l/u8 u64 }/inR
+    immu tup: b l/u8 u64 }/inR
         readDataFrameAt /tokens wrapAdd /p u64:1.
     if not field /inR u32:0
         return
             replayLogParseRes:err
                 errRecord b"Malformed Dc 1948 binary input payload".
-    const tup: b l/u8 }/normIn
+    immu tup: b l/u8 }/normIn
         normalizeReplayMailboxBytes /schemaVer field /inR u32:1.
     if not field /normIn u32:0
         return
@@ -453,7 +453,7 @@ pub v/replayLogParseRes/parseWasmReplayLogTokens l/dc/tokens
             eq
                 dcAtOr /tokens /p dc:0
                 /dcRecordedHostInterruptionResponse
-        const tup: b l/u8 replayHostResp u64 }/rr
+        immu tup: b l/u8 replayHostResp u64 }/rr
             parseOneHostResp /tokens wrapAdd /p u64:1 } /schemaVer.
         if not field /rr u32:0
             return replayLogParseRes:err errRecord field /rr u32:1.
@@ -466,7 +466,7 @@ pub v/replayLogParseRes/parseWasmReplayLogTokens l/dc/tokens
         return
             replayLogParseRes:err
                 errRecord b"Expected closing Dc 1944 in replay log".
-    const u64/endP skipAllComments /tokens wrapAdd /p u64:1.
+    immu u64/endP skipAllComments /tokens wrapAdd /p u64:1.
     if ne /endP /n
         return
             replayLogParseRes:err
@@ -501,7 +501,7 @@ pub v/l/dc/encodeWasmReplayLogV2Tokens parsedReplayLog/log
     bufExtend /out tokBinaryBytes field /log initialInputBytes:.
     foreach replayHostResp/r: field /log hostResponses:
         bufPush /out /dcRecordedHostInterruptionResponse.
-        const u8/kt field /r kindTag:.
+        immu u8/kt field /r kindTag:.
         if eq /kt u8:0
             bufPush /out /dcHostCapabilityResponse.
             bufExtend /out tokBinaryBytes field /r payloadBytes:.
@@ -525,7 +525,7 @@ pub v/l/dc/encodeWasmReplayLogV2Tokens parsedReplayLog/log
             bufExtend /out
                 tokTypedU64 dcFormatId /fmtU64 } field /r numVal:.
             bufPush /out /dcListElementSeparator.
-            const u8/dcCode field /r decisionCode:.
+            immu u8/dcCode field /r decisionCode:.
             bufPush /out
                 if eq /dcCode u8:0
                     /dcCapabilityDecisionAllow.
@@ -543,9 +543,9 @@ pub v/l/dc/encodeWasmReplayLogV2Tokens parsedReplayLog/log
 : @dc l8590058693
 pub v/parsedReplayLog/sliceReplayLogPrefix parsedReplayLog/log
         u64/maxHostResponses
-    const l/replayHostResp/all field /log hostResponses:.
+    immu l/replayHostResp/all field /log hostResponses:.
     if ge /maxHostResponses len /all } } return /log.
-    const l/replayHostResp/pref
+    immu l/replayHostResp/pref
         match slice /all u64:0 /maxHostResponses
             case some l/replayHostResp/s: /s.
             case none: l/replayHostResp: }.

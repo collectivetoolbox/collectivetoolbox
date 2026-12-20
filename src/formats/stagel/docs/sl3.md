@@ -127,7 +127,7 @@ pub v/b/hasDcmmMagic l/u8/buf
 ```
 - **Identity anchor without revision churn**: The generator reads `: @dc l<id>` to preserve the item's permanent graph identity across body edits (`Dc 591 "Supersedes"`), renames, or file reordering, **while stripping `: @dc ...` lines from the emitted Token Dc body and content-change hash** so inserting `: @dc l<id>` never triggers a second graph revision. When rendering Token Dcs back to ASCII source, `: @dc <id>` is reconstructed from the node header.
 
-### 4.3 Verb Syntax & Local Bindings (`let`, `set`, `const`)
+### 4.3 Verb Syntax & Local Bindings (`let`, `set`, `immu`, `const v/...`)
 ```text
 v/RETURN/name TYPE/param1 TYPE/param2 ...
     test optional test label
@@ -155,11 +155,11 @@ v/RETURN/name TYPE/param1 TYPE/param2 ...
 - **Fixed-arity exact-parameter-type implementation dispatch & single-definition constant names**:
   - Multiple top-level (`v/...` / `pub v/...`) or `use`-imported routines may share an identifier **iff** they have the **exact same parameter arity** and **pairwise-distinct concrete parameter type tuples** `(T_1, ..., T_n)`. Return-type-only overloading and arity overloading are prohibited, no identifier may denote both a constant and a routine, and a call with a `never` argument (`fault`, `return`, `break`, `continue`) must still select a **unique** candidate overload.
   - Constant and variable names have **at most one definition** in scope (constant-by-type overloading is disallowed; use descriptive camelCase names such as `i32Min` / `i64Min` so `/i32Min` is always unambiguous).
-  - Nested lexical routines (`const v/...` inside a verb or indented block) and local bindings (`let` / `const`) remain strictly non-overloaded and non-shadowing.
+  - Nested lexical routines (`const v/...` inside a verb or indented block) and local bindings (`let` / `immu`) remain strictly non-overloaded and non-shadowing.
   - Each overloaded top-level routine receives its own System-block `l<id>` node, and calls/references inside System-graph bodies resolve statically at compile time to direct `dc/l<id>` references with zero runtime dispatch overhead.
 - **Optional type prefix on value references (`/name` vs `TYPE/name`)**:
   - Value reads (`Dc 2202 "Typed value reference"`) may omit the type prefix (`/lhs`, `/dc/l8589978241`), inferring the type from the single declaration in scope, or include an explicit type annotation (`u32/lhs`, `i32/dc/l8589978241`), which the validator verifies against the declared type.
-  - Explicit types remain mandatory on all new binding declarations (`let`, `const`, `pub`, routine parameters, and `foreach` element bindings).
+  - Explicit types remain mandatory on all new binding declarations (`let`, `immu`, `const`, `pub`, routine parameters, and `foreach` element bindings).
 - **`*StageLInternal` stage-boundary gating**:
   - Identifiers ending in `StageLInternal` (case-insensitively, e.g. `modStageLInternal`, `assertStageLInternal`) are Stage 1 bootstrap/StageL-only helpers permitted in `stage_1_impls/` and prohibited from being declared, `use`-imported (including with `as` or `dc/`), or called in `stage_2_impls/`, `impls/`, or `.sr3` files.
 - **Namespace-scoped identifier validation across StageL 3 and StageR 3**:
@@ -171,15 +171,15 @@ Inside a verb or indented statement block:
    - With `EXPR` (`let u32/x u32:0.`): declares and initializes `x`.
    - Without `EXPR` (`let u32/x.`): declares `x` in an uninitialized state; `x` **must** be definitely assigned via `set` on all control-flow paths before any read (including reads via nested verbs that capture `x`). Reading a potentially uninitialized `let` variable is a **compile-time error**.
    - Once declared with `let`, `name` **cannot** be re-declared in the same block or shadowed in nested scopes within that block; mutate it with `set`.
-2. **`set [/name | TYPE/name] EXPR` (`Dc 2201 "Assign mutable binding"`)** — Mutates an already-declared `let` variable `name` and returns `void` (unit). `set` may **never** change an existing variable's declared type (if `TYPE/name` is written, `TYPE` must equal `name`'s declared type, and `EXPR` must match that type). Using `set` on a `const` / `pub` binding, parameter, `foreach` element binding, or undeclared identifier is a **compile-time error**.
-3. **`const TYPE/name EXPR` / `const v/RETURN/name ...`** — Declares an **immutable** local constant value (`const TYPE/name EXPR`, mandatory initializer) or nested routine (`const v/RETURN/name ...`; bare `v/...` is top-level-only) in the current block and returns `void` (unit). Re-declaration, shadowing, and mutation via `set` are prohibited.
+2. **`set [/name | TYPE/name] EXPR` (`Dc 2201 "Assign mutable binding"`)** — Mutates an already-declared `let` variable `name` and returns `void` (unit). `set` may **never** change an existing variable's declared type (if `TYPE/name` is written, `TYPE` must equal `name`'s declared type, and `EXPR` must match that type). Using `set` on an `immu` / `const` / `pub` binding, parameter, `foreach` element binding, or undeclared identifier is a **compile-time error**.
+3. **`immu TYPE/name EXPR` / `const v/RETURN/name ...`** — Declares a **runtime-immutable** local value binding (`immu TYPE/name EXPR`, mandatory initializer, tokenized to `Dc 2199 "Declare constant binding"`, aligned with EM3's runtime `immu` vs. compile-time `const` split) or compile-time nested routine (`const v/RETURN/name ...`; bare `v/...` is top-level-only, and local value `const TYPE/name` is disallowed) in the current block and returns `void` (unit). Re-declaration, shadowing, and mutation via `set` are prohibited.
 
 ---
 
 ## 5. Expression-Oriented Control Flow & Tail Calls
 
 Every normally completing construct is an expression returning a value:
-- **Indented blocks (`+4` spaces ended by dedent, `Dc 2213 "Begin code block"`..`Dc 2214 "End code block"`; `do` does not exist)**: Routine bodies, `if` / `elif` / `else` branches, `while` and `foreach` bodies, and multi-statement `const` / `let` / `set` / `return` initializers use `+4`-indented statement blocks ended by dedent without `do` or a trailing `}.`. Statements inside a block evaluate top-to-bottom, discarding intermediate values and returning the final expression's value (`.` and `;` do **not** suppress the final value; statements whose last token ends an indented block omit the trailing `.`).
+- **Indented blocks (`+4` spaces ended by dedent, `Dc 2213 "Begin code block"`..`Dc 2214 "End code block"`; `do` does not exist)**: Routine bodies, `if` / `elif` / `else` branches, `while` and `foreach` bodies, and multi-statement `immu` / `let` / `set` / `return` initializers use `+4`-indented statement blocks ended by dedent without `do` or a trailing `}.`. Statements inside a block evaluate top-to-bottom, discarding intermediate values and returning the final expression's value (`.` and `;` do **not** suppress the final value; statements whose last token ends an indented block omit the trailing `.`).
 - **`nop` (`Dc 2455 "No-op"`)**: Evaluates to unit of type `void` (`f1425`). Both `Dc 2455 "No-op"` and an empty `Dc 2213 "Begin code block"` `Dc 2214 "End code block"` pair render canonically as `nop`; a 1-armed statement `if COND` with no `else` branch defaults its `else` branch to `Dc 2455 "No-op"` (`void`).
 - **`if COND THEN [else] ELSE` and `if C_1 T_1 elif C_2 T_2 ... else ELSE` (`Dc 2448 "If conditional"`)**: Evaluates `COND` (`b`), then evaluates **only** the selected branch. Result types of all branches must match, except `never` unifies with any type `T` to yield `T` (and 1-armed `if` defaults `ELSE` to `nop` of type `void`). `elif` chains desugar directly to nested `Dc 2448 "If conditional"` nodes in the `ELSE` slot (requiring `else` before the final fallback of an `elif` chain while leaving `else` optional on single-line 2-way `if`, and formatting multi-line conditionals with flat `if` / `elif` / `else` alignment and `+4`-indented statement branches).
 - **`while COND` + `+4`-indented `BODY` (`Dc 2449 "While loop"`)**: Repeatedly evaluates `COND` (`b`) and `BODY` (`void`); returns `void` when `COND` is `false` or `break` executes.
@@ -192,7 +192,7 @@ Every normally completing construct is an expression returning a value:
 - **Tail-position guarantee**: Any direct call whose result is returned directly by the enclosing verb—including at the end of a verb body, inside `return`, at the end of a tail-position indented statement block, or in any branch of a tail-position `if` / `elif` / `else` (or StageR 3 `match`)—**must not grow the WASM call stack**, including across mutual recursion (`Dc 665 "WASM return_call"`).
 - **Lexical capture**: Named nested verbs capture shared bindings from their **definition site**, not their call site; mutations via `set` are visible to all readers/writers sharing that binding, and bindings never outlive the defining verb invocation in StageL 3 / StageR 3.
 - **WAT lowering without leaking linear memory across tail calls**:
-  - Uncaptured `const` and `let` locals live in native WASM locals.
+  - Uncaptured `immu` and `let` locals live in native WASM locals.
   - Only bindings actually captured by a nested verb are placed in a small linear-memory **shadow frame** allocated on entry to the defining verb and popped before returning.
   - When verb `F` makes a tail call to `G`:
     - If `G` is **not** nested inside `F` (so `G` cannot reference `F`'s shadow frame), `F` pops its shadow frame **before** executing `return_call $G`, preserving both constant WASM call stack **and** constant shadow-stack memory!

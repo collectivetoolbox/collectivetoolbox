@@ -71,28 +71,28 @@ pub v/b/isValidUtf8Bytes l/u8/bytes
         out false
         in b"/xff"
         out false
-    const u64/n len /bytes.
+    immu u64/n len /bytes.
     let u64/i u64:0.
     while lt /i /n
-        const u8/b0
+        immu u8/b0
             match get /bytes /i
                 case some u8/v: /v.
                 case none: return false.
         if le /b0 u8:127
             set /i wrapAdd /i u64:1.
         elif and ge /b0 u8:194 } le /b0 u8:223
-            const u8/b1
+            immu u8/b1
                 match get /bytes wrapAdd /i u64:1
                     case some u8/v: /v.
                     case none: return false.
             if not isUtf8Cont /b1 } } return false.
             set /i wrapAdd /i u64:2.
         elif and ge /b0 u8:224 } le /b0 u8:239
-            const u8/b1
+            immu u8/b1
                 match get /bytes wrapAdd /i u64:1
                     case some u8/v: /v.
                     case none: return false.
-            const u8/b2
+            immu u8/b2
                 match get /bytes wrapAdd /i u64:2
                     case some u8/v: /v.
                     case none: return false.
@@ -105,15 +105,15 @@ pub v/b/isValidUtf8Bytes l/u8/bytes
                 return false.
             set /i wrapAdd /i u64:3.
         elif and ge /b0 u8:240 } le /b0 u8:244
-            const u8/b1
+            immu u8/b1
                 match get /bytes wrapAdd /i u64:1
                     case some u8/v: /v.
                     case none: return false.
-            const u8/b2
+            immu u8/b2
                 match get /bytes wrapAdd /i u64:2
                     case some u8/v: /v.
                     case none: return false.
-            const u8/b3
+            immu u8/b3
                 match get /bytes wrapAdd /i u64:3
                     case some u8/v: /v.
                     case none: return false.
@@ -147,14 +147,14 @@ v/option/u8/hexNibble u8/b
 v/l/u8/sri3HexByteEscape u8/byte
     : Reason for fallback: shift count u32:4 < 8-bit width of u8, so
     : shr never fails.
-    const u8/hi wrapAdd u8:65 unwrapOr shr /byte u32:4 } u8:0.
-    const u8/lo wrapAdd u8:65 bitAnd /byte u8:15.
+    immu u8/hi wrapAdd u8:65 unwrapOr shr /byte u32:4 } u8:0.
+    immu u8/lo wrapAdd u8:65 bitAnd /byte u8:15.
     l/u8: u8:47 u8:88 /hi /lo }.
 
 : Encodes an ASCII digit `'0'..='9'` outside literals as `N:<A-J>:`.
 : @dc l8590018012
 v/l/u8/sri3DigitToken u8/digitByte
-    const u8/shifted wrapAdd u8:65 wrapSub /digitByte u8:48.
+    immu u8/shifted wrapAdd u8:65 wrapSub /digitByte u8:48.
     l/u8: u8:78 u8:58 /shifted u8:58 }.
 
 : Escapes a disallowed comment byte `raw` as `:CHAR:<shifted_dec>:`.
@@ -164,16 +164,16 @@ v/l/u8/sri3CommentCharEscape u8/raw
     bufExtend /out b":CHAR:".
     if ge /raw u8:100
         : Reason for fallback: divisor u8:100 is a non-zero constant.
-        const u8/d2 unwrapOr div /raw u8:100 } u8:0.
+        immu u8/d2 unwrapOr div /raw u8:100 } u8:0.
         bufPush /out wrapAdd u8:65 /d2.
     if ge /raw u8:10
         : Reason for fallback: divisors u8:10 and u8:10 are non-zero.
-        const u8/q10 unwrapOr div /raw u8:10 } u8:0.
+        immu u8/q10 unwrapOr div /raw u8:10 } u8:0.
         : Reason for fallback: divisor u8:10 is a non-zero constant.
-        const u8/d1 unwrapOr mod /q10 u8:10 } u8:0.
+        immu u8/d1 unwrapOr mod /q10 u8:10 } u8:0.
         bufPush /out wrapAdd u8:65 /d1.
     : Reason for fallback: divisor u8:10 is a non-zero constant.
-    const u8/d0 unwrapOr mod /raw u8:10 } u8:0.
+    immu u8/d0 unwrapOr mod /raw u8:10 } u8:0.
     bufPush /out wrapAdd u8:65 /d0.
     bufPush /out u8:58.
     bufFreeze /out.
@@ -185,11 +185,11 @@ v/result/normStep/normalizeQuotedLiteral l/u8/input u64/startPos
         b/allowRawUtf8 l/u8/prefix
     let buf/u8/out bufNew u8: u64:32.
     bufExtend /out /prefix.
-    const u64/n len /input.
+    immu u64/n len /input.
     let u64/pos /startPos.
     let b/closed false.
     while and lt /pos /n } not /closed
-        const u8/b
+        immu u8/b
             match get /input /pos
                 case some u8/v: /v.
                 case none:
@@ -201,7 +201,7 @@ v/result/normStep/normalizeQuotedLiteral l/u8/input u64/startPos
         elif or eq /b u8:13 } eq /b u8:10
             return result/normStep:err error:parseFailure.
         elif eq /b u8:47
-            const u8/esc okOr? get /input /pos } error:parseFailure.
+            immu u8/esc okOr? get /input /pos } error:parseFailure.
             set /pos wrapAdd /pos u64:1.
             if eq /esc u8:34
                 bufExtend /out b"///"".
@@ -224,18 +224,17 @@ v/result/normStep/normalizeQuotedLiteral l/u8/input u64/startPos
             elif eq /esc u8:114
                 bufExtend /out b"//R".
             elif eq /esc u8:120
-                const u8/h0
-                    okOr? get /input /pos } error:parseFailure.
-                const u8/h1
+                immu u8/h0 okOr? get /input /pos } error:parseFailure.
+                immu u8/h1
                     okOr?
                         get /input wrapAdd /pos u64:1
                         error:parseFailure.
                 set /pos wrapAdd /pos u64:2.
-                const u8/n0 okOr? hexNibble /h0 } error:parseFailure.
-                const u8/n1 okOr? hexNibble /h1 } error:parseFailure.
+                immu u8/n0 okOr? hexNibble /h0 } error:parseFailure.
+                immu u8/n1 okOr? hexNibble /h1 } error:parseFailure.
                 : Reason for fallback: n0 <= 15 so shl by u32:4 fits
                 : u8.
-                const u8/hiSh unwrapOr shl /n0 u32:4 } u8:0.
+                immu u8/hiSh unwrapOr shl /n0 u32:4 } u8:0.
                 bufExtend /out sri3HexByteEscape bitOr /hiSh /n1.
             else
                 return result/normStep:err error:parseFailure.
@@ -270,10 +269,10 @@ v/b/isCommentStartAt l/u8/input u64/pos
 v/normStep/normalizeLineComment l/u8/input u64/startPos
     let buf/u8/out bufNew u8: u64:64.
     bufPush /out u8:58.
-    const u64/n len /input.
+    immu u64/n len /input.
     let u64/pos wrapAdd /startPos u64:1.
     while lt /pos /n
-        const u8/cb
+        immu u8/cb
             match get /input /pos
                 case some u8/v: /v.
                 case none: u8:10.
@@ -349,13 +348,13 @@ v/b/isValidAfterQmark l/u8/input u64/pos
 pub v/result/l/u8/normalizeWithDialect l/u8/input b/isStageR
     if and /isStageR not isValidUtf8Bytes /input
         return result/l/u8:err error:invalidEncoding.
-    const u64/n len /input.
+    immu u64/n len /input.
     let buf/u8/out bufNew u8: /n.
     let u64/pos u64:0.
     let b/atLineStart true.
     let b/atExprBoundary true.
     while lt /pos /n
-        const u8/raw okOr? get /input /pos } error:parseFailure.
+        immu u8/raw okOr? get /input /pos } error:parseFailure.
         if eq /raw u8:13
             set /pos wrapAdd /pos u64:1.
             if eq get /input /pos } option/u8:some u8:10
@@ -369,7 +368,7 @@ pub v/result/l/u8/normalizeWithDialect l/u8/input b/isStageR
             set /atLineStart true.
             set /atExprBoundary true.
         elif and /atLineStart isCommentStartAt /input /pos
-            const normStep/cs normalizeLineComment /input /pos.
+            immu normStep/cs normalizeLineComment /input /pos.
             bufExtend /out field /cs chunk:.
             set /pos field /cs nextPos:.
             set /atLineStart true.
@@ -387,7 +386,7 @@ pub v/result/l/u8/normalizeWithDialect l/u8/input b/isStageR
                         eq
                             get /input wrapAdd /pos u64:1
                             option/u8:some u8:34
-                const normStep/bs
+                immu normStep/bs
                     normalizeQuotedLiteral? /input
                         wrapAdd /pos u64:2
                         false
@@ -398,7 +397,7 @@ pub v/result/l/u8/normalizeWithDialect l/u8/input b/isStageR
             elif eq /raw u8:34
                 if or not /atExprBoundary } not /isStageR
                     return result/l/u8:err error:parseFailure.
-                const normStep/ds
+                immu normStep/ds
                     normalizeQuotedLiteral? /input
                         wrapAdd /pos u64:1
                         true
@@ -416,9 +415,9 @@ pub v/result/l/u8/normalizeWithDialect l/u8/input b/isStageR
                     set /atExprBoundary true.
                 elif eq /raw u8:58
                     bufPush /out u8:58.
-                    const option/u8/n0 get /input /pos.
-                    const option/u8/n1 get /input wrapAdd /pos u64:1.
-                    const b/isSignedNum
+                    immu option/u8/n0 get /input /pos.
+                    immu option/u8/n1 get /input wrapAdd /pos u64:1.
+                    immu b/isSignedNum
                         match /n0
                             case none: false.
                             case some u8/c0:
@@ -442,7 +441,7 @@ pub v/result/l/u8/normalizeWithDialect l/u8/input b/isStageR
                 elif eq /raw u8:63
                     if not /isStageR
                         return result/l/u8:err error:parseFailure.
-                    const b/prevOk
+                    immu b/prevOk
                         if lt /pos u64:2
                             false.
                         else
@@ -514,13 +513,13 @@ pub v/result/l/u8/decodeSri3LiteralBody l/u8/body
         in b"A//XGC//XGD//XAA//N///"////"
         out result/l/u8:ok b"Abc/0/n/"//"
     let buf/u8/out bufNew u8: len /body.
-    const u64/n len /body.
+    immu u64/n len /body.
     let u64/pos u64:0.
     while lt /pos /n
-        const u8/b okOr? get /body /pos } error:parseFailure.
+        immu u8/b okOr? get /body /pos } error:parseFailure.
         set /pos wrapAdd /pos u64:1.
         if eq /b u8:47
-            const u8/esc okOr? get /body /pos } error:parseFailure.
+            immu u8/esc okOr? get /body /pos } error:parseFailure.
             set /pos wrapAdd /pos u64:1.
             if eq /esc u8:34
                 bufPush /out u8:34.
@@ -541,8 +540,8 @@ pub v/result/l/u8/decodeSri3LiteralBody l/u8/body
             elif eq /esc u8:82
                 bufPush /out u8:13.
             elif eq /esc u8:88
-                const u8/hi okOr? get /body /pos } error:parseFailure.
-                const u8/lo
+                immu u8/hi okOr? get /body /pos } error:parseFailure.
+                immu u8/lo
                     okOr?
                         get /body wrapAdd /pos u64:1
                         error:parseFailure.
@@ -556,7 +555,7 @@ pub v/result/l/u8/decodeSri3LiteralBody l/u8/body
                     return result/l/u8:err error:parseFailure.
                 : Reason for fallback: hi - 65 <= 15 so shl by u32:4
                 : fits in u8.
-                const u8/hiSh
+                immu u8/hiSh
                     unwrapOr shl wrapSub /hi u8:65 } u32:4 } u8:0.
                 bufPush /out bitOr /hiSh wrapSub /lo u8:65.
             else

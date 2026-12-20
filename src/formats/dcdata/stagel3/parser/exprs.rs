@@ -722,25 +722,32 @@ impl Parser {
                     span,
                 }))
             }
-            "immu" | "const" => {
+            "const" => {
                 if let Some(target) = self.peek()
                     && let LexKind::Word(tw) = &target.kind
                     && tw.starts_with("v/")
                 {
-                    if word == "immu" {
-                        bail!(
-                            "Nested routine declarations use 'const {tw} ...', not 'immu' at {span}"
-                        );
-                    }
                     bail!(
                         "Nested routine declaration 'const {tw}' at {span} is only allowed as a direct statement inside an indented block"
                     );
                 }
+                bail!(
+                    "Local runtime-immutable value bindings use 'immu TYPE/name EXPR', not 'const', at {span}"
+                );
+            }
+            "immu" => {
+                if let Some(target) = self.peek()
+                    && let LexKind::Word(tw) = &target.kind
+                    && tw.starts_with("v/")
+                {
+                    bail!(
+                        "Nested routine declarations use 'const {tw} ...', not 'immu' at {span}"
+                    );
+                }
                 let (line_indent_col, same_line_depth, cont_threshold) =
                     self.compute_call_cont_threshold(head_tok_idx, span.line);
-                let (ty, name, _) = self.parse_typed_name_from_tokens(
-                    &format!("after '{word}'"),
-                )?;
+                let (ty, name, _) =
+                    self.parse_typed_name_from_tokens("after 'immu'")?;
                 let name_end_line = self.prev_token_line()?;
                 let expected_body_col = line_indent_col.saturating_add(4);
                 let value = if same_line_depth == 0
@@ -752,7 +759,7 @@ impl Parser {
                     let val = self.parse_indented_value_or_block(
                         line_indent_col,
                         expected_body_col,
-                        &format!("'{word}' initializer"),
+                        "'immu' initializer",
                         span,
                         enclosing_is_void,
                     )?;
@@ -768,7 +775,7 @@ impl Parser {
                             )
                         })?;
                     Self::ensure_arity(
-                        &format!("'{word} {ty}/{name}'"),
+                        &format!("'immu {ty}/{name}'"),
                         span,
                         1,
                         args.len(),

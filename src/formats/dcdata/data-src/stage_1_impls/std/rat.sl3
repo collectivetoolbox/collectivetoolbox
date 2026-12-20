@@ -61,12 +61,12 @@ pub ratVal/ratOne
 : @dc l8589982150
 v/ratVal/ratReducePosDen bigInt/num bigInt/den
     if intIsZero /num } return /ratZero.
-    const bigInt/g intGcd /num /den.
+    immu bigInt/g intGcd /num /den.
     if eq /g /intOne
         structNew ratVal: /num /den }.
     else
-        const tup: b bigInt u8 }/rn intDiv /num /g.
-        const tup: b bigInt u8 }/rd intDiv /den /g.
+        immu tup: b bigInt u8 }/rn intDiv /num /g.
+        immu tup: b bigInt u8 }/rd intDiv /den /g.
         structNew ratVal: field /rn u32:1 } field /rd u32:1 } }.
 
 : Total `makeRat` constructor (`(num, den) -> tup: b ratVal u8 ::`),
@@ -207,7 +207,7 @@ pub v/tup: b bigInt u8 }/tryToInt ratVal/r
 : Checked narrowing `ratVal -> result/u128`.
 : @dc l8589982162
 pub v/tup: b u128Val u8 }/tryToU128 ratVal/r
-    const tup: b bigInt u8 }/iv tryToInt /r.
+    immu tup: b bigInt u8 }/iv tryToInt /r.
     if not field /iv u32:0
         tupNew: false /u128Zero /errOverflow }.
     else
@@ -216,7 +216,7 @@ pub v/tup: b u128Val u8 }/tryToU128 ratVal/r
 : Checked narrowing `ratVal -> result/i128`.
 : @dc l8589982163
 pub v/tup: b i128Val u8 }/tryToI128 ratVal/r
-    const tup: b bigInt u8 }/iv tryToInt /r.
+    immu tup: b bigInt u8 }/iv tryToInt /r.
     if not field /iv u32:0
         tupNew: false /i128Zero /errOverflow }.
     else
@@ -225,7 +225,7 @@ pub v/tup: b i128Val u8 }/tryToI128 ratVal/r
 : Checked narrowing `ratVal -> result/u64`.
 : @dc l8589982164
 pub v/tup: b u64 u8 }/tryToU64 ratVal/r
-    const tup: b bigInt u8 }/iv tryToInt /r.
+    immu tup: b bigInt u8 }/iv tryToInt /r.
     if not field /iv u32:0
         tupNew: false u64:0 /errOverflow }.
     else
@@ -234,7 +234,7 @@ pub v/tup: b u64 u8 }/tryToU64 ratVal/r
 : Checked narrowing `ratVal -> result/i64`.
 : @dc l8589982165
 pub v/tup: b i64 u8 }/tryToI64 ratVal/r
-    const tup: b bigInt u8 }/iv tryToInt /r.
+    immu tup: b bigInt u8 }/iv tryToInt /r.
     if not field /iv u32:0
         tupNew: false i64:0 /errOverflow }.
     else
@@ -243,7 +243,7 @@ pub v/tup: b i64 u8 }/tryToI64 ratVal/r
 : Checked narrowing `ratVal -> result/u32`.
 : @dc l8589982166
 pub v/tup: b u32 u8 }/tryToU32 ratVal/r
-    const tup: b bigInt u8 }/iv tryToInt /r.
+    immu tup: b bigInt u8 }/iv tryToInt /r.
     if not field /iv u32:0
         tupNew: false u32:0 /errOverflow }.
     else
@@ -252,7 +252,7 @@ pub v/tup: b u32 u8 }/tryToU32 ratVal/r
 : Checked narrowing `ratVal -> result/i32`.
 : @dc l8589982167
 pub v/tup: b i32 u8 }/tryToI32 ratVal/r
-    const tup: b bigInt u8 }/iv tryToInt /r.
+    immu tup: b bigInt u8 }/iv tryToInt /r.
     if not field /iv u32:0
         tupNew: false i32:0 /errOverflow }.
     else
@@ -261,7 +261,7 @@ pub v/tup: b i32 u8 }/tryToI32 ratVal/r
 : Checked narrowing `ratVal -> result/u8`.
 : @dc l8589982168
 pub v/tup: b u8 u8 }/tryToU8 ratVal/r
-    const tup: b bigInt u8 }/iv tryToInt /r.
+    immu tup: b bigInt u8 }/iv tryToInt /r.
     if not field /iv u32:0
         tupNew: false u8:0 /errOverflow }.
     else
@@ -311,10 +311,10 @@ pub v/ratVal/add ratVal/a ratVal/b
                 structNew bigInt: false l/u32: u32:1 } }
                 structNew bigInt: false l/u32: u32:2 } }
             }
-    const bigInt/an field /a u32:0.
-    const bigInt/ad field /a u32:1.
-    const bigInt/bn field /b u32:0.
-    const bigInt/bd field /b u32:1.
+    immu bigInt/an field /a u32:0.
+    immu bigInt/ad field /a u32:1.
+    immu bigInt/bn field /b u32:0.
+    immu bigInt/bd field /b u32:1.
     ratReducePosDen
         intAdd intMul /an /bd } intMul /bn /ad
         intMul /ad /bd.
@@ -495,7 +495,7 @@ pub v/ratVal/makeRat bigInt/num bigInt/den
             structNew bigInt: false l/u32: u32:1 } }
             structNew bigInt: false l/u32: } }
         out fault
-    const tup: b ratVal u8 }/r tryMakeRat /num /den.
+    immu tup: b ratVal u8 }/r tryMakeRat /num /den.
     if not field /r u32:0 } } fault field /r u32:1.
 
 : Checked StageL `div` on `ratVal`, faulting on division by zero.
@@ -526,5 +526,5 @@ pub v/ratVal/div ratVal/a ratVal/b
                 structNew bigInt: false l/u32: u32:1 } }
             }
         out fault
-    const tup: b ratVal u8 }/r tryDiv /a /b.
+    immu tup: b ratVal u8 }/r tryDiv /a /b.
     if not field /r u32:0 } } fault field /r u32:1.

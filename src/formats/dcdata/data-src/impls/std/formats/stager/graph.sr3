@@ -244,14 +244,14 @@ v/tup: b l/seenDcLocEntry s }/validateAssignedDc dc/d s/locDesc
                         " and "
                         /locDesc
                 }.
-    const l/seenDcLocEntry/nextSeen
+    immu l/seenDcLocEntry/nextSeen
         concat /seenDcs
             l/seenDcLocEntry:
                 structNew seenDcLocEntry: dcId: /d locDesc: /locDesc }
             }.
-    const dcKind/dk classifyDc /d.
+    immu dcKind/dk classifyDc /d.
     if /pubDcSyntax
-        const b/isShortOrFmt
+        immu b/isShortOrFmt
             match /dk
                 case short u32/_sid: true.
                 case format formatId/_fid: true.
@@ -303,7 +303,7 @@ v/tup: b srUnassignedDeclSite s }/buildUnassignedSite srTopDecl/item
         srValidatedModule/vm l/srCanonTypeDcEntry/structDcs
         l/srCanonTypeDcEntry/nominalDcs u64/fidx u64/line s/nsKey s/nm
         s/locDesc
-    const srTopDecl/forClass
+    immu srTopDecl/forClass
         match /item
             case topValue srTopValueDecl/v:
                 srTopDecl:topValue
@@ -361,15 +361,15 @@ v/declScanStep/scanOneDeclForDcs srTopDecl/item srValidatedModule/vm
                 err: ""
             }.
         case some tup: s srSpan option/dc b b }/meta:
-            const s/nm field /meta u32:0.
-            const srSpan/sp field /meta u32:1.
-            const option/dc/dcOpt field /meta u32:2.
-            const b/pubDc field /meta u32:3.
-            const b/isType field /meta u32:4.
-            const s/locDesc cat /fPath " (" /nsKey "::" /nm ")".
+            immu s/nm field /meta u32:0.
+            immu srSpan/sp field /meta u32:1.
+            immu option/dc/dcOpt field /meta u32:2.
+            immu b/pubDc field /meta u32:3.
+            immu b/isType field /meta u32:4.
+            immu s/locDesc cat /fPath " (" /nsKey "::" /nm ")".
             match /dcOpt
                 case some dc/d:
-                    const tup: b l/seenDcLocEntry s }/vr
+                    immu tup: b l/seenDcLocEntry s }/vr
                         validateAssignedDc /d
                             /locDesc
                             /pubDc
@@ -404,7 +404,7 @@ v/declScanStep/scanOneDeclForDcs srTopDecl/item srValidatedModule/vm
                                 site: option/srUnassignedDeclSite:none
                                 err: ""
                             }.
-                    const tup: b srUnassignedDeclSite s }/ur
+                    immu tup: b srUnassignedDeclSite s }/ur
                         buildUnassignedSite /item
                             /vm
                             /structDcs
@@ -438,15 +438,15 @@ v/declScanStep/scanOneDeclForDcs srTopDecl/item srValidatedModule/vm
 : @dc l8590017898
 pub v/vUnassignedRes/collectUnassignedAndValidateAssignedDcs
         srValidatedWorkspace/workspace l/s/filePaths b/onlyStructs
-    const srWorkspaceTypeDcs/tdcs buildWorkspaceTypeDcs /workspace.
-    const l/srCanonTypeDcEntry/structDcs field /tdcs structDcs:.
-    const l/srCanonTypeDcEntry/nominalDcs field /tdcs nominalDcs:.
+    immu srWorkspaceTypeDcs/tdcs buildWorkspaceTypeDcs /workspace.
+    immu l/srCanonTypeDcEntry/structDcs field /tdcs structDcs:.
+    immu l/srCanonTypeDcEntry/nominalDcs field /tdcs nominalDcs:.
     let l/seenDcLocEntry/seenDcs l/seenDcLocEntry: }.
     let buf/srUnassignedDeclSite/ubuf
         bufNew srUnassignedDeclSite: u64:8.
     let u64/fidx u64:0.
     while lt /fidx len /filePaths
-        const s/fPath
+        immu s/fPath
             : Reason for fallback: fidx < len(filePaths) checked
             : above.
             unwrapOr get /filePaths /fidx } "".
@@ -454,10 +454,10 @@ pub v/vUnassignedRes/collectUnassignedAndValidateAssignedDcs
             case none: nop.
             case some srValidatedModule/vm:
                 : Reason for fallback: anonymous modules use "".
-                const s/nsKey unwrapOr field /vm namespaceKey: } "".
+                immu s/nsKey unwrapOr field /vm namespaceKey: } "".
                 foreach srTopDecl/item:
                     field field /vm module: } items:
-                    const declScanStep/ds
+                    immu declScanStep/ds
                         scanOneDeclForDcs /item
                             /vm
                             /fidx
@@ -494,11 +494,11 @@ v/option/u128/lookupLineInsertion l/srLineDcInsertion/insertions
 pub v/vSourceRes/insertDcDirectivesIntoSource s/original
         l/srLineDcInsertion/insertions
     if eq len /insertions } u64:0 } return vSourceRes:ok /original.
-    const l/s/lines explode "/n" /original.
-    const u64/nLines len /lines.
-    const s/dcDirPrefix ": @@dc l".
+    immu l/s/lines explode "/n" /original.
+    immu u64/nLines len /lines.
+    immu s/dcDirPrefix ": @@dc l".
     foreach srLineDcInsertion/ins: /insertions
-        const u64/ln field /ins oneBasedLine:.
+        immu u64/ln field /ins oneBasedLine:.
         if or lt /ln u64:1 } gt /ln /nLines
             return
                 vSourceRes:err
@@ -511,21 +511,21 @@ pub v/vSourceRes/insertDcDirectivesIntoSource s/original
     let buf/s/out bufNew s: wrapAdd /nLines len /insertions.
     let u64/idx u64:0.
     while lt /idx /nLines
-        const u64/oneBased wrapAdd /idx u64:1.
-        const s/rawLine
+        immu u64/oneBased wrapAdd /idx u64:1.
+        immu s/rawLine
             : Reason for fallback: idx < nLines checked by loop guard.
             unwrapOr get /lines /idx } "".
         match lookupLineInsertion /insertions /oneBased
             case none: nop.
             case some u128/eid:
-                const l/dc/rchars conv l/dc: dcsFromS /rawLine.
-                const b/hasCr
+                immu l/dc/rchars conv l/dc: dcsFromS /rawLine.
+                immu b/hasCr
                     and
                         gt len /rchars } u64:0
                         eq
                             get /rchars wrapSub len /rchars } u64:1
                             option/dc:some dc:ud.
-                const s/nl if /hasCr "/r/n" "/n".
+                immu s/nl if /hasCr "/r/n" "/n".
                 bufPush /out
                     cat /dcDirPrefix
                         nonNegIntToDecS conv int: /eid
@@ -555,7 +555,7 @@ v/b/shadowsHasRoutine l/shadowLayer/shadows s/name
 : Appends `name` to the innermost `values` list of `shadows` (if any).
 : @dc l8590017903
 v/l/shadowLayer/shadowsInsertTopValue l/shadowLayer/shadows s/name
-    const u64/n len /shadows.
+    immu u64/n len /shadows.
     if eq /n u64:0 } return /shadows.
     let buf/shadowLayer/out bufNew shadowLayer: /n.
     let u64/i u64:0.
@@ -598,7 +598,7 @@ v/srAnonRoutine/rewriteAnonRoutineRefs srAnonRoutine/r
     foreach srParam/p: field /r params:
         bufPush /pnames field /p name:.
         bufPush /pbuf with /p ty: mapsRewriteType /maps field /p ty:.
-    const l/shadowLayer/innerShadows
+    immu l/shadowLayer/innerShadows
         concat /shadows
             l/shadowLayer:
                 structNew shadowLayer:
@@ -608,7 +608,7 @@ v/srAnonRoutine/rewriteAnonRoutineRefs srAnonRoutine/r
             }.
     let buf/srExpr/bbuf bufNew srExpr: len field /r bodyBox:.
     foreach srExpr/b: field /r bodyBox:
-        const exprRewriteStep/bs
+        immu exprRewriteStep/bs
             rewriteExprRefs /b /maps /innerShadows.
         bufPush /bbuf field /bs expr:.
     structNew srAnonRoutine:
@@ -629,7 +629,7 @@ v/srRoutineDecl/rewriteRoutineRefs srRoutineDecl/r
     foreach srParam/p: field /r params:
         bufPush /pnames field /p name:.
         bufPush /pbuf with /p ty: mapsRewriteType /maps field /p ty:.
-    const l/shadowLayer/innerShadows
+    immu l/shadowLayer/innerShadows
         concat /shadows
             l/shadowLayer:
                 structNew shadowLayer:
@@ -644,12 +644,12 @@ v/srRoutineDecl/rewriteRoutineRefs srRoutineDecl/r
         foreach srTestCase/tc: field /tb cases:
             let buf/srExpr/ibuf bufNew srExpr: len field /tc inputs:.
             foreach srExpr/inp: field /tc inputs:
-                const exprRewriteStep/is
+                immu exprRewriteStep/is
                     rewriteExprRefs /inp /maps /innerShadows.
                 bufPush /ibuf field /is expr:.
             let buf/srExpr/ebuf bufNew srExpr: len field /tc expExpr:.
             foreach srExpr/ex: field /tc expExpr:
-                const exprRewriteStep/es
+                immu exprRewriteStep/es
                     rewriteExprRefs /ex /maps /innerShadows.
                 bufPush /ebuf field /es expr:.
             bufPush /cbuf
@@ -660,7 +660,7 @@ v/srRoutineDecl/rewriteRoutineRefs srRoutineDecl/r
         bufPush /tbuf with /tb cases: bufFreeze /cbuf.
     let buf/srExpr/bbuf bufNew srExpr: len field /r bodyBox:.
     foreach srExpr/b: field /r bodyBox:
-        const exprRewriteStep/bs
+        immu exprRewriteStep/bs
             rewriteExprRefs /b /maps /innerShadows.
         bufPush /bbuf field /bs expr:.
     with
@@ -682,7 +682,7 @@ v/srSymTarget/rewriteStructSymTarget srSymTarget/sym
         declRewriteMaps/maps
     match /sym
         case ident s/n:
-            const srValidatedModule/vm field /maps vm:.
+            immu srValidatedModule/vm field /maps vm:.
             match lookupLocalType field /vm localStructs: } /n
                 case none: /sym.
                 case some srCanonTypeKey/ck:
@@ -703,7 +703,7 @@ v/srSymTarget/rewriteEnumSymTarget srSymTarget/sym srSpan/span
             match lookupSpanDc field /maps enumDcsBySpan: } /span
                 case some dc/d: srSymTarget:dcId /d.
                 case none:
-                    const srValidatedModule/vm field /maps vm:.
+                    immu srValidatedModule/vm field /maps vm:.
                     match
                         lookupLocalType field /vm localNominals: } /n
                         case none: /sym.
@@ -722,16 +722,15 @@ v/srSymTarget/rewriteEnumSymTarget srSymTarget/sym srSpan/span
 : @dc l8590017910
 v/exprRewriteStep/rewriteExprRefs srExpr/expr declRewriteMaps/maps
         l/shadowLayer/shadows
-    const u8/k field /expr kind:.
-    const srSpan/sp field /expr span:.
-    const l/srType/newTypes mapsRewriteTypes /maps field /expr types:.
+    immu u8/k field /expr kind:.
+    immu srSpan/sp field /expr span:.
+    immu l/srType/newTypes mapsRewriteTypes /maps field /expr types:.
     if or eq /k /ekLet } eq /k /ekConst
         let buf/srExpr/abuf bufNew srExpr: len field /expr args:.
         foreach srExpr/a: field /expr args:
-            const exprRewriteStep/as
-                rewriteExprRefs /a /maps /shadows.
+            immu exprRewriteStep/as rewriteExprRefs /a /maps /shadows.
             bufPush /abuf field /as expr:.
-        const l/shadowLayer/nextSh
+        immu l/shadowLayer/nextSh
             shadowsInsertTopValue /shadows field /expr strVal:.
         return
             structNew exprRewriteStep:
@@ -743,15 +742,15 @@ v/exprRewriteStep/rewriteExprRefs srExpr/expr declRewriteMaps/maps
                 shadows: /nextSh
             }.
     if eq /k /ekForEach
-        const l/srExpr/args field /expr args:.
+        immu l/srExpr/args field /expr args:.
         let buf/srExpr/abuf bufNew srExpr: len /args.
         match get /args u64:0
             case some srExpr/seqE:
-                const exprRewriteStep/ss
+                immu exprRewriteStep/ss
                     rewriteExprRefs /seqE /maps /shadows.
                 bufPush /abuf field /ss expr:.
             case none: nop.
-        const l/shadowLayer/iterSh
+        immu l/shadowLayer/iterSh
             concat /shadows
                 l/shadowLayer:
                     structNew shadowLayer:
@@ -761,7 +760,7 @@ v/exprRewriteStep/rewriteExprRefs srExpr/expr declRewriteMaps/maps
                 }.
         match get /args u64:1
             case some srExpr/bodyE:
-                const exprRewriteStep/bs
+                immu exprRewriteStep/bs
                     rewriteExprRefs /bodyE /maps /iterSh.
                 bufPush /abuf field /bs expr:.
             case none: nop.
@@ -775,17 +774,17 @@ v/exprRewriteStep/rewriteExprRefs srExpr/expr declRewriteMaps/maps
                 shadows: /shadows
             }.
     if eq /k /ekMatch
-        const l/srExpr/args field /expr args:.
+        immu l/srExpr/args field /expr args:.
         let buf/srExpr/abuf bufNew srExpr: len /args.
         match get /args u64:0
             case some srExpr/scrE:
-                const exprRewriteStep/ss
+                immu exprRewriteStep/ss
                     rewriteExprRefs /scrE /maps /shadows.
                 bufPush /abuf field /ss expr:.
             case none: nop.
         match get /args u64:1
             case some srExpr/fbE:
-                const exprRewriteStep/fs
+                immu exprRewriteStep/fs
                     rewriteExprRefs /fbE /maps /shadows.
                 bufPush /abuf field /fs expr:.
             case none: nop.
@@ -794,14 +793,14 @@ v/exprRewriteStep/rewriteExprRefs srExpr/expr declRewriteMaps/maps
         foreach srMatchArm/arm: field /expr arms:
             match field /arm binding:
                 case none:
-                    const exprRewriteStep/bs
+                    immu exprRewriteStep/bs
                         rewriteExprRefs
                             field /arm body:
                             /maps
                             /shadows.
                     bufPush /mbuf with /arm body: field /bs expr:.
                 case some srParam/bp:
-                    const l/shadowLayer/armSh
+                    immu l/shadowLayer/armSh
                         concat /shadows
                             l/shadowLayer:
                                 structNew shadowLayer:
@@ -809,7 +808,7 @@ v/exprRewriteStep/rewriteExprRefs srExpr/expr declRewriteMaps/maps
                                     routines: l/s: }
                                 }
                             }.
-                    const exprRewriteStep/bs
+                    immu exprRewriteStep/bs
                         rewriteExprRefs
                             field /arm body:
                             /maps
@@ -860,7 +859,7 @@ v/exprRewriteStep/rewriteExprRefs srExpr/expr declRewriteMaps/maps
                 case comment srComment/c:
                     bufPush /sbuf srBlockItem:comment /c.
                 case expr srExpr/se:
-                    const exprRewriteStep/stStep
+                    immu exprRewriteStep/stStep
                         rewriteExprRefs /se /maps /curSh.
                     set /curSh field /stStep shadows:.
                     bufPush /sbuf
@@ -876,12 +875,12 @@ v/exprRewriteStep/rewriteExprRefs srExpr/expr declRewriteMaps/maps
             }.
     let buf/srExpr/abuf bufNew srExpr: len field /expr args:.
     foreach srExpr/a: field /expr args:
-        const exprRewriteStep/as rewriteExprRefs /a /maps /shadows.
+        immu exprRewriteStep/as rewriteExprRefs /a /maps /shadows.
         bufPush /abuf field /as expr:.
     let buf/srFieldInit/fbuf
         bufNew srFieldInit: len field /expr fields:.
     foreach srFieldInit/fi: field /expr fields:
-        const exprRewriteStep/fs
+        immu exprRewriteStep/fs
             rewriteExprRefs field /fi val: } /maps /shadows.
         bufPush /fbuf with /fi val: field /fs expr:.
     let buf/srRoutineDecl/nrbuf
@@ -963,7 +962,7 @@ v/exprRewriteStep/rewriteExprRefs srExpr/expr declRewriteMaps/maps
 v/srTopDecl/rewriteTopDeclRefsToDc srTopDecl/decl declRewriteMaps/maps
     match /decl
         case topValue srTopValueDecl/v:
-            const exprRewriteStep/vs
+            immu exprRewriteStep/vs
                 rewriteExprRefs
                     field /v value:
                     /maps
@@ -996,7 +995,7 @@ v/srTopDecl/rewriteTopDeclRefsToDc srTopDecl/decl declRewriteMaps/maps
             let buf/srEnumVarDecl/vbuf
                 bufNew srEnumVarDecl: len field /e variants:.
             foreach srEnumVarDecl/vd: field /e variants:
-                const option/srType/np
+                immu option/srType/np
                     match field /vd payload:
                         case some srType/pt:
                             option/srType:some
@@ -1089,13 +1088,13 @@ v/tup: b declRewriteMaps s }/buildModuleRewriteMaps
                                 dcId: /d
                             }.
             else nop.
-    const l/localValDcEntry/localVals bufFreeze /lvbuf.
-    const l/localRoutineDcEntry/localRoutines bufFreeze /lrbuf.
+    immu l/localValDcEntry/localVals bufFreeze /lvbuf.
+    immu l/localRoutineDcEntry/localRoutines bufFreeze /lrbuf.
     let buf/spanDcEntry/vsbuf
         bufNew spanDcEntry: len field /vm resolvedValues:.
     foreach srResolvedValSite/rvs: field /vm resolvedValues:
-        const srResolvedVal/rv field /rvs target:.
-        const option/dc/resolved
+        immu srResolvedVal/rv field /rvs target:.
+        immu option/dc/resolved
             if isSome field /rv namespace:
                 field /rv dcId:.
             else
@@ -1129,9 +1128,9 @@ v/tup: b declRewriteMaps s }/buildModuleRewriteMaps
     let buf/spanDcEntry/rsbuf
         bufNew spanDcEntry: len field /vm resolvedCalls:.
     foreach srResolvedCallSite/rcs: field /vm resolvedCalls:
-        const srResolvedCall/rc field /rcs target:.
-        const srRoutineSig/sig field /rc sig:.
-        const option/dc/resolved
+        immu srResolvedCall/rc field /rcs target:.
+        immu srRoutineSig/sig field /rc sig:.
+        immu option/dc/resolved
             if isSome field /rc namespace:
                 field /sig dcId:.
             else
@@ -1240,8 +1239,8 @@ v/tup: b option/l/dc s }/encodeVerifiedTestSuite srRoutineDecl/r
 v/tup: b srCompiledDeclArtifact s }/compileOneRewrittenDecl
         srTopDecl/rewritten dc/itemDc s/itemName b/isPub b/pubDcSyntax
         b/modIsStageR s/nsKey l/dc/fpTokens
-    const s/label cat /nsKey "::" /itemName.
-    const l/dc/classToks
+    immu s/label cat /nsKey "::" /itemName.
+    immu l/dc/classToks
         if /pubDcSyntax
             l/dc: }.
         else
@@ -1263,14 +1262,14 @@ v/tup: b srCompiledDeclArtifact s }/compileOneRewrittenDecl
                             dummyArtifact
                             cat "Failed class encoding for " /label
                         }.
-    const dc/decompPred
+    immu dc/decompPred
         if /pubDcSyntax
             /dcSemanticDecomposition.
         else
             /dcCanonicalDecomposition.
     match /rewritten
         case routine srRoutineDecl/r:
-            const option/s/docDesc
+            immu option/s/docDesc
                 if
                     or /pubDcSyntax
                         eq len field /r commentsBefore: } } u64:0
@@ -1281,7 +1280,7 @@ v/tup: b srCompiledDeclArtifact s }/compileOneRewrittenDecl
                     foreach srComment/c: field /r commentsBefore:
                         bufPush /cbuf field /c text:.
                     option/s:some implode "/n" bufFreeze /cbuf.
-            const tup: b option/l/dc s }/tsr
+            immu tup: b option/l/dc s }/tsr
                 encodeVerifiedTestSuite /r /label.
             if not field /tsr u32:0
                 return
@@ -1290,8 +1289,8 @@ v/tup: b srCompiledDeclArtifact s }/compileOneRewrittenDecl
                         dummyArtifact
                         field /tsr u32:2
                     }.
-            const option/l/dc/suiteOpt field /tsr u32:1.
-            const l/dc/decompToks
+            immu option/l/dc/suiteOpt field /tsr u32:1.
+            immu l/dc/decompToks
                 match encodeRoutineDecompToDcTokens /r
                     case ok l/dc/dt: /dt.
                     case err error/_e:
@@ -1303,7 +1302,7 @@ v/tup: b srCompiledDeclArtifact s }/compileOneRewrittenDecl
                                     "Failed routine decomp encode on "
                                     /label
                             }.
-            const srAnonRoutine/decAnon
+            immu srAnonRoutine/decAnon
                 match decodeAnonRoutineAtLine /decompToks u64:1
                     case ok srAnonRoutine/ar: /ar.
                     case err error/_e:
@@ -1324,7 +1323,7 @@ v/tup: b srCompiledDeclArtifact s }/compileOneRewrittenDecl
             foreach srExpr/be: field /decAnon bodyBox:
                 bufPush /rbBuf
                     restoreOuterSelfRefsInExpr /be field /r name:.
-            const srTopDecl/reconDecl
+            immu srTopDecl/reconDecl
                 srTopDecl:routine
                     structNew srRoutineDecl:
                         commentsBefore: l/srComment: }
@@ -1340,7 +1339,7 @@ v/tup: b srCompiledDeclArtifact s }/compileOneRewrittenDecl
                         bodyBox: bufFreeze /rbBuf
                         span: field /r span:
                     }.
-            const result/s/fmtRes
+            immu result/s/fmtRes
                 if or /modIsStageR topDeclUsesStager /reconDecl
                     formatTopDeclToSr3 /reconDecl.
                 else
@@ -1378,7 +1377,7 @@ v/tup: b srCompiledDeclArtifact s }/compileOneRewrittenDecl
                 ""
             }.
         else
-            const l/dc/decompToks
+            immu l/dc/decompToks
                 match encodeTopDeclToDcTokens /rewritten
                     case ok l/dc/dt: /dt.
                     case err error/_e:
@@ -1390,7 +1389,7 @@ v/tup: b srCompiledDeclArtifact s }/compileOneRewrittenDecl
                                     "Failed top-decl encode on "
                                     /label
                             }.
-            const srTopDecl/decDecl
+            immu srTopDecl/decDecl
                 match decodeTopDeclAtLine /decompToks u64:1
                     case ok srTopDecl/td: /td.
                     case err error/_e:
@@ -1404,7 +1403,7 @@ v/tup: b srCompiledDeclArtifact s }/compileOneRewrittenDecl
                                         concat "decode failed on" " "
                                     /label
                             }.
-            const result/s/fmtRes
+            immu result/s/fmtRes
                 if or /modIsStageR topDeclUsesStager /decDecl
                     formatTopDeclToSr3 /decDecl.
                 else
@@ -1475,7 +1474,7 @@ pub v/vCompiledArtifactsRes/compileValidatedWorkspaceArtifacts
             match get /unassigned u64:0
                 case none: nop.
                 case some srUnassignedDeclSite/first:
-                    const s/fp
+                    immu s/fp
                         : Reason for fallback: fileIdx comes from
                         : filePaths.
                         unwrapOr
@@ -1491,13 +1490,13 @@ pub v/vCompiledArtifactsRes/compileValidatedWorkspaceArtifacts
                                 " (line "
                                 u64ToDecS field /first oneBasedLine:
                                 ") is missing ': @@dc l<id>'".
-    const srWorkspaceTypeDcs/tdcs buildWorkspaceTypeDcs /workspace.
-    const l/srCanonTypeDcEntry/allStructDcs field /tdcs structDcs:.
-    const l/srCanonTypeDcEntry/allNominalDcs field /tdcs nominalDcs:.
+    immu srWorkspaceTypeDcs/tdcs buildWorkspaceTypeDcs /workspace.
+    immu l/srCanonTypeDcEntry/allStructDcs field /tdcs structDcs:.
+    immu l/srCanonTypeDcEntry/allNominalDcs field /tdcs nominalDcs:.
     let buf/srCompiledDeclArtifact/out
         bufNew srCompiledDeclArtifact: u64:32.
     foreach srValidatedModule/vm: field /workspace modules:
-        const l/s/nsSegs
+        immu l/s/nsSegs
             match field field /vm module: } namespace:
                 case some l/s/segs: /segs.
                 case none:
@@ -1506,31 +1505,31 @@ pub v/vCompiledArtifactsRes/compileValidatedWorkspaceArtifacts
                             concat
                                 "Expected namespace segme"
                                 "nts on staged module".
-        const s/nsKey implode "//" /nsSegs.
-        const l/dc/fpToks
+        immu s/nsKey implode "//" /nsSegs.
+        immu l/dc/fpToks
             match encodeFilePathDcTokens /nsSegs
                 case ok l/dc/ft: /ft.
                 case err error/_e:
                     return
                         vCompiledArtifactsRes:err
                             cat "Invalid namespace path '" /nsKey "'".
-        const tup: b declRewriteMaps s }/mr
+        immu tup: b declRewriteMaps s }/mr
             buildModuleRewriteMaps /vm
                 /allStructDcs
                 /allNominalDcs
                 /nsKey.
         if not field /mr u32:0
             return vCompiledArtifactsRes:err field /mr u32:2.
-        const declRewriteMaps/maps field /mr u32:1.
-        const b/modIsSr field field /vm module: } isStageR:.
+        immu declRewriteMaps/maps field /mr u32:1.
+        immu b/modIsSr field field /vm module: } isStageR:.
         foreach srTopDecl/item: field field /vm module: } items:
             match /item
                 case comment srComment/_c: nop.
                 else
-                    const tup: s b b option/dc }/hdr
+                    immu tup: s b b option/dc }/hdr
                         extractDeclHeader /item.
-                    const option/dc/dcOpt field /hdr u32:3.
-                    const dc/itemDc
+                    immu option/dc/dcOpt field /hdr u32:3.
+                    immu dc/itemDc
                         match /dcOpt
                             case some dc/d: /d.
                             case none:
@@ -1542,9 +1541,9 @@ pub v/vCompiledArtifactsRes/compileValidatedWorkspaceArtifacts
                                             "::"
                                             field /hdr u32:0
                                             "'".
-                    const srTopDecl/rewritten
+                    immu srTopDecl/rewritten
                         rewriteTopDeclRefsToDc /item /maps.
-                    const tup: b srCompiledDeclArtifact s }/cr
+                    immu tup: b srCompiledDeclArtifact s }/cr
                         compileOneRewrittenDecl /rewritten
                             /itemDc
                             field /hdr u32:0
@@ -1625,7 +1624,7 @@ v/s/checkGraphCanonicalizerSelfTest
     test
         in
         out "ok"
-    const s/modASrc
+    immu s/modASrc
         cat
             "ns demo//ga./n"
             ": Boxed pair/n"
@@ -1639,7 +1638,7 @@ v/s/checkGraphCanonicalizerSelfTest
             "        out i32:10/n"
             "    if eq //n u32:0 } return //kBase./n"
             "    countdown wrapSub //n u32:1./n".
-    const s/modBSrc
+    immu s/modBSrc
         cat
             "ns demo//gb./n"
             "use demo//ga: boxPair kBase countdown }./n"
@@ -1648,9 +1647,8 @@ v/s/checkGraphCanonicalizerSelfTest
             concat
                 "    structNew boxPair: a: countdown //n "
                 "} b: //kBase }./n".
-    const l/s/paths
-        l/s: "impls//demo//ga.sr3" "impls//demo//gb.sr3" }.
-    const l/srWorkspaceInput/rawInputs
+    immu l/s/paths l/s: "impls//demo//ga.sr3" "impls//demo//gb.sr3" }.
+    immu l/srWorkspaceInput/rawInputs
         l/srWorkspaceInput:
             structNew srWorkspaceInput:
                 sourcePath: option/s:some "impls//demo//ga.sr3"
@@ -1661,11 +1659,11 @@ v/s/checkGraphCanonicalizerSelfTest
                 source: /modBSrc
             }
         }.
-    const srValidatedWorkspace/ws0
+    immu srValidatedWorkspace/ws0
         match parseAndValidateWorkspace /rawInputs
             case ok srValidatedWorkspace/w: /w.
             case err s/e: return cat "ws0: " /e.
-    const l/srUnassignedDeclSite/unassigned
+    immu l/srUnassignedDeclSite/unassigned
         match
             collectUnassignedAndValidateAssignedDcs /ws0 /paths false
             case ok l/srUnassignedDeclSite/u: /u.
@@ -1679,7 +1677,7 @@ v/s/checkGraphCanonicalizerSelfTest
     let buf/srLineDcInsertion/insB bufNew srLineDcInsertion: u64:1.
     let u128/nextId /systemRegionStart.
     foreach srUnassignedDeclSite/site: /unassigned
-        const srLineDcInsertion/ins
+        immu srLineDcInsertion/ins
             structNew srLineDcInsertion:
                 oneBasedLine: field /site oneBasedLine:
                 entityId: /nextId
@@ -1689,15 +1687,15 @@ v/s/checkGraphCanonicalizerSelfTest
         else
             bufPush /insB /ins.
         set /nextId wrapAdd /nextId u128:1.
-    const s/updA
+    immu s/updA
         match insertDcDirectivesIntoSource /modASrc bufFreeze /insA
             case ok s/s: /s.
             case err s/e: return cat "insA: " /e.
-    const s/updB
+    immu s/updB
         match insertDcDirectivesIntoSource /modBSrc bufFreeze /insB
             case ok s/s: /s.
             case err s/e: return cat "insB: " /e.
-    const srValidatedWorkspace/ws1
+    immu srValidatedWorkspace/ws1
         match
             parseAndValidateWorkspace
                 l/srWorkspaceInput:
@@ -1714,12 +1712,12 @@ v/s/checkGraphCanonicalizerSelfTest
                 }
             case ok srValidatedWorkspace/w: /w.
             case err s/e: return cat "ws1: " /e.
-    const l/srCompiledDeclArtifact/arts
+    immu l/srCompiledDeclArtifact/arts
         match compileValidatedWorkspaceArtifacts /ws1 /paths
             case ok l/srCompiledDeclArtifact/a: /a.
             case err s/e: return cat "compile: " /e.
     if ne len /arts } u64:4 } return "expected 4 compiled artifacts".
-    const srCompiledDeclArtifact/cdArt
+    immu srCompiledDeclArtifact/cdArt
         : Reason for fallback: len(arts) == 4 checked above.
         unwrapOr get /arts u64:2 } dummyArtifact.
     if not isSome field /cdArt testSuiteTokens:
@@ -1730,12 +1728,12 @@ v/s/checkGraphCanonicalizerSelfTest
                 field /cdArt decompTokens:
                 /dcEnclosingRoutine
         return "missing Dc 2242 self-recursion on countdown".
-    const srCompiledDeclArtifact/mbArt
+    immu srCompiledDeclArtifact/mbArt
         : Reason for fallback: len(arts) == 4 checked above.
         unwrapOr get /arts u64:3 } dummyArtifact.
-    const dc/boxDc dcFromU128 /systemRegionStart.
-    const dc/kBaseDc dcFromU128 wrapAdd /systemRegionStart u128:1.
-    const dc/cdDc dcFromU128 wrapAdd /systemRegionStart u128:2.
+    immu dc/boxDc dcFromU128 /systemRegionStart.
+    immu dc/kBaseDc dcFromU128 wrapAdd /systemRegionStart u128:1.
+    immu dc/cdDc dcFromU128 wrapAdd /systemRegionStart u128:2.
     if
         not
             and

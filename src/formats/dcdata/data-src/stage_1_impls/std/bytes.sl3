@@ -27,7 +27,7 @@ ns std/bytes.
 : `pos`.
 : @dc l8589978238
 v/b/matchesAt l/u8/input u64/pos l/u8/sep
-    const u64/sepLen len /sep.
+    immu u64/sepLen len /sep.
     let u64/k u64:0.
     while lt /k /sepLen
         if ne get /input add /pos /k } } get /sep /k } } return false.
@@ -62,20 +62,20 @@ pub v/l/l/u8/explode l/u8/sep l/u8/input
         out l/l/u8: }
         in b"" b"abc"
         out l/l/u8: b"a" b"b" b"c" }
-    const u64/sepLen len /sep.
-    const u64/inLen len /input.
+    immu u64/sepLen len /sep.
+    immu u64/inLen len /input.
     if eq /sepLen u64:0
-        const buf/l/u8/elems bufNew l/u8: /inLen.
+        immu buf/l/u8/elems bufNew l/u8: /inLen.
         let u64/idx u64:0.
         while lt /idx /inLen
             bufPush /elems slice /input /idx add /idx u64:1.
             set /idx add /idx u64:1.
         return bufFreeze /elems.
-    const buf/l/u8/outBuf bufNew l/u8: u64:4.
+    immu buf/l/u8/outBuf bufNew l/u8: u64:4.
     let u64/segStart u64:0.
     let u64/pos u64:0.
     if le /sepLen /inLen
-        const u64/limit sub /inLen /sepLen.
+        immu u64/limit sub /inLen /sepLen.
         while le /pos /limit
             if matchesAt /input /pos /sep
                 bufPush /outBuf slice /input /segStart /pos.
@@ -104,14 +104,14 @@ pub v/l/u8/implode l/u8/sep l/l/u8/parts
         out b"abcd"
         in b"--" l/l/u8: b"a" b"-b" }
         out b"a---b"
-    const u64/count len /parts.
+    immu u64/count len /parts.
     if eq /count u64:0 } return b"".
     let u64/total mul sub /count u64:1 } len /sep.
     let u64/i u64:0.
     while lt /i /count
         set /total add /total len get /parts /i.
         set /i add /i u64:1.
-    const buf/u8/outBuf bufNew u8: /total.
+    immu buf/u8/outBuf bufNew u8: /total.
     set /i u64:0.
     while lt /i /count
         if gt /i u64:0 } bufExtend /outBuf /sep.

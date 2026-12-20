@@ -21,7 +21,7 @@
 
 : StageL 3 core fixture (see src/formats/stagel/docs/sl3.md for full
 : specification). Exercises comments, "." / ";" terminators,
-: "}" -> "::", let/set/const, literals, lexical capture, and mutual
+: "}" -> "::", let/set/immu, literals, lexical capture, and mutual
 : tail calls.
 use std/bytes: explode implode }.
 use std/math: modStageLInternal truncRem }.
@@ -72,16 +72,16 @@ v/l/u8/roundTripBytes l/u8/sep l/u8/input
     test splits and rejoins case preserving byte slices
         in b"//" b"Abc//def\/n"
         out b"Abc//def\/n"
-    const l/l/u8/parts explode l/u8/sep l/u8/input.
+    immu l/l/u8/parts explode l/u8/sep l/u8/input.
     implode l/u8/sep l/l/u8/parts.
 
 : Uninitialized let must be definitely assigned via set before any
-: read; const is immutable.
+: read; immu is immutable.
 v/u32/definiteInit b/pickFirst u32/a u32/b
     test initializes in both branches before reading
         in false u32:3 u32:8
         out u32:18
-    const u32/bonus u32:10.
+    immu u32/bonus u32:10.
     let u32/chosen.
     if /pickFirst set /chosen /a } set /chosen /b.
     add /chosen /bonus.
@@ -95,7 +95,7 @@ v/u32/lexicalCapture u32/initial
     let u32/captured u32/initial.
     const v/u32/readCaptured } u32/captured.
     const v/u32/callFromSibling
-        const u32/callerLocal u32:99.
+        immu u32/callerLocal u32:99.
         readCaptured.
     set u32/captured u32:9.
     callFromSibling.

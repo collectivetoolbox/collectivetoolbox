@@ -105,32 +105,32 @@ pub v/tokStepRes/errStep dcs/src lexCur/startCur u64/endPos
 : Scans `&!name` or `&!mut name` starting at `startCur` (`'&'`).
 : @dc l8590008471
 v/tokStepRes/scanAmpSecret dcs/src lexCur/startCur
-    const u64/p2 wrapAdd field /startCur pos: } u64:2.
+    immu u64/p2 wrapAdd field /startCur pos: } u64:2.
     if not canStartEm3IdentAt /src /p2
         return
             errStep /src /startCur /p2 em3DiagKind:expectedIdentifier.
-    const identStep/id1
+    immu identStep/id1
         match scanEm3Ident /src /startCur /p2
             case err em3Diag/d: return tokStepRes:err /d.
             case ok identStep/s: /s.
     if eq len field /id1 name: } } u64:0
         return
             errStep /src /startCur /p2 em3DiagKind:expectedIdentifier.
-    const u64/after1 field /id1 nextPos:.
+    immu u64/after1 field /id1 nextPos:.
     if
         and
             eqIgnoreAsciiCase field /id1 name: } b"mut"
             hasHorizBefore /src wrapAdd /after1 u64:1
-        const lexCur/afterMut
+        immu lexCur/afterMut
             skipHoriz /src advanceCurTo /src /startCur /after1.
-        const u64/mp field /afterMut pos:.
+        immu u64/mp field /afterMut pos:.
         if not canStartEm3IdentAt /src /mp
             return
                 errStep /src
                     /startCur
                     /mp
                     em3DiagKind:expectedIdentifier.
-        const identStep/id2
+        immu identStep/id2
             match scanEm3Ident /src /startCur /mp
                 case err em3Diag/d: return tokStepRes:err /d.
                 case ok identStep/s: /s.
@@ -150,9 +150,9 @@ v/tokStepRes/scanAmpSecret dcs/src lexCur/startCur
 : Scans `&`, `&mut`, `&!`, `&!mut`, `&&`, `&'`, or tight/spaced `&`.
 : @dc l8590008472
 pub v/tokStepRes/scanAmpToken dcs/src lexCur/startCur b/prevTightIdent
-    const u64/p0 field /startCur pos:.
-    const u64/p1 wrapAdd /p0 u64:1.
-    const u128/u1 peekU /src /p1.
+    immu u64/p0 field /startCur pos:.
+    immu u64/p1 wrapAdd /p0 u64:1.
+    immu u128/u1 peekU /src /p1.
     if eq /u1 u128:38
         return
             okStep /src /startCur wrapAdd /p0 u64:2 } tokKind:andAnd.
@@ -164,25 +164,25 @@ pub v/tokStepRes/scanAmpToken dcs/src lexCur/startCur b/prevTightIdent
         return okStep /src /startCur /p1 tokKind:tightAmp.
     if not canStartEm3IdentAt /src /p1
         return okStep /src /startCur /p1 tokKind:spacedAmp.
-    const identStep/id
+    immu identStep/id
         match scanEm3Ident /src /startCur /p1
             case err em3Diag/d: return tokStepRes:err /d.
             case ok identStep/s: /s.
-    const u64/after field /id nextPos:.
+    immu u64/after field /id nextPos:.
     if
         and
             eqIgnoreAsciiCase field /id name: } b"mut"
             hasHorizBefore /src wrapAdd /after u64:1
-        const lexCur/afterMut
+        immu lexCur/afterMut
             skipHoriz /src advanceCurTo /src /startCur /after.
-        const u64/mp field /afterMut pos:.
+        immu u64/mp field /afterMut pos:.
         if not canStartEm3IdentAt /src /mp
             return
                 errStep /src
                     /startCur
                     /mp
                     em3DiagKind:expectedIdentifier.
-        const identStep/id2
+        immu identStep/id2
             match scanEm3Ident /src /startCur /mp
                 case err em3Diag/d: return tokStepRes:err /d.
                 case ok identStep/s: /s.
@@ -199,10 +199,10 @@ pub v/tokStepRes/scanAmpToken dcs/src lexCur/startCur b/prevTightIdent
 : Scans `.`, `..`, `..=`, `...`, `...^`, tight `.`, or spaced ` . `.
 : @dc l8590008473
 pub v/tokStepRes/scanDotToken dcs/src lexCur/startCur b/spBefore
-    const u64/p0 field /startCur pos:.
-    const u128/u1 peekU /src wrapAdd /p0 u64:1.
-    const u128/u2 peekU /src wrapAdd /p0 u64:2.
-    const u128/u3 peekU /src wrapAdd /p0 u64:3.
+    immu u64/p0 field /startCur pos:.
+    immu u128/u1 peekU /src wrapAdd /p0 u64:1.
+    immu u128/u2 peekU /src wrapAdd /p0 u64:2.
+    immu u128/u3 peekU /src wrapAdd /p0 u64:3.
     if and eq /u1 u128:46 } eq /u2 u128:46
         if eq /u3 u128:94
             okStep /src
@@ -223,10 +223,10 @@ pub v/tokStepRes/scanDotToken dcs/src lexCur/startCur b/spBefore
         else
             okStep /src /startCur wrapAdd /p0 u64:2 } tokKind:dotDot.
     else
-        const u64/p1 wrapAdd /p0 u64:1.
-        const b/spAfter hasSpaceOrEndAt /src /p1.
-        const b/identAfter canStartEm3IdentAt /src /p1.
-        const tokKind/k
+        immu u64/p1 wrapAdd /p0 u64:1.
+        immu b/spAfter hasSpaceOrEndAt /src /p1.
+        immu b/identAfter canStartEm3IdentAt /src /p1.
+        immu tokKind/k
             if and /spBefore /spAfter
                 tokKind:spacedDot.
             elif and not /spBefore } /identAfter
@@ -239,11 +239,11 @@ pub v/tokStepRes/scanDotToken dcs/src lexCur/startCur b/spBefore
 : @dc l8590008474
 pub v/tokStepRes/scanSlashToken dcs/src lexCur/startCur b/spBefore
         b/atLineStart b/prevTightIdent
-    const u64/p0 field /startCur pos:.
-    const u64/p1 wrapAdd /p0 u64:1.
-    const u64/p2 wrapAdd /p0 u64:2.
-    const u128/u1 peekU /src /p1.
-    const u128/u2 peekU /src /p2.
+    immu u64/p0 field /startCur pos:.
+    immu u64/p1 wrapAdd /p0 u64:1.
+    immu u64/p2 wrapAdd /p0 u64:2.
+    immu u128/u1 peekU /src /p1.
+    immu u128/u2 peekU /src /p2.
     if eq /u1 u128:47
         if eq /u2 u128:33
             tokStepRes:ok
@@ -268,9 +268,9 @@ pub v/tokStepRes/scanSlashToken dcs/src lexCur/startCur b/spBefore
     elif and /spBefore and eq /u1 u128:63 } hasSpaceOrEndAt /src /p2
         okStep /src /startCur /p2 tokKind:spacedDivProp.
     else
-        const b/identNext canStartEm3IdentAt /src /p1.
+        immu b/identNext canStartEm3IdentAt /src /p1.
         if and not /prevTightIdent } /identNext
-            const identStep/id
+            immu identStep/id
                 match scanEm3Ident /src /startCur /p1
                     case err em3Diag/d: return tokStepRes:err /d.
                     case ok identStep/s: /s.
@@ -289,11 +289,11 @@ pub v/tokStepRes/scanSlashToken dcs/src lexCur/startCur b/spBefore
 : `=>`, `=~`, `!`, `!=`, `!~`, `<`, `<=`, `<-`, `>`, `>=`).
 : @dc l8590008475
 v/option/tokStepRes/tryScanRelOrArrow dcs/src lexCur/startCur
-    const u64/p0 field /startCur pos:.
-    const u64/p1 wrapAdd /p0 u64:1.
-    const u64/p2 wrapAdd /p0 u64:2.
-    const u128/u0 peekU /src /p0.
-    const u128/u1 peekU /src /p1.
+    immu u64/p0 field /startCur pos:.
+    immu u64/p1 wrapAdd /p0 u64:1.
+    immu u64/p2 wrapAdd /p0 u64:2.
+    immu u128/u0 peekU /src /p0.
+    immu u128/u1 peekU /src /p1.
     if eq /u0 u128:61
         if eq /u1 u128:62
             return
@@ -355,14 +355,14 @@ v/option/tokStepRes/tryScanRelOrArrow dcs/src lexCur/startCur
 : @dc l8590008476
 v/option/tokStepRes/tryScanArithOrBit dcs/src lexCur/startCur
         b/spBefore
-    const u64/p0 field /startCur pos:.
-    const u64/p1 wrapAdd /p0 u64:1.
-    const u64/p2 wrapAdd /p0 u64:2.
-    const u64/p3 wrapAdd /p0 u64:3.
-    const u128/u0 peekU /src /p0.
-    const u128/u1 peekU /src /p1.
-    const u128/u2 peekU /src /p2.
-    const u128/u3 peekU /src /p3.
+    immu u64/p0 field /startCur pos:.
+    immu u64/p1 wrapAdd /p0 u64:1.
+    immu u64/p2 wrapAdd /p0 u64:2.
+    immu u64/p3 wrapAdd /p0 u64:3.
+    immu u128/u0 peekU /src /p0.
+    immu u128/u1 peekU /src /p1.
+    immu u128/u2 peekU /src /p2.
+    immu u128/u3 peekU /src /p3.
     if eq /u0 u128:43
         return
             option/tokStepRes:some
@@ -386,7 +386,7 @@ v/option/tokStepRes/tryScanArithOrBit dcs/src lexCur/startCur
                 option/tokStepRes:some
                     okStep /src /startCur /p2 tokKind:minusProp.
         else
-            const b/negDig
+            immu b/negDig
                 match get /src /p1
                     case some dc/dg:
                         and
@@ -398,7 +398,7 @@ v/option/tokStepRes/tryScanArithOrBit dcs/src lexCur/startCur
                     option/tokStepRes:some
                         scanEm3Number /src /startCur /p1 true u32:0.
             else
-                const tokKind/mk
+                immu tokKind/mk
                     if hasSpaceOrEndAt /src /p1
                         tokKind:minus.
                     else
@@ -466,12 +466,12 @@ v/option/tokStepRes/tryScanArithOrBit dcs/src lexCur/startCur
 : dispatches to relational/arithmetic operator helpers.
 : @dc l8590008477
 pub v/tokStepRes/scanDelimOrSym dcs/src lexCur/startCur b/spBefore
-    const u64/p0 field /startCur pos:.
-    const u64/p1 wrapAdd /p0 u64:1.
-    const u64/p2 wrapAdd /p0 u64:2.
-    const u128/u0 peekU /src /p0.
-    const u128/u1 peekU /src /p1.
-    const u128/u2 peekU /src /p2.
+    immu u64/p0 field /startCur pos:.
+    immu u64/p1 wrapAdd /p0 u64:1.
+    immu u64/p2 wrapAdd /p0 u64:2.
+    immu u128/u0 peekU /src /p0.
+    immu u128/u1 peekU /src /p1.
+    immu u128/u2 peekU /src /p2.
     if eq /u0 u128:40
         return okStep /src /startCur /p1 tokKind:lParen.
     if eq /u0 u128:41

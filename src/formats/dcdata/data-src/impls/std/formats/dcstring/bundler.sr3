@@ -108,22 +108,22 @@ v/b/hasSlStratumForNs l/bundledMod/mods l/u8/nsKey
 : Builds the inter-module dependency adjacency list for `mods`.
 : @dc l8589993419
 v/l/l/u64/buildModDepAdj l/bundledMod/mods
-    const u64/n len /mods.
+    immu u64/n len /mods.
     let buf/l/dcOwner/ownerBuckets bufNew l/dcOwner: u64:64.
-    const l/dcOwner/emptyOwners l/dcOwner: }.
+    immu l/dcOwner/emptyOwners l/dcOwner: }.
     let u64/bi u64:0.
     while lt /bi u64:64
         bufPush /ownerBuckets /emptyOwners.
         set /bi wrapAdd /bi u64:1.
     let u64/mi u64:0.
     while lt /mi /n
-        const bundledMod/m
+        immu bundledMod/m
             match get /mods /mi
                 case some bundledMod/bm: /bm.
                 case none: break.
         foreach u128/ld: field /m localDcs:
-            const u64/bIdx u128Bucket64 /ld.
-            const l/dcOwner/oldB
+            immu u64/bIdx u128Bucket64 /ld.
+            immu l/dcOwner/oldB
                 match get /ownerBuckets /bIdx
                     case some l/dcOwner/xs: /xs.
                     case none: l/dcOwner: }.
@@ -135,11 +135,11 @@ v/l/l/u64/buildModDepAdj l/bundledMod/mods
                 case ok: nop.
                 case err error/_e: nop.
         set /mi wrapAdd /mi u64:1.
-    const l/l/dcOwner/owners bufFreeze /ownerBuckets.
+    immu l/l/dcOwner/owners bufFreeze /ownerBuckets.
     let buf/l/u64/adj bufNew l/u64: /n.
     let u64/i u64:0.
     while lt /i /n
-        const bundledMod/modI
+        immu bundledMod/modI
             match get /mods /i
                 case some bundledMod/m: /m.
                 case none: break.
@@ -152,7 +152,7 @@ v/l/l/u64/buildModDepAdj l/bundledMod/mods
             let u64/j u64:0.
             while lt /j /n
                 if ne /i /j
-                    const bundledMod/modJ
+                    immu bundledMod/modJ
                         match get /mods /j
                             case some bundledMod/m: /m.
                             case none: break.
@@ -182,7 +182,7 @@ v/l/l/u64/buildModDepAdj l/bundledMod/mods
                                             field /modJ nsKey:
                             set /nsDep true.
                     if /nsDep
-                        const b/already
+                        immu b/already
                             match get /hasEdge /j
                                 case some b/b: /b.
                                 case none: true.
@@ -193,8 +193,8 @@ v/l/l/u64/buildModDepAdj l/bundledMod/mods
                             bufPush /edges /j.
                 set /j wrapAdd /j u64:1.
         foreach u128/rd: field /modI refDcs:
-            const u64/bIdx u128Bucket64 /rd.
-            const l/dcOwner/bucket
+            immu u64/bIdx u128Bucket64 /rd.
+            immu l/dcOwner/bucket
                 match get /owners /bIdx
                     case some l/dcOwner/xs: /xs.
                     case none: l/dcOwner: }.
@@ -209,8 +209,8 @@ v/l/l/u64/buildModDepAdj l/bundledMod/mods
             if /isLocal continue.
             foreach dcOwner/ow: /bucket
                 if eq field /ow id: } /rd
-                    const u64/j field /ow modIdx:.
-                    const b/already
+                    immu u64/j field /ow modIdx:.
+                    immu b/already
                         match get /hasEdge /j
                             case some b/b: /b.
                             case none: true.
@@ -280,16 +280,16 @@ v/bundledMod/mergeBundledModGroup bundledMod/base l/bundledMod/extras
 : Renders sorted declaration items into a module body token list.
 : @dc l8589993421
 v/l/dc/renderDeclListBody l/graphDeclItem/items l/l/u128/extRefSet
-    const l/graphDeclItem/sorted sortGraphDeclItems /items.
+    immu l/graphDeclItem/sorted sortGraphDeclItems /items.
     let buf/dc/out bufNew dc: u64:128.
     foreach graphDeclItem/it: /sorted
-        const b/flipPub
+        immu b/flipPub
             and
                 not field /it wasPub:
                 and
                     not field /it hasBuf:
                     u128SetContains /extRefSet field /it subjId:.
-        const l/dc/dtok
+        immu l/dc/dtok
             if /flipPub
                 flipDeclTokensPub field /it declTokens:.
             else
@@ -307,8 +307,8 @@ v/tup: capClient b l/dc b l/u8 l/bundledMod }/resolveRefDcDep
     if u128SetContains /knownLocalSet /refU
         return
             tupNew: /curCli true l/dc: } false b"" l/bundledMod: } }.
-    const dc/refDc dcFromU128 /refU.
-    const resolveNsSegsRes/nres resolveEntityNamespace /curCli /refDc.
+    immu dc/refDc dcFromU128 /refU.
+    immu resolveNsSegsRes/nres resolveEntityNamespace /curCli /refDc.
     set /curCli field /nres cli:.
     if not field /nres ok:
         return
@@ -324,7 +324,7 @@ v/tup: capClient b l/dc b l/u8 l/bundledMod }/resolveRefDcDep
                 joinNsSegs field /nres segs:
                 l/bundledMod: }
             }.
-    const capOptNodeRes/dnr
+    immu capOptNodeRes/dnr
         resolveStageLOrRDecomp /curCli /refDc /allowStager.
     set /curCli field /dnr cli:.
     if eq field /dnr tag: } u8:2
@@ -338,7 +338,7 @@ v/tup: capClient b l/dc b l/u8 l/bundledMod }/resolveRefDcDep
         return
             tupNew: /curCli true l/dc: } false b"" l/bundledMod: } }.
     let l/dc/depEntryToks field /dnr payload:.
-    const l/dc/depStripped stripLeadingComments /depEntryToks.
+    immu l/dc/depStripped stripLeadingComments /depEntryToks.
     if
         and
             gt len /depStripped } u64:0
@@ -348,7 +348,7 @@ v/tup: capClient b l/dc b l/u8 l/bundledMod }/resolveRefDcDep
         let b/depPub not isSysRegionId /refU.
         let l/u8/depIdent b"".
         if isSysRegionId /refU
-            const capOptNodeRes/selfRaw queryNodeRaw /curCli /refU.
+            immu capOptNodeRes/selfRaw queryNodeRaw /curCli /refU.
             set /curCli field /selfRaw cli:.
             if eq field /selfRaw tag: } u8:2
                 return
@@ -358,7 +358,7 @@ v/tup: capClient b l/dc b l/u8 l/bundledMod }/resolveRefDcDep
                         false b"" l/bundledMod: }
                     }.
             if eq field /selfRaw tag: } u8:1
-                const l/dc/srSt
+                immu l/dc/srSt
                     stripLeadingComments field /selfRaw payload:.
                 if
                     and
@@ -368,7 +368,7 @@ v/tup: capClient b l/dc b l/u8 l/bundledMod }/resolveRefDcDep
                             dcShortId /dcBeginRoutine
                     set /depPub true.
             if not /depPub
-                const capRawBytesRes/pir
+                immu capRawBytesRes/pir
                     resolveEntityProgIdentAscii /curCli /refDc.
                 set /curCli field /pir cli:.
                 if not field /pir ok:
@@ -384,7 +384,7 @@ v/tup: capClient b l/dc b l/u8 l/bundledMod }/resolveRefDcDep
                 /depPub
                 /depIdent
                 /depEntryToks.
-    const tup: b l/graphDeclItem }/unp
+    immu tup: b l/graphDeclItem }/unp
         unpackGraphEntryTokens /refDc
             /refU
             /depEntryToks
@@ -399,7 +399,7 @@ v/tup: capClient b l/dc b l/u8 l/bundledMod }/resolveRefDcDep
         let buf/u8/sNameBuf bufNew u8: u64:24.
         bufExtend /sNameBuf b"$graph_dc_".
         bufExtend /sNameBuf formatDcShorthandAscii /refDc.
-        const l/u8/sName bufFreeze /sNameBuf.
+        immu l/u8/sName bufFreeze /sNameBuf.
         bufPush /syns
             structNew bundledMod:
                 isStager: field /it isStager:
@@ -460,14 +460,14 @@ v/tup: loadNsRes l/l/u128 }/collectTransitiveDepMods capClient/cli
     let u64/dcIdx u64:0.
     while or lt /nsIdx len /nsQueue } } lt /dcIdx len /dcQueue
         while lt /nsIdx len /nsQueue
-            const l/u8/nsKey
+            immu l/u8/nsKey
                 match get /nsQueue /nsIdx
                     case some l/u8/k: /k.
                     case none: break.
             set /nsIdx wrapAdd /nsIdx u64:1.
             if listContainsU8Seq /loadedNs /nsKey } continue.
             set /loadedNs appendUniqueU8Seq /loadedNs /nsKey.
-            const loadNsRes/lnr
+            immu loadNsRes/lnr
                 loadNamespaceModules /curCli
                     splitNsKey /nsKey
                     /allowStager.
@@ -503,12 +503,12 @@ v/tup: loadNsRes l/l/u128 }/collectTransitiveDepMods capClient/cli
                             u128SetInsert /enqueuedDcSet /rd.
                         bufPush /dcQueue /rd.
         if lt /dcIdx len /dcQueue
-            const u128/refU
+            immu u128/refU
                 match get /dcQueue /dcIdx
                     case some u128/v: /v.
                     case none: u128:0.
             set /dcIdx wrapAdd /dcIdx u64:1.
-            const tup: capClient b l/dc b l/u8 l/bundledMod }/sr
+            immu tup: capClient b l/dc b l/u8 l/bundledMod }/sr
                 resolveRefDcDep /curCli
                     /refU
                     /allowStager
@@ -526,7 +526,7 @@ v/tup: loadNsRes l/l/u128 }/collectTransitiveDepMods capClient/cli
                         /callerLocalSet
                     }.
             if field /sr u32:3
-                const l/u8/uk field /sr u32:4.
+                immu l/u8/uk field /sr u32:4.
                 if not listContainsU8Seq /enqueuedNs /uk
                     set /enqueuedNs appendUniqueU8Seq /enqueuedNs /uk.
                     bufPush /nsQueue /uk.
@@ -562,7 +562,7 @@ v/tup: loadNsRes l/l/u128 }/collectTransitiveDepMods capClient/cli
 : @dc l8590005231
 v/l/b/computeCallerReachedHelpers l/bundledMod/callerMods
         l/l/u128/callerLocalSet l/bundledMod/depList l/l/u64/p1Adj
-    const u64/nd len /depList.
+    immu u64/nd len /depList.
     let buf/b/reachedByCaller bufFill false /nd.
     let buf/u64/rcQ bufNew u64: /nd.
     foreach bundledMod/cm: /callerMods
@@ -570,7 +570,7 @@ v/l/b/computeCallerReachedHelpers l/bundledMod/callerMods
             if not u128SetContains /callerLocalSet /rd
                 let u64/j u64:0.
                 while lt /j /nd
-                    const bundledMod/dj
+                    immu bundledMod/dj
                         match get /depList /j
                             case some bundledMod/m: /m.
                             case none: break.
@@ -578,7 +578,7 @@ v/l/b/computeCallerReachedHelpers l/bundledMod/callerMods
                         and
                             not field /dj isAnchor:
                             modDefinesAnyDc /dj /rd
-                        const b/wasR
+                        immu b/wasR
                             match get /reachedByCaller /j
                                 case some b/b: /b.
                                 case none: true.
@@ -590,7 +590,7 @@ v/l/b/computeCallerReachedHelpers l/bundledMod/callerMods
                     set /j wrapAdd /j u64:1.
     let u64/rci u64:0.
     while lt /rci len /rcQ
-        const u64/ru
+        immu u64/ru
             match get /rcQ /rci
                 case some u64/v: /v.
                 case none: break.
@@ -598,12 +598,12 @@ v/l/b/computeCallerReachedHelpers l/bundledMod/callerMods
         match get /p1Adj /ru
             case some l/u64/nbs:
                 foreach u64/nv: /nbs
-                    const b/anc
+                    immu b/anc
                         match get /depList /nv
                             case some bundledMod/m:
                                 field /m isAnchor:.
                             case none: true.
-                    const b/seenR
+                    immu b/seenR
                         match get /reachedByCaller /nv
                             case some b/b: /b.
                             case none: true.
@@ -626,11 +626,11 @@ v/l/u64/findAnchorReachableHelpers u64/ai u64/nd l/bundledMod/depList
     match get /p1Adj /ai
         case some l/u64/anbs:
             foreach u64/nv: /anbs
-                const b/anc
+                immu b/anc
                     match get /depList /nv
                         case some bundledMod/m: field /m isAnchor:.
                         case none: true.
-                const b/hs
+                immu b/hs
                     match get /hSeen /nv
                         case some b/b: /b.
                         case none: true.
@@ -642,7 +642,7 @@ v/l/u64/findAnchorReachableHelpers u64/ai u64/nd l/bundledMod/depList
         case none: nop.
     let u64/hqi u64:0.
     while lt /hqi len /hq
-        const u64/hu
+        immu u64/hu
             match get /hq /hqi
                 case some u64/v: /v.
                 case none: break.
@@ -650,12 +650,12 @@ v/l/u64/findAnchorReachableHelpers u64/ai u64/nd l/bundledMod/depList
         match get /p1Adj /hu
             case some l/u64/hnbs:
                 foreach u64/nv: /hnbs
-                    const b/anc
+                    immu b/anc
                         match get /depList /nv
                             case some bundledMod/m:
                                 field /m isAnchor:.
                             case none: true.
-                    const b/hs
+                    immu b/hs
                         match get /hSeen /nv
                             case some b/b: /b.
                             case none: true.
@@ -671,7 +671,7 @@ v/l/u64/findAnchorReachableHelpers u64/ai u64/nd l/bundledMod/depList
 : @dc l8590028884
 v/bundledMod/buildNsStratumBundledMod l/u8/nsKey l/l/u8/segs b/isSr
         l/graphDeclItem/rawItems
-    const l/graphDeclItem/sorted sortGraphDeclItems /rawItems.
+    immu l/graphDeclItem/sorted sortGraphDeclItems /rawItems.
     let buf/dc/uToks bufNew dc: u64:16.
     let buf/u128/locs bufNew u128: u64:16.
     let buf/u128/refs bufNew u128: u64:32.
@@ -684,7 +684,7 @@ v/bundledMod/buildNsStratumBundledMod l/u8/nsKey l/l/u8/segs b/isSr
         bufExtend /locs field /it localDcs:.
         bufExtend /refs field /it refDcs:.
         if field /it hasBuf: } set /anyBuf true.
-    const l/dc/dedupUses extractTopUseItems bufFreeze /uToks } /nsKey.
+    immu l/dc/dedupUses extractTopUseItems bufFreeze /uToks } /nsKey.
     structNew bundledMod:
         isStager: /isSr
         isCaller: false
@@ -720,7 +720,7 @@ v/l/bundledMod/propagateTransitiveStagerDecls l/bundledMod/depList
         set /changed false.
         foreach bundledMod/m: /depList
             foreach graphDeclItem/it: field /m items:
-                const u128/sid field /it subjId:.
+                immu u128/sid field /it subjId:.
                 if
                     and
                         not field /it hasBuf:
@@ -735,12 +735,12 @@ v/l/bundledMod/propagateTransitiveStagerDecls l/bundledMod/depList
                         set /changed true.
                         set /anyPromoted true.
     if not /anyPromoted } return /depList.
-    const u64/n len /depList.
+    immu u64/n len /depList.
     let buf/b/consumedSr bufFill false /n.
     let buf/bundledMod/out bufNew bundledMod: /n.
     let u64/i u64:0.
     while lt /i /n
-        const b/skipI
+        immu b/skipI
             match get /consumedSr /i
                 case some b/b: /b.
                 case none: false.
@@ -822,9 +822,9 @@ v/l/bundledMod/propagateTransitiveStagerDecls l/bundledMod/depList
 : @dc l8590005233
 v/l/bundledMod/absorbPrivateGraphHelpers l/bundledMod/callerMods
         l/l/u128/callerLocalSet l/bundledMod/depList
-    const u64/nd len /depList.
-    const l/l/u64/p1Adj buildModDepAdj /depList.
-    const l/b/reachedByCaller
+    immu u64/nd len /depList.
+    immu l/l/u64/p1Adj buildModDepAdj /depList.
+    immu l/b/reachedByCaller
         computeCallerReachedHelpers /callerMods
             /callerLocalSet
             /depList
@@ -833,14 +833,14 @@ v/l/bundledMod/absorbPrivateGraphHelpers l/bundledMod/callerMods
     let buf/u64/soleOwner bufFill u64:18446744073709551615 /nd.
     let u64/ai u64:0.
     while lt /ai /nd
-        const b/aIsAnc
+        immu b/aIsAnc
             match get /depList /ai
                 case some bundledMod/m: field /m isAnchor:.
                 case none: false.
         if /aIsAnc
             foreach u64/hu:
                 findAnchorReachableHelpers /ai /nd /depList /p1Adj
-                const u64/oc
+                immu u64/oc
                     match get /ownerCount /hu
                         case some u64/v: /v.
                         case none: u64:0.
@@ -856,19 +856,19 @@ v/l/bundledMod/absorbPrivateGraphHelpers l/bundledMod/callerMods
     let buf/b/removed bufFill false /nd.
     let u64/hi u64:0.
     while lt /hi /nd
-        const bundledMod/hm
+        immu bundledMod/hm
             match get /depList /hi
                 case some bundledMod/m: /m.
                 case none: break.
-        const b/rByCaller
+        immu b/rByCaller
             match get /reachedByCaller /hi
                 case some b/b: /b.
                 case none: true.
-        const u64/oc
+        immu u64/oc
             match get /ownerCount /hi
                 case some u64/v: /v.
                 case none: u64:0.
-        const u64/so
+        immu u64/so
             match get /soleOwner /hi
                 case some u64/v: /v.
                 case none: u64:18446744073709551615.
@@ -878,7 +878,7 @@ v/l/bundledMod/absorbPrivateGraphHelpers l/bundledMod/callerMods
                 and
                     not /rByCaller
                     and eq /oc u64:1 } ne /so u64:18446744073709551615
-            const b/sameDialect
+            immu b/sameDialect
                 match get /depList /so
                     case some bundledMod/am:
                         eq field /am isStager: } field /hm isStager:.
@@ -894,19 +894,19 @@ v/l/bundledMod/absorbPrivateGraphHelpers l/bundledMod/callerMods
     let buf/bundledMod/postModsBuf bufNew bundledMod: /nd.
     let u64/pa u64:0.
     while lt /pa /nd
-        const b/rem
+        immu b/rem
             match get /removed /pa
                 case some b/b: /b.
                 case none: true.
         if not /rem
-            const bundledMod/am
+            immu bundledMod/am
                 match get /depList /pa
                     case some bundledMod/m: /m.
                     case none: break.
             let buf/bundledMod/extras bufNew bundledMod: u64:4.
             let u64/ph u64:0.
             while lt /ph /nd
-                const u64/dstA
+                immu u64/dstA
                     match get /absorbedInto /ph
                         case some u64/v: /v.
                         case none: u64:18446744073709551615.
@@ -927,8 +927,8 @@ v/l/bundledMod/absorbPrivateGraphHelpers l/bundledMod/callerMods
 : `postMods`.
 : @dc l8590005234
 v/l/l/b/computeModReachMatrix l/bundledMod/postMods
-    const u64/pn len /postMods.
-    const l/l/u64/p2Adj buildModDepAdj /postMods.
+    immu u64/pn len /postMods.
+    immu l/l/u64/p2Adj buildModDepAdj /postMods.
     let buf/l/b/reachBuf bufNew l/b: /pn.
     let u64/rs u64:0.
     while lt /rs /pn
@@ -940,7 +940,7 @@ v/l/l/b/computeModReachMatrix l/bundledMod/postMods
         bufPush /rq /rs.
         let u64/rqi u64:0.
         while lt /rqi len /rq
-            const u64/ru
+            immu u64/ru
                 match get /rq /rqi
                     case some u64/v: /v.
                     case none: break.
@@ -948,7 +948,7 @@ v/l/l/b/computeModReachMatrix l/bundledMod/postMods
             match get /p2Adj /ru
                 case some l/u64/rnbs:
                     foreach u64/nv: /rnbs
-                        const b/alr
+                        immu b/alr
                             match get /vis /nv
                                 case some b/b: /b.
                                 case none: true.
@@ -967,40 +967,40 @@ v/l/l/b/computeModReachMatrix l/bundledMod/postMods
 : real namespace per SCC).
 : @dc l8590005235
 v/l/bundledMod/condenseBundledModSccs l/bundledMod/postMods
-    const u64/pn len /postMods.
-    const l/l/b/reachMat computeModReachMatrix /postMods.
+    immu u64/pn len /postMods.
+    immu l/l/b/reachMat computeModReachMatrix /postMods.
     let buf/b/sccDone bufFill false /pn.
     let buf/bundledMod/finalBuf bufNew bundledMod: /pn.
     let u64/su u64:0.
     while lt /su /pn
-        const b/sd
+        immu b/sd
             match get /sccDone /su
                 case some b/b: /b.
                 case none: true.
         if /sd
             set /su wrapAdd /su u64:1.
             continue.
-        const l/b/rowU
+        immu l/b/rowU
             match get /reachMat /su
                 case some l/b/r: /r.
                 case none: l/b: }.
         let buf/u64/comp bufNew u64: u64:4.
         let u64/sv /su.
         while lt /sv /pn
-            const b/svd
+            immu b/svd
                 match get /sccDone /sv
                     case some b/b: /b.
                     case none: true.
             if not /svd
-                const b/uToV
+                immu b/uToV
                     match get /rowU /sv
                         case some b/b: /b.
                         case none: false.
-                const l/b/rowV
+                immu l/b/rowV
                     match get /reachMat /sv
                         case some l/b/r: /r.
                         case none: l/b: }.
-                const b/vToU
+                immu b/vToU
                     match get /rowV /su
                         case some b/b: /b.
                         case none: false.
@@ -1010,7 +1010,7 @@ v/l/bundledMod/condenseBundledModSccs l/bundledMod/postMods
                         case err error/_e: nop.
                     bufPush /comp /sv.
             set /sv wrapAdd /sv u64:1.
-        const l/u64/compList bufFreeze /comp.
+        immu l/u64/compList bufFreeze /comp.
         if eq len /compList } u64:1
             match get /postMods /su
                 case some bundledMod/m: bufPush /finalBuf /m.
@@ -1069,7 +1069,7 @@ v/l/bundledMod/condenseBundledModSccs l/bundledMod/postMods
 : @dc l8590005236
 v/l/l/u128/recordModExternalRefs bundledMod/m l/l/u128/extRefSetIn
     let l/l/u128/extRefSet /extRefSetIn.
-    const l/u128/locs field /m localDcs:.
+    immu l/u128/locs field /m localDcs:.
     if gt len /locs } u64:8
         let l/l/u128/locSet emptyU128Set.
         foreach u128/ld: /locs
@@ -1089,7 +1089,7 @@ v/l/l/u128/recordModExternalRefs bundledMod/m l/l/u128/extRefSetIn
 v/b/hasEarlierSameNsMod l/bundledMod/allMods u64/start u64/end l/u8/ns
     let u64/p /start.
     while lt /p /end
-        const b/pMatch
+        immu b/pMatch
             match get /allMods /p
                 case some bundledMod/mp:
                     u8ListEq /ns field /mp nsKey:.
@@ -1105,11 +1105,11 @@ v/b/shouldKeepCallerModEmitEdge l/bundledMod/allMods u64/dCount u64/i
         l/u8/nsI l/u128/refsI u64/e
     if lt /e /i } return true.
     if eq /e /i } return false.
-    const l/u8/nsE
+    immu l/u8/nsE
         match get /allMods /e
             case some bundledMod/me: field /me nsKey:.
             case none: b"".
-    const l/u128/locsE
+    immu l/u128/locsE
         match get /allMods /e
             case some bundledMod/me: field /me localDcs:.
             case none: l/u128: }.
@@ -1130,11 +1130,11 @@ v/b/shouldKeepCallerModEmitEdge l/bundledMod/allMods u64/dCount u64/i
 : @dc l8590029531
 v/l/l/u64/buildCombinedEmitDepAdj l/bundledMod/depsList
         l/bundledMod/callerMods l/bundledMod/allMods
-    const u64/dCount len /depsList.
-    const u64/mCount len /allMods.
-    const l/l/u64/rawAdj buildModDepAdj /allMods.
+    immu u64/dCount len /depsList.
+    immu u64/mCount len /allMods.
+    immu l/l/u64/rawAdj buildModDepAdj /allMods.
     if eq /mCount u64:0 } return /rawAdj.
-    const u64/lastIdx wrapSub /mCount u64:1.
+    immu u64/lastIdx wrapSub /mCount u64:1.
     let b/lastHasDeps false.
     let u64/di u64:0.
     while lt /di /dCount
@@ -1157,11 +1157,11 @@ v/l/l/u64/buildCombinedEmitDepAdj l/bundledMod/depsList
         else
             let buf/b/seen bufFill false /mCount.
             let buf/u64/ebuf bufNew u64: u64:8.
-            const l/u8/nsI
+            immu l/u8/nsI
                 match get /allMods /i
                     case some bundledMod/mi: field /mi nsKey:.
                     case none: b"".
-            const l/u128/refsI
+            immu l/u128/refsI
                 match get /allMods /i
                     case some bundledMod/mi: field /mi refDcs:.
                     case none: l/u128: }.
@@ -1183,12 +1183,12 @@ v/l/l/u64/buildCombinedEmitDepAdj l/bundledMod/depsList
             if gt len /nsI } u64:0
                 let u64/k /dCount.
                 while lt /k /i
-                    const b/alr
+                    immu b/alr
                         match get /seen /k
                             case some b/b: /b.
                             case none: true.
                     if not /alr
-                        const b/sameNs
+                        immu b/sameNs
                             match get /allMods /k
                                 case some bundledMod/mk:
                                     u8ListEq /nsI field /mk nsKey:.
@@ -1202,7 +1202,7 @@ v/l/l/u64/buildCombinedEmitDepAdj l/bundledMod/depsList
             if and eq /i /lastIdx } not /lastHasDeps
                 let u64/k u64:0.
                 while lt /k /lastIdx
-                    const b/alr
+                    immu b/alr
                         match get /seen /k
                             case some b/b: /b.
                             case none: true.
@@ -1229,13 +1229,13 @@ v/l/dc/renderAndTopoEmitBundledMods l/bundledMod/callerMods
         set /extRefSet recordModExternalRefs /fm /extRefSet.
     let buf/bundledMod/rendered bufNew bundledMod: len /finalMods.
     foreach bundledMod/fm: /finalMods
-        const l/dc/usesToks
+        immu l/dc/usesToks
             extractTopUseItems
                 field /fm useTokens:
                 field /fm nsKey:.
-        const l/dc/bodyToks
+        immu l/dc/bodyToks
             renderDeclListBody field /fm items: } /extRefSet.
-        const l/dc/modToks
+        immu l/dc/modToks
             buildSyntheticModuleTokens
                 field /fm isStager:
                 true
@@ -1244,9 +1244,9 @@ v/l/dc/renderAndTopoEmitBundledMods l/bundledMod/callerMods
                 /bodyToks.
         bufPush /rendered
             with with /fm useTokens: /usesToks } tokens: /modToks.
-    const l/bundledMod/depsList bufFreeze /rendered.
-    const b/multiCaller gt len /callerMods } u64:1.
-    const l/bundledMod/emitList
+    immu l/bundledMod/depsList bufFreeze /rendered.
+    immu b/multiCaller gt len /callerMods } u64:1.
+    immu l/bundledMod/emitList
         if /multiCaller
             let buf/bundledMod/ab
                 bufNew bundledMod:
@@ -1256,8 +1256,8 @@ v/l/dc/renderAndTopoEmitBundledMods l/bundledMod/callerMods
             bufFreeze /ab.
         else
             /depsList.
-    const u64/mCount len /emitList.
-    const l/l/u64/p4Adj
+    immu u64/mCount len /emitList.
+    immu l/l/u64/p4Adj
         if /multiCaller
             buildCombinedEmitDepAdj /depsList /callerMods /emitList.
         else
@@ -1270,7 +1270,7 @@ v/l/dc/renderAndTopoEmitBundledMods l/bundledMod/callerMods
         let u64/pick u64:18446744073709551615.
         let u64/ci u64:0.
         while lt /ci /mCount
-            const b/done
+            immu b/done
                 match get /emitted /ci
                     case some b/b: /b.
                     case none: true.
@@ -1279,7 +1279,7 @@ v/l/dc/renderAndTopoEmitBundledMods l/bundledMod/callerMods
                 match get /p4Adj /ci
                     case some l/u64/deps:
                         foreach u64/di: /deps
-                            const b/dDone
+                            immu b/dDone
                                 match get /emitted /di
                                     case some b/b: /b.
                                     case none: true.
@@ -1296,11 +1296,11 @@ v/l/dc/renderAndTopoEmitBundledMods l/bundledMod/callerMods
             : StageL-first module cleanly.
             let u64/fi u64:0.
             while lt /fi /mCount
-                const b/done
+                immu b/done
                     match get /emitted /fi
                         case some b/b: /b.
                         case none: true.
-                const b/isSl
+                immu b/isSl
                     match get /emitList /fi
                         case some bundledMod/m:
                             not field /m isStager:.
@@ -1312,7 +1312,7 @@ v/l/dc/renderAndTopoEmitBundledMods l/bundledMod/callerMods
         if eq /pick u64:18446744073709551615
             let u64/fi2 u64:0.
             while lt /fi2 /mCount
-                const b/done
+                immu b/done
                     match get /emitted /fi2
                         case some b/b: /b.
                         case none: true.
@@ -1340,7 +1340,7 @@ v/l/dc/renderAndTopoEmitBundledMods l/bundledMod/callerMods
 : @dc l8589992878
 pub v/capCallRes/bundleDcModuleDeps capClient/cli l/dc/callerTokens
         b/allowStager
-    const scanModRes/cmRes parseCallerModuleStream /callerTokens.
+    immu scanModRes/cmRes parseCallerModuleStream /callerTokens.
     if not field /cmRes ok:
         return
             structNew capCallRes:
@@ -1348,10 +1348,10 @@ pub v/capCallRes/bundleDcModuleDeps capClient/cli l/dc/callerTokens
                 ok: true
                 payload: /callerTokens
             }.
-    const l/bundledMod/callerMods field /cmRes mods:.
-    const tup: loadNsRes l/l/u128 }/tr
+    immu l/bundledMod/callerMods field /cmRes mods:.
+    immu tup: loadNsRes l/l/u128 }/tr
         collectTransitiveDepMods /cli /callerMods /allowStager.
-    const loadNsRes/depRes field /tr u32:0.
+    immu loadNsRes/depRes field /tr u32:0.
     let capClient/curCli field /depRes cli:.
     if not field /depRes ok:
         return
@@ -1360,7 +1360,7 @@ pub v/capCallRes/bundleDcModuleDeps capClient/cli l/dc/callerTokens
                 ok: false
                 payload: field /depRes errTokens:
             }.
-    const l/bundledMod/depList field /depRes mods:.
+    immu l/bundledMod/depList field /depRes mods:.
     if eq len /depList } u64:0
         let b/anyCallerHdr false.
         foreach bundledMod/cm: /callerMods
@@ -1377,7 +1377,7 @@ pub v/capCallRes/bundleDcModuleDeps capClient/cli l/dc/callerTokens
                     ok: true
                     payload: /callerTokens
                 }.
-    const tup: capClient b u8 l/dc }/hmRes
+    immu tup: capClient b u8 l/dc }/hmRes
         snapshotModulePathHdrMode /curCli.
     set /curCli field /hmRes u32:0.
     if not field /hmRes u32:1
@@ -1387,7 +1387,7 @@ pub v/capCallRes/bundleDcModuleDeps capClient/cli l/dc/callerTokens
                 ok: false
                 payload: field /hmRes u32:3
             }.
-    const u8/hdrMode field /hmRes u32:2.
+    immu u8/hdrMode field /hmRes u32:2.
     if eq len /depList } u64:0
         return
             structNew capCallRes:
@@ -1397,17 +1397,17 @@ pub v/capCallRes/bundleDcModuleDeps capClient/cli l/dc/callerTokens
                     normalizeModuleStreamHdrMode /callerTokens
                         /hdrMode
             }.
-    const l/bundledMod/normDeps
+    immu l/bundledMod/normDeps
         if /allowStager
             propagateTransitiveStagerDecls /depList.
         else
             /depList.
-    const l/bundledMod/postMods
+    immu l/bundledMod/postMods
         absorbPrivateGraphHelpers /callerMods
             field /tr u32:1
             /normDeps.
-    const l/bundledMod/finalMods condenseBundledModSccs /postMods.
-    const l/dc/bundled
+    immu l/bundledMod/finalMods condenseBundledModSccs /postMods.
+    immu l/dc/bundled
         normalizeModuleStreamHdrMode
             renderAndTopoEmitBundledMods /callerMods
                 /finalMods
@@ -1430,10 +1430,10 @@ pub v/capCallRes/prependStage0KvMap capClient/cli l/dc/moduleStream
         case ok: nop.
         case err error/_e: nop.
     foreach dc/tok: /moduleStream
-        const u32/tsid dcShortId /tok.
+        immu u32/tsid dcShortId /tok.
         if and ne /tsid /noRegionId } isStageLBuiltinShortU32 /tsid
-            const u64/opIdx wrapSub conv u64: /tsid } u64:2512.
-            const b/seenTok
+            immu u64/opIdx wrapSub conv u64: /tsid } u64:2512.
+            immu b/seenTok
                 match get /seenOp /opIdx
                     case some b/b: /b.
                     case none: false.
@@ -1443,7 +1443,7 @@ pub v/capCallRes/prependStage0KvMap capClient/cli l/dc/moduleStream
                     case err error/_e: nop.
                 bufPush /presentBuf /tok.
             if eq /tsid dcShortId /dcEqOp
-                const b/seenNe
+                immu b/seenNe
                     match get /seenOp u64:24
                         case some b/b: /b.
                         case none: false.
@@ -1453,7 +1453,7 @@ pub v/capCallRes/prependStage0KvMap capClient/cli l/dc/moduleStream
                         case err error/_e: nop.
                     bufPush /presentBuf /dcNeOp.
             elif eq /tsid dcShortId /dcNeOp
-                const b/seenEq
+                immu b/seenEq
                     match get /seenOp u64:23
                         case some b/b: /b.
                         case none: false.
@@ -1462,12 +1462,12 @@ pub v/capCallRes/prependStage0KvMap capClient/cli l/dc/moduleStream
                         case ok: nop.
                         case err error/_e: nop.
                     bufPush /presentBuf /dcEqOp.
-    const l/dc/presentOps bufFreeze /presentBuf.
+    immu l/dc/presentOps bufFreeze /presentBuf.
     let buf/dc/out bufNew dc: wrapAdd len /moduleStream } u64:512.
     bufPush /out /dcBeginKvMap.
     bufPush /out /dcTypeAny.
     bufPush /out /dcTypeAny.
-    const l/dc/decompPreds
+    immu l/dc/decompPreds
         l/dc:
             /dcCanonicalDecomposition /dcDecomposition
             /dcSemanticDecomposition
@@ -1475,7 +1475,7 @@ pub v/capCallRes/prependStage0KvMap capClient/cli l/dc/moduleStream
     foreach dc/opDc: /presentOps
         let buf/l/dc/seenCtxBuf bufNew l/dc: u64:4.
         foreach dc/pred: /decompPreds
-            const capPropListRes/pr
+            immu capPropListRes/pr
                 queryMultiProperty /curCli /opDc /pred.
             set /curCli field /pr cli:.
             if not field /pr ok:
@@ -1486,9 +1486,9 @@ pub v/capCallRes/prependStage0KvMap capClient/cli l/dc/moduleStream
                         payload: field /pr errTokens:
                     }.
             foreach propEntry/pe: field /pr props:
-                const u128/nodeId u128FromDc field /pe val:.
+                immu u128/nodeId u128FromDc field /pe val:.
                 if not isSysRegionId /nodeId } } continue.
-                const capTripleListRes/ctxQ
+                immu capTripleListRes/ctxQ
                     queryTriples /curCli
                         true
                         /dcInContextOf
@@ -1505,7 +1505,7 @@ pub v/capCallRes/prependStage0KvMap capClient/cli l/dc/moduleStream
                             payload: field /ctxQ errTokens:
                         }.
                 if eq len field /ctxQ triples: } } u64:0 } continue.
-                const capOptNodeRes/nr
+                immu capOptNodeRes/nr
                     queryNodeExpanded /curCli /nodeId.
                 set /curCli field /nr cli:.
                 if eq field /nr tag: } u8:2
@@ -1516,7 +1516,7 @@ pub v/capCallRes/prependStage0KvMap capClient/cli l/dc/moduleStream
                             payload: field /nr payload:
                         }.
                 if ne field /nr tag: } u8:1 } continue.
-                const l/dc/rawWasm field /nr payload:.
+                immu l/dc/rawWasm field /nr payload:.
                 if
                     not
                         or
@@ -1531,12 +1531,12 @@ pub v/capCallRes/prependStage0KvMap capClient/cli l/dc/moduleStream
                     bufPush /wWrap /dcEndWasmProgram.
                 else
                     bufExtend /wWrap /rawWasm.
-                const l/dc/wasmToks bufFreeze /wWrap.
+                immu l/dc/wasmToks bufFreeze /wWrap.
                 foreach tripleRec/ct: field /ctxQ triples:
-                    const u128/ctxU u128FromDc field /ct obj:.
+                    immu u128/ctxU u128FromDc field /ct obj:.
                     let l/dc/ctxToks l/dc: }.
                     if isSysRegionId /ctxU
-                        const capOptNodeRes/cnr
+                        immu capOptNodeRes/cnr
                             queryNodeRaw /curCli /ctxU.
                         set /curCli field /cnr cli:.
                         if eq field /cnr tag: } u8:2
@@ -1551,10 +1551,10 @@ pub v/capCallRes/prependStage0KvMap capClient/cli l/dc/moduleStream
                     else
                         set /ctxToks l/dc: field /ct obj: } }.
                     let b/dupCtx false.
-                    const u64/scn len /seenCtxBuf.
+                    immu u64/scn len /seenCtxBuf.
                     let u64/sci u64:0.
                     while lt /sci /scn
-                        const b/matched
+                        immu b/matched
                             match get /seenCtxBuf /sci
                                 case some l/dc/ex:
                                     dcListEq /ex /ctxToks.

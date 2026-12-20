@@ -388,7 +388,7 @@ pub u8/ekValueRef u8:21.
 : @dc l8590017696
 pub u8/ekLet u8:22.
 
-: Expression kind tag for local `const T/name val`.
+: Expression kind tag for local `immu T/name val`.
 : @dc l8590017697
 pub u8/ekConst u8:23.
 
@@ -560,13 +560,13 @@ pub v/s/nonNegIntToDecS int/val
     let int/cur /val.
     while gt /cur int:0
         : Reason for fallback: divisor int:10 is a non-zero constant.
-        const int/rem unwrapOr mod /cur int:10 } int:0.
+        immu int/rem unwrapOr mod /cur int:10 } int:0.
         : Reason for fallback: 0 <= rem < 10 always fits in u128.
-        const u128/ru unwrapOr conv u128: /rem } u128:0.
+        immu u128/ru unwrapOr conv u128: /rem } u128:0.
         bufPush /rev dcFromU128 wrapAdd u128:48 /ru.
         : Reason for fallback: divisor int:10 is a non-zero constant.
         set /cur unwrapOr div /cur int:10 } int:0.
-    const l/dc/digits bufFreeze /rev.
+    immu l/dc/digits bufFreeze /rev.
     let buf/dc/out bufNew dc: len /digits.
     let u64/i len /digits.
     while gt /i u64:0
@@ -659,7 +659,7 @@ pub v/s/formatSrType srType/ty
                 args: l/srType: }
             }
         out "tup: }"
-    const l/srType/args field /ty args:.
+    immu l/srType/args field /ty args:.
     match field /ty kind:
         case primB: "b".
         case primU8: "u8".

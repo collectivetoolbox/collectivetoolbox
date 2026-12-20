@@ -97,7 +97,7 @@ pub struct convStepOptRes:
 : Format Dc.
 : @dc l8589992845
 v/capBoolRes/isTransformationFormatSubj capClient/cli dc/subj
-    const u128/su u128FromDc /subj.
+    immu u128/su u128FromDc /subj.
     if or lt /su u128:2228224 } gt /su u128:3342335
         return
             structNew capBoolRes:
@@ -106,7 +106,7 @@ v/capBoolRes/isTransformationFormatSubj capClient/cli dc/subj
                 val: false
                 errTokens: l/dc: }
             }.
-    const capTripleListRes/inst
+    immu capTripleListRes/inst
         queryTriples /cli true /dcIsInstanceOf true /subj false dc:0.
     let capClient/curCli field /inst cli:.
     if not field /inst ok:
@@ -118,9 +118,9 @@ v/capBoolRes/isTransformationFormatSubj capClient/cli dc/subj
                 errTokens: field /inst errTokens:
             }.
     foreach tripleRec/t: field /inst triples:
-        const u128/ou u128FromDc field /t obj:.
+        immu u128/ou u128FromDc field /t obj:.
         if isSysRegionId /ou
-            const capOptNodeRes/nr queryNodeExpanded /curCli /ou.
+            immu capOptNodeRes/nr queryNodeExpanded /curCli /ou.
             set /curCli field /nr cli:.
             if eq field /nr tag: } u8:2
                 return
@@ -141,7 +141,7 @@ v/capBoolRes/isTransformationFormatSubj capClient/cli dc/subj
                         val: true
                         errTokens: l/dc: }
                     }.
-            const capPropListRes/cn
+            immu capPropListRes/cn
                 queryMultiProperty /curCli
                     field /t obj:
                     /dcCanonicalName.
@@ -155,9 +155,9 @@ v/capBoolRes/isTransformationFormatSubj capClient/cli dc/subj
                         errTokens: field /cn errTokens:
                     }.
             foreach propEntry/pe: field /cn props:
-                const u128/vu u128FromDc field /pe val:.
+                immu u128/vu u128FromDc field /pe val:.
                 if isSysRegionId /vu
-                    const capOptNodeRes/vnr
+                    immu capOptNodeRes/vnr
                         queryNodeExpanded /curCli /vu.
                     set /curCli field /vnr cli:.
                     if eq field /vnr tag: } u8:2
@@ -198,19 +198,18 @@ v/capBoolRes/isTransformationFormatSubj capClient/cli dc/subj
 : Returns true iff converter `subj` is marked preferred.
 : @dc l8589992846
 v/capBoolRes/isConverterPreferred capClient/cli dc/subj
-    const capBoolRes/ep
+    immu capBoolRes/ep
         isDirectStatementPresent /cli /dcHasA /subj /dcPreferred.
     let capClient/curCli field /ep cli:.
     if not field /ep ok: } } return /ep.
     if field /ep val: } return /ep.
-    const l/dc/preds
+    immu l/dc/preds
         l/dc:
             /dcCanonicalDecomposition /dcDecomposition
             /dcSemanticDecomposition
         }.
     foreach dc/pred: /preds
-        const capPropListRes/pr
-            queryMultiProperty /curCli /subj /pred.
+        immu capPropListRes/pr queryMultiProperty /curCli /subj /pred.
         set /curCli field /pr cli:.
         if not field /pr ok:
             return
@@ -221,7 +220,7 @@ v/capBoolRes/isConverterPreferred capClient/cli dc/subj
                     errTokens: field /pr errTokens:
                 }.
         foreach propEntry/pe: field /pr props:
-            const capBoolRes/p
+            immu capBoolRes/p
                 hasAnyPreferenceOrPrefCheck /curCli field /pe hasAId:.
             set /curCli field /p cli:.
             if not field /p ok: } } return /p.
@@ -244,26 +243,26 @@ v/capBoolRes/hasAnyPreferenceOrPrefCheck capClient/cli u128/stmtId
 : Deterministically sorts converter steps by priority and ID.
 : @dc l8589992848
 v/l/convStep/sortConverterSteps l/convStep/steps
-    const u64/n len /steps.
+    immu u64/n len /steps.
     if le /n u64:1 } return /steps.
     let buf/convStep/arr bufNew convStep: /n.
     bufExtend /arr /steps.
     let u64/i u64:1.
     while lt /i /n
-        const convStep/key
+        immu convStep/key
             match get /arr /i
                 case some convStep/s: /s.
                 case none: break.
         let u64/j /i.
         while gt /j u64:0
-            const u64/jm1 wrapSub /j u64:1.
-            const convStep/prev
+            immu u64/jm1 wrapSub /j u64:1.
+            immu convStep/prev
                 match get /arr /jm1
                     case some convStep/s: /s.
                     case none: break.
-            const b/keyPref field /key preferred:.
-            const b/prevPref field /prev preferred:.
-            const b/earlier
+            immu b/keyPref field /key preferred:.
+            immu b/prevPref field /prev preferred:.
+            immu b/earlier
                 or
                     and /keyPref not /prevPref
                     and
@@ -283,7 +282,7 @@ v/l/convStep/sortConverterSteps l/convStep/steps
 : Lists all active format converter steps from the graph.
 : @dc l8589992849
 pub v/convListRes/listAllActiveConverterSteps capClient/cli
-    const capTripleListRes/fmtHasA
+    immu capTripleListRes/fmtHasA
         queryTriples /cli
             true
             /dcHasA
@@ -303,12 +302,12 @@ pub v/convListRes/listAllActiveConverterSteps capClient/cli
     let buf/convStep/out bufNew convStep: u64:16.
     let buf/u128/seenSubj bufNew u128: u64:16.
     foreach tripleRec/t: field /fmtHasA triples:
-        const dc/subj field /t subj:.
-        const u128/sid u128FromDc /subj.
+        immu dc/subj field /t subj:.
+        immu u128/sid u128FromDc /subj.
         let b/seenS false.
         let u64/si u64:0.
         while lt /si len /seenSubj
-            const u128/sx
+            immu u128/sx
                 match get /seenSubj /si
                     case some u128/v: /v.
                     case none: break.
@@ -320,7 +319,7 @@ pub v/convListRes/listAllActiveConverterSteps capClient/cli
         bufPush /seenSubj /sid.
         : Read `Dc 610` value attached to the `Dc 584` (`Data format
         : description`) statement.
-        const capTripleListRes/valQ
+        immu capTripleListRes/valQ
             queryTriples /curCli
                 true
                 /dcHasValue
@@ -338,13 +337,13 @@ pub v/convListRes/listAllActiveConverterSteps capClient/cli
                     errTokens: field /valQ errTokens:
                 }.
         if eq len field /valQ triples: } } u64:0 } continue.
-        const u128/fmtNid
+        immu u128/fmtNid
             u128FromDc
                 match get field /valQ triples: } u64:0
                     case some tripleRec/vt: field /vt obj:.
                     case none: continue.
         if not isSysRegionId /fmtNid } } continue.
-        const capOptNodeRes/fnr queryNodeRaw /curCli /fmtNid.
+        immu capOptNodeRes/fnr queryNodeRaw /curCli /fmtNid.
         set /curCli field /fnr cli:.
         if eq field /fnr tag: } u8:2
             return
@@ -355,14 +354,14 @@ pub v/convListRes/listAllActiveConverterSteps capClient/cli
                     errTokens: field /fnr payload:
                 }.
         if ne field /fnr tag: } u8:1 } continue.
-        const l/dc/fmtToks field /fnr payload:.
+        immu l/dc/fmtToks field /fnr payload:.
         if
             or
                 ne len /fmtToks } u64:3
                 ne dcAtOr /fmtToks u64:0 dc:0 } /dcTypeConversion
             continue.
-        const dc/src dcAtOr /fmtToks u64:1 dc:0.
-        const dc/dst dcAtOr /fmtToks u64:2 dc:0.
+        immu dc/src dcAtOr /fmtToks u64:1 dc:0.
+        immu dc/dst dcAtOr /fmtToks u64:2 dc:0.
         bufPush /out
             structNew convStep:
                 subj: /subj
@@ -395,7 +394,7 @@ pub v/convStepOptRes/resolveConverterStepBody capClient/cli
                 step: /st
                 errTokens: l/dc: }
             }.
-    const wasmDecompRes/wb resolveWasmDecomp /cli field /st subj:.
+    immu wasmDecompRes/wb resolveWasmDecomp /cli field /st subj:.
     let capClient/curCli field /wb cli:.
     if eq field /wb tag: } u8:2
         return
@@ -406,7 +405,7 @@ pub v/convStepOptRes/resolveConverterStepBody capClient/cli
                 errTokens: field /wb payload:
             }.
     if eq field /wb tag: } u8:1
-        const convStep/loaded
+        immu convStep/loaded
             with
                 with
                     with
@@ -427,7 +426,7 @@ pub v/convStepOptRes/resolveConverterStepBody capClient/cli
                 step: /loaded
                 errTokens: l/dc: }
             }.
-    const capOptNodeRes/sb
+    immu capOptNodeRes/sb
         resolveStageLOrRDecomp /curCli field /st subj: } true.
     set /curCli field /sb cli:.
     if eq field /sb tag: } u8:2
@@ -439,7 +438,7 @@ pub v/convStepOptRes/resolveConverterStepBody capClient/cli
                 errTokens: field /sb payload:
             }.
     if eq field /sb tag: } u8:1
-        const convStep/loaded
+        immu convStep/loaded
             with
                 with
                     with /st bodyLoaded: true
@@ -474,7 +473,7 @@ pub v/convListRes/findShortestConverterChain capClient/cli
                 errTokens: l/dc: }
             }.
     let capClient/curCli /cli.
-    const capU128ListRes/dstEq collectEquivClass /curCli /dst.
+    immu capU128ListRes/dstEq collectEquivClass /curCli /dst.
     set /curCli field /dstEq cli:.
     if not field /dstEq ok:
         return
@@ -484,7 +483,7 @@ pub v/convListRes/findShortestConverterChain capClient/cli
                 steps: l/convStep: }
                 errTokens: field /dstEq errTokens:
             }.
-    const l/u128/dstIds field /dstEq ids:.
+    immu l/u128/dstIds field /dstEq ids:.
     let buf/convStep/loadedSteps bufNew convStep: u64:8.
     let buf/u128/qNodes bufNew u128: u64:16.
     let buf/u64/qParentIdx bufNew u64: u64:16.
@@ -497,7 +496,7 @@ pub v/convListRes/findShortestConverterChain capClient/cli
         let b/seenV false.
         let u64/vi u64:0.
         while lt /vi len /visited
-            const u128/vx
+            immu u128/vx
                 match get /visited /vi
                     case some u128/v: /v.
                     case none: break.
@@ -508,7 +507,7 @@ pub v/convListRes/findShortestConverterChain capClient/cli
         if not /seenV } bufPush /visited /su.
     let u64/qi u64:0.
     while lt /qi len /qNodes
-        const u128/curNode
+        immu u128/curNode
             match get /qNodes /qi
                 case some u128/v: /v.
                 case none: break.
@@ -517,10 +516,10 @@ pub v/convListRes/findShortestConverterChain capClient/cli
             if eq u128FromDc field /rawSt src: } } /curNode
                 bufPush /cands /rawSt.
         if gt len /cands } u64:0
-            const l/convStep/candList bufFreeze /cands.
+            immu l/convStep/candList bufFreeze /cands.
             let buf/convStep/elig bufNew convStep: len /candList.
             foreach convStep/cst: /candList
-                const capBoolRes/isRout
+                immu capBoolRes/isRout
                     hasEntityClassDef /curCli
                         field /cst subjId:
                         /dcTypeRoutine
@@ -536,7 +535,7 @@ pub v/convListRes/findShortestConverterChain capClient/cli
                         }.
                 let b/eligible field /isRout val:.
                 if not /eligible
-                    const capBoolRes/isFmt
+                    immu capBoolRes/isFmt
                         isTransformationFormatSubj /curCli
                             field /cst subj:.
                     set /curCli field /isFmt cli:.
@@ -555,7 +554,7 @@ pub v/convListRes/findShortestConverterChain capClient/cli
                 let buf/convStep/withPref
                     bufNew convStep: len /orderedElig.
                 foreach convStep/est: /orderedElig
-                    const capBoolRes/prefQ
+                    immu capBoolRes/prefQ
                         isConverterPreferred /curCli field /est subj:.
                     set /curCli field /prefQ cli:.
                     if not field /prefQ ok:
@@ -571,7 +570,7 @@ pub v/convListRes/findShortestConverterChain capClient/cli
                 set /orderedElig
                     sortConverterSteps bufFreeze /withPref.
             foreach convStep/candSt: /orderedElig
-                const convStepOptRes/lr
+                immu convStepOptRes/lr
                     resolveConverterStepBody /curCli /candSt.
                 set /curCli field /lr cli:.
                 if eq field /lr tag: } u8:2
@@ -583,16 +582,16 @@ pub v/convListRes/findShortestConverterChain capClient/cli
                             errTokens: field /lr errTokens:
                         }.
                 if eq field /lr tag: } u8:0 } continue.
-                const convStep/st field /lr step:.
-                const u64/loadedIdx len /loadedSteps.
+                immu convStep/st field /lr step:.
+                immu u64/loadedIdx len /loadedSteps.
                 bufPush /loadedSteps /st.
-                const u128/nextDst u128FromDc field /st dst:.
+                immu u128/nextDst u128FromDc field /st dst:.
                 if listContainsU128 /dstIds /nextDst
                     let buf/convStep/rev bufNew convStep: u64:4.
                     bufPush /rev /st.
                     let u64/back /qi.
                     while true
-                        const u64/psi
+                        immu u64/psi
                             match get /qStepIdx /back
                                 case some u64/v: /v.
                                 case none: break.
@@ -604,7 +603,7 @@ pub v/convListRes/findShortestConverterChain capClient/cli
                             match get /qParentIdx /back
                                 case some u64/p: /p.
                                 case none: break.
-                    const l/convStep/revList bufFreeze /rev.
+                    immu l/convStep/revList bufFreeze /rev.
                     let buf/convStep/fwd
                         bufNew convStep: len /revList.
                     let u64/ri len /revList.
@@ -620,7 +619,7 @@ pub v/convListRes/findShortestConverterChain capClient/cli
                             steps: bufFreeze /fwd
                             errTokens: l/dc: }
                         }.
-                const capU128ListRes/nextEq
+                immu capU128ListRes/nextEq
                     collectEquivClass /curCli field /st dst:.
                 set /curCli field /nextEq cli:.
                 if not field /nextEq ok:
@@ -635,7 +634,7 @@ pub v/convListRes/findShortestConverterChain capClient/cli
                     let b/seenV false.
                     let u64/vi u64:0.
                     while lt /vi len /visited
-                        const u128/vx
+                        immu u128/vx
                             match get /visited /vi
                                 case some u128/v: /v.
                                 case none: break.
@@ -661,7 +660,7 @@ pub v/convListRes/findShortestConverterChain capClient/cli
 pub v/convListRes/findDirectOneHopConverter capClient/cli
         l/u128/srcEqIds dc/dst
     let capClient/curCli /cli.
-    const capU128ListRes/dstEq collectEquivClass /curCli /dst.
+    immu capU128ListRes/dstEq collectEquivClass /curCli /dst.
     set /curCli field /dstEq cli:.
     if not field /dstEq ok:
         return
@@ -675,10 +674,10 @@ pub v/convListRes/findDirectOneHopConverter capClient/cli
     let l/l/u128/seenSubjs emptyU128Set.
     let buf/convStep/cands bufNew convStep: u64:4.
     foreach u128/su: /srcEqIds
-        const dc/srcDc dcFromU128 /su.
+        immu dc/srcDc dcFromU128 /su.
         foreach u128/du: field /dstEq ids:
-            const dc/dstDc dcFromU128 /du.
-            const capU128ListRes/fRes
+            immu dc/dstDc dcFromU128 /du.
+            immu capU128ListRes/fRes
                 queryNodesByExactTokens /curCli
                     l/dc: /dcTypeConversion /srcDc /dstDc }.
             set /curCli field /fRes cli:.
@@ -693,7 +692,7 @@ pub v/convListRes/findDirectOneHopConverter capClient/cli
             foreach u128/fmtNid: field /fRes ids:
                 if u128SetContains /seenFmts /fmtNid } continue.
                 set /seenFmts u128SetInsert /seenFmts /fmtNid.
-                const capTripleListRes/valQ
+                immu capTripleListRes/valQ
                     queryTriples /curCli
                         true
                         /dcHasValue
@@ -711,9 +710,9 @@ pub v/convListRes/findDirectOneHopConverter capClient/cli
                             errTokens: field /valQ errTokens:
                         }.
                 foreach tripleRec/vt: field /valQ triples:
-                    const u128/hasAId u128FromDc field /vt subj:.
+                    immu u128/hasAId u128FromDc field /vt subj:.
                     if not isSysRegionId /hasAId } } continue.
-                    const capOptNodeRes/stmtNr
+                    immu capOptNodeRes/stmtNr
                         queryNodeRaw /curCli /hasAId.
                     set /curCli field /stmtNr cli:.
                     if eq field /stmtNr tag: } u8:2
@@ -725,7 +724,7 @@ pub v/convListRes/findDirectOneHopConverter capClient/cli
                                 errTokens: field /stmtNr payload:
                             }.
                     if ne field /stmtNr tag: } u8:1 } continue.
-                    const l/dc/stToks field /stmtNr payload:.
+                    immu l/dc/stToks field /stmtNr payload:.
                     if ne len /stToks } u64:3 } continue.
                     if
                         or
@@ -736,11 +735,11 @@ pub v/convListRes/findDirectOneHopConverter capClient/cli
                                 dcShortId dcAtOr /stToks u64:2 dc:0
                                 dcShortId /dcDataFormatDescription
                         continue.
-                    const dc/subj dcAtOr /stToks u64:1 dc:0.
-                    const u128/sid u128FromDc /subj.
+                    immu dc/subj dcAtOr /stToks u64:1 dc:0.
+                    immu u128/sid u128FromDc /subj.
                     if u128SetContains /seenSubjs /sid } continue.
                     set /seenSubjs u128SetInsert /seenSubjs /sid.
-                    const capBoolRes/isRout
+                    immu capBoolRes/isRout
                         hasEntityClassDef /curCli
                             /sid
                             /dcTypeRoutine
@@ -756,7 +755,7 @@ pub v/convListRes/findDirectOneHopConverter capClient/cli
                             }.
                     let b/eligible field /isRout val:.
                     if not /eligible
-                        const capBoolRes/isFmt
+                        immu capBoolRes/isFmt
                             isTransformationFormatSubj /curCli /subj.
                         set /curCli field /isFmt cli:.
                         if not field /isFmt ok:
@@ -794,7 +793,7 @@ pub v/convListRes/findDirectOneHopConverter capClient/cli
     if gt len /orderedElig } u64:1
         let buf/convStep/withPref bufNew convStep: len /orderedElig.
         foreach convStep/est: /orderedElig
-            const capBoolRes/prefQ
+            immu capBoolRes/prefQ
                 isConverterPreferred /curCli field /est subj:.
             set /curCli field /prefQ cli:.
             if not field /prefQ ok:
@@ -808,7 +807,7 @@ pub v/convListRes/findDirectOneHopConverter capClient/cli
             bufPush /withPref with /est preferred: field /prefQ val:.
         set /orderedElig sortConverterSteps bufFreeze /withPref.
     foreach convStep/candSt: /orderedElig
-        const convStepOptRes/lr
+        immu convStepOptRes/lr
             resolveConverterStepBody /curCli /candSt.
         set /curCli field /lr cli:.
         if eq field /lr tag: } u8:2
@@ -863,7 +862,7 @@ v/tup: capClient b b b l/dc l/u8 l/dc l/convStep }/findS2WStep
                     l/dc: } /pool
                 }.
     if eq len /pool } u64:0
-        const convListRes/s2wSteps listAllActiveConverterSteps /cli.
+        immu convListRes/s2wSteps listAllActiveConverterSteps /cli.
         set /cli field /s2wSteps cli:.
         if not field /s2wSteps ok:
             return
@@ -882,7 +881,7 @@ v/tup: capClient b b b l/dc l/u8 l/dc l/convStep }/findS2WStep
                 eq
                     dcShortId field /cs dst:
                     dcShortId /dcBeginWasmProgram
-            const wasmDecompRes/wb
+            immu wasmDecompRes/wb
                 resolveWasmDecomp /cli field /cs subj:.
             set /cli field /wb cli:.
             if eq field /wb tag: } u8:2
@@ -912,7 +911,7 @@ pub v/tup: capRawBytesRes u8 l/convStep }/compileGraphRoutineWasm
         l/convStep/poolIn
     let capClient/cli /cliIn.
     let l/convStep/pool /poolIn.
-    const wasmDecompRes/wb resolveWasmDecomp /cli /routineDc.
+    immu wasmDecompRes/wb resolveWasmDecomp /cli /routineDc.
     set /cli field /wb cli:.
     if eq field /wb tag: } u8:2
         return
@@ -937,7 +936,7 @@ pub v/tup: capRawBytesRes u8 l/convStep }/compileGraphRoutineWasm
                     }
                     u8:1 /pool
                 }.
-        const capCallRes/exp expandWasmTokens /cli field /wb payload:.
+        immu capCallRes/exp expandWasmTokens /cli field /wb payload:.
         set /cli field /exp cli:.
         if not field /exp ok:
             return
@@ -960,7 +959,7 @@ pub v/tup: capRawBytesRes u8 l/convStep }/compileGraphRoutineWasm
                 }
                 u8:1 /pool
             }.
-    const tup: capClient b u8 l/dc }/ir
+    immu tup: capClient b u8 l/dc }/ir
         inspectStandaloneGraphRoutine /cli /routineDc.
     set /cli field /ir u32:0.
     if not field /ir u32:1
@@ -974,7 +973,7 @@ pub v/tup: capRawBytesRes u8 l/convStep }/compileGraphRoutineWasm
                 }
                 u8:2 /pool
             }.
-    const u8/rKind field /ir u32:2.
+    immu u8/rKind field /ir u32:2.
     if eq /rKind u8:0
         return
             tupNew:
@@ -994,7 +993,7 @@ pub v/tup: capRawBytesRes u8 l/convStep }/compileGraphRoutineWasm
         if eq /rKind u8:2
             set /srEntry buildStageRBytesEntryModule /routineDc.
         else
-            const capBoolRes/expOk verifyStdDcsExports /cli.
+            immu capBoolRes/expOk verifyStdDcsExports /cli.
             set /cli field /expOk cli:.
             if not field /expOk ok:
                 return
@@ -1022,7 +1021,7 @@ pub v/tup: capRawBytesRes u8 l/convStep }/compileGraphRoutineWasm
                         }
                         u8:2 /pool
                     }.
-            const tup: capClient b u8 l/dc }/hmRes
+            immu tup: capClient b u8 l/dc }/hmRes
                 snapshotModulePathHdrMode /cli.
             set /cli field /hmRes u32:0.
             if not field /hmRes u32:1
@@ -1039,7 +1038,7 @@ pub v/tup: capRawBytesRes u8 l/convStep }/compileGraphRoutineWasm
             set /srEntry
                 buildStageRDcsEntryModuleWithHdr /routineDc
                     field /hmRes u32:2.
-        const convListRes/dirSr
+        immu convListRes/dirSr
             findDirectOneHopConverter /cli
                 l/u128: u128FromDc /dcBeginStagerModule } }
                 /dcBeginModule.
@@ -1058,7 +1057,7 @@ pub v/tup: capRawBytesRes u8 l/convStep }/compileGraphRoutineWasm
         let l/convStep/srChain field /dirSr steps:.
         if eq len /srChain } u64:0
             if eq len /pool } u64:0
-                const convListRes/allSteps
+                immu convListRes/allSteps
                     listAllActiveConverterSteps /cli.
                 set /cli field /allSteps cli:.
                 if not field /allSteps ok:
@@ -1073,7 +1072,7 @@ pub v/tup: capRawBytesRes u8 l/convStep }/compileGraphRoutineWasm
                             u8:2 /pool
                         }.
                 set /pool field /allSteps steps:.
-            const convListRes/chSr
+            immu convListRes/chSr
                 findShortestConverterChain /cli
                     /pool
                     l/u128: u128FromDc /dcBeginStagerModule } }
@@ -1106,7 +1105,7 @@ pub v/tup: capRawBytesRes u8 l/convStep }/compileGraphRoutineWasm
                     }
                     u8:2 /pool
                 }.
-        const capCallRes/lowRes
+        immu capCallRes/lowRes
             execConverterChain /cli /srEntry /srChain /pool.
         set /cli field /lowRes cli:.
         if not field /lowRes ok:
@@ -1121,7 +1120,7 @@ pub v/tup: capRawBytesRes u8 l/convStep }/compileGraphRoutineWasm
                     u8:2 /pool
                 }.
         set /sl3Entry field /lowRes payload:.
-    const tup: capClient b b b l/dc l/u8 l/dc l/convStep }/s2w
+    immu tup: capClient b b b l/dc l/u8 l/dc l/convStep }/s2w
         findS2WStep /cli /chain /pool.
     set /cli field /s2w u32:0.
     set /pool field /s2w u32:7.
@@ -1153,7 +1152,7 @@ pub v/tup: capRawBytesRes u8 l/convStep }/compileGraphRoutineWasm
                 }
                 u8:2 /pool
             }.
-    const capCallRes/eBun bundleDcModuleDeps /cli /sl3Entry false.
+    immu capCallRes/eBun bundleDcModuleDeps /cli /sl3Entry false.
     set /cli field /eBun cli:.
     if not field /eBun ok:
         return
@@ -1166,7 +1165,7 @@ pub v/tup: capRawBytesRes u8 l/convStep }/compileGraphRoutineWasm
                 }
                 u8:2 /pool
             }.
-    const capCallRes/eKv prependStage0KvMap /cli field /eBun payload:.
+    immu capCallRes/eKv prependStage0KvMap /cli field /eBun payload:.
     set /cli field /eKv cli:.
     if not field /eKv ok:
         return
@@ -1179,7 +1178,7 @@ pub v/tup: capRawBytesRes u8 l/convStep }/compileGraphRoutineWasm
                 }
                 u8:2 /pool
             }.
-    const capRawBytesRes/compRaw
+    immu capRawBytesRes/compRaw
         if field /s2w u32:3
             execPureWasmBytesToRawBytes /cli
                 field /s2w u32:5
@@ -1198,15 +1197,15 @@ pub v/tup: capRawBytesRes u8 l/convStep }/compileGraphRoutineWasm
 pub v/tup: capCallRes l/convStep }/execStageLConverterStep
         capClient/cliIn convStep/step l/dc/hopInput l/convStep/chain
         l/convStep/poolIn
-    const tup: capRawBytesRes u8 l/convStep }/cr
+    immu tup: capRawBytesRes u8 l/convStep }/cr
         compileGraphRoutineWasm /cliIn
             field /step subj:
             /chain
             /poolIn.
-    const capRawBytesRes/compRaw field /cr u32:0.
-    const l/convStep/pool field /cr u32:2.
+    immu capRawBytesRes/compRaw field /cr u32:0.
+    immu l/convStep/pool field /cr u32:2.
     if ne field /cr u32:1 } u8:1
-        const l/dc/errT
+        immu l/dc/errT
             if eq field /cr u32:1 } u8:2
                 field /compRaw errTokens:.
             else
@@ -1223,7 +1222,7 @@ pub v/tup: capCallRes l/convStep }/execStageLConverterStep
                 }
                 /pool
             }.
-    const capCallRes/runRes
+    immu capCallRes/runRes
         execPureWasmBytesStep
             field /compRaw cli:
             field /compRaw rawBytes:
@@ -1238,40 +1237,40 @@ pub v/capCallRes/execConverterChain capClient/cliIn l/dc/body
     let l/convStep/allStepsPool /poolIn.
     let l/dc/curTokens /body.
     foreach convStep/step: /chain
-        const l/dc/stripped stripLeadingComments /curTokens.
-        const u32/curHeadSid dcShortId dcAtOr /stripped u64:0 dc:0.
-        const b/isWasmDst
+        immu l/dc/stripped stripLeadingComments /curTokens.
+        immu u32/curHeadSid dcShortId dcAtOr /stripped u64:0 dc:0.
+        immu b/isWasmDst
             eq
                 dcShortId field /step dst:
                 dcShortId /dcBeginWasmProgram.
-        const b/isStagelInput eq /curHeadSid dcShortId /dcBeginModule.
-        const b/isStagerSrc
+        immu b/isStagelInput eq /curHeadSid dcShortId /dcBeginModule.
+        immu b/isStagerSrc
             eq
                 dcShortId field /step src:
                 dcShortId /dcBeginStagerModule.
-        const b/isStagerInput
+        immu b/isStagerInput
             or
                 eq /curHeadSid dcShortId /dcBeginStagerModule
                 eq /curHeadSid dcShortId /dcBeginModule.
         let l/dc/hopInput /curTokens.
         if and /isWasmDst /isStagelInput
-            const capCallRes/bun
+            immu capCallRes/bun
                 bundleDcModuleDeps /cli /curTokens false.
             set /cli field /bun cli:.
             if not field /bun ok: } } return /bun.
-            const capCallRes/kv
+            immu capCallRes/kv
                 prependStage0KvMap /cli field /bun payload:.
             set /cli field /kv cli:.
             if not field /kv ok: } } return /kv.
             set /hopInput field /kv payload:.
         elif and /isStagerSrc /isStagerInput
-            const capCallRes/bun
+            immu capCallRes/bun
                 bundleDcModuleDeps /cli /curTokens true.
             set /cli field /bun cli:.
             if not field /bun ok: } } return /bun.
             set /hopInput field /bun payload:.
         if eq field /step kind: } u8:0
-            const capCallRes/execRes
+            immu capCallRes/execRes
                 if field /step hasRawWasm:
                     execPureWasmBytesStep /cli
                         field /step rawWasmBytes:
@@ -1284,13 +1283,13 @@ pub v/capCallRes/execConverterChain capClient/cliIn l/dc/body
             if not field /execRes ok: } } return /execRes.
             set /curTokens field /execRes payload:.
         else
-            const tup: capCallRes l/convStep }/sr
+            immu tup: capCallRes l/convStep }/sr
                 execStageLConverterStep /cli
                     /step
                     /hopInput
                     /chain
                     /allStepsPool.
-            const capCallRes/sRes field /sr u32:0.
+            immu capCallRes/sRes field /sr u32:0.
             set /allStepsPool field /sr u32:1.
             set /cli field /sRes cli:.
             if not field /sRes ok: } } return /sRes.

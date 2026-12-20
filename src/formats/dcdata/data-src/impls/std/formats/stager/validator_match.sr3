@@ -98,7 +98,7 @@ pub v/vExprCheckRes/finishMatchExhaustivenessAndJoin
     let buf/matchBranchOut/branches
         bufNew matchBranchOut: wrapAdd len /armBranches } u64:1.
     bufExtend /branches /armBranches.
-    const l/s/expectedVars
+    immu l/s/expectedVars
         match /dom
             case optDom srType/_t: l/s: "none" "some" }.
             case resDom srType/_t: l/s: "ok" "err" }.
@@ -114,11 +114,11 @@ pub v/vExprCheckRes/finishMatchExhaustivenessAndJoin
         foreach s/sv: /seen
             if eq /sv /ev } set /found true.
         if not /found } bufPush /missBuf /ev.
-    const l/s/missing bufFreeze /missBuf.
+    immu l/s/missing bufFreeze /missBuf.
     match /fbOk
         case some srExprCheckOk/fok:
             if eq len /missing } u64:0
-                const l/matchBranchOut/_u bufFreeze /branches.
+                immu l/matchBranchOut/_u bufFreeze /branches.
                 return
                     vExprCheckRes:err
                         cat
@@ -127,7 +127,7 @@ pub v/vExprCheckRes/finishMatchExhaustivenessAndJoin
                                 concat "in exhaustive 'match' at" " "
                             formatSpan /sp.
             if typeIsOrContainsBuf field /fok ty:
-                const l/matchBranchOut/_u bufFreeze /branches.
+                immu l/matchBranchOut/_u bufFreeze /branches.
                 return
                     vExprCheckRes:err
                         cat
@@ -160,7 +160,7 @@ pub v/vExprCheckRes/finishMatchExhaustivenessAndJoin
                 }.
         case none:
             if gt len /missing } u64:0
-                const l/matchBranchOut/_u bufFreeze /branches.
+                immu l/matchBranchOut/_u bufFreeze /branches.
                 return
                     vExprCheckRes:err
                         cat
@@ -168,8 +168,8 @@ pub v/vExprCheckRes/finishMatchExhaustivenessAndJoin
                             formatSpan /sp
                             ": missing case(s): "
                             implode ", " /missing.
-    const l/matchBranchOut/allBranches bufFreeze /branches.
-    const srType/neverTy mkPrimType srTypeKind:primNever.
+    immu l/matchBranchOut/allBranches bufFreeze /branches.
+    immu srType/neverTy mkPrimType srTypeKind:primNever.
     if eq len /allBranches } u64:0
         return
             vExprCheckRes:ok
@@ -220,7 +220,7 @@ pub v/vExprCheckRes/finishMatchExhaustivenessAndJoin
                         option/l/u64:some
                             u64ListIntersect /accW
                                 field field /bo ctx: } alwaysWritten:.
-    const srFlowState/outFlow
+    immu srFlowState/outFlow
         match /joinedFlow
             case some srFlowState/jf: /jf.
             case none: /baseFlow.
@@ -233,7 +233,7 @@ pub v/vExprCheckRes/finishMatchExhaustivenessAndJoin
     : Reason for fallback: when all match arms evaluate to `never`,
     : the
     : unified match result type is `never`.
-    const srType/outTy unwrapOr /unifiedTy /neverTy.
+    immu srType/outTy unwrapOr /unifiedTy /neverTy.
     vExprCheckRes:ok
         structNew srExprCheckOk:
             vst: /vst

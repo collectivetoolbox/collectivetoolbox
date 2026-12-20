@@ -42,10 +42,10 @@ use std/formats/transformations/dc_to_stager3_eval:
 : (`Resolve to pin`) and `Dc 641` pin narrowing.
 : @dc l8589992882
 v/dcRes/runConvertDcStringToWasm l/dc/inputTokens
-    const capCallRes/inv
+    immu capCallRes/inv
         parseConvertInvocationTarget emptyClient } /inputTokens.
     if not field /inv ok: } } return dcRes:err field /inv payload:.
-    const capCallRes/res
+    immu capCallRes/res
         evalConvertBodyWithClient
             field /inv cli:
             field /inv payload:.

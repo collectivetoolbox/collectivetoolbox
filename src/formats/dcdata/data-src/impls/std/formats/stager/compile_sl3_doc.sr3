@@ -66,7 +66,7 @@ pub v/dcs/compileSl3DocToDcTokens dcs/sourceDoc
             conv dcs:
                 errRecord
                     b"StageL 3 source must contain Unicode chars".
-    const srModule/rawMod
+    immu srModule/rawMod
         match parseSl3SourceToModule sFromDcs /sourceDoc
             case ok srModule/m: /m.
             case err s/e:
@@ -75,17 +75,17 @@ pub v/dcs/compileSl3DocToDcTokens dcs/sourceDoc
                         errRecord
                             encodeUnicodeDcsToUtf8
                                 conv l/dc: dcsFromS /e.
-    const l/dc/rawToks
+    immu l/dc/rawToks
         match encodeModuleToDcTokens /rawMod
             case ok l/dc/ts: /ts.
             case err error/_e:
                 return
                     conv dcs:
                         errRecord b"StageL 3 Token-Dc encode failed".
-    const capCallRes/bun
+    immu capCallRes/bun
         bundleDcModuleDeps emptyClient } /rawToks false.
     if not field /bun ok: } } return conv dcs: field /bun payload:.
-    const l/srModule/allMods
+    immu l/srModule/allMods
         match decodeModulesFromDcTokens field /bun payload:
             case ok l/srModule/ms: /ms.
             case err error/_e:
@@ -96,17 +96,17 @@ pub v/dcs/compileSl3DocToDcTokens dcs/sourceDoc
     let buf/tup: b srModule l/dc }/obuf
         bufNew tup: b srModule l/dc }: len /allMods.
     foreach srModule/m: /allMods
-        const l/dc/mtoks
+        immu l/dc/mtoks
             match encodeModuleToDcTokens /m
                 case ok l/dc/ts: /ts.
                 case err error/_e:
                     return
                         conv dcs:
                             errRecord b"Dependency re-encode failed".
-        const l/dc/refs
+        immu l/dc/refs
             u128ListToDcs scanDcRefsInRange /mtoks u64:0 len /mtoks.
         bufPush /obuf tupNew: false /m /refs }.
-    const srValidatedWorkspace/ws
+    immu srValidatedWorkspace/ws
         match validateOrderedLinkedModules bufFreeze /obuf
             case ok srValidatedWorkspace/w: /w.
             case err s/e:
@@ -115,7 +115,7 @@ pub v/dcs/compileSl3DocToDcTokens dcs/sourceDoc
                         errRecord
                             encodeUnicodeDcsToUtf8
                                 conv l/dc: dcsFromS /e.
-    const l/srValidatedModule/vmods field /ws modules:.
+    immu l/srValidatedModule/vmods field /ws modules:.
     if eq len /vmods } u64:0
         return conv dcs: errRecord b"Missing validated StageL module".
     match get /vmods wrapSub len /vmods } u64:1

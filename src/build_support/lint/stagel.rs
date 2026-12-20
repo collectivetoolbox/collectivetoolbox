@@ -762,7 +762,7 @@ mod tests {
         let mut body =
             String::from("ns demo/big.\n\n: Oversized routine.\npub v/u32/huge u32/x\n");
         for _ in 0..300 {
-            body.push_str("    const u32/tmp /x.\n");
+            body.push_str("    immu u32/tmp /x.\n");
         }
         body.push_str("    /x.\n");
         for kind in [

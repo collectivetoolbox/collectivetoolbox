@@ -113,29 +113,29 @@ pub v/l/l/dcVal/explode l/dcVal/sep l/dcVal/input
             }
         in l/dcVal: } l/dcVal: }
         out l/l/dcVal: }
-    const u64/slen len /sep.
-    const u64/ilen len /input.
+    immu u64/slen len /sep.
+    immu u64/ilen len /input.
     if eq /slen u64:0
         if eq /ilen u64:0 } return l/l/dcVal: }.
-        const buf/l/dcVal/out bufNew l/dcVal: /ilen.
+        immu buf/l/dcVal/out bufNew l/dcVal: /ilen.
         let u64/i u64:0.
         while lt /i /ilen
             bufPush /out l/dcVal: get /input /i } }.
             set /i add /i u64:1.
         return bufFreeze /out.
-    const buf/l/dcVal/out bufNew l/dcVal: u64:4.
+    immu buf/l/dcVal/out bufNew l/dcVal: u64:4.
     let u64/cursor u64:0.
     while le /cursor /ilen
-        const u64/remLen sub /ilen /cursor.
+        immu u64/remLen sub /ilen /cursor.
         if lt /remLen /slen
             bufPush /out slice /input /cursor /ilen.
             return bufFreeze /out.
-        const u64/maxOff sub /remLen /slen.
+        immu u64/maxOff sub /remLen /slen.
         let b/found false.
         let u64/foundOff u64:0.
         let u64/off u64:0.
         while and not /found } le /off /maxOff
-            const u64/cand add /cursor /off.
+            immu u64/cand add /cursor /off.
             if eq slice /input /cand add /cand /slen } } /sep
                 set /found true.
                 set /foundOff /off.
@@ -167,13 +167,13 @@ pub v/l/dcVal/implode l/dcVal/sep l/l/dcVal/parts
                 structNew dcVal: u64:98 u64:0 }
                 structNew dcVal: u64:58 u64:0 }
             }
-    const u64/plen len /parts.
+    immu u64/plen len /parts.
     if eq /plen u64:0 } return l/dcVal: }.
-    const u64/slen len /sep.
+    immu u64/slen len /sep.
     let u64/total mul sub /plen u64:1 } /slen.
     foreach l/dcVal/p: /parts
         set /total add /total len /p.
-    const buf/dcVal/out bufNew dcVal: /total.
+    immu buf/dcVal/out bufNew dcVal: /total.
     let u64/idx u64:0.
     while lt /idx /plen
         if gt /idx u64:0 } bufExtend /out /sep.

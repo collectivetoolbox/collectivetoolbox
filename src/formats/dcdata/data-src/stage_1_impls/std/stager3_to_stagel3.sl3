@@ -58,19 +58,19 @@ use std/stager3_to_stagel3/lower_expr: lowerExpr lowerRoutine }.
 v/srEmitState/packMainEs buf/tup: u8 dcVal }/stdImports
         buf/tup: l/l/dcVal dcVal }/crossDcs buf/synthImport/synths
         buf/u64/gensym
-    const buf/tup: u8 dcVal }/sb
+    immu buf/tup: u8 dcVal }/sb
         bufNew tup: u8 dcVal }: len /stdImports.
     let u64/_cp0 u64:0.
     while lt /_cp0 len /stdImports
         bufPush /sb get /stdImports /_cp0.
         set /_cp0 add /_cp0 u64:1.
-    const buf/tup: l/l/dcVal dcVal }/cb
+    immu buf/tup: l/l/dcVal dcVal }/cb
         bufNew tup: l/l/dcVal dcVal }: len /crossDcs.
     let u64/_cp1 u64:0.
     while lt /_cp1 len /crossDcs
         bufPush /cb get /crossDcs /_cp1.
         set /_cp1 add /_cp1 u64:1.
-    const buf/synthImport/yb bufNew synthImport: len /synths.
+    immu buf/synthImport/yb bufNew synthImport: len /synths.
     let u64/_cp2 u64:0.
     while lt /_cp2 len /synths
         bufPush /yb get /synths /_cp2.
@@ -87,17 +87,17 @@ v/srEmitState/packMainEs buf/tup: u8 dcVal }/stdImports
 v/void/unpackMainEs buf/tup: u8 dcVal }/stdImports
         buf/tup: l/l/dcVal dcVal }/crossDcs buf/synthImport/synths
         buf/u64/gensym srEmitState/es
-    const l/tup: u8 dcVal }/ns field /es u32:0.
+    immu l/tup: u8 dcVal }/ns field /es u32:0.
     let u64/i len /stdImports.
     while lt /i len /ns
         bufPush /stdImports get /ns /i.
         set /i add /i u64:1.
-    const l/tup: l/l/dcVal dcVal }/nc field /es u32:1.
+    immu l/tup: l/l/dcVal dcVal }/nc field /es u32:1.
     set /i len /crossDcs.
     while lt /i len /nc
         bufPush /crossDcs get /nc /i.
         set /i add /i u64:1.
-    const l/synthImport/ny field /es u32:2.
+    immu l/synthImport/ny field /es u32:2.
     set /i len /synths.
     while lt /i len /ny
         bufPush /synths get /ny /i.
@@ -110,9 +110,9 @@ v/void/emitLoweredTypeMain buf/dcVal/out compEnv/env modScope/mScope
         l/u8/selfNsKey l/useItem/uses buf/tup: u8 dcVal }/stdImports
         buf/tup: l/l/dcVal dcVal }/crossDcs buf/synthImport/synths
         rType/ty
-    const buf/u64/g bufFill u64:0 u64:1.
-    const srEmitState/es packMainEs /stdImports /crossDcs /synths /g.
-    const tup: l/dcVal srEmitState }/res
+    immu buf/u64/g bufFill u64:0 u64:1.
+    immu srEmitState/es packMainEs /stdImports /crossDcs /synths /g.
+    immu tup: l/dcVal srEmitState }/res
         emitLoweredType /env /mScope /selfNsKey /uses /es /ty.
     bufExtend /out field /res u32:0.
     unpackMainEs /stdImports /crossDcs /synths /g field /res u32:1.
@@ -124,9 +124,9 @@ v/void/lowerExprMain buf/dcVal/out compEnv/env modScope/mScope
         buf/tup: u8 dcVal }/stdImports
         buf/tup: l/l/dcVal dcVal }/crossDcs buf/synthImport/synths
         buf/u64/gensym exprNode/node
-    const srEmitState/es
+    immu srEmitState/es
         packMainEs /stdImports /crossDcs /synths /gensym.
-    const tup: l/dcVal srEmitState }/res
+    immu tup: l/dcVal srEmitState }/res
         lowerExpr /env /mScope /fctx /selfNsKey /uses /es /node.
     bufExtend /out field /res u32:0.
     unpackMainEs /stdImports
@@ -142,9 +142,9 @@ v/void/lowerRoutineMain buf/dcVal/out compEnv/env modScope/mScope
         l/useItem/uses buf/tup: u8 dcVal }/stdImports
         buf/tup: l/l/dcVal dcVal }/crossDcs buf/synthImport/synths
         buf/u64/gensym rawRoutine/rr l/u8/emitName
-    const srEmitState/es
+    immu srEmitState/es
         packMainEs /stdImports /crossDcs /synths /gensym.
-    const tup: l/dcVal srEmitState }/res
+    immu tup: l/dcVal srEmitState }/res
         lowerRoutine /env
             /mScope
             /outerVars
@@ -165,16 +165,15 @@ v/void/lowerRoutineMain buf/dcVal/out compEnv/env modScope/mScope
 : @dc l8589983112
 v/void/lowerStageRModule buf/dcVal/out compEnv/env modScope/mScope
         parsedMod/pm
-    const u32/mIdx field /mScope u32:0.
-    const l/u8/selfNsKey field /pm u32:5.
-    const l/useItem/uses field /pm u32:6.
-    const buf/dcVal/bodyBuf bufNew dcVal: u64:256.
-    const buf/tup: u8 dcVal }/stdImports
-        bufNew tup: u8 dcVal }: u64:8.
-    const buf/tup: l/l/dcVal dcVal }/crossDcs
+    immu u32/mIdx field /mScope u32:0.
+    immu l/u8/selfNsKey field /pm u32:5.
+    immu l/useItem/uses field /pm u32:6.
+    immu buf/dcVal/bodyBuf bufNew dcVal: u64:256.
+    immu buf/tup: u8 dcVal }/stdImports bufNew tup: u8 dcVal }: u64:8.
+    immu buf/tup: l/l/dcVal dcVal }/crossDcs
         bufNew tup: l/l/dcVal dcVal }: u64:4.
-    const buf/synthImport/synths bufNew synthImport: u64:4.
-    const buf/u64/gensym bufFill u64:0 u64:1.
+    immu buf/synthImport/synths bufNew synthImport: u64:4.
+    immu buf/u64/gensym bufFill u64:0 u64:1.
     : 1. Named structs -> positional StageL 3 structs (`Dc 2217 .. Dc
     : 2218`).
     foreach namedStructDef/nd: field /env u32:4
@@ -234,7 +233,7 @@ v/void/lowerStageRModule buf/dcVal/out compEnv/env modScope/mScope
                     /st.
             bufPush /bodyBuf /dcEndPositionalStructDecl.
     : 4. Top-level constants (`Dc 2199` / `Dc 2200`).
-    const fnCtx/constFctx
+    immu fnCtx/constFctx
         structNew fnCtx:
             primType u8:0
             l/localVar: } l/nestedSig: }
@@ -267,12 +266,12 @@ v/void/lowerStageRModule buf/dcVal/out compEnv/env modScope/mScope
     : 5. Top-level routines (`Dc 2203 .. Dc 2204`), using
     : disambiguated
     : `emitName` from `compEnv`.
-    const buf/l/u8/emitNamesBuf bufNew l/u8: len field /pm u32:12.
+    immu buf/l/u8/emitNamesBuf bufNew l/u8: len field /pm u32:12.
     foreach routDef/rd: field /env u32:8
         if eq field /rd u32:0 } /mIdx
             bufPush /emitNamesBuf field /rd u32:4.
-    const l/l/u8/emitNames bufFreeze /emitNamesBuf.
-    const l/rawRoutine/rrouts field /pm u32:12.
+    immu l/l/u8/emitNames bufFreeze /emitNamesBuf.
+    immu l/rawRoutine/rrouts field /pm u32:12.
     let u64/ri u64:0.
     while lt /ri len /rrouts
         lowerRoutineMain /bodyBuf
@@ -300,13 +299,13 @@ v/void/lowerStageRModule buf/dcVal/out compEnv/env modScope/mScope
         bufPush /out /dcOptionalAbsent.
     let u64/ui u64:0.
     while lt /ui len /uses
-        const useItem/first get /uses /ui.
-        const l/u8/gKey field /first u32:1.
+        immu useItem/first get /uses /ui.
+        immu l/u8/gKey field /first u32:1.
         bufPush /out /dcBeginUseImport.
         bufExtend /out tokFilePath field /first u32:0.
         let b/sameGroup true.
         while and lt /ui len /uses } } /sameGroup
-            const useItem/cur get /uses /ui.
+            immu useItem/cur get /uses /ui.
             if eq field /cur u32:1 } /gKey
                 bufPush /out /dcUseImportItem.
                 bufExtend /out tokSymTarget field /cur u32:2.
@@ -318,7 +317,7 @@ v/void/lowerStageRModule buf/dcVal/out compEnv/env modScope/mScope
             else
                 set /sameGroup false.
         bufPush /out /dcEndUseImport.
-    const l/synthImport/frozenSynths bufFreeze /synths.
+    immu l/synthImport/frozenSynths bufFreeze /synths.
     foreach synthImport/si: /frozenSynths
         bufPush /out /dcBeginUseImport.
         bufExtend /out tokFilePath field /si u32:3.
@@ -336,16 +335,16 @@ v/void/lowerStageRModule buf/dcVal/out compEnv/env modScope/mScope
 v/l/parsedMod/parseAllModules l/dcVal/tokens
     let u64/cur skipComments /tokens u64:0.
     if ge /cur len /tokens } } fault.
-    const buf/parsedMod/mods bufNew parsedMod: u64:4.
+    immu buf/parsedMod/mods bufNew parsedMod: u64:4.
     while lt /cur len /tokens
-        const u32/sid dcShortId get /tokens /cur.
+        immu u32/sid dcShortId get /tokens /cur.
         if eq /sid dcShortId /dcBeginModule
-            const tup: parsedMod u64 }/mr
+            immu tup: parsedMod u64 }/mr
                 parseStage1Module /tokens /cur.
             bufPush /mods field /mr u32:0.
             set /cur skipComments /tokens field /mr u32:1.
         elif eq /sid dcShortId /dcBeginStagerModule
-            const tup: parsedMod u64 }/mr
+            immu tup: parsedMod u64 }/mr
                 parseStageRModule /tokens /cur.
             bufPush /mods field /mr u32:0.
             set /cur skipComments /tokens field /mr u32:1.
@@ -359,9 +358,9 @@ v/l/parsedMod/parseAllModules l/dcVal/tokens
 : into a canonical StageL 3 Token-Dc stream (`l/dcVal`).
 : @dc l8589983114
 v/l/dcVal/stager3ToStagel3Tokens l/dcVal/tokens
-    const l/parsedMod/rawMods parseAllModules /tokens.
+    immu l/parsedMod/rawMods parseAllModules /tokens.
     let b/anyStageR false.
-    const buf/parsedMod/ordBuf bufNew parsedMod: len /rawMods.
+    immu buf/parsedMod/ordBuf bufNew parsedMod: len /rawMods.
     foreach parsedMod/pm: /rawMods
         if not field /pm u32:0 } } bufPush /ordBuf /pm.
     foreach parsedMod/pm: /rawMods
@@ -369,14 +368,14 @@ v/l/dcVal/stager3ToStagel3Tokens l/dcVal/tokens
             set /anyStageR true.
             bufPush /ordBuf /pm.
     if not /anyStageR } fault.
-    const l/parsedMod/mods bufFreeze /ordBuf.
-    const tup: compEnv l/modScope }/built buildCompEnv /mods.
-    const compEnv/env field /built u32:0.
-    const l/modScope/scopes field /built u32:1.
-    const buf/dcVal/out bufNew dcVal: len /tokens.
+    immu l/parsedMod/mods bufFreeze /ordBuf.
+    immu tup: compEnv l/modScope }/built buildCompEnv /mods.
+    immu compEnv/env field /built u32:0.
+    immu l/modScope/scopes field /built u32:1.
+    immu buf/dcVal/out bufNew dcVal: len /tokens.
     let u64/mi u64:0.
     while lt /mi len /mods
-        const parsedMod/pm get /mods /mi.
+        immu parsedMod/pm get /mods /mi.
         if field /pm u32:0
             lowerStageRModule /out /env get /scopes /mi } /pm.
         else
@@ -420,7 +419,7 @@ pub dc/f1681 v/l/u8/stager3ToStagel3 l/u8/input
                             b"/x84/x8ef/xf4/x90/x84/x8f/xf4/x90/xa6"
                             b"/x97/xf4/x90/xa2"
                         b"/x9c/xf4/x90/xa2/x91"
-    const tup: b l/dcVal }/dec decodeDcStream /input.
+    immu tup: b l/dcVal }/dec decodeDcStream /input.
     if not field /dec u32:0
         fault.
     else

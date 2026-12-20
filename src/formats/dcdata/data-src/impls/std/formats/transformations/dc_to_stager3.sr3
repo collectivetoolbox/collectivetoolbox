@@ -110,7 +110,7 @@ pub v/tup: capCallRes l/convStep }/lowerDcTokensToStageR3
     foreach u128/eqId: /srcEqIds
         if ge /eqId /u128ShortBase } set /canHaveConv true.
     if /canHaveConv
-        const convListRes/dirRes
+        immu convListRes/dirRes
             findDirectOneHopConverter /cli
                 /srcEqIds
                 /dcBeginStagerModule.
@@ -128,10 +128,10 @@ pub v/tup: capCallRes l/convStep }/lowerDcTokensToStageR3
         let l/convStep/chain field /dirRes steps:.
         if eq len /chain } u64:0
             if eq len /pool } u64:0
-                const convListRes/allRes
+                immu convListRes/allRes
                     listAllActiveConverterSteps /cli.
                 set /cli field /allRes cli:.
-                const l/dc/allErr field /allRes errTokens:.
+                immu l/dc/allErr field /allRes errTokens:.
                 if not field /allRes ok:
                     return
                         tupNew:
@@ -143,7 +143,7 @@ pub v/tup: capCallRes l/convStep }/lowerDcTokensToStageR3
                             /pool
                         }.
                 set /pool field /allRes steps:.
-            const convListRes/chRes
+            immu convListRes/chRes
                 findShortestConverterChain /cli
                     /pool
                     /srcEqIds
@@ -161,10 +161,10 @@ pub v/tup: capCallRes l/convStep }/lowerDcTokensToStageR3
                     }.
             set /chain field /chRes steps:.
         if gt len /chain } u64:0
-            const capCallRes/execRes
+            immu capCallRes/execRes
                 execConverterChain /cli /body /chain /pool.
             return tupNew: /execRes /pool }.
-    const docStreamRes/docEval
+    immu docStreamRes/docEval
         evalDeclarativeDocRange /cli
             /body
             u64:0
@@ -198,14 +198,14 @@ pub v/tup: capCallRes l/convStep }/lowerDcTokensToStageR3
 : `FormatId::DcStringToStageR3` (`f1682`).
 pub dc/f1682 v/dcs/dcStringToStageR3 dcs/input
     let capClient/cli emptyClient.
-    const l/dc/raw dcsToList /input.
+    immu l/dc/raw dcsToList /input.
     if hasAnySysRegionToken /raw
-        const capOptNodeRes/exp
+        immu capOptNodeRes/exp
             expandInternedNodesInner /cli /raw l/u128: }.
         set /cli field /exp cli:.
         if eq field /exp tag: } u8:2
             return dcsFromList field /exp payload:.
-        const capCallRes/pin1
+        immu capCallRes/pin1
             stripConvertTargetPin /cli field /exp payload:.
         set /cli field /pin1 cli:.
         if not field /pin1 ok:
@@ -215,32 +215,32 @@ pub dc/f1682 v/dcs/dcStringToStageR3 dcs/input
                         buildStaticOutputStageR3Module l/dc: }.
                 else
                     dcsFromList field /pin1 payload:.
-        const l/dc/body1 field /pin1 payload:.
-        const capU128ListRes/eq1
+        immu l/dc/body1 field /pin1 payload:.
+        immu capU128ListRes/eq1
             collectEquivClass /cli dcAtOr /body1 u64:0 dc:0.
         set /cli field /eq1 cli:.
         if not field /eq1 ok:
             return dcsFromList field /eq1 errTokens:.
-        const tup: capCallRes l/convStep }/r1
+        immu tup: capCallRes l/convStep }/r1
             lowerDcTokensToStageR3 /cli
                 /body1
                 field /eq1 ids:
                 l/convStep: }.
         return dcsFromList field field /r1 u32:0 } payload:.
-    const l/dc/stripped stripLeadingComments /raw.
+    immu l/dc/stripped stripLeadingComments /raw.
     if eq len /stripped } u64:0
         return dcsFromList buildStaticOutputStageR3Module l/dc: }.
-    const capCallRes/pinRes stripConvertTargetPin /cli /raw.
+    immu capCallRes/pinRes stripConvertTargetPin /cli /raw.
     set /cli field /pinRes cli:.
     if not field /pinRes ok:
         return dcsFromList field /pinRes payload:.
-    const l/dc/body field /pinRes payload:.
-    const capU128ListRes/eqRes
+    immu l/dc/body field /pinRes payload:.
+    immu capU128ListRes/eqRes
         collectEquivClass /cli dcAtOr /body u64:0 dc:0.
     set /cli field /eqRes cli:.
     if not field /eqRes ok:
         return dcsFromList field /eqRes errTokens:.
-    const tup: capCallRes l/convStep }/res
+    immu tup: capCallRes l/convStep }/res
         lowerDcTokensToStageR3 /cli
             /body
             field /eqRes ids:

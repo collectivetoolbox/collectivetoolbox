@@ -96,7 +96,7 @@ pub v/srLintReport/emLintSource s/relPath s/source
 pub v/srLintReport/lintSourceByPath s/relPath s/source
     : Reason for fallback: extensionless source snippets default to
     : StageR 3 rules.
-    const u8/kind unwrapOr langKindFromPath /relPath } /langKindSr3.
+    immu u8/kind unwrapOr langKindFromPath /relPath } /langKindSr3.
     lintLangSource /relPath /kind /source.
 
 : Merges multiple `srLintReport` results into one combined report.
@@ -233,7 +233,7 @@ v/s/checkStagerFacadeSelfTest
     test
         in
         out "ok"
-    const s/slSrc
+    immu s/slSrc
         cat
             ": Demo SL3/n"
             "ns demo//sl./n/n"
@@ -241,7 +241,7 @@ v/s/checkStagerFacadeSelfTest
             ": @@dc l8589934592/n"
             "pub v//u32//inc u32//x/n"
             "    add //x u32:1./n".
-    const s/srSrc
+    immu s/srSrc
         cat
             ": Demo SR3/n"
             "ns demo//sr./n"
@@ -250,9 +250,9 @@ v/s/checkStagerFacadeSelfTest
             ": @@dc l8589934593/n"
             "pub v//u32//incTwo u32//x/n"
             "    inc inc //x./n".
-    const srLintReport/slRep lintSourceByPath "demo//sl.sl3" /slSrc.
+    immu srLintReport/slRep lintSourceByPath "demo//sl.sl3" /slSrc.
     if lintReportHasFailures /slRep } return "sl3 lint failed".
-    const srLintReport/srRep lintSourceByPath "demo//sr.sr3" /srSrc.
+    immu srLintReport/srRep lintSourceByPath "demo//sr.sr3" /srSrc.
     if lintReportHasFailures /srRep } return "sr3 lint failed".
     match slFormatSourceStrict /slSrc
         case err s/e: return cat "sl3 fmt: " /e.

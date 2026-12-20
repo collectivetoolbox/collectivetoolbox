@@ -69,7 +69,7 @@ pub v/tup: b u64 b b }/lookupSr3Verb l/l/srVerbSig/scopes l/u8/name
     let u64/si len /scopes.
     while gt /si u64:0
         set /si sub /si u64:1.
-        const l/srVerbSig/scope get /scopes /si.
+        immu l/srVerbSig/scope get /scopes /si.
         foreach srVerbSig/entry: /scope
             if eq field /entry u32:0 } /name
                 return
@@ -103,7 +103,7 @@ pub v/l/u8/checkSr3CallArity l/u8/label u64/line u64/col
         u64/paramCount b/isSlurpy u64/actual
     if not /isSlurpy
         return checkExactArity /label /line /col /paramCount /actual.
-    const u64/fixed
+    immu u64/fixed
         if gt /paramCount u64:0 } sub /paramCount u64:1 } u64:0.
     if ge /actual /fixed } return b"".
     implode
@@ -121,9 +121,9 @@ pub v/l/u8/checkSr3CallArity l/u8/label u64/line u64/col
 : declaration keyword index.
 : @dc l8590017626
 v/u64/skipOptionalPubPrefix l/lexTok/tokens u64/idx
-    const u64/n len /tokens.
+    immu u64/n len /tokens.
     if ge /idx /n } return /idx.
-    const lexTok/tok get /tokens /idx.
+    immu lexTok/tok get /tokens /idx.
     if
         or
             ne field /tok u32:0 } /tokWord
@@ -131,13 +131,13 @@ v/u64/skipOptionalPubPrefix l/lexTok/tokens u64/idx
         return /idx.
     let u64/kwIdx add /idx u64:1.
     if lt /kwIdx /n
-        const lexTok/nt get /tokens /kwIdx.
+        immu lexTok/nt get /tokens /kwIdx.
         if eq field /nt u32:0 } /tokWord
-            const tup: b l/u8 }/sp
+            immu tup: b l/u8 }/sp
                 stripPrefixBytes field /nt u32:1 } b"dc//".
             if field /sp u32:0
-                const l/u8/sh field /sp u32:1.
-                const tup: b u64 }/sl findByte /sh u8:47.
+                immu l/u8/sh field /sp u32:1.
+                immu tup: b u64 }/sl findByte /sh u8:47.
                 if
                     and
                         not field /sl u32:0
@@ -150,10 +150,10 @@ v/u64/skipOptionalPubPrefix l/lexTok/tokens u64/idx
 : @dc l8590017627
 v/u64/scanEnumVarTokenInPrescan l/lexTok/tokens u64/pos l/u8/enumName
         buf/srEnumVar/vars
-    const u64/n len /tokens.
-    const lexTok/vt get /tokens /pos.
-    const l/u8/vw field /vt u32:1.
-    const tup: b l/u8 }/unit stripPrefixBytes /vw b":".
+    immu u64/n len /tokens.
+    immu lexTok/vt get /tokens /pos.
+    immu l/u8/vw field /vt u32:1.
+    immu tup: b l/u8 }/unit stripPrefixBytes /vw b":".
     if field /unit u32:0
         bufPush /vars
             structNew srEnumVar:
@@ -162,21 +162,21 @@ v/u64/scanEnumVarTokenInPrescan l/lexTok/tokens u64/pos l/u8/enumName
                 false
             }.
         return add /pos u64:1.
-    const tup: b l/l/u8 }/tc parseTupOuterCtors /vw true.
+    immu tup: b l/l/u8 }/tc parseTupOuterCtors /vw true.
     if field /tc u32:0
         let u64/depth u64:1.
         let u64/j add /pos u64:1.
         while and lt /j /n } gt /depth u64:0
-            const lexTok/t get /tokens /j.
+            immu lexTok/t get /tokens /j.
             if eq field /t u32:0 } /tokDoubleColon
                 set /depth sub /depth u64:1.
             elif eq field /t u32:0 } /tokWord
-                const tup: b l/l/u8 }/sub
+                immu tup: b l/l/u8 }/sub
                     parseTupOuterCtors field /t u32:1 } true.
                 if field /sub u32:0 } set /depth add /depth u64:1.
             set /j add /j u64:1.
         if and lt /j /n } eq field get /tokens /j } u32:0 } /tokWord
-            const tup: b l/u8 }/sp
+            immu tup: b l/u8 }/sp
                 stripPrefixBytes field get /tokens /j } u32:1 } b"//".
             if field /sp u32:0
                 bufPush /vars
@@ -187,9 +187,9 @@ v/u64/scanEnumVarTokenInPrescan l/lexTok/tokens u64/pos l/u8/enumName
                     }.
                 return add /j u64:1.
         return /j.
-    const l/l/u8/segs
+    immu l/l/u8/segs
         if gt len /vw } u64:0
-            const tup: b u64 }/rf findByte /vw u8:47.
+            immu tup: b u64 }/rf findByte /vw u8:47.
             if field /rf u32:0
                 let u64/last len /vw.
                 while gt /last u64:0
@@ -207,7 +207,7 @@ v/u64/scanEnumVarTokenInPrescan l/lexTok/tokens u64/pos l/u8/enumName
                 l/l/u8: }.
         else
             l/l/u8: }.
-    const u64/ign len /segs.
+    immu u64/ign len /segs.
     add /pos add u64:1 mul /ign u64:0.
 
 : Scans variants of `enum <enumName>:` starting at `nameIdx`,
@@ -216,14 +216,14 @@ v/u64/scanEnumVarTokenInPrescan l/lexTok/tokens u64/pos l/u8/enumName
 : @dc l8590017628
 v/u64/prescanEnumDeclVariants l/lexTok/tokens u64/nameIdx
         u64/headerLine l/u8/enumName buf/srEnumVar/vars
-    const u64/n len /tokens.
+    immu u64/n len /tokens.
     let u64/j add /nameIdx u64:1.
     while
         and
             lt /j /n
             eq field get /tokens /j } u32:0 } /tokCommentKind
         set /j add /j u64:1.
-    const b/isInline
+    immu b/isInline
         and lt /j /n } eq field get /tokens /j } u32:5 } /headerLine.
     if
         and /isInline
@@ -235,7 +235,7 @@ v/u64/prescanEnumDeclVariants l/lexTok/tokens u64/nameIdx
             set /j add /j u64:1.
         return /j.
     while lt /j /n
-        const lexTok/vt get /tokens /j.
+        immu lexTok/vt get /tokens /j.
         if /isInline
             if eq field /vt u32:0 } /tokCommentKind
                 set /j add /j u64:1.
@@ -271,13 +271,13 @@ v/u64/prescanEnumDeclVariants l/lexTok/tokens u64/nameIdx
 : @dc l8590017629
 v/tup: l/l/u8 l/l/u8 l/srEnumVar }/prescanSr3ModuleTypes
         l/lexTok/tokens u64/startPos
-    const u64/n len /tokens.
-    const buf/l/u8/structs bufNew l/u8: u64:8.
-    const buf/l/u8/enums bufNew l/u8: u64:8.
-    const buf/srEnumVar/vars bufNew srEnumVar: u64:16.
+    immu u64/n len /tokens.
+    immu buf/l/u8/structs bufNew l/u8: u64:8.
+    immu buf/l/u8/enums bufNew l/u8: u64:8.
+    immu buf/srEnumVar/vars bufNew srEnumVar: u64:16.
     let u64/i /startPos.
     while lt /i /n
-        const lexTok/tok get /tokens /i.
+        immu lexTok/tok get /tokens /i.
         if
             or
                 eq field /tok u32:0 } /tokCommentKind
@@ -286,21 +286,21 @@ v/tup: l/l/u8 l/l/u8 l/srEnumVar }/prescanSr3ModuleTypes
                     ne field /tok u32:0 } /tokWord
             set /i add /i u64:1.
             continue.
-        const u64/kwIdx skipOptionalPubPrefix /tokens /i.
+        immu u64/kwIdx skipOptionalPubPrefix /tokens /i.
         if ge /kwIdx /n } break.
-        const lexTok/kt get /tokens /kwIdx.
+        immu lexTok/kt get /tokens /kwIdx.
         if ne field /kt u32:0 } /tokWord
             set /i add /kwIdx u64:1.
             continue.
-        const l/u8/kw field /kt u32:1.
-        const u64/nameIdx add /kwIdx u64:1.
+        immu l/u8/kw field /kt u32:1.
+        immu u64/nameIdx add /kwIdx u64:1.
         if
             and
                 eq /kw b"struct"
                 and
                     lt /nameIdx /n
                     eq field get /tokens /nameIdx } u32:0 } /tokWord
-            const tup: b l/u8 }/ss
+            immu tup: b l/u8 }/ss
                 stripSuffixBytes
                     field get /tokens /nameIdx } u32:1
                     b":".
@@ -313,11 +313,11 @@ v/tup: l/l/u8 l/l/u8 l/srEnumVar }/prescanSr3ModuleTypes
                 and
                     lt /nameIdx /n
                     eq field get /tokens /nameIdx } u32:0 } /tokWord
-            const lexTok/nt get /tokens /nameIdx.
-            const tup: b l/u8 }/ss
+            immu lexTok/nt get /tokens /nameIdx.
+            immu tup: b l/u8 }/ss
                 stripSuffixBytes field /nt u32:1 } b":".
             if field /ss u32:0
-                const l/u8/ename field /ss u32:1.
+                immu l/u8/ename field /ss u32:1.
                 bufPush /enums /ename.
                 set /i
                     prescanEnumDeclVariants /tokens
@@ -338,7 +338,7 @@ v/tup: l/l/u8 l/l/u8 l/srEnumVar }/prescanSr3ModuleTypes
 : @dc l8590017630
 pub v/tup: b l/u8 u64 b u64 l/u8 }/scanSr3RoutineHeader
         l/lexTok/tokens u64/sigIdx u64/declCol l/l/u8/localStructs
-    const tup: b l/dcVal l/u8 b u64 u64 u64 l/u8 }/sig
+    immu tup: b l/dcVal l/u8 b u64 u64 u64 l/u8 }/sig
         parseSr3RoutineSig /tokens /sigIdx /localStructs.
     if not field /sig u32:0
         return
@@ -347,18 +347,18 @@ pub v/tup: b l/u8 u64 b u64 l/u8 }/scanSr3RoutineHeader
                 field /sig u32:6
                 field /sig u32:7
             }.
-    const l/u8/rname field /sig u32:2.
-    const b/isSlurpy field /sig u32:3.
-    const u64/sigLine field /sig u32:4.
-    const u64/sigCol field /sig u32:5.
-    const u64/n len /tokens.
-    const u64/paramContCol add /declCol u64:8.
+    immu l/u8/rname field /sig u32:2.
+    immu b/isSlurpy field /sig u32:3.
+    immu u64/sigLine field /sig u32:4.
+    immu u64/sigCol field /sig u32:5.
+    immu u64/n len /tokens.
+    immu u64/paramContCol add /declCol u64:8.
     let u64/j field /sig u32:6.
     let u64/headerLine field get /tokens sub /j u64:1 } } u32:5.
     let u64/arity u64:0.
     let l/dcVal/lastParamTy l/dcVal: }.
     while lt /j /n
-        const lexTok/tok get /tokens /j.
+        immu lexTok/tok get /tokens /j.
         if ne field /tok u32:5 } /headerLine
             if
                 and
@@ -368,7 +368,7 @@ pub v/tup: b l/u8 u64 b u64 l/u8 }/scanSr3RoutineHeader
             else
                 break.
         if eq field /tok u32:0 } /tokDoubleColon } break.
-        const tup: b l/dcVal l/u8 u64 u64 u64 l/u8 }/p
+        immu tup: b l/dcVal l/u8 u64 u64 u64 l/u8 }/p
             parseSr3TypedName /tokens
                 /j
                 /localStructs
@@ -385,7 +385,7 @@ pub v/tup: b l/u8 u64 b u64 l/u8 }/scanSr3RoutineHeader
         set /headerLine field get /tokens sub /j u64:1 } } u32:5.
         set /arity add /arity u64:1.
     if /isSlurpy
-        const tup: b l/dcVal }/ul unwrapListTypeTokens /lastParamTy.
+        immu tup: b l/dcVal }/ul unwrapListTypeTokens /lastParamTy.
         if or eq /arity u64:0 } not field /ul u32:0
             return
                 tupNew:
@@ -407,7 +407,7 @@ pub v/tup: b l/u8 u64 b u64 l/u8 }/scanSr3RoutineHeader
 : @dc l8590017631
 pub v/tup: b u64 l/u8 }/skipSr3RoutineBody l/lexTok/tokens
         u64/afterHeaderIdx u64/declCol l/l/u8/localStructs
-    const u64/n len /tokens.
+    immu u64/n len /tokens.
     let u64/i /afterHeaderIdx.
     if
         and
@@ -416,11 +416,11 @@ pub v/tup: b u64 l/u8 }/skipSr3RoutineBody l/lexTok/tokens
         set /i add /i u64:1.
         let u64/inlineDepth u64:1.
         while lt /i /n
-            const lexTok/t get /tokens /i.
-            const tup: b u64 }/nc
+            immu lexTok/t get /tokens /i.
+            immu tup: b u64 }/nc
                 detectNestedRoutineConstAt /tokens /i.
             if field /nc u32:0
-                const tup: b l/u8 u64 b u64 l/u8 }/sh
+                immu tup: b l/u8 u64 b u64 l/u8 }/sh
                     scanSr3RoutineHeader /tokens
                         field /nc u32:1
                         field /t u32:6
@@ -432,7 +432,7 @@ pub v/tup: b u64 l/u8 }/skipSr3RoutineBody l/lexTok/tokens
                             field /sh u32:4
                             field /sh u32:5
                         }.
-                const u64/after field /sh u32:4.
+                immu u64/after field /sh u32:4.
                 if
                     and
                         lt /after /n
@@ -453,7 +453,7 @@ pub v/tup: b u64 l/u8 }/skipSr3RoutineBody l/lexTok/tokens
             set /i add /i u64:1.
         return tupNew: true /i b"" }.
     while lt /i /n
-        const lexTok/t get /tokens /i.
+        immu lexTok/t get /tokens /i.
         if
             and
                 ne field /t u32:0 } /tokCommentKind
@@ -470,7 +470,7 @@ v/tup: b l/srVerbSig l/u8 }/mergeSr3ModuleVerbSig l/srVerbSig/sigs
     foreach srVerbSig/existing: /sigs
         if eq field /existing u32:0 } /name
             if field /existing u32:3
-                const buf/srVerbSig/upd bufNew srVerbSig: len /sigs.
+                immu buf/srVerbSig/upd bufNew srVerbSig: len /sigs.
                 foreach srVerbSig/e: /sigs
                     if eq field /e u32:0 } /name
                         bufPush /upd
@@ -528,22 +528,22 @@ v/tup: b l/srVerbSig l/u8 }/mergeSr3ModuleVerbSig l/srVerbSig/sigs
 : @dc l8590017633
 pub v/tup: b srPrescan l/u8 }/prescanSr3Module l/lexTok/tokens
         u64/startPos l/l/u8/importedNames
-    const srPrescan/empty
+    immu srPrescan/empty
         structNew srPrescan:
             l/l/u8: } l/l/u8: } l/srEnumVar: } l/srVerbSig: }
         }.
-    const tup: l/l/u8 l/l/u8 l/srEnumVar }/tyScan
+    immu tup: l/l/u8 l/l/u8 l/srEnumVar }/tyScan
         prescanSr3ModuleTypes /tokens /startPos.
-    const l/l/u8/localStructs field /tyScan u32:0.
-    const buf/srVerbSig/seedBuf bufNew srVerbSig: len /importedNames.
+    immu l/l/u8/localStructs field /tyScan u32:0.
+    immu buf/srVerbSig/seedBuf bufNew srVerbSig: len /importedNames.
     foreach l/u8/impName: /importedNames
         bufPush /seedBuf
             structNew srVerbSig: /impName u64:0 false true }.
     let l/srVerbSig/sigs bufFreeze /seedBuf.
-    const u64/n len /tokens.
+    immu u64/n len /tokens.
     let u64/i /startPos.
     while lt /i /n
-        const lexTok/tok get /tokens /i.
+        immu lexTok/tok get /tokens /i.
         if
             or
                 eq field /tok u32:0 } /tokCommentKind
@@ -552,21 +552,21 @@ pub v/tup: b srPrescan l/u8 }/prescanSr3Module l/lexTok/tokens
                     ne field /tok u32:0 } /tokWord
             set /i add /i u64:1.
             continue.
-        const u64/kwIdx skipOptionalPubPrefix /tokens /i.
+        immu u64/kwIdx skipOptionalPubPrefix /tokens /i.
         if ge /kwIdx /n } break.
-        const lexTok/kwTok get /tokens /kwIdx.
+        immu lexTok/kwTok get /tokens /kwIdx.
         if
             and
                 eq field /kwTok u32:0 } /tokWord
                 startsWithBytes field /kwTok u32:1 } b"v//"
-            const tup: b l/u8 u64 b u64 l/u8 }/sh
+            immu tup: b l/u8 u64 b u64 l/u8 }/sh
                 scanSr3RoutineHeader /tokens
                     /kwIdx
                     u64:1
                     /localStructs.
             if not field /sh u32:0
                 return tupNew: false /empty field /sh u32:5 } }.
-            const tup: b l/srVerbSig l/u8 }/mg
+            immu tup: b l/srVerbSig l/u8 }/mg
                 mergeSr3ModuleVerbSig /sigs
                     field /sh u32:1
                     field /sh u32:2
@@ -574,7 +574,7 @@ pub v/tup: b srPrescan l/u8 }/prescanSr3Module l/lexTok/tokens
             if not field /mg u32:0
                 return tupNew: false /empty field /mg u32:2 } }.
             set /sigs field /mg u32:1.
-            const tup: b u64 l/u8 }/sk
+            immu tup: b u64 l/u8 }/sk
                 skipSr3RoutineBody /tokens
                     field /sh u32:4
                     u64:1
@@ -601,21 +601,21 @@ pub v/tup: b srPrescan l/u8 }/prescanSr3Module l/lexTok/tokens
 pub v/tup: b l/srVerbSig l/u8 }/prescanSr3NestedVerbs l/lexTok/tokens
         u64/startPos u64/stopCol u64/bodyCol l/l/u8/localStructs
         l/u8/ownerDesc
-    const u64/n len /tokens.
-    const buf/srVerbSig/out bufNew srVerbSig: u64:4.
+    immu u64/n len /tokens.
+    immu buf/srVerbSig/out bufNew srVerbSig: u64:4.
     let l/l/u8/seenNames l/l/u8: }.
     let u64/i /startPos.
     while lt /i /n
-        const lexTok/tok get /tokens /i.
+        immu lexTok/tok get /tokens /i.
         if eq field /tok u32:0 } /tokCommentKind
             set /i add /i u64:1.
             continue.
         if le field /tok u32:6 } /stopCol } break.
         if eq field /tok u32:6 } /bodyCol
-            const tup: b u64 }/nc
+            immu tup: b u64 }/nc
                 detectNestedRoutineConstAt /tokens /i.
             if field /nc u32:0
-                const tup: b l/u8 u64 b u64 l/u8 }/sh
+                immu tup: b l/u8 u64 b u64 l/u8 }/sh
                     scanSr3RoutineHeader /tokens
                         field /nc u32:1
                         /bodyCol
@@ -626,7 +626,7 @@ pub v/tup: b l/srVerbSig l/u8 }/prescanSr3NestedVerbs l/lexTok/tokens
                             false l/srVerbSig: }
                             field /sh u32:5
                         }.
-                const l/u8/rname field /sh u32:1.
+                immu l/u8/rname field /sh u32:1.
                 if containsBytes /seenNames /rname
                     return
                         tupNew:
@@ -648,7 +648,7 @@ pub v/tup: b l/srVerbSig l/u8 }/prescanSr3NestedVerbs l/lexTok/tokens
                         field /sh u32:3
                         false
                     }.
-                const tup: b u64 l/u8 }/sk
+                immu tup: b u64 l/u8 }/sk
                     skipSr3RoutineBody /tokens
                         field /sh u32:4
                         /bodyCol

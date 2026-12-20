@@ -106,8 +106,8 @@ v/srExpr/mkU64Lit u64/val srSpan/sp
 : in both StageL 3 and StageR 3 modules.
 : @dc l8590060493
 v/srExpr/mkU64VarRef s/name srSpan/sp
-    const srType/u64Ty mkPrimType srTypeKind:primU64.
-    const srExpr/b0
+    immu srType/u64Ty mkPrimType srTypeKind:primU64.
+    immu srExpr/b0
         with mkBaseExpr /ekValueRef /sp } types: l/srType: /u64Ty }.
     with /b0 sym: srSymTarget:ident /name.
 
@@ -148,29 +148,29 @@ v/b/isVoidOrNeverType srType/ty
 : @dc l8590060498
 v/srRoutineDecl/buildSingleTestCaseHelper srRoutineDecl/r
         srTestCase/tc u64/caseId
-    const srSpan/sp field /tc span:.
-    const srSymTarget/callee
+    immu srSpan/sp field /tc span:.
+    immu srSymTarget/callee
         match field /r dcId:
             case some dc/d: srSymTarget:dcId /d.
             case none: srSymTarget:ident field /r name:.
-    const srExpr/callExpr mkCallExpr /callee field /tc inputs: } /sp.
-    const srType/retTy field /r returnType:.
-    const u8/ek field /tc expKind:.
-    const srExpr/tLit mkBoolLit true /sp.
-    const srExpr/body
+    immu srExpr/callExpr mkCallExpr /callee field /tc inputs: } /sp.
+    immu srType/retTy field /r returnType:.
+    immu u8/ek field /tc expKind:.
+    immu srExpr/tLit mkBoolLit true /sp.
+    immu srExpr/body
         if eq /ek u8:0
             mkExprBlock l/srExpr: /callExpr /tLit } /sp.
         elif eq /ek u8:1
             if isVoidOrNeverType /retTy
                 mkExprBlock l/srExpr: /callExpr /tLit } /sp.
             else
-                const srExpr/lb0
+                immu srExpr/lb0
                     with
                         mkBaseExpr /ekLet /sp
                         types:
                         l/srType: /retTy }.
-                const srExpr/lb1 with /lb0 strVal: "__ctbFaultIgn".
-                const srExpr/letBind
+                immu srExpr/lb1 with /lb0 strVal: "__ctbFaultIgn".
+                immu srExpr/letBind
                     with /lb1 args: l/srExpr: /callExpr }.
                 mkExprBlock l/srExpr: /letBind /tLit } /sp.
         else
@@ -183,7 +183,7 @@ v/srRoutineDecl/buildSingleTestCaseHelper srRoutineDecl/r
                             /sp.
                     else
                         mkEqExpr /callExpr /exp /sp.
-    const srType/boolTy mkPrimType srTypeKind:primB.
+    immu srType/boolTy mkPrimType srTypeKind:primB.
     structNew srRoutineDecl:
         isPub: false
         pubDcSyntax: false
@@ -204,17 +204,17 @@ v/srRoutineDecl/buildSingleTestCaseHelper srRoutineDecl/r
 : @dc l8590060499
 v/srRoutineDecl/buildModTestDispatcher u64/modIdx u64/startCaseId
         u64/endCaseId
-    const srSpan/sp structNew srSpan: line: u64:1 col: u64:1 }.
+    immu srSpan/sp structNew srSpan: line: u64:1 col: u64:1 }.
     let srExpr/cur mkBoolLit false /sp.
     let u64/cid /endCaseId.
     while gt /cid /startCaseId
         set /cid wrapSub /cid u64:1.
-        const srExpr/cond
+        immu srExpr/cond
             mkEqExpr
                 mkU64VarRef "caseId" /sp
                 mkU64Lit /cid /sp
                 /sp.
-        const srExpr/callHelper
+        immu srExpr/callHelper
             mkCallExpr
                 srSymTarget:ident cat "__ctbTestCase_" u64ToDecS /cid
                 l/srExpr: }
@@ -224,9 +224,9 @@ v/srRoutineDecl/buildModTestDispatcher u64/modIdx u64/startCaseId
                 mkBaseExpr /ekIf /sp
                 args:
                 l/srExpr: /cond /callHelper /cur }.
-    const srType/boolTy mkPrimType srTypeKind:primB.
-    const srType/u64Ty mkPrimType srTypeKind:primU64.
-    const srParam/cidParam
+    immu srType/boolTy mkPrimType srTypeKind:primB.
+    immu srType/u64Ty mkPrimType srTypeKind:primU64.
+    immu srParam/cidParam
         structNew srParam: ty: /u64Ty name: "caseId" span: /sp }.
     structNew srRoutineDecl:
         isPub: true
@@ -263,11 +263,11 @@ v/option/srModule/buildEntryStepModule l/modDispatchSlice/slices
         b/useStageR
     let s/src "ns __ctb_test//__entry_step./n".
     foreach modDispatchSlice/sl: /slices
-        const s/nsPath joinNamespaceKey field /sl nsSegs:.
-        const s/fnName
+        immu s/nsPath joinNamespaceKey field /sl nsSegs:.
+        immu s/fnName
             cat "__ctbModTestDispatch_" u64ToDecS field /sl modIdx:.
         set /src cat /src "use " /nsPath ": " /fnName " }./n".
-    const s/cidRef if /useStageR "//cid" "u64//cid".
+    immu s/cidRef if /useStageR "//cid" "u64//cid".
     if /useStageR
         set /src
             cat /src
@@ -279,7 +279,7 @@ v/option/srModule/buildEntryStepModule l/modDispatchSlice/slices
                 " } conv u64: wrapSub //b u8:48./n"
                 "    //acc./n/n"
                 "pub v//l//u8//step l//u8//input/n"
-                "    const u64//cid __ctbParseDecU64 //input./n".
+                "    immu u64//cid __ctbParseDecU64 //input./n".
     else
         set /src
             cat /src
@@ -297,9 +297,9 @@ v/option/srModule/buildEntryStepModule l/modDispatchSlice/slices
                 "pub v//l//u8//step l//u8//input/n"
                 "    let u64//cid __ctbParseDecU64 l//u8//input./n".
     foreach modDispatchSlice/sl2: /slices
-        const s/fnName2
+        immu s/fnName2
             cat "__ctbModTestDispatch_" u64ToDecS field /sl2 modIdx:.
-        const s/endS u64ToDecS field /sl2 endCaseId:.
+        immu s/endS u64ToDecS field /sl2 endCaseId:.
         set /src
             cat /src
                 "    if lt "
@@ -334,17 +334,17 @@ pub v/srPreparedTestWorkspace/prepareModulesForInlineTestWasm
     let u64/nextCaseId u64:0.
     let u64/modIdx u64:0.
     foreach tup: b srModule }/pair: /ordered
-        const b/isCaller field /pair u32:0.
-        const srModule/mod field /pair u32:1.
+        immu b/isCaller field /pair u32:0.
+        immu srModule/mod field /pair u32:1.
         if not /isCaller
             bufPush /outMods stripModuleInlineTests /mod.
         else
-            const option/s/origNs
+            immu option/s/origNs
                 match field /mod namespace:
                     case some l/s/segs:
                         option/s:some joinNamespaceKey /segs.
                     case none: option/s:none.
-            const u64/modStart /nextCaseId.
+            immu u64/modStart /nextCaseId.
             let buf/srTopDecl/newItems
                 bufNew srTopDecl: len field /mod items:.
             let buf/srTopDecl/helpers bufNew srTopDecl: u64:8.
@@ -357,7 +357,7 @@ pub v/srPreparedTestWorkspace/prepareModulesForInlineTestWasm
                         foreach srTestBlock/tb: field /r tests:
                             let u64/cIdx u64:0.
                             foreach srTestCase/tc: field /tb cases:
-                                const b/isFault
+                                immu b/isFault
                                     eq field /tc expKind: } u8:1.
                                 bufPush /metas
                                     structNew srTestCaseMeta:
@@ -383,11 +383,11 @@ pub v/srPreparedTestWorkspace/prepareModulesForInlineTestWasm
                         buildModTestDispatcher /modIdx
                             /modStart
                             /nextCaseId.
-                const l/s/effNsSegs
+                immu l/s/effNsSegs
                     match field /mod namespace:
                         case some l/s/segs: /segs.
                         case none:
-                            const s/anonSeg
+                            immu s/anonSeg
                                 cat "__anon_mod_" u64ToDecS /modIdx.
                             l/s: "__ctb_test" /anonSeg }.
                 bufPush /slices
@@ -396,7 +396,7 @@ pub v/srPreparedTestWorkspace/prepareModulesForInlineTestWasm
                         modIdx: /modIdx
                         endCaseId: /nextCaseId
                     }.
-                const srModule/modWithNs
+                immu srModule/modWithNs
                     with /mod namespace: option/l/s:some /effNsSegs.
                 bufPush /outMods
                     with /modWithNs items: bufFreeze /newItems.
@@ -405,9 +405,9 @@ pub v/srPreparedTestWorkspace/prepareModulesForInlineTestWasm
         set /modIdx wrapAdd /modIdx u64:1.
     let b/anySr false.
     foreach tup: b srModule }/pCheck: /ordered
-        const srModule/mc field /pCheck u32:1.
+        immu srModule/mc field /pCheck u32:1.
         if field /mc isStageR: } set /anySr true.
-    const l/srTestCaseMeta/allMetas bufFreeze /metas.
+    immu l/srTestCaseMeta/allMetas bufFreeze /metas.
     if gt len /allMetas } u64:0
         match buildEntryStepModule bufFreeze /slices } /anySr
             case some srModule/entryMod: bufPush /outMods /entryMod.
@@ -429,13 +429,13 @@ pub v/option/l/tup: b srModule }/attachSuitesToBundledModules
         match decodeTestSuiteAtLine /st u64:1
             case ok l/srTestBlock/bs: bufExtend /allBlocks /bs.
             case err error/_e: return option/l/tup: b srModule }:none.
-    const l/srTestBlock/blocks bufFreeze /allBlocks.
-    const l/s/probeNs l/s: "__ctb_test" "__decoupled_suite" }.
+    immu l/srTestBlock/blocks bufFreeze /allBlocks.
+    immu l/s/probeNs l/s: "__ctb_test" "__decoupled_suite" }.
     let buf/tup: b srModule }/out
         bufNew tup: b srModule }: len /bundledMods.
     let b/attached false.
     foreach srModule/m: /bundledMods
-        const b/isProbe
+        immu b/isProbe
             match field /m namespace:
                 case some l/s/segs: eq /segs /probeNs.
                 case none: false.
@@ -447,16 +447,16 @@ pub v/option/l/tup: b srModule }/attachSuitesToBundledModules
         foreach srTopDecl/it: field /m items:
             match /it
                 case routine srRoutineDecl/r:
-                    const b/isTarget
+                    immu b/isTarget
                         match field /r dcId:
                             case some dc/rd: eq /rd /routineDc.
                             case none: false.
                     if and not /attached } /isTarget
                         set /attached true.
                         set /modHit true.
-                        const l/srTestBlock/mergedTests
+                        immu l/srTestBlock/mergedTests
                             concat field /r tests: } /blocks.
-                        const srTopDecl/updDecl
+                        immu srTopDecl/updDecl
                             srTopDecl:routine
                                 with /r tests: /mergedTests.
                         if topDeclUsesStager /updDecl
@@ -466,8 +466,8 @@ pub v/option/l/tup: b srModule }/attachSuitesToBundledModules
                         bufPush /newItems /it.
                 else bufPush /newItems /it.
         if /modHit
-            const srModule/m1 with /m isStageR: /needsSr.
-            const srModule/m2 with /m1 items: bufFreeze /newItems.
+            immu srModule/m1 with /m isStageR: /needsSr.
+            immu srModule/m2 with /m1 items: bufFreeze /newItems.
             bufPush /out tupNew: true /m2 }.
         else
             bufPush /out tupNew: false /m }.
@@ -498,12 +498,12 @@ v/option/srType/extractRoutineDecompReturnType l/dc/decompTokens
 pub v/option/srPreparedTestWorkspace/prepareDecoupledTestWorkspace
         dc/routineDc s/routineName option/s/origNs l/dc/decompTokens
         l/l/dc/suitePayloads
-    const srType/retTy
+    immu srType/retTy
         match extractRoutineDecompReturnType /decompTokens
             case some srType/t: /t.
             case none: return option/srPreparedTestWorkspace:none.
-    const srSpan/sp structNew srSpan: line: u64:1 col: u64:1 }.
-    const srRoutineDecl/targetStub
+    immu srSpan/sp structNew srSpan: line: u64:1 col: u64:1 }.
+    immu srRoutineDecl/targetStub
         structNew srRoutineDecl:
             isPub: true
             pubDcSyntax: false
@@ -522,7 +522,7 @@ pub v/option/srPreparedTestWorkspace/prepareDecoupledTestWorkspace
     let buf/srTopDecl/items bufNew srTopDecl: u64:16.
     let u64/nextCaseId u64:0.
     foreach l/dc/suiteToks: /suitePayloads
-        const l/srTestBlock/blocks
+        immu l/srTestBlock/blocks
             match decodeTestSuiteAtLine /suiteToks u64:1
                 case ok l/srTestBlock/bs: /bs.
                 case err error/_e:
@@ -530,7 +530,7 @@ pub v/option/srPreparedTestWorkspace/prepareDecoupledTestWorkspace
         foreach srTestBlock/tb: /blocks
             let u64/cIdx u64:0.
             foreach srTestCase/tc: field /tb cases:
-                const b/isFault eq field /tc expKind: } u8:1.
+                immu b/isFault eq field /tc expKind: } u8:1.
                 bufPush /metas
                     structNew srTestCaseMeta:
                         namespace: /origNs
@@ -556,8 +556,8 @@ pub v/option/srPreparedTestWorkspace/prepareDecoupledTestWorkspace
     bufPush /items
         srTopDecl:routine
             buildModTestDispatcher u64:0 u64:0 /nextCaseId.
-    const l/s/suiteNs l/s: "__ctb_test" "__decoupled_suite" }.
-    const srModule/suiteMod
+    immu l/s/suiteNs l/s: "__ctb_test" "__decoupled_suite" }.
+    immu srModule/suiteMod
         structNew srModule:
             isStageR: true
             namespace: option/l/s:some /suiteNs
@@ -565,13 +565,13 @@ pub v/option/srPreparedTestWorkspace/prepareDecoupledTestWorkspace
             leadingComments: l/srComment: }
             items: bufFreeze /items
         }.
-    const modDispatchSlice/sl
+    immu modDispatchSlice/sl
         structNew modDispatchSlice:
             nsSegs: /suiteNs
             modIdx: u64:0
             endCaseId: /nextCaseId
         }.
-    const srModule/entryMod
+    immu srModule/entryMod
         match buildEntryStepModule l/modDispatchSlice: /sl } true
             case some srModule/em: /em.
             case none: return option/srPreparedTestWorkspace:none.
@@ -588,7 +588,7 @@ v/b/checkPrepareModulesSelfTest
     test
         in
         out true
-    const srModule/sample
+    immu srModule/sample
         match
             parseSl3SourceToModule
                 cat
@@ -602,12 +602,12 @@ v/b/checkPrepareModulesSelfTest
                     "    add u32//x u32:1./n"
             case ok srModule/m: /m.
             case err s/_e: return false.
-    const srPreparedTestWorkspace/prep
+    immu srPreparedTestWorkspace/prep
         prepareModulesForInlineTestWasm
             l/tup: b srModule }: tupNew: true /sample } }.
     if ne len field /prep metas: } } u64:2 } return false.
     if ne len field /prep modules: } } u64:2 } return false.
-    const b/secondFault
+    immu b/secondFault
         match get field /prep metas: } u64:1
             case some srTestCaseMeta/mt: field /mt expectsFault:.
             case none: false.

@@ -43,7 +43,7 @@ use std/dcs: implode as dcsImplode }.
 : padding (`Dc 195`).
 : @dc l8589982132
 v/b/isB64DigitOrPad dcVal/c
-    const u32/sid dcShortId /c.
+    immu u32/sid dcShortId /c.
     or
         eq /sid dcShortId /dcBase64Padding
         and
@@ -57,7 +57,7 @@ v/b/isB64DigitOrPad dcVal/c
 v/tup: b u64 u64 }/tryMeasureBinaryFrameDepth l/dcVal/chars u64/start
         u64/depth
     if ge /depth u64:16 } return tupNew: false u64:0 u64:0 }.
-    const u64/clen len /chars.
+    immu u64/clen len /chars.
     let u64/idx add /start u64:1.
     let u64/metaBytes u64:0.
     let b/hasMeta false.
@@ -66,13 +66,13 @@ v/tup: b u64 u64 }/tryMeasureBinaryFrameDepth l/dcVal/chars u64/start
     let b/inB64 false.
     let b/foundEnd false.
     while and not /foundEnd } lt /idx /clen
-        const dcVal/ch get /chars /idx.
-        const u32/sid dcShortId /ch.
+        immu dcVal/ch get /chars /idx.
+        immu u32/sid dcShortId /ch.
         if eq /sid dcShortId /dcEndEncapsulationBinary
             set /idx add /idx u64:1.
             set /foundEnd true.
         elif and not /inB64 } eq /sid dcShortId /dcEscape
-            const u64/nextIdx add /idx u64:1.
+            immu u64/nextIdx add /idx u64:1.
             if ge /nextIdx /clen } return tupNew: false u64:0 u64:0 }.
             set /metaBytes
                 add /metaBytes
@@ -83,11 +83,11 @@ v/tup: b u64 u64 }/tryMeasureBinaryFrameDepth l/dcVal/chars u64/start
             and
                 not /inB64
                 eq /sid dcShortId /dcStartEncapsulationBinary
-            const tup: b u64 u64 }/sub
+            immu tup: b u64 u64 }/sub
                 rec /chars /idx add /depth u64:1.
             if not field /sub u32:0
                 return tupNew: false u64:0 u64:0 }.
-            const u64/subEnd field /sub u32:1.
+            immu u64/subEnd field /sub u32:1.
             let u64/mScan /idx.
             while lt /mScan /subEnd
                 set /metaBytes
@@ -113,8 +113,8 @@ v/tup: b u64 u64 }/tryMeasureBinaryFrameDepth l/dcVal/chars u64/start
     if ne bitAnd /b64Len u64:3 } u64:0
         return tupNew: false u64:0 u64:0 }.
     if gt /padding u64:2 } return tupNew: false u64:0 u64:0 }.
-    const u64/decodedLen sub mul shr /b64Len u32:2 } u64:3 } /padding.
-    const u64/frameBytes
+    immu u64/decodedLen sub mul shr /b64Len u32:2 } u64:3 } /padding.
+    immu u64/frameBytes
         if /hasMeta
             add u64:37 add /metaBytes /decodedLen.
         else
@@ -129,11 +129,11 @@ v/tup: b u64 u64 }/tryMeasureBinaryFrameDepth l/dcVal/chars u64/start
 : decoded Base64 payload sizes.
 : @dc l8589982133
 v/tup: u64 u64 }/measureBinaryFrame l/dcVal/chars u64/start
-    const tup: b u64 u64 }/r
+    immu tup: b u64 u64 }/r
         tryMeasureBinaryFrameDepth /chars /start u64:0.
     if field /r u32:0
         return tupNew: field /r u32:1 } field /r u32:2 } }.
-    const u64/clen len /chars.
+    immu u64/clen len /chars.
     let u64/endIdx add /start u64:1.
     while
         and
@@ -142,7 +142,7 @@ v/tup: u64 u64 }/measureBinaryFrame l/dcVal/chars u64/start
                 dcShortId get /chars /endIdx
                 dcShortId /dcEndEncapsulationBinary
         set /endIdx add /endIdx u64:1.
-    const u64/nextIdx if lt /endIdx /clen } add /endIdx u64:1 } /clen.
+    immu u64/nextIdx if lt /endIdx /clen } add /endIdx u64:1 } /clen.
     tupNew: /nextIdx u64:21 }.
 
 : Computes `byteLen` of a validated mixed-mode `s` (`DcMst`) `l/dcVal`
@@ -160,14 +160,14 @@ pub v/u64/byteLen l/dcVal/chars
                 /dcEndEncapsulationBinary
             }
         out u64:25
-    const u64/clen len /chars.
+    immu u64/clen len /chars.
     let u64/idx u64:0.
     let u64/total u64:0.
     while lt /idx /clen
-        const dcVal/ch get /chars /idx.
-        const u32/sid dcShortId /ch.
+        immu dcVal/ch get /chars /idx.
+        immu u32/sid dcShortId /ch.
         if eq /sid dcShortId /dcEscape
-            const u64/nextIdx add /idx u64:1.
+            immu u64/nextIdx add /idx u64:1.
             if lt /nextIdx /clen
                 set /total
                     add /total
@@ -177,7 +177,7 @@ pub v/u64/byteLen l/dcVal/chars
                 set /total add /total lenDctf /ch.
                 set /idx /clen.
         elif eq /sid dcShortId /dcStartEncapsulationBinary
-            const tup: u64 u64 }/fb measureBinaryFrame /chars /idx.
+            immu tup: u64 u64 }/fb measureBinaryFrame /chars /idx.
             set /idx field /fb u32:0.
             set /total add /total field /fb u32:1.
         else
@@ -233,25 +233,25 @@ pub v/tup: b l/dcVal u8 }/tryDcsFromS l/dcVal/chars
                 /dcEndEncapsulationBinary
             }
         out tupNew: false l/dcVal: } u8:4 }
-    const u64/clen len /chars.
-    const buf/dcVal/out bufNew dcVal: /clen.
+    immu u64/clen len /chars.
+    immu buf/dcVal/out bufNew dcVal: /clen.
     let u64/idx u64:0.
     while lt /idx /clen
-        const dcVal/ch get /chars /idx.
-        const u32/sid dcShortId /ch.
+        immu dcVal/ch get /chars /idx.
+        immu u32/sid dcShortId /ch.
         if eq /sid dcShortId /dcEscape
-            const u64/nextIdx add /idx u64:1.
+            immu u64/nextIdx add /idx u64:1.
             if ge /nextIdx /clen
                 return tupNew: false l/dcVal: } /errInvalidEncoding }.
             bufPush /out /ch.
             bufPush /out get /chars /nextIdx.
             set /idx add /idx u64:2.
         elif eq /sid dcShortId /dcStartEncapsulationBinary
-            const tup: b u64 u64 }/fb
+            immu tup: b u64 u64 }/fb
                 tryMeasureBinaryFrameDepth /chars /idx u64:0.
             if not field /fb u32:0
                 return tupNew: false l/dcVal: } /errInvalidEncoding }.
-            const u64/nextIdx field /fb u32:1.
+            immu u64/nextIdx field /fb u32:1.
             bufExtend /out slice /chars /idx /nextIdx.
             set /idx /nextIdx.
         elif eq /sid dcShortId /dcEndEncapsulationBinary
@@ -290,14 +290,14 @@ pub v/l/dcVal/sFromDcs l/dcVal/chars
                 /dcBase64Start /dcBase64Start /dcBase64Padding
                 /dcEndEncapsulationBinary
             }
-    const u64/clen len /chars.
-    const buf/dcVal/out bufNew dcVal: /clen.
+    immu u64/clen len /chars.
+    immu buf/dcVal/out bufNew dcVal: /clen.
     let u64/idx u64:0.
     while lt /idx /clen
-        const dcVal/ch get /chars /idx.
-        const u32/sid dcShortId /ch.
+        immu dcVal/ch get /chars /idx.
+        immu u32/sid dcShortId /ch.
         if eq /sid dcShortId /dcEscape
-            const u64/nextIdx add /idx u64:1.
+            immu u64/nextIdx add /idx u64:1.
             if lt /nextIdx /clen
                 bufPush /out /ch.
                 bufPush /out get /chars /nextIdx.
@@ -307,10 +307,10 @@ pub v/l/dcVal/sFromDcs l/dcVal/chars
                 bufPush /out /ch.
                 set /idx add /idx u64:1.
         elif eq /sid dcShortId /dcStartEncapsulationBinary
-            const tup: b u64 u64 }/fb
+            immu tup: b u64 u64 }/fb
                 tryMeasureBinaryFrameDepth /chars /idx u64:0.
             if field /fb u32:0
-                const u64/nextIdx field /fb u32:1.
+                immu u64/nextIdx field /fb u32:1.
                 bufExtend /out slice /chars /idx /nextIdx.
                 set /idx /nextIdx.
             else
@@ -331,20 +331,20 @@ pub v/l/dcVal/sFromDcs l/dcVal/chars
 : pair, or `Dc 203..Dc 204` binary frame).
 : @dc l8589982137
 v/l/l/dcVal/dcmstAtomicUnits l/dcVal/chars
-    const u64/clen len /chars.
-    const buf/l/dcVal/units bufNew l/dcVal: /clen.
+    immu u64/clen len /chars.
+    immu buf/l/dcVal/units bufNew l/dcVal: /clen.
     let u64/idx u64:0.
     while lt /idx /clen
-        const dcVal/ch get /chars /idx.
-        const u32/sid dcShortId /ch.
+        immu dcVal/ch get /chars /idx.
+        immu u32/sid dcShortId /ch.
         if eq /sid dcShortId /dcEscape
-            const u64/endIdx
+            immu u64/endIdx
                 if lt add /idx u64:2 } /clen } add /idx u64:2 } /clen.
             bufPush /units slice /chars /idx /endIdx.
             set /idx /endIdx.
         elif eq /sid dcShortId /dcStartEncapsulationBinary
-            const tup: u64 u64 }/fb measureBinaryFrame /chars /idx.
-            const u64/nextIdx field /fb u32:0.
+            immu tup: u64 u64 }/fb measureBinaryFrame /chars /idx.
+            immu u64/nextIdx field /fb u32:0.
             bufPush /units slice /chars /idx /nextIdx.
             set /idx /nextIdx.
         else
@@ -362,7 +362,7 @@ v/l/dcVal/flattenUnits l/l/dcVal/units u64/start u64/end
     while lt /i /end
         set /total add /total len get /units /i.
         set /i add /i u64:1.
-    const buf/dcVal/out bufNew dcVal: /total.
+    immu buf/dcVal/out bufNew dcVal: /total.
     let u64/j /start.
     while lt /j /end
         bufExtend /out get /units /j.
@@ -394,24 +394,24 @@ pub v/l/l/dcVal/explode l/dcVal/sep l/dcVal/input
                     /dcEndEncapsulationBinary
                 }
             }
-    const l/l/dcVal/sepUnits dcmstAtomicUnits /sep.
-    const l/l/dcVal/inpUnits dcmstAtomicUnits /input.
-    const u64/slen len /sepUnits.
-    const u64/ilen len /inpUnits.
+    immu l/l/dcVal/sepUnits dcmstAtomicUnits /sep.
+    immu l/l/dcVal/inpUnits dcmstAtomicUnits /input.
+    immu u64/slen len /sepUnits.
+    immu u64/ilen len /inpUnits.
     if eq /slen u64:0 } return /inpUnits.
-    const buf/l/dcVal/out bufNew l/dcVal: u64:4.
+    immu buf/l/dcVal/out bufNew l/dcVal: u64:4.
     let u64/cursor u64:0.
     while le /cursor /ilen
-        const u64/remLen sub /ilen /cursor.
+        immu u64/remLen sub /ilen /cursor.
         if lt /remLen /slen
             bufPush /out flattenUnits /inpUnits /cursor /ilen.
             return bufFreeze /out.
-        const u64/maxOff sub /remLen /slen.
+        immu u64/maxOff sub /remLen /slen.
         let b/found false.
         let u64/foundOff u64:0.
         let u64/off u64:0.
         while and not /found } le /off /maxOff
-            const u64/cand add /cursor /off.
+            immu u64/cand add /cursor /off.
             if eq slice /inpUnits /cand add /cand /slen } } /sepUnits
                 set /found true.
                 set /foundOff /off.
@@ -442,9 +442,9 @@ pub v/l/dcVal/implode l/dcVal/sep l/l/dcVal/parts
 : `errInvalidEncoding` if malformed).
 : @dc l8589992731
 pub v/tup: b l/dcVal u8 }/requestCapabilityS l/dcVal/req
-    const l/u8/reqBytes encodeDcStream /req.
-    const l/u8/respBytes requestCapability /reqBytes.
-    const tup: b l/dcVal }/dec decodeDcStream /respBytes.
+    immu l/u8/reqBytes encodeDcStream /req.
+    immu l/u8/respBytes requestCapability /reqBytes.
+    immu tup: b l/dcVal }/dec decodeDcStream /respBytes.
     if not field /dec u32:0
         return tupNew: false l/dcVal: } /errInvalidEncoding }.
     tryDcsFromS field /dec u32:1.

@@ -108,7 +108,7 @@ pub v/l/dc/u8sToUnicodeDcs l/u8/bytes
 : Returns true iff two `l/dc` lists have identical elements.
 : @dc l8589992798
 pub v/b/dcListEq l/dc/a l/dc/b
-    const u64/n len /a.
+    immu u64/n len /a.
     if ne /n len /b } } return false.
     let u64/i u64:0.
     while lt /i /n
@@ -119,7 +119,7 @@ pub v/b/dcListEq l/dc/a l/dc/b
 : Returns true iff two `l/u8` byte lists are identical.
 : @dc l8589992799
 pub v/b/u8ListEq l/u8/a l/u8/b
-    const u64/n len /a.
+    immu u64/n len /a.
     if ne /n len /b } } return false.
     let u64/i u64:0.
     while lt /i /n
@@ -183,7 +183,7 @@ pub v/u64/u128Bucket64 u128/x
 : Constructs an empty 64-bucket `u128` hash set.
 : @dc l8589993412
 pub v/l/l/u128/emptyU128Set
-    const l/u128/empty l/u128: }.
+    immu l/u128/empty l/u128: }.
     let buf/l/u128/bs bufNew l/u128: u64:64.
     let u64/i u64:0.
     while lt /i u64:64
@@ -194,7 +194,7 @@ pub v/l/l/u128/emptyU128Set
 : Returns true iff `x` is present in the 64-bucket `u128` set.
 : @dc l8589993413
 pub v/b/u128SetContains l/l/u128/bs u128/x
-    const l/u128/b
+    immu l/u128/b
         match get /bs u128Bucket64 /x
             case some l/u128/xs: /xs.
             case none: l/u128: }.
@@ -203,8 +203,8 @@ pub v/b/u128SetContains l/l/u128/bs u128/x
 : Inserts `x` into the 64-bucket `u128` set if absent.
 : @dc l8589993414
 pub v/l/l/u128/u128SetInsert l/l/u128/bs u128/x
-    const u64/bIdx u128Bucket64 /x.
-    const l/u128/oldB
+    immu u64/bIdx u128Bucket64 /x.
+    immu l/u128/oldB
         match get /bs /bIdx
             case some l/u128/xs: /xs.
             case none: l/u128: }.
@@ -235,7 +235,7 @@ pub v/b/isSysRegionDc dc/c
 : @dc l8589993557
 pub v/b/hasAnySysRegionToken l/dc/tokens
     foreach dc/tok: /tokens
-        const u128/u u128FromDc /tok.
+        immu u128/u u128FromDc /tok.
         if and ge /u /u128SysStart } le /u /u128SysEnd
             return true.
     false.
@@ -247,11 +247,11 @@ pub v/l/u8/formatDecimalU128 u128/val
     let u128/cur /val.
     let buf/u8/rev bufNew u8: u64:40.
     while gt /cur u128:0
-        const u128/rem
+        immu u128/rem
             match mod /cur u128:10
                 case ok u128/r: /r.
                 case err error/_e: u128:0.
-        const u8/dig
+        immu u8/dig
             match conv u8: /rem
                 case ok u8/d: wrapAdd u8:48 /d.
                 case err error/_e: u8:48.
@@ -260,7 +260,7 @@ pub v/l/u8/formatDecimalU128 u128/val
             match div /cur u128:10
                 case ok u128/q: /q.
                 case err error/_e: u128:0.
-    const l/u8/revList bufFreeze /rev.
+    immu l/u8/revList bufFreeze /rev.
     let buf/u8/out bufNew u8: len /revList.
     let u64/i len /revList.
     while gt /i u64:0
@@ -271,7 +271,7 @@ pub v/l/u8/formatDecimalU128 u128/val
 : Formats a Document Character as canonical ASCII shorthand bytes.
 : @dc l8589992876
 pub v/l/u8/formatDcShorthandAscii dc/c
-    const u128/u u128FromDc /c.
+    immu u128/u u128FromDc /c.
     if ge /u u128:3342336
         let buf/u8/out bufNew u8: u64:24.
         bufPush /out u8:108.
@@ -292,16 +292,16 @@ pub v/l/u8/formatDcShorthandAscii dc/c
 : Returns true iff `ident` is a valid ASCII routine identifier.
 : @dc l8589998203
 pub v/b/isValidRoutineIdentAscii l/u8/ident
-    const u64/n len /ident.
+    immu u64/n len /ident.
     if eq /n u64:0 } return false.
     let u64/i u64:0.
     while lt /i /n
-        const u8/c u8AtOr /ident /i u8:0.
-        const b/alphaOrUnder
+        immu u8/c u8AtOr /ident /i u8:0.
+        immu b/alphaOrUnder
             or
                 and ge /c u8:65 } le /c u8:90
                 or and ge /c u8:97 } le /c u8:122 } } eq /c u8:95.
-        const b/digit and ge /c u8:48 } le /c u8:57.
+        immu b/digit and ge /c u8:48 } le /c u8:57.
         if eq /i u64:0
             if not /alphaOrUnder } return false.
         elif and not /alphaOrUnder } not /digit
@@ -315,7 +315,7 @@ pub v/b/isValidRoutineIdentAscii l/u8/ident
 pub v/option/l/u8/asciiBytesOfDcs l/dc/chars
     let buf/u8/out bufNew u8: len /chars.
     foreach dc/c: /chars
-        const u128/u u128FromDc /c.
+        immu u128/u u128FromDc /c.
         if gt /u u128:127 } return option/l/u8:none.
         match conv u8: /u
             case ok u8/b: bufPush /out /b.

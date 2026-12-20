@@ -70,7 +70,7 @@ pub v/b/eqIgnoreAsciiCase l/u8/a l/u8/b
         out true
         in b"let" b"set"
         out false
-    const u64/n len /a.
+    immu u64/n len /a.
     if ne /n len /b } } return false.
     let u64/i u64:0.
     while lt /i /n
@@ -94,7 +94,7 @@ pub v/option/u8/dcAsciiByte dc/c
         out option/u8:some u8:65
         in /dcLangSay
         out option/u8:none
-    const u128/gid u128FromDc /c.
+    immu u128/gid u128FromDc /c.
     if gt /gid u128:127
         option/u8:none.
     else
@@ -107,7 +107,7 @@ pub v/option/u8/dcAsciiByte dc/c
 : exceeds `127`).
 : @dc l8590008375
 pub v/option/l/u8/dcsToAsciiBytes dcs/chars
-    const u64/n len /chars.
+    immu u64/n len /chars.
     let buf/u8/out bufNew u8: /n.
     let u64/i u64:0.
     while lt /i /n
@@ -132,14 +132,14 @@ pub v/dcs/asciiBytesToDcs l/u8/bytes
 : `'\t'`).
 : @dc l8590008377
 pub v/b/isHorizSpaceDc dc/c
-    const u128/u u128FromDc /c.
+    immu u128/u u128FromDc /c.
     or eq /u u128:32 } eq /u u128:9.
 
 : Returns `true` iff `c` is a line break (`'\n'`, `'\r'`, or
 : `U+0085`).
 : @dc l8590008378
 pub v/b/isNewlineDc dc/c
-    const u128/u u128FromDc /c.
+    immu u128/u u128FromDc /c.
     or eq /u u128:10 } or eq /u u128:13 } eq /u u128:133.
 
 : Returns `true` iff `c` is any ASCII whitespace (`' '`, `'\t'`,
@@ -153,7 +153,7 @@ pub v/b/isSpaceDc dc/c
 : `a..z`).
 : @dc l8590008380
 pub v/b/isAsciiAlphaDc dc/c
-    const u128/u u128FromDc /c.
+    immu u128/u u128FromDc /c.
     or
         and ge /u u128:65 } le /u u128:90
         and ge /u u128:97 } le /u u128:122.
@@ -161,14 +161,14 @@ pub v/b/isAsciiAlphaDc dc/c
 : Returns `true` iff `c` is an ASCII decimal digit (`0..9`).
 : @dc l8590008381
 pub v/b/isAsciiDigitDc dc/c
-    const u128/u u128FromDc /c.
+    immu u128/u u128FromDc /c.
     and ge /u u128:48 } le /u u128:57.
 
 : Returns `true` iff `c` can start an EM3 identifier directly (`A..Z`,
 : `a..z`, `_`, or any non-ASCII `dc` in native DcTF except `U+0085`).
 : @dc l8590008382
 pub v/b/isIdentStartDc dc/c
-    const u128/u u128FromDc /c.
+    immu u128/u u128FromDc /c.
     or
         isAsciiAlphaDc /c
         or eq /u u128:95 } and gt /u u128:127 } ne /u u128:133.
@@ -209,7 +209,7 @@ pub v/option/u32/hexDigitVal dc/c
         out option/u32:some u32:10
         in dc:u67
         out option/u32:none
-    const u128/u u128FromDc /c.
+    immu u128/u u128FromDc /c.
     if and ge /u u128:48 } le /u u128:57
         match conv u32: wrapSub /u u128:48
             case ok u32/v: option/u32:some /v.
@@ -233,8 +233,8 @@ pub v/option/u32/decodeHexByteAt dcs/src u64/pos
         out option/u32:some u32:127
         in conv dcs: l/dc: dc:u66 dc:u66 } } u64:0
         out option/u32:some u32:255
-    const u32/v1 hexDigitVal? get? /src /pos.
-    const u32/v2 hexDigitVal? get? /src wrapAdd /pos u64:1.
+    immu u32/v1 hexDigitVal? get? /src /pos.
+    immu u32/v2 hexDigitVal? get? /src wrapAdd /pos u64:1.
     option/u32:some wrapAdd wrapMul /v1 u32:16 } /v2.
 
 : Decodes `\u{HEX}` starting after `\u` (`get src bracePos == '{'`),
@@ -244,11 +244,11 @@ v/option/escStep/decodeBraceUnicodeEsc dcs/src u64/bracePos
     if ne u128FromDc get? /src /bracePos } } u128:123
         return option/escStep:none.
     let u64/i wrapAdd /bracePos u64:1.
-    const u64/n len /src.
+    immu u64/n len /src.
     let u32/acc u32:0.
     let u32/digits u32:0.
     while lt /i /n
-        const dc/ch get? /src /i.
+        immu dc/ch get? /src /i.
         if eq u128FromDc /ch } u128:125
             if eq /digits u32:0
                 return option/escStep:none.
@@ -262,7 +262,7 @@ v/option/escStep/decodeBraceUnicodeEsc dcs/src u64/bracePos
                                     ch: /outDc
                                     nextPos: wrapAdd /i u64:1
                                 }.
-        const u32/hv hexDigitVal? /ch.
+        immu u32/hv hexDigitVal? /ch.
         match mul /acc u32:16
             case err error/e: return option/escStep:none.
             case ok u32/s1:
@@ -294,9 +294,9 @@ pub v/option/escStep/decodeEm3CharEscape dcs/src u64/slashPos
                 structNew escStep: ch: dc:u7f nextPos: u64:4 }
         in conv dcs: l/dc: dc:u5c dc:u78 dc:u38 dc:u30 } } u64:0
         out option/escStep:none
-    const dc/esc get? /src wrapAdd /slashPos u64:1.
-    const u128/u u128FromDc /esc.
-    const u64/p2 wrapAdd /slashPos u64:2.
+    immu dc/esc get? /src wrapAdd /slashPos u64:1.
+    immu u128/u u128FromDc /esc.
+    immu u64/p2 wrapAdd /slashPos u64:2.
     if eq /u u128:110
         option/escStep:some
             structNew escStep: ch: dc:ua nextPos: /p2 }.
@@ -324,7 +324,7 @@ pub v/option/escStep/decodeEm3CharEscape dcs/src u64/slashPos
     elif eq /u u128:117
         decodeBraceUnicodeEsc /src /p2.
     elif eq /u u128:120
-        const u32/bv decodeHexByteAt? /src /p2.
+        immu u32/bv decodeHexByteAt? /src /p2.
         if gt /bv u32:127
             option/escStep:none.
         else
@@ -345,9 +345,9 @@ pub v/option/byteEscStep/decodeEm3ByteEscape dcs/src u64/slashPos
         out
             option/byteEscStep:some
                 structNew byteEscStep: val: u8:255 nextPos: u64:4 }
-    const dc/esc get? /src wrapAdd /slashPos u64:1.
-    const u128/u u128FromDc /esc.
-    const u64/p2 wrapAdd /slashPos u64:2.
+    immu dc/esc get? /src wrapAdd /slashPos u64:1.
+    immu u128/u u128FromDc /esc.
+    immu u64/p2 wrapAdd /slashPos u64:2.
     if eq /u u128:110
         option/byteEscStep:some
             structNew byteEscStep: val: u8:10 nextPos: /p2 }.
@@ -367,7 +367,7 @@ pub v/option/byteEscStep/decodeEm3ByteEscape dcs/src u64/slashPos
         option/byteEscStep:some
             structNew byteEscStep: val: u8:34 nextPos: /p2 }.
     elif eq /u u128:120
-        const u32/bv decodeHexByteAt? /src /p2.
+        immu u32/bv decodeHexByteAt? /src /p2.
         match conv u8: /bv
             case err error/e: option/byteEscStep:none.
             case ok u8/ub:
@@ -385,7 +385,7 @@ pub v/option/byteEscStep/decodeEm3ByteEscape dcs/src u64/slashPos
 : `std/dcs:parseDcShorthand`.
 : @dc l8590008389
 pub v/option/escStep/decodeAtShorthand dcs/src u64/atPos
-    const u64/p1 wrapAdd /atPos u64:1.
+    immu u64/p1 wrapAdd /atPos u64:1.
     match get /src /p1
         case none: return option/escStep:none.
         case some dc/second:
@@ -396,13 +396,13 @@ pub v/option/escStep/decodeAtShorthand dcs/src u64/atPos
                             ch: dc:u40
                             nextPos: wrapAdd /atPos u64:2
                         }.
-    const u64/n len /src.
+    immu u64/n len /src.
     let u64/end /p1.
     while lt /end /n
         match get /src /end
             case none: return option/escStep:none.
             case some dc/ch:
-                const u128/u u128FromDc /ch.
+                immu u128/u u128FromDc /ch.
                 if eq /u u128:64
                     match slice /src /p1 /end
                         case none: return option/escStep:none.

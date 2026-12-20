@@ -92,11 +92,11 @@ use std/formats/stager/validator_stmts: checkExpr }.
 : @dc l8590018148
 v/vModStateRes/checkPureConstExpr srModValState/vst srExpr/expr
         srType/expectedTy s/ownerDesc srSpan/span
-    const srModuleSymReg/reg field /vst reg:.
+    immu srModuleSymReg/reg field /vst reg:.
     match checkConstPurity /expr field /reg isStageR:
         case err s/e: return vModStateRes:err /e.
         case ok: nop.
-    const u64/callsBefore len field /vst resolvedCalls:.
+    immu u64/callsBefore len field /vst resolvedCalls:.
     match
         checkExpr /vst
             emptyFlowState
@@ -104,7 +104,7 @@ v/vModStateRes/checkPureConstExpr srModValState/vst srExpr/expr
             /expr
         case err s/e: vModStateRes:err /e.
         case ok srExprCheckOk/cok:
-            const srModValState/nvst field /cok vst:.
+            immu srModValState/nvst field /cok vst:.
             if ne len field /nvst resolvedCalls: } } /callsBefore
                 return
                     vModStateRes:err
@@ -138,16 +138,16 @@ v/vModStateRes/checkPureConstExpr srModValState/vst srExpr/expr
 v/vModStateRes/validateOneTopRoutine srModValState/initVst
         srRoutineDecl/r
     let srModValState/vst /initVst.
-    const srModuleSymReg/reg field /vst reg:.
-    const b/isSr field /reg isStageR:.
-    const srTypeEnv/tenv regTypeEnv /reg field /reg forbidSlInternal:.
+    immu srModuleSymReg/reg field /vst reg:.
+    immu b/isSr field /reg isStageR:.
+    immu srTypeEnv/tenv regTypeEnv /reg field /reg forbidSlInternal:.
     let buf/srType/pbuf bufNew srType: len field /r params:.
     foreach srParam/p: field /r params:
         match canonicalizeSrType field /p ty: } /tenv field /p span:
             case err s/e: return vModStateRes:err /e.
             case ok srType/cp: bufPush /pbuf /cp.
-    const l/srType/canonParams bufFreeze /pbuf.
-    const srType/canonRet
+    immu l/srType/canonParams bufFreeze /pbuf.
+    immu srType/canonRet
         match
             canonicalizeSrType
                 field /r returnType:
@@ -155,12 +155,12 @@ v/vModStateRes/validateOneTopRoutine srModValState/initVst
                 field /r span:
             case ok srType/t: /t.
             case err s/e: return vModStateRes:err /e.
-    const srType/voidTy mkPrimType srTypeKind:primVoid.
+    immu srType/voidTy mkPrimType srTypeKind:primVoid.
     foreach srTestBlock/tb: field /r tests:
         foreach srTestCase/tc: field /tb cases:
-            const l/srExpr/ins field /tc inputs:.
+            immu l/srExpr/ins field /tc inputs:.
             if field /r isSlurpy:
-                const u64/fixed
+                immu u64/fixed
                     if gt len /canonParams } u64:0
                         wrapSub len /canonParams } u64:1.
                     else
@@ -175,13 +175,13 @@ v/vModStateRes/validateOneTopRoutine srModValState/initVst
                                 u64ToDecS /fixed
                                 " inputs at "
                                 formatSpan field /tc span:.
-                const srType/lastP
+                immu srType/lastP
                     match get /canonParams /fixed
                         case some srType/t: /t.
                         case none:
                             return
                                 vModStateRes:err "Malformed slurpy".
-                const srType/elemTy
+                immu srType/elemTy
                     match get field /lastP args: } u64:0
                         case some srType/t: /t.
                         case none:
@@ -189,11 +189,11 @@ v/vModStateRes/validateOneTopRoutine srModValState/initVst
                                 vModStateRes:err "Malformed slurpy".
                 let u64/ii u64:0.
                 while lt /ii len /ins
-                    const srExpr/inp
+                    immu srExpr/inp
                         match get /ins /ii
                             case some srExpr/e: /e.
                             case none: break.
-                    const srType/pty
+                    immu srType/pty
                         if lt /ii /fixed
                             match get /canonParams /ii
                                 case some srType/fp: /fp.
@@ -220,11 +220,11 @@ v/vModStateRes/validateOneTopRoutine srModValState/initVst
                                 formatSpan field /tc span:.
                 let u64/ii u64:0.
                 while lt /ii len /canonParams
-                    const srExpr/inp
+                    immu srExpr/inp
                         match get /ins /ii
                             case some srExpr/e: /e.
                             case none: break.
-                    const srType/pty
+                    immu srType/pty
                         match get /canonParams /ii
                             case some srType/t: /t.
                             case none: break.
@@ -237,7 +237,7 @@ v/vModStateRes/validateOneTopRoutine srModValState/initVst
                         case err s/e: return vModStateRes:err /e.
                         case ok srModValState/nvst: set /vst /nvst.
                     set /ii wrapAdd /ii u64:1.
-            const u8/ek field /tc expKind:.
+            immu u8/ek field /tc expKind:.
             if eq /ek u8:2
                 if eq /canonRet /voidTy
                     return
@@ -247,7 +247,7 @@ v/vModStateRes/validateOneTopRoutine srModValState/initVst
                                 field /r name:
                                 "' test must omit 'out' value at "
                                 formatSpan field /tc span:.
-                const srExpr/expE
+                immu srExpr/expE
                     match get field /tc expExpr: } u64:0
                         case some srExpr/e: /e.
                         case none:
@@ -286,15 +286,15 @@ v/vModStateRes/validateOneTopRoutine srModValState/initVst
     let l/s/seenP l/s: }.
     let u64/pi u64:0.
     while lt /pi len /canonParams
-        const srParam/p
+        immu srParam/p
             match get field /r params: } /pi
                 case some srParam/pv: /pv.
                 case none: break.
-        const srType/cpty
+        immu srType/cpty
             match get /canonParams /pi
                 case some srType/t: /t.
                 case none: break.
-        const s/pn field /p name:.
+        immu s/pn field /p name:.
         let b/dupP false.
         foreach s/spn: /seenP
             if eq /spn /pn } set /dupP true.
@@ -309,7 +309,7 @@ v/vModStateRes/validateOneTopRoutine srModValState/initVst
                         "' shadows existing binding at "
                         formatSpan field /p span:.
         set /seenP concat /seenP l/s: /pn }.
-        const u64/id field /vst nextBindingId:.
+        immu u64/id field /vst nextBindingId:.
         set /vst with /vst nextBindingId: wrapAdd /id u64:1.
         set /flow flowMarkAssigned /flow /id.
         bufPush /sbuf
@@ -321,11 +321,11 @@ v/vModStateRes/validateOneTopRoutine srModValState/initVst
                 declSpan: field /p span:
             }.
         set /pi wrapAdd /pi u64:1.
-    const l/srBindingEntry/paramVars bufFreeze /sbuf.
+    immu l/srBindingEntry/paramVars bufFreeze /sbuf.
     set /vst
         with /vst localScopes:
             l/srVarScope: structNew srVarScope: vars: /paramVars } }.
-    const b/allowProp
+    immu b/allowProp
         if not /isSr
             false.
         else
@@ -333,11 +333,11 @@ v/vModStateRes/validateOneTopRoutine srModValState/initVst
                 case option: true.
                 case result: true.
                 else false.
-    const srExpr/body
+    immu srExpr/body
         match get field /r bodyBox: } u64:0
             case some srExpr/b: /b.
             case none: return vModStateRes:err "Missing routine body".
-    const srRoutineSig/selfSig
+    immu srRoutineSig/selfSig
         structNew srRoutineSig:
             returnType: /canonRet
             params: /canonParams
@@ -347,7 +347,7 @@ v/vModStateRes/validateOneTopRoutine srModValState/initVst
             mayFault:
                 and not /isSr } exprSyntacticallyContainsFault /body
         }.
-    const srBodyCtx/ctx
+    immu srBodyCtx/ctx
         with
             with
                 newBodyCtx /canonRet /allowProp
@@ -358,7 +358,7 @@ v/vModStateRes/validateOneTopRoutine srModValState/initVst
     match checkExpr /vst /flow /ctx /body
         case err s/e: vModStateRes:err /e.
         case ok srExprCheckOk/bok:
-            const srModValState/nvst
+            immu srModValState/nvst
                 with field /bok vst: } localScopes: l/srVarScope: }.
             if and /isSr typeIsOrContainsBuf field /bok ty:
                 return
@@ -388,13 +388,13 @@ v/vModStateRes/validateOneTopRoutine srModValState/initVst
 : @dc l8590018150
 pub v/vModStateRes/validateTopValuesAndRoutines srModValState/initVst
     let srModValState/vst /initVst.
-    const srModuleSymReg/reg field /vst reg:.
-    const srTypeEnv/tenv regTypeEnv /reg field /reg forbidSlInternal:.
+    immu srModuleSymReg/reg field /vst reg:.
+    immu srTypeEnv/tenv regTypeEnv /reg field /reg forbidSlInternal:.
     match checkTopValuesAcyclic field /reg topValues:
         case err s/e: return vModStateRes:err /e.
         case ok: nop.
     foreach srTopValueDecl/v: field /reg topValues:
-        const srType/cty
+        immu srType/cty
             match
                 canonicalizeSrType field /v ty: } /tenv field /v span:
                 case ok srType/t: /t.

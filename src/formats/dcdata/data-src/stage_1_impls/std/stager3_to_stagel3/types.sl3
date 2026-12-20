@@ -388,7 +388,7 @@ v/u64/hashOptDcPair tup: b dcVal }/od
 : @dc l8590061775
 pub v/modScope/makeModScope u32/mIdx l/aliasEntry/als
         l/synthImport/synths
-    const buf/u64/ah bufNew u64: len /als.
+    immu buf/u64/ah bufNew u64: len /als.
     foreach aliasEntry/ae: /als
         bufPush /ah hashBytesFnv1a field /ae u32:0.
     structNew modScope:
@@ -403,36 +403,36 @@ pub v/compEnv/makeCompEnv l/b/isSrList l/l/l/dcVal/nsSegsList
         l/l/u8/nsKeysList l/s1StructDef/s1List l/namedStructDef/nsList
         l/brandDef/bList l/enumDef/eList l/valDef/vList
         l/routDef/rList
-    const buf/u64/nsKh bufNew u64: len /nsKeysList.
+    immu buf/u64/nsKh bufNew u64: len /nsKeysList.
     foreach l/u8/nk: /nsKeysList
         bufPush /nsKh hashBytesFnv1a /nk.
-    const buf/u64/s1Dh bufNew u64: len /s1List.
-    const buf/u64/s1Nh bufNew u64: len /s1List.
+    immu buf/u64/s1Dh bufNew u64: len /s1List.
+    immu buf/u64/s1Nh bufNew u64: len /s1List.
     foreach s1StructDef/d: /s1List
         bufPush /s1Dh hashOptDcPair field /d u32:2.
         bufPush /s1Nh hashScopedBytes field /d u32:0 } field /d u32:3.
-    const buf/u64/nsDh bufNew u64: len /nsList.
-    const buf/u64/nsNh bufNew u64: len /nsList.
+    immu buf/u64/nsDh bufNew u64: len /nsList.
+    immu buf/u64/nsNh bufNew u64: len /nsList.
     foreach namedStructDef/d: /nsList
         bufPush /nsDh hashOptDcPair field /d u32:2.
         bufPush /nsNh hashScopedBytes field /d u32:0 } field /d u32:3.
-    const buf/u64/bDh bufNew u64: len /bList.
-    const buf/u64/bNh bufNew u64: len /bList.
+    immu buf/u64/bDh bufNew u64: len /bList.
+    immu buf/u64/bNh bufNew u64: len /bList.
     foreach brandDef/d: /bList
         bufPush /bDh hashOptDcPair field /d u32:3.
         bufPush /bNh hashScopedBytes field /d u32:0 } field /d u32:4.
-    const buf/u64/eDh bufNew u64: len /eList.
-    const buf/u64/eNh bufNew u64: len /eList.
+    immu buf/u64/eDh bufNew u64: len /eList.
+    immu buf/u64/eNh bufNew u64: len /eList.
     foreach enumDef/d: /eList
         bufPush /eDh hashOptDcPair field /d u32:2.
         bufPush /eNh hashScopedBytes field /d u32:0 } field /d u32:3.
-    const buf/u64/vDh bufNew u64: len /vList.
-    const buf/u64/vNh bufNew u64: len /vList.
+    immu buf/u64/vDh bufNew u64: len /vList.
+    immu buf/u64/vNh bufNew u64: len /vList.
     foreach valDef/d: /vList
         bufPush /vDh hashOptDcPair field /d u32:2.
         bufPush /vNh hashScopedBytes field /d u32:0 } field /d u32:3.
-    const buf/u64/rDh bufNew u64: len /rList.
-    const buf/u64/rNh bufNew u64: len /rList.
+    immu buf/u64/rDh bufNew u64: len /rList.
+    immu buf/u64/rNh bufNew u64: len /rList.
     foreach routDef/d: /rList
         bufPush /rDh hashOptDcPair field /d u32:2.
         bufPush /rNh hashScopedBytes field /d u32:0 } field /d u32:3.
@@ -524,12 +524,12 @@ pub v/l/dcVal/tokSymTarget symRef/sym
 : @dc l8589983032
 pub v/l/u8/u64ToAsciiDec u64/n
     if eq /n u64:0 } return b"0".
-    const buf/u8/rev bufNew u8: u64:20.
+    immu buf/u8/rev bufNew u8: u64:20.
     let u64/cur /n.
     while gt /cur u64:0
         bufPush /rev add u8:48 conv u8: rem /cur u64:10.
         set /cur div /cur u64:10.
-    const buf/u8/out bufNew u8: len /rev.
+    immu buf/u8/out bufNew u8: len /rev.
     let u64/i len /rev.
     while gt /i u64:0
         set /i sub /i u64:1.
@@ -545,13 +545,13 @@ pub v/l/u8/formatTemp u64/id
 : `'/'`-joined byte key.
 : @dc l8589983034
 pub v/l/u8/joinFilePathKey l/l/dcVal/segs
-    const buf/u8/out bufNew u8: u64:32.
+    immu buf/u8/out bufNew u8: u64:32.
     let u64/si u64:0.
     while lt /si len /segs
         if gt /si u64:0 } bufPush /out u8:47.
-        const l/dcVal/seg get /segs /si.
+        immu l/dcVal/seg get /segs /si.
         foreach dcVal/ch: /seg
-            const u64/lo field /ch u32:0.
+            immu u64/lo field /ch u32:0.
             bufPush /out conv u8: bitAnd /lo u64:255.
             if gt /lo u64:255
                 bufPush /out conv u8: bitAnd shr /lo u32:8 } u64:255.
@@ -562,7 +562,7 @@ pub v/l/u8/joinFilePathKey l/l/dcVal/segs
 : Returns a canonical `Dc 1963` (`EM3 Module Path`) token sequence.
 : @dc l8589983035
 pub v/l/dcVal/tokFilePath l/l/dcVal/segs
-    const buf/dcVal/out bufNew dcVal: u64:16.
+    immu buf/dcVal/out bufNew dcVal: u64:16.
     bufPush /out /dcEm3ModulePath.
     bufPush /out /dcBeginList.
     bufPush /out /dcBeginTypeDef.
@@ -582,7 +582,7 @@ pub v/l/dcVal/tokFilePath l/l/dcVal/segs
 : --------------------------------------------------------------------
 : @dc l8589983036
 pub v/u64/expectShort l/dcVal/tokens u64/pos u32/expectedSid
-    const u64/p skipComments /tokens /pos.
+    immu u64/p skipComments /tokens /pos.
     if
         or
             ge /p len /tokens
@@ -595,9 +595,9 @@ pub v/u64/expectShort l/dcVal/tokens u64/pos u32/expectedSid
 : nextPos)`.
 : @dc l8589983037
 pub v/tup: b u64 }/readBoolTok l/dcVal/tokens u64/pos
-    const u64/p skipComments /tokens /pos.
+    immu u64/p skipComments /tokens /pos.
     if ge /p len /tokens } } fault.
-    const u32/sid dcShortId get /tokens /p.
+    immu u32/sid dcShortId get /tokens /p.
     if eq /sid dcShortId /dcBooleanTrue
         tupNew: true add /p u64:1 } }.
     elif eq /sid dcShortId /dcBooleanFalse
@@ -609,11 +609,11 @@ pub v/tup: b u64 }/readBoolTok l/dcVal/tokens u64/pos
 : nextPos)`.
 : @dc l8589983038
 pub v/tup: tup: b dcVal } u64 }/readOptAtomTok l/dcVal/tokens u64/pos
-    const u64/p skipComments /tokens /pos.
+    immu u64/p skipComments /tokens /pos.
     if ge /p len /tokens } } fault.
     if eq dcShortId get /tokens /p } } dcShortId /dcOptionalAbsent
         return tupNew: tupNew: false dcZero } } add /p u64:1 } }.
-    const tup: b dcVal u64 }/ar readAtomDc /tokens /p.
+    immu tup: b dcVal u64 }/ar readAtomDc /tokens /p.
     if not field /ar u32:0
         fault.
     else
@@ -622,8 +622,8 @@ pub v/tup: tup: b dcVal } u64 }/readOptAtomTok l/dcVal/tokens u64/pos
 : Reads a required identifier token at `pos`, faulting if absent.
 : @dc l8589983039
 pub v/tup: l/u8 u64 }/mustReadIdent l/dcVal/tokens u64/pos
-    const u64/p skipComments /tokens /pos.
-    const tup: b l/u8 u64 }/ir readIdentBytes /tokens /p.
+    immu u64/p skipComments /tokens /pos.
+    immu tup: b l/u8 u64 }/ir readIdentBytes /tokens /p.
     if or not field /ir u32:0 } } eq len field /ir u32:1 } } u64:0
         fault.
     else
@@ -632,16 +632,16 @@ pub v/tup: l/u8 u64 }/mustReadIdent l/dcVal/tokens u64/pos
 : Reads a symbol reference (identifier or Dc) at `pos`.
 : @dc l8589983040
 pub v/tup: symRef u64 }/readSymRef l/dcVal/tokens u64/pos
-    const u64/p skipComments /tokens /pos.
+    immu u64/p skipComments /tokens /pos.
     if ge /p len /tokens } } fault.
     if eq dcShortId get /tokens /p } } dcShortId /dcBeginIdentifier
-        const tup: l/u8 u64 }/ir mustReadIdent /tokens /p.
+        immu tup: l/u8 u64 }/ir mustReadIdent /tokens /p.
         tupNew:
             structNew symRef: false dcZero } field /ir u32:0 } }
             field /ir u32:1
         }.
     else
-        const tup: b dcVal u64 }/ar readAtomDc /tokens /p.
+        immu tup: b dcVal u64 }/ar readAtomDc /tokens /p.
         if not field /ar u32:0
             fault.
         else
@@ -653,8 +653,8 @@ pub v/tup: symRef u64 }/readSymRef l/dcVal/tokens u64/pos
 : Reads an untyped decimal `u64` literal at `pos`.
 : @dc l8589983041
 pub v/tup: u64 u64 }/readUntypedU64 l/dcVal/tokens u64/pos
-    const u64/p skipComments /tokens /pos.
-    const tup: b u32 b l/u8 u64 }/nr readNumberRaw /tokens /p.
+    immu u64/p skipComments /tokens /pos.
+    immu tup: b u32 b l/u8 u64 }/nr readNumberRaw /tokens /p.
     if
         or
             not field /nr u32:0
@@ -662,7 +662,7 @@ pub v/tup: u64 u64 }/readUntypedU64 l/dcVal/tokens u64/pos
                 ne field /nr u32:1 } dcFormatId /fmtInteger
                 field /nr u32:2
         fault.
-    const tup: b u128Val }/dr digitsToU128 field /nr u32:3.
+    immu tup: b u128Val }/dr digitsToU128 field /nr u32:3.
     if
         or
             not field /dr u32:0
@@ -676,7 +676,7 @@ pub v/tup: u64 u64 }/readUntypedU64 l/dcVal/tokens u64/pos
 : at `pos`.
 : @dc l8589983042
 pub v/tup: l/l/dcVal u64 }/readFilePath l/dcVal/tokens u64/pos
-    const u64/p0 skipComments /tokens /pos.
+    immu u64/p0 skipComments /tokens /pos.
     if ge /p0 len /tokens } } fault.
     if eq dcShortId get /tokens /p0 } } dcShortId /dcEm3ModulePath
         let u64/mp
@@ -700,12 +700,12 @@ pub v/tup: l/l/dcVal u64 }/readFilePath l/dcVal/tokens u64/pos
                 lt /mp len /tokens
                 eq dcShortId get /tokens /mp } } dcShortId /dcTypeAny
             set /mp add /mp u64:1.
-        const buf/l/dcVal/msegs bufNew l/dcVal: u64:4.
+        immu buf/l/dcVal/msegs bufNew l/dcVal: u64:4.
         let b/mdone false.
         while not /mdone
             set /mp skipComments /tokens /mp.
             if ge /mp len /tokens } } fault.
-            const u32/msid dcShortId get /tokens /mp.
+            immu u32/msid dcShortId get /tokens /mp.
             if eq /msid dcShortId /dcEndList
                 set /mp add /mp u64:1.
                 set /mdone true.
@@ -716,7 +716,7 @@ pub v/tup: l/l/dcVal u64 }/readFilePath l/dcVal/tokens u64/pos
                     expectShort /tokens
                         /mp
                         dcShortId /dcEm3ModuleName.
-                const tup: b dcVal l/dcVal u64 }/mlit
+                immu tup: b dcVal l/dcVal u64 }/mlit
                     readEscapedLiteral /tokens /mp.
                 if
                     or
@@ -755,12 +755,12 @@ pub v/tup: l/l/dcVal u64 }/readFilePath l/dcVal/tokens u64/pos
                     dcShortId get /tokens /p
                     dcShortId /dcFilePathDelimiter
             set /p add /p u64:1.
-    const buf/l/dcVal/segs bufNew l/dcVal: u64:4.
+    immu buf/l/dcVal/segs bufNew l/dcVal: u64:4.
     let b/done false.
     while not /done
         set /p skipComments /tokens /p.
         if ge /p len /tokens } } fault.
-        const u32/sid dcShortId get /tokens /p.
+        immu u32/sid dcShortId get /tokens /p.
         if eq /sid dcShortId /dcEndList
             set /p add /p u64:1.
             set /done true.
@@ -776,7 +776,7 @@ pub v/tup: l/l/dcVal u64 }/readFilePath l/dcVal/tokens u64/pos
                     ge /p len /tokens
                     ne get /tokens /p } /fmtFileName
                 fault.
-            const tup: b dcVal l/dcVal u64 }/lit
+            immu tup: b dcVal l/dcVal u64 }/lit
                 readEscapedLiteral /tokens add /p u64:1.
             if
                 or

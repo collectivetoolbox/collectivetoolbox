@@ -41,19 +41,19 @@ use std/formats/dcdata/graph_client: capCallRes emptyClient }.
 : System graph (returning `Dc 552..Dc 553` error record on failure).
 : @dc l8590044089
 pub v/dcs/compileSr3DocToDcTokens dcs/sourceDoc
-    const l/dc/docChars dcsToList /sourceDoc.
+    immu l/dc/docChars dcsToList /sourceDoc.
     foreach dc/ch: /docChars
         if not dcIsUnicode /ch
             return
                 conv dcs:
                     errRecord
                         b"StageR 3 source must contain Unicode chars".
-    const l/u8/bytes encodeUnicodeDcsToUtf8 /docChars.
-    const tup: b l/dc l/u64 l/u8 }/parsed
+    immu l/u8/bytes encodeUnicodeDcsToUtf8 /docChars.
+    immu tup: b l/dc l/u64 l/u8 }/parsed
         tryParseSr3WithDeclLines /bytes.
     if not field /parsed u32:0
         return conv dcs: errRecord field /parsed u32:3.
-    const srModule/rawMod
+    immu srModule/rawMod
         match decodeModuleFromDcTokens field /parsed u32:1
             case ok srModule/m: /m.
             case err error/_e:
@@ -61,14 +61,14 @@ pub v/dcs/compileSr3DocToDcTokens dcs/sourceDoc
                     conv dcs:
                         errRecord
                             b"Failed to decode StageR 3 Token Dcs".
-    const l/dc/rawToks
+    immu l/dc/rawToks
         match encodeModuleToDcTokens /rawMod
             case ok l/dc/ts: /ts.
             case err error/_e:
                 return
                     conv dcs:
                         errRecord b"StageR 3 Token-Dc encode failed".
-    const capCallRes/bun
+    immu capCallRes/bun
         bundleDcModuleDeps emptyClient } /rawToks true.
     if not field /bun ok: } } return conv dcs: field /bun payload:.
     conv dcs: /rawToks.

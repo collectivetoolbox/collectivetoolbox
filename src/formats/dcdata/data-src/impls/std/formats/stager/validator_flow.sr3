@@ -256,7 +256,7 @@ pub v/srFlowState/intersectFlowStates srFlowState/a srFlowState/b
         match flowGetBufState /b field /sa id:
             case none: nop.
             case some u8/sbState:
-                const u8/joined
+                immu u8/joined
                     if
                         or
                             eq field /sa state: } /bufStateFrozen
@@ -328,7 +328,7 @@ pub v/srModValState/newModValState srModuleSymReg/reg
 : Resolves `name` from innermost to outermost `localScopes`.
 : @dc l8590018077
 pub v/option/srBindingEntry/lookupLocalVar srModValState/vst s/name
-    const l/srVarScope/scopes field /vst localScopes:.
+    immu l/srVarScope/scopes field /vst localScopes:.
     let u64/si len /scopes.
     while gt /si u64:0
         set /si wrapSub /si u64:1.
@@ -343,7 +343,7 @@ pub v/option/srBindingEntry/lookupLocalVar srModValState/vst s/name
 : Resolves `name` from innermost to outermost `routineScopes`.
 : @dc l8590018078
 pub v/option/srVerbTarget/lookupNestedVerb srModValState/vst s/name
-    const l/srRoutineScope/scopes field /vst routineScopes:.
+    immu l/srRoutineScope/scopes field /vst routineScopes:.
     let u64/si len /scopes.
     while gt /si u64:0
         set /si wrapSub /si u64:1.
@@ -367,8 +367,8 @@ pub v/b/nameExistsInLocalOrTop srModValState/vst s/name
 : @dc l8590018080
 pub v/srModValState/pushBindingInTopScope srModValState/vst
         srBindingEntry/be
-    const l/srVarScope/scopes field /vst localScopes:.
-    const u64/n len /scopes.
+    immu l/srVarScope/scopes field /vst localScopes:.
+    immu u64/n len /scopes.
     if eq /n u64:0 } return /vst.
     let buf/srVarScope/out bufNew srVarScope: /n.
     let u64/i u64:0.
@@ -394,7 +394,7 @@ pub v/srModValState/pushBindingInTopScope srModValState/vst
 : @dc l8590018081
 pub v/vTypeRes/checkAndCanonicalizeType srModuleSymReg/reg srType/ty
         u8/bufPolicy b/allowVoid b/allowNever srSpan/span
-    const srType/canon
+    immu srType/canon
         match
             canonicalizeSrType /ty
                 regTypeEnv /reg field /reg forbidSlInternal:
@@ -450,7 +450,7 @@ pub v/b/binarySidAllowedIn u32/sid b/isStageR
     if /isStageR
         isStageRBinaryOpSid /sid.
     else
-        const b/srTotArith
+        immu b/srTotArith
             or
                 or
                     eq /sid dcShortId /dcTotalAddOp
@@ -462,7 +462,7 @@ pub v/b/binarySidAllowedIn u32/sid b/isStageR
                     or
                         eq /sid dcShortId /dcTotalModOp
                         eq /sid dcShortId /dcTotalTruncRemOp.
-        const b/srTotOther
+        immu b/srTotOther
             or
                 or
                     or
@@ -518,22 +518,22 @@ pub v/tup: l/s l/dc }/collectValueDeps srExpr/expr
     let buf/s/names bufNew s: u64:4.
     let buf/dc/dcs bufNew dc: u64:4.
     foreach srExpr/a: field /expr args:
-        const tup: l/s l/dc }/sub collectValueDeps /a.
+        immu tup: l/s l/dc }/sub collectValueDeps /a.
         bufExtend /names field /sub u32:0.
         bufExtend /dcs field /sub u32:1.
     foreach srFieldInit/fi: field /expr fields:
-        const tup: l/s l/dc }/sub collectValueDeps field /fi val:.
+        immu tup: l/s l/dc }/sub collectValueDeps field /fi val:.
         bufExtend /names field /sub u32:0.
         bufExtend /dcs field /sub u32:1.
     foreach srMatchArm/ma: field /expr arms:
-        const tup: l/s l/dc }/sub collectValueDeps field /ma body:.
+        immu tup: l/s l/dc }/sub collectValueDeps field /ma body:.
         bufExtend /names field /sub u32:0.
         bufExtend /dcs field /sub u32:1.
     foreach srBlockItem/bi: field /expr stmts:
         match /bi
             case comment srComment/_c: nop.
             case expr srExpr/se:
-                const tup: l/s l/dc }/sub collectValueDeps /se.
+                immu tup: l/s l/dc }/sub collectValueDeps /se.
                 bufExtend /names field /sub u32:0.
                 bufExtend /dcs field /sub u32:1.
     tupNew: bufFreeze /names } bufFreeze /dcs } }.
@@ -542,8 +542,8 @@ pub v/tup: l/s l/dc }/collectValueDeps srExpr/expr
 : legal in `isStageR`.
 : @dc l8590018087
 pub v/vVoidRes/checkConstPurity srExpr/expr b/isStageR
-    const u8/k field /expr kind:.
-    const srSpan/sp field /expr span:.
+    immu u8/k field /expr kind:.
+    immu srSpan/sp field /expr span:.
     if
         or
             eq /k /ekBool
@@ -551,7 +551,7 @@ pub v/vVoidRes/checkConstPurity srExpr/expr b/isStageR
         return vVoidRes:ok.
     if eq /k /ekInt
         if not /isStageR
-            const b/srOnly
+            immu b/srOnly
                 match field /expr intVal:
                     case i128Val i128/_v: true.
                     case u128Val u128/_v: true.
@@ -604,7 +604,7 @@ pub v/vVoidRes/checkConstPurity srExpr/expr b/isStageR
                         "'bitcast' is forbidden in StageR 3 at "
                         formatSpan /sp.
     if eq /k /ekConv
-        const b/tot ne field /expr auxU32: } u32:0.
+        immu b/tot ne field /expr auxU32: } u32:0.
         if ne /tot /isStageR
             return
                 vVoidRes:err
@@ -640,7 +640,7 @@ pub v/vVoidRes/checkConstPurity srExpr/expr b/isStageR
                             "n in StageL 3 at "
                         formatSpan /sp.
     if eq /k /ekUnary
-        const u32/sid field /expr auxU32:.
+        immu u32/sid field /expr auxU32:.
         if not unarySidAllowedIn /sid /isStageR
             return
                 vVoidRes:err
@@ -656,7 +656,7 @@ pub v/vVoidRes/checkConstPurity srExpr/expr b/isStageR
                             "en in constant at "
                         formatSpan /sp.
     if eq /k /ekBinary
-        const u32/sid field /expr auxU32:.
+        immu u32/sid field /expr auxU32:.
         if not binarySidAllowedIn /sid /isStageR
             return
                 vVoidRes:err
@@ -672,7 +672,7 @@ pub v/vVoidRes/checkConstPurity srExpr/expr b/isStageR
                             "en in constant at "
                         formatSpan /sp.
     if eq /k /ekTernary
-        const u32/sid field /expr auxU32:.
+        immu u32/sid field /expr auxU32:.
         if not ternarySidAllowedIn /sid /isStageR
             return
                 vVoidRes:err
@@ -687,13 +687,13 @@ pub v/vVoidRes/checkConstPurity srExpr/expr b/isStageR
                             "Imperative buffer op forbidd"
                             "en in constant at "
                         formatSpan /sp.
-    const b/impA
+    immu b/impA
         or
             or eq /k /ekBufNew } eq /k /ekBlock
             or
                 or eq /k /ekCall } eq /k /ekInlineCall
                 or eq /k /ekAnonRoutine } eq /k /ekRoutineDecl.
-    const b/impB
+    immu b/impB
         or
             or
                 or eq /k /ekLet } eq /k /ekConst
@@ -767,7 +767,7 @@ struct constDfsRes: l/constDepMark/marks option/s/err.
 : @dc l8590018090
 v/constDfsRes/dfsConstCycles s/node l/constDepEdges/graph
         l/constDepMark/marks
-    const u8/st lookupConstMark /marks /node.
+    immu u8/st lookupConstMark /marks /node.
     if eq /st u8:2
         return
             structNew constDfsRes: marks: /marks err: option/s:none }.
@@ -788,7 +788,7 @@ v/constDfsRes/dfsConstCycles s/node l/constDepEdges/graph
     foreach constDepEdges/ge: /graph
         if eq field /ge name: } /node
             foreach s/nx: field /ge targets:
-                const constDfsRes/sub dfsConstCycles /nx /graph /cur.
+                immu constDfsRes/sub dfsConstCycles /nx /graph /cur.
                 set /cur field /sub marks:.
                 if isSome field /sub err: } } return /sub.
     structNew constDfsRes:
@@ -801,7 +801,7 @@ v/constDfsRes/dfsConstCycles s/node l/constDepEdges/graph
 pub v/vVoidRes/checkTopValuesAcyclic l/srTopValueDecl/topValues
     let buf/constDepEdges/gbuf bufNew constDepEdges: len /topValues.
     foreach srTopValueDecl/v: /topValues
-        const tup: l/s l/dc }/deps collectValueDeps field /v value:.
+        immu tup: l/s l/dc }/deps collectValueDeps field /v value:.
         let buf/s/tbuf bufNew s: u64:4.
         foreach s/dn: field /deps u32:0
             foreach srTopValueDecl/tv: /topValues
@@ -816,10 +816,10 @@ pub v/vVoidRes/checkTopValuesAcyclic l/srTopValueDecl/topValues
                 name: field /v name:
                 targets: bufFreeze /tbuf
             }.
-    const l/constDepEdges/graph bufFreeze /gbuf.
+    immu l/constDepEdges/graph bufFreeze /gbuf.
     let l/constDepMark/marks l/constDepMark: }.
     foreach srTopValueDecl/v: /topValues
-        const constDfsRes/r
+        immu constDfsRes/r
             dfsConstCycles field /v name: } /graph /marks.
         set /marks field /r marks:.
         match field /r err:
@@ -832,7 +832,7 @@ pub v/vVoidRes/checkTopValuesAcyclic l/srTopValueDecl/topValues
 : @dc l8590018092
 v/l/srSpan/collectCallSpans srExpr/expr
     let buf/srSpan/out bufNew srSpan: u64:8.
-    const u8/k field /expr kind:.
+    immu u8/k field /expr kind:.
     if
         or
             eq /k /ekCall
@@ -875,9 +875,9 @@ v/b/rkListContains l/routineKey/list routineKey/rk
 : routines.
 : @dc l8590018094
 pub v/srModValState/propagateStage1MayFault srModValState/vst
-    const srModuleSymReg/reg field /vst reg:.
+    immu srModuleSymReg/reg field /vst reg:.
     if field /reg isStageR: } return /vst.
-    const srTypeEnv/tenv regTypeEnv /reg false.
+    immu srTypeEnv/tenv regTypeEnv /reg false.
     let buf/routineKey/initFault bufNew routineKey: u64:8.
     let buf/routineCallEdges/ebuf
         bufNew routineCallEdges: len field /reg topRoutines:.
@@ -888,7 +888,7 @@ pub v/srModValState/propagateStage1MayFault srModValState/vst
                 canonicalizeSrType field /p ty: } /tenv field /p span:
                 case ok srType/cp: bufPush /ps /cp.
                 case err s/_e: bufPush /ps field /p ty:.
-        const routineKey/rk
+        immu routineKey/rk
             structNew routineKey:
                 name: field /r name:
                 params: bufFreeze /ps
@@ -904,7 +904,7 @@ pub v/srModValState/propagateStage1MayFault srModValState/vst
                     foreach srResolvedCallSite/cs:
                         field /vst resolvedCalls:
                         if eq field /cs span: } /sp
-                            const srRoutineSig/csig
+                            immu srRoutineSig/csig
                                 field field /cs target: } sig:.
                             if field /csig mayFault:
                                 set /directFault true.
@@ -930,7 +930,7 @@ pub v/srModValState/propagateStage1MayFault srModValState/vst
                 callees: bufFreeze /callees
             }.
     let l/routineKey/faulting bufFreeze /initFault.
-    const l/routineCallEdges/edges bufFreeze /ebuf.
+    immu l/routineCallEdges/edges bufFreeze /ebuf.
     let b/changed true.
     while /changed
         set /changed false.
@@ -943,14 +943,14 @@ pub v/srModValState/propagateStage1MayFault srModValState/vst
                                 l/routineKey: field /ce caller: } }.
                         set /changed true.
                         break.
-    const srNsExports/exp field /reg exports:.
+    immu srNsExports/exp field /reg exports:.
     let buf/srRoutineExportEntry/erOut
         bufNew srRoutineExportEntry: len field /exp routines:.
     foreach srRoutineExportEntry/re: field /exp routines:
         let buf/srRoutineSig/sOut
             bufNew srRoutineSig: len field /re sigs:.
         foreach srRoutineSig/sig: field /re sigs:
-            const routineKey/rk
+            immu routineKey/rk
                 structNew routineKey:
                     name: field /re name:
                     params: field /sig params:
@@ -965,7 +965,7 @@ pub v/srModValState/propagateStage1MayFault srModValState/vst
     foreach srDcSymEntry/de: field /exp byDc:
         match field /de sym:
             case routineSym srImportedRoutine/ir:
-                const routineKey/rk
+                immu routineKey/rk
                     structNew routineKey:
                         name: field /ir originalName:
                         params: field field /ir sig: } params:
@@ -982,7 +982,7 @@ pub v/srModValState/propagateStage1MayFault srModValState/vst
                 else
                     bufPush /dcOut /de.
             else bufPush /dcOut /de.
-    const srNsExports/newExp
+    immu srNsExports/newExp
         with
             with /exp routines: bufFreeze /erOut
             byDc:

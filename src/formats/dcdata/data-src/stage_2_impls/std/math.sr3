@@ -250,7 +250,7 @@ pub v/rat/signum rat/x
         out conv rat: int:0
         in conv rat: int:3
         out conv rat: int:1
-    const rat/zero conv rat: int:0.
+    immu rat/zero conv rat: int:0.
     if lt /x /zero
         conv rat: int:-1.
     elif gt /x /zero
@@ -332,7 +332,7 @@ pub v/u32/gcd u32/a u32/b
         : Reason for fallback: /curB is non-zero by the while guard,
         : so total
         : mod never returns divideByZero.
-        const u32/r unwrapOr mod /curA /curB } u32:0.
+        immu u32/r unwrapOr mod /curA /curB } u32:0.
         set /curA /curB.
         set /curB /r.
     /curA.
@@ -352,7 +352,7 @@ pub v/u64/gcd u64/a u64/b
         : Reason for fallback: /curB is non-zero by the while guard,
         : so total
         : mod never returns divideByZero.
-        const u64/r unwrapOr mod /curA /curB } u64:0.
+        immu u64/r unwrapOr mod /curA /curB } u64:0.
         set /curA /curB.
         set /curB /r.
     /curA.
@@ -372,7 +372,7 @@ pub v/u128/gcd u128/a u128/b
         : Reason for fallback: /curB is non-zero by the while guard,
         : so total
         : mod never returns divideByZero.
-        const u128/r unwrapOr mod /curA /curB } u128:0.
+        immu u128/r unwrapOr mod /curA /curB } u128:0.
         set /curA /curB.
         set /curB /r.
     /curA.
@@ -391,7 +391,7 @@ pub v/int/gcd int/a int/b
         : Reason for fallback: /curB is non-zero by the while guard,
         : so total
         : mod never returns divideByZero.
-        const int/r unwrapOr mod /curA /curB } int:0.
+        immu int/r unwrapOr mod /curA /curB } int:0.
         set /curA /curB.
         set /curB /r.
     /curA.
@@ -459,11 +459,11 @@ pub v/int/lcm int/a int/b
     if or eq /a int:0 } eq /b int:0
         int:0.
     else
-        const int/absA abs /a.
-        const int/absB abs /b.
-        const int/g gcd /absA /absB.
+        immu int/absA abs /a.
+        immu int/absB abs /b.
+        immu int/g gcd /absA /absB.
         : Reason for fallback: both /a and /b are non-zero here,
         : so gcd is
         : strictly positive and div never fails.
-        const int/q unwrapOr div /absA /g } int:0.
+        immu int/q unwrapOr div /absA /g } int:0.
         mul /q /absB.

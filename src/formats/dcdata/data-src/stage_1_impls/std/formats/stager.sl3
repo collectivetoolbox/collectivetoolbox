@@ -47,7 +47,7 @@ pub v/tup: b l/dcVal l/u8 }/tryCompileSr3SourceToDcVals l/u8/source
 : `(ok, dctfBytes, errMsg)`.
 : @dc l8590017669
 pub v/tup: b l/u8 l/u8 }/tryCompileSr3SourceToDctf l/u8/source
-    const tup: b l/dcVal l/u8 }/res tryParseSr3ToDcVals /source.
+    immu tup: b l/dcVal l/u8 }/res tryParseSr3ToDcVals /source.
     if not field /res u32:0
         return tupNew: false b"" field /res u32:2 } }.
     tupNew: true encodeDcStream field /res u32:1 } } b"" }.
@@ -56,7 +56,7 @@ pub v/tup: b l/u8 l/u8 }/tryCompileSr3SourceToDctf l/u8/source
 : faulting on syntax error.
 : @dc l8590017670
 pub v/l/u8/compileSr3SourceToDctf l/u8/source
-    const tup: b l/u8 l/u8 }/res tryCompileSr3SourceToDctf /source.
+    immu tup: b l/u8 l/u8 }/res tryCompileSr3SourceToDctf /source.
     if not field /res u32:0 } } fault field /res u32:1.
 
 : Self-test verifying StageR 3 module parsing, slurpy `v/RET/name:`
@@ -67,7 +67,7 @@ v/b/checkSr3ParserSelfTest
     test
         in
         out true
-    const tup: b l/dcVal l/u8 }/okMod
+    immu tup: b l/dcVal l/u8 }/okMod
         tryParseSr3ToDcVals
             concat
                 b"ns demo//sr./nstruct pair: i32//x i32//y./n"
@@ -81,7 +81,7 @@ v/b/checkSr3ParserSelfTest
                                 b"at /"a/" /"b/"./n"
                             b"".
     if not field /okMod u32:0 } } return false.
-    const l/dcVal/toks field /okMod u32:1.
+    immu l/dcVal/toks field /okMod u32:1.
     if
         or
             ne
@@ -96,9 +96,9 @@ v/b/checkSr3ParserSelfTest
         if eq dcShortId /t } dcShortId /dcParamSlurpy
             set /sawSlurpy true.
     if not /sawSlurpy } return false.
-    const tup: b l/dcVal l/u8 }/badSlurpyScalar
+    immu tup: b l/dcVal l/u8 }/badSlurpyScalar
         tryParseSr3ToDcVals b"v//s//bad: s//x } /"x/"./n".
-    const tup: b l/dcVal l/u8 }/badEnumUnit
+    immu tup: b l/dcVal l/u8 }/badEnumUnit
         tryParseSr3ToDcVals b"enum e: a./n".
     and
         not field /badSlurpyScalar u32:0

@@ -44,9 +44,9 @@ pub v/u64/hashU64 u64/x
         out u64:0
         in u64:1
         out u64:6238072747940578789
-    const u64/h1
+    immu u64/h1
         wrapMul bitXor /x shr /x u32:30 } } u64:13787848793156543929.
-    const u64/h2
+    immu u64/h2
         wrapMul
             bitXor /h1 shr /h1 u32:27
             u64:10723151780598845931.
@@ -70,9 +70,9 @@ pub v/u64/hashBytesFnv1a l/u8/bytes
         out u64:996580060897260808
     let u64/h u64:14695981039346656037.
     let u64/i u64:0.
-    const u64/n len /bytes.
+    immu u64/n len /bytes.
     while lt /i /n
-        const u64/b conv u64: get /bytes /i.
+        immu u64/b conv u64: get /bytes /i.
         set /h wrapMul bitXor /h /b } u64:1099511628211.
         set /i add /i u64:1.
     hashU64 /h.
@@ -88,10 +88,10 @@ pub v/u64/hashBytesAsciiLowerFnv1a l/u8/bytes
         out u64:6578864990060334283
     let u64/h u64:14695981039346656037.
     let u64/i u64:0.
-    const u64/n len /bytes.
+    immu u64/n len /bytes.
     while lt /i /n
-        const u8/raw get /bytes /i.
-        const u8/folded
+        immu u8/raw get /bytes /i.
+        immu u8/folded
             if and ge /raw u8:65 } le /raw u8:90
                 add /raw u8:32.
             else
@@ -115,7 +115,7 @@ pub v/u64/hashScopedBytes u32/scopeId l/u8/bytes
 v/u64/nextPow2TableCap u64/count
     if eq /count u64:0 } return u64:0.
     let u64/cap u64:8.
-    const u64/need
+    immu u64/need
         if lt /count u64:4611686018427387904
             mul /count u64:2.
         else
@@ -151,16 +151,16 @@ pub v/hashIndex/hashIndexBuildFirstWins l/u64/hashes
                 }
                 l/u64: u64:3 u64:0 u64:0 }
             }
-    const u64/n len /hashes.
+    immu u64/n len /hashes.
     if eq /n u64:0 } return hashIndexEmpty.
-    const u64/cap nextPow2TableCap /n.
-    const u64/mask sub /cap u64:1.
-    const buf/u64/heads bufFill u64:0 /cap.
-    const buf/u64/nexts bufFill u64:0 /n.
+    immu u64/cap nextPow2TableCap /n.
+    immu u64/mask sub /cap u64:1.
+    immu buf/u64/heads bufFill u64:0 /cap.
+    immu buf/u64/nexts bufFill u64:0 /n.
     let u64/i /n.
     while gt /i u64:0
         set /i sub /i u64:1.
-        const u64/b bitAnd get /hashes /i } /mask.
+        immu u64/b bitAnd get /hashes /i } /mask.
         bufSet /nexts /i get /heads /b.
         bufSet /heads /b add /i u64:1.
     structNew hashIndex:
@@ -183,15 +183,15 @@ pub v/hashIndex/hashIndexBuildNewestFirst l/u64/hashes
                 }
                 l/u64: u64:0 u64:0 u64:1 }
             }
-    const u64/n len /hashes.
+    immu u64/n len /hashes.
     if eq /n u64:0 } return hashIndexEmpty.
-    const u64/cap nextPow2TableCap /n.
-    const u64/mask sub /cap u64:1.
-    const buf/u64/heads bufFill u64:0 /cap.
-    const buf/u64/nexts bufFill u64:0 /n.
+    immu u64/cap nextPow2TableCap /n.
+    immu u64/mask sub /cap u64:1.
+    immu buf/u64/heads bufFill u64:0 /cap.
+    immu buf/u64/nexts bufFill u64:0 /n.
     let u64/i u64:0.
     while lt /i /n
-        const u64/b bitAnd get /hashes /i } /mask.
+        immu u64/b bitAnd get /hashes /i } /mask.
         bufSet /nexts /i get /heads /b.
         bufSet /heads /b add /i u64:1.
         set /i add /i u64:1.
@@ -204,7 +204,7 @@ pub v/hashIndex/hashIndexBuildNewestFirst l/u64/hashes
 : Returns the 1-based head index (`0` if empty) for `hash` in `idx`.
 : @dc l8590061763
 pub v/u64/hashIndexFirst hashIndex/idx u64/hash
-    const l/u64/heads field /idx u32:1.
+    immu l/u64/heads field /idx u32:1.
     if eq len /heads } u64:0 } return u64:0.
     get /heads bitAnd /hash field /idx u32:0.
 
@@ -212,7 +212,7 @@ pub v/u64/hashIndexFirst hashIndex/idx u64/hash
 : @dc l8590061764
 pub v/u64/hashIndexNext hashIndex/idx u64/curPlusOne
     if eq /curPlusOne u64:0 } return u64:0.
-    const l/u64/nexts field /idx u32:2.
+    immu l/u64/nexts field /idx u32:2.
     if gt /curPlusOne len /nexts } } return u64:0.
     get /nexts sub /curPlusOne u64:1.
 
@@ -225,23 +225,23 @@ pub v/u64Map/u64MapEmpty
 : keeps the earliest entry; `overwrite == true` keeps the latest).
 : @dc l8590061766
 v/u64Map/u64MapBuildImpl l/u64/keys l/u64/vals b/overwrite
-    const u64/nk len /keys.
-    const u64/nv len /vals.
-    const u64/n if lt /nk /nv } /nk /nv.
+    immu u64/nk len /keys.
+    immu u64/nv len /vals.
+    immu u64/n if lt /nk /nv } /nk /nv.
     if eq /n u64:0 } return u64MapEmpty.
-    const u64/cap nextPow2TableCap /n.
-    const u64/mask sub /cap u64:1.
-    const buf/u64/slots bufFill u64:0 mul /cap u64:3.
+    immu u64/cap nextPow2TableCap /n.
+    immu u64/mask sub /cap u64:1.
+    immu buf/u64/slots bufFill u64:0 mul /cap u64:3.
     let u64/inserted u64:0.
     let u64/i u64:0.
     while lt /i /n
-        const u64/k get /keys /i.
-        const u64/v get /vals /i.
+        immu u64/k get /keys /i.
+        immu u64/v get /vals /i.
         let u64/slot bitAnd hashU64 /k } /mask.
         let u64/steps u64:0.
         while lt /steps /cap
-            const u64/base mul /slot u64:3.
-            const u64/occ get /slots /base.
+            immu u64/base mul /slot u64:3.
+            immu u64/occ get /slots /base.
             if eq /occ u64:0
                 bufSet /slots /base u64:1.
                 bufSet /slots add /base u64:1 } /k.
@@ -309,16 +309,16 @@ pub v/tup: b u64 }/u64MapGet u64Map/m u64/key
         out tupNew: true u64:100 }
         in structNew u64Map: u64:0 u64:0 l/u64: } } u64:42
         out tupNew: false u64:0 }
-    const l/u64/slots field /m u32:2.
-    const u64/sLen len /slots.
+    immu l/u64/slots field /m u32:2.
+    immu u64/sLen len /slots.
     if eq /sLen u64:0 } return tupNew: false u64:0 }.
-    const u64/mask field /m u32:1.
-    const u64/cap add /mask u64:1.
+    immu u64/mask field /m u32:1.
+    immu u64/cap add /mask u64:1.
     let u64/slot bitAnd hashU64 /key } /mask.
     let u64/steps u64:0.
     while lt /steps /cap
-        const u64/base mul /slot u64:3.
-        const u64/occ get /slots /base.
+        immu u64/base mul /slot u64:3.
+        immu u64/occ get /slots /base.
         if eq /occ u64:0 } return tupNew: false u64:0 }.
         if eq get /slots add /base u64:1 } } /key
             return tupNew: true get /slots add /base u64:2 } } }.

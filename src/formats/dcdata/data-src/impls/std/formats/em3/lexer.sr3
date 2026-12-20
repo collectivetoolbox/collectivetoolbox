@@ -55,7 +55,7 @@ v/lexCur/skipOptionalShebang dcs/src
         and
             eq peekU /src u64:0 } u128:35
             eq peekU /src u64:1 } u128:33
-        const u64/n len /src.
+        immu u64/n len /src.
         let u64/i u64:2.
         let b/go true.
         while and /go lt /i /n
@@ -76,8 +76,8 @@ v/lexCur/skipOptionalShebang dcs/src
 : `Template`, `Speakable`).
 : @dc l8590008441
 v/tokStepRes/scanSyntaxHeader dcs/src lexCur/startCur
-    const u64/p0 field /startCur pos:.
-    const identStep/tag scanIdentBytes /src wrapAdd /p0 u64:1.
+    immu u64/p0 field /startCur pos:.
+    immu identStep/tag scanIdentBytes /src wrapAdd /p0 u64:1.
     if not eqIgnoreAsciiCase field /tag name: } b"EM3Syntax"
         return
             errStep /src
@@ -90,13 +90,13 @@ v/tokStepRes/scanSyntaxHeader dcs/src lexCur/startCur
                 /startCur
                 field /tag nextPos:
                 em3DiagKind:invalidHeader.
-    const lexCur/inParen
+    immu lexCur/inParen
         skipHoriz /src
             advanceCurTo /src
                 /startCur
                 wrapAdd field /tag nextPos: } u64:1.
-    const identStep/prof scanIdentBytes /src field /inParen pos:.
-    const option/em3Profile/profOpt
+    immu identStep/prof scanIdentBytes /src field /inParen pos:.
+    immu option/em3Profile/profOpt
         if eqIgnoreAsciiCase field /prof name: } b"Default"
             option/em3Profile:some em3Profile:default30.
         elif eqIgnoreAsciiCase field /prof name: } b"Strict"
@@ -112,7 +112,7 @@ v/tokStepRes/scanSyntaxHeader dcs/src lexCur/startCur
         else
             option/em3Profile:none.
     let u64/scan field /prof nextPos:.
-    const u64/n len /src.
+    immu u64/n len /src.
     let b/closed false.
     while and not /closed } lt /scan /n
         if eq peekU /src /scan } u128:41
@@ -132,7 +132,7 @@ v/tokStepRes/scanSyntaxHeader dcs/src lexCur/startCur
 : `:`).
 : @dc l8590008442
 v/tokStepRes/scanDcColonShorthand dcs/src lexCur/startCur u64/shPos
-    const identStep/sh scanIdentBytes /src /shPos.
+    immu identStep/sh scanIdentBytes /src /shPos.
     let u64/endPos field /sh nextPos:.
     if eq /endPos /shPos
         while
@@ -170,15 +170,15 @@ v/tokStepRes/scanDcColonShorthand dcs/src lexCur/startCur u64/shPos
 : `dc:<shorthand>`, `u32:7`) starting at `startCur`.
 : @dc l8590008443
 v/tokStepRes/scanIdentOrPrefixed dcs/src lexCur/startCur
-    const u64/p0 field /startCur pos:.
-    const identStep/id
+    immu u64/p0 field /startCur pos:.
+    immu identStep/id
         match scanEm3Ident /src /startCur /p0
             case err em3Diag/d: return tokStepRes:err /d.
             case ok identStep/s: /s.
-    const l/u8/name field /id name:.
-    const u64/after field /id nextPos:.
-    const b/isBareAscii eq wrapSub /after /p0 } len /name.
-    const u128/nextU peekU /src /after.
+    immu l/u8/name field /id name:.
+    immu u64/after field /id nextPos:.
+    immu b/isBareAscii eq wrapSub /after /p0 } len /name.
+    immu u128/nextU peekU /src /after.
     if
         and /isBareAscii
             and eqIgnoreAsciiCase /name b"b" } eq /nextU u128:34
@@ -204,10 +204,10 @@ v/tokStepRes/scanIdentOrPrefixed dcs/src lexCur/startCur
                 scanDcColonShorthand /src
                     /startCur
                     wrapAdd /after u64:1.
-    const u32/fmt if /isBareAscii intTypeFormatId /name } u32:0.
+    immu u32/fmt if /isBareAscii intTypeFormatId /name } u32:0.
     if and ne /fmt u32:0 } eq /nextU u128:58
-        const u64/afterColon wrapAdd /after u64:1.
-        const u128/cAfter peekU /src /afterColon.
+        immu u64/afterColon wrapAdd /after u64:1.
+        immu u128/cAfter peekU /src /afterColon.
         if eq /cAfter u128:45
             return
                 scanEm3Number /src
@@ -227,11 +227,11 @@ v/tokStepRes/scanIdentOrPrefixed dcs/src lexCur/startCur
 : @dc l8590008444
 v/tokStepRes/scanNonWordToken dcs/src lexCur/startCur b/spBefore
         b/atLineStart b/prevTightIdent
-    const u64/p0 field /startCur pos:.
-    const u64/p1 wrapAdd /p0 u64:1.
-    const u64/p2 wrapAdd /p0 u64:2.
-    const u128/u0 peekU /src /p0.
-    const u128/u1 peekU /src /p1.
+    immu u64/p0 field /startCur pos:.
+    immu u64/p1 wrapAdd /p0 u64:1.
+    immu u64/p2 wrapAdd /p0 u64:2.
+    immu u128/u0 peekU /src /p0.
+    immu u128/u1 peekU /src /p1.
     if eq /u0 u128:47
         return
             scanSlashToken /src
@@ -255,7 +255,7 @@ v/tokStepRes/scanNonWordToken dcs/src lexCur/startCur b/spBefore
         if eq /u1 u128:62
             return scanTemplateOrRawBlock /src /startCur /p2 true.
         else
-            const identStep/hTag scanIdentBytes /src /p1.
+            immu identStep/hTag scanIdentBytes /src /p1.
             if eqIgnoreAsciiCase field /hTag name: } b"EM3Syntax"
                 return scanSyntaxHeader /src /startCur.
             else
@@ -270,7 +270,7 @@ v/tokStepRes/scanNonWordToken dcs/src lexCur/startCur b/spBefore
                     /p1
                     em3DiagKind:expectedIdentifier.
         else
-            const identStep/id
+            immu identStep/id
                 match scanEm3Ident /src /startCur /p1
                     case err em3Diag/d: return tokStepRes:err /d.
                     case ok identStep/s: /s.
@@ -338,7 +338,7 @@ v/em3LexRes/innerDocErr em3Span/sp
 : disambiguated [`em3Token`]s ending with `tokKind:eof`.
 : @dc l8590008449
 pub v/em3LexRes/lexEm3Dcs dcs/src
-    const u64/n len /src.
+    immu u64/n len /src.
     let buf/em3Token/out bufNew em3Token: u64:64.
     let lexCur/cur skipOptionalShebang /src.
     let b/atLineStart true.
@@ -347,17 +347,17 @@ pub v/em3LexRes/lexEm3Dcs dcs/src
     let b/sawCodeToken false.
     let b/scanning true.
     while and /scanning lt field /cur pos: } /n
-        const u64/beforeSkip field /cur pos:.
+        immu u64/beforeSkip field /cur pos:.
         set /cur skipHoriz /src /cur.
-        const b/spBefore
+        immu b/spBefore
             or gt field /cur pos: } /beforeSkip } /atLineStart.
-        const option/dc/chOpt get /src field /cur pos:.
+        immu option/dc/chOpt get /src field /cur pos:.
         match /chOpt
             case none: set /scanning false.
             case some dc/ch:
                 if isNewlineDc /ch
-                    const u64/nlPos field /cur pos:.
-                    const lexCur/nlStart /cur.
+                    immu u64/nlPos field /cur pos:.
+                    immu lexCur/nlStart /cur.
                     if
                         and
                             eq u128FromDc /ch } u128:13
@@ -388,10 +388,9 @@ pub v/em3LexRes/lexEm3Dcs dcs/src
                             /prevTightIdent
                         case err em3Diag/d: return em3LexRes:err /d.
                         case ok tokStep/ts:
-                            const tokKind/tk field /ts kind:.
-                            const lexCur/nextCur field /ts cur:.
-                            const em3Span/sp
-                                spanBetween /cur /nextCur.
+                            immu tokKind/tk field /ts kind:.
+                            immu lexCur/nextCur field /ts cur:.
+                            immu em3Span/sp spanBetween /cur /nextCur.
                             if
                                 isInnerDocViolation /tk
                                     /sawSyntaxHeader
@@ -402,7 +401,7 @@ pub v/em3LexRes/lexEm3Dcs dcs/src
                                     set /sawSyntaxHeader true.
                                 case comment commentPayload/cp: nop.
                                 else set /sawCodeToken true.
-                            const b/spAfter
+                            immu b/spAfter
                                 hasSpaceOrEndAt /src
                                     field /nextCur pos:.
                             set /prevTightIdent

@@ -79,7 +79,7 @@ pub struct transitiveDepsRes:
 : @dc l8590043995
 pub v/bundledMod/buildNsStratumBundledMod l/u8/nsKey l/l/u8/segs
         b/isSr l/graphDeclItem/rawItems
-    const l/graphDeclItem/sorted sortGraphDeclItems /rawItems.
+    immu l/graphDeclItem/sorted sortGraphDeclItems /rawItems.
     let buf/dcVal/uToks bufNew dcVal: u64:16.
     let buf/u128Val/locs bufNew u128Val: u64:16.
     let buf/u128Val/refs bufNew u128Val: u64:32.
@@ -92,7 +92,7 @@ pub v/bundledMod/buildNsStratumBundledMod l/u8/nsKey l/l/u8/segs
         bufExtend /locs field /it u32:8.
         bufExtend /refs field /it u32:9.
         if field /it u32:4 } set /anyBuf true.
-    const l/dcVal/dedupUses
+    immu l/dcVal/dedupUses
         extractTopUseItems bufFreeze /uToks } /nsKey.
     structNew bundledMod:
         /isSr false true /anyBuf true true /u128Zero /nsKey /segs
@@ -107,11 +107,11 @@ pub v/bundledMod/buildNsStratumBundledMod l/u8/nsKey l/l/u8/segs
 : @dc l8590043996
 v/tup: rawClient u8 dcVal u128Val l/dcVal }/resolveNsCtxMember
         rawClient/cli u128Val/hasAId b/allowStager
-    const dcVal/z dcNew u64:0 u64:0.
+    immu dcVal/z dcNew u64:0 u64:0.
     if not isSysRegionId /hasAId
         return tupNew: /cli u8:0 /z /u128Zero l/dcVal: } }.
     let rawClient/curCli /cli.
-    const tup: rawClient u8 l/dcVal }/stmtNr
+    immu tup: rawClient u8 l/dcVal }/stmtNr
         queryActiveNodeRaw /curCli /hasAId.
     set /curCli field /stmtNr u32:0.
     if eq field /stmtNr u32:1 } u8:2
@@ -119,7 +119,7 @@ v/tup: rawClient u8 dcVal u128Val l/dcVal }/resolveNsCtxMember
             tupNew: /curCli u8:2 /z /u128Zero field /stmtNr u32:2 } }.
     if ne field /stmtNr u32:1 } u8:1
         return tupNew: /curCli u8:0 /z /u128Zero l/dcVal: } }.
-    const l/dcVal/stToks field /stmtNr u32:2.
+    immu l/dcVal/stToks field /stmtNr u32:2.
     if
         or
             ne len /stToks } u64:3
@@ -127,9 +127,9 @@ v/tup: rawClient u8 dcVal u128Val l/dcVal }/resolveNsCtxMember
                 ne dcAtOr /stToks u64:0 /z } /dcHasA
                 ne dcAtOr /stToks u64:2 /z } /dcProgrammaticIdentifier
         return tupNew: /curCli u8:0 /z /u128Zero l/dcVal: } }.
-    const dcVal/subj dcAtOr /stToks u64:1 /z.
-    const u128Val/sid dcToU128Raw /subj.
-    const tup: rawClient u8 l/dcVal }/declNr
+    immu dcVal/subj dcAtOr /stToks u64:1 /z.
+    immu u128Val/sid dcToU128Raw /subj.
+    immu tup: rawClient u8 l/dcVal }/declNr
         resolveStageLOrRDecomp /curCli /subj /allowStager.
     set /curCli field /declNr u32:0.
     if eq field /declNr u32:1 } u8:2
@@ -138,12 +138,12 @@ v/tup: rawClient u8 dcVal u128Val l/dcVal }/resolveNsCtxMember
     if ne field /declNr u32:1 } u8:1
         return tupNew: /curCli u8:0 /z /u128Zero l/dcVal: } }.
     let l/dcVal/nsToks field /declNr u32:2.
-    const l/dcVal/nsSt stripLeadingComments /nsToks.
+    immu l/dcVal/nsSt stripLeadingComments /nsToks.
     if
         and
             gt len /nsSt } u64:0
             eq dcShortId get /nsSt u64:0 } } dcShortId /dcBeginRoutine
-        const tup: rawClient b l/u8 l/dcVal }/idr
+        immu tup: rawClient b l/u8 l/dcVal }/idr
             resolveHasAValueAscii /curCli /hasAId.
         set /curCli field /idr u32:0.
         if not field /idr u32:1
@@ -164,10 +164,10 @@ v/tup: rawClient u8 dcVal u128Val l/dcVal }/resolveNsCtxMember
 : @dc l8590043997
 pub v/tup: rawClient b l/bundledMod l/dcVal }/loadNamespaceModules
         rawClient/cli l/l/u8/segs b/allowStager
-    const dcVal/z dcNew u64:0 u64:0.
+    immu dcVal/z dcNew u64:0 u64:0.
     let rawClient/curCli /cli.
-    const l/u8/nsKey joinNsSegs /segs.
-    const tup: rawClient b l/u128Val l/dcVal }/fpRes
+    immu l/u8/nsKey joinNsSegs /segs.
+    immu tup: rawClient b l/u128Val l/dcVal }/fpRes
         findFilePathContextNodes /curCli /segs.
     set /curCli field /fpRes u32:0.
     if not field /fpRes u32:1
@@ -183,7 +183,7 @@ pub v/tup: rawClient b l/bundledMod l/dcVal }/loadNamespaceModules
     let l/l/u128Val/seenSl emptyU128Set.
     let l/l/u128Val/seenSr emptyU128Set.
     foreach u128Val/ctxId: field /fpRes u32:2
-        const tup: rawClient b l/tripleRec l/dcVal }/inCtx
+        immu tup: rawClient b l/tripleRec l/dcVal }/inCtx
             queryActiveTriples /curCli
                 /dcInContextOf
                 false
@@ -198,8 +198,8 @@ pub v/tup: rawClient b l/bundledMod l/dcVal }/loadNamespaceModules
                     field /inCtx u32:3
                 }.
         foreach tripleRec/ct: field /inCtx u32:2
-            const u128Val/hasAId dcToU128Raw field /ct u32:2.
-            const tup: rawClient u8 dcVal u128Val l/dcVal }/mr
+            immu u128Val/hasAId dcToU128Raw field /ct u32:2.
+            immu tup: rawClient u8 dcVal u128Val l/dcVal }/mr
                 resolveNsCtxMember /curCli /hasAId /allowStager.
             set /curCli field /mr u32:0.
             if eq field /mr u32:1 } u8:2
@@ -209,10 +209,10 @@ pub v/tup: rawClient b l/bundledMod l/dcVal }/loadNamespaceModules
                         field /mr u32:4
                     }.
             if eq field /mr u32:1 } u8:1
-                const dcVal/subj field /mr u32:2.
-                const u128Val/sid field /mr u32:3.
-                const l/dcVal/nsToks field /mr u32:4.
-                const tup: b l/graphDeclItem }/slUnp
+                immu dcVal/subj field /mr u32:2.
+                immu u128Val/sid field /mr u32:3.
+                immu l/dcVal/nsToks field /mr u32:4.
+                immu tup: b l/graphDeclItem }/slUnp
                     unpackGraphEntryTokens /subj
                         /sid
                         /nsToks
@@ -220,12 +220,12 @@ pub v/tup: rawClient b l/bundledMod l/dcVal }/loadNamespaceModules
                         true.
                 if field /slUnp u32:0
                     foreach graphDeclItem/it: field /slUnp u32:1
-                        const u128Val/slSid field /it u32:1.
+                        immu u128Val/slSid field /it u32:1.
                         if not u128SetContains /seenSl /slSid
                             set /seenSl u128SetInsert /seenSl /slSid.
                             bufPush /slItems /it.
                 if /allowStager
-                    const tup: b l/graphDeclItem }/srUnp
+                    immu tup: b l/graphDeclItem }/srUnp
                         unpackGraphEntryTokens /subj
                             /sid
                             /nsToks
@@ -233,17 +233,17 @@ pub v/tup: rawClient b l/bundledMod l/dcVal }/loadNamespaceModules
                             true.
                     if field /srUnp u32:0
                         foreach graphDeclItem/it: field /srUnp u32:1
-                            const u128Val/srSid field /it u32:1.
+                            immu u128Val/srSid field /it u32:1.
                             if not u128SetContains /seenSr /srSid
                                 set /seenSr
                                     u128SetInsert /seenSr /srSid.
                                 bufPush /srItems /it.
     let buf/bundledMod/modsOut bufNew bundledMod: u64:2.
-    const l/graphDeclItem/frozenSl bufFreeze /slItems.
+    immu l/graphDeclItem/frozenSl bufFreeze /slItems.
     if gt len /frozenSl } u64:0
         bufPush /modsOut
             buildNsStratumBundledMod /nsKey /segs false /frozenSl.
-    const l/graphDeclItem/frozenSr bufFreeze /srItems.
+    immu l/graphDeclItem/frozenSr bufFreeze /srItems.
     if gt len /frozenSr } u64:0
         bufPush /modsOut
             buildNsStratumBundledMod /nsKey /segs true /frozenSr.
@@ -254,9 +254,9 @@ pub v/tup: rawClient b l/bundledMod l/dcVal }/loadNamespaceModules
 : @dc l8590043998
 pub v/tup: rawClient b b l/l/u8 l/dcVal }/resolveEntityNamespace
         rawClient/cli dcVal/subj
-    const dcVal/z dcNew u64:0 u64:0.
+    immu dcVal/z dcNew u64:0 u64:0.
     let rawClient/curCli /cli.
-    const tup: rawClient b l/propEntry l/dcVal }/identQ
+    immu tup: rawClient b l/propEntry l/dcVal }/identQ
         queryMultiProperty /curCli /subj /dcProgrammaticIdentifier.
     set /curCli field /identQ u32:0.
     if not field /identQ u32:1
@@ -266,7 +266,7 @@ pub v/tup: rawClient b b l/l/u8 l/dcVal }/resolveEntityNamespace
                 field /identQ u32:3
             }.
     foreach propEntry/it: field /identQ u32:2
-        const tup: rawClient b l/tripleRec l/dcVal }/ctxQ
+        immu tup: rawClient b l/tripleRec l/dcVal }/ctxQ
             queryActiveTriples /curCli
                 /dcInContextOf
                 true
@@ -281,9 +281,9 @@ pub v/tup: rawClient b b l/l/u8 l/dcVal }/resolveEntityNamespace
                     field /ctxQ u32:3
                 }.
         foreach tripleRec/ct: field /ctxQ u32:2
-            const u128Val/ctxId dcToU128Raw field /ct u32:3.
+            immu u128Val/ctxId dcToU128Raw field /ct u32:3.
             if isSysRegionId /ctxId
-                const tup: rawClient u8 l/dcVal }/nr
+                immu tup: rawClient u8 l/dcVal }/nr
                     queryActiveNodeExpanded /curCli /ctxId.
                 set /curCli field /nr u32:0.
                 if eq field /nr u32:1 } u8:2
@@ -293,8 +293,8 @@ pub v/tup: rawClient b b l/l/u8 l/dcVal }/resolveEntityNamespace
                             field /nr u32:2
                         }.
                 if eq field /nr u32:1 } u8:1
-                    const l/dcVal/pay field /nr u32:2.
-                    const tup: b l/l/u8 u64 }/fp
+                    immu l/dcVal/pay field /nr u32:2.
+                    immu tup: b l/l/u8 u64 }/fp
                         readFilePathSegs /pay u64:0.
                     if
                         and
@@ -320,8 +320,8 @@ pub v/tup: rawClient b l/dcVal b l/u8 l/bundledMod }/resolveRefDcDep
             tupNew:
                 /curCli true l/dcVal: } false b"" l/bundledMod: }
             }.
-    const dcVal/refDc dcFromU128Raw /refU.
-    const tup: rawClient b b l/l/u8 l/dcVal }/nres
+    immu dcVal/refDc dcFromU128Raw /refU.
+    immu tup: rawClient b b l/l/u8 l/dcVal }/nres
         resolveEntityNamespace /curCli /refDc.
     set /curCli field /nres u32:0.
     if not field /nres u32:1
@@ -338,7 +338,7 @@ pub v/tup: rawClient b l/dcVal b l/u8 l/bundledMod }/resolveRefDcDep
                 joinNsSegs field /nres u32:3
                 l/bundledMod: }
             }.
-    const tup: rawClient u8 l/dcVal }/dnr
+    immu tup: rawClient u8 l/dcVal }/dnr
         resolveStageLOrRDecomp /curCli /refDc /allowStager.
     set /curCli field /dnr u32:0.
     if eq field /dnr u32:1 } u8:2
@@ -354,7 +354,7 @@ pub v/tup: rawClient b l/dcVal b l/u8 l/bundledMod }/resolveRefDcDep
                 /curCli true l/dcVal: } false b"" l/bundledMod: }
             }.
     let l/dcVal/depToks field /dnr u32:2.
-    const l/dcVal/depSt stripLeadingComments /depToks.
+    immu l/dcVal/depSt stripLeadingComments /depToks.
     if
         and
             gt len /depSt } u64:0
@@ -364,7 +364,7 @@ pub v/tup: rawClient b l/dcVal b l/u8 l/bundledMod }/resolveRefDcDep
         let b/depPub not isSysRegionId /refU.
         let l/u8/depIdent b"".
         if isSysRegionId /refU
-            const tup: rawClient u8 l/dcVal }/selfRaw
+            immu tup: rawClient u8 l/dcVal }/selfRaw
                 queryActiveNodeRaw /curCli /refU.
             set /curCli field /selfRaw u32:0.
             if eq field /selfRaw u32:1 } u8:2
@@ -375,7 +375,7 @@ pub v/tup: rawClient b l/dcVal b l/u8 l/bundledMod }/resolveRefDcDep
                         false b"" l/bundledMod: }
                     }.
             if eq field /selfRaw u32:1 } u8:1
-                const l/dcVal/srSt
+                immu l/dcVal/srSt
                     stripLeadingComments field /selfRaw u32:2.
                 if
                     and
@@ -385,7 +385,7 @@ pub v/tup: rawClient b l/dcVal b l/u8 l/bundledMod }/resolveRefDcDep
                             dcShortId /dcBeginRoutine
                     set /depPub true.
             if not /depPub
-                const tup: rawClient b l/u8 l/dcVal }/pir
+                immu tup: rawClient b l/u8 l/dcVal }/pir
                     resolveEntityProgIdentAscii /curCli /refDc.
                 set /curCli field /pir u32:0.
                 if not field /pir u32:1
@@ -401,7 +401,7 @@ pub v/tup: rawClient b l/dcVal b l/u8 l/bundledMod }/resolveRefDcDep
                 /depPub
                 /depIdent
                 /depToks.
-    const tup: b l/graphDeclItem }/unp
+    immu tup: b l/graphDeclItem }/unp
         unpackGraphEntryTokens /refDc
             /refU
             /depToks
@@ -415,7 +415,7 @@ pub v/tup: rawClient b l/dcVal b l/u8 l/bundledMod }/resolveRefDcDep
     let buf/bundledMod/syns bufNew bundledMod: len field /unp u32:1.
     foreach graphDeclItem/it: field /unp u32:1
         if or /allowStager not field /it u32:2
-            const l/u8/sName
+            immu l/u8/sName
                 concat b"$graph_dc_" formatDcShorthandAscii /refDc.
             bufPush /syns
                 structNew bundledMod:
@@ -449,7 +449,7 @@ pub v/transitiveDepsRes/collectTransitiveDepMods rawClient/cli
     let l/l/u128Val/knownLocalSet emptyU128Set.
     let l/l/u128Val/callerLocalSet emptyU128Set.
     foreach bundledMod/cm: /callerMods
-        const l/u8/cmNs field /cm u32:7.
+        immu l/u8/cmNs field /cm u32:7.
         if
             and
                 field /cm u32:0
@@ -473,11 +473,11 @@ pub v/transitiveDepsRes/collectTransitiveDepMods rawClient/cli
     let u64/dcIdx u64:0.
     while or lt /nsIdx len /nsQueue } } lt /dcIdx len /dcQueue
         while lt /nsIdx len /nsQueue
-            const l/u8/nsKey get /nsQueue /nsIdx.
+            immu l/u8/nsKey get /nsQueue /nsIdx.
             set /nsIdx add /nsIdx u64:1.
             if not listContainsU8Seq /loadedNs /nsKey
                 set /loadedNs appendUniqueU8Seq /loadedNs /nsKey.
-                const tup: rawClient b l/bundledMod l/dcVal }/lnr
+                immu tup: rawClient b l/bundledMod l/dcVal }/lnr
                     loadNamespaceModules /curCli
                         splitNsKey /nsKey
                         /allowStager.
@@ -514,9 +514,9 @@ pub v/transitiveDepsRes/collectTransitiveDepMods rawClient/cli
                                     u128SetInsert /enqueuedDcSet /rd.
                                 bufPush /dcQueue /rd.
         if lt /dcIdx len /dcQueue
-            const u128Val/refU get /dcQueue /dcIdx.
+            immu u128Val/refU get /dcQueue /dcIdx.
             set /dcIdx add /dcIdx u64:1.
-            const tup: rawClient b l/dcVal b l/u8 l/bundledMod }/sr
+            immu tup: rawClient b l/dcVal b l/u8 l/bundledMod }/sr
                 resolveRefDcDep /curCli
                     /refU
                     /allowStager
@@ -530,7 +530,7 @@ pub v/transitiveDepsRes/collectTransitiveDepMods rawClient/cli
                         /callerLocalSet
                     }.
             if field /sr u32:3
-                const l/u8/uk field /sr u32:4.
+                immu l/u8/uk field /sr u32:4.
                 if not listContainsU8Seq /enqueuedNs /uk
                     set /enqueuedNs appendUniqueU8Seq /enqueuedNs /uk.
                     bufPush /nsQueue /uk.
@@ -571,7 +571,7 @@ pub v/l/bundledMod/propagateTransitiveStagerDecls l/bundledMod/depList
         set /changed false.
         foreach bundledMod/m: /depList
             foreach graphDeclItem/it: field /m u32:13
-                const u128Val/sid field /it u32:1.
+                immu u128Val/sid field /it u32:1.
                 if
                     and
                         not field /it u32:4
@@ -586,13 +586,13 @@ pub v/l/bundledMod/propagateTransitiveStagerDecls l/bundledMod/depList
                         set /changed true.
                         set /anyPromoted true.
     if not /anyPromoted } return /depList.
-    const u64/n len /depList.
+    immu u64/n len /depList.
     let buf/b/consumedSr bufFill false /n.
     let buf/bundledMod/out bufNew bundledMod: /n.
     let u64/i u64:0.
     while lt /i /n
         if not get /consumedSr /i
-            const bundledMod/m get /depList /i.
+            immu bundledMod/m get /depList /i.
             if not field /m u32:4
                 let b/mSr field /m u32:0.
                 let buf/graphDeclItem/ib
@@ -622,7 +622,7 @@ pub v/l/bundledMod/propagateTransitiveStagerDecls l/bundledMod/depList
                 else
                     let u64/j add /i u64:1.
                     while lt /j /n
-                        const bundledMod/mj get /depList /j.
+                        immu bundledMod/mj get /depList /j.
                         if
                             and
                                 field /mj u32:4
@@ -654,8 +654,8 @@ pub v/l/bundledMod/propagateTransitiveStagerDecls l/bundledMod/depList
 : `encodeDcsDctf` -> `(cli, ok, val, errTokens)`.
 : @dc l8590044002
 pub v/tup: rawClient b b l/dcVal }/verifyStdDcsExports rawClient/cliIn
-    const dcVal/z dcNew u64:0 u64:0.
-    const tup: rawClient b l/u128Val l/dcVal }/fpRes
+    immu dcVal/z dcNew u64:0 u64:0.
+    immu tup: rawClient b l/u128Val l/dcVal }/fpRes
         findFilePathContextNodes /cliIn l/l/u8: b"std" b"dcs" }.
     let rawClient/cli field /fpRes u32:0.
     if not field /fpRes u32:1
@@ -663,7 +663,7 @@ pub v/tup: rawClient b b l/dcVal }/verifyStdDcsExports rawClient/cliIn
     let b/hasDec false.
     let b/hasEnc false.
     foreach u128Val/ctxId: field /fpRes u32:2
-        const tup: rawClient b l/tripleRec l/dcVal }/inCtx
+        immu tup: rawClient b l/tripleRec l/dcVal }/inCtx
             queryActiveTriples /cli
                 /dcInContextOf
                 false
@@ -674,9 +674,9 @@ pub v/tup: rawClient b b l/dcVal }/verifyStdDcsExports rawClient/cliIn
         if not field /inCtx u32:1
             return tupNew: /cli false false field /inCtx u32:3 } }.
         foreach tripleRec/ct: field /inCtx u32:2
-            const u128Val/hasAId dcToU128Raw field /ct u32:2.
+            immu u128Val/hasAId dcToU128Raw field /ct u32:2.
             if isSysRegionId /hasAId
-                const tup: rawClient u8 l/dcVal }/stNr
+                immu tup: rawClient u8 l/dcVal }/stNr
                     queryActiveNodeRaw /cli /hasAId.
                 set /cli field /stNr u32:0.
                 if eq field /stNr u32:1 } u8:2
@@ -686,7 +686,7 @@ pub v/tup: rawClient b b l/dcVal }/verifyStdDcsExports rawClient/cliIn
                             field /stNr u32:2
                         }.
                 if eq field /stNr u32:1 } u8:1
-                    const l/dcVal/st field /stNr u32:2.
+                    immu l/dcVal/st field /stNr u32:2.
                     if
                         and
                             eq len /st } u64:3
@@ -695,7 +695,7 @@ pub v/tup: rawClient b b l/dcVal }/verifyStdDcsExports rawClient/cliIn
                                 eq
                                     dcAtOr /st u64:2 /z
                                     /dcProgrammaticIdentifier
-                        const tup: rawClient b l/u8 l/dcVal }/idr
+                        immu tup: rawClient b l/u8 l/dcVal }/idr
                             resolveHasAValueAscii /cli /hasAId.
                         set /cli field /idr u32:0.
                         if not field /idr u32:1
@@ -719,8 +719,8 @@ pub v/tup: rawClient b b l/dcVal }/verifyStdDcsExports rawClient/cliIn
 : @dc l8590053889
 pub v/tup: rawClient b u8 l/dcVal }/snapshotModulePathHdrMode
         rawClient/cliIn
-    const dcVal/z dcNew u64:0 u64:0.
-    const tup: rawClient b l/tripleRec l/dcVal }/tr
+    immu dcVal/z dcNew u64:0 u64:0.
+    immu tup: rawClient b l/tripleRec l/dcVal }/tr
         queryActiveTriples /cliIn
             /dcHasA
             true
@@ -730,25 +730,25 @@ pub v/tup: rawClient b u8 l/dcVal }/snapshotModulePathHdrMode
     if not field /tr u32:1
         return
             tupNew: field /tr u32:0 } false u8:0 field /tr u32:3 } }.
-    const u8/hm if gt len field /tr u32:2 } } u64:0 } u8:0 u8:2.
+    immu u8/hm if gt len field /tr u32:2 } } u64:0 } u8:0 u8:2.
     tupNew: field /tr u32:0 } true /hm l/dcVal: } }.
 
 : Skips an identifier (`Dc 270..271`) or atom Dc at `pos`.
 : @dc l8590044003
 v/tup: b u64 }/skipIdentOrAtomAt l/dcVal/tokens u64/pos
-    const u64/p skipAllComments /tokens /pos.
+    immu u64/p skipAllComments /tokens /pos.
     if ge /p len /tokens } } return tupNew: false /pos }.
     if eq get /tokens /p } /dcBeginIdentifier
-        const tup: b l/u8 u64 }/idr readIdentBytes /tokens /p.
+        immu tup: b l/u8 u64 }/idr readIdentBytes /tokens /p.
         return tupNew: field /idr u32:0 } field /idr u32:2 } }.
-    const tup: b u128Val u64 }/st readTokAtom /tokens /p.
+    immu tup: b u128Val u64 }/st readTokAtom /tokens /p.
     if not field /st u32:0 } } return tupNew: false /pos }.
     tupNew: true field /st u32:2 } }.
 
 : Returns `true` iff `tokens[start..end]` equals `l/u8` (`2576 f203`).
 : @dc l8590044004
 v/b/sliceIsBytesType l/dcVal/tokens u64/start u64/end
-    const dcVal/z dcNew u64:0 u64:0.
+    immu dcVal/z dcNew u64:0 u64:0.
     and
         eq wrapSub /end /start } u64:2
         and
@@ -782,7 +782,7 @@ v/u8/classifyRoutineSig l/dcVal/toks u64/r0 u64/r1 u64/p0 u64/p1
 pub v/tup: rawClient b b l/dcVal }/graphTokensUseStager
         rawClient/cliIn l/dcVal/tokens
     let rawClient/cli /cliIn.
-    const tup: l/u128Val b }/direct
+    immu tup: l/u128Val b }/direct
         collectLocalDcsAndStagerFlag /tokens u64:0 len /tokens.
     if field /direct u32:1
         return tupNew: /cli true true l/dcVal: } }.
@@ -794,22 +794,22 @@ pub v/tup: rawClient b b l/dcVal }/graphTokensUseStager
             bufPush /queue /r0.
     let u64/qi u64:0.
     while lt /qi len /queue
-        const u128Val/refId get /queue /qi.
+        immu u128Val/refId get /queue /qi.
         set /qi add /qi u64:1.
-        const tup: rawClient u8 l/dcVal }/dnr
+        immu tup: rawClient u8 l/dcVal }/dnr
             resolveStageLOrRDecomp /cli dcFromU128Raw /refId } true.
         set /cli field /dnr u32:0.
         if eq field /dnr u32:1 } u8:2
             return tupNew: /cli false false field /dnr u32:2 } }.
         if eq field /dnr u32:1 } u8:1
-            const l/dcVal/depToks field /dnr u32:2.
-            const l/dcVal/st stripLeadingComments /depToks.
+            immu l/dcVal/depToks field /dnr u32:2.
+            immu l/dcVal/st stripLeadingComments /depToks.
             if
                 and
                     gt len /st } u64:0
                     eq get /st u64:0 } /dcBeginStagerModule
                 return tupNew: /cli true true l/dcVal: } }.
-            const tup: l/u128Val b }/sub
+            immu tup: l/u128Val b }/sub
                 collectLocalDcsAndStagerFlag /depToks
                     u64:0
                     len /depToks.
@@ -828,17 +828,17 @@ pub v/tup: rawClient b b l/dcVal }/graphTokensUseStager
 v/tup: rawClient b b l/dcVal }/dcIsEquiv585 rawClient/cliIn dcVal/a
         dcVal/b
     if eq /a /b } return tupNew: /cliIn true true l/dcVal: } }.
-    const dcVal/z dcNew u64:0 u64:0.
-    const u128Val/target dcToU128Raw /b.
+    immu dcVal/z dcNew u64:0 u64:0.
+    immu u128Val/target dcToU128Raw /b.
     let rawClient/cli /cliIn.
     let buf/u128Val/queue bufNew u128Val: u64:4.
     bufPush /queue dcToU128Raw /a.
     let l/u128Val/vis l/u128Val: dcToU128Raw /a } }.
     let u64/qi u64:0.
     while lt /qi len /queue
-        const dcVal/cur dcFromU128Raw get /queue /qi.
+        immu dcVal/cur dcFromU128Raw get /queue /qi.
         set /qi add /qi u64:1.
-        const tup: rawClient b l/tripleRec l/dcVal }/fwd
+        immu tup: rawClient b l/tripleRec l/dcVal }/fwd
             queryActiveTriples /cli
                 /dcEquivalentRepresentations
                 true
@@ -849,13 +849,13 @@ v/tup: rawClient b b l/dcVal }/dcIsEquiv585 rawClient/cliIn dcVal/a
         if not field /fwd u32:1
             return tupNew: /cli false false field /fwd u32:3 } }.
         foreach tripleRec/tr: field /fwd u32:2
-            const u128Val/nb dcToU128Raw field /tr u32:3.
+            immu u128Val/nb dcToU128Raw field /tr u32:3.
             if eq /nb /target
                 return tupNew: /cli true true l/dcVal: } }.
             if not listContainsU128 /vis /nb
                 set /vis appendUniqueU128 /vis /nb.
                 bufPush /queue /nb.
-        const tup: rawClient b l/tripleRec l/dcVal }/rev
+        immu tup: rawClient b l/tripleRec l/dcVal }/rev
             queryActiveTriples /cli
                 /dcEquivalentRepresentations
                 false
@@ -866,7 +866,7 @@ v/tup: rawClient b b l/dcVal }/dcIsEquiv585 rawClient/cliIn dcVal/a
         if not field /rev u32:1
             return tupNew: /cli false false field /rev u32:3 } }.
         foreach tripleRec/tr: field /rev u32:2
-            const u128Val/nb dcToU128Raw field /tr u32:2.
+            immu u128Val/nb dcToU128Raw field /tr u32:2.
             if eq /nb /target
                 return tupNew: /cli true true l/dcVal: } }.
             if not listContainsU128 /vis /nb
@@ -880,27 +880,27 @@ v/tup: rawClient b b l/dcVal }/dcIsEquiv585 rawClient/cliIn dcVal/a
 v/tup: rawClient b b l/dcVal }/isRoutine2240Public rawClient/cliIn
         dcVal/routineDc
     let rawClient/cli /cliIn.
-    const u128Val/gid dcToU128Raw /routineDc.
+    immu u128Val/gid dcToU128Raw /routineDc.
     if
         or
             ne dcShortId /routineDc } /noRegionId
             ne dcFormatId /routineDc } /noRegionId
         return tupNew: /cli true true l/dcVal: } }.
-    const tup: rawClient b b l/l/u8 l/dcVal }/nsr
+    immu tup: rawClient b b l/l/u8 l/dcVal }/nsr
         resolveEntityNamespace /cli /routineDc.
     set /cli field /nsr u32:0.
     if not field /nsr u32:1
         return tupNew: /cli false false field /nsr u32:4 } }.
     if field /nsr u32:2 } return tupNew: /cli true true l/dcVal: } }.
     if isSysRegionId /gid
-        const tup: rawClient u8 l/dcVal }/selfRaw
+        immu tup: rawClient u8 l/dcVal }/selfRaw
             queryActiveNodeRaw /cli /gid.
         set /cli field /selfRaw u32:0.
         if eq field /selfRaw u32:1 } u8:2
             return tupNew: /cli false false field /selfRaw u32:2 } }.
         let b/direct2240 false.
         if eq field /selfRaw u32:1 } u8:1
-            const l/dcVal/srSt
+            immu l/dcVal/srSt
                 stripLeadingComments field /selfRaw u32:2.
             if
                 and
@@ -914,37 +914,37 @@ v/tup: rawClient b b l/dcVal }/isRoutine2240Public rawClient/cliIn
 : @dc l8590044010
 v/tup: rawClient b u8 l/dcVal }/inspectRoutine2240 rawClient/cliIn
         dcVal/routineDc l/dcVal/stripped
-    const dcVal/z dcNew u64:0 u64:0.
-    const tup: rawClient b b l/dcVal }/pubRes
+    immu dcVal/z dcNew u64:0 u64:0.
+    immu tup: rawClient b b l/dcVal }/pubRes
         isRoutine2240Public /cliIn /routineDc.
     let rawClient/cli field /pubRes u32:0.
     if not field /pubRes u32:1
         return tupNew: /cli false u8:0 field /pubRes u32:3 } }.
     if not field /pubRes u32:2
         return tupNew: /cli true u8:0 l/dcVal: } }.
-    const u64/retEnd skipTokenDcType /stripped u64:1.
-    const u64/pPos skipAllComments /stripped /retEnd.
+    immu u64/retEnd skipTokenDcType /stripped u64:1.
+    immu u64/pPos skipAllComments /stripped /retEnd.
     if
         or
             ge /pPos len /stripped
             ne dcAtOr /stripped /pPos /z } /dcRoutineParam
         return tupNew: /cli true u8:0 l/dcVal: } }.
-    const u64/pTyStart add /pPos u64:1.
-    const u64/pTyEnd skipTokenDcType /stripped /pTyStart.
-    const tup: b u64 }/idStep skipIdentOrAtomAt /stripped /pTyEnd.
+    immu u64/pTyStart add /pPos u64:1.
+    immu u64/pTyEnd skipTokenDcType /stripped /pTyStart.
+    immu tup: b u64 }/idStep skipIdentOrAtomAt /stripped /pTyEnd.
     if not field /idStep u32:0
         return tupNew: /cli true u8:0 l/dcVal: } }.
-    const u64/afterP skipAllComments /stripped field /idStep u32:1.
+    immu u64/afterP skipAllComments /stripped field /idStep u32:1.
     if lt /afterP len /stripped
-        const dcVal/nx dcAtOr /stripped /afterP /z.
+        immu dcVal/nx dcAtOr /stripped /afterP /z.
         if or eq /nx /dcRoutineParam } eq /nx /dcParamSlurpy
             return tupNew: /cli true u8:0 l/dcVal: } }.
-    const tup: rawClient b b l/dcVal }/srRes
+    immu tup: rawClient b b l/dcVal }/srRes
         graphTokensUseStager /cli /stripped.
     set /cli field /srRes u32:0.
     if not field /srRes u32:1
         return tupNew: /cli false u8:0 field /srRes u32:3 } }.
-    const u8/kind
+    immu u8/kind
         classifyRoutineSig /stripped
             u64:1
             /retEnd
@@ -959,21 +959,21 @@ v/tup: rawClient b u8 l/dcVal }/inspectRoutine2240 rawClient/cliIn
 : @dc l8590044011
 pub v/tup: rawClient b u8 l/dcVal }/inspectStandaloneGraphRoutine
         rawClient/cliIn dcVal/routineDc
-    const dcVal/z dcNew u64:0 u64:0.
-    const tup: rawClient u8 l/dcVal }/dnr
+    immu dcVal/z dcNew u64:0 u64:0.
+    immu tup: rawClient u8 l/dcVal }/dnr
         resolveStageLOrRDecomp /cliIn /routineDc true.
     let rawClient/cli field /dnr u32:0.
     if eq field /dnr u32:1 } u8:2
         return tupNew: /cli false u8:0 field /dnr u32:2 } }.
     if ne field /dnr u32:1 } u8:1
         return tupNew: /cli true u8:0 l/dcVal: } }.
-    const l/dcVal/stripped stripLeadingComments field /dnr u32:2.
+    immu l/dcVal/stripped stripLeadingComments field /dnr u32:2.
     if eq len /stripped } u64:0
         return tupNew: /cli true u8:0 l/dcVal: } }.
-    const dcVal/first get /stripped u64:0.
+    immu dcVal/first get /stripped u64:0.
     let b/is2240 eq /first /dcBeginRoutine.
     if and not /is2240 } not isSysRegionId dcToU128Raw /first
-        const tup: rawClient b b l/dcVal }/eqR
+        immu tup: rawClient b b l/dcVal }/eqR
             dcIsEquiv585 /cli /first /dcBeginRoutine.
         set /cli field /eqR u32:0.
         if not field /eqR u32:1
@@ -986,14 +986,14 @@ pub v/tup: rawClient b u8 l/dcVal }/inspectStandaloneGraphRoutine
         and
             not /isModSr
             and not /isModSl } not isSysRegionId dcToU128Raw /first
-        const tup: rawClient b b l/dcVal }/eqSr
+        immu tup: rawClient b b l/dcVal }/eqSr
             dcIsEquiv585 /cli /first /dcBeginStagerModule.
         set /cli field /eqSr u32:0.
         if not field /eqSr u32:1
             return tupNew: /cli false u8:0 field /eqSr u32:3 } }.
         set /isModSr field /eqSr u32:2.
         if not /isModSr
-            const tup: rawClient b b l/dcVal }/eqSl
+            immu tup: rawClient b b l/dcVal }/eqSl
                 dcIsEquiv585 /cli /first /dcBeginModule.
             set /cli field /eqSl u32:0.
             if not field /eqSl u32:1
@@ -1006,7 +1006,7 @@ pub v/tup: rawClient b u8 l/dcVal }/inspectStandaloneGraphRoutine
             and
                 lt /pos len /stripped
                 eq get /stripped /pos } /dcNamespaceDecl
-            const tup: b l/l/u8 u64 }/fpr
+            immu tup: b l/l/u8 u64 }/fpr
                 readFilePathSegs /stripped add /pos u64:1.
             if not field /fpr u32:0
                 return tupNew: /cli true u8:0 l/dcVal: } }.
@@ -1026,11 +1026,11 @@ pub v/tup: rawClient b u8 l/dcVal }/inspectStandaloneGraphRoutine
                     /dcBeginUseImport
                     /dcEndUseImport.
         set /pos skipAllComments /stripped /pos.
-        const u64/endPos sub len /stripped } u64:1.
+        immu u64/endPos sub len /stripped } u64:1.
         if ge /pos /endPos
             return tupNew: /cli true u8:0 l/dcVal: } }.
         set /declSlice slice /stripped /pos /endPos.
-    const u64/dn len /declSlice.
+    immu u64/dn len /declSlice.
     if
         or
             lt /dn u64:6
@@ -1042,42 +1042,42 @@ pub v/tup: rawClient b u8 l/dcVal }/inspectStandaloneGraphRoutine
                         /dcEndRoutineDecl
                     ne get /declSlice u64:1 } /dcBooleanTrue
         return tupNew: /cli true u8:0 l/dcVal: } }.
-    const b/hasOwnDc ne get /declSlice u64:2 } /dcOptionalAbsent.
-    const tup: b b u128Val u64 }/oa readTokOptAtom /declSlice u64:2.
+    immu b/hasOwnDc ne get /declSlice u64:2 } /dcOptionalAbsent.
+    immu tup: b b u128Val u64 }/oa readTokOptAtom /declSlice u64:2.
     if not field /oa u32:0
         return tupNew: /cli true u8:0 l/dcVal: } }.
     if and /hasOwnDc ne field /oa u32:2 } dcToU128Raw /routineDc
         return tupNew: /cli true u8:0 l/dcVal: } }.
-    const u64/retStart field /oa u32:3.
-    const u64/retEnd skipTokenDcType /declSlice /retStart.
-    const tup: b u64 }/nameStep skipIdentOrAtomAt /declSlice /retEnd.
+    immu u64/retStart field /oa u32:3.
+    immu u64/retEnd skipTokenDcType /declSlice /retStart.
+    immu tup: b u64 }/nameStep skipIdentOrAtomAt /declSlice /retEnd.
     if not field /nameStep u32:0
         return tupNew: /cli true u8:0 l/dcVal: } }.
-    const u64/pStart skipAllComments /declSlice field /nameStep u32:1.
+    immu u64/pStart skipAllComments /declSlice field /nameStep u32:1.
     if
         or
             ge /pStart /dn
             ne dcAtOr /declSlice /pStart /z } /dcRoutineParam
         return tupNew: /cli true u8:0 l/dcVal: } }.
-    const u64/pTyStart add /pStart u64:1.
-    const u64/pTyEnd skipTokenDcType /declSlice /pTyStart.
-    const tup: b u64 }/pIdStep skipIdentOrAtomAt /declSlice /pTyEnd.
+    immu u64/pTyStart add /pStart u64:1.
+    immu u64/pTyEnd skipTokenDcType /declSlice /pTyStart.
+    immu tup: b u64 }/pIdStep skipIdentOrAtomAt /declSlice /pTyEnd.
     if not field /pIdStep u32:0
         return tupNew: /cli true u8:0 l/dcVal: } }.
-    const u64/afterP skipAllComments /declSlice field /pIdStep u32:1.
+    immu u64/afterP skipAllComments /declSlice field /pIdStep u32:1.
     if lt /afterP /dn
-        const dcVal/nx dcAtOr /declSlice /afterP /z.
+        immu dcVal/nx dcAtOr /declSlice /afterP /z.
         if or eq /nx /dcRoutineParam } eq /nx /dcParamSlurpy
             return tupNew: /cli true u8:0 l/dcVal: } }.
     let b/usesSr /isModSr.
     if not /usesSr
-        const tup: rawClient b b l/dcVal }/srR
+        immu tup: rawClient b b l/dcVal }/srR
             graphTokensUseStager /cli /declSlice.
         set /cli field /srR u32:0.
         if not field /srR u32:1
             return tupNew: /cli false u8:0 field /srR u32:3 } }.
         set /usesSr field /srR u32:2.
-    const u8/kind
+    immu u8/kind
         classifyRoutineSig /declSlice
             /retStart
             /retEnd

@@ -131,7 +131,7 @@ pub v/em3Span/mergeSpans em3Span/first em3Span/last
 : Constructs an [`em3Diag`] with no extra detail tokens.
 : @dc l8590008438
 pub v/em3Diag/makeDiag em3DiagKind/kind em3Span/span
-    const dcs/empty conv dcs: l/dc: }.
+    immu dcs/empty conv dcs: l/dc: }.
     structNew em3Diag: kind: /kind span: /span detail: /empty }.
 
 : Constructs an [`em3Diag`] carrying a pure `dcs` detail token slice.

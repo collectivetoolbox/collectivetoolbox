@@ -344,7 +344,6 @@ However, the CLI normalization rule strips hyphens while EM3 identifiers can con
 # Runtime and renderer architecture (`Partially Implemented`)
 
 - Does the existing StageL/StageR infrastructure correctly follow the "Zero stringish cross-node references" principle? Worth checking.
-- Consider a scripted migration of StageL 3 / StageR 3 runtime-immutable local `const` (`Dc 2199 "Declare constant binding"`) in `.sl3` / `.sr3` to `immu` if aligning StageL 3 / StageR 3 with EM3's `immu` (runtime-immutable) vs. `const` (compile-time) split before retiring `.sr3` modules into `.em3`.
 
 ## Pending Work
 

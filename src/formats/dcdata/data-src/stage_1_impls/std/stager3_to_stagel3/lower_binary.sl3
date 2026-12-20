@@ -63,7 +63,7 @@ use std/stager3_to_stagel3/lower_unary:
 : Allocates a fresh compiler temporary variable name.
 : @dc l8590054322
 v/l/u8/freshTempBin buf/u64/gensym
-    const u64/id get /gensym u64:0.
+    immu u64/id get /gensym u64:0.
     bufSet /gensym u64:0 add /id u64:1.
     formatTemp /id.
 
@@ -71,21 +71,21 @@ v/l/u8/freshTempBin buf/u64/gensym
 : @dc l8590054323
 v/void/emitStdDcBin buf/dcVal/out buf/tup: u8 dcVal }/stdImports
         l/u8/selfNsKey l/useItem/uses u8/pkgId u64/longId
-    const u64/n0 len /stdImports.
-    const buf/tup: u8 dcVal }/sb bufNew tup: u8 dcVal }: /n0.
+    immu u64/n0 len /stdImports.
+    immu buf/tup: u8 dcVal }/sb bufNew tup: u8 dcVal }: /n0.
     let u64/_cp0 u64:0.
     while lt /_cp0 len /stdImports
         bufPush /sb get /stdImports /_cp0.
         set /_cp0 add /_cp0 u64:1.
-    const srEmitState/es
+    immu srEmitState/es
         structNew srEmitState:
             bufFreeze /sb
             l/tup: l/l/dcVal dcVal }: } l/synthImport: } u64:0
         }.
-    const tup: l/dcVal srEmitState }/res
+    immu tup: l/dcVal srEmitState }/res
         emitStdDc /es /selfNsKey /uses /pkgId /longId.
     bufExtend /out field /res u32:0.
-    const l/tup: u8 dcVal }/ns field field /res u32:1 } u32:0.
+    immu l/tup: u8 dcVal }/ns field field /res u32:1 } u32:0.
     let u64/i /n0.
     while lt /i len /ns
         bufPush /stdImports get /ns /i.
@@ -130,46 +130,46 @@ v/void/emitLoweredTypeBin buf/dcVal/out compEnv/env modScope/mScope
         l/u8/selfNsKey l/useItem/uses buf/tup: u8 dcVal }/stdImports
         buf/tup: l/l/dcVal dcVal }/crossDcs buf/synthImport/synths
         rType/ty
-    const u64/s0 len /stdImports.
-    const buf/tup: u8 dcVal }/sb bufNew tup: u8 dcVal }: /s0.
+    immu u64/s0 len /stdImports.
+    immu buf/tup: u8 dcVal }/sb bufNew tup: u8 dcVal }: /s0.
     let u64/_cp1 u64:0.
     while lt /_cp1 len /stdImports
         bufPush /sb get /stdImports /_cp1.
         set /_cp1 add /_cp1 u64:1.
-    const u64/c0 len /crossDcs.
-    const buf/tup: l/l/dcVal dcVal }/cb
+    immu u64/c0 len /crossDcs.
+    immu buf/tup: l/l/dcVal dcVal }/cb
         bufNew tup: l/l/dcVal dcVal }: /c0.
     let u64/_cp2 u64:0.
     while lt /_cp2 len /crossDcs
         bufPush /cb get /crossDcs /_cp2.
         set /_cp2 add /_cp2 u64:1.
-    const u64/y0 len /synths.
-    const buf/synthImport/yb bufNew synthImport: /y0.
+    immu u64/y0 len /synths.
+    immu buf/synthImport/yb bufNew synthImport: /y0.
     let u64/_cp3 u64:0.
     while lt /_cp3 len /synths
         bufPush /yb get /synths /_cp3.
         set /_cp3 add /_cp3 u64:1.
-    const srEmitState/es
+    immu srEmitState/es
         structNew srEmitState:
             bufFreeze /sb
             bufFreeze /cb
             bufFreeze /yb
             u64:0
         }.
-    const tup: l/dcVal srEmitState }/res
+    immu tup: l/dcVal srEmitState }/res
         emitLoweredType /env /mScope /selfNsKey /uses /es /ty.
     bufExtend /out field /res u32:0.
-    const l/tup: u8 dcVal }/ns field field /res u32:1 } u32:0.
+    immu l/tup: u8 dcVal }/ns field field /res u32:1 } u32:0.
     let u64/i /s0.
     while lt /i len /ns
         bufPush /stdImports get /ns /i.
         set /i add /i u64:1.
-    const l/tup: l/l/dcVal dcVal }/nc field field /res u32:1 } u32:1.
+    immu l/tup: l/l/dcVal dcVal }/nc field field /res u32:1 } u32:1.
     set /i /c0.
     while lt /i len /nc
         bufPush /crossDcs get /nc /i.
         set /i add /i u64:1.
-    const l/synthImport/ny field field /res u32:1 } u32:2.
+    immu l/synthImport/ny field field /res u32:1 } u32:2.
     set /i /y0.
     while lt /i len /ny
         bufPush /synths get /ny /i.
@@ -181,46 +181,46 @@ v/void/emitDefaultValBin buf/dcVal/out compEnv/env modScope/mScope
         l/u8/selfNsKey l/useItem/uses buf/tup: u8 dcVal }/stdImports
         buf/tup: l/l/dcVal dcVal }/crossDcs buf/synthImport/synths
         rType/ty
-    const u64/s0 len /stdImports.
-    const buf/tup: u8 dcVal }/sb bufNew tup: u8 dcVal }: /s0.
+    immu u64/s0 len /stdImports.
+    immu buf/tup: u8 dcVal }/sb bufNew tup: u8 dcVal }: /s0.
     let u64/_cp4 u64:0.
     while lt /_cp4 len /stdImports
         bufPush /sb get /stdImports /_cp4.
         set /_cp4 add /_cp4 u64:1.
-    const u64/c0 len /crossDcs.
-    const buf/tup: l/l/dcVal dcVal }/cb
+    immu u64/c0 len /crossDcs.
+    immu buf/tup: l/l/dcVal dcVal }/cb
         bufNew tup: l/l/dcVal dcVal }: /c0.
     let u64/_cp5 u64:0.
     while lt /_cp5 len /crossDcs
         bufPush /cb get /crossDcs /_cp5.
         set /_cp5 add /_cp5 u64:1.
-    const u64/y0 len /synths.
-    const buf/synthImport/yb bufNew synthImport: /y0.
+    immu u64/y0 len /synths.
+    immu buf/synthImport/yb bufNew synthImport: /y0.
     let u64/_cp6 u64:0.
     while lt /_cp6 len /synths
         bufPush /yb get /synths /_cp6.
         set /_cp6 add /_cp6 u64:1.
-    const srEmitState/es
+    immu srEmitState/es
         structNew srEmitState:
             bufFreeze /sb
             bufFreeze /cb
             bufFreeze /yb
             u64:0
         }.
-    const tup: l/dcVal srEmitState }/res
+    immu tup: l/dcVal srEmitState }/res
         emitDefaultVal /env /mScope /selfNsKey /uses /es /ty.
     bufExtend /out field /res u32:0.
-    const l/tup: u8 dcVal }/ns field field /res u32:1 } u32:0.
+    immu l/tup: u8 dcVal }/ns field field /res u32:1 } u32:0.
     let u64/i /s0.
     while lt /i len /ns
         bufPush /stdImports get /ns /i.
         set /i add /i u64:1.
-    const l/tup: l/l/dcVal dcVal }/nc field field /res u32:1 } u32:1.
+    immu l/tup: l/l/dcVal dcVal }/nc field field /res u32:1 } u32:1.
     set /i /c0.
     while lt /i len /nc
         bufPush /crossDcs get /nc /i.
         set /i add /i u64:1.
-    const l/synthImport/ny field field /res u32:1 } u32:2.
+    immu l/synthImport/ny field field /res u32:1 } u32:2.
     set /i /y0.
     while lt /i len /ny
         bufPush /synths get /ny /i.
@@ -236,7 +236,7 @@ v/void/lowerTotalSignedAddSubMulOp buf/dcVal/out buf/u64/gensym u32/op
         or
             eq /op dcShortId /dcTotalAddOp
             eq /op dcShortId /dcTotalSubOp
-        const l/u8/tr freshTempBin /gensym.
+        immu l/u8/tr freshTempBin /gensym.
         bufPush /out /dcDeclareConst.
         bufPush /out /dcOptionalAbsent.
         bufPush /out dcFormat /fid.
@@ -266,7 +266,7 @@ v/void/lowerTotalSignedAddSubMulOp buf/dcVal/out buf/u64/gensym u32/op
         bufExtend /out tokResultOkScalar /lk /tr.
         return.
     : `i32 * i32` via `i64`.
-    const l/u8/tp freshTempBin /gensym.
+    immu l/u8/tp freshTempBin /gensym.
     bufPush /out /dcDeclareConst.
     bufPush /out /dcOptionalAbsent.
     bufPush /out /fmtI64.
@@ -309,7 +309,7 @@ v/void/lowerTotalSignedAddSubMulOp buf/dcVal/out buf/u64/gensym u32/op
 v/void/lowerTotalUnsignedAddSubMulOp buf/dcVal/out buf/u64/gensym
         u32/op u8/lk u32/fid l/u8/ta l/u8/tb
     if eq /op dcShortId /dcTotalAddOp
-        const l/u8/tr freshTempBin /gensym.
+        immu l/u8/tr freshTempBin /gensym.
         bufPush /out /dcDeclareConst.
         bufPush /out /dcOptionalAbsent.
         bufPush /out dcFormat /fid.
@@ -375,8 +375,8 @@ v/void/lowerTotalUnsignedAddSubMulOp buf/dcVal/out buf/u64/gensym
         bufExtend /out tokResultErrScalar /lk u8:0.
         return.
     : `u8` / `u32` mul via `u64`.
-    const l/u8/tp freshTempBin /gensym.
-    const u64/maxU if eq /lk u8:3 } u64:255 u64:4294967295.
+    immu l/u8/tp freshTempBin /gensym.
+    immu u64/maxU if eq /lk u8:3 } u64:255 u64:4294967295.
     bufPush /out /dcDeclareConst.
     bufPush /out /dcOptionalAbsent.
     bufPush /out /fmtU64.
@@ -412,7 +412,7 @@ v/void/lowerTotalAddSubMulOp buf/dcVal/out compEnv/env modScope/mScope
         buf/tup: l/l/dcVal dcVal }/crossDcs buf/synthImport/synths
         buf/u64/gensym u32/op u8/lk exprNode/a l/dcVal/aToks
         exprNode/b l/dcVal/bToks
-    const u64/ofs conv u64: sub /op dcShortId /dcTotalAddOp.
+    immu u64/ofs conv u64: sub /op dcShortId /dcTotalAddOp.
     if eq /lk u8:10
         emitStdCall2Bin /out
             /stdImports
@@ -490,9 +490,9 @@ v/void/lowerTotalAddSubMulOp buf/dcVal/out compEnv/env modScope/mScope
         bufExtend /out tokDcNumberU64 u64:1.
         bufPush /out /dcEndRoutineCall.
         return.
-    const u32/fid scalarFormatId /lk.
-    const l/u8/ta freshTempBin /gensym.
-    const l/u8/tb freshTempBin /gensym.
+    immu u32/fid scalarFormatId /lk.
+    immu l/u8/ta freshTempBin /gensym.
+    immu l/u8/tb freshTempBin /gensym.
     bufPush /out /dcBeginCodeBlock.
     bufPush /out /dcDeclareConst.
     bufPush /out /dcOptionalAbsent.
@@ -535,7 +535,7 @@ v/void/lowerTotalDivModOp buf/dcVal/out compEnv/env modScope/mScope
             /bToks.
         return.
     if eq /lk u8:10
-        const u64/lid
+        immu u64/lid
             if eq /op dcShortId /dcTotalDivOp
                 u64:8589982127.
             elif eq /op dcShortId /dcTotalModOp
@@ -552,7 +552,7 @@ v/void/lowerTotalDivModOp buf/dcVal/out compEnv/env modScope/mScope
             /bToks.
         return.
     if eq /lk u8:8
-        const u64/lid
+        immu u64/lid
             if eq /op dcShortId /dcTotalDivOp
                 u64:8589980724.
             elif eq /op dcShortId /dcTotalModOp
@@ -569,7 +569,7 @@ v/void/lowerTotalDivModOp buf/dcVal/out compEnv/env modScope/mScope
             /bToks.
         return.
     if eq /lk u8:9
-        const u64/lid
+        immu u64/lid
             if eq /op dcShortId /dcTotalDivOp
                 u64:8589980792.
             else
@@ -583,9 +583,9 @@ v/void/lowerTotalDivModOp buf/dcVal/out compEnv/env modScope/mScope
             /aToks
             /bToks.
         return.
-    const u32/fid scalarFormatId /lk.
-    const l/u8/ta freshTempBin /gensym.
-    const l/u8/tb freshTempBin /gensym.
+    immu u32/fid scalarFormatId /lk.
+    immu l/u8/ta freshTempBin /gensym.
+    immu l/u8/tb freshTempBin /gensym.
     bufPush /out /dcBeginCodeBlock.
     bufPush /out /dcDeclareConst.
     bufPush /out /dcOptionalAbsent.
@@ -648,7 +648,7 @@ v/void/lowerTotalDivModOp buf/dcVal/out compEnv/env modScope/mScope
                 bufExtend /out tokTypedU64 dcFormatId /fmtU8 } u64:0.
                 bufPush /out /dcEndTuple.
             else
-                const l/u8/tr freshTempBin /gensym.
+                immu l/u8/tr freshTempBin /gensym.
                 bufPush /out /dcBeginCodeBlock.
                 bufPush /out /dcDeclareConst.
                 bufPush /out /dcOptionalAbsent.
@@ -714,8 +714,8 @@ v/void/lowerSeqGetOptResOp buf/dcVal/out compEnv/env modScope/mScope
                 /aToks
                 /bToks.
             return.
-        const rType/elemTy get field /lt u32:2 } u64:0.
-        const l/u8/ti freshTempBin /gensym.
+        immu rType/elemTy get field /lt u32:2 } u64:0.
+        immu l/u8/ti freshTempBin /gensym.
         bufPush /out /dcBeginCodeBlock.
         if and eq /lk u8:17 } eq field /a u32:0 } u8:11
             bufPush /out /dcDeclareConst.
@@ -751,7 +751,7 @@ v/void/lowerSeqGetOptResOp buf/dcVal/out compEnv/env modScope/mScope
                 /elemTy.
             bufPush /out /dcEndTuple.
         else
-            const l/u8/ts freshTempBin /gensym.
+            immu l/u8/ts freshTempBin /gensym.
             bufPush /out /dcDeclareConst.
             bufPush /out /dcOptionalAbsent.
             emitLoweredTypeBin /out
@@ -800,9 +800,9 @@ v/void/lowerSeqGetOptResOp buf/dcVal/out compEnv/env modScope/mScope
         bufPush /out /dcEndCodeBlock.
         return.
     if eq /op dcShortId /dcUnwrapOrOp
-        const rType/innerTy get field /lt u32:2 } u64:0.
-        const l/u8/tl freshTempBin /gensym.
-        const l/u8/tr freshTempBin /gensym.
+        immu rType/innerTy get field /lt u32:2 } u64:0.
+        immu l/u8/tl freshTempBin /gensym.
+        immu l/u8/tr freshTempBin /gensym.
         bufPush /out /dcBeginCodeBlock.
         bufPush /out /dcDeclareConst.
         bufPush /out /dcOptionalAbsent.
@@ -840,9 +840,9 @@ v/void/lowerSeqGetOptResOp buf/dcVal/out compEnv/env modScope/mScope
         bufExtend /out tokLocalVarRef /tr.
         bufPush /out /dcEndCodeBlock.
         return.
-    const rType/innerTy get field /lt u32:2 } u64:0.
-    const l/u8/tl freshTempBin /gensym.
-    const l/u8/te freshTempBin /gensym.
+    immu rType/innerTy get field /lt u32:2 } u64:0.
+    immu l/u8/tl freshTempBin /gensym.
+    immu l/u8/te freshTempBin /gensym.
     bufPush /out /dcBeginCodeBlock.
     bufPush /out /dcDeclareConst.
     bufPush /out /dcOptionalAbsent.
@@ -922,13 +922,13 @@ v/void/lowerExplodeOp buf/dcVal/out compEnv/env modScope/mScope
             /aToks
             /bToks.
         return.
-    const l/u8/tsep freshTempBin /gensym.
-    const l/u8/tseq freshTempBin /gensym.
-    const l/u8/tsl freshTempBin /gensym.
-    const l/u8/tql freshTempBin /gensym.
-    const l/u8/tparts freshTempBin /gensym.
-    const l/u8/ti freshTempBin /gensym.
-    const l/u8/tstart freshTempBin /gensym.
+    immu l/u8/tsep freshTempBin /gensym.
+    immu l/u8/tseq freshTempBin /gensym.
+    immu l/u8/tsl freshTempBin /gensym.
+    immu l/u8/tql freshTempBin /gensym.
+    immu l/u8/tparts freshTempBin /gensym.
+    immu l/u8/ti freshTempBin /gensym.
+    immu l/u8/tstart freshTempBin /gensym.
     bufPush /out /dcBeginCodeBlock.
     bufPush /out /dcDeclareConst.
     bufPush /out /dcOptionalAbsent.
@@ -1113,11 +1113,11 @@ v/void/lowerImplodeOp buf/dcVal/out compEnv/env modScope/mScope
             /aToks
             /bToks.
         return.
-    const rType/elemTy get field /lt u32:2 } u64:0.
-    const l/u8/tsep freshTempBin /gensym.
-    const l/u8/tparts freshTempBin /gensym.
-    const l/u8/tacc freshTempBin /gensym.
-    const l/u8/ti freshTempBin /gensym.
+    immu rType/elemTy get field /lt u32:2 } u64:0.
+    immu l/u8/tsep freshTempBin /gensym.
+    immu l/u8/tparts freshTempBin /gensym.
+    immu l/u8/tacc freshTempBin /gensym.
+    immu l/u8/ti freshTempBin /gensym.
     bufPush /out /dcBeginCodeBlock.
     bufPush /out /dcDeclareConst.
     bufPush /out /dcOptionalAbsent.
@@ -1221,7 +1221,7 @@ v/b/lowerWrapBitOrCmpBinaryOp buf/dcVal/out compEnv/env
             bufExtend /out /bToks.
             return true.
         if eq /lk u8:8
-            const u64/lid
+            immu u64/lid
                 if eq /op dcShortId /dcWrapAddOp
                     u64:8589980711.
                 elif eq /op dcShortId /dcWrapSubOp
@@ -1243,7 +1243,7 @@ v/b/lowerWrapBitOrCmpBinaryOp buf/dcVal/out compEnv/env
                 /aToks
                 /bToks.
             return true.
-        const u64/lid
+        immu u64/lid
             if eq /op dcShortId /dcWrapAddOp
                 u64:8589980765.
             elif eq /op dcShortId /dcWrapSubOp
@@ -1271,7 +1271,7 @@ v/b/lowerWrapBitOrCmpBinaryOp buf/dcVal/out compEnv/env
             bufExtend /out /aToks.
             bufExtend /out /bToks.
             return true.
-        const u64/lid
+        immu u64/lid
             if eq /op dcShortId /dcRotlOp
                 u64:8589980784.
             else
@@ -1291,7 +1291,7 @@ v/b/lowerWrapBitOrCmpBinaryOp buf/dcVal/out compEnv/env
             bufExtend /out /aToks.
             bufExtend /out /bToks.
             return true.
-        const u64/ofs conv u64: sub /op dcShortId /dcLtOp.
+        immu u64/ofs conv u64: sub /op dcShortId /dcLtOp.
         if eq /lk u8:8
             emitStdCall2Bin /out
                 /stdImports
@@ -1367,9 +1367,9 @@ v/void/lowerTotalShiftOp buf/dcVal/out compEnv/env modScope/mScope
             /aToks
             /bToks.
         return.
-    const u32/fid scalarFormatId /lk.
-    const l/u8/ta freshTempBin /gensym.
-    const l/u8/tc freshTempBin /gensym.
+    immu u32/fid scalarFormatId /lk.
+    immu l/u8/ta freshTempBin /gensym.
+    immu l/u8/tc freshTempBin /gensym.
     bufPush /out /dcBeginCodeBlock.
     bufPush /out /dcDeclareConst.
     bufPush /out /dcOptionalAbsent.
@@ -1426,10 +1426,10 @@ v/void/lowerBinaryOpBuf buf/dcVal/out compEnv/env modScope/mScope
         bufExtend /out /aToks.
         bufExtend /out /bToks.
         return.
-    const rType/lt inferExprType /env /mScope /fctx /a.
-    const rType/rt inferExprType /env /mScope /fctx /b.
-    const u8/lk field /lt u32:0.
-    const u8/rk field /rt u32:0.
+    immu rType/lt inferExprType /env /mScope /fctx /a.
+    immu rType/rt inferExprType /env /mScope /fctx /b.
+    immu u8/lk field /lt u32:0.
+    immu u8/rk field /rt u32:0.
     if eq /lk u8:1
         bufExtend /out /aToks.
         return.
@@ -1438,7 +1438,7 @@ v/void/lowerBinaryOpBuf buf/dcVal/out compEnv/env modScope/mScope
             bufExtend /out /bToks.
             return.
         else
-            const l/u8/tv freshTempBin /gensym.
+            immu l/u8/tv freshTempBin /gensym.
             bufPush /out /dcBeginCodeBlock.
             bufPush /out /dcDeclareConst.
             bufPush /out /dcOptionalAbsent.
@@ -1618,9 +1618,9 @@ v/void/lowerTotalBufSetOp buf/dcVal/out compEnv/env modScope/mScope
         buf/tup: l/l/dcVal dcVal }/crossDcs buf/synthImport/synths
         buf/u64/gensym rType/ta exprNode/a l/dcVal/aToks exprNode/b
         l/dcVal/bToks exprNode/c l/dcVal/cToks
-    const rType/elemTy get field /ta u32:2 } u64:0.
-    const l/u8/ti freshTempBin /gensym.
-    const l/u8/tv freshTempBin /gensym.
+    immu rType/elemTy get field /ta u32:2 } u64:0.
+    immu l/u8/ti freshTempBin /gensym.
+    immu l/u8/tv freshTempBin /gensym.
     bufPush /out /dcBeginCodeBlock.
     if eq field /a u32:0 } u8:11
         bufPush /out /dcDeclareConst.
@@ -1665,7 +1665,7 @@ v/void/lowerTotalBufSetOp buf/dcVal/out compEnv/env modScope/mScope
         bufExtend /out tokTypedU64 dcFormatId /fmtU8 } u64:2.
         bufPush /out /dcEndTuple.
     else
-        const l/u8/tbuf freshTempBin /gensym.
+        immu l/u8/tbuf freshTempBin /gensym.
         bufPush /out /dcDeclareConst.
         bufPush /out /dcOptionalAbsent.
         emitLoweredTypeBin /out
@@ -1730,9 +1730,9 @@ v/void/lowerTernaryOpBuf buf/dcVal/out compEnv/env modScope/mScope
         buf/tup: l/l/dcVal dcVal }/crossDcs buf/synthImport/synths
         buf/u64/gensym u32/op exprNode/a l/dcVal/aToks exprNode/b
         l/dcVal/bToks exprNode/c l/dcVal/cToks
-    const rType/ta inferExprType /env /mScope /fctx /a.
-    const rType/tb inferExprType /env /mScope /fctx /b.
-    const rType/tc inferExprType /env /mScope /fctx /c.
+    immu rType/ta inferExprType /env /mScope /fctx /a.
+    immu rType/tb inferExprType /env /mScope /fctx /b.
+    immu rType/tc inferExprType /env /mScope /fctx /c.
     if eq field /ta u32:0 } u8:1
         bufExtend /out /aToks.
         return.
@@ -1740,7 +1740,7 @@ v/void/lowerTernaryOpBuf buf/dcVal/out compEnv/env modScope/mScope
         if and eq field /ta u32:0 } u8:17 } eq field /a u32:0 } u8:11
             bufExtend /out /bToks.
         else
-            const l/u8/t1 freshTempBin /gensym.
+            immu l/u8/t1 freshTempBin /gensym.
             bufPush /out /dcBeginCodeBlock.
             bufPush /out /dcDeclareConst.
             bufPush /out /dcOptionalAbsent.
@@ -1759,14 +1759,14 @@ v/void/lowerTernaryOpBuf buf/dcVal/out compEnv/env modScope/mScope
             bufPush /out /dcEndCodeBlock.
         return.
     if eq field /tc u32:0 } u8:1
-        const l/u8/t2 freshTempBin /gensym.
+        immu l/u8/t2 freshTempBin /gensym.
         bufPush /out /dcBeginCodeBlock.
         if
             not
                 and
                     eq field /ta u32:0 } u8:17
                     eq field /a u32:0 } u8:11
-            const l/u8/t1 freshTempBin /gensym.
+            immu l/u8/t1 freshTempBin /gensym.
             bufPush /out /dcDeclareConst.
             bufPush /out /dcOptionalAbsent.
             emitLoweredTypeBin /out
@@ -1808,9 +1808,9 @@ v/void/lowerTernaryOpBuf buf/dcVal/out compEnv/env modScope/mScope
                 /bToks
                 /cToks.
             return.
-        const l/u8/tseq freshTempBin /gensym.
-        const l/u8/ts freshTempBin /gensym.
-        const l/u8/te freshTempBin /gensym.
+        immu l/u8/tseq freshTempBin /gensym.
+        immu l/u8/ts freshTempBin /gensym.
+        immu l/u8/te freshTempBin /gensym.
         bufPush /out /dcBeginCodeBlock.
         bufPush /out /dcDeclareConst.
         bufPush /out /dcOptionalAbsent.
@@ -1896,20 +1896,20 @@ pub v/tup: l/dcVal srEmitState }/lowerBinaryOp compEnv/env
         modScope/mScope fnCtx/fctx l/u8/selfNsKey l/useItem/uses
         srEmitState/es u32/op exprNode/a l/dcVal/aToks exprNode/b
         l/dcVal/bToks
-    const buf/dcVal/out bufNew dcVal: u64:32.
-    const buf/tup: u8 dcVal }/stdImports
+    immu buf/dcVal/out bufNew dcVal: u64:32.
+    immu buf/tup: u8 dcVal }/stdImports
         bufNew tup: u8 dcVal }: len field /es u32:0.
     foreach tup: u8 dcVal }/_si: field /es u32:0
         bufPush /stdImports /_si.
-    const buf/tup: l/l/dcVal dcVal }/crossDcs
+    immu buf/tup: l/l/dcVal dcVal }/crossDcs
         bufNew tup: l/l/dcVal dcVal }: len field /es u32:1.
     foreach tup: l/l/dcVal dcVal }/_ci: field /es u32:1
         bufPush /crossDcs /_ci.
-    const buf/synthImport/synths
+    immu buf/synthImport/synths
         bufNew synthImport: len field /es u32:2.
     foreach synthImport/_yi: field /es u32:2
         bufPush /synths /_yi.
-    const buf/u64/gensym bufNew u64: u64:1.
+    immu buf/u64/gensym bufNew u64: u64:1.
     bufPush /gensym field /es u32:3.
     lowerBinaryOpBuf /out
         /env
@@ -1943,20 +1943,20 @@ pub v/tup: l/dcVal srEmitState }/lowerTernaryOp compEnv/env
         modScope/mScope fnCtx/fctx l/u8/selfNsKey l/useItem/uses
         srEmitState/es u32/op exprNode/a l/dcVal/aToks exprNode/b
         l/dcVal/bToks exprNode/c l/dcVal/cToks
-    const buf/dcVal/out bufNew dcVal: u64:32.
-    const buf/tup: u8 dcVal }/stdImports
+    immu buf/dcVal/out bufNew dcVal: u64:32.
+    immu buf/tup: u8 dcVal }/stdImports
         bufNew tup: u8 dcVal }: len field /es u32:0.
     foreach tup: u8 dcVal }/_si: field /es u32:0
         bufPush /stdImports /_si.
-    const buf/tup: l/l/dcVal dcVal }/crossDcs
+    immu buf/tup: l/l/dcVal dcVal }/crossDcs
         bufNew tup: l/l/dcVal dcVal }: len field /es u32:1.
     foreach tup: l/l/dcVal dcVal }/_ci: field /es u32:1
         bufPush /crossDcs /_ci.
-    const buf/synthImport/synths
+    immu buf/synthImport/synths
         bufNew synthImport: len field /es u32:2.
     foreach synthImport/_yi: field /es u32:2
         bufPush /synths /_yi.
-    const buf/u64/gensym bufNew u64: u64:1.
+    immu buf/u64/gensym bufNew u64: u64:1.
     bufPush /gensym field /es u32:3.
     lowerTernaryOpBuf /out
         /env

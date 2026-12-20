@@ -58,8 +58,8 @@ pub v/u64/sCols s/text
 : last `'\n'`, or total characters if `out` has no newline).
 : @dc l8590017852
 pub v/u64/curLineCols s/out
-    const l/dc/chars conv l/dc: dcsFromS /out.
-    const u64/n len /chars.
+    immu l/dc/chars conv l/dc: dcsFromS /out.
+    immu u64/n len /chars.
     let u64/i /n.
     while gt /i u64:0
         set /i wrapSub /i u64:1.
@@ -72,8 +72,8 @@ pub v/u64/curLineCols s/out
 : or `fallbackIndent` when `out` contains no newline yet.
 : @dc l8590017853
 pub v/u64/activeLineIndent s/out u64/fallbackIndent
-    const l/dc/chars conv l/dc: dcsFromS /out.
-    const u64/n len /chars.
+    immu l/dc/chars conv l/dc: dcsFromS /out.
+    immu u64/n len /chars.
     let u64/i /n.
     let b/foundNl false.
     let u64/lineStart u64:0.
@@ -99,8 +99,8 @@ pub v/u64/activeLineIndent s/out u64/fallbackIndent
 : freshly indented line of width `count`.
 : @dc l8590017854
 pub v/s/trimTrailingIndent s/out u64/count
-    const l/dc/chars conv l/dc: dcsFromS /out.
-    const u64/n len /chars.
+    immu l/dc/chars conv l/dc: dcsFromS /out.
+    immu u64/n len /chars.
     if lt /n /count } return /out.
     match slice /chars u64:0 wrapSub /n /count
         case some l/dc/prefix: sFromDcs conv dcs: /prefix.
@@ -129,8 +129,8 @@ v/l/dc/u128ToLowerHexDcs u128/val
     let buf/dc/rev bufNew dc: u64:32.
     let u128/cur /val.
     while gt /cur u128:0
-        const u128/nib bitAnd /cur u128:15.
-        const dc/hd
+        immu u128/nib bitAnd /cur u128:15.
+        immu dc/hd
             if lt /nib u128:10
                 dcFromU128 wrapAdd u128:48 /nib.
             else
@@ -139,7 +139,7 @@ v/l/dc/u128ToLowerHexDcs u128/val
         : Reason for fallback: shift count u32:4 < 128-bit width of
         : u128.
         set /cur unwrapOr shr /cur u32:4 } u128:0.
-    const l/dc/rlist bufFreeze /rev.
+    immu l/dc/rlist bufFreeze /rev.
     let buf/dc/out bufNew dc: len /rlist.
     let u64/i len /rlist.
     while gt /i u64:0
@@ -153,14 +153,14 @@ v/l/dc/u128ToLowerHexDcs u128/val
 : @dc l8590017858
 v/l/dc/u8ToHex2Dcs u8/b
     : Reason for fallback: shift count u32:4 < 8-bit width of u8.
-    const u8/hi unwrapOr shr /b u32:4 } u8:0.
-    const u8/lo bitAnd /b u8:15.
-    const dc/h0
+    immu u8/hi unwrapOr shr /b u32:4 } u8:0.
+    immu u8/lo bitAnd /b u8:15.
+    immu dc/h0
         if lt /hi u8:10
             dcFromU128 conv u128: wrapAdd u8:48 /hi.
         else
             dcFromU128 conv u128: wrapAdd u8:87 /hi.
-    const dc/h1
+    immu dc/h1
         if lt /lo u8:10
             dcFromU128 conv u128: wrapAdd u8:48 /lo.
         else
@@ -179,11 +179,11 @@ v/option/u128Step/tryReadDcNumberU128 l/dc/dclist u64/pos
         set /cur wrapAdd /cur u64:1.
     if eq shortSidAt /dclist /cur } dcShortId /dcNegative
         return option/u128Step:none.
-    const u64/n len /dclist.
+    immu u64/n len /dclist.
     let u128/acc u128:0.
     let u64/digits u64:0.
     while lt /cur /n
-        const u32/sid shortSidAt /dclist /cur.
+        immu u32/sid shortSidAt /dclist /cur.
         if eq /sid dcShortId /dcEndNumber
             if eq /digits u64:0 } return option/u128Step:none.
             return
@@ -197,7 +197,7 @@ v/option/u128Step/tryReadDcNumberU128 l/dc/dclist u64/pos
                 lt /sid dcShortId /dcBase64Start
                 gt /sid dcShortId /dcBase64End
             return option/u128Step:none.
-        const u128/dig
+        immu u128/dig
             conv u128: wrapSub /sid dcShortId /dcBase64Start.
         match mul /acc u128:64
             case err error/_e: return option/u128Step:none.
@@ -214,14 +214,14 @@ v/option/u128Step/tryReadDcNumberU128 l/dc/dclist u64/pos
 : @dc l8590017860
 pub v/l/dc/dcsToDctsChars l/dc/dclist
     let buf/dc/out bufNew dc: wrapAdd len /dclist } u64:8.
-    const u64/n len /dclist.
+    immu u64/n len /dclist.
     let u64/i u64:0.
     while lt /i /n
-        const dc/c
+        immu dc/c
             match get /dclist /i
                 case some dc/v: /v.
                 case none: break.
-        const u128/dcid u128FromDc /c.
+        immu u128/dcid u128FromDc /c.
         if eq /dcid u128:64
             bufPush /out dc:u40.
             bufPush /out dc:u40.
@@ -252,14 +252,14 @@ pub v/l/dc/dcsToDctsChars l/dc/dclist
                         l/dc: dc:u40 dc:u32 dc:u39 dc:u36 dc:u40 }.
                     set /i wrapAdd /i u64:1.
         elif and ge /dcid u128:1114112 } le /dcid u128:2228223
-            const u128/sid wrapSub /dcid u128:1114112.
+            immu u128/sid wrapSub /dcid u128:1114112.
             bufPush /out dc:u40.
             bufExtend /out
                 conv l/dc: dcsFromS nonNegIntToDecS conv int: /sid.
             bufPush /out dc:u40.
             set /i wrapAdd /i u64:1.
         elif and ge /dcid u128:2228224 } le /dcid u128:3342335
-            const u128/fid wrapSub /dcid u128:2228224.
+            immu u128/fid wrapSub /dcid u128:2228224.
             bufPush /out dc:u40.
             bufPush /out dc:u66.
             bufExtend /out
@@ -281,7 +281,7 @@ pub v/l/dc/dcsToDctsChars l/dc/dclist
 v/l/dc/slashEscapeChars l/dc/chars b/hexAbove7e
     let buf/dc/out bufNew dc: wrapAdd len /chars } u64:8.
     foreach dc/c: /chars
-        const u128/u u128FromDc /c.
+        immu u128/u u128FromDc /c.
         if eq /u u128:34
             bufExtend /out l/dc: dc:u2f dc:u22 }.
         elif eq /u u128:47
@@ -309,7 +309,7 @@ v/l/dc/slashEscapeChars l/dc/chars b/hexAbove7e
             : Reason for fallback: u <= 255 in byte literals and
             : control
             : range (< 32 or == 127) in Dcts strings.
-            const u8/b unwrapOr conv u8: /u } u8:0.
+            immu u8/b unwrapOr conv u8: /u } u8:0.
             bufExtend /out l/dc: dc:u2f dc:u78 }.
             bufExtend /out u8ToHex2Dcs /b.
         else
@@ -325,7 +325,7 @@ pub v/s/renderByteLiteral l/u8/bytes
     let buf/dc/raw bufNew dc: len /bytes.
     foreach u8/b: /bytes
         bufPush /raw dcFromU128 conv u128: /b.
-    const l/dc/esc slashEscapeChars bufFreeze /raw } true.
+    immu l/dc/esc slashEscapeChars bufFreeze /raw } true.
     let buf/dc/out bufNew dc: wrapAdd len /esc } u64:3.
     bufPush /out dc:u62.
     bufPush /out dc:u22.
@@ -339,8 +339,8 @@ pub v/s/renderDctsLiteral l/dc/value
     test
         in l/dc: dc:u48 dc:u69 dc:u20 dc:u40 /dcLangSay }
         out "/"Hi @@@@@@256@@/""
-    const l/dc/dcts dcsToDctsChars /value.
-    const l/dc/esc slashEscapeChars /dcts false.
+    immu l/dc/dcts dcsToDctsChars /value.
+    immu l/dc/esc slashEscapeChars /dcts false.
     let buf/dc/out bufNew dc: wrapAdd len /esc } u64:2.
     bufPush /out dc:u22.
     bufExtend /out /esc.
@@ -353,22 +353,22 @@ pub v/s/renderDctsLiteral l/dc/value
 : @dc l8590017864
 pub v/result/l/l/dc/sAtomicUnits l/dc/chars
     let buf/l/dc/units bufNew l/dc: len /chars.
-    const u64/n len /chars.
+    immu u64/n len /chars.
     let u64/idx u64:0.
     while lt /idx /n
-        const dc/ch okOr? get /chars /idx } error:invalidEncoding.
-        const u32/sid shortSidAt /chars /idx.
+        immu dc/ch okOr? get /chars /idx } error:invalidEncoding.
+        immu u32/sid shortSidAt /chars /idx.
         if eq /sid dcShortId /dcEscape
-            const dc/esc
+            immu dc/esc
                 okOr?
                     get /chars wrapAdd /idx u64:1
                     error:invalidEncoding.
             bufPush /units l/dc: /dcEscape /esc }.
             set /idx wrapAdd /idx u64:2.
         elif eq /sid dcShortId /dcStartEncapsulationBinary
-            const bytesStep/bs readBinaryBytes? /chars /idx.
-            const u64/nextIdx field /bs nextPos:.
-            const l/dc/frame
+            immu bytesStep/bs readBinaryBytes? /chars /idx.
+            immu u64/nextIdx field /bs nextPos:.
+            immu l/dc/frame
                 okOr?
                     slice /chars /idx /nextIdx
                     error:invalidEncoding.
@@ -387,12 +387,12 @@ pub v/result/l/l/dc/sAtomicUnits l/dc/chars
 v/result/l/s/splitByteLiteralChunks l/u8/bytes u64/chunkIndent
         u64/lastTrailingCols
     let buf/s/chunks bufNew s: u64:4.
-    const u64/n len /bytes.
+    immu u64/n len /bytes.
     let u64/pos u64:0.
     while lt /pos /n
-        const l/u8/remSlice
+        immu l/u8/remSlice
             okOr? slice /bytes /pos /n } error:outOfBounds.
-        const s/remLit renderByteLiteral /remSlice.
+        immu s/remLit renderByteLiteral /remSlice.
         if
             and
                 gt len /chunks } u64:0
@@ -403,13 +403,13 @@ v/result/l/s/splitByteLiteralChunks l/u8/bytes u64/chunkIndent
                     /maxSrLineCols
             bufPush /chunks /remLit.
             break.
-        const u64/rawAvail
+        immu u64/rawAvail
             if gt /maxSrLineCols /chunkIndent
                 wrapSub /maxSrLineCols /chunkIndent.
             else
                 u64:0.
-        const u64/avail if lt /rawAvail u64:4 } u64:4 /rawAvail.
-        const u64/maxEnd
+        immu u64/avail if lt /rawAvail u64:4 } u64:4 /rawAvail.
+        immu u64/maxEnd
             if eq len /chunks } u64:0
                 if gt /n u64:1 } wrapSub /n u64:1 } u64:1.
             else
@@ -417,16 +417,16 @@ v/result/l/s/splitByteLiteralChunks l/u8/bytes u64/chunkIndent
         let u64/end
             if lt wrapAdd /pos u64:1 } /n } wrapAdd /pos u64:1 } /n.
         while lt /end /maxEnd
-            const u64/nextEnd wrapAdd /end u64:1.
-            const l/u8/candSlice
+            immu u64/nextEnd wrapAdd /end u64:1.
+            immu l/u8/candSlice
                 okOr? slice /bytes /pos /nextEnd } error:outOfBounds.
-            const s/candLit renderByteLiteral /candSlice.
-            const u64/tr if eq /nextEnd /n } /lastTrailingCols u64:0.
+            immu s/candLit renderByteLiteral /candSlice.
+            immu u64/tr if eq /nextEnd /n } /lastTrailingCols u64:0.
             if le wrapAdd sCols /candLit } /tr } /avail
                 set /end /nextEnd.
             else
                 break.
-        const l/u8/piece
+        immu l/u8/piece
             okOr? slice /bytes /pos /end } error:outOfBounds.
         bufPush /chunks renderByteLiteral /piece.
         set /pos /end.
@@ -450,10 +450,10 @@ v/l/dc/flattenUnitSlice l/l/dc/units u64/start u64/end
 v/l/s/splitDctsLiteralChunks l/l/dc/units u64/chunkIndent
         u64/lastTrailingCols
     let buf/s/chunks bufNew s: u64:4.
-    const u64/n len /units.
+    immu u64/n len /units.
     let u64/pos u64:0.
     while lt /pos /n
-        const s/remLit
+        immu s/remLit
             renderDctsLiteral flattenUnitSlice /units /pos /n.
         if
             and
@@ -465,13 +465,13 @@ v/l/s/splitDctsLiteralChunks l/l/dc/units u64/chunkIndent
                     /maxSrLineCols
             bufPush /chunks /remLit.
             break.
-        const u64/rawAvail
+        immu u64/rawAvail
             if gt /maxSrLineCols /chunkIndent
                 wrapSub /maxSrLineCols /chunkIndent.
             else
                 u64:0.
-        const u64/avail if lt /rawAvail u64:3 } u64:3 /rawAvail.
-        const u64/maxEnd
+        immu u64/avail if lt /rawAvail u64:3 } u64:3 /rawAvail.
+        immu u64/maxEnd
             if eq len /chunks } u64:0
                 if gt /n u64:1 } wrapSub /n u64:1 } u64:1.
             else
@@ -479,11 +479,11 @@ v/l/s/splitDctsLiteralChunks l/l/dc/units u64/chunkIndent
         let u64/end
             if lt wrapAdd /pos u64:1 } /n } wrapAdd /pos u64:1 } /n.
         while lt /end /maxEnd
-            const u64/nextEnd wrapAdd /end u64:1.
-            const s/candLit
+            immu u64/nextEnd wrapAdd /end u64:1.
+            immu s/candLit
                 renderDctsLiteral
                     flattenUnitSlice /units /pos /nextEnd.
-            const u64/tr if eq /nextEnd /n } /lastTrailingCols u64:0.
+            immu u64/tr if eq /nextEnd /n } /lastTrailingCols u64:0.
             if le wrapAdd sCols /candLit } /tr } /avail
                 set /end /nextEnd.
             else
@@ -498,22 +498,22 @@ v/l/s/splitDctsLiteralChunks l/l/dc/units u64/chunkIndent
 : @dc l8590017868
 v/s/appendChunksBinaryConcat s/out l/s/chunks u64/indent
         u64/trailingCols s/emptyLit
-    const u64/n len /chunks.
+    immu u64/n len /chunks.
     if eq /n u64:0 } return cat /out /emptyLit.
     if eq /n u64:1
         match get /chunks u64:0
             case some s/single: return cat /out /single.
             case none: return cat /out /emptyLit.
     if eq /n u64:2
-        const s/first
+        immu s/first
             match get /chunks u64:0
                 case some s/v: /v.
                 case none: "".
-        const s/second
+        immu s/second
             match get /chunks u64:1
                 case some s/v: /v.
                 case none: "".
-        const u64/inlineCols
+        immu u64/inlineCols
             wrapAdd
                 wrapAdd
                     wrapAdd
@@ -523,18 +523,18 @@ v/s/appendChunksBinaryConcat s/out l/s/chunks u64/indent
                 /trailingCols.
         if le /inlineCols /maxSrLineCols
             return cat /out "concat " /first " " /second.
-        const u64/childIndent wrapAdd /indent u64:4.
-        const s/pad indentSpaces /childIndent.
+        immu u64/childIndent wrapAdd /indent u64:4.
+        immu s/pad indentSpaces /childIndent.
         return cat /out "concat/n" /pad /first "/n" /pad /second.
     : Reason for fallback: divisor u64:2 is a non-zero constant.
-    const u64/mid unwrapOr div /n u64:2 } u64:1.
+    immu u64/mid unwrapOr div /n u64:2 } u64:1.
     : Reason for fallback: 0 <= mid <= n is guaranteed by mid = n / 2.
-    const l/s/left unwrapOr slice /chunks u64:0 /mid } l/s: }.
+    immu l/s/left unwrapOr slice /chunks u64:0 /mid } l/s: }.
     : Reason for fallback: 0 <= mid <= n is guaranteed by mid = n / 2.
-    const l/s/right unwrapOr slice /chunks /mid /n } l/s: }.
-    const u64/childIndent wrapAdd /indent u64:4.
-    const s/pad indentSpaces /childIndent.
-    const s/afterLeft
+    immu l/s/right unwrapOr slice /chunks /mid /n } l/s: }.
+    immu u64/childIndent wrapAdd /indent u64:4.
+    immu s/pad indentSpaces /childIndent.
+    immu s/afterLeft
         appendChunksBinaryConcat
             cat /out "concat/n" /pad
             /left
@@ -553,15 +553,15 @@ v/s/appendChunksBinaryConcat s/out l/s/chunks u64/indent
 : @dc l8590017869
 pub v/result/s/appendByteLiteralWrapped s/out l/u8/bytes u64/indent
         u64/trailingCols
-    const s/full renderByteLiteral /bytes.
-    const u64/fullCols sCols /full.
-    const u64/curCol curLineCols /out.
+    immu s/full renderByteLiteral /bytes.
+    immu u64/fullCols sCols /full.
+    immu u64/curCol curLineCols /out.
     if
         le
             wrapAdd wrapAdd /curCol /fullCols } /trailingCols
             /maxSrLineCols
         return result/s:ok cat /out /full.
-    const u64/contIndent wrapAdd /indent u64:4.
+    immu u64/contIndent wrapAdd /indent u64:4.
     if
         and
             gt /curCol /indent
@@ -577,9 +577,9 @@ pub v/result/s/appendByteLiteralWrapped s/out l/u8/bytes u64/indent
     if gt /curCol /indent
         set /curOut cat /curOut "/n" indentSpaces /contIndent.
         set /cIndent /contIndent.
-    const u64/rawLeaf wrapAdd /cIndent u64:16.
-    const u64/estLeaf if gt /rawLeaf u64:52 } u64:52 /rawLeaf.
-    const l/s/chunks
+    immu u64/rawLeaf wrapAdd /cIndent u64:16.
+    immu u64/estLeaf if gt /rawLeaf u64:52 } u64:52 /rawLeaf.
+    immu l/s/chunks
         splitByteLiteralChunks? /bytes /estLeaf /trailingCols.
     result/s:ok
         appendChunksBinaryConcat /curOut
@@ -595,15 +595,15 @@ pub v/result/s/appendByteLiteralWrapped s/out l/u8/bytes u64/indent
 : @dc l8590017870
 pub v/result/s/appendDctsLiteralWrapped s/out l/dc/value u64/indent
         u64/trailingCols
-    const s/full renderDctsLiteral /value.
-    const u64/fullCols sCols /full.
-    const u64/curCol curLineCols /out.
+    immu s/full renderDctsLiteral /value.
+    immu u64/fullCols sCols /full.
+    immu u64/curCol curLineCols /out.
     if
         le
             wrapAdd wrapAdd /curCol /fullCols } /trailingCols
             /maxSrLineCols
         return result/s:ok cat /out /full.
-    const u64/contIndent wrapAdd /indent u64:4.
+    immu u64/contIndent wrapAdd /indent u64:4.
     if
         and
             gt /curCol /indent
@@ -613,16 +613,16 @@ pub v/result/s/appendDctsLiteralWrapped s/out l/dc/value u64/indent
         return
             result/s:ok
                 cat /out "/n" indentSpaces /contIndent } /full.
-    const l/l/dc/units sAtomicUnits? /value.
+    immu l/l/dc/units sAtomicUnits? /value.
     if le len /units } u64:1 } return result/s:ok cat /out /full.
     let s/curOut /out.
     let u64/cIndent /indent.
     if gt /curCol /indent
         set /curOut cat /curOut "/n" indentSpaces /contIndent.
         set /cIndent /contIndent.
-    const u64/rawLeaf wrapAdd /cIndent u64:16.
-    const u64/estLeaf if gt /rawLeaf u64:52 } u64:52 /rawLeaf.
-    const l/s/chunks
+    immu u64/rawLeaf wrapAdd /cIndent u64:16.
+    immu u64/estLeaf if gt /rawLeaf u64:52 } u64:52 /rawLeaf.
+    immu l/s/chunks
         splitDctsLiteralChunks /units /estLeaf /trailingCols.
     result/s:ok
         appendChunksBinaryConcat /curOut
@@ -635,7 +635,7 @@ pub v/result/s/appendDctsLiteralWrapped s/out l/dc/value u64/indent
 : word-wrapping.
 : @dc l8590017871
 v/b/isCommentWsDc dc/c
-    const u128/u u128FromDc /c.
+    immu u128/u u128FromDc /c.
     or
         eq /u u128:32
         or eq /u u128:9 } or eq /u u128:13 } eq /u u128:10.
@@ -643,7 +643,7 @@ v/b/isCommentWsDc dc/c
 : Trims trailing whitespace from `text`.
 : @dc l8590017872
 pub v/s/trimEndWsS s/text
-    const l/dc/chars conv l/dc: dcsFromS /text.
+    immu l/dc/chars conv l/dc: dcsFromS /text.
     let u64/end len /chars.
     while gt /end u64:0
         match get /chars wrapSub /end u64:1
@@ -660,8 +660,8 @@ pub v/s/trimEndWsS s/text
 : Trims leading whitespace from `text`.
 : @dc l8590017873
 v/s/trimStartWsS s/text
-    const l/dc/chars conv l/dc: dcsFromS /text.
-    const u64/n len /chars.
+    immu l/dc/chars conv l/dc: dcsFromS /text.
+    immu u64/n len /chars.
     let u64/st u64:0.
     while lt /st /n
         match get /chars /st
@@ -678,8 +678,8 @@ v/s/trimStartWsS s/text
 : Splits `text` on runs of whitespace into non-empty words.
 : @dc l8590017874
 v/l/s/splitWsWordsS s/text
-    const l/dc/chars conv l/dc: dcsFromS /text.
-    const u64/n len /chars.
+    immu l/dc/chars conv l/dc: dcsFromS /text.
+    immu u64/n len /chars.
     let buf/s/words bufNew s: u64:8.
     let u64/i u64:0.
     while lt /i /n
@@ -692,7 +692,7 @@ v/l/s/splitWsWordsS s/text
                     else
                         break.
         if ge /i /n } break.
-        const u64/ws /i.
+        immu u64/ws /i.
         while lt /i /n
             match get /chars /i
                 case none: break.
@@ -709,8 +709,8 @@ v/l/s/splitWsWordsS s/text
 : Returns `true` iff `s` starts with `prefix`.
 : @dc l8590017875
 pub v/b/sStartsWith s/text s/prefix
-    const l/dc/tc conv l/dc: dcsFromS /text.
-    const l/dc/pc conv l/dc: dcsFromS /prefix.
+    immu l/dc/tc conv l/dc: dcsFromS /text.
+    immu l/dc/pc conv l/dc: dcsFromS /prefix.
     if lt len /tc } len /pc } } return false.
     match slice /tc u64:0 len /pc
         case some l/dc/head: eq /head /pc.
@@ -719,8 +719,8 @@ pub v/b/sStartsWith s/text s/prefix
 : Returns `true` iff `text` ends with `suffix`.
 : @dc l8590017876
 pub v/b/sEndsWith s/text s/suffix
-    const l/dc/tc conv l/dc: dcsFromS /text.
-    const l/dc/sc conv l/dc: dcsFromS /suffix.
+    immu l/dc/tc conv l/dc: dcsFromS /text.
+    immu l/dc/sc conv l/dc: dcsFromS /suffix.
     if lt len /tc } len /sc } } return false.
     match slice /tc wrapSub len /tc } len /sc } } len /tc
         case some l/dc/tail: eq /tail /sc.
@@ -730,21 +730,21 @@ pub v/b/sEndsWith s/text s/suffix
 : divider rules, and preserving `@dc` directives).
 : @dc l8590017877
 pub v/s/formatCommentLine u64/indent srComment/comment
-    const s/pad indentSpaces /indent.
-    const s/trimmedEnd trimEndWsS field /comment text:.
+    immu s/pad indentSpaces /indent.
+    immu s/trimmedEnd trimEndWsS field /comment text:.
     if eq byteLen /trimmedEnd } u64:0 } return cat /pad ":/n".
-    const s/trimmedRule trimStartWsS /trimmedEnd.
+    immu s/trimmedRule trimStartWsS /trimmedEnd.
     if sStartsWith /trimmedRule "@@dc"
         return cat /pad ": " /trimmedEnd "/n".
-    const u64/prefixCols wrapAdd /indent u64:2.
+    immu u64/prefixCols wrapAdd /indent u64:2.
     if le wrapAdd /prefixCols sCols /trimmedEnd } } /maxSrLineCols
         return cat /pad ": " /trimmedEnd "/n".
-    const u64/maxBodyCols
+    immu u64/maxBodyCols
         if gt /maxSrLineCols /prefixCols
             wrapSub /maxSrLineCols /prefixCols.
         else
             u64:1.
-    const l/dc/ruleChars conv l/dc: dcsFromS /trimmedRule.
+    immu l/dc/ruleChars conv l/dc: dcsFromS /trimmedRule.
     if ge len /ruleChars } u64:4
         let b/allDash true.
         let b/allEq true.
@@ -752,21 +752,21 @@ pub v/s/formatCommentLine u64/indent srComment/comment
             if ne /rc dc:u2d } set /allDash false.
             if ne /rc dc:u3d } set /allEq false.
         if or /allDash /allEq
-            const s/unit if /allDash "-" "=".
+            immu s/unit if /allDash "-" "=".
             return cat /pad ": " repeatDc /unit /maxBodyCols } "/n".
-    const l/dc/endChars conv l/dc: dcsFromS /trimmedEnd.
+    immu l/dc/endChars conv l/dc: dcsFromS /trimmedEnd.
     let u64/leadSp u64:0.
     while lt /leadSp len /endChars
         if eq get /endChars /leadSp } option/dc:some dc:u20
             set /leadSp wrapAdd /leadSp u64:1.
         else
             break.
-    const u64/keepInner if gt /leadSp u64:4 } u64:4 /leadSp.
-    const s/innerPad indentSpaces /keepInner.
+    immu u64/keepInner if gt /leadSp u64:4 } u64:4 /leadSp.
+    immu s/innerPad indentSpaces /keepInner.
     let buf/s/lines bufNew s: u64:4.
     let s/current /innerPad.
     foreach s/word: splitWsWordsS /trimmedEnd
-        const u64/wCols sCols /word.
+        immu u64/wCols sCols /word.
         if eq byteLen trimStartWsS /current } } u64:0
             set /current cat /current /word.
         elif
@@ -823,15 +823,15 @@ pub v/s/formatUseImport srUseDecl/u
         bufPush /out formatCommentLine u64:0 /c.
     let buf/s/itemStrs bufNew s: len field /u items:.
     foreach srUseItem/item: field /u items:
-        const s/tstr formatSymTarget field /item target:.
-        const s/fullItem
+        immu s/tstr formatSymTarget field /item target:.
+        immu s/fullItem
             match field /item alias:
                 case some s/al: cat /tstr " as " /al.
                 case none: /tstr.
         bufPush /itemStrs /fullItem.
-    const l/s/istrs bufFreeze /itemStrs.
-    const s/head cat "use " implode "//" field /u path: } } ":".
-    const s/single cat /head " " implode " " /istrs } " }.".
+    immu l/s/istrs bufFreeze /itemStrs.
+    immu s/head cat "use " implode "//" field /u path: } } ":".
+    immu s/single cat /head " " implode " " /istrs } " }.".
     if le sCols /single } /maxSrLineCols
         bufPush /out cat /single "/n".
         return implode "" bufFreeze /out.
@@ -859,8 +859,8 @@ v/b/isTopLevelVerbHeaderLine s/line
     if or sStartsWith /line "v//" } sStartsWith /line "pub v//"
         return true.
     if sStartsWith /line "pub dc//"
-        const l/dc/chars conv l/dc: dcsFromS /line.
-        const u64/n len /chars.
+        immu l/dc/chars conv l/dc: dcsFromS /line.
+        immu u64/n len /chars.
         let u64/i u64:7.
         while lt /i /n
             if eq get /chars /i } option/dc:some dc:u20
@@ -879,11 +879,11 @@ v/b/isTopLevelVerbHeaderLine s/line
 : rules (`verify_strict_formatted_lines` in `format.rs`).
 : @dc l8590017881
 pub v/result/void/verifyStrictFormattedLines s/formatted
-    const l/s/lines splitSourceLines /formatted.
-    const u64/n len /lines.
+    immu l/s/lines splitSourceLines /formatted.
+    immu u64/n len /lines.
     let u64/idx u64:0.
     while lt /idx /n
-        const s/line
+        immu s/line
             match get /lines /idx
                 case some s/l: /l.
                 case none: "".
@@ -891,7 +891,7 @@ pub v/result/void/verifyStrictFormattedLines s/formatted
             return result/void:err error:outOfBounds.
         if sEndsWith /line " "
             return result/void:err error:invalidEncoding.
-        const l/dc/chars conv l/dc: dcsFromS /line.
+        immu l/dc/chars conv l/dc: dcsFromS /line.
         if gt len /chars } u64:0
             let u64/lead u64:0.
             while lt /lead len /chars
@@ -905,8 +905,8 @@ pub v/result/void/verifyStrictFormattedLines s/formatted
         if isTopLevelVerbHeaderLine /line
             let u64/above /idx.
             while gt /above u64:0
-                const u64/prevIdx wrapSub /above u64:1.
-                const s/prevLine
+                immu u64/prevIdx wrapSub /above u64:1.
+                immu s/prevLine
                     match get /lines /prevIdx
                         case some s/pl: /pl.
                         case none: "".
@@ -915,7 +915,7 @@ pub v/result/void/verifyStrictFormattedLines s/formatted
                 else
                     break.
             if gt /above u64:0
-                const s/beforeBlock
+                immu s/beforeBlock
                     match get /lines wrapSub /above u64:1
                         case some s/bl: /bl.
                         case none: "".

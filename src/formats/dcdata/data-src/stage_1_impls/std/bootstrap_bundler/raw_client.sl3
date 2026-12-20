@@ -98,7 +98,7 @@ pub struct rawClient:
 : Allocates 1024 empty `activeMemoEntry` buckets.
 : @dc l8590044012
 pub v/l/l/activeMemoEntry/emptyActiveBuckets
-    const l/activeMemoEntry/eb l/activeMemoEntry: }.
+    immu l/activeMemoEntry/eb l/activeMemoEntry: }.
     let buf/l/activeMemoEntry/bs bufNew l/activeMemoEntry: u64:1024.
     let u64/i u64:0.
     while lt /i u64:1024
@@ -109,7 +109,7 @@ pub v/l/l/activeMemoEntry/emptyActiveBuckets
 : Allocates 1024 empty `nodeVerbEntry` buckets.
 : @dc l8590045961
 v/l/l/nodeVerbEntry/emptyNodeVerbBuckets
-    const l/nodeVerbEntry/eb l/nodeVerbEntry: }.
+    immu l/nodeVerbEntry/eb l/nodeVerbEntry: }.
     let buf/l/nodeVerbEntry/bs bufNew l/nodeVerbEntry: u64:1024.
     let u64/i u64:0.
     while lt /i u64:1024
@@ -120,7 +120,7 @@ v/l/l/nodeVerbEntry/emptyNodeVerbBuckets
 : Allocates 1024 empty `revTargetPair` buckets.
 : @dc l8590045962
 v/l/l/revTargetPair/emptyRevTargetBuckets
-    const l/revTargetPair/eb l/revTargetPair: }.
+    immu l/revTargetPair/eb l/revTargetPair: }.
     let buf/l/revTargetPair/bs bufNew l/revTargetPair: u64:1024.
     let u64/i u64:0.
     while lt /i u64:1024
@@ -131,13 +131,13 @@ v/l/l/revTargetPair/emptyRevTargetBuckets
 : Constructs an empty 1024-bucket memoized `rawClient`.
 : @dc l8590044013
 pub v/rawClient/emptyRawClient
-    const l/rawEntry/eb l/rawEntry: }.
+    immu l/rawEntry/eb l/rawEntry: }.
     let buf/l/rawEntry/bs bufNew l/rawEntry: u64:1024.
     let u64/i u64:0.
     while lt /i u64:1024
         bufPush /bs /eb.
         set /i add /i u64:1.
-    const l/l/revTargetPair/erb emptyRevTargetBuckets.
+    immu l/l/revTargetPair/erb emptyRevTargetBuckets.
     structNew rawClient:
         bufFreeze /bs
         emptyActiveBuckets
@@ -149,7 +149,7 @@ pub v/rawClient/emptyRawClient
 : Looks up `nodeId` in `cli`'s active-status memo (`0` = miss).
 : @dc l8590044014
 v/u8/lookupActiveMemo rawClient/cli u128Val/nodeId
-    const u64/bIdx bitAnd u128Lo /nodeId } u64:1023.
+    immu u64/bIdx bitAnd u128Lo /nodeId } u64:1023.
     foreach activeMemoEntry/e: get field /cli u32:1 } /bIdx
         if eq field /e u32:0 } /nodeId } return field /e u32:1.
     u8:0.
@@ -157,9 +157,9 @@ v/u8/lookupActiveMemo rawClient/cli u128Val/nodeId
 : Updates `nodeId` -> `state` in `cli`'s active-status memo.
 : @dc l8590044015
 v/rawClient/putActiveMemo rawClient/cli u128Val/nodeId u8/state
-    const l/l/activeMemoEntry/buckets field /cli u32:1.
-    const u64/bIdx bitAnd u128Lo /nodeId } u64:1023.
-    const l/activeMemoEntry/oldB get /buckets /bIdx.
+    immu l/l/activeMemoEntry/buckets field /cli u32:1.
+    immu u64/bIdx bitAnd u128Lo /nodeId } u64:1023.
+    immu l/activeMemoEntry/oldB get /buckets /bIdx.
     let buf/activeMemoEntry/nb
         bufNew activeMemoEntry: add len /oldB } u64:1.
     let b/replaced false.
@@ -180,7 +180,7 @@ v/rawClient/putActiveMemo rawClient/cli u128Val/nodeId u8/state
 : (`0`=miss, `1`=present, `2`=absent).
 : @dc l8590045963
 v/tup: u8 l/dcVal }/lookupNodeVerbCache rawClient/cli u128Val/nodeId
-    const u64/bIdx bitAnd u128Lo /nodeId } u64:1023.
+    immu u64/bIdx bitAnd u128Lo /nodeId } u64:1023.
     foreach nodeVerbEntry/e: get field /cli u32:6 } /bIdx
         if eq field /e u32:0 } /nodeId
             return tupNew: field /e u32:1 } field /e u32:2 } }.
@@ -190,8 +190,8 @@ v/tup: u8 l/dcVal }/lookupNodeVerbCache rawClient/cli u128Val/nodeId
 : @dc l8590045964
 v/l/l/nodeVerbEntry/putNodeVerbBuckets l/l/nodeVerbEntry/buckets
         u128Val/nodeId u8/tag l/dcVal/toks
-    const u64/bIdx bitAnd u128Lo /nodeId } u64:1023.
-    const l/nodeVerbEntry/oldB get /buckets /bIdx.
+    immu u64/bIdx bitAnd u128Lo /nodeId } u64:1023.
+    immu l/nodeVerbEntry/oldB get /buckets /bIdx.
     foreach nodeVerbEntry/e: /oldB
         if eq field /e u32:0 } /nodeId } return /buckets.
     let buf/nodeVerbEntry/nb
@@ -208,7 +208,7 @@ v/l/l/nodeVerbEntry/putNodeVerbBuckets l/l/nodeVerbEntry/buckets
 : @dc l8590045965
 v/rawClient/cachePostingPageNodes rawClient/cli l/rawNodeRec/page
     if eq len /page } u64:0 } return /cli.
-    const l/l/nodeVerbEntry/vbs field /cli u32:6.
+    immu l/l/nodeVerbEntry/vbs field /cli u32:6.
     let buf/u64/cnts bufNew u64: u64:1024.
     let u64/ci u64:0.
     while lt /ci u64:1024
@@ -216,16 +216,16 @@ v/rawClient/cachePostingPageNodes rawClient/cli l/rawNodeRec/page
         set /ci add /ci u64:1.
     let buf/nodeVerbEntry/fresh bufNew nodeVerbEntry: len /page.
     foreach rawNodeRec/nr: /page
-        const u128Val/nid field /nr u32:0.
-        const tup: u8 l/dcVal }/hit lookupNodeVerbCache /cli /nid.
+        immu u128Val/nid field /nr u32:0.
+        immu tup: u8 l/dcVal }/hit lookupNodeVerbCache /cli /nid.
         if eq field /hit u32:0 } u8:0
-            const u64/bIdx bitAnd u128Lo /nid } u64:1023.
+            immu u64/bIdx bitAnd u128Lo /nid } u64:1023.
             bufSet /cnts /bIdx add get /cnts /bIdx } u64:1.
-            const l/dcVal/ntoks field /nr u32:1.
-            const nodeVerbEntry/ent
+            immu l/dcVal/ntoks field /nr u32:1.
+            immu nodeVerbEntry/ent
                 structNew nodeVerbEntry: /nid u8:1 /ntoks }.
             bufPush /fresh /ent.
-    const l/nodeVerbEntry/frList bufFreeze /fresh.
+    immu l/nodeVerbEntry/frList bufFreeze /fresh.
     if eq len /frList } u64:0 } return /cli.
     let buf/u64/starts bufNew u64: u64:1024.
     let buf/u64/curs bufNew u64: u64:1024.
@@ -239,24 +239,24 @@ v/rawClient/cachePostingPageNodes rawClient/cli l/rawNodeRec/page
     let buf/nodeVerbEntry/sorted bufNew nodeVerbEntry: len /frList.
     bufExtend /sorted /frList.
     foreach nodeVerbEntry/fe: /frList
-        const u64/fb bitAnd u128Lo field /fe u32:0 } } u64:1023.
-        const u64/pos get /curs /fb.
+        immu u64/fb bitAnd u128Lo field /fe u32:0 } } u64:1023.
+        immu u64/pos get /curs /fb.
         bufSet /sorted /pos /fe.
         bufSet /curs /fb add /pos u64:1.
-    const l/nodeVerbEntry/sList bufFreeze /sorted.
+    immu l/nodeVerbEntry/sList bufFreeze /sorted.
     let buf/l/nodeVerbEntry/out bufNew l/nodeVerbEntry: u64:1024.
     let u64/oi u64:0.
     while lt /oi u64:1024
-        const u64/c get /cnts /oi.
+        immu u64/c get /cnts /oi.
         if eq /c u64:0
             bufPush /out get /vbs /oi.
         else
-            const l/nodeVerbEntry/oldB get /vbs /oi.
+            immu l/nodeVerbEntry/oldB get /vbs /oi.
             let buf/nodeVerbEntry/nb
                 bufNew nodeVerbEntry: add len /oldB } /c.
             bufExtend /nb /oldB.
             let u64/k get /starts /oi.
-            const u64/kEnd add /k /c.
+            immu u64/kEnd add /k /c.
             while lt /k /kEnd
                 bufPush /nb get /sList /k.
                 set /k add /k u64:1.
@@ -290,12 +290,12 @@ pub v/l/dcVal/pushRawAtom l/dcVal/prefix dcVal/ch b/quoteListDelims
 : nextPos)`.
 : @dc l8590044017
 pub v/tup: b dcVal b u64 }/consumeRawAtom l/dcVal/tokens u64/pos
-    const dcVal/z dcNew u64:0 u64:0.
-    const u64/n len /tokens.
+    immu dcVal/z dcNew u64:0 u64:0.
+    immu u64/n len /tokens.
     if ge /pos /n } return tupNew: false /z false /pos }.
-    const dcVal/first dcAtOr /tokens /pos /z.
+    immu dcVal/first dcAtOr /tokens /pos /z.
     if eq /first /dcEscape
-        const u64/p1 add /pos u64:1.
+        immu u64/p1 add /pos u64:1.
         if ge /p1 /n } return tupNew: false /z true /pos }.
         return
             tupNew:
@@ -313,7 +313,7 @@ pub v/tup: b dcVal b u64 }/consumeRawAtom l/dcVal/tokens u64/pos
 : @dc l8590044018
 v/tup: b l/dcVal }/lookupRawCache l/l/rawEntry/buckets u64/reqHash
         l/dcVal/req
-    const u64/bIdx bitAnd /reqHash u64:1023.
+    immu u64/bIdx bitAnd /reqHash u64:1023.
     foreach rawEntry/e: get /buckets /bIdx
         if and eq field /e u32:0 } /reqHash } eq field /e u32:1 } /req
             return tupNew: true field /e u32:2 } }.
@@ -323,8 +323,8 @@ v/tup: b l/dcVal }/lookupRawCache l/l/rawEntry/buckets u64/reqHash
 : @dc l8590044019
 v/l/l/rawEntry/insertRawCache l/l/rawEntry/buckets u64/reqHash
         l/dcVal/req l/dcVal/resp
-    const u64/bIdx bitAnd /reqHash u64:1023.
-    const l/rawEntry/oldB get /buckets /bIdx.
+    immu u64/bIdx bitAnd /reqHash u64:1023.
+    immu l/rawEntry/oldB get /buckets /bIdx.
     let buf/rawEntry/nb bufNew rawEntry: add len /oldB } u64:1.
     bufExtend /nb /oldB.
     bufPush /nb structNew rawEntry: /reqHash /req /resp }.
@@ -338,7 +338,7 @@ v/l/l/rawEntry/insertRawCache l/l/rawEntry/buckets u64/reqHash
 : @dc l8590044020
 v/l/dcVal/wrapRawReqWithPin rawClient/cli l/dcVal/req
     if not field /cli u32:4 } } return /req.
-    const l/dcVal/head
+    immu l/dcVal/head
         pushRawAtom
             l/dcVal:
                 /dcResolveToPin
@@ -353,22 +353,21 @@ v/l/dcVal/wrapRawReqWithPin rawClient/cli l/dcVal/req
 : @dc l8590044021
 pub v/tup: rawClient b l/dcVal }/rawCallCached rawClient/cli
         l/dcVal/req
-    const l/dcVal/effReq wrapRawReqWithPin /cli /req.
-    const u64/reqHash hashDcList /effReq.
-    const tup: b l/dcVal }/hit
+    immu l/dcVal/effReq wrapRawReqWithPin /cli /req.
+    immu u64/reqHash hashDcList /effReq.
+    immu tup: b l/dcVal }/hit
         lookupRawCache field /cli u32:0 } /reqHash /effReq.
     if field /hit u32:0
         return tupNew: /cli true field /hit u32:1 } }.
-    const l/u8/respBytes
-        requestCapabilityBytes encodeDcStream /effReq.
-    const tup: b l/dcVal }/dec decodeDcStream /respBytes.
+    immu l/u8/respBytes requestCapabilityBytes encodeDcStream /effReq.
+    immu tup: b l/dcVal }/dec decodeDcStream /respBytes.
     if not field /dec u32:0
         return
             tupNew:
                 /cli false
                 errRecord b"Malformed DcTF from raw graph query"
             }.
-    const l/dcVal/resp field /dec u32:1.
+    immu l/dcVal/resp field /dec u32:1.
     if
         and
             eq len /resp } u64:1
@@ -381,7 +380,7 @@ pub v/tup: rawClient b l/dcVal }/rawCallCached rawClient/cli
                 errRecord b"Host raw graph capability denied"
             }.
     if isErrorRecord /resp } return tupNew: /cli false /resp }.
-    const rawClient/nextCli
+    immu rawClient/nextCli
         with /cli u32:0
             insertRawCache field /cli u32:0 } /reqHash /effReq /resp.
     tupNew: /nextCli true /resp }.
@@ -393,17 +392,17 @@ pub v/tup: rawClient b b u128Val l/dcVal }/rawQueryWatermark
         rawClient/cli
     if field /cli u32:2
         return tupNew: /cli true true field /cli u32:3 } l/dcVal: } }.
-    const tup: rawClient b l/dcVal }/cr
+    immu tup: rawClient b l/dcVal }/cr
         rawCallCached /cli
             l/dcVal:
                 /dcDirectRawQueryOfSystemBlockOfGlobalGraph
                 /dcGlobalGraphSystemBlockMostRecentNodeId
                 /dcWildcardPattern
             }.
-    const rawClient/c1 field /cr u32:0.
+    immu rawClient/c1 field /cr u32:0.
     if not field /cr u32:1
         return tupNew: /c1 false false /u128Zero field /cr u32:2 } }.
-    const l/dcVal/resp field /cr u32:2.
+    immu l/dcVal/resp field /cr u32:2.
     if
         and
             eq len /resp } u64:1
@@ -420,8 +419,8 @@ pub v/tup: rawClient b b u128Val l/dcVal }/rawQueryWatermark
                 /c1 false false /u128Zero
                 errRecord b"Malformed raw graph watermark response"
             }.
-    const u128Val/wm dcToU128Raw get /resp u64:1.
-    const rawClient/nextCli with with /c1 u32:2 true } u32:3 /wm.
+    immu u128Val/wm dcToU128Raw get /resp u64:1.
+    immu rawClient/nextCli with with /c1 u32:2 true } u32:3 /wm.
     tupNew: /nextCli true true /wm l/dcVal: } }.
 
 : Narrows `cliIn` monotonically to System-region snapshot `pinId` ->
@@ -435,9 +434,9 @@ pub v/tup: rawClient b l/dcVal }/pinRawClientTo rawClient/cliIn
                 /cliIn false
                 errRecord b"Dc 641 pin ID outside System block range"
             }.
-    const tup: rawClient b b u128Val l/dcVal }/wmRes
+    immu tup: rawClient b b u128Val l/dcVal }/wmRes
         rawQueryWatermark /cliIn.
-    const rawClient/cli field /wmRes u32:0.
+    immu rawClient/cli field /wmRes u32:0.
     if not field /wmRes u32:1
         return tupNew: /cli false field /wmRes u32:4 } }.
     if not field /wmRes u32:2
@@ -447,7 +446,7 @@ pub v/tup: rawClient b l/dcVal }/pinRawClientTo rawClient/cliIn
                 errRecord
                     b"Cannot resolve Dc 641 pin against empty graph"
             }.
-    const u128Val/wm field /wmRes u32:3.
+    immu u128Val/wm field /wmRes u32:3.
     if u128Gt /pinId /wm
         return
             tupNew:
@@ -457,8 +456,8 @@ pub v/tup: rawClient b l/dcVal }/pinRawClientTo rawClient/cliIn
     if eq /pinId /wm } return tupNew: /cli true l/dcVal: } }.
     if and field /cli u32:4 } eq field /cli u32:5 } /pinId
         return tupNew: /cli true l/dcVal: } }.
-    const l/l/revTargetPair/erb emptyRevTargetBuckets.
-    const rawClient/pinned
+    immu l/l/revTargetPair/erb emptyRevTargetBuckets.
+    immu rawClient/pinned
         structNew rawClient:
             field /cli u32:0
             emptyActiveBuckets
@@ -473,12 +472,12 @@ pub v/tup: rawClient b l/dcVal }/pinRawClientTo rawClient/cliIn
 : @dc l8590044024
 pub v/tup: rawClient u8 l/dcVal }/rawQueryNodeVerbatim rawClient/cli
         u128Val/nodeId
-    const tup: u8 l/dcVal }/hit lookupNodeVerbCache /cli /nodeId.
+    immu tup: u8 l/dcVal }/hit lookupNodeVerbCache /cli /nodeId.
     if eq field /hit u32:0 } u8:1
         return tupNew: /cli u8:1 field /hit u32:1 } }.
     if eq field /hit u32:0 } u8:2
         return tupNew: /cli u8:0 l/dcVal: } }.
-    const l/dcVal/head
+    immu l/dcVal/head
         pushRawAtom
             l/dcVal:
                 /dcDirectRawQueryOfSystemBlockOfGlobalGraph
@@ -486,19 +485,19 @@ pub v/tup: rawClient u8 l/dcVal }/rawQueryNodeVerbatim rawClient/cli
             }
             dcFromU128Raw /nodeId
             false.
-    const l/dcVal/req
+    immu l/dcVal/req
         concat /head
             l/dcVal: /dcWildcardPattern /dcEndGraphNodeDefinition }.
-    const tup: rawClient b l/dcVal }/cr rawCallCached /cli /req.
-    const rawClient/c1 field /cr u32:0.
+    immu tup: rawClient b l/dcVal }/cr rawCallCached /cli /req.
+    immu rawClient/c1 field /cr u32:0.
     if not field /cr u32:1
         return tupNew: /c1 u8:2 field /cr u32:2 } }.
-    const l/dcVal/resp field /cr u32:2.
+    immu l/dcVal/resp field /cr u32:2.
     if
         and
             eq len /resp } u64:1
             eq get /resp u64:0 } /dcOptionalAbsent
-        const rawClient/cAbs
+        immu rawClient/cAbs
             with /c1 u32:6
                 putNodeVerbBuckets
                     field /c1 u32:6
@@ -506,7 +505,7 @@ pub v/tup: rawClient u8 l/dcVal }/rawQueryNodeVerbatim rawClient/cli
                     u8:2
                     l/dcVal: }.
         return tupNew: /cAbs u8:0 l/dcVal: } }.
-    const tup: b dcVal l/dcVal u64 }/lit
+    immu tup: b dcVal l/dcVal u64 }/lit
         readEscapedLiteral /resp u64:0.
     if
         or
@@ -519,8 +518,8 @@ pub v/tup: rawClient u8 l/dcVal }/rawQueryNodeVerbatim rawClient/cli
                 /c1 u8:2
                 errRecord b"Malformed raw node verbatim response"
             }.
-    const l/dcVal/pay field /lit u32:2.
-    const rawClient/cHit
+    immu l/dcVal/pay field /lit u32:2.
+    immu rawClient/cHit
         with /c1 u32:6
             putNodeVerbBuckets field /c1 u32:6 } /nodeId u8:1 /pay.
     tupNew: /cHit u8:1 /pay }.
@@ -538,13 +537,13 @@ pub v/tup: rawClient b l/u128Val l/dcVal }/rawQueryNodesByExactTokens
     bufPush /reqBuf /dcWildcardPattern.
     bufExtend /reqBuf /targetTokens.
     bufPush /reqBuf /dcEndGraphNodeDefinition.
-    const tup: rawClient b l/dcVal }/cr
+    immu tup: rawClient b l/dcVal }/cr
         rawCallCached /cli bufFreeze /reqBuf.
-    const rawClient/c1 field /cr u32:0.
+    immu rawClient/c1 field /cr u32:0.
     if not field /cr u32:1
         return tupNew: /c1 false l/u128Val: } field /cr u32:2 } }.
-    const l/dcVal/resp field /cr u32:2.
-    const u64/n len /resp.
+    immu l/dcVal/resp field /cr u32:2.
+    immu u64/n len /resp.
     if
         or
             lt /n u64:2
@@ -558,9 +557,9 @@ pub v/tup: rawClient b l/u128Val l/dcVal }/rawQueryNodesByExactTokens
             }.
     let buf/u128Val/ids bufNew u128Val: u64:4.
     let u64/i u64:1.
-    const u64/end sub /n u64:1.
+    immu u64/end sub /n u64:1.
     while lt /i /end
-        const tup: b dcVal b u64 }/st consumeRawAtom /resp /i.
+        immu tup: b dcVal b u64 }/st consumeRawAtom /resp /i.
         if not field /st u32:0
             return
                 tupNew:
@@ -600,12 +599,12 @@ v/tup: rawClient b l/rawNodeRec l/dcVal }/rawQueryPostingsPage
         set /req pushRawAtom /req get /requiredTokens /ri } true.
         set /ri add /ri u64:1.
     set /req concat /req l/dcVal: /dcEndList }.
-    const tup: rawClient b l/dcVal }/cr rawCallCached /cli /req.
-    const rawClient/c1 field /cr u32:0.
+    immu tup: rawClient b l/dcVal }/cr rawCallCached /cli /req.
+    immu rawClient/c1 field /cr u32:0.
     if not field /cr u32:1
         return tupNew: /c1 false l/rawNodeRec: } field /cr u32:2 } }.
-    const l/dcVal/resp field /cr u32:2.
-    const u64/n len /resp.
+    immu l/dcVal/resp field /cr u32:2.
+    immu u64/n len /resp.
     if
         or
             lt /n u64:2
@@ -619,7 +618,7 @@ v/tup: rawClient b l/rawNodeRec l/dcVal }/rawQueryPostingsPage
             }.
     let buf/rawNodeRec/out bufNew rawNodeRec: u64:16.
     let u64/i u64:1.
-    const u64/end sub /n u64:1.
+    immu u64/end sub /n u64:1.
     while lt /i /end
         if ne get /resp /i } /dcBeginGraphNodeDefinition
             return
@@ -628,7 +627,7 @@ v/tup: rawClient b l/rawNodeRec l/dcVal }/rawQueryPostingsPage
                     errRecord b"Expected Dc 617 in raw postings"
                 }.
         set /i add /i u64:1.
-        const tup: b dcVal b u64 }/idSt consumeRawAtom /resp /i.
+        immu tup: b dcVal b u64 }/idSt consumeRawAtom /resp /i.
         if not field /idSt u32:0
             return
                 tupNew:
@@ -636,7 +635,7 @@ v/tup: rawClient b l/rawNodeRec l/dcVal }/rawQueryPostingsPage
                     errRecord b"Invalid node ID in raw postings"
                 }.
         set /i field /idSt u32:3.
-        const tup: b dcVal l/dcVal u64 }/lit
+        immu tup: b dcVal l/dcVal u64 }/lit
             readEscapedLiteral /resp /i.
         if
             or
@@ -675,13 +674,13 @@ v/tup: rawClient b l/rawNodeRec l/dcVal }/rawQueryPostingsPage
 : @dc l8590046125
 v/tup: rawClient b l/rawNodeRec l/dcVal }/rawQueryAllPostingsMode
         rawClient/cli l/dcVal/requiredTokens b/cacheVerb
-    const u64/pageSize u64:1024.
+    immu u64/pageSize u64:1024.
     let rawClient/curCli /cli.
     let b/hasAfter false.
     let u128Val/afterId /u128Zero.
     let buf/rawNodeRec/all bufNew rawNodeRec: u64:32.
     while true
-        const tup: rawClient b l/rawNodeRec l/dcVal }/pr
+        immu tup: rawClient b l/rawNodeRec l/dcVal }/pr
             rawQueryPostingsPage /curCli
                 /hasAfter
                 /afterId
@@ -689,13 +688,13 @@ v/tup: rawClient b l/rawNodeRec l/dcVal }/rawQueryAllPostingsMode
                 /requiredTokens.
         set /curCli field /pr u32:0.
         if not field /pr u32:1 } } return /pr.
-        const l/rawNodeRec/page field /pr u32:2.
+        immu l/rawNodeRec/page field /pr u32:2.
         if /cacheVerb set /curCli cachePostingPageNodes /curCli /page.
-        const u64/k len /page.
+        immu u64/k len /page.
         if eq /k u64:0 } break.
         bufExtend /all /page.
         if lt /k /pageSize } break.
-        const rawNodeRec/lastRec get /page sub /k u64:1.
+        immu rawNodeRec/lastRec get /page sub /k u64:1.
         set /hasAfter true.
         set /afterId field /lastRec u32:0.
     tupNew: /curCli true bufFreeze /all } l/dcVal: } }.
@@ -711,14 +710,14 @@ pub v/tup: rawClient b l/rawNodeRec l/dcVal }/rawQueryAllPostings
 : `(ok, verb, subj, obj)`.
 : @dc l8590044028
 pub v/tup: b dcVal dcVal dcVal }/parseDirectStmt l/dcVal/tokens
-    const dcVal/z dcNew u64:0 u64:0.
-    const tup: b dcVal b u64 }/vSt consumeRawAtom /tokens u64:0.
+    immu dcVal/z dcNew u64:0 u64:0.
+    immu tup: b dcVal b u64 }/vSt consumeRawAtom /tokens u64:0.
     if or not field /vSt u32:0 } } field /vSt u32:2
         return tupNew: false /z /z /z }.
-    const tup: b dcVal b u64 }/sSt
+    immu tup: b dcVal b u64 }/sSt
         consumeRawAtom /tokens field /vSt u32:3.
     if not field /sSt u32:0 } } return tupNew: false /z /z /z }.
-    const tup: b dcVal b u64 }/oSt
+    immu tup: b dcVal b u64 }/oSt
         consumeRawAtom /tokens field /sSt u32:3.
     if or not field /oSt u32:0 } } ne field /oSt u32:3 } len /tokens
         return tupNew: false /z /z /z }.
@@ -733,13 +732,13 @@ pub v/tup: b dcVal dcVal dcVal }/parseDirectStmt l/dcVal/tokens
 : statement.
 : @dc l8590044029
 v/b/tokensAreHasAStmt l/dcVal/tokens
-    const tup: b dcVal dcVal dcVal }/ds parseDirectStmt /tokens.
+    immu tup: b dcVal dcVal dcVal }/ds parseDirectStmt /tokens.
     if field /ds u32:0 } return eq field /ds u32:1 } /dcHasA.
     if
         and
             ge len /tokens } u64:5
             eq get /tokens u64:0 } /dcDistributeStatementOverEach
-        const tup: b dcVal b u64 }/iv consumeRawAtom /tokens u64:1.
+        immu tup: b dcVal b u64 }/iv consumeRawAtom /tokens u64:1.
         if and field /iv u32:0 } not field /iv u32:2
             return eq field /iv u32:1 } /dcHasA.
     false.
@@ -755,7 +754,7 @@ v/l/l/revTargetPair/bucketizeRevTargetPairs l/revTargetPair/pairs
         bufPush /cnts u64:0.
         set /ci add /ci u64:1.
     foreach revTargetPair/p: /pairs
-        const u64/bIdx bitAnd u128Lo field /p u32:0 } } u64:1023.
+        immu u64/bIdx bitAnd u128Lo field /p u32:0 } } u64:1023.
         bufSet /cnts /bIdx add get /cnts /bIdx } u64:1.
     let buf/u64/starts bufNew u64: u64:1024.
     let buf/u64/curs bufNew u64: u64:1024.
@@ -769,22 +768,22 @@ v/l/l/revTargetPair/bucketizeRevTargetPairs l/revTargetPair/pairs
     let buf/revTargetPair/sorted bufNew revTargetPair: len /pairs.
     bufExtend /sorted /pairs.
     foreach revTargetPair/p2: /pairs
-        const u64/b2 bitAnd u128Lo field /p2 u32:0 } } u64:1023.
-        const u64/pos get /curs /b2.
+        immu u64/b2 bitAnd u128Lo field /p2 u32:0 } } u64:1023.
+        immu u64/pos get /curs /b2.
         bufSet /sorted /pos /p2.
         bufSet /curs /b2 add /pos u64:1.
-    const l/revTargetPair/sList bufFreeze /sorted.
-    const l/revTargetPair/eb l/revTargetPair: }.
+    immu l/revTargetPair/sList bufFreeze /sorted.
+    immu l/revTargetPair/eb l/revTargetPair: }.
     let buf/l/revTargetPair/out bufNew l/revTargetPair: u64:1024.
     let u64/bi u64:0.
     while lt /bi u64:1024
-        const u64/c get /cnts /bi.
+        immu u64/c get /cnts /bi.
         if eq /c u64:0
             bufPush /out /eb.
         else
             let buf/revTargetPair/nb bufNew revTargetPair: /c.
             let u64/k get /starts /bi.
-            const u64/kEnd add /k /c.
+            immu u64/kEnd add /k /c.
             while lt /k /kEnd
                 bufPush /nb get /sList /k.
                 set /k add /k u64:1.
@@ -800,7 +799,7 @@ v/tup: rawClient b l/dcVal }/ensureRevTablesLoaded rawClient/cli
     let rawClient/curCli /cli.
     let buf/revTargetPair/supFlat bufNew revTargetPair: u64:64.
     let buf/revTargetPair/retFlat bufNew revTargetPair: u64:64.
-    const tup: rawClient b l/rawNodeRec l/dcVal }/supRes
+    immu tup: rawClient b l/rawNodeRec l/dcVal }/supRes
         rawQueryAllPostingsMode /curCli
             l/dcVal: /dcSupersedes }
             false.
@@ -808,23 +807,23 @@ v/tup: rawClient b l/dcVal }/ensureRevTablesLoaded rawClient/cli
     if not field /supRes u32:1
         return tupNew: /curCli false field /supRes u32:3 } }.
     foreach rawNodeRec/sr: field /supRes u32:2
-        const u128Val/sid field /sr u32:0.
-        const tup: b dcVal dcVal dcVal }/sp
+        immu u128Val/sid field /sr u32:0.
+        immu tup: b dcVal dcVal dcVal }/sp
             parseDirectStmt field /sr u32:1.
         if and field /sp u32:0 } eq field /sp u32:1 } /dcSupersedes
-            const u128Val/tid dcToU128Raw field /sp u32:3.
+            immu u128Val/tid dcToU128Raw field /sp u32:3.
             if ne /sid /tid
-                const revTargetPair/pair
+                immu revTargetPair/pair
                     structNew revTargetPair: /tid /sid }.
                 bufPush /supFlat /pair.
-    const tup: rawClient b l/rawNodeRec l/dcVal }/retRes
+    immu tup: rawClient b l/rawNodeRec l/dcVal }/retRes
         rawQueryAllPostingsMode /curCli l/dcVal: /dcRetracts } false.
     set /curCli field /retRes u32:0.
     if not field /retRes u32:1
         return tupNew: /curCli false field /retRes u32:3 } }.
     foreach rawNodeRec/rr: field /retRes u32:2
-        const u128Val/rid field /rr u32:0.
-        const tup: b dcVal dcVal dcVal }/rp
+        immu u128Val/rid field /rr u32:0.
+        immu tup: b dcVal dcVal dcVal }/rp
             parseDirectStmt field /rr u32:1.
         if
             and
@@ -832,14 +831,14 @@ v/tup: rawClient b l/dcVal }/ensureRevTablesLoaded rawClient/cli
                 and
                     eq field /rp u32:1 } /dcRetracts
                     eq field /rp u32:2 } /dcEnclosingDocument
-            const u128Val/tid dcToU128Raw field /rp u32:3.
+            immu u128Val/tid dcToU128Raw field /rp u32:3.
             if ne /rid /tid
-                const revTargetPair/rpair
+                immu revTargetPair/rpair
                     structNew revTargetPair: /tid /rid }.
                 bufPush /retFlat /rpair.
-    const l/l/revTargetPair/supFrozen
+    immu l/l/revTargetPair/supFrozen
         bucketizeRevTargetPairs bufFreeze /supFlat.
-    const l/l/revTargetPair/retFrozen
+    immu l/l/revTargetPair/retFrozen
         bucketizeRevTargetPairs bufFreeze /retFlat.
     set /curCli
         with
@@ -853,16 +852,16 @@ v/tup: rawClient b l/dcVal }/ensureRevTablesLoaded rawClient/cli
 : @dc l8590044030
 pub v/tup: rawClient b b l/dcVal }/isNodeActive rawClient/cli
         u128Val/nodeId
-    const u8/memo lookupActiveMemo /cli /nodeId.
+    immu u8/memo lookupActiveMemo /cli /nodeId.
     if or eq /memo u8:1 } eq /memo u8:3
         return tupNew: /cli true true l/dcVal: } }.
     if eq /memo u8:2 } return tupNew: /cli true false l/dcVal: } }.
-    const tup: rawClient b l/dcVal }/rv ensureRevTablesLoaded /cli.
+    immu tup: rawClient b l/dcVal }/rv ensureRevTablesLoaded /cli.
     if not field /rv u32:1
         return
             tupNew: field /rv u32:0 } false false field /rv u32:2 } }.
     let rawClient/curCli putActiveMemo field /rv u32:0 } /nodeId u8:3.
-    const tup: rawClient u8 l/dcVal }/nr
+    immu tup: rawClient u8 l/dcVal }/nr
         rawQueryNodeVerbatim /curCli /nodeId.
     set /curCli field /nr u32:0.
     if eq field /nr u32:1 } u8:2
@@ -870,11 +869,11 @@ pub v/tup: rawClient b b l/dcVal }/isNodeActive rawClient/cli
     if eq field /nr u32:1 } u8:0
         set /curCli putActiveMemo /curCli /nodeId u8:2.
         return tupNew: /curCli true false l/dcVal: } }.
-    const l/dcVal/nodeToks field /nr u32:2.
-    const u64/bIdx bitAnd u128Lo /nodeId } u64:1023.
+    immu l/dcVal/nodeToks field /nr u32:2.
+    immu u64/bIdx bitAnd u128Lo /nodeId } u64:1023.
     foreach revTargetPair/sp: get field /curCli u32:8 } /bIdx
         if eq field /sp u32:0 } /nodeId
-            const tup: rawClient b b l/dcVal }/sa
+            immu tup: rawClient b b l/dcVal }/sa
                 rec /curCli field /sp u32:1.
             set /curCli field /sa u32:0.
             if not field /sa u32:1 } } return /sa.
@@ -883,20 +882,20 @@ pub v/tup: rawClient b b l/dcVal }/isNodeActive rawClient/cli
                 return tupNew: /curCli true false l/dcVal: } }.
     foreach revTargetPair/rp: get field /curCli u32:9 } /bIdx
         if eq field /rp u32:0 } /nodeId
-            const tup: rawClient b b l/dcVal }/ra
+            immu tup: rawClient b b l/dcVal }/ra
                 rec /curCli field /rp u32:1.
             set /curCli field /ra u32:0.
             if not field /ra u32:1 } } return /ra.
             if field /ra u32:2
                 set /curCli putActiveMemo /curCli /nodeId u8:2.
                 return tupNew: /curCli true false l/dcVal: } }.
-    const tup: b dcVal dcVal dcVal }/selfP parseDirectStmt /nodeToks.
+    immu tup: b dcVal dcVal dcVal }/selfP parseDirectStmt /nodeToks.
     if field /selfP u32:0
-        const dcVal/sv field /selfP u32:1.
-        const dcVal/ss field /selfP u32:2.
-        const dcVal/so field /selfP u32:3.
+        immu dcVal/sv field /selfP u32:1.
+        immu dcVal/ss field /selfP u32:2.
+        immu dcVal/so field /selfP u32:3.
         if and eq /sv /dcHasValue } isSysRegionDc /ss
-            const tup: rawClient b b l/dcVal }/ha
+            immu tup: rawClient b b l/dcVal }/ha
                 rec /curCli dcToU128Raw /ss.
             set /curCli field /ha u32:0.
             if not field /ha u32:1 } } return /ha.
@@ -907,8 +906,8 @@ pub v/tup: rawClient b b l/dcVal }/isNodeActive rawClient/cli
             and
                 eq /sv /dcHasA
                 and eq /so /dcPreferred } isSysRegionDc /ss
-            const u128Val/tid dcToU128Raw /ss.
-            const tup: rawClient u8 l/dcVal }/tn
+            immu u128Val/tid dcToU128Raw /ss.
+            immu tup: rawClient u8 l/dcVal }/tn
                 rawQueryNodeVerbatim /curCli /tid.
             set /curCli field /tn u32:0.
             if eq field /tn u32:1 } u8:2
@@ -918,8 +917,7 @@ pub v/tup: rawClient b b l/dcVal }/isNodeActive rawClient/cli
                 and
                     eq field /tn u32:1 } u8:1
                     tokensAreHasAStmt field /tn u32:2
-                const tup: rawClient b b l/dcVal }/pa
-                    rec /curCli /tid.
+                immu tup: rawClient b b l/dcVal }/pa rec /curCli /tid.
                 set /curCli field /pa u32:0.
                 if not field /pa u32:1 } } return /pa.
                 if not field /pa u32:2
@@ -933,8 +931,8 @@ pub v/tup: rawClient b b l/dcVal }/isNodeActive rawClient/cli
 : @dc l8590044031
 pub v/tup: rawClient u8 l/dcVal }/queryActiveNodeRaw rawClient/cli
         u128Val/nodeId
-    const tup: rawClient b b l/dcVal }/act isNodeActive /cli /nodeId.
-    const rawClient/c1 field /act u32:0.
+    immu tup: rawClient b b l/dcVal }/act isNodeActive /cli /nodeId.
+    immu rawClient/c1 field /act u32:0.
     if not field /act u32:1
         return tupNew: /c1 u8:2 field /act u32:3 } }.
     if not field /act u32:2 } } return tupNew: /c1 u8:0 l/dcVal: } }.
@@ -945,13 +943,13 @@ pub v/tup: rawClient u8 l/dcVal }/queryActiveNodeRaw rawClient/cli
 : @dc l8590044032
 pub v/tup: rawClient b l/u128Val l/dcVal }/queryActiveExactTokens
         rawClient/cli l/dcVal/targetTokens
-    const tup: rawClient b l/u128Val l/dcVal }/rawIds
+    immu tup: rawClient b l/u128Val l/dcVal }/rawIds
         rawQueryNodesByExactTokens /cli /targetTokens.
     let rawClient/curCli field /rawIds u32:0.
     if not field /rawIds u32:1 } } return /rawIds.
     let buf/u128Val/out bufNew u128Val: len field /rawIds u32:2.
     foreach u128Val/nid: field /rawIds u32:2
-        const tup: rawClient b b l/dcVal }/act
+        immu tup: rawClient b b l/dcVal }/act
             isNodeActive /curCli /nid.
         set /curCli field /act u32:0.
         if not field /act u32:1
@@ -972,7 +970,7 @@ pub v/tup: rawClient b l/tripleRec l/dcVal }/queryActiveTriples
     bufPush /reqB /verb.
     if /hasSubj bufPush /reqB /subj.
     if /hasObj bufPush /reqB /obj.
-    const tup: rawClient b l/rawNodeRec l/dcVal }/pr
+    immu tup: rawClient b l/rawNodeRec l/dcVal }/pr
         rawQueryAllPostings /cli bufFreeze /reqB.
     let rawClient/curCli field /pr u32:0.
     if not field /pr u32:1
@@ -980,7 +978,7 @@ pub v/tup: rawClient b l/tripleRec l/dcVal }/queryActiveTriples
             tupNew: /curCli false l/tripleRec: } field /pr u32:3 } }.
     let buf/tripleRec/out bufNew tripleRec: u64:16.
     foreach rawNodeRec/nr: field /pr u32:2
-        const tup: b dcVal dcVal dcVal }/ps
+        immu tup: b dcVal dcVal dcVal }/ps
             parseDirectStmt field /nr u32:1.
         if
             and
@@ -990,8 +988,8 @@ pub v/tup: rawClient b l/tripleRec l/dcVal }/queryActiveTriples
                     and
                         or not /hasSubj } eq field /ps u32:2 } /subj
                         or not /hasObj } eq field /ps u32:3 } /obj
-            const u128Val/sid field /nr u32:0.
-            const tup: rawClient b b l/dcVal }/act
+            immu u128Val/sid field /nr u32:0.
+            immu tup: rawClient b b l/dcVal }/act
                 isNodeActive /curCli /sid.
             set /curCli field /act u32:0.
             if not field /act u32:1
@@ -1015,8 +1013,8 @@ pub v/tup: rawClient b l/tripleRec l/dcVal }/queryActiveTriples
 : @dc l8590044034
 pub v/tup: rawClient b l/propEntry l/dcVal }/queryMultiProperty
         rawClient/cli dcVal/subj dcVal/propDc
-    const dcVal/z dcNew u64:0 u64:0.
-    const tup: rawClient b l/tripleRec l/dcVal }/hasA
+    immu dcVal/z dcNew u64:0 u64:0.
+    immu tup: rawClient b l/tripleRec l/dcVal }/hasA
         queryActiveTriples /cli /dcHasA true /subj true /propDc.
     let rawClient/curCli field /hasA u32:0.
     if not field /hasA u32:1
@@ -1027,8 +1025,8 @@ pub v/tup: rawClient b l/propEntry l/dcVal }/queryMultiProperty
             }.
     let buf/propEntry/out bufNew propEntry: len field /hasA u32:2.
     foreach tripleRec/ht: field /hasA u32:2
-        const u128Val/hasAId field /ht u32:0.
-        const tup: rawClient b l/tripleRec l/dcVal }/valQ
+        immu u128Val/hasAId field /ht u32:0.
+        immu tup: rawClient b l/tripleRec l/dcVal }/valQ
             queryActiveTriples /curCli
                 /dcHasValue
                 true
@@ -1052,7 +1050,7 @@ pub v/tup: rawClient b l/propEntry l/dcVal }/queryMultiProperty
 : @dc l8590044035
 pub v/tup: rawClient b b l/dcVal }/hasAnyContextQualifier
         rawClient/cli u128Val/hasAId
-    const tup: rawClient b l/tripleRec l/dcVal }/cq
+    immu tup: rawClient b l/tripleRec l/dcVal }/cq
         queryActiveTriples /cli
             /dcInContextOf
             true

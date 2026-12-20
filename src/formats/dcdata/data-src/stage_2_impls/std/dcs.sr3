@@ -64,17 +64,17 @@ pub v/dcKind/classifyDc dc/ch
         out dcKind:format wrap formatId: u32:657
         in dc:l8589934592
         out dcKind:long u128:8589934592
-    const u128/gid u128FromDc /ch.
+    immu u128/gid u128FromDc /ch.
     if le /gid u128:1114111
         : Reason for fallback: gid <= 1_114_111 fits in u32.
         dcKind:unicode unwrapOr conv u32: /gid } u32:0.
     elif le /gid u128:2228223
-        const u128/off wrapSub /gid u128:1114112.
+        immu u128/off wrapSub /gid u128:1114112.
         : Reason for fallback: range 1_114_112..=2_228_223 yields
         : offset 0..=1_114_111, fitting in u32.
         dcKind:short unwrapOr conv u32: /off } u32:0.
     elif le /gid u128:3342335
-        const u128/off wrapSub /gid u128:2228224.
+        immu u128/off wrapSub /gid u128:2228224.
         : Reason for fallback: range 2_228_224..=3_342_335 yields
         : offset 0..=1_114_111, fitting in u32.
         dcKind:format wrap formatId: unwrapOr conv u32: /off } u32:0.
@@ -207,14 +207,14 @@ pub v/dc/dcFromFormat formatId/fid
 : `chars`.
 : @dc l8589987658
 v/decParse/parseAsciiDecDcs dcs/chars u64/start
-    const u64/total len /chars.
+    immu u64/total len /chars.
     if ge /start /total } return decParse:badSyntax.
     let u64/checkIdx /start.
     while lt /checkIdx /total
         match get /chars /checkIdx
             case none: return decParse:badSyntax.
             case some dc/ch:
-                const u128/code u128FromDc /ch.
+                immu u128/code u128FromDc /ch.
                 if or lt /code u128:48 } gt /code u128:57
                     return decParse:badSyntax.
         set /checkIdx wrapAdd /checkIdx u64:1.
@@ -224,8 +224,8 @@ v/decParse/parseAsciiDecDcs dcs/chars u64/start
         match get /chars /idx
             case none: return decParse:badSyntax.
             case some dc/ch:
-                const u128/dig wrapSub u128FromDc /ch } u128:48.
-                const result/u128/scaled mul /acc u128:10.
+                immu u128/dig wrapSub u128FromDc /ch } u128:48.
+                immu result/u128/scaled mul /acc u128:10.
                 match /scaled
                     case err error/ignoredErr:
                         return decParse:overflowed.
@@ -241,16 +241,16 @@ v/decParse/parseAsciiDecDcs dcs/chars u64/start
 : `chars`.
 : @dc l8589987659
 v/hexU32Parse/parseLowerHexU32Dcs dcs/chars u64/start
-    const u64/total len /chars.
+    immu u64/total len /chars.
     if ge /start /total } return hexU32Parse:badSyntax.
     let u64/checkIdx /start.
     while lt /checkIdx /total
         match get /chars /checkIdx
             case none: return hexU32Parse:badSyntax.
             case some dc/ch:
-                const u128/code u128FromDc /ch.
-                const b/isDec and ge /code u128:48 } le /code u128:57.
-                const b/isLowHex
+                immu u128/code u128FromDc /ch.
+                immu b/isDec and ge /code u128:48 } le /code u128:57.
+                immu b/isLowHex
                     and ge /code u128:97 } le /code u128:102.
                 if not or /isDec /isLowHex
                     return hexU32Parse:badSyntax.
@@ -261,8 +261,8 @@ v/hexU32Parse/parseLowerHexU32Dcs dcs/chars u64/start
         match get /chars /idx
             case none: return hexU32Parse:badSyntax.
             case some dc/ch:
-                const u128/code u128FromDc /ch.
-                const u128/digU128
+                immu u128/code u128FromDc /ch.
+                immu u128/digU128
                     if le /code u128:57
                         wrapSub /code u128:48.
                     else
@@ -270,7 +270,7 @@ v/hexU32Parse/parseLowerHexU32Dcs dcs/chars u64/start
                 : Reason for fallback: pre-pass restricts /code to
                 : ASCII hex
                 : digits, so /digU128 is 0..=15.
-                const u32/dig unwrapOr conv u32: /digU128 } u32:0.
+                immu u32/dig unwrapOr conv u32: /digU128 } u32:0.
                 match mul /acc u32:16
                     case err error/ignoredErr:
                         return hexU32Parse:overflowed.
@@ -285,7 +285,7 @@ v/hexU32Parse/parseLowerHexU32Dcs dcs/chars u64/start
 : Returns a new list with the elements of `xs` in reverse order.
 : @dc l8589987660
 v/l/dc/reverseDcList l/dc/xs
-    const u64/n len /xs.
+    immu u64/n len /xs.
     let buf/dc/out bufNew dc: /n.
     let u64/ri /n.
     while gt /ri u64:0
@@ -305,7 +305,7 @@ v/l/dc/u128ToDecDcs u128/val
         : Reason for fallback: divisor u128:10 is a non-zero constant,
         : so total
         : mod never fails.
-        const u128/remVal unwrapOr mod /cur u128:10 } u128:0.
+        immu u128/remVal unwrapOr mod /cur u128:10 } u128:0.
         bufPush /rev dcFromU128 wrapAdd u128:48 /remVal.
         : Reason for fallback: divisor u128:10 is a non-zero constant,
         : so total
@@ -321,8 +321,8 @@ v/l/dc/u32ToLowerHexDcs u32/val
     let buf/dc/rev bufNew dc: u64:8.
     let u32/cur /val.
     while gt /cur u32:0
-        const u32/nib bitAnd /cur u32:15.
-        const u32/cp
+        immu u32/nib bitAnd /cur u32:15.
+        immu u32/cp
             if lt /nib u32:10
                 wrapAdd u32:48 /nib.
             else
@@ -338,7 +338,7 @@ v/l/dc/u32ToLowerHexDcs u32/val
 : sequence.
 : @dc l8589987663
 v/result/formatId/parseFormatIdDcs dcs/chars
-    const option/dc/first get /chars u64:0.
+    immu option/dc/first get /chars u64:0.
     match /first
         case none: result/formatId:err error:parseFailure.
         case some dc/fc:
@@ -386,8 +386,8 @@ pub v/s/formatIdShorthand formatId/fid
         out "f657"
         in wrap formatId: u32:0
         out "f0"
-    const l/dc/prefix l/dc: dc:u66 }.
-    const l/dc/digits u128ToDecDcs conv u128: unwrap /fid.
+    immu l/dc/prefix l/dc: dc:u66 }.
+    immu l/dc/digits u128ToDecDcs conv u128: unwrap /fid.
     sFromDcs conv dcs: concat /prefix /digits.
 
 : Parses a canonical Dc shorthand (`f<dec>`, `u<hex>`, `l<dec>`, or
@@ -398,7 +398,7 @@ v/result/dc/parseDcDcs dcs/chars
     match get /chars u64:0
         case none: result/dc:err error:parseFailure.
         case some dc/fc:
-            const u128/headCode u128FromDc /fc.
+            immu u128/headCode u128FromDc /fc.
             if eq /headCode u128:102
                 match parseAsciiDecDcs /chars u64:1
                     case badSyntax: result/dc:err error:parseFailure.
@@ -491,7 +491,7 @@ pub v/s/formatDcShorthand dc/ch
         out "f657"
         in dc:l8589934592
         out "l8589934592"
-    const l/dc/tokens
+    immu l/dc/tokens
         match classifyDc /ch
             case unicode u32/cp:
                 concat l/dc: dc:u75 } u32ToLowerHexDcs /cp.
@@ -556,7 +556,7 @@ pub v/result/dcs/decodeDcsDctf l/u8/bytes
                 conv dcs: l/dc: dc:u41 dc:ud800 dc:256 dc:f657 }
         in l/u8: u8:255 }
         out result/dcs:err error:invalidEncoding
-    const tup: b l/dc }/dec decodeDcStream /bytes.
+    immu tup: b l/dc }/dec decodeDcStream /bytes.
     if field /dec u32:0
         result/dcs:ok conv dcs: field /dec u32:1.
     else

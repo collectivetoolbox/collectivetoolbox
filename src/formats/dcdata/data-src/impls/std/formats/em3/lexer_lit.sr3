@@ -110,7 +110,7 @@ pub v/em3Span/spanBetween lexCur/startCur lexCur/endCur
 : `(bytes, nextPos)`.
 : @dc l8590008456
 pub v/identStep/scanIdentBytes dcs/src u64/pos
-    const u64/n len /src.
+    immu u64/n len /src.
     let buf/u8/out bufNew u8: u64:16.
     let u64/i /pos.
     let b/scanning true.
@@ -133,7 +133,7 @@ pub v/identStep/scanIdentBytes dcs/src u64/pos
 : encoding the decoded identifier `dcs` as DcTF bytes (`l/u8`).
 : @dc l8590015090
 pub v/identScanRes/scanEm3Ident dcs/src lexCur/startCur u64/pos
-    const u64/n len /src.
+    immu u64/n len /src.
     let buf/dc/out bufNew dc: u64:16.
     let u64/i /pos.
     let b/first true.
@@ -142,8 +142,8 @@ pub v/identScanRes/scanEm3Ident dcs/src lexCur/startCur u64/pos
         match get /src /i
             case none: set /scanning false.
             case some dc/ch:
-                const u128/u u128FromDc /ch.
-                const b/isAtEsc
+                immu u128/u u128FromDc /ch.
+                immu b/isAtEsc
                     and
                         eq /u u128:64
                         match get /src wrapAdd /i u64:1
@@ -171,7 +171,7 @@ pub v/identScanRes/scanEm3Ident dcs/src lexCur/startCur u64/pos
                     set /first false.
                 else
                     set /scanning false.
-    const dcs/idDcs conv dcs: bufFreeze /out.
+    immu dcs/idDcs conv dcs: bufFreeze /out.
     identScanRes:ok
         structNew identStep:
             name: encodeDcsDctf /idDcs
@@ -208,7 +208,7 @@ pub v/u32/intTypeFormatId l/u8/name
     test
         in b"unknown"
         out u32:0
-    const dc/f intTypeFormatDc /name.
+    immu dc/f intTypeFormatDc /name.
     if eq /f dc:0 } u32:0 dcFormatId /f.
 
 : Checks whether `(isNeg, mag)` fits within integer format `fmtId`.
@@ -260,7 +260,7 @@ v/b/hasValidDigitAt dcs/src u64/pos u32/radix
 : returning `option/radixStep`.
 : @dc l8590008460
 v/option/radixStep/scanRadixDigits dcs/src u64/pos u32/radix
-    const u64/n len /src.
+    immu u64/n len /src.
     let u64/i /pos.
     let int/acc int:0.
     let u32/count u32:0.
@@ -277,7 +277,7 @@ v/option/radixStep/scanRadixDigits dcs/src u64/pos u32/radix
                                 nextPos: /i
                             }.
             case some dc/ch:
-                const u128/u u128FromDc /ch.
+                immu u128/u u128FromDc /ch.
                 if eq /u u128:95
                     if
                         and
@@ -297,7 +297,7 @@ v/option/radixStep/scanRadixDigits dcs/src u64/pos u32/radix
                                         val: /acc
                                         nextPos: /i
                                     }.
-                const option/u32/digOpt
+                immu option/u32/digOpt
                     if eq /radix u32:16
                         hexDigitVal /ch.
                     elif isAsciiDigitDc /ch
@@ -336,8 +336,8 @@ v/option/radixStep/scanRadixDigits dcs/src u64/pos u32/radix
 : @dc l8590008461
 pub v/tokStepRes/scanEm3Number dcs/src lexCur/startCur u64/digitPos
         b/isNeg u32/presetFmt
-    const u64/p1 wrapAdd /digitPos u64:1.
-    const b/isHex
+    immu u64/p1 wrapAdd /digitPos u64:1.
+    immu b/isHex
         match get /src /digitPos
             case none: false.
             case some dc/c0:
@@ -349,8 +349,8 @@ pub v/tokStepRes/scanEm3Number dcs/src lexCur/startCur u64/digitPos
                             or
                                 eq u128FromDc /c1 } u128:120
                                 eq u128FromDc /c1 } u128:88.
-    const u64/numStart if /isHex wrapAdd /digitPos u64:2 } /digitPos.
-    const u32/radix if /isHex u32:16 u32:10.
+    immu u64/numStart if /isHex wrapAdd /digitPos u64:2 } /digitPos.
+    immu u32/radix if /isHex u32:16 u32:10.
     match scanRadixDigits /src /numStart /radix
         case none:
             return
@@ -360,7 +360,7 @@ pub v/tokStepRes/scanEm3Number dcs/src lexCur/startCur u64/digitPos
                         spanBetween /startCur
                             advanceCurTo /src /startCur /numStart.
         case some radixStep/dres:
-            const int/rawMag field /dres val:.
+            immu int/rawMag field /dres val:.
             let u64/endPos field /dres nextPos:.
             let u32/fmtId /presetFmt.
             if
@@ -370,9 +370,9 @@ pub v/tokStepRes/scanEm3Number dcs/src lexCur/startCur u64/digitPos
                         case none: false.
                         case some dc/uch:
                             eq u128FromDc /uch } u128:95.
-                const identStep/suf
+                immu identStep/suf
                     scanIdentBytes /src wrapAdd /endPos u64:1.
-                const u32/sf intTypeFormatId field /suf name:.
+                immu u32/sf intTypeFormatId field /suf name:.
                 if eq /sf u32:0
                     return
                         tokStepRes:err
@@ -385,7 +385,7 @@ pub v/tokStepRes/scanEm3Number dcs/src lexCur/startCur u64/digitPos
                 else
                     set /fmtId /sf.
                     set /endPos field /suf nextPos:.
-            const b/normNeg and /isNeg gt /rawMag int:0.
+            immu b/normNeg and /isNeg gt /rawMag int:0.
             if
                 and
                     ne /fmtId u32:0
@@ -396,7 +396,7 @@ pub v/tokStepRes/scanEm3Number dcs/src lexCur/startCur u64/digitPos
                             em3DiagKind:invalidNumberLiteral
                             spanBetween /startCur
                                 advanceCurTo /src /startCur /endPos.
-            const lexCur/nextCur advanceCurTo /src /startCur /endPos.
+            immu lexCur/nextCur advanceCurTo /src /startCur /endPos.
             tokStepRes:ok
                 structNew tokStep:
                     kind:
@@ -413,7 +413,7 @@ pub v/tokStepRes/scanEm3Number dcs/src lexCur/startCur u64/digitPos
 : @dc l8590008462
 v/tokStep/makeCommentTokStep dcs/src lexCur/startCur u64/bodyStart
         u64/bodyEnd u64/afterPos b/isBlock b/inline b/isInnerDoc
-    const dcs/txt
+    immu dcs/txt
         match slice /src /bodyStart /bodyEnd
             case some dcs/s: /s.
             case none: conv dcs: l/dc: }.
@@ -434,7 +434,7 @@ v/tokStep/makeCommentTokStep dcs/src lexCur/startCur u64/bodyStart
 : @dc l8590008463
 pub v/tokStep/scanLineComment dcs/src lexCur/startCur u64/bodyPos
         b/inline b/isInnerDoc
-    const u64/n len /src.
+    immu u64/n len /src.
     let u64/end /bodyPos.
     let b/scanning true.
     while and /scanning lt /end /n
@@ -459,17 +459,17 @@ pub v/tokStep/scanLineComment dcs/src lexCur/startCur u64/bodyPos
 : and next is `'*'`).
 : @dc l8590008464
 pub v/tokStepRes/scanBlockComment dcs/src lexCur/startCur b/inline
-    const u64/bodyStart wrapAdd field /startCur pos: } u64:2.
-    const u64/n len /src.
+    immu u64/bodyStart wrapAdd field /startCur pos: } u64:2.
+    immu u64/n len /src.
     let u64/i /bodyStart.
     let u32/depth u32:1.
     while lt /i /n
-        const u64/i1 wrapAdd /i u64:1.
+        immu u64/i1 wrapAdd /i u64:1.
         match get /src /i
             case none: set /i /n.
             case some dc/c0:
-                const u128/u0 u128FromDc /c0.
-                const u128/u1
+                immu u128/u0 u128FromDc /c0.
+                immu u128/u1
                     match get /src /i1
                         case some dc/c1: u128FromDc /c1.
                         case none: u128:0.

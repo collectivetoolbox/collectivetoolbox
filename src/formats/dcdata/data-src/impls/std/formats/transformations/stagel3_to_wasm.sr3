@@ -49,8 +49,7 @@ pub v/l/dc/buildStaticOutputWasmProgram l/dc/outDcs
     test
         in l/dc: }
         out l/dc: /dcBeginWasmProgram /dcWasmNop /dcEndWasmProgram }
-    const l/u8/outBytes
-        encodeDcStream escapeDcsForMixedOutput /outDcs.
+    immu l/u8/outBytes encodeDcStream escapeDcsForMixedOutput /outDcs.
     if eq len /outBytes } u64:0
         return
             l/dc: /dcBeginWasmProgram /dcWasmNop /dcEndWasmProgram }.
@@ -110,7 +109,7 @@ pub v/tup: capCallRes l/convStep }/lowerStageR3TokensToStageL3
         capClient/cliIn l/dc/sr3Tokens l/convStep/poolIn
     let capClient/cli /cliIn.
     let l/convStep/pool /poolIn.
-    const convListRes/dir
+    immu convListRes/dir
         findDirectOneHopConverter /cli
             l/u128: u128FromDc /dcBeginStagerModule } }
             /dcBeginModule.
@@ -128,7 +127,7 @@ pub v/tup: capCallRes l/convStep }/lowerStageR3TokensToStageL3
     let l/convStep/chain field /dir steps:.
     if eq len /chain } u64:0
         if eq len /pool } u64:0
-            const convListRes/all listAllActiveConverterSteps /cli.
+            immu convListRes/all listAllActiveConverterSteps /cli.
             set /cli field /all cli:.
             if not field /all ok:
                 return
@@ -141,7 +140,7 @@ pub v/tup: capCallRes l/convStep }/lowerStageR3TokensToStageL3
                         /pool
                     }.
             set /pool field /all steps:.
-        const convListRes/ch
+        immu convListRes/ch
             findShortestConverterChain /cli
                 /pool
                 l/u128: u128FromDc /dcBeginStagerModule } }
@@ -172,7 +171,7 @@ pub v/tup: capCallRes l/convStep }/lowerStageR3TokensToStageL3
                 }
                 /pool
             }.
-    const capCallRes/execRes
+    immu capCallRes/execRes
         execConverterChain /cli /sr3Tokens /chain /pool.
     tupNew: /execRes /pool }.
 
@@ -185,7 +184,7 @@ pub v/tup: capCallRes l/convStep }/compileStageL3TokensToWasm
         capClient/cliIn l/dc/sl3Tokens l/convStep/poolIn
     let capClient/cli /cliIn.
     let l/convStep/pool /poolIn.
-    const convListRes/dir
+    immu convListRes/dir
         findDirectOneHopConverter /cli
             l/u128: u128FromDc /dcBeginModule } }
             /dcBeginWasmProgram.
@@ -203,7 +202,7 @@ pub v/tup: capCallRes l/convStep }/compileStageL3TokensToWasm
     let l/convStep/chain field /dir steps:.
     if eq len /chain } u64:0
         if eq len /pool } u64:0
-            const convListRes/all listAllActiveConverterSteps /cli.
+            immu convListRes/all listAllActiveConverterSteps /cli.
             set /cli field /all cli:.
             if not field /all ok:
                 return
@@ -216,7 +215,7 @@ pub v/tup: capCallRes l/convStep }/compileStageL3TokensToWasm
                         /pool
                     }.
             set /pool field /all steps:.
-        const convListRes/ch
+        immu convListRes/ch
             findShortestConverterChain /cli
                 /pool
                 l/u128: u128FromDc /dcBeginModule } }
@@ -247,13 +246,13 @@ pub v/tup: capCallRes l/convStep }/compileStageL3TokensToWasm
                 }
                 /pool
             }.
-    const capCallRes/execRes
+    immu capCallRes/execRes
         execConverterChain /cli /sl3Tokens /chain /pool.
     set /cli field /execRes cli:.
     if not field /execRes ok: } } return tupNew: /execRes /pool }.
-    const l/dc/curTokens field /execRes payload:.
-    const u64/cn len /curTokens.
-    const b/validWasm
+    immu l/dc/curTokens field /execRes payload:.
+    immu u64/cn len /curTokens.
+    immu b/validWasm
         or
             and
                 ge /cn u64:2
@@ -281,5 +280,5 @@ pub v/tup: capCallRes l/convStep }/compileStageL3TokensToWasm
                 }
                 /pool
             }.
-    const capCallRes/finalExp expandWasmTokens /cli /curTokens.
+    immu capCallRes/finalExp expandWasmTokens /cli /curTokens.
     tupNew: /finalExp /pool }.

@@ -85,7 +85,7 @@ v/s/errTokensToLossyS l/dc/toks
 : Prepends `callerMarkerText` to `mod`'s leading comments.
 : @dc l8590060485
 v/srModule/markCallerModule srModule/mod
-    const srComment/mk
+    immu srComment/mk
         structNew srComment:
             inline: false
             text: /callerMarkerText
@@ -105,7 +105,7 @@ v/tup: b srModule }/unmarkBundledModule srModule/mod
             set /found true.
         else
             bufPush /kept /c.
-    const srModule/clean with /mod leadingComments: bufFreeze /kept.
+    immu srModule/clean with /mod leadingComments: bufFreeze /kept.
     tupNew: /found /clean }.
 
 : Lowers (`f1681`), compiles (`f1680`), and executes all synthesized
@@ -113,7 +113,7 @@ v/tup: b srModule }/unmarkBundledModule srModule/mod
 : @dc l8590061094
 v/srTestRunRes/executePreparedTestWorkspaceWasm capClient/cliIn
         srPreparedTestWorkspace/prep
-    const l/srTestCaseMeta/metas field /prep metas:.
+    immu l/srTestCaseMeta/metas field /prep metas:.
     if eq len /metas } u64:0
         return
             srTestRunRes:ok
@@ -137,9 +137,9 @@ v/srTestRunRes/executePreparedTestWorkspaceWasm capClient/cliIn
                     return
                         srTestRunRes:err
                             "Failed to encode StageR test module".
-        const tup: capCallRes l/convStep }/lr
+        immu tup: capCallRes l/convStep }/lr
             lowerStageR3TokensToStageL3 /cli bufFreeze /srBuf } /pool.
-        const capCallRes/lres field /lr u32:0.
+        immu capCallRes/lres field /lr u32:0.
         set /cli field /lres cli:.
         set /pool field /lr u32:1.
         if not field /lres ok:
@@ -153,30 +153,30 @@ v/srTestRunRes/executePreparedTestWorkspaceWasm capClient/cliIn
         let buf/tup: b srModule l/dc }/vbuf
             bufNew tup: b srModule l/dc }: len field /prep modules:.
         foreach srModule/m: field /prep modules:
-            const l/dc/mtoks
+            immu l/dc/mtoks
                 match encodeModuleToDcTokens /m
                     case ok l/dc/ts: /ts.
                     case err error/_e:
                         return
                             srTestRunRes:err
                                 "Failed to encode StageL test module".
-            const l/dc/refs
+            immu l/dc/refs
                 u128sToDcs scanDcRefsInRange /mtoks u64:0 len /mtoks.
             bufPush /vbuf tupNew: false /m /refs }.
-        const srValidatedWorkspace/vws
+        immu srValidatedWorkspace/vws
             match validateOrderedLinkedModules bufFreeze /vbuf
                 case ok srValidatedWorkspace/w: /w.
                 case err s/e: return srTestRunRes:err /e.
         let buf/dc/streamBuf bufNew dc: u64:1024.
         foreach srValidatedModule/vm: field /vws modules:
-            const srModule/cm field /vm module:.
+            immu srModule/cm field /vm module:.
             match encodeModuleToDcTokens /cm
                 case ok l/dc/ts: bufExtend /streamBuf /ts.
                 case err error/_e:
                     return
                         srTestRunRes:err
                             "Validated StageL module encode failed".
-        const capCallRes/kvRes
+        immu capCallRes/kvRes
             prependStage0KvMap /cli bufFreeze /streamBuf.
         set /cli field /kvRes cli:.
         if not field /kvRes ok:
@@ -186,9 +186,9 @@ v/srTestRunRes/executePreparedTestWorkspaceWasm capClient/cliIn
                         "Stage 0 KV-map bundling failed: "
                         errTokensToLossyS field /kvRes payload:.
         set /sl3Stream field /kvRes payload:.
-    const tup: capCallRes l/convStep }/cr
+    immu tup: capCallRes l/convStep }/cr
         compileStageL3TokensToWasm /cli /sl3Stream /pool.
-    const capCallRes/cres field /cr u32:0.
+    immu capCallRes/cres field /cr u32:0.
     set /cli field /cres cli:.
     if not field /cres ok:
         return
@@ -196,15 +196,15 @@ v/srTestRunRes/executePreparedTestWorkspaceWasm capClient/cliIn
                 cat
                     "f1680 WASM compilation failed: "
                     errTokensToLossyS field /cres payload:.
-    const l/u8/wasmBytes encodeDcStream field /cres payload:.
+    immu l/u8/wasmBytes encodeDcStream field /cres payload:.
     let u64/passed u64:0.
     let u64/failed u64:0.
     let buf/srTestCaseReport/reports
         bufNew srTestCaseReport: len /metas.
     let u64/cid u64:0.
     foreach srTestCaseMeta/meta: /metas
-        const l/dc/caseIn dcsToList dcsFromS u64ToDecS /cid.
-        const capRawBytesRes/stepRes
+        immu l/dc/caseIn dcsToList dcsFromS u64ToDecS /cid.
+        immu capRawBytesRes/stepRes
             execPureWasmBytesToRawBytes /cli /wasmBytes /caseIn.
         set /cli field /stepRes cli:.
         let b/okCase false.
@@ -288,7 +288,7 @@ pub v/srTestRunRes/runBundledCallerModulesTestsWasm capClient/cliIn
             case ok l/dc/ts: bufExtend /tokBuf /ts.
             case err error/_e:
                 return srTestRunRes:err "Caller module encode failed".
-    const capCallRes/bun
+    immu capCallRes/bun
         bundleDcModuleDeps /cliIn bufFreeze /tokBuf } false.
     if not field /bun ok:
         return
@@ -296,7 +296,7 @@ pub v/srTestRunRes/runBundledCallerModulesTestsWasm capClient/cliIn
                 cat
                     "Dependency bundling failed: "
                     errTokensToLossyS field /bun payload:.
-    const l/srModule/allMods
+    immu l/srModule/allMods
         match decodeModulesFromDcTokens field /bun payload:
             case ok l/srModule/ms: /ms.
             case err error/_e:
@@ -324,7 +324,7 @@ v/s/asciiBytesToS l/u8/bs
 pub v/srTestRunRes/runGraphRoutineTestSuiteWasm capClient/cliIn
         dc/routineDc
     let capClient/cli /cliIn.
-    const capPropListRes/pr
+    immu capPropListRes/pr
         queryMultiProperty /cli /routineDc /dcRoutineTestSuite.
     set /cli field /pr cli:.
     if not field /pr ok:
@@ -338,8 +338,7 @@ pub v/srTestRunRes/runGraphRoutineTestSuiteWasm capClient/cliIn
                     failedCount: u64:0
                     cases: l/srTestCaseReport: }
                 }.
-    const capOptNodeRes/dr
-        resolveStageLOrRDecomp /cli /routineDc true.
+    immu capOptNodeRes/dr resolveStageLOrRDecomp /cli /routineDc true.
     set /cli field /dr cli:.
     if ne field /dr tag: } u8:1
         return
@@ -347,18 +346,18 @@ pub v/srTestRunRes/runGraphRoutineTestSuiteWasm capClient/cliIn
                 cat
                     "Missing StageL//StageR decomposition "
                     "on Dc 1942 target".
-    const capRawBytesRes/idRes
+    immu capRawBytesRes/idRes
         resolveEntityProgIdentAscii /cli /routineDc.
     set /cli field /idRes cli:.
-    const s/routineName
+    immu s/routineName
         if field /idRes ok:
             asciiBytesToS field /idRes rawBytes:.
         else
             "__dc_routine".
-    const resolveNsSegsRes/nsRes
+    immu resolveNsSegsRes/nsRes
         resolveEntityNamespace /cli /routineDc.
     set /cli field /nsRes cli:.
-    const option/s/origNs
+    immu option/s/origNs
         if and field /nsRes ok: } field /nsRes found:
             let s/acc "".
             let u64/si u64:0.
@@ -373,7 +372,7 @@ pub v/srTestRunRes/runGraphRoutineTestSuiteWasm capClient/cliIn
             option/s:none.
     let buf/l/dc/suitesBuf bufNew l/dc: len field /pr props:.
     foreach propEntry/pe: field /pr props:
-        const capOptNodeRes/nr
+        immu capOptNodeRes/nr
             queryNodeExpanded /cli u128FromDc field /pe val:.
         set /cli field /nr cli:.
         if ne field /nr tag: } u8:1
@@ -381,8 +380,8 @@ pub v/srTestRunRes/runGraphRoutineTestSuiteWasm capClient/cliIn
                 srTestRunRes:err
                     "Failed to expand Dc 1942 test-suite value node".
         bufPush /suitesBuf field /nr payload:.
-    const l/l/dc/suites bufFreeze /suitesBuf.
-    const srPreparedTestWorkspace/probePrep
+    immu l/l/dc/suites bufFreeze /suitesBuf.
+    immu srPreparedTestWorkspace/probePrep
         match
             prepareDecoupledTestWorkspace /routineDc
                 /routineName
@@ -402,21 +401,21 @@ pub v/srTestRunRes/runGraphRoutineTestSuiteWasm capClient/cliIn
                     failedCount: u64:0
                     cases: l/srTestCaseReport: }
                 }.
-    const srModule/probeMod
+    immu srModule/probeMod
         match get field /probePrep modules: } u64:0
             case some srModule/pm: /pm.
             case none:
                 return
                     srTestRunRes:err
                         "Missing probe module for Dc 1942 suite".
-    const l/dc/probeToks
+    immu l/dc/probeToks
         match encodeModuleToDcTokens /probeMod
             case ok l/dc/ts: /ts.
             case err error/_e:
                 return
                     srTestRunRes:err
                         "Failed to encode Dc 1942 probe module".
-    const capCallRes/bun bundleDcModuleDeps /cli /probeToks true.
+    immu capCallRes/bun bundleDcModuleDeps /cli /probeToks true.
     set /cli field /bun cli:.
     if not field /bun ok:
         return
@@ -424,7 +423,7 @@ pub v/srTestRunRes/runGraphRoutineTestSuiteWasm capClient/cliIn
                 cat
                     "Dc 1942 dependency bundling failed: "
                     errTokensToLossyS field /bun payload:.
-    const l/srModule/bundledMods
+    immu l/srModule/bundledMods
         match decodeModulesFromDcTokens field /bun payload:
             case ok l/srModule/ms: /ms.
             case err error/_e:

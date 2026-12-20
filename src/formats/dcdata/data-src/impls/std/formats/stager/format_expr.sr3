@@ -59,9 +59,9 @@ pub v/s/appendRoutineParamsWrapped s/out l/srParam/params
         u64/contIndent
     let s/cur /out.
     foreach srParam/p: /params
-        const s/pstr
+        immu s/pstr
             cat formatSrType field /p ty: } } "//" field /p name:.
-        const u64/pcols sCols /pstr.
+        immu u64/pcols sCols /pstr.
         if
             le
                 wrapAdd wrapAdd curLineCols /cur } u64:1 } /pcols
@@ -76,13 +76,13 @@ pub v/s/appendRoutineParamsWrapped s/out l/srParam/params
 pub v/result/s/appendBranchAsIndentedStmts s/out srExpr/branch
         u64/branchIndent
     if eq field /branch kind: } /ekBlock
-        const l/srBlockItem/stmts field /branch stmts:.
+        immu l/srBlockItem/stmts field /branch stmts:.
         if eq len /stmts } u64:0
             return
                 result/s:ok
                     cat /out indentSpaces /branchIndent } "nop./n".
         return appendBlockItems /out /stmts /branchIndent.
-    const fmtOut/fo
+    immu fmtOut/fo
         appendExprWrapped?
             cat /out indentSpaces /branchIndent
             /branch
@@ -104,16 +104,16 @@ pub v/result/s/appendBlockItems s/out l/srBlockItem/stmts
             case comment srComment/c:
                 set /cur cat /cur formatCommentLine /innerIndent /c.
             case expr srExpr/e:
-                const u8/ek field /e kind:.
+                immu u8/ek field /e kind:.
                 if eq /ek /ekRoutineDecl
-                    const srRoutineDecl/nr
+                    immu srRoutineDecl/nr
                         okOr?
                             get field /e nestedRoutines: } u64:0
                             error:parseFailure.
                     set /cur
                         appendRoutine? /cur /nr /innerIndent true.
                 elif eq /ek /ekBlock
-                    const l/srBlockItem/nested field /e stmts:.
+                    immu l/srBlockItem/nested field /e stmts:.
                     if eq len /nested } u64:0
                         set /cur
                             cat /cur
@@ -125,7 +125,7 @@ pub v/result/s/appendBlockItems s/out l/srBlockItem/stmts
                                 /nested
                                 /innerIndent.
                 else
-                    const fmtOut/fo
+                    immu fmtOut/fo
                         appendExprWrapped?
                             cat /cur indentSpaces /innerIndent
                             /e
@@ -143,12 +143,12 @@ pub v/result/s/appendBlockItems s/out l/srBlockItem/stmts
 : @dc l8590017840
 pub v/result/fmtOut/appendAnonRoutine s/out srAnonRoutine/r
         l/srExpr/args u64/indent u64/trailingCols s/qmarks
-    const srExpr/body
+    immu srExpr/body
         okOr? get field /r bodyBox: } u64:0 } error:parseFailure.
-    const s/retStr formatSrType field /r returnType:.
-    const u64/baseIndent activeLineIndent /out /indent.
-    const u64/closeIndent wrapAdd /baseIndent u64:4.
-    const u64/bodyIndent wrapAdd /baseIndent u64:8.
+    immu s/retStr formatSrType field /r returnType:.
+    immu u64/baseIndent activeLineIndent /out /indent.
+    immu u64/closeIndent wrapAdd /baseIndent u64:4.
+    immu u64/bodyIndent wrapAdd /baseIndent u64:8.
     if ne field /body kind: } /ekBlock
         match trySingleLineExpr? /body "" true
             case none: nop.
@@ -163,11 +163,11 @@ pub v/result/fmtOut/appendAnonRoutine s/out srAnonRoutine/r
                             field /p name:.
                 set /single cat /single " } " /singleBody " }".
                 let b/argsAllSingle true.
-                const u64/an len /args.
+                immu u64/an len /args.
                 let u64/i u64:0.
                 while lt /i /an
-                    const b/isLast eq wrapAdd /i u64:1 } /an.
-                    const srExpr/arg
+                    immu b/isLast eq wrapAdd /i u64:1 } /an.
+                    immu srExpr/arg
                         okOr? get /args /i } error:parseFailure.
                     match trySingleLineExpr? /arg "" not /isLast
                         case some s/sa:
@@ -203,12 +203,12 @@ pub v/result/fmtOut/appendAnonRoutine s/out srAnonRoutine/r
     set /cur appendBranchAsIndentedStmts? /cur /body /bodyIndent.
     set /cur cat /cur indentSpaces /closeIndent } "}".
     let b/lastNeedsDot true.
-    const u64/an len /args.
+    immu u64/an len /args.
     let u64/i u64:0.
     while lt /i /an
-        const b/isLast eq wrapAdd /i u64:1 } /an.
-        const u64/argTr if /isLast /trailingCols u64:0.
-        const srExpr/arg okOr? get /args /i } error:parseFailure.
+        immu b/isLast eq wrapAdd /i u64:1 } /an.
+        immu u64/argTr if /isLast /trailingCols u64:0.
+        immu srExpr/arg okOr? get /args /i } error:parseFailure.
         let b/placedInline false.
         if /lastNeedsDot
             match trySingleLineExpr? /arg "" not /isLast
@@ -225,7 +225,7 @@ pub v/result/fmtOut/appendAnonRoutine s/out srAnonRoutine/r
                         set /placedInline true.
         if not /placedInline
             if /lastNeedsDot set /cur cat /cur "/n".
-            const fmtOut/afo
+            immu fmtOut/afo
                 appendExprWrapped?
                     cat /cur indentSpaces /closeIndent
                     /arg
@@ -243,9 +243,9 @@ pub v/result/fmtOut/appendAnonRoutine s/out srAnonRoutine/r
 : @dc l8590017841
 pub v/result/s/appendRoutine s/out srRoutineDecl/r u64/indent
         b/isNested
-    const srExpr/body
+    immu srExpr/body
         okOr? get field /r bodyBox: } u64:0 } error:parseFailure.
-    const option/s/privKw
+    immu option/s/privKw
         if /isNested option/s:some "const" } option/s:none.
     let s/cur
         cat /out
@@ -255,7 +255,7 @@ pub v/result/s/appendRoutine s/out srRoutineDecl/r u64/indent
                 field /r pubDcSyntax:
                 field /r dcId:
                 /privKw.
-    const s/retStr formatSrType field /r returnType:.
+    immu s/retStr formatSrType field /r returnType:.
     if field /r isSlurpy:
         set /cur cat /cur "v//" /retStr "//" field /r name: } ":".
     else
@@ -284,28 +284,28 @@ pub v/result/s/appendRoutine s/out srRoutineDecl/r u64/indent
                 field /r params:
                 wrapAdd /indent u64:8
             "/n".
-    const u64/bodyIndent wrapAdd /indent u64:4.
+    immu u64/bodyIndent wrapAdd /indent u64:4.
     foreach srTestBlock/tb: field /r tests:
-        const s/tbHead
+        immu s/tbHead
             match field /tb label:
                 case some s/lbl: cat "test " /lbl "/n".
                 case none: "test/n".
         set /cur cat /cur indentSpaces /bodyIndent } /tbHead.
-        const u64/caseIndent wrapAdd /bodyIndent u64:4.
-        const u64/contIndent wrapAdd /caseIndent u64:4.
+        immu u64/caseIndent wrapAdd /bodyIndent u64:4.
+        immu u64/contIndent wrapAdd /caseIndent u64:4.
         foreach srTestCase/tc: field /tb cases:
             set /cur cat /cur indentSpaces /caseIndent } "in".
-            const l/srExpr/ins field /tc inputs:.
+            immu l/srExpr/ins field /tc inputs:.
             if eq len /ins } u64:0
                 set /cur cat /cur "/n".
             else
                 let s/singleIns "".
                 let b/allSingle true.
-                const u64/inLen len /ins.
+                immu u64/inLen len /ins.
                 let u64/ii u64:0.
                 while lt /ii /inLen
-                    const b/isLast eq wrapAdd /ii u64:1 } /inLen.
-                    const srExpr/inp
+                    immu b/isLast eq wrapAdd /ii u64:1 } /inLen.
+                    immu srExpr/inp
                         okOr? get /ins /ii } error:parseFailure.
                     match trySingleLineExpr? /inp "" not /isLast
                         case some s/si:
@@ -325,7 +325,7 @@ pub v/result/s/appendRoutine s/out srRoutineDecl/r u64/indent
                 else
                     set /cur cat /cur "/n".
                     foreach srExpr/inp: /ins
-                        const fmtOut/ifo
+                        immu fmtOut/ifo
                             appendExprWrapped?
                                 cat /cur indentSpaces /contIndent
                                 /inp
@@ -336,9 +336,9 @@ pub v/result/s/appendRoutine s/out srRoutineDecl/r u64/indent
                             set /cur cat field /ifo out: } "/n".
                         else
                             set /cur field /ifo out:.
-            const u8/ek field /tc expKind:.
+            immu u8/ek field /tc expKind:.
             if eq /ek u8:2
-                const srExpr/exp
+                immu srExpr/exp
                     okOr?
                         get field /tc expExpr: } u64:0
                         error:parseFailure.
@@ -356,7 +356,7 @@ pub v/result/s/appendRoutine s/out srRoutineDecl/r u64/indent
                             set /cur cat /cur " " /se "/n".
                             set /placedExp true.
                 if not /placedExp
-                    const fmtOut/efo
+                    immu fmtOut/efo
                         appendExprWrapped?
                             cat /cur "/n" indentSpaces /contIndent
                             /exp
@@ -377,7 +377,7 @@ pub v/result/s/appendRoutine s/out srRoutineDecl/r u64/indent
             eq field /body kind: } /ekBlock
             gt len field /body stmts: } } u64:0
         return appendBlockItems /cur field /body stmts: } /bodyIndent.
-    const fmtOut/bfo
+    immu fmtOut/bfo
         appendExprWrapped?
             cat /cur indentSpaces /bodyIndent
             /body
@@ -398,9 +398,9 @@ v/result/fmtOut/appendPrefixCallWrapped s/out s/head
     if gt curLineCols /cur } /indent
         set /callIndent wrapAdd /indent u64:4.
         set /cur cat /cur "/n" indentSpaces /callIndent.
-    const u64/contIndent wrapAdd /callIndent u64:4.
+    immu u64/contIndent wrapAdd /callIndent u64:4.
     set /cur cat /cur /head.
-    const u64/opLen len /operands.
+    immu u64/opLen len /operands.
     if eq /opLen u64:0
         return
             result/fmtOut:ok
@@ -409,7 +409,7 @@ v/result/fmtOut/appendPrefixCallWrapped s/out s/head
     let b/prevNeedsDot true.
     let u64/idx u64:0.
     while lt /idx /opLen
-        const b/isLast eq wrapAdd /idx u64:1 } /opLen.
+        immu b/isLast eq wrapAdd /idx u64:1 } /opLen.
         let u64/nextRawReserve u64:0.
         if and /onHeadLine and eq /idx u64:0 } not /isLast
             match get /operands wrapAdd /idx u64:1
@@ -417,7 +417,7 @@ v/result/fmtOut/appendPrefixCallWrapped s/out s/head
                 case some callOperand/nx:
                     match /nx
                         case rawOp s/r:
-                            const u64/tailTr
+                            immu u64/tailTr
                                 if eq wrapAdd /idx u64:2 } /opLen
                                     /trailingCols.
                                 else
@@ -427,13 +427,13 @@ v/result/fmtOut/appendPrefixCallWrapped s/out s/head
                                     wrapAdd u64:1 sCols /r
                                     /tailTr.
                         case exprOp srExpr/_e: nop.
-        const u64/opTr if /isLast /trailingCols /nextRawReserve.
-        const callOperand/op
+        immu u64/opTr if /isLast /trailingCols /nextRawReserve.
+        immu callOperand/op
             okOr? get /operands /idx } error:parseFailure.
         match /op
             case rawOp s/rawTok:
-                const u64/rawCols sCols /rawTok.
-                const u64/tr if /isLast /trailingCols u64:0.
+                immu u64/rawCols sCols /rawTok.
+                immu u64/tr if /isLast /trailingCols u64:0.
                 if
                     and /onHeadLine
                         and /prevNeedsDot
@@ -471,7 +471,7 @@ v/result/fmtOut/appendPrefixCallWrapped s/out s/head
                 if not /keptOnHead
                     if /prevNeedsDot set /cur cat /cur "/n".
                     set /onHeadLine false.
-                    const fmtOut/afo
+                    immu fmtOut/afo
                         appendExprWrapped?
                             cat /cur indentSpaces /contIndent
                             /arg
@@ -505,18 +505,18 @@ v/result/s/appendDelimitedSeqWrapped s/out s/opener l/srExpr/elements
             return result/s:ok cat /cur " }".
         return
             result/s:ok cat /cur "/n" indentSpaces /boxIndent } "}".
-    const u64/elemIndent wrapAdd /boxIndent u64:4.
+    immu u64/elemIndent wrapAdd /boxIndent u64:4.
     let b/onElemLine false.
     let b/prevNeedsDot true.
     foreach srExpr/el: /elements
-        const b/canPack
+        immu b/canPack
             and /onElemLine
                 and not opensInlineArglist /el } } /prevNeedsDot.
         let b/handledSingle false.
         match trySingleLineExpr? /el "" false
             case none: nop.
             case some s/se:
-                const u64/seCols sCols /se.
+                immu u64/seCols sCols /se.
                 if
                     and /canPack
                         le
@@ -536,7 +536,7 @@ v/result/s/appendDelimitedSeqWrapped s/out s/opener l/srExpr/elements
                     set /handledSingle true.
         if not /handledSingle
             if /prevNeedsDot set /cur cat /cur "/n".
-            const fmtOut/efo
+            immu fmtOut/efo
                 appendExprWrapped?
                     cat /cur indentSpaces /elemIndent
                     /el
@@ -563,8 +563,8 @@ v/result/s/appendHeaderExprWrapped s/out srExpr/expr u64/headerIndent
                         sCols /sc
                     /maxSrLineCols
                 return result/s:ok cat /out " " /sc "/n".
-    const u64/contIndent wrapAdd /headerIndent u64:4.
-    const fmtOut/fo
+    immu u64/contIndent wrapAdd /headerIndent u64:4.
+    immu fmtOut/fo
         appendExprWrapped?
             cat /out "/n" indentSpaces /contIndent
             /expr
@@ -581,12 +581,12 @@ v/result/s/appendHeaderExprWrapped s/out srExpr/expr u64/headerIndent
 : @dc l8590017845
 v/result/option/fmtOut/tryAppendBindOrBlockWrapped s/out srExpr/expr
         u8/k u64/indent u64/trailingCols s/qmarks
-    const l/srExpr/args field /expr args:.
-    const l/srType/types field /expr types:.
+    immu l/srExpr/args field /expr args:.
+    immu l/srType/types field /expr types:.
     if or eq /k /ekLet } or eq /k /ekConst } eq /k /ekSet
         let s/cur /out.
         if eq /k /ekLet
-            const srType/ty
+            immu srType/ty
                 okOr? get /types u64:0 } error:parseFailure.
             set /cur
                 cat /cur
@@ -603,7 +603,7 @@ v/result/option/fmtOut/tryAppendBindOrBlockWrapped s/out srExpr/expr
                                 needsDot: true
                             }.
         elif eq /k /ekConst
-            const srType/ty
+            immu srType/ty
                 okOr? get /types u64:0 } error:parseFailure.
             set /cur
                 cat /cur
@@ -622,13 +622,13 @@ v/result/option/fmtOut/tryAppendBindOrBlockWrapped s/out srExpr/expr
                             field /expr strVal:.
                 case none:
                     set /cur cat /cur "set //" field /expr strVal:.
-        const srExpr/val okOr? get /args u64:0 } error:parseFailure.
-        const u64/valIndent wrapAdd /indent u64:4.
+        immu srExpr/val okOr? get /args u64:0 } error:parseFailure.
+        immu u64/valIndent wrapAdd /indent u64:4.
         if
             and
                 eq field /val kind: } /ekBlock
                 gt len field /val stmts: } } u64:0
-            const s/bOut
+            immu s/bOut
                 appendBlockItems?
                     cat /cur "/n"
                     field /val stmts:
@@ -640,7 +640,7 @@ v/result/option/fmtOut/tryAppendBindOrBlockWrapped s/out srExpr/expr
                             out: /bOut
                             needsDot: false
                         }.
-        const fmtOut/vfo
+        immu fmtOut/vfo
             appendExprWrapped?
                 cat /cur "/n" indentSpaces /valIndent
                 /val
@@ -649,7 +649,7 @@ v/result/option/fmtOut/tryAppendBindOrBlockWrapped s/out srExpr/expr
                 "".
         return result/option/fmtOut:ok option/fmtOut:some /vfo.
     if eq /k /ekBlock
-        const l/srBlockItem/stmts field /expr stmts:.
+        immu l/srBlockItem/stmts field /expr stmts:.
         if eq len /stmts } u64:0
             return
                 result/option/fmtOut:ok
@@ -659,7 +659,7 @@ v/result/option/fmtOut/tryAppendBindOrBlockWrapped s/out srExpr/expr
                             needsDot: true
                         }.
         if gt byteLen /qmarks } u64:0
-            const srAnonRoutine/synth
+            immu srAnonRoutine/synth
                 structNew srAnonRoutine:
                     returnType: mkPrimType srTypeKind:primVoid
                     params: l/srParam: }
@@ -667,7 +667,7 @@ v/result/option/fmtOut/tryAppendBindOrBlockWrapped s/out srExpr/expr
                     bodyBox: l/srExpr: /expr }
                     span: field /expr span:
                 }.
-            const fmtOut/sfo
+            immu fmtOut/sfo
                 appendAnonRoutine? /out
                     /synth
                     l/srExpr: }
@@ -682,7 +682,7 @@ v/result/option/fmtOut/tryAppendBindOrBlockWrapped s/out srExpr/expr
             set /cur cat /cur "/n".
         elif eq curLineCols /cur } /indent
             set /cur trimTrailingIndent /cur /indent.
-        const s/bOut appendBlockItems? /cur /stmts /blockIndent.
+        immu s/bOut appendBlockItems? /cur /stmts /blockIndent.
         return
             result/option/fmtOut:ok
                 option/fmtOut:some
@@ -704,8 +704,8 @@ v/result/option/fmtOut/tryAppendControlWrapped s/out srExpr/expr u8/k
         case some fmtOut/fo:
             return result/option/fmtOut:ok option/fmtOut:some /fo.
         case none: nop.
-    const l/srExpr/args field /expr args:.
-    const l/srType/types field /expr types:.
+    immu l/srExpr/args field /expr args:.
+    immu l/srType/types field /expr types:.
     if eq /k /ekIf
         let s/cur /out.
         let u64/ifIndent /indent.
@@ -713,20 +713,20 @@ v/result/option/fmtOut/tryAppendControlWrapped s/out srExpr/expr u8/k
             set /ifIndent wrapAdd /indent u64:4.
             set /cur cat /cur "/n" indentSpaces /ifIndent.
         set /cur cat /cur "if" /qmarks.
-        const u64/branchIndent wrapAdd /ifIndent u64:4.
-        const srExpr/cond okOr? get /args u64:0 } error:parseFailure.
-        const srExpr/thenB okOr? get /args u64:1 } error:parseFailure.
+        immu u64/branchIndent wrapAdd /ifIndent u64:4.
+        immu srExpr/cond okOr? get /args u64:0 } error:parseFailure.
+        immu srExpr/thenB okOr? get /args u64:1 } error:parseFailure.
         let srExpr/curElse okOr? get /args u64:2 } error:parseFailure.
         set /cur appendHeaderExprWrapped? /cur /cond /ifIndent.
         set /cur
             appendBranchAsIndentedStmts? /cur /thenB /branchIndent.
         while eq field /curElse kind: } /ekIf
-            const l/srExpr/eargs field /curElse args:.
-            const srExpr/ec
+            immu l/srExpr/eargs field /curElse args:.
+            immu srExpr/ec
                 okOr? get /eargs u64:0 } error:parseFailure.
-            const srExpr/et
+            immu srExpr/et
                 okOr? get /eargs u64:1 } error:parseFailure.
-            const srExpr/ee
+            immu srExpr/ee
                 okOr? get /eargs u64:2 } error:parseFailure.
             set /cur
                 appendHeaderExprWrapped?
@@ -752,8 +752,8 @@ v/result/option/fmtOut/tryAppendControlWrapped s/out srExpr/expr u8/k
         if gt curLineCols /cur } /indent
             set /wIndent wrapAdd /indent u64:4.
             set /cur cat /cur "/n" indentSpaces /wIndent.
-        const srExpr/cond okOr? get /args u64:0 } error:parseFailure.
-        const srExpr/body okOr? get /args u64:1 } error:parseFailure.
+        immu srExpr/cond okOr? get /args u64:0 } error:parseFailure.
+        immu srExpr/body okOr? get /args u64:1 } error:parseFailure.
         set /cur
             appendHeaderExprWrapped?
                 cat /cur "while" /qmarks
@@ -774,8 +774,8 @@ v/result/option/fmtOut/tryAppendControlWrapped s/out srExpr/expr u8/k
             set /wIndent wrapAdd /indent u64:4.
             set /cur cat /cur "/n" indentSpaces /wIndent.
         set /cur cat /cur "foreach" /qmarks.
-        const srType/ety okOr? get /types u64:0 } error:parseFailure.
-        const s/bindTok
+        immu srType/ety okOr? get /types u64:0 } error:parseFailure.
+        immu s/bindTok
             cat formatSrType /ety } "//" field /expr strVal: } ":".
         if
             le
@@ -790,8 +790,8 @@ v/result/option/fmtOut/tryAppendControlWrapped s/out srExpr/expr u8/k
                     "/n"
                     indentSpaces wrapAdd /wIndent u64:8
                     /bindTok.
-        const srExpr/seq okOr? get /args u64:0 } error:parseFailure.
-        const srExpr/body okOr? get /args u64:1 } error:parseFailure.
+        immu srExpr/seq okOr? get /args u64:0 } error:parseFailure.
+        immu srExpr/body okOr? get /args u64:1 } error:parseFailure.
         set /cur appendHeaderExprWrapped? /cur /seq /wIndent.
         set /cur
             appendBranchAsIndentedStmts? /cur
@@ -808,11 +808,11 @@ v/result/option/fmtOut/tryAppendControlWrapped s/out srExpr/expr u8/k
             set /mIndent wrapAdd /indent u64:4.
             set /cur cat /cur "/n" indentSpaces /mIndent.
         set /cur cat /cur "match" /qmarks.
-        const srExpr/scrut okOr? get /args u64:0 } error:parseFailure.
-        const l/srMatchArm/arms field /expr arms:.
+        immu srExpr/scrut okOr? get /args u64:0 } error:parseFailure.
+        immu l/srMatchArm/arms field /expr arms:.
         if and eq len /arms } u64:0 } le len /args } u64:1
-            const u64/contIndent wrapAdd /mIndent u64:4.
-            const fmtOut/sfo
+            immu u64/contIndent wrapAdd /mIndent u64:4.
+            immu fmtOut/sfo
                 appendExprWrapped?
                     cat /cur "/n" indentSpaces /contIndent
                     /scrut
@@ -827,7 +827,7 @@ v/result/option/fmtOut/tryAppendControlWrapped s/out srExpr/expr u8/k
                     option/fmtOut:some
                         structNew fmtOut: out: /cur needsDot: true }.
         set /cur appendHeaderExprWrapped? /cur /scrut /mIndent.
-        const u64/armIndent wrapAdd /mIndent u64:4.
+        immu u64/armIndent wrapAdd /mIndent u64:4.
         foreach srMatchArm/arm: /arms
             foreach srComment/c: field /arm commentsBefore:
                 set /cur cat /cur formatCommentLine /armIndent /c.
@@ -838,7 +838,7 @@ v/result/option/fmtOut/tryAppendControlWrapped s/out srExpr/expr u8/k
                         cat /cur "case " field /arm variant: } ":".
                 case some srParam/bp:
                     set /cur cat /cur "case " field /arm variant:.
-                    const s/bstr
+                    immu s/bstr
                         cat
                             formatSrType field /bp ty:
                             "//"
@@ -857,7 +857,7 @@ v/result/option/fmtOut/tryAppendControlWrapped s/out srExpr/expr u8/k
                                 "/n"
                                 indentSpaces wrapAdd /armIndent u64:8
                                 /bstr.
-            const srExpr/armBody field /arm body:.
+            immu srExpr/armBody field /arm body:.
             let b/inlineArm false.
             if ne field /armBody kind: } /ekBlock
                 match trySingleLineExpr? /armBody "" false
@@ -913,14 +913,14 @@ v/result/option/fmtOut/tryAppendControlWrapped s/out srExpr/expr u8/k
 : @dc l8590017847
 v/result/fmtOut/appendPrefixOpOrCallWrapped s/out srExpr/expr u8/k
         u64/indent u64/trailingCols s/qmarks
-    const l/srExpr/args field /expr args:.
-    const l/srType/types field /expr types:.
+    immu l/srExpr/args field /expr args:.
+    immu l/srType/types field /expr types:.
     if eq /k /ekUnary
-        const s/kw
+        immu s/kw
             okOr?
                 unaryKeywordFromSid field /expr auxU32:
                 error:parseFailure.
-        const srExpr/opnd okOr? get /args u64:0 } error:parseFailure.
+        immu srExpr/opnd okOr? get /args u64:0 } error:parseFailure.
         return
             appendPrefixCallWrapped /out
                 cat /kw /qmarks
@@ -928,12 +928,12 @@ v/result/fmtOut/appendPrefixOpOrCallWrapped s/out srExpr/expr u8/k
                 /indent
                 /trailingCols.
     if eq /k /ekBinary
-        const s/kw
+        immu s/kw
             okOr?
                 binaryKeywordFromSid field /expr auxU32:
                 error:parseFailure.
-        const srExpr/lhs okOr? get /args u64:0 } error:parseFailure.
-        const srExpr/rhs okOr? get /args u64:1 } error:parseFailure.
+        immu srExpr/lhs okOr? get /args u64:0 } error:parseFailure.
+        immu srExpr/rhs okOr? get /args u64:1 } error:parseFailure.
         return
             appendPrefixCallWrapped /out
                 cat /kw /qmarks
@@ -944,13 +944,13 @@ v/result/fmtOut/appendPrefixOpOrCallWrapped s/out srExpr/expr u8/k
                 /indent
                 /trailingCols.
     if eq /k /ekTernary
-        const s/kw
+        immu s/kw
             okOr?
                 ternaryKeywordFromSid field /expr auxU32:
                 error:parseFailure.
-        const srExpr/a0 okOr? get /args u64:0 } error:parseFailure.
-        const srExpr/a1 okOr? get /args u64:1 } error:parseFailure.
-        const srExpr/a2 okOr? get /args u64:2 } error:parseFailure.
+        immu srExpr/a0 okOr? get /args u64:0 } error:parseFailure.
+        immu srExpr/a1 okOr? get /args u64:1 } error:parseFailure.
+        immu srExpr/a2 okOr? get /args u64:2 } error:parseFailure.
         return
             appendPrefixCallWrapped /out
                 cat /kw /qmarks
@@ -972,7 +972,7 @@ v/result/fmtOut/appendPrefixOpOrCallWrapped s/out srExpr/expr u8/k
                 /indent
                 /trailingCols.
     if eq /k /ekReturn
-        const s/head cat "return" /qmarks.
+        immu s/head cat "return" /qmarks.
         match get /args u64:0
             case none:
                 return
@@ -991,7 +991,7 @@ v/result/fmtOut/appendPrefixOpOrCallWrapped s/out srExpr/expr u8/k
                     if gt curLineCols /cur } /indent
                         set /rIndent wrapAdd /indent u64:4.
                         set /cur cat /cur "/n" indentSpaces /rIndent.
-                    const s/bOut
+                    immu s/bOut
                         appendBlockItems?
                             cat /cur /head "/n"
                             field /rv stmts:
@@ -1012,9 +1012,9 @@ v/result/fmtOut/appendPrefixOpOrCallWrapped s/out srExpr/expr u8/k
         or
             eq /k /ekOptionSome
             or eq /k /ekResultOk } eq /k /ekResultErr
-        const srType/ty okOr? get /types u64:0 } error:parseFailure.
-        const srExpr/val okOr? get /args u64:0 } error:parseFailure.
-        const s/head
+        immu srType/ty okOr? get /types u64:0 } error:parseFailure.
+        immu srExpr/val okOr? get /args u64:0 } error:parseFailure.
+        immu s/head
             if eq /k /ekOptionSome
                 cat "option//" formatSrType /ty } ":some" /qmarks.
             elif eq /k /ekResultOk
@@ -1028,7 +1028,7 @@ v/result/fmtOut/appendPrefixOpOrCallWrapped s/out srExpr/expr u8/k
                 /indent
                 /trailingCols.
     if eq /k /ekEnumVariant
-        const s/head
+        immu s/head
             cat
                 formatSymTarget field /expr sym:
                 ":"
@@ -1044,8 +1044,8 @@ v/result/fmtOut/appendPrefixOpOrCallWrapped s/out srExpr/expr u8/k
                 /indent
                 /trailingCols.
     if or eq /k /ekField } eq /k /ekNamedField
-        const srExpr/base okOr? get /args u64:0 } error:parseFailure.
-        const s/raw
+        immu srExpr/base okOr? get /args u64:0 } error:parseFailure.
+        immu s/raw
             if eq /k /ekField
                 cat "u32:" u64ToDecS conv u64: field /expr auxU32:.
             else
@@ -1060,9 +1060,9 @@ v/result/fmtOut/appendPrefixOpOrCallWrapped s/out srExpr/expr u8/k
                 /indent
                 /trailingCols.
     if or eq /k /ekWith } eq /k /ekNamedWith
-        const srExpr/base okOr? get /args u64:0 } error:parseFailure.
-        const srExpr/val okOr? get /args u64:1 } error:parseFailure.
-        const s/raw
+        immu srExpr/base okOr? get /args u64:0 } error:parseFailure.
+        immu srExpr/val okOr? get /args u64:1 } error:parseFailure.
+        immu s/raw
             if eq /k /ekWith
                 cat "u32:" u64ToDecS conv u64: field /expr auxU32:.
             else
@@ -1083,7 +1083,7 @@ v/result/fmtOut/appendPrefixOpOrCallWrapped s/out srExpr/expr u8/k
             or
                 eq /k /ekConv
                 or eq /k /ekBitcast } eq /k /ekWrapNominal
-        const s/kw
+        immu s/kw
             if eq /k /ekBufNew
                 "bufNew".
             elif eq /k /ekConv
@@ -1092,8 +1092,8 @@ v/result/fmtOut/appendPrefixOpOrCallWrapped s/out srExpr/expr u8/k
                 "bitcast".
             else
                 "wrap".
-        const srType/ty okOr? get /types u64:0 } error:parseFailure.
-        const srExpr/val okOr? get /args u64:0 } error:parseFailure.
+        immu srType/ty okOr? get /types u64:0 } error:parseFailure.
+        immu srExpr/val okOr? get /args u64:0 } error:parseFailure.
         return
             appendPrefixCallWrapped /out
                 cat /kw /qmarks
@@ -1104,7 +1104,7 @@ v/result/fmtOut/appendPrefixOpOrCallWrapped s/out srExpr/expr u8/k
                 /indent
                 /trailingCols.
     if eq /k /ekUnwrapNominal
-        const srExpr/val okOr? get /args u64:0 } error:parseFailure.
+        immu srExpr/val okOr? get /args u64:0 } error:parseFailure.
         return
             appendPrefixCallWrapped /out
                 cat "unwrap" /qmarks
@@ -1122,8 +1122,8 @@ pub v/result/fmtOut/appendExprWrapped s/out srExpr/expr u64/indent
     match trySingleLineExpr? /expr /qmarks false
         case none: nop.
         case some s/singleTry:
-            const u64/singleCols sCols /singleTry.
-            const u64/curCol curLineCols /out.
+            immu u64/singleCols sCols /singleTry.
+            immu u64/curCol curLineCols /out.
             if
                 le
                     wrapAdd
@@ -1137,7 +1137,7 @@ pub v/result/fmtOut/appendExprWrapped s/out srExpr/expr u64/indent
                             needsDot: true
                         }.
             if and gt /curCol /indent } isAtomicExpr /expr
-                const u64/cont wrapAdd /indent u64:4.
+                immu u64/cont wrapAdd /indent u64:4.
                 return
                     result/fmtOut:ok
                         structNew fmtOut:
@@ -1148,11 +1148,11 @@ pub v/result/fmtOut/appendExprWrapped s/out srExpr/expr u64/indent
                                     /singleTry
                             needsDot: true
                         }.
-    const u8/k field /expr kind:.
-    const l/srExpr/args field /expr args:.
-    const l/srType/types field /expr types:.
+    immu u8/k field /expr kind:.
+    immu l/srExpr/args field /expr args:.
+    immu l/srType/types field /expr types:.
     if eq /k /ekPropagate
-        const srExpr/inE okOr? get /args u64:0 } error:parseFailure.
+        immu srExpr/inE okOr? get /args u64:0 } error:parseFailure.
         return
             appendExprWrapped /out
                 /inE
@@ -1160,7 +1160,7 @@ pub v/result/fmtOut/appendExprWrapped s/out srExpr/expr u64/indent
                 /trailingCols
                 cat "?" /qmarks.
     if eq /k /ekBool
-        const s/bs if field /expr boolVal: } "true" "false".
+        immu s/bs if field /expr boolVal: } "true" "false".
         return
             result/fmtOut:ok
                 structNew fmtOut:
@@ -1178,7 +1178,7 @@ pub v/result/fmtOut/appendExprWrapped s/out srExpr/expr u64/indent
                     needsDot: true
                 }.
     if eq /k /ekBytes
-        const s/bOut
+        immu s/bOut
             appendByteLiteralWrapped? /out
                 field /expr bytesVal:
                 /indent
@@ -1190,7 +1190,7 @@ pub v/result/fmtOut/appendExprWrapped s/out srExpr/expr u64/indent
                     needsDot: true
                 }.
     if eq /k /ekDctsString
-        const s/dOut
+        immu s/dOut
             appendDctsLiteralWrapped? /out
                 field /expr dcsVal:
                 /indent
@@ -1202,7 +1202,7 @@ pub v/result/fmtOut/appendExprWrapped s/out srExpr/expr u64/indent
                     needsDot: true
                 }.
     if eq /k /ekDcLit
-        const dc/val
+        immu dc/val
             okOr?
                 get field /expr dcsVal: } u64:0
                 error:parseFailure.
@@ -1228,7 +1228,7 @@ pub v/result/fmtOut/appendExprWrapped s/out srExpr/expr u64/indent
                     needsDot: true
                 }.
     if eq /k /ekOptionNone
-        const srType/inTy okOr? get /types u64:0 } error:parseFailure.
+        immu srType/inTy okOr? get /types u64:0 } error:parseFailure.
         return
             result/fmtOut:ok
                 structNew fmtOut:
@@ -1241,7 +1241,7 @@ pub v/result/fmtOut/appendExprWrapped s/out srExpr/expr u64/indent
                     needsDot: true
                 }.
     if eq /k /ekValueRef
-        const s/tyPre
+        immu s/tyPre
             match get /types u64:0
                 case some srType/t: cat formatSrType /t } "//".
                 case none: "//".
@@ -1259,7 +1259,7 @@ pub v/result/fmtOut/appendExprWrapped s/out srExpr/expr u64/indent
         or
             eq /k /ekBreak
             or eq /k /ekContinue } or eq /k /ekFault } eq /k /ekNop
-        const s/kw
+        immu s/kw
             if eq /k /ekBreak
                 "break".
             elif eq /k /ekContinue
@@ -1275,16 +1275,16 @@ pub v/result/fmtOut/appendExprWrapped s/out srExpr/expr u64/indent
                     needsDot: true
                 }.
     if eq /k /ekRoutineDecl
-        const srRoutineDecl/nr
+        immu srRoutineDecl/nr
             okOr?
                 get field /expr nestedRoutines: } u64:0
                 error:parseFailure.
-        const s/rOut appendRoutine? /out /nr /indent true.
+        immu s/rOut appendRoutine? /out /nr /indent true.
         return
             result/fmtOut:ok
                 structNew fmtOut: out: /rOut needsDot: false }.
     if eq /k /ekAnonRoutine
-        const srAnonRoutine/ar
+        immu srAnonRoutine/ar
             okOr?
                 get field /expr anonRoutines: } u64:0
                 error:parseFailure.
@@ -1296,7 +1296,7 @@ pub v/result/fmtOut/appendExprWrapped s/out srExpr/expr u64/indent
                 /trailingCols
                 /qmarks.
     if eq /k /ekInlineCall
-        const srAnonRoutine/ar
+        immu srAnonRoutine/ar
             okOr?
                 get field /expr anonRoutines: } u64:0
                 error:parseFailure.
@@ -1331,11 +1331,11 @@ pub v/result/fmtOut/appendExprWrapped s/out srExpr/expr u64/indent
 : @dc l8590017849
 v/result/option/fmtOut/tryAppendContainerWrapped s/out srExpr/expr
         u8/k u64/indent s/qmarks
-    const l/srExpr/args field /expr args:.
-    const l/srType/types field /expr types:.
+    immu l/srExpr/args field /expr args:.
+    immu l/srType/types field /expr types:.
     if eq /k /ekList
-        const srType/ety okOr? get /types u64:0 } error:parseFailure.
-        const s/sOut
+        immu srType/ety okOr? get /types u64:0 } error:parseFailure.
+        immu s/sOut
             appendDelimitedSeqWrapped? /out
                 cat "l//" formatSrType /ety } ":" /qmarks
                 /args
@@ -1345,7 +1345,7 @@ v/result/option/fmtOut/tryAppendContainerWrapped s/out srExpr/expr
                 option/fmtOut:some
                     structNew fmtOut: out: /sOut needsDot: true }.
     if eq /k /ekTupleNew
-        const s/sOut
+        immu s/sOut
             appendDelimitedSeqWrapped? /out
                 cat "tupNew:" /qmarks
                 /args
@@ -1355,7 +1355,7 @@ v/result/option/fmtOut/tryAppendContainerWrapped s/out srExpr/expr
                 option/fmtOut:some
                     structNew fmtOut: out: /sOut needsDot: true }.
     if eq /k /ekStructNew
-        const s/sOut
+        immu s/sOut
             appendDelimitedSeqWrapped? /out
                 cat
                     "structNew "
@@ -1369,7 +1369,7 @@ v/result/option/fmtOut/tryAppendContainerWrapped s/out srExpr/expr
                 option/fmtOut:some
                     structNew fmtOut: out: /sOut needsDot: true }.
     if eq /k /ekNamedStructNew
-        const s/opener
+        immu s/opener
             cat
                 "structNew "
                 formatSymTarget field /expr sym:
@@ -1386,7 +1386,7 @@ v/result/option/fmtOut/tryAppendContainerWrapped s/out srExpr/expr
             set /boxIndent wrapAdd /indent u64:4.
             set /cur cat /cur "/n" indentSpaces /boxIndent.
         set /cur cat /cur /opener.
-        const u64/fieldIndent wrapAdd /boxIndent u64:4.
+        immu u64/fieldIndent wrapAdd /boxIndent u64:4.
         let b/prevNeedsDot true.
         foreach srFieldInit/fi: field /expr fields:
             if /prevNeedsDot set /cur cat /cur "/n".
@@ -1395,7 +1395,7 @@ v/result/option/fmtOut/tryAppendContainerWrapped s/out srExpr/expr
                     indentSpaces /fieldIndent
                     field /fi name:
                     ":".
-            const srExpr/fval field /fi val:.
+            immu srExpr/fval field /fi val:.
             let b/placedField false.
             match trySingleLineExpr? /fval "" false
                 case none: nop.
@@ -1410,8 +1410,8 @@ v/result/option/fmtOut/tryAppendContainerWrapped s/out srExpr/expr
                         set /prevNeedsDot true.
                         set /placedField true.
             if not /placedField
-                const u64/valIndent wrapAdd /fieldIndent u64:4.
-                const fmtOut/ffo
+                immu u64/valIndent wrapAdd /fieldIndent u64:4.
+                immu fmtOut/ffo
                     appendExprWrapped?
                         cat /cur "/n" indentSpaces /valIndent
                         /fval

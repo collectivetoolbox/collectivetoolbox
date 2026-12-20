@@ -70,7 +70,7 @@ pub struct rawBoolRes: rawClient/cli b/ok b/val l/dc/errTokens.
 : `3` = Format, `4` = Long `>= 2^32`, `0` = reserved/unassigned).
 : @dc l8590042798
 pub v/u8/dcDiscreteRegionTag dc/ch
-    const u128/g u128FromDc /ch.
+    immu u128/g u128FromDc /ch.
     if lt /g /u128ShortBase } return u8:1.
     if lt /g /u128FmtBase } return u8:2.
     if lt /g /u128LongBase } return u8:3.
@@ -81,7 +81,7 @@ pub v/u8/dcDiscreteRegionTag dc/ch
 : `1` = Unicode, `2` = Format, `3` = Long).
 : @dc l8590042799
 v/u8/dcShorthandSortRank dc/ch
-    const u128/g u128FromDc /ch.
+    immu u128/g u128FromDc /ch.
     if and ge /g /u128ShortBase } lt /g /u128FmtBase } } return u8:0.
     if lt /g /u128ShortBase } return u8:1.
     if lt /g /u128LongBase } return u8:2.
@@ -91,11 +91,11 @@ v/u8/dcShorthandSortRank dc/ch
 : `Atom Dc` range.
 : @dc l8590042800
 pub v/b/isValidAtomRange dc/lo dc/hi
-    const u8/rLo dcDiscreteRegionTag /lo.
+    immu u8/rLo dcDiscreteRegionTag /lo.
     if or eq /rLo u8:0 } ne /rLo dcDiscreteRegionTag /hi
         return false.
-    const u128/gLo u128FromDc /lo.
-    const u128/gHi u128FromDc /hi.
+    immu u128/gLo u128FromDc /lo.
+    immu u128/gHi u128FromDc /hi.
     if gt /gLo /gHi } return false.
     if eq /rLo u8:4 } return eq shr /gLo u32:32 } shr /gHi u32:32.
     true.
@@ -103,8 +103,8 @@ pub v/b/isValidAtomRange dc/lo dc/hi
 : Returns `true` when `target` lies inside `span`.
 : @dc l8590042801
 pub v/b/rangeSpanContains dcRangeSpan/span dc/target
-    const dc/lo field /span start:.
-    const dc/hi field /span end:.
+    immu dc/lo field /span start:.
+    immu dc/hi field /span end:.
     and
         isValidAtomRange /lo /target
         le u128FromDc /target } u128FromDc /hi.
@@ -113,7 +113,7 @@ pub v/b/rangeSpanContains dcRangeSpan/span dc/target
 : <obj>`.
 : @dc l8590042802
 pub v/parsedDirectStmt/parseDirectStatementAtoms l/dc/tokens
-    const rawAtomStep/vSt consumeRawAtom /tokens u64:0.
+    immu rawAtomStep/vSt consumeRawAtom /tokens u64:0.
     if or not field /vSt ok: } } field /vSt escaped:
         return
             structNew parsedDirectStmt:
@@ -122,7 +122,7 @@ pub v/parsedDirectStmt/parseDirectStatementAtoms l/dc/tokens
                 subj: dc:0
                 obj: dc:0
             }.
-    const rawAtomStep/sSt consumeRawAtom /tokens field /vSt nextPos:.
+    immu rawAtomStep/sSt consumeRawAtom /tokens field /vSt nextPos:.
     if not field /sSt ok:
         return
             structNew parsedDirectStmt:
@@ -131,7 +131,7 @@ pub v/parsedDirectStmt/parseDirectStatementAtoms l/dc/tokens
                 subj: dc:0
                 obj: dc:0
             }.
-    const rawAtomStep/oSt consumeRawAtom /tokens field /sSt nextPos:.
+    immu rawAtomStep/oSt consumeRawAtom /tokens field /sSt nextPos:.
     if or not field /oSt ok: } } ne field /oSt nextPos: } len /tokens
         return
             structNew parsedDirectStmt:
@@ -152,11 +152,11 @@ pub v/parsedDirectStmt/parseDirectStatementAtoms l/dc/tokens
 : (`4 <lo> <hi>`) atom range at `pos`.
 : @dc l8590042803
 v/tup: b dcRangeSpan u64 }/consumeAtomRangeAt l/dc/tokens u64/pos
-    const dcRangeSpan/zeroSpan
+    immu dcRangeSpan/zeroSpan
         structNew dcRangeSpan: start: dc:0 end: dc:0 }.
-    const u64/n len /tokens.
+    immu u64/n len /tokens.
     if ge /pos /n } return tupNew: false /zeroSpan /pos }.
-    const dc/head dcAtOr /tokens /pos dc:0.
+    immu dc/head dcAtOr /tokens /pos dc:0.
     if eq /head /dcValueRange
         let u64/cur wrapAdd /pos u64:1.
         if or ge /cur /n } ne dcAtOr /tokens /cur dc:0 } /dcTypeAtomDc
@@ -171,13 +171,13 @@ v/tup: b dcRangeSpan u64 }/consumeAtomRangeAt l/dc/tokens u64/pos
                     /dcExclusiveRangeEndpoint
             set /exclLo true.
             set /cur wrapAdd /cur u64:1.
-        const rawAtomStep/loSt consumeRawAtom /tokens /cur.
+        immu rawAtomStep/loSt consumeRawAtom /tokens /cur.
         if not field /loSt ok:
             return tupNew: false /zeroSpan /pos }.
         set /cur field /loSt nextPos:.
         let dc/lo field /loSt ch:.
         if /exclLo
-            const dc/steppedLo
+            immu dc/steppedLo
                 dcFromU128 wrapAdd u128FromDc /lo } u128:1.
             if not isValidAtomRange /lo /steppedLo
                 return tupNew: false /zeroSpan /pos }.
@@ -191,7 +191,7 @@ v/tup: b dcRangeSpan u64 }/consumeAtomRangeAt l/dc/tokens u64/pos
                     /dcExclusiveRangeEndpoint
             set /exclHi true.
             set /cur wrapAdd /cur u64:1.
-        const rawAtomStep/hiSt consumeRawAtom /tokens /cur.
+        immu rawAtomStep/hiSt consumeRawAtom /tokens /cur.
         if not field /hiSt ok:
             return tupNew: false /zeroSpan /pos }.
         set /cur field /hiSt nextPos:.
@@ -199,7 +199,7 @@ v/tup: b dcRangeSpan u64 }/consumeAtomRangeAt l/dc/tokens u64/pos
         if /exclHi
             if eq u128FromDc /hi } u128:0
                 return tupNew: false /zeroSpan /pos }.
-            const dc/steppedHi
+            immu dc/steppedHi
                 dcFromU128 wrapSub u128FromDc /hi } u128:1.
             if not isValidAtomRange /steppedHi /hi
                 return tupNew: false /zeroSpan /pos }.
@@ -212,10 +212,10 @@ v/tup: b dcRangeSpan u64 }/consumeAtomRangeAt l/dc/tokens u64/pos
             }.
     if eq /head /dcRange
         let u64/cur wrapAdd /pos u64:1.
-        const rawAtomStep/loSt consumeRawAtom /tokens /cur.
+        immu rawAtomStep/loSt consumeRawAtom /tokens /cur.
         if not field /loSt ok:
             return tupNew: false /zeroSpan /pos }.
-        const rawAtomStep/hiSt
+        immu rawAtomStep/hiSt
             consumeRawAtom /tokens field /loSt nextPos:.
         if not field /hiSt ok:
             return tupNew: false /zeroSpan /pos }.
@@ -236,7 +236,7 @@ v/tup: b dcRangeSpan u64 }/consumeAtomRangeAt l/dc/tokens u64/pos
 : element`) statement into compact `dcRangeSpan` items.
 : @dc l8590042804
 pub v/parsedForEachStmt/parseForEachStatementSpans l/dc/tokens
-    const parsedForEachStmt/bad
+    immu parsedForEachStmt/bad
         structNew parsedForEachStmt:
             ok: false
             innerVerb: dc:0
@@ -244,7 +244,7 @@ pub v/parsedForEachStmt/parseForEachStatementSpans l/dc/tokens
             innerObj: dc:0
             spans: l/dcRangeSpan: }
         }.
-    const u64/n len /tokens.
+    immu u64/n len /tokens.
     if
         or
             lt /n u64:5
@@ -252,42 +252,42 @@ pub v/parsedForEachStmt/parseForEachStatementSpans l/dc/tokens
                 dcAtOr /tokens u64:0 dc:0
                 /dcDistributeStatementOverEach
         return /bad.
-    const rawAtomStep/vSt consumeRawAtom /tokens u64:1.
+    immu rawAtomStep/vSt consumeRawAtom /tokens u64:1.
     if or not field /vSt ok: } } field /vSt escaped: } } return /bad.
-    const rawAtomStep/sSt consumeRawAtom /tokens field /vSt nextPos:.
+    immu rawAtomStep/sSt consumeRawAtom /tokens field /vSt nextPos:.
     if not field /sSt ok: } } return /bad.
-    const rawAtomStep/oSt consumeRawAtom /tokens field /sSt nextPos:.
+    immu rawAtomStep/oSt consumeRawAtom /tokens field /sSt nextPos:.
     if not field /oSt ok: } } return /bad.
     let u64/idx field /oSt nextPos:.
     if ge /idx /n } return /bad.
-    const dc/tHead dcAtOr /tokens /idx dc:0.
+    immu dc/tHead dcAtOr /tokens /idx dc:0.
     if eq /tHead /dcBeginList
         set /idx wrapAdd /idx u64:1.
         if ge /idx /n } return /bad.
-        const dc/listType dcAtOr /tokens /idx dc:0.
+        immu dc/listType dcAtOr /tokens /idx dc:0.
         set /idx wrapAdd /idx u64:1.
-        const u64/endIdx wrapSub /n u64:1.
+        immu u64/endIdx wrapSub /n u64:1.
         if
             or
                 ge /idx /endIdx
                 ne dcAtOr /tokens /endIdx dc:0 } /dcEndList
             return /bad.
-        const b/allowRanges eq /listType /dcTypeAtomDc.
+        immu b/allowRanges eq /listType /dcTypeAtomDc.
         let buf/dcRangeSpan/spans bufNew dcRangeSpan: u64:8.
         while lt /idx /endIdx
-            const dc/itemHead dcAtOr /tokens /idx dc:0.
+            immu dc/itemHead dcAtOr /tokens /idx dc:0.
             if
                 and /allowRanges
                     or
                         eq /itemHead /dcValueRange
                         eq /itemHead /dcRange
-                const tup: b dcRangeSpan u64 }/rr
+                immu tup: b dcRangeSpan u64 }/rr
                     consumeAtomRangeAt /tokens /idx.
                 if not field /rr u32:0 } } return /bad.
                 bufPush /spans field /rr u32:1.
                 set /idx field /rr u32:2.
             else
-                const rawAtomStep/el consumeRawAtom /tokens /idx.
+                immu rawAtomStep/el consumeRawAtom /tokens /idx.
                 if
                     or
                         not field /el ok:
@@ -314,7 +314,7 @@ pub v/parsedForEachStmt/parseForEachStatementSpans l/dc/tokens
                     return /bad.
                 set /idx wrapAdd /idx u64:1.
                 if ge /idx /endIdx } return /bad.
-        const l/dcRangeSpan/frozen bufFreeze /spans.
+        immu l/dcRangeSpan/frozen bufFreeze /spans.
         if eq len /frozen } u64:0 } return /bad.
         return
             structNew parsedForEachStmt:
@@ -325,7 +325,7 @@ pub v/parsedForEachStmt/parseForEachStatementSpans l/dc/tokens
                 spans: /frozen
             }.
     if or eq /tHead /dcValueRange } eq /tHead /dcRange
-        const tup: b dcRangeSpan u64 }/rr
+        immu tup: b dcRangeSpan u64 }/rr
             consumeAtomRangeAt /tokens /idx.
         if or not field /rr u32:0 } } ne field /rr u32:2 } /n
             return /bad.
@@ -337,7 +337,7 @@ pub v/parsedForEachStmt/parseForEachStatementSpans l/dc/tokens
                 innerObj: field /oSt ch:
                 spans: l/dcRangeSpan: field /rr u32:1 } }
             }.
-    const rawAtomStep/single consumeRawAtom /tokens /idx.
+    immu rawAtomStep/single consumeRawAtom /tokens /idx.
     if or not field /single ok: } } ne field /single nextPos: } /n
         return /bad.
     structNew parsedForEachStmt:
@@ -359,9 +359,9 @@ pub v/parsedForEachStmt/parseForEachStatementSpans l/dc/tokens
 : property statement.
 : @dc l8590042805
 v/b/tokensAreHasAStatement l/dc/tokens
-    const parsedDirectStmt/ds parseDirectStatementAtoms /tokens.
+    immu parsedDirectStmt/ds parseDirectStatementAtoms /tokens.
     if field /ds ok: } return eq field /ds verb: } /dcHasA.
-    const parsedForEachStmt/fs parseForEachStatementSpans /tokens.
+    immu parsedForEachStmt/fs parseForEachStatementSpans /tokens.
     if field /fs ok: } return eq field /fs innerVerb: } /dcHasA.
     false.
 
@@ -372,7 +372,7 @@ v/b/tokensAreHasAStatement l/dc/tokens
 : / `Dc 570` inactivation.
 : @dc l8590042806
 pub v/rawBoolRes/isNodeActive rawClient/cli u128/nodeId
-    const u8/memo lookupActiveMemo /cli /nodeId.
+    immu u8/memo lookupActiveMemo /cli /nodeId.
     if eq /memo u8:1
         return
             structNew rawBoolRes:
@@ -398,7 +398,7 @@ pub v/rawBoolRes/isNodeActive rawClient/cli u128/nodeId
                 errTokens: l/dc: }
             }.
     let rawClient/curCli putActiveMemo /cli /nodeId u8:3.
-    const rawOptNodeRes/nr rawQueryNodeVerbatim /curCli /nodeId.
+    immu rawOptNodeRes/nr rawQueryNodeVerbatim /curCli /nodeId.
     set /curCli field /nr cli:.
     if eq field /nr tag: } u8:2
         return
@@ -417,9 +417,9 @@ pub v/rawBoolRes/isNodeActive rawClient/cli u128/nodeId
                 val: false
                 errTokens: l/dc: }
             }.
-    const l/dc/nodeTokens field /nr payload:.
-    const dc/nodeDc dcFromU128 /nodeId.
-    const rawNodeListRes/supRes
+    immu l/dc/nodeTokens field /nr payload:.
+    immu dc/nodeDc dcFromU128 /nodeId.
+    immu rawNodeListRes/supRes
         rawQueryAllPostings /curCli l/dc: /dcSupersedes /nodeDc }.
     set /curCli field /supRes cli:.
     if not field /supRes ok:
@@ -431,9 +431,9 @@ pub v/rawBoolRes/isNodeActive rawClient/cli u128/nodeId
                 errTokens: field /supRes errTokens:
             }.
     foreach rawNodeRec/sr: field /supRes nodes:
-        const u128/sid field /sr nodeId:.
+        immu u128/sid field /sr nodeId:.
         if ne /sid /nodeId
-            const parsedDirectStmt/sp
+            immu parsedDirectStmt/sp
                 parseDirectStatementAtoms field /sr tokens:.
             if
                 and
@@ -441,7 +441,7 @@ pub v/rawBoolRes/isNodeActive rawClient/cli u128/nodeId
                     and
                         eq field /sp verb: } /dcSupersedes
                         eq field /sp obj: } /nodeDc
-                const rawBoolRes/sa isNodeActive /curCli /sid.
+                immu rawBoolRes/sa isNodeActive /curCli /sid.
                 set /curCli field /sa cli:.
                 if not field /sa ok: } } return /sa.
                 if field /sa val:
@@ -453,7 +453,7 @@ pub v/rawBoolRes/isNodeActive rawClient/cli u128/nodeId
                             val: false
                             errTokens: l/dc: }
                         }.
-    const rawNodeListRes/retRes
+    immu rawNodeListRes/retRes
         rawQueryAllPostings /curCli l/dc: /dcRetracts /nodeDc }.
     set /curCli field /retRes cli:.
     if not field /retRes ok:
@@ -465,9 +465,9 @@ pub v/rawBoolRes/isNodeActive rawClient/cli u128/nodeId
                 errTokens: field /retRes errTokens:
             }.
     foreach rawNodeRec/rr: field /retRes nodes:
-        const u128/rid field /rr nodeId:.
+        immu u128/rid field /rr nodeId:.
         if ne /rid /nodeId
-            const parsedDirectStmt/rp
+            immu parsedDirectStmt/rp
                 parseDirectStatementAtoms field /rr tokens:.
             if
                 and
@@ -477,7 +477,7 @@ pub v/rawBoolRes/isNodeActive rawClient/cli u128/nodeId
                         and
                             eq field /rp subj: } /dcEnclosingDocument
                             eq field /rp obj: } /nodeDc
-                const rawBoolRes/ra isNodeActive /curCli /rid.
+                immu rawBoolRes/ra isNodeActive /curCli /rid.
                 set /curCli field /ra cli:.
                 if not field /ra ok: } } return /ra.
                 if field /ra val:
@@ -489,14 +489,13 @@ pub v/rawBoolRes/isNodeActive rawClient/cli u128/nodeId
                             val: false
                             errTokens: l/dc: }
                         }.
-    const parsedDirectStmt/selfP
-        parseDirectStatementAtoms /nodeTokens.
+    immu parsedDirectStmt/selfP parseDirectStatementAtoms /nodeTokens.
     if field /selfP ok:
-        const dc/sv field /selfP verb:.
-        const dc/ss field /selfP subj:.
-        const dc/so field /selfP obj:.
+        immu dc/sv field /selfP verb:.
+        immu dc/ss field /selfP subj:.
+        immu dc/so field /selfP obj:.
         if and eq /sv /dcHasValue } isSysRegionDc /ss
-            const rawBoolRes/ha isNodeActive /curCli u128FromDc /ss.
+            immu rawBoolRes/ha isNodeActive /curCli u128FromDc /ss.
             set /curCli field /ha cli:.
             if not field /ha ok: } } return /ha.
             if not field /ha val:
@@ -512,8 +511,8 @@ pub v/rawBoolRes/isNodeActive rawClient/cli u128/nodeId
             and
                 eq /sv /dcHasA
                 and eq /so /dcPreferred } isSysRegionDc /ss
-            const u128/targetId u128FromDc /ss.
-            const rawOptNodeRes/tn
+            immu u128/targetId u128FromDc /ss.
+            immu rawOptNodeRes/tn
                 rawQueryNodeVerbatim /curCli /targetId.
             set /curCli field /tn cli:.
             if eq field /tn tag: } u8:2
@@ -528,7 +527,7 @@ pub v/rawBoolRes/isNodeActive rawClient/cli u128/nodeId
                 and
                     eq field /tn tag: } u8:1
                     tokensAreHasAStatement field /tn payload:
-                const rawBoolRes/pa isNodeActive /curCli /targetId.
+                immu rawBoolRes/pa isNodeActive /curCli /targetId.
                 set /curCli field /pa cli:.
                 if not field /pa ok: } } return /pa.
                 if not field /pa val:
@@ -561,8 +560,8 @@ pub v/dc/resolveForEachOperand dc/pat dc/elem u128/stmtId
 : @dc l8590042808
 v/u8/cmpDcShorthandOrder dc/a dc/b
     if eq /a /b } return u8:1.
-    const u8/ra dcShorthandSortRank /a.
-    const u8/rb dcShorthandSortRank /b.
+    immu u8/ra dcShorthandSortRank /a.
+    immu u8/rb dcShorthandSortRank /b.
     if lt /ra /rb } return u8:0.
     if gt /ra /rb } return u8:2.
     if lt u128FromDc /a } u128FromDc /b } } return u8:0.
@@ -572,13 +571,13 @@ v/u8/cmpDcShorthandOrder dc/a dc/b
 : obj)` order (`0` = less, `1` = equal, `2` = greater).
 : @dc l8590042809
 v/u8/cmpTripleRec tripleRec/a tripleRec/b
-    const u128/sa field /a stmtId:.
-    const u128/sb field /b stmtId:.
+    immu u128/sa field /a stmtId:.
+    immu u128/sb field /b stmtId:.
     if lt /sa /sb } return u8:0.
     if gt /sa /sb } return u8:2.
-    const u8/cv cmpDcShorthandOrder field /a verb: } field /b verb:.
+    immu u8/cv cmpDcShorthandOrder field /a verb: } field /b verb:.
     if ne /cv u8:1 } return /cv.
-    const u8/cs cmpDcShorthandOrder field /a subj: } field /b subj:.
+    immu u8/cs cmpDcShorthandOrder field /a subj: } field /b subj:.
     if ne /cs u8:1 } return /cs.
     cmpDcShorthandOrder field /a obj: } field /b obj:.
 
@@ -586,7 +585,7 @@ v/u8/cmpTripleRec tripleRec/a tripleRec/b
 : exact duplicates.
 : @dc l8590042810
 pub v/l/tripleRec/sortAndDedupTriples l/tripleRec/triples
-    const u64/n len /triples.
+    immu u64/n len /triples.
     if le /n u64:1 } return /triples.
     let l/tripleRec/cur /triples.
     let u64/width u64:1.
@@ -594,10 +593,10 @@ pub v/l/tripleRec/sortAndDedupTriples l/tripleRec/triples
         let buf/tripleRec/next bufNew tripleRec: /n.
         let u64/left u64:0.
         while lt /left /n
-            const u64/midRaw wrapAdd /left /width.
-            const u64/mid if lt /midRaw /n } /midRaw /n.
-            const u64/rightRaw wrapAdd /mid /width.
-            const u64/right if lt /rightRaw /n } /rightRaw /n.
+            immu u64/midRaw wrapAdd /left /width.
+            immu u64/mid if lt /midRaw /n } /midRaw /n.
+            immu u64/rightRaw wrapAdd /mid /width.
+            immu u64/right if lt /rightRaw /n } /rightRaw /n.
             let u64/i /left.
             let u64/j /mid.
             while and lt /i /mid } lt /j /right

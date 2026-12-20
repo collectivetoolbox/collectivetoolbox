@@ -116,18 +116,18 @@ pub v/l/dc/encodeOptAtomDc option/dc/opt
 : `Dc 270 .. Dc 271`.
 : @dc l8590017789
 pub v/result/l/dc/encodeIdentTokens s/name
-    const l/dc/chars conv l/dc: dcsFromS /name.
+    immu l/dc/chars conv l/dc: dcsFromS /name.
     if eq len /chars } u64:0
         return result/l/dc:err error:parseFailure.
     let buf/dc/out bufNew dc: wrapAdd len /chars } u64:4.
     bufPush /out /dcBeginIdentifier.
     let u64/idx u64:0.
     foreach dc/ch: /chars
-        const b/firstSpecial
+        immu b/firstSpecial
             and
                 eq /idx u64:0
                 or isSome dcFormat /ch } } eq /ch /dcBeginTypeDef.
-        const b/needEsc
+        immu b/needEsc
             or
                 eq /ch /dcEscape
                 or
@@ -142,12 +142,12 @@ pub v/result/l/dc/encodeIdentTokens s/name
 : Encodes a single-line `srComment` (`Dc 246`/`Dc 247` .. `Dc 248`).
 : @dc l8590017790
 pub v/l/dc/encodeCommentTokens srComment/comment
-    const dc/openDc
+    immu dc/openDc
         if field /comment inline:
             /dcBeginSingleLineComment.
         else
             /dcBeginSingleLineCommentNewLine.
-    const l/dc/chars conv l/dc: dcsFromS field /comment text:.
+    immu l/dc/chars conv l/dc: dcsFromS field /comment text:.
     let buf/dc/out bufNew dc: wrapAdd len /chars } u64:4.
     bufPush /out /openDc.
     if eq len /chars } u64:0
@@ -194,7 +194,7 @@ pub v/result/l/dc/encodeTypeRefTokens srTypeRef/tr
 : (`EM3 Module Path`) Token Dcs.
 : @dc l8590017794
 pub v/result/l/dc/encodeFilePathDcTokens l/s/segments
-    const u64/n len /segments.
+    immu u64/n len /segments.
     if eq /n u64:0 } return result/l/dc:err error:parseFailure.
     let buf/dc/out bufNew dc: u64:32.
     bufPush /out /dcEm3ModulePath.
@@ -204,8 +204,8 @@ pub v/result/l/dc/encodeFilePathDcTokens l/s/segments
     bufPush /out /dcEndTypeDef.
     let u64/i u64:0.
     while lt /i /n
-        const s/seg okOr? get /segments /i } error:parseFailure.
-        const l/dc/segChars conv l/dc: dcsFromS /seg.
+        immu s/seg okOr? get /segments /i } error:parseFailure.
+        immu l/dc/segChars conv l/dc: dcsFromS /seg.
         if eq len /segChars } u64:0
             return result/l/dc:err error:parseFailure.
         foreach dc/ch: /segChars
@@ -222,7 +222,7 @@ pub v/result/l/dc/encodeFilePathDcTokens l/s/segments
 : sequence.
 : @dc l8590017795
 pub v/result/l/dc/encodeSrTypeDcTokens srType/ty
-    const l/srType/args field /ty args:.
+    immu l/srType/args field /ty args:.
     match field /ty kind:
         case primB: result/l/dc:ok l/dc: /fmtBoolean }.
         case primU8: result/l/dc:ok l/dc: /fmtU8 }.
@@ -243,28 +243,28 @@ pub v/result/l/dc/encodeSrTypeDcTokens srType/ty
         case primVoid: result/l/dc:ok l/dc: /fmtVoid }.
         case primNever: result/l/dc:ok l/dc: /fmtNever }.
         case option:
-            const srType/inTy
+            immu srType/inTy
                 okOr? get /args u64:0 } error:parseFailure.
             result/l/dc:ok
                 concat
                     l/dc: /dcTypeOption }
                     encodeSrTypeDcTokens? /inTy.
         case result:
-            const srType/inTy
+            immu srType/inTy
                 okOr? get /args u64:0 } error:parseFailure.
             result/l/dc:ok
                 concat
                     l/dc: /dcTypeResult }
                     encodeSrTypeDcTokens? /inTy.
         case list:
-            const srType/inTy
+            immu srType/inTy
                 okOr? get /args u64:0 } error:parseFailure.
             result/l/dc:ok
                 concat
                     l/dc: /dcStagelListType }
                     encodeSrTypeDcTokens? /inTy.
         case buf:
-            const srType/inTy
+            immu srType/inTy
                 okOr? get /args u64:0 } error:parseFailure.
             result/l/dc:ok
                 concat
@@ -278,10 +278,10 @@ pub v/result/l/dc/encodeSrTypeDcTokens srType/ty
             bufPush /out /dcTypeAny.
             bufPush /out /dcEndTypeDef.
             let u64/i u64:0.
-            const u64/n len /args.
+            immu u64/n len /args.
             while lt /i /n
                 if gt /i u64:0 } bufPush /out /dcListElementSeparator.
-                const srType/el
+                immu srType/el
                     okOr? get /args /i } error:parseFailure.
                 bufExtend /out encodeSrTypeDcTokens? /el.
                 set /i wrapAdd /i u64:1.
@@ -319,13 +319,13 @@ v/l/dc/encodeBigIntTokens u32/fmtId b/isNeg int/mag
     let int/cur /mag.
     while gt /cur int:0
         : Reason for fallback: divisor int:64 is a non-zero constant.
-        const int/remI unwrapOr mod /cur int:64 } int:0.
+        immu int/remI unwrapOr mod /cur int:64 } int:0.
         : Reason for fallback: 0 <= remI < 64 always fits in u32.
-        const u32/dig unwrapOr conv u32: /remI } u32:0.
+        immu u32/dig unwrapOr conv u32: /remI } u32:0.
         bufPush /rev wrapAdd u32:127 /dig.
         : Reason for fallback: divisor int:64 is a non-zero constant.
         set /cur unwrapOr div /cur int:64 } int:0.
-    const l/u32/revList bufFreeze /rev.
+    immu l/u32/revList bufFreeze /rev.
     let buf/dc/out bufNew dc: wrapAdd len /revList } u64:4.
     bufPush /out /dcBeginNumber.
     bufPush /out mkFormatDc /fmtId.
@@ -343,8 +343,8 @@ v/l/dc/encodeBigIntTokens u32/fmtId b/isNeg int/mag
 : `|val|` fits in `u128` and `encodeBigIntTokens` otherwise.
 : @dc l8590017798
 v/l/dc/encodeSignedIntAsFmt u32/fmtId int/val
-    const b/isNeg lt /val int:0.
-    const int/mag if /isNeg neg /val } /val.
+    immu b/isNeg lt /val int:0.
+    immu int/mag if /isNeg neg /val } /val.
     match conv u128: /mag
         case ok u128/u: tokTypedNumberU128 /fmtId /isNeg /u.
         case err error/_e: encodeBigIntTokens /fmtId /isNeg /mag.
@@ -385,7 +385,7 @@ pub v/l/dc/encodeTypedIntTokens srIntLit/lit
 : @dc l8590017800
 pub v/srExpr/rewriteOuterSelfCallsToDc srExpr/expr option/dc/selfDc
         s/selfName l/s/shadowed
-    const u8/k field /expr kind:.
+    immu u8/k field /expr kind:.
     if or eq /k /ekRoutineDecl } eq /k /ekAnonRoutine
         return /expr.
     let l/s/innerShadowed /shadowed.
@@ -399,7 +399,7 @@ pub v/srExpr/rewriteOuterSelfCallsToDc srExpr/expr option/dc/selfDc
                         foreach srRoutineDecl/nr:
                             field /se nestedRoutines:
                             bufPush /added field /nr name:.
-        const l/s/extra bufFreeze /added.
+        immu l/s/extra bufFreeze /added.
         if gt len /extra } u64:0
             set /innerShadowed concat /shadowed /extra.
     let buf/srExpr/abuf bufNew srExpr: len field /expr args:.
@@ -443,7 +443,7 @@ pub v/srExpr/rewriteOuterSelfCallsToDc srExpr/expr option/dc/selfDc
                             /innerShadowed.
     let srSymTarget/newSym field /expr sym:.
     if eq /k /ekCall
-        const b/isSelf
+        immu b/isSelf
             match /newSym
                 case dcId dc/t: eq /selfDc option/dc:some /t.
                 case ident s/n:
@@ -470,15 +470,15 @@ pub v/srExpr/rewriteOuterSelfCallsToDc srExpr/expr option/dc/selfDc
 : a slurpy final `l/T` parameter).
 : @dc l8590017801
 v/result/l/dc/encodeRoutineParamsTokens l/srParam/params b/isSlurpy
-    const u64/total len /params.
+    immu u64/total len /params.
     if /isSlurpy
         if eq /total u64:0
             return result/l/dc:err error:parseFailure.
-        const srParam/lastP
+        immu srParam/lastP
             okOr?
                 get /params wrapSub /total u64:1
                 error:parseFailure.
-        const b/isList
+        immu b/isList
             match field field /lastP ty: } kind:
                 case list: true.
                 else false.
@@ -486,7 +486,7 @@ v/result/l/dc/encodeRoutineParamsTokens l/srParam/params b/isSlurpy
     let buf/l/dc/chunks bufNew l/dc: /total.
     let u64/idx u64:0.
     while lt /idx /total
-        const srParam/p okOr? get /params /idx } error:parseFailure.
+        immu srParam/p okOr? get /params /idx } error:parseFailure.
         let buf/dc/one bufNew dc: u64:8.
         if and /isSlurpy eq wrapAdd /idx u64:1 } /total
             bufPush /one /dcParamSlurpy.
@@ -515,13 +515,13 @@ v/result/l/dc/encodeTestBlocksTokens l/srTestBlock/tests
             foreach srExpr/inp: field /tc inputs:
                 bufExtend /one encodeSrExprTokens? /inp.
             bufPush /one /dcTestExpectedOut.
-            const u8/ek field /tc expKind:.
+            immu u8/ek field /tc expKind:.
             if eq /ek u8:0
                 bufPush /one /dcOptionalAbsent.
             elif eq /ek u8:1
                 bufPush /one /dcFaultTrap.
             else
-                const srExpr/exp
+                immu srExpr/exp
                     okOr?
                         get field /tc expExpr: } u64:0
                         error:parseFailure.
@@ -535,7 +535,7 @@ v/result/l/dc/encodeTestBlocksTokens l/srTestBlock/tests
 : `Dc 2206 .. Dc 2207` stream for `Dc 1942` metadata storage.
 : @dc l8590017803
 pub v/result/l/dc/encodeTestSuiteToDcTokens l/srTestBlock/tests
-    const l/dc/out encodeTestBlocksTokens? /tests.
+    immu l/dc/out encodeTestBlocksTokens? /tests.
     if eq len /out } u64:0
         return result/l/dc:err error:parseFailure.
     result/l/dc:ok /out.
@@ -543,7 +543,7 @@ pub v/result/l/dc/encodeTestSuiteToDcTokens l/srTestBlock/tests
 : Encodes an anonymous routine value (`Dc 2240 .. Dc 2241`).
 : @dc l8590017804
 pub v/result/l/dc/encodeAnonRoutineTokens srAnonRoutine/r
-    const srExpr/body
+    immu srExpr/body
         okOr? get field /r bodyBox: } u64:0 } error:parseFailure.
     result/l/dc:ok
         joinTokenChunks
@@ -561,9 +561,9 @@ pub v/result/l/dc/encodeAnonRoutineTokens srAnonRoutine/r
 : (`Dc 2240 .. Dc 2241`), rewriting outer self-calls to `Dc 2242`.
 : @dc l8590017805
 pub v/result/l/dc/encodeRoutineDecompToDcTokens srRoutineDecl/r
-    const srExpr/origBody
+    immu srExpr/origBody
         okOr? get field /r bodyBox: } u64:0 } error:parseFailure.
-    const srExpr/rewrittenBody
+    immu srExpr/rewrittenBody
         rewriteOuterSelfCallsToDc /origBody
             field /r dcId:
             field /r name:
@@ -580,7 +580,7 @@ pub v/result/l/dc/encodeRoutineDecompToDcTokens srRoutineDecl/r
 : Encodes a named routine declaration (`Dc 2203 .. Dc 2204`).
 : @dc l8590017806
 pub v/result/l/dc/encodeRoutineTokens srRoutineDecl/r
-    const srExpr/body
+    immu srExpr/body
         okOr? get field /r bodyBox: } u64:0 } error:parseFailure.
     result/l/dc:ok
         joinTokenChunks
@@ -604,8 +604,8 @@ pub v/result/l/dc/encodeRoutineTokens srRoutineDecl/r
 : `ekUnwrapNominal`, `ekMatch`, `ekPropagate`).
 : @dc l8590017807
 v/result/option/l/dc/tryEncodeStageRExprTokens srExpr/expr u8/k
-    const l/srExpr/args field /expr args:.
-    const l/srType/types field /expr types:.
+    immu l/srExpr/args field /expr args:.
+    immu l/srType/types field /expr types:.
     if eq /k /ekDctsString
         return
             result/option/l/dc:ok
@@ -613,7 +613,7 @@ v/result/option/l/dc/tryEncodeStageRExprTokens srExpr/expr u8/k
                     tokEscapedLiteral /dcTypeString
                         field /expr dcsVal:.
     if eq /k /ekDcLit
-        const dc/val
+        immu dc/val
             okOr?
                 get field /expr dcsVal: } u64:0
                 error:parseFailure.
@@ -622,7 +622,7 @@ v/result/option/l/dc/tryEncodeStageRExprTokens srExpr/expr u8/k
                 option/l/dc:some
                     tokEscapedLiteral /dcTypeAtomDc l/dc: /val }.
     if eq /k /ekErrorTag
-        const s/kw field /expr strVal:.
+        immu s/kw field /expr strVal:.
         if not isValidSrErrorKeyword /kw
             return result/option/l/dc:err error:parseFailure.
         return
@@ -632,7 +632,7 @@ v/result/option/l/dc/tryEncodeStageRExprTokens srExpr/expr u8/k
                         l/dc: /dcErrorTagValue }
                         encodeIdentTokens? /kw.
     if eq /k /ekNamedStructNew
-        const l/srFieldInit/fields field /expr fields:.
+        immu l/srFieldInit/fields field /expr fields:.
         if eq len /fields } u64:0
             return result/option/l/dc:err error:parseFailure.
         let buf/l/dc/chunks bufNew l/dc: wrapAdd len /fields } u64:3.
@@ -651,7 +651,7 @@ v/result/option/l/dc/tryEncodeStageRExprTokens srExpr/expr u8/k
             result/option/l/dc:ok
                 option/l/dc:some joinTokenChunks bufFreeze /chunks.
     if eq /k /ekEnumVariant
-        const l/dc/payToks
+        immu l/dc/payToks
             match get /args u64:0
                 case some srExpr/p: encodeSrExprTokens? /p.
                 case none: l/dc: /dcOptionalAbsent }.
@@ -666,7 +666,7 @@ v/result/option/l/dc/tryEncodeStageRExprTokens srExpr/expr u8/k
                             /payToks
                         }.
     if eq /k /ekOptionNone
-        const srType/inTy okOr? get /types u64:0 } error:parseFailure.
+        immu srType/inTy okOr? get /types u64:0 } error:parseFailure.
         return
             result/option/l/dc:ok
                 option/l/dc:some
@@ -677,15 +677,15 @@ v/result/option/l/dc/tryEncodeStageRExprTokens srExpr/expr u8/k
         or
             eq /k /ekOptionSome
             or eq /k /ekResultOk } eq /k /ekResultErr
-        const dc/head
+        immu dc/head
             if eq /k /ekOptionSome
                 /dcOptionSomeValue.
             elif eq /k /ekResultOk
                 /dcResultOkValue.
             else
                 /dcResultErrValue.
-        const srType/ty okOr? get /types u64:0 } error:parseFailure.
-        const srExpr/val okOr? get /args u64:0 } error:parseFailure.
+        immu srType/ty okOr? get /types u64:0 } error:parseFailure.
+        immu srExpr/val okOr? get /args u64:0 } error:parseFailure.
         return
             result/option/l/dc:ok
                 option/l/dc:some
@@ -696,7 +696,7 @@ v/result/option/l/dc/tryEncodeStageRExprTokens srExpr/expr u8/k
                             encodeSrExprTokens? /val
                         }.
     if eq /k /ekNamedField
-        const srExpr/base okOr? get /args u64:0 } error:parseFailure.
+        immu srExpr/base okOr? get /args u64:0 } error:parseFailure.
         return
             result/option/l/dc:ok
                 option/l/dc:some
@@ -707,8 +707,8 @@ v/result/option/l/dc/tryEncodeStageRExprTokens srExpr/expr u8/k
                             encodeIdentTokens? field /expr strVal:
                         }.
     if eq /k /ekNamedWith
-        const srExpr/base okOr? get /args u64:0 } error:parseFailure.
-        const srExpr/val okOr? get /args u64:1 } error:parseFailure.
+        immu srExpr/base okOr? get /args u64:0 } error:parseFailure.
+        immu srExpr/val okOr? get /args u64:1 } error:parseFailure.
         return
             result/option/l/dc:ok
                 option/l/dc:some
@@ -720,8 +720,8 @@ v/result/option/l/dc/tryEncodeStageRExprTokens srExpr/expr u8/k
                             encodeSrExprTokens? /val
                         }.
     if eq /k /ekWrapNominal
-        const srExpr/val okOr? get /args u64:0 } error:parseFailure.
-        const srType/ty okOr? get /types u64:0 } error:parseFailure.
+        immu srExpr/val okOr? get /args u64:0 } error:parseFailure.
+        immu srType/ty okOr? get /types u64:0 } error:parseFailure.
         return
             result/option/l/dc:ok
                 option/l/dc:some
@@ -732,18 +732,18 @@ v/result/option/l/dc/tryEncodeStageRExprTokens srExpr/expr u8/k
                             encodeSrTypeDcTokens? /ty
                         }.
     if or eq /k /ekUnwrapNominal } eq /k /ekPropagate
-        const dc/head
+        immu dc/head
             if eq /k /ekUnwrapNominal
                 /dcUnwrapNominalOp.
             else
                 /dcPropagateOp.
-        const srExpr/val okOr? get /args u64:0 } error:parseFailure.
+        immu srExpr/val okOr? get /args u64:0 } error:parseFailure.
         return
             result/option/l/dc:ok
                 option/l/dc:some
                     concat l/dc: /head } encodeSrExprTokens? /val.
     if eq /k /ekMatch
-        const srExpr/scrut okOr? get /args u64:0 } error:parseFailure.
+        immu srExpr/scrut okOr? get /args u64:0 } error:parseFailure.
         let buf/l/dc/chunks bufNew l/dc: u64:8.
         bufPush /chunks l/dc: /dcBeginMatch }.
         bufPush /chunks encodeSrExprTokens? /scrut.
@@ -775,10 +775,10 @@ v/result/option/l/dc/tryEncodeStageRExprTokens srExpr/expr u8/k
 : Encodes bindings, calls, blocks, and control-flow expressions.
 : @dc l8590017808
 v/result/option/l/dc/tryEncodeControlExprTokens srExpr/expr u8/k
-    const l/srExpr/args field /expr args:.
-    const l/srType/types field /expr types:.
+    immu l/srExpr/args field /expr args:.
+    immu l/srType/types field /expr types:.
     if eq /k /ekValueRef
-        const option/srType/optTy get /types u64:0.
+        immu option/srType/optTy get /types u64:0.
         return
             result/option/l/dc:ok
                 option/l/dc:some
@@ -789,8 +789,8 @@ v/result/option/l/dc/tryEncodeControlExprTokens srExpr/expr u8/k
                             encodeSymTargetTokens? field /expr sym:
                         }.
     if eq /k /ekLet
-        const srType/ty okOr? get /types u64:0 } error:parseFailure.
-        const l/dc/initToks
+        immu srType/ty okOr? get /types u64:0 } error:parseFailure.
+        immu l/dc/initToks
             match get /args u64:0
                 case some srExpr/ie: encodeSrExprTokens? /ie.
                 case none: l/dc: /dcOptionalAbsent }.
@@ -805,8 +805,8 @@ v/result/option/l/dc/tryEncodeControlExprTokens srExpr/expr u8/k
                             /initToks
                         }.
     if eq /k /ekConst
-        const srType/ty okOr? get /types u64:0 } error:parseFailure.
-        const srExpr/val okOr? get /args u64:0 } error:parseFailure.
+        immu srType/ty okOr? get /types u64:0 } error:parseFailure.
+        immu srExpr/val okOr? get /args u64:0 } error:parseFailure.
         return
             result/option/l/dc:ok
                 option/l/dc:some
@@ -819,8 +819,8 @@ v/result/option/l/dc/tryEncodeControlExprTokens srExpr/expr u8/k
                             encodeSrExprTokens? /val
                         }.
     if eq /k /ekSet
-        const option/srType/optTy get /types u64:0.
-        const srExpr/val okOr? get /args u64:0 } error:parseFailure.
+        immu option/srType/optTy get /types u64:0.
+        immu srExpr/val okOr? get /args u64:0 } error:parseFailure.
         return
             result/option/l/dc:ok
                 option/l/dc:some
@@ -832,7 +832,7 @@ v/result/option/l/dc/tryEncodeControlExprTokens srExpr/expr u8/k
                             encodeSrExprTokens? /val
                         }.
     if eq /k /ekRoutineDecl
-        const srRoutineDecl/nr
+        immu srRoutineDecl/nr
             okOr?
                 get field /expr nestedRoutines: } u64:0
                 error:parseFailure.
@@ -840,7 +840,7 @@ v/result/option/l/dc/tryEncodeControlExprTokens srExpr/expr u8/k
             result/option/l/dc:ok
                 option/l/dc:some encodeRoutineTokens? /nr.
     if eq /k /ekAnonRoutine
-        const srAnonRoutine/ar
+        immu srAnonRoutine/ar
             okOr?
                 get field /expr anonRoutines: } u64:0
                 error:parseFailure.
@@ -851,7 +851,7 @@ v/result/option/l/dc/tryEncodeControlExprTokens srExpr/expr u8/k
         let buf/l/dc/chunks bufNew l/dc: wrapAdd len /args } u64:3.
         bufPush /chunks l/dc: /dcBeginRoutineCall }.
         if eq /k /ekInlineCall
-            const srAnonRoutine/ar
+            immu srAnonRoutine/ar
                 okOr?
                     get field /expr anonRoutines: } u64:0
                     error:parseFailure.
@@ -879,9 +879,9 @@ v/result/option/l/dc/tryEncodeControlExprTokens srExpr/expr u8/k
             result/option/l/dc:ok
                 option/l/dc:some joinTokenChunks bufFreeze /chunks.
     if eq /k /ekIf
-        const srExpr/c okOr? get /args u64:0 } error:parseFailure.
-        const srExpr/t okOr? get /args u64:1 } error:parseFailure.
-        const srExpr/e okOr? get /args u64:2 } error:parseFailure.
+        immu srExpr/c okOr? get /args u64:0 } error:parseFailure.
+        immu srExpr/t okOr? get /args u64:1 } error:parseFailure.
+        immu srExpr/e okOr? get /args u64:2 } error:parseFailure.
         return
             result/option/l/dc:ok
                 option/l/dc:some
@@ -893,8 +893,8 @@ v/result/option/l/dc/tryEncodeControlExprTokens srExpr/expr u8/k
                             encodeSrExprTokens? /e
                         }.
     if eq /k /ekWhile
-        const srExpr/c okOr? get /args u64:0 } error:parseFailure.
-        const srExpr/b okOr? get /args u64:1 } error:parseFailure.
+        immu srExpr/c okOr? get /args u64:0 } error:parseFailure.
+        immu srExpr/b okOr? get /args u64:1 } error:parseFailure.
         return
             result/option/l/dc:ok
                 option/l/dc:some
@@ -905,9 +905,9 @@ v/result/option/l/dc/tryEncodeControlExprTokens srExpr/expr u8/k
                             encodeSrExprTokens? /b
                         }.
     if eq /k /ekForEach
-        const srType/ety okOr? get /types u64:0 } error:parseFailure.
-        const srExpr/seq okOr? get /args u64:0 } error:parseFailure.
-        const srExpr/body okOr? get /args u64:1 } error:parseFailure.
+        immu srType/ety okOr? get /types u64:0 } error:parseFailure.
+        immu srExpr/seq okOr? get /args u64:0 } error:parseFailure.
+        immu srExpr/body okOr? get /args u64:1 } error:parseFailure.
         return
             result/option/l/dc:ok
                 option/l/dc:some
@@ -934,7 +934,7 @@ v/result/option/l/dc/tryEncodeControlExprTokens srExpr/expr u8/k
     if eq /k /ekNop
         return result/option/l/dc:ok option/l/dc:some l/dc: /dcNoOp }.
     if eq /k /ekReturn
-        const l/dc/valToks
+        immu l/dc/valToks
             match get /args u64:0
                 case some srExpr/rv: encodeSrExprTokens? /rv.
                 case none: l/dc: /dcOptionalAbsent }.
@@ -947,9 +947,9 @@ v/result/option/l/dc/tryEncodeControlExprTokens srExpr/expr u8/k
 : Encodes a `srExpr` node into its canonical Token Dc sequence.
 : @dc l8590017809
 pub v/result/l/dc/encodeSrExprTokens srExpr/expr
-    const u8/k field /expr kind:.
-    const l/srExpr/args field /expr args:.
-    const l/srType/types field /expr types:.
+    immu u8/k field /expr kind:.
+    immu l/srExpr/args field /expr args:.
+    immu l/srType/types field /expr types:.
     if eq /k /ekBool
         return result/l/dc:ok l/dc: dcBool field /expr boolVal: } } }.
     if eq /k /ekInt
@@ -958,7 +958,7 @@ pub v/result/l/dc/encodeSrExprTokens srExpr/expr
     if eq /k /ekBytes
         return result/l/dc:ok tokBinaryBytes field /expr bytesVal:.
     if eq /k /ekList
-        const srType/ety okOr? get /types u64:0 } error:parseFailure.
+        immu srType/ety okOr? get /types u64:0 } error:parseFailure.
         let buf/l/dc/chunks bufNew l/dc: wrapAdd len /args } u64:3.
         bufPush /chunks l/dc: /dcBeginStagelList }.
         bufPush /chunks encodeSrTypeDcTokens? /ety.
@@ -967,7 +967,7 @@ pub v/result/l/dc/encodeSrExprTokens srExpr/expr
         bufPush /chunks l/dc: /dcEndStagelList }.
         return result/l/dc:ok joinTokenChunks bufFreeze /chunks.
     if eq /k /ekTupleNew
-        const u64/n len /args.
+        immu u64/n len /args.
         let buf/l/dc/chunks
             bufNew l/dc: wrapAdd mul? /n u64:2 } u64:3.
         bufPush /chunks l/dc: /dcBeginTuple }.
@@ -976,7 +976,7 @@ pub v/result/l/dc/encodeSrExprTokens srExpr/expr
         while lt /i /n
             if gt /i u64:0
                 bufPush /chunks l/dc: /dcListElementSeparator }.
-            const srExpr/el okOr? get /args /i } error:parseFailure.
+            immu srExpr/el okOr? get /args /i } error:parseFailure.
             bufPush /chunks encodeSrExprTokens? /el.
             set /i wrapAdd /i u64:1.
         bufPush /chunks l/dc: /dcEndTuple }.
@@ -992,7 +992,7 @@ pub v/result/l/dc/encodeSrExprTokens srExpr/expr
         bufPush /chunks l/dc: /dcEndPositionalStructValue }.
         return result/l/dc:ok joinTokenChunks bufFreeze /chunks.
     if eq /k /ekField
-        const srExpr/base okOr? get /args u64:0 } error:parseFailure.
+        immu srExpr/base okOr? get /args u64:0 } error:parseFailure.
         return
             result/l/dc:ok
                 joinTokenChunks
@@ -1002,8 +1002,8 @@ pub v/result/l/dc/encodeSrExprTokens srExpr/expr
                         tokDcNumberU64 conv u64: field /expr auxU32:
                     }.
     if eq /k /ekWith
-        const srExpr/base okOr? get /args u64:0 } error:parseFailure.
-        const srExpr/val okOr? get /args u64:1 } error:parseFailure.
+        immu srExpr/base okOr? get /args u64:0 } error:parseFailure.
+        immu srExpr/val okOr? get /args u64:1 } error:parseFailure.
         return
             result/l/dc:ok
                 joinTokenChunks
@@ -1014,8 +1014,8 @@ pub v/result/l/dc/encodeSrExprTokens srExpr/expr
                         encodeSrExprTokens? /val
                     }.
     if eq /k /ekBufNew
-        const srType/ety okOr? get /types u64:0 } error:parseFailure.
-        const srExpr/cap okOr? get /args u64:0 } error:parseFailure.
+        immu srType/ety okOr? get /types u64:0 } error:parseFailure.
+        immu srExpr/cap okOr? get /args u64:0 } error:parseFailure.
         return
             result/l/dc:ok
                 joinTokenChunks
@@ -1025,21 +1025,21 @@ pub v/result/l/dc/encodeSrExprTokens srExpr/expr
                         encodeSrExprTokens? /cap
                     }.
     if eq /k /ekUnary
-        const u32/sid field /expr auxU32:.
+        immu u32/sid field /expr auxU32:.
         if isNone unaryKeywordFromSid /sid
             return result/l/dc:err error:parseFailure.
-        const srExpr/opnd okOr? get /args u64:0 } error:parseFailure.
+        immu srExpr/opnd okOr? get /args u64:0 } error:parseFailure.
         return
             result/l/dc:ok
                 concat
                     l/dc: dcShort /sid } }
                     encodeSrExprTokens? /opnd.
     if eq /k /ekBinary
-        const u32/sid field /expr auxU32:.
+        immu u32/sid field /expr auxU32:.
         if isNone binaryKeywordFromSid /sid
             return result/l/dc:err error:parseFailure.
-        const srExpr/lhs okOr? get /args u64:0 } error:parseFailure.
-        const srExpr/rhs okOr? get /args u64:1 } error:parseFailure.
+        immu srExpr/lhs okOr? get /args u64:0 } error:parseFailure.
+        immu srExpr/rhs okOr? get /args u64:1 } error:parseFailure.
         return
             result/l/dc:ok
                 joinTokenChunks
@@ -1049,12 +1049,12 @@ pub v/result/l/dc/encodeSrExprTokens srExpr/expr
                         encodeSrExprTokens? /rhs
                     }.
     if eq /k /ekTernary
-        const u32/sid field /expr auxU32:.
+        immu u32/sid field /expr auxU32:.
         if isNone ternaryKeywordFromSid /sid
             return result/l/dc:err error:parseFailure.
-        const srExpr/a0 okOr? get /args u64:0 } error:parseFailure.
-        const srExpr/a1 okOr? get /args u64:1 } error:parseFailure.
-        const srExpr/a2 okOr? get /args u64:2 } error:parseFailure.
+        immu srExpr/a0 okOr? get /args u64:0 } error:parseFailure.
+        immu srExpr/a1 okOr? get /args u64:1 } error:parseFailure.
+        immu srExpr/a2 okOr? get /args u64:2 } error:parseFailure.
         return
             result/l/dc:ok
                 joinTokenChunks
@@ -1065,15 +1065,15 @@ pub v/result/l/dc/encodeSrExprTokens srExpr/expr
                         encodeSrExprTokens? /a2
                     }.
     if or eq /k /ekConv } eq /k /ekBitcast
-        const dc/head
+        immu dc/head
             if eq /k /ekBitcast
                 /dcBitcastOp.
             elif ne field /expr auxU32: } u32:0
                 /dcTotalConvertOp.
             else
                 /dcConvertOp.
-        const srExpr/inner okOr? get /args u64:0 } error:parseFailure.
-        const srType/dst okOr? get /types u64:0 } error:parseFailure.
+        immu srExpr/inner okOr? get /args u64:0 } error:parseFailure.
+        immu srType/dst okOr? get /types u64:0 } error:parseFailure.
         return
             result/l/dc:ok
                 joinTokenChunks
@@ -1096,7 +1096,7 @@ v/result/l/dc/encodeTopDeclItemTokens srTopDecl/item
         case comment srComment/c:
             result/l/dc:ok encodeCommentTokens /c.
         case posStruct srPosStructDecl/s:
-            const l/srType/fields field /s fields:.
+            immu l/srType/fields field /s fields:.
             if eq len /fields } u64:0
                 return result/l/dc:err error:parseFailure.
             let buf/l/dc/chunks
@@ -1115,7 +1115,7 @@ v/result/l/dc/encodeTopDeclItemTokens srTopDecl/item
             bufPush /chunks l/dc: /dcEndPositionalStructDecl }.
             result/l/dc:ok joinTokenChunks bufFreeze /chunks.
         case topValue srTopValueDecl/v:
-            const dc/head
+            immu dc/head
                 if field /v isPub: } /dcDeclarePub /dcDeclareConst.
             result/l/dc:ok
                 joinTokenChunks
@@ -1143,7 +1143,7 @@ v/result/l/dc/encodeTopDeclItemTokens srTopDecl/item
                         encodeIdentTokens? field /b name:
                     }.
         case namedStruct srNamedStructDecl/s:
-            const l/srFieldDecl/fields field /s fields:.
+            immu l/srFieldDecl/fields field /s fields:.
             if eq len /fields } u64:0
                 return result/l/dc:err error:parseFailure.
             let buf/l/dc/chunks
@@ -1170,7 +1170,7 @@ v/result/l/dc/encodeTopDeclItemTokens srTopDecl/item
             bufPush /chunks l/dc: /dcEndNamedStructDecl }.
             result/l/dc:ok joinTokenChunks bufFreeze /chunks.
         case enumDecl srEnumDecl/e:
-            const l/srEnumVarDecl/vars field /e variants:.
+            immu l/srEnumVarDecl/vars field /e variants:.
             let buf/l/dc/chunks
                 bufNew l/dc: wrapAdd len /vars } u64:5.
             bufPush /chunks
@@ -1204,7 +1204,7 @@ pub v/result/l/dc/encodeTopDeclToDcTokens srTopDecl/decl
 : StageL 3 (`Dc 2192..2193`) Token Dc stream.
 : @dc l8590017812
 pub v/result/l/dc/encodeModuleToDcTokens srModule/m
-    const b/isSr field /m isStageR:.
+    immu b/isSr field /m isStageR:.
     if not /isSr
         foreach srTopDecl/item: field /m items:
             match /item
@@ -1212,8 +1212,8 @@ pub v/result/l/dc/encodeModuleToDcTokens srModule/m
                     if field /r isSlurpy:
                         return result/l/dc:err error:parseFailure.
                 else nop.
-    const dc/openDc if /isSr /dcBeginStagerModule /dcBeginModule.
-    const dc/closeDc if /isSr /dcEndStagerModule /dcEndModule.
+    immu dc/openDc if /isSr /dcBeginStagerModule /dcBeginModule.
+    immu dc/closeDc if /isSr /dcEndStagerModule /dcEndModule.
     let buf/l/dc/chunks bufNew l/dc: u64:16.
     bufPush /chunks l/dc: /openDc }.
     bufPush /chunks encodeCommentsList field /m leadingComments:.
@@ -1248,7 +1248,7 @@ v/b/checkEncodeDecodeRoundtrip
     test
         in
         out true
-    const l/dc/sample
+    immu l/dc/sample
         l/dc:
             /dcBeginStagerModule /dcNamespaceDecl /dcEm3ModulePath
             /dcBeginList /dcBeginTypeDef /dcTypeAny /dcEndTypeDef

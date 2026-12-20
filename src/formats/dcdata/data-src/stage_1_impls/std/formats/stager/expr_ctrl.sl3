@@ -56,7 +56,7 @@ use std/formats/stager/expr_state:
 : Converts inline `l/l/dcVal` body arguments into a wrapped block.
 : @dc l8590054194
 v/l/dcVal/wrapInlineBody l/l/dcVal/args
-    const buf/tup: b l/dcVal }/items
+    immu buf/tup: b l/dcVal }/items
         bufNew tup: b l/dcVal }: len /args.
     foreach l/dcVal/a: /args
         bufPush /items tupNew: isCollapsibleBlockExpr /a } /a }.
@@ -68,12 +68,12 @@ v/l/dcVal/wrapInlineBody l/l/dcVal/args
 v/srParseStep/stepIndentedIfLoop l/lexTok/tokens srState/cur
         u64/lineIndent u64/bodyCol u64/line u64/col b/enclosingIsVoid
         l/tup: l/dcVal l/dcVal }/clauses
-    const tup: b u8 u64 u64 l/u8 }/nx
+    immu tup: b u8 u64 u64 l/u8 }/nx
         peekSrElifOrElse /tokens field /cur u32:0 } /lineIndent.
     if not field /nx u32:0
         return srStepDone false l/dcVal: } /cur field /nx u32:4.
     if eq field /nx u32:1 } u8:1
-        const tup: b l/dcVal b dcVal u64 l/u8 }/pc
+        immu tup: b l/dcVal b dcVal u64 l/u8 }/pc
             consumeCommentsIndentedPast /tokens
                 field /cur u32:0
                 sub /lineIndent u64:1
@@ -84,9 +84,9 @@ v/srParseStep/stepIndentedIfLoop l/lexTok/tokens srState/cur
                     l/dcVal: }
                     with /cur u32:0 field /pc u32:4
                     field /pc u32:5.
-        const u64/elifLine field /nx u32:2.
-        const u64/elifCol field /nx u32:3.
-        const l/u64/so2 field /cur u32:4.
+        immu u64/elifLine field /nx u32:2.
+        immu u64/elifCol field /nx u32:3.
+        immu l/u64/so2 field /cur u32:4.
         return
             srStepNeedExpr
                 pushSrOpenCall
@@ -99,12 +99,12 @@ v/srParseStep/stepIndentedIfLoop l/lexTok/tokens srState/cur
                     /enclosingIsVoid false l/dcVal: } l/dcVal: } b""
                     /so2 /cur /clauses
                 }.
-    const tup: b u8 u64 u64 l/u8 }/nxElse
+    immu tup: b u8 u64 u64 l/u8 }/nxElse
         peekSrElifOrElse /tokens field /cur u32:0 } /lineIndent.
     if not field /nxElse u32:0
         return srStepDone false l/dcVal: } /cur field /nxElse u32:4.
     if eq field /nxElse u32:1 } u8:2
-        const tup: b l/dcVal b dcVal u64 l/u8 }/pc2
+        immu tup: b l/dcVal b dcVal u64 l/u8 }/pc2
             consumeCommentsIndentedPast /tokens
                 field /cur u32:0
                 sub /lineIndent u64:1
@@ -144,7 +144,7 @@ v/srParseStep/resumeIndentedIfAfterThen l/lexTok/tokens
                 l/dcVal: }
                 field /child u32:5
                 field /child u32:6.
-    const l/tup: l/dcVal l/dcVal }/clauses
+    immu l/tup: l/dcVal l/dcVal }/clauses
         l/tup: l/dcVal l/dcVal }:
             tupNew: field /sf u32:6 } field /child u32:3 } }
         }.
@@ -161,18 +161,18 @@ v/srParseStep/resumeIndentedIfAfterThen l/lexTok/tokens
 : @dc l8590054197
 v/srParseStep/resumeIndentedIfAfterElifCond srSavedFrame/sf
         srParseStep/child
-    const l/u64/so2 field /sf u32:9.
+    immu l/u64/so2 field /sf u32:9.
     if not field /child u32:1
         return
             srStepDone false
                 l/dcVal: }
                 restoreSrOpenCalls field /child u32:5 } /so2
                 field /child u32:6.
-    const u64/lineIndent field /sf u32:0.
-    const u64/bodyCol field /sf u32:1.
-    const u64/elifLine field /sf u32:2.
-    const u64/elifCol field /sf u32:3.
-    const b/enclosingIsVoid field /sf u32:4.
+    immu u64/lineIndent field /sf u32:0.
+    immu u64/bodyCol field /sf u32:1.
+    immu u64/elifLine field /sf u32:2.
+    immu u64/elifCol field /sf u32:3.
+    immu b/enclosingIsVoid field /sf u32:4.
     srStepNeedIndentedValOrBlock
         restoreSrOpenCalls field /child u32:5 } /so2
         /lineIndent
@@ -200,7 +200,7 @@ v/srParseStep/resumeIndentedIfAfterElifBody l/lexTok/tokens
                 l/dcVal: }
                 field /child u32:5
                 field /child u32:6.
-    const l/tup: l/dcVal l/dcVal }/clauses
+    immu l/tup: l/dcVal l/dcVal }/clauses
         concat
             field /sf u32:11
             l/tup: l/dcVal l/dcVal }:
@@ -236,7 +236,7 @@ v/srParseStep/stepInlineIfLoop l/lexTok/tokens srState/cur0
         l/u64/savedOpen l/u64/savedStops u64/contThresh u64/line
         u64/col b/enclosingIsVoid l/tup: l/dcVal l/dcVal }/inClauses
     let srState/cur /cur0.
-    const tup: b u8 u64 u64 l/u8 }/kw
+    immu tup: b u8 u64 u64 l/u8 }/kw
         peekSrElifOrElse /tokens field /cur u32:0 } u64:0.
     if not field /kw u32:0
         return
@@ -248,7 +248,7 @@ v/srParseStep/stepInlineIfLoop l/lexTok/tokens srState/cur0
                     /savedStops
                 field /kw u32:4.
     if and gt field /kw u32:1 } u8:0 } eq field /kw u32:2 } /line
-        const tup: b l/dcVal b dcVal u64 l/u8 }/pc3
+        immu tup: b l/dcVal b dcVal u64 l/u8 }/pc3
             consumeCommentsIndentedPast /tokens
                 field /cur u32:0
                 u64:0
@@ -266,7 +266,7 @@ v/srParseStep/stepInlineIfLoop l/lexTok/tokens srState/cur0
                     field /pc3 u32:5.
         set /cur with /cur u32:0 add field /pc3 u32:4 } u64:1.
         if eq field /kw u32:1 } u8:1
-            const l/u64/so3 field /cur u32:4.
+            immu l/u64/so3 field /cur u32:4.
             return
                 srStepNeedExpr
                     pushSrOpenCall /cur /line
@@ -287,8 +287,8 @@ v/srParseStep/stepInlineIfLoop l/lexTok/tokens srState/cur0
                     false l/dcVal: } l/dcVal: } b"" /savedOpen /cur
                     /inClauses
                 }.
-    const u64/clauseCount len /inClauses.
-    const tup: b u8 u64 l/u8 }/clClose
+    immu u64/clauseCount len /inClauses.
+    immu tup: b u8 u64 l/u8 }/clClose
         peekCallClose /tokens
             field /cur u32:0
             /line
@@ -372,9 +372,9 @@ v/srParseStep/stepInlineIfLoop l/lexTok/tokens srState/cur0
 : @dc l8590054201
 v/srParseStep/resumeInlineIfAfterThen l/lexTok/tokens srSavedFrame/sf
         srParseStep/child
-    const l/u64/savedOpen field /sf u32:9.
-    const srState/origSt field /sf u32:10.
-    const l/u64/savedStops field /origSt u32:5.
+    immu l/u64/savedOpen field /sf u32:9.
+    immu srState/origSt field /sf u32:10.
+    immu l/u64/savedStops field /origSt u32:5.
     if not field /child u32:1
         return
             srStepDone false
@@ -386,7 +386,7 @@ v/srParseStep/resumeInlineIfAfterThen l/lexTok/tokens srSavedFrame/sf
                     u32:5
                     /savedStops
                 field /child u32:6.
-    const l/tup: l/dcVal l/dcVal }/inClauses
+    immu l/tup: l/dcVal l/dcVal }/inClauses
         l/tup: l/dcVal l/dcVal }:
             tupNew: field /sf u32:6 } field /child u32:3 } }
         }.
@@ -404,10 +404,10 @@ v/srParseStep/resumeInlineIfAfterThen l/lexTok/tokens srSavedFrame/sf
 : @dc l8590054202
 v/srParseStep/resumeInlineIfAfterElifCond srSavedFrame/sf
         srParseStep/child
-    const l/u64/savedOpen field /sf u32:9.
-    const srState/origCur field /sf u32:10.
-    const l/u64/savedStops field /origCur u32:5.
-    const l/u64/so3 field /origCur u32:4.
+    immu l/u64/savedOpen field /sf u32:9.
+    immu srState/origCur field /sf u32:10.
+    immu l/u64/savedStops field /origCur u32:5.
+    immu l/u64/so3 field /origCur u32:4.
     if not field /child u32:1
         return
             srStepDone false
@@ -439,8 +439,8 @@ v/srParseStep/resumeInlineIfAfterElifCond srSavedFrame/sf
 : @dc l8590054203
 v/srParseStep/resumeInlineIfAfterElifBody l/lexTok/tokens
         srSavedFrame/sf srParseStep/child
-    const l/u64/savedOpen field /sf u32:9.
-    const l/u64/savedStops field field /sf u32:10 } u32:5.
+    immu l/u64/savedOpen field /sf u32:9.
+    immu l/u64/savedStops field field /sf u32:10 } u32:5.
     if not field /child u32:1
         return
             srStepDone false
@@ -452,7 +452,7 @@ v/srParseStep/resumeInlineIfAfterElifBody l/lexTok/tokens
                     u32:5
                     /savedStops
                 field /child u32:6.
-    const l/tup: l/dcVal l/dcVal }/inClauses
+    immu l/tup: l/dcVal l/dcVal }/inClauses
         concat
             field /sf u32:11
             l/tup: l/dcVal l/dcVal }:
@@ -472,14 +472,14 @@ v/srParseStep/resumeInlineIfAfterElifBody l/lexTok/tokens
 : @dc l8590054204
 v/srParseStep/resumeInlineIfAfterElseBody l/lexTok/tokens
         srSavedFrame/sf srParseStep/child
-    const l/u64/savedOpen field /sf u32:9.
+    immu l/u64/savedOpen field /sf u32:9.
     if not field /child u32:1
         return
             srStepDone false
                 l/dcVal: }
                 restoreSrOpenCalls field /child u32:5 } /savedOpen
                 field /child u32:6.
-    const tup: b srState l/u8 }/fin
+    immu tup: b srState l/u8 }/fin
         finishSrFixedCall /tokens
             field /child u32:5
             field /sf u32:1
@@ -501,13 +501,13 @@ v/srParseStep/resumeInlineIfAfterElseBody l/lexTok/tokens
 : @dc l8590017576
 pub v/srParseStep/parseSr3IfExpr l/lexTok/tokens srState/st
         u64/headTokIdx u64/line u64/col b/enclosingIsVoid
-    const l/u64/savedOpen field /st u32:4.
-    const tup: u64 u64 u64 }/ct
+    immu l/u64/savedOpen field /st u32:4.
+    immu tup: u64 u64 u64 }/ct
         computeCallContThreshold /tokens /savedOpen /headTokIdx /line.
-    const u64/lineIndent field /ct u32:0.
-    const u64/sameDepth field /ct u32:1.
-    const u64/contThresh field /ct u32:2.
-    const tup: b srState l/u8 }/chkC
+    immu u64/lineIndent field /ct u32:0.
+    immu u64/sameDepth field /ct u32:1.
+    immu u64/contThresh field /ct u32:2.
+    immu tup: b srState l/u8 }/chkC
         ensureSrOpenBeforeOperand /tokens
             pushSrOpenCall /st /line
             /line
@@ -536,25 +536,25 @@ pub v/srParseStep/parseSr3IfExpr l/lexTok/tokens srState/st
 : @dc l8590054205
 v/srParseStep/resumeIfAfterCond l/lexTok/tokens srSavedFrame/sf
         srParseStep/child
-    const l/u64/savedOpen field /sf u32:9.
+    immu l/u64/savedOpen field /sf u32:9.
     if not field /child u32:1
         return
             srStepDone false
                 l/dcVal: }
                 restoreSrOpenCalls field /child u32:5 } /savedOpen
                 field /child u32:6.
-    const srState/cur
+    immu srState/cur
         restoreSrOpenCalls field /child u32:5 } /savedOpen.
-    const u64/lineIndent field /sf u32:0.
-    const u64/sameDepth field /sf u32:1.
-    const u64/contThresh field /sf u32:2.
-    const u64/line field /sf u32:3.
-    const u64/col field field /sf u32:10 } u32:0.
-    const b/enclosingIsVoid field /sf u32:4.
-    const l/dcVal/condToks field /child u32:3.
-    const u64/condEndLine
+    immu u64/lineIndent field /sf u32:0.
+    immu u64/sameDepth field /sf u32:1.
+    immu u64/contThresh field /sf u32:2.
+    immu u64/line field /sf u32:3.
+    immu u64/col field field /sf u32:10 } u32:0.
+    immu b/enclosingIsVoid field /sf u32:4.
+    immu l/dcVal/condToks field /child u32:3.
+    immu u64/condEndLine
         field get /tokens sub field /cur u32:0 } u64:1 } } u32:5.
-    const u64/bodyCol add /lineIndent u64:4.
+    immu u64/bodyCol add /lineIndent u64:4.
     if
         and
             eq /sameDepth u64:0
@@ -576,9 +576,9 @@ v/srParseStep/resumeIfAfterCond l/lexTok/tokens srSavedFrame/sf
                     false /condToks l/dcVal: } b"" l/u64: } /cur
                     l/tup: l/dcVal l/dcVal }: }
                 }.
-    const l/u64/savedStops field /cur u32:5.
-    const srState/curOpen pushSrOpenCall /cur /line.
-    const tup: b srState l/u8 }/chkT
+    immu l/u64/savedStops field /cur u32:5.
+    immu srState/curOpen pushSrOpenCall /cur /line.
+    immu tup: b srState l/u8 }/chkT
         ensureSrOpenBeforeOperand /tokens
             /curOpen
             /line
@@ -592,7 +592,7 @@ v/srParseStep/resumeIfAfterCond l/lexTok/tokens srSavedFrame/sf
                 l/dcVal: }
                 restoreSrOpenCalls field /chkT u32:1 } /savedOpen
                 field /chkT u32:2.
-    const srState/nextSt
+    immu srState/nextSt
         with
             field /chkT u32:1
             u32:5
@@ -611,10 +611,10 @@ v/srParseStep/resumeIfAfterCond l/lexTok/tokens srSavedFrame/sf
 : @dc l8590017577
 pub v/srParseStep/parseSr3WhileExpr l/lexTok/tokens srState/st
         u64/headTokIdx u64/line u64/col b/enclosingIsVoid
-    const l/u64/savedOpen field /st u32:4.
-    const tup: u64 u64 u64 }/ct
+    immu l/u64/savedOpen field /st u32:4.
+    immu tup: u64 u64 u64 }/ct
         computeCallContThreshold /tokens /savedOpen /headTokIdx /line.
-    const tup: b srState l/u8 }/chk
+    immu tup: b srState l/u8 }/chk
         ensureSrOpenBeforeOperand /tokens
             pushSrOpenCall /st /line
             /line
@@ -646,24 +646,24 @@ pub v/srParseStep/parseSr3WhileExpr l/lexTok/tokens srState/st
 : @dc l8590054206
 v/srParseStep/resumeWhileAfterCond l/lexTok/tokens srSavedFrame/sf
         srParseStep/child
-    const l/u64/savedOpen field /sf u32:9.
+    immu l/u64/savedOpen field /sf u32:9.
     if not field /child u32:1
         return
             srStepDone false
                 l/dcVal: }
                 restoreSrOpenCalls field /child u32:5 } /savedOpen
                 field /child u32:6.
-    const srState/cur
+    immu srState/cur
         restoreSrOpenCalls field /child u32:5 } /savedOpen.
-    const u64/lineIndent field /sf u32:0.
-    const u64/sameDepth field /sf u32:1.
-    const u64/contThresh field /sf u32:2.
-    const u64/line field /sf u32:3.
-    const u64/col field field /sf u32:10 } u32:0.
-    const l/dcVal/condToks field /child u32:3.
-    const u64/condEndLine
+    immu u64/lineIndent field /sf u32:0.
+    immu u64/sameDepth field /sf u32:1.
+    immu u64/contThresh field /sf u32:2.
+    immu u64/line field /sf u32:3.
+    immu u64/col field field /sf u32:10 } u32:0.
+    immu l/dcVal/condToks field /child u32:3.
+    immu u64/condEndLine
         field get /tokens sub field /cur u32:0 } u64:1 } } u32:5.
-    const u64/bodyCol add /lineIndent u64:4.
+    immu u64/bodyCol add /lineIndent u64:4.
     if
         and
             eq /sameDepth u64:0
@@ -699,9 +699,9 @@ v/srParseStep/resumeWhileAfterCond l/lexTok/tokens srSavedFrame/sf
 : Resumes `while` after body (`frameKind = 20`).
 : @dc l8590054207
 v/srParseStep/resumeWhileAfterBody srSavedFrame/sf srParseStep/child
-    const b/isIndented field /sf u32:4.
-    const l/u64/savedOpen field /sf u32:9.
-    const l/dcVal/condToks field /sf u32:6.
+    immu b/isIndented field /sf u32:4.
+    immu l/u64/savedOpen field /sf u32:9.
+    immu l/dcVal/condToks field /sf u32:6.
     if /isIndented
         if not field /child u32:1
             return
@@ -716,12 +716,12 @@ v/srParseStep/resumeWhileAfterBody srSavedFrame/sf srParseStep/child
                     field /child u32:3
                 with field /child u32:5 } u32:6 true
                 b"".
-    const srState/done
+    immu srState/done
         restoreSrOpenCalls field /child u32:5 } /savedOpen.
     if not field /child u32:1
         return srStepDone false l/dcVal: } /done field /child u32:6.
-    const l/l/dcVal/args field /child u32:4.
-    const l/u8/aerr
+    immu l/l/dcVal/args field /child u32:4.
+    immu l/u8/aerr
         checkExactArity
             b"Inline 'while'"
             field /sf u32:0
@@ -741,10 +741,10 @@ v/srParseStep/resumeWhileAfterBody srSavedFrame/sf srParseStep/child
 : @dc l8590017578
 pub v/srParseStep/parseSr3ForEachExpr l/lexTok/tokens srState/st
         u64/headTokIdx u64/line u64/col b/enclosingIsVoid
-    const l/u64/savedOpen field /st u32:4.
-    const tup: u64 u64 u64 }/ct
+    immu l/u64/savedOpen field /st u32:4.
+    immu tup: u64 u64 u64 }/ct
         computeCallContThreshold /tokens /savedOpen /headTokIdx /line.
-    const tup: b l/dcVal l/u8 u64 l/u8 }/bn
+    immu tup: b l/dcVal l/u8 u64 l/u8 }/bn
         parseSr3ColonTypedName /tokens
             field /st u32:0
             field /st u32:7
@@ -755,9 +755,9 @@ pub v/srParseStep/parseSr3ForEachExpr l/lexTok/tokens srState/st
                 l/dcVal: }
                 with /st u32:0 field /bn u32:3
                 field /bn u32:4.
-    const u64/bindLine
+    immu u64/bindLine
         field get /tokens sub field /bn u32:3 } u64:1 } } u32:5.
-    const tup: b srState l/u8 }/chk
+    immu tup: b srState l/u8 }/chk
         ensureSrOpenBeforeOperand /tokens
             pushSrOpenCall
                 with /st u32:0 field /bn u32:3
@@ -773,7 +773,7 @@ pub v/srParseStep/parseSr3ForEachExpr l/lexTok/tokens srState/st
                 l/dcVal: }
                 restoreSrOpenCalls field /chk u32:1 } /savedOpen
                 field /chk u32:2.
-    const l/dcVal/headToks
+    immu l/dcVal/headToks
         concat
             concat l/dcVal: /dcForEach } field /bn u32:1
             tokIdent field /bn u32:2.
@@ -795,25 +795,24 @@ pub v/srParseStep/parseSr3ForEachExpr l/lexTok/tokens srState/st
 : @dc l8590054208
 v/srParseStep/resumeForEachAfterList l/lexTok/tokens srSavedFrame/sf
         srParseStep/child
-    const l/u64/savedOpen field /sf u32:9.
+    immu l/u64/savedOpen field /sf u32:9.
     if not field /child u32:1
         return
             srStepDone false
                 l/dcVal: }
                 restoreSrOpenCalls field /child u32:5 } /savedOpen
                 field /child u32:6.
-    const srState/cur
+    immu srState/cur
         restoreSrOpenCalls field /child u32:5 } /savedOpen.
-    const u64/lineIndent field /sf u32:0.
-    const u64/sameDepth field /sf u32:1.
-    const u64/contThresh field /sf u32:2.
-    const u64/line field /sf u32:3.
-    const u64/col field field /sf u32:10 } u32:0.
-    const l/dcVal/headToks
-        concat field /sf u32:6 } field /child u32:3.
-    const u64/listEndLine
+    immu u64/lineIndent field /sf u32:0.
+    immu u64/sameDepth field /sf u32:1.
+    immu u64/contThresh field /sf u32:2.
+    immu u64/line field /sf u32:3.
+    immu u64/col field field /sf u32:10 } u32:0.
+    immu l/dcVal/headToks concat field /sf u32:6 } field /child u32:3.
+    immu u64/listEndLine
         field get /tokens sub field /cur u32:0 } u64:1 } } u32:5.
-    const u64/bodyCol add /lineIndent u64:4.
+    immu u64/bodyCol add /lineIndent u64:4.
     if
         and
             eq /sameDepth u64:0
@@ -849,9 +848,9 @@ v/srParseStep/resumeForEachAfterList l/lexTok/tokens srSavedFrame/sf
 : Resumes `foreach` after body (`frameKind = 22`).
 : @dc l8590054209
 v/srParseStep/resumeForEachAfterBody srSavedFrame/sf srParseStep/child
-    const b/isIndented field /sf u32:4.
-    const l/u64/savedOpen field /sf u32:9.
-    const l/dcVal/headToks field /sf u32:6.
+    immu b/isIndented field /sf u32:4.
+    immu l/u64/savedOpen field /sf u32:9.
+    immu l/dcVal/headToks field /sf u32:6.
     if /isIndented
         if not field /child u32:1
             return
@@ -864,12 +863,12 @@ v/srParseStep/resumeForEachAfterBody srSavedFrame/sf srParseStep/child
                 concat /headToks field /child u32:3
                 with field /child u32:5 } u32:6 true
                 b"".
-    const srState/done
+    immu srState/done
         restoreSrOpenCalls field /child u32:5 } /savedOpen.
     if not field /child u32:1
         return srStepDone false l/dcVal: } /done field /child u32:6.
-    const l/l/dcVal/args field /child u32:4.
-    const l/u8/aerr
+    immu l/l/dcVal/args field /child u32:4.
+    immu l/u8/aerr
         checkExactArity
             b"Inline 'foreach'"
             field /sf u32:0
@@ -883,12 +882,12 @@ v/srParseStep/resumeForEachAfterBody srSavedFrame/sf srParseStep/child
 : Resumes void `return` args (`frameKind = 23`).
 : @dc l8590054210
 v/srParseStep/resumeReturnVoidArgs srSavedFrame/sf srParseStep/child
-    const l/u64/savedOpen field /sf u32:9.
-    const srState/done
+    immu l/u64/savedOpen field /sf u32:9.
+    immu srState/done
         restoreSrOpenCalls field /child u32:5 } /savedOpen.
     if not field /child u32:1
         return srStepDone false l/dcVal: } /done field /child u32:6.
-    const l/u8/aerr
+    immu l/u8/aerr
         checkExactArity
             b"Void 'return'"
             field /sf u32:0
@@ -919,13 +918,13 @@ v/srParseStep/resumeReturnBlock srParseStep/child
 : Resumes inline `return` args (`frameKind = 25`).
 : @dc l8590054212
 v/srParseStep/resumeReturnExprArgs srSavedFrame/sf srParseStep/child
-    const l/u64/savedOpen field /sf u32:9.
-    const srState/done
+    immu l/u64/savedOpen field /sf u32:9.
+    immu srState/done
         restoreSrOpenCalls field /child u32:5 } /savedOpen.
     if not field /child u32:1
         return srStepDone false l/dcVal: } /done field /child u32:6.
-    const l/l/dcVal/args field /child u32:4.
-    const l/u8/aerr
+    immu l/l/dcVal/args field /child u32:4.
+    immu l/u8/aerr
         checkExactArity
             b"'return'"
             field /sf u32:0
@@ -948,8 +947,8 @@ v/srParseStep/resumeRecArgs srSavedFrame/sf srParseStep/child
                 l/dcVal: }
                 field /child u32:5
                 field /child u32:6.
-    const l/l/dcVal/args field /child u32:4.
-    const l/u8/aerr
+    immu l/l/dcVal/args field /child u32:4.
+    immu l/u8/aerr
         checkExactArity
             b"'rec' call"
             field /sf u32:0
@@ -958,7 +957,7 @@ v/srParseStep/resumeRecArgs srSavedFrame/sf srParseStep/child
             len /args.
     if gt len /aerr } u64:0
         return srStepDone false l/dcVal: } field /child u32:5 } /aerr.
-    const buf/dcVal/out
+    immu buf/dcVal/out
         bufNew dcVal: add mul len /args } u64:4 } u64:3.
     bufPush /out /dcBeginRoutineCall.
     bufPush /out /dcEnclosingRoutine.
@@ -973,9 +972,9 @@ v/srParseStep/resumeRecArgs srSavedFrame/sf srParseStep/child
 v/tup: b srParseStep }/parseSr3ReturnOrRecExpr l/lexTok/tokens
         srState/st u64/headTokIdx l/u8/word u64/line u64/col
         b/enclosingIsVoid
-    const l/u64/savedOpen field /st u32:4.
+    immu l/u64/savedOpen field /st u32:4.
     if eq /word b"return"
-        const tup: u64 u64 u64 }/ct
+        immu tup: u64 u64 u64 }/ct
             computeCallContThreshold /tokens
                 /savedOpen
                 /headTokIdx
@@ -996,7 +995,7 @@ v/tup: b srParseStep }/parseSr3ReturnOrRecExpr l/lexTok/tokens
                             l/tup: l/dcVal l/dcVal }: }
                         }
                 }.
-        const u64/bodyCol add field /ct u32:0 } u64:4.
+        immu u64/bodyCol add field /ct u32:0 } u64:4.
         if
             and
                 eq field /ct u32:1 } u64:0
@@ -1033,7 +1032,7 @@ v/tup: b srParseStep }/parseSr3ReturnOrRecExpr l/lexTok/tokens
                     }
             }.
     if eq /word b"rec"
-        const l/u64/enc field /st u32:2.
+        immu l/u64/enc field /st u32:2.
         if eq len /enc } u64:0
             return
                 tupNew:
@@ -1051,7 +1050,7 @@ v/tup: b srParseStep }/parseSr3ReturnOrRecExpr l/lexTok/tokens
                                     b"routine body"
                             }
                 }.
-        const u64/arity get /enc sub len /enc } u64:1.
+        immu u64/arity get /enc sub len /enc } u64:1.
         return
             tupNew:
                 true
@@ -1072,9 +1071,9 @@ v/tup: b srParseStep }/parseSr3ReturnOrRecExpr l/lexTok/tokens
 : args (`frameKind = 27`, `b0 = isIndented`, `u2 = 0/1/2`).
 : @dc l8590054215
 v/srParseStep/resumeBindOrSetVal srSavedFrame/sf srParseStep/child
-    const b/isIndented field /sf u32:4.
-    const u64/mode field /sf u32:2.
-    const l/dcVal/headToks field /sf u32:6.
+    immu b/isIndented field /sf u32:4.
+    immu u64/mode field /sf u32:2.
+    immu l/dcVal/headToks field /sf u32:6.
     if /isIndented
         if not field /child u32:1
             return
@@ -1087,14 +1086,14 @@ v/srParseStep/resumeBindOrSetVal srSavedFrame/sf srParseStep/child
                 concat /headToks field /child u32:3
                 with field /child u32:5 } u32:6 true
                 b"".
-    const l/u64/savedOpen field /sf u32:9.
-    const u64/line field /sf u32:0.
-    const u64/col field /sf u32:1.
-    const srState/done
+    immu l/u64/savedOpen field /sf u32:9.
+    immu u64/line field /sf u32:0.
+    immu u64/col field /sf u32:1.
+    immu srState/done
         restoreSrOpenCalls field /child u32:5 } /savedOpen.
     if not field /child u32:1
         return srStepDone false l/dcVal: } /done field /child u32:6.
-    const l/l/dcVal/args field /child u32:4.
+    immu l/l/dcVal/args field /child u32:4.
     if eq /mode u64:0
         if gt len /args } u64:1
             return
@@ -1121,8 +1120,8 @@ v/srParseStep/resumeBindOrSetVal srSavedFrame/sf srParseStep/child
                 concat /headToks get /args u64:0
                 /done
                 b"".
-    const l/u8/lbl if eq /mode u64:1 } b"'const'" b"'set'".
-    const l/u8/aerr checkExactArity /lbl /line /col u64:1 len /args.
+    immu l/u8/lbl if eq /mode u64:1 } b"'const'" b"'set'".
+    immu l/u8/aerr checkExactArity /lbl /line /col u64:1 len /args.
     if gt len /aerr } u64:0
         return srStepDone false l/dcVal: } /done /aerr.
     srStepDone true concat /headToks get /args u64:0 } } /done b"".
@@ -1132,9 +1131,9 @@ v/srParseStep/resumeBindOrSetVal srSavedFrame/sf srParseStep/child
 v/tup: b srParseStep }/parseSr3LetOrConstExpr l/lexTok/tokens
         srState/st u64/headTokIdx l/u8/word u64/line u64/col
         b/enclosingIsVoid
-    const l/u64/savedOpen field /st u32:4.
+    immu l/u64/savedOpen field /st u32:4.
     if eq /word b"let"
-        const u64/p0 field /st u32:0.
+        immu u64/p0 field /st u32:0.
         if
             and
                 lt /p0 len /tokens
@@ -1143,7 +1142,7 @@ v/tup: b srParseStep }/parseSr3LetOrConstExpr l/lexTok/tokens
                     startsWithBytes
                         field get /tokens /p0 } u32:1
                         b"v//"
-            const l/u8/tw field get /tokens /p0 } u32:1.
+            immu l/u8/tw field get /tokens /p0 } u32:1.
             return
                 tupNew:
                     true
@@ -1160,12 +1159,12 @@ v/tup: b srParseStep }/parseSr3LetOrConstExpr l/lexTok/tokens
                                 fmtSpan /line /col
                             }
                 }.
-        const tup: u64 u64 u64 }/ct
+        immu tup: u64 u64 u64 }/ct
             computeCallContThreshold /tokens
                 /savedOpen
                 /headTokIdx
                 /line.
-        const tup: b l/dcVal l/u8 u64 u64 u64 l/u8 }/tn
+        immu tup: b l/dcVal l/u8 u64 u64 u64 l/u8 }/tn
             parseSr3TypedName /tokens
                 /p0
                 field /st u32:7
@@ -1179,14 +1178,14 @@ v/tup: b srParseStep }/parseSr3LetOrConstExpr l/lexTok/tokens
                         with /st u32:0 field /tn u32:5
                         field /tn u32:6
                 }.
-        const u64/nameEndLine
+        immu u64/nameEndLine
             field get /tokens sub field /tn u32:5 } u64:1 } } u32:5.
-        const u64/bodyCol add field /ct u32:0 } u64:4.
-        const l/dcVal/headToks
+        immu u64/bodyCol add field /ct u32:0 } u64:4.
+        immu l/dcVal/headToks
             concat
                 concat l/dcVal: /dcDeclareLet } field /tn u32:1
                 tokIdent field /tn u32:2.
-        const srState/stAfter with /st u32:0 field /tn u32:5.
+        immu srState/stAfter with /st u32:0 field /tn u32:5.
         if
             and
                 eq field /ct u32:1 } u64:0
@@ -1226,8 +1225,8 @@ v/tup: b srParseStep }/parseSr3LetOrConstExpr l/lexTok/tokens
                         l/tup: l/dcVal l/dcVal }: }
                     }
             }.
-    if or eq /word b"immu" } eq /word b"const"
-        const u64/p0 field /st u32:0.
+    if eq /word b"const"
+        immu u64/p0 field /st u32:0.
         if
             and
                 lt /p0 len /tokens
@@ -1254,12 +1253,56 @@ v/tup: b srParseStep }/parseSr3LetOrConstExpr l/lexTok/tokens
                                     b"t v//...' statement"
                             }
                 }.
-        const tup: u64 u64 u64 }/ct
+        return
+            tupNew:
+                true
+                srStepDone false
+                    l/dcVal: }
+                    /st
+                    implode
+                        b""
+                        l/l/u8:
+                            concat
+                                b"Local runtime-immutable"
+                                b" value bindings use "
+                            concat
+                                b"'immu TYPE//name EXPR',"
+                                b" not 'const', at "
+                            fmtSpan /line /col
+                        }
+            }.
+    if eq /word b"immu"
+        immu u64/p0 field /st u32:0.
+        if
+            and
+                lt /p0 len /tokens
+                and
+                    eq field get /tokens /p0 } u32:0 } /tokWord
+                    startsWithBytes
+                        field get /tokens /p0 } u32:1
+                        b"v//"
+            return
+                tupNew:
+                    true
+                    srStepDone false
+                        l/dcVal: }
+                        /st
+                        implode
+                            b""
+                            l/l/u8:
+                                concat
+                                    b"Nested routine declarat"
+                                    b"ions use 'const v//...'"
+                                b", not 'immu', at "
+                                fmtSpan /line /col
+                            }
+                }.
+        immu tup: u64 u64 u64 }/ct
             computeCallContThreshold /tokens
                 /savedOpen
                 /headTokIdx
                 /line.
-        const tup: b l/dcVal l/u8 u64 u64 u64 l/u8 }/tn
+        immu tup: b l/dcVal l/u8 u64 u64 u64 l/u8 }/tn
             parseSr3TypedName /tokens
                 /p0
                 field /st u32:7
@@ -1273,16 +1316,16 @@ v/tup: b srParseStep }/parseSr3LetOrConstExpr l/lexTok/tokens
                         with /st u32:0 field /tn u32:5
                         field /tn u32:6
                 }.
-        const u64/nameEndLine
+        immu u64/nameEndLine
             field get /tokens sub field /tn u32:5 } u64:1 } } u32:5.
-        const u64/bodyCol add field /ct u32:0 } u64:4.
-        const l/dcVal/headToks
+        immu u64/bodyCol add field /ct u32:0 } u64:4.
+        immu l/dcVal/headToks
             concat
                 concat
                     l/dcVal: /dcDeclareConst /dcOptionalAbsent }
                     field /tn u32:1
                 tokIdent field /tn u32:2.
-        const srState/stAfter with /st u32:0 field /tn u32:5.
+        immu srState/stAfter with /st u32:0 field /tn u32:5.
         if
             and
                 eq field /ct u32:1 } u64:0
@@ -1328,9 +1371,9 @@ v/tup: b srParseStep }/parseSr3LetOrConstExpr l/lexTok/tokens
 : @dc l8590054217
 v/tup: b srParseStep }/parseSr3SetOnlyExpr l/lexTok/tokens srState/st
         u64/headTokIdx l/u8/word u64/line u64/col b/enclosingIsVoid
-    const l/u64/savedOpen field /st u32:4.
+    immu l/u64/savedOpen field /st u32:4.
     if eq /word b"set"
-        const u64/p0 field /st u32:0.
+        immu u64/p0 field /st u32:0.
         if
             and
                 lt /p0 len /tokens
@@ -1354,12 +1397,12 @@ v/tup: b srParseStep }/parseSr3SetOnlyExpr l/lexTok/tokens srState/st
                                 fmtSpan /line /col
                             }
                 }.
-        const tup: u64 u64 u64 }/ct
+        immu tup: u64 u64 u64 }/ct
             computeCallContThreshold /tokens
                 /savedOpen
                 /headTokIdx
                 /line.
-        const tup: b l/dcVal l/u8 u64 l/u8 }/on
+        immu tup: b l/dcVal l/u8 u64 l/u8 }/on
             parseSr3OptTypedName /tokens
                 /p0
                 field /st u32:7
@@ -1373,14 +1416,14 @@ v/tup: b srParseStep }/parseSr3SetOnlyExpr l/lexTok/tokens srState/st
                         with /st u32:0 field /on u32:3
                         field /on u32:4
                 }.
-        const u64/nameEndLine
+        immu u64/nameEndLine
             field get /tokens sub field /on u32:3 } u64:1 } } u32:5.
-        const u64/bodyCol add field /ct u32:0 } u64:4.
-        const l/dcVal/headToks
+        immu u64/bodyCol add field /ct u32:0 } u64:4.
+        immu l/dcVal/headToks
             concat
                 concat l/dcVal: /dcAssignSet } field /on u32:1
                 tokIdent field /on u32:2.
-        const srState/stAfter with /st u32:0 field /on u32:3.
+        immu srState/stAfter with /st u32:0 field /on u32:3.
         if
             and
                 eq field /ct u32:1 } u64:0
@@ -1428,7 +1471,7 @@ v/tup: b srParseStep }/parseSr3SetOnlyExpr l/lexTok/tokens srState/st
 pub v/tup: b srParseStep }/parseSr3BindingOrControlExpr
         l/lexTok/tokens srState/st u64/headTokIdx l/u8/word u64/line
         u64/col b/enclosingIsVoid
-    const tup: b srParseStep }/rr
+    immu tup: b srParseStep }/rr
         parseSr3ReturnOrRecExpr /tokens
             /st
             /headTokIdx
@@ -1437,7 +1480,7 @@ pub v/tup: b srParseStep }/parseSr3BindingOrControlExpr
             /col
             /enclosingIsVoid.
     if field /rr u32:0 } return /rr.
-    const tup: b srParseStep }/lc
+    immu tup: b srParseStep }/lc
         parseSr3LetOrConstExpr /tokens
             /st
             /headTokIdx

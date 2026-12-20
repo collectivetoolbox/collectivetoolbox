@@ -118,7 +118,7 @@ pub v/srWorkspaceTypeDcs/buildWorkspaceTypeDcs
     let buf/srCanonTypeDcEntry/sbuf bufNew srCanonTypeDcEntry: u64:16.
     let buf/srCanonTypeDcEntry/nbuf bufNew srCanonTypeDcEntry: u64:16.
     foreach srValidatedModule/vm: field /workspace modules:
-        const option/s/nsKey field /vm namespaceKey:.
+        immu option/s/nsKey field /vm namespaceKey:.
         foreach srTopDecl/item: field field /vm module: } items:
             match /item
                 case posStruct srPosStructDecl/s:
@@ -186,7 +186,7 @@ pub v/srType/canonicalizeModuleType srValidatedModule/vm srType/ty
     let buf/srType/abuf bufNew srType: len field /ty args:.
     foreach srType/a: field /ty args:
         bufPush /abuf canonicalizeModuleType /vm /a.
-    const l/srType/cargs bufFreeze /abuf.
+    immu l/srType/cargs bufFreeze /abuf.
     match field /ty kind:
         case structRef srTypeRef/tr:
             match /tr
@@ -293,12 +293,12 @@ v/srType/mapCanonTypeRefsToDcs srType/ty
     foreach srType/a: field /ty args:
         bufPush /abuf
             mapCanonTypeRefsToDcs /a /allStructDcs /allNominalDcs.
-    const l/srType/margs bufFreeze /abuf.
+    immu l/srType/margs bufFreeze /abuf.
     match field /ty kind:
         case structRef srTypeRef/tr:
             match /tr
                 case canon srCanonTypeKey/ck:
-                    const srTypeRef/ntr
+                    immu srTypeRef/ntr
                         match lookupCanonTypeDc /allStructDcs /ck
                             case some dc/d: srTypeRef:dcId /d.
                             case none:
@@ -311,7 +311,7 @@ v/srType/mapCanonTypeRefsToDcs srType/ty
         case nominalRef srTypeRef/tr:
             match /tr
                 case canon srCanonTypeKey/nk:
-                    const srTypeRef/ntr
+                    immu srTypeRef/ntr
                         match lookupCanonTypeDc /allNominalDcs /nk
                             case some dc/d: srTypeRef:dcId /d.
                             case none:

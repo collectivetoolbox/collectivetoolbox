@@ -100,7 +100,7 @@ pub v/vNsExportsRes/mergeNsOverlay srNsExports/base srNsExports/newer
                         "'".
     let l/srRoutineExportEntry/mergedRoutines field /base routines:.
     foreach srRoutineExportEntry/nr: field /newer routines:
-        const s/rname field /nr name:.
+        immu s/rname field /nr name:.
         if
             or
                 exportsHasTypeName /base /rname
@@ -118,7 +118,7 @@ pub v/vNsExportsRes/mergeNsOverlay srNsExports/base srNsExports/newer
             if eq field /er name: } /rname
                 set /existingSigs field /er sigs:.
         foreach srRoutineSig/nsig: field /nr sigs:
-            const l/srType/nbridged
+            immu l/srType/nbridged
                 bridgeParamList field /nsig params:.
             foreach srRoutineSig/esig: /existingSigs
                 if ne field /esig isSlurpy: } field /nsig isSlurpy:
@@ -142,7 +142,7 @@ pub v/vNsExportsRes/mergeNsOverlay srNsExports/base srNsExports/newer
                                 "' across strata of '"
                                 /nsKey
                                 "'".
-                const l/srType/ebridged
+                immu l/srType/ebridged
                     bridgeParamList field /esig params:.
                 if
                     or

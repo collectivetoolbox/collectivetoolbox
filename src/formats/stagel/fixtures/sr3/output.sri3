@@ -81,7 +81,7 @@ V/RESULT/UN:D:N:C:/INLINEROUTINECALL UN:D:N:C:/N UN:D:N:C:/SEED
     V/VOID UN:D:N:C:/DELTA ::
             SET /ACC WRAPADD /ACC /DELTA.
         :: UN:D:N:C::N:F:.
-    CONST UN:D:N:C:/TOTAL
+    IMMU UN:D:N:C:/TOTAL
         V/RESULT/UN:D:N:C:/ UN:D:N:C:/REM UN:D:N:C:/CUR ::
                 IF EQ /REM UN:D:N:C::N:A:
                     RESULT/UN:D:N:C::OK /CUR.

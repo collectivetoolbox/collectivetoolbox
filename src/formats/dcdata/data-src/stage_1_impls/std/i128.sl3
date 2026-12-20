@@ -116,8 +116,8 @@ pub v/i128Val/from i64/x
             }
         in i64:5
         out structNew i128Val: u64:5 u64:0 }
-    const u64/lo bitcast u64: /x.
-    const u64/hi if lt /x i64:0 } u64:18446744073709551615 u64:0.
+    immu u64/lo bitcast u64: /x.
+    immu u64/hi if lt /x i64:0 } u64:18446744073709551615 u64:0.
     structNew i128Val: /lo /hi }.
 
 : Infallible widening `i32 -> i128Val`.
@@ -207,8 +207,8 @@ pub v/tup: b i64 u8 }/tryToI64 i128Val/x
         out tupNew: true i64:-9223372036854775808 u8:0 }
         in structNew i128Val: u64:9223372036854775808 u64:0 }
         out tupNew: false i64:0 u8:0 }
-    const i64/loSigned bitcast i64: field /x u32:0.
-    const u64/expectedHi
+    immu i64/loSigned bitcast i64: field /x u32:0.
+    immu u64/expectedHi
         if lt /loSigned i64:0 } u64:18446744073709551615 u64:0.
     if eq field /x u32:1 } /expectedHi
         tupNew: true /loSigned u8:0 }.
@@ -226,10 +226,10 @@ pub v/tup: b i32 u8 }/tryToI32 i128Val/x
         out tupNew: true i32:-2147483648 u8:0 }
         in structNew i128Val: u64:2147483648 u64:0 }
         out tupNew: false i32:0 u8:0 }
-    const tup: b i64 u8 }/asI64 tryToI64 /x.
+    immu tup: b i64 u8 }/asI64 tryToI64 /x.
     if not field /asI64 u32:0
         return tupNew: false i32:0 /errOverflow }.
-    const i64/v field /asI64 u32:1.
+    immu i64/v field /asI64 u32:1.
     if and ge /v i64:-2147483648 } le /v i64:2147483647
         tupNew: true conv i32: /v } u8:0 }.
     else
@@ -316,8 +316,8 @@ pub v/b/lt i128Val/a i128Val/b
                 u64:18446744073709551615 u64:9223372036854775807
             }
         out true
-    const i64/ahi bitcast i64: field /a u32:1.
-    const i64/bhi bitcast i64: field /b u32:1.
+    immu i64/ahi bitcast i64: field /a u32:1.
+    immu i64/bhi bitcast i64: field /b u32:1.
     if ne /ahi /bhi
         lt /ahi /bhi.
     else
@@ -458,10 +458,10 @@ pub v/b/canAdd i128Val/a i128Val/b
                 u64:18446744073709551615 u64:9223372036854775807
             }
         out true
-    const i128Val/sum wrapAdd /a /b.
-    const i64/shi bitcast i64: field /sum u32:1.
-    const i64/ahi bitcast i64: field /a u32:1.
-    const i64/bhi bitcast i64: field /b u32:1.
+    immu i128Val/sum wrapAdd /a /b.
+    immu i64/shi bitcast i64: field /sum u32:1.
+    immu i64/ahi bitcast i64: field /a u32:1.
+    immu i64/bhi bitcast i64: field /b u32:1.
     ge bitAnd bitXor /shi /ahi } bitXor /shi /bhi } } i64:0.
 
 : Predicate returning true iff signed `a - b` does not overflow
@@ -479,10 +479,10 @@ pub v/b/canSub i128Val/a i128Val/b
             }
             structNew i128Val: u64:0 u64:9223372036854775808 }
         out true
-    const i128Val/diff wrapSub /a /b.
-    const i64/dhi bitcast i64: field /diff u32:1.
-    const i64/ahi bitcast i64: field /a u32:1.
-    const i64/bhi bitcast i64: field /b u32:1.
+    immu i128Val/diff wrapSub /a /b.
+    immu i64/dhi bitcast i64: field /diff u32:1.
+    immu i64/ahi bitcast i64: field /a u32:1.
+    immu i64/bhi bitcast i64: field /b u32:1.
     ge bitAnd bitXor /ahi /bhi } bitXor /dhi /ahi } } i64:0.
 
 : Predicate returning true iff signed `a * b` does not overflow
@@ -505,10 +505,10 @@ pub v/b/canMul i128Val/a i128Val/b
             structNew i128Val: u64:0 u64:0 }
         out true
     if or eq /a /i128Zero } eq /b /i128Zero } } return true.
-    const u128Val/magA absU128 /a.
-    const u128Val/magB absU128 /b.
+    immu u128Val/magA absU128 /a.
+    immu u128Val/magB absU128 /b.
     if not u128CanMul /magA /magB } } return false.
-    const u128Val/prodMag u128WrapMul /magA /magB.
+    immu u128Val/prodMag u128WrapMul /magA /magB.
     if ne isNeg /a } isNeg /b
         u128Le /prodMag u128New u64:0 u64:9223372036854775808.
     else
@@ -618,10 +618,10 @@ pub v/tup: b i128Val u8 }/tryDiv i128Val/a i128Val/b
         return tupNew: false /i128Zero /errDivisionByZero }.
     if and eq /a /i128Min } eq /b /i128NegOne
         return tupNew: false /i128Zero /errOverflow }.
-    const tup: b u128Val u128Val u8 }/dm
+    immu tup: b u128Val u128Val u8 }/dm
         u128DivMod absU128 /a } absU128 /b.
-    const i128Val/qPos fromBits field /dm u32:1.
-    const i128Val/q
+    immu i128Val/qPos fromBits field /dm u32:1.
+    immu i128Val/q
         if ne isNeg /a } isNeg /b } } wrapNeg /qPos } /qPos.
     tupNew: true /q u8:0 }.
 
@@ -658,10 +658,10 @@ pub v/tup: b i128Val u8 }/tryTruncRem i128Val/a i128Val/b
         return tupNew: false /i128Zero /errDivisionByZero }.
     if and eq /a /i128Min } eq /b /i128NegOne
         return tupNew: true /i128Zero u8:0 }.
-    const tup: b u128Val u128Val u8 }/dm
+    immu tup: b u128Val u128Val u8 }/dm
         u128DivMod absU128 /a } absU128 /b.
-    const i128Val/rPos fromBits field /dm u32:2.
-    const i128Val/r if isNeg /a } wrapNeg /rPos } /rPos.
+    immu i128Val/rPos fromBits field /dm u32:2.
+    immu i128Val/r if isNeg /a } wrapNeg /rPos } /rPos.
     tupNew: true /r u8:0 }.
 
 : Total StageR 3 Euclidean `mod` on `i128Val` (`0 <= mod a b < |b|`;
@@ -703,9 +703,9 @@ pub v/tup: b i128Val u8 }/tryMod i128Val/a i128Val/b
                 }
                 u8:0
             }
-    const tup: b i128Val u8 }/trRes tryTruncRem /a /b.
+    immu tup: b i128Val u8 }/trRes tryTruncRem /a /b.
     if not field /trRes u32:0 } } return /trRes.
-    const i128Val/tr field /trRes u32:1.
+    immu i128Val/tr field /trRes u32:1.
     if not isNeg /tr
         tupNew: true /tr u8:0 }.
     elif not isNeg /b
@@ -805,9 +805,9 @@ pub v/tup: b i128Val u8 }/tryShr i128Val/a u32/cnt
     if ge /cnt u32:128
         return tupNew: false /i128Zero /errOverflow }.
     if eq /cnt u32:0 } return tupNew: true /a u8:0 }.
-    const u64/lo field /a u32:0.
-    const u64/hi field /a u32:1.
-    const i64/hiSigned bitcast i64: /hi.
+    immu u64/lo field /a u32:0.
+    immu u64/hi field /a u32:1.
+    immu i64/hiSigned bitcast i64: /hi.
     if lt /cnt u32:64
         tupNew:
             true
@@ -818,7 +818,7 @@ pub v/tup: b i128Val u8 }/tryShr i128Val/a u32/cnt
             u8:0
         }.
     else
-        const u64/signFill bitcast u64: shr /hiSigned u32:63.
+        immu u64/signFill bitcast u64: shr /hiSigned u32:63.
         if eq /cnt u32:64
             tupNew: true structNew i128Val: /hi /signFill } u8:0 }.
         else
@@ -880,7 +880,7 @@ pub v/i128Val/neg i128Val/a
             }
         in structNew i128Val: u64:0 u64:9223372036854775808 }
         out fault
-    const tup: b i128Val u8 }/r tryNeg /a.
+    immu tup: b i128Val u8 }/r tryNeg /a.
     if not field /r u32:0 } } fault field /r u32:1.
 
 : Checked StageL `add` on `i128Val`, faulting on overflow.
@@ -899,7 +899,7 @@ pub v/i128Val/add i128Val/a i128Val/b
             }
             structNew i128Val: u64:1 u64:0 }
         out fault
-    const tup: b i128Val u8 }/r tryAdd /a /b.
+    immu tup: b i128Val u8 }/r tryAdd /a /b.
     if not field /r u32:0 } } fault field /r u32:1.
 
 : Checked StageL `sub` on `i128Val`, faulting on overflow.
@@ -914,7 +914,7 @@ pub v/i128Val/sub i128Val/a i128Val/b
             structNew i128Val: u64:0 u64:9223372036854775808 }
             structNew i128Val: u64:1 u64:0 }
         out fault
-    const tup: b i128Val u8 }/r trySub /a /b.
+    immu tup: b i128Val u8 }/r trySub /a /b.
     if not field /r u32:0 } } fault field /r u32:1.
 
 : Checked StageL `mul` on `i128Val`, faulting on overflow.
@@ -935,7 +935,7 @@ pub v/i128Val/mul i128Val/a i128Val/b
                 u64:18446744073709551615 u64:18446744073709551615
             }
         out fault
-    const tup: b i128Val u8 }/r tryMul /a /b.
+    immu tup: b i128Val u8 }/r tryMul /a /b.
     if not field /r u32:0 } } fault field /r u32:1.
 
 : Checked StageL `div` on `i128Val`, faulting on division by zero or
@@ -963,7 +963,7 @@ pub v/i128Val/div i128Val/a i128Val/b
             structNew i128Val: u64:1 u64:0 }
             structNew i128Val: u64:0 u64:0 }
         out fault
-    const tup: b i128Val u8 }/r tryDiv /a /b.
+    immu tup: b i128Val u8 }/r tryDiv /a /b.
     if not field /r u32:0 } } fault field /r u32:1.
 
 : Checked StageL `rem` on `i128Val`, faulting on division by zero or
@@ -1008,7 +1008,7 @@ pub v/i128Val/truncRem i128Val/a i128Val/b
             structNew i128Val: u64:1 u64:0 }
             structNew i128Val: u64:0 u64:0 }
         out fault
-    const tup: b i128Val u8 }/r tryTruncRem /a /b.
+    immu tup: b i128Val u8 }/r tryTruncRem /a /b.
     if not field /r u32:0 } } fault field /r u32:1.
 
 : Checked StageL `mod` on `i128Val`, faulting on division by zero
@@ -1033,7 +1033,7 @@ pub v/i128Val/mod i128Val/a i128Val/b
             structNew i128Val: u64:1 u64:0 }
             structNew i128Val: u64:0 u64:0 }
         out fault
-    const tup: b i128Val u8 }/r tryMod /a /b.
+    immu tup: b i128Val u8 }/r tryMod /a /b.
     if not field /r u32:0 } } fault field /r u32:1.
 
 : Checked StageL `shl` on `i128Val`, faulting when `cnt >= 128`.
@@ -1044,7 +1044,7 @@ pub v/i128Val/shl i128Val/a u32/cnt
         out structNew i128Val: u64:0 u64:9223372036854775808 }
         in structNew i128Val: u64:1 u64:0 } u32:128
         out fault
-    const tup: b i128Val u8 }/r tryShl /a /cnt.
+    immu tup: b i128Val u8 }/r tryShl /a /cnt.
     if not field /r u32:0 } } fault field /r u32:1.
 
 : Checked StageL arithmetic `shr` on `i128Val`, faulting when `cnt >=
@@ -1059,5 +1059,5 @@ pub v/i128Val/shr i128Val/a u32/cnt
             }
         in structNew i128Val: u64:0 u64:9223372036854775808 } u32:128
         out fault
-    const tup: b i128Val u8 }/r tryShr /a /cnt.
+    immu tup: b i128Val u8 }/r tryShr /a /cnt.
     if not field /r u32:0 } } fault field /r u32:1.

@@ -1616,19 +1616,19 @@ enum jobMode:
     i32/boost.
 
 v/result/i32/evalJob jobSpec/spec jobMode/mode
-    const i32/base conv? i32: unwrap field /spec id:.
-    const i32/sum add? /base field /spec offset:.
+    immu i32/base conv? i32: unwrap field /spec id:.
+    immu i32/sum add? /base field /spec offset:.
     match /mode
         case echo: result/i32:ok /sum.
         case boost i32/k: add /sum /k.
 
 pub v/l/u8/step l/u8/input
-    const jobSpec/spec structNew jobSpec:
+    immu jobSpec/spec structNew jobSpec:
         offset: i32:-3
         id: wrap tagId: u32:40
     }.
-    const i32/score unwrapOr evalJob /spec jobMode:boost i32:5 } } i32:0.
-    const s/joined implode ":" explode "," "left,right".
+    immu i32/score unwrapOr evalJob /spec jobMode:boost i32:5 } } i32:0.
+    immu s/joined implode ":" explode "," "left,right".
     if and eq /score i32:42 } eq /joined "left:right"
         concat b"sr3:" /input.
     else

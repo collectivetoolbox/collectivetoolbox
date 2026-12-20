@@ -156,10 +156,10 @@ pub v/l/docBinding/pruneDocEnv l/docBinding/env u64/maxDepth
 : Scans to the closing token of a framed value expression.
 : @dc l8590004231
 pub v/optU128Step/scanFramedValueEnd l/dc/tokens u64/pos
-    const u64/n len /tokens.
+    immu u64/n len /tokens.
     if ge /pos /n } return optU128Step:none.
-    const dc/head dcAtOr /tokens /pos dc:0.
-    const u32/sid dcShortId /head.
+    immu dc/head dcAtOr /tokens /pos dc:0.
+    immu u32/sid dcShortId /head.
     if
         or
             eq /sid dcShortId /dcBooleanTrue
@@ -222,12 +222,12 @@ pub v/optU128Step/scanFramedValueEnd l/dc/tokens u64/pos
     let u64/depth u64:1.
     let u64/i wrapAdd /pos u64:1.
     while and lt /i /n } gt /depth u64:0
-        const u32/csid dcShortId dcAtOr /tokens /i dc:0.
+        immu u32/csid dcShortId dcAtOr /tokens /i dc:0.
         if
             or
                 eq /csid dcShortId /dcEscape
                 eq /csid dcShortId /dcQuoteFollowingDcAsAtom
-            const u64/i1 wrapAdd /i u64:1.
+            immu u64/i1 wrapAdd /i u64:1.
             if
                 and
                     eq /csid dcShortId /dcQuoteFollowingDcAsAtom
@@ -255,7 +255,7 @@ pub v/optU128Step/scanFramedValueEnd l/dc/tokens u64/pos
             let u64/li wrapAdd /i u64:1.
             let b/lclosed false.
             while lt /li /n
-                const u32/lsid dcShortId dcAtOr /tokens /li dc:0.
+                immu u32/lsid dcShortId dcAtOr /tokens /li dc:0.
                 if eq /lsid dcShortId /dcEscape
                     set /li wrapAdd /li u64:2.
                 elif eq /lsid dcShortId /dcEndLiteral
@@ -290,7 +290,7 @@ pub v/docValStepRes/evalDocBoundRefAt capClient/cli l/dc/tokens
         u64/pos u64/p b/allowOuterType l/docBinding/env
     let u64/ip skipAllComments /tokens wrapAdd /p u64:1.
     if and /allowOuterType lt /ip len /tokens
-        const dc/th dcAtOr /tokens /ip dc:0.
+        immu dc/th dcAtOr /tokens /ip dc:0.
         if eq dcShortId /th } dcShortId /dcBeginTypeDef
             match scanFramedValueEnd /tokens /ip
                 case some u128Step/ts:
@@ -302,7 +302,7 @@ pub v/docValStepRes/evalDocBoundRefAt capClient/cli l/dc/tokens
                     let u64/td u64:1.
                     set /ip wrapAdd /ip u64:1.
                     while and lt /ip len /tokens } } gt /td u64:0
-                        const u32/tsid
+                        immu u32/tsid
                             dcShortId dcAtOr /tokens /ip dc:0.
                         if eq /tsid dcShortId /dcEscape
                             set /ip wrapAdd /ip u64:2.
@@ -361,7 +361,7 @@ pub v/docValStepRes/evalDocBoundRefAt capClient/cli l/dc/tokens
 : @dc l8590005243
 pub v/capBoolRes/checkStreamExprRole capClient/cli dc/tok
     let capClient/curCli /cli.
-    const l/dc/roles
+    immu l/dc/roles
         l/dc:
             /dcReferenceBoundValue /dcReferenceNamedObject
             /dcEquivalentRepresentations
@@ -369,7 +369,7 @@ pub v/capBoolRes/checkStreamExprRole capClient/cli dc/tok
             /dcResolveToPin /dcConvertDcStringToWasm
         }.
     foreach dc/role: /roles
-        const capBoolRes/mr docTokMatchesRole /curCli /tok /role.
+        immu capBoolRes/mr docTokMatchesRole /curCli /tok /role.
         set /curCli field /mr cli:.
         if or not field /mr ok: } } field /mr val: } } return /mr.
     structNew capBoolRes:
@@ -397,19 +397,19 @@ pub v/docStreamRes/docStreamFail capClient/cli l/docBinding/env
 : @dc l8590005245
 pub v/docStreamRes/evalDocEscapeStepAt capClient/cli l/dc/tokens
         u32/sid u64/pos u64/n l/docBinding/env
-    const u64/p1 wrapAdd /pos u64:1.
+    immu u64/p1 wrapAdd /pos u64:1.
     if ge /p1 /n
         return
             docStreamFail /cli
                 /env
                 /pos
                 errRecord b"Dangling escape token in Dc document".
-    const dc/nx dcAtOr /tokens /p1 dc:0.
+    immu dc/nx dcAtOr /tokens /p1 dc:0.
     if
         and
             eq /sid dcShortId /dcQuoteFollowingDcAsAtom
             eq dcShortId /nx } dcShortId /dcEscape
-        const u64/p2 wrapAdd /pos u64:2.
+        immu u64/p2 wrapAdd /pos u64:2.
         if ge /p2 /n
             return
                 docStreamFail /cli
@@ -442,7 +442,7 @@ pub v/docStreamRes/evalDocEscapeStepAt capClient/cli l/dc/tokens
 : @dc l8590005246
 pub v/capBoolRes/rejectUnmatchedScopeCloser capClient/cli dc/tok
     let capClient/curCli /cli.
-    const capBoolRes/unexp236
+    immu capBoolRes/unexp236
         docTokMatchesRole /curCli /tok /dcEndDocument.
     set /curCli field /unexp236 cli:.
     if not field /unexp236 ok: } } return /unexp236.
@@ -460,7 +460,7 @@ pub v/capBoolRes/rejectUnmatchedScopeCloser capClient/cli dc/tok
                                 b" without match"
                             b"ing Dc 235"
             }.
-    const capBoolRes/unexp542
+    immu capBoolRes/unexp542
         docTokMatchesRole /curCli /tok /dcExitIdentifierScope.
     set /curCli field /unexp542 cli:.
     if not field /unexp542 ok: } } return /unexp542.
@@ -489,8 +489,7 @@ pub v/capBoolRes/rejectUnmatchedScopeCloser capClient/cli dc/tok
 : exported `step` routine emits `outDcs`.
 : @dc l8590013760
 pub v/l/dc/buildStaticOutputStageR3Module l/dc/outDcs
-    const l/u8/outBytes
-        encodeDcStream escapeDcsForMixedOutput /outDcs.
+    immu l/u8/outBytes encodeDcStream escapeDcsForMixedOutput /outDcs.
     let buf/dc/out bufNew dc: wrapAdd len /outDcs } u64:32.
     bufPush /out /dcBeginStagerModule.
     bufPush /out /dcOptionalAbsent.
@@ -534,7 +533,7 @@ pub v/tup: capClient capCallRes b }/delegatePinnedOrBootDc2608
     if field /outerCli hasPinOverride:
         set /outerMax field /outerCli pinOverride:.
     else
-        const capU128ListRes/wm queryWatermark /outerCli.
+        immu capU128ListRes/wm queryWatermark /outerCli.
         set /outerCli field /wm cli:.
         if and field /wm ok: } gt len field /wm ids: } } u64:0
             : Reason for fallback: u128:0 is the absent-watermark
@@ -547,7 +546,7 @@ pub v/tup: capClient capCallRes b }/delegatePinnedOrBootDc2608
             and
                 gt /outerMax u128:0
                 ge field /pinnedCli pinOverride: } /outerMax
-        const capClient/sameCli
+        immu capClient/sameCli
             mergePinnedClientCache /outerCli /pinnedCli.
         return
             tupNew:
@@ -559,13 +558,13 @@ pub v/tup: capClient capCallRes b }/delegatePinnedOrBootDc2608
                 }
                 false
             }.
-    const capOptNodeRes/sl2608
+    immu capOptNodeRes/sl2608
         resolveStageLOrRDecomp /pinnedCli
             /dcConvertDcStringToWasm
             true.
     set /pinnedCli field /sl2608 cli:.
     if eq field /sl2608 tag: } u8:2
-        const capClient/mCli
+        immu capClient/mCli
             mergePinnedClientCache /outerCli /pinnedCli.
         return
             tupNew:
@@ -581,15 +580,15 @@ pub v/tup: capClient capCallRes b }/delegatePinnedOrBootDc2608
         or
             eq field /sl2608 tag: } u8:1
             ge field /pinnedCli pinOverride: } u128:8589993123
-        const tup: capRawBytesRes u8 l/convStep }/p2608
+        immu tup: capRawBytesRes u8 l/convStep }/p2608
             compileGraphRoutineWasm /pinnedCli
                 /dcConvertDcStringToWasm
                 l/convStep: }
                 l/convStep: }.
-        const capRawBytesRes/compRaw field /p2608 u32:0.
+        immu capRawBytesRes/compRaw field /p2608 u32:0.
         set /pinnedCli field /compRaw cli:.
         if eq field /p2608 u32:1 } u8:2
-            const capClient/mCli
+            immu capClient/mCli
                 mergePinnedClientCache /outerCli /pinnedCli.
             return
                 tupNew:
@@ -602,31 +601,31 @@ pub v/tup: capClient capCallRes b }/delegatePinnedOrBootDc2608
                     true
                 }.
         if eq field /p2608 u32:1 } u8:1
-            const capCallRes/pRun
+            immu capCallRes/pRun
                 execPureWasmBytesStep /pinnedCli
                     field /compRaw rawBytes:
                     /canonCall.
-            const capClient/mCli
+            immu capClient/mCli
                 mergePinnedClientCache /outerCli field /pRun cli:.
             return tupNew: /mCli with /pRun cli: /mCli } true }.
-    const u128/floorPin preDc2608BootstrapPinNodeId.
+    immu u128/floorPin preDc2608BootstrapPinNodeId.
     if gt /outerMax /floorPin
-        const tup: capClient b l/dc }/bpr
+        immu tup: capClient b l/dc }/bpr
             pinClientTo /outerCli /floorPin.
         set /outerCli
             mergePinnedClientCache /outerCli field /bpr u32:0.
         if field /bpr u32:1
             let capClient/bootCli field /bpr u32:0.
-            const tup: capRawBytesRes u8 l/convStep }/b2608
+            immu tup: capRawBytesRes u8 l/convStep }/b2608
                 compileGraphRoutineWasm /bootCli
                     /dcConvertDcStringToWasm
                     l/convStep: }
                     l/convStep: }.
-            const capRawBytesRes/bRaw field /b2608 u32:0.
+            immu capRawBytesRes/bRaw field /b2608 u32:0.
             set /bootCli field /bRaw cli:.
             set /outerCli mergePinnedClientCache /outerCli /bootCli.
             if eq field /b2608 u32:1 } u8:2
-                const capClient/mCli
+                immu capClient/mCli
                     mergePinnedClientCache /outerCli /pinnedCli.
                 return
                     tupNew:
@@ -639,14 +638,14 @@ pub v/tup: capClient capCallRes b }/delegatePinnedOrBootDc2608
                         true
                     }.
             if eq field /b2608 u32:1 } u8:1
-                const capCallRes/bRun
+                immu capCallRes/bRun
                     execPureWasmBytesStep /pinnedCli
                         field /bRaw rawBytes:
                         /canonCall.
-                const capClient/mCli
+                immu capClient/mCli
                     mergePinnedClientCache /outerCli field /bRun cli:.
                 return tupNew: /mCli with /bRun cli: /mCli } true }.
-    const capClient/mCli mergePinnedClientCache /outerCli /pinnedCli.
+    immu capClient/mCli mergePinnedClientCache /outerCli /pinnedCli.
     tupNew:
         /mCli
         structNew capCallRes: cli: /mCli ok: true payload: l/dc: } }

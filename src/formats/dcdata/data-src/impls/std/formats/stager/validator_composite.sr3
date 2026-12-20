@@ -66,14 +66,14 @@ pub v/vExprCheckRes/checkCallExpr srModValState/initVst
     let srModValState/vst /initVst.
     let srFlowState/flow /initFlow.
     let srBodyCtx/ctx /initCtx.
-    const srModuleSymReg/reg field /vst reg:.
-    const b/isSr field /reg isStageR:.
-    const srSpan/sp field /expr span:.
+    immu srModuleSymReg/reg field /vst reg:.
+    immu b/isSr field /reg isStageR:.
+    immu srSpan/sp field /expr span:.
     let buf/srType/atys bufNew srType: len field /expr args:.
     let s/argErr "".
     let u64/ai u64:0.
     foreach srExprCheckOk/aok: /argOks
-        const srSpan/asp
+        immu srSpan/asp
             match get field /expr args: } /ai
                 case some srExpr/ae: field /ae span:.
                 case none: /sp.
@@ -90,7 +90,7 @@ pub v/vExprCheckRes/checkCallExpr srModValState/initVst
         set /flow field /aok flow:.
         set /ctx field /aok ctx:.
         bufPush /atys field /aok ty:.
-    const l/srType/argTys bufFreeze /atys.
+    immu l/srType/argTys bufFreeze /atys.
     if gt byteLen /argErr } u64:0 } return vExprCheckRes:err /argErr.
     match field /expr sym:
         case ident s/name:
@@ -150,7 +150,7 @@ pub v/vExprCheckRes/checkCallExpr srModValState/initVst
                         /sp.
         case dcId dc/d:
             if isEnclosingRoutineTokenDc /d
-                const srRoutineSig/ssig
+                immu srRoutineSig/ssig
                     match field /ctx selfRoutineSig:
                         case some srRoutineSig/s: /s.
                         case none:
@@ -163,7 +163,7 @@ pub v/vExprCheckRes/checkCallExpr srModValState/initVst
                                                 "ed inside routin"
                                                 "e at "
                                         formatSpan /sp.
-                const s/sname
+                immu s/sname
                     match field /ctx selfRoutineName:
                         case some s/n: /n.
                         case none: "".
@@ -186,13 +186,13 @@ pub v/vExprCheckRes/checkCallExpr srModValState/initVst
                         /sp
                     case err s/e: return vExprCheckRes:err /e.
                     case ok: nop.
-                const srResolvedCall/rc
+                immu srResolvedCall/rc
                     structNew srResolvedCall:
                         namespace: option/s:none
                         routineName: /sname
                         sig: /ssig
                     }.
-                const srModValState/nvst
+                immu srModValState/nvst
                     with /vst resolvedCalls:
                         concat
                             field /vst resolvedCalls:
@@ -217,7 +217,7 @@ pub v/vExprCheckRes/checkCallExpr srModValState/initVst
                             "Unresolved Dc routine call at "
                             formatSpan /sp.
                 case some srResolvedCall/rc:
-                    const srRoutineSig/rsig field /rc sig:.
+                    immu srRoutineSig/rsig field /rc sig:.
                     if
                         and
                             field /reg forbidSlInternal:
@@ -250,7 +250,7 @@ pub v/vExprCheckRes/checkCallExpr srModValState/initVst
                             /sp
                         case err s/e: return vExprCheckRes:err /e.
                         case ok: nop.
-                    const srModValState/nvst
+                    immu srModValState/nvst
                         with /vst resolvedCalls:
                             concat
                                 field /vst resolvedCalls:
@@ -276,21 +276,21 @@ pub v/vExprCheckRes/checkCallExpr srModValState/initVst
 pub v/option/vExprCheckRes/tryCheckCompositeExpr srModValState/initVst
         srFlowState/initFlow srBodyCtx/initCtx srExpr/expr
         l/srExprCheckOk/argOks
-    const u8/k field /expr kind:.
-    const srSpan/sp field /expr span:.
-    const srModuleSymReg/reg field /initVst reg:.
-    const b/isSr field /reg isStageR:.
-    const srType/neverTy mkPrimType srTypeKind:primNever.
-    const srType/voidTy mkPrimType srTypeKind:primVoid.
+    immu u8/k field /expr kind:.
+    immu srSpan/sp field /expr span:.
+    immu srModuleSymReg/reg field /initVst reg:.
+    immu b/isSr field /reg isStageR:.
+    immu srType/neverTy mkPrimType srTypeKind:primNever.
+    immu srType/voidTy mkPrimType srTypeKind:primVoid.
     if eq /k /ekList
-        const srType/rawEl
+        immu srType/rawEl
             match get field /expr types: } u64:0
                 case some srType/t: /t.
                 case none:
                     return
                         option/vExprCheckRes:some
                             vExprCheckRes:err "Malformed list".
-        const srType/canonEl
+        immu srType/canonEl
             match
                 checkAndCanonicalizeType /reg
                     /rawEl
@@ -325,7 +325,7 @@ pub v/option/vExprCheckRes/tryCheckCompositeExpr srModValState/initVst
         let srBodyCtx/ctx /initCtx.
         let u64/ei u64:0.
         foreach srExprCheckOk/eok: /argOks
-            const srSpan/esp
+            immu srSpan/esp
                 match get field /expr args: } /ei
                     case some srExpr/el: field /el span:.
                     case none: /sp.
@@ -371,7 +371,7 @@ pub v/option/vExprCheckRes/tryCheckCompositeExpr srModValState/initVst
         let s/tErr "".
         let u64/ti u64:0.
         foreach srExprCheckOk/eok: /argOks
-            const srSpan/esp
+            immu srSpan/esp
                 match get field /expr args: } /ti
                     case some srExpr/el: field /el span:.
                     case none: /sp.
@@ -395,10 +395,10 @@ pub v/option/vExprCheckRes/tryCheckCompositeExpr srModValState/initVst
             set /flow field /eok flow:.
             set /ctx field /eok ctx:.
             bufPush /sbuf field /eok ty:.
-        const l/srType/slots bufFreeze /sbuf.
+        immu l/srType/slots bufFreeze /sbuf.
         if gt byteLen /tErr } u64:0
             return option/vExprCheckRes:some vExprCheckRes:err /tErr.
-        const srType/tty
+        immu srType/tty
             if /anyNever
                 /neverTy.
             else
@@ -425,13 +425,13 @@ pub v/option/vExprCheckRes/tryCheckCompositeExpr srModValState/initVst
                                 "Positional 'structNew' f"
                                 "orbidden in StageR 3 at "
                             formatSpan /sp.
-        const option/srCanonTypeKey/optK
+        immu option/srCanonTypeKey/optK
             match field /expr sym:
                 case ident s/n:
                     lookupLocalTypeKey field /reg localStructs: } /n.
                 case dcId dc/d:
                     lookupDcTypeKey field /reg dcStructs: } /d.
-        const srCanonTypeKey/ck
+        immu srCanonTypeKey/ck
             match /optK
                 case some srCanonTypeKey/k0: /k0.
                 case none:
@@ -441,7 +441,7 @@ pub v/option/vExprCheckRes/tryCheckCompositeExpr srModValState/initVst
                                 cat
                                     "Unknown struct at "
                                     formatSpan /sp.
-        const srPosStructDef/sd
+        immu srPosStructDef/sd
             match findPosStructDef field /reg structDefs: } /ck
                 case some srPosStructDef/d0: /d0.
                 case none:
@@ -463,11 +463,11 @@ pub v/option/vExprCheckRes/tryCheckCompositeExpr srModValState/initVst
         let srBodyCtx/ctx /initCtx.
         let u64/fi u64:0.
         while lt /fi len field /sd fields:
-            const srExpr/fa
+            immu srExpr/fa
                 match get field /expr args: } /fi
                     case some srExpr/e: /e.
                     case none: break.
-            const srType/fty
+            immu srType/fty
                 match get field /sd fields: } /fi
                     case some srType/t: /t.
                     case none: break.
@@ -519,17 +519,17 @@ pub v/option/vExprCheckRes/tryCheckCompositeExpr srModValState/initVst
 v/option/vExprCheckRes/tryCheckNamedStructOrEnumExpr
         srModValState/initVst srFlowState/initFlow srBodyCtx/initCtx
         srExpr/expr l/srExprCheckOk/argOks
-    const u8/k field /expr kind:.
-    const srSpan/sp field /expr span:.
-    const srModuleSymReg/reg field /initVst reg:.
-    const b/isSr field /reg isStageR:.
+    immu u8/k field /expr kind:.
+    immu srSpan/sp field /expr span:.
+    immu srModuleSymReg/reg field /initVst reg:.
+    immu b/isSr field /reg isStageR:.
     if eq /k /ekNamedStructNew
         if not /isSr
             return
                 option/vExprCheckRes:some
                     vExprCheckRes:err
                         "StageR 'structNew' forbidden in StageL".
-        const srNamedStructDef/nsd
+        immu srNamedStructDef/nsd
             match resolveNamedStructTarget /reg field /expr sym:
                 case some srNamedStructDef/d0: /d0.
                 case none:
@@ -549,7 +549,7 @@ v/option/vExprCheckRes/tryCheckNamedStructOrEnumExpr
         let l/s/seenF l/s: }.
         let u64/fiIdx u64:0.
         foreach srFieldInit/fi: field /expr fields:
-            const s/fn field /fi name:.
+            immu s/fn field /fi name:.
             foreach s/sf: /seenF
                 if eq /sf /fn
                     return
@@ -565,7 +565,7 @@ v/option/vExprCheckRes/tryCheckNamedStructOrEnumExpr
             foreach srNamedFieldDef/nf: field /nsd fields:
                 if eq field /nf name: } /fn
                     set /expF option/srType:some field /nf ty:.
-            const srType/expectedF
+            immu srType/expectedF
                 match /expF
                     case some srType/t: /t.
                     case none:
@@ -620,7 +620,7 @@ v/option/vExprCheckRes/tryCheckNamedStructOrEnumExpr
                             field /nsd originalName:
                             "' at "
                             formatSpan /sp.
-        const srCanonTypeKey/ck
+        immu srCanonTypeKey/ck
             structNew srCanonTypeKey:
                 namespace: field /nsd namespace:
                 name: field /nsd originalName:
@@ -646,11 +646,11 @@ v/option/vExprCheckRes/tryCheckNamedStructOrEnumExpr
                 option/vExprCheckRes:some
                     vExprCheckRes:err
                         "StageR enum constructor forbidden in StageL".
-        const srTypeRef/rawRef
+        immu srTypeRef/rawRef
             match field /expr sym:
                 case ident s/n: srTypeRef:ident /n.
                 case dcId dc/d: srTypeRef:dcId /d.
-        const srType/canonEnum
+        immu srType/canonEnum
             match
                 canonicalizeSrType
                     structNew srType:
@@ -664,7 +664,7 @@ v/option/vExprCheckRes/tryCheckNamedStructOrEnumExpr
                     return
                         option/vExprCheckRes:some
                             vExprCheckRes:err /e.
-        const srCanonTypeKey/ck
+        immu srCanonTypeKey/ck
             match field /canonEnum kind:
                 case nominalRef srTypeRef/tr:
                     match /tr
@@ -681,7 +681,7 @@ v/option/vExprCheckRes/tryCheckNamedStructOrEnumExpr
                                 cat
                                     "Expected 'enum' type at "
                                     formatSpan /sp.
-        const srEnumDef/ed
+        immu srEnumDef/ed
             match findEnumDef field /reg enums: } /ck
                 case some srEnumDef/d0: /d0.
                 case none:
@@ -693,12 +693,12 @@ v/option/vExprCheckRes/tryCheckNamedStructOrEnumExpr
                                     field /ck name:
                                     "' is not an 'enum' at "
                                     formatSpan /sp.
-        const s/vname field /expr strVal:.
+        immu s/vname field /expr strVal:.
         let option/srEnumVarDef/vopt option/srEnumVarDef:none.
         foreach srEnumVarDef/vd: field /ed variants:
             if eq field /vd name: } /vname
                 set /vopt option/srEnumVarDef:some /vd.
-        const srEnumVarDef/vdef
+        immu srEnumVarDef/vdef
             match /vopt
                 case some srEnumVarDef/vd: /vd.
                 case none:
@@ -730,7 +730,7 @@ v/option/vExprCheckRes/tryCheckNamedStructOrEnumExpr
                                         "' requires payload at "
                                         formatSpan /sp.
                     case some srExpr/_pe:
-                        const srExprCheckOk/pok
+                        immu srExprCheckOk/pok
                             match get /argOks u64:0
                                 case some srExprCheckOk/o: /o.
                                 case none:
@@ -801,19 +801,19 @@ v/option/vExprCheckRes/tryCheckNamedStructOrEnumExpr
 pub v/option/vExprCheckRes/tryCheckWrapperOrProjExpr
         srModValState/initVst srFlowState/initFlow srBodyCtx/initCtx
         srExpr/expr l/srExprCheckOk/argOks
-    const u8/k field /expr kind:.
-    const srSpan/sp field /expr span:.
-    const srModuleSymReg/reg field /initVst reg:.
-    const b/isSr field /reg isStageR:.
-    const srType/neverTy mkPrimType srTypeKind:primNever.
-    const srType/voidTy mkPrimType srTypeKind:primVoid.
+    immu u8/k field /expr kind:.
+    immu srSpan/sp field /expr span:.
+    immu srModuleSymReg/reg field /initVst reg:.
+    immu b/isSr field /reg isStageR:.
+    immu srType/neverTy mkPrimType srTypeKind:primNever.
+    immu srType/voidTy mkPrimType srTypeKind:primVoid.
     if eq /k /ekOptionNone
         if not /isSr
             return
                 option/vExprCheckRes:some
                     vExprCheckRes:err
                         "StageR option forbidden in StageL".
-        const srType/rawIn
+        immu srType/rawIn
             match get field /expr types: } u64:0
                 case some srType/t: /t.
                 case none:
@@ -860,15 +860,15 @@ pub v/option/vExprCheckRes/tryCheckWrapperOrProjExpr
                 option/vExprCheckRes:some
                     vExprCheckRes:err
                         "StageR wrapper forbidden in StageL".
-        const srType/rawIn
+        immu srType/rawIn
             match get field /expr types: } u64:0
                 case some srType/t: /t.
                 case none:
                     return
                         option/vExprCheckRes:some
                             vExprCheckRes:err "Malformed wrapper".
-        const b/allowVoid ne /k /ekOptionSome.
-        const srType/cin
+        immu b/allowVoid ne /k /ekOptionSome.
+        immu srType/cin
             match
                 checkAndCanonicalizeType /reg
                     /rawIn
@@ -889,7 +889,7 @@ pub v/option/vExprCheckRes/tryCheckWrapperOrProjExpr
                         option/vExprCheckRes:some
                             vExprCheckRes:err /e2.
                 case ok: nop.
-        const srExpr/_valE
+        immu srExpr/_valE
             match get field /expr args: } u64:0
                 case some srExpr/e: /e.
                 case none:
@@ -909,7 +909,7 @@ pub v/option/vExprCheckRes/tryCheckWrapperOrProjExpr
                                 cat
                                     "Linear 'buf//T' forbidden at "
                                     formatSpan /sp.
-                const srType/expPay
+                immu srType/expPay
                     if eq /k /ekResultErr
                         mkPrimType srTypeKind:primError.
                     else
@@ -921,7 +921,7 @@ pub v/option/vExprCheckRes/tryCheckWrapperOrProjExpr
                                 cat
                                     "Wrapper payload mismatch at "
                                     formatSpan /sp.
-                const srTypeKind/wk
+                immu srTypeKind/wk
                     if eq /k /ekOptionSome
                         srTypeKind:option.
                     else
@@ -936,14 +936,14 @@ pub v/option/vExprCheckRes/tryCheckWrapperOrProjExpr
                                 ty: mkUnaryType /wk /cin
                             }.
     if or eq /k /ekField } eq /k /ekWith
-        const srExpr/_baseE
+        immu srExpr/_baseE
             match get field /expr args: } u64:0
                 case some srExpr/e: /e.
                 case none:
                     return
                         option/vExprCheckRes:some
                             vExprCheckRes:err "Malformed field//with".
-        const srExprCheckOk/bok
+        immu srExprCheckOk/bok
             match get /argOks u64:0
                 case some srExprCheckOk/o: /o.
                 case none:
@@ -955,7 +955,7 @@ pub v/option/vExprCheckRes/tryCheckWrapperOrProjExpr
         let srBodyCtx/ctx field /bok ctx:.
         let srType/valTy /voidTy.
         if eq /k /ekWith
-            const srExpr/_valE
+            immu srExpr/_valE
                 match get field /expr args: } u64:1
                     case some srExpr/e: /e.
                     case none:
@@ -981,7 +981,7 @@ pub v/option/vExprCheckRes/tryCheckWrapperOrProjExpr
                     set /flow field /vok flow:.
                     set /ctx field /vok ctx:.
                     set /valTy field /vok ty:.
-        const srType/bty field /bok ty:.
+        immu srType/bty field /bok ty:.
         if eq /bty /neverTy
             return
                 option/vExprCheckRes:some
@@ -992,8 +992,8 @@ pub v/option/vExprCheckRes/tryCheckWrapperOrProjExpr
                             ctx: /ctx
                             ty: /neverTy
                         }.
-        const u64/idx conv u64: field /expr auxU32:.
-        const l/srType/slots
+        immu u64/idx conv u64: field /expr auxU32:.
+        immu l/srType/slots
             match field /bty kind:
                 case tuple: field /bty args:.
                 case structRef srTypeRef/tr:
@@ -1039,7 +1039,7 @@ pub v/option/vExprCheckRes/tryCheckWrapperOrProjExpr
                                             "//with requires "
                                             "tuple at "
                                     formatSpan /sp.
-        const srType/slotTy
+        immu srType/slotTy
             match get /slots /idx
                 case some srType/t: /t.
                 case none:
@@ -1068,7 +1068,7 @@ pub v/option/vExprCheckRes/tryCheckWrapperOrProjExpr
                         cat
                             "Positional 'with' mismatch at "
                             formatSpan /sp.
-        const srType/outTy if eq /valTy /neverTy } /neverTy /bty.
+        immu srType/outTy if eq /valTy /neverTy } /neverTy /bty.
         return
             option/vExprCheckRes:some
                 vExprCheckRes:ok
@@ -1091,13 +1091,13 @@ pub v/option/vExprCheckRes/tryCheckWrapperOrProjExpr
 v/option/vExprCheckRes/tryCheckNamedProjOrCastExpr
         srModValState/initVst srFlowState/initFlow srBodyCtx/initCtx
         srExpr/expr l/srExprCheckOk/argOks
-    const u8/k field /expr kind:.
-    const srSpan/sp field /expr span:.
-    const srModuleSymReg/reg field /initVst reg:.
-    const b/isSr field /reg isStageR:.
-    const srType/neverTy mkPrimType srTypeKind:primNever.
+    immu u8/k field /expr kind:.
+    immu srSpan/sp field /expr span:.
+    immu srModuleSymReg/reg field /initVst reg:.
+    immu b/isSr field /reg isStageR:.
+    immu srType/neverTy mkPrimType srTypeKind:primNever.
     if or eq /k /ekNamedField } eq /k /ekNamedWith
-        const srExpr/_baseE
+        immu srExpr/_baseE
             match get field /expr args: } u64:0
                 case some srExpr/e: /e.
                 case none:
@@ -1105,7 +1105,7 @@ v/option/vExprCheckRes/tryCheckNamedProjOrCastExpr
                         option/vExprCheckRes:some
                             vExprCheckRes:err
                                 "Malformed named field//with".
-        const srExprCheckOk/bok
+        immu srExprCheckOk/bok
             match get /argOks u64:0
                 case some srExprCheckOk/o: /o.
                 case none:
@@ -1126,7 +1126,7 @@ v/option/vExprCheckRes/tryCheckNamedProjOrCastExpr
                     return
                         option/vExprCheckRes:some
                             vExprCheckRes:ok with /bok ty: /fty.
-        const srExpr/_valE
+        immu srExpr/_valE
             match get field /expr args: } u64:1
                 case some srExpr/e: /e.
                 case none:
@@ -1134,7 +1134,7 @@ v/option/vExprCheckRes/tryCheckNamedProjOrCastExpr
                         option/vExprCheckRes:some
                             vExprCheckRes:err
                                 "Malformed named 'with'".
-        const srExprCheckOk/vok
+        immu srExprCheckOk/vok
             match get /argOks u64:1
                 case some srExprCheckOk/o: /o.
                 case none:
@@ -1161,16 +1161,16 @@ v/option/vExprCheckRes/tryCheckNamedProjOrCastExpr
                     option/vExprCheckRes:some
                         vExprCheckRes:ok with /vok ty: /wty.
     if eq /k /ekBufNew
-        const u8/pol
+        immu u8/pol
             if /isSr /bufPolicyDisallowed /bufPolicyLocalAllowed.
-        const srType/rawEl
+        immu srType/rawEl
             match get field /expr types: } u64:0
                 case some srType/t: /t.
                 case none:
                     return
                         option/vExprCheckRes:some
                             vExprCheckRes:err "Malformed bufNew".
-        const srType/canonEl
+        immu srType/canonEl
             match
                 checkAndCanonicalizeType /reg
                     /rawEl
@@ -1200,7 +1200,7 @@ v/option/vExprCheckRes/tryCheckNamedProjOrCastExpr
                         option/vExprCheckRes:some
                             vExprCheckRes:err /e.
                 case ok: nop.
-        const srExpr/_capE
+        immu srExpr/_capE
             match get field /expr args: } u64:0
                 case some srExpr/e: /e.
                 case none:
@@ -1236,7 +1236,7 @@ v/option/vExprCheckRes/tryCheckNamedProjOrCastExpr
                             with /cok ty:
                                 mkUnaryType srTypeKind:buf } /canonEl.
     if or eq /k /ekWrapNominal } eq /k /ekUnwrapNominal
-        const srExpr/_inE
+        immu srExpr/_inE
             match get field /expr args: } u64:0
                 case some srExpr/e: /e.
                 case none:
@@ -1244,7 +1244,7 @@ v/option/vExprCheckRes/tryCheckNamedProjOrCastExpr
                         option/vExprCheckRes:some
                             vExprCheckRes:err
                                 "Malformed wrap//unwrap".
-        const srExprCheckOk/iok
+        immu srExprCheckOk/iok
             match get /argOks u64:0
                 case some srExprCheckOk/o: /o.
                 case none:
@@ -1261,7 +1261,7 @@ v/option/vExprCheckRes/tryCheckNamedProjOrCastExpr
                                     "Linear 'buf//T' forb"
                                     "idden in 'wrap' at "
                                 formatSpan /sp.
-            const srType/rawT
+            immu srType/rawT
                 match get field /expr types: } u64:0
                     case some srType/t: /t.
                     case none:
@@ -1286,7 +1286,7 @@ v/option/vExprCheckRes/tryCheckNamedProjOrCastExpr
                     option/vExprCheckRes:some
                         vExprCheckRes:ok with /iok ty: /uty.
     if or eq /k /ekConv } eq /k /ekBitcast
-        const srExpr/_inE
+        immu srExpr/_inE
             match get field /expr args: } u64:0
                 case some srExpr/e: /e.
                 case none:
@@ -1294,7 +1294,7 @@ v/option/vExprCheckRes/tryCheckNamedProjOrCastExpr
                         option/vExprCheckRes:some
                             vExprCheckRes:err
                                 "Malformed conv//bitcast".
-        const srType/rawDst
+        immu srType/rawDst
             match get field /expr types: } u64:0
                 case some srType/t: /t.
                 case none:
@@ -1302,7 +1302,7 @@ v/option/vExprCheckRes/tryCheckNamedProjOrCastExpr
                         option/vExprCheckRes:some
                             vExprCheckRes:err
                                 "Malformed conv//bitcast type".
-        const srExprCheckOk/iok
+        immu srExprCheckOk/iok
             match get /argOks u64:0
                 case some srExprCheckOk/o: /o.
                 case none:
@@ -1331,7 +1331,7 @@ v/option/vExprCheckRes/tryCheckNamedProjOrCastExpr
                         cat
                             "'bitcast' forbidden in StageR 3 at "
                             formatSpan /sp.
-        const srType/dstTy
+        immu srType/dstTy
             match
                 checkAndCanonicalizeType /reg
                     /rawDst

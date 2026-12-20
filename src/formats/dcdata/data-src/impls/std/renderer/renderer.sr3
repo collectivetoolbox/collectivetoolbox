@@ -54,10 +54,10 @@ pub v/result/void/validateDrawableFrameTokens l/dc/frameChars
     let capClient/cli emptyClient.
     foreach dc/ch: /frameChars
         if ne /ch dc:u85
-            const u128/gid u128FromDc /ch.
+            immu u128/gid u128FromDc /ch.
             if not isUnicodeScalarU128 /gid
                 return result/void:err error:invalidEncoding.
-            const capBoolRes/ctrl isControlCategoryDc /cli /ch.
+            immu capBoolRes/ctrl isControlCategoryDc /cli /ch.
             set /cli field /ctrl cli:.
             if or not field /ctrl ok: } } field /ctrl val:
                 return result/void:err error:invalidEncoding.
@@ -71,7 +71,7 @@ pub v/result/void/validateDrawableFrame dcs/frame
 : Validates `frame` and renders it to teletype UTF-8 output bytes.
 : @dc l8590013766
 pub v/result/l/u8/renderFrameToTeletype dcs/frame
-    const l/dc/chars dcsToList /frame.
+    immu l/dc/chars dcsToList /frame.
     validateDrawableFrameTokens? /chars.
     result/l/u8:ok encodeRenderedFrameToTeletypeUtf8 /chars.
 

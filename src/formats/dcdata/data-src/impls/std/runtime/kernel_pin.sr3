@@ -117,14 +117,14 @@ pub v/l/dc/verifyOrdinaryDocNoElevation l/dc/docTokens
     test
         in l/dc: dc:u48 dc:u69 }
         out l/dc: }
-    const dc/dcRoleSup dcShort u32:527.
-    const u64/n len /docTokens.
+    immu dc/dcRoleSup dcShort u32:527.
+    immu u64/n len /docTokens.
     if lt /n u64:2 } return l/dc: }.
     let u64/i u64:0.
-    const u64/lim wrapSub /n u64:1.
+    immu u64/lim wrapSub /n u64:1.
     while lt /i /lim
-        const dc/a dcAtOr /docTokens /i dc:0.
-        const dc/b dcAtOr /docTokens wrapAdd /i u64:1 } dc:0.
+        immu dc/a dcAtOr /docTokens /i dc:0.
+        immu dc/b dcAtOr /docTokens wrapAdd /i u64:1 } dc:0.
         if and eq /a /dcRoleSup } eq /b /dcBooleanTrue
             return
                 errRecord
@@ -193,22 +193,22 @@ pub v/pinScanRes/scanFirstPinDescription l/dc/docTokens
                         }
                     pinId: u128:8589958834
                 }
-    const u64/n len /docTokens.
+    immu u64/n len /docTokens.
     let u64/idx u64:0.
     while lt /idx /n
-        const dc/ch dcAtOr /docTokens /idx dc:0.
-        const u32/sid dcShortId /ch.
+        immu dc/ch dcAtOr /docTokens /idx dc:0.
+        immu u32/sid dcShortId /ch.
         if
             or
                 eq /sid dcShortId /dcEscape
                 eq /sid dcShortId /dcQuoteFollowingDcAsAtom
             set /idx wrapAdd /idx u64:2.
         else
-            const u32/closerSid skipCloserShortIdForOpener /sid.
+            immu u32/closerSid skipCloserShortIdForOpener /sid.
             if gt /closerSid u32:0
                 set /idx wrapAdd /idx u64:1.
                 while lt /idx /n
-                    const u32/inSid
+                    immu u32/inSid
                         dcShortId dcAtOr /docTokens /idx dc:0.
                     if eq /inSid dcShortId /dcEscape
                         set /idx wrapAdd /idx u64:2.
@@ -221,7 +221,7 @@ pub v/pinScanRes/scanFirstPinDescription l/dc/docTokens
                         /dcGlobalGraphSystemBlockMostRecentNodeId
                 match parsePinDescriptionAt /docTokens /idx
                     case some u128Step/ps:
-                        const l/dc/pToks
+                        immu l/dc/pToks
                             match
                                 slice /docTokens
                                     /idx
@@ -369,7 +369,7 @@ pub v/tup: b l/u8 }/validateCanonicalLimitsBytes l/u8/cfgBytes
     if ne len /cfgBytes } u64:76
         return
             tupNew: false b"Invalid 76-byte kernel limits length" }.
-    const u32/ver readLeU32At /cfgBytes u64:0.
+    immu u32/ver readLeU32At /cfgBytes u64:0.
     if and ne /ver u32:2 } ne /ver u32:3
         return
             tupNew: false b"Unsupported kernel accounting_version" }.

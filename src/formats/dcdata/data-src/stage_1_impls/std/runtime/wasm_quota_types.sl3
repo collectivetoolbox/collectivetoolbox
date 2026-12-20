@@ -250,7 +250,7 @@ pub v/b/startsWithPrefix l/u8/bs l/u8/prefix
         out true
         in b"memory" b"__ctb_"
         out false
-    const u64/pLen len /prefix.
+    immu u64/pLen len /prefix.
     if lt len /bs } /pLen } return false.
     let u64/i u64:0.
     while lt /i /pLen
@@ -281,15 +281,15 @@ pub v/tup: b u32 u64 }/readUlebU32 l/u8/bytes u64/pos
         out tupNew: true u32:624485 u64:3 }
         in b"/x80/x80/x80/x80/x10" u64:0
         out tupNew: false u32:0 u64:0 }
-    const u64/n len /bytes.
+    immu u64/n len /bytes.
     let u64/p /pos.
     let u32/res u32:0.
     let u32/shift u32:0.
     while lt /shift u32:35
         if ge /p /n } return tupNew: false u32:0 /pos }.
-        const u8/b get /bytes /p.
+        immu u8/b get /bytes /p.
         set /p add /p u64:1.
-        const u32/low conv u32: bitAnd /b u8:127.
+        immu u32/low conv u32: bitAnd /b u8:127.
         if and eq /shift u32:28 } gt /low u32:15
             return tupNew: false u32:0 /pos }.
         set /res bitOr /res shl /low /shift.
@@ -306,12 +306,12 @@ pub v/tup: b u64 }/skipLeb l/u8/bytes u64/pos u64/maxBytes
         out tupNew: true u64:2 }
         in b"/x80/x80" u64:0 u64:1
         out tupNew: false u64:0 }
-    const u64/n len /bytes.
+    immu u64/n len /bytes.
     let u64/p /pos.
     let u64/k u64:0.
     while lt /k /maxBytes
         if ge /p /n } return tupNew: false /pos }.
-        const u8/b get /bytes /p.
+        immu u8/b get /bytes /p.
         set /p add /p u64:1.
         if eq bitAnd /b u8:128 } u8:0 } return tupNew: true /p }.
         set /k add /k u64:1.
@@ -328,9 +328,9 @@ pub v/tup: b u64 }/skipBlocktype l/u8/bytes u64/pos
         out tupNew: true u64:1 }
         in b"}" u64:0
         out tupNew: false u64:0 }
-    const u64/n len /bytes.
+    immu u64/n len /bytes.
     if ge /pos /n } return tupNew: false /pos }.
-    const u8/first get /bytes /pos.
+    immu u8/first get /bytes /pos.
     if or eq /first u8:99 } eq /first u8:100
         return tupNew: false /pos }.
     let u64/p /pos.
@@ -339,7 +339,7 @@ pub v/tup: b u64 }/skipBlocktype l/u8/bytes u64/pos
     let u32/i u32:0.
     while lt /i u32:5
         if ge /p /n } return tupNew: false /pos }.
-        const u8/b get /bytes /p.
+        immu u8/b get /bytes /p.
         set /p add /p u64:1.
         set /res bitOr /res shl conv u64: bitAnd /b u8:127 } } /shift.
         set /shift add /shift u32:7.
@@ -347,7 +347,7 @@ pub v/tup: b u64 }/skipBlocktype l/u8/bytes u64/pos
             if and lt /shift u32:64 } ne bitAnd /b u8:64 } u8:0
                 set /res
                     bitOr /res shl u64:18446744073709551615 /shift.
-            const i64/signed bitcast i64: /res.
+            immu i64/signed bitcast i64: /res.
             if lt /signed i64:0
                 if eq /signed i64:-64 } return tupNew: true /p }.
                 if eq /signed i64:-1 } return tupNew: true /p }.
@@ -366,11 +366,11 @@ pub v/tup: b u64 }/skipBlocktype l/u8/bytes u64/pos
 : `offset`) at `pos` -> `(ok, nextPos)`.
 : @dc l8590058614
 pub v/tup: b u64 }/skipMemarg l/u8/bytes u64/pos
-    const tup: b u32 u64 }/af readUlebU32 /bytes /pos.
+    immu tup: b u32 u64 }/af readUlebU32 /bytes /pos.
     if not field /af u32:0 } } return tupNew: false /pos }.
     let u64/p field /af u32:2.
     if ne bitAnd field /af u32:1 } u32:64 } u32:0
-        const tup: b u32 u64 }/mi readUlebU32 /bytes /p.
+        immu tup: b u32 u64 }/mi readUlebU32 /bytes /p.
         if not field /mi u32:0 } } return tupNew: false /pos }.
         set /p field /mi u32:2.
     skipLeb /bytes /p u64:10.
@@ -395,10 +395,10 @@ v/void/pushSlebI32 i32/val buf/u8/out
     let i32/v /val.
     let b/more true.
     while /more
-        const u8/byte conv u8: bitAnd bitcast u32: /v } u32:127.
+        immu u8/byte conv u8: bitAnd bitcast u32: /v } u32:127.
         set /v shr /v u32:7.
-        const b/signBit ne bitAnd /byte u8:64 } u8:0.
-        const b/done
+        immu b/signBit ne bitAnd /byte u8:64 } u8:0.
+        immu b/done
             or
                 and eq /v i32:0 } not /signBit
                 and eq /v i32:-1 } /signBit.
@@ -414,10 +414,10 @@ v/void/pushSlebI64 i64/val buf/u8/out
     let i64/v /val.
     let b/more true.
     while /more
-        const u8/byte conv u8: bitAnd bitcast u64: /v } u64:127.
+        immu u8/byte conv u8: bitAnd bitcast u64: /v } u64:127.
         set /v shr /v u32:7.
-        const b/signBit ne bitAnd /byte u8:64 } u8:0.
-        const b/done
+        immu b/signBit ne bitAnd /byte u8:64 } u8:0.
+        immu b/done
             or
                 and eq /v i64:0 } not /signBit
                 and eq /v i64:-1 } /signBit.

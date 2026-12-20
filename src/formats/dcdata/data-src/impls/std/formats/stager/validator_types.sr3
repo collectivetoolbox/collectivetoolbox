@@ -269,28 +269,28 @@ pub v/b/isStagelInternalName s/name
         out true
         in "normalName"
         out false
-    const l/dc/chars conv l/dc: dcsFromS /name.
-    const l/dc/suf
+    immu l/dc/chars conv l/dc: dcsFromS /name.
+    immu l/dc/suf
         l/dc:
             dc:u73 dc:u74 dc:u61 dc:u67 dc:u65 dc:u6c dc:u69 dc:u6e
             dc:u74 dc:u65 dc:u72 dc:u6e dc:u61 dc:u6c
         }.
-    const u64/n len /chars.
-    const u64/sn len /suf.
+    immu u64/n len /chars.
+    immu u64/sn len /suf.
     if lt /n /sn } return false.
-    const u64/off wrapSub /n /sn.
+    immu u64/off wrapSub /n /sn.
     let u64/i u64:0.
     while lt /i /sn
-        const u128/cu
+        immu u128/cu
             match get /chars wrapAdd /off /i
                 case some dc/c: u128FromDc /c.
                 case none: u128:0.
-        const u128/low
+        immu u128/low
             if and ge /cu u128:65 } le /cu u128:90
                 wrapAdd /cu u128:32.
             else
                 /cu.
-        const u128/su
+        immu u128/su
             match get /suf /i
                 case some dc/sc: u128FromDc /sc.
                 case none: u128:1.
@@ -413,8 +413,8 @@ pub v/srType/mkCanonNominalType srCanonTypeKey/key
 : @dc l8590018168
 v/vTypeRes/resolveTypeTarget srTypeRef/tr b/preferStruct srTypeEnv/env
         srSpan/span
-    const b/forbid field /env forbidSlInternal:.
-    const srTypeDefs/defs field /env defs:.
+    immu b/forbid field /env forbidSlInternal:.
+    immu srTypeDefs/defs field /env defs:.
     match /tr
         case ident s/name:
             if and /forbid isStagelInternalName /name
@@ -488,7 +488,7 @@ v/vTypeRes/resolveTypeTarget srTypeRef/tr b/preferStruct srTypeEnv/env
                     "' at "
                     formatSpan /span.
         case dcId dc/d:
-            const s/sh formatDcShorthand /d.
+            immu s/sh formatDcShorthand /d.
             if /forbid
                 match lookupDcName field /env topDcNames: } /d
                     case some s/orig:
@@ -594,7 +594,7 @@ pub v/vTypeListRes/canonicalizeSrTypeList l/srType/tys srTypeEnv/env
             case err s/e:
                 set /errMsg /e.
                 break.
-    const l/srType/res bufFreeze /out.
+    immu l/srType/res bufFreeze /out.
     if gt byteLen /errMsg } u64:0
         vTypeListRes:err /errMsg.
     else
@@ -604,8 +604,8 @@ pub v/vTypeListRes/canonicalizeSrTypeList l/srType/tys srTypeEnv/env
 : according to `env`.
 : @dc l8590018170
 pub v/vTypeRes/canonicalizeSrType srType/ty srTypeEnv/env srSpan/span
-    const srTypeKind/k field /ty kind:.
-    const l/srType/args field /ty args:.
+    immu srTypeKind/k field /ty kind:.
+    immu l/srType/args field /ty args:.
     match /k
         case primB: vTypeRes:ok /ty.
         case primU8: vTypeRes:ok /ty.
@@ -711,7 +711,7 @@ v/tup: b l/srCanonTypeKey }/visitTypeContainsBuf srType/ty
         case list:
             let l/srCanonTypeKey/curSeen /seen.
             foreach srType/a: field /ty args:
-                const tup: b l/srCanonTypeKey }/sub
+                immu tup: b l/srCanonTypeKey }/sub
                     visitTypeContainsBuf /a /defs /curSeen.
                 set /curSeen field /sub u32:1.
                 if field /sub u32:0 } return tupNew: true /curSeen }.
@@ -719,7 +719,7 @@ v/tup: b l/srCanonTypeKey }/visitTypeContainsBuf srType/ty
         case option:
             let l/srCanonTypeKey/curSeen /seen.
             foreach srType/a: field /ty args:
-                const tup: b l/srCanonTypeKey }/sub
+                immu tup: b l/srCanonTypeKey }/sub
                     visitTypeContainsBuf /a /defs /curSeen.
                 set /curSeen field /sub u32:1.
                 if field /sub u32:0 } return tupNew: true /curSeen }.
@@ -727,7 +727,7 @@ v/tup: b l/srCanonTypeKey }/visitTypeContainsBuf srType/ty
         case result:
             let l/srCanonTypeKey/curSeen /seen.
             foreach srType/a: field /ty args:
-                const tup: b l/srCanonTypeKey }/sub
+                immu tup: b l/srCanonTypeKey }/sub
                     visitTypeContainsBuf /a /defs /curSeen.
                 set /curSeen field /sub u32:1.
                 if field /sub u32:0 } return tupNew: true /curSeen }.
@@ -735,7 +735,7 @@ v/tup: b l/srCanonTypeKey }/visitTypeContainsBuf srType/ty
         case tuple:
             let l/srCanonTypeKey/curSeen /seen.
             foreach srType/a: field /ty args:
-                const tup: b l/srCanonTypeKey }/sub
+                immu tup: b l/srCanonTypeKey }/sub
                     visitTypeContainsBuf /a /defs /curSeen.
                 set /curSeen field /sub u32:1.
                 if field /sub u32:0 } return tupNew: true /curSeen }.
@@ -751,7 +751,7 @@ v/tup: b l/srCanonTypeKey }/visitTypeContainsBuf srType/ty
                         findPosStructDef field /defs structDefs: } /ck
                         case some srPosStructDef/sd:
                             foreach srType/f: field /sd fields:
-                                const tup: b l/srCanonTypeKey }/sub
+                                immu tup: b l/srCanonTypeKey }/sub
                                     visitTypeContainsBuf /f
                                         /defs
                                         /curSeen.
@@ -775,7 +775,7 @@ v/tup: b l/srCanonTypeKey }/visitTypeContainsBuf srType/ty
                 case canon srCanonTypeKey/ck:
                     if canonKeyListContains /seen /ck
                         return tupNew: false /seen }.
-                    const l/srCanonTypeKey/curSeen
+                    immu l/srCanonTypeKey/curSeen
                         concat /seen l/srCanonTypeKey: /ck }.
                     match findBrandDef field /defs brandTypes: } /ck
                         case some srBrandDef/bd:
@@ -799,7 +799,7 @@ v/tup: b l/srCanonTypeKey }/namedStructFieldsContainBuf
         srNamedStructDef/nsd srTypeDefs/defs l/srCanonTypeKey/seen
     let l/srCanonTypeKey/curSeen /seen.
     foreach srNamedFieldDef/nf: field /nsd fields:
-        const tup: b l/srCanonTypeKey }/sub
+        immu tup: b l/srCanonTypeKey }/sub
             visitTypeContainsBuf field /nf ty: } /defs /curSeen.
         set /curSeen field /sub u32:1.
         if field /sub u32:0 } return tupNew: true /curSeen }.
@@ -813,7 +813,7 @@ v/tup: b l/srCanonTypeKey }/enumPayloadsContainBuf srEnumDef/ed
     foreach srEnumVarDef/vd: field /ed variants:
         match field /vd payload:
             case some srType/pty:
-                const tup: b l/srCanonTypeKey }/sub
+                immu tup: b l/srCanonTypeKey }/sub
                     visitTypeContainsBuf /pty /defs /curSeen.
                 set /curSeen field /sub u32:1.
                 if field /sub u32:0 } return tupNew: true /curSeen }.
@@ -824,7 +824,7 @@ v/tup: b l/srCanonTypeKey }/enumPayloadsContainBuf srEnumDef/ed
 : one.
 : @dc l8590018176
 pub v/b/typeContainsBufWithDefs srType/ty srTypeDefs/defs
-    const tup: b l/srCanonTypeKey }/res
+    immu tup: b l/srCanonTypeKey }/res
         visitTypeContainsBuf /ty /defs l/srCanonTypeKey: }.
     field /res u32:0.
 
@@ -869,7 +869,7 @@ pub v/vVoidRes/checkStagerValueTypeShape srType/ty srTypeDefs/defs
 : @dc l8590018180
 pub v/vVoidRes/checkSrTypeWellFormed srType/ty srTypeDefs/defs
         b/isStageR u8/bufPolicy srSpan/span
-    const l/srType/args field /ty args:.
+    immu l/srType/args field /ty args:.
     match field /ty kind:
         case primB: vVoidRes:ok.
         case primU8: vVoidRes:ok.
@@ -880,7 +880,7 @@ pub v/vVoidRes/checkSrTypeWellFormed srType/ty srTypeDefs/defs
         case primVoid: vVoidRes:ok.
         case primNever: vVoidRes:ok.
         case list:
-            const srType/inTy
+            immu srType/inTy
                 match get /args u64:0
                     case some srType/t: /t.
                     case none:
@@ -893,14 +893,14 @@ pub v/vVoidRes/checkSrTypeWellFormed srType/ty srTypeDefs/defs
                             formatSrType /inTy
                             "' at "
                             formatSpan /span.
-            const u8/inPol
+            immu u8/inPol
                 if eq /bufPolicy /bufPolicyLocalAllowed
                     /bufPolicyLocalAllowed.
                 else
                     /bufPolicyDisallowed.
             checkSrTypeWellFormed /inTy /defs /isStageR /inPol /span.
         case buf:
-            const srType/inTy
+            immu srType/inTy
                 match get /args u64:0
                     case some srType/t: /t.
                     case none:
@@ -932,7 +932,7 @@ pub v/vVoidRes/checkSrTypeWellFormed srType/ty srTypeDefs/defs
                             formatSrType /inTy
                             "' at "
                             formatSpan /span.
-            const u8/inPol
+            immu u8/inPol
                 if /isStageR
                     /bufPolicyDisallowed.
                 else
@@ -943,7 +943,7 @@ pub v/vVoidRes/checkSrTypeWellFormed srType/ty srTypeDefs/defs
                 return
                     vVoidRes:err
                         "StageR 'option' forbidden in StageL".
-            const srType/inTy
+            immu srType/inTy
                 match get /args u64:0
                     case some srType/t: /t.
                     case none:
@@ -967,13 +967,13 @@ pub v/vVoidRes/checkSrTypeWellFormed srType/ty srTypeDefs/defs
                 return
                     vVoidRes:err
                         "StageR 'result' forbidden in StageL".
-            const srType/inTy
+            immu srType/inTy
                 match get /args u64:0
                     case some srType/t: /t.
                     case none:
                         return
                             vVoidRes:err "Malformed 'result//' type".
-            const b/isVoid eq /inTy mkPrimType srTypeKind:primVoid.
+            immu b/isVoid eq /inTy mkPrimType srTypeKind:primVoid.
             if
                 and
                     not /isVoid
@@ -991,7 +991,7 @@ pub v/vVoidRes/checkSrTypeWellFormed srType/ty srTypeDefs/defs
                 /bufPolicyDisallowed
                 /span.
         case tuple:
-            const u8/slotPol
+            immu u8/slotPol
                 if or /isStageR eq /bufPolicy /bufPolicyDisallowed
                     /bufPolicyDisallowed.
                 else
@@ -1028,7 +1028,7 @@ pub v/vVoidRes/checkSrTypeWellFormed srType/ty srTypeDefs/defs
         case structRef srTypeRef/tr:
             match /tr
                 case canon srCanonTypeKey/ck:
-                    const b/known
+                    immu b/known
                         if /isStageR
                             or
                                 isSome
@@ -1220,12 +1220,12 @@ struct cycleDfsRes: l/typeCycleMark/marks option/s/err.
 : @dc l8590018185
 v/cycleDfsRes/dfsTypeCycles srCanonTypeKey/key srTypeDefs/defs
         l/typeCycleMark/marks l/s/stack
-    const u8/st lookupCycleMark /marks /key.
+    immu u8/st lookupCycleMark /marks /key.
     if eq /st u8:2
         return
             structNew cycleDfsRes: marks: /marks err: option/s:none }.
     if eq /st u8:1
-        const l/s/trace concat /stack l/s: field /key name: } }.
+        immu l/s/trace concat /stack l/s: field /key name: } }.
         return
             structNew cycleDfsRes:
                 marks: /marks
@@ -1241,9 +1241,9 @@ v/cycleDfsRes/dfsTypeCycles srCanonTypeKey/key srTypeDefs/defs
                                 "nces in 'l//...')"
             }.
     let l/typeCycleMark/curMarks setCycleMark /marks /key u8:1.
-    const l/s/nextStack concat /stack l/s: field /key name: } }.
+    immu l/s/nextStack concat /stack l/s: field /key name: } }.
     foreach srCanonTypeKey/target: directEdgesForKey /key /defs
-        const cycleDfsRes/sub
+        immu cycleDfsRes/sub
             dfsTypeCycles /target /defs /curMarks /nextStack.
         set /curMarks field /sub marks:.
         if isSome field /sub err: } } return /sub.
@@ -1284,7 +1284,7 @@ pub v/vVoidRes/checkUnguardedTypeCycles srTypeDefs/defs
     let l/typeCycleMark/marks l/typeCycleMark: }.
     foreach srCanonTypeKey/k: bufFreeze /allKeys
         if eq lookupCycleMark /marks /k } u8:0
-            const cycleDfsRes/r dfsTypeCycles /k /defs /marks l/s: }.
+            immu cycleDfsRes/r dfsTypeCycles /k /defs /marks l/s: }.
             set /marks field /r marks:.
             match field /r err:
                 case some s/e: return vVoidRes:err /e.
@@ -1297,7 +1297,7 @@ pub v/vVoidRes/checkUnguardedTypeCycles srTypeDefs/defs
 pub v/vVoidRes/checkPubDcShorthand dc/d srSpan/span
     if or isSome dcShort /d } } isSome dcFormat /d
         return vVoidRes:ok.
-    const s/sh formatDcShorthand /d.
+    immu s/sh formatDcShorthand /d.
     vVoidRes:err
         cat
             "'pub dc//"
@@ -1319,7 +1319,7 @@ pub v/b/typesCompatible srType/actual srType/expected
 : @dc l8590018189
 v/tup: b l/srCanonTypeKey }/visitTypeSupportsEq srType/ty
         srTypeDefs/defs b/isStageR l/srCanonTypeKey/seen
-    const l/srType/args field /ty args:.
+    immu l/srType/args field /ty args:.
     match field /ty kind:
         case primB: tupNew: true /seen }.
         case primU8: tupNew: true /seen }.
@@ -1343,7 +1343,7 @@ v/tup: b l/srCanonTypeKey }/visitTypeSupportsEq srType/ty
         case list:
             let l/srCanonTypeKey/curSeen /seen.
             foreach srType/a: /args
-                const tup: b l/srCanonTypeKey }/sub
+                immu tup: b l/srCanonTypeKey }/sub
                     visitTypeSupportsEq /a /defs /isStageR /curSeen.
                 set /curSeen field /sub u32:1.
                 if not field /sub u32:0
@@ -1353,7 +1353,7 @@ v/tup: b l/srCanonTypeKey }/visitTypeSupportsEq srType/ty
             if not /isStageR } return tupNew: false /seen }.
             let l/srCanonTypeKey/curSeen /seen.
             foreach srType/a: /args
-                const tup: b l/srCanonTypeKey }/sub
+                immu tup: b l/srCanonTypeKey }/sub
                     visitTypeSupportsEq /a /defs /isStageR /curSeen.
                 set /curSeen field /sub u32:1.
                 if not field /sub u32:0
@@ -1364,7 +1364,7 @@ v/tup: b l/srCanonTypeKey }/visitTypeSupportsEq srType/ty
             let l/srCanonTypeKey/curSeen /seen.
             foreach srType/a: /args
                 if ne /a mkPrimType srTypeKind:primVoid
-                    const tup: b l/srCanonTypeKey }/sub
+                    immu tup: b l/srCanonTypeKey }/sub
                         visitTypeSupportsEq /a
                             /defs
                             /isStageR
@@ -1376,7 +1376,7 @@ v/tup: b l/srCanonTypeKey }/visitTypeSupportsEq srType/ty
         case tuple:
             let l/srCanonTypeKey/curSeen /seen.
             foreach srType/a: /args
-                const tup: b l/srCanonTypeKey }/sub
+                immu tup: b l/srCanonTypeKey }/sub
                     visitTypeSupportsEq /a /defs /isStageR /curSeen.
                 set /curSeen field /sub u32:1.
                 if not field /sub u32:0
@@ -1398,7 +1398,7 @@ v/tup: b l/srCanonTypeKey }/visitTypeSupportsEq srType/ty
                                 return tupNew: false /curSeen }.
                             foreach srNamedFieldDef/nf:
                                 field /nsd fields:
-                                const tup: b l/srCanonTypeKey }/sub
+                                immu tup: b l/srCanonTypeKey }/sub
                                     visitTypeSupportsEq
                                         field /nf ty:
                                         /defs
@@ -1426,7 +1426,7 @@ v/tup: b l/srCanonTypeKey }/visitTypeSupportsEq srType/ty
                 case canon srCanonTypeKey/ck:
                     if canonKeyListContains /seen /ck
                         return tupNew: true /seen }.
-                    const l/srCanonTypeKey/curSeen
+                    immu l/srCanonTypeKey/curSeen
                         concat /seen l/srCanonTypeKey: /ck }.
                     match findBrandDef field /defs brandTypes: } /ck
                         case some srBrandDef/bd:
@@ -1451,7 +1451,7 @@ v/tup: b l/srCanonTypeKey }/posStructFieldsSupportEq srPosStructDef/sd
         srTypeDefs/defs b/isStageR l/srCanonTypeKey/seen
     let l/srCanonTypeKey/curSeen /seen.
     foreach srType/f: field /sd fields:
-        const tup: b l/srCanonTypeKey }/sub
+        immu tup: b l/srCanonTypeKey }/sub
             visitTypeSupportsEq /f /defs /isStageR /curSeen.
         set /curSeen field /sub u32:1.
         if not field /sub u32:0 } } return tupNew: false /curSeen }.
@@ -1465,7 +1465,7 @@ v/tup: b l/srCanonTypeKey }/enumPayloadsSupportEq srEnumDef/ed
     foreach srEnumVarDef/vd: field /ed variants:
         match field /vd payload:
             case some srType/pty:
-                const tup: b l/srCanonTypeKey }/sub
+                immu tup: b l/srCanonTypeKey }/sub
                     visitTypeSupportsEq /pty /defs /isStageR /curSeen.
                 set /curSeen field /sub u32:1.
                 if not field /sub u32:0
@@ -1476,7 +1476,7 @@ v/tup: b l/srCanonTypeKey }/enumPayloadsSupportEq srEnumDef/ed
 : Returns `true` iff `ty` supports structural `eq` / `ne`.
 : @dc l8590018192
 pub v/b/typeSupportsEq srType/ty srTypeDefs/defs b/isStageR
-    const tup: b l/srCanonTypeKey }/res
+    immu tup: b l/srCanonTypeKey }/res
         visitTypeSupportsEq /ty /defs /isStageR l/srCanonTypeKey: }.
     field /res u32:0.
 
@@ -1524,9 +1524,9 @@ pub v/b/isStagerNumeric srType/ty
 : @dc l8590018197
 pub v/b/isStagerWideningConv srType/src srType/dst
     if eq /src /dst } return true.
-    const srType/listDc
+    immu srType/listDc
         mkUnaryType srTypeKind:list } mkPrimType srTypeKind:primDc.
-    const srType/dcsTy mkPrimType srTypeKind:primDcs.
+    immu srType/dcsTy mkPrimType srTypeKind:primDcs.
     if
         or
             and eq /src /listDc } eq /dst /dcsTy
@@ -1586,7 +1586,7 @@ pub v/srType/bridgeStage1TypeForStager srType/ty
                     match field /ck namespace:
                         case none: /ty.
                         case some s/ns:
-                            const s/nm field /ck name:.
+                            immu s/nm field /ck name:.
                             if
                                 and
                                     eq /ns "std//i128"
@@ -1636,7 +1636,7 @@ pub v/srType/bridgeStage1TypeForStager srType/ty
 : Returns the fixed prefix parameter count of `sig`.
 : @dc l8590018199
 pub v/u64/sigFixedArity srRoutineSig/sig
-    const u64/n len field /sig params:.
+    immu u64/n len field /sig params:.
     if field /sig isSlurpy:
         if gt /n u64:0 } wrapSub /n u64:1 } u64:0.
     else
@@ -1645,30 +1645,30 @@ pub v/u64/sigFixedArity srRoutineSig/sig
 : Returns `true` iff `argTys` satisfy `sig` (`never`-compatible).
 : @dc l8590018200
 pub v/b/sigMatchesArgTypes srRoutineSig/sig l/srType/argTys
-    const l/srType/params field /sig params:.
+    immu l/srType/params field /sig params:.
     if field /sig isSlurpy:
-        const u64/pLen len /params.
+        immu u64/pLen len /params.
         if eq /pLen u64:0 } return false.
-        const srType/lastP
+        immu srType/lastP
             match get /params wrapSub /pLen u64:1
                 case some srType/t: /t.
                 case none: return false.
-        const srType/elemTy
+        immu srType/elemTy
             match field /lastP kind:
                 case list:
                     match get field /lastP args: } u64:0
                         case some srType/et: /et.
                         case none: return false.
                 else return false.
-        const u64/fixed sigFixedArity /sig.
+        immu u64/fixed sigFixedArity /sig.
         if lt len /argTys } /fixed } return false.
         let u64/idx u64:0.
         while lt /idx len /argTys
-            const srType/aty
+            immu srType/aty
                 match get /argTys /idx
                     case some srType/t: /t.
                     case none: return false.
-            const srType/pty
+            immu srType/pty
                 if lt /idx /fixed
                     match get /params /idx
                         case some srType/fp: /fp.
@@ -1682,11 +1682,11 @@ pub v/b/sigMatchesArgTypes srRoutineSig/sig l/srType/argTys
         if ne len /argTys } len /params } } return false.
         let u64/idx u64:0.
         while lt /idx len /params
-            const srType/aty
+            immu srType/aty
                 match get /argTys /idx
                     case some srType/t: /t.
                     case none: return false.
-            const srType/pty
+            immu srType/pty
                 match get /params /idx
                     case some srType/t: /t.
                     case none: return false.
@@ -1698,9 +1698,9 @@ pub v/b/sigMatchesArgTypes srRoutineSig/sig l/srType/argTys
 : @dc l8590018201
 pub v/vVoidRes/sigCheckCallArgTypes srRoutineSig/sig l/srType/argTys
         s/arityOwner s/mismatchOwner srSpan/span
-    const l/srType/params field /sig params:.
+    immu l/srType/params field /sig params:.
     if field /sig isSlurpy:
-        const u64/fixed sigFixedArity /sig.
+        immu u64/fixed sigFixedArity /sig.
         if lt len /argTys } /fixed
             return
                 vVoidRes:err
@@ -1711,23 +1711,23 @@ pub v/vVoidRes/sigCheckCallArgTypes srRoutineSig/sig l/srType/argTys
                         u64ToDecS /fixed
                         " argument(s), found "
                         u64ToDecS len /argTys.
-        const srType/lastP
+        immu srType/lastP
             match get /params wrapSub len /params } u64:1
                 case some srType/t: /t.
                 case none:
                     return vVoidRes:err "Malformed slurpy signature".
-        const srType/elemTy
+        immu srType/elemTy
             match get field /lastP args: } u64:0
                 case some srType/et: /et.
                 case none:
                     return vVoidRes:err "Malformed slurpy list param".
         let u64/idx u64:0.
         while lt /idx len /argTys
-            const srType/aty
+            immu srType/aty
                 match get /argTys /idx
                     case some srType/t: /t.
                     case none: break.
-            const srType/pty
+            immu srType/pty
                 if lt /idx /fixed
                     match get /params /idx
                         case some srType/fp: /fp.
@@ -1764,11 +1764,11 @@ pub v/vVoidRes/sigCheckCallArgTypes srRoutineSig/sig l/srType/argTys
                         u64ToDecS len /argTys.
         let u64/idx u64:0.
         while lt /idx len /params
-            const srType/aty
+            immu srType/aty
                 match get /argTys /idx
                     case some srType/t: /t.
                     case none: break.
-            const srType/pty
+            immu srType/pty
                 match get /params /idx
                     case some srType/t: /t.
                     case none: break.

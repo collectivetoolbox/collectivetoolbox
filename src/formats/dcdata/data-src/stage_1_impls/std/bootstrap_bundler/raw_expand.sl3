@@ -67,14 +67,14 @@ v/b/hasAnySysRegionToken l/dcVal/tokens
 : `pos` -> `(ok, payload, nextPos)`.
 : @dc l8590044037
 v/tup: b l/dcVal u64 }/readStringLitAt l/dcVal/tokens u64/pos
-    const u64/n len /tokens.
+    immu u64/n len /tokens.
     if or ge /pos /n } ne get /tokens /pos } /dcBeginLiteral
         return tupNew: false l/dcVal: } /pos }.
     if
         and
             lt add /pos u64:4 } /n
             eq get /tokens add /pos u64:1 } } /dcBeginTypeDef
-        const tup: b dcVal l/dcVal u64 }/lit
+        immu tup: b dcVal l/dcVal u64 }/lit
             readEscapedLiteral /tokens /pos.
         if
             or
@@ -85,15 +85,15 @@ v/tup: b l/dcVal u64 }/readStringLitAt l/dcVal/tokens u64/pos
     let buf/dcVal/out bufNew dcVal: u64:16.
     let u64/i add /pos u64:1.
     while lt /i /n
-        const dcVal/ch get /tokens /i.
+        immu dcVal/ch get /tokens /i.
         if eq /ch /dcEndLiteral
             return tupNew: true bufFreeze /out } add /i u64:1 } }.
         if eq /ch /dcQuoteFollowingDcAsAtom
-            const u64/ni add /i u64:1.
+            immu u64/ni add /i u64:1.
             if ge /ni /n } return tupNew: false l/dcVal: } /pos }.
-            const dcVal/qch get /tokens /ni.
+            immu dcVal/qch get /tokens /ni.
             if eq /qch /dcEscape
-                const u64/ni2 add /i u64:2.
+                immu u64/ni2 add /i u64:2.
                 if ge /ni2 /n
                     return tupNew: false l/dcVal: } /pos }.
                 bufPush /out get /tokens /ni2.
@@ -102,7 +102,7 @@ v/tup: b l/dcVal u64 }/readStringLitAt l/dcVal/tokens u64/pos
                 bufPush /out /qch.
                 set /i add /ni u64:1.
         elif eq /ch /dcEscape
-            const u64/ni add /i u64:1.
+            immu u64/ni add /i u64:1.
             if ge /ni /n } return tupNew: false l/dcVal: } /pos }.
             bufPush /out get /tokens /ni.
             set /i add /ni u64:1.
@@ -114,12 +114,12 @@ v/tup: b l/dcVal u64 }/readStringLitAt l/dcVal/tokens u64/pos
 : Returns `true` iff `tokens` is a closed `Dc 260 .. Dc 261` literal.
 : @dc l8590044038
 v/b/isClosedStringLitNode l/dcVal/tokens
-    const u64/n len /tokens.
+    immu u64/n len /tokens.
     if or lt /n u64:2 } ne get /tokens u64:0 } /dcBeginLiteral
         return false.
     let u64/i u64:1.
     while lt /i /n
-        const u32/sid dcShortId get /tokens /i.
+        immu u32/sid dcShortId get /tokens /i.
         if eq /sid dcShortId /dcEscape
             set /i add /i u64:2.
             if gt /i /n } return false.
@@ -132,10 +132,10 @@ v/b/isClosedStringLitNode l/dcVal/tokens
 : Returns `true` iff `tokens` is a closed comment frame.
 : @dc l8590044039
 v/b/isClosedCommentNode l/dcVal/tokens
-    const u64/n len /tokens.
+    immu u64/n len /tokens.
     if lt /n u64:2 } return false.
-    const u32/first dcShortId get /tokens u64:0.
-    const u32/closeSid
+    immu u32/first dcShortId get /tokens u64:0.
+    immu u32/closeSid
         if
             or
                 eq /first dcShortId /dcBeginSingleLineComment
@@ -151,7 +151,7 @@ v/b/isClosedCommentNode l/dcVal/tokens
     if eq /closeSid u32:0 } return false.
     let u64/i u64:1.
     while lt /i /n
-        const u32/sid dcShortId get /tokens /i.
+        immu u32/sid dcShortId get /tokens /i.
         if eq /sid dcShortId /dcEscape
             set /i add /i u64:2.
             if gt /i /n } return false.
@@ -164,12 +164,12 @@ v/b/isClosedCommentNode l/dcVal/tokens
 : Returns `true` iff `tokens` is a closed `Dc 270 .. Dc 271` node.
 : @dc l8590044040
 v/b/isClosedIdentNode l/dcVal/tokens
-    const u64/n len /tokens.
+    immu u64/n len /tokens.
     if or lt /n u64:3 } ne get /tokens u64:0 } /dcBeginIdentifier
         return false.
     let u64/i u64:1.
     while lt /i /n
-        const u32/sid dcShortId get /tokens /i.
+        immu u32/sid dcShortId get /tokens /i.
         if eq /sid dcShortId /dcEscape
             set /i add /i u64:2.
             if gt /i /n } return false.
@@ -185,7 +185,7 @@ v/b/isClosedIdentNode l/dcVal/tokens
 : @dc l8590044041
 v/b/isLegacyUnicodeRunNode l/dcVal/tokens
     if eq len /tokens } u64:0 } return false.
-    const u128Val/shortBase fromU64 u64:1114112.
+    immu u128Val/shortBase fromU64 u64:1114112.
     foreach dcVal/c: /tokens
         if not u128Lt dcToU128Raw /c } /shortBase } } return false.
     true.
@@ -196,7 +196,7 @@ v/b/isLegacyUnicodeRunNode l/dcVal/tokens
 v/u64/scanUnescapedClose l/dcVal/tokens u64/start u64/n u32/closeSid
     let u64/si /start.
     while lt /si /n
-        const u32/ssid dcShortId get /tokens /si.
+        immu u32/ssid dcShortId get /tokens /si.
         if eq /ssid dcShortId /dcEscape
             set /si add /si u64:2.
         elif eq /ssid /closeSid
@@ -213,7 +213,7 @@ v/u64/scanTypeDefCloseBefore l/dcVal/tokens u64/afterOpen u64/scanEnd
     let u64/td u64:1.
     let u64/ti /afterOpen.
     while and lt /ti /scanEnd } gt /td u64:0
-        const u32/tsid dcShortId get /tokens /ti.
+        immu u32/tsid dcShortId get /tokens /ti.
         if eq /tsid dcShortId /dcEscape
             set /ti add /ti u64:2.
         else
@@ -230,17 +230,17 @@ v/u64/scanTypeDefCloseBefore l/dcVal/tokens u64/afterOpen u64/scanEnd
 : @dc l8590044044
 v/l/dcVal/formatBareChildInFrame l/dcVal/expChild u32/frameCloseSid
         b/escLeadType
-    const u64/elen len /expChild.
+    immu u64/elen len /expChild.
     let buf/dcVal/out bufNew dcVal: /elen.
     let u64/ri u64:0.
     while lt /ri /elen
-        const dcVal/rt get /expChild /ri.
-        const u32/rsid dcShortId /rt.
+        immu dcVal/rt get /expChild /ri.
+        immu u32/rsid dcShortId /rt.
         if eq /rsid dcShortId /dcQuoteFollowingDcAsAtom
             bufPush /out /rt.
-            const u64/ri1 add /ri u64:1.
+            immu u64/ri1 add /ri u64:1.
             if lt /ri1 /elen
-                const dcVal/rnx get /expChild /ri1.
+                immu dcVal/rnx get /expChild /ri1.
                 if
                     and
                         eq dcShortId /rnx } dcShortId /dcEscape
@@ -257,14 +257,14 @@ v/l/dcVal/formatBareChildInFrame l/dcVal/expChild u32/frameCloseSid
                 set /ri /ri1.
         elif eq /rsid dcShortId /dcEscape
             bufPush /out /rt.
-            const u64/ri1 add /ri u64:1.
+            immu u64/ri1 add /ri u64:1.
             if lt /ri1 /elen
                 bufPush /out get /expChild /ri1.
                 set /ri add /ri1 u64:1.
             else
                 set /ri /ri1.
         else
-            const b/needEsc
+            immu b/needEsc
                 or
                     eq /rsid /frameCloseSid
                     and /escLeadType
@@ -282,8 +282,8 @@ v/l/dcVal/formatBareChildInFrame l/dcVal/expChild u32/frameCloseSid
 : for expansion inside a literal, identifier, or comment frame.
 : @dc l8590044045
 v/b/isBareInFramePayload l/dcVal/ch
-    const u32/cs0 dcShortId get /ch u64:0.
-    const b/isStmt
+    immu u32/cs0 dcShortId get /ch u64:0.
+    immu b/isStmt
         or
             and
                 ge /cs0 dcShortId /dcHasA
@@ -316,8 +316,8 @@ v/tup: rawClient u8 l/dcVal }/expandBareChildTokens rawClient/cli
     let buf/dcVal/eb bufNew dcVal: len /ch.
     let u64/ci u64:0.
     while lt /ci len /ch
-        const dcVal/ct get /ch /ci.
-        const u32/csid dcShortId /ct.
+        immu dcVal/ct get /ch /ci.
+        immu u32/csid dcShortId /ct.
         if
             or
                 eq /csid dcShortId /dcEscape
@@ -332,13 +332,13 @@ v/tup: rawClient u8 l/dcVal }/expandBareChildTokens rawClient/cli
             and
                 isSysRegionDc /ct
                 not listContainsU128 /nVis dcToU128Raw /ct
-            const tup: rawClient u8 l/dcVal }/sr
+            immu tup: rawClient u8 l/dcVal }/sr
                 expandInternedNodesInner /curCli
                     l/dcVal: /dcBeginLiteral /ct /dcEndLiteral }
                     /nVis.
             set /curCli field /sr u32:0.
             if eq field /sr u32:1 } u8:2 } return /sr.
-            const tup: b l/dcVal u64 }/sl
+            immu tup: b l/dcVal u64 }/sl
                 readStringLitAt field /sr u32:2 } u64:0.
             if field /sl u32:0
                 bufExtend /eb field /sl u32:1.
@@ -355,21 +355,20 @@ v/tup: rawClient u8 l/dcVal }/expandBareChildTokens rawClient/cli
 : @dc l8590044047
 v/tup: rawClient u8 l/dcVal }/tryExpandInFrameToken rawClient/cli
         dcVal/tok l/u128Val/visIds u32/frameCloseSid b/escLead
-    const u128Val/u dcToU128Raw /tok.
+    immu u128Val/u dcToU128Raw /tok.
     if listContainsU128 /visIds /u
         return tupNew: /cli u8:0 l/dcVal: } }.
     let rawClient/curCli /cli.
-    const tup: rawClient u8 l/dcVal }/nr
-        queryActiveNodeRaw /curCli /u.
+    immu tup: rawClient u8 l/dcVal }/nr queryActiveNodeRaw /curCli /u.
     set /curCli field /nr u32:0.
     if eq field /nr u32:1 } u8:2 } return /nr.
     if or ne field /nr u32:1 } u8:1 } eq len field /nr u32:2 } } u64:0
         return tupNew: /curCli u8:0 l/dcVal: } }.
-    const l/dcVal/ch field /nr u32:2.
+    immu l/dcVal/ch field /nr u32:2.
     if not isBareInFramePayload /ch
         return tupNew: /curCli u8:0 l/dcVal: } }.
-    const l/u128Val/nVis appendUniqueU128 /visIds /u.
-    const tup: rawClient u8 l/dcVal }/ec
+    immu l/u128Val/nVis appendUniqueU128 /visIds /u.
+    immu tup: rawClient u8 l/dcVal }/ec
         expandBareChildTokens /curCli /ch /nVis.
     set /curCli field /ec u32:0.
     if eq field /ec u32:1 } u8:2 } return /ec.
@@ -388,8 +387,8 @@ pub v/tup: rawClient u8 l/dcVal }/expandInternedNodesInner
         rawClient/cli l/dcVal/tokens l/u128Val/visIds
     if not hasAnySysRegionToken /tokens
         return tupNew: /cli u8:1 /tokens }.
-    const dcVal/z dcNew u64:0 u64:0.
-    const u64/n len /tokens.
+    immu dcVal/z dcNew u64:0 u64:0.
+    immu u64/n len /tokens.
     let buf/dcVal/out bufNew dcVal: add /n u64:64.
     let rawClient/curCli /cli.
     let b/inComment false.
@@ -403,16 +402,16 @@ pub v/tup: rawClient u8 l/dcVal }/expandInternedNodesInner
     let b/hasPrev false.
     let u64/i u64:0.
     while lt /i /n
-        const dcVal/tok get /tokens /i.
-        const u32/sid dcShortId /tok.
+        immu dcVal/tok get /tokens /i.
+        immu u32/sid dcShortId /tok.
         if
             or
                 eq /sid dcShortId /dcEscape
                 eq /sid dcShortId /dcQuoteFollowingDcAsAtom
             bufPush /out /tok.
-            const u64/i1 add /i u64:1.
+            immu u64/i1 add /i u64:1.
             if lt /i1 /n
-                const dcVal/nx get /tokens /i1.
+                immu dcVal/nx get /tokens /i1.
                 bufPush /out /nx.
                 set /prevSid dcShortId /nx.
                 set /hasPrev true.
@@ -423,7 +422,7 @@ pub v/tup: rawClient u8 l/dcVal }/expandInternedNodesInner
                 set /i /i1.
             if /inIdent set /identHasPayload true.
         elif or /inComment or /inIdent /inLit
-            const u32/frameCloseSid
+            immu u32/frameCloseSid
                 if /inComment
                     /commentCloseSid.
                 elif /inIdent
@@ -442,7 +441,7 @@ pub v/tup: rawClient u8 l/dcVal }/expandInternedNodesInner
                 set /hasPrev true.
                 set /i add /i u64:1.
             else
-                const b/notAtomPrev
+                immu b/notAtomPrev
                     or
                         not /inLit
                         or
@@ -451,7 +450,7 @@ pub v/tup: rawClient u8 l/dcVal }/expandInternedNodesInner
                                 ne /prevSid
                                     dcShortId /dcEvaluateValueAsAtom
                                 ne /prevSid dcShortId /dcTypeAtomDc.
-                const b/allowInFrame
+                immu b/allowInFrame
                     and
                         or /inComment or /inIdent not /litIsAtomDc
                         and
@@ -459,12 +458,12 @@ pub v/tup: rawClient u8 l/dcVal }/expandInternedNodesInner
                             and isSysRegionDc /tok } /notAtomPrev.
                 let b/expanded false.
                 if /allowInFrame
-                    const b/escLead
+                    immu b/escLead
                         and /inIdent
                             and
                                 not /identHasType
                                 not /identHasPayload.
-                    const tup: rawClient u8 l/dcVal }/fr
+                    immu tup: rawClient u8 l/dcVal }/fr
                         tryExpandInFrameToken /curCli
                             /tok
                             /visIds
@@ -510,12 +509,12 @@ pub v/tup: rawClient u8 l/dcVal }/expandInternedNodesInner
             set /inIdent true.
             set /identHasType false.
             set /identHasPayload false.
-            const u64/scEnd
+            immu u64/scEnd
                 scanUnescapedClose /tokens
                     add /i u64:1
                     /n
                     dcShortId /dcEndIdentifier.
-            const dcVal/nx1 dcAtOr /tokens add /i u64:1 } /z.
+            immu dcVal/nx1 dcAtOr /tokens add /i u64:1 } /z.
             if
                 and
                     lt /scEnd /n
@@ -531,7 +530,7 @@ pub v/tup: rawClient u8 l/dcVal }/expandInternedNodesInner
                 and
                     lt /scEnd /n
                     eq dcShortId /nx1 } dcShortId /dcBeginTypeDef
-                const u64/tEnd
+                immu u64/tEnd
                     scanTypeDefCloseBefore /tokens
                         add /i u64:2
                         /scEnd
@@ -552,9 +551,9 @@ pub v/tup: rawClient u8 l/dcVal }/expandInternedNodesInner
                 set /hasPrev true.
                 set /i add /i u64:1.
         elif eq /sid dcShortId /dcBeginLiteral
-            const u32/nx1 dcShortId dcAtOr /tokens add /i u64:1 } /z.
-            const u32/nx2 dcShortId dcAtOr /tokens add /i u64:2 } /z.
-            const u32/nx3 dcShortId dcAtOr /tokens add /i u64:3 } /z.
+            immu u32/nx1 dcShortId dcAtOr /tokens add /i u64:1 } /z.
+            immu u32/nx2 dcShortId dcAtOr /tokens add /i u64:2 } /z.
+            immu u32/nx3 dcShortId dcAtOr /tokens add /i u64:3 } /z.
             bufPush /out /tok.
             if
                 not
@@ -576,12 +575,12 @@ pub v/tup: rawClient u8 l/dcVal }/expandInternedNodesInner
                     and
                         not /litIsAtomDc
                         eq /nx1 dcShortId /dcBeginTypeDef
-                    const u64/scEnd
+                    immu u64/scEnd
                         scanUnescapedClose /tokens
                             add /i u64:1
                             /n
                             dcShortId /dcEndLiteral.
-                    const u64/tEnd
+                    immu u64/tEnd
                         if lt /scEnd /n
                             scanTypeDefCloseBefore /tokens
                                 add /i u64:2
@@ -610,8 +609,8 @@ pub v/tup: rawClient u8 l/dcVal }/expandInternedNodesInner
                 set /hasPrev true.
                 set /i add /i u64:1.
         elif and eq /sid /noRegionId } isSysRegionDc /tok
-            const u128Val/u dcToU128Raw /tok.
-            const b/canTop
+            immu u128Val/u dcToU128Raw /tok.
+            immu b/canTop
                 and
                     not listContainsU128 /visIds /u
                     or
@@ -622,12 +621,12 @@ pub v/tup: rawClient u8 l/dcVal }/expandInternedNodesInner
                             not isEntityIdPrefixShortU32 /prevSid.
             let b/topDone false.
             if /canTop
-                const tup: rawClient u8 l/dcVal }/nr
+                immu tup: rawClient u8 l/dcVal }/nr
                     queryActiveNodeRaw /curCli /u.
                 set /curCli field /nr u32:0.
                 if eq field /nr u32:1 } u8:2 } return /nr.
                 if eq field /nr u32:1 } u8:1
-                    const l/dcVal/ch field /nr u32:2.
+                    immu l/dcVal/ch field /nr u32:2.
                     if
                         or
                             or
@@ -636,7 +635,7 @@ pub v/tup: rawClient u8 l/dcVal }/expandInternedNodesInner
                             or
                                 isClosedIdentNode /ch
                                 isLegacyUnicodeRunNode /ch
-                        const tup: rawClient u8 l/dcVal }/er
+                        immu tup: rawClient u8 l/dcVal }/er
                             rec /curCli
                                 /ch
                                 appendUniqueU128 /visIds /u.
@@ -663,7 +662,7 @@ pub v/tup: rawClient u8 l/dcVal }/expandInternedNodesInner
 : @dc l8590044049
 pub v/tup: rawClient u8 l/dcVal }/queryActiveNodeExpanded
         rawClient/cli u128Val/nodeId
-    const tup: rawClient u8 l/dcVal }/raw
+    immu tup: rawClient u8 l/dcVal }/raw
         queryActiveNodeRaw /cli /nodeId.
     if ne field /raw u32:1 } u8:1 } return /raw.
     expandInternedNodesInner
@@ -694,26 +693,26 @@ pub v/tup: rawClient b l/u128Val l/dcVal }/findFilePathContextNodes
     let buf/l/u128Val/strPerSeg bufNew l/u128Val: len /segs.
     let buf/l/u128Val/uniPerSeg bufNew l/u128Val: len /segs.
     foreach l/u8/seg: /segs
-        const l/dcVal/uChars u8sToUnicodeDcs /seg.
-        const l/dcVal/strLit tokEscapedLiteral /dcTypeString /uChars.
-        const tup: rawClient b l/u128Val l/dcVal }/sr
+        immu l/dcVal/uChars u8sToUnicodeDcs /seg.
+        immu l/dcVal/strLit tokEscapedLiteral /dcTypeString /uChars.
+        immu tup: rawClient b l/u128Val l/dcVal }/sr
             queryActiveExactTokens /curCli /strLit.
         set /curCli field /sr u32:0.
         if not field /sr u32:1 } } return /sr.
         bufPush /strPerSeg field /sr u32:2.
-        const tup: rawClient b l/u128Val l/dcVal }/ur
+        immu tup: rawClient b l/u128Val l/dcVal }/ur
             queryActiveExactTokens /curCli /uChars.
         set /curCli field /ur u32:0.
         if not field /ur u32:1 } } return /ur.
         bufPush /uniPerSeg field /ur u32:2.
-    const l/l/u128Val/strCombos expandIdCombos bufFreeze /strPerSeg.
-    const l/l/u128Val/uniCombos expandIdCombos bufFreeze /uniPerSeg.
+    immu l/l/u128Val/strCombos expandIdCombos bufFreeze /strPerSeg.
+    immu l/l/u128Val/uniCombos expandIdCombos bufFreeze /uniPerSeg.
     let l/u128Val/found l/u128Val: }.
     let u8/hm u8:0.
     while lt /hm u8:5
         if and eq /hm u8:2 } gt len /found } u64:0 } } break.
         foreach l/u128Val/strIds: /strCombos
-            const tup: rawClient b l/u128Val l/dcVal }/r1
+            immu tup: rawClient b l/u128Val l/dcVal }/r1
                 queryActiveExactTokens /curCli
                     encodeFilePathVariant /segs /strIds u8:1 /hm.
             set /curCli field /r1 u32:0.
@@ -721,14 +720,14 @@ pub v/tup: rawClient b l/u128Val l/dcVal }/findFilePathContextNodes
             foreach u128Val/id: field /r1 u32:2
                 set /found appendUniqueU128 /found /id.
         foreach l/u128Val/uniIds: /uniCombos
-            const tup: rawClient b l/u128Val l/dcVal }/r2
+            immu tup: rawClient b l/u128Val l/dcVal }/r2
                 queryActiveExactTokens /curCli
                     encodeFilePathVariant /segs /uniIds u8:2 /hm.
             set /curCli field /r2 u32:0.
             if not field /r2 u32:1 } } return /r2.
             foreach u128Val/id: field /r2 u32:2
                 set /found appendUniqueU128 /found /id.
-        const tup: rawClient b l/u128Val l/dcVal }/r0
+        immu tup: rawClient b l/u128Val l/dcVal }/r0
             queryActiveExactTokens /curCli
                 encodeFilePathVariant /segs l/u128Val: } u8:0 /hm.
         set /curCli field /r0 u32:0.
@@ -744,27 +743,27 @@ pub v/tup: rawClient b l/u128Val l/dcVal }/findFilePathContextNodes
 pub v/tup: rawClient u8 l/dcVal }/resolveStageLOrRDecomp rawClient/cli
         dcVal/subj b/allowStager
     let rawClient/curCli /cli.
-    const l/dcVal/preds
+    immu l/dcVal/preds
         l/dcVal:
             /dcCanonicalDecomposition /dcDecomposition
             /dcSemanticDecomposition
         }.
     foreach dcVal/pred: /preds
-        const tup: rawClient b l/propEntry l/dcVal }/pr
+        immu tup: rawClient b l/propEntry l/dcVal }/pr
             queryMultiProperty /curCli /subj /pred.
         set /curCli field /pr u32:0.
         if not field /pr u32:1
             return tupNew: /curCli u8:2 field /pr u32:3 } }.
         foreach propEntry/pe: field /pr u32:2
-            const tup: rawClient b b l/dcVal }/qc
+            immu tup: rawClient b b l/dcVal }/qc
                 hasAnyContextQualifier /curCli field /pe u32:0.
             set /curCli field /qc u32:0.
             if not field /qc u32:1
                 return tupNew: /curCli u8:2 field /qc u32:3 } }.
             if not field /qc u32:2
-                const u128Val/nid dcToU128Raw field /pe u32:1.
+                immu u128Val/nid dcToU128Raw field /pe u32:1.
                 if isSysRegionId /nid
-                    const tup: rawClient u8 l/dcVal }/rawNr
+                    immu tup: rawClient u8 l/dcVal }/rawNr
                         queryActiveNodeRaw /curCli /nid.
                     set /curCli field /rawNr u32:0.
                     if eq field /rawNr u32:1 } u8:2 } return /rawNr.
@@ -774,7 +773,7 @@ pub v/tup: rawClient u8 l/dcVal }/resolveStageLOrRDecomp rawClient/cli
                                 not
                                     rawTokensHaveStageRMarker
                                         field /rawNr u32:2
-                            const tup: rawClient u8 l/dcVal }/nr
+                            immu tup: rawClient u8 l/dcVal }/nr
                                 expandInternedNodesInner /curCli
                                     field /rawNr u32:2
                                     l/u128Val: /nid }.
@@ -786,9 +785,9 @@ pub v/tup: rawClient u8 l/dcVal }/resolveStageLOrRDecomp rawClient/cli
                                     tokensStartStageLOrR
                                         field /nr u32:2
                                 return /nr.
-    const u128Val/selfU dcToU128Raw /subj.
+    immu u128Val/selfU dcToU128Raw /subj.
     if isSysRegionId /selfU
-        const tup: rawClient u8 l/dcVal }/rawSelf
+        immu tup: rawClient u8 l/dcVal }/rawSelf
             queryActiveNodeRaw /curCli /selfU.
         set /curCli field /rawSelf u32:0.
         if eq field /rawSelf u32:1 } u8:2 } return /rawSelf.
@@ -796,13 +795,13 @@ pub v/tup: rawClient u8 l/dcVal }/resolveStageLOrRDecomp rawClient/cli
             if
                 or /allowStager
                     not rawTokensHaveStageRMarker field /rawSelf u32:2
-                const tup: rawClient u8 l/dcVal }/expSelf
+                immu tup: rawClient u8 l/dcVal }/expSelf
                     expandInternedNodesInner /curCli
                         field /rawSelf u32:2
                         l/u128Val: /selfU }.
                 set /curCli field /expSelf u32:0.
                 if eq field /expSelf u32:1 } u8:2 } return /expSelf.
-                const l/dcVal/stSelf
+                immu l/dcVal/stSelf
                     stripLeadingComments field /expSelf u32:2.
                 if
                     and
@@ -814,9 +813,9 @@ pub v/tup: rawClient u8 l/dcVal }/resolveStageLOrRDecomp rawClient/cli
 : Extracts ASCII bytes from an expanded string value node.
 : @dc l8590044053
 v/l/u8/extractAsciiFromNodeToks l/dcVal/strToks
-    const tup: b dcVal l/dcVal u64 }/lit
+    immu tup: b dcVal l/dcVal u64 }/lit
         readEscapedLiteral /strToks u64:0.
-    const l/dcVal/chars
+    immu l/dcVal/chars
         if and field /lit u32:0 } eq field /lit u32:1 } /dcTypeString
             field /lit u32:2.
         else
@@ -838,7 +837,7 @@ v/l/u8/extractAsciiFromNodeToks l/dcVal/strToks
 pub v/tup: rawClient b l/u8 l/dcVal }/resolveHasAValueAscii
         rawClient/cli u128Val/hasAId
     let rawClient/curCli /cli.
-    const tup: rawClient b l/tripleRec l/dcVal }/valQ
+    immu tup: rawClient b l/tripleRec l/dcVal }/valQ
         queryActiveTriples /curCli
             /dcHasValue
             true
@@ -849,15 +848,15 @@ pub v/tup: rawClient b l/u8 l/dcVal }/resolveHasAValueAscii
     if not field /valQ u32:1
         return tupNew: /curCli false b"" field /valQ u32:3 } }.
     foreach tripleRec/vt: field /valQ u32:2
-        const u128Val/valId dcToU128Raw field /vt u32:3.
+        immu u128Val/valId dcToU128Raw field /vt u32:3.
         if isSysRegionId /valId
-            const tup: rawClient u8 l/dcVal }/nr
+            immu tup: rawClient u8 l/dcVal }/nr
                 queryActiveNodeExpanded /curCli /valId.
             set /curCli field /nr u32:0.
             if eq field /nr u32:1 } u8:2
                 return tupNew: /curCli false b"" field /nr u32:2 } }.
             if eq field /nr u32:1 } u8:1
-                const l/u8/cand
+                immu l/u8/cand
                     extractAsciiFromNodeToks field /nr u32:2.
                 if isValidRoutineIdentAscii /cand
                     return tupNew: /curCli true /cand l/dcVal: } }.
@@ -869,21 +868,21 @@ pub v/tup: rawClient b l/u8 l/dcVal }/resolveHasAValueAscii
 pub v/tup: rawClient b l/u8 l/dcVal }/resolveEntityProgIdentAscii
         rawClient/cli dcVal/subj
     let rawClient/curCli /cli.
-    const tup: rawClient b l/propEntry l/dcVal }/pr
+    immu tup: rawClient b l/propEntry l/dcVal }/pr
         queryMultiProperty /curCli /subj /dcProgrammaticIdentifier.
     set /curCli field /pr u32:0.
     if not field /pr u32:1
         return tupNew: /curCli false b"" field /pr u32:3 } }.
     foreach propEntry/pe: field /pr u32:2
-        const u128Val/valId dcToU128Raw field /pe u32:1.
+        immu u128Val/valId dcToU128Raw field /pe u32:1.
         if isSysRegionId /valId
-            const tup: rawClient u8 l/dcVal }/nr
+            immu tup: rawClient u8 l/dcVal }/nr
                 queryActiveNodeExpanded /curCli /valId.
             set /curCli field /nr u32:0.
             if eq field /nr u32:1 } u8:2
                 return tupNew: /curCli false b"" field /nr u32:2 } }.
             if eq field /nr u32:1 } u8:1
-                const l/u8/cand
+                immu l/u8/cand
                     extractAsciiFromNodeToks field /nr u32:2.
                 if isValidRoutineIdentAscii /cand
                     return tupNew: /curCli true /cand l/dcVal: } }.

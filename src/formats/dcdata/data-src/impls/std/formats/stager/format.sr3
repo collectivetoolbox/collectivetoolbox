@@ -66,7 +66,7 @@ struct sl3DeclStep: srTopDecl/decl u64/nextCounter.
 : (`__sl3_anon_i`), matching `build_sl3_desugared_inline_call_items`.
 : @dc l8590017814
 v/sl3AnonStep/desugarSl3Expr srExpr/expr u64/counter
-    const u8/k field /expr kind:.
+    immu u8/k field /expr kind:.
     if eq /k /ekAnonRoutine
         return
             structNew sl3AnonStep:
@@ -90,9 +90,9 @@ v/sl3AnonStep/desugarSl3Expr srExpr/expr u64/counter
                                 nextCounter: /counter
                             }.
                     case some srExpr/nb:
-                        const sl3AnonStep/bs
+                        immu sl3AnonStep/bs
                             desugarSl3Expr /nb /counter.
-                        const srRoutineDecl/nnr
+                        immu srRoutineDecl/nnr
                             with /nr bodyBox:
                                 l/srExpr: field /bs expr: } }.
                         return
@@ -111,24 +111,24 @@ v/sl3AnonStep/desugarSl3Expr srExpr/expr u64/counter
                         nextCounter: /counter
                     }.
             case some srAnonRoutine/ar:
-                const u64/idx /counter.
+                immu u64/idx /counter.
                 let u64/cur wrapAdd /counter u64:1.
-                const s/sname cat "__sl3_anon_" u64ToDecS /idx.
-                const srExpr/rawBody
+                immu s/sname cat "__sl3_anon_" u64ToDecS /idx.
+                immu srExpr/rawBody
                     match get field /ar bodyBox: } u64:0
                         case some srExpr/b: /b.
                         case none: mkBaseExpr /ekNop field /ar span:.
-                const b/inlineBody ne field /rawBody kind: } /ekBlock.
-                const sl3AnonStep/bs desugarSl3Expr /rawBody /cur.
+                immu b/inlineBody ne field /rawBody kind: } /ekBlock.
+                immu sl3AnonStep/bs desugarSl3Expr /rawBody /cur.
                 set /cur field /bs nextCounter:.
                 let buf/srExpr/abuf
                     bufNew srExpr: len field /expr args:.
                 foreach srExpr/a: field /expr args:
-                    const sl3AnonStep/as desugarSl3Expr /a /cur.
+                    immu sl3AnonStep/as desugarSl3Expr /a /cur.
                     bufPush /abuf field /as expr:.
                     set /cur field /as nextCounter:.
-                const srSpan/sp field /expr span:.
-                const srRoutineDecl/sdecl
+                immu srSpan/sp field /expr span:.
+                immu srRoutineDecl/sdecl
                     structNew srRoutineDecl:
                         isPub: false
                         pubDcSyntax: false
@@ -143,12 +143,12 @@ v/sl3AnonStep/desugarSl3Expr srExpr/expr u64/counter
                         commentsBefore: l/srComment: }
                         span: /sp
                     }.
-                const srExpr/declE
+                immu srExpr/declE
                     with
                         mkBaseExpr /ekRoutineDecl /sp
                         nestedRoutines:
                         l/srRoutineDecl: /sdecl }.
-                const srExpr/callE
+                immu srExpr/callE
                     with
                         with
                             mkBaseExpr /ekCall /sp
@@ -171,18 +171,18 @@ v/sl3AnonStep/desugarSl3Expr srExpr/expr u64/counter
     let u64/cur /counter.
     let buf/srExpr/abuf bufNew srExpr: len field /expr args:.
     foreach srExpr/a: field /expr args:
-        const sl3AnonStep/as desugarSl3Expr /a /cur.
+        immu sl3AnonStep/as desugarSl3Expr /a /cur.
         bufPush /abuf field /as expr:.
         set /cur field /as nextCounter:.
     let buf/srFieldInit/fbuf
         bufNew srFieldInit: len field /expr fields:.
     foreach srFieldInit/fi: field /expr fields:
-        const sl3AnonStep/fs desugarSl3Expr field /fi val: } /cur.
+        immu sl3AnonStep/fs desugarSl3Expr field /fi val: } /cur.
         bufPush /fbuf with /fi val: field /fs expr:.
         set /cur field /fs nextCounter:.
     let buf/srMatchArm/mbuf bufNew srMatchArm: len field /expr arms:.
     foreach srMatchArm/ma: field /expr arms:
-        const sl3AnonStep/ms desugarSl3Expr field /ma body: } /cur.
+        immu sl3AnonStep/ms desugarSl3Expr field /ma body: } /cur.
         bufPush /mbuf with /ma body: field /ms expr:.
         set /cur field /ms nextCounter:.
     let buf/srBlockItem/sbuf
@@ -192,7 +192,7 @@ v/sl3AnonStep/desugarSl3Expr srExpr/expr u64/counter
             case comment srComment/c:
                 bufPush /sbuf srBlockItem:comment /c.
             case expr srExpr/se:
-                const sl3AnonStep/ss desugarSl3Expr /se /cur.
+                immu sl3AnonStep/ss desugarSl3Expr /se /cur.
                 bufPush /sbuf srBlockItem:expr field /ss expr:.
                 set /cur field /ss nextCounter:.
     structNew sl3AnonStep:
@@ -240,7 +240,7 @@ v/result/sl3DeclStep/prepareTopDeclForDialect srTopDecl/item
                             nextCounter: /counter
                         }.
                 case some srExpr/b:
-                    const sl3AnonStep/bs desugarSl3Expr /b /counter.
+                    immu sl3AnonStep/bs desugarSl3Expr /b /counter.
                     result/sl3DeclStep:ok
                         structNew sl3DeclStep:
                             decl:
@@ -250,7 +250,7 @@ v/result/sl3DeclStep/prepareTopDeclForDialect srTopDecl/item
                             nextCounter: field /bs nextCounter:
                         }.
         case topValue srTopValueDecl/v:
-            const sl3AnonStep/vs
+            immu sl3AnonStep/vs
                 desugarSl3Expr field /v value: } /counter.
             result/sl3DeclStep:ok
                 structNew sl3DeclStep:
@@ -275,14 +275,14 @@ v/result/s/formatPreparedTopDecl srTopDecl/item
             result/s:ok formatCommentLine u64:0 /c.
         case routine srRoutineDecl/r: appendRoutine "" /r u64:0 false.
         case brandType srBrandDecl/b:
-            const s/pre
+            immu s/pre
                 formatDeclHeaderPrefix u64:0
                     field /b commentsBefore:
                     field /b isPub:
                     field /b pubDcSyntax:
                     field /b dcId:
                     option/s:none.
-            const s/kw if field /b isOpaque: } "type" "brand".
+            immu s/kw if field /b isOpaque: } "type" "brand".
             result/s:ok
                 cat /pre
                     /kw
@@ -292,7 +292,7 @@ v/result/s/formatPreparedTopDecl srTopDecl/item
                     field /b name:
                     "./n".
         case posStruct srPosStructDecl/s:
-            const s/head
+            immu s/head
                 cat
                     formatDeclHeaderPrefix u64:0
                         field /s commentsBefore:
@@ -309,7 +309,7 @@ v/result/s/formatPreparedTopDecl srTopDecl/item
                 foreach srType/fty: field /s fields:
                     bufPush /tp cat " " formatSrType /fty.
                 bufPush /tp ".".
-                const s/inlineTail implode "" bufFreeze /tp.
+                immu s/inlineTail implode "" bufFreeze /tp.
                 if
                     le
                         wrapAdd curLineCols /head } sCols /inlineTail
@@ -322,7 +322,7 @@ v/result/s/formatPreparedTopDecl srTopDecl/item
                 bufPush /lines cat "    " formatSrType /fty } "./n".
             result/s:ok implode "" bufFreeze /lines.
         case namedStruct srNamedStructDecl/s:
-            const s/head
+            immu s/head
                 cat
                     formatDeclHeaderPrefix u64:0
                         field /s commentsBefore:
@@ -348,7 +348,7 @@ v/result/s/formatPreparedTopDecl srTopDecl/item
                             "//"
                             field /fd name:.
                 bufPush /tp ".".
-                const s/inlineTail implode "" bufFreeze /tp.
+                immu s/inlineTail implode "" bufFreeze /tp.
                 if
                     le
                         wrapAdd curLineCols /head } sCols /inlineTail
@@ -369,7 +369,7 @@ v/result/s/formatPreparedTopDecl srTopDecl/item
                         "./n".
             result/s:ok implode "" bufFreeze /lines.
         case enumDecl srEnumDecl/e:
-            const s/head
+            immu s/head
                 cat
                     formatDeclHeaderPrefix u64:0
                         field /e commentsBefore:
@@ -380,7 +380,7 @@ v/result/s/formatPreparedTopDecl srTopDecl/item
                     "enum "
                     field /e name:
                     ":".
-            const l/srEnumVarDecl/vars field /e variants:.
+            immu l/srEnumVarDecl/vars field /e variants:.
             if eq len /vars } u64:0
                 return result/s:ok cat /head " }./n".
             let b/hasVarComments false.
@@ -401,7 +401,7 @@ v/result/s/formatPreparedTopDecl srTopDecl/item
                         case none:
                             bufPush /tp cat " :" field /vd name:.
                 bufPush /tp ".".
-                const s/inlineTail implode "" bufFreeze /tp.
+                immu s/inlineTail implode "" bufFreeze /tp.
                 if
                     le
                         wrapAdd curLineCols /head } sCols /inlineTail
@@ -426,12 +426,12 @@ v/result/s/formatPreparedTopDecl srTopDecl/item
                             cat "    :" field /vd name: } "./n".
             result/s:ok implode "" bufFreeze /lines.
         case topValue srTopValueDecl/v:
-            const option/s/privKw
+            immu option/s/privKw
                 if field /v isPub:
                     option/s:none.
                 else
                     option/s:some "const".
-            const s/head
+            immu s/head
                 cat
                     formatDeclHeaderPrefix u64:0
                         field /v commentsBefore:
@@ -453,7 +453,7 @@ v/result/s/formatPreparedTopDecl srTopDecl/item
                             /maxSrLineCols
                         return
                             result/s:ok cat /head " " /single "./n".
-            const fmtOut/fo
+            immu fmtOut/fo
                 appendExprWrapped?
                     cat /head "/n" indentSpaces u64:4
                     field /v value:
@@ -469,14 +469,14 @@ v/result/s/formatPreparedTopDecl srTopDecl/item
 : source lines (always ending with `'\n'`).
 : @dc l8590017817
 pub v/result/s/formatTopDeclToSl3 srTopDecl/item
-    const sl3DeclStep/ps prepareTopDeclForDialect? /item false u64:0.
+    immu sl3DeclStep/ps prepareTopDeclForDialect? /item false u64:0.
     formatPreparedTopDecl field /ps decl:.
 
 : Formats a single top-level item (`srTopDecl`) into canonical `.sr3`
 : source lines (always ending with `'\n'`).
 : @dc l8590017818
 pub v/result/s/formatTopDeclToSr3 srTopDecl/item
-    const sl3DeclStep/ps prepareTopDeclForDialect? /item true u64:0.
+    immu sl3DeclStep/ps prepareTopDeclForDialect? /item true u64:0.
     formatPreparedTopDecl field /ps decl:.
 
 : Formats a `srModule` into canonical `.sl3` (`isStageR = false`) or
@@ -486,18 +486,17 @@ v/result/s/formatModuleWithDialect srModule/module b/isStageR
     if ne field /module isStageR: } /isStageR
         return result/s:err error:parseFailure.
     let buf/s/parts bufNew s: u64:32.
-    const l/srComment/leading field /module leadingComments:.
-    const u64/leadLen len /leading.
+    immu l/srComment/leading field /module leadingComments:.
+    immu u64/leadLen len /leading.
     let u64/idx u64:0.
     while lt /idx /leadLen
-        const srComment/c
-            okOr? get /leading /idx } error:parseFailure.
+        immu srComment/c okOr? get /leading /idx } error:parseFailure.
         bufPush /parts formatCommentLine u64:0 /c.
-        const b/isLicenseEnd
+        immu b/isLicenseEnd
             sEndsWith
                 field /c text:
                 "<https:////www.gnu.org//licenses//>.".
-        const b/hasMoreHeader
+        immu b/hasMoreHeader
             or
                 lt wrapAdd /idx u64:1 } /leadLen
                 or
@@ -509,15 +508,15 @@ v/result/s/formatModuleWithDialect srModule/module b/isStageR
         case none: nop.
         case some l/s/segs:
             if eq len /segs } u64:1
-                const s/single
+                immu s/single
                     okOr? get /segs u64:0 } error:parseFailure.
                 bufPush /parts cat "ns " /single ":./n".
             else
                 bufPush /parts cat "ns " implode "//" /segs } "./n".
     foreach srUseDecl/u: field /module uses:
         bufPush /parts formatUseImport /u.
-    const l/srTopDecl/items field /module items:.
-    const u64/itemLen len /items.
+    immu l/srTopDecl/items field /module items:.
+    immu u64/itemLen len /items.
     if
         and
             gt /itemLen u64:0
@@ -530,9 +529,8 @@ v/result/s/formatModuleWithDialect srModule/module b/isStageR
     let u64/anonCounter u64:0.
     let u64/ii u64:0.
     while lt /ii /itemLen
-        const srTopDecl/item
-            okOr? get /items /ii } error:parseFailure.
-        const sl3DeclStep/ps
+        immu srTopDecl/item okOr? get /items /ii } error:parseFailure.
+        immu sl3DeclStep/ps
             prepareTopDeclForDialect? /item /isStageR /anonCounter.
         set /anonCounter field /ps nextCounter:.
         bufPush /parts formatPreparedTopDecl? field /ps decl:.
@@ -555,7 +553,7 @@ pub v/result/s/formatModuleToSr3 srModule/module
 : invariants.
 : @dc l8590017822
 pub v/result/s/formatModuleToSl3Strict srModule/module
-    const s/out formatModuleToSl3? /module.
+    immu s/out formatModuleToSl3? /module.
     verifyStrictFormattedLines? /out.
     result/s:ok /out.
 
@@ -564,7 +562,7 @@ pub v/result/s/formatModuleToSl3Strict srModule/module
 : invariants.
 : @dc l8590017823
 pub v/result/s/formatModuleToSr3Strict srModule/module
-    const s/out formatModuleToSr3? /module.
+    immu s/out formatModuleToSr3? /module.
     verifyStrictFormattedLines? /out.
     result/s:ok /out.
 
@@ -572,14 +570,14 @@ pub v/result/s/formatModuleToSr3Strict srModule/module
 : strict `<= 70`-column `.sl3` source text.
 : @dc l8590017824
 pub v/result/s/formatDcTokensToSl3Strict l/dc/tokens
-    const srModule/m decodeModuleFromDcTokens? /tokens.
+    immu srModule/m decodeModuleFromDcTokens? /tokens.
     formatModuleToSl3Strict /m.
 
 : Formats a StageR 3 Token Dc stream (`Dc 2221..2222`) directly into
 : strict `<= 70`-column `.sr3` source text.
 : @dc l8590017825
 pub v/result/s/formatDcTokensToSr3Strict l/dc/tokens
-    const srModule/m decodeModuleFromDcTokens? /tokens.
+    immu srModule/m decodeModuleFromDcTokens? /tokens.
     formatModuleToSr3Strict /m.
 
 : Formats either a StageL 3 (`Dc 2192..2193`) or StageR 3
@@ -587,7 +585,7 @@ pub v/result/s/formatDcTokensToSr3Strict l/dc/tokens
 : text according to its module envelope.
 : @dc l8590017826
 pub v/result/s/formatDcTokensStrict l/dc/tokens
-    const srModule/m decodeModuleFromDcTokens? /tokens.
+    immu srModule/m decodeModuleFromDcTokens? /tokens.
     if field /m isStageR:
         formatModuleToSr3Strict /m.
     else
@@ -601,7 +599,7 @@ v/b/checkFormatSampleModule
     test
         in
         out true
-    const l/dc/srSample
+    immu l/dc/srSample
         l/dc:
             /dcBeginStagerModule /dcNamespaceDecl /dcEm3ModulePath
             /dcBeginList /dcBeginTypeDef /dcTypeAny /dcEndTypeDef
@@ -614,7 +612,7 @@ v/b/checkFormatSampleModule
             /dcTypeString /dcEndTypeDef dc:u6f dc:u6b /dcEndLiteral
             /dcEndRoutineDecl /dcEndStagerModule
         }.
-    const l/dc/slSample
+    immu l/dc/slSample
         l/dc:
             /dcBeginModule /dcNamespaceDecl /dcEm3ModulePath
             /dcBeginList /dcBeginTypeDef /dcTypeAny /dcEndTypeDef
@@ -626,7 +624,7 @@ v/b/checkFormatSampleModule
             /dcEndIdentifier /dcBooleanTrue /dcEndRoutineDecl
             /dcEndModule
         }.
-    const b/srOk
+    immu b/srOk
         match decodeModuleFromDcTokens /srSample
             case err error/_e: false.
             case ok srModule/m:
@@ -644,7 +642,7 @@ v/b/checkFormatSampleModule
                                             concat
                                                 "pub v//s//g } /""
                                                 "ok/"./n".
-    const b/slOk
+    immu b/slOk
         match decodeModuleFromDcTokens /slSample
             case err error/_e: false.
             case ok srModule/m:

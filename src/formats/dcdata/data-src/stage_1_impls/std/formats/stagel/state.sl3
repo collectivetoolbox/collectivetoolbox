@@ -43,13 +43,13 @@ use std/formats/stagel/lexer:
 : @dc l8590015666
 pub v/u64/lineStartColForIdx l/lexTok/tokens u64/tokIdx
     if ge /tokIdx len /tokens } } return u64:1.
-    const lexTok/anchor get /tokens /tokIdx.
-    const u64/targetLine field /anchor u32:5.
+    immu lexTok/anchor get /tokens /tokIdx.
+    immu u64/targetLine field /anchor u32:5.
     let u64/firstCol field /anchor u32:6.
     let u64/idx /tokIdx.
     while gt /idx u64:0
         set /idx sub /idx u64:1.
-        const lexTok/prev get /tokens /idx.
+        immu lexTok/prev get /tokens /idx.
         if ne field /prev u32:5 } /targetLine } break.
         set /firstCol field /prev u32:6.
     /firstCol.
@@ -67,16 +67,16 @@ pub v/u64/sameLineOpenDepth l/u64/openCallLines u64/line
 : @dc l8590015668
 pub v/tup: u64 u64 u64 }/computeCallContThreshold l/lexTok/tokens
         l/u64/openCallLines u64/headTokIdx u64/headLine
-    const u64/lineIndentCol lineStartColForIdx /tokens /headTokIdx.
-    const u64/depth sameLineOpenDepth /openCallLines /headLine.
-    const u64/thresh add /lineIndentCol mul u64:4 add /depth u64:1.
+    immu u64/lineIndentCol lineStartColForIdx /tokens /headTokIdx.
+    immu u64/depth sameLineOpenDepth /openCallLines /headLine.
+    immu u64/thresh add /lineIndentCol mul u64:4 add /depth u64:1.
     tupNew: /lineIndentCol /depth /thresh }.
 
 : Finds the index of the next non-comment token at or after `pos` ->
 : `(found, tokIdx)`.
 : @dc l8590015669
 pub v/tup: b u64 }/peekSkipCommentsIdx l/lexTok/tokens u64/pos
-    const u64/n len /tokens.
+    immu u64/n len /tokens.
     let u64/i /pos.
     while lt /i /n
         if ne field get /tokens /i } u32:0 } /tokCommentKind
@@ -90,14 +90,14 @@ pub v/tup: b u64 }/peekSkipCommentsIdx l/lexTok/tokens u64/pos
 : @dc l8590015670
 pub v/tup: b l/dcVal b dcVal u64 l/u8 }/consumeCommentsIndentedPast
         l/lexTok/tokens u64/pos u64/minExclusiveCol b/allowDc
-    const dcVal/zeroDc dcNew u64:0 u64:0.
-    const u64/n len /tokens.
-    const buf/dcVal/out bufNew dcVal: u64:16.
+    immu dcVal/zeroDc dcNew u64:0 u64:0.
+    immu u64/n len /tokens.
+    immu buf/dcVal/out bufNew dcVal: u64:16.
     let b/hasDir false.
     let dcVal/dirDc /zeroDc.
     let u64/cur /pos.
     while lt /cur /n
-        const lexTok/tok get /tokens /cur.
+        immu lexTok/tok get /tokens /cur.
         if le field /tok u32:6 } /minExclusiveCol } break.
         if ne field /tok u32:0 } /tokCommentKind } break.
         if field /tok u32:3
@@ -139,7 +139,7 @@ pub v/tup: b l/dcVal b dcVal u64 l/u8 }/consumeCommentsIndentedPast
             set /hasDir true.
             set /dirDc field /tok u32:4.
         else
-            const tup: b l/dcVal }/enc
+            immu tup: b l/dcVal }/enc
                 tokComment false field /tok u32:1.
             if not field /enc u32:0
                 return
@@ -163,7 +163,7 @@ pub v/tup: b l/dcVal b dcVal u64 l/u8 }/consumeCommentsIndentedPast
 : @dc l8590015671
 pub v/tup: b u64 u64 u64 l/u8 }/expectDot l/lexTok/tokens u64/pos
         l/u8/ctxDesc
-    const tup: b l/dcVal b dcVal u64 l/u8 }/pc
+    immu tup: b l/dcVal b dcVal u64 l/u8 }/pc
         consumeCommentsIndentedPast /tokens /pos u64:0 false.
     if not field /pc u32:0
         return
@@ -172,7 +172,7 @@ pub v/tup: b u64 u64 u64 l/u8 }/expectDot l/lexTok/tokens u64/pos
                 field /pc u32:4
                 field /pc u32:5
             }.
-    const u64/p0 field /pc u32:4.
+    immu u64/p0 field /pc u32:4.
     if ge /p0 len /tokens
         return
             tupNew:
@@ -181,7 +181,7 @@ pub v/tup: b u64 u64 u64 l/u8 }/expectDot l/lexTok/tokens u64/pos
                     b""
                     l/l/u8: b"Expected '.' " /ctxDesc b", found EOF" }
             }.
-    const lexTok/tok get /tokens /p0.
+    immu lexTok/tok get /tokens /p0.
     if ne field /tok u32:0 } /tokDot
         return
             tupNew:
@@ -209,7 +209,7 @@ pub v/tup: l/u8 u64 }/stripWordProps l/u8/word b/allowProp
     let u64/end len /word.
     let u64/cnt u64:0.
     while gt /end u64:1
-        const u8/last get /word sub /end u64:1.
+        immu u8/last get /word sub /end u64:1.
         if or eq /last u8:63 } eq /last u8:47
             set /end sub /end u64:1.
             set /cnt add /cnt u64:1.
@@ -226,16 +226,16 @@ pub v/tup: l/u8 u64 }/stripWordProps l/u8/word b/allowProp
 : @dc l8590015673
 pub v/tup: b u8 u64 l/u8 }/peekCallClose l/lexTok/tokens u64/pos
         u64/headLine u64/contThreshold l/u64/inlineIfStops b/allowProp
-    const tup: b u64 }/pk peekSkipCommentsIdx /tokens /pos.
+    immu tup: b u64 }/pk peekSkipCommentsIdx /tokens /pos.
     if not field /pk u32:0 } } return tupNew: true u8:1 /pos b"" }.
-    const lexTok/next get /tokens field /pk u32:1.
+    immu lexTok/next get /tokens field /pk u32:1.
     if
         and
             gt field /next u32:5 } /headLine
             lt field /next u32:6 } /contThreshold
         return tupNew: true u8:1 /pos b"" }.
     if eq field /next u32:0 } /tokDot
-        const tup: b l/dcVal b dcVal u64 l/u8 }/pc
+        immu tup: b l/dcVal b dcVal u64 l/u8 }/pc
             consumeCommentsIndentedPast /tokens /pos u64:0 false.
         if not field /pc u32:0
             return
@@ -246,7 +246,7 @@ pub v/tup: b u8 u64 l/u8 }/peekCallClose l/lexTok/tokens u64/pos
                 }.
         return tupNew: true u8:1 field /pc u32:4 } b"" }.
     if eq field /next u32:0 } /tokDoubleColon
-        const tup: b l/dcVal b dcVal u64 l/u8 }/pc
+        immu tup: b l/dcVal b dcVal u64 l/u8 }/pc
             consumeCommentsIndentedPast /tokens /pos u64:0 false.
         if not field /pc u32:0
             return
@@ -256,7 +256,7 @@ pub v/tup: b u8 u64 l/u8 }/peekCallClose l/lexTok/tokens u64/pos
                     field /pc u32:5
                 }.
         return tupNew: true u8:2 add field /pc u32:4 } u64:1 } b"" }.
-    const u64/ns len /inlineIfStops.
+    immu u64/ns len /inlineIfStops.
     if
         and
             gt /ns u64:0
@@ -265,11 +265,11 @@ pub v/tup: b u8 u64 l/u8 }/peekCallClose l/lexTok/tokens u64/pos
                     field /next u32:5
                     get /inlineIfStops sub /ns u64:1
                 eq field /next u32:0 } /tokWord
-        const tup: l/u8 u64 }/sp
+        immu tup: l/u8 u64 }/sp
             stripWordProps field /next u32:1 } /allowProp.
-        const l/u8/bw field /sp u32:0.
+        immu l/u8/bw field /sp u32:0.
         if or eq /bw b"elif" } eq /bw b"else"
-            const tup: b l/dcVal b dcVal u64 l/u8 }/pc
+            immu tup: b l/dcVal b dcVal u64 l/u8 }/pc
                 consumeCommentsIndentedPast /tokens /pos u64:0 false.
             if not field /pc u32:0
                 return
@@ -279,7 +279,7 @@ pub v/tup: b u8 u64 l/u8 }/peekCallClose l/lexTok/tokens u64/pos
                         field /pc u32:5
                     }.
             return tupNew: true u8:1 field /pc u32:4 } b"" }.
-    const tup: b l/dcVal b dcVal u64 l/u8 }/pc
+    immu tup: b l/dcVal b dcVal u64 l/u8 }/pc
         consumeCommentsIndentedPast /tokens /pos u64:0 false.
     if not field /pc u32:0
         return
@@ -292,10 +292,10 @@ pub v/tup: b u8 u64 l/u8 }/peekCallClose l/lexTok/tokens u64/pos
 pub v/b/nextStartsIndentedBlock l/lexTok/tokens u64/pos u64/afterLine
         u64/expectedBodyCol
     if ge /pos len /tokens } } return false.
-    const lexTok/nt get /tokens /pos.
+    immu lexTok/nt get /tokens /pos.
     if le field /nt u32:5 } /afterLine } return false.
     if eq field /nt u32:6 } /expectedBodyCol } return true.
-    const u64/parentCol
+    immu u64/parentCol
         if gt /expectedBodyCol u64:4
             sub /expectedBodyCol u64:4.
         else
@@ -304,7 +304,7 @@ pub v/b/nextStartsIndentedBlock l/lexTok/tokens u64/pos u64/afterLine
         and
             eq field /nt u32:0 } /tokCommentKind
             gt field /nt u32:6 } /parentCol
-        const tup: b u64 }/pk peekSkipCommentsIdx /tokens /pos.
+        immu tup: b u64 }/pk peekSkipCommentsIdx /tokens /pos.
         if field /pk u32:0
             return
                 eq
@@ -318,9 +318,9 @@ pub v/b/nextStartsIndentedBlock l/lexTok/tokens u64/pos u64/afterLine
 : @dc l8590015675
 pub v/l/dcVal/collapseSingleExprBlock l/tup: b l/dcVal }/items
     if eq len /items } u64:1
-        const tup: b l/dcVal }/only get /items u64:0.
+        immu tup: b l/dcVal }/only get /items u64:0.
         if field /only u32:0 } return field /only u32:1.
-    const buf/dcVal/out
+    immu buf/dcVal/out
         bufNew dcVal: add mul len /items } u64:4 } u64:2.
     bufPush /out /dcBeginCodeBlock.
     foreach tup: b l/dcVal }/it: /items
@@ -335,7 +335,7 @@ pub v/l/dcVal/collapseSingleExprBlock l/tup: b l/dcVal }/items
 : @dc l8590015676
 pub v/b/isCollapsibleBlockExpr l/dcVal/exprToks
     if eq len /exprToks } u64:0 } return false.
-    const u32/sid dcShortId get /exprToks u64:0.
+    immu u32/sid dcShortId get /exprToks u64:0.
     not
         or
             eq /sid dcShortId /dcDeclareLet
@@ -370,7 +370,7 @@ pub v/l/u8/checkExactArity l/u8/label u64/line u64/col u64/expected
 : `Dc 2213 .. Dc 2214`.
 : @dc l8590015678
 pub v/l/dcVal/wrapCodeBlockItems l/tup: b l/dcVal }/items
-    const buf/dcVal/out
+    immu buf/dcVal/out
         bufNew dcVal: add mul len /items } u64:4 } u64:2.
     bufPush /out /dcBeginCodeBlock.
     foreach tup: b l/dcVal }/it: /items
@@ -387,7 +387,7 @@ pub v/l/dcVal/foldIfClauses l/tup: l/dcVal l/dcVal }/clauses
     let u64/i len /clauses.
     while gt /i u64:0
         set /i sub /i u64:1.
-        const tup: l/dcVal l/dcVal }/pair get /clauses /i.
+        immu tup: l/dcVal l/dcVal }/pair get /clauses /i.
         set /acc
             concat
                 concat
@@ -404,17 +404,17 @@ pub v/l/dcVal/foldIfClauses l/tup: l/dcVal l/dcVal }/clauses
 : @dc l8590015680
 pub v/tup: u8 u64 u64 u64 }/peekElifOrElse l/lexTok/tokens u64/pos
         u64/expectedCol b/allowProp
-    const tup: b u64 }/pk peekSkipCommentsIdx /tokens /pos.
+    immu tup: b u64 }/pk peekSkipCommentsIdx /tokens /pos.
     if not field /pk u32:0
         return tupNew: u8:0 u64:1 u64:1 u64:0 }.
-    const lexTok/nt get /tokens field /pk u32:1.
+    immu lexTok/nt get /tokens field /pk u32:1.
     if and gt /expectedCol u64:0 } ne field /nt u32:6 } /expectedCol
         return tupNew: u8:0 u64:1 u64:1 u64:0 }.
     if ne field /nt u32:0 } /tokWord
         return tupNew: u8:0 u64:1 u64:1 u64:0 }.
-    const tup: l/u8 u64 }/sp
+    immu tup: l/u8 u64 }/sp
         stripWordProps field /nt u32:1 } /allowProp.
-    const l/u8/w field /sp u32:0.
+    immu l/u8/w field /sp u32:0.
     if eq /w b"elif"
         return
             tupNew:
@@ -438,7 +438,7 @@ pub v/tup: u8 u64 u64 u64 }/peekElifOrElse l/lexTok/tokens u64/pos
 : @dc l8590015681
 pub v/tup: b l/dcVal u64 l/u8 }/parseU32SlotIndex l/lexTok/tokens
         u64/pos u64/opLine u64/opCol l/u8/opName
-    const tup: b l/dcVal b dcVal u64 l/u8 }/pc
+    immu tup: b l/dcVal b dcVal u64 l/u8 }/pc
         consumeCommentsIndentedPast /tokens /pos u64:0 false.
     if not field /pc u32:0
         return
@@ -447,7 +447,7 @@ pub v/tup: b l/dcVal u64 l/u8 }/parseU32SlotIndex l/lexTok/tokens
                 field /pc u32:4
                 field /pc u32:5
             }.
-    const u64/p0 field /pc u32:4.
+    immu u64/p0 field /pc u32:4.
     if ge /p0 len /tokens
         return
             tupNew:
@@ -460,7 +460,7 @@ pub v/tup: b l/dcVal u64 l/u8 }/parseU32SlotIndex l/lexTok/tokens
                         fmtSpan /opLine /opCol
                     }
             }.
-    const lexTok/tok get /tokens /p0.
+    immu lexTok/tok get /tokens /p0.
     if ne field /tok u32:0 } /tokWord
         return
             tupNew:
@@ -473,12 +473,12 @@ pub v/tup: b l/dcVal u64 l/u8 }/parseU32SlotIndex l/lexTok/tokens
                         fmtSpan field /tok u32:5 } field /tok u32:6
                     }
             }.
-    const l/u8/w field /tok u32:1.
-    const tup: b l/u8 }/sp stripPrefixBytes /w b"u32:".
+    immu l/u8/w field /tok u32:1.
+    immu tup: b l/u8 }/sp stripPrefixBytes /w b"u32:".
     if field /sp u32:0
-        const tup: b u128Val }/dec parseDecimalU128 field /sp u32:1.
+        immu tup: b u128Val }/dec parseDecimalU128 field /sp u32:1.
         if field /dec u32:0
-            const tup: b u32 u8 }/u u128ToU32 field /dec u32:1.
+            immu tup: b u32 u8 }/u u128ToU32 field /dec u32:1.
             if field /u u32:0
                 return
                     tupNew:

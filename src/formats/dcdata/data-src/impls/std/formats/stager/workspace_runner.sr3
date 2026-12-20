@@ -50,13 +50,13 @@ const s/depModMarkerText "__ctb_dep_test_module__".
 : Returns `true` iff `chars` ends with `suffix`.
 : @dc l8590060506
 v/b/dcsEndsWith l/dc/chars l/dc/suffix
-    const u64/n len /chars.
-    const u64/m len /suffix.
+    immu u64/n len /chars.
+    immu u64/m len /suffix.
     if lt /n /m } return false.
-    const u64/off wrapSub /n /m.
+    immu u64/off wrapSub /n /m.
     let u64/i u64:0.
     while lt /i /m
-        const b/same
+        immu b/same
             match get /chars wrapAdd /off /i
                 case none: false.
                 case some dc/a:
@@ -73,11 +73,11 @@ v/b/isStageRInputPath option/s/sourcePath b/defaultIsStageR
     match /sourcePath
         case none: /defaultIsStageR.
         case some s/p:
-            const l/dc/cs dcsToList dcsFromS /p.
-            const l/dc/srSuf dcsToList dcsFromS ".sr3".
-            const l/dc/sriSuf dcsToList dcsFromS ".sri3".
-            const l/dc/slSuf dcsToList dcsFromS ".sl3".
-            const l/dc/sliSuf dcsToList dcsFromS ".sli3".
+            immu l/dc/cs dcsToList dcsFromS /p.
+            immu l/dc/srSuf dcsToList dcsFromS ".sr3".
+            immu l/dc/sriSuf dcsToList dcsFromS ".sri3".
+            immu l/dc/slSuf dcsToList dcsFromS ".sl3".
+            immu l/dc/sliSuf dcsToList dcsFromS ".sli3".
             if or dcsEndsWith /cs /srSuf } dcsEndsWith /cs /sriSuf
                 true.
             elif or dcsEndsWith /cs /slSuf } dcsEndsWith /cs /sliSuf
@@ -91,7 +91,7 @@ v/b/isStageRInputPath option/s/sourcePath b/defaultIsStageR
 v/s/sanitizeTabField s/txt
     let buf/dc/out bufNew dc: len dcsFromS /txt.
     foreach dc/ch: dcsToList dcsFromS /txt
-        const u128/gid u128FromDc /ch.
+        immu u128/gid u128FromDc /ch.
         if or eq /gid u128:9 } or eq /gid u128:10 } eq /gid u128:13
             bufPush /out dc:u20.
         else
@@ -108,18 +108,18 @@ v/dcs/encodeTestSuiteReportDcs srTestSuiteReport/rep
             u64ToDecS field /rep failedCount:
             "/n".
     foreach srTestCaseReport/c: field /rep cases:
-        const s/flag if field /c passed: } "1" "0".
-        const s/nsTxt
+        immu s/flag if field /c passed: } "1" "0".
+        immu s/nsTxt
             match field /c namespace:
                 case some s/ns: sanitizeTabField /ns.
                 case none: "".
-        const s/lblTxt
+        immu s/lblTxt
             match field /c blockLabel:
                 case some s/lb: sanitizeTabField /lb.
                 case none: "".
-        const s/rName sanitizeTabField field /c routineName:.
-        const s/idxS u64ToDecS field /c caseIndex:.
-        const s/detS sanitizeTabField field /c detail:.
+        immu s/rName sanitizeTabField field /c routineName:.
+        immu s/idxS u64ToDecS field /c caseIndex:.
+        immu s/detS sanitizeTabField field /c detail:.
         set /out
             cat /out
                 /flag
@@ -147,7 +147,7 @@ v/tup: b srModule }/unmarkDepModule srModule/mod
             set /isDep true.
         else
             bufPush /kept /c.
-    const srModule/clean with /mod leadingComments: bufFreeze /kept.
+    immu srModule/clean with /mod leadingComments: bufFreeze /kept.
     tupNew: /isDep /clean }.
 
 : Parses `.sl3` `source`, bundles System-graph dependencies, compiles
@@ -177,7 +177,7 @@ pub v/srTestRunRes/runSr3SourceTestsWasm s/source
 : and executes all caller `Dc 1942` routine tests in WASM.
 : @dc l8590060513
 pub v/srTestRunRes/runDcTokensTestsWasm l/dc/tokens
-    const b/isDecoupledQuery
+    immu b/isDecoupledQuery
         and
             eq len /tokens } u64:2
             match get /tokens u64:0
@@ -192,7 +192,7 @@ pub v/srTestRunRes/runDcTokensTestsWasm l/dc/tokens
                         /targetDc.
             case none:
                 return srTestRunRes:err "Missing Dc 1942 target Dc".
-    const l/srModule/mods
+    immu l/srModule/mods
         match decodeModulesFromDcTokens /tokens
             case ok l/srModule/ms: /ms.
             case err error/_e:
@@ -203,10 +203,10 @@ pub v/srTestRunRes/runDcTokensTestsWasm l/dc/tokens
     let buf/tup: b srModule }/ordBuf
         bufNew tup: b srModule }: len /mods.
     foreach srModule/m: /mods
-        const tup: b srModule }/um unmarkDepModule /m.
+        immu tup: b srModule }/um unmarkDepModule /m.
         if field /um u32:0 } set /anyDepMarker true.
-        const b/isCaller not field /um u32:0.
-        const srModule/cleanMod field /um u32:1.
+        immu b/isCaller not field /um u32:0.
+        immu srModule/cleanMod field /um u32:1.
         bufPush /ordBuf tupNew: /isCaller /cleanMod }.
     if /anyDepMarker
         runOrderedModulesTestsWasm emptyClient } bufFreeze /ordBuf.
@@ -220,8 +220,8 @@ pub v/srTestRunRes/runWorkspaceInputsTestsWasm
         l/srWorkspaceInput/inputs b/defaultIsStageR
     let buf/srModule/mods bufNew srModule: len /inputs.
     foreach srWorkspaceInput/inp: /inputs
-        const option/s/spOpt field /inp sourcePath:.
-        const b/isSr isStageRInputPath /spOpt /defaultIsStageR.
+        immu option/s/spOpt field /inp sourcePath:.
+        immu b/isSr isStageRInputPath /spOpt /defaultIsStageR.
         if /isSr
             match parseSr3SourceToModule field /inp source:
                 case ok srModule/m: bufPush /mods /m.

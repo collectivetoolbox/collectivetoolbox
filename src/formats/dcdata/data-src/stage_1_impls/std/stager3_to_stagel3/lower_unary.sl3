@@ -68,7 +68,7 @@ use std/stager3_to_stagel3/infer:
 : Returns a local variable reference (`/name`) token sequence.
 : @dc l8589983097
 pub v/l/dcVal/tokLocalVarRef l/u8/name
-    const buf/dcVal/out bufNew dcVal: u64:4.
+    immu buf/dcVal/out bufNew dcVal: u64:4.
     bufPush /out /dcTypedValueRef.
     bufPush /out /dcOptionalAbsent.
     bufExtend /out tokIdent /name.
@@ -77,7 +77,7 @@ pub v/l/dcVal/tokLocalVarRef l/u8/name
 : Allocates a fresh compiler temporary variable name.
 : @dc l8590054348
 v/l/u8/freshTempUn buf/u64/gensym
-    const u64/id get /gensym u64:0.
+    immu u64/id get /gensym u64:0.
     bufSet /gensym u64:0 add /id u64:1.
     formatTemp /id.
 
@@ -85,21 +85,21 @@ v/l/u8/freshTempUn buf/u64/gensym
 : @dc l8590054349
 v/void/emitStdDcUn buf/dcVal/out buf/tup: u8 dcVal }/stdImports
         l/u8/selfNsKey l/useItem/uses u8/pkgId u64/longId
-    const u64/n0 len /stdImports.
-    const buf/tup: u8 dcVal }/sb bufNew tup: u8 dcVal }: /n0.
+    immu u64/n0 len /stdImports.
+    immu buf/tup: u8 dcVal }/sb bufNew tup: u8 dcVal }: /n0.
     let u64/_cp0 u64:0.
     while lt /_cp0 len /stdImports
         bufPush /sb get /stdImports /_cp0.
         set /_cp0 add /_cp0 u64:1.
-    const srEmitState/es
+    immu srEmitState/es
         structNew srEmitState:
             bufFreeze /sb
             l/tup: l/l/dcVal dcVal }: } l/synthImport: } u64:0
         }.
-    const tup: l/dcVal srEmitState }/res
+    immu tup: l/dcVal srEmitState }/res
         emitStdDc /es /selfNsKey /uses /pkgId /longId.
     bufExtend /out field /res u32:0.
-    const l/tup: u8 dcVal }/ns field field /res u32:1 } u32:0.
+    immu l/tup: u8 dcVal }/ns field field /res u32:1 } u32:0.
     let u64/i /n0.
     while lt /i len /ns
         bufPush /stdImports get /ns /i.
@@ -110,9 +110,9 @@ v/void/emitStdDcUn buf/dcVal/out buf/tup: u8 dcVal }/stdImports
 pub v/tup: l/dcVal srEmitState }/emitStdCall1 srEmitState/es
         l/u8/selfNsKey l/useItem/uses u8/pkgId u64/longId
         l/dcVal/arg0Toks
-    const tup: l/dcVal srEmitState }/dc
+    immu tup: l/dcVal srEmitState }/dc
         emitStdDc /es /selfNsKey /uses /pkgId /longId.
-    const buf/dcVal/out bufNew dcVal: add len /arg0Toks } u64:6.
+    immu buf/dcVal/out bufNew dcVal: add len /arg0Toks } u64:6.
     bufPush /out /dcBeginRoutineCall.
     bufExtend /out field /dc u32:0.
     bufExtend /out /arg0Toks.
@@ -124,9 +124,9 @@ pub v/tup: l/dcVal srEmitState }/emitStdCall1 srEmitState/es
 pub v/tup: l/dcVal srEmitState }/emitStdCall2 srEmitState/es
         l/u8/selfNsKey l/useItem/uses u8/pkgId u64/longId
         l/dcVal/arg0Toks l/dcVal/arg1Toks
-    const tup: l/dcVal srEmitState }/dc
+    immu tup: l/dcVal srEmitState }/dc
         emitStdDc /es /selfNsKey /uses /pkgId /longId.
-    const buf/dcVal/out
+    immu buf/dcVal/out
         bufNew dcVal: add len /arg0Toks } add len /arg1Toks } u64:6.
     bufPush /out /dcBeginRoutineCall.
     bufExtend /out field /dc u32:0.
@@ -140,9 +140,9 @@ pub v/tup: l/dcVal srEmitState }/emitStdCall2 srEmitState/es
 pub v/tup: l/dcVal srEmitState }/emitStdCall3 srEmitState/es
         l/u8/selfNsKey l/useItem/uses u8/pkgId u64/longId
         l/dcVal/arg0Toks l/dcVal/arg1Toks l/dcVal/arg2Toks
-    const tup: l/dcVal srEmitState }/dc
+    immu tup: l/dcVal srEmitState }/dc
         emitStdDc /es /selfNsKey /uses /pkgId /longId.
-    const buf/dcVal/out bufNew dcVal: add len /arg0Toks } u64:16.
+    immu buf/dcVal/out bufNew dcVal: add len /arg0Toks } u64:16.
     bufPush /out /dcBeginRoutineCall.
     bufExtend /out field /dc u32:0.
     bufExtend /out /arg0Toks.
@@ -175,7 +175,7 @@ v/void/emitStdCall2Un buf/dcVal/out buf/tup: u8 dcVal }/stdImports
 : Returns true iff `e` is a side-effect-free simple expression.
 : @dc l8589983101
 pub v/b/isPureSimple exprNode/e
-    const u8/k field /e u32:0.
+    immu u8/k field /e u32:0.
     if le /k u8:5 } return true.
     if or eq /k u8:11 } or eq /k u8:24 } eq /k u8:33
         return true.
@@ -204,10 +204,10 @@ pub v/b/isPureSimple exprNode/e
 : @dc l8590054352
 v/void/lowerTypedIntLitBuf buf/dcVal/out l/u8/selfNsKey l/useItem/uses
         buf/tup: u8 dcVal }/stdImports u32/aux l/u8/digits
-    const u32/fmtId bitAnd /aux u32:65535.
-    const b/isNeg ne bitAnd /aux u32:65536 } u32:0.
+    immu u32/fmtId bitAnd /aux u32:65535.
+    immu b/isNeg ne bitAnd /aux u32:65536 } u32:0.
     if eq /fmtId dcFormatId /fmtInteger
-        const bigInt/bi intFromBase64Digits /isNeg /digits.
+        immu bigInt/bi intFromBase64Digits /isNeg /digits.
         bufPush /out /dcBeginPositionalStructValue.
         emitStdDcUn /out
             /stdImports
@@ -224,11 +224,11 @@ v/void/lowerTypedIntLitBuf buf/dcVal/out l/u8/selfNsKey l/useItem/uses
         bufPush /out /dcEndStagelList.
         bufPush /out /dcEndPositionalStructValue.
         return.
-    const tup: b u128Val }/dr digitsToU128 /digits.
+    immu tup: b u128Val }/dr digitsToU128 /digits.
     if not field /dr u32:0 } } fault.
-    const u128Val/mag field /dr u32:1.
-    const u64/lo field /mag u32:0.
-    const u64/hi field /mag u32:1.
+    immu u128Val/mag field /dr u32:1.
+    immu u64/lo field /mag u32:0.
+    immu u64/hi field /mag u32:1.
     if eq /fmtId dcFormatId /fmtU128
         if /isNeg fault.
         bufPush /out /dcBeginPositionalStructValue.
@@ -255,8 +255,8 @@ v/void/lowerTypedIntLitBuf buf/dcVal/out l/u8/selfNsKey l/useItem/uses
         let u64/rlo /lo.
         let u64/rhi /hi.
         if and /isNeg or ne /lo u64:0 } ne /hi u64:0
-            const u64/nlo wrapAdd bitNot /lo } u64:1.
-            const u64/nhi
+            immu u64/nlo wrapAdd bitNot /lo } u64:1.
+            immu u64/nhi
                 wrapAdd bitNot /hi } if eq /nlo u64:0 } u64:1 u64:0.
             set /rlo /nlo.
             set /rhi /nhi.
@@ -304,7 +304,7 @@ v/void/lowerWideningConv buf/dcVal/out compEnv/env modScope/mScope
         bufPush /out dcFormat scalarFormatId /dk.
         return.
     if eq /dk u8:8
-        const u64/lid
+        immu u64/lid
             if eq /sk u8:3
                 u64:8589980697.
             elif eq /sk u8:4
@@ -324,7 +324,7 @@ v/void/lowerWideningConv buf/dcVal/out compEnv/env modScope/mScope
             /srcExprToks.
         return.
     if eq /dk u8:9
-        const u64/lid
+        immu u64/lid
             if eq /sk u8:3
                 u64:8589980751.
             elif eq /sk u8:5
@@ -340,7 +340,7 @@ v/void/lowerWideningConv buf/dcVal/out compEnv/env modScope/mScope
             /srcExprToks.
         return.
     if eq /dk u8:10
-        const u64/lid
+        immu u64/lid
             if eq /sk u8:3
                 u64:8589982095.
             elif eq /sk u8:4
@@ -364,7 +364,7 @@ v/void/lowerWideningConv buf/dcVal/out compEnv/env modScope/mScope
             /srcExprToks.
         return.
     if eq /dk u8:11
-        const u64/lid
+        immu u64/lid
             if eq /sk u8:3
                 u64:8589982154.
             elif eq /sk u8:4
@@ -399,9 +399,9 @@ v/void/lowerTotalConvBuf buf/dcVal/out compEnv/env modScope/mScope
         buf/tup: l/l/dcVal dcVal }/crossDcs buf/synthImport/synths
         buf/u64/gensym exprNode/srcExpr l/dcVal/srcExprToks
         rType/dstTy
-    const rType/srcTy inferExprType /env /mScope /fctx /srcExpr.
-    const u8/sk field /srcTy u32:0.
-    const u8/dk field /dstTy u32:0.
+    immu rType/srcTy inferExprType /env /mScope /fctx /srcExpr.
+    immu u8/sk field /srcTy u32:0.
+    immu u8/dk field /dstTy u32:0.
     if
         or
             eq /sk u8:1
@@ -438,7 +438,7 @@ v/void/lowerTotalConvBuf buf/dcVal/out compEnv/env modScope/mScope
         return.
     : Fallible conversions returning `result/dst`.
     if and eq /dk u8:9 } or eq /sk u8:4 } eq /sk u8:6
-        const u64/lid if eq /sk u8:4 } u64:8589980758 u64:8589980757.
+        immu u64/lid if eq /sk u8:4 } u64:8589980758 u64:8589980757.
         emitStdCall1Un /out
             /stdImports
             /selfNsKey
@@ -457,7 +457,7 @@ v/void/lowerTotalConvBuf buf/dcVal/out compEnv/env modScope/mScope
                 u64:8589980698
                 /srcExprToks.
             return.
-        const u64/lid
+        immu u64/lid
             if eq /dk u8:7
                 u64:8589980752.
             elif eq /dk u8:5
@@ -477,7 +477,7 @@ v/void/lowerTotalConvBuf buf/dcVal/out compEnv/env modScope/mScope
             /srcExprToks.
         return.
     if eq /sk u8:8
-        const u64/lid
+        immu u64/lid
             if eq /dk u8:9
                 u64:8589980699.
             elif eq /dk u8:6
@@ -499,7 +499,7 @@ v/void/lowerTotalConvBuf buf/dcVal/out compEnv/env modScope/mScope
             /srcExprToks.
         return.
     if eq /sk u8:10
-        const u64/lid
+        immu u64/lid
             if eq /dk u8:9
                 u64:8589982101.
             elif eq /dk u8:8
@@ -523,7 +523,7 @@ v/void/lowerTotalConvBuf buf/dcVal/out compEnv/env modScope/mScope
             /srcExprToks.
         return.
     if eq /sk u8:11
-        const u64/lid
+        immu u64/lid
             if eq /dk u8:10
                 u64:8589982161.
             elif eq /dk u8:9
@@ -551,9 +551,9 @@ v/void/lowerTotalConvBuf buf/dcVal/out compEnv/env modScope/mScope
     : Narrowing / signed-unsigned StageL scalar `conv` (`sk` in 4..7,
     : `dk` in
     : 3..7).
-    const l/u8/tv freshTempUn /gensym.
-    const u32/sfid scalarFormatId /sk.
-    const u32/dfid scalarFormatId /dk.
+    immu l/u8/tv freshTempUn /gensym.
+    immu u32/sfid scalarFormatId /sk.
+    immu u32/dfid scalarFormatId /dk.
     bufPush /out /dcBeginCodeBlock.
     bufPush /out /dcDeclareConst.
     bufPush /out /dcOptionalAbsent.
@@ -589,7 +589,7 @@ v/void/lowerTotalConvBuf buf/dcVal/out compEnv/env modScope/mScope
             bufExtend /out
                 tokTypedU64 dcFormatId /fmtI64 } u64:2147483647.
     else
-        const u64/maxVal
+        immu u64/maxVal
             if eq /dk u8:3
                 u64:255.
             elif eq /dk u8:4
@@ -621,8 +621,8 @@ v/void/lowerUnaryOpBuf buf/dcVal/out compEnv/env modScope/mScope
         buf/tup: u8 dcVal }/stdImports
         buf/tup: l/l/dcVal dcVal }/crossDcs buf/synthImport/synths
         buf/u64/gensym u32/op exprNode/x l/dcVal/xToks
-    const rType/xt inferExprType /env /mScope /fctx /x.
-    const u8/xk field /xt u32:0.
+    immu rType/xt inferExprType /env /mScope /fctx /x.
+    immu u8/xk field /xt u32:0.
     if eq /xk u8:1
         bufExtend /out /xToks.
         return.
@@ -646,7 +646,7 @@ v/void/lowerUnaryOpBuf buf/dcVal/out compEnv/env modScope/mScope
             bufExtend /out /xToks.
             return.
         if eq /xk u8:8
-            const u64/lid
+            immu u64/lid
                 if eq /op dcShortId /dcBitNotOp
                     u64:8589980730.
                 elif eq /op dcShortId /dcClzOp
@@ -663,7 +663,7 @@ v/void/lowerUnaryOpBuf buf/dcVal/out compEnv/env modScope/mScope
                 /lid
                 /xToks.
             return.
-        const u64/lid
+        immu u64/lid
             if eq /op dcShortId /dcBitNotOp
                 u64:8589980779.
             elif eq /op dcShortId /dcClzOp
@@ -682,7 +682,7 @@ v/void/lowerUnaryOpBuf buf/dcVal/out compEnv/env modScope/mScope
         return.
     if eq /op dcShortId /dcTotalNegOp
         if or eq /xk u8:4 } eq /xk u8:6
-            const l/u8/tv freshTempUn /gensym.
+            immu l/u8/tv freshTempUn /gensym.
             bufPush /out /dcBeginCodeBlock.
             bufPush /out /dcDeclareConst.
             bufPush /out /dcOptionalAbsent.
@@ -809,7 +809,7 @@ v/void/lowerUnaryOpBuf buf/dcVal/out compEnv/env modScope/mScope
 : index.
 : @dc l8589983107
 pub v/u64/resolveNamedFieldIndex namedStructDef/nd l/u8/fname
-    const l/namedFieldDef/nfs field /nd u32:4.
+    immu l/namedFieldDef/nfs field /nd u32:4.
     let u64/i u64:0.
     while lt /i len /nfs
         if eq field get /nfs /i } u32:0 } /fname } return /i.
@@ -821,7 +821,7 @@ pub v/u64/resolveNamedFieldIndex namedStructDef/nd l/u8/fname
 : index.
 : @dc l8589983108
 pub v/u64/resolveEnumVariantIndex enumDef/ed l/u8/vname
-    const l/enumVarDef/evs field /ed u32:4.
+    immu l/enumVarDef/evs field /ed u32:4.
     let u64/i u64:0.
     while lt /i len /evs
         if eq field get /evs /i } u32:0 } /vname } return /i.
@@ -833,9 +833,9 @@ pub v/u64/resolveEnumVariantIndex enumDef/ed l/u8/vname
 : (`option/T`, `result/T`, `error`, `enum`).
 : @dc l8589984155
 pub v/l/enumVarDef/matchDomainVariants compEnv/env rType/st
-    const u8/sk field /st u32:0.
+    immu u8/sk field /st u32:0.
     if eq /sk u8:19
-        const rType/inner get field /st u32:2 } u64:0.
+        immu rType/inner get field /st u32:2 } u64:0.
         return
             l/enumVarDef:
                 structNew enumVarDef:
@@ -846,8 +846,8 @@ pub v/l/enumVarDef/matchDomainVariants compEnv/env rType/st
                 structNew enumVarDef: b"some" true /inner u32:0 }
             }.
     if eq /sk u8:20
-        const rType/okTy get field /st u32:2 } u64:0.
-        const b/isVoid eq field /okTy u32:0 } u8:0.
+        immu rType/okTy get field /st u32:2 } u64:0.
+        immu b/isVoid eq field /okTy u32:0 } u8:0.
         return
             l/enumVarDef:
                 structNew enumVarDef:
@@ -921,7 +921,7 @@ pub v/l/enumVarDef/matchDomainVariants compEnv/env rType/st
                 }
             }.
     if eq /sk u8:24
-        const enumDef/ed
+        immu enumDef/ed
             get field /env u32:6 } conv u64: field /st u32:1.
         return field /ed u32:4.
     fault.
@@ -940,7 +940,7 @@ pub v/u64/resolveMatchVariantIndex l/enumVarDef/domainVars l/u8/vname
 : variant index `vi` in domain `stKind`.
 : @dc l8589984157
 pub v/l/dcVal/tokMatchCaseCond u8/stKind l/u8/tscr u64/vi
-    const buf/dcVal/out bufNew dcVal: u64:12.
+    immu buf/dcVal/out bufNew dcVal: u64:12.
     if eq /stKind u8:19
         if eq /vi u64:0 } bufPush /out /dcLogicalNotOp.
         bufPush /out /dcGetPositionalFieldOp.
@@ -971,8 +971,8 @@ pub v/l/dcVal/tokMatchCaseCond u8/stKind l/u8/tscr u64/vi
 : @dc l8589983102
 pub v/tup: l/dcVal srEmitState }/lowerTypedIntLit l/u8/selfNsKey
         l/useItem/uses srEmitState/es u32/aux l/u8/digits
-    const buf/dcVal/out bufNew dcVal: u64:16.
-    const buf/tup: u8 dcVal }/stdImports
+    immu buf/dcVal/out bufNew dcVal: u64:16.
+    immu buf/tup: u8 dcVal }/stdImports
         bufNew tup: u8 dcVal }: len field /es u32:0.
     foreach tup: u8 dcVal }/_si: field /es u32:0
         bufPush /stdImports /_si.
@@ -994,20 +994,20 @@ pub v/tup: l/dcVal srEmitState }/lowerTotalConv compEnv/env
         modScope/mScope fnCtx/fctx l/u8/selfNsKey l/useItem/uses
         srEmitState/es exprNode/srcExpr l/dcVal/srcExprToks
         rType/dstTy
-    const buf/dcVal/out bufNew dcVal: u64:32.
-    const buf/tup: u8 dcVal }/stdImports
+    immu buf/dcVal/out bufNew dcVal: u64:32.
+    immu buf/tup: u8 dcVal }/stdImports
         bufNew tup: u8 dcVal }: len field /es u32:0.
     foreach tup: u8 dcVal }/_si: field /es u32:0
         bufPush /stdImports /_si.
-    const buf/tup: l/l/dcVal dcVal }/crossDcs
+    immu buf/tup: l/l/dcVal dcVal }/crossDcs
         bufNew tup: l/l/dcVal dcVal }: len field /es u32:1.
     foreach tup: l/l/dcVal dcVal }/_ci: field /es u32:1
         bufPush /crossDcs /_ci.
-    const buf/synthImport/synths
+    immu buf/synthImport/synths
         bufNew synthImport: len field /es u32:2.
     foreach synthImport/_yi: field /es u32:2
         bufPush /synths /_yi.
-    const buf/u64/gensym bufNew u64: u64:1.
+    immu buf/u64/gensym bufNew u64: u64:1.
     bufPush /gensym field /es u32:3.
     lowerTotalConvBuf /out
         /env
@@ -1037,20 +1037,20 @@ pub v/tup: l/dcVal srEmitState }/lowerTotalConv compEnv/env
 pub v/tup: l/dcVal srEmitState }/lowerUnaryOp compEnv/env
         modScope/mScope fnCtx/fctx l/u8/selfNsKey l/useItem/uses
         srEmitState/es u32/op exprNode/x l/dcVal/xToks
-    const buf/dcVal/out bufNew dcVal: u64:32.
-    const buf/tup: u8 dcVal }/stdImports
+    immu buf/dcVal/out bufNew dcVal: u64:32.
+    immu buf/tup: u8 dcVal }/stdImports
         bufNew tup: u8 dcVal }: len field /es u32:0.
     foreach tup: u8 dcVal }/_si: field /es u32:0
         bufPush /stdImports /_si.
-    const buf/tup: l/l/dcVal dcVal }/crossDcs
+    immu buf/tup: l/l/dcVal dcVal }/crossDcs
         bufNew tup: l/l/dcVal dcVal }: len field /es u32:1.
     foreach tup: l/l/dcVal dcVal }/_ci: field /es u32:1
         bufPush /crossDcs /_ci.
-    const buf/synthImport/synths
+    immu buf/synthImport/synths
         bufNew synthImport: len field /es u32:2.
     foreach synthImport/_yi: field /es u32:2
         bufPush /synths /_yi.
-    const buf/u64/gensym bufNew u64: u64:1.
+    immu buf/u64/gensym bufNew u64: u64:1.
     bufPush /gensym field /es u32:3.
     lowerUnaryOpBuf /out
         /env
@@ -1081,31 +1081,31 @@ pub v/tup: l/dcVal srEmitState }/lowerUnaryOp compEnv/env
 pub v/tup: b l/rType l/dcVal srEmitState }/emitResolvedCallHeader
         compEnv/env modScope/mScope fnCtx/fctx l/useItem/uses
         srEmitState/es symRef/sym l/exprNode/args
-    const buf/dcVal/out bufNew dcVal: u64:8.
+    immu buf/dcVal/out bufNew dcVal: u64:8.
     let srEmitState/curEs /es.
-    const buf/rType/atys bufNew rType: len /args.
+    immu buf/rType/atys bufNew rType: len /args.
     foreach exprNode/a: /args
         bufPush /atys inferExprType /env /mScope /fctx /a.
-    const tup: b u32 rType }/cr
+    immu tup: b u32 rType }/cr
         resolveCallTarget /env /mScope /fctx /sym bufFreeze /atys.
     let b/calleeSlurpy false.
     let l/rType/calleeParams l/rType: }.
     bufPush /out /dcBeginRoutineCall.
     if field /cr u32:0
-        const nestedSig/ns
+        immu nestedSig/ns
             get field /fctx u32:2 } conv u64: field /cr u32:1.
         set /calleeSlurpy field /ns u32:3.
         set /calleeParams field /ns u32:2.
         bufExtend /out tokIdent field /sym u32:2.
     else
-        const u32/rIdx field /cr u32:1.
-        const routDef/rd get field /env u32:8 } conv u64: /rIdx.
+        immu u32/rIdx field /cr u32:1.
+        immu routDef/rd get field /env u32:8 } conv u64: /rIdx.
         set /calleeSlurpy field /rd u32:7.
         set /calleeParams field /rd u32:6.
-        const u32/defMod field /rd u32:0.
-        const tup: b dcVal }/optDc field /rd u32:2.
-        const l/u8/origName field /rd u32:3.
-        const l/u8/emitName field /rd u32:4.
+        immu u32/defMod field /rd u32:0.
+        immu tup: b dcVal }/optDc field /rd u32:2.
+        immu l/u8/origName field /rd u32:3.
+        immu l/u8/emitName field /rd u32:4.
         if field /sym u32:0
             if ne /defMod field /mScope u32:0
                 set /curEs
@@ -1126,9 +1126,9 @@ pub v/tup: b l/rType l/dcVal srEmitState }/emitResolvedCallHeader
         elif eq /emitName /origName
             bufExtend /out tokIdent field /sym u32:2.
         else
-            const l/l/dcVal/nsSegs
+            immu l/l/dcVal/nsSegs
                 get field /env u32:1 } conv u64: /defMod.
-            const tup: l/u8 srEmitState }/sr
+            immu tup: l/u8 srEmitState }/sr
                 findOrAddSynthImport /curEs
                     u8:5
                     /rIdx
@@ -1136,24 +1136,19 @@ pub v/tup: b l/rType l/dcVal srEmitState }/emitResolvedCallHeader
                     /emitName.
             set /curEs field /sr u32:1.
             bufExtend /out tokIdent field /sr u32:0.
-    tupNew:
-        /calleeSlurpy
-        /calleeParams
-        bufFreeze /out
-        /curEs
-    }.
+    tupNew: /calleeSlurpy /calleeParams bufFreeze /out } /curEs }.
 
 : Pre-scans block statements to build `(routVars, nsigs)` for nested
 : routines inside a StageR 3 lexical block.
 : @dc l8590064822
-pub v/tup: l/localVar l/nestedSig }/prescanBlockVarsAndSigs compEnv/env
-        modScope/mScope fnCtx/fctx l/exprNode/args
+pub v/tup: l/localVar l/nestedSig }/prescanBlockVarsAndSigs
+        compEnv/env modScope/mScope fnCtx/fctx l/exprNode/args
     let l/localVar/routVars field /fctx u32:1.
     let l/nestedSig/nsigs field /fctx u32:2.
     foreach exprNode/st: /args
-        const u8/psk field /st u32:0.
+        immu u8/psk field /st u32:0.
         if or eq /psk u8:12 } eq /psk u8:13
-            const rType/pvty
+            immu rType/pvty
                 canonType /env
                     /mScope
                     true
@@ -1164,12 +1159,12 @@ pub v/tup: l/localVar l/nestedSig }/prescanBlockVarsAndSigs compEnv/env
                         structNew localVar: field /st u32:3 } /pvty }
                     }.
         elif eq /psk u8:15
-            const rawRoutine/nr get field /st u32:10 } u64:0.
-            const buf/rType/nps bufNew rType: len field /nr u32:4.
+            immu rawRoutine/nr get field /st u32:10 } u64:0.
+            immu buf/rType/nps bufNew rType: len field /nr u32:4.
             foreach paramDecl/npd: field /nr u32:4
                 bufPush /nps
                     canonType /env /mScope true field /npd u32:0.
-            const l/rType/npList bufFreeze /nps.
+            immu l/rType/npList bufFreeze /nps.
             if field /nr u32:7
                 if eq len /npList } u64:0 } fault.
                 if
@@ -1199,14 +1194,14 @@ pub v/tup: l/localVar l/nestedSig }/prescanBlockVarsAndSigs compEnv/env
 : @dc l8590064823
 pub v/tup: u32 namedStructDef b l/u64 }/prepareNamedStructPerm
         compEnv/env modScope/mScope exprNode/node
-    const tup: u8 u32 }/sr
+    immu tup: u8 u32 }/sr
         resolveTypeSym /env /mScope true field /node u32:5.
     if ne field /sr u32:0 } u8:22 } fault.
-    const u32/defIdx field /sr u32:1.
-    const namedStructDef/nd get field /env u32:4 } conv u64: /defIdx.
-    const l/namedFieldDef/declFields field /nd u32:4.
-    const l/fieldInit/inits field /node u32:8.
-    const u64/m len /declFields.
+    immu u32/defIdx field /sr u32:1.
+    immu namedStructDef/nd get field /env u32:4 } conv u64: /defIdx.
+    immu l/namedFieldDef/declFields field /nd u32:4.
+    immu l/fieldInit/inits field /node u32:8.
+    immu u64/m len /declFields.
     if ne len /inits } /m } fault.
     let u64/ii u64:0.
     while lt /ii /m
@@ -1219,11 +1214,11 @@ pub v/tup: u32 namedStructDef b l/u64 }/prepareNamedStructPerm
                 fault.
             set /ij add /ij u64:1.
         set /ii add /ii u64:1.
-    const buf/u64/permBuf bufNew u64: /m.
+    immu buf/u64/permBuf bufNew u64: /m.
     let b/inOrder true.
     let u64/di u64:0.
     while lt /di /m
-        const l/u8/dfName field get /declFields /di } u32:0.
+        immu l/u8/dfName field get /declFields /di } u32:0.
         let b/found false.
         let u64/foundIdx u64:0.
         let u64/si u64:0.
@@ -1236,20 +1231,15 @@ pub v/tup: u32 namedStructDef b l/u64 }/prepareNamedStructPerm
         if ne /foundIdx /di } set /inOrder false.
         bufPush /permBuf /foundIdx.
         set /di add /di u64:1.
-    tupNew:
-        /defIdx
-        /nd
-        /inOrder
-        bufFreeze /permBuf
-    }.
+    tupNew: /defIdx /nd /inOrder bufFreeze /permBuf } }.
 
 : Emits the early-return guard and payload unwrap tail of `?`
-: propagation after the temporary binding initializer has been lowered.
+: propagation after lowering the temporary binding initializer.
 : @dc l8590064824
 pub v/tup: l/dcVal srEmitState }/finishPropagateAfterInner compEnv/env
         modScope/mScope l/u8/selfNsKey l/useItem/uses srEmitState/es
         rType/pt rType/retTy l/u8/tp
-    const buf/dcVal/out bufNew dcVal: u64:24.
+    immu buf/dcVal/out bufNew dcVal: u64:24.
     let srEmitState/curEs /es.
     if eq field /pt u32:0 } u8:19
         bufPush /out /dcIfConditional.
@@ -1263,7 +1253,7 @@ pub v/tup: l/dcVal srEmitState }/finishPropagateAfterInner compEnv/env
             bufExtend /out tokDcNumberU64 u64:2.
             bufExtend /out tokBool false.
             bufPush /out /dcListElementSeparator.
-            const tup: l/dcVal srEmitState }/dv
+            immu tup: l/dcVal srEmitState }/dv
                 emitDefaultVal /env
                     /mScope
                     /selfNsKey
@@ -1274,7 +1264,7 @@ pub v/tup: l/dcVal srEmitState }/finishPropagateAfterInner compEnv/env
             set /curEs field /dv u32:1.
             bufPush /out /dcEndTuple.
         elif eq field /retTy u32:0 } u8:20
-            const rType/fnOkTy get field /retTy u32:2 } u64:0.
+            immu rType/fnOkTy get field /retTy u32:2 } u64:0.
             bufPush /out /dcBeginTuple.
             if eq field /fnOkTy u32:0 } u8:0
                 bufExtend /out tokDcNumberU64 u64:2.
@@ -1285,7 +1275,7 @@ pub v/tup: l/dcVal srEmitState }/finishPropagateAfterInner compEnv/env
                 bufExtend /out tokDcNumberU64 u64:3.
                 bufExtend /out tokBool false.
                 bufPush /out /dcListElementSeparator.
-                const tup: l/dcVal srEmitState }/dv
+                immu tup: l/dcVal srEmitState }/dv
                     emitDefaultVal /env
                         /mScope
                         /selfNsKey
@@ -1304,15 +1294,10 @@ pub v/tup: l/dcVal srEmitState }/finishPropagateAfterInner compEnv/env
         bufExtend /out tokLocalVarRef /tp.
         bufExtend /out tokDcNumberU64 u64:1.
         bufPush /out /dcEndCodeBlock.
-        return
-            tupNew:
-                bufFreeze /out
-                /curEs
-            }.
-    const rType/valTy get field /pt u32:2 } u64:0.
-    const rType/fnOkTy get field /retTy u32:2 } u64:0.
-    const u64/errSlot
-        if eq field /valTy u32:0 } u8:0 } u64:1 u64:2.
+        return tupNew: bufFreeze /out } /curEs }.
+    immu rType/valTy get field /pt u32:2 } u64:0.
+    immu rType/fnOkTy get field /retTy u32:2 } u64:0.
+    immu u64/errSlot if eq field /valTy u32:0 } u8:0 } u64:1 u64:2.
     bufPush /out /dcIfConditional.
     bufPush /out /dcLogicalNotOp.
     bufPush /out /dcGetPositionalFieldOp.
@@ -1331,7 +1316,7 @@ pub v/tup: l/dcVal srEmitState }/finishPropagateAfterInner compEnv/env
         bufExtend /out tokDcNumberU64 u64:3.
         bufExtend /out tokBool false.
         bufPush /out /dcListElementSeparator.
-        const tup: l/dcVal srEmitState }/dv
+        immu tup: l/dcVal srEmitState }/dv
             emitDefaultVal /env
                 /mScope
                 /selfNsKey
@@ -1351,10 +1336,7 @@ pub v/tup: l/dcVal srEmitState }/finishPropagateAfterInner compEnv/env
         bufExtend /out tokLocalVarRef /tp.
         bufExtend /out tokDcNumberU64 u64:1.
     bufPush /out /dcEndCodeBlock.
-    tupNew:
-        bufFreeze /out
-        /curEs
-    }.
+    tupNew: bufFreeze /out } /curEs }.
 
 : Lowers leaf StageR 3 atomic literals and value references
 : (`exprNode` kinds `0..=5` and `11`).
@@ -1362,10 +1344,10 @@ pub v/tup: l/dcVal srEmitState }/finishPropagateAfterInner compEnv/env
 pub v/tup: l/dcVal srEmitState }/lowerPureAtomExpr compEnv/env
         modScope/mScope l/u8/selfNsKey l/useItem/uses srEmitState/es
         exprNode/node
-    const buf/dcVal/out bufNew dcVal: u64:8.
+    immu buf/dcVal/out bufNew dcVal: u64:8.
     let srEmitState/curEs /es.
-    const u8/k field /node u32:0.
-    const u32/aux field /node u32:1.
+    immu u8/k field /node u32:0.
+    immu u32/aux field /node u32:1.
     if eq /k u8:0
         bufExtend /out tokBool ne /aux u32:0.
         return tupNew: bufFreeze /out } /curEs }.
@@ -1382,13 +1364,13 @@ pub v/tup: l/dcVal srEmitState }/lowerPureAtomExpr compEnv/env
     if eq /k u8:3
         bufPush /out /dcBeginStagelList.
         bufPush /out /dcTypeStruct.
-        const tup: l/dcVal srEmitState }/sd0
+        immu tup: l/dcVal srEmitState }/sd0
             emitStdDc /curEs /selfNsKey /uses u8:0 u64:8589980641.
         bufExtend /out field /sd0 u32:0.
         set /curEs field /sd0 u32:1.
         foreach dcVal/ch: field /node u32:4
             bufPush /out /dcBeginPositionalStructValue.
-            const tup: l/dcVal srEmitState }/sd1
+            immu tup: l/dcVal srEmitState }/sd1
                 emitStdDc /curEs /selfNsKey /uses u8:0 u64:8589980641.
             bufExtend /out field /sd1 u32:0.
             set /curEs field /sd1 u32:1.
@@ -1400,9 +1382,9 @@ pub v/tup: l/dcVal srEmitState }/lowerPureAtomExpr compEnv/env
         bufPush /out /dcEndStagelList.
         return tupNew: bufFreeze /out } /curEs }.
     if eq /k u8:4
-        const dcVal/c field /node u32:2.
+        immu dcVal/c field /node u32:2.
         bufPush /out /dcBeginPositionalStructValue.
-        const tup: l/dcVal srEmitState }/sd
+        immu tup: l/dcVal srEmitState }/sd
             emitStdDc /curEs /selfNsKey /uses u8:0 u64:8589980641.
         bufExtend /out field /sd u32:0.
         set /curEs field /sd u32:1.
@@ -1415,12 +1397,12 @@ pub v/tup: l/dcVal srEmitState }/lowerPureAtomExpr compEnv/env
     if eq /k u8:5
         bufExtend /out tokTypedU64 dcFormatId /fmtU8 } conv u64: /aux.
         return tupNew: bufFreeze /out } /curEs }.
-    const l/rawType/rts field /node u32:6.
+    immu l/rawType/rts field /node u32:6.
     bufPush /out /dcTypedValueRef.
     if eq len /rts } u64:0
         bufPush /out /dcOptionalAbsent.
     else
-        const tup: l/dcVal srEmitState }/lt
+        immu tup: l/dcVal srEmitState }/lt
             emitLoweredType /env
                 /mScope
                 /selfNsKey
@@ -1435,31 +1417,31 @@ pub v/tup: l/dcVal srEmitState }/lowerPureAtomExpr compEnv/env
 : Emits `Dc 2203` routine header and formal parameters, returning
 : `(retTy, paramLocalVars, toks, nextEs)`.
 : @dc l8590064826
-pub v/tup: rType l/localVar l/dcVal srEmitState }/emitRoutineHeaderAndParams
+pub v/tup: rType l/localVar l/dcVal srEmitState }/emitRoutineHdr
         compEnv/env modScope/mScope l/localVar/outerVars
         l/u8/selfNsKey l/useItem/uses srEmitState/es rawRoutine/rr
         l/u8/emitName
-    const buf/dcVal/out bufNew dcVal: u64:16.
+    immu buf/dcVal/out bufNew dcVal: u64:16.
     let srEmitState/curEs /es.
-    const rType/retTy canonType /env /mScope true field /rr u32:2.
+    immu rType/retTy canonType /env /mScope true field /rr u32:2.
     if eq field /retTy u32:0 } u8:17 } fault.
     bufPush /out /dcBeginRoutineDecl.
     bufExtend /out tokBool field /rr u32:0.
     bufExtend /out tokOptAtomPair field /rr u32:1.
-    const tup: l/dcVal srEmitState }/rt
+    immu tup: l/dcVal srEmitState }/rt
         emitLoweredType /env /mScope /selfNsKey /uses /curEs /retTy.
     bufExtend /out field /rt u32:0.
     set /curEs field /rt u32:1.
     bufExtend /out tokIdent /emitName.
-    const l/paramDecl/params field /rr u32:4.
-    const buf/localVar/pVarsBuf
+    immu l/paramDecl/params field /rr u32:4.
+    immu buf/localVar/pVarsBuf
         bufNew localVar: add len /outerVars } len /params.
     bufExtend /pVarsBuf /outerVars.
     foreach paramDecl/pd: /params
-        const rType/pty canonType /env /mScope true field /pd u32:0.
+        immu rType/pty canonType /env /mScope true field /pd u32:0.
         if eq field /pty u32:0 } u8:17 } fault.
         bufPush /out /dcRoutineParam.
-        const tup: l/dcVal srEmitState }/pt
+        immu tup: l/dcVal srEmitState }/pt
             emitLoweredType /env /mScope /selfNsKey /uses /curEs /pty.
         bufExtend /out field /pt u32:0.
         set /curEs field /pt u32:1.
@@ -1468,12 +1450,7 @@ pub v/tup: rType l/localVar l/dcVal srEmitState }/emitRoutineHeaderAndParams
             structNew localVar: field /pd u32:1 } /pty }.
     if field /rr u32:7
         if eq len /params } u64:0 } fault.
-    tupNew:
-        /retTy
-        bufFreeze /pVarsBuf
-        bufFreeze /out
-        /curEs
-    }.
+    tupNew: /retTy bufFreeze /pVarsBuf } bufFreeze /out } /curEs }.
 
 : Prepares prefix/suffix tokens for StageR 3 `none`/`some`/`ok`/`err`/
 : `wrap`/`unwrap` (`exprNode` kinds `33..=38`), returning
@@ -1483,17 +1460,16 @@ pub v/tup: b l/dcVal l/dcVal srEmitState }/prepareSumOrNominal
         compEnv/env modScope/mScope fnCtx/fctx l/u8/selfNsKey
         l/useItem/uses srEmitState/es u8/k l/rawType/rts
         l/exprNode/args
-    const buf/dcVal/pre bufNew dcVal: u64:8.
-    const buf/dcVal/suf bufNew dcVal: u64:8.
+    immu buf/dcVal/pre bufNew dcVal: u64:8.
+    immu buf/dcVal/suf bufNew dcVal: u64:8.
     let srEmitState/curEs /es.
     if eq /k u8:33
-        const rType/innerTy
-            canonType /env /mScope true get /rts u64:0.
+        immu rType/innerTy canonType /env /mScope true get /rts u64:0.
         bufPush /pre /dcBeginTuple.
         bufExtend /pre tokDcNumberU64 u64:2.
         bufExtend /pre tokBool false.
         bufPush /pre /dcListElementSeparator.
-        const tup: l/dcVal srEmitState }/dv
+        immu tup: l/dcVal srEmitState }/dv
             emitDefaultVal /env
                 /mScope
                 /selfNsKey
@@ -1505,8 +1481,8 @@ pub v/tup: b l/dcVal l/dcVal srEmitState }/prepareSumOrNominal
         bufPush /pre /dcEndTuple.
         return tupNew: true bufFreeze /pre } l/dcVal: } /curEs }.
     if eq /k u8:34
-        const exprNode/valExpr get /args u64:0.
-        const rType/vt inferExprType /env /mScope /fctx /valExpr.
+        immu exprNode/valExpr get /args u64:0.
+        immu rType/vt inferExprType /env /mScope /fctx /valExpr.
         if eq field /vt u32:0 } u8:1
             return tupNew: false l/dcVal: } l/dcVal: } /curEs }.
         bufPush /pre /dcBeginTuple.
@@ -1514,11 +1490,12 @@ pub v/tup: b l/dcVal l/dcVal srEmitState }/prepareSumOrNominal
         bufExtend /pre tokBool true.
         bufPush /pre /dcListElementSeparator.
         bufPush /suf /dcEndTuple.
-        return tupNew: false bufFreeze /pre } bufFreeze /suf } /curEs }.
+        return
+            tupNew: false bufFreeze /pre } bufFreeze /suf } /curEs }.
     if eq /k u8:35
-        const rType/okTy canonType /env /mScope true get /rts u64:0.
-        const exprNode/valExpr get /args u64:0.
-        const rType/vt inferExprType /env /mScope /fctx /valExpr.
+        immu rType/okTy canonType /env /mScope true get /rts u64:0.
+        immu exprNode/valExpr get /args u64:0.
+        immu rType/vt inferExprType /env /mScope /fctx /valExpr.
         if eq field /vt u32:0 } u8:1
             return tupNew: false l/dcVal: } l/dcVal: } /curEs }.
         if eq field /okTy u32:0 } u8:0
@@ -1553,11 +1530,12 @@ pub v/tup: b l/dcVal l/dcVal srEmitState }/prepareSumOrNominal
         bufPush /suf /dcListElementSeparator.
         bufExtend /suf tokTypedU64 dcFormatId /fmtU8 } u64:0.
         bufPush /suf /dcEndTuple.
-        return tupNew: false bufFreeze /pre } bufFreeze /suf } /curEs }.
+        return
+            tupNew: false bufFreeze /pre } bufFreeze /suf } /curEs }.
     if eq /k u8:36
-        const rType/okTy canonType /env /mScope true get /rts u64:0.
-        const exprNode/errExpr get /args u64:0.
-        const rType/et inferExprType /env /mScope /fctx /errExpr.
+        immu rType/okTy canonType /env /mScope true get /rts u64:0.
+        immu exprNode/errExpr get /args u64:0.
+        immu rType/et inferExprType /env /mScope /fctx /errExpr.
         if eq field /et u32:0 } u8:1
             return tupNew: false l/dcVal: } l/dcVal: } /curEs }.
         if eq field /okTy u32:0 } u8:0
@@ -1577,30 +1555,31 @@ pub v/tup: b l/dcVal l/dcVal srEmitState }/prepareSumOrNominal
         bufExtend /pre tokDcNumberU64 u64:3.
         bufExtend /pre tokBool false.
         bufPush /pre /dcListElementSeparator.
-        const tup: l/dcVal srEmitState }/dv
+        immu tup: l/dcVal srEmitState }/dv
             emitDefaultVal /env /mScope /selfNsKey /uses /curEs /okTy.
         bufExtend /pre field /dv u32:0.
         set /curEs field /dv u32:1.
         bufPush /pre /dcListElementSeparator.
         bufPush /suf /dcEndTuple.
-        return tupNew: false bufFreeze /pre } bufFreeze /suf } /curEs }.
+        return
+            tupNew: false bufFreeze /pre } bufFreeze /suf } /curEs }.
     if eq /k u8:37
-        const rType/targetTy
+        immu rType/targetTy
             canonType /env /mScope true get /rts u64:0.
         if ne field /targetTy u32:0 } u8:23 } fault.
-        const brandDef/bd
+        immu brandDef/bd
             get field /env u32:5 } conv u64: field /targetTy u32:1.
         if
             and
                 field /bd u32:2
                 ne field /bd u32:0 } field /mScope u32:0
             fault.
-        const exprNode/innerExpr get /args u64:0.
-        const rType/it inferExprType /env /mScope /fctx /innerExpr.
+        immu exprNode/innerExpr get /args u64:0.
+        immu rType/it inferExprType /env /mScope /fctx /innerExpr.
         if eq field /it u32:0 } u8:1
             return tupNew: false l/dcVal: } l/dcVal: } /curEs }.
         bufPush /pre /dcBeginPositionalStructValue.
-        const tup: l/dcVal srEmitState }/ts
+        immu tup: l/dcVal srEmitState }/ts
             emitTypeDefSym /env
                 /mScope
                 /uses
@@ -1610,17 +1589,16 @@ pub v/tup: b l/dcVal l/dcVal srEmitState }/prepareSumOrNominal
         bufExtend /pre field /ts u32:0.
         set /curEs field /ts u32:1.
         bufPush /suf /dcEndPositionalStructValue.
-        return tupNew: false bufFreeze /pre } bufFreeze /suf } /curEs }.
-    const exprNode/innerExpr get /args u64:0.
-    const rType/bt inferExprType /env /mScope /fctx /innerExpr.
+        return
+            tupNew: false bufFreeze /pre } bufFreeze /suf } /curEs }.
+    immu exprNode/innerExpr get /args u64:0.
+    immu rType/bt inferExprType /env /mScope /fctx /innerExpr.
     if eq field /bt u32:0 } u8:1
         return tupNew: false l/dcVal: } l/dcVal: } /curEs }.
     if ne field /bt u32:0 } u8:23 } fault.
-    const brandDef/bd
-        get field /env u32:5 } conv u64: field /bt u32:1.
+    immu brandDef/bd get field /env u32:5 } conv u64: field /bt u32:1.
     if and field /bd u32:2 } ne field /bd u32:0 } field /mScope u32:0
         fault.
     bufPush /pre /dcGetPositionalFieldOp.
     bufExtend /suf tokDcNumberU64 u64:0.
     tupNew: false bufFreeze /pre } bufFreeze /suf } /curEs }.
-

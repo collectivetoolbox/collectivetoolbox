@@ -105,10 +105,10 @@ use std/formats/stager/expr_anon:
 v/tup: b l/l/dcVal srState l/u8 }/collectSrRemainingArgs
         l/lexTok/tokens srState/st u64/headLine u64/contThresh
         b/enclosingIsVoid
-    const buf/l/dcVal/args bufNew l/dcVal: u64:4.
+    immu buf/l/dcVal/args bufNew l/dcVal: u64:4.
     let srState/cur /st.
     while true
-        const tup: b u8 u64 l/u8 }/cl
+        immu tup: b u8 u64 l/u8 }/cl
             peekCallClose /tokens
                 field /cur u32:0
                 /headLine
@@ -122,14 +122,14 @@ v/tup: b l/l/dcVal srState l/u8 }/collectSrRemainingArgs
                     with /cur u32:0 field /cl u32:2
                     field /cl u32:3
                 }.
-        const u8/code field /cl u32:1.
+        immu u8/code field /cl u32:1.
         if eq /code u8:2
             set /cur setSrPosAndBlock /cur field /cl u32:2 } false.
             break.
         if eq /code u8:1
             set /cur with /cur u32:0 field /cl u32:2.
             break.
-        const tup: b l/dcVal srState l/u8 }/arg
+        immu tup: b l/dcVal srState l/u8 }/arg
             parseSr3Expr /tokens
                 with /cur u32:0 field /cl u32:2
                 /enclosingIsVoid.
@@ -150,10 +150,10 @@ v/tup: b l/l/dcVal srState l/u8 }/collectSrRemainingArgs
 v/tup: b l/l/dcVal srState l/u8 }/collectSrOpenCallArgs
         l/lexTok/tokens srState/st u64/headTokIdx u64/headLine
         b/enclosingIsVoid
-    const l/u64/saved field /st u32:4.
-    const tup: u64 u64 u64 }/ct
+    immu l/u64/saved field /st u32:4.
+    immu tup: u64 u64 u64 }/ct
         computeCallContThreshold /tokens /saved /headTokIdx /headLine.
-    const tup: b l/l/dcVal srState l/u8 }/res
+    immu tup: b l/l/dcVal srState l/u8 }/res
         collectSrRemainingArgs /tokens
             pushSrOpenCall /st /headLine
             /headLine
@@ -171,11 +171,11 @@ v/tup: b l/l/dcVal srState l/u8 }/collectSrOpenCallArgs
 : @dc l8590017570
 v/tup: b l/l/dcVal srState l/u8 }/parseSrExprsUntilClose
         l/lexTok/tokens srState/st l/u8/unclosedMsg b/enclosingIsVoid
-    const l/u64/savedStops field /st u32:5.
+    immu l/u64/savedStops field /st u32:5.
     let srState/cur with /st u32:5 l/u64: }.
-    const buf/l/dcVal/items bufNew l/dcVal: u64:4.
+    immu buf/l/dcVal/items bufNew l/dcVal: u64:4.
     while true
-        const tup: b l/dcVal b dcVal u64 l/u8 }/pc
+        immu tup: b l/dcVal b dcVal u64 l/u8 }/pc
             consumeCommentsIndentedPast /tokens
                 field /cur u32:0
                 u64:0
@@ -190,7 +190,7 @@ v/tup: b l/l/dcVal srState l/u8 }/parseSrExprsUntilClose
                         /savedStops
                     field /pc u32:5
                 }.
-        const u64/p0 field /pc u32:4.
+        immu u64/p0 field /pc u32:4.
         if ge /p0 len /tokens
             return
                 tupNew:
@@ -205,7 +205,7 @@ v/tup: b l/l/dcVal srState l/u8 }/parseSrExprsUntilClose
                     u32:5
                     /savedStops.
             return tupNew: true bufFreeze /items } /cur b"" }.
-        const tup: b l/dcVal srState l/u8 }/el
+        immu tup: b l/dcVal srState l/u8 }/el
             parseSr3Expr /tokens
                 with /cur u32:0 /p0
                 /enclosingIsVoid.
@@ -227,7 +227,7 @@ v/tup: b l/l/dcVal srState l/u8 }/parseSrExprsUntilClose
 v/tup: b l/tup: b l/dcVal } srState l/u8 }/parseSr3IndentedItems
         l/lexTok/tokens srState/st u64/parentCol u64/bodyCol
         l/u8/ownerDesc u64/ownerLine u64/ownerCol b/enclosingIsVoid
-    const tup: b l/srVerbSig l/u8 }/ps
+    immu tup: b l/srVerbSig l/u8 }/ps
         prescanSr3NestedVerbs /tokens
             field /st u32:0
             /parentCol
@@ -245,8 +245,8 @@ v/tup: b l/tup: b l/dcVal } srState l/u8 }/parseSr3IndentedItems
                 false l/tup: b l/dcVal }: } /st
                 field /ps u32:2
             }.
-    const l/l/srVerbSig/savedScopes field /st u32:1.
-    const l/u64/savedStops field /st u32:5.
+    immu l/l/srVerbSig/savedScopes field /st u32:1.
+    immu l/u64/savedStops field /st u32:5.
     let srState/cur
         with
             with /st u32:1
@@ -254,10 +254,10 @@ v/tup: b l/tup: b l/dcVal } srState l/u8 }/parseSr3IndentedItems
                     l/l/srVerbSig: field /ps u32:1 } }
             u32:5
             l/u64: }.
-    const buf/tup: b l/dcVal }/items bufNew tup: b l/dcVal }: u64:8.
+    immu buf/tup: b l/dcVal }/items bufNew tup: b l/dcVal }: u64:8.
     let u64/stmtCount u64:0.
     while true
-        const tup: b l/dcVal b dcVal u64 l/u8 }/pc
+        immu tup: b l/dcVal b dcVal u64 l/u8 }/pc
             consumeCommentsIndentedPast /tokens
                 field /cur u32:0
                 /parentCol
@@ -279,9 +279,9 @@ v/tup: b l/tup: b l/dcVal } srState l/u8 }/parseSr3IndentedItems
         if gt len field /pc u32:1 } } u64:0
             bufPush /items tupNew: false field /pc u32:1 } }.
         set /cur with /cur u32:0 field /pc u32:4.
-        const u64/p0 field /cur u32:0.
+        immu u64/p0 field /cur u32:0.
         if ge /p0 len /tokens } } break.
-        const lexTok/tok get /tokens /p0.
+        immu lexTok/tok get /tokens /p0.
         if le field /tok u32:6 } /parentCol } break.
         if ne field /tok u32:6 } /bodyCol
             set /cur
@@ -306,7 +306,7 @@ v/tup: b l/tup: b l/dcVal } srState l/u8 }/parseSr3IndentedItems
                         }
                 }.
         set /stmtCount add /stmtCount u64:1.
-        const tup: b l/dcVal srState l/u8 }/stmt
+        immu tup: b l/dcVal srState l/u8 }/stmt
             parseSr3BlockStmt /tokens /cur /enclosingIsVoid.
         if not field /stmt u32:0
             set /cur
@@ -319,7 +319,7 @@ v/tup: b l/tup: b l/dcVal } srState l/u8 }/parseSr3IndentedItems
                     false l/tup: b l/dcVal }: } /cur
                     field /stmt u32:3
                 }.
-        const l/dcVal/stoks field /stmt u32:1.
+        immu l/dcVal/stoks field /stmt u32:1.
         bufPush /items
             tupNew: isCollapsibleBlockExpr /stoks } /stoks }.
         set /cur field /stmt u32:2.
@@ -344,7 +344,7 @@ v/tup: b l/tup: b l/dcVal } srState l/u8 }/parseSr3IndentedItems
 v/tup: b l/dcVal srState l/u8 }/parseSr3IndentedValueOrBlock
         l/lexTok/tokens srState/st u64/parentCol u64/bodyCol
         l/u8/ownerDesc u64/ownerLine u64/ownerCol b/enclosingIsVoid
-    const tup: b l/tup: b l/dcVal } srState l/u8 }/it
+    immu tup: b l/tup: b l/dcVal } srState l/u8 }/it
         parseSr3IndentedItems /tokens
             /st
             /parentCol
@@ -372,10 +372,10 @@ v/tup: b l/dcVal srState l/u8 }/parseSr3IndentedValueOrBlock
 : @dc l8590017573
 pub v/tup: b l/dcVal srState l/u8 }/parseSr3BlockStmt l/lexTok/tokens
         srState/st b/enclosingIsVoid
-    const u64/p0 field /st u32:0.
-    const lexTok/tok get /tokens /p0.
+    immu u64/p0 field /st u32:0.
+    immu lexTok/tok get /tokens /p0.
     if eq field /tok u32:0 } /tokWord
-        const l/u8/w field /tok u32:1.
+        immu l/u8/w field /tok u32:1.
         if eq /w b"const"
             if
                 and
@@ -387,7 +387,7 @@ pub v/tup: b l/dcVal srState l/u8 }/parseSr3BlockStmt l/lexTok/tokens
                         startsWithBytes
                             field get /tokens add /p0 u64:1 } } u32:1
                             b"v//"
-                const lexTok/sigTok get /tokens add /p0 u64:1.
+                immu lexTok/sigTok get /tokens add /p0 u64:1.
                 if ne field /sigTok u32:5 } field /tok u32:5
                     return
                         tupNew:
@@ -433,12 +433,12 @@ pub v/tup: b l/dcVal srState l/u8 }/parseSr3BlockStmt l/lexTok/tokens
                             /w b" ...')"
                         }
                 }.
-    const tup: b l/dcVal srState l/u8 }/ex
+    immu tup: b l/dcVal srState l/u8 }/ex
         parseSr3Expr /tokens /st /enclosingIsVoid.
     if not field /ex u32:0 } } return /ex.
-    const srState/stAfter field /ex u32:2.
+    immu srState/stAfter field /ex u32:2.
     if field /stAfter u32:6 } return /ex.
-    const tup: b u64 u64 u64 l/u8 }/dt
+    immu tup: b u64 u64 u64 l/u8 }/dt
         expectDot /tokens
             field /stAfter u32:0
             b"at end of block statement".
@@ -560,7 +560,7 @@ v/srParseStep/parseSr3WordExprBaseStep l/lexTok/tokens srState/st1
                 /line
                 /col
                 /enclosingIsVoid.
-    const tup: b srParseStep }/bc
+    immu tup: b srParseStep }/bc
         parseSr3BindingOrControlExpr /tokens
             /st1
             /headIdx
@@ -603,9 +603,9 @@ v/srParseStep/parseSr3WordExprBaseStep l/lexTok/tokens srState/st1
                 /line
                 /col
                 /enclosingIsVoid.
-    const tup: b dcVal }/uop matchSr3UnaryOp /word.
+    immu tup: b dcVal }/uop matchSr3UnaryOp /word.
     if field /uop u32:0
-        const tup: b l/l/dcVal srState l/u8 }/ca
+        immu tup: b l/l/dcVal srState l/u8 }/ca
             collectSrOpenCallArgs /tokens
                 /st1
                 /headIdx
@@ -617,8 +617,8 @@ v/srParseStep/parseSr3WordExprBaseStep l/lexTok/tokens srState/st1
                     l/dcVal: }
                     field /ca u32:2
                     field /ca u32:3.
-        const l/l/dcVal/args field /ca u32:1.
-        const l/u8/aerr
+        immu l/l/dcVal/args field /ca u32:1.
+        immu l/u8/aerr
             checkExactArity
                 implode b"" l/l/u8: b"Unary operator '" /word b"'" }
                 /line
@@ -633,9 +633,9 @@ v/srParseStep/parseSr3WordExprBaseStep l/lexTok/tokens srState/st1
                 concat l/dcVal: field /uop u32:1 } } get /args u64:0
                 field /ca u32:2
                 b"".
-    const tup: b dcVal }/bop matchSr3BinaryOp /word.
+    immu tup: b dcVal }/bop matchSr3BinaryOp /word.
     if field /bop u32:0
-        const tup: b l/l/dcVal srState l/u8 }/ca
+        immu tup: b l/l/dcVal srState l/u8 }/ca
             collectSrOpenCallArgs /tokens
                 /st1
                 /headIdx
@@ -647,8 +647,8 @@ v/srParseStep/parseSr3WordExprBaseStep l/lexTok/tokens srState/st1
                     l/dcVal: }
                     field /ca u32:2
                     field /ca u32:3.
-        const l/l/dcVal/args field /ca u32:1.
-        const l/u8/aerr
+        immu l/l/dcVal/args field /ca u32:1.
+        immu l/u8/aerr
             checkExactArity
                 implode b"" l/l/u8: b"Binary operator '" /word b"'" }
                 /line
@@ -667,9 +667,9 @@ v/srParseStep/parseSr3WordExprBaseStep l/lexTok/tokens srState/st1
                     get /args u64:1
                 field /ca u32:2
                 b"".
-    const tup: b dcVal }/top matchSr3TernaryOp /word.
+    immu tup: b dcVal }/top matchSr3TernaryOp /word.
     if field /top u32:0
-        const tup: b l/l/dcVal srState l/u8 }/ca
+        immu tup: b l/l/dcVal srState l/u8 }/ca
             collectSrOpenCallArgs /tokens
                 /st1
                 /headIdx
@@ -681,8 +681,8 @@ v/srParseStep/parseSr3WordExprBaseStep l/lexTok/tokens srState/st1
                     l/dcVal: }
                     field /ca u32:2
                     field /ca u32:3.
-        const l/l/dcVal/args field /ca u32:1.
-        const l/u8/aerr
+        immu l/l/dcVal/args field /ca u32:1.
+        immu l/u8/aerr
             checkExactArity
                 implode b"" l/l/u8: b"Ternary operator '" /word b"'" }
                 /line
@@ -703,7 +703,7 @@ v/srParseStep/parseSr3WordExprBaseStep l/lexTok/tokens srState/st1
                     get /args u64:2
                 field /ca u32:2
                 b"".
-    const tup: b srParseStep }/cw
+    immu tup: b srParseStep }/cw
         tryParseSr3ColonWordExpr /tokens
             /st1
             /headIdx
@@ -726,14 +726,14 @@ v/tup: b l/dcVal srState l/u8 }/runSrParseLoop l/lexTok/tokens
         srParseStep/initStep
     let srParseStep/cur /initStep.
     while ne field /cur u32:0 } u8:0
-        const u8/sk field /cur u32:0.
-        const srState/cst field /cur u32:5.
-        const b/cvoid field /cur u32:7.
-        const u8/fk field /cur u32:12.
-        const srSavedFrame/sf field /cur u32:13.
+        immu u8/sk field /cur u32:0.
+        immu srState/cst field /cur u32:5.
+        immu b/cvoid field /cur u32:7.
+        immu u8/fk field /cur u32:12.
+        immu srSavedFrame/sf field /cur u32:13.
         let srParseStep/child srStepDone false l/dcVal: } /cst b"".
         if eq /sk u8:1
-            const tup: b l/dcVal srState l/u8 }/r
+            immu tup: b l/dcVal srState l/u8 }/r
                 parseSr3Expr /tokens /cst /cvoid.
             set /child
                 srStepDone
@@ -742,7 +742,7 @@ v/tup: b l/dcVal srState l/u8 }/runSrParseLoop l/lexTok/tokens
                     field /r u32:2
                     field /r u32:3.
         elif eq /sk u8:2
-            const tup: b l/l/dcVal srState l/u8 }/r
+            immu tup: b l/l/dcVal srState l/u8 }/r
                 parseSrExprsUntilClose /tokens
                     /cst
                     field /cur u32:6
@@ -754,7 +754,7 @@ v/tup: b l/dcVal srState l/u8 }/runSrParseLoop l/lexTok/tokens
                     field /r u32:2
                     field /r u32:3.
         elif eq /sk u8:3
-            const tup: b l/l/dcVal srState l/u8 }/r
+            immu tup: b l/l/dcVal srState l/u8 }/r
                 collectSrOpenCallArgs /tokens
                     /cst
                     field /cur u32:8
@@ -767,7 +767,7 @@ v/tup: b l/dcVal srState l/u8 }/runSrParseLoop l/lexTok/tokens
                     field /r u32:2
                     field /r u32:3.
         elif eq /sk u8:4
-            const tup: b l/tup: b l/dcVal } srState l/u8 }/r
+            immu tup: b l/tup: b l/dcVal } srState l/u8 }/r
                 parseSr3IndentedItems /tokens
                     /cst
                     field /cur u32:8
@@ -789,7 +789,7 @@ v/tup: b l/dcVal srState l/u8 }/runSrParseLoop l/lexTok/tokens
                         field /r u32:2
                         field /r u32:3.
         elif eq /sk u8:5
-            const tup: b l/dcVal srState l/u8 }/r
+            immu tup: b l/dcVal srState l/u8 }/r
                 parseSr3IndentedValueOrBlock /tokens
                     /cst
                     field /cur u32:8
@@ -805,7 +805,7 @@ v/tup: b l/dcVal srState l/u8 }/runSrParseLoop l/lexTok/tokens
                     field /r u32:2
                     field /r u32:3.
         elif eq /sk u8:6
-            const tup: b l/l/dcVal srState l/u8 }/r
+            immu tup: b l/l/dcVal srState l/u8 }/r
                 collectSrRemainingArgs /tokens
                     /cst
                     field /cur u32:8
@@ -818,7 +818,7 @@ v/tup: b l/dcVal srState l/u8 }/runSrParseLoop l/lexTok/tokens
                     field /r u32:2
                     field /r u32:3.
         else
-            const tup: b l/dcVal srState l/u8 }/r
+            immu tup: b l/dcVal srState l/u8 }/r
                 parseSr3BlockStmt /tokens /cst /cvoid.
             set /child
                 srStepDone
@@ -847,7 +847,7 @@ v/tup: b l/dcVal srState l/u8 }/runSrParseLoop l/lexTok/tokens
 : @dc l8590017599
 pub v/tup: b l/dcVal srState l/u8 }/parseSr3Expr l/lexTok/tokens
         srState/st b/enclosingIsVoid
-    const tup: b l/dcVal b dcVal u64 l/u8 }/pc
+    immu tup: b l/dcVal b dcVal u64 l/u8 }/pc
         consumeCommentsIndentedPast /tokens
             field /st u32:0
             u64:0
@@ -859,7 +859,7 @@ pub v/tup: b l/dcVal srState l/u8 }/parseSr3Expr l/lexTok/tokens
                 with /st u32:0 field /pc u32:4
                 field /pc u32:5
             }.
-    const u64/headIdx field /pc u32:4.
+    immu u64/headIdx field /pc u32:4.
     if ge /headIdx len /tokens
         return
             tupNew:
@@ -867,11 +867,11 @@ pub v/tup: b l/dcVal srState l/u8 }/parseSr3Expr l/lexTok/tokens
                 with /st u32:0 /headIdx
                 b"Expected expression, found EOF"
             }.
-    const lexTok/tok get /tokens /headIdx.
-    const srState/st1 setSrPosAndBlock /st add /headIdx u64:1 } false.
-    const u8/kind field /tok u32:0.
-    const u64/line field /tok u32:5.
-    const u64/col field /tok u32:6.
+    immu lexTok/tok get /tokens /headIdx.
+    immu srState/st1 setSrPosAndBlock /st add /headIdx u64:1 } false.
+    immu u8/kind field /tok u32:0.
+    immu u64/line field /tok u32:5.
+    immu u64/col field /tok u32:6.
     if eq /kind /tokBytes
         return
             tupNew:
@@ -899,8 +899,8 @@ pub v/tup: b l/dcVal srState l/u8 }/parseSr3Expr l/lexTok/tokens
                         fmtSpan /line /col
                     }
             }.
-    const tup: l/u8 u64 }/sp stripWordProps field /tok u32:1 } true.
-    const tup: b l/dcVal srState l/u8 }/base
+    immu tup: l/u8 u64 }/sp stripWordProps field /tok u32:1 } true.
+    immu tup: b l/dcVal srState l/u8 }/base
         runSrParseLoop /tokens
             parseSr3WordExprBaseStep /tokens
                 /st1
@@ -923,21 +923,21 @@ pub v/tup: b l/dcVal srState l/u8 }/parseSr3Expr l/lexTok/tokens
 : @dc l8590017600
 v/tup: b l/dcVal srState l/u8 }/parseSr3TestBlock l/lexTok/tokens
         srState/st u64/testCol b/routineIsVoid
-    const u64/kwPos field /st u32:0.
-    const lexTok/kwTok get /tokens /kwPos.
-    const u64/kwLine field /kwTok u32:5.
+    immu u64/kwPos field /st u32:0.
+    immu lexTok/kwTok get /tokens /kwPos.
+    immu u64/kwLine field /kwTok u32:5.
     let u64/p add /kwPos u64:1.
     while
         and
             lt /p len /tokens
             eq field get /tokens /p } u32:5 } /kwLine
-        const u8/tk field get /tokens /p } u32:0.
+        immu u8/tk field get /tokens /p } u32:0.
         if
             not
                 or
                     eq /tk /tokWord
                     or eq /tk /tokDot } eq /tk /tokDoubleColon
-            const lexTok/bt get /tokens /p.
+            immu lexTok/bt get /tokens /p.
             return
                 tupNew:
                     false l/dcVal: }
@@ -951,11 +951,11 @@ v/tup: b l/dcVal srState l/u8 }/parseSr3TestBlock l/lexTok/tokens
                 }.
         set /p add /p u64:1.
     let srState/cur with /st u32:0 /p.
-    const buf/dcVal/cases bufNew dcVal: u64:32.
+    immu buf/dcVal/cases bufNew dcVal: u64:32.
     let u64/caseCount u64:0.
-    const u64/expectedInCol add /testCol u64:4.
+    immu u64/expectedInCol add /testCol u64:4.
     while true
-        const tup: b l/dcVal b dcVal u64 l/u8 }/pc
+        immu tup: b l/dcVal b dcVal u64 l/u8 }/pc
             consumeCommentsIndentedPast /tokens
                 field /cur u32:0
                 /testCol
@@ -969,7 +969,7 @@ v/tup: b l/dcVal srState l/u8 }/parseSr3TestBlock l/lexTok/tokens
                 }.
         set /cur with /cur u32:0 field /pc u32:4.
         if ge field /cur u32:0 } len /tokens } } break.
-        const lexTok/tok get /tokens field /cur u32:0.
+        immu lexTok/tok get /tokens field /cur u32:0.
         if le field /tok u32:6 } /testCol } break.
         if ne field /tok u32:6 } /expectedInCol
             return
@@ -1005,12 +1005,12 @@ v/tup: b l/dcVal srState l/u8 }/parseSr3TestBlock l/lexTok/tokens
                                 field /tok u32:6
                         }
                 }.
-        const u64/inCol field /tok u32:6.
-        const u64/inLine field /tok u32:5.
+        immu u64/inCol field /tok u32:6.
+        immu u64/inLine field /tok u32:5.
         set /cur with /cur u32:0 add field /cur u32:0 } u64:1.
         bufPush /cases /dcBeginTestCase.
         while lt field /cur u32:0 } len /tokens
-            const lexTok/nt get /tokens field /cur u32:0.
+            immu lexTok/nt get /tokens field /cur u32:0.
             if le field /nt u32:6 } /testCol } break.
             if
                 and
@@ -1018,7 +1018,7 @@ v/tup: b l/dcVal srState l/u8 }/parseSr3TestBlock l/lexTok/tokens
                     le field /nt u32:6 } /inCol
                 break.
             if eq field /nt u32:0 } /tokCommentKind
-                const tup: b l/dcVal b dcVal u64 l/u8 }/pcI
+                immu tup: b l/dcVal b dcVal u64 l/u8 }/pcI
                     consumeCommentsIndentedPast /tokens
                         field /cur u32:0
                         u64:0
@@ -1035,12 +1035,12 @@ v/tup: b l/dcVal srState l/u8 }/parseSr3TestBlock l/lexTok/tokens
             if eq field /nt u32:0 } /tokDot
                 set /cur with /cur u32:0 add field /cur u32:0 } u64:1.
                 break.
-            const tup: b l/dcVal srState l/u8 }/inp
+            immu tup: b l/dcVal srState l/u8 }/inp
                 parseSr3Expr /tokens /cur false.
             if not field /inp u32:0 } } return /inp.
             bufExtend /cases field /inp u32:1.
             set /cur field /inp u32:2.
-        const tup: b l/dcVal b dcVal u64 l/u8 }/pcO
+        immu tup: b l/dcVal b dcVal u64 l/u8 }/pcO
             consumeCommentsIndentedPast /tokens
                 field /cur u32:0
                 u64:0
@@ -1072,8 +1072,8 @@ v/tup: b l/dcVal srState l/u8 }/parseSr3TestBlock l/lexTok/tokens
                                 get /tokens field /cur u32:0
                                 u32:1
                             b"out"
-            const lexTok/otok get /tokens field /cur u32:0.
-            const u64/outLine field /otok u32:5.
+            immu lexTok/otok get /tokens field /cur u32:0.
+            immu u64/outLine field /otok u32:5.
             set /cur with /cur u32:0 add field /cur u32:0 } u64:1.
             if
                 and
@@ -1089,7 +1089,7 @@ v/tup: b l/dcVal srState l/u8 }/parseSr3TestBlock l/lexTok/tokens
                                 get /tokens field /cur u32:0
                                 u32:6
                             /inCol
-                const lexTok/etok get /tokens field /cur u32:0.
+                immu lexTok/etok get /tokens field /cur u32:0.
                 if eq field /etok u32:0 } /tokDot
                     set /cur
                         with /cur u32:0 add field /cur u32:0 } u64:1.
@@ -1114,7 +1114,7 @@ v/tup: b l/dcVal srState l/u8 }/parseSr3TestBlock l/lexTok/tokens
                                 }
                         }.
                 else
-                    const tup: b l/dcVal srState l/u8 }/oe
+                    immu tup: b l/dcVal srState l/u8 }/oe
                         parseSr3Expr /tokens /cur false.
                     if not field /oe u32:0 } } return /oe.
                     bufExtend /cases field /oe u32:1.
@@ -1185,12 +1185,12 @@ v/tup: b l/dcVal l/dcVal srState l/u8 }/parseSr3IndentedRoutineBody
         l/lexTok/tokens srState/cur0 l/u64/savedEnc l/b/savedSl
         l/u8/name u64/sigLine u64/sigCol u64/declCol b/isVoid
     let srState/cur /cur0.
-    const buf/dcVal/testCases bufNew dcVal: u64:0.
-    const buf/dcVal/leadBody bufNew dcVal: u64:16.
-    const u64/expectedBodyCol add /declCol u64:4.
+    immu buf/dcVal/testCases bufNew dcVal: u64:0.
+    immu buf/dcVal/leadBody bufNew dcVal: u64:16.
+    immu u64/expectedBodyCol add /declCol u64:4.
     let b/foundBody false.
     while lt field /cur u32:0 } len /tokens
-        const lexTok/t get /tokens field /cur u32:0.
+        immu lexTok/t get /tokens field /cur u32:0.
         if le field /t u32:6 } /declCol
             return
                 tupNew:
@@ -1205,7 +1205,7 @@ v/tup: b l/dcVal l/dcVal srState l/u8 }/parseSr3IndentedRoutineBody
                         }
                 }.
         if eq field /t u32:0 } /tokCommentKind
-            const tup: b l/dcVal b dcVal u64 l/u8 }/pc
+            immu tup: b l/dcVal b dcVal u64 l/u8 }/pc
                 consumeCommentsIndentedPast /tokens
                     field /cur u32:0
                     /declCol
@@ -1260,7 +1260,7 @@ v/tup: b l/dcVal l/dcVal srState l/u8 }/parseSr3IndentedRoutineBody
                     }
             }.
     while true
-        const tup: b l/dcVal b dcVal u64 l/u8 }/pcT
+        immu tup: b l/dcVal b dcVal u64 l/u8 }/pcT
             consumeCommentsIndentedPast /tokens
                 field /cur u32:0
                 /declCol
@@ -1281,7 +1281,7 @@ v/tup: b l/dcVal l/dcVal srState l/u8 }/parseSr3IndentedRoutineBody
         bufExtend /leadBody field /pcT u32:1.
         set /cur with /cur u32:0 field /pcT u32:4.
         if ge field /cur u32:0 } len /tokens } } break.
-        const lexTok/tt get /tokens field /cur u32:0.
+        immu lexTok/tt get /tokens field /cur u32:0.
         if le field /tt u32:6 } /declCol } break.
         if
             and
@@ -1289,7 +1289,7 @@ v/tup: b l/dcVal l/dcVal srState l/u8 }/parseSr3IndentedRoutineBody
                 and
                     eq field /tt u32:0 } /tokWord
                     eq field /tt u32:1 } b"test"
-            const tup: b l/dcVal srState l/u8 }/tb
+            immu tup: b l/dcVal srState l/u8 }/tb
                 parseSr3TestBlock /tokens
                     /cur
                     /expectedBodyCol
@@ -1311,7 +1311,7 @@ v/tup: b l/dcVal l/dcVal srState l/u8 }/parseSr3IndentedRoutineBody
             set /cur field /tb u32:2.
         else
             break.
-    const tup: b l/srVerbSig l/u8 }/ps
+    immu tup: b l/srVerbSig l/u8 }/ps
         prescanSr3NestedVerbs /tokens
             field /cur u32:0
             /declCol
@@ -1325,18 +1325,18 @@ v/tup: b l/dcVal l/dcVal srState l/u8 }/parseSr3IndentedRoutineBody
                 with with /cur u32:2 /savedEnc } u32:3 /savedSl
                 field /ps u32:2
             }.
-    const l/l/srVerbSig/savedScopes field /cur u32:1.
+    immu l/l/srVerbSig/savedScopes field /cur u32:1.
     set /cur
         with /cur u32:1
             concat /savedScopes l/l/srVerbSig: field /ps u32:1 } }.
-    const buf/tup: b l/dcVal }/bodyItems
+    immu buf/tup: b l/dcVal }/bodyItems
         bufNew tup: b l/dcVal }: u64:8.
-    const l/dcVal/leadFrozen bufFreeze /leadBody.
+    immu l/dcVal/leadFrozen bufFreeze /leadBody.
     if gt len /leadFrozen } u64:0
         bufPush /bodyItems tupNew: false /leadFrozen }.
     let u64/stmtCount u64:0.
     while true
-        const tup: b l/dcVal b dcVal u64 l/u8 }/pcS
+        immu tup: b l/dcVal b dcVal u64 l/u8 }/pcS
             consumeCommentsIndentedPast /tokens
                 field /cur u32:0
                 /declCol
@@ -1361,7 +1361,7 @@ v/tup: b l/dcVal l/dcVal srState l/u8 }/parseSr3IndentedRoutineBody
             bufPush /bodyItems tupNew: false field /pcS u32:1 } }.
         set /cur with /cur u32:0 field /pcS u32:4.
         if ge field /cur u32:0 } len /tokens } } break.
-        const lexTok/stTok get /tokens field /cur u32:0.
+        immu lexTok/stTok get /tokens field /cur u32:0.
         if le field /stTok u32:6 } /declCol } break.
         if ne field /stTok u32:6 } /expectedBodyCol
             return
@@ -1412,7 +1412,7 @@ v/tup: b l/dcVal l/dcVal srState l/u8 }/parseSr3IndentedRoutineBody
                         }
                 }.
         set /stmtCount add /stmtCount u64:1.
-        const tup: b l/dcVal srState l/u8 }/stmt
+        immu tup: b l/dcVal srState l/u8 }/stmt
             parseSr3BlockStmt /tokens /cur /isVoid.
         if not field /stmt u32:0
             return
@@ -1430,7 +1430,7 @@ v/tup: b l/dcVal l/dcVal srState l/u8 }/parseSr3IndentedRoutineBody
                         /savedSl
                     field /stmt u32:3
                 }.
-        const l/dcVal/stoks field /stmt u32:1.
+        immu l/dcVal/stoks field /stmt u32:1.
         bufPush /bodyItems
             tupNew: isCollapsibleBlockExpr /stoks } /stoks }.
         set /cur field /stmt u32:2.
@@ -1469,7 +1469,7 @@ v/tup: b l/dcVal l/dcVal srState l/u8 }/parseSr3IndentedRoutineBody
 pub v/tup: b l/dcVal srState l/u8 }/parseSr3RoutineDecl
         l/lexTok/tokens srState/st b/isPub b/hasDc dcVal/dcId
         l/dcVal/commentsBefore u64/declCol
-    const tup: b l/dcVal l/u8 b u64 u64 u64 l/u8 }/sig
+    immu tup: b l/dcVal l/u8 b u64 u64 u64 l/u8 }/sig
         parseSr3RoutineSig /tokens field /st u32:0 } field /st u32:7.
     if not field /sig u32:0
         return
@@ -1478,19 +1478,19 @@ pub v/tup: b l/dcVal srState l/u8 }/parseSr3RoutineDecl
                 with /st u32:0 field /sig u32:6
                 field /sig u32:7
             }.
-    const l/dcVal/retTyToks field /sig u32:1.
-    const l/u8/name field /sig u32:2.
-    const b/isSlurpy field /sig u32:3.
-    const u64/sigLine field /sig u32:4.
-    const u64/sigCol field /sig u32:5.
+    immu l/dcVal/retTyToks field /sig u32:1.
+    immu l/u8/name field /sig u32:2.
+    immu b/isSlurpy field /sig u32:3.
+    immu u64/sigLine field /sig u32:4.
+    immu u64/sigCol field /sig u32:5.
     let u64/j field /sig u32:6.
     let u64/headerLine field get /tokens sub /j u64:1 } } u32:5.
-    const u64/paramContCol add /declCol u64:8.
-    const buf/tup: l/dcVal l/u8 }/params
+    immu u64/paramContCol add /declCol u64:8.
+    immu buf/tup: l/dcVal l/u8 }/params
         bufNew tup: l/dcVal l/u8 }: u64:8.
     let u64/arity u64:0.
     while lt /j len /tokens
-        const lexTok/tok get /tokens /j.
+        immu lexTok/tok get /tokens /j.
         if ne field /tok u32:5 } /headerLine
             if
                 and
@@ -1500,7 +1500,7 @@ pub v/tup: b l/dcVal srState l/u8 }/parseSr3RoutineDecl
             else
                 break.
         if eq field /tok u32:0 } /tokDoubleColon } break.
-        const tup: b l/dcVal l/u8 u64 u64 u64 l/u8 }/p
+        immu tup: b l/dcVal l/u8 u64 u64 u64 l/u8 }/p
             parseSr3TypedName /tokens
                 /j
                 field /st u32:7
@@ -1516,7 +1516,7 @@ pub v/tup: b l/dcVal srState l/u8 }/parseSr3RoutineDecl
         set /arity add /arity u64:1.
         set /j field /p u32:5.
         set /headerLine field get /tokens sub /j u64:1 } } u32:5.
-    const l/tup: l/dcVal l/u8 }/pList bufFreeze /params.
+    immu l/tup: l/dcVal l/u8 }/pList bufFreeze /params.
     if /isSlurpy
         if eq /arity u64:0
             return
@@ -1533,7 +1533,7 @@ pub v/tup: b l/dcVal srState l/u8 }/parseSr3RoutineDecl
                                 b"//<TYPE>//<name>' list parameter"
                         }
                 }.
-        const tup: b l/dcVal }/ul
+        immu tup: b l/dcVal }/ul
             unwrapListTypeTokens
                 field get /pList sub /arity u64:1 } } u32:0.
         if not field /ul u32:0
@@ -1551,20 +1551,20 @@ pub v/tup: b l/dcVal srState l/u8 }/parseSr3RoutineDecl
                                 b"//<TYPE>//<name>' list parameter"
                         }
                 }.
-    const buf/dcVal/paramToks
+    immu buf/dcVal/paramToks
         bufNew dcVal: add mul /arity u64:6 } u64:2.
     let u64/pi u64:0.
     while lt /pi /arity
         if and /isSlurpy eq add /pi u64:1 } /arity
             bufPush /paramToks /dcParamSlurpy.
-        const tup: l/dcVal l/u8 }/pp get /pList /pi.
+        immu tup: l/dcVal l/u8 }/pp get /pList /pi.
         bufPush /paramToks /dcRoutineParam.
         bufExtend /paramToks field /pp u32:0.
         bufExtend /paramToks tokIdent field /pp u32:1.
         set /pi add /pi u64:1.
-    const b/isVoid isVoidTypeTokens /retTyToks.
-    const l/u64/savedEnc field /st u32:2.
-    const l/b/savedSl field /st u32:3.
+    immu b/isVoid isVoidTypeTokens /retTyToks.
+    immu l/u64/savedEnc field /st u32:2.
+    immu l/b/savedSl field /st u32:3.
     let srState/cur
         with
             with
@@ -1579,7 +1579,7 @@ pub v/tup: b l/dcVal srState l/u8 }/parseSr3RoutineDecl
         and
             lt /j len /tokens
             eq field get /tokens /j } u32:0 } /tokDoubleColon
-        const tup: b l/dcVal srState l/u8 }/ib
+        immu tup: b l/dcVal srState l/u8 }/ib
             parseSr3Expr /tokens
                 with /cur u32:0 add /j u64:1
                 /isVoid.
@@ -1600,7 +1600,7 @@ pub v/tup: b l/dcVal srState l/u8 }/parseSr3RoutineDecl
                 u32:3
                 /savedSl.
         if not field /cur u32:6
-            const tup: b u64 u64 u64 l/u8 }/dt
+            immu tup: b u64 u64 u64 l/u8 }/dt
                 expectDot /tokens
                     field /cur u32:0
                     implode
@@ -1617,7 +1617,7 @@ pub v/tup: b l/dcVal srState l/u8 }/parseSr3RoutineDecl
                     }.
             set /cur with /cur u32:0 field /dt u32:3.
     else
-        const tup: b l/dcVal l/dcVal srState l/u8 }/ind
+        immu tup: b l/dcVal l/dcVal srState l/u8 }/ind
             parseSr3IndentedRoutineBody /tokens
                 /cur
                 /savedEnc
@@ -1637,8 +1637,8 @@ pub v/tup: b l/dcVal srState l/u8 }/parseSr3RoutineDecl
         set /testCases field /ind u32:1.
         set /bodyToks field /ind u32:2.
         set /cur field /ind u32:3.
-    const l/dcVal/pFrozen bufFreeze /paramToks.
-    const buf/dcVal/out
+    immu l/dcVal/pFrozen bufFreeze /paramToks.
+    immu buf/dcVal/out
         bufNew dcVal:
             add
                 len /commentsBefore

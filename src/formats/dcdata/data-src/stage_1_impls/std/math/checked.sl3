@@ -171,7 +171,7 @@ pub v/i32/modStageLInternal i32/lhs i32/rhs
     elif and eq /lhs /i32Min } eq /rhs i32:-1
         i32:0.
     else
-        const i32/remVal rem /lhs /rhs.
+        immu i32/remVal rem /lhs /rhs.
         if ge /remVal i32:0
             /remVal.
         elif gt /rhs i32:0
@@ -197,7 +197,7 @@ pub v/b/canAdd i32/lhs i32/rhs
         out false
         in i32:-2147483648 i32:2147483647
         out true
-    const i32/sumVal wrapAdd /lhs /rhs.
+    immu i32/sumVal wrapAdd /lhs /rhs.
     ge bitAnd bitXor /sumVal /lhs } bitXor /sumVal /rhs } } i32:0.
 
 : Returns true iff checked `sub lhs rhs` will not overflow signed
@@ -218,7 +218,7 @@ pub v/b/canSub i32/lhs i32/rhs
         out false
         in i32:2147483647 i32:2147483647
         out true
-    const i32/diffVal wrapSub /lhs /rhs.
+    immu i32/diffVal wrapSub /lhs /rhs.
     ge bitAnd bitXor /lhs /rhs } bitXor /diffVal /lhs } } i32:0.
 
 : Returns true iff checked `mul lhs rhs` will not overflow signed
@@ -243,7 +243,7 @@ pub v/b/canMul i32/lhs i32/rhs
         out true
         in i32:1073741824 i32:2
         out false
-    const i64/prod mul conv i64: /lhs } conv i64: /rhs.
+    immu i64/prod mul conv i64: /lhs } conv i64: /rhs.
     and ge /prod conv i64: /i32Min } } le /prod conv i64: /i32Max.
 
 : Returns true iff checked `div lhs rhs` and `rem lhs rhs` will not
@@ -378,7 +378,7 @@ pub v/i64/modStageLInternal i64/lhs i64/rhs
     elif and eq /lhs /i64Min } eq /rhs i64:-1
         i64:0.
     else
-        const i64/remVal rem /lhs /rhs.
+        immu i64/remVal rem /lhs /rhs.
         if ge /remVal i64:0
             /remVal.
         elif gt /rhs i64:0
@@ -404,7 +404,7 @@ pub v/b/canAdd i64/lhs i64/rhs
         out false
         in i64:-9223372036854775808 i64:9223372036854775807
         out true
-    const i64/sumVal wrapAdd /lhs /rhs.
+    immu i64/sumVal wrapAdd /lhs /rhs.
     ge bitAnd bitXor /sumVal /lhs } bitXor /sumVal /rhs } } i64:0.
 
 : Returns true iff checked `sub lhs rhs` will not overflow signed
@@ -425,7 +425,7 @@ pub v/b/canSub i64/lhs i64/rhs
         out false
         in i64:9223372036854775807 i64:9223372036854775807
         out true
-    const i64/diffVal wrapSub /lhs /rhs.
+    immu i64/diffVal wrapSub /lhs /rhs.
     ge bitAnd bitXor /lhs /rhs } bitXor /diffVal /lhs } } i64:0.
 
 : Returns true iff checked `mul lhs rhs` will not overflow signed

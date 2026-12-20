@@ -118,8 +118,8 @@ pub v/u32/stageLBitWidth srType/ty
 pub v/vExprCheckRes/resolveIdentOverloadCall srModValState/vst
         srFlowState/flow srBodyCtx/ctx s/name l/srType/argTys
         srSpan/span
-    const srModuleSymReg/reg field /vst reg:.
-    const l/srResolvedCall/cands
+    immu srModuleSymReg/reg field /vst reg:.
+    immu l/srResolvedCall/cands
         match regLookupRoutineCands /reg /name
             case some l/srResolvedCall/cs: /cs.
             case none:
@@ -130,7 +130,7 @@ pub v/vExprCheckRes/resolveIdentOverloadCall srModValState/vst
                             /name
                             "' at "
                             formatSpan /span.
-    const srResolvedCall/firstCand
+    immu srResolvedCall/firstCand
         match get /cands u64:0
             case some srResolvedCall/fc: /fc.
             case none:
@@ -141,9 +141,9 @@ pub v/vExprCheckRes/resolveIdentOverloadCall srModValState/vst
                             /name
                             "' at "
                             formatSpan /span.
-    const srRoutineSig/fsig field /firstCand sig:.
+    immu srRoutineSig/fsig field /firstCand sig:.
     if field /fsig isSlurpy:
-        const u64/minAr sigFixedArity /fsig.
+        immu u64/minAr sigFixedArity /fsig.
         if lt len /argTys } /minAr
             return
                 vExprCheckRes:err
@@ -172,7 +172,7 @@ pub v/vExprCheckRes/resolveIdentOverloadCall srModValState/vst
     foreach srResolvedCall/c: /cands
         if sigMatchesArgTypes field /c sig: } /argTys
             bufPush /mbuf /c.
-    const l/srResolvedCall/matches bufFreeze /mbuf.
+    immu l/srResolvedCall/matches bufFreeze /mbuf.
     if eq len /matches } u64:0
         return
             vExprCheckRes:err
@@ -192,13 +192,13 @@ pub v/vExprCheckRes/resolveIdentOverloadCall srModValState/vst
                     /name
                     "' at "
                     formatSpan /span.
-    const srResolvedCall/winner
+    immu srResolvedCall/winner
         match get /matches u64:0
             case some srResolvedCall/w: /w.
             case none:
                 return
                     vExprCheckRes:err "Internal empty overload match".
-    const srRoutineSig/wsig field /winner sig:.
+    immu srRoutineSig/wsig field /winner sig:.
     if
         and
             field /reg forbidSlInternal:
@@ -212,7 +212,7 @@ pub v/vExprCheckRes/resolveIdentOverloadCall srModValState/vst
                     field /winner routineName:
                     "' cannot be called in StageR//Stage 2 at "
                     formatSpan /span.
-    const srModValState/newVst
+    immu srModValState/newVst
         with /vst resolvedCalls:
             concat
                 field /vst resolvedCalls:
@@ -238,7 +238,7 @@ pub v/option/srResolvedCall/lookupDcRoutineTarget srModuleSymReg/reg
         dc/d
     foreach srDcRoutineEntry/te: field /reg topDcRoutines:
         if eq field /te dcId: } /d
-            const s/rname
+            immu s/rname
                 match lookupDcName field /reg topDcNames: } /d
                     case some s/nm: /nm.
                     case none: "".
@@ -270,7 +270,7 @@ v/vVoidRes/checkOptValueTypeAnn srModuleSymReg/reg option/srType/optTy
     match /optTy
         case none: vVoidRes:ok.
         case some srType/ann:
-            const vTypeRes/tr
+            immu vTypeRes/tr
                 if /wellFormed
                     checkAndCanonicalizeType /reg
                         /ann
@@ -302,8 +302,8 @@ v/vVoidRes/checkOptValueTypeAnn srModuleSymReg/reg option/srType/optTy
 pub v/vExprCheckRes/checkValueRef srModValState/vst srFlowState/flow
         srBodyCtx/ctx option/srType/optTy srSymTarget/target
         srSpan/span b/allowBufDirect
-    const srModuleSymReg/reg field /vst reg:.
-    const b/isSr field /reg isStageR:.
+    immu srModuleSymReg/reg field /vst reg:.
+    immu b/isSr field /reg isStageR:.
     match /target
         case ident s/name:
             if
@@ -319,7 +319,7 @@ pub v/vExprCheckRes/checkValueRef srModValState/vst srFlowState/flow
                             formatSpan /span.
             match lookupLocalVar /vst /name
                 case some srBindingEntry/entry:
-                    const u8/pol
+                    immu u8/pol
                         if not /isSr
                             /bufPolicyLocalAllowed.
                         elif /allowBufDirect
@@ -349,7 +349,7 @@ pub v/vExprCheckRes/checkValueRef srModValState/vst srFlowState/flow
                                     "' at "
                                     formatSpan /span.
                     let srBodyCtx/newCtx /ctx.
-                    const b/isBuf
+                    immu b/isBuf
                         match field field /entry ty: } kind:
                             case buf: true.
                             else false.
@@ -415,7 +415,7 @@ pub v/vExprCheckRes/checkValueRef srModValState/vst srFlowState/flow
                             /span
                         case err s/e: return vExprCheckRes:err /e.
                         case ok: nop.
-                    const srModValState/nvst
+                    immu srModValState/nvst
                         with /vst resolvedValues:
                             concat
                                 field /vst resolvedValues:
@@ -439,8 +439,8 @@ pub v/vExprCheckRes/checkValueRef srModValState/vst srFlowState/flow
 : @dc l8590018103
 v/vExprCheckRes/checkValueRefDc srModValState/vst srFlowState/flow
         srBodyCtx/ctx option/srType/optTy dc/d srSpan/span
-    const srModuleSymReg/reg field /vst reg:.
-    const b/isSr field /reg isStageR:.
+    immu srModuleSymReg/reg field /vst reg:.
+    immu b/isSr field /reg isStageR:.
     foreach srDcValEntry/tv: field /reg topDcValues:
         if eq field /tv dcId: } /d
             match
@@ -501,7 +501,7 @@ v/vExprCheckRes/checkValueRefDc srModValState/vst srFlowState/flow
                             /span
                         case err s/e: return vExprCheckRes:err /e.
                         case ok: nop.
-                    const srResolvedVal/rv
+                    immu srResolvedVal/rv
                         structNew srResolvedVal:
                             namespace:
                                 option/s:some field /iv namespace:
@@ -509,7 +509,7 @@ v/vExprCheckRes/checkValueRefDc srModValState/vst srFlowState/flow
                             ty: field /iv ty:
                             dcId: field /iv dcId:
                         }.
-                    const srModValState/nvst
+                    immu srModValState/nvst
                         with /vst resolvedValues:
                             concat
                                 field /vst resolvedValues:
@@ -557,12 +557,12 @@ pub v/option/vExprCheckRes/tryCheckLocalBufTarget srModValState/vst
     match lookupLocalVar /vst /name
         case none: option/vExprCheckRes:none.
         case some srBindingEntry/entry:
-            const b/isBuf
+            immu b/isBuf
                 match field field /entry ty: } kind:
                     case buf: true.
                     else false.
             if not /isBuf } return option/vExprCheckRes:none.
-            const srBodyCtx/subCtx with /ctx inTail: false.
+            immu srBodyCtx/subCtx with /ctx inTail: false.
             match
                 checkValueRef /vst
                     /flow
@@ -574,7 +574,7 @@ pub v/option/vExprCheckRes/tryCheckLocalBufTarget srModValState/vst
                 case err s/e:
                     option/vExprCheckRes:some vExprCheckRes:err /e.
                 case ok srExprCheckOk/rok:
-                    const srBodyCtx/restoredCtx
+                    immu srBodyCtx/restoredCtx
                         with
                             field /rok ctx:
                             inTail:
@@ -639,7 +639,7 @@ pub v/vTypeRes/checkNamedFieldType srModuleSymReg/reg srType/baseTy
             vTypeRes:err "StageR named 'field' forbidden in StageL".
     if eq /baseTy mkPrimType srTypeKind:primNever
         return vTypeRes:ok /baseTy.
-    const srCanonTypeKey/ck
+    immu srCanonTypeKey/ck
         match field /baseTy kind:
             case structRef srTypeRef/tr:
                 match /tr
@@ -697,7 +697,7 @@ pub v/vTypeRes/checkNamedFieldType srModuleSymReg/reg srType/baseTy
 : @dc l8590018107
 pub v/vTypeRes/checkNamedWithType srModuleSymReg/reg srType/baseTy
         s/fieldName srType/valTy srSpan/span
-    const srType/expected
+    immu srType/expected
         match checkNamedFieldType /reg /baseTy /fieldName /span
             case ok srType/t: /t.
             case err s/e: return vTypeRes:err /e.
@@ -725,7 +725,7 @@ pub v/vTypeRes/checkNamedWithType srModuleSymReg/reg srType/baseTy
 : @dc l8590018108
 pub v/option/srNamedStructDef/resolveNamedStructTarget
         srModuleSymReg/reg srSymTarget/target
-    const option/srCanonTypeKey/optKey
+    immu option/srCanonTypeKey/optKey
         match /target
             case ident s/n:
                 lookupLocalTypeKey field /reg localStructs: } /n.
@@ -743,14 +743,14 @@ pub v/vTypeRes/checkWrapNominalType srModuleSymReg/reg srType/valTy
         srType/rawTargetTy srSpan/span
     if not field /reg isStageR:
         return vTypeRes:err "StageR 'wrap' forbidden in StageL".
-    const srType/canonTarget
+    immu srType/canonTarget
         match
             canonicalizeSrType /rawTargetTy
                 regTypeEnv /reg field /reg forbidSlInternal:
                 /span
             case ok srType/ct: /ct.
             case err s/e: return vTypeRes:err /e.
-    const srCanonTypeKey/ck
+    immu srCanonTypeKey/ck
         match field /canonTarget kind:
             case nominalRef srTypeRef/tr:
                 match /tr
@@ -828,7 +828,7 @@ pub v/vTypeRes/checkUnwrapNominalType srModuleSymReg/reg srType/valTy
         return vTypeRes:err "StageR 'unwrap' forbidden in StageL".
     if eq /valTy mkPrimType srTypeKind:primNever
         return vTypeRes:ok /valTy.
-    const srCanonTypeKey/ck
+    immu srCanonTypeKey/ck
         match field /valTy kind:
             case nominalRef srTypeRef/tr:
                 match /tr

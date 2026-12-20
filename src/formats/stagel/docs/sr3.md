@@ -154,13 +154,13 @@ Both `s` (`DcMst` / `DcMM`, eliding the outer `DcMM` file header internally when
 ### 5.5 Inline Anonymous Routine Calls (`v/RETURN[?] PARAM* } BODY } ARG*`) & `rec` (`Dc 2242 "Enclosing routine"`)
 - StageR 3 `.sr3` source allows invoking an inline `Dc 2240 "Begin routine"`..`Dc 2241 "End routine"` routine directly inside `Dc 2211 "Begin routine call"`..`Dc 2212 "End routine call"` (`v/RETURN[?] PARAM* } BODY } ARG*`; gated out of `.sl3` ASCII source, and lowered by `f1681` to a local named StageL 3 routine; first-class function values remain deferred to EM3).
 - Inside any named or inline routine, `rec ARG*` (or `rec? ARG*` / `rec/ ARG*` with error propagation; tokenized as `Dc 2211` `Dc 2242 "Enclosing routine"` `ARG*` `Dc 2212`) recursively calls the **innermost** enclosing routine (`Dc 2203`..`Dc 2204` or `Dc 2240`..`Dc 2241`), leaving `self` and `this` free for future EM3 constructs.
-- **Continuation indentation rule**: Either the entire `} BODY }` stays on the opening `}` line (`const u32/seven v/u32 } u32:7 }.`), or—when multi-line—body statements indent **`+8` spaces** relative to the starting indentation of the statement's line and the closing `}` (along with trailing `ARG*`) indents **`+4` spaces**, so every continuation line stays indented past the enclosing block's statement column (see [`fixtures/sr3/input.sr3`](../fixtures/sr3/input.sr3)):
+- **Continuation indentation rule**: Either the entire `} BODY }` stays on the opening `}` line (`immu u32/seven v/u32 } u32:7 }.`), or—when multi-line—body statements indent **`+8` spaces** relative to the starting indentation of the statement's line and the closing `}` (along with trailing `ARG*`) indents **`+4` spaces**, so every continuation line stays indented past the enclosing block's statement column (see [`fixtures/sr3/input.sr3`](../fixtures/sr3/input.sr3)):
   ```text
       let u32/acc /seed.
       v/void u32/delta }
               set /acc wrapAdd /acc /delta.
           } u32:5.
-      const u32/total v/result/u32? u32/rem u32/cur }
+      immu u32/total v/result/u32? u32/rem u32/cur }
               if eq /rem u32:0
                   result/u32:ok /cur.
               else

@@ -78,7 +78,7 @@ pub v/s/callTargetHead srSymTarget/target
 : Returns `true` iff `expr` formats as a single atomic word token.
 : @dc l8590017830
 pub v/b/isAtomicExpr srExpr/expr
-    const u8/k field /expr kind:.
+    immu u8/k field /expr kind:.
     if
         or
             eq /k /ekBool
@@ -110,7 +110,7 @@ pub v/b/isAtomicExpr srExpr/expr
 : rendered without a trailing `}`.
 : @dc l8590017831
 pub v/b/opensInlineArglist srExpr/expr
-    const u8/k field /expr kind:.
+    immu u8/k field /expr kind:.
     if
         or
             isAtomicExpr /expr
@@ -140,7 +140,7 @@ pub v/b/opensInlineArglist srExpr/expr
 : block.
 : @dc l8590017832
 pub v/b/isEmptyOrNop srExpr/expr
-    const u8/k field /expr kind:.
+    immu u8/k field /expr kind:.
     if eq /k /ekNop } return true.
     if eq /k /ekBlock } return eq len field /expr stmts: } } u64:0.
     false.
@@ -149,7 +149,7 @@ pub v/b/isEmptyOrNop srExpr/expr
 : block (disallowed inside single-line `if`).
 : @dc l8590017833
 pub v/b/isControlFlowOrBlock srExpr/expr
-    const u8/k field /expr kind:.
+    immu u8/k field /expr kind:.
     if
         or
             eq /k /ekIf
@@ -170,14 +170,14 @@ pub v/b/isControlFlowOrBlock srExpr/expr
 : @dc l8590017834
 v/result/option/s/trySingleLineFlowOrRoutine srExpr/expr u8/k s/qmarks
         b/closeOpenCalls
-    const l/srExpr/args field /expr args:.
+    immu l/srExpr/args field /expr args:.
     if eq /k /ekRoutineDecl } return result/option/s:ok option/s:none.
     if eq /k /ekAnonRoutine
-        const srAnonRoutine/ar
+        immu srAnonRoutine/ar
             okOr?
                 get field /expr anonRoutines: } u64:0
                 error:parseFailure.
-        const srExpr/body
+        immu srExpr/body
             okOr? get field /ar bodyBox: } u64:0 } error:parseFailure.
         if eq field /body kind: } /ekBlock
             return result/option/s:ok option/s:none.
@@ -200,11 +200,11 @@ v/result/option/s/trySingleLineFlowOrRoutine srExpr/expr u8/k s/qmarks
             result/option/s:ok
                 option/s:some implode "" bufFreeze /parts.
     if eq /k /ekInlineCall
-        const srAnonRoutine/ar
+        immu srAnonRoutine/ar
             okOr?
                 get field /expr anonRoutines: } u64:0
                 error:parseFailure.
-        const srExpr/arExpr
+        immu srExpr/arExpr
             with
                 mkBaseExpr /ekAnonRoutine
                     field /expr span:
@@ -214,12 +214,12 @@ v/result/option/s/trySingleLineFlowOrRoutine srExpr/expr u8/k s/qmarks
         match trySingleLineExpr? /arExpr /qmarks false
             case none: return result/option/s:ok option/s:none.
             case some s/sh: bufPush /parts /sh.
-        const u64/an len /args.
+        immu u64/an len /args.
         let u64/i u64:0.
         while lt /i /an
-            const b/isLast eq wrapAdd /i u64:1 } /an.
-            const b/childClose if /isLast /closeOpenCalls true.
-            const srExpr/arg okOr? get /args /i } error:parseFailure.
+            immu b/isLast eq wrapAdd /i u64:1 } /an.
+            immu b/childClose if /isLast /closeOpenCalls true.
+            immu srExpr/arg okOr? get /args /i } error:parseFailure.
             match trySingleLineExpr? /arg "" /childClose
                 case none: return result/option/s:ok option/s:none.
                 case some s/sa: bufPush /parts cat " " /sa.
@@ -232,12 +232,12 @@ v/result/option/s/trySingleLineFlowOrRoutine srExpr/expr u8/k s/qmarks
         let buf/s/parts bufNew s: wrapAdd len /args } u64:4.
         bufPush /parts
             cat callTargetHead field /expr sym: } } /qmarks.
-        const u64/an len /args.
+        immu u64/an len /args.
         let u64/i u64:0.
         while lt /i /an
-            const b/isLast eq wrapAdd /i u64:1 } /an.
-            const b/childClose if /isLast /closeOpenCalls true.
-            const srExpr/arg okOr? get /args /i } error:parseFailure.
+            immu b/isLast eq wrapAdd /i u64:1 } /an.
+            immu b/childClose if /isLast /closeOpenCalls true.
+            immu srExpr/arg okOr? get /args /i } error:parseFailure.
             match trySingleLineExpr? /arg "" /childClose
                 case none: return result/option/s:ok option/s:none.
                 case some s/sa: bufPush /parts cat " " /sa.
@@ -247,7 +247,7 @@ v/result/option/s/trySingleLineFlowOrRoutine srExpr/expr u8/k s/qmarks
             result/option/s:ok
                 option/s:some implode "" bufFreeze /parts.
     if eq /k /ekBlock
-        const l/srBlockItem/stmts field /expr stmts:.
+        immu l/srBlockItem/stmts field /expr stmts:.
         if and eq len /stmts } u64:0 } eq byteLen /qmarks } u64:0
             return result/option/s:ok option/s:some "nop".
         if and eq len /stmts } u64:1 } eq byteLen /qmarks } u64:0
@@ -255,7 +255,7 @@ v/result/option/s/trySingleLineFlowOrRoutine srExpr/expr u8/k s/qmarks
                 case some srBlockItem/bi:
                     match /bi
                         case expr srExpr/se:
-                            const u8/sk field /se kind:.
+                            immu u8/sk field /se kind:.
                             if
                                 not
                                     or
@@ -271,20 +271,20 @@ v/result/option/s/trySingleLineFlowOrRoutine srExpr/expr u8/k s/qmarks
                 case none: nop.
         return result/option/s:ok option/s:none.
     if eq /k /ekIf
-        const srExpr/c okOr? get /args u64:0 } error:parseFailure.
-        const srExpr/t okOr? get /args u64:1 } error:parseFailure.
-        const srExpr/e okOr? get /args u64:2 } error:parseFailure.
+        immu srExpr/c okOr? get /args u64:0 } error:parseFailure.
+        immu srExpr/t okOr? get /args u64:1 } error:parseFailure.
+        immu srExpr/e okOr? get /args u64:2 } error:parseFailure.
         if
             or
                 isControlFlowOrBlock /c
                 or isControlFlowOrBlock /t } isControlFlowOrBlock /e
             return result/option/s:ok option/s:none.
-        const s/sc
+        immu s/sc
             match trySingleLineExpr? /c "" true
                 case some s/v: /v.
                 case none: return result/option/s:ok option/s:none.
         if isEmptyOrNop /e
-            const s/st
+            immu s/st
                 match trySingleLineExpr? /t "" /closeOpenCalls
                     case some s/v: /v.
                     case none:
@@ -300,11 +300,11 @@ v/result/option/s/trySingleLineFlowOrRoutine srExpr/expr u8/k s/qmarks
                             " "
                             /st
                             closerIf /closeOpenCalls.
-        const s/st
+        immu s/st
             match trySingleLineExpr? /t "" true
                 case some s/v: /v.
                 case none: return result/option/s:ok option/s:none.
-        const s/se
+        immu s/se
             match trySingleLineExpr? /e "" /closeOpenCalls
                 case some s/v: /v.
                 case none: return result/option/s:ok option/s:none.
@@ -327,8 +327,8 @@ v/result/option/s/trySingleLineFlowOrRoutine srExpr/expr u8/k s/qmarks
 : @dc l8590017835
 v/result/option/s/trySingleLineCompound srExpr/expr u8/k s/qmarks
         b/closeOpenCalls
-    const l/srExpr/args field /expr args:.
-    const l/srType/types field /expr types:.
+    immu l/srExpr/args field /expr args:.
+    immu l/srType/types field /expr types:.
     if or eq /k /ekWhile } eq /k /ekForEach
         return result/option/s:ok option/s:none.
     if eq /k /ekBreak
@@ -365,11 +365,11 @@ v/result/option/s/trySingleLineCompound srExpr/expr u8/k s/qmarks
                                         /sv
                                         closerIf /closeOpenCalls.
     if eq /k /ekUnary
-        const s/kw
+        immu s/kw
             okOr?
                 unaryKeywordFromSid field /expr auxU32:
                 error:parseFailure.
-        const srExpr/opnd okOr? get /args u64:0 } error:parseFailure.
+        immu srExpr/opnd okOr? get /args u64:0 } error:parseFailure.
         match trySingleLineExpr? /opnd "" /closeOpenCalls
             case none: return result/option/s:ok option/s:none.
             case some s/so:
@@ -382,17 +382,17 @@ v/result/option/s/trySingleLineCompound srExpr/expr u8/k s/qmarks
                                 /so
                                 closerIf /closeOpenCalls.
     if eq /k /ekBinary
-        const s/kw
+        immu s/kw
             okOr?
                 binaryKeywordFromSid field /expr auxU32:
                 error:parseFailure.
-        const srExpr/lhs okOr? get /args u64:0 } error:parseFailure.
-        const srExpr/rhs okOr? get /args u64:1 } error:parseFailure.
-        const s/sl
+        immu srExpr/lhs okOr? get /args u64:0 } error:parseFailure.
+        immu srExpr/rhs okOr? get /args u64:1 } error:parseFailure.
+        immu s/sl
             match trySingleLineExpr? /lhs "" true
                 case some s/v: /v.
                 case none: return result/option/s:ok option/s:none.
-        const s/sr
+        immu s/sr
             match trySingleLineExpr? /rhs "" /closeOpenCalls
                 case some s/v: /v.
                 case none: return result/option/s:ok option/s:none.
@@ -407,22 +407,22 @@ v/result/option/s/trySingleLineCompound srExpr/expr u8/k s/qmarks
                         /sr
                         closerIf /closeOpenCalls.
     if eq /k /ekTernary
-        const s/kw
+        immu s/kw
             okOr?
                 ternaryKeywordFromSid field /expr auxU32:
                 error:parseFailure.
-        const srExpr/a0 okOr? get /args u64:0 } error:parseFailure.
-        const srExpr/a1 okOr? get /args u64:1 } error:parseFailure.
-        const srExpr/a2 okOr? get /args u64:2 } error:parseFailure.
-        const s/s0
+        immu srExpr/a0 okOr? get /args u64:0 } error:parseFailure.
+        immu srExpr/a1 okOr? get /args u64:1 } error:parseFailure.
+        immu srExpr/a2 okOr? get /args u64:2 } error:parseFailure.
+        immu s/s0
             match trySingleLineExpr? /a0 "" true
                 case some s/v: /v.
                 case none: return result/option/s:ok option/s:none.
-        const s/s1
+        immu s/s1
             match trySingleLineExpr? /a1 "" true
                 case some s/v: /v.
                 case none: return result/option/s:ok option/s:none.
-        const s/s2
+        immu s/s2
             match trySingleLineExpr? /a2 "" /closeOpenCalls
                 case some s/v: /v.
                 case none: return result/option/s:ok option/s:none.
@@ -439,15 +439,15 @@ v/result/option/s/trySingleLineCompound srExpr/expr u8/k s/qmarks
                         /s2
                         closerIf /closeOpenCalls.
     if or eq /k /ekConv } or eq /k /ekBitcast } eq /k /ekWrapNominal
-        const s/kw
+        immu s/kw
             if eq /k /ekConv
                 "conv".
             elif eq /k /ekBitcast
                 "bitcast".
             else
                 "wrap".
-        const srType/dst okOr? get /types u64:0 } error:parseFailure.
-        const srExpr/inE okOr? get /args u64:0 } error:parseFailure.
+        immu srType/dst okOr? get /types u64:0 } error:parseFailure.
+        immu srExpr/inE okOr? get /args u64:0 } error:parseFailure.
         match trySingleLineExpr? /inE "" /closeOpenCalls
             case none: return result/option/s:ok option/s:none.
             case some s/si:
@@ -462,7 +462,7 @@ v/result/option/s/trySingleLineCompound srExpr/expr u8/k s/qmarks
                                 /si
                                 closerIf /closeOpenCalls.
     if eq /k /ekUnwrapNominal
-        const srExpr/inE okOr? get /args u64:0 } error:parseFailure.
+        immu srExpr/inE okOr? get /args u64:0 } error:parseFailure.
         match trySingleLineExpr? /inE "" /closeOpenCalls
             case none: return result/option/s:ok option/s:none.
             case some s/si:
@@ -481,7 +481,7 @@ v/result/option/s/trySingleLineCompound srExpr/expr u8/k s/qmarks
                 gt len field /expr arms: } } u64:0
                 gt len /args } u64:1
             return result/option/s:ok option/s:none.
-        const srExpr/sc okOr? get /args u64:0 } error:parseFailure.
+        immu srExpr/sc okOr? get /args u64:0 } error:parseFailure.
         match trySingleLineExpr? /sc "" true
             case none: return result/option/s:ok option/s:none.
             case some s/ss:
@@ -490,7 +490,7 @@ v/result/option/s/trySingleLineCompound srExpr/expr u8/k s/qmarks
                         option/s:some
                             cat "match" /qmarks " " /ss " }".
     if eq /k /ekPropagate
-        const srExpr/inE okOr? get /args u64:0 } error:parseFailure.
+        immu srExpr/inE okOr? get /args u64:0 } error:parseFailure.
         return
             trySingleLineExpr /inE cat "?" /qmarks } /closeOpenCalls.
     result/option/s:err error:parseFailure.
@@ -502,11 +502,11 @@ v/result/option/s/trySingleLineCompound srExpr/expr u8/k s/qmarks
 : @dc l8590017836
 pub v/result/option/s/trySingleLineExpr srExpr/expr s/qmarks
         b/closeOpenCalls
-    const u8/k field /expr kind:.
-    const l/srExpr/args field /expr args:.
-    const l/srType/types field /expr types:.
+    immu u8/k field /expr kind:.
+    immu l/srExpr/args field /expr args:.
+    immu l/srType/types field /expr types:.
     if eq /k /ekBool
-        const s/bstr if field /expr boolVal: } "true" "false".
+        immu s/bstr if field /expr boolVal: } "true" "false".
         return result/option/s:ok option/s:some cat /bstr /qmarks.
     if eq /k /ekInt
         return
@@ -516,7 +516,7 @@ pub v/result/option/s/trySingleLineExpr srExpr/expr s/qmarks
                         formatSrIntLit field /expr intVal:
                         /qmarks.
     if eq /k /ekBytes
-        const s/lit renderByteLiteral field /expr bytesVal:.
+        immu s/lit renderByteLiteral field /expr bytesVal:.
         if
             or
                 gt sCols /lit } /maxSrLineCols
@@ -524,7 +524,7 @@ pub v/result/option/s/trySingleLineExpr srExpr/expr s/qmarks
             return result/option/s:ok option/s:none.
         return result/option/s:ok option/s:some /lit.
     if eq /k /ekDctsString
-        const s/lit renderDctsLiteral field /expr dcsVal:.
+        immu s/lit renderDctsLiteral field /expr dcsVal:.
         if
             or
                 gt sCols /lit } /maxSrLineCols
@@ -532,7 +532,7 @@ pub v/result/option/s/trySingleLineExpr srExpr/expr s/qmarks
             return result/option/s:ok option/s:none.
         return result/option/s:ok option/s:some /lit.
     if eq /k /ekDcLit
-        const dc/val
+        immu dc/val
             okOr?
                 get field /expr dcsVal: } u64:0
                 error:parseFailure.
@@ -541,9 +541,9 @@ pub v/result/option/s/trySingleLineExpr srExpr/expr s/qmarks
                 option/s:some
                     cat "dc:" formatDcShorthand /val } /qmarks.
     if or eq /k /ekList } eq /k /ekTupleNew
-        const s/head
+        immu s/head
             if eq /k /ekList
-                const srType/ety
+                immu srType/ety
                     okOr? get /types u64:0 } error:parseFailure.
                 cat "l//" formatSrType /ety } ":" /qmarks.
             else
@@ -589,7 +589,7 @@ pub v/result/option/s/trySingleLineExpr srExpr/expr s/qmarks
             result/option/s:ok
                 option/s:some implode "" bufFreeze /parts.
     if eq /k /ekEnumVariant
-        const s/head
+        immu s/head
             cat
                 formatSymTarget field /expr sym:
                 ":"
@@ -614,7 +614,7 @@ pub v/result/option/s/trySingleLineExpr srExpr/expr s/qmarks
                                         /sp
                                         closerIf /closeOpenCalls.
     if eq /k /ekOptionNone
-        const srType/inTy okOr? get /types u64:0 } error:parseFailure.
+        immu srType/inTy okOr? get /types u64:0 } error:parseFailure.
         return
             result/option/s:ok
                 option/s:some
@@ -627,9 +627,9 @@ pub v/result/option/s/trySingleLineExpr srExpr/expr s/qmarks
         or
             eq /k /ekOptionSome
             or eq /k /ekResultOk } eq /k /ekResultErr
-        const srType/ty okOr? get /types u64:0 } error:parseFailure.
-        const srExpr/val okOr? get /args u64:0 } error:parseFailure.
-        const s/prefix
+        immu srType/ty okOr? get /types u64:0 } error:parseFailure.
+        immu srExpr/val okOr? get /args u64:0 } error:parseFailure.
+        immu s/prefix
             if eq /k /ekOptionSome
                 cat "option//" formatSrType /ty } ":some" /qmarks " ".
             elif eq /k /ekResultOk
@@ -649,12 +649,12 @@ pub v/result/option/s/trySingleLineExpr srExpr/expr s/qmarks
                 option/s:some
                     cat "error:" field /expr strVal: } /qmarks.
     if or eq /k /ekField } eq /k /ekNamedField
-        const srExpr/base okOr? get /args u64:0 } error:parseFailure.
-        const s/sb
+        immu srExpr/base okOr? get /args u64:0 } error:parseFailure.
+        immu s/sb
             match trySingleLineExpr? /base "" true
                 case some s/v: /v.
                 case none: return result/option/s:ok option/s:none.
-        const s/ftok
+        immu s/ftok
             if eq /k /ekField
                 cat " u32:" u64ToDecS conv u64: field /expr auxU32:.
             else
@@ -670,17 +670,17 @@ pub v/result/option/s/trySingleLineExpr srExpr/expr s/qmarks
                         /ftok
                         closerIf /closeOpenCalls.
     if or eq /k /ekWith } eq /k /ekNamedWith
-        const srExpr/base okOr? get /args u64:0 } error:parseFailure.
-        const srExpr/val okOr? get /args u64:1 } error:parseFailure.
-        const s/sb
+        immu srExpr/base okOr? get /args u64:0 } error:parseFailure.
+        immu srExpr/val okOr? get /args u64:1 } error:parseFailure.
+        immu s/sb
             match trySingleLineExpr? /base "" true
                 case some s/v: /v.
                 case none: return result/option/s:ok option/s:none.
-        const s/sv
+        immu s/sv
             match trySingleLineExpr? /val "" /closeOpenCalls
                 case some s/v: /v.
                 case none: return result/option/s:ok option/s:none.
-        const s/ftok
+        immu s/ftok
             if eq /k /ekWith
                 cat
                     " u32:"
@@ -700,8 +700,8 @@ pub v/result/option/s/trySingleLineExpr srExpr/expr s/qmarks
                         /sv
                         closerIf /closeOpenCalls.
     if eq /k /ekBufNew
-        const srType/ety okOr? get /types u64:0 } error:parseFailure.
-        const srExpr/cap okOr? get /args u64:0 } error:parseFailure.
+        immu srType/ety okOr? get /types u64:0 } error:parseFailure.
+        immu srExpr/cap okOr? get /args u64:0 } error:parseFailure.
         match trySingleLineExpr? /cap "" /closeOpenCalls
             case none: return result/option/s:ok option/s:none.
             case some s/sc:
@@ -717,7 +717,7 @@ pub v/result/option/s/trySingleLineExpr srExpr/expr s/qmarks
                                 /sc
                                 closerIf /closeOpenCalls.
     if eq /k /ekValueRef
-        const s/tyPre
+        immu s/tyPre
             match get /types u64:0
                 case some srType/t: cat formatSrType /t } "//".
                 case none: "//".
@@ -730,8 +730,8 @@ pub v/result/option/s/trySingleLineExpr srExpr/expr s/qmarks
     if eq /k /ekLet
         if gt byteLen /qmarks } u64:0
             return result/option/s:ok option/s:none.
-        const srType/ty okOr? get /types u64:0 } error:parseFailure.
-        const s/head
+        immu srType/ty okOr? get /types u64:0 } error:parseFailure.
+        immu s/head
             cat "let " formatSrType /ty } "//" field /expr strVal:.
         match get /args u64:0
             case none:
@@ -754,8 +754,8 @@ pub v/result/option/s/trySingleLineExpr srExpr/expr s/qmarks
     if eq /k /ekConst
         if gt byteLen /qmarks } u64:0
             return result/option/s:ok option/s:none.
-        const srType/ty okOr? get /types u64:0 } error:parseFailure.
-        const srExpr/val okOr? get /args u64:0 } error:parseFailure.
+        immu srType/ty okOr? get /types u64:0 } error:parseFailure.
+        immu srExpr/val okOr? get /args u64:0 } error:parseFailure.
         match trySingleLineExpr? /val "" /closeOpenCalls
             case none: return result/option/s:ok option/s:none.
             case some s/sv:
@@ -773,8 +773,8 @@ pub v/result/option/s/trySingleLineExpr srExpr/expr s/qmarks
     if eq /k /ekSet
         if gt byteLen /qmarks } u64:0
             return result/option/s:ok option/s:none.
-        const srExpr/val okOr? get /args u64:0 } error:parseFailure.
-        const s/lhs
+        immu srExpr/val okOr? get /args u64:0 } error:parseFailure.
+        immu s/lhs
             match get /types u64:0
                 case some srType/t:
                     cat

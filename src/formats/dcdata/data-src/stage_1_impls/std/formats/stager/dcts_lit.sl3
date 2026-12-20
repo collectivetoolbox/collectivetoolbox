@@ -67,7 +67,7 @@ pub v/tup: b l/dcVal l/u8 }/parseDctsStrictToDcVals l/u8/bytes
                 false l/dcVal: }
                 b"Invalid Dcts string literal on line 3"
             }
-    const tup: b l/dcVal }/utf decodeUtf8ToDcVals /bytes.
+    immu tup: b l/dcVal }/utf decodeUtf8ToDcVals /bytes.
     if not field /utf u32:0
         return
             tupNew:
@@ -81,10 +81,10 @@ pub v/tup: b l/dcVal l/u8 }/parseDctsStrictToDcVals l/u8/bytes
                         b" is not valid UTF-8"
                     }
             }.
-    const l/dcVal/rawChars field /utf u32:1.
-    const u64/n len /rawChars.
-    const buf/dcVal/out bufNew dcVal: /n.
-    const l/u8/dctsErr
+    immu l/dcVal/rawChars field /utf u32:1.
+    immu u64/n len /rawChars.
+    immu buf/dcVal/out bufNew dcVal: /n.
+    immu l/u8/dctsErr
         implode
             b""
             l/l/u8:
@@ -93,17 +93,17 @@ pub v/tup: b l/dcVal l/u8 }/parseDctsStrictToDcVals l/u8/bytes
             }.
     let u64/i u64:0.
     while lt /i /n
-        const dcVal/ch get /rawChars /i.
+        immu dcVal/ch get /rawChars /i.
         set /i add /i u64:1.
         if ne field /ch u32:0 } u64:64
             bufPush /out /ch.
             continue.
-        const buf/u8/tokBuf bufNew u8: u64:16.
+        immu buf/u8/tokBuf bufNew u8: u64:16.
         let b/closed false.
         while lt /i /n
-            const dcVal/ic get /rawChars /i.
+            immu dcVal/ic get /rawChars /i.
             set /i add /i u64:1.
-            const u64/cp field /ic u32:0.
+            immu u64/cp field /ic u32:0.
             if eq /cp u64:64
                 set /closed true.
                 break.
@@ -111,13 +111,13 @@ pub v/tup: b l/dcVal l/u8 }/parseDctsStrictToDcVals l/u8/bytes
                 return tupNew: false l/dcVal: } /dctsErr }.
             bufPush /tokBuf conv u8: /cp.
         if not /closed } return tupNew: false l/dcVal: } /dctsErr }.
-        const l/u8/tokBytes bufFreeze /tokBuf.
+        immu l/u8/tokBytes bufFreeze /tokBuf.
         if eq len /tokBytes } u64:0
             bufPush /out dcUnicode u32:64.
             continue.
-        const tup: b l/u8 }/loc stripPrefixBytes /tokBytes b"L".
+        immu tup: b l/u8 }/loc stripPrefixBytes /tokBytes b"L".
         if field /loc u32:0
-            const tup: b u128Val }/lid
+            immu tup: b u128Val }/lid
                 parseDecimalU128 field /loc u32:1.
             if not field /lid u32:0
                 return tupNew: false l/dcVal: } /dctsErr }.
@@ -128,7 +128,7 @@ pub v/tup: b l/dcVal l/u8 }/parseDctsStrictToDcVals l/u8/bytes
                     false
                     field /lid u32:1.
             continue.
-        const tup: b dcVal l/u8 }/sh parseDcShorthand /tokBytes.
+        immu tup: b dcVal l/u8 }/sh parseDcShorthand /tokBytes.
         if not field /sh u32:0
             return tupNew: false l/dcVal: } /dctsErr }.
         bufPush /out field /sh u32:1.
@@ -140,26 +140,26 @@ pub v/tup: b l/dcVal l/u8 }/parseDctsStrictToDcVals l/u8/bytes
 : Dc 7]`.
 : @dc l8590017566
 v/l/dcVal/encodeBigIntDcNumber b/isNeg l/u32/limbs
-    const u64/m len /limbs.
+    immu u64/m len /limbs.
     if eq /m u64:0
         return
             l/dcVal:
                 /dcBeginNumber /fmtInteger /dcBase64Start /dcEndNumber
             }.
-    const u32/top get /limbs sub /m u64:1.
-    const u64/topBits sub u64:32 conv u64: clz /top.
-    const u64/totalBits add mul sub /m u64:1 } u64:32 } /topBits.
-    const u64/digitCount div add /totalBits u64:5 } u64:6.
-    const buf/dcVal/out bufNew dcVal: add /digitCount u64:4.
+    immu u32/top get /limbs sub /m u64:1.
+    immu u64/topBits sub u64:32 conv u64: clz /top.
+    immu u64/totalBits add mul sub /m u64:1 } u64:32 } /topBits.
+    immu u64/digitCount div add /totalBits u64:5 } u64:6.
+    immu buf/dcVal/out bufNew dcVal: add /digitCount u64:4.
     bufPush /out /dcBeginNumber.
     bufPush /out /fmtInteger.
     if /isNeg bufPush /out /dcNegative.
     let u64/di /digitCount.
     while gt /di u64:0
         set /di sub /di u64:1.
-        const u64/bitPos mul /di u64:6.
-        const u64/limbIdx div /bitPos u64:32.
-        const u32/bitOff conv u32: rem /bitPos u64:32.
+        immu u64/bitPos mul /di u64:6.
+        immu u64/limbIdx div /bitPos u64:32.
+        immu u32/bitOff conv u32: rem /bitPos u64:32.
         let u32/chunk shr get /limbs /limbIdx } /bitOff.
         if and gt /bitOff u32:26 } lt add /limbIdx u64:1 } /m
             set /chunk
@@ -201,13 +201,13 @@ pub v/tup: b b l/dcVal l/u8 }/parseBigIntLiteralTokens l/u8/word
                 }
                 b""
             }
-    const tup: b l/u8 }/sp stripPrefixBytes /word b"int:".
+    immu tup: b l/u8 }/sp stripPrefixBytes /word b"int:".
     if not field /sp u32:0
         return tupNew: false true l/dcVal: } b"" }.
-    const l/u8/valPart field /sp u32:1.
+    immu l/u8/valPart field /sp u32:1.
     if eq len /valPart } u64:0
         return tupNew: false true l/dcVal: } b"" }.
-    const l/u8/errMsg
+    immu l/u8/errMsg
         implode
             b""
             l/l/u8:
@@ -216,21 +216,21 @@ pub v/tup: b b l/dcVal l/u8 }/parseBigIntLiteralTokens l/u8/word
             }.
     let b/rawNeg false.
     let l/u8/digits /valPart.
-    const u8/c0 get /valPart u64:0.
+    immu u8/c0 get /valPart u64:0.
     if eq /c0 u8:45
         set /rawNeg true.
         set /digits slice /valPart u64:1 len /valPart.
-    const u64/dn len /digits.
+    immu u64/dn len /digits.
     if eq /dn u64:0 } return tupNew: true false l/dcVal: } /errMsg }.
-    const bigInt/ten bigFrom u32:10.
+    immu bigInt/ten bigFrom u32:10.
     let bigInt/mag /intZero.
     let u64/i u64:0.
     while lt /i /dn
-        const u8/ch get /digits /i.
+        immu u8/ch get /digits /i.
         if not isAsciiDigit /ch
             return tupNew: true false l/dcVal: } /errMsg }.
         set /mag bigAdd bigMul /mag /ten } bigFrom sub /ch u8:48.
         set /i add /i u64:1.
-    const l/u32/limbs field /mag u32:1.
-    const b/effNeg and /rawNeg gt len /limbs } u64:0.
+    immu l/u32/limbs field /mag u32:1.
+    immu b/effNeg and /rawNeg gt len /limbs } u64:0.
     tupNew: true true encodeBigIntDcNumber /effNeg /limbs } b"" }.

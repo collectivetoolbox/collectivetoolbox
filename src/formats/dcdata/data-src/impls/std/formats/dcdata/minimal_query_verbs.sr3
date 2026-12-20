@@ -95,11 +95,11 @@ pub v/b/dcListContains l/dc/xs dc/ch
 : @dc l8590042825
 pub v/rawBoolRes/isActiveEntityOfClass rawClient/cli u128/entityId
         dc/classDc
-    const rawBoolRes/act isNodeActive /cli /entityId.
+    immu rawBoolRes/act isNodeActive /cli /entityId.
     let rawClient/curCli field /act cli:.
     if or not field /act ok: } } not field /act val:
         return /act.
-    const rawOptNodeRes/nr rawQueryNodeVerbatim /curCli /entityId.
+    immu rawOptNodeRes/nr rawQueryNodeVerbatim /curCli /entityId.
     set /curCli field /nr cli:.
     if eq field /nr tag: } u8:2
         return
@@ -117,7 +117,7 @@ pub v/rawBoolRes/isActiveEntityOfClass rawClient/cli u128/entityId
                 val: false
                 errTokens: l/dc: }
             }.
-    const parsedDirectStmt/ps
+    immu parsedDirectStmt/ps
         parseDirectStatementAtoms field /nr payload:.
     structNew rawBoolRes:
         cli: /curCli
@@ -139,14 +139,14 @@ pub v/rawBoolRes/isActiveEntityOfClass rawClient/cli u128/entityId
 : @dc l8590042826
 pub v/rawU128ListRes/findEntitiesByClassAndStringTokens rawClient/cli
         dc/classDc dc/propDc l/dc/strTokens
-    const rawU128ListRes/strRes
+    immu rawU128ListRes/strRes
         rawQueryNodesByExactTokens /cli /strTokens.
     let rawClient/curCli field /strRes cli:.
     if not field /strRes ok: } } return /strRes.
     let l/u128/out l/u128: }.
     foreach u128/strId: field /strRes ids:
-        const dc/strDc dcFromU128 /strId.
-        const rawNodeListRes/hvRes
+        immu dc/strDc dcFromU128 /strId.
+        immu rawNodeListRes/hvRes
             rawQueryAllPostings /curCli l/dc: /dcHasValue /strDc }.
         set /curCli field /hvRes cli:.
         if not field /hvRes ok:
@@ -158,7 +158,7 @@ pub v/rawU128ListRes/findEntitiesByClassAndStringTokens rawClient/cli
                     errTokens: field /hvRes errTokens:
                 }.
         foreach rawNodeRec/hvRec: field /hvRes nodes:
-            const parsedDirectStmt/hvP
+            immu parsedDirectStmt/hvP
                 parseDirectStatementAtoms field /hvRec tokens:.
             if
                 and
@@ -168,7 +168,7 @@ pub v/rawU128ListRes/findEntitiesByClassAndStringTokens rawClient/cli
                         and
                             eq field /hvP obj: } /strDc
                             isSysRegionDc field /hvP subj:
-                const rawBoolRes/hvAct
+                immu rawBoolRes/hvAct
                     isNodeActive /curCli field /hvRec nodeId:.
                 set /curCli field /hvAct cli:.
                 if not field /hvAct ok:
@@ -180,8 +180,8 @@ pub v/rawU128ListRes/findEntitiesByClassAndStringTokens rawClient/cli
                             errTokens: field /hvAct errTokens:
                         }.
                 if field /hvAct val:
-                    const u128/haId u128FromDc field /hvP subj:.
-                    const rawOptNodeRes/haNode
+                    immu u128/haId u128FromDc field /hvP subj:.
+                    immu rawOptNodeRes/haNode
                         rawQueryNodeVerbatim /curCli /haId.
                     set /curCli field /haNode cli:.
                     if eq field /haNode tag: } u8:2
@@ -193,7 +193,7 @@ pub v/rawU128ListRes/findEntitiesByClassAndStringTokens rawClient/cli
                                 errTokens: field /haNode payload:
                             }.
                     if eq field /haNode tag: } u8:1
-                        const parsedDirectStmt/haP
+                        immu parsedDirectStmt/haP
                             parseDirectStatementAtoms
                                 field /haNode payload:.
                         if
@@ -204,9 +204,9 @@ pub v/rawU128ListRes/findEntitiesByClassAndStringTokens rawClient/cli
                                     and
                                         eq field /haP obj: } /propDc
                                         isSysRegionDc field /haP subj:
-                            const u128/entId
+                            immu u128/entId
                                 u128FromDc field /haP subj:.
-                            const rawBoolRes/ec
+                            immu rawBoolRes/ec
                                 isActiveEntityOfClass /curCli
                                     /entId
                                     /classDc.
@@ -235,17 +235,17 @@ pub v/rawU128ListRes/findEntitiesByClassAndStringTokens rawClient/cli
 v/tup: rawClient b l/dc l/dc }/equivStepNeighbors rawClient/cli dc/tok
     let rawClient/curCli /cli.
     let l/dc/neighbors l/dc: }.
-    const rawNodeListRes/eqRes
+    immu rawNodeListRes/eqRes
         rawQueryAllPostings /curCli l/dc: /dcIsEqualTo /tok }.
     set /curCli field /eqRes cli:.
     if not field /eqRes ok:
         return
             tupNew: /curCli false l/dc: } field /eqRes errTokens: } }.
     foreach rawNodeRec/nr: field /eqRes nodes:
-        const parsedDirectStmt/ps
+        immu parsedDirectStmt/ps
             parseDirectStatementAtoms field /nr tokens:.
         if and field /ps ok: } eq field /ps verb: } /dcIsEqualTo
-            const rawBoolRes/act
+            immu rawBoolRes/act
                 isNodeActive /curCli field /nr nodeId:.
             set /curCli field /act cli:.
             if not field /act ok:
@@ -272,9 +272,9 @@ pub v/tup: rawClient b l/dc l/dc }/equivClosureOfDc rawClient/cli
     let l/dc/visited l/dc: /startDc }.
     let u64/qIdx u64:0.
     while and lt /qIdx len /visited } } lt len /visited } u64:32
-        const dc/cur dcAtOr /visited /qIdx /startDc.
+        immu dc/cur dcAtOr /visited /qIdx /startDc.
         set /qIdx wrapAdd /qIdx u64:1.
-        const tup: rawClient b l/dc l/dc }/step
+        immu tup: rawClient b l/dc l/dc }/step
             equivStepNeighbors /curCli /cur.
         set /curCli field /step u32:0.
         if not field /step u32:1 } } return /step.
@@ -290,10 +290,10 @@ pub v/tup: rawClient b l/dc l/dc }/roleEquivMembers rawClient/cli
         if eq field /entry roleDc: } /roleDc
             return
                 tupNew: /cli true field /entry members: } l/dc: } }.
-    const tup: rawClient b l/dc l/dc }/cl
+    immu tup: rawClient b l/dc l/dc }/cl
         equivClosureOfDc /cli /roleDc.
     if not field /cl u32:1 } } return /cl.
-    const rawClient/nextCli
+    immu rawClient/nextCli
         with
             field /cl u32:0
             roleMemo:
@@ -320,7 +320,7 @@ pub v/rawBoolRes/tokenFillsRoleInRawGraph rawClient/cli dc/tok
                 val: true
                 errTokens: l/dc: }
             }.
-    const tup: rawClient b l/dc l/dc }/rm
+    immu tup: rawClient b l/dc l/dc }/rm
         roleEquivMembers /cli /roleDc.
     if not field /rm u32:1
         return
@@ -369,13 +369,13 @@ v/rawU128ListRes/getRelScriptIdsCached rawClient/cli
                 ids: field /cli relScriptIds:
                 errTokens: l/dc: }
             }.
-    const rawU128ListRes/relRes
+    immu rawU128ListRes/relRes
         findEntitiesByClassAndStringTokens /cli
             /dcCharacterScript
             /dcCanonicalName
             u8sToUnicodeDcs b".Semantic:Relationship".
     if not field /relRes ok: } } return /relRes.
-    const rawClient/nextCli
+    immu rawClient/nextCli
         with
             with
                 field /relRes cli:
@@ -394,7 +394,7 @@ v/rawU128ListRes/getRelScriptIdsCached rawClient/cli
 : @dc l8590042833
 v/tup: rawClient b b dc l/dc b l/dc }/resolveVerbInSnapshot
         rawClient/cli dc/verbDc
-    const rawU128ListRes/relRes getRelScriptIdsCached /cli.
+    immu rawU128ListRes/relRes getRelScriptIdsCached /cli.
     let rawClient/curCli field /relRes cli:.
     if not field /relRes ok:
         return
@@ -402,11 +402,11 @@ v/tup: rawClient b b dc l/dc b l/dc }/resolveVerbInSnapshot
                 /curCli false false dc:0 l/dc: } false
                 field /relRes errTokens:
             }.
-    const l/u128/relIds field /relRes ids:.
+    immu l/u128/relIds field /relRes ids:.
     if eq len /relIds } u64:0
         return
             tupNew: /curCli true false dc:0 l/dc: } false l/dc: } }.
-    const tup: rawClient b l/dc l/dc }/cl
+    immu tup: rawClient b l/dc l/dc }/cl
         equivClosureOfDc /curCli /verbDc.
     set /curCli field /cl u32:0.
     if not field /cl u32:1
@@ -415,13 +415,13 @@ v/tup: rawClient b b dc l/dc b l/dc }/resolveVerbInSnapshot
                 /curCli false false dc:0 l/dc: } true
                 field /cl u32:3
             }.
-    const l/dc/closure field /cl u32:2.
+    immu l/dc/closure field /cl u32:2.
     let b/hasBest false.
     let u128/bestGid /u128Zero.
     foreach dc/cand: /closure
         foreach u128/relId: /relIds
-            const dc/relDc dcFromU128 /relId.
-            const rawNodeListRes/instR
+            immu dc/relDc dcFromU128 /relId.
+            immu rawNodeListRes/instR
                 rawQueryAllPostings /curCli
                     l/dc: /dcIsInstanceOf /cand /relDc }.
             set /curCli field /instR cli:.
@@ -432,7 +432,7 @@ v/tup: rawClient b b dc l/dc b l/dc }/resolveVerbInSnapshot
                         field /instR errTokens:
                     }.
             foreach rawNodeRec/nr: field /instR nodes:
-                const parsedDirectStmt/ps
+                immu parsedDirectStmt/ps
                     parseDirectStatementAtoms field /nr tokens:.
                 if
                     and
@@ -442,7 +442,7 @@ v/tup: rawClient b b dc l/dc b l/dc }/resolveVerbInSnapshot
                             and
                                 eq field /ps subj: } /cand
                                 eq field /ps obj: } /relDc
-                    const rawBoolRes/act
+                    immu rawBoolRes/act
                         isNodeActive /curCli field /nr nodeId:.
                     set /curCli field /act cli:.
                     if not field /act ok:
@@ -452,7 +452,7 @@ v/tup: rawClient b b dc l/dc b l/dc }/resolveVerbInSnapshot
                                 field /act errTokens:
                             }.
                     if field /act val:
-                        const u128/cg u128FromDc /cand.
+                        immu u128/cg u128FromDc /cand.
                         if or not /hasBest } lt /cg /bestGid
                             set /bestGid /cg.
                             set /hasBest true.
@@ -471,7 +471,7 @@ v/tup: rawClient b b dc l/dc b l/dc }/resolveVerbInSnapshot
 : @dc l8590042834
 pub v/verbResolveRes/resolveQueryRelationshipVerb rawClient/pinnedCli
         rawClient/outerCli dc/verbDc
-    const tup: rawClient b b dc l/dc b l/dc }/pr
+    immu tup: rawClient b b dc l/dc b l/dc }/pr
         resolveVerbInSnapshot /pinnedCli /verbDc.
     let rawClient/pCli field /pr u32:0.
     let rawClient/oCli /outerCli.
@@ -497,8 +497,8 @@ pub v/verbResolveRes/resolveQueryRelationshipVerb rawClient/pinnedCli
                 equivVerbs: field /pr u32:4
                 errTokens: l/dc: }
             }.
-    const b/pinHasRelScript field /pr u32:5.
-    const rawU128ListRes/pwmR rawQueryWatermark /pCli.
+    immu b/pinHasRelScript field /pr u32:5.
+    immu rawU128ListRes/pwmR rawQueryWatermark /pCli.
     set /pCli field /pwmR cli:.
     if not field /pwmR ok:
         return
@@ -511,7 +511,7 @@ pub v/verbResolveRes/resolveQueryRelationshipVerb rawClient/pinnedCli
                 equivVerbs: l/dc: }
                 errTokens: field /pwmR errTokens:
             }.
-    const rawU128ListRes/owmR rawQueryWatermark /oCli.
+    immu rawU128ListRes/owmR rawQueryWatermark /oCli.
     set /oCli field /owmR cli:.
     if not field /owmR ok:
         return
@@ -524,11 +524,11 @@ pub v/verbResolveRes/resolveQueryRelationshipVerb rawClient/pinnedCli
                 equivVerbs: l/dc: }
                 errTokens: field /owmR errTokens:
             }.
-    const u128/pwm
+    immu u128/pwm
         match get field /pwmR ids: } u64:0
             case some u128/v: /v.
             case none: /u128Zero.
-    const u128/owm
+    immu u128/owm
         match get field /owmR ids: } u64:0
             case some u128/v: /v.
             case none: /u128Zero.
@@ -538,10 +538,10 @@ pub v/verbResolveRes/resolveQueryRelationshipVerb rawClient/pinnedCli
             and
                 lt /pwm /preDc2608BootstrapPinNodeId
                 ge /owm /preDc2608BootstrapPinNodeId
-        const tup: rawClient b l/dc }/bp
+        immu tup: rawClient b l/dc }/bp
             pinRawClientTo /oCli /preDc2608BootstrapPinNodeId.
         if field /bp u32:1
-            const tup: rawClient b b dc l/dc b l/dc }/br
+            immu tup: rawClient b b dc l/dc b l/dc }/br
                 resolveVerbInSnapshot field /bp u32:0 } /verbDc.
             set /oCli mergeRawClientBuckets /oCli field /br u32:0.
             if not field /br u32:1
@@ -567,7 +567,7 @@ pub v/verbResolveRes/resolveQueryRelationshipVerb rawClient/pinnedCli
                         errTokens: l/dc: }
                     }.
     if not /pinHasRelScript
-        const rawU128ListRes/outerRel getRelScriptIdsCached /oCli.
+        immu rawU128ListRes/outerRel getRelScriptIdsCached /oCli.
         set /oCli field /outerRel cli:.
         if not field /outerRel ok:
             return
@@ -609,7 +609,7 @@ pub v/verbResolveRes/resolveQueryRelationshipVerb rawClient/pinnedCli
 : @dc l8590042835
 v/rawOptNodeRes/readActiveStringPropTokens rawClient/cli dc/subjDc
         dc/propDc
-    const rawNodeListRes/haRes
+    immu rawNodeListRes/haRes
         rawQueryAllPostings /cli l/dc: /dcHasA /subjDc /propDc }.
     let rawClient/curCli field /haRes cli:.
     if not field /haRes ok:
@@ -622,7 +622,7 @@ v/rawOptNodeRes/readActiveStringPropTokens rawClient/cli dc/subjDc
     let b/found false.
     let l/dc/bestPayload l/dc: }.
     foreach rawNodeRec/haRec: field /haRes nodes:
-        const parsedDirectStmt/haP
+        immu parsedDirectStmt/haP
             parseDirectStatementAtoms field /haRec tokens:.
         if
             and
@@ -632,7 +632,7 @@ v/rawOptNodeRes/readActiveStringPropTokens rawClient/cli dc/subjDc
                     and
                         eq field /haP subj: } /subjDc
                         eq field /haP obj: } /propDc
-            const rawBoolRes/haAct
+            immu rawBoolRes/haAct
                 isNodeActive /curCli field /haRec nodeId:.
             set /curCli field /haAct cli:.
             if not field /haAct ok:
@@ -643,8 +643,8 @@ v/rawOptNodeRes/readActiveStringPropTokens rawClient/cli dc/subjDc
                         payload: field /haAct errTokens:
                     }.
             if field /haAct val:
-                const dc/haDc dcFromU128 field /haRec nodeId:.
-                const rawNodeListRes/hvRes
+                immu dc/haDc dcFromU128 field /haRec nodeId:.
+                immu rawNodeListRes/hvRes
                     rawQueryAllPostings /curCli
                         l/dc: /dcHasValue /haDc }.
                 set /curCli field /hvRes cli:.
@@ -656,7 +656,7 @@ v/rawOptNodeRes/readActiveStringPropTokens rawClient/cli dc/subjDc
                             payload: field /hvRes errTokens:
                         }.
                 foreach rawNodeRec/hvRec: field /hvRes nodes:
-                    const parsedDirectStmt/hvP
+                    immu parsedDirectStmt/hvP
                         parseDirectStatementAtoms
                             field /hvRec tokens:.
                     if
@@ -667,7 +667,7 @@ v/rawOptNodeRes/readActiveStringPropTokens rawClient/cli dc/subjDc
                                 and
                                     eq field /hvP subj: } /haDc
                                     isSysRegionDc field /hvP obj:
-                        const rawBoolRes/hvAct
+                        immu rawBoolRes/hvAct
                             isNodeActive /curCli field /hvRec nodeId:.
                         set /curCli field /hvAct cli:.
                         if not field /hvAct ok:
@@ -678,7 +678,7 @@ v/rawOptNodeRes/readActiveStringPropTokens rawClient/cli dc/subjDc
                                     payload: field /hvAct errTokens:
                                 }.
                         if field /hvAct val:
-                            const rawOptNodeRes/vn
+                            immu rawOptNodeRes/vn
                                 rawQueryNodeVerbatim /curCli
                                     u128FromDc field /hvP obj:.
                             set /curCli field /vn cli:.
@@ -705,8 +705,8 @@ v/rawOptNodeRes/readActiveStringPropTokens rawClient/cli dc/subjDc
 v/rawBoolRes/stmtIsInAnyContext rawClient/cli dc/stmtDc l/u128/ctxIds
     let rawClient/curCli /cli.
     foreach u128/ctxId: /ctxIds
-        const dc/ctxDc dcFromU128 /ctxId.
-        const rawNodeListRes/ctxRes
+        immu dc/ctxDc dcFromU128 /ctxId.
+        immu rawNodeListRes/ctxRes
             rawQueryAllPostings /curCli
                 l/dc: /dcInContextOf /stmtDc /ctxDc }.
         set /curCli field /ctxRes cli:.
@@ -719,7 +719,7 @@ v/rawBoolRes/stmtIsInAnyContext rawClient/cli dc/stmtDc l/u128/ctxIds
                     errTokens: field /ctxRes errTokens:
                 }.
         foreach rawNodeRec/cr: field /ctxRes nodes:
-            const parsedDirectStmt/cp
+            immu parsedDirectStmt/cp
                 parseDirectStatementAtoms field /cr tokens:.
             if
                 and
@@ -729,7 +729,7 @@ v/rawBoolRes/stmtIsInAnyContext rawClient/cli dc/stmtDc l/u128/ctxIds
                         and
                             eq field /cp subj: } /stmtDc
                             eq field /cp obj: } /ctxDc
-                const rawBoolRes/ca
+                immu rawBoolRes/ca
                     isNodeActive /curCli field /cr nodeId:.
                 set /curCli field /ca cli:.
                 if not field /ca ok: } } return /ca.
@@ -778,7 +778,7 @@ pub v/rawDualTriplesRes/resolvePreUcdUnicodeGcFallback
             and
                 eq field /tr verb: } /dcIsInstanceOf
                 isSysRegionDc field /tr obj:
-            const rawBoolRes/isGc
+            immu rawBoolRes/isGc
                 isActiveEntityOfClass /pCli
                     u128FromDc field /tr obj:
                     /dcCharacterGeneralCategory.
@@ -801,8 +801,8 @@ pub v/rawDualTriplesRes/resolvePreUcdUnicodeGcFallback
                         triples: l/tripleRec: }
                         errTokens: l/dc: }
                     }.
-    const l/dc/u17Toks u8sToUnicodeDcs b"Unicode-17.0.0".
-    const rawU128ListRes/pinU17
+    immu l/dc/u17Toks u8sToUnicodeDcs b"Unicode-17.0.0".
+    immu rawU128ListRes/pinU17
         findEntitiesByClassAndStringTokens /pCli
             /fmtUnicode
             /dcProgrammaticIdentifier
@@ -826,7 +826,7 @@ pub v/rawDualTriplesRes/resolvePreUcdUnicodeGcFallback
                 triples: l/tripleRec: }
                 errTokens: l/dc: }
             }.
-    const rawU128ListRes/outU17
+    immu rawU128ListRes/outU17
         findEntitiesByClassAndStringTokens /oCli
             /fmtUnicode
             /dcProgrammaticIdentifier
@@ -850,7 +850,7 @@ pub v/rawDualTriplesRes/resolvePreUcdUnicodeGcFallback
                 triples: l/tripleRec: }
                 errTokens: l/dc: }
             }.
-    const rawNodeListRes/feRes
+    immu rawNodeListRes/feRes
         rawQueryAllPostings /oCli
             l/dc: /dcDistributeStatementOverEach /dcIsInstanceOf }.
     set /oCli field /feRes cli:.
@@ -864,7 +864,7 @@ pub v/rawDualTriplesRes/resolvePreUcdUnicodeGcFallback
                 errTokens: field /feRes errTokens:
             }.
     foreach rawNodeRec/feRec: field /feRes nodes:
-        const parsedForEachStmt/fs
+        immu parsedForEachStmt/fs
             parseForEachStatementSpans field /feRec tokens:.
         let b/containsCp false.
         if
@@ -874,7 +874,7 @@ pub v/rawDualTriplesRes/resolvePreUcdUnicodeGcFallback
             foreach dcRangeSpan/sp: field /fs spans:
                 if rangeSpanContains /sp /subj } set /containsCp true.
         if /containsCp
-            const rawBoolRes/feAct
+            immu rawBoolRes/feAct
                 isNodeActive /oCli field /feRec nodeId:.
             set /oCli field /feAct cli:.
             if not field /feAct ok:
@@ -888,7 +888,7 @@ pub v/rawDualTriplesRes/resolvePreUcdUnicodeGcFallback
                     }.
             let b/inU17 false.
             if field /feAct val:
-                const rawBoolRes/ctxOk
+                immu rawBoolRes/ctxOk
                     stmtIsInAnyContext /oCli
                         dcFromU128 field /feRec nodeId:
                         field /outU17 ids:.
@@ -904,7 +904,7 @@ pub v/rawDualTriplesRes/resolvePreUcdUnicodeGcFallback
                         }.
                 set /inU17 field /ctxOk val:.
             if /inU17
-                const rawOptNodeRes/codeRes
+                immu rawOptNodeRes/codeRes
                     readActiveStringPropTokens /oCli
                         field /fs innerObj:
                         /dcProgrammaticIdentifier.
@@ -919,7 +919,7 @@ pub v/rawDualTriplesRes/resolvePreUcdUnicodeGcFallback
                             errTokens: field /codeRes payload:
                         }.
                 if eq field /codeRes tag: } u8:1
-                    const rawU128ListRes/pinCats
+                    immu rawU128ListRes/pinCats
                         findEntitiesByClassAndStringTokens /pCli
                             /dcCharacterGeneralCategory
                             /dcProgrammaticIdentifier
@@ -934,12 +934,12 @@ pub v/rawDualTriplesRes/resolvePreUcdUnicodeGcFallback
                                 triples: l/tripleRec: }
                                 errTokens: field /pinCats errTokens:
                             }.
-                    const u128/catId
+                    immu u128/catId
                         match get field /pinCats ids: } u64:0
                             case some u128/v: /v.
                             case none: /u128Zero.
                     if gt /catId /u128Zero
-                        const dc/catDc dcFromU128 /catId.
+                        immu dc/catDc dcFromU128 /catId.
                         if or not /hasObj } eq /obj /catDc
                             return
                                 structNew rawDualTriplesRes:

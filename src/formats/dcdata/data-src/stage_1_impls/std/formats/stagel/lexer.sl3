@@ -78,18 +78,18 @@ pub v/tup: b b dcVal l/u8 }/parseDcDirectiveComment l/u8/text
         out tupNew: true true /dcLangSay b"" }
         in b"ordinary comment"
         out tupNew: true false structNew dcVal: u64:0 u64:0 } b"" }
-    const dcVal/zeroDc dcNew u64:0 u64:0.
-    const l/u8/trimmed trimAscii /text.
-    const tup: b l/u8 }/sp stripPrefixBytes /trimmed b"@dc".
+    immu dcVal/zeroDc dcNew u64:0 u64:0.
+    immu l/u8/trimmed trimAscii /text.
+    immu tup: b l/u8 }/sp stripPrefixBytes /trimmed b"@dc".
     if not field /sp u32:0
         return tupNew: true false /zeroDc b"" }.
-    const l/u8/rest field /sp u32:1.
+    immu l/u8/rest field /sp u32:1.
     if
         and
             gt len /rest } u64:0
             not hasAsciiWhitespace slice /rest u64:0 u64:1
         return tupNew: true false /zeroDc b"" }.
-    const l/u8/arg trimAscii /rest.
+    immu l/u8/arg trimAscii /rest.
     if eq len /arg } u64:0
         return
             tupNew:
@@ -109,7 +109,7 @@ pub v/tup: b b dcVal l/u8 }/parseDcDirectiveComment l/u8/text
                         b"'"
                     }
             }.
-    const tup: b dcVal l/u8 }/sh parseDcShorthand /arg.
+    immu tup: b dcVal l/u8 }/sh parseDcShorthand /arg.
     if not field /sh u32:0
         return tupNew: false false /zeroDc field /sh u32:2 } }.
     tupNew: true true field /sh u32:1 } b"" }.
@@ -122,12 +122,12 @@ pub v/tup: b l/u8 u64 u64 l/u8 }/scanQuotedLiteralBytes l/u8/bytes
     test
         in b"hi//n/"rest" u64:0 u64:3 u64:1 false b"b/".../""
         out tupNew: true b"hi/n" u64:5 u64:8 b"" }
-    const u64/n len /bytes.
-    const buf/u8/out bufNew u8: u64:16.
+    immu u64/n len /bytes.
+    immu buf/u8/out bufNew u8: u64:16.
     let u64/idx /startIdx.
     let u64/col /startCol.
     while lt /idx /n
-        const u8/ch get /bytes /idx.
+        immu u8/ch get /bytes /idx.
         set /idx add /idx u64:1.
         set /col add /col u64:1.
         if eq /ch u8:34
@@ -157,7 +157,7 @@ pub v/tup: b l/u8 u64 u64 l/u8 }/scanQuotedLiteralBytes l/u8/bytes
                                 u64ToAscii /line
                             }
                     }.
-            const u8/esc get /bytes /idx.
+            immu u8/esc get /bytes /idx.
             set /idx add /idx u64:1.
             set /col add /col u64:1.
             if eq /esc u8:34
@@ -196,8 +196,8 @@ pub v/tup: b l/u8 u64 u64 l/u8 }/scanQuotedLiteralBytes l/u8/bytes
                                     u64ToAscii /line
                                 }
                         }.
-                const tup: b u8 }/n0 hexNibble get /bytes /idx.
-                const tup: b u8 }/n1
+                immu tup: b u8 }/n0 hexNibble get /bytes /idx.
+                immu tup: b u8 }/n1
                     hexNibble get /bytes add /idx u64:1.
                 set /idx add /idx u64:2.
                 set /col add /col u64:2.
@@ -304,14 +304,14 @@ pub v/tup: b l/lexTok l/u8 }/tokenizeSl3 l/u8/input
                 }
                 b""
             }
-    const u64/n len /input.
-    const buf/lexTok/out bufNew lexTok: add div /n u64:4 } u64:4.
+    immu u64/n len /input.
+    immu buf/lexTok/out bufNew lexTok: add div /n u64:4 } u64:4.
     let u64/idx u64:0.
     let u64/line u64:1.
     let u64/col u64:1.
     let b/onlySpaces true.
     while lt /idx /n
-        const u8/ch get /input /idx.
+        immu u8/ch get /input /idx.
         if
             and /onlySpaces
                 not
@@ -320,7 +320,7 @@ pub v/tup: b l/lexTok l/u8 }/tokenizeSl3 l/u8/input
                         or
                             eq /ch u8:13
                             or eq /ch u8:10 } eq /ch u8:9
-            const u64/lead sub /col u64:1.
+            immu u64/lead sub /col u64:1.
             if ne rem /lead u64:4 } u64:0
                 return
                     tupNew:
@@ -404,17 +404,17 @@ pub v/tup: b l/lexTok l/u8 }/tokenizeSl3 l/u8/input
                             or
                                 eq get /input add /idx u64:1 } } u8:13
                                 eq get /input add /idx u64:1 } } u8:10
-            const u64/startCol /col.
+            immu u64/startCol /col.
             set /idx add /idx u64:1.
             if and lt /idx /n } eq get /input /idx } u8:32
                 set /idx add /idx u64:1.
-            const u64/cStart /idx.
+            immu u64/cStart /idx.
             while lt /idx /n
-                const u8/cb get /input /idx.
+                immu u8/cb get /input /idx.
                 if or eq /cb u8:13 } eq /cb u8:10 } } break.
                 set /idx add /idx u64:1.
-            const l/u8/rawC slice /input /cStart /idx.
-            const tup: b b dcVal l/u8 }/dir
+            immu l/u8/rawC slice /input /cStart /idx.
+            immu tup: b b dcVal l/u8 }/dir
                 parseDcDirectiveComment /rawC.
             if not field /dir u32:0
                 return tupNew: false l/lexTok: } field /dir u32:3 } }.
@@ -457,8 +457,8 @@ pub v/tup: b l/lexTok l/u8 }/tokenizeSl3 l/u8/input
                 and
                     lt add /idx u64:1 } /n
                     eq get /input add /idx u64:1 } } u8:34
-            const u64/startCol /col.
-            const tup: b l/u8 u64 u64 l/u8 }/q
+            immu u64/startCol /col.
+            immu tup: b l/u8 u64 u64 l/u8 }/q
                 scanQuotedLiteralBytes /input
                     add /idx u64:2
                     add /col u64:2
@@ -477,10 +477,10 @@ pub v/tup: b l/lexTok l/u8 }/tokenizeSl3 l/u8/input
                     /col.
             set /onlySpaces false.
         else
-            const u64/startCol /col.
-            const u64/wStart /idx.
+            immu u64/startCol /col.
+            immu u64/wStart /idx.
             while lt /idx /n
-                const u8/wb get /input /idx.
+                immu u8/wb get /input /idx.
                 if isWordBreakByte /wb } break.
                 if
                     and

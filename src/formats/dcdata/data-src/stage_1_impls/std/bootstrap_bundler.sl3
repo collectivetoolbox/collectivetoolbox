@@ -58,13 +58,13 @@ use std/bootstrap_bundler/condense: bundleDcModuleDeps }.
 : @dc l8590044075
 v/tup: rawClient b l/dcVal }/extractOptionalPinPrefix rawClient/cliIn
         l/dcVal/tokens
-    const dcVal/z dcNew u64:0 u64:0.
-    const u64/n len /tokens.
-    const u64/p0 skipAllComments /tokens u64:0.
+    immu dcVal/z dcNew u64:0 u64:0.
+    immu u64/n len /tokens.
+    immu u64/p0 skipAllComments /tokens u64:0.
     if ge /p0 /n } return tupNew: /cliIn true l/dcVal: } }.
     if ne dcAtOr /tokens /p0 /z } /dcResolveToPin
         return tupNew: /cliIn true slice /tokens /p0 /n } }.
-    const u64/p1 skipAllComments /tokens add /p0 u64:1.
+    immu u64/p1 skipAllComments /tokens add /p0 u64:1.
     if
         or
             ge /p1 /n
@@ -77,37 +77,37 @@ v/tup: rawClient b l/dcVal }/extractOptionalPinPrefix rawClient/cliIn
                 errRecord
                     b"Expected Dc 641 after Dc 1938 in f1684 input"
             }.
-    const u64/p2 skipAllComments /tokens add /p1 u64:1.
-    const tup: b dcVal b u64 }/pinAtom consumeRawAtom /tokens /p2.
+    immu u64/p2 skipAllComments /tokens add /p1 u64:1.
+    immu tup: b dcVal b u64 }/pinAtom consumeRawAtom /tokens /p2.
     if not field /pinAtom u32:0
         return
             tupNew:
                 /cliIn false
                 errRecord b"Missing pin ID after Dc 1938 Dc 641"
             }.
-    const tup: rawClient b l/dcVal }/pr
+    immu tup: rawClient b l/dcVal }/pr
         pinRawClientTo /cliIn dcToU128Raw field /pinAtom u32:1.
     if not field /pr u32:1 } } return /pr.
-    const u64/p3 skipAllComments /tokens field /pinAtom u32:3.
+    immu u64/p3 skipAllComments /tokens field /pinAtom u32:3.
     tupNew: field /pr u32:0 } true slice /tokens /p3 /n } }.
 
 : Bundles a caller StageL/StageR module stream `body` over `cliIn`.
 : @dc l8590044076
 v/l/dcVal/bundleCallerStreamWithRaw rawClient/cliIn l/dcVal/body
     let rawClient/cli /cliIn.
-    const tup: b l/bundledMod }/cm parseCallerModuleStream /body.
+    immu tup: b l/bundledMod }/cm parseCallerModuleStream /body.
     if not field /cm u32:0
         return errRecord b"Malformed StageL//StageR module stream".
     let b/allowStager false.
     foreach bundledMod/m: field /cm u32:1
         if field /m u32:0 } set /allowStager true.
     if not /allowStager
-        const tup: rawClient b b l/dcVal }/sr
+        immu tup: rawClient b b l/dcVal }/sr
             graphTokensUseStager /cli /body.
         set /cli field /sr u32:0.
         if not field /sr u32:1 } } return field /sr u32:3.
         set /allowStager field /sr u32:2.
-    const tup: rawClient b l/dcVal }/bun
+    immu tup: rawClient b l/dcVal }/bun
         bundleDcModuleDeps /cli /body /allowStager.
     field /bun u32:2.
 
@@ -116,11 +116,11 @@ v/l/dcVal/bundleCallerStreamWithRaw rawClient/cliIn l/dcVal/body
 : @dc l8590044077
 v/l/dcVal/bundleStandaloneRoutineWithRaw rawClient/cliIn dcVal/rDc
         u8/abiMode
-    const tup: rawClient b u8 l/dcVal }/ir
+    immu tup: rawClient b u8 l/dcVal }/ir
         inspectStandaloneGraphRoutine /cliIn /rDc.
     let rawClient/cli field /ir u32:0.
     if not field /ir u32:1 } } return field /ir u32:3.
-    const u8/kind field /ir u32:2.
+    immu u8/kind field /ir u32:2.
     if eq /kind u8:0
         return
             errRecord
@@ -142,18 +142,18 @@ v/l/dcVal/bundleStandaloneRoutineWithRaw rawClient/cliIn dcVal/rDc
                         b"Graph routine does not declare (dcs -> dcs"
                         b") signature".
     if eq /kind u8:1
-        const tup: rawClient b l/dcVal }/b1
+        immu tup: rawClient b l/dcVal }/b1
             bundleDcModuleDeps /cli
                 buildStageLConverterEntryModule /rDc
                 false.
         return field /b1 u32:2.
     if eq /kind u8:2
-        const tup: rawClient b l/dcVal }/b2
+        immu tup: rawClient b l/dcVal }/b2
             bundleDcModuleDeps /cli
                 buildStageRBytesEntryModule /rDc
                 true.
         return field /b2 u32:2.
-    const tup: rawClient b b l/dcVal }/expOk verifyStdDcsExports /cli.
+    immu tup: rawClient b b l/dcVal }/expOk verifyStdDcsExports /cli.
     set /cli field /expOk u32:0.
     if not field /expOk u32:1 } } return field /expOk u32:3.
     if not field /expOk u32:2
@@ -162,11 +162,11 @@ v/l/dcVal/bundleStandaloneRoutineWithRaw rawClient/cliIn dcVal/rDc
                 concat
                     b"Namespace std//dcs does not export decodeDcsDc"
                     b"tf and encodeDcsDctf".
-    const tup: rawClient b u8 l/dcVal }/hmRes
+    immu tup: rawClient b u8 l/dcVal }/hmRes
         snapshotModulePathHdrMode /cli.
     set /cli field /hmRes u32:0.
     if not field /hmRes u32:1 } } return field /hmRes u32:3.
-    const tup: rawClient b l/dcVal }/b3
+    immu tup: rawClient b l/dcVal }/b3
         bundleDcModuleDeps /cli
             buildStageRDcsEntryModuleWithHdr /rDc field /hmRes u32:2
             true.
@@ -179,18 +179,18 @@ pub dc/f1684 v/l/u8/bundleStageRBootstrap l/u8/input
     test
         in b"/xf4/x90/xa2/xad/xf4/x90/x84/xbc/xf4/x90/xa2/xae"
         out b"/xf4/x90/xa2/xad/xf4/x90/x84/xbc/xf4/x90/xa2/xae"
-    const tup: b l/dcVal }/dec decodeDcStream /input.
+    immu tup: b l/dcVal }/dec decodeDcStream /input.
     if not field /dec u32:0
         return encodeDcStream errRecord b"Invalid input DcTF stream".
-    const tup: rawClient b l/dcVal }/pinRes
+    immu tup: rawClient b l/dcVal }/pinRes
         extractOptionalPinPrefix emptyRawClient } field /dec u32:1.
     if not field /pinRes u32:1
         return encodeDcStream field /pinRes u32:2.
-    const rawClient/cli field /pinRes u32:0.
-    const l/dcVal/body field /pinRes u32:2.
+    immu rawClient/cli field /pinRes u32:0.
+    immu l/dcVal/body field /pinRes u32:2.
     if eq len /body } u64:0
         return encodeDcStream errRecord b"Empty f1684 bundler input".
-    const dcVal/first get /body u64:0.
+    immu dcVal/first get /body u64:0.
     if or eq /first /dcBeginModule } eq /first /dcBeginStagerModule
         return encodeDcStream bundleCallerStreamWithRaw /cli /body.
     let u8/abiMode u8:0.
@@ -201,8 +201,8 @@ pub dc/f1684 v/l/u8/bundleStageRBootstrap l/u8/input
     elif eq /first /dcTypeString
         set /abiMode u8:2.
         set /pos skipAllComments /body u64:1.
-    const tup: b u128Val u64 }/rAtom readTokAtom /body /pos.
-    const u64/endPos skipAllComments /body field /rAtom u32:2.
+    immu tup: b u128Val u64 }/rAtom readTokAtom /body /pos.
+    immu u64/endPos skipAllComments /body field /rAtom u32:2.
     if or not field /rAtom u32:0 } } ne /endPos len /body
         return
             encodeDcStream

@@ -52,11 +52,11 @@ v/option/s/bytesToS l/u8/bytes
 : @dc l8590018005
 pub v/tup: l/u64 l/l/tup: l/u8 u64 l/u8 } }/bridgeLintSource
         u8/langKind l/u8/relPathUtf8 l/u8/sourceUtf8
-    const s/relPath
+    immu s/relPath
         match bytesToS /relPathUtf8
             case some s/p: /p.
             case none: "<invalid-utf8-path>".
-    const s/source
+    immu s/source
         match bytesToS /sourceUtf8
             case some s/s: /s.
             case none:
@@ -78,7 +78,7 @@ pub v/tup: l/u64 l/l/tup: l/u8 u64 l/u8 } }/bridgeLintSource
                             l/tup: l/u8 u64 l/u8 }: }
                         }
                     }.
-    const u8/effKind
+    immu u8/effKind
         if eq /langKind u8:255
             : Reason for fallback: extensionless source snippets
             : default
@@ -86,7 +86,7 @@ pub v/tup: l/u64 l/l/tup: l/u8 u64 l/u8 } }/bridgeLintSource
             unwrapOr langKindFromPath /relPath } /langKindSr3.
         else
             /langKind.
-    const srLintReport/rep lintLangSource /relPath /effKind /source.
+    immu srLintReport/rep lintLangSource /relPath /effKind /source.
     let buf/tup: l/u8 u64 l/u8 }/vbuf
         bufNew tup: l/u8 u64 l/u8 }: len field /rep violations:.
     foreach srLintViolation/v: field /rep violations:
@@ -135,7 +135,7 @@ v/b/checkLintBridgeSelfTest
     test
         in
         out true
-    const tup: l/u64 l/l/tup: l/u8 u64 l/u8 } }/okRep
+    immu tup: l/u64 l/l/tup: l/u8 u64 l/u8 } }/okRep
         bridgeLintSource u8:0
             b"demo//lb.sl3"
             concat

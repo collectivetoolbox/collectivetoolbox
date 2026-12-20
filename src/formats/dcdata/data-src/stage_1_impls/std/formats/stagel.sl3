@@ -38,7 +38,7 @@ pub v/tup: b l/dcVal l/u8 }/tryCompileSl3SourceToDcVals l/u8/source
 : `(ok, dctfBytes, errMsg)`.
 : @dc l8590015709
 pub v/tup: b l/u8 l/u8 }/tryCompileSl3SourceToDctf l/u8/source
-    const tup: b l/dcVal l/u8 }/res tryParseSl3ToDcVals /source.
+    immu tup: b l/dcVal l/u8 }/res tryParseSl3ToDcVals /source.
     if not field /res u32:0
         return tupNew: false b"" field /res u32:2 } }.
     tupNew: true encodeDcStream field /res u32:1 } } b"" }.
@@ -47,7 +47,7 @@ pub v/tup: b l/u8 l/u8 }/tryCompileSl3SourceToDctf l/u8/source
 : faulting on syntax error.
 : @dc l8590015710
 pub v/l/u8/compileSl3SourceToDctf l/u8/source
-    const tup: b l/u8 l/u8 }/res tryCompileSl3SourceToDctf /source.
+    immu tup: b l/u8 l/u8 }/res tryCompileSl3SourceToDctf /source.
     if not field /res u32:0 } } fault field /res u32:1.
 
 : Self-test verifying StageL 3 module parsing and negative syntax
@@ -57,7 +57,7 @@ v/b/checkSl3ParserSelfTest
     test
         in
         out true
-    const tup: b l/dcVal l/u8 }/okMod
+    immu tup: b l/dcVal l/u8 }/okMod
         tryParseSl3ToDcVals
             concat
                 b"ns demo//box./nstruct pt: u32 u32./npub"
@@ -65,7 +65,7 @@ v/b/checkSl3ParserSelfTest
                     b" v//u32//sumPt pt//p/n    add field //p"
                     b" u32:0 } field //p u32:1./n".
     if not field /okMod u32:0 } } return false.
-    const l/dcVal/toks field /okMod u32:1.
+    immu l/dcVal/toks field /okMod u32:1.
     if
         or
             ne dcShortId get /toks u64:0 } } dcShortId /dcBeginModule
@@ -73,11 +73,11 @@ v/b/checkSl3ParserSelfTest
                 dcShortId get /toks sub len /toks } u64:1
                 dcShortId /dcEndModule
         return false.
-    const tup: b l/dcVal l/u8 }/badStr
+    immu tup: b l/dcVal l/u8 }/badStr
         tryParseSl3ToDcVals b"const l//u8//s /"hi/"./n".
-    const tup: b l/dcVal l/u8 }/badStruct
+    immu tup: b l/dcVal l/u8 }/badStruct
         tryParseSl3ToDcVals b"struct pt u32./n".
-    const tup: b l/dcVal l/u8 }/badSlurpy
+    immu tup: b l/dcVal l/u8 }/badSlurpy
         tryParseSl3ToDcVals b"v//l//u8//cat: l//l//u8//xs } b/"/"./n".
     and
         not field /badStr u32:0

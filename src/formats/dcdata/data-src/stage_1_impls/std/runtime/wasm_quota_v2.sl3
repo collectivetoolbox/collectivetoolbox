@@ -86,7 +86,7 @@ pub v/v2Planner/v2New
 : Updates `pl` after a `loop` header (resets straight-line counter).
 : @dc l8590058629
 pub v/v2Planner/v2OnLoopHeader v2Planner/pl
-    const l/v2Frame/old field /pl u32:1.
+    immu l/v2Frame/old field /pl u32:1.
     let buf/v2Frame/st bufNew v2Frame: add len /old } u64:1.
     bufExtend /st /old.
     bufPush /st structNew v2Frame: true u32:0 false u32:0 }.
@@ -104,7 +104,7 @@ pub v/tup: b v2Planner }/v2BeforeOrdinaryOp v2Planner/pl
             }
         in structNew v2Planner: u32:256 l/v2Frame: } }
         out tupNew: true structNew v2Planner: u32:1 l/v2Frame: } } }
-    const u32/cur field /pl u32:0.
+    immu u32/cur field /pl u32:0.
     if ge /cur /v2MaxStraightLineOps
         tupNew: true structNew v2Planner: u32:1 field /pl u32:1 } } }.
     else
@@ -116,9 +116,9 @@ pub v/tup: b v2Planner }/v2BeforeOrdinaryOp v2Planner/pl
 : Updates `pl` before a `block` or `if` header -> `(emitCp, nextPl)`.
 : @dc l8590058631
 pub v/tup: b v2Planner }/v2BeforeBlockOrIf v2Planner/pl
-    const tup: b v2Planner }/ord v2BeforeOrdinaryOp /pl.
-    const v2Planner/p1 field /ord u32:1.
-    const l/v2Frame/old field /p1 u32:1.
+    immu tup: b v2Planner }/ord v2BeforeOrdinaryOp /pl.
+    immu v2Planner/p1 field /ord u32:1.
+    immu l/v2Frame/old field /p1 u32:1.
     let buf/v2Frame/st bufNew v2Frame: add len /old } u64:1.
     bufExtend /st /old.
     bufPush /st
@@ -131,11 +131,11 @@ pub v/tup: b v2Planner }/v2BeforeBlockOrIf v2Planner/pl
 : Updates `pl` at an `else` delimiter.
 : @dc l8590058632
 pub v/v2Planner/v2OnElse v2Planner/pl
-    const l/v2Frame/st field /pl u32:1.
-    const u64/n len /st.
+    immu l/v2Frame/st field /pl u32:1.
+    immu u64/n len /st.
     if eq /n u64:0 } return /pl.
-    const u64/topIdx sub /n u64:1.
-    const v2Frame/top get /st /topIdx.
+    immu u64/topIdx sub /n u64:1.
+    immu v2Frame/top get /st /topIdx.
     if field /top u32:0 } return /pl.
     let buf/v2Frame/nb bufNew v2Frame: /n.
     bufExtend /nb slice /st u64:0 /topIdx.
@@ -151,17 +151,17 @@ pub v/v2Planner/v2OnElse v2Planner/pl
 : Updates `pl` at a nested `end` delimiter.
 : @dc l8590058633
 pub v/v2Planner/v2OnEnd v2Planner/pl
-    const l/v2Frame/st field /pl u32:1.
-    const u64/n len /st.
+    immu l/v2Frame/st field /pl u32:1.
+    immu u64/n len /st.
     if eq /n u64:0 } return /pl.
-    const u64/topIdx sub /n u64:1.
-    const v2Frame/top get /st /topIdx.
-    const l/v2Frame/popped slice /st u64:0 /topIdx.
+    immu u64/topIdx sub /n u64:1.
+    immu v2Frame/top get /st /topIdx.
+    immu l/v2Frame/popped slice /st u64:0 /topIdx.
     if field /top u32:0 } return structNew v2Planner: u32:0 /popped }.
-    const u32/altOps
+    immu u32/altOps
         if field /top u32:2 } field /top u32:3 } field /top u32:1.
-    const u32/cur field /pl u32:0.
-    const u32/mx if gt /cur /altOps } /cur /altOps.
+    immu u32/cur field /pl u32:0.
+    immu u32/mx if gt /cur /altOps } /cur /altOps.
     structNew v2Planner: /mx /popped }.
 
 : Resets straight-line counter before a bulk or `*.grow` op.
@@ -174,27 +174,27 @@ pub v/v2Planner/v2BeforeBulkOrGrow v2Planner/pl
 : @dc l8590058635
 pub v/tup: b l/u8 u64 u32 l/localRun }/parseFuncLocals l/u8/bodyBytes
         u32/numParams
-    const tup: b u32 u64 }/nr readUlebU32 /bodyBytes u64:0.
+    immu tup: b u32 u64 }/nr readUlebU32 /bodyBytes u64:0.
     if not field /nr u32:0
         return
             tupNew:
                 false b"Invalid WASM local run count" u64:0 u32:0
                 l/localRun: }
             }.
-    const u32/numRuns field /nr u32:1.
+    immu u32/numRuns field /nr u32:1.
     let u64/p field /nr u32:2.
     let u64/tot conv u64: /numParams.
     let buf/localRun/runs bufNew localRun: conv u64: /numRuns.
     let u32/i u32:0.
     while lt /i /numRuns
-        const tup: b u32 u64 }/cr readUlebU32 /bodyBytes /p.
+        immu tup: b u32 u64 }/cr readUlebU32 /bodyBytes /p.
         if not field /cr u32:0
             return
                 tupNew:
                     false b"Invalid WASM local run size" u64:0 u32:0
                     l/localRun: }
                 }.
-        const tup: b u8 u64 }/vr readByte /bodyBytes field /cr u32:2.
+        immu tup: b u8 u64 }/vr readByte /bodyBytes field /cr u32:2.
         if
             or
                 not field /vr u32:0
@@ -222,7 +222,7 @@ pub v/tup: b l/u8 u64 u32 l/localRun }/parseFuncLocals l/u8/bodyBytes
 : @dc l8590058636
 pub v/l/u8/encodeLocalsHeader l/localRun/runs b/addScratch
     let buf/u8/out bufNew u8: add mul len /runs } u64:3 } u64:8.
-    const u32/extra if /addScratch u32:1 u32:0.
+    immu u32/extra if /addScratch u32:1 u32:0.
     pushUlebU32 add conv u32: len /runs } } /extra } /out.
     foreach localRun/lr: /runs
         pushUlebU32 field /lr u32:0 } /out.
@@ -240,7 +240,7 @@ pub v/l/u8/encodeLocalsHeader l/localRun/runs b/addScratch
 pub v/tup: b l/u8 u8 u32 u64 }/scanNonBlockInstr l/u8/bytes u8/opcode
         u64/pos
     if eq /opcode u8:64
-        const tup: b u32 u64 }/mr readUlebU32 /bytes /pos.
+        immu tup: b u32 u64 }/mr readUlebU32 /bytes /pos.
         if not field /mr u32:0
             return
                 tupNew:
@@ -259,7 +259,7 @@ pub v/tup: b l/u8 u8 u32 u64 }/scanNonBlockInstr l/u8/bytes u8/opcode
                 u32:0 /pos
             }.
     if eq /opcode u8:252
-        const tup: b u32 u64 }/sr readUlebU32 /bytes /pos.
+        immu tup: b u32 u64 }/sr readUlebU32 /bytes /pos.
         if or not field /sr u32:0 } } not isDetFcSubop field /sr u32:1
             return
                 tupNew:
@@ -267,7 +267,7 @@ pub v/tup: b l/u8 u8 u32 u64 }/scanNonBlockInstr l/u8/bytes u8/opcode
                     b"Unsupported or non-deterministic 0xFC subopcode"
                     u8:0 u32:0 /pos
                 }.
-        const u32/subop field /sr u32:1.
+        immu u32/subop field /sr u32:1.
         let u64/p field /sr u32:2.
         if
             or
@@ -275,14 +275,14 @@ pub v/tup: b l/u8 u8 u32 u64 }/scanNonBlockInstr l/u8/bytes u8/opcode
                 or
                     eq /subop u32:10
                     or eq /subop u32:12 } eq /subop u32:14
-            const tup: b u32 u64 }/i1 readUlebU32 /bytes /p.
+            immu tup: b u32 u64 }/i1 readUlebU32 /bytes /p.
             if not field /i1 u32:0
                 return
                     tupNew:
                         false b"Truncated 0xFC bulk op immediate" u8:0
                         u32:0 /pos
                     }.
-            const tup: b u32 u64 }/i2
+            immu tup: b u32 u64 }/i2
                 readUlebU32 /bytes field /i1 u32:2.
             if not field /i2 u32:0
                 return
@@ -292,7 +292,7 @@ pub v/tup: b l/u8 u8 u32 u64 }/scanNonBlockInstr l/u8/bytes u8/opcode
                     }.
             return tupNew: true b"" u8:1 u32:0 field /i2 u32:2 } }.
         if or eq /subop u32:11 } eq /subop u32:17
-            const tup: b u32 u64 }/ix readUlebU32 /bytes /p.
+            immu tup: b u32 u64 }/ix readUlebU32 /bytes /p.
             if not field /ix u32:0
                 return
                     tupNew:
@@ -301,7 +301,7 @@ pub v/tup: b l/u8 u8 u32 u64 }/scanNonBlockInstr l/u8/bytes u8/opcode
                     }.
             return tupNew: true b"" u8:1 u32:0 field /ix u32:2 } }.
         if eq /subop u32:15
-            const tup: b u32 u64 }/ix readUlebU32 /bytes /p.
+            immu tup: b u32 u64 }/ix readUlebU32 /bytes /p.
             if not field /ix u32:0
                 return
                     tupNew:
@@ -314,7 +314,7 @@ pub v/tup: b l/u8 u8 u32 u64 }/scanNonBlockInstr l/u8/bytes u8/opcode
                     field /ix u32:1
                     field /ix u32:2
                 }.
-        const tup: b u32 u64 }/ix readUlebU32 /bytes /p.
+        immu tup: b u32 u64 }/ix readUlebU32 /bytes /p.
         if not field /ix u32:0
             return
                 tupNew:
@@ -323,7 +323,7 @@ pub v/tup: b l/u8 u8 u32 u64 }/scanNonBlockInstr l/u8/bytes u8/opcode
                 }.
         return tupNew: true b"" u8:0 u32:0 field /ix u32:2 } }.
     if eq /opcode u8:253
-        const tup: b u32 u64 }/sr readUlebU32 /bytes /pos.
+        immu tup: b u32 u64 }/sr readUlebU32 /bytes /pos.
         if or not field /sr u32:0 } } not isDetFdSubop field /sr u32:1
             return
                 tupNew:
@@ -331,13 +331,13 @@ pub v/tup: b l/u8 u8 u32 u64 }/scanNonBlockInstr l/u8/bytes u8/opcode
                     b"Unsupported or non-deterministic 0xFD subopcode"
                     u8:0 u32:0 /pos
                 }.
-        const u32/subop field /sr u32:1.
+        immu u32/subop field /sr u32:1.
         let u64/p field /sr u32:2.
         if
             or
                 le /subop u32:11
                 or eq /subop u32:92 } eq /subop u32:93
-            const tup: b u64 }/mm skipMemarg /bytes /p.
+            immu tup: b u64 }/mm skipMemarg /bytes /p.
             if not field /mm u32:0
                 return
                     tupNew:
@@ -345,7 +345,7 @@ pub v/tup: b l/u8 u8 u32 u64 }/scanNonBlockInstr l/u8/bytes u8/opcode
                     }.
             return tupNew: true b"" u8:0 u32:0 field /mm u32:1 } }.
         if or eq /subop u32:12 } eq /subop u32:13
-            const u64/p16 add /p u64:16.
+            immu u64/p16 add /p u64:16.
             if gt /p16 len /bytes
                 return
                     tupNew:
@@ -354,7 +354,7 @@ pub v/tup: b l/u8 u8 u32 u64 }/scanNonBlockInstr l/u8/bytes u8/opcode
                     }.
             return tupNew: true b"" u8:0 u32:0 /p16 }.
         if and ge /subop u32:21 } le /subop u32:34
-            const tup: b u8 u64 }/ln readByte /bytes /p.
+            immu tup: b u8 u64 }/ln readByte /bytes /p.
             if not field /ln u32:0
                 return
                     tupNew:
@@ -363,14 +363,14 @@ pub v/tup: b l/u8 u8 u32 u64 }/scanNonBlockInstr l/u8/bytes u8/opcode
                     }.
             return tupNew: true b"" u8:0 u32:0 field /ln u32:2 } }.
         if and ge /subop u32:84 } le /subop u32:91
-            const tup: b u64 }/mm skipMemarg /bytes /p.
+            immu tup: b u64 }/mm skipMemarg /bytes /p.
             if not field /mm u32:0
                 return
                     tupNew:
                         false b"Invalid SIMD lane memarg" u8:0 u32:0
                         /pos
                     }.
-            const tup: b u8 u64 }/ln readByte /bytes field /mm u32:1.
+            immu tup: b u8 u64 }/ln readByte /bytes field /mm u32:1.
             if not field /ln u32:0
                 return
                     tupNew:
@@ -386,7 +386,7 @@ pub v/tup: b l/u8 u8 u32 u64 }/scanNonBlockInstr l/u8/bytes u8/opcode
                 u8:0 u32:0 /pos
             }.
     if or eq /opcode u8:16 } eq /opcode u8:18
-        const tup: b u32 u64 }/ix readUlebU32 /bytes /pos.
+        immu tup: b u32 u64 }/ix readUlebU32 /bytes /pos.
         if not field /ix u32:0
             return
                 tupNew:
@@ -417,7 +417,7 @@ pub v/tup: b l/u8 u8 u32 u64 }/scanNonBlockInstr l/u8/bytes u8/opcode
                                     or
                                         eq /opcode u8:213
                                         eq /opcode u8:214
-        const tup: b u32 u64 }/ix readUlebU32 /bytes /pos.
+        immu tup: b u32 u64 }/ix readUlebU32 /bytes /pos.
         if not field /ix u32:0
             return
                 tupNew:
@@ -426,14 +426,14 @@ pub v/tup: b l/u8 u8 u32 u64 }/scanNonBlockInstr l/u8/bytes u8/opcode
                 }.
         return tupNew: true b"" u8:0 u32:0 field /ix u32:2 } }.
     if or eq /opcode u8:17 } eq /opcode u8:19
-        const tup: b u32 u64 }/t1 readUlebU32 /bytes /pos.
+        immu tup: b u32 u64 }/t1 readUlebU32 /bytes /pos.
         if not field /t1 u32:0
             return
                 tupNew:
                     false b"Truncated call_indirect type index" u8:0
                     u32:0 /pos
                 }.
-        const tup: b u32 u64 }/t2 readUlebU32 /bytes field /t1 u32:2.
+        immu tup: b u32 u64 }/t2 readUlebU32 /bytes field /t1 u32:2.
         if not field /t2 u32:0
             return
                 tupNew:
@@ -442,7 +442,7 @@ pub v/tup: b l/u8 u8 u32 u64 }/scanNonBlockInstr l/u8/bytes u8/opcode
                 }.
         return tupNew: true b"" u8:0 u32:0 field /t2 u32:2 } }.
     if eq /opcode u8:14
-        const tup: b u32 u64 }/cr readUlebU32 /bytes /pos.
+        immu tup: b u32 u64 }/cr readUlebU32 /bytes /pos.
         if not field /cr u32:0
             return
                 tupNew:
@@ -450,9 +450,9 @@ pub v/tup: b l/u8 u8 u32 u64 }/scanNonBlockInstr l/u8/bytes u8/opcode
                 }.
         let u64/p field /cr u32:2.
         let u32/k u32:0.
-        const u32/total add field /cr u32:1 } u32:1.
+        immu u32/total add field /cr u32:1 } u32:1.
         while lt /k /total
-            const tup: b u32 u64 }/lr readUlebU32 /bytes /p.
+            immu tup: b u32 u64 }/lr readUlebU32 /bytes /p.
             if not field /lr u32:0
                 return
                     tupNew:
@@ -463,7 +463,7 @@ pub v/tup: b l/u8 u8 u32 u64 }/scanNonBlockInstr l/u8/bytes u8/opcode
             set /k add /k u32:1.
         return tupNew: true b"" u8:0 u32:0 /p }.
     if eq /opcode u8:28
-        const tup: b u32 u64 }/cr readUlebU32 /bytes /pos.
+        immu tup: b u32 u64 }/cr readUlebU32 /bytes /pos.
         if not field /cr u32:0
             return
                 tupNew:
@@ -473,7 +473,7 @@ pub v/tup: b l/u8 u8 u32 u64 }/scanNonBlockInstr l/u8/bytes u8/opcode
         let u64/p field /cr u32:2.
         let u32/k u32:0.
         while lt /k field /cr u32:1
-            const tup: b u64 }/bt skipBlocktype /bytes /p.
+            immu tup: b u64 }/bt skipBlocktype /bytes /p.
             if not field /bt u32:0
                 return
                     tupNew:
@@ -484,7 +484,7 @@ pub v/tup: b l/u8 u8 u32 u64 }/scanNonBlockInstr l/u8/bytes u8/opcode
             set /k add /k u32:1.
         return tupNew: true b"" u8:0 u32:0 /p }.
     if and ge /opcode u8:40 } le /opcode u8:62
-        const tup: b u64 }/mm skipMemarg /bytes /pos.
+        immu tup: b u64 }/mm skipMemarg /bytes /pos.
         if not field /mm u32:0
             return
                 tupNew:
@@ -493,7 +493,7 @@ pub v/tup: b l/u8 u8 u32 u64 }/scanNonBlockInstr l/u8/bytes u8/opcode
                 }.
         return tupNew: true b"" u8:0 u32:0 field /mm u32:1 } }.
     if or eq /opcode u8:65 } eq /opcode u8:208
-        const tup: b u64 }/sk skipLeb /bytes /pos u64:5.
+        immu tup: b u64 }/sk skipLeb /bytes /pos u64:5.
         if not field /sk u32:0
             return
                 tupNew:
@@ -502,7 +502,7 @@ pub v/tup: b l/u8 u8 u32 u64 }/scanNonBlockInstr l/u8/bytes u8/opcode
                 }.
         return tupNew: true b"" u8:0 u32:0 field /sk u32:1 } }.
     if eq /opcode u8:66
-        const tup: b u64 }/sk skipLeb /bytes /pos u64:10.
+        immu tup: b u64 }/sk skipLeb /bytes /pos u64:10.
         if not field /sk u32:0
             return
                 tupNew:
@@ -518,25 +518,25 @@ pub v/tup: b l/u8 u8 u32 u64 }/scanNonBlockInstr l/u8/bytes u8/opcode
 : @dc l8590058638
 pub v/tup: b l/u8 }/instrumentV2FuncBody l/u8/bodyBytes u32/numParams
         l/i64/memDeclMax l/i64/tableDeclMax quotaIndices/idx
-    const tup: b l/u8 u64 u32 l/localRun }/lr
+    immu tup: b l/u8 u64 u32 l/localRun }/lr
         parseFuncLocals /bodyBytes /numParams.
     if not field /lr u32:0
         return tupNew: false field /lr u32:1 } }.
     let u64/pos field /lr u32:2.
-    const u32/scratchDelta field /lr u32:3.
-    const u32/scratchRes add /scratchDelta u32:1.
-    const u64/n len /bodyBytes.
+    immu u32/scratchDelta field /lr u32:3.
+    immu u32/scratchRes add /scratchDelta u32:1.
+    immu u64/n len /bodyBytes.
     let buf/u8/out bufNew u8: add mul /n u64:2 } u64:32.
     bufExtend /out encodeLocalsHeader field /lr u32:4 } true.
     bufExtend /out encodeDeduct1 /idx.
     let v2Planner/pl v2New.
     let b/sawFinalEnd false.
     while lt /pos /n
-        const u64/instrStart /pos.
-        const tup: b u8 u64 }/opR readByte /bodyBytes /pos.
+        immu u64/instrStart /pos.
+        immu tup: b u8 u64 }/opR readByte /bodyBytes /pos.
         if not field /opR u32:0
             return tupNew: false b"Truncated V2 WASM function body" }.
-        const u8/op field /opR u32:1.
+        immu u8/op field /opR u32:1.
         set /pos field /opR u32:2.
         if and eq /op u8:11 } eq /pos /n
             bufPush /out u8:11.
@@ -548,7 +548,7 @@ pub v/tup: b l/u8 }/instrumentV2FuncBody l/u8/bodyBytes u32/numParams
             set /pl v2OnEnd /pl.
             bufPush /out u8:11.
         elif eq /op u8:3
-            const tup: b u64 }/bt skipBlocktype /bodyBytes /pos.
+            immu tup: b u64 }/bt skipBlocktype /bodyBytes /pos.
             if not field /bt u32:0
                 return tupNew: false b"Invalid loop blocktype" }.
             set /pos field /bt u32:1.
@@ -556,21 +556,21 @@ pub v/tup: b l/u8 }/instrumentV2FuncBody l/u8/bodyBytes u32/numParams
             set /pl v2OnLoopHeader /pl.
             bufExtend /out encodeDeduct1 /idx.
         elif or eq /op u8:2 } eq /op u8:4
-            const tup: b u64 }/bt skipBlocktype /bodyBytes /pos.
+            immu tup: b u64 }/bt skipBlocktype /bodyBytes /pos.
             if not field /bt u32:0
                 return tupNew: false b"Invalid block//if blocktype" }.
             set /pos field /bt u32:1.
-            const tup: b v2Planner }/bp v2BeforeBlockOrIf /pl.
+            immu tup: b v2Planner }/bp v2BeforeBlockOrIf /pl.
             set /pl field /bp u32:1.
             if field /bp u32:0 } bufExtend /out encodeDeduct1 /idx.
             bufExtend /out slice /bodyBytes /instrStart /pos.
         else
-            const tup: b l/u8 u8 u32 u64 }/sc
+            immu tup: b l/u8 u8 u32 u64 }/sc
                 scanNonBlockInstr /bodyBytes /op /pos.
             if not field /sc u32:0
                 return tupNew: false field /sc u32:1 } }.
-            const u8/kind field /sc u32:2.
-            const u32/imm field /sc u32:3.
+            immu u8/kind field /sc u32:2.
+            immu u32/imm field /sc u32:3.
             set /pos field /sc u32:4.
             if eq /kind u8:2
                 if ge conv u64: /imm } len /memDeclMax
@@ -605,7 +605,7 @@ pub v/tup: b l/u8 }/instrumentV2FuncBody l/u8/bodyBytes u32/numParams
                 bufExtend /out encodeBulkDeduct /scratchDelta /idx.
                 bufExtend /out slice /bodyBytes /instrStart /pos.
             else
-                const tup: b v2Planner }/opPl v2BeforeOrdinaryOp /pl.
+                immu tup: b v2Planner }/opPl v2BeforeOrdinaryOp /pl.
                 set /pl field /opPl u32:1.
                 if field /opPl u32:0
                     bufExtend /out encodeDeduct1 /idx.
@@ -622,12 +622,12 @@ pub v/tup: b l/u8 }/instrumentV2FuncBody l/u8/bodyBytes u32/numParams
 : (`() -> ()`).
 : @dc l8590058639
 v/tup: b l/u8 }/validateRawGuestExports parsedWasmModule/m
-    const l/u32/typeParams field /m u32:1.
-    const l/u32/typeResults field /m u32:2.
-    const l/u32/funcTypes field /m u32:4.
-    const u32/numFuncs conv u32: len /funcTypes.
+    immu l/u32/typeParams field /m u32:1.
+    immu l/u32/typeResults field /m u32:2.
+    immu l/u32/funcTypes field /m u32:4.
+    immu u32/numFuncs conv u32: len /funcTypes.
     foreach exportRec/e: field /m u32:17
-        const l/u8/nm field /e u32:0.
+        immu l/u8/nm field /e u32:0.
         if startsWithPrefix /nm b"__ctb_"
             if ne /nm /expCapabilityYield
                 return
@@ -648,7 +648,7 @@ v/tup: b l/u8 }/validateRawGuestExports parsedWasmModule/m
                             b"Reserved __ctb_capability_yield "
                             b"export must be a valid function"
                     }.
-            const u32/ti get /funcTypes conv u64: field /e u32:2.
+            immu u32/ti get /funcTypes conv u64: field /e u32:2.
             if
                 or
                     ne get /typeParams conv u64: /ti } } u32:0
@@ -665,7 +665,7 @@ v/tup: b l/u8 }/validateRawGuestExports parsedWasmModule/m
 : Appends the 13 canonical `__ctb_*` globals to Global section `sec`.
 : @dc l8590058640
 v/void/append13QuotaGlobals i64/initMem i64/initTbl buf/u8/sec
-    const l/i64/inits
+    immu l/i64/inits
         l/i64:
             i64:9223372036854775807 i64:0 i64:0 i64:0 i64:0 i64:0
             /initMem i64:65536 i64:65536 /initTbl i64:65536 i64:65536
@@ -692,7 +692,7 @@ v/void/append13QuotaGlobals i64/initMem i64/initTbl buf/u8/sec
 : @dc l8590058641
 v/void/appendQuotaExports quotaIndices/idx b/hasStart u32/startIdx
         buf/u8/sec
-    const l/l/u8/names
+    immu l/l/u8/names
         l/l/u8:
             /expQuotaRem /expQuotaConsumed /expExhausted
             /expInterruptedOp /expRequiredCost /expOpOrdinal
@@ -700,7 +700,7 @@ v/void/appendQuotaExports quotaIndices/idx b/hasStart u32/startIdx
             /expTotalTableElems /expMaxTableElems
             /expPhysMaxTableElems /expResumeTargetOp
         }.
-    const u32/gBase field /idx u32:3.
+    immu u32/gBase field /idx u32:3.
     let u64/k u64:0.
     while lt /k u64:13
         pushName get /names /k } /sec.
@@ -719,19 +719,19 @@ v/void/appendQuotaExports quotaIndices/idx b/hasStart u32/startIdx
 : basic-block checkpoints -> `(ok, wasmBytesOrErr)`.
 : @dc l8590058642
 pub v/tup: b l/u8 }/instrumentParsedModuleV2 parsedWasmModule/m
-    const tup: b l/u8 }/ev validateRawGuestExports /m.
+    immu tup: b l/u8 }/ev validateRawGuestExports /m.
     if not field /ev u32:0 } } return /ev.
-    const l/u32/typeParams field /m u32:1.
-    const l/u32/funcTypes field /m u32:4.
-    const u32/numTypes conv u32: len /typeParams.
-    const u32/deductTypeIdx /numTypes.
-    const u32/voidTypeIdx add /numTypes u32:1.
-    const u32/numFuncs conv u32: len /funcTypes.
-    const u32/suspendYieldIdx /numFuncs.
-    const u32/deductIdx add /numFuncs u32:1.
-    const u32/deduct1Idx add /numFuncs u32:2.
-    const u32/gBase conv u32: len field /m u32:15.
-    const quotaIndices/idx
+    immu l/u32/typeParams field /m u32:1.
+    immu l/u32/funcTypes field /m u32:4.
+    immu u32/numTypes conv u32: len /typeParams.
+    immu u32/deductTypeIdx /numTypes.
+    immu u32/voidTypeIdx add /numTypes u32:1.
+    immu u32/numFuncs conv u32: len /funcTypes.
+    immu u32/suspendYieldIdx /numFuncs.
+    immu u32/deductIdx add /numFuncs u32:1.
+    immu u32/deduct1Idx add /numFuncs u32:2.
+    immu u32/gBase conv u32: len field /m u32:15.
+    immu quotaIndices/idx
         structNew quotaIndices:
             /suspendYieldIdx /deductIdx /deduct1Idx /gBase
             add /gBase u32:1
@@ -771,8 +771,8 @@ pub v/tup: b l/u8 }/instrumentParsedModuleV2 parsedWasmModule/m
         conv i64: field /m u32:9
         /gSec.
     pushSection u8:6 bufFreeze /gSec } /out.
-    const u32/numGuestExps conv u32: len field /m u32:17.
-    const u32/extraExps if field /m u32:18 } u32:15 u32:14.
+    immu u32/numGuestExps conv u32: len field /m u32:17.
+    immu u32/extraExps if field /m u32:18 } u32:15 u32:14.
     let buf/u8/eSec bufNew u8: add len field /m u32:16 } } u64:384.
     pushUlebU32 add /numGuestExps /extraExps } /eSec.
     bufExtend /eSec field /m u32:16.
@@ -780,14 +780,14 @@ pub v/tup: b l/u8 }/instrumentParsedModuleV2 parsedWasmModule/m
     pushSection u8:7 bufFreeze /eSec } /out.
     if field /m u32:20 } pushSection u8:9 field /m u32:21 } /out.
     if field /m u32:22 } pushSection u8:12 field /m u32:23 } /out.
-    const l/l/u8/bodies field /m u32:24.
+    immu l/l/u8/bodies field /m u32:24.
     let buf/l/u8/rewritten
         bufNew l/u8: add conv u64: /numFuncs } u64:3.
     let u32/fi u32:0.
     while lt /fi /numFuncs
-        const u32/ti get /funcTypes conv u64: /fi.
-        const u32/np get /typeParams conv u64: /ti.
-        const tup: b l/u8 }/rb
+        immu u32/ti get /funcTypes conv u64: /fi.
+        immu u32/np get /typeParams conv u64: /ti.
+        immu tup: b l/u8 }/rb
             instrumentV2FuncBody
                 get /bodies conv u64: /fi
                 /np
@@ -800,7 +800,7 @@ pub v/tup: b l/u8 }/instrumentParsedModuleV2 parsedWasmModule/m
     bufPush /rewritten encodeSuspendYieldBody.
     bufPush /rewritten encodeDeductHelperBody /idx.
     bufPush /rewritten encodeDeduct1HelperBody /idx.
-    const l/l/u8/finalBodies bufFreeze /rewritten.
+    immu l/l/u8/finalBodies bufFreeze /rewritten.
     let buf/u8/cSec bufNew u8: u64:512.
     pushUlebU32 conv u32: len /finalBodies } } /cSec.
     foreach l/u8/bd: /finalBodies

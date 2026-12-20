@@ -63,13 +63,13 @@ v/tokStepRes/tokErrAt dcs/src lexCur/startCur u64/endPos em3DiagKind/k
 : returning `option/sliceStep`.
 : @dc l8590008480
 v/option/sliceStep/scanBalancedParens dcs/src u64/openParenPos
-    const u64/bodyStart wrapAdd /openParenPos u64:1.
-    const u64/n len /src.
+    immu u64/bodyStart wrapAdd /openParenPos u64:1.
+    immu u64/n len /src.
     let u64/i /bodyStart.
     let u32/depth u32:1.
     while lt /i /n
-        const dc/ch get? /src /i.
-        const u128/u u128FromDc /ch.
+        immu dc/ch get? /src /i.
+        immu u128/u u128FromDc /ch.
         if eq /u u128:92
             set /i wrapAdd /i u64:2.
         elif eq /u u128:40
@@ -94,12 +94,12 @@ v/option/sliceStep/scanBalancedParens dcs/src u64/openParenPos
 : `'{'`), returning `option/sliceStep`.
 : @dc l8590008481
 v/option/sliceStep/scanBalancedBraceExpr dcs/src u64/bodyStart
-    const u64/n len /src.
+    immu u64/n len /src.
     let u64/i /bodyStart.
     let u32/depth u32:1.
     while lt /i /n
-        const dc/ch get? /src /i.
-        const u128/u u128FromDc /ch.
+        immu dc/ch get? /src /i.
+        immu u128/u u128FromDc /ch.
         if eq /u u128:92
             set /i wrapAdd /i u64:2.
         elif eq /u u128:123
@@ -125,19 +125,19 @@ v/option/sliceStep/scanBalancedBraceExpr dcs/src u64/bodyStart
 : @dc l8590008482
 pub v/tokStepRes/scanSingleQuotedRaw dcs/src lexCur/startCur
         u64/openPos b/isDcs
-    const u64/bodyStart wrapAdd /openPos u64:1.
-    const u64/n len /src.
+    immu u64/bodyStart wrapAdd /openPos u64:1.
+    immu u64/n len /src.
     let u64/i /bodyStart.
     while lt /i /n
         match get /src /i
             case none: set /i /n.
             case some dc/ch:
                 if eq u128FromDc /ch } u128:39
-                    const dcs/payload
+                    immu dcs/payload
                         match slice /src /bodyStart /i
                             case some dcs/s: /s.
                             case none: conv dcs: l/dc: }.
-                    const tokKind/k
+                    immu tokKind/k
                         if /isDcs
                             tokKind:rawDcs /payload.
                         else
@@ -158,7 +158,7 @@ pub v/tokStepRes/scanSingleQuotedRaw dcs/src lexCur/startCur
 : Scans a raw byte literal `b"..."` (`openPos` points at `"`).
 : @dc l8590008483
 pub v/tokStepRes/scanBytesLiteral dcs/src lexCur/startCur u64/openPos
-    const u64/n len /src.
+    immu u64/n len /src.
     let buf/u8/out bufNew u8: u64:16.
     let u64/i wrapAdd /openPos u64:1.
     let b/closed false.
@@ -166,7 +166,7 @@ pub v/tokStepRes/scanBytesLiteral dcs/src lexCur/startCur u64/openPos
         match get /src /i
             case none: set /i /n.
             case some dc/ch:
-                const u128/u u128FromDc /ch.
+                immu u128/u u128FromDc /ch.
                 if eq /u u128:34
                     set /closed true.
                     set /i wrapAdd /i u64:1.
@@ -192,7 +192,7 @@ pub v/tokStepRes/scanBytesLiteral dcs/src lexCur/startCur u64/openPos
                         case some u8/ab:
                             bufPush /out /ab.
                             set /i wrapAdd /i u64:1.
-    const l/u8/frozen bufFreeze /out.
+    immu l/u8/frozen bufFreeze /out.
     if not /closed
         tokErrAt /src /startCur /n em3DiagKind:unterminatedString.
     else
@@ -207,8 +207,8 @@ pub v/tokStepRes/scanBytesLiteral dcs/src lexCur/startCur u64/openPos
 : @dc l8590008484
 pub v/tokStepRes/scanDcScalarLiteral dcs/src lexCur/startCur
         u64/quotePos b/isDouble
-    const u128/delim if /isDouble u128:34 u128:39.
-    const u64/n len /src.
+    immu u128/delim if /isDouble u128:34 u128:39.
+    immu u64/n len /src.
     let buf/dc/chars bufNew dc: u64:2.
     let u64/i wrapAdd /quotePos u64:1.
     let b/closed false.
@@ -216,7 +216,7 @@ pub v/tokStepRes/scanDcScalarLiteral dcs/src lexCur/startCur
         match get /src /i
             case none: set /i /n.
             case some dc/ch:
-                const u128/u u128FromDc /ch.
+                immu u128/u u128FromDc /ch.
                 if eq /u /delim
                     set /closed true.
                     set /i wrapAdd /i u64:1.
@@ -245,7 +245,7 @@ pub v/tokStepRes/scanDcScalarLiteral dcs/src lexCur/startCur
                 else
                     bufPush /chars /ch.
                     set /i wrapAdd /i u64:1.
-    const l/dc/items bufFreeze /chars.
+    immu l/dc/items bufFreeze /chars.
     if not /closed
         return
             tokErrAt /src /startCur /n em3DiagKind:unterminatedString.
@@ -275,8 +275,8 @@ v/b/isQuoteInterpStart dcs/src u64/pos
     match get /src /pos
         case none: false.
         case some dc/ch:
-            const u128/u u128FromDc /ch.
-            const option/dc/nxOpt get /src wrapAdd /pos u64:1.
+            immu u128/u u128FromDc /ch.
+            immu option/dc/nxOpt get /src wrapAdd /pos u64:1.
             if eq /u u128:36
                 match /nxOpt
                     case none: false.
@@ -315,16 +315,16 @@ v/litRunRes/litErrDc dcs/src lexCur/startCur u64/endPos
 : active `$` / `{$` interpolation.
 : @dc l8590008488
 v/litRunRes/scanQuoteLitRun dcs/src lexCur/startCur u64/pos
-    const u64/n len /src.
+    immu u64/n len /src.
     let buf/dc/out bufNew dc: u64:16.
     let u64/i /pos.
     let b/stop false.
     while and not /stop } lt /i /n
-        const dc/ch
+        immu dc/ch
             match get /src /i
                 case some dc/c: /c.
                 case none: dc:0.
-        const u128/u u128FromDc /ch.
+        immu u128/u u128FromDc /ch.
         if or isQuoteInterpStart /src /i } eq /u u128:34
             set /stop true.
         elif eq /u u128:92
@@ -361,7 +361,7 @@ enum interpStepRes: interpStep/ok em3Diag/err.
 : Scans `$` or `{$` interpolation at `pos` into `interpStepRes`.
 : @dc l8590008489
 v/interpStepRes/scanQuoteInterpPiece dcs/src lexCur/startCur u64/pos
-    const dc/ch
+    immu dc/ch
         match get /src /pos
             case some dc/c: /c.
             case none: dc:0.
@@ -380,7 +380,7 @@ v/interpStepRes/scanQuoteInterpPiece dcs/src lexCur/startCur u64/pos
                         nextPos: field /br nextPos:
                     }.
     else
-        const u64/p1 wrapAdd /pos u64:1.
+        immu u64/p1 wrapAdd /pos u64:1.
         match get /src /p1
             case none:
                 interpStepRes:err
@@ -422,7 +422,7 @@ v/interpStepRes/scanQuoteInterpPiece dcs/src lexCur/startCur u64/pos
 : @dc l8590008490
 pub v/tokStepRes/scanDoubleQuotedInterp dcs/src lexCur/startCur
         u64/openPos b/isDcs
-    const u64/n len /src.
+    immu u64/n len /src.
     let buf/interpPiece/pieces bufNew interpPiece: u64:4.
     let u64/i wrapAdd /openPos u64:1.
     let b/closed false.
@@ -430,7 +430,7 @@ pub v/tokStepRes/scanDoubleQuotedInterp dcs/src lexCur/startCur
         match get /src /i
             case none: set /i /n.
             case some dc/ch:
-                const u128/u u128FromDc /ch.
+                immu u128/u u128FromDc /ch.
                 if eq /u u128:34
                     set /closed true.
                     set /i wrapAdd /i u64:1.
@@ -448,11 +448,11 @@ pub v/tokStepRes/scanDoubleQuotedInterp dcs/src lexCur/startCur
                                 bufPush /pieces
                                     interpPiece:lit field /lr chars:.
                             set /i field /lr nextPos:.
-    const l/interpPiece/ps bufFreeze /pieces.
+    immu l/interpPiece/ps bufFreeze /pieces.
     if not /closed
         return
             tokErrAt /src /startCur /n em3DiagKind:unterminatedString.
-    const tokKind/k
+    immu tokKind/k
         if /isDcs tokKind:interpDcs /ps } tokKind:interpStr /ps.
     tokStepRes:ok
         structNew tokStep:
@@ -464,17 +464,17 @@ pub v/tokStepRes/scanDoubleQuotedInterp dcs/src lexCur/startCur
 : `<?` or `{{`.
 : @dc l8590008491
 v/litRunRes/scanTemplateLitRun dcs/src lexCur/startCur u64/pos
-    const u64/n len /src.
+    immu u64/n len /src.
     let buf/dc/out bufNew dc: u64:16.
     let u64/i /pos.
     let b/stop false.
     while and not /stop } lt /i /n
-        const dc/ch
+        immu dc/ch
             match get /src /i
                 case some dc/c: /c.
                 case none: dc:0.
-        const u128/u0 u128FromDc /ch.
-        const u128/u1
+        immu u128/u0 u128FromDc /ch.
+        immu u128/u1
             match get /src wrapAdd /i u64:1
                 case some dc/c1: u128FromDc /c1.
                 case none: u128:0.
@@ -504,12 +504,12 @@ v/litRunRes/scanTemplateLitRun dcs/src lexCur/startCur u64/pos
 : posAfterDoubleClose)`.
 : @dc l8590008492
 v/option/sliceStep/scanDoubleMustache dcs/src u64/openPos
-    const u64/exprStart wrapAdd /openPos u64:2.
-    const u64/n len /src.
+    immu u64/exprStart wrapAdd /openPos u64:2.
+    immu u64/n len /src.
     let u64/scan /exprStart.
     while lt /scan /n
-        const dc/c0 get? /src /scan.
-        const dc/c1 get? /src wrapAdd /scan u64:1.
+        immu dc/c0 get? /src /scan.
+        immu dc/c1 get? /src wrapAdd /scan u64:1.
         if
             and
                 eq u128FromDc /c0 } u128:125
@@ -530,7 +530,7 @@ v/option/sliceStep/scanDoubleMustache dcs/src u64/openPos
 : @dc l8590008493
 pub v/tokStepRes/scanTemplateOrRawBlock dcs/src lexCur/startCur
         u64/bodyPos b/isRawDc
-    const u64/n len /src.
+    immu u64/n len /src.
     let buf/interpPiece/pieces bufNew interpPiece: u64:4.
     let u64/i /bodyPos.
     let b/closed false.
@@ -538,8 +538,8 @@ pub v/tokStepRes/scanTemplateOrRawBlock dcs/src lexCur/startCur
         match get /src /i
             case none: set /i /n.
             case some dc/ch:
-                const u128/u0 u128FromDc /ch.
-                const u128/u1
+                immu u128/u0 u128FromDc /ch.
+                immu u128/u1
                     match get /src wrapAdd /i u64:1
                         case some dc/c1: u128FromDc /c1.
                         case none: u128:0.
@@ -566,14 +566,14 @@ pub v/tokStepRes/scanTemplateOrRawBlock dcs/src lexCur/startCur
                                 bufPush /pieces
                                     interpPiece:lit field /lr chars:.
                             set /i field /lr nextPos:.
-    const l/interpPiece/ps bufFreeze /pieces.
+    immu l/interpPiece/ps bufFreeze /pieces.
     if not /closed
         return
             tokErrAt /src
                 /startCur
                 /n
                 em3DiagKind:unterminatedTemplate.
-    const tokKind/k
+    immu tokKind/k
         if /isRawDc
             tokKind:rawDcBlock /ps.
         else

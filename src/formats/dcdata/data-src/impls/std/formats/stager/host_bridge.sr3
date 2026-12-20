@@ -156,11 +156,11 @@ pub v/tup: l/u64 l/l/tup: l/u8 u64 l/u8 } }/bridgeLintSource
 : @dc l8590017935
 pub v/tup: b l/u8 }/bridgeFormatModuleDcTokens l/u8/dctfBytes b/isSr
         b/strict
-    const l/dc/tokens
+    immu l/dc/tokens
         match dctfBytesToTokens /dctfBytes
             case some l/dc/ts: /ts.
             case none: return tupNew: false b"invalidEncoding" }.
-    const srModule/m
+    immu srModule/m
         match decodeModuleFromDcTokens /tokens
             case ok srModule/mv: /mv.
             case err error/e:
@@ -179,11 +179,11 @@ pub v/tup: b l/u8 }/bridgeFormatModuleDcTokens l/u8/dctfBytes b/isSr
 : `.sl3` (`isSr = false`) or `.sr3` (`isSr = true`).
 : @dc l8590017936
 pub v/tup: b l/u8 }/bridgeFormatTopDeclDcTokens l/u8/dctfBytes b/isSr
-    const l/dc/tokens
+    immu l/dc/tokens
         match dctfBytesToTokens /dctfBytes
             case some l/dc/ts: /ts.
             case none: return tupNew: false b"invalidEncoding" }.
-    const srTopDecl/td
+    immu srTopDecl/td
         match decodeTopDeclAtLine /tokens u64:1
             case ok srTopDecl/v: /v.
             case err error/e:
@@ -200,22 +200,22 @@ pub v/tup: b l/u8 }/bridgeFormatTopDeclDcTokens l/u8/dctfBytes b/isSr
 pub v/tup: b l/u8 }/bridgeFormatRoutineDecompDcTokens l/u8/dctfBytes
         l/u8/nameUtf8 b/isPub b/pubDcSyntax l/u8/optDcDctf
         b/forceStager
-    const l/dc/tokens
+    immu l/dc/tokens
         match dctfBytesToTokens /dctfBytes
             case some l/dc/ts: /ts.
             case none: return tupNew: false b"invalidEncoding" }.
-    const s/name
+    immu s/name
         match dctfBytesToS /nameUtf8
             case some s/n: /n.
             case none: return tupNew: false b"invalidEncoding" }.
-    const option/dc/dcOpt
+    immu option/dc/dcOpt
         if eq len /optDcDctf } u64:0
             option/dc:none.
         else
             match dctfBytesToTokens /optDcDctf
                 case some l/dc/ds: get /ds u64:0.
                 case none: return tupNew: false b"invalidEncoding" }.
-    const srAnonRoutine/ar
+    immu srAnonRoutine/ar
         match decodeAnonRoutineAtLine /tokens u64:1
             case ok srAnonRoutine/v: /v.
             case err error/e:
@@ -223,7 +223,7 @@ pub v/tup: b l/u8 }/bridgeFormatRoutineDecompDcTokens l/u8/dctfBytes
     let buf/srExpr/bbuf bufNew srExpr: len field /ar bodyBox:.
     foreach srExpr/be: field /ar bodyBox:
         bufPush /bbuf restoreOuterSelfRefsInExpr /be /name.
-    const srTopDecl/td
+    immu srTopDecl/td
         srTopDecl:routine
             structNew srRoutineDecl:
                 commentsBefore: l/srComment: }
@@ -248,11 +248,11 @@ pub v/tup: b l/u8 }/bridgeFormatRoutineDecompDcTokens l/u8/dctfBytes
 : `(ok, reencodedDctfListOrEmpty)`.
 : @dc l8590017938
 pub v/tup: b l/l/u8 }/bridgeRoundtripModulesDcTokens l/u8/dctfBytes
-    const l/dc/tokens
+    immu l/dc/tokens
         match dctfBytesToTokens /dctfBytes
             case some l/dc/ts: /ts.
             case none: return tupNew: false l/l/u8: } }.
-    const l/srModule/mods
+    immu l/srModule/mods
         match decodeModulesFromDcTokens /tokens
             case ok l/srModule/ms: /ms.
             case err error/_e: return tupNew: false l/l/u8: } }.
@@ -266,11 +266,11 @@ pub v/tup: b l/l/u8 }/bridgeRoundtripModulesDcTokens l/u8/dctfBytes
 : Decodes and re-encodes a standalone `Dc 2206..2207` test suite.
 : @dc l8590017939
 pub v/tup: b l/u8 }/bridgeRoundtripTestSuiteDcTokens l/u8/dctfBytes
-    const l/dc/tokens
+    immu l/dc/tokens
         match dctfBytesToTokens /dctfBytes
             case some l/dc/ts: /ts.
             case none: return tupNew: false b"invalidEncoding" }.
-    const l/srTestBlock/tbs
+    immu l/srTestBlock/tbs
         match decodeTestSuiteAtLine /tokens u64:1
             case ok l/srTestBlock/v: /v.
             case err error/e:
@@ -285,21 +285,21 @@ pub v/tup: b l/u8 }/bridgeRoundtripTestSuiteDcTokens l/u8/dctfBytes
 : outOrErrUtf8)`.
 : @dc l8590017940
 pub v/tup: b l/u8 }/bridgeFormatSource l/u8/sourceUtf8 b/isSr b/strict
-    const s/src
+    immu s/src
         match dctfBytesToS /sourceUtf8
             case some s/v: /v.
             case none:
                 return tupNew: false b"Invalid UTF-8 source bytes" }.
-    const vParsedModRes/pm
+    immu vParsedModRes/pm
         if /isSr
             parseSr3SourceToModule /src.
         else
             parseSl3SourceToModule /src.
-    const srModule/m
+    immu srModule/m
         match /pm
             case ok srModule/mv: /mv.
             case err s/e: return tupNew: false sToDctfBytes /e } }.
-    const result/s/fres
+    immu result/s/fres
         if /isSr
             if /strict
                 formatModuleToSr3Strict /m.
@@ -323,12 +323,12 @@ pub v/tup: b l/u8 }/bridgeFormatSource l/u8/sourceUtf8 b/isSr b/strict
 : @dc l8590017941
 pub v/tup: b l/u8 }/bridgeParseSourceToModuleDcTokens l/u8/sourceUtf8
         b/isSr
-    const s/src
+    immu s/src
         match dctfBytesToS /sourceUtf8
             case some s/v: /v.
             case none:
                 return tupNew: false b"Invalid UTF-8 source bytes" }.
-    const vParsedModRes/pm
+    immu vParsedModRes/pm
         if /isSr
             parseSr3SourceToModule /src.
         else
@@ -347,7 +347,7 @@ pub v/tup: b l/u8 }/bridgeParseSourceToModuleDcTokens l/u8/sourceUtf8
 : @dc l8590017942
 pub v/tup: b l/u8 l/u64 l/u8 }/bridgeParseSr3WithDeclLines
         l/u8/sourceBytes
-    const tup: b l/dc l/u64 l/u8 }/res
+    immu tup: b l/dc l/u64 l/u8 }/res
         tryParseSr3WithDeclLines /sourceBytes.
     if not field /res u32:0
         return tupNew: false b"" l/u64: } field /res u32:3 } }.
@@ -389,7 +389,7 @@ v/tup: b l/srWorkspaceInput l/u8 }/decodeWorkspaceInputs
     let buf/srWorkspaceInput/ibuf
         bufNew srWorkspaceInput: len /rawInputs.
     foreach tup: b l/u8 l/u8 }/ri: /rawInputs
-        const option/s/pathOpt
+        immu option/s/pathOpt
             if not field /ri u32:0
                 option/s:none.
             else
@@ -401,7 +401,7 @@ v/tup: b l/srWorkspaceInput l/u8 }/decodeWorkspaceInputs
                                 false l/srWorkspaceInput: }
                                 b"Invalid UTF-8 module path"
                             }.
-        const s/src
+        immu s/src
             match dctfBytesToS field /ri u32:2
                 case some s/s: /s.
                 case none:
@@ -422,7 +422,7 @@ v/tup: b l/srWorkspaceInput l/u8 }/decodeWorkspaceInputs
 : @dc l8590017946
 pub v/tup: b l/u8 }/bridgeValidateWorkspace
         l/tup: b l/u8 l/u8 }/rawInputs b/defaultIsStageR
-    const tup: b l/srWorkspaceInput l/u8 }/di
+    immu tup: b l/srWorkspaceInput l/u8 }/di
         decodeWorkspaceInputs /rawInputs.
     if not field /di u32:0
         return tupNew: false field /di u32:2 } }.
@@ -441,17 +441,17 @@ pub v/tup: b l/u8 }/bridgeValidateOrderedModules
     let buf/tup: b srModule l/dc }/obuf
         bufNew tup: b srModule l/dc }: len /rawOrdered.
     foreach tup: b l/u8 l/u8 }/ro: /rawOrdered
-        const l/dc/mtoks
+        immu l/dc/mtoks
             match dctfBytesToTokens field /ro u32:1
                 case some l/dc/ts: /ts.
                 case none:
                     return tupNew: false b"Invalid module DcTF" }.
-        const srModule/m
+        immu srModule/m
             match decodeModuleFromDcTokens /mtoks
                 case ok srModule/mv: /mv.
                 case err error/e:
                     return tupNew: false errorToBytes /e } }.
-        const l/dc/rtoks
+        immu l/dc/rtoks
             match dctfBytesToTokens field /ro u32:2
                 case some l/dc/ts: /ts.
                 case none:
@@ -468,7 +468,7 @@ v/option/u128/parseDecU128Ascii l/u8/ascii
     let u128/acc u128:0.
     foreach u8/b: /ascii
         if or lt /b u8:48 } gt /b u8:57 } } return option/u128:none.
-        const u128/dig conv u128: wrapSub /b u8:48.
+        immu u128/dig conv u128: wrapSub /b u8:48.
         match mul /acc u128:10
             case err error/_e: return option/u128:none.
             case ok u128/p:
@@ -482,7 +482,7 @@ v/option/u128/parseDecU128Ascii l/u8/ascii
 : @dc l8590017949
 pub v/tup: b l/u8 }/bridgeInsertDcDirectives l/u8/originalUtf8
         l/tup: u64 l/u8 }/rawInsertions
-    const s/orig
+    immu s/orig
         match dctfBytesToS /originalUtf8
             case some s/s: /s.
             case none:
@@ -512,7 +512,7 @@ pub v/tup: b l/tup: u64 u64 l/u8 l/u8 } l/u8 }/bridgeScanUnassigned
         bufNew tup: b l/u8 l/u8 }: len /fileInputs.
     let buf/s/pbuf bufNew s: len /fileInputs.
     foreach tup: l/u8 l/u8 }/fi: /fileInputs
-        const s/p
+        immu s/p
             match dctfBytesToS field /fi u32:0
                 case some s/ps: /ps.
                 case none:
@@ -524,7 +524,7 @@ pub v/tup: b l/tup: u64 u64 l/u8 l/u8 } l/u8 }/bridgeScanUnassigned
         bufPush /pbuf /p.
         bufPush /rawBuf
             tupNew: true field /fi u32:0 } field /fi u32:1 } }.
-    const tup: b l/srWorkspaceInput l/u8 }/di
+    immu tup: b l/srWorkspaceInput l/u8 }/di
         decodeWorkspaceInputs bufFreeze /rawBuf.
     if not field /di u32:0
         return
@@ -532,7 +532,7 @@ pub v/tup: b l/tup: u64 u64 l/u8 l/u8 } l/u8 }/bridgeScanUnassigned
                 false l/tup: u64 u64 l/u8 l/u8 }: }
                 field /di u32:2
             }.
-    const srValidatedWorkspace/ws
+    immu srValidatedWorkspace/ws
         match
             parseAndValidateWorkspaceWithDialect
                 field /di u32:1
@@ -577,7 +577,7 @@ pub v/tup: b l/l/l/u8 l/u8 }/bridgeCompileArtifacts
         bufNew tup: b l/u8 l/u8 }: len /fileInputs.
     let buf/s/pbuf bufNew s: len /fileInputs.
     foreach tup: l/u8 l/u8 }/fi: /fileInputs
-        const s/p
+        immu s/p
             match dctfBytesToS field /fi u32:0
                 case some s/ps: /ps.
                 case none:
@@ -588,11 +588,11 @@ pub v/tup: b l/l/l/u8 l/u8 }/bridgeCompileArtifacts
         bufPush /pbuf /p.
         bufPush /rawBuf
             tupNew: true field /fi u32:0 } field /fi u32:1 } }.
-    const tup: b l/srWorkspaceInput l/u8 }/di
+    immu tup: b l/srWorkspaceInput l/u8 }/di
         decodeWorkspaceInputs bufFreeze /rawBuf.
     if not field /di u32:0
         return tupNew: false l/l/l/u8: } field /di u32:2 } }.
-    const srValidatedWorkspace/ws
+    immu srValidatedWorkspace/ws
         match
             parseAndValidateWorkspaceWithDialect
                 field /di u32:1
@@ -605,28 +605,28 @@ pub v/tup: b l/l/l/u8 l/u8 }/bridgeCompileArtifacts
         case ok l/srCompiledDeclArtifact/arts:
             let buf/l/l/u8/out bufNew l/l/u8: len /arts.
             foreach srCompiledDeclArtifact/a: /arts
-                const u8/f0 if field /a isPub: } u8:1 u8:0.
-                const u8/f1
+                immu u8/f0 if field /a isPub: } u8:1 u8:0.
+                immu u8/f1
                     bitOr /f0 if field /a pubDcSyntax: } u8:2 u8:0.
-                const u8/f2
+                immu u8/f2
                     bitOr /f1 if field /a isRoutine: } u8:4 u8:0.
-                const u8/f3
+                immu u8/f3
                     bitOr /f2
                         if isSome field /a docDescription:
                             u8:8.
                         else
                             u8:0.
-                const u8/flags
+                immu u8/flags
                     bitOr /f3
                         if isSome field /a testSuiteTokens:
                             u8:16.
                         else
                             u8:0.
-                const l/u8/docBytes
+                immu l/u8/docBytes
                     match field /a docDescription:
                         case some s/ds: sToDctfBytes /ds.
                         case none: b"".
-                const l/u8/suiteBytes
+                immu l/u8/suiteBytes
                     match field /a testSuiteTokens:
                         case some l/dc/st: tokensToDctfBytes /st.
                         case none: b"".
@@ -654,9 +654,9 @@ v/b/checkHostBridgeSelfTest
     test
         in
         out true
-    const tup: b l/u8 }/nr bridgeNormalizeSr3 b"add? //x u32:1./n".
+    immu tup: b l/u8 }/nr bridgeNormalizeSr3 b"add? //x u32:1./n".
     if not field /nr u32:0 } } return false.
-    const tup: l/u64 l/l/tup: l/u8 u64 l/u8 } }/lr
+    immu tup: l/u64 l/l/tup: l/u8 u64 l/u8 } }/lr
         bridgeLintSource u8:1
             b"demo//hb.sr3"
             concat
@@ -666,7 +666,7 @@ v/b/checkHostBridgeSelfTest
         case some l/tup: l/u8 u64 l/u8 }/vs:
             if gt len /vs } u64:0 } return false.
         case none: return false.
-    const tup: b l/u8 }/vr
+    immu tup: b l/u8 }/vr
         bridgeValidateWorkspace
             l/tup: b l/u8 l/u8 }:
                 tupNew:

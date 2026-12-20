@@ -75,7 +75,7 @@ pub v/srState/restoreSrOpenCalls srState/st l/u64/saved
 : @dc l8590017638
 pub v/l/dcVal/wrapPropagateTokens l/dcVal/exprToks u64/propCount
     if eq /propCount u64:0 } return /exprToks.
-    const buf/dcVal/out bufNew dcVal: add len /exprToks } /propCount.
+    immu buf/dcVal/out bufNew dcVal: add len /exprToks } /propCount.
     let u64/i u64:0.
     while lt /i /propCount
         bufPush /out /dcPropagateOp.
@@ -90,7 +90,7 @@ pub v/l/dcVal/wrapPropagateTokens l/dcVal/exprToks u64/propCount
 pub v/tup: b srState l/u8 }/ensureSrOpenBeforeOperand l/lexTok/tokens
         srState/st u64/headLine u64/headCol u64/contThresh l/u8/opName
         l/u8/opDesc
-    const tup: b u8 u64 l/u8 }/cl
+    immu tup: b u8 u64 l/u8 }/cl
         peekCallClose /tokens
             field /st u32:0
             /headLine
@@ -124,7 +124,7 @@ pub v/tup: b srState l/u8 }/ensureSrOpenBeforeOperand l/lexTok/tokens
 : @dc l8590017640
 pub v/tup: b srState l/u8 }/finishSrFixedCall l/lexTok/tokens
         srState/st u64/headLine u64/headCol u64/contThresh l/u8/opName
-    const tup: b u8 u64 l/u8 }/cl
+    immu tup: b u8 u64 l/u8 }/cl
         peekCallClose /tokens
             field /st u32:0
             /headLine
@@ -138,20 +138,20 @@ pub v/tup: b srState l/u8 }/finishSrFixedCall l/lexTok/tokens
                 with /st u32:0 field /cl u32:2
                 field /cl u32:3
             }.
-    const u8/stCode field /cl u32:1.
-    const u64/nextPos field /cl u32:2.
+    immu u8/stCode field /cl u32:1.
+    immu u64/nextPos field /cl u32:2.
     if eq /stCode u8:2
         return
             tupNew: true setSrPosAndBlock /st /nextPos false } b"" }.
     if eq /stCode u8:1
         return tupNew: true with /st u32:0 /nextPos } b"" }.
-    const tup: b u64 }/pk peekSkipCommentsIdx /tokens /nextPos.
-    const u64/el
+    immu tup: b u64 }/pk peekSkipCommentsIdx /tokens /nextPos.
+    immu u64/el
         if field /pk u32:0
             field get /tokens field /pk u32:1 } } u32:5.
         else
             /headLine.
-    const u64/ec
+    immu u64/ec
         if field /pk u32:0
             field get /tokens field /pk u32:1 } } u32:6.
         else
@@ -175,14 +175,14 @@ pub v/tup: b srState l/u8 }/finishSrFixedCall l/lexTok/tokens
 : @dc l8590017641
 pub v/tup: b u8 u64 u64 l/u8 }/peekSrElifOrElse l/lexTok/tokens
         u64/pos u64/expectedCol
-    const tup: u8 u64 u64 u64 }/nx
+    immu tup: u8 u64 u64 u64 }/nx
         peekElifOrElse /tokens /pos /expectedCol true.
-    const u8/k field /nx u32:0.
-    const u64/ln field /nx u32:1.
-    const u64/cl field /nx u32:2.
-    const u64/props field /nx u32:3.
+    immu u8/k field /nx u32:0.
+    immu u64/ln field /nx u32:1.
+    immu u64/cl field /nx u32:2.
+    immu u64/props field /nx u32:3.
     if and gt /k u8:0 } gt /props u64:0
-        const l/u8/kw if eq /k u8:1 } b"elif" b"else".
+        immu l/u8/kw if eq /k u8:1 } b"elif" b"else".
         return
             tupNew:
                 false /k /ln /cl
@@ -204,7 +204,7 @@ pub v/tup: b u8 u64 u64 l/u8 }/peekSrElifOrElse l/lexTok/tokens
 : @dc l8590017642
 pub v/tup: b b l/dcVal u64 l/u8 }/parseSr3FieldSelector
         l/lexTok/tokens u64/pos u64/opLine u64/opCol l/u8/opName
-    const tup: b l/dcVal b dcVal u64 l/u8 }/pc
+    immu tup: b l/dcVal b dcVal u64 l/u8 }/pc
         consumeCommentsIndentedPast /tokens /pos u64:0 false.
     if not field /pc u32:0
         return
@@ -213,7 +213,7 @@ pub v/tup: b b l/dcVal u64 l/u8 }/parseSr3FieldSelector
                 field /pc u32:4
                 field /pc u32:5
             }.
-    const u64/p0 field /pc u32:4.
+    immu u64/p0 field /pc u32:4.
     if ge /p0 len /tokens
         return
             tupNew:
@@ -228,7 +228,7 @@ pub v/tup: b b l/dcVal u64 l/u8 }/parseSr3FieldSelector
                         fmtSpan /opLine /opCol
                     }
             }.
-    const lexTok/nt get /tokens /p0.
+    immu lexTok/nt get /tokens /p0.
     if ne field /nt u32:0 } /tokWord
         return
             tupNew:
@@ -243,9 +243,9 @@ pub v/tup: b b l/dcVal u64 l/u8 }/parseSr3FieldSelector
                         fmtSpan field /nt u32:5 } field /nt u32:6
                     }
             }.
-    const l/u8/w field /nt u32:1.
+    immu l/u8/w field /nt u32:1.
     if and ge len /w } u64:4 } eq slice /w u64:0 u64:4 } b"u32:"
-        const tup: b l/dcVal u64 l/u8 }/sl
+        immu tup: b l/dcVal u64 l/u8 }/sl
             parseU32SlotIndex /tokens /p0 /opLine /opCol /opName.
         return
             tupNew:
@@ -255,7 +255,7 @@ pub v/tup: b b l/dcVal u64 l/u8 }/parseSr3FieldSelector
                 field /sl u32:2
                 field /sl u32:3
             }.
-    const tup: b l/u8 }/ss stripSuffixBytes /w b":".
+    immu tup: b l/u8 }/ss stripSuffixBytes /w b":".
     if not field /ss u32:0
         return
             tupNew:
@@ -269,8 +269,8 @@ pub v/tup: b b l/dcVal u64 l/u8 }/parseSr3FieldSelector
                         b" (write '" /w b":')"
                     }
             }.
-    const l/u8/fname field /ss u32:1.
-    const l/u8/idErr
+    immu l/u8/fname field /ss u32:1.
+    immu l/u8/idErr
         checkValidIdent /fname
             field /nt u32:5
             field /nt u32:6
