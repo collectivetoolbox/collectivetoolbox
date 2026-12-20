@@ -87,7 +87,6 @@ const STAGE1_STDLIB_REL_PATHS: &[&str] = &[
     "stage_1_impls/std/dc_val.sl3",
     "stage_1_impls/std/dc.generated.sl3",
     "stage_1_impls/std/format.generated.sl3",
-    "stage_1_impls/std/wasm.generated.sl3",
     "stage_1_impls/std/dctf.sl3",
     "stage_1_impls/std/dcs.sl3",
     "stage_1_impls/std/dcmst.sl3",
@@ -578,13 +577,13 @@ pub(crate) fn lower_ordered_modules_to_stagel3(
         }
 
         // Precompute Stage 1 stdlib carrier-type pure `.sl3` node indices
-        // (excluding generated constant tables `std/dc`, `std/format`, `std/wasm`, and
-        // `stager3_to_stagel3` unless explicitly depended upon via `use` / `dc/`).
+        // (excluding generated constant tables `std/dc`, `std/format`, and `stager3_to_stagel3`
+        // unless explicitly depended upon via `use` / `dc/`).
         let stdlib_ns_set: HashSet<&str> = stdlib
             .modules
             .iter()
             .map(|(k, _, _)| k.as_str())
-            .filter(|&k| k != "std/dc" && k != "std/format" && k != "std/wasm")
+            .filter(|&k| k != "std/dc" && k != "std/format")
             .collect();
         let mut base_stdlib_nodes: HashSet<usize> = HashSet::new();
         for (idx, (_, is_sr, ns_opt, _)) in nodes.iter().enumerate() {

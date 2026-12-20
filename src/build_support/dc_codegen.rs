@@ -19,8 +19,7 @@ with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 //! Build-time code generator for `src/formats/dcdata/dc.generated.rs`,
 //! `src/formats/dcdata/data-src/stage_1_impls/std/dc.generated.sl3`,
-//! `src/formats/dcdata/data-src/stage_1_impls/std/format.generated.sl3`,
-//! `src/formats/dcdata/data-src/stage_1_impls/std/wasm.generated.sl3`, and
+//! `src/formats/dcdata/data-src/stage_1_impls/std/format.generated.sl3`, and
 //! `src/formats/dcdata/syntax/role.generated.rs` from the system graph in
 //! `assets/data/graph/`.
 
@@ -44,6 +43,7 @@ use std::path::Path;
 struct DcConstRecord {
     short_id: u32,
     ident: String,
+    stagel_name_override: Option<String>,
     name: String,
     description: String,
 }
@@ -197,6 +197,7 @@ fn collect_dc_const_records(
         records.push(DcConstRecord {
             short_id,
             ident,
+            stagel_name_override: None,
             name,
             description,
         });
@@ -286,6 +287,7 @@ fn collect_pending_csv_dc_const_records(
             records.push(DcConstRecord {
                 short_id,
                 ident,
+                stagel_name_override: None,
                 name,
                 description,
             });
@@ -525,7 +527,7 @@ fn format_stagel_dc_code_from_records(
 
     for rec in records {
         out.push('\n');
-        let const_name = to_stagel_dc_const_name(&rec.ident);
+        let const_name = wasm_stagel::record_stagel_const_name(rec);
         let doc_base = if rec.description.is_empty() {
             &rec.name
         } else {
@@ -575,7 +577,7 @@ fn format_stagel_dc_code_from_records(
 pub fn generate_stagel_dc_code_from_index(
     index: &BuildGraphIndex,
 ) -> Result<String> {
-    let records = collect_dc_const_records(index)?;
+    let records = wasm_stagel::collect_stagel_dc_const_records(index)?;
     let export_ids = index.stagel_namespace_export_ids(&["std", "dc"])?;
     format_stagel_dc_code_from_records(&records, &export_ids)
 }
@@ -600,7 +602,7 @@ pub fn generate_stagel_dc_code_with_pending_csv(
     graph_dir: &Path,
 ) -> Result<String> {
     let index = BuildGraphIndex::from_graph_dir(graph_dir)?;
-    let mut records = collect_dc_const_records(&index)?;
+    let mut records = wasm_stagel::collect_stagel_dc_const_records(&index)?;
     if let Ok(repo_root) = crate::find_repository_root_from(graph_dir) {
         let categories_dir = repo_root
             .join("src")
@@ -609,6 +611,10 @@ pub fn generate_stagel_dc_code_with_pending_csv(
             .join("data-src")
             .join("categories");
         collect_pending_csv_dc_const_records(&categories_dir, &mut records)?;
+        wasm_stagel::append_pending_csv_wasm_dc_const_records(
+            &categories_dir,
+            &mut records,
+        )?;
     }
     let export_ids = index.stagel_namespace_export_ids(&["std", "dc"])?;
     format_stagel_dc_code_from_records(&records, &export_ids)
@@ -703,7 +709,7 @@ pub fn generate_stagel_dc_file_with_pending_csv_from_index(
         .join("std")
         .join("dc.generated.sl3");
 
-    let mut records = collect_dc_const_records(index)?;
+    let mut records = wasm_stagel::collect_stagel_dc_const_records(index)?;
     let categories_dir = repo_root
         .join("src")
         .join("formats")
@@ -711,6 +717,10 @@ pub fn generate_stagel_dc_file_with_pending_csv_from_index(
         .join("data-src")
         .join("categories");
     collect_pending_csv_dc_const_records(&categories_dir, &mut records)?;
+    wasm_stagel::append_pending_csv_wasm_dc_const_records(
+        &categories_dir,
+        &mut records,
+    )?;
     let export_ids = index.stagel_namespace_export_ids(&["std", "dc"])?;
     let code = format_stagel_dc_code_from_records(&records, &export_ids)?;
 
@@ -1673,13 +1683,22 @@ mod tests {
     fn test_generate_stagel_dc_code_succeeds_and_wraps_70_cols() {
         let index = shared_test_graph_index();
         let export_ids = index.stagel_namespace_export_ids(&["std", "dc"]).unwrap();
-        let records = collect_dc_const_records(index).unwrap();
-        assert_eq!(
-            export_ids.len(),
-            records.len(),
+        let ident_records = collect_dc_const_records(index).unwrap();
+        assert!(
+            export_ids.len() >= ident_records.len(),
             "All std/dc @ident constants must resolve their allocated : @dc l<id> entity IDs from BuildGraphIndex"
         );
+        for rec in &ident_records {
+            let cname = to_stagel_dc_const_name(&rec.ident);
+            assert!(
+                export_ids.contains_key(&cname),
+                "Missing std/dc : @dc export entity ID for @ident constant {cname}"
+            );
+        }
         assert_eq!(export_ids.get("dcRange").copied(), Some(8_590_029_676));
+        let stagel_records =
+            wasm_stagel::collect_stagel_dc_const_records(index).unwrap();
+        assert_eq!(stagel_records.len(), ident_records.len() + 499);
         let code = generate_stagel_dc_code_from_index(index).unwrap();
         assert!(code.contains("ns std/dc.\n"));
         assert!(code.contains(": @dc l8590029676\n"));
@@ -1691,6 +1710,13 @@ mod tests {
         assert!(
             code.contains(
                 "pub dcVal/dcBeginLiteral structNew dcVal: u64:1114372 u64:0 }.\n"
+            )
+        );
+        assert!(code.contains("pub dcVal/dcWasmUnreachable"));
+        assert!(code.contains("pub dcVal/dcWasmI32Load8U"));
+        assert!(
+            code.contains(
+                "pub dcVal/dcWasmI32Const structNew dcVal: u64:1114824 u64:0 }.\n"
             )
         );
         for (line_idx, line) in code.lines().enumerate() {
@@ -1754,59 +1780,6 @@ mod tests {
             generate_stagel_dc_code(&graph_dir).unwrap(),
             generate_stagel_dc_code_with_pending_csv(&graph_dir).unwrap(),
             "Dc codegen with and without pending CSV overlay must be identical when CSVs and graph match"
-        );
-    }
-
-    #[test]
-    fn test_generate_stagel_wasm_code_succeeds_and_wraps_70_cols() {
-        let index = shared_test_graph_index();
-        let records = collect_wasm_const_records(index).unwrap();
-        assert_eq!(records.len(), 502);
-        let code = generate_stagel_wasm_code_from_index(index).unwrap();
-        assert!(code.contains("ns std/wasm.\n"));
-        assert!(code.contains("use std/dc_val: dcVal }.\n"));
-        assert!(
-            code.contains(
-                "pub dcVal/wasmUnreachable\n    structNew dcVal: u64:1114759 u64:0 }.\n"
-            )
-            || code.contains(
-                "pub dcVal/wasmUnreachable structNew dcVal: u64:1114759 u64:0 }.\n"
-            )
-        );
-        assert!(
-            code.contains(
-                "pub dcVal/wasmI32Load8U\n    structNew dcVal: u64:1114804 u64:0 }.\n"
-            )
-            || code.contains(
-                "pub dcVal/wasmI32Load8U structNew dcVal: u64:1114804 u64:0 }.\n"
-            )
-        );
-        assert!(
-            code.contains(
-                "pub dcVal/wasmI32Const structNew dcVal: u64:1114824 u64:0 }.\n"
-            )
-        );
-        for (line_idx, line) in code.lines().enumerate() {
-            assert!(
-                line.chars().count() <= 70,
-                "Generated wasm.generated.sl3 line {} exceeds 70 cols ({}): {line}",
-                line_idx + 1,
-                line.chars().count()
-            );
-            if !line.starts_with(':') && !line.starts_with("use ") {
-                assert!(
-                    !line.contains('_'),
-                    "Non-comment line {} contains underscore: {line}",
-                    line_idx + 1
-                );
-            }
-        }
-        let repo_root = crate::find_repository_root().unwrap();
-        let graph_dir = repo_root.join("assets").join("data").join("graph");
-        assert_eq!(
-            generate_stagel_wasm_code(&graph_dir).unwrap(),
-            generate_stagel_wasm_code_with_pending_csv(&graph_dir).unwrap(),
-            "WASM codegen with and without pending CSV overlay must be identical when CSVs and graph match"
         );
     }
 

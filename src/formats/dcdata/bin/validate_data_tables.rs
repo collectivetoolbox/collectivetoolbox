@@ -284,7 +284,7 @@ fn main() -> ExitCode {
                 return ExitCode::FAILURE;
             }
         };
-        let (dc_pre_res, fmt_pre_res, wasm_pre_res) = std::thread::scope(|scope| {
+        let (dc_pre_res, fmt_pre_res) = std::thread::scope(|scope| {
             let h_dc = scope.spawn(|| {
                 ctb_build_support::dc_codegen::generate_stagel_dc_file_with_pending_csv_from_index(
                     &repo_root,
@@ -297,13 +297,7 @@ fn main() -> ExitCode {
                     &pre_index,
                 )
             });
-            let h_wasm = scope.spawn(|| {
-                ctb_build_support::dc_codegen::generate_stagel_wasm_file_with_pending_csv_from_index(
-                    &repo_root,
-                    &pre_index,
-                )
-            });
-            (h_dc.join(), h_fmt.join(), h_wasm.join())
+            (h_dc.join(), h_fmt.join())
         });
         match dc_pre_res {
             Ok(Ok(updated)) => {
@@ -343,27 +337,6 @@ fn main() -> ExitCode {
             Err(_) => {
                 eprintln!(
                     "Error: pre-assignment format.generated.sl3 worker thread panicked"
-                );
-                return ExitCode::FAILURE;
-            }
-        }
-        match wasm_pre_res {
-            Ok(Ok(updated)) => {
-                if updated {
-                    println!(
-                        "Refreshed stage_1_impls/std/wasm.generated.sl3 before @dc ID assignment."
-                    );
-                }
-            }
-            Ok(Err(e)) => {
-                eprintln!(
-                    "Error refreshing stage_1_impls/std/wasm.generated.sl3: {e}"
-                );
-                return ExitCode::FAILURE;
-            }
-            Err(_) => {
-                eprintln!(
-                    "Error: pre-assignment wasm.generated.sl3 worker thread panicked"
                 );
                 return ExitCode::FAILURE;
             }
@@ -450,7 +423,6 @@ fn main() -> ExitCode {
         dc_res,
         stagel_dc_res,
         stagel_fmt_res,
-        stagel_wasm_res,
         role_res,
         ext_res,
         enc_res,
@@ -477,12 +449,6 @@ fn main() -> ExitCode {
         });
         let h_stagel_fmt = scope.spawn(|| {
             ctb_build_support::dc_codegen::generate_stagel_format_file_from_index(
-                &repo_root,
-                &codegen_index,
-            )
-        });
-        let h_stagel_wasm = scope.spawn(|| {
-            ctb_build_support::dc_codegen::generate_stagel_wasm_file_from_index(
                 &repo_root,
                 &codegen_index,
             )
@@ -517,7 +483,6 @@ fn main() -> ExitCode {
             h_dc.join(),
             h_stagel_dc.join(),
             h_stagel_fmt.join(),
-            h_stagel_wasm.join(),
             h_role.join(),
             h_ext.join(),
             h_enc.join(),
@@ -565,11 +530,6 @@ fn main() -> ExitCode {
             "stage_1_impls/std/format.generated.sl3",
             stagel_fmt_res,
             "Successfully updated stage_1_impls/std/format.generated.sl3 from system graph.",
-        ),
-        (
-            "stage_1_impls/std/wasm.generated.sl3",
-            stagel_wasm_res,
-            "Successfully updated stage_1_impls/std/wasm.generated.sl3 from system graph.",
         ),
         (
             "dcdata/syntax/role.generated.rs",

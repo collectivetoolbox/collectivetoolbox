@@ -17,28 +17,18 @@ You should have received a copy of the GNU Affero General Public License along
 with this program.  If not, see <https://www.gnu.org/licenses/>.
 */
 
-//! Build-time code generator for
-//! `src/formats/dcdata/data-src/stage_1_impls/std/wasm.generated.sl3`
-//! (`ns std/wasm.`), exposing named `dcVal` / `dc` constants for every
-//! non-reserved WebAssembly instruction Document Character in `.WASM*` scripts.
+//! Appends non-reserved `.WASM*` WebAssembly instruction Document Character
+//! constants (`dcWasmUnreachable`, `dcWasmBlock`, `dcWasmI32Load8U`, ...) to
+//! `src/formats/dcdata/data-src/stage_1_impls/std/dc.generated.sl3` (`ns std/dc.`),
+//! deduplicating instructions that already declare a matching `@ident("Wasm...")`.
 
-use super::{
-    MAX_STAGEL_LINE_COLS, STAGEL_AGPL_HEADER, push_wrapped_stagel_comment,
-};
+use super::{DcConstRecord, to_stagel_dc_const_name};
 use crate::graph_index::BuildGraphIndex;
 use crate::shorthand::DcShorthand;
-use anyhow::{Context, Result, bail, ensure};
-use std::collections::{BTreeMap, HashSet};
+use anyhow::{Result, bail};
+use std::collections::HashMap;
 use std::fs;
 use std::path::Path;
-
-#[derive(Debug, Clone)]
-pub(super) struct WasmConstRecord {
-    pub(super) short_id: u32,
-    pub(super) const_name: String,
-    pub(super) name: String,
-    pub(super) description: String,
-}
 
 fn is_wasm_script_name(script: &str) -> bool {
     script == ".WASM" || script.starts_with(".WASM ")
@@ -46,20 +36,20 @@ fn is_wasm_script_name(script: &str) -> bool {
 
 /// Converts a canonical WebAssembly instruction Dc name (such as
 /// `"WASM i32.load8_u"` or `"WASM ref.test (ref null t)"`) into its
-/// underscore-free `camelCase` StageL 3 / StageR 3 `std/wasm` constant
-/// identifier (`wasmI32Load8U`, `wasmRefTestRefNullT`).
+/// underscore-free `camelCase` StageL 3 / StageR 3 `std/dc` constant
+/// identifier (`dcWasmI32Load8U`, `dcWasmRefTestRefNullT`).
 ///
 /// Returns `None` for non-instruction `.WASM` entries (such as
 /// `"Begin WASM program"` or `"WASM Reserved 0x06"`).
 #[must_use]
-pub fn to_stagel_wasm_const_name(canonical_name: &str) -> Option<String> {
+pub fn to_stagel_wasm_dc_const_name(canonical_name: &str) -> Option<String> {
     let mnemonic = canonical_name.trim().strip_prefix("WASM ")?;
     if mnemonic.starts_with("Reserved ") {
         return None;
     }
 
-    let mut out = String::with_capacity(mnemonic.len().saturating_add(4));
-    out.push_str("wasm");
+    let mut out = String::with_capacity(mnemonic.len().saturating_add(6));
+    out.push_str("dcWasm");
     let mut wrote_segment = false;
     for part in mnemonic.split(|c: char| !c.is_ascii_alphanumeric()) {
         if part.is_empty() {
@@ -77,15 +67,38 @@ pub fn to_stagel_wasm_const_name(canonical_name: &str) -> Option<String> {
     if wrote_segment { Some(out) } else { None }
 }
 
-pub(super) fn collect_wasm_const_records(
+pub(super) fn record_stagel_const_name(rec: &DcConstRecord) -> String {
+    if let Some(ref explicit) = rec.stagel_name_override {
+        explicit.clone()
+    } else {
+        to_stagel_dc_const_name(&rec.ident)
+    }
+}
+
+pub(super) fn collect_stagel_dc_const_records(
     index: &BuildGraphIndex,
-) -> Result<Vec<WasmConstRecord>> {
+) -> Result<Vec<DcConstRecord>> {
+    let mut records = super::collect_dc_const_records(index)?;
+    append_wasm_dc_const_records_from_index(index, &mut records)?;
+    Ok(records)
+}
+
+fn append_wasm_dc_const_records_from_index(
+    index: &BuildGraphIndex,
+    records: &mut Vec<DcConstRecord>,
+) -> Result<()> {
     let sh_name = index.require_ident("CanonicalName")?;
     let sh_desc = index.require_ident("Description")?;
 
-    let mut records = Vec::new();
-    let mut seen_stagel_ci = HashSet::new();
-    let mut seen_shorts = HashSet::new();
+    let mut seen_stagel_ci: HashMap<String, u32> = records
+        .iter()
+        .map(|r| {
+            (
+                record_stagel_const_name(r).to_ascii_lowercase(),
+                r.short_id,
+            )
+        })
+        .collect();
 
     for short_id in index.all_short_dc_ids()? {
         let subj = DcShorthand::Short(short_id);
@@ -101,17 +114,20 @@ pub(super) fn collect_wasm_const_records(
             .unwrap_or_default()
             .trim()
             .to_string();
-        let Some(const_name) = to_stagel_wasm_const_name(&name) else {
+        let Some(const_name) = to_stagel_wasm_dc_const_name(&name) else {
             continue;
         };
-        if !seen_stagel_ci.insert(const_name.to_ascii_lowercase()) {
+        let ci_key = const_name.to_ascii_lowercase();
+        if let Some(&existing_short) = seen_stagel_ci.get(&ci_key) {
+            if existing_short == short_id {
+                continue;
+            }
             bail!(
-                "Case-insensitive StageL std/wasm constant collision '{const_name}' on Dc {short_id}"
+                "Case-insensitive StageL std/dc WASM constant collision '{const_name}' between Dc {existing_short} and Dc {short_id}"
             );
         }
-        if !seen_shorts.insert(short_id) {
-            bail!("Duplicate WASM short ID {short_id} ({name})");
-        }
+        seen_stagel_ci.insert(ci_key, short_id);
+
         // Reason for fallback: Dcs without an explicit description default to empty string.
         let description = index
             .single_property_string(subj, sh_desc)
@@ -119,30 +135,39 @@ pub(super) fn collect_wasm_const_records(
             .trim()
             .to_string();
 
-        records.push(WasmConstRecord {
+        records.push(DcConstRecord {
             short_id,
-            const_name,
+            ident: String::new(),
+            stagel_name_override: Some(const_name),
             name,
             description,
         });
     }
 
-    records.sort_by_key(|r| r.short_id);
-    Ok(records)
+    records.sort_by(|a, b| {
+        a.short_id
+            .cmp(&b.short_id)
+            .then_with(|| a.stagel_name_override.is_some().cmp(&b.stagel_name_override.is_some()))
+            .then_with(|| record_stagel_const_name(a).cmp(&record_stagel_const_name(b)))
+    });
+    Ok(())
 }
 
-fn collect_pending_csv_wasm_const_records(
+pub(super) fn append_pending_csv_wasm_dc_const_records(
     categories_dir: &Path,
-    records: &mut Vec<WasmConstRecord>,
+    records: &mut Vec<DcConstRecord>,
 ) -> Result<()> {
     if !categories_dir.is_dir() {
         return Ok(());
     }
-    let mut seen_shorts: HashSet<u32> =
-        records.iter().map(|r| r.short_id).collect();
-    let mut seen_stagel_ci: HashSet<String> = records
+    let mut seen_stagel_ci: HashMap<String, u32> = records
         .iter()
-        .map(|r| r.const_name.to_ascii_lowercase())
+        .map(|r| {
+            (
+                record_stagel_const_name(r).to_ascii_lowercase(),
+                r.short_id,
+            )
+        })
         .collect();
 
     let mut entries: Vec<_> = fs::read_dir(categories_dir)?
@@ -180,281 +205,50 @@ fn collect_pending_csv_wasm_const_records(
                 .to_string();
             // Reason for fallback: CSV rows missing Name or Description default to empty string.
             let description = row.get(9).unwrap_or("").trim().to_string();
-            if seen_shorts.contains(&short_id) {
-                if let Some(existing) =
-                    records.iter_mut().find(|r| r.short_id == short_id)
+
+            let mut updated_override = false;
+            for existing in records.iter_mut() {
+                if existing.short_id == short_id
+                    && existing.stagel_name_override.is_some()
                 {
-                    if let Some(updated_const) =
-                        to_stagel_wasm_const_name(&name)
+                    if let Some(new_const) = to_stagel_wasm_dc_const_name(&name)
                     {
-                        existing.const_name = updated_const;
+                        existing.stagel_name_override = Some(new_const);
                     }
                     if !name.is_empty() {
-                        existing.name = name;
+                        existing.name.clone_from(&name);
                     }
-                    existing.description = description;
+                    existing.description.clone_from(&description);
+                    updated_override = true;
                 }
+            }
+            if updated_override {
                 continue;
             }
-            let Some(const_name) = to_stagel_wasm_const_name(&name) else {
+
+            let Some(const_name) = to_stagel_wasm_dc_const_name(&name) else {
                 continue;
             };
-            if !seen_stagel_ci.insert(const_name.to_ascii_lowercase()) {
+            let ci_key = const_name.to_ascii_lowercase();
+            if seen_stagel_ci.contains_key(&ci_key) {
                 continue;
             }
-            seen_shorts.insert(short_id);
-            records.push(WasmConstRecord {
+            seen_stagel_ci.insert(ci_key, short_id);
+            records.push(DcConstRecord {
                 short_id,
-                const_name,
+                ident: String::new(),
+                stagel_name_override: Some(const_name),
                 name,
                 description,
             });
         }
     }
 
-    records.sort_by_key(|r| r.short_id);
+    records.sort_by(|a, b| {
+        a.short_id
+            .cmp(&b.short_id)
+            .then_with(|| a.stagel_name_override.is_some().cmp(&b.stagel_name_override.is_some()))
+            .then_with(|| record_stagel_const_name(a).cmp(&record_stagel_const_name(b)))
+    });
     Ok(())
-}
-
-fn format_stagel_wasm_code_from_records(
-    records: &[WasmConstRecord],
-    export_ids: &BTreeMap<String, u128>,
-) -> Result<String> {
-    let mut out = String::new();
-    out.push_str(STAGEL_AGPL_HEADER);
-    out.push_str("\n\n");
-    out.push_str(
-        ": Generated WebAssembly Instruction (`dcVal` / `dc`) constants.\n",
-    );
-    out.push_str(
-        ": @generated by ctb-build-support::dc_codegen from the system graph.\n",
-    );
-    out.push_str(": Do not edit by hand.\n");
-    out.push_str("ns std/wasm.\n");
-    out.push_str("use std/dc_val: dcVal }.\n");
-
-    for rec in records {
-        out.push('\n');
-        let const_name = &rec.const_name;
-        let doc_base = if rec.description.is_empty() {
-            &rec.name
-        } else {
-            &rec.description
-        };
-        let comment = format!("{doc_base} (Dc {}).", rec.short_id);
-        push_wrapped_stagel_comment(&comment, &mut out);
-
-        if let Some(&entity_id) = export_ids.get(const_name) {
-            out.push_str(&format!(": @dc l{entity_id}\n"));
-        }
-
-        let gid = DcShorthand::Short(rec.short_id).to_global_id()?;
-        let head = format!("pub dcVal/{const_name}");
-        ensure!(
-            head.chars().count() <= MAX_STAGEL_LINE_COLS,
-            "StageL std/wasm constant header '{head}' exceeds {MAX_STAGEL_LINE_COLS} columns"
-        );
-        let val = format!("structNew dcVal: u64:{gid} u64:0 }}");
-        let single_cols = head
-            .chars()
-            .count()
-            .saturating_add(1)
-            .saturating_add(val.chars().count())
-            .saturating_add(1);
-        if single_cols <= MAX_STAGEL_LINE_COLS {
-            out.push_str(&head);
-            out.push(' ');
-            out.push_str(&val);
-            out.push_str(".\n");
-        } else {
-            out.push_str(&head);
-            out.push_str("\n    ");
-            out.push_str(&val);
-            out.push_str(".\n");
-        }
-    }
-
-    Ok(out)
-}
-
-/// Generates the contents of `stage_1_impls/std/wasm.generated.sl3` from a
-/// pre-built [`BuildGraphIndex`].
-///
-/// # Errors
-/// Returns an error if the graph is missing required ontology Dcs or contains
-/// colliding WASM instruction identifiers.
-pub fn generate_stagel_wasm_code_from_index(
-    index: &BuildGraphIndex,
-) -> Result<String> {
-    let records = collect_wasm_const_records(index)?;
-    let export_ids = index.stagel_namespace_export_ids(&["std", "wasm"])?;
-    format_stagel_wasm_code_from_records(&records, &export_ids)
-}
-
-/// Generates the contents of `stage_1_impls/std/wasm.generated.sl3` strictly
-/// from the active system graph in `graph_dir` (preserving all `: @dc l<id>`
-/// entity anchors).
-///
-/// # Errors
-/// Returns an error if `graph_dir` cannot be read or contains invalid data.
-pub fn generate_stagel_wasm_code(graph_dir: &Path) -> Result<String> {
-    let index = BuildGraphIndex::from_graph_dir(graph_dir)?;
-    generate_stagel_wasm_code_from_index(&index)
-}
-
-/// Generates the contents of `stage_1_impls/std/wasm.generated.sl3` from
-/// `graph_dir` plus any pending `.WASM*` entries in `categories/*.csv` so
-/// `validate-data-tables --write` allocates their `: @dc l<id>` entities in
-/// one pass.
-///
-/// # Errors
-/// Returns an error if reading `graph_dir` or `categories/*.csv` fails.
-pub fn generate_stagel_wasm_code_with_pending_csv(
-    graph_dir: &Path,
-) -> Result<String> {
-    let index = BuildGraphIndex::from_graph_dir(graph_dir)?;
-    let mut records = collect_wasm_const_records(&index)?;
-    if let Ok(repo_root) = crate::find_repository_root_from(graph_dir) {
-        let categories_dir = repo_root
-            .join("src")
-            .join("formats")
-            .join("dcdata")
-            .join("data-src")
-            .join("categories");
-        collect_pending_csv_wasm_const_records(&categories_dir, &mut records)?;
-    }
-    let export_ids = index.stagel_namespace_export_ids(&["std", "wasm"])?;
-    format_stagel_wasm_code_from_records(&records, &export_ids)
-}
-
-fn write_stagel_wasm_file_inner(
-    base_dir: &Path,
-    include_pending_csv: bool,
-) -> Result<bool> {
-    let repo_root = crate::find_repository_root_from(base_dir)?;
-    let graph_dir = repo_root.join("assets").join("data").join("graph");
-    let out_file = repo_root
-        .join("src")
-        .join("formats")
-        .join("dcdata")
-        .join("data-src")
-        .join("stage_1_impls")
-        .join("std")
-        .join("wasm.generated.sl3");
-
-    ensure!(
-        graph_dir.is_dir(),
-        "Could not locate system graph directory at {}",
-        graph_dir.display()
-    );
-
-    let code = if include_pending_csv {
-        generate_stagel_wasm_code_with_pending_csv(&graph_dir)?
-    } else {
-        generate_stagel_wasm_code(&graph_dir)?
-    };
-
-    if let Ok(existing) = fs::read_to_string(&out_file)
-        && existing == code
-    {
-        return Ok(false);
-    }
-
-    fs::write(&out_file, code)
-        .with_context(|| format!("Failed to write {}", out_file.display()))?;
-    Ok(true)
-}
-
-/// Generates `src/formats/dcdata/data-src/stage_1_impls/std/wasm.generated.sl3`
-/// from a preloaded [`BuildGraphIndex`] if its contents have changed.
-///
-/// # Errors
-/// Returns an error if generating code or writing the generated file fails.
-pub fn generate_stagel_wasm_file_from_index(
-    base_dir: &Path,
-    index: &BuildGraphIndex,
-) -> Result<bool> {
-    let repo_root = crate::find_repository_root_from(base_dir)?;
-    let out_file = repo_root
-        .join("src")
-        .join("formats")
-        .join("dcdata")
-        .join("data-src")
-        .join("stage_1_impls")
-        .join("std")
-        .join("wasm.generated.sl3");
-
-    let code = generate_stagel_wasm_code_from_index(index)?;
-
-    if let Ok(existing) = fs::read_to_string(&out_file)
-        && existing == code
-    {
-        return Ok(false);
-    }
-
-    fs::write(&out_file, code)
-        .with_context(|| format!("Failed to write {}", out_file.display()))?;
-    Ok(true)
-}
-
-/// Generates `src/formats/dcdata/data-src/stage_1_impls/std/wasm.generated.sl3`
-/// from a preloaded [`BuildGraphIndex`] plus pending `categories/*.csv`
-/// `.WASM*` instruction rows.
-///
-/// # Errors
-/// Returns an error if reading CSVs, generating code, or writing the file fails.
-pub fn generate_stagel_wasm_file_with_pending_csv_from_index(
-    base_dir: &Path,
-    index: &BuildGraphIndex,
-) -> Result<bool> {
-    let repo_root = crate::find_repository_root_from(base_dir)?;
-    let out_file = repo_root
-        .join("src")
-        .join("formats")
-        .join("dcdata")
-        .join("data-src")
-        .join("stage_1_impls")
-        .join("std")
-        .join("wasm.generated.sl3");
-
-    let mut records = collect_wasm_const_records(index)?;
-    let categories_dir = repo_root
-        .join("src")
-        .join("formats")
-        .join("dcdata")
-        .join("data-src")
-        .join("categories");
-    collect_pending_csv_wasm_const_records(&categories_dir, &mut records)?;
-    let export_ids = index.stagel_namespace_export_ids(&["std", "wasm"])?;
-    let code = format_stagel_wasm_code_from_records(&records, &export_ids)?;
-
-    if let Ok(existing) = fs::read_to_string(&out_file)
-        && existing == code
-    {
-        return Ok(false);
-    }
-
-    fs::write(&out_file, code)
-        .with_context(|| format!("Failed to write {}", out_file.display()))?;
-    Ok(true)
-}
-
-/// Generates `src/formats/dcdata/data-src/stage_1_impls/std/wasm.generated.sl3`
-/// from `assets/data/graph/` if its contents have changed.
-///
-/// # Errors
-/// Returns an error if reading the system graph or writing the generated file fails.
-pub fn generate_stagel_wasm_file(base_dir: &Path) -> Result<bool> {
-    write_stagel_wasm_file_inner(base_dir, false)
-}
-
-/// Generates `src/formats/dcdata/data-src/stage_1_impls/std/wasm.generated.sl3`
-/// from `assets/data/graph/` plus pending `categories/*.csv` `.WASM*` entries.
-///
-/// # Errors
-/// Returns an error if reading the system graph, reading CSVs, or writing fails.
-pub fn generate_stagel_wasm_file_with_pending_csv(
-    base_dir: &Path,
-) -> Result<bool> {
-    write_stagel_wasm_file_inner(base_dir, true)
 }
