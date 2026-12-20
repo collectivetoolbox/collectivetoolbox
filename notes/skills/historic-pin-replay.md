@@ -23,7 +23,7 @@ src/formats/dcstring/tests/fixtures/historic_pin_replay/
 ## Capturing & Verifying with `scripts/historic-pins/generate_replay_test_cases`
 
 1. **Add a probe if capturing a new commit epoch**:
-   - Edit `scripts/historic-pins/probes_recent.sh` (or `probes_early.sh` for pre-`be91a316e` commits) to define the case(s) for the commit's short SHA.
+   - Edit `scripts/historic-pins/probes_recent.sh` (or `probes_early.sh` for pre-`be91a316e` commits) to define the case(s) for the commit's short SHA. Try to choose things that are likely fragile, unique, or otherwise interesting to test.
 2. **Generate fixtures in an isolated clone**:
    ```bash
    ./scripts/historic-pins/generate_replay_test_cases --offline --commits <short_sha>
