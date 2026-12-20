@@ -380,7 +380,8 @@ immu u32 $evaluated = eval/<u32>(&snippet)?;
 # Evaluates a first-class `code` value directly via generalized `$doc(...)` call sugar.
 immu u32 $calledCodeVal = $snippet()?;
 
-// Because `f { ... }` is general sugar for `` f(`{ ... }) `` whenever `f` expects `code`, `t { ... }` is simply an ordinary localization `fn t(code &ast): s` call whose block enables non-restrictive Speakable mode:
+// Ordinary `f { ... }` / `~m { ... }` is sugar for `` f(`{ ... }) `` in the
+// current mode, while `t { ... }` is a built-in Speakable localization block:
 
 // Raku-style `rx { ... }` and `grammar` generalized across `s`/`dcs` (`<equiv>` & balanced-frame aware, lowered to `.Semantic:Pattern` `Dc 594` & `Dc 599`..`Dc 607`), `u8` (`l/u8`/`view`), `T` (`l/T`/`seq/<T>`), and graph `Node`s:
 let $hasDigits = "item-42" =~ rx { ^ <[a..z]>+ '-' <digit>+ $ };
