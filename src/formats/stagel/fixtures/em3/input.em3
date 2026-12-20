@@ -139,7 +139,7 @@ class DoubleFoo extends Foo {
 }.
 
 // Computed properties on `class` use explicit `pure`, infallible `prop` blocks (ordinary `get*()` methods never trigger without `()`, and omitting `set` makes a `prop` read-only).
-// Every binding declaration requires an explicit declarator (`const`, `let`, `dim`, `reconst`, `relet`) and noun sigil (`$`); rebinding/shadowing requires `relet` / `reconst`.
+// Every binding declaration requires an explicit declarator (`immu`, `let`, `const`, `dim`, `reimmu`, `relet`, `reconst`) and noun sigil (`$`); runtime-immutable uses `immu`/`reimmu` while `const`/`reconst` evaluates at compile time.
 let $doubledVal = new DoubleFoo(2).doubledVal;
 
 # Mutates a `Foo` in place via an explicit scoped `&mut` borrow (strict sigils everywhere: `&` reads `&`/`&mut` bindings, `&mut` writes/re-borrows; no `*` deref or `'a` lifetimes needed because borrows cannot be stored in types or returned).
@@ -212,7 +212,7 @@ v/s/formatGreeting2 = (s/name, b/upper): s => {
     "Hello, " . $name . "!"
 }.
 
-// Calling a function at the top level (in `: out s` routines/files, uncaptured `s` values append to the return stream, rolled back atomically on `err`; use `const _ = ...` to discard):
+// Calling a function at the top level (in `: out s` routines/files, uncaptured `s` values append to the return stream, rolled back atomically on `err`; use `immu _ = ...` to discard):
 
 formatGreeting("Some Name", false);
 
@@ -326,7 +326,7 @@ makeFile: if (!$writtenOnce) {
 }
 10: LET U32 $FIVE = 5_U32.
 
-// Note that making a file returns `result/<File, error>` (where `File` is typically backed by a data `Node` + directory link statements in the workspace graph): Code mode requires explicit `?` (auto-`?` is specific to `Shell` mode, such as `echo, a -> "example.txt"` or inside `shell { ... }` / `,,,`), while `Flexible` allows implicitly discarding the unwrapped `Ordinary` `File` value without `const _ = ...` (optionally warnable via lint; `Strict` requires `const _ = (...)?;`).
+// Note that making a file returns `result/<File, error>` (where `File` is typically backed by a data `Node` + directory link statements in the workspace graph): Code mode requires explicit `?` (auto-`?` is specific to `Shell` mode, such as `echo, a -> "example.txt"` or inside `shell { ... }` / `,,,`), while `Flexible` allows implicitly discarding the unwrapped `Ordinary` `File` value without `immu _ = ...` (optionally warnable via lint; `Strict` requires `immu _ = (...)?;`).
 (echo "a" -> "example.txt")?;
 
 // Creates an anonymous node in the current graph with no path via spaced postfix `:>` (`result/<Node, error>`, unwrapped via `:>?`):
@@ -339,7 +339,7 @@ ls
 echo' ("Back in code mode: " . $wholeFileParameter)
 echo `well-wish
 codemode
-    const s $fromCodeInShell = "scope-transparent";
+    immu s $fromCodeInShell = "scope-transparent";
 shellmode
 echo $fromCodeInShell
 '''
@@ -355,11 +355,11 @@ Let i32 var spokenFoo var spokenBar.
 
 # Hygienic compile-time `macro` (`code -> result/<code, error>`): expands before codegen with zero runtime cost; local `$started` inside `` `{ ... } `` cannot collide with caller bindings.
 macro repeatTwice(code $step): code throws error {
-    const l/code $pair = [$step, $step];
+    immu l/code $pair = [$step, $step];
     return `{
         do {
-            const bool $started = true;
-            const _ = $started;
+            immu bool $started = true;
+            immu _ = $started;
             ~...$pair
         }
     };
@@ -371,11 +371,11 @@ repeatTwice {
 };
 
 # First-class `code` value with typed data lifting (`~$counter` splices a typed `u32` literal frame; invoking built-in `sleep` is `pure`).
-const code $snippet = `{ sleep(0); ~$counter +? 40_u32 };
+immu code $snippet = `{ sleep(0); ~$counter +? 40_u32 };
 # Lexically isolated runtime `eval/<u32>` and generalized `$doc(...)` call sugar (cached by `(snapshot_pin, target_type, capability_mask, profile_lang, blake3(code_dcs))`; host graph lookups upper-bound `snapshot_pin` at the enclosing document's pin).
-const u32 $evaluated = eval/<u32>(&snippet)?;
+immu u32 $evaluated = eval/<u32>(&snippet)?;
 # Evaluates a first-class `code` value directly via generalized `$doc(...)` call sugar.
-const u32 $calledCodeVal = $snippet()?;
+immu u32 $calledCodeVal = $snippet()?;
 
 // Because `f { ... }` is general sugar for `` f(`{ ... }) `` whenever `f` expects `code`, `t { ... }` is simply an ordinary localization `fn t(code &ast): s` call whose block enables non-restrictive Speakable mode:
 
@@ -513,8 +513,8 @@ let $ieeeInfSample = ieeeDiv(1.0_f64, 0.0_f64);
 
 // Deterministic multi-core `parScope` (`spawn`/`join` & `l/ parallel from foreach` — pure `&`/`$` captures only, lowest-index error semantics, sequential WASM polyfill) vs. `Dc 2616` `std/sync` cross-job coordination (`Channel`, `OptimisticCell.update` recorded in `WasmTraceEvent::CapabilityInteraction`):
 let u32 $parLeft, u32 $parRight from parScope {
-    const $tA = spawn { DoubleFoo::double(10_u32) };
-    const $tB = spawn { DoubleFoo::double(20_u32) };
+    immu $tA = spawn { DoubleFoo::double(10_u32) };
+    immu $tB = spawn { DoubleFoo::double(20_u32) };
     [$tA.join(), $tB.join()]
 };
 let $parSquares = l/ parallel from? foreach (1_u32..=4_u32 as $k) {
@@ -583,10 +583,10 @@ v/l/u8/roundTripBytes l/u8/sep l/u8/input
     test splits and rejoins case preserving byte slices
         in b"//" b"Abc//def\x5c\n"
         out b"Abc//def\x5c\n"
-    const l/l/u8/parts explode l/u8/sep l/u8/input.
+    immu l/l/u8/parts explode l/u8/sep l/u8/input.
     implode l/u8/sep l/l/u8/parts.
 
-: Uninitialized let must be definitely assigned via set before any read; const
+: Uninitialized let must be definitely assigned via set before any read; immu
 : is immutable.
 v/result/u32/definiteInit b/pickFirst u32/a u32/b
     test initializes in both branches before reading
@@ -766,7 +766,7 @@ fn swapFirstTwo(u32[] &mut xs): void noalloc {
 # via `.clone()` (permitted on active `&mut` borrows), and recursive physical
 # backing detachment via `.deepCopy()` using PHP-style `[]` slice indexing.
 fn detachSmallWindow(u8[] &largeBuf): u8[] {
-    const u8[] $logicalShare = &largeBuf.copy();
+    immu u8[] $logicalShare = &largeBuf.copy();
     return match ($logicalShare[0..4]) {
         some($win) => $win.deepCopy(),
         none => b""
@@ -775,14 +775,14 @@ fn detachSmallWindow(u8[] &largeBuf): u8[] {
 
 let u32[] $inPlaceNums = [1, 2, 3];
 # Immediate 1-level physical snapshot via `.clone()` before in-place `&mut` mutation.
-const u32[] $beforeSwapSnap = (&mut inPlaceNums).clone();
+immu u32[] $beforeSwapSnap = (&mut inPlaceNums).clone();
 swapFirstTwo(&mut inPlaceNums);
 let $detachedWindow = detachSmallWindow(&b"0123456789abcdef");
 
 # Routines are pure by default (pinned global-graph reads and built-in `sleep`
 # are pure); host effects require explicit `impure with ...`.
 fn appendAuditLine(s $entry): void throws error impure with fs {
-    const _ = ($entry . "\n" >> "audit.log")?;
+    immu _ = ($entry . "\n" >> "audit.log")?;
 }
 
 appendAuditLine("boot-check")?;
@@ -797,24 +797,24 @@ linear struct WriteTx {
 
 # Consumes a `WriteTx` linearly on success via module-private `consume`.
 fn commitTx(WriteTx $tx): u64 {
-    const { txId: $id } = consume $tx;
+    immu { txId: $id } = consume $tx;
     return $id;
 }
 
 # Rolls back and consumes a `WriteTx` linearly on error exit via `consume`.
 fn rollbackTx(WriteTx $tx): void {
-    const { txId: _ } = consume $tx;
+    immu { txId: _ } = consume $tx;
 }
 
 # Discharges `Linear` `WriteTx` across both `?` error exits (`errdefer` is
 # armed while `$tx` is live) and the happy path: all fallible `+?` arithmetic
 # completes BEFORE `commitTx($tx)` consumes `$tx` and disarms `errdefer`.
 fn runLinearTxStep(u32 $delta): u64 throws error {
-    const WriteTx $tx = WriteTx(txId: 7);
+    immu WriteTx $tx = WriteTx(txId: 7);
     errdefer { rollbackTx($tx); }
-    const u32 $validated = $delta +? 1;
-    const u64 $total = $tx.txId +? $validated.to/<u64>();
-    const _ = commitTx($tx);
+    immu u32 $validated = $delta +? 1;
+    immu u64 $total = $tx.txId +? $validated.to/<u64>();
+    immu _ = commitTx($tx);
     return $total;
 }
 
@@ -844,8 +844,8 @@ opaque ParityNat = u64;
 # using `NonZeroU64(2)` infallible truncating `tdiv` and proof-checked `%!`
 # Euclidean modulus (no dummy `unwrapOr` needed).
 pub pattern Even(u64 $half) | Odd(u64 $half) for ParityNat {
-    const u64 $raw = $subject.unwrap();
-    const u64 $q = tdiv($raw, NonZeroU64(2));
+    immu u64 $raw = $subject.unwrap();
+    immu u64 $q = tdiv($raw, NonZeroU64(2));
     if ($raw %! 2 == 0) {
         return Even($q);
     } else {
@@ -941,13 +941,13 @@ const code[] $matchedRoutineAsts = `{
 # local/team clusters or evaluated on demand with identical query semantics).
 derive wordOccurrences(Node $doc) {
     foreach (splitWords(nodeContent($doc)) as ($wordNode, u64 $offset)) {
-        const $stmt = yield (containsWord, $doc, $wordNode);
+        immu $stmt = yield (containsWord, $doc, $wordNode);
         yield (atPosition, $stmt, $offset);
     }
 }
 
 # Immutable snapshot of pending `:>?` session writes for pure `query (&sessionView)`.
-const GraphView $sessionView = sessionGraphView();
+immu GraphView $sessionView = sessionGraphView();
 let $worldMatches = query (&sessionView) {
     $occStmt = (containsWord, $abc, $wordNode),
     (atPosition, $occStmt, u64 $byteOffset)
@@ -1009,8 +1009,8 @@ class BoundedGauge {
     }
 
     pub mut fn bump(u32 $delta): void noalloc halts {
-        const u32 $cur = $this.rawLevel.unwrap();
-        const u32 $remaining = 100_u32 -! $cur;
+        immu u32 $cur = $this.rawLevel.unwrap();
+        immu u32 $remaining = 100_u32 -! $cur;
         if ($delta >= $remaining) {
             $this.level = 100;
         } else {
@@ -1036,11 +1036,11 @@ let $doubledNoalloc = applyNoallocOp(
 );
 
 # Dynamic `code` snippet reading `today()` under `clock` capability.
-const code $clockSnippet = `{ const _ = today(); 7_u32 };
+const code $clockSnippet = `{ immu _ = today(); 7_u32 };
 
 # Capability-bounded `evalWith` (unlike pure-only `eval/<T>`, explicitly grants
 # bounded capability domains and requires them on the caller).
-const u32 $timedEval = evalWith/<u32, clock>(&clockSnippet)?;
+immu u32 $timedEval = evalWith/<u32, clock>(&clockSnippet)?;
 
 $sharedCounter.transactionPersistOnError(
     (u64 &mut n): void throws error => {
@@ -1071,11 +1071,11 @@ fn secretByteCount(s &!tok): u64 {
 # layer to `option/<u32>`).
 fn phpStyleIndexDemo(u64 $probeIdx, s $probeKey): (u64, _, _) throws error {
     let l/_ $hetList = ['a', 0_u64];
-    const u64 $provenSlot = $hetList[1]!;
+    immu u64 $provenSlot = $hetList[1]!;
     &mut hetList[] = true;
 
     let r/<s, _> $hetKv = ['name': 'Alice', 'age': 42_u64];
-    const u64 $provenAge = $hetKv['age']!;
+    immu u64 $provenAge = $hetKv['age']!;
     &mut hetKv['active'] = true;
 
     return (
@@ -1085,13 +1085,13 @@ fn phpStyleIndexDemo(u64 $probeIdx, s $probeKey): (u64, _, _) throws error {
     );
 }
 
-# Demonstrates `: out s` return-stream mode (`const _ = ...` suppresses
+# Demonstrates `: out s` return-stream mode (`immu _ = ...` suppresses
 # appending a non-`void` `Ordinary` string call while rejecting `Linear` and
 # unhandled `result`; `return;` exits early with accumulated stream; `err`/`?`
 # rolls back partial output atomically), plus two-axis `seq/<u64, error>`
 # indexing (`[3]!?` proves bounds via `!` and propagates error `E` via `?`).
 fn renderBanner(s $title, bool $short): out s {
-    const _ = formatGreeting2($title, false);
+    immu _ = formatGreeting2($title, false);
     ?>[{{ $title }}]<?
     if ($short) {
         return;
@@ -1121,10 +1121,10 @@ fn classifyLoad(u32 $pct): s {
 # compile-time-proven `su` / `*su` verbs.
 fn speakableKuMathDemo(u32[] &pair): u32 throws error {
     let u32 var a u32 var b fromku &pair;
-    const u32 $sum = ? add $a $b par; // [4, 6] -> 10
-    const u32 $prod = ku mul $sum 3_u32 par; // 10 * 3 -> 30
-    const u32 $nested = ku add ? sub $prod 2_u32 par 1_u32 par; // 28 + 1 -> 29
-    const u32 $combined = divku(addku($nested, 5_u32), 2_u32); // exact 34 / 2 -> 17
+    immu u32 $sum = ? add $a $b par; // [4, 6] -> 10
+    immu u32 $prod = ku mul $sum 3_u32 par; // 10 * 3 -> 30
+    immu u32 $nested = ku add ? sub $prod 2_u32 par 1_u32 par; // 28 + 1 -> 29
+    immu u32 $combined = divku(addku($nested, 5_u32), 2_u32); // exact 34 / 2 -> 17
     return modku(subku($combined, 2_u32), 10_u32); // (17 - 2) % 10 -> 5
 }
 
@@ -1193,23 +1193,23 @@ fun speakabledemo
     throws error
 do
     let listof u32 var fixed list u32 10 u32 20 par stop
-    const u32 var firstfixed getsu var fixed 0 par stop
-    const u32 var bumped addsu var firstfixed 5 par stop
+    immu u32 var firstfixed getsu var fixed 0 par stop
+    immu u32 var bumped addsu var firstfixed 5 par stop
     setatsu mut fixed 1 that stop
     let listof u32 var work copy ref nums par stop
     callon mut work push var bumped stop
-    const u32 var headval ku callon var work first par stop
-    const u32 var mapped ku call var stepfn var headval par stop
-    const u64 var widened tua var mapped stop
-    const u32 var narrowed conku u32 var widened stop
-    const disichar var fmtchar disi format 658 diyend stop
-    const option gen u32 par var maybe
+    immu u32 var headval ku callon var work first par stop
+    immu u32 var mapped ku call var stepfn var headval par stop
+    immu u64 var widened tua var mapped stop
+    immu u32 var narrowed conku u32 var widened stop
+    immu disichar var fmtchar disi format 658 diyend stop
+    immu option gen u32 par var maybe
         call inscope option some var narrowed par stop
-    const u32 var resolved match var maybe do
+    immu u32 var resolved match var maybe do
         case some var v then var v stop
         case none then u32 0 stop
     end stop
-    const string var tag iif var flag
+    immu string var tag iif var flag
         spelled string caps oscar kilo par strend
         spelled string november oscar strend par stop
     return newtup var resolved var fmtchar var tag par stop
@@ -1223,12 +1223,12 @@ end
 # `` `{ `` quasi-quotes), and Speakable Mode opt-ins (`speakable { ... }`,
 # `---`..`'''`, and single-statement `verb,-`).
 fn semanticVocabDemo(u32 $x): (u32, u32, s) throws error {
-    const u32 $doubled = addku var x dipre daun par stop
-    const u32 $thirtyFour =
+    immu u32 $doubled = addku var x dipre daun par stop
+    immu u32 $thirtyFour =
         addsu u32 17 dipre daun par +! addsu u32 0 dipre dato par;
-    const _ = (`handbook, `well-wish, `is(`handbook, `good));
+    immu _ = (`handbook, `well-wish, `is(`handbook, `good));
     `see noun Alice `house;
-    const s $prose = renderVocabGreeting();
+    immu s $prose = renderVocabGreeting();
     return ($doubled, $thirtyFour, $prose);
 }
 
@@ -1257,8 +1257,8 @@ fn renderVocabGreeting(): out s {
     reason {
         did open noun Bob the door.
         imply hyp did open ex the door par hyp did sound the alarm par.
-        const Truth $rang = quest did sound the alarm par;
-        const _ = $rang.isSupported();
+        immu Truth $rang = quest did sound the alarm par;
+        immu _ = $rang.isSupported();
     }
     ---
     did meet I Ronald.
@@ -1267,7 +1267,7 @@ fn renderVocabGreeting(): out s {
     formatSpokenTag("Ronald");
     '''
     unscoped {
-        const s $framedHello = e("inline-framed");
+        immu s $framedHello = e("inline-framed");
     }
     ?>{!! $framedHello !!}{! "" }<?
 }
@@ -1332,7 +1332,7 @@ fn infiniteHeartbeatIds(): out stream/<u32> throws error impure with clock {
     defer { /* runs cleanly if downstream consumer stops early */ }
     let u32 $tick = 1;
     while (true) {
-        const _ = today();
+        immu _ = today();
         sleep(0);
         $tick;
         $tick = wrapAdd($tick, 1);
@@ -1352,8 +1352,8 @@ fn takeBoundedPrefix(u32[] $items, u64 $limit): u32[] throws error {
     errdefer { $w.abort(); }
     let u64 $copied = 0;
     while ($copied < $limit) {
-        const u64 $remaining = $limit -! $copied;
-        const u64 $req = clampVal($remaining, 0, 2);
+        immu u64 $remaining = $limit -! $copied;
+        immu u64 $req = clampVal($remaining, 0, 2);
         match ((&mut r).readChunk($req)?) {
             some($chunk) => {
                 (&mut w).write($chunk)?;
@@ -1371,17 +1371,17 @@ let $boundedPrefixSample = takeBoundedPrefix([10_u32, 20_u32, 30_u32, 40_u32], 2
 # `.ctbnodes`, stripped from production codegen, and executed directly against
 # module declarations without running the file's `impure` top-level script body).
 test showcase_contracts_and_types {
-    const IntExpr $ast = IntExpr::Add(IntExpr::Lit(0_i64), IntExpr::Lit(7_i64));
+    immu IntExpr $ast = IntExpr::Add(IntExpr::Lit(0_i64), IntExpr::Lit(7_i64));
     assertEq(evalIntExpr(&ast)?, 7_i64);
-    const Cons/<u32> $stack = cons(10_u32, cons(20_u32, Cons/<u32>::Nil));
+    immu Cons/<u32> $stack = cons(10_u32, cons(20_u32, Cons/<u32>::Nil));
     assertEq(sumTopTwoCons(&stack)?, 30);
     assertEq(runLinearTxStep(2)?, 10);
     assertEq(6_u32 /! 2_u32, 3_u32);
     assertEq(`{ 3_u32 +! 4 }()!, 7_u32);
-    const $doublesSeq = seq from foreach (0_u64.. as $idx) {
+    immu $doublesSeq = seq from foreach (0_u64.. as $idx) {
         yield $idx *? 2;
     };
-    const $thirdDouble = $doublesSeq[3]!;
+    immu $thirdDouble = $doublesSeq[3]!;
     assertEq($doublesSeq[3]!? +? $thirdDouble?, 12);
     assertEq(verifiedPrefixSum(4), 10);
     assertEq(describeParity(ParityNat(6)), "even(2*3)");
@@ -1396,15 +1396,15 @@ test showcase_contracts_and_types {
         18
     );
     assertEq(configuredPortOrDefault(&r/[]), 8080);
-    const (u64, _, _) $idxOk = phpStyleIndexDemo(2, 'active')?;
+    immu (u64, _, _) $idxOk = phpStyleIndexDemo(2, 'active')?;
     assertEq($idxOk[0], 42);
-    const option/<u32>[] $nestedOpts = [option/<u32>::none, some(7_u32)];
+    immu option/<u32>[] $nestedOpts = [option/<u32>::none, some(7_u32)];
     assertEq($nestedOpts[0]!, option/<u32>::none);
     assertEq($nestedOpts[1]?, some(7_u32));
     assertEq(renderBanner("EM3", true), "[EM3]");
     assertEq(renderBanner("EM3", false), "[EM3] - ready");
-    const NonEmpty/<u32> $neNums = nonEmpty(10_u32, [20_u32, 30_u32]);
-    const (u32, u16, u8[]) $altVerb =
+    immu NonEmpty/<u32> $neNums = nonEmpty(10_u32, [20_u32, 30_u32]);
+    immu (u32, u16, u8[]) $altVerb =
         verbIndexingAltDemo(&neNums, &r/[], &b"01234567");
     assertEq($altVerb[0], 10);
     assertEq($altVerb[1], 8080);
@@ -1485,10 +1485,10 @@ test showcase_contracts_and_types {
         )?,
         (8_u32, dc:f658, "no")
     );
-    const (u32, u32, s) $vocabOut = semanticVocabDemo(9_u32)?;
+    immu (u32, u32, s) $vocabOut = semanticVocabDemo(9_u32)?;
     assertEq($vocabOut[0], 18_u32);
     assertEq($vocabOut[1], 34_u32);
-    const $selBtns =
+    immu $selBtns =
         callon var sampleUiTree select sel do selchi vbox button end par;
     assertEq(len(&selBtns), 2);
     assertEq(patmatch "abc" rx do onemore subrule alpha end par, true);
@@ -1496,9 +1496,9 @@ test showcase_contracts_and_types {
     assertEq(eval/<u32>(&spokenQuote)?, 7_u32);
     let u32 convar localBgFortyTwo = tucon DoubleFoo::double(21_u32);
     assertEq(convar localBgFortyTwo, 42_u32);
-    const _ = emitSpokenRawNop();
+    immu _ = emitSpokenRawNop();
     assertEq(renderSpokenTemplate("Ada"), "Hello Ada!");
-    const SaleRow[] $rows = [
+    immu SaleRow[] $rows = [
         SaleRow(region: "EAST".to()?, dept: "BOOKS".to()?, amount: Usd(19.95d)),
         SaleRow(region: "EAST".to()?, dept: "MUSIC".to()?, amount: Usd(42.50d))
     ];
@@ -1530,7 +1530,7 @@ b";
     assertEq(len(&matchedButtonList), 2);
     assertEq($relabeledUiTree, $sampleUiTree);
     assertEq(len(&matchedRoutineAsts), 1);
-    const Secret/<s> $testSecret = Secret::fromTestLiteral("ephemeral-key");
+    immu Secret/<s> $testSecret = Secret::fromTestLiteral("ephemeral-key");
     assertEq(secretByteCount(&!testSecret), 13);
 }
 
@@ -1556,8 +1556,8 @@ fn verbIndexingAltDemo(
     u8[] &buf
 ): (u32, u16, u8[]) {
     // Reason for fallback: default port 8080 when "port" key is absent.
-    const u16 $port = unwrapOr(get(&cfg, "port"), 8080);
-    const u8[] $win = match (slice(&buf, 0, 4)) {
+    immu u16 $port = unwrapOr(get(&cfg, "port"), 8080);
+    immu u8[] $win = match (slice(&buf, 0, 4)) {
         some($s) => $s.copy(),
         none => b""
     };
@@ -1575,11 +1575,11 @@ fn listDequeOpsDemo(): (u32, u32, u32, u32, u32) throws error {
     (&mut q).prepend(&[1, 2]);
     (&mut q).push(30);
     (&mut q).append(&[40]);
-    const u32 $front = (&mut q).shift()?;
-    const u32 $back = (&mut q).pop()?;
-    const u32 $headElem = $q.first()?;
-    const u32 $lastElem = $q.last()?;
-    const u32[] $afterFirst = $q.rest()?;
+    immu u32 $front = (&mut q).shift()?;
+    immu u32 $back = (&mut q).pop()?;
+    immu u32 $headElem = $q.first()?;
+    immu u32 $lastElem = $q.last()?;
+    immu u32[] $afterFirst = $q.rest()?;
     return ($front, $back, $headElem, $lastElem, $afterFirst.first()?);
 }
 
@@ -1588,10 +1588,10 @@ let $dequeSummary = listDequeOpsDemo()?;
 # Lisp `.car()` and `.cdr()` aliases in `Flexible 3.0` on `Cons/<T>` and
 # 2-tuple dotted pairs `(A, B)`.
 fn lispCarCdrDemo(Cons/<u32> &cells): (u32, u32, s, u32) throws error {
-    const u32 $firstCell = &cells.car()?;
-    const Cons/<u32> $restCells = &cells.cdr()?;
-    const u32 $secondCell = $restCells.car()?;
-    const (s, u32) $dottedPair = ("pair-key", 99);
+    immu u32 $firstCell = &cells.car()?;
+    immu Cons/<u32> $restCells = &cells.cdr()?;
+    immu u32 $secondCell = $restCells.car()?;
+    immu (s, u32) $dottedPair = ("pair-key", 99);
     return ($firstCell, $secondCell, $dottedPair.car(), $dottedPair.cdr());
 }
 
@@ -1669,7 +1669,7 @@ let $lispCarCdr = lispCarCdrDemo(&consStack)?;
           (cons 3_u32
             (cons 4_u32
               (Cons/<u32>::Nil))))))
-    (const (fn(u32): u32 throws error)/tripleThenAddTen
+    (immu (fn(u32): u32 throws error)/tripleThenAddTen
       (schemeCompose
         (schemeMakeAdder 10_u32)
         (schemeMakeMultiplier 3_u32)))

@@ -273,26 +273,6 @@ Maybe it could print the surrounding area, like Rust does.
 - Direct Rust -> EM3 translation in EM3 (specifically valuable for translating `unsafe` Rust and inline assembly into deterministic, guaranteed-replayable EM3 state transitions -> StageR -> safe Rust / WASM).
 - Opt-in specialized `@EM3Syntax(...)` profiles/extensions lowering into ordinary explicit EM3 Core (such as Lisp/Scheme fluid dynamic bindings & condition/restart handlers, or explicit aspect-oriented decorators/interceptors), keeping the `Flexible` profile low on non-local magic.
 
-10.3 Module-level const should probably require termination
-
-The new distinction between module constants and script-body locals resolves a real issue in the showcase.
-
-However, the criterion is currently:
-
-    Pure.
-    Infallible.
-    References only module declarations/constants.
-
-A pure, infallible function can still diverge indefinitely.
-em3
-
-const $x = neverFinishes();
-
-Is this a valid module constant? Does importing it start evaluating it?
-
-I'd require compile-time-evaluated module constants to be demonstrably terminating, and define whether initialization is eager, lazy, or dependency-driven.
-
-I'd also address cycles between constant definitions.
 11. Enterprise programming: excellent abstractions, but several fixture footguns
 
 This is worth examining closely because example programs often become the de facto language tutorial.
@@ -628,6 +608,7 @@ However, the CLI normalization rule strips hyphens while EM3 identifiers can con
 # Runtime and renderer architecture (`Partially Implemented`)
 
 - Does the existing StageL/StageR infrastructure correctly follow the "Zero stringish cross-node references" principle? Worth checking.
+- Consider a scripted migration of StageL 3 / StageR 3 runtime-immutable local `const` (`Dc 2199 "Declare constant binding"`) in `.sl3` / `.sr3` to `immu` if aligning StageL 3 / StageR 3 with EM3's `immu` (runtime-immutable) vs. `const` (compile-time) split before retiring `.sr3` modules into `.em3`.
 
 ## Pending Work
 

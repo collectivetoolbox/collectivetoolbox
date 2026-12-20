@@ -397,7 +397,7 @@ fn parseCustomerNameCell(
 ): result/<s, ImportIssue> {
     return match (&cell) {
         Cell::Value($raw) => {
-            const s $norm = normalizeName($raw);
+            immu s $norm = normalizeName($raw);
             if (byteLen(&norm) == 0) {
                 return err(makeRowIssue(
                     $doc,
@@ -429,7 +429,7 @@ fn parsePostalCell(
 ): result/<PostalCode, ImportIssue> {
     return match (&cell) {
         Cell::Value($raw) => {
-            const s $norm = normalizePostcode($raw);
+            immu s $norm = normalizePostcode($raw);
             return match ($norm.to/<PostalCode>()) {
                 ok($pc) => ok($pc),
                 err(_) => err(makeRowIssue(
@@ -488,22 +488,22 @@ fn validateLegacyCustomerRow(
     Node $rowNode,
     RawLegacyCustomerRow &raw
 ): Validation/<ValidatedCustomer, ImportIssue> {
-    const s $normAddr = match (&raw.streetAddress) {
+    immu s $normAddr = match (&raw.streetAddress) {
         Cell::Value($a) => normalizeAddress($a),
         else => ""
     };
-    const Sensitive/<s> $maskedTax = match (&raw.taxId) {
+    immu Sensitive/<s> $maskedTax = match (&raw.taxId) {
         Cell::Value($t) => Sensitive::wrap($t),
         else => Sensitive::wrap("")
     };
-    const s $preNormName = match (&raw.displayName) {
+    immu s $preNormName = match (&raw.displayName) {
         Cell::Value($n) => normalizeName($n),
         else => ""
     };
-    const Node $doc = &raw.sourceDoc;
-    const u64 $idx = &raw.rowIndex;
+    immu Node $doc = &raw.sourceDoc;
+    immu u64 $idx = &raw.rowIndex;
     return validate {
-        const Date $effDate = parseEffectiveDateCell(
+        immu Date $effDate = parseEffectiveDateCell(
             $doc,
             $idx,
             &raw.effectiveFromIso
@@ -548,33 +548,33 @@ fn computeBitemporalInvoiceAdjustment(
         mode: RoundingMode::HalfEven,
         stage: RoundingStage::PerInvoice
     );
-    const Usd $priorKnownBal = balanceHistory($customerEntity)
+    immu Usd $priorKnownBal = balanceHistory($customerEntity)
         .validAt($asOfEffectiveDate)
         .knownAt($priorPin)?;
-    const Usd $currentKnownBal = balanceHistory($customerEntity)
+    immu Usd $currentKnownBal = balanceHistory($customerEntity)
         .validAt($asOfEffectiveDate)
         .knownAt($currentPin)?;
-    const Money $usdSurchargeMoney = convertCurrency(
+    immu Money $usdSurchargeMoney = convertCurrency(
         $eurSurcharge,
         &eurToUsdRate,
         &invPolicy
     )?;
-    const Usd $usdSurcharge = $usdSurchargeMoney.amount.to/<Usd>()?;
-    const RateFraction $disc = CustomerDiscountRules(true, $currentKnownBal);
-    const Usd $netAdjustment = explain {
-        const Usd $rawDelta = $currentKnownBal -? $priorKnownBal;
-        const Usd $withSurcharge = $rawDelta +? $usdSurcharge;
-        const Usd $roundedDisc = scaleAmount(
+    immu Usd $usdSurcharge = $usdSurchargeMoney.amount.to/<Usd>()?;
+    immu RateFraction $disc = CustomerDiscountRules(true, $currentKnownBal);
+    immu Usd $netAdjustment = explain {
+        immu Usd $rawDelta = $currentKnownBal -? $priorKnownBal;
+        immu Usd $withSurcharge = $rawDelta +? $usdSurcharge;
+        immu Usd $roundedDisc = scaleAmount(
             $currentKnownBal,
             $disc,
             &invPolicy
         )?;
         $withSurcharge -? $roundedDisc
     };
-    const Date $settlementDue = $asOfEffectiveDate
+    immu Date $settlementDue = $asOfEffectiveDate
         .addMonths(1, MonthEndPolicy::ClampEnd)
         .addBusinessDays(15, &calendar)?;
-    const Usd[] $deptShares = allocate(
+    immu Usd[] $deptShares = allocate(
         $netAdjustment,
         [2_u32, 1_u32, 1_u32],
         method: LargestRemainder
@@ -607,7 +607,7 @@ fn planCustomerMigration(
     ErpCustomerLedgerRow[] &erpRows,
     Pin $basePin
 ): PlannedImportBundle throws DuplicateJoinKey|error {
-    const (Node, RawLegacyCustomerRow)[] $derivedPairs = query {
+    immu (Node, RawLegacyCustomerRow)[] $derivedPairs = query {
         $rowNode = (legacyCustomerRawRows, $rawDocNode, $derivedRow)
     };
 
@@ -619,24 +619,24 @@ fn planCustomerMigration(
                 (&mut validRows).push($cust);
             },
             Validation::Invalid($issues) => {
-                const ImportIssue[] $issueList = $issues.toList();
+                immu ImportIssue[] $issueList = $issues.toList();
                 (&mut allIssues).append(&issueList);
             }
         }
     }
 
-    const Table/<ValidatedCustomer> $incomingTbl = Table::fromRows($validRows);
-    const Table/<ValidatedCustomer> $dupIncoming =
+    immu Table/<ValidatedCustomer> $incomingTbl = Table::fromRows($validRows);
+    immu Table/<ValidatedCustomer> $dupIncoming =
         $incomingTbl.duplicatesBy("id");
-    const UniqueBy/<ErpCustomerLedgerRow, "id"> $uniqueErp =
+    immu UniqueBy/<ErpCustomerLedgerRow, "id"> $uniqueErp =
         Table::fromRows(&erpRows.copy()).assertUniqueBy("id")?;
-    const _ = $incomingTbl.leftJoin(
+    immu _ = $incomingTbl.leftJoin(
         &uniqueErp,
         on: "id",
         cardinality: JoinCardinality::ManyToOne
     )?;
 
-    const LinkRouting/<ValidatedCustomer, ErpCustomerLedgerRow> $routed =
+    immu LinkRouting/<ValidatedCustomer, ErpCustomerLedgerRow> $routed =
         routeCandidates(
             CustomerEntityLink.scoreAll(&validRows, &erpRows),
             autoConfirmAt: MatchScore(85),
@@ -647,13 +647,13 @@ fn planCustomerMigration(
         .ignoreTrailingPadding()
         .ignoreCaseOn(["name", "address"])
         .omitFields(["entityNode", "isPreferred"]);
-    const Table/<ErpCustomerLedgerRow> $mappedIncoming = Table::fromRows(
+    immu Table/<ErpCustomerLedgerRow> $mappedIncoming = Table::fromRows(
         l/ from foreach (&validRows as &c) {
             yield ValidatedCustomer::mapTo/<ErpCustomerLedgerRow>(&c);
         }
     );
-    const Table/<ErpCustomerLedgerRow> $erpBaseTbl = $uniqueErp.asTable();
-    const Difference/<CustomerNumber, ErpCustomerLedgerRow>[] $diffs =
+    immu Table/<ErpCustomerLedgerRow> $erpBaseTbl = $uniqueErp.asTable();
+    immu Difference/<CustomerNumber, ErpCustomerLedgerRow>[] $diffs =
         reconcile(
             &erpBaseTbl,
             &mappedIncoming,
@@ -698,7 +698,7 @@ fn planCustomerMigration(
                 ));
             },
             Difference::Changed($id, $erpCur, $legMapped, $fieldDiffs) => {
-                const Usd $delta = $erpCur.erpBalance -? $legMapped.erpBalance;
+                immu Usd $delta = $erpCur.erpBalance -? $legMapped.erpBalance;
                 (&mut exceptions).push(ReconciledExceptionRow(
                     region: $erpCur.region,
                     id: $id,
@@ -722,17 +722,17 @@ fn planCustomerMigration(
         }
     }
 
-    const SortedBy/<ReconciledExceptionRow, ("region", "id")> $sortedEx =
+    immu SortedBy/<ReconciledExceptionRow, ("region", "id")> $sortedEx =
         Table::fromRows($exceptions).sortBy("region", "id", Collation::Binary);
-    const s $repDoc = $sortedEx.runReport(BalanceReconciliationReport)?;
-    const ChangeSet/<ErpCustomerLedgerRow> $cs = ChangeSet(
+    immu s $repDoc = $sortedEx.runReport(BalanceReconciliationReport)?;
+    immu ChangeSet/<ErpCustomerLedgerRow> $cs = ChangeSet(
         inserts: $inserts,
         updates: $updates,
         deletes: [],
         conflicts: $conflicts,
         baseRevision: $basePin
     );
-    const s $previewDoc = $cs.renderReport();
+    immu s $previewDoc = $cs.renderReport();
 
     return PlannedImportBundle(
         validCustomers: $validRows,
@@ -746,11 +746,11 @@ fn planCustomerMigration(
 }
 
 // Loads authoritative ERP customer rows at `$currentSnapshotPin` for planning.
-const ErpCustomerLedgerRow[] $liveErpRows =
+immu ErpCustomerLedgerRow[] $liveErpRows =
     loadErpCustomers(&existingCustomerNodes, $currentSnapshotPin)?;
 
 // Computes the pure dry-run migration plan and human-reviewable diff report.
-const PlannedImportBundle $plan = planCustomerMigration(
+immu PlannedImportBundle $plan = planCustomerMigration(
     $rawLegacyFeedNode,
     &liveErpRows,
     $currentSnapshotPin
@@ -772,8 +772,8 @@ if (
 }
 
 test enterpriseWorkflow {
-    const Node $mockDoc = Node::fromTestFixture("legacy-customers-2026-w51");
-    const RawLegacyCustomerRow $badRow = RawLegacyCustomerRow(
+    immu Node $mockDoc = Node::fromTestFixture("legacy-customers-2026-w51");
+    immu RawLegacyCustomerRow $badRow = RawLegacyCustomerRow(
         sourceDoc: $mockDoc,
         rowIndex: 173,
         accountNo: Cell::Missing,
@@ -792,12 +792,12 @@ test enterpriseWorkflow {
     match (validateLegacyCustomerRow($mockDoc, &badRow)) {
         Validation::Valid(_) => fault,
         Validation::Invalid($issues) => {
-            const ImportIssue[] $badList = $issues.toList();
+            immu ImportIssue[] $badList = $issues.toList();
             assertEq(len(&badList), 4);
         }
     }
 
-    const RawLegacyCustomerRow $goodRow = RawLegacyCustomerRow(
+    immu RawLegacyCustomerRow $goodRow = RawLegacyCustomerRow(
         sourceDoc: $mockDoc,
         rowIndex: 174,
         accountNo: Cell::Value("00042-A"),
@@ -830,7 +830,7 @@ test enterpriseWorkflow {
     }
 
     // Sum-preserving LargestRemainder allocation guarantees exact $100.00 sum.
-    const Usd[] $shares = allocate(
+    immu Usd[] $shares = allocate(
         Usd(100.00d),
         [1_u32, 1_u32, 1_u32],
         method: LargestRemainder
@@ -841,8 +841,8 @@ test enterpriseWorkflow {
     assertEq($shares[0]! +? $shares[1]! +? $shares[2]!, Usd(100.00d));
 
     // Exercises the enclosing whole-file `: out s` routine via `super(...)`.
-    const Pin $testPin = Pin::fromDc(@l8590018002@);
-    const s $renderedOut = super(
+    immu Pin $testPin = Pin::fromDc(@l8590018002@);
+    immu s $renderedOut = super(
         $mockDoc,
         [],
         $testPin,

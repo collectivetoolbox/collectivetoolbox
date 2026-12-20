@@ -94,13 +94,13 @@ fun mapcountswithditto
     throws error
 do
     let listof u32 var out listfromku foreach ref items as var item do
-        const u32 var stepped ku call var stepfn var item par stop
-        const u32 var doubled addku that daun par stop
+        immu u32 var stepped ku call var stepfn var item par stop
+        immu u32 var doubled addku that daun par stop
         yield var doubled stop
     end stop
     const u32 var baseline addsu u32 17 dipre dato par stop
     const u64 var wide tua var baseline stop
-    const u32 var back conku u32 var wide stop
+    immu u32 var back conku u32 var wide stop
     const disichar var fmt disi format six five eight diyend stop
     return newtup var out var back var fmt par stop
 end
@@ -144,7 +144,7 @@ do
     end
     let u32 var tick 1 stop
     while true do
-        const wild call today par stop
+        immu wild call today par stop
         call sleep 0 stop
         var tick stop
         set var tick call wrapadd var tick 1 par stop
@@ -169,8 +169,8 @@ do
     end
     let u64 var copied 0 stop
     while lt var copied var limit par do
-        const u64 var rem subsu var limit var copied par stop
-        const u64 var req iif lt var rem 2 par var rem u64 2 par stop
+        immu u64 var rem subsu var limit var copied par stop
+        immu u64 var req iif lt var rem 2 par var rem u64 2 par stop
         match ku callon mut r readchunk var req par do
             case some var chunk then do
                 ku callon mut w write var chunk par stop
@@ -194,7 +194,7 @@ macro runtwice
     returns code
     throws error
 do
-    const listof code var pair list var step dipre daun par stop
+    immu listof code var pair list var step dipre daun par stop
     return quote do
         do
             splice var pair
@@ -247,18 +247,18 @@ fun formatspokenaudit
     returns string
 do
     const string var litplain plainst var who strend stop
-    const listof u8 var okbytes
+    immu listof u8 var okbytes
         spelled bytest caps oscar kilo par strend stop
-    const disistring var badge
+    immu disistring var badge
         spelled disistring
             caps alfa disi two five six diyend par
         strend stop
-    const listof any var anypair
+    immu listof any var anypair
         list u32 1 string ok strend par stop
-    const wild var litplain stop
-    const wild var okbytes stop
-    const wild var badge stop
-    const wild var anypair stop
+    immu wild var litplain stop
+    immu wild var okbytes stop
+    immu wild var badge stop
+    immu wild var anypair stop
     return string
         capfirst report for casejoin var who dechar colon par
         interp addsu var total 0 par endinterp
@@ -303,22 +303,22 @@ do
             hyp did open is ex person par the door par
             hyp did sound the alarm par
         stop
-        const truth var rang quest did sound the alarm par stop
-        const wild callon var rang issupported par stop
+        immu truth var rang quest did sound the alarm par stop
+        immu wild callon var rang issupported par stop
     end stop
 
     codecmd let u32 var tally 1 stop
 
     codemode
-        const wild semword well-wish stop
+        immu wild semword well-wish stop
         runtwice do
             addseku var tally 3 stop
         end stop
-        const listof u32 var ticks
+        immu listof u32 var ticks
             listfromku
                 callon call heartbeatstream par take tua var limit par
             stop
-        const string var summary
+        immu string var summary
             formatspokenaudit
                 var prefix
                 addku var tally conku u32 call len ref ticks par par
@@ -350,7 +350,7 @@ test speakableconformance do
         getsu field ref sample counts 0 par
         u32 4
     stop
-    const tuptype listof u32 u32 disichar par var mapped
+    immu tuptype listof u32 u32 disichar par var mapped
         ku call mapcountswithditto
             field ref sample counts
             lambda params u32 var n returns u32 throws error do
@@ -373,7 +373,7 @@ test speakableconformance do
         ku call takebounded list u32 10 u32 20 par 0 par
         list par
     stop
-    const string var ident stop endident
+    immu string var ident stop endident
         plainst interp literal words endinterp strend stop
     call asserteq
         var ident stop endident

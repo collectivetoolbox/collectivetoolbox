@@ -8,7 +8,7 @@ Built in Tier 2 EM3 atop nominal `struct`s, `r/{...}` closed record shapes, `.d.
 1. **Cardinality-checked joins (preventing silent duplicate-key row multiplication)**:
    - Joins (`innerJoin`, `leftJoin`, `rightJoin`, `fullJoin`) require or default to an explicit expected **`JoinCardinality`** (`OneToOne`, `OneToMany`, `ManyToOne`, `ManyToMany`):
      ```text
-     const $enriched = $orders.leftJoin(
+     immu $enriched = $orders.leftJoin(
          &customers,
          on: "customerId",
          cardinality: ManyToOne

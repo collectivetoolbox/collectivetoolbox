@@ -192,7 +192,7 @@ fn parseSingleSaleLine(
     u64 $lineNo,
     s $line
 ): ParsedSaleRecord throws StreamParseError|error halts {
-    const (s, s, s, s, s) $fields = match (
+    immu (s, s, s, s, s) $fields = match (
         StreamingSaleLineGrammar.parse($line)
     ) {
         ok($parsed) => $parsed,
@@ -204,7 +204,7 @@ fn parseSingleSaleLine(
             );
         }
     };
-    const RegionCode $reg = match ($fields[0].to/<RegionCode>()) {
+    immu RegionCode $reg = match ($fields[0].to/<RegionCode>()) {
         ok($v) => $v,
         err(_) => {
             throw StreamParseError(
@@ -214,7 +214,7 @@ fn parseSingleSaleLine(
             );
         }
     };
-    const DeptCode $dept = match ($fields[1].to/<DeptCode>()) {
+    immu DeptCode $dept = match ($fields[1].to/<DeptCode>()) {
         ok($v) => $v,
         err(_) => {
             throw StreamParseError(
@@ -224,7 +224,7 @@ fn parseSingleSaleLine(
             );
         }
     };
-    const Usd $net = match ($fields[2].to/<Usd>()) {
+    immu Usd $net = match ($fields[2].to/<Usd>()) {
         ok($v) => $v,
         err(_) => {
             throw StreamParseError(
@@ -234,7 +234,7 @@ fn parseSingleSaleLine(
             );
         }
     };
-    const TaxRate $rate = match ($fields[3].to/<TaxRate>()) {
+    immu TaxRate $rate = match ($fields[3].to/<TaxRate>()) {
         ok($v) => $v,
         err(_) => {
             throw StreamParseError(
@@ -244,7 +244,7 @@ fn parseSingleSaleLine(
             );
         }
     };
-    const bool $active = match ($fields[4]) {
+    immu bool $active = match ($fields[4]) {
         "1" => true,
         "0" => false,
         else => {
@@ -279,7 +279,7 @@ fn streamSalesFromReader(
     }
     let u64 $lineNo = 0;
     while (true) {
-        const option/<s> $next = match (
+        immu option/<s> $next = match (
             (&mut r).readRecord("\n", maxRecordLen: 65536)
         ) {
             ok($opt) => $opt,
@@ -326,9 +326,9 @@ fn streamSalesFromReaderManualChunks(
     while (true) {
         match ((&mut r).readChunk(65536)?) {
             some($chunk) => {
-                const s $combined = $carry . $chunk;
-                const (s[], s) $split = splitCompleteLines($combined);
-                const s[] $completeLines = $split[0];
+                immu s $combined = $carry . $chunk;
+                immu (s[], s) $split = splitCompleteLines($combined);
+                immu s[] $completeLines = $split[0];
                 $carry = $split[1];
                 foreach (&completeLines as $line) {
                     $lineNo +=? 1;
@@ -377,12 +377,12 @@ fn enrichActiveSale(
         mode: RoundingMode::HalfEven,
         stage: RoundingStage::PerLine
     );
-    const Usd $roundedTax = scaleAmount(
+    immu Usd $roundedTax = scaleAmount(
         &rec.netAmount,
         &rec.taxRate,
         &linePolicy
     )?;
-    const Usd $gross = &rec.netAmount +? $roundedTax;
+    immu Usd $gross = &rec.netAmount +? $roundedTax;
     return EnrichedSaleRow(
         region: &rec.region,
         dept: &rec.dept,
@@ -430,22 +430,22 @@ fn runAtomicStreamingReportWithStage/<W: Linear&Writer/<s, s>>(
         let ReportStreamer/<EnrichedSaleRow> $rep =
             LargeFileSalesReport.beginStreaming();
         foreach (streamSalesFromReader($reader) as $rec)? {
-            const bool $keep =
+            immu bool $keep =
                 $rec.isActive && ($rec.region != $excludedRegion);
             recordTelemetryStep(&mut stats, $keep)?;
             if ($keep) {
-                const EnrichedSaleRow $row = enrichActiveSale(&rec)?;
-                const s $emittedChunk = (&mut rep).pushRow($row)?;
+                immu EnrichedSaleRow $row = enrichActiveSale(&rec)?;
+                immu s $emittedChunk = (&mut rep).pushRow($row)?;
                 if (byteLen(&emittedChunk) > 0) {
                     (&mut staged).write($emittedChunk)?;
                 }
             }
         }
-        const s $tailChunk = $rep.finishStreaming()?;
+        immu s $tailChunk = $rep.finishStreaming()?;
         if (byteLen(&tailChunk) > 0) {
             (&mut staged).write($tailChunk)?;
         }
-        const s $committedReport = $staged.finish()?;
+        immu s $committedReport = $staged.finish()?;
         StreamRunOutcome::Committed($committedReport, $stats)
     } catch (StreamParseError $parseErr) {
         StreamRunOutcome::RecoveredFromError($parseErr, $stats)
@@ -459,12 +459,12 @@ fn runBoundedPrefixAndCancelProbe(
     Reader/<s> $reader,
     u64 $maxItems
 ): EnrichedSaleRow[] throws StreamParseError|error impure with fs, sync {
-    const ParsedSaleRecord[] $rawPrefix =
+    immu ParsedSaleRecord[] $rawPrefix =
         l/ from? streamSalesFromReader($reader).take($maxItems);
-    const EnrichedSaleRow[] $prefix = mapStreamEnriched($rawPrefix)?;
+    immu EnrichedSaleRow[] $prefix = mapStreamEnriched($rawPrefix)?;
     let Job/<u32, error> $bgProbe = (
         {
-            const u32 $step = 40_u32 +? 2_u32;
+            immu u32 $step = 40_u32 +? 2_u32;
             $step
         } &
     );
@@ -485,10 +485,10 @@ fn mapStreamEnriched(
 
 // Streams `$largeSalesInputPath` and commits `$atomicReportOutputPath` only
 // when the entire stream succeeds without a mid-file or tail parse failure.
-const FileReader $liveReader = FileReader::open($largeSalesInputPath)?;
+immu FileReader $liveReader = FileReader::open($largeSalesInputPath)?;
 
 // Executes the atomic streaming pipeline over the opened `FileReader`.
-const StreamRunOutcome $liveOutcome = runAtomicStreamingReport(
+immu StreamRunOutcome $liveOutcome = runAtomicStreamingReport(
     $liveReader.intoReader(),
     $excludedRegion
 )?;
@@ -523,19 +523,19 @@ test streamingAtomicRollbackAndResilience {
     // 1. Multi-chunk synthetic stream (~875 KiB raw input across 25,000 rows,
     //    exceeding the outer harness's 512 KiB per-session WASM page cap if
     //    materialized eagerly), processed incrementally in 64 KiB windows.
-    const (Reader/<s>, MockReaderHandle) $trackedValid =
+    immu (Reader/<s>, MockReaderHandle) $trackedValid =
         syntheticTrackedRepeatingSalesReader(
             "EAST  |HARDWARE    |100.00|0.0750|1\n",
             25000_u64
         );
-    const StreamRunOutcome $okRun = runAtomicStreamingReport(
+    immu StreamRunOutcome $okRun = runAtomicStreamingReport(
         $trackedValid[0],
         "SKIP  ".to/<RegionCode>()?
     )?;
     assertEq($trackedValid[1].closedCleanly(), true);
     assertEq($trackedValid[1].explicitCloseCount(), 1);
     assertEq($trackedValid[1].dropCloseCount(), 0);
-    const s $committedDigest = match ($okRun) {
+    immu s $committedDigest = match ($okRun) {
         StreamRunOutcome::Committed($doc, $stats) => {
             assertEq($stats.recordsParsed, 25000);
             assertEq($stats.activeEmitted, 25000);
@@ -551,13 +551,13 @@ test streamingAtomicRollbackAndResilience {
     //    report chunks were actively staged before failure and discarded via
     //    `errdefer { $staged.abort(); }` with 0 exposed bytes, and `defer`
     //    closes the underlying reader.
-    const (Reader/<s>, MockReaderHandle) $trackedCorrupt =
+    immu (Reader/<s>, MockReaderHandle) $trackedCorrupt =
         syntheticTrackedSalesReaderWithTail(
             "EAST  |HARDWARE    |100.00|0.0750|1\n",
             24999_u64,
             "EAST  |HARDWARE    |BROKEN_DECIMAL|0.0750|1\n"
         );
-    const (MockStagedWriter, MockStageHandle) $trackedStage =
+    immu (MockStagedWriter, MockStageHandle) $trackedStage =
         syntheticTrackedStagedWriter();
     match (
         runAtomicStreamingReportWithStage(
@@ -586,13 +586,13 @@ test streamingAtomicRollbackAndResilience {
     //    emission boundary—neither pulling chunk 3 on a chunk-per-record
     //    reader (`readRequests() == 2`, `bytesFetched() == 70`) nor decoding
     //    line 3 when buffered in a single chunk—and runs `defer` close once.
-    const (Reader/<s>, MockReaderHandle) $earlyStopChunks =
+    immu (Reader/<s>, MockReaderHandle) $earlyStopChunks =
         syntheticTrackedChunkedSalesReader([
             "WEST  |TOOLS       |50.00|0.0800|1\n",
             "WEST  |TOOLS       |50.00|0.0800|1\n",
             "CORRUPT_THIRD_LINE_NEVER_PULLED\n"
         ]);
-    const EnrichedSaleRow[] $twoChunkRows =
+    immu EnrichedSaleRow[] $twoChunkRows =
         runBoundedPrefixAndCancelProbe($earlyStopChunks[0], 2)?;
     assertEq(len(&twoChunkRows), 2);
     assertEq($twoChunkRows[0]!.grossTotal, Usd(54.00d));
@@ -602,13 +602,13 @@ test streamingAtomicRollbackAndResilience {
     assertEq($earlyStopChunks[1].dropCloseCount(), 0);
     assertEq($earlyStopChunks[1].closedCleanly(), true);
 
-    const (Reader/<s>, MockReaderHandle) $earlyStopBuffered =
+    immu (Reader/<s>, MockReaderHandle) $earlyStopBuffered =
         syntheticTrackedSalesReaderWithTail(
             "WEST  |TOOLS       |50.00|0.0800|1\n",
             2_u64,
             "CORRUPT_THIRD_LINE_NEVER_PULLED\n"
         );
-    const EnrichedSaleRow[] $twoRows =
+    immu EnrichedSaleRow[] $twoRows =
         runBoundedPrefixAndCancelProbe($earlyStopBuffered[0], 2)?;
     assertEq(len(&twoRows), 2);
     assertEq($earlyStopBuffered[1].explicitCloseCount(), 1);
@@ -617,13 +617,13 @@ test streamingAtomicRollbackAndResilience {
     // 4. `.take(0)` enters zero generator body statements (0 read requests,
     //    0 bytes fetched, 0 body `defer` closes) while still dropping the
     //    unconsumed `Affine` `Reader/<s>` cleanly once via `Drop`.
-    const (Reader/<s>, MockReaderHandle) $unstarted =
+    immu (Reader/<s>, MockReaderHandle) $unstarted =
         syntheticTrackedSalesReaderWithTail(
             "CORRUPT_FIRST_LINE_NEVER_STARTED\n",
             1_u64,
             ""
         );
-    const EnrichedSaleRow[] $zeroRows =
+    immu EnrichedSaleRow[] $zeroRows =
         runBoundedPrefixAndCancelProbe($unstarted[0], 0)?;
     assertEq(len(&zeroRows), 0);
     assertEq($unstarted[1].readRequests(), 0);
@@ -648,12 +648,12 @@ test streamingAtomicRollbackAndResilience {
     foreach (1_u32..=20_u32 as _) {
         $twentyKiB .= $oneKiB;
     }
-    const s[] $seamChunks = [
+    immu s[] $seamChunks = [
         "EAST  |HARDWARE    |100.00|0.0750|1\n" . $sixtyKiB,
         $twentyKiB . "\nWEST  |TOOLS       |50.00|0.0800|1\n"
     ];
     let u64 $readRecSeen = 0;
-    const u64 $readRecErrLine = try {
+    immu u64 $readRecErrLine = try {
         foreach (
             streamSalesFromReader(Reader::fromChunks($seamChunks.copy()))
             as $rec
@@ -669,7 +669,7 @@ test streamingAtomicRollbackAndResilience {
     assertEq($readRecErrLine, 2);
 
     let u64 $manualSeen = 0;
-    const u64 $manualErrLine = try {
+    immu u64 $manualErrLine = try {
         foreach (
             streamSalesFromReaderManualChunks(Reader::fromChunks($seamChunks))
             as $rec
