@@ -395,17 +395,47 @@ impl SystemSupervisorAdmission {
         let bundled_csv = DcShorthand::from_global_id(
             dc::DC_COLLECTIVE_TOOLBOX_DC_CSV_SEED_DATABASE.to_u128(),
         );
-        for window in ordinary_doc_tokens.windows(2) {
-            if window == [role_supervisor, bool_true] {
-                bail!(
-                    "Ordinary user document cannot elevate privilege by asserting Dc 527 (Execution environment process role is workspace supervisor) = true"
-                );
+        let mut idx = 0usize;
+        while let Some(&a) = ordinary_doc_tokens.get(idx) {
+            if a == DcShorthand::Short(255) || a == DcShorthand::Short(2239) {
+                idx = idx.saturating_add(2);
+                continue;
             }
-            if window == [seed_source, bundled_csv] {
-                bail!(
-                    "Ordinary user document cannot elevate privilege by asserting inline Dc 635/636 bundled seed-graph provenance"
-                );
+            let closer = match a {
+                DcShorthand::Short(260) => Some(DcShorthand::Short(261)),
+                DcShorthand::Short(270) => Some(DcShorthand::Short(271)),
+                DcShorthand::Short(203) => Some(DcShorthand::Short(204)),
+                DcShorthand::Short(246 | 247) => Some(DcShorthand::Short(248)),
+                DcShorthand::Short(249 | 250) => Some(DcShorthand::Short(251)),
+                _ => None,
+            };
+            if let Some(end_sh) = closer {
+                idx = idx.saturating_add(1);
+                while let Some(&inner) = ordinary_doc_tokens.get(idx) {
+                    if inner == DcShorthand::Short(255) {
+                        idx = idx.saturating_add(2);
+                        continue;
+                    }
+                    idx = idx.saturating_add(1);
+                    if inner == end_sh {
+                        break;
+                    }
+                }
+                continue;
             }
+            if let Some(&b) = ordinary_doc_tokens.get(idx.saturating_add(1)) {
+                if a == role_supervisor && b == bool_true {
+                    bail!(
+                        "Ordinary user document cannot elevate privilege by asserting Dc 527 (Execution environment process role is workspace supervisor) = true"
+                    );
+                }
+                if a == seed_source && b == bundled_csv {
+                    bail!(
+                        "Ordinary user document cannot elevate privilege by asserting inline Dc 635/636 bundled seed-graph provenance"
+                    );
+                }
+            }
+            idx = idx.saturating_add(1);
         }
         Ok(())
     }
@@ -624,8 +654,7 @@ impl SystemSupervisorAdmission {
             .with_max_session_output_bytes(64 * 1024 * 1024)
             .with_max_capability_payload_bytes(32 * 1024 * 1024);
         let watchdog = DcWasmWatchdogLimits::default()
-            .with_physical_max_memory_pages(8192)
-            .with_hard_max_instructions_per_step(4_000_000_000);
+            .with_physical_max_memory_pages(8192);
         Self::admit_execution_kernel(limits, watchdog)
     }
 
@@ -663,27 +692,44 @@ impl SystemSupervisorAdmission {
             .is_some_and(SeedGraphIndex::is_pure_bundled_system_snapshot)
             && (pin_id.is_some() || res_wm == head_wm)
             && let Some(sg) = head_res.seed_graph()
-            && let Ok(exports) = sg.resolve_stagel_namespace_exports(&[
-                "std".to_owned(),
-                "runtime".to_owned(),
-                "kernel_entry".to_owned(),
-            ])
-            && let Some(&subj_sh) = exports
-                .get("compileDocumentWithNestedKernel")
-                .and_then(|v| v.first())
-            && let Ok(gid) = subj_sh.to_global_id()
         {
-            let doc_chars: Vec<DcChar> =
-                doc.to_dc_string()?.chars().collect();
-            if let Some(compiled_doc) =
-                ctb_formats_dcstring::converters::wasm::run_graph_stager_dcs_routine_with_quota(
-                    DcChar::from_u128(gid),
-                    &doc_chars,
-                    head_res.as_ref(),
-                    Some(shared_quota.clone()),
-                )?
+            const COMPILE_DOCUMENT_WITH_NESTED_KERNEL_ID: u128 = 8_590_058_662;
+            let direct =
+                DcShorthand::from_global_id(COMPILE_DOCUMENT_WITH_NESTED_KERNEL_ID);
+            let gid_opt = if sg
+                .resolve_stagel_decomposition_tokens(direct)
+                .ok()
+                .flatten()
+                .is_some()
             {
-                return Ok((compiled_doc, pin_id));
+                Some(COMPILE_DOCUMENT_WITH_NESTED_KERNEL_ID)
+            } else {
+                sg.resolve_stagel_namespace_exports(&[
+                    "std".to_owned(),
+                    "runtime".to_owned(),
+                    "kernel_entry".to_owned(),
+                ])
+                .ok()
+                .and_then(|exports| {
+                    exports
+                        .get("compileDocumentWithNestedKernel")
+                        .and_then(|v| v.first())
+                        .and_then(|sh| sh.to_global_id().ok())
+                })
+            };
+            if let Some(gid) = gid_opt {
+                let doc_chars: Vec<DcChar> =
+                    doc.to_dc_string()?.chars().collect();
+                if let Some(compiled_doc) =
+                    ctb_formats_dcstring::converters::wasm::run_graph_stager_dcs_routine_with_quota(
+                        DcChar::from_u128(gid),
+                        &doc_chars,
+                        head_res.as_ref(),
+                        Some(shared_quota.clone()),
+                    )?
+                {
+                    return Ok((compiled_doc, pin_id));
+                }
             }
         }
 
@@ -1148,19 +1194,23 @@ mod tests {
             })
         ));
 
-        // 2. Budget large enough for `compile_cost` OR `exec_cost` individually,
-        //    but smaller than `compile_cost + exec_cost`: compilation succeeds, then
-        //    target execution exhausts the shared remaining quota!
-        let mid_budget = compile_cost + (exec_cost / 2);
-        assert!(mid_budget > exec_cost);
+        // 2. OuterSupervisor compilation cost never drains the inner
+        //    PinnedDocument execution budget: `exec_cost / 2` triggers inner
+        //    ComputeQuotaExhausted even when compilation succeeded, while
+        //    granting `Allow` finishes cleanly.
+        let inner_tight_budget = exec_cost / 2;
+        assert!(inner_tight_budget > 0 && inner_tight_budget < exec_cost);
         let mut mid_limits = DcWasmResourceLimits::default();
-        mid_limits.max_instructions_per_step = mid_budget;
+        mid_limits.max_instructions_per_step = inner_tight_budget;
+        let outer_compile_limits = DcWasmResourceLimits::default()
+            .with_max_instructions_per_step(compile_cost.saturating_add(1_000));
         let mid_adm = SystemSupervisorAdmission::admit_execution_kernel(
             mid_limits,
             DcWasmWatchdogLimits::default(),
         )?;
         let mut env_mid_deny = ExecutionContext::new(false)
             .with_system_supervisor_admission(mid_adm.clone())
+            .with_outer_supervisor_limits(outer_compile_limits)
             .with_privilege_decision(
                 Privilege::ExcessiveCompute,
                 PermissionDecision::Deny,
@@ -1176,6 +1226,7 @@ mod tests {
         // Granting `Allow` on `ExcessiveCompute` resumes and finishes cleanly!
         let mut env_mid_allow = ExecutionContext::new(false)
             .with_system_supervisor_admission(mid_adm)
+            .with_outer_supervisor_limits(outer_compile_limits)
             .with_compute_quota_grant(exec_cost)
             .with_privilege_decision(
                 Privilege::ExcessiveCompute,
@@ -1545,19 +1596,23 @@ v/l/u8/step l/u8/inp
             })
         ));
 
-        // 2. Budget covering compilation alone (`compile_cost + exec_cost / 2`), but less than
-        //    `compile_cost + exec_cost`: compilation finishes, then target `.WASM` execution
-        //    exhausts the shared remaining budget!
-        let mid_budget = compile_cost + (exec_cost / 2);
-        assert!(mid_budget > compile_cost && mid_budget > exec_cost);
+        // 2. OuterSupervisor compilation cost never drains the inner
+        //    PinnedDocument execution budget: `exec_cost / 2` triggers inner
+        //    ComputeQuotaExhausted even when compilation succeeded, while
+        //    granting `Allow` finishes cleanly.
+        let inner_tight_budget = exec_cost / 2;
+        assert!(inner_tight_budget > 0 && inner_tight_budget < exec_cost);
         let mut mid_limits = DcWasmResourceLimits::default();
-        mid_limits.max_instructions_per_step = mid_budget;
+        mid_limits.max_instructions_per_step = inner_tight_budget;
+        let outer_compile_limits = DcWasmResourceLimits::default()
+            .with_max_instructions_per_step(compile_cost.saturating_add(1_000));
         let mid_adm = SystemSupervisorAdmission::admit_execution_kernel(
             mid_limits,
             DcWasmWatchdogLimits::default(),
         )?;
         let mut env_mid_deny = ExecutionContext::new(false)
             .with_system_supervisor_admission(mid_adm.clone())
+            .with_outer_supervisor_limits(outer_compile_limits)
             .with_privilege_decision(
                 Privilege::ExcessiveCompute,
                 PermissionDecision::Deny,
@@ -1573,6 +1628,7 @@ v/l/u8/step l/u8/inp
         // Granting `Allow` on `ExcessiveCompute` resumes and finishes target execution cleanly!
         let mut env_mid_allow = ExecutionContext::new(false)
             .with_system_supervisor_admission(mid_adm)
+            .with_outer_supervisor_limits(outer_compile_limits)
             .with_compute_quota_grant(exec_cost)
             .with_privilege_decision(
                 Privilege::ExcessiveCompute,

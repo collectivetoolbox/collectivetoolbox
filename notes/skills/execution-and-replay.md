@@ -44,10 +44,10 @@ When running or replaying any document, **both** historic (`Pinned`) quota check
 ## 4. Headerless WASM Linear-Memory Mailbox & `WasmReplayLog` `[data]` Payloads
 
 - The 21-byte `DcMM` header (`DcMM\0` + 16-byte format UUID) is an **on-disk `.dcmm` file identification header**, not an IPC framing header.
-- Across the 32-byte WASM linear-memory mailbox (`[in_ptr .. in_ptr + in_len)` and `[out_ptr .. out_ptr + out_len)`) and inside `WasmReplayLog` v2 (`Dc 1948 "Execution session initial input"` and `Dc 1950 "Host capability response"`), both sides already know the stream contract:
-  - Payloads are passed and recorded as **headerless raw byte slices** (`:~ [data]`, encoded via `DcMixed2`'s direct non-base64 `TYPE_BINARY` byte span `Dc 203`..`Dc 204`).
+- Across the 32-byte WASM linear-memory mailbox (`[in_ptr .. in_ptr + in_len)` and `[out_ptr .. out_ptr + out_len)`) and inside `WasmReplayLog` v3 (`Dc 1948 "Execution session initial input"` and `Dc 1950 "Host capability response"`), both sides already know the stream contract:
+  - Payloads are passed and recorded as **headerless raw byte slices** (`:~ [data]`, encoded via `DcMixed3`'s direct non-base64 `TYPE_BINARY` byte span `Dc 203`..`Dc 204` using `0x80..=0x84` frame type bytes).
   - Keeping `Dc 1948` and `Dc 1950` as headerless `[data]` avoids both the 21-byte `DcMM` allocation/copy tax and the `O(N)` token-escaping scan that `[string]` (`Dc 260`..`Dc 261`) would impose on high-frequency `l/u8` buffers such as 60 fps rendered raster frames.
-  - `WasmReplayLog` readers retain backwards-compatible support for `schema_version == 1` logs by stripping their 21-byte `DcMM` prefix on decode.
+  - `WasmReplayLog` readers retain backwards-compatible support for `schema_version == 2` (`DcMixed2` frame bytes `0..=4`) and `schema_version == 1` (stripping their 21-byte `DcMM` prefix on decode).
 
 ---
 
@@ -62,7 +62,8 @@ When refactoring host Rust or in-graph (`.wat` / `.sl3` / `.sr3` / `.em3`) code,
    - WASM passed to the interpreter must be filtered/validated to a versioned/pinned known-safe deterministic subset (excluding non-deterministic float/undefined opcodes), never an unpinned `HEAD` allowlist.
    - `Dc 1961 "Direct raw query of System block of global graph"` (`MAX_RAW_POSTING_PAGE_LIMIT = 4096`, ascending `node_id` order, exact token framing) is re-executed live during replay and is frozen under `BootstrapKernelVersion::V1`.
 3. **Pre-Dc Text Conversion & `.em3` `@pin(...)` Pre-Scan**:
-   - `.em3 -> Dc` conversion lives in-graph and faithfully converts file contents without auto-stamping `Dc 641 "Global graph system block most recent node ID at time of document creation"`. Text `.em3` files carry `@pin(...)` on line 2 (after `@EM3Syntax(...)` on line 1), so a fixed 2-line pre-scan resolves the pinned converter; `Dc -> .em3` lifts `Dc 641 "Global graph system block most recent node ID at time of document creation"` to line 2.
+   - `.em3 -> Dc` conversion lives in-graph and faithfully converts file contents without auto-stamping `Dc 641 "Global graph system block most recent node ID at time of document creation"`. Text `.em3` files place an optional `#!/usr/bin/env ctoolbox` shebang on line 1, optional `@pin(...)` **before** `@EM3Syntax(...)` (per `src/formats/stagel/docs/em3.md`), so the pre-scan resolves the pinned converter before interpreting `@EM3Syntax(...)` or `Lang_*`; `Dc -> .em3` lifts `Dc 641 "Global graph system block most recent node ID at time of document creation"` back into `@pin(...)`.
+   - **Dual-quota compilation boundary**: Outer (`HEAD`) compilation (`compileDocumentWithNestedKernel` / `Dc 2608`) is metered strictly under `QuotaLayer::OuterSupervisor`, while the compiled target document's `DcWasmSession` starts with `0` pre-consumed `QuotaLayer::PinnedDocument` units (see `notes/memories/nested-kernel-dual-quota-replay.md`).
 4. **Effectful `Dc 2616 "Request host capability"` Vocabularies (`Dc 1957`..`Dc 1959`)**:
    - Once sub-operation `[atom_dc]` schemas are defined for `Dc 1957 "Host filesystem operation"`, `Dc 1958 "Host network operation"`, and `Dc 1959 "Host clock or timer operation"`, those schemas are permanent append-only contracts for diverging "time machine" replay.
 
@@ -81,5 +82,5 @@ When refactoring host Rust or in-graph (`.wat` / `.sl3` / `.sr3` / `.em3`) code,
 From `src/formats/stagel/docs/em3.md` (and `notes/memories/dc-runtime.md`):
 
 - **Anything referenceable outside a single `DcMM`/graph document** (exported types, routines, module imports, and built-in/`std` error or `enum` variants) must be referenced in stored Token Dcs **strictly by immutable graph Dc identity**—Short Dcs for core built-ins (allocated only after explicit prior operator approval per Short Dc) and System-block `l<id>` / local `L<id>` entity Dcs for `std/*` and user items, with human-readable names attached via graph statements (`Dc 584 "Has a"` `Dc 574 "Programmatic identifier"`).
-- **Never** identify cross-node items by stringish or mutable identifiers (such as StageR 3's bootstrap `Dc 2238 "Error tag value"` `[identifier]`). Stringish identifiers are strictly for single-document-local bindings/labels, preventing renames in one file from silently breaking or hijacking other documents.
+- **Never** identify cross-node items by stringish or mutable identifiers (such as StageR 3's bootstrap `Dc 2238 "Error tag value"` `[identifier]`). Stringish identifiers are strictly for single-document-local bindings/labels, preventing renames in one file from silently breaking or hijacking other documents. For EM3 Token Dcs, exported `struct` fields, `enum` variants, and `std` `error` variants must all carry immutable Dc identities (`l<id>` / `L<id>` or approved Short Dc).
 - **StageR bootstrap isolation**: EM3 is **not** constrained to StageR 3's bootstrap-only types (such as StageR's string-tag `Dc 2238 "Error tag value"` 11-tag `error`—StageR bootstrap types may be isolated under `std/bootstrap` while primary EM3 built-ins and `std/*` expose idiomatic Dc-backed interfaces and error variants).

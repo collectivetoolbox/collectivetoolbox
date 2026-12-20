@@ -2,7 +2,7 @@
 
 A minimal, portable, debugging-oriented C implementation of the Collective Toolbox (`Dc`) document execution environment, built around a vendored copy of [`abdimoallim/wasmrt`](https://github.com/abdimoallim/wasmrt).
 
-Designed for simplicity, readability, and inspecting replay/determinism behavior. The project's own code (`dctf`, `graph`, `wasm_asm`, `host`, `main`) is written in portable C89 style with no compiler extensions (`cp_t` represents 128-bit unsigned integers as `unsigned char b[16]`).
+Designed for simplicity, readability, and inspecting replay/determinism behavior. The project's own code (`dctf`, `graph`, `wasm_asm`, `host`, `main`) is written in portable C89/K&R-friendly style with no compiler extensions (`cp_t` represents 128-bit unsigned integers as `unsigned char b[16]`).
 
 ## Files
 

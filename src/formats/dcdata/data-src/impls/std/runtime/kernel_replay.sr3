@@ -79,19 +79,22 @@ pub struct parsedReplayLog:
 pub enum replayLogParseRes: parsedReplayLog/ok l/dc/err.
 
 : Strips the 21-byte `DcMM\0 + 16B UUID` file header from a schema v1
-: `[data]` payload while returning schema v2 headerless mailbox bytes
-: verbatim -> `(ok, mailboxBytes)`.
+: `[data]` payload while returning schema v2/v3 headerless mailbox
+: bytes verbatim -> `(ok, mailboxBytes)`.
 : @dc l8590058686
 pub v/tup: b l/u8 }/normalizeReplayMailboxBytes u32/schemaVer
         l/u8/rawBytes
     test
+        in u32:3 b"hello"
+        out tupNew: true b"hello" }
         in u32:2 b"hello"
         out tupNew: true b"hello" }
         in u32:1 b"DcMM/00123456789abcdefpayload"
         out tupNew: true b"payload" }
         in u32:1 b"short"
         out tupNew: false b"" }
-    if eq /schemaVer u32:2 } return tupNew: true /rawBytes }.
+    if or eq /schemaVer u32:2 } eq /schemaVer u32:3
+        return tupNew: true /rawBytes }.
     if ne /schemaVer u32:1 } return tupNew: false b"" }.
     if lt len /rawBytes } u64:21 } return tupNew: false b"" }.
     immu l/u8/magic
@@ -354,8 +357,8 @@ v/tup: b l/u8 replayHostResp u64 }/parseOneHostResp l/dc/tokens
     }.
 
 : Decodes a `Dc 1943`..`Dc 1944` `WasmReplayLog` token sequence
-: (supporting both schema v1 `.dcmm` payloads and schema v2 headerless
-: mailbox payloads).
+: (supporting schema v1 `.dcmm`, v2 `DcMixed2`, and v3 `DcMixed3`
+: headerless mailbox payloads).
 : @dc l8590058691
 pub v/replayLogParseRes/parseWasmReplayLogTokens l/dc/tokens
     immu u64/n len /tokens.
@@ -377,7 +380,7 @@ pub v/replayLogParseRes/parseWasmReplayLogTokens l/dc/tokens
     if
         or
             not field /vr u32:0
-            or lt field /vr u32:1 } u64:1 } gt field /vr u32:1 } u64:2
+            or lt field /vr u32:1 } u64:1 } gt field /vr u32:1 } u64:3
         return
             replayLogParseRes:err
                 errRecord
@@ -481,14 +484,14 @@ pub v/replayLogParseRes/parseWasmReplayLogTokens l/dc/tokens
             hostResponses: bufFreeze /resps
         }.
 
-: Encodes `log` as a canonical schema v2 (`Dc 1945 = 2`) headerless
+: Encodes `log` as a canonical schema v3 (`Dc 1945 = 3`) headerless
 : `Dc 1943`..`Dc 1944` token sequence.
 : @dc l8590058692
 pub v/l/dc/encodeWasmReplayLogV2Tokens parsedReplayLog/log
     let buf/dc/out bufNew dc: u64:128.
     bufPush /out /dcBeginDocumentReplaySession.
     bufPush /out /dcExecutionReplaySchemaVersion.
-    bufExtend /out tokTypedU64 dcFormatId /fmtU32 } u64:2.
+    bufExtend /out tokTypedU64 dcFormatId /fmtU32 } u64:3.
     bufPush /out /dcExecutionKernelPin.
     if field /log hasKernelPin:
         bufPush /out /dcGlobalGraphSystemBlockMostRecentNodeId.
@@ -552,7 +555,7 @@ pub v/parsedReplayLog/sliceReplayLogPrefix parsedReplayLog/log
     with /log hostResponses: /pref.
 
 : Validates and normalizes a `WasmReplayLog` (`Dc 1943`..`Dc 1944`)
-: `dcs` document into canonical schema v2 tokens (or an error record).
+: `dcs` document into canonical schema v3 tokens (or an error record).
 : @dc l8590058694
 pub v/dcs/normalizeWasmReplayLogDcs dcs/doc
     match parseWasmReplayLogTokens dcsToList /doc

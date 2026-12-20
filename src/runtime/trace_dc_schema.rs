@@ -427,7 +427,9 @@ impl WasmReplayLog {
         trace: &WasmExecutionTrace,
         omit_pure_graph_allows: bool,
     ) -> Result<Self> {
-        let _ = KernelPinDcV1::try_from_opt_pin(kernel_pin_most_recent_node_id)?;
+        let resolved_pin = kernel_pin_most_recent_node_id
+            .or(trace.kernel_pin_most_recent_node_id);
+        let _ = KernelPinDcV1::try_from_opt_pin(resolved_pin)?;
         let _ = DcWasmResourceLimits::decode_canonical_config_bytes(
             &trace.effective_config_bytes,
         )
@@ -527,14 +529,14 @@ impl WasmReplayLog {
         }
         if saw_omitted_pure_graph_allow {
             ensure!(
-                kernel_pin_most_recent_node_id.is_some(),
+                resolved_pin.is_some(),
                 "Cannot omit pure Dc 1939/Dc 1961/Dc 1940 capability responses from an unpinned WasmReplayLog without a Dc 1946 Execution kernel pin"
             );
         }
 
         Ok(Self {
             schema_version: WASM_REPLAY_LOG_SCHEMA_VERSION,
-            kernel_pin_most_recent_node_id,
+            kernel_pin_most_recent_node_id: resolved_pin,
             effective_config_bytes: trace.effective_config_bytes.clone(),
             initial_input: initial_input.to_owned(),
             host_responses,

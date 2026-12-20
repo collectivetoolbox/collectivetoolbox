@@ -193,7 +193,19 @@ pub fn prepare_display_frame_with_resolver(
 fn lookup_graph_kernel_display_routine(
     resolver: &dyn ctb_formats_dcstring::SyntaxRuleResolver,
 ) -> Option<ctb_formats_dcstring::DcChar> {
+    const PREPARE_PINNED_DISPLAY_FRAME_ID: u128 = 8_590_058_659;
     let sg = resolver.seed_graph()?;
+    let direct = DcShorthand::from_global_id(PREPARE_PINNED_DISPLAY_FRAME_ID);
+    if sg
+        .resolve_stagel_decomposition_tokens(direct)
+        .ok()
+        .flatten()
+        .is_some()
+    {
+        return Some(ctb_formats_dcstring::DcChar::from_u128(
+            PREPARE_PINNED_DISPLAY_FRAME_ID,
+        ));
+    }
     let ns = [
         "std".to_string(),
         "runtime".to_string(),
@@ -208,7 +220,19 @@ fn lookup_graph_kernel_display_routine(
 fn lookup_graph_runtime_display_routine(
     resolver: &dyn ctb_formats_dcstring::SyntaxRuleResolver,
 ) -> Option<ctb_formats_dcstring::DcChar> {
+    const PREPARE_DISPLAY_FRAME_ID: u128 = 8_590_013_773;
     let sg = resolver.seed_graph()?;
+    let direct = DcShorthand::from_global_id(PREPARE_DISPLAY_FRAME_ID);
+    if sg
+        .resolve_stagel_decomposition_tokens(direct)
+        .ok()
+        .flatten()
+        .is_some()
+    {
+        return Some(ctb_formats_dcstring::DcChar::from_u128(
+            PREPARE_DISPLAY_FRAME_ID,
+        ));
+    }
     let ns = [
         "std".to_string(),
         "runtime".to_string(),
@@ -601,6 +625,8 @@ pub struct WasmExecutionTrace {
     pub events: Vec<WasmTraceEvent>,
     /// Active System-block graph node ID of the System supervisor base document (if admitted).
     pub supervisor_revision_node_id: Option<u128>,
+    /// System-block most-recent node ID pin resolved at admission for this session (`Dc 641` / `Dc 1946`).
+    pub kernel_pin_most_recent_node_id: Option<u128>,
     /// Sorted, deduplicated System-block node IDs in the supervisor's transitive dependency snapshot.
     pub dependency_snapshot_node_ids: Vec<u128>,
     /// Deterministic resource-accounting rule version (`WASM_RESOURCE_ACCOUNTING_VERSION`).

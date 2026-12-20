@@ -116,37 +116,61 @@ pub v/u32/eraAccountingVersionForPin u128/pinId
     if lt /pinId firstV3AccountingPin } } u32:2 u32:3.
 
 : Verifies that an ordinary document does not assert `Dc 527 = true`
-: or inline `Dc 635 = Dc 636` bundled seed-graph provenance; returns
-: `l/dc: }` if permitted or a `Dc 552..Dc 553` error record.
+: or inline `Dc 635 = Dc 636` bundled seed-graph provenance outside
+: escaped tokens, literals, identifiers, binary frames, and comments;
+: returns `l/dc: }` if permitted or a `Dc 552..Dc 553` error record.
 : @dc l8590058672
 pub v/l/dc/verifyOrdinaryDocNoElevation l/dc/docTokens
     test
         in l/dc: dc:u48 dc:u69 }
         out l/dc: }
+        in
+            l/dc:
+                /dcBeginLiteral dc:527 /dcBooleanTrue /dcEndLiteral
+            }
+        out l/dc: }
     immu dc/dcRoleSup dcShort u32:527.
     immu u64/n len /docTokens.
-    if lt /n u64:2 } return l/dc: }.
     let u64/i u64:0.
-    immu u64/lim wrapSub /n u64:1.
-    while lt /i /lim
+    while lt /i /n
         immu dc/a dcAtOr /docTokens /i dc:0.
-        immu dc/b dcAtOr /docTokens wrapAdd /i u64:1 } dc:0.
-        if and eq /a /dcRoleSup } eq /b /dcBooleanTrue
-            return
-                errRecord
-                    concat
-                        b"Ordinary user document cannot elevate "
-                        b"privilege by asserting Dc 527 = true".
+        immu u32/sid dcShortId /a.
         if
-            and
-                eq /a /dcCollectiveToolboxSeedGraphDataSource
-                eq /b /dcCollectiveToolboxDcCsvSeedDatabase
-            return
-                errRecord
-                    concat
-                        b"Ordinary user document cannot elevate"
-                        b" privilege via inline Dc 635//636".
-        set /i wrapAdd /i u64:1.
+            or
+                eq /sid dcShortId /dcEscape
+                eq /sid dcShortId /dcQuoteFollowingDcAsAtom
+            set /i wrapAdd /i u64:2.
+            continue.
+        immu u32/closerSid skipCloserShortIdForOpener /sid.
+        if gt /closerSid u32:0
+            set /i wrapAdd /i u64:1.
+            while lt /i /n
+                immu u32/inSid dcShortId dcAtOr /docTokens /i dc:0.
+                if eq /inSid dcShortId /dcEscape
+                    set /i wrapAdd /i u64:2.
+                else
+                    set /i wrapAdd /i u64:1.
+                    if eq /inSid /closerSid } break.
+            continue.
+        immu u64/nx wrapAdd /i u64:1.
+        if lt /nx /n
+            immu dc/b dcAtOr /docTokens /nx dc:0.
+            if and eq /a /dcRoleSup } eq /b /dcBooleanTrue
+                return
+                    errRecord
+                        concat
+                            b"Ordinary user document cannot elevate "
+                            b"privilege by asserting Dc 527 = true".
+            if
+                and
+                    eq /a /dcCollectiveToolboxSeedGraphDataSource
+                    eq /b /dcCollectiveToolboxDcCsvSeedDatabase
+                return
+                    errRecord
+                        concat
+                            b"Ordinary user document cannot elevate"
+                            b" privilege via inline Dc 635//636".
+        set /i /nx.
     l/dc: }.
 
 : Maps an opener Short Dc ID (`literal`, `identifier`, `binary`, or

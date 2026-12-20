@@ -488,7 +488,7 @@ fn test_gate2_supervisor_admission_trace_metadata_non_resource_trap_and_budgets(
     //    compiles local limits clamped by watchdog bounds, and records supervisor revision +
     //    dependency snapshot + canonical config in traces.
     let watchdog = DcWasmWatchdogLimits {
-        hard_max_instructions_per_step: 1_000,
+        physical_max_memory_pages: 512,
         ..DcWasmWatchdogLimits::default()
     };
     let adm_from_node =
@@ -510,7 +510,7 @@ fn test_gate2_supervisor_admission_trace_metadata_non_resource_trap_and_budgets(
     assert_eq!(adm, adm_from_node);
     assert_eq!(adm.supervisor_revision_node_id, sup_def_id);
     assert_eq!(adm.dependency_snapshot_node_ids, vec![sup_def_id]);
-    assert_eq!(adm.compiled_limits.max_instructions_per_step, 1_000);
+    assert_eq!(adm.compiled_limits.physical_max_memory_pages, 512);
 
     // Build a module that yields a frame on step 0, then traps with `unreachable` (Dc 648) on step 1.
     let i32_dc = DcChar::from_u128(crate::FormatId::I32.dc_id().unwrap());
@@ -728,9 +728,13 @@ fn test_execution_context_replays_historic_pre_dcmixed3_binary_document()
         .with_max_step_output_bytes(32 * 1024 * 1024)
         .with_max_session_output_bytes(64 * 1024 * 1024)
         .with_max_capability_payload_bytes(32 * 1024 * 1024);
+    let high_watchdog = crate::DcWasmWatchdogLimits {
+        physical_max_memory_pages: 8192,
+        ..crate::DcWasmWatchdogLimits::default()
+    };
     let adm = SystemSupervisorAdmission::admit_execution_kernel(
         high_limits,
-        crate::DcWasmWatchdogLimits::default(),
+        high_watchdog,
     )?;
     let mut ctx = ExecutionContext::new(false)
         .with_system_supervisor_admission(adm);
@@ -743,5 +747,104 @@ fn test_execution_context_replays_historic_pre_dcmixed3_binary_document()
     let actual_dcmm2 =
         ctb_formats_dcstring::dcmstring_to_dcmm2(&trace.result.output)?.0;
     assert_eq!(actual_dcmm2, expected_out_bytes);
+    Ok(())
+}
+
+#[crate::ctb_test]
+fn test_verify_ordinary_doc_non_elevation_skips_literals_and_escapes()
+-> Result<()> {
+    let sup_dc = SystemSupervisorAdmission::EXECUTION_KERNEL_ENTRY_DC;
+    let role_sup = DcShorthand::Short(527);
+    let bool_true =
+        DcShorthand::from_global_id(dc::DC_BOOLEAN_TRUE.to_u128());
+    let seed_src = DcShorthand::from_global_id(
+        dc::DC_COLLECTIVE_TOOLBOX_SEED_GRAPH_DATA_SOURCE.to_u128(),
+    );
+    let bundled_csv = DcShorthand::from_global_id(
+        dc::DC_COLLECTIVE_TOOLBOX_DC_CSV_SEED_DATABASE.to_u128(),
+    );
+
+    // Quoted inside a [string] literal (Dc 260..Dc 261) is permitted.
+    let quoted_lit = vec![
+        DcShorthand::Short(260),
+        role_sup,
+        bool_true,
+        seed_src,
+        bundled_csv,
+        DcShorthand::Short(261),
+    ];
+    SystemSupervisorAdmission::verify_ordinary_document_cannot_elevate(
+        &quoted_lit,
+        sup_dc,
+    )?;
+
+    // Escaped via Dc 255 is permitted.
+    let escaped = vec![DcShorthand::Short(255), role_sup, bool_true];
+    SystemSupervisorAdmission::verify_ordinary_document_cannot_elevate(
+        &escaped,
+        sup_dc,
+    )?;
+
+    // Unquoted top-level assertions are rejected.
+    assert!(
+        SystemSupervisorAdmission::verify_ordinary_document_cannot_elevate(
+            &[role_sup, bool_true],
+            sup_dc,
+        )
+        .is_err()
+    );
+    assert!(
+        SystemSupervisorAdmission::verify_ordinary_document_cannot_elevate(
+            &[seed_src, bundled_csv],
+            sup_dc,
+        )
+        .is_err()
+    );
+    Ok(())
+}
+
+#[crate::ctb_test]
+fn test_document_replay_stamps_admission_pin_and_replays_from_log()
+-> Result<()> {
+    let head_res = ctb_formats_dcstring::syntax::default_syntax_resolver();
+    let head_wm = head_res
+        .seed_graph()
+        .and_then(SeedGraphIndex::system_block_most_recent_node_id)
+        .context("Missing bundled System-graph watermark")?;
+    let mut doc = DcMstring::new();
+    doc.push_char(DcChar::from_short(235));
+    doc.push_str("Hi");
+    doc.push_char(DcChar::from_short(236));
+    let input = DcMstring::new();
+
+    let adm = SystemSupervisorAdmission::admit_cli_execution_kernel()?;
+    let mut exec_ctx = ExecutionContext::new(false)
+        .with_system_supervisor_admission(adm.clone());
+    let live_trace = exec_ctx.execute_dc_document_default_with_trace(
+        &doc,
+        &input,
+        head_res.as_ref(),
+    )?;
+    assert!(!live_trace.result.broke_out_early);
+    assert_eq!(live_trace.kernel_pin_most_recent_node_id, Some(head_wm));
+
+    // Even when caller passes None, WasmReplayLog inherits trace.kernel_pin_most_recent_node_id.
+    let log = crate::WasmReplayLog::from_execution(
+        &input,
+        None,
+        exec_ctx.compute_quota_grant,
+        &live_trace,
+    )?;
+    assert_eq!(log.kernel_pin_most_recent_node_id, Some(head_wm));
+
+    let mut replay_ctx =
+        ExecutionContext::new(false).with_system_supervisor_admission(adm);
+    let replayed = replay_ctx.replay_dc_document_from_log(
+        &doc,
+        &log,
+        head_res.as_ref(),
+    )?;
+    assert_eq!(replayed.result, live_trace.result);
+    assert!(!replayed.result.broke_out_early);
     Ok(())
 }

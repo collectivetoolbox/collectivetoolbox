@@ -944,6 +944,7 @@ fn test_unpinned_replay_log_rejects_omitted_pure_graph_allows() -> Result<()> {
     let input = DcMstring::from("q");
     let trace = WasmExecutionTrace {
         supervisor_revision_node_id: None,
+        kernel_pin_most_recent_node_id: None,
         dependency_snapshot_node_ids: Vec::new(),
         accounting_version: 3,
         effective_config_bytes:
@@ -979,6 +980,7 @@ fn test_dual_quota_outer_supervisor_allow_and_variable_grants_roundtrip()
     let input = DcMstring::from("x");
     let trace = WasmExecutionTrace {
         supervisor_revision_node_id: None,
+        kernel_pin_most_recent_node_id: None,
         dependency_snapshot_node_ids: Vec::new(),
         accounting_version: 3,
         effective_config_bytes:

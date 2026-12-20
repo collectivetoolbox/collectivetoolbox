@@ -24,7 +24,10 @@
 : Dc-WASM guest modules, translating legacy `DcMixed2` (`0, 2, 3`)
 : binary frame tags in `[out_ptr .. out_ptr + out_len)` to `DcMixed3`
 : (`0x80, 0x82, 0x83`) in place on `step()` / `main()` completion or
-: frame yield.
+: frame yield. Binary frame types 1 (CRC-32) and 4 (inline
+: uncompressed payload length) are intentionally left unrewritten by
+: "_dc1936_norm_dcmm2" so the host mailbox decoder continues
+: rejecting them with UnsupportedLegacyType.
 ns std/runtime/kernel_dcmm2_compat.
 use std/dctf: dcShortId dcFormatId tokIdent tokDcNumberU64 }.
 use std/dc:

@@ -115,6 +115,11 @@ impl ExecutionContext {
                     trace.dependency_snapshot_node_ids =
                         recorded_trace.dependency_snapshot_node_ids.clone();
                 }
+                if recorded_trace.kernel_pin_most_recent_node_id.is_none()
+                    && trace.kernel_pin_most_recent_node_id.is_some()
+                {
+                    trace.kernel_pin_most_recent_node_id = None;
+                }
                 ensure!(
                     &trace == recorded_trace,
                     "Replay terminated without matching the complete recorded trace and result"

@@ -108,7 +108,7 @@ fn consume_raw_atom_dc(tokens: &[u128], pos: usize) -> Result<(u128, usize)> {
     Ok((first, pos.saturating_add(1)))
 }
 
-fn consume_raw_dc_number_usize(
+fn consume_raw_dc_page_limit(
     tokens: &[u128],
     pos: usize,
 ) -> Result<(usize, usize)> {
@@ -127,14 +127,19 @@ fn consume_raw_dc_number_usize(
         matches!(DcShorthand::from_global_id(fmt_tok), DcShorthand::Format(_)),
         "Expected Format Dc after Dc 6 in raw posting query"
     );
+    let max_limit_u128 = u128::try_from(MAX_RAW_POSTING_PAGE_LIMIT)
+        .context("MAX_RAW_POSTING_PAGE_LIMIT fits in u128")?;
     let mut cur = pos.saturating_add(2);
     let mut val: u128 = 0;
     let mut saw_digit = false;
     while let Some(&tok) = tokens.get(cur) {
         if tok == DC_END_NUMBER.0 {
             ensure!(saw_digit, "Empty base64 numeral in raw posting query");
-            let val_usize = usize::try_from(val)
-                .context("Raw posting limit overflows usize")?;
+            // Clamp in u128 before converting to usize so limits >= 2^32
+            // behave identically on 32-bit (i586, powerpc) and 64-bit hosts.
+            let clamped = val.min(max_limit_u128);
+            let val_usize = usize::try_from(clamped)
+                .context("Clamped raw posting limit overflows usize")?;
             return Ok((val_usize, cur.saturating_add(1)));
         }
         ensure!(
@@ -276,14 +281,13 @@ pub fn eval_direct_raw_system_graph_query_tokens(
                 }
             }
         };
-    let Ok((raw_limit, pos_after_limit)) =
-        consume_raw_dc_number_usize(rest, pos_after_cursor)
+    let Ok((limit, pos_after_limit)) =
+        consume_raw_dc_page_limit(rest, pos_after_cursor)
     else {
         return Ok(encode_error_record_tokens(
             "Invalid [number] page limit in raw posting query",
         ));
     };
-    let limit = raw_limit.min(MAX_RAW_POSTING_PAGE_LIMIT);
     if rest.get(pos_after_limit) != Some(&DC_BEGIN_LIST.0)
         || rest.get(pos_after_limit.saturating_add(1))
             != Some(&DC_TYPE_ATOM_DC.0)
@@ -1504,6 +1508,75 @@ mod tests {
                 "Historical pre-UCD pin l8590029659 mismatch for {expected_code} (boot_has_cat={boot_has_cat}) on U+{cp:04X}: {boot_triples:?}"
             );
         }
+        Ok(())
+    }
+
+    #[crate::ctb_test]
+    fn test_raw_query_wide_u128_node_id_and_limit_clamp() -> Result<()> {
+        let wide_node_id: u128 = (1u128 << 80) | 0x42;
+        let sentinel = DcShorthand::Unicode(0x0041);
+        let sg = SeedGraphIndex::from_nodes(vec![crate::graph_ledger::LedgerNode {
+            id: wide_node_id,
+            tokens: vec![sentinel],
+            created_ns: None,
+            comment: String::new(),
+        }]);
+
+        // 1. Direct read of node ID > u64::MAX
+        let read_resp = eval_direct_raw_system_graph_query_tokens(
+            &sg,
+            None,
+            &[
+                DC_BEGIN_GRAPH_NODE_DEFINITION.0,
+                wide_node_id,
+                DC_WILDCARD_PATTERN.0,
+                DC_END_GRAPH_NODE_DEFINITION.0,
+            ],
+        )?;
+        assert_eq!(
+            read_resp,
+            encode_dc_string_literal_tokens(&[DcChar(u128::from(0x0041u32))])
+        );
+
+        // 2. Reverse lookup returning node ID > u64::MAX
+        let rev_resp = eval_direct_raw_system_graph_query_tokens(
+            &sg,
+            None,
+            &[
+                DC_BEGIN_GRAPH_NODE_DEFINITION.0,
+                DC_WILDCARD_PATTERN.0,
+                u128::from(0x0041u32),
+                DC_END_GRAPH_NODE_DEFINITION.0,
+            ],
+        )?;
+        assert_eq!(
+            rev_resp,
+            vec![DC_BEGIN_LIST, DcChar(wide_node_id), DC_END_LIST]
+        );
+
+        // 3. Cursor-paginated posting query with limit = u64::MAX (clamped in u128 to 4096)
+        let mut lim_req = vec![
+            DC_OPTIONAL_ABSENT.0,
+            DC_BEGIN_NUMBER.0,
+            DcShorthand::Format(199).to_global_id()?,
+        ];
+        // 11 base64 digits of 63 = (1 << 66) - 1 > u64::MAX
+        for _ in 0..11 {
+            lim_req.push(1_114_302);
+        }
+        lim_req.extend_from_slice(&[
+            DC_END_NUMBER.0,
+            DC_BEGIN_LIST.0,
+            DC_TYPE_ATOM_DC.0,
+            u128::from(0x0041u32),
+            DC_END_LIST.0,
+        ]);
+        let page_resp = eval_direct_raw_system_graph_query_tokens(
+            &sg, None, &lim_req,
+        )?;
+        assert_eq!(page_resp.first(), Some(&DC_BEGIN_LIST));
+        assert!(page_resp.contains(&DcChar(wide_node_id)));
+        assert_eq!(page_resp.last(), Some(&DC_END_LIST));
         Ok(())
     }
 }

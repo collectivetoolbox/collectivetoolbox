@@ -556,18 +556,39 @@ pub fn kernel_pin_constant_u128(name: &str) -> Result<u128> {
     }
 
     let sg = ctb_formats_dcdata::seed_graph::SeedGraphIndex::shared()?;
-    let ns = [
-        "std".to_owned(),
-        "runtime".to_owned(),
-        "kernel_pin".to_owned(),
-    ];
-    let exports = sg.resolve_stagel_namespace_exports(&ns)?;
-    let &subj_sh = exports
-        .get(name)
-        .and_then(|v| v.first())
-        .with_context(|| {
-            format!("Missing std/runtime/kernel_pin::{name} in System graph")
-        })?;
+    let direct_id = match name {
+        "firstStagerDc2608Pin" => Some(8_590_058_665_u128),
+        "firstGraphRuntimeDisplayPin" => Some(8_590_058_666_u128),
+        "firstGraphRendererPin" => Some(8_590_058_667_u128),
+        "preDc2608BootstrapPin" => Some(8_590_058_668_u128),
+        "firstStableBundlerPin" => Some(8_590_058_669_u128),
+        "firstV3AccountingPin" => Some(8_590_058_670_u128),
+        "firstInGraphDc1939Pin" => Some(8_590_064_678_u128),
+        "firstInGraphQuotaInstrumenterPin" => Some(8_590_064_679_u128),
+        _ => None,
+    };
+    let subj_sh = if let Some(id) = direct_id
+        && sg
+            .resolve_stagel_decomposition_tokens(DcShorthand::from_global_id(id))
+            .ok()
+            .flatten()
+            .is_some()
+    {
+        DcShorthand::from_global_id(id)
+    } else {
+        let ns = [
+            "std".to_owned(),
+            "runtime".to_owned(),
+            "kernel_pin".to_owned(),
+        ];
+        let exports = sg.resolve_stagel_namespace_exports(&ns)?;
+        *exports
+            .get(name)
+            .and_then(|v| v.first())
+            .with_context(|| {
+                format!("Missing std/runtime/kernel_pin::{name} in System graph")
+            })?
+    };
     let (_, expanded) = sg
         .resolve_stagel_decomposition_tokens(subj_sh)?
         .with_context(|| {

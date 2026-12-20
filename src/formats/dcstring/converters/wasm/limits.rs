@@ -96,18 +96,15 @@ pub const DEFAULT_MAX_WASM_CAPABILITY_PAYLOAD_BYTES: usize = 1024 * 1024;
 /// Default maximum cumulative byte length permitted for a retained execution trace buffer (16 MiB).
 pub const DEFAULT_MAX_WASM_TRACE_BYTES: usize = 16 * 1024 * 1024;
 
-/// Emergency host watchdog bounds that protect the host process from runaway execution
-/// or supervisor faults, distinct from the System supervisor's logical resource policy.
+/// Emergency host physical OS/hardware watchdog bounds that protect the host
+/// process from OOM allocation failures, distinct from the System supervisor's
+/// logical compute, memory, and output resource policy.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct DcWasmWatchdogLimits {
     /// Physical host cap on 64 KiB linear memory pages across the store.
     pub physical_max_memory_pages: usize,
     /// Physical host cap on table elements across the store.
     pub physical_max_table_elements: usize,
-    /// Emergency upper bound on portable compute units per step.
-    pub hard_max_instructions_per_step: u64,
-    /// Emergency upper bound on cumulative session output bytes.
-    pub hard_max_session_output_bytes: usize,
 }
 
 impl Default for DcWasmWatchdogLimits {
@@ -123,8 +120,6 @@ impl DcWasmWatchdogLimits {
         Self {
             physical_max_memory_pages: 4096, // 256 MiB host emergency ceiling
             physical_max_table_elements: 1_048_576,
-            hard_max_instructions_per_step: 100_000_000,
-            hard_max_session_output_bytes: 64 * 1024 * 1024,
         }
     }
 
@@ -145,26 +140,6 @@ impl DcWasmWatchdogLimits {
         physical_max_table_elements: usize,
     ) -> Self {
         self.physical_max_table_elements = physical_max_table_elements;
-        self
-    }
-
-    /// Returns a copy with `hard_max_instructions_per_step` set to the given emergency compute ceiling.
-    #[must_use]
-    pub const fn with_hard_max_instructions_per_step(
-        mut self,
-        hard_max_instructions_per_step: u64,
-    ) -> Self {
-        self.hard_max_instructions_per_step = hard_max_instructions_per_step;
-        self
-    }
-
-    /// Returns a copy with `hard_max_session_output_bytes` set to the given emergency output ceiling.
-    #[must_use]
-    pub const fn with_hard_max_session_output_bytes(
-        mut self,
-        hard_max_session_output_bytes: usize,
-    ) -> Self {
-        self.hard_max_session_output_bytes = hard_max_session_output_bytes;
         self
     }
 }
@@ -325,9 +300,10 @@ impl DcWasmResourceLimits {
 
     /// Applies emergency host [`DcWasmWatchdogLimits`] on top of this logical supervisor policy.
     ///
-    /// Physical memory and table ceilings are clamped to the watchdog's physical bounds
-    /// (while preserving `max_memory_pages` and `max_table_elements` so physical exhaustion
-    /// below logical quota interrupts externally rather than returning a normal `-1`).
+    /// Only physical memory and table ceilings are clamped to the watchdog's physical bounds
+    /// (preserving logical `max_memory_pages`, `max_table_elements`, compute quota, and
+    /// output budgets so physical exhaustion below logical quota interrupts externally rather
+    /// than silently overriding supervisor policy).
     #[must_use]
     pub const fn apply_watchdog_bounds(
         mut self,
@@ -341,18 +317,6 @@ impl DcWasmResourceLimits {
         {
             self.physical_max_table_elements =
                 watchdog.physical_max_table_elements;
-        }
-        if watchdog.hard_max_instructions_per_step
-            < self.max_instructions_per_step
-        {
-            self.max_instructions_per_step =
-                watchdog.hard_max_instructions_per_step;
-        }
-        if watchdog.hard_max_session_output_bytes
-            < self.max_session_output_bytes
-        {
-            self.max_session_output_bytes =
-                watchdog.hard_max_session_output_bytes;
         }
         self
     }

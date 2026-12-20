@@ -889,12 +889,10 @@ mod tests {
         assert!(matches!(stride_pause.step()?, WasmStepOutcome::Complete(_)));
         assert_eq!(stride_pause.total_instructions_executed(), 2);
 
-        // 2. Canonical config byte round-trip and watchdog bounds clamping:
+        // 2. Canonical config byte round-trip and physical watchdog bounds clamping:
         let watchdog = DcWasmWatchdogLimits::default()
             .with_physical_max_memory_pages(4)
-            .with_physical_max_table_elements(32)
-            .with_hard_max_instructions_per_step(50_000)
-            .with_hard_max_session_output_bytes(8192);
+            .with_physical_max_table_elements(32);
         let logical = DcWasmResourceLimits::default()
             .with_max_memory_pages(16)
             .with_max_table_elements(128)
@@ -907,8 +905,8 @@ mod tests {
         assert_eq!(effective.physical_max_memory_pages, 4);
         assert_eq!(effective.max_table_elements, 128);
         assert_eq!(effective.physical_max_table_elements, 32);
-        assert_eq!(effective.max_instructions_per_step, 50_000);
-        assert_eq!(effective.max_session_output_bytes, 8192);
+        assert_eq!(effective.max_instructions_per_step, 100_000);
+        assert_eq!(effective.max_session_output_bytes, 65_536);
         let encoded_cfg = effective.encode_canonical_config_bytes();
         let decoded_cfg =
             DcWasmResourceLimits::decode_canonical_config_bytes(&encoded_cfg)?;

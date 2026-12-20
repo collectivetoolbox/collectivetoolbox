@@ -208,7 +208,18 @@ fn render_teletype_dc_document(
 fn lookup_graph_kernel_renderer_routine(
     resolver: &dyn SyntaxRuleResolver,
 ) -> Option<DcChar> {
+    const RENDER_PINNED_TELETYPE_DCS_ID: u128 = 8_590_058_660;
     let sg = resolver.seed_graph()?;
+    let direct =
+        ctb_formats_dcstring::DcShorthand::from_global_id(RENDER_PINNED_TELETYPE_DCS_ID);
+    if sg
+        .resolve_stagel_decomposition_tokens(direct)
+        .ok()
+        .flatten()
+        .is_some()
+    {
+        return Some(DcChar::from_u128(RENDER_PINNED_TELETYPE_DCS_ID));
+    }
     let ns = [
         "std".to_string(),
         "runtime".to_string(),
@@ -223,7 +234,18 @@ fn lookup_graph_kernel_renderer_routine(
 fn lookup_graph_renderer_routine(
     resolver: &dyn SyntaxRuleResolver,
 ) -> Option<DcChar> {
+    const RENDER_FRAME_TO_TELETYPE_DCS_ID: u128 = 8_590_015_101;
     let sg = resolver.seed_graph()?;
+    let direct =
+        ctb_formats_dcstring::DcShorthand::from_global_id(RENDER_FRAME_TO_TELETYPE_DCS_ID);
+    if sg
+        .resolve_stagel_decomposition_tokens(direct)
+        .ok()
+        .flatten()
+        .is_some()
+    {
+        return Some(DcChar::from_u128(RENDER_FRAME_TO_TELETYPE_DCS_ID));
+    }
     let ns = [
         "std".to_string(),
         "renderer".to_string(),
