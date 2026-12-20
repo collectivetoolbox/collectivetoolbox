@@ -1042,6 +1042,18 @@ mod tests {
         )?;
 
         // Wrap s0 and s1 inside two chained outer `543 .. 544 545` regions!
+        let push_sha256_binary_frame =
+            |out: &mut Vec<u8>,
+             digest: &[u8; 32],
+             framing: CtbnbdlFramingDcs|
+             -> Result<()> {
+                push_sha256_binary_frame_for_version(
+                    out,
+                    digest,
+                    framing,
+                    BundleFormatVersion::V4,
+                )
+            };
         let build_outer_region =
             |prev_reg: Option<[u8; 32]>, inner: &[u8]| -> Result<(Vec<u8>, [u8; 32])> {
                 let mut reg = Vec::new();

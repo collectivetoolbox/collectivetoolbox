@@ -348,19 +348,6 @@ pub(crate) fn push_sha256_binary_frame_for_version(
     Ok(())
 }
 
-pub(crate) fn push_sha256_binary_frame(
-    out: &mut Vec<u8>,
-    digest: &[u8; 32],
-    framing: CtbnbdlFramingDcs,
-) -> Result<()> {
-    push_sha256_binary_frame_for_version(
-        out,
-        digest,
-        framing,
-        BundleFormatVersion::V4,
-    )
-}
-
 /// Encodes the bare `617 l<id> <escaped body...> 618 [<1941> 390 f487 <num> 391]?` payload
 /// inside a node's checksummed section (prior to wrapping with `543 [<PrevDigest>]? ... 544 545`).
 pub(crate) fn encode_bare_node_and_timestamp_dcmm2_bytes_with(
