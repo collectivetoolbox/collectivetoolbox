@@ -9,7 +9,7 @@ Toolbox.
 
 A Dc document is a sequence of integers. Some are Unicode characters;
 others name things, describe structure or specify operations. This
-file is part of the System graph: a dictionary of those meanings **and
+file is part of the System block of the global graph: a dictionary of those meanings **and
 the source code that interprets them**. Keeping the interpreter with
 the definitions lets a reader rebuild it without the original
 application.
@@ -29,15 +29,17 @@ configure a Wasm implementation accordingly.
 
 ## Bytes to characters
 
-Each file begins with these 29 consecutive bytes (hex, version 4), or
-find and skip past them if reading an embedded copy:
+Each file begins with a 29-byte header. The header may be:
+
+"43 54 42 4e 42 44 4c 03
+44 63 4d 4d 00 b0 32 7a 84 b7 45 49 2c b3 9d 77 c2 82 7e 3a 6f"
+
+indicating the file was created in "version 3" format. Later chunks' headers use:
 
     43 54 42 4e 42 44 4c 04  44 63 4d 4d 00
     d7 e4 f8 3d ff 7d 40 41  82 ce 1a 1a b2 2a f3 ba
 
-Pre-cutover legacy fragments use version 3 (`43 54 42 4e 42 44 4c 03
-44 63 4d 4d 00 b0 32 7a 84 b7 45 49 2c b3 9d 77 c2 82 7e 3a 6f`) with
-raw frame type bytes 0 through 4 instead of 0x80 through 0x84.
+indicating the file was created en "version 4" format.
 
 Read one unsigned integer per character (DcTF). A byte below 128 is
 itself. Otherwise count leading one bits `n` (2..7); take `7-n` bits
@@ -79,13 +81,16 @@ body left to right, applying these rules once, in order:
 - On 255, consume the next character (must be 255 or 618) and
   append only that character. Do not interpret it again.
 - On 618, end the body.
-- On 203 (`f4 90 83 8b`), peek at the next raw byte. In version 4, if
-  it is `0x80..=0xBF` (a DcTF continuation byte, never a valid character
+- On 203 (`f4 90 83 8b`), peek at the next raw byte.
+  - In "version 3" format, peek the next byte of after 203 to determine if it is a frame. If the first bytes are 0x0, 0x2, or 0x3  it is a binary frame; otherwise, append 203 and leave the next byte unread.
+  - In "version 4" , if the next byte is `0x80..=0xBF` (a DcTF continuation byte, never a valid character
   lead byte), read a binary frame as below using the low 7 bits
-  (`0x80`=0, `0x82`=2, `0x83`=3; `0x81`/`0x84` retired). In legacy
-  version 3 fragments, peek for 0 through 4. Otherwise append 203 and
-  leave the next byte unread.
+  (`0x80`=0, `0x82`=2, `0x83`=3; `0x81`/`0x84` retired).
 - Append any other character unchanged.
+
+Pre-cutover legacy fragments use version 3 (`43 54 42 4e 42 44 4c 03
+44 63 4d 4d 00 b0 32 7a 84 b7 45 49 2c b3 9d 77 c2 82 7e 3a 6f`) with
+raw frame type bytes 0 through 4 instead of 0x80 through 0x84.
 
 Thus `255 255 203 299` gives `255 203 299`, not a frame: the next
 byte after 203 is `f4`. The optional time is nanoseconds since the

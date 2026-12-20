@@ -425,6 +425,13 @@ static int service_request(dc_host_t *h,
                         rc = 0;
                     }
                 }
+            } else {
+                fprintf(stderr, "host error: failed to assemble 1940-sub (%lu cps): ",
+                        (unsigned long)(mod_end - (p + 1)));
+                cp_print_seq(req_cps.data + p + 1,
+                             (mod_end - (p + 1)) > 24 ? 24 : (mod_end - (p + 1)),
+                             stderr);
+                fprintf(stderr, "\n");
             }
             bb_free(&sub_wasm);
         }

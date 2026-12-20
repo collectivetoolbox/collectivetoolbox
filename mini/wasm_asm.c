@@ -828,8 +828,14 @@ int dc_assemble_wasm(const cp_t *src, size_t src_len,
                 return -1;
             }
         } else {
-            fprintf(stderr, "asm error: unknown member value for '%s' at %lu\n",
+            size_t k;
+            fprintf(stderr, "asm error: unknown member value for '%s' at %lu:",
                     mname, (unsigned long)p);
+            for (k = (p > 4 ? p - 4 : 0); k < src_len && k < p + 12; k++) {
+                fprintf(stderr, " ");
+                cp_print(src[k], stderr);
+            }
+            fprintf(stderr, "\n");
             mod_free(&m);
             return -1;
         }
