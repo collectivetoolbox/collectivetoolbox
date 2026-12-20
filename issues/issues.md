@@ -276,14 +276,6 @@ Maybe it could print the surrounding area, like Rust does.
 13. Smaller inconsistencies and specification details
 
 These aren't all major design flaws, but I'd resolve them before treating the examples as normative conformance inputs.
-input.em3: &mut read spelling
-em3
-
-const u32[] $beforeSwapSnap = (&mut inPlaceNums).clone();
-
-The specification otherwise emphasizes reading through &x and using &mut x for mutating access.
-
-This might be intentional to demonstrate cloning through an exclusive borrow, but I'd explicitly document whether a temporary &mut receiver can invoke read-only methods.
 streaming_resilience.em3: cancellation effects
 
 runBoundedPrefixAndCancelProbe declares:

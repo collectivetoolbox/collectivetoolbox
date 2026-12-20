@@ -777,7 +777,9 @@ fn detachSmallWindow(u8[] &largeBuf): u8[] {
 }
 
 let u32[] $inPlaceNums = [1, 2, 3];
-# Immediate 1-level physical snapshot via `.clone()` before in-place `&mut` mutation.
+# Immediate 1-level physical snapshot via `.clone()` before `&mut` mutation.
+# (`&mut` here is intentionally redundant, testing Rust-style `&mut -> &`
+# coercion on a read-only `&` receiver, emitting a redundant-`&mut` warning.)
 immu u32[] $beforeSwapSnap = (&mut inPlaceNums).clone();
 swapFirstTwo(&mut inPlaceNums);
 let $detachedWindow = detachSmallWindow(&b"0123456789abcdef");
