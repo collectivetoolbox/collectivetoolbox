@@ -1193,7 +1193,7 @@ mod tests {
             &DcExportOptions::default(),
         )
         .expect("export .ctbnbdl");
-        assert!(bdl_export.bytes.starts_with(b"CTBNBDL\x03"));
+        assert!(bdl_export.bytes.starts_with(b"CTBNBDL\x04"));
 
         let bdl_res = convert_bytes_to_dcmstring(
             &bdl_export.bytes,
