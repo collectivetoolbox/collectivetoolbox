@@ -839,4 +839,15 @@ test enterpriseWorkflow {
     assertEq($shares[1]!, Usd(33.33d));
     assertEq($shares[2]!, Usd(33.33d));
     assertEq($shares[0]! +? $shares[1]! +? $shares[2]!, Usd(100.00d));
+
+    // Exercises the enclosing whole-file `: out s` routine via `super(...)`.
+    const Pin $testPin = Pin::fromDc(@l8590018002@);
+    const s $renderedOut = super(
+        $mockDoc,
+        [],
+        $testPin,
+        $testPin,
+        IdempotencyKey("erp-import-2026-w51-dryrun")
+    )?;
+    assert(byteLen(&renderedOut) > 0);
 }

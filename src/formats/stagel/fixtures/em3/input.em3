@@ -116,7 +116,7 @@ class Foo {
 # Subclass overriding `getVal`, declaring an explicit read-only `pure`/infallible `prop`, and demonstrating checked `throws` + `*?`.
 class DoubleFoo extends Foo {
     pub fn getVal(): u32 {
-        return wrapMul($super.getVal(), 2);
+        return wrapMul($parent.getVal(), 2);
     }
 
     pub prop u32 doubledVal {
@@ -126,7 +126,7 @@ class DoubleFoo extends Foo {
     }
 
     pub fn checkedGetVal(): u32 throws error {
-        return $super.getVal() *? 2;
+        return $parent.getVal() *? 2;
     }
 
     pub fn throwSomething(): never throws ExampleException {

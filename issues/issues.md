@@ -273,8 +273,6 @@ Maybe it could print the surrounding area, like Rust does.
 - Direct Rust -> EM3 translation in EM3 (specifically valuable for translating `unsafe` Rust and inline assembly into deterministic, guaranteed-replayable EM3 state transitions -> StageR -> safe Rust / WASM).
 - Opt-in specialized `@EM3Syntax(...)` profiles/extensions lowering into ordinary explicit EM3 Core (such as Lisp/Scheme fluid dynamic bindings & condition/restart handlers, or explicit aspect-oriented decorators/interceptors), keeping the `Flexible` profile low on non-local magic.
 
-- How to reference enclosing scope or function, versus parent class? super (scope) and parent (class)? Relevant for tests - e.g. enterprise.em3 yields in outer-level function. Test by super()?
-
 A potential contradiction between syntax profiles and semantic round-tripping
 
 This may be the most important compiler-design issue.
