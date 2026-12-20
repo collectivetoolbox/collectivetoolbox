@@ -273,39 +273,6 @@ Maybe it could print the surrounding area, like Rust does.
 - Direct Rust -> EM3 translation in EM3 (specifically valuable for translating `unsafe` Rust and inline assembly into deterministic, guaranteed-replayable EM3 state transitions -> StageR -> safe Rust / WASM).
 - Opt-in specialized `@EM3Syntax(...)` profiles/extensions lowering into ordinary explicit EM3 Core (such as Lisp/Scheme fluid dynamic bindings & condition/restart handlers, or explicit aspect-oriented decorators/interceptors), keeping the `Flexible` profile low on non-local magic.
 
-9.6 sleep being pure is still questionable
-
-I understand and accept the argument that:
-em3
-
-sleep(10);
-
-doesn't expose time to the program.
-
-But consider:
-em3
-
-fn delayedGreeting(): s {
-    sleep(10);
-    return "Hello";
-}
-
-Can the compiler:
-
-    Constant-fold this?
-    Memoize its result?
-    Eliminate the sleep?
-    Execute the sleep during compile-time evaluation?
-    Evaluate it speculatively in parallel?
-    Skip it under : out Seq early-stop fusion?
-
-If yes, the user-visible pacing isn't reliable.
-
-If no, sleep is observably different from an ordinary pure expression.
-
-I'd separate deterministic result purity from scheduling behavior. It needn't necessarily require the clock capability, but a scheduling primitive deserves explicit optimization semantics.
-
-This also matters for halts: a sleep completes under suitable host assumptions, but shouldn't be admissible in real-time computation or casually unfolded in proof evaluation.
 10. Generic programming and language consistency
 10.1 Automatic forwarding of halts, conststack, and noalloc
 
