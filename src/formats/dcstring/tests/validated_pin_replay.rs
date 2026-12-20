@@ -373,23 +373,22 @@ fn append_dcmstr(dst: &mut DcMstring, src: &DcMstr) -> Result<()> {
     Ok(())
 }
 
-fn cached_head_dc_1936_wasm_bytes(
-    head_res: &dyn SyntaxRuleResolver,
-) -> Result<&'static [u8]> {
-    static HEAD_DC_1936_WASM: std::sync::OnceLock<Vec<u8>> =
-        std::sync::OnceLock::new();
-    if let Some(bytes) = HEAD_DC_1936_WASM.get() {
-        return Ok(bytes.as_slice());
-    }
-    let compiled = compile_system_subject_wasm_bytes(
-        DcShorthand::from_global_id(DC_DC_DOCUMENT_EXECUTION_KERNEL.to_u128()),
-        head_res,
-    )?;
-    let _ = HEAD_DC_1936_WASM.set(compiled);
-    HEAD_DC_1936_WASM
-        .get()
-        .map(Vec::as_slice)
-        .context("Failed to cache compiled HEAD Dc 1936 WASM bytes")
+fn resolve_kernel_entry_compile_dc(
+    kernel_res: &dyn SyntaxRuleResolver,
+) -> Result<DcChar> {
+    let sg = kernel_res
+        .seed_graph()
+        .context("Kernel resolver missing SeedGraphIndex")?;
+    let exports = sg.resolve_stagel_namespace_exports(&[
+        "std".to_owned(),
+        "runtime".to_owned(),
+        "kernel_entry".to_owned(),
+    ])?;
+    let &entry_sh = exports
+        .get("compileDocumentWithNestedKernel")
+        .and_then(|v| v.first())
+        .context("Missing std/runtime/kernel_entry::compileDocumentWithNestedKernel export")?;
+    Ok(DcChar::from_u128(entry_sh.to_global_id()?))
 }
 
 fn compile_doc_via_dc_1936_kernel_with_backend(
@@ -398,7 +397,7 @@ fn compile_doc_via_dc_1936_kernel_with_backend(
     exec_res: &dyn SyntaxRuleResolver,
     limits: DcWasmResourceLimits,
     quota: SharedWasmTaskQuota,
-    backend: DcWasmExecutionBackend,
+    _backend: DcWasmExecutionBackend,
 ) -> Result<DcMstring> {
     let head_res = default_syntax_resolver();
     let head_wm = head_res
@@ -411,18 +410,7 @@ fn compile_doc_via_dc_1936_kernel_with_backend(
     } else {
         head_res.as_ref()
     };
-    let custom_bytes;
-    let dc_1936_wasm: &[u8] = if use_synthetic_future_res {
-        custom_bytes = compile_system_subject_wasm_bytes(
-            DcShorthand::from_global_id(
-                DC_DC_DOCUMENT_EXECUTION_KERNEL.to_u128(),
-            ),
-            kernel_res,
-        )?;
-        custom_bytes.as_slice()
-    } else {
-        cached_head_dc_1936_wasm_bytes(head_res.as_ref())?
-    };
+    let entry_dc = resolve_kernel_entry_compile_dc(kernel_res)?;
 
     let mut kernel_in_doc = DcMstring::new();
     if let Some(pin_id) = pin {
@@ -444,17 +432,15 @@ fn compile_doc_via_dc_1936_kernel_with_backend(
     }
     append_dcmstr(&mut kernel_in_doc, doc)?;
 
-    let kernel_most_recent = kernel_res
-        .seed_graph()
-        .and_then(SeedGraphIndex::system_block_most_recent_node_id);
     let mut kernel_session =
-        DcWasmSession::from_wasm_bytes_with_limits_and_backend(
-            dc_1936_wasm,
+        instantiate_graph_stager_dcs_routine_session_with_limits_and_backend(
+            entry_dc,
             &kernel_in_doc,
-            kernel_most_recent,
+            kernel_res,
             limits,
-            backend,
+            DcWasmExecutionBackend::Auto,
         )?
+        .context("Missing StageR routine session for compileDocumentWithNestedKernel")?
         .with_shared_task_quota(quota.clone())?;
     let wrapped_doc = run_wasm_session_pure_with_graph_capabilities(
         &mut kernel_session,
@@ -1608,17 +1594,27 @@ fn test_direct_dc_1936_kernel_compiles_and_wraps_historic_dcmm2_fixtures()
     let limits = high_budget_limits();
     let root = fixture_root_dir();
 
+    let all_fixtures = load_all_replay_fixtures(&root)?;
+
     for (commit_dir, case_name) in [
         ("20261114_d0b04de19", "p3_8589979364_head_stagel3_multi_arg_binary"),
         ("20261208_c7af5e185", "head_stager3_multi_arg_binary_fn"),
     ] {
-        let case_dir = root.join(commit_dir).join(case_name);
-        let meta: ReplaySnapshotMeta = serde_json::from_str(
-            &fs::read_to_string(case_dir.join("snapshot.json"))?,
-        )?;
-        let doc = dcmm_to_dcmstring(&fs::read(case_dir.join("document.dcmm"))?)?.0;
-        let input = dcmm_to_dcmstring(&fs::read(case_dir.join("input.dcmm"))?)?.0;
-        let want_out = fs::read(case_dir.join("output.dcmm"))?;
+        let fx = all_fixtures
+            .iter()
+            .find(|f| {
+                f.commit_dir_name == commit_dir && f.meta.name == case_name
+            })
+            .with_context(|| {
+                format!("Missing historic fixture {commit_dir}/{case_name}")
+            })?;
+        let meta = &fx.meta;
+        let doc = dcmm_to_dcmstring(&fx.doc_bytes)?.0;
+        let input = dcmm_to_dcmstring(&fx.input_bytes)?.0;
+        let want_out = fx
+            .expected_output_bytes
+            .as_deref()
+            .context("Expected output.dcmm bytes")?;
         let pinned_res = syntax_resolver_at_most_recent(meta.pin)?;
 
         for backend in [
@@ -1679,19 +1675,7 @@ fn test_direct_dc_1936_kernel_compiles_and_wraps_historic_dcmm2_fixtures()
     pinned_guest.push_char(DcChar::from_u128(pre_pin));
     append_dcmstr(&mut pinned_guest, &guest_wasm_doc)?;
 
-    let sg = head_res
-        .seed_graph()
-        .context("HEAD resolver missing SeedGraphIndex")?;
-    let exports = sg.resolve_stagel_namespace_exports(&[
-        "std".to_owned(),
-        "runtime".to_owned(),
-        "kernel_entry".to_owned(),
-    ])?;
-    let &entry_sh = exports
-        .get("compileDocumentWithNestedKernel")
-        .and_then(|v| v.first())
-        .context("Missing compileDocumentWithNestedKernel export")?;
-    let entry_dc = DcChar::from_u128(entry_sh.to_global_id()?);
+    let entry_dc = resolve_kernel_entry_compile_dc(head_res.as_ref())?;
     let quota_tw = SharedWasmTaskQuota::new(limits);
     let mut tw_kernel_session =
         instantiate_graph_stager_dcs_routine_session_with_limits_and_backend(
@@ -1717,6 +1701,39 @@ fn test_direct_dc_1936_kernel_compiles_and_wraps_historic_dcmm2_fixtures()
         DcWasmExecutionBackend::ForceTinyWasm,
     )?;
     verify_binary_output_chunk(&out_tw, "78797a", "tinywasm_kernel_entry")?;
+
+    // And verify Stage 0 `Dc 1936` (`1936_dc_document_execution_kernel.wat`) cold-boot
+    // delegation (`Dc 1936 -> kernelEntryDcs -> compileDocumentWithNestedKernel`) once.
+    let dc_1936_wasm = compile_system_subject_wasm_bytes(
+        DcShorthand::from_global_id(DC_DC_DOCUMENT_EXECUTION_KERNEL.to_u128()),
+        head_res.as_ref(),
+    )?;
+    let head_wm = head_res
+        .seed_graph()
+        .and_then(SeedGraphIndex::system_block_most_recent_node_id);
+    let quota_s0 = SharedWasmTaskQuota::new(limits);
+    let mut s0_session = DcWasmSession::from_wasm_bytes_with_limits_and_backend(
+        &dc_1936_wasm,
+        &pinned_guest,
+        head_wm,
+        limits,
+        DcWasmExecutionBackend::Auto,
+    )?
+    .with_shared_task_quota(quota_s0.clone())?;
+    let s0_wrapped = run_wasm_session_pure_with_graph_capabilities(
+        &mut s0_session,
+        head_res.as_ref(),
+        Some(quota_s0),
+    )?;
+    let out_s0 = execute_compiled_dc_wasm_with_backend(
+        &s0_wrapped,
+        &DcMstring::new(),
+        Some(pre_pin),
+        pre_res.as_ref(),
+        boot_res.as_ref(),
+        DcWasmExecutionBackend::Auto,
+    )?;
+    verify_binary_output_chunk(&out_s0, "78797a", "stage0_dc_1936_entry")?;
     Ok(())
 }
 
@@ -1737,11 +1754,17 @@ fn test_dc_1936_pre_dcmixed3_wrapper_normalizes_types_0_2_3_and_escapes()
     combined.extend_from_slice(&[0xF4, 0x90, 0x83, 0x8B, 0x00]);
     combined.extend_from_slice(&3u128.to_be_bytes());
     combined.extend_from_slice(b"raw");
-    // Type 2: metadata "M" (1 byte ASCII DcTF) + data b"DATA"
+    // Type 2: metadata `[Dc f203]` (`FormatId::U8` type tag) + data b"DATA"
+    let fmt_u8_dc = DcChar::from_u128(DcShorthand::Format(203).to_global_id()?);
+    let mut meta_dc_str = DcString::new();
+    meta_dc_str.push(fmt_u8_dc);
+    let meta_bytes = meta_dc_str.as_bytes();
     combined.extend_from_slice(&[0xF4, 0x90, 0x83, 0x8B, 0x02]);
     combined.extend_from_slice(&4u128.to_be_bytes());
-    combined.extend_from_slice(&1u128.to_be_bytes());
-    combined.extend_from_slice(b"M");
+    // Reason for fallback: 4-byte DcTF slice length always fits into u128.
+    let meta_len_u128 = u128::try_from(meta_bytes.len()).unwrap_or(0);
+    combined.extend_from_slice(&meta_len_u128.to_be_bytes());
+    combined.extend_from_slice(meta_bytes);
     combined.extend_from_slice(b"DATA");
     // Type 3: SHA-256(b"abc") + data b"abc"
     let abc_sha: [u8; 32] = Sha256::digest(b"abc").into();
@@ -1777,7 +1800,8 @@ fn test_dc_1936_pre_dcmixed3_wrapper_normalizes_types_0_2_3_and_escapes()
         }
         match &chunks[1] {
             DcMixedChunk::BinaryWithMetadata { metadata, data } => {
-                ensure!(metadata.to_string() == "M" && *data == b"DATA");
+                let meta_chars: Vec<DcChar> = metadata.chars().collect();
+                ensure!(meta_chars == vec![fmt_u8_dc] && *data == b"DATA");
             }
             other => bail!("Unexpected chunk 1: {other:?}"),
         }

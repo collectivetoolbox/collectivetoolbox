@@ -271,9 +271,9 @@ prepare_clone_at_commit() {
         touch "${CLONE_DIR}/built/guix_posix_initrd.cpio.gz"
     fi
     if [ -e "${REPO_ROOT}/built/v86_images.rsrc" ] && [ ! -e "${CLONE_DIR}/built/v86_images.rsrc" ] && [ ! -L "${CLONE_DIR}/built/v86_images.rsrc" ]; then
-        cp "${REPO_ROOT}/built/v86_images.rsrc" "${CLONE_DIR}/built/v86_images.rsrc"
+        ln -s "${REPO_ROOT}/built/v86_images.rsrc" "${CLONE_DIR}/built/v86_images.rsrc"
     fi
-    if [ -e "${CLONE_DIR}/built/v86_images.rsrc" ]; then
+    if [ -e "${CLONE_DIR}/built/v86_images.rsrc" ] && [ ! -L "${CLONE_DIR}/built/v86_images.rsrc" ]; then
         touch "${CLONE_DIR}/built/v86_images.rsrc"
     fi
 }
