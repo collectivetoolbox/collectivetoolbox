@@ -48,3 +48,28 @@ When running or replaying any document, **both** historic (`Pinned`) quota check
   - Payloads are passed and recorded as **headerless raw byte slices** (`:~ [data]`, encoded via `DcMixed2`'s direct non-base64 `TYPE_BINARY` byte span `Dc 203`..`Dc 204`).
   - Keeping `Dc 1948` and `Dc 1950` as headerless `[data]` avoids both the 21-byte `DcMM` allocation/copy tax and the `O(N)` token-escaping scan that `[string]` (`Dc 260`..`Dc 261`) would impose on high-frequency `l/u8` buffers such as 60 fps rendered raster frames.
   - `WasmReplayLog` readers retain backwards-compatible support for `schema_version == 1` logs by stripping their 21-byte `DcMM` prefix on decode.
+
+---
+
+## 5. Host & In-Graph Replayability Risks During Refactoring
+
+When refactoring host Rust or in-graph (`.wat` / `.sl3` / `.sr3` / `.em3`) code, preserve these invariants so historical pins and `WasmReplayLog` traces never silently diverge:
+
+### Host Refactoring Risks
+1. **Dc-WASM Lowering & Linear-Memory Layout (`src/formats/dcstring/converters/wasm.rs`, `module_encoder.rs`, `session.rs`)**:
+   - Changing `.wasm` section encoding, LEB128 layout, static data offset (`32`), or `base_io_offset` alignment (`>= 256`, 8-byte aligned) shifts guest pointers, `Sha256(wasm_bytes)` keys, and V2 checkpoint ordinals. Any intentional change here must bump `BootstrapKernelVersion` (`V1 -> V2`) rather than mutating `V1` in place.
+2. **Deterministic WASM Subset & `Dc 1961 "Direct raw query of System block of global graph"` (`src/formats/dcstring/navigator/policy.rs`, `src/formats/dcdata/minimal_query.rs`)**:
+   - WASM passed to the interpreter must be filtered/validated to a versioned/pinned known-safe deterministic subset (excluding non-deterministic float/undefined opcodes), never an unpinned `HEAD` allowlist.
+   - `Dc 1961 "Direct raw query of System block of global graph"` (`MAX_RAW_POSTING_PAGE_LIMIT = 4096`, ascending `node_id` order, exact token framing) is re-executed live during replay and is frozen under `BootstrapKernelVersion::V1`.
+3. **Pre-Dc Text Conversion & `.em3` `@pin(...)` Pre-Scan**:
+   - `.em3 -> Dc` conversion lives in-graph and faithfully converts file contents without auto-stamping `Dc 641 "Global graph system block most recent node ID at time of document creation"`. Text `.em3` files carry `@pin(...)` on line 2 (after `@EM3Syntax(...)` on line 1), so a fixed 2-line pre-scan resolves the pinned converter; `Dc -> .em3` lifts `Dc 641 "Global graph system block most recent node ID at time of document creation"` to line 2.
+4. **Effectful `Dc 2616 "Request host capability"` Vocabularies (`Dc 1957`..`Dc 1959`)**:
+   - Once sub-operation `[atom_dc]` schemas are defined for `Dc 1957 "Host filesystem operation"`, `Dc 1958 "Host network operation"`, and `Dc 1959 "Host clock or timer operation"`, those schemas are permanent append-only contracts for diverging "time machine" replay.
+
+### In-Graph Refactoring Risks
+1. **`graph_to_rust` Native Substitutes (`Auto`) vs. `Dc f1680 "StageL 3 Dcs to WASM"` (`ForceTinyWasm`) Parity**:
+   - Any optimization to `GraphSubCtx` or `CtbList<T>` (such as `O(1)` in-place CoW `&mut` buffer reuse) must preserve 100% identical `ctx.deduct(...)` counts, costs, and `op_ordinal` checkpoints relative to `Dc f1680 "StageL 3 Dcs to WASM"` WASM execution.
+2. **Hardcoded `: @dc l<id>` Anchors & Acyclic Bootstrap Chain**:
+   - Migrating `.sr3` routines to `.em3` must preserve hardcoded entity IDs (`l8590058664` `kernelEntryDcs`, `l8590013773` `prepareDisplayFrame`, `l8590015101` `renderFrameToTeletypeDcs`, `l8590058656` `instrumentWasmModuleMailbox`) via `Dc 591 "Supersedes"` rather than allocating new entity IDs, and must keep the live-graph bootstrap chain acyclic without requiring `system_graph_history.rsrc`.
+3. **System-Block Pin Scope & History Availability**:
+   - `Dc 641 "Global graph system block most recent node ID at time of document creation"` and `Dc 1946 "Execution kernel pin"` currently pin only the System block (`l8589934592..=l17179869183`), and replaying superseded pins requires `system_graph_history.rsrc` (or on-demand history fetch).

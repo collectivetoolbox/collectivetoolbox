@@ -29,3 +29,5 @@
   - Currently `Dc 1939` ("Minimal query of system graph") answers raw node/triple queries bounded by `max_node_id` against an in-memory `SeedGraphIndex`. Graphs too large to fit on a single machine will require revisiting `Dc 1939` / capability indexing protocols to support sharded or distributed index lookups without requiring full local materialization.
 - **Multi-graph & non-System global graph blocks**:
   - Current `Dc 641` and `Dc 1938` pinning exercises only the System block (`l8589934592..=l17179869183`) of the global graph. Extending pin resolution and replay across later global graph blocks (such as Wikidata imports, team/organization graphs, or federated graphs with independent watermarks/clocks) will require multi-block pin descriptors and cross-block snapshot consistency rules.
+
+*(See `notes/skills/execution-and-replay.md` Section 5 for the full checklist of host and in-graph replayability risks during refactoring.)*
