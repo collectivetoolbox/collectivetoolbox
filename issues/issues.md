@@ -276,21 +276,6 @@ Maybe it could print the surrounding area, like Rust does.
 13. Smaller inconsistencies and specification details
 
 These aren't all major design flaws, but I'd resolve them before treating the examples as normative conformance inputs.
-em3-all.md: fixed-width sequence endpoint proofs
-
-The specification now correctly says that unbounded fixed-width progressions terminate at their representable boundary.
-
-Consequently:
-em3
-
-const $xs = from 254_u8, 255_u8 ...;
-
-cannot automatically justify:
-em3
-
-$xs[2]!
-
-The proof section should qualify its use of unbounded recurrences as evidence of index existence.
 em3-all.md: canonical identifier spelling
 
 ASCII-only case folding combined with explicit shorthand rendering for non-ASCII Dcs is a good decision.
