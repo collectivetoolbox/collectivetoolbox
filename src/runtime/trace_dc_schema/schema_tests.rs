@@ -917,7 +917,7 @@ fn test_replay_log_v2_headerless_mailbox_and_v1_dcmm_backward_compat()
     Ok(())
 }
 
-#[test]
+#[crate::ctb_test]
 fn test_unpinned_replay_log_rejects_omitted_pure_graph_allows() -> Result<()> {
     let input = DcMstring::from("q");
     let trace = WasmExecutionTrace {
@@ -951,7 +951,7 @@ fn test_unpinned_replay_log_rejects_omitted_pure_graph_allows() -> Result<()> {
     Ok(())
 }
 
-#[test]
+#[crate::ctb_test]
 fn test_dual_quota_outer_supervisor_allow_and_variable_grants_roundtrip()
 -> Result<()> {
     let input = DcMstring::from("x");

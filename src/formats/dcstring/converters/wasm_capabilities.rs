@@ -1925,7 +1925,7 @@ mod tests {
         Ok(())
     }
 
-    #[test]
+    #[crate::ctb_test]
     fn test_pure_wasm_result_cache_bypasses_on_tight_compute_quota() -> Result<()> {
         let resolver = default_syntax_resolver();
         let loop_wat = r#"(module

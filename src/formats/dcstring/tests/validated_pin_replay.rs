@@ -1313,7 +1313,7 @@ fn test_cross_arch_golden_sha256_historic_pin_replay_digest() -> Result<()> {
     Ok(())
 }
 
-#[test]
+#[crate::ctb_test]
 fn test_pinned_quota_instrumenter_ignores_head_plus_one_mutations() -> Result<()> {
     use ctb_formats_dcdata::seed_graph::SeedGraphIndex;
     use ctb_formats_dcstring::syntax::{DatasetRuleResolver, default_syntax_resolver};

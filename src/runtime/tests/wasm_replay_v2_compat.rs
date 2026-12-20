@@ -581,7 +581,7 @@ fn test_cross_arch_v3_dual_quota_time_machine_and_endianness_sha256()
     Ok(())
 }
 
-#[test]
+#[crate::ctb_test]
 fn test_v2_replay_on_substitute_backed_graph_session_downgrades_to_tinywasm()
 -> Result<()> {
     let resolver = default_syntax_resolver();
