@@ -888,6 +888,9 @@ pub enum SupportedDcInputFormat {
     /// Collective Toolbox Node Bundle, version 2
     #[value(name = "ctbnbdl2", alias = "ctbnodebundle2", alias = "CtbNodeBundle2", alias = "f645")]
     CtbNodeBundle2,
+    /// Collective Toolbox Node Bundle, version 3
+    #[value(name = "ctbnbdl3", alias = "ctbnodebundle3", alias = "CtbNodeBundle3", alias = "f922")]
+    CtbNodeBundle3,
     /// Collective Toolbox incoming graph node (shorthand text)
     #[value(name = "ctbnode-incoming", alias = "ctbnodeincoming", alias = "CtbNodeIncoming", alias = "f651")]
     CtbNodeIncoming,
@@ -1039,6 +1042,7 @@ impl SupportedDcInputFormat {
         Self::CtbNodeBundle,
         Self::CtbNodeBundle1,
         Self::CtbNodeBundle2,
+        Self::CtbNodeBundle3,
         Self::CtbNodeIncoming,
         Self::CtbNodes,
         Self::DcIdList,
@@ -1104,6 +1108,7 @@ impl SupportedDcInputFormat {
         FormatId::CtbNodeBundle,
         FormatId::CtbNodeBundle1,
         FormatId::CtbNodeBundle2,
+        FormatId::CtbNodeBundle3,
         FormatId::CtbNodeIncoming,
         FormatId::CtbNodes,
         FormatId::DcIdList,
@@ -1174,6 +1179,7 @@ impl SupportedDcInputFormat {
             Self::CtbNodeBundle => "ctbnbdl",
             Self::CtbNodeBundle1 => "ctbnbdl1",
             Self::CtbNodeBundle2 => "ctbnbdl2",
+            Self::CtbNodeBundle3 => "ctbnbdl3",
             Self::CtbNodeIncoming => "ctbnode-incoming",
             Self::CtbNodes => "ctbnodes",
             Self::DcIdList => "dc_id_list",
@@ -1242,6 +1248,7 @@ impl SupportedDcInputFormat {
             Self::CtbNodeBundle => FormatId::CtbNodeBundle,
             Self::CtbNodeBundle1 => FormatId::CtbNodeBundle1,
             Self::CtbNodeBundle2 => FormatId::CtbNodeBundle2,
+            Self::CtbNodeBundle3 => FormatId::CtbNodeBundle3,
             Self::CtbNodeIncoming => FormatId::CtbNodeIncoming,
             Self::CtbNodes => FormatId::CtbNodes,
             Self::DcIdList => FormatId::DcIdList,
@@ -1310,6 +1317,7 @@ impl SupportedDcInputFormat {
             FormatId::CtbNodeBundle => Some(Self::CtbNodeBundle),
             FormatId::CtbNodeBundle1 => Some(Self::CtbNodeBundle1),
             FormatId::CtbNodeBundle2 => Some(Self::CtbNodeBundle2),
+            FormatId::CtbNodeBundle3 => Some(Self::CtbNodeBundle3),
             FormatId::CtbNodeIncoming => Some(Self::CtbNodeIncoming),
             FormatId::CtbNodes => Some(Self::CtbNodes),
             FormatId::DcIdList => Some(Self::DcIdList),
@@ -1476,6 +1484,9 @@ pub enum SupportedDcOutputFormat {
     /// Collective Toolbox Node Bundle, version 2
     #[value(name = "ctbnbdl2", alias = "ctbnodebundle2", alias = "CtbNodeBundle2", alias = "f645")]
     CtbNodeBundle2,
+    /// Collective Toolbox Node Bundle, version 3
+    #[value(name = "ctbnbdl3", alias = "ctbnodebundle3", alias = "CtbNodeBundle3", alias = "f922")]
+    CtbNodeBundle3,
     /// Collective Toolbox graph nodes (shorthand text)
     #[value(name = "ctbnodes", alias = "CtbNodes", alias = "f639")]
     CtbNodes,
@@ -1620,6 +1631,7 @@ impl SupportedDcOutputFormat {
         Self::CtbNodeBundle,
         Self::CtbNodeBundle1,
         Self::CtbNodeBundle2,
+        Self::CtbNodeBundle3,
         Self::CtbNodes,
         Self::DcIdList,
         Self::Dcal,
@@ -1682,6 +1694,7 @@ impl SupportedDcOutputFormat {
         FormatId::CtbNodeBundle,
         FormatId::CtbNodeBundle1,
         FormatId::CtbNodeBundle2,
+        FormatId::CtbNodeBundle3,
         FormatId::CtbNodes,
         FormatId::DcIdList,
         FormatId::Dcal,
@@ -1746,6 +1759,7 @@ impl SupportedDcOutputFormat {
             Self::CtbNodeBundle => "ctbnbdl",
             Self::CtbNodeBundle1 => "ctbnbdl1",
             Self::CtbNodeBundle2 => "ctbnbdl2",
+            Self::CtbNodeBundle3 => "ctbnbdl3",
             Self::CtbNodes => "ctbnodes",
             Self::DcIdList => "dc_id_list",
             Self::Dcal => "dcal",
@@ -1811,6 +1825,7 @@ impl SupportedDcOutputFormat {
             Self::CtbNodeBundle => FormatId::CtbNodeBundle,
             Self::CtbNodeBundle1 => FormatId::CtbNodeBundle1,
             Self::CtbNodeBundle2 => FormatId::CtbNodeBundle2,
+            Self::CtbNodeBundle3 => FormatId::CtbNodeBundle3,
             Self::CtbNodes => FormatId::CtbNodes,
             Self::DcIdList => FormatId::DcIdList,
             Self::Dcal => FormatId::Dcal,
@@ -1876,6 +1891,7 @@ impl SupportedDcOutputFormat {
             FormatId::CtbNodeBundle => Some(Self::CtbNodeBundle),
             FormatId::CtbNodeBundle1 => Some(Self::CtbNodeBundle1),
             FormatId::CtbNodeBundle2 => Some(Self::CtbNodeBundle2),
+            FormatId::CtbNodeBundle3 => Some(Self::CtbNodeBundle3),
             FormatId::CtbNodes => Some(Self::CtbNodes),
             FormatId::DcIdList => Some(Self::DcIdList),
             FormatId::Dcal => Some(Self::Dcal),

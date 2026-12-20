@@ -486,6 +486,8 @@ pub const DC_DIRECT_RAW_QUERY_OF_SYSTEM_BLOCK_OF_GLOBAL_GRAPH: DcChar = DcChar::
 pub const DC_EM3_MODULE_NAME: DcChar = DcChar::from_short(1962);
 /// Ordered semantic module namespace path composed of a list of EM3 Module Name segments (used for StageL 3 and StageR 3 module namespaces in addition to EM3). (Dc 1963).
 pub const DC_EM3_MODULE_PATH: DcChar = DcChar::from_short(1963);
+/// Cryptographic digest of the preceding checksummed document section in an ordered chain of sections, covered by the enclosing section's digest. (Dc 1964).
+pub const DC_PREVIOUS_SECTION_DIGEST: DcChar = DcChar::from_short(1964);
 /// Begins a tokenized module containing an optional namespace declaration, zero or more use imports, and zero or more top-level items. (Dc 2192).
 pub const DC_BEGIN_MODULE: DcChar = DcChar::from_short(2192);
 /// Terminates a module begun by Dc 2192. (Dc 2193).

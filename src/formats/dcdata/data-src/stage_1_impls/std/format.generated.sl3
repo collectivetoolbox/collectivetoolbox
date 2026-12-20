@@ -3047,6 +3047,14 @@ pub dcVal/fmtEdfDcList structNew dcVal: u64:2229144 u64:0 }.
 : @dc l8590035922
 pub dcVal/fmtEdfEditableDcList structNew dcVal: u64:2229145 u64:0 }.
 
+: DcMixed2 document (f643) prefixed with CTBNBDL\03 containing
+: optional post-header Markdown bootstrap instructions,
+: newline-separated Global Graph node definitions (Dc 617 .. Dc 618),
+: and Git-style chained/nestable checksummed sections (Dc 543 .. Dc
+: 544 Dc 545 with PreviousSectionDigest). (Dc f922).
+: @dc l8590064729
+pub dcVal/fmtCtbNodeBundle3 structNew dcVal: u64:2229146 u64:0 }.
+
 : Legacy text encoding entry (format code asciilatin, *.txt) listed in
 : Ember 1.0.51 (2015). Only an empty converter stub
 : (convert_asciilatin_to_dc) and no mapping rows in edf.sqlite

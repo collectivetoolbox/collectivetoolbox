@@ -776,6 +776,10 @@ pub static EXTENSION_REGISTRY: &[ExtensionEntry] = &[
         rule: ExtensionRule::insensitive("edceditable"),
     },
     ExtensionEntry {
+        format_id: FormatId::CtbNodeBundle3,
+        rule: ExtensionRule::insensitive("ctbnbdl"),
+    },
+    ExtensionEntry {
         format_id: FormatId::Utf8,
         rule: ExtensionRule::insensitive("txt"),
     },

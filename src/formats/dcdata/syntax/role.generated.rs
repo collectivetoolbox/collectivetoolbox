@@ -488,6 +488,8 @@ pub enum DcRole {
     Em3ModuleName,
     /// Ordered semantic module namespace path composed of a list of EM3 Module Name segments (used for StageL 3 and StageR 3 module namespaces in addition to EM3). (`1963`).
     Em3ModulePath,
+    /// Cryptographic digest of the preceding checksummed document section in an ordered chain of sections, covered by the enclosing section's digest. (`1964`).
+    PreviousSectionDigest,
     /// Begins a tokenized module containing an optional namespace declaration, zero or more use imports, and zero or more top-level items. (`2192`).
     BeginModule,
     /// Terminates a module begun by Dc 2192. (`2193`).
@@ -1035,6 +1037,7 @@ match self {
             Self::DirectRawQueryOfSystemBlockOfGlobalGraph => Some(1961),
             Self::Em3ModuleName => Some(1962),
             Self::Em3ModulePath => Some(1963),
+            Self::PreviousSectionDigest => Some(1964),
             Self::BeginModule => Some(2192),
             Self::EndModule => Some(2193),
             Self::NamespaceDecl => Some(2194),
@@ -1429,6 +1432,7 @@ match self {
             Self::DirectRawQueryOfSystemBlockOfGlobalGraph => short == Some(1961),
             Self::Em3ModuleName => short == Some(1962),
             Self::Em3ModulePath => short == Some(1963),
+            Self::PreviousSectionDigest => short == Some(1964),
             Self::BeginModule => short == Some(2192),
             Self::EndModule => short == Some(2193),
             Self::NamespaceDecl => short == Some(2194),

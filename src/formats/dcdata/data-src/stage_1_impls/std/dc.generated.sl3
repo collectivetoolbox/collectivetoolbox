@@ -1248,6 +1248,13 @@ pub dcVal/dcEm3ModuleName structNew dcVal: u64:1116074 u64:0 }.
 : @dc l8590046255
 pub dcVal/dcEm3ModulePath structNew dcVal: u64:1116075 u64:0 }.
 
+: Cryptographic digest of the preceding checksummed document section
+: in an ordered chain of sections, covered by the enclosing section's
+: digest. (Dc 1964).
+: @dc l8590064728
+pub dcVal/dcPreviousSectionDigest
+    structNew dcVal: u64:1116076 u64:0 }.
+
 : Begins a tokenized module containing an optional namespace
 : declaration, zero or more use imports, and zero or more top-level
 : items. (Dc 2192).

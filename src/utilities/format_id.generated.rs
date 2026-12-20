@@ -1427,6 +1427,8 @@ pub enum FormatId {
     EdfDcList,
     /// Ember Document Format Editable ASCII Dc List (Short 921, Category: document)
     EdfEditableDcList,
+    /// Collective Toolbox Node Bundle, version 3 (Short 922, Category: document)
+    CtbNodeBundle3,
     /// ASCII text, Latin letters subset (Short 1168, Category: encoding)
     AsciiLatin,
     /// Boolean truth value (Short 1424, Category: semantic)
@@ -1739,7 +1741,8 @@ impl FormatId {
             | Self::Edf_1_0_43
             | Self::Edf_1_0_44
             | Self::EdfDcList
-            | Self::EdfEditableDcList => FormatCategory::Document,
+            | Self::EdfEditableDcList
+            | Self::CtbNodeBundle3 => FormatCategory::Document,
             Self::Second
             | Self::Nanosecond => FormatCategory::Duration,
             Self::Utf8
@@ -2816,6 +2819,7 @@ impl FormatId {
             "edf_1_0_44" => Some(Self::Edf_1_0_44),
             "edfdclist" | "edf_dc_list" | "edc" => Some(Self::EdfDcList),
             "edfeditabledclist" | "edf_editable_dc_list" | "editabledc" | "edceditable" => Some(Self::EdfEditableDcList),
+            "ctbnodebundle3" | "ctb_node_bundle3" | "ctbnbdl3" => Some(Self::CtbNodeBundle3),
             "asciilatin" | "ascii_latin" => Some(Self::AsciiLatin),
             "boolean" => Some(Self::Boolean),
             "void" => Some(Self::Void),
@@ -3506,6 +3510,7 @@ impl FormatId {
             Self::Edf_1_0_44 => "Edf_1_0_44",
             Self::EdfDcList => "EdfDcList",
             Self::EdfEditableDcList => "EdfEditableDcList",
+            Self::CtbNodeBundle3 => "CtbNodeBundle3",
             Self::AsciiLatin => "AsciiLatin",
             Self::Boolean => "Boolean",
             Self::Void => "Void",
@@ -3732,6 +3737,7 @@ impl FormatId {
             Self::Edf_1_0_44 => &[Self::Edf],
             Self::EdfDcList => &[Self::Ascii, Self::Utf8],
             Self::EdfEditableDcList => &[Self::Utf8],
+            Self::CtbNodeBundle3 => &[Self::CtbNodeBundle],
             Self::AsciiLatin => &[Self::Ascii, Self::Utf8],
             _ => &[],
         }
@@ -4414,6 +4420,7 @@ impl FormatId {
             Self::Edf_1_0_44 => "f919",
             Self::EdfDcList => "f920",
             Self::EdfEditableDcList => "f921",
+            Self::CtbNodeBundle3 => "f922",
             Self::AsciiLatin => "f1168",
             Self::Boolean => "f1424",
             Self::Void => "f1425",
@@ -5104,6 +5111,7 @@ impl FormatId {
             "f919" => Some(Self::Edf_1_0_44),
             "f920" => Some(Self::EdfDcList),
             "f921" => Some(Self::EdfEditableDcList),
+            "f922" => Some(Self::CtbNodeBundle3),
             "f1168" => Some(Self::AsciiLatin),
             "f1424" => Some(Self::Boolean),
             "f1425" => Some(Self::Void),
@@ -5794,6 +5802,7 @@ impl FormatId {
             Self::Edf_1_0_44 => Some(2229143_u128),
             Self::EdfDcList => Some(2229144_u128),
             Self::EdfEditableDcList => Some(2229145_u128),
+            Self::CtbNodeBundle3 => Some(2229146_u128),
             Self::AsciiLatin => Some(2229392_u128),
             Self::Boolean => Some(2229648_u128),
             Self::Void => Some(2229649_u128),
@@ -6496,6 +6505,7 @@ impl FormatId {
             2229143_u128 => Some(Self::Edf_1_0_44),
             2229144_u128 => Some(Self::EdfDcList),
             2229145_u128 => Some(Self::EdfEditableDcList),
+            2229146_u128 => Some(Self::CtbNodeBundle3),
             2229392_u128 => Some(Self::AsciiLatin),
             2229648_u128 => Some(Self::Boolean),
             2229649_u128 => Some(Self::Void),
@@ -7856,6 +7866,8 @@ pub const DC_EDF_1_0_44: DcChar = DcChar::from_format(919);
 pub const DC_EDF_DC_LIST: DcChar = DcChar::from_format(920);
 /// DcChar constant for Format `EdfEditableDcList` (Short f921, Category: document): Ember Document Format Editable ASCII Dc List
 pub const DC_EDF_EDITABLE_DC_LIST: DcChar = DcChar::from_format(921);
+/// DcChar constant for Format `CtbNodeBundle3` (Short f922, Category: document): Collective Toolbox Node Bundle, version 3
+pub const DC_CTB_NODE_BUNDLE3: DcChar = DcChar::from_format(922);
 /// DcChar constant for Format `AsciiLatin` (Short f1168, Category: encoding): ASCII text, Latin letters subset
 pub const DC_ASCII_LATIN: DcChar = DcChar::from_format(1168);
 /// DcChar constant for Format `Boolean` (Short f1424, Category: semantic): Boolean truth value
