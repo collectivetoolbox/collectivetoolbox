@@ -490,7 +490,7 @@ mod tests {
         )
         .expect("stream dcmm passthrough");
 
-        assert_eq!(receipt.detected_format, FormatId::DcMixed2);
+        assert_eq!(receipt.detected_format, FormatId::DcMixed3);
         assert_eq!(
             receipt.bytes_written,
             u64::try_from(input_bytes.len()).unwrap()

@@ -877,11 +877,8 @@ pub enum SupportedDcInputFormat {
     #[value(name = "cscarchive3", alias = "CscArchive3", alias = "f1937")]
     CscArchive3,
     /// Collective Toolbox csc journal
-    #[value(name = "cscjournal", alias = "CscJournal", alias = "f410", alias = "cscjournal1meta1", alias = "CscJournal1Meta1", alias = "cscjournal1meta2", alias = "CscJournal1Meta2", alias = "cscjournal1meta3", alias = "CscJournal1Meta3", alias = "cscjournal4", alias = "CscJournal4", alias = "cscjournal5", alias = "CscJournal5")]
+    #[value(name = "cscjournal", alias = "CscJournal", alias = "f410", alias = "cscjournal1meta1", alias = "CscJournal1Meta1", alias = "cscjournal1meta2", alias = "CscJournal1Meta2", alias = "cscjournal1meta3", alias = "CscJournal1Meta3", alias = "cscjournal4", alias = "CscJournal4", alias = "cscjournal5", alias = "CscJournal5", alias = "cscjournal6", alias = "CscJournal6")]
     CscJournal,
-    /// Collective Toolbox csc journal, version 6
-    #[value(name = "cscjournal6", alias = "CscJournal6", alias = "f1936")]
-    CscJournal6,
     /// Comma-separated Dc list (long Dcs)
     #[value(name = "csdl", alias = "Csdl", alias = "f344")]
     Csdl,
@@ -1051,7 +1048,6 @@ impl SupportedDcInputFormat {
         Self::CscArchive2,
         Self::CscArchive3,
         Self::CscJournal,
-        Self::CscJournal6,
         Self::Csdl,
         Self::CtbNodeBundle,
         Self::CtbNodeBundle1,
@@ -1121,7 +1117,6 @@ impl SupportedDcInputFormat {
         FormatId::CscArchive2,
         FormatId::CscArchive3,
         FormatId::CscJournal,
-        FormatId::CscJournal6,
         FormatId::Csdl,
         FormatId::CtbNodeBundle,
         FormatId::CtbNodeBundle1,
@@ -1196,7 +1191,6 @@ impl SupportedDcInputFormat {
             Self::CscArchive2 => "cscarchive2",
             Self::CscArchive3 => "cscarchive3",
             Self::CscJournal => "cscjournal",
-            Self::CscJournal6 => "cscjournal6",
             Self::Csdl => "csdl",
             Self::CtbNodeBundle => "ctbnbdl",
             Self::CtbNodeBundle1 => "ctbnbdl1",
@@ -1269,7 +1263,6 @@ impl SupportedDcInputFormat {
             Self::CscArchive2 => FormatId::CscArchive2,
             Self::CscArchive3 => FormatId::CscArchive3,
             Self::CscJournal => FormatId::CscJournal,
-            Self::CscJournal6 => FormatId::CscJournal6,
             Self::Csdl => FormatId::Csdl,
             Self::CtbNodeBundle => FormatId::CtbNodeBundle,
             Self::CtbNodeBundle1 => FormatId::CtbNodeBundle1,
@@ -1342,7 +1335,6 @@ impl SupportedDcInputFormat {
             FormatId::CscArchive2 => Some(Self::CscArchive2),
             FormatId::CscArchive3 => Some(Self::CscArchive3),
             FormatId::CscJournal => Some(Self::CscJournal),
-            FormatId::CscJournal6 => Some(Self::CscJournal6),
             FormatId::Csdl => Some(Self::Csdl),
             FormatId::CtbNodeBundle => Some(Self::CtbNodeBundle),
             FormatId::CtbNodeBundle1 => Some(Self::CtbNodeBundle1),
@@ -1397,6 +1389,7 @@ impl SupportedDcInputFormat {
             FormatId::CscJournal1Meta3 => Some(Self::CscJournal),
             FormatId::CscJournal4 => Some(Self::CscJournal),
             FormatId::CscJournal5 => Some(Self::CscJournal),
+            FormatId::CscJournal6 => Some(Self::CscJournal),
             _ => None,
         }
     }
@@ -1505,11 +1498,8 @@ pub enum SupportedDcOutputFormat {
     #[value(name = "cscarchive3", alias = "CscArchive3", alias = "f1937")]
     CscArchive3,
     /// Collective Toolbox csc journal
-    #[value(name = "cscjournal", alias = "CscJournal", alias = "f410", alias = "cscjournal1meta1", alias = "CscJournal1Meta1", alias = "cscjournal1meta2", alias = "CscJournal1Meta2", alias = "cscjournal1meta3", alias = "CscJournal1Meta3", alias = "cscjournal4", alias = "CscJournal4", alias = "cscjournal5", alias = "CscJournal5")]
+    #[value(name = "cscjournal", alias = "CscJournal", alias = "f410", alias = "cscjournal1meta1", alias = "CscJournal1Meta1", alias = "cscjournal1meta2", alias = "CscJournal1Meta2", alias = "cscjournal1meta3", alias = "CscJournal1Meta3", alias = "cscjournal4", alias = "CscJournal4", alias = "cscjournal5", alias = "CscJournal5", alias = "cscjournal6", alias = "CscJournal6")]
     CscJournal,
-    /// Collective Toolbox csc journal, version 6
-    #[value(name = "cscjournal6", alias = "CscJournal6", alias = "f1936")]
-    CscJournal6,
     /// Comma-separated Dc list (long Dcs)
     #[value(name = "csdl", alias = "Csdl", alias = "f344")]
     Csdl,
@@ -1672,7 +1662,6 @@ impl SupportedDcOutputFormat {
         Self::CscArchive2,
         Self::CscArchive3,
         Self::CscJournal,
-        Self::CscJournal6,
         Self::Csdl,
         Self::CtbNodeBundle,
         Self::CtbNodeBundle1,
@@ -1739,7 +1728,6 @@ impl SupportedDcOutputFormat {
         FormatId::CscArchive2,
         FormatId::CscArchive3,
         FormatId::CscJournal,
-        FormatId::CscJournal6,
         FormatId::Csdl,
         FormatId::CtbNodeBundle,
         FormatId::CtbNodeBundle1,
@@ -1808,7 +1796,6 @@ impl SupportedDcOutputFormat {
             Self::CscArchive2 => "cscarchive2",
             Self::CscArchive3 => "cscarchive3",
             Self::CscJournal => "cscjournal",
-            Self::CscJournal6 => "cscjournal6",
             Self::Csdl => "csdl",
             Self::CtbNodeBundle => "ctbnbdl",
             Self::CtbNodeBundle1 => "ctbnbdl1",
@@ -1878,7 +1865,6 @@ impl SupportedDcOutputFormat {
             Self::CscArchive2 => FormatId::CscArchive2,
             Self::CscArchive3 => FormatId::CscArchive3,
             Self::CscJournal => FormatId::CscJournal,
-            Self::CscJournal6 => FormatId::CscJournal6,
             Self::Csdl => FormatId::Csdl,
             Self::CtbNodeBundle => FormatId::CtbNodeBundle,
             Self::CtbNodeBundle1 => FormatId::CtbNodeBundle1,
@@ -1948,7 +1934,6 @@ impl SupportedDcOutputFormat {
             FormatId::CscArchive2 => Some(Self::CscArchive2),
             FormatId::CscArchive3 => Some(Self::CscArchive3),
             FormatId::CscJournal => Some(Self::CscJournal),
-            FormatId::CscJournal6 => Some(Self::CscJournal6),
             FormatId::Csdl => Some(Self::Csdl),
             FormatId::CtbNodeBundle => Some(Self::CtbNodeBundle),
             FormatId::CtbNodeBundle1 => Some(Self::CtbNodeBundle1),
@@ -2001,6 +1986,7 @@ impl SupportedDcOutputFormat {
             FormatId::CscJournal1Meta3 => Some(Self::CscJournal),
             FormatId::CscJournal4 => Some(Self::CscJournal),
             FormatId::CscJournal5 => Some(Self::CscJournal),
+            FormatId::CscJournal6 => Some(Self::CscJournal),
             _ => None,
         }
     }
