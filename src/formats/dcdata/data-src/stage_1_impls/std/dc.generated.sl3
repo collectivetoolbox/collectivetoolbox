@@ -1020,6 +1020,7 @@ pub dcVal/dcWasmStart structNew dcVal: u64:1114759 u64:0 }.
 
 : WebAssembly instruction `unreachable` (opcode 0x00, stack type `[t*
 : 1]->[t* 2]`). (Dc 647).
+: @dc l8590065387
 pub dcVal/dcWasmUnreachable structNew dcVal: u64:1114759 u64:0 }.
 
 : WebAssembly instruction `nop` (opcode 0x01, stack type `[]->[]`).
@@ -1029,169 +1030,211 @@ pub dcVal/dcWasmNop structNew dcVal: u64:1114760 u64:0 }.
 
 : WebAssembly instruction `block bt` (opcode 0x02, stack type `[t*
 : 1]->[t* 2]`). (Dc 649).
+: @dc l8590065388
 pub dcVal/dcWasmBlock structNew dcVal: u64:1114761 u64:0 }.
 
 : WebAssembly instruction `loop bt` (opcode 0x03, stack type `[t*
 : 1]->[t* 2]`). (Dc 650).
+: @dc l8590065389
 pub dcVal/dcWasmLoop structNew dcVal: u64:1114762 u64:0 }.
 
 : WebAssembly instruction `if bt` (opcode 0x04, stack type `[t* 1
 : i32]->[t* 2]`). (Dc 651).
+: @dc l8590065390
 pub dcVal/dcWasmIf structNew dcVal: u64:1114763 u64:0 }.
 
 : WebAssembly instruction `else` (opcode 0x05). (Dc 652).
+: @dc l8590065391
 pub dcVal/dcWasmElse structNew dcVal: u64:1114764 u64:0 }.
 
 : WebAssembly instruction `throw x` (opcode 0x08, stack type `[t* 1 t*
 : x]->[t* 2]`). (Dc 655).
+: @dc l8590065392
 pub dcVal/dcWasmThrow structNew dcVal: u64:1114767 u64:0 }.
 
 : WebAssembly instruction `throw_ref` (opcode 0x0A, stack type `[t* 1
 : exnref]->[t* 2]`). (Dc 657).
+: @dc l8590065393
 pub dcVal/dcWasmThrowRef structNew dcVal: u64:1114769 u64:0 }.
 
 : WebAssembly instruction `end` (opcode 0x0B). (Dc 658).
+: @dc l8590065394
 pub dcVal/dcWasmEnd structNew dcVal: u64:1114770 u64:0 }.
 
 : WebAssembly instruction `br l` (opcode 0x0C, stack type `[t* 1
 : t*]->[t* 2]`). (Dc 659).
+: @dc l8590065395
 pub dcVal/dcWasmBr structNew dcVal: u64:1114771 u64:0 }.
 
 : WebAssembly instruction `br_if l` (opcode 0x0D, stack type `[t*
 : i32]->[t*]`). (Dc 660).
+: @dc l8590065396
 pub dcVal/dcWasmBrIf structNew dcVal: u64:1114772 u64:0 }.
 
 : WebAssembly instruction `br_table l* l` (opcode 0x0E, stack type
 : `[t* 1 t* i32]->[t* 2]`). (Dc 661).
+: @dc l8590065397
 pub dcVal/dcWasmBrTable structNew dcVal: u64:1114773 u64:0 }.
 
 : WebAssembly instruction `return` (opcode 0x0F, stack type `[t* 1
 : t*]->[t* 2]`). (Dc 662).
+: @dc l8590065398
 pub dcVal/dcWasmReturn structNew dcVal: u64:1114774 u64:0 }.
 
 : WebAssembly instruction `call x` (opcode 0x10, stack type `[t*
 : 1]->[t* 2]`). (Dc 663).
+: @dc l8590065399
 pub dcVal/dcWasmCall structNew dcVal: u64:1114775 u64:0 }.
 
 : WebAssembly instruction `call_indirect x y` (opcode 0x11, stack type
 : `[t* 1 i32]->[t* 2]`). (Dc 664).
+: @dc l8590065400
 pub dcVal/dcWasmCallIndirect structNew dcVal: u64:1114776 u64:0 }.
 
 : WebAssembly instruction `return_call x` (opcode 0x12, stack type
 : `[t* 1]->[t* 2]`). (Dc 665).
+: @dc l8590065401
 pub dcVal/dcWasmReturnCall structNew dcVal: u64:1114777 u64:0 }.
 
 : WebAssembly instruction `return_call_indirect x y` (opcode 0x13,
 : stack type `[t* 1 i32]->[t* 2]`). (Dc 666).
+: @dc l8590065402
 pub dcVal/dcWasmReturnCallIndirect
     structNew dcVal: u64:1114778 u64:0 }.
 
 : WebAssembly instruction `call_ref x` (opcode 0x14, stack type `[t* 1
 : (ref null x)]->[t* 2]`). (Dc 667).
+: @dc l8590065403
 pub dcVal/dcWasmCallRef structNew dcVal: u64:1114779 u64:0 }.
 
 : WebAssembly instruction `return_call_ref x` (opcode 0x15, stack type
 : `[t* 1 (ref null x)]->[t* 2]`). (Dc 668).
+: @dc l8590065404
 pub dcVal/dcWasmReturnCallRef structNew dcVal: u64:1114780 u64:0 }.
 
 : WebAssembly instruction `drop` (opcode 0x1A, stack type `[t]->[]`).
 : (Dc 673).
+: @dc l8590065405
 pub dcVal/dcWasmDrop structNew dcVal: u64:1114785 u64:0 }.
 
 : WebAssembly instruction `select` (opcode 0x1B, stack type `[t t
 : i32]->[t]`). (Dc 674).
+: @dc l8590065406
 pub dcVal/dcWasmSelect structNew dcVal: u64:1114786 u64:0 }.
 
 : WebAssembly instruction `select t` (opcode 0x1C, stack type `[t t
 : i32]->[t]`). (Dc 675).
+: @dc l8590065407
 pub dcVal/dcWasmSelectT structNew dcVal: u64:1114787 u64:0 }.
 
 : WebAssembly instruction `try_table bt catch*` (opcode 0x1F, stack
 : type `[t* 1]->[t* 2]`). (Dc 678).
+: @dc l8590065408
 pub dcVal/dcWasmTryTable structNew dcVal: u64:1114790 u64:0 }.
 
 : WebAssembly instruction `local.get x` (opcode 0x20, stack type
 : `[]->[t]`). (Dc 679).
+: @dc l8590065409
 pub dcVal/dcWasmLocalGet structNew dcVal: u64:1114791 u64:0 }.
 
 : WebAssembly instruction `local.set x` (opcode 0x21, stack type
 : `[t]->[]`). (Dc 680).
+: @dc l8590065410
 pub dcVal/dcWasmLocalSet structNew dcVal: u64:1114792 u64:0 }.
 
 : WebAssembly instruction `local.tee x` (opcode 0x22, stack type
 : `[t]->[t]`). (Dc 681).
+: @dc l8590065411
 pub dcVal/dcWasmLocalTee structNew dcVal: u64:1114793 u64:0 }.
 
 : WebAssembly instruction `global.get x` (opcode 0x23, stack type
 : `[]->[t]`). (Dc 682).
+: @dc l8590065412
 pub dcVal/dcWasmGlobalGet structNew dcVal: u64:1114794 u64:0 }.
 
 : WebAssembly instruction `global.set x` (opcode 0x24, stack type
 : `[t]->[]`). (Dc 683).
+: @dc l8590065413
 pub dcVal/dcWasmGlobalSet structNew dcVal: u64:1114795 u64:0 }.
 
 : WebAssembly instruction `table.get x` (opcode 0x25, stack type
 : `[at]->[t]`). (Dc 684).
+: @dc l8590065414
 pub dcVal/dcWasmTableGet structNew dcVal: u64:1114796 u64:0 }.
 
 : WebAssembly instruction `table.set x` (opcode 0x26, stack type `[at
 : t]->[]`). (Dc 685).
+: @dc l8590065415
 pub dcVal/dcWasmTableSet structNew dcVal: u64:1114797 u64:0 }.
 
 : WebAssembly instruction `i32.load x memarg` (opcode 0x28, stack type
 : `[at]->[i32]`). (Dc 687).
+: @dc l8590065416
 pub dcVal/dcWasmI32Load structNew dcVal: u64:1114799 u64:0 }.
 
 : WebAssembly instruction `i64.load x memarg` (opcode 0x29, stack type
 : `[at]->[i64]`). (Dc 688).
+: @dc l8590065417
 pub dcVal/dcWasmI64Load structNew dcVal: u64:1114800 u64:0 }.
 
 : WebAssembly instruction `f32.load x memarg` (opcode 0x2A, stack type
 : `[at]->[f32]`). (Dc 689).
+: @dc l8590065418
 pub dcVal/dcWasmF32Load structNew dcVal: u64:1114801 u64:0 }.
 
 : WebAssembly instruction `f64.load x memarg` (opcode 0x2B, stack type
 : `[at]->[f64]`). (Dc 690).
+: @dc l8590065419
 pub dcVal/dcWasmF64Load structNew dcVal: u64:1114802 u64:0 }.
 
 : WebAssembly instruction `i32.load8_s x memarg` (opcode 0x2C, stack
 : type `[at]->[i32]`). (Dc 691).
+: @dc l8590065420
 pub dcVal/dcWasmI32Load8S structNew dcVal: u64:1114803 u64:0 }.
 
 : WebAssembly instruction `i32.load8_u x memarg` (opcode 0x2D, stack
 : type `[at]->[i32]`). (Dc 692).
+: @dc l8590065421
 pub dcVal/dcWasmI32Load8U structNew dcVal: u64:1114804 u64:0 }.
 
 : WebAssembly instruction `i32.load16_s x memarg` (opcode 0x2E, stack
 : type `[at]->[i32]`). (Dc 693).
+: @dc l8590065422
 pub dcVal/dcWasmI32Load16S structNew dcVal: u64:1114805 u64:0 }.
 
 : WebAssembly instruction `i32.load16_u x memarg` (opcode 0x2F, stack
 : type `[at]->[i32]`). (Dc 694).
+: @dc l8590065423
 pub dcVal/dcWasmI32Load16U structNew dcVal: u64:1114806 u64:0 }.
 
 : WebAssembly instruction `i64.load8_s x memarg` (opcode 0x30, stack
 : type `[at]->[i64]`). (Dc 695).
+: @dc l8590065424
 pub dcVal/dcWasmI64Load8S structNew dcVal: u64:1114807 u64:0 }.
 
 : WebAssembly instruction `i64.load8_u x memarg` (opcode 0x31, stack
 : type `[at]->[i64]`). (Dc 696).
+: @dc l8590065425
 pub dcVal/dcWasmI64Load8U structNew dcVal: u64:1114808 u64:0 }.
 
 : WebAssembly instruction `i64.load16_s x memarg` (opcode 0x32, stack
 : type `[at]->[i64]`). (Dc 697).
+: @dc l8590065426
 pub dcVal/dcWasmI64Load16S structNew dcVal: u64:1114809 u64:0 }.
 
 : WebAssembly instruction `i64.load16_u x memarg` (opcode 0x33, stack
 : type `[at]->[i64]`). (Dc 698).
+: @dc l8590065427
 pub dcVal/dcWasmI64Load16U structNew dcVal: u64:1114810 u64:0 }.
 
 : WebAssembly instruction `i64.load32_s x memarg` (opcode 0x34, stack
 : type `[at]->[i64]`). (Dc 699).
+: @dc l8590065428
 pub dcVal/dcWasmI64Load32S structNew dcVal: u64:1114811 u64:0 }.
 
 : WebAssembly instruction `i64.load32_u x memarg` (opcode 0x35, stack
 : type `[at]->[i64]`). (Dc 700).
+: @dc l8590065429
 pub dcVal/dcWasmI64Load32U structNew dcVal: u64:1114812 u64:0 }.
 
 : WebAssembly instruction `i32.store x memarg` (opcode 0x36, stack
@@ -1201,42 +1244,52 @@ pub dcVal/dcWasmI32Store structNew dcVal: u64:1114813 u64:0 }.
 
 : WebAssembly instruction `i64.store x memarg` (opcode 0x37, stack
 : type `[at i64]->[]`). (Dc 702).
+: @dc l8590065430
 pub dcVal/dcWasmI64Store structNew dcVal: u64:1114814 u64:0 }.
 
 : WebAssembly instruction `f32.store x memarg` (opcode 0x38, stack
 : type `[at f32]->[]`). (Dc 703).
+: @dc l8590065431
 pub dcVal/dcWasmF32Store structNew dcVal: u64:1114815 u64:0 }.
 
 : WebAssembly instruction `f64.store x memarg` (opcode 0x39, stack
 : type `[at f64]->[]`). (Dc 704).
+: @dc l8590065432
 pub dcVal/dcWasmF64Store structNew dcVal: u64:1114816 u64:0 }.
 
 : WebAssembly instruction `i32.store8 x memarg` (opcode 0x3A, stack
 : type `[at i32]->[]`). (Dc 705).
+: @dc l8590065433
 pub dcVal/dcWasmI32Store8 structNew dcVal: u64:1114817 u64:0 }.
 
 : WebAssembly instruction `i32.store16 x memarg` (opcode 0x3B, stack
 : type `[at i32]->[]`). (Dc 706).
+: @dc l8590065434
 pub dcVal/dcWasmI32Store16 structNew dcVal: u64:1114818 u64:0 }.
 
 : WebAssembly instruction `i64.store8 x memarg` (opcode 0x3C, stack
 : type `[at i64]->[]`). (Dc 707).
+: @dc l8590065435
 pub dcVal/dcWasmI64Store8 structNew dcVal: u64:1114819 u64:0 }.
 
 : WebAssembly instruction `i64.store16 x memarg` (opcode 0x3D, stack
 : type `[at i64]->[]`). (Dc 708).
+: @dc l8590065436
 pub dcVal/dcWasmI64Store16 structNew dcVal: u64:1114820 u64:0 }.
 
 : WebAssembly instruction `i64.store32 x memarg` (opcode 0x3E, stack
 : type `[at i64]->[]`). (Dc 709).
+: @dc l8590065437
 pub dcVal/dcWasmI64Store32 structNew dcVal: u64:1114821 u64:0 }.
 
 : WebAssembly instruction `memory.size x` (opcode 0x3F, stack type
 : `[]->[at]`). (Dc 710).
+: @dc l8590065438
 pub dcVal/dcWasmMemorySize structNew dcVal: u64:1114822 u64:0 }.
 
 : WebAssembly instruction `memory.grow x` (opcode 0x40, stack type
 : `[at]->[at]`). (Dc 711).
+: @dc l8590065439
 pub dcVal/dcWasmMemoryGrow structNew dcVal: u64:1114823 u64:0 }.
 
 : WebAssembly instruction `i32.const i32` (opcode 0x41, stack type
@@ -1246,567 +1299,708 @@ pub dcVal/dcWasmI32Const structNew dcVal: u64:1114824 u64:0 }.
 
 : WebAssembly instruction `i64.const i64` (opcode 0x42, stack type
 : `[]->[i64]`). (Dc 713).
+: @dc l8590065440
 pub dcVal/dcWasmI64Const structNew dcVal: u64:1114825 u64:0 }.
 
 : WebAssembly instruction `f32.const f32` (opcode 0x43, stack type
 : `[]->[f32]`). (Dc 714).
+: @dc l8590065441
 pub dcVal/dcWasmF32Const structNew dcVal: u64:1114826 u64:0 }.
 
 : WebAssembly instruction `f64.const f64` (opcode 0x44, stack type
 : `[]->[f64]`). (Dc 715).
+: @dc l8590065442
 pub dcVal/dcWasmF64Const structNew dcVal: u64:1114827 u64:0 }.
 
 : WebAssembly instruction `i32.eqz` (opcode 0x45, stack type
 : `[i32]->[i32]`). (Dc 716).
+: @dc l8590065443
 pub dcVal/dcWasmI32Eqz structNew dcVal: u64:1114828 u64:0 }.
 
 : WebAssembly instruction `i32.eq` (opcode 0x46, stack type `[i32
 : i32]->[i32]`). (Dc 717).
+: @dc l8590065444
 pub dcVal/dcWasmI32Eq structNew dcVal: u64:1114829 u64:0 }.
 
 : WebAssembly instruction `i32.ne` (opcode 0x47, stack type `[i32
 : i32]->[i32]`). (Dc 718).
+: @dc l8590065445
 pub dcVal/dcWasmI32Ne structNew dcVal: u64:1114830 u64:0 }.
 
 : WebAssembly instruction `i32.lt_s` (opcode 0x48, stack type `[i32
 : i32]->[i32]`). (Dc 719).
+: @dc l8590065446
 pub dcVal/dcWasmI32LtS structNew dcVal: u64:1114831 u64:0 }.
 
 : WebAssembly instruction `i32.lt_u` (opcode 0x49, stack type `[i32
 : i32]->[i32]`). (Dc 720).
+: @dc l8590065447
 pub dcVal/dcWasmI32LtU structNew dcVal: u64:1114832 u64:0 }.
 
 : WebAssembly instruction `i32.gt_s` (opcode 0x4A, stack type `[i32
 : i32]->[i32]`). (Dc 721).
+: @dc l8590065448
 pub dcVal/dcWasmI32GtS structNew dcVal: u64:1114833 u64:0 }.
 
 : WebAssembly instruction `i32.gt_u` (opcode 0x4B, stack type `[i32
 : i32]->[i32]`). (Dc 722).
+: @dc l8590065449
 pub dcVal/dcWasmI32GtU structNew dcVal: u64:1114834 u64:0 }.
 
 : WebAssembly instruction `i32.le_s` (opcode 0x4C, stack type `[i32
 : i32]->[i32]`). (Dc 723).
+: @dc l8590065450
 pub dcVal/dcWasmI32LeS structNew dcVal: u64:1114835 u64:0 }.
 
 : WebAssembly instruction `i32.le_u` (opcode 0x4D, stack type `[i32
 : i32]->[i32]`). (Dc 724).
+: @dc l8590065451
 pub dcVal/dcWasmI32LeU structNew dcVal: u64:1114836 u64:0 }.
 
 : WebAssembly instruction `i32.ge_s` (opcode 0x4E, stack type `[i32
 : i32]->[i32]`). (Dc 725).
+: @dc l8590065452
 pub dcVal/dcWasmI32GeS structNew dcVal: u64:1114837 u64:0 }.
 
 : WebAssembly instruction `i32.ge_u` (opcode 0x4F, stack type `[i32
 : i32]->[i32]`). (Dc 726).
+: @dc l8590065453
 pub dcVal/dcWasmI32GeU structNew dcVal: u64:1114838 u64:0 }.
 
 : WebAssembly instruction `i64.eqz` (opcode 0x50, stack type
 : `[i64]->[i32]`). (Dc 727).
+: @dc l8590065454
 pub dcVal/dcWasmI64Eqz structNew dcVal: u64:1114839 u64:0 }.
 
 : WebAssembly instruction `i64.eq` (opcode 0x51, stack type `[i64
 : i64]->[i32]`). (Dc 728).
+: @dc l8590065455
 pub dcVal/dcWasmI64Eq structNew dcVal: u64:1114840 u64:0 }.
 
 : WebAssembly instruction `i64.ne` (opcode 0x52, stack type `[i64
 : i64]->[i32]`). (Dc 729).
+: @dc l8590065456
 pub dcVal/dcWasmI64Ne structNew dcVal: u64:1114841 u64:0 }.
 
 : WebAssembly instruction `i64.lt_s` (opcode 0x53, stack type `[i64
 : i64]->[i32]`). (Dc 730).
+: @dc l8590065457
 pub dcVal/dcWasmI64LtS structNew dcVal: u64:1114842 u64:0 }.
 
 : WebAssembly instruction `i64.lt_u` (opcode 0x54, stack type `[i64
 : i64]->[i32]`). (Dc 731).
+: @dc l8590065458
 pub dcVal/dcWasmI64LtU structNew dcVal: u64:1114843 u64:0 }.
 
 : WebAssembly instruction `i64.gt_s` (opcode 0x55, stack type `[i64
 : i64]->[i32]`). (Dc 732).
+: @dc l8590065459
 pub dcVal/dcWasmI64GtS structNew dcVal: u64:1114844 u64:0 }.
 
 : WebAssembly instruction `i64.gt_u` (opcode 0x56, stack type `[i64
 : i64]->[i32]`). (Dc 733).
+: @dc l8590065460
 pub dcVal/dcWasmI64GtU structNew dcVal: u64:1114845 u64:0 }.
 
 : WebAssembly instruction `i64.le_s` (opcode 0x57, stack type `[i64
 : i64]->[i32]`). (Dc 734).
+: @dc l8590065461
 pub dcVal/dcWasmI64LeS structNew dcVal: u64:1114846 u64:0 }.
 
 : WebAssembly instruction `i64.le_u` (opcode 0x58, stack type `[i64
 : i64]->[i32]`). (Dc 735).
+: @dc l8590065462
 pub dcVal/dcWasmI64LeU structNew dcVal: u64:1114847 u64:0 }.
 
 : WebAssembly instruction `i64.ge_s` (opcode 0x59, stack type `[i64
 : i64]->[i32]`). (Dc 736).
+: @dc l8590065463
 pub dcVal/dcWasmI64GeS structNew dcVal: u64:1114848 u64:0 }.
 
 : WebAssembly instruction `i64.ge_u` (opcode 0x5A, stack type `[i64
 : i64]->[i32]`). (Dc 737).
+: @dc l8590065464
 pub dcVal/dcWasmI64GeU structNew dcVal: u64:1114849 u64:0 }.
 
 : WebAssembly instruction `f32.eq` (opcode 0x5B, stack type `[f32
 : f32]->[i32]`). (Dc 738).
+: @dc l8590065465
 pub dcVal/dcWasmF32Eq structNew dcVal: u64:1114850 u64:0 }.
 
 : WebAssembly instruction `f32.ne` (opcode 0x5C, stack type `[f32
 : f32]->[i32]`). (Dc 739).
+: @dc l8590065466
 pub dcVal/dcWasmF32Ne structNew dcVal: u64:1114851 u64:0 }.
 
 : WebAssembly instruction `f32.lt` (opcode 0x5D, stack type `[f32
 : f32]->[i32]`). (Dc 740).
+: @dc l8590065467
 pub dcVal/dcWasmF32Lt structNew dcVal: u64:1114852 u64:0 }.
 
 : WebAssembly instruction `f32.gt` (opcode 0x5E, stack type `[f32
 : f32]->[i32]`). (Dc 741).
+: @dc l8590065468
 pub dcVal/dcWasmF32Gt structNew dcVal: u64:1114853 u64:0 }.
 
 : WebAssembly instruction `f32.le` (opcode 0x5F, stack type `[f32
 : f32]->[i32]`). (Dc 742).
+: @dc l8590065469
 pub dcVal/dcWasmF32Le structNew dcVal: u64:1114854 u64:0 }.
 
 : WebAssembly instruction `f32.ge` (opcode 0x60, stack type `[f32
 : f32]->[i32]`). (Dc 743).
+: @dc l8590065470
 pub dcVal/dcWasmF32Ge structNew dcVal: u64:1114855 u64:0 }.
 
 : WebAssembly instruction `f64.eq` (opcode 0x61, stack type `[f64
 : f64]->[i32]`). (Dc 744).
+: @dc l8590065471
 pub dcVal/dcWasmF64Eq structNew dcVal: u64:1114856 u64:0 }.
 
 : WebAssembly instruction `f64.ne` (opcode 0x62, stack type `[f64
 : f64]->[i32]`). (Dc 745).
+: @dc l8590065472
 pub dcVal/dcWasmF64Ne structNew dcVal: u64:1114857 u64:0 }.
 
 : WebAssembly instruction `f64.lt` (opcode 0x63, stack type `[f64
 : f64]->[i32]`). (Dc 746).
+: @dc l8590065473
 pub dcVal/dcWasmF64Lt structNew dcVal: u64:1114858 u64:0 }.
 
 : WebAssembly instruction `f64.gt` (opcode 0x64, stack type `[f64
 : f64]->[i32]`). (Dc 747).
+: @dc l8590065474
 pub dcVal/dcWasmF64Gt structNew dcVal: u64:1114859 u64:0 }.
 
 : WebAssembly instruction `f64.le` (opcode 0x65, stack type `[f64
 : f64]->[i32]`). (Dc 748).
+: @dc l8590065475
 pub dcVal/dcWasmF64Le structNew dcVal: u64:1114860 u64:0 }.
 
 : WebAssembly instruction `f64.ge` (opcode 0x66, stack type `[f64
 : f64]->[i32]`). (Dc 749).
+: @dc l8590065476
 pub dcVal/dcWasmF64Ge structNew dcVal: u64:1114861 u64:0 }.
 
 : WebAssembly instruction `i32.clz` (opcode 0x67, stack type
 : `[i32]->[i32]`). (Dc 750).
+: @dc l8590065477
 pub dcVal/dcWasmI32Clz structNew dcVal: u64:1114862 u64:0 }.
 
 : WebAssembly instruction `i32.ctz` (opcode 0x68, stack type
 : `[i32]->[i32]`). (Dc 751).
+: @dc l8590065478
 pub dcVal/dcWasmI32Ctz structNew dcVal: u64:1114863 u64:0 }.
 
 : WebAssembly instruction `i32.popcnt` (opcode 0x69, stack type
 : `[i32]->[i32]`). (Dc 752).
+: @dc l8590065479
 pub dcVal/dcWasmI32Popcnt structNew dcVal: u64:1114864 u64:0 }.
 
 : WebAssembly instruction `i32.add` (opcode 0x6A, stack type `[i32
 : i32]->[i32]`). (Dc 753).
+: @dc l8590065480
 pub dcVal/dcWasmI32Add structNew dcVal: u64:1114865 u64:0 }.
 
 : WebAssembly instruction `i32.sub` (opcode 0x6B, stack type `[i32
 : i32]->[i32]`). (Dc 754).
+: @dc l8590065481
 pub dcVal/dcWasmI32Sub structNew dcVal: u64:1114866 u64:0 }.
 
 : WebAssembly instruction `i32.mul` (opcode 0x6C, stack type `[i32
 : i32]->[i32]`). (Dc 755).
+: @dc l8590065482
 pub dcVal/dcWasmI32Mul structNew dcVal: u64:1114867 u64:0 }.
 
 : WebAssembly instruction `i32.div_s` (opcode 0x6D, stack type `[i32
 : i32]->[i32]`). (Dc 756).
+: @dc l8590065483
 pub dcVal/dcWasmI32DivS structNew dcVal: u64:1114868 u64:0 }.
 
 : WebAssembly instruction `i32.div_u` (opcode 0x6E, stack type `[i32
 : i32]->[i32]`). (Dc 757).
+: @dc l8590065484
 pub dcVal/dcWasmI32DivU structNew dcVal: u64:1114869 u64:0 }.
 
 : WebAssembly instruction `i32.rem_s` (opcode 0x6F, stack type `[i32
 : i32]->[i32]`). (Dc 758).
+: @dc l8590065485
 pub dcVal/dcWasmI32RemS structNew dcVal: u64:1114870 u64:0 }.
 
 : WebAssembly instruction `i32.rem_u` (opcode 0x70, stack type `[i32
 : i32]->[i32]`). (Dc 759).
+: @dc l8590065486
 pub dcVal/dcWasmI32RemU structNew dcVal: u64:1114871 u64:0 }.
 
 : WebAssembly instruction `i32.and` (opcode 0x71, stack type `[i32
 : i32]->[i32]`). (Dc 760).
+: @dc l8590065487
 pub dcVal/dcWasmI32And structNew dcVal: u64:1114872 u64:0 }.
 
 : WebAssembly instruction `i32.or` (opcode 0x72, stack type `[i32
 : i32]->[i32]`). (Dc 761).
+: @dc l8590065488
 pub dcVal/dcWasmI32Or structNew dcVal: u64:1114873 u64:0 }.
 
 : WebAssembly instruction `i32.xor` (opcode 0x73, stack type `[i32
 : i32]->[i32]`). (Dc 762).
+: @dc l8590065489
 pub dcVal/dcWasmI32Xor structNew dcVal: u64:1114874 u64:0 }.
 
 : WebAssembly instruction `i32.shl` (opcode 0x74, stack type `[i32
 : i32]->[i32]`). (Dc 763).
+: @dc l8590065490
 pub dcVal/dcWasmI32Shl structNew dcVal: u64:1114875 u64:0 }.
 
 : WebAssembly instruction `i32.shr_s` (opcode 0x75, stack type `[i32
 : i32]->[i32]`). (Dc 764).
+: @dc l8590065491
 pub dcVal/dcWasmI32ShrS structNew dcVal: u64:1114876 u64:0 }.
 
 : WebAssembly instruction `i32.shr_u` (opcode 0x76, stack type `[i32
 : i32]->[i32]`). (Dc 765).
+: @dc l8590065492
 pub dcVal/dcWasmI32ShrU structNew dcVal: u64:1114877 u64:0 }.
 
 : WebAssembly instruction `i32.rotl` (opcode 0x77, stack type `[i32
 : i32]->[i32]`). (Dc 766).
+: @dc l8590065493
 pub dcVal/dcWasmI32Rotl structNew dcVal: u64:1114878 u64:0 }.
 
 : WebAssembly instruction `i32.rotr` (opcode 0x78, stack type `[i32
 : i32]->[i32]`). (Dc 767).
+: @dc l8590065494
 pub dcVal/dcWasmI32Rotr structNew dcVal: u64:1114879 u64:0 }.
 
 : WebAssembly instruction `i64.clz` (opcode 0x79, stack type
 : `[i64]->[i64]`). (Dc 768).
+: @dc l8590065495
 pub dcVal/dcWasmI64Clz structNew dcVal: u64:1114880 u64:0 }.
 
 : WebAssembly instruction `i64.ctz` (opcode 0x7A, stack type
 : `[i64]->[i64]`). (Dc 769).
+: @dc l8590065496
 pub dcVal/dcWasmI64Ctz structNew dcVal: u64:1114881 u64:0 }.
 
 : WebAssembly instruction `i64.popcnt` (opcode 0x7B, stack type
 : `[i64]->[i64]`). (Dc 770).
+: @dc l8590065497
 pub dcVal/dcWasmI64Popcnt structNew dcVal: u64:1114882 u64:0 }.
 
 : WebAssembly instruction `i64.add` (opcode 0x7C, stack type `[i64
 : i64]->[i64]`). (Dc 771).
+: @dc l8590065498
 pub dcVal/dcWasmI64Add structNew dcVal: u64:1114883 u64:0 }.
 
 : WebAssembly instruction `i64.sub` (opcode 0x7D, stack type `[i64
 : i64]->[i64]`). (Dc 772).
+: @dc l8590065499
 pub dcVal/dcWasmI64Sub structNew dcVal: u64:1114884 u64:0 }.
 
 : WebAssembly instruction `i64.mul` (opcode 0x7E, stack type `[i64
 : i64]->[i64]`). (Dc 773).
+: @dc l8590065500
 pub dcVal/dcWasmI64Mul structNew dcVal: u64:1114885 u64:0 }.
 
 : WebAssembly instruction `i64.div_s` (opcode 0x7F, stack type `[i64
 : i64]->[i64]`). (Dc 774).
+: @dc l8590065501
 pub dcVal/dcWasmI64DivS structNew dcVal: u64:1114886 u64:0 }.
 
 : WebAssembly instruction `i64.div_u` (opcode 0x80, stack type `[i64
 : i64]->[i64]`). (Dc 775).
+: @dc l8590065502
 pub dcVal/dcWasmI64DivU structNew dcVal: u64:1114887 u64:0 }.
 
 : WebAssembly instruction `i64.rem_s` (opcode 0x81, stack type `[i64
 : i64]->[i64]`). (Dc 776).
+: @dc l8590065503
 pub dcVal/dcWasmI64RemS structNew dcVal: u64:1114888 u64:0 }.
 
 : WebAssembly instruction `i64.rem_u` (opcode 0x82, stack type `[i64
 : i64]->[i64]`). (Dc 777).
+: @dc l8590065504
 pub dcVal/dcWasmI64RemU structNew dcVal: u64:1114889 u64:0 }.
 
 : WebAssembly instruction `i64.and` (opcode 0x83, stack type `[i64
 : i64]->[i64]`). (Dc 778).
+: @dc l8590065505
 pub dcVal/dcWasmI64And structNew dcVal: u64:1114890 u64:0 }.
 
 : WebAssembly instruction `i64.or` (opcode 0x84, stack type `[i64
 : i64]->[i64]`). (Dc 779).
+: @dc l8590065506
 pub dcVal/dcWasmI64Or structNew dcVal: u64:1114891 u64:0 }.
 
 : WebAssembly instruction `i64.xor` (opcode 0x85, stack type `[i64
 : i64]->[i64]`). (Dc 780).
+: @dc l8590065507
 pub dcVal/dcWasmI64Xor structNew dcVal: u64:1114892 u64:0 }.
 
 : WebAssembly instruction `i64.shl` (opcode 0x86, stack type `[i64
 : i64]->[i64]`). (Dc 781).
+: @dc l8590065508
 pub dcVal/dcWasmI64Shl structNew dcVal: u64:1114893 u64:0 }.
 
 : WebAssembly instruction `i64.shr_s` (opcode 0x87, stack type `[i64
 : i64]->[i64]`). (Dc 782).
+: @dc l8590065509
 pub dcVal/dcWasmI64ShrS structNew dcVal: u64:1114894 u64:0 }.
 
 : WebAssembly instruction `i64.shr_u` (opcode 0x88, stack type `[i64
 : i64]->[i64]`). (Dc 783).
+: @dc l8590065510
 pub dcVal/dcWasmI64ShrU structNew dcVal: u64:1114895 u64:0 }.
 
 : WebAssembly instruction `i64.rotl` (opcode 0x89, stack type `[i64
 : i64]->[i64]`). (Dc 784).
+: @dc l8590065511
 pub dcVal/dcWasmI64Rotl structNew dcVal: u64:1114896 u64:0 }.
 
 : WebAssembly instruction `i64.rotr` (opcode 0x8A, stack type `[i64
 : i64]->[i64]`). (Dc 785).
+: @dc l8590065512
 pub dcVal/dcWasmI64Rotr structNew dcVal: u64:1114897 u64:0 }.
 
 : WebAssembly instruction `f32.abs` (opcode 0x8B, stack type
 : `[f32]->[f32]`). (Dc 786).
+: @dc l8590065513
 pub dcVal/dcWasmF32Abs structNew dcVal: u64:1114898 u64:0 }.
 
 : WebAssembly instruction `f32.neg` (opcode 0x8C, stack type
 : `[f32]->[f32]`). (Dc 787).
+: @dc l8590065514
 pub dcVal/dcWasmF32Neg structNew dcVal: u64:1114899 u64:0 }.
 
 : WebAssembly instruction `f32.ceil` (opcode 0x8D, stack type
 : `[f32]->[f32]`). (Dc 788).
+: @dc l8590065515
 pub dcVal/dcWasmF32Ceil structNew dcVal: u64:1114900 u64:0 }.
 
 : WebAssembly instruction `f32.floor` (opcode 0x8E, stack type
 : `[f32]->[f32]`). (Dc 789).
+: @dc l8590065516
 pub dcVal/dcWasmF32Floor structNew dcVal: u64:1114901 u64:0 }.
 
 : WebAssembly instruction `f32.trunc` (opcode 0x8F, stack type
 : `[f32]->[f32]`). (Dc 790).
+: @dc l8590065517
 pub dcVal/dcWasmF32Trunc structNew dcVal: u64:1114902 u64:0 }.
 
 : WebAssembly instruction `f32.nearest` (opcode 0x90, stack type
 : `[f32]->[f32]`). (Dc 791).
+: @dc l8590065518
 pub dcVal/dcWasmF32Nearest structNew dcVal: u64:1114903 u64:0 }.
 
 : WebAssembly instruction `f32.sqrt` (opcode 0x91, stack type
 : `[f32]->[f32]`). (Dc 792).
+: @dc l8590065519
 pub dcVal/dcWasmF32Sqrt structNew dcVal: u64:1114904 u64:0 }.
 
 : WebAssembly instruction `f32.add` (opcode 0x92, stack type `[f32
 : f32]->[f32]`). (Dc 793).
+: @dc l8590065520
 pub dcVal/dcWasmF32Add structNew dcVal: u64:1114905 u64:0 }.
 
 : WebAssembly instruction `f32.sub` (opcode 0x93, stack type `[f32
 : f32]->[f32]`). (Dc 794).
+: @dc l8590065521
 pub dcVal/dcWasmF32Sub structNew dcVal: u64:1114906 u64:0 }.
 
 : WebAssembly instruction `f32.mul` (opcode 0x94, stack type `[f32
 : f32]->[f32]`). (Dc 795).
+: @dc l8590065522
 pub dcVal/dcWasmF32Mul structNew dcVal: u64:1114907 u64:0 }.
 
 : WebAssembly instruction `f32.div` (opcode 0x95, stack type `[f32
 : f32]->[f32]`). (Dc 796).
+: @dc l8590065523
 pub dcVal/dcWasmF32Div structNew dcVal: u64:1114908 u64:0 }.
 
 : WebAssembly instruction `f32.min` (opcode 0x96, stack type `[f32
 : f32]->[f32]`). (Dc 797).
+: @dc l8590065524
 pub dcVal/dcWasmF32Min structNew dcVal: u64:1114909 u64:0 }.
 
 : WebAssembly instruction `f32.max` (opcode 0x97, stack type `[f32
 : f32]->[f32]`). (Dc 798).
+: @dc l8590065525
 pub dcVal/dcWasmF32Max structNew dcVal: u64:1114910 u64:0 }.
 
 : WebAssembly instruction `f32.copysign` (opcode 0x98, stack type
 : `[f32 f32]->[f32]`). (Dc 799).
+: @dc l8590065526
 pub dcVal/dcWasmF32Copysign structNew dcVal: u64:1114911 u64:0 }.
 
 : WebAssembly instruction `f64.abs` (opcode 0x99, stack type
 : `[f64]->[f64]`). (Dc 800).
+: @dc l8590065527
 pub dcVal/dcWasmF64Abs structNew dcVal: u64:1114912 u64:0 }.
 
 : WebAssembly instruction `f64.neg` (opcode 0x9A, stack type
 : `[f64]->[f64]`). (Dc 801).
+: @dc l8590065528
 pub dcVal/dcWasmF64Neg structNew dcVal: u64:1114913 u64:0 }.
 
 : WebAssembly instruction `f64.ceil` (opcode 0x9B, stack type
 : `[f64]->[f64]`). (Dc 802).
+: @dc l8590065529
 pub dcVal/dcWasmF64Ceil structNew dcVal: u64:1114914 u64:0 }.
 
 : WebAssembly instruction `f64.floor` (opcode 0x9C, stack type
 : `[f64]->[f64]`). (Dc 803).
+: @dc l8590065530
 pub dcVal/dcWasmF64Floor structNew dcVal: u64:1114915 u64:0 }.
 
 : WebAssembly instruction `f64.trunc` (opcode 0x9D, stack type
 : `[f64]->[f64]`). (Dc 804).
+: @dc l8590065531
 pub dcVal/dcWasmF64Trunc structNew dcVal: u64:1114916 u64:0 }.
 
 : WebAssembly instruction `f64.nearest` (opcode 0x9E, stack type
 : `[f64]->[f64]`). (Dc 805).
+: @dc l8590065532
 pub dcVal/dcWasmF64Nearest structNew dcVal: u64:1114917 u64:0 }.
 
 : WebAssembly instruction `f64.sqrt` (opcode 0x9F, stack type
 : `[f64]->[f64]`). (Dc 806).
+: @dc l8590065533
 pub dcVal/dcWasmF64Sqrt structNew dcVal: u64:1114918 u64:0 }.
 
 : WebAssembly instruction `f64.add` (opcode 0xA0, stack type `[f64
 : f64]->[f64]`). (Dc 807).
+: @dc l8590065534
 pub dcVal/dcWasmF64Add structNew dcVal: u64:1114919 u64:0 }.
 
 : WebAssembly instruction `f64.sub` (opcode 0xA1, stack type `[f64
 : f64]->[f64]`). (Dc 808).
+: @dc l8590065535
 pub dcVal/dcWasmF64Sub structNew dcVal: u64:1114920 u64:0 }.
 
 : WebAssembly instruction `f64.mul` (opcode 0xA2, stack type `[f64
 : f64]->[f64]`). (Dc 809).
+: @dc l8590065536
 pub dcVal/dcWasmF64Mul structNew dcVal: u64:1114921 u64:0 }.
 
 : WebAssembly instruction `f64.div` (opcode 0xA3, stack type `[f64
 : f64]->[f64]`). (Dc 810).
+: @dc l8590065537
 pub dcVal/dcWasmF64Div structNew dcVal: u64:1114922 u64:0 }.
 
 : WebAssembly instruction `f64.min` (opcode 0xA4, stack type `[f64
 : f64]->[f64]`). (Dc 811).
+: @dc l8590065538
 pub dcVal/dcWasmF64Min structNew dcVal: u64:1114923 u64:0 }.
 
 : WebAssembly instruction `f64.max` (opcode 0xA5, stack type `[f64
 : f64]->[f64]`). (Dc 812).
+: @dc l8590065539
 pub dcVal/dcWasmF64Max structNew dcVal: u64:1114924 u64:0 }.
 
 : WebAssembly instruction `f64.copysign` (opcode 0xA6, stack type
 : `[f64 f64]->[f64]`). (Dc 813).
+: @dc l8590065540
 pub dcVal/dcWasmF64Copysign structNew dcVal: u64:1114925 u64:0 }.
 
 : WebAssembly instruction `i32.wrap_i64` (opcode 0xA7, stack type
 : `[i64]->[i32]`). (Dc 814).
+: @dc l8590065541
 pub dcVal/dcWasmI32WrapI64 structNew dcVal: u64:1114926 u64:0 }.
 
 : WebAssembly instruction `i32.trunc_f32_s` (opcode 0xA8, stack type
 : `[f32]->[i32]`). (Dc 815).
+: @dc l8590065542
 pub dcVal/dcWasmI32TruncF32S structNew dcVal: u64:1114927 u64:0 }.
 
 : WebAssembly instruction `i32.trunc_f32_u` (opcode 0xA9, stack type
 : `[f32]->[i32]`). (Dc 816).
+: @dc l8590065543
 pub dcVal/dcWasmI32TruncF32U structNew dcVal: u64:1114928 u64:0 }.
 
 : WebAssembly instruction `i32.trunc_f64_s` (opcode 0xAA, stack type
 : `[f64]->[i32]`). (Dc 817).
+: @dc l8590065544
 pub dcVal/dcWasmI32TruncF64S structNew dcVal: u64:1114929 u64:0 }.
 
 : WebAssembly instruction `i32.trunc_f64_u` (opcode 0xAB, stack type
 : `[f64]->[i32]`). (Dc 818).
+: @dc l8590065545
 pub dcVal/dcWasmI32TruncF64U structNew dcVal: u64:1114930 u64:0 }.
 
 : WebAssembly instruction `i64.extend_i32_s` (opcode 0xAC, stack type
 : `[i32]->[i64]`). (Dc 819).
+: @dc l8590065546
 pub dcVal/dcWasmI64ExtendI32S structNew dcVal: u64:1114931 u64:0 }.
 
 : WebAssembly instruction `i64.extend_i32_u` (opcode 0xAD, stack type
 : `[i32]->[i64]`). (Dc 820).
+: @dc l8590065547
 pub dcVal/dcWasmI64ExtendI32U structNew dcVal: u64:1114932 u64:0 }.
 
 : WebAssembly instruction `i64.trunc_f32_s` (opcode 0xAE, stack type
 : `[f32]->[i64]`). (Dc 821).
+: @dc l8590065548
 pub dcVal/dcWasmI64TruncF32S structNew dcVal: u64:1114933 u64:0 }.
 
 : WebAssembly instruction `i64.trunc_f32_u` (opcode 0xAF, stack type
 : `[f32]->[i64]`). (Dc 822).
+: @dc l8590065549
 pub dcVal/dcWasmI64TruncF32U structNew dcVal: u64:1114934 u64:0 }.
 
 : WebAssembly instruction `i64.trunc_f64_s` (opcode 0xB0, stack type
 : `[f64]->[i64]`). (Dc 823).
+: @dc l8590065550
 pub dcVal/dcWasmI64TruncF64S structNew dcVal: u64:1114935 u64:0 }.
 
 : WebAssembly instruction `i64.trunc_f64_u` (opcode 0xB1, stack type
 : `[f64]->[i64]`). (Dc 824).
+: @dc l8590065551
 pub dcVal/dcWasmI64TruncF64U structNew dcVal: u64:1114936 u64:0 }.
 
 : WebAssembly instruction `f32.convert_i32_s` (opcode 0xB2, stack type
 : `[i32]->[f32]`). (Dc 825).
+: @dc l8590065552
 pub dcVal/dcWasmF32ConvertI32S structNew dcVal: u64:1114937 u64:0 }.
 
 : WebAssembly instruction `f32.convert_i32_u` (opcode 0xB3, stack type
 : `[i32]->[f32]`). (Dc 826).
+: @dc l8590065553
 pub dcVal/dcWasmF32ConvertI32U structNew dcVal: u64:1114938 u64:0 }.
 
 : WebAssembly instruction `f32.convert_i64_s` (opcode 0xB4, stack type
 : `[i64]->[f32]`). (Dc 827).
+: @dc l8590065554
 pub dcVal/dcWasmF32ConvertI64S structNew dcVal: u64:1114939 u64:0 }.
 
 : WebAssembly instruction `f32.convert_i64_u` (opcode 0xB5, stack type
 : `[i64]->[f32]`). (Dc 828).
+: @dc l8590065555
 pub dcVal/dcWasmF32ConvertI64U structNew dcVal: u64:1114940 u64:0 }.
 
 : WebAssembly instruction `f32.demote_f64` (opcode 0xB6, stack type
 : `[f64]->[f32]`). (Dc 829).
+: @dc l8590065556
 pub dcVal/dcWasmF32DemoteF64 structNew dcVal: u64:1114941 u64:0 }.
 
 : WebAssembly instruction `f64.convert_i32_s` (opcode 0xB7, stack type
 : `[i32]->[f64]`). (Dc 830).
+: @dc l8590065557
 pub dcVal/dcWasmF64ConvertI32S structNew dcVal: u64:1114942 u64:0 }.
 
 : WebAssembly instruction `f64.convert_i32_u` (opcode 0xB8, stack type
 : `[i32]->[f64]`). (Dc 831).
+: @dc l8590065558
 pub dcVal/dcWasmF64ConvertI32U structNew dcVal: u64:1114943 u64:0 }.
 
 : WebAssembly instruction `f64.convert_i64_s` (opcode 0xB9, stack type
 : `[i64]->[f64]`). (Dc 832).
+: @dc l8590065559
 pub dcVal/dcWasmF64ConvertI64S structNew dcVal: u64:1114944 u64:0 }.
 
 : WebAssembly instruction `f64.convert_i64_u` (opcode 0xBA, stack type
 : `[i64]->[f64]`). (Dc 833).
+: @dc l8590065560
 pub dcVal/dcWasmF64ConvertI64U structNew dcVal: u64:1114945 u64:0 }.
 
 : WebAssembly instruction `f64.promote_f32` (opcode 0xBB, stack type
 : `[f32]->[f64]`). (Dc 834).
+: @dc l8590065561
 pub dcVal/dcWasmF64PromoteF32 structNew dcVal: u64:1114946 u64:0 }.
 
 : WebAssembly instruction `i32.reinterpret_f32` (opcode 0xBC, stack
 : type `[f32]->[i32]`). (Dc 835).
+: @dc l8590065562
 pub dcVal/dcWasmI32ReinterpretF32
     structNew dcVal: u64:1114947 u64:0 }.
 
 : WebAssembly instruction `i64.reinterpret_f64` (opcode 0xBD, stack
 : type `[f64]->[i64]`). (Dc 836).
+: @dc l8590065563
 pub dcVal/dcWasmI64ReinterpretF64
     structNew dcVal: u64:1114948 u64:0 }.
 
 : WebAssembly instruction `f32.reinterpret_i32` (opcode 0xBE, stack
 : type `[i32]->[f32]`). (Dc 837).
+: @dc l8590065564
 pub dcVal/dcWasmF32ReinterpretI32
     structNew dcVal: u64:1114949 u64:0 }.
 
 : WebAssembly instruction `f64.reinterpret_i64` (opcode 0xBF, stack
 : type `[i64]->[f64]`). (Dc 838).
+: @dc l8590065565
 pub dcVal/dcWasmF64ReinterpretI64
     structNew dcVal: u64:1114950 u64:0 }.
 
 : WebAssembly instruction `i32.extend8_s` (opcode 0xC0, stack type
 : `[i32]->[i32]`). (Dc 839).
+: @dc l8590065566
 pub dcVal/dcWasmI32Extend8S structNew dcVal: u64:1114951 u64:0 }.
 
 : WebAssembly instruction `i32.extend16_s` (opcode 0xC1, stack type
 : `[i32]->[i32]`). (Dc 840).
+: @dc l8590065567
 pub dcVal/dcWasmI32Extend16S structNew dcVal: u64:1114952 u64:0 }.
 
 : WebAssembly instruction `i64.extend8_s` (opcode 0xC2, stack type
 : `[i64]->[i64]`). (Dc 841).
+: @dc l8590065568
 pub dcVal/dcWasmI64Extend8S structNew dcVal: u64:1114953 u64:0 }.
 
 : WebAssembly instruction `i64.extend16_s` (opcode 0xC3, stack type
 : `[i64]->[i64]`). (Dc 842).
+: @dc l8590065569
 pub dcVal/dcWasmI64Extend16S structNew dcVal: u64:1114954 u64:0 }.
 
 : WebAssembly instruction `i64.extend32_s` (opcode 0xC4, stack type
 : `[i64]->[i64]`). (Dc 843).
+: @dc l8590065570
 pub dcVal/dcWasmI64Extend32S structNew dcVal: u64:1114955 u64:0 }.
 
 : WebAssembly instruction `ref.null ht` (opcode 0xD0, stack type
 : `[]->[(ref null ht)]`). (Dc 855).
+: @dc l8590065571
 pub dcVal/dcWasmRefNull structNew dcVal: u64:1114967 u64:0 }.
 
 : WebAssembly instruction `ref.is_null` (opcode 0xD1, stack type
 : `[(ref null ht)]->[i32]`). (Dc 856).
+: @dc l8590065572
 pub dcVal/dcWasmRefIsNull structNew dcVal: u64:1114968 u64:0 }.
 
 : WebAssembly instruction `ref.func x` (opcode 0xD2, stack type
 : `[]->[ref ht]`). (Dc 857).
+: @dc l8590065573
 pub dcVal/dcWasmRefFunc structNew dcVal: u64:1114969 u64:0 }.
 
 : WebAssembly instruction `ref.eq` (opcode 0xD3, stack type `[eqref
 : eqref]->[i32]`). (Dc 858).
+: @dc l8590065574
 pub dcVal/dcWasmRefEq structNew dcVal: u64:1114970 u64:0 }.
 
 : WebAssembly instruction `ref.as_non_null` (opcode 0xD4, stack type
 : `[(ref null ht)]->[(ref ht)]`). (Dc 859).
+: @dc l8590065575
 pub dcVal/dcWasmRefAsNonNull structNew dcVal: u64:1114971 u64:0 }.
 
 : WebAssembly instruction `br_on_null l` (opcode 0xD5, stack type `[t*
 : (ref null ht)]->[t* (ref ht)]`). (Dc 860).
+: @dc l8590065576
 pub dcVal/dcWasmBrOnNull structNew dcVal: u64:1114972 u64:0 }.
 
 : WebAssembly instruction `br_on_non_null l` (opcode 0xD6, stack type
 : `[t* (ref null ht)]->[t*]`). (Dc 861).
+: @dc l8590065577
 pub dcVal/dcWasmBrOnNonNull structNew dcVal: u64:1114973 u64:0 }.
 
 : WebAssembly multi-byte opcode prefix 0xFB. (Dc 898).
+: @dc l8590065578
 pub dcVal/dcWasmPrefix0xfb structNew dcVal: u64:1115010 u64:0 }.
 
 : WebAssembly multi-byte opcode prefix 0xFC. (Dc 899).
+: @dc l8590065579
 pub dcVal/dcWasmPrefix0xfc structNew dcVal: u64:1115011 u64:0 }.
 
 : WebAssembly multi-byte opcode prefix 0xFD. (Dc 900).
+: @dc l8590065580
 pub dcVal/dcWasmPrefix0xfd structNew dcVal: u64:1115012 u64:0 }.
 
 : WebAssembly instruction `struct.new x` (opcode 0xFB 0x00, stack type
@@ -1816,126 +2010,157 @@ pub dcVal/dcWasmFbStart structNew dcVal: u64:1115015 u64:0 }.
 
 : WebAssembly instruction `struct.new x` (opcode 0xFB 0x00, stack type
 : `[t*]->[(ref x)]`). (Dc 903).
+: @dc l8590065581
 pub dcVal/dcWasmStructNew structNew dcVal: u64:1115015 u64:0 }.
 
 : WebAssembly instruction `struct.new_default x` (opcode 0xFB 0x01,
 : stack type `[]->[(ref x)]`). (Dc 904).
+: @dc l8590065582
 pub dcVal/dcWasmStructNewDefault structNew dcVal: u64:1115016 u64:0 }.
 
 : WebAssembly instruction `struct.get x y` (opcode 0xFB 0x02, stack
 : type `[(ref null x)]->[t]`). (Dc 905).
+: @dc l8590065583
 pub dcVal/dcWasmStructGet structNew dcVal: u64:1115017 u64:0 }.
 
 : WebAssembly instruction `struct.get_s x y` (opcode 0xFB 0x03, stack
 : type `[(ref null x)]->[i32]`). (Dc 906).
+: @dc l8590065584
 pub dcVal/dcWasmStructGetS structNew dcVal: u64:1115018 u64:0 }.
 
 : WebAssembly instruction `struct.get_u x y` (opcode 0xFB 0x04, stack
 : type `[(ref null x)]->[i32]`). (Dc 907).
+: @dc l8590065585
 pub dcVal/dcWasmStructGetU structNew dcVal: u64:1115019 u64:0 }.
 
 : WebAssembly instruction `struct.set x y` (opcode 0xFB 0x05, stack
 : type `[(ref null x) t]->[]`). (Dc 908).
+: @dc l8590065586
 pub dcVal/dcWasmStructSet structNew dcVal: u64:1115020 u64:0 }.
 
 : WebAssembly instruction `array.new x` (opcode 0xFB 0x06, stack type
 : `[t i32]->[(ref x)]`). (Dc 909).
+: @dc l8590065587
 pub dcVal/dcWasmArrayNew structNew dcVal: u64:1115021 u64:0 }.
 
 : WebAssembly instruction `array.new_default x` (opcode 0xFB 0x07,
 : stack type `[i32]->[(ref x)]`). (Dc 910).
+: @dc l8590065588
 pub dcVal/dcWasmArrayNewDefault structNew dcVal: u64:1115022 u64:0 }.
 
 : WebAssembly instruction `array.new_fixed x n` (opcode 0xFB 0x08,
 : stack type `[tn]->[(ref x)]`). (Dc 911).
+: @dc l8590065589
 pub dcVal/dcWasmArrayNewFixed structNew dcVal: u64:1115023 u64:0 }.
 
 : WebAssembly instruction `array.new_data x y` (opcode 0xFB 0x09,
 : stack type `[i32 i32]->[(ref x)]`). (Dc 912).
+: @dc l8590065590
 pub dcVal/dcWasmArrayNewData structNew dcVal: u64:1115024 u64:0 }.
 
 : WebAssembly instruction `array.new_elem x y` (opcode 0xFB 0x0A,
 : stack type `[i32 i32]->[(ref x)]`). (Dc 913).
+: @dc l8590065591
 pub dcVal/dcWasmArrayNewElem structNew dcVal: u64:1115025 u64:0 }.
 
 : WebAssembly instruction `array.get x` (opcode 0xFB 0x0B, stack type
 : `[(ref null x) i32]->[t]`). (Dc 914).
+: @dc l8590065592
 pub dcVal/dcWasmArrayGet structNew dcVal: u64:1115026 u64:0 }.
 
 : WebAssembly instruction `array.get_s x` (opcode 0xFB 0x0C, stack
 : type `[(ref null x) i32]->[i32]`). (Dc 915).
+: @dc l8590065593
 pub dcVal/dcWasmArrayGetS structNew dcVal: u64:1115027 u64:0 }.
 
 : WebAssembly instruction `array.get_u x` (opcode 0xFB 0x0D, stack
 : type `[(ref null x) i32]->[i32]`). (Dc 916).
+: @dc l8590065594
 pub dcVal/dcWasmArrayGetU structNew dcVal: u64:1115028 u64:0 }.
 
 : WebAssembly instruction `array.set x` (opcode 0xFB 0x0E, stack type
 : `[(ref null x) i32 t]->[]`). (Dc 917).
+: @dc l8590065595
 pub dcVal/dcWasmArraySet structNew dcVal: u64:1115029 u64:0 }.
 
 : WebAssembly instruction `array.len` (opcode 0xFB 0x0F, stack type
 : `[(ref null array)]->[i32]`). (Dc 918).
+: @dc l8590065596
 pub dcVal/dcWasmArrayLen structNew dcVal: u64:1115030 u64:0 }.
 
 : WebAssembly instruction `array.fill x` (opcode 0xFB 0x10, stack type
 : `[(ref null x) i32 t i32]->[]`). (Dc 919).
+: @dc l8590065597
 pub dcVal/dcWasmArrayFill structNew dcVal: u64:1115031 u64:0 }.
 
 : WebAssembly instruction `array.copy x y` (opcode 0xFB 0x11, stack
 : type `[(ref null x) i32 (ref null y) i32 i32]->[]`). (Dc 920).
+: @dc l8590065598
 pub dcVal/dcWasmArrayCopy structNew dcVal: u64:1115032 u64:0 }.
 
 : WebAssembly instruction `array.init_data x y` (opcode 0xFB 0x12,
 : stack type `[(ref null x) i32 i32 i32]->[]`). (Dc 921).
+: @dc l8590065599
 pub dcVal/dcWasmArrayInitData structNew dcVal: u64:1115033 u64:0 }.
 
 : WebAssembly instruction `array.init_elem x y` (opcode 0xFB 0x13,
 : stack type `[(ref null x) i32 i32 i32]->[]`). (Dc 922).
+: @dc l8590065600
 pub dcVal/dcWasmArrayInitElem structNew dcVal: u64:1115034 u64:0 }.
 
 : WebAssembly instruction `ref.test (ref t)` (opcode 0xFB 0x14, stack
 : type `[(ref t')]->[i32]`). (Dc 923).
+: @dc l8590065601
 pub dcVal/dcWasmRefTestRefT structNew dcVal: u64:1115035 u64:0 }.
 
 : WebAssembly instruction `ref.test (ref null t)` (opcode 0xFB 0x15,
 : stack type `[(ref null t')]->[i32]`). (Dc 924).
+: @dc l8590065602
 pub dcVal/dcWasmRefTestRefNullT structNew dcVal: u64:1115036 u64:0 }.
 
 : WebAssembly instruction `ref.cast (ref t)` (opcode 0xFB 0x16, stack
 : type `[(ref t')]->[(ref t)]`). (Dc 925).
+: @dc l8590065603
 pub dcVal/dcWasmRefCastRefT structNew dcVal: u64:1115037 u64:0 }.
 
 : WebAssembly instruction `ref.cast (ref null t)` (opcode 0xFB 0x17,
 : stack type `[(ref null t')]->[(ref null t)]`). (Dc 926).
+: @dc l8590065604
 pub dcVal/dcWasmRefCastRefNullT structNew dcVal: u64:1115038 u64:0 }.
 
 : WebAssembly instruction `br_on_cast t1 t2` (opcode 0xFB 0x18, stack
 : type `[t1]->[t1\t2]`). (Dc 927).
+: @dc l8590065605
 pub dcVal/dcWasmBrOnCast structNew dcVal: u64:1115039 u64:0 }.
 
 : WebAssembly instruction `br_on_cast_fail t1 t2` (opcode 0xFB 0x19,
 : stack type `[t1]->[t2]`). (Dc 928).
+: @dc l8590065606
 pub dcVal/dcWasmBrOnCastFail structNew dcVal: u64:1115040 u64:0 }.
 
 : WebAssembly instruction `any.convert_extern` (opcode 0xFB 0x1A,
 : stack type `[(ref null extern)]->[(ref null any)]`). (Dc 929).
+: @dc l8590065607
 pub dcVal/dcWasmAnyConvertExtern structNew dcVal: u64:1115041 u64:0 }.
 
 : WebAssembly instruction `extern.convert_any` (opcode 0xFB 0x1B,
 : stack type `[(ref null any)]->[(ref null extern)]`). (Dc 930).
+: @dc l8590065608
 pub dcVal/dcWasmExternConvertAny structNew dcVal: u64:1115042 u64:0 }.
 
 : WebAssembly instruction `ref.i31` (opcode 0xFB 0x1C, stack type
 : `[i32]->[(ref i31)]`). (Dc 931).
+: @dc l8590065609
 pub dcVal/dcWasmRefI31 structNew dcVal: u64:1115043 u64:0 }.
 
 : WebAssembly instruction `i31.get_s` (opcode 0xFB 0x1D, stack type
 : `[i31ref]->[i32]`). (Dc 932).
+: @dc l8590065610
 pub dcVal/dcWasmI31GetS structNew dcVal: u64:1115044 u64:0 }.
 
 : WebAssembly instruction `i31.get_u` (opcode 0xFB 0x1E, stack type
 : `[i31ref]->[i32]`). (Dc 933).
+: @dc l8590065611
 pub dcVal/dcWasmI31GetU structNew dcVal: u64:1115045 u64:0 }.
 
 : WebAssembly instruction `i32.trunc_sat_f32_s` (opcode 0xFC 0x00,
@@ -1945,74 +2170,92 @@ pub dcVal/dcWasmFcStart structNew dcVal: u64:1115271 u64:0 }.
 
 : WebAssembly instruction `i32.trunc_sat_f32_s` (opcode 0xFC 0x00,
 : stack type `[f32]->[i32]`). (Dc 1159).
+: @dc l8590065612
 pub dcVal/dcWasmI32TruncSatF32S structNew dcVal: u64:1115271 u64:0 }.
 
 : WebAssembly instruction `i32.trunc_sat_f32_u` (opcode 0xFC 0x01,
 : stack type `[f32]->[i32]`). (Dc 1160).
+: @dc l8590065613
 pub dcVal/dcWasmI32TruncSatF32U structNew dcVal: u64:1115272 u64:0 }.
 
 : WebAssembly instruction `i32.trunc_sat_f64_s` (opcode 0xFC 0x02,
 : stack type `[f64]->[i32]`). (Dc 1161).
+: @dc l8590065614
 pub dcVal/dcWasmI32TruncSatF64S structNew dcVal: u64:1115273 u64:0 }.
 
 : WebAssembly instruction `i32.trunc_sat_f64_u` (opcode 0xFC 0x03,
 : stack type `[f64]->[i32]`). (Dc 1162).
+: @dc l8590065615
 pub dcVal/dcWasmI32TruncSatF64U structNew dcVal: u64:1115274 u64:0 }.
 
 : WebAssembly instruction `i64.trunc_sat_f32_s` (opcode 0xFC 0x04,
 : stack type `[f32]->[i64]`). (Dc 1163).
+: @dc l8590065616
 pub dcVal/dcWasmI64TruncSatF32S structNew dcVal: u64:1115275 u64:0 }.
 
 : WebAssembly instruction `i64.trunc_sat_f32_u` (opcode 0xFC 0x05,
 : stack type `[f32]->[i64]`). (Dc 1164).
+: @dc l8590065617
 pub dcVal/dcWasmI64TruncSatF32U structNew dcVal: u64:1115276 u64:0 }.
 
 : WebAssembly instruction `i64.trunc_sat_f64_s` (opcode 0xFC 0x06,
 : stack type `[f64]->[i64]`). (Dc 1165).
+: @dc l8590065618
 pub dcVal/dcWasmI64TruncSatF64S structNew dcVal: u64:1115277 u64:0 }.
 
 : WebAssembly instruction `i64.trunc_sat_f64_u` (opcode 0xFC 0x07,
 : stack type `[f64]->[i64]`). (Dc 1166).
+: @dc l8590065619
 pub dcVal/dcWasmI64TruncSatF64U structNew dcVal: u64:1115278 u64:0 }.
 
 : WebAssembly instruction `memory.init x y` (opcode 0xFC 0x08, stack
 : type `[at i32 i32]->[]`). (Dc 1167).
+: @dc l8590065620
 pub dcVal/dcWasmMemoryInit structNew dcVal: u64:1115279 u64:0 }.
 
 : WebAssembly instruction `data.drop x` (opcode 0xFC 0x09, stack type
 : `[]->[]`). (Dc 1168).
+: @dc l8590065621
 pub dcVal/dcWasmDataDrop structNew dcVal: u64:1115280 u64:0 }.
 
 : WebAssembly instruction `memory.copy x y` (opcode 0xFC 0x0A, stack
 : type `[at1 at2 at]->[]`). (Dc 1169).
+: @dc l8590065622
 pub dcVal/dcWasmMemoryCopy structNew dcVal: u64:1115281 u64:0 }.
 
 : WebAssembly instruction `memory.fill y` (opcode 0xFC 0x0B, stack
 : type `[at i32 at]->[]`). (Dc 1170).
+: @dc l8590065623
 pub dcVal/dcWasmMemoryFill structNew dcVal: u64:1115282 u64:0 }.
 
 : WebAssembly instruction `table.init x y` (opcode 0xFC 0x0C, stack
 : type `[at i32 i32]->[]`). (Dc 1171).
+: @dc l8590065624
 pub dcVal/dcWasmTableInit structNew dcVal: u64:1115283 u64:0 }.
 
 : WebAssembly instruction `elem.drop x` (opcode 0xFC 0x0D, stack type
 : `[]->[]`). (Dc 1172).
+: @dc l8590065625
 pub dcVal/dcWasmElemDrop structNew dcVal: u64:1115284 u64:0 }.
 
 : WebAssembly instruction `table.copy x y` (opcode 0xFC 0x0E, stack
 : type `[at1 at2 at]->[]`). (Dc 1173).
+: @dc l8590065626
 pub dcVal/dcWasmTableCopy structNew dcVal: u64:1115285 u64:0 }.
 
 : WebAssembly instruction `table.grow x` (opcode 0xFC 0x0F, stack type
 : `[t at]->[at]`). (Dc 1174).
+: @dc l8590065627
 pub dcVal/dcWasmTableGrow structNew dcVal: u64:1115286 u64:0 }.
 
 : WebAssembly instruction `table.size x` (opcode 0xFC 0x10, stack type
 : `[]->[at]`). (Dc 1175).
+: @dc l8590065628
 pub dcVal/dcWasmTableSize structNew dcVal: u64:1115287 u64:0 }.
 
 : WebAssembly instruction `table.fill x` (opcode 0xFC 0x11, stack type
 : `[at t at]->[]`). (Dc 1176).
+: @dc l8590065629
 pub dcVal/dcWasmTableFill structNew dcVal: u64:1115288 u64:0 }.
 
 : WebAssembly instruction `v128.load x memarg` (opcode 0xFD 0x00,
@@ -2022,991 +2265,1227 @@ pub dcVal/dcWasmFdPage0Start structNew dcVal: u64:1115527 u64:0 }.
 
 : WebAssembly instruction `v128.load x memarg` (opcode 0xFD 0x00,
 : stack type `[at]->[v128]`). (Dc 1415).
+: @dc l8590065630
 pub dcVal/dcWasmV128Load structNew dcVal: u64:1115527 u64:0 }.
 
 : WebAssembly instruction `v128.load8x8_s x memarg` (opcode 0xFD 0x01,
 : stack type `[at]->[v128]`). (Dc 1416).
+: @dc l8590065631
 pub dcVal/dcWasmV128Load8x8S structNew dcVal: u64:1115528 u64:0 }.
 
 : WebAssembly instruction `v128.load8x8_u x memarg` (opcode 0xFD 0x02,
 : stack type `[at]->[v128]`). (Dc 1417).
+: @dc l8590065632
 pub dcVal/dcWasmV128Load8x8U structNew dcVal: u64:1115529 u64:0 }.
 
 : WebAssembly instruction `v128.load16x4_s x memarg` (opcode 0xFD
 : 0x03, stack type `[at]->[v128]`). (Dc 1418).
+: @dc l8590065633
 pub dcVal/dcWasmV128Load16x4S structNew dcVal: u64:1115530 u64:0 }.
 
 : WebAssembly instruction `v128.load16x4_u x memarg` (opcode 0xFD
 : 0x04, stack type `[at]->[v128]`). (Dc 1419).
+: @dc l8590065634
 pub dcVal/dcWasmV128Load16x4U structNew dcVal: u64:1115531 u64:0 }.
 
 : WebAssembly instruction `v128.load32x2_s x memarg` (opcode 0xFD
 : 0x05, stack type `[at]->[v128]`). (Dc 1420).
+: @dc l8590065635
 pub dcVal/dcWasmV128Load32x2S structNew dcVal: u64:1115532 u64:0 }.
 
 : WebAssembly instruction `v128.load32x2_u x memarg` (opcode 0xFD
 : 0x06, stack type `[at]->[v128]`). (Dc 1421).
+: @dc l8590065636
 pub dcVal/dcWasmV128Load32x2U structNew dcVal: u64:1115533 u64:0 }.
 
 : WebAssembly instruction `v128.load8_splat x memarg` (opcode 0xFD
 : 0x07, stack type `[at]->[v128]`). (Dc 1422).
+: @dc l8590065637
 pub dcVal/dcWasmV128Load8Splat structNew dcVal: u64:1115534 u64:0 }.
 
 : WebAssembly instruction `v128.load16_splat x memarg` (opcode 0xFD
 : 0x08, stack type `[at]->[v128]`). (Dc 1423).
+: @dc l8590065638
 pub dcVal/dcWasmV128Load16Splat structNew dcVal: u64:1115535 u64:0 }.
 
 : WebAssembly instruction `v128.load32_splat x memarg` (opcode 0xFD
 : 0x09, stack type `[at]->[v128]`). (Dc 1424).
+: @dc l8590065639
 pub dcVal/dcWasmV128Load32Splat structNew dcVal: u64:1115536 u64:0 }.
 
 : WebAssembly instruction `v128.load64_splat x memarg` (opcode 0xFD
 : 0x0A, stack type `[at]->[v128]`). (Dc 1425).
+: @dc l8590065640
 pub dcVal/dcWasmV128Load64Splat structNew dcVal: u64:1115537 u64:0 }.
 
 : WebAssembly instruction `v128.store x memarg` (opcode 0xFD 0x0B,
 : stack type `[at v128]->[]`). (Dc 1426).
+: @dc l8590065641
 pub dcVal/dcWasmV128Store structNew dcVal: u64:1115538 u64:0 }.
 
 : WebAssembly instruction `v128.const i128` (opcode 0xFD 0x0C, stack
 : type `[]->[v128]`). (Dc 1427).
+: @dc l8590065642
 pub dcVal/dcWasmV128Const structNew dcVal: u64:1115539 u64:0 }.
 
 : WebAssembly instruction `i8x16.shuffle laneidx16` (opcode 0xFD 0x0D,
 : stack type `[v128 v128]->[v128]`). (Dc 1428).
+: @dc l8590065643
 pub dcVal/dcWasmI8x16Shuffle structNew dcVal: u64:1115540 u64:0 }.
 
 : WebAssembly instruction `i8x16.swizzle` (opcode 0xFD 0x0E, stack
 : type `[v128 v128]->[v128]`). (Dc 1429).
+: @dc l8590065644
 pub dcVal/dcWasmI8x16Swizzle structNew dcVal: u64:1115541 u64:0 }.
 
 : WebAssembly instruction `i8x16.splat` (opcode 0xFD 0x0F, stack type
 : `[i32]->[v128]`). (Dc 1430).
+: @dc l8590065645
 pub dcVal/dcWasmI8x16Splat structNew dcVal: u64:1115542 u64:0 }.
 
 : WebAssembly instruction `i16x8.splat` (opcode 0xFD 0x10, stack type
 : `[i32]->[v128]`). (Dc 1431).
+: @dc l8590065646
 pub dcVal/dcWasmI16x8Splat structNew dcVal: u64:1115543 u64:0 }.
 
 : WebAssembly instruction `i32x4.splat` (opcode 0xFD 0x11, stack type
 : `[i32]->[v128]`). (Dc 1432).
+: @dc l8590065647
 pub dcVal/dcWasmI32x4Splat structNew dcVal: u64:1115544 u64:0 }.
 
 : WebAssembly instruction `i64x2.splat` (opcode 0xFD 0x12, stack type
 : `[i64]->[v128]`). (Dc 1433).
+: @dc l8590065648
 pub dcVal/dcWasmI64x2Splat structNew dcVal: u64:1115545 u64:0 }.
 
 : WebAssembly instruction `f32x4.splat` (opcode 0xFD 0x13, stack type
 : `[f32]->[v128]`). (Dc 1434).
+: @dc l8590065649
 pub dcVal/dcWasmF32x4Splat structNew dcVal: u64:1115546 u64:0 }.
 
 : WebAssembly instruction `f64x2.splat` (opcode 0xFD 0x14, stack type
 : `[f64]->[v128]`). (Dc 1435).
+: @dc l8590065650
 pub dcVal/dcWasmF64x2Splat structNew dcVal: u64:1115547 u64:0 }.
 
 : WebAssembly instruction `i8x16.extract_lane_s laneidx` (opcode 0xFD
 : 0x15, stack type `[v128]->[i32]`). (Dc 1436).
+: @dc l8590065651
 pub dcVal/dcWasmI8x16ExtractLaneS
     structNew dcVal: u64:1115548 u64:0 }.
 
 : WebAssembly instruction `i8x16.extract_lane_u laneidx` (opcode 0xFD
 : 0x16, stack type `[v128]->[i32]`). (Dc 1437).
+: @dc l8590065652
 pub dcVal/dcWasmI8x16ExtractLaneU
     structNew dcVal: u64:1115549 u64:0 }.
 
 : WebAssembly instruction `i8x16.replace_lane laneidx` (opcode 0xFD
 : 0x17, stack type `[v128 i32]->[v128]`). (Dc 1438).
+: @dc l8590065653
 pub dcVal/dcWasmI8x16ReplaceLane structNew dcVal: u64:1115550 u64:0 }.
 
 : WebAssembly instruction `i16x8.extract_lane_s laneidx` (opcode 0xFD
 : 0x18, stack type `[v128]->[i32]`). (Dc 1439).
+: @dc l8590065654
 pub dcVal/dcWasmI16x8ExtractLaneS
     structNew dcVal: u64:1115551 u64:0 }.
 
 : WebAssembly instruction `i16x8.extract_lane_u laneidx` (opcode 0xFD
 : 0x19, stack type `[v128]->[i32]`). (Dc 1440).
+: @dc l8590065655
 pub dcVal/dcWasmI16x8ExtractLaneU
     structNew dcVal: u64:1115552 u64:0 }.
 
 : WebAssembly instruction `i16x8.replace_lane laneidx` (opcode 0xFD
 : 0x1A, stack type `[v128 i32]->[v128]`). (Dc 1441).
+: @dc l8590065656
 pub dcVal/dcWasmI16x8ReplaceLane structNew dcVal: u64:1115553 u64:0 }.
 
 : WebAssembly instruction `i32x4.extract_lane laneidx` (opcode 0xFD
 : 0x1B, stack type `[v128]->[i32]`). (Dc 1442).
+: @dc l8590065657
 pub dcVal/dcWasmI32x4ExtractLane structNew dcVal: u64:1115554 u64:0 }.
 
 : WebAssembly instruction `i32x4.replace_lane laneidx` (opcode 0xFD
 : 0x1C, stack type `[v128 i32]->[v128]`). (Dc 1443).
+: @dc l8590065658
 pub dcVal/dcWasmI32x4ReplaceLane structNew dcVal: u64:1115555 u64:0 }.
 
 : WebAssembly instruction `i64x2.extract_lane laneidx` (opcode 0xFD
 : 0x1D, stack type `[v128]->[i64]`). (Dc 1444).
+: @dc l8590065659
 pub dcVal/dcWasmI64x2ExtractLane structNew dcVal: u64:1115556 u64:0 }.
 
 : WebAssembly instruction `i64x2.replace_lane laneidx` (opcode 0xFD
 : 0x1E, stack type `[v128 i64]->[v128]`). (Dc 1445).
+: @dc l8590065660
 pub dcVal/dcWasmI64x2ReplaceLane structNew dcVal: u64:1115557 u64:0 }.
 
 : WebAssembly instruction `f32x4.extract_lane laneidx` (opcode 0xFD
 : 0x1F, stack type `[v128]->[f32]`). (Dc 1446).
+: @dc l8590065661
 pub dcVal/dcWasmF32x4ExtractLane structNew dcVal: u64:1115558 u64:0 }.
 
 : WebAssembly instruction `f32x4.replace_lane laneidx` (opcode 0xFD
 : 0x20, stack type `[v128 f32]->[v128]`). (Dc 1447).
+: @dc l8590065662
 pub dcVal/dcWasmF32x4ReplaceLane structNew dcVal: u64:1115559 u64:0 }.
 
 : WebAssembly instruction `f64x2.extract_lane laneidx` (opcode 0xFD
 : 0x21, stack type `[v128]->[f64]`). (Dc 1448).
+: @dc l8590065663
 pub dcVal/dcWasmF64x2ExtractLane structNew dcVal: u64:1115560 u64:0 }.
 
 : WebAssembly instruction `f64x2.replace_lane laneidx` (opcode 0xFD
 : 0x22, stack type `[v128 f64]->[v128]`). (Dc 1449).
+: @dc l8590065664
 pub dcVal/dcWasmF64x2ReplaceLane structNew dcVal: u64:1115561 u64:0 }.
 
 : WebAssembly instruction `i8x16.eq` (opcode 0xFD 0x23, stack type
 : `[v128 v128]->[v128]`). (Dc 1450).
+: @dc l8590065665
 pub dcVal/dcWasmI8x16Eq structNew dcVal: u64:1115562 u64:0 }.
 
 : WebAssembly instruction `i8x16.ne` (opcode 0xFD 0x24, stack type
 : `[v128 v128]->[v128]`). (Dc 1451).
+: @dc l8590065666
 pub dcVal/dcWasmI8x16Ne structNew dcVal: u64:1115563 u64:0 }.
 
 : WebAssembly instruction `i8x16.lt_s` (opcode 0xFD 0x25, stack type
 : `[v128 v128]->[v128]`). (Dc 1452).
+: @dc l8590065667
 pub dcVal/dcWasmI8x16LtS structNew dcVal: u64:1115564 u64:0 }.
 
 : WebAssembly instruction `i8x16.lt_u` (opcode 0xFD 0x26, stack type
 : `[v128 v128]->[v128]`). (Dc 1453).
+: @dc l8590065668
 pub dcVal/dcWasmI8x16LtU structNew dcVal: u64:1115565 u64:0 }.
 
 : WebAssembly instruction `i8x16.gt_s` (opcode 0xFD 0x27, stack type
 : `[v128 v128]->[v128]`). (Dc 1454).
+: @dc l8590065669
 pub dcVal/dcWasmI8x16GtS structNew dcVal: u64:1115566 u64:0 }.
 
 : WebAssembly instruction `i8x16.gt_u` (opcode 0xFD 0x28, stack type
 : `[v128 v128]->[v128]`). (Dc 1455).
+: @dc l8590065670
 pub dcVal/dcWasmI8x16GtU structNew dcVal: u64:1115567 u64:0 }.
 
 : WebAssembly instruction `i8x16.le_s` (opcode 0xFD 0x29, stack type
 : `[v128 v128]->[v128]`). (Dc 1456).
+: @dc l8590065671
 pub dcVal/dcWasmI8x16LeS structNew dcVal: u64:1115568 u64:0 }.
 
 : WebAssembly instruction `i8x16.le_u` (opcode 0xFD 0x2A, stack type
 : `[v128 v128]->[v128]`). (Dc 1457).
+: @dc l8590065672
 pub dcVal/dcWasmI8x16LeU structNew dcVal: u64:1115569 u64:0 }.
 
 : WebAssembly instruction `i8x16.ge_s` (opcode 0xFD 0x2B, stack type
 : `[v128 v128]->[v128]`). (Dc 1458).
+: @dc l8590065673
 pub dcVal/dcWasmI8x16GeS structNew dcVal: u64:1115570 u64:0 }.
 
 : WebAssembly instruction `i8x16.ge_u` (opcode 0xFD 0x2C, stack type
 : `[v128 v128]->[v128]`). (Dc 1459).
+: @dc l8590065674
 pub dcVal/dcWasmI8x16GeU structNew dcVal: u64:1115571 u64:0 }.
 
 : WebAssembly instruction `i16x8.eq` (opcode 0xFD 0x2D, stack type
 : `[v128 v128]->[v128]`). (Dc 1460).
+: @dc l8590065675
 pub dcVal/dcWasmI16x8Eq structNew dcVal: u64:1115572 u64:0 }.
 
 : WebAssembly instruction `i16x8.ne` (opcode 0xFD 0x2E, stack type
 : `[v128 v128]->[v128]`). (Dc 1461).
+: @dc l8590065676
 pub dcVal/dcWasmI16x8Ne structNew dcVal: u64:1115573 u64:0 }.
 
 : WebAssembly instruction `i16x8.lt_s` (opcode 0xFD 0x2F, stack type
 : `[v128 v128]->[v128]`). (Dc 1462).
+: @dc l8590065677
 pub dcVal/dcWasmI16x8LtS structNew dcVal: u64:1115574 u64:0 }.
 
 : WebAssembly instruction `i16x8.lt_u` (opcode 0xFD 0x30, stack type
 : `[v128 v128]->[v128]`). (Dc 1463).
+: @dc l8590065678
 pub dcVal/dcWasmI16x8LtU structNew dcVal: u64:1115575 u64:0 }.
 
 : WebAssembly instruction `i16x8.gt_s` (opcode 0xFD 0x31, stack type
 : `[v128 v128]->[v128]`). (Dc 1464).
+: @dc l8590065679
 pub dcVal/dcWasmI16x8GtS structNew dcVal: u64:1115576 u64:0 }.
 
 : WebAssembly instruction `i16x8.gt_u` (opcode 0xFD 0x32, stack type
 : `[v128 v128]->[v128]`). (Dc 1465).
+: @dc l8590065680
 pub dcVal/dcWasmI16x8GtU structNew dcVal: u64:1115577 u64:0 }.
 
 : WebAssembly instruction `i16x8.le_s` (opcode 0xFD 0x33, stack type
 : `[v128 v128]->[v128]`). (Dc 1466).
+: @dc l8590065681
 pub dcVal/dcWasmI16x8LeS structNew dcVal: u64:1115578 u64:0 }.
 
 : WebAssembly instruction `i16x8.le_u` (opcode 0xFD 0x34, stack type
 : `[v128 v128]->[v128]`). (Dc 1467).
+: @dc l8590065682
 pub dcVal/dcWasmI16x8LeU structNew dcVal: u64:1115579 u64:0 }.
 
 : WebAssembly instruction `i16x8.ge_s` (opcode 0xFD 0x35, stack type
 : `[v128 v128]->[v128]`). (Dc 1468).
+: @dc l8590065683
 pub dcVal/dcWasmI16x8GeS structNew dcVal: u64:1115580 u64:0 }.
 
 : WebAssembly instruction `i16x8.ge_u` (opcode 0xFD 0x36, stack type
 : `[v128 v128]->[v128]`). (Dc 1469).
+: @dc l8590065684
 pub dcVal/dcWasmI16x8GeU structNew dcVal: u64:1115581 u64:0 }.
 
 : WebAssembly instruction `i32x4.eq` (opcode 0xFD 0x37, stack type
 : `[v128 v128]->[v128]`). (Dc 1470).
+: @dc l8590065685
 pub dcVal/dcWasmI32x4Eq structNew dcVal: u64:1115582 u64:0 }.
 
 : WebAssembly instruction `i32x4.ne` (opcode 0xFD 0x38, stack type
 : `[v128 v128]->[v128]`). (Dc 1471).
+: @dc l8590065686
 pub dcVal/dcWasmI32x4Ne structNew dcVal: u64:1115583 u64:0 }.
 
 : WebAssembly instruction `i32x4.lt_s` (opcode 0xFD 0x39, stack type
 : `[v128 v128]->[v128]`). (Dc 1472).
+: @dc l8590065687
 pub dcVal/dcWasmI32x4LtS structNew dcVal: u64:1115584 u64:0 }.
 
 : WebAssembly instruction `i32x4.lt_u` (opcode 0xFD 0x3A, stack type
 : `[v128 v128]->[v128]`). (Dc 1473).
+: @dc l8590065688
 pub dcVal/dcWasmI32x4LtU structNew dcVal: u64:1115585 u64:0 }.
 
 : WebAssembly instruction `i32x4.gt_s` (opcode 0xFD 0x3B, stack type
 : `[v128 v128]->[v128]`). (Dc 1474).
+: @dc l8590065689
 pub dcVal/dcWasmI32x4GtS structNew dcVal: u64:1115586 u64:0 }.
 
 : WebAssembly instruction `i32x4.gt_u` (opcode 0xFD 0x3C, stack type
 : `[v128 v128]->[v128]`). (Dc 1475).
+: @dc l8590065690
 pub dcVal/dcWasmI32x4GtU structNew dcVal: u64:1115587 u64:0 }.
 
 : WebAssembly instruction `i32x4.le_s` (opcode 0xFD 0x3D, stack type
 : `[v128 v128]->[v128]`). (Dc 1476).
+: @dc l8590065691
 pub dcVal/dcWasmI32x4LeS structNew dcVal: u64:1115588 u64:0 }.
 
 : WebAssembly instruction `i32x4.le_u` (opcode 0xFD 0x3E, stack type
 : `[v128 v128]->[v128]`). (Dc 1477).
+: @dc l8590065692
 pub dcVal/dcWasmI32x4LeU structNew dcVal: u64:1115589 u64:0 }.
 
 : WebAssembly instruction `i32x4.ge_s` (opcode 0xFD 0x3F, stack type
 : `[v128 v128]->[v128]`). (Dc 1478).
+: @dc l8590065693
 pub dcVal/dcWasmI32x4GeS structNew dcVal: u64:1115590 u64:0 }.
 
 : WebAssembly instruction `i32x4.ge_u` (opcode 0xFD 0x40, stack type
 : `[v128 v128]->[v128]`). (Dc 1479).
+: @dc l8590065694
 pub dcVal/dcWasmI32x4GeU structNew dcVal: u64:1115591 u64:0 }.
 
 : WebAssembly instruction `f32x4.eq` (opcode 0xFD 0x41, stack type
 : `[v128 v128]->[v128]`). (Dc 1480).
+: @dc l8590065695
 pub dcVal/dcWasmF32x4Eq structNew dcVal: u64:1115592 u64:0 }.
 
 : WebAssembly instruction `f32x4.ne` (opcode 0xFD 0x42, stack type
 : `[v128 v128]->[v128]`). (Dc 1481).
+: @dc l8590065696
 pub dcVal/dcWasmF32x4Ne structNew dcVal: u64:1115593 u64:0 }.
 
 : WebAssembly instruction `f32x4.lt` (opcode 0xFD 0x43, stack type
 : `[v128 v128]->[v128]`). (Dc 1482).
+: @dc l8590065697
 pub dcVal/dcWasmF32x4Lt structNew dcVal: u64:1115594 u64:0 }.
 
 : WebAssembly instruction `f32x4.gt` (opcode 0xFD 0x44, stack type
 : `[v128 v128]->[v128]`). (Dc 1483).
+: @dc l8590065698
 pub dcVal/dcWasmF32x4Gt structNew dcVal: u64:1115595 u64:0 }.
 
 : WebAssembly instruction `f32x4.le` (opcode 0xFD 0x45, stack type
 : `[v128 v128]->[v128]`). (Dc 1484).
+: @dc l8590065699
 pub dcVal/dcWasmF32x4Le structNew dcVal: u64:1115596 u64:0 }.
 
 : WebAssembly instruction `f32x4.ge` (opcode 0xFD 0x46, stack type
 : `[v128 v128]->[v128]`). (Dc 1485).
+: @dc l8590065700
 pub dcVal/dcWasmF32x4Ge structNew dcVal: u64:1115597 u64:0 }.
 
 : WebAssembly instruction `f64x2.eq` (opcode 0xFD 0x47, stack type
 : `[v128 v128]->[v128]`). (Dc 1486).
+: @dc l8590065701
 pub dcVal/dcWasmF64x2Eq structNew dcVal: u64:1115598 u64:0 }.
 
 : WebAssembly instruction `f64x2.ne` (opcode 0xFD 0x48, stack type
 : `[v128 v128]->[v128]`). (Dc 1487).
+: @dc l8590065702
 pub dcVal/dcWasmF64x2Ne structNew dcVal: u64:1115599 u64:0 }.
 
 : WebAssembly instruction `f64x2.lt` (opcode 0xFD 0x49, stack type
 : `[v128 v128]->[v128]`). (Dc 1488).
+: @dc l8590065703
 pub dcVal/dcWasmF64x2Lt structNew dcVal: u64:1115600 u64:0 }.
 
 : WebAssembly instruction `f64x2.gt` (opcode 0xFD 0x4A, stack type
 : `[v128 v128]->[v128]`). (Dc 1489).
+: @dc l8590065704
 pub dcVal/dcWasmF64x2Gt structNew dcVal: u64:1115601 u64:0 }.
 
 : WebAssembly instruction `f64x2.le` (opcode 0xFD 0x4B, stack type
 : `[v128 v128]->[v128]`). (Dc 1490).
+: @dc l8590065705
 pub dcVal/dcWasmF64x2Le structNew dcVal: u64:1115602 u64:0 }.
 
 : WebAssembly instruction `f64x2.ge` (opcode 0xFD 0x4C, stack type
 : `[v128 v128]->[v128]`). (Dc 1491).
+: @dc l8590065706
 pub dcVal/dcWasmF64x2Ge structNew dcVal: u64:1115603 u64:0 }.
 
 : WebAssembly instruction `v128.not` (opcode 0xFD 0x4D, stack type
 : `[v128]->[v128]`). (Dc 1492).
+: @dc l8590065707
 pub dcVal/dcWasmV128Not structNew dcVal: u64:1115604 u64:0 }.
 
 : WebAssembly instruction `v128.and` (opcode 0xFD 0x4E, stack type
 : `[v128 v128]->[v128]`). (Dc 1493).
+: @dc l8590065708
 pub dcVal/dcWasmV128And structNew dcVal: u64:1115605 u64:0 }.
 
 : WebAssembly instruction `v128.andnot` (opcode 0xFD 0x4F, stack type
 : `[v128 v128]->[v128]`). (Dc 1494).
+: @dc l8590065709
 pub dcVal/dcWasmV128Andnot structNew dcVal: u64:1115606 u64:0 }.
 
 : WebAssembly instruction `v128.or` (opcode 0xFD 0x50, stack type
 : `[v128 v128]->[v128]`). (Dc 1495).
+: @dc l8590065710
 pub dcVal/dcWasmV128Or structNew dcVal: u64:1115607 u64:0 }.
 
 : WebAssembly instruction `v128.xor` (opcode 0xFD 0x51, stack type
 : `[v128 v128]->[v128]`). (Dc 1496).
+: @dc l8590065711
 pub dcVal/dcWasmV128Xor structNew dcVal: u64:1115608 u64:0 }.
 
 : WebAssembly instruction `v128.bitselect` (opcode 0xFD 0x52, stack
 : type `[v128 v128 v128]->[v128]`). (Dc 1497).
+: @dc l8590065712
 pub dcVal/dcWasmV128Bitselect structNew dcVal: u64:1115609 u64:0 }.
 
 : WebAssembly instruction `v128.any_true` (opcode 0xFD 0x53, stack
 : type `[v128]->[i32]`). (Dc 1498).
+: @dc l8590065713
 pub dcVal/dcWasmV128AnyTrue structNew dcVal: u64:1115610 u64:0 }.
 
 : WebAssembly instruction `v128.load8_lane memarg laneidx` (opcode
 : 0xFD 0x54, stack type `[at v128]->[v128]`). (Dc 1499).
+: @dc l8590065714
 pub dcVal/dcWasmV128Load8Lane structNew dcVal: u64:1115611 u64:0 }.
 
 : WebAssembly instruction `v128.load16_lane memarg laneidx` (opcode
 : 0xFD 0x55, stack type `[at v128]->[v128]`). (Dc 1500).
+: @dc l8590065715
 pub dcVal/dcWasmV128Load16Lane structNew dcVal: u64:1115612 u64:0 }.
 
 : WebAssembly instruction `v128.load32_lane memarg laneidx` (opcode
 : 0xFD 0x56, stack type `[at v128]->[v128]`). (Dc 1501).
+: @dc l8590065716
 pub dcVal/dcWasmV128Load32Lane structNew dcVal: u64:1115613 u64:0 }.
 
 : WebAssembly instruction `v128.load64_lane memarg laneidx` (opcode
 : 0xFD 0x57, stack type `[at v128]->[v128]`). (Dc 1502).
+: @dc l8590065717
 pub dcVal/dcWasmV128Load64Lane structNew dcVal: u64:1115614 u64:0 }.
 
 : WebAssembly instruction `v128.store8_lane memarg laneidx` (opcode
 : 0xFD 0x58, stack type `[at v128]->[]`). (Dc 1503).
+: @dc l8590065718
 pub dcVal/dcWasmV128Store8Lane structNew dcVal: u64:1115615 u64:0 }.
 
 : WebAssembly instruction `v128.store16_lane memarg laneidx` (opcode
 : 0xFD 0x59, stack type `[at v128]->[]`). (Dc 1504).
+: @dc l8590065719
 pub dcVal/dcWasmV128Store16Lane structNew dcVal: u64:1115616 u64:0 }.
 
 : WebAssembly instruction `v128.store32_lane memarg laneidx` (opcode
 : 0xFD 0x5A, stack type `[at v128]->[]`). (Dc 1505).
+: @dc l8590065720
 pub dcVal/dcWasmV128Store32Lane structNew dcVal: u64:1115617 u64:0 }.
 
 : WebAssembly instruction `v128.store64_lane memarg laneidx` (opcode
 : 0xFD 0x5B, stack type `[at v128]->[]`). (Dc 1506).
+: @dc l8590065721
 pub dcVal/dcWasmV128Store64Lane structNew dcVal: u64:1115618 u64:0 }.
 
 : WebAssembly instruction `v128.load32_zero memarg` (opcode 0xFD 0x5C,
 : stack type `[at]->[v128]`). (Dc 1507).
+: @dc l8590065722
 pub dcVal/dcWasmV128Load32Zero structNew dcVal: u64:1115619 u64:0 }.
 
 : WebAssembly instruction `v128.load64_zero memarg` (opcode 0xFD 0x5D,
 : stack type `[at]->[v128]`). (Dc 1508).
+: @dc l8590065723
 pub dcVal/dcWasmV128Load64Zero structNew dcVal: u64:1115620 u64:0 }.
 
 : WebAssembly instruction `f32x4.demote_f64x2_zero` (opcode 0xFD 0x5E,
 : stack type `[v128]->[v128]`). (Dc 1509).
+: @dc l8590065724
 pub dcVal/dcWasmF32x4DemoteF64x2Zero
     structNew dcVal: u64:1115621 u64:0 }.
 
 : WebAssembly instruction `f64x2.promote_low_f32x4` (opcode 0xFD 0x5F,
 : stack type `[v128]->[v128]`). (Dc 1510).
+: @dc l8590065725
 pub dcVal/dcWasmF64x2PromoteLowF32x4
     structNew dcVal: u64:1115622 u64:0 }.
 
 : WebAssembly instruction `i8x16.abs` (opcode 0xFD 0x60, stack type
 : `[v128]->[v128]`). (Dc 1511).
+: @dc l8590065726
 pub dcVal/dcWasmI8x16Abs structNew dcVal: u64:1115623 u64:0 }.
 
 : WebAssembly instruction `i8x16.neg` (opcode 0xFD 0x61, stack type
 : `[v128]->[v128]`). (Dc 1512).
+: @dc l8590065727
 pub dcVal/dcWasmI8x16Neg structNew dcVal: u64:1115624 u64:0 }.
 
 : WebAssembly instruction `i8x16.popcnt` (opcode 0xFD 0x62, stack type
 : `[v128]->[v128]`). (Dc 1513).
+: @dc l8590065728
 pub dcVal/dcWasmI8x16Popcnt structNew dcVal: u64:1115625 u64:0 }.
 
 : WebAssembly instruction `i8x16.all_true` (opcode 0xFD 0x63, stack
 : type `[v128]->[i32]`). (Dc 1514).
+: @dc l8590065729
 pub dcVal/dcWasmI8x16AllTrue structNew dcVal: u64:1115626 u64:0 }.
 
 : WebAssembly instruction `i8x16.bitmask` (opcode 0xFD 0x64, stack
 : type `[v128]->[i32]`). (Dc 1515).
+: @dc l8590065730
 pub dcVal/dcWasmI8x16Bitmask structNew dcVal: u64:1115627 u64:0 }.
 
 : WebAssembly instruction `i8x16.narrow_i16x8_s` (opcode 0xFD 0x65,
 : stack type `[v128 v128]->[v128]`). (Dc 1516).
+: @dc l8590065731
 pub dcVal/dcWasmI8x16NarrowI16x8S
     structNew dcVal: u64:1115628 u64:0 }.
 
 : WebAssembly instruction `i8x16.narrow_i16x8_u` (opcode 0xFD 0x66,
 : stack type `[v128 v128]->[v128]`). (Dc 1517).
+: @dc l8590065732
 pub dcVal/dcWasmI8x16NarrowI16x8U
     structNew dcVal: u64:1115629 u64:0 }.
 
 : WebAssembly instruction `f32x4.ceil` (opcode 0xFD 0x67, stack type
 : `[v128]->[v128]`). (Dc 1518).
+: @dc l8590065733
 pub dcVal/dcWasmF32x4Ceil structNew dcVal: u64:1115630 u64:0 }.
 
 : WebAssembly instruction `f32x4.floor` (opcode 0xFD 0x68, stack type
 : `[v128]->[v128]`). (Dc 1519).
+: @dc l8590065734
 pub dcVal/dcWasmF32x4Floor structNew dcVal: u64:1115631 u64:0 }.
 
 : WebAssembly instruction `f32x4.trunc` (opcode 0xFD 0x69, stack type
 : `[v128]->[v128]`). (Dc 1520).
+: @dc l8590065735
 pub dcVal/dcWasmF32x4Trunc structNew dcVal: u64:1115632 u64:0 }.
 
 : WebAssembly instruction `f32x4.nearest` (opcode 0xFD 0x6A, stack
 : type `[v128]->[v128]`). (Dc 1521).
+: @dc l8590065736
 pub dcVal/dcWasmF32x4Nearest structNew dcVal: u64:1115633 u64:0 }.
 
 : WebAssembly instruction `i8x16.shl` (opcode 0xFD 0x6B, stack type
 : `[v128 i32]->[v128]`). (Dc 1522).
+: @dc l8590065737
 pub dcVal/dcWasmI8x16Shl structNew dcVal: u64:1115634 u64:0 }.
 
 : WebAssembly instruction `i8x16.shr_s` (opcode 0xFD 0x6C, stack type
 : `[v128 i32]->[v128]`). (Dc 1523).
+: @dc l8590065738
 pub dcVal/dcWasmI8x16ShrS structNew dcVal: u64:1115635 u64:0 }.
 
 : WebAssembly instruction `i8x16.shr_u` (opcode 0xFD 0x6D, stack type
 : `[v128 i32]->[v128]`). (Dc 1524).
+: @dc l8590065739
 pub dcVal/dcWasmI8x16ShrU structNew dcVal: u64:1115636 u64:0 }.
 
 : WebAssembly instruction `i8x16.add` (opcode 0xFD 0x6E, stack type
 : `[v128 v128]->[v128]`). (Dc 1525).
+: @dc l8590065740
 pub dcVal/dcWasmI8x16Add structNew dcVal: u64:1115637 u64:0 }.
 
 : WebAssembly instruction `i8x16.add_sat_s` (opcode 0xFD 0x6F, stack
 : type `[v128 v128]->[v128]`). (Dc 1526).
+: @dc l8590065741
 pub dcVal/dcWasmI8x16AddSatS structNew dcVal: u64:1115638 u64:0 }.
 
 : WebAssembly instruction `i8x16.add_sat_u` (opcode 0xFD 0x70, stack
 : type `[v128 v128]->[v128]`). (Dc 1527).
+: @dc l8590065742
 pub dcVal/dcWasmI8x16AddSatU structNew dcVal: u64:1115639 u64:0 }.
 
 : WebAssembly instruction `i8x16.sub` (opcode 0xFD 0x71, stack type
 : `[v128 v128]->[v128]`). (Dc 1528).
+: @dc l8590065743
 pub dcVal/dcWasmI8x16Sub structNew dcVal: u64:1115640 u64:0 }.
 
 : WebAssembly instruction `i8x16.sub_sat_s` (opcode 0xFD 0x72, stack
 : type `[v128 v128]->[v128]`). (Dc 1529).
+: @dc l8590065744
 pub dcVal/dcWasmI8x16SubSatS structNew dcVal: u64:1115641 u64:0 }.
 
 : WebAssembly instruction `i8x16.sub_sat_u` (opcode 0xFD 0x73, stack
 : type `[v128 v128]->[v128]`). (Dc 1530).
+: @dc l8590065745
 pub dcVal/dcWasmI8x16SubSatU structNew dcVal: u64:1115642 u64:0 }.
 
 : WebAssembly instruction `f64x2.ceil` (opcode 0xFD 0x74, stack type
 : `[v128]->[v128]`). (Dc 1531).
+: @dc l8590065746
 pub dcVal/dcWasmF64x2Ceil structNew dcVal: u64:1115643 u64:0 }.
 
 : WebAssembly instruction `f64x2.floor` (opcode 0xFD 0x75, stack type
 : `[v128]->[v128]`). (Dc 1532).
+: @dc l8590065747
 pub dcVal/dcWasmF64x2Floor structNew dcVal: u64:1115644 u64:0 }.
 
 : WebAssembly instruction `i8x16.min_s` (opcode 0xFD 0x76, stack type
 : `[v128 v128]->[v128]`). (Dc 1533).
+: @dc l8590065748
 pub dcVal/dcWasmI8x16MinS structNew dcVal: u64:1115645 u64:0 }.
 
 : WebAssembly instruction `i8x16.min_u` (opcode 0xFD 0x77, stack type
 : `[v128 v128]->[v128]`). (Dc 1534).
+: @dc l8590065749
 pub dcVal/dcWasmI8x16MinU structNew dcVal: u64:1115646 u64:0 }.
 
 : WebAssembly instruction `i8x16.max_s` (opcode 0xFD 0x78, stack type
 : `[v128 v128]->[v128]`). (Dc 1535).
+: @dc l8590065750
 pub dcVal/dcWasmI8x16MaxS structNew dcVal: u64:1115647 u64:0 }.
 
 : WebAssembly instruction `i8x16.max_u` (opcode 0xFD 0x79, stack type
 : `[v128 v128]->[v128]`). (Dc 1536).
+: @dc l8590065751
 pub dcVal/dcWasmI8x16MaxU structNew dcVal: u64:1115648 u64:0 }.
 
 : WebAssembly instruction `f64x2.trunc` (opcode 0xFD 0x7A, stack type
 : `[v128]->[v128]`). (Dc 1537).
+: @dc l8590065752
 pub dcVal/dcWasmF64x2Trunc structNew dcVal: u64:1115649 u64:0 }.
 
 : WebAssembly instruction `i8x16.avgr_u` (opcode 0xFD 0x7B, stack type
 : `[v128 v128]->[v128]`). (Dc 1538).
+: @dc l8590065753
 pub dcVal/dcWasmI8x16AvgrU structNew dcVal: u64:1115650 u64:0 }.
 
 : WebAssembly instruction `i16x8.extadd_pairwise_i8x16_s` (opcode 0xFD
 : 0x7C, stack type `[v128]->[v128]`). (Dc 1539).
+: @dc l8590065754
 pub dcVal/dcWasmI16x8ExtaddPairwiseI8x16S
     structNew dcVal: u64:1115651 u64:0 }.
 
 : WebAssembly instruction `i16x8.extadd_pairwise_i8x16_u` (opcode 0xFD
 : 0x7D, stack type `[v128]->[v128]`). (Dc 1540).
+: @dc l8590065755
 pub dcVal/dcWasmI16x8ExtaddPairwiseI8x16U
     structNew dcVal: u64:1115652 u64:0 }.
 
 : WebAssembly instruction `i32x4.extadd_pairwise_i16x8_s` (opcode 0xFD
 : 0x7E, stack type `[v128]->[v128]`). (Dc 1541).
+: @dc l8590065756
 pub dcVal/dcWasmI32x4ExtaddPairwiseI16x8S
     structNew dcVal: u64:1115653 u64:0 }.
 
 : WebAssembly instruction `i32x4.extadd_pairwise_i16x8_u` (opcode 0xFD
 : 0x7F, stack type `[v128]->[v128]`). (Dc 1542).
+: @dc l8590065757
 pub dcVal/dcWasmI32x4ExtaddPairwiseI16x8U
     structNew dcVal: u64:1115654 u64:0 }.
 
 : WebAssembly instruction `i16x8.abs` (opcode 0xFD 0x80 0x01, stack
 : type `[v128]->[v128]`). (Dc 1543).
+: @dc l8590065758
 pub dcVal/dcWasmI16x8Abs structNew dcVal: u64:1115655 u64:0 }.
 
 : WebAssembly instruction `i16x8.neg` (opcode 0xFD 0x81 0x01, stack
 : type `[v128]->[v128]`). (Dc 1544).
+: @dc l8590065759
 pub dcVal/dcWasmI16x8Neg structNew dcVal: u64:1115656 u64:0 }.
 
 : WebAssembly instruction `i16x8.q15mulr_sat_s` (opcode 0xFD 0x82
 : 0x01, stack type `[v128 v128]->[v128]`). (Dc 1545).
+: @dc l8590065760
 pub dcVal/dcWasmI16x8Q15mulrSatS structNew dcVal: u64:1115657 u64:0 }.
 
 : WebAssembly instruction `i16x8.all_true` (opcode 0xFD 0x83 0x01,
 : stack type `[v128]->[i32]`). (Dc 1546).
+: @dc l8590065761
 pub dcVal/dcWasmI16x8AllTrue structNew dcVal: u64:1115658 u64:0 }.
 
 : WebAssembly instruction `i16x8.bitmask` (opcode 0xFD 0x84 0x01,
 : stack type `[v128]->[i32]`). (Dc 1547).
+: @dc l8590065762
 pub dcVal/dcWasmI16x8Bitmask structNew dcVal: u64:1115659 u64:0 }.
 
 : WebAssembly instruction `i16x8.narrow_i32x4_s` (opcode 0xFD 0x85
 : 0x01, stack type `[v128 v128]->[v128]`). (Dc 1548).
+: @dc l8590065763
 pub dcVal/dcWasmI16x8NarrowI32x4S
     structNew dcVal: u64:1115660 u64:0 }.
 
 : WebAssembly instruction `i16x8.narrow_i32x4_u` (opcode 0xFD 0x86
 : 0x01, stack type `[v128 v128]->[v128]`). (Dc 1549).
+: @dc l8590065764
 pub dcVal/dcWasmI16x8NarrowI32x4U
     structNew dcVal: u64:1115661 u64:0 }.
 
 : WebAssembly instruction `i16x8.extend_low_i8x16_s` (opcode 0xFD 0x87
 : 0x01, stack type `[v128]->[v128]`). (Dc 1550).
+: @dc l8590065765
 pub dcVal/dcWasmI16x8ExtendLowI8x16S
     structNew dcVal: u64:1115662 u64:0 }.
 
 : WebAssembly instruction `i16x8.extend_high_i8x16_s` (opcode 0xFD
 : 0x88 0x01, stack type `[v128]->[v128]`). (Dc 1551).
+: @dc l8590065766
 pub dcVal/dcWasmI16x8ExtendHighI8x16S
     structNew dcVal: u64:1115663 u64:0 }.
 
 : WebAssembly instruction `i16x8.extend_low_i8x16_u` (opcode 0xFD 0x89
 : 0x01, stack type `[v128]->[v128]`). (Dc 1552).
+: @dc l8590065767
 pub dcVal/dcWasmI16x8ExtendLowI8x16U
     structNew dcVal: u64:1115664 u64:0 }.
 
 : WebAssembly instruction `i16x8.extend_high_i8x16_u` (opcode 0xFD
 : 0x8A 0x01, stack type `[v128]->[v128]`). (Dc 1553).
+: @dc l8590065768
 pub dcVal/dcWasmI16x8ExtendHighI8x16U
     structNew dcVal: u64:1115665 u64:0 }.
 
 : WebAssembly instruction `i16x8.shl` (opcode 0xFD 0x8B 0x01, stack
 : type `[v128 i32]->[v128]`). (Dc 1554).
+: @dc l8590065769
 pub dcVal/dcWasmI16x8Shl structNew dcVal: u64:1115666 u64:0 }.
 
 : WebAssembly instruction `i16x8.shr_s` (opcode 0xFD 0x8C 0x01, stack
 : type `[v128 i32]->[v128]`). (Dc 1555).
+: @dc l8590065770
 pub dcVal/dcWasmI16x8ShrS structNew dcVal: u64:1115667 u64:0 }.
 
 : WebAssembly instruction `i16x8.shr_u` (opcode 0xFD 0x8D 0x01, stack
 : type `[v128 i32]->[v128]`). (Dc 1556).
+: @dc l8590065771
 pub dcVal/dcWasmI16x8ShrU structNew dcVal: u64:1115668 u64:0 }.
 
 : WebAssembly instruction `i16x8.add` (opcode 0xFD 0x8E 0x01, stack
 : type `[v128 v128]->[v128]`). (Dc 1557).
+: @dc l8590065772
 pub dcVal/dcWasmI16x8Add structNew dcVal: u64:1115669 u64:0 }.
 
 : WebAssembly instruction `i16x8.add_sat_s` (opcode 0xFD 0x8F 0x01,
 : stack type `[v128 v128]->[v128]`). (Dc 1558).
+: @dc l8590065773
 pub dcVal/dcWasmI16x8AddSatS structNew dcVal: u64:1115670 u64:0 }.
 
 : WebAssembly instruction `i16x8.add_sat_u` (opcode 0xFD 0x90 0x01,
 : stack type `[v128 v128]->[v128]`). (Dc 1559).
+: @dc l8590065774
 pub dcVal/dcWasmI16x8AddSatU structNew dcVal: u64:1115671 u64:0 }.
 
 : WebAssembly instruction `i16x8.sub` (opcode 0xFD 0x91 0x01, stack
 : type `[v128 v128]->[v128]`). (Dc 1560).
+: @dc l8590065775
 pub dcVal/dcWasmI16x8Sub structNew dcVal: u64:1115672 u64:0 }.
 
 : WebAssembly instruction `i16x8.sub_sat_s` (opcode 0xFD 0x92 0x01,
 : stack type `[v128 v128]->[v128]`). (Dc 1561).
+: @dc l8590065776
 pub dcVal/dcWasmI16x8SubSatS structNew dcVal: u64:1115673 u64:0 }.
 
 : WebAssembly instruction `i16x8.sub_sat_u` (opcode 0xFD 0x93 0x01,
 : stack type `[v128 v128]->[v128]`). (Dc 1562).
+: @dc l8590065777
 pub dcVal/dcWasmI16x8SubSatU structNew dcVal: u64:1115674 u64:0 }.
 
 : WebAssembly instruction `f64x2.nearest` (opcode 0xFD 0x94 0x01,
 : stack type `[v128]->[v128]`). (Dc 1563).
+: @dc l8590065778
 pub dcVal/dcWasmF64x2Nearest structNew dcVal: u64:1115675 u64:0 }.
 
 : WebAssembly instruction `i16x8.mul` (opcode 0xFD 0x95 0x01, stack
 : type `[v128 v128]->[v128]`). (Dc 1564).
+: @dc l8590065779
 pub dcVal/dcWasmI16x8Mul structNew dcVal: u64:1115676 u64:0 }.
 
 : WebAssembly instruction `i16x8.min_s` (opcode 0xFD 0x96 0x01, stack
 : type `[v128 v128]->[v128]`). (Dc 1565).
+: @dc l8590065780
 pub dcVal/dcWasmI16x8MinS structNew dcVal: u64:1115677 u64:0 }.
 
 : WebAssembly instruction `i16x8.min_u` (opcode 0xFD 0x97 0x01, stack
 : type `[v128 v128]->[v128]`). (Dc 1566).
+: @dc l8590065781
 pub dcVal/dcWasmI16x8MinU structNew dcVal: u64:1115678 u64:0 }.
 
 : WebAssembly instruction `i16x8.max_s` (opcode 0xFD 0x98 0x01, stack
 : type `[v128 v128]->[v128]`). (Dc 1567).
+: @dc l8590065782
 pub dcVal/dcWasmI16x8MaxS structNew dcVal: u64:1115679 u64:0 }.
 
 : WebAssembly instruction `i16x8.max_u` (opcode 0xFD 0x99 0x01, stack
 : type `[v128 v128]->[v128]`). (Dc 1568).
+: @dc l8590065783
 pub dcVal/dcWasmI16x8MaxU structNew dcVal: u64:1115680 u64:0 }.
 
 : WebAssembly instruction `i16x8.avgr_u` (opcode 0xFD 0x9B 0x01, stack
 : type `[v128 v128]->[v128]`). (Dc 1570).
+: @dc l8590065784
 pub dcVal/dcWasmI16x8AvgrU structNew dcVal: u64:1115682 u64:0 }.
 
 : WebAssembly instruction `i16x8.extmul_low_i8x16_s` (opcode 0xFD 0x9C
 : 0x01, stack type `[v128 v128]->[v128]`). (Dc 1571).
+: @dc l8590065785
 pub dcVal/dcWasmI16x8ExtmulLowI8x16S
     structNew dcVal: u64:1115683 u64:0 }.
 
 : WebAssembly instruction `i16x8.extmul_high_i8x16_s` (opcode 0xFD
 : 0x9D 0x01, stack type `[v128 v128]->[v128]`). (Dc 1572).
+: @dc l8590065786
 pub dcVal/dcWasmI16x8ExtmulHighI8x16S
     structNew dcVal: u64:1115684 u64:0 }.
 
 : WebAssembly instruction `i16x8.extmul_low_i8x16_u` (opcode 0xFD 0x9E
 : 0x01, stack type `[v128 v128]->[v128]`). (Dc 1573).
+: @dc l8590065787
 pub dcVal/dcWasmI16x8ExtmulLowI8x16U
     structNew dcVal: u64:1115685 u64:0 }.
 
 : WebAssembly instruction `i16x8.extmul_high_i8x16_u` (opcode 0xFD
 : 0x9F 0x01, stack type `[v128 v128]->[v128]`). (Dc 1574).
+: @dc l8590065788
 pub dcVal/dcWasmI16x8ExtmulHighI8x16U
     structNew dcVal: u64:1115686 u64:0 }.
 
 : WebAssembly instruction `i32x4.abs` (opcode 0xFD 0xA0 0x01, stack
 : type `[v128]->[v128]`). (Dc 1575).
+: @dc l8590065789
 pub dcVal/dcWasmI32x4Abs structNew dcVal: u64:1115687 u64:0 }.
 
 : WebAssembly instruction `i32x4.neg` (opcode 0xFD 0xA1 0x01, stack
 : type `[v128]->[v128]`). (Dc 1576).
+: @dc l8590065790
 pub dcVal/dcWasmI32x4Neg structNew dcVal: u64:1115688 u64:0 }.
 
 : WebAssembly instruction `i32x4.all_true` (opcode 0xFD 0xA3 0x01,
 : stack type `[v128]->[i32]`). (Dc 1578).
+: @dc l8590065791
 pub dcVal/dcWasmI32x4AllTrue structNew dcVal: u64:1115690 u64:0 }.
 
 : WebAssembly instruction `i32x4.bitmask` (opcode 0xFD 0xA4 0x01,
 : stack type `[v128]->[i32]`). (Dc 1579).
+: @dc l8590065792
 pub dcVal/dcWasmI32x4Bitmask structNew dcVal: u64:1115691 u64:0 }.
 
 : WebAssembly instruction `i32x4.extend_low_i16x8_s` (opcode 0xFD 0xA7
 : 0x01, stack type `[v128]->[v128]`). (Dc 1582).
+: @dc l8590065793
 pub dcVal/dcWasmI32x4ExtendLowI16x8S
     structNew dcVal: u64:1115694 u64:0 }.
 
 : WebAssembly instruction `i32x4.extend_high_i16x8_s` (opcode 0xFD
 : 0xA8 0x01, stack type `[v128]->[v128]`). (Dc 1583).
+: @dc l8590065794
 pub dcVal/dcWasmI32x4ExtendHighI16x8S
     structNew dcVal: u64:1115695 u64:0 }.
 
 : WebAssembly instruction `i32x4.extend_low_i16x8_u` (opcode 0xFD 0xA9
 : 0x01, stack type `[v128]->[v128]`). (Dc 1584).
+: @dc l8590065795
 pub dcVal/dcWasmI32x4ExtendLowI16x8U
     structNew dcVal: u64:1115696 u64:0 }.
 
 : WebAssembly instruction `i32x4.extend_high_i16x8_u` (opcode 0xFD
 : 0xAA 0x01, stack type `[v128]->[v128]`). (Dc 1585).
+: @dc l8590065796
 pub dcVal/dcWasmI32x4ExtendHighI16x8U
     structNew dcVal: u64:1115697 u64:0 }.
 
 : WebAssembly instruction `i32x4.shl` (opcode 0xFD 0xAB 0x01, stack
 : type `[v128 i32]->[v128]`). (Dc 1586).
+: @dc l8590065797
 pub dcVal/dcWasmI32x4Shl structNew dcVal: u64:1115698 u64:0 }.
 
 : WebAssembly instruction `i32x4.shr_s` (opcode 0xFD 0xAC 0x01, stack
 : type `[v128 i32]->[v128]`). (Dc 1587).
+: @dc l8590065798
 pub dcVal/dcWasmI32x4ShrS structNew dcVal: u64:1115699 u64:0 }.
 
 : WebAssembly instruction `i32x4.shr_u` (opcode 0xFD 0xAD 0x01, stack
 : type `[v128 i32]->[v128]`). (Dc 1588).
+: @dc l8590065799
 pub dcVal/dcWasmI32x4ShrU structNew dcVal: u64:1115700 u64:0 }.
 
 : WebAssembly instruction `i32x4.add` (opcode 0xFD 0xAE 0x01, stack
 : type `[v128 v128]->[v128]`). (Dc 1589).
+: @dc l8590065800
 pub dcVal/dcWasmI32x4Add structNew dcVal: u64:1115701 u64:0 }.
 
 : WebAssembly instruction `i32x4.sub` (opcode 0xFD 0xB1 0x01, stack
 : type `[v128 v128]->[v128]`). (Dc 1592).
+: @dc l8590065801
 pub dcVal/dcWasmI32x4Sub structNew dcVal: u64:1115704 u64:0 }.
 
 : WebAssembly instruction `i32x4.mul` (opcode 0xFD 0xB5 0x01, stack
 : type `[v128 v128]->[v128]`). (Dc 1596).
+: @dc l8590065802
 pub dcVal/dcWasmI32x4Mul structNew dcVal: u64:1115708 u64:0 }.
 
 : WebAssembly instruction `i32x4.min_s` (opcode 0xFD 0xB6 0x01, stack
 : type `[v128 v128]->[v128]`). (Dc 1597).
+: @dc l8590065803
 pub dcVal/dcWasmI32x4MinS structNew dcVal: u64:1115709 u64:0 }.
 
 : WebAssembly instruction `i32x4.min_u` (opcode 0xFD 0xB7 0x01, stack
 : type `[v128 v128]->[v128]`). (Dc 1598).
+: @dc l8590065804
 pub dcVal/dcWasmI32x4MinU structNew dcVal: u64:1115710 u64:0 }.
 
 : WebAssembly instruction `i32x4.max_s` (opcode 0xFD 0xB8 0x01, stack
 : type `[v128 v128]->[v128]`). (Dc 1599).
+: @dc l8590065805
 pub dcVal/dcWasmI32x4MaxS structNew dcVal: u64:1115711 u64:0 }.
 
 : WebAssembly instruction `i32x4.max_u` (opcode 0xFD 0xB9 0x01, stack
 : type `[v128 v128]->[v128]`). (Dc 1600).
+: @dc l8590065806
 pub dcVal/dcWasmI32x4MaxU structNew dcVal: u64:1115712 u64:0 }.
 
 : WebAssembly instruction `i32x4.dot_i16x8_s` (opcode 0xFD 0xBA 0x01,
 : stack type `[v128 v128]->[v128]`). (Dc 1601).
+: @dc l8590065807
 pub dcVal/dcWasmI32x4DotI16x8S structNew dcVal: u64:1115713 u64:0 }.
 
 : WebAssembly instruction `i32x4.extmul_low_i16x8_s` (opcode 0xFD 0xBC
 : 0x01, stack type `[v128 v128]->[v128]`). (Dc 1603).
+: @dc l8590065808
 pub dcVal/dcWasmI32x4ExtmulLowI16x8S
     structNew dcVal: u64:1115715 u64:0 }.
 
 : WebAssembly instruction `i32x4.extmul_high_i16x8_s` (opcode 0xFD
 : 0xBD 0x01, stack type `[v128 v128]->[v128]`). (Dc 1604).
+: @dc l8590065809
 pub dcVal/dcWasmI32x4ExtmulHighI16x8S
     structNew dcVal: u64:1115716 u64:0 }.
 
 : WebAssembly instruction `i32x4.extmul_low_i16x8_u` (opcode 0xFD 0xBE
 : 0x01, stack type `[v128 v128]->[v128]`). (Dc 1605).
+: @dc l8590065810
 pub dcVal/dcWasmI32x4ExtmulLowI16x8U
     structNew dcVal: u64:1115717 u64:0 }.
 
 : WebAssembly instruction `i32x4.extmul_high_i16x8_u` (opcode 0xFD
 : 0xBF 0x01, stack type `[v128 v128]->[v128]`). (Dc 1606).
+: @dc l8590065811
 pub dcVal/dcWasmI32x4ExtmulHighI16x8U
     structNew dcVal: u64:1115718 u64:0 }.
 
 : WebAssembly instruction `i64x2.abs` (opcode 0xFD 0xC0 0x01, stack
 : type `[v128]->[v128]`). (Dc 1607).
+: @dc l8590065812
 pub dcVal/dcWasmI64x2Abs structNew dcVal: u64:1115719 u64:0 }.
 
 : WebAssembly instruction `i64x2.neg` (opcode 0xFD 0xC1 0x01, stack
 : type `[v128]->[v128]`). (Dc 1608).
+: @dc l8590065813
 pub dcVal/dcWasmI64x2Neg structNew dcVal: u64:1115720 u64:0 }.
 
 : WebAssembly instruction `i64x2.all_true` (opcode 0xFD 0xC3 0x01,
 : stack type `[v128]->[i32]`). (Dc 1610).
+: @dc l8590065814
 pub dcVal/dcWasmI64x2AllTrue structNew dcVal: u64:1115722 u64:0 }.
 
 : WebAssembly instruction `i64x2.bitmask` (opcode 0xFD 0xC4 0x01,
 : stack type `[v128]->[i32]`). (Dc 1611).
+: @dc l8590065815
 pub dcVal/dcWasmI64x2Bitmask structNew dcVal: u64:1115723 u64:0 }.
 
 : WebAssembly instruction `i64x2.extend_low_i32x4_s` (opcode 0xFD 0xC7
 : 0x01, stack type `[v128]->[v128]`). (Dc 1614).
+: @dc l8590065816
 pub dcVal/dcWasmI64x2ExtendLowI32x4S
     structNew dcVal: u64:1115726 u64:0 }.
 
 : WebAssembly instruction `i64x2.extend_high_i32x4_s` (opcode 0xFD
 : 0xC8 0x01, stack type `[v128]->[v128]`). (Dc 1615).
+: @dc l8590065817
 pub dcVal/dcWasmI64x2ExtendHighI32x4S
     structNew dcVal: u64:1115727 u64:0 }.
 
 : WebAssembly instruction `i64x2.extend_low_i32x4_u` (opcode 0xFD 0xC9
 : 0x01, stack type `[v128]->[v128]`). (Dc 1616).
+: @dc l8590065818
 pub dcVal/dcWasmI64x2ExtendLowI32x4U
     structNew dcVal: u64:1115728 u64:0 }.
 
 : WebAssembly instruction `i64x2.extend_high_i32x4_u` (opcode 0xFD
 : 0xCA 0x01, stack type `[v128]->[v128]`). (Dc 1617).
+: @dc l8590065819
 pub dcVal/dcWasmI64x2ExtendHighI32x4U
     structNew dcVal: u64:1115729 u64:0 }.
 
 : WebAssembly instruction `i64x2.shl` (opcode 0xFD 0xCB 0x01, stack
 : type `[v128 i32]->[v128]`). (Dc 1618).
+: @dc l8590065820
 pub dcVal/dcWasmI64x2Shl structNew dcVal: u64:1115730 u64:0 }.
 
 : WebAssembly instruction `i64x2.shr_s` (opcode 0xFD 0xCC 0x01, stack
 : type `[v128 i32]->[v128]`). (Dc 1619).
+: @dc l8590065821
 pub dcVal/dcWasmI64x2ShrS structNew dcVal: u64:1115731 u64:0 }.
 
 : WebAssembly instruction `i64x2.shr_u` (opcode 0xFD 0xCD 0x01, stack
 : type `[v128 i32]->[v128]`). (Dc 1620).
+: @dc l8590065822
 pub dcVal/dcWasmI64x2ShrU structNew dcVal: u64:1115732 u64:0 }.
 
 : WebAssembly instruction `i64x2.add` (opcode 0xFD 0xCE 0x01, stack
 : type `[v128 v128]->[v128]`). (Dc 1621).
+: @dc l8590065823
 pub dcVal/dcWasmI64x2Add structNew dcVal: u64:1115733 u64:0 }.
 
 : WebAssembly instruction `i64x2.sub` (opcode 0xFD 0xD1 0x01, stack
 : type `[v128 v128]->[v128]`). (Dc 1624).
+: @dc l8590065824
 pub dcVal/dcWasmI64x2Sub structNew dcVal: u64:1115736 u64:0 }.
 
 : WebAssembly instruction `i64x2.mul` (opcode 0xFD 0xD5 0x01, stack
 : type `[v128 v128]->[v128]`). (Dc 1628).
+: @dc l8590065825
 pub dcVal/dcWasmI64x2Mul structNew dcVal: u64:1115740 u64:0 }.
 
 : WebAssembly instruction `i64x2.eq` (opcode 0xFD 0xD6 0x01, stack
 : type `[v128 v128]->[v128]`). (Dc 1629).
+: @dc l8590065826
 pub dcVal/dcWasmI64x2Eq structNew dcVal: u64:1115741 u64:0 }.
 
 : WebAssembly instruction `i64x2.ne` (opcode 0xFD 0xD7 0x01, stack
 : type `[v128 v128]->[v128]`). (Dc 1630).
+: @dc l8590065827
 pub dcVal/dcWasmI64x2Ne structNew dcVal: u64:1115742 u64:0 }.
 
 : WebAssembly instruction `i64x2.lt_s` (opcode 0xFD 0xD8 0x01, stack
 : type `[v128 v128]->[v128]`). (Dc 1631).
+: @dc l8590065828
 pub dcVal/dcWasmI64x2LtS structNew dcVal: u64:1115743 u64:0 }.
 
 : WebAssembly instruction `i64x2.gt_s` (opcode 0xFD 0xD9 0x01, stack
 : type `[v128 v128]->[v128]`). (Dc 1632).
+: @dc l8590065829
 pub dcVal/dcWasmI64x2GtS structNew dcVal: u64:1115744 u64:0 }.
 
 : WebAssembly instruction `i64x2.le_s` (opcode 0xFD 0xDA 0x01, stack
 : type `[v128 v128]->[v128]`). (Dc 1633).
+: @dc l8590065830
 pub dcVal/dcWasmI64x2LeS structNew dcVal: u64:1115745 u64:0 }.
 
 : WebAssembly instruction `i64x2.ge_s` (opcode 0xFD 0xDB 0x01, stack
 : type `[v128 v128]->[v128]`). (Dc 1634).
+: @dc l8590065831
 pub dcVal/dcWasmI64x2GeS structNew dcVal: u64:1115746 u64:0 }.
 
 : WebAssembly instruction `i64x2.extmul_low_i32x4_s` (opcode 0xFD 0xDC
 : 0x01, stack type `[v128 v128]->[v128]`). (Dc 1635).
+: @dc l8590065832
 pub dcVal/dcWasmI64x2ExtmulLowI32x4S
     structNew dcVal: u64:1115747 u64:0 }.
 
 : WebAssembly instruction `i64x2.extmul_high_i32x4_s` (opcode 0xFD
 : 0xDD 0x01, stack type `[v128 v128]->[v128]`). (Dc 1636).
+: @dc l8590065833
 pub dcVal/dcWasmI64x2ExtmulHighI32x4S
     structNew dcVal: u64:1115748 u64:0 }.
 
 : WebAssembly instruction `i64x2.extmul_low_i32x4_u` (opcode 0xFD 0xDE
 : 0x01, stack type `[v128 v128]->[v128]`). (Dc 1637).
+: @dc l8590065834
 pub dcVal/dcWasmI64x2ExtmulLowI32x4U
     structNew dcVal: u64:1115749 u64:0 }.
 
 : WebAssembly instruction `i64x2.extmul_high_i32x4_u` (opcode 0xFD
 : 0xDF 0x01, stack type `[v128 v128]->[v128]`). (Dc 1638).
+: @dc l8590065835
 pub dcVal/dcWasmI64x2ExtmulHighI32x4U
     structNew dcVal: u64:1115750 u64:0 }.
 
 : WebAssembly instruction `f32x4.abs` (opcode 0xFD 0xE0 0x01, stack
 : type `[v128]->[v128]`). (Dc 1639).
+: @dc l8590065836
 pub dcVal/dcWasmF32x4Abs structNew dcVal: u64:1115751 u64:0 }.
 
 : WebAssembly instruction `f32x4.neg` (opcode 0xFD 0xE1 0x01, stack
 : type `[v128]->[v128]`). (Dc 1640).
+: @dc l8590065837
 pub dcVal/dcWasmF32x4Neg structNew dcVal: u64:1115752 u64:0 }.
 
 : WebAssembly instruction `f32x4.sqrt` (opcode 0xFD 0xE3 0x01, stack
 : type `[v128]->[v128]`). (Dc 1642).
+: @dc l8590065838
 pub dcVal/dcWasmF32x4Sqrt structNew dcVal: u64:1115754 u64:0 }.
 
 : WebAssembly instruction `f32x4.add` (opcode 0xFD 0xE4 0x01, stack
 : type `[v128 v128]->[v128]`). (Dc 1643).
+: @dc l8590065839
 pub dcVal/dcWasmF32x4Add structNew dcVal: u64:1115755 u64:0 }.
 
 : WebAssembly instruction `f32x4.sub` (opcode 0xFD 0xE5 0x01, stack
 : type `[v128 v128]->[v128]`). (Dc 1644).
+: @dc l8590065840
 pub dcVal/dcWasmF32x4Sub structNew dcVal: u64:1115756 u64:0 }.
 
 : WebAssembly instruction `f32x4.mul` (opcode 0xFD 0xE6 0x01, stack
 : type `[v128 v128]->[v128]`). (Dc 1645).
+: @dc l8590065841
 pub dcVal/dcWasmF32x4Mul structNew dcVal: u64:1115757 u64:0 }.
 
 : WebAssembly instruction `f32x4.div` (opcode 0xFD 0xE7 0x01, stack
 : type `[v128 v128]->[v128]`). (Dc 1646).
+: @dc l8590065842
 pub dcVal/dcWasmF32x4Div structNew dcVal: u64:1115758 u64:0 }.
 
 : WebAssembly instruction `f32x4.min` (opcode 0xFD 0xE8 0x01, stack
 : type `[v128 v128]->[v128]`). (Dc 1647).
+: @dc l8590065843
 pub dcVal/dcWasmF32x4Min structNew dcVal: u64:1115759 u64:0 }.
 
 : WebAssembly instruction `f32x4.max` (opcode 0xFD 0xE9 0x01, stack
 : type `[v128 v128]->[v128]`). (Dc 1648).
+: @dc l8590065844
 pub dcVal/dcWasmF32x4Max structNew dcVal: u64:1115760 u64:0 }.
 
 : WebAssembly instruction `f32x4.pmin` (opcode 0xFD 0xEA 0x01, stack
 : type `[v128 v128]->[v128]`). (Dc 1649).
+: @dc l8590065845
 pub dcVal/dcWasmF32x4Pmin structNew dcVal: u64:1115761 u64:0 }.
 
 : WebAssembly instruction `f32x4.pmax` (opcode 0xFD 0xEB 0x01, stack
 : type `[v128 v128]->[v128]`). (Dc 1650).
+: @dc l8590065846
 pub dcVal/dcWasmF32x4Pmax structNew dcVal: u64:1115762 u64:0 }.
 
 : WebAssembly instruction `f64x2.abs` (opcode 0xFD 0xEC 0x01, stack
 : type `[v128]->[v128]`). (Dc 1651).
+: @dc l8590065847
 pub dcVal/dcWasmF64x2Abs structNew dcVal: u64:1115763 u64:0 }.
 
 : WebAssembly instruction `f64x2.neg` (opcode 0xFD 0xED 0x01, stack
 : type `[v128]->[v128]`). (Dc 1652).
+: @dc l8590065848
 pub dcVal/dcWasmF64x2Neg structNew dcVal: u64:1115764 u64:0 }.
 
 : WebAssembly instruction `f64x2.sqrt` (opcode 0xFD 0xEF 0x01, stack
 : type `[v128]->[v128]`). (Dc 1654).
+: @dc l8590065849
 pub dcVal/dcWasmF64x2Sqrt structNew dcVal: u64:1115766 u64:0 }.
 
 : WebAssembly instruction `f64x2.add` (opcode 0xFD 0xF0 0x01, stack
 : type `[v128 v128]->[v128]`). (Dc 1655).
+: @dc l8590065850
 pub dcVal/dcWasmF64x2Add structNew dcVal: u64:1115767 u64:0 }.
 
 : WebAssembly instruction `f64x2.sub` (opcode 0xFD 0xF1 0x01, stack
 : type `[v128 v128]->[v128]`). (Dc 1656).
+: @dc l8590065851
 pub dcVal/dcWasmF64x2Sub structNew dcVal: u64:1115768 u64:0 }.
 
 : WebAssembly instruction `f64x2.mul` (opcode 0xFD 0xF2 0x01, stack
 : type `[v128 v128]->[v128]`). (Dc 1657).
+: @dc l8590065852
 pub dcVal/dcWasmF64x2Mul structNew dcVal: u64:1115769 u64:0 }.
 
 : WebAssembly instruction `f64x2.div` (opcode 0xFD 0xF3 0x01, stack
 : type `[v128 v128]->[v128]`). (Dc 1658).
+: @dc l8590065853
 pub dcVal/dcWasmF64x2Div structNew dcVal: u64:1115770 u64:0 }.
 
 : WebAssembly instruction `f64x2.min` (opcode 0xFD 0xF4 0x01, stack
 : type `[v128 v128]->[v128]`). (Dc 1659).
+: @dc l8590065854
 pub dcVal/dcWasmF64x2Min structNew dcVal: u64:1115771 u64:0 }.
 
 : WebAssembly instruction `f64x2.max` (opcode 0xFD 0xF5 0x01, stack
 : type `[v128 v128]->[v128]`). (Dc 1660).
+: @dc l8590065855
 pub dcVal/dcWasmF64x2Max structNew dcVal: u64:1115772 u64:0 }.
 
 : WebAssembly instruction `f64x2.pmin` (opcode 0xFD 0xF6 0x01, stack
 : type `[v128 v128]->[v128]`). (Dc 1661).
+: @dc l8590065856
 pub dcVal/dcWasmF64x2Pmin structNew dcVal: u64:1115773 u64:0 }.
 
 : WebAssembly instruction `f64x2.pmax` (opcode 0xFD 0xF7 0x01, stack
 : type `[v128 v128]->[v128]`). (Dc 1662).
+: @dc l8590065857
 pub dcVal/dcWasmF64x2Pmax structNew dcVal: u64:1115774 u64:0 }.
 
 : WebAssembly instruction `i32x4.trunc_sat_f32x4_s` (opcode 0xFD 0xF8
 : 0x01, stack type `[v128]->[v128]`). (Dc 1663).
+: @dc l8590065858
 pub dcVal/dcWasmI32x4TruncSatF32x4S
     structNew dcVal: u64:1115775 u64:0 }.
 
 : WebAssembly instruction `i32x4.trunc_sat_f32x4_u` (opcode 0xFD 0xF9
 : 0x01, stack type `[v128]->[v128]`). (Dc 1664).
+: @dc l8590065859
 pub dcVal/dcWasmI32x4TruncSatF32x4U
     structNew dcVal: u64:1115776 u64:0 }.
 
 : WebAssembly instruction `f32x4.convert_i32x4_s` (opcode 0xFD 0xFA
 : 0x01, stack type `[v128]->[v128]`). (Dc 1665).
+: @dc l8590065860
 pub dcVal/dcWasmF32x4ConvertI32x4S
     structNew dcVal: u64:1115777 u64:0 }.
 
 : WebAssembly instruction `f32x4.convert_i32x4_u` (opcode 0xFD 0xFB
 : 0x01, stack type `[v128]->[v128]`). (Dc 1666).
+: @dc l8590065861
 pub dcVal/dcWasmF32x4ConvertI32x4U
     structNew dcVal: u64:1115778 u64:0 }.
 
 : WebAssembly instruction `i32x4.trunc_sat_f64x2_s_zero` (opcode 0xFD
 : 0xFC 0x01, stack type `[v128]->[v128]`). (Dc 1667).
+: @dc l8590065862
 pub dcVal/dcWasmI32x4TruncSatF64x2SZero
     structNew dcVal: u64:1115779 u64:0 }.
 
 : WebAssembly instruction `i32x4.trunc_sat_f64x2_u_zero` (opcode 0xFD
 : 0xFD 0x01, stack type `[v128]->[v128]`). (Dc 1668).
+: @dc l8590065863
 pub dcVal/dcWasmI32x4TruncSatF64x2UZero
     structNew dcVal: u64:1115780 u64:0 }.
 
 : WebAssembly instruction `f64x2.convert_low_i32x4_s` (opcode 0xFD
 : 0xFE 0x01, stack type `[v128]->[v128]`). (Dc 1669).
+: @dc l8590065864
 pub dcVal/dcWasmF64x2ConvertLowI32x4S
     structNew dcVal: u64:1115781 u64:0 }.
 
 : WebAssembly instruction `f64x2.convert_low_i32x4_u` (opcode 0xFD
 : 0xFF 0x01, stack type `[v128]->[v128]`). (Dc 1670).
+: @dc l8590065865
 pub dcVal/dcWasmF64x2ConvertLowI32x4U
     structNew dcVal: u64:1115782 u64:0 }.
 
@@ -3017,96 +3496,116 @@ pub dcVal/dcWasmFdPage1Start structNew dcVal: u64:1115783 u64:0 }.
 
 : WebAssembly instruction `i8x16.relaxed_swizzle` (opcode 0xFD 0x80
 : 0x02, stack type `[v128 v128]->[v128]`). (Dc 1671).
+: @dc l8590065866
 pub dcVal/dcWasmI8x16RelaxedSwizzle
     structNew dcVal: u64:1115783 u64:0 }.
 
 : WebAssembly instruction `i32x4.relaxed_trunc_f32x4_s` (opcode 0xFD
 : 0x81 0x02, stack type `[v128]->[v128]`). (Dc 1672).
+: @dc l8590065867
 pub dcVal/dcWasmI32x4RelaxedTruncF32x4S
     structNew dcVal: u64:1115784 u64:0 }.
 
 : WebAssembly instruction `i32x4.relaxed_trunc_f32x4_u` (opcode 0xFD
 : 0x82 0x02, stack type `[v128]->[v128]`). (Dc 1673).
+: @dc l8590065868
 pub dcVal/dcWasmI32x4RelaxedTruncF32x4U
     structNew dcVal: u64:1115785 u64:0 }.
 
 : WebAssembly instruction `i32x4.relaxed_trunc_f64x2_s` (opcode 0xFD
 : 0x83 0x02, stack type `[v128]->[v128]`). (Dc 1674).
+: @dc l8590065869
 pub dcVal/dcWasmI32x4RelaxedTruncF64x2S
     structNew dcVal: u64:1115786 u64:0 }.
 
 : WebAssembly instruction `i32x4.relaxed_trunc_f64x2_u` (opcode 0xFD
 : 0x84 0x02, stack type `[v128]->[v128]`). (Dc 1675).
+: @dc l8590065870
 pub dcVal/dcWasmI32x4RelaxedTruncF64x2U
     structNew dcVal: u64:1115787 u64:0 }.
 
 : WebAssembly instruction `f32x4.relaxed_madd` (opcode 0xFD 0x85 0x02,
 : stack type `[v128 v128 v128]->[v128]`). (Dc 1676).
+: @dc l8590065871
 pub dcVal/dcWasmF32x4RelaxedMadd structNew dcVal: u64:1115788 u64:0 }.
 
 : WebAssembly instruction `f32x4.relaxed_nmadd` (opcode 0xFD 0x86
 : 0x02, stack type `[v128 v128 v128]->[v128]`). (Dc 1677).
+: @dc l8590065872
 pub dcVal/dcWasmF32x4RelaxedNmadd
     structNew dcVal: u64:1115789 u64:0 }.
 
 : WebAssembly instruction `f64x2.relaxed_madd` (opcode 0xFD 0x87 0x02,
 : stack type `[v128 v128 v128]->[v128]`). (Dc 1678).
+: @dc l8590065873
 pub dcVal/dcWasmF64x2RelaxedMadd structNew dcVal: u64:1115790 u64:0 }.
 
 : WebAssembly instruction `f64x2.relaxed_nmadd` (opcode 0xFD 0x88
 : 0x02, stack type `[v128 v128 v128]->[v128]`). (Dc 1679).
+: @dc l8590065874
 pub dcVal/dcWasmF64x2RelaxedNmadd
     structNew dcVal: u64:1115791 u64:0 }.
 
 : WebAssembly instruction `i8x16.relaxed_laneselect` (opcode 0xFD 0x89
 : 0x02, stack type `[v128 v128 v128]->[v128]`). (Dc 1680).
+: @dc l8590065875
 pub dcVal/dcWasmI8x16RelaxedLaneselect
     structNew dcVal: u64:1115792 u64:0 }.
 
 : WebAssembly instruction `i16x8.relaxed_laneselect` (opcode 0xFD 0x8A
 : 0x02, stack type `[v128 v128 v128]->[v128]`). (Dc 1681).
+: @dc l8590065876
 pub dcVal/dcWasmI16x8RelaxedLaneselect
     structNew dcVal: u64:1115793 u64:0 }.
 
 : WebAssembly instruction `i32x4.relaxed_laneselect` (opcode 0xFD 0x8B
 : 0x02, stack type `[v128 v128 v128]->[v128]`). (Dc 1682).
+: @dc l8590065877
 pub dcVal/dcWasmI32x4RelaxedLaneselect
     structNew dcVal: u64:1115794 u64:0 }.
 
 : WebAssembly instruction `i64x2.relaxed_laneselect` (opcode 0xFD 0x8C
 : 0x02, stack type `[v128 v128 v128]->[v128]`). (Dc 1683).
+: @dc l8590065878
 pub dcVal/dcWasmI64x2RelaxedLaneselect
     structNew dcVal: u64:1115795 u64:0 }.
 
 : WebAssembly instruction `f32x4.relaxed_min` (opcode 0xFD 0x8D 0x02,
 : stack type `[v128 v128]->[v128]`). (Dc 1684).
+: @dc l8590065879
 pub dcVal/dcWasmF32x4RelaxedMin structNew dcVal: u64:1115796 u64:0 }.
 
 : WebAssembly instruction `f32x4.relaxed_max` (opcode 0xFD 0x8E 0x02,
 : stack type `[v128 v128]->[v128]`). (Dc 1685).
+: @dc l8590065880
 pub dcVal/dcWasmF32x4RelaxedMax structNew dcVal: u64:1115797 u64:0 }.
 
 : WebAssembly instruction `f64x2.relaxed_min` (opcode 0xFD 0x8F 0x02,
 : stack type `[v128 v128]->[v128]`). (Dc 1686).
+: @dc l8590065881
 pub dcVal/dcWasmF64x2RelaxedMin structNew dcVal: u64:1115798 u64:0 }.
 
 : WebAssembly instruction `f64x2.relaxed_max` (opcode 0xFD 0x90 0x02,
 : stack type `[v128 v128]->[v128]`). (Dc 1687).
+: @dc l8590065882
 pub dcVal/dcWasmF64x2RelaxedMax structNew dcVal: u64:1115799 u64:0 }.
 
 : WebAssembly instruction `i16x8.relaxed_q15mulr_s` (opcode 0xFD 0x91
 : 0x02, stack type `[v128 v128]->[v128]`). (Dc 1688).
+: @dc l8590065883
 pub dcVal/dcWasmI16x8RelaxedQ15mulrS
     structNew dcVal: u64:1115800 u64:0 }.
 
 : WebAssembly instruction `i16x8.relaxed_dot_i8x16_i7x16_s` (opcode
 : 0xFD 0x92 0x02, stack type `[v128 v128]->[v128]`). (Dc 1689).
+: @dc l8590065884
 pub dcVal/dcWasmI16x8RelaxedDotI8x16I7x16S
     structNew dcVal: u64:1115801 u64:0 }.
 
 : WebAssembly instruction `i32x4.relaxed_dot_i8x16_i7x16_add_s`
 : (opcode 0xFD 0x93 0x02, stack type `[v128 v128 v128]->[v128]`). (Dc
 : 1690).
+: @dc l8590065885
 pub dcVal/dcWasmI32x4RelaxedDotI8x16I7x16AddS
     structNew dcVal: u64:1115802 u64:0 }.
 

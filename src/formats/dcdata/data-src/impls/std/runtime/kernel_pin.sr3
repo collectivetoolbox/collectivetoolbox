@@ -100,6 +100,7 @@ pub v/u128/firstInGraphQuotaInstrumenterPin
 
 : First System-block revision where `DcMixed3` (`f923`) continuation
 : binary frame tags (`0x80..=0xBF`) were introduced at cutover.
+: @dc l8590065908
 pub v/u128/firstDcMixed3Pin
     u128:8590065374.
 
@@ -248,6 +249,7 @@ pub v/pinScanRes/scanFirstPinDescription l/dc/docTokens
 : Scans `docTokens` Dc-by-Dc (skipping escaped tokens, literals,
 : identifiers, binary payloads, and comments) and returns the minimum
 : valid unquoted `Dc 641` pin ID (`<= firstPinId`).
+: @dc l8590065909
 pub v/u128/scanMinEffectivePin l/dc/docTokens u128/firstPinId
     test
         in

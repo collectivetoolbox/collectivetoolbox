@@ -67,30 +67,37 @@ struct wasmKvMember:
     b/isRoutine.
 
 : Returns `i32.const <val>` (`val` non-negative) tokens.
+: @dc l8590065886
 v/l/dc/emitI32Const u64/val
     concat l/dc: /dcWasmI32Const } tokDcNumberU64 /val.
 
 : Returns `i64.const <val>` (`val` non-negative) tokens.
+: @dc l8590065887
 v/l/dc/emitI64Const u64/val
     concat l/dc: /dcWasmI64Const } tokDcNumberU64 /val.
 
 : Returns `local.get <idx>` tokens.
+: @dc l8590065888
 v/l/dc/emitLocalGet u64/idx
     concat l/dc: /dcWasmLocalGet } tokDcNumberU64 /idx.
 
 : Returns `local.set <idx>` tokens.
+: @dc l8590065889
 v/l/dc/emitLocalSet u64/idx
     concat l/dc: /dcWasmLocalSet } tokDcNumberU64 /idx.
 
 : Returns `local.tee <idx>` tokens.
+: @dc l8590065890
 v/l/dc/emitLocalTee u64/idx
     concat l/dc: /dcWasmLocalTee } tokDcNumberU64 /idx.
 
 : Returns symbolic `call <funcName>` tokens.
+: @dc l8590065891
 v/l/dc/emitCallSym l/u8/funcName
     concat l/dc: /dcWasmCall } tokIdent /funcName.
 
 : Returns a memory instruction (`op`) with `(0, align, offset)`.
+: @dc l8590065892
 v/l/dc/emitMemOp dc/op u64/align u64/offset
     let buf/dc/out bufNew dc: u64:16.
     bufPush /out /op.
@@ -101,6 +108,7 @@ v/l/dc/emitMemOp dc/op u64/align u64/offset
 
 : Emits big-endian `u32` load from `local.get $p` at `baseOff..+4`
 : onto the WASM operand stack.
+: @dc l8590065893
 v/l/dc/emitLoadBeU32AtP u64/pLocal u64/baseOff
     let buf/dc/out bufNew dc: u64:64.
     bufExtend /out emitLocalGet /pLocal.
@@ -127,6 +135,7 @@ v/l/dc/emitLoadBeU32AtP u64/pLocal u64/baseOff
 
 : Emits optional 21-byte `DcMM\0` + `DCMM_UUID_V2` -> `DCMM_UUID_V3`
 : in-place file-header upgrade at `local.get $p`.
+: @dc l8590065894
 v/l/dc/emitOptionalDcmmHeaderUpgrade u64/pLocal
     immu l/u8/v2Uuid
         concat
@@ -174,6 +183,7 @@ v/l/dc/emitOptionalDcmmHeaderUpgrade u64/pLocal
 : Emits DcTF character byte-width computation (`1..=23`) from `$b0`
 : (`local 2`) at `$p` (`local 0`) into `$step` (`local 3`), returning
 : early on invalid lead bytes or truncated `0xFF` headers.
+: @dc l8590065895
 v/l/dc/emitDctfStepWidth
     let buf/dc/out bufNew dc: u64:192.
     bufExtend /out emitLocalGet u64:2.
@@ -279,6 +289,7 @@ v/l/dc/emitDctfStepWidth
 : Emits `Dc 255` escape and `Dc 203` `DcMixed2 -> DcMixed3` in-place
 : frame rewrite step inside `_dc1936_norm_dcmm2` when `step == 4` and
 : `[p..p+3) == [0xF4, 0x90, 0x83]`.
+: @dc l8590065896
 v/l/dc/emitDc203FrameStep
     let buf/dc/out bufNew dc: u64:384.
     bufExtend /out emitLocalGet u64:0.
@@ -454,6 +465,7 @@ v/l/dc/emitDc203FrameStep
 
 : Builds the `() -> ()` `_dc1936_norm_dcmm2` `wasm_routine` token
 : sequence (with `prefixTokens` preserved and optional V3 quota call).
+: @dc l8590065897
 v/l/dc/buildNormDcmm2RoutineTokens l/dc/prefixTokens b/hasV3Deduct1
     let buf/dc/out bufNew dc: u64:512.
     bufExtend /out /prefixTokens.
@@ -575,6 +587,7 @@ v/l/dc/buildNormDcmm2RoutineTokens l/dc/prefixTokens b/hasV3Deduct1
     bufFreeze /out.
 
 : Default bare routine signature (`() -> ()`).
+: @dc l8590065898
 v/wasmEntrySig/emptyBareSig
     structNew wasmEntrySig:
         isBare: true
@@ -585,6 +598,7 @@ v/wasmEntrySig/emptyBareSig
 
 : Parses `[Dc 262, Dc 280, ..., Dc 263]` at `pos` ->
 : `(ok, wasmEntrySig, nextPos)`.
+: @dc l8590065899
 v/tup: b wasmEntrySig u64 }/parseRoutineSigBlock l/dc/tokens u64/pos
     immu wasmEntrySig/emp emptyBareSig.
     immu u64/n len /tokens.
@@ -697,6 +711,7 @@ v/tup: b wasmEntrySig u64 }/parseRoutineSigBlock l/dc/tokens u64/pos
 
 : Inspects a `wasm_routine` token slice ->
 : `(ok, prefixTokens, inlineSig)`.
+: @dc l8590065900
 v/tup: b l/dc wasmEntrySig }/inspectRoutineTokens l/dc/valTokens
     immu wasmEntrySig/emp emptyBareSig.
     immu u64/n len /valTokens.
@@ -720,6 +735,7 @@ v/tup: b l/dc wasmEntrySig }/inspectRoutineTokens l/dc/valTokens
 : Builds the outer `"step"` or `"main"` wrapper `wasm_routine` calling
 : `"_dc1936_guest_entry"` and running `"_dc1936_norm_dcmm2"` on
 : completion (`0`) or frame yield (`1`).
+: @dc l8590065901
 v/l/dc/buildEntryWrapperRoutineTokens l/dc/prefixTokens
         wasmEntrySig/sig
     immu l/dc/effSig
@@ -765,6 +781,7 @@ v/l/dc/buildEntryWrapperRoutineTokens l/dc/prefixTokens
 
 : Rewrites any symbolic `call`, `return_call`, or `ref.func` target
 : matching `oldEntryName` inside `tokens` to `"_dc1936_guest_entry"`.
+: @dc l8590065902
 v/l/dc/rewriteSymCallsInSlice l/dc/tokens l/u8/oldEntryName
     immu u64/n len /tokens.
     let buf/dc/out bufNew dc: /n.
@@ -849,6 +866,7 @@ v/l/dc/rewriteSymCallsInSlice l/dc/tokens l/u8/oldEntryName
     bufFreeze /out.
 
 : Builds `Dc 270 <typePrefix> <asciiName> Dc 271`.
+: @dc l8590065903
 v/l/dc/buildTypedIdentTokens l/dc/typePrefix l/u8/asciiName
     if eq len /typePrefix } u64:0 } return tokIdent /asciiName.
     immu l/dc/plain tokIdent /asciiName.
@@ -866,6 +884,7 @@ v/l/dc/buildTypedIdentTokens l/dc/typePrefix l/u8/asciiName
 
 : Parses a `Dc 270 .. Dc 271` member key identifier at `pos` ->
 : `(ok, nameAscii, keyTypePrefix, keyRoutineSig, hasKeySig, nextPos)`.
+: @dc l8590065904
 v/tup: b l/u8 l/dc wasmEntrySig b u64 }/parseKeyIdentAt l/dc/tokens
         u64/pos
     immu wasmEntrySig/emp emptyBareSig.
@@ -912,6 +931,7 @@ v/tup: b l/u8 l/dc wasmEntrySig b u64 }/parseKeyIdentAt l/dc/tokens
 
 : Wraps a `Dc 1927 559 ... 560 1928` KV-map Dc-WASM module (`tokens`
 : already stripped of leading comments).
+: @dc l8590065905
 v/l/dc/wrapKvMapWasmProgram l/dc/tokens l/dc/origTokens
     immu u64/n len /tokens.
     let u64/cur skipAllComments /tokens u64:2.
@@ -1112,6 +1132,7 @@ v/l/dc/wrapKvMapWasmProgram l/dc/tokens l/dc/origTokens
 
 : Wraps a standalone `wasm_routine` slice (`routSlice`) into a 3-entry
 : `Dc 1927 559 ... 560 1928` module exporting `"main"`.
+: @dc l8590065906
 v/l/dc/wrapStandaloneRoutineWasm l/dc/routSlice l/dc/origTokens
     immu tup: b l/dc wasmEntrySig }/ir
         inspectRoutineTokens /routSlice.
@@ -1147,6 +1168,7 @@ v/l/dc/wrapStandaloneRoutineWasm l/dc/routSlice l/dc/origTokens
 : `DcMixed2` (`0, 2, 3`) binary frame tags in `[out_ptr..+out_len)`
 : in place to `DcMixed3` (`0x80, 0x82, 0x83`); idempotent and leaves
 : `Dc 552..Dc 553` error records unchanged.
+: @dc l8590065907
 pub v/l/dc/maybeWrapPreDcMixed3GuestWasm l/dc/wasmTokens
     test
         in l/dc: }
