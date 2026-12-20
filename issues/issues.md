@@ -276,11 +276,6 @@ Maybe it could print the surrounding area, like Rust does.
 13. Smaller inconsistencies and specification details
 
 These aren't all major design flaws, but I'd resolve them before treating the examples as normative conformance inputs.
-em3-all.md: signed remainder lowering
-
-The -1 guard prevents StageL's MIN % -1 trap, but Euclidean modulus on negative dividends additionally requires correcting the truncating remainder.
-
-The lowering rules should explicitly distinguish that correction from the handling needed for remsu.
 em3-all.md: s normalization complexity
 
 The new unconditional canonical encoding law is excellent:
