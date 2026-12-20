@@ -131,17 +131,26 @@ impl JournalReader {
                 file, mode, policy,
             );
         }
-        let is_legacy_magic = &magic == crate::journal::ARCHIVE_MAGIC_V1
-            || &magic == crate::journal::JOURNAL_MAGIC_V4;
-        ensure!(
-            &magic == ARCHIVE_MAGIC
-                || &magic == crate::journal::JOURNAL_MAGIC
-                || is_legacy_magic,
-            "Unsupported CSC journal magic or version"
-        );
+        let expected_dcmm_version = if &magic == crate::journal::ARCHIVE_MAGIC_V1
+            || &magic == crate::journal::JOURNAL_MAGIC_V4
+        {
+            ctb_formats_dcstring::DcmmVersion::V1
+        } else if &magic == crate::journal::ARCHIVE_MAGIC_V2
+            || &magic == crate::journal::JOURNAL_MAGIC_V5
+        {
+            ctb_formats_dcstring::DcmmVersion::V2
+        } else if &magic == ARCHIVE_MAGIC
+            || &magic == crate::journal::JOURNAL_MAGIC
+        {
+            ctb_formats_dcstring::DcmmVersion::V3
+        } else {
+            bail!("Unsupported CSC journal magic or version");
+        };
+        let is_legacy_magic =
+            expected_dcmm_version != ctb_formats_dcstring::DcmmVersion::V3;
         let scanned = scanner::scan(file.try_clone()?, mode, policy)?;
         ensure!(
-            scanned.is_v1 == is_legacy_magic,
+            scanned.dcmm_version == expected_dcmm_version,
             "CSC outer magic version does not match inner DcMixed format version"
         );
         Ok(Self {

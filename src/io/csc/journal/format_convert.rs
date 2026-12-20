@@ -107,9 +107,11 @@ pub fn read_journal_snapshot_with_policy(
     };
 
     let mut snapshot = match &magic {
-        m if m == JOURNAL_MAGIC_V5
+        m if m == JOURNAL_MAGIC_V6
+            || m == JOURNAL_MAGIC_V5
             || m == JOURNAL_MAGIC_V4
             || m == JOURNAL_MAGIC_V1
+            || m == ARCHIVE_MAGIC_V3
             || m == ARCHIVE_MAGIC_V2
             || m == ARCHIVE_MAGIC_V1 =>
         {
@@ -258,6 +260,11 @@ pub fn convert_cscarchive_to_dcmstring_with_policy(
 ) -> Result<(DcMstring, ctb_formats_utilities::FormatLog)> {
     let best_effort = !policy.is_strict();
     let opts = ctb_formats_dcstring::DcmmStreamOptions { best_effort };
+    if let Some(payload) = bytes.strip_prefix(ARCHIVE_MAGIC_V3) {
+        return ctb_formats_dcstring::dc_mixed::dcmm3_to_dcmstring_with_options(
+            payload, &opts,
+        );
+    }
     if let Some(payload) = bytes.strip_prefix(ARCHIVE_MAGIC_V2) {
         return ctb_formats_dcstring::dc_mixed::dcmm2_to_dcmstring_with_options(
             payload, &opts,
@@ -270,7 +277,7 @@ pub fn convert_cscarchive_to_dcmstring_with_policy(
     }
     if !best_effort {
         anyhow::bail!(
-            "Input bytes do not start with valid CTBCSCA\\x01 or CTBCSCA\\x02 magic header"
+            "Input bytes do not start with valid CTBCSCA\\x01, CTBCSCA\\x02, or CTBCSCA\\x03 magic header"
         );
     }
     let (doc, mut log) =
@@ -298,8 +305,11 @@ pub fn convert_cscarchive1_to_dcmstring_with_policy(
             "Input bytes do not start with valid CTBCSCA\\x01 magic header"
         );
     }
-    // Reason for fallback: in permissive mode, if the input has a v2 archive magic header instead of v1, strip it; otherwise decode the raw bytes as payload.
-    let payload = bytes.strip_prefix(ARCHIVE_MAGIC_V2).unwrap_or(bytes);
+    // Reason for fallback: in permissive mode, strip any alternate archive magic header; otherwise decode raw bytes.
+    let payload = bytes
+        .strip_prefix(ARCHIVE_MAGIC_V3)
+        .or_else(|| bytes.strip_prefix(ARCHIVE_MAGIC_V2))
+        .unwrap_or(bytes);
     let (doc, mut log) =
         ctb_formats_dcstring::dc_mixed::dcmm1_to_dcmstring_with_options(
             payload, &opts,
@@ -325,8 +335,11 @@ pub fn convert_cscarchive2_to_dcmstring_with_policy(
             "Input bytes do not start with valid CTBCSCA\\x02 magic header"
         );
     }
-    // Reason for fallback: in permissive mode, if the input has a v1 archive magic header instead of v2, strip it; otherwise decode the raw bytes as payload.
-    let payload = bytes.strip_prefix(ARCHIVE_MAGIC_V1).unwrap_or(bytes);
+    // Reason for fallback: in permissive mode, strip any alternate archive magic header; otherwise decode raw bytes.
+    let payload = bytes
+        .strip_prefix(ARCHIVE_MAGIC_V3)
+        .or_else(|| bytes.strip_prefix(ARCHIVE_MAGIC_V1))
+        .unwrap_or(bytes);
     let (doc, mut log) =
         ctb_formats_dcstring::dc_mixed::dcmm2_to_dcmstring_with_options(
             payload, &opts,
@@ -335,26 +348,68 @@ pub fn convert_cscarchive2_to_dcmstring_with_policy(
     Ok((doc, log))
 }
 
-/// Encodes a `DcMstring` into `CscJournal5` (`CTBCSCJ\x05` + `DcMixed2`) bytes.
+/// Converts in-memory cscarchive v3 (`CTBCSCA\x03` + `DcMixed3`) bytes to a `DcMstring` document.
+pub fn convert_cscarchive3_to_dcmstring_with_policy(
+    bytes: &[u8],
+    policy: &ctb_formats_dcstring::DcProjectionPolicy,
+) -> Result<(DcMstring, ctb_formats_utilities::FormatLog)> {
+    let best_effort = !policy.is_strict();
+    let opts = ctb_formats_dcstring::DcmmStreamOptions { best_effort };
+    if let Some(payload) = bytes.strip_prefix(ARCHIVE_MAGIC_V3) {
+        return ctb_formats_dcstring::dc_mixed::dcmm3_to_dcmstring_with_options(
+            payload, &opts,
+        );
+    }
+    if !best_effort {
+        anyhow::bail!(
+            "Input bytes do not start with valid CTBCSCA\\x03 magic header"
+        );
+    }
+    // Reason for fallback: in permissive mode, strip any alternate archive magic header; otherwise decode raw bytes.
+    let payload = bytes
+        .strip_prefix(ARCHIVE_MAGIC_V2)
+        .or_else(|| bytes.strip_prefix(ARCHIVE_MAGIC_V1))
+        .unwrap_or(bytes);
+    let (doc, mut log) =
+        ctb_formats_dcstring::dc_mixed::dcmm3_to_dcmstring_with_options(
+            payload, &opts,
+        )?;
+    log.warn("Missing or mismatched CTBCSCA\\x03 magic header; decoded payload in permissive mode");
+    Ok((doc, log))
+}
+
+/// Encodes a `DcMstring` into `CscJournal6` (`CTBCSCJ\x06` + `DcMixed3`) bytes.
 pub fn dcmstring_to_cscjournal(
     doc: &DcMstring,
 ) -> Result<(Vec<u8>, ctb_formats_utilities::FormatLog)> {
-    doc.validate_for_legacy_write()?;
     let mut out =
-        Vec::with_capacity(JOURNAL_MAGIC_V5.len().saturating_add(doc.len()));
-    out.extend_from_slice(JOURNAL_MAGIC_V5);
+        Vec::with_capacity(JOURNAL_MAGIC_V6.len().saturating_add(doc.len()));
+    out.extend_from_slice(JOURNAL_MAGIC_V6);
     out.extend_from_slice(doc.as_bytes());
     Ok((out, ctb_formats_utilities::FormatLog::default()))
 }
 
-/// Encodes a `DcMstring` into `CscArchive2` (`CTBCSCA\x02` + `DcMixed2`) bytes.
+/// Encodes a `DcMstring` into legacy `CscJournal5` (`CTBCSCJ\x05` + `DcMixed2`) bytes,
+/// returning an error if any sequence cannot be unambiguously represented in `DcMixed2`.
+pub fn dcmstring_to_cscjournal5(
+    doc: &DcMstring,
+) -> Result<(Vec<u8>, ctb_formats_utilities::FormatLog)> {
+    let (dcmm2, log) = ctb_formats_dcstring::dc_mixed::dcmstring_to_dcmm2(doc)?;
+    let mut out =
+        Vec::with_capacity(JOURNAL_MAGIC_V5.len().saturating_add(dcmm2.len()));
+    out.extend_from_slice(JOURNAL_MAGIC_V5);
+    out.extend_from_slice(&dcmm2);
+    Ok((out, log))
+}
+
+/// Encodes a `DcMstring` into `CscArchive3` (`CTBCSCA\x03` + `DcMixed3`) bytes.
 pub fn dcmstring_to_cscarchive(
     doc: &DcMstring,
 ) -> Result<(Vec<u8>, ctb_formats_utilities::FormatLog)> {
-    dcmstring_to_cscarchive2(doc)
+    dcmstring_to_cscarchive3(doc)
 }
 
-/// Encodes a `DcMstring` into `CscArchive1` (`CTBCSCA\x01` + `DcMixed1`) bytes.
+/// Encodes a `DcMstring` into legacy `CscArchive1` (`CTBCSCA\x01` + `DcMixed1`) bytes.
 pub fn dcmstring_to_cscarchive1(
     doc: &DcMstring,
 ) -> Result<(Vec<u8>, ctb_formats_utilities::FormatLog)> {
@@ -366,14 +421,26 @@ pub fn dcmstring_to_cscarchive1(
     Ok((out, log))
 }
 
-/// Encodes a `DcMstring` into `CscArchive2` (`CTBCSCA\x02` + `DcMixed2`) bytes.
+/// Encodes a `DcMstring` into legacy `CscArchive2` (`CTBCSCA\x02` + `DcMixed2`) bytes,
+/// returning an error if any sequence cannot be unambiguously represented in `DcMixed2`.
 pub fn dcmstring_to_cscarchive2(
     doc: &DcMstring,
 ) -> Result<(Vec<u8>, ctb_formats_utilities::FormatLog)> {
-    doc.validate_for_legacy_write()?;
+    let (dcmm2, log) = ctb_formats_dcstring::dc_mixed::dcmstring_to_dcmm2(doc)?;
     let mut out =
-        Vec::with_capacity(ARCHIVE_MAGIC_V2.len().saturating_add(doc.len()));
+        Vec::with_capacity(ARCHIVE_MAGIC_V2.len().saturating_add(dcmm2.len()));
     out.extend_from_slice(ARCHIVE_MAGIC_V2);
+    out.extend_from_slice(&dcmm2);
+    Ok((out, log))
+}
+
+/// Encodes a `DcMstring` into `CscArchive3` (`CTBCSCA\x03` + `DcMixed3`) bytes.
+pub fn dcmstring_to_cscarchive3(
+    doc: &DcMstring,
+) -> Result<(Vec<u8>, ctb_formats_utilities::FormatLog)> {
+    let mut out =
+        Vec::with_capacity(ARCHIVE_MAGIC_V3.len().saturating_add(doc.len()));
+    out.extend_from_slice(ARCHIVE_MAGIC_V3);
     out.extend_from_slice(doc.as_bytes());
     Ok((out, ctb_formats_utilities::FormatLog::default()))
 }
@@ -399,10 +466,12 @@ pub fn convert_cscjournal_to_bytes_with_policy(
     let magic = bytes
         .get(..8)
         .context("Slice bounds invalid for journal magic")?;
-    if magic == JOURNAL_MAGIC_V5
+    if magic == JOURNAL_MAGIC_V6
+        || magic == JOURNAL_MAGIC_V5
         || magic == JOURNAL_MAGIC_V4
         || (magic.starts_with(b"CTBCSCJ")
             && magic.get(7).is_some_and(|&v| v >= 4))
+        || magic == ARCHIVE_MAGIC_V3
         || magic == ARCHIVE_MAGIC_V2
         || magic == ARCHIVE_MAGIC_V1
     {
@@ -433,7 +502,9 @@ pub fn read_v4_journal_snapshot(
     nav_file.seek(SeekFrom::Start(0))?;
     let mut magic = [0_u8; 8];
     nav_file.read_exact(&mut magic)?;
-    let is_archive = &magic == ARCHIVE_MAGIC_V2 || &magic == ARCHIVE_MAGIC_V1;
+    let is_archive = &magic == ARCHIVE_MAGIC_V3
+        || &magic == ARCHIVE_MAGIC_V2
+        || &magic == ARCHIVE_MAGIC_V1;
 
     let scanned =
         JournalReader::read(nav_file, scanner::ReadMode::Recover, policy)

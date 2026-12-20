@@ -55,7 +55,7 @@ pub(crate) struct ScanResult {
     pub sequence: u64,
     pub completed: bool,
     pub valid_length: u64,
-    pub is_v1: bool,
+    pub dcmm_version: ctb_formats_dcstring::DcmmVersion,
 }
 
 fn retain_recovery_diagnostics(
@@ -116,7 +116,7 @@ pub(crate) fn scan(
     policy: &DcProjectionPolicy,
 ) -> Result<ScanResult> {
     let mut navigator = DcDocumentNavigator::from_dcmm_file(file, 8)?;
-    let is_v1 = navigator.is_v1_encoding();
+    let dcmm_version = navigator.dcmm_version();
     let quiet = DcProjectionPolicy::forgiving_quiet();
     let scan_policy = if mode == ReadMode::Recover {
         &quiet
@@ -168,7 +168,7 @@ pub(crate) fn scan(
         sequence: 0,
         completed: false,
         valid_length: session_stub.outer_span.end,
-        is_v1,
+        dcmm_version,
     };
     retain_recovery_diagnostics(&arena, policy, &mut result.warnings);
     loop {

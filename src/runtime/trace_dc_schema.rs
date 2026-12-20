@@ -59,10 +59,15 @@ use super::{
 
 /// Current canonical Document Character schema version for [`WasmReplayLog`].
 ///
-/// Schema v2 stores headerless linear-memory mailbox payload bytes (`:~ [data]`,
-/// omitting the 21-byte on-disk `DcMM\0 + UUID` file header) inside `Dc 1948`
-/// (`ExecutionSessionInitialInput`) and `Dc 1950` (`HostCapabilityResponse`).
-pub const WASM_REPLAY_LOG_SCHEMA_VERSION: u32 = 2;
+/// Schema v3 stores headerless `DcMixed3` linear-memory mailbox payload bytes
+/// (`:~ [data]`, omitting the 21-byte on-disk `DcMM\0 + UUID` file header)
+/// inside `Dc 1948` (`ExecutionSessionInitialInput`) and `Dc 1950`
+/// (`HostCapabilityResponse`).
+pub const WASM_REPLAY_LOG_SCHEMA_VERSION: u32 = 3;
+
+/// Legacy [`WasmReplayLog`] schema version (`2`) storing headerless `DcMixed2`
+/// mailbox payload bytes inside `Dc 1948` and `Dc 1950`.
+const LEGACY_V2_MAILBOX_REPLAY_LOG_SCHEMA_VERSION: u32 = 2;
 
 /// Legacy [`WasmReplayLog`] schema version (`1`) whose `Dc 1948` and `Dc 1950`
 /// payloads included the 21-byte `DcMM\0 + UUID` file header.
@@ -288,6 +293,12 @@ impl HostInterruptionResponseDcV1 {
             WasmReplayHostResponse::CapabilityResponse(payload) => {
                 let raw = if schema_version == WASM_REPLAY_LOG_SCHEMA_VERSION {
                     payload.payload_bytes().to_vec()
+                } else if schema_version
+                    == LEGACY_V2_MAILBOX_REPLAY_LOG_SCHEMA_VERSION
+                {
+                    ctb_formats_dcstring::dc_mixed::dcmstring_to_dcmm2_payload(
+                        payload,
+                    )?
                 } else {
                     payload.as_bytes().to_vec()
                 };
@@ -317,15 +328,27 @@ impl HostInterruptionResponseDcV1 {
     ) -> Result<WasmReplayHostResponse> {
         match self {
             Self::CapabilityResponse(payload) => {
-                let decoded = if schema_version == WASM_REPLAY_LOG_SCHEMA_VERSION
+                let decoded = if schema_version
+                    == WASM_REPLAY_LOG_SCHEMA_VERSION
                 {
                     DcMstring::from_payload_bytes(&payload.0).context(
-                        "Invalid headerless mailbox bytes in HostCapabilityResponse (Dc 1950)",
+                        "Invalid headerless DcMixed3 mailbox bytes in HostCapabilityResponse (Dc 1950)",
+                    )?
+                } else if schema_version
+                    == LEGACY_V2_MAILBOX_REPLAY_LOG_SCHEMA_VERSION
+                {
+                    ctb_formats_dcstring::dc_mixed::dcmm2_payload_to_dcmstring(
+                        &payload.0,
+                    )
+                    .context(
+                        "Invalid headerless DcMixed2 mailbox bytes in HostCapabilityResponse (Dc 1950)",
                     )?
                 } else {
-                    DcMstring::from_bytes(payload.0).context(
-                        "Invalid .dcmm bytes in HostCapabilityResponse (Dc 1950)",
-                    )?
+                    ctb_formats_dcstring::dcmm_to_dcmstring(&payload.0)
+                        .context(
+                            "Invalid .dcmm bytes in HostCapabilityResponse (Dc 1950)",
+                        )?
+                        .0
                 };
                 Ok(WasmReplayHostResponse::CapabilityResponse(decoded))
             }
@@ -527,10 +550,13 @@ impl WasmReplayLog {
     pub fn to_dc_document(&self) -> Result<DcMstring> {
         ensure!(
             self.schema_version == WASM_REPLAY_LOG_SCHEMA_VERSION
+                || self.schema_version
+                    == LEGACY_V2_MAILBOX_REPLAY_LOG_SCHEMA_VERSION
                 || self.schema_version == LEGACY_DCMM_REPLAY_LOG_SCHEMA_VERSION,
-            "Unsupported WasmReplayLog schema_version {} (supported: {} or legacy {})",
+            "Unsupported WasmReplayLog schema_version {} (supported: {}, legacy {}, or legacy {})",
             self.schema_version,
             WASM_REPLAY_LOG_SCHEMA_VERSION,
+            LEGACY_V2_MAILBOX_REPLAY_LOG_SCHEMA_VERSION,
             LEGACY_DCMM_REPLAY_LOG_SCHEMA_VERSION
         );
         let _ = DcWasmResourceLimits::decode_canonical_config_bytes(
@@ -542,6 +568,12 @@ impl WasmReplayLog {
         let initial_bytes =
             if self.schema_version == WASM_REPLAY_LOG_SCHEMA_VERSION {
                 self.initial_input.payload_bytes().to_vec()
+            } else if self.schema_version
+                == LEGACY_V2_MAILBOX_REPLAY_LOG_SCHEMA_VERSION
+            {
+                ctb_formats_dcstring::dc_mixed::dcmstring_to_dcmm2_payload(
+                    &self.initial_input,
+                )?
             } else {
                 self.initial_input.as_bytes().to_vec()
             };
@@ -588,10 +620,13 @@ impl WasmReplayLog {
         let v1 = doc.decode::<WasmReplayLogDcV1>(&DcProjectionPolicy::strict())?;
         ensure!(
             v1.schema_version == WASM_REPLAY_LOG_SCHEMA_VERSION
+                || v1.schema_version
+                    == LEGACY_V2_MAILBOX_REPLAY_LOG_SCHEMA_VERSION
                 || v1.schema_version == LEGACY_DCMM_REPLAY_LOG_SCHEMA_VERSION,
-            "Unsupported ExecutionReplaySchemaVersion (Dc 1945): got {}, runtime supports {} (and legacy {})",
+            "Unsupported ExecutionReplaySchemaVersion (Dc 1945): got {}, runtime supports {} (and legacy {}, {})",
             v1.schema_version,
             WASM_REPLAY_LOG_SCHEMA_VERSION,
+            LEGACY_V2_MAILBOX_REPLAY_LOG_SCHEMA_VERSION,
             LEGACY_DCMM_REPLAY_LOG_SCHEMA_VERSION
         );
         let _ = DcWasmResourceLimits::decode_canonical_config_bytes(
@@ -604,12 +639,21 @@ impl WasmReplayLog {
         let schema_ver = v1.schema_version;
         let initial_input = if schema_ver == WASM_REPLAY_LOG_SCHEMA_VERSION {
             DcMstring::from_payload_bytes(&v1.initial_input_dcmm.0).context(
-                "Invalid headerless mailbox bytes in ExecutionSessionInitialInput (Dc 1948)",
+                "Invalid headerless DcMixed3 mailbox bytes in ExecutionSessionInitialInput (Dc 1948)",
+            )?
+        } else if schema_ver == LEGACY_V2_MAILBOX_REPLAY_LOG_SCHEMA_VERSION {
+            ctb_formats_dcstring::dc_mixed::dcmm2_payload_to_dcmstring(
+                &v1.initial_input_dcmm.0,
+            )
+            .context(
+                "Invalid headerless DcMixed2 mailbox bytes in ExecutionSessionInitialInput (Dc 1948)",
             )?
         } else {
-            DcMstring::from_bytes(v1.initial_input_dcmm.0).context(
-                "Invalid .dcmm bytes in ExecutionSessionInitialInput (Dc 1948)",
-            )?
+            ctb_formats_dcstring::dcmm_to_dcmstring(&v1.initial_input_dcmm.0)
+                .context(
+                    "Invalid .dcmm bytes in ExecutionSessionInitialInput (Dc 1948)",
+                )?
+                .0
         };
         let host_responses = v1
             .host_responses

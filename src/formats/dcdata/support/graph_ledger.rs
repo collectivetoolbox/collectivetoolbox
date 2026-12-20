@@ -43,10 +43,12 @@ use ctb_utilities::format_id::{
 };
 
 pub use crate::ctbnbdl::{
-    CREATED_NS_COMMENT_PREFIX, CTBNBDL_BOOTSTRAP_MARKDOWN, CTBNBDL_MAGIC,
-    CTBNBDL_MAGIC_V1, CTBNBDL_MAGIC_V2, CompiledGraphBundleSets,
-    CtbnbdlFramingDcs, DC_SYSTEM_BLOCK_MOST_RECENT_NODE_ID, DCMM_HEADER,
-    DecodedBundleNode, DurableTransactionOutcome, FaultInjectionPoint,
+    BundleFormatVersion, CREATED_NS_COMMENT_PREFIX, CTBNBDL_BOOTSTRAP_MARKDOWN,
+    CTBNBDL_MAGIC, CTBNBDL_MAGIC_V1, CTBNBDL_MAGIC_V2, CTBNBDL_MAGIC_V3,
+    CTBNBDL_SYSTEM_GENESIS_V3_SHA256, CTBNBDL_V4_START_NODE_ID,
+    CompiledGraphBundleSets, CtbnbdlFramingDcs,
+    DC_SYSTEM_BLOCK_MOST_RECENT_NODE_ID, DCMM_HEADER, DCMM_HEADER_V1,
+    DCMM_HEADER_V2, DecodedBundleNode, DurableTransactionOutcome, FaultInjectionPoint,
     ForEachTargetSpan, GRAPH_CHECKSUMS_REL_PATH, LEDGER_JOURNAL_REL_PATH,
     LedgerNode, LedgerReadGuard, MAX_BYTES_PER_BUNDLE, MAX_NODES_PER_BUNDLE,
     MAX_NODES_PER_CHUNK, PlannedLedgerItem, PreEncodedNodeSection,

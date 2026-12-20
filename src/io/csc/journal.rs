@@ -58,8 +58,8 @@ pub(crate) mod stream;
 pub use reader::{JournalPayload, JournalReader};
 pub use scanner::ReadMode;
 pub use stream::{
-    ARCHIVE_MAGIC, ARCHIVE_MAGIC_V1, ARCHIVE_MAGIC_V2, JournalMagic,
-    JournalWriter,
+    ARCHIVE_MAGIC, ARCHIVE_MAGIC_V1, ARCHIVE_MAGIC_V2, ARCHIVE_MAGIC_V3,
+    JournalMagic, JournalWriter,
 };
 
 mod format_convert;
@@ -83,7 +83,8 @@ pub(crate) use legacy::{
 
 pub const JOURNAL_MAGIC_V4: &[u8; 8] = b"CTBCSCJ\x04";
 pub const JOURNAL_MAGIC_V5: &[u8; 8] = b"CTBCSCJ\x05";
-pub const JOURNAL_MAGIC: &[u8; 8] = JOURNAL_MAGIC_V5;
+pub const JOURNAL_MAGIC_V6: &[u8; 8] = b"CTBCSCJ\x06";
+pub const JOURNAL_MAGIC: &[u8; 8] = JOURNAL_MAGIC_V6;
 pub const SESSION_ENVIRONMENT_BINDING: &str = "csc.session.environment";
 
 pub(crate) fn session_context(

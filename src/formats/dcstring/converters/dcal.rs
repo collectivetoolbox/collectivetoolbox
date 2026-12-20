@@ -543,17 +543,18 @@ pub fn dcmstring_to_ctbnodes(
 }
 
 use ctb_formats_dcdata::graph_ledger::{
-    CTBNBDL_MAGIC as CTBNBDL_MAGIC_V3, CTBNBDL_MAGIC_V1, CTBNBDL_MAGIC_V2,
+    CTBNBDL_MAGIC as CTBNBDL_MAGIC_V4, CTBNBDL_MAGIC_V1, CTBNBDL_MAGIC_V2,
+    CTBNBDL_MAGIC_V3,
 };
 
-/// Converts a `.ctbnbdl` (Format 640: Collective Toolbox Node Bundle, v1, v2, or v3) to `DcMstring`.
+/// Converts a `.ctbnbdl` (Format 640: Collective Toolbox Node Bundle, v1, v2, v3, or v4) to `DcMstring`.
 pub fn ctbnbdl_to_dcmstring(
     bytes: &[u8],
 ) -> Result<(crate::DcMstring, FormatLog)> {
     ctbnbdl_to_dcmstring_with_options(bytes, false)
 }
 
-/// Converts a `.ctbnbdl` (v1, v2, or v3) to `DcMstring`, optionally in permissive mode.
+/// Converts a `.ctbnbdl` (v1, v2, v3, or v4) to `DcMstring`, optionally in permissive mode.
 pub fn ctbnbdl_to_dcmstring_with_options(
     bytes: &[u8],
     permissive: bool,
@@ -561,6 +562,11 @@ pub fn ctbnbdl_to_dcmstring_with_options(
     let opts = crate::DcmmStreamOptions {
         best_effort: permissive,
     };
+    if let Some(payload) = bytes.strip_prefix(&CTBNBDL_MAGIC_V4) {
+        return crate::dcmm3_to_dcmstring_with_options(payload, &opts).context(
+            "Input bytes do not conform to valid Collective Toolbox Node Bundle v4 (.ctbnbdl) format",
+        );
+    }
     if let Some(payload) = bytes.strip_prefix(&CTBNBDL_MAGIC_V3) {
         return crate::dcmm2_to_dcmstring_with_options(payload, &opts).context(
             "Input bytes do not conform to valid Collective Toolbox Node Bundle v3 (.ctbnbdl) format",
@@ -578,7 +584,7 @@ pub fn ctbnbdl_to_dcmstring_with_options(
     }
     if !permissive {
         bail!(
-            "Input bytes do not start with valid CTBNBDL\\x01, CTBNBDL\\x02, or CTBNBDL\\x03 magic header"
+            "Input bytes do not start with valid CTBNBDL\\x01, CTBNBDL\\x02, CTBNBDL\\x03, or CTBNBDL\\x04 magic header"
         );
     }
     let (doc, mut log) = crate::dcmm_to_dcmstring_with_options(bytes, &opts)
@@ -676,11 +682,42 @@ pub fn ctbnbdl3_to_dcmstring_with_options(
     Ok((doc, log))
 }
 
-/// Converts a `DcMstring` to `.ctbnbdl` (version 3) bytes.
+/// Converts a `.ctbnbdl` version 4 (`CTBNBDL\x04` + `DcMixed3`) to `DcMstring`.
+pub fn ctbnbdl4_to_dcmstring_with_options(
+    bytes: &[u8],
+    permissive: bool,
+) -> Result<(crate::DcMstring, FormatLog)> {
+    let opts = crate::DcmmStreamOptions {
+        best_effort: permissive,
+    };
+    if let Some(payload) = bytes.strip_prefix(&CTBNBDL_MAGIC_V4) {
+        return crate::dcmm3_to_dcmstring_with_options(payload, &opts).context(
+            "Input bytes do not conform to valid Collective Toolbox Node Bundle v4 (.ctbnbdl) format",
+        );
+    }
+    if !permissive {
+        bail!(
+            "Input bytes do not start with valid CTBNBDL\\x04 magic header"
+        );
+    }
+    let payload = bytes
+        .strip_prefix(&CTBNBDL_MAGIC_V3)
+        .or_else(|| bytes.strip_prefix(&CTBNBDL_MAGIC_V2))
+        .or_else(|| bytes.strip_prefix(&CTBNBDL_MAGIC_V1))
+        .unwrap_or(bytes);
+    let (doc, mut log) = crate::dcmm3_to_dcmstring_with_options(payload, &opts)
+        .context(
+            "Input bytes do not conform to valid Collective Toolbox Node Bundle v4 (.ctbnbdl) format",
+        )?;
+    log.warn("Missing or mismatched CTBNBDL\\x04 magic header; decoded payload in permissive mode");
+    Ok((doc, log))
+}
+
+/// Converts a `DcMstring` to `.ctbnbdl` (version 4) bytes.
 pub fn dcmstring_to_ctbnbdl(
     doc: &crate::DcMstring,
 ) -> Result<(Vec<u8>, FormatLog)> {
-    dcmstring_to_ctbnbdl3(doc)
+    dcmstring_to_ctbnbdl4(doc)
 }
 
 /// Converts a `DcMstring` to `.ctbnbdl` version 1 (`CTBNBDL\x01` + `DcMixed1`) bytes.
@@ -695,26 +732,37 @@ pub fn dcmstring_to_ctbnbdl1(
     Ok((out, log))
 }
 
-/// Converts a `DcMstring` to `.ctbnbdl` version 2 (`CTBNBDL\x02` + `DcMixed2`) bytes.
+/// Converts a `DcMstring` to legacy `.ctbnbdl` version 2 (`CTBNBDL\x02` + `DcMixed2`) bytes.
 pub fn dcmstring_to_ctbnbdl2(
     doc: &crate::DcMstring,
 ) -> Result<(Vec<u8>, FormatLog)> {
-    doc.validate_for_legacy_write()?;
+    let (dcmm2, log) = crate::dcmstring_to_dcmm2(doc)?;
     let mut out =
-        Vec::with_capacity(CTBNBDL_MAGIC_V2.len().saturating_add(doc.len()));
+        Vec::with_capacity(CTBNBDL_MAGIC_V2.len().saturating_add(dcmm2.len()));
     out.extend_from_slice(&CTBNBDL_MAGIC_V2);
-    out.extend_from_slice(doc.as_bytes());
-    Ok((out, FormatLog::default()))
+    out.extend_from_slice(&dcmm2);
+    Ok((out, log))
 }
 
-/// Converts a `DcMstring` to `.ctbnbdl` version 3 (`CTBNBDL\x03` + `DcMixed2`) bytes.
+/// Converts a `DcMstring` to legacy `.ctbnbdl` version 3 (`CTBNBDL\x03` + `DcMixed2`) bytes.
 pub fn dcmstring_to_ctbnbdl3(
     doc: &crate::DcMstring,
 ) -> Result<(Vec<u8>, FormatLog)> {
-    doc.validate_for_legacy_write()?;
+    let (dcmm2, log) = crate::dcmstring_to_dcmm2(doc)?;
     let mut out =
-        Vec::with_capacity(CTBNBDL_MAGIC_V3.len().saturating_add(doc.len()));
+        Vec::with_capacity(CTBNBDL_MAGIC_V3.len().saturating_add(dcmm2.len()));
     out.extend_from_slice(&CTBNBDL_MAGIC_V3);
+    out.extend_from_slice(&dcmm2);
+    Ok((out, log))
+}
+
+/// Converts a `DcMstring` to `.ctbnbdl` version 4 (`CTBNBDL\x04` + `DcMixed3`) bytes.
+pub fn dcmstring_to_ctbnbdl4(
+    doc: &crate::DcMstring,
+) -> Result<(Vec<u8>, FormatLog)> {
+    let mut out =
+        Vec::with_capacity(CTBNBDL_MAGIC_V4.len().saturating_add(doc.len()));
+    out.extend_from_slice(&CTBNBDL_MAGIC_V4);
     out.extend_from_slice(doc.as_bytes());
     Ok((out, FormatLog::default()))
 }

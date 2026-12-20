@@ -38,7 +38,8 @@ use std::io::{Read, Seek, SeekFrom, Write};
 
 pub const ARCHIVE_MAGIC_V1: &[u8; 8] = b"CTBCSCA\x01";
 pub const ARCHIVE_MAGIC_V2: &[u8; 8] = b"CTBCSCA\x02";
-pub const ARCHIVE_MAGIC: &[u8; 8] = ARCHIVE_MAGIC_V2;
+pub const ARCHIVE_MAGIC_V3: &[u8; 8] = b"CTBCSCA\x03";
+pub const ARCHIVE_MAGIC: &[u8; 8] = ARCHIVE_MAGIC_V3;
 
 pub(crate) fn ensure_clean_metadata(entity: &FileEntity) -> Result<()> {
     entity.check_ok()?;
