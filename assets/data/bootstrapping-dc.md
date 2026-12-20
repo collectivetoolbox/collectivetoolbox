@@ -22,10 +22,10 @@ higher-level compilers. Live files alone need not contain earlier
 revisions required by historical documents.
 
 Even the "Hi" example needs the active graph query program and the
-full compiler bootstrap. Choose an engine with bulk memory and room
-to grow: the bundler (f1683) can use over 100 MiB of linear memory.
-Expect modules with over 500 functions, 1100 globals, 1600 exports
-and 3200 locals in one function. These are examples, not limits.
+full compiler bootstrap. The bundler (f1683) can use over 500 MiB
+of linear memory. Expect modules with over 500 functions, 1100
+globals, 1600 exports and 3200 locals in one function; choose or
+configure a Wasm implementation accordingly.
 
 ## Bytes to characters
 
