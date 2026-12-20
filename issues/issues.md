@@ -273,31 +273,6 @@ Maybe it could print the surrounding area, like Rust does.
 - Direct Rust -> EM3 translation in EM3 (specifically valuable for translating `unsafe` Rust and inline assembly into deterministic, guaranteed-replayable EM3 state transitions -> StageR -> safe Rust / WASM).
 - Opt-in specialized `@EM3Syntax(...)` profiles/extensions lowering into ordinary explicit EM3 Core (such as Lisp/Scheme fluid dynamic bindings & condition/restart handlers, or explicit aspect-oriented decorators/interceptors), keeping the `Flexible` profile low on non-local magic.
 
-10.2 Infinite generic specialization
-
-Monomorphization requires a policy for expanding recursive type arguments.
-
-For example, conceptually:
-em3
-
-fn recurse/<T>(T $value): void {
-    recurse([$value]);
-}
-
-Each specialization requires another:
-Text
-
-T
-T[]
-T[][]
-T[][][]
-...
-
-Even though every individual generic body is straightforward to typecheck, the compiler cannot finish monomorphizing it.
-
-I'd explicitly reject unbounded polymorphic recursion or place a decidable restriction on recursive specialization cycles.
-
-This is particularly relevant to a self-hosted compiler, where compilation itself must remain predictable and replayable.
 10.3 Module-level const should probably require termination
 
 The new distinction between module constants and script-body locals resolves a real issue in the showcase.
