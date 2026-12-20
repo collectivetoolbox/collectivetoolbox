@@ -290,10 +290,17 @@ fn validate_strict_dcmm_header_prefix(
     };
     let valid_uuid = match version {
         DcmmVersionExpectation::Any => {
-            uuid_slice == DCMM_UUID || uuid_slice == DCMM_UUID_V1
+            uuid_slice == ctb_formats_dcstring::DCMM_UUID_V3
+                || uuid_slice == ctb_formats_dcstring::DCMM_UUID_V2
+                || uuid_slice == DCMM_UUID_V1
         }
         DcmmVersionExpectation::V1Only => uuid_slice == DCMM_UUID_V1,
-        DcmmVersionExpectation::V2Only => uuid_slice == DCMM_UUID,
+        DcmmVersionExpectation::V2Only => {
+            uuid_slice == ctb_formats_dcstring::DCMM_UUID_V2
+        }
+        DcmmVersionExpectation::V3Only => {
+            uuid_slice == ctb_formats_dcstring::DCMM_UUID_V3
+        }
     };
     if !valid_uuid {
         let mut found = [0u8; 16];
