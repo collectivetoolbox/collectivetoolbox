@@ -273,32 +273,6 @@ Maybe it could print the surrounding area, like Rust does.
 - Direct Rust -> EM3 translation in EM3 (specifically valuable for translating `unsafe` Rust and inline assembly into deterministic, guaranteed-replayable EM3 state transitions -> StageR -> safe Rust / WASM).
 - Opt-in specialized `@EM3Syntax(...)` profiles/extensions lowering into ordinary explicit EM3 Core (such as Lisp/Scheme fluid dynamic bindings & condition/restart handlers, or explicit aspect-oriented decorators/interceptors), keeping the `Flexible` profile low on non-local magic.
 
-7.5 An important unresolved proper-name issue in reason
-
-You've correctly specified that two people called Ronald are not automatically the same entity.
-
-But this creates a practical question:
-em3
-
-reason {
-    did open noun Bob the door.
-    const Truth $answer = quest did open noun Bob the door par;
-}
-
-Is $answer necessarily Supported?
-
-If both occurrences of noun Bob introduce independent undetermined proper-name descriptions, how do they unify?
-
-Is the question asking:
-
-    Whether someone named Bob opened the door?
-    Whether a particular contextually salient Bob did?
-    Whether the Bob introduced in the first sentence did?
-
-A structural match between the two proper-name descriptions can establish the first interpretation without asserting that all Bobs are identical.
-
-I'd define that distinction precisely, including how repeated definite descriptions such as the door behave.
-
 - there is an unresolved interpretation for assignments:
 em3
 
