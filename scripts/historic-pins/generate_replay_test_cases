@@ -730,8 +730,8 @@ v/l/u8/frameDc203RawBinary l/u8/raw
     concat bufFreeze /hdr } /raw.
 
 v/l/u8/mixBinaryPayloads l/u8/lhs u32/maskAndRot l/u8/rhs
-    const u8/mask conv u8: bitAnd /maskAndRot u32:255.
-    const u32/rot bitAnd shr /maskAndRot u32:8 } u32:7.
+    immu u8/mask conv u8: bitAnd /maskAndRot u32:255.
+    immu u32/rot bitAnd shr /maskAndRot u32:8 } u32:7.
     let buf/u8/outBuf bufNew u8: u64:32.
     let u64/i u64:0.
     while lt /i len /lhs
@@ -745,14 +745,14 @@ v/l/u8/mixBinaryPayloads l/u8/lhs u32/maskAndRot l/u8/rhs
     bufFreeze /outBuf.
 
 pub v/l/u8/step l/u8/input
-    const l/u8/pkt slice /input u64:21 len /input.
-    const u64/lhsLen conv u64: get /pkt u64:0.
-    const u64/lhsEnd add u64:1 /lhsLen.
-    const l/u8/lhs slice /pkt u64:1 /lhsEnd.
-    const u32/mLo conv u32: get /pkt /lhsEnd.
-    const u32/mHi conv u32: get /pkt add /lhsEnd u64:1.
-    const u32/maskAndRot bitOr /mLo shl /mHi u32:8.
-    const l/u8/rhs slice /pkt add /lhsEnd u64:2 } len /pkt.
+    immu l/u8/pkt slice /input u64:21 len /input.
+    immu u64/lhsLen conv u64: get /pkt u64:0.
+    immu u64/lhsEnd add u64:1 /lhsLen.
+    immu l/u8/lhs slice /pkt u64:1 /lhsEnd.
+    immu u32/mLo conv u32: get /pkt /lhsEnd.
+    immu u32/mHi conv u32: get /pkt add /lhsEnd u64:1.
+    immu u32/maskAndRot bitOr /mLo shl /mHi u32:8.
+    immu l/u8/rhs slice /pkt add /lhsEnd u64:2 } len /pkt.
     frameDc203RawBinary mixBinaryPayloads /lhs /maskAndRot /rhs.
 "#;
     let sl3_bin_tokens =
@@ -809,25 +809,25 @@ v/l/u8/frameDc203RawBinary l/u8/raw
     while lt /z u64:16
         bufPush /hdr u8:0.
         set /z wrapAdd /z u64:1.
-    const result/u8/nRes conv u8: len /raw.
+    immu result/u8/nRes conv u8: len /raw.
     : Reason for fallback: test fixture payload is strictly under 255 bytes.
-    const u8/nByte unwrapOr /nRes u8:0.
+    immu u8/nByte unwrapOr /nRes u8:0.
     bufPush /hdr /nByte.
-    const l/u8/hdrBytes bufFreeze /hdr.
+    immu l/u8/hdrBytes bufFreeze /hdr.
     concat /hdrBytes /raw.
 
 v/l/u8/weaveBinaryFrames l/u8/header u64/seed l/u8/body b/appendChecksum
     let buf/u8/outBuf bufNew u8: u64:32.
-    const result/u8/accRes conv u8: bitAnd /seed u64:255.
+    immu result/u8/accRes conv u8: bitAnd /seed u64:255.
     : Reason for fallback: `bitAnd /seed u64:255` is always in `0..=255`.
     let u8/acc unwrapOr /accRes u8:0.
     foreach u8/hb: /header
-        const u8/x bitXor /hb /acc.
+        immu u8/x bitXor /hb /acc.
         bufPush /outBuf /x.
         set /acc bitXor /x u8:165.
     bufPush /outBuf u8:254.
     foreach u8/bb: /body
-        const u8/y bitXor /bb /acc.
+        immu u8/y bitXor /bb /acc.
         bufPush /outBuf /y.
         set /acc rotl /y u32:1.
     if /appendChecksum
@@ -835,28 +835,28 @@ v/l/u8/weaveBinaryFrames l/u8/header u64/seed l/u8/body b/appendChecksum
     bufFreeze /outBuf.
 
 pub v/l/u8/step l/u8/input
-    const l/u8/pkt sliceBytesOrEmpty /input u64:21 len /input.
-    const u8/hdrLenB
+    immu l/u8/pkt sliceBytesOrEmpty /input u64:21 len /input.
+    immu u8/hdrLenB
         match get /pkt u64:0
             case some u8/v: /v.
             case none: u8:0.
-    const u64/hdrLen conv u64: /hdrLenB.
-    const u64/hdrEnd wrapAdd u64:1 /hdrLen.
-    const l/u8/hdr sliceBytesOrEmpty /pkt u64:1 /hdrEnd.
-    const u8/seedB
+    immu u64/hdrLen conv u64: /hdrLenB.
+    immu u64/hdrEnd wrapAdd u64:1 /hdrLen.
+    immu l/u8/hdr sliceBytesOrEmpty /pkt u64:1 /hdrEnd.
+    immu u8/seedB
         match get /pkt /hdrEnd
             case some u8/v: /v.
             case none: u8:0.
-    const u64/flagIdx wrapAdd /hdrEnd u64:1.
-    const u8/flagB
+    immu u64/flagIdx wrapAdd /hdrEnd u64:1.
+    immu u8/flagB
         match get /pkt /flagIdx
             case some u8/v: /v.
             case none: u8:0.
-    const u64/bodyStart wrapAdd /hdrEnd u64:2.
-    const l/u8/body sliceBytesOrEmpty /pkt /bodyStart len /pkt.
-    const u64/seedU64 conv u64: /seedB.
-    const b/wantCsum ne /flagB u8:0.
-    const l/u8/woven weaveBinaryFrames /hdr /seedU64 /body /wantCsum.
+    immu u64/bodyStart wrapAdd /hdrEnd u64:2.
+    immu l/u8/body sliceBytesOrEmpty /pkt /bodyStart len /pkt.
+    immu u64/seedU64 conv u64: /seedB.
+    immu b/wantCsum ne /flagB u8:0.
+    immu l/u8/woven weaveBinaryFrames /hdr /seedU64 /body /wantCsum.
     frameDc203RawBinary /woven.
 "#;
     let sr3_bin_tokens =
@@ -908,16 +908,16 @@ struct recordSpec: batchId/batch l/u8/label u32/weight.
 enum summaryOp: :plain u32/scaled.
 
 v/b/canAddU32 u32/a u32/b
-    const u32/headroom wrapSub u32:4294967295 /b.
+    immu u32/headroom wrapSub u32:4294967295 /b.
     le /a /headroom.
 
 v/result/u32/scoreRecord recordSpec/rec summaryOp/op
-    const batchId/bTag field /rec batch:.
-    const u32/idVal unwrap /bTag.
-    const u32/wVal field /rec weight:.
-    const b/okAdd canAddU32 /idVal /wVal.
+    immu batchId/bTag field /rec batch:.
+    immu u32/idVal unwrap /bTag.
+    immu u32/wVal field /rec weight:.
+    immu b/okAdd canAddU32 /idVal /wVal.
     if not /okAdd } return mul u32:0 u32:0.
-    const u32/base add? /idVal /wVal.
+    immu u32/base add? /idVal /wVal.
     match /op
         case plain: result/u32:ok /base.
         case scaled u32/factor: mul /base /factor.
@@ -927,20 +927,20 @@ v/l/u8/formatHexU32 u32/val
     let u32/remVal /val.
     let buf/u8/rev bufNew u8: u64:12.
     while gt /remVal u32:0
-        const u32/nib bitAnd /remVal u32:15.
-        const u32/ascii
+        immu u32/nib bitAnd /remVal u32:15.
+        immu u32/ascii
             if lt /nib u32:10
                 wrapAdd u32:48 /nib.
             else
                 wrapAdd u32:87 /nib.
-        const result/u8/chRes conv u8: /ascii.
+        immu result/u8/chRes conv u8: /ascii.
         : Reason for fallback: hex nibble ASCII code is always in `48..=102`.
-        const u8/ch unwrapOr /chRes u8:48.
+        immu u8/ch unwrapOr /chRes u8:48.
         bufPush /rev /ch.
-        const result/u32/shRes shr /remVal u32:4.
+        immu result/u32/shRes shr /remVal u32:4.
         : Reason for fallback: shift count `4 < 32` is always valid for `u32`.
         set /remVal unwrapOr /shRes u32:0.
-    const l/u8/revFrozen bufFreeze /rev.
+    immu l/u8/revFrozen bufFreeze /rev.
     let buf/u8/fwd bufNew u8: len /revFrozen.
     let u64/k len /revFrozen.
     while gt /k u64:0
@@ -951,32 +951,32 @@ v/l/u8/formatHexU32 u32/val
     bufFreeze /fwd.
 
 pub v/l/u8/step l/u8/input
-    const l/l/u8/items explode b"," /input.
+    immu l/l/u8/items explode b"," /input.
     let buf/l/u8/rendered bufNew l/u8: len /items.
     let u32/idx u32:1.
     foreach l/u8/item: /items
-        const result/u32/lenRes conv u32: len /item.
+        immu result/u32/lenRes conv u32: len /item.
         : Reason for fallback: test input tokens are short ASCII labels.
-        const u32/itemLen unwrapOr /lenRes u32:0.
-        const u32/batchRaw wrapMul /idx u32:10.
-        const batchId/bId wrap batchId: /batchRaw.
-        const recordSpec/rec
+        immu u32/itemLen unwrapOr /lenRes u32:0.
+        immu u32/batchRaw wrapMul /idx u32:10.
+        immu batchId/bId wrap batchId: /batchRaw.
+        immu recordSpec/rec
             structNew recordSpec:
                 batch: /bId
                 label: /item
                 weight: /itemLen
             }.
-        const result/u32/scRes scoreRecord /rec summaryOp:scaled u32:3.
+        immu result/u32/scRes scoreRecord /rec summaryOp:scaled u32:3.
         : Reason for fallback: small fixture score cannot overflow `u32`.
-        const u32/sc unwrapOr /scRes u32:0.
-        const l/u8/scStr formatHexU32 /sc.
-        const l/u8/rhs concat b"=" /scStr.
-        const l/u8/lbl field /rec label:.
-        const l/u8/entry concat /lbl /rhs.
+        immu u32/sc unwrapOr /scRes u32:0.
+        immu l/u8/scStr formatHexU32 /sc.
+        immu l/u8/rhs concat b"=" /scStr.
+        immu l/u8/lbl field /rec label:.
+        immu l/u8/entry concat /lbl /rhs.
         bufPush /rendered /entry.
         set /idx wrapAdd /idx u32:1.
-    const l/l/u8/doneList bufFreeze /rendered.
-    const l/u8/joined implode b";" /doneList.
+    immu l/l/u8/doneList bufFreeze /rendered.
+    immu l/u8/joined implode b";" /doneList.
     concat b"batch:" /joined.
 "#;
     let _ =
