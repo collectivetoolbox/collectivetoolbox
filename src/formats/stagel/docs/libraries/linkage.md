@@ -34,7 +34,7 @@ struct MatchCandidate/<L, R> {
     Evidence[] $conflicting;
 }
 ```
-- Supports deterministic `OneToOne` (bipartite maximum-weight assignment), `ManyToOne`, and threshold-banded routing (`AutoConfirm`, `HumanReview`, `AutoReject`), rendering `HumanReview` candidates directly as interactive workspace cards displaying supporting and conflicting field evidence side by side.
+- Supports deterministic `OneToOne` (bipartite maximum-weight assignment), `ManyToOne`, and threshold-banded routing (`routeCandidates(..., autoConfirmAt: ..., reviewAt: ...)` -> `LinkRouting/<L, R> { ConfirmedMatch/<L, R>[] $confirmed; MatchCandidate/<L, R>[] $humanReview; L[] $unmatchedLeft; R[] $unmatchedRight; }`, where each `ConfirmedMatch/<L, R> { L $left; R $right; MatchScore $score; }` pairs both source and target domain identities explicitly so downstream updates target `$match.right`), rendering `HumanReview` candidates directly as interactive workspace cards displaying supporting and conflicting field evidence side by side.
 
 ## 3. Non-Transitivity & Reversible Append-Only Entity Merges
 1. **Probable similarity is never implicitly transitive**: `A` probably matching `B` and `B` probably matching `C` never automatically merges `A` and `C`; multi-record clusters surface conflicting pairwise edges explicitly for review.

@@ -276,44 +276,6 @@ Maybe it could print the surrounding area, like Rust does.
 11. Enterprise programming: excellent abstractions, but several fixture footguns
 
 This is worth examining closely because example programs often become the de facto language tutorial.
-11.2 Linkage and reconciliation use different identities
-
-The migration matches customers by fuzzy evidence:
-em3
-
-CustomerEntityLink.scoreAll(&validRows, &erpRows)
-
-but reconciles by:
-em3
-
-key: "id"
-
-and updates via:
-em3
-
-Update::fromPatch(
-    &inc.id,
-    buildBalanceUpdatePatch(&inc)
-)
-
-Suppose a legacy customer has ID 123, the equivalent ERP customer has ID 456, and linkage confidently establishes that they are the same customer.
-
-The current logic appears capable of:
-
-    Reporting 123 as a new customer.
-    Reporting 456 as missing.
-    Preparing an insert for 123.
-    Preparing an update using 123 rather than the confirmed ERP target.
-
-I'd make the confirmed match itself carry both authoritative identities and require updates to target its right-hand entity explicitly.
-
-This is an excellent example of where brand types could prevent real-world data corruption:
-em3
-
-brand LegacyCustomerNumber = pic"X(10)";
-brand ErpCustomerNumber = pic"X(10)";
-
-Even when two systems use the same apparent identifier format, their identity domains may differ.
 11.3 Missing addresses can overwrite real addresses
 
 The validation function currently contains:

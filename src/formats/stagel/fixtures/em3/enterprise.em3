@@ -60,8 +60,13 @@ use std/validate:
     FieldPath, ImportIssue, IssueCode, NonEmpty, Severity, SourceLocation,
     Validation;
 
-// Non-numeric fixed-width customer account code preserving leading zeros.
-brand CustomerNumber = pic"X(10)" deriving (Eq, Ord)
+// Legacy source-system customer code (`pic"X(10)"`); separate nominal `brand`
+// prevents accidentally passing a legacy ID where an ERP ID is required.
+brand LegacyCustomerNumber = pic"X(10)" deriving (Eq, Ord)
+    where rx { ^ <[A..Z 0..9 -]>+ ' '* $ };
+
+// Authoritative ERP customer account code (`pic"X(10)"`).
+brand ErpCustomerNumber = pic"X(10)" deriving (Eq, Ord)
     where rx { ^ <[A..Z 0..9 -]>+ ' '* $ };
 
 // Non-numeric fixed-width postal code preserving alphanumeric formatting.
@@ -104,7 +109,7 @@ struct RawLegacyCustomerRow {
 // `FieldPresence` (`Unknown` vs. `NotApplicable`), and `ExternalValue`.
 struct ValidatedCustomer {
     Node $sourceRowNode;
-    CustomerNumber $id;
+    LegacyCustomerNumber $legacyId;
     s $name;
     s $normalizedName;
     s $address;
@@ -121,7 +126,7 @@ struct ValidatedCustomer {
 // Authoritative ERP ledger customer snapshot used for joins & reconciliation.
 struct ErpCustomerLedgerRow {
     Node $entityNode;
-    CustomerNumber $id;
+    ErpCustomerNumber $id;
     s $name;
     s $address;
     PostalCode $postcode;
@@ -131,10 +136,16 @@ struct ErpCustomerLedgerRow {
     bool $isPreferred;
 }
 
+// Explicit identity crosswalk pairing linked legacy and ERP customer IDs.
+struct CustomerIdCrosswalkRow {
+    LegacyCustomerNumber $legacyId;
+    ErpCustomerNumber $erpId;
+}
+
 // Reconciled exception row fed into the control-break exception `report`.
 struct ReconciledExceptionRow {
     RegionCode $region;
-    CustomerNumber $id;
+    ErpCustomerNumber $id;
     s $customerName;
     Usd $erpBalance;
     Usd $legacyBalance;
@@ -188,18 +199,21 @@ link CustomerEntityLink over ValidatedCustomer, ErpCustomerLedgerRow {
     }
 }
 
-// Declarative schema `mapping` from validated legacy import rows onto ERP
-// ledger rows (statically checking required target fields and types).
-mapping ValidatedCustomer to ErpCustomerLedgerRow {
-    entityNode  = $source.sourceRowNode;
-    id          = $source.id;
-    name        = $source.name;
-    address     = $source.address;
-    postcode    = $source.postcode;
-    region      = $source.region;
-    taxId       = $source.taxId;
-    erpBalance  = $source.legacyBalance;
-    isPreferred = false;
+// Declarative schema `mapping` from confirmed `(ValidatedCustomer, ERP)`
+// matches onto ERP ledger rows, preserving the authoritative ERP `entityNode`,
+// `ErpCustomerNumber`, and `isPreferred` tier from `$source.right`.
+mapping ConfirmedMatch/<ValidatedCustomer, ErpCustomerLedgerRow>
+    to ErpCustomerLedgerRow
+{
+    entityNode  = $source.right.entityNode;
+    id          = $source.right.id;
+    name        = $source.left.name;
+    address     = $source.left.address;
+    postcode    = $source.left.postcode;
+    region      = $source.left.region;
+    taxId       = $source.left.taxId;
+    erpBalance  = $source.left.legacyBalance;
+    isPreferred = $source.right.isPreferred;
 }
 
 // Streaming control-break exception `report` accumulating totals in a widened
@@ -271,14 +285,14 @@ fn makeRowIssue(
     );
 }
 
-// Validates a mandatory fixed-width `CustomerNumber` cell without truncating.
-fn parseCustomerNumberCell(
+// Validates a mandatory fixed-width `LegacyCustomerNumber` cell.
+fn parseLegacyCustomerNumberCell(
     Node $doc,
     u64 $rowIdx,
     Cell/<s> &cell
-): result/<CustomerNumber, ImportIssue> {
+): result/<LegacyCustomerNumber, ImportIssue> {
     return match (&cell) {
-        Cell::Value($raw) => match ($raw.to/<CustomerNumber>()) {
+        Cell::Value($raw) => match ($raw.to/<LegacyCustomerNumber>()) {
             ok($id) => ok($id),
             err(_) => err(makeRowIssue(
                 $doc,
@@ -512,7 +526,11 @@ fn validateLegacyCustomerRow(
         );
         ValidatedCustomer(
             sourceRowNode: $rowNode,
-            id: parseCustomerNumberCell($doc, $idx, &raw.accountNo),
+            legacyId: parseLegacyCustomerNumberCell(
+                $doc,
+                $idx,
+                &raw.accountNo
+            ),
             name: parseCustomerNameCell($doc, $idx, &raw.displayName),
             normalizedName: ok($preNormName),
             address: ok($normAddr),
@@ -602,6 +620,25 @@ fn buildBalanceUpdatePatch(
     );
 }
 
+// Explicit cross-domain onboarding ID minting for unmatched legacy customers.
+fn mintOnboardingErpRow(
+    ValidatedCustomer &newCust
+): ErpCustomerLedgerRow throws error halts {
+    immu ErpCustomerNumber $mintedId =
+        (&newCust.legacyId.to/<s>()).to/<ErpCustomerNumber>()?;
+    return ErpCustomerLedgerRow(
+        entityNode: &newCust.sourceRowNode,
+        id: $mintedId,
+        name: &newCust.name.copy(),
+        address: &newCust.address.copy(),
+        postcode: &newCust.postcode,
+        region: &newCust.region,
+        taxId: &newCust.taxId.copy(),
+        erpBalance: &newCust.legacyBalance,
+        isPreferred: false
+    );
+}
+
 // Executes the pure 10-step dry-run migration plan over raw derived rows and
 // committed ERP customer entities without mutating graph state until approved.
 fn planCustomerMigration(
@@ -629,14 +666,9 @@ fn planCustomerMigration(
 
     immu Table/<ValidatedCustomer> $incomingTbl = Table::fromRows($validRows);
     immu Table/<ValidatedCustomer> $dupIncoming =
-        $incomingTbl.duplicatesBy("id");
+        $incomingTbl.duplicatesBy("legacyId");
     immu UniqueBy/<ErpCustomerLedgerRow, "id"> $uniqueErp =
         Table::fromRows(&erpRows.copy()).assertUniqueBy("id")?;
-    immu _ = $incomingTbl.leftJoin(
-        &uniqueErp,
-        on: "id",
-        cardinality: JoinCardinality::ManyToOne
-    )?;
 
     immu LinkRouting/<ValidatedCustomer, ErpCustomerLedgerRow> $routed =
         routeCandidates(
@@ -645,20 +677,38 @@ fn planCustomerMigration(
             reviewAt: MatchScore(45)
         );
 
+    immu UniqueBy/<CustomerIdCrosswalkRow, "legacyId"> $crosswalk =
+        Table::fromRows(
+            l/ from foreach (&routed.confirmed as &m) {
+                yield CustomerIdCrosswalkRow(
+                    legacyId: &m.left.legacyId,
+                    erpId: &m.right.id
+                );
+            }
+        ).assertUniqueBy("legacyId")?;
+    immu _ = $incomingTbl.leftJoin(
+        &crosswalk,
+        on: "legacyId",
+        cardinality: JoinCardinality::ManyToOne
+    )?;
+
     const ComparisonPolicy $balancePolicy = ComparisonPolicy::strict()
         .ignoreTrailingPadding()
         .ignoreCaseOn(["name", "address"])
         .omitFields(["entityNode", "isPreferred"]);
-    immu Table/<ErpCustomerLedgerRow> $mappedIncoming = Table::fromRows(
-        l/ from foreach (&validRows as &c) {
-            yield ValidatedCustomer::mapTo/<ErpCustomerLedgerRow>(&c);
+    immu Table/<ErpCustomerLedgerRow> $mappedMatched = Table::fromRows(
+        l/ from foreach (&routed.confirmed as &m) {
+            yield ConfirmedMatch/<
+                ValidatedCustomer,
+                ErpCustomerLedgerRow
+            >::mapTo/<ErpCustomerLedgerRow>(&m);
         }
     );
     immu Table/<ErpCustomerLedgerRow> $erpBaseTbl = $uniqueErp.asTable();
-    immu Difference/<CustomerNumber, ErpCustomerLedgerRow>[] $diffs =
+    immu Difference/<ErpCustomerNumber, ErpCustomerLedgerRow>[] $diffs =
         reconcile(
             &erpBaseTbl,
-            &mappedIncoming,
+            &mappedMatched,
             key: "id",
             policy: &balancePolicy
         )?;
@@ -670,7 +720,7 @@ fn planCustomerMigration(
 
     foreach (&dupIncoming.rows() as &dup) {
         (&mut conflicts).push(
-            Conflict::duplicateIncomingKey(&dup.sourceRowNode, "id")
+            Conflict::duplicateIncomingKey(&dup.sourceRowNode, "legacyId")
         );
     }
 
@@ -687,17 +737,13 @@ fn planCustomerMigration(
                     findingSummary: "Missing from legacy export"
                 ));
             },
-            Difference::OnlyRight($id, $newCust) => {
-                (&mut inserts).push($newCust);
-                (&mut exceptions).push(ReconciledExceptionRow(
-                    region: $newCust.region,
-                    id: $id,
-                    customerName: $newCust.name,
-                    erpBalance: Usd(0.00d),
-                    legacyBalance: $newCust.erpBalance,
-                    variance: Usd(0.00d) -? $newCust.erpBalance,
-                    findingSummary: "New customer pending onboarding"
-                ));
+            Difference::OnlyRight($id, $unexpectedRight) => {
+                (&mut conflicts).push(
+                    Conflict::unexpectedTargetKey(
+                        &$unexpectedRight.entityNode,
+                        "id"
+                    )
+                );
             },
             Difference::Changed($id, $erpCur, $legMapped, $fieldDiffs) => {
                 immu Usd $delta = $erpCur.erpBalance -? $legMapped.erpBalance;
@@ -715,13 +761,25 @@ fn planCustomerMigration(
         }
     }
 
-    foreach (&validRows as &inc) {
-        if (&routed.hasConfirmedMatch(&inc.id)) {
-            (&mut updates).push(Update::fromPatch(
-                &inc.id,
-                buildBalanceUpdatePatch(&inc)
-            ));
-        }
+    foreach (&routed.unmatchedLeft as &unmatched) {
+        immu ErpCustomerLedgerRow $newCust = mintOnboardingErpRow(&unmatched)?;
+        (&mut inserts).push($newCust.copy());
+        (&mut exceptions).push(ReconciledExceptionRow(
+            region: $newCust.region,
+            id: $newCust.id,
+            customerName: $newCust.name,
+            erpBalance: Usd(0.00d),
+            legacyBalance: $newCust.erpBalance,
+            variance: Usd(0.00d) -? $newCust.erpBalance,
+            findingSummary: "New customer pending onboarding"
+        ));
+    }
+
+    foreach (&routed.confirmed as &m) {
+        (&mut updates).push(Update::fromPatch(
+            &m.right.id,
+            buildBalanceUpdatePatch(&m.left)
+        ));
     }
 
     immu SortedBy/<ReconciledExceptionRow, ("region", "id")> $sortedEx =
@@ -829,7 +887,10 @@ test enterpriseWorkflow {
     match (validateLegacyCustomerRow($mockDoc, &goodRow)) {
         Validation::Invalid(_) => fault,
         Validation::Valid($cust) => {
-            assertEq($cust.id, "00042-A   ".to/<CustomerNumber>()?);
+            assertEq(
+                $cust.legacyId,
+                "00042-A   ".to/<LegacyCustomerNumber>()?
+            );
             assertEq(
                 $cust.status,
                 ExternalValue::Unknown("FUTURE_ERP_V9_STATE")
