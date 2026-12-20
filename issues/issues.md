@@ -273,31 +273,6 @@ Maybe it could print the surrounding area, like Rust does.
 - Direct Rust -> EM3 translation in EM3 (specifically valuable for translating `unsafe` Rust and inline assembly into deterministic, guaranteed-replayable EM3 state transitions -> StageR -> safe Rust / WASM).
 - Opt-in specialized `@EM3Syntax(...)` profiles/extensions lowering into ordinary explicit EM3 Core (such as Lisp/Scheme fluid dynamic bindings & condition/restart handlers, or explicit aspect-oriented decorators/interceptors), keeping the `Flexible` profile low on non-local magic.
 
-One likely spoken-fixture inconsistency
-
-In speakable.em3:
-Text
-
-errdefer do
-    callon var w abort par stop
-end
-
-and:
-Text
-
-call swapentryfirsttwo mutfield mut sample counts stop
-
-appear to use different closing conventions for otherwise outermost calls.
-
-Likewise, the natural-language specification illustrates active invocation with:
-Text
-
-call logout par.
-
-while the outermost statement rule generally says that stop or . closes the outermost call.
-
-Is an explicit par permitted redundantly on an outermost call? If so, specify it. If not, some examples appear to need adjustment.
-
 streaming_resilience.em3 still has a record-length bug
 
 This code:
