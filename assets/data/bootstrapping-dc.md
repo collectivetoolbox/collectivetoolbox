@@ -69,9 +69,21 @@ of file:
     node    = 617 ID body 618 [1941 390 f487 number 391]
 
 `content` is either a `node` or one or more nested `section`s
-(ignoring `l10` between sections). ID is one character. In the body,
-255 quotes the next 255 or 618. Stop only at an unquoted 618 outside
-binary frames. The optional time is nanoseconds since the Unix epoch.
+(ignoring `l10` between sections). ID is one character. Read the
+body left to right, applying these rules once, in order:
+
+- On 255, consume the next character (must be 255 or 618) and
+  append only that character. Do not interpret it again.
+- On 618, end the body.
+- On 203 (`f4 90 83 8b`), peek at the next raw byte. If it is
+  0 through 4, read a binary frame as below. Otherwise append 203
+  and leave the next byte unread.
+- Append any other character unchanged.
+
+Thus `255 255 203 299` gives `255 203 299`, not a frame: the next
+byte after 203 is `f4`. The optional time is nanoseconds since the
+Unix epoch.
+
 Each `digest` (and `prev-digest`) is a type 2 frame with metadata
 `f245` and 32 payload bytes: `digest` is the SHA-256 of the original
 bytes between its matching 543 and 544, excluding both delimiters
@@ -82,13 +94,9 @@ node's original digests, so gaps occur where inactive nodes were
 omitted. Index bodies by ID across files; gaps are normal. Use the
 watermark as HEAD, or the greatest ID if absent.
 
-After `203` (`f4 90 83 8b`), peek at the next raw byte. Only 0, 2
-or 3 (also legacy 1 or 4) starts a binary frame. Otherwise keep 203
-and leave the next byte unread. Thus `255 255 203 299` in a body
-decodes to `255 203 299`: the first 255 quotes only the second.
-
-Read the type byte, then the payload byte count. Counts are 16-byte
-big-endian unsigned integers. Before the payload read: type 0 or 1,
+For a frame, read the type byte after 203, then the payload byte
+count. Counts are unsigned 16-byte big-endian integers.
+Before the payload read: type 0 or 1,
 nothing; type 2, metadata byte count then that many DcTF bytes;
 type 3 or 4, 32 bytes of payload SHA-256. Consume exactly the
 payload length. For graph bodies and pure DcTF transport replace
