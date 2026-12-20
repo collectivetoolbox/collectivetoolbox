@@ -723,8 +723,11 @@ int host_ensure_active_query(dc_host_t *h) {
                                      compiled_cps.len > 20 ? 20 : compiled_cps.len, stderr);
                         fprintf(stderr, "\n");
                     }
-                    dc_assemble_wasm(compiled_cps.data, compiled_cps.len, &stage_in[ri],
-                                     &has_yield, &b_end, h->verbose);
+                    {
+                        unsigned long stage_end = 32UL;
+                        dc_assemble_wasm(compiled_cps.data, compiled_cps.len, &stage_in[ri],
+                                         &has_yield, &stage_end, h->verbose);
+                    }
                 }
             }
         }
