@@ -19,9 +19,13 @@ with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 //! Build-time code generator for `src/formats/dcdata/dc.generated.rs`,
 //! `src/formats/dcdata/data-src/stage_1_impls/std/dc.generated.sl3`,
-//! `src/formats/dcdata/data-src/stage_1_impls/std/format.generated.sl3`, and
+//! `src/formats/dcdata/data-src/stage_1_impls/std/format.generated.sl3`,
+//! `src/formats/dcdata/data-src/stage_1_impls/std/wasm.generated.sl3`, and
 //! `src/formats/dcdata/syntax/role.generated.rs` from the system graph in
 //! `assets/data/graph/`.
+
+mod wasm_stagel;
+pub use wasm_stagel::*;
 
 use crate::ctbnbdl::CtbnbdlFramingDcs;
 use crate::global_graph_layout::FORMAT_REGION_START;
@@ -1750,6 +1754,59 @@ mod tests {
             generate_stagel_dc_code(&graph_dir).unwrap(),
             generate_stagel_dc_code_with_pending_csv(&graph_dir).unwrap(),
             "Dc codegen with and without pending CSV overlay must be identical when CSVs and graph match"
+        );
+    }
+
+    #[test]
+    fn test_generate_stagel_wasm_code_succeeds_and_wraps_70_cols() {
+        let index = shared_test_graph_index();
+        let records = collect_wasm_const_records(index).unwrap();
+        assert_eq!(records.len(), 502);
+        let code = generate_stagel_wasm_code_from_index(index).unwrap();
+        assert!(code.contains("ns std/wasm.\n"));
+        assert!(code.contains("use std/dc_val: dcVal }.\n"));
+        assert!(
+            code.contains(
+                "pub dcVal/wasmUnreachable\n    structNew dcVal: u64:1114759 u64:0 }.\n"
+            )
+            || code.contains(
+                "pub dcVal/wasmUnreachable structNew dcVal: u64:1114759 u64:0 }.\n"
+            )
+        );
+        assert!(
+            code.contains(
+                "pub dcVal/wasmI32Load8U\n    structNew dcVal: u64:1114804 u64:0 }.\n"
+            )
+            || code.contains(
+                "pub dcVal/wasmI32Load8U structNew dcVal: u64:1114804 u64:0 }.\n"
+            )
+        );
+        assert!(
+            code.contains(
+                "pub dcVal/wasmI32Const structNew dcVal: u64:1114824 u64:0 }.\n"
+            )
+        );
+        for (line_idx, line) in code.lines().enumerate() {
+            assert!(
+                line.chars().count() <= 70,
+                "Generated wasm.generated.sl3 line {} exceeds 70 cols ({}): {line}",
+                line_idx + 1,
+                line.chars().count()
+            );
+            if !line.starts_with(':') && !line.starts_with("use ") {
+                assert!(
+                    !line.contains('_'),
+                    "Non-comment line {} contains underscore: {line}",
+                    line_idx + 1
+                );
+            }
+        }
+        let repo_root = crate::find_repository_root().unwrap();
+        let graph_dir = repo_root.join("assets").join("data").join("graph");
+        assert_eq!(
+            generate_stagel_wasm_code(&graph_dir).unwrap(),
+            generate_stagel_wasm_code_with_pending_csv(&graph_dir).unwrap(),
+            "WASM codegen with and without pending CSV overlay must be identical when CSVs and graph match"
         );
     }
 

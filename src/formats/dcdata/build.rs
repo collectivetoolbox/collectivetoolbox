@@ -33,6 +33,7 @@ fn main() -> Result<()> {
     println!("cargo:rerun-if-changed=data-src/stage_1_impls/std/dc_val.sl3");
     println!("cargo:rerun-if-changed=data-src/stage_1_impls/std/dc.generated.sl3");
     println!("cargo:rerun-if-changed=data-src/stage_1_impls/std/format.generated.sl3");
+    println!("cargo:rerun-if-changed=data-src/stage_1_impls/std/wasm.generated.sl3");
     println!("cargo:rerun-if-changed=syntax/role.generated.rs");
 
     let repo_root = ctb_build_support::find_repository_root()?;
@@ -63,6 +64,17 @@ fn main() -> Result<()> {
             .is_empty()
     {
         ctb_build_support::dc_codegen::generate_stagel_format_file_from_index(
+            &repo_root, &index,
+        )?;
+    }
+    let wasm_sl3_path = repo_root
+        .join("src/formats/dcdata/data-src/stage_1_impls/std/wasm.generated.sl3");
+    if !wasm_sl3_path.exists()
+        || !index
+            .stagel_namespace_export_ids(&["std", "wasm"])?
+            .is_empty()
+    {
+        ctb_build_support::dc_codegen::generate_stagel_wasm_file_from_index(
             &repo_root, &index,
         )?;
     }
