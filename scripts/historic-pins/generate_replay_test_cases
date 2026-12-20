@@ -250,7 +250,8 @@ prepare_clone_at_commit() {
 
     local src_guix_dir="${REPO_ROOT}/vendor/v86_images/guix"
     local dst_guix_dir="${CLONE_DIR}/vendor/v86_images/guix"
-    if [ -d "$dst_guix_dir" ]; then
+    if [ -d "$src_guix_dir" ]; then
+        mkdir -p "$dst_guix_dir"
         if [ -e "${src_guix_dir}/guix-fs.json" ] && [ ! -e "${dst_guix_dir}/guix-fs.json" ] && [ ! -L "${dst_guix_dir}/guix-fs.json" ]; then
             ln -s "${src_guix_dir}/guix-fs.json" "${dst_guix_dir}/guix-fs.json"
         fi

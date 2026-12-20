@@ -1272,11 +1272,12 @@ fn prepare_runtime_assets(
     let guix_fs_json = v86_images_vendor.join("guix/guix-fs.json");
     let guix_initrd = project_root.join("built/guix_posix_initrd.cpio.gz");
 
+    let skip_v86_rsrc = std::env::var_os("CTB_SKIP_V86_RSRC").is_some();
     let rebuild_requested = std::env::var("REBUILD_V86_IMAGES")
         .map(|v| v == "1" || v == "true")
         .unwrap_or(false);
 
-    if !guix_fs_json.is_file() || rebuild_requested {
+    if !skip_v86_rsrc && (!guix_fs_json.is_file() || rebuild_requested) {
         let script = project_root.join("scripts/guix/build-v86-guix-image.sh");
         if script.is_file() {
             println!("cargo:warning=Building Guix v86 OS image...");
@@ -1357,7 +1358,6 @@ fn prepare_runtime_assets(
             is_any_file_newer(&v86_images_vendor, t).unwrap_or(true)
         });
 
-    let skip_v86_rsrc = std::env::var_os("CTB_SKIP_V86_RSRC").is_some();
     if !skip_v86_rsrc
         && (rsrc_out_of_date || rebuild_requested)
         && v86_images_vendor.is_dir()
