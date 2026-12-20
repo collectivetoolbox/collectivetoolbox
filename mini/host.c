@@ -159,6 +159,13 @@ static int is_error_frame(const cp_t *cps, size_t len) {
     return 0;
 }
 
+static int host_run_wasm_module(dc_host_t *h,
+                                const char *label,
+                                wasm_module *mod,
+                                unsigned long data_end,
+                                const unsigned char *in_bytes, size_t in_len,
+                                bytebuf_t *out_bytes);
+
 static int service_request(dc_host_t *h,
                            const unsigned char *req_bytes, size_t req_len,
                            bytebuf_t *reply_bytes) {
@@ -273,9 +280,8 @@ static int service_request(dc_host_t *h,
         if (h->no_active_query) {
             fprintf(stderr, "host error: 1939 requested but --no-active-query set\n");
         } else if (host_ensure_active_query(h) == 0) {
-            rc = host_run_wasm_binary(h, "1939-query",
-                                      h->active_query_wasm.data,
-                                      h->active_query_wasm.len,
+            rc = host_run_wasm_module(h, "1939-query",
+                                      (wasm_module *)h->active_query_mod,
                                       256UL,
                                       req_bytes, req_len,
                                       reply_bytes);
@@ -386,15 +392,16 @@ void host_init(dc_host_t *h, const graph_t *g) {
 void host_free(dc_host_t *h) {
     bb_free(&h->default_answer);
     bb_free(&h->active_query_wasm);
+    free(h->active_query_mod);
+    h->active_query_mod = NULL;
 }
 
-int host_run_wasm_binary(dc_host_t *h,
-                         const char *label,
-                         const unsigned char *wasm_bytes, size_t wasm_len,
-                         unsigned long data_end,
-                         const unsigned char *in_bytes, size_t in_len,
-                         bytebuf_t *out_bytes) {
-    wasm_module *mod;
+static int host_run_wasm_module(dc_host_t *h,
+                                const char *label,
+                                wasm_module *mod,
+                                unsigned long data_end,
+                                const unsigned char *in_bytes, size_t in_len,
+                                bytebuf_t *out_bytes) {
     wasm_instance *inst;
     wasm_err err;
     int step_fn;
@@ -410,19 +417,8 @@ int host_run_wasm_binary(dc_host_t *h,
         return -1;
     }
 
-    mod = (wasm_module *)calloc(1, sizeof(wasm_module));
     inst = (wasm_instance *)calloc(1, sizeof(wasm_instance));
-    if (!mod || !inst) {
-        free(mod);
-        free(inst);
-        return -1;
-    }
-
-    err = wasm_module_load(mod, wasm_bytes, wasm_len);
-    if (err != wasm_ok) {
-        fprintf(stderr, "host error: wasm_module_load failed (%d) for %s\n", (int)err, label);
-        free(inst);
-        free(mod);
+    if (!inst) {
         return -1;
     }
 
@@ -433,7 +429,6 @@ int host_run_wasm_binary(dc_host_t *h,
         fprintf(stderr, "host error: wasm_instance_init failed (%d) for %s\n", (int)err, label);
         wasm_instance_free(inst);
         free(inst);
-        free(mod);
         return -1;
     }
 
@@ -442,7 +437,6 @@ int host_run_wasm_binary(dc_host_t *h,
         fprintf(stderr, "host error: module %s does not export step()\n", label);
         wasm_instance_free(inst);
         free(inst);
-        free(mod);
         return -1;
     }
 
@@ -464,7 +458,6 @@ int host_run_wasm_binary(dc_host_t *h,
     if (ensure_mem(inst, out_ptr + reserve) != 0) {
         wasm_instance_free(inst);
         free(inst);
-        free(mod);
         return -1;
     }
     if (in_len > 0) {
@@ -564,6 +557,30 @@ int host_run_wasm_binary(dc_host_t *h,
     g_ctx = saved_ctx;
     wasm_instance_free(inst);
     free(inst);
+    return rc;
+}
+
+int host_run_wasm_binary(dc_host_t *h,
+                         const char *label,
+                         const unsigned char *wasm_bytes, size_t wasm_len,
+                         unsigned long data_end,
+                         const unsigned char *in_bytes, size_t in_len,
+                         bytebuf_t *out_bytes) {
+    wasm_module *mod;
+    wasm_err err;
+    int rc;
+
+    mod = (wasm_module *)calloc(1, sizeof(wasm_module));
+    if (!mod) return -1;
+
+    err = wasm_module_load(mod, wasm_bytes, wasm_len);
+    if (err != wasm_ok) {
+        fprintf(stderr, "host error: wasm_module_load failed (%d) for %s\n", (int)err, label);
+        free(mod);
+        return -1;
+    }
+
+    rc = host_run_wasm_module(h, label, mod, data_end, in_bytes, in_len, out_bytes);
     free(mod);
     return rc;
 }
@@ -766,6 +783,19 @@ int host_ensure_active_query(dc_host_t *h) {
     if (dctf_decode_all(next.data, next.len, &qsrc) != 0) goto done;
     if (dc_assemble_wasm(qsrc.data, qsrc.len, &h->active_query_wasm,
                          &has_yield, &b_end, h->verbose) != 0) goto done;
+
+    {
+        wasm_module *aq_mod;
+        aq_mod = (wasm_module *)calloc(1, sizeof(wasm_module));
+        if (!aq_mod) goto done;
+        if (wasm_module_load(aq_mod, h->active_query_wasm.data,
+                             h->active_query_wasm.len) != wasm_ok) {
+            free(aq_mod);
+            goto done;
+        }
+        free(h->active_query_mod);
+        h->active_query_mod = aq_mod;
+    }
 
     h->active_query_ready = 1;
     rc = 0;

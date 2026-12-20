@@ -41,8 +41,9 @@ typedef struct {
     const char *dump_kernel_wasm;
     const char *dump_doc_wasm;
 
-    /* Cached 1939 active query program Wasm binary */
+    /* Cached 1939 active query program Wasm binary and parsed module */
     bytebuf_t active_query_wasm;
+    void *active_query_mod;
     int active_query_ready;
     int active_query_failed;
     int building_active_query;
