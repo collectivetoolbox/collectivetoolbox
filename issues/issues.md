@@ -273,6 +273,1066 @@ Maybe it could print the surrounding area, like Rust does.
 - Direct Rust -> EM3 translation in EM3 (specifically valuable for translating `unsafe` Rust and inline assembly into deterministic, guaranteed-replayable EM3 state transitions -> StageR -> safe Rust / WASM).
 - Opt-in specialized `@EM3Syntax(...)` profiles/extensions lowering into ordinary explicit EM3 Core (such as Lisp/Scheme fluid dynamic bindings & condition/restart handlers, or explicit aspect-oriented decorators/interceptors), keeping the `Flexible` profile low on non-local magic.
 
+- How to reference enclosing scope or function, versus parent class? super (scope) and parent (class)? Relevant for tests - e.g. enterprise.em3 yields in outer-level function. Test by super()?
+
+A potential contradiction between syntax profiles and semantic round-tripping
+
+This may be the most important compiler-design issue.
+
+The specification says all of the following:
+
+    The semantic Token Dc representation is shared across profiles.
+    Every valid Strict file is valid Flexible with identical semantics.
+    Flexible implicitly emits matching expression statements.
+    Strict requires explicit yield.
+    The semantic round-trip gate precedes semantic validation.
+    Determining which Flexible statements emit depends on their types.
+
+Consider:
+em3
+
+fn render(): out s {
+    prepare();
+    "Hello";
+}
+
+In Flexible, the semantic meaning of the first statement depends on whether prepare() returns void, s, or another type.
+
+Likewise:
+em3
+
+$gauge.bump(5);
+
+requires method resolution before the compiler knows whether this is an ordinary call or an implicit mutable borrow.
+
+And:
+Text
+
+did leave Ronald.
+
+requires lexical binding resolution before the compiler knows whether Ronald is a variable or an undetermined proper name.
+
+Consequently, not every surface alias can be normalized into the same semantic tree purely syntactically.
+
+I'd explicitly distinguish three representations:
+Representation	Contains
+Surface Token Dcs	Original spelling, syntactic choices, profile, formatting
+Resolved semantic Token Dcs	Binding identities, resolved calls, explicit emissions, borrows, type-directed constructs
+Lowered execution representation	Ownership elaboration, proof elimination, StageR operations
+
+The first round-trip can verify syntactic preservation. A subsequent resolved-semantic comparison can verify profile-independent meaning after elaboration.
+
+This doesn't require abandoning your Dc-first architecture at all. It just avoids asking the parser to establish properties that require a typechecker.
+A particularly important collaboration case
+
+Suppose Alice writes a Flexible routine containing:
+em3
+
+preparePage();
+
+where preparePage returns void.
+
+Bob views it in Strict, then changes preparePage to return s.
+
+Does Alice's existing statement:
+
+    Begin emitting automatically?
+    Become a compile-time error?
+    Remain an explicit discard in the semantic document?
+
+For text-source Flexible programs, the first answer follows naturally from the current specification. For persistent semantic documents, I'd strongly prefer the third, or at least a diagnostic requiring confirmation.
+
+Otherwise, a dependency update can silently change the output of an unchanged semantic document.
+5. Ownership and memory: much improved, but a few holes remain
+5.1 The generic ownership hierarchy is elegant
+
+I particularly like your interpretation:
+em3
+
+fn identity/<T: Linear>(T $x): T {
+    return $x;
+}
+
+accepts any ownership tier, because it respects the strongest consumption obligation.
+
+That's a much more useful model than requiring a generic argument to belong to exactly one category.
+
+I'd retain it.
+5.2 &mut uniqueness needs to survive indirect sharing
+
+The three-step copy ladder is a very good improvement.
+
+However, consider:
+em3
+
+fn snapshot(u32[] &xs): u32[] {
+    return &xs.copy();
+}
+
+fn modify(u32[] &mut xs): void {
+    const $before = snapshot(&xs);
+    &mut xs[0]? = 42;
+}
+
+Ignoring the missing throws annotation for illustration, the important issue is that snapshot receives a perfectly ordinary read-only borrow.
+
+But it creates a new alias of a buffer whose exclusive mutable borrow is still active.
+
+The direct prohibition on:
+em3
+
+&xs.copy()
+
+inside modify is insufficient if a helper can perform the same operation indirectly.
+
+This also applies to:
+
+    Returning slices.
+    Returning a containing aggregate.
+    Capturing a shared snapshot in a closure.
+    Passing through generic helpers.
+    Constructing a Selection that shares the root backing.
+
+There are several possible resolutions:
+
+    Track whether read-only borrows originate from exclusive mutable borrows.
+    Make sharing through such a borrow perform physical detachment.
+    Re-establish uniqueness at every write, rejecting potentially allocating writes in noalloc.
+    Give helper routines a statically checked non-sharing contract.
+
+I think the third is probably the simplest general semantic model, with the compiler optimizing away unnecessary uniqueness checks.
+
+The distinction is important: exclusive access to a logical variable is a language property; a physical refcount of one is a runtime optimization invariant.
+
+Trying to make the latter hold throughout every possible read-only helper call may complicate the borrow checker considerably.
+5.3 Moving individual fields needs specification
+
+The updated streaming fixture contains:
+em3
+
+const (Reader/<s>, MockReaderHandle) $trackedValid = ...;
+
+const StreamRunOutcome $okRun = runAtomicStreamingReport(
+    $trackedValid[0],
+    ...
+)?;
+
+assertEq($trackedValid[1].closedCleanly(), true);
+
+This is a perfectly reasonable thing to write, but requires partial moves.
+
+The tuple is Affine because its first element is Affine. Moving element zero cannot invalidate element one if this example is to work.
+
+What about:
+em3
+
+struct Resources {
+    Reader/<s> $input;
+    Writer/<s> $output;
+}
+
+After moving $resources.input:
+
+    Can I still borrow $resources.output?
+    Can I reinitialize $resources.input?
+    Can I pass the entire structure anywhere?
+    What if Resources itself implements Drop?
+    Can different control-flow paths move different fields?
+
+I'd settle this before implementing ownership validation. Partial moves interact with destructuring, Drop, Linear obligations and errdefer in nontrivial ways.
+
+A conservative first version could permit partial moves only from statically identified fields of aggregates without custom Drop.
+5.4 errdefer needs a precise guard model
+
+Your revised runLinearTxStep is much better.
+
+However, what happens here?
+em3
+
+errdefer {
+    rollbackTx($tx);
+    releaseReservation($reservation);
+}
+
+If $tx is subsequently consumed but $reservation is still live, does the entire errdefer become disarmed?
+
+Similarly:
+em3
+
+errdefer {
+    logFailure();
+    rollbackTx($tx);
+}
+
+Should successful consumption of $tx suppress logFailure() on a later error?
+
+I'd recommend distinguishing general error-exit actions from resource-guarded cleanup, perhaps through an explicit guarded form or a rule requiring each automatically disarmed cleanup block to govern exactly one ownership obligation.
+5.5 noalloc conststack halts still isn't a real-time guarantee
+
+Adding conststack was exactly right.
+
+But:
+em3
+
+fn audioStep(...): void noalloc conststack halts
+
+can still:
+
+    Execute a billion iterations.
+    Perform an expensive structural equality comparison.
+    Traverse a large tree iteratively.
+    Release a large reference-counted structure.
+    Call sleep.
+    Wait for pinned graph data.
+
+In particular, destruction cost is easy to overlook in a reference-counted language.
+
+Dropping the last reference to a million-element Cons chain must not secretly consume a million stack frames inside a conststack routine.
+
+I'm not suggesting you immediately add another general-purpose language modifier. But for audio, I'd define a separate real-time-safe subset or certification policy that also accounts for:
+
+    Maximum work.
+    Blocking and suspension.
+    Destruction and reclamation.
+    Page availability.
+    Argument preparation.
+
+The current guarantees are valuable building blocks, not sufficient conditions for avoiding audio underruns.
+
+Arithmetic and proofs
+6.1 Exact integer division is an excellent choice
+
+I like this considerably more than silently truncating:
+em3
+
+6_u32 /! 2     // 3
+1_u32 /? 2     // error
+tdiv(1_u32, 2)? // 0
+
+Especially in a language intended for finance, mathematics, business logic and scientific work.
+
+The Euclidean/truncating distinction is now also very clear.
+
+My one criticism is the error category.
+em3
+
+1_u32 /? 2
+
+returning error:overflow is semantically odd. The result is not too large; it's non-integral.
+
+I understand this is inherited from StageR's closed error representation, but I'd consider an EM3-level arithmetic error distinction such as:
+em3
+
+enum ArithmeticError {
+    Overflow,
+    DivisionByZero,
+    Inexact,
+    InvalidDomain
+}
+
+Even if the lower-level representation remains unchanged, users should receive diagnostics that distinguish these cases.
+
++! over generic types needs more than Ord
+
+A particularly interesting example is:
+em3
+
+fn clampVal/<T: Ord>(
+    T $x,
+    T $lo,
+    T $hi
+): T noalloc conststack halts
+    requires { $lo <= $hi }
+    ensures ($ret) { $ret >= $lo && $ret <= $hi }
+
+For this to be definition-checked, Ord must guarantee more than the existence of comparison operators.
+
+It needs, at minimum:
+
+    Totality.
+    Transitivity.
+    Consistency between comparisons.
+    Termination.
+    No allocation, if that guarantee is to hold for arbitrary T.
+    Constant stack, likewise.
+
+What happens when someone implements Ord for a recursively structured value requiring recursive comparison?
+
+There are really two categories of interface obligations:
+
+    Operational contracts: method types, effects, termination and resource guarantees.
+    Algebraic laws: transitivity, reflexivity, antisymmetry, etc.
+
+If the proof checker assumes algebraic laws without verifying them, user-defined implementations can invalidate otherwise sound proofs.
+
+I'd explicitly specify whether built-in Ord is sealed, compiler-derived, law-verified, or split into weaker and stronger interfaces.
+
+This matters more in EM3 than in most languages because a false law can ultimately justify eliminating a bounds check or emitting an otherwise faulting instruction.
+6.3 The proof fragment is better specified, but the trusted boundary matters
+
+The independent differential reference evaluator is an excellent addition.
+
+I would also make the provenance of Tier-2-verified output explicit.
+
+The design now allows f1681 to accept certain operations that ordinary StageR code cannot express safely. That means there must be a robust distinction between:
+
+    Ordinary StageR Token Dcs.
+    Compiler-originated, verified intermediate operations.
+
+Since arbitrary Token Dcs are themselves documents and can be constructed programmatically, this distinction cannot just be an assertion inside the input document that it has been verified.
+
+It should be established by the trusted compilation pipeline or independently checked proof evidence.
+
+This is worth designing early rather than retrofitting.
+6.4 A remaining subtlety with seq indexing
+
+The new compound-operator definition largely resolves my previous criticism.
+
+However, there is still an inconsistency in the spoken correspondence.
+
+The general mapping says:
+Text
+
+getku -> []?
+
+But the fallible-sequence table says:
+Text
+
+$seq[$i]?   -> option/<T>
+$seq[$i]??  -> T             (getku)
+
+Which means getku does not always correspond to []?.
+
+I would prefer literal structural correspondence:
+Symbolic	Spoken
+$seq[$i]	get var seq var i par
+$seq[$i]?	getku var seq var i par
+$seq[$i]??	ku getku var seq var i par
+$seq[$i]!	getsu var seq var i par
+$seq[$i]!?	ku getsu var seq var i par
+
+That seems more consistent with the rest of the language.
+
+There's also an interesting unresolved question about bounds proofs on fallible sequences.
+
+Suppose a sequence fails during generation of element two. What does a proof that element ten exists actually establish?
+
+Presumably something like:
+
+    If generation reaches this index without an error, the sequence cannot terminate normally before producing the requested element.
+
+That's a useful conditional guarantee, but different from proving the element exists unconditionally. I'd state it explicitly.
+
+ Pronouns can currently escape hypothetical worlds
+
+This is a deeper semantic issue.
+
+Consider:
+Text
+
+want noun Alice act own oneself na dog par.
+is za brown.
+
+The backward scan appears to resolve za to the dog.
+
+But does the second sentence mean:
+
+    The hypothetical dog Alice wants is brown?
+    Alice wants a brown dog?
+    There is an actual brown dog?
+    The discourse is invalid because the dog was introduced only in an unrealized goal?
+
+Likewise:
+Text
+
+not did see noun Alice na dog.
+is za brown.
+
+The dog is grammatically available, but its existence hasn't been established.
+
+And:
+Text
+
+see every person na dog.
+is za brown.
+
+Which dog? The first sentence permits a different dog per person.
+
+This is where I'd separate:
+
+    Syntactic antecedent identification.
+    Semantic accessibility of the introduced referent.
+    Entailment of that referent's existence.
+
+These can be separate checks. A discourse reference may have an identifiable antecedent while remaining inaccessible as an ordinary asserted entity in reason.
+
+This is one of the more important remaining problems for the natural-language side.
+7.4 Four-valued truth needs an inference policy
+
+I strongly support:
+em3
+
+enum Truth {
+    Supported,
+    Refuted,
+    Unknown,
+    Conflicting
+}
+
+But the enum alone doesn't determine how reasoning works.
+
+For example:
+Text
+
+did open noun Bob the door.
+not did open noun Bob the door.
+
+imply hyp did open noun Bob the door par
+      hyp did sound the alarm par.
+
+What is the answer to:
+Text
+
+quest did sound the alarm.
+
+Possible answers include Supported, Unknown, and Conflicting, depending on how rules consume conflicting evidence.
+
+My recommendation would be to model truth internally as two independent evidence bits:
+Truth	Positive evidence	Negative evidence
+Unknown	0	0
+Supported	1	0
+Refuted	0	1
+Conflicting	1	1
+
+Then specify separately:
+
+    How explicit negation transforms evidence.
+    Whether conflicting premises fire rules.
+    Whether contradiction propagates.
+    Whether contraposition is permitted.
+    Whether explicit negation differs from Datalog negation-as-failure.
+
+I'd also distinguish:
+em3
+
+$answer.hasSupport()
+
+from:
+em3
+
+$answer.isUncontested()
+
+because .isSupported() is ambiguous for Conflicting.
+
+For business workflows especially, those are very different questions.
+
+7.5 An important unresolved proper-name issue in reason
+
+You've correctly specified that two people called Ronald are not automatically the same entity.
+
+But this creates a practical question:
+em3
+
+reason {
+    did open noun Bob the door.
+    const Truth $answer = quest did open noun Bob the door par;
+}
+
+Is $answer necessarily Supported?
+
+If both occurrences of noun Bob introduce independent undetermined proper-name descriptions, how do they unify?
+
+Is the question asking:
+
+    Whether someone named Bob opened the door?
+    Whether a particular contextually salient Bob did?
+    Whether the Bob introduced in the first sentence did?
+
+A structural match between the two proper-name descriptions can establish the first interpretation without asserting that all Bobs are identical.
+
+I'd define that distinction precisely, including how repeated definite descriptions such as the door behave.
+
+- there is an unresolved interpretation for assignments:
+em3
+
+let $x = 5_u32;
+add($x, that)
+
+Does that represent the value of the binding at the moment it was established, or another read of $x when evaluated?
+
+The distinction becomes relevant when an earlier argument of the next statement mutates the binding.
+
+The current wording suggests a read of the binding after assignment, whereas expression statements use a captured temporary.
+
+I'd standardize on one interpretation where practical, or state this distinction explicitly.
+
+One likely spoken-fixture inconsistency
+
+In speakable.em3:
+Text
+
+errdefer do
+    callon var w abort par stop
+end
+
+and:
+Text
+
+call swapentryfirsttwo mutfield mut sample counts stop
+
+appear to use different closing conventions for otherwise outermost calls.
+
+Likewise, the natural-language specification illustrates active invocation with:
+Text
+
+call logout par.
+
+while the outermost statement rule generally says that stop or . closes the outermost call.
+
+Is an explicit par permitted redundantly on an outermost call? If so, specify it. If not, some examples appear to need adjustment.
+
+streaming_resilience.em3 still has a record-length bug
+
+This code:
+em3
+
+const s $combined = $carry . $chunk;
+const (s[], s) $split = splitCompleteLines($combined);
+const s[] $completeLines = $split[0];
+$carry = $split[1];
+
+if (byteLen(&carry) > 65536) {
+    ...
+}
+
+checks only the unfinished suffix.
+
+Suppose:
+
+    The first chunk contains 60 KiB of one record.
+    The second chunk contains another 20 KiB of that record followed by a newline.
+
+The now-complete 80 KiB record goes into $completeLines. $carry may be empty, so the record-length check never fires.
+
+There is also an ordering issue: the carry error is checked before previously completed lines in the same chunk are yielded. Depending on the reader's chunk semantics, this can cause a later error to become visible before an earlier requested element.
+
+I'd use the newly specified:
+em3
+
+(&mut r).readRecord(..., maxRecordLen: 65536)?
+
+for this fixture, and separately test the low-level chunk splitter implementation.
+
+The line-number calculation on an oversized carry should also take preceding complete lines into account.
+
+9.3 Telemetry is improved, but clarify what is counted
+
+The revised telemetry correctly sees both active and filtered records.
+
+However, linesRead currently excludes:
+
+    Blank lines.
+    The malformed line that triggered recovery.
+
+That's a perfectly defensible definition, but I'd call it recordsParsed or explicitly distinguish physical lines read from valid records parsed.
+
+I'd add a mixed-input example with inactive rows, excluded regions, blank lines, and a malformed final row. The current successful fixture still processes 25,000 identical retained rows.
+9.4 The early-drop tests should observe more than output length
+
+The new MockReaderHandle is a substantial improvement.
+
+For .take(0), though:
+em3
+
+assertEq(len(&zeroRows), 0);
+
+doesn't independently demonstrate zero body execution or zero chunk pulls.
+
+I'd have the mock record:
+
+    Number of read requests.
+    Number of bytes fetched.
+    Number of records decoded.
+    Number and kind of close operations.
+
+Similarly, the fixture describes quota suspension and resumption, but the supplied test body does not itself demonstrate the suspension boundary. That may be provided by the external harness, but I'd make its required observations explicit.
+
+The same applies to atomic rollback: ideally the test should independently inspect the staged destination or transaction trace, not just the returned RecoveredFromError variant.
+9.5 HostLock is no longer really a lock
+
+Your optimistic implementation is much safer and more appropriate for this environment.
+
+However, this:
+em3
+
+$sharedCounter.withLock(...)?;
+
+suggests that a lock is held and that the callback executes exactly once.
+
+Neither is necessarily true.
+
+I'd consider names such as:
+em3
+
+SharedValue/<T>
+VersionedCell/<T>
+HostCell/<T>
+
+with operations like:
+em3
+
+$counter.update(...)?;
+$counter.transaction(...)?;
+
+The callback retry semantics are important even for pure computations:
+
+    It might run an expensive calculation repeatedly.
+    It might consume substantial quota.
+    It might return a different result on a retry because the input snapshot changed.
+
+I'd explicitly specify that only the result of the successfully committed attempt is returned, and define how callback errors interact with concurrent revision changes.
+9.6 sleep being pure is still questionable
+
+I understand and accept the argument that:
+em3
+
+sleep(10);
+
+doesn't expose time to the program.
+
+But consider:
+em3
+
+fn delayedGreeting(): s {
+    sleep(10);
+    return "Hello";
+}
+
+Can the compiler:
+
+    Constant-fold this?
+    Memoize its result?
+    Eliminate the sleep?
+    Execute the sleep during compile-time evaluation?
+    Evaluate it speculatively in parallel?
+    Skip it under : out Seq early-stop fusion?
+
+If yes, the user-visible pacing isn't reliable.
+
+If no, sleep is observably different from an ordinary pure expression.
+
+I'd separate deterministic result purity from scheduling behavior. It needn't necessarily require the clock capability, but a scheduling primitive deserves explicit optimization semantics.
+
+This also matters for halts: a sleep completes under suitable host assumptions, but shouldn't be admissible in real-time computation or casually unfolded in proof evaluation.
+10. Generic programming and language consistency
+10.1 Automatic forwarding of halts, conststack, and noalloc
+
+I like the ergonomics, but this needs a precise contract.
+
+For example:
+em3
+
+fn apply/<T>(
+    fn(T): T $op,
+    T $value
+): T {
+    return $op($value);
+}
+
+If I pass a noalloc conststack halts function, apply should acquire those properties for that instantiation.
+
+But what happens if the callback is passed through an intermediate binding?
+em3
+
+const fn(u32): u32 $f = myGuaranteedFunction;
+
+Does this erase the guarantees?
+
+I'd expect it to, unless the type explicitly retains them.
+
+More importantly, since you promise generic definition checking, the compiler should distinguish:
+
+    Generic correctness, established once at definition.
+    Conditional resource guarantees, established from declared or inferred requirements.
+    Concrete specialization optimizations.
+
+Otherwise, users may encounter surprising differences between nearly identical higher-order calls.
+10.2 Infinite generic specialization
+
+Monomorphization requires a policy for expanding recursive type arguments.
+
+For example, conceptually:
+em3
+
+fn recurse/<T>(T $value): void {
+    recurse([$value]);
+}
+
+Each specialization requires another:
+Text
+
+T
+T[]
+T[][]
+T[][][]
+...
+
+Even though every individual generic body is straightforward to typecheck, the compiler cannot finish monomorphizing it.
+
+I'd explicitly reject unbounded polymorphic recursion or place a decidable restriction on recursive specialization cycles.
+
+This is particularly relevant to a self-hosted compiler, where compilation itself must remain predictable and replayable.
+10.3 Module-level const should probably require termination
+
+The new distinction between module constants and script-body locals resolves a real issue in the showcase.
+
+However, the criterion is currently:
+
+    Pure.
+    Infallible.
+    References only module declarations/constants.
+
+A pure, infallible function can still diverge indefinitely.
+em3
+
+const $x = neverFinishes();
+
+Is this a valid module constant? Does importing it start evaluating it?
+
+I'd require compile-time-evaluated module constants to be demonstrably terminating, and define whether initialization is eager, lazy, or dependency-driven.
+
+I'd also address cycles between constant definitions.
+11. Enterprise programming: excellent abstractions, but several fixture footguns
+
+This is worth examining closely because example programs often become the de facto language tutorial.
+11.1 The migration isn't actually approved
+
+At the end of enterprise.em3:
+em3
+
+yield $plan.exceptionReport;
+yield $plan.changePreview;
+
+if (
+    len(&plan.validationIssues) == 0
+    && len(&plan.changeSet.conflicts) == 0
+    && len(&plan.reviewQueue) == 0
+) {
+    applyChanges(...)?;
+}
+
+This automatically applies changes when the checks pass.
+
+More importantly, because this is an atomic : out s routine, the caller may not even receive the preview until after the changes have been applied successfully.
+
+That contradicts the stated Plan → Preview → Approve → Commit workflow.
+
+I'd make approval a separate explicit operation, potentially represented by a typed value:
+em3
+
+ApprovedChangeSet/<ErpCustomerLedgerRow>
+
+bound to the exact change set, revision and relevant policy versions.
+
+This would be an excellent demonstration of the language's opaque types and graph-backed identity model.
+11.2 Linkage and reconciliation use different identities
+
+The migration matches customers by fuzzy evidence:
+em3
+
+CustomerEntityLink.scoreAll(&validRows, &erpRows)
+
+but reconciles by:
+em3
+
+key: "id"
+
+and updates via:
+em3
+
+Update::fromPatch(
+    &inc.id,
+    buildBalanceUpdatePatch(&inc)
+)
+
+Suppose a legacy customer has ID 123, the equivalent ERP customer has ID 456, and linkage confidently establishes that they are the same customer.
+
+The current logic appears capable of:
+
+    Reporting 123 as a new customer.
+    Reporting 456 as missing.
+    Preparing an insert for 123.
+    Preparing an update using 123 rather than the confirmed ERP target.
+
+I'd make the confirmed match itself carry both authoritative identities and require updates to target its right-hand entity explicitly.
+
+This is an excellent example of where brand types could prevent real-world data corruption:
+em3
+
+brand LegacyCustomerNumber = pic"X(10)";
+brand ErpCustomerNumber = pic"X(10)";
+
+Even when two systems use the same apparent identifier format, their identity domains may differ.
+11.3 Missing addresses can overwrite real addresses
+
+The validation function currently contains:
+em3
+
+const s $normAddr = match (&raw.streetAddress) {
+    Cell::Value($a) => normalizeAddress($a),
+    else => ""
+};
+
+The patch subsequently does:
+em3
+
+address: Patch::Set(&incoming.address.copy()),
+
+So a missing, blank or invalid source address can overwrite an existing address with an empty string.
+
+This is exactly what your otherwise excellent Cell, FieldPresence and Patch distinctions are designed to prevent.
+
+The validated representation needs to retain enough information to determine whether the original source actually authorized a change.
+
+For example:
+Incoming cell	Possible patch policy
+Missing	Unchanged
+Blank	Clear or Set(""), according to schema
+Invalid	Validation issue
+Value	Set(normalizedValue)
+
+The same criticism applies, to a lesser extent, to converting invalid VAT cells to FieldPresence::Unknown and missing/invalid external statuses to ExternalValue::Unknown("").
+11.4 Dynamic currency can lose its currency identity
+
+In computeBitemporalInvoiceAdjustment:
+em3
+
+const Usd $usdSurcharge = $usdSurchargeMoney.amount.to/<Usd>()?;
+
+This extracts the numeric amount and converts it to a nominal US-dollar type without visibly checking the currency ID.
+
+The variable name $eurToUsdRate isn't a type guarantee.
+
+Unless convertCurrency statically establishes the destination currency, a wrongly supplied exchange rate could cause an amount denominated in another currency to be branded as USD.
+
+I'd prefer something like:
+em3
+
+const Usd $usdSurcharge = $usdSurchargeMoney.to/<Usd>()?;
+
+where converting the whole Money value checks its currency identity as well as its numeric representation.
+
+This is precisely the boundary at which dynamic currency information should become a static guarantee.
+11.5 RoundingStage may currently be metadata rather than behavior
+
+Consider:
+em3
+
+scaleAmount($amount, $rate, &policy)?
+
+where the policy specifies PerInvoice.
+
+A scalar function receiving only one amount cannot tell whether that amount represents a unit, line, group, or invoice.
+
+For example, three five-cent items taxed at 10%, with half-even rounding:
+
+    Per line: each 0.005 rounds to 0.00; total 0.00.
+    Per invoice: 0.015 rounds to 0.02.
+
+Passing PerInvoice to a scalar operation three times doesn't produce invoice-level rounding.
+
+I'd specify whether RoundingStage is:
+
+    A checked assertion about the calling context.
+    Descriptive provenance supplied by the caller.
+    An instruction interpreted by a higher-level financial aggregation API.
+
+The third would be especially useful. The first two can also be valuable, but shouldn't be mistaken for automatically enforcing the business rule.
+11.6 Report display masks need overflow semantics
+
+For example:
+em3
+
+brand Usd = pic"S9(7)V99";
+
+can represent 9,999,999.99, but several examples use:
+em3
+
+.formatPic("$$$,$$9.99CR")
+
+which appears to provide fewer integral display positions.
+
+Similarly, widened accumulators can exceed any fixed display mask.
+
+What does .formatPic(...) do in that case?
+
+    Return an error?
+    Emit an explicit overflow indicator?
+    Expand the field?
+    Produce an interactive semantic value with an alternate presentation?
+
+The specification prohibits silent computational truncation, which is excellent. I'd extend that commitment explicitly to presentation.
+
+Also, the report specification should distinguish constant-scale from constant-space arithmetic. An arbitrary-precision accumulator can require logarithmically increasing storage as the number of rows rises.
+12. Macro hygiene, quoted code and presentation independence
+12.1 Deterministic hygiene needs expansion-instance scoping
+
+The proposed binder identity is:
+Text
+
+(macro_identity_dc, lexical_binder_ordinal, deterministic_nesting_depth)
+
+This produces identical identities for two expansions of the same macro at the same nesting depth.
+
+That is desirable for content-addressed equality, but potentially problematic when the two expansions introduce bindings into the same enclosing lexical scope.
+
+For example:
+em3
+
+declareTemporary(...);
+declareTemporary(...);
+
+If each macro produces an unscoped local declaration, do the generated bindings collide?
+
+I would distinguish:
+
+    A canonical binder identity local to the generated syntax fragment.
+    Its resolved identity in the containing syntax tree.
+
+An approach based on local binder slots or relative lexical references can preserve identical quoted data while keeping separately inserted occurrences distinct.
+
+This matters especially because the language also supports unscoped blocks and general AST splicing.
+12.2 code well-formedness and partial fragments
+
+The specification now requires code to be syntactically valid rather than merely balanced. That's good.
+
+But the macro API also wants to support splicing:
+
+    Arguments.
+    Statements.
+    Potentially declarations.
+    DSL fragments.
+    Expressions.
+
+These are not necessarily interchangeable.
+
+For instance, a syntactically valid statement is not necessarily a valid expression operand.
+
+I'd consider an internal syntactic-category model, perhaps eventually exposing types such as:
+em3
+
+code/<Expr>
+code/<Stmt>
+code/<Decl>
+
+This needn't be mandatory for ordinary users. A general code value could still exist.
+
+But it would allow the compiler to reject many invalid macro compositions at the definition site rather than only after expansion.
+12.3 Formatting inside code conflicts with hard line limits
+
+You correctly prohibit semantic rewriting inside observable quoted ASTs.
+
+But a code literal can contain an expression or literal whose original syntax exceeds 79 columns.
+
+If syntax itself is observable, some transformations normally performed by the formatter may no longer be semantics-preserving.
+
+I'd establish an explicit precedence:
+
+    Semantic preservation outranks canonical formatting and line-length enforcement.
+
+This also applies to sufficiently deeply nested code, unusually long literal contents, and any profile-specific syntax that cannot be expressed identically in Strict.
+
+The formatter should diagnose genuinely unformattable cases rather than changing data.
+13. Smaller inconsistencies and specification details
+
+These aren't all major design flaws, but I'd resolve them before treating the examples as normative conformance inputs.
+input.em3: &mut read spelling
+em3
+
+const u32[] $beforeSwapSnap = (&mut inPlaceNums).clone();
+
+The specification otherwise emphasizes reading through &x and using &mut x for mutating access.
+
+This might be intentional to demonstrate cloning through an exclusive borrow, but I'd explicitly document whether a temporary &mut receiver can invoke read-only methods.
+streaming_resilience.em3: cancellation effects
+
+runBoundedPrefixAndCancelProbe declares:
+em3
+
+throws StreamParseError|error impure with fs, sync
+
+but calls:
+em3
+
+$bgProbe.cancel();
+
+The synchronization section broadly describes operations as throwing SyncError. Is cancellation an infallible consuming operation, a fallible operation, or a request that might race with completion?
+
+The fixture implies the first. I'd make that normative.
+streaming_resilience.em3: missing supporting declarations
+
+Several helpers and types are referenced without definitions or explicit imports, including MockReaderHandle, ReportStreamer, splitCompleteLines, and the synthetic-reader helpers.
+
+Likewise, enterprise.em3 relies on application-specific helpers such as balanceHistory and loadErpCustomers.
+
+These are fine in illustrative pseudocode, but actual standalone conformance fixtures should specify their harness-provided environment or import everything needed explicitly.
+em3-all.md: exact division and rem terminology
+
+One early implementation-status sentence describes Euclidean % as equivalent to mod and rem, whereas the detailed arithmetic section correctly defines rem as truncating.
+
+I'd remove that ambiguity in favor of the detailed definitions.
+em3-all.md: getku correspondence
+
+As discussed earlier, the fallible-sequence table and the universal correspondence table need to agree.
+em3-all.md: signed remainder lowering
+
+The -1 guard prevents StageL's MIN % -1 trap, but Euclidean modulus on negative dividends additionally requires correcting the truncating remainder.
+
+The lowering rules should explicitly distinguish that correction from the handling needed for remsu.
+em3-all.md: s normalization complexity
+
+The new unconditional canonical encoding law is excellent:
+Text
+
+dcsFromS(sFromDcs(d)) == d
+sFromDcs(dcsFromS(s)) == s
+
+But completing an arbitrarily large previously unfinished binary frame across a concatenation seam could require substantial rescanning or rewriting.
+
+I'd specify the complexity expectations of concat, particularly repeated .= operations on partial frames. A naïve implementation could become quadratic.
+em3-all.md: shift overflow
+
+You define an error when the shift count exceeds the word width.
+
+What about:
+em3
+
+shl(128_u8, 1)
+
+Does this return 0, or an overflow error because a significant bit is lost?
+
+Either can be justified. The name and ku/su forms should make it unambiguous whether shifting means bit manipulation or checked multiplication by a power of two.
+em3-all.md: fixed-width sequence endpoint proofs
+
+The specification now correctly says that unbounded fixed-width progressions terminate at their representable boundary.
+
+Consequently:
+em3
+
+const $xs = from 254_u8, 255_u8 ...;
+
+cannot automatically justify:
+em3
+
+$xs[2]!
+
+The proof section should qualify its use of unbounded recurrences as evidence of index existence.
+em3-all.md: canonical identifier spelling
+
+ASCII-only case folding combined with explicit shorthand rendering for non-ASCII Dcs is a good decision.
+
+However, the CLI normalization rule strips hyphens while EM3 identifiers can contain arbitrary escaped Dcs, including hyphens. I'd reject exported CLI parameter sets whose names collide after CLI normalization.
+
 
 # Runtime and renderer architecture (`Partially Implemented`)
 
