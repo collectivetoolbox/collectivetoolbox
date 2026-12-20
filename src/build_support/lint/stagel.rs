@@ -253,6 +253,40 @@ pub fn lint_lang_source(
     }
 }
 
+/// Path to the bootstrapping guide relative to the repository root.
+pub const BOOTSTRAPPING_DC_REL_PATH: &str = "assets/data/bootstrapping-dc.md";
+
+/// Checks that `content` stays within [`MAX_SL3_SR3_LINE_COLS`] Unicode
+/// scalar columns per line.
+fn check_line_width_str(rel_path: &str, content: &str) -> Vec<StagelLintViolation> {
+    let mut violations = Vec::new();
+    for (idx, line) in content.lines().enumerate() {
+        let cols = line.chars().count();
+        if cols > MAX_SL3_SR3_LINE_COLS {
+            violations.push(StagelLintViolation {
+                file: rel_path.to_owned(),
+                line: idx.saturating_add(1),
+                message: format!(
+                    "line length {cols} exceeds {MAX_SL3_SR3_LINE_COLS}-char limit"
+                ),
+            });
+        }
+    }
+    violations
+}
+
+/// Checks that `assets/data/bootstrapping-dc.md` stays within
+/// [`MAX_SL3_SR3_LINE_COLS`] Unicode scalar columns per line.
+pub fn check_bootstrapping_dc_line_width(
+    workspace_root: &Path,
+) -> Result<Vec<StagelLintViolation>> {
+    let path = workspace_root.join(BOOTSTRAPPING_DC_REL_PATH);
+    let content = fs::read_to_string(&path).with_context(|| {
+        format!("failed to read {}", path.display())
+    })?;
+    Ok(check_line_width_str(BOOTSTRAPPING_DC_REL_PATH, &content))
+}
+
 /// Lints all `.sl3`, `.sr3`, and `.em3` files in `workspace_root` and returns
 /// the combined [`StagelLintReport`].
 pub fn check_workspace(workspace_root: &Path) -> Result<StagelLintReport> {
@@ -287,6 +321,9 @@ pub fn check_workspace(workspace_root: &Path) -> Result<StagelLintReport> {
         &files,
         &mut combined,
     )?;
+    combined
+        .style_and_fn_violations
+        .extend(check_bootstrapping_dc_line_width(workspace_root)?);
     Ok(combined)
 }
 
@@ -1040,5 +1077,19 @@ mod tests {
         let mut car_rep = StagelLintReport::default();
         validate_parsed_module_dag_and_carriers(&bad_carrier, &mut car_rep);
         assert_eq!(car_rep.style_and_fn_violations.len(), 2);
+    }
+
+    #[test]
+    fn test_bootstrapping_dc_line_width_enforced() {
+        let overlong = "x".repeat(MAX_SL3_SR3_LINE_COLS + 1);
+        let ok = "x".repeat(MAX_SL3_SR3_LINE_COLS);
+        let violations = check_line_width_str(
+            BOOTSTRAPPING_DC_REL_PATH,
+            &format!("{ok}\n{overlong}\n"),
+        );
+        assert_eq!(violations.len(), 1);
+        assert_eq!(violations[0].file, BOOTSTRAPPING_DC_REL_PATH);
+        assert_eq!(violations[0].line, 2);
+        assert!(violations[0].message.contains("70-char limit"));
     }
 }

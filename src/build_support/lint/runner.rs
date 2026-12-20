@@ -816,7 +816,7 @@ If you don't understand why that diff is missing the point of this lint, re-read
     println!("\n=== Checking StageL 3 / StageR 3 / EM3 source lints ===");
     if stagel_report.style_and_fn_violations.is_empty() {
         println!(
-            "SL3/SR3/EM3 lint passed ({} file(s) checked: <=70 cols on SL3/SR3, top-level docblocks & <=300 lines/routine across SL3/SR3/EM3).",
+            "SL3/SR3/EM3 lint passed ({} file(s) checked: <=70 cols on SL3/SR3 & bootstrapping-dc.md, top-level docblocks & <=300 lines/routine across SL3/SR3/EM3).",
             stagel_report.files_checked
         );
     } else {
