@@ -232,8 +232,9 @@ impl From<&CharacterDescriptionArgs> for DescriptionOptions {
 }
 
 const STREAM_IO_CHUNK_BYTES: usize = 64 * 1024;
-const CTBNBDL_MAGIC_V1: [u8; 8] = *b"CTBNBDL\x01";
-const CTBNBDL_MAGIC_V2: [u8; 8] = *b"CTBNBDL\x02";
+use ctb_formats_dcdata::graph_ledger::{
+    CTBNBDL_MAGIC as CTBNBDL_MAGIC_V3, CTBNBDL_MAGIC_V1, CTBNBDL_MAGIC_V2,
+};
 const CSC_ARCHIVE_MAGIC_V1: [u8; 8] = *b"CTBCSCA\x01";
 const CSC_ARCHIVE_MAGIC_V2: [u8; 8] = *b"CTBCSCA\x02";
 
@@ -396,7 +397,16 @@ fn prepare_character_description_input<R: std::io::Read>(
                 )?;
             }
             SupportedDcInputFormat::CtbNodeBundle => {
-                if let Some(rest) = peek_buf.strip_prefix(&CTBNBDL_MAGIC_V2) {
+                if let Some(rest) = peek_buf.strip_prefix(&CTBNBDL_MAGIC_V3) {
+                    validate_strict_dcmm_header_prefix(
+                        rest,
+                        eof_in_peek,
+                        DcmmVersionExpectation::V2Only,
+                    )
+                    .context("Input bytes do not conform to valid Collective Toolbox Node Bundle v3 (.ctbnbdl) format")?;
+                } else if let Some(rest) =
+                    peek_buf.strip_prefix(&CTBNBDL_MAGIC_V2)
+                {
                     validate_strict_dcmm_header_prefix(
                         rest,
                         eof_in_peek,
@@ -414,7 +424,7 @@ fn prepare_character_description_input<R: std::io::Read>(
                     .context("Input bytes do not conform to valid Collective Toolbox Node Bundle v1 (.ctbnbdl) format")?;
                 } else if eof_in_peek || peek_buf.len() >= 8 {
                     bail!(
-                        "Input bytes do not start with valid CTBNBDL\\x01 or CTBNBDL\\x02 magic header"
+                        "Input bytes do not start with valid CTBNBDL\\x01, CTBNBDL\\x02, or CTBNBDL\\x03 magic header"
                     );
                 }
             }
@@ -443,6 +453,20 @@ fn prepare_character_description_input<R: std::io::Read>(
                 } else if eof_in_peek || peek_buf.len() >= 8 {
                     bail!(
                         "Input bytes do not start with valid CTBNBDL\\x02 magic header"
+                    );
+                }
+            }
+            SupportedDcInputFormat::CtbNodeBundle3 => {
+                if let Some(rest) = peek_buf.strip_prefix(&CTBNBDL_MAGIC_V3) {
+                    validate_strict_dcmm_header_prefix(
+                        rest,
+                        eof_in_peek,
+                        DcmmVersionExpectation::V2Only,
+                    )
+                    .context("Input bytes do not conform to valid Collective Toolbox Node Bundle v3 (.ctbnbdl) format")?;
+                } else if eof_in_peek || peek_buf.len() >= 8 {
+                    bail!(
+                        "Input bytes do not start with valid CTBNBDL\\x03 magic header"
                     );
                 }
             }
@@ -785,13 +809,15 @@ fn write_character_description_from_prepared<
             }
             SupportedDcInputFormat::CtbNodeBundle => {
                 let (skip, ver, warn_missing) =
-                    if peek_buf.starts_with(&CTBNBDL_MAGIC_V2) {
+                    if peek_buf.starts_with(&CTBNBDL_MAGIC_V3)
+                        || peek_buf.starts_with(&CTBNBDL_MAGIC_V2)
+                    {
                         (8usize, DcmmVersionExpectation::V2Only, false)
                     } else if peek_buf.starts_with(&CTBNBDL_MAGIC_V1) {
                         (8usize, DcmmVersionExpectation::V1Only, false)
                     } else if !args.permissive {
                         bail!(
-                            "Input bytes do not start with valid CTBNBDL\\x01 or CTBNBDL\\x02 magic header"
+                            "Input bytes do not start with valid CTBNBDL\\x01, CTBNBDL\\x02, or CTBNBDL\\x03 magic header"
                         );
                     } else {
                         (0usize, DcmmVersionExpectation::Any, true)
@@ -820,7 +846,9 @@ fn write_character_description_from_prepared<
                         bail!(
                             "Input bytes do not start with valid CTBNBDL\\x01 magic header"
                         );
-                    } else if peek_buf.starts_with(&CTBNBDL_MAGIC_V2) {
+                    } else if peek_buf.starts_with(&CTBNBDL_MAGIC_V3)
+                        || peek_buf.starts_with(&CTBNBDL_MAGIC_V2)
+                    {
                         (8usize, true)
                     } else {
                         (0usize, true)
@@ -849,7 +877,9 @@ fn write_character_description_from_prepared<
                         bail!(
                             "Input bytes do not start with valid CTBNBDL\\x02 magic header"
                         );
-                    } else if peek_buf.starts_with(&CTBNBDL_MAGIC_V1) {
+                    } else if peek_buf.starts_with(&CTBNBDL_MAGIC_V3)
+                        || peek_buf.starts_with(&CTBNBDL_MAGIC_V1)
+                    {
                         (8usize, true)
                     } else {
                         (0usize, true)
@@ -867,6 +897,37 @@ fn write_character_description_from_prepared<
                 .context("Input bytes do not conform to valid Collective Toolbox Node Bundle v2 (.ctbnbdl) format")?;
                 if warn_missing {
                     log.warn("Missing or mismatched CTBNBDL\\x02 magic header; decoded payload in permissive mode");
+                }
+                return Ok(log);
+            }
+            SupportedDcInputFormat::CtbNodeBundle3 => {
+                let (skip, warn_missing) =
+                    if peek_buf.starts_with(&CTBNBDL_MAGIC_V3) {
+                        (8usize, false)
+                    } else if !args.permissive {
+                        bail!(
+                            "Input bytes do not start with valid CTBNBDL\\x03 magic header"
+                        );
+                    } else if peek_buf.starts_with(&CTBNBDL_MAGIC_V2)
+                        || peek_buf.starts_with(&CTBNBDL_MAGIC_V1)
+                    {
+                        (8usize, true)
+                    } else {
+                        (0usize, true)
+                    };
+                let mut cursor = std::io::Cursor::new(peek_buf);
+                cursor.set_position(u64::try_from(skip)?);
+                let mut chained = cursor.chain(reader);
+                let mut log = stream_dcmm_chars_with_options(
+                    &mut chained,
+                    DcmmVersionExpectation::V2Only,
+                    &dcmm_opts,
+                    &policy,
+                    &mut emit_char,
+                )
+                .context("Input bytes do not conform to valid Collective Toolbox Node Bundle v3 (.ctbnbdl) format")?;
+                if warn_missing {
+                    log.warn("Missing or mismatched CTBNBDL\\x03 magic header; decoded payload in permissive mode");
                 }
                 return Ok(log);
             }
@@ -1708,10 +1769,12 @@ mod tests {
         let mut saw_dc618 = false;
         let mut saw_dc1941 = false;
         let mut saw_dc545 = false;
+        let mut saw_dc1964 = false;
         let mut total_lines = 0usize;
         let mut total_bytes = 0usize;
         let mut max_chunk_len = 0usize;
         let mut line_carry = Vec::new();
+        let mut prev_nonempty_line = String::new();
         let mut last_nonempty_line = String::new();
 
         while let Some(item) = tool_res.next_chunk_blocking() {
@@ -1756,7 +1819,16 @@ mod tests {
                         {
                             saw_dc545 = true;
                         }
+                        if !saw_dc1964
+                            && line.contains(
+                                "1116076 : <Dc> Previous section digest",
+                            )
+                        {
+                            saw_dc1964 = true;
+                        }
                         if !line.is_empty() {
+                            prev_nonempty_line.clear();
+                            prev_nonempty_line.push_str(&last_nonempty_line);
                             last_nonempty_line.clear();
                             last_nonempty_line.push_str(line);
                         }
@@ -1803,9 +1875,17 @@ mod tests {
             "Expected Section digest (Dc 545) in 85899_34592.ctbnbdl output"
         );
         assert!(
-            last_nonempty_line
+            saw_dc1964,
+            "Expected Previous section digest (Dc 1964) in 85899_34592.ctbnbdl output"
+        );
+        assert!(
+            prev_nonempty_line
                 .starts_with("1114316 : <Dc> End encapsulated binary data"),
-            "Expected trailing End encapsulated binary data (Dc 204, closing trailing Dc 545 SHA-256 digest) at end of 85899_34592.ctbnbdl output, got: {last_nonempty_line}"
+            "Expected penultimate End encapsulated binary data (Dc 204, closing trailing Dc 545 SHA-256 digest) before trailing LF in 85899_34592.ctbnbdl output, got: {prev_nonempty_line}"
+        );
+        assert!(
+            last_nonempty_line.starts_with("U+000A : "),
+            "Expected trailing LF (U+000A) at end of 85899_34592.ctbnbdl output, got: {last_nonempty_line}"
         );
 
         let dcsh_out = execute_cli_character_description(

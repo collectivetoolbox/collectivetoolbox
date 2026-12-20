@@ -745,6 +745,7 @@ mod tests {
                 FormatId::CtbNodeBundle,
                 FormatId::CtbNodeBundle1,
                 FormatId::CtbNodeBundle2,
+                FormatId::CtbNodeBundle3,
                 FormatId::CscArchive,
                 FormatId::CscArchive1,
                 FormatId::CscArchive2,
@@ -760,9 +761,10 @@ mod tests {
         );
 
         let expected_ctbnbdl = "\
-    ctbnbdl (CtbNodeBundle): Collective Toolbox Node Bundle (default: ctbnbdl2)
+    ctbnbdl (CtbNodeBundle): Collective Toolbox Node Bundle (default: ctbnbdl3)
         ctbnbdl1 (CtbNodeBundle1): Collective Toolbox Node Bundle, version 1
-        ctbnbdl2 (CtbNodeBundle2): Collective Toolbox Node Bundle, version 2";
+        ctbnbdl2 (CtbNodeBundle2): Collective Toolbox Node Bundle, version 2
+        ctbnbdl3 (CtbNodeBundle3): Collective Toolbox Node Bundle, version 3";
         assert!(
             table.contains(expected_ctbnbdl),
             "table was:\n{table}\nexpected to contain:\n{expected_ctbnbdl}"

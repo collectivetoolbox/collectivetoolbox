@@ -134,7 +134,8 @@ use crate::dc::{
     DC_LIST_ELEMENT_SEPARATOR, DC_MAGIC_SIGNATURE, DC_MANUAL_ENTRY,
     DC_NEGATED_PATTERN, DC_NEGATIVE, DC_NICKNAME, DC_OPTIONAL_ABSENT,
     DC_PATTERN_ALTERNATION, DC_PATTERN_CAPTURE, DC_PATTERN_REPETITION,
-    DC_PATTERN_REPLACEMENT, DC_PREFERRED, DC_PROGRAMMATIC_IDENTIFIER,
+    DC_PATTERN_REPLACEMENT, DC_PREFERRED, DC_PREVIOUS_SECTION_DIGEST,
+    DC_PROGRAMMATIC_IDENTIFIER,
     DC_QUOTE_FOLLOWING_DC_AS_ATOM, DC_RANGE, DC_REFERENCE_BOUND_VALUE,
     DC_REFERENCE_NAMED_OBJECT, DC_REPLACEMENT, DC_RETRACTS,
     DC_ROUTINE_INVOCATION, DC_ROUTINE_TEST_SUITE, DC_SECTION_DIGEST,
@@ -177,7 +178,7 @@ pub fn default_ctbnbdl_framing_dcs() -> CtbnbdlFramingDcs {
             begin_checksummed_section: sh(DC_BEGIN_CHECKSUMMED_SECTION),
             end_checksummed_section: sh(DC_END_CHECKSUMMED_SECTION),
             section_digest: sh(DC_SECTION_DIGEST),
-            previous_section_digest: None,
+            previous_section_digest: Some(sh(DC_PREVIOUS_SECTION_DIGEST)),
             begin_time_moment: sh(DC_BEGIN_TIME_MOMENT),
             end_time_moment: sh(DC_END_TIME_MOMENT),
             section_node_creation_time: Some(sh(
@@ -1670,8 +1671,13 @@ mod tests {
         let two_node_bundle = encode_nodes_to_ctbnbdl_bytes(&nodes[..2])?;
         let three_node_bundle = encode_nodes_to_ctbnbdl_bytes(&nodes[..3])?;
         let chained_node_bytes = three_node_bundle.len() - two_node_bundle.len();
-        let max_bytes_for_60_nodes =
-            single_node_bundle.len() + chained_node_bytes * 59;
+        let header_len = crate::ctbnbdl::encode_ctbnbdl_header_bytes(
+            Some(nodes[0].id),
+            framing,
+        )?
+        .len();
+        let max_bytes_for_60_nodes = header_len + chained_node_bytes * 60;
+        let _ = single_node_bundle;
 
         let split_bundles = encode_nodes_to_ctbnbdl_bundles_with_limits(
             &nodes,

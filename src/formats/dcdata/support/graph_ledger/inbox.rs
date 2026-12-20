@@ -722,6 +722,7 @@ mod tests {
             ("BeginChecksummedSection", framing.begin_checksummed_section),
             ("EndChecksummedSection", framing.end_checksummed_section),
             ("SectionDigest", framing.section_digest),
+            ("PreviousSectionDigest", DcShorthand::Short(1964)),
             ("BeginTimeMoment", framing.begin_time_moment),
             ("EndTimeMoment", framing.end_time_moment),
             ("SectionTimestampNodeCreationTime", DcShorthand::Short(1941)),

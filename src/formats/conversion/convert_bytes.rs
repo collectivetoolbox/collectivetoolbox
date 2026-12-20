@@ -345,6 +345,12 @@ pub fn convert_bytes_to_dcmstring(
                 options.permissive,
             )?
         }
+        SupportedDcInputFormat::CtbNodeBundle3 => {
+            ctb_formats_dcstring::converters::dcal::ctbnbdl3_to_dcmstring_with_options(
+                bytes,
+                options.permissive,
+            )?
+        }
         SupportedDcInputFormat::DcIntegerList => {
             ctb_formats_dcstring::converters::eite::dcil_to_dcmstring_with_options(
                 bytes,
@@ -641,6 +647,9 @@ pub fn convert_dcmstring_to_bytes(
         }
         SupportedDcOutputFormat::CtbNodeBundle2 => {
             ctb_formats_dcstring::converters::dcal::dcmstring_to_ctbnbdl2(doc)?
+        }
+        SupportedDcOutputFormat::CtbNodeBundle3 => {
+            ctb_formats_dcstring::converters::dcal::dcmstring_to_ctbnbdl3(doc)?
         }
         SupportedDcOutputFormat::DcIntegerList => {
             ctb_formats_dcstring::converters::eite::dcmstring_to_dcil(doc)?
@@ -1158,7 +1167,7 @@ mod tests {
             &DcExportOptions::default(),
         )
         .expect("export .ctbnbdl");
-        assert!(bdl_export.bytes.starts_with(b"CTBNBDL\x02"));
+        assert!(bdl_export.bytes.starts_with(b"CTBNBDL\x03"));
 
         let bdl_res = convert_bytes_to_dcmstring(
             &bdl_export.bytes,

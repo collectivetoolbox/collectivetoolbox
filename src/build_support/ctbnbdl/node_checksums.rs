@@ -132,8 +132,8 @@ pub fn format_node_checksum_lines(entries: &[(u128, [u8; 32])]) -> String {
 
 fn decode_hex_nibble(byte: u8) -> Option<u8> {
     match byte {
-        b'0'..=b'9' => Some(byte - b'0'),
-        b'a'..=b'f' => Some(byte - b'a' + 10),
+        b'0'..=b'9' => Some(byte.saturating_sub(b'0')),
+        b'a'..=b'f' => Some(byte.saturating_sub(b'a').saturating_add(10)),
         _ => None,
     }
 }
@@ -287,10 +287,12 @@ pub fn write_node_checksums_to_dir(
     let expected_chunks = if node_digests.is_empty() {
         0
     } else {
+        // Reason for fallback: MAX_NODES_PER_CHUNK is the compile-time constant 100 (non-zero).
         node_digests
             .len()
             .saturating_add(MAX_NODES_PER_CHUNK.saturating_sub(1))
-            / MAX_NODES_PER_CHUNK
+            .checked_div(MAX_NODES_PER_CHUNK)
+            .unwrap_or(0)
     };
     ensure!(
         expected_chunks >= existing_files.len(),
