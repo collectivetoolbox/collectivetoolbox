@@ -41,9 +41,9 @@ use std/linkage:
     ProposedMatch, RejectedMatch, exact, routeCandidates, similarAddress,
     similarName;
 use std/money:
-    CurrencyId, CurrencyMismatch, Decimal, ExchangeRate, LargestRemainder,
-    Money, RoundingMode, RoundingPolicy, RoundingStage, allocate,
-    convertCurrency, scaleAmount;
+    CurrencyBrand, CurrencyId, CurrencyMismatch, Decimal, ExchangeRate,
+    LargestRemainder, Money, RoundingMode, RoundingPolicy, RoundingStage,
+    allocate, convertCurrency, scaleAmount;
 use std/patch:
     Cell, Collation, ExternalValue, FieldPresence, Patch, PatchOf, Sensitive,
     normalizeAddress, normalizeName, normalizePostcode;
@@ -75,8 +75,16 @@ brand PostalCode = pic"X(12)" deriving (Eq, Ord);
 // Six-character region code aligned with enterprise cost-center tables.
 brand RegionCode = pic"X(6)" deriving (Eq, Ord);
 
-// Statically branded US dollar currency amount (`pic"S9(7)V99"`).
+// Statically branded US dollar currency amount (`pic"S9(7)V99"`), linked
+// explicitly to `CurrencyId::USD` via `CurrencyBrand` so `$money.to/<Usd>()?`
+// verifies both runtime `CurrencyId` and exact `pic` representation.
 brand Usd = pic"S9(7)V99" deriving (Add, Sub, Eq, Ord);
+
+impl CurrencyBrand for Usd {
+    static fn currencyId(): CurrencyId halts {
+        return CurrencyId::USD;
+    }
+}
 
 // Validated discount or tax fraction in `[0.0000, 1.0000]`.
 brand RateFraction = pic"9V9999" deriving (Eq, Ord)
@@ -669,7 +677,7 @@ fn computeBitemporalInvoiceAdjustment(
         &eurToUsdRate,
         &invPolicy
     )?;
-    immu Usd $usdSurcharge = $usdSurchargeMoney.amount.to/<Usd>()?;
+    immu Usd $usdSurcharge = $usdSurchargeMoney.to/<Usd>()?;
     immu RateFraction $disc = CustomerDiscountRules(true, $currentKnownBal);
     immu Usd $netAdjustment = explain {
         immu Usd $rawDelta = $currentKnownBal -? $priorKnownBal;
@@ -1071,5 +1079,22 @@ test enterpriseWorkflow {
     match (approveChangeSet(&sampleCs, &matchingApproval, blockerCount: 1)) {
         ok(_) => fault,
         err(_) => {}
+    }
+
+    // Dynamic `Money -> Usd` conversion checks runtime `CurrencyId` before
+    // branding as `Usd` (rejecting non-USD `Money` with `CurrencyMismatch`).
+    immu Money $okUsdMoney = Money(
+        currency: CurrencyId::USD,
+        amount: Decimal(12.50d)
+    );
+    assertEq($okUsdMoney.to/<Usd>()?, Usd(12.50d));
+    immu Money $eurMoney = Money(
+        currency: CurrencyId::EUR,
+        amount: Decimal(12.50d)
+    );
+    match ($eurMoney.to/<Usd>()) {
+        ok(_) => fault,
+        err(CurrencyMismatch(_)) => {},
+        err(_) => fault
     }
 }

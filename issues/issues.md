@@ -276,27 +276,6 @@ Maybe it could print the surrounding area, like Rust does.
 11. Enterprise programming: excellent abstractions, but several fixture footguns
 
 This is worth examining closely because example programs often become the de facto language tutorial.
-11.4 Dynamic currency can lose its currency identity
-
-In computeBitemporalInvoiceAdjustment:
-em3
-
-const Usd $usdSurcharge = $usdSurchargeMoney.amount.to/<Usd>()?;
-
-This extracts the numeric amount and converts it to a nominal US-dollar type without visibly checking the currency ID.
-
-The variable name $eurToUsdRate isn't a type guarantee.
-
-Unless convertCurrency statically establishes the destination currency, a wrongly supplied exchange rate could cause an amount denominated in another currency to be branded as USD.
-
-I'd prefer something like:
-em3
-
-const Usd $usdSurcharge = $usdSurchargeMoney.to/<Usd>()?;
-
-where converting the whole Money value checks its currency identity as well as its numeric representation.
-
-This is precisely the boundary at which dynamic currency information should become a static guarantee.
 11.5 RoundingStage may currently be metadata rather than behavior
 
 Consider:
