@@ -98,6 +98,11 @@ pub v/u128/firstInGraphDc1939Pin
 pub v/u128/firstInGraphQuotaInstrumenterPin
     u128:8590060388.
 
+: First System-block revision where `DcMixed3` (`f923`) continuation
+: binary frame tags (`0x80..=0xBF`) were introduced at cutover.
+pub v/u128/firstDcMixed3Pin
+    u128:8590065374.
+
 : Returns the historic compute-quota accounting version (`2` or `3`)
 : active at System-block snapshot `pinId`.
 : @dc l8590058671
@@ -239,6 +244,59 @@ pub v/pinScanRes/scanFirstPinDescription l/dc/docTokens
             else
                 set /idx wrapAdd /idx u64:1.
     pinScanRes:none.
+
+: Scans `docTokens` Dc-by-Dc (skipping escaped tokens, literals,
+: identifiers, binary payloads, and comments) and returns the minimum
+: valid unquoted `Dc 641` pin ID (`<= firstPinId`).
+pub v/u128/scanMinEffectivePin l/dc/docTokens u128/firstPinId
+    test
+        in
+            l/dc:
+                /dcGlobalGraphSystemBlockMostRecentNodeId
+                dc:l8590065374
+                /dcGlobalGraphSystemBlockMostRecentNodeId
+                dc:l8589979364
+            }
+            u128:8590065374
+        out u128:8589979364
+    let u128/best /firstPinId.
+    immu u64/n len /docTokens.
+    let u64/idx u64:0.
+    while lt /idx /n
+        immu dc/ch dcAtOr /docTokens /idx dc:0.
+        immu u32/sid dcShortId /ch.
+        if
+            or
+                eq /sid dcShortId /dcEscape
+                eq /sid dcShortId /dcQuoteFollowingDcAsAtom
+            set /idx wrapAdd /idx u64:2.
+        else
+            immu u32/closerSid skipCloserShortIdForOpener /sid.
+            if gt /closerSid u32:0
+                set /idx wrapAdd /idx u64:1.
+                while lt /idx /n
+                    immu u32/inSid
+                        dcShortId dcAtOr /docTokens /idx dc:0.
+                    if eq /inSid dcShortId /dcEscape
+                        set /idx wrapAdd /idx u64:2.
+                    else
+                        set /idx wrapAdd /idx u64:1.
+                        if eq /inSid /closerSid } break.
+            elif
+                eq /sid
+                    dcShortId
+                        /dcGlobalGraphSystemBlockMostRecentNodeId
+                match parsePinDescriptionAt /docTokens /idx
+                    case some u128Step/ps:
+                        if lt field /ps val: } /best
+                            set /best field /ps val:.
+                        set /idx field /ps nextPos:.
+                    case err l/dc/_eToks:
+                        set /idx wrapAdd /idx u64:1.
+                    case none: set /idx wrapAdd /idx u64:1.
+            else
+                set /idx wrapAdd /idx u64:1.
+    /best.
 
 : Quotes `docTokens` as a typed `[string]` literal
 : (`[Dc 260, Dc 262, Dc 264, Dc 263, ...escaped..., Dc 261]`).

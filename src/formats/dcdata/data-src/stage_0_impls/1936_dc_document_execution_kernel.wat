@@ -616,85 +616,6 @@
         (br $lp)))
     (get $out))
 
-  ;; Copies `[$src .. $src + $len)` into a fresh `$buf`, tracking `Dc 255`
-  ;; escapes and translating any legacy `DcMixed2` (`0, 2, 3`) frame type tags
-  ;; after unescaped `Dc 203` to `DcMixed3` continuation-byte frame tags
-  ;; (`0x80, 0x82, 0x83`) while copying length-delimited metadata, SHA-256, and
-  ;; payload bytes verbatim (leaving already-`DcMixed3` frames unchanged).
-  (func $normalize_dcmixed2_to_dcmixed3 (param $src i32) (param $len i32) (result i32)
-    (local $out     i32)
-    (local $p       i32)
-    (local $end     i32)
-    (local $step    i32)
-    (local $tb      i32)
-    (local $tb_norm i32)
-    (local $dlen    i32)
-    (local $mlen    i32)
-    (local $escaped i32)
-    (set $out (call $buf_new (i32.add $len 16)))
-    (set $p $src)
-    (set $end (i32.add $src $len))
-    (set $escaped 0)
-    (block $done
-      (loop $lp
-        (br_if $done (i32.ge_u $p $end))
-        (set $step (call $decode_dctf_u64 $p $end))
-        (when (i32.eqz $step) (unreachable))
-        (if $escaped
-          (then
-            (set $escaped 0)
-            (call $buf_push_bytes $out $p $step)
-            (set $p (i32.add $p $step)))
-          (else
-            (if (i64.eq $ret_tok (i64.const $DC_ESCAPE))
-              (then
-                (set $escaped 1)
-                (call $buf_push_bytes $out $p $step)
-                (set $p (i32.add $p $step)))
-              (else
-                (if
-                  (i32.and
-                    (i64.eq $ret_tok (i64.const $DC_START_ENCAP_BINARY))
-                    (i32.lt_u (i32.add $p $step) $end))
-                  (then
-                    (set $tb (i32.load8_u (i32.add $p $step)))
-                    (set $tb_norm (i32.and $tb 127))
-                    (if
-                      (i32.and
-                        (i32.or (i32.lt_u $tb 5) (i32.eq (i32.and $tb 192) 128))
-                        (i32.or (i32.eqz $tb_norm) (i32.or (i32.eq $tb_norm 2) (i32.eq $tb_norm 3))))
-                      (then
-                        (call $buf_push_bytes $out $p $step)
-                        (set $p (i32.add (i32.add $p $step) 1))
-                        (call $buf_push_u8 $out (i32.or $tb_norm 128))
-                        (when (i32.gt_u (i32.add $p 16) $end) (unreachable))
-                        (set $dlen (call $read_be_u128_u32 $p))
-                        (call $buf_push_bytes $out $p 16)
-                        (set $p (i32.add $p 16))
-                        (when (i32.eq $tb_norm 2)
-                          (when (i32.gt_u (i32.add $p 16) $end) (unreachable))
-                          (set $mlen (call $read_be_u128_u32 $p))
-                          (call $buf_push_bytes $out $p 16)
-                          (set $p (i32.add $p 16))
-                          (when (i32.gt_u (i32.add $p $mlen) $end) (unreachable))
-                          (call $buf_push_bytes $out $p $mlen)
-                          (set $p (i32.add $p $mlen)))
-                        (when (i32.eq $tb_norm 3)
-                          (when (i32.gt_u (i32.add $p 32) $end) (unreachable))
-                          (call $buf_push_bytes $out $p 32)
-                          (set $p (i32.add $p 32)))
-                        (when (i32.gt_u (i32.add $p $dlen) $end) (unreachable))
-                        (call $buf_push_bytes $out $p $dlen)
-                        (set $p (i32.add $p $dlen)))
-                      (else
-                        (call $buf_push_bytes $out $p $step)
-                        (set $p (i32.add $p $step)))))
-                  (else
-                    (call $buf_push_bytes $out $p $step)
-                    (set $p (i32.add $p $step))))))))
-        (br $lp)))
-    (get $out))
-
   ;; Builds the 26-token StageL 3 `(l/u8 -> l/u8)` `step` entry module for `f1683`.
   (func $build_stage1_bytes_entry_mod (param $routine_dc i64) (result i32)
     (local $b i32)
@@ -966,7 +887,6 @@
     (when (call $is_err_buf $kern_wasm) (return (call $write_out_buf $kern_wasm)))
 
     (set $res_b (call $exec_pure_wasm $kern_wasm (i32.load $in_copy) (i32.load offset=4 $in_copy)))
-    (set $res_b (call $normalize_dcmixed2_to_dcmixed3 (i32.load $res_b) (i32.load offset=4 $res_b)))
     (call $write_out_buf $res_b)
   )
 )

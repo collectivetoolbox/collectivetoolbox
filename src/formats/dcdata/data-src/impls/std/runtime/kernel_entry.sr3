@@ -52,8 +52,12 @@ use std/renderer/renderer: renderFrameToTeletypeDcs }.
 use std/runtime/runtime: prepareDisplayFrame }.
 use std/runtime/kernel_pin:
     pinScanHit pinScanRes firstGraphRuntimeDisplayPin
-    firstGraphRendererPin verifyOrdinaryDocNoElevation
-    scanFirstPinDescription validateCanonicalLimitsBytes
+    firstGraphRendererPin firstDcMixed3Pin
+    verifyOrdinaryDocNoElevation scanFirstPinDescription
+    scanMinEffectivePin validateCanonicalLimitsBytes
+}.
+use std/runtime/kernel_dcmm2_compat:
+    maybeWrapPreDcMixed3GuestWasm
 }.
 use std/runtime/kernel_replay: normalizeWasmReplayLogDcs }.
 
@@ -237,6 +241,8 @@ pub v/dcs/compileDocumentWithNestedKernel dcs/doc
             let capClient/cli field /wm u32:0.
             immu u128/headId field /wm u32:1.
             immu u128/pinId field /hit pinId:.
+            immu u128/effPin scanMinEffectivePin /toks /pinId.
+            immu b/needsDcmm2Wrap lt /effPin firstDcMixed3Pin.
             if and gt /headId u128:0 } lt /pinId /headId
                 immu tup: capClient b l/dc }/pr
                     pinClientTo /cli /pinId.
@@ -256,10 +262,22 @@ pub v/dcs/compileDocumentWithNestedKernel dcs/doc
                             /pinId
                             field /innerK u32:3
                             /toks.
-                    return dcsFromList field /nestedRes payload:.
+                    immu l/dc/nPay field /nestedRes payload:.
+                    immu l/dc/nOut
+                        if /needsDcmm2Wrap
+                            maybeWrapPreDcMixed3GuestWasm /nPay.
+                        else
+                            /nPay.
+                    return dcsFromList /nOut.
             immu capCallRes/histRes
                 evalConvertBodyWithClient /cli /toks.
-            dcsFromList field /histRes payload:.
+            immu l/dc/hPay field /histRes payload:.
+            immu l/dc/hOut
+                if /needsDcmm2Wrap
+                    maybeWrapPreDcMixed3GuestWasm /hPay.
+                else
+                    /hPay.
+            dcsFromList /hOut.
 
 : Attempts to extract 76 raw Latin-1 config bytes (`U+0000`..`U+00FF`)
 : from `tokens` -> `(isLatin1Config, rawBytes)`.
