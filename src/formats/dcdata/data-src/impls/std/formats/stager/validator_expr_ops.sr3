@@ -406,6 +406,7 @@ pub v/vExprCheckRes/checkTernaryOperatorExpr srModValState/initVst
 
 : Pre-validated `let` declaration header (`canonTy`, `isSrBuf`,
 : `optInit`).
+: @dc l8590064815
 pub struct letDeclPrep:
     srType/canonTy.
     b/isSrBuf.
@@ -413,9 +414,11 @@ pub struct letDeclPrep:
 
 : Result of pre-validating a `let` declaration header before checking
 : its initializer subexpression.
+: @dc l8590064816
 pub enum vLetPrepRes: letDeclPrep/ok s/err.
 
 : Pre-validates `let TYPE/name [init]` before checking `init`.
+: @dc l8590064828
 pub v/vLetPrepRes/prepareLetDecl srModValState/vst srExpr/expr
     const srModuleSymReg/reg field /vst reg:.
     const b/isSr field /reg isStageR:.
@@ -509,6 +512,7 @@ pub v/vLetPrepRes/prepareLetDecl srModValState/vst srExpr/expr
         }.
 
 : Finishes `let TYPE/name [init]` validation after checking `optInit`.
+: @dc l8590064829
 pub v/vExprCheckRes/finishLetDecl srModValState/vst srFlowState/flow
         srBodyCtx/ctx srExpr/expr letDeclPrep/prep
         option/srExprCheckOk/initOk
@@ -612,6 +616,7 @@ pub v/vExprCheckRes/finishLetDecl srModValState/vst srFlowState/flow
 
 : Pre-validated `immu`/`const` or `set` target (`isConst`, `canonTy`,
 : `setId`, `valExpr`).
+: @dc l8590064817
 pub struct constOrSetPrep:
     b/isConst.
     srType/canonTy.
@@ -620,10 +625,12 @@ pub struct constOrSetPrep:
 
 : Result of pre-validating an `immu` or `set` header before checking
 : its value subexpression.
+: @dc l8590064818
 pub enum vConstOrSetPrepRes: constOrSetPrep/ok s/err.
 
 : Pre-validates `immu TYPE/name val` and `set [TYPE/]name val` before
 : checking `val`.
+: @dc l8590064830
 pub v/vConstOrSetPrepRes/prepareConstOrSetDecl srModValState/vst
         srExpr/expr
     const srModuleSymReg/reg field /vst reg:.
@@ -757,6 +764,7 @@ pub v/vConstOrSetPrepRes/prepareConstOrSetDecl srModValState/vst
 
 : Finishes `immu TYPE/name val` or `set [TYPE/]name val` after checking
 : `val`.
+: @dc l8590064831
 pub v/vExprCheckRes/finishConstOrSetDecl srExpr/expr
         constOrSetPrep/prep srExprCheckOk/vok
     const b/isSr field field field /vok vst: } reg: } isStageR:.

@@ -1077,6 +1077,7 @@ pub v/tup: l/dcVal srEmitState }/lowerUnaryOp compEnv/env
 
 : Resolves a StageR 3 routine call target and emits `Dc 2211` + callee
 : tokens, returning `(calleeSlurpy, calleeParams, toks, nextEs)`.
+: @dc l8590064821
 pub v/tup: b l/rType l/dcVal srEmitState }/emitResolvedCallHeader
         compEnv/env modScope/mScope fnCtx/fctx l/useItem/uses
         srEmitState/es symRef/sym l/exprNode/args
@@ -1144,6 +1145,7 @@ pub v/tup: b l/rType l/dcVal srEmitState }/emitResolvedCallHeader
 
 : Pre-scans block statements to build `(routVars, nsigs)` for nested
 : routines inside a StageR 3 lexical block.
+: @dc l8590064822
 pub v/tup: l/localVar l/nestedSig }/prescanBlockVarsAndSigs compEnv/env
         modScope/mScope fnCtx/fctx l/exprNode/args
     let l/localVar/routVars field /fctx u32:1.
@@ -1194,6 +1196,7 @@ pub v/tup: l/localVar l/nestedSig }/prescanBlockVarsAndSigs compEnv/env
 
 : Validates named `structNew` field initializers and returns
 : `(defIdx, nd, inOrder, perm)`.
+: @dc l8590064823
 pub v/tup: u32 namedStructDef b l/u64 }/prepareNamedStructPerm
         compEnv/env modScope/mScope exprNode/node
     const tup: u8 u32 }/sr
@@ -1242,6 +1245,7 @@ pub v/tup: u32 namedStructDef b l/u64 }/prepareNamedStructPerm
 
 : Emits the early-return guard and payload unwrap tail of `?`
 : propagation after the temporary binding initializer has been lowered.
+: @dc l8590064824
 pub v/tup: l/dcVal srEmitState }/finishPropagateAfterInner compEnv/env
         modScope/mScope l/u8/selfNsKey l/useItem/uses srEmitState/es
         rType/pt rType/retTy l/u8/tp
@@ -1354,6 +1358,7 @@ pub v/tup: l/dcVal srEmitState }/finishPropagateAfterInner compEnv/env
 
 : Lowers leaf StageR 3 atomic literals and value references
 : (`exprNode` kinds `0..=5` and `11`).
+: @dc l8590064825
 pub v/tup: l/dcVal srEmitState }/lowerPureAtomExpr compEnv/env
         modScope/mScope l/u8/selfNsKey l/useItem/uses srEmitState/es
         exprNode/node
@@ -1429,6 +1434,7 @@ pub v/tup: l/dcVal srEmitState }/lowerPureAtomExpr compEnv/env
 
 : Emits `Dc 2203` routine header and formal parameters, returning
 : `(retTy, paramLocalVars, toks, nextEs)`.
+: @dc l8590064826
 pub v/tup: rType l/localVar l/dcVal srEmitState }/emitRoutineHeaderAndParams
         compEnv/env modScope/mScope l/localVar/outerVars
         l/u8/selfNsKey l/useItem/uses srEmitState/es rawRoutine/rr
@@ -1472,6 +1478,7 @@ pub v/tup: rType l/localVar l/dcVal srEmitState }/emitRoutineHeaderAndParams
 : Prepares prefix/suffix tokens for StageR 3 `none`/`some`/`ok`/`err`/
 : `wrap`/`unwrap` (`exprNode` kinds `33..=38`), returning
 : `(done, prefixToks, suffixToks, nextEs)`.
+: @dc l8590064827
 pub v/tup: b l/dcVal l/dcVal srEmitState }/prepareSumOrNominal
         compEnv/env modScope/mScope fnCtx/fctx l/u8/selfNsKey
         l/useItem/uses srEmitState/es u8/k l/rawType/rts
