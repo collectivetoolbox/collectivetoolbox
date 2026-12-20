@@ -32,6 +32,15 @@ typedef struct {
     int inactive;
 } graph_node_t;
 
+typedef struct occ_entry {
+    cp_t ch;
+    unsigned long hash;
+    size_t *node_idxs;
+    size_t len;
+    size_t cap;
+    struct occ_entry *next;
+} occ_entry_t;
+
 typedef struct {
     graph_node_t *nodes;
     size_t count;
@@ -39,6 +48,8 @@ typedef struct {
     cp_t watermark;
     int has_watermark;
     int sorted;
+    occ_entry_t **occ_buckets;
+    size_t occ_nbuckets;
 } graph_t;
 
 void graph_init(graph_t *g);

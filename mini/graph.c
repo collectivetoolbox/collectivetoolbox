@@ -38,6 +38,94 @@ static const unsigned char CTB_MAGIC_V3[29] = {
     0xc2, 0x82, 0x7e, 0x3a, 0x6f
 };
 
+static unsigned long cp_hash(cp_t c) {
+    unsigned long h;
+    int i;
+    h = 2166136261UL;
+    for (i = 0; i < 16; i++) {
+        h ^= (unsigned long)c.b[i];
+        h *= 16777619UL;
+    }
+    return h;
+}
+
+static void occ_free(graph_t *g) {
+    size_t i;
+    if (!g->occ_buckets) return;
+    for (i = 0; i < g->occ_nbuckets; i++) {
+        occ_entry_t *e = g->occ_buckets[i];
+        while (e) {
+            occ_entry_t *next = e->next;
+            free(e->node_idxs);
+            free(e);
+            e = next;
+        }
+    }
+    free(g->occ_buckets);
+    g->occ_buckets = NULL;
+    g->occ_nbuckets = 0;
+}
+
+static occ_entry_t *occ_find(const graph_t *g, cp_t c) {
+    unsigned long h;
+    size_t idx;
+    occ_entry_t *e;
+    if (!g->occ_buckets || g->occ_nbuckets == 0) return NULL;
+    h = cp_hash(c);
+    idx = (size_t)(h % g->occ_nbuckets);
+    for (e = g->occ_buckets[idx]; e; e = e->next) {
+        if (e->hash == h && cp_eq(e->ch, c)) return e;
+    }
+    return NULL;
+}
+
+static void occ_add(graph_t *g, cp_t c, size_t node_idx) {
+    unsigned long h;
+    size_t idx;
+    occ_entry_t *e;
+    h = cp_hash(c);
+    idx = (size_t)(h % g->occ_nbuckets);
+    for (e = g->occ_buckets[idx]; e; e = e->next) {
+        if (e->hash == h && cp_eq(e->ch, c)) {
+            if (e->len > 0 && e->node_idxs[e->len - 1] == node_idx) return;
+            break;
+        }
+    }
+    if (!e) {
+        e = (occ_entry_t *)calloc(1, sizeof(occ_entry_t));
+        if (!e) return;
+        e->ch = c;
+        e->hash = h;
+        e->next = g->occ_buckets[idx];
+        g->occ_buckets[idx] = e;
+    }
+    if (e->len >= e->cap) {
+        size_t ncap = e->cap ? e->cap * 2 : 4;
+        size_t *nn = (size_t *)realloc(e->node_idxs, ncap * sizeof(size_t));
+        if (!nn) return;
+        e->node_idxs = nn;
+        e->cap = ncap;
+    }
+    e->node_idxs[e->len++] = node_idx;
+}
+
+static void occ_build(graph_t *g) {
+    size_t i, j;
+    occ_free(g);
+    g->occ_nbuckets = 262144;
+    g->occ_buckets = (occ_entry_t **)calloc(g->occ_nbuckets, sizeof(occ_entry_t *));
+    if (!g->occ_buckets) {
+        g->occ_nbuckets = 0;
+        return;
+    }
+    for (i = 0; i < g->count; i++) {
+        const graph_node_t *nd = &g->nodes[i];
+        for (j = 0; j < nd->body_len; j++) {
+            occ_add(g, nd->body[j], i);
+        }
+    }
+}
+
 void graph_init(graph_t *g) {
     g->nodes = NULL;
     g->count = 0;
@@ -45,10 +133,13 @@ void graph_init(graph_t *g) {
     g->watermark = cp_zero();
     g->has_watermark = 0;
     g->sorted = 0;
+    g->occ_buckets = NULL;
+    g->occ_nbuckets = 0;
 }
 
 void graph_free(graph_t *g) {
     size_t i;
+    occ_free(g);
     for (i = 0; i < g->count; i++) {
         free(g->nodes[i].body);
     }
@@ -500,6 +591,8 @@ void graph_finalize(graph_t *g) {
             }
         }
     }
+    /* Build inverted occurrence index for fast 1961 queries */
+    occ_build(g);
 }
 
 const graph_node_t *graph_find(const graph_t *g, cp_t id, const cp_t *pin) {
@@ -779,47 +872,79 @@ int graph_handle_raw_query(const graph_t *g, const cp_t *req, size_t req_len, cp
             }
             i = lo;
         }
+        /* Choose shortest posting list from the inverted index if available */
         {
             unsigned char qbloom[8];
             size_t r;
+            const occ_entry_t *best = NULL;
+            int missing = 0;
+            size_t pos_idx = 0;
+            size_t total_cands = g->count;
             memset(qbloom, 0, 8);
             for (r = 0; r < req_chars.len; r++) {
                 bloom_set(qbloom, req_chars.data[r]);
+                if (g->occ_buckets) {
+                    const occ_entry_t *e = occ_find(g, req_chars.data[r]);
+                    if (!e) {
+                        missing = 1;
+                        break;
+                    }
+                    if (!best || e->len < best->len) {
+                        best = e;
+                    }
+                }
             }
-            for (; i < g->count && found < limit; i++) {
-                const graph_node_t *nd;
-                int ok;
-                int bi;
-                nd = &g->nodes[i];
-                if (has_pin && cp_cmp(nd->id, pin) > 0) break;
-                ok = 1;
-                for (bi = 0; bi < 8; bi++) {
-                    if ((nd->bloom[bi] & qbloom[bi]) != qbloom[bi]) {
-                        ok = 0;
-                        break;
+            if (!missing) {
+                if (best) {
+                    total_cands = best->len;
+                    pos_idx = 0;
+                    if (has_after) {
+                        size_t lo = 0, hi = best->len;
+                        while (lo < hi) {
+                            size_t mid = lo + (hi - lo) / 2;
+                            if (cp_cmp(g->nodes[best->node_idxs[mid]].id, after_id) <= 0) lo = mid + 1;
+                            else hi = mid;
+                        }
+                        pos_idx = lo;
                     }
+                } else {
+                    pos_idx = i;
                 }
-                if (!ok) continue;
-                for (r = 0; r < req_chars.len; r++) {
-                    if (!body_contains(nd, req_chars.data[r])) {
-                        ok = 0;
-                        break;
+                for (; pos_idx < total_cands && found < limit; pos_idx++) {
+                    const graph_node_t *nd;
+                    int ok;
+                    int bi;
+                    nd = best ? &g->nodes[best->node_idxs[pos_idx]] : &g->nodes[pos_idx];
+                    if (has_pin && cp_cmp(nd->id, pin) > 0) break;
+                    ok = 1;
+                    for (bi = 0; bi < 8; bi++) {
+                        if ((nd->bloom[bi] & qbloom[bi]) != qbloom[bi]) {
+                            ok = 0;
+                            break;
+                        }
                     }
-                }
-                if (ok) {
-                    if (!first && cb_push(resp, cp_short(312UL)) != 0) {
-                        cb_free(&req_chars);
-                        return -1;
+                    if (!ok) continue;
+                    for (r = 0; r < req_chars.len; r++) {
+                        if (!body_contains(nd, req_chars.data[r])) {
+                            ok = 0;
+                            break;
+                        }
                     }
-                    if (cb_push(resp, cp_short(617UL)) != 0 ||
-                        cb_push(resp, nd->id) != 0 ||
-                        dc_write_string(nd->body, nd->body_len, resp) != 0 ||
-                        cb_push(resp, cp_short(618UL)) != 0) {
-                        cb_free(&req_chars);
-                        return -1;
+                    if (ok) {
+                        if (!first && cb_push(resp, cp_short(312UL)) != 0) {
+                            cb_free(&req_chars);
+                            return -1;
+                        }
+                        if (cb_push(resp, cp_short(617UL)) != 0 ||
+                            cb_push(resp, nd->id) != 0 ||
+                            dc_write_string(nd->body, nd->body_len, resp) != 0 ||
+                            cb_push(resp, cp_short(618UL)) != 0) {
+                            cb_free(&req_chars);
+                            return -1;
+                        }
+                        first = 0;
+                        found++;
                     }
-                    first = 0;
-                    found++;
                 }
             }
         }
