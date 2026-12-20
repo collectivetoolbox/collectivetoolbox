@@ -812,8 +812,6 @@ ASCII-only case folding combined with explicit shorthand rendering for non-ASCII
 
 However, the CLI normalization rule strips hyphens while EM3 identifiers can contain arbitrary escaped Dcs, including hyphens. I'd reject exported CLI parameter sets whose names collide after CLI normalization.
 
-- I'd explicitly specify that reified clauses do not themselves enter the NP antecedent stack, though, since your second interpretation is a reasonable question given that fact makes propositions usable in noun slots.
-
 - Is 8690b992afa039b925a8be4466f1bbf08e53c887 likely to make the language more difficult to use because whether partial moves are permitted becomes dependent on whether it has custom Drop etc. which may be a surprising non-local change (like if you implement Drop on a struct that is partially moved in an unrelated file, are you then going to have to deal with a nonlocal build failure?)
 
 - Check StageR 3 / `f1681` ("StageR 3 Dcs to StageL 3 Dcs") primitives so `f1681` does not need a Tier-2-verified passthrough exception for operations that ordinary StageR 3 code cannot express safely, and document compiler warnings + stdlib/system linter bans on raw `@2454@` (`Dc 2454 "Fault trap"`) `@-codes` outside `test` blocks.
