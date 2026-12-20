@@ -1080,6 +1080,8 @@ However, the CLI normalization rule strips hyphens while EM3 identifiers can con
 
 # Runtime and renderer architecture (`Partially Implemented`)
 
+- Does the existing StageL/StageR infrastructure correctly follow the "Zero stringish cross-node references" principle? Worth checking.
+
 ## Pending Work
 
 - Migrate the modular StageR 3 standard-library, runtime, and renderer modules (`impls/std/.../*.sr3`) to `.em3` once EM3 bootstrap lowering is complete, and retire the remaining Rust `ctb-renderer` IPC shim and non-bootstrap `ctb-runtime` wrappers so `ctb-workspace` spawns the graph runtime and renderer documents directly over the WASM/capability host.
