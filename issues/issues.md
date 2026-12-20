@@ -273,42 +273,6 @@ Maybe it could print the surrounding area, like Rust does.
 - Direct Rust -> EM3 translation in EM3 (specifically valuable for translating `unsafe` Rust and inline assembly into deterministic, guaranteed-replayable EM3 state transitions -> StageR -> safe Rust / WASM).
 - Opt-in specialized `@EM3Syntax(...)` profiles/extensions lowering into ordinary explicit EM3 Core (such as Lisp/Scheme fluid dynamic bindings & condition/restart handlers, or explicit aspect-oriented decorators/interceptors), keeping the `Flexible` profile low on non-local magic.
 
-+! over generic types needs more than Ord
-
-A particularly interesting example is:
-em3
-
-fn clampVal/<T: Ord>(
-    T $x,
-    T $lo,
-    T $hi
-): T noalloc conststack halts
-    requires { $lo <= $hi }
-    ensures ($ret) { $ret >= $lo && $ret <= $hi }
-
-For this to be definition-checked, Ord must guarantee more than the existence of comparison operators.
-
-It needs, at minimum:
-
-    Totality.
-    Transitivity.
-    Consistency between comparisons.
-    Termination.
-    No allocation, if that guarantee is to hold for arbitrary T.
-    Constant stack, likewise.
-
-What happens when someone implements Ord for a recursively structured value requiring recursive comparison?
-
-There are really two categories of interface obligations:
-
-    Operational contracts: method types, effects, termination and resource guarantees.
-    Algebraic laws: transitivity, reflexivity, antisymmetry, etc.
-
-If the proof checker assumes algebraic laws without verifying them, user-defined implementations can invalidate otherwise sound proofs.
-
-I'd explicitly specify whether built-in Ord is sealed, compiler-derived, law-verified, or split into weaker and stronger interfaces.
-
-This matters more in EM3 than in most languages because a false law can ultimately justify eliminating a bounds check or emitting an otherwise faulting instruction.
 6.3 The proof fragment is better specified, but the trusted boundary matters
 
 The independent differential reference evaluator is an excellent addition.

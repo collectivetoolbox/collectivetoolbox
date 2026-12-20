@@ -77,7 +77,7 @@ fn bitMix(u32 $a, u32 $b): u32 {
 }
 
 # Definition-checked monomorphized generic function (`/<T: Ord>`), callable as `clampVal(5_u32, 0_u32, 10_u32)` or `clampVal/<u32>(...)` with no turbofish (`halts` + `ensures` establishes range refinement for callers).
-fn clampVal/<T: Ord>(T $x, T $lo, T $hi): T noalloc conststack halts
+fn clampVal/<T: Ord>(T $x, T $lo, T $hi): T noalloc halts
     requires { $lo <= $hi }
     ensures ($ret) { $ret >= $lo && $ret <= $hi }
 {
