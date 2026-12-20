@@ -20,7 +20,7 @@
 # Builds historic and current `ctoolbox` commits in an isolated Git clone and
 # generates (or with `--verify-only`, confirms byte-for-byte) the split replay
 # fixture suite under:
-#   src/formats/dcstring/tests/fixtures/historic_pin_replay/<YYYYMMDD>_<short_commit>/<case_name>/
+#   src/formats/dcstring/tests/fixtures/historic_pin_replay/<YYYY>/<YYYYMMDD>_<short_commit>/<case_name>/
 
 set -euo pipefail
 
@@ -129,7 +129,7 @@ is_known_historic_short() {
 if [ -z "$CURRENT_COMMIT_SHA" ]; then
     if [ "$VERIFY_ONLY" -eq 1 ] && [ -d "$FIXTURE_ROOT" ]; then
         detected_short=""
-        for entry in "$FIXTURE_ROOT"/*; do
+        for entry in "$FIXTURE_ROOT"/*/*; do
             if [ -d "$entry" ]; then
                 base="$(basename "$entry")"
                 short_part="${base#*_}"
@@ -202,7 +202,7 @@ clean_probe_overlay() {
     if [ -e "$probe_rs" ] || [ -L "$probe_rs" ]; then
         rm "$probe_rs"
     fi
-    if [ -d "${CLONE_DIR}/src/formats/dcstring" ]; then
+    if [ -d "${CLONE_DIR}/src/formats/dcstring" ] && git -C "$CLONE_DIR" ls-files --error-unmatch src/formats/dcstring/Cargo.toml >/dev/null 2>&1; then
         git -C "$CLONE_DIR" checkout -- src/formats/dcstring/Cargo.toml
     fi
 }
@@ -210,7 +210,9 @@ clean_probe_overlay() {
 prepare_clone_at_commit() {
     local sha="$1"
     clean_probe_overlay
-    git -C "$CLONE_DIR" checkout -- .
+    if git -C "$CLONE_DIR" ls-files --error-unmatch . >/dev/null 2>&1; then
+        git -C "$CLONE_DIR" checkout -- .
+    fi
     git -C "$CLONE_DIR" checkout --detach "$sha"
     git -C "$CLONE_DIR" \
         -c 'safe.directory=*' \
@@ -1054,12 +1056,14 @@ run_probe_for_commit() {
     local commit_date
     commit_date="$(git -C "$CLONE_DIR" show -s --format=%cs "$sha")"
     local compact_date="${commit_date//-/}"
+    local commit_year="${compact_date:0:4}"
     local commit_folder="${compact_date}_${short_sha}"
-    local commit_out_dir="${OUT_STAGE_DIR}/${commit_folder}"
+    local commit_out_dir="${OUT_STAGE_DIR}/${commit_year}/${commit_folder}"
     if [ -d "$commit_out_dir" ]; then
         chmod -R u+w "$commit_out_dir"
         rm -r "$commit_out_dir"
     fi
+    mkdir -p "${OUT_STAGE_DIR}/${commit_year}"
 
     echo "[historic-pins] === Building & probing ${commit_folder} (${sha}) ==="
     write_probe_for_commit "$short_sha" "$is_current"
@@ -1121,8 +1125,18 @@ def matches_filter(commit_dir_name: str) -> bool:
     short_part = commit_dir_name.split("_", 1)[-1]
     return any(short_part.startswith(f) or f.startswith(short_part) for f in commit_filter)
 
-staged_commits = sorted([p.name for p in staged.iterdir() if p.is_dir() and matches_filter(p.name)])
-disk_commits = sorted([p.name for p in on_disk.iterdir() if p.is_dir() and matches_filter(p.name)])
+def collect_commits(root: pathlib.Path) -> list[str]:
+    found = []
+    for ydir in root.iterdir():
+        if not ydir.is_dir():
+            continue
+        for cdir in ydir.iterdir():
+            if cdir.is_dir() and matches_filter(cdir.name):
+                found.append(f"{ydir.name}/{cdir.name}")
+    return sorted(found)
+
+staged_commits = collect_commits(staged)
+disk_commits = collect_commits(on_disk)
 
 if staged_commits != disk_commits:
     raise SystemExit(
@@ -1172,15 +1186,21 @@ if [ -z "$COMMIT_FILTER" ]; then
     done
 fi
 
-for staged_commit in "$OUT_STAGE_DIR"/*; do
-    if [ -d "$staged_commit" ]; then
-        cname="$(basename "$staged_commit")"
-        dst_commit="${FIXTURE_ROOT}/${cname}"
-        if [ -d "$dst_commit" ]; then
-            chmod -R u+w "$dst_commit"
-            rm -r "$dst_commit"
-        fi
-        cp -R "$staged_commit" "$dst_commit"
+for staged_year in "$OUT_STAGE_DIR"/*; do
+    if [ -d "$staged_year" ]; then
+        yname="$(basename "$staged_year")"
+        mkdir -p "${FIXTURE_ROOT}/${yname}"
+        for staged_commit in "$staged_year"/*; do
+            if [ -d "$staged_commit" ]; then
+                cname="$(basename "$staged_commit")"
+                dst_commit="${FIXTURE_ROOT}/${yname}/${cname}"
+                if [ -d "$dst_commit" ]; then
+                    chmod -R u+w "$dst_commit"
+                    rm -r "$dst_commit"
+                fi
+                cp -R "$staged_commit" "$dst_commit"
+            fi
+        done
     fi
 done
 
