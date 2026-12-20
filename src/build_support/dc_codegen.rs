@@ -1699,6 +1699,11 @@ mod tests {
         let stagel_records =
             wasm_stagel::collect_stagel_dc_const_records(index).unwrap();
         assert_eq!(stagel_records.len(), ident_records.len() + 499);
+        assert_eq!(
+            export_ids.len(),
+            stagel_records.len(),
+            "All std/dc constants (including dcWasm* instructions) must resolve their allocated : @dc l<id> entity IDs from BuildGraphIndex"
+        );
         let code = generate_stagel_dc_code_from_index(index).unwrap();
         assert!(code.contains("ns std/dc.\n"));
         assert!(code.contains(": @dc l8590029676\n"));
