@@ -706,3 +706,42 @@ fn test_gate2_supervisor_admission_trace_metadata_non_resource_trap_and_budgets(
     );
     Ok(())
 }
+
+#[crate::ctb_test]
+fn test_execution_context_replays_historic_pre_dcmixed3_binary_document()
+-> Result<()> {
+    ctb_wasm_substitutes::ensure_registered();
+
+    let fx_dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../formats/dcstring/tests/fixtures/historic_pin_replay/20261114_d0b04de19/p3_8589979364_head_stagel3_multi_arg_binary");
+    let doc_bytes = std::fs::read(fx_dir.join("document.dcmm"))?;
+    let in_bytes = std::fs::read(fx_dir.join("input.dcmm"))?;
+    let expected_out_bytes = std::fs::read(fx_dir.join("output.dcmm"))?;
+
+    let doc = ctb_formats_dcstring::dcmm_to_dcmstring(&doc_bytes)?.0;
+    let input = ctb_formats_dcstring::dcmm_to_dcmstring(&in_bytes)?.0;
+    let head_res = ctb_formats_dcstring::syntax::default_syntax_resolver();
+
+    let high_limits = DcWasmResourceLimits::default()
+        .with_max_instructions_per_step(4_000_000_000)
+        .with_max_memory_pages(8192)
+        .with_max_step_output_bytes(32 * 1024 * 1024)
+        .with_max_session_output_bytes(64 * 1024 * 1024)
+        .with_max_capability_payload_bytes(32 * 1024 * 1024);
+    let adm = SystemSupervisorAdmission::admit_execution_kernel(
+        high_limits,
+        crate::DcWasmWatchdogLimits::default(),
+    )?;
+    let mut ctx = ExecutionContext::new(false)
+        .with_system_supervisor_admission(adm);
+    let trace = ctx.execute_dc_document_default_with_trace(
+        &doc,
+        &input,
+        head_res.as_ref(),
+    )?;
+    assert!(!trace.result.broke_out_early);
+    let actual_dcmm2 =
+        ctb_formats_dcstring::dcmstring_to_dcmm2(&trace.result.output)?.0;
+    assert_eq!(actual_dcmm2, expected_out_bytes);
+    Ok(())
+}

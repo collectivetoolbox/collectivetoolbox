@@ -53,9 +53,9 @@ use std::sync::Arc;
 use anyhow::{Context, Result, bail, ensure};
 use ctb_formats_dcdata::dc::{
     DC_BEGIN_LITERAL, DC_BEGIN_TYPE_DEF, DC_CONVERT_DC_STRING_TO_WASM,
-    DC_END_LITERAL, DC_END_TYPE_DEF, DC_ESCAPE,
-    DC_GLOBAL_GRAPH_SYSTEM_BLOCK_MOST_RECENT_NODE_ID, DC_RESOLVE_TO_PIN,
-    DC_TYPE_STRING,
+    DC_DC_DOCUMENT_EXECUTION_KERNEL, DC_END_LITERAL, DC_END_TYPE_DEF,
+    DC_ESCAPE, DC_GLOBAL_GRAPH_SYSTEM_BLOCK_MOST_RECENT_NODE_ID,
+    DC_RESOLVE_TO_PIN, DC_TYPE_STRING,
 };
 use ctb_formats_dcdata::graph_ledger::LedgerNode;
 use ctb_formats_dcdata::syntax::{
@@ -66,8 +66,10 @@ use ctb_formats_dcdata::{DcCharExt, DcShorthand, SeedGraphIndex};
 use ctb_formats_dcstring::converters::encode_dc_string_literal;
 use ctb_formats_dcstring::converters::wasm::{
     DcWasmExecutionBackend, DcWasmResourceLimits, DcWasmSession,
-    SharedWasmTaskQuota, compile_system_subject_wasm_bytes,
-    dcmstring_to_wasm_with_resolver, kernel_pin_constant_u128,
+    SharedWasmTaskQuota, WasmStepOutcome, compile_system_subject_wasm_bytes,
+    dcmstring_to_wasm_with_resolver,
+    instantiate_graph_stager_dcs_routine_session_with_limits_and_backend,
+    kernel_pin_constant_u128,
 };
 use ctb_formats_dcstring::converters::wasm_capabilities::run_wasm_session_pure_with_graph_capabilities;
 use ctb_formats_dcstring::dc_mixed::{DCMM_MAGIC, DCMM_UUID_V2};
@@ -334,6 +336,108 @@ fn wasm_assembly_resolver_for_pin<'a>(
     }
 }
 
+fn cached_head_dc_1936_wasm_bytes(
+    head_res: &dyn SyntaxRuleResolver,
+) -> Result<&'static [u8]> {
+    static HEAD_DC_1936_WASM: std::sync::OnceLock<Vec<u8>> =
+        std::sync::OnceLock::new();
+    if let Some(bytes) = HEAD_DC_1936_WASM.get() {
+        return Ok(bytes.as_slice());
+    }
+    let compiled = compile_system_subject_wasm_bytes(
+        DcShorthand::from_global_id(DC_DC_DOCUMENT_EXECUTION_KERNEL.to_u128()),
+        head_res,
+    )?;
+    let _ = HEAD_DC_1936_WASM.set(compiled);
+    HEAD_DC_1936_WASM
+        .get()
+        .map(Vec::as_slice)
+        .context("Failed to cache compiled HEAD Dc 1936 WASM bytes")
+}
+
+fn compile_doc_via_dc_1936_kernel_with_backend(
+    doc: &DcMstr,
+    pin: Option<u128>,
+    exec_res: &dyn SyntaxRuleResolver,
+    limits: DcWasmResourceLimits,
+    quota: SharedWasmTaskQuota,
+    backend: DcWasmExecutionBackend,
+) -> Result<DcMstring> {
+    let head_res = default_syntax_resolver();
+    let head_wm = head_res
+        .seed_graph()
+        .and_then(SeedGraphIndex::system_block_most_recent_node_id);
+    let use_synthetic_future_res =
+        pin.is_some_and(|p| head_wm.is_some_and(|hw| p > hw));
+    let kernel_res: &dyn SyntaxRuleResolver = if use_synthetic_future_res {
+        exec_res
+    } else {
+        head_res.as_ref()
+    };
+    let custom_bytes;
+    let dc_1936_wasm: &[u8] = if use_synthetic_future_res {
+        custom_bytes = compile_system_subject_wasm_bytes(
+            DcShorthand::from_global_id(
+                DC_DC_DOCUMENT_EXECUTION_KERNEL.to_u128(),
+            ),
+            kernel_res,
+        )?;
+        custom_bytes.as_slice()
+    } else {
+        cached_head_dc_1936_wasm_bytes(head_res.as_ref())?
+    };
+
+    let mut kernel_in_doc = DcMstring::new();
+    if let Some(pin_id) = pin {
+        let already_starts_with_641 = doc
+            .chunks()
+            .next()
+            .and_then(|c| match c {
+                DcMixedChunk::Text(s) => s.chars().next(),
+                DcMixedChunk::Binary { .. }
+                | DcMixedChunk::BinaryWithMetadata { .. } => None,
+            })
+            == Some(DC_GLOBAL_GRAPH_SYSTEM_BLOCK_MOST_RECENT_NODE_ID);
+        if !already_starts_with_641 {
+            kernel_in_doc.push_char(
+                DC_GLOBAL_GRAPH_SYSTEM_BLOCK_MOST_RECENT_NODE_ID,
+            );
+            kernel_in_doc.push_char(DcChar::from_u128(pin_id));
+        }
+    }
+    kernel_in_doc.push_mstr(doc);
+
+    let kernel_most_recent = kernel_res
+        .seed_graph()
+        .and_then(SeedGraphIndex::system_block_most_recent_node_id);
+    let mut kernel_session =
+        DcWasmSession::from_wasm_bytes_with_limits_and_backend(
+            dc_1936_wasm,
+            &kernel_in_doc,
+            kernel_most_recent,
+            limits,
+            backend,
+        )?
+        .with_shared_task_quota(quota.clone())?;
+    let wrapped_doc = run_wasm_session_pure_with_graph_capabilities(
+        &mut kernel_session,
+        kernel_res,
+        Some(quota),
+    )?;
+    let first_tok = wrapped_doc.chunks().next().and_then(|c| match c {
+        DcMixedChunk::Text(s) => s.chars().next(),
+        DcMixedChunk::Binary { .. }
+        | DcMixedChunk::BinaryWithMetadata { .. } => None,
+    });
+    if first_tok == Some(DcChar::from_short(552)) {
+        bail!(
+            "Dc 1936 execution kernel returned Dc 552..553 error record: {}",
+            wrapped_doc.to_dc_string()?
+        );
+    }
+    Ok(wrapped_doc)
+}
+
 fn execute_compiled_dc_wasm_with_backend(
     wasm_doc: &DcMstr,
     input: &DcMstr,
@@ -344,8 +448,17 @@ fn execute_compiled_dc_wasm_with_backend(
 ) -> Result<DcMstring> {
     let limits = high_budget_limits();
     let quota = SharedWasmTaskQuota::new(limits);
+    let kernel_wasm_doc = compile_doc_via_dc_1936_kernel_with_backend(
+        wasm_doc,
+        pin,
+        exec_res,
+        limits,
+        quota.clone(),
+        backend,
+    )?;
     let asm_res = wasm_assembly_resolver_for_pin(exec_res, boot_res);
-    let wasm_bytes = dcmstring_to_wasm_with_resolver(wasm_doc, asm_res)?;
+    let wasm_bytes =
+        dcmstring_to_wasm_with_resolver(&kernel_wasm_doc, asm_res)?;
     let mut session = DcWasmSession::from_wasm_bytes_with_limits_and_backend(
         &wasm_bytes,
         input,
@@ -1420,5 +1533,366 @@ fn test_pinned_quota_instrumenter_ignores_head_plus_one_mutations() -> Result<()
         head_inst.wasm_bytes == pinned_inst.wasm_bytes,
         "Pinned quota instrumentation must stay bit-identical despite HEAD + 1 mutations"
     );
+    Ok(())
+}
+
+fn build_raw_bytes_emitter_dc_wasm(payload: &[u8]) -> Result<DcMstring> {
+    use std::fmt::Write as _;
+    let mut stores = String::new();
+    for (idx, &b) in payload.iter().enumerate() {
+        let addr = 512usize.saturating_add(idx);
+        let _ = writeln!(stores, "    (i32.store8 {addr} {b})");
+    }
+    let wat = format!(
+        r#"(module
+  (memory (export "memory") 1)
+  (func (export "step") (result i32)
+{stores}    (i32.store 8 512)
+    (i32.store 12 {})
+    (i32.const 0)))"#,
+        payload.len()
+    );
+    let shorthands = ctb_formats_dcstring::wat_to_dc_shorthands(&wat)?;
+    let mut doc = DcMstring::new();
+    for sh in shorthands {
+        doc.push_char(DcChar::from_u128(sh.to_global_id()?));
+    }
+    Ok(doc)
+}
+
+#[crate::ctb_test]
+fn test_direct_dc_1936_kernel_compiles_and_wraps_historic_dcmm2_fixtures()
+-> Result<()> {
+    ctb_wasm_substitutes::ensure_registered();
+
+    let head_res = default_syntax_resolver();
+    let boot_pin = kernel_pin_constant_u128("preDc2608BootstrapPin")?;
+    let boot_res = syntax_resolver_at_most_recent(boot_pin)?;
+    let limits = high_budget_limits();
+    let root = fixture_root_dir();
+
+    for (commit_dir, case_name) in [
+        ("20261114_d0b04de19", "p3_8589979364_head_stagel3_multi_arg_binary"),
+        ("20261208_c7af5e185", "head_stager3_multi_arg_binary_fn"),
+    ] {
+        let case_dir = root.join(commit_dir).join(case_name);
+        let meta: ReplaySnapshotMeta = serde_json::from_str(
+            &fs::read_to_string(case_dir.join("snapshot.json"))?,
+        )?;
+        let doc = dcmm_to_dcmstring(&fs::read(case_dir.join("document.dcmm"))?)?.0;
+        let input = dcmm_to_dcmstring(&fs::read(case_dir.join("input.dcmm"))?)?.0;
+        let want_out = fs::read(case_dir.join("output.dcmm"))?;
+        let pinned_res = syntax_resolver_at_most_recent(meta.pin)?;
+
+        for backend in [
+            DcWasmExecutionBackend::Auto,
+            DcWasmExecutionBackend::ForceTinyWasm,
+        ] {
+            let quota = SharedWasmTaskQuota::new(limits);
+            let wrapped_wasm_doc = compile_doc_via_dc_1936_kernel_with_backend(
+                &doc,
+                Some(meta.pin),
+                pinned_res.as_ref(),
+                limits,
+                quota.clone(),
+                backend,
+            )?;
+            let asm_res = wasm_assembly_resolver_for_pin(
+                pinned_res.as_ref(),
+                boot_res.as_ref(),
+            );
+            let wasm_bytes =
+                dcmstring_to_wasm_with_resolver(&wrapped_wasm_doc, asm_res)?;
+            let mut guest =
+                DcWasmSession::from_wasm_bytes_with_limits_and_backend(
+                    &wasm_bytes,
+                    &input,
+                    Some(meta.pin),
+                    limits,
+                    backend,
+                )?
+                .with_shared_task_quota(quota.clone())?;
+            let actual = run_wasm_session_pure_with_graph_capabilities(
+                &mut guest,
+                pinned_res.as_ref(),
+                Some(quota),
+            )?;
+            let actual_bytes =
+                fixture_output_bytes_for_expected(&actual, &want_out)?;
+            ensure!(
+                actual_bytes == want_out,
+                "Direct Dc 1936 execution mismatch ({backend:?}) on {commit_dir}/{case_name}"
+            );
+            if let Some(ref raw_hex) = meta.binary_output_payload_hex {
+                verify_binary_output_chunk(&actual, raw_hex, case_name)?;
+            }
+        }
+    }
+
+    // Also run `compileDocumentWithNestedKernel` itself in pure TinyWasm bytecode
+    // on a minimal pre-DcMixed3 guest to verify bytecode parity of the wrapper emitter.
+    let pre_pin = 8_589_979_364u128;
+    let pre_res = syntax_resolver_at_most_recent(pre_pin)?;
+    let mut raw_dcmm2 = vec![0xF4, 0x90, 0x83, 0x8B, 0x00];
+    raw_dcmm2.extend_from_slice(&3u128.to_be_bytes());
+    raw_dcmm2.extend_from_slice(b"xyz");
+    let guest_wasm_doc = build_raw_bytes_emitter_dc_wasm(&raw_dcmm2)?;
+    let mut pinned_guest = DcMstring::new();
+    pinned_guest.push_char(DC_GLOBAL_GRAPH_SYSTEM_BLOCK_MOST_RECENT_NODE_ID);
+    pinned_guest.push_char(DcChar::from_u128(pre_pin));
+    pinned_guest.push_mstr(&guest_wasm_doc);
+
+    let sg = head_res
+        .seed_graph()
+        .context("HEAD resolver missing SeedGraphIndex")?;
+    let exports = sg.resolve_stagel_namespace_exports(&[
+        "std".to_owned(),
+        "runtime".to_owned(),
+        "kernel_entry".to_owned(),
+    ])?;
+    let &entry_sh = exports
+        .get("compileDocumentWithNestedKernel")
+        .and_then(|v| v.first())
+        .context("Missing compileDocumentWithNestedKernel export")?;
+    let entry_dc = DcChar::from_u128(entry_sh.to_global_id()?);
+    let quota_tw = SharedWasmTaskQuota::new(limits);
+    let mut tw_kernel_session =
+        instantiate_graph_stager_dcs_routine_session_with_limits_and_backend(
+            entry_dc,
+            &pinned_guest,
+            head_res.as_ref(),
+            limits,
+            DcWasmExecutionBackend::ForceTinyWasm,
+        )?
+        .context("Expected TinyWasm session for compileDocumentWithNestedKernel")?
+        .with_shared_task_quota(quota_tw.clone())?;
+    let tw_wrapped = run_wasm_session_pure_with_graph_capabilities(
+        &mut tw_kernel_session,
+        head_res.as_ref(),
+        Some(quota_tw),
+    )?;
+    let out_tw = execute_compiled_dc_wasm_with_backend(
+        &tw_wrapped,
+        &DcMstring::new(),
+        Some(pre_pin),
+        pre_res.as_ref(),
+        boot_res.as_ref(),
+        DcWasmExecutionBackend::ForceTinyWasm,
+    )?;
+    verify_binary_output_chunk(&out_tw, "78797a", "tinywasm_kernel_entry")?;
+    Ok(())
+}
+
+#[crate::ctb_test]
+fn test_dc_1936_pre_dcmixed3_wrapper_normalizes_types_0_2_3_and_escapes()
+-> Result<()> {
+    use sha2::{Digest, Sha256};
+
+    ctb_wasm_substitutes::ensure_registered();
+    let pre_pin = 8_589_979_364u128;
+    let pre_res = syntax_resolver_at_most_recent(pre_pin)?;
+    let boot_pin = kernel_pin_constant_u128("preDc2608BootstrapPin")?;
+    let boot_res = syntax_resolver_at_most_recent(boot_pin)?;
+
+    // 1. Frame types 0 (raw), 2 (DcTF metadata), and 3 (SHA-256) in a single stream.
+    let mut combined = Vec::new();
+    // Type 0: b"raw"
+    combined.extend_from_slice(&[0xF4, 0x90, 0x83, 0x8B, 0x00]);
+    combined.extend_from_slice(&3u128.to_be_bytes());
+    combined.extend_from_slice(b"raw");
+    // Type 2: metadata "M" (1 byte ASCII DcTF) + data b"DATA"
+    combined.extend_from_slice(&[0xF4, 0x90, 0x83, 0x8B, 0x02]);
+    combined.extend_from_slice(&4u128.to_be_bytes());
+    combined.extend_from_slice(&1u128.to_be_bytes());
+    combined.extend_from_slice(b"M");
+    combined.extend_from_slice(b"DATA");
+    // Type 3: SHA-256(b"abc") + data b"abc"
+    let abc_sha: [u8; 32] = Sha256::digest(b"abc").into();
+    combined.extend_from_slice(&[0xF4, 0x90, 0x83, 0x8B, 0x03]);
+    combined.extend_from_slice(&3u128.to_be_bytes());
+    combined.extend_from_slice(&abc_sha);
+    combined.extend_from_slice(b"abc");
+
+    let doc_types = build_raw_bytes_emitter_dc_wasm(&combined)?;
+    for backend in [
+        DcWasmExecutionBackend::Auto,
+        DcWasmExecutionBackend::ForceTinyWasm,
+    ] {
+        let out = execute_compiled_dc_wasm_with_backend(
+            &doc_types,
+            &DcMstring::new(),
+            Some(pre_pin),
+            pre_res.as_ref(),
+            boot_res.as_ref(),
+            backend,
+        )?;
+        let chunks: Vec<_> = out.chunks().collect();
+        ensure!(
+            chunks.len() == 3,
+            "Expected 3 binary chunks ({backend:?}), got {}",
+            chunks.len()
+        );
+        match chunks[0] {
+            DcMixedChunk::Binary { data, sha256 } => {
+                ensure!(data == b"raw" && sha256.is_none());
+            }
+            other => bail!("Unexpected chunk 0: {other:?}"),
+        }
+        match chunks[1] {
+            DcMixedChunk::BinaryWithMetadata { metadata, data } => {
+                ensure!(metadata.to_string() == "M" && data == b"DATA");
+            }
+            other => bail!("Unexpected chunk 1: {other:?}"),
+        }
+        match chunks[2] {
+            DcMixedChunk::Binary { data, sha256 } => {
+                ensure!(data == b"abc" && sha256 == Some(&abc_sha));
+            }
+            other => bail!("Unexpected chunk 2: {other:?}"),
+        }
+    }
+
+    // 2. Single `Dc 255` escape before `Dc 203` + `0x00` stays literal text, whereas
+    //    double `Dc 255` + `Dc 255` before `Dc 203` + `0x00` normalizes the binary frame.
+    let mut esc_payload = Vec::new();
+    // Escaped Dc 203 followed by U+0000 ('\0'): must NOT be rewritten to 0x80.
+    esc_payload.extend_from_slice(&[
+        0xF4, 0x90, 0x83, 0xBF, // Dc 255
+        0xF4, 0x90, 0x83, 0x8B, // Dc 203 (escaped literal)
+        0x00,                   // U+0000 text char
+    ]);
+    // Double-escaped Dc 255 followed by an active Dc 203 + 0x00 binary frame b"ok".
+    esc_payload.extend_from_slice(&[
+        0xF4, 0x90, 0x83, 0xBF, // Dc 255
+        0xF4, 0x90, 0x83, 0xBF, // Dc 255 (escaped literal)
+        0xF4, 0x90, 0x83, 0x8B, // Dc 203 (active binary frame!)
+        0x00,
+    ]);
+    esc_payload.extend_from_slice(&2u128.to_be_bytes());
+    esc_payload.extend_from_slice(b"ok");
+
+    let doc_esc = build_raw_bytes_emitter_dc_wasm(&esc_payload)?;
+    let out_esc = execute_compiled_dc_wasm_with_backend(
+        &doc_esc,
+        &DcMstring::new(),
+        Some(pre_pin),
+        pre_res.as_ref(),
+        boot_res.as_ref(),
+        DcWasmExecutionBackend::ForceTinyWasm,
+    )?;
+    let esc_chunks: Vec<_> = out_esc.chunks().collect();
+    ensure!(esc_chunks.len() == 2, "Expected 1 text chunk + 1 binary chunk");
+    match esc_chunks[0] {
+        DcMixedChunk::Text(s) => {
+            let chars: Vec<DcChar> = s.chars().collect();
+            ensure!(
+                chars
+                    == vec![
+                        DC_ESCAPE,
+                        DcChar::from_short(203),
+                        DcChar::from('\0'),
+                        DC_ESCAPE,
+                        DC_ESCAPE,
+                    ],
+                "Unexpected escaped text prefix: {chars:?}"
+            );
+        }
+        other => bail!("Expected Text chunk 0, got {other:?}"),
+    }
+    match esc_chunks[1] {
+        DcMixedChunk::Binary { data, .. } => ensure!(data == b"ok"),
+        other => bail!("Expected Binary chunk 1, got {other:?}"),
+    }
+    Ok(())
+}
+
+#[crate::ctb_test]
+fn test_dc_1936_pre_dcmixed3_wrapper_normalizes_yield_frame_streaming()
+-> Result<()> {
+    use std::fmt::Write as _;
+
+    ctb_wasm_substitutes::ensure_registered();
+    let pre_pin = 8_589_979_364u128;
+    let pre_res = syntax_resolver_at_most_recent(pre_pin)?;
+    let boot_pin = kernel_pin_constant_u128("preDc2608BootstrapPin")?;
+    let boot_res = syntax_resolver_at_most_recent(boot_pin)?;
+    let limits = high_budget_limits();
+
+    let mut frame1 = vec![0xF4, 0x90, 0x83, 0x8B, 0x00];
+    frame1.extend_from_slice(&5u128.to_be_bytes());
+    frame1.extend_from_slice(b"part1");
+    let mut frame2 = vec![0xF4, 0x90, 0x83, 0x8B, 0x00];
+    frame2.extend_from_slice(&5u128.to_be_bytes());
+    frame2.extend_from_slice(b"part2");
+
+    let mut s1 = String::new();
+    for (idx, &b) in frame1.iter().enumerate() {
+        let _ = writeln!(s1, "        (i32.store8 {} {b})", 512 + idx);
+    }
+    let mut s2 = String::new();
+    for (idx, &b) in frame2.iter().enumerate() {
+        let _ = writeln!(s2, "        (i32.store8 {} {b})", 640 + idx);
+    }
+    // Cell 64 tracks phase (0 -> yield frame1 with status 1; 1 -> complete frame2 with status 0).
+    let wat = format!(
+        r#"(module
+  (memory (export "memory") 1)
+  (func (export "step") (result i32)
+    (if (result i32) (i32.eqz (i32.load 64))
+      (then
+        (i32.store 64 1)
+{s1}        (i32.store 8 512)
+        (i32.store 12 {})
+        (i32.const 1))
+      (else
+{s2}        (i32.store 8 640)
+        (i32.store 12 {})
+        (i32.const 0)))))"#,
+        frame1.len(),
+        frame2.len(),
+    );
+    let shorthands = ctb_formats_dcstring::wat_to_dc_shorthands(&wat)?;
+    let mut raw_doc = DcMstring::new();
+    for sh in shorthands {
+        raw_doc.push_char(DcChar::from_u128(sh.to_global_id()?));
+    }
+
+    for backend in [
+        DcWasmExecutionBackend::Auto,
+        DcWasmExecutionBackend::ForceTinyWasm,
+    ] {
+        let quota = SharedWasmTaskQuota::new(limits);
+        let wrapped = compile_doc_via_dc_1936_kernel_with_backend(
+            &raw_doc,
+            Some(pre_pin),
+            pre_res.as_ref(),
+            limits,
+            quota,
+            backend,
+        )?;
+        let asm_res =
+            wasm_assembly_resolver_for_pin(pre_res.as_ref(), boot_res.as_ref());
+        let wasm_bytes = dcmstring_to_wasm_with_resolver(&wrapped, asm_res)?;
+        let mut session =
+            DcWasmSession::from_wasm_bytes_with_limits_and_backend(
+                &wasm_bytes,
+                &DcMstring::new(),
+                Some(pre_pin),
+                limits,
+                backend,
+            )?;
+        match session.step()? {
+            WasmStepOutcome::YieldFrame(f1) => {
+                verify_binary_output_chunk(&f1, "7061727431", "yield_part1")?;
+            }
+            other => bail!("Expected YieldFrame on step 1, got {other:?}"),
+        }
+        match session.step()? {
+            WasmStepOutcome::Complete(f2) => {
+                verify_binary_output_chunk(&f2, "7061727432", "complete_part2")?;
+            }
+            other => bail!("Expected Complete on step 2, got {other:?}"),
+        }
+    }
     Ok(())
 }
