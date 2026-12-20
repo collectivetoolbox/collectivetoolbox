@@ -273,38 +273,6 @@ Maybe it could print the surrounding area, like Rust does.
 - Direct Rust -> EM3 translation in EM3 (specifically valuable for translating `unsafe` Rust and inline assembly into deterministic, guaranteed-replayable EM3 state transitions -> StageR -> safe Rust / WASM).
 - Opt-in specialized `@EM3Syntax(...)` profiles/extensions lowering into ordinary explicit EM3 Core (such as Lisp/Scheme fluid dynamic bindings & condition/restart handlers, or explicit aspect-oriented decorators/interceptors), keeping the `Flexible` profile low on non-local magic.
 
-5.5 noalloc conststack halts still isn't a real-time guarantee
-
-Adding conststack was exactly right.
-
-But:
-em3
-
-fn audioStep(...): void noalloc conststack halts
-
-can still:
-
-    Execute a billion iterations.
-    Perform an expensive structural equality comparison.
-    Traverse a large tree iteratively.
-    Release a large reference-counted structure.
-    Call sleep.
-    Wait for pinned graph data.
-
-In particular, destruction cost is easy to overlook in a reference-counted language.
-
-Dropping the last reference to a million-element Cons chain must not secretly consume a million stack frames inside a conststack routine.
-
-I'm not suggesting you immediately add another general-purpose language modifier. But for audio, I'd define a separate real-time-safe subset or certification policy that also accounts for:
-
-    Maximum work.
-    Blocking and suspension.
-    Destruction and reclamation.
-    Page availability.
-    Argument preparation.
-
-The current guarantees are valuable building blocks, not sufficient conditions for avoiding audio underruns.
-
 Arithmetic and proofs
 6.1 Exact integer division is an excellent choice
 
