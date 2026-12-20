@@ -80,9 +80,12 @@ struct EnrichedSaleRow {
 }
 
 // Allocation-free (`noalloc conststack`) running telemetry counters updated
-// per record across both retained and filtered-out rows.
+// per valid parsed record across both retained and filtered-out rows
+// (`recordsParsed == activeEmitted + filteredOut`, excluding blank lines and
+// any unparsed failing line, whose 1-based physical line number is reported on
+// `ParsedSaleRecord.$lineNumber` and `StreamParseError.$lineNumber`).
 struct StreamTelemetry {
-    u64 $linesRead;
+    u64 $recordsParsed;
     u64 $activeEmitted;
     u64 $filteredOut;
 }
@@ -175,7 +178,7 @@ fn recordTelemetryStep(
     StreamTelemetry &mut stats,
     bool $kept
 ): void throws error noalloc conststack halts {
-    &mut stats.linesRead +=? 1;
+    &mut stats.recordsParsed +=? 1;
     if ($kept) {
         &mut stats.activeEmitted +=? 1;
     } else {
@@ -399,7 +402,7 @@ fn runAtomicStreamingReport(
     RegionCode $excludedRegion
 ): StreamRunOutcome throws error impure with fs {
     let StreamTelemetry $stats = StreamTelemetry(
-        linesRead: 0,
+        recordsParsed: 0,
         activeEmitted: 0,
         filteredOut: 0
     );
@@ -509,7 +512,7 @@ test streamingAtomicRollbackAndResilience {
     assertEq($trackedValid[1].closedCleanly(), true);
     const s $committedDigest = match ($okRun) {
         StreamRunOutcome::Committed($doc, $stats) => {
-            assertEq($stats.linesRead, 25000);
+            assertEq($stats.recordsParsed, 25000);
             assertEq($stats.activeEmitted, 25000);
             assertEq($stats.filteredOut, 0);
             blake3Hex(&doc)
@@ -537,7 +540,7 @@ test streamingAtomicRollbackAndResilience {
         StreamRunOutcome::Committed(_, _) => fault,
         StreamRunOutcome::RecoveredFromError($e, $stats) => {
             assertEq($e.lineNumber, 25000);
-            assertEq($stats.linesRead, 24999);
+            assertEq($stats.recordsParsed, 24999);
             assertEq($stats.activeEmitted, 24999);
             assertEq($stats.filteredOut, 0);
         }
@@ -618,4 +621,41 @@ test streamingAtomicRollbackAndResilience {
     };
     assertEq($manualSeen, 1);
     assertEq($manualErrLine, 2);
+
+    // 6. Mixed-input telemetry & physical line numbering: active retained row,
+    //    inactive row (`|0`), excluded-region row (`SKIP  `), LF/CRLF blank
+    //    lines, and a variant with a malformed final row at physical line 6.
+    const s $mixedValid =
+        "EAST  |HARDWARE    |100.00|0.0750|1\n"
+        . "\n"
+        . "EAST  |HARDWARE    |80.00|0.0750|0\r\n"
+        . "\r\n"
+        . "SKIP  |TOOLS       |50.00|0.0800|1\n";
+    match (
+        runAtomicStreamingReport(
+            $mixedValid.copy().reader(),
+            "SKIP  ".to/<RegionCode>()?
+        )?
+    ) {
+        StreamRunOutcome::Committed(_, $stats) => {
+            assertEq($stats.recordsParsed, 3);
+            assertEq($stats.activeEmitted, 1);
+            assertEq($stats.filteredOut, 2);
+        },
+        StreamRunOutcome::RecoveredFromError(_, _) => fault
+    }
+    match (
+        runAtomicStreamingReport(
+            ($mixedValid . "WEST  |TOOLS       |BAD_AMT|0.0800|1\n").reader(),
+            "SKIP  ".to/<RegionCode>()?
+        )?
+    ) {
+        StreamRunOutcome::Committed(_, _) => fault,
+        StreamRunOutcome::RecoveredFromError($e, $stats) => {
+            assertEq($e.lineNumber, 6);
+            assertEq($stats.recordsParsed, 3);
+            assertEq($stats.activeEmitted, 1);
+            assertEq($stats.filteredOut, 2);
+        }
+    }
 }
