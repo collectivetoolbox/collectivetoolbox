@@ -58,6 +58,10 @@
 !:mime	application/octet-stream
 !:ext	ctbnbdl
 
+0	string		CTBNBDL\x03	Collective Toolbox Node Bundle, version 3
+!:mime	application/octet-stream
+!:ext	ctbnbdl
+
 # Collective Toolbox csc journal
 0	string		CTBCSCJ\x05	Collective Toolbox csc journal, version 5
 !:mime	application/octet-stream

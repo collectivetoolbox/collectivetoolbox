@@ -18,10 +18,10 @@ need not contain earlier revisions required by historical documents.
 
 ## Bytes to characters
 
-Find these 29 consecutive bytes in each file (hex, version 2). Skip them
-and any preceding text.
+Each file begins with these 29 consecutive bytes (hex, version 3), or find
+and skip past them if reading an embedded copy:
 
-    43 54 42 4e 42 44 4c 02  44 63 4d 4d 00
+    43 54 42 4e 42 44 4c 03  44 63 4d 4d 00
     b0 32 7a 84 b7 45 49 2c  b3 9d 77 c2 82 7e 3a 6f
 
 Read one unsigned integer per character (DcTF). A byte below 128 is itself.
@@ -45,16 +45,25 @@ prefix each 255, 261 or 2239 with 255. Remove one escape layer when reading.
 
 ## Characters to graph
 
-Read optional `641 ID` (snapshot watermark), then records to end of file:
+Skip any leading Unicode text (such as this guide in the first file) before
+`641` or `543`. Read optional `641 ID` (snapshot watermark), then checksummed
+sections separated by optional `l10` linefeeds to end of file:
 
-    543 617 ID body 618 [1941 390 f487 number 391] 544 545 digest
+    section = 543 [1964 prev-digest] content 544 545 digest
+    node    = 617 ID body 618 [1941 390 f487 number 391]
 
-ID is one character. In the body, 255 quotes the next 255 or 618. Stop only
-at an unquoted 618 outside binary frames. The optional time is nanoseconds
-since the Unix epoch. The digest is a type 2 frame with metadata `f245` and
-32 payload bytes: SHA-256 of the original bytes between 543 and 544, excluding
-both delimiters. Index bodies by ID across files; gaps are normal. Use the
-watermark as HEAD, or the greatest ID if absent.
+`content` is either a `node` or one or more nested `section`s (ignoring `l10`
+between sections). ID is one character. In the body, 255 quotes the next 255
+or 618. Stop only at an unquoted 618 outside binary frames. The optional time
+is nanoseconds since the Unix epoch. Each `digest` (and `prev-digest`) is a
+type 2 frame with metadata `f245` and 32 payload bytes: `digest` is the
+SHA-256 of the original bytes between its matching 543 and 544, excluding
+both delimiters (covering any `1964 prev-digest`, nested sections and time).
+In an unsplit bundle chain, each node section after the first carries the
+preceding node section's `digest` under `1964`; live files keep each node's
+original digests, so gaps occur where inactive nodes were omitted. Index
+bodies by ID across files; gaps are normal. Use the watermark as HEAD, or the
+greatest ID if absent.
 
 A binary frame starts with `203` (`f4 90 83 8b`), then a raw type byte and
 payload byte count. Counts are 16-byte big-endian unsigned integers. Before
