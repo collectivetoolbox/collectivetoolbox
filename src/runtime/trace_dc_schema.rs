@@ -744,10 +744,13 @@ impl ExecutionContext {
         ctb_wasm_substitutes::ensure_registered();
         ensure!(
             log.schema_version == WASM_REPLAY_LOG_SCHEMA_VERSION
+                || log.schema_version
+                    == LEGACY_V2_MAILBOX_REPLAY_LOG_SCHEMA_VERSION
                 || log.schema_version == LEGACY_DCMM_REPLAY_LOG_SCHEMA_VERSION,
-            "Unsupported WasmReplayLog schema_version {} (supported: {} or legacy {})",
+            "Unsupported WasmReplayLog schema_version {} (supported: {}, legacy {}, or legacy {})",
             log.schema_version,
             WASM_REPLAY_LOG_SCHEMA_VERSION,
+            LEGACY_V2_MAILBOX_REPLAY_LOG_SCHEMA_VERSION,
             LEGACY_DCMM_REPLAY_LOG_SCHEMA_VERSION
         );
         let recorded_limits =
