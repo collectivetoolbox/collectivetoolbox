@@ -276,18 +276,6 @@ Maybe it could print the surrounding area, like Rust does.
 13. Smaller inconsistencies and specification details
 
 These aren't all major design flaws, but I'd resolve them before treating the examples as normative conformance inputs.
-em3-all.md: shift overflow
-
-You define an error when the shift count exceeds the word width.
-
-What about:
-em3
-
-shl(128_u8, 1)
-
-Does this return 0, or an overflow error because a significant bit is lost?
-
-Either can be justified. The name and ku/su forms should make it unambiguous whether shifting means bit manipulation or checked multiplication by a power of two.
 em3-all.md: fixed-width sequence endpoint proofs
 
 The specification now correctly says that unbounded fixed-width progressions terminate at their representable boundary.
