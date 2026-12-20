@@ -273,22 +273,6 @@ Maybe it could print the surrounding area, like Rust does.
 - Direct Rust -> EM3 translation in EM3 (specifically valuable for translating `unsafe` Rust and inline assembly into deterministic, guaranteed-replayable EM3 state transitions -> StageR -> safe Rust / WASM).
 - Opt-in specialized `@EM3Syntax(...)` profiles/extensions lowering into ordinary explicit EM3 Core (such as Lisp/Scheme fluid dynamic bindings & condition/restart handlers, or explicit aspect-oriented decorators/interceptors), keeping the `Flexible` profile low on non-local magic.
 
-12. Macro hygiene, quoted code and presentation independence
-12.3 Formatting inside code conflicts with hard line limits
-
-You correctly prohibit semantic rewriting inside observable quoted ASTs.
-
-But a code literal can contain an expression or literal whose original syntax exceeds 79 columns.
-
-If syntax itself is observable, some transformations normally performed by the formatter may no longer be semantics-preserving.
-
-I'd establish an explicit precedence:
-
-    Semantic preservation outranks canonical formatting and line-length enforcement.
-
-This also applies to sufficiently deeply nested code, unusually long literal contents, and any profile-specific syntax that cannot be expressed identically in Strict.
-
-The formatter should diagnose genuinely unformattable cases rather than changing data.
 13. Smaller inconsistencies and specification details
 
 These aren't all major design flaws, but I'd resolve them before treating the examples as normative conformance inputs.
