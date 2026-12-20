@@ -1312,3 +1312,58 @@ fn test_cross_arch_golden_sha256_historic_pin_replay_digest() -> Result<()> {
     );
     Ok(())
 }
+
+#[test]
+fn test_pinned_quota_instrumenter_ignores_head_plus_one_mutations() -> Result<()> {
+    use ctb_formats_dcdata::seed_graph::SeedGraphIndex;
+    use ctb_formats_dcstring::syntax::{DatasetRuleResolver, default_syntax_resolver};
+    use ctb_storage_minimal::shorthand::DcShorthand;
+
+    let head_res = default_syntax_resolver();
+    let head_sg = head_res
+        .seed_graph()
+        .context("Default resolver missing SeedGraphIndex")?;
+    let head_wm = head_sg
+        .system_block_most_recent_node_id()
+        .context("Default SeedGraphIndex missing watermark")?;
+
+    // Synthesize HEAD + 1 superseding `l8590058656` (`instrumentWasmModuleMailbox`)
+    // with an empty/invalid decomposition, and verify a resolver pinned at `head_wm`
+    // is completely insulated from the HEAD + 1 mutation.
+    let mut mut_nodes = head_sg.nodes().to_vec();
+    let mut mut_node = mut_nodes.last().cloned().context("empty nodes")?;
+    mut_node.id = head_wm.saturating_add(1);
+    mut_node.tokens = vec![
+        DcShorthand::from_global_id(591), // Dc 591 "Supersedes"
+        DcShorthand::from_global_id(8_590_060_136),
+        DcShorthand::from_global_id(8_590_058_656),
+    ];
+    mut_nodes.push(mut_node);
+    let mut_sg = std::sync::Arc::new(SeedGraphIndex::from_nodes(mut_nodes));
+    let pinned_sg = std::sync::Arc::new(
+        SeedGraphIndex::from_nodes_at_most_recent(
+            mut_sg.nodes().to_vec(),
+            head_wm,
+        ),
+    );
+    let pinned_res = DatasetRuleResolver::from_seed_graph_arc(pinned_sg)?;
+
+    let wat = r#"(module (memory (export "memory") 1) (func (export "step") (result i32) (i32.const 0)))"#;
+    let raw_wasm = ctb_formats_dcstring::converters::wat::wat_to_dcmstring(wat)?;
+    let raw_bytes = ctb_formats_dcstring::converters::wasm::dcmstring_to_wasm_with_resolver(
+        &raw_wasm,
+        head_res.as_ref(),
+    )?;
+
+    let head_inst = ctb_formats_dcstring::converters::wasm::instrument_wasm_module_bytes(&raw_bytes)?;
+    let pinned_inst =
+        ctb_formats_dcstring::converters::wasm::instrument_wasm_module_bytes_with_resolver(
+            &raw_bytes,
+            Some(&pinned_res),
+        )?;
+    ensure!(
+        head_inst.wasm_bytes == pinned_inst.wasm_bytes,
+        "Pinned quota instrumentation must stay bit-identical despite HEAD + 1 mutations"
+    );
+    Ok(())
+}

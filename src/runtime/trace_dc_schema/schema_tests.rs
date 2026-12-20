@@ -916,3 +916,103 @@ fn test_replay_log_v2_headerless_mailbox_and_v1_dcmm_backward_compat()
     }
     Ok(())
 }
+
+#[test]
+fn test_unpinned_replay_log_rejects_omitted_pure_graph_allows() -> Result<()> {
+    let input = DcMstring::from("q");
+    let trace = WasmExecutionTrace {
+        supervisor_revision_node_id: None,
+        dependency_snapshot_node_ids: Vec::new(),
+        accounting_version: 3,
+        effective_config_bytes:
+            DcWasmResourceLimits::default().encode_canonical_config_bytes(),
+        result: WasmExecutionResult {
+            output: DcMstring::new(),
+            frames: Vec::new(),
+            broke_out_early: false,
+        },
+        events: vec![WasmTraceEvent::CapabilityInteraction {
+            logical_step: 0,
+            request: input.clone(),
+            privilege: Privilege::SystemGraphQuery,
+            decision: PermissionDecision::Allow,
+            response: DcMstring::new(),
+        }],
+        cumulative_trace_bytes: 0,
+        last_interrupted_op_ordinal: None,
+        last_interrupted_op_required_cost: None,
+    };
+    let err = WasmReplayLog::from_execution(&input, None, 100, &trace)
+        .expect_err("omitting pure Dc 1939 allow without Dc 1946 pin must fail");
+    assert!(
+        err.to_string().contains("Dc 1946"),
+        "Unexpected error: {err:#}"
+    );
+    Ok(())
+}
+
+#[test]
+fn test_dual_quota_outer_supervisor_allow_and_variable_grants_roundtrip()
+-> Result<()> {
+    let input = DcMstring::from("x");
+    let trace = WasmExecutionTrace {
+        supervisor_revision_node_id: None,
+        dependency_snapshot_node_ids: Vec::new(),
+        accounting_version: 3,
+        effective_config_bytes:
+            DcWasmResourceLimits::default().encode_canonical_config_bytes(),
+        result: WasmExecutionResult {
+            output: DcMstring::new(),
+            frames: Vec::new(),
+            broke_out_early: false,
+        },
+        events: vec![
+            WasmTraceEvent::ResourceInterruption {
+                after_logical_steps: 0,
+                interruption: Some(
+                    WasmResourceInterruption::ComputeQuotaExhausted {
+                        limit: 50,
+                    },
+                ),
+                decision: PermissionDecision::Allow,
+                quota_layer: Some(QuotaLayer::OuterSupervisor),
+                granted_units: Some(999),
+            },
+            WasmTraceEvent::ResourceInterruption {
+                after_logical_steps: 0,
+                interruption: Some(
+                    WasmResourceInterruption::ComputeQuotaExhausted {
+                        limit: 10,
+                    },
+                ),
+                decision: PermissionDecision::Allow,
+                quota_layer: Some(QuotaLayer::PinnedDocument),
+                granted_units: Some(25),
+            },
+            WasmTraceEvent::ResourceInterruption {
+                after_logical_steps: 0,
+                interruption: Some(
+                    WasmResourceInterruption::ComputeQuotaExhausted {
+                        limit: 35,
+                    },
+                ),
+                decision: PermissionDecision::Allow,
+                quota_layer: Some(QuotaLayer::PinnedDocument),
+                granted_units: Some(77),
+            },
+        ],
+        cumulative_trace_bytes: 0,
+        last_interrupted_op_ordinal: None,
+        last_interrupted_op_required_cost: None,
+    };
+
+    let log = WasmReplayLog::from_execution(&input, None, 1, &trace)?;
+    assert_eq!(
+        log.host_responses,
+        vec![
+            WasmReplayHostResponse::ComputeQuotaGrant(25),
+            WasmReplayHostResponse::ComputeQuotaGrant(77),
+        ]
+    );
+    Ok(())
+}

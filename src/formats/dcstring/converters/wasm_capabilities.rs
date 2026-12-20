@@ -1924,4 +1924,64 @@ mod tests {
         );
         Ok(())
     }
+
+    #[test]
+    fn test_pure_wasm_result_cache_bypasses_on_tight_compute_quota() -> Result<()> {
+        let resolver = default_syntax_resolver();
+        let loop_wat = r#"(module
+          (memory (export "memory") 1)
+          (func (export "step") (result i32)
+            (local $i i32)
+            (loop $l
+              (local.set $i (i32.add (local.get $i) (i32.const 1)))
+              (br_if $l (i32.lt_u (local.get $i) (i32.const 20))))
+            (i32.store (i32.const 8) (i32.const 256))
+            (i32.store (i32.const 12) (i32.const 0))
+            (i32.const 0)))"#;
+        let child_prog = crate::converters::wat::wat_to_dcmstring(loop_wat)?;
+        let prog_dc_str = child_prog.to_dc_string()?;
+        let lit_in = encode_dc_string_literal(&[]);
+        let mut req_dcs = vec![DC_EXECUTE_PURE_WASM_PROGRAM];
+        req_dcs.extend(prog_dc_str.chars());
+        req_dcs.extend(lit_in.to_dc_string()?.chars());
+        let req = mstr_from_dcs(&req_dcs);
+
+        // 1. Populate `PURE_WASM_RESULT_CACHE` under generous quota.
+        let wide_limits =
+            DcWasmResourceLimits::default().with_max_instructions_per_step(50_000);
+        let wide_quota = SharedWasmTaskQuota::new(wide_limits);
+        let _ = eval_pure_graph_capability_request(
+            &req,
+            resolver.as_ref(),
+            Some(wide_quota.clone()),
+            0,
+        )?;
+        let cached_cost = wide_quota.with_lock(|s| s.total_instructions_executed)?;
+        assert!(cached_cost > 10);
+
+        // 2. Run with quota smaller than `cached_cost`: must bypass cache and
+        //    deduct partial instructions up to the exact interruption point
+        //    (never short-circuiting with 0 deducted instructions).
+        let tight_limits = DcWasmResourceLimits::default()
+            .with_max_instructions_per_step(cached_cost / 2);
+        let tight_quota = SharedWasmTaskQuota::new(tight_limits);
+        let err = eval_pure_graph_capability_request(
+            &req,
+            resolver.as_ref(),
+            Some(tight_quota.clone()),
+            0,
+        )
+        .expect_err("tight quota must interrupt child VM");
+        assert!(matches!(
+            err.downcast_ref::<WasmResourceInterruption>(),
+            Some(WasmResourceInterruption::ComputeQuotaExhausted { .. })
+        ));
+        let partial_executed =
+            tight_quota.with_lock(|s| s.total_instructions_executed)?;
+        assert!(
+            partial_executed > 0,
+            "warm PURE_WASM_RESULT_CACHE must bypass on tight quota and deduct partial instructions (got {partial_executed})"
+        );
+        Ok(())
+    }
 }

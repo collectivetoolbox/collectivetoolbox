@@ -580,3 +580,51 @@ fn test_cross_arch_v3_dual_quota_time_machine_and_endianness_sha256()
     );
     Ok(())
 }
+
+#[test]
+fn test_v2_replay_on_substitute_backed_graph_session_downgrades_to_tinywasm()
+-> Result<()> {
+    let resolver = default_syntax_resolver();
+    let head_pin = ctb_formats_dcstring::SeedGraphIndex::shared()?
+        .system_block_most_recent_node_id();
+    let mut sub_session =
+        ctb_formats_dcstring::converters::wasm::instantiate_graph_stager_dcs_routine_session_with_limits_and_backend(
+            ctb_formats_dcstring::dc::DC_CONVERT_DC_STRING_TO_WASM,
+            &DcMstring::new(),
+            resolver.as_ref(),
+            DcWasmResourceLimits::default(),
+            DcWasmExecutionBackend::Auto,
+        )?
+        .context("Expected Dc 2608 graph session")?;
+    ensure!(
+        sub_session.materialize_raw_wasm_bytes()?.is_some(),
+        "Substitute-backed graph session must support lazy raw .wasm materialization"
+    );
+
+    let v2_limits = DcWasmResourceLimits {
+        accounting_version: ctb_formats_dcstring::converters::wasm::WASM_V2_BYTECODE_ACCOUNTING_VERSION,
+        ..DcWasmResourceLimits::default()
+    };
+    let v2_log = WasmReplayLog {
+        schema_version: 2,
+        kernel_pin_most_recent_node_id: head_pin,
+        effective_config_bytes: v2_limits.encode_canonical_config_bytes(),
+        initial_input: DcMstring::new(),
+        host_responses: Vec::new(),
+    };
+    let mut replay_ctx = ExecutionContext::new(false);
+    let trace = replay_ctx.replay_wasm_session_from_log(
+        &mut sub_session,
+        &v2_log,
+        Some(resolver.as_ref()),
+    )?;
+    ensure!(
+        !sub_session.used_native_substitute(),
+        "V2 replay on substitute-backed session must downgrade to ForceTinyWasm"
+    );
+    ensure!(
+        !trace.result.broke_out_early,
+        "V2 downgraded replay should complete cleanly"
+    );
+    Ok(())
+}
