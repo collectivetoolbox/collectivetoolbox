@@ -1421,7 +1421,7 @@ where
                             DcRole::Escape,
                             tracker.resolver.as_ref(),
                         );
-                    if is_v1 && !options.best_effort {
+                    if stream_ver == DcmmVersion::V1 && !options.best_effort {
                         let dctf_len = encode_dctf_buf(&mut dctf_buf, val);
                         if let (Some(src_char), Some(dst_char)) =
                             (slice.get(..char_len), dctf_buf.get(..dctf_len))
@@ -1506,7 +1506,7 @@ where
         }
     }
 
-    if is_v1 && !options.best_effort {
+    if stream_ver == DcmmVersion::V1 && !options.best_effort {
         tracker.finish()?;
     }
 

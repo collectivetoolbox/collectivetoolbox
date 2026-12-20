@@ -1401,10 +1401,10 @@ pub(crate) mod tests {
             DcMixedError::InvalidUtf8e128 { offset: 31, .. }
         ));
 
-        // Unsupported legacy encapsulation type 1
+        // Unsupported legacy encapsulation type TYPE_LEGACY_TEXT (0x81)
         let mut legacy_1 = DcMstring::new().into_bytes();
         legacy_1.extend_from_slice(&DC_203_BYTES);
-        legacy_1.push(1);
+        legacy_1.push(TYPE_LEGACY_TEXT);
         legacy_1.extend_from_slice(&10u128.to_be_bytes());
         legacy_1.extend_from_slice(b"0123456789");
         let err =
@@ -1415,14 +1415,14 @@ pub(crate) mod tests {
             *dc_err,
             DcMixedError::UnsupportedLegacyType {
                 offset: 25,
-                type_byte: 1
+                type_byte: TYPE_LEGACY_TEXT
             }
         );
 
-        // Unsupported legacy encapsulation type 4
+        // Unsupported legacy encapsulation type TYPE_LEGACY_SHA256 (0x84)
         let mut legacy_4 = DcMstring::new().into_bytes();
         legacy_4.extend_from_slice(&DC_203_BYTES);
-        legacy_4.push(4);
+        legacy_4.push(TYPE_LEGACY_SHA256);
         legacy_4.extend_from_slice(&10u128.to_be_bytes());
         legacy_4.extend_from_slice(&[0u8; 32]);
         legacy_4.extend_from_slice(b"0123456789");
@@ -1434,7 +1434,7 @@ pub(crate) mod tests {
             *dc_err,
             DcMixedError::UnsupportedLegacyType {
                 offset: 25,
-                type_byte: 4
+                type_byte: TYPE_LEGACY_SHA256
             }
         );
 
