@@ -383,11 +383,16 @@ static int service_request(dc_host_t *h,
 
         if (dc_read_string(req_cps.data, req_cps.len, &mp, &sub_in) == 0 &&
             dctf_encode_all(sub_in.data, sub_in.len, &sub_in_bytes) == 0) {
+            cpbuf_t sub_expanded;
             bytebuf_t sub_wasm;
             int sub_has_yield = 0;
             unsigned long sub_data_end = 32UL;
+            cb_init(&sub_expanded);
             bb_init(&sub_wasm);
-            if (dc_assemble_wasm(req_cps.data + p + 1, mod_end - (p + 1),
+            if (graph_expand_wasm_seq(h->graph, req_cps.data + p + 1,
+                                      mod_end - (p + 1), NULL,
+                                      &sub_expanded) == 0 &&
+                dc_assemble_wasm(sub_expanded.data, sub_expanded.len,
                                  &sub_wasm, &sub_has_yield, &sub_data_end,
                                  h->verbose) == 0) {
                 int mrc = 0;
@@ -433,6 +438,7 @@ static int service_request(dc_host_t *h,
                              stderr);
                 fprintf(stderr, "\n");
             }
+            cb_free(&sub_expanded);
             bb_free(&sub_wasm);
         }
         cb_free(&sub_in);

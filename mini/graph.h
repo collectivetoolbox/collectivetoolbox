@@ -66,6 +66,10 @@ int graph_resolve_source(const graph_t *g, cp_t subj, const cp_t *pin, cp_t *out
 /* Expand Wasm source node recursively (splicing System IDs, rejecting cycles). */
 int graph_expand_wasm(const graph_t *g, cp_t val_id, const cp_t *pin, cpbuf_t *out);
 
+/* Expand an inline Wasm source sequence recursively (splicing System IDs, rejecting cycles). */
+int graph_expand_wasm_seq(const graph_t *g, const cp_t *src, size_t src_len,
+                          const cp_t *pin, cpbuf_t *out);
+
 /* Handle raw graph request starting with 1961 (with optional 1938 641 P prefix).
  * Returns 0 on success with response written to `resp`, -1 if not handled/error.
  */

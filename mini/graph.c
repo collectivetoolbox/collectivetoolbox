@@ -656,12 +656,13 @@ int graph_resolve_source(const graph_t *g, cp_t subj, const cp_t *pin, cp_t *out
     return -1;
 }
 
+static int expand_wasm_seq_rec(const graph_t *g, const cp_t *src, size_t src_len,
+                               const cp_t *pin, cpbuf_t *out, cp_t *stack,
+                               int depth, int top);
+
 static int expand_wasm_rec(const graph_t *g, cp_t val_id, const cp_t *pin,
                            cpbuf_t *out, cp_t *stack, int depth, int top) {
     const graph_node_t *nd;
-    size_t start;
-    size_t end;
-    size_t i;
     int s;
 
     if (depth > 64) return -1;
@@ -671,13 +672,23 @@ static int expand_wasm_rec(const graph_t *g, cp_t val_id, const cp_t *pin,
     nd = graph_find(g, val_id, pin);
     if (!nd) return -1;
     stack[depth] = val_id;
+    return expand_wasm_seq_rec(g, nd->body, nd->body_len, pin, out, stack,
+                               depth + 1, top);
+}
+
+static int expand_wasm_seq_rec(const graph_t *g, const cp_t *src, size_t src_len,
+                               const cp_t *pin, cpbuf_t *out, cp_t *stack,
+                               int depth, int top) {
+    size_t start;
+    size_t end;
+    size_t i;
 
     start = 0;
-    end = nd->body_len;
+    end = src_len;
     if (!top && end >= 2) {
         unsigned long a, b;
-        if (cp_is_short(nd->body[0], &a) && a == 1927UL &&
-            cp_is_short(nd->body[end - 1], &b) && b == 1928UL) {
+        if (cp_is_short(src[0], &a) && a == 1927UL &&
+            cp_is_short(src[end - 1], &b) && b == 1928UL) {
             start = 1;
             end = end - 1;
         }
@@ -686,15 +697,15 @@ static int expand_wasm_rec(const graph_t *g, cp_t val_id, const cp_t *pin,
     for (i = start; i < end; i++) {
         cp_t c;
         unsigned long n;
-        c = nd->body[i];
+        c = src[i];
         if (cp_is_short(c, &n) && n == 2239UL) {
             if (cb_push(out, c) != 0) return -1;
             if (i + 1 < end) {
                 i++;
-                if (cb_push(out, nd->body[i]) != 0) return -1;
+                if (cb_push(out, src[i]) != 0) return -1;
             }
         } else if (cp_is_sys(c) && graph_find(g, c, pin) != NULL) {
-            if (expand_wasm_rec(g, c, pin, out, stack, depth + 1, 0) != 0) return -1;
+            if (expand_wasm_rec(g, c, pin, out, stack, depth, 0) != 0) return -1;
         } else {
             if (cb_push(out, c) != 0) return -1;
         }
@@ -705,6 +716,12 @@ static int expand_wasm_rec(const graph_t *g, cp_t val_id, const cp_t *pin,
 int graph_expand_wasm(const graph_t *g, cp_t val_id, const cp_t *pin, cpbuf_t *out) {
     cp_t stack[65];
     return expand_wasm_rec(g, val_id, pin, out, stack, 0, 1);
+}
+
+int graph_expand_wasm_seq(const graph_t *g, const cp_t *src, size_t src_len,
+                          const cp_t *pin, cpbuf_t *out) {
+    cp_t stack[65];
+    return expand_wasm_seq_rec(g, src, src_len, pin, out, stack, 0, 1);
 }
 
 static int body_eq(const graph_node_t *nd, const cp_t *b, size_t blen) {

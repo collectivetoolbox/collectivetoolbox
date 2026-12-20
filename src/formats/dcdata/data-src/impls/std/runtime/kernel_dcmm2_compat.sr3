@@ -66,67 +66,68 @@ struct wasmKvMember:
     l/dc/valTokens.
     b/isRoutine.
 
-: Appends `i32.const <val>` (`val` non-negative) to `out`.
-v/void/emitI32Const buf/dc/out u64/val
-    bufPush /out /wasmI32Const.
-    bufExtend /out tokDcNumberU64 /val.
+: Returns `i32.const <val>` (`val` non-negative) tokens.
+v/l/dc/emitI32Const u64/val
+    concat l/dc: /wasmI32Const } tokDcNumberU64 /val.
 
-: Appends `i64.const <val>` (`val` non-negative) to `out`.
-v/void/emitI64Const buf/dc/out u64/val
-    bufPush /out /wasmI64Const.
-    bufExtend /out tokDcNumberU64 /val.
+: Returns `i64.const <val>` (`val` non-negative) tokens.
+v/l/dc/emitI64Const u64/val
+    concat l/dc: /wasmI64Const } tokDcNumberU64 /val.
 
-: Appends `local.get <idx>` to `out`.
-v/void/emitLocalGet buf/dc/out u64/idx
-    bufPush /out /wasmLocalGet.
-    bufExtend /out tokDcNumberU64 /idx.
+: Returns `local.get <idx>` tokens.
+v/l/dc/emitLocalGet u64/idx
+    concat l/dc: /wasmLocalGet } tokDcNumberU64 /idx.
 
-: Appends `local.set <idx>` to `out`.
-v/void/emitLocalSet buf/dc/out u64/idx
-    bufPush /out /wasmLocalSet.
-    bufExtend /out tokDcNumberU64 /idx.
+: Returns `local.set <idx>` tokens.
+v/l/dc/emitLocalSet u64/idx
+    concat l/dc: /wasmLocalSet } tokDcNumberU64 /idx.
 
-: Appends `local.tee <idx>` to `out`.
-v/void/emitLocalTee buf/dc/out u64/idx
-    bufPush /out /wasmLocalTee.
-    bufExtend /out tokDcNumberU64 /idx.
+: Returns `local.tee <idx>` tokens.
+v/l/dc/emitLocalTee u64/idx
+    concat l/dc: /wasmLocalTee } tokDcNumberU64 /idx.
 
-: Appends symbolic `call <funcName>` to `out`.
-v/void/emitCallSym buf/dc/out l/u8/funcName
-    bufPush /out /wasmCall.
-    bufExtend /out tokIdent /funcName.
+: Returns symbolic `call <funcName>` tokens.
+v/l/dc/emitCallSym l/u8/funcName
+    concat l/dc: /wasmCall } tokIdent /funcName.
 
-: Appends a memory instruction (`op`) with `(0, align, offset)`.
-v/void/emitMemOp buf/dc/out dc/op u64/align u64/offset
+: Returns a memory instruction (`op`) with `(0, align, offset)`.
+v/l/dc/emitMemOp dc/op u64/align u64/offset
+    let buf/dc/out bufNew dc: u64:16.
     bufPush /out /op.
     bufExtend /out tokDcNumberU64 u64:0.
     bufExtend /out tokDcNumberU64 /align.
     bufExtend /out tokDcNumberU64 /offset.
+    bufFreeze /out.
 
 : Emits big-endian `u32` load from `local.get $p` at `baseOff..+4`
 : onto the WASM operand stack.
-v/void/emitLoadBeU32AtP buf/dc/out u64/pLocal u64/baseOff
-    emitLocalGet /out /pLocal.
-    emitMemOp /out /wasmI32Load8U u64:0 /baseOff.
-    emitI32Const /out u64:24.
+v/l/dc/emitLoadBeU32AtP u64/pLocal u64/baseOff
+    let buf/dc/out bufNew dc: u64:64.
+    bufExtend /out emitLocalGet /pLocal.
+    bufExtend /out emitMemOp /wasmI32Load8U u64:0 /baseOff.
+    bufExtend /out emitI32Const u64:24.
     bufPush /out /wasmI32Shl.
-    emitLocalGet /out /pLocal.
-    emitMemOp /out /wasmI32Load8U u64:0 wrapAdd /baseOff u64:1.
-    emitI32Const /out u64:16.
+    bufExtend /out emitLocalGet /pLocal.
+    bufExtend /out
+        emitMemOp /wasmI32Load8U u64:0 wrapAdd /baseOff u64:1.
+    bufExtend /out emitI32Const u64:16.
     bufPush /out /wasmI32Shl.
-    emitLocalGet /out /pLocal.
-    emitMemOp /out /wasmI32Load8U u64:0 wrapAdd /baseOff u64:2.
-    emitI32Const /out u64:8.
+    bufExtend /out emitLocalGet /pLocal.
+    bufExtend /out
+        emitMemOp /wasmI32Load8U u64:0 wrapAdd /baseOff u64:2.
+    bufExtend /out emitI32Const u64:8.
     bufPush /out /wasmI32Shl.
-    emitLocalGet /out /pLocal.
-    emitMemOp /out /wasmI32Load8U u64:0 wrapAdd /baseOff u64:3.
+    bufExtend /out emitLocalGet /pLocal.
+    bufExtend /out
+        emitMemOp /wasmI32Load8U u64:0 wrapAdd /baseOff u64:3.
     bufPush /out /wasmI32Or.
     bufPush /out /wasmI32Or.
     bufPush /out /wasmI32Or.
+    bufFreeze /out.
 
 : Emits optional 21-byte `DcMM\0` + `DCMM_UUID_V2` -> `DCMM_UUID_V3`
 : in-place file-header upgrade at `local.get $p`.
-v/void/emitOptionalDcmmHeaderUpgrade buf/dc/out u64/pLocal
+v/l/dc/emitOptionalDcmmHeaderUpgrade u64/pLocal
     immu l/u8/v2Uuid
         concat
             b"/xb0/x32/x7a/x84/xb7/x45/x49/x2c"
@@ -135,21 +136,22 @@ v/void/emitOptionalDcmmHeaderUpgrade buf/dc/out u64/pLocal
         concat
             b"/xd7/xe4/xf8/x3d/xff/x7d/x40/x41"
             b"/x82/xce/x1a/x1a/xb2/x2a/xf3/xba".
-    emitLocalGet /out /pLocal.
-    emitMemOp /out /wasmI32Load u64:0 u64:0.
-    emitI32Const /out u64:1296917316.
+    let buf/dc/out bufNew dc: u64:256.
+    bufExtend /out emitLocalGet /pLocal.
+    bufExtend /out emitMemOp /wasmI32Load u64:0 u64:0.
+    bufExtend /out emitI32Const u64:1296917316.
     bufPush /out /wasmI32Eq.
-    emitLocalGet /out /pLocal.
-    emitMemOp /out /wasmI32Load8U u64:0 u64:4.
+    bufExtend /out emitLocalGet /pLocal.
+    bufExtend /out emitMemOp /wasmI32Load8U u64:0 u64:4.
     bufPush /out /wasmI32Eqz.
     bufPush /out /wasmI32And.
     bufPush /out /wasmIf.
     bufPush /out /dcOptionalAbsent.
     let u64/off u64:5.
     foreach u8/wantB: /v2Uuid
-        emitLocalGet /out /pLocal.
-        emitMemOp /out /wasmI32Load8U u64:0 /off.
-        emitI32Const /out conv u64: /wantB.
+        bufExtend /out emitLocalGet /pLocal.
+        bufExtend /out emitMemOp /wasmI32Load8U u64:0 /off.
+        bufExtend /out emitI32Const conv u64: /wantB.
         bufPush /out /wasmI32Ne.
         bufPush /out /wasmIf.
         bufPush /out /dcOptionalAbsent.
@@ -158,111 +160,113 @@ v/void/emitOptionalDcmmHeaderUpgrade buf/dc/out u64/pLocal
         set /off wrapAdd /off u64:1.
     set /off u64:5.
     foreach u8/newB: /v3Uuid
-        emitLocalGet /out /pLocal.
-        emitI32Const /out conv u64: /newB.
-        emitMemOp /out /wasmI32Store8 u64:0 /off.
+        bufExtend /out emitLocalGet /pLocal.
+        bufExtend /out emitI32Const conv u64: /newB.
+        bufExtend /out emitMemOp /wasmI32Store8 u64:0 /off.
         set /off wrapAdd /off u64:1.
-    emitLocalGet /out /pLocal.
-    emitI32Const /out u64:21.
+    bufExtend /out emitLocalGet /pLocal.
+    bufExtend /out emitI32Const u64:21.
     bufPush /out /wasmI32Add.
-    emitLocalSet /out /pLocal.
+    bufExtend /out emitLocalSet /pLocal.
     bufPush /out /wasmEnd.
+    bufFreeze /out.
 
 : Emits DcTF character byte-width computation (`1..=23`) from `$b0`
 : (`local 2`) at `$p` (`local 0`) into `$step` (`local 3`), returning
 : early on invalid lead bytes or truncated `0xFF` headers.
-v/void/emitDctfStepWidth buf/dc/out
-    emitLocalGet /out u64:2.
-    emitI32Const /out u64:128.
+v/l/dc/emitDctfStepWidth
+    let buf/dc/out bufNew dc: u64:192.
+    bufExtend /out emitLocalGet u64:2.
+    bufExtend /out emitI32Const u64:128.
     bufPush /out /wasmI32LtU.
     bufPush /out /wasmIf.
     bufPush /out /dcOptionalAbsent.
-    emitI32Const /out u64:1.
-    emitLocalSet /out u64:3.
+    bufExtend /out emitI32Const u64:1.
+    bufExtend /out emitLocalSet u64:3.
     bufPush /out /wasmElse.
-    emitLocalGet /out u64:2.
-    emitI32Const /out u64:194.
+    bufExtend /out emitLocalGet u64:2.
+    bufExtend /out emitI32Const u64:194.
     bufPush /out /wasmI32LtU.
     bufPush /out /wasmIf.
     bufPush /out /dcOptionalAbsent.
     bufPush /out /wasmReturn.
     bufPush /out /wasmEnd.
-    emitLocalGet /out u64:2.
-    emitI32Const /out u64:224.
+    bufExtend /out emitLocalGet u64:2.
+    bufExtend /out emitI32Const u64:224.
     bufPush /out /wasmI32LtU.
     bufPush /out /wasmIf.
     bufPush /out /dcOptionalAbsent.
-    emitI32Const /out u64:2.
-    emitLocalSet /out u64:3.
+    bufExtend /out emitI32Const u64:2.
+    bufExtend /out emitLocalSet u64:3.
     bufPush /out /wasmElse.
-    emitLocalGet /out u64:2.
-    emitI32Const /out u64:240.
+    bufExtend /out emitLocalGet u64:2.
+    bufExtend /out emitI32Const u64:240.
     bufPush /out /wasmI32LtU.
     bufPush /out /wasmIf.
     bufPush /out /dcOptionalAbsent.
-    emitI32Const /out u64:3.
-    emitLocalSet /out u64:3.
+    bufExtend /out emitI32Const u64:3.
+    bufExtend /out emitLocalSet u64:3.
     bufPush /out /wasmElse.
-    emitLocalGet /out u64:2.
-    emitI32Const /out u64:248.
+    bufExtend /out emitLocalGet u64:2.
+    bufExtend /out emitI32Const u64:248.
     bufPush /out /wasmI32LtU.
     bufPush /out /wasmIf.
     bufPush /out /dcOptionalAbsent.
-    emitI32Const /out u64:4.
-    emitLocalSet /out u64:3.
+    bufExtend /out emitI32Const u64:4.
+    bufExtend /out emitLocalSet u64:3.
     bufPush /out /wasmElse.
-    emitLocalGet /out u64:2.
-    emitI32Const /out u64:252.
+    bufExtend /out emitLocalGet u64:2.
+    bufExtend /out emitI32Const u64:252.
     bufPush /out /wasmI32LtU.
     bufPush /out /wasmIf.
     bufPush /out /dcOptionalAbsent.
-    emitI32Const /out u64:5.
-    emitLocalSet /out u64:3.
+    bufExtend /out emitI32Const u64:5.
+    bufExtend /out emitLocalSet u64:3.
     bufPush /out /wasmElse.
-    emitLocalGet /out u64:2.
-    emitI32Const /out u64:254.
+    bufExtend /out emitLocalGet u64:2.
+    bufExtend /out emitI32Const u64:254.
     bufPush /out /wasmI32LtU.
     bufPush /out /wasmIf.
     bufPush /out /dcOptionalAbsent.
-    emitI32Const /out u64:6.
-    emitLocalSet /out u64:3.
+    bufExtend /out emitI32Const u64:6.
+    bufExtend /out emitLocalSet u64:3.
     bufPush /out /wasmElse.
-    emitLocalGet /out u64:2.
-    emitI32Const /out u64:254.
+    bufExtend /out emitLocalGet u64:2.
+    bufExtend /out emitI32Const u64:254.
     bufPush /out /wasmI32Eq.
     bufPush /out /wasmIf.
     bufPush /out /dcOptionalAbsent.
-    emitI32Const /out u64:7.
-    emitLocalSet /out u64:3.
+    bufExtend /out emitI32Const u64:7.
+    bufExtend /out emitLocalSet u64:3.
     bufPush /out /wasmElse.
-    emitLocalGet /out u64:1.
-    emitLocalGet /out u64:0.
+    bufExtend /out emitLocalGet u64:1.
+    bufExtend /out emitLocalGet u64:0.
     bufPush /out /wasmI32Sub.
-    emitI32Const /out u64:2.
+    bufExtend /out emitI32Const u64:2.
     bufPush /out /wasmI32LtU.
     bufPush /out /wasmIf.
     bufPush /out /dcOptionalAbsent.
     bufPush /out /wasmReturn.
     bufPush /out /wasmEnd.
-    emitLocalGet /out u64:0.
-    emitMemOp /out /wasmI32Load8U u64:0 u64:1.
-    emitLocalTee /out u64:5.
-    emitI32Const /out u64:192.
+    bufExtend /out emitLocalGet u64:0.
+    bufExtend /out emitMemOp /wasmI32Load8U u64:0 u64:1.
+    bufExtend /out emitLocalTee u64:5.
+    bufExtend /out emitI32Const u64:192.
     bufPush /out /wasmI32And.
-    emitI32Const /out u64:128.
+    bufExtend /out emitI32Const u64:128.
     bufPush /out /wasmI32Ne.
     bufPush /out /wasmIf.
     bufPush /out /dcOptionalAbsent.
     bufPush /out /wasmReturn.
     bufPush /out /wasmEnd.
-    emitI32Const /out u64:8.
-    emitLocalGet /out u64:5.
-    emitI32Const /out u64:2.
+    bufExtend /out emitI32Const u64:8.
+    bufExtend /out emitLocalGet u64:5.
+    bufExtend /out emitI32Const u64:2.
     bufPush /out /wasmI32ShrU.
-    emitI32Const /out u64:15.
+    bufExtend /out emitI32Const u64:15.
     bufPush /out /wasmI32And.
     bufPush /out /wasmI32Add.
-    emitLocalSet /out u64:3.
+    bufExtend /out emitLocalSet u64:3.
     bufPush /out /wasmEnd.
     bufPush /out /wasmEnd.
     bufPush /out /wasmEnd.
@@ -270,180 +274,183 @@ v/void/emitDctfStepWidth buf/dc/out
     bufPush /out /wasmEnd.
     bufPush /out /wasmEnd.
     bufPush /out /wasmEnd.
+    bufFreeze /out.
 
 : Emits `Dc 255` escape and `Dc 203` `DcMixed2 -> DcMixed3` in-place
 : frame rewrite step inside `_dc1936_norm_dcmm2` when `step == 4` and
 : `[p..p+3) == [0xF4, 0x90, 0x83]`.
-v/void/emitDc203FrameStep buf/dc/out
-    emitLocalGet /out u64:0.
-    emitMemOp /out /wasmI32Load8U u64:0 u64:3.
-    emitLocalTee /out u64:5.
-    emitI32Const /out u64:191.
+v/l/dc/emitDc203FrameStep
+    let buf/dc/out bufNew dc: u64:384.
+    bufExtend /out emitLocalGet u64:0.
+    bufExtend /out emitMemOp /wasmI32Load8U u64:0 u64:3.
+    bufExtend /out emitLocalTee u64:5.
+    bufExtend /out emitI32Const u64:191.
     bufPush /out /wasmI32Eq.
     bufPush /out /wasmIf.
     bufPush /out /dcOptionalAbsent.
-    emitI32Const /out u64:1.
-    emitLocalSet /out u64:4.
-    emitLocalGet /out u64:9.
-    emitLocalSet /out u64:0.
+    bufExtend /out emitI32Const u64:1.
+    bufExtend /out emitLocalSet u64:4.
+    bufExtend /out emitLocalGet u64:9.
+    bufExtend /out emitLocalSet u64:0.
     bufPush /out /wasmElse.
-    emitLocalGet /out u64:5.
-    emitI32Const /out u64:139.
+    bufExtend /out emitLocalGet u64:5.
+    bufExtend /out emitI32Const u64:139.
     bufPush /out /wasmI32Eq.
-    emitLocalGet /out u64:1.
-    emitLocalGet /out u64:0.
+    bufExtend /out emitLocalGet u64:1.
+    bufExtend /out emitLocalGet u64:0.
     bufPush /out /wasmI32Sub.
-    emitI32Const /out u64:21.
+    bufExtend /out emitI32Const u64:21.
     bufPush /out /wasmI32GeU.
     bufPush /out /wasmI32And.
     bufPush /out /wasmIf.
     bufPush /out /dcOptionalAbsent.
-    emitLocalGet /out u64:0.
-    emitMemOp /out /wasmI32Load8U u64:0 u64:4.
-    emitLocalTee /out u64:5.
-    emitI32Const /out u64:127.
+    bufExtend /out emitLocalGet u64:0.
+    bufExtend /out emitMemOp /wasmI32Load8U u64:0 u64:4.
+    bufExtend /out emitLocalTee u64:5.
+    bufExtend /out emitI32Const u64:127.
     bufPush /out /wasmI32And.
-    emitLocalSet /out u64:6.
-    emitLocalGet /out u64:5.
-    emitI32Const /out u64:5.
+    bufExtend /out emitLocalSet u64:6.
+    bufExtend /out emitLocalGet u64:5.
+    bufExtend /out emitI32Const u64:5.
     bufPush /out /wasmI32LtU.
-    emitLocalGet /out u64:5.
-    emitI32Const /out u64:192.
+    bufExtend /out emitLocalGet u64:5.
+    bufExtend /out emitI32Const u64:192.
     bufPush /out /wasmI32And.
-    emitI32Const /out u64:128.
+    bufExtend /out emitI32Const u64:128.
     bufPush /out /wasmI32Eq.
     bufPush /out /wasmI32Or.
-    emitLocalGet /out u64:6.
+    bufExtend /out emitLocalGet u64:6.
     bufPush /out /wasmI32Eqz.
-    emitLocalGet /out u64:6.
-    emitI32Const /out u64:2.
+    bufExtend /out emitLocalGet u64:6.
+    bufExtend /out emitI32Const u64:2.
     bufPush /out /wasmI32Eq.
-    emitLocalGet /out u64:6.
-    emitI32Const /out u64:3.
+    bufExtend /out emitLocalGet u64:6.
+    bufExtend /out emitI32Const u64:3.
     bufPush /out /wasmI32Eq.
     bufPush /out /wasmI32Or.
     bufPush /out /wasmI32Or.
     bufPush /out /wasmI32And.
     bufPush /out /wasmIf.
     bufPush /out /dcOptionalAbsent.
-    emitLocalGet /out u64:0.
-    emitMemOp /out /wasmI64Load u64:0 u64:5.
-    emitI64Const /out u64:0.
+    bufExtend /out emitLocalGet u64:0.
+    bufExtend /out emitMemOp /wasmI64Load u64:0 u64:5.
+    bufExtend /out emitI64Const u64:0.
     bufPush /out /wasmI64Ne.
-    emitLocalGet /out u64:0.
-    emitMemOp /out /wasmI32Load u64:0 u64:13.
-    emitI32Const /out u64:0.
+    bufExtend /out emitLocalGet u64:0.
+    bufExtend /out emitMemOp /wasmI32Load u64:0 u64:13.
+    bufExtend /out emitI32Const u64:0.
     bufPush /out /wasmI32Ne.
     bufPush /out /wasmI32Or.
     bufPush /out /wasmIf.
     bufPush /out /dcOptionalAbsent.
     bufPush /out /wasmReturn.
     bufPush /out /wasmEnd.
-    emitLoadBeU32AtP /out u64:0 u64:17.
-    emitLocalSet /out u64:7.
-    emitLocalGet /out u64:0.
-    emitI32Const /out u64:21.
+    bufExtend /out emitLoadBeU32AtP u64:0 u64:17.
+    bufExtend /out emitLocalSet u64:7.
+    bufExtend /out emitLocalGet u64:0.
+    bufExtend /out emitI32Const u64:21.
     bufPush /out /wasmI32Add.
-    emitLocalSet /out u64:9.
-    emitLocalGet /out u64:6.
-    emitI32Const /out u64:2.
+    bufExtend /out emitLocalSet u64:9.
+    bufExtend /out emitLocalGet u64:6.
+    bufExtend /out emitI32Const u64:2.
     bufPush /out /wasmI32Eq.
     bufPush /out /wasmIf.
     bufPush /out /dcOptionalAbsent.
-    emitLocalGet /out u64:1.
-    emitLocalGet /out u64:0.
+    bufExtend /out emitLocalGet u64:1.
+    bufExtend /out emitLocalGet u64:0.
     bufPush /out /wasmI32Sub.
-    emitI32Const /out u64:37.
+    bufExtend /out emitI32Const u64:37.
     bufPush /out /wasmI32LtU.
     bufPush /out /wasmIf.
     bufPush /out /dcOptionalAbsent.
     bufPush /out /wasmReturn.
     bufPush /out /wasmEnd.
-    emitLocalGet /out u64:0.
-    emitMemOp /out /wasmI64Load u64:0 u64:21.
-    emitI64Const /out u64:0.
+    bufExtend /out emitLocalGet u64:0.
+    bufExtend /out emitMemOp /wasmI64Load u64:0 u64:21.
+    bufExtend /out emitI64Const u64:0.
     bufPush /out /wasmI64Ne.
-    emitLocalGet /out u64:0.
-    emitMemOp /out /wasmI32Load u64:0 u64:29.
-    emitI32Const /out u64:0.
+    bufExtend /out emitLocalGet u64:0.
+    bufExtend /out emitMemOp /wasmI32Load u64:0 u64:29.
+    bufExtend /out emitI32Const u64:0.
     bufPush /out /wasmI32Ne.
     bufPush /out /wasmI32Or.
     bufPush /out /wasmIf.
     bufPush /out /dcOptionalAbsent.
     bufPush /out /wasmReturn.
     bufPush /out /wasmEnd.
-    emitLoadBeU32AtP /out u64:0 u64:33.
-    emitLocalSet /out u64:8.
-    emitLocalGet /out u64:0.
-    emitI32Const /out u64:37.
+    bufExtend /out emitLoadBeU32AtP u64:0 u64:33.
+    bufExtend /out emitLocalSet u64:8.
+    bufExtend /out emitLocalGet u64:0.
+    bufExtend /out emitI32Const u64:37.
     bufPush /out /wasmI32Add.
-    emitLocalSet /out u64:9.
-    emitLocalGet /out u64:8.
-    emitLocalGet /out u64:1.
-    emitLocalGet /out u64:9.
+    bufExtend /out emitLocalSet u64:9.
+    bufExtend /out emitLocalGet u64:8.
+    bufExtend /out emitLocalGet u64:1.
+    bufExtend /out emitLocalGet u64:9.
     bufPush /out /wasmI32Sub.
     bufPush /out /wasmI32GtU.
     bufPush /out /wasmIf.
     bufPush /out /dcOptionalAbsent.
     bufPush /out /wasmReturn.
     bufPush /out /wasmEnd.
-    emitLocalGet /out u64:9.
-    emitLocalGet /out u64:8.
+    bufExtend /out emitLocalGet u64:9.
+    bufExtend /out emitLocalGet u64:8.
     bufPush /out /wasmI32Add.
-    emitLocalSet /out u64:9.
+    bufExtend /out emitLocalSet u64:9.
     bufPush /out /wasmEnd.
-    emitLocalGet /out u64:6.
-    emitI32Const /out u64:3.
+    bufExtend /out emitLocalGet u64:6.
+    bufExtend /out emitI32Const u64:3.
     bufPush /out /wasmI32Eq.
     bufPush /out /wasmIf.
     bufPush /out /dcOptionalAbsent.
-    emitLocalGet /out u64:1.
-    emitLocalGet /out u64:0.
+    bufExtend /out emitLocalGet u64:1.
+    bufExtend /out emitLocalGet u64:0.
     bufPush /out /wasmI32Sub.
-    emitI32Const /out u64:53.
+    bufExtend /out emitI32Const u64:53.
     bufPush /out /wasmI32LtU.
     bufPush /out /wasmIf.
     bufPush /out /dcOptionalAbsent.
     bufPush /out /wasmReturn.
     bufPush /out /wasmEnd.
-    emitLocalGet /out u64:0.
-    emitI32Const /out u64:53.
+    bufExtend /out emitLocalGet u64:0.
+    bufExtend /out emitI32Const u64:53.
     bufPush /out /wasmI32Add.
-    emitLocalSet /out u64:9.
+    bufExtend /out emitLocalSet u64:9.
     bufPush /out /wasmEnd.
-    emitLocalGet /out u64:7.
-    emitLocalGet /out u64:1.
-    emitLocalGet /out u64:9.
+    bufExtend /out emitLocalGet u64:7.
+    bufExtend /out emitLocalGet u64:1.
+    bufExtend /out emitLocalGet u64:9.
     bufPush /out /wasmI32Sub.
     bufPush /out /wasmI32GtU.
     bufPush /out /wasmIf.
     bufPush /out /dcOptionalAbsent.
     bufPush /out /wasmReturn.
     bufPush /out /wasmEnd.
-    emitLocalGet /out u64:5.
-    emitI32Const /out u64:5.
+    bufExtend /out emitLocalGet u64:5.
+    bufExtend /out emitI32Const u64:5.
     bufPush /out /wasmI32LtU.
     bufPush /out /wasmIf.
     bufPush /out /dcOptionalAbsent.
-    emitLocalGet /out u64:0.
-    emitLocalGet /out u64:5.
-    emitI32Const /out u64:128.
+    bufExtend /out emitLocalGet u64:0.
+    bufExtend /out emitLocalGet u64:5.
+    bufExtend /out emitI32Const u64:128.
     bufPush /out /wasmI32Or.
-    emitMemOp /out /wasmI32Store8 u64:0 u64:4.
+    bufExtend /out emitMemOp /wasmI32Store8 u64:0 u64:4.
     bufPush /out /wasmEnd.
-    emitLocalGet /out u64:9.
-    emitLocalGet /out u64:7.
+    bufExtend /out emitLocalGet u64:9.
+    bufExtend /out emitLocalGet u64:7.
     bufPush /out /wasmI32Add.
-    emitLocalSet /out u64:0.
+    bufExtend /out emitLocalSet u64:0.
     bufPush /out /wasmElse.
-    emitLocalGet /out u64:9.
-    emitLocalSet /out u64:0.
+    bufExtend /out emitLocalGet u64:9.
+    bufExtend /out emitLocalSet u64:0.
     bufPush /out /wasmEnd.
     bufPush /out /wasmElse.
-    emitLocalGet /out u64:9.
-    emitLocalSet /out u64:0.
+    bufExtend /out emitLocalGet u64:9.
+    bufExtend /out emitLocalSet u64:0.
     bufPush /out /wasmEnd.
     bufPush /out /wasmEnd.
+    bufFreeze /out.
 
 : Builds the `() -> ()` `_dc1936_norm_dcmm2` `wasm_routine` token
 : sequence (with `prefixTokens` preserved and optional V3 quota call).
@@ -463,100 +470,101 @@ v/l/dc/buildNormDcmm2RoutineTokens l/dc/prefixTokens b/hasV3Deduct1
         bufPush /out /fmtI32.
         set /li wrapAdd /li u64:1.
     bufPush /out /dcEndList.
-    emitI32Const /out u64:8.
-    emitMemOp /out /wasmI32Load u64:2 u64:0.
-    emitLocalSet /out u64:0.
-    emitI32Const /out u64:12.
-    emitMemOp /out /wasmI32Load u64:2 u64:0.
-    emitLocalTee /out u64:7.
-    emitI32Const /out u64:21.
+    bufExtend /out emitI32Const u64:8.
+    bufExtend /out emitMemOp /wasmI32Load u64:2 u64:0.
+    bufExtend /out emitLocalSet u64:0.
+    bufExtend /out emitI32Const u64:12.
+    bufExtend /out emitMemOp /wasmI32Load u64:2 u64:0.
+    bufExtend /out emitLocalTee u64:7.
+    bufExtend /out emitI32Const u64:21.
     bufPush /out /wasmI32LtU.
     bufPush /out /wasmIf.
     bufPush /out /dcOptionalAbsent.
     bufPush /out /wasmReturn.
     bufPush /out /wasmEnd.
-    emitLocalGet /out u64:0.
-    emitLocalGet /out u64:7.
+    bufExtend /out emitLocalGet u64:0.
+    bufExtend /out emitLocalGet u64:7.
     bufPush /out /wasmI32Add.
-    emitLocalTee /out u64:1.
-    emitLocalGet /out u64:0.
+    bufExtend /out emitLocalTee u64:1.
+    bufExtend /out emitLocalGet u64:0.
     bufPush /out /wasmI32LtU.
     bufPush /out /wasmIf.
     bufPush /out /dcOptionalAbsent.
     bufPush /out /wasmReturn.
     bufPush /out /wasmEnd.
-    emitLocalGet /out u64:1.
+    bufExtend /out emitLocalGet u64:1.
     bufPush /out /wasmMemorySize.
     bufExtend /out tokDcNumberU64 u64:0.
-    emitI32Const /out u64:16.
+    bufExtend /out emitI32Const u64:16.
     bufPush /out /wasmI32Shl.
     bufPush /out /wasmI32GtU.
     bufPush /out /wasmIf.
     bufPush /out /dcOptionalAbsent.
     bufPush /out /wasmReturn.
     bufPush /out /wasmEnd.
-    emitOptionalDcmmHeaderUpgrade /out u64:0.
-    emitI32Const /out u64:0.
-    emitLocalSet /out u64:4.
+    bufExtend /out emitOptionalDcmmHeaderUpgrade u64:0.
+    bufExtend /out emitI32Const u64:0.
+    bufExtend /out emitLocalSet u64:4.
     bufPush /out /wasmBlock.
     bufPush /out /dcOptionalAbsent.
     bufPush /out /wasmLoop.
     bufPush /out /dcOptionalAbsent.
-    emitLocalGet /out u64:0.
-    emitLocalGet /out u64:1.
+    bufExtend /out emitLocalGet u64:0.
+    bufExtend /out emitLocalGet u64:1.
     bufPush /out /wasmI32GeU.
     bufPush /out /wasmBrIf.
     bufExtend /out tokDcNumberU64 u64:1.
-    if /hasV3Deduct1 } emitCallSym /out b"__ctb_v3_deduct_1".
-    emitLocalGet /out u64:0.
-    emitMemOp /out /wasmI32Load8U u64:0 u64:0.
-    emitLocalSet /out u64:2.
-    emitDctfStepWidth /out.
-    emitLocalGet /out u64:0.
-    emitLocalGet /out u64:3.
+    if /hasV3Deduct1
+        bufExtend /out emitCallSym b"__ctb_v3_deduct_1".
+    bufExtend /out emitLocalGet u64:0.
+    bufExtend /out emitMemOp /wasmI32Load8U u64:0 u64:0.
+    bufExtend /out emitLocalSet u64:2.
+    bufExtend /out emitDctfStepWidth.
+    bufExtend /out emitLocalGet u64:0.
+    bufExtend /out emitLocalGet u64:3.
     bufPush /out /wasmI32Add.
-    emitLocalTee /out u64:9.
-    emitLocalGet /out u64:0.
+    bufExtend /out emitLocalTee u64:9.
+    bufExtend /out emitLocalGet u64:0.
     bufPush /out /wasmI32LtU.
-    emitLocalGet /out u64:9.
-    emitLocalGet /out u64:1.
+    bufExtend /out emitLocalGet u64:9.
+    bufExtend /out emitLocalGet u64:1.
     bufPush /out /wasmI32GtU.
     bufPush /out /wasmI32Or.
     bufPush /out /wasmIf.
     bufPush /out /dcOptionalAbsent.
     bufPush /out /wasmReturn.
     bufPush /out /wasmEnd.
-    emitLocalGet /out u64:4.
+    bufExtend /out emitLocalGet u64:4.
     bufPush /out /wasmIf.
     bufPush /out /dcOptionalAbsent.
-    emitI32Const /out u64:0.
-    emitLocalSet /out u64:4.
-    emitLocalGet /out u64:9.
-    emitLocalSet /out u64:0.
+    bufExtend /out emitI32Const u64:0.
+    bufExtend /out emitLocalSet u64:4.
+    bufExtend /out emitLocalGet u64:9.
+    bufExtend /out emitLocalSet u64:0.
     bufPush /out /wasmElse.
-    emitLocalGet /out u64:3.
-    emitI32Const /out u64:4.
+    bufExtend /out emitLocalGet u64:3.
+    bufExtend /out emitI32Const u64:4.
     bufPush /out /wasmI32Eq.
-    emitLocalGet /out u64:2.
-    emitI32Const /out u64:244.
-    bufPush /out /wasmI32Eq.
-    bufPush /out /wasmI32And.
-    emitLocalGet /out u64:0.
-    emitMemOp /out /wasmI32Load8U u64:0 u64:1.
-    emitI32Const /out u64:144.
+    bufExtend /out emitLocalGet u64:2.
+    bufExtend /out emitI32Const u64:244.
     bufPush /out /wasmI32Eq.
     bufPush /out /wasmI32And.
-    emitLocalGet /out u64:0.
-    emitMemOp /out /wasmI32Load8U u64:0 u64:2.
-    emitI32Const /out u64:131.
+    bufExtend /out emitLocalGet u64:0.
+    bufExtend /out emitMemOp /wasmI32Load8U u64:0 u64:1.
+    bufExtend /out emitI32Const u64:144.
+    bufPush /out /wasmI32Eq.
+    bufPush /out /wasmI32And.
+    bufExtend /out emitLocalGet u64:0.
+    bufExtend /out emitMemOp /wasmI32Load8U u64:0 u64:2.
+    bufExtend /out emitI32Const u64:131.
     bufPush /out /wasmI32Eq.
     bufPush /out /wasmI32And.
     bufPush /out /wasmIf.
     bufPush /out /dcOptionalAbsent.
-    emitDc203FrameStep /out.
+    bufExtend /out emitDc203FrameStep.
     bufPush /out /wasmElse.
-    emitLocalGet /out u64:9.
-    emitLocalSet /out u64:0.
+    bufExtend /out emitLocalGet u64:9.
+    bufExtend /out emitLocalSet u64:0.
     bufPush /out /wasmEnd.
     bufPush /out /wasmEnd.
     bufPush /out /wasmBr.
@@ -734,24 +742,24 @@ v/l/dc/buildEntryWrapperRoutineTokens l/dc/prefixTokens
         bufPush /out /dcEndList.
         let u64/pi u64:0.
         while lt /pi /pCnt
-            emitLocalGet /out /pi.
+            bufExtend /out emitLocalGet /pi.
             set /pi wrapAdd /pi u64:1.
-        emitCallSym /out b"_dc1936_guest_entry".
-        emitLocalTee /out /pCnt.
-        emitI32Const /out u64:1.
+        bufExtend /out emitCallSym b"_dc1936_guest_entry".
+        bufExtend /out emitLocalTee /pCnt.
+        bufExtend /out emitI32Const u64:1.
         bufPush /out /wasmI32LeU.
         bufPush /out /wasmIf.
         bufPush /out /dcOptionalAbsent.
-        emitCallSym /out b"_dc1936_norm_dcmm2".
+        bufExtend /out emitCallSym b"_dc1936_norm_dcmm2".
         bufPush /out /wasmEnd.
-        emitLocalGet /out /pCnt.
+        bufExtend /out emitLocalGet /pCnt.
     else
         let u64/pi u64:0.
         while lt /pi /pCnt
-            emitLocalGet /out /pi.
+            bufExtend /out emitLocalGet /pi.
             set /pi wrapAdd /pi u64:1.
-        emitCallSym /out b"_dc1936_guest_entry".
-        emitCallSym /out b"_dc1936_norm_dcmm2".
+        bufExtend /out emitCallSym b"_dc1936_guest_entry".
+        bufExtend /out emitCallSym b"_dc1936_norm_dcmm2".
     bufPush /out /dcEndLiteral.
     bufFreeze /out.
 
@@ -1018,7 +1026,8 @@ v/l/dc/wrapKvMapWasmProgram l/dc/tokens l/dc/origTokens
                     ne dcAtOr /tokens /cur dc:0 } /dcEndWasmProgram
                     ne /afterEnd /n
         return /origTokens.
-    if and not /hasStep } not /hasMain } return /origTokens.
+    if and not /hasStep } not /hasMain
+        return /origTokens.
     immu u64/entryIdx if /hasStep /stepIdx /mainIdx.
     immu l/wasmKvMember/memList bufFreeze /members.
     immu l/wasmEntrySig/kSigList bufFreeze /keySigs.
@@ -1156,13 +1165,14 @@ pub v/l/dc/maybeWrapPreDcMixed3GuestWasm l/dc/wasmTokens
         if
             and
                 eq /first /dcBeginLiteral
-                eq skipAllComments /trimmed /rEnd } } /n
+                eq skipAllComments /trimmed /rEnd } /n
             return wrapStandaloneRoutineWasm /trimmed /wasmTokens.
         return /wasmTokens.
     if ne dcAtOr /trimmed wrapSub /n u64:1 } dc:0 } /dcEndWasmProgram
         return /wasmTokens.
     immu u64/p1 skipAllComments /trimmed u64:1.
-    if ge /p1 wrapSub /n u64:1 } return /wasmTokens.
+    if ge /p1 wrapSub /n u64:1
+        return /wasmTokens.
     immu dc/bodyFirst dcAtOr /trimmed /p1 dc:0.
     if eq /bodyFirst /dcBeginKvMap
         return wrapKvMapWasmProgram /trimmed /wasmTokens.
@@ -1172,7 +1182,7 @@ pub v/l/dc/maybeWrapPreDcMixed3GuestWasm l/dc/wasmTokens
                 /p1
                 /dcBeginLiteral
                 /dcEndLiteral.
-        if eq skipAllComments /trimmed /litEnd } } wrapSub /n u64:1
+        if eq skipAllComments /trimmed /litEnd } wrapSub /n u64:1
             immu l/dc/innerRout
                 match slice /trimmed /p1 /litEnd
                     case some l/dc/s: /s.
