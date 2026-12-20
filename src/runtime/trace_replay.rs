@@ -148,6 +148,8 @@ impl ExecutionContext {
                     after_logical_steps,
                     interruption: Some(rec_intr),
                     decision,
+                    quota_layer,
+                    granted_units,
                 } = expected
                 else {
                     bail!(
@@ -163,6 +165,8 @@ impl ExecutionContext {
                     after_logical_steps: step_idx,
                     interruption: Some(actual_intr),
                     decision: *decision,
+                    quota_layer: *quota_layer,
+                    granted_units: *granted_units,
                 };
                 trace_bytes =
                     trace_bytes.saturating_add(ev.estimated_trace_bytes());
@@ -234,6 +238,7 @@ impl ExecutionContext {
                 after_logical_steps,
                 interruption: None,
                 decision,
+                ..
             }) = recorded_trace.events.get(event_idx)
                 && *after_logical_steps == logical_step
             {
@@ -241,6 +246,8 @@ impl ExecutionContext {
                     after_logical_steps: *after_logical_steps,
                     interruption: None,
                     decision: *decision,
+                    quota_layer: None,
+                    granted_units: None,
                 };
                 cumulative_trace_bytes = cumulative_trace_bytes
                     .saturating_add(ev.estimated_trace_bytes());
@@ -298,6 +305,7 @@ impl ExecutionContext {
                                     },
                                 ),
                             decision,
+                            ..
                         } = expected_event
                         else {
                             bail!(
@@ -347,6 +355,10 @@ impl ExecutionContext {
                                 },
                             ),
                             decision: *decision,
+                            quota_layer: Some(QuotaLayer::PinnedDocument),
+                            granted_units: (*decision
+                                == PermissionDecision::Allow)
+                                .then_some(self.compute_quota_grant.max(1)),
                         };
                         cumulative_trace_bytes = cumulative_trace_bytes
                             .saturating_add(ev.estimated_trace_bytes());
@@ -393,6 +405,7 @@ impl ExecutionContext {
                         max_trace_bytes: exp_max_bytes,
                     }),
                 decision: rec_decision,
+                ..
             } = expected_event
             {
                 let candidate_bytes = match &step_outcome {
@@ -442,6 +455,8 @@ impl ExecutionContext {
                         },
                     ),
                     decision: *rec_decision,
+                    quota_layer: None,
+                    granted_units: None,
                 };
                 cumulative_trace_bytes = cumulative_trace_bytes
                     .saturating_add(ev.estimated_trace_bytes());
@@ -681,6 +696,10 @@ impl ExecutionContext {
                                 },
                             ),
                             decision,
+                            quota_layer: Some(QuotaLayer::OuterSupervisor),
+                            granted_units: (decision
+                                == PermissionDecision::Allow)
+                                .then_some(self.compute_quota_grant.max(1)),
                         };
                         pre_bytes = pre_bytes
                             .saturating_add(ev.estimated_trace_bytes());
@@ -801,6 +820,8 @@ impl ExecutionContext {
                             after_logical_steps,
                             interruption: Some(rec_intr),
                             decision,
+                            quota_layer,
+                            granted_units,
                         } = expected
                         else {
                             bail!(
@@ -816,6 +837,8 @@ impl ExecutionContext {
                             after_logical_steps: 0,
                             interruption: Some(actual_intr.clone()),
                             decision: *decision,
+                            quota_layer: *quota_layer,
+                            granted_units: *granted_units,
                         };
                         pre_bytes = pre_bytes
                             .saturating_add(ev.estimated_trace_bytes());
@@ -1454,6 +1477,7 @@ mod tests {
                     }
                 ),
                 decision: PermissionDecision::Allow,
+                ..
             }
         )));
 

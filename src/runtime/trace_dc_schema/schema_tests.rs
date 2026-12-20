@@ -647,9 +647,11 @@ fn test_replay_shared_quota_dc_1940_compute_quota_grant_roundtrip()
         }
     )));
 
+    let head_pin = ctb_formats_dcstring::SeedGraphIndex::shared()?
+        .system_block_most_recent_node_id();
     let log = WasmReplayLog::from_execution(
         &req_input,
-        None,
+        head_pin,
         ctx.compute_quota_grant,
         &trace,
     )?;

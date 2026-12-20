@@ -26,6 +26,7 @@ with this program.  If not, see <https://www.gnu.org/licenses/>.
 )]
 use crate::utilities::*;
 use super::*;
+use std::sync::Arc;
 
 /// Aggregated call statistics and return tokens recorded for a Dc routine invocation
 /// when opt-in profiling ([`set_dc_routine_profiling_enabled`]) is active.
@@ -184,13 +185,23 @@ pub fn instantiate_graph_computable_dc_document_session_with_limits_and_backend(
     if backend == DcWasmExecutionBackend::Auto
         && let Ok(Some(desc)) = lookup_cached_graph_target_substitute(sg, &target)
     {
+        let sg_clone = Arc::new(sg.clone());
+        let lazy_target = target.clone();
+        let loader: Arc<dyn Fn() -> Result<Vec<u8>> + Send + Sync> =
+            Arc::new(move || {
+                let res = ctb_formats_dcdata::syntax::DatasetRuleResolver::from_seed_graph_arc(
+                    Arc::clone(&sg_clone),
+                )?;
+                compile_system_substitute_target_wasm_bytes(&lazy_target, &res)
+            });
         return Ok(Some(
             DcWasmSession::from_substitute_descriptor_with_limits(
                 desc,
                 input_doc,
                 most_recent,
                 limits,
-            )?,
+            )?
+            .with_lazy_raw_wasm_loader(loader),
         ));
     }
     let wasm_bytes = compile_system_substitute_target_wasm_bytes(&target, resolver)?;
@@ -268,13 +279,33 @@ pub fn instantiate_graph_stager_dcs_routine_session_with_limits_and_backend(
         if let Ok(Some(desc)) =
             lookup_cached_graph_target_substitute(sg, &graph_target)
         {
+            let sg_clone = Arc::new(sg.clone());
+            let loader: Arc<dyn Fn() -> Result<Vec<u8>> + Send + Sync> =
+                Arc::new(move || {
+                    let res = ctb_formats_dcdata::syntax::DatasetRuleResolver::from_seed_graph_arc(
+                        Arc::clone(&sg_clone),
+                    )?;
+                    compile_and_cache_graph_stager_dcs_routine_to_wasm_bytes(
+                        routine_dc,
+                        sg_clone.as_ref(),
+                        &res,
+                    )?
+                    .map(|arc| (*arc).clone())
+                    .with_context(|| {
+                        format!(
+                            "Lazy WASM compilation for routine {} returned None",
+                            routine_dc
+                        )
+                    })
+                });
             return Ok(Some(
                 DcWasmSession::from_substitute_descriptor_with_limits(
                     desc,
                     input_doc,
                     most_recent,
                     limits,
-                )?,
+                )?
+                .with_lazy_raw_wasm_loader(loader),
             ));
         }
     }
@@ -585,7 +616,7 @@ pub fn kernel_pin_constant_u128(name: &str) -> Result<u128> {
 
 /// Loads the frozen [`DatasetRuleResolver`](ctb_formats_dcdata::syntax::DatasetRuleResolver)
 /// at `std/runtime/kernel_pin::preDc2608BootstrapPin`.
-pub(crate) fn pre_dc_2608_bootstrap_syntax_resolver()
+pub fn pre_dc_2608_bootstrap_syntax_resolver()
 -> Result<std::sync::Arc<ctb_formats_dcdata::syntax::DatasetRuleResolver>> {
     ctb_formats_dcdata::syntax::syntax_resolver_at_most_recent(
         kernel_pin_constant_u128("preDc2608BootstrapPin")?,
@@ -754,14 +785,14 @@ pub fn compile_system_substitute_target_wasm_bytes(
                 &node.tokens,
                 resolver,
             )?;
-            let default_res;
+            let boot_res;
             let asm_res: &dyn SyntaxRuleResolver =
                 if resolver.resolve_named_type("Routine").is_some() {
                     resolver
                 } else {
-                    default_res =
-                        ctb_formats_dcdata::syntax::default_syntax_resolver();
-                    default_res.as_ref()
+                    boot_res =
+                        super::pre_dc_2608_bootstrap_syntax_resolver()?;
+                    boot_res.as_ref()
                 };
             dcmstring_to_wasm_with_resolver(&doc, asm_res)
         }

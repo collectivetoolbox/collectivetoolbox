@@ -211,6 +211,23 @@ impl BootstrapKernelVersion {
         self,
         valtype_byte: u8,
     ) -> Result<()> {
+        self.ensure_wasm_valtype_byte_supported_with_resolver(
+            valtype_byte,
+            None,
+        )
+    }
+
+    /// Verifies that a raw WebAssembly binary `valtype` byte is permitted under
+    /// `self` against `resolver` (when provided) or the compiled
+    /// `DcRole::DeterministicWasmToken` table.
+    ///
+    /// # Errors
+    /// Returns an error if `valtype_byte` is a floating-point or unrecognized WebAssembly value type.
+    pub fn ensure_wasm_valtype_byte_supported_with_resolver(
+        self,
+        valtype_byte: u8,
+        resolver: Option<&dyn SyntaxRuleResolver>,
+    ) -> Result<()> {
         use ctb_formats_dcdata::syntax::DcRole;
         use ctb_formats_utilities::FormatId;
 
@@ -231,8 +248,16 @@ impl BootstrapKernelVersion {
                     let dc_id = fid.dc_id().context(
                         "WebAssembly value-type FormatId missing global Dc ID",
                     )?;
+                    let is_det = if let Some(res) = resolver {
+                        res.token_fills_role(
+                            dc_id,
+                            DcRole::DeterministicWasmToken,
+                        )
+                    } else {
+                        DcRole::DeterministicWasmToken.matches_canonical(dc_id)
+                    };
                     ensure!(
-                        DcRole::DeterministicWasmToken.matches_canonical(dc_id),
+                        is_det,
                         "Non-deterministic WebAssembly value type {} ({}, byte {valtype_byte:#04x}) is prohibited in BootstrapKernelVersion::V1",
                         fid.shorthand(),
                         fid.ident()

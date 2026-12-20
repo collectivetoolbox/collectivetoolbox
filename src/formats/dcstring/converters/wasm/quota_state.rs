@@ -105,6 +105,9 @@ pub const CTB_V3_DEDUCT_1_EXPORT: &str = "__ctb_v3_deduct_1";
 
 /// Permanent System-block entity ID for `std/runtime/wasm_quota_v3::instrumentWasmModuleMailbox`.
 const DEFAULT_INSTRUMENT_MAILBOX_DC_ID: u128 = 8_590_058_656;
+/// First System-block revision where `std/runtime/wasm_quota_v3::instrumentWasmModuleMailbox`
+/// (`l8590058656`) was wired into the graph.
+const FIRST_IN_GRAPH_QUOTA_INSTRUMENTER_PIN: u128 = 8_590_060_388;
 
 /// Metadata and instrumented `.wasm` bytes produced by [`instrument_wasm_module_bytes`].
 #[derive(Debug, Clone)]
@@ -401,7 +404,10 @@ fn compute_static_data_end(parsed: &TinyWasmModule) -> usize {
     max_end
 }
 
-fn ensure_tinywasm_valtype_deterministic(vt: ValType) -> Result<()> {
+fn ensure_tinywasm_valtype_deterministic(
+    vt: ValType,
+    resolver: Option<&dyn ctb_formats_dcdata::syntax::SyntaxRuleResolver>,
+) -> Result<()> {
     let byte = match vt {
         ValType::I32 => 0x7F,
         ValType::I64 => 0x7E,
@@ -411,21 +417,25 @@ fn ensure_tinywasm_valtype_deterministic(vt: ValType) -> Result<()> {
         ValType::RefFunc => 0x70,
         ValType::RefExtern => 0x6F,
     };
-    BootstrapKernelVersion::V1.ensure_wasm_valtype_byte_supported(byte)
+    BootstrapKernelVersion::V1
+        .ensure_wasm_valtype_byte_supported_with_resolver(byte, resolver)
 }
 
-fn validate_module_determinism_surface(parsed: &TinyWasmModule) -> Result<()> {
+fn validate_module_determinism_surface(
+    parsed: &TinyWasmModule,
+    resolver: Option<&dyn ctb_formats_dcdata::syntax::SyntaxRuleResolver>,
+) -> Result<()> {
     ensure!(
         parsed.imports.is_empty(),
         "WebAssembly host imports are not supported"
     );
     for ft in &parsed.func_types {
         for &vt in ft.params.iter().chain(ft.results.iter()) {
-            ensure_tinywasm_valtype_deterministic(vt)?;
+            ensure_tinywasm_valtype_deterministic(vt, resolver)?;
         }
     }
     for glob in &parsed.globals {
-        ensure_tinywasm_valtype_deterministic(glob.ty.ty)?;
+        ensure_tinywasm_valtype_deterministic(glob.ty.ty, resolver)?;
         ensure!(
             !matches!(
                 glob.init,
@@ -436,7 +446,7 @@ fn validate_module_determinism_surface(parsed: &TinyWasmModule) -> Result<()> {
     }
     for func in &parsed.funcs {
         for &vt in func.ty.params.iter().chain(func.ty.results.iter()) {
-            ensure_tinywasm_valtype_deterministic(vt)?;
+            ensure_tinywasm_valtype_deterministic(vt, resolver)?;
         }
     }
     ensure!(
@@ -581,6 +591,7 @@ fn build_suspendable_tinywasm_module(
 
 fn build_instrumented_record_from_bytes(
     instrumented_bytes: Vec<u8>,
+    resolver: Option<&dyn ctb_formats_dcdata::syntax::SyntaxRuleResolver>,
 ) -> Result<InstrumentedWasmModule> {
     let parsed_instrumented =
         ctb_formats_dcdata::tinywasm::parser::Parser::new()
@@ -590,7 +601,7 @@ fn build_instrumented_record_from_bytes(
                     "Failed to validate instrumented WebAssembly module: {error:?}"
                 )
             })?;
-    validate_module_determinism_surface(&parsed_instrumented)?;
+    validate_module_determinism_surface(&parsed_instrumented, resolver)?;
     let initial_memory_pages = parsed_instrumented
         .memory_types
         .iter()
@@ -637,13 +648,14 @@ fn build_instrumented_record_from_bytes(
 /// `std/runtime/wasm_quota_v3::instrumentWasmModuleMailbox` from unlowered source.
 fn build_cold_boot_tinywasm_module(
     wasm_bytes: &[u8],
+    resolver: Option<&dyn ctb_formats_dcdata::syntax::SyntaxRuleResolver>,
 ) -> Result<InstrumentedWasmModule> {
     let mut parsed = ctb_formats_dcdata::tinywasm::parser::Parser::new()
         .parse_module_bytes(wasm_bytes)
         .map_err(|error| {
             anyhow!("Failed to parse cold-boot WebAssembly module: {error:?}")
         })?;
-    validate_module_determinism_surface(&parsed)?;
+    validate_module_determinism_surface(&parsed, resolver)?;
     let initial_memory_pages = parsed.memory_types.iter().try_fold(
         0usize,
         |total: usize, memory| -> Result<usize> {
@@ -861,10 +873,18 @@ fn cold_boot_self_finalized_instrumenter(
     limits: DcWasmResourceLimits,
 ) -> Result<(Vec<u8>, Arc<InstrumentedWasmModule>)> {
     static COLD_BOOT_INSTRUMENTER: OnceLock<
-        (Vec<u8>, Arc<InstrumentedWasmModule>),
+        Mutex<HashMap<(u128, u128), (Vec<u8>, Arc<InstrumentedWasmModule>)>>,
     > = OnceLock::new();
 
-    if let Some((bytes, module)) = COLD_BOOT_INSTRUMENTER.get() {
+    let cache_key = (
+        sg.system_block_most_recent_node_id().unwrap_or(0),
+        sub_target.defining_node_id,
+    );
+    let cold_cache =
+        COLD_BOOT_INSTRUMENTER.get_or_init(|| Mutex::new(HashMap::new()));
+    if let Ok(guard) = cold_cache.lock()
+        && let Some((bytes, module)) = guard.get(&cache_key)
+    {
         return Ok((bytes.clone(), Arc::clone(module)));
     }
 
@@ -893,19 +913,25 @@ fn cold_boot_self_finalized_instrumenter(
         );
     };
     let finalized_bytes = unpack_instrumenter_mailbox_output(&self_out)?;
-    let finalized_module =
-        Arc::new(build_instrumented_record_from_bytes(finalized_bytes.clone())?);
+    let finalized_module = Arc::new(build_instrumented_record_from_bytes(
+        finalized_bytes.clone(),
+        Some(resolver),
+    )?);
     drop(_guard);
 
-    let _ = COLD_BOOT_INSTRUMENTER
-        .set((finalized_bytes.clone(), Arc::clone(&finalized_module)));
+    if let Ok(mut guard) = cold_cache.lock() {
+        if guard.len() >= 16 {
+            guard.clear();
+        }
+        guard.insert(cache_key, (finalized_bytes.clone(), Arc::clone(&finalized_module)));
+    }
     Ok((finalized_bytes, finalized_module))
 }
 
 /// Validates and instruments a standard WebAssembly module binary with portable
 /// `deduct-before-effect` compute-quota accounting and logical/physical memory
 /// and table growth guards by invoking the in-graph Stage 1
-/// `std/runtime/wasm_quota_v3::instrumentWasmModuleMailbox` routine.
+/// `std/runtime/wasm_quota_v3::instrumentWasmModuleMailbox` routine at `HEAD`.
 ///
 /// # Errors
 /// Returns an error if `wasm_bytes` is not a valid WebAssembly module, declares
@@ -914,22 +940,88 @@ fn cold_boot_self_finalized_instrumenter(
 pub fn instrument_wasm_module_bytes(
     wasm_bytes: &[u8],
 ) -> Result<InstrumentedWasmModule> {
+    instrument_wasm_module_bytes_with_resolver(wasm_bytes, None)
+}
+
+/// Validates and instruments a standard WebAssembly module binary using the
+/// pinned `std/runtime/wasm_quota_v3::instrumentWasmModuleMailbox` routine and
+/// `@deterministic()` allowlist from `resolver` (clamped to
+/// `FIRST_IN_GRAPH_QUOTA_INSTRUMENTER_PIN` for pre-instrumenter snapshots).
+///
+/// # Errors
+/// Returns an error if `wasm_bytes` is not a valid WebAssembly module, declares
+/// host imports or `memory64`, declares any reserved `"__ctb_*"` export, or uses
+/// unsupported non-deterministic opcodes.
+pub fn instrument_wasm_module_bytes_with_resolver(
+    wasm_bytes: &[u8],
+    resolver: Option<&dyn ctb_formats_dcdata::syntax::SyntaxRuleResolver>,
+) -> Result<InstrumentedWasmModule> {
     const MAX_CACHED_MODULE_BYTES: usize = 16 * 1024 * 1024;
     const MAX_CACHE_ENTRIES: usize = if cfg!(target_pointer_width = "32") {
         16
     } else {
         128
     };
-    static CACHE: OnceLock<Mutex<HashMap<[u8; 32], Arc<InstrumentedWasmModule>>>> =
-        OnceLock::new();
+    static CACHE: OnceLock<
+        Mutex<HashMap<(u128, u128, [u8; 32]), Arc<InstrumentedWasmModule>>>,
+    > = OnceLock::new();
 
     if IN_COLD_BOOT_INSTRUMENTER.with(Cell::get) {
-        return build_cold_boot_tinywasm_module(wasm_bytes);
+        return build_cold_boot_tinywasm_module(wasm_bytes, resolver);
     }
 
+    let held_res;
+    let eff_res: &dyn ctb_formats_dcdata::syntax::SyntaxRuleResolver =
+        if let Some(res) = resolver {
+            if let Some(sg) = res.seed_graph() {
+                let wm = sg.system_block_most_recent_node_id();
+                if sg.is_pure_bundled_system_snapshot()
+                    && wm.is_some_and(|w| w < FIRST_IN_GRAPH_QUOTA_INSTRUMENTER_PIN)
+                {
+                    held_res = ctb_formats_dcdata::syntax::syntax_resolver_at_most_recent(
+                        FIRST_IN_GRAPH_QUOTA_INSTRUMENTER_PIN,
+                    )?;
+                    held_res.as_ref()
+                } else {
+                    let probe = resolve_instrumenter_target(sg);
+                    if sg
+                        .resolve_stagel_decomposition_tokens(probe.subject)?
+                        .is_some()
+                    {
+                        res
+                    } else {
+                        held_res = ctb_formats_dcdata::syntax::syntax_resolver_at_most_recent(
+                            FIRST_IN_GRAPH_QUOTA_INSTRUMENTER_PIN,
+                        )?;
+                        held_res.as_ref()
+                    }
+                }
+            } else {
+                held_res = ctb_formats_dcdata::syntax::default_syntax_resolver()
+                    .clone();
+                held_res.as_ref()
+            }
+        } else {
+            held_res = ctb_formats_dcdata::syntax::default_syntax_resolver()
+                .clone();
+            held_res.as_ref()
+        };
+
+    let sg = eff_res
+        .seed_graph()
+        .context("Syntax resolver missing SeedGraphIndex")?;
+    let watermark = sg.system_block_most_recent_node_id();
+    let mut sub_target = resolve_instrumenter_target(sg);
+    let defining_node_id = sg
+        .resolve_stagel_decomposition_tokens(sub_target.subject)?
+        .map_or(0, |(nid, _)| nid);
+    sub_target.defining_node_id = defining_node_id;
+
     let cache_map = CACHE.get_or_init(|| Mutex::new(HashMap::new()));
-    let opt_key = (wasm_bytes.len() <= MAX_CACHED_MODULE_BYTES)
-        .then(|| -> [u8; 32] { Sha256::digest(wasm_bytes).into() });
+    let opt_key = (wasm_bytes.len() <= MAX_CACHED_MODULE_BYTES).then(|| {
+        let sha: [u8; 32] = Sha256::digest(wasm_bytes).into();
+        (watermark.unwrap_or(0), defining_node_id, sha)
+    });
     if let Some(key) = opt_key
         && let Ok(guard) = cache_map.lock()
         && let Some(hit) = guard.get(&key)
@@ -937,12 +1029,6 @@ pub fn instrument_wasm_module_bytes(
         return Ok((**hit).clone());
     }
 
-    let resolver = ctb_formats_dcdata::syntax::default_syntax_resolver();
-    let sg = resolver
-        .seed_graph()
-        .context("Default syntax resolver missing SeedGraphIndex")?;
-    let watermark = sg.system_block_most_recent_node_id();
-    let sub_target = resolve_instrumenter_target(sg);
     let instrumenter_limits = DcWasmResourceLimits::default()
         .with_max_instructions_per_step(2_000_000_000)
         .with_max_memory_pages(8192)
@@ -972,12 +1058,16 @@ pub fn instrument_wasm_module_bytes(
     } else {
         let (finalized_bytes, finalized_mod) =
             cold_boot_self_finalized_instrumenter(
-                resolver.as_ref(),
+                eff_res,
                 sg,
                 &sub_target,
                 instrumenter_limits,
             )?;
-        let self_key: [u8; 32] = Sha256::digest(&finalized_bytes).into();
+        let self_key = (
+            watermark.unwrap_or(0),
+            defining_node_id,
+            Sha256::digest(&finalized_bytes).into(),
+        );
         if let Ok(mut guard) = cache_map.lock() {
             guard.insert(self_key, finalized_mod);
         }
@@ -997,7 +1087,10 @@ pub fn instrument_wasm_module_bytes(
         );
     };
     let instrumented_bytes = unpack_instrumenter_mailbox_output(&out)?;
-    let built = Arc::new(build_instrumented_record_from_bytes(instrumented_bytes)?);
+    let built = Arc::new(build_instrumented_record_from_bytes(
+        instrumented_bytes,
+        Some(eff_res),
+    )?);
 
     if let Some(key) = opt_key
         && let Ok(mut guard) = cache_map.lock()

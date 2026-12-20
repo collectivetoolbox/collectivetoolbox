@@ -105,6 +105,32 @@ impl DcWasmSession {
         resource_limits: DcWasmResourceLimits,
         backend: DcWasmExecutionBackend,
     ) -> Result<Self> {
+        Self::from_wasm_bytes_with_resolver_and_limits_and_backend(
+            wasm_bytes,
+            initial_input,
+            most_recent_node_id,
+            None,
+            resource_limits,
+            backend,
+        )
+    }
+
+    /// Instantiates a pure-compute [`DcWasmSession`] from compiled `.wasm` module bytes
+    /// with an explicit pinned `resolver` for instrumentation/validation,
+    /// [`DcWasmResourceLimits`], and [`DcWasmExecutionBackend`].
+    ///
+    /// # Errors
+    /// Returns an error if parsing, instrumenting, or instantiating the module fails,
+    /// if initial memory/tables exceed `resource_limits`, if the module exports neither
+    /// `"step"` nor `"main"`, or if writing the initial input into linear memory fails.
+    pub fn from_wasm_bytes_with_resolver_and_limits_and_backend(
+        wasm_bytes: &[u8],
+        initial_input: &DcMstr,
+        most_recent_node_id: Option<u128>,
+        resolver: Option<&dyn SyntaxRuleResolver>,
+        resource_limits: DcWasmResourceLimits,
+        backend: DcWasmExecutionBackend,
+    ) -> Result<Self> {
         let effective_max_mem = resource_limits
             .max_memory_pages
             .min(resource_limits.physical_max_memory_pages);
@@ -157,7 +183,31 @@ impl DcWasmSession {
             }
             (true, WorkerInitBackend::NativeSubstitute(desc))
         } else {
-            let instrumented = instrument_wasm_module_bytes(wasm_bytes)?;
+            let held_pin_res = match (resolver, most_recent_node_id) {
+                (Some(_), _) | (None, None) => None,
+                (None, Some(pin_id)) => {
+                    let within_bundled = ctb_formats_dcdata::seed_graph::SeedGraphIndex::shared()
+                        .ok()
+                        .and_then(|sg| sg.system_block_most_recent_node_id())
+                        .is_some_and(|wm| pin_id <= wm);
+                    if within_bundled {
+                        Some(
+                            ctb_formats_dcdata::syntax::syntax_resolver_at_most_recent(
+                                pin_id,
+                            )?,
+                        )
+                    } else {
+                        None
+                    }
+                }
+            };
+            let inst_res = resolver.or_else(|| {
+                held_pin_res.as_deref().map(|r| r as &dyn SyntaxRuleResolver)
+            });
+            let instrumented = instrument_wasm_module_bytes_with_resolver(
+                wasm_bytes,
+                inst_res,
+            )?;
             if instrumented.initial_memory_pages > effective_max_mem {
                 return Err(anyhow::Error::new(
                     WasmResourceInterruption::MemoryLimitExceeded {
@@ -220,6 +270,7 @@ impl DcWasmSession {
             pending_capability_response: None,
             pending_quota_increase_since_pause: 0,
             shared_task_quota: None,
+            lazy_raw_wasm_loader: None,
         };
         session.provide_input(initial_input)?;
         Ok(session)
@@ -297,6 +348,7 @@ impl DcWasmSession {
             pending_capability_response: None,
             pending_quota_increase_since_pause: 0,
             shared_task_quota: None,
+            lazy_raw_wasm_loader: None,
         };
         session.provide_input(initial_input)?;
         Ok(session)
@@ -355,12 +407,45 @@ impl DcWasmSession {
         resource_limits: DcWasmResourceLimits,
     ) -> Result<Self> {
         let wasm_bytes = dcmstring_to_wasm_with_resolver(wasm_doc, resolver)?;
-        Self::from_wasm_bytes_with_limits(
+        Self::from_wasm_bytes_with_resolver_and_limits_and_backend(
             &wasm_bytes,
             initial_input,
             most_recent_node_id,
+            Some(resolver),
             resource_limits,
+            DcWasmExecutionBackend::Auto,
         )
+    }
+
+    /// Attaches a lazy `.wasm` materializer to a substitute-backed session so
+    /// V2 `ForceTinyWasm` replay downgrade or [`Self::instrumented_wasm_bytes`]
+    /// can compile canonical `.wasm` bytes on demand without paying compilation
+    /// cost on normal `Auto` runs.
+    #[must_use]
+    pub fn with_lazy_raw_wasm_loader(
+        mut self,
+        loader: std::sync::Arc<dyn Fn() -> Result<Vec<u8>> + Send + Sync>,
+    ) -> Self {
+        self.lazy_raw_wasm_loader = Some(LazyRawWasmLoader(loader));
+        self
+    }
+
+    /// Returns the raw `.wasm` bytes for this session, invoking the lazy
+    /// materializer if the session was instantiated from a native substitute.
+    ///
+    /// # Errors
+    /// Returns an error if lazy compilation of the backing `.wasm` fails.
+    pub fn materialize_raw_wasm_bytes(&self) -> Result<Option<Vec<u8>>> {
+        if !self.raw_wasm_bytes.is_empty() {
+            return Ok(Some(self.raw_wasm_bytes.clone()));
+        }
+        if let Some(loader) = &self.lazy_raw_wasm_loader {
+            let bytes = (loader.0)()?;
+            if !bytes.is_empty() {
+                return Ok(Some(bytes));
+            }
+        }
+        Ok(None)
     }
 
     /// Returns `true` if this session is backed by a registered native substitute.
@@ -390,7 +475,28 @@ impl DcWasmSession {
     #[must_use]
     pub fn instrumented_wasm_bytes(&self) -> &[u8] {
         self.instrumented_bytes.get_or_init(|| {
-            match instrument_wasm_module_bytes(&self.raw_wasm_bytes) {
+            let materialized = match self.materialize_raw_wasm_bytes() {
+                Ok(Some(bytes)) => bytes,
+                Ok(None) => return Vec::new(),
+                Err(err) => {
+                    warn_fmt!(
+                        "Lazy raw WASM materialization failed after native substitute instantiation: {err:#}"
+                    );
+                    return Vec::new();
+                }
+            };
+            let pin_res = self
+                .most_recent_node_id
+                .and_then(|pin_id| {
+                    ctb_formats_dcdata::syntax::syntax_resolver_at_most_recent(
+                        pin_id,
+                    )
+                    .ok()
+                });
+            match instrument_wasm_module_bytes_with_resolver(
+                &materialized,
+                pin_res.as_deref().map(|r| r as &dyn SyntaxRuleResolver),
+            ) {
                 Ok(m) => m.wasm_bytes,
                 Err(err) => {
                     warn_fmt!(

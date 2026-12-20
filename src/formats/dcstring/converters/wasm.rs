@@ -87,7 +87,7 @@ pub use quota_state::{
     CTB_TOTAL_MEM_PAGES_EXPORT, CTB_TOTAL_TABLE_ELEMS_EXPORT,
     CTB_V3_DEDUCT_1_EXPORT, CTB_V3_DEDUCT_EXPORT, CTB_WASM_START_EXPORT,
     InstrumentedWasmModule, SharedWasmTaskQuota, SharedWasmTaskQuotaState,
-    instrument_wasm_module_bytes,
+    instrument_wasm_module_bytes, instrument_wasm_module_bytes_with_resolver,
 };
 
 pub use super::wasm_capabilities::run_wasm_session_pure_with_graph_capabilities;

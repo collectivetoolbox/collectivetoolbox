@@ -222,6 +222,8 @@ fn test_gate2_tight_wasm_loop_triggers_excessive_compute_and_records_resource_ev
                 }
             ),
             decision: PermissionDecision::BreakOutResumeNext,
+            quota_layer: Some(QuotaLayer::PinnedDocument),
+            granted_units: None,
         }]
     );
 
@@ -630,6 +632,7 @@ fn test_gate2_supervisor_admission_trace_metadata_non_resource_trap_and_budgets(
                 }
             ),
             decision: PermissionDecision::Deny,
+            ..
         })
     ));
 

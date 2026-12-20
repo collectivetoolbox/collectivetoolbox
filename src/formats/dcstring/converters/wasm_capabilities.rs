@@ -430,11 +430,13 @@ fn eval_system_graph_query(
     }
 
     let default_res;
+    let routine_holder;
     let (routine_res, raw_backing_res, eff_pin): (
         &dyn SyntaxRuleResolver,
         &dyn SyntaxRuleResolver,
         Option<u128>,
     ) = if sg.is_pure_bundled_system_snapshot() {
+        const FIRST_IN_GRAPH_DC_1939_PIN: u128 = 8_590_046_225;
         default_res = default_syntax_resolver();
         let head_wm = default_res
             .seed_graph()
@@ -443,7 +445,19 @@ fn eval_system_graph_query(
             let sg_wm = sg.system_block_most_recent_node_id()?;
             (Some(sg_wm) < head_wm).then_some(sg_wm)
         });
-        (default_res.as_ref(), default_res.as_ref(), pin)
+        let r_res = if let Some(pin_id) = pin {
+            let clamped = pin_id.max(FIRST_IN_GRAPH_DC_1939_PIN);
+            if Some(clamped) < head_wm {
+                routine_holder =
+                    crate::syntax::syntax_resolver_at_most_recent(clamped)?;
+                routine_holder.as_ref()
+            } else {
+                default_res.as_ref()
+            }
+        } else {
+            default_res.as_ref()
+        };
+        (r_res, default_res.as_ref(), pin)
     } else if sg
         .resolve_stagel_decomposition_tokens(
             ctb_storage_minimal::shorthand::DcShorthand::from_global_id(
@@ -454,8 +468,11 @@ fn eval_system_graph_query(
     {
         (resolver, resolver, explicit_pin)
     } else {
-        default_res = default_syntax_resolver();
-        (default_res.as_ref(), resolver, explicit_pin)
+        const FIRST_IN_GRAPH_DC_1939_PIN: u128 = 8_590_046_225;
+        routine_holder = crate::syntax::syntax_resolver_at_most_recent(
+            FIRST_IN_GRAPH_DC_1939_PIN,
+        )?;
+        (routine_holder.as_ref(), resolver, explicit_pin)
     };
 
     let mut query_input = DcMstring::new();
@@ -667,15 +684,31 @@ fn charge_cached_pure_wasm_result(
 
 fn can_use_cached_pure_wasm_result(
     limits: &DcWasmResourceLimits,
+    shared_quota: Option<&SharedWasmTaskQuota>,
     cached: &CachedPureWasmResult,
-) -> bool {
+) -> Result<bool> {
     let max_mem = limits
         .max_memory_pages
         .min(limits.physical_max_memory_pages);
     let max_tbl = limits
         .max_table_elements
         .min(limits.physical_max_table_elements);
-    cached.peak_memory_pages <= max_mem && cached.peak_table_elements <= max_tbl
+    if cached.peak_memory_pages > max_mem
+        || cached.peak_table_elements > max_tbl
+    {
+        return Ok(false);
+    }
+    let Some(quota) = shared_quota else {
+        return Ok(true);
+    };
+    quota.with_lock(|state| {
+        cached.instructions <= state.remaining_compute_quota
+            && cached.output_len <= state.active_limits.max_step_output_bytes
+            && state
+                .cumulative_output_bytes
+                .saturating_add(cached.output_len)
+                <= state.max_session_output_bytes
+    })
 }
 
 fn try_fast_split_canonical_wasm_program(rest: &[DcChar]) -> Option<usize> {
@@ -845,7 +878,11 @@ fn eval_execute_pure_wasm(
         .map_err(|_| anyhow!("PURE_WASM_RESULT_CACHE mutex poisoned"))?
         .get(&result_key)
         .cloned()
-        && can_use_cached_pure_wasm_result(&limits, &cached)
+        && can_use_cached_pure_wasm_result(
+            &limits,
+            shared_quota.as_ref(),
+            &cached,
+        )?
     {
         charge_cached_pure_wasm_result(shared_quota.as_ref(), &cached)?;
         let out_mstr = DcMstring::from_slice(&cached.output_bytes)?;
@@ -854,10 +891,11 @@ fn eval_execute_pure_wasm(
     }
 
     let mut child_session =
-        match DcWasmSession::from_wasm_bytes_with_limits_and_backend(
+        match DcWasmSession::from_wasm_bytes_with_resolver_and_limits_and_backend(
             wasm_bytes.as_slice(),
             &raw_child_input,
             most_recent,
+            Some(resolver),
             limits,
             backend,
         ) {

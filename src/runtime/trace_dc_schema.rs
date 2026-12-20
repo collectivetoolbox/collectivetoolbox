@@ -413,6 +413,7 @@ impl WasmReplayLog {
         )?;
 
         let mut host_responses = Vec::new();
+        let mut saw_omitted_pure_graph_allow = false;
         for event in &trace.events {
             match event {
                 WasmTraceEvent::YieldFrame { .. }
@@ -441,6 +442,7 @@ impl WasmReplayLog {
                     {
                         // Evaluated deterministically against the pinned System
                         // graph snapshot during replay.
+                        saw_omitted_pure_graph_allow = true;
                     } else {
                         host_responses.push(
                             WasmReplayHostResponse::CapabilityResponse(
@@ -453,6 +455,8 @@ impl WasmReplayLog {
                     after_logical_steps,
                     interruption,
                     decision,
+                    quota_layer,
+                    granted_units,
                 } => {
                     if interruption.is_none() {
                         let step_u64 = u64::try_from(*after_logical_steps)
@@ -468,10 +472,20 @@ impl WasmReplayLog {
                         Some(WasmResourceInterruption::ComputeQuotaExhausted { .. })
                     ) && *decision == PermissionDecision::Allow
                     {
+                        if *quota_layer == Some(QuotaLayer::OuterSupervisor) {
+                            // Outer-supervisor quota grants are governed by the
+                            // host's live outer policy during replay, not
+                            // consumed from inner `Dc 1951` entries.
+                            continue;
+                        }
+                        // Reason for fallback: callers constructing synthetic
+                        // traces without per-event `granted_units` fall back to
+                        // the scalar `compute_quota_grant` parameter.
+                        let grant = granted_units
+                            .unwrap_or(compute_quota_grant)
+                            .max(1);
                         host_responses.push(
-                            WasmReplayHostResponse::ComputeQuotaGrant(
-                                compute_quota_grant.max(1),
-                            ),
+                            WasmReplayHostResponse::ComputeQuotaGrant(grant),
                         );
                     } else {
                         let term = if *decision == PermissionDecision::Deny {
@@ -487,6 +501,12 @@ impl WasmReplayLog {
                     }
                 }
             }
+        }
+        if saw_omitted_pure_graph_allow {
+            ensure!(
+                kernel_pin_most_recent_node_id.is_some(),
+                "Cannot omit pure Dc 1939/Dc 1961/Dc 1940 capability responses from an unpinned WasmReplayLog without a Dc 1946 Execution kernel pin"
+            );
         }
 
         Ok(Self {
@@ -713,9 +733,12 @@ impl ExecutionContext {
             if recorded_accounting_version
                 == WASM_V2_BYTECODE_ACCOUNTING_VERSION
                 && session.used_native_substitute()
-                && !session.raw_wasm_bytes().is_empty()
             {
-                let raw_wasm = session.raw_wasm_bytes().to_vec();
+                let raw_wasm = session
+                    .materialize_raw_wasm_bytes()?
+                    .context(
+                        "Cannot replay V2 accounting_version log on a native-substitute session without raw or lazy-compiled WASM bytes",
+                    )?;
                 let pin_id = session.most_recent_node_id();
                 *session = DcWasmSession::from_wasm_bytes_with_limits_and_backend(
                     &raw_wasm,
@@ -828,6 +851,8 @@ impl ExecutionContext {
                             after_logical_steps: step_idx,
                             interruption: Some(interruption),
                             decision: *decision,
+                            quota_layer: None,
+                            granted_units: None,
                         },
                         Some(*decision),
                     );
@@ -945,6 +970,8 @@ impl ExecutionContext {
                         after_logical_steps: logical_step,
                         interruption: None,
                         decision: *decision,
+                        quota_layer: None,
+                        granted_units: None,
                     },
                     Some(*decision),
                 );
@@ -1006,6 +1033,10 @@ impl ExecutionContext {
                                         },
                                     ),
                                     decision,
+                                    quota_layer: Some(
+                                        QuotaLayer::OuterSupervisor,
+                                    ),
+                                    granted_units: None,
                                 },
                             );
                             return Ok(finish_full(
@@ -1089,6 +1120,10 @@ impl ExecutionContext {
                                                 },
                                             ),
                                             decision: PermissionDecision::Allow,
+                                            quota_layer: Some(
+                                                QuotaLayer::PinnedDocument,
+                                            ),
+                                            granted_units: Some((*grant).max(1)),
                                         },
                                         exceeded_override,
                                     )
@@ -1147,6 +1182,10 @@ impl ExecutionContext {
                                                 },
                                             ),
                                             decision: *decision,
+                                            quota_layer: Some(
+                                                QuotaLayer::PinnedDocument,
+                                            ),
+                                            granted_units: None,
                                         },
                                         Some(*decision),
                                     );
@@ -1221,6 +1260,8 @@ impl ExecutionContext {
                                 },
                             ),
                             decision,
+                            quota_layer: Some(QuotaLayer::OuterSupervisor),
+                            granted_units: None,
                         },
                     );
                     return Ok(finish_full(
@@ -1434,6 +1475,12 @@ impl ExecutionContext {
                                                         },
                                                     ),
                                                     decision: PermissionDecision::Allow,
+                                                    quota_layer: Some(
+                                                        QuotaLayer::PinnedDocument,
+                                                    ),
+                                                    granted_units: Some(
+                                                        (*grant).max(1),
+                                                    ),
                                                 },
                                                 exceeded_override,
                                             )

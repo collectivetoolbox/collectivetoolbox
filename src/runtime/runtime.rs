@@ -543,6 +543,10 @@ pub enum WasmTraceEvent {
         interruption: Option<WasmResourceInterruption>,
         /// Host decision for `Privilege::ExcessiveCompute`.
         decision: PermissionDecision,
+        /// Quota layer (`OuterSupervisor` vs `PinnedDocument`), if triggered by compute-quota enforcement.
+        quota_layer: Option<QuotaLayer>,
+        /// Compute-quota units granted when `decision == PermissionDecision::Allow` on `ComputeQuotaExhausted`.
+        granted_units: Option<u64>,
     },
     /// Non-resource guest WebAssembly trap (e.g., `unreachable`, integer divide by zero,
     /// out-of-bounds memory access) captured after `after_logical_steps` completed logical steps
@@ -624,6 +628,7 @@ impl WasmExecutionTrace {
             after_logical_steps,
             interruption,
             decision,
+            ..
         }) = self.events.last()
             && *decision != PermissionDecision::BreakOutResumeNext
             && *decision != PermissionDecision::Allow

@@ -811,6 +811,17 @@ impl Drop for SessionWorkerHandle {
     }
 }
 
+/// Lazy `.wasm` materializer for substitute-backed [`DcWasmSession`]s.
+pub(crate) struct LazyRawWasmLoader(
+    pub(crate) std::sync::Arc<dyn Fn() -> Result<Vec<u8>> + Send + Sync>,
+);
+
+impl std::fmt::Debug for LazyRawWasmLoader {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("LazyRawWasmLoader(<fn>)")
+    }
+}
+
 /// Pure-compute WebAssembly execution state machine (`step() -> StatusCode`) backed by
 /// either `tinywasm` (with portable bytecode compute-quota instrumentation) or a
 /// bit-for-bit equivalent Guix-style compiled safe-Rust substitute.
@@ -846,6 +857,7 @@ pub struct DcWasmSession {
     pub(crate) pending_capability_response: Option<Vec<u8>>,
     pub(crate) pending_quota_increase_since_pause: u64,
     pub(crate) shared_task_quota: Option<SharedWasmTaskQuota>,
+    pub(crate) lazy_raw_wasm_loader: Option<LazyRawWasmLoader>,
 }
 
 #[cfg(test)]

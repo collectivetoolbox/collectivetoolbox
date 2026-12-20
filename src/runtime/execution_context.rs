@@ -418,6 +418,8 @@ impl ExecutionContext {
                     },
                 ),
                 decision,
+                quota_layer: None,
+                granted_units: None,
             };
             *cumulative_trace_bytes = cumulative_trace_bytes
                 .saturating_add(intr_event.estimated_trace_bytes());
@@ -459,6 +461,8 @@ impl ExecutionContext {
                     after_logical_steps,
                     interruption: Some(interruption),
                     decision,
+                    quota_layer: None,
+                    granted_units: None,
                 },
             );
         } else {
@@ -631,6 +635,8 @@ impl ExecutionContext {
                             after_logical_steps: logical_step,
                             interruption: None,
                             decision,
+                            quota_layer: None,
+                            granted_units: None,
                         },
                     );
                     return Ok(self.build_trace(
@@ -659,6 +665,8 @@ impl ExecutionContext {
                         after_logical_steps: logical_step,
                         interruption: None,
                         decision: budget_decision,
+                        quota_layer: None,
+                        granted_units: None,
                     },
                 );
                 return Ok(self.build_trace(
@@ -708,6 +716,14 @@ impl ExecutionContext {
                                         },
                                     ),
                                     decision,
+                                    quota_layer: Some(
+                                        QuotaLayer::PinnedDocument,
+                                    ),
+                                    granted_units: (decision
+                                        == PermissionDecision::Allow)
+                                        .then_some(
+                                            self.compute_quota_grant.max(1),
+                                        ),
                                 },
                             )
                             .is_err()
@@ -775,6 +791,9 @@ impl ExecutionContext {
                             },
                         ),
                         decision,
+                        quota_layer: Some(QuotaLayer::OuterSupervisor),
+                        granted_units: (decision == PermissionDecision::Allow)
+                            .then_some(self.compute_quota_grant.max(1)),
                     },
                 );
                 if decision == PermissionDecision::Allow {
@@ -933,6 +952,15 @@ impl ExecutionContext {
                                                     },
                                                 ),
                                                 decision: q_decision,
+                                                quota_layer: Some(
+                                                    QuotaLayer::PinnedDocument,
+                                                ),
+                                                granted_units: (q_decision
+                                                    == PermissionDecision::Allow)
+                                                    .then_some(
+                                                        self.compute_quota_grant
+                                                            .max(1),
+                                                    ),
                                             },
                                         )
                                         .is_err()
@@ -1166,6 +1194,14 @@ impl ExecutionContext {
                                         },
                                     ),
                                     decision,
+                                    quota_layer: Some(
+                                        QuotaLayer::OuterSupervisor,
+                                    ),
+                                    granted_units: (decision
+                                        == PermissionDecision::Allow)
+                                        .then_some(
+                                            self.compute_quota_grant.max(1),
+                                        ),
                                 },
                             )
                             .is_err()
@@ -1267,7 +1303,7 @@ impl ExecutionContext {
                 .seed_graph()
                 .is_some_and(SeedGraphIndex::is_from_asset_bundle)
         {
-            Some(ctb_formats_dcstring::syntax::default_syntax_resolver())
+            Some(ctb_formats_dcstring::converters::wasm::pre_dc_2608_bootstrap_syntax_resolver()?)
         } else {
             None
         };
@@ -1280,12 +1316,22 @@ impl ExecutionContext {
                 resolver
             };
 
+        const FIRST_V3_ACCOUNTING_PIN: u128 = 8_590_054_126;
+        let mut exec_limits = active_limits;
+        if most_recent_id.is_some_and(|id| id < FIRST_V3_ACCOUNTING_PIN) {
+            exec_limits.accounting_version =
+                ctb_formats_dcstring::converters::wasm::WASM_V2_BYTECODE_ACCOUNTING_VERSION;
+            if self.outer_supervisor_limits.is_none() {
+                self.outer_supervisor_limits = Some(active_limits);
+            }
+        }
+
         let mut session = match DcWasmSession::from_dc_wasm_with_limits(
             &wasm_doc,
             input,
             most_recent_id,
             wasm_asm_res,
-            active_limits,
+            exec_limits,
         )
         .and_then(|s| s.with_shared_task_quota(shared_quota))
         {
@@ -1294,7 +1340,7 @@ impl ExecutionContext {
                 if err.downcast_ref::<WasmResourceInterruption>().is_some() {
                     return Ok(self.handle_session_error_into_trace(
                         None,
-                        active_limits,
+                        exec_limits,
                         err,
                         0,
                         Vec::new(),
@@ -1307,17 +1353,131 @@ impl ExecutionContext {
             }
         };
 
-        let mut trace = self
-            .execute_wasm_session_default_with_resolver_and_trace(
-                &mut session,
-                input,
-                exec_res,
-            )?;
-        if !compile_events.is_empty() {
-            compile_events.extend(trace.events);
-            trace.events = compile_events;
-        }
-        Ok(trace)
+        self.execute_wasm_session_default_with_resolver_and_trace(
+            &mut session,
+            input,
+            exec_res,
+        )
+    }
+
+    /// Compiles an ordinary Dc document at its pinned snapshot (or
+    /// `log.kernel_pin_most_recent_node_id`) and replays a recorded
+    /// [`crate::trace_dc_schema::WasmReplayLog`] deterministically.
+    ///
+    /// # Errors
+    /// Returns an error if `ordinary_doc` fails admission/compilation, or if
+    /// replay diverges from `log`.
+    pub fn replay_dc_document_from_log(
+        &mut self,
+        ordinary_doc: &DcMstr,
+        log: &crate::trace_dc_schema::WasmReplayLog,
+        resolver: &dyn ctb_formats_dcstring::SyntaxRuleResolver,
+    ) -> Result<WasmExecutionTrace> {
+        let adm = if let Some(existing) = &self.supervisor_admission {
+            existing.clone()
+        } else {
+            let default_adm =
+                SystemSupervisorAdmission::admit_execution_kernel_default()?;
+            self.supervisor_admission = Some(default_adm.clone());
+            default_adm
+        };
+        let mut active_limits = adm.compiled_limits;
+        let (wasm_doc, opt_pin_id) = loop {
+            let shared_quota = ctb_formats_dcstring::converters::wasm::SharedWasmTaskQuota::new(active_limits);
+            match adm.compile_dc_document_to_wasm_with_shared_quota(
+                ordinary_doc,
+                resolver,
+                shared_quota,
+            ) {
+                Ok(ok) => break ok,
+                Err(err) => {
+                    if err
+                        .downcast_ref::<WasmResourceInterruption>()
+                        .is_some_and(|i| {
+                            matches!(
+                                i,
+                                WasmResourceInterruption::ComputeQuotaExhausted { .. }
+                            )
+                        })
+                        && self.request_quota_permission(
+                            QuotaLayer::OuterSupervisor,
+                        ) == PermissionDecision::Allow
+                    {
+                        active_limits.max_instructions_per_step = active_limits
+                            .max_instructions_per_step
+                            .saturating_add(self.compute_quota_grant.max(1));
+                        continue;
+                    }
+                    return Err(err);
+                }
+            }
+        };
+
+        let most_recent_id = opt_pin_id
+            .or(log.kernel_pin_most_recent_node_id)
+            .or_else(|| {
+                resolver
+                    .seed_graph()
+                    .and_then(SeedGraphIndex::system_block_most_recent_node_id)
+            });
+        let exec_pinned = if let Some(pin_id) = opt_pin_id.or(log.kernel_pin_most_recent_node_id) {
+            if let Some(sg) = resolver.seed_graph()
+                && !sg.is_from_asset_bundle()
+            {
+                let pinned_sg = std::sync::Arc::new(
+                    SeedGraphIndex::from_nodes_at_most_recent(
+                        sg.nodes().to_vec(),
+                        pin_id,
+                    ),
+                );
+                Some(std::sync::Arc::new(
+                    ctb_formats_dcstring::syntax::DatasetRuleResolver::from_seed_graph_arc(
+                        pinned_sg,
+                    )?,
+                ))
+            } else {
+                Some(
+                    ctb_formats_dcstring::syntax::syntax_resolver_at_most_recent(
+                        pin_id,
+                    )?,
+                )
+            }
+        } else {
+            None
+        };
+        let exec_res: &dyn ctb_formats_dcstring::SyntaxRuleResolver =
+            if let Some(ref pinned) = exec_pinned {
+                pinned.as_ref()
+            } else {
+                resolver
+            };
+        let boot_asm_holder = if exec_res
+            .resolve_named_type("wasm_routine")
+            .is_none()
+            && exec_res
+                .seed_graph()
+                .is_some_and(SeedGraphIndex::is_from_asset_bundle)
+        {
+            Some(ctb_formats_dcstring::converters::wasm::pre_dc_2608_bootstrap_syntax_resolver()?)
+        } else {
+            None
+        };
+        let wasm_asm_res: &dyn ctb_formats_dcstring::SyntaxRuleResolver =
+            if exec_res.resolve_named_type("wasm_routine").is_some() {
+                exec_res
+            } else if let Some(ref boot_res) = boot_asm_holder {
+                boot_res.as_ref()
+            } else {
+                resolver
+            };
+        let mut session = DcWasmSession::from_dc_wasm_with_limits(
+            &wasm_doc,
+            &log.initial_input,
+            most_recent_id,
+            wasm_asm_res,
+            active_limits,
+        )?;
+        self.replay_wasm_session_from_log(&mut session, log, Some(exec_res))
     }
 
     /// Verifies that an ordinary Dc-WASM document does not attempt to elevate to System

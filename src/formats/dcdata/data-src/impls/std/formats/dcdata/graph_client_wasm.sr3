@@ -29,7 +29,8 @@ use std/dctf:
     unescapeDctfStringLitBytes encodeDcStream decodeDcStream
 }.
 use std/dc:
-    dcBeginBlockComment dcBeginBlockCommentNewLine dcBeginEnumDecl
+    dcBeginBlockComment dcBeginBlockCommentNewLine dcBeginDocument
+    dcBeginEnumDecl
     dcBeginGraphNodeDefinition dcBeginIdentifier dcBeginList
     dcBeginLiteral dcBeginModule dcBeginNamedStructDecl dcBeginNumber
     dcBeginParameter dcBeginPositionalStructDecl dcBeginRoutine
@@ -1386,6 +1387,8 @@ pub v/capCallRes/stripConvertTargetPin capClient/cliIn l/dc/rawTarget
                             b"s no executable tokens"
             }.
     const dc/bodyFirst dcAtOr /body u64:0 dc:0.
+    let b/wrappedInDoc235 false.
+    let l/dc/pinScanBody /body.
     let b/startsWithPin
         eq /bodyFirst /dcGlobalGraphSystemBlockMostRecentNodeId.
     if
@@ -1406,11 +1409,58 @@ pub v/capCallRes/stripConvertTargetPin capClient/cliIn l/dc/rawTarget
                 }.
         set /startsWithPin field /pe val:.
     if not /startsWithPin
+        let b/isDoc235 eq /bodyFirst /dcBeginDocument.
+        if
+            and
+                not /isDoc235
+                lt u128FromDc /bodyFirst } u128:8589934592
+            const capBoolRes/de
+                dcIsEquiv /cli /bodyFirst /dcBeginDocument.
+            set /cli field /de cli:.
+            if not field /de ok:
+                return
+                    structNew capCallRes:
+                        cli: /cli
+                        ok: false
+                        payload: field /de errTokens:
+                    }.
+            set /isDoc235 field /de val:.
+        if /isDoc235
+            const l/dc/innerTail
+                match slice /body u64:1 len /body
+                    case some l/dc/t: stripLeadingComments /t.
+                    case none: l/dc: }.
+            if gt len /innerTail } u64:0
+                const dc/innerFirst dcAtOr /innerTail u64:0 dc:0.
+                let b/innerPin
+                    eq /innerFirst /dcGlobalGraphSystemBlockMostRecentNodeId.
+                if
+                    and
+                        not /innerPin
+                        lt u128FromDc /innerFirst } u128:8589934592
+                    const capBoolRes/ipe
+                        dcIsEquiv /cli
+                            /innerFirst
+                            /dcGlobalGraphSystemBlockMostRecentNodeId.
+                    set /cli field /ipe cli:.
+                    if not field /ipe ok:
+                        return
+                            structNew capCallRes:
+                                cli: /cli
+                                ok: false
+                                payload: field /ipe errTokens:
+                            }.
+                    set /innerPin field /ipe val:.
+                if /innerPin
+                    set /wrappedInDoc235 true.
+                    set /pinScanBody /innerTail.
+                    set /startsWithPin true.
+    if not /startsWithPin
         return
             structNew capCallRes: cli: /cli ok: true payload: /body }.
-    let buf/dc/pinCheck bufNew dc: len /body.
+    let buf/dc/pinCheck bufNew dc: len /pinScanBody.
     bufPush /pinCheck /dcGlobalGraphSystemBlockMostRecentNodeId.
-    match slice /body u64:1 len /body
+    match slice /pinScanBody u64:1 len /pinScanBody
         case some l/dc/rest: bufExtend /pinCheck /rest.
         case none: nop.
     const l/dc/normPinBody bufFreeze /pinCheck.
@@ -1426,10 +1476,17 @@ pub v/capCallRes/stripConvertTargetPin capClient/cliIn l/dc/rawTarget
                         ok: false
                         payload: field /pr u32:2
                     }.
-            set /body
-                match slice /body field /ps nextPos: } len /body
+            const l/dc/strippedTail
+                match slice /pinScanBody field /ps nextPos: } len /pinScanBody
                     case some l/dc/after: stripLeadingComments /after.
                     case none: l/dc: }.
+            if /wrappedInDoc235
+                let buf/dc/rebuilt bufNew dc: wrapAdd len /strippedTail } u64:1.
+                bufPush /rebuilt /bodyFirst.
+                bufExtend /rebuilt /strippedTail.
+                set /body bufFreeze /rebuilt.
+            else
+                set /body /strippedTail.
         case none:
             return
                 structNew capCallRes:
