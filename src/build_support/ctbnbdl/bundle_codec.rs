@@ -580,9 +580,16 @@ pub fn pre_encode_chained_node_sections(
     nodes: &[LedgerNode],
     framing: CtbnbdlFramingDcs,
 ) -> Result<Vec<PreEncodedNodeSection>> {
-    let is_system_graph = nodes
-        .first()
-        .is_some_and(|first| {
+    pre_encode_chained_node_sections_inner(nodes, framing, false)
+}
+
+fn pre_encode_chained_node_sections_inner(
+    nodes: &[LedgerNode],
+    framing: CtbnbdlFramingDcs,
+    force_v4: bool,
+) -> Result<Vec<PreEncodedNodeSection>> {
+    let is_system_graph = !force_v4
+        && nodes.first().is_some_and(|first| {
             if first.id != SYSTEM_REGION_START
                 || framing.previous_section_digest.is_none()
             {
@@ -879,7 +886,7 @@ pub fn encode_nodes_to_ctbnbdl_bytes_with(
         false,
         framing,
     )?;
-    let sections = pre_encode_chained_node_sections(nodes, framing)?;
+    let sections = pre_encode_chained_node_sections_inner(nodes, framing, true)?;
     let body_bytes: usize =
         sections.iter().map(|s| s.section_bytes.len()).sum();
     let mut bytes =
@@ -1416,7 +1423,7 @@ pub fn encode_nodes_to_ctbnbdl_bundles_with_limits_and_most_recent(
     if nodes.is_empty() {
         return Ok(Vec::new());
     }
-    let sections = pre_encode_chained_node_sections(nodes, framing)?;
+    let sections = pre_encode_chained_node_sections_inner(nodes, framing, true)?;
     pack_pre_encoded_sections_into_bundles(
         sections.iter(),
         framing,
