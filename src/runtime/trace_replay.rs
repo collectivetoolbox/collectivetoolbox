@@ -619,6 +619,47 @@ impl ExecutionContext {
                         last_interrupted_op,
                     ));
                 }
+                (
+                    WasmStepOutcome::RequestCapability(req_dc),
+                    WasmTraceEvent::GraphResolutionBlocked {
+                        logical_step: exp_step,
+                        privilege: exp_priv,
+                        request: exp_req,
+                        reason: exp_reason,
+                    },
+                ) => {
+                    let privilege = Privilege::from_request_dc(&req_dc);
+                    ensure!(
+                        logical_step == *exp_step
+                            && &privilege == exp_priv
+                            && &req_dc == exp_req,
+                        "Replay blocked graph request mismatch at logical step {logical_step}: expected ({exp_priv:?}, {exp_req:?}), got ({privilege:?}, {req_dc:?})"
+                    );
+                    let _ = self.push_trace_event_bounded(
+                        &mut events,
+                        &mut cumulative_trace_bytes,
+                        max_trace_bytes,
+                        logical_step,
+                        WasmTraceEvent::GraphResolutionBlocked {
+                            logical_step,
+                            privilege,
+                            request: req_dc,
+                            reason: exp_reason.clone(),
+                        },
+                    );
+                    return finalize_checked_trace(self.build_trace(
+                        Some(session),
+                        fallback_limits,
+                        WasmExecutionResult {
+                            output: DcMstring::new(),
+                            frames,
+                            broke_out_early: true,
+                        },
+                        events,
+                        cumulative_trace_bytes,
+                        last_interrupted_op,
+                    ));
+                }
                 (actual, expected) => {
                     bail!(
                         "Replay trace divergence at logical step {logical_step}: expected {expected:?}, got {actual:?}"

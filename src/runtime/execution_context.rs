@@ -239,6 +239,7 @@ impl ExecutionContext {
             if self.has_errors
                 && override_decision == PermissionDecision::Allow
                 && !matches!(privilege, Privilege::ExcessiveCompute)
+                && !privilege.is_deterministic_graph_or_pure_wasm()
             {
                 return PermissionDecision::AutoMock;
             }
@@ -251,16 +252,11 @@ impl ExecutionContext {
             return PermissionDecision::BreakOutResumeNext;
         }
 
-        if self.has_errors {
+        if privilege.is_deterministic_graph_or_pure_wasm() {
+            PermissionDecision::Allow
+        } else if self.has_errors {
             // Strongly steer away from Allow when document has errors
             PermissionDecision::AutoMock
-        } else if matches!(
-            privilege,
-            Privilege::SystemGraphQuery
-                | Privilege::DirectRawSystemGraphQuery
-                | Privilege::ExecutePureWasm
-        ) {
-            PermissionDecision::Allow
         } else {
             PermissionDecision::Deny
         }
@@ -588,6 +584,7 @@ impl ExecutionContext {
         let max_trace_bytes = fallback_limits.max_trace_bytes;
         let mut outer_limit =
             self.outer_supervisor_limits.map(|l| l.max_instructions_per_step);
+        session.set_outer_compute_quota_limit(outer_limit);
         let mut frames = Vec::new();
         let mut events = Vec::new();
         let mut cumulative_trace_bytes = 0usize;
@@ -608,6 +605,11 @@ impl ExecutionContext {
             ));
         }
 
+        let mut resume_pending_req = if initial_input.is_none() {
+            session.pending_capability_request().map(ToOwned::to_owned)
+        } else {
+            None
+        };
         let mut logical_step = 0usize;
         loop {
             let budget_decision = match self.step() {
@@ -672,27 +674,23 @@ impl ExecutionContext {
                 ));
             }
 
-            let step_outcome = match session.step() {
-                Ok(outcome) => outcome,
-                Err(err) => {
-                    if let Some(
-                        WasmResourceInterruption::ComputeQuotaExhausted {
-                            limit,
-                        },
-                    ) =
-                        err.downcast_ref::<WasmResourceInterruption>().cloned()
-                    {
-                        if let (Some(ord), Some(cost)) = (
-                            session.last_interrupted_op_ordinal(),
-                            session.last_interrupted_op_required_cost(),
-                        ) {
-                            last_interrupted_op = Some((ord, cost));
-                        }
-                        let decision = self.request_quota_permission(
-                            QuotaLayer::PinnedDocument,
-                        );
-                        if self
-                            .push_trace_event_bounded(
+            let step_outcome = if let Some(pending_req) =
+                resume_pending_req.take()
+            {
+                WasmStepOutcome::RequestCapability(pending_req)
+            } else {
+                match session.step() {
+                    Ok(outcome) => outcome,
+                    Err(err) => {
+                        if let Some(WasmOuterComputeQuotaExhausted { limit }) =
+                            err.downcast_ref::<WasmOuterComputeQuotaExhausted>()
+                                .copied()
+                        {
+                            let o_decision = self.request_quota_permission(
+                                QuotaLayer::OuterSupervisor,
+                            );
+                            let grant = self.compute_quota_grant.max(1);
+                            let push_res = self.push_trace_event_bounded(
                                 &mut events,
                                 &mut cumulative_trace_bytes,
                                 max_trace_bytes,
@@ -704,19 +702,22 @@ impl ExecutionContext {
                                             limit,
                                         },
                                     ),
-                                    decision,
+                                    decision: o_decision,
                                     quota_layer: Some(
-                                        QuotaLayer::PinnedDocument,
+                                        QuotaLayer::OuterSupervisor,
                                     ),
-                                    granted_units: (decision
+                                    granted_units: (o_decision
                                         == PermissionDecision::Allow)
-                                        .then_some(
-                                            self.compute_quota_grant.max(1),
-                                        ),
+                                        .then_some(grant),
                                 },
-                            )
-                            .is_err()
-                        {
+                            );
+                            if push_res.is_ok()
+                                && o_decision == PermissionDecision::Allow
+                            {
+                                session.increase_outer_compute_quota(grant);
+                                outer_limit = Some(limit.saturating_add(grant));
+                                continue;
+                            }
                             return Ok(self.build_trace(
                                 Some(session),
                                 fallback_limits,
@@ -730,18 +731,25 @@ impl ExecutionContext {
                                 last_interrupted_op,
                             ));
                         }
-                        if decision == PermissionDecision::Allow {
-                            session.increase_compute_quota(
-                                self.compute_quota_grant.max(1),
+                        if let Some(
+                            WasmResourceInterruption::ComputeQuotaExhausted {
+                                limit,
+                            },
+                        ) = err
+                            .downcast_ref::<WasmResourceInterruption>()
+                            .cloned()
+                        {
+                            if let (Some(ord), Some(cost)) = (
+                                session.last_interrupted_op_ordinal(),
+                                session.last_interrupted_op_required_cost(),
+                            ) {
+                                last_interrupted_op = Some((ord, cost));
+                            }
+                            let decision = self.request_quota_permission(
+                                QuotaLayer::PinnedDocument,
                             );
-                            while let Some(cur_outer_limit) = outer_limit
-                                && session.total_instructions_executed()
-                                    > cur_outer_limit
-                            {
-                                let o_decision = self.request_quota_permission(
-                                    QuotaLayer::OuterSupervisor,
-                                );
-                                let push_res = self.push_trace_event_bounded(
+                            if self
+                                .push_trace_event_bounded(
                                     &mut events,
                                     &mut cumulative_trace_bytes,
                                     max_trace_bytes,
@@ -750,68 +758,65 @@ impl ExecutionContext {
                                         after_logical_steps: logical_step,
                                         interruption: Some(
                                             WasmResourceInterruption::ComputeQuotaExhausted {
-                                                limit: cur_outer_limit,
+                                                limit,
                                             },
                                         ),
-                                        decision: o_decision,
+                                        decision,
                                         quota_layer: Some(
-                                            QuotaLayer::OuterSupervisor,
+                                            QuotaLayer::PinnedDocument,
                                         ),
-                                        granted_units: (o_decision
+                                        granted_units: (decision
                                             == PermissionDecision::Allow)
                                             .then_some(
                                                 self.compute_quota_grant.max(1),
                                             ),
                                     },
-                                );
-                                if push_res.is_ok()
-                                    && o_decision == PermissionDecision::Allow
-                                {
-                                    outer_limit = Some(
-                                        cur_outer_limit.saturating_add(
-                                            self.compute_quota_grant.max(1),
-                                        ),
-                                    );
-                                } else {
-                                    return Ok(self.build_trace(
-                                        Some(session),
-                                        fallback_limits,
-                                        WasmExecutionResult {
-                                            output: DcMstring::new(),
-                                            frames,
-                                            broke_out_early: true,
-                                        },
-                                        events,
-                                        cumulative_trace_bytes,
-                                        last_interrupted_op,
-                                    ));
-                                }
+                                )
+                                .is_err()
+                            {
+                                return Ok(self.build_trace(
+                                    Some(session),
+                                    fallback_limits,
+                                    WasmExecutionResult {
+                                        output: DcMstring::new(),
+                                        frames,
+                                        broke_out_early: true,
+                                    },
+                                    events,
+                                    cumulative_trace_bytes,
+                                    last_interrupted_op,
+                                ));
                             }
-                            continue;
+                            if decision == PermissionDecision::Allow {
+                                session.increase_compute_quota(
+                                    self.compute_quota_grant.max(1),
+                                );
+                                continue;
+                            }
+                            return Ok(self.build_trace(
+                                Some(session),
+                                fallback_limits,
+                                WasmExecutionResult {
+                                    output: DcMstring::new(),
+                                    frames,
+                                    broke_out_early: true,
+                                },
+                                events,
+                                cumulative_trace_bytes,
+                                last_interrupted_op,
+                            ));
                         }
-                        return Ok(self.build_trace(
+                        return Ok(self.handle_session_error_into_trace(
                             Some(session),
                             fallback_limits,
-                            WasmExecutionResult {
-                                output: DcMstring::new(),
-                                frames,
-                                broke_out_early: true,
-                            },
+                            err,
+                            logical_step,
+                            frames,
                             events,
                             cumulative_trace_bytes,
                             last_interrupted_op,
                         ));
                     }
-                    return Ok(self.handle_session_error_into_trace(
-                        Some(session),
-                        fallback_limits,
-                        err,
-                        logical_step,
-                        frames,
-                        events,
-                        cumulative_trace_bytes,
-                        last_interrupted_op,
-                    ));
                 }
             };
 
@@ -820,6 +825,7 @@ impl ExecutionContext {
             {
                 let decision = self
                     .request_quota_permission(QuotaLayer::OuterSupervisor);
+                let grant = self.compute_quota_grant.max(1);
                 let push_res = self.push_trace_event_bounded(
                     &mut events,
                     &mut cumulative_trace_bytes,
@@ -835,14 +841,12 @@ impl ExecutionContext {
                         decision,
                         quota_layer: Some(QuotaLayer::OuterSupervisor),
                         granted_units: (decision == PermissionDecision::Allow)
-                            .then_some(self.compute_quota_grant.max(1)),
+                            .then_some(grant),
                     },
                 );
                 if push_res.is_ok() && decision == PermissionDecision::Allow {
-                    outer_limit = Some(
-                        cur_outer_limit
-                            .saturating_add(self.compute_quota_grant.max(1)),
-                    );
+                    session.increase_outer_compute_quota(grant);
+                    outer_limit = Some(cur_outer_limit.saturating_add(grant));
                 } else {
                     return Ok(self.build_trace(
                         Some(session),
@@ -937,6 +941,39 @@ impl ExecutionContext {
                         Privilege::from_request_dc(&req_dc)
                     };
                     let decision = self.request_permission(&privilege);
+                    if privilege.is_deterministic_graph_or_pure_wasm()
+                        && decision != PermissionDecision::Allow
+                    {
+                        let _ = self.push_trace_event_bounded(
+                            &mut events,
+                            &mut cumulative_trace_bytes,
+                            max_trace_bytes,
+                            logical_step,
+                            WasmTraceEvent::GraphResolutionBlocked {
+                                logical_step,
+                                privilege: privilege.clone(),
+                                request: req_dc,
+                                reason:
+                                    WasmGraphResolutionBlocked::PolicyBlocked {
+                                        detail: format!(
+                                            "Host policy set {privilege:?} to {decision:?}"
+                                        ),
+                                    },
+                            },
+                        );
+                        return Ok(self.build_trace(
+                            Some(session),
+                            fallback_limits,
+                            WasmExecutionResult {
+                                output: DcMstring::new(),
+                                frames,
+                                broke_out_early: true,
+                            },
+                            events,
+                            cumulative_trace_bytes,
+                            last_interrupted_op,
+                        ));
+                    }
                     if decision == PermissionDecision::BreakOutResumeNext {
                         let _ = self.push_trace_event_bounded(
                             &mut events,
@@ -969,6 +1006,92 @@ impl ExecutionContext {
                         {
                             Ok(r) => break r,
                             Err(err) => {
+                                if let Some(blocked) = err
+                                    .downcast_ref::<WasmGraphResolutionBlocked>()
+                                    .cloned()
+                                {
+                                    let _ = self.push_trace_event_bounded(
+                                        &mut events,
+                                        &mut cumulative_trace_bytes,
+                                        max_trace_bytes,
+                                        logical_step,
+                                        WasmTraceEvent::GraphResolutionBlocked {
+                                            logical_step,
+                                            privilege,
+                                            request: req_dc,
+                                            reason: blocked,
+                                        },
+                                    );
+                                    return Ok(self.build_trace(
+                                        Some(session),
+                                        fallback_limits,
+                                        WasmExecutionResult {
+                                            output: DcMstring::new(),
+                                            frames,
+                                            broke_out_early: true,
+                                        },
+                                        events,
+                                        cumulative_trace_bytes,
+                                        last_interrupted_op,
+                                    ));
+                                }
+                                if let Some(
+                                    WasmOuterComputeQuotaExhausted { limit },
+                                ) = err
+                                    .downcast_ref::<
+                                        WasmOuterComputeQuotaExhausted,
+                                    >()
+                                    .copied()
+                                {
+                                    let o_decision = self
+                                        .request_quota_permission(
+                                            QuotaLayer::OuterSupervisor,
+                                        );
+                                    let grant = self.compute_quota_grant.max(1);
+                                    let push_res = self.push_trace_event_bounded(
+                                        &mut events,
+                                        &mut cumulative_trace_bytes,
+                                        max_trace_bytes,
+                                        logical_step,
+                                        WasmTraceEvent::ResourceInterruption {
+                                            after_logical_steps: logical_step,
+                                            interruption: Some(
+                                                WasmResourceInterruption::ComputeQuotaExhausted {
+                                                    limit,
+                                                },
+                                            ),
+                                            decision: o_decision,
+                                            quota_layer: Some(
+                                                QuotaLayer::OuterSupervisor,
+                                            ),
+                                            granted_units: (o_decision
+                                                == PermissionDecision::Allow)
+                                                .then_some(grant),
+                                        },
+                                    );
+                                    if push_res.is_ok()
+                                        && o_decision
+                                            == PermissionDecision::Allow
+                                    {
+                                        session
+                                            .increase_outer_compute_quota(grant);
+                                        outer_limit =
+                                            Some(limit.saturating_add(grant));
+                                        continue;
+                                    }
+                                    return Ok(self.build_trace(
+                                        Some(session),
+                                        fallback_limits,
+                                        WasmExecutionResult {
+                                            output: DcMstring::new(),
+                                            frames,
+                                            broke_out_early: true,
+                                        },
+                                        events,
+                                        cumulative_trace_bytes,
+                                        last_interrupted_op,
+                                    ));
+                                }
                                 if let Some(
                                     WasmResourceInterruption::ComputeQuotaExhausted {
                                         limit,
@@ -1501,9 +1624,33 @@ impl ExecutionContext {
         let head_wm = resolver
             .seed_graph()
             .and_then(SeedGraphIndex::system_block_most_recent_node_id);
-        let compile_pin_id = inline_pin_id
-            .or(log.kernel_pin_most_recent_node_id)
-            .or(head_wm);
+        let compile_pin_id =
+            match (inline_pin_id, log.kernel_pin_most_recent_node_id) {
+                (Some(inline_id), Some(log_id)) => {
+                    ensure!(
+                        inline_id <= log_id,
+                        "Contradictory replay pins: document inline Dc 641 pin l{inline_id} exceeds recorded WasmReplayLog Dc 1946 pin l{log_id}"
+                    );
+                    Some(log_id)
+                }
+                (Some(inline_id), None) => {
+                    bail!(
+                        "Contradictory replay pins: document carries inline Dc 641 pin l{inline_id}, but WasmReplayLog Dc 1946 recorded unpinned (Dc 316)"
+                    );
+                }
+                (None, Some(log_id)) => Some(log_id),
+                (None, None) => head_wm,
+            };
+        if let Some(req_pin) = log.kernel_pin_most_recent_node_id
+            && let Some(sg) = resolver.seed_graph()
+            && !sg.is_from_asset_bundle()
+            && let Some(wm) = sg.system_block_most_recent_node_id()
+        {
+            ensure!(
+                wm >= req_pin,
+                "Replay graph snapshot watermark (l{wm}) is older than recorded WasmReplayLog Dc 1946 pin l{req_pin}"
+            );
+        }
         let compile_pinned = if let Some(pin_id) = compile_pin_id
             && Some(pin_id) != head_wm
         {

@@ -41,9 +41,11 @@ use crate::utilities::*;
 use ctb_formats_dcstring::converters::wasm::{
     DcWasmExecutionBackend, DcWasmResourceLimits, DcWasmSession,
     WASM_RESOURCE_ACCOUNTING_VERSION, WASM_V2_BYTECODE_ACCOUNTING_VERSION,
-    WasmResourceInterruption, WasmStepOutcome,
+    WasmOuterComputeQuotaExhausted, WasmResourceInterruption, WasmStepOutcome,
 };
-use ctb_formats_dcstring::converters::wasm_capabilities::eval_pure_graph_capability_request_with_backend;
+use ctb_formats_dcstring::converters::wasm_capabilities::{
+    WasmGraphResolutionBlocked, eval_pure_graph_capability_request_with_backend,
+};
 use ctb_formats_dcstring::global_graph_layout::{
     SYSTEM_REGION_END, SYSTEM_REGION_START,
 };
@@ -390,43 +392,6 @@ impl WasmReplayLog {
         compute_quota_grant: u64,
         trace: &WasmExecutionTrace,
     ) -> Result<Self> {
-        Self::from_execution_inner(
-            initial_input,
-            kernel_pin_most_recent_node_id,
-            compute_quota_grant,
-            trace,
-            true,
-        )
-    }
-
-    /// Extracts a [`WasmReplayLog`] while recording all capability responses
-    /// (including `Dc 1939` / `Dc 1940`), for synthetic environments without a
-    /// live `SeedGraphIndex`.
-    ///
-    /// # Errors
-    /// Returns an error under the same conditions as [`Self::from_execution`].
-    pub fn from_execution_recording_all_capabilities(
-        initial_input: &DcMstr,
-        kernel_pin_most_recent_node_id: Option<u128>,
-        compute_quota_grant: u64,
-        trace: &WasmExecutionTrace,
-    ) -> Result<Self> {
-        Self::from_execution_inner(
-            initial_input,
-            kernel_pin_most_recent_node_id,
-            compute_quota_grant,
-            trace,
-            false,
-        )
-    }
-
-    fn from_execution_inner(
-        initial_input: &DcMstr,
-        kernel_pin_most_recent_node_id: Option<u128>,
-        compute_quota_grant: u64,
-        trace: &WasmExecutionTrace,
-        omit_pure_graph_allows: bool,
-    ) -> Result<Self> {
         let resolved_pin = kernel_pin_most_recent_node_id
             .or(trace.kernel_pin_most_recent_node_id);
         let _ = KernelPinDcV1::try_from_opt_pin(resolved_pin)?;
@@ -443,7 +408,8 @@ impl WasmReplayLog {
             match event {
                 WasmTraceEvent::YieldFrame { .. }
                 | WasmTraceEvent::Complete { .. }
-                | WasmTraceEvent::NonResourceTrap { .. } => {}
+                | WasmTraceEvent::NonResourceTrap { .. }
+                | WasmTraceEvent::GraphResolutionBlocked { .. } => {}
                 WasmTraceEvent::CapabilityInteraction {
                     privilege,
                     decision,
@@ -456,14 +422,8 @@ impl WasmReplayLog {
                                 PermissionDecision::BreakOutResumeNext,
                             ),
                         );
-                    } else if omit_pure_graph_allows
-                        && *decision == PermissionDecision::Allow
-                        && matches!(
-                            privilege,
-                            Privilege::SystemGraphQuery
-                                | Privilege::DirectRawSystemGraphQuery
-                                | Privilege::ExecutePureWasm
-                        )
+                    } else if *decision == PermissionDecision::Allow
+                        && privilege.is_deterministic_graph_or_pure_wasm()
                     {
                         // Evaluated deterministically against the pinned System
                         // graph snapshot during replay.
@@ -779,6 +739,31 @@ impl ExecutionContext {
             WASM_V2_BYTECODE_ACCOUNTING_VERSION
         );
 
+        match (
+            session.most_recent_node_id(),
+            log.kernel_pin_most_recent_node_id,
+        ) {
+            (Some(sess_pin), Some(log_pin)) => {
+                ensure!(
+                    sess_pin <= log_pin,
+                    "Contradictory replay session pin: session pin l{sess_pin} exceeds recorded WasmReplayLog Dc 1946 pin l{log_pin}"
+                );
+            }
+            (Some(sess_pin), None) => {
+                bail!(
+                    "Contradictory replay session pin: session carries pin l{sess_pin}, but WasmReplayLog Dc 1946 recorded unpinned (Dc 316)"
+                );
+            }
+            (None, Some(log_pin)) => {
+                ensure!(
+                    session.total_instructions_executed() == 0,
+                    "Contradictory replay session pin: in-progress session is unpinned, but WasmReplayLog Dc 1946 requires pin l{log_pin}"
+                );
+                session.set_most_recent_node_id(Some(log_pin));
+            }
+            (None, None) => {}
+        }
+
         if session.total_instructions_executed() == 0 {
             if recorded_accounting_version
                 == WASM_V2_BYTECODE_ACCOUNTING_VERSION
@@ -813,25 +798,80 @@ impl ExecutionContext {
             session.set_shared_task_quota(replay_shared_quota)?;
         }
 
-        let owned_resolver = if resolver.is_none() {
-            if let Some(pin_id) = log.kernel_pin_most_recent_node_id {
-                Some(ctb_formats_dcstring::syntax::syntax_resolver_at_most_recent(
-                    pin_id,
-                )?)
+        let eff_pin_opt = session
+            .most_recent_node_id()
+            .or(log.kernel_pin_most_recent_node_id);
+        let mut narrowing_blocked: Option<WasmGraphResolutionBlocked> = None;
+        let owned_resolver = if let Some(caller_res) = resolver {
+            if let Some(pin_id) = eff_pin_opt
+                && let Some(sg) = caller_res.seed_graph()
+                && let Some(wm) = sg.system_block_most_recent_node_id()
+            {
+                ensure!(
+                    wm >= pin_id,
+                    "Replay resolver snapshot watermark (l{wm}) is older than recorded replay pin l{pin_id}"
+                );
+                if wm > pin_id {
+                    if !sg.is_from_asset_bundle() {
+                        let pinned_sg = std::sync::Arc::new(
+                            ctb_formats_dcstring::SeedGraphIndex::from_nodes_at_most_recent(
+                                sg.nodes().to_vec(),
+                                pin_id,
+                            ),
+                        );
+                        Some(std::sync::Arc::new(
+                            ctb_formats_dcstring::syntax::DatasetRuleResolver::from_seed_graph_arc(
+                                pinned_sg,
+                            )?,
+                        ))
+                    } else {
+                        match ctb_formats_dcstring::syntax::syntax_resolver_at_most_recent(
+                            pin_id,
+                        ) {
+                            Ok(pinned) => Some(pinned),
+                            Err(err) => {
+                                narrowing_blocked = Some(
+                                    WasmGraphResolutionBlocked::NodesOrIndicesUnavailable {
+                                        detail: format!("{err:#}"),
+                                    },
+                                );
+                                None
+                            }
+                        }
+                    }
+                } else {
+                    None
+                }
             } else {
-                Some(
-                    ctb_formats_dcstring::syntax::default_syntax_resolver()
-                        .clone(),
-                )
+                None
+            }
+        } else if let Some(pin_id) = eff_pin_opt {
+            match ctb_formats_dcstring::syntax::syntax_resolver_at_most_recent(
+                pin_id,
+            ) {
+                Ok(pinned) => Some(pinned),
+                Err(err) => {
+                    narrowing_blocked = Some(
+                        WasmGraphResolutionBlocked::NodesOrIndicesUnavailable {
+                            detail: format!("{err:#}"),
+                        },
+                    );
+                    Some(
+                        ctb_formats_dcstring::syntax::default_syntax_resolver()
+                            .clone(),
+                    )
+                }
             }
         } else {
-            None
+            Some(
+                ctb_formats_dcstring::syntax::default_syntax_resolver().clone(),
+            )
         };
         let active_resolver: &dyn SyntaxRuleResolver =
-            if let Some(res) = resolver {
-                res
-            } else if let Some(ref owned) = owned_resolver {
+            if let Some(ref owned) = owned_resolver {
                 owned.as_ref()
+            } else if let Some(res) = resolver {
+                res
             } else {
                 unreachable!(
                     "owned_resolver is always populated when resolver is None"
@@ -848,6 +888,7 @@ impl ExecutionContext {
         let max_trace_bytes = recorded_limits.max_trace_bytes;
         let mut outer_limit =
             self.outer_supervisor_limits.map(|l| l.max_instructions_per_step);
+        session.set_outer_compute_quota_limit(outer_limit);
         let shared_quota = session.shared_task_quota();
         let mut frames = Vec::new();
         let mut events = Vec::new();
@@ -1056,6 +1097,53 @@ impl ExecutionContext {
             let step_outcome = match session.step() {
                 Ok(outcome) => outcome,
                 Err(err) => {
+                    if let Some(WasmOuterComputeQuotaExhausted { limit }) =
+                        err.downcast_ref::<WasmOuterComputeQuotaExhausted>()
+                            .copied()
+                    {
+                        let decision = self.request_quota_permission(
+                            QuotaLayer::OuterSupervisor,
+                        );
+                        if decision == PermissionDecision::Allow {
+                            let grant = self.compute_quota_grant.max(1);
+                            session.increase_outer_compute_quota(grant);
+                            outer_limit = Some(limit.saturating_add(grant));
+                            continue;
+                        }
+                        let _ = self.push_trace_event_bounded(
+                            &mut events,
+                            &mut cumulative_trace_bytes,
+                            max_trace_bytes,
+                            logical_step,
+                            WasmTraceEvent::ResourceInterruption {
+                                after_logical_steps: logical_step,
+                                interruption: Some(
+                                    WasmResourceInterruption::ComputeQuotaExhausted {
+                                        limit,
+                                    },
+                                ),
+                                decision,
+                                quota_layer: Some(QuotaLayer::OuterSupervisor),
+                                granted_units: None,
+                            },
+                        );
+                        return Ok(finish_full(
+                            self.build_trace(
+                                Some(session),
+                                recorded_limits,
+                                WasmExecutionResult {
+                                    output: DcMstring::new(),
+                                    frames,
+                                    broke_out_early: true,
+                                },
+                                events,
+                                cumulative_trace_bytes,
+                                last_interrupted_op,
+                            ),
+                            resp_idx,
+                            logical_step,
+                        ));
+                    }
                     if let Some(
                         WasmResourceInterruption::ComputeQuotaExhausted {
                             limit,
@@ -1168,10 +1256,14 @@ impl ExecutionContext {
                                             QuotaLayer::OuterSupervisor,
                                         );
                                     if decision == PermissionDecision::Allow {
+                                        let grant =
+                                            self.compute_quota_grant.max(1);
+                                        session.increase_outer_compute_quota(
+                                            grant,
+                                        );
                                         outer_limit = Some(
-                                            cur_outer_limit.saturating_add(
-                                                self.compute_quota_grant.max(1),
-                                            ),
+                                            cur_outer_limit
+                                                .saturating_add(grant),
                                         );
                                     } else {
                                         let _ = self.push_trace_event_bounded(
@@ -1293,10 +1385,9 @@ impl ExecutionContext {
                 let decision = self
                     .request_quota_permission(QuotaLayer::OuterSupervisor);
                 if decision == PermissionDecision::Allow {
-                    outer_limit = Some(
-                        cur_outer_limit
-                            .saturating_add(self.compute_quota_grant.max(1)),
-                    );
+                    let grant = self.compute_quota_grant.max(1);
+                    session.increase_outer_compute_quota(grant);
+                    outer_limit = Some(cur_outer_limit.saturating_add(grant));
                 } else {
                     let _ = self.push_trace_event_bounded(
                         &mut events,
@@ -1469,16 +1560,84 @@ impl ExecutionContext {
                         &req_dc,
                         active_resolver,
                     );
-                    let is_pure_graph_cap = matches!(
-                        privilege,
-                        Privilege::SystemGraphQuery
-                            | Privilege::DirectRawSystemGraphQuery
-                            | Privilege::ExecutePureWasm
-                    ) && active_resolver
-                        .seed_graph()
-                        .is_some();
+                    if privilege.is_deterministic_graph_or_pure_wasm() {
+                        let policy_decision =
+                            self.request_permission(&privilege);
+                        if policy_decision != PermissionDecision::Allow {
+                            let reason =
+                                WasmGraphResolutionBlocked::PolicyBlocked {
+                                    detail: format!(
+                                        "Host policy set {privilege:?} to {policy_decision:?}"
+                                    ),
+                                };
+                            let _ = self.push_trace_event_bounded(
+                                &mut events,
+                                &mut cumulative_trace_bytes,
+                                max_trace_bytes,
+                                logical_step,
+                                WasmTraceEvent::GraphResolutionBlocked {
+                                    logical_step,
+                                    privilege,
+                                    request: req_dc.clone(),
+                                    reason,
+                                },
+                            );
+                            return Ok(WasmPrefixReplayOutcome {
+                                trace: self.build_trace(
+                                    Some(session),
+                                    recorded_limits,
+                                    WasmExecutionResult {
+                                        output: DcMstring::new(),
+                                        frames,
+                                        broke_out_early: true,
+                                    },
+                                    events,
+                                    cumulative_trace_bytes,
+                                    last_interrupted_op,
+                                ),
+                                consumed_host_responses: resp_idx,
+                                completed_logical_steps: logical_step,
+                                paused_for_live_divergence: false,
+                                pending_capability_request: Some(req_dc),
+                            });
+                        }
+                        if let Some(ref blocked) = narrowing_blocked {
+                            let _ = self.push_trace_event_bounded(
+                                &mut events,
+                                &mut cumulative_trace_bytes,
+                                max_trace_bytes,
+                                logical_step,
+                                WasmTraceEvent::GraphResolutionBlocked {
+                                    logical_step,
+                                    privilege,
+                                    request: req_dc.clone(),
+                                    reason: blocked.clone(),
+                                },
+                            );
+                            return Ok(WasmPrefixReplayOutcome {
+                                trace: self.build_trace(
+                                    Some(session),
+                                    recorded_limits,
+                                    WasmExecutionResult {
+                                        output: DcMstring::new(),
+                                        frames,
+                                        broke_out_early: true,
+                                    },
+                                    events,
+                                    cumulative_trace_bytes,
+                                    last_interrupted_op,
+                                ),
+                                consumed_host_responses: resp_idx,
+                                completed_logical_steps: logical_step,
+                                paused_for_live_divergence: false,
+                                pending_capability_request: Some(req_dc),
+                            });
+                        }
+                    }
 
-                    let (decision, response) = if is_pure_graph_cap {
+                    let (decision, response) = if privilege
+                        .is_deterministic_graph_or_pure_wasm()
+                    {
                         loop {
                             match eval_pure_graph_capability_request_with_backend(
                                 &req_dc,
@@ -1491,6 +1650,107 @@ impl ExecutionContext {
                                     break (PermissionDecision::Allow, resp);
                                 }
                                 Err(err) => {
+                                    if let Some(blocked) = err
+                                        .downcast_ref::<WasmGraphResolutionBlocked>()
+                                        .cloned()
+                                    {
+                                        let _ = self.push_trace_event_bounded(
+                                            &mut events,
+                                            &mut cumulative_trace_bytes,
+                                            max_trace_bytes,
+                                            logical_step,
+                                            WasmTraceEvent::GraphResolutionBlocked {
+                                                logical_step,
+                                                privilege,
+                                                request: req_dc.clone(),
+                                                reason: blocked,
+                                            },
+                                        );
+                                        return Ok(WasmPrefixReplayOutcome {
+                                            trace: self.build_trace(
+                                                Some(session),
+                                                recorded_limits,
+                                                WasmExecutionResult {
+                                                    output: DcMstring::new(),
+                                                    frames,
+                                                    broke_out_early: true,
+                                                },
+                                                events,
+                                                cumulative_trace_bytes,
+                                                last_interrupted_op,
+                                            ),
+                                            consumed_host_responses: resp_idx,
+                                            completed_logical_steps: logical_step,
+                                            paused_for_live_divergence: false,
+                                            pending_capability_request: Some(
+                                                req_dc,
+                                            ),
+                                        });
+                                    }
+                                    if let Some(
+                                        WasmOuterComputeQuotaExhausted { limit },
+                                    ) = err
+                                        .downcast_ref::<
+                                            WasmOuterComputeQuotaExhausted,
+                                        >()
+                                        .copied()
+                                    {
+                                        let o_decision = self
+                                            .request_quota_permission(
+                                                QuotaLayer::OuterSupervisor,
+                                            );
+                                        if o_decision
+                                            == PermissionDecision::Allow
+                                        {
+                                            let grant = self
+                                                .compute_quota_grant
+                                                .max(1);
+                                            session
+                                                .increase_outer_compute_quota(
+                                                    grant,
+                                                );
+                                            outer_limit = Some(
+                                                limit.saturating_add(grant),
+                                            );
+                                            continue;
+                                        }
+                                        let _ = self.push_trace_event_bounded(
+                                            &mut events,
+                                            &mut cumulative_trace_bytes,
+                                            max_trace_bytes,
+                                            logical_step,
+                                            WasmTraceEvent::ResourceInterruption {
+                                                after_logical_steps:
+                                                    logical_step,
+                                                interruption: Some(
+                                                    WasmResourceInterruption::ComputeQuotaExhausted {
+                                                        limit,
+                                                    },
+                                                ),
+                                                decision: o_decision,
+                                                quota_layer: Some(
+                                                    QuotaLayer::OuterSupervisor,
+                                                ),
+                                                granted_units: None,
+                                            },
+                                        );
+                                        return Ok(finish_full(
+                                            self.build_trace(
+                                                Some(session),
+                                                recorded_limits,
+                                                WasmExecutionResult {
+                                                    output: DcMstring::new(),
+                                                    frames,
+                                                    broke_out_early: true,
+                                                },
+                                                events,
+                                                cumulative_trace_bytes,
+                                                last_interrupted_op,
+                                            ),
+                                            resp_idx,
+                                            logical_step,
+                                        ));
+                                    }
                                     if let Some(
                                         WasmResourceInterruption::ComputeQuotaExhausted {
                                             limit,

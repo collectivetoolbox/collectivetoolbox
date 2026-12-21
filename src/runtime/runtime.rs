@@ -52,6 +52,9 @@ mod trace_replay;
 
 pub use execution_context::*;
 pub use supervisor_admission::*;
+pub use ctb_formats_dcstring::{
+    WasmGraphResolutionBlocked, WasmOuterComputeQuotaExhausted,
+};
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 struct Document {
@@ -496,6 +499,19 @@ impl Privilege {
             ctb_formats_dcstring::syntax::default_syntax_resolver();
         Self::from_request_dc_with_resolver(request, default_res.as_ref())
     }
+
+    /// Returns `true` if `self` is a deterministic, infallible, blocking
+    /// System-graph query or pure child WebAssembly capability (`Dc 1939`,
+    /// `Dc 1961`, or `Dc 1940`).
+    #[must_use]
+    pub const fn is_deterministic_graph_or_pure_wasm(&self) -> bool {
+        matches!(
+            self,
+            Self::SystemGraphQuery
+                | Self::DirectRawSystemGraphQuery
+                | Self::ExecutePureWasm
+        )
+    }
 }
 
 /// Result of running a [`DcWasmSession`] under [`ExecutionContext`].
@@ -588,6 +604,24 @@ pub enum WasmTraceEvent {
         /// Final output document.
         output: DcMstring,
     },
+    /// Execution froze at a pending deterministic graph or pure-WASM request
+    /// (`WasmStepStatus::RequestCapability`) because the canonical graph/node
+    /// outcome cannot currently be resolved (`GraphUnavailable`,
+    /// `NodesOrIndicesUnavailable`, `NodeTombstoned`, or `PolicyBlocked`).
+    ///
+    /// No response or error record was delivered to the guest mailbox, so the
+    /// `DcWasmSession` remains suspended in place until the required graph data
+    /// or policy becomes available.
+    GraphResolutionBlocked {
+        /// 0-based logical step index at which execution froze.
+        logical_step: usize,
+        /// Classified capability privilege.
+        privilege: Privilege,
+        /// Pending capability request document retained on the frozen session.
+        request: DcMstring,
+        /// Host reason why canonical graph resolution is currently blocked.
+        reason: WasmGraphResolutionBlocked,
+    },
 }
 
 impl WasmTraceEvent {
@@ -609,6 +643,9 @@ impl WasmTraceEvent {
             }
             Self::Complete { output, .. } => {
                 16usize.saturating_add(output.as_bytes().len())
+            }
+            Self::GraphResolutionBlocked { request, .. } => {
+                32usize.saturating_add(request.as_bytes().len())
             }
         }
     }
@@ -682,12 +719,37 @@ impl WasmExecutionTrace {
         None
     }
 
-    /// Returns `Err` if the trace terminated due to a denied resource interruption or a
-    /// non-resource guest WebAssembly trap, or `Ok(())` if the trace completed or broke out
-    /// via `PermissionDecision::BreakOutResumeNext`.
+    /// Returns the terminal `GraphResolutionBlocked` event if execution froze
+    /// awaiting a deterministic graph or node resolution that is currently
+    /// unavailable, tombstoned, or blocked by policy.
+    #[must_use]
+    pub fn blocked_graph_resolution(
+        &self,
+    ) -> Option<(usize, &Privilege, &DcMstr, &WasmGraphResolutionBlocked)> {
+        if let Some(WasmTraceEvent::GraphResolutionBlocked {
+            logical_step,
+            privilege,
+            request,
+            reason,
+        }) = self.events.last()
+        {
+            return Some((
+                *logical_step,
+                privilege,
+                request.as_mstr(),
+                reason,
+            ));
+        }
+        None
+    }
+
+    /// Returns `Err` if the trace terminated due to a denied resource interruption, a
+    /// blocked graph resolution, or a non-resource guest WebAssembly trap, or `Ok(())` if
+    /// the trace completed or broke out via `PermissionDecision::BreakOutResumeNext`.
     ///
     /// # Errors
-    /// Returns an error describing the denied resource interruption or non-resource trap.
+    /// Returns an error describing the denied resource interruption, blocked graph
+    /// resolution, or non-resource trap.
     pub fn ensure_not_denied(&self) -> Result<()> {
         if let Some((steps, interruption, decision)) =
             self.denied_resource_interruption()
@@ -700,6 +762,13 @@ impl WasmExecutionTrace {
             bail!(
                 "Execution denied by capability policy after {steps} logical steps ({decision:?})"
             );
+        }
+        if let Some((steps, privilege, _request, reason)) =
+            self.blocked_graph_resolution()
+        {
+            return Err(anyhow::Error::new(reason.clone()).context(format!(
+                "Execution blocked after {steps} logical steps awaiting deterministic graph resolution ({privilege:?}): {reason}"
+            )));
         }
         if let Some((steps, trap_message)) = self.non_resource_trap() {
             bail!(
@@ -914,7 +983,9 @@ mod tests {
             ]
         );
 
-        // 2. Explicit Deny override on SystemGraphQuery returns a Dc 552..553 error record without executing query.
+        // 2. Explicit Deny override on SystemGraphQuery freezes the session in place
+        //    without delivering an error record or mock value to the guest; resuming
+        //    once unblocked resolves the pending query and completes deterministically.
         let mut s_deny = DcWasmSession::from_wasm_bytes_with_limits(
             &parent_wasm,
             &combined_input,
@@ -932,14 +1003,33 @@ mod tests {
                 &combined_input,
                 resolver.as_ref(),
             )?;
-        let mut expected_deny =
-            ctb_formats_dcstring::converters::wasm_capabilities::encode_capability_error_record(
-                "Host capability denied by execution policy",
-            );
+        assert!(tr_deny.result.broke_out_early);
+        assert!(tr_deny.result.output.is_empty());
+        assert!(s_deny.is_paused_on_capability());
+        assert!(s_deny.pending_capability_request().is_some());
+        assert!(matches!(
+            tr_deny.events.last(),
+            Some(WasmTraceEvent::GraphResolutionBlocked {
+                privilege: Privilege::SystemGraphQuery,
+                reason: WasmGraphResolutionBlocked::PolicyBlocked { .. },
+                ..
+            })
+        ));
+        let mut ctx_unblocked = ExecutionContext::new(false);
+        let tr_resumed = ctx_unblocked
+            .continue_diverged_session_default_with_trace(
+                &mut s_deny,
+                resolver.as_ref(),
+            )?;
+        assert!(!tr_resumed.result.broke_out_early);
+        let mut expected_unblocked = DcMstring::new();
+        expected_unblocked
+            .push_char(dc::DC_GLOBAL_GRAPH_SYSTEM_BLOCK_MOST_RECENT_NODE_ID);
+        expected_unblocked.push_char(DcChar::from_u128(watermark));
         for ch in lit_in.to_dc_string()?.chars() {
-            expected_deny.push_char(ch);
+            expected_unblocked.push_char(ch);
         }
-        assert_eq!(tr_deny.result.output, expected_deny);
+        assert_eq!(tr_resumed.result.output, expected_unblocked);
 
         // 3. Exhausting shared compute quota inside Dc 1940 child WASM records ResourceInterruption.
         let tiny_limits =
