@@ -743,3 +743,93 @@ impl<
         )
     }
 }
+
+#[cfg(test)]
+#[allow(
+    clippy::panic,
+    clippy::expect_used,
+    clippy::unwrap_used,
+    clippy::unwrap_in_result,
+    clippy::panic_in_result_fn,
+    clippy::indexing_slicing,
+    clippy::arithmetic_side_effects,
+    reason = "Standard repository test boilerplate"
+)]
+mod tests {
+    use super::*;
+    use ctb_formats_dcdata::syntax::{
+        CharTarget, DcRole, DcSyntaxRule, SyntaxPattern,
+        default_syntax_resolver,
+    };
+
+    struct PermissiveFloatResolver;
+
+    impl SyntaxRuleResolver for PermissiveFloatResolver {
+        fn resolve_rule(&self, target: &CharTarget) -> Option<&DcSyntaxRule> {
+            default_syntax_resolver().resolve_rule(target)
+        }
+
+        fn resolve_named_type(&self, name: &str) -> Option<&SyntaxPattern> {
+            default_syntax_resolver().resolve_named_type(name)
+        }
+
+        fn matches_script(&self, script_name: &str, token: u128) -> bool {
+            default_syntax_resolver().matches_script(script_name, token)
+        }
+
+        fn token_fills_role(&self, _token: u128, role: DcRole) -> bool {
+            role == DcRole::DeterministicWasmToken
+        }
+    }
+
+    #[crate::ctb_test]
+    fn test_frozen_v1_deterministic_wasm_allowlist_ignores_future_role_extensions()
+    -> Result<()> {
+        for short_id in 647u32..=1928u32 {
+            let gid = ctb_formats_dcdata::dc::DcChar::from_short(short_id)
+                .to_u128();
+            assert_eq!(
+                BootstrapKernelVersion::is_frozen_v1_deterministic_wasm_token(
+                    gid
+                ),
+                DcRole::DeterministicWasmToken.matches_canonical(gid),
+                "Frozen V1 allowlist must match current V1 DcRole::DeterministicWasmToken at Short Dc {short_id}"
+            );
+        }
+
+        let permissive = PermissiveFloatResolver;
+        // `i32.add` (`0x6A`) and `i32` (`0x7F`) are in frozen V1.
+        BootstrapKernelVersion::V1
+            .ensure_wasm_opcode_supported_with_resolver(
+                None,
+                0x6A,
+                Some(&permissive),
+            )?;
+        BootstrapKernelVersion::V1
+            .ensure_wasm_valtype_byte_supported_with_resolver(
+                0x7F,
+                Some(&permissive),
+            )?;
+
+        // `f32.add` (`0x92`) and `f32` (`0x7D`) must still be rejected by V1 even if a
+        // future or custom resolver reports `DcRole::DeterministicWasmToken == true`.
+        assert!(
+            BootstrapKernelVersion::V1
+                .ensure_wasm_opcode_supported_with_resolver(
+                    None,
+                    0x92,
+                    Some(&permissive),
+                )
+                .is_err()
+        );
+        assert!(
+            BootstrapKernelVersion::V1
+                .ensure_wasm_valtype_byte_supported_with_resolver(
+                    0x7D,
+                    Some(&permissive),
+                )
+                .is_err()
+        );
+        Ok(())
+    }
+}
