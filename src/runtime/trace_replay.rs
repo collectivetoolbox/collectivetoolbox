@@ -86,17 +86,34 @@ impl ExecutionContext {
                 &recorded_trace.effective_config_bytes,
             )
             .ok();
-        if let Some(adm) = &self.supervisor_admission {
-            if initial_limits_override.is_none()
-                && session.total_instructions_executed() == 0
-            {
-                session.set_resource_limits(adm.compiled_limits);
-            }
-        } else if let Some(rec_limits) = decoded_limits
-            && initial_limits_override.is_none()
+        if initial_limits_override.is_none()
             && session.total_instructions_executed() == 0
         {
-            session.set_resource_limits(rec_limits);
+            if let Some(rec_limits) = decoded_limits {
+                if recorded_trace.accounting_version
+                    == WASM_V2_BYTECODE_ACCOUNTING_VERSION
+                    && session.used_native_substitute()
+                {
+                    let raw_wasm = session
+                        .materialize_raw_wasm_bytes()?
+                        .context(
+                            "Cannot replay V2 accounting_version trace on a native-substitute session without raw or lazy-compiled WASM bytes",
+                        )?;
+                    let pin_id = session.most_recent_node_id();
+                    *session =
+                        DcWasmSession::from_wasm_bytes_with_limits_and_backend(
+                            &raw_wasm,
+                            input,
+                            pin_id,
+                            rec_limits,
+                            ctb_formats_dcstring::converters::wasm::DcWasmExecutionBackend::ForceTinyWasm,
+                        )?;
+                } else {
+                    session.set_resource_limits(rec_limits);
+                }
+            } else if let Some(adm) = &self.supervisor_admission {
+                session.set_resource_limits(adm.compiled_limits);
+            }
         }
         // Reason for fallback: fallback to session's active limits only if a legacy/synthetic trace omitted canonical config bytes.
         let fallback_limits = initial_limits_override.unwrap_or_else(|| {

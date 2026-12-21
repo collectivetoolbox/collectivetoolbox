@@ -322,31 +322,20 @@ impl ExecutionContext {
         cumulative_trace_bytes: usize,
         interrupted_op_info: Option<(u64, u64)>,
     ) -> WasmExecutionTrace {
-        // Reason for fallback: when supervisor admission was not configured or failed before admission, trace metadata reports the caller's fallback_limits.
-        let effective_limits = self
-            .supervisor_admission
-            .as_ref()
-            .map_or(fallback_limits, |adm| adm.compiled_limits);
-        let (
-            supervisor_revision_node_id,
-            dependency_snapshot_node_ids,
-            accounting_version,
-            effective_config_bytes,
-        ) = if let Some(adm) = &self.supervisor_admission {
-            (
-                Some(adm.supervisor_revision_node_id),
-                adm.dependency_snapshot_node_ids.clone(),
-                adm.accounting_version,
-                adm.effective_config_bytes.clone(),
-            )
-        } else {
-            (
-                None,
-                Vec::new(),
-                effective_limits.accounting_version,
-                effective_limits.encode_canonical_config_bytes(),
-            )
-        };
+        // Reason for fallback: when build_trace runs before a DcWasmSession is constructed, inner limits come from fallback_limits.
+        let inner_limits =
+            session.map_or(fallback_limits, DcWasmSession::resource_limits);
+        let (supervisor_revision_node_id, dependency_snapshot_node_ids) =
+            if let Some(adm) = &self.supervisor_admission {
+                (
+                    Some(adm.supervisor_revision_node_id),
+                    adm.dependency_snapshot_node_ids.clone(),
+                )
+            } else {
+                (None, Vec::new())
+            };
+        let accounting_version = inner_limits.accounting_version;
+        let effective_config_bytes = inner_limits.encode_canonical_config_bytes();
         let (last_interrupted_op_ordinal, last_interrupted_op_required_cost) =
             if let Some((ord, cost)) = interrupted_op_info {
                 (Some(ord), Some(cost))
@@ -747,6 +736,59 @@ impl ExecutionContext {
                             session.increase_compute_quota(
                                 self.compute_quota_grant.max(1),
                             );
+                            while let Some(cur_outer_limit) = outer_limit
+                                && session.total_instructions_executed()
+                                    > cur_outer_limit
+                            {
+                                let o_decision = self.request_quota_permission(
+                                    QuotaLayer::OuterSupervisor,
+                                );
+                                let push_res = self.push_trace_event_bounded(
+                                    &mut events,
+                                    &mut cumulative_trace_bytes,
+                                    max_trace_bytes,
+                                    logical_step,
+                                    WasmTraceEvent::ResourceInterruption {
+                                        after_logical_steps: logical_step,
+                                        interruption: Some(
+                                            WasmResourceInterruption::ComputeQuotaExhausted {
+                                                limit: cur_outer_limit,
+                                            },
+                                        ),
+                                        decision: o_decision,
+                                        quota_layer: Some(
+                                            QuotaLayer::OuterSupervisor,
+                                        ),
+                                        granted_units: (o_decision
+                                            == PermissionDecision::Allow)
+                                            .then_some(
+                                                self.compute_quota_grant.max(1),
+                                            ),
+                                    },
+                                );
+                                if push_res.is_ok()
+                                    && o_decision == PermissionDecision::Allow
+                                {
+                                    outer_limit = Some(
+                                        cur_outer_limit.saturating_add(
+                                            self.compute_quota_grant.max(1),
+                                        ),
+                                    );
+                                } else {
+                                    return Ok(self.build_trace(
+                                        Some(session),
+                                        fallback_limits,
+                                        WasmExecutionResult {
+                                            output: DcMstring::new(),
+                                            frames,
+                                            broke_out_early: true,
+                                        },
+                                        events,
+                                        cumulative_trace_bytes,
+                                        last_interrupted_op,
+                                    ));
+                                }
+                            }
                             continue;
                         }
                         return Ok(self.build_trace(
@@ -780,7 +822,7 @@ impl ExecutionContext {
             {
                 let decision = self
                     .request_quota_permission(QuotaLayer::OuterSupervisor);
-                let _ = self.push_trace_event_bounded(
+                let push_res = self.push_trace_event_bounded(
                     &mut events,
                     &mut cumulative_trace_bytes,
                     max_trace_bytes,
@@ -798,7 +840,7 @@ impl ExecutionContext {
                             .then_some(self.compute_quota_grant.max(1)),
                     },
                 );
-                if decision == PermissionDecision::Allow {
+                if push_res.is_ok() && decision == PermissionDecision::Allow {
                     outer_limit = Some(
                         cur_outer_limit
                             .saturating_add(self.compute_quota_grant.max(1)),
@@ -937,9 +979,10 @@ impl ExecutionContext {
                                     .downcast_ref::<WasmResourceInterruption>()
                                     .cloned()
                                 {
-                                    let q_decision = self.request_permission(
-                                        &Privilege::ExcessiveCompute,
-                                    );
+                                    let q_decision = self
+                                        .request_quota_permission(
+                                            QuotaLayer::PinnedDocument,
+                                        );
                                     if self
                                         .push_trace_event_bounded(
                                             &mut events,
@@ -1157,26 +1200,39 @@ impl ExecutionContext {
             self.supervisor_admission = Some(default_adm.clone());
             default_adm
         };
-        let mut outer_compile_limits = self
-            .outer_supervisor_limits
-            .unwrap_or(adm.compiled_limits);
+        let orig_outer_limits = self.outer_supervisor_limits;
+        let mut outer_compile_limits =
+            orig_outer_limits.unwrap_or(adm.compiled_limits);
         let doc_limits = adm.compiled_limits;
+        let inline_pin_id =
+            SystemSupervisorAdmission::scan_first_pin_description(
+                ordinary_doc,
+                resolver,
+            )?
+            .map(|(_, id)| id);
+        let head_wm = resolver
+            .seed_graph()
+            .and_then(SeedGraphIndex::system_block_most_recent_node_id);
+        let admission_pin_id = inline_pin_id.or(head_wm);
         let mut compile_events = Vec::new();
         let mut compile_trace_bytes = 0usize;
 
-        let (wasm_doc, opt_pin_id) = loop {
+        let (wasm_doc, opt_pin_id, compile_consumed) = loop {
             // Compilation is metered strictly under QuotaLayer::OuterSupervisor so
             // HEAD compiler cost changes never shift inner PinnedDocument quota
             // ordinals or Dc 1951 prompt counts.
             let compile_quota =
                 SharedWasmTaskQuota::new(outer_compile_limits);
-            match adm.compile_dc_document_to_wasm_with_shared_quota(
+            match adm.compile_dc_document_at_pin_with_shared_quota(
                 ordinary_doc,
+                admission_pin_id,
                 resolver,
-                compile_quota,
+                compile_quota.clone(),
             ) {
                 Ok((wasm_doc, opt_pin_id)) => {
-                    break (wasm_doc, opt_pin_id);
+                    let consumed =
+                        compile_quota.snapshot()?.total_instructions_executed;
+                    break (wasm_doc, opt_pin_id, consumed);
                 }
                 Err(err) => {
                     if let Some(
@@ -1215,7 +1271,7 @@ impl ExecutionContext {
                             )
                             .is_err()
                         {
-                            return Ok(self.build_trace(
+                            let mut trace = self.build_trace(
                                 None,
                                 doc_limits,
                                 WasmExecutionResult {
@@ -1226,7 +1282,10 @@ impl ExecutionContext {
                                 compile_events,
                                 compile_trace_bytes,
                                 None,
-                            ));
+                            );
+                            trace.kernel_pin_most_recent_node_id =
+                                admission_pin_id;
+                            return Ok(trace);
                         }
                         if decision == PermissionDecision::Allow {
                             outer_compile_limits.max_instructions_per_step =
@@ -1237,7 +1296,7 @@ impl ExecutionContext {
                                     );
                             continue;
                         }
-                        return Ok(self.build_trace(
+                        let mut trace = self.build_trace(
                             None,
                             doc_limits,
                             WasmExecutionResult {
@@ -1248,11 +1307,13 @@ impl ExecutionContext {
                             compile_events,
                             compile_trace_bytes,
                             None,
-                        ));
+                        );
+                        trace.kernel_pin_most_recent_node_id = admission_pin_id;
+                        return Ok(trace);
                     }
                     if err.downcast_ref::<WasmResourceInterruption>().is_some()
                     {
-                        return Ok(self.handle_session_error_into_trace(
+                        let mut trace = self.handle_session_error_into_trace(
                             None,
                             doc_limits,
                             err,
@@ -1261,19 +1322,19 @@ impl ExecutionContext {
                             compile_events,
                             compile_trace_bytes,
                             None,
-                        ));
+                        );
+                        trace.kernel_pin_most_recent_node_id = admission_pin_id;
+                        return Ok(trace);
                     }
                     return Err(err);
                 }
             }
         };
 
-        let most_recent_id = opt_pin_id.or_else(|| {
-            resolver
-                .seed_graph()
-                .and_then(SeedGraphIndex::system_block_most_recent_node_id)
-        });
-        let exec_pinned = if let Some(pin_id) = opt_pin_id {
+        let most_recent_id = opt_pin_id.or(admission_pin_id);
+        let exec_pinned = if let Some(pin_id) = most_recent_id
+            && Some(pin_id) != head_wm
+        {
             if let Some(sg) = resolver.seed_graph()
                 && !sg.is_from_asset_bundle()
             {
@@ -1336,10 +1397,18 @@ impl ExecutionContext {
         if most_recent_id.is_some_and(|id| id < first_v3_pin) {
             exec_limits.accounting_version =
                 ctb_formats_dcstring::converters::wasm::WASM_V2_BYTECODE_ACCOUNTING_VERSION;
-            if self.outer_supervisor_limits.is_none() {
-                self.outer_supervisor_limits = Some(outer_compile_limits);
-            }
         }
+        let remaining_outer = outer_compile_limits
+            .with_max_instructions_per_step(
+                outer_compile_limits
+                    .max_instructions_per_step
+                    .saturating_sub(compile_consumed),
+            );
+        let enforce_outer = orig_outer_limits.is_some()
+            || most_recent_id
+                .zip(head_wm)
+                .is_some_and(|(pin, head)| pin < head)
+            || most_recent_id.is_some_and(|id| id < first_v3_pin);
 
         // Inner PinnedDocument session starts cleanly with 0 pre-consumed units.
         let exec_shared_quota = SharedWasmTaskQuota::new(exec_limits);
@@ -1355,7 +1424,7 @@ impl ExecutionContext {
             Ok(s) => s,
             Err(err) => {
                 if err.downcast_ref::<WasmResourceInterruption>().is_some() {
-                    return Ok(self.handle_session_error_into_trace(
+                    let mut trace = self.handle_session_error_into_trace(
                         None,
                         exec_limits,
                         err,
@@ -1364,18 +1433,24 @@ impl ExecutionContext {
                         compile_events,
                         compile_trace_bytes,
                         None,
-                    ));
+                    );
+                    trace.kernel_pin_most_recent_node_id = most_recent_id;
+                    return Ok(trace);
                 }
                 return Err(err);
             }
         };
 
-        let mut trace = self
-            .execute_wasm_session_default_with_resolver_and_trace(
-                &mut session,
-                input,
-                exec_res,
-            )?;
+        if enforce_outer {
+            self.outer_supervisor_limits = Some(remaining_outer);
+        }
+        let run_res = self.execute_wasm_session_default_with_resolver_and_trace(
+            &mut session,
+            input,
+            exec_res,
+        );
+        self.outer_supervisor_limits = orig_outer_limits;
+        let mut trace = run_res?;
         if !compile_events.is_empty() {
             compile_events.extend(trace.events);
             trace.events = compile_events;
@@ -1408,13 +1483,25 @@ impl ExecutionContext {
             self.supervisor_admission = Some(default_adm.clone());
             default_adm
         };
-        let inline_pin_id = SystemSupervisorAdmission::scan_first_pin_description(
-            ordinary_doc,
-            resolver,
-        )?
-        .map(|(_, id)| id);
-        let compile_pin_id = inline_pin_id.or(log.kernel_pin_most_recent_node_id);
-        let compile_pinned = if let Some(pin_id) = compile_pin_id {
+        let recorded_limits =
+            DcWasmResourceLimits::decode_canonical_config_bytes(
+                &log.effective_config_bytes,
+            )?;
+        let inline_pin_id =
+            SystemSupervisorAdmission::scan_first_pin_description(
+                ordinary_doc,
+                resolver,
+            )?
+            .map(|(_, id)| id);
+        let head_wm = resolver
+            .seed_graph()
+            .and_then(SeedGraphIndex::system_block_most_recent_node_id);
+        let compile_pin_id = inline_pin_id
+            .or(log.kernel_pin_most_recent_node_id)
+            .or(head_wm);
+        let compile_pinned = if let Some(pin_id) = compile_pin_id
+            && Some(pin_id) != head_wm
+        {
             if let Some(sg) = resolver.seed_graph()
                 && !sg.is_from_asset_bundle()
             {
@@ -1445,69 +1532,126 @@ impl ExecutionContext {
             } else {
                 resolver
             };
-        // If the document itself has no inline Dc 641 pin but the replay log
-        // recorded Dc 1946, prepend Dc 641 l<pin> so in-graph compilation uses
-        // the exact recorded snapshot rather than current HEAD.
-        let pinned_doc_holder = if inline_pin_id.is_none()
-            && let Some(pin_id) = log.kernel_pin_most_recent_node_id
-        {
-            let mut d = DcMstring::new();
-            d.push_char(dc::DC_GLOBAL_GRAPH_SYSTEM_BLOCK_MOST_RECENT_NODE_ID);
-            d.push_char(DcChar::from_u128(pin_id));
-            for chunk in ordinary_doc.chunks() {
-                d.push_chunk(&chunk)?;
-            }
-            Some(d)
-        } else {
-            None
-        };
-        let compile_doc: &DcMstr = match pinned_doc_holder {
-            Some(ref d) => d.as_mstr(),
-            None => ordinary_doc,
-        };
 
-        let mut outer_compile_limits = self
-            .outer_supervisor_limits
-            .unwrap_or(adm.compiled_limits);
-        let (wasm_doc, opt_pin_id) = loop {
-            let compile_quota = ctb_formats_dcstring::converters::wasm::SharedWasmTaskQuota::new(outer_compile_limits);
-            match adm.compile_dc_document_to_wasm_with_shared_quota(
-                compile_doc,
+        let orig_outer_limits = self.outer_supervisor_limits;
+        let mut outer_compile_limits =
+            orig_outer_limits.unwrap_or(adm.compiled_limits);
+        let mut compile_events = Vec::new();
+        let mut compile_trace_bytes = 0usize;
+
+        let (wasm_doc, opt_pin_id, compile_consumed) = loop {
+            let compile_quota = ctb_formats_dcstring::converters::wasm::SharedWasmTaskQuota::new(
+                outer_compile_limits,
+            );
+            match adm.compile_dc_document_at_pin_with_shared_quota(
+                ordinary_doc,
+                compile_pin_id,
                 compile_res,
-                compile_quota,
+                compile_quota.clone(),
             ) {
-                Ok(ok) => break ok,
+                Ok((wasm_doc, opt_pin_id)) => {
+                    let consumed =
+                        compile_quota.snapshot()?.total_instructions_executed;
+                    break (wasm_doc, opt_pin_id, consumed);
+                }
                 Err(err) => {
-                    if err
-                        .downcast_ref::<WasmResourceInterruption>()
-                        .is_some_and(|i| {
-                            matches!(
-                                i,
-                                WasmResourceInterruption::ComputeQuotaExhausted { .. }
-                            )
-                        })
-                        && self.request_quota_permission(
-                            QuotaLayer::OuterSupervisor,
-                        ) == PermissionDecision::Allow
+                    if let Some(
+                        WasmResourceInterruption::ComputeQuotaExhausted {
+                            limit,
+                        },
+                    ) =
+                        err.downcast_ref::<WasmResourceInterruption>().cloned()
                     {
-                        outer_compile_limits.max_instructions_per_step =
-                            outer_compile_limits
-                                .max_instructions_per_step
-                                .saturating_add(self.compute_quota_grant.max(1));
-                        continue;
+                        let decision = self.request_quota_permission(
+                            QuotaLayer::OuterSupervisor,
+                        );
+                        if self
+                            .push_trace_event_bounded(
+                                &mut compile_events,
+                                &mut compile_trace_bytes,
+                                recorded_limits.max_trace_bytes,
+                                0,
+                                WasmTraceEvent::ResourceInterruption {
+                                    after_logical_steps: 0,
+                                    interruption: Some(
+                                        WasmResourceInterruption::ComputeQuotaExhausted {
+                                            limit,
+                                        },
+                                    ),
+                                    decision,
+                                    quota_layer: Some(
+                                        QuotaLayer::OuterSupervisor,
+                                    ),
+                                    granted_units: (decision
+                                        == PermissionDecision::Allow)
+                                        .then_some(
+                                            self.compute_quota_grant.max(1),
+                                        ),
+                                },
+                            )
+                            .is_err()
+                        {
+                            let mut trace = self.build_trace(
+                                None,
+                                recorded_limits,
+                                WasmExecutionResult {
+                                    output: DcMstring::new(),
+                                    frames: Vec::new(),
+                                    broke_out_early: true,
+                                },
+                                compile_events,
+                                compile_trace_bytes,
+                                None,
+                            );
+                            trace.kernel_pin_most_recent_node_id =
+                                compile_pin_id;
+                            return Ok(trace);
+                        }
+                        if decision == PermissionDecision::Allow {
+                            outer_compile_limits.max_instructions_per_step =
+                                outer_compile_limits
+                                    .max_instructions_per_step
+                                    .saturating_add(
+                                        self.compute_quota_grant.max(1),
+                                    );
+                            continue;
+                        }
+                        let mut trace = self.build_trace(
+                            None,
+                            recorded_limits,
+                            WasmExecutionResult {
+                                output: DcMstring::new(),
+                                frames: Vec::new(),
+                                broke_out_early: true,
+                            },
+                            compile_events,
+                            compile_trace_bytes,
+                            None,
+                        );
+                        trace.kernel_pin_most_recent_node_id = compile_pin_id;
+                        return Ok(trace);
+                    }
+                    if err.downcast_ref::<WasmResourceInterruption>().is_some()
+                    {
+                        let mut trace = self.handle_session_error_into_trace(
+                            None,
+                            recorded_limits,
+                            err,
+                            0,
+                            Vec::new(),
+                            compile_events,
+                            compile_trace_bytes,
+                            None,
+                        );
+                        trace.kernel_pin_most_recent_node_id = compile_pin_id;
+                        return Ok(trace);
                     }
                     return Err(err);
                 }
             }
         };
 
-        let most_recent_id = opt_pin_id
-            .or(log.kernel_pin_most_recent_node_id)
-            .or_else(|| {
-                resolver
-                    .seed_graph()
-                    .and_then(SeedGraphIndex::system_block_most_recent_node_id)
-            });
+        let most_recent_id = opt_pin_id.or(compile_pin_id);
         let exec_res: &dyn ctb_formats_dcstring::SyntaxRuleResolver =
             if let Some(ref pinned) = compile_pinned {
                 pinned.as_ref()
@@ -1533,10 +1677,6 @@ impl ExecutionContext {
             } else {
                 resolver
             };
-        let recorded_limits =
-            DcWasmResourceLimits::decode_canonical_config_bytes(
-                &log.effective_config_bytes,
-            )?;
         let mut session = DcWasmSession::from_dc_wasm_with_limits(
             &wasm_doc,
             &log.initial_input,
@@ -1544,7 +1684,39 @@ impl ExecutionContext {
             wasm_asm_res,
             recorded_limits,
         )?;
-        self.replay_wasm_session_from_log(&mut session, log, Some(exec_res))
+        let remaining_outer = outer_compile_limits
+            .with_max_instructions_per_step(
+                outer_compile_limits
+                    .max_instructions_per_step
+                    .saturating_sub(compile_consumed),
+            );
+        let enforce_outer = orig_outer_limits.is_some()
+            || most_recent_id
+                .zip(head_wm)
+                .is_some_and(|(pin, head)| pin < head)
+            || recorded_limits.accounting_version
+                != adm.compiled_limits.accounting_version
+            || recorded_limits.max_instructions_per_step
+                > remaining_outer.max_instructions_per_step;
+        if enforce_outer {
+            self.outer_supervisor_limits = Some(remaining_outer);
+        }
+        let replay_res = self.replay_wasm_session_from_log(
+            &mut session,
+            log,
+            Some(exec_res),
+        );
+        self.outer_supervisor_limits = orig_outer_limits;
+        let mut trace = replay_res?;
+        if !compile_events.is_empty() {
+            compile_events.extend(trace.events);
+            trace.events = compile_events;
+            trace.cumulative_trace_bytes = trace
+                .cumulative_trace_bytes
+                .saturating_add(compile_trace_bytes);
+        }
+        trace.kernel_pin_most_recent_node_id = most_recent_id;
+        Ok(trace)
     }
 
     /// Verifies that an ordinary Dc-WASM document does not attempt to elevate to System

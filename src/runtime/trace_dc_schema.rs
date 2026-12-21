@@ -483,6 +483,13 @@ impl WasmReplayLog {
                     quota_layer,
                     granted_units,
                 } => {
+                    if *quota_layer == Some(QuotaLayer::OuterSupervisor) {
+                        // Outer-supervisor quota grants and terminations are
+                        // governed by the host's live outer policy during
+                        // replay, never serialized into inner `Dc 1951` or
+                        // `Dc 1952` replay entries.
+                        continue;
+                    }
                     if interruption.is_none() {
                         let step_u64 = u64::try_from(*after_logical_steps)
                             .context("Logical step count exceeds u64")?;
@@ -497,12 +504,6 @@ impl WasmReplayLog {
                         Some(WasmResourceInterruption::ComputeQuotaExhausted { .. })
                     ) && *decision == PermissionDecision::Allow
                     {
-                        if *quota_layer == Some(QuotaLayer::OuterSupervisor) {
-                            // Outer-supervisor quota grants are governed by the
-                            // host's live outer policy during replay, not
-                            // consumed from inner `Dc 1951` entries.
-                            continue;
-                        }
                         // Reason for fallback: callers constructing synthetic
                         // traces without per-event `granted_units` fall back to
                         // the scalar `compute_quota_grant` parameter.
@@ -1055,57 +1056,6 @@ impl ExecutionContext {
             let step_outcome = match session.step() {
                 Ok(outcome) => outcome,
                 Err(err) => {
-                    while let Some(cur_outer_limit) = outer_limit
-                        && session.total_instructions_executed()
-                            > cur_outer_limit
-                    {
-                        let decision = self.request_quota_permission(
-                            QuotaLayer::OuterSupervisor,
-                        );
-                        if decision == PermissionDecision::Allow {
-                            outer_limit = Some(
-                                cur_outer_limit.saturating_add(
-                                    self.compute_quota_grant.max(1),
-                                ),
-                            );
-                        } else {
-                            let _ = self.push_trace_event_bounded(
-                                &mut events,
-                                &mut cumulative_trace_bytes,
-                                max_trace_bytes,
-                                logical_step,
-                                WasmTraceEvent::ResourceInterruption {
-                                    after_logical_steps: logical_step,
-                                    interruption: Some(
-                                        WasmResourceInterruption::ComputeQuotaExhausted {
-                                            limit: cur_outer_limit,
-                                        },
-                                    ),
-                                    decision,
-                                    quota_layer: Some(
-                                        QuotaLayer::OuterSupervisor,
-                                    ),
-                                    granted_units: None,
-                                },
-                            );
-                            return Ok(finish_full(
-                                self.build_trace(
-                                    Some(session),
-                                    recorded_limits,
-                                    WasmExecutionResult {
-                                        output: DcMstring::new(),
-                                        frames,
-                                        broke_out_early: true,
-                                    },
-                                    events,
-                                    cumulative_trace_bytes,
-                                    last_interrupted_op,
-                                ),
-                                resp_idx,
-                                logical_step,
-                            ));
-                        }
-                    }
                     if let Some(
                         WasmResourceInterruption::ComputeQuotaExhausted {
                             limit,
@@ -1209,6 +1159,66 @@ impl ExecutionContext {
                                 }
                                 session
                                     .increase_compute_quota((*grant).max(1));
+                                while let Some(cur_outer_limit) = outer_limit
+                                    && session.total_instructions_executed()
+                                        > cur_outer_limit
+                                {
+                                    let decision = self
+                                        .request_quota_permission(
+                                            QuotaLayer::OuterSupervisor,
+                                        );
+                                    let push_res = self
+                                        .push_trace_event_bounded(
+                                            &mut events,
+                                            &mut cumulative_trace_bytes,
+                                            max_trace_bytes,
+                                            logical_step,
+                                            WasmTraceEvent::ResourceInterruption {
+                                                after_logical_steps: logical_step,
+                                                interruption: Some(
+                                                    WasmResourceInterruption::ComputeQuotaExhausted {
+                                                        limit: cur_outer_limit,
+                                                    },
+                                                ),
+                                                decision,
+                                                quota_layer: Some(
+                                                    QuotaLayer::OuterSupervisor,
+                                                ),
+                                                granted_units: (decision
+                                                    == PermissionDecision::Allow)
+                                                    .then_some(
+                                                        self.compute_quota_grant
+                                                            .max(1),
+                                                    ),
+                                            },
+                                        );
+                                    if push_res.is_ok()
+                                        && decision == PermissionDecision::Allow
+                                    {
+                                        outer_limit = Some(
+                                            cur_outer_limit.saturating_add(
+                                                self.compute_quota_grant.max(1),
+                                            ),
+                                        );
+                                    } else {
+                                        return Ok(finish_full(
+                                            self.build_trace(
+                                                Some(session),
+                                                recorded_limits,
+                                                WasmExecutionResult {
+                                                    output: DcMstring::new(),
+                                                    frames,
+                                                    broke_out_early: true,
+                                                },
+                                                events,
+                                                cumulative_trace_bytes,
+                                                last_interrupted_op,
+                                            ),
+                                            resp_idx,
+                                            logical_step,
+                                        ));
+                                    }
+                                }
                                 continue;
                             }
                             Some(
@@ -1290,29 +1300,30 @@ impl ExecutionContext {
             {
                 let decision = self
                     .request_quota_permission(QuotaLayer::OuterSupervisor);
-                if decision == PermissionDecision::Allow {
+                let push_res = self.push_trace_event_bounded(
+                    &mut events,
+                    &mut cumulative_trace_bytes,
+                    max_trace_bytes,
+                    logical_step,
+                    WasmTraceEvent::ResourceInterruption {
+                        after_logical_steps: logical_step,
+                        interruption: Some(
+                            WasmResourceInterruption::ComputeQuotaExhausted {
+                                limit: cur_outer_limit,
+                            },
+                        ),
+                        decision,
+                        quota_layer: Some(QuotaLayer::OuterSupervisor),
+                        granted_units: (decision == PermissionDecision::Allow)
+                            .then_some(self.compute_quota_grant.max(1)),
+                    },
+                );
+                if push_res.is_ok() && decision == PermissionDecision::Allow {
                     outer_limit = Some(
                         cur_outer_limit
                             .saturating_add(self.compute_quota_grant.max(1)),
                     );
                 } else {
-                    let _ = self.push_trace_event_bounded(
-                        &mut events,
-                        &mut cumulative_trace_bytes,
-                        max_trace_bytes,
-                        logical_step,
-                        WasmTraceEvent::ResourceInterruption {
-                            after_logical_steps: logical_step,
-                            interruption: Some(
-                                WasmResourceInterruption::ComputeQuotaExhausted {
-                                    limit: cur_outer_limit,
-                                },
-                            ),
-                            decision,
-                            quota_layer: Some(QuotaLayer::OuterSupervisor),
-                            granted_units: None,
-                        },
-                    );
                     return Ok(finish_full(
                         self.build_trace(
                             Some(session),
@@ -1496,61 +1507,12 @@ impl ExecutionContext {
                                     ) = err
                                         .downcast_ref::<WasmResourceInterruption>()
                                         .cloned()
-                                        && let Some(
-                                            WasmReplayHostResponse::ComputeQuotaGrant(
-                                                grant,
-                                            ),
-                                        ) = log.host_responses.get(resp_idx)
                                     {
-                                        resp_idx = resp_idx.saturating_add(1);
-                                        let exceeded_override = match log
-                                            .host_responses
-                                            .get(resp_idx)
+                                        if max_host_responses
+                                            .is_some_and(|max_r| resp_idx >= max_r)
                                         {
-                                            Some(WasmReplayHostResponse::InterruptionTermination(d)) => Some(*d),
-                                            _ => None,
-                                        };
-                                        if self
-                                            .push_trace_event_bounded_with_decision(
-                                                &mut events,
-                                                &mut cumulative_trace_bytes,
-                                                max_trace_bytes,
-                                                logical_step,
-                                                WasmTraceEvent::ResourceInterruption {
-                                                    after_logical_steps: logical_step,
-                                                    interruption: Some(
-                                                        WasmResourceInterruption::ComputeQuotaExhausted {
-                                                            limit,
-                                                        },
-                                                    ),
-                                                    decision: PermissionDecision::Allow,
-                                                    quota_layer: Some(
-                                                        QuotaLayer::PinnedDocument,
-                                                    ),
-                                                    granted_units: Some(
-                                                        (*grant).max(1),
-                                                    ),
-                                                },
-                                                exceeded_override,
-                                            )
-                                            .is_err()
-                                        {
-                                            if exceeded_override.is_some() {
-                                                resp_idx =
-                                                    resp_idx.saturating_add(1);
-                                            }
-                                            if !is_bounded_prefix {
-                                                ensure!(
-                                                    resp_idx
-                                                        == log.host_responses.len(),
-                                                    "Replay terminated on TraceBufferBudgetExceeded with {} unconsumed host response(s)",
-                                                    log.host_responses
-                                                        .len()
-                                                        .saturating_sub(resp_idx)
-                                                );
-                                            }
-                                            return Ok(finish_full(
-                                                self.build_trace(
+                                            return Ok(WasmPrefixReplayOutcome {
+                                                trace: self.build_trace(
                                                     Some(session),
                                                     recorded_limits,
                                                     WasmExecutionResult {
@@ -1562,14 +1524,147 @@ impl ExecutionContext {
                                                     cumulative_trace_bytes,
                                                     last_interrupted_op,
                                                 ),
-                                                resp_idx,
-                                                logical_step,
-                                            ));
+                                                consumed_host_responses: resp_idx,
+                                                completed_logical_steps: logical_step,
+                                                paused_for_live_divergence: true,
+                                                pending_capability_request: Some(req_dc),
+                                            });
                                         }
-                                        session.increase_compute_quota(
-                                            (*grant).max(1),
-                                        );
-                                        continue;
+                                        match log.host_responses.get(resp_idx) {
+                                            Some(
+                                                WasmReplayHostResponse::ComputeQuotaGrant(
+                                                    grant,
+                                                ),
+                                            ) => {
+                                                resp_idx = resp_idx.saturating_add(1);
+                                                let exceeded_override = match log
+                                                    .host_responses
+                                                    .get(resp_idx)
+                                                {
+                                                    Some(WasmReplayHostResponse::InterruptionTermination(d)) => Some(*d),
+                                                    _ => None,
+                                                };
+                                                if self
+                                                    .push_trace_event_bounded_with_decision(
+                                                        &mut events,
+                                                        &mut cumulative_trace_bytes,
+                                                        max_trace_bytes,
+                                                        logical_step,
+                                                        WasmTraceEvent::ResourceInterruption {
+                                                            after_logical_steps: logical_step,
+                                                            interruption: Some(
+                                                                WasmResourceInterruption::ComputeQuotaExhausted {
+                                                                    limit,
+                                                                },
+                                                            ),
+                                                            decision: PermissionDecision::Allow,
+                                                            quota_layer: Some(
+                                                                QuotaLayer::PinnedDocument,
+                                                            ),
+                                                            granted_units: Some(
+                                                                (*grant).max(1),
+                                                            ),
+                                                        },
+                                                        exceeded_override,
+                                                    )
+                                                    .is_err()
+                                                {
+                                                    if exceeded_override.is_some() {
+                                                        resp_idx =
+                                                            resp_idx.saturating_add(1);
+                                                    }
+                                                    if !is_bounded_prefix {
+                                                        ensure!(
+                                                            resp_idx
+                                                                == log.host_responses.len(),
+                                                            "Replay terminated on TraceBufferBudgetExceeded with {} unconsumed host response(s)",
+                                                            log.host_responses
+                                                                .len()
+                                                                .saturating_sub(resp_idx)
+                                                        );
+                                                    }
+                                                    return Ok(finish_full(
+                                                        self.build_trace(
+                                                            Some(session),
+                                                            recorded_limits,
+                                                            WasmExecutionResult {
+                                                                output: DcMstring::new(),
+                                                                frames,
+                                                                broke_out_early: true,
+                                                            },
+                                                            events,
+                                                            cumulative_trace_bytes,
+                                                            last_interrupted_op,
+                                                        ),
+                                                        resp_idx,
+                                                        logical_step,
+                                                    ));
+                                                }
+                                                session.increase_compute_quota(
+                                                    (*grant).max(1),
+                                                );
+                                                continue;
+                                            }
+                                            Some(
+                                                WasmReplayHostResponse::InterruptionTermination(
+                                                    decision,
+                                                ),
+                                            ) => {
+                                                resp_idx = resp_idx.saturating_add(1);
+                                                let _ = self
+                                                    .push_trace_event_bounded_with_decision(
+                                                        &mut events,
+                                                        &mut cumulative_trace_bytes,
+                                                        max_trace_bytes,
+                                                        logical_step,
+                                                        WasmTraceEvent::ResourceInterruption {
+                                                            after_logical_steps: logical_step,
+                                                            interruption: Some(
+                                                                WasmResourceInterruption::ComputeQuotaExhausted {
+                                                                    limit,
+                                                                },
+                                                            ),
+                                                            decision: *decision,
+                                                            quota_layer: Some(
+                                                                QuotaLayer::PinnedDocument,
+                                                            ),
+                                                            granted_units: None,
+                                                        },
+                                                        Some(*decision),
+                                                    );
+                                                if !is_bounded_prefix {
+                                                    ensure!(
+                                                        resp_idx
+                                                            == log.host_responses.len(),
+                                                        "Replay terminated on pure-capability ComputeQuotaExhausted with {} unconsumed host response(s)",
+                                                        log.host_responses
+                                                            .len()
+                                                            .saturating_sub(resp_idx)
+                                                    );
+                                                }
+                                                return Ok(finish_full(
+                                                    self.build_trace(
+                                                        Some(session),
+                                                        recorded_limits,
+                                                        WasmExecutionResult {
+                                                            output: DcMstring::new(),
+                                                            frames,
+                                                            broke_out_early: true,
+                                                        },
+                                                        events,
+                                                        cumulative_trace_bytes,
+                                                        last_interrupted_op,
+                                                    ),
+                                                    resp_idx,
+                                                    logical_step,
+                                                ));
+                                            }
+                                            other => {
+                                                bail!(
+                                                    "Replay pure-graph capability hit ComputeQuotaExhausted {{ limit: {limit} }} at logical step {logical_step}, expected ComputeQuotaGrant or InterruptionTermination, found {other:?}"
+                                                );
+                                            }
+                                        }
                                     }
                                     if err
                                         .downcast_ref::<WasmResourceInterruption>()

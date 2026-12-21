@@ -658,10 +658,9 @@ impl SystemSupervisorAdmission {
         Self::admit_execution_kernel(limits, watchdog)
     }
 
-    /// Compiles an arbitrary executable Dc document `doc` into a `Dc 1927`..`Dc 1928` Dc-WASM
+    /// Compiles an ordinary Dc document `doc` into a `Dc 1927`..`Dc 1928` Dc-WASM
     /// program by evaluating `[Dc 1938 <pin_description> [Dc 2608 <quoted_doc>]]` (or unpinned
-    /// `[Dc 2608 <quoted_doc>]`) under `shared_quota`, ensuring compilation runs under the
-    /// exact same resource quotas as target execution.
+    /// `[Dc 2608 <quoted_doc>]`) under `shared_quota`.
     ///
     /// # Errors
     /// Returns an error if `doc` attempts privilege elevation, fails pin/converter resolution,
@@ -672,13 +671,45 @@ impl SystemSupervisorAdmission {
         resolver: &dyn ctb_formats_dcstring::SyntaxRuleResolver,
         shared_quota: ctb_formats_dcstring::converters::wasm::SharedWasmTaskQuota,
     ) -> Result<(DcMstring, Option<u128>)> {
+        self.compile_dc_document_at_pin_with_shared_quota(
+            doc,
+            None,
+            resolver,
+            shared_quota,
+        )
+    }
+
+    /// Compiles an ordinary Dc document `doc` at an optional outer admission/replay snapshot
+    /// `target_pin_id` (`Dc 1946` / `HEAD` watermark) without mutating `doc`'s token stream.
+    ///
+    /// When `doc` carries no inline `Dc 641` pin and `target_pin_id` is `Some(pin_id)`,
+    /// compilation wraps the request in an outer `[Dc 1938, Dc 641, l<pin_id>, ...]` envelope.
+    ///
+    /// # Errors
+    /// Returns an error if `doc` attempts privilege elevation, violates monotonic pin narrowing
+    /// (`inline_pin > target_pin_id`), fails compilation, or exhausts `shared_quota`.
+    pub fn compile_dc_document_at_pin_with_shared_quota(
+        &self,
+        doc: &DcMstr,
+        target_pin_id: Option<u128>,
+        resolver: &dyn ctb_formats_dcstring::SyntaxRuleResolver,
+        shared_quota: ctb_formats_dcstring::converters::wasm::SharedWasmTaskQuota,
+    ) -> Result<(DcMstring, Option<u128>)> {
         use ctb_formats_dcstring::{
             DcExpressionEvaluator, SharedQuotaDcExpressionEvaluator,
         };
 
         Self::verify_ordinary_dc_document_cannot_elevate(doc, self.entry_dc)?;
         let opt_pin = Self::scan_first_pin_description(doc, resolver)?;
-        let pin_id = opt_pin.as_ref().map(|(_, id)| *id);
+        let inline_pin_id = opt_pin.as_ref().map(|(_, id)| *id);
+        if let (Some(inline_id), Some(outer_id)) = (inline_pin_id, target_pin_id)
+        {
+            ensure!(
+                inline_id <= outer_id,
+                "Document inline Dc 641 pin l{inline_id} exceeds outer Dc 1938/1946 kernel pin l{outer_id}"
+            );
+        }
+        let eff_pin_id = inline_pin_id.or(target_pin_id);
 
         let head_res = ctb_formats_dcstring::syntax::default_syntax_resolver();
         let head_wm = head_res
@@ -690,7 +721,7 @@ impl SystemSupervisorAdmission {
         if resolver
             .seed_graph()
             .is_some_and(SeedGraphIndex::is_pure_bundled_system_snapshot)
-            && (pin_id.is_some() || res_wm == head_wm)
+            && (eff_pin_id.is_some() || res_wm == head_wm)
             && let Some(sg) = head_res.seed_graph()
         {
             const COMPILE_DOCUMENT_WITH_NESTED_KERNEL_ID: u128 = 8_590_058_662;
@@ -718,17 +749,32 @@ impl SystemSupervisorAdmission {
                 })
             };
             if let Some(gid) = gid_opt {
-                let doc_chars: Vec<DcChar> =
+                let raw_doc_chars: Vec<DcChar> =
                     doc.to_dc_string()?.chars().collect();
+                let req_chars = if inline_pin_id.is_none()
+                    && let Some(pin_id) = eff_pin_id
+                {
+                    let mut wrapped =
+                        Vec::with_capacity(raw_doc_chars.len().saturating_add(3));
+                    wrapped.push(dc::DC_RESOLVE_TO_PIN);
+                    wrapped.push(
+                        dc::DC_GLOBAL_GRAPH_SYSTEM_BLOCK_MOST_RECENT_NODE_ID,
+                    );
+                    wrapped.push(DcChar::from_u128(pin_id));
+                    wrapped.extend(raw_doc_chars);
+                    wrapped
+                } else {
+                    raw_doc_chars
+                };
                 if let Some(compiled_doc) =
                     ctb_formats_dcstring::converters::wasm::run_graph_stager_dcs_routine_with_quota(
                         DcChar::from_u128(gid),
-                        &doc_chars,
+                        &req_chars,
                         head_res.as_ref(),
                         Some(shared_quota.clone()),
                     )?
                 {
-                    return Ok((compiled_doc, pin_id));
+                    return Ok((compiled_doc, eff_pin_id));
                 }
             }
         }
@@ -740,6 +786,11 @@ impl SystemSupervisorAdmission {
         if let Some((pin_tokens, _)) = opt_pin {
             dispatch_tokens.push(dc::DC_RESOLVE_TO_PIN);
             dispatch_tokens.extend(pin_tokens);
+        } else if let Some(pin_id) = eff_pin_id {
+            dispatch_tokens.push(dc::DC_RESOLVE_TO_PIN);
+            dispatch_tokens
+                .push(dc::DC_GLOBAL_GRAPH_SYSTEM_BLOCK_MOST_RECENT_NODE_ID);
+            dispatch_tokens.push(DcChar::from_u128(pin_id));
         }
         dispatch_tokens.push(dc::DC_CONVERT_DC_STRING_TO_WASM);
         dispatch_tokens.extend(quoted_doc);
@@ -763,7 +814,7 @@ impl SystemSupervisorAdmission {
             &ctb_formats_dcstring::DcProjectionPolicy::strict(),
             resolver,
         )?;
-        Ok((wasm_doc, pin_id))
+        Ok((wasm_doc, eff_pin_id))
     }
 }
 
