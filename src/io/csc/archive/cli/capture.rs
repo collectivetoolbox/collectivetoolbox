@@ -360,9 +360,9 @@ pub(super) fn capture_archive<W: ArchiveOutput>(
         }
     };
     let magic = if journal {
-        crate::journal::stream::JournalMagic::JournalV5
+        crate::journal::stream::JournalMagic::JournalV6
     } else {
-        crate::journal::stream::JournalMagic::ArchiveV2
+        crate::journal::stream::JournalMagic::ArchiveV3
     };
     let mut writer = if let Some(recovered) = recovered {
         recovered.resume_writer_with_policy(output, options.strict)?
@@ -1624,7 +1624,7 @@ mod tests {
         let mut writer = JournalWriter::new(
             File::create(&archive)?,
             &session,
-            crate::journal::stream::JournalMagic::ArchiveV2,
+            crate::journal::stream::JournalMagic::ArchiveV3,
         )?;
         let mut committed =
             FileEntity::from_vec(b"salvaged member payload".to_vec());

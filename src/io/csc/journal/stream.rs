@@ -56,10 +56,10 @@ pub(crate) fn ensure_clean_metadata(entity: &FileEntity) -> Result<()> {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum JournalMagic {
-    /// Journal v5 (`DcMixed2`) header magic.
-    JournalV5,
-    /// Archive v2 (`DcMixed2`) header magic.
-    ArchiveV2,
+    /// Journal v6 (`DcMixed3`) header magic.
+    JournalV6,
+    /// Archive v3 (`DcMixed3`) header magic.
+    ArchiveV3,
 }
 
 pub struct JournalWriter<W: Write> {
@@ -81,11 +81,10 @@ impl<W: Write> JournalWriter<W> {
         let mut header = DcMstring::new();
         header.push_system_graph_most_recent()?;
         session.encode_dc_mixed(&mut header)?;
-        header.validate_for_legacy_write()?;
         ctb_formats_dcstring::validate_dc_mixed_strict(&header)?;
         writer.write_all(match magic {
-            JournalMagic::JournalV5 => super::JOURNAL_MAGIC_V5,
-            JournalMagic::ArchiveV2 => ARCHIVE_MAGIC_V2,
+            JournalMagic::JournalV6 => super::JOURNAL_MAGIC_V6,
+            JournalMagic::ArchiveV3 => ARCHIVE_MAGIC_V3,
         })?;
         writer.write_all(header.as_bytes())?;
         Self::resume_output(writer, session, 0, false)
@@ -616,7 +615,7 @@ mod tests {
             &anyhow::anyhow!("capture failure"),
         );
         let mut encodings = Vec::new();
-        for magic in [JournalMagic::JournalV5, JournalMagic::ArchiveV2] {
+        for magic in [JournalMagic::JournalV6, JournalMagic::ArchiveV3] {
             let mut writer = JournalWriter::new(Vec::new(), &session, magic)?;
             writer.write_batch(std::slice::from_ref(&entity), |_| Ok(()))?;
             let mut payload = MemoryPayloadSource::new(b"body".to_vec())?;
@@ -655,17 +654,17 @@ mod tests {
             message: "warning".into(),
             timestamp_sec: 13,
         };
-        for profile in [JournalMagic::JournalV5, JournalMagic::ArchiveV2] {
+        for profile in [JournalMagic::JournalV6, JournalMagic::ArchiveV3] {
             let mut writer =
                 JournalWriter::new(ShortOutput(Vec::new()), &session, profile)?;
             let mut header = DcMstring::new();
             header.push_system_graph_most_recent()?;
             session.encode_dc_mixed(&mut header)?;
             let mut expected = match profile {
-                JournalMagic::JournalV5 => {
-                    super::super::JOURNAL_MAGIC_V5.to_vec()
+                JournalMagic::JournalV6 => {
+                    super::super::JOURNAL_MAGIC_V6.to_vec()
                 }
-                JournalMagic::ArchiveV2 => ARCHIVE_MAGIC_V2.to_vec(),
+                JournalMagic::ArchiveV3 => ARCHIVE_MAGIC_V3.to_vec(),
             };
             expected.extend_from_slice(header.as_bytes());
             let mut body = DcMstring::new();
@@ -720,7 +719,7 @@ mod tests {
                 mstr.chunks().next()
             else {
                 bail!(
-                    "Expected leading text chunk in journal/archive DcMixed2 stream"
+                    "Expected leading text chunk in journal/archive DcMixed3 stream"
                 );
             };
             let mut chars = first_text.chars();
@@ -753,7 +752,7 @@ mod tests {
         let mut writer = JournalWriter::new(
             Vec::new(),
             &session(),
-            JournalMagic::JournalV5,
+            JournalMagic::JournalV6,
         )?;
         let entity = FileEntity::from_vec(b"payload".to_vec());
         ensure!(
@@ -797,7 +796,7 @@ mod tests {
         let mut writer = JournalWriter::new(
             Vec::new(),
             &session(),
-            JournalMagic::ArchiveV2,
+            JournalMagic::ArchiveV3,
         )?;
         let checkpoint = writer.output_mut().len();
         let mut entity = FileEntity::from_vec(Vec::new());
@@ -841,7 +840,7 @@ mod tests {
         let mut writer = JournalWriter::new(
             Vec::new(),
             &session(),
-            JournalMagic::JournalV5,
+            JournalMagic::JournalV6,
         )?;
         let result =
             writer.complete(|_| bail!("injected completion sync failure"));
@@ -885,7 +884,7 @@ mod tests {
     #[crate::ctb_test]
     fn completed_profiles_refuse_all_writes_and_duplicate_completion()
     -> Result<()> {
-        for profile in [JournalMagic::JournalV5, JournalMagic::ArchiveV2] {
+        for profile in [JournalMagic::JournalV6, JournalMagic::ArchiveV3] {
             let mut writer =
                 JournalWriter::new(Vec::new(), &session(), profile)?;
             writer.complete(|_| Ok(()))?;

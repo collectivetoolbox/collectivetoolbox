@@ -208,10 +208,12 @@ pub fn convert_cscjournal_to_dcmstring_with_options(
         .get(..8)
         .context("Slice bounds invalid for journal magic")?;
 
-    let is_v4_or_newer = magic == JOURNAL_MAGIC_V5
+    let is_v4_or_newer = magic == JOURNAL_MAGIC_V6
+        || magic == JOURNAL_MAGIC_V5
         || magic == JOURNAL_MAGIC_V4
         || (magic.starts_with(b"CTBCSCJ")
             && magic.get(7).is_some_and(|&v| v >= 4))
+        || magic == ARCHIVE_MAGIC_V3
         || magic == ARCHIVE_MAGIC_V2
         || magic == ARCHIVE_MAGIC_V1;
 

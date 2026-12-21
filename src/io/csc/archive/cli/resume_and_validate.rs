@@ -42,7 +42,8 @@ pub(super) fn resume_archive_with_options(
     let mut magic = [0_u8; 8];
     file.seek(SeekFrom::Start(0))?;
     file.read_exact(&mut magic)?;
-    let is_journal = &magic == crate::journal::JOURNAL_MAGIC_V5
+    let is_journal = &magic == crate::journal::JOURNAL_MAGIC
+        || &magic == crate::journal::JOURNAL_MAGIC_V5
         || &magic == crate::journal::JOURNAL_MAGIC_V4
         || &magic == crate::journal::JOURNAL_MAGIC_V1
         || journal;

@@ -881,8 +881,11 @@ mod tests {
             .encode_dc_mixed(&mut document)?;
         let (dcmm1_bytes, _) =
             ctb_formats_dcstring::dc_mixed::dcmstring_to_dcmm1(&document)?;
+        let (dcmm2_bytes, _) =
+            ctb_formats_dcstring::dc_mixed::dcmstring_to_dcmm2(&document)?;
         for (magic, payload) in [
-            (JOURNAL_MAGIC_V5, document.as_bytes()),
+            (JOURNAL_MAGIC_V6, document.as_bytes()),
+            (JOURNAL_MAGIC_V5, dcmm2_bytes.as_slice()),
             (JOURNAL_MAGIC_V4, dcmm1_bytes.as_slice()),
         ] {
             let mut bytes = magic.to_vec();
@@ -1389,17 +1392,17 @@ mod tests {
             origin_platform: u32::from(current_platform()),
             environment: None,
         };
-        let v5_bytes = stream::JournalWriter::new(
+        let v6_bytes = stream::JournalWriter::new(
             Vec::new(),
             &session,
-            stream::JournalMagic::JournalV5,
+            stream::JournalMagic::JournalV6,
         )?
         .finish()?;
-        let v5_mstr = DcMstring::from_slice(
-            v5_bytes.get(8..).context("Missing v5 payload")?,
+        let v6_mstr = DcMstring::from_slice(
+            v6_bytes.get(8..).context("Missing v6 payload")?,
         )?;
         let (dcmm1_payload, _) =
-            ctb_formats_dcstring::dc_mixed::dcmstring_to_dcmm1(&v5_mstr)?;
+            ctb_formats_dcstring::dc_mixed::dcmstring_to_dcmm1(&v6_mstr)?;
         let mut v4_bytes = JOURNAL_MAGIC_V4.to_vec();
         v4_bytes.extend_from_slice(&dcmm1_payload);
         let v4_path = temp.path().join("legacy_v4.cscjournal");
@@ -1424,20 +1427,47 @@ mod tests {
             "Refused v4 journal must remain readable"
         );
 
+        // Legacy v5 (DcMixed2) journal must also be refused by open_for_resume without modifying disk bytes
+        let (dcmm2_payload, _) =
+            ctb_formats_dcstring::dc_mixed::dcmstring_to_dcmm2(&v6_mstr)?;
+        let mut v5_bytes = JOURNAL_MAGIC_V5.to_vec();
+        v5_bytes.extend_from_slice(&dcmm2_payload);
+        let v5_path = temp.path().join("legacy_v5.cscjournal");
+        fs::write(&v5_path, &v5_bytes)?;
+        let v5_snapshot = read_journal_snapshot(&v5_path)?;
+        assert!(
+            StateJournal::open_for_resume(
+                &v5_path,
+                &temp.path().join("legacy_v5.cscdesc"),
+                &v5_snapshot
+            )
+            .is_err(),
+            "Resuming a legacy v5 (DcMixed2) journal must fail with an error"
+        );
+        assert_eq!(
+            fs::read(&v5_path)?,
+            v5_bytes,
+            "Refused v5 journal must remain unmodified"
+        );
+        assert!(
+            read_journal_snapshot(&v5_path)?.is_completed,
+            "Refused v5 journal must remain readable"
+        );
+
         // Mismatched outer magic and inner DcMixed UUID must be rejected
         let mut mismatched_v4 = JOURNAL_MAGIC_V4.to_vec();
-        mismatched_v4.extend_from_slice(v5_mstr.as_bytes());
+        mismatched_v4.extend_from_slice(v6_mstr.as_bytes());
         let mismatched_v4_path = temp.path().join("mismatched_v4.cscjournal");
         fs::write(&mismatched_v4_path, &mismatched_v4)?;
         assert!(read_journal_snapshot(&mismatched_v4_path).is_err());
 
-        // 3. Modern v5 (DcMixed2) journal with environment: None preserves unknown environment across resume
-        let v5_path = temp.path().join("modern_v5.cscjournal");
-        fs::write(&v5_path, v5_bytes)?;
-        let snapshot = read_journal_snapshot(&v5_path)?;
+        // 3. Modern v6 (DcMixed3) journal with environment: None preserves unknown environment across resume
+        let v6_path = temp.path().join("modern_v6.cscjournal");
+        fs::write(&v6_path, v6_bytes)?;
+        let snapshot = read_journal_snapshot(&v6_path)?;
         let mut writer = StateJournal::open_for_resume(
-            &v5_path,
-            &temp.path().join("modern_v5.cscdesc"),
+            &v6_path,
+            &temp.path().join("modern_v6.cscdesc"),
             &snapshot,
         )?;
         assert!(writer.environment.is_none());
@@ -1445,7 +1475,7 @@ mod tests {
         entity.identity.relative_path = Some(PathBuf::from("unknown"));
         writer.record_entity(&entity);
         writer.commit_batch()?;
-        let snapshot = read_journal_snapshot(&v5_path)?;
+        let snapshot = read_journal_snapshot(&v6_path)?;
         assert!(snapshot.environment.is_none());
         assert!(
             snapshot

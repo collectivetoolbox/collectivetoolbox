@@ -579,7 +579,7 @@ mod tests {
             origin_platform: 1,
             environment: None,
         };
-        for magic in [JournalMagic::JournalV5, JournalMagic::ArchiveV2] {
+        for magic in [JournalMagic::JournalV6, JournalMagic::ArchiveV3] {
             for include_body in [false, true] {
                 let entity = FileEntity::from_vec(b"body".to_vec());
                 let mut writer =
@@ -624,7 +624,7 @@ mod tests {
             environment: None,
         };
         let bytes =
-            JournalWriter::new(Vec::new(), &session, JournalMagic::ArchiveV2)?
+            JournalWriter::new(Vec::new(), &session, JournalMagic::ArchiveV3)?
                 .finish()?;
         let mut marker = DcMstring::new();
         marker.push_char(dc::DC_BEGIN_CHECKSUMMED_SECTION);
@@ -676,7 +676,7 @@ mod tests {
         let mut writer = JournalWriter::new(
             File::create(&archive)?,
             &session,
-            JournalMagic::ArchiveV2,
+            JournalMagic::ArchiveV3,
         )?;
         writer.write_entity(&entity, None)?;
         drop(writer.finish()?);
@@ -715,7 +715,7 @@ mod tests {
                 origin_platform: u32::from(crate::journal::current_platform()),
                 environment: None,
             },
-            JournalMagic::ArchiveV2,
+            JournalMagic::ArchiveV3,
         )
     }
 
@@ -1256,7 +1256,7 @@ mod tests {
             let mut writer = JournalWriter::new(
                 tempfile::tempfile()?,
                 &session,
-                JournalMagic::ArchiveV2,
+                JournalMagic::ArchiveV3,
             )?;
             let boundary = writer.output_mut().stream_position()?;
             let entity = FileEntity::from_vec(b"expected".to_vec());
@@ -1462,7 +1462,7 @@ mod tests {
         let entity = FileEntity::from_vec(data.clone());
         let mut source = MemoryPayloadSource::new(data.clone())?;
         let mut writer =
-            JournalWriter::new(Vec::new(), &session, JournalMagic::ArchiveV2)?;
+            JournalWriter::new(Vec::new(), &session, JournalMagic::ArchiveV3)?;
         writer.write_entity(&entity, Some(&mut source))?;
         let bytes = writer.finish()?;
         let mut file = tempfile::tempfile()?;
@@ -1501,7 +1501,7 @@ mod tests {
             environment: None,
         };
         let mut writer =
-            JournalWriter::new(Vec::new(), &session, JournalMagic::ArchiveV2)?;
+            JournalWriter::new(Vec::new(), &session, JournalMagic::ArchiveV3)?;
         let entity = FileEntity::from_vec(b"expected".to_vec());
         let mut source = MemoryPayloadSource::new(b"modified".to_vec())?;
         ensure!(writer.write_entity(&entity, Some(&mut source)).is_err());
@@ -1535,7 +1535,7 @@ mod tests {
         let writer = JournalWriter::new(
             FlushFailure(Vec::new()),
             &session,
-            JournalMagic::ArchiveV2,
+            JournalMagic::ArchiveV3,
         )?;
         ensure!(writer.finish().is_err(), "Broken stdout reported success");
         Ok(())

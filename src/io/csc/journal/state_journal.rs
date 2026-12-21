@@ -59,7 +59,7 @@ impl StateJournal {
         let mut writer = stream::JournalWriter::new(
             BufWriter::new(file),
             &session,
-            stream::JournalMagic::JournalV5,
+            stream::JournalMagic::JournalV6,
         )?;
         Self::sync_output(writer.output_mut())?;
 
@@ -111,7 +111,7 @@ impl StateJournal {
 
     /// Reopens a journal, preserving all committed bytes and completion markers.
     /// Previously completed journals explicitly begin a new writable session.
-    /// Legacy journals (prior to `CSCJRNL5` / `DcMixed2`) are rejected with an error.
+    /// Legacy journals (prior to `CSCJRNL6` / `DcMixed3`) are rejected with an error.
     pub fn open_for_resume(
         journal_path: &Path,
         desc_path: &Path,
@@ -133,12 +133,12 @@ impl StateJournal {
             })?;
         }
         ensure!(
-            header.get(..8) == Some(JOURNAL_MAGIC_V5.as_slice())
+            header.get(..8) == Some(JOURNAL_MAGIC_V6.as_slice())
                 && header.get(8..13)
                     == Some(ctb_formats_dcstring::DCMM_MAGIC.as_slice())
                 && header.get(13..29)
                     == Some(ctb_formats_dcstring::DCMM_UUID.as_slice()),
-            "Cannot resume a legacy CSC journal (expected CSCJRNL5 / DcMixed2): {}",
+            "Cannot resume a legacy CSC journal (expected CSCJRNL6 / DcMixed3): {}",
             journal_path.display()
         );
 

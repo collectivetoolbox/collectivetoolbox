@@ -377,8 +377,8 @@ mod tests {
     #[crate::ctb_test]
     fn either_magic_accepts_batches_optional_bodies_and_diagnostics()
     -> Result<()> {
-        let journal = fixture(JournalMagic::JournalV5)?;
-        let archive = fixture(JournalMagic::ArchiveV2)?;
+        let journal = fixture(JournalMagic::JournalV6)?;
+        let archive = fixture(JournalMagic::ArchiveV3)?;
         ensure!(journal.get(8..) == archive.get(8..));
         for bytes in [&journal, &archive] {
             let scanned = read(bytes, ReadMode::Complete)?;
@@ -401,7 +401,7 @@ mod tests {
 
     #[crate::ctb_test]
     fn closed_corruption_is_not_an_incomplete_tail() -> Result<()> {
-        for magic in [JournalMagic::JournalV5, JournalMagic::ArchiveV2] {
+        for magic in [JournalMagic::JournalV6, JournalMagic::ArchiveV3] {
             let session = JournalSessionRecord {
                 sources: Vec::new(),
                 destination: "output".into(),
@@ -443,7 +443,7 @@ mod tests {
     #[crate::ctb_test]
     fn journal_sequence_and_completion_rules_apply_to_either_magic()
     -> Result<()> {
-        for magic in [JournalMagic::JournalV5, JournalMagic::ArchiveV2] {
+        for magic in [JournalMagic::JournalV6, JournalMagic::ArchiveV3] {
             let session = JournalSessionRecord {
                 sources: Vec::new(),
                 destination: "output".into(),
@@ -492,7 +492,7 @@ mod tests {
 
     #[crate::ctb_test]
     fn recovery_and_completion_policy_are_independent_of_magic() -> Result<()> {
-        for magic in [JournalMagic::JournalV5, JournalMagic::ArchiveV2] {
+        for magic in [JournalMagic::JournalV6, JournalMagic::ArchiveV3] {
             let bytes = fixture(magic)?;
             let mut file = tempfile::tempfile()?;
             file.write_all(&bytes)?;

@@ -828,7 +828,7 @@ pub(super) mod tests {
             let mut writer = crate::journal::JournalWriter::new(
                 File::create(&mem_archive)?,
                 &session,
-                crate::journal::JournalMagic::ArchiveV2,
+                crate::journal::JournalMagic::ArchiveV3,
             )?;
             for name in &all_names {
                 let data = name.as_encoded_bytes().to_vec();
@@ -1644,7 +1644,7 @@ pub(super) mod tests {
         let mut writer = JournalWriter::new(
             File::create(&archive_path)?,
             &session,
-            crate::journal::stream::JournalMagic::ArchiveV2,
+            crate::journal::stream::JournalMagic::ArchiveV3,
         )?;
         let mut data = FileEntity::from_vec(b"linked payload".to_vec());
         data.identity.relative_path = Some(PathBuf::from("source/data"));
@@ -1757,7 +1757,7 @@ pub(super) mod tests {
             let mut writer = crate::journal::JournalWriter::new(
                 file,
                 &session,
-                crate::journal::JournalMagic::ArchiveV2,
+                crate::journal::JournalMagic::ArchiveV3,
             )?;
             let entity = FileEntity {
                 identity: ctb_io::file::FileIdentity {
@@ -1911,7 +1911,7 @@ pub(super) mod tests {
         let mut writer = crate::journal::JournalWriter::new(
             File::create(&archive_path)?,
             &session,
-            crate::journal::JournalMagic::ArchiveV2,
+            crate::journal::JournalMagic::ArchiveV3,
         )?;
         let mut mem_payload =
             ctb_io::file::MemoryPayloadSource::new(payload_bytes.clone())?;
