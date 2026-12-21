@@ -365,3 +365,75 @@ impl SystemSupervisorAdmission {
         Ok(out)
     }
 }
+
+#[cfg(test)]
+#[allow(
+    clippy::panic,
+    clippy::expect_used,
+    clippy::unwrap_used,
+    clippy::unwrap_in_result,
+    clippy::panic_in_result_fn,
+    clippy::indexing_slicing,
+    clippy::arithmetic_side_effects,
+    reason = "Standard repository test boilerplate"
+)]
+mod tests {
+    use super::*;
+    use ctb_formats_dcstring::syntax::{
+        CharTarget, DcRole, DcSyntaxRule, SyntaxPattern,
+        default_syntax_resolver,
+    };
+
+    struct MutatedFramingRoleResolver;
+
+    impl ctb_formats_dcstring::SyntaxRuleResolver for MutatedFramingRoleResolver {
+        fn resolve_rule(&self, target: &CharTarget) -> Option<&DcSyntaxRule> {
+            default_syntax_resolver().resolve_rule(target)
+        }
+
+        fn resolve_named_type(&self, name: &str) -> Option<&SyntaxPattern> {
+            default_syntax_resolver().resolve_named_type(name)
+        }
+
+        fn matches_script(&self, script_name: &str, token: u128) -> bool {
+            default_syntax_resolver().matches_script(script_name, token)
+        }
+
+        fn token_fills_role(&self, token: u128, role: DcRole) -> bool {
+            // Reassign `'A'` (`0x41`) to `Escape` and `BeginBlockComment`: a HEAD-dependent
+            // pin scanner would swallow or comment-out the immediately following `Dc 641`!
+            if token == u128::from(b'A')
+                && matches!(
+                    role,
+                    DcRole::Escape | DcRole::BeginBlockComment
+                )
+            {
+                return true;
+            }
+            default_syntax_resolver().token_fills_role(token, role)
+        }
+    }
+
+    #[crate::ctb_test]
+    fn test_frozen_v1_pin_scanner_ignores_custom_resolver_role_overrides()
+    -> Result<()> {
+        let pin_id: u128 = 8_589_979_364;
+        let mut doc = DcMstring::new();
+        doc.push_char(DcChar::from_char('A'));
+        doc.push_char(dc::DC_GLOBAL_GRAPH_SYSTEM_BLOCK_MOST_RECENT_NODE_ID);
+        doc.push_char(DcChar::from_u128(pin_id));
+        doc.push_char(DcChar::from_char('Z'));
+
+        let mutated = MutatedFramingRoleResolver;
+        let scanned = SystemSupervisorAdmission::scan_first_pin_description(
+            &doc,
+            &mutated,
+        )?;
+        assert_eq!(
+            scanned.map(|(_, id)| id),
+            Some(pin_id),
+            "Frozen V1 bootstrap pin scanner must not depend on HEAD DcRole mutations"
+        );
+        Ok(())
+    }
+}

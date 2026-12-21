@@ -1034,4 +1034,274 @@ mod tests {
         );
         Ok(())
     }
+
+    #[crate::ctb_test]
+    fn test_pure_wasm_caches_do_not_poison_looser_memory_ceiling_after_failed_grow()
+    -> Result<()> {
+        let resolver = default_syntax_resolver();
+        // Child tries `memory.grow(4)`: if `-1` (denied under 2-page cap), emits `"F"`;
+        // if `>= 0` (allowed under 8-page cap), emits `"G"`.
+        let grow_branch_wat = r#"(module
+          (memory (export "memory") 1)
+          (func (export "step") (result i32)
+            (if (i32.eq (memory.grow (i32.const 4)) (i32.const -1))
+              (then (i32.store8 (i32.const 256) (i32.const 70)))
+              (else (i32.store8 (i32.const 256) (i32.const 71))))
+            (i32.store (i32.const 8) (i32.const 256))
+            (i32.store (i32.const 12) (i32.const 1))
+            (i32.const 0)))"#;
+        let child_prog =
+            crate::converters::wat::wat_to_dcmstring(grow_branch_wat)?;
+        let wasm_bytes = crate::converters::wat::wat_to_wasm(grow_branch_wat)?;
+        let lit_in = encode_dc_string_literal(&[]);
+        let mut req_dcs = vec![DC_EXECUTE_PURE_WASM_PROGRAM];
+        req_dcs.extend(child_prog.to_dc_string()?.chars());
+        req_dcs.extend(lit_in.to_dc_string()?.chars());
+        let req = mstr_from_dcs(&req_dcs);
+
+        let tight_limits =
+            DcWasmResourceLimits::default().with_max_memory_pages(2);
+        let loose_limits =
+            DcWasmResourceLimits::default().with_max_memory_pages(8);
+
+        // 1. `PURE_WASM_RESULT_CACHE` (`Dc 1940`): run tight FIRST, then loose.
+        let tight_res = eval_pure_graph_capability_request(
+            &req,
+            resolver.as_ref(),
+            Some(SharedWasmTaskQuota::new(tight_limits)),
+            0,
+        )?;
+        assert_eq!(
+            tight_res,
+            encode_dc_string_literal(&[DcChar::from_char('F')])
+        );
+
+        let loose_res = eval_pure_graph_capability_request(
+            &req,
+            resolver.as_ref(),
+            Some(SharedWasmTaskQuota::new(loose_limits)),
+            0,
+        )?;
+        assert_eq!(
+            loose_res,
+            encode_dc_string_literal(&[DcChar::from_char('G')]),
+            "Looser memory ceiling must not hit 2-page failed-grow cache entry in PURE_WASM_RESULT_CACHE"
+        );
+
+        // 2. `PURE_WASM_CONVERSION_CACHE`: run tight FIRST, then loose.
+        let empty_in = DcMstring::new();
+        let tight_conv =
+            crate::converters::wasm::run_wasm_bytes_pure_conversion_with_quota(
+                &wasm_bytes,
+                &empty_in,
+                None,
+                Some(SharedWasmTaskQuota::new(tight_limits)),
+            )?;
+        assert_eq!(tight_conv.to_dc_string()?.to_string(), "F");
+
+        let loose_conv =
+            crate::converters::wasm::run_wasm_bytes_pure_conversion_with_quota(
+                &wasm_bytes,
+                &empty_in,
+                None,
+                Some(SharedWasmTaskQuota::new(loose_limits)),
+            )?;
+        assert_eq!(
+            loose_conv.to_dc_string()?.to_string(),
+            "G",
+            "Looser memory ceiling must not hit 2-page failed-grow cache entry in PURE_WASM_CONVERSION_CACHE"
+        );
+        Ok(())
+    }
+
+    #[crate::ctb_test]
+    fn test_dc_1940_multi_frame_output_accounting_across_unmetered_cache_warmup()
+    -> Result<()> {
+        let resolver = default_syntax_resolver();
+        // Multi-frame child: step 0 yields 16 bytes, step 1 yields 16 bytes,
+        // step 2 completes with 16 bytes (`max_step_output_bytes = 16`, `total = 48`).
+        let multi_frame_wat = r#"(module
+          (memory (export "memory") 1)
+          (func (export "step") (result i32)
+            (local $p i32)
+            (local.set $p (i32.load (i32.const 64)))
+            (i32.store (i32.const 64) (i32.add (local.get $p) (i32.const 1)))
+            (memory.fill (i32.const 4096) (i32.const 65) (i32.const 16))
+            (i32.store (i32.const 8) (i32.const 4096))
+            (i32.store (i32.const 12) (i32.const 16))
+            (if (result i32) (i32.lt_u (local.get $p) (i32.const 2))
+              (then (i32.const 1))
+              (else (i32.const 0)))))"#;
+        let child_prog =
+            crate::converters::wat::wat_to_dcmstring(multi_frame_wat)?;
+        let lit_in = encode_dc_string_literal(&[]);
+        let mut req_dcs = vec![DC_EXECUTE_PURE_WASM_PROGRAM];
+        req_dcs.extend(child_prog.to_dc_string()?.chars());
+        req_dcs.extend(lit_in.to_dc_string()?.chars());
+        let req = mstr_from_dcs(&req_dcs);
+
+        // 1. Warm `PURE_WASM_RESULT_CACHE` with `shared_quota = None`.
+        let cold_out = eval_pure_graph_capability_request(
+            &req,
+            resolver.as_ref(),
+            None,
+            0,
+        )?;
+        let expected_chars = vec![DcChar::from_char('A'); 48];
+        assert_eq!(cold_out, encode_dc_string_literal(&expected_chars));
+
+        // 2. Hit warm cache with `max_step_output_bytes = 24` (`16 <= 24 < 48`) and
+        //    `max_session_output_bytes = 1024`: must succeed (no false StepOutputSliceTooLarge)
+        //    and charge exact `cumulative_output_bytes == 48` (no 0-byte undercharge).
+        let mut step_bounded = DcWasmResourceLimits::default();
+        step_bounded.max_step_output_bytes = 24;
+        step_bounded.max_session_output_bytes = 1024;
+        let metered_quota = SharedWasmTaskQuota::new(step_bounded);
+        let warm_out = eval_pure_graph_capability_request(
+            &req,
+            resolver.as_ref(),
+            Some(metered_quota.clone()),
+            0,
+        )?;
+        assert_eq!(warm_out, cold_out);
+        assert_eq!(
+            metered_quota.with_lock(|s| s.cumulative_output_bytes)?,
+            48,
+            "Warm PURE_WASM_RESULT_CACHE hit after unmetered warmup must charge exact 48 output bytes"
+        );
+
+        // 3. Tight `max_session_output_bytes = 32` (`< 48`) must raise `SessionOutputBudgetExceeded`.
+        let mut session_tight = step_bounded;
+        session_tight.max_session_output_bytes = 32;
+        let err = eval_pure_graph_capability_request(
+            &req,
+            resolver.as_ref(),
+            Some(SharedWasmTaskQuota::new(session_tight)),
+            0,
+        )
+        .expect_err("48-byte total output must exceed 32-byte session output cap");
+        assert!(matches!(
+            err.downcast_ref::<WasmResourceInterruption>(),
+            Some(WasmResourceInterruption::SessionOutputBudgetExceeded { .. })
+        ));
+        Ok(())
+    }
+
+    struct GraphlessPureWasmResolver;
+
+    impl SyntaxRuleResolver for GraphlessPureWasmResolver {
+        fn resolve_rule(
+            &self,
+            target: &ctb_formats_dcdata::syntax::CharTarget,
+        ) -> Option<&ctb_formats_dcdata::syntax::DcSyntaxRule> {
+            default_syntax_resolver().resolve_rule(target)
+        }
+
+        fn resolve_named_type(
+            &self,
+            name: &str,
+        ) -> Option<&ctb_formats_dcdata::syntax::SyntaxPattern> {
+            default_syntax_resolver().resolve_named_type(name)
+        }
+
+        fn matches_script(&self, script_name: &str, token: u128) -> bool {
+            default_syntax_resolver().matches_script(script_name, token)
+        }
+
+        fn has_script(&self, script_name: &str) -> bool {
+            default_syntax_resolver().has_script(script_name)
+        }
+
+        fn may_match_any_script(&self, token: u128) -> bool {
+            default_syntax_resolver().may_match_any_script(token)
+        }
+
+        fn matches_named_type_starter(&self, name: &str, token: u128) -> bool {
+            default_syntax_resolver().matches_named_type_starter(name, token)
+        }
+
+        fn canonical_token(&self, token: u128) -> u128 {
+            default_syntax_resolver().canonical_token(token)
+        }
+
+        fn token_fills_role(
+            &self,
+            token: u128,
+            role: ctb_formats_dcdata::syntax::DcRole,
+        ) -> bool {
+            default_syntax_resolver().token_fills_role(token, role)
+        }
+    }
+
+    #[crate::ctb_test]
+    fn test_dc_1940_child_trap_canonical_error_parity_and_nested_graph_block()
+    -> Result<()> {
+        let resolver = default_syntax_resolver();
+        let trap_wat = r#"(module
+          (memory (export "memory") 1)
+          (func (export "step") (result i32)
+            (unreachable)))"#;
+        let trap_prog = crate::converters::wat::wat_to_dcmstring(trap_wat)?;
+        let lit_in = encode_dc_string_literal(&[]);
+        let mut req_dcs = vec![DC_EXECUTE_PURE_WASM_PROGRAM];
+        req_dcs.extend(trap_prog.to_dc_string()?.chars());
+        req_dcs.extend(lit_in.to_dc_string()?.chars());
+        let trap_req = mstr_from_dcs(&req_dcs);
+
+        let auto_resp = eval_pure_graph_capability_request_with_backend(
+            &trap_req,
+            resolver.as_ref(),
+            None,
+            0,
+            DcWasmExecutionBackend::Auto,
+        )?;
+        let tw_resp = eval_pure_graph_capability_request_with_backend(
+            &trap_req,
+            resolver.as_ref(),
+            None,
+            0,
+            DcWasmExecutionBackend::ForceTinyWasm,
+        )?;
+        assert_eq!(
+            auto_resp,
+            PureCapabilityGuestError::Dc1940ChildWasmExecutionFailed
+                .to_error_record()
+        );
+        assert_eq!(auto_resp, tw_resp);
+
+        // Child WASM issuing a nested `Dc 1961` query against a graphless resolver must
+        // propagate `WasmGraphResolutionBlocked::GraphUnavailable` rather than converting
+        // it into a guest-visible `Dc 552..Dc 553` error record.
+        let nested_query_wat = r#"(module
+          (memory (export "memory") 1)
+          (func (export "step") (result i32)
+            (i32.store (i32.const 8) (i32.load (i32.const 0)))
+            (i32.store (i32.const 12) (i32.load (i32.const 4)))
+            (i32.const 2)))"#;
+        let nested_prog =
+            crate::converters::wat::wat_to_dcmstring(nested_query_wat)?;
+        let nested_query_in = encode_dc_string_literal(&[
+            DC_DIRECT_RAW_QUERY_OF_SYSTEM_BLOCK_OF_GLOBAL_GRAPH,
+            DC_GLOBAL_GRAPH_SYSTEM_BLOCK_MOST_RECENT_NODE_ID,
+            DC_WILDCARD_PATTERN,
+        ]);
+        let mut nested_req_dcs = vec![DC_EXECUTE_PURE_WASM_PROGRAM];
+        nested_req_dcs.extend(nested_prog.to_dc_string()?.chars());
+        nested_req_dcs.extend(nested_query_in.to_dc_string()?.chars());
+        let nested_req = mstr_from_dcs(&nested_req_dcs);
+
+        let graphless = GraphlessPureWasmResolver;
+        let block_err = eval_pure_graph_capability_request(
+            &nested_req,
+            &graphless,
+            None,
+            0,
+        )
+        .expect_err("Nested Dc 1961 inside Dc 1940 must propagate GraphUnavailable");
+        assert_eq!(
+            block_err.downcast_ref::<WasmGraphResolutionBlocked>(),
+            Some(&WasmGraphResolutionBlocked::GraphUnavailable)
+        );
+        Ok(())
+    }
 }

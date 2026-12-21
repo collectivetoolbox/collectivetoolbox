@@ -1329,7 +1329,7 @@ impl ExecutionContext {
             default_adm
         };
         let orig_outer_limits = self.outer_supervisor_limits;
-        // Domain fallback: when the caller did not configure explicit outer_supervisor_limits,
+        // Reason for fallback: when the caller did not configure explicit outer_supervisor_limits,
         // outer supervision defaults to the admitted kernel's compiled_limits.
         let mut outer_compile_limits =
             orig_outer_limits.unwrap_or(adm.compiled_limits);
@@ -1688,7 +1688,7 @@ impl ExecutionContext {
             };
 
         let orig_outer_limits = self.outer_supervisor_limits;
-        // Domain fallback: when the caller did not configure explicit outer_supervisor_limits,
+        // Reason for fallback: when the caller did not configure explicit outer_supervisor_limits,
         // outer supervision defaults to the admitted kernel's compiled_limits.
         let mut outer_compile_limits =
             orig_outer_limits.unwrap_or(adm.compiled_limits);

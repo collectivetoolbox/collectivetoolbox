@@ -127,12 +127,10 @@ impl ExecutionContext {
                     "Contradictory replay session pin: session carries pin l{sess_pin}, but WasmReplayLog Dc 1946 recorded unpinned (Dc 316)"
                 );
             }
-            (None, Some(log_pin)) => {
-                ensure!(
-                    session.total_instructions_executed() == 0,
-                    "Contradictory replay session pin: in-progress session is unpinned, but WasmReplayLog Dc 1946 requires pin l{log_pin}"
-                );
-                session.set_most_recent_node_id(Some(log_pin));
+            (None, Some(_log_pin)) => {
+                // Keep `session.most_recent_node_id()` as `None` when the WASM session itself
+                // was recorded with an unpinned mailbox (`0`), while `eff_pin_opt` below still
+                // narrows `active_resolver` to `_log_pin` for host System-graph queries.
             }
             (None, None) => {}
         }

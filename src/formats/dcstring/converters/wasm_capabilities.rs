@@ -1314,4 +1314,70 @@ mod tests {
 
         Ok(())
     }
+
+    struct GraphlessTestResolver;
+
+    impl SyntaxRuleResolver for GraphlessTestResolver {
+        fn resolve_rule(
+            &self,
+            target: &ctb_formats_dcdata::syntax::CharTarget,
+        ) -> Option<&ctb_formats_dcdata::syntax::DcSyntaxRule> {
+            default_syntax_resolver().resolve_rule(target)
+        }
+
+        fn resolve_named_type(
+            &self,
+            name: &str,
+        ) -> Option<&ctb_formats_dcdata::syntax::SyntaxPattern> {
+            default_syntax_resolver().resolve_named_type(name)
+        }
+
+        fn matches_script(&self, script_name: &str, token: u128) -> bool {
+            default_syntax_resolver().matches_script(script_name, token)
+        }
+    }
+
+    #[crate::ctb_test]
+    fn test_dc_1939_and_dc_1961_block_with_graph_unavailable_when_seed_graph_missing()
+    -> Result<()> {
+        let graphless = GraphlessTestResolver;
+        assert!(graphless.seed_graph().is_none());
+
+        for req in [
+            mstr_from_dcs(&[
+                DC_MINIMAL_SYSTEM_GRAPH_QUERY,
+                DC_GLOBAL_GRAPH_SYSTEM_BLOCK_MOST_RECENT_NODE_ID,
+                DC_WILDCARD_PATTERN,
+            ]),
+            mstr_from_dcs(&[
+                DC_DIRECT_RAW_QUERY_OF_SYSTEM_BLOCK_OF_GLOBAL_GRAPH,
+                DC_GLOBAL_GRAPH_SYSTEM_BLOCK_MOST_RECENT_NODE_ID,
+                DC_WILDCARD_PATTERN,
+            ]),
+            mstr_from_dcs(&[
+                DC_RESOLVE_TO_PIN,
+                DC_GLOBAL_GRAPH_SYSTEM_BLOCK_MOST_RECENT_NODE_ID,
+                DcChar::from_u128(8_589_934_593),
+                DC_DIRECT_RAW_QUERY_OF_SYSTEM_BLOCK_OF_GLOBAL_GRAPH,
+                DC_GLOBAL_GRAPH_SYSTEM_BLOCK_MOST_RECENT_NODE_ID,
+                DC_WILDCARD_PATTERN,
+            ]),
+        ] {
+            let err = eval_pure_graph_capability_request(
+                &req,
+                &graphless,
+                None,
+                0,
+            )
+            .expect_err(
+                "Graphless resolver must block graph queries rather than returning an in-band guest result",
+            );
+            assert_eq!(
+                err.downcast_ref::<WasmGraphResolutionBlocked>(),
+                Some(&WasmGraphResolutionBlocked::GraphUnavailable),
+                "Expected GraphUnavailable, got: {err:#}"
+            );
+        }
+        Ok(())
+    }
 }

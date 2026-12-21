@@ -1187,3 +1187,204 @@ fn test_outer_supervisor_deny_excluded_from_log_and_pure_cap_pinned_quota_layer(
     assert_eq!(replayed, live_trace);
     Ok(())
 }
+
+#[crate::ctb_test]
+fn test_replay_pin_authority_narrows_head_resolver_and_rejects_contradictory_pins()
+-> Result<()> {
+    use ctb_formats_dcstring::{DcShorthand, LedgerNode, SeedGraphIndex};
+    use ctb_formats_dcstring::syntax::DatasetRuleResolver;
+
+    let base_sg = SeedGraphIndex::shared()?;
+    let base_wm = base_sg
+        .system_block_most_recent_node_id()
+        .context("Missing bundled System-graph watermark")?;
+    let pin_old = base_wm;
+    let pin_v1 = base_wm.saturating_add(10);
+    let pin_v2 = base_wm.saturating_add(20);
+
+    let mut nodes = base_sg.nodes().to_vec();
+    nodes.push(LedgerNode {
+        id: pin_v1,
+        tokens: vec![DcShorthand::Short(260), DcShorthand::Unicode(0x31), DcShorthand::Short(261)],
+        comment: String::new(),
+        created_ns: None,
+    });
+    nodes.push(LedgerNode {
+        id: pin_v2,
+        tokens: vec![DcShorthand::Short(260), DcShorthand::Unicode(0x32), DcShorthand::Short(261)],
+        comment: String::new(),
+        created_ns: None,
+    });
+
+    let sg_old = std::sync::Arc::new(
+        SeedGraphIndex::from_nodes_at_most_recent(nodes.clone(), pin_old),
+    );
+    let sg_v1 = std::sync::Arc::new(
+        SeedGraphIndex::from_nodes_at_most_recent(nodes.clone(), pin_v1),
+    );
+    let sg_v2 = std::sync::Arc::new(
+        SeedGraphIndex::from_nodes_at_most_recent(nodes, pin_v2),
+    );
+    let res_old = DatasetRuleResolver::from_seed_graph_arc(sg_old)?;
+    let res_v1 = DatasetRuleResolver::from_seed_graph_arc(sg_v1)?;
+    let res_v2 = DatasetRuleResolver::from_seed_graph_arc(sg_v2)?;
+
+    // Guest WASM step 0 requests un-wrapped `[Dc 1961, Dc 641, Dc 600]` (watermark query),
+    // step 1 echoes response and completes.
+    let query_wat = r#"(module
+      (memory (export "memory") 1)
+      (func (export "step") (result i32)
+        (if (result i32) (i32.eq (i32.load (i32.const 4096)) (i32.const 0))
+          (then
+            (i32.store (i32.const 4096) (i32.const 1))
+            (i32.store (i32.const 8) (i32.load (i32.const 0)))
+            (i32.store (i32.const 12) (i32.load (i32.const 4)))
+            (i32.const 2))
+          (else
+            (i32.store (i32.const 8) (i32.load (i32.const 0)))
+            (i32.store (i32.const 12) (i32.load (i32.const 4)))
+            (i32.const 0)))))"#;
+    let wasm = ctb_formats_dcstring::converters::wat::wat_to_wasm(query_wat)?;
+    let mut wm_req = DcMstring::new();
+    wm_req.push_char(dc::DC_DIRECT_RAW_QUERY_OF_SYSTEM_BLOCK_OF_GLOBAL_GRAPH);
+    wm_req.push_char(dc::DC_GLOBAL_GRAPH_SYSTEM_BLOCK_MOST_RECENT_NODE_ID);
+    wm_req.push_char(dc::DC_WILDCARD_PATTERN);
+
+    // Record live execution at `pin_v1`: response `[Dc 641, l<pin_v1>]` is omitted from `log.host_responses`.
+    let mut live_session =
+        DcWasmSession::from_wasm_bytes(&wasm, &wm_req, Some(pin_v1))?;
+    let mut live_ctx = ExecutionContext::new(false);
+    let live_trace = live_ctx
+        .execute_wasm_session_default_with_resolver_and_trace(
+            &mut live_session,
+            &wm_req,
+            &res_v1,
+        )?;
+    let mut expected_v1 = DcMstring::new();
+    expected_v1.push_char(dc::DC_GLOBAL_GRAPH_SYSTEM_BLOCK_MOST_RECENT_NODE_ID);
+    expected_v1.push_char(DcChar::from_u128(pin_v1));
+    assert_eq!(live_trace.result.output, expected_v1);
+
+    let log_v1 = WasmReplayLog::from_execution(
+        &wm_req,
+        Some(pin_v1),
+        live_ctx.compute_quota_grant,
+        &live_trace,
+    )?;
+    assert!(log_v1.host_responses.is_empty());
+
+    // 1. Replaying `log_v1` while passing un-narrowed `&res_v2` (`HEAD = pin_v2`) must
+    //    narrow `active_resolver` to `pin_v1` (both for an unpinned session and a `pin_v1`
+    //    session) so the guest observes `l<pin_v1>`, NEVER `l<pin_v2>`!
+    let mut replay_unpinned_sess =
+        DcWasmSession::from_wasm_bytes(&wasm, &DcMstring::new(), None)?;
+    let mut replay_ctx = ExecutionContext::new(false);
+    let replayed_unpinned_on_v2 = replay_ctx.replay_wasm_session_from_log(
+        &mut replay_unpinned_sess,
+        &log_v1,
+        Some(&res_v2),
+    )?;
+    assert_eq!(replayed_unpinned_on_v2.result, live_trace.result);
+    assert_eq!(replayed_unpinned_on_v2.events, live_trace.events);
+
+    let mut replay_pinned_sess =
+        DcWasmSession::from_wasm_bytes(&wasm, &DcMstring::new(), Some(pin_v1))?;
+    let replayed_on_v2 = replay_ctx.replay_wasm_session_from_log(
+        &mut replay_pinned_sess,
+        &log_v1,
+        Some(&res_v2),
+    )?;
+    assert_eq!(replayed_on_v2, live_trace);
+
+    // 2. Replaying `log_v1` against `&res_old` (`watermark = pin_old < pin_v1`) must fail explicitly.
+    let mut old_sess =
+        DcWasmSession::from_wasm_bytes(&wasm, &DcMstring::new(), Some(pin_v1))?;
+    let old_err = replay_ctx
+        .replay_wasm_session_from_log(&mut old_sess, &log_v1, Some(&res_old))
+        .expect_err("Older graph snapshot must be rejected");
+    assert!(
+        old_err
+            .to_string()
+            .contains("older than recorded replay pin"),
+        "Unexpected error: {old_err:#}"
+    );
+
+    // 3. Replaying `log_v1` on a session pre-pinned to `Some(pin_v2)` (`> pin_v1`) must fail.
+    let mut contrad_sess =
+        DcWasmSession::from_wasm_bytes(&wasm, &DcMstring::new(), Some(pin_v2))?;
+    assert!(
+        replay_ctx
+            .replay_wasm_session_from_log(
+                &mut contrad_sess,
+                &log_v1,
+                Some(&res_v2),
+            )
+            .is_err()
+    );
+
+    // 4. Replaying an unpinned log (`Dc 1946 = None`) on a pinned session (`Some(pin_v1)`) must fail.
+    let mut unpinned_log = log_v1.clone();
+    unpinned_log.kernel_pin_most_recent_node_id = None;
+    let mut pinned_sess_vs_none =
+        DcWasmSession::from_wasm_bytes(&wasm, &DcMstring::new(), Some(pin_v1))?;
+    assert!(
+        replay_ctx
+            .replay_wasm_session_from_log(
+                &mut pinned_sess_vs_none,
+                &unpinned_log,
+                Some(&res_v1),
+            )
+            .is_err()
+    );
+
+    // 5. `replay_dc_document_from_log` rejects inline `Dc 641 l<pin_v2>` > `Dc 1946 l<pin_v1>`
+    //    and inline `Dc 641 l<pin_v1>` vs. unpinned `Dc 1946 = None`.
+    let mut doc_pinned_v2 = DcMstring::new();
+    doc_pinned_v2.push_char(dc::DC_GLOBAL_GRAPH_SYSTEM_BLOCK_MOST_RECENT_NODE_ID);
+    doc_pinned_v2.push_char(DcChar::from_u128(pin_v2));
+    doc_pinned_v2.push_char(DcChar::from_char('x'));
+    assert!(
+        replay_ctx
+            .replay_dc_document_from_log(&doc_pinned_v2, &log_v1, &res_v2)
+            .is_err()
+    );
+    assert!(
+        replay_ctx
+            .replay_dc_document_from_log(&doc_pinned_v2, &unpinned_log, &res_v2)
+            .is_err()
+    );
+
+    // 6. Policy-blocking `DirectRawSystemGraphQuery` during `replay_wasm_session_from_log`
+    //    freezes the session at step 0 (`GraphResolutionBlocked`), and resuming with `Allow`
+    //    unfreezes and completes with `expected_v1`!
+    let mut blocked_replay_sess =
+        DcWasmSession::from_wasm_bytes(&wasm, &DcMstring::new(), Some(pin_v1))?;
+    let mut blocked_replay_ctx = ExecutionContext::new(false)
+        .with_privilege_decision(
+            Privilege::DirectRawSystemGraphQuery,
+            PermissionDecision::Deny,
+        );
+    let frozen_replay = blocked_replay_ctx.replay_wasm_session_from_log(
+        &mut blocked_replay_sess,
+        &log_v1,
+        Some(&res_v2),
+    )?;
+    assert!(frozen_replay.result.broke_out_early);
+    assert!(matches!(
+        frozen_replay.blocked_graph_resolution().map(|(_, _, _, r)| r),
+        Some(ctb_formats_dcstring::WasmGraphResolutionBlocked::PolicyBlocked { .. })
+    ));
+    assert_eq!(
+        blocked_replay_sess.pending_capability_request(),
+        Some(wm_req.as_mstr())
+    );
+
+    let mut resume_ctx = ExecutionContext::new(false);
+    let unfrozen = resume_ctx.continue_diverged_session_default_with_trace(
+        &mut blocked_replay_sess,
+        &res_v1,
+    )?;
+    assert!(!unfrozen.result.broke_out_early);
+    assert_eq!(unfrozen.result.output, expected_v1);
+    Ok(())
+}

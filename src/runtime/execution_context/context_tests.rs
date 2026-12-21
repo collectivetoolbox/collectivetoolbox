@@ -1107,3 +1107,290 @@ fn test_scanner_nested_dc_203_metadata_frames_and_dc_2239_atom_quotes()
     assert_eq!(scanned.map(|(_, id)| id), Some(real_pin));
     Ok(())
 }
+
+struct GraphlessContextTestResolver;
+
+impl ctb_formats_dcstring::SyntaxRuleResolver for GraphlessContextTestResolver {
+    fn resolve_rule(
+        &self,
+        target: &ctb_formats_dcstring::syntax::CharTarget,
+    ) -> Option<&ctb_formats_dcstring::syntax::DcSyntaxRule> {
+        ctb_formats_dcstring::syntax::default_syntax_resolver()
+            .resolve_rule(target)
+    }
+
+    fn resolve_named_type(
+        &self,
+        name: &str,
+    ) -> Option<&ctb_formats_dcstring::syntax::SyntaxPattern> {
+        ctb_formats_dcstring::syntax::default_syntax_resolver()
+            .resolve_named_type(name)
+    }
+
+    fn matches_script(&self, script_name: &str, token: u128) -> bool {
+        ctb_formats_dcstring::syntax::default_syntax_resolver()
+            .matches_script(script_name, token)
+    }
+}
+
+#[crate::ctb_test]
+fn test_graph_query_blocks_session_in_place_and_resumes_when_graph_available()
+-> Result<()> {
+    let real_res = ctb_formats_dcstring::syntax::default_syntax_resolver();
+    let head_wm = real_res
+        .seed_graph()
+        .and_then(|sg| sg.system_block_most_recent_node_id())
+        .context("Missing bundled System-graph watermark")?;
+
+    // Step 0 (`mem[4096] == 0`): saves initial input `(ptr, len)` at `mem[4100..4108]` and yields `"F0"` (`status = 1`)
+    // Step 1 (`mem[4096] == 1`): requests capability echoing saved input (`status = 2`)
+    // Step 2 (`mem[4096] == 2`): completes echoing capability response (`status = 0`)
+    let wat = r#"(module
+      (memory (export "memory") 1)
+      (func (export "step") (result i32)
+        (local $p i32)
+        (local $i i32)
+        (local $len i32)
+        (local $src i32)
+        (local.set $p (i32.load (i32.const 4096)))
+        (if (result i32) (i32.eq (local.get $p) (i32.const 0))
+          (then
+            (i32.store (i32.const 4096) (i32.const 1))
+            (local.set $src (i32.load (i32.const 0)))
+            (local.set $len (i32.load (i32.const 4)))
+            (i32.store (i32.const 4100) (local.get $len))
+            (block $done
+              (loop $cp
+                (br_if $done (i32.ge_u (local.get $i) (local.get $len)))
+                (i32.store8
+                  (i32.add (i32.const 4200) (local.get $i))
+                  (i32.load8_u (i32.add (local.get $src) (local.get $i))))
+                (local.set $i (i32.add (local.get $i) (i32.const 1)))
+                (br $cp)))
+            (i32.store8 (i32.const 4128) (i32.const 70))
+            (i32.store8 (i32.const 4129) (i32.const 48))
+            (i32.store (i32.const 8) (i32.const 4128))
+            (i32.store (i32.const 12) (i32.const 2))
+            (i32.const 1))
+          (else
+            (if (result i32) (i32.eq (local.get $p) (i32.const 1))
+              (then
+                (i32.store (i32.const 4096) (i32.const 2))
+                (i32.store (i32.const 8) (i32.const 4200))
+                (i32.store (i32.const 12) (i32.load (i32.const 4100)))
+                (i32.const 2))
+              (else
+                (i32.store (i32.const 8) (i32.load (i32.const 0)))
+                (i32.store (i32.const 12) (i32.load (i32.const 4)))
+                (i32.const 0)))))))"#;
+    let wasm = ctb_formats_dcstring::converters::wat::wat_to_wasm(wat)?;
+    let mut query_req = DcMstring::new();
+    query_req.push_char(dc::DC_DIRECT_RAW_QUERY_OF_SYSTEM_BLOCK_OF_GLOBAL_GRAPH);
+    query_req.push_char(dc::DC_GLOBAL_GRAPH_SYSTEM_BLOCK_MOST_RECENT_NODE_ID);
+    query_req.push_char(dc::DC_WILDCARD_PATTERN);
+
+    let mut session = DcWasmSession::from_wasm_bytes(
+        &wasm,
+        &query_req,
+        Some(head_wm),
+    )?;
+    let graphless = GraphlessContextTestResolver;
+    let mut ctx = ExecutionContext::new(false);
+    let frozen_trace = ctx.execute_wasm_session_default_with_resolver_and_trace(
+        &mut session,
+        &query_req,
+        &graphless,
+    )?;
+    assert!(frozen_trace.result.broke_out_early);
+    assert_eq!(frozen_trace.result.frames.len(), 1);
+    assert_eq!(
+        frozen_trace.result.frames[0].to_dc_string()?.to_string(),
+        "F0"
+    );
+    assert_eq!(
+        frozen_trace.blocked_graph_resolution().map(|(_, _, _, r)| r),
+        Some(&ctb_formats_dcstring::WasmGraphResolutionBlocked::GraphUnavailable)
+    );
+    assert_eq!(session.pending_capability_request(), Some(query_req.as_mstr()));
+
+    // Once the graph becomes available, `continue_diverged_session_default_with_trace`
+    // resolves the exact pending capability request in place without re-running step 0!
+    let resumed_trace = ctx.continue_diverged_session_default_with_trace(
+        &mut session,
+        real_res.as_ref(),
+    )?;
+    assert!(!resumed_trace.result.broke_out_early);
+    assert!(resumed_trace.result.frames.is_empty());
+    let mut expected_wm = DcMstring::new();
+    expected_wm.push_char(dc::DC_GLOBAL_GRAPH_SYSTEM_BLOCK_MOST_RECENT_NODE_ID);
+    expected_wm.push_char(DcChar::from_u128(head_wm));
+    assert_eq!(resumed_trace.result.output, expected_wm);
+    Ok(())
+}
+
+#[crate::ctb_test]
+fn test_execution_context_has_errors_allows_pure_graph_and_wasm_while_automocking_effectful_io()
+-> Result<()> {
+    let mut ctx = ExecutionContext::new(true);
+    assert_eq!(
+        ctx.request_permission(&Privilege::SystemGraphQuery),
+        PermissionDecision::Allow
+    );
+    assert_eq!(
+        ctx.request_permission(&Privilege::DirectRawSystemGraphQuery),
+        PermissionDecision::Allow
+    );
+    assert_eq!(
+        ctx.request_permission(&Privilege::ExecutePureWasm),
+        PermissionDecision::Allow
+    );
+    assert_eq!(
+        ctx.request_permission(&Privilege::FileIo),
+        PermissionDecision::AutoMock
+    );
+    Ok(())
+}
+
+#[crate::ctb_test]
+fn test_mid_step_outer_supervisor_compute_quota_clamps_single_step_and_preserves_inner_ordinals()
+-> Result<()> {
+    let resolver = ctb_formats_dcstring::syntax::default_syntax_resolver();
+    let loop_wat = r#"(module
+      (memory (export "memory") 1)
+      (func (export "step") (result i32)
+        (local $i i32)
+        (loop $l
+          (local.set $i (i32.add (local.get $i) (i32.const 1)))
+          (br_if $l (i32.lt_u (local.get $i) (i32.const 400))))
+        (i32.store8 (i32.const 4096) (i32.const 79))
+        (i32.store8 (i32.const 4097) (i32.const 75))
+        (i32.store (i32.const 8) (i32.const 4096))
+        (i32.store (i32.const 12) (i32.const 2))
+        (i32.const 0)))"#;
+    let wasm = ctb_formats_dcstring::converters::wat::wat_to_wasm(loop_wat)?;
+    let empty_in = DcMstring::new();
+
+    // 1. Huge inner step limit (`10_000_000`) + tight outer limit (`150`) + `OuterSupervisor -> Deny`
+    //    must interrupt mid-step at `<= 150` executed instructions instead of running the whole step!
+    let huge_inner =
+        DcWasmResourceLimits::default().with_max_instructions_per_step(10_000_000);
+    let tight_outer =
+        DcWasmResourceLimits::default().with_max_instructions_per_step(150);
+    let mut s_deny = DcWasmSession::from_wasm_bytes_with_limits(
+        &wasm,
+        &empty_in,
+        None,
+        huge_inner,
+    )?;
+    let mut ctx_deny = ExecutionContext::new(false)
+        .with_outer_supervisor_limits(tight_outer)
+        .with_quota_layer_decision(
+            crate::QuotaLayer::OuterSupervisor,
+            PermissionDecision::Deny,
+        );
+    let deny_trace = ctx_deny.execute_wasm_session_default_with_trace(
+        &mut s_deny,
+        &empty_in,
+    )?;
+    assert!(deny_trace.result.broke_out_early);
+    assert!(
+        s_deny.total_instructions_executed() <= 150,
+        "Mid-step outer quota clamp must halt within 150 instructions, executed {}",
+        s_deny.total_instructions_executed()
+    );
+    assert!(matches!(
+        deny_trace.events.last(),
+        Some(WasmTraceEvent::ResourceInterruption {
+            decision: PermissionDecision::Deny,
+            quota_layer: Some(crate::QuotaLayer::OuterSupervisor),
+            ..
+        })
+    ));
+
+    // 2. When `OuterSupervisor` grants `Allow` mid-step (`outer = 150`, `inner = 250`, `grant = 250`),
+    //    the inner `QuotaLayer::PinnedDocument` interruptions and `WasmReplayLog` `Dc 1951` sequence
+    //    must match an unconstrained-outer run 1:1!
+    let inner_metered =
+        DcWasmResourceLimits::default().with_max_instructions_per_step(250);
+    let mut s_unconstrained = DcWasmSession::from_wasm_bytes_with_limits(
+        &wasm,
+        &empty_in,
+        None,
+        inner_metered,
+    )?;
+    let mut ctx_unconstrained = ExecutionContext::new(false)
+        .with_compute_quota_grant(250)
+        .with_privilege_decision(
+            Privilege::ExcessiveCompute,
+            PermissionDecision::Allow,
+        );
+    let trace_unconstrained = ctx_unconstrained
+        .execute_wasm_session_default_with_trace(
+            &mut s_unconstrained,
+            &empty_in,
+        )?;
+    assert_eq!(
+        trace_unconstrained.result.output.to_dc_string()?.to_string(),
+        "OK"
+    );
+    let log_unconstrained = crate::WasmReplayLog::from_execution(
+        &empty_in,
+        None,
+        250,
+        &trace_unconstrained,
+    )?;
+    assert!(!log_unconstrained.host_responses.is_empty());
+
+    let mut s_clamped = DcWasmSession::from_wasm_bytes_with_limits(
+        &wasm,
+        &empty_in,
+        None,
+        inner_metered,
+    )?;
+    let mut ctx_clamped = ExecutionContext::new(false)
+        .with_outer_supervisor_limits(tight_outer)
+        .with_compute_quota_grant(250)
+        .with_privilege_decision(
+            Privilege::ExcessiveCompute,
+            PermissionDecision::Allow,
+        );
+    let trace_clamped = ctx_clamped
+        .execute_wasm_session_default_with_trace(&mut s_clamped, &empty_in)?;
+    assert_eq!(
+        trace_clamped.result.output.to_dc_string()?.to_string(),
+        "OK"
+    );
+    let log_clamped = crate::WasmReplayLog::from_execution(
+        &empty_in,
+        None,
+        250,
+        &trace_clamped,
+    )?;
+    assert_eq!(
+        log_clamped, log_unconstrained,
+        "Mid-step OuterSupervisor Allow clamping must never alter PinnedDocument Dc 1951 replay logs"
+    );
+
+    // Replaying `log_unconstrained` under `tight_outer` (`150`) with `OuterSupervisor -> Allow`
+    // must reproduce `trace_unconstrained` identically!
+    let mut s_replay = DcWasmSession::from_wasm_bytes_with_limits(
+        &wasm,
+        &empty_in,
+        None,
+        inner_metered,
+    )?;
+    let mut ctx_replay = ExecutionContext::new(false)
+        .with_outer_supervisor_limits(tight_outer)
+        .with_compute_quota_grant(250)
+        .with_quota_layer_decision(
+            crate::QuotaLayer::OuterSupervisor,
+            PermissionDecision::Allow,
+        );
+    let replayed = ctx_replay.replay_wasm_session_from_log(
+        &mut s_replay,
+        &log_unconstrained,
+        Some(resolver.as_ref()),
+    )?;
+    assert_eq!(replayed, trace_unconstrained);
+    Ok(())
+}

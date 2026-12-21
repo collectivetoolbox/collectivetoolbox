@@ -430,6 +430,7 @@ impl DcWasmSession {
         if status == WasmStepStatus::RequestCapability {
             let req_doc =
                 self.read_and_decode_capability_request(out_ptr, out_len)?;
+            self.pending_capability_request = Some(req_doc.clone());
             return Ok(WasmBytesStepOutcome::RequestCapability(req_doc));
         }
 
