@@ -200,7 +200,7 @@ v/tup: capClient b b dc l/dc }/resolvePinnedKernelEntryRoutine
         capClient/pCliIn
     immu dc/directDc dcFromU128 u128:8590058664.
     immu capOptNodeRes/direct
-        resolveStageLOrRDecomp /pCliIn /directDc.
+        resolveStageLOrRDecomp /pCliIn /directDc true.
     let capClient/pCli field /direct cli:.
     if eq field /direct tag: } u8:2
         return
