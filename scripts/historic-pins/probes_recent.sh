@@ -1231,71 +1231,94 @@ fn main() -> Result<()> {
         },
     )?;
 
-    // 2. Post-VSO Dc 591 stdlib identifier rollback verification (`std/bytes` + `std/math`).
-    let vso_sr3 = r#"ns app/post_vso_supersede.
+    // 2. Post-VSO Dc 591 stdlib identifier rollback verification (`std/bytes` + `std/math` in StageL 3)
+    // plus self-contained StageR 3 nominal types (`brand`, `struct`, `enum`, `match`, `foreach`, `buf/u8`).
+    let vso_sl3 = r#"use std/bytes: explode implode ::.
 use std/math: canAdd ::.
+
+pub v/l/u8/step l/u8/input
+    const l/l/u8/parts explode b":" /input.
+    if not canAdd u32:10 u32:20 return b"bad" nop.
+    concat b"vso-reverted:" implode b"," /parts.
+"#;
+    let _ = ctb_formats_dcdata::stagel3::seed_linker::parse_and_validate_module_with_seed_graph(vso_sl3, sg)?;
+    let vso_sl3_tokens = ctb_formats_dcdata::stagel3::seed_linker::sl3_to_dc_tokens_with_seed_graph(vso_sl3, sg)?;
+    let vso_sl3_doc = stamp_tokens_v2(&vso_sl3_tokens, head_pin)?;
+    let vso_sl3_in = DcMstring::from("one:two:four");
+    let vso_sl3_out = compile_and_run_v2(&vso_sl3_doc, &vso_sl3_in, head_pin, head_res.as_ref(), head_res.as_ref())?;
+    ensure!(
+        vso_sl3_out.as_mstr() == "vso-reverted:one,two,four",
+        "Unexpected 00f5aee81 post-VSO StageL 3 output: {:?}",
+        vso_sl3_out.to_dc_string()?
+    );
+    write_case(
+        &out_dir,
+        commit_sha,
+        commit_short,
+        commit_date,
+        &CaseSpec {
+            name: "nov26_post_vso_supersede_stagel3_stdlib",
+            pin: head_pin,
+            evaluation_mode: "dc_2608_wasm",
+            shared_case_id: None,
+            path2_in_graph_narrowing: false,
+            binary_output_payload_hex: None,
+            expected_error_substring: None,
+            verify_compiled_input_hex: None,
+            verify_compiled_output_hex: None,
+            description: "StageL 3 module importing reverted std/math and std/bytes identifiers immediately after Dc 591 VSO rollback on 2026-11-26.",
+            doc_bytes: vso_sl3_doc.as_bytes(),
+            input_bytes: vso_sl3_in.as_bytes(),
+            output_bytes: Some(vso_sl3_out.as_bytes()),
+        },
+    )?;
+
+    let vso_sr3 = r#"ns app/post_vso_stager.
 
 brand u32/seqTag.
 struct packetRow
     seqTag/tag.
-    l/u8/name.
     u32/delta.
 
 enum rowMode
     keep.
     u32/boost.
 
-v/result/u32/evalRow packetRow/row rowMode/mode
+v/u32/evalRow packetRow/row rowMode/mode
     const seqTag/tTag field /row tag.
     const u32/base unwrap /tTag.
     const u32/d field /row delta.
-    const b/okAdd canAdd /base /d.
-    if not /okAdd return mul u32:0 u32:0 nop.
-    const u32/sum add? /base /d.
+    const u32/sum wrapAdd /base /d.
     match /mode
-        case keep result/u32:ok /sum.
-        case boost u32/k add /sum /k.
+        case keep /sum.
+        case boost u32/k wrapAdd /sum /k.
     ::.
 
 pub v/l/u8/step l/u8/input
-    const l/l/u8/parts explode b":" /input.
-    let buf/l/u8/out bufNew l/u8 len /parts.
+    let buf/u8/out bufNew u8 u64:16.
     let u32/n u32:1.
-    foreach l/u8/p /parts do
-        const result/u32/lenRes conv len /p u32.
-        : Reason for fallback: test input segments are short ASCII tokens.
-        const u32/pLen unwrapOr /lenRes u32:0.
+    foreach u8/ch /input do
+        const u32/c32 conv /ch u32.
         const u32/rawTag wrapMul /n u32:5.
         const seqTag/sTag wrap /rawTag seqTag.
-        const packetRow/row structNew packetRow: tag /sTag name /p delta /pLen ::.
-        const result/u32/vRes evalRow /row rowMode:boost u32:2.
-        : Reason for fallback: small fixture sum cannot overflow u32.
-        const u32/v unwrapOr /vRes u32:0.
+        const packetRow/row structNew packetRow: tag /sTag delta /c32 ::.
+        const u32/v evalRow /row rowMode:boost u32:2.
         const u32/lowNib bitAnd /v u32:7.
-        const result/u8/dRes conv wrapAdd u32:48 /lowNib u8.
-        : Reason for fallback: `48 + (v & 7)` is always in `48..=55`.
-        const u8/digit unwrapOr /dRes u8:48.
-        let buf/u8/tagBuf bufNew u8 u64:2.
-        bufPush /tagBuf u8:35.
-        bufPush /tagBuf /digit.
-        const l/u8/tagBytes bufFreeze /tagBuf.
-        const l/u8/rowName field /row name.
-        const l/u8/item concat /rowName /tagBytes.
-        bufPush /out /item.
+        const u8/digit conv wrapAdd u32:48 /lowNib u8.
+        bufPush /out /ch.
+        bufPush /out /digit.
         set /n wrapAdd /n u32:1.
     ::.
-    const l/l/u8/frozenOut bufFreeze /out.
-    const l/u8/joined implode b"," /frozenOut.
-    concat b"vso-reverted:" /joined.
+    concat b"sr3:" bufFreeze /out.
 "#;
     let _ = ctb_formats_dcdata::stagel3::seed_linker::parse_and_validate_sr3_module_with_seed_graph(vso_sr3, sg)?;
     let vso_tokens = ctb_formats_dcdata::stagel3::seed_linker::sr3_to_dc_tokens_with_seed_graph(vso_sr3, sg)?;
     let vso_doc = stamp_tokens_v2(&vso_tokens, head_pin)?;
-    let vso_in = DcMstring::from("one:two:four");
+    let vso_in = DcMstring::from("abc");
     let vso_out = compile_and_run_v2(&vso_doc, &vso_in, head_pin, head_res.as_ref(), head_res.as_ref())?;
     ensure!(
-        vso_out.as_mstr() == "vso-reverted:one#2,two#7,four#5",
-        "Unexpected 00f5aee81 post-VSO output: {:?}",
+        vso_out.as_mstr() == "sr3:a0b6c4",
+        "Unexpected 00f5aee81 StageR 3 output: {:?}",
         vso_out.to_dc_string()?
     );
     write_case(
@@ -1304,16 +1327,16 @@ pub v/l/u8/step l/u8/input
         commit_short,
         commit_date,
         &CaseSpec {
-            name: "nov26_post_vso_supersede_stager3_stdlib",
+            name: "nov26_post_vso_stager3_nominal_types",
             pin: head_pin,
             evaluation_mode: "dc_2608_wasm",
             shared_case_id: None,
-            path2_in_graph_narrowing: true,
+            path2_in_graph_narrowing: false,
             binary_output_payload_hex: None,
             expected_error_substring: None,
             verify_compiled_input_hex: None,
             verify_compiled_output_hex: None,
-            description: "StageR 3 module importing reverted std/math and std/bytes identifiers immediately after Dc 591 VSO rollback on 2026-11-26.",
+            description: "StageR 3 brand/struct/enum/foreach/buf module compiled via Dc 2608 on 2026-11-26.",
             doc_bytes: vso_doc.as_bytes(),
             input_bytes: vso_in.as_bytes(),
             output_bytes: Some(vso_out.as_bytes()),
@@ -1340,9 +1363,7 @@ v/l/u8/frameDc203 l/u8/raw
         bufPush /hdr u8:0.
         set /z wrapAdd /z u64:1.
     ::.
-    const result/u8/nRes conv len /raw u8.
-    : Reason for fallback: fixture output is 6 bytes (< 255).
-    const u8/nByte unwrapOr /nRes u8:0.
+    const u8/nByte conv len /raw u8.
     bufPush /hdr /nByte.
     const l/u8/hdrBytes bufFreeze /hdr.
     concat /hdrBytes /raw.
@@ -1376,7 +1397,7 @@ pub v/l/u8/step l/u8/input
             pin: head_pin,
             evaluation_mode: "dc_2608_wasm",
             shared_case_id: None,
-            path2_in_graph_narrowing: true,
+            path2_in_graph_narrowing: false,
             binary_output_payload_hex: Some(&bin_hex),
             expected_error_substring: None,
             verify_compiled_input_hex: None,

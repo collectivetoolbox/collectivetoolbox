@@ -190,69 +190,56 @@ fn main() -> Result<()> {
     )?;
 
     // 2 & 3. Post-split multi-helper `Dc 2608` (`convert_dc_string_to_wasm.sr3`) & `stager3_to_stagel3.sl3`
-    // transpilation and execution on 2026-12-02.
+    // transpilation and execution on 2026-12-02 (self-contained StageR 3 without f1681-injected forward edges,
+    // plus StageL 3 importing std/bytes + std/math).
     let split_sr3 = r#"ns app/dec02_split_helpers.
 
 brand u32/metricId.
 struct sampleEntry
     metricId/id.
-    l/u8/key.
     u32/base.
 
 enum adjustKind
     identity.
     u32/offset.
 
-v/result/u32/computeSample sampleEntry/ent adjustKind/adj
+v/u32/computeSample sampleEntry/ent adjustKind/adj
     const metricId/mTag field /ent id.
     const u32/mRaw unwrap /mTag.
     const u32/bVal field /ent base.
-    const u32/sum add? /mRaw /bVal.
+    const u32/sum wrapAdd /mRaw /bVal.
     match /adj
-        case identity result/u32:ok /sum.
-        case offset u32/k add /sum /k.
+        case identity /sum.
+        case offset u32/k wrapAdd /sum /k.
     ::.
 
 pub v/l/u8/step l/u8/input
-    const l/l/u8/tokens explode b"|" /input.
-    let buf/l/u8/acc bufNew l/u8 len /tokens.
+    let buf/u8/acc bufNew u8 u64:16.
     let u32/ord u32:1.
-    foreach l/u8/tok /tokens do
-        const result/u32/tLenRes conv len /tok u32.
-        : Reason for fallback: test tokens are short ASCII strings.
-        const u32/tLen unwrapOr /tLenRes u32:0.
+    foreach u8/ch /input do
+        const u32/cVal conv /ch u32.
         const u32/idRaw wrapMul /ord u32:4.
         const metricId/mId wrap /idRaw metricId.
-        const sampleEntry/ent structNew sampleEntry: id /mId key /tok base /tLen ::.
-        const result/u32/valRes computeSample /ent adjustKind:offset u32:1.
-        : Reason for fallback: small fixture score cannot overflow u32.
-        const u32/val unwrapOr /valRes u32:0.
+        const sampleEntry/ent structNew sampleEntry: id /mId base /cVal ::.
+        const u32/val computeSample /ent adjustKind:offset u32:1.
         const u32/nib bitAnd /val u32:15.
         const u32/chCode if lt /nib u32:10 wrapAdd u32:48 /nib wrapAdd u32:87 /nib.
-        const result/u8/chRes conv /chCode u8.
-        : Reason for fallback: hex nibble ASCII is always in `48..=102`.
-        const u8/ch unwrapOr /chRes u8:48.
-        let buf/u8/sfx bufNew u8 u64:2.
-        bufPush /sfx u8:58.
-        bufPush /sfx /ch.
-        const l/u8/sfxBytes bufFreeze /sfx.
-        const l/u8/kBytes field /ent key.
-        const l/u8/pair concat /kBytes /sfxBytes.
-        bufPush /acc /pair.
+        const u8/hexCh conv /chCode u8.
+        bufPush /acc /ch.
+        bufPush /acc u8:58.
+        bufPush /acc /hexCh.
         set /ord wrapAdd /ord u32:1.
     ::.
-    const l/l/u8/pairs bufFreeze /acc.
-    const l/u8/body implode b"," /pairs.
-    concat b"dec02:" /body.
+    concat b"dec02:" bufFreeze /acc.
 "#;
     let _ = ctb_formats_dcdata::stagel3::seed_linker::parse_and_validate_sr3_module_with_seed_graph(split_sr3, sg)?;
     let split_tokens = ctb_formats_dcdata::stagel3::seed_linker::sr3_to_dc_tokens_with_seed_graph(split_sr3, sg)?;
     let split_doc = stamp_tokens_as_doc(&split_tokens, head_pin)?;
     let split_wasm_dcs = compile_at_pin(&split_doc, head_pin, head_res.as_ref())?;
-    let split_in = DcMstring::from("cpu|mem|io");
+    let split_in = DcMstring::from("AB");
     let split_out = run_wasm_doc(&split_wasm_dcs, &split_in, head_pin, head_res.as_ref())?;
     ensure!(
-        split_out.as_mstr() == "dec02:cpu:8,mem:c,io:f",
+        split_out.as_mstr() == "dec02:A:6B:b",
         "Unexpected dec02 split StageR 3 output: {:?}",
         split_out.to_dc_string()?
     );
@@ -266,7 +253,7 @@ pub v/l/u8/step l/u8/input
             pin: head_pin,
             evaluation_mode: "dc_2608_transpile_only",
             shared_case_id: None,
-            path2_in_graph_narrowing: true,
+            path2_in_graph_narrowing: false,
             binary_output_payload_hex: None,
             expected_error_substring: None,
             verify_compiled_input_hex: Some(encode_hex_bytes(split_in.as_bytes())),
@@ -287,7 +274,7 @@ pub v/l/u8/step l/u8/input
             pin: head_pin,
             evaluation_mode: "dc_2608_wasm",
             shared_case_id: None,
-            path2_in_graph_narrowing: true,
+            path2_in_graph_narrowing: false,
             binary_output_payload_hex: None,
             expected_error_substring: None,
             verify_compiled_input_hex: None,
@@ -349,7 +336,7 @@ pub v/l/u8/step l/u8/input
             pin: head_pin,
             evaluation_mode: "dc_2608_wasm",
             shared_case_id: None,
-            path2_in_graph_narrowing: true,
+            path2_in_graph_narrowing: false,
             binary_output_payload_hex: Some(&sl3_hex),
             expected_error_substring: None,
             verify_compiled_input_hex: None,
