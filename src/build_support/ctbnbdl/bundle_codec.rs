@@ -1423,7 +1423,7 @@ pub fn encode_nodes_to_ctbnbdl_bundles_with_limits_and_most_recent(
     if nodes.is_empty() {
         return Ok(Vec::new());
     }
-    let sections = pre_encode_chained_node_sections_inner(nodes, framing, true)?;
+    let sections = pre_encode_chained_node_sections(nodes, framing)?;
     pack_pre_encoded_sections_into_bundles(
         sections.iter(),
         framing,
