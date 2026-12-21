@@ -250,7 +250,7 @@ v/tup: capClient l/dc }/expandAndWrapLeadingWasm capClient/cliIn
         if not field /pr u32:1
             return tupNew: /cli field /pr u32:2 }.
         immu capCallRes/expRes
-            expandWasmTokens field /pr u32:0 } /wPay.
+            expandWasmTokens field /pr u32:0 /wPay.
         set /cli mergePinnedClientCache /cli field /expRes cli:.
         if not field /expRes ok:
             return tupNew: /cli field /expRes payload: }.
