@@ -44,7 +44,7 @@ src/formats/dcstring/tests/fixtures/historic_pin_replay/
    ```
 4. **Regenerate WASM substitutes & run verification**:
    - Run `./scripts/generate-wasm-substitutes --offline` so `ctb-wasm-substitutes` registers native substitutes for every new `snapshot.json` pin (`Auto` backend).
-   - Verify replay under both `DcWasmExecutionBackend::Auto` and `DcWasmExecutionBackend::ForceTinyWasm`, plus the weekly cadence linter:
+   - Verify replay under both `DcWasmExecutionBackend::Auto` and `DcWasmExecutionBackend::ForceTinyWasm`, update `EXPECTED_HISTORIC_PIN_SHA256` in `src/formats/dcstring/tests/validated_pin_replay.rs` if new `pre_wasm_dcmixed_decode` fixtures were added, and run the weekly cadence linter:
      ```bash
      cargo test --target=x86_64-unknown-linux-musl -p ctb-formats-dcstring --test validated_pin_replay
      ./lint --quick

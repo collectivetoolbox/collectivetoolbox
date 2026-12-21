@@ -1271,7 +1271,7 @@ fn test_cross_arch_golden_sha256_historic_pin_replay_digest() -> Result<()> {
     );
     let digest_hex = encode_hex_bytes(&hasher.finalize());
     const EXPECTED_HISTORIC_PIN_SHA256: &str =
-        "a49d6ded69210a960e18810caedf297f5de7ac5dba564eb0fca3db67c07ce69f";
+        "0c5a3e85c15b4cfde5e556965d0dc8a8c5d3519df2596b760ba172c48d2a2baa";
     ensure!(
         digest_hex == EXPECTED_HISTORIC_PIN_SHA256,
         "Cross-arch historic pin SHA-256 golden mismatch: got {digest_hex}, expected {EXPECTED_HISTORIC_PIN_SHA256}"
