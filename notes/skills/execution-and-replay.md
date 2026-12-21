@@ -84,3 +84,14 @@ From `src/formats/stagel/docs/em3.md` (and `notes/memories/dc-runtime.md`):
 - **Anything referenceable outside a single `DcMM`/graph document** (exported types, routines, module imports, and built-in/`std` error or `enum` variants) must be referenced in stored Token Dcs **strictly by immutable graph Dc identity**—Short Dcs for core built-ins (allocated only after explicit prior operator approval per Short Dc) and System-block `l<id>` / local `L<id>` entity Dcs for `std/*` and user items, with human-readable names attached via graph statements (`Dc 584 "Has a"` `Dc 574 "Programmatic identifier"`).
 - **Never** identify cross-node items by stringish or mutable identifiers (such as StageR 3's bootstrap `Dc 2238 "Error tag value"` `[identifier]`). Stringish identifiers are strictly for single-document-local bindings/labels, preventing renames in one file from silently breaking or hijacking other documents. For EM3 Token Dcs, exported `struct` fields, `enum` variants, and `std` `error` variants must all carry immutable Dc identities (`l<id>` / `L<id>` or approved Short Dc).
 - **StageR bootstrap isolation**: EM3 is **not** constrained to StageR 3's bootstrap-only types (such as StageR's string-tag `Dc 2238 "Error tag value"` 11-tag `error`—StageR bootstrap types may be isolated under `std/bootstrap` while primary EM3 built-ins and `std/*` expose idiomatic Dc-backed interfaces and error variants).
+
+# Operator notes about node access
+
+- Documents can request a node or query result from the host.
+- For a given graph and pin, the canonical outcome of such a request is fully deterministic and infallible, from the perspective of a document that's running (whether the first time, or when being replayed).
+- However, there are cases where in practice that canonical outcome either is not currently known, or cannot be known:
+  - If the graph is not available (None seed_graph, for instance).
+  - If the node or query depends on parts of the graph that are not available, or indices that are not available and cannot be computed without nodes that are not available locally (for instance, if the computer is offline and the required nodes are only available on another computer).
+  - If (for a local or team graph), the node has been deleted and replaced with a tombstone.
+  - If the node is blocked by the user's or company's policies or configuration, such as a confidential document.
+- My intent is that node retrieval or graph queries are, from the perspective of a document, deterministic, infallible, and blocking. As they are blocking, if the underlying node or query cannot be resolved, the document execution will be frozen at its final state and cannot continue until the required node has been retrieved, index has been computed, etc. - and consequently, a document that, for instance, depends on a node that is not available in an offline environment, will block indefinitely.
