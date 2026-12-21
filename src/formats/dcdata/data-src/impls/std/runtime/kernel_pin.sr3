@@ -115,6 +115,72 @@ pub v/u32/eraAccountingVersionForPin u128/pinId
         out u32:3
     if lt /pinId firstV3AccountingPin } } u32:2 u32:3.
 
+: Advances past an escaped token, atom quote (`Dc 2239` + optional
+: `Dc 255`), balanced `Dc 203..Dc 204` binary frame (including nested
+: metadata sub-frames), literal, identifier, or comment at `pos`,
+: returning `0` when `tokens[pos]` is not a skipped form.
+v/u64/trySkipQuotedOrCommentAt l/dc/tokens u64/pos
+    immu u64/n len /tokens.
+    immu u32/sid dcShortId dcAtOr /tokens /pos dc:0.
+    if eq /sid dcShortId /dcEscape
+        immu u64/nx wrapAdd /pos u64:2.
+        return if gt /nx /n } /n /nx.
+    if eq /sid dcShortId /dcQuoteFollowingDcAsAtom
+        immu u64/p1 wrapAdd /pos u64:1.
+        immu u64/step
+            if
+                and
+                    lt /p1 /n
+                    eq
+                        dcShortId dcAtOr /tokens /p1 dc:0
+                        dcShortId /dcEscape
+                u64:3.
+            else
+                u64:2.
+        immu u64/nx wrapAdd /pos /step.
+        return if gt /nx /n } /n /nx.
+    if eq /sid dcShortId /dcStartEncapsulationBinary
+        let u64/i wrapAdd /pos u64:1.
+        let u64/bDepth u64:1.
+        while and lt /i /n } gt /bDepth u64:0
+            immu u32/inSid dcShortId dcAtOr /tokens /i dc:0.
+            if eq /inSid dcShortId /dcEscape
+                set /i wrapAdd /i u64:2.
+                if gt /i /n } set /i /n.
+            else
+                if eq /inSid dcShortId /dcStartEncapsulationBinary
+                    set /bDepth wrapAdd /bDepth u64:1.
+                elif eq /inSid dcShortId /dcEndEncapsulationBinary
+                    set /bDepth wrapSub /bDepth u64:1.
+                set /i wrapAdd /i u64:1.
+        return /i.
+    immu u32/closerSid skipCloserShortIdForOpener /sid.
+    if eq /closerSid u32:0 } return u64:0.
+    let u64/i wrapAdd /pos u64:1.
+    while lt /i /n
+        immu u32/inSid dcShortId dcAtOr /tokens /i dc:0.
+        if eq /inSid dcShortId /dcEscape
+            set /i wrapAdd /i u64:2.
+            if gt /i /n } set /i /n.
+        elif eq /inSid dcShortId /dcQuoteFollowingDcAsAtom
+            immu u64/p1 wrapAdd /i u64:1.
+            immu u64/step
+                if
+                    and
+                        lt /p1 /n
+                        eq
+                            dcShortId dcAtOr /tokens /p1 dc:0
+                            dcShortId /dcEscape
+                    u64:3.
+                else
+                    u64:2.
+            set /i wrapAdd /i /step.
+            if gt /i /n } set /i /n.
+        else
+            set /i wrapAdd /i u64:1.
+            if eq /inSid /closerSid } return /i.
+    /n.
+
 : Verifies that an ordinary document does not assert `Dc 527 = true`
 : or inline `Dc 635 = Dc 636` bundled seed-graph provenance outside
 : escaped tokens, literals, identifiers, binary frames, and comments;
@@ -129,29 +195,28 @@ pub v/l/dc/verifyOrdinaryDocNoElevation l/dc/docTokens
                 /dcBeginLiteral dc:527 /dcBooleanTrue /dcEndLiteral
             }
         out l/dc: }
+        in
+            l/dc:
+                /dcStartEncapsulationBinary
+                /dcStartEncapsulationBinary /dcEndEncapsulationBinary
+                dc:527 /dcBooleanTrue /dcEndEncapsulationBinary
+            }
+        out l/dc: }
+        in
+            l/dc:
+                /dcQuoteFollowingDcAsAtom /dcEscape dc:527
+                /dcBooleanTrue
+            }
+        out l/dc: }
     immu dc/dcRoleSup dcShort u32:527.
     immu u64/n len /docTokens.
     let u64/i u64:0.
     while lt /i /n
+        immu u64/skipped trySkipQuotedOrCommentAt /docTokens /i.
+        if gt /skipped u64:0
+            set /i /skipped.
+            continue.
         immu dc/a dcAtOr /docTokens /i dc:0.
-        immu u32/sid dcShortId /a.
-        if
-            or
-                eq /sid dcShortId /dcEscape
-                eq /sid dcShortId /dcQuoteFollowingDcAsAtom
-            set /i wrapAdd /i u64:2.
-            continue.
-        immu u32/closerSid skipCloserShortIdForOpener /sid.
-        if gt /closerSid u32:0
-            set /i wrapAdd /i u64:1.
-            while lt /i /n
-                immu u32/inSid dcShortId dcAtOr /docTokens /i dc:0.
-                if eq /inSid dcShortId /dcEscape
-                    set /i wrapAdd /i u64:2.
-                else
-                    set /i wrapAdd /i u64:1.
-                    if eq /inSid /closerSid } break.
-            continue.
         immu u64/nx wrapAdd /i u64:1.
         if lt /nx /n
             immu dc/b dcAtOr /docTokens /nx dc:0.
@@ -210,6 +275,12 @@ pub v/pinScanRes/scanFirstPinDescription l/dc/docTokens
         out pinScanRes:none
         in
             l/dc:
+                /dcQuoteFollowingDcAsAtom
+                /dcGlobalGraphSystemBlockMostRecentNodeId
+            }
+        out pinScanRes:none
+        in
+            l/dc:
                 /dcGlobalGraphSystemBlockMostRecentNodeId
                 dc:l8589958834 dc:u41
             }
@@ -226,27 +297,14 @@ pub v/pinScanRes/scanFirstPinDescription l/dc/docTokens
     immu u64/n len /docTokens.
     let u64/idx u64:0.
     while lt /idx /n
-        immu dc/ch dcAtOr /docTokens /idx dc:0.
-        immu u32/sid dcShortId /ch.
-        if
-            or
-                eq /sid dcShortId /dcEscape
-                eq /sid dcShortId /dcQuoteFollowingDcAsAtom
-            set /idx wrapAdd /idx u64:2.
+        immu u64/skipped trySkipQuotedOrCommentAt /docTokens /idx.
+        if gt /skipped u64:0
+            set /idx /skipped.
         else
-            immu u32/closerSid skipCloserShortIdForOpener /sid.
-            if gt /closerSid u32:0
-                set /idx wrapAdd /idx u64:1.
-                while lt /idx /n
-                    immu u32/inSid
-                        dcShortId dcAtOr /docTokens /idx dc:0.
-                    if eq /inSid dcShortId /dcEscape
-                        set /idx wrapAdd /idx u64:2.
-                    else
-                        set /idx wrapAdd /idx u64:1.
-                        if eq /inSid /closerSid } break.
-            elif
-                eq /sid
+            immu dc/ch dcAtOr /docTokens /idx dc:0.
+            if
+                eq
+                    dcShortId /ch
                     dcShortId
                         /dcGlobalGraphSystemBlockMostRecentNodeId
                 match parsePinDescriptionAt /docTokens /idx
@@ -289,27 +347,14 @@ pub v/u128/scanMinEffectivePin l/dc/docTokens u128/firstPinId
     immu u64/n len /docTokens.
     let u64/idx u64:0.
     while lt /idx /n
-        immu dc/ch dcAtOr /docTokens /idx dc:0.
-        immu u32/sid dcShortId /ch.
-        if
-            or
-                eq /sid dcShortId /dcEscape
-                eq /sid dcShortId /dcQuoteFollowingDcAsAtom
-            set /idx wrapAdd /idx u64:2.
+        immu u64/skipped trySkipQuotedOrCommentAt /docTokens /idx.
+        if gt /skipped u64:0
+            set /idx /skipped.
         else
-            immu u32/closerSid skipCloserShortIdForOpener /sid.
-            if gt /closerSid u32:0
-                set /idx wrapAdd /idx u64:1.
-                while lt /idx /n
-                    immu u32/inSid
-                        dcShortId dcAtOr /docTokens /idx dc:0.
-                    if eq /inSid dcShortId /dcEscape
-                        set /idx wrapAdd /idx u64:2.
-                    else
-                        set /idx wrapAdd /idx u64:1.
-                        if eq /inSid /closerSid } break.
-            elif
-                eq /sid
+            immu dc/ch dcAtOr /docTokens /idx dc:0.
+            if
+                eq
+                    dcShortId /ch
                     dcShortId
                         /dcGlobalGraphSystemBlockMostRecentNodeId
                 match parsePinDescriptionAt /docTokens /idx

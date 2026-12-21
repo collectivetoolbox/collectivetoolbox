@@ -442,11 +442,11 @@ fn test_dc_1936_stage0_stub_boots_kernel_entry_on_dc_document_and_replay_log()
                 && log_out_chars.get(1).copied()
                     == Some(DcChar::from_short(1945))
                 && log_out_chars.get(4).copied()
-                    == Some(DcChar::from_short(129))
+                    == Some(DcChar::from_short(130))
                 && log_out_chars.contains(&DcChar::from_u128(watermark))
                 && log_out_chars.last().copied()
                     == Some(DcChar::from_short(1944)),
-            "Unexpected normalized v2 WasmReplayLog tokens from Dc 1936 kernelEntryDcs: {:?}",
+            "Unexpected normalized v3 WasmReplayLog tokens from Dc 1936 kernelEntryDcs: {:?}",
             log_out_chars.iter().take(24).collect::<Vec<_>>()
         );
         let roundtripped_log =

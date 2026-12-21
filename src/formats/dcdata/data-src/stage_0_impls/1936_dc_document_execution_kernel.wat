@@ -28,8 +28,8 @@
 ;;    nested supervisor kernel (`std/runtime/kernel_entry::kernelEntryDcs`, `l8590058664`), and
 ;;    delegates execution via `Dc 1940` (`Execute pure WASM program`).
 ;;
-;; Note: Bump arena (`$alloc` / `$buf_*`) and `u64` `DcTF` codec helpers (`$encode_dctf_u64` /
-;; `$decode_dctf_u64`) are adapted from `f1683_bundle_stage1_for_wasm.wat`.
+;; Note: Bump arena (`$alloc` / `$buf_*`) and 128-bit `DcTF` codec helpers (`$encode_dctf_u128` /
+;; `$decode_dctf_one`) are adapted from `f1683_bundle_stage1_for_wasm.wat`.
 (module
   (memory (export "memory") 1)
 
@@ -286,15 +286,17 @@
   (func $encode_dctf_u64 (param $out_b i32) (param $lo i64)
     (call $encode_dctf_u128 $out_b $lo (i64.const 0)))
 
-  (func $decode_dctf_u64 (param $ptr i32) (param $end i32) (result i32)
-    (local $b0   i32)
-    (local $b1   i32)
-    (local $k    i32)
-    (local $len  i32)
-    (local $idx  i32)
-    (local $cont i32)
-    (local $lo   i64)
-    (local $hi   i64)
+  (func $decode_dctf_one (param $ptr i32) (param $end i32) (result i32)
+    (local $b0     i32)
+    (local $b1     i32)
+    (local $b2     i32)
+    (local $k      i32)
+    (local $len    i32)
+    (local $idx    i32)
+    (local $cont   i32)
+    (local $lo     i64)
+    (local $hi     i64)
+    (local $min_lo i64)
     (when (i32.ge_u $ptr $end) (return 0))
     (set $b0 (i32.load8_u $ptr))
     (when (i32.lt_u $b0 128)
@@ -305,9 +307,17 @@
     (when (i32.eq $b0 255)
       (when (i32.gt_u (i32.add $ptr 2) $end) (return 0))
       (set $b1 (i32.load8_u offset=1 $ptr))
+      (when (i32.ne (i32.and $b1 192) 128) (return 0))
       (set $k (i32.and (i32.shr_u $b1 2) 15))
       (set $len (i32.add 8 $k))
       (when (i32.gt_u (i32.add $ptr $len) $end) (return 0))
+      (set $b2 (i32.load8_u offset=2 $ptr))
+      (if (i32.eqz $k)
+        (then (when (i32.eqz (i32.and $b1 3)) (return 0)))
+        (else
+          (when
+            (i32.and (i32.eqz (i32.and $b1 3)) (i32.eqz (i32.and $b2 60)))
+            (return 0))))
       (set $lo (i64.extend_i32_u (i32.and $b1 3)))
       (set $hi (i64.const 0))
       (set $idx 2)
@@ -315,6 +325,7 @@
         (loop $xlp
           (br_if $xdone (i32.ge_u $idx $len))
           (set $cont (i32.load8_u (i32.add $ptr $idx)))
+          (when (i32.ne (i32.and $cont 192) 128) (return 0))
           (set $hi (i64.or (i64.shl $hi (i64.const 6)) (i64.shr_u $lo (i64.const 58))))
           (set $lo (i64.or (i64.shl $lo (i64.const 6)) (i64.extend_i32_u (i32.and $cont 63))))
           (set $idx (i32.add $idx 1))
@@ -323,29 +334,49 @@
       (global.set $ret_tok_hi $hi)
       (return $len))
     (if (i32.eq (i32.and $b0 224) 192)
-      (then (set $len 2) (set $lo (i64.extend_i32_u (i32.and $b0 31))))
+      (then
+        (set $len 2)
+        (set $lo (i64.extend_i32_u (i32.and $b0 31)))
+        (set $min_lo (i64.const 128)))
       (else
         (if (i32.eq (i32.and $b0 240) 224)
-          (then (set $len 3) (set $lo (i64.extend_i32_u (i32.and $b0 15))))
+          (then
+            (set $len 3)
+            (set $lo (i64.extend_i32_u (i32.and $b0 15)))
+            (set $min_lo (i64.const 2048)))
           (else
             (if (i32.eq (i32.and $b0 248) 240)
-              (then (set $len 4) (set $lo (i64.extend_i32_u (i32.and $b0 7))))
+              (then
+                (set $len 4)
+                (set $lo (i64.extend_i32_u (i32.and $b0 7)))
+                (set $min_lo (i64.const 65536)))
               (else
                 (if (i32.eq (i32.and $b0 252) 248)
-                  (then (set $len 5) (set $lo (i64.extend_i32_u (i32.and $b0 3))))
+                  (then
+                    (set $len 5)
+                    (set $lo (i64.extend_i32_u (i32.and $b0 3)))
+                    (set $min_lo (i64.const 2097152)))
                   (else
                     (if (i32.eq (i32.and $b0 254) 252)
-                      (then (set $len 6) (set $lo (i64.extend_i32_u (i32.and $b0 1))))
-                      (else (set $len 7) (set $lo (i64.const 0))))))))))))
+                      (then
+                        (set $len 6)
+                        (set $lo (i64.extend_i32_u (i32.and $b0 1)))
+                        (set $min_lo (i64.const 67108864)))
+                      (else
+                        (set $len 7)
+                        (set $lo (i64.const 0))
+                        (set $min_lo (i64.const 2147483648))))))))))))
     (when (i32.gt_u (i32.add $ptr $len) $end) (return 0))
     (set $idx 1)
     (block $cdone
       (loop $clp
         (br_if $cdone (i32.ge_u $idx $len))
         (set $cont (i32.load8_u (i32.add $ptr $idx)))
+        (when (i32.ne (i32.and $cont 192) 128) (return 0))
         (set $lo (i64.or (i64.shl $lo (i64.const 6)) (i64.extend_i32_u (i32.and $cont 63))))
         (set $idx (i32.add $idx 1))
         (br $clp)))
+    (when (i64.lt_u $lo $min_lo) (return 0))
     (global.set $ret_tok $lo)
     (global.set $ret_tok_hi (i64.const 0))
     (get $len))
@@ -380,7 +411,7 @@
     (block $done
       (loop $lp
         (br_if $done (i32.ge_u $p $end))
-        (set $step (call $decode_dctf_u64 $p $end))
+        (set $step (call $decode_dctf_one $p $end))
         (when (i32.eqz $step) (unreachable))
         (set $p (i32.add $p $step))
         (when (call $tok_is_sys_id $ret_tok $ret_tok_hi)
@@ -424,7 +455,7 @@
     (block $hdone
       (loop $hlp
         (br_if $hdone (i32.eq $idx 4))
-        (set $step (call $decode_dctf_u64 $p $end))
+        (set $step (call $decode_dctf_one $p $end))
         (when (i32.eqz $step) (unreachable))
         (set $p (i32.add $p $step))
         (set $idx (i32.add $idx 1))
@@ -434,14 +465,14 @@
     (block $pdone
       (loop $plp
         (br_if $pdone (i32.ge_u $p $end))
-        (set $step (call $decode_dctf_u64 $p $end))
+        (set $step (call $decode_dctf_one $p $end))
         (when (i32.eqz $step) (unreachable))
         (set $p (i32.add $p $step))
         (set $tok $ret_tok)
         (set $tok_hi $ret_tok_hi)
         (br_if $pdone (call $ret_eq_u64 (i64.const $DC_END_LITERAL)))
         (when (call $ret_eq_u64 (i64.const $DC_ESCAPE))
-          (set $step (call $decode_dctf_u64 $p $end))
+          (set $step (call $decode_dctf_one $p $end))
           (when (i32.eqz $step) (unreachable))
           (set $p (i32.add $p $step))
           (set $tok $ret_tok)
@@ -622,7 +653,7 @@
     (block $done
       (loop $lp
         (br_if $done (i32.ge_u $p $end))
-        (set $step (call $decode_dctf_u64 $p $end))
+        (set $step (call $decode_dctf_one $p $end))
         (when (i32.eqz $step) (unreachable))
         (if $escaped
           (then
@@ -730,14 +761,14 @@
     (local $out  i32)
     (set $p (i32.load $resp_b))
     (set $end (i32.add $p (i32.load offset=4 $resp_b)))
-    (when (i32.eqz (call $decode_dctf_u64 $p $end)) (return $resp_b))
+    (when (i32.eqz (call $decode_dctf_one $p $end)) (return $resp_b))
     (when (call $ret_eq_u64 (i64.const $DC_BEGIN_ERROR_RECORD)) (return $resp_b))
     (when (i32.eqz (call $ret_eq_u64 (i64.const $DC_BEGIN_LITERAL))) (return $resp_b))
     (set $idx 0)
     (block $hdone
       (loop $hlp
         (br_if $hdone (i32.eq $idx 4))
-        (set $step (call $decode_dctf_u64 $p $end))
+        (set $step (call $decode_dctf_one $p $end))
         (when (i32.eqz $step) (unreachable))
         (set $p (i32.add $p $step))
         (set $idx (i32.add $idx 1))
@@ -746,13 +777,13 @@
     (block $pdone
       (loop $plp
         (br_if $pdone (i32.ge_u $p $end))
-        (set $step (call $decode_dctf_u64 $p $end))
+        (set $step (call $decode_dctf_one $p $end))
         (when (i32.eqz $step) (unreachable))
         (set $p (i32.add $p $step))
         (br_if $pdone (call $ret_eq_u64 (i64.const $DC_END_LITERAL)))
         (if (call $ret_eq_u64 (i64.const $DC_ESCAPE))
           (then
-            (set $step (call $decode_dctf_u64 $p $end))
+            (set $step (call $decode_dctf_one $p $end))
             (when (i32.eqz $step) (unreachable))
             (call $buf_push_bytes $out $p $step)
             (set $p (i32.add $p $step)))
@@ -780,7 +811,7 @@
     (block $done
       (loop $lp
         (br_if $done (i32.ge_u $p $end))
-        (set $step (call $decode_dctf_u64 $p $end))
+        (set $step (call $decode_dctf_one $p $end))
         (when (i32.eqz $step) (unreachable))
         (if
           (i32.or
@@ -801,7 +832,7 @@
     (local $end i32)
     (set $p (i32.load $resp_b))
     (set $end (i32.add $p (i32.load offset=4 $resp_b)))
-    (when (i32.eqz (call $decode_dctf_u64 $p $end)) (return 0))
+    (when (i32.eqz (call $decode_dctf_one $p $end)) (return 0))
     (call $ret_eq_u64 (i64.const $DC_BEGIN_ERROR_RECORD)))
 
   (func $write_out_buf (param $b i32) (result i32)

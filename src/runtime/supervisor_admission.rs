@@ -397,14 +397,45 @@ impl SystemSupervisorAdmission {
         );
         let mut idx = 0usize;
         while let Some(&a) = ordinary_doc_tokens.get(idx) {
-            if a == DcShorthand::Short(255) || a == DcShorthand::Short(2239) {
+            if a == DcShorthand::Short(255) {
                 idx = idx.saturating_add(2);
+                continue;
+            }
+            if a == DcShorthand::Short(2239) {
+                let step = if ordinary_doc_tokens.get(idx.saturating_add(1))
+                    == Some(&DcShorthand::Short(255))
+                {
+                    3
+                } else {
+                    2
+                };
+                idx = idx.saturating_add(step);
+                continue;
+            }
+            if a == DcShorthand::Short(203) {
+                idx = idx.saturating_add(1);
+                let mut depth = 1usize;
+                while let Some(&inner) = ordinary_doc_tokens.get(idx) {
+                    if inner == DcShorthand::Short(255) {
+                        idx = idx.saturating_add(2);
+                        continue;
+                    }
+                    if inner == DcShorthand::Short(203) {
+                        depth = depth.saturating_add(1);
+                    } else if inner == DcShorthand::Short(204) {
+                        depth = depth.saturating_sub(1);
+                        if depth == 0 {
+                            idx = idx.saturating_add(1);
+                            break;
+                        }
+                    }
+                    idx = idx.saturating_add(1);
+                }
                 continue;
             }
             let closer = match a {
                 DcShorthand::Short(260) => Some(DcShorthand::Short(261)),
                 DcShorthand::Short(270) => Some(DcShorthand::Short(271)),
-                DcShorthand::Short(203) => Some(DcShorthand::Short(204)),
                 DcShorthand::Short(246 | 247) => Some(DcShorthand::Short(248)),
                 DcShorthand::Short(249 | 250) => Some(DcShorthand::Short(251)),
                 _ => None,
@@ -414,6 +445,18 @@ impl SystemSupervisorAdmission {
                 while let Some(&inner) = ordinary_doc_tokens.get(idx) {
                     if inner == DcShorthand::Short(255) {
                         idx = idx.saturating_add(2);
+                        continue;
+                    }
+                    if inner == DcShorthand::Short(2239) {
+                        let step = if ordinary_doc_tokens
+                            .get(idx.saturating_add(1))
+                            == Some(&DcShorthand::Short(255))
+                        {
+                            3
+                        } else {
+                            2
+                        };
+                        idx = idx.saturating_add(step);
                         continue;
                     }
                     idx = idx.saturating_add(1);
@@ -499,6 +542,49 @@ impl SystemSupervisorAdmission {
                 idx = idx.saturating_add(2);
                 continue;
             }
+            if ch.fills_role_with(DcRole::QuoteFollowingDcAsAtom, scan_resolver)
+            {
+                let step = if chars
+                    .get(idx.saturating_add(1))
+                    .is_some_and(|nx| nx.fills_role_with(DcRole::Escape, scan_resolver))
+                {
+                    3
+                } else {
+                    2
+                };
+                idx = idx.saturating_add(step);
+                continue;
+            }
+            if ch.fills_role_with(
+                DcRole::StartEncapsulationBinary,
+                scan_resolver,
+            ) {
+                idx = idx.saturating_add(1);
+                let mut depth = 1usize;
+                while let Some(&inner_ch) = chars.get(idx) {
+                    if inner_ch.fills_role_with(DcRole::Escape, scan_resolver) {
+                        idx = idx.saturating_add(2);
+                        continue;
+                    }
+                    if inner_ch.fills_role_with(
+                        DcRole::StartEncapsulationBinary,
+                        scan_resolver,
+                    ) {
+                        depth = depth.saturating_add(1);
+                    } else if inner_ch.fills_role_with(
+                        DcRole::EndEncapsulationBinary,
+                        scan_resolver,
+                    ) {
+                        depth = depth.saturating_sub(1);
+                        if depth == 0 {
+                            idx = idx.saturating_add(1);
+                            break;
+                        }
+                    }
+                    idx = idx.saturating_add(1);
+                }
+                continue;
+            }
             let skip_closer_role = if ch
                 .fills_role_with(DcRole::BeginLiteral, scan_resolver)
             {
@@ -506,11 +592,6 @@ impl SystemSupervisorAdmission {
             } else if ch.fills_role_with(DcRole::BeginIdentifier, scan_resolver)
             {
                 Some(DcRole::EndIdentifier)
-            } else if ch.fills_role_with(
-                DcRole::StartEncapsulationBinary,
-                scan_resolver,
-            ) {
-                Some(DcRole::EndEncapsulationBinary)
             } else if ch.fills_role_with(
                 DcRole::BeginSingleLineComment,
                 scan_resolver,
@@ -535,6 +616,22 @@ impl SystemSupervisorAdmission {
                 while let Some(&inner_ch) = chars.get(idx) {
                     if inner_ch.fills_role_with(DcRole::Escape, scan_resolver) {
                         idx = idx.saturating_add(2);
+                        continue;
+                    }
+                    if inner_ch.fills_role_with(
+                        DcRole::QuoteFollowingDcAsAtom,
+                        scan_resolver,
+                    ) {
+                        let step = if chars
+                            .get(idx.saturating_add(1))
+                            .is_some_and(|nx| {
+                                nx.fills_role_with(DcRole::Escape, scan_resolver)
+                            }) {
+                            3
+                        } else {
+                            2
+                        };
+                        idx = idx.saturating_add(step);
                         continue;
                     }
                     idx = idx.saturating_add(1);

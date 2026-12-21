@@ -20,13 +20,14 @@
 : <https://www.gnu.org/licenses/>.
 
 : In-graph `WasmReplayLog` (`Dc 1943`..`Dc 1944`) decoder, encoder,
-: schema v1/v2 mailbox payload normalizer, and interactive "time
-: machine" prefix slicer.
+: schema v1/v2 -> v3 (`DcMixed3`) mailbox payload normalizer, and
+: interactive "time machine" prefix slicer.
 ns std/runtime/kernel_replay.
 use std/dcs: dcsToList dcsFromList }.
 use std/dctf:
-    dcShortId dcFormatId readNumberRaw readBinaryBytes tokDcNumberU64
-    tokTypedU64 tokBinaryBytes
+    dcShortId dcFormatId encodeDctfOne decodeDctfOne decodeDcStream
+    readNumberRaw readBinaryBytes tokDcNumberU64 tokTypedU64
+    tokBinaryBytes
 }.
 use std/dc:
     dcBeginDocumentReplaySession dcBeginKvPair dcBeginList
@@ -43,7 +44,7 @@ use std/dc:
     dcTypeAny
 }.
 use std/format: fmtInteger fmtU32 fmtU64 }.
-use std/utilities/seq: dcAtOr }.
+use std/utilities/seq: dcAtOr u8AtOr u8ListEq }.
 use std/formats/dc_framing:
     u128Step optU128Step errRecord skipAllComments skipBalancedFrame
     parsePinDescriptionAt
@@ -78,23 +79,395 @@ pub struct parsedReplayLog:
 : @dc l8590058558
 pub enum replayLogParseRes: parsedReplayLog/ok l/dc/err.
 
-: Strips the 21-byte `DcMM\0 + 16B UUID` file header from a schema v1
-: `[data]` payload while returning schema v2/v3 headerless mailbox
-: bytes verbatim -> `(ok, mailboxBytes)`.
+: Reads a 16-byte big-endian `u128` length at `pos` into a checked
+: `u64` -> `(ok, len)`.
+v/tup: b u64 }/readBeU128U64At l/u8/bs u64/pos
+    immu u64/n len /bs.
+    if or gt /pos /n } lt wrapSub /n /pos } u64:16
+        return tupNew: false u64:0 }.
+    let u64/hiIdx u64:0.
+    while lt /hiIdx u64:8
+        if ne u8AtOr /bs wrapAdd /pos /hiIdx } u8:0 } u8:0
+            return tupNew: false u64:0 }.
+        set /hiIdx wrapAdd /hiIdx u64:1.
+    let u64/acc u64:0.
+    let u64/loIdx u64:8.
+    while lt /loIdx u64:16
+        immu u8/b u8AtOr /bs wrapAdd /pos /loIdx } u8:0.
+        set /acc bitOr wrapMul /acc u64:256 } conv u64: /b.
+        set /loIdx wrapAdd /loIdx u64:1.
+    tupNew: true /acc }.
+
+: Encodes `val` as a 16-byte big-endian `u128` byte list.
+v/l/u8/encodeBeU128FromU64 u64/val
+    let buf/u8/rev bufNew u8: u64:8.
+    let u64/cur /val.
+    let u64/i u64:0.
+    while lt /i u64:8
+        : Reason for fallback: bitAnd 255 bounds value to 0..=255.
+        immu u8/low unwrapOr conv u8: bitAnd /cur u64:255 } } u8:0.
+        bufPush /rev /low.
+        : Reason for fallback: fixed shift count 8 is strictly < 64.
+        set /cur unwrapOr shr /cur u32:8 } u64:0.
+        set /i wrapAdd /i u64:1.
+    immu l/u8/revBytes bufFreeze /rev.
+    let buf/u8/out bufNew u8: u64:16.
+    let u64/z u64:0.
+    while lt /z u64:8
+        bufPush /out u8:0.
+        set /z wrapAdd /z u64:1.
+    let u64/k u64:8.
+    while gt /k u64:0
+        set /k wrapSub /k u64:1.
+        bufPush /out u8AtOr /revBytes /k u8:0.
+    bufFreeze /out.
+
+: Decodes one canonical legacy `DcUtf` (`UTF-8e-128`) character at
+: `pos` -> `(ok, ch, nextPos)`.
+v/tup: b dc u64 }/decodeDcUtfOne l/u8/bs u64/pos
+    immu u64/n len /bs.
+    if ge /pos /n } return tupNew: false dc:0 /pos }.
+    immu u8/b0 u8AtOr /bs /pos u8:0.
+    if lt /b0 u8:128
+        return
+            tupNew:
+                true
+                dcFromU128 conv u128: /b0
+                wrapAdd /pos u64:1
+            }.
+    if eq /b0 u8:255
+        if lt wrapSub /n /pos } u64:3
+            return tupNew: false dc:0 /pos }.
+        immu u8/h u8AtOr /bs wrapAdd /pos u64:1 } u8:0.
+        if ne bitAnd /h u8:192 } u8:128
+            return tupNew: false dc:0 /pos }.
+        immu u64/l conv u64: bitAnd /h u8:63.
+        if or eq /l u64:0 } gt /l u64:22
+            return tupNew: false dc:0 /pos }.
+        immu u64/tot wrapAdd u64:2 /l.
+        if lt wrapSub /n /pos } /tot
+            return tupNew: false dc:0 /pos }.
+        immu u8/g0
+            bitAnd u8AtOr /bs wrapAdd /pos u64:2 } u8:0 } u8:63.
+        if
+            or
+                eq /g0 u8:0
+                and eq /l u64:22 } ne bitAnd /g0 u8:60 } u8:0
+            return tupNew: false dc:0 /pos }.
+        let u128/acc u128:0.
+        let u64/k u64:0.
+        while lt /k /l
+            immu u8/cb
+                u8AtOr /bs
+                    wrapAdd wrapAdd /pos u64:2 } /k
+                    u8:0.
+            if ne bitAnd /cb u8:192 } u8:128
+                return tupNew: false dc:0 /pos }.
+            set /acc
+                bitOr
+                    wrapMul /acc u128:64
+                    conv u128: bitAnd /cb u8:63.
+            set /k wrapAdd /k u64:1.
+        if le /acc u128:1114111
+            return tupNew: false dc:0 /pos }.
+        return
+            tupNew: true dcFromU128 /acc } wrapAdd /pos /tot }.
+    if or lt /b0 u8:194 } gt /b0 u8:244
+        return tupNew: false dc:0 /pos }.
+    let u64/seqLen u64:4.
+    let u64/minVal u64:65536.
+    let u8/mask u8:7.
+    if eq bitAnd /b0 u8:224 } u8:192
+        set /seqLen u64:2.
+        set /minVal u64:128.
+        set /mask u8:31.
+    elif eq bitAnd /b0 u8:240 } u8:224
+        set /seqLen u64:3.
+        set /minVal u64:2048.
+        set /mask u8:15.
+    elif ne bitAnd /b0 u8:248 } u8:240
+        return tupNew: false dc:0 /pos }.
+    if lt wrapSub /n /pos } /seqLen
+        return tupNew: false dc:0 /pos }.
+    let u64/val conv u64: bitAnd /b0 /mask.
+    let u64/j u64:1.
+    while lt /j /seqLen
+        immu u8/cb u8AtOr /bs wrapAdd /pos /j } u8:0.
+        if ne bitAnd /cb u8:192 } u8:128
+            return tupNew: false dc:0 /pos }.
+        set /val
+            bitOr wrapMul /val u64:64 } conv u64: bitAnd /cb u8:63.
+        set /j wrapAdd /j u64:1.
+    if or lt /val /minVal } gt /val u64:1114111
+        return tupNew: false dc:0 /pos }.
+    tupNew:
+        true
+        dcFromU128 conv u128: /val
+        wrapAdd /pos /seqLen
+    }.
+
+: Transcodes a pure `DcUtf` metadata byte slice to canonical `DcTF`
+: -> `(ok, dctfBytes)`.
+v/tup: b l/u8 }/transcodeDcUtfStreamToDctf l/u8/raw
+    immu u64/n len /raw.
+    let buf/u8/out bufNew u8: /n.
+    let u64/pos u64:0.
+    while lt /pos /n
+        immu tup: b dc u64 }/one decodeDcUtfOne /raw /pos.
+        if not field /one u32:0 } } return tupNew: false b"" }.
+        bufExtend /out encodeDctfOne field /one u32:1.
+        set /pos field /one u32:2.
+    tupNew: true bufFreeze /out }.
+
+: Validates and appends one `Dc 203` binary encapsulation frame
+: starting at `typePos` into `out` in canonical `DcMixed3` format
+: -> `(ok, frameEndPos)`.
+v/tup: b u64 }/appendConvertedBinFrame buf/u8/out l/u8/bs
+        u64/typePos b/srcIsV3 b/metaIsDcUtf
+    immu u64/n len /bs.
+    if ge /typePos /n } return tupNew: false u64:0 }.
+    immu u8/tb u8AtOr /bs /typePos u8:0.
+    let u8/normTag u8:255.
+    if /srcIsV3
+        if eq /tb u8:128
+            set /normTag u8:0.
+        elif eq /tb u8:130
+            set /normTag u8:2.
+        elif eq /tb u8:131
+            set /normTag u8:3.
+    else
+        if eq /tb u8:0
+            set /normTag u8:0.
+        elif eq /tb u8:2
+            set /normTag u8:2.
+        elif eq /tb u8:3
+            set /normTag u8:3.
+    if eq /normTag u8:255 } return tupNew: false u64:0 }.
+    immu u64/sizePos wrapAdd /typePos u64:1.
+    immu tup: b u64 }/szR readBeU128U64At /bs /sizePos.
+    if not field /szR u32:0 } } return tupNew: false u64:0 }.
+    immu u64/payLen field /szR u32:1.
+    immu u64/afterSize wrapAdd /sizePos u64:16.
+    immu l/u8/sizeBytes
+        match slice /bs /sizePos /afterSize
+            case some l/u8/s: /s.
+            case none: return tupNew: false u64:0 }.
+    bufExtend /out b"/xf4/x90/x83/x8b".
+    bufPush /out bitOr u8:128 /normTag.
+    bufExtend /out /sizeBytes.
+    if eq /normTag u8:0
+        if lt wrapSub /n /afterSize } /payLen
+            return tupNew: false u64:0 }.
+        immu u64/payEnd wrapAdd /afterSize /payLen.
+        match slice /bs /afterSize /payEnd
+            case some l/u8/p: bufExtend /out /p.
+            case none: return tupNew: false u64:0 }.
+        return tupNew: true /payEnd }.
+    if eq /normTag u8:2
+        immu tup: b u64 }/mLenR readBeU128U64At /bs /afterSize.
+        if not field /mLenR u32:0 } } return tupNew: false u64:0 }.
+        immu u64/mLen field /mLenR u32:1.
+        immu u64/mStart wrapAdd /afterSize u64:16.
+        if lt wrapSub /n /mStart } /mLen
+            return tupNew: false u64:0 }.
+        immu u64/mEnd wrapAdd /mStart /mLen.
+        immu l/u8/mRaw
+            match slice /bs /mStart /mEnd
+                case some l/u8/s: /s.
+                case none: return tupNew: false u64:0 }.
+        if /metaIsDcUtf
+            immu tup: b l/u8 }/tr transcodeDcUtfStreamToDctf /mRaw.
+            if not field /tr u32:0 } } return tupNew: false u64:0 }.
+            immu l/u8/mDctf field /tr u32:1.
+            bufExtend /out encodeBeU128FromU64 len /mDctf.
+            bufExtend /out /mDctf.
+        else
+            if not field decodeDcStream /mRaw } u32:0
+                return tupNew: false u64:0 }.
+            match slice /bs /afterSize /mEnd
+                case some l/u8/mh: bufExtend /out /mh.
+                case none: return tupNew: false u64:0 }.
+        if lt wrapSub /n /mEnd } /payLen
+            return tupNew: false u64:0 }.
+        immu u64/payEnd wrapAdd /mEnd /payLen.
+        match slice /bs /mEnd /payEnd
+            case some l/u8/p: bufExtend /out /p.
+            case none: return tupNew: false u64:0 }.
+        return tupNew: true /payEnd }.
+    if lt wrapSub /n /afterSize } u64:32
+        return tupNew: false u64:0 }.
+    immu u64/shaEnd wrapAdd /afterSize u64:32.
+    if lt wrapSub /n /shaEnd } /payLen
+        return tupNew: false u64:0 }.
+    immu u64/payEnd wrapAdd /shaEnd /payLen.
+    match slice /bs /afterSize /payEnd
+        case some l/u8/sp: bufExtend /out /sp.
+        case none: return tupNew: false u64:0 }.
+    tupNew: true /payEnd }.
+
+: Converts or validates a headerless `DcMixed2` (`srcIsV3 == false`)
+: or `DcMixed3` (`srcIsV3 == true`) byte slice into canonical
+: `DcMixed3` bytes -> `(ok, v3Bytes)`.
+v/tup: b l/u8 }/convertDctfMixedPayloadToV3 l/u8/bs b/srcIsV3
+    immu u64/n len /bs.
+    let buf/u8/out bufNew u8: /n.
+    let u64/pos u64:0.
+    let b/escaped false.
+    while lt /pos /n
+        immu tup: b dc u64 }/one decodeDctfOne /bs /pos.
+        if not field /one u32:0 } } return tupNew: false b"" }.
+        immu dc/ch field /one u32:1.
+        immu u64/nextPos field /one u32:2.
+        if /escaped
+            match slice /bs /pos /nextPos
+                case some l/u8/s: bufExtend /out /s.
+                case none: return tupNew: false b"" }.
+            set /escaped false.
+            set /pos /nextPos.
+            continue.
+        if eq /ch /dcEscape
+            match slice /bs /pos /nextPos
+                case some l/u8/s: bufExtend /out /s.
+                case none: return tupNew: false b"" }.
+            set /escaped true.
+            set /pos /nextPos.
+            continue.
+        if and eq /ch /dcStartEncapsulationBinary } lt /nextPos /n
+            immu u8/tb u8AtOr /bs /nextPos u8:0.
+            immu b/isBin
+                if /srcIsV3
+                    eq bitAnd /tb u8:192 } u8:128.
+                else
+                    lt /tb u8:244.
+            if /isBin
+                immu tup: b u64 }/fr
+                    appendConvertedBinFrame /out
+                        /bs
+                        /nextPos
+                        /srcIsV3
+                        false.
+                if not field /fr u32:0
+                    return tupNew: false b"" }.
+                set /pos field /fr u32:1.
+                continue.
+        match slice /bs /pos /nextPos
+            case some l/u8/s: bufExtend /out /s.
+            case none: return tupNew: false b"" }.
+        set /pos /nextPos.
+    tupNew: true bufFreeze /out }.
+
+: Converts a legacy `DcMixed1` (`DcUtf` + `0, 2, 3` frame tags) body
+: slice into canonical headerless `DcMixed3` bytes -> `(ok, v3Bytes)`.
+v/tup: b l/u8 }/convertDcmm1BodyToV3 l/u8/body
+    immu u64/n len /body.
+    let buf/u8/out bufNew u8: /n.
+    let u64/pos u64:0.
+    let b/escaped false.
+    while lt /pos /n
+        immu tup: b dc u64 }/one decodeDcUtfOne /body /pos.
+        if not field /one u32:0 } } return tupNew: false b"" }.
+        immu dc/ch field /one u32:1.
+        immu u64/nextPos field /one u32:2.
+        if /escaped
+            bufExtend /out encodeDctfOne /ch.
+            set /escaped false.
+            set /pos /nextPos.
+            continue.
+        if eq /ch /dcEscape
+            bufExtend /out encodeDctfOne /ch.
+            set /escaped true.
+            set /pos /nextPos.
+            continue.
+        if and eq /ch /dcStartEncapsulationBinary } lt /nextPos /n
+            immu u8/tb u8AtOr /body /nextPos u8:0.
+            if lt /tb u8:244
+                immu tup: b u64 }/fr
+                    appendConvertedBinFrame /out
+                        /body
+                        /nextPos
+                        false
+                        true.
+                if not field /fr u32:0
+                    return tupNew: false b"" }.
+                set /pos field /fr u32:1.
+                continue.
+        bufExtend /out encodeDctfOne /ch.
+        set /pos /nextPos.
+    tupNew: true bufFreeze /out }.
+
+: Normalizes a schema v1 (`.dcmm` with V1/V2/V3 UUID), schema v2
+: (`DcMixed2`), or schema v3 (`DcMixed3`) `[data]` payload into
+: validated headerless `DcMixed3` mailbox bytes -> `(ok, v3Bytes)`.
 : @dc l8590058686
 pub v/tup: b l/u8 }/normalizeReplayMailboxBytes u32/schemaVer
         l/u8/rawBytes
     test
         in u32:3 b"hello"
         out tupNew: true b"hello" }
-        in u32:2 b"hello"
-        out tupNew: true b"hello" }
-        in u32:1 b"DcMM/00123456789abcdefpayload"
-        out tupNew: true b"payload" }
+        in
+            u32:2
+            concat
+                b"/xf4/x90/x83/x8b/x00"
+                concat
+                    b"/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/x02"
+                    b"hi"
+        out
+            tupNew:
+                true
+                concat
+                    b"/xf4/x90/x83/x8b/x80"
+                    concat
+                        b"/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/x02"
+                        b"hi"
+            }
+        in
+            u32:1
+            concat
+                b"DcMM/0/xb0/x32/x7a/x84/xb7/x45/x49/x2c"
+                concat
+                    b"/xb3/x9d/x77/xc2/x82/x7e/x3a/x6f"
+                    concat
+                        b"/xf4/x90/x83/x8b/x00"
+                        concat
+                            b"/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/x01"
+                            b"Z"
+        out
+            tupNew:
+                true
+                concat
+                    b"/xf4/x90/x83/x8b/x80"
+                    concat
+                        b"/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/x01"
+                        b"Z"
+            }
+        in
+            u32:1
+            concat
+                b"DcMM/0/xd5/xab/x81/x9e/x9b/x8e/x4d/x61"
+                concat
+                    b"/xad/xbc/x93/x3e/x88/x51/xe7/x9a"
+                    concat
+                        b"/xff/x84/x84/x90/x83/x8b/x00"
+                        concat
+                            b"/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/x01"
+                            b"A"
+        out
+            tupNew:
+                true
+                concat
+                    b"/xf4/x90/x83/x8b/x80"
+                    concat
+                        b"/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/x01"
+                        b"A"
+            }
+        in u32:2 b"/xf4/x90/x83/x8b/x01"
+        out tupNew: false b"" }
         in u32:1 b"short"
         out tupNew: false b"" }
-    if or eq /schemaVer u32:2 } eq /schemaVer u32:3
-        return tupNew: true /rawBytes }.
+    if eq /schemaVer u32:3
+        return convertDctfMixedPayloadToV3 /rawBytes true.
+    if eq /schemaVer u32:2
+        return convertDctfMixedPayloadToV3 /rawBytes false.
     if ne /schemaVer u32:1 } return tupNew: false b"" }.
     if lt len /rawBytes } u64:21 } return tupNew: false b"" }.
     immu l/u8/magic
@@ -102,11 +475,33 @@ pub v/tup: b l/u8 }/normalizeReplayMailboxBytes u32/schemaVer
             case some l/u8/s: /s.
             case none: b"".
     if ne /magic b"DcMM/0" } return tupNew: false b"" }.
+    immu l/u8/uuid
+        match slice /rawBytes u64:5 u64:21
+            case some l/u8/s: /s.
+            case none: b"".
     immu l/u8/body
         match slice /rawBytes u64:21 len /rawBytes
             case some l/u8/s: /s.
             case none: b"".
-    tupNew: true /body }.
+    immu l/u8/v3Uuid
+        concat
+            b"/xd7/xe4/xf8/x3d/xff/x7d/x40/x41"
+            b"/x82/xce/x1a/x1a/xb2/x2a/xf3/xba".
+    if u8ListEq /uuid /v3Uuid
+        return convertDctfMixedPayloadToV3 /body true.
+    immu l/u8/v2Uuid
+        concat
+            b"/xb0/x32/x7a/x84/xb7/x45/x49/x2c"
+            b"/xb3/x9d/x77/xc2/x82/x7e/x3a/x6f".
+    if u8ListEq /uuid /v2Uuid
+        return convertDctfMixedPayloadToV3 /body false.
+    immu l/u8/v1Uuid
+        concat
+            b"/xd5/xab/x81/x9e/x9b/x8e/x4d/x61"
+            b"/xad/xbc/x93/x3e/x88/x51/xe7/x9a".
+    if u8ListEq /uuid /v1Uuid
+        return convertDcmm1BodyToV3 /body.
+    tupNew: false b"" }.
 
 : Parses MSB-first 6-bit Base64 digit bytes (`0..=63`) from
 : `readNumberRaw` into a checked `u64` -> `(ok, val)`.
@@ -485,9 +880,9 @@ pub v/replayLogParseRes/parseWasmReplayLogTokens l/dc/tokens
         }.
 
 : Encodes `log` as a canonical schema v3 (`Dc 1945 = 3`) headerless
-: `Dc 1943`..`Dc 1944` token sequence.
+: `DcMixed3` `Dc 1943`..`Dc 1944` token sequence.
 : @dc l8590058692
-pub v/l/dc/encodeWasmReplayLogV2Tokens parsedReplayLog/log
+pub v/l/dc/encodeWasmReplayLogV3Tokens parsedReplayLog/log
     let buf/dc/out bufNew dc: u64:128.
     bufPush /out /dcBeginDocumentReplaySession.
     bufPush /out /dcExecutionReplaySchemaVersion.
@@ -560,5 +955,5 @@ pub v/parsedReplayLog/sliceReplayLogPrefix parsedReplayLog/log
 pub v/dcs/normalizeWasmReplayLogDcs dcs/doc
     match parseWasmReplayLogTokens dcsToList /doc
         case ok parsedReplayLog/log:
-            dcsFromList encodeWasmReplayLogV2Tokens /log.
+            dcsFromList encodeWasmReplayLogV3Tokens /log.
         case err l/dc/eToks: dcsFromList /eToks.

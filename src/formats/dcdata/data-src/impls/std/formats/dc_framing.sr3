@@ -1018,14 +1018,18 @@ pub v/b/rawTokensHaveStageRMarker l/dc/tokens
             continue.
         if eq /sid dcShortId /dcStartEncapsulationBinary
             set /i wrapAdd /i u64:1.
-            while lt /i /n
-                if
-                    eq
-                        dcShortId dcAtOr /tokens /i dc:0
-                        dcShortId /dcEndEncapsulationBinary
+            let u64/bDepth u64:1.
+            while and lt /i /n } gt /bDepth u64:0
+                immu u32/bsid dcShortId dcAtOr /tokens /i dc:0.
+                if eq /bsid dcShortId /dcEscape
+                    set /i wrapAdd /i u64:2.
+                    if gt /i /n } set /i /n.
+                else
+                    if eq /bsid dcShortId /dcStartEncapsulationBinary
+                        set /bDepth wrapAdd /bDepth u64:1.
+                    elif eq /bsid dcShortId /dcEndEncapsulationBinary
+                        set /bDepth wrapSub /bDepth u64:1.
                     set /i wrapAdd /i u64:1.
-                    break.
-                set /i wrapAdd /i u64:1.
             set /prevWasDc6 false.
             continue.
         if eq /sid dcShortId /dcBeginIdentifier
@@ -1137,11 +1141,22 @@ pub v/u64/skipBalancedFrame l/dc/tokens u64/pos dc/openTok dc/closeTok
                 continue.
             if eq /tsid dcShortId /dcStartEncapsulationBinary
                 set /i wrapAdd /i u64:1.
-                while lt /i /n
+                let u64/bDepth u64:1.
+                while and lt /i /n } gt /bDepth u64:0
                     immu u32/bsid dcShortId dcAtOr /tokens /i dc:0.
-                    set /i wrapAdd /i u64:1.
-                    if eq /bsid dcShortId /dcEndEncapsulationBinary
-                        break.
+                    if eq /bsid dcShortId /dcEscape
+                        set /i wrapAdd /i u64:2.
+                        if gt /i /n } set /i /n.
+                    else
+                        if
+                            eq /bsid
+                                dcShortId /dcStartEncapsulationBinary
+                            set /bDepth wrapAdd /bDepth u64:1.
+                        elif
+                            eq /bsid
+                                dcShortId /dcEndEncapsulationBinary
+                            set /bDepth wrapSub /bDepth u64:1.
+                        set /i wrapAdd /i u64:1.
                 continue.
             if
                 or
