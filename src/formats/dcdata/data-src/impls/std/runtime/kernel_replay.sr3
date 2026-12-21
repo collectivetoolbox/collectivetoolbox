@@ -219,13 +219,14 @@ v/tup: b l/u8 }/transcodeDcUtfStreamToDctf l/u8/raw
         set /pos field /one u32:2.
     tupNew: true bufFreeze /out } }.
 
-: Validates and appends one `Dc 203` binary encapsulation frame
-: starting at `typePos` into `out` in canonical `DcMixed3` format
-: -> `(ok, frameEndPos)`.
-v/tup: b u64 }/appendConvertedBinFrame buf/u8/out l/u8/bs
-        u64/typePos b/srcIsV3 b/metaIsDcUtf
+: Validates and converts one `Dc 203` binary encapsulation frame
+: starting at `typePos` into canonical `DcMixed3` bytes
+: -> `(ok, frameBytes, frameEndPos)`.
+v/tup: b l/u8 u64 }/convertBinFrameToV3 l/u8/bs u64/typePos
+        b/srcIsV3 b/metaIsDcUtf
+    immu tup: b l/u8 u64 }/fail tupNew: false b"" u64:0 }.
     immu u64/n len /bs.
-    if ge /typePos /n } return tupNew: false u64:0 }.
+    if ge /typePos /n } return /fail.
     immu u8/tb u8AtOr /bs /typePos u8:0.
     let u8/normTag u8:255.
     if /srcIsV3
@@ -242,68 +243,69 @@ v/tup: b u64 }/appendConvertedBinFrame buf/u8/out l/u8/bs
             set /normTag u8:2.
         elif eq /tb u8:3
             set /normTag u8:3.
-    if eq /normTag u8:255 } return tupNew: false u64:0 }.
+    if eq /normTag u8:255 } return /fail.
     immu u64/sizePos wrapAdd /typePos u64:1.
     immu tup: b u64 }/szR readBeU128U64At /bs /sizePos.
-    if not field /szR u32:0 } } return tupNew: false u64:0 }.
+    if not field /szR u32:0 } } return /fail.
     immu u64/payLen field /szR u32:1.
     immu u64/afterSize wrapAdd /sizePos u64:16.
     immu l/u8/sizeBytes
         match slice /bs /sizePos /afterSize
             case some l/u8/s: /s.
-            case none: return tupNew: false u64:0 }.
+            case none: return /fail.
+    let buf/u8/out bufNew u8: wrapAdd /payLen u64:64.
     bufExtend /out b"/xf4/x90/x83/x8b".
     bufPush /out bitOr u8:128 /normTag.
     bufExtend /out /sizeBytes.
     if eq /normTag u8:0
         if lt wrapSub /n /afterSize } /payLen
-            return tupNew: false u64:0 }.
+            return /fail.
         immu u64/payEnd wrapAdd /afterSize /payLen.
         match slice /bs /afterSize /payEnd
             case some l/u8/p: bufExtend /out /p.
-            case none: return tupNew: false u64:0 }.
-        return tupNew: true /payEnd }.
+            case none: return /fail.
+        return tupNew: true bufFreeze /out } /payEnd }.
     if eq /normTag u8:2
         immu tup: b u64 }/mLenR readBeU128U64At /bs /afterSize.
-        if not field /mLenR u32:0 } } return tupNew: false u64:0 }.
+        if not field /mLenR u32:0 } } return /fail.
         immu u64/mLen field /mLenR u32:1.
         immu u64/mStart wrapAdd /afterSize u64:16.
         if lt wrapSub /n /mStart } /mLen
-            return tupNew: false u64:0 }.
+            return /fail.
         immu u64/mEnd wrapAdd /mStart /mLen.
         immu l/u8/mRaw
             match slice /bs /mStart /mEnd
                 case some l/u8/s: /s.
-                case none: return tupNew: false u64:0 }.
+                case none: return /fail.
         if /metaIsDcUtf
             immu tup: b l/u8 }/tr transcodeDcUtfStreamToDctf /mRaw.
-            if not field /tr u32:0 } } return tupNew: false u64:0 }.
+            if not field /tr u32:0 } } return /fail.
             immu l/u8/mDctf field /tr u32:1.
             bufExtend /out encodeBeU128FromU64 len /mDctf.
             bufExtend /out /mDctf.
         else
             if not field decodeDcStream /mRaw } u32:0
-                return tupNew: false u64:0 }.
+                return /fail.
             match slice /bs /afterSize /mEnd
                 case some l/u8/mh: bufExtend /out /mh.
-                case none: return tupNew: false u64:0 }.
+                case none: return /fail.
         if lt wrapSub /n /mEnd } /payLen
-            return tupNew: false u64:0 }.
+            return /fail.
         immu u64/payEnd wrapAdd /mEnd /payLen.
         match slice /bs /mEnd /payEnd
             case some l/u8/p: bufExtend /out /p.
-            case none: return tupNew: false u64:0 }.
-        return tupNew: true /payEnd }.
+            case none: return /fail.
+        return tupNew: true bufFreeze /out } /payEnd }.
     if lt wrapSub /n /afterSize } u64:32
-        return tupNew: false u64:0 }.
+        return /fail.
     immu u64/shaEnd wrapAdd /afterSize u64:32.
     if lt wrapSub /n /shaEnd } /payLen
-        return tupNew: false u64:0 }.
+        return /fail.
     immu u64/payEnd wrapAdd /shaEnd /payLen.
     match slice /bs /afterSize /payEnd
         case some l/u8/sp: bufExtend /out /sp.
-        case none: return tupNew: false u64:0 }.
-    tupNew: true /payEnd }.
+        case none: return /fail.
+    tupNew: true bufFreeze /out } /payEnd }.
 
 : Converts or validates a headerless `DcMixed2` (`srcIsV3 == false`)
 : or `DcMixed3` (`srcIsV3 == true`) byte slice into canonical
@@ -340,15 +342,12 @@ v/tup: b l/u8 }/convertDctfMixedPayloadToV3 l/u8/bs b/srcIsV3
                 else
                     lt /tb u8:244.
             if /isBin
-                immu tup: b u64 }/fr
-                    appendConvertedBinFrame /out
-                        /bs
-                        /nextPos
-                        /srcIsV3
-                        false.
+                immu tup: b l/u8 u64 }/fr
+                    convertBinFrameToV3 /bs /nextPos /srcIsV3 false.
                 if not field /fr u32:0
                     return tupNew: false b"" }.
-                set /pos field /fr u32:1.
+                bufExtend /out field /fr u32:1.
+                set /pos field /fr u32:2.
                 continue.
         match slice /bs /pos /nextPos
             case some l/u8/s: bufExtend /out /s.
@@ -381,15 +380,12 @@ v/tup: b l/u8 }/convertDcmm1BodyToV3 l/u8/body
         if and eq /ch /dcStartEncapsulationBinary } lt /nextPos /n
             immu u8/tb u8AtOr /body /nextPos u8:0.
             if lt /tb u8:244
-                immu tup: b u64 }/fr
-                    appendConvertedBinFrame /out
-                        /body
-                        /nextPos
-                        false
-                        true.
+                immu tup: b l/u8 u64 }/fr
+                    convertBinFrameToV3 /body /nextPos false true.
                 if not field /fr u32:0
                     return tupNew: false b"" }.
-                set /pos field /fr u32:1.
+                bufExtend /out field /fr u32:1.
+                set /pos field /fr u32:2.
                 continue.
         bufExtend /out encodeDctfOne /ch.
         set /pos /nextPos.
