@@ -848,3 +848,262 @@ fn test_document_replay_stamps_admission_pin_and_replays_from_log()
     assert!(!replayed.result.broke_out_early);
     Ok(())
 }
+
+#[crate::ctb_test]
+fn test_historic_v2_pinned_document_preserves_v2_dc_1947_and_replays()
+-> Result<()> {
+    ctb_wasm_substitutes::ensure_registered();
+
+    // Historical pin < l8590054126 (`firstV3AccountingPin`) runs under V2 bytecode
+    // accounting (`accounting_version == 2`). Even when `ExecutionContext` carries
+    // a HEAD `SystemSupervisorAdmission` (`adm.accounting_version == 3`), `build_trace`,
+    // `WasmReplayLog` `Dc 1947`, and `replay_dc_document_from_log` must preserve V2.
+    let v2_pin: u128 = 8_589_958_834;
+    let loop_wat = r#"(module
+      (memory (export "memory") 1)
+      (func (export "step") (result i32)
+        (local $i i32)
+        (block $done
+          (loop $spin
+            (br_if $done (i32.ge_u (local.get $i) (i32.const 40)))
+            (local.set $i (i32.add (local.get $i) (i32.const 1)))
+            (br $spin)))
+        (i32.store (i32.const 8) (i32.load (i32.const 0)))
+        (i32.store (i32.const 12) (i32.load (i32.const 4)))
+        (i32.const 0)))"#;
+    let wasm_prog = ctb_formats_dcstring::wat_to_dcmstring(loop_wat)?;
+    let mut doc = DcMstring::new();
+    doc.push_char(dc::DC_GLOBAL_GRAPH_SYSTEM_BLOCK_MOST_RECENT_NODE_ID);
+    doc.push_char(DcChar::from_u128(v2_pin));
+    for ch in wasm_prog.to_dc_string()?.chars() {
+        doc.push_char(ch);
+    }
+    let input = DcMstring::from("v2ok");
+    let head_res = ctb_formats_dcstring::syntax::default_syntax_resolver();
+
+    let tight_limits = DcWasmResourceLimits::default()
+        .with_max_instructions_per_step(50)
+        .with_max_memory_pages(4096)
+        .with_max_step_output_bytes(16 * 1024 * 1024)
+        .with_max_session_output_bytes(32 * 1024 * 1024)
+        .with_max_capability_payload_bytes(16 * 1024 * 1024);
+    let outer_high = DcWasmResourceLimits::default()
+        .with_max_instructions_per_step(2_000_000_000)
+        .with_max_memory_pages(8192)
+        .with_max_step_output_bytes(32 * 1024 * 1024)
+        .with_max_session_output_bytes(64 * 1024 * 1024)
+        .with_max_capability_payload_bytes(32 * 1024 * 1024);
+    let adm = SystemSupervisorAdmission::admit_execution_kernel(
+        tight_limits,
+        crate::DcWasmWatchdogLimits {
+            physical_max_memory_pages: 8192,
+            ..crate::DcWasmWatchdogLimits::default()
+        },
+    )?;
+    assert_eq!(adm.accounting_version, 3);
+
+    let mut exec_ctx = ExecutionContext::new(false)
+        .with_system_supervisor_admission(adm.clone())
+        .with_outer_supervisor_limits(outer_high)
+        .with_compute_quota_grant(500)
+        .with_privilege_decision(
+            Privilege::ExcessiveCompute,
+            PermissionDecision::Allow,
+        );
+    let live_trace = exec_ctx.execute_dc_document_default_with_trace(
+        &doc,
+        &input,
+        head_res.as_ref(),
+    )?;
+    assert!(!live_trace.result.broke_out_early);
+    assert_eq!(live_trace.result.output, input);
+    assert_eq!(
+        live_trace.accounting_version,
+        ctb_formats_dcstring::WASM_V2_BYTECODE_ACCOUNTING_VERSION
+    );
+    let decoded_cfg = DcWasmResourceLimits::decode_canonical_config_bytes(
+        &live_trace.effective_config_bytes,
+    )?;
+    assert_eq!(
+        decoded_cfg.accounting_version,
+        ctb_formats_dcstring::WASM_V2_BYTECODE_ACCOUNTING_VERSION
+    );
+
+    let log = crate::WasmReplayLog::from_execution(
+        &input,
+        None,
+        exec_ctx.compute_quota_grant,
+        &live_trace,
+    )?;
+    assert!(!log.host_responses.is_empty());
+    let log_doc = log.to_dc_document()?;
+    let roundtripped_log = crate::WasmReplayLog::from_dc_document(&log_doc)?;
+    assert_eq!(roundtripped_log, log);
+
+    let mut replay_ctx = ExecutionContext::new(false)
+        .with_system_supervisor_admission(adm)
+        .with_outer_supervisor_limits(outer_high);
+    let replayed = replay_ctx.replay_dc_document_from_log(
+        &doc,
+        &roundtripped_log,
+        head_res.as_ref(),
+    )?;
+    assert_eq!(replayed, live_trace);
+    Ok(())
+}
+
+#[crate::ctb_test]
+fn test_unpinned_interned_wasm_subnode_replays_at_recorded_bundled_pin()
+-> Result<()> {
+    ctb_wasm_substitutes::ensure_registered();
+
+    // Find an interned bundled LedgerNode containing a `[Dc 260, Dc 262, Dc 280, ...]`
+    // WASM routine literal at an earlier bundled watermark `p0 < head_wm`, wrap it in
+    // an UNPINNED `[Dc 1927, l<subnode_id>, Dc 1928]` document, record at `p0`, and
+    // verify `replay_dc_document_from_log` against `HEAD` expands `l<subnode_id>` via
+    // `[Dc 1938, Dc 641, l<p0>, ...]` without mutating `doc`.
+    let sg = SeedGraphIndex::shared()?;
+    let head_wm = sg
+        .system_block_most_recent_node_id()
+        .context("Missing bundled System-graph watermark")?;
+    let routine_node = sg
+        .nodes()
+        .iter()
+        .find(|n| {
+            n.id < head_wm
+                && n.tokens.len() >= 6
+                && n.tokens.first() == Some(&DcShorthand::Short(260))
+                && n.tokens.get(1) == Some(&DcShorthand::Short(262))
+                && n.tokens.get(2) == Some(&DcShorthand::Short(280))
+                && n.tokens.last() == Some(&DcShorthand::Short(261))
+        })
+        .context("Expected at least one interned WASM routine literal node in SeedGraphIndex")?;
+    let subnode_id = routine_node.id;
+    let p0 = head_wm.saturating_sub(1).max(subnode_id);
+    assert!(p0 < head_wm);
+
+    let mut unpinned_wasm_doc = DcMstring::new();
+    unpinned_wasm_doc.push_char(dc::DC_BEGIN_WASM_PROGRAM);
+    unpinned_wasm_doc.push_char(DcChar::from_u128(subnode_id));
+    unpinned_wasm_doc.push_char(dc::DC_END_WASM_PROGRAM);
+
+    let p0_res =
+        ctb_formats_dcstring::syntax::syntax_resolver_at_most_recent(p0)?;
+    let head_res = ctb_formats_dcstring::syntax::default_syntax_resolver();
+    let adm = SystemSupervisorAdmission::admit_cli_execution_kernel()?;
+
+    let (compiled_at_p0, resolved_pin) = adm
+        .compile_dc_document_at_pin_with_shared_quota(
+            &unpinned_wasm_doc,
+            Some(p0),
+            head_res.as_ref(),
+            ctb_formats_dcstring::SharedWasmTaskQuota::new(adm.compiled_limits),
+        )?;
+    assert_eq!(resolved_pin, Some(p0));
+    let compiled_chars: Vec<DcChar> =
+        compiled_at_p0.to_dc_string()?.chars().collect();
+    assert!(
+        !compiled_chars.contains(&DcChar::from_u128(subnode_id)),
+        "Interned WASM sub-node l{subnode_id} must be expanded by compileDocumentWithNestedKernel"
+    );
+    assert_eq!(
+        SystemSupervisorAdmission::scan_first_pin_description(
+            &unpinned_wasm_doc,
+            p0_res.as_ref(),
+        )?,
+        None
+    );
+    Ok(())
+}
+
+#[crate::ctb_test]
+fn test_scanner_nested_dc_203_metadata_frames_and_dc_2239_atom_quotes()
+-> Result<()> {
+    let sup_dc = SystemSupervisorAdmission::EXECUTION_KERNEL_ENTRY_DC;
+    let resolver = ctb_formats_dcstring::syntax::default_syntax_resolver();
+    let role_sup = DcShorthand::Short(527);
+    let bool_true =
+        DcShorthand::from_global_id(dc::DC_BOOLEAN_TRUE.to_u128());
+
+    // 1. Nested `Dc 203 .. [Dc 203 .. Dc 204] .. Dc 204` metadata sub-frame:
+    //    tokens after the inner `Dc 204` but before the outer `Dc 204` are still
+    //    inside the outer binary frame, whereas tokens after the outer `Dc 204` are live!
+    let inside_outer_binary = vec![
+        DcShorthand::Short(203),
+        DcShorthand::Short(203),
+        DcShorthand::Short(204),
+        role_sup,
+        bool_true,
+        DcShorthand::Short(204),
+    ];
+    SystemSupervisorAdmission::verify_ordinary_document_cannot_elevate(
+        &inside_outer_binary,
+        sup_dc,
+    )?;
+
+    let after_outer_binary = vec![
+        DcShorthand::Short(203),
+        DcShorthand::Short(203),
+        DcShorthand::Short(204),
+        DcShorthand::Short(204),
+        role_sup,
+        bool_true,
+    ];
+    assert!(
+        SystemSupervisorAdmission::verify_ordinary_document_cannot_elevate(
+            &after_outer_binary,
+            sup_dc,
+        )
+        .is_err()
+    );
+
+    // 2. `Dc 2239` (`Quote following Dc as atom`) and `[Dc 2239, Dc 255, <tok>]`:
+    let atom_quoted_3tok = vec![
+        DcShorthand::Short(2239),
+        DcShorthand::Short(255),
+        role_sup,
+        bool_true,
+    ];
+    SystemSupervisorAdmission::verify_ordinary_document_cannot_elevate(
+        &atom_quoted_3tok,
+        sup_dc,
+    )?;
+    let elevate_after_3tok = vec![
+        DcShorthand::Short(2239),
+        DcShorthand::Short(255),
+        DcShorthand::Short(235),
+        role_sup,
+        bool_true,
+    ];
+    assert!(
+        SystemSupervisorAdmission::verify_ordinary_document_cannot_elevate(
+            &elevate_after_3tok,
+            sup_dc,
+        )
+        .is_err()
+    );
+
+    // 3. `scan_first_pin_description` skips `[Dc 2239, Dc 641]` and nested `Dc 203..Dc 204`
+    //    sub-frames to locate the real top-level `Dc 641` pin description.
+    let fake_pin: u128 = 8_589_958_834;
+    let real_pin: u128 = 8_589_979_364;
+    let mut doc = DcMstring::new();
+    doc.push_char(DcChar::from_short(2239));
+    doc.push_char(dc::DC_GLOBAL_GRAPH_SYSTEM_BLOCK_MOST_RECENT_NODE_ID);
+    doc.push_char(DcChar::from_u128(fake_pin));
+    doc.push_char(DcChar::from_short(203));
+    doc.push_char(DcChar::from_short(203));
+    doc.push_char(DcChar::from_short(204));
+    doc.push_char(dc::DC_GLOBAL_GRAPH_SYSTEM_BLOCK_MOST_RECENT_NODE_ID);
+    doc.push_char(DcChar::from_u128(fake_pin));
+    doc.push_char(DcChar::from_short(204));
+    doc.push_char(dc::DC_GLOBAL_GRAPH_SYSTEM_BLOCK_MOST_RECENT_NODE_ID);
+    doc.push_char(DcChar::from_u128(real_pin));
+
+    let scanned = SystemSupervisorAdmission::scan_first_pin_description(
+        &doc,
+        resolver.as_ref(),
+    )?;
+    assert_eq!(scanned.map(|(_, id)| id), Some(real_pin));
+    Ok(())
+}

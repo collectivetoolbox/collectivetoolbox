@@ -1040,3 +1040,150 @@ fn test_dual_quota_outer_supervisor_allow_and_variable_grants_roundtrip()
     );
     Ok(())
 }
+
+#[crate::ctb_test]
+fn test_outer_supervisor_deny_excluded_from_log_and_pure_cap_pinned_quota_layer()
+-> Result<()> {
+    // 1. `QuotaLayer::OuterSupervisor` `Deny` and `BreakOutResumeNext` must never be
+    //    serialized into `WasmReplayLog.host_responses` (`Dc 1952`).
+    let input = DcMstring::from("x");
+    for outer_decision in [
+        PermissionDecision::Deny,
+        PermissionDecision::BreakOutResumeNext,
+    ] {
+        let trace = WasmExecutionTrace {
+            supervisor_revision_node_id: None,
+            kernel_pin_most_recent_node_id: None,
+            dependency_snapshot_node_ids: Vec::new(),
+            accounting_version: 3,
+            effective_config_bytes: DcWasmResourceLimits::default()
+                .encode_canonical_config_bytes(),
+            result: WasmExecutionResult {
+                output: DcMstring::new(),
+                frames: Vec::new(),
+                broke_out_early: true,
+            },
+            events: vec![WasmTraceEvent::ResourceInterruption {
+                after_logical_steps: 0,
+                interruption: Some(
+                    WasmResourceInterruption::ComputeQuotaExhausted {
+                        limit: 50,
+                    },
+                ),
+                decision: outer_decision,
+                quota_layer: Some(QuotaLayer::OuterSupervisor),
+                granted_units: None,
+            }],
+            cumulative_trace_bytes: 0,
+            last_interrupted_op_ordinal: None,
+            last_interrupted_op_required_cost: None,
+        };
+        let log = WasmReplayLog::from_execution(&input, None, 1, &trace)?;
+        assert!(
+            log.host_responses.is_empty(),
+            "OuterSupervisor {outer_decision:?} must not serialize into WasmReplayLog"
+        );
+    }
+
+    // 2. Pure-graph capability (`Dc 1940 "Execute pure WASM program"`) compute-quota
+    //    exhaustion uses `QuotaLayer::PinnedDocument` in both live execution and replay.
+    let child_spin_wat = r#"(module
+      (memory (export "memory") 1)
+      (func (export "step") (result i32)
+        (local $i i32)
+        (loop $spin
+          (local.set $i (i32.add (local.get $i) (i32.const 1)))
+          (br_if $spin (i32.lt_u (local.get $i) (i32.const 500))))
+        (i32.const 0)))"#;
+    let child_prog = ctb_formats_dcstring::wat_to_dcmstring(child_spin_wat)?;
+    let resolver = ctb_formats_dcstring::syntax::default_syntax_resolver();
+    let head_wm = resolver
+        .seed_graph()
+        .and_then(ctb_formats_dcstring::SeedGraphIndex::system_block_most_recent_node_id)
+        .context("Missing bundled System-graph watermark")?;
+    let mut cap_req = DcMstring::new();
+    cap_req.push_char(dc::DC_EXECUTE_PURE_WASM_PROGRAM);
+    for ch in child_prog.to_dc_string()?.chars() {
+        cap_req.push_char(ch);
+    }
+    let quoted_empty =
+        crate::SystemSupervisorAdmission::quote_dc_document_as_string_literal(
+            &DcMstring::new(),
+            resolver.as_ref(),
+        )?;
+    for ch in quoted_empty {
+        cap_req.push_char(ch);
+    }
+
+    let caller_wat = r#"(module
+      (memory (export "memory") 1)
+      (func $__ctb_capability_yield (export "__ctb_capability_yield"))
+      (func (export "step") (result i32)
+        (i32.store (i32.const 8) (i32.load (i32.const 0)))
+        (i32.store (i32.const 12) (i32.load (i32.const 4)))
+        (call $__ctb_capability_yield)
+        (i32.const 0)))"#;
+    let caller_wasm = ctb_formats_dcstring::wat_to_wasm(caller_wat)?;
+    let tight_limits =
+        DcWasmResourceLimits::default().with_max_instructions_per_step(60);
+    let mut live_session = DcWasmSession::from_wasm_bytes_with_limits(
+        &caller_wasm,
+        &cap_req,
+        Some(head_wm),
+        tight_limits,
+    )?;
+    // Global ExcessiveCompute is Allow, while QuotaLayer::PinnedDocument is Deny:
+    // pure capability quota exhaustion must consult QuotaLayer::PinnedDocument!
+    let mut live_ctx = ExecutionContext::new(false)
+        .with_privilege_decision(
+            Privilege::ExcessiveCompute,
+            PermissionDecision::Allow,
+        )
+        .with_quota_layer_decision(
+            QuotaLayer::PinnedDocument,
+            PermissionDecision::Deny,
+        );
+    let live_trace = live_ctx
+        .execute_wasm_session_default_with_resolver_and_trace(
+            &mut live_session,
+            &cap_req,
+            resolver.as_ref(),
+        )?;
+    assert!(live_trace.result.broke_out_early);
+    assert!(matches!(
+        live_trace.events.last(),
+        Some(WasmTraceEvent::ResourceInterruption {
+            decision: PermissionDecision::Deny,
+            quota_layer: Some(QuotaLayer::PinnedDocument),
+            ..
+        })
+    ));
+
+    let log = WasmReplayLog::from_execution(
+        &cap_req,
+        Some(head_wm),
+        live_ctx.compute_quota_grant,
+        &live_trace,
+    )?;
+    assert_eq!(
+        log.host_responses,
+        vec![WasmReplayHostResponse::InterruptionTermination(
+            PermissionDecision::Deny
+        )]
+    );
+
+    let mut replay_session = DcWasmSession::from_wasm_bytes_with_limits(
+        &caller_wasm,
+        &DcMstring::new(),
+        Some(head_wm),
+        tight_limits,
+    )?;
+    let mut replay_ctx = ExecutionContext::new(false);
+    let replayed = replay_ctx.replay_wasm_session_from_log(
+        &mut replay_session,
+        &log,
+        Some(resolver.as_ref()),
+    )?;
+    assert_eq!(replayed, live_trace);
+    Ok(())
+}

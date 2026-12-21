@@ -453,8 +453,165 @@ fn test_dc_1936_stage0_stub_boots_kernel_entry_on_dc_document_and_replay_log()
             WasmReplayLog::from_dc_document(&log_trace.result.output)?;
         ensure!(
             roundtripped_log == sample_log,
-            "Host WasmReplayLog v2 projection mismatch vs kernelEntryDcs output"
+            "Host WasmReplayLog v3 projection mismatch vs kernelEntryDcs output"
         );
+
+        // 3. Stage 0 `1936_dc_document_execution_kernel.wat` (`ForceTinyWasm`) must:
+        //    (a) round-trip >64-bit Document Characters whose low 64 bits collide with
+        //        Short Dc control IDs (`Dc 203`, `Dc 255`, `Dc 261`, `Dc 2239`) and
+        //        `u128::MAX` without 64-bit truncation, and
+        //    (b) trap cleanly on overlong (`[0xC0, 0x80]`) or bad-continuation
+        //        (`[0xFF, 0x40, ...]`) raw DcTF bytes.
+        let high_dcs = [
+            DcChar::from_u128((1_u128 << 64) | 1_114_315), // low64 == Dc 203
+            DcChar::from_u128((1_u128 << 64) | 1_114_367), // low64 == Dc 255
+            DcChar::from_u128((1_u128 << 64) | 1_114_373), // low64 == Dc 261
+            DcChar::from_u128((1_u128 << 64) | 1_116_351), // low64 == Dc 2239
+            DcChar::from_u128(u128::MAX),
+        ];
+        let mut high_doc = DcMstring::new();
+        high_doc.push_char(DcChar::from_short(235));
+        for &ch in &high_dcs {
+            high_doc.push_char(ch);
+        }
+        high_doc.push_char(DcChar::from_short(236));
+        let mut high_k_session =
+            DcWasmSession::from_wasm_bytes_with_limits_and_backend(
+                &dc_1936_wasm,
+                &high_doc,
+                Some(watermark),
+                boot_limits,
+                DcWasmExecutionBackend::ForceTinyWasm,
+            )?;
+        let high_k_trace = ctx
+            .execute_wasm_session_default_with_resolver_and_trace(
+                &mut high_k_session,
+                &high_doc,
+                resolver.as_ref(),
+            )?;
+        ensure!(
+            !high_k_trace.result.broke_out_early,
+            "Dc 1936 Stage 0 stub broke out early on >64-bit Dc document"
+        );
+        let high_wasm = dcmstring_to_wasm_with_resolver(
+            &high_k_trace.result.output,
+            resolver.as_ref(),
+        )?;
+        let mut high_prog = DcWasmSession::from_wasm_bytes_with_limits(
+            &high_wasm,
+            &empty_in,
+            Some(watermark),
+            DcWasmResourceLimits::default(),
+        )?;
+        let high_out = ctx
+            .execute_wasm_session_default_with_resolver_and_trace(
+                &mut high_prog,
+                &empty_in,
+                resolver.as_ref(),
+            )?;
+        let got_high: Vec<DcChar> =
+            high_out.result.output.to_dc_string()?.chars().collect();
+        ensure!(
+            got_high.as_slice() == high_dcs.as_slice(),
+            "Stage 0 Dc 1936 >64-bit DcChar round-trip mismatch: got {got_high:?}"
+        );
+
+        // 4. Schema v1 (`DCMM_UUID_V1` + `DCMM_UUID_V2`) and schema v2 (`DcMixed2`)
+        //    `WasmReplayLog` documents containing binary `Dc 203` frames in both
+        //    `Dc 1948` (`initial_input`) and `Dc 1950` (`CapabilityResponse`) must be
+        //    losslessly converted by `kernelEntryDcs` -> `normalizeWasmReplayLogDcs`
+        //    into valid v3 `DcMixed3` logs accepted by `WasmReplayLog::from_dc_document`.
+        let mut bin_in = DcMstring::new();
+        bin_in.push_str("in:");
+        bin_in.push_binary(&[0x00, 0xFF, 0x80, 0x42]);
+        let mut meta = DcMstring::new();
+        meta.push_str("mime/bin");
+        let mut bin_resp = DcMstring::new();
+        bin_resp.push_char(dc::DC_HOST_FILESYSTEM_OPERATION);
+        bin_resp.push_binary_with_metadata(&[1, 2, 3, 4, 5], meta.as_dcmstr())?;
+
+        let expected_v3_bin_log = WasmReplayLog {
+            schema_version: 3,
+            kernel_pin_most_recent_node_id: Some(watermark),
+            effective_config_bytes: DcWasmResourceLimits::default()
+                .encode_canonical_config_bytes()
+                .to_vec(),
+            initial_input: bin_in.clone(),
+            host_responses: vec![
+                ctb_runtime::WasmReplayHostResponse::CapabilityResponse(
+                    bin_resp.clone(),
+                ),
+            ],
+        };
+
+        let mut v2_bin_log = expected_v3_bin_log.clone();
+        v2_bin_log.schema_version = 2;
+        let v2_bin_doc = v2_bin_log.to_dc_document()?;
+
+        let mut v1_v2uuid_log = expected_v3_bin_log.clone();
+        v1_v2uuid_log.schema_version = 1;
+        let v1_v2uuid_doc = v1_v2uuid_log.to_dc_document()?;
+
+        // Also build a true `DCMM_UUID_V1` (`DcMixed1` `DcUtf` + 6-byte `Dc 203`) v1 log!
+        let v1_in_bytes = ctb_formats_dcstring::dcmstring_to_dcmm1(&bin_in)?.0;
+        let v1_resp_bytes =
+            ctb_formats_dcstring::dcmstring_to_dcmm1(&bin_resp)?.0;
+        let mut v1_dcutf_doc = DcMstring::new();
+        v1_dcutf_doc.push_char(DcChar::from_short(1943));
+        v1_dcutf_doc.push_char(DcChar::from_short(1945));
+        ctb_formats_dcstring::DcMixedEncode::encode_dc_mixed(
+            &1_u32,
+            &mut v1_dcutf_doc,
+        )?;
+        v1_dcutf_doc.push_char(DcChar::from_short(1946));
+        v1_dcutf_doc.push_char(DcChar::from_u128(watermark));
+        v1_dcutf_doc.push_char(DcChar::from_short(1947));
+        v1_dcutf_doc
+            .push_binary(&expected_v3_bin_log.effective_config_bytes);
+        v1_dcutf_doc.push_char(DcChar::from_short(1948));
+        v1_dcutf_doc.push_binary(&v1_in_bytes);
+        v1_dcutf_doc.push_char(DcChar::from_short(1949));
+        v1_dcutf_doc.push_char(DcChar::from_short(269));
+        v1_dcutf_doc.push_char(DcChar::from_short(1950));
+        v1_dcutf_doc.push_binary(&v1_resp_bytes);
+        v1_dcutf_doc.push_char(DcChar::from_short(311));
+        v1_dcutf_doc.push_char(DcChar::from_short(1944));
+
+        for (label, legacy_doc) in [
+            ("v2 DcMixed2", &v2_bin_doc),
+            ("v1 DcMixed2", &v1_v2uuid_doc),
+            ("v1 DcMixed1 DcUtf", &v1_dcutf_doc),
+        ] {
+            let mut norm_session =
+                DcWasmSession::from_wasm_bytes_with_limits_and_backend(
+                    &dc_1936_wasm,
+                    legacy_doc,
+                    Some(watermark),
+                    boot_limits,
+                    DcWasmExecutionBackend::ForceTinyWasm,
+                )?;
+            let norm_trace = ctx
+                .execute_wasm_session_default_with_resolver_and_trace(
+                    &mut norm_session,
+                    legacy_doc,
+                    resolver.as_ref(),
+                )?;
+            ensure!(
+                !norm_trace.result.broke_out_early,
+                "Dc 1936 broke out early normalizing {label} replay log"
+            );
+            let decoded =
+                WasmReplayLog::from_dc_document(&norm_trace.result.output)
+                    .with_context(|| {
+                        format!(
+                            "Failed decoding kernelEntryDcs output for {label}"
+                        )
+                    })?;
+            ensure!(
+                decoded == expected_v3_bin_log,
+                "Normalized {label} replay log mismatch: got {decoded:?}"
+            );
+        }
         Ok(())
     })
 }

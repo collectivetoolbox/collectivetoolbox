@@ -1568,7 +1568,8 @@ v/l/u8/step l/u8/input
         let caller_legacy_src = "use demo/ver: onlyInV1 }.\nv/l/u8/step l/u8/inp } concat onlyInV1 } /inp.\n";
         let raw_legacy_body =
             sl3_source_to_dc_document(caller_legacy_src, &snapshot_v1, None)?;
-        drop(snapshot_v1);
+        let snapshot_v1_arc = std::sync::Arc::new(snapshot_v1);
+        let res_v1 = DatasetRuleResolver::from_seed_graph_arc(snapshot_v1_arc)?;
         let custom_sg =
             std::sync::Arc::new(SeedGraphIndex::from_nodes(combined_nodes));
         let custom_res = DatasetRuleResolver::from_seed_graph_arc(custom_sg)?;
@@ -1644,7 +1645,7 @@ v/l/u8/step l/u8/input
         let doc_legacy_v2 = DcMstring::from_dc_str(&doc_legacy_v2_str)?;
 
         let mut env_leg_v2 = ExecutionContext::new(false)
-            .with_system_supervisor_admission(high_adm);
+            .with_system_supervisor_admission(high_adm.clone());
         assert!(
             env_leg_v2
                 .execute_dc_document_default_with_trace(
@@ -1654,6 +1655,69 @@ v/l/u8/step l/u8/input
                 )
                 .is_err(),
             "Retracted StageL dependency routine must be rejected when pinned to pin_v2"
+        );
+
+        // Unpinned document recorded when HEAD == `pin_v1` stamps `Dc 1946 = pin_v1`
+        // and replays `"v1:world"` even after HEAD advances to `pin_v2` (`"v2:world"`),
+        // without mutating `raw_tag_body` tokens.
+        assert!(
+            SystemSupervisorAdmission::scan_first_pin_description(
+                &raw_tag_body,
+                &res_v1,
+            )?
+            .is_none()
+        );
+        let mut env_unpinned_v1 = ExecutionContext::new(false)
+            .with_system_supervisor_admission(high_adm.clone());
+        let trace_unpinned_v1 = env_unpinned_v1
+            .execute_dc_document_default_with_trace(
+                &raw_tag_body,
+                &world_in,
+                &res_v1,
+            )?;
+        assert_eq!(
+            trace_unpinned_v1.kernel_pin_most_recent_node_id,
+            Some(pin_v1)
+        );
+        assert_eq!(
+            trace_unpinned_v1.result.output.to_dc_string()?.to_string(),
+            "v1:world"
+        );
+        let unpinned_log_v1 = crate::WasmReplayLog::from_execution(
+            &world_in,
+            None,
+            env_unpinned_v1.compute_quota_grant,
+            &trace_unpinned_v1,
+        )?;
+        assert_eq!(
+            unpinned_log_v1.kernel_pin_most_recent_node_id,
+            Some(pin_v1)
+        );
+
+        let mut env_unpinned_v2 = ExecutionContext::new(false)
+            .with_system_supervisor_admission(high_adm.clone());
+        let trace_unpinned_v2 = env_unpinned_v2
+            .execute_dc_document_default_with_trace(
+                &raw_tag_body,
+                &world_in,
+                &custom_res,
+            )?;
+        assert_eq!(
+            trace_unpinned_v2.result.output.to_dc_string()?.to_string(),
+            "v2:world"
+        );
+
+        let mut env_replay_on_v2 = ExecutionContext::new(false)
+            .with_system_supervisor_admission(high_adm);
+        let replayed_on_v2 = env_replay_on_v2.replay_dc_document_from_log(
+            &raw_tag_body,
+            &unpinned_log_v1,
+            &custom_res,
+        )?;
+        assert_eq!(replayed_on_v2.result, trace_unpinned_v1.result);
+        assert_eq!(
+            replayed_on_v2.result.output.to_dc_string()?.to_string(),
+            "v1:world"
         );
         Ok(())
     }
@@ -1775,7 +1839,7 @@ v/l/u8/step l/u8/inp
 
         // Granting `Allow` on `ExcessiveCompute` resumes and finishes target execution cleanly!
         let mut env_mid_allow = ExecutionContext::new(false)
-            .with_system_supervisor_admission(mid_adm)
+            .with_system_supervisor_admission(mid_adm.clone())
             .with_outer_supervisor_limits(outer_compile_limits)
             .with_compute_quota_grant(exec_cost)
             .with_privilege_decision(
@@ -1793,6 +1857,83 @@ v/l/u8/step l/u8/inp
             trace_mid_allow.result.output.to_dc_string()?.to_string(),
             "quota:done"
         );
+
+        // 3. Continuous `QuotaLayer::OuterSupervisor` across compile + target execution:
+        //    an outer budget of `compile_cost + exec_cost / 2` exceeds both `compile_cost`
+        //    and `exec_cost` individually if `compile_cost > exec_cost / 2`, yet because
+        //    `compile_cost` is deducted continuously, target execution hits `OuterSupervisor`.
+        let continuous_outer_limits = DcWasmResourceLimits::default()
+            .with_max_instructions_per_step(
+                compile_cost.saturating_add(exec_cost / 2),
+            );
+        let mut env_cont_deny = ExecutionContext::new(false)
+            .with_system_supervisor_admission(mid_adm.clone())
+            .with_outer_supervisor_limits(continuous_outer_limits)
+            .with_compute_quota_grant(exec_cost)
+            .with_quota_layer_decision(
+                crate::QuotaLayer::PinnedDocument,
+                PermissionDecision::Allow,
+            )
+            .with_quota_layer_decision(
+                crate::QuotaLayer::OuterSupervisor,
+                PermissionDecision::Deny,
+            );
+        let trace_cont_deny = env_cont_deny
+            .execute_dc_document_default_with_trace(&doc, &input, &shared_res)?;
+        assert!(trace_cont_deny.result.broke_out_early);
+        assert!(trace_cont_deny.events.iter().any(|ev| matches!(
+            ev,
+            WasmTraceEvent::ResourceInterruption {
+                decision: PermissionDecision::Deny,
+                quota_layer: Some(crate::QuotaLayer::OuterSupervisor),
+                ..
+            }
+        )));
+        let log_cont_deny = crate::WasmReplayLog::from_execution(
+            &input,
+            None,
+            env_cont_deny.compute_quota_grant,
+            &trace_cont_deny,
+        )?;
+        assert!(
+            !log_cont_deny.host_responses.iter().any(|r| matches!(
+                r,
+                crate::WasmReplayHostResponse::InterruptionTermination(_)
+            )),
+            "OuterSupervisor Deny must never leak into WasmReplayLog Dc 1952"
+        );
+
+        let mut env_cont_allow = ExecutionContext::new(false)
+            .with_system_supervisor_admission(mid_adm.clone())
+            .with_outer_supervisor_limits(continuous_outer_limits)
+            .with_compute_quota_grant(exec_cost)
+            .with_privilege_decision(
+                Privilege::ExcessiveCompute,
+                PermissionDecision::Allow,
+            );
+        let trace_cont_allow = env_cont_allow
+            .execute_dc_document_default_with_trace(&doc, &input, &shared_res)?;
+        assert!(!trace_cont_allow.result.broke_out_early);
+        let log_cont_allow = crate::WasmReplayLog::from_execution(
+            &input,
+            None,
+            env_cont_allow.compute_quota_grant,
+            &trace_cont_allow,
+        )?;
+        let mut env_cont_replay = ExecutionContext::new(false)
+            .with_system_supervisor_admission(mid_adm)
+            .with_outer_supervisor_limits(continuous_outer_limits)
+            .with_compute_quota_grant(exec_cost)
+            .with_privilege_decision(
+                Privilege::ExcessiveCompute,
+                PermissionDecision::Allow,
+            );
+        let replayed_cont_allow = env_cont_replay.replay_dc_document_from_log(
+            &doc,
+            &log_cont_allow,
+            &shared_res,
+        )?;
+        assert_eq!(replayed_cont_allow, trace_cont_allow);
         Ok(())
     }
 
