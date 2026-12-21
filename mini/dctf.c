@@ -488,26 +488,26 @@ cp_t *mag;
 int cb_init(b)
 cpbuf_t *b;
 {
-    b->data = C_NULL;
-    b->len = 0;
-    b->cap = 0;
+    b->cdata = C_NULL;
+    b->clen = 0;
+    b->ccap = 0;
     return 0;
 }
 
 int cb_free(b)
 cpbuf_t *b;
 {
-    c_free(b->data);
-    b->data = C_NULL;
-    b->len = 0;
-    b->cap = 0;
+    c_free(b->cdata);
+    b->cdata = C_NULL;
+    b->clen = 0;
+    b->ccap = 0;
     return 0;
 }
 
 int cb_clear(b)
 cpbuf_t *b;
 {
-    b->len = 0;
+    b->clen = 0;
     return 0;
 }
 
@@ -517,14 +517,14 @@ cp_t *c;
 {
     int ncap;
     char *nd;
-    if (b->len >= b->cap) {
-        ncap = b->cap ? b->cap * 2 : 32;
-        nd = c_reallc(b->data, b->cap * 16, ncap * 16);
+    if (b->clen >= b->ccap) {
+        ncap = b->ccap ? b->ccap * 2 : 32;
+        nd = c_reallc(b->cdata, b->ccap * 16, ncap * 16);
         if (!nd) return -1;
-        b->data = (cp_t *)nd;
-        b->cap = ncap;
+        b->cdata = (cp_t *)nd;
+        b->ccap = ncap;
     }
-    cp_copy(&b->data[b->len++], c);
+    cp_copy(&b->cdata[b->clen++], c);
     return 0;
 }
 
@@ -537,16 +537,16 @@ int n;
     int ncap;
     char *nd;
     if (n <= 0) return 0;
-    if (b->len + n > b->cap) {
-        ncap = b->cap ? b->cap * 2 : 32;
-        while (ncap < b->len + n) ncap = ncap * 2;
-        nd = c_reallc(b->data, b->cap * 16, ncap * 16);
+    if (b->clen + n > b->ccap) {
+        ncap = b->ccap ? b->ccap * 2 : 32;
+        while (ncap < b->clen + n) ncap = ncap * 2;
+        nd = c_reallc(b->cdata, b->ccap * 16, ncap * 16);
         if (!nd) return -1;
-        b->data = (cp_t *)nd;
-        b->cap = ncap;
+        b->cdata = (cp_t *)nd;
+        b->ccap = ncap;
     }
-    for (i = 0; i < n; i++) cp_copy(&b->data[b->len + i], &src[i]);
-    b->len = b->len + n;
+    for (i = 0; i < n; i++) cp_copy(&b->cdata[b->clen + i], &src[i]);
+    b->clen = b->clen + n;
     return 0;
 }
 

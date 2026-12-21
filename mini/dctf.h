@@ -42,9 +42,9 @@ struct dc_bb {
 };
 
 struct dc_cb {
-    cp_t *data;
-    int len;
-    int cap;
+    cp_t *cdata;
+    int clen;
+    int ccap;
 };
 
 /* 128-bit codepoint helpers */
