@@ -1,0 +1,10 @@
+{
+  "name": "dec16_stager3_slurpy_variadic_and_nested_kernel",
+  "commit": "3eaf1621aec876e2eeaab14cd8d93233f4ebc44e",
+  "commit_short": "3eaf1621a",
+  "commit_date": "2026-12-16",
+  "pin": 8590061361,
+  "evaluation_mode": "dc_2608_wasm",
+  "path2_in_graph_narrowing": true,
+  "description": "StageR 3 slurpy variadic routine (Dc 274) compiled and executed after Phase 1.2 Stage 0 Dc 1936 nested-kernel cutover on 2026-12-16."
+}

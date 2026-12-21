@@ -1,0 +1,11 @@
+{
+  "name": "dec16_in_graph_quota_v3_pre_dcmixed3_binary",
+  "commit": "3eaf1621aec876e2eeaab14cd8d93233f4ebc44e",
+  "commit_short": "3eaf1621a",
+  "commit_date": "2026-12-16",
+  "pin": 8590061361,
+  "evaluation_mode": "dc_2608_wasm",
+  "path2_in_graph_narrowing": true,
+  "binary_output_payload_hex": "7e47144d07c0",
+  "description": "StageR 3 binary Dc 203 TYPE_BINARY (0x00) metered by in-graph wasm_quota_v3 prior to DcMixed3 cutover on 2026-12-16."
+}

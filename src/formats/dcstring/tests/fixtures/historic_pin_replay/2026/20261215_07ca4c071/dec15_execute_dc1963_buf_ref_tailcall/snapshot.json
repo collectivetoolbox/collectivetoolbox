@@ -1,0 +1,10 @@
+{
+  "name": "dec15_execute_dc1963_buf_ref_tailcall",
+  "commit": "07ca4c071609e7207dbeebb33a508b62891bf1dd",
+  "commit_short": "07ca4c071",
+  "commit_date": "2026-12-15",
+  "pin": 8590054126,
+  "evaluation_mode": "dc_2608_wasm",
+  "path2_in_graph_narrowing": true,
+  "description": "Execution of Dc 1962/1963 module-path import, cross-call buf/u8 mutation (CtbBuf), and self-tail-recursion at 2026-12-15 HEAD pin."
+}

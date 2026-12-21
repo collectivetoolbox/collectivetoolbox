@@ -1,0 +1,11 @@
+{
+  "name": "dec15_v3_accounting_pre_dcmixed3_binary",
+  "commit": "07ca4c071609e7207dbeebb33a508b62891bf1dd",
+  "commit_short": "07ca4c071",
+  "commit_date": "2026-12-15",
+  "pin": 8590054126,
+  "evaluation_mode": "dc_2608_wasm",
+  "path2_in_graph_narrowing": true,
+  "binary_output_payload_hex": "85072cd1092f16a2",
+  "description": "StageR 3 binary Dc 203 TYPE_BINARY (0x00) transform in the V3-accounting pre-DcMixed3 window on 2026-12-15."
+}

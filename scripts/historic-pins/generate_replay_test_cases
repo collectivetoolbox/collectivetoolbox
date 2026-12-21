@@ -133,7 +133,16 @@ is_known_historic_short() {
 }
 
 if [ -z "$CURRENT_COMMIT_SHA" ]; then
-    if [ "$VERIFY_ONLY" -eq 1 ] && [ -d "$FIXTURE_ROOT" ]; then
+    if [ -n "$COMMIT_FILTER" ]; then
+        IFS=',' read -r -a _filter_toks <<< "$COMMIT_FILTER"
+        for _tok in "${_filter_toks[@]}"; do
+            if [ -n "$_tok" ] && ! is_known_historic_short "${_tok:0:9}"; then
+                CURRENT_COMMIT_SHA="$(git -C "$REPO_ROOT" rev-parse "${_tok}^{commit}")"
+                break
+            fi
+        done
+    fi
+    if [ -z "$CURRENT_COMMIT_SHA" ] && [ "$VERIFY_ONLY" -eq 1 ] && [ -d "$FIXTURE_ROOT" ]; then
         detected_short=""
         for entry in "$FIXTURE_ROOT"/*/*; do
             if [ -d "$entry" ]; then

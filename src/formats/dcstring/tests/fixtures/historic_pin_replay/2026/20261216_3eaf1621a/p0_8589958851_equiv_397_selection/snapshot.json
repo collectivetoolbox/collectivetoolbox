@@ -1,0 +1,11 @@
+{
+  "name": "p0_8589958851_equiv_397_selection",
+  "commit": "3eaf1621aec876e2eeaab14cd8d93233f4ebc44e",
+  "commit_short": "3eaf1621a",
+  "commit_date": "2026-12-16",
+  "pin": 8589958851,
+  "evaluation_mode": "pre_wasm_dcmixed_decode",
+  "shared_case_id": "pin_8589958851_equiv_397_selection",
+  "path2_in_graph_narrowing": false,
+  "description": "Cross-commit verification on 2026-12-16 (3eaf1621a) of 2026-11-04 Dc 641 l8589958851 Dc 397 equivalent-representation projection."
+}
