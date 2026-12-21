@@ -297,6 +297,8 @@ Maybe it could print the surrounding area, like Rust does.
 - Surface semantic statements omitted from mixed-document display frames in an inspector / document-properties UI window rather than only omitting them from document content output.
 - Real subprocesses for WASM subdocs
 
+- Make sure csc handles compression flag and associated fork/xattrs properly: https://blog.yossarian.net/2026/12/20/a-17-year-old-macos-bug
+
 - Reorganize workspace so the new "main" implementation is no longer buried in src/formats/dcdata/data-src/impls/std/....em3 but instead is src/{std,stage0/std,stage1/std,stage2/std}/....em3 or something like that, and the Rust runtime could be in src/host/...?
 - Determining the closure of a node? (=The node and everything it depends on)
 
