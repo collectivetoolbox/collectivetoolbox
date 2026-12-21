@@ -1,0 +1,11 @@
+{
+  "name": "dec02_stagel3_binary_dc203",
+  "commit": "6af20d8b297ed9f03eada037d8fd6e0709ffd17c",
+  "commit_short": "6af20d8b2",
+  "commit_date": "2026-12-02",
+  "pin": 8590006825,
+  "evaluation_mode": "dc_2608_wasm",
+  "path2_in_graph_narrowing": false,
+  "binary_output_payload_hex": "58a55accaadd3e",
+  "description": "StageL 3 non-UTF-8 binary Dc 203 TYPE_BINARY transform at 2026-12-02 HEAD pin."
+}

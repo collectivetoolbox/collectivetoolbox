@@ -1,0 +1,12 @@
+{
+  "name": "dec02_transpile_split_helper_stager3_to_wasm_dcs",
+  "commit": "6af20d8b297ed9f03eada037d8fd6e0709ffd17c",
+  "commit_short": "6af20d8b2",
+  "commit_date": "2026-12-02",
+  "pin": 8590006825,
+  "evaluation_mode": "dc_2608_transpile_only",
+  "path2_in_graph_narrowing": false,
+  "verify_compiled_input_hex": "44634d4d00b0327a84b745492cb39d77c2827e3a6f4142",
+  "verify_compiled_output_hex": "44634d4d00b0327a84b745492cb39d77c2827e3a6f64656330323a413a36423a62",
+  "description": "StageR 3 module transpiled to WASM-Dcs (Dc 1927..Dc 1928) through newly split f1681 and Dc 2608 graph helper routines on 2026-12-02."
+}

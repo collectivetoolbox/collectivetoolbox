@@ -215,6 +215,8 @@ clean_probe_overlay() {
 
 prepare_clone_at_commit() {
     local sha="$1"
+    local prev_sha=""
+    prev_sha="$(git -C "$CLONE_DIR" rev-parse HEAD 2>/dev/null || true)"
     clean_probe_overlay
     if git -C "$CLONE_DIR" ls-files --error-unmatch . >/dev/null 2>&1; then
         git -C "$CLONE_DIR" checkout -- .
@@ -227,6 +229,10 @@ prepare_clone_at_commit() {
         submodule update --init vendor
 
     mkdir -p "${CLONE_DIR}/built"
+    if [ "$prev_sha" != "$sha" ] && [ -d "${CLONE_DIR}/built/graph-substitutes" ]; then
+        chmod -R u+w "${CLONE_DIR}/built/graph-substitutes"
+        rm -r "${CLONE_DIR}/built/graph-substitutes"
+    fi
     local stale_path
     for stale_path in \
         "${CLONE_DIR}/built/ctoolbox.rsrc" \
@@ -239,7 +245,6 @@ prepare_clone_at_commit() {
     local stale_dir
     for stale_dir in \
         "${CLONE_DIR}/built/assets" \
-        "${CLONE_DIR}/built/graph-substitutes" \
         "${CLONE_DIR}/built/system_graph_history_assets" \
         "${CLONE_DIR}/assets/data/graph-bundles/split"
     do
@@ -1255,7 +1260,8 @@ run_probe_for_commit() {
 
     echo "[historic-pins] === Building & probing ${commit_folder} (${sha}) ==="
     if [ -x "${CLONE_DIR}/scripts/generate-wasm-substitutes" ] \
-        && [ ! -f "${CLONE_DIR}/src/formats/wasm_substitutes/registry.generated.rs" ]
+        && [ ! -f "${CLONE_DIR}/src/formats/wasm_substitutes/registry.generated.rs" ] \
+        && [ ! -f "${CLONE_DIR}/built/graph-substitutes/std_formats/mod.generated.rs" ]
     then
         (
             cd "$CLONE_DIR"

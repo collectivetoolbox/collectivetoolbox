@@ -1,0 +1,10 @@
+{
+  "name": "nov26_post_vso_supersede_stagel3_stdlib",
+  "commit": "00f5aee81539058ced1c42e216b282879888e803",
+  "commit_short": "00f5aee81",
+  "commit_date": "2026-11-26",
+  "pin": 8590005176,
+  "evaluation_mode": "dc_2608_wasm",
+  "path2_in_graph_narrowing": false,
+  "description": "StageL 3 module importing reverted std/math and std/bytes identifiers immediately after Dc 591 VSO rollback on 2026-11-26."
+}

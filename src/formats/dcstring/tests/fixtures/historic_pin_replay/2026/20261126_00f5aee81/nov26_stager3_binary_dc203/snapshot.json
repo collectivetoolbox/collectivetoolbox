@@ -1,0 +1,11 @@
+{
+  "name": "nov26_stager3_binary_dc203",
+  "commit": "00f5aee81539058ced1c42e216b282879888e803",
+  "commit_short": "00f5aee81",
+  "commit_date": "2026-11-26",
+  "pin": 8590005176,
+  "evaluation_mode": "dc_2608_wasm",
+  "path2_in_graph_narrowing": false,
+  "binary_output_payload_hex": "694b25d73fac",
+  "description": "StageR 3 non-UTF-8 binary Dc 203 TYPE_BINARY transform at 2026-11-26 HEAD pin."
+}

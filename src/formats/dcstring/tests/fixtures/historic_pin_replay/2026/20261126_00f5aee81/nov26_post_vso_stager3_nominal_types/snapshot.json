@@ -1,0 +1,10 @@
+{
+  "name": "nov26_post_vso_stager3_nominal_types",
+  "commit": "00f5aee81539058ced1c42e216b282879888e803",
+  "commit_short": "00f5aee81",
+  "commit_date": "2026-11-26",
+  "pin": 8590005176,
+  "evaluation_mode": "dc_2608_wasm",
+  "path2_in_graph_narrowing": false,
+  "description": "StageR 3 brand/struct/enum/foreach/buf module compiled via Dc 2608 on 2026-11-26."
+}

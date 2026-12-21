@@ -1,0 +1,10 @@
+{
+  "name": "dec02_execute_split_helper_stager3",
+  "commit": "6af20d8b297ed9f03eada037d8fd6e0709ffd17c",
+  "commit_short": "6af20d8b2",
+  "commit_date": "2026-12-02",
+  "pin": 8590006825,
+  "evaluation_mode": "dc_2608_wasm",
+  "path2_in_graph_narrowing": false,
+  "description": "End-to-end compilation and execution of StageR 3 module after 2026-12-02 StageL/StageR routine helper decomposition."
+}

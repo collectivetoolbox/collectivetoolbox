@@ -1,0 +1,11 @@
+{
+  "name": "p0_8589958834_pinned_escaped_literal_decode",
+  "commit": "00f5aee81539058ced1c42e216b282879888e803",
+  "commit_short": "00f5aee81",
+  "commit_date": "2026-11-26",
+  "pin": 8589958834,
+  "evaluation_mode": "pre_wasm_dcmixed_decode",
+  "shared_case_id": "pin_8589958834_escaped_literal_decode",
+  "path2_in_graph_narrowing": false,
+  "description": "Cross-commit verification on 2026-11-26 (00f5aee81) of 2026-11-04 Dc 641 l8589958834 escaped literal projection."
+}

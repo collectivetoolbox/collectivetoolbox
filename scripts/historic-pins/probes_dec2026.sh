@@ -815,7 +815,8 @@ v/void/pushHexByte buf/u8/dst u32/byteVal
     bufPush /dst /loCh.
 
 v/u32/foldChecksum l/u8/bs u64/idx u32/acc
-    if ge /idx len /bs } return /acc.
+    const u64/n len /bs.
+    if ge /idx /n } return /acc.
     const u8/b
         match get /bs /idx
             case some u8/v: /v.
