@@ -30,8 +30,24 @@ Consolidated reference for how `Dc 1936 "Dc document execution kernel"` executes
 - `DcWasmWatchdogLimits` exists **strictly** for physical host OS/hardware ceilings (`physical_max_memory_pages`, `physical_max_table_elements`), so physical allocation exhaustion interrupts externally rather than returning WASM `-1`.
 - Logical compute and output limits (`max_instructions_per_step`, `max_session_output_bytes`) belong to the supervisor/in-graph kernel policy, not a silent host watchdog override.
 
+## Additional Design Invariants & Historical Context
+
+1. **Two-Phase `[pin_description]` Bootstrap (`initrd -> PID 1` Analogy)**:
+   - When resolving a document's leading `[pin_description]`, the outer `HEAD` supervisor acts like an `initrd`: it first locates the System-block `Dc 641 "Global graph system block most recent node ID at time of document creation"` watermark using `HEAD`'s minimal pin scanner, and then hands off full `[pin_description]` and document interpretation to the resolver/kernel at that System-block pin (`PID 1`).
+   - Rationale: if multi-block pin syntax (e.g., user/workspace/shared block watermarks alongside the System-block pin) evolves in future graph revisions, older documents continue to have their full `[pin_description]` parsed by the exact era's rules they were authored against.
+2. **System Compiler Cold-Start Caching vs. Metered User-Document Compilation**:
+   - Cold-starting or caching the system compiler/kernel routines themselves (loading and compiling in-graph compiler infrastructure) is **excluded** from the target document's compute quota.
+   - Compiling the *user document itself* (parsing, macro/transformation evaluation, typechecking, lowering) **is** metered under `QuotaLayer::OuterSupervisor` continuously with subsequent session execution (`remaining_outer = outer_limit - N_compile`), so a pathological or non-terminating document cannot freeze the workspace during compilation (analogous to Firefox's slow-script prompt).
+   - Keeping `N_compile` in `QuotaLayer::OuterSupervisor` (and never in `QuotaLayer::PinnedDocument` or `WasmReplayLog` `Dc 1951 "Host compute quota grant"` / `Dc 1952 "Host interruption termination"`) guarantees that future `HEAD` supervisor optimizations never shift inner replay prompt ordinals.
+   - Similarly, unpinned compilation and replay pass the resolved admission pin via an outer `[Dc 1938 "Resolve to pin", Dc 641 "Global graph system block most recent node ID at time of document creation", l<admission_pin_id>, ...doc]` request envelope unwrapped by `compileDocumentWithNestedKernel` (`l8590058662`), never mutating `doc`'s own token stream.
+3. **Bootstrap Transformation Format Dcs vs. Forgiving EM3-Navigator Transformation Format Dcs**:
+   - Bootstrap transformation Format Dcs (used in the Stage 0 -> StageL 3 -> StageR 3 -> `Dc f658 "EM3"` bootstrap chain) are permitted to fail early and loudly on malformed inputs as an explicit bootstrap simplification documented on those Format Dcs.
+   - Interactive/forgiving `Dc f658 "EM3"` navigator or tag-soup recovery pipelines must use **distinct** Format Dcs rather than silently changing the error/recovery semantics of bootstrap transformation Format Dcs in place.
+4. **Long-Term Dc-WASM Assembler Home**:
+   - The primary canonical home of the Dc-WASM (`Dc 1927 "Begin WASM program"`..`Dc 1928 "End WASM program"`) assembler is in-graph; any host Rust Dc-WASM assembly path exists strictly as a minimal Stage 0 cold-boot step and must re-verify its cold-boot output bit-for-bit against the in-graph assembler once bootstrapped.
+
 ## Related Files
 - `notes/skills/execution-and-replay.md` — full operational guide and refactoring risk checklist.
-- `notes/memories/in-graph-pin-resolution-and-replay.md` — in-graph `Dc 2608` / `Dc 1938` / `preDc2608BootstrapPin` rules.
+- `notes/memories/in-graph-pin-resolution-and-replay.md` — in-graph `Dc 2608 "Convert Dc string to WASM"` / `Dc 1938 "Resolve to pin"` / `preDc2608BootstrapPin` rules.
 - `src/runtime/execution_context.rs` — `QuotaLayer` and `execute_dc_document_default_with_trace` / `replay_dc_document_from_log`.
-- `src/runtime/trace_dc_schema.rs` — `WasmReplayLog` (`Dc 1943`..`Dc 1944`) schema v3 (`DcMixed3`, with v1/v2 decode compatibility).
+- `src/runtime/trace_dc_schema.rs` — `WasmReplayLog` (`Dc 1943 "Begin document replay session"`..`Dc 1944 "End document replay session"`) schema v3 (`Dc f923 "Dc mixed mode, version 3 (DcTF, continuation frame tags)"`, with v1/v2 decode compatibility).

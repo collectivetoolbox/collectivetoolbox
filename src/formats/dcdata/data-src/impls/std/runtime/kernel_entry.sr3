@@ -28,16 +28,20 @@ use std/dc:
     dcBeginDocumentReplaySession
     dcGlobalGraphSystemBlockMostRecentNodeId dcResolveToPin
 }.
-use std/utilities/seq: dcAtOr u8sToUnicodeDcs }.
+use std/utilities/seq:
+    dcAtOr u8sToUnicodeDcs hasAnySysRegionToken
+}.
 use std/formats/dc_framing:
     u128Step optU128Step errRecord skipAllComments
     parsePinDescriptionAt
 }.
 use std/formats/dcdata/graph_client:
-    capClient capCallRes capRawBytesRes capU128ListRes emptyClient
-    pinClientTo mergePinnedClientCache queryWatermark
+    capClient capCallRes capOptNodeRes capRawBytesRes capU128ListRes
+    emptyClient pinClientTo mergePinnedClientCache queryWatermark
 }.
-use std/formats/dcdata/graph_client_wasm: execPureWasmBytesStep }.
+use std/formats/dcdata/graph_client_wasm:
+    resolveStageLOrRDecomp expandWasmTokens execPureWasmBytesStep
+}.
 use std/formats/dcstring/bundler_ns: loadNamespaceModules }.
 use std/formats/dcstring/bundler_scan:
     graphDeclItem bundledMod loadNsRes inspectTopDeclMeta
@@ -189,16 +193,27 @@ pub v/dcs/renderPinnedTeletypeDcs dcs/req
     renderFrameToTeletypeDcs /req.
 
 : Resolves the active `std/runtime/kernel_entry::kernelEntryDcs`
-: routine `dc` in pinned snapshot `pCliIn` ->
+: (`l8590058664`) routine `dc` in pinned snapshot `pCliIn` ->
 : `(pCli, ok, found, routineDc, errTokens)`.
 : @dc l8590058661
 v/tup: capClient b b dc l/dc }/resolvePinnedKernelEntryRoutine
         capClient/pCliIn
+    immu dc/directDc dcFromU128 u128:8590058664.
+    immu capOptNodeRes/direct
+        resolveStageLOrRDecomp /pCliIn /directDc.
+    let capClient/pCli field /direct cli:.
+    if eq field /direct tag: } u8:2
+        return
+            tupNew:
+                /pCli false false dc:0 field /direct payload:
+            }.
+    if eq field /direct tag: } u8:1
+        return tupNew: /pCli true true /directDc l/dc: } }.
     immu loadNsRes/nsRes
-        loadNamespaceModules /pCliIn
+        loadNamespaceModules /pCli
             l/l/u8: b"std" b"runtime" b"kernel_entry" }
             true.
-    immu capClient/pCli field /nsRes cli:.
+    set /pCli field /nsRes cli:.
     if not field /nsRes ok:
         return
             tupNew:
@@ -222,73 +237,138 @@ v/tup: capClient b b dc l/dc }/resolvePinnedKernelEntryRoutine
                         }.
     tupNew: /pCli true false dc:0 l/dc: } }.
 
+: Expands any interned System-block `l<id>` sub-nodes inside a
+: leading pinned `Dc 1927 .. Dc 1928` WASM slice at `pinId` before
+: applying optional pre-`DcMixed3` guest mailbox normalization.
+v/tup: capClient l/dc }/expandAndWrapLeadingWasm capClient/cliIn
+        u128/pinId l/dc/wPay b/needsDcmm2Wrap
+    let capClient/cli /cliIn.
+    let l/dc/expanded /wPay.
+    if hasAnySysRegionToken /wPay
+        immu tup: capClient b l/dc }/pr pinClientTo /cli /pinId.
+        set /cli mergePinnedClientCache /cli field /pr u32:0.
+        if not field /pr u32:1
+            return tupNew: /cli field /pr u32:2 }.
+        immu capCallRes/expRes
+            expandWasmTokens field /pr u32:0 } /wPay.
+        set /cli mergePinnedClientCache /cli field /expRes cli:.
+        if not field /expRes ok:
+            return tupNew: /cli field /expRes payload: }.
+        set /expanded field /expRes payload:.
+    immu l/dc/out
+        if /needsDcmm2Wrap
+            maybeWrapPreDcMixed3GuestWasm /expanded.
+        else
+            /expanded.
+    tupNew: /cli /out }.
+
 : Compiles `doc` into Dc-WASM (`Dc 1927`..`Dc 1928`) via the nested
-: `HEAD` outer -> `Pinned` inner `Dc 1936` kernel architecture.
+: `HEAD` outer -> `Pinned` inner `Dc 1936` kernel architecture
+: (supporting both inline `Dc 641` pins and an outer `Dc 1938 Dc 641`
+: admission/replay envelope).
 : @dc l8590058662
 pub v/dcs/compileDocumentWithNestedKernel dcs/doc
-    immu l/dc/toks dcsToList /doc.
-    immu l/dc/elevErr verifyOrdinaryDocNoElevation /toks.
+    immu l/dc/rawToks dcsToList /doc.
+    let b/hasOuterEnv false.
+    let u128/outerPin u128:0.
+    let l/dc/innerToks /rawToks.
+    immu u64/p0 skipAllComments /rawToks u64:0.
+    if eq dcAtOr /rawToks /p0 dc:0 } /dcResolveToPin
+        immu u64/p1 skipAllComments /rawToks wrapAdd /p0 u64:1.
+        match parsePinDescriptionAt /rawToks /p1
+            case some u128Step/ps:
+                set /hasOuterEnv true.
+                set /outerPin field /ps val:.
+                set /innerToks
+                    match
+                        slice /rawToks
+                            field /ps nextPos:
+                            len /rawToks
+                        case some l/dc/s: /s.
+                        case none: l/dc: }.
+            case err l/dc/eToks: return dcsFromList /eToks.
+            case none:
+                return
+                    dcsFromList
+                        errRecord
+                            b"Expected Dc 641 pin after Dc 1938".
+    immu l/dc/elevErr verifyOrdinaryDocNoElevation /innerToks.
     if gt len /elevErr } u64:0 } return dcsFromList /elevErr.
-    match scanFirstPinDescription /toks
-        case err l/dc/eToks: dcsFromList /eToks.
-        case none:
-            immu capCallRes/res
-                evalConvertBodyWithClient emptyClient } /toks.
-            dcsFromList field /res payload:.
+    let b/hasTargetPin /hasOuterEnv.
+    let u128/pinId /outerPin.
+    let l/dc/dispatchToks /rawToks.
+    match scanFirstPinDescription /innerToks
+        case err l/dc/eToks: return dcsFromList /eToks.
+        case none: nop.
         case some pinScanHit/hit:
-            immu tup: capClient u128 }/wm
-                readHeadWatermark emptyClient.
-            let capClient/cli field /wm u32:0.
-            immu u128/headId field /wm u32:1.
-            immu u128/pinId field /hit pinId:.
-            immu u128/effPin scanMinEffectivePin /toks /pinId.
-            immu b/needsDcmm2Wrap lt /effPin firstDcMixed3Pin.
-            if and gt /headId u128:0 } le /pinId /headId
-                immu tup: b l/dc }/preW
-                    tryExtractLeadingPinnedWasmProgram /toks.
-                if field /preW u32:0
-                    immu l/dc/wPay field /preW u32:1.
-                    immu l/dc/wOut
-                        if /needsDcmm2Wrap
-                            maybeWrapPreDcMixed3GuestWasm /wPay.
-                        else
-                            /wPay.
-                    return dcsFromList /wOut.
-            if and gt /headId u128:0 } lt /pinId /headId
-                immu tup: capClient b l/dc }/pr
-                    pinClientTo /cli /pinId.
-                set /cli mergePinnedClientCache /cli field /pr u32:0.
-                if not field /pr u32:1
-                    return dcsFromList field /pr u32:2.
-                let capClient/pCli field /pr u32:0.
-                immu tup: capClient b b dc l/dc }/innerK
-                    resolvePinnedKernelEntryRoutine /pCli.
-                set /pCli field /innerK u32:0.
-                set /cli mergePinnedClientCache /cli /pCli.
-                if not field /innerK u32:1
-                    return dcsFromList field /innerK u32:4.
-                if field /innerK u32:2
-                    immu capCallRes/nestedRes
-                        invokePinnedDcsRoutine /cli
-                            /pinId
-                            field /innerK u32:3
-                            /toks.
-                    immu l/dc/nPay field /nestedRes payload:.
-                    immu l/dc/nOut
-                        if /needsDcmm2Wrap
-                            maybeWrapPreDcMixed3GuestWasm /nPay.
-                        else
-                            /nPay.
-                    return dcsFromList /nOut.
-            immu capCallRes/histRes
-                evalConvertBodyWithClient /cli /toks.
-            immu l/dc/hPay field /histRes payload:.
-            immu l/dc/hOut
+            if and /hasOuterEnv gt field /hit pinId: } /outerPin
+                return
+                    dcsFromList
+                        errRecord
+                            concat
+                                b"Document inline Dc 641 pin exceeds "
+                                b"outer Dc 1938 pin".
+            set /hasTargetPin true.
+            set /pinId field /hit pinId:.
+            set /dispatchToks /innerToks.
+    if not /hasTargetPin
+        immu capCallRes/res
+            evalConvertBodyWithClient emptyClient } /innerToks.
+        return dcsFromList field /res payload:.
+    immu tup: capClient u128 }/wm readHeadWatermark emptyClient.
+    let capClient/cli field /wm u32:0.
+    immu u128/headId field /wm u32:1.
+    immu u128/effPin scanMinEffectivePin /innerToks /pinId.
+    immu b/needsDcmm2Wrap lt /effPin firstDcMixed3Pin.
+    if and gt /headId u128:0 } le /pinId /headId
+        immu tup: b l/dc }/preW
+            tryExtractLeadingPinnedWasmProgram /dispatchToks.
+        if field /preW u32:0
+            immu tup: capClient l/dc }/ew
+                expandAndWrapLeadingWasm /cli
+                    /pinId
+                    field /preW u32:1
+                    /needsDcmm2Wrap.
+            return dcsFromList field /ew u32:1.
+    if and gt /headId u128:0 } lt /pinId /headId
+        immu tup: capClient b l/dc }/pr pinClientTo /cli /pinId.
+        set /cli mergePinnedClientCache /cli field /pr u32:0.
+        if not field /pr u32:1
+            return dcsFromList field /pr u32:2.
+        let capClient/pCli field /pr u32:0.
+        immu tup: capClient b b dc l/dc }/innerK
+            resolvePinnedKernelEntryRoutine /pCli.
+        set /pCli field /innerK u32:0.
+        set /cli mergePinnedClientCache /cli /pCli.
+        if not field /innerK u32:1
+            return dcsFromList field /innerK u32:4.
+        if field /innerK u32:2
+            immu capCallRes/nestedRes
+                invokePinnedDcsRoutine /cli
+                    /pinId
+                    field /innerK u32:3
+                    /innerToks.
+            immu l/dc/nPay field /nestedRes payload:.
+            immu l/dc/nOut
                 if /needsDcmm2Wrap
-                    maybeWrapPreDcMixed3GuestWasm /hPay.
+                    maybeWrapPreDcMixed3GuestWasm /nPay.
                 else
-                    /hPay.
-            dcsFromList /hOut.
+                    /nPay.
+            return dcsFromList /nOut.
+    immu l/dc/evalToks
+        if and gt /headId u128:0 } eq /pinId /headId
+            /innerToks.
+        else
+            /dispatchToks.
+    immu capCallRes/histRes
+        evalConvertBodyWithClient /cli /evalToks.
+    immu l/dc/hPay field /histRes payload:.
+    immu l/dc/hOut
+        if /needsDcmm2Wrap
+            maybeWrapPreDcMixed3GuestWasm /hPay.
+        else
+            /hPay.
+    dcsFromList /hOut.
 
 : Attempts to extract 76 raw Latin-1 config bytes (`U+0000`..`U+00FF`)
 : from `tokens` -> `(isLatin1Config, rawBytes)`.

@@ -431,12 +431,17 @@ fn eval_system_graph_query(
 
     let default_res;
     let routine_holder;
+    const FALLBACK_FIRST_IN_GRAPH_DC_1939_PIN: u128 = 8_590_046_225;
+    let first_dc_1939_pin = super::wasm::kernel_pin_constant_u128(
+        "firstInGraphDc1939Pin",
+    )
+    // Reason for fallback: matches frozen firstInGraphDc1939Pin floor in synthetic test graphs.
+    .unwrap_or(FALLBACK_FIRST_IN_GRAPH_DC_1939_PIN);
     let (routine_res, raw_backing_res, eff_pin): (
         &dyn SyntaxRuleResolver,
         &dyn SyntaxRuleResolver,
         Option<u128>,
     ) = if sg.is_pure_bundled_system_snapshot() {
-        const FIRST_IN_GRAPH_DC_1939_PIN: u128 = 8_590_046_225;
         default_res = default_syntax_resolver();
         let head_wm = default_res
             .seed_graph()
@@ -446,7 +451,7 @@ fn eval_system_graph_query(
             (Some(sg_wm) < head_wm).then_some(sg_wm)
         });
         let r_res = if let Some(pin_id) = pin {
-            let clamped = pin_id.max(FIRST_IN_GRAPH_DC_1939_PIN);
+            let clamped = pin_id.max(first_dc_1939_pin);
             if Some(clamped) < head_wm {
                 routine_holder =
                     crate::syntax::syntax_resolver_at_most_recent(clamped)?;
@@ -468,10 +473,8 @@ fn eval_system_graph_query(
     {
         (resolver, resolver, explicit_pin)
     } else {
-        const FIRST_IN_GRAPH_DC_1939_PIN: u128 = 8_590_046_225;
-        routine_holder = crate::syntax::syntax_resolver_at_most_recent(
-            FIRST_IN_GRAPH_DC_1939_PIN,
-        )?;
+        routine_holder =
+            crate::syntax::syntax_resolver_at_most_recent(first_dc_1939_pin)?;
         (routine_holder.as_ref(), resolver, explicit_pin)
     };
 

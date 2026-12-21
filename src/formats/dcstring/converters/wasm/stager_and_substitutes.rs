@@ -565,6 +565,7 @@ pub fn kernel_pin_constant_u128(name: &str) -> Result<u128> {
         "firstV3AccountingPin" => Some(8_590_058_670_u128),
         "firstInGraphDc1939Pin" => Some(8_590_064_678_u128),
         "firstInGraphQuotaInstrumenterPin" => Some(8_590_064_679_u128),
+        "firstDcMixed3Pin" => Some(8_590_065_908_u128),
         _ => None,
     };
     let subj_sh = if let Some(id) = direct_id

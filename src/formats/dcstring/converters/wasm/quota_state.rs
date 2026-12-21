@@ -105,9 +105,10 @@ pub const CTB_V3_DEDUCT_1_EXPORT: &str = "__ctb_v3_deduct_1";
 
 /// Permanent System-block entity ID for `std/runtime/wasm_quota_v3::instrumentWasmModuleMailbox`.
 const DEFAULT_INSTRUMENT_MAILBOX_DC_ID: u128 = 8_590_058_656;
-/// First System-block revision where `std/runtime/wasm_quota_v3::instrumentWasmModuleMailbox`
-/// (`l8590058656`) was wired into the graph.
-const FIRST_IN_GRAPH_QUOTA_INSTRUMENTER_PIN: u128 = 8_590_060_388;
+/// Fallback System-block revision where `std/runtime/wasm_quota_v3::instrumentWasmModuleMailbox`
+/// (`l8590058656`) was wired into the graph, used only if `kernel_pin.sr3` is unavailable in a
+/// synthetic test graph.
+const FALLBACK_FIRST_IN_GRAPH_QUOTA_INSTRUMENTER_PIN: u128 = 8_590_060_388;
 
 /// Metadata and instrumented `.wasm` bytes produced by [`instrument_wasm_module_bytes`].
 #[derive(Debug, Clone)]
@@ -974,16 +975,25 @@ pub fn instrument_wasm_module_bytes_with_resolver(
         return build_cold_boot_tinywasm_module(wasm_bytes, resolver);
     }
 
+    // Reason for fallback: `kernel_pin_constant_u128` reads `std/runtime/kernel_pin` from the
+    // bundled seed graph; fallback preserves unit tests running without the bundled snapshot.
+    let first_in_graph_quota_instrumenter_pin = super::kernel_pin_constant_u128(
+        "firstInGraphQuotaInstrumenterPin",
+    )
+    .unwrap_or(FALLBACK_FIRST_IN_GRAPH_QUOTA_INSTRUMENTER_PIN);
+
     let held_res;
     let eff_res: &dyn ctb_formats_dcdata::syntax::SyntaxRuleResolver =
         if let Some(res) = resolver {
             if let Some(sg) = res.seed_graph() {
                 let wm = sg.system_block_most_recent_node_id();
                 if sg.is_pure_bundled_system_snapshot()
-                    && wm.is_some_and(|w| w < FIRST_IN_GRAPH_QUOTA_INSTRUMENTER_PIN)
+                    && wm.is_some_and(|w| {
+                        w < first_in_graph_quota_instrumenter_pin
+                    })
                 {
                     held_res = ctb_formats_dcdata::syntax::syntax_resolver_at_most_recent(
-                        FIRST_IN_GRAPH_QUOTA_INSTRUMENTER_PIN,
+                        first_in_graph_quota_instrumenter_pin,
                     )?;
                     held_res.as_ref()
                 } else {
@@ -995,7 +1005,7 @@ pub fn instrument_wasm_module_bytes_with_resolver(
                         res
                     } else {
                         held_res = ctb_formats_dcdata::syntax::syntax_resolver_at_most_recent(
-                            FIRST_IN_GRAPH_QUOTA_INSTRUMENTER_PIN,
+                            first_in_graph_quota_instrumenter_pin,
                         )?;
                         held_res.as_ref()
                     }

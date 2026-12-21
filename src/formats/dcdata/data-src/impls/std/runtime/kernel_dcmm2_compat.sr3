@@ -41,7 +41,7 @@ use std/dc:
     dcEndList dcEndLiteral dcEndNumber dcEndTypeDef dcEndWasmProgram
     dcEntityType dcEscape
     dcGlobalGraphSystemBlockMostRecentNodeId dcListElementSeparator
-    dcOptionalAbsent dcQuoteFollowingDcAsAtom
+    dcOptionalAbsent dcQuoteFollowingDcAsAtom dcResolveToPin
     dcStartEncapsulationBinary dcTypeAny dcTypeRoutine dcWasmBlock
     dcWasmBr dcWasmBrIf dcWasmCall
     dcWasmElse dcWasmEnd dcWasmI32Add dcWasmI32And dcWasmI32Const
@@ -1372,8 +1372,9 @@ pub v/l/dc/maybeWrapPreDcMixed3GuestWasm l/dc/wasmTokens
     wrapStandaloneRoutineWasm bufFreeze /synthRout } /wasmTokens.
 
 : Extracts `(true, wasmProgramSlice)` when `tokens` consists solely
-: of optional comments, a leading `Dc 641` pin description, and a
-: single balanced `Dc 1927 .. Dc 1928` WASM program.
+: of optional comments, a leading `Dc 641` (or `Dc 1938 Dc 641`) pin
+: description, and a single balanced `Dc 1927 .. Dc 1928` WASM
+: program.
 : @dc l8590070736
 pub v/tup: b l/dc }/tryExtractLeadingPinnedWasmProgram l/dc/tokens
     test
@@ -1386,9 +1387,22 @@ pub v/tup: b l/dc }/tryExtractLeadingPinnedWasmProgram l/dc/tokens
             tupNew:
                 true l/dc: /dcBeginWasmProgram /dcEndWasmProgram }
             }
+        in
+            l/dc:
+                /dcResolveToPin
+                /dcGlobalGraphSystemBlockMostRecentNodeId
+                dc:l8589979364 /dcBeginWasmProgram /dcEndWasmProgram
+            }
+        out
+            tupNew:
+                true l/dc: /dcBeginWasmProgram /dcEndWasmProgram }
+            }
     immu tup: b l/dc }/noHit tupNew: false l/dc: } }.
     immu u64/n len /tokens.
-    immu u64/p0 skipAllComments /tokens u64:0.
+    let u64/p0 skipAllComments /tokens u64:0.
+    if ge /p0 /n } return /noHit.
+    if eq dcAtOr /tokens /p0 dc:0 } /dcResolveToPin
+        set /p0 skipAllComments /tokens wrapAdd /p0 u64:1.
     if
         or
             ge /p0 /n
