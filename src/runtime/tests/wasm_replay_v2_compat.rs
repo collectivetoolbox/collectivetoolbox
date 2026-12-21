@@ -242,7 +242,8 @@ fn build_one_query_streaming_routine() -> Result<DcMstring> {
 }
 
 fn decode_v2_replay_log(raw_bytes: &[u8]) -> Result<WasmReplayLog> {
-    let doc = DcMstr::from_bytes(raw_bytes)?;
+    let doc_owned = ctb_formats_dcstring::dcmm_to_dcmstring(raw_bytes)?.0;
+    let doc = doc_owned.as_mstr();
     let mut nav = DcDocumentNavigator::from_mstr(doc);
     nav.validate_document_strict()?;
     let log = WasmReplayLog::from_dc_document(doc)?;
@@ -357,9 +358,10 @@ fn test_historical_v2_replay_logs_replay_identically() -> Result<()> {
 
     // 5. StageL 3 `while` loop + Dc 2616 `requestCapability` compiled via V2 `f1680`
     let log5 = decode_v2_replay_log(FIXTURE_05_LOG_BYTES)?;
-    let prog5 = DcMstr::from_bytes(FIXTURE_05_PROG_BYTES)?;
+    let prog5 =
+        ctb_formats_dcstring::dcmm_to_dcmstring(FIXTURE_05_PROG_BYTES)?.0;
     let mut s5 = DcWasmSession::from_dc_wasm_with_resolver(
-        prog5,
+        &prog5,
         &DcMstring::new(),
         Some(FIXTURE_V2_PIN_NODE_ID),
         pinned_resolver.as_ref(),

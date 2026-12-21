@@ -526,9 +526,10 @@ fn test_dc_1936_stage0_stub_boots_kernel_entry_on_dc_document_and_replay_log()
         bin_in.push_binary(&[0x00, 0xFF, 0x80, 0x42]);
         let mut meta = DcMstring::new();
         meta.push_str("mime/bin");
+        let meta_dc_str = meta.to_dc_string()?;
         let mut bin_resp = DcMstring::new();
         bin_resp.push_char(dc::DC_HOST_FILESYSTEM_OPERATION);
-        bin_resp.push_binary_with_metadata(&[1, 2, 3, 4, 5], meta.as_mstr())?;
+        bin_resp.push_binary_with_metadata(&[1, 2, 3, 4, 5], &meta_dc_str)?;
 
         let expected_v3_bin_log = WasmReplayLog {
             schema_version: 3,

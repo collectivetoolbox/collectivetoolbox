@@ -316,15 +316,12 @@ impl ExecutionContext {
     pub(crate) fn build_trace(
         &self,
         session: Option<&DcWasmSession>,
-        fallback_limits: DcWasmResourceLimits,
+        initial_inner_limits: DcWasmResourceLimits,
         result: WasmExecutionResult,
         events: Vec<WasmTraceEvent>,
         cumulative_trace_bytes: usize,
         interrupted_op_info: Option<(u64, u64)>,
     ) -> WasmExecutionTrace {
-        // Reason for fallback: when build_trace runs before a DcWasmSession is constructed, inner limits come from fallback_limits.
-        let inner_limits =
-            session.map_or(fallback_limits, DcWasmSession::resource_limits);
         let (supervisor_revision_node_id, dependency_snapshot_node_ids) =
             if let Some(adm) = &self.supervisor_admission {
                 (
@@ -334,8 +331,9 @@ impl ExecutionContext {
             } else {
                 (None, Vec::new())
             };
-        let accounting_version = inner_limits.accounting_version;
-        let effective_config_bytes = inner_limits.encode_canonical_config_bytes();
+        let accounting_version = initial_inner_limits.accounting_version;
+        let effective_config_bytes =
+            initial_inner_limits.encode_canonical_config_bytes();
         let (last_interrupted_op_ordinal, last_interrupted_op_required_cost) =
             if let Some((ord, cost)) = interrupted_op_info {
                 (Some(ord), Some(cost))
