@@ -171,7 +171,7 @@ v/tup: b dc u64 }/decodeDcUtfOne l/u8/bs u64/pos
         if le /acc u128:1114111
             return tupNew: false dc:0 /pos }.
         return
-            tupNew: true dcFromU128 /acc } wrapAdd /pos /tot }.
+            tupNew: true dcFromU128 /acc } wrapAdd /pos /tot } }.
     if or lt /b0 u8:194 } gt /b0 u8:244
         return tupNew: false dc:0 /pos }.
     let u64/seqLen u64:4.
@@ -217,7 +217,7 @@ v/tup: b l/u8 }/transcodeDcUtfStreamToDctf l/u8/raw
         if not field /one u32:0 } } return tupNew: false b"" }.
         bufExtend /out encodeDctfOne field /one u32:1.
         set /pos field /one u32:2.
-    tupNew: true bufFreeze /out }.
+    tupNew: true bufFreeze /out } }.
 
 : Validates and appends one `Dc 203` binary encapsulation frame
 : starting at `typePos` into `out` in canonical `DcMixed3` format
@@ -354,7 +354,7 @@ v/tup: b l/u8 }/convertDctfMixedPayloadToV3 l/u8/bs b/srcIsV3
             case some l/u8/s: bufExtend /out /s.
             case none: return tupNew: false b"" }.
         set /pos /nextPos.
-    tupNew: true bufFreeze /out }.
+    tupNew: true bufFreeze /out } }.
 
 : Converts a legacy `DcMixed1` (`DcUtf` + `0, 2, 3` frame tags) body
 : slice into canonical headerless `DcMixed3` bytes -> `(ok, v3Bytes)`.
@@ -393,7 +393,7 @@ v/tup: b l/u8 }/convertDcmm1BodyToV3 l/u8/body
                 continue.
         bufExtend /out encodeDctfOne /ch.
         set /pos /nextPos.
-    tupNew: true bufFreeze /out }.
+    tupNew: true bufFreeze /out } }.
 
 : Normalizes a schema v1 (`.dcmm` with V1/V2/V3 UUID), schema v2
 : (`DcMixed2`), or schema v3 (`DcMixed3`) `[data]` payload into

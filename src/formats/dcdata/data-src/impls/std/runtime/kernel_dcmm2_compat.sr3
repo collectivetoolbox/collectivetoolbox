@@ -347,7 +347,7 @@ v/l/dc/emitDc203FrameStep
     bufPush /out /dcOptionalAbsent.
     bufExtend /out emitLocalGet u64:9.
     bufExtend /out emitLocalSet u64:0.
-    bufPush /out /dcWasmElemitDc203FrameStepse.
+    bufPush /out /dcWasmElse.
     bufExtend /out emitLocalGet u64:5.
     bufExtend /out emitI32Const u64:1.
     bufPush /out /dcWasmI32Eq.
