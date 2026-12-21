@@ -1069,13 +1069,14 @@ pub v/l/u8/step l/u8/input
         },
     )?;
 
-    // 6. Slurpy variadic routine (Dc 274) + cross-call buf/u8 mutation + checked arithmetic with `immu` at HEAD pin.
+    // 6. Slurpy variadic routine (Dc 274) + local buf/u8 formatting + checked arithmetic with `immu` at HEAD pin.
     let slurpy_buf_sr3 = r#"ns app/head_slurpy_and_buf_mutation.
 
 v/l/u8/packTagged: l/u8/sep l/l/u8/items
     implode /sep /items.
 
-v/void/appendEqHexNib buf/u8/dst u32/val
+v/l/u8/formatEqHexNib u32/val
+    let buf/u8/dst bufNew u8: u64:2.
     bufPush /dst u8:61.
     immu u32/nib bitAnd /val u32:15.
     immu u32/ascii
@@ -1087,6 +1088,7 @@ v/void/appendEqHexNib buf/u8/dst u32/val
     : Reason for fallback: hex nibble ASCII is always in `48..=102`.
     immu u8/ch unwrapOr /chRes u8:48.
     bufPush /dst /ch.
+    bufFreeze /dst.
 
 v/result/u32/checkedScore u32/lenVal u32/ord
     immu u32/scaled mul? /ord u32:3.
@@ -1103,22 +1105,17 @@ pub v/l/u8/step l/u8/input
         immu result/u32/scRes checkedScore /wLen /ord.
         : Reason for fallback: small fixture score cannot overflow u32.
         immu u32/sc unwrapOr /scRes u32:0.
-        let buf/u8/ebuf bufNew u8: u64:8.
-        foreach u8/b: /w
-            bufPush /ebuf /b.
-        appendEqHexNib /ebuf /sc.
-        immu l/u8/entry bufFreeze /ebuf.
+        immu l/u8/sfx formatEqHexNib /sc.
+        immu l/u8/entry concat /w /sfx.
         bufPush /entries /entry.
         set /ord wrapAdd /ord u32:1.
     immu l/l/u8/frozenEntries bufFreeze /entries.
     immu l/u8/body implode b";" /frozenEntries.
-    let buf/u8/cntBuf bufNew u8: u64:4.
-    bufPush /cntBuf u8:110.
     immu result/u32/cntRes conv u32: len /words.
     : Reason for fallback: test word count is < 16.
     immu u32/cnt unwrapOr /cntRes u32:0.
-    appendEqHexNib /cntBuf /cnt.
-    immu l/u8/cntTag bufFreeze /cntBuf.
+    immu l/u8/cntSfx formatEqHexNib /cnt.
+    immu l/u8/cntTag concat b"n" /cntSfx.
     packTagged b"/" b"hdr" /body /cntTag.
 "#;
     let _ =

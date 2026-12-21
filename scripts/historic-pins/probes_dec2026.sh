@@ -803,7 +803,7 @@ v/u8/hexNibAscii u32/nib
     : Reason for fallback: hex nibble ASCII is always in `48..=102`.
     unwrapOr /r u8:48.
 
-v/void/pushHexByte buf/u8/dst u32/byteVal
+v/l/u8/formatHexByte u32/byteVal
     const result/u32/hiRes shr /byteVal u32:4.
     : Reason for fallback: shift count `4 < 32` is always valid for `u32`.
     const u32/hiShifted unwrapOr /hiRes u32:0.
@@ -811,8 +811,11 @@ v/void/pushHexByte buf/u8/dst u32/byteVal
     const u32/lo bitAnd /byteVal u32:15.
     const u8/hiCh hexNibAscii /hi.
     const u8/loCh hexNibAscii /lo.
+    let buf/u8/dst bufNew u8: u64:3.
+    bufPush /dst u8:61.
     bufPush /dst /hiCh.
     bufPush /dst /loCh.
+    bufFreeze /dst.
 
 v/u32/foldChecksum l/u8/bs u64/idx u32/acc
     const u64/n len /bs.
@@ -837,12 +840,8 @@ pub v/l/u8/step l/u8/input
     foreach l/u8/seg: /segs
         const u32/sum foldChecksum /seg u64:0 u32:7.
         const u32/low bitAnd /sum u32:255.
-        let buf/u8/line bufNew u8: u64:8.
-        foreach u8/ch: /seg
-            bufPush /line /ch.
-        bufPush /line u8:61.
-        pushHexByte /line /low.
-        const l/u8/frozenLine bufFreeze /line.
+        const l/u8/hexSfx formatHexByte /low.
+        const l/u8/frozenLine concat /seg /hexSfx.
         bufPush /items /frozenLine.
     const l/l/u8/done bufFreeze /items.
     const l/u8/joined implode b";" /done.
