@@ -205,7 +205,8 @@ v/tup: capClient b b dc l/dc }/resolvePinnedKernelEntryRoutine
     if eq field /direct tag: } u8:2
         return
             tupNew:
-                /pCli false false dc:0 field /direct payload:
+                /pCli false false dc:0
+                field /direct payload:
             }.
     if eq field /direct tag: } u8:1
         return tupNew: /pCli true true /directDc l/dc: } }.
@@ -248,12 +249,12 @@ v/tup: capClient l/dc }/expandAndWrapLeadingWasm capClient/cliIn
         immu tup: capClient b l/dc }/pr pinClientTo /cli /pinId.
         set /cli mergePinnedClientCache /cli field /pr u32:0.
         if not field /pr u32:1
-            return tupNew: /cli field /pr u32:2 }.
+            return tupNew: /cli field /pr u32:2 } }.
         immu capCallRes/expRes
-            expandWasmTokens field /pr u32:0 /wPay.
+            expandWasmTokens field /pr u32:0 } /wPay.
         set /cli mergePinnedClientCache /cli field /expRes cli:.
         if not field /expRes ok:
-            return tupNew: /cli field /expRes payload: }.
+            return tupNew: /cli field /expRes payload: } }.
         set /expanded field /expRes payload:.
     immu l/dc/out
         if /needsDcmm2Wrap
