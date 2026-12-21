@@ -28,6 +28,7 @@ cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/../.." || exit 1
 PROBE_SCRIPT_DIR="${PWD}/scripts/historic-pins"
 source "${PROBE_SCRIPT_DIR}/probes_early.sh"
 source "${PROBE_SCRIPT_DIR}/probes_recent.sh"
+source "${PROBE_SCRIPT_DIR}/probes_dec2026.sh"
 
 REPO_ROOT="$(pwd)"
 FIXTURE_ROOT="${REPO_ROOT}/src/formats/dcstring/tests/fixtures/historic_pin_replay"
@@ -113,6 +114,11 @@ HISTORIC_SHAS=(
     "8853f856e3c867d5d08ea12edafa9df27ac49b29"
     "fe9d129bf0afce606dcc59e5de235b9d106afd9f"
     "72839d32b61c3a9f9662a113f89ac65b6d3a4bb5"
+    "00f5aee81539058ced1c42e216b282879888e803"
+    "6af20d8b297ed9f03eada037d8fd6e0709ffd17c"
+    "c7af5e18584ed4d55b31f732ee457e39ec62f7c1"
+    "07ca4c071609e7207dbeebb33a508b62891bf1dd"
+    "3eaf1621aec876e2eeaab14cd8d93233f4ebc44e"
 )
 
 is_known_historic_short() {
@@ -233,6 +239,7 @@ prepare_clone_at_commit() {
     local stale_dir
     for stale_dir in \
         "${CLONE_DIR}/built/assets" \
+        "${CLONE_DIR}/built/graph-substitutes" \
         "${CLONE_DIR}/built/system_graph_history_assets" \
         "${CLONE_DIR}/assets/data/graph-bundles/split"
     do
@@ -389,12 +396,12 @@ fn encode_hex_bytes(bytes: &[u8]) -> String {
 fn build_raw_binary_dcmstring(raw: &[u8]) -> Result<ctb_formats_dcstring::DcMstring> {
     let mut bytes = Vec::with_capacity(usize::saturating_add(42, raw.len()));
     bytes.extend_from_slice(&ctb_formats_dcstring::DCMM_MAGIC);
-    bytes.extend_from_slice(&ctb_formats_dcstring::dc_mixed::DCMM_UUID_V2);
+    bytes.extend_from_slice(&ctb_formats_dcstring::DCMM_UUID);
     bytes.extend_from_slice(&[0xF4, 0x90, 0x83, 0x8B, 0x00]);
     let len_u128 = u128::try_from(raw.len())?;
     bytes.extend_from_slice(&len_u128.to_be_bytes());
     bytes.extend_from_slice(raw);
-    Ok(ctb_formats_dcstring::dcmm_to_dcmstring(&bytes)?.0)
+    Ok(ctb_formats_dcstring::DcMstring::from_bytes(bytes)?)
 }
 
 fn build_p0_8589958834_escaped_literal_doc() -> ctb_formats_dcstring::DcMstring {
@@ -481,17 +488,19 @@ write_probe_for_commit() {
 
     write_common_probe_preamble "$probe_rs"
 
-    if [ "$is_current" -eq 1 ]; then
+    if [ -f "${CLONE_DIR}/src/formats/wasm_substitutes/Cargo.toml" ]; then
         python3 - "$cargo_toml" <<'PY'
 import pathlib, sys
 p = pathlib.Path(sys.argv[1])
 txt = p.read_text()
-if "ctb-wasm-substitutes =" not in txt:
-    txt = txt.replace(
-        "[dependencies]\n",
-        "[dependencies]\nctb-wasm-substitutes = { path = \"../wasm_substitutes\" }\n",
-        1,
-    )
+dep_hdr = "[dependencies]\n"
+idx = txt.find(dep_hdr)
+if idx != -1:
+    after = idx + len(dep_hdr)
+    next_sec = txt.find("\n[", after)
+    dep_block = txt[after:] if next_sec == -1 else txt[after:next_sec]
+    if "ctb-wasm-substitutes" not in dep_block:
+        txt = txt[:after] + "ctb-wasm-substitutes = { path = \"../wasm_substitutes\" }\n" + txt[after:]
 txt += "\n[[bin]]\nname = \"historic_pin_probe\"\npath = \"historic_pin_probe.rs\"\n"
 p.write_text(txt)
 PY
@@ -649,6 +658,17 @@ fn stamp_tokens_as_doc(tokens: &[DcChar], pin: u128) -> Result<DcMstring> {
     DcMstring::from_dc_str(&s)
 }
 
+fn build_raw_binary_dcmstring_v3(raw: &[u8]) -> Result<DcMstring> {
+    let mut bytes = Vec::with_capacity(usize::saturating_add(42, raw.len()));
+    bytes.extend_from_slice(&ctb_formats_dcstring::DCMM_MAGIC);
+    bytes.extend_from_slice(&ctb_formats_dcstring::DCMM_UUID);
+    bytes.extend_from_slice(&[0xF4, 0x90, 0x83, 0x8B, 0x80]);
+    let len_u128 = u128::try_from(raw.len())?;
+    bytes.extend_from_slice(&len_u128.to_be_bytes());
+    bytes.extend_from_slice(raw);
+    Ok(DcMstring::from_bytes(bytes)?)
+}
+
 fn main() -> Result<()> {
     ctb_wasm_substitutes::ensure_registered();
     let args: Vec<String> = env::args().collect();
@@ -659,15 +679,18 @@ fn main() -> Result<()> {
 
     let strict = DcProjectionPolicy::strict();
     let empty_in = DcMstring::new();
+    let empty_in_v2 = ctb_formats_dcstring::dcmstring_to_dcmm2(&empty_in)?.0;
     let sg = SeedGraphIndex::shared()?;
     let head_res = default_syntax_resolver();
     let head_pin = sg
         .system_block_most_recent_node_id()
         .context("Missing HEAD pin")?;
 
-    // 1. Cross-commit consistency with 2026-11-04 pin examples.
+    // 1. Cross-commit consistency with 2026-11-04 pin examples (serialized as DcMixed2 for shared_case_id byte parity).
     let doc_p0_a = build_p0_8589958834_escaped_literal_doc();
     let out_p0_a: DcMstring = doc_p0_a.decode(&strict)?;
+    let doc_p0_a_v2 = ctb_formats_dcstring::dcmstring_to_dcmm2(&doc_p0_a)?.0;
+    let out_p0_a_v2 = ctb_formats_dcstring::dcmstring_to_dcmm2(&out_p0_a)?.0;
     write_case(
         &out_dir,
         commit_sha,
@@ -684,14 +707,16 @@ fn main() -> Result<()> {
             verify_compiled_input_hex: None,
             verify_compiled_output_hex: None,
             description: "Cross-commit verification on HEAD of 2026-11-04 Dc 641 l8589958834 escaped literal projection.",
-            doc_bytes: doc_p0_a.as_bytes(),
-            input_bytes: empty_in.as_bytes(),
-            output_bytes: Some(out_p0_a.as_bytes()),
+            doc_bytes: &doc_p0_a_v2,
+            input_bytes: &empty_in_v2,
+            output_bytes: Some(&out_p0_a_v2),
         },
     )?;
 
     let doc_p0_b = build_p0_8589958851_equiv_397_doc()?;
     let out_p0_b: DcMstring = doc_p0_b.decode(&strict)?;
+    let doc_p0_b_v2 = ctb_formats_dcstring::dcmstring_to_dcmm2(&doc_p0_b)?.0;
+    let out_p0_b_v2 = ctb_formats_dcstring::dcmstring_to_dcmm2(&out_p0_b)?.0;
     write_case(
         &out_dir,
         commit_sha,
@@ -708,13 +733,13 @@ fn main() -> Result<()> {
             verify_compiled_input_hex: None,
             verify_compiled_output_hex: None,
             description: "Cross-commit verification on HEAD of 2026-11-04 Dc 641 l8589958851 Dc 397 equivalent-representation projection.",
-            doc_bytes: doc_p0_b.as_bytes(),
-            input_bytes: empty_in.as_bytes(),
-            output_bytes: Some(out_p0_b.as_bytes()),
+            doc_bytes: &doc_p0_b_v2,
+            input_bytes: &empty_in_v2,
+            output_bytes: Some(&out_p0_b_v2),
         },
     )?;
 
-    // 2. Multi-argument binary (l/u8, u32, l/u8) -> l/u8 StageL 3 function call at HEAD pin.
+    // 2. Multi-argument binary (l/u8, u32, l/u8) -> l/u8 StageL 3 function call at HEAD pin (DcMixed3 0x80 TYPE_BINARY).
     let sl3_bin_src = r#"
 v/l/u8/frameDc203RawBinary l/u8/raw
     let buf/u8/hdr bufNew u8: u64:24.
@@ -722,8 +747,9 @@ v/l/u8/frameDc203RawBinary l/u8/raw
     bufPush /hdr u8:144.
     bufPush /hdr u8:131.
     bufPush /hdr u8:139.
+    bufPush /hdr u8:128.
     let u64/z u64:0.
-    while lt /z u64:16
+    while lt /z u64:15
         bufPush /hdr u8:0.
         set /z add /z u64:1.
     bufPush /hdr conv u8: len /raw.
@@ -758,7 +784,7 @@ pub v/l/u8/step l/u8/input
     let sl3_bin_tokens =
         ctb_formats_dcdata::stagel3::seed_linker::sl3_to_dc_tokens_with_seed_graph(sl3_bin_src, sg)?;
     let sl3_bin_doc = stamp_tokens_as_doc(&sl3_bin_tokens, head_pin)?;
-    let sl3_bin_in = build_raw_binary_dcmstring(&[
+    let sl3_bin_in = build_raw_binary_dcmstring_v3(&[
         5, 0xC0, 0x00, 0xFE, 0x55, 0x81, 0x3C, 0x01, 0x99, 0xFF, 0x10, 0xE0,
     ])?;
     let sl3_bin_wasm = compile_at_pin(&sl3_bin_doc, head_pin, head_res.as_ref())?;
@@ -784,7 +810,7 @@ pub v/l/u8/step l/u8/input
             expected_error_substring: None,
             verify_compiled_input_hex: None,
             verify_compiled_output_hex: None,
-            description: "StageL 3 multi-argument binary function (l/u8, u32, l/u8) -> l/u8 exchanging arbitrary non-UTF-8 byte slices in DcMixed2 Dc 203 TYPE_BINARY chunks.",
+            description: "StageL 3 multi-argument binary function (l/u8, u32, l/u8) -> l/u8 exchanging arbitrary non-UTF-8 byte slices in DcMixed3 Dc 203 TYPE_BINARY (0x80) chunks.",
             doc_bytes: sl3_bin_doc.as_bytes(),
             input_bytes: sl3_bin_in.as_bytes(),
             output_bytes: Some(sl3_bin_out.as_bytes()),
@@ -805,8 +831,9 @@ v/l/u8/frameDc203RawBinary l/u8/raw
     bufPush /hdr u8:144.
     bufPush /hdr u8:131.
     bufPush /hdr u8:139.
+    bufPush /hdr u8:128.
     let u64/z u64:0.
-    while lt /z u64:16
+    while lt /z u64:15
         bufPush /hdr u8:0.
         set /z wrapAdd /z u64:1.
     immu result/u8/nRes conv u8: len /raw.
@@ -862,7 +889,7 @@ pub v/l/u8/step l/u8/input
     let sr3_bin_tokens =
         ctb_formats_dcdata::stagel3::seed_linker::sr3_to_dc_tokens_with_seed_graph(sr3_bin_src, sg)?;
     let sr3_bin_doc = stamp_tokens_as_doc(&sr3_bin_tokens, head_pin)?;
-    let sr3_bin_in = build_raw_binary_dcmstring(&[
+    let sr3_bin_in = build_raw_binary_dcmstring_v3(&[
         3, 0xF5, 0x00, 0xA7, 0x6D, 0x01, 0x80, 0xFF, 0x42, 0xC1,
     ])?;
     let sr3_bin_wasm = compile_at_pin(&sr3_bin_doc, head_pin, head_res.as_ref())?;
@@ -889,7 +916,7 @@ pub v/l/u8/step l/u8/input
             expected_error_substring: None,
             verify_compiled_input_hex: None,
             verify_compiled_output_hex: None,
-            description: "StageR 3 4-argument binary function (l/u8, u64, l/u8, b) -> l/u8 exchanging non-UTF-8 byte slices in DcMixed2 Dc 203 TYPE_BINARY chunks.",
+            description: "StageR 3 4-argument binary function (l/u8, u64, l/u8, b) -> l/u8 exchanging non-UTF-8 byte slices in DcMixed3 Dc 203 TYPE_BINARY (0x80) chunks.",
             doc_bytes: sr3_bin_doc.as_bytes(),
             input_bytes: sr3_bin_in.as_bytes(),
             output_bytes: Some(sr3_bin_out.as_bytes()),
@@ -1037,13 +1064,172 @@ pub v/l/u8/step l/u8/input
         },
     )?;
 
+    // 6. Slurpy variadic routine (Dc 274) + cross-call buf/u8 mutation + checked arithmetic with `immu` at HEAD pin.
+    let slurpy_buf_sr3 = r#"ns app/head_slurpy_and_buf_mutation.
+
+v/l/u8/packTagged: l/u8/sep l/l/u8/items
+    implode /sep /items.
+
+v/void/appendEqHexNib buf/u8/dst u32/val
+    bufPush /dst u8:61.
+    immu u32/nib bitAnd /val u32:15.
+    immu u32/ascii
+        if lt /nib u32:10
+            wrapAdd u32:48 /nib.
+        else
+            wrapAdd u32:87 /nib.
+    immu result/u8/chRes conv u8: /ascii.
+    : Reason for fallback: hex nibble ASCII is always in `48..=102`.
+    immu u8/ch unwrapOr /chRes u8:48.
+    bufPush /dst /ch.
+
+v/result/u32/checkedScore u32/lenVal u32/ord
+    immu u32/scaled mul? /ord u32:3.
+    add /lenVal /scaled.
+
+pub v/l/u8/step l/u8/input
+    immu l/l/u8/words explode b"," /input.
+    let buf/l/u8/entries bufNew l/u8: len /words.
+    let u32/ord u32:1.
+    foreach l/u8/w: /words
+        immu result/u32/wLenRes conv u32: len /w.
+        : Reason for fallback: test words are short ASCII tokens.
+        immu u32/wLen unwrapOr /wLenRes u32:0.
+        immu result/u32/scRes checkedScore /wLen /ord.
+        : Reason for fallback: small fixture score cannot overflow u32.
+        immu u32/sc unwrapOr /scRes u32:0.
+        let buf/u8/ebuf bufNew u8: u64:8.
+        foreach u8/b: /w
+            bufPush /ebuf /b.
+        appendEqHexNib /ebuf /sc.
+        immu l/u8/entry bufFreeze /ebuf.
+        bufPush /entries /entry.
+        set /ord wrapAdd /ord u32:1.
+    immu l/l/u8/frozenEntries bufFreeze /entries.
+    immu l/u8/body implode b";" /frozenEntries.
+    let buf/u8/cntBuf bufNew u8: u64:4.
+    bufPush /cntBuf u8:110.
+    immu result/u32/cntRes conv u32: len /words.
+    : Reason for fallback: test word count is < 16.
+    immu u32/cnt unwrapOr /cntRes u32:0.
+    appendEqHexNib /cntBuf /cnt.
+    immu l/u8/cntTag bufFreeze /cntBuf.
+    packTagged b"/" b"hdr" /body /cntTag.
+"#;
+    let _ =
+        ctb_formats_dcdata::stagel3::seed_linker::parse_and_validate_sr3_module_with_seed_graph(slurpy_buf_sr3, sg)?;
+    let slurpy_tokens =
+        ctb_formats_dcdata::stagel3::seed_linker::sr3_to_dc_tokens_with_seed_graph(slurpy_buf_sr3, sg)?;
+    let slurpy_doc = stamp_tokens_as_doc(&slurpy_tokens, head_pin)?;
+    let slurpy_wasm = compile_at_pin(&slurpy_doc, head_pin, head_res.as_ref())?;
+    let slurpy_in = DcMstring::from("x,yz,w");
+    let slurpy_out = run_wasm_doc(&slurpy_wasm, &slurpy_in, head_pin, head_res.as_ref())?;
+    ensure!(
+        slurpy_out.as_mstr() == "hdr/x=4;yz=8;w=a/n=3",
+        "Unexpected slurpy_buf_sr3 result: {:?}",
+        slurpy_out.to_dc_string()?
+    );
+    write_case(
+        &out_dir,
+        commit_sha,
+        commit_short,
+        commit_date,
+        &CaseSpec {
+            name: "head_stager3_slurpy_and_buf_mutation",
+            pin: head_pin,
+            evaluation_mode: "dc_2608_wasm",
+            shared_case_id: None,
+            path2_in_graph_narrowing: true,
+            binary_output_payload_hex: None,
+            expected_error_substring: None,
+            verify_compiled_input_hex: None,
+            verify_compiled_output_hex: None,
+            description: "StageR 3 module combining slurpy variadic routine (Dc 274), cross-call buf/u8 mutation, and checked arithmetic with immu bindings at HEAD pin.",
+            doc_bytes: slurpy_doc.as_bytes(),
+            input_bytes: slurpy_in.as_bytes(),
+            output_bytes: Some(slurpy_out.as_bytes()),
+        },
+    )?;
+
+    // 7. Cross-era pre-DcMixed3 (`pin: 8_590_029_659 < firstDcMixed3Pin`) StageL 3 binary document
+    // compiled & wrapped via `std/runtime/kernel_entry::compileDocumentWithNestedKernel` (`kernel_dcmm2_compat.sr3`).
+    let pre_v3_pin: u128 = 8_590_029_659;
+    let pre_v3_dir = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("tests/fixtures/historic_pin_replay/2026/20261208_c7af5e185/head_stagel3_multi_arg_binary_fn");
+    let pre_v3_doc_bytes = fs::read(pre_v3_dir.join("document.dcmm"))?;
+    let pre_v3_in_bytes = fs::read(pre_v3_dir.join("input.dcmm"))?;
+    let pre_v3_doc = ctb_formats_dcstring::dcmm_to_dcmstring(&pre_v3_doc_bytes)?.0;
+    let pre_v3_in = ctb_formats_dcstring::dcmm_to_dcmstring(&pre_v3_in_bytes)?.0;
+    let pre_v3_wasm_unwrapped = compile_at_pin(&pre_v3_doc, pre_v3_pin, head_res.as_ref())?;
+    let entry_exports = sg.resolve_stagel_namespace_exports(&[
+        "std".to_owned(),
+        "runtime".to_owned(),
+        "kernel_entry".to_owned(),
+    ])?;
+    let &entry_sh = entry_exports
+        .get("compileDocumentWithNestedKernel")
+        .and_then(|v| v.first())
+        .context("Missing std/runtime/kernel_entry::compileDocumentWithNestedKernel")?;
+    let entry_dc = DcChar::from_u128(entry_sh.to_global_id()?);
+    let mut kernel_in_chars = vec![
+        DC_GLOBAL_GRAPH_SYSTEM_BLOCK_MOST_RECENT_NODE_ID,
+        DcChar::from_u128(pre_v3_pin),
+    ];
+    kernel_in_chars.extend(pre_v3_wasm_unwrapped.to_dc_string()?.chars());
+    let limits = DcWasmResourceLimits::default()
+        .with_max_instructions_per_step(4_000_000_000)
+        .with_max_memory_pages(8192)
+        .with_max_step_output_bytes(32 * 1024 * 1024)
+        .with_max_session_output_bytes(64 * 1024 * 1024)
+        .with_max_capability_payload_bytes(32 * 1024 * 1024);
+    let pre_v3_wrapped_wasm =
+        ctb_formats_dcstring::converters::wasm::run_graph_stager_dcs_routine_with_quota(
+            entry_dc,
+            &kernel_in_chars,
+            head_res.as_ref(),
+            Some(SharedWasmTaskQuota::new(limits)),
+        )?
+        .context("Missing compileDocumentWithNestedKernel decomposition")?;
+    let pre_v3_res = ctb_formats_dcdata::syntax::syntax_resolver_at_most_recent(pre_v3_pin)?;
+    let pre_v3_out = run_wasm_doc(&pre_v3_wrapped_wasm, &pre_v3_in, pre_v3_pin, pre_v3_res.as_ref())?;
+    let pre_v3_raw = extract_binary_payload(&pre_v3_out)?;
+    let pre_v3_hex = encode_hex_bytes(&pre_v3_raw);
+    ensure!(
+        pre_v3_raw == [0xF9, 0x78, 0x85, 0xD2, 0x7B, 0xC1, 0x66, 0x00, 0xEF, 0x1F],
+        "Unexpected cross-era kernel_dcmm2_compat binary output: {pre_v3_hex}"
+    );
+    write_case(
+        &out_dir,
+        commit_sha,
+        commit_short,
+        commit_date,
+        &CaseSpec {
+            name: "cross_era_8590029659_pre_dcmixed3_binary_on_head",
+            pin: pre_v3_pin,
+            evaluation_mode: "dc_2608_wasm",
+            shared_case_id: None,
+            path2_in_graph_narrowing: true,
+            binary_output_payload_hex: Some(&pre_v3_hex),
+            expected_error_substring: None,
+            verify_compiled_input_hex: None,
+            verify_compiled_output_hex: None,
+            description: "Cross-era pre-DcMixed3 (l8590029659) StageL 3 binary Dc 203 (0x00) document upgraded to DcMixed3 (0x80) on HEAD via kernel_dcmm2_compat.",
+            doc_bytes: &pre_v3_doc_bytes,
+            input_bytes: &pre_v3_in_bytes,
+            output_bytes: Some(pre_v3_out.as_bytes()),
+        },
+    )?;
+
     Ok(())
 }
 RS_CURRENT
         return 0
     fi
 
-    if ! write_probe_early_case "$short_sha" "$probe_rs" && ! write_probe_recent_case "$short_sha" "$probe_rs"; then
+    if ! write_probe_early_case "$short_sha" "$probe_rs" \
+        && ! write_probe_recent_case "$short_sha" "$probe_rs" \
+        && ! write_probe_dec2026_case "$short_sha" "$probe_rs"
+    then
         echo "ERROR: No historic probe template configured for ${short_sha}" >&2
         exit 1
     fi
@@ -1068,6 +1254,15 @@ run_probe_for_commit() {
     mkdir -p "${OUT_STAGE_DIR}/${commit_year}"
 
     echo "[historic-pins] === Building & probing ${commit_folder} (${sha}) ==="
+    if [ -x "${CLONE_DIR}/scripts/generate-wasm-substitutes" ]; then
+        (
+            cd "$CLONE_DIR"
+            unset CARGO_TARGET_DIR
+            CTB_SKIP_V86_RSRC=1 \
+            CTB_SKIP_DOCS=1 \
+            ./scripts/generate-wasm-substitutes ${OFFLINE_FLAG}
+        )
+    fi
     write_probe_for_commit "$short_sha" "$is_current"
 
     local cargo_args=(

@@ -1081,6 +1081,311 @@ fn main() -> Result<()> {
 }
 RS_72839D32B
             ;;
+        00f5aee81)
+            cat >> "$probe_rs" <<'RS_00F5AEE81'
+use ctb_formats_dcdata::dc::{
+    DC_BEGIN_LITERAL, DC_BEGIN_TYPE_DEF, DC_CONVERT_DC_STRING_TO_WASM,
+    DC_END_LITERAL, DC_END_TYPE_DEF, DC_ESCAPE,
+    DC_GLOBAL_GRAPH_SYSTEM_BLOCK_MOST_RECENT_NODE_ID, DC_RESOLVE_TO_PIN,
+    DC_TYPE_STRING,
+};
+use ctb_formats_dcdata::syntax::{
+    DcRole, SyntaxRuleResolver, default_syntax_resolver, syntax_resolver_at_most_recent,
+};
+use ctb_formats_dcdata::SeedGraphIndex;
+use ctb_formats_dcstring::converters::wasm::{
+    DcWasmResourceLimits, DcWasmSession, SharedWasmTaskQuota,
+    dcmstring_to_wasm_with_resolver,
+};
+use ctb_formats_dcstring::converters::wasm_capabilities::run_wasm_session_pure_with_graph_capabilities;
+use ctb_formats_dcstring::{
+    DcChar, DcCharExt, DcExpressionEvaluator, DcMixedChunk, DcMstr, DcMstring,
+    DcProjectionPolicy, DcString, SharedQuotaDcExpressionEvaluator,
+};
+
+fn quote_doc_v2(doc: &DcMstr, resolver: &dyn SyntaxRuleResolver) -> Result<Vec<DcChar>> {
+    let chars: Vec<DcChar> = doc.to_dc_string()?.chars().collect();
+    let mut out = Vec::with_capacity(chars.len().saturating_add(6));
+    out.push(DC_BEGIN_LITERAL);
+    out.push(DC_BEGIN_TYPE_DEF);
+    out.push(DC_TYPE_STRING);
+    out.push(DC_END_TYPE_DEF);
+    for ch in chars {
+        if ch.fills_role_with(DcRole::Escape, resolver)
+            || ch.fills_role_with(DcRole::EndLiteral, resolver)
+            || ch.fills_role_with(DcRole::QuoteFollowingDcAsAtom, resolver)
+        {
+            out.push(DC_ESCAPE);
+        }
+        out.push(ch);
+    }
+    out.push(DC_END_LITERAL);
+    Ok(out)
+}
+
+fn compile_and_run_v2(
+    doc: &DcMstr,
+    input: &DcMstr,
+    pin: u128,
+    head_res: &dyn SyntaxRuleResolver,
+    pinned_res: &dyn SyntaxRuleResolver,
+) -> Result<DcMstring> {
+    let limits = DcWasmResourceLimits::default()
+        .with_max_instructions_per_step(4_000_000_000)
+        .with_max_memory_pages(8192)
+        .with_max_step_output_bytes(32 * 1024 * 1024)
+        .with_max_session_output_bytes(64 * 1024 * 1024)
+        .with_max_capability_payload_bytes(32 * 1024 * 1024);
+    let quoted = quote_doc_v2(doc, head_res)?;
+    let mut dispatch = Vec::with_capacity(quoted.len().saturating_add(4));
+    dispatch.push(DC_RESOLVE_TO_PIN);
+    dispatch.push(DC_GLOBAL_GRAPH_SYSTEM_BLOCK_MOST_RECENT_NODE_ID);
+    dispatch.push(DcChar::from_u128(pin));
+    dispatch.push(DC_CONVERT_DC_STRING_TO_WASM);
+    dispatch.extend(quoted);
+    let evaluator = SharedQuotaDcExpressionEvaluator::with_resource_limits(limits);
+    let chars = evaluator
+        .eval_stream_splice(&dispatch, head_res)?
+        .context("Dc 2608 splice returned None")?;
+    let mut s = DcString::new();
+    for ch in chars {
+        s.push(ch);
+    }
+    let asm_res = if pinned_res.resolve_named_type("wasm_routine").is_some() {
+        pinned_res
+    } else {
+        head_res
+    };
+    let wasm_doc =
+        DcMstring::from_dc_str_with_policy_and_resolver(&s, &DcProjectionPolicy::strict(), asm_res)?;
+    let quota = SharedWasmTaskQuota::new(limits);
+    let wasm_bytes = dcmstring_to_wasm_with_resolver(&wasm_doc, asm_res)?;
+    let mut session = DcWasmSession::from_wasm_bytes_with_limits(&wasm_bytes, input, Some(pin), limits)?
+        .with_shared_task_quota(quota.clone())?;
+    run_wasm_session_pure_with_graph_capabilities(&mut session, pinned_res, Some(quota))
+}
+
+fn stamp_tokens_v2(tokens: &[DcChar], pin: u128) -> Result<DcMstring> {
+    let mut s = DcString::with_capacity(tokens.len().saturating_mul(4).saturating_add(16));
+    s.push(DC_GLOBAL_GRAPH_SYSTEM_BLOCK_MOST_RECENT_NODE_ID);
+    s.push(DcChar::from_u128(pin));
+    for &t in tokens {
+        s.push(t);
+    }
+    DcMstring::from_dc_str(&s)
+}
+
+fn extract_bin_v2(doc: &DcMstr) -> Result<Vec<u8>> {
+    let mut out = Vec::new();
+    let mut found = false;
+    for chunk in doc.chunks() {
+        match chunk {
+            DcMixedChunk::Binary { data, .. }
+            | DcMixedChunk::BinaryWithMetadata { data, .. } => {
+                found = true;
+                out.extend_from_slice(data);
+            }
+            DcMixedChunk::Text(_) => {}
+        }
+    }
+    ensure!(found, "Expected binary DcMixedChunk in output.dcmm");
+    Ok(out)
+}
+
+fn main() -> Result<()> {
+    ctb_wasm_substitutes::ensure_registered();
+    let args: Vec<String> = env::args().collect();
+    let out_dir = PathBuf::from(args.get(1).context("Missing out_dir")?);
+    let commit_sha = args.get(2).context("Missing commit_sha")?;
+    let commit_short = args.get(3).context("Missing commit_short")?;
+    let commit_date = args.get(4).context("Missing commit_date")?;
+
+    let strict = DcProjectionPolicy::strict();
+    let empty_in = DcMstring::new();
+    let sg = SeedGraphIndex::shared()?;
+    let head_res = default_syntax_resolver();
+    let head_pin = sg.system_block_most_recent_node_id().context("Missing HEAD pin")?;
+
+    // 1. Cross-commit consistency with 2026-11-04 pin l8589958834.
+    let doc_p0 = build_p0_8589958834_escaped_literal_doc();
+    let out_p0: DcMstring = doc_p0.decode(&strict)?;
+    write_case(
+        &out_dir,
+        commit_sha,
+        commit_short,
+        commit_date,
+        &CaseSpec {
+            name: "p0_8589958834_pinned_escaped_literal_decode",
+            pin: 8_589_958_834,
+            evaluation_mode: "pre_wasm_dcmixed_decode",
+            shared_case_id: Some("pin_8589958834_escaped_literal_decode"),
+            path2_in_graph_narrowing: false,
+            binary_output_payload_hex: None,
+            expected_error_substring: None,
+            verify_compiled_input_hex: None,
+            verify_compiled_output_hex: None,
+            description: "Cross-commit verification on 2026-11-26 (00f5aee81) of 2026-11-04 Dc 641 l8589958834 escaped literal projection.",
+            doc_bytes: doc_p0.as_bytes(),
+            input_bytes: empty_in.as_bytes(),
+            output_bytes: Some(out_p0.as_bytes()),
+        },
+    )?;
+
+    // 2. Post-VSO Dc 591 stdlib identifier rollback verification (`std/bytes` + `std/math`).
+    let vso_sr3 = r#"ns app/post_vso_supersede.
+use std/math: canAdd }.
+
+brand u32/seqTag.
+struct packetRow: seqTag/tag l/u8/name u32/delta.
+enum rowMode: :keep u32/boost.
+
+v/result/u32/evalRow packetRow/row rowMode/mode
+    const seqTag/tTag field /row tag:.
+    const u32/base unwrap /tTag.
+    const u32/d field /row delta:.
+    const b/okAdd canAdd /base /d.
+    if not /okAdd } return mul u32:0 u32:0.
+    const u32/sum add? /base /d.
+    match /mode
+        case keep: result/u32:ok /sum.
+        case boost u32/k: add /sum /k.
+
+pub v/l/u8/step l/u8/input
+    const l/l/u8/parts explode b":" /input.
+    let buf/l/u8/out bufNew l/u8: len /parts.
+    let u32/n u32:1.
+    foreach l/u8/p: /parts
+        const result/u32/lenRes conv u32: len /p.
+        : Reason for fallback: test input segments are short ASCII tokens.
+        const u32/pLen unwrapOr /lenRes u32:0.
+        const u32/rawTag wrapMul /n u32:5.
+        const seqTag/sTag wrap seqTag: /rawTag.
+        const packetRow/row
+            structNew packetRow:
+                tag: /sTag
+                name: /p
+                delta: /pLen
+            }.
+        const result/u32/vRes evalRow /row rowMode:boost u32:2.
+        : Reason for fallback: small fixture sum cannot overflow u32.
+        const u32/v unwrapOr /vRes u32:0.
+        const u32/lowNib bitAnd /v u32:7.
+        const result/u8/dRes conv u8: wrapAdd u32:48 /lowNib.
+        : Reason for fallback: `48 + (v & 7)` is always in `48..=55`.
+        const u8/digit unwrapOr /dRes u8:48.
+        let buf/u8/tagBuf bufNew u8: u64:2.
+        bufPush /tagBuf u8:35.
+        bufPush /tagBuf /digit.
+        const l/u8/tagBytes bufFreeze /tagBuf.
+        const l/u8/rowName field /row name:.
+        const l/u8/item concat /rowName /tagBytes.
+        bufPush /out /item.
+        set /n wrapAdd /n u32:1.
+    const l/l/u8/frozenOut bufFreeze /out.
+    const l/u8/joined implode b"," /frozenOut.
+    concat b"vso-reverted:" /joined.
+"#;
+    let _ = ctb_formats_dcdata::stagel3::seed_linker::parse_and_validate_sr3_module_with_seed_graph(vso_sr3, sg)?;
+    let vso_tokens = ctb_formats_dcdata::stagel3::seed_linker::sr3_to_dc_tokens_with_seed_graph(vso_sr3, sg)?;
+    let vso_doc = stamp_tokens_v2(&vso_tokens, head_pin)?;
+    let vso_in = DcMstring::from("one:two:four");
+    let vso_out = compile_and_run_v2(&vso_doc, &vso_in, head_pin, head_res.as_ref(), head_res.as_ref())?;
+    ensure!(
+        vso_out.as_mstr() == "vso-reverted:one#2,two#7,four#5",
+        "Unexpected 00f5aee81 post-VSO output: {:?}",
+        vso_out.to_dc_string()?
+    );
+    write_case(
+        &out_dir,
+        commit_sha,
+        commit_short,
+        commit_date,
+        &CaseSpec {
+            name: "nov26_post_vso_supersede_stager3_stdlib",
+            pin: head_pin,
+            evaluation_mode: "dc_2608_wasm",
+            shared_case_id: None,
+            path2_in_graph_narrowing: true,
+            binary_output_payload_hex: None,
+            expected_error_substring: None,
+            verify_compiled_input_hex: None,
+            verify_compiled_output_hex: None,
+            description: "StageR 3 module importing reverted std/math and std/bytes identifiers immediately after Dc 591 VSO rollback on 2026-11-26.",
+            doc_bytes: vso_doc.as_bytes(),
+            input_bytes: vso_in.as_bytes(),
+            output_bytes: Some(vso_out.as_bytes()),
+        },
+    )?;
+
+    // 3. Binary Dc 203 StageR 3 case at 2026-11-26 HEAD pin.
+    let bin_sr3 = r#"ns app/nov26_binary.
+
+v/l/u8/sliceOrEmpty l/u8/bs u64/s u64/e
+    match slice /bs /s /e
+        case some l/u8/v: /v.
+        case none: b"".
+
+v/l/u8/frameDc203 l/u8/raw
+    let buf/u8/hdr bufNew u8: u64:24.
+    bufPush /hdr u8:244.
+    bufPush /hdr u8:144.
+    bufPush /hdr u8:131.
+    bufPush /hdr u8:139.
+    let u64/z u64:0.
+    while lt /z u64:16
+        bufPush /hdr u8:0.
+        set /z wrapAdd /z u64:1.
+    const result/u8/nRes conv u8: len /raw.
+    : Reason for fallback: fixture output is 6 bytes (< 255).
+    const u8/nByte unwrapOr /nRes u8:0.
+    bufPush /hdr /nByte.
+    const l/u8/hdrBytes bufFreeze /hdr.
+    concat /hdrBytes /raw.
+
+pub v/l/u8/step l/u8/input
+    const l/u8/raw sliceOrEmpty /input u64:21 len /input.
+    let buf/u8/out bufNew u8: len /raw.
+    let u8/key u8:170.
+    foreach u8/b: /raw
+        const u8/m bitXor /b /key.
+        bufPush /out /m.
+        set /key rotl /m u32:3.
+    const l/u8/outBytes bufFreeze /out.
+    frameDc203 /outBytes.
+"#;
+    let bin_tokens = ctb_formats_dcdata::stagel3::seed_linker::sr3_to_dc_tokens_with_seed_graph(bin_sr3, sg)?;
+    let bin_doc = stamp_tokens_v2(&bin_tokens, head_pin)?;
+    let bin_in = build_raw_binary_dcmstring(&[0xC3, 0x00, 0x7F, 0xFE, 0x81, 0x55])?;
+    let bin_out = compile_and_run_v2(&bin_doc, &bin_in, head_pin, head_res.as_ref(), head_res.as_ref())?;
+    let bin_raw = extract_bin_v2(&bin_out)?;
+    let bin_hex = encode_hex_bytes(&bin_raw);
+    ensure!(bin_raw.len() == 6, "Unexpected nov26 binary len {}", bin_raw.len());
+    write_case(
+        &out_dir,
+        commit_sha,
+        commit_short,
+        commit_date,
+        &CaseSpec {
+            name: "nov26_stager3_binary_dc203",
+            pin: head_pin,
+            evaluation_mode: "dc_2608_wasm",
+            shared_case_id: None,
+            path2_in_graph_narrowing: true,
+            binary_output_payload_hex: Some(&bin_hex),
+            expected_error_substring: None,
+            verify_compiled_input_hex: None,
+            verify_compiled_output_hex: None,
+            description: "StageR 3 non-UTF-8 binary Dc 203 TYPE_BINARY transform at 2026-11-26 HEAD pin.",
+            doc_bytes: bin_doc.as_bytes(),
+            input_bytes: bin_in.as_bytes(),
+            output_bytes: Some(bin_out.as_bytes()),
+        },
+    )?;
+
+    Ok(())
+}
+RS_00F5AEE81
+            ;;
         *) return 1 ;;
     esac
 }
