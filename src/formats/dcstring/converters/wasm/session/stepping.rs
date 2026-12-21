@@ -69,6 +69,7 @@ impl DcWasmSession {
     pub fn step_bytes(&mut self) -> Result<WasmBytesStepOutcome> {
         self.last_resource_interruption = None;
 
+        let mut shared_total_executed = None;
         if let Some(shared) = &self.shared_task_quota {
             let _ = shared.apply_staged_boundary_limits()?;
             let snap = shared.snapshot()?;
@@ -81,13 +82,41 @@ impl DcWasmSession {
                             .saturating_sub(self.remaining_compute_quota),
                     );
             }
+            if self.paused_on_outer_compute_quota {
+                match snap.outer_compute_quota_limit {
+                    None => {
+                        self.pending_outer_quota_increase_since_pause = self
+                            .pending_outer_quota_increase_since_pause
+                            .saturating_add(1);
+                    }
+                    Some(new_lim) => {
+                        // Reason for fallback: when no prior outer limit existed, total executed units is the floor.
+                        let prev_floor = self
+                            .outer_compute_quota_limit
+                            .unwrap_or(snap.total_instructions_executed);
+                        if new_lim > prev_floor {
+                            self.pending_outer_quota_increase_since_pause = self
+                                .pending_outer_quota_increase_since_pause
+                                .saturating_add(
+                                    new_lim.saturating_sub(prev_floor),
+                                );
+                        }
+                    }
+                }
+            }
             self.resource_limits = snap.active_limits;
             self.remaining_compute_quota = snap.remaining_compute_quota;
             self.current_compute_quota_limit = snap.current_compute_quota_limit;
+            self.outer_compute_quota_limit = snap.outer_compute_quota_limit;
             self.cumulative_output_bytes = snap.cumulative_output_bytes;
             self.resource_limits.max_session_output_bytes =
                 snap.max_session_output_bytes;
+            shared_total_executed = Some(snap.total_instructions_executed);
         }
+
+        // Reason for fallback: standalone sessions without a SharedWasmTaskQuota track cumulative instructions locally.
+        let active_total_executed =
+            shared_total_executed.unwrap_or(self.total_instructions_executed);
 
         if self.paused_on_compute_quota
             && self.pending_quota_increase_since_pause == 0
@@ -98,6 +127,17 @@ impl DcWasmSession {
                 };
             self.last_resource_interruption = Some(interruption.clone());
             return Err(anyhow::Error::new(interruption));
+        }
+        if self.paused_on_outer_compute_quota
+            && self.pending_outer_quota_increase_since_pause == 0
+        {
+            // Reason for fallback: if outer limit was cleared concurrently without notifying pending increase, report active total.
+            let limit = self
+                .outer_compute_quota_limit
+                .unwrap_or(active_total_executed);
+            return Err(anyhow::Error::new(WasmOuterComputeQuotaExhausted {
+                limit,
+            }));
         }
 
         let current_pages = self.current_memory_pages()?;
@@ -121,6 +161,13 @@ impl DcWasmSession {
             return Err(anyhow::Error::new(interruption));
         }
 
+        let effective_quota_rem = match self.outer_compute_quota_limit {
+            Some(outer_lim) => self
+                .remaining_compute_quota
+                .min(outer_lim.saturating_sub(active_total_executed)),
+            None => self.remaining_compute_quota,
+        };
+
         let (consumed_before_call, evt) = if self.paused_on_capability {
             let response_bytes = self
                 .pending_capability_response
@@ -137,7 +184,7 @@ impl DcWasmSession {
                 .cmd_tx
                 .send(WorkerCommand::ResumeCapability {
                     response_bytes,
-                    quota_rem: self.remaining_compute_quota,
+                    quota_rem: effective_quota_rem,
                     limits: self.resource_limits,
                 })
                 .map_err(|_| {
@@ -150,11 +197,14 @@ impl DcWasmSession {
             })?;
             drop(guard);
             (prev_consumed, evt)
-        } else if self.paused_on_compute_quota {
+        } else if self.paused_on_compute_quota
+            || self.paused_on_outer_compute_quota
+        {
             let prev_consumed = self.query_worker(|reply| {
                 WorkerCommand::ReadQuotaConsumed { reply }
             })?;
             self.pending_quota_increase_since_pause = 0;
+            self.pending_outer_quota_increase_since_pause = 0;
             let guard = self
                 .worker
                 .lock()
@@ -162,7 +212,7 @@ impl DcWasmSession {
             guard
                 .cmd_tx
                 .send(WorkerCommand::ResumeStep {
-                    quota_rem: self.remaining_compute_quota,
+                    quota_rem: effective_quota_rem,
                     limits: self.resource_limits,
                 })
                 .map_err(|_| {
@@ -191,7 +241,7 @@ impl DcWasmSession {
                     in_ptr_i32,
                     in_len_i32,
                     default_output_ptr: self.default_output_ptr,
-                    quota_rem: self.remaining_compute_quota,
+                    quota_rem: effective_quota_rem,
                     limits: self.resource_limits,
                 })
                 .map_err(|_| {
@@ -209,34 +259,46 @@ impl DcWasmSession {
         let raw_status = match evt {
             WorkerEvent::StepPausedOnCapability {
                 consumed,
-                remaining,
+                remaining: _,
                 out_ptr,
                 out_len,
             } => {
                 self.record_step_compute_usage(
                     consumed_before_call,
                     consumed,
-                    remaining,
                 )?;
                 self.paused_on_compute_quota = false;
+                self.paused_on_outer_compute_quota = false;
                 self.paused_on_capability = true;
                 self.pending_capability_response = None;
                 let req_doc =
                     self.read_and_decode_capability_request(out_ptr, out_len)?;
+                self.pending_capability_request = Some(req_doc.clone());
                 return Ok(WasmBytesStepOutcome::RequestCapability(req_doc));
             }
             WorkerEvent::StepPausedOnQuota {
                 consumed,
-                remaining,
+                remaining: _,
                 interrupted_op,
                 required_cost,
             } => {
                 self.record_step_compute_usage(
                     consumed_before_call,
                     consumed,
-                    remaining,
                 )?;
                 self.paused_on_capability = false;
+                self.pending_capability_request = None;
+                if self.remaining_compute_quota >= required_cost
+                    && let Some(outer_lim) = self.outer_compute_quota_limit
+                {
+                    self.paused_on_compute_quota = false;
+                    self.paused_on_outer_compute_quota = true;
+                    self.pending_outer_quota_increase_since_pause = 0;
+                    return Err(anyhow::Error::new(
+                        WasmOuterComputeQuotaExhausted { limit: outer_lim },
+                    ));
+                }
+                self.paused_on_outer_compute_quota = false;
                 self.paused_on_compute_quota = true;
                 self.pending_quota_increase_since_pause = 0;
                 self.last_interrupted_op_ordinal = Some(interrupted_op);
@@ -257,7 +319,7 @@ impl DcWasmSession {
             WorkerEvent::StepFinished {
                 call_res,
                 consumed,
-                remaining,
+                remaining: _,
                 exhausted,
                 interrupted_op,
                 required_cost,
@@ -265,10 +327,11 @@ impl DcWasmSession {
                 self.record_step_compute_usage(
                     consumed_before_call,
                     consumed,
-                    remaining,
                 )?;
                 self.paused_on_compute_quota = false;
+                self.paused_on_outer_compute_quota = false;
                 self.paused_on_capability = false;
+                self.pending_capability_request = None;
                 match call_res {
                     Ok(code) => {
                         self.last_interrupted_op_ordinal = None;
@@ -277,6 +340,16 @@ impl DcWasmSession {
                     }
                     Err(call_err) => match exhausted {
                         1 => {
+                            if self.remaining_compute_quota >= required_cost
+                                && let Some(outer_lim) =
+                                    self.outer_compute_quota_limit
+                            {
+                                return Err(anyhow::Error::new(
+                                    WasmOuterComputeQuotaExhausted {
+                                        limit: outer_lim,
+                                    },
+                                ));
+                            }
                             self.last_interrupted_op_ordinal =
                                 Some(interrupted_op);
                             self.last_interrupted_op_required_cost =
@@ -536,7 +609,14 @@ pub(crate) fn try_charge_cached_pure_conversion(
             let next_out = st
                 .cumulative_output_bytes
                 .saturating_add(entry.total_output_payload_bytes);
-            if st.remaining_compute_quota >= entry.executed_instructions
+            let within_outer =
+                st.outer_compute_quota_limit.is_none_or(|outer_lim| {
+                    st.total_instructions_executed
+                        .saturating_add(entry.executed_instructions)
+                        <= outer_lim
+                });
+            if within_outer
+                && st.remaining_compute_quota >= entry.executed_instructions
                 && next_out <= st.max_session_output_bytes
             {
                 st.remaining_compute_quota = st

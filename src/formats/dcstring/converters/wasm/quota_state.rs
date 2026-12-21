@@ -153,6 +153,9 @@ pub struct SharedWasmTaskQuotaState {
     pub remaining_compute_quota: u64,
     /// Active compute quota limit (initial limit plus any granted increases).
     pub current_compute_quota_limit: u64,
+    /// Optional outer (`HEAD`) supervisor cumulative compute-quota ceiling
+    /// enforced mid-step across all sessions attached to this shared task.
+    pub outer_compute_quota_limit: Option<u64>,
     /// Total compute quota units executed across all sessions attached to this task.
     pub total_instructions_executed: u64,
     /// Cumulative output bytes emitted across all sessions attached to this task.
@@ -182,6 +185,7 @@ impl SharedWasmTaskQuota {
                 grant_epoch: 0,
                 remaining_compute_quota: limits.max_instructions_per_step,
                 current_compute_quota_limit: limits.max_instructions_per_step,
+                outer_compute_quota_limit: None,
                 total_instructions_executed: 0,
                 cumulative_output_bytes: 0,
                 max_session_output_bytes: limits.max_session_output_bytes,
@@ -221,6 +225,47 @@ impl SharedWasmTaskQuota {
             guard.current_compute_quota_limit;
         guard.grant_epoch = guard.grant_epoch.saturating_add(1);
         Ok(guard.grant_epoch)
+    }
+
+    /// Configures or clears the optional outer (`HEAD`) supervisor cumulative
+    /// compute-quota ceiling on this shared task.
+    ///
+    /// # Errors
+    /// Returns an error if the shared quota mutex is poisoned.
+    pub fn set_outer_compute_quota_limit(
+        &self,
+        limit: Option<u64>,
+    ) -> Result<()> {
+        let mut guard = self
+            .inner
+            .lock()
+            .map_err(|_| anyhow!("SharedWasmTaskQuota mutex poisoned"))?;
+        guard.outer_compute_quota_limit = limit;
+        guard.grant_epoch = guard.grant_epoch.saturating_add(1);
+        Ok(())
+    }
+
+    /// Increases the active outer (`HEAD`) supervisor compute-quota ceiling by
+    /// `additional_units` (when configured) and advances `grant_epoch`.
+    ///
+    /// # Errors
+    /// Returns an error if the shared quota mutex is poisoned.
+    pub fn increase_outer_compute_quota(
+        &self,
+        additional_units: u64,
+    ) -> Result<Option<u64>> {
+        let mut guard = self
+            .inner
+            .lock()
+            .map_err(|_| anyhow!("SharedWasmTaskQuota mutex poisoned"))?;
+        if let Some(cur) = guard.outer_compute_quota_limit {
+            let next = cur.saturating_add(additional_units);
+            guard.outer_compute_quota_limit = Some(next);
+            guard.grant_epoch = guard.grant_epoch.saturating_add(1);
+            Ok(Some(next))
+        } else {
+            Ok(None)
+        }
     }
 
     /// Stages updated [`DcWasmResourceLimits`] to be applied at the next explicit
@@ -279,8 +324,16 @@ impl SharedWasmTaskQuota {
             .inner
             .lock()
             .map_err(|_| anyhow!("SharedWasmTaskQuota mutex poisoned"))?;
-        let granted_compute =
+        let base_granted =
             requested_compute_quota.min(guard.remaining_compute_quota);
+        let granted_compute =
+            if let Some(outer_lim) = guard.outer_compute_quota_limit {
+                let outer_rem =
+                    outer_lim.saturating_sub(guard.total_instructions_executed);
+                base_granted.min(outer_rem)
+            } else {
+                base_granted
+            };
         let remaining_output_budget = guard
             .max_session_output_bytes
             .saturating_sub(guard.cumulative_output_bytes);

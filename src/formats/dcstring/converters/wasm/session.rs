@@ -269,9 +269,13 @@ impl DcWasmSession {
             last_resource_interruption: None,
             current_input_doc: initial_input.to_owned(),
             paused_on_compute_quota: false,
+            paused_on_outer_compute_quota: false,
             paused_on_capability: false,
+            pending_capability_request: None,
             pending_capability_response: None,
             pending_quota_increase_since_pause: 0,
+            outer_compute_quota_limit: None,
+            pending_outer_quota_increase_since_pause: 0,
             shared_task_quota: None,
             lazy_raw_wasm_loader: None,
         };
@@ -347,9 +351,13 @@ impl DcWasmSession {
             last_resource_interruption: None,
             current_input_doc: initial_input.to_owned(),
             paused_on_compute_quota: false,
+            paused_on_outer_compute_quota: false,
             paused_on_capability: false,
+            pending_capability_request: None,
             pending_capability_response: None,
             pending_quota_increase_since_pause: 0,
+            outer_compute_quota_limit: None,
+            pending_outer_quota_increase_since_pause: 0,
             shared_task_quota: None,
             lazy_raw_wasm_loader: None,
         };
@@ -470,6 +478,30 @@ impl DcWasmSession {
         self.most_recent_node_id
     }
 
+    /// Updates the `Dc 641` System-block pin bound to this session before
+    /// providing input on a fresh `0`-instruction session.
+    pub fn set_most_recent_node_id(
+        &mut self,
+        most_recent_node_id: Option<u128>,
+    ) {
+        self.most_recent_node_id = most_recent_node_id;
+    }
+
+    /// Returns `true` if the session is currently suspended at a capability
+    /// request awaiting [`Self::provide_capability_response`].
+    #[must_use]
+    pub const fn is_paused_on_capability(&self) -> bool {
+        self.paused_on_capability
+    }
+
+    /// Returns the pending capability request document when the session is
+    /// frozen or paused at a capability yield before a response has been
+    /// supplied.
+    #[must_use]
+    pub fn pending_capability_request(&self) -> Option<&DcMstr> {
+        self.pending_capability_request.as_deref()
+    }
+
     /// Returns the portable instrumented `.wasm` bytes executed by this session.
     ///
     /// Because compute-quota accounting is embedded in standard WebAssembly bytecode,
@@ -586,6 +618,14 @@ impl DcWasmSession {
             self.cumulative_output_bytes = state.cumulative_output_bytes;
             self.resource_limits.max_session_output_bytes =
                 state.max_session_output_bytes;
+            if self.outer_compute_quota_limit.is_some()
+                && state.outer_compute_quota_limit.is_none()
+            {
+                state.outer_compute_quota_limit =
+                    self.outer_compute_quota_limit;
+            } else if state.outer_compute_quota_limit.is_some() {
+                self.outer_compute_quota_limit = state.outer_compute_quota_limit;
+            }
             None
         })?;
         if let Some(interruption) = interruption_opt {
@@ -646,6 +686,61 @@ impl DcWasmSession {
         }
         if let Some(shared) = &self.shared_task_quota {
             let _ = shared.increase_compute_quota(additional_units);
+        }
+    }
+
+    /// Returns the optional outer (`HEAD`) supervisor cumulative compute-quota
+    /// ceiling enforced mid-step on this session.
+    #[must_use]
+    pub const fn outer_compute_quota_limit(&self) -> Option<u64> {
+        self.outer_compute_quota_limit
+    }
+
+    /// Configures or clears the optional outer (`HEAD`) supervisor cumulative
+    /// compute-quota ceiling enforced mid-step on this session (and any
+    /// attached [`SharedWasmTaskQuota`]).
+    pub fn set_outer_compute_quota_limit(&mut self, limit: Option<u64>) {
+        if self.paused_on_outer_compute_quota {
+            match limit {
+                None => {
+                    self.pending_outer_quota_increase_since_pause = self
+                        .pending_outer_quota_increase_since_pause
+                        .saturating_add(1);
+                }
+                Some(new_lim) => {
+                    // Reason for fallback: when no previous outer limit was set, cumulative executed units is the active floor.
+                    let prev_floor = self
+                        .outer_compute_quota_limit
+                        .unwrap_or(self.total_instructions_executed);
+                    if new_lim > prev_floor {
+                        self.pending_outer_quota_increase_since_pause = self
+                            .pending_outer_quota_increase_since_pause
+                            .saturating_add(new_lim.saturating_sub(prev_floor));
+                    }
+                }
+            }
+        }
+        self.outer_compute_quota_limit = limit;
+        if let Some(shared) = &self.shared_task_quota {
+            let _ = shared.set_outer_compute_quota_limit(limit);
+        }
+    }
+
+    /// Increases the active outer (`HEAD`) supervisor compute-quota ceiling by
+    /// `additional_units` so a step paused on [`WasmOuterComputeQuotaExhausted`]
+    /// can resume in place.
+    pub fn increase_outer_compute_quota(&mut self, additional_units: u64) {
+        if let Some(cur) = self.outer_compute_quota_limit {
+            self.outer_compute_quota_limit =
+                Some(cur.saturating_add(additional_units));
+        }
+        if self.paused_on_outer_compute_quota {
+            self.pending_outer_quota_increase_since_pause = self
+                .pending_outer_quota_increase_since_pause
+                .saturating_add(additional_units);
+        }
+        if let Some(shared) = &self.shared_task_quota {
+            let _ = shared.increase_outer_compute_quota(additional_units);
         }
     }
 
@@ -832,9 +927,12 @@ impl DcWasmSession {
         payload_bytes: &[u8],
     ) -> Result<()> {
         ensure!(
-            !self.paused_on_capability && !self.paused_on_compute_quota,
+            !self.paused_on_capability
+                && !self.paused_on_compute_quota
+                && !self.paused_on_outer_compute_quota,
             "Cannot reset input via provide_input_bytes while WASM session is suspended mid-step; use provide_capability_response_bytes"
         );
+        self.pending_capability_request = None;
         let input_ptr = self.base_io_offset;
         let input_len = payload_bytes.len();
         let after_input = input_ptr
@@ -965,6 +1063,7 @@ impl DcWasmSession {
             return Err(anyhow::Error::new(interruption));
         }
         if self.paused_on_capability {
+            self.pending_capability_request = None;
             self.pending_capability_response = Some(payload_bytes.to_vec());
             return Ok(());
         }
@@ -975,17 +1074,19 @@ impl DcWasmSession {
         &mut self,
         consumed_before_call: u64,
         consumed: u64,
-        remaining: u64,
     ) -> Result<()> {
         let delta_consumed = consumed.saturating_sub(consumed_before_call);
         self.last_step_instructions = consumed;
-        self.remaining_compute_quota = remaining;
+        self.remaining_compute_quota =
+            self.remaining_compute_quota.saturating_sub(delta_consumed);
         self.total_instructions_executed = self
             .total_instructions_executed
             .saturating_add(delta_consumed);
         if let Some(shared) = &self.shared_task_quota {
             shared.with_lock(|state| {
-                state.remaining_compute_quota = remaining;
+                state.remaining_compute_quota = state
+                    .remaining_compute_quota
+                    .saturating_sub(delta_consumed);
                 state.total_instructions_executed = state
                     .total_instructions_executed
                     .saturating_add(delta_consumed);

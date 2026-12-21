@@ -513,6 +513,27 @@ impl std::fmt::Display for WasmResourceInterruption {
 
 impl std::error::Error for WasmResourceInterruption {}
 
+/// Outer (`HEAD`) supervisor compute-quota interruption raised mid-step when
+/// cumulative session compute consumption reaches `outer_compute_quota_limit`
+/// before the inner `PinnedDocument` compute quota is exhausted.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct WasmOuterComputeQuotaExhausted {
+    /// Active outer (`HEAD`) supervisor compute-quota limit that was reached.
+    pub limit: u64,
+}
+
+impl std::fmt::Display for WasmOuterComputeQuotaExhausted {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(
+            f,
+            "WASM outer supervisor compute quota exhausted (limit: {} compute units)",
+            self.limit
+        )
+    }
+}
+
+impl std::error::Error for WasmOuterComputeQuotaExhausted {}
+
 /// Non-resource WebAssembly trap raised while executing the hoisted module `start` function.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct WasmStartSectionTrap {
@@ -817,9 +838,13 @@ pub struct DcWasmSession {
     pub(crate) last_resource_interruption: Option<WasmResourceInterruption>,
     pub(crate) current_input_doc: DcMstring,
     pub(crate) paused_on_compute_quota: bool,
+    pub(crate) paused_on_outer_compute_quota: bool,
     pub(crate) paused_on_capability: bool,
+    pub(crate) pending_capability_request: Option<DcMstring>,
     pub(crate) pending_capability_response: Option<Vec<u8>>,
     pub(crate) pending_quota_increase_since_pause: u64,
+    pub(crate) outer_compute_quota_limit: Option<u64>,
+    pub(crate) pending_outer_quota_increase_since_pause: u64,
     pub(crate) shared_task_quota: Option<SharedWasmTaskQuota>,
     pub(crate) lazy_raw_wasm_loader: Option<LazyRawWasmLoader>,
 }
