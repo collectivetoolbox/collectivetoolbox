@@ -35,7 +35,7 @@ use std/dc:
     dcCapabilityDecisionBreakOutResumeNext dcCapabilityDecisionDeny
     dcEffectiveResourceLimitsConfig dcEndDocumentReplaySession
     dcEndEncapsulationBinary dcEndKvPair dcEndList dcEndTypeDef
-    dcExecutionKernelPin dcExecutionReplaySchemaVersion
+    dcEscape dcExecutionKernelPin dcExecutionReplaySchemaVersion
     dcExecutionSessionInitialInput dcExternalHostStepInterruption
     dcGlobalGraphSystemBlockMostRecentNodeId dcHostCapabilityResponse
     dcHostComputeQuotaGrant dcHostInterruptionTermination
