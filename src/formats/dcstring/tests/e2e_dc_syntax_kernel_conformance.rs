@@ -1051,10 +1051,15 @@ mod gate3_historical_snapshot_and_trace_replay_regression {
         );
         validate_dc_mixed_strict(&roundtrip_doc)?;
 
-        // Corrupting the final byte (inside node 2's trailing `Dc 545` SHA-256 digest)
-        // must fail strict validation while forgiving arena parsing records a diagnostic.
+        // Corrupting the final digest byte (immediately before the trailing `\n`
+        // inside node 2's trailing `Dc 545` SHA-256 digest) must fail strict
+        // validation while forgiving arena parsing records a diagnostic.
         let mut tampered = doc.as_bytes().to_vec();
-        let tamper_idx = tampered.len().saturating_sub(1);
+        ensure!(
+            tampered.last() == Some(&b'\n'),
+            "Expected trailing newline after final CtbNodeBundle4 section"
+        );
+        let tamper_idx = tampered.len().saturating_sub(2);
         let b = tampered.get_mut(tamper_idx).context("tamper index")?;
         *b ^= 0x01;
         let tampered_mstr = DcMstring::from_bytes(tampered)?;
