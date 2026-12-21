@@ -238,9 +238,11 @@ prepare_clone_at_commit() {
         submodule update --init vendor
 
     mkdir -p "${CLONE_DIR}/built"
-    if [ "$prev_sha" != "$sha" ] && [ -d "${CLONE_DIR}/built/graph-substitutes" ]; then
-        chmod -R u+w "${CLONE_DIR}/built/graph-substitutes"
-        rm -r "${CLONE_DIR}/built/graph-substitutes"
+    if [ -n "$prev_sha" ] && [ "$prev_sha" != "$sha" ] && [ -d "${CLONE_DIR}/built/graph-substitutes" ]; then
+        if ! git -C "$CLONE_DIR" diff --quiet "$prev_sha" "$sha" -- assets/data/graph src/formats/wasm_substitutes src/formats/wasm_substitutes_gen 2>/dev/null; then
+            chmod -R u+w "${CLONE_DIR}/built/graph-substitutes"
+            rm -r "${CLONE_DIR}/built/graph-substitutes"
+        fi
     fi
     local stale_path
     for stale_path in \
@@ -1125,7 +1127,7 @@ pub v/l/u8/step l/u8/input
     immu u32/cnt unwrapOr /cntRes u32:0.
     immu l/u8/cntSfx formatEqHexNib /cnt.
     immu l/u8/cntTag concat b"n" /cntSfx.
-    packTagged b"/" b"hdr" /body /cntTag.
+    packTagged b"//" b"hdr" /body /cntTag.
 "#;
     let _ =
         ctb_formats_dcdata::stagel3::seed_linker::parse_and_validate_sr3_module_with_seed_graph(slurpy_buf_sr3, sg)?;
