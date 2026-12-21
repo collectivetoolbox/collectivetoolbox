@@ -224,7 +224,9 @@ pub v/l/u8/step l/u8/input
         const u32/val computeSample /ent adjustKind:offset u32:1.
         const u32/nib bitAnd /val u32:15.
         const u32/chCode if lt /nib u32:10 wrapAdd u32:48 /nib wrapAdd u32:87 /nib.
-        const u8/hexCh conv /chCode u8.
+        const result/u8/chRes conv /chCode u8.
+        : Reason for fallback: hex nibble ASCII is always in `48..=102`.
+        const u8/hexCh unwrapOr /chRes u8:48.
         bufPush /acc /ch.
         bufPush /acc u8:58.
         bufPush /acc /hexCh.

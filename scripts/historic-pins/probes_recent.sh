@@ -1304,7 +1304,9 @@ pub v/l/u8/step l/u8/input
         const packetRow/row structNew packetRow: tag /sTag delta /c32 ::.
         const u32/v evalRow /row rowMode:boost u32:2.
         const u32/lowNib bitAnd /v u32:7.
-        const u8/digit conv wrapAdd u32:48 /lowNib u8.
+        const result/u8/dRes conv wrapAdd u32:48 /lowNib u8.
+        : Reason for fallback: `48 + (v & 7)` is always in `48..=55`.
+        const u8/digit unwrapOr /dRes u8:48.
         bufPush /out /ch.
         bufPush /out /digit.
         set /n wrapAdd /n u32:1.
@@ -1363,7 +1365,9 @@ v/l/u8/frameDc203 l/u8/raw
         bufPush /hdr u8:0.
         set /z wrapAdd /z u64:1.
     ::.
-    const u8/nByte conv len /raw u8.
+    const result/u8/nRes conv len /raw u8.
+    : Reason for fallback: fixture output is 6 bytes (< 255).
+    const u8/nByte unwrapOr /nRes u8:0.
     bufPush /hdr /nByte.
     const l/u8/hdrBytes bufFreeze /hdr.
     concat /hdrBytes /raw.
