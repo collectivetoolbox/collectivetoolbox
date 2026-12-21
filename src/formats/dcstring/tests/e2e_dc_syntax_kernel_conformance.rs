@@ -1036,18 +1036,18 @@ mod gate3_historical_snapshot_and_trace_replay_regression {
         );
 
         let (doc, _) =
-            ctb_formats_dcstring::converters::dcal::ctbnbdl2_to_dcmstring_with_options(
+            ctb_formats_dcstring::converters::dcal::ctbnbdl4_to_dcmstring_with_options(
                 &bundle_bytes,
                 false,
             )?;
         validate_dc_mixed_strict(&doc)?;
 
-        // DcMixed2 -> DcMixed1 -> DcMixed2 must recompute and verify section SHA-256 digests cleanly.
+        // DcMixed3 -> DcMixed1 -> DcMixed3 must recompute and verify section SHA-256 digests cleanly.
         let (dcmm1_bytes, _) = dcmstring_to_dcmm1(&doc)?;
         let (roundtrip_doc, _) = dcmm1_to_dcmstring(&dcmm1_bytes)?;
         ensure!(
             roundtrip_doc.as_bytes() == doc.as_bytes(),
-            "DcMixed2 -> DcMixed1 -> DcMixed2 must preserve checksummed .ctbnbdl document byte-for-byte"
+            "DcMixed3 -> DcMixed1 -> DcMixed3 must preserve checksummed .ctbnbdl document byte-for-byte"
         );
         validate_dc_mixed_strict(&roundtrip_doc)?;
 

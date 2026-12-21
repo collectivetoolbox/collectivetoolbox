@@ -233,10 +233,12 @@ impl From<&CharacterDescriptionArgs> for DescriptionOptions {
 
 const STREAM_IO_CHUNK_BYTES: usize = 64 * 1024;
 use ctb_formats_dcdata::graph_ledger::{
-    CTBNBDL_MAGIC as CTBNBDL_MAGIC_V3, CTBNBDL_MAGIC_V1, CTBNBDL_MAGIC_V2,
+    CTBNBDL_MAGIC as CTBNBDL_MAGIC_V4, CTBNBDL_MAGIC_V1, CTBNBDL_MAGIC_V2,
+    CTBNBDL_MAGIC_V3,
 };
 const CSC_ARCHIVE_MAGIC_V1: [u8; 8] = *b"CTBCSCA\x01";
 const CSC_ARCHIVE_MAGIC_V2: [u8; 8] = *b"CTBCSCA\x02";
+const CSC_ARCHIVE_MAGIC_V3: [u8; 8] = *b"CTBCSCA\x03";
 
 struct PreparedCharacterDescriptionInput<R> {
     resolved_format: SupportedDcInputFormat,
@@ -247,10 +249,12 @@ struct PreparedCharacterDescriptionInput<R> {
 }
 
 fn is_v4_or_newer_cscjournal_magic(magic: &[u8]) -> bool {
-    magic == b"CTBCSCJ\x05"
+    magic == b"CTBCSCJ\x06"
+        || magic == b"CTBCSCJ\x05"
         || magic == b"CTBCSCJ\x04"
         || (magic.starts_with(b"CTBCSCJ")
             && magic.get(7).is_some_and(|&v| v >= 4))
+        || magic == CSC_ARCHIVE_MAGIC_V3
         || magic == CSC_ARCHIVE_MAGIC_V2
         || magic == CSC_ARCHIVE_MAGIC_V1
 }
@@ -403,8 +407,27 @@ fn prepare_character_description_input<R: std::io::Read>(
                     "Input bytes do not conform to valid DcMixed2 (.dcmm) format",
                 )?;
             }
+            SupportedDcInputFormat::DcMixed3 => {
+                validate_strict_dcmm_header_prefix(
+                    &peek_buf,
+                    eof_in_peek,
+                    DcmmVersionExpectation::V3Only,
+                )
+                .context(
+                    "Input bytes do not conform to valid DcMixed3 (.dcmm) format",
+                )?;
+            }
             SupportedDcInputFormat::CtbNodeBundle => {
-                if let Some(rest) = peek_buf.strip_prefix(&CTBNBDL_MAGIC_V3) {
+                if let Some(rest) = peek_buf.strip_prefix(&CTBNBDL_MAGIC_V4) {
+                    validate_strict_dcmm_header_prefix(
+                        rest,
+                        eof_in_peek,
+                        DcmmVersionExpectation::V3Only,
+                    )
+                    .context("Input bytes do not conform to valid Collective Toolbox Node Bundle v4 (.ctbnbdl) format")?;
+                } else if let Some(rest) =
+                    peek_buf.strip_prefix(&CTBNBDL_MAGIC_V3)
+                {
                     validate_strict_dcmm_header_prefix(
                         rest,
                         eof_in_peek,
@@ -431,7 +454,7 @@ fn prepare_character_description_input<R: std::io::Read>(
                     .context("Input bytes do not conform to valid Collective Toolbox Node Bundle v1 (.ctbnbdl) format")?;
                 } else if eof_in_peek || peek_buf.len() >= 8 {
                     bail!(
-                        "Input bytes do not start with valid CTBNBDL\\x01, CTBNBDL\\x02, or CTBNBDL\\x03 magic header"
+                        "Input bytes do not start with valid CTBNBDL\\x01, CTBNBDL\\x02, CTBNBDL\\x03, or CTBNBDL\\x04 magic header"
                     );
                 }
             }
@@ -477,8 +500,30 @@ fn prepare_character_description_input<R: std::io::Read>(
                     );
                 }
             }
+            SupportedDcInputFormat::CtbNodeBundle4 => {
+                if let Some(rest) = peek_buf.strip_prefix(&CTBNBDL_MAGIC_V4) {
+                    validate_strict_dcmm_header_prefix(
+                        rest,
+                        eof_in_peek,
+                        DcmmVersionExpectation::V3Only,
+                    )
+                    .context("Input bytes do not conform to valid Collective Toolbox Node Bundle v4 (.ctbnbdl) format")?;
+                } else if eof_in_peek || peek_buf.len() >= 8 {
+                    bail!(
+                        "Input bytes do not start with valid CTBNBDL\\x04 magic header"
+                    );
+                }
+            }
             SupportedDcInputFormat::CscArchive => {
                 if let Some(rest) =
+                    peek_buf.strip_prefix(&CSC_ARCHIVE_MAGIC_V3)
+                {
+                    validate_strict_dcmm_header_prefix(
+                        rest,
+                        eof_in_peek,
+                        DcmmVersionExpectation::V3Only,
+                    )?;
+                } else if let Some(rest) =
                     peek_buf.strip_prefix(&CSC_ARCHIVE_MAGIC_V2)
                 {
                     validate_strict_dcmm_header_prefix(
@@ -496,7 +541,7 @@ fn prepare_character_description_input<R: std::io::Read>(
                     )?;
                 } else if eof_in_peek || peek_buf.len() >= 8 {
                     bail!(
-                        "Input bytes do not start with valid CTBCSCA\\x01 or CTBCSCA\\x02 magic header"
+                        "Input bytes do not start with valid CTBCSCA\\x01, CTBCSCA\\x02, or CTBCSCA\\x03 magic header"
                     );
                 }
             }
@@ -527,6 +572,21 @@ fn prepare_character_description_input<R: std::io::Read>(
                 } else if eof_in_peek || peek_buf.len() >= 8 {
                     bail!(
                         "Input bytes do not start with valid CTBCSCA\\x02 magic header"
+                    );
+                }
+            }
+            SupportedDcInputFormat::CscArchive3 => {
+                if let Some(rest) =
+                    peek_buf.strip_prefix(&CSC_ARCHIVE_MAGIC_V3)
+                {
+                    validate_strict_dcmm_header_prefix(
+                        rest,
+                        eof_in_peek,
+                        DcmmVersionExpectation::V3Only,
+                    )?;
+                } else if eof_in_peek || peek_buf.len() >= 8 {
+                    bail!(
+                        "Input bytes do not start with valid CTBCSCA\\x03 magic header"
                     );
                 }
             }
@@ -814,9 +874,24 @@ fn write_character_description_from_prepared<
                     "Input bytes do not conform to valid DcMixed2 (.dcmm) format",
                 );
             }
+            SupportedDcInputFormat::DcMixed3 => {
+                let mut chained = std::io::Cursor::new(peek_buf).chain(reader);
+                return stream_dcmm_chars_with_options(
+                    &mut chained,
+                    DcmmVersionExpectation::V3Only,
+                    &dcmm_opts,
+                    &policy,
+                    &mut emit_char,
+                )
+                .context(
+                    "Input bytes do not conform to valid DcMixed3 (.dcmm) format",
+                );
+            }
             SupportedDcInputFormat::CtbNodeBundle => {
                 let (skip, ver, warn_missing) =
-                    if peek_buf.starts_with(&CTBNBDL_MAGIC_V3)
+                    if peek_buf.starts_with(&CTBNBDL_MAGIC_V4) {
+                        (8usize, DcmmVersionExpectation::V3Only, false)
+                    } else if peek_buf.starts_with(&CTBNBDL_MAGIC_V3)
                         || peek_buf.starts_with(&CTBNBDL_MAGIC_V2)
                     {
                         (8usize, DcmmVersionExpectation::V2Only, false)
@@ -824,7 +899,7 @@ fn write_character_description_from_prepared<
                         (8usize, DcmmVersionExpectation::V1Only, false)
                     } else if !args.permissive {
                         bail!(
-                            "Input bytes do not start with valid CTBNBDL\\x01, CTBNBDL\\x02, or CTBNBDL\\x03 magic header"
+                            "Input bytes do not start with valid CTBNBDL\\x01, CTBNBDL\\x02, CTBNBDL\\x03, or CTBNBDL\\x04 magic header"
                         );
                     } else {
                         (0usize, DcmmVersionExpectation::Any, true)
@@ -853,7 +928,8 @@ fn write_character_description_from_prepared<
                         bail!(
                             "Input bytes do not start with valid CTBNBDL\\x01 magic header"
                         );
-                    } else if peek_buf.starts_with(&CTBNBDL_MAGIC_V3)
+                    } else if peek_buf.starts_with(&CTBNBDL_MAGIC_V4)
+                        || peek_buf.starts_with(&CTBNBDL_MAGIC_V3)
                         || peek_buf.starts_with(&CTBNBDL_MAGIC_V2)
                     {
                         (8usize, true)
@@ -884,7 +960,8 @@ fn write_character_description_from_prepared<
                         bail!(
                             "Input bytes do not start with valid CTBNBDL\\x02 magic header"
                         );
-                    } else if peek_buf.starts_with(&CTBNBDL_MAGIC_V3)
+                    } else if peek_buf.starts_with(&CTBNBDL_MAGIC_V4)
+                        || peek_buf.starts_with(&CTBNBDL_MAGIC_V3)
                         || peek_buf.starts_with(&CTBNBDL_MAGIC_V1)
                     {
                         (8usize, true)
@@ -915,7 +992,8 @@ fn write_character_description_from_prepared<
                         bail!(
                             "Input bytes do not start with valid CTBNBDL\\x03 magic header"
                         );
-                    } else if peek_buf.starts_with(&CTBNBDL_MAGIC_V2)
+                    } else if peek_buf.starts_with(&CTBNBDL_MAGIC_V4)
+                        || peek_buf.starts_with(&CTBNBDL_MAGIC_V2)
                         || peek_buf.starts_with(&CTBNBDL_MAGIC_V1)
                     {
                         (8usize, true)
@@ -938,15 +1016,49 @@ fn write_character_description_from_prepared<
                 }
                 return Ok(log);
             }
+            SupportedDcInputFormat::CtbNodeBundle4 => {
+                let (skip, warn_missing) =
+                    if peek_buf.starts_with(&CTBNBDL_MAGIC_V4) {
+                        (8usize, false)
+                    } else if !args.permissive {
+                        bail!(
+                            "Input bytes do not start with valid CTBNBDL\\x04 magic header"
+                        );
+                    } else if peek_buf.starts_with(&CTBNBDL_MAGIC_V3)
+                        || peek_buf.starts_with(&CTBNBDL_MAGIC_V2)
+                        || peek_buf.starts_with(&CTBNBDL_MAGIC_V1)
+                    {
+                        (8usize, true)
+                    } else {
+                        (0usize, true)
+                    };
+                let mut cursor = std::io::Cursor::new(peek_buf);
+                cursor.set_position(u64::try_from(skip)?);
+                let mut chained = cursor.chain(reader);
+                let mut log = stream_dcmm_chars_with_options(
+                    &mut chained,
+                    DcmmVersionExpectation::V3Only,
+                    &dcmm_opts,
+                    &policy,
+                    &mut emit_char,
+                )
+                .context("Input bytes do not conform to valid Collective Toolbox Node Bundle v4 (.ctbnbdl) format")?;
+                if warn_missing {
+                    log.warn("Missing or mismatched CTBNBDL\\x04 magic header; decoded payload in permissive mode");
+                }
+                return Ok(log);
+            }
             SupportedDcInputFormat::CscArchive => {
                 let (skip, ver, warn_missing) =
-                    if peek_buf.starts_with(&CSC_ARCHIVE_MAGIC_V2) {
+                    if peek_buf.starts_with(&CSC_ARCHIVE_MAGIC_V3) {
+                        (8usize, DcmmVersionExpectation::V3Only, false)
+                    } else if peek_buf.starts_with(&CSC_ARCHIVE_MAGIC_V2) {
                         (8usize, DcmmVersionExpectation::V2Only, false)
                     } else if peek_buf.starts_with(&CSC_ARCHIVE_MAGIC_V1) {
                         (8usize, DcmmVersionExpectation::V1Only, false)
                     } else if !args.permissive {
                         bail!(
-                            "Input bytes do not start with valid CTBCSCA\\x01 or CTBCSCA\\x02 magic header"
+                            "Input bytes do not start with valid CTBCSCA\\x01, CTBCSCA\\x02, or CTBCSCA\\x03 magic header"
                         );
                     } else {
                         (0usize, DcmmVersionExpectation::Any, true)
@@ -974,7 +1086,9 @@ fn write_character_description_from_prepared<
                         bail!(
                             "Input bytes do not start with valid CTBCSCA\\x01 magic header"
                         );
-                    } else if peek_buf.starts_with(&CSC_ARCHIVE_MAGIC_V2) {
+                    } else if peek_buf.starts_with(&CSC_ARCHIVE_MAGIC_V3)
+                        || peek_buf.starts_with(&CSC_ARCHIVE_MAGIC_V2)
+                    {
                         (8usize, true)
                     } else {
                         (0usize, true)
@@ -1002,7 +1116,9 @@ fn write_character_description_from_prepared<
                         bail!(
                             "Input bytes do not start with valid CTBCSCA\\x02 magic header"
                         );
-                    } else if peek_buf.starts_with(&CSC_ARCHIVE_MAGIC_V1) {
+                    } else if peek_buf.starts_with(&CSC_ARCHIVE_MAGIC_V3)
+                        || peek_buf.starts_with(&CSC_ARCHIVE_MAGIC_V1)
+                    {
                         (8usize, true)
                     } else {
                         (0usize, true)
@@ -1019,6 +1135,36 @@ fn write_character_description_from_prepared<
                 )?;
                 if warn_missing {
                     log.warn("Missing or mismatched CTBCSCA\\x02 magic header; decoded payload in permissive mode");
+                }
+                return Ok(log);
+            }
+            SupportedDcInputFormat::CscArchive3 => {
+                let (skip, warn_missing) =
+                    if peek_buf.starts_with(&CSC_ARCHIVE_MAGIC_V3) {
+                        (8usize, false)
+                    } else if !args.permissive {
+                        bail!(
+                            "Input bytes do not start with valid CTBCSCA\\x03 magic header"
+                        );
+                    } else if peek_buf.starts_with(&CSC_ARCHIVE_MAGIC_V2)
+                        || peek_buf.starts_with(&CSC_ARCHIVE_MAGIC_V1)
+                    {
+                        (8usize, true)
+                    } else {
+                        (0usize, true)
+                    };
+                let mut cursor = std::io::Cursor::new(peek_buf);
+                cursor.set_position(u64::try_from(skip)?);
+                let mut chained = cursor.chain(reader);
+                let mut log = stream_dcmm_chars_with_options(
+                    &mut chained,
+                    DcmmVersionExpectation::V3Only,
+                    &dcmm_opts,
+                    &policy,
+                    &mut emit_char,
+                )?;
+                if warn_missing {
+                    log.warn("Missing or mismatched CTBCSCA\\x03 magic header; decoded payload in permissive mode");
                 }
                 return Ok(log);
             }
@@ -1915,7 +2061,7 @@ mod tests {
         // Verify mid-stream strict corruption past the 64 KiB peek window
         // propagates an Err chunk through ToolResult::Streaming rather than
         // silently succeeding.
-        let mut mid_corrupt = Vec::from(CTBNBDL_MAGIC_V2);
+        let mut mid_corrupt = Vec::from(CTBNBDL_MAGIC_V4);
         let mut valid_prefix = ctb_formats_dcstring::DcMstring::new();
         valid_prefix.push_str(&"A".repeat(STREAM_IO_CHUNK_BYTES * 2));
         mid_corrupt.extend_from_slice(valid_prefix.as_bytes());
