@@ -490,11 +490,14 @@ static PURE_WASM_CONVERSION_CACHE: std::sync::OnceLock<
 fn hash_pure_wasm_conversion_key(
     wasm_sha256: &[u8; 32],
     most_recent: Option<u128>,
+    limits: &DcWasmResourceLimits,
     input_bytes: &[u8],
 ) -> [u8; 32] {
+    // Reason for fallback: on hypothetical >64-bit platforms, usize caps saturate to u64::MAX.
+    let u64_of = |v: usize| u64::try_from(v).unwrap_or(u64::MAX);
     let mut hasher = Sha256::new();
-    hasher.update(b"ctb-pure-wasm-conv-v1");
-    hasher.update(WASM_RESOURCE_ACCOUNTING_VERSION.to_le_bytes());
+    hasher.update(b"ctb-pure-wasm-conv-v2");
+    hasher.update(limits.accounting_version.to_le_bytes());
     hasher.update(wasm_sha256);
     match most_recent {
         Some(pin) => {
@@ -503,6 +506,10 @@ fn hash_pure_wasm_conversion_key(
         }
         None => hasher.update([0u8]),
     }
+    hasher.update(u64_of(limits.max_memory_pages).to_le_bytes());
+    hasher.update(u64_of(limits.physical_max_memory_pages).to_le_bytes());
+    hasher.update(u64_of(limits.max_table_elements).to_le_bytes());
+    hasher.update(u64_of(limits.physical_max_table_elements).to_le_bytes());
     hasher.update(input_bytes);
     hasher.finalize().into()
 }
@@ -651,6 +658,7 @@ pub(crate) fn run_substitute_descriptor_pure_conversion_with_quota(
             hash_pure_wasm_conversion_key(
                 &desc.meta.wasm_sha256,
                 most_recent,
+                &limits,
                 input.as_bytes(),
             )
         });
@@ -706,6 +714,7 @@ pub fn run_wasm_bytes_pure_conversion_with_quota(
             hash_pure_wasm_conversion_key(
                 &wasm_sha256,
                 most_recent,
+                &limits,
                 input.as_bytes(),
             )
         });

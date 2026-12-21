@@ -66,6 +66,143 @@ use crate::{
 /// [`Dc 1940`]: ctb_formats_dcdata::dc::DC_EXECUTE_PURE_WASM_PROGRAM
 pub const MAX_PURE_WASM_NESTING_DEPTH: usize = 16;
 
+/// Blocking graph or node resolution condition that prevents the host from
+/// computing the deterministic canonical outcome of a graph query right now.
+///
+/// From a running or replaying document's perspective, graph queries and node
+/// retrievals are deterministic, infallible, and blocking; when resolution is
+/// blocked, execution freezes in place at the pending request rather than
+/// delivering an error record or mock value to the guest.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum WasmGraphResolutionBlocked {
+    /// Active syntax/graph resolver has no `SeedGraphIndex` available.
+    GraphUnavailable,
+    /// Required historical graph data, nodes, or computed indices are not
+    /// available locally (e.g., missing `system_graph_history.rsrc` or offline
+    /// node dependency).
+    NodesOrIndicesUnavailable {
+        /// Host-only diagnostic summary (never delivered to guest).
+        detail: String,
+    },
+    /// Queried node in a local or team graph has been deleted and replaced with
+    /// a tombstone.
+    NodeTombstoned {
+        /// Deleted node identifier, if known.
+        node_id: Option<u128>,
+    },
+    /// Node or graph access is blocked by user or organization policy
+    /// configuration (e.g., confidential document or blocked graph policy).
+    PolicyBlocked {
+        /// Host-only diagnostic summary (never delivered to guest).
+        detail: String,
+    },
+}
+
+impl std::fmt::Display for WasmGraphResolutionBlocked {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::GraphUnavailable => {
+                f.write_str("Graph resolution blocked: graph is unavailable")
+            }
+            Self::NodesOrIndicesUnavailable { detail } => write!(
+                f,
+                "Graph resolution blocked: required nodes or indices are unavailable ({detail})"
+            ),
+            Self::NodeTombstoned { node_id: Some(id) } => write!(
+                f,
+                "Graph resolution blocked: node l{id} was deleted and tombstoned"
+            ),
+            Self::NodeTombstoned { node_id: None } => f.write_str(
+                "Graph resolution blocked: queried node was deleted and tombstoned",
+            ),
+            Self::PolicyBlocked { detail } => write!(
+                f,
+                "Graph resolution blocked by host policy ({detail})"
+            ),
+        }
+    }
+}
+
+impl std::error::Error for WasmGraphResolutionBlocked {}
+
+/// Closed set of canonical guest-visible error messages for deterministic
+/// guest-side pure-capability faults (malformed capability operands, monotonic
+/// `Dc 1938` pin violations, or deterministic `Dc 1940` child WASM traps),
+/// isolating guest semantics from internal Rust/`tinywasm`/substitute error
+/// formatting.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum PureCapabilityGuestError {
+    EmptyRequest,
+    Dc1938PinExceedsSnapshot,
+    Dc1938MissingPinDescription,
+    Dc1938InvalidPinDescription,
+    Dc1938ExpectedDc641,
+    Dc1938MissingNodeIdAfterDc641,
+    Dc1938TruncatedRequest,
+    Dc1938MissingInnerOperand,
+    Dc1939MaxNestingDepthExceeded,
+    Dc1940MaxNestingDepthExceeded,
+    Dc1940InvalidWasmProgramOperand,
+    Dc1940InvalidStringInputOperand,
+    Dc1940FailedToAssembleWasmProgram,
+    Dc1940FailedToInstantiateChildWasm,
+    Dc1940ChildWasmExecutionFailed,
+}
+
+impl PureCapabilityGuestError {
+    const fn as_str(self) -> &'static str {
+        match self {
+            Self::EmptyRequest => "Empty pure capability request",
+            Self::Dc1938PinExceedsSnapshot => {
+                "Dc 1938 pin exceeds active System graph snapshot"
+            }
+            Self::Dc1938MissingPinDescription => {
+                "Missing [pin_description] in Dc 1938 capability request"
+            }
+            Self::Dc1938InvalidPinDescription => {
+                "Invalid [pin_description] in Dc 1938 capability request"
+            }
+            Self::Dc1938ExpectedDc641 => {
+                "Expected Dc 641 in Dc 1938 capability [pin_description]"
+            }
+            Self::Dc1938MissingNodeIdAfterDc641 => {
+                "Missing node ID operand after Dc 641 in Dc 1938 capability request"
+            }
+            Self::Dc1938TruncatedRequest => {
+                "Truncated Dc 1938 capability request"
+            }
+            Self::Dc1938MissingInnerOperand => {
+                "Dc 1938 capability request is missing its inner capability operand"
+            }
+            Self::Dc1939MaxNestingDepthExceeded => {
+                "Dc 1939 exceeded maximum nesting depth (16)"
+            }
+            Self::Dc1940MaxNestingDepthExceeded => {
+                "Exceeded maximum Dc 1940 pure WASM nesting depth (16)"
+            }
+            Self::Dc1940InvalidWasmProgramOperand => {
+                "Invalid [wasm_program] operand in Dc 1940 capability request"
+            }
+            Self::Dc1940InvalidStringInputOperand => {
+                "Expected valid [string] input operand after [wasm_program] in Dc 1940"
+            }
+            Self::Dc1940FailedToAssembleWasmProgram => {
+                "Failed to assemble Dc 1940 [wasm_program]"
+            }
+            Self::Dc1940FailedToInstantiateChildWasm => {
+                "Failed to instantiate Dc 1940 child WASM"
+            }
+            Self::Dc1940ChildWasmExecutionFailed => {
+                "Dc 1940 child WASM execution failed"
+            }
+        }
+    }
+
+    fn to_error_record(self) -> DcMstring {
+        encode_capability_error_record(self.as_str())
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 struct SeedGraphFingerprint {
     synthetic_instance_id: u64,
@@ -87,15 +224,27 @@ struct PureResultCacheKey {
     input_bytes_sha256: [u8; 32],
     force_tinywasm: bool,
     used_native_substitute: bool,
+    max_memory_pages: usize,
+    physical_max_memory_pages: usize,
+    max_table_elements: usize,
+    physical_max_table_elements: usize,
 }
 
 #[derive(Debug, Clone)]
 struct CachedPureWasmResult {
     output_bytes: Arc<Vec<u8>>,
     instructions: u64,
-    output_len: usize,
+    max_step_output_bytes: usize,
+    total_output_payload_bytes: usize,
     peak_memory_pages: usize,
     peak_table_elements: usize,
+}
+
+#[derive(Debug, Clone, Copy)]
+struct PureChildRunMetrics {
+    cap_yields: usize,
+    max_step_output_bytes: usize,
+    total_output_payload_bytes: usize,
 }
 
 const MAX_PURE_WASM_BYTECODE_CACHE_BYTES: usize =
@@ -328,17 +477,16 @@ fn eval_direct_raw_system_graph_query(
     > = OnceLock::new();
 
     let Some(sg) = resolver.seed_graph() else {
-        return Ok(encode_capability_error_record(
-            "Missing SeedGraphIndex snapshot for raw System graph query",
+        return Err(anyhow::Error::new(
+            WasmGraphResolutionBlocked::GraphUnavailable,
         ));
     };
     if let Some(pin_id) = explicit_pin
         && let Some(wm) = sg.system_block_most_recent_node_id()
         && pin_id > wm
     {
-        return Ok(encode_capability_error_record(
-            "Dc 1938 pin exceeds active System graph snapshot",
-        ));
+        return Ok(PureCapabilityGuestError::Dc1938PinExceedsSnapshot
+            .to_error_record());
     };
     let is_pure_bundled = sg.is_pure_bundled_system_snapshot();
     let target_sg: &SeedGraphIndex = if is_pure_bundled
@@ -347,16 +495,21 @@ fn eval_direct_raw_system_graph_query(
             .system_block_most_recent_node_id()
             .is_some_and(|wm| pin_id < wm)
     {
-        let hist = match SeedGraphIndex::shared_with_history() {
-            Ok(h) => h.as_ref(),
-            Err(err) => {
-                return Ok(encode_capability_error_record(&err.to_string()));
-            }
-        };
-        if let Err(err) = hist.verify_complete_history_up_to(pin_id) {
-            return Ok(encode_capability_error_record(&err.to_string()));
-        }
-        hist
+        let hist = SeedGraphIndex::shared_with_history().map_err(|err| {
+            anyhow::Error::new(
+                WasmGraphResolutionBlocked::NodesOrIndicesUnavailable {
+                    detail: format!("{err:#}"),
+                },
+            )
+        })?;
+        hist.verify_complete_history_up_to(pin_id).map_err(|err| {
+            anyhow::Error::new(
+                WasmGraphResolutionBlocked::NodesOrIndicesUnavailable {
+                    detail: format!("{err:#}"),
+                },
+            )
+        })?;
+        hist.as_ref()
     } else {
         sg
     };
@@ -411,22 +564,22 @@ fn eval_system_graph_query(
     const DC_1939_MAX_OUTPUT_BYTES: usize = 16 * 1024 * 1024;
 
     if depth >= MAX_PURE_WASM_NESTING_DEPTH {
-        return Ok(encode_capability_error_record(&format!(
-            "Dc 1939 exceeded maximum nesting depth ({MAX_PURE_WASM_NESTING_DEPTH})"
-        )));
+        return Ok(
+            PureCapabilityGuestError::Dc1939MaxNestingDepthExceeded
+                .to_error_record(),
+        );
     }
     let Some(sg) = resolver.seed_graph() else {
-        return Ok(encode_capability_error_record(
-            "Missing SeedGraphIndex snapshot for Dc 1939 query",
+        return Err(anyhow::Error::new(
+            WasmGraphResolutionBlocked::GraphUnavailable,
         ));
     };
     if let Some(pin_id) = explicit_pin
         && let Some(wm) = sg.system_block_most_recent_node_id()
         && pin_id > wm
     {
-        return Ok(encode_capability_error_record(
-            "Dc 1938 pin exceeds active System graph snapshot",
-        ));
+        return Ok(PureCapabilityGuestError::Dc1938PinExceedsSnapshot
+            .to_error_record());
     }
 
     let default_res;
@@ -454,7 +607,14 @@ fn eval_system_graph_query(
             let clamped = pin_id.max(first_dc_1939_pin);
             if Some(clamped) < head_wm {
                 routine_holder =
-                    crate::syntax::syntax_resolver_at_most_recent(clamped)?;
+                    crate::syntax::syntax_resolver_at_most_recent(clamped)
+                        .map_err(|err| {
+                            anyhow::Error::new(
+                                WasmGraphResolutionBlocked::NodesOrIndicesUnavailable {
+                                    detail: format!("{err:#}"),
+                                },
+                            )
+                        })?;
                 routine_holder.as_ref()
             } else {
                 default_res.as_ref()
@@ -474,7 +634,14 @@ fn eval_system_graph_query(
         (resolver, resolver, explicit_pin)
     } else {
         routine_holder =
-            crate::syntax::syntax_resolver_at_most_recent(first_dc_1939_pin)?;
+            crate::syntax::syntax_resolver_at_most_recent(first_dc_1939_pin)
+                .map_err(|err| {
+                    anyhow::Error::new(
+                        WasmGraphResolutionBlocked::NodesOrIndicesUnavailable {
+                            detail: format!("{err:#}"),
+                        },
+                    )
+                })?;
         (routine_holder.as_ref(), resolver, explicit_pin)
     };
 
@@ -584,8 +751,11 @@ fn eval_system_graph_query(
         pure_dctf.push_dc_str(&dc_str);
         pure_dctf
     } else {
-        return Ok(encode_capability_error_record(
-            "Missing Dc 1939 graph routine in active System graph",
+        return Err(anyhow::Error::new(
+            WasmGraphResolutionBlocked::NodesOrIndicesUnavailable {
+                detail: "Missing Dc 1939 graph routine in active System graph"
+                    .to_owned(),
+            },
         ));
     };
 
@@ -655,9 +825,11 @@ fn charge_cached_pure_wasm_result(
             state.last_resource_interruption = Some(err.clone());
             return Err(anyhow::Error::new(err));
         }
-        if cached.output_len > state.active_limits.max_step_output_bytes {
+        if cached.max_step_output_bytes
+            > state.active_limits.max_step_output_bytes
+        {
             let err = super::wasm::WasmResourceInterruption::StepOutputSliceTooLarge {
-                output_bytes: cached.output_len,
+                output_bytes: cached.max_step_output_bytes,
                 max_step_output_bytes: state.active_limits.max_step_output_bytes,
             };
             state.last_resource_interruption = Some(err.clone());
@@ -665,7 +837,7 @@ fn charge_cached_pure_wasm_result(
         }
         let next_out = state
             .cumulative_output_bytes
-            .saturating_add(cached.output_len);
+            .saturating_add(cached.total_output_payload_bytes);
         if next_out > state.max_session_output_bytes {
             let err = super::wasm::WasmResourceInterruption::SessionOutputBudgetExceeded {
                 cumulative_output_bytes: next_out,
@@ -698,18 +870,31 @@ fn can_use_cached_pure_wasm_result(
         .min(limits.physical_max_table_elements);
     if cached.peak_memory_pages > max_mem
         || cached.peak_table_elements > max_tbl
+        || cached.max_step_output_bytes > limits.max_step_output_bytes
     {
         return Ok(false);
     }
     let Some(quota) = shared_quota else {
-        return Ok(true);
+        return Ok(cached.instructions <= limits.max_instructions_per_step
+            && cached.total_output_payload_bytes
+                <= limits.max_session_output_bytes);
     };
     quota.with_lock(|state| {
-        cached.instructions <= state.remaining_compute_quota
-            && cached.output_len <= state.active_limits.max_step_output_bytes
+        let within_outer = state
+            .outer_compute_quota_limit
+            .is_none_or(|outer_lim| {
+                state
+                    .total_instructions_executed
+                    .saturating_add(cached.instructions)
+                    <= outer_lim
+            });
+        within_outer
+            && cached.instructions <= state.remaining_compute_quota
+            && cached.max_step_output_bytes
+                <= state.active_limits.max_step_output_bytes
             && state
                 .cumulative_output_bytes
-                .saturating_add(cached.output_len)
+                .saturating_add(cached.total_output_payload_bytes)
                 <= state.max_session_output_bytes
     })
 }
@@ -755,13 +940,24 @@ fn eval_execute_pure_wasm(
 ) -> Result<DcMstring> {
     let backend = super::wasm::effective_wasm_execution_backend(backend);
     if depth >= MAX_PURE_WASM_NESTING_DEPTH {
-        return Ok(encode_capability_error_record(&format!(
-            "Exceeded maximum Dc 1940 pure WASM nesting depth ({MAX_PURE_WASM_NESTING_DEPTH})"
-        )));
+        return Ok(
+            PureCapabilityGuestError::Dc1940MaxNestingDepthExceeded
+                .to_error_record(),
+        );
     }
 
     let boot_holder = if resolver.resolve_named_type("wasm_program").is_none() {
-        Some(super::wasm::pre_dc_2608_bootstrap_syntax_resolver()?)
+        Some(
+            super::wasm::pre_dc_2608_bootstrap_syntax_resolver().map_err(
+                |err| {
+                    anyhow::Error::new(
+                        WasmGraphResolutionBlocked::NodesOrIndicesUnavailable {
+                            detail: format!("{err:#}"),
+                        },
+                    )
+                },
+            )?,
+        )
     } else {
         None
     };
@@ -798,9 +994,10 @@ fn eval_execute_pure_wasm(
             &mut ctx,
         )?;
         if !matched_prog || ctx.has_errors || nav.position() <= start_pos {
-            return Ok(encode_capability_error_record(
-                "Invalid [wasm_program] operand in Dc 1940 capability request",
-            ));
+            return Ok(
+                PureCapabilityGuestError::Dc1940InvalidWasmProgramOperand
+                    .to_error_record(),
+            );
         }
         let prog_end = nav.position();
         let prog_u128s =
@@ -811,29 +1008,32 @@ fn eval_execute_pure_wasm(
             s.push(DcChar::from_u128(*tok));
         }
         let Some(tail_slice) = rest.get(prog_u128s.len()..) else {
-            return Ok(encode_capability_error_record(
-                "Expected valid [string] input operand after [wasm_program] in Dc 1940",
-            ));
+            return Ok(
+                PureCapabilityGuestError::Dc1940InvalidStringInputOperand
+                    .to_error_record(),
+            );
         };
         (s, tail_slice)
     };
     let raw_child_input =
         match decode_dc_1940_string_literal_payload(str_slice, env_res) {
             Ok(m) => m,
-            Err(err) => {
-                return Ok(encode_capability_error_record(&format!(
-                    "Expected valid [string] input operand after [wasm_program] in Dc 1940: {err}"
-                )));
+            Err(_err) => {
+                return Ok(
+                    PureCapabilityGuestError::Dc1940InvalidStringInputOperand
+                        .to_error_record(),
+                );
             }
         };
 
     let (wasm_bytes, wasm_sha) =
         match compile_cached_wasm_doc(&wasm_dc_str, env_res) {
             Ok(pair) => pair,
-            Err(err) => {
-                return Ok(encode_capability_error_record(&format!(
-                    "Failed to assemble Dc 1940 [wasm_program]: {err}"
-                )));
+            Err(_err) => {
+                return Ok(
+                    PureCapabilityGuestError::Dc1940FailedToAssembleWasmProgram
+                        .to_error_record(),
+                );
             }
         };
 
@@ -873,6 +1073,10 @@ fn eval_execute_pure_wasm(
         input_bytes_sha256: input_sha,
         force_tinywasm: force_tw,
         used_native_substitute: has_sub,
+        max_memory_pages: limits.max_memory_pages,
+        physical_max_memory_pages: limits.physical_max_memory_pages,
+        max_table_elements: limits.max_table_elements,
+        physical_max_table_elements: limits.physical_max_table_elements,
     };
     let result_cache =
         PURE_WASM_RESULT_CACHE.get_or_init(|| Mutex::new(HashMap::new()));
@@ -907,23 +1111,23 @@ fn eval_execute_pure_wasm(
                 if err
                     .downcast_ref::<super::wasm::WasmResourceInterruption>()
                     .is_some()
+                    || err
+                        .downcast_ref::<super::wasm::WasmOuterComputeQuotaExhausted>()
+                        .is_some()
+                    || err.downcast_ref::<WasmGraphResolutionBlocked>().is_some()
                 {
                     return Err(err);
                 }
-                return Ok(encode_capability_error_record(&format!(
-                    "Failed to instantiate Dc 1940 child WASM: {err}"
-                )));
+                return Ok(
+                    PureCapabilityGuestError::Dc1940FailedToInstantiateChildWasm
+                        .to_error_record(),
+                );
             }
         };
     if let Some(ref q) = shared_quota {
         child_session.set_shared_task_quota(q.clone())?;
     }
 
-    let before_out_bytes = if let Some(ref q) = shared_quota {
-        q.snapshot()?.cumulative_output_bytes
-    } else {
-        0
-    };
     let child_run = run_wasm_session_pure_with_graph_capabilities_inner(
         &mut child_session,
         resolver,
@@ -931,20 +1135,13 @@ fn eval_execute_pure_wasm(
         depth.saturating_add(1),
     );
     match child_run {
-        Ok((output_doc, cap_yields)) => {
-            let after_out_bytes = if let Some(ref q) = shared_quota {
-                q.snapshot()?.cumulative_output_bytes
-            } else {
-                0
-            };
-            if cap_yields == 0
+        Ok((output_doc, metrics)) => {
+            if metrics.cap_yields == 0
                 && raw_child_input.as_bytes().len()
                     <= MAX_PURE_WASM_RESULT_INPUT_BYTES
                 && output_doc.as_bytes().len()
                     <= MAX_PURE_WASM_RESULT_OUTPUT_BYTES
             {
-                let output_len =
-                    after_out_bytes.saturating_sub(before_out_bytes);
                 let peak_memory_pages =
                     child_session.current_memory_pages().unwrap_or(usize::MAX); // Reason for fallback: unqueryable worker memory conservatively prevents cache hits under finite memory ceilings.
                 let peak_table_elements =
@@ -957,7 +1154,9 @@ fn eval_execute_pure_wasm(
                 let cached = CachedPureWasmResult {
                     output_bytes: Arc::new(output_doc.as_bytes().to_vec()),
                     instructions: child_session.total_instructions_executed(),
-                    output_len,
+                    max_step_output_bytes: metrics.max_step_output_bytes,
+                    total_output_payload_bytes: metrics
+                        .total_output_payload_bytes,
                     peak_memory_pages,
                     peak_table_elements,
                 };
@@ -977,12 +1176,17 @@ fn eval_execute_pure_wasm(
             if err
                 .downcast_ref::<super::wasm::WasmResourceInterruption>()
                 .is_some()
+                || err
+                    .downcast_ref::<super::wasm::WasmOuterComputeQuotaExhausted>()
+                    .is_some()
+                || err.downcast_ref::<WasmGraphResolutionBlocked>().is_some()
             {
                 return Err(err);
             }
-            Ok(encode_capability_error_record(&format!(
-                "Dc 1940 child WASM execution failed: {err}"
-            )))
+            Ok(
+                PureCapabilityGuestError::Dc1940ChildWasmExecutionFailed
+                    .to_error_record(),
+            )
         }
     }
 }
@@ -995,9 +1199,7 @@ fn eval_pure_graph_capability_tokens_with_backend(
     backend: DcWasmExecutionBackend,
 ) -> Result<DcMstring> {
     let [head, rest @ ..] = req_chars else {
-        return Ok(encode_capability_error_record(
-            "Empty pure capability request",
-        ));
+        return Ok(PureCapabilityGuestError::EmptyRequest.to_error_record());
     };
     let head_u = head.to_u128();
     if head_u == ctb_formats_dcdata::dc::DC_RESOLVE_TO_PIN.to_u128()
@@ -1029,9 +1231,10 @@ fn eval_pure_graph_capability_tokens_with_backend(
         || head_u == ctb_formats_dcdata::dc::DC_RESOLVE_TO_PIN.to_u128()
     {
         let Some(&first_pin) = rest.first() else {
-            return Ok(encode_capability_error_record(
-                "Missing [pin_description] in Dc 1938 capability request",
-            ));
+            return Ok(
+                PureCapabilityGuestError::Dc1938MissingPinDescription
+                    .to_error_record(),
+            );
         };
         let pin_len = if resolver
             .resolve_named_type("pin_description")
@@ -1053,9 +1256,10 @@ fn eval_pure_graph_capability_tokens_with_backend(
                 &mut ctx,
             )?;
             if !matched || ctx.has_errors || nav.position() <= start_pos {
-                return Ok(encode_capability_error_record(
-                    "Invalid [pin_description] in Dc 1938 capability request",
-                ));
+                return Ok(
+                    PureCapabilityGuestError::Dc1938InvalidPinDescription
+                        .to_error_record(),
+                );
             }
             let pin_end = nav.position();
             nav.read_tokens_in_span(DcByteSpan::new(start_pos, pin_end))?
@@ -1067,14 +1271,16 @@ fn eval_pure_graph_capability_tokens_with_backend(
             ) && !DcRole::GlobalGraphSystemBlockMostRecentNodeId
                 .matches_canonical(first_pin.to_u128())
             {
-                return Ok(encode_capability_error_record(
-                    "Expected Dc 641 in Dc 1938 capability [pin_description]",
-                ));
+                return Ok(
+                    PureCapabilityGuestError::Dc1938ExpectedDc641
+                        .to_error_record(),
+                );
             }
             let Some(&sec) = rest.get(1) else {
-                return Ok(encode_capability_error_record(
-                    "Missing node ID operand after Dc 641 in Dc 1938 capability request",
-                ));
+                return Ok(
+                    PureCapabilityGuestError::Dc1938MissingNodeIdAfterDc641
+                        .to_error_record(),
+                );
             };
             if sec.fills_role_with(DcRole::Escape, resolver)
                 || DcRole::Escape.matches_canonical(sec.to_u128())
@@ -1100,14 +1306,16 @@ fn eval_pure_graph_capability_tokens_with_backend(
         let (Some(pin_slice), Some(inner_req)) =
             (rest.get(..pin_len), rest.get(pin_len..))
         else {
-            return Ok(encode_capability_error_record(
-                "Truncated Dc 1938 capability request",
-            ));
+            return Ok(
+                PureCapabilityGuestError::Dc1938TruncatedRequest
+                    .to_error_record(),
+            );
         };
         if inner_req.is_empty() {
-            return Ok(encode_capability_error_record(
-                "Dc 1938 capability request is missing its inner capability operand",
-            ));
+            return Ok(
+                PureCapabilityGuestError::Dc1938MissingInnerOperand
+                    .to_error_record(),
+            );
         }
         let pin_id = match crate::navigator::extract_pin_node_id_from_pin_description(
             pin_slice,
@@ -1116,9 +1324,31 @@ fn eval_pure_graph_capability_tokens_with_backend(
         ) {
             Ok(id) => id,
             Err(err) => {
-                return Ok(encode_capability_error_record(&err.to_string()));
+                if err
+                    .downcast_ref::<super::wasm::WasmResourceInterruption>()
+                    .is_some()
+                    || err
+                        .downcast_ref::<super::wasm::WasmOuterComputeQuotaExhausted>()
+                        .is_some()
+                    || err.downcast_ref::<WasmGraphResolutionBlocked>().is_some()
+                {
+                    return Err(err);
+                }
+                return Ok(
+                    PureCapabilityGuestError::Dc1938InvalidPinDescription
+                        .to_error_record(),
+                );
             }
         };
+        if !(ctb_storage_minimal::global_graph_layout::SYSTEM_REGION_START
+            ..=ctb_storage_minimal::global_graph_layout::SYSTEM_REGION_END)
+            .contains(&pin_id)
+        {
+            return Ok(
+                PureCapabilityGuestError::Dc1938InvalidPinDescription
+                    .to_error_record(),
+            );
+        }
         if let Some((&inner_head, inner_rest)) = inner_req.split_first() {
             let inner_u = inner_head.to_u128();
             if resolver.token_fills_role(
@@ -1145,12 +1375,29 @@ fn eval_pure_graph_capability_tokens_with_backend(
                 );
             }
         }
+        let Some(sg) = resolver.seed_graph() else {
+            return Err(anyhow::Error::new(
+                WasmGraphResolutionBlocked::GraphUnavailable,
+            ));
+        };
+        if let Some(wm) = sg.system_block_most_recent_node_id()
+            && pin_id > wm
+        {
+            return Ok(
+                PureCapabilityGuestError::Dc1938PinExceedsSnapshot
+                    .to_error_record(),
+            );
+        }
         let pinned_res = match crate::navigator::resolve_pinned_syntax_resolver(
             resolver, pin_id,
         ) {
             Ok(r) => r,
             Err(err) => {
-                return Ok(encode_capability_error_record(&err.to_string()));
+                return Err(anyhow::Error::new(
+                    WasmGraphResolutionBlocked::NodesOrIndicesUnavailable {
+                        detail: format!("{err:#}"),
+                    },
+                ));
             }
         };
         return eval_pure_graph_capability_tokens_with_backend(
@@ -1241,13 +1488,25 @@ fn run_wasm_session_pure_with_graph_capabilities_inner(
     resolver: &dyn SyntaxRuleResolver,
     shared_quota: Option<SharedWasmTaskQuota>,
     depth: usize,
-) -> Result<(DcMstring, usize)> {
+) -> Result<(DcMstring, PureChildRunMetrics)> {
     let backend = session.execution_backend();
+    let start_cum_out = session.cumulative_output_bytes();
+    let mut max_step_output_bytes = 0usize;
     let mut frames_or_empty: Option<DcString> = None;
     let mut cap_yields = 0usize;
     loop {
         match session.step()? {
             WasmStepOutcome::Complete(out_doc) => {
+                max_step_output_bytes =
+                    max_step_output_bytes.max(out_doc.payload_bytes().len());
+                let total_output_payload_bytes = session
+                    .cumulative_output_bytes()
+                    .saturating_sub(start_cum_out);
+                let metrics = PureChildRunMetrics {
+                    cap_yields,
+                    max_step_output_bytes,
+                    total_output_payload_bytes,
+                };
                 if let Some(mut acc) = frames_or_empty {
                     let final_dc_str = out_doc
                         .to_dc_string_with_policy_and_resolver(
@@ -1270,11 +1529,13 @@ fn run_wasm_session_pure_with_graph_capabilities_inner(
                                 mst
                             }
                         };
-                    return Ok((combined, cap_yields));
+                    return Ok((combined, metrics));
                 }
-                return Ok((out_doc, cap_yields));
+                return Ok((out_doc, metrics));
             }
             WasmStepOutcome::YieldFrame(frame) => {
+                max_step_output_bytes =
+                    max_step_output_bytes.max(frame.payload_bytes().len());
                 let acc = frames_or_empty.get_or_insert_with(DcString::new);
                 let frame_dc_str = frame
                     .to_dc_string_with_policy_and_resolver(

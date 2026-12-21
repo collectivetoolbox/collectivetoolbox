@@ -40,8 +40,9 @@ pub mod wasm_to_rust;
 pub mod wat;
 
 pub use wasm_capabilities::{
-    MAX_PURE_WASM_NESTING_DEPTH, encode_capability_error_record,
-    encode_dc_string_literal, eval_pure_graph_capability_request,
+    MAX_PURE_WASM_NESTING_DEPTH, WasmGraphResolutionBlocked,
+    encode_capability_error_record, encode_dc_string_literal,
+    eval_pure_graph_capability_request,
     run_wasm_session_pure_with_graph_capabilities,
 };
 
