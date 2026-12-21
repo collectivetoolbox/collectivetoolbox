@@ -241,6 +241,7 @@ v/tup: capClient b b dc l/dc }/resolvePinnedKernelEntryRoutine
 : Expands any interned System-block `l<id>` sub-nodes inside a
 : leading pinned `Dc 1927 .. Dc 1928` WASM slice at `pinId` before
 : applying optional pre-`DcMixed3` guest mailbox normalization.
+: @dc l8590070897
 v/tup: capClient l/dc }/expandAndWrapLeadingWasm capClient/cliIn
         u128/pinId l/dc/wPay b/needsDcmm2Wrap
     let capClient/cli /cliIn.

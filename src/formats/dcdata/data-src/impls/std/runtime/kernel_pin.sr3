@@ -119,6 +119,7 @@ pub v/u32/eraAccountingVersionForPin u128/pinId
 : `Dc 255`), balanced `Dc 203..Dc 204` binary frame (including nested
 : metadata sub-frames), literal, identifier, or comment at `pos`,
 : returning `0` when `tokens[pos]` is not a skipped form.
+: @dc l8590070898
 v/u64/trySkipQuotedOrCommentAt l/dc/tokens u64/pos
     immu u64/n len /tokens.
     immu u32/sid dcShortId dcAtOr /tokens /pos dc:0.

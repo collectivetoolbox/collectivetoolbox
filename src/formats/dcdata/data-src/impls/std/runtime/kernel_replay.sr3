@@ -81,6 +81,7 @@ pub enum replayLogParseRes: parsedReplayLog/ok l/dc/err.
 
 : Reads a 16-byte big-endian `u128` length at `pos` into a checked
 : `u64` -> `(ok, len)`.
+: @dc l8590070899
 v/tup: b u64 }/readBeU128U64At l/u8/bs u64/pos
     immu u64/n len /bs.
     if or gt /pos /n } lt wrapSub /n /pos } u64:16
@@ -99,6 +100,7 @@ v/tup: b u64 }/readBeU128U64At l/u8/bs u64/pos
     tupNew: true /acc }.
 
 : Encodes `val` as a 16-byte big-endian `u128` byte list.
+: @dc l8590070900
 v/l/u8/encodeBeU128FromU64 u64/val
     let buf/u8/rev bufNew u8: u64:8.
     let u64/cur /val.
@@ -124,6 +126,7 @@ v/l/u8/encodeBeU128FromU64 u64/val
 
 : Decodes one canonical legacy `DcUtf` (`UTF-8e-128`) character at
 : `pos` -> `(ok, ch, nextPos)`.
+: @dc l8590070901
 v/tup: b dc u64 }/decodeDcUtfOne l/u8/bs u64/pos
     immu u64/n len /bs.
     if ge /pos /n } return tupNew: false dc:0 /pos }.
@@ -208,6 +211,7 @@ v/tup: b dc u64 }/decodeDcUtfOne l/u8/bs u64/pos
 
 : Transcodes a pure `DcUtf` metadata byte slice to canonical `DcTF`
 : -> `(ok, dctfBytes)`.
+: @dc l8590070902
 v/tup: b l/u8 }/transcodeDcUtfStreamToDctf l/u8/raw
     immu u64/n len /raw.
     let buf/u8/out bufNew u8: /n.
@@ -222,6 +226,7 @@ v/tup: b l/u8 }/transcodeDcUtfStreamToDctf l/u8/raw
 : Validates and converts one `Dc 203` binary encapsulation frame
 : starting at `typePos` into canonical `DcMixed3` bytes
 : -> `(ok, frameBytes, frameEndPos)`.
+: @dc l8590070903
 v/tup: b l/u8 u64 }/convertBinFrameToV3 l/u8/bs u64/typePos
         b/srcIsV3 b/metaIsDcUtf
     immu tup: b l/u8 u64 }/fail tupNew: false b"" u64:0 }.
@@ -310,6 +315,7 @@ v/tup: b l/u8 u64 }/convertBinFrameToV3 l/u8/bs u64/typePos
 : Converts or validates a headerless `DcMixed2` (`srcIsV3 == false`)
 : or `DcMixed3` (`srcIsV3 == true`) byte slice into canonical
 : `DcMixed3` bytes -> `(ok, v3Bytes)`.
+: @dc l8590070904
 v/tup: b l/u8 }/convertDctfMixedPayloadToV3 l/u8/bs b/srcIsV3
     immu u64/n len /bs.
     let buf/u8/out bufNew u8: /n.
@@ -357,6 +363,7 @@ v/tup: b l/u8 }/convertDctfMixedPayloadToV3 l/u8/bs b/srcIsV3
 
 : Converts a legacy `DcMixed1` (`DcUtf` + `0, 2, 3` frame tags) body
 : slice into canonical headerless `DcMixed3` bytes -> `(ok, v3Bytes)`.
+: @dc l8590070905
 v/tup: b l/u8 }/convertDcmm1BodyToV3 l/u8/body
     immu u64/n len /body.
     let buf/u8/out bufNew u8: /n.
