@@ -503,203 +503,174 @@ impl SystemSupervisorAdmission {
         )
     }
 
-    /// Scans `doc` Dc-by-Dc (skipping escaped tokens, literal strings, identifiers, binary
-    /// payloads, and source comments) to locate the first unquoted `[pin_description]`
-    /// (`Dc 641` System-block revision pin), returning `(pin_tokens, pin_node_id)`.
+    /// Scans `doc` Dc-by-Dc under the permanently frozen
+    /// `BootstrapKernelVersion::V1` Short-Dc framing rules (skipping escaped
+    /// tokens, atom quotes, literal strings, identifiers, binary payloads, and
+    /// source comments without consulting `HEAD` syntax roles) to locate the
+    /// first unquoted `Dc 641` System-block revision pin, returning
+    /// `(pin_tokens, pin_node_id)`.
     ///
     /// # Errors
-    /// Returns an error if `doc` contains invalid DcTF bytes or a malformed `[pin_description]`.
+    /// Returns an error if `doc` contains invalid DcTF bytes or a malformed
+    /// `Dc 641` `[pin_description]`.
     pub fn scan_first_pin_description(
         doc: &DcMstr,
-        resolver: &dyn ctb_formats_dcstring::SyntaxRuleResolver,
+        _resolver: &dyn ctb_formats_dcstring::SyntaxRuleResolver,
     ) -> Result<Option<(Vec<DcChar>, u128)>> {
         use ctb_formats_dcstring::global_graph_layout::{
             SYSTEM_REGION_END, SYSTEM_REGION_START,
             unsupported_graph_block_description,
         };
-        use ctb_formats_dcstring::syntax::{DcRole, SyntaxTerm};
-        use ctb_formats_dcstring::{
-            DcByteSpan, DcCharExt, DcDocumentNavigator, SyntaxEvalContext,
-        };
-
-        let pin_scan_holder;
-        let scan_resolver: &dyn ctb_formats_dcstring::SyntaxRuleResolver =
-            if resolver
-                .resolve_named_type_tokens("pin_description")
-                .is_some()
-            {
-                resolver
-            } else {
-                pin_scan_holder =
-                    ctb_formats_dcstring::syntax::default_syntax_resolver();
-                pin_scan_holder.as_ref()
-            };
 
         let chars: Vec<DcChar> = doc.to_dc_string()?.chars().collect();
         let mut idx = 0usize;
         while let Some(&ch) = chars.get(idx) {
-            if ch.fills_role_with(DcRole::Escape, scan_resolver) {
-                idx = idx.saturating_add(2);
-                continue;
-            }
-            if ch.fills_role_with(DcRole::QuoteFollowingDcAsAtom, scan_resolver)
-            {
-                let step = if chars
-                    .get(idx.saturating_add(1))
-                    .is_some_and(|nx| nx.fills_role_with(DcRole::Escape, scan_resolver))
-                {
-                    3
-                } else {
-                    2
-                };
-                idx = idx.saturating_add(step);
-                continue;
-            }
-            if ch.fills_role_with(
-                DcRole::StartEncapsulationBinary,
-                scan_resolver,
-            ) {
-                idx = idx.saturating_add(1);
-                let mut depth = 1usize;
-                while let Some(&inner_ch) = chars.get(idx) {
-                    if inner_ch.fills_role_with(DcRole::Escape, scan_resolver) {
-                        idx = idx.saturating_add(2);
-                        continue;
+            match ch.to_short_dc() {
+                Some(255) => {
+                    idx = idx.saturating_add(2);
+                    continue;
+                }
+                Some(2239) => {
+                    let step = if chars
+                        .get(idx.saturating_add(1))
+                        .and_then(|nx| nx.to_short_dc())
+                        == Some(255)
+                    {
+                        3
+                    } else {
+                        2
+                    };
+                    idx = idx.saturating_add(step);
+                    continue;
+                }
+                Some(203) => {
+                    idx = idx.saturating_add(1);
+                    let mut depth = 1usize;
+                    while let Some(&inner_ch) = chars.get(idx) {
+                        match inner_ch.to_short_dc() {
+                            Some(255) => {
+                                idx = idx.saturating_add(2);
+                                continue;
+                            }
+                            Some(203) => {
+                                depth = depth.saturating_add(1);
+                            }
+                            Some(204) => {
+                                depth = depth.saturating_sub(1);
+                                if depth == 0 {
+                                    idx = idx.saturating_add(1);
+                                    break;
+                                }
+                            }
+                            _ => {}
+                        }
+                        idx = idx.saturating_add(1);
                     }
-                    if inner_ch.fills_role_with(
-                        DcRole::StartEncapsulationBinary,
-                        scan_resolver,
-                    ) {
-                        depth = depth.saturating_add(1);
-                    } else if inner_ch.fills_role_with(
-                        DcRole::EndEncapsulationBinary,
-                        scan_resolver,
-                    ) {
-                        depth = depth.saturating_sub(1);
-                        if depth == 0 {
-                            idx = idx.saturating_add(1);
-                            break;
+                    continue;
+                }
+                Some(open_short @ (260 | 270 | 246 | 247 | 249 | 250)) => {
+                    let closer_short = match open_short {
+                        260 => 261,
+                        270 => 271,
+                        246 | 247 => 248,
+                        _ => 251,
+                    };
+                    idx = idx.saturating_add(1);
+                    while let Some(&inner_ch) = chars.get(idx) {
+                        match inner_ch.to_short_dc() {
+                            Some(255) => {
+                                idx = idx.saturating_add(2);
+                                continue;
+                            }
+                            Some(2239) => {
+                                let step = if chars
+                                    .get(idx.saturating_add(1))
+                                    .and_then(|nx| nx.to_short_dc())
+                                    == Some(255)
+                                {
+                                    3
+                                } else {
+                                    2
+                                };
+                                idx = idx.saturating_add(step);
+                                continue;
+                            }
+                            Some(s) if s == closer_short => {
+                                idx = idx.saturating_add(1);
+                                break;
+                            }
+                            _ => {
+                                idx = idx.saturating_add(1);
+                            }
                         }
                     }
-                    idx = idx.saturating_add(1);
+                    continue;
                 }
-                continue;
-            }
-            let skip_closer_role = if ch
-                .fills_role_with(DcRole::BeginLiteral, scan_resolver)
-            {
-                Some(DcRole::EndLiteral)
-            } else if ch.fills_role_with(DcRole::BeginIdentifier, scan_resolver)
-            {
-                Some(DcRole::EndIdentifier)
-            } else if ch.fills_role_with(
-                DcRole::BeginSingleLineComment,
-                scan_resolver,
-            ) || ch.fills_role_with(
-                DcRole::BeginSingleLineCommentNewLine,
-                scan_resolver,
-            ) {
-                Some(DcRole::EndSingleLineComment)
-            } else if ch
-                .fills_role_with(DcRole::BeginBlockComment, scan_resolver)
-                || ch.fills_role_with(
-                    DcRole::BeginBlockCommentNewLine,
-                    scan_resolver,
-                )
-            {
-                Some(DcRole::EndBlockComment)
-            } else {
-                None
-            };
-            if let Some(closer_role) = skip_closer_role {
-                idx = idx.saturating_add(1);
-                while let Some(&inner_ch) = chars.get(idx) {
-                    if inner_ch.fills_role_with(DcRole::Escape, scan_resolver) {
-                        idx = idx.saturating_add(2);
-                        continue;
-                    }
-                    if inner_ch.fills_role_with(
-                        DcRole::QuoteFollowingDcAsAtom,
-                        scan_resolver,
-                    ) {
-                        let step = if chars
-                            .get(idx.saturating_add(1))
-                            .is_some_and(|nx| {
-                                nx.fills_role_with(DcRole::Escape, scan_resolver)
-                            }) {
-                            3
-                        } else {
-                            2
-                        };
-                        idx = idx.saturating_add(step);
-                        continue;
-                    }
-                    idx = idx.saturating_add(1);
-                    if inner_ch.fills_role_with(closer_role, scan_resolver) {
-                        break;
-                    }
-                }
-                continue;
-            }
-            if ch.fills_role_with(
-                DcRole::GlobalGraphSystemBlockMostRecentNodeId,
-                scan_resolver,
-            ) {
-                let mut tail_mstr = DcMstring::new();
-                for &tok in chars.get(idx..).into_iter().flatten() {
-                    tail_mstr.push_char(tok);
-                }
-                let mut nav = DcDocumentNavigator::from_mstr(&tail_mstr);
-                let start_pos = nav.position();
-                let mut ctx = SyntaxEvalContext::new(scan_resolver, None);
-                let matched = nav.eval_term_single(
-                    &SyntaxTerm::NamedConstruct {
-                        name: "pin_description".to_owned(),
-                        subtype: None,
-                        capture_var: None,
-                    },
-                    &mut ctx,
-                )?;
-                ensure!(
-                    matched && !ctx.has_errors && nav.position() > start_pos,
-                    "Malformed [pin_description] starting at Dc 641 in document"
-                );
-                let pin_end = nav.position();
-                let pin_u128s = nav
-                    .read_tokens_in_span(DcByteSpan::new(start_pos, pin_end))?;
-                let pin_tokens: Vec<DcChar> =
-                    pin_u128s.into_iter().map(DcChar::from_u128).collect();
-                let second = pin_tokens.get(1).copied().context(
-                    "Missing System-block node ID operand after Dc 641",
-                )?;
-                let pin_id = if second
-                    .fills_role_with(DcRole::Escape, scan_resolver)
-                    || second.fills_role_with(
-                        DcRole::QuoteFollowingDcAsAtom,
-                        scan_resolver,
-                    ) {
-                    pin_tokens
-                        .get(2)
+                Some(641) => {
+                    let second = chars
+                        .get(idx.saturating_add(1))
                         .copied()
-                        .context("Dangling escape in Dc 641 pin_description")?
-                        .to_u128()
-                } else {
-                    second.to_u128()
-                };
-                if let Some(block_desc) =
-                    unsupported_graph_block_description(pin_id)
-                {
-                    bail!(
-                        "Unsupported graph block pin in Dc 641: node ID l{pin_id} targets {block_desc}"
+                        .context(
+                            "Missing System-block node ID operand after Dc 641",
+                        )?;
+                    let (pin_len, pin_id) = match second.to_short_dc() {
+                        Some(255) => {
+                            let third = chars
+                                .get(idx.saturating_add(2))
+                                .copied()
+                                .context(
+                                    "Dangling escape in Dc 641 pin_description",
+                                )?;
+                            (3usize, third.to_u128())
+                        }
+                        Some(2239) => {
+                            let third = chars
+                                .get(idx.saturating_add(2))
+                                .copied()
+                                .context(
+                                    "Dangling Dc 2239 atom quote in Dc 641 pin_description",
+                                )?;
+                            if third.to_short_dc() == Some(255) {
+                                let fourth = chars
+                                    .get(idx.saturating_add(3))
+                                    .copied()
+                                    .context(
+                                        "Dangling escape after Dc 2239 in Dc 641 pin_description",
+                                    )?;
+                                (4usize, fourth.to_u128())
+                            } else {
+                                (3usize, third.to_u128())
+                            }
+                        }
+                        Some(203 | 613) => {
+                            bail!(
+                                "Malformed [pin_description] starting at Dc 641 in document: non-atomic operand"
+                            );
+                        }
+                        _ => (2usize, second.to_u128()),
+                    };
+                    if let Some(block_desc) =
+                        unsupported_graph_block_description(pin_id)
+                    {
+                        bail!(
+                            "Unsupported graph block pin in Dc 641: node ID l{pin_id} targets {block_desc}"
+                        );
+                    }
+                    ensure!(
+                        (SYSTEM_REGION_START..=SYSTEM_REGION_END)
+                            .contains(&pin_id),
+                        "Invalid System-block most recent node ID {pin_id} for Dc 641: expected System block range {SYSTEM_REGION_START}..={SYSTEM_REGION_END}"
                     );
+                    let pin_tokens = chars
+                        .get(idx..idx.saturating_add(pin_len))
+                        .context("Truncated Dc 641 pin_description slice")?
+                        .to_vec();
+                    return Ok(Some((pin_tokens, pin_id)));
                 }
-                ensure!(
-                    (SYSTEM_REGION_START..=SYSTEM_REGION_END).contains(&pin_id),
-                    "Invalid System-block most recent node ID {pin_id} for Dc 641: expected System block range {SYSTEM_REGION_START}..={SYSTEM_REGION_END}"
-                );
-                return Ok(Some((pin_tokens, pin_id)));
+                _ => {
+                    idx = idx.saturating_add(1);
+                }
             }
-            idx = idx.saturating_add(1);
         }
         Ok(None)
     }

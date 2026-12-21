@@ -133,12 +133,68 @@ impl BootstrapKernelVersion {
         )
     }
 
-    /// Verifies that the decoded WebAssembly `(prefix_opt, subopcode)` is permitted
-    /// under this bootstrap kernel version against `resolver` (when provided) or the
-    /// compiled `DcRole::DeterministicWasmToken` table.
+    /// Returns true if `token` is in the permanently frozen
+    /// [`BootstrapKernelVersion::V1`] deterministic WebAssembly token allowlist
+    /// (independent of future `HEAD` `DcRole::DeterministicWasmToken` codegen).
+    #[must_use]
+    pub fn is_frozen_v1_deterministic_wasm_token(token: u128) -> bool {
+        use ctb_formats_dcdata::dc::DcChar;
+
+        let short = DcChar::from_u128(token).to_short_dc();
+        matches!(
+            short,
+            Some(
+                647..=652
+                    | 658..=668
+                    | 673..=675
+                    | 679..=685
+                    | 687
+                    | 688
+                    | 691..=702
+                    | 705..=713
+                    | 716..=737
+                    | 750..=785
+                    | 814
+                    | 819
+                    | 820
+                    | 839..=843
+                    | 855..=861
+                    | 1167..=1176
+                    | 1415..=1433
+                    | 1436..=1445
+                    | 1450..=1479
+                    | 1492..=1508
+                    | 1511..=1517
+                    | 1522..=1530
+                    | 1533..=1536
+                    | 1538..=1562
+                    | 1564..=1568
+                    | 1570..=1576
+                    | 1578
+                    | 1579
+                    | 1582..=1589
+                    | 1592
+                    | 1596..=1601
+                    | 1603..=1608
+                    | 1610
+                    | 1611
+                    | 1614..=1621
+                    | 1624
+                    | 1628..=1638
+                    | 1927
+                    | 1928
+            )
+        ) || matches!(token, 2_228_423..=2_228_436 | 2_228_575 | 2_229_648)
+    }
+
+    /// Verifies that the decoded WebAssembly `(prefix_opt, subopcode)` is
+    /// permitted under this bootstrap kernel version against `resolver` (when
+    /// carrying explicit `@deterministic()` statements) intersected with the
+    /// frozen [`BootstrapKernelVersion`] allowlist.
     ///
     /// # Errors
-    /// Returns an error if the opcode is not in the deterministic WASM allowlist.
+    /// Returns an error if the opcode is not in the deterministic WASM
+    /// allowlist.
     pub fn ensure_wasm_opcode_supported_with_resolver(
         self,
         prefix_opt: Option<u8>,
@@ -185,10 +241,19 @@ impl BootstrapKernelVersion {
                         "Out-of-range WebAssembly single-byte opcode {sub:#x} in BootstrapKernelVersion::V1"
                     ),
                 };
-                let is_det = if let Some(res) = resolver {
-                    res.token_fills_role(dc_u128, DcRole::DeterministicWasmToken)
+                let is_v1_frozen =
+                    Self::is_frozen_v1_deterministic_wasm_token(dc_u128);
+                let is_det = if let Some(res) = resolver
+                    && res.seed_graph().is_some_and(|sg| {
+                        sg.has_any_is_deterministic_statements()
+                    }) {
+                    is_v1_frozen
+                        && res.token_fills_role(
+                            dc_u128,
+                            DcRole::DeterministicWasmToken,
+                        )
                 } else {
-                    DcRole::DeterministicWasmToken.matches_canonical(dc_u128)
+                    is_v1_frozen
                 };
                 ensure!(
                     is_det,
@@ -203,7 +268,7 @@ impl BootstrapKernelVersion {
     /// Verifies that a raw WebAssembly binary `valtype` byte (`0x7F` `i32`, `0x7E` `i64`,
     /// `0x7B` `v128`, `0x70` `funcref`, `0x6F` `externref`) is permitted under `self`,
     /// rejecting non-deterministic floating-point value types (`0x7D` `f32`, `0x7C` `f64`)
-    /// via the DcData `@deterministic()` format allowlist (`DcRole::DeterministicWasmToken`).
+    /// via the frozen [`BootstrapKernelVersion::V1`] allowlist.
     ///
     /// # Errors
     /// Returns an error if `valtype_byte` is a floating-point or unrecognized WebAssembly value type.
@@ -218,8 +283,9 @@ impl BootstrapKernelVersion {
     }
 
     /// Verifies that a raw WebAssembly binary `valtype` byte is permitted under
-    /// `self` against `resolver` (when provided) or the compiled
-    /// `DcRole::DeterministicWasmToken` table.
+    /// `self` against `resolver` (when carrying explicit `@deterministic()`
+    /// statements) intersected with the frozen [`BootstrapKernelVersion`]
+    /// allowlist.
     ///
     /// # Errors
     /// Returns an error if `valtype_byte` is a floating-point or unrecognized WebAssembly value type.
@@ -248,13 +314,19 @@ impl BootstrapKernelVersion {
                     let dc_id = fid.dc_id().context(
                         "WebAssembly value-type FormatId missing global Dc ID",
                     )?;
-                    let is_det = if let Some(res) = resolver {
-                        res.token_fills_role(
-                            dc_id,
-                            DcRole::DeterministicWasmToken,
-                        )
+                    let is_v1_frozen =
+                        Self::is_frozen_v1_deterministic_wasm_token(dc_id);
+                    let is_det = if let Some(res) = resolver
+                        && res.seed_graph().is_some_and(|sg| {
+                            sg.has_any_is_deterministic_statements()
+                        }) {
+                        is_v1_frozen
+                            && res.token_fills_role(
+                                dc_id,
+                                DcRole::DeterministicWasmToken,
+                            )
                     } else {
-                        DcRole::DeterministicWasmToken.matches_canonical(dc_id)
+                        is_v1_frozen
                     };
                     ensure!(
                         is_det,
