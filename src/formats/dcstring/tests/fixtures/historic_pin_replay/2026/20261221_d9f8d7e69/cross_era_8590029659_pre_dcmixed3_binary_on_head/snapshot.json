@@ -1,0 +1,11 @@
+{
+  "name": "cross_era_8590029659_pre_dcmixed3_binary_on_head",
+  "commit": "d9f8d7e699a7b71095d3c2d01bdc900e18cebec3",
+  "commit_short": "d9f8d7e69",
+  "commit_date": "2026-12-21",
+  "pin": 8590029659,
+  "evaluation_mode": "dc_2608_wasm",
+  "path2_in_graph_narrowing": true,
+  "binary_output_payload_hex": "f97885d27bc16600ef1f",
+  "description": "Cross-era pre-DcMixed3 (l8590029659) StageL 3 binary Dc 203 (0x00) document upgraded to DcMixed3 (0x80) on HEAD via kernel_dcmm2_compat."
+}

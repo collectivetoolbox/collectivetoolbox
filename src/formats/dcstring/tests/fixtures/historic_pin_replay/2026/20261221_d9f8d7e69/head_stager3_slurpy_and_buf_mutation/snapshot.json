@@ -1,0 +1,10 @@
+{
+  "name": "head_stager3_slurpy_and_buf_mutation",
+  "commit": "d9f8d7e699a7b71095d3c2d01bdc900e18cebec3",
+  "commit_short": "d9f8d7e69",
+  "commit_date": "2026-12-21",
+  "pin": 8590071100,
+  "evaluation_mode": "dc_2608_wasm",
+  "path2_in_graph_narrowing": true,
+  "description": "StageR 3 module combining slurpy variadic routine (Dc 274), cross-call buf/u8 mutation, and checked arithmetic with immu bindings at HEAD pin."
+}

@@ -1,0 +1,10 @@
+{
+  "name": "head_execute_full_stager3_module",
+  "commit": "d9f8d7e699a7b71095d3c2d01bdc900e18cebec3",
+  "commit_short": "d9f8d7e69",
+  "commit_date": "2026-12-21",
+  "pin": 8590071100,
+  "evaluation_mode": "dc_2608_wasm",
+  "path2_in_graph_narrowing": true,
+  "description": "End-to-end compilation and execution of the multi-declaration StageR 3 showcase module at HEAD pin."
+}

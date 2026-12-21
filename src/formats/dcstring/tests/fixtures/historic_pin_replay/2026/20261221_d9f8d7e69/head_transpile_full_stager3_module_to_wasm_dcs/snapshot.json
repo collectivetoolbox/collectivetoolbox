@@ -1,0 +1,12 @@
+{
+  "name": "head_transpile_full_stager3_module_to_wasm_dcs",
+  "commit": "d9f8d7e699a7b71095d3c2d01bdc900e18cebec3",
+  "commit_short": "d9f8d7e69",
+  "commit_date": "2026-12-21",
+  "pin": 8590071100,
+  "evaluation_mode": "dc_2608_transpile_only",
+  "path2_in_graph_narrowing": true,
+  "verify_compiled_input_hex": "44634d4d00d7e4f83dff7d404182ce1a1ab22af3ba616c7068612c626574612c67616d6d61",
+  "verify_compiled_output_hex": "44634d4d00d7e4f83dff7d404182ce1a1ab22af3ba62617463683a616c7068613d32643b626574613d34383b67616d6d613d3639",
+  "description": "Full StageR 3 module (ns, brand, struct, enum, match, ?, loops, buffers, built-in explode/implode std/bytes bundling) transpiled to WASM-Dcs (Dc 1927..Dc 1928) via Dc 2608 at HEAD pin."
+}

@@ -98,23 +98,24 @@ Each pin example directory contains:
 
 At the `DcWasmSession` host boundary (`src/formats/dcstring/converters/wasm.rs`)
 and in `ctoolbox run --program-input-file` (`src/runtime/cli.rs`), inputs and
-outputs are **always `DcMixed2` (`DcMstr` / `DcMstring`, `.dcmm`) documents**:
+outputs are **always `DcMixed` (`DcMstr` / `DcMstring`, `.dcmm`) documents**:
 
 1. `DcWasmSession::provide_input(input: &DcMstr)` strips the 21-byte `DcMM\0` +
    format UUID file header and copies `input.payload_bytes()` into WASM linear
    memory at `(input_ptr, input_len)`. Arbitrary non-UTF-8 binary data inside a
-   `DcMstring` is represented as a 21-byte `DcMixed2`
+   `DcMstring` is represented as a 21-byte
    `Dc 203 "Begin encapsulated binary data"` direct-binary chunk header
-   (`[0xF4, 0x90, 0x83, 0x8B, TYPE_BINARY = 0x00, byte_len_u128_be (16 bytes)]`,
-   or `DcMstring::push_binary`'s 37-byte `TYPE_BINARY_METADATA = 0x02` header
-   with a 16-byte `0u128` big-endian metadata length)
-   immediately followed by the raw unencoded bytes.
+   (`[0xF4, 0x90, 0x83, 0x8B, TYPE_BINARY, byte_len_u128_be (16 bytes)]`, where
+   `TYPE_BINARY` is `0x80` in `DcMixed3` at `pin >= firstDcMixed3Pin` and `0x00`
+   in legacy `DcMixed2` at `pin < firstDcMixed3Pin`) immediately followed by the
+   raw unencoded bytes.
 2. `DcWasmSession::step()` validates the guest's `(out_ptr, out_len)` slice
    through `decode_output_bytes_to_dcmstring`: raw unencapsulated non-UTF-8 /
    non-DcTF byte slices are rejected as malformed DcTF, whereas raw binary
-   `l/u8` outputs framed in a `DcMixed2` `Dc 203` `TYPE_BINARY` chunk (or full
-   `DcMM\0` + UUID header + `Dc 203` chunk) decode losslessly into
-   `DcMixedChunk::Binary(&[u8])`.
+   `l/u8` outputs framed in a `Dc 203` `TYPE_BINARY` chunk decode losslessly
+   into `DcMixedChunk::Binary` (with pre-`DcMixed3` pinned guest outputs
+   transparently upgraded `0x00 -> 0x80` in-graph by
+   `std/runtime/kernel_dcmm2_compat.sr3`).
 
 Consequently, binary multi-argument StageL 3 and StageR 3 pin examples use the
 same `{document.dcmm, input.dcmm, output.dcmm}` filenames as textual examples:
@@ -126,33 +127,52 @@ multi-argument `(l/u8, ..., l/u8) -> l/u8` function, and frames the returned raw
 
 ## Historical Commit Timeline Covered
 
-1. **`20261104_60dfe654e`** (`2026-11-04`, `l8589958851`): Oldest buildable
+1. **`2026/20261104_60dfe654e`** (`2026-11-04`, `l8589958851`): Oldest buildable
    commit after `Dc 641` document-header pinning was introduced (pre-WASM,
    pre-`ctoolbox run`).
-2. **`20261108_50e197ec7`** (`2026-11-08`, `l8589975776`): Gate 1/2 WASM
+2. **`2026/20261108_50e197ec7`** (`2026-11-08`, `l8589975776`): Gate 1/2 WASM
    snapshot isolation and `Dc 1936` execution kernel introduction.
-3. **`20261110_75344527f`** (`2026-11-10`, `l8589975805`): First self-hosted
-   graph `.WASM` `Dc 256` (`lang.say` with trailing LF) and `Dc 1936`/`1937`.
-4. **`20261114_d0b04de19`** (`2026-11-14`, `l8589979364`): First `Dc 1938` +
-   `Dc 2608` + Stage 0 `f1680` StageL 3 pinned WASM execution (including
+3. **`2026/20261110_75344527f`** (`2026-11-10`, `l8589975805`): First
+   self-hosted graph `.WASM` `Dc 256` (`lang.say` with trailing LF) and
+   `Dc 1936`/`1937`.
+4. **`2026/20261114_d0b04de19`** (`2026-11-14`, `l8589979364`): First `Dc 1938`
+   + `Dc 2608` + Stage 0 `f1680` StageL 3 pinned WASM execution (including
    multi-argument binary `l/u8` StageL 3 execution).
-5. **`20261115_be91a316e`** (`2026-11-15`, `l8589984203`): First end-to-end
+5. **`2026/20261115_be91a316e`** (`2026-11-15`, `l8589984203`): First end-to-end
    StageR 3 (`f1681 -> f1680`) WASM execution.
-6. **`20261120_0fdebaf32`** (`2026-11-20`, `l8589994087`): First graph-resident
-   StageR 3 `Dc 2608` implementation.
-7. **`20261121_8853f856e`** (`2026-11-21`, `l8589995915`): Authentic broken-pin
-   verification for the `0c62a50a4`..`8853f856e` unclosed `dc:260` interning
-   range (`0c62a50a4` failed its asset-bundle journal check; `8853f856e`
-   compiled as a crate binary but genuinely failed `Dc 2608` decoding at
-   `l8589995915` before `fe9d129bf` superseded those nodes).
-8. **`20261121_fe9d129bf`** (`2026-11-21`, `l8589997484`): Immediate subsequent
-   commit reconciling repaired comment and identifier interning in the System
-   graph.
-9. **`20261123_72839d32b`** (`2026-11-23`, `l8590004780`): `Dc 2240` anonymous
-   routine values and declarative `Dc 256` document compilation.
-10. **Current commit (`HEAD`)**: Multi-argument binary `l/u8` StageL 3 and
-    StageR 3 function calls, full StageR 3 file transpilation to WASM-Dcs
-    (`Dc 1927`..`Dc 1928`), and complex StageR 3 module execution.
+6. **`2026/20261120_0fdebaf32`** (`2026-11-20`, `l8589994087`): First
+   graph-resident StageR 3 `Dc 2608` implementation.
+7. **`2026/20261121_8853f856e`** (`2026-11-21`, `l8589995915`): Authentic
+   broken-pin verification for the `0c62a50a4`..`8853f856e` unclosed `dc:260`
+   interning range (`0c62a50a4` failed its asset-bundle journal check;
+   `8853f856e` compiled as a crate binary but genuinely failed `Dc 2608`
+   decoding at `l8589995915` before `fe9d129bf` superseded those nodes).
+8. **`2026/20261121_fe9d129bf`** (`2026-11-21`, `l8589997484`): Immediate
+   subsequent commit reconciling repaired comment and identifier interning in
+   the System graph.
+9. **`2026/20261123_72839d32b`** (`2026-11-23`, `l8590004780`): `Dc 2240`
+   anonymous routine values and declarative `Dc 256` document compilation.
+10. **`2026/20261126_00f5aee81`** (`2026-11-26`, `l8590005176`): Post-VSO
+    `Dc 591` stdlib identifier rollback (`std/bytes`, `std/math`) and pre-`}`
+    StageR 3 nominal type compilation.
+11. **`2026/20261202_6af20d8b2`** (`2026-12-02`, `l8590006825`): Multi-helper
+    `f1681` and `Dc 2608` graph decomposition after splitting large StageL 3 and
+    StageR 3 compiler routines.
+12. **`2026/20261208_c7af5e185`** (`2026-12-08`, `l8590029659`): In-graph
+    `Dc 1938` / `Dc 641` pin narrowing (`preDc2608BootstrapPin`), `}` block
+    syntax cutover, and `f1681`-injected forward bundler edge preservation.
+13. **`2026/20261215_07ca4c071`** (`2026-12-15`, `l8590054126`): `Dc 1962` /
+    `Dc 1963` module-path codecs, V3 checkpoint quota accounting cutover
+    (`firstV3AccountingPin`), and `graph_to_rust` per-node overlaid `std`
+    substitutes.
+14. **`2026/20261216_3eaf1621a`** (`2026-12-16`, `l8590061361`): Stage 0
+    `Dc 1936` nested `HEAD -> Pinned` kernel supervisor, in-graph
+    `wasm_quota_v3` instrumenter, and StageR 3 slurpy variadic parameters
+    (`Dc 274`).
+15. **`2026/20261221_d9f8d7e69` (`HEAD`)** (`2026-12-21`, `l8590071100`):
+    `DcMixed3` (`f923`) `0x80` `TYPE_BINARY` cutover (`firstDcMixed3Pin`),
+    `immu` local bindings, and `std/runtime/kernel_dcmm2_compat.sr3` pre-`DcMixed3`
+    guest mailbox upgrading.
 
 ## Regenerating and Confirming All Fixtures
 

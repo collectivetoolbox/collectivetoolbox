@@ -1,0 +1,11 @@
+{
+  "name": "head_stager3_multi_arg_binary_fn",
+  "commit": "d9f8d7e699a7b71095d3c2d01bdc900e18cebec3",
+  "commit_short": "d9f8d7e69",
+  "commit_date": "2026-12-21",
+  "pin": 8590071100,
+  "evaluation_mode": "dc_2608_wasm",
+  "path2_in_graph_narrowing": true,
+  "binary_output_payload_hex": "983d3ffe1acbd56ad4",
+  "description": "StageR 3 4-argument binary function (l/u8, u64, l/u8, b) -> l/u8 exchanging non-UTF-8 byte slices in DcMixed3 Dc 203 TYPE_BINARY (0x80) chunks."
+}
