@@ -987,28 +987,33 @@ pub fn instrument_wasm_module_bytes_with_resolver(
         if let Some(res) = resolver {
             if let Some(sg) = res.seed_graph() {
                 let wm = sg.system_block_most_recent_node_id();
-                if sg.is_pure_bundled_system_snapshot()
-                    && wm.is_some_and(|w| {
-                        w < first_in_graph_quota_instrumenter_pin
-                    })
+                let probe = resolve_instrumenter_target(sg);
+                let probe_exceeds_wm = probe
+                    .subject
+                    .to_global_id()
+                    .ok()
+                    .zip(wm)
+                    .is_some_and(|(pid, w)| pid > w);
+                if probe_exceeds_wm
+                    || (sg.is_pure_bundled_system_snapshot()
+                        && wm.is_some_and(|w| {
+                            w < first_in_graph_quota_instrumenter_pin
+                        }))
                 {
                     held_res = ctb_formats_dcdata::syntax::syntax_resolver_at_most_recent(
                         first_in_graph_quota_instrumenter_pin,
                     )?;
                     held_res.as_ref()
+                } else if sg
+                    .resolve_stagel_decomposition_tokens(probe.subject)?
+                    .is_some()
+                {
+                    res
                 } else {
-                    let probe = resolve_instrumenter_target(sg);
-                    if sg
-                        .resolve_stagel_decomposition_tokens(probe.subject)?
-                        .is_some()
-                    {
-                        res
-                    } else {
-                        held_res = ctb_formats_dcdata::syntax::syntax_resolver_at_most_recent(
-                            first_in_graph_quota_instrumenter_pin,
-                        )?;
-                        held_res.as_ref()
-                    }
+                    held_res = ctb_formats_dcdata::syntax::syntax_resolver_at_most_recent(
+                        first_in_graph_quota_instrumenter_pin,
+                    )?;
+                    held_res.as_ref()
                 }
             } else {
                 held_res = ctb_formats_dcdata::syntax::default_syntax_resolver()

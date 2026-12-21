@@ -79,6 +79,7 @@ use ctb_formats_dcstring::{
     dcmm_to_dcmstring, dcmstring_to_dcmm2,
 };
 
+#[path = "validated_pin_replay/loader.rs"]
 mod loader;
 use loader::*;
 

@@ -551,37 +551,62 @@ fn test_dc_1936_stage0_stub_boots_kernel_entry_on_dc_document_and_replay_log()
         v2_bin_log.schema_version = 2;
         let v2_bin_doc = v2_bin_log.to_dc_document()?;
 
-        let mut v1_v2uuid_log = expected_v3_bin_log.clone();
-        v1_v2uuid_log.schema_version = 1;
-        let v1_v2uuid_doc = v1_v2uuid_log.to_dc_document()?;
+        let mut v1_base_log = expected_v3_bin_log.clone();
+        v1_base_log.schema_version = 1;
+        let v1_v3uuid_doc = v1_base_log.to_dc_document()?;
 
-        // Also build a true `DCMM_UUID_V1` (`DcMixed1` `DcUtf` + 6-byte `Dc 203`) v1 log!
+        // Build genuine `DCMM_UUID_V2` (`DcMixed2`) and `DCMM_UUID_V1` (`DcMixed1` `DcUtf`
+        // + 6-byte `Dc 203` + `DcUtf` metadata) schema v1 logs by swapping the `Dc 1948` and
+        // `Dc 1950` binary chunks while keeping canonical `WasmReplayLog` framing tokens.
+        let replace_v1_mailboxes =
+            |in_dcmm: &[u8], resp_dcmm: &[u8]| -> Result<DcMstring> {
+                let mut out = DcMstring::new();
+                let mut bin_slot = 0usize;
+                for chunk in v1_v3uuid_doc.chunks() {
+                    match chunk {
+                        ctb_formats_dcstring::DcMixedChunk::Text(s) => {
+                            out.push_dc_str(s);
+                        }
+                        ctb_formats_dcstring::DcMixedChunk::Binary {
+                            data,
+                            ..
+                        } => {
+                            match bin_slot {
+                                0 => out.push_binary(data),
+                                1 => out.push_binary(in_dcmm),
+                                2 => out.push_binary(resp_dcmm),
+                                _ => anyhow::bail!(
+                                    "Unexpected extra binary chunk in v1 replay log"
+                                ),
+                            }
+                            bin_slot = bin_slot.saturating_add(1);
+                        }
+                        ctb_formats_dcstring::DcMixedChunk::BinaryWithMetadata {
+                            metadata,
+                            data,
+                        } => {
+                            out.push_binary_with_metadata(data, metadata)?;
+                        }
+                    }
+                }
+                Ok(out)
+            };
+
+        let v2_in_bytes = ctb_formats_dcstring::dcmstring_to_dcmm2(&bin_in)?.0;
+        let v2_resp_bytes =
+            ctb_formats_dcstring::dcmstring_to_dcmm2(&bin_resp)?.0;
+        let v1_v2uuid_doc =
+            replace_v1_mailboxes(&v2_in_bytes, &v2_resp_bytes)?;
+
         let v1_in_bytes = ctb_formats_dcstring::dcmstring_to_dcmm1(&bin_in)?.0;
         let v1_resp_bytes =
             ctb_formats_dcstring::dcmstring_to_dcmm1(&bin_resp)?.0;
-        let mut v1_dcutf_doc = DcMstring::new();
-        v1_dcutf_doc.push_char(DcChar::from_short(1943));
-        v1_dcutf_doc.push_char(DcChar::from_short(1945));
-        ctb_formats_dcstring::DcMixedEncode::encode_dc_mixed(
-            &1_u32,
-            &mut v1_dcutf_doc,
-        )?;
-        v1_dcutf_doc.push_char(DcChar::from_short(1946));
-        v1_dcutf_doc.push_char(DcChar::from_u128(watermark));
-        v1_dcutf_doc.push_char(DcChar::from_short(1947));
-        v1_dcutf_doc
-            .push_binary(&expected_v3_bin_log.effective_config_bytes);
-        v1_dcutf_doc.push_char(DcChar::from_short(1948));
-        v1_dcutf_doc.push_binary(&v1_in_bytes);
-        v1_dcutf_doc.push_char(DcChar::from_short(1949));
-        v1_dcutf_doc.push_char(DcChar::from_short(269));
-        v1_dcutf_doc.push_char(DcChar::from_short(1950));
-        v1_dcutf_doc.push_binary(&v1_resp_bytes);
-        v1_dcutf_doc.push_char(DcChar::from_short(311));
-        v1_dcutf_doc.push_char(DcChar::from_short(1944));
+        let v1_dcutf_doc =
+            replace_v1_mailboxes(&v1_in_bytes, &v1_resp_bytes)?;
 
         for (label, legacy_doc) in [
             ("v2 DcMixed2", &v2_bin_doc),
+            ("v1 DcMixed3", &v1_v3uuid_doc),
             ("v1 DcMixed2", &v1_v2uuid_doc),
             ("v1 DcMixed1 DcUtf", &v1_dcutf_doc),
         ] {
