@@ -79,6 +79,9 @@ use ctb_formats_dcstring::{
     dcmm_to_dcmstring, dcmstring_to_dcmm2,
 };
 
+mod loader;
+use loader::*;
+
 fn fixture_output_bytes_for_expected(
     actual: &DcMstring,
     expected_bytes: &[u8],
@@ -92,221 +95,6 @@ fn fixture_output_bytes_for_expected(
     } else {
         Ok(actual.as_bytes().to_vec())
     }
-}
-
-#[derive(Debug, Clone, serde::Deserialize)]
-struct ReplaySnapshotMeta {
-    name: String,
-    commit: String,
-    commit_short: String,
-    commit_date: String,
-    pin: u128,
-    evaluation_mode: String,
-    #[serde(default)]
-    shared_case_id: Option<String>,
-    #[serde(default)]
-    path2_in_graph_narrowing: bool,
-    #[serde(default)]
-    binary_output_payload_hex: Option<String>,
-    #[serde(default)]
-    expected_error_substring: Option<String>,
-    #[serde(default)]
-    verify_compiled_input_hex: Option<String>,
-    #[serde(default)]
-    verify_compiled_output_hex: Option<String>,
-    description: String,
-}
-
-struct LoadedReplayFixture {
-    commit_dir_name: String,
-    case_dir: PathBuf,
-    meta: ReplaySnapshotMeta,
-    doc_bytes: Vec<u8>,
-    input_bytes: Vec<u8>,
-    expected_output_bytes: Option<Vec<u8>>,
-}
-
-struct SharedCaseBaseline {
-    origin_label: String,
-    pin: u128,
-    doc_bytes: Vec<u8>,
-    input_bytes: Vec<u8>,
-    output_bytes: Option<Vec<u8>>,
-    count: usize,
-}
-
-fn decode_hex_bytes(hex: &str) -> Result<Vec<u8>> {
-    ensure!(
-        hex.len().checked_rem(2) == Some(0),
-        "Hex string has odd length {}",
-        hex.len()
-    );
-    let mut out = Vec::with_capacity(hex.len().saturating_div(2));
-    let bytes = hex.as_bytes();
-    let mut idx = 0usize;
-    while idx < bytes.len() {
-        let pair = hex
-            .get(idx..idx.saturating_add(2))
-            .context("Hex slice out of bounds")?;
-        let b = u8::from_str_radix(pair, 16)
-            .with_context(|| format!("Invalid hex byte '{pair}'"))?;
-        out.push(b);
-        idx = idx.saturating_add(2);
-    }
-    Ok(out)
-}
-
-fn encode_hex_bytes(bytes: &[u8]) -> String {
-    use std::fmt::Write as _;
-    let mut out = String::with_capacity(bytes.len().saturating_mul(2));
-    for &b in bytes {
-        let _ = write!(out, "{b:02x}");
-    }
-    out
-}
-
-fn fixture_root_dir() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("tests")
-        .join("fixtures")
-        .join("historic_pin_replay")
-}
-
-fn load_all_replay_fixtures(root: &Path) -> Result<Vec<LoadedReplayFixture>> {
-    ensure!(
-        root.is_dir(),
-        "Historic pin replay fixture directory missing: {}",
-        root.display()
-    );
-    ensure!(
-        root.join("README.md").is_file(),
-        "Expected README.md in {}",
-        root.display()
-    );
-
-    let mut commit_dirs: Vec<(String, PathBuf)> = Vec::new();
-    for year_res in fs::read_dir(root)
-        .with_context(|| format!("Failed to read {}", root.display()))?
-    {
-        let year_entry = year_res?;
-        if !year_entry.file_type()?.is_dir() {
-            continue;
-        }
-        let year_name = year_entry
-            .file_name()
-            .into_string()
-            .map_err(|_| anyhow::anyhow!("Non-UTF-8 year dir name"))?;
-        ensure!(
-            year_name.len() == 4
-                && year_name.bytes().all(|b| b.is_ascii_digit()),
-            "Expected 4-digit year directory under {}, found '{year_name}'",
-            root.display()
-        );
-        let year_path = year_entry.path();
-        for entry_res in fs::read_dir(&year_path).with_context(|| {
-            format!("Failed to read {}", year_path.display())
-        })? {
-            let entry = entry_res?;
-            if !entry.file_type()?.is_dir() {
-                continue;
-            }
-            let name = entry
-                .file_name()
-                .into_string()
-                .map_err(|_| anyhow::anyhow!("Non-UTF-8 commit dir name"))?;
-            ensure!(
-                name.starts_with(&year_name),
-                "Commit directory '{name}' does not match parent year directory '{year_name}' in {}",
-                year_path.display()
-            );
-            commit_dirs.push((name, entry.path()));
-        }
-    }
-    commit_dirs.sort_by(|a, b| a.0.cmp(&b.0));
-
-    let mut fixtures = Vec::new();
-    for (commit_dir_name, commit_path) in commit_dirs {
-        let mut case_dirs: Vec<(String, PathBuf)> = Vec::new();
-        for case_res in fs::read_dir(&commit_path).with_context(|| {
-            format!("Failed to read {}", commit_path.display())
-        })? {
-            let entry = case_res?;
-            if !entry.file_type()?.is_dir() {
-                continue;
-            }
-            let name = entry
-                .file_name()
-                .into_string()
-                .map_err(|_| anyhow::anyhow!("Non-UTF-8 case dir name"))?;
-            case_dirs.push((name, entry.path()));
-        }
-        case_dirs.sort_by(|a, b| a.0.cmp(&b.0));
-        ensure!(
-            !case_dirs.is_empty(),
-            "Commit fixture directory {} contains zero case folders",
-            commit_path.display()
-        );
-
-        for (case_dir_name, case_dir) in case_dirs {
-            let snap_path = case_dir.join("snapshot.json");
-            let snap_str = fs::read_to_string(&snap_path).with_context(|| {
-                format!("Missing snapshot.json in {}", case_dir.display())
-            })?;
-            let meta: ReplaySnapshotMeta = serde_json::from_str(&snap_str)
-                .with_context(|| {
-                    format!("Invalid snapshot.json in {}", case_dir.display())
-                })?;
-            ensure!(
-                meta.name == case_dir_name,
-                "snapshot.json name '{}' does not match folder '{}' in {}",
-                meta.name,
-                case_dir_name,
-                case_dir.display()
-            );
-            ensure!(
-                meta.commit.len() == 40
-                    && meta.commit.starts_with(&meta.commit_short)
-                    && commit_dir_name.ends_with(&meta.commit_short)
-                    && !meta.commit_date.is_empty()
-                    && !meta.description.is_empty(),
-                "Malformed commit metadata in {}",
-                snap_path.display()
-            );
-
-            let doc_bytes =
-                fs::read(case_dir.join("document.dcmm")).with_context(|| {
-                    format!("Missing document.dcmm in {}", case_dir.display())
-                })?;
-            let input_bytes =
-                fs::read(case_dir.join("input.dcmm")).with_context(|| {
-                    format!("Missing input.dcmm in {}", case_dir.display())
-                })?;
-            let out_path = case_dir.join("output.dcmm");
-            let expected_output_bytes = if meta.expected_error_substring.is_some()
-            {
-                ensure!(
-                    !out_path.exists(),
-                    "Negative replay fixture {} must not contain output.dcmm",
-                    case_dir.display()
-                );
-                None
-            } else {
-                Some(fs::read(&out_path).with_context(|| {
-                    format!("Missing output.dcmm in {}", case_dir.display())
-                })?)
-            };
-
-            fixtures.push(LoadedReplayFixture {
-                commit_dir_name: commit_dir_name.clone(),
-                case_dir,
-                meta,
-                doc_bytes,
-                input_bytes,
-                expected_output_bytes,
-            });
-        }
-    }
-    Ok(fixtures)
 }
 
 fn high_budget_limits() -> DcWasmResourceLimits {
@@ -606,6 +394,7 @@ fn test_validated_historic_pin_replay_vectors_auto_and_tinywasm() -> Result<()>
 
     let root = fixture_root_dir();
     let fixtures = load_all_replay_fixtures(&root)?;
+    verify_weekly_snapshot_cadence(&fixtures)?;
     ensure!(
         fixtures.len() >= 26,
         "Expected at least 26 split historic replay fixtures across commit epochs, found {}",

@@ -40,7 +40,7 @@ use rayon::prelude::*;
 
 use super::{
     cert_packages, deny_config, file_length, format_log, headers, helper,
-    insecure_curl, patches, stagel, test_boilerplate, unwrap_or,
+    historic_pins, insecure_curl, patches, stagel, test_boilerplate, unwrap_or,
     vendor_versions, workspace_crates,
 };
 
@@ -879,6 +879,29 @@ If you don't understand why that diff is missing the point of this lint, re-read
             let relative =
                 v.file.strip_prefix(workspace_root).unwrap_or(&v.file);
             eprintln!("  {}: {} lines", relative.display(), v.line_count);
+        }
+    }
+
+    // --- Section 13: Weekly Historic Pin Replay Recency & Continuity ---
+    println!(
+        "\n=== Checking weekly historic pin replay recency (<= {} days) ===",
+        historic_pins::MAX_HISTORIC_PIN_GAP_DAYS
+    );
+    let (checked_pin_commits, historic_pin_violations) =
+        historic_pins::check_workspace(workspace_root)?;
+    if historic_pin_violations.is_empty() {
+        println!(
+            "historic-pin-replay lint passed ({checked_pin_commits} commit snapshot(s) verified, all gaps and HEAD age <= {} days).",
+            historic_pins::MAX_HISTORIC_PIN_GAP_DAYS
+        );
+    } else {
+        any_failure = true;
+        eprintln!(
+            "historic-pin-replay lint failed: found {} violation(s):",
+            historic_pin_violations.len()
+        );
+        for msg in &historic_pin_violations {
+            eprintln!("  - {msg}");
         }
     }
 

@@ -25,6 +25,7 @@ pub mod file_length;
 pub mod format_log;
 pub mod headers;
 pub mod helper;
+pub mod historic_pins;
 pub mod insecure_curl;
 pub mod patches;
 pub mod runner;

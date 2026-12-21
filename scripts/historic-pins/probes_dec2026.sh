@@ -194,54 +194,53 @@ fn main() -> Result<()> {
     let split_sr3 = r#"ns app/dec02_split_helpers.
 
 brand u32/metricId.
-struct sampleEntry: metricId/id l/u8/key u32/base.
-enum adjustKind: :identity u32/offset.
+struct sampleEntry
+    metricId/id.
+    l/u8/key.
+    u32/base.
+
+enum adjustKind
+    identity.
+    u32/offset.
 
 v/result/u32/computeSample sampleEntry/ent adjustKind/adj
-    const metricId/mTag field /ent id:.
+    const metricId/mTag field /ent id.
     const u32/mRaw unwrap /mTag.
-    const u32/bVal field /ent base:.
+    const u32/bVal field /ent base.
     const u32/sum add? /mRaw /bVal.
     match /adj
-        case identity: result/u32:ok /sum.
-        case offset u32/k: add /sum /k.
+        case identity result/u32:ok /sum.
+        case offset u32/k add /sum /k.
+    ::.
 
 pub v/l/u8/step l/u8/input
     const l/l/u8/tokens explode b"|" /input.
-    let buf/l/u8/acc bufNew l/u8: len /tokens.
+    let buf/l/u8/acc bufNew l/u8 len /tokens.
     let u32/ord u32:1.
-    foreach l/u8/tok: /tokens
-        const result/u32/tLenRes conv u32: len /tok.
+    foreach l/u8/tok /tokens do
+        const result/u32/tLenRes conv len /tok u32.
         : Reason for fallback: test tokens are short ASCII strings.
         const u32/tLen unwrapOr /tLenRes u32:0.
         const u32/idRaw wrapMul /ord u32:4.
-        const metricId/mId wrap metricId: /idRaw.
-        const sampleEntry/ent
-            structNew sampleEntry:
-                id: /mId
-                key: /tok
-                base: /tLen
-            }.
+        const metricId/mId wrap /idRaw metricId.
+        const sampleEntry/ent structNew sampleEntry: id /mId key /tok base /tLen ::.
         const result/u32/valRes computeSample /ent adjustKind:offset u32:1.
         : Reason for fallback: small fixture score cannot overflow u32.
         const u32/val unwrapOr /valRes u32:0.
         const u32/nib bitAnd /val u32:15.
-        const u32/chCode
-            if lt /nib u32:10
-                wrapAdd u32:48 /nib.
-            else
-                wrapAdd u32:87 /nib.
-        const result/u8/chRes conv u8: /chCode.
+        const u32/chCode if lt /nib u32:10 wrapAdd u32:48 /nib wrapAdd u32:87 /nib.
+        const result/u8/chRes conv /chCode u8.
         : Reason for fallback: hex nibble ASCII is always in `48..=102`.
         const u8/ch unwrapOr /chRes u8:48.
-        let buf/u8/sfx bufNew u8: u64:2.
+        let buf/u8/sfx bufNew u8 u64:2.
         bufPush /sfx u8:58.
         bufPush /sfx /ch.
         const l/u8/sfxBytes bufFreeze /sfx.
-        const l/u8/kBytes field /ent key:.
+        const l/u8/kBytes field /ent key.
         const l/u8/pair concat /kBytes /sfxBytes.
         bufPush /acc /pair.
         set /ord wrapAdd /ord u32:1.
+    ::.
     const l/l/u8/pairs bufFreeze /acc.
     const l/u8/body implode b"," /pairs.
     concat b"dec02:" /body.
@@ -303,27 +302,34 @@ pub v/l/u8/step l/u8/input
     // 4. StageL 3 binary Dc 203 TYPE_BINARY transform on 2026-12-02 HEAD pin.
     let dec02_sl3_bin = r#"
 v/l/u8/frameDc203Raw l/u8/raw
-    let buf/u8/hdr bufNew u8: u64:24.
+    let buf/u8/hdr bufNew u8 u64:24.
     bufPush /hdr u8:244.
     bufPush /hdr u8:144.
     bufPush /hdr u8:131.
     bufPush /hdr u8:139.
     let u64/z u64:0.
-    while lt /z u64:16
+    while lt /z u64:16 do
         bufPush /hdr u8:0.
         set /z add /z u64:1.
-    bufPush /hdr conv u8: len /raw.
-    concat bufFreeze /hdr } /raw.
+    ::.
+    const u8/nByte conv len /raw u8.
+    bufPush /hdr /nByte.
+    const l/u8/hdrBytes bufFreeze /hdr.
+    concat /hdrBytes /raw.
 
 pub v/l/u8/step l/u8/input
     const l/u8/pkt slice /input u64:21 len /input.
-    let buf/u8/out bufNew u8: len /pkt.
+    let buf/u8/out bufNew u8 len /pkt.
     let u64/i u64:0.
-    while lt /i len /pkt
+    while lt /i len /pkt do
         const u8/b get /pkt /i.
-        bufPush /out bitXor rotl /b u32:2 } u8:90.
+        const u8/r rotl /b u32:2.
+        const u8/x bitXor /r u8:90.
+        bufPush /out /x.
         set /i add /i u64:1.
-    frameDc203Raw bufFreeze /out.
+    ::.
+    const l/u8/frozen bufFreeze /out.
+    frameDc203Raw /frozen.
 "#;
     let sl3_toks = ctb_formats_dcdata::stagel3::seed_linker::sl3_to_dc_tokens_with_seed_graph(dec02_sl3_bin, sg)?;
     let sl3_doc = stamp_tokens_as_doc(&sl3_toks, head_pin)?;

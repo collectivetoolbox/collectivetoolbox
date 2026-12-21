@@ -1254,7 +1254,9 @@ run_probe_for_commit() {
     mkdir -p "${OUT_STAGE_DIR}/${commit_year}"
 
     echo "[historic-pins] === Building & probing ${commit_folder} (${sha}) ==="
-    if [ -x "${CLONE_DIR}/scripts/generate-wasm-substitutes" ]; then
+    if [ -x "${CLONE_DIR}/scripts/generate-wasm-substitutes" ] \
+        && [ ! -f "${CLONE_DIR}/src/formats/wasm_substitutes/registry.generated.rs" ]
+    then
         (
             cd "$CLONE_DIR"
             unset CARGO_TARGET_DIR

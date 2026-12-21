@@ -1233,54 +1233,57 @@ fn main() -> Result<()> {
 
     // 2. Post-VSO Dc 591 stdlib identifier rollback verification (`std/bytes` + `std/math`).
     let vso_sr3 = r#"ns app/post_vso_supersede.
-use std/math: canAdd }.
+use std/math: canAdd ::.
 
 brand u32/seqTag.
-struct packetRow: seqTag/tag l/u8/name u32/delta.
-enum rowMode: :keep u32/boost.
+struct packetRow
+    seqTag/tag.
+    l/u8/name.
+    u32/delta.
+
+enum rowMode
+    keep.
+    u32/boost.
 
 v/result/u32/evalRow packetRow/row rowMode/mode
-    const seqTag/tTag field /row tag:.
+    const seqTag/tTag field /row tag.
     const u32/base unwrap /tTag.
-    const u32/d field /row delta:.
+    const u32/d field /row delta.
     const b/okAdd canAdd /base /d.
-    if not /okAdd } return mul u32:0 u32:0.
+    if not /okAdd return mul u32:0 u32:0 nop.
     const u32/sum add? /base /d.
     match /mode
-        case keep: result/u32:ok /sum.
-        case boost u32/k: add /sum /k.
+        case keep result/u32:ok /sum.
+        case boost u32/k add /sum /k.
+    ::.
 
 pub v/l/u8/step l/u8/input
     const l/l/u8/parts explode b":" /input.
-    let buf/l/u8/out bufNew l/u8: len /parts.
+    let buf/l/u8/out bufNew l/u8 len /parts.
     let u32/n u32:1.
-    foreach l/u8/p: /parts
-        const result/u32/lenRes conv u32: len /p.
+    foreach l/u8/p /parts do
+        const result/u32/lenRes conv len /p u32.
         : Reason for fallback: test input segments are short ASCII tokens.
         const u32/pLen unwrapOr /lenRes u32:0.
         const u32/rawTag wrapMul /n u32:5.
-        const seqTag/sTag wrap seqTag: /rawTag.
-        const packetRow/row
-            structNew packetRow:
-                tag: /sTag
-                name: /p
-                delta: /pLen
-            }.
+        const seqTag/sTag wrap /rawTag seqTag.
+        const packetRow/row structNew packetRow: tag /sTag name /p delta /pLen ::.
         const result/u32/vRes evalRow /row rowMode:boost u32:2.
         : Reason for fallback: small fixture sum cannot overflow u32.
         const u32/v unwrapOr /vRes u32:0.
         const u32/lowNib bitAnd /v u32:7.
-        const result/u8/dRes conv u8: wrapAdd u32:48 /lowNib.
+        const result/u8/dRes conv wrapAdd u32:48 /lowNib u8.
         : Reason for fallback: `48 + (v & 7)` is always in `48..=55`.
         const u8/digit unwrapOr /dRes u8:48.
-        let buf/u8/tagBuf bufNew u8: u64:2.
+        let buf/u8/tagBuf bufNew u8 u64:2.
         bufPush /tagBuf u8:35.
         bufPush /tagBuf /digit.
         const l/u8/tagBytes bufFreeze /tagBuf.
-        const l/u8/rowName field /row name:.
+        const l/u8/rowName field /row name.
         const l/u8/item concat /rowName /tagBytes.
         bufPush /out /item.
         set /n wrapAdd /n u32:1.
+    ::.
     const l/l/u8/frozenOut bufFreeze /out.
     const l/u8/joined implode b"," /frozenOut.
     concat b"vso-reverted:" /joined.
@@ -1322,20 +1325,22 @@ pub v/l/u8/step l/u8/input
 
 v/l/u8/sliceOrEmpty l/u8/bs u64/s u64/e
     match slice /bs /s /e
-        case some l/u8/v: /v.
-        case none: b"".
+        case some l/u8/v /v.
+        case none b"".
+    ::.
 
 v/l/u8/frameDc203 l/u8/raw
-    let buf/u8/hdr bufNew u8: u64:24.
+    let buf/u8/hdr bufNew u8 u64:24.
     bufPush /hdr u8:244.
     bufPush /hdr u8:144.
     bufPush /hdr u8:131.
     bufPush /hdr u8:139.
     let u64/z u64:0.
-    while lt /z u64:16
+    while lt /z u64:16 do
         bufPush /hdr u8:0.
         set /z wrapAdd /z u64:1.
-    const result/u8/nRes conv u8: len /raw.
+    ::.
+    const result/u8/nRes conv len /raw u8.
     : Reason for fallback: fixture output is 6 bytes (< 255).
     const u8/nByte unwrapOr /nRes u8:0.
     bufPush /hdr /nByte.
@@ -1344,12 +1349,13 @@ v/l/u8/frameDc203 l/u8/raw
 
 pub v/l/u8/step l/u8/input
     const l/u8/raw sliceOrEmpty /input u64:21 len /input.
-    let buf/u8/out bufNew u8: len /raw.
+    let buf/u8/out bufNew u8 len /raw.
     let u8/key u8:170.
-    foreach u8/b: /raw
+    foreach u8/b /raw do
         const u8/m bitXor /b /key.
         bufPush /out /m.
         set /key rotl /m u32:3.
+    ::.
     const l/u8/outBytes bufFreeze /out.
     frameDc203 /outBytes.
 "#;
