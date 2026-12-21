@@ -524,8 +524,10 @@ fn test_dc_1936_stage0_stub_boots_kernel_entry_on_dc_document_and_replay_log()
         let mut bin_in = DcMstring::new();
         bin_in.push_str("in:");
         bin_in.push_binary(&[0x00, 0xFF, 0x80, 0x42]);
+        let fmt_u8_dc =
+            DcChar::from_u128(DcShorthand::Format(203).to_global_id()?);
         let mut meta = DcMstring::new();
-        meta.push_str("mime/bin");
+        meta.push_char(fmt_u8_dc);
         let meta_dc_str = meta.to_dc_string()?;
         let mut bin_resp = DcMstring::new();
         bin_resp.push_char(dc::DC_HOST_FILESYSTEM_OPERATION);

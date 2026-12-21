@@ -1167,8 +1167,14 @@ impl ExecutionContext {
                                         .request_quota_permission(
                                             QuotaLayer::OuterSupervisor,
                                         );
-                                    let push_res = self
-                                        .push_trace_event_bounded(
+                                    if decision == PermissionDecision::Allow {
+                                        outer_limit = Some(
+                                            cur_outer_limit.saturating_add(
+                                                self.compute_quota_grant.max(1),
+                                            ),
+                                        );
+                                    } else {
+                                        let _ = self.push_trace_event_bounded(
                                             &mut events,
                                             &mut cumulative_trace_bytes,
                                             max_trace_bytes,
@@ -1184,23 +1190,9 @@ impl ExecutionContext {
                                                 quota_layer: Some(
                                                     QuotaLayer::OuterSupervisor,
                                                 ),
-                                                granted_units: (decision
-                                                    == PermissionDecision::Allow)
-                                                    .then_some(
-                                                        self.compute_quota_grant
-                                                            .max(1),
-                                                    ),
+                                                granted_units: None,
                                             },
                                         );
-                                    if push_res.is_ok()
-                                        && decision == PermissionDecision::Allow
-                                    {
-                                        outer_limit = Some(
-                                            cur_outer_limit.saturating_add(
-                                                self.compute_quota_grant.max(1),
-                                            ),
-                                        );
-                                    } else {
                                         return Ok(finish_full(
                                             self.build_trace(
                                                 Some(session),
@@ -1300,30 +1292,29 @@ impl ExecutionContext {
             {
                 let decision = self
                     .request_quota_permission(QuotaLayer::OuterSupervisor);
-                let push_res = self.push_trace_event_bounded(
-                    &mut events,
-                    &mut cumulative_trace_bytes,
-                    max_trace_bytes,
-                    logical_step,
-                    WasmTraceEvent::ResourceInterruption {
-                        after_logical_steps: logical_step,
-                        interruption: Some(
-                            WasmResourceInterruption::ComputeQuotaExhausted {
-                                limit: cur_outer_limit,
-                            },
-                        ),
-                        decision,
-                        quota_layer: Some(QuotaLayer::OuterSupervisor),
-                        granted_units: (decision == PermissionDecision::Allow)
-                            .then_some(self.compute_quota_grant.max(1)),
-                    },
-                );
-                if push_res.is_ok() && decision == PermissionDecision::Allow {
+                if decision == PermissionDecision::Allow {
                     outer_limit = Some(
                         cur_outer_limit
                             .saturating_add(self.compute_quota_grant.max(1)),
                     );
                 } else {
+                    let _ = self.push_trace_event_bounded(
+                        &mut events,
+                        &mut cumulative_trace_bytes,
+                        max_trace_bytes,
+                        logical_step,
+                        WasmTraceEvent::ResourceInterruption {
+                            after_logical_steps: logical_step,
+                            interruption: Some(
+                                WasmResourceInterruption::ComputeQuotaExhausted {
+                                    limit: cur_outer_limit,
+                                },
+                            ),
+                            decision,
+                            quota_layer: Some(QuotaLayer::OuterSupervisor),
+                            granted_units: None,
+                        },
+                    );
                     return Ok(finish_full(
                         self.build_trace(
                             Some(session),

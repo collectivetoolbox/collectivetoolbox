@@ -57,26 +57,30 @@ fn encode_hex_sha256(digest: &[u8]) -> String {
     out
 }
 
-fn absorb_trace_canonical(hasher: &mut Sha256, trace: &WasmExecutionTrace) {
+fn absorb_trace_canonical(
+    hasher: &mut Sha256,
+    trace: &WasmExecutionTrace,
+) -> Result<()> {
     hasher.update([u8::from(trace.result.broke_out_early)]);
     // Reason for fallback: slice lengths always fit in u64 on 32/64-bit targets.
     let frame_count = u64::try_from(trace.result.frames.len()).unwrap_or(0);
     hasher.update(frame_count.to_le_bytes());
     for frame in &trace.result.frames {
-        let fb = frame.as_bytes();
+        let fb = ctb_formats_dcstring::dcmstring_to_dcmm2(frame)?.0;
         // Reason for fallback: slice lengths always fit in u64 on 32/64-bit targets.
         let flen = u64::try_from(fb.len()).unwrap_or(0);
         hasher.update(flen.to_le_bytes());
-        hasher.update(fb);
+        hasher.update(&fb);
     }
-    let ob = trace.result.output.as_bytes();
+    let ob = ctb_formats_dcstring::dcmstring_to_dcmm2(&trace.result.output)?.0;
     // Reason for fallback: slice lengths always fit in u64 on 32/64-bit targets.
     let olen = u64::try_from(ob.len()).unwrap_or(0);
     hasher.update(olen.to_le_bytes());
-    hasher.update(ob);
+    hasher.update(&ob);
     // Reason for fallback: slice lengths always fit in u64 on 32/64-bit targets.
     let ecnt = u64::try_from(trace.events.len()).unwrap_or(0);
     hasher.update(ecnt.to_le_bytes());
+    Ok(())
 }
 
 const FIXTURE_V2_PIN_NODE_ID: u128 = 8_590_053_884;
@@ -388,7 +392,7 @@ fn test_historical_v2_replay_logs_replay_identically() -> Result<()> {
 
     let mut hasher = Sha256::new();
     for tr in [&t1, &t2, &t3, &t4, &t5] {
-        absorb_trace_canonical(&mut hasher, tr);
+        absorb_trace_canonical(&mut hasher, tr)?;
     }
     let digest_hex = encode_hex_sha256(&hasher.finalize());
     const EXPECTED_V2_REPLAY_SHA256: &str =
@@ -500,7 +504,7 @@ fn test_cross_arch_v3_dual_quota_time_machine_and_endianness_sha256()
             limits.max_instructions_per_step,
             &rec_trace,
         )?;
-        absorb_trace_canonical(&mut hasher, &rec_trace);
+        absorb_trace_canonical(&mut hasher, &rec_trace)?;
 
         // 1. Non-interactive watched replay under dual quota.
         let mut s_watch =
@@ -526,7 +530,7 @@ fn test_cross_arch_v3_dual_quota_time_machine_and_endianness_sha256()
             watch_trace.result == rec_trace.result,
             "Watched replay result mismatch on {backend:?}"
         );
-        absorb_trace_canonical(&mut hasher, &watch_trace);
+        absorb_trace_canonical(&mut hasher, &watch_trace)?;
 
         // 2. Interactive "time machine" prefix replay + live divergence.
         let mut s_div = DcWasmSession::from_wasm_bytes_with_limits_and_backend(
@@ -571,7 +575,7 @@ fn test_cross_arch_v3_dual_quota_time_machine_and_endianness_sha256()
             div_trace.result.output == live_resp,
             "Unexpected diverged live output on {backend:?}"
         );
-        absorb_trace_canonical(&mut hasher, &div_trace);
+        absorb_trace_canonical(&mut hasher, &div_trace)?;
     }
     let digest_hex = encode_hex_sha256(&hasher.finalize());
     const EXPECTED_V3_DUAL_AND_DIVERGE_SHA256: &str =

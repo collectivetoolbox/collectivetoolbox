@@ -1120,6 +1120,13 @@ impl ExecutionContext {
         input: &DcMstr,
         resolver: &dyn SyntaxRuleResolver,
     ) -> Result<WasmExecutionTrace> {
+        if let Some(adm) = &self.supervisor_admission
+            && !session.has_shared_task_quota()
+            && session.resource_limits().accounting_version
+                == adm.compiled_limits.accounting_version
+        {
+            session.set_resource_limits(adm.compiled_limits);
+        }
         let shared_quota = match session.shared_task_quota() {
             Some(q) => Some(q),
             None => {
@@ -1563,48 +1570,6 @@ impl ExecutionContext {
                         let decision = self.request_quota_permission(
                             QuotaLayer::OuterSupervisor,
                         );
-                        if self
-                            .push_trace_event_bounded(
-                                &mut compile_events,
-                                &mut compile_trace_bytes,
-                                recorded_limits.max_trace_bytes,
-                                0,
-                                WasmTraceEvent::ResourceInterruption {
-                                    after_logical_steps: 0,
-                                    interruption: Some(
-                                        WasmResourceInterruption::ComputeQuotaExhausted {
-                                            limit,
-                                        },
-                                    ),
-                                    decision,
-                                    quota_layer: Some(
-                                        QuotaLayer::OuterSupervisor,
-                                    ),
-                                    granted_units: (decision
-                                        == PermissionDecision::Allow)
-                                        .then_some(
-                                            self.compute_quota_grant.max(1),
-                                        ),
-                                },
-                            )
-                            .is_err()
-                        {
-                            let mut trace = self.build_trace(
-                                None,
-                                recorded_limits,
-                                WasmExecutionResult {
-                                    output: DcMstring::new(),
-                                    frames: Vec::new(),
-                                    broke_out_early: true,
-                                },
-                                compile_events,
-                                compile_trace_bytes,
-                                None,
-                            );
-                            trace.kernel_pin_most_recent_node_id =
-                                compile_pin_id;
-                            return Ok(trace);
-                        }
                         if decision == PermissionDecision::Allow {
                             outer_compile_limits.max_instructions_per_step =
                                 outer_compile_limits
@@ -1614,6 +1579,23 @@ impl ExecutionContext {
                                     );
                             continue;
                         }
+                        let _ = self.push_trace_event_bounded(
+                            &mut compile_events,
+                            &mut compile_trace_bytes,
+                            recorded_limits.max_trace_bytes,
+                            0,
+                            WasmTraceEvent::ResourceInterruption {
+                                after_logical_steps: 0,
+                                interruption: Some(
+                                    WasmResourceInterruption::ComputeQuotaExhausted {
+                                        limit,
+                                    },
+                                ),
+                                decision,
+                                quota_layer: Some(QuotaLayer::OuterSupervisor),
+                                granted_units: None,
+                            },
+                        );
                         let mut trace = self.build_trace(
                             None,
                             recorded_limits,

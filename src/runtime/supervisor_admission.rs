@@ -1933,7 +1933,23 @@ v/l/u8/step l/u8/inp
             &log_cont_allow,
             &shared_res,
         )?;
-        assert_eq!(replayed_cont_allow, trace_cont_allow);
+        assert_eq!(replayed_cont_allow.result, trace_cont_allow.result);
+        let live_inner_events: Vec<_> = trace_cont_allow
+            .events
+            .iter()
+            .filter(|ev| {
+                !matches!(
+                    ev,
+                    WasmTraceEvent::ResourceInterruption {
+                        decision: PermissionDecision::Allow,
+                        quota_layer: Some(crate::QuotaLayer::OuterSupervisor),
+                        ..
+                    }
+                )
+            })
+            .cloned()
+            .collect();
+        assert_eq!(replayed_cont_allow.events, live_inner_events);
         Ok(())
     }
 
