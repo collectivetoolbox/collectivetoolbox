@@ -37,8 +37,8 @@ use std/formats/stager/ast:
     ekFault ekNop ekPropagate ekUnary ekBinary ekTernary ekConv
     ekBitcast ekWrapNominal ekUnwrapNominal mkPrimType mkBaseExpr
     isEnclosingRoutineTokenDc formatSrIntLit formatSymTarget
-    formatSrType unaryKeywordFromSid binaryKeywordFromSid
-    ternaryKeywordFromSid
+    formatFieldTarget formatSrType unaryKeywordFromSid
+    binaryKeywordFromSid ternaryKeywordFromSid
 }.
 use std/formats/stager/lint: u64ToDecS }.
 use std/formats/stager/format_lit:
@@ -1050,7 +1050,11 @@ v/result/fmtOut/appendPrefixOpOrCallWrapped s/out srExpr/expr u8/k
             if eq /k /ekField
                 cat "u32:" u64ToDecS conv u64: field /expr auxU32:.
             else
-                cat field /expr strVal: } ":".
+                cat
+                    formatFieldTarget
+                        field /expr strVal:
+                        field /expr optDc:
+                    ":".
         return
             appendPrefixCallWrapped /out
                 cat "field" /qmarks
@@ -1067,7 +1071,11 @@ v/result/fmtOut/appendPrefixOpOrCallWrapped s/out srExpr/expr u8/k
             if eq /k /ekWith
                 cat "u32:" u64ToDecS conv u64: field /expr auxU32:.
             else
-                cat field /expr strVal: } ":".
+                cat
+                    formatFieldTarget
+                        field /expr strVal:
+                        field /expr optDc:
+                    ":".
         return
             appendPrefixCallWrapped /out
                 cat "with" /qmarks
@@ -1394,7 +1402,9 @@ v/result/option/fmtOut/tryAppendContainerWrapped s/out srExpr/expr
             set /cur
                 cat /cur
                     indentSpaces /fieldIndent
-                    field /fi name:
+                    formatFieldTarget
+                        field /fi name:
+                        field /fi fieldDc:
                     ":".
             immu srExpr/fval field /fi val:.
             let b/placedField false.

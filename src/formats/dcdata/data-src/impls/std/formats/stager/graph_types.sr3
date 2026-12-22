@@ -357,3 +357,471 @@ pub v/result/l/dc/classTokensForTopDecl srTopDecl/decl
         case topValue srTopValueDecl/v:
             encodeSrTypeDcTokens field /v ty:.
         case comment srComment/_c: result/l/dc:err error:parseFailure.
+
+: Formats leading comments `cs` into `option/s` for `Dc 573`
+: (`Description`).
+pub v/option/s/commentsToDocDesc l/srComment/cs b/pubDcSyntax
+    if or /pubDcSyntax eq len /cs } u64:0 } return option/s:none.
+    let buf/s/cbuf bufNew s: len /cs.
+    foreach srComment/c: /cs
+        bufPush /cbuf field /c text:.
+    option/s:some implode "/n" bufFreeze /cbuf.
+
+: Strips external graph-statement metadata (`commentsBefore`,
+: `stagelInternal`, `pubDcSyntax`, `dcId`, string `name`, and
+: Dc-assigned member identifiers/comments) from a non-routine
+: `srTopDecl` before `Dc 611` value-node encoding.
+pub v/srTopDecl/stripNonRoutineTopDeclMeta srTopDecl/item
+    match /item
+        case topValue srTopValueDecl/v:
+            srTopDecl:topValue
+                with
+                    with
+                        with
+                            with
+                                with /v commentsBefore: l/srComment: }
+                                stagelInternal:
+                                false
+                            pubDcSyntax:
+                            false
+                        dcId:
+                        option/dc:none
+                    name:
+                    "".
+        case posStruct srPosStructDecl/s:
+            srTopDecl:posStruct
+                with
+                    with
+                        with
+                            with
+                                with /s commentsBefore: l/srComment: }
+                                stagelInternal:
+                                false
+                            pubDcSyntax:
+                            false
+                        dcId:
+                        option/dc:none
+                    name:
+                    "".
+        case brandType srBrandDecl/b:
+            srTopDecl:brandType
+                with
+                    with
+                        with
+                            with
+                                with /b commentsBefore: l/srComment: }
+                                stagelInternal:
+                                false
+                            pubDcSyntax:
+                            false
+                        dcId:
+                        option/dc:none
+                    name:
+                    "".
+        case namedStruct srNamedStructDecl/s:
+            let buf/srFieldDecl/fbuf
+                bufNew srFieldDecl: len field /s fields:.
+            foreach srFieldDecl/fd: field /s fields:
+                immu s/strippedName
+                    if isSome field /fd dcId: } "" field /fd name:.
+                bufPush /fbuf
+                    with
+                        with /fd commentsBefore: l/srComment: }
+                        name:
+                        /strippedName.
+            srTopDecl:namedStruct
+                with
+                    with
+                        with
+                            with
+                                with
+                                    with /s commentsBefore:
+                                        l/srComment: }
+                                    stagelInternal:
+                                    false
+                                pubDcSyntax:
+                                false
+                            dcId:
+                            option/dc:none
+                        name:
+                        ""
+                    fields:
+                    bufFreeze /fbuf.
+        case enumDecl srEnumDecl/e:
+            srTopDecl:enumDecl
+                with
+                    with
+                        with
+                            with
+                                with /e commentsBefore: l/srComment: }
+                                stagelInternal:
+                                false
+                            pubDcSyntax:
+                            false
+                        dcId:
+                        option/dc:none
+                    name:
+                    "".
+        else /item.
+
+: Rehydrates external graph metadata (`commentsBefore`,
+: `stagelInternal`, `pubDcSyntax`, `dcId`, `name`, and member names/
+: comments from `origItem`) onto a decoded non-routine `srTopDecl`.
+pub v/srTopDecl/rehydrateNonRoutineTopDeclMeta srTopDecl/item
+        srTopDecl/origItem l/srComment/comments b/stagelInternal
+        b/pubDcSyntax option/dc/dcId s/name
+    match /item
+        case topValue srTopValueDecl/v:
+            srTopDecl:topValue
+                with
+                    with
+                        with
+                            with
+                                with /v commentsBefore: /comments
+                                stagelInternal:
+                                /stagelInternal
+                            pubDcSyntax:
+                            /pubDcSyntax
+                        dcId:
+                        /dcId
+                    name:
+                    /name.
+        case posStruct srPosStructDecl/s:
+            srTopDecl:posStruct
+                with
+                    with
+                        with
+                            with
+                                with /s commentsBefore: /comments
+                                stagelInternal:
+                                /stagelInternal
+                            pubDcSyntax:
+                            /pubDcSyntax
+                        dcId:
+                        /dcId
+                    name:
+                    /name.
+        case brandType srBrandDecl/b:
+            srTopDecl:brandType
+                with
+                    with
+                        with
+                            with
+                                with /b commentsBefore: /comments
+                                stagelInternal:
+                                /stagelInternal
+                            pubDcSyntax:
+                            /pubDcSyntax
+                        dcId:
+                        /dcId
+                    name:
+                    /name.
+        case namedStruct srNamedStructDecl/s:
+            immu l/srFieldDecl/origFields
+                match /origItem
+                    case namedStruct srNamedStructDecl/os:
+                        field /os fields:.
+                    else l/srFieldDecl: }.
+            let buf/srFieldDecl/fbuf
+                bufNew srFieldDecl: len field /s fields:.
+            let u64/fi u64:0.
+            foreach srFieldDecl/fd: field /s fields:
+                immu srFieldDecl/restored
+                    match get /origFields /fi
+                        case none: /fd.
+                        case some srFieldDecl/ofd:
+                            with
+                                with /fd commentsBefore:
+                                    field /ofd commentsBefore:
+                                name:
+                                if eq field /fd name: } ""
+                                    field /ofd name:.
+                                else
+                                    field /fd name:.
+                bufPush /fbuf /restored.
+                set /fi wrapAdd /fi u64:1.
+            srTopDecl:namedStruct
+                with
+                    with
+                        with
+                            with
+                                with
+                                    with /s commentsBefore: /comments
+                                    stagelInternal:
+                                    /stagelInternal
+                                pubDcSyntax:
+                                /pubDcSyntax
+                            dcId:
+                            /dcId
+                        name:
+                        /name
+                    fields:
+                    bufFreeze /fbuf.
+        case enumDecl srEnumDecl/e:
+            srTopDecl:enumDecl
+                with
+                    with
+                        with
+                            with
+                                with /e commentsBefore: /comments
+                                stagelInternal:
+                                /stagelInternal
+                            pubDcSyntax:
+                            /pubDcSyntax
+                        dcId:
+                        /dcId
+                    name:
+                    /name.
+        else /item.
+
+: Returns `true` iff `text` starts with `prefix` in `dcs` characters.
+v/b/sStartsWith s/text s/prefix
+    immu l/dc/tc conv l/dc: dcsFromS /text.
+    immu l/dc/pc conv l/dc: dcsFromS /prefix.
+    if lt len /tc } len /pc } } return false.
+    match slice /tc u64:0 len /pc
+        case some l/dc/hd: eq /hd /pc.
+        case none: false.
+
+: Returns `true` iff `text` ends with `suffix` in `dcs` characters.
+v/b/sEndsWith s/text s/suffix
+    immu l/dc/tc conv l/dc: dcsFromS /text.
+    immu l/dc/sc conv l/dc: dcsFromS /suffix.
+    if lt len /tc } len /sc } } return false.
+    match slice /tc wrapSub len /tc } len /sc } } len /tc
+        case some l/dc/tl: eq /tl /sc.
+        case none: false.
+
+: Strips trailing `\r` from `rawLine`, returning `(cleanLine, hasCr)`.
+v/tup: s b }/stripTrailingCr s/rawLine
+    immu l/dc/cs conv l/dc: dcsFromS /rawLine.
+    immu u64/n len /cs.
+    if
+        and
+            gt /n u64:0
+            eq get /cs wrapSub /n u64:1 } } option/dc:some dc:ud
+        match slice /cs u64:0 wrapSub /n u64:1
+            case some l/dc/pre:
+                return tupNew: sFromDcs conv dcs: /pre } true }.
+            case none: nop.
+    tupNew: /rawLine false }.
+
+: Extracts leading ASCII space characters of `line`.
+v/s/leadingSpacesOf s/line
+    immu l/dc/cs conv l/dc: dcsFromS /line.
+    let u64/i u64:0.
+    while and lt /i len /cs } eq get /cs /i } option/dc:some dc:u20
+        set /i wrapAdd /i u64:1.
+    match slice /cs u64:0 /i
+        case some l/dc/sp: sFromDcs conv dcs: /sp.
+        case none: "".
+
+: Returns `true` iff the contiguous comment block immediately above
+: 0-based line `idx` in `lines` already contains `: @dc `.
+v/b/precedingCommentsHaveDc l/s/lines u64/idx
+    let u64/cur /idx.
+    while gt /cur u64:0
+        set /cur wrapSub /cur u64:1.
+        immu s/raw
+            : Reason for fallback: cur < idx <= len(lines).
+            unwrapOr get /lines /cur } "".
+        immu s/clean field stripTrailingCr /raw } u32:0.
+        immu s/ind leadingSpacesOf /clean.
+        immu l/dc/ccs conv l/dc: dcsFromS /clean.
+        immu l/dc/ics conv l/dc: dcsFromS /ind.
+        immu s/trimmed
+            match slice /ccs len /ics } len /ccs
+                case some l/dc/rest: sFromDcs conv dcs: /rest.
+                case none: "".
+        if not sStartsWith /trimmed ":" } return false.
+        if sStartsWith /trimmed ": @@dc " } return true.
+    false.
+
+: Splits an inline `[pub ](struct|enum) <Name>: <item_1> .. <item_K>.`
+: line into `(headerWithColon, items)`, respecting `tup: ... }` depth.
+v/option/tup: s l/s }/trySplitInlineTypeDeclLine s/cleanLine
+    if ne leadingSpacesOf /cleanLine } ""
+        return option/tup: s l/s }:none.
+    if
+        not
+            or
+                or
+                    sStartsWith /cleanLine "struct "
+                    sStartsWith /cleanLine "pub struct "
+                or
+                    sStartsWith /cleanLine "enum "
+                    sStartsWith /cleanLine "pub enum "
+        return option/tup: s l/s }:none.
+    if
+        or
+            not sEndsWith /cleanLine "."
+            sEndsWith /cleanLine ": }."
+        return option/tup: s l/s }:none.
+    immu l/dc/cs conv l/dc: dcsFromS /cleanLine.
+    immu u64/n len /cs.
+    let option/u64/colonIdx option/u64:none.
+    let u64/i u64:0.
+    while lt /i /n
+        if eq get /cs /i } option/dc:some dc:u3a
+            set /colonIdx option/u64:some /i.
+            break.
+        set /i wrapAdd /i u64:1.
+    immu u64/cpos
+        match /colonIdx
+            case some u64/p: /p.
+            case none: return option/tup: s l/s }:none.
+    immu s/hdr
+        match slice /cs u64:0 wrapAdd /cpos u64:1
+            case some l/dc/hs: sFromDcs conv dcs: /hs.
+            case none: return option/tup: s l/s }:none.
+    immu s/body
+        match slice /cs wrapAdd /cpos u64:1 } wrapSub /n u64:1
+            case some l/dc/bs: sFromDcs conv dcs: /bs.
+            case none: return option/tup: s l/s }:none.
+    immu l/s/words explode " " /body.
+    let buf/s/items bufNew s: u64:8.
+    let s/curItem "".
+    let u64/depth u64:0.
+    foreach s/w: /words
+        if gt byteLen /w } u64:0
+            set /curItem
+                if eq /curItem "" } /w cat /curItem " " /w.
+            if and gt byteLen /w } u64:1 } sEndsWith /w ":"
+                set /depth wrapAdd /depth u64:1.
+            if sStartsWith /w "}"
+                if eq /depth u64:0 } return option/tup: s l/s }:none.
+                set /depth wrapSub /depth u64:1.
+            if eq /depth u64:0
+                bufPush /items /curItem.
+                set /curItem "".
+    immu l/s/frozen bufFreeze /items.
+    if or ne /depth u64:0 } eq len /frozen } u64:0
+        return option/tup: s l/s }:none.
+    option/tup: s l/s }:some tupNew: /hdr /frozen }.
+
+: Applies ordered `(oneBasedLine, entityId)` `: @dc l<id>` insertions
+: to `original`, preserving indentation on member lines and splitting
+: inline `struct`/`enum` declarations when member IDs are inserted ->
+: `(ok, updatedSource, errMsg)`.
+pub v/tup: b s s }/applyLineDcInsertions s/original
+        l/tup: u64 u128 }/insertions
+    if eq len /insertions } u64:0
+        return tupNew: true /original "" }.
+    immu l/s/lines explode "/n" /original.
+    immu u64/nLines len /lines.
+    foreach tup: u64 u128 }/ins: /insertions
+        immu u64/ln field /ins u32:0.
+        if or lt /ln u64:1 } gt /ln /nLines
+            return
+                tupNew:
+                    false ""
+                    cat
+                        "Invalid declaration line "
+                        u64ToDecS /ln
+                        " (file has "
+                        u64ToDecS /nLines
+                        " lines)"
+                }.
+    let buf/s/out
+        bufNew s: wrapAdd /nLines wrapMul len /insertions } u64:2.
+    let u64/idx u64:0.
+    while lt /idx /nLines
+        immu u64/oneBased wrapAdd /idx u64:1.
+        immu s/rawLine
+            : Reason for fallback: idx < nLines checked by loop guard.
+            unwrapOr get /lines /idx } "".
+        let buf/u128/ebuf bufNew u128: u64:4.
+        foreach tup: u64 u128 }/ins: /insertions
+            if eq field /ins u32:0 } /oneBased
+                bufPush /ebuf field /ins u32:1.
+        immu l/u128/eids bufFreeze /ebuf.
+        immu u64/m len /eids.
+        if eq /m u64:0
+            bufPush /out /rawLine.
+        else
+            immu tup: s b }/cr stripTrailingCr /rawLine.
+            immu s/clean field /cr u32:0.
+            immu s/nl if field /cr u32:1 } "/r/n" "/n".
+            immu s/crTail if field /cr u32:1 } "/r" "".
+            immu b/hasPriorDc precedingCommentsHaveDc /lines /idx.
+            let b/handledSplit false.
+            match trySplitInlineTypeDeclLine /clean
+                case none: nop.
+                case some tup: s l/s }/sp:
+                    immu s/hdr field /sp u32:0.
+                    immu l/s/items field /sp u32:1.
+                    immu u64/k len /items.
+                    if and /hasPriorDc eq /m /k
+                        bufPush /out cat /hdr /nl.
+                        let u64/j u64:0.
+                        while lt /j /k
+                            immu u128/feid
+                                : Reason for fallback: j < k == m.
+                                unwrapOr get /eids /j } u128:0.
+                            immu s/fitem
+                                : Reason for fallback: j < k.
+                                unwrapOr get /items /j } "".
+                            bufPush /out
+                                cat
+                                    "    : @@dc l"
+                                    nonNegIntToDecS conv int: /feid
+                                    /nl
+                                    "    "
+                                    /fitem
+                                    ".".
+                            if lt wrapAdd /j u64:1 } /k
+                                bufPush /out /nl.
+                            else
+                                bufPush /out /crTail.
+                            set /j wrapAdd /j u64:1.
+                        set /handledSplit true.
+                    elif
+                        and
+                            not /hasPriorDc
+                            eq /m wrapAdd /k u64:1
+                        immu u128/heid
+                            : Reason for fallback: m == k + 1 >= 2.
+                            unwrapOr get /eids u64:0 } u128:0.
+                        bufPush /out
+                            cat
+                                ": @@dc l"
+                                nonNegIntToDecS conv int: /heid
+                                /nl
+                                /hdr
+                                /nl.
+                        let u64/j u64:0.
+                        while lt /j /k
+                            immu u128/feid
+                                : Reason for fallback: j + 1 < m.
+                                unwrapOr
+                                    get /eids wrapAdd /j u64:1
+                                    u128:0.
+                            immu s/fitem
+                                : Reason for fallback: j < k.
+                                unwrapOr get /items /j } "".
+                            bufPush /out
+                                cat
+                                    "    : @@dc l"
+                                    nonNegIntToDecS conv int: /feid
+                                    /nl
+                                    "    "
+                                    /fitem
+                                    ".".
+                            if lt wrapAdd /j u64:1 } /k
+                                bufPush /out /nl.
+                            else
+                                bufPush /out /crTail.
+                            set /j wrapAdd /j u64:1.
+                        set /handledSplit true.
+            if not /handledSplit
+                immu s/ind leadingSpacesOf /clean.
+                foreach u128/eid: /eids
+                    bufPush /out
+                        cat /ind
+                            ": @@dc l"
+                            nonNegIntToDecS conv int: /eid
+                            /nl.
+                bufPush /out /rawLine.
+        if lt wrapAdd /idx u64:1 } /nLines } bufPush /out "/n".
+        set /idx wrapAdd /idx u64:1.
+    tupNew: true implode "" bufFreeze /out } "" }.

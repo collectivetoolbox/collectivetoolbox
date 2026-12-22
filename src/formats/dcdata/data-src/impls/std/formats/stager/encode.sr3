@@ -645,11 +645,15 @@ v/result/option/l/dc/tryEncodeStageRExprTokens srExpr/expr u8/k
         bufPush /chunks l/dc: /dcBeginNamedStructValue }.
         bufPush /chunks encodeSymTargetTokens? field /expr sym:.
         foreach srFieldInit/fi: /fields
+            immu l/dc/fSelToks
+                match field /fi fieldDc:
+                    case some dc/fd: tokAtomDc /fd.
+                    case none: encodeIdentTokens? field /fi name:.
             bufPush /chunks
                 joinTokenChunks
                     l/l/dc:
                         l/dc: /dcNamedStructFieldInit }
-                        encodeIdentTokens? field /fi name:
+                        /fSelToks
                         encodeSrExprTokens? field /fi val:
                     }.
         bufPush /chunks l/dc: /dcEndNamedStructValue }.
@@ -703,6 +707,10 @@ v/result/option/l/dc/tryEncodeStageRExprTokens srExpr/expr u8/k
                         }.
     if eq /k /ekNamedField
         immu srExpr/base okOr? get /args u64:0 } error:parseFailure.
+        immu l/dc/fSelToks
+            match field /expr optDc:
+                case some dc/fd: tokAtomDc /fd.
+                case none: encodeIdentTokens? field /expr strVal:.
         return
             result/option/l/dc:ok
                 option/l/dc:some
@@ -710,11 +718,15 @@ v/result/option/l/dc/tryEncodeStageRExprTokens srExpr/expr u8/k
                         l/l/dc:
                             l/dc: /dcGetNamedFieldOp }
                             encodeSrExprTokens? /base
-                            encodeIdentTokens? field /expr strVal:
+                            /fSelToks
                         }.
     if eq /k /ekNamedWith
         immu srExpr/base okOr? get /args u64:0 } error:parseFailure.
         immu srExpr/val okOr? get /args u64:1 } error:parseFailure.
+        immu l/dc/fSelToks
+            match field /expr optDc:
+                case some dc/fd: tokAtomDc /fd.
+                case none: encodeIdentTokens? field /expr strVal:.
         return
             result/option/l/dc:ok
                 option/l/dc:some
@@ -722,7 +734,7 @@ v/result/option/l/dc/tryEncodeStageRExprTokens srExpr/expr u8/k
                         l/l/dc:
                             l/dc: /dcWithNamedFieldOp }
                             encodeSrExprTokens? /base
-                            encodeIdentTokens? field /expr strVal:
+                            /fSelToks
                             encodeSrExprTokens? /val
                         }.
     if eq /k /ekWrapNominal
@@ -1180,6 +1192,18 @@ v/result/l/dc/encodeTopDeclItemTokens srTopDecl/item
             bufPush /chunks encodeOptAtomDc field /s dcId:.
             bufPush /chunks encodeOptDeclIdentTokens? field /s name:.
             foreach srFieldDecl/fd: /fields
+                immu l/dc/fNameToks
+                    match field /fd dcId:
+                        case some dc/fdDc:
+                            if eq field /fd name: } ""
+                                tokAtomDc /fdDc.
+                            else
+                                concat
+                                    tokAtomDc /fdDc
+                                    encodeIdentTokens?
+                                        field /fd name:.
+                        case none:
+                            encodeIdentTokens? field /fd name:.
                 bufPush /chunks
                     joinTokenChunks
                         l/l/dc:
@@ -1187,7 +1211,7 @@ v/result/l/dc/encodeTopDeclItemTokens srTopDecl/item
                                 field /fd commentsBefore:
                             l/dc: /dcNamedStructFieldDecl }
                             encodeSrTypeDcTokens? field /fd ty:
-                            encodeIdentTokens? field /fd name:
+                            /fNameToks
                         }.
             bufPush /chunks l/dc: /dcEndNamedStructDecl }.
             result/l/dc:ok joinTokenChunks bufFreeze /chunks.

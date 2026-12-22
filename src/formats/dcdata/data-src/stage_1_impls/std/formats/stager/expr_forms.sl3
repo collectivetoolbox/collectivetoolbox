@@ -378,21 +378,35 @@ v/srParseStep/stepStructNewLoop l/lexTok/tokens srState/cur0
                         fmtSpan field /nt u32:5 } field /nt u32:6
                     }.
     immu l/u8/fname field /fss u32:1.
-    immu l/u8/fErr
-        checkValidIdent /fname
-            field /nt u32:5
-            field /nt u32:6
-            b"named struct field".
-    if gt len /fErr } u64:0
-        return
-            srStepDone false
-                l/dcVal: }
-                with with /cur u32:0 /fp } u32:5 /savedStops
-                /fErr.
+    immu tup: b l/u8 }/fdcp stripPrefixBytes /fname b"dc//".
+    let l/dcVal/fSelToks l/dcVal: }.
+    if field /fdcp u32:0
+        immu tup: b dcVal l/u8 }/fsh
+            parseDcShorthand field /fdcp u32:1.
+        if not field /fsh u32:0
+            return
+                srStepDone false
+                    l/dcVal: }
+                    with with /cur u32:0 /fp } u32:5 /savedStops
+                    field /fsh u32:2.
+        set /fSelToks tokAtomDc field /fsh u32:1.
+    else
+        immu l/u8/fErr
+            checkValidIdent /fname
+                field /nt u32:5
+                field /nt u32:6
+                b"named struct field".
+        if gt len /fErr } u64:0
+            return
+                srStepDone false
+                    l/dcVal: }
+                    with with /cur u32:0 /fp } u32:5 /savedStops
+                    /fErr.
+        set /fSelToks tokIdent /fname.
     immu l/dcVal/nextFToks
         concat
             concat /fToks l/dcVal: /dcNamedStructFieldInit }
-            tokIdent /fname.
+            /fSelToks.
     srStepNeedExpr
         with /cur u32:0 add /fp u64:1
         /enclosingIsVoid

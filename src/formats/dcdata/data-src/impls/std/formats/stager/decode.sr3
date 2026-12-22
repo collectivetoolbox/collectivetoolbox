@@ -25,8 +25,8 @@
 ns std/formats/stager/decode.
 use std/dctf: dcShortId }.
 use std/dc:
-    dcAssignSet dcBeginCodeBlock dcBeginEnumDecl dcBeginLiteral
-    dcBeginMatch dcBeginModule dcBeginNamedStructDecl
+    dcAssignSet dcBeginCodeBlock dcBeginEnumDecl dcBeginIdentifier
+    dcBeginLiteral dcBeginMatch dcBeginModule dcBeginNamedStructDecl
     dcBeginNamedStructValue dcBeginNumber dcBeginPositionalStructDecl
     dcBeginPositionalStructValue dcBeginRoutine dcBeginRoutineCall
     dcBeginRoutineDecl dcBeginStagelList dcBeginStagerModule
@@ -469,12 +469,18 @@ v/result/option/exprStep/tryReadStageRExpr l/dc/tokens u64/pos u32/sid
                     expectShortSid? /tokens
                         /cur
                         dcShortId /dcNamedStructFieldInit.
-                immu strStep/fns readIdentS? /tokens /cur.
+                immu symStep/fns readSymTarget? /tokens /cur.
+                let s/fnm "".
+                let option/dc/fdc option/dc:none.
+                match field /fns val:
+                    case ident s/id: set /fnm /id.
+                    case dcId dc/d: set /fdc option/dc:some /d.
                 immu exprStep/fvs
                     readSrExpr? /tokens field /fns nextPos: } /line.
                 bufPush /inits
                     structNew srFieldInit:
-                        name: field /fns val:
+                        name: /fnm
+                        fieldDc: /fdc
                         val: field /fvs val:
                         span: /fsp
                     }.
@@ -584,7 +590,12 @@ v/result/option/exprStep/tryReadStageRExpr l/dc/tokens u64/pos u32/sid
                     }.
     if eq /sid dcShortId /dcGetNamedFieldOp
         immu exprStep/bs readSrExpr? /tokens /next /line.
-        immu strStep/fs readIdentS? /tokens field /bs nextPos:.
+        immu symStep/fs readSymTarget? /tokens field /bs nextPos:.
+        let s/fnm "".
+        let option/dc/fdc option/dc:none.
+        match field /fs val:
+            case ident s/id: set /fnm /id.
+            case dcId dc/d: set /fdc option/dc:some /d.
         immu srExpr/base mkBaseExpr /ekNamedField /sp.
         return
             result/option/exprStep:ok
@@ -592,17 +603,25 @@ v/result/option/exprStep/tryReadStageRExpr l/dc/tokens u64/pos u32/sid
                     structNew exprStep:
                         val:
                             with
-                                with /base args:
-                                    l/srExpr:
-                                        field /bs val:
-                                    }
-                                strVal:
-                                field /fs val:
+                                with
+                                    with /base args:
+                                        l/srExpr:
+                                            field /bs val:
+                                        }
+                                    strVal:
+                                    /fnm
+                                optDc:
+                                /fdc
                         nextPos: field /fs nextPos:
                     }.
     if eq /sid dcShortId /dcWithNamedFieldOp
         immu exprStep/bs readSrExpr? /tokens /next /line.
-        immu strStep/fs readIdentS? /tokens field /bs nextPos:.
+        immu symStep/fs readSymTarget? /tokens field /bs nextPos:.
+        let s/fnm "".
+        let option/dc/fdc option/dc:none.
+        match field /fs val:
+            case ident s/id: set /fnm /id.
+            case dcId dc/d: set /fdc option/dc:some /d.
         immu exprStep/vs
             readSrExpr? /tokens field /fs nextPos: } /line.
         immu srExpr/base mkBaseExpr /ekNamedWith /sp.
@@ -612,13 +631,16 @@ v/result/option/exprStep/tryReadStageRExpr l/dc/tokens u64/pos u32/sid
                     structNew exprStep:
                         val:
                             with
-                                with /base args:
-                                    l/srExpr:
-                                        field /bs val:
-                                        field /vs val:
-                                    }
-                                strVal:
-                                field /fs val:
+                                with
+                                    with /base args:
+                                        l/srExpr:
+                                            field /bs val:
+                                            field /vs val:
+                                        }
+                                    strVal:
+                                    /fnm
+                                optDc:
+                                /fdc
                         nextPos: field /vs nextPos:
                     }.
     if
@@ -1453,16 +1475,36 @@ pub v/result/topDeclStep/readSrTopDecl l/dc/tokens u64/pos u64/line
                         /cur
                         dcShortId /dcNamedStructFieldDecl.
                 immu typeStep/fts readSrType? /tokens /cur.
-                immu strStep/fns
-                    readIdentS? /tokens field /fts nextPos:.
+                let u64/afterF field /fts nextPos:.
+                let option/dc/fdc option/dc:none.
+                let s/fnm "".
+                if
+                    eq
+                        shortSidAt /tokens /afterF
+                        dcShortId /dcBeginIdentifier
+                    immu strStep/fns readIdentS? /tokens /afterF.
+                    set /fnm field /fns val:.
+                    set /afterF field /fns nextPos:.
+                else
+                    immu dcStep/fds readAtomDc? /tokens /afterF.
+                    set /fdc option/dc:some field /fds val:.
+                    set /afterF field /fds nextPos:.
+                    if
+                        eq
+                            shortSidAt /tokens /afterF
+                            dcShortId /dcBeginIdentifier
+                        immu strStep/fns readIdentS? /tokens /afterF.
+                        set /fnm field /fns val:.
+                        set /afterF field /fns nextPos:.
                 bufPush /fields
                     structNew srFieldDecl:
                         ty: field /fts val:
-                        name: field /fns val:
+                        dcId: /fdc
+                        name: /fnm
                         commentsBefore: field /fcs val:
                         span: /fsp
                     }.
-                set /cur field /fns nextPos:.
+                set /cur /afterF.
         immu l/srFieldDecl/flist bufFreeze /fields.
         if or not /closed } eq len /flist } u64:0
             return result/topDeclStep:err error:parseFailure.

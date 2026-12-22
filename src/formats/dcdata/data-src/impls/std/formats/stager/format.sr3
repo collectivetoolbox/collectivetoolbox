@@ -342,11 +342,14 @@ v/result/s/formatPreparedTopDecl srTopDecl/item
                     "struct "
                     nonEmptyDeclName field /s name:
                     ":".
-            let b/hasFieldComments false.
+            let b/hasFieldMeta isSome field /s dcId:.
             foreach srFieldDecl/fd: field /s fields:
-                if gt len field /fd commentsBefore: } } u64:0
-                    set /hasFieldComments true.
-            if and field /s inlineBody: } not /hasFieldComments
+                if
+                    or
+                        gt len field /fd commentsBefore: } } u64:0
+                        isSome field /fd dcId:
+                    set /hasFieldMeta true.
+            if and field /s inlineBody: } not /hasFieldMeta
                 let buf/s/tp
                     bufNew s: wrapAdd len field /s fields: } } u64:2.
                 foreach srFieldDecl/fd: field /s fields:
@@ -355,7 +358,7 @@ v/result/s/formatPreparedTopDecl srTopDecl/item
                             " "
                             formatSrType field /fd ty:
                             "//"
-                            field /fd name:.
+                            nonEmptyDeclName field /fd name:.
                 bufPush /tp ".".
                 immu s/inlineTail implode "" bufFreeze /tp.
                 if
@@ -369,12 +372,30 @@ v/result/s/formatPreparedTopDecl srTopDecl/item
             foreach srFieldDecl/fd: field /s fields:
                 foreach srComment/c: field /fd commentsBefore:
                     bufPush /lines formatCommentLine u64:4 /c.
+                match field /fd dcId:
+                    case some dc/fdDc:
+                        bufPush /lines
+                            cat
+                                "    : @@dc "
+                                formatDcShorthand /fdDc
+                                "/n".
+                    case none: nop.
+                immu s/fnm
+                    if eq field /fd name: } ""
+                        match field /fd dcId:
+                            case some dc/fdDc:
+                                cat
+                                    "__field_"
+                                    formatDcShorthand /fdDc.
+                            case none: "__field".
+                    else
+                        field /fd name:.
                 bufPush /lines
                     cat
                         "    "
                         formatSrType field /fd ty:
                         "//"
-                        field /fd name:
+                        /fnm
                         "./n".
             result/s:ok implode "" bufFreeze /lines.
         case enumDecl srEnumDecl/e:

@@ -1069,13 +1069,13 @@ fn scan_unassigned_via_bridge(
 
 fn insert_dc_directives_into_source(
     original: &str,
-    insertions_one_based_line_to_id: &BTreeMap<usize, u128>,
+    insertions_one_based_line_to_id: &[(usize, u128)],
 ) -> Result<String> {
     if insertions_one_based_line_to_id.is_empty() {
         return Ok(original.to_owned());
     }
     let mut ins_vec = Vec::with_capacity(insertions_one_based_line_to_id.len());
-    for (&ln, &eid) in insertions_one_based_line_to_id {
+    for &(ln, eid) in insertions_one_based_line_to_id {
         let ln_u64 = u64::try_from(ln).context("Line number exceeds u64")?;
         ins_vec.push((ln_u64, std::sync::Arc::from(eid.to_string().into_bytes())));
     }

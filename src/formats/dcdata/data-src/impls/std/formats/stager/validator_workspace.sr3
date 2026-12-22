@@ -31,8 +31,8 @@ use std/formats/stagel/parser: tryParseSl3ToDcVals }.
 use std/formats/stager/parser: tryParseSr3WithDeclLines }.
 use std/formats/stager/ast:
     srComment srSpan srCanonTypeKey srTypeRef srTypeKind srType
-    srIntLit srParam srFieldInit srMatchArm srBlockItem srTestCase
-    srTestBlock srAnonRoutine srRoutineDecl srPosStructDecl
+    srIntLit srParam srFieldDecl srFieldInit srMatchArm srBlockItem
+    srTestCase srTestBlock srAnonRoutine srRoutineDecl srPosStructDecl
     srNamedStructDecl srBrandDecl srEnumDecl srTopValueDecl srUseDecl
     srTopDecl srModule srExpr ekBool ekInt ekBytes ekDctsString
     ekDcLit ekErrorTag ekList ekTupleNew ekStructNew ekNamedStructNew
@@ -60,7 +60,7 @@ use std/formats/stager/validator_reg:
 use std/formats/stager/validator_decls:
     srValCandEntry srRoutineCandEntry srDcValEntry srDcRoutineEntry
     srNsExportsEntry srResolvedCallSite srResolvedValSite
-    srResolvedEnumSite srModuleSymReg vSymRegRes
+    srResolvedEnumSite srResolvedFieldSite srModuleSymReg vSymRegRes
     lowerModuleInlineCalls lookupNsExports rebuildModuleSymRegIndexes
     seedRegFromExports
 }.
@@ -94,6 +94,7 @@ pub struct srValidatedModule:
     l/srResolvedCallSite/resolvedCalls.
     l/srResolvedValSite/resolvedValues.
     l/srResolvedEnumSite/resolvedEnums.
+    l/srResolvedFieldSite/resolvedFields.
     l/srSpan/errorMatchSpans.
     srNsExports/exports.
 
@@ -202,9 +203,29 @@ pub v/srModule/applyDeclLinesToModule srModule/module l/u64/declLines
                         case some u64/v: /v.
                         case none: field field /d span: } line:.
                 set /li wrapAdd /li u64:1.
+                let buf/srFieldDecl/fbuf
+                    bufNew srFieldDecl: len field /d fields:.
+                let b/allSameLine true.
+                foreach srFieldDecl/fd: field /d fields:
+                    immu u64/fln
+                        match get /declLines /li
+                            case some u64/fv: /fv.
+                            case none: /ln.
+                    set /li wrapAdd /li u64:1.
+                    if ne /fln /ln } set /allSameLine false.
+                    bufPush /fbuf
+                        with /fd span:
+                            with field /fd span: } line: /fln.
                 bufPush /out
                     srTopDecl:namedStruct
-                        with /d span: with field /d span: } line: /ln.
+                        with
+                            with
+                                with /d span:
+                                    with field /d span: } line: /ln
+                                fields:
+                                bufFreeze /fbuf
+                            inlineBody:
+                            /allSameLine.
             case enumDecl srEnumDecl/d:
                 immu u64/ln
                     match get /declLines /li
@@ -428,6 +449,7 @@ pub v/vValidatedModRes/validateModuleWithRegistry srModule/rawModule
             resolvedCalls: field /vstDone resolvedCalls:
             resolvedValues: field /vstDone resolvedValues:
             resolvedEnums: field /vstDone resolvedEnums:
+            resolvedFields: field /vstDone resolvedFields:
             errorMatchSpans: field /vstDone errorMatchSpans:
             exports: field /freg exports:
         }.

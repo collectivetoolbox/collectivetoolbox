@@ -532,7 +532,7 @@ v/void/lowerNamedStructNewExpr buf/dcVal/out compEnv/env
     let u64/si u64:0.
     while lt /si /m
         immu fieldInit/fi get /inits /si.
-        immu u64/declIdx resolveNamedFieldIndex /nd field /fi u32:0.
+        immu u64/declIdx resolveNamedFieldIndex /nd field /fi u32:2.
         immu rType/fty field get /declFields /declIdx } u32:1.
         immu rType/ety
             inferExprType /env /mScope /fctx field /fi u32:1.
@@ -1572,7 +1572,7 @@ v/void/lowerExprBuf buf/dcVal/out compEnv/env modScope/mScope
         if ne field /bt u32:0 } u8:22 } fault.
         immu namedStructDef/nd
             get field /env u32:4 } conv u64: field /bt u32:1.
-        immu u64/fIdx resolveNamedFieldIndex /nd field /node u32:3.
+        immu u64/fIdx resolveNamedFieldIndex /nd field /node u32:5.
         bufPush /out /dcGetPositionalFieldOp.
         lowerExprBuf /out
             /env
@@ -1606,7 +1606,7 @@ v/void/lowerExprBuf buf/dcVal/out compEnv/env modScope/mScope
         if ne field /bt u32:0 } u8:22 } fault.
         immu namedStructDef/nd
             get field /env u32:4 } conv u64: field /bt u32:1.
-        immu u64/fIdx resolveNamedFieldIndex /nd field /node u32:3.
+        immu u64/fIdx resolveNamedFieldIndex /nd field /node u32:5.
         bufPush /out /dcWithPositionalFieldOp.
         lowerExprBuf /out
             /env

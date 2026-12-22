@@ -49,10 +49,10 @@ use std/u128: u128Val u128New le as u128Le }.
 use std/bigint: bigInt intFromBase64Digits }.
 use std/stager3_to_stagel3/types:
     brandDef compEnv enumDef enumVarDef exprNode fieldInit fnCtx
-    formatTemp localVar modScope namedFieldDef namedStructDef
-    nestedSig paramDecl primType rType rawRoutine rawType routDef
-    srEmitState symRef synthImport tokBool tokOptAtomPair tokSymTarget
-    useItem
+    formatTemp localVar modScope namedFieldDef namedFieldMatchesSym
+    namedStructDef nestedSig paramDecl primType rType rawRoutine
+    rawType routDef srEmitState symRef synthImport tokBool
+    tokOptAtomPair tokSymTarget useItem
 }.
 use std/stager3_to_stagel3/parse_mod:
     findOrAddSynthImport emitTypeDefSym emitStdDc recordCrossDcImport
@@ -804,15 +804,14 @@ v/void/lowerUnaryOpBuf buf/dcVal/out compEnv/env modScope/mScope
         return.
     fault.
 
-: Resolves a field name on a `namedStructDef` to its `0`-based
-: declaration
-: index.
+: Resolves a field selector `fsym` on a `namedStructDef` to its
+: `0`-based declaration index.
 : @dc l8589983107
-pub v/u64/resolveNamedFieldIndex namedStructDef/nd l/u8/fname
+pub v/u64/resolveNamedFieldIndex namedStructDef/nd symRef/fsym
     immu l/namedFieldDef/nfs field /nd u32:4.
     let u64/i u64:0.
     while lt /i len /nfs
-        if eq field get /nfs /i } u32:0 } /fname } return /i.
+        if namedFieldMatchesSym get /nfs /i } /fsym } return /i.
         set /i add /i u64:1.
     fault.
 
@@ -1203,27 +1202,28 @@ pub v/tup: u32 namedStructDef b l/u64 }/prepareNamedStructPerm
     immu l/fieldInit/inits field /node u32:8.
     immu u64/m len /declFields.
     if ne len /inits } /m } fault.
+    immu buf/u64/initDeclBuf bufNew u64: /m.
     let u64/ii u64:0.
     while lt /ii /m
+        immu u64/dIdx
+            resolveNamedFieldIndex /nd
+                field get /inits /ii } u32:2.
         let u64/ij u64:0.
         while lt /ij /ii
-            if
-                eq
-                    field get /inits /ij } u32:0
-                    field get /inits /ii } u32:0
-                fault.
+            if eq get /initDeclBuf /ij } /dIdx } fault.
             set /ij add /ij u64:1.
+        bufPush /initDeclBuf /dIdx.
         set /ii add /ii u64:1.
+    immu l/u64/initDecls bufFreeze /initDeclBuf.
     immu buf/u64/permBuf bufNew u64: /m.
     let b/inOrder true.
     let u64/di u64:0.
     while lt /di /m
-        immu l/u8/dfName field get /declFields /di } u32:0.
         let b/found false.
         let u64/foundIdx u64:0.
         let u64/si u64:0.
         while lt /si /m
-            if eq field get /inits /si } u32:0 } /dfName
+            if eq get /initDecls /si } /di
                 set /found true.
                 set /foundIdx /si.
             set /si add /si u64:1.

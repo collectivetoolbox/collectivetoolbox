@@ -1233,13 +1233,15 @@ v/tup: exprNode u64 }/readStageROpOrNominalExpr l/dcVal/tokens u32/sid
                     expectShort /tokens
                         /cur
                         dcShortId /dcNamedStructFieldInit.
-                immu tup: l/u8 u64 }/fnr mustReadIdent /tokens /cur.
+                immu tup: symRef u64 }/fnr readSymRef /tokens /cur.
+                immu symRef/fsym field /fnr u32:0.
                 immu tup: exprNode u64 }/fvr
                     readStageRExpr /tokens field /fnr u32:1.
                 bufPush /inits
                     structNew fieldInit:
-                        field /fnr u32:0
+                        field /fsym u32:2
                         field /fvr u32:0
+                        /fsym
                     }.
                 set /cur field /fvr u32:1.
         if eq len /inits } u64:0 } fault.
@@ -1260,15 +1262,16 @@ v/tup: exprNode u64 }/readStageROpOrNominalExpr l/dcVal/tokens u32/sid
             }.
     if eq /sid dcShortId /dcGetNamedFieldOp
         immu tup: exprNode u64 }/br readStageRExpr /tokens /next.
-        immu tup: l/u8 u64 }/fr mustReadIdent /tokens field /br u32:1.
+        immu tup: symRef u64 }/fr readSymRef /tokens field /br u32:1.
+        immu symRef/fsym field /fr u32:0.
         return
             tupNew:
                 makeExpr u8:30
                     u32:0
                     dcZero
-                    field /fr u32:0
+                    field /fsym u32:2
                     l/dcVal: }
-                    emptySym
+                    /fsym
                     l/rawType: }
                     l/exprNode: field /br u32:0 } }
                     l/fieldInit: }
@@ -1278,7 +1281,8 @@ v/tup: exprNode u64 }/readStageROpOrNominalExpr l/dcVal/tokens u32/sid
             }.
     if eq /sid dcShortId /dcWithNamedFieldOp
         immu tup: exprNode u64 }/br readStageRExpr /tokens /next.
-        immu tup: l/u8 u64 }/fr mustReadIdent /tokens field /br u32:1.
+        immu tup: symRef u64 }/fr readSymRef /tokens field /br u32:1.
+        immu symRef/fsym field /fr u32:0.
         immu tup: exprNode u64 }/vr
             readStageRExpr /tokens field /fr u32:1.
         return
@@ -1286,9 +1290,9 @@ v/tup: exprNode u64 }/readStageROpOrNominalExpr l/dcVal/tokens u32/sid
                 makeExpr u8:31
                     u32:0
                     dcZero
-                    field /fr u32:0
+                    field /fsym u32:2
                     l/dcVal: }
-                    emptySym
+                    /fsym
                     l/rawType: }
                     l/exprNode: field /br u32:0 } field /vr u32:0 } }
                     l/fieldInit: }
@@ -1456,6 +1460,7 @@ v/exprNode/rewriteSelfRefInExpr exprNode/e symRef/selfSym
                 structNew fieldInit:
                     field /fi u32:0
                     rewriteSelfRefInExpr field /fi u32:1 } /selfSym
+                    field /fi u32:2
                 }.
         set /outFields bufFreeze /fb.
     immu l/matchArm/inArms field /e u32:9.

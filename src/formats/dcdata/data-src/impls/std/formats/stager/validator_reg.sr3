@@ -371,7 +371,10 @@ pub v/vSymRegRes/registerAndValidateTypes srModuleSymReg/initReg
                 let buf/srNamedFieldDef/nfs
                     bufNew srNamedFieldDef: len field /ns fields:.
                 foreach srFieldDecl/fd: field /ns fields:
-                    if strSeen /seen field /fd name:
+                    if
+                        and
+                            ne field /fd name: } ""
+                            strSeen /seen field /fd name:
                         set /bodyErr
                             cat
                                 "Duplicate field '"
@@ -380,7 +383,26 @@ pub v/vSymRegRes/registerAndValidateTypes srModuleSymReg/initReg
                                 field /ns name:
                                 "'".
                         break.
-                    set /seen concat /seen l/s: field /fd name: } }.
+                    if ne field /fd name: } ""
+                        set /seen
+                            concat /seen l/s: field /fd name: } }.
+                    match field /fd dcId:
+                        case none: nop.
+                        case some dc/fdc:
+                            match
+                                regBindTopDc /reg
+                                    /fdc
+                                    cat
+                                        field /ns name:
+                                        "."
+                                        field /fd name:
+                                    false
+                                    field /fd span:
+                                case ok srModuleSymReg/nr:
+                                    set /reg /nr.
+                                case err s/e:
+                                    set /bodyErr /e.
+                                    break.
                     match
                         canonicalizeSrType
                             field /fd ty:
@@ -393,6 +415,7 @@ pub v/vSymRegRes/registerAndValidateTypes srModuleSymReg/initReg
                             bufPush /nfs
                                 structNew srNamedFieldDef:
                                     name: field /fd name:
+                                    dcId: field /fd dcId:
                                     ty: /cf
                                     span: field /fd span:
                                 }.

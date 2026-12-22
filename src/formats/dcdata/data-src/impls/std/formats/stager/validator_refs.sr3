@@ -39,8 +39,8 @@ use std/dc:
 use std/dcs: cat }.
 use std/formats/stager/ast:
     srSpan srSymTarget srCanonTypeKey srTypeRef srTypeKind srType
-    mkPrimType mkUnaryType formatSrType unaryKeywordFromSid
-    binaryKeywordFromSid ternaryKeywordFromSid
+    mkPrimType mkUnaryType formatFieldTarget formatSrType
+    unaryKeywordFromSid binaryKeywordFromSid ternaryKeywordFromSid
 }.
 use std/formats/stager/lint: u64ToDecS }.
 use std/formats/stager/validator_types:
@@ -639,15 +639,27 @@ pub v/option/vExprCheckRes/tryCheckLocalBufTarget srModValState/vst
                                 ty: field /rok ty:
                             }.
 
+: Outcome `(ty, fieldDc)` of resolving a StageR 3 named-struct field.
+pub struct srFieldLookupOk: srType/ty option/dc/fieldDc.
+
+: Validation result for a named-struct field lookup.
+pub enum vFieldLookupRes: srFieldLookupOk/ok s/err.
+
 : Validates `field base name:` on a StageR 3 named struct.
 : @dc l8590018106
-pub v/vTypeRes/checkNamedFieldType srModuleSymReg/reg srType/baseTy
-        s/fieldName srSpan/span
+pub v/vFieldLookupRes/checkNamedFieldType srModuleSymReg/reg
+        srType/baseTy s/fieldName option/dc/fieldDcOpt srSpan/span
     if not field /reg isStageR:
         return
-            vTypeRes:err "StageR named 'field' forbidden in StageL".
+            vFieldLookupRes:err
+                "StageR named 'field' forbidden in StageL".
     if eq /baseTy mkPrimType srTypeKind:primNever
-        return vTypeRes:ok /baseTy.
+        return
+            vFieldLookupRes:ok
+                structNew srFieldLookupOk:
+                    ty: /baseTy
+                    fieldDc: option/dc:none
+                }.
     immu srCanonTypeKey/ck
         match field /baseTy kind:
             case structRef srTypeRef/tr:
@@ -655,7 +667,7 @@ pub v/vTypeRes/checkNamedFieldType srModuleSymReg/reg srType/baseTy
                     case canon srCanonTypeKey/k: /k.
                     else
                         return
-                            vTypeRes:err
+                            vFieldLookupRes:err
                                 cat
                                     concat
                                         "Named 'field' re"
@@ -665,7 +677,7 @@ pub v/vTypeRes/checkNamedFieldType srModuleSymReg/reg srType/baseTy
                                     formatSpan /span.
             else
                 return
-                    vTypeRes:err
+                    vFieldLookupRes:err
                         cat
                             concat
                                 "Named 'field' requires a"
@@ -676,26 +688,39 @@ pub v/vTypeRes/checkNamedFieldType srModuleSymReg/reg srType/baseTy
     match findNamedStructDef field /reg namedStructs: } /ck
         case some srNamedStructDef/nsd:
             foreach srNamedFieldDef/nf: field /nsd fields:
-                if eq field /nf name: } /fieldName
-                    return vTypeRes:ok field /nf ty:.
-            vTypeRes:err
+                immu b/matched
+                    match /fieldDcOpt
+                        case some dc/td:
+                            eq field /nf dcId: } option/dc:some /td.
+                        case none:
+                            and
+                                ne /fieldName ""
+                                eq field /nf name: } /fieldName.
+                if /matched
+                    return
+                        vFieldLookupRes:ok
+                            structNew srFieldLookupOk:
+                                ty: field /nf ty:
+                                fieldDc: field /nf dcId:
+                            }.
+            vFieldLookupRes:err
                 cat
                     "Unknown field '"
-                    /fieldName
+                    formatFieldTarget /fieldName /fieldDcOpt
                     "' on struct '"
                     field /ck name:
                     "' at "
                     formatSpan /span.
         case none:
             if isSome findPosStructDef field /reg structDefs: } /ck
-                vTypeRes:err
+                vFieldLookupRes:err
                     cat
                         "Imported Stage 1 positional struct '"
                         field /ck name:
                         "' is opaque in StageR 3 at "
                         formatSpan /span.
             else
-                vTypeRes:err
+                vFieldLookupRes:err
                     cat
                         "Unknown struct '"
                         field /ck name:
@@ -704,20 +729,32 @@ pub v/vTypeRes/checkNamedFieldType srModuleSymReg/reg srType/baseTy
 
 : Validates `with base name: val` on a StageR 3 named struct.
 : @dc l8590018107
-pub v/vTypeRes/checkNamedWithType srModuleSymReg/reg srType/baseTy
-        s/fieldName srType/valTy srSpan/span
-    immu srType/expected
-        match checkNamedFieldType /reg /baseTy /fieldName /span
-            case ok srType/t: /t.
-            case err s/e: return vTypeRes:err /e.
+pub v/vFieldLookupRes/checkNamedWithType srModuleSymReg/reg
+        srType/baseTy s/fieldName option/dc/fieldDcOpt srType/valTy
+        srSpan/span
+    immu srFieldLookupOk/flk
+        match
+            checkNamedFieldType /reg
+                /baseTy
+                /fieldName
+                /fieldDcOpt
+                /span
+            case ok srFieldLookupOk/fo: /fo.
+            case err s/e: return vFieldLookupRes:err /e.
     if eq /baseTy mkPrimType srTypeKind:primNever
-        return vTypeRes:ok /baseTy.
+        return
+            vFieldLookupRes:ok
+                structNew srFieldLookupOk:
+                    ty: /baseTy
+                    fieldDc: option/dc:none
+                }.
+    immu srType/expected field /flk ty:.
     if not typesCompatible /valTy /expected
         return
-            vTypeRes:err
+            vFieldLookupRes:err
                 cat
                     "Field '"
-                    /fieldName
+                    formatFieldTarget /fieldName /fieldDcOpt
                     "' in 'with' at "
                     formatSpan /span
                     " has type '"
@@ -725,10 +762,16 @@ pub v/vTypeRes/checkNamedWithType srModuleSymReg/reg srType/baseTy
                     "', expected '"
                     formatSrType /expected
                     "'".
-    if eq /valTy mkPrimType srTypeKind:primNever
-        vTypeRes:ok mkPrimType srTypeKind:primNever.
-    else
-        vTypeRes:ok /baseTy.
+    immu srType/outTy
+        if eq /valTy mkPrimType srTypeKind:primNever
+            mkPrimType srTypeKind:primNever.
+        else
+            /baseTy.
+    vFieldLookupRes:ok
+        structNew srFieldLookupOk:
+            ty: /outTy
+            fieldDc: field /flk fieldDc:
+        }.
 
 : Resolves a `structNew` named-struct target on `reg`.
 : @dc l8590018108

@@ -29,7 +29,7 @@ use std/formats/stager/ast:
     ekEnumVariant ekOptionNone ekOptionSome ekResultOk ekResultErr
     ekField ekNamedField ekWith ekNamedWith ekBufNew ekCall ekConv
     ekBitcast ekWrapNominal ekUnwrapNominal mkPrimType mkUnaryType
-    isEnclosingRoutineTokenDc
+    isEnclosingRoutineTokenDc formatFieldTarget
 }.
 use std/formats/stager/validator_types:
     bufPolicyLocalAllowed bufPolicyDisallowed srPosStructDef
@@ -40,18 +40,18 @@ use std/formats/stager/validator_types:
     checkStagerValueTypeShape typesCompatible sigCheckCallArgTypes
 }.
 use std/formats/stager/validator_decls:
-    srResolvedCallSite srResolvedEnumSite srModuleSymReg regTypeDefs
-    regTypeEnv
+    srResolvedCallSite srResolvedEnumSite srResolvedFieldSite
+    srModuleSymReg regTypeDefs regTypeEnv
 }.
 use std/formats/stager/validator_flow:
     srFlowState srVerbTarget srPendingNestedCall srBodyCtx
-    srModValState srExprCheckOk vExprCheckRes u64ListAddUnique
-    lookupNestedVerb checkAndCanonicalizeType
+    srModValState srExprCheckOk vExprCheckRes u64ListContains
+    u64ListAddUnique lookupNestedVerb checkAndCanonicalizeType
 }.
 use std/formats/stager/validator_refs:
-    isStageLInt stageLBitWidth resolveIdentOverloadCall
-    lookupDcRoutineTarget checkNamedFieldType checkNamedWithType
-    resolveNamedStructTarget checkWrapNominalType
+    srFieldLookupOk vFieldLookupRes isStageLInt stageLBitWidth
+    resolveIdentOverloadCall lookupDcRoutineTarget checkNamedFieldType
+    checkNamedWithType resolveNamedStructTarget checkWrapNominalType
     checkUnwrapNominalType
 }.
 use std/formats/stager/validator_ops: checkConvType }.
@@ -534,37 +534,67 @@ v/option/vExprCheckRes/tryCheckNamedStructOrEnumExpr
         let srModValState/vst /initVst.
         let srFlowState/flow /initFlow.
         let srBodyCtx/ctx /initCtx.
-        let l/s/seenF l/s: }.
+        let l/u64/seenIdxs l/u64: }.
+        let buf/srResolvedFieldSite/fSites
+            bufNew srResolvedFieldSite: len field /expr fields:.
         let u64/fiIdx u64:0.
         foreach srFieldInit/fi: field /expr fields:
             immu s/fn field /fi name:.
-            foreach s/sf: /seenF
-                if eq /sf /fn
-                    return
-                        option/vExprCheckRes:some
-                            vExprCheckRes:err
-                                cat
-                                    "Duplicate field '"
-                                    /fn
-                                    "' in 'structNew' at "
-                                    formatSpan field /fi span:.
-            set /seenF concat /seenF l/s: /fn }.
-            let option/srType/expF option/srType:none.
+            immu option/dc/fdcOpt field /fi fieldDc:.
+            immu s/fDisp formatFieldTarget /fn /fdcOpt.
+            let option/u64/matchedIdx option/u64:none.
+            let option/srNamedFieldDef/matchedDef
+                option/srNamedFieldDef:none.
+            let u64/nfi u64:0.
             foreach srNamedFieldDef/nf: field /nsd fields:
-                if eq field /nf name: } /fn
-                    set /expF option/srType:some field /nf ty:.
-            immu srType/expectedF
-                match /expF
-                    case some srType/t: /t.
+                immu b/isMatch
+                    match /fdcOpt
+                        case some dc/td:
+                            eq field /nf dcId: } option/dc:some /td.
+                        case none:
+                            and ne /fn "" } eq field /nf name: } /fn.
+                if /isMatch
+                    set /matchedIdx option/u64:some /nfi.
+                    set /matchedDef option/srNamedFieldDef:some /nf.
+                set /nfi wrapAdd /nfi u64:1.
+            immu u64/nfIdx
+                match /matchedIdx
+                    case some u64/idx: /idx.
                     case none:
                         return
                             option/vExprCheckRes:some
                                 vExprCheckRes:err
                                     cat
                                         "Unknown field '"
-                                        /fn
+                                        /fDisp
                                         "' in 'structNew' at "
                                         formatSpan field /fi span:.
+            if u64ListContains /seenIdxs /nfIdx
+                return
+                    option/vExprCheckRes:some
+                        vExprCheckRes:err
+                            cat
+                                "Duplicate field '"
+                                /fDisp
+                                "' in 'structNew' at "
+                                formatSpan field /fi span:.
+            set /seenIdxs u64ListAddUnique /seenIdxs /nfIdx.
+            immu srNamedFieldDef/nfDef
+                match /matchedDef
+                    case some srNamedFieldDef/d: /d.
+                    case none:
+                        return
+                            option/vExprCheckRes:some
+                                vExprCheckRes:err "Missing nfDef".
+            immu srType/expectedF field /nfDef ty:.
+            match field /nfDef dcId:
+                case some dc/fdc:
+                    bufPush /fSites
+                        structNew srResolvedFieldSite:
+                            span: field /fi span:
+                            dcId: /fdc
+                        }.
+                case none: nop.
             match get /argOks /fiIdx
                 case none:
                     return
@@ -589,7 +619,7 @@ v/option/vExprCheckRes/tryCheckNamedStructOrEnumExpr
                                 vExprCheckRes:err
                                     cat
                                         "Field '"
-                                        /fn
+                                        /fDisp
                                         concat
                                             "' type mismatch "
                                             concat
@@ -599,7 +629,7 @@ v/option/vExprCheckRes/tryCheckNamedStructOrEnumExpr
                     set /vst field /fok vst:.
                     set /flow field /fok flow:.
                     set /ctx field /fok ctx:.
-        if ne len /seenF } len field /nsd fields:
+        if ne len /seenIdxs } len field /nsd fields:
             return
                 option/vExprCheckRes:some
                     vExprCheckRes:err
@@ -608,6 +638,11 @@ v/option/vExprCheckRes/tryCheckNamedStructOrEnumExpr
                             field /nsd originalName:
                             "' at "
                             formatSpan /sp.
+        immu l/srResolvedFieldSite/newFSites bufFreeze /fSites.
+        if gt len /newFSites } u64:0
+            set /vst
+                with /vst resolvedFields:
+                    concat field /vst resolvedFields: } /newFSites.
         immu srCanonTypeKey/ck
             structNew srCanonTypeKey:
                 namespace: field /nsd namespace:
@@ -1106,15 +1141,35 @@ v/option/vExprCheckRes/tryCheckNamedProjOrCastExpr
                 checkNamedFieldType /reg
                     field /bok ty:
                     field /expr strVal:
+                    field /expr optDc:
                     /sp
                 case err s/e:
                     return
                         option/vExprCheckRes:some
                             vExprCheckRes:err /e.
-                case ok srType/fty:
+                case ok srFieldLookupOk/flk:
+                    let srModValState/nvst field /bok vst:.
+                    match field /flk fieldDc:
+                        case some dc/fdc:
+                            set /nvst
+                                with /nvst resolvedFields:
+                                    concat
+                                        field /nvst resolvedFields:
+                                        l/srResolvedFieldSite:
+                                            structNew
+                                                srResolvedFieldSite:
+                                                span: /sp
+                                                dcId: /fdc
+                                            }
+                                        }.
+                        case none: nop.
                     return
                         option/vExprCheckRes:some
-                            vExprCheckRes:ok with /bok ty: /fty.
+                            vExprCheckRes:ok
+                                with
+                                    with /bok vst: /nvst
+                                    ty:
+                                    field /flk ty:.
         immu srExpr/_valE
             match get field /expr args: } u64:1
                 case some srExpr/e: /e.
@@ -1141,14 +1196,33 @@ v/option/vExprCheckRes/tryCheckNamedProjOrCastExpr
             checkNamedWithType /reg
                 field /bok ty:
                 field /expr strVal:
+                field /expr optDc:
                 field /vok ty:
                 /sp
             case err s/e:
                 return option/vExprCheckRes:some vExprCheckRes:err /e.
-            case ok srType/wty:
+            case ok srFieldLookupOk/flk:
+                let srModValState/nvst field /vok vst:.
+                match field /flk fieldDc:
+                    case some dc/fdc:
+                        set /nvst
+                            with /nvst resolvedFields:
+                                concat
+                                    field /nvst resolvedFields:
+                                    l/srResolvedFieldSite:
+                                        structNew srResolvedFieldSite:
+                                            span: /sp
+                                            dcId: /fdc
+                                        }
+                                    }.
+                    case none: nop.
                 return
                     option/vExprCheckRes:some
-                        vExprCheckRes:ok with /vok ty: /wty.
+                        vExprCheckRes:ok
+                            with
+                                with /vok vst: /nvst
+                                ty:
+                                field /flk ty:.
     if eq /k /ekBufNew
         immu u8/pol
             if /isSr /bufPolicyDisallowed /bufPolicyLocalAllowed.

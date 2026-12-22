@@ -27,6 +27,34 @@ with this program.  If not, see <https://www.gnu.org/licenses/>.
 use crate::utilities::*;
 use super::*;
 
+fn resolve_named_field_idx(
+    sdef: &CanonStructDef,
+    target: &SymRef,
+) -> Result<usize> {
+    match target {
+        SymRef::Dc(fgid) => sdef
+            .fields
+            .iter()
+            .position(|df| df.dc_id == Some(*fgid))
+            .with_context(|| {
+                format!(
+                    "Unknown field Dc l{fgid} on named struct '{}'",
+                    sdef.name
+                )
+            }),
+        SymRef::Ident(fname) => sdef
+            .fields
+            .iter()
+            .position(|df| !df.orig_name.is_empty() && df.orig_name == *fname)
+            .with_context(|| {
+                format!(
+                    "Unknown field '{fname}' on named struct '{}'",
+                    sdef.name
+                )
+            }),
+    }
+}
+
 impl<'a> FnChecker<'a> {
     pub(super) fn alloc_local(&mut self, name: &str, ty: RType, is_mut: bool) -> LocalId {
         let id = LocalId(self.locals.len());
@@ -398,18 +426,16 @@ impl<'a> FnChecker<'a> {
                 // Evaluate in source order into temporary locals if out-of-order,
                 // then assemble in declaration order!
                 let mut in_decl_order = true;
+                let mut seen_decl_idxs = BTreeSet::new();
                 let mut source_checked = Vec::with_capacity(fields.len());
                 for (si, fi) in fields.iter().enumerate() {
-                    let decl_idx = sdef
-                        .fields
-                        .iter()
-                        .position(|df| df.orig_name == fi.name)
-                        .with_context(|| {
-                            format!(
-                                "Unknown field '{}' on named struct '{}'",
-                                fi.name, sdef.name
-                            )
-                        })?;
+                    let decl_idx = resolve_named_field_idx(sdef, &fi.target)?;
+                    ensure!(
+                        seen_decl_idxs.insert(decl_idx),
+                        "Duplicate field initializer {:?} on named struct '{}'",
+                        fi.target,
+                        sdef.name
+                    );
                     if decl_idx != si {
                         in_decl_order = false;
                     }
@@ -422,9 +448,9 @@ impl<'a> FnChecker<'a> {
                     let te = self.check_expr(&fi.value, Some(&fty), false)?;
                     ensure!(
                         rtype_compat(&te.ty, &fty),
-                        "Named struct '{}' field '{}' type mismatch: {:?} vs {:?}",
+                        "Named struct '{}' field {:?} type mismatch: {:?} vs {:?}",
                         sdef.name,
-                        fi.name,
+                        fi.target,
                         te.ty,
                         fty
                     );
@@ -568,23 +594,17 @@ impl<'a> FnChecker<'a> {
                     return Ok(tb);
                 }
                 let RType::NamedStruct(sgid) = tb.ty else {
-                    bail!("Named field '{field}' requires named struct, found {:?}", tb.ty);
+                    bail!(
+                        "Named field {field:?} requires named struct, found {:?}",
+                        tb.ty
+                    );
                 };
                 let sdef = self
                     .env
                     .structs
                     .get(&sgid)
                     .context("Unknown named struct")?;
-                let fidx = sdef
-                    .fields
-                    .iter()
-                    .position(|f| f.orig_name == *field)
-                    .with_context(|| {
-                        format!(
-                            "Unknown field '{field}' on named struct '{}'",
-                            sdef.name
-                        )
-                    })?;
+                let fidx = resolve_named_field_idx(sdef, field)?;
                 let fty = sdef
                     .fields
                     .get(fidx)
@@ -686,20 +706,17 @@ impl<'a> FnChecker<'a> {
                     return Ok(tb);
                 }
                 let RType::NamedStruct(sgid) = tb.ty else {
-                    bail!("Named with '{field}' requires named struct, found {:?}", tb.ty);
+                    bail!(
+                        "Named with {field:?} requires named struct, found {:?}",
+                        tb.ty
+                    );
                 };
                 let sdef = self
                     .env
                     .structs
                     .get(&sgid)
                     .context("Unknown named struct")?;
-                let fidx = sdef
-                    .fields
-                    .iter()
-                    .position(|f| f.orig_name == *field)
-                    .with_context(|| {
-                        format!("Unknown field '{field}' on '{}'", sdef.name)
-                    })?;
+                let fidx = resolve_named_field_idx(sdef, field)?;
                 let slot_ty = sdef
                     .fields
                     .get(fidx)

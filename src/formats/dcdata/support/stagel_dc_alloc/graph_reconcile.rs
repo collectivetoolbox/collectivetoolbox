@@ -188,6 +188,7 @@ fn compile_stagel_files_into_desired_state_with_options(
         let has_doc = (flags & 8) != 0;
         let has_suite = (flags & 16) != 0;
         let is_stagel_internal = (flags & 32) != 0;
+        let is_type_member = (flags & 64) != 0;
 
         let class_shorthands = decode_dctf_to_shorthands(
             art.get(6).context("Missing slot 6")?.as_ref(),
@@ -203,6 +204,45 @@ fn compile_stagel_files_into_desired_state_with_options(
             art.get(9).context("Missing slot 9")?.as_ref(),
         )?;
         let suite_bytes = art.get(10).context("Missing slot 10")?.as_ref();
+
+        if is_type_member {
+            let DcShorthand::Long(entity_id) = subj_sh else {
+                bail!("Expected Long entity ID for {label}, found {subj_sh}");
+            };
+            let parent_type_sh = *fp_shorthands
+                .first()
+                .context("Empty parent type Dc slot for type member")?;
+            let class_spec = class_value_spec_from_shorthands(class_shorthands)?;
+            desired
+                .allocated_entities
+                .insert(entity_id, (class_spec, label.clone()));
+
+            let prop_key = (subj_sh, sh(DC_PROGRAMMATIC_IDENTIFIER));
+            desired.single_properties.insert(
+                prop_key,
+                (
+                    make_string_value_spec(&item_name),
+                    format!(
+                        "{subj_sh} StageR member {item_name:?} of {parent_type_sh}"
+                    ),
+                ),
+            );
+            desired.single_property_contexts.insert(
+                (prop_key, ValueSpec::Direct(parent_type_sh)),
+                format!("In context of ({parent_type_sh})"),
+            );
+
+            if has_doc {
+                desired.single_properties.insert(
+                    (subj_sh, sh(DC_DESCRIPTION)),
+                    (
+                        make_string_value_spec(&doc_text),
+                        format!("{subj_sh} description ({label})"),
+                    ),
+                );
+            }
+            continue;
+        }
 
         if !pub_dc_syntax {
             let DcShorthand::Long(entity_id) = subj_sh else {
@@ -879,7 +919,7 @@ pub fn validate_stagel_and_system_graph_in_repo_with_options(
     // Verify every assigned `: @dc l<id>` in `.sl3` / `.sr3` exists as an active entity in `assets/data/graph`.
     for f in &files {
         for (idx, line) in f.source.lines().enumerate() {
-            let Some(raw_id) = line.trim_end().strip_prefix(": @dc l") else {
+            let Some(raw_id) = line.trim().strip_prefix(": @dc l") else {
                 continue;
             };
             let Ok(entity_id) = raw_id.parse::<u128>() else {

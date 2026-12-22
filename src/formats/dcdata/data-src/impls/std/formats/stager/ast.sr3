@@ -123,6 +123,7 @@ pub struct srParam: srType/ty s/name srSpan/span.
 : @dc l8590017425
 pub struct srFieldDecl:
     srType/ty.
+    option/dc/dcId.
     s/name.
     l/srComment/commentsBefore.
     srSpan/span.
@@ -149,7 +150,11 @@ pub struct srUseDecl:
 
 : Named struct constructor field initializer (`name: val`).
 : @dc l8590017429
-pub struct srFieldInit: s/name srExpr/val srSpan/span.
+pub struct srFieldInit:
+    s/name.
+    option/dc/fieldDc.
+    srExpr/val.
+    srSpan/span.
 
 : Shallow `match` `case` arm (`case variant [TYPE/binding]: body`).
 : @dc l8590017430
@@ -767,6 +772,14 @@ pub v/s/formatSrType srType/ty
                 cat "tup: " implode " " bufFreeze /parts } } " }".
         case structRef srTypeRef/tr: formatTypeRef /tr.
         case nominalRef srTypeRef/tr: formatTypeRef /tr.
+
+: Formats a named-struct field selector (`name` when non-empty, else
+: `dc/<shorthand>`).
+pub v/s/formatFieldTarget s/name option/dc/dcOpt
+    if gt byteLen /name } u64:0 } return /name.
+    match /dcOpt
+        case some dc/d: cat "dc//" formatDcShorthand /d.
+        case none: /name.
 
 : Maps a unary operator Short Dc ID (`auxU32`) to its surface keyword,
 : or `none` if `sid` is not a unary operator.

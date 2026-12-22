@@ -58,8 +58,8 @@ use std/formats/stager/validator_types:
 }.
 use std/formats/stager/validator_decls:
     srDcRoutineEntry srResolvedCallSite srResolvedValSite
-    srResolvedEnumSite srModuleSymReg regTypeDefs regTypeEnv
-    regNameConflictsTop exprSyntacticallyContainsFault
+    srResolvedEnumSite srResolvedFieldSite srModuleSymReg regTypeDefs
+    regTypeEnv regNameConflictsTop exprSyntacticallyContainsFault
 }.
 
 : Binding kind: formal routine parameter.
@@ -154,6 +154,7 @@ pub struct srModValState:
     l/srResolvedCallSite/resolvedCalls.
     l/srResolvedValSite/resolvedValues.
     l/srResolvedEnumSite/resolvedEnums.
+    l/srResolvedFieldSite/resolvedFields.
     l/srSpan/errorMatchSpans.
 
 : Outcome returning updated `(valState, flowState, ctx, exprType)`.
@@ -324,6 +325,7 @@ pub v/srModValState/newModValState srModuleSymReg/reg
         resolvedCalls: l/srResolvedCallSite: }
         resolvedValues: l/srResolvedValSite: }
         resolvedEnums: l/srResolvedEnumSite: }
+        resolvedFields: l/srResolvedFieldSite: }
         errorMatchSpans: l/srSpan: }
     }.
 

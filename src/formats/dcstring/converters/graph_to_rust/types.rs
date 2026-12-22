@@ -85,10 +85,13 @@ impl RustItemLoc {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CanonField {
     /// Sanitized Rust field identifier (`f0`, `f1`, ... for positional structs;
-    /// `f_<sanitized>` for named structs).
+    /// `f_<sanitized>[_<dc_slug>]` for named structs).
     pub rust_ident: String,
-    /// Original StageR field name (empty on Stage 1 positional structs).
+    /// Original StageR field name (empty on Stage 1 positional structs or
+    /// un-rehydrated stripped graph fields).
     pub orig_name: String,
+    /// Optional assigned field entity Dc ID.
+    pub dc_id: Option<u128>,
     /// Canonicalized field type.
     pub ty: RType,
 }
@@ -546,13 +549,26 @@ impl GraphEnv {
             for (idx, f) in s.fields.iter().enumerate() {
                 let ty = env.canonicalize_type(&f.ty, scope_id)?;
                 let rust_ident = if s.is_named {
-                    format!("f_{}", sanitize_rust_ident_part(&f.name))
+                    match (f.name.is_empty(), f.dc_id) {
+                        (true, Some(fgid)) => {
+                            format!("f_{}", dc_gid_slug(fgid))
+                        }
+                        (false, Some(fgid)) => format!(
+                            "f_{}_{}",
+                            sanitize_rust_ident_part(&f.name),
+                            dc_gid_slug(fgid)
+                        ),
+                        (_, None) => {
+                            format!("f_{}", sanitize_rust_ident_part(&f.name))
+                        }
+                    }
                 } else {
                     format!("f{idx}")
                 };
                 fields.push(CanonField {
                     rust_ident,
                     orig_name: f.name.clone(),
+                    dc_id: f.dc_id,
                     ty,
                 });
             }

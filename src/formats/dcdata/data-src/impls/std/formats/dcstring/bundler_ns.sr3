@@ -45,7 +45,8 @@ use std/dc:
     dcEndRoutineDecl dcEndStagerModule dcEndTestBlock dcEndTypeDef
     dcEndUseImport dcEndWasmProgram dcEnumVariantValue dcEqOp dcEscape
     dcFilePathDelimiter dcHasA dcInContextOf dcListElementSeparator
-    dcNamespaceDecl dcNeOp dcOptionalAbsent dcParamSlurpy
+    dcNamedStructFieldDecl dcNamespaceDecl dcNeOp dcOptionalAbsent
+    dcParamSlurpy
     dcProgrammaticIdentifier dcQuoteFollowingDcAsAtom dcRoutineParam
     dcSelfReference dcSemanticDecomposition dcStagelBufNew
     dcStagelBufType dcStagelListType dcStartEncapsulationBinary
@@ -79,9 +80,10 @@ use std/formats/dcdata/graph_client_wasm:
 use std/formats/dcstring/bundler_scan:
     bundledMod collectLocalDcsAndStagerFlag encodeFilePathVariant
     findFilePathContextNodes graphDeclItem inspectTopDeclMeta
-    joinNsSegs loadNsRes parseModuleAt readFilePathSegs readTokOptAtom
-    resolveNsSegsRes scanDcRefsInRange skipTokenDcType
-    stripAllRoutineTestBlocks stripRoutineTestBlocks tokensHasBufDc
+    joinNsSegs loadNsRes parseModuleAt readFilePathSegs readTokAtom
+    readTokOptAtom resolveNsSegsRes scanDcRefsInRange
+    skipTokenDcType stripAllRoutineTestBlocks stripRoutineTestBlocks
+    tokensHasBufDc
 }.
 
 : Extracts `uses` (`Dc 2195..Dc 2196`) + body declaration slice from a
@@ -446,6 +448,127 @@ v/l/dc/rehydrateNonRoutineDeclIfStripped dc/subj l/u8/identBytes
             case none: nop.
     bufFreeze /out.
 
+: Rehydrates stripped `Dc 2226` (`NamedStructFieldDecl`) field
+: `[identifier]` tokens from `Dc 574` (`Programmatic identifier`)
+: metadata when loading a namespace for string `use` resolution.
+v/tup: capClient b l/dc l/dc }/rehydrateStructFieldsIfStripped
+        capClient/cli l/dc/tokens
+    immu u64/n len /tokens.
+    if
+        or
+            lt /n u64:4
+            ne dcAtOr /tokens u64:0 dc:0 } /dcBeginNamedStructDecl
+        return tupNew: /cli true /tokens l/dc: } }.
+    immu u64/afterDc
+        match readTokOptAtom /tokens u64:2
+            case some u128Step/st: field /st nextPos:.
+            case none: return tupNew: /cli true /tokens l/dc: } }.
+    if ge /afterDc /n
+        return tupNew: /cli true /tokens l/dc: } }.
+    let u64/fcur /afterDc.
+    if eq dcAtOr /tokens /afterDc dc:0 } /dcOptionalAbsent
+        set /fcur wrapAdd /afterDc u64:1.
+    elif eq dcAtOr /tokens /afterDc dc:0 } /dcBeginIdentifier
+        set /fcur
+            skipBalancedFrame /tokens
+                /afterDc
+                /dcBeginIdentifier
+                /dcEndIdentifier.
+    else
+        return tupNew: /cli true /tokens l/dc: } }.
+    let capClient/curCli /cli.
+    let buf/dc/out bufNew dc: wrapAdd /n u64:24.
+    match slice /tokens u64:0 /fcur
+        case some l/dc/hdr: bufExtend /out /hdr.
+        case none: nop.
+    while lt /fcur /n
+        immu u64/nextF skipAllComments /tokens /fcur.
+        match slice /tokens /fcur /nextF
+            case some l/dc/cm: bufExtend /out /cm.
+            case none: nop.
+        set /fcur /nextF.
+        if
+            or
+                ge /fcur /n
+                ne
+                    dcAtOr /tokens /fcur dc:0
+                    /dcNamedStructFieldDecl
+            match slice /tokens /fcur /n
+                case some l/dc/rem: bufExtend /out /rem.
+                case none: nop.
+            set /fcur /n.
+        else
+            immu u64/tyEnd
+                skipTokenDcType /tokens wrapAdd /fcur u64:1.
+            immu u64/afterTy skipAllComments /tokens /tyEnd.
+            match slice /tokens /fcur /afterTy
+                case some l/dc/preF: bufExtend /out /preF.
+                case none: nop.
+            if ge /afterTy /n
+                set /fcur /n.
+            elif
+                eq
+                    dcAtOr /tokens /afterTy dc:0
+                    /dcBeginIdentifier
+                immu u64/idEnd
+                    skipBalancedFrame /tokens
+                        /afterTy
+                        /dcBeginIdentifier
+                        /dcEndIdentifier.
+                match slice /tokens /afterTy /idEnd
+                    case some l/dc/ids: bufExtend /out /ids.
+                    case none: nop.
+                set /fcur /idEnd.
+            else
+                match readTokAtom /tokens /afterTy
+                    case none:
+                        match slice /tokens /afterTy /n
+                            case some l/dc/rem: bufExtend /out /rem.
+                            case none: nop.
+                        set /fcur /n.
+                    case some u128Step/ast:
+                        immu u128/fVal field /ast val:.
+                        immu u64/atomEnd field /ast nextPos:.
+                        match slice /tokens /afterTy /atomEnd
+                            case some l/dc/ats: bufExtend /out /ats.
+                            case none: nop.
+                        immu u64/afterAtom
+                            skipAllComments /tokens /atomEnd.
+                        if
+                            and
+                                lt /afterAtom /n
+                                eq
+                                    dcAtOr /tokens /afterAtom dc:0
+                                    /dcBeginIdentifier
+                            immu u64/idEnd
+                                skipBalancedFrame /tokens
+                                    /afterAtom
+                                    /dcBeginIdentifier
+                                    /dcEndIdentifier.
+                            match slice /tokens /atomEnd /idEnd
+                                case some l/dc/ids:
+                                    bufExtend /out /ids.
+                                case none: nop.
+                            set /fcur /idEnd.
+                        else
+                            immu capRawBytesRes/pir
+                                resolveEntityProgIdentAscii /curCli
+                                    dcFromU128 /fVal.
+                            set /curCli field /pir cli:.
+                            if not field /pir ok:
+                                return
+                                    tupNew:
+                                        /curCli false l/dc: }
+                                        field /pir errTokens:
+                                    }.
+                            if
+                                isValidRoutineIdentAscii
+                                    field /pir rawBytes:
+                                bufExtend /out
+                                    tokIdent field /pir rawBytes:.
+                            set /fcur /atomEnd.
+    tupNew: /curCli true bufFreeze /out } l/dc: } }.
+
 : Wraps an anonymous `Dc 2240..Dc 2241` graph routine value node into
 : a `Dc 2203..Dc 2204` top-level routine declaration (or rehydrates a
 : stripped non-routine declaration) carrying `(isPub, subj,
@@ -604,6 +727,19 @@ pub v/loadNsRes/loadNamespaceModulesWithSlSet capClient/cli
                         true
                         field /idr rawBytes:
                         /nsEntryToks.
+                immu tup: capClient b l/dc l/dc }/rfRes
+                    rehydrateStructFieldsIfStripped /curCli
+                        /nsEntryToks.
+                set /curCli field /rfRes u32:0.
+                if not field /rfRes u32:1
+                    return
+                        structNew loadNsRes:
+                            cli: /curCli
+                            ok: false
+                            mods: l/bundledMod: }
+                            errTokens: field /rfRes u32:3
+                        }.
+                set /nsEntryToks field /rfRes u32:2.
             set /nsEntryToks
                 prependStageLInternalIfMember /sid
                     /slIntSet

@@ -81,9 +81,14 @@ pub struct srBrandDef:
     option/dc/dcId.
     srSpan/span.
 
-: Canonicalized field `(name, ty, span)` of a StageR 3 named `struct`.
+: Canonicalized field `(name, dcId, ty, span)` of a StageR 3 named
+: `struct`.
 : @dc l8590017529
-pub struct srNamedFieldDef: s/name srType/ty srSpan/span.
+pub struct srNamedFieldDef:
+    s/name.
+    option/dc/dcId.
+    srType/ty.
+    srSpan/span.
 
 : Canonicalized StageR 3 named-field `struct` definition.
 : @dc l8590017530

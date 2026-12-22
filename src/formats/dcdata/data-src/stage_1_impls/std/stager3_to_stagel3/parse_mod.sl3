@@ -727,7 +727,11 @@ v/u64/readStage1TopDecl l/dcVal/tokens u64/cur u32/sid b/isSlInternal
             else
                 immu tup: rawType u64 }/ftr readRawType /tokens /fcur.
                 bufPush /flds
-                    structNew fieldDecl: b"" field /ftr u32:0 } }.
+                    structNew fieldDecl:
+                        b""
+                        field /ftr u32:0
+                        tupNew: false dcZero }
+                    }.
                 set /fcur field /ftr u32:1.
         bufPush /s1Structs
             structNew rawStruct:
@@ -873,6 +877,35 @@ pub v/tup: parsedMod u64 }/parseStage1Module l/dcVal/tokens
         /cur
     }.
 
+: Reads `([identifier] | ([atom_dc] [identifier]?))` on a `Dc 2226`
+: named struct field (or `Dc 2232` enum variant) -> `(name, optDc,
+: nextPos)`.
+v/tup: l/u8 tup: b dcVal } u64 }/readMemberIdentAndDc
+        l/dcVal/tokens u64/pos
+    immu u64/p skipComments /tokens /pos.
+    if ge /p len /tokens } } fault.
+    if eq dcShortId get /tokens /p } } dcShortId /dcBeginIdentifier
+        immu tup: l/u8 u64 }/nr mustReadIdent /tokens /p.
+        return
+            tupNew:
+                field /nr u32:0
+                tupNew: false dcZero }
+                field /nr u32:1
+            }.
+    immu tup: b dcVal u64 }/ar readAtomDc /tokens /p.
+    if not field /ar u32:0 } } fault.
+    immu tup: b dcVal }/od tupNew: true field /ar u32:1 } }.
+    immu u64/p1 skipComments /tokens field /ar u32:2.
+    if
+        and
+            lt /p1 len /tokens
+            eq
+                dcShortId get /tokens /p1
+                dcShortId /dcBeginIdentifier
+        immu tup: l/u8 u64 }/nr mustReadIdent /tokens /p1.
+        return tupNew: field /nr u32:0 } /od field /nr u32:1 } }.
+    tupNew: b"" /od field /ar u32:2 }.
+
 : Parses one top-level declaration in a StageR 3 (`Dc 2221..2222`)
 : module.
 : @dc l8590005185
@@ -925,14 +958,15 @@ v/u64/readStageRTopDecl l/dcVal/tokens u64/cur u32/sid
                         /fcur
                         dcShortId /dcNamedStructFieldDecl.
                 immu tup: rawType u64 }/ftr readRawType /tokens /fcur.
-                immu tup: l/u8 u64 }/fnr
-                    mustReadIdent /tokens field /ftr u32:1.
+                immu tup: l/u8 tup: b dcVal } u64 }/fnr
+                    readMemberIdentAndDc /tokens field /ftr u32:1.
                 bufPush /flds
                     structNew fieldDecl:
                         field /fnr u32:0
                         field /ftr u32:0
+                        field /fnr u32:1
                     }.
-                set /fcur field /fnr u32:1.
+                set /fcur field /fnr u32:2.
         if eq len /flds } u64:0 } fault.
         bufPush /nStructs
             structNew rawStruct:

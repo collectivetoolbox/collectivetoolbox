@@ -270,6 +270,22 @@ pub v/tup: b b l/dcVal u64 l/u8 }/parseSr3FieldSelector
                     }
             }.
     immu l/u8/fname field /ss u32:1.
+    immu tup: b l/u8 }/dcp stripPrefixBytes /fname b"dc//".
+    if field /dcp u32:0
+        immu tup: b dcVal l/u8 }/sh parseDcShorthand field /dcp u32:1.
+        if not field /sh u32:0
+            return
+                tupNew:
+                    false false l/dcVal: } /p0
+                    field /sh u32:2
+                }.
+        return
+            tupNew:
+                true true
+                tokAtomDc field /sh u32:1
+                add /p0 u64:1
+                b""
+            }.
     immu l/u8/idErr
         checkValidIdent /fname
             field /nt u32:5

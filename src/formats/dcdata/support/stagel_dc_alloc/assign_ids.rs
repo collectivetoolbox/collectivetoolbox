@@ -394,7 +394,7 @@ pub fn assign_and_update_stagel_dc_ids(
         // re-validating every `.sl3` file in memory BEFORE committing permanent entity
         // nodes into `.ctbnodes` so syntax/directive errors never leave unreferenced nodes.
         {
-            let mut dry_insertions: BTreeMap<usize, BTreeMap<usize, u128>> =
+            let mut dry_insertions: BTreeMap<usize, Vec<(usize, u128)>> =
                 BTreeMap::new();
             for (idx, site) in unassigned.iter().enumerate() {
                 let placeholder_id =
@@ -402,14 +402,14 @@ pub fn assign_and_update_stagel_dc_ids(
                 dry_insertions
                     .entry(site.file_idx)
                     .or_default()
-                    .insert(site.one_based_line, placeholder_id);
+                    .push((site.one_based_line, placeholder_id));
             }
             let mut dry_files = files.clone();
-            for (&fidx, line_map) in &dry_insertions {
+            for (&fidx, line_list) in &dry_insertions {
                 let fmeta =
                     dry_files.get_mut(fidx).context("Invalid file index")?;
                 let preview =
-                    insert_dc_directives_into_source(&fmeta.source, line_map)?;
+                    insert_dc_directives_into_source(&fmeta.source, line_list)?;
                 fmeta.source = preview;
                 fmeta.raw_bytes = fmeta.source.as_bytes().to_vec();
             }
@@ -435,20 +435,20 @@ pub fn assign_and_update_stagel_dc_ids(
             unassigned.len()
         );
 
-        let mut per_file_insertions: BTreeMap<usize, BTreeMap<usize, u128>> =
+        let mut per_file_insertions: BTreeMap<usize, Vec<(usize, u128)>> =
             BTreeMap::new();
         for (site, &entity_id) in unassigned.iter().zip(allocated_ids.iter()) {
             per_file_insertions
                 .entry(site.file_idx)
                 .or_default()
-                .insert(site.one_based_line, entity_id);
+                .push((site.one_based_line, entity_id));
         }
 
         let mut updated_sources: BTreeMap<usize, String> = BTreeMap::new();
-        for (&fidx, line_map) in &per_file_insertions {
+        for (&fidx, line_list) in &per_file_insertions {
             let fmeta = files.get(fidx).context("Invalid file index")?;
             let new_src =
-                insert_dc_directives_into_source(&fmeta.source, line_map)?;
+                insert_dc_directives_into_source(&fmeta.source, line_list)?;
             updated_sources.insert(fidx, new_src);
         }
 
@@ -521,19 +521,19 @@ pub fn assign_stagel_dc_ids_in_memory(
             allocate_stagel_entities_in_memory(existing_nodes, &specs)?;
         existing_nodes = updated_nodes;
 
-        let mut per_file_insertions: BTreeMap<usize, BTreeMap<usize, u128>> =
+        let mut per_file_insertions: BTreeMap<usize, Vec<(usize, u128)>> =
             BTreeMap::new();
         for (site, &entity_id) in unassigned.iter().zip(allocated_ids.iter()) {
             per_file_insertions
                 .entry(site.file_idx)
                 .or_default()
-                .insert(site.one_based_line, entity_id);
+                .push((site.one_based_line, entity_id));
         }
 
-        for (fidx, line_map) in per_file_insertions {
+        for (fidx, line_list) in per_file_insertions {
             let fmeta = files.get_mut(fidx).context("Invalid file index")?;
             let new_src =
-                insert_dc_directives_into_source(&fmeta.source, &line_map)?;
+                insert_dc_directives_into_source(&fmeta.source, &line_list)?;
             fmeta.source = new_src;
             fmeta.raw_bytes = fmeta.source.as_bytes().to_vec();
             touched_file_indices.insert(fidx);

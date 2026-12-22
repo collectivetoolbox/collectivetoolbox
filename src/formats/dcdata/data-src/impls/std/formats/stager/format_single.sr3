@@ -35,8 +35,8 @@ use std/formats/stager/ast:
     ekFault ekNop ekPropagate ekUnary ekBinary ekTernary ekConv
     ekBitcast ekWrapNominal ekUnwrapNominal mkPrimType mkBaseExpr
     isEnclosingRoutineTokenDc formatSrIntLit formatSymTarget
-    formatSrType unaryKeywordFromSid binaryKeywordFromSid
-    ternaryKeywordFromSid
+    formatFieldTarget formatSrType unaryKeywordFromSid
+    binaryKeywordFromSid ternaryKeywordFromSid
 }.
 use std/formats/stager/lint: u64ToDecS }.
 use std/formats/stager/format_lit:
@@ -583,7 +583,14 @@ pub v/result/option/s/trySingleLineExpr srExpr/expr s/qmarks
             match trySingleLineExpr? field /fi val: } "" true
                 case none: return result/option/s:ok option/s:none.
                 case some s/sv:
-                    bufPush /parts cat " " field /fi name: } ": " /sv.
+                    bufPush /parts
+                        cat
+                            " "
+                            formatFieldTarget
+                                field /fi name:
+                                field /fi fieldDc:
+                            ": "
+                            /sv.
         bufPush /parts " }".
         return
             result/option/s:ok
@@ -658,7 +665,12 @@ pub v/result/option/s/trySingleLineExpr srExpr/expr s/qmarks
             if eq /k /ekField
                 cat " u32:" u64ToDecS conv u64: field /expr auxU32:.
             else
-                cat " " field /expr strVal: } ":".
+                cat
+                    " "
+                    formatFieldTarget
+                        field /expr strVal:
+                        field /expr optDc:
+                    ":".
         return
             result/option/s:ok
                 option/s:some
@@ -687,7 +699,12 @@ pub v/result/option/s/trySingleLineExpr srExpr/expr s/qmarks
                     u64ToDecS conv u64: field /expr auxU32:
                     " ".
             else
-                cat " " field /expr strVal: } ": ".
+                cat
+                    " "
+                    formatFieldTarget
+                        field /expr strVal:
+                        field /expr optDc:
+                    ": ".
         return
             result/option/s:ok
                 option/s:some

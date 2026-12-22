@@ -90,9 +90,9 @@ use std/map:
 use std/stager3_to_stagel3/types:
     aliasEntry brandDef compEnv compEnvIdx enumDef exprNode fnCtx
     hashDcAtom localVar makeCompEnv makeModScope matchArm modScope
-    namedFieldDef namedStructDef nestedSig paramDecl parsedMod
-    primType rType rawRoutine rawType routDef s1StructDef symRef
-    synthImport tokBool unaryRType useItem valDef
+    namedFieldDef namedFieldMatchesSym namedStructDef nestedSig
+    paramDecl parsedMod primType rType rawRoutine rawType routDef
+    s1StructDef symRef synthImport tokBool unaryRType useItem valDef
 }.
 use std/stager3_to_stagel3/env:
     resolveModuleTypeAliases canonType canonicalizeCompEnvTypes
@@ -936,7 +936,7 @@ pub v/rType/inferExprType compEnv/env modScope/mScope fnCtx/fctx
         immu namedStructDef/nd
             get field /env u32:4 } conv u64: field /bt u32:1.
         foreach namedFieldDef/nf: field /nd u32:4
-            if eq field /nf u32:0 } field /node u32:3
+            if namedFieldMatchesSym /nf field /node u32:5
                 return field /nf u32:1.
         fault.
     if eq /k u8:31

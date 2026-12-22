@@ -28,15 +28,17 @@ use std/dc_val: dcVal }.
 use std/u128: u128Val u128Zero }.
 use std/dctf:
     noRegionId dcNew dcFromU128Raw dcToU128Raw dcShortId dcFormatId
-    readIdentBytes
+    readIdentBytes tokIdent
 }.
 use std/dc:
-    dcBeginIdentifier dcBeginModule dcBeginRoutine dcBeginRoutineDecl
-    dcBeginStagerModule dcBeginUseImport dcBooleanTrue dcEm3ModulePath
-    dcEndRoutineDecl dcEndUseImport dcEquivalentRepresentations dcHasA
-    dcInContextOf dcNamespaceDecl dcOptionalAbsent dcParamSlurpy
-    dcProgrammaticIdentifier dcRoutineParam dcStagelListType
-    dcTypeString
+    dcBeginIdentifier dcBeginModule dcBeginNamedStructDecl
+    dcBeginRoutine dcBeginRoutineDecl dcBeginStagerModule
+    dcBeginUseImport dcBooleanTrue dcEm3ModulePath dcEndIdentifier
+    dcEndNamedStructDecl dcEndRoutineDecl dcEndUseImport
+    dcEquivalentRepresentations dcHasA dcInContextOf
+    dcNamedStructFieldDecl dcNamespaceDecl dcOptionalAbsent
+    dcParamSlurpy dcProgrammaticIdentifier dcRoutineParam
+    dcStagelListType dcTypeString
 }.
 use std/format: fmtU8 }.
 use std/bootstrap_bundler/framing:
@@ -145,6 +147,106 @@ v/tup: rawClient b l/l/u128Val l/dcVal }/queryStageLInternalSet
             u128SetInsert /setOut dcToU128Raw field /rec u32:2.
     tupNew: field /tr u32:0 } true /setOut l/dcVal: } }.
 
+: Rehydrates stripped `Dc 2226` (`NamedStructFieldDecl`) field
+: `[identifier]` tokens from `Dc 574` (`Programmatic identifier`)
+: metadata when loading a namespace for string `use` resolution.
+v/tup: rawClient b l/dcVal l/dcVal }/rehydrateStructFieldsIfStripped
+        rawClient/cli l/dcVal/tokens
+    immu dcVal/z dcNew u64:0 u64:0.
+    immu u64/n len /tokens.
+    if
+        or
+            lt /n u64:4
+            ne dcAtOr /tokens u64:0 /z } /dcBeginNamedStructDecl
+        return tupNew: /cli true /tokens l/dcVal: } }.
+    immu tup: b b u128Val u64 }/oa readTokOptAtom /tokens u64:2.
+    if not field /oa u32:0
+        return tupNew: /cli true /tokens l/dcVal: } }.
+    immu u64/afterDc field /oa u32:3.
+    if ge /afterDc /n
+        return tupNew: /cli true /tokens l/dcVal: } }.
+    let u64/fcur /afterDc.
+    if eq dcAtOr /tokens /afterDc /z } /dcOptionalAbsent
+        set /fcur add /afterDc u64:1.
+    elif eq dcAtOr /tokens /afterDc /z } /dcBeginIdentifier
+        set /fcur
+            skipBalancedFrame /tokens
+                /afterDc
+                /dcBeginIdentifier
+                /dcEndIdentifier.
+    else
+        return tupNew: /cli true /tokens l/dcVal: } }.
+    let rawClient/curCli /cli.
+    let buf/dcVal/out bufNew dcVal: add /n u64:24.
+    bufExtend /out slice /tokens u64:0 /fcur.
+    while lt /fcur /n
+        immu u64/nextF skipAllComments /tokens /fcur.
+        bufExtend /out slice /tokens /fcur /nextF.
+        set /fcur /nextF.
+        if
+            or
+                ge /fcur /n
+                ne
+                    dcAtOr /tokens /fcur /z
+                    /dcNamedStructFieldDecl
+            bufExtend /out slice /tokens /fcur /n.
+            set /fcur /n.
+        else
+            immu u64/tyEnd skipTokenDcType /tokens add /fcur u64:1.
+            immu u64/afterTy skipAllComments /tokens /tyEnd.
+            bufExtend /out slice /tokens /fcur /afterTy.
+            if ge /afterTy /n
+                set /fcur /n.
+            elif eq dcAtOr /tokens /afterTy /z } /dcBeginIdentifier
+                immu u64/idEnd
+                    skipBalancedFrame /tokens
+                        /afterTy
+                        /dcBeginIdentifier
+                        /dcEndIdentifier.
+                bufExtend /out slice /tokens /afterTy /idEnd.
+                set /fcur /idEnd.
+            else
+                immu tup: b u128Val u64 }/ast
+                    readTokAtom /tokens /afterTy.
+                if not field /ast u32:0
+                    bufExtend /out slice /tokens /afterTy /n.
+                    set /fcur /n.
+                else
+                    immu u128Val/fVal field /ast u32:1.
+                    immu u64/atomEnd field /ast u32:2.
+                    bufExtend /out slice /tokens /afterTy /atomEnd.
+                    immu u64/afterAtom
+                        skipAllComments /tokens /atomEnd.
+                    if
+                        and
+                            lt /afterAtom /n
+                            eq
+                                dcAtOr /tokens /afterAtom /z
+                                /dcBeginIdentifier
+                        immu u64/idEnd
+                            skipBalancedFrame /tokens
+                                /afterAtom
+                                /dcBeginIdentifier
+                                /dcEndIdentifier.
+                        bufExtend /out slice /tokens /atomEnd /idEnd.
+                        set /fcur /idEnd.
+                    else
+                        immu tup: rawClient b l/u8 l/dcVal }/pir
+                            resolveEntityProgIdentAscii /curCli
+                                dcFromU128Raw /fVal.
+                        set /curCli field /pir u32:0.
+                        if not field /pir u32:1
+                            return
+                                tupNew:
+                                    /curCli false l/dcVal: }
+                                    field /pir u32:3
+                                }.
+                        if gt len field /pir u32:2 } } u64:0
+                            bufExtend /out
+                                tokIdent field /pir u32:2.
+                        set /fcur /atomEnd.
+    tupNew: /curCli true bufFreeze /out } l/dcVal: } }.
+
 : Resolves one `Dc 646` context member `hasAId` into `(cli, tag:
 : 0=skip 1=ok 2=err, subj, sid, payload)`.
 : @dc l8590043996
@@ -203,6 +305,16 @@ v/tup: rawClient u8 dcVal u128Val l/dcVal }/resolveNsCtxMember
                 true
                 field /idr u32:2
                 /nsToks.
+        immu tup: rawClient b l/dcVal l/dcVal }/rfRes
+            rehydrateStructFieldsIfStripped /curCli /nsToks.
+        set /curCli field /rfRes u32:0.
+        if not field /rfRes u32:1
+            return
+                tupNew:
+                    /curCli u8:2 /z /u128Zero
+                    field /rfRes u32:3
+                }.
+        set /nsToks field /rfRes u32:2.
     set /nsToks
         prependStageLInternalIfMember /sid /slIntSet /nsToks.
     tupNew: /curCli u8:1 /subj /sid /nsToks }.

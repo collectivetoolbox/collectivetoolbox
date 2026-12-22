@@ -603,6 +603,20 @@ impl GraphTokenDecoder<'_> {
         }
     }
 
+    fn read_member_ident_and_dc(&mut self) -> Result<(String, Option<u128>)> {
+        if self.peek_fills(DcRole::BeginIdentifier) {
+            Ok((self.read_ident()?, None))
+        } else {
+            let fgid = self.read_atom_dc_u128()?;
+            let fname = if self.peek_fills(DcRole::BeginIdentifier) {
+                self.read_ident()?
+            } else {
+                String::new()
+            };
+            Ok((fname, Some(fgid)))
+        }
+    }
+
     fn read_escaped_literal_payload(&mut self) -> Result<Vec<u128>> {
         let mut out = Vec::new();
         let mut closed = false;
@@ -1167,6 +1181,7 @@ impl GraphTokenDecoder<'_> {
                 let ty = self.read_raw_type()?;
                 fields.push(FieldDecl {
                     name: String::new(),
+                    dc_id: None,
                     ty,
                 });
             }
@@ -1196,8 +1211,12 @@ impl GraphTokenDecoder<'_> {
                     "Expected NamedStructFieldDecl",
                 )?;
                 let ty = self.read_raw_type()?;
-                let fname = self.read_ident()?;
-                fields.push(FieldDecl { name: fname, ty });
+                let (fname, fdc) = self.read_member_ident_and_dc()?;
+                fields.push(FieldDecl {
+                    name: fname,
+                    dc_id: fdc,
+                    ty,
+                });
             }
             ensure!(!fields.is_empty(), "Named struct '{name}' has zero fields");
             return Ok(DecodedGraphItem::Struct(RawStructDecl {
@@ -1443,9 +1462,12 @@ impl GraphTokenDecoder<'_> {
                     DcRole::NamedStructFieldInit,
                     "Expected NamedStructFieldInit",
                 )?;
-                let name = self.read_ident()?;
+                let ftarget = self.read_sym_ref()?;
                 let value = self.read_expr()?;
-                fields.push(FieldInit { name, value });
+                fields.push(FieldInit {
+                    target: ftarget,
+                    value,
+                });
             }
             ensure!(
                 !fields.is_empty(),
@@ -1470,12 +1492,12 @@ impl GraphTokenDecoder<'_> {
         }
         if self.consume_if(DcRole::GetNamedFieldOp) {
             let base = Box::new(self.read_expr()?);
-            let field = self.read_ident()?;
+            let field = self.read_sym_ref()?;
             return Ok(ExprNode::NamedField { base, field });
         }
         if self.consume_if(DcRole::WithNamedFieldOp) {
             let base = Box::new(self.read_expr()?);
-            let field = self.read_ident()?;
+            let field = self.read_sym_ref()?;
             let value = Box::new(self.read_expr()?);
             return Ok(ExprNode::NamedWith { base, field, value });
         }

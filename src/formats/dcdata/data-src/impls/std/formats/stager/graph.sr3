@@ -35,10 +35,10 @@ use std/formats/stager/ast:
     srBlockItem srTestCase srTestBlock srAnonRoutine srRoutineDecl
     srPosStructDecl srNamedStructDecl srBrandDecl srEnumDecl
     srTopValueDecl srTopDecl srModule srExpr ekStructNew
-    ekNamedStructNew ekEnumVariant ekValueRef ekLet ekConst
-    ekRoutineDecl ekAnonRoutine ekInlineCall ekCall ekBlock ekForEach
-    ekMatch ekUnary ekBinary ekTernary srErrorKeywordToDc
-    nonNegIntToDecS formatSrType
+    ekNamedStructNew ekEnumVariant ekNamedField ekNamedWith ekValueRef
+    ekLet ekConst ekRoutineDecl ekAnonRoutine ekInlineCall ekCall
+    ekBlock ekForEach ekMatch ekUnary ekBinary ekTernary
+    srErrorKeywordToDc nonNegIntToDecS formatSrType
 }.
 use std/formats/stager/decode:
     decodeTopDeclAtLine decodeAnonRoutineAtLine decodeTestSuiteAtLine
@@ -59,6 +59,7 @@ use std/formats/stager/validator_types:
 }.
 use std/formats/stager/validator_decls:
     srResolvedCallSite srResolvedValSite srResolvedEnumSite
+    srResolvedFieldSite
 }.
 use std/formats/stager/validator_workspace:
     srWorkspaceInput srValidatedModule srValidatedWorkspace
@@ -68,7 +69,9 @@ use std/formats/stager/graph_types:
     srCanonTypeDcEntry spanDcEntry srWorkspaceTypeDcs
     lookupCanonTypeDc lookupLocalType lookupSpanDc
     buildWorkspaceTypeDcs canonicalizeModuleType
-    rewriteTypeToStructDcs classTokensForTopDecl
+    rewriteTypeToStructDcs classTokensForTopDecl commentsToDocDesc
+    stripNonRoutineTopDeclMeta rehydrateNonRoutineTopDeclMeta
+    applyLineDcInsertions
 }.
 
 : Inclusive lower bound (`2^33`) of the System graph node ID region.
@@ -96,7 +99,7 @@ pub struct srLineDcInsertion: u64/oneBasedLine u128/entityId.
 
 : Self-contained graph entity & Token-Dc decomposition artifact for
 : one
-: validated StageL 3 / StageR 3 top-level declaration.
+: validated StageL 3 / StageR 3 top-level declaration or type member.
 : @dc l8590017475
 pub struct srCompiledDeclArtifact:
     dc/subjectDc.
@@ -107,6 +110,7 @@ pub struct srCompiledDeclArtifact:
     b/isPub.
     b/pubDcSyntax.
     b/isRoutine.
+    b/isTypeMember.
     b/stagelInternal.
     l/dc/classTokens.
     option/s/docDescription.
@@ -147,6 +151,7 @@ struct declRewriteMaps:
     l/spanDcEntry/valDcsBySpan.
     l/spanDcEntry/routineDcsBySpan.
     l/spanDcEntry/enumDcsBySpan.
+    l/spanDcEntry/fieldDcsBySpan.
 
 : Lexical shadow frame `(values, routines)` inside a routine or block.
 : @dc l8590017484
@@ -340,13 +345,85 @@ v/tup: b srUnassignedDeclSite s }/buildUnassignedSite srTopDecl/item
                 ""
             }.
 
-: Scan step state `(ok, seenDcs, optSite, errMsg)` for a single item.
+: Scan step state `(ok, seenDcs, sites, errMsg)` for a single item.
 : @dc l8590017486
 struct declScanStep:
     b/ok.
     l/seenDcLocEntry/seenDcs.
-    option/srUnassignedDeclSite/site.
+    l/srUnassignedDeclSite/sites.
     s/err.
+
+: Scans named-struct field `: @dc` directives for `s` inside `vm`.
+v/declScanStep/scanNamedStructFieldsForDcs srNamedStructDecl/s
+        srValidatedModule/vm u64/fidx s/fPath s/nsKey s/structName
+        b/onlyStructs l/srCanonTypeDcEntry/structDcs
+        l/srCanonTypeDcEntry/nominalDcs l/seenDcLocEntry/initSeen
+        l/srUnassignedDeclSite/initSites
+    if field /s pubDcSyntax:
+        return
+            structNew declScanStep:
+                ok: true
+                seenDcs: /initSeen
+                sites: /initSites
+                err: ""
+            }.
+    let l/seenDcLocEntry/curSeen /initSeen.
+    let buf/srUnassignedDeclSite/sbuf
+        bufNew srUnassignedDeclSite:
+            wrapAdd len /initSites } len field /s fields:.
+    foreach srUnassignedDeclSite/es: /initSites
+        bufPush /sbuf /es.
+    foreach srFieldDecl/fd: field /s fields:
+        immu s/fLabel cat /nsKey "::" /structName "." field /fd name:.
+        immu s/fLoc cat /fPath " (" /fLabel ")".
+        match field /fd dcId:
+            case some dc/fdDc:
+                immu tup: b l/seenDcLocEntry s }/vr
+                    validateAssignedDc /fdDc /fLoc false /curSeen.
+                if not field /vr u32:0
+                    return
+                        structNew declScanStep:
+                            ok: false
+                            seenDcs: /curSeen
+                            sites: l/srUnassignedDeclSite: }
+                            err: field /vr u32:2
+                        }.
+                set /curSeen field /vr u32:1.
+            case none:
+                if not /onlyStructs
+                    immu srType/rwFty
+                        rewriteTypeToStructDcs
+                            field /fd ty:
+                            /vm
+                            /structDcs
+                            /nominalDcs.
+                    match encodeSrTypeDcTokens /rwFty
+                        case err error/_e:
+                            return
+                                structNew declScanStep:
+                                    ok: false
+                                    seenDcs: /curSeen
+                                    sites: l/srUnassignedDeclSite: }
+                                    err:
+                                        cat
+                                            "Failed field class on "
+                                            /fLoc
+                                }.
+                        case ok l/dc/ctoks:
+                            bufPush /sbuf
+                                structNew srUnassignedDeclSite:
+                                    fileIdx: /fidx
+                                    oneBasedLine:
+                                        field field /fd span: } line:
+                                    classTokens: /ctoks
+                                    label: /fLabel
+                                }.
+    structNew declScanStep:
+        ok: true
+        seenDcs: /curSeen
+        sites: bufFreeze /sbuf
+        err: ""
+    }.
 
 : Scans one `srTopDecl` in `vm` for `: @dc` validation / collection.
 : @dc l8590017897
@@ -359,7 +436,7 @@ v/declScanStep/scanOneDeclForDcs srTopDecl/item srValidatedModule/vm
             structNew declScanStep:
                 ok: true
                 seenDcs: /seenDcs
-                site: option/srUnassignedDeclSite:none
+                sites: l/srUnassignedDeclSite: }
                 err: ""
             }.
         case some tup: s srSpan option/dc b b }/meta:
@@ -369,26 +446,32 @@ v/declScanStep/scanOneDeclForDcs srTopDecl/item srValidatedModule/vm
             immu b/pubDc field /meta u32:3.
             immu b/isType field /meta u32:4.
             immu s/locDesc cat /fPath " (" /nsKey "::" /nm ")".
+            let l/seenDcLocEntry/curSeen /seenDcs.
+            let l/srUnassignedDeclSite/headSites
+                l/srUnassignedDeclSite: }.
             match /dcOpt
                 case some dc/d:
                     immu tup: b l/seenDcLocEntry s }/vr
                         validateAssignedDc /d
                             /locDesc
                             /pubDc
-                            /seenDcs.
-                    structNew declScanStep:
-                        ok: field /vr u32:0
-                        seenDcs: field /vr u32:1
-                        site: option/srUnassignedDeclSite:none
-                        err: field /vr u32:2
-                    }.
+                            /curSeen.
+                    if not field /vr u32:0
+                        return
+                            structNew declScanStep:
+                                ok: false
+                                seenDcs: /curSeen
+                                sites: l/srUnassignedDeclSite: }
+                                err: field /vr u32:2
+                            }.
+                    set /curSeen field /vr u32:1.
                 case none:
                     if /pubDc
                         return
                             structNew declScanStep:
                                 ok: false
-                                seenDcs: /seenDcs
-                                site: option/srUnassignedDeclSite:none
+                                seenDcs: /curSeen
+                                sites: l/srUnassignedDeclSite: }
                                 err:
                                     cat
                                         concat
@@ -398,40 +481,49 @@ v/declScanStep/scanOneDeclForDcs srTopDecl/item srValidatedModule/vm
                                                 ".' in "
                                         /locDesc
                             }.
-                    if and /onlyStructs not /isType
-                        return
-                            structNew declScanStep:
-                                ok: true
-                                seenDcs: /seenDcs
-                                site: option/srUnassignedDeclSite:none
-                                err: ""
+                    if or not /onlyStructs /isType
+                        immu tup: b srUnassignedDeclSite s }/ur
+                            buildUnassignedSite /item
+                                /vm
+                                /structDcs
+                                /nominalDcs
+                                /fidx
+                                field /sp line:
+                                /nsKey
+                                /nm
+                                /locDesc.
+                        if not field /ur u32:0
+                            return
+                                structNew declScanStep:
+                                    ok: false
+                                    seenDcs: /curSeen
+                                    sites: l/srUnassignedDeclSite: }
+                                    err: field /ur u32:2
+                                }.
+                        set /headSites
+                            l/srUnassignedDeclSite:
+                                field /ur u32:1
                             }.
-                    immu tup: b srUnassignedDeclSite s }/ur
-                        buildUnassignedSite /item
-                            /vm
-                            /structDcs
-                            /nominalDcs
-                            /fidx
-                            field /sp line:
-                            /nsKey
-                            /nm
-                            /locDesc.
-                    if not field /ur u32:0
-                        structNew declScanStep:
-                            ok: false
-                            seenDcs: /seenDcs
-                            site: option/srUnassignedDeclSite:none
-                            err: field /ur u32:2
-                        }.
-                    else
-                        structNew declScanStep:
-                            ok: true
-                            seenDcs: /seenDcs
-                            site:
-                                option/srUnassignedDeclSite:some
-                                    field /ur u32:1
-                            err: ""
-                        }.
+            match /item
+                case namedStruct srNamedStructDecl/ns:
+                    scanNamedStructFieldsForDcs /ns
+                        /vm
+                        /fidx
+                        /fPath
+                        /nsKey
+                        /nm
+                        /onlyStructs
+                        /structDcs
+                        /nominalDcs
+                        /curSeen
+                        /headSites.
+                else
+                    structNew declScanStep:
+                        ok: true
+                        seenDcs: /curSeen
+                        sites: /headSites
+                        err: ""
+                    }.
 
 : Validates already-assigned `: @dc` / `pub dc/...` IDs in
 : deterministic
@@ -472,21 +564,9 @@ pub v/vUnassignedRes/collectUnassignedAndValidateAssignedDcs
                     if not field /ds ok:
                         return vUnassignedRes:err field /ds err:.
                     set /seenDcs field /ds seenDcs:.
-                    match field /ds site:
-                        case some srUnassignedDeclSite/st:
-                            bufPush /ubuf /st.
-                        case none: nop.
+                    bufExtend /ubuf field /ds sites:.
         set /fidx wrapAdd /fidx u64:1.
     vUnassignedRes:ok bufFreeze /ubuf.
-
-: Looks up `oneBasedLine` in `insertions`.
-: @dc l8590017899
-v/option/u128/lookupLineInsertion l/srLineDcInsertion/insertions
-        u64/oneBasedLine
-    foreach srLineDcInsertion/ins: /insertions
-        if eq field /ins oneBasedLine: } /oneBasedLine
-            return option/u128:some field /ins entityId:.
-    option/u128:none.
 
 : Inserts `: @dc l<entityId>` directives immediately above each
 : 1-based
@@ -495,47 +575,20 @@ v/option/u128/lookupLineInsertion l/srLineDcInsertion/insertions
 : @dc l8590017900
 pub v/vSourceRes/insertDcDirectivesIntoSource s/original
         l/srLineDcInsertion/insertions
-    if eq len /insertions } u64:0 } return vSourceRes:ok /original.
-    immu l/s/lines explode "/n" /original.
-    immu u64/nLines len /lines.
-    immu s/dcDirPrefix ": @@dc l".
+    let buf/tup: u64 u128 }/pairs
+        bufNew tup: u64 u128 }: len /insertions.
     foreach srLineDcInsertion/ins: /insertions
-        immu u64/ln field /ins oneBasedLine:.
-        if or lt /ln u64:1 } gt /ln /nLines
-            return
-                vSourceRes:err
-                    cat
-                        "Invalid declaration line "
-                        u64ToDecS /ln
-                        " (file has "
-                        u64ToDecS /nLines
-                        " lines)".
-    let buf/s/out bufNew s: wrapAdd /nLines len /insertions.
-    let u64/idx u64:0.
-    while lt /idx /nLines
-        immu u64/oneBased wrapAdd /idx u64:1.
-        immu s/rawLine
-            : Reason for fallback: idx < nLines checked by loop guard.
-            unwrapOr get /lines /idx } "".
-        match lookupLineInsertion /insertions /oneBased
-            case none: nop.
-            case some u128/eid:
-                immu l/dc/rchars conv l/dc: dcsFromS /rawLine.
-                immu b/hasCr
-                    and
-                        gt len /rchars } u64:0
-                        eq
-                            get /rchars wrapSub len /rchars } u64:1
-                            option/dc:some dc:ud.
-                immu s/nl if /hasCr "/r/n" "/n".
-                bufPush /out
-                    cat /dcDirPrefix
-                        nonNegIntToDecS conv int: /eid
-                        /nl.
-        bufPush /out /rawLine.
-        if lt wrapAdd /idx u64:1 } /nLines } bufPush /out "/n".
-        set /idx wrapAdd /idx u64:1.
-    vSourceRes:ok implode "" bufFreeze /out.
+        bufPush /pairs
+            tupNew:
+                field /ins oneBasedLine:
+                field /ins entityId:
+            }.
+    immu tup: b s s }/res
+        applyLineDcInsertions /original bufFreeze /pairs.
+    if field /res u32:0
+        vSourceRes:ok field /res u32:1.
+    else
+        vSourceRes:err field /res u32:2.
 
 : Returns `true` iff `name` is shadowed as a local value in `shadows`.
 : @dc l8590017901
@@ -905,7 +958,21 @@ v/exprRewriteStep/rewriteExprRefs srExpr/expr declRewriteMaps/maps
     foreach srFieldInit/fi: field /expr fields:
         immu exprRewriteStep/fs
             rewriteExprRefs field /fi val: } /maps /shadows.
-        bufPush /fbuf with /fi val: field /fs expr:.
+        immu srFieldInit/rewFi
+            match
+                lookupSpanDc
+                    field /maps fieldDcsBySpan:
+                    field /fi span:
+                case some dc/fdc:
+                    with
+                        with
+                            with /fi name: ""
+                            fieldDc:
+                            option/dc:some /fdc
+                        val:
+                        field /fs expr:.
+                case none: with /fi val: field /fs expr:.
+        bufPush /fbuf /rewFi.
     let buf/srRoutineDecl/nrbuf
         bufNew srRoutineDecl: len field /expr nestedRoutines:.
     foreach srRoutineDecl/nr: field /expr nestedRoutines:
@@ -917,6 +984,8 @@ v/exprRewriteStep/rewriteExprRefs srExpr/expr declRewriteMaps/maps
     let u8/newKind /k.
     let u32/newAux field /expr auxU32:.
     let srSymTarget/newSym field /expr sym:.
+    let s/newStrVal field /expr strVal:.
+    let option/dc/newOptDc field /expr optDc:.
     if eq /k /ekValueRef
         match /newSym
             case ident s/n:
@@ -947,6 +1016,12 @@ v/exprRewriteStep/rewriteExprRefs srExpr/expr declRewriteMaps/maps
             case none: nop.
     elif or eq /k /ekStructNew } eq /k /ekNamedStructNew
         set /newSym rewriteStructSymTarget /newSym /maps.
+    elif or eq /k /ekNamedField } eq /k /ekNamedWith
+        match lookupSpanDc field /maps fieldDcsBySpan: } /sp
+            case some dc/fdc:
+                set /newStrVal "".
+                set /newOptDc option/dc:some /fdc.
+            case none: nop.
     elif eq /k /ekEnumVariant
         set /newSym rewriteEnumSymTarget /newSym /sp /maps.
     structNew exprRewriteStep:
@@ -958,10 +1033,16 @@ v/exprRewriteStep/rewriteExprRefs srExpr/expr declRewriteMaps/maps
                             with
                                 with
                                     with
-                                        with /expr kind:
-                                            /newKind
-                                        auxU32:
-                                        /newAux
+                                        with
+                                            with
+                                                with /expr kind:
+                                                    /newKind
+                                                auxU32:
+                                                /newAux
+                                            strVal:
+                                            /newStrVal
+                                        optDc:
+                                        /newOptDc
                                     types:
                                     /newTypes
                                 sym:
@@ -1204,6 +1285,14 @@ v/tup: b declRewriteMaps s }/buildModuleRewriteMaps
                         span: field /res span:
                         dcId: /td
                     }.
+    let buf/spanDcEntry/fsbuf
+        bufNew spanDcEntry: len field /vm resolvedFields:.
+    foreach srResolvedFieldSite/rfs: field /vm resolvedFields:
+        bufPush /fsbuf
+            structNew spanDcEntry:
+                span: field /rfs span:
+                dcId: field /rfs dcId:
+            }.
     tupNew:
         true
         structNew declRewriteMaps:
@@ -1213,6 +1302,7 @@ v/tup: b declRewriteMaps s }/buildModuleRewriteMaps
             valDcsBySpan: bufFreeze /vsbuf
             routineDcsBySpan: bufFreeze /rsbuf
             enumDcsBySpan: bufFreeze /esbuf
+            fieldDcsBySpan: bufFreeze /fsbuf
         }
         ""
     }.
@@ -1227,6 +1317,7 @@ v/declRewriteMaps/emptyRewriteMaps srValidatedModule/vm
         valDcsBySpan: l/spanDcEntry: }
         routineDcsBySpan: l/spanDcEntry: }
         enumDcsBySpan: l/spanDcEntry: }
+        fieldDcsBySpan: l/spanDcEntry: }
     }.
 
 : Encodes and Gate-4 roundtrips non-empty `tests` on `r`, returning
@@ -1268,183 +1359,6 @@ v/l/srComment/topDeclComments srTopDecl/item
         case routine srRoutineDecl/r: field /r commentsBefore:.
         case comment srComment/c: l/srComment: /c }.
 
-: Formats leading comments on `item` into `option/s` for `Dc 573`
-: (`Description`).
-v/option/s/extractTopDeclDocDesc srTopDecl/item b/pubDcSyntax
-    if /pubDcSyntax } return option/s:none.
-    immu l/srComment/cs topDeclComments /item.
-    if eq len /cs } u64:0 } return option/s:none.
-    let buf/s/cbuf bufNew s: len /cs.
-    foreach srComment/c: /cs
-        bufPush /cbuf field /c text:.
-    option/s:some implode "/n" bufFreeze /cbuf.
-
-: Strips external graph-statement metadata (`commentsBefore`,
-: `stagelInternal`, `pubDcSyntax`, `dcId`, and string `name`) from a
-: non-routine `srTopDecl` before `Dc 611` value-node encoding.
-v/srTopDecl/stripNonRoutineTopDeclMeta srTopDecl/item
-    match /item
-        case topValue srTopValueDecl/v:
-            srTopDecl:topValue
-                with
-                    with
-                        with
-                            with
-                                with /v commentsBefore: l/srComment: }
-                                stagelInternal:
-                                false
-                            pubDcSyntax:
-                            false
-                        dcId:
-                        option/dc:none
-                    name:
-                    "".
-        case posStruct srPosStructDecl/s:
-            srTopDecl:posStruct
-                with
-                    with
-                        with
-                            with
-                                with /s commentsBefore: l/srComment: }
-                                stagelInternal:
-                                false
-                            pubDcSyntax:
-                            false
-                        dcId:
-                        option/dc:none
-                    name:
-                    "".
-        case brandType srBrandDecl/b:
-            srTopDecl:brandType
-                with
-                    with
-                        with
-                            with
-                                with /b commentsBefore: l/srComment: }
-                                stagelInternal:
-                                false
-                            pubDcSyntax:
-                            false
-                        dcId:
-                        option/dc:none
-                    name:
-                    "".
-        case namedStruct srNamedStructDecl/s:
-            srTopDecl:namedStruct
-                with
-                    with
-                        with
-                            with
-                                with /s commentsBefore: l/srComment: }
-                                stagelInternal:
-                                false
-                            pubDcSyntax:
-                            false
-                        dcId:
-                        option/dc:none
-                    name:
-                    "".
-        case enumDecl srEnumDecl/e:
-            srTopDecl:enumDecl
-                with
-                    with
-                        with
-                            with
-                                with /e commentsBefore: l/srComment: }
-                                stagelInternal:
-                                false
-                            pubDcSyntax:
-                            false
-                        dcId:
-                        option/dc:none
-                    name:
-                    "".
-        else /item.
-
-: Rehydrates external graph metadata (`commentsBefore`,
-: `stagelInternal`, `pubDcSyntax`, `dcId`, and `name`) back onto a
-: decoded non-routine `srTopDecl` for lossless source formatting.
-v/srTopDecl/rehydrateNonRoutineTopDeclMeta srTopDecl/item
-        l/srComment/comments b/stagelInternal b/pubDcSyntax
-        option/dc/dcId s/name
-    match /item
-        case topValue srTopValueDecl/v:
-            srTopDecl:topValue
-                with
-                    with
-                        with
-                            with
-                                with /v commentsBefore: /comments
-                                stagelInternal:
-                                /stagelInternal
-                            pubDcSyntax:
-                            /pubDcSyntax
-                        dcId:
-                        /dcId
-                    name:
-                    /name.
-        case posStruct srPosStructDecl/s:
-            srTopDecl:posStruct
-                with
-                    with
-                        with
-                            with
-                                with /s commentsBefore: /comments
-                                stagelInternal:
-                                /stagelInternal
-                            pubDcSyntax:
-                            /pubDcSyntax
-                        dcId:
-                        /dcId
-                    name:
-                    /name.
-        case brandType srBrandDecl/b:
-            srTopDecl:brandType
-                with
-                    with
-                        with
-                            with
-                                with /b commentsBefore: /comments
-                                stagelInternal:
-                                /stagelInternal
-                            pubDcSyntax:
-                            /pubDcSyntax
-                        dcId:
-                        /dcId
-                    name:
-                    /name.
-        case namedStruct srNamedStructDecl/s:
-            srTopDecl:namedStruct
-                with
-                    with
-                        with
-                            with
-                                with /s commentsBefore: /comments
-                                stagelInternal:
-                                /stagelInternal
-                            pubDcSyntax:
-                            /pubDcSyntax
-                        dcId:
-                        /dcId
-                    name:
-                    /name.
-        case enumDecl srEnumDecl/e:
-            srTopDecl:enumDecl
-                with
-                    with
-                        with
-                            with
-                                with /e commentsBefore: /comments
-                                stagelInternal:
-                                /stagelInternal
-                            pubDcSyntax:
-                            /pubDcSyntax
-                        dcId:
-                        /dcId
-                    name:
-                    /name.
-        else /item.
-
 : Compiles one rewritten `srTopDecl` into a `srCompiledDeclArtifact`
 : and verifies Gate 4 lossless Token-Dc roundtrip + formatting.
 : @dc l8590017917
@@ -1453,7 +1367,7 @@ v/tup: b srCompiledDeclArtifact s }/compileOneRewrittenDecl
         b/stagelInternal b/modIsStageR s/nsKey l/dc/fpTokens
     immu s/label cat /nsKey "::" /itemName.
     immu option/s/docDesc
-        extractTopDeclDocDesc /rewritten /pubDcSyntax.
+        commentsToDocDesc topDeclComments /rewritten } /pubDcSyntax.
     immu l/dc/classToks
         if /pubDcSyntax
             l/dc: }.
@@ -1572,6 +1486,7 @@ v/tup: b srCompiledDeclArtifact s }/compileOneRewrittenDecl
                     isPub: /isPub
                     pubDcSyntax: /pubDcSyntax
                     isRoutine: true
+                    isTypeMember: false
                     stagelInternal: /stagelInternal
                     classTokens: /classToks
                     docDescription: /docDesc
@@ -1612,6 +1527,7 @@ v/tup: b srCompiledDeclArtifact s }/compileOneRewrittenDecl
                             }.
             immu srTopDecl/reconDecl
                 rehydrateNonRoutineTopDeclMeta /decDecl
+                    /rewritten
                     topDeclComments /rewritten
                     /stagelInternal
                     /pubDcSyntax
@@ -1644,6 +1560,7 @@ v/tup: b srCompiledDeclArtifact s }/compileOneRewrittenDecl
                     isPub: /isPub
                     pubDcSyntax: /pubDcSyntax
                     isRoutine: false
+                    isTypeMember: false
                     stagelInternal: /stagelInternal
                     classTokens: /classToks
                     docDescription: /docDesc
@@ -1666,6 +1583,7 @@ v/srCompiledDeclArtifact/dummyArtifact
         isPub: false
         pubDcSyntax: false
         isRoutine: false
+        isTypeMember: false
         stagelInternal: false
         classTokens: l/dc: }
         docDescription: option/s:none
@@ -1673,6 +1591,66 @@ v/srCompiledDeclArtifact/dummyArtifact
         decompTokens: l/dc: }
         testSuiteTokens: option/l/dc:none
     }.
+
+: Compiles field entity artifacts (`isTypeMember = true`) for a
+: rewritten `: @dc` `srNamedStructDecl`.
+v/vCompiledArtifactsRes/compileNamedStructMemberArtifacts
+        srNamedStructDecl/rwS dc/structDc s/nsKey s/structName
+    if field /rwS pubDcSyntax:
+        return vCompiledArtifactsRes:ok l/srCompiledDeclArtifact: }.
+    let buf/srCompiledDeclArtifact/mbuf
+        bufNew srCompiledDeclArtifact: len field /rwS fields:.
+    foreach srFieldDecl/fd: field /rwS fields:
+        immu s/fLabel
+            cat /nsKey "::" /structName "." field /fd name:.
+        immu dc/fdDc
+            match field /fd dcId:
+                case some dc/d: /d.
+                case none:
+                    return
+                        vCompiledArtifactsRes:err
+                            cat "Missing Dc on '" /fLabel "'".
+        match classifyDc /fdDc
+            case long u128/_nid: nop.
+            else
+                return
+                    vCompiledArtifactsRes:err
+                        cat
+                            "Expected Long entity ID on '"
+                            /fLabel
+                            "'".
+        immu l/dc/fClassToks
+            match encodeSrTypeDcTokens field /fd ty:
+                case ok l/dc/ct: /ct.
+                case err error/_e:
+                    return
+                        vCompiledArtifactsRes:err
+                            cat
+                                "Failed class encoding on '"
+                                /fLabel
+                                "'".
+        bufPush /mbuf
+            structNew srCompiledDeclArtifact:
+                subjectDc: /fdDc
+                namespaceKey: /nsKey
+                namespacePathTokens: l/dc: /structDc }
+                name: field /fd name:
+                label: /fLabel
+                isPub: field /rwS isPub:
+                pubDcSyntax: false
+                isRoutine: false
+                isTypeMember: true
+                stagelInternal: false
+                classTokens: /fClassToks
+                docDescription:
+                    commentsToDocDesc
+                        field /fd commentsBefore:
+                        false
+                decompPredDc: /dcCanonicalDecomposition
+                decompTokens: l/dc: }
+                testSuiteTokens: option/l/dc:none
+            }.
+    vCompiledArtifactsRes:ok bufFreeze /mbuf.
 
 : Compiles a validated StageL 3 / StageR 3 workspace into
 : self-contained
@@ -1773,6 +1751,20 @@ pub v/vCompiledArtifactsRes/compileValidatedWorkspaceArtifacts
                         return
                             vCompiledArtifactsRes:err field /cr u32:2.
                     bufPush /out field /cr u32:1.
+                    match /rewritten
+                        case namedStruct srNamedStructDecl/rwS:
+                            immu vCompiledArtifactsRes/mres
+                                compileNamedStructMemberArtifacts /rwS
+                                    /itemDc
+                                    /nsKey
+                                    field /hdr u32:0.
+                            match /mres
+                                case err s/me:
+                                    return
+                                        vCompiledArtifactsRes:err /me.
+                                case ok l/srCompiledDeclArtifact/mas:
+                                    bufExtend /out /mas.
+                        else nop.
     vCompiledArtifactsRes:ok bufFreeze /out.
 
 : Extracts `(name, isPub, pubDcSyntax, stagelInternal, dcId)` from a
@@ -1891,12 +1883,12 @@ v/s/checkGraphCanonicalizerSelfTest
             collectUnassignedAndValidateAssignedDcs /ws0 /paths false
             case ok l/srUnassignedDeclSite/u: /u.
             case err s/e: return cat "unassigned: " /e.
-    if ne len /unassigned } u64:4
+    if ne len /unassigned } u64:6
         return
             cat
-                "expected 4 unassigned, got "
+                "expected 6 unassigned, got "
                 u64ToDecS len /unassigned.
-    let buf/srLineDcInsertion/insA bufNew srLineDcInsertion: u64:3.
+    let buf/srLineDcInsertion/insA bufNew srLineDcInsertion: u64:5.
     let buf/srLineDcInsertion/insB bufNew srLineDcInsertion: u64:1.
     let u128/nextId /systemRegionStart.
     foreach srUnassignedDeclSite/site: /unassigned
@@ -1939,22 +1931,35 @@ v/s/checkGraphCanonicalizerSelfTest
         match compileValidatedWorkspaceArtifacts /ws1 /paths
             case ok l/srCompiledDeclArtifact/a: /a.
             case err s/e: return cat "compile: " /e.
-    if ne len /arts } u64:4 } return "expected 4 compiled artifacts".
+    if ne len /arts } u64:6 } return "expected 6 compiled artifacts".
+    immu dc/boxDc dcFromU128 /systemRegionStart.
+    immu dc/fldADc dcFromU128 wrapAdd /systemRegionStart u128:1.
+    immu dc/fldBDc dcFromU128 wrapAdd /systemRegionStart u128:2.
+    immu dc/kBaseDc dcFromU128 wrapAdd /systemRegionStart u128:3.
+    immu dc/cdDc dcFromU128 wrapAdd /systemRegionStart u128:4.
     immu srCompiledDeclArtifact/bpArt
-        : Reason for fallback: len(arts) == 4 checked above.
+        : Reason for fallback: len(arts) == 6 checked above.
         unwrapOr get /arts u64:0 } dummyArtifact.
     if ne field /bpArt docDescription: } option/s:some "Boxed pair"
         return "missing docDescription on boxPair".
+    if dcListContains field /bpArt decompTokens: } /dcBeginIdentifier
+        return "boxPair decomp leaked embedded string identifier".
+    if
+        not
+            and
+                dcListContains field /bpArt decompTokens: } /fldADc
+                dcListContains field /bpArt decompTokens: } /fldBDc
+        return "boxPair decomp missing field Dcs".
     immu srCompiledDeclArtifact/kbArt
-        : Reason for fallback: len(arts) == 4 checked above.
-        unwrapOr get /arts u64:1 } dummyArtifact.
+        : Reason for fallback: len(arts) == 6 checked above.
+        unwrapOr get /arts u64:3 } dummyArtifact.
     if ne field /kbArt docDescription: } option/s:some "Constant base"
         return "missing docDescription on kBase".
     if dcListContains field /kbArt decompTokens: } /dcBeginIdentifier
         return "kBase decomp leaked embedded string identifier".
     immu srCompiledDeclArtifact/cdArt
-        : Reason for fallback: len(arts) == 4 checked above.
-        unwrapOr get /arts u64:2 } dummyArtifact.
+        : Reason for fallback: len(arts) == 6 checked above.
+        unwrapOr get /arts u64:4 } dummyArtifact.
     if not isSome field /cdArt testSuiteTokens:
         return "missing testSuiteTokens on countdown".
     if
@@ -1964,15 +1969,22 @@ v/s/checkGraphCanonicalizerSelfTest
                 /dcEnclosingRoutine
         return "missing Dc 2242 self-recursion on countdown".
     immu srCompiledDeclArtifact/mbArt
-        : Reason for fallback: len(arts) == 4 checked above.
-        unwrapOr get /arts u64:3 } dummyArtifact.
-    immu dc/boxDc dcFromU128 /systemRegionStart.
-    immu dc/kBaseDc dcFromU128 wrapAdd /systemRegionStart u128:1.
-    immu dc/cdDc dcFromU128 wrapAdd /systemRegionStart u128:2.
+        : Reason for fallback: len(arts) == 6 checked above.
+        unwrapOr get /arts u64:5 } dummyArtifact.
+    if dcListContains field /mbArt decompTokens: } /dcBeginIdentifier
+        return "makeBox decomp leaked field string identifier".
     if
         not
             and
-                dcListContains field /mbArt decompTokens: } /boxDc
+                and
+                    dcListContains field /mbArt decompTokens: } /boxDc
+                    and
+                        dcListContains
+                            field /mbArt decompTokens:
+                            /fldADc
+                        dcListContains
+                            field /mbArt decompTokens:
+                            /fldBDc
                 and
                     dcListContains
                         field /mbArt decompTokens:

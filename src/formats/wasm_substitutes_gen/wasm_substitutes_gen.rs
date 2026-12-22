@@ -1045,6 +1045,20 @@ fn collect_snapshot_raw_decls(
                     s.name.clone_from(n);
                 }
                 s.dc_id = Some(gid);
+                if s.is_named {
+                    for f in &mut s.fields {
+                        if f.name.is_empty()
+                            && let Some(fgid) = f.dc_id
+                            && let Ok(fmeta) = sg
+                                .resolve_stagel_routine_metadata(
+                                    DcShorthand::from_global_id(fgid),
+                                )
+                            && let Some(fnm) = fmeta.name
+                        {
+                            f.name = fnm;
+                        }
+                    }
+                }
                 decls.push(RawGraphDeclInput {
                     gid,
                     value_node_id: val_node_id,

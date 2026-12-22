@@ -93,6 +93,9 @@ pub struct srResolvedEnumSite:
     srCanonTypeKey/key.
     s/variant.
 
+: Resolved named-struct field `dcId` recorded at `(line, col)`.
+pub struct srResolvedFieldSite: srSpan/span dc/dcId.
+
 : Accumulated module symbol registry produced by Passes 0-3.
 : @dc l8590017501
 pub struct srModuleSymReg:

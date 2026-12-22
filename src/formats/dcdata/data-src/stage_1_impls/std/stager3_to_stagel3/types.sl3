@@ -130,10 +130,9 @@ pub struct useItem: l/l/dcVal l/u8 symRef l/u8.
 pub struct paramDecl: rawType l/u8.
 
 : Named or positional struct field (`name` — empty on Stage 1
-: positional
-: structs, `ty`).
+: positional structs or stripped graph structs, `ty`, `optDc`).
 : @dc l8589982984
-pub struct fieldDecl: l/u8 rawType.
+pub struct fieldDecl: l/u8 rawType tup: b dcVal }.
 
 : Enum variant declaration (`name`, `hasPayload`, `payloadTy`).
 : @dc l8589982985
@@ -154,9 +153,9 @@ pub struct rawStruct: b tup: b dcVal } l/u8 l/fieldDecl b.
 : @dc l8589982988
 pub struct rawEnum: b tup: b dcVal } l/u8 l/variantDecl.
 
-: Named struct field initializer (`fieldName`, `valExpr`).
+: Named struct field initializer (`fieldName`, `valExpr`, `fieldSym`).
 : @dc l8589982989
-pub struct fieldInit: l/u8 exprNode.
+pub struct fieldInit: l/u8 exprNode symRef.
 
 : Match case arm (`variantName`, `hasBind`, `bindTy`, `bindName`,
 : `body`).
@@ -261,9 +260,10 @@ pub struct parsedMod:
 : @dc l8589982996
 pub struct s1StructDef: u32 b tup: b dcVal } l/u8 l/rType b.
 
-: Single field definition (name and resolved type) of a StageR struct.
+: Single field definition (`name`, resolved `ty`, `optDc`) of a StageR
+: struct.
 : @dc l8589982997
-pub struct namedFieldDef: l/u8 rType.
+pub struct namedFieldDef: l/u8 rType tup: b dcVal }.
 
 : Resolved StageR named-struct declaration metadata.
 : @dc l8589982998
@@ -795,3 +795,15 @@ pub v/tup: l/l/dcVal u64 }/readFilePath l/dcVal/tokens u64/pos
     set /p
         expectShort /tokens /p dcShortId /dcEndFormatRepresentation.
     if eq len /segs } u64:0 } fault tupNew: bufFreeze /segs } /p }.
+
+: Returns `true` iff `nf` matches field selector `fsym` (by `dcVal`
+: when `fsym` is an `[atom_dc]`, or by non-empty `name` otherwise).
+pub v/b/namedFieldMatchesSym namedFieldDef/nf symRef/fsym
+    immu tup: b dcVal }/od field /nf u32:2.
+    if field /fsym u32:0
+        return
+            and
+                field /od u32:0
+                eq field /od u32:1 } field /fsym u32:1.
+    immu l/u8/fn field /nf u32:0.
+    and gt len /fn } u64:0 } eq /fn field /fsym u32:2.

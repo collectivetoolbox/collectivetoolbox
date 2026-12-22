@@ -384,8 +384,10 @@ pub struct ParamDecl {
 /// Positional or named struct field declaration.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct FieldDecl {
-    /// Field name (empty on Stage 1 positional structs).
+    /// Field name (empty on Stage 1 positional structs or stripped graph structs).
     pub name: String,
+    /// Optional assigned field entity Dc ID (`None` on positional or local structs).
+    pub dc_id: Option<u128>,
     /// Field syntactic type.
     pub ty: RawType,
 }
@@ -477,11 +479,11 @@ pub struct RawRoutineDecl {
     pub body: ExprNode,
 }
 
-/// Named struct field initializer (`field: expr`).
+/// Named struct field initializer (`field: expr` or `dc/<shorthand>: expr`).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct FieldInit {
-    /// Field identifier.
-    pub name: String,
+    /// Field identifier or entity Dc selector.
+    pub target: SymRef,
     /// Value expression.
     pub value: ExprNode,
 }
@@ -568,12 +570,12 @@ pub enum ExprNode {
         /// Zero-based slot index.
         index: u32,
     },
-    /// Named field projection (`field base name:`, `Dc 2606` / `dcGetNamedFieldOp`).
+    /// Named field projection (`field base name:`, `Dc 2549` / `dcGetNamedFieldOp`).
     NamedField {
         /// Named struct expression.
         base: Box<ExprNode>,
-        /// Field name.
-        field: String,
+        /// Field identifier or entity Dc selector.
+        field: SymRef,
     },
     /// Positional functional slot update (`with base u32:idx val`, `Dc 2548`).
     PosWith {
@@ -584,12 +586,12 @@ pub enum ExprNode {
         /// Replacement expression.
         value: Box<ExprNode>,
     },
-    /// Named functional field update (`with base name: val`, `dcWithNamedFieldOp`).
+    /// Named functional field update (`with base name: val`, `Dc 2550` / `dcWithNamedFieldOp`).
     NamedWith {
         /// Base named struct expression.
         base: Box<ExprNode>,
-        /// Field name.
-        field: String,
+        /// Field identifier or entity Dc selector.
+        field: SymRef,
         /// Replacement expression.
         value: Box<ExprNode>,
     },
