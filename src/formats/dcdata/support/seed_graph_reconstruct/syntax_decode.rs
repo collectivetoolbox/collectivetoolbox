@@ -257,15 +257,23 @@ impl SeedGraphIndex {
         );
         let method_tok = *group_slice
             .get(3)
-            .context("Missing method string node in syntax action")?;
-        let method = self
-            .get_string(method_tok)
-            .with_context(|| {
-                format!(
-                    "Syntax action method token {method_tok} is not a string value node"
+            .context("Missing method target token in syntax action")?;
+        let method = if method_tok
+            .to_global_id()
+            .is_ok_and(|gid| {
+                self.token_fills_canonical_or_equiv_role(
+                    gid,
+                    crate::syntax::DcRole::LangAssign,
                 )
-            })?
-            .to_string();
+            })
+            || method_tok == sh(DC_LANG_ASSIGN)
+        {
+            "lang.assign".to_string()
+        } else if let Some(legacy_str) = self.get_string(method_tok) {
+            legacy_str.to_string()
+        } else {
+            method_tok.to_string()
+        };
 
         let mut args = Vec::new();
         let mut idx = 4usize;

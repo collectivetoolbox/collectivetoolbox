@@ -1207,14 +1207,20 @@ impl LedgerBuilder {
         action: &SyntaxAction,
         out: &mut Vec<DcShorthand>,
     ) -> Result<()> {
-        let method_id = self.get_or_insert_value_node(
-            encode_string_value_tokens(&action.method),
-            format!("{:?}", action.method),
-        )?;
+        let method_tok = if action.method == "lang.assign" {
+            sh(DC_LANG_ASSIGN)
+        } else if let Ok(parsed_sh) = DcShorthand::parse(&action.method) {
+            parsed_sh
+        } else {
+            bail!(
+                "Unsupported string syntax action method {:?}; map action routine to a canonical Dc",
+                action.method
+            );
+        };
         out.push(sh(DC_BEGIN_ASSOCIATIVITY_GROUP));
         out.push(sh(DC_PATTERN_REPLACEMENT));
         out.push(sh(DC_ROUTINE_INVOCATION));
-        out.push(DcShorthand::Long(method_id));
+        out.push(method_tok);
         for arg in &action.args {
             match arg {
                 ActionArg::Variable(var) => {
