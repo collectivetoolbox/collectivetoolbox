@@ -2582,6 +2582,29 @@
         (set $i (i32.add $i 1))
         (br $lp))))
 
+  (func $buf_push_hex_bytes (param $b i32) (param $p i32) (param $l i32)
+    (local $i  i32)
+    (local $by i32)
+    (local $hi i32)
+    (local $lo i32)
+    (set $i 0)
+    (block $done
+      (loop $lp
+        (br_if $done (i32.ge_u $i $l))
+        (set $by (i32.load8_u (i32.add $p $i)))
+        (set $hi (i32.shr_u $by 4))
+        (set $lo (i32.and $by 15))
+        (call $buf_push_u8 $b
+          (if (result i32) (i32.lt_u $hi 10)
+            (then (i32.add $hi 48))
+            (else (i32.add $hi 87))))
+        (call $buf_push_u8 $b
+          (if (result i32) (i32.lt_u $lo 10)
+            (then (i32.add $lo 48))
+            (else (i32.add $lo 87))))
+        (set $i (i32.add $i 1))
+        (br $lp))))
+
   (func $buf_push_type_slug (param $b i32) (param $ty_id i32)
     (local $t     i32)
     (local $kind  i32)
@@ -2589,7 +2612,6 @@
     (local $sp    i32)
     (local $i     i32)
     (local $sdef  i32)
-    (local $m     i32)
 
     (when (i32.eq $ty_id $TY_B)     (call $buf_push_u8 $b 98)           (return)) ;; "b"
     (when (i32.eq $ty_id $TY_U8)    (call $buf_push_cstr4 $b 2 0x3875)  (return)) ;; "u8"
@@ -2633,19 +2655,17 @@
       (return))
     (when (i32.eq $kind $TK_STRUCT)
       (set $sdef (call $buf_get_i32 $all_structs (i32.load offset=4 $t)))
-      (set $m (call $buf_get_i32 $modules_buf (i32.load $sdef)))
-      (if (i32.gt_u (i32.load offset=4 $m) 0)
+      (if (i32.gt_u (i32.load offset=12 $sdef) 0)
         (then
-          ;; "st_ns_" + san(ns) + "_" + san(name)
-          (call $buf_push_cstr4 $b 4 0x6E5F7473)
-          (call $buf_push_cstr4 $b 2 0x5F73)
-          (call $buf_push_sanitized $b (i32.load $m) (i32.load offset=4 $m))
-          (call $buf_push_u8 $b 95)
-          (call $buf_push_sanitized $b (i32.load offset=16 $sdef) (i32.load offset=20 $sdef)))
+          ;; "st_dc_" + hex(dc_raw_bytes)
+          (call $buf_push_cstr4 $b 4 0x645F7473)
+          (call $buf_push_cstr4 $b 2 0x5F63)
+          (call $buf_push_hex_bytes $b (i32.load offset=8 $sdef) (i32.load offset=12 $sdef)))
         (else
-          ;; "st_loc_" + san(name)
-          (call $buf_push_cstr4 $b 4 0x6C5F7473)
-          (call $buf_push_cstr4 $b 3 0x5F636F)
+          ;; "st_s" + u32_dec(s_idx) + "_" + san(name)
+          (call $buf_push_cstr4 $b 4 0x735F7473)
+          (call $buf_push_u32_dec $b (i32.load offset=4 $t))
+          (call $buf_push_u8 $b 95)
           (call $buf_push_sanitized $b (i32.load offset=16 $sdef) (i32.load offset=20 $sdef))))
       (return))
     (unreachable))
