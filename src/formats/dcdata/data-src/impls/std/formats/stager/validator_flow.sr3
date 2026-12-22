@@ -84,11 +84,15 @@ pub u8/bufStateFrozen u8:1.
 
 : Tracked linear buffer `(id, state)` entry inside `srFlowState`.
 : @dc l8590017504
-pub struct srBufSlot: u64/id u8/state.
+pub struct srBufSlot:
+    u64/id.
+    u8/state.
 
 : Combined definite-assignment and StageR 3 linear buffer flow state.
 : @dc l8590017505
-pub struct srFlowState: l/u64/assigned l/srBufSlot/bufs.
+pub struct srFlowState:
+    l/u64/assigned.
+    l/srBufSlot/bufs.
 
 : Lexical variable binding entry inside an active scope.
 : @dc l8590017506
@@ -101,15 +105,20 @@ pub struct srBindingEntry:
 
 : Single lexical variable scope frame.
 : @dc l8590017507
-pub struct srVarScope: l/srBindingEntry/vars.
+pub struct srVarScope:
+    l/srBindingEntry/vars.
 
 : Nested `const v/...` routine entry inside an active block scope.
 : @dc l8590017508
-pub struct srVerbTarget: s/name u64/id srRoutineSig/sig.
+pub struct srVerbTarget:
+    s/name.
+    u64/id.
+    srRoutineSig/sig.
 
 : Single nested routine scope frame.
 : @dc l8590017509
-pub struct srRoutineScope: l/srVerbTarget/verbs.
+pub struct srRoutineScope:
+    l/srVerbTarget/verbs.
 
 : Capture and sibling-call summary for a nested routine `id`.
 : @dc l8590017510
@@ -167,11 +176,15 @@ pub struct srExprCheckOk:
 
 : Validation result for an expression check.
 : @dc l8590017515
-pub enum vExprCheckRes: srExprCheckOk/ok s/err.
+pub enum vExprCheckRes:
+    srExprCheckOk/ok.
+    s/err.
 
 : Validation result returning updated `srModValState`.
 : @dc l8590017516
-pub enum vModStateRes: srModValState/ok s/err.
+pub enum vModStateRes:
+    srModValState/ok.
+    s/err.
 
 : Returns `true` iff `list` contains `id`.
 : @dc l8590018063
@@ -733,11 +746,15 @@ pub v/vVoidRes/checkConstPurity srExpr/expr b/isStageR
 
 : Constant-dependency DFS mark `(idx, state)`.
 : @dc l8590017517
-struct constDepMark: u64/idx u8/state.
+struct constDepMark:
+    u64/idx.
+    u8/state.
 
 : Constant-dependency edge list `(idx, targets)`.
 : @dc l8590017518
-struct constDepEdges: u64/idx l/u64/targets.
+struct constDepEdges:
+    u64/idx.
+    l/u64/targets.
 
 : Looks up `idx` in `marks`.
 : @dc l8590018088
@@ -765,7 +782,9 @@ v/l/constDepMark/setConstMark l/constDepMark/marks u64/idx u8/st
 
 : DFS result `(marks, optErr)` for constant cycle checking.
 : @dc l8590017519
-struct constDfsRes: l/constDepMark/marks option/s/err.
+struct constDfsRes:
+    l/constDepMark/marks.
+    option/s/err.
 
 : Recursive DFS helper for `checkTopValuesAcyclic`.
 : @dc l8590018090
@@ -893,11 +912,15 @@ v/l/srSpan/collectCallSpans srExpr/expr
 : Routine key `(name, params)` for Stage 1 `may_fault` fixed-point
 : propagation.
 : @dc l8590017520
-struct routineKey: s/name l/srType/params.
+struct routineKey:
+    s/name.
+    l/srType/params.
 
 : Local call edge `(caller, callees)`.
 : @dc l8590017521
-struct routineCallEdges: routineKey/caller l/routineKey/callees.
+struct routineCallEdges:
+    routineKey/caller.
+    l/routineKey/callees.
 
 : Returns `true` iff `list` contains `rk`.
 : @dc l8590018093

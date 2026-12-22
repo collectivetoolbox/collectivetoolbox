@@ -56,11 +56,15 @@ use std/formats/stager/lint: u64ToDecS }.
 : Desugaring step `(expr, nextCounter)` for StageL 3 `ekInlineCall`
 : (`__sl3_anon_i`).
 : @dc l8590017466
-struct sl3AnonStep: srExpr/expr u64/nextCounter.
+struct sl3AnonStep:
+    srExpr/expr.
+    u64/nextCounter.
 
 : Desugaring step `(decl, nextCounter)` for StageL 3 `srTopDecl`.
 : @dc l8590017467
-struct sl3DeclStep: srTopDecl/decl u64/nextCounter.
+struct sl3DeclStep:
+    srTopDecl/decl.
+    u64/nextCounter.
 
 : Desugars `ekInlineCall` expressions into StageL 3 nested routines
 : (`__sl3_anon_i`), matching `build_sl3_desugared_inline_call_items`.
@@ -462,9 +466,7 @@ v/result/s/formatPreparedTopDecl srTopDecl/item
                     if eq field /vd name: } ""
                         match field /vd dcId:
                             case some dc/vdDc:
-                                cat
-                                    "__var_"
-                                    formatDcShorthand /vdDc.
+                                cat "__var_" formatDcShorthand /vdDc.
                             case none: "__var".
                     else
                         field /vd name:.
@@ -477,8 +479,7 @@ v/result/s/formatPreparedTopDecl srTopDecl/item
                                 "//"
                                 /vnm
                                 "./n".
-                    case none:
-                        bufPush /lines cat "    :" /vnm "./n".
+                    case none: bufPush /lines cat "    :" /vnm "./n".
             result/s:ok implode "" bufFreeze /lines.
         case topValue srTopValueDecl/v:
             immu option/s/privKw

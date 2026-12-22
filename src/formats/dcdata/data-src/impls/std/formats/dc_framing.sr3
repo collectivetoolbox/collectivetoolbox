@@ -59,31 +59,49 @@ use std/utilities/seq:
 
 : Result of lowering or compiling a Dc token sequence (`ok` or `err`).
 : @dc l8589992764
-pub enum dcRes: l/dc/ok l/dc/err.
+pub enum dcRes:
+    l/dc/ok.
+    l/dc/err.
 
 : Parsed string payload paired with the next token cursor index.
 : @dc l8589992765
-pub struct strStep: l/dc/payload u64/nextPos.
+pub struct strStep:
+    l/dc/payload.
+    u64/nextPos.
 
 : Result of reading a string or identifier literal at a token index.
 : @dc l8589992766
-pub enum strStepRes: strStep/ok l/dc/err.
+pub enum strStepRes:
+    strStep/ok.
+    l/dc/err.
 
 : Parsed `u128` value paired with the next token cursor index.
 : @dc l8589992767
-pub struct u128Step: u128/val u64/nextPos.
+pub struct u128Step:
+    u128/val.
+    u64/nextPos.
 
 : Optional parsed `u128` step result (found, absent, or error).
 : @dc l8589992768
-pub enum optU128Step: u128Step/some :none l/dc/err.
+pub enum optU128Step:
+    u128Step/some.
+    :none.
+    l/dc/err.
 
 : Parsed top-level declaration token slice and next cursor index.
 : @dc l8589992770
-pub struct declSliceStep: l/dc/tokens u64/nextPos b/ok.
+pub struct declSliceStep:
+    l/dc/tokens.
+    u64/nextPos.
+    b/ok.
 
 : Extracted `use` import statements and remaining body tokens.
 : @dc l8589992771
-pub struct useExtractRes: l/u8/key l/dc/tokens u64/nextPos b/ok.
+pub struct useExtractRes:
+    l/u8/key.
+    l/dc/tokens.
+    u64/nextPos.
+    b/ok.
 
 : Constructs a structured Dc error record from an ASCII message.
 : @dc l8589992795
@@ -1264,10 +1282,7 @@ v/optU128Step/parsePinClauseOperandAt l/dc/tokens u64/p1
                                 b"e in Dc 641 p"
                             b"in_description".
         immu dc/tok2 dcAtOr /tokens /p2 dc:0.
-        if
-            and
-                eq /tok1 /dcQuoteFollowingDcAsAtom
-                eq /tok2 /dcEscape
+        if and eq /tok1 /dcQuoteFollowingDcAsAtom } eq /tok2 /dcEscape
             immu u64/p3 wrapAdd /p2 u64:1.
             if ge /p3 /n
                 return
@@ -1448,8 +1463,7 @@ pub v/optU128Step/parsePinDescriptionAt l/dc/tokens u64/pos
                     case none:
                         return
                             optU128Step:err
-                                errRecord
-                                    b"Missing Dc 641 operand".
+                                errRecord b"Missing Dc 641 operand".
                 continue.
             if eq /tok /dcMostRecentGlobalGraphNodeId
                 if /hasGlob
@@ -1472,8 +1486,7 @@ pub v/optU128Step/parsePinDescriptionAt l/dc/tokens u64/pos
                     case none:
                         return
                             optU128Step:err
-                                errRecord
-                                    b"Missing Dc 1967 operand".
+                                errRecord b"Missing Dc 1967 operand".
                 continue.
             return
                 optU128Step:err

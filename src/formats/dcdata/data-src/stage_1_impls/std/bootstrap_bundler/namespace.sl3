@@ -142,7 +142,8 @@ v/tup: rawClient b l/l/u128Val l/dcVal }/queryStageLInternalSet
         return
             tupNew:
                 field /tr u32:0
-                false emptyU128Set
+                false
+                emptyU128Set
                 field /tr u32:3
             }.
     let l/l/u128Val/setOut emptyU128Set.
@@ -160,8 +161,7 @@ v/tup: rawClient b l/dcVal l/dcVal }/rehydrateStructFieldsIfStripped
         rawClient/cli l/dcVal/tokens
     immu dcVal/z dcNew u64:0 u64:0.
     immu u64/n len /tokens.
-    if lt /n u64:4
-        return tupNew: /cli true /tokens l/dcVal: } }.
+    if lt /n u64:4 } return tupNew: /cli true /tokens l/dcVal: } }.
     immu dcVal/head dcAtOr /tokens u64:0 /z.
     immu b/isStruct eq /head /dcBeginNamedStructDecl.
     immu b/isEnum eq /head /dcBeginEnumDecl.
@@ -173,8 +173,7 @@ v/tup: rawClient b l/dcVal l/dcVal }/rehydrateStructFieldsIfStripped
     if not field /oa u32:0
         return tupNew: /cli true /tokens l/dcVal: } }.
     immu u64/afterDc field /oa u32:3.
-    if ge /afterDc /n
-        return tupNew: /cli true /tokens l/dcVal: } }.
+    if ge /afterDc /n } return tupNew: /cli true /tokens l/dcVal: } }.
     let u64/fcur /afterDc.
     if eq dcAtOr /tokens /afterDc /z } /dcOptionalAbsent
         set /fcur add /afterDc u64:1.
@@ -193,18 +192,14 @@ v/tup: rawClient b l/dcVal l/dcVal }/rehydrateStructFieldsIfStripped
         immu u64/nextF skipAllComments /tokens /fcur.
         bufExtend /out slice /tokens /fcur /nextF.
         set /fcur /nextF.
-        if
-            or
-                ge /fcur /n
-                ne dcAtOr /tokens /fcur /z } /itemHead
+        if or ge /fcur /n } ne dcAtOr /tokens /fcur /z } /itemHead
             bufExtend /out slice /tokens /fcur /n.
             set /fcur /n.
         else
             immu u64/pPay skipAllComments /tokens add /fcur u64:1.
             immu u64/tyEnd
                 if
-                    and
-                        /isEnum
+                    and /isEnum
                         and
                             lt /pPay /n
                             eq
@@ -333,8 +328,7 @@ v/tup: rawClient u8 dcVal u128Val l/dcVal }/resolveNsCtxMember
                     field /rfRes u32:3
                 }.
         set /nsToks field /rfRes u32:2.
-    set /nsToks
-        prependStageLInternalIfMember /sid /slIntSet /nsToks.
+    set /nsToks prependStageLInternalIfMember /sid /slIntSet /nsToks.
     tupNew: /curCli u8:1 /subj /sid /nsToks }.
 
 : Result of `loadNsModsCtxIds`
@@ -493,8 +487,7 @@ v/tup: rawClient b u128Val b l/dcVal }/resolveEntityContextId
         foreach tripleRec/ct: field /ctxQ u32:2
             immu u128Val/ctxId dcToU128Raw field /ct u32:3.
             if isSysRegionId /ctxId
-                return
-                    tupNew: /curCli true /ctxId true l/dcVal: } }.
+                return tupNew: /curCli true /ctxId true l/dcVal: } }.
     if isSysRegionId dcToU128Raw /subj
         immu tup: rawClient b l/tripleRec l/dcVal }/assocQ
             queryActiveTriples /curCli
@@ -513,8 +506,7 @@ v/tup: rawClient b u128Val b l/dcVal }/resolveEntityContextId
         foreach tripleRec/at: field /assocQ u32:2
             immu u128Val/ctxId dcToU128Raw field /at u32:3.
             if isSysRegionId /ctxId
-                return
-                    tupNew: /curCli true /ctxId false l/dcVal: } }.
+                return tupNew: /curCli true /ctxId false l/dcVal: } }.
     tupNew: /curCli true /u128Zero false l/dcVal: } }.
 
 : Loads all graph-resident StageL/StageR modules for namespace `segs`
@@ -1083,9 +1075,7 @@ pub v/tup: rawClient b b l/dcVal }/verifyStdDcsExports rawClient/cliIn
     if ne field /decR u32:1 } u8:1
         return tupNew: /cli true false l/dcVal: } }.
     immu tup: rawClient u8 l/dcVal }/encR
-        resolveStageLOrRDecomp /cli
-            dcNew u64:8589987672 u64:0
-            true.
+        resolveStageLOrRDecomp /cli dcNew u64:8589987672 u64:0 } true.
     set /cli field /encR u32:0.
     if eq field /encR u32:1 } u8:2
         return tupNew: /cli false false field /encR u32:2 } }.

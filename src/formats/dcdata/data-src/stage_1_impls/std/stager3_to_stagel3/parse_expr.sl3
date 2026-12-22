@@ -633,8 +633,7 @@ v/tup: exprNode u64 }/readStageRMatchExpr l/dcVal/tokens u64/next
             immu tup: exprNode u64 }/br readStageRExpr /tokens /cur.
             bufPush /arms
                 structNew matchArm:
-                    /vname
-                    /hasBind /bTy /bName
+                    /vname /hasBind /bTy /bName
                     field /br u32:0
                     /vsym
                 }.
@@ -1672,8 +1671,7 @@ pub v/tup: rawRoutine u64 }/readStageRRoutine l/dcVal/tokens u64/pos
             bufFreeze /params
             bufFreeze /tests
             rewriteSelfRefInExpr field /br u32:0 } /selfSym
-            /isSlurpy
-            false
+            /isSlurpy false
         }
         /cur
     }.

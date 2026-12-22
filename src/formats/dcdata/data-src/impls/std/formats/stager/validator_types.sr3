@@ -48,15 +48,21 @@ pub u8/bufPolicyStageRDirectOnly u8:2.
 : Void validation outcome (`:ok` or human-readable diagnostic
 : `s/err`).
 : @dc l8590017524
-pub enum vVoidRes: :ok s/err.
+pub enum vVoidRes:
+    :ok.
+    s/err.
 
 : `srType` validation outcome.
 : @dc l8590017525
-pub enum vTypeRes: srType/ok s/err.
+pub enum vTypeRes:
+    srType/ok.
+    s/err.
 
 : `l/srType` validation outcome.
 : @dc l8590017526
-pub enum vTypeListRes: l/srType/ok s/err.
+pub enum vTypeListRes:
+    l/srType/ok.
+    s/err.
 
 : Canonicalized StageL 3 positional `struct` definition.
 : @dc l8590017527
@@ -177,19 +183,27 @@ pub enum srImportedSym:
 
 : Local identifier -> canonical `(namespace, name)` type entry.
 : @dc l8590017539
-pub struct srLocalTypeEntry: s/localName srCanonTypeKey/key.
+pub struct srLocalTypeEntry:
+    s/localName.
+    srCanonTypeKey/key.
 
 : `dc` -> canonical `(namespace, name)` type entry.
 : @dc l8590017540
-pub struct srDcTypeEntry: dc/dcId srCanonTypeKey/key.
+pub struct srDcTypeEntry:
+    dc/dcId.
+    srCanonTypeKey/key.
 
 : `dc` -> original symbol identifier entry.
 : @dc l8590017541
-pub struct srDcNameEntry: dc/dcId s/name.
+pub struct srDcNameEntry:
+    dc/dcId.
+    s/name.
 
 : `dc` -> `srImportedSym` entry.
 : @dc l8590017542
-pub struct srDcSymEntry: dc/dcId srImportedSym/sym.
+pub struct srDcSymEntry:
+    dc/dcId.
+    srImportedSym/sym.
 
 : Exported constant `(name, ty, isSlInternal, dcId)` entry in
 : `srNsExports`.
@@ -202,7 +216,9 @@ pub struct srValExportEntry:
 
 : Exported routine overload set `(name, sigs)` entry in `srNsExports`.
 : @dc l8590017544
-pub struct srRoutineExportEntry: s/name l/srRoutineSig/sigs.
+pub struct srRoutineExportEntry:
+    s/name.
+    l/srRoutineSig/sigs.
 
 : Exported symbol table of a validated namespace stratum.
 : @dc l8590017545
@@ -221,7 +237,9 @@ pub struct srNsExports:
 
 : `srNsExports` validation outcome.
 : @dc l8590017546
-pub enum vNsExportsRes: srNsExports/ok s/err.
+pub enum vNsExportsRes:
+    srNsExports/ok.
+    s/err.
 
 : Canonical definition tables used for type shape, cycle, and `eq`
 : checks.
@@ -248,7 +266,9 @@ pub struct srTypeEnv:
 
 : DFS visit mark for unguarded recursive type-cycle detection.
 : @dc l8590017549
-struct typeCycleMark: srCanonTypeKey/key u8/state.
+struct typeCycleMark:
+    srCanonTypeKey/key.
+    u8/state.
 
 : Formats a `srSpan` as `<line>:<col>`.
 : @dc l8590018154
@@ -1215,7 +1235,9 @@ v/l/typeCycleMark/setCycleMark l/typeCycleMark/marks
 
 : DFS result `(marks, optErr)` for `checkUnguardedTypeCycles`.
 : @dc l8590017550
-struct cycleDfsRes: l/typeCycleMark/marks option/s/err.
+struct cycleDfsRes:
+    l/typeCycleMark/marks.
+    option/s/err.
 
 : Recursive DFS helper for `checkUnguardedTypeCycles`.
 : @dc l8590018185

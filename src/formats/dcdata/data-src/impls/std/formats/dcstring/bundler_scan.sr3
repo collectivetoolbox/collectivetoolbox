@@ -114,11 +114,15 @@ pub struct bundledMod:
 
 : Result of scanning a caller module token stream.
 : @dc l8589992786
-pub struct scanModRes: b/ok l/bundledMod/mods.
+pub struct scanModRes:
+    b/ok.
+    l/bundledMod/mods.
 
 : Mapping from a defined Dc ID to its owning module index.
 : @dc l8589994024
-pub struct dcOwner: u128/id u64/modIdx.
+pub struct dcOwner:
+    u128/id.
+    u64/modIdx.
 
 : Loads active declarations for a namespace (`segs`) into `(sl3Mod,
 : sr3Mod)`.

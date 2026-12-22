@@ -27,7 +27,11 @@ ns std/formats/em3/diag.
 : Half-open Document Character index span (`[start..end)`) paired with
 : 1-based line and column numbers.
 : @dc l8590008329
-pub struct em3Span: u64/start u64/end u32/line u32/col.
+pub struct em3Span:
+    u64/start.
+    u64/end.
+    u32/line.
+    u32/col.
 
 : Structured diagnostic error category across EM3 lexing, parsing, and
 : StageR 3 lowering.
@@ -55,12 +59,17 @@ pub enum em3DiagKind:
 : Structured EM3 compiler diagnostic pairing a category, source span,
 : and context snippet (`dcs`).
 : @dc l8590008331
-pub struct em3Diag: em3DiagKind/kind em3Span/span dcs/detail.
+pub struct em3Diag:
+    em3DiagKind/kind.
+    em3Span/span.
+    dcs/detail.
 
 : Result of compiling or parsing an EM3 document into a Token Document
 : Character sequence (`dcs`).
 : @dc l8590008332
-pub enum em3DcsRes: dcs/ok em3Diag/err.
+pub enum em3DcsRes:
+    dcs/ok.
+    em3Diag/err.
 
 : Constructs an [`em3Span`] from explicit cursor offsets and 1-based
 : line/column coordinates.

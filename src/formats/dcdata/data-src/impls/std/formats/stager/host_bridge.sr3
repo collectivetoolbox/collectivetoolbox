@@ -624,11 +624,9 @@ pub v/tup: b l/l/l/u8 l/u8 }/bridgeCompileArtifacts
                         else
                             u8:0.
                 immu u8/f5
-                    bitOr /f4
-                        if field /a isSlInternal: } u8:32 u8:0.
+                    bitOr /f4 if field /a isSlInternal: } u8:32 u8:0.
                 immu u8/flags
-                    bitOr /f5
-                        if field /a isTypeMember: } u8:64 u8:0.
+                    bitOr /f5 if field /a isTypeMember: } u8:64 u8:0.
                 immu l/u8/docBytes
                     match field /a docDescription:
                         case some s/ds: sToDctfBytes /ds.

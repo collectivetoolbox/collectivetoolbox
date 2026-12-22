@@ -39,9 +39,9 @@ use std/formats/dc_framing:
     parsePinDescriptionAt
 }.
 use std/formats/dcdata/graph_client:
-    capClient capCallRes capOptNodeRes capRawBytesRes
-    capTripleListRes capU128ListRes emptyClient pinClientTo
-    mergePinnedClientCache queryWatermark queryTriples
+    capClient capCallRes capOptNodeRes capRawBytesRes capTripleListRes
+    capU128ListRes emptyClient pinClientTo mergePinnedClientCache
+    queryWatermark queryTriples
 }.
 use std/formats/dcdata/graph_client_wasm:
     resolveStageLOrRDecomp expandWasmTokens execPureWasmBytesStep
@@ -132,7 +132,8 @@ v/capCallRes/invokePinnedDcsRoutine capClient/outerCliIn u128/effPin
         mergePinnedClientCache /outerCli field /runRes cli:.
     with /runRes cli: /merged.
 
-: If `pCliIn` predates `Dc 1965` (`Begin pin description`) and `docToks`
+: If `pCliIn` predates `Dc 1965` (`Begin pin description`) and
+: `docToks`
 : begins with a `Dc 1965..Dc 1966` header pin, rewrites that leading
 : header to standalone `Dc 641 l<pin>` so frozen pre-cutover nested
 : routines understand the header pin.
@@ -241,7 +242,9 @@ pub v/dcs/renderPinnedTeletypeDcs dcs/req
                 return
                     dcsFromList
                         errRecord
-                            b"Expected Dc 1965..1966 pin after Dc 1938".
+                            concat
+                                b"Expected Dc 1965..1966 "
+                                b"pin after Dc 1938".
     renderFrameToTeletypeDcs /req.
 
 : Resolves the active `std/runtime/kernel_entry::kernelEntryDcs`
@@ -256,10 +259,7 @@ v/tup: capClient b b dc l/dc }/resolvePinnedKernelEntryRoutine
     let capClient/pCli field /direct cli:.
     if eq field /direct tag: } u8:2
         return
-            tupNew:
-                /pCli false false dc:0
-                field /direct payload:
-            }.
+            tupNew: /pCli false false dc:0 field /direct payload: } }.
     if eq field /direct tag: } u8:1
         return tupNew: /pCli true true /directDc l/dc: } }.
     immu loadNsRes/nsRes
@@ -345,7 +345,9 @@ pub v/dcs/compileDocumentWithNestedKernel dcs/doc
                 return
                     dcsFromList
                         errRecord
-                            b"Expected Dc 1965..1966 pin after Dc 1938".
+                            concat
+                                b"Expected Dc 1965..1966 "
+                                b"pin after Dc 1938".
     immu l/dc/elevErr verifyOrdinaryDocNoElevation /innerToks.
     if gt len /elevErr } u64:0 } return dcsFromList /elevErr.
     let b/hasTargetPin /hasOuterEnv.
@@ -387,8 +389,7 @@ pub v/dcs/compileDocumentWithNestedKernel dcs/doc
     if and gt /headId u128:0 } lt /pinId /headId
         immu tup: capClient b l/dc }/pr pinClientTo /cli /pinId.
         set /cli mergePinnedClientCache /cli field /pr u32:0.
-        if not field /pr u32:1
-            return dcsFromList field /pr u32:2.
+        if not field /pr u32:1 } } return dcsFromList field /pr u32:2.
         let capClient/pCli field /pr u32:0.
         immu tup: capClient b b dc l/dc }/innerK
             resolvePinnedKernelEntryRoutine /pCli.
@@ -418,8 +419,7 @@ pub v/dcs/compileDocumentWithNestedKernel dcs/doc
             /innerToks.
         else
             /dispatchToks.
-    immu capCallRes/histRes
-        evalConvertBodyWithClient /cli /evalToks.
+    immu capCallRes/histRes evalConvertBodyWithClient /cli /evalToks.
     immu l/dc/hPay field /histRes payload:.
     immu l/dc/hOut
         if /needsDcmm2Wrap
@@ -428,8 +428,10 @@ pub v/dcs/compileDocumentWithNestedKernel dcs/doc
             /hPay.
     dcsFromList /hOut.
 
-: Skips leading `DcTF` comment frames in raw `DcMixed3` byte buffer `bs`
-: and decodes the first non-comment head token (`dc:0` if empty/invalid).
+: Skips leading `DcTF` comment frames in raw `DcMixed3` byte buffer
+: `bs`
+: and decodes the first non-comment head token (`dc:0` if
+: empty/invalid).
 : @dc l8590071795
 v/dc/peekFirstNonCommentDcmmToken l/u8/bs
     immu u64/n len /bs.
@@ -468,9 +470,11 @@ v/dc/peekFirstNonCommentDcmmToken l/u8/bs
         if not /closed } return dc:0.
     dc:0.
 
-: Master in-graph `Dc 1936` (`Dc document execution kernel`) `dcs -> dcs`
+: Master in-graph `Dc 1936` (`Dc document execution kernel`) `dcs ->
+: dcs`
 : routine: validates `Dc 1968`..`Dc 1969` semantic resource limits,
-: normalizes `Dc 1943`..`Dc 1944` `WasmReplayLog` sessions, and compiles
+: normalizes `Dc 1943`..`Dc 1944` `WasmReplayLog` sessions, and
+: compiles
 : ordinary Dc documents through the nested `HEAD` -> `Pinned` kernel.
 : @dc l8590058664
 pub v/dcs/kernelEntryDcs dcs/input
@@ -487,8 +491,10 @@ pub v/dcs/kernelEntryDcs dcs/input
     compileDocumentWithNestedKernel /input.
 
 : Master in-graph `Dc 1936` (`Dc document execution kernel`) native
-: `DcMM` (`DcMixed3`, `l/u8 -> l/u8`) routine: preserves `0x80`/`0x82`/
-: `0x83` direct binary sections at 1.0x size across replay normalization
+: `DcMM` (`DcMixed3`, `l/u8 -> l/u8`) routine: preserves
+: `0x80`/`0x82`/
+: `0x83` direct binary sections at 1.0x size across replay
+: normalization
 : and validates semantic `Dc 1968`..`Dc 1969` resource limits.
 : @dc l8590071796
 pub v/l/u8/kernelEntryDcmm l/u8/input

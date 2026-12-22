@@ -87,7 +87,9 @@ pub struct srUnassignedDeclSite:
 : Pending `: @dc l<entityId>` directive insertion before
 : `oneBasedLine`.
 : @dc l8590017474
-pub struct srLineDcInsertion: u64/oneBasedLine u128/entityId.
+pub struct srLineDcInsertion:
+    u64/oneBasedLine.
+    u128/entityId.
 
 : Self-contained graph entity & Token-Dc decomposition artifact for
 : one
@@ -112,15 +114,21 @@ pub struct srCompiledDeclArtifact:
 
 : Outcome returning unassigned `: @dc` sites or a diagnostic error.
 : @dc l8590017476
-pub enum vUnassignedRes: l/srUnassignedDeclSite/ok s/err.
+pub enum vUnassignedRes:
+    l/srUnassignedDeclSite/ok.
+    s/err.
 
 : Outcome returning updated source text or a diagnostic error.
 : @dc l8590017477
-pub enum vSourceRes: s/ok s/err.
+pub enum vSourceRes:
+    s/ok.
+    s/err.
 
 : Outcome returning compiled graph declaration artifacts or an error.
 : @dc l8590017478
-pub enum vCompiledArtifactsRes: l/srCompiledDeclArtifact/ok s/err.
+pub enum vCompiledArtifactsRes:
+    l/srCompiledDeclArtifact/ok.
+    s/err.
 
 : Extracts `(name, span, dcOpt, pubDcSyntax, isTypeDecl)` from `item`,
 : or `none` when `item` is a standalone comment.
@@ -362,8 +370,7 @@ v/declScanStep/scanEnumVariantsForDcs srEnumDecl/e
                                     /vm
                                     /structDcs
                                     /nominalDcs.
-                            case none:
-                                mkPrimType srTypeKind:primVoid.
+                            case none: mkPrimType srTypeKind:primVoid.
                     match encodeSrTypeDcTokens /rwVty
                         case err error/_e:
                             return
@@ -825,8 +832,7 @@ v/vCompiledArtifactsRes/compileNamedStructMemberArtifacts
     let buf/srCompiledDeclArtifact/mbuf
         bufNew srCompiledDeclArtifact: len field /rwS fields:.
     foreach srFieldDecl/fd: field /rwS fields:
-        immu s/fLabel
-            cat /nsKey "::" /structName "." field /fd name:.
+        immu s/fLabel cat /nsKey "::" /structName "." field /fd name:.
         immu dc/fdDc
             match field /fd dcId:
                 case some dc/d: /d.
@@ -886,8 +892,7 @@ v/vCompiledArtifactsRes/compileEnumMemberArtifacts srEnumDecl/rwE
     let buf/srCompiledDeclArtifact/mbuf
         bufNew srCompiledDeclArtifact: len field /rwE variants:.
     foreach srEnumVarDecl/vd: field /rwE variants:
-        immu s/vLabel
-            cat /nsKey "::" /enumName ":" field /vd name:.
+        immu s/vLabel cat /nsKey "::" /enumName ":" field /vd name:.
         immu dc/vdDc
             match field /vd dcId:
                 case some dc/d: /d.
@@ -1271,9 +1276,7 @@ v/s/checkGraphCanonicalizerSelfTest
                 dcListContains
                     field /btArt decompTokens:
                     /varEmptyDc
-                dcListContains
-                    field /btArt decompTokens:
-                    /varFullDc
+                dcListContains field /btArt decompTokens: } /varFullDc
         return "boxTag decomp missing variant Dcs".
     immu srCompiledDeclArtifact/kbArt
         : Reason for fallback: len(arts) == 9 checked above.

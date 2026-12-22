@@ -384,10 +384,7 @@ v/tup: capClient b l/dc b l/u8 l/bundledMod }/resolveRefDcDep
                 /depEntryToks.
     elif gt len /depStripped } u64:0
         set /depEntryToks
-            wrapRoutineValueNodeIf2240 /refDc
-                false
-                b""
-                /depEntryToks.
+            wrapRoutineValueNodeIf2240 /refDc false b"" /depEntryToks.
     set /depEntryToks
         prependStageLInternalIfMember /refU /slIntSet /depEntryToks.
     immu tup: b l/graphDeclItem }/unp
@@ -404,8 +401,7 @@ v/tup: capClient b l/dc b l/u8 l/bundledMod }/resolveRefDcDep
     let buf/u8/sNameBuf bufNew u8: u64:28.
     if /hasCtx
         bufExtend /sNameBuf b"$graph_ctx_".
-        bufExtend /sNameBuf
-            formatDcShorthandAscii dcFromU128 /ctxId.
+        bufExtend /sNameBuf formatDcShorthandAscii dcFromU128 /ctxId.
     else
         bufExtend /sNameBuf b"$graph_dc_".
         bufExtend /sNameBuf formatDcShorthandAscii /refDc.

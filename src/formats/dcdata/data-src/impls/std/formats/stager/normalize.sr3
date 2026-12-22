@@ -27,7 +27,9 @@ ns std/formats/stager/normalize.
 
 : Step result `(chunk, nextPos)` when scanning a literal or comment.
 : @dc l8590017492
-struct normStep: l/u8/chunk u64/nextPos.
+struct normStep:
+    l/u8/chunk.
+    u64/nextPos.
 
 : Returns `true` iff `b` belongs to the 32-character `.sri3`
 : intermediate alphabet (`A-Z`, `/`, `:`, `' '`, `'\n'`, `'"'`,

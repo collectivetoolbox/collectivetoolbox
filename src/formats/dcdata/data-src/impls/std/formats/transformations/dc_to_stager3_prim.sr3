@@ -83,7 +83,10 @@ use std/formats/transformations/stagel3_to_wasm:
 
 : Declarative document evaluation variable binding `(name, value)`.
 : @dc l8590004216
-pub struct docBinding: u64/scopeDepth l/dc/identName l/dc/valTokens.
+pub struct docBinding:
+    u64/scopeDepth.
+    l/dc/identName.
+    l/dc/valTokens.
 
 : Result of evaluating a declarative document value expression.
 : @dc l8590004217
@@ -806,10 +809,7 @@ pub v/tup: b capCallRes l/convStep }/tryCompileBodyViaConverterChain
             }.
     if gt len field /chSr3 steps: } } u64:0
         immu capCallRes/sr3Exec
-            execConverterChain /cli
-                /body
-                field /chSr3 steps:
-                /pool.
+            execConverterChain /cli /body field /chSr3 steps: } /pool.
         set /cli field /sr3Exec cli:.
         if not field /sr3Exec ok:
             return tupNew: true /sr3Exec /pool }.
@@ -827,9 +827,7 @@ pub v/tup: b capCallRes l/convStep }/tryCompileBodyViaConverterChain
                 field /slRes payload:
                 /pool.
         return
-            tupNew:
-                true field /wStep u32:0 } field /wStep u32:1 }
-            }.
+            tupNew: true field /wStep u32:0 } field /wStep u32:1 } }.
     tupNew:
         false
         structNew capCallRes: cli: /cli ok: true payload: l/dc: } }

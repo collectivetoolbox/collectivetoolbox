@@ -43,8 +43,7 @@ use std/dc:
     dcDeclareConst dcDeclareLet dcDeclarePub dcEm3ModuleName
     dcEm3ModulePath dcEnclosingRoutine dcEndCodeBlock dcEndEnumDecl
     dcEndIdentifier dcEndKvPair dcEndList dcEndLiteral dcEndMatch
-    dcEndModule
-    dcEndNamedStructDecl dcEndNamedStructValue dcEndNumber
+    dcEndModule dcEndNamedStructDecl dcEndNamedStructValue dcEndNumber
     dcEndPositionalStructDecl dcEndPositionalStructValue dcEndRoutine
     dcEndRoutineCall dcEndRoutineDecl dcEndSingleLineComment
     dcEndStagelList dcEndStagerModule dcEndTestBlock dcEndTestCase
@@ -636,9 +635,7 @@ v/result/option/l/dc/tryEncodeStageRExprTokens srExpr/expr u8/k
         return
             result/option/l/dc:ok
                 option/l/dc:some
-                    concat
-                        l/dc: /dcErrorTagValue }
-                        tokAtomDc /ed.
+                    concat l/dc: /dcErrorTagValue } tokAtomDc /ed.
     if eq /k /ekNamedStructNew
         immu l/srFieldInit/fields field /expr fields:.
         if eq len /fields } u64:0
@@ -654,8 +651,7 @@ v/result/option/l/dc/tryEncodeStageRExprTokens srExpr/expr u8/k
             bufPush /chunks
                 joinTokenChunks
                     l/l/dc:
-                        l/dc: /dcNamedStructFieldInit }
-                        /fSelToks
+                        l/dc: /dcNamedStructFieldInit } /fSelToks
                         encodeSrExprTokens? field /fi val:
                     }.
         bufPush /chunks l/dc: /dcEndNamedStructValue }.
@@ -678,8 +674,7 @@ v/result/option/l/dc/tryEncodeStageRExprTokens srExpr/expr u8/k
                         l/l/dc:
                             l/dc: /dcEnumVariantValue }
                             encodeSymTargetTokens? field /expr sym:
-                            /vSelToks
-                            /payToks
+                            /vSelToks /payToks
                         }.
     if eq /k /ekOptionNone
         immu srType/inTy okOr? get /types u64:0 } error:parseFailure.
@@ -1216,8 +1211,7 @@ v/result/l/dc/encodeTopDeclItemTokens srTopDecl/item
                                             field /fd name:
                                         l/dc: /dcEndKvPair }
                                     }.
-                        case none:
-                            encodeIdentTokens? field /fd name:.
+                        case none: encodeIdentTokens? field /fd name:.
                 bufPush /chunks
                     joinTokenChunks
                         l/l/dc:
@@ -1259,8 +1253,7 @@ v/result/l/dc/encodeTopDeclItemTokens srTopDecl/item
                                             field /vd name:
                                         l/dc: /dcEndKvPair }
                                     }.
-                        case none:
-                            encodeIdentTokens? field /vd name:.
+                        case none: encodeIdentTokens? field /vd name:.
                 bufPush /chunks
                     joinTokenChunks
                         l/l/dc:

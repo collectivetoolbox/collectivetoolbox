@@ -46,11 +46,17 @@ use std/formats/dcdata/raw_graph_client:
 
 : Inclusive discrete `[atom_dc]` target span `[start..=end]`.
 : @dc l8590042779
-pub struct dcRangeSpan: dc/start dc/end.
+pub struct dcRangeSpan:
+    dc/start.
+    dc/end.
 
 : Parsed 3-atom relationship statement `(ok, verb, subj, obj)`.
 : @dc l8590042780
-pub struct parsedDirectStmt: b/ok dc/verb dc/subj dc/obj.
+pub struct parsedDirectStmt:
+    b/ok.
+    dc/verb.
+    dc/subj.
+    dc/obj.
 
 : Parsed `Dc 638` statement `(ok, innerVerb, innerSubj, innerObj,
 : spans)`.
@@ -64,7 +70,11 @@ pub struct parsedForEachStmt:
 
 : Boolean result paired with an updated `rawClient`.
 : @dc l8590042782
-pub struct rawBoolRes: rawClient/cli b/ok b/val l/dc/errTokens.
+pub struct rawBoolRes:
+    rawClient/cli.
+    b/ok.
+    b/val.
+    l/dc/errTokens.
 
 : Returns the discrete region tag of `ch` (`1` = Unicode, `2` = Short,
 : `3` = Format, `4` = Long `>= 2^32`, `0` = reserved/unassigned).

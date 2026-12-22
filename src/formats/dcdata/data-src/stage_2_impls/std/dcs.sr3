@@ -37,17 +37,27 @@ pub type u32/formatId.
 : `DcShorthand`.
 : FIXME: Add opaque types for Unicode and short Dc u32s too
 : @dc l8589987639
-pub enum dcKind: u32/unicode u32/short formatId/format u128/long.
+pub enum dcKind:
+    u32/unicode.
+    u32/short.
+    formatId/format.
+    u128/long.
 
 : Outcome of parsing an unsigned ASCII decimal integer from a `dcs`
 : slice.
 : @dc l8589987640
-enum decParse: :badSyntax :overflowed u128/okVal.
+enum decParse:
+    :badSyntax.
+    :overflowed.
+    u128/okVal.
 
 : Outcome of parsing a lowercase ASCII hexadecimal `u32` from a `dcs`
 : slice.
 : @dc l8589987641
-enum hexU32Parse: :badSyntax :overflowed u32/okVal.
+enum hexU32Parse:
+    :badSyntax.
+    :overflowed.
+    u32/okVal.
 
 : Classifies a `dc` scalar into Unicode, Short Dc, Format Dc, or Long
 : Dc.

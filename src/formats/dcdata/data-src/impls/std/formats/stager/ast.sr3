@@ -48,16 +48,23 @@ use std/dcs: cat formatDcShorthand }.
 
 : 1-based `(line, col)` source or Token-Dc span.
 : @dc l8590017416
-pub struct srSpan: u64/line u64/col.
+pub struct srSpan:
+    u64/line.
+    u64/col.
 
 : Single-line or block source comment attached to a declaration or
 : statement.
 : @dc l8590017417
-pub struct srComment: b/inline s/text srSpan/span.
+pub struct srComment:
+    b/inline.
+    s/text.
+    srSpan/span.
 
 : Identifier or explicit `dc/<shorthand>` symbol reference.
 : @dc l8590017418
-pub enum srSymTarget: s/ident dc/dcId.
+pub enum srSymTarget:
+    s/ident.
+    dc/dcId.
 
 : Canonicalized `(namespace, originalName, dcId)` type key.
 : @dc l8590017419
@@ -68,7 +75,10 @@ pub struct srCanonTypeKey:
 
 : User-defined `struct`, `brand`, `type`, or `enum` reference.
 : @dc l8590017420
-pub enum srTypeRef: s/ident dc/dcId srCanonTypeKey/canon.
+pub enum srTypeRef:
+    s/ident.
+    dc/dcId.
+    srCanonTypeKey/canon.
 
 : Tag classifying a StageL 3 / StageR 3 static type constructor.
 : @dc l8590017421
@@ -101,7 +111,9 @@ pub enum srTypeKind:
 
 : Recursive static type node (`args` holds element/slot types).
 : @dc l8590017422
-pub struct srType: srTypeKind/kind l/srType/args.
+pub struct srType:
+    srTypeKind/kind.
+    l/srType/args.
 
 : Typed integer literal payload across StageL 3 and StageR 3.
 : @dc l8590017423
@@ -117,7 +129,10 @@ pub enum srIntLit:
 
 : Routine formal parameter (`TYPE/name`).
 : @dc l8590017424
-pub struct srParam: srType/ty s/name srSpan/span.
+pub struct srParam:
+    srType/ty.
+    s/name.
+    srSpan/span.
 
 : Named struct field declaration (`TYPE/name.`).
 : @dc l8590017425
@@ -139,7 +154,10 @@ pub struct srEnumVarDecl:
 
 : Single imported item inside a `use` statement (`target [as alias]`).
 : @dc l8590017427
-pub struct srUseItem: srSymTarget/target option/s/alias srSpan/span.
+pub struct srUseItem:
+    srSymTarget/target.
+    option/s/alias.
+    srSpan/span.
 
 : Top-level `use path: ... }.` import clause.
 : @dc l8590017428
@@ -169,7 +187,9 @@ pub struct srMatchArm:
 
 : Item inside a `Dc 2213 .. Dc 2214` lexical code block.
 : @dc l8590017431
-pub enum srBlockItem: srComment/comment srExpr/expr.
+pub enum srBlockItem:
+    srComment/comment.
+    srExpr/expr.
 
 : Single `in ... out ...` inline test case (`expKind`: `0` = void,
 : `1` = fault, `2` = expr in `expExpr[0]`).
@@ -182,7 +202,10 @@ pub struct srTestCase:
 
 : Routine `test` suite block (`Dc 2206 .. Dc 2207`).
 : @dc l8590017433
-pub struct srTestBlock: option/s/label l/srTestCase/cases srSpan/span.
+pub struct srTestBlock:
+    option/s/label.
+    l/srTestCase/cases.
+    srSpan/span.
 
 : Anonymous routine value (`Dc 2240 .. Dc 2241`, `bodyBox` holds
 : body).

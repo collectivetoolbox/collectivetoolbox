@@ -50,8 +50,8 @@ use std/formats/stager/validator_types:
     bufPolicyStageRDirectOnly vVoidRes vTypeRes srPosStructDef
     srNamedFieldDef srNamedStructDef srEnumVarDef srEnumDef
     srRoutineSig srResolvedCall srTypeEnv formatSpan
-    lookupLocalTypeKey lookupDcTypeKey
-    findPosStructDef findNamedStructDef findEnumDef canonicalizeSrType
+    lookupLocalTypeKey lookupDcTypeKey findPosStructDef
+    findNamedStructDef findEnumDef canonicalizeSrType
     typeIsOrContainsBuf typeCanBeElementWithDefs
     checkStagerValueTypeShape typesCompatible sigCheckCallArgTypes
 }.

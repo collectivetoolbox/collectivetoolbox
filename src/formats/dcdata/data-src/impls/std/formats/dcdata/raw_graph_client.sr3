@@ -45,24 +45,37 @@ use std/formats/dc_framing: errRecord isErrorRecord }.
 
 : Raw unfolded System-block graph node `(nodeId, verbatimTokens)`.
 : @dc l8590042785
-pub struct rawNodeRec: u128/nodeId l/dc/tokens.
+pub struct rawNodeRec:
+    u128/nodeId.
+    l/dc/tokens.
 
 : Cached raw capability request/response entry.
 : @dc l8590042786
-pub struct rawEntry: u64/reqHash l/dc/req l/dc/resp.
+pub struct rawEntry:
+    u64/reqHash.
+    l/dc/req.
+    l/dc/resp.
 
 : Memoized active-node status (`1` = active, `2` = inactive,
 : `3` = in-progress cycle guard).
 : @dc l8590042787
-pub struct activeMemoEntry: u128/nodeId u8/state.
+pub struct activeMemoEntry:
+    u128/nodeId.
+    u8/state.
 
 : Cached equivalence-set members for a syntax/framing role Dc.
 : @dc l8590042788
-pub struct roleMemoEntry: dc/roleDc l/dc/members.
+pub struct roleMemoEntry:
+    dc/roleDc.
+    l/dc/members.
 
 : Parsed atom Dc paired with `escaped` flag and next token cursor.
 : @dc l8590042789
-pub struct rawAtomStep: b/ok dc/ch b/escaped u64/nextPos.
+pub struct rawAtomStep:
+    b/ok.
+    dc/ch.
+    b/escaped.
+    u64/nextPos.
 
 : Raw graph client holding a 64-bucket request cache, a 64-bucket
 : active-status cache scoped to its active pin, role-closure and
@@ -82,7 +95,10 @@ pub struct rawClient:
 
 : Result of a raw capability invocation returning Dc tokens.
 : @dc l8590042791
-pub struct rawCallRes: rawClient/cli b/ok l/dc/payload.
+pub struct rawCallRes:
+    rawClient/cli.
+    b/ok.
+    l/dc/payload.
 
 : Result of a raw query returning a `u128` node-ID list.
 : @dc l8590042792
@@ -95,7 +111,10 @@ pub struct rawU128ListRes:
 : Result of querying an optional raw node token list (`tag`: `0` =
 : absent, `1` = present, `2` = error).
 : @dc l8590042793
-pub struct rawOptNodeRes: rawClient/cli u8/tag l/dc/payload.
+pub struct rawOptNodeRes:
+    rawClient/cli.
+    u8/tag.
+    l/dc/payload.
 
 : Result of querying a page or stream of raw posting records.
 : @dc l8590042794
@@ -295,8 +314,7 @@ v/l/dc/wrapRawReqWithPin rawClient/cli l/dc/req
     immu l/dc/withAtom
         pushRawAtom
             l/dc:
-                /dcResolveToPin
-                /dcBeginPinDescription
+                /dcResolveToPin /dcBeginPinDescription
                 /dcGlobalGraphSystemBlockMostRecentNodeId
             }
             dcFromU128 field /cli pinOverride:

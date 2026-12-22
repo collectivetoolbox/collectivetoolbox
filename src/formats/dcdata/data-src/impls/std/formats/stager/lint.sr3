@@ -72,15 +72,24 @@ pub s/withinBoundsWarning
 
 : A single style, docblock, or routine-size lint violation.
 : @dc l8590017487
-pub struct srLintViolation: s/file u64/line s/message.
+pub struct srLintViolation:
+    s/file.
+    u64/line.
+    s/message.
 
 : An `unwrapOr` occurrence missing its domain fallback rationale.
 : @dc l8590017488
-pub struct srUnverifiedUnwrap: s/file u64/line s/code.
+pub struct srUnverifiedUnwrap:
+    s/file.
+    u64/line.
+    s/code.
 
 : A warning on a fallback rationale comment.
 : @dc l8590017489
-pub struct srLintWarning: s/file u64/line s/message.
+pub struct srLintWarning:
+    s/file.
+    u64/line.
+    s/message.
 
 : Aggregated lint report for one or more `.sr3` source files.
 : @dc l8590017490
@@ -94,7 +103,11 @@ pub struct srLintReport:
 
 : Per-line comment classification across `.sl3`, `.sr3`, and `.em3`.
 : @dc l8590017491
-enum srLineCommentKind: :code :shebang s/innerDoc tup: b s }/normal.
+enum srLineCommentKind:
+    :code.
+    :shebang.
+    s/innerDoc.
+    tup: b s }/normal.
 
 : Returns `true` iff `rep` contains any style, function-length, or
 : unverified `unwrapOr` failures.

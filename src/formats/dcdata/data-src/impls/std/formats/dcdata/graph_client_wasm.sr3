@@ -36,8 +36,7 @@ use std/dc:
     dcBeginPositionalStructDecl dcBeginRoutine dcBeginRoutineDecl
     dcBeginSingleLineComment dcBeginSingleLineCommentNewLine
     dcBeginStagerModule dcBeginTestBlock dcBeginTypeDef
-    dcBeginWasmProgram
-    dcCanonicalDecomposition dcCanonicalName
+    dcBeginWasmProgram dcCanonicalDecomposition dcCanonicalName
     dcCharacterGeneralCategory dcConvertDcStringToWasm
     dcCrossReference dcDcGeneralCategory dcDeclareBrandType
     dcDeclareConst dcDeclarePub dcDecomposition
@@ -46,12 +45,11 @@ use std/dc:
     dcEndGraphNodeDefinition dcEndIdentifier dcEndList dcEndLiteral
     dcEndNumber dcEndParameter dcEndPinDescription
     dcEndSingleLineComment dcEndTypeDef dcEndWasmProgram dcEscape
-    dcEvaluateValueAsAtom
-    dcGlobalGraphSystemBlockMostRecentNodeId dcHasA dcHasValue
-    dcInContextOf dcIsEqualTo dcIsInstanceOf dcIsStable
-    dcListElementSeparator dcMinimalSystemGraphQuery dcOptionalAbsent
-    dcProgrammaticIdentifier dcQuoteFollowingDcAsAtom dcResolveToPin
-    dcSemanticDecomposition dcStartEncapsulationBinary
+    dcEvaluateValueAsAtom dcGlobalGraphSystemBlockMostRecentNodeId
+    dcHasA dcHasValue dcInContextOf dcIsEqualTo dcIsInstanceOf
+    dcIsStable dcListElementSeparator dcMinimalSystemGraphQuery
+    dcOptionalAbsent dcProgrammaticIdentifier dcQuoteFollowingDcAsAtom
+    dcResolveToPin dcSemanticDecomposition dcStartEncapsulationBinary
     dcSupportWorkInProgress dcTypeAtomDc dcTypeRoutine dcTypeString
     dcWildcardPattern
 }.
@@ -1397,8 +1395,7 @@ pub v/capCallRes/stripConvertTargetPin capClient/cliIn l/dc/rawTarget
     let l/dc/pinScanBody /body.
     let b/is1965Pin eq /bodyFirst /dcBeginPinDescription.
     let b/startsWithPin
-        or
-            /is1965Pin
+        or /is1965Pin
             eq /bodyFirst /dcGlobalGraphSystemBlockMostRecentNodeId.
     if
         and
@@ -1458,8 +1455,7 @@ pub v/capCallRes/stripConvertTargetPin capClient/cliIn l/dc/rawTarget
                 let b/innerIs1965
                     eq /innerFirst /dcBeginPinDescription.
                 let b/innerPin
-                    or
-                        /innerIs1965
+                    or /innerIs1965
                         eq /innerFirst
                             /dcGlobalGraphSystemBlockMostRecentNodeId.
                 if

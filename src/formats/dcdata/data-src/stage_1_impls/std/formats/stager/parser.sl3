@@ -635,11 +635,7 @@ v/tup: b l/dcVal u64 u64 l/u8 }/parseSr3EnumVariantItem
             b"enum variant".
     if gt len /pErr } u64:0
         return
-            tupNew:
-                false l/dcVal: } /vLine
-                field /tn u32:5
-                /pErr
-            }.
+            tupNew: false l/dcVal: } /vLine field /tn u32:5 } /pErr }.
     immu buf/dcVal/out
         bufNew dcVal:
             add

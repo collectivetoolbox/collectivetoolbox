@@ -39,18 +39,18 @@ use std/dc:
     dcErrorOutsideUnicodeRange dcErrorOverflow dcErrorParseFailure
     dcErrorUnexpectedNone dcGeOp dcGtOp dcLeOp dcLogicalAndOp
     dcLogicalNotOp dcLogicalOrOp dcLtOp dcMakeRatOp dcNeOp
-    dcOptionIsNoneOp dcOptionIsSomeOp dcOptionOkOrOp
-    dcOptionalAbsent dcPopcntOp dcRequestHostCapabilityOp
-    dcResultIsErrOp dcResultIsOkOp dcRotlOp dcRotrOp dcSFromDcsOp
-    dcSeqConcatOp dcSeqExplodeOp dcSeqImplodeOp dcSeqLenOp
-    dcStagelBufExtend dcStagelBufFill dcStagelBufFreeze
-    dcStagelBufPush dcStagelBufType dcStagelListType dcTotalAddOp
-    dcTotalBufSetOp dcTotalDivOp dcTotalModOp dcTotalMulOp
-    dcTotalNegOp dcTotalSeqGetOp dcTotalSeqSliceOp dcTotalShlOp
-    dcTotalShrOp dcTotalSubOp dcTotalTruncRemOp dcTypeAtomDc
-    dcTypeCursor dcTypeError dcTypeNominal dcTypeOption dcTypeResult
-    dcTypeString dcTypeStruct dcTypeView dcTypedValueRef
-    dcU128FromDcOp dcUnwrapOrOp dcWrapAddOp dcWrapMulOp dcWrapSubOp
+    dcOptionIsNoneOp dcOptionIsSomeOp dcOptionOkOrOp dcOptionalAbsent
+    dcPopcntOp dcRequestHostCapabilityOp dcResultIsErrOp
+    dcResultIsOkOp dcRotlOp dcRotrOp dcSFromDcsOp dcSeqConcatOp
+    dcSeqExplodeOp dcSeqImplodeOp dcSeqLenOp dcStagelBufExtend
+    dcStagelBufFill dcStagelBufFreeze dcStagelBufPush dcStagelBufType
+    dcStagelListType dcTotalAddOp dcTotalBufSetOp dcTotalDivOp
+    dcTotalModOp dcTotalMulOp dcTotalNegOp dcTotalSeqGetOp
+    dcTotalSeqSliceOp dcTotalShlOp dcTotalShrOp dcTotalSubOp
+    dcTotalTruncRemOp dcTypeAtomDc dcTypeCursor dcTypeError
+    dcTypeNominal dcTypeOption dcTypeResult dcTypeString dcTypeStruct
+    dcTypeView dcTypedValueRef dcU128FromDcOp dcUnwrapOrOp dcWrapAddOp
+    dcWrapMulOp dcWrapSubOp
 }.
 use std/formats/stagel/chars:
     findByte stripPrefixBytes stripSuffixBytes fmtSpan isValidIdent
@@ -1262,8 +1262,7 @@ pub v/tup: b b l/dcVal l/u8 }/parseSr3ListOpener l/u8/word
 : Maps a StageR 3 `error:<kw>` tag keyword to `(matched, errDc)`.
 : @dc l8590076829
 pub v/tup: b dcVal }/sr3ErrorTagDc l/u8/kw
-    if eq /kw b"overflow"
-        return tupNew: true /dcErrorOverflow }.
+    if eq /kw b"overflow" } return tupNew: true /dcErrorOverflow }.
     if eq /kw b"divisionByZero"
         return tupNew: true /dcErrorDivisionByZero }.
     if eq /kw b"outOfBounds"

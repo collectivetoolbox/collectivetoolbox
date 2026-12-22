@@ -839,8 +839,7 @@ v/result/option/fmtOut/tryAppendControlWrapped s/out srExpr/expr u8/k
                 else
                     formatFieldTarget "" field /arm variantDc:.
             match field /arm binding:
-                case none:
-                    set /cur cat /cur "case " /armVarText ":".
+                case none: set /cur cat /cur "case " /armVarText ":".
                 case some srParam/bp:
                     set /cur cat /cur "case " /armVarText.
                     immu s/bstr

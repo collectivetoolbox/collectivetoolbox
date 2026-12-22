@@ -93,8 +93,7 @@ pub v/tup: b b l/u8 }/parseSlInternalDirectiveComment l/u8/text
     immu l/u8/trimmed trimAscii /text.
     immu tup: b l/u8 }/sp
         stripPrefixBytes /trimmed b"@stagel-internal".
-    if not field /sp u32:0
-        return tupNew: true false b"" }.
+    if not field /sp u32:0 } } return tupNew: true false b"" }.
     immu l/u8/rest field /sp u32:1.
     if
         and
@@ -300,9 +299,7 @@ pub v/tup: b l/dcVal b dcVal b u64 l/u8 }/consumeTopLevelComments
                     }.
             bufExtend /out field /enc u32:1.
         set /cur add /cur u64:1.
-    tupNew:
-        true bufFreeze /out } /hasDir /dirDc /hasSlInt /cur b""
-    }.
+    tupNew: true bufFreeze /out } /hasDir /dirDc /hasSlInt /cur b"" }.
 
 : Skips any non-`: @dc` comments and consumes a required `.` (`;`)
 : delimiter -> `(ok, dotLine, dotCol, nextPos, errMsg)`.

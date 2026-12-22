@@ -415,7 +415,9 @@ pub struct letDeclPrep:
 : Result of pre-validating a `let` declaration header before checking
 : its initializer subexpression.
 : @dc l8590064816
-pub enum vLetPrepRes: letDeclPrep/ok s/err.
+pub enum vLetPrepRes:
+    letDeclPrep/ok.
+    s/err.
 
 : Pre-validates `let TYPE/name [init]` before checking `init`.
 : @dc l8590064828
@@ -616,7 +618,9 @@ pub struct constOrSetPrep:
 : Result of pre-validating an `immu` or `set` header before checking
 : its value subexpression.
 : @dc l8590064818
-pub enum vConstOrSetPrepRes: constOrSetPrep/ok s/err.
+pub enum vConstOrSetPrepRes:
+    constOrSetPrep/ok.
+    s/err.
 
 : Pre-validates `immu TYPE/name val` and `set [TYPE/]name val` before
 : checking `val`.

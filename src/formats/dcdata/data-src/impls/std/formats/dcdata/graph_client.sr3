@@ -45,12 +45,11 @@ use std/dc:
     dcEndGraphNodeDefinition dcEndIdentifier dcEndList dcEndLiteral
     dcEndNumber dcEndParameter dcEndPinDescription
     dcEndSingleLineComment dcEndTypeDef dcEndWasmProgram dcEscape
-    dcEvaluateValueAsAtom
-    dcGlobalGraphSystemBlockMostRecentNodeId dcHasA dcHasValue
-    dcInContextOf dcIsEqualTo dcIsInstanceOf dcIsStable
-    dcListElementSeparator dcMinimalSystemGraphQuery dcOptionalAbsent
-    dcProgrammaticIdentifier dcQuoteFollowingDcAsAtom dcResolveToPin
-    dcSemanticDecomposition dcStartEncapsulationBinary
+    dcEvaluateValueAsAtom dcGlobalGraphSystemBlockMostRecentNodeId
+    dcHasA dcHasValue dcInContextOf dcIsEqualTo dcIsInstanceOf
+    dcIsStable dcListElementSeparator dcMinimalSystemGraphQuery
+    dcOptionalAbsent dcProgrammaticIdentifier dcQuoteFollowingDcAsAtom
+    dcResolveToPin dcSemanticDecomposition dcStartEncapsulationBinary
     dcSupportWorkInProgress dcTypeAtomDc dcTypeRoutine dcTypeString
     dcWildcardPattern
 }.
@@ -78,15 +77,25 @@ use std/formats/encoding/unicode/from_dcs:
 
 : Parsed capability atom Dc paired with the next token cursor index.
 : @dc l8589992769
-pub struct capAtomStep: dc/ch b/escaped u64/nextPos.
+pub struct capAtomStep:
+    dc/ch.
+    b/escaped.
+    u64/nextPos.
 
 : Cached capability query request/response entry.
 : @dc l8589992772
-pub struct capEntry: u64/reqHash l/dc/req l/dc/resp.
+pub struct capEntry:
+    u64/reqHash.
+    l/dc/req.
+    l/dc/resp.
 
 : Graph triple record `(stmtId, verb, subject, object)`.
 : @dc l8589992773
-pub struct tripleRec: u128/stmtId dc/verb dc/subj dc/obj.
+pub struct tripleRec:
+    u128/stmtId.
+    dc/verb.
+    dc/subj.
+    dc/obj.
 
 : Capability client holding a 64-bucket query cache, watermark, and
 : optional active `Dc 1938` / `Dc 641` pin override.
@@ -100,7 +109,10 @@ pub struct capClient:
 
 : Result of a host capability call returning Dc tokens.
 : @dc l8589992775
-pub struct capCallRes: capClient/cli b/ok l/dc/payload.
+pub struct capCallRes:
+    capClient/cli.
+    b/ok.
+    l/dc/payload.
 
 : Result of a host capability call returning raw bytes.
 : @dc l8589993915
@@ -161,11 +173,17 @@ pub struct capTripleListRes:
 
 : Result of a host capability call returning a boolean.
 : @dc l8589992779
-pub struct capBoolRes: capClient/cli b/ok b/val l/dc/errTokens.
+pub struct capBoolRes:
+    capClient/cli.
+    b/ok.
+    b/val.
+    l/dc/errTokens.
 
 : Single graph property entry `(stmtId, valueTokens)`.
 : @dc l8589992780
-pub struct propEntry: u128/hasAId dc/val.
+pub struct propEntry:
+    u128/hasAId.
+    dc/val.
 
 : Result of querying multi-valued properties on a graph subject.
 : @dc l8589992781

@@ -47,7 +47,9 @@ pub u64/maxSrLineCols u64:70.
 
 : Decoded `(u128, nextPos)` step when scanning `@L<num>@` in Dcts.
 : @dc l8590017470
-struct u128Step: u128/val u64/nextPos.
+struct u128Step:
+    u128/val.
+    u64/nextPos.
 
 : Returns the number of Unicode scalar columns in `text`.
 : @dc l8590017851

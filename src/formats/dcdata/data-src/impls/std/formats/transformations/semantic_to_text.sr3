@@ -28,8 +28,8 @@ use std/dctf: dcShortId }.
 use std/dc:
     dcApproximateDecomposition dcBeginDocument dcBeginErrorRecord
     dcBeginLiteral dcBeginModule dcBeginPinDescription dcBeginRoutine
-    dcBeginRoutineDecl dcBeginSetTextColor dcBeginStagerModule dcBeginTestBlock
-    dcBeginUnboundedContent dcBeginWasmProgram
+    dcBeginRoutineDecl dcBeginSetTextColor dcBeginStagerModule
+    dcBeginTestBlock dcBeginUnboundedContent dcBeginWasmProgram
     dcCanonicalDecomposition dcCompatibilityDecomposition
     dcCrossReference dcDistributeStatementOverEach dcEndDocument
     dcEndErrorRecord dcEndUnboundedContent dcEscape
@@ -68,11 +68,17 @@ struct ttCacheEntry:
 : Threaded capability client and 64-bucket cache for teletype
 : rendering.
 : @dc l8590004220
-struct ttState: capClient/cli l/l/ttCacheEntry/buckets.
+struct ttState:
+    capClient/cli.
+    l/l/ttCacheEntry/buckets.
 
 : Result of resolving a Document Character for teletype output.
 : @dc l8590004221
-struct ttLookupRes: ttState/st b/found u8/kind l/dc/chars.
+struct ttLookupRes:
+    ttState/st.
+    b/found.
+    u8/kind.
+    l/dc/chars.
 
 : Constructs an empty [`ttState`] with 64 empty hash buckets.
 : @dc l8590004239
@@ -494,12 +500,14 @@ pub v/l/dc/lowerSemanticTokensToUnicode l/dc/tokens
         immu dc/first dcAtOr /tokens /pos dc:0.
         let b/is1965Pin eq /first /dcBeginPinDescription.
         let b/startsPin
-            or
-                /is1965Pin
+            or /is1965Pin
                 eq /first /dcGlobalGraphSystemBlockMostRecentNodeId.
         if and not /startsPin } gt u128FromDc /first } /maxUnicodeU128
             immu capBoolRes/pe1965
-                dcIsEquiv field /st cli: } /first /dcBeginPinDescription.
+                dcIsEquiv
+                    field /st cli:
+                    /first
+                    /dcBeginPinDescription.
             set /st with /st cli: field /pe1965 cli:.
             if and field /pe1965 ok: } field /pe1965 val:
                 set /is1965Pin true.

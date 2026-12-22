@@ -81,9 +81,8 @@ use std/formats/dcstring/bundler_scan:
     bundledMod collectLocalDcsAndStagerFlag encodeFilePathVariant
     findFilePathContextNodes graphDeclItem inspectTopDeclMeta
     joinNsSegs loadNsRes parseModuleAt readFilePathSegs readTokAtom
-    readTokOptAtom resolveNsSegsRes scanDcRefsInRange
-    skipTokenDcType stripAllRoutineTestBlocks stripRoutineTestBlocks
-    tokensHasBufDc
+    readTokOptAtom resolveNsSegsRes scanDcRefsInRange skipTokenDcType
+    stripAllRoutineTestBlocks stripRoutineTestBlocks tokensHasBufDc
 }.
 
 : Extracts `uses` (`Dc 2195..Dc 2196`) + body declaration slice from a
@@ -261,13 +260,13 @@ pub v/tup: capClient b l/l/u128 l/dc }/queryStageLInternalSet
         return
             tupNew:
                 field /tr cli:
-                false emptyU128Set
+                false
+                emptyU128Set
                 field /tr errTokens:
             }.
     let l/l/u128/setOut emptyU128Set.
     foreach tripleRec/rec: field /tr triples:
-        set /setOut
-            u128SetInsert /setOut u128FromDc field /rec subj:.
+        set /setOut u128SetInsert /setOut u128FromDc field /rec subj:.
     tupNew: field /tr cli: } true /setOut l/dc: } }.
 
 : Wraps namespace, imports, and declarations into a synthetic module.
@@ -413,10 +412,7 @@ v/l/dc/rehydrateNonRoutineDeclIfStripped dc/subj l/u8/identBytes
             case some u128Step/st: field /st nextPos:.
             case none: return /rawTokens.
     immu u64/namePos
-        if /hasMidType
-            skipTokenDcType /tokens /afterDc.
-        else
-            /afterDc.
+        if /hasMidType skipTokenDcType /tokens /afterDc } /afterDc.
     if ge /namePos /n } return /rawTokens.
     immu b/nameIsAbsent
         eq dcAtOr /tokens /namePos dc:0 } /dcOptionalAbsent.
@@ -459,8 +455,7 @@ v/l/dc/rehydrateNonRoutineDeclIfStripped dc/subj l/u8/identBytes
 v/tup: capClient b l/dc l/dc }/rehydrateStructFieldsIfStripped
         capClient/cli l/dc/tokens
     immu u64/n len /tokens.
-    if lt /n u64:4
-        return tupNew: /cli true /tokens l/dc: } }.
+    if lt /n u64:4 } return tupNew: /cli true /tokens l/dc: } }.
     immu dc/head dcAtOr /tokens u64:0 dc:0.
     immu b/isStruct eq /head /dcBeginNamedStructDecl.
     immu b/isEnum eq /head /dcBeginEnumDecl.
@@ -472,8 +467,7 @@ v/tup: capClient b l/dc l/dc }/rehydrateStructFieldsIfStripped
         match readTokOptAtom /tokens u64:2
             case some u128Step/st: field /st nextPos:.
             case none: return tupNew: /cli true /tokens l/dc: } }.
-    if ge /afterDc /n
-        return tupNew: /cli true /tokens l/dc: } }.
+    if ge /afterDc /n } return tupNew: /cli true /tokens l/dc: } }.
     let u64/fcur /afterDc.
     if eq dcAtOr /tokens /afterDc dc:0 } /dcOptionalAbsent
         set /fcur wrapAdd /afterDc u64:1.
@@ -496,10 +490,7 @@ v/tup: capClient b l/dc l/dc }/rehydrateStructFieldsIfStripped
             case some l/dc/cm: bufExtend /out /cm.
             case none: nop.
         set /fcur /nextF.
-        if
-            or
-                ge /fcur /n
-                ne dcAtOr /tokens /fcur dc:0 } /itemHead
+        if or ge /fcur /n } ne dcAtOr /tokens /fcur dc:0 } /itemHead
             match slice /tokens /fcur /n
                 case some l/dc/rem: bufExtend /out /rem.
                 case none: nop.
@@ -508,8 +499,7 @@ v/tup: capClient b l/dc l/dc }/rehydrateStructFieldsIfStripped
             immu u64/pPay skipAllComments /tokens wrapAdd /fcur u64:1.
             immu u64/tyEnd
                 if
-                    and
-                        /isEnum
+                    and /isEnum
                         and
                             lt /pPay /n
                             eq
@@ -524,10 +514,7 @@ v/tup: capClient b l/dc l/dc }/rehydrateStructFieldsIfStripped
                 case none: nop.
             if ge /afterTy /n
                 set /fcur /n.
-            elif
-                eq
-                    dcAtOr /tokens /afterTy dc:0
-                    /dcBeginIdentifier
+            elif eq dcAtOr /tokens /afterTy dc:0 } /dcBeginIdentifier
                 immu u64/idEnd
                     skipBalancedFrame /tokens
                         /afterTy
@@ -537,10 +524,7 @@ v/tup: capClient b l/dc l/dc }/rehydrateStructFieldsIfStripped
                     case some l/dc/ids: bufExtend /out /ids.
                     case none: nop.
                 set /fcur /idEnd.
-            elif
-                eq
-                    dcAtOr /tokens /afterTy dc:0
-                    /dcBeginKvPair
+            elif eq dcAtOr /tokens /afterTy dc:0 } /dcBeginKvPair
                 immu u64/kvEnd
                     skipBalancedFrame /tokens
                         /afterTy

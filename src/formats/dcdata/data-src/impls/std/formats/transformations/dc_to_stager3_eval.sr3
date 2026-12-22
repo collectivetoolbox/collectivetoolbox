@@ -44,11 +44,10 @@ use std/dc:
     dcExitIdentifierScope dcGlobalGraphSystemBlockMostRecentNodeId
     dcIfConditional dcLangAssign dcLangSay dcListElementSeparator
     dcMakeRatOp dcMostRecentGlobalGraphNodeId dcOptionalAbsent
-    dcPartiallyEquivalentRepresentations
-    dcQuoteFollowingDcAsAtom dcReferenceBoundValue
-    dcReferenceNamedObject dcResolveToPin dcRoutineParam
-    dcStagelBufFreeze dcStagelListType dcStartEncapsulationBinary
-    dcTypeNominal dcTypeString
+    dcPartiallyEquivalentRepresentations dcQuoteFollowingDcAsAtom
+    dcReferenceBoundValue dcReferenceNamedObject dcResolveToPin
+    dcRoutineParam dcStagelBufFreeze dcStagelListType
+    dcStartEncapsulationBinary dcTypeNominal dcTypeString
 }.
 use std/format: fmtU8 }.
 use std/utilities/seq:
@@ -86,7 +85,6 @@ use std/formats/transformations/dc_to_stager3_prim:
     lookupDocBinding pruneDocEnv scanFramedValueEnd evalDocBoundRefAt
     checkStreamExprRole docStreamFail evalDocEscapeStepAt
     snapshotDefinesDc1965 tryCompileBodyViaConverterChain
-
     rejectUnmatchedScopeCloser buildStaticOutputStageR3Module
     delegatePinnedOrBootDc2608
 }.
@@ -1199,8 +1197,10 @@ v/docStreamRes/evalStreamLangSayAt capClient/cli l/dc/tokens dc/tok
         errTokens: l/dc: }
     }.
 
-: Evaluates a single pin clause node-ID operand at `p1` (after `Dc 641`
-: or `Dc 1967`), supporting direct/escaped/quoted `[atom_dc]` tokens as
+: Evaluates a single pin clause node-ID operand at `p1` (after `Dc
+: 641`
+: or `Dc 1967`), supporting direct/escaped/quoted `[atom_dc]` tokens
+: as
 : well as `Dc 616` / computed value expressions.
 : @dc l8590071791
 v/tup: capClient b u128 u64 l/dc }/evalPinClauseOperandAt
@@ -1210,7 +1210,8 @@ v/tup: capClient b u128 u64 l/dc }/evalPinClauseOperandAt
         return
             tupNew:
                 /cli false u128:0 /p1
-                errRecord b"Missing graph node ID operand in pin clause"
+                errRecord
+                    b"Missing graph node ID operand in pin clause"
             }.
     immu dc/op0 dcAtOr /tokens /p1 dc:0.
     immu capBoolRes/is1966
@@ -1218,7 +1219,10 @@ v/tup: capClient b u128 u64 l/dc }/evalPinClauseOperandAt
     set /cli field /is1966 cli:.
     if not field /is1966 ok:
         return
-            tupNew: /cli false u128:0 /p1 field /is1966 errTokens: } }.
+            tupNew:
+                /cli false u128:0 /p1
+                field /is1966 errTokens:
+            }.
     if field /is1966 val:
         return
             tupNew:
@@ -1256,8 +1260,7 @@ v/tup: capClient b u128 u64 l/dc }/evalPinClauseOperandAt
         evalDocValueExprAt /cli /tokens /exprPos /env false.
     set /cli field /ev cli:.
     if not field /ev ok:
-        return
-            tupNew: /cli false u128:0 /p1 field /ev errTokens: } }.
+        return tupNew: /cli false u128:0 /p1 field /ev errTokens: } }.
     let buf/dc/evPin
         bufNew dc: wrapAdd len field /ev valTokens: } } u64:1.
     bufPush /evPin /dcGlobalGraphSystemBlockMostRecentNodeId.
@@ -1270,7 +1273,9 @@ v/tup: capClient b u128 u64 l/dc }/evalPinClauseOperandAt
                     tupNew:
                         /cli false u128:0 /p1
                         errRecord
-                            b"Evaluated pin clause must be one node ID"
+                            concat
+                                b"Evaluated pin clause mu"
+                                b"st be one node ID"
                     }.
             tupNew:
                 /cli true
@@ -1297,7 +1302,9 @@ v/tup: capClient b u128 u64 l/dc }/evalPinDescriptionAt
             tupNew:
                 /cli false u128:0 /pos
                 errRecord
-                    b"ResolveToPin requires a leading [pin_description]"
+                    concat
+                        b"ResolveToPin requires a leading"
+                        b" [pin_description]"
             }.
     immu dc/head dcAtOr /tokens /p dc:0.
     immu capBoolRes/m1965
@@ -1305,7 +1312,10 @@ v/tup: capClient b u128 u64 l/dc }/evalPinDescriptionAt
     set /cli field /m1965 cli:.
     if not field /m1965 ok:
         return
-            tupNew: /cli false u128:0 /pos field /m1965 errTokens: } }.
+            tupNew:
+                /cli false u128:0 /pos
+                field /m1965 errTokens:
+            }.
     if field /m1965 val:
         let u64/cur skipAllComments /tokens wrapAdd /p u64:1.
         let b/hasSys false.
@@ -1329,7 +1339,9 @@ v/tup: capClient b u128 u64 l/dc }/evalPinDescriptionAt
                         tupNew:
                             /cli false u128:0 /pos
                             errRecord
-                                b"Empty Dc 1965..Dc 1966 pin_description"
+                                concat
+                                    b"Empty Dc 1965..Dc 1"
+                                    b"966 pin_description"
                         }.
                 if and and /hasSys /hasGlob } gt /sysId /globId
                     return
@@ -1341,7 +1353,9 @@ v/tup: capClient b u128 u64 l/dc }/evalPinDescriptionAt
                 immu u128/effId if /hasSys /sysId /globId.
                 return
                     tupNew:
-                        /cli true /effId wrapAdd /cur u64:1 } l/dc: }
+                        /cli true /effId
+                        wrapAdd /cur u64:1
+                        l/dc: }
                     }.
             immu capBoolRes/c641
                 docTokMatchesRole /cli
@@ -1389,7 +1403,9 @@ v/tup: capClient b u128 u64 l/dc }/evalPinDescriptionAt
                         tupNew:
                             /cli false u128:0 /pos
                             errRecord
-                                b"Duplicate Dc 1967 in pin_description"
+                                concat
+                                    b"Duplicate Dc 1967 i"
+                                    b"n pin_description"
                         }.
                 immu u64/opPos
                     skipAllComments /tokens wrapAdd /cur u64:1.
@@ -1440,7 +1456,9 @@ v/tup: capClient b u128 u64 l/dc }/evalPinDescriptionAt
             tupNew:
                 /cli false u128:0 /pos
                 errRecord
-                    b"Expected Dc 1965..Dc 1966 [pin_description] after Dc 1938"
+                    concat
+                        b"Expected Dc 1965..Dc 1966 [pin_"
+                        b"description] after Dc 1938"
             }.
     immu u64/p1 skipAllComments /tokens wrapAdd /p u64:1.
     evalPinClauseOperandAt /cli /tokens /p1 /env.

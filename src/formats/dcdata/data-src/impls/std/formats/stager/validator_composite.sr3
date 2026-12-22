@@ -35,8 +35,8 @@ use std/formats/stager/validator_types:
     bufPolicyLocalAllowed bufPolicyDisallowed srPosStructDef
     srNamedFieldDef srNamedStructDef srEnumVarDef srEnumDef
     srRoutineSig srResolvedCall formatSpan lookupLocalTypeKey
-    lookupDcTypeKey findPosStructDef findEnumDef
-    canonicalizeSrType typeIsOrContainsBuf typeCanBeElementWithDefs
+    lookupDcTypeKey findPosStructDef findEnumDef canonicalizeSrType
+    typeIsOrContainsBuf typeCanBeElementWithDefs
     checkStagerValueTypeShape typesCompatible sigCheckCallArgTypes
 }.
 use std/formats/stager/validator_decls:
@@ -598,8 +598,7 @@ v/vExprCheckRes/checkNamedStructNewExpr srModValState/initVst
         immu srNamedFieldDef/nfDef
             match /matchedDef
                 case some srNamedFieldDef/d: /d.
-                case none:
-                    return vExprCheckRes:err "Missing nfDef".
+                case none: return vExprCheckRes:err "Missing nfDef".
         immu srType/expectedF field /nfDef ty:.
         match field /nfDef dcId:
             case some dc/fdc:
@@ -725,8 +724,7 @@ v/vExprCheckRes/checkEnumVariantCtorExpr srModValState/initVst
                     and
                         ne field /vd name: } ""
                         eq field /vd name: } /vname.
-        if /vMatched
-            set /vopt option/srEnumVarDef:some /vd.
+        if /vMatched set /vopt option/srEnumVarDef:some /vd.
     immu s/vDisp
         match /wantVdc
             case some dc/wvd:
@@ -1108,6 +1106,21 @@ pub v/option/vExprCheckRes/tryCheckWrapperOrProjExpr
         /argOks.
 
 : Validates `ekNamedField`, `ekNamedWith`, `ekBufNew`,
+: Appends `(sp, fdc)` onto `vst.resolvedFields` when `optFdc` is
+: present.
+v/srModValState/recordOptFieldSite srModValState/vst srSpan/sp
+        option/dc/optFdc
+    match /optFdc
+        case none: /vst.
+        case some dc/fdc:
+            immu srResolvedFieldSite/site
+                structNew srResolvedFieldSite: span: /sp dcId: /fdc }.
+            with /vst resolvedFields:
+                concat
+                    field /vst resolvedFields:
+                    l/srResolvedFieldSite: /site }.
+
+: Validates `ekNamedField`, `ekNamedWith`, `ekBufNew`,
 : `ekWrapNominal`,
 : `ekUnwrapNominal`, `ekConv`, and `ekBitcast`.
 : @dc l8590018141
@@ -1147,21 +1160,11 @@ v/option/vExprCheckRes/tryCheckNamedProjOrCastExpr
                         option/vExprCheckRes:some
                             vExprCheckRes:err /e.
                 case ok srFieldLookupOk/flk:
-                    let srModValState/nvst field /bok vst:.
-                    match field /flk fieldDc:
-                        case some dc/fdc:
-                            set /nvst
-                                with /nvst resolvedFields:
-                                    concat
-                                        field /nvst resolvedFields:
-                                        l/srResolvedFieldSite:
-                                            structNew
-                                                srResolvedFieldSite:
-                                                span: /sp
-                                                dcId: /fdc
-                                            }
-                                        }.
-                        case none: nop.
+                    immu srModValState/nvst
+                        recordOptFieldSite
+                            field /bok vst:
+                            /sp
+                            field /flk fieldDc:.
                     return
                         option/vExprCheckRes:some
                             vExprCheckRes:ok
@@ -1201,20 +1204,11 @@ v/option/vExprCheckRes/tryCheckNamedProjOrCastExpr
             case err s/e:
                 return option/vExprCheckRes:some vExprCheckRes:err /e.
             case ok srFieldLookupOk/flk:
-                let srModValState/nvst field /vok vst:.
-                match field /flk fieldDc:
-                    case some dc/fdc:
-                        set /nvst
-                            with /nvst resolvedFields:
-                                concat
-                                    field /nvst resolvedFields:
-                                    l/srResolvedFieldSite:
-                                        structNew srResolvedFieldSite:
-                                            span: /sp
-                                            dcId: /fdc
-                                        }
-                                    }.
-                    case none: nop.
+                immu srModValState/nvst
+                    recordOptFieldSite
+                        field /vok vst:
+                        /sp
+                        field /flk fieldDc:.
                 return
                     option/vExprCheckRes:some
                         vExprCheckRes:ok

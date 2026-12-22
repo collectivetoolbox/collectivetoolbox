@@ -34,22 +34,21 @@ use std/dc:
     dcBeginTestCase dcBeginTuple dcBeginTypeDef dcBeginUseImport
     dcBitcastOp dcBooleanFalse dcBooleanTrue dcBreakLoop
     dcContinueLoop dcConvertOp dcDeclareBrandType dcDeclareConst
-    dcDeclareLet dcDeclarePub dcEndCodeBlock dcEndEnumDecl
-    dcEndKvPair dcEndLiteral dcEndMatch dcEndModule
-    dcEndNamedStructDecl dcEndNamedStructValue
-    dcEndPositionalStructDecl dcEndPositionalStructValue dcEndRoutine
-    dcEndRoutineCall dcEndRoutineDecl dcEndStagelList
-    dcEndStagerModule dcEndTestBlock dcEndTestCase dcEndTuple
-    dcEndTypeDef dcEndUseImport dcEnumVariantDecl dcEnumVariantValue
-    dcErrorTagValue dcFaultTrap dcForEach dcGetNamedFieldOp
-    dcGetPositionalFieldOp dcIfConditional dcListElementSeparator
-    dcMatchCaseArm dcNamedStructFieldDecl dcNamedStructFieldInit
-    dcNamespaceDecl dcNoOp dcOptionNoneValue dcOptionSomeValue
-    dcOptionalAbsent dcParamSlurpy dcPropagateOp dcResultErrValue
-    dcResultOkValue dcReturnRoutine dcRoutineParam dcStagelBufNew
-    dcStartEncapsulationBinary dcTestExpectedOut dcTotalConvertOp
-    dcTypeAtomDc dcTypeString dcTypedValueRef dcUnwrapNominalOp
-    dcUseImportItem dcWhileLoop dcWithNamedFieldOp
+    dcDeclareLet dcDeclarePub dcEndCodeBlock dcEndEnumDecl dcEndKvPair
+    dcEndLiteral dcEndMatch dcEndModule dcEndNamedStructDecl
+    dcEndNamedStructValue dcEndPositionalStructDecl
+    dcEndPositionalStructValue dcEndRoutine dcEndRoutineCall
+    dcEndRoutineDecl dcEndStagelList dcEndStagerModule dcEndTestBlock
+    dcEndTestCase dcEndTuple dcEndTypeDef dcEndUseImport
+    dcEnumVariantDecl dcEnumVariantValue dcErrorTagValue dcFaultTrap
+    dcForEach dcGetNamedFieldOp dcGetPositionalFieldOp dcIfConditional
+    dcListElementSeparator dcMatchCaseArm dcNamedStructFieldDecl
+    dcNamedStructFieldInit dcNamespaceDecl dcNoOp dcOptionNoneValue
+    dcOptionSomeValue dcOptionalAbsent dcParamSlurpy dcPropagateOp
+    dcResultErrValue dcResultOkValue dcReturnRoutine dcRoutineParam
+    dcStagelBufNew dcStartEncapsulationBinary dcTestExpectedOut
+    dcTotalConvertOp dcTypeAtomDc dcTypeString dcTypedValueRef
+    dcUnwrapNominalOp dcUseImportItem dcWhileLoop dcWithNamedFieldOp
     dcWithPositionalFieldOp dcWrapNominalOp
 }.
 use std/formats/stager/ast:
@@ -82,31 +81,46 @@ use std/formats/stager/decode_prim:
 
 : Decoded `(srExpr, nextPos)` step.
 : @dc l8590017444
-pub struct exprStep: srExpr/val u64/nextPos.
+pub struct exprStep:
+    srExpr/val.
+    u64/nextPos.
 
 : Decoded `(l/srParam, isSlurpy, nextPos)` step.
 : @dc l8590017445
-struct paramsStep: l/srParam/params b/isSlurpy u64/nextPos.
+struct paramsStep:
+    l/srParam/params.
+    b/isSlurpy.
+    u64/nextPos.
 
 : Decoded `(srTestBlock, nextPos)` step.
 : @dc l8590017446
-pub struct testBlockStep: srTestBlock/val u64/nextPos.
+pub struct testBlockStep:
+    srTestBlock/val.
+    u64/nextPos.
 
 : Decoded `(srAnonRoutine, nextPos)` step.
 : @dc l8590017447
-pub struct anonRoutineStep: srAnonRoutine/val u64/nextPos.
+pub struct anonRoutineStep:
+    srAnonRoutine/val.
+    u64/nextPos.
 
 : Decoded `(srRoutineDecl, nextPos)` step.
 : @dc l8590017448
-pub struct routineStep: srRoutineDecl/val u64/nextPos.
+pub struct routineStep:
+    srRoutineDecl/val.
+    u64/nextPos.
 
 : Decoded `(srTopDecl, nextPos)` step.
 : @dc l8590017449
-pub struct topDeclStep: srTopDecl/val u64/nextPos.
+pub struct topDeclStep:
+    srTopDecl/val.
+    u64/nextPos.
 
 : Decoded `(srModule, nextPos)` step.
 : @dc l8590017450
-pub struct moduleStep: srModule/val u64/nextPos.
+pub struct moduleStep:
+    srModule/val.
+    u64/nextPos.
 
 : Reads a `Dc 260 .. Dc 261` string (`s`) or `dc:` scalar literal.
 : @dc l8590017743
@@ -1428,9 +1442,7 @@ pub v/result/topDeclStep/readSrTopDecl l/dc/tokens u64/pos u64/line
                 structNew topDeclStep:
                     val:
                         srTopDecl:routine
-                            with field /rs val:
-                                isSlInternal:
-                                /slInt
+                            with field /rs val: } isSlInternal: /slInt
                     nextPos: field /rs nextPos:
                 }.
     if eq /sid dcShortId /dcDeclareBrandType

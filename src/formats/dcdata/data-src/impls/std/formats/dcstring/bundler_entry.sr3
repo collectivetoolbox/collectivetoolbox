@@ -847,9 +847,7 @@ v/l/dc/bundleRoutineEntryTokens capClient/cliIn dc/rDc u8/abiMode
                     b"Namespace std//dcs does not export decodeDcsDc"
                     b"tf and encodeDcsDctf".
     immu capCallRes/b3
-        bundleDcModuleDeps /cli
-            buildStageRDcsEntryModule /rDc
-            true.
+        bundleDcModuleDeps /cli buildStageRDcsEntryModule /rDc } true.
     field /b3 payload:.
 
 : WASM-callable `(dcs -> dcs)` StageL 3 module bundler and Stage 0

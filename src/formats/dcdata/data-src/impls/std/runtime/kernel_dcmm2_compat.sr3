@@ -43,14 +43,14 @@ use std/dc:
     dcEscape dcGlobalGraphSystemBlockMostRecentNodeId
     dcListElementSeparator dcOptionalAbsent dcQuoteFollowingDcAsAtom
     dcResolveToPin dcStartEncapsulationBinary dcTypeAny dcTypeRoutine
-    dcWasmBlock dcWasmBr dcWasmBrIf dcWasmCall
-    dcWasmElse dcWasmEnd dcWasmI32Add dcWasmI32And dcWasmI32Const
-    dcWasmI32Eq dcWasmI32Eqz dcWasmI32GeU dcWasmI32GtU dcWasmI32LeU
-    dcWasmI32Load dcWasmI32Load8U dcWasmI32LtU dcWasmI32Ne
-    dcWasmI32Or dcWasmI32Shl dcWasmI32ShrU dcWasmI32Store8
-    dcWasmI32Sub dcWasmI64Const dcWasmI64Load dcWasmI64Ne dcWasmIf
-    dcWasmLocalGet dcWasmLocalSet dcWasmLocalTee dcWasmLoop
-    dcWasmMemorySize dcWasmRefFunc dcWasmReturn dcWasmReturnCall
+    dcWasmBlock dcWasmBr dcWasmBrIf dcWasmCall dcWasmElse dcWasmEnd
+    dcWasmI32Add dcWasmI32And dcWasmI32Const dcWasmI32Eq dcWasmI32Eqz
+    dcWasmI32GeU dcWasmI32GtU dcWasmI32LeU dcWasmI32Load
+    dcWasmI32Load8U dcWasmI32LtU dcWasmI32Ne dcWasmI32Or dcWasmI32Shl
+    dcWasmI32ShrU dcWasmI32Store8 dcWasmI32Sub dcWasmI64Const
+    dcWasmI64Load dcWasmI64Ne dcWasmIf dcWasmLocalGet dcWasmLocalSet
+    dcWasmLocalTee dcWasmLoop dcWasmMemorySize dcWasmRefFunc
+    dcWasmReturn dcWasmReturnCall
 }.
 use std/format: fmtI32 }.
 use std/utilities/seq: noRegionId dcAtOr u8ListEq asciiBytesOfDcs }.
@@ -150,13 +150,11 @@ v/l/dc/emitLoadBeU32AtP u64/pLocal u64/baseOff
 : @dc l8590065894
 v/l/dc/emitOptionalDcmmHeaderUpgrade u64/pLocal u64/endLocal
     immu l/u8/v2Uuid
-        concat
-            b"/xb0/x32/x7a/x84/xb7/x45/x49/x2c"
-            b"/xb3/x9d/x77/xc2/x82/x7e/x3a/x6f".
+        concat b"/xb02z/x84/xb7EI," b"/xb3/x9dw/xc2/x82~:o".
     immu l/u8/v3Uuid
         concat
-            b"/xd7/xe4/xf8/x3d/xff/x7d/x40/x41"
-            b"/x82/xce/x1a/x1a/xb2/x2a/xf3/xba".
+            b"/xd7/xe4/xf8=/xff}@A"
+            b"/x82/xce/x1a/x1a/xb2*/xf3/xba".
     let buf/dc/out bufNew dc: u64:272.
     bufExtend /out emitLocalGet /endLocal.
     bufExtend /out emitLocalGet /pLocal.
@@ -593,8 +591,7 @@ v/l/dc/buildNormDcmm2RoutineTokens l/dc/prefixTokens b/hasV3Deduct1
     bufPush /out /dcWasmI32GeU.
     bufPush /out /dcWasmBrIf.
     bufExtend /out tokDcNumberU64 u64:1.
-    if /hasV3Deduct1
-        bufExtend /out emitCallIdx /v3Deduct1Idx.
+    if /hasV3Deduct1 bufExtend /out emitCallIdx /v3Deduct1Idx.
     bufExtend /out emitLocalGet u64:0.
     bufExtend /out emitMemOp /dcWasmI32Load8U u64:0 u64:0.
     bufExtend /out emitLocalSet u64:2.
@@ -624,8 +621,7 @@ v/l/dc/buildNormDcmm2RoutineTokens l/dc/prefixTokens b/hasV3Deduct1
     bufPush /out /dcWasmI32GeU.
     bufPush /out /dcWasmBrIf.
     bufExtend /out tokDcNumberU64 u64:1.
-    if /hasV3Deduct1
-        bufExtend /out emitCallIdx /v3Deduct1Idx.
+    if /hasV3Deduct1 bufExtend /out emitCallIdx /v3Deduct1Idx.
     bufExtend /out emitLocalGet u64:0.
     bufExtend /out emitLocalGet u64:8.
     bufPush /out /dcWasmI32Add.
@@ -702,16 +698,10 @@ v/wasmEntrySig/emptyBareSig
 v/tup: b wasmEntrySig u64 }/parseRoutineSigBlock l/dc/tokens u64/pos
     immu wasmEntrySig/emp emptyBareSig.
     immu u64/n len /tokens.
-    if
-        or
-            ge /pos /n
-            ne dcAtOr /tokens /pos dc:0 } /dcBeginTypeDef
+    if or ge /pos /n } ne dcAtOr /tokens /pos dc:0 } /dcBeginTypeDef
         return tupNew: false /emp /pos }.
     immu u64/p280 skipAllComments /tokens wrapAdd /pos u64:1.
-    if
-        or
-            ge /p280 /n
-            ne dcAtOr /tokens /p280 dc:0 } /dcTypeRoutine
+    if or ge /p280 /n } ne dcAtOr /tokens /p280 dc:0 } /dcTypeRoutine
         return tupNew: false /emp /pos }.
     immu u64/blockEnd
         skipBalancedFrame /tokens /pos /dcBeginTypeDef /dcEndTypeDef.
@@ -1026,8 +1016,7 @@ v/tup: b l/u8 l/dc wasmEntrySig b u64 }/parseKeyIdentAt l/dc/tokens
                     }.
                 case none:
                     tupNew: false b"" l/dc: } /emp false /pos }.
-        case err l/dc/_e:
-            tupNew: false b"" l/dc: } /emp false /pos }.
+        case err l/dc/_e: tupNew: false b"" l/dc: } /emp false /pos }.
 
 : Returns `true` when `sig` returns either void (`()`) or `i32`
 : (`fmtI32`), matching the host entry ABI (`() -> ()`, `() -> i32`,
@@ -1176,8 +1165,7 @@ v/l/dc/wrapKvMapWasmProgram l/dc/tokens u64/kvOpenPos l/dc/origTokens
                     ne dcAtOr /tokens /cur dc:0 } /dcEndWasmProgram
                     ne /afterEnd /n
         return /origTokens.
-    if and not /hasStep } not /hasMain
-        return /origTokens.
+    if and not /hasStep } not /hasMain } } return /origTokens.
     immu u64/entryIdx if /hasStep /stepIdx /mainIdx.
     immu u64/entryFuncIdx if /hasStep /stepFuncIdx /mainFuncIdx.
     immu u64/normFuncIdx /routCount.
@@ -1254,8 +1242,7 @@ v/l/dc/wrapKvMapWasmProgram l/dc/tokens u64/kvOpenPos l/dc/origTokens
     bufExtend /out tokIdent b"_dc1936_norm_dcmm2".
     bufPush /out /dcListElementSeparator.
     bufExtend /out
-        buildNormDcmm2RoutineTokens
-            /pref
+        buildNormDcmm2RoutineTokens /pref
             /hasV3Deduct1
             /v3Deduct1FuncIdx.
     bufPush /out /dcEndKvPair.
@@ -1263,8 +1250,7 @@ v/l/dc/wrapKvMapWasmProgram l/dc/tokens u64/kvOpenPos l/dc/origTokens
     bufExtend /out tokIdent /entryName.
     bufPush /out /dcListElementSeparator.
     bufExtend /out
-        buildEntryWrapperRoutineTokens
-            /pref
+        buildEntryWrapperRoutineTokens /pref
             /effSig
             /entryFuncIdx
             /normFuncIdx.
@@ -1340,8 +1326,7 @@ pub v/l/dc/maybeWrapPreDcMixed3GuestWasm l/dc/wasmTokens
     if ne dcAtOr /trimmed wrapSub /n u64:1 } dc:0 } /dcEndWasmProgram
         return /wasmTokens.
     immu u64/p1 skipAllComments /trimmed u64:1.
-    if ge /p1 wrapSub /n u64:1
-        return /wasmTokens.
+    if ge /p1 wrapSub /n u64:1 } } return /wasmTokens.
     immu dc/bodyFirst dcAtOr /trimmed /p1 dc:0.
     if eq /bodyFirst /dcBeginKvMap
         return wrapKvMapWasmProgram /trimmed /p1 /wasmTokens.
@@ -1389,11 +1374,9 @@ pub v/tup: b l/dc }/tryExtractLeadingPinnedWasmProgram l/dc/tokens
             }
         in
             l/dc:
-                /dcResolveToPin
-                /dcBeginPinDescription
+                /dcResolveToPin /dcBeginPinDescription
                 /dcGlobalGraphSystemBlockMostRecentNodeId
-                dc:l8589979364
-                /dcEndPinDescription
+                dc:l8589979364 /dcEndPinDescription
                 /dcBeginWasmProgram /dcEndWasmProgram
             }
         out

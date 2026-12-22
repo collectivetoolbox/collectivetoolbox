@@ -94,7 +94,11 @@ v/tup: rawClient b l/dcVal }/extractOptionalPinPrefix rawClient/cliIn
                         tupNew:
                             /cliIn false
                             errRecord
-                                b"Duplicate Dc 641 in f1684 pin_description"
+                                concat
+                                    b"Duplicate Dc 641 in"
+                                    concat
+                                        b" f1684 pin_descript"
+                                        b"ion"
                         }.
                 immu u64/opPos skipAllComments /tokens add /cur u64:1.
                 if
@@ -128,7 +132,11 @@ v/tup: rawClient b l/dcVal }/extractOptionalPinPrefix rawClient/cliIn
                         tupNew:
                             /cliIn false
                             errRecord
-                                b"Duplicate Dc 1967 in f1684 pin_description"
+                                concat
+                                    b"Duplicate Dc 1967 i"
+                                    concat
+                                        b"n f1684 pin_descrip"
+                                        b"tion"
                         }.
                 immu u64/opPos skipAllComments /tokens add /cur u64:1.
                 if
@@ -141,7 +149,9 @@ v/tup: rawClient b l/dcVal }/extractOptionalPinPrefix rawClient/cliIn
                         tupNew:
                             /cliIn false
                             errRecord
-                                b"Missing Dc 1967 operand in f1684 pin"
+                                concat
+                                    b"Missing Dc 1967 ope"
+                                    b"rand in f1684 pin"
                         }.
                 immu tup: b dcVal b u64 }/ga
                     consumeRawAtom /tokens /opPos.
@@ -150,7 +160,9 @@ v/tup: rawClient b l/dcVal }/extractOptionalPinPrefix rawClient/cliIn
                         tupNew:
                             /cliIn false
                             errRecord
-                                b"Invalid Dc 1967 operand in f1684 pin"
+                                concat
+                                    b"Invalid Dc 1967 ope"
+                                    b"rand in f1684 pin"
                         }.
                 set /hasGlob true.
                 set /globId dcToU128Raw field /ga u32:1.
@@ -160,14 +172,15 @@ v/tup: rawClient b l/dcVal }/extractOptionalPinPrefix rawClient/cliIn
                 tupNew:
                     /cliIn false
                     errRecord
-                        b"Unrecognized pin clause in f1684 pin_description"
+                        concat
+                            b"Unrecognized pin clause in "
+                            b"f1684 pin_description"
                 }.
         if not /closed
             return
                 tupNew:
                     /cliIn false
-                    errRecord
-                        b"Unclosed Dc 1965..1966 in f1684 input"
+                    errRecord b"Unclosed Dc 1965..1966 in f1684 input"
                 }.
         if and not /hasSys } not /hasGlob
             return
@@ -180,8 +193,7 @@ v/tup: rawClient b l/dcVal }/extractOptionalPinPrefix rawClient/cliIn
                 pinRawClientTo /cliIn /globId.
             if not field /gr u32:1 } } return /gr.
             if
-                and
-                    /hasSys
+                and /hasSys
                     or
                         gt field /sysId u32:1 } field /globId u32:1
                         and
@@ -203,7 +215,11 @@ v/tup: rawClient b l/dcVal }/extractOptionalPinPrefix rawClient/cliIn
         if not field /pr u32:1 } } return /pr.
         immu u64/afterPin skipAllComments /tokens /cur.
         return
-            tupNew: field /pr u32:0 } true slice /tokens /afterPin /n } }.
+            tupNew:
+                field /pr u32:0
+                true
+                slice /tokens /afterPin /n
+            }.
     if ne /pinHead /dcGlobalGraphSystemBlockMostRecentNodeId
         return
             tupNew:
@@ -297,9 +313,7 @@ v/l/dcVal/bundleStandaloneRoutineWithRaw rawClient/cliIn dcVal/rDc
                     b"Namespace std//dcs does not export decodeDcsDc"
                     b"tf and encodeDcsDctf".
     immu tup: rawClient b l/dcVal }/b3
-        bundleDcModuleDeps /cli
-            buildStageRDcsEntryModule /rDc
-            true.
+        bundleDcModuleDeps /cli buildStageRDcsEntryModule /rDc } true.
     field /b3 u32:2.
 
 : Public Stage 1 bootstrap bundler (`f1684`, `BundleStageRBootstrap`).

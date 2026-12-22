@@ -362,8 +362,7 @@ pub v/vSymRegRes/registerAndValidateTypes srModuleSymReg/initReg
                                 isOpaque: field /b isOpaque:
                                 innerTy: /ci
                                 isPub: field /b isPub:
-                                isSlInternal:
-                                    field /b isSlInternal:
+                                isSlInternal: field /b isSlInternal:
                                 dcId: field /b dcId:
                                 span: field /b span:
                             }.
@@ -643,7 +642,8 @@ v/vSymRegRes/validateAndExportTypes srModuleSymReg/initReg
             set /reg
                 with /reg exports:
                     with
-                        with /exp brandTypes: /nextBrands
+                        with /exp brandTypes:
+                            /nextBrands
                         allBrandTypes:
                         pushUniqueBrand
                             field /exp allBrandTypes:
@@ -696,7 +696,8 @@ v/vSymRegRes/validateAndExportTypes srModuleSymReg/initReg
             set /reg
                 with /reg exports:
                     with
-                        with /exp namedStructs: /nextNamed
+                        with /exp namedStructs:
+                            /nextNamed
                         allNamedStructs:
                         pushUniqueNamedStruct
                             field /exp allNamedStructs:
@@ -869,8 +870,7 @@ v/vSymRegRes/registerOneTopValue srModuleSymReg/initReg
                                 namespace: option/s:none
                                 originalName: /vname
                                 ty: /canonTy
-                                isSlInternal:
-                                    field /v isSlInternal:
+                                isSlInternal: field /v isSlInternal:
                                 dcId: field /v dcId:
                             }
                     }
@@ -922,8 +922,7 @@ v/vSymRegRes/registerOneTopValue srModuleSymReg/initReg
                                 namespace: /expNs
                                 originalName: /vname
                                 ty: /canonTy
-                                isSlInternal:
-                                    field /v isSlInternal:
+                                isSlInternal: field /v isSlInternal:
                                 dcId: option/dc:some /d
                             }
                         /sp

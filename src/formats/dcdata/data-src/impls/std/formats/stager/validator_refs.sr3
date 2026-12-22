@@ -50,8 +50,8 @@ use std/formats/stager/validator_types:
     srRoutineSig srResolvedCall srResolvedVal srImportedVal
     srImportedRoutine srImportedSym srTypeDefs formatSpan
     formatParamTypes lookupLocalTypeKey lookupDcTypeKey lookupDcName
-    canonKeyListContains findPosStructDef
-    findBrandDef findNamedStructDef findEnumDef canonicalizeSrType
+    canonKeyListContains findPosStructDef findBrandDef
+    findNamedStructDef findEnumDef canonicalizeSrType
     typeCanBeElementWithDefs checkStagerValueTypeShape
     checkSrTypeWellFormed typesCompatible typeSupportsEq
     isStagerFixedInt isStagerUnsignedInt isStagerInteger
@@ -202,9 +202,7 @@ pub v/vExprCheckRes/resolveIdentOverloadCall srModValState/vst
     if
         and
             field /reg forbidSlInternal:
-            or
-                field /wsig isSlInternal:
-                field /wsig mayFault:
+            or field /wsig isSlInternal: } field /wsig mayFault:
         return
             vExprCheckRes:err
                 cat
@@ -641,11 +639,15 @@ pub v/option/vExprCheckRes/tryCheckLocalBufTarget srModValState/vst
 
 : Outcome `(ty, fieldDc)` of resolving a StageR 3 named-struct field.
 : @dc l8590076812
-pub struct srFieldLookupOk: srType/ty option/dc/fieldDc.
+pub struct srFieldLookupOk:
+    srType/ty.
+    option/dc/fieldDc.
 
 : Validation result for a named-struct field lookup.
 : @dc l8590076813
-pub enum vFieldLookupRes: srFieldLookupOk/ok s/err.
+pub enum vFieldLookupRes:
+    srFieldLookupOk/ok.
+    s/err.
 
 : Validates `field base name:` on a StageR 3 named struct.
 : @dc l8590018106

@@ -58,63 +58,93 @@ pub u32/noRoleId u32:4294967295.
 
 : Decoded `(dc, nextPos)` step.
 : @dc l8590017451
-pub struct dcStep: dc/val u64/nextPos.
+pub struct dcStep:
+    dc/val.
+    u64/nextPos.
 
 : Decoded `(option/dc, nextPos)` step.
 : @dc l8590017452
-pub struct optDcStep: option/dc/val u64/nextPos.
+pub struct optDcStep:
+    option/dc/val.
+    u64/nextPos.
 
 : Decoded `(b, nextPos)` step.
 : @dc l8590017453
-pub struct boolStep: b/val u64/nextPos.
+pub struct boolStep:
+    b/val.
+    u64/nextPos.
 
 : Decoded `(s, nextPos)` step.
 : @dc l8590017454
-pub struct strStep: s/val u64/nextPos.
+pub struct strStep:
+    s/val.
+    u64/nextPos.
 
 : Decoded `(l/s, nextPos)` step.
 : @dc l8590017455
-pub struct strListStep: l/s/val u64/nextPos.
+pub struct strListStep:
+    l/s/val.
+    u64/nextPos.
 
 : Decoded `(l/dc, nextPos)` step.
 : @dc l8590017456
-pub struct dcsListStep: l/dc/val u64/nextPos.
+pub struct dcsListStep:
+    l/dc/val.
+    u64/nextPos.
 
 : Decoded `(l/u8, nextPos)` step.
 : @dc l8590017457
-pub struct bytesStep: l/u8/val u64/nextPos.
+pub struct bytesStep:
+    l/u8/val.
+    u64/nextPos.
 
 : Decoded `(u64, nextPos)` step.
 : @dc l8590017458
-pub struct u64Step: u64/val u64/nextPos.
+pub struct u64Step:
+    u64/val.
+    u64/nextPos.
 
 : Decoded `(int, nextPos)` step.
 : @dc l8590017459
-pub struct intStep: int/val u64/nextPos.
+pub struct intStep:
+    int/val.
+    u64/nextPos.
 
 : Decoded `(srIntLit, nextPos)` step.
 : @dc l8590017460
-pub struct intLitStep: srIntLit/val u64/nextPos.
+pub struct intLitStep:
+    srIntLit/val.
+    u64/nextPos.
 
 : Decoded `(srSymTarget, nextPos)` step.
 : @dc l8590017461
-pub struct symStep: srSymTarget/val u64/nextPos.
+pub struct symStep:
+    srSymTarget/val.
+    u64/nextPos.
 
 : Decoded `(srTypeRef, nextPos)` step.
 : @dc l8590017462
-pub struct typeRefStep: srTypeRef/val u64/nextPos.
+pub struct typeRefStep:
+    srTypeRef/val.
+    u64/nextPos.
 
 : Decoded `(srType, nextPos)` step.
 : @dc l8590017463
-pub struct typeStep: srType/val u64/nextPos.
+pub struct typeStep:
+    srType/val.
+    u64/nextPos.
 
 : Decoded `(option/srType, nextPos)` step.
 : @dc l8590017464
-pub struct optTypeStep: option/srType/val u64/nextPos.
+pub struct optTypeStep:
+    option/srType/val.
+    u64/nextPos.
 
 : Decoded `(l/srComment, nextPos)` step.
 : @dc l8590017465
-pub struct commentsStep: l/srComment/val u64/nextPos.
+pub struct commentsStep:
+    l/srComment/val.
+    u64/nextPos.
 
 : Builds a synthetic `srSpan` at `(line, pos + 1)` matching Rust
 : `Decoder::span`.

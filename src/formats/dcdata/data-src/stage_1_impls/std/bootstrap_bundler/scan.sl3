@@ -522,10 +522,7 @@ pub v/l/dcVal/stripRoutineTestBlocks l/dcVal/tokens
     let u64/base u64:0.
     if eq get /tokens u64:0 } dcNew u64:1116118 u64:0
         set /base skipAllComments /tokens u64:1.
-    if
-        or
-            ge /base /n
-            ne get /tokens /base } /dcBeginRoutineDecl
+    if or ge /base /n } ne get /tokens /base } /dcBeginRoutineDecl
         return /tokens.
     let u64/p add /base u64:2.
     immu tup: b b u128Val u64 }/oa readTokOptAtom /tokens /p.
@@ -662,10 +659,7 @@ v/l/dcVal/rehydrateNonRoutineDeclIfStripped dcVal/subj l/u8/identBytes
     immu b/hasDc field /oa u32:1.
     immu u64/afterDc field /oa u32:3.
     immu u64/namePos
-        if /hasMidType
-            skipTokenDcType /tokens /afterDc.
-        else
-            /afterDc.
+        if /hasMidType skipTokenDcType /tokens /afterDc } /afterDc.
     if ge /namePos /n } return /rawTokens.
     immu b/nameIsAbsent eq get /tokens /namePos } /dcOptionalAbsent.
     if and /hasDc not /nameIsAbsent } } return /rawTokens.

@@ -29,11 +29,15 @@ use std/dcs: dcFromUnicode parseDcShorthand }.
 : Decoded escape or shorthand step `(ch, nextPos)` or `none` on syntax
 : error.
 : @dc l8590008327
-pub struct escStep: dc/ch u64/nextPos.
+pub struct escStep:
+    dc/ch.
+    u64/nextPos.
 
 : Decoded byte escape step `(byteVal, nextPos)` for `b"..."` literals.
 : @dc l8590008328
-pub struct byteEscStep: u8/val u64/nextPos.
+pub struct byteEscStep:
+    u8/val.
+    u64/nextPos.
 
 : Converts an ASCII uppercase byte (`65..=90`) to lowercase
 : (`97..=122`).

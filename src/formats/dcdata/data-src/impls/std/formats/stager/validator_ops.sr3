@@ -54,8 +54,8 @@ use std/formats/stager/validator_types:
     srRoutineSig srResolvedCall srResolvedVal srImportedVal
     srImportedRoutine srImportedSym srTypeDefs formatSpan
     formatParamTypes lookupLocalTypeKey lookupDcTypeKey lookupDcName
-    canonKeyListContains findPosStructDef
-    findBrandDef findNamedStructDef findEnumDef canonicalizeSrType
+    canonKeyListContains findPosStructDef findBrandDef
+    findNamedStructDef findEnumDef canonicalizeSrType
     typeCanBeElementWithDefs checkStagerValueTypeShape
     checkSrTypeWellFormed typesCompatible typeSupportsEq
     isStagerFixedInt isStagerUnsignedInt isStagerInteger

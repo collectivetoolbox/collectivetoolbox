@@ -982,10 +982,7 @@ pub v/tup: b srParseStep }/tryParseSr3ColonWordExpr l/lexTok/tokens
             return
                 tupNew:
                     true
-                    srStepDone false
-                        l/dcVal: }
-                        /st
-                        field /vsh u32:2
+                    srStepDone false l/dcVal: } /st field /vsh u32:2
                 }.
         set /varTargetToks tokAtomDc field /vsh u32:1.
     else
@@ -1035,9 +1032,8 @@ pub v/tup: b srParseStep }/tryParseSr3ColonWordExpr l/lexTok/tokens
             u8:9
             structNew srSavedFrame:
                 /line /col u64:0 u64:0 /knownLocal /expPayload
-                /enumTargetToks
-                /varTargetToks
-                /word l/u64: } /st l/tup: l/dcVal l/dcVal }: }
+                /enumTargetToks /varTargetToks /word l/u64: } /st
+                l/tup: l/dcVal l/dcVal }: }
             }
     }.
 

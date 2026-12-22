@@ -34,16 +34,16 @@ use std/formats/stager/ast:
     srIntLit srParam srFieldDecl srEnumVarDecl srFieldInit srMatchArm
     srBlockItem srTestCase srTestBlock srAnonRoutine srRoutineDecl
     srPosStructDecl srNamedStructDecl srBrandDecl srEnumDecl
-    srTopValueDecl srUseDecl
-    srTopDecl srModule srExpr ekBool ekInt ekBytes ekDctsString
-    ekDcLit ekErrorTag ekList ekTupleNew ekStructNew ekNamedStructNew
-    ekEnumVariant ekOptionNone ekOptionSome ekResultOk ekResultErr
-    ekField ekNamedField ekWith ekNamedWith ekBufNew ekValueRef ekLet
-    ekConst ekSet ekRoutineDecl ekAnonRoutine ekInlineCall ekCall
-    ekBlock ekIf ekWhile ekForEach ekMatch ekBreak ekContinue ekReturn
-    ekFault ekNop ekPropagate ekUnary ekBinary ekTernary ekConv
-    ekBitcast ekWrapNominal ekUnwrapNominal isStageROnlyUnaryOpSid
-    isStageROnlyBinaryOpSid isStageRTernaryOpSid
+    srTopValueDecl srUseDecl srTopDecl srModule srExpr ekBool ekInt
+    ekBytes ekDctsString ekDcLit ekErrorTag ekList ekTupleNew
+    ekStructNew ekNamedStructNew ekEnumVariant ekOptionNone
+    ekOptionSome ekResultOk ekResultErr ekField ekNamedField ekWith
+    ekNamedWith ekBufNew ekValueRef ekLet ekConst ekSet ekRoutineDecl
+    ekAnonRoutine ekInlineCall ekCall ekBlock ekIf ekWhile ekForEach
+    ekMatch ekBreak ekContinue ekReturn ekFault ekNop ekPropagate
+    ekUnary ekBinary ekTernary ekConv ekBitcast ekWrapNominal
+    ekUnwrapNominal isStageROnlyUnaryOpSid isStageROnlyBinaryOpSid
+    isStageRTernaryOpSid
 }.
 use std/formats/stager/decode: decodeModuleFromDcTokens }.
 use std/formats/stager/lint: u64ToDecS }.
@@ -73,7 +73,9 @@ use std/formats/stager/validator_top: validateTopValuesAndRoutines }.
 
 : Source module input `(sourcePath, source)` for workspace validation.
 : @dc l8590017551
-pub struct srWorkspaceInput: option/s/sourcePath s/source.
+pub struct srWorkspaceInput:
+    option/s/sourcePath.
+    s/source.
 
 : Validated single module with canonical definitions, resolved
 : call/value
@@ -101,7 +103,9 @@ pub struct srValidatedModule:
 
 : Validation outcome returning `srValidatedModule`.
 : @dc l8590017553
-pub enum vValidatedModRes: srValidatedModule/ok s/err.
+pub enum vValidatedModRes:
+    srValidatedModule/ok.
+    s/err.
 
 : Validated multi-module workspace (`ValidatedWorkspace` parity).
 : @dc l8590017554
@@ -111,11 +115,15 @@ pub struct srValidatedWorkspace:
 
 : Validation outcome returning `srValidatedWorkspace`.
 : @dc l8590017555
-pub enum vWorkspaceRes: srValidatedWorkspace/ok s/err.
+pub enum vWorkspaceRes:
+    srValidatedWorkspace/ok.
+    s/err.
 
 : Module parse outcome returning `srModule`.
 : @dc l8590017556
-pub enum vParsedModRes: srModule/ok s/err.
+pub enum vParsedModRes:
+    srModule/ok.
+    s/err.
 
 : Pre-parsed workspace item metadata before topological validation.
 : @dc l8590017557
@@ -128,15 +136,22 @@ struct wsPreparedItem:
 
 : Namespace strata entry `(nsKey, orderedIndices)`.
 : @dc l8590017558
-struct nsStrataEntry: s/nsKey l/u64/indices.
+struct nsStrataEntry:
+    s/nsKey.
+    l/u64/indices.
 
 : Dependency list `(deps)` for a module index.
 : @dc l8590017559
-struct modDeps: l/u64/deps.
+struct modDeps:
+    l/u64/deps.
 
 : Topological DFS state `(marks, stack, order, err)`.
 : @dc l8590017560
-struct topoState: l/u8/marks l/u64/stack l/u64/order option/s/err.
+struct topoState:
+    l/u8/marks.
+    l/u64/stack.
+    l/u64/order.
+    option/s/err.
 
 : Converts diagnostic `l/u8` ASCII/UTF-8 bytes into `s` lossily.
 : @dc l8590018207
@@ -222,7 +237,10 @@ pub v/srModule/applyDeclLinesToModule srModule/module l/u64/declLines
                         with
                             with
                                 with /d span:
-                                    with field /d span: } line: /ln
+                                    with
+                                        field /d span:
+                                        line:
+                                        /ln
                                 fields:
                                 bufFreeze /fbuf
                             inlineBody:
@@ -251,7 +269,10 @@ pub v/srModule/applyDeclLinesToModule srModule/module l/u64/declLines
                         with
                             with
                                 with /d span:
-                                    with field /d span: } line: /ln
+                                    with
+                                        field /d span:
+                                        line:
+                                        /ln
                                 variants:
                                 bufFreeze /vbuf
                             inlineBody:
@@ -674,7 +695,9 @@ v/l/nsStrataEntry/upsertStratum l/wsPreparedItem/items
 
 : Pre-parse outcome returning `(items, strata)` or diagnostic `s/err`.
 : @dc l8590017561
-enum vPreparedRes: tup: l/wsPreparedItem l/nsStrataEntry }/ok s/err.
+enum vPreparedRes:
+    tup: l/wsPreparedItem l/nsStrataEntry }/ok.
+    s/err.
 
 : Pre-parses `inputs`, checking stage-1 dialect, PSR-4, and overlay
 : rules, and collects `wsPreparedItem`s + sorted `nsStrataEntry`
@@ -812,7 +835,9 @@ v/option/s/checkStratumListOverlay l/wsPreparedItem/items
 
 : Dependency construction outcome returning `l/modDeps` or `s/err`.
 : @dc l8590017562
-enum vDepsRes: l/modDeps/ok s/err.
+enum vDepsRes:
+    l/modDeps/ok.
+    s/err.
 
 : Finds `idx` inside `list`, returning `some pos` or `none`.
 : @dc l8590018234

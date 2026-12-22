@@ -80,7 +80,9 @@ pub struct srPreparedTestWorkspace:
 
 : Per-module dispatch range `(dispatchDc, endCaseId)`.
 : @dc l8590060479
-struct modDispatchSlice: dc/dispatchDc u64/endCaseId.
+struct modDispatchSlice:
+    dc/dispatchDc.
+    u64/endCaseId.
 
 : Synthesizes a collision-free System-region `dc` target for module
 : `modIdx`'s generated test dispatcher (`SYSTEM_REGION_END - modIdx`).
@@ -129,10 +131,7 @@ v/srExpr/mkU64VarRef s/name srSpan/sp
 : @dc l8590076873
 v/srExpr/mkBinOpExpr dc/opDc srExpr/lhs srExpr/rhs srSpan/sp
     with
-        with
-            mkBaseExpr /ekBinary /sp
-            auxU32:
-            dcShortId /opDc
+        with mkBaseExpr /ekBinary /sp } auxU32: dcShortId /opDc
         args:
         l/srExpr: /lhs /rhs }.
 
@@ -311,8 +310,7 @@ v/srRoutineDecl/buildParseDecU64Routine b/useStageR srSpan/sp
             mkBinOpExpr /dcGeOp /bRef /u8Lit48 /sp
             mkBinOpExpr /dcLeOp /bRef /u8Lit57 /sp
             /sp.
-    immu srExpr/digitU8
-        mkBinOpExpr /dcWrapSubOp /bRef /u8Lit48 /sp.
+    immu srExpr/digitU8 mkBinOpExpr /dcWrapSubOp /bRef /u8Lit48 /sp.
     immu u32/convAux if /useStageR u32:1 u32:0.
     immu srExpr/digitU64
         with
@@ -415,8 +413,7 @@ v/option/srModule/buildEntryStepModule l/modDispatchSlice/slices
                 "cid"
             args:
             l/srExpr: /parseCall }.
-    let buf/srExpr/stmts
-        bufNew srExpr: wrapAdd len /slices } u64:2.
+    let buf/srExpr/stmts bufNew srExpr: wrapAdd len /slices } u64:2.
     bufPush /stmts /letCid.
     foreach modDispatchSlice/sl: /slices
         immu srExpr/cond
@@ -547,8 +544,7 @@ pub v/srPreparedTestWorkspace/prepareModulesForInlineTestWasm
                         dispatchDc: synthModDispatchDc /modIdx
                         endCaseId: /nextCaseId
                     }.
-                bufPush /outMods
-                    with /mod items: bufFreeze /newItems.
+                bufPush /outMods with /mod items: bufFreeze /newItems.
             else
                 bufPush /outMods with /mod items: bufFreeze /newItems.
         set /modIdx wrapAdd /modIdx u64:1.

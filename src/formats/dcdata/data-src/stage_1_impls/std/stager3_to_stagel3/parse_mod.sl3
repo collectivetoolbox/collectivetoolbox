@@ -46,25 +46,25 @@ use std/dc:
     dcDeclareBrandType dcDeclareConst dcDeclareLet dcDeclarePub
     dcDivOp dcEm3ModuleName dcEm3ModulePath dcEnclosingRoutine
     dcEndCodeBlock dcEndEnumDecl dcEndFormatRepresentation dcEndKvPair
-    dcEndList dcEndMatch dcEndModule
-    dcEndNamedStructDecl dcEndNamedStructValue
-    dcEndPositionalStructDecl dcEndPositionalStructValue dcEndRoutine
-    dcEndRoutineCall dcEndRoutineDecl dcEndStagelList
-    dcEndStagerModule dcEndTestBlock dcEndTestCase dcEndTuple
-    dcEndTypeDef dcEndUseImport dcEnumVariantDecl dcEnumVariantValue
-    dcEqOp dcErrorTagValue dcEscape dcFaultTrap dcFilePathDelimiter
-    dcForEach dcGeOp dcGetNamedFieldOp dcGetPositionalFieldOp dcGtOp
-    dcIfConditional dcLeOp dcListElementSeparator dcLogicalAndOp
-    dcLogicalNotOp dcLogicalOrOp dcLtOp dcMakeRatOp dcMatchCaseArm
-    dcMulOp dcNamedStructFieldDecl dcNamedStructFieldInit
-    dcNamespaceDecl dcNeOp dcNegOp dcNoOp dcOptionIsNoneOp
-    dcOptionIsSomeOp dcOptionNoneValue dcOptionOkOrOp
-    dcOptionSomeValue dcOptionalAbsent dcParamSlurpy dcPopcntOp
-    dcPropagateOp dcRemOp dcRequestHostCapabilityOp dcResultErrValue
-    dcResultIsErrOp dcResultIsOkOp dcResultOkValue dcReturnRoutine
-    dcRotlOp dcRotrOp dcRoutineParam dcSFromDcsOp dcSelfReference
-    dcSeqConcatOp dcSeqExplodeOp dcSeqGetOp dcSeqImplodeOp dcSeqLenOp
-    dcSeqSliceOp dcShlOp dcShrOp dcStagelBufExtend dcStagelBufFill
+    dcEndList dcEndMatch dcEndModule dcEndNamedStructDecl
+    dcEndNamedStructValue dcEndPositionalStructDecl
+    dcEndPositionalStructValue dcEndRoutine dcEndRoutineCall
+    dcEndRoutineDecl dcEndStagelList dcEndStagerModule dcEndTestBlock
+    dcEndTestCase dcEndTuple dcEndTypeDef dcEndUseImport
+    dcEnumVariantDecl dcEnumVariantValue dcEqOp dcErrorTagValue
+    dcEscape dcFaultTrap dcFilePathDelimiter dcForEach dcGeOp
+    dcGetNamedFieldOp dcGetPositionalFieldOp dcGtOp dcIfConditional
+    dcLeOp dcListElementSeparator dcLogicalAndOp dcLogicalNotOp
+    dcLogicalOrOp dcLtOp dcMakeRatOp dcMatchCaseArm dcMulOp
+    dcNamedStructFieldDecl dcNamedStructFieldInit dcNamespaceDecl
+    dcNeOp dcNegOp dcNoOp dcOptionIsNoneOp dcOptionIsSomeOp
+    dcOptionNoneValue dcOptionOkOrOp dcOptionSomeValue
+    dcOptionalAbsent dcParamSlurpy dcPopcntOp dcPropagateOp dcRemOp
+    dcRequestHostCapabilityOp dcResultErrValue dcResultIsErrOp
+    dcResultIsOkOp dcResultOkValue dcReturnRoutine dcRotlOp dcRotrOp
+    dcRoutineParam dcSFromDcsOp dcSelfReference dcSeqConcatOp
+    dcSeqExplodeOp dcSeqGetOp dcSeqImplodeOp dcSeqLenOp dcSeqSliceOp
+    dcShlOp dcShrOp dcStagelBufExtend dcStagelBufFill
     dcStagelBufFreeze dcStagelBufNew dcStagelBufPush dcStagelBufSet
     dcStagelBufType dcStagelListType dcStartEncapsulationBinary
     dcSubOp dcTestExpectedOut dcTotalAddOp dcTotalBufSetOp
@@ -816,8 +816,7 @@ v/u64/readStage1TopDecl l/dcVal/tokens u64/cur u32/sid b/isSlInternal
                 bufFreeze /params
                 l/testCase: }
                 field /scanRes u32:0
-                false
-                /isSlInternal
+                false /isSlInternal
             }.
         return field /scanRes u32:1.
     fault.
@@ -880,10 +879,11 @@ pub v/tup: parsedMod u64 }/parseStage1Module l/dcVal/tokens
     }.
 
 : Reads `([identifier] | [atom_dc] | [514:])` on a `Dc 2226` named
-: struct field (or `Dc 2232` enum variant) -> `(name, optDc, nextPos)`.
+: struct field (or `Dc 2232` enum variant) -> `(name, optDc,
+: nextPos)`.
 : @dc l8590076833
-v/tup: l/u8 tup: b dcVal } u64 }/readMemberIdentAndDc
-        l/dcVal/tokens u64/pos
+v/tup: l/u8 tup: b dcVal } u64 }/readMemberIdentAndDc l/dcVal/tokens
+        u64/pos
     immu u64/p skipComments /tokens /pos.
     if ge /p len /tokens } } fault.
     immu u32/headSid dcShortId get /tokens /p.
@@ -908,8 +908,7 @@ v/tup: l/u8 tup: b dcVal } u64 }/readMemberIdentAndDc
                     dcShortId get /tokens /pSep
                     dcShortId /dcListElementSeparator
             fault.
-        immu tup: l/u8 u64 }/nr
-            mustReadIdent /tokens add /pSep u64:1.
+        immu tup: l/u8 u64 }/nr mustReadIdent /tokens add /pSep u64:1.
         immu u64/pEnd skipComments /tokens field /nr u32:1.
         if
             or
@@ -1040,8 +1039,7 @@ v/u64/readStageRTopDecl l/dcVal/tokens u64/cur u32/sid
                 bufPush /vars
                     structNew variantDecl:
                         field /vnr u32:0
-                        /hasPay
-                        /payTy
+                        /hasPay /payTy
                         field /vnr u32:1
                     }.
                 set /vcur field /vnr u32:2.

@@ -75,7 +75,9 @@ pub u128/systemRegionEnd u128:17179869183.
 
 : Seen `dc` -> location string entry for duplicate `: @dc` detection.
 : @dc l8590017480
-pub struct seenDcLocEntry: dc/dcId s/locDesc.
+pub struct seenDcLocEntry:
+    dc/dcId.
+    s/locDesc.
 
 : Validates an assigned `dc` on `(locDesc, pubDcSyntax)` against
 : `seenDcs`, returning `(ok, updatedSeen, errMsg)`.
@@ -176,11 +178,15 @@ pub v/tup: b option/l/dc s }/encodeVerifiedTestSuite srRoutineDecl/r
 
 : Canonical `(namespace, originalName)` -> `dc` mapping entry.
 : @dc l8590017471
-pub struct srCanonTypeDcEntry: srCanonTypeKey/key dc/dcId.
+pub struct srCanonTypeDcEntry:
+    srCanonTypeKey/key.
+    dc/dcId.
 
 : Span -> `dc` lookup entry.
 : @dc l8590017479
-pub struct spanDcEntry: srSpan/span dc/dcId.
+pub struct spanDcEntry:
+    srSpan/span.
+    dc/dcId.
 
 : Collected `(structDcs, nominalDcs)` tables across a workspace.
 : @dc l8590017472
@@ -493,7 +499,8 @@ pub v/srTopDecl/stripNonRoutineTopDeclMeta srTopDecl/item
                     with
                         with
                             with
-                                with /v commentsBefore: l/srComment: }
+                                with /v commentsBefore:
+                                    l/srComment: }
                                 isSlInternal:
                                 false
                             pubDcSyntax:
@@ -508,7 +515,8 @@ pub v/srTopDecl/stripNonRoutineTopDeclMeta srTopDecl/item
                     with
                         with
                             with
-                                with /s commentsBefore: l/srComment: }
+                                with /s commentsBefore:
+                                    l/srComment: }
                                 isSlInternal:
                                 false
                             pubDcSyntax:
@@ -523,7 +531,8 @@ pub v/srTopDecl/stripNonRoutineTopDeclMeta srTopDecl/item
                     with
                         with
                             with
-                                with /b commentsBefore: l/srComment: }
+                                with /b commentsBefore:
+                                    l/srComment: }
                                 isSlInternal:
                                 false
                             pubDcSyntax:
@@ -606,7 +615,8 @@ pub v/srTopDecl/rehydrateNonRoutineTopDeclMeta srTopDecl/item
                     with
                         with
                             with
-                                with /v commentsBefore: /comments
+                                with /v commentsBefore:
+                                    /comments
                                 isSlInternal:
                                 /isSlInternal
                             pubDcSyntax:
@@ -621,7 +631,8 @@ pub v/srTopDecl/rehydrateNonRoutineTopDeclMeta srTopDecl/item
                     with
                         with
                             with
-                                with /s commentsBefore: /comments
+                                with /s commentsBefore:
+                                    /comments
                                 isSlInternal:
                                 /isSlInternal
                             pubDcSyntax:
@@ -636,7 +647,8 @@ pub v/srTopDecl/rehydrateNonRoutineTopDeclMeta srTopDecl/item
                     with
                         with
                             with
-                                with /b commentsBefore: /comments
+                                with /b commentsBefore:
+                                    /comments
                                 isSlInternal:
                                 /isSlInternal
                             pubDcSyntax:
@@ -675,7 +687,8 @@ pub v/srTopDecl/rehydrateNonRoutineTopDeclMeta srTopDecl/item
                         with
                             with
                                 with
-                                    with /s commentsBefore: /comments
+                                    with /s commentsBefore:
+                                        /comments
                                     isSlInternal:
                                     /isSlInternal
                                 pubDcSyntax:
@@ -689,8 +702,7 @@ pub v/srTopDecl/rehydrateNonRoutineTopDeclMeta srTopDecl/item
         case enumDecl srEnumDecl/e:
             immu l/srEnumVarDecl/origVars
                 match /origItem
-                    case enumDecl srEnumDecl/oe:
-                        field /oe variants:.
+                    case enumDecl srEnumDecl/oe: field /oe variants:.
                     else l/srEnumVarDecl: }.
             let buf/srEnumVarDecl/vbuf
                 bufNew srEnumVarDecl: len field /e variants:.
@@ -716,7 +728,8 @@ pub v/srTopDecl/rehydrateNonRoutineTopDeclMeta srTopDecl/item
                         with
                             with
                                 with
-                                    with /e commentsBefore: /comments
+                                    with /e commentsBefore:
+                                        /comments
                                     isSlInternal:
                                     /isSlInternal
                                 pubDcSyntax:
@@ -813,10 +826,7 @@ v/option/tup: s l/s }/trySplitInlineTypeDeclLine s/cleanLine
                     sStartsWith /cleanLine "enum "
                     sStartsWith /cleanLine "pub enum "
         return option/tup: s l/s }:none.
-    if
-        or
-            not sEndsWith /cleanLine "."
-            sEndsWith /cleanLine ": }."
+    if or not sEndsWith /cleanLine "." } } sEndsWith /cleanLine ": }."
         return option/tup: s l/s }:none.
     immu l/dc/cs conv l/dc: dcsFromS /cleanLine.
     immu u64/n len /cs.
@@ -845,8 +855,7 @@ v/option/tup: s l/s }/trySplitInlineTypeDeclLine s/cleanLine
     let u64/depth u64:0.
     foreach s/w: /words
         if gt byteLen /w } u64:0
-            set /curItem
-                if eq /curItem "" } /w cat /curItem " " /w.
+            set /curItem if eq /curItem "" } /w cat /curItem " " /w.
             if and gt byteLen /w } u64:1 } sEndsWith /w ":"
                 set /depth wrapAdd /depth u64:1.
             if sStartsWith /w "}"
@@ -937,10 +946,7 @@ pub v/tup: b s s }/applyLineDcInsertions s/original
                                 bufPush /out /crTail.
                             set /j wrapAdd /j u64:1.
                         set /handledSplit true.
-                    elif
-                        and
-                            not /hasPriorDc
-                            eq /m wrapAdd /k u64:1
+                    elif and not /hasPriorDc } eq /m wrapAdd /k u64:1
                         immu u128/heid
                             : Reason for fallback: m == k + 1 >= 2.
                             unwrapOr get /eids u64:0 } u128:0.
@@ -990,11 +996,17 @@ pub v/tup: b s s }/applyLineDcInsertions s/original
 
 : Local constant `(ty, name)` -> `dc` entry.
 : @dc l8590017481
-struct localValDcEntry: srType/ty s/name dc/dcId.
+struct localValDcEntry:
+    srType/ty.
+    s/name.
+    dc/dcId.
 
 : Local routine `(name, params)` -> `dc` entry.
 : @dc l8590017482
-struct localRoutineDcEntry: s/name l/srType/params dc/dcId.
+struct localRoutineDcEntry:
+    s/name.
+    l/srType/params.
+    dc/dcId.
 
 : Per-module lookup tables for `rewriteTopDeclRefsToDc`.
 : @dc l8590017483
@@ -1010,12 +1022,16 @@ pub struct declRewriteMaps:
 
 : Lexical shadow frame `(values, routines)` inside a routine or block.
 : @dc l8590017484
-struct shadowLayer: l/s/values l/s/routines.
+struct shadowLayer:
+    l/s/values.
+    l/s/routines.
 
 : Expression rewrite result `(expr, shadows)` threading local
 : bindings.
 : @dc l8590017485
-struct exprRewriteStep: srExpr/expr l/shadowLayer/shadows.
+struct exprRewriteStep:
+    srExpr/expr.
+    l/shadowLayer/shadows.
 
 : Returns `true` iff `name` is shadowed as a local value in `shadows`.
 : @dc l8590017901
@@ -1307,7 +1323,8 @@ v/exprRewriteStep/rewriteExprRefs srExpr/expr declRewriteMaps/maps
                     bufPush /mbuf
                         with
                             with
-                                with /arm variant: /armVname
+                                with /arm variant:
+                                    /armVname
                                 variantDc:
                                 /armVdc
                             body:
@@ -1330,7 +1347,8 @@ v/exprRewriteStep/rewriteExprRefs srExpr/expr declRewriteMaps/maps
                         with
                             with
                                 with
-                                    with /arm variant: /armVname
+                                    with /arm variant:
+                                        /armVname
                                     variantDc:
                                     /armVdc
                                 binding:

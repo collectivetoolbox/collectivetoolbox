@@ -840,8 +840,7 @@ pub v/l/enumVarDef/matchDomainVariants compEnv/env rType/st
                 structNew enumVarDef:
                     b"none" false
                     primType u8:0
-                    u32:0
-                    /noDc
+                    u32:0 /noDc
                 }
                 structNew enumVarDef:
                     b"some" true /inner u32:0 /noDc
@@ -1199,8 +1198,7 @@ pub v/tup: u32 namedStructDef b l/u64 }/prepareNamedStructPerm
     let u64/ii u64:0.
     while lt /ii /m
         immu u64/dIdx
-            resolveNamedFieldIndex /nd
-                field get /inits /ii } u32:2.
+            resolveNamedFieldIndex /nd field get /inits /ii } u32:2.
         let u64/ij u64:0.
         while lt /ij /ii
             if eq get /initDeclBuf /ij } /dIdx } fault.

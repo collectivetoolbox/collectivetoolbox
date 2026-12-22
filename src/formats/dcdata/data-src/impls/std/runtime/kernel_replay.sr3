@@ -32,13 +32,12 @@ use std/dctf:
 use std/dc:
     dcBeginDocumentReplaySession dcBeginKvPair dcBeginList
     dcBeginPinDescription dcBeginRecordedSessionEvent
-    dcBeginRecordedSessionObservation
-    dcBeginResourceLimitsDescription dcBeginTypeDef
-    dcCapabilityDecisionAllow dcCapabilityDecisionBreakOutResumeNext
-    dcCapabilityDecisionDeny dcCompletedLogicalStepCount
-    dcEffectiveResourceLimitsConfig dcEndDocumentReplaySession
-    dcEndEncapsulationBinary dcEndKvPair dcEndList
-    dcEndRecordedSessionEvent dcEndTypeDef dcEscape
+    dcBeginRecordedSessionObservation dcBeginResourceLimitsDescription
+    dcBeginTypeDef dcCapabilityDecisionAllow
+    dcCapabilityDecisionBreakOutResumeNext dcCapabilityDecisionDeny
+    dcCompletedLogicalStepCount dcEffectiveResourceLimitsConfig
+    dcEndDocumentReplaySession dcEndEncapsulationBinary dcEndKvPair
+    dcEndList dcEndRecordedSessionEvent dcEndTypeDef dcEscape
     dcEvaluateValueAsAtom dcExecutionKernelPin
     dcExecutionReplaySchemaVersion dcExecutionSessionInitialInput
     dcExecutionSessionInitialInputDocument
@@ -103,7 +102,9 @@ pub struct parsedReplayLog:
 
 : Result of decoding a `Dc 1943`..`Dc 1944` replay description.
 : @dc l8590058558
-pub enum replayLogParseRes: parsedReplayLog/ok l/dc/err.
+pub enum replayLogParseRes:
+    parsedReplayLog/ok.
+    l/dc/err.
 
 : Reads a 16-byte big-endian `u128` length at `pos` into a checked
 : `u64` -> `(ok, len)`.
@@ -187,9 +188,7 @@ v/tup: b dc u64 }/decodeDcUtfOne l/u8/bs u64/pos
         let u64/k u64:0.
         while lt /k /l
             immu u8/cb
-                u8AtOr /bs
-                    wrapAdd wrapAdd /pos u64:2 } /k
-                    u8:0.
+                u8AtOr /bs wrapAdd wrapAdd /pos u64:2 } /k } u8:0.
             if ne bitAnd /cb u8:192 } u8:128
                 return tupNew: false dc:0 /pos }.
             set /acc
@@ -197,10 +196,8 @@ v/tup: b dc u64 }/decodeDcUtfOne l/u8/bs u64/pos
                     wrapMul /acc u128:64
                     conv u128: bitAnd /cb u8:63.
             set /k wrapAdd /k u64:1.
-        if le /acc u128:1114111
-            return tupNew: false dc:0 /pos }.
-        return
-            tupNew: true dcFromU128 /acc } wrapAdd /pos /tot } }.
+        if le /acc u128:1114111 } return tupNew: false dc:0 /pos }.
+        return tupNew: true dcFromU128 /acc } wrapAdd /pos /tot } }.
     if or lt /b0 u8:194 } gt /b0 u8:244
         return tupNew: false dc:0 /pos }.
     let u64/seqLen u64:4.
@@ -253,8 +250,8 @@ v/tup: b l/u8 }/transcodeDcUtfStreamToDctf l/u8/raw
 : starting at `typePos` into canonical `DcMixed3` bytes
 : -> `(ok, frameBytes, frameEndPos)`.
 : @dc l8590070903
-v/tup: b l/u8 u64 }/convertBinFrameToV3 l/u8/bs u64/typePos
-        b/srcIsV3 b/metaIsDcUtf
+v/tup: b l/u8 u64 }/convertBinFrameToV3 l/u8/bs u64/typePos b/srcIsV3
+        b/metaIsDcUtf
     immu tup: b l/u8 u64 }/fail tupNew: false b"" u64:0 }.
     immu u64/n len /bs.
     if ge /typePos /n } return /fail.
@@ -267,13 +264,12 @@ v/tup: b l/u8 u64 }/convertBinFrameToV3 l/u8/bs u64/typePos
             set /normTag u8:2.
         elif eq /tb u8:131
             set /normTag u8:3.
-    else
-        if eq /tb u8:0
-            set /normTag u8:0.
-        elif eq /tb u8:2
-            set /normTag u8:2.
-        elif eq /tb u8:3
-            set /normTag u8:3.
+    elif eq /tb u8:0
+        set /normTag u8:0.
+    elif eq /tb u8:2
+        set /normTag u8:2.
+    elif eq /tb u8:3
+        set /normTag u8:3.
     if eq /normTag u8:255 } return /fail.
     immu u64/sizePos wrapAdd /typePos u64:1.
     immu tup: b u64 }/szR readBeU128U64At /bs /sizePos.
@@ -289,8 +285,7 @@ v/tup: b l/u8 u64 }/convertBinFrameToV3 l/u8/bs u64/typePos
     bufPush /out bitOr u8:128 /normTag.
     bufExtend /out /sizeBytes.
     if eq /normTag u8:0
-        if lt wrapSub /n /afterSize } /payLen
-            return /fail.
+        if lt wrapSub /n /afterSize } /payLen } return /fail.
         immu u64/payEnd wrapAdd /afterSize /payLen.
         match slice /bs /afterSize /payEnd
             case some l/u8/p: bufExtend /out /p.
@@ -301,8 +296,7 @@ v/tup: b l/u8 u64 }/convertBinFrameToV3 l/u8/bs u64/typePos
         if not field /mLenR u32:0 } } return /fail.
         immu u64/mLen field /mLenR u32:1.
         immu u64/mStart wrapAdd /afterSize u64:16.
-        if lt wrapSub /n /mStart } /mLen
-            return /fail.
+        if lt wrapSub /n /mStart } /mLen } return /fail.
         immu u64/mEnd wrapAdd /mStart /mLen.
         immu l/u8/mRaw
             match slice /bs /mStart /mEnd
@@ -320,18 +314,15 @@ v/tup: b l/u8 u64 }/convertBinFrameToV3 l/u8/bs u64/typePos
             match slice /bs /afterSize /mEnd
                 case some l/u8/mh: bufExtend /out /mh.
                 case none: return /fail.
-        if lt wrapSub /n /mEnd } /payLen
-            return /fail.
+        if lt wrapSub /n /mEnd } /payLen } return /fail.
         immu u64/payEnd wrapAdd /mEnd /payLen.
         match slice /bs /mEnd /payEnd
             case some l/u8/p: bufExtend /out /p.
             case none: return /fail.
         return tupNew: true bufFreeze /out } /payEnd }.
-    if lt wrapSub /n /afterSize } u64:32
-        return /fail.
+    if lt wrapSub /n /afterSize } u64:32 } return /fail.
     immu u64/shaEnd wrapAdd /afterSize u64:32.
-    if lt wrapSub /n /shaEnd } /payLen
-        return /fail.
+    if lt wrapSub /n /shaEnd } /payLen } return /fail.
     immu u64/payEnd wrapAdd /shaEnd /payLen.
     match slice /bs /afterSize /payEnd
         case some l/u8/sp: bufExtend /out /sp.
@@ -376,8 +367,7 @@ v/tup: b l/u8 }/convertDctfMixedPayloadToV3 l/u8/bs b/srcIsV3
             if /isBin
                 immu tup: b l/u8 u64 }/fr
                     convertBinFrameToV3 /bs /nextPos /srcIsV3 false.
-                if not field /fr u32:0
-                    return tupNew: false b"" }.
+                if not field /fr u32:0 } } return tupNew: false b"" }.
                 bufExtend /out field /fr u32:1.
                 set /pos field /fr u32:2.
                 continue.
@@ -415,8 +405,7 @@ v/tup: b l/u8 }/convertDcmm1BodyToV3 l/u8/body
             if lt /tb u8:244
                 immu tup: b l/u8 u64 }/fr
                     convertBinFrameToV3 /body /nextPos false true.
-                if not field /fr u32:0
-                    return tupNew: false b"" }.
+                if not field /fr u32:0 } } return tupNew: false b"" }.
                 bufExtend /out field /fr u32:1.
                 set /pos field /fr u32:2.
                 continue.
@@ -436,27 +425,23 @@ pub v/tup: b l/u8 }/normalizeReplayMailboxBytes u32/schemaVer
         in
             u32:2
             concat
-                b"/xf4/x90/x83/x8b/x00"
-                concat
-                    b"/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/x02"
-                    b"hi"
+                b"/xf4/x90/x83/x8b/0"
+                concat b"/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/x02" b"hi"
         out
             tupNew:
                 true
                 concat
                     b"/xf4/x90/x83/x8b/x80"
-                    concat
-                        b"/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/x02"
-                        b"hi"
+                    concat b"/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/x02" b"hi"
             }
         in
             u32:1
             concat
-                b"DcMM/0/xb0/x32/x7a/x84/xb7/x45/x49/x2c"
+                b"DcMM/0/xb02z/x84/xb7EI,"
                 concat
-                    b"/xb3/x9d/x77/xc2/x82/x7e/x3a/x6f"
+                    b"/xb3/x9dw/xc2/x82~:o"
                     concat
-                        b"/xf4/x90/x83/x8b/x00"
+                        b"/xf4/x90/x83/x8b/0"
                         concat
                             b"/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/x01"
                             b"Z"
@@ -465,18 +450,16 @@ pub v/tup: b l/u8 }/normalizeReplayMailboxBytes u32/schemaVer
                 true
                 concat
                     b"/xf4/x90/x83/x8b/x80"
-                    concat
-                        b"/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/x01"
-                        b"Z"
+                    concat b"/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/x01" b"Z"
             }
         in
             u32:1
             concat
-                b"DcMM/0/xd5/xab/x81/x9e/x9b/x8e/x4d/x61"
+                b"DcMM/0/xd5/xab/x81/x9e/x9b/x8eMa"
                 concat
-                    b"/xad/xbc/x93/x3e/x88/x51/xe7/x9a"
+                    b"/xad/xbc/x93>/x88Q/xe7/x9a"
                     concat
-                        b"/xff/x84/x84/x90/x83/x8b/x00"
+                        b"/xff/x84/x84/x90/x83/x8b/0"
                         concat
                             b"/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/x01"
                             b"A"
@@ -485,9 +468,7 @@ pub v/tup: b l/u8 }/normalizeReplayMailboxBytes u32/schemaVer
                 true
                 concat
                     b"/xf4/x90/x83/x8b/x80"
-                    concat
-                        b"/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/x01"
-                        b"A"
+                    concat b"/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/x01" b"A"
             }
         in u32:2 b"/xf4/x90/x83/x8b/x01"
         out tupNew: false b"" }
@@ -514,22 +495,19 @@ pub v/tup: b l/u8 }/normalizeReplayMailboxBytes u32/schemaVer
             case none: b"".
     immu l/u8/v3Uuid
         concat
-            b"/xd7/xe4/xf8/x3d/xff/x7d/x40/x41"
-            b"/x82/xce/x1a/x1a/xb2/x2a/xf3/xba".
+            b"/xd7/xe4/xf8=/xff}@A"
+            b"/x82/xce/x1a/x1a/xb2*/xf3/xba".
     if u8ListEq /uuid /v3Uuid
         return convertDctfMixedPayloadToV3 /body true.
     immu l/u8/v2Uuid
-        concat
-            b"/xb0/x32/x7a/x84/xb7/x45/x49/x2c"
-            b"/xb3/x9d/x77/xc2/x82/x7e/x3a/x6f".
+        concat b"/xb02z/x84/xb7EI," b"/xb3/x9dw/xc2/x82~:o".
     if u8ListEq /uuid /v2Uuid
         return convertDctfMixedPayloadToV3 /body false.
     immu l/u8/v1Uuid
         concat
-            b"/xd5/xab/x81/x9e/x9b/x8e/x4d/x61"
-            b"/xad/xbc/x93/x3e/x88/x51/xe7/x9a".
-    if u8ListEq /uuid /v1Uuid
-        return convertDcmm1BodyToV3 /body.
+            b"/xd5/xab/x81/x9e/x9b/x8eMa"
+            b"/xad/xbc/x93>/x88Q/xe7/x9a".
+    if u8ListEq /uuid /v1Uuid } return convertDcmm1BodyToV3 /body.
     tupNew: false b"" }.
 
 : Parses MSB-first 6-bit Base64 digit bytes (`0..=63`) from
@@ -713,8 +691,10 @@ v/tup: b l/u8 replayHostResp u64 }/parseOneLegacyHostRespDcmm l/u8/bs
         return
             tupNew:
                 true b""
-                with with /zeroR kindTag: u8:1 }
-                    numVal: field /gr u32:1
+                with
+                    with /zeroR kindTag: u8:1
+                    numVal:
+                    field /gr u32:1
                 field /gr u32:2
             }.
     if eq /verb /dcHostInterruptionTermination
@@ -880,7 +860,8 @@ v/tup: b l/u8 replayHostResp u64 }/parseOneV4EventDcmmAt l/u8/bs
                         false b"Duplicate Dc 1982 in Dc 1980..1981"
                         /zeroR /pos
                     }.
-            immu tup: b u64 u64 }/sr readDcmmNaturalU64At /bs /afterTk.
+            immu tup: b u64 u64 }/sr
+                readDcmmNaturalU64At /bs /afterTk.
             if not field /sr u32:0
                 return
                     tupNew:
@@ -921,7 +902,8 @@ v/tup: b l/u8 replayHostResp u64 }/parseOneV4EventDcmmAt l/u8/bs
                 set /ordVal field /orR u32:1.
                 set /p field /orR u32:2.
         elif eq /tk /dcHostCapabilityResponseDocument
-            immu tup: b l/u8 u64 }/uq unquoteDcmmStringAt /bs /afterTk.
+            immu tup: b l/u8 u64 }/uq
+                unquoteDcmmStringAt /bs /afterTk.
             if not field /uq u32:0
                 return
                     tupNew:
@@ -941,7 +923,8 @@ v/tup: b l/u8 replayHostResp u64 }/parseOneV4EventDcmmAt l/u8/bs
             set /actionCount wrapAdd /actionCount u64:1.
             set /p field /uq u32:2.
         elif eq /tk /dcHostComputeQuotaGrant
-            immu tup: b u64 u64 }/gr readDcmmNaturalU64At /bs /afterTk.
+            immu tup: b u64 u64 }/gr
+                readDcmmNaturalU64At /bs /afterTk.
             if not field /gr u32:0
                 return
                     tupNew:
@@ -957,7 +940,8 @@ v/tup: b l/u8 replayHostResp u64 }/parseOneV4EventDcmmAt l/u8/bs
             if or not field /dtR u32:0 } } field /dtR u32:1
                 return
                     tupNew:
-                        false b"Truncated Dc 1952 decision" /zeroR /pos
+                        false b"Truncated Dc 1952 decision" /zeroR
+                        /pos
                     }.
             if eq field /dtR u32:2 } /dcCapabilityDecisionDeny
                 set /decCode u8:1.
@@ -976,7 +960,8 @@ v/tup: b l/u8 replayHostResp u64 }/parseOneV4EventDcmmAt l/u8/bs
             set /actionCount wrapAdd /actionCount u64:1.
             set /p field /dtR u32:3.
         elif eq /tk /dcHostAsynchronousPushEvent
-            immu tup: b l/u8 u64 }/uq unquoteDcmmStringAt /bs /afterTk.
+            immu tup: b l/u8 u64 }/uq
+                unquoteDcmmStringAt /bs /afterTk.
             if not field /uq u32:0
                 return
                     tupNew:
@@ -1041,17 +1026,11 @@ v/tup: b l/u8 replayHostResp u64 }/parseOneV4EventDcmmAt l/u8/bs
             not /hasSteps
         return
             tupNew:
-                false
-                b"Missing Dc 1982 step count in Dc 1980..1981"
+                false b"Missing Dc 1982 step count in Dc 1980..1981"
                 /zeroR /pos
             }.
-    immu u64/numOut
-        if eq /primaryKind u8:1
-            /grantVal.
-        else
-            /steps.
-    immu b/emitOrd
-        if eq /primaryKind u8:4 } true /hasOrd.
+    immu u64/numOut if eq /primaryKind u8:1 } /grantVal /steps.
+    immu b/emitOrd if eq /primaryKind u8:4 } true /hasOrd.
     tupNew:
         true b""
         structNew replayHostResp:
@@ -1086,9 +1065,7 @@ v/tup: b l/dc b u128 b u128 u64 }/parseLegacyKernelPinDcmmAt l/u8/bs
     immu u64/afterTk field /pk u32:3.
     if eq /tk /dcOptionalAbsent
         return
-            tupNew:
-                true l/dc: } false u128:0 false u128:0 /afterTk
-            }.
+            tupNew: true l/dc: } false u128:0 false u128:0 /afterTk }.
     if eq /tk /dcBeginPinDescription
         return parsePinDescriptionV4DcmmAt /bs /pos.
     if ne /tk /dcGlobalGraphSystemBlockMostRecentNodeId
@@ -1102,7 +1079,8 @@ v/tup: b l/dc b u128 b u128 u64 }/parseLegacyKernelPinDcmmAt l/u8/bs
     if or not field /idR u32:0 } } field /idR u32:1
         return
             tupNew:
-                false errRecord b"Missing Dc 641 pin operand"
+                false
+                errRecord b"Missing Dc 641 pin operand"
                 false u128:0 false u128:0 /pos
             }.
     let dc/nodeDc field /idR u32:2.
@@ -1111,14 +1089,16 @@ v/tup: b l/dc b u128 b u128 u64 }/parseLegacyKernelPinDcmmAt l/u8/bs
         if ge /nextP len /bs
             return
                 tupNew:
-                    false errRecord b"Truncated escape in Dc 641 pin"
+                    false
+                    errRecord b"Truncated escape in Dc 641 pin"
                     false u128:0 false u128:0 /pos
                 }.
         immu tup: b dc u64 }/es decodeDctfOne /bs /nextP.
         if not field /es u32:0
             return
                 tupNew:
-                    false errRecord b"Invalid escape in Dc 641 pin"
+                    false
+                    errRecord b"Invalid escape in Dc 641 pin"
                     false u128:0 false u128:0 /pos
                 }.
         set /nodeDc field /es u32:1.
@@ -1131,19 +1111,22 @@ v/tup: b l/dc b u128 b u128 u64 }/parseLegacyKernelPinDcmmAt l/u8/bs
                 eq /nodeDc /dcQuoteFollowingDcAsAtom
         return
             tupNew:
-                false errRecord b"Non-atomic Dc 641 pin operand"
+                false
+                errRecord b"Non-atomic Dc 641 pin operand"
                 false u128:0 false u128:0 /pos
             }.
     immu u128/sysId u128FromDc /nodeDc.
     if not isSysRegionId /sysId
         return
             tupNew:
-                false errRecord b"Dc 641 pin outside System region"
+                false
+                errRecord b"Dc 641 pin outside System region"
                 false u128:0 false u128:0 /pos
             }.
     tupNew: true l/dc: } true /sysId false u128:0 /nextP }.
 
-: Decodes a `Dc 1943`..`Dc 1944` `WasmReplayLog` from native `DcMixed3`
+: Decodes a `Dc 1943`..`Dc 1944` `WasmReplayLog` from native
+: `DcMixed3`
 : bytes `bs` (supporting schema v4 open containers + `[string]`
 : payloads as well as legacy schema v1 `.dcmm`, v2 `DcMixed2`, and v3
 : `DcMixed3` `[data]` payloads).
@@ -1166,7 +1149,9 @@ pub v/replayLogParseRes/parseWasmReplayLogDcmm l/u8/bs
             not field /verTag u32:0
             or
                 field /verTag u32:1
-                ne field /verTag u32:2 } /dcExecutionReplaySchemaVersion
+                ne
+                    field /verTag u32:2
+                    /dcExecutionReplaySchemaVersion
         return
             replayLogParseRes:err
                 errRecord b"Expected Dc 1945 schema version".
@@ -1193,7 +1178,8 @@ pub v/replayLogParseRes/parseWasmReplayLogDcmm l/u8/bs
                     ne field /pinTag u32:2 } /dcExecutionKernelPin
             return
                 replayLogParseRes:err
-                    errRecord b"Expected Dc 1946 execution kernel pin".
+                    errRecord
+                        b"Expected Dc 1946 execution kernel pin".
         immu tup: b l/dc b u128 b u128 u64 }/pr
             parseLegacyKernelPinDcmmAt /bs field /pinTag u32:3.
         if not field /pr u32:0
@@ -1236,7 +1222,9 @@ pub v/replayLogParseRes/parseWasmReplayLogDcmm l/u8/bs
                 not field /inTag u32:0
                 or
                     field /inTag u32:1
-                    ne field /inTag u32:2 } /dcExecutionSessionInitialInput
+                    ne
+                        field /inTag u32:2
+                        /dcExecutionSessionInitialInput
             return
                 replayLogParseRes:err
                     errRecord b"Expected Dc 1948 initial input".
@@ -1245,7 +1233,8 @@ pub v/replayLogParseRes/parseWasmReplayLogDcmm l/u8/bs
         if not field /inR u32:0
             return
                 replayLogParseRes:err
-                    errRecord b"Malformed Dc 1948 binary input payload".
+                    errRecord
+                        b"Malformed Dc 1948 binary input payload".
         immu tup: b l/u8 }/normIn
             normalizeReplayMailboxBytes /schemaVer field /inR u32:1.
         if not field /normIn u32:0
@@ -1284,7 +1273,8 @@ pub v/replayLogParseRes/parseWasmReplayLogDcmm l/u8/bs
                     ne field /clR u32:2 } /dcEndDocumentReplaySession
             return
                 replayLogParseRes:err
-                    errRecord b"Expected closing Dc 1944 in replay log".
+                    errRecord
+                        b"Expected closing Dc 1944 in replay log".
         immu tup: b u64 }/tail
             skipDcmmCommentsAt /bs field /clR u32:3.
         if or not field /tail u32:0 } } ne field /tail u32:1 } len /bs
@@ -1333,13 +1323,15 @@ pub v/replayLogParseRes/parseWasmReplayLogDcmm l/u8/bs
             if /seenPin
                 return
                     replayLogParseRes:err
-                        errRecord b"Duplicate Dc 1946 in v4 replay log".
+                        errRecord
+                            b"Duplicate Dc 1946 in v4 replay log".
             set /seenPin true.
             immu tup: b b dc u64 }/pk nextDcmmTokenAt /bs /afterTk.
             if or not field /pk u32:0 } } field /pk u32:1
                 return
                     replayLogParseRes:err
-                        errRecord b"Truncated Dc 1946 in v4 replay log".
+                        errRecord
+                            b"Truncated Dc 1946 in v4 replay log".
             if eq field /pk u32:2 } /dcOptionalAbsent
                 set /p field /pk u32:3.
             else
@@ -1357,7 +1349,9 @@ pub v/replayLogParseRes/parseWasmReplayLogDcmm l/u8/bs
                 return
                     replayLogParseRes:err
                         errRecord
-                            b"Duplicate Dc 1968..1969 in v4 replay log".
+                            concat
+                                b"Duplicate Dc 1968..1969"
+                                b" in v4 replay log".
             set /seenLimits true.
             immu tup: b l/dc l/u8 u64 }/lr
                 parseSemanticLimitsDcmmAt /bs /p.
@@ -1369,14 +1363,15 @@ pub v/replayLogParseRes/parseWasmReplayLogDcmm l/u8/bs
             if /seenInput
                 return
                     replayLogParseRes:err
-                        errRecord b"Duplicate Dc 1987 in v4 replay log".
+                        errRecord
+                            b"Duplicate Dc 1987 in v4 replay log".
             set /seenInput true.
-            immu tup: b l/u8 u64 }/uq unquoteDcmmStringAt /bs /afterTk.
+            immu tup: b l/u8 u64 }/uq
+                unquoteDcmmStringAt /bs /afterTk.
             if not field /uq u32:0
                 return
                     replayLogParseRes:err
-                        errRecord
-                            b"Malformed Dc 1987 [string] input".
+                        errRecord b"Malformed Dc 1987 [string] input".
             immu tup: b l/u8 }/v3In
                 convertDctfMixedPayloadToV3 field /uq u32:1 } true.
             if not field /v3In u32:0
@@ -1408,7 +1403,9 @@ pub v/replayLogParseRes/parseWasmReplayLogDcmm l/u8/bs
             return
                 replayLogParseRes:err
                     errRecord
-                        b"Unrecognized critical clause in v4 replay log".
+                        concat
+                            b"Unrecognized critical claus"
+                            b"e in v4 replay log".
     if
         or
             not /closed
@@ -1421,8 +1418,7 @@ pub v/replayLogParseRes/parseWasmReplayLogDcmm l/u8/bs
     if or not field /tail4 u32:0 } } ne field /tail4 u32:1 } len /bs
         return
             replayLogParseRes:err
-                errRecord
-                    b"Unexpected trailing tokens after Dc 1944".
+                errRecord b"Unexpected trailing tokens after Dc 1944".
     replayLogParseRes:ok
         structNew parsedReplayLog:
             schemaVersion: u32:4
@@ -1448,8 +1444,7 @@ pub v/replayLogParseRes/parseWasmReplayLogTokens l/dc/tokens
 : @dc l8590071809
 pub v/tup: b l/u8 }/encodeWasmReplayLogV4Dcmm parsedReplayLog/log
     let buf/u8/out bufNew u8: u64:256.
-    bufExtend
-        /out
+    bufExtend /out
         encodeDcStream
             concat
                 l/dc:
@@ -1459,8 +1454,7 @@ pub v/tup: b l/u8 }/encodeWasmReplayLogV4Dcmm parsedReplayLog/log
                 tokTypedU64 dcFormatId /fmtU32 } u64:4.
     bufExtend /out encodeDctfOne /dcExecutionKernelPin.
     if or field /log hasKernelPin: } field /log hasGlobalPin:
-        bufExtend
-            /out
+        bufExtend /out
             encodePinDescriptionV4Dcmm
                 field /log hasKernelPin:
                 field /log kernelPinId:
@@ -1468,12 +1462,10 @@ pub v/tup: b l/u8 }/encodeWasmReplayLogV4Dcmm parsedReplayLog/log
                 field /log globalPinId:.
     else
         bufExtend /out encodeDctfOne /dcOptionalAbsent.
-    bufExtend
-        /out
+    bufExtend /out
         canonicalLimitsBytesToSemanticDcmm
             field /log effectiveConfigBytes:.
-    bufExtend
-        /out
+    bufExtend /out
         encodeDctfOne /dcExecutionSessionInitialInputDocument.
     immu tup: b l/u8 }/qIn
         quoteDcmmPayloadAsStringBytes field /log initialInputBytes:.
@@ -1482,8 +1474,7 @@ pub v/tup: b l/u8 }/encodeWasmReplayLogV4Dcmm parsedReplayLog/log
     foreach replayHostResp/r: field /log hostResponses:
         bufExtend /out encodeDctfOne /dcBeginRecordedSessionEvent.
         if field /r hasStepCount:
-            bufExtend
-                /out
+            bufExtend /out
                 encodeDcStream
                     concat
                         l/dc: /dcCompletedLogicalStepCount }
@@ -1491,10 +1482,10 @@ pub v/tup: b l/u8 }/encodeWasmReplayLogV4Dcmm parsedReplayLog/log
                             dcFormatId /fmtU64
                             field /r numVal:.
         if field /r hasOpOrdinal:
-            bufExtend /out encodeDctfOne /dcOperationCheckpointOrdinal.
+            bufExtend /out
+                encodeDctfOne /dcOperationCheckpointOrdinal.
             if field /r opOrdinalPresent:
-                bufExtend
-                    /out
+                bufExtend /out
                     encodeDcStream
                         tokTypedU64
                             dcFormatId /fmtU64
@@ -1503,16 +1494,14 @@ pub v/tup: b l/u8 }/encodeWasmReplayLogV4Dcmm parsedReplayLog/log
                 bufExtend /out encodeDctfOne /dcOptionalAbsent.
         immu u8/kt field /r kindTag:.
         if eq /kt u8:0
-            bufExtend
-                /out
+            bufExtend /out
                 encodeDctfOne /dcHostCapabilityResponseDocument.
             immu tup: b l/u8 }/qCap
                 quoteDcmmPayloadAsStringBytes field /r payloadBytes:.
             if not field /qCap u32:0 } } return tupNew: false b"" }.
             bufExtend /out field /qCap u32:1.
         elif eq /kt u8:1
-            bufExtend
-                /out
+            bufExtend /out
                 encodeDcStream
                     concat
                         l/dc: /dcHostComputeQuotaGrant }
@@ -1525,14 +1514,12 @@ pub v/tup: b l/u8 }/encodeWasmReplayLogV4Dcmm parsedReplayLog/log
                     /dcCapabilityDecisionDeny.
                 else
                     /dcCapabilityDecisionBreakOutResumeNext.
-            bufExtend
-                /out
+            bufExtend /out
                 encodeDcStream
                     l/dc: /dcHostInterruptionTermination /termDc }.
         elif eq /kt u8:3
             immu u8/dcCode field /r decisionCode:.
-            bufExtend
-                /out
+            bufExtend /out
                 encodeDctfOne
                     if eq /dcCode u8:0
                         /dcCapabilityDecisionAllow.
@@ -1541,9 +1528,7 @@ pub v/tup: b l/u8 }/encodeWasmReplayLogV4Dcmm parsedReplayLog/log
                     else
                         /dcCapabilityDecisionBreakOutResumeNext.
         elif eq /kt u8:4
-            bufExtend
-                /out
-                encodeDctfOne /dcHostAsynchronousPushEvent.
+            bufExtend /out encodeDctfOne /dcHostAsynchronousPushEvent.
             immu tup: b l/u8 }/qPush
                 quoteDcmmPayloadAsStringBytes field /r payloadBytes:.
             if not field /qPush u32:0 } } return tupNew: false b"" }.
@@ -1556,7 +1541,8 @@ pub v/tup: b l/u8 }/encodeWasmReplayLogV4Dcmm parsedReplayLog/log
     bufExtend /out encodeDctfOne /dcEndDocumentReplaySession.
     tupNew: true bufFreeze /out } }.
 
-: Encodes `log` as a legacy schema v3 (`Dc 1945 = 3`) `Dc 1943`..`1944`
+: Encodes `log` as a legacy schema v3 (`Dc 1945 = 3`) `Dc
+: 1943`..`1944`
 : token sequence (retained for legacy callers without push events).
 : @dc l8590058692
 pub v/l/dc/encodeWasmReplayLogV3Tokens parsedReplayLog/log

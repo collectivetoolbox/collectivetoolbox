@@ -54,11 +54,16 @@ use std/formats/dc_framing:
 
 : Matched `Dc 641` `[pin_description]` slice and System-block node ID.
 : @dc l8590058554
-pub struct pinScanHit: l/dc/pinTokens u128/pinId.
+pub struct pinScanHit:
+    l/dc/pinTokens.
+    u128/pinId.
 
 : Result of scanning a document for its leading unquoted `Dc 641` pin.
 : @dc l8590058555
-pub enum pinScanRes: :none pinScanHit/some l/dc/err.
+pub enum pinScanRes:
+    :none.
+    pinScanHit/some.
+    l/dc/err.
 
 : First System-block revision where `Dc 2608` gained a StageR 3 graph
 : decomposition.
@@ -203,10 +208,7 @@ pub v/l/dc/verifyOrdinaryDocNoElevation l/dc/docTokens
     test
         in l/dc: dc:u48 dc:u69 }
         out l/dc: }
-        in
-            l/dc:
-                /dcBeginLiteral dc:527 /dcBooleanTrue /dcEndLiteral
-            }
+        in l/dc: /dcBeginLiteral dc:527 /dcBooleanTrue /dcEndLiteral }
         out l/dc: }
         in
             l/dc:
@@ -296,9 +298,7 @@ pub v/pinScanRes/scanFirstPinDescription l/dc/docTokens
             l/dc:
                 /dcBeginPinDescription
                 /dcGlobalGraphSystemBlockMostRecentNodeId
-                dc:l8589958834
-                /dcEndPinDescription
-                dc:u41
+                dc:l8589958834 /dcEndPinDescription dc:u41
             }
         out
             pinScanRes:some
@@ -307,8 +307,7 @@ pub v/pinScanRes/scanFirstPinDescription l/dc/docTokens
                         l/dc:
                             /dcBeginPinDescription
                             /dcGlobalGraphSystemBlockMostRecentNodeId
-                            dc:l8589958834
-                            /dcEndPinDescription
+                            dc:l8589958834 /dcEndPinDescription
                         }
                     pinId: u128:8589958834
                 }
@@ -339,8 +338,7 @@ pub v/pinScanRes/scanFirstPinDescription l/dc/docTokens
             if
                 or
                     eq /sid dcShortId /dcBeginPinDescription
-                    eq
-                        /sid
+                    eq /sid
                         dcShortId
                             /dcGlobalGraphSystemBlockMostRecentNodeId
                 match parsePinDescriptionAt /docTokens /idx
@@ -392,8 +390,7 @@ pub v/u128/scanMinEffectivePin l/dc/docTokens u128/firstPinId
             if
                 or
                     eq /sid dcShortId /dcBeginPinDescription
-                    eq
-                        /sid
+                    eq /sid
                         dcShortId
                             /dcGlobalGraphSystemBlockMostRecentNodeId
                 match parsePinDescriptionAt /docTokens /idx
@@ -401,8 +398,7 @@ pub v/u128/scanMinEffectivePin l/dc/docTokens u128/firstPinId
                         if lt field /ps val: } /best
                             set /best field /ps val:.
                         set /idx field /ps nextPos:.
-                    case err l/dc/_eToks:
-                        set /idx wrapAdd /idx u64:1.
+                    case err l/dc/_eToks: set /idx wrapAdd /idx u64:1.
                     case none: set /idx wrapAdd /idx u64:1.
             else
                 set /idx wrapAdd /idx u64:1.
@@ -598,7 +594,10 @@ v/tup: b u64 u64 }/readLimitNaturalU64At l/dc/tokens u64/pos
 pub v/tup: b l/dc }/validateSemanticLimitsTokens l/dc/tokens
     if eq len /tokens } u64:0
         return tupNew: true defaultSemanticLimitsTokens } }.
-    if ne dcAtOr /tokens u64:0 dc:0 } /dcBeginResourceLimitsDescription
+    if
+        ne
+            dcAtOr /tokens u64:0 dc:0
+            /dcBeginResourceLimitsDescription
         return
             tupNew:
                 false
@@ -625,7 +624,8 @@ pub v/tup: b l/dc }/validateSemanticLimitsTokens l/dc/tokens
                         b"Unrecognized clause in Dc 1968..1969 limits"
                 }.
         immu u32/slot wrapSub /sid /minSid.
-        : Reason for fallback: slot is range-checked to 0..=16 (< 32) above.
+        : Reason for fallback: slot is range-checked to 0..=16 (< 32)
+        : above.
         immu u32/bit unwrapOr shl u32:1 /slot } u32:0.
         if ne bitAnd /seenMask /bit } u32:0
             return
@@ -648,7 +648,8 @@ pub v/tup: b l/dc }/validateSemanticLimitsTokens l/dc/tokens
                 return
                     tupNew:
                         false
-                        errRecord b"Invalid Dc 1970 accounting version"
+                        errRecord
+                            b"Invalid Dc 1970 accounting version"
                     }.
             immu u64/ver field /vr u32:1.
             if and ne /ver u64:2 } ne /ver u64:3
@@ -668,7 +669,8 @@ pub v/tup: b l/dc }/validateSemanticLimitsTokens l/dc/tokens
             return
                 tupNew:
                     false
-                    errRecord b"Invalid ceiling value in Dc 1968..1969"
+                    errRecord
+                        b"Invalid ceiling value in Dc 1968..1969"
                 }.
         if
             and
@@ -680,7 +682,9 @@ pub v/tup: b l/dc }/validateSemanticLimitsTokens l/dc/tokens
                 tupNew:
                     false
                     errRecord
-                        b"Compute and logical memory ceilings must be > 0"
+                        concat
+                            b"Compute and logical memory "
+                            b"ceilings must be > 0"
                 }.
         set /cur field /nr u32:2.
     if or not /closed } ne /cur /n
@@ -734,11 +738,8 @@ pub v/tup: b b u64 u64 u64 }/inspectRawDcmmBinaryFrameAt l/u8/bs
     immu b/isTag
         and
             or lt /tb u8:5 } eq bitAnd /tb u8:192 } u8:128
-            or
-                eq /tbNorm u8:0
-                or eq /tbNorm u8:2 } eq /tbNorm u8:3.
-    if not /isTag
-        return tupNew: false true u64:0 u64:0 /after203 }.
+            or eq /tbNorm u8:0 } or eq /tbNorm u8:2 } eq /tbNorm u8:3.
+    if not /isTag } return tupNew: false true u64:0 u64:0 /after203 }.
     immu tup: b u64 u64 }/dl
         readBeU128LenAt /bs wrapAdd /after203 u64:1.
     if not field /dl u32:0
@@ -799,7 +800,9 @@ pub v/tup: b l/dc }/decodeDcmmForDocumentCompile l/u8/bs
                         tupNew:
                             false
                             errRecord
-                                b"Truncated DcMM binary frame in document"
+                                concat
+                                    b"Truncated DcMM bina"
+                                    concat b"ry frame in documen" b"t"
                         }.
                 immu u64/dStart field /fr u32:2.
                 immu u64/dEnd wrapAdd /dStart field /fr u32:3.

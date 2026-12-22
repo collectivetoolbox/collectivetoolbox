@@ -51,12 +51,16 @@ use std/formats/stager/format_lit:
 : (`needsDot = false` when an indented block already ended with
 : `.\n`).
 : @dc l8590017468
-pub struct fmtOut: s/out b/needsDot.
+pub struct fmtOut:
+    s/out.
+    b/needsDot.
 
 : Prefix-call operand (either a child `srExpr` or a pre-rendered raw
 : token like `u32:0` or `field:`).
 : @dc l8590017469
-pub enum callOperand: srExpr/exprOp s/rawOp.
+pub enum callOperand:
+    srExpr/exprOp.
+    s/rawOp.
 
 : Returns ` }"` when `closeOpenCalls` is `true`, or `""` otherwise.
 : @dc l8590017828

@@ -342,8 +342,7 @@ v/l/dcVal/wrapRawReqWithPin rawClient/cli l/dcVal/req
     immu l/dcVal/withAtom
         pushRawAtom
             l/dcVal:
-                /dcResolveToPin
-                /dcBeginPinDescription
+                /dcResolveToPin /dcBeginPinDescription
                 /dcGlobalGraphSystemBlockMostRecentNodeId
             }
             dcFromU128Raw field /cli u32:5

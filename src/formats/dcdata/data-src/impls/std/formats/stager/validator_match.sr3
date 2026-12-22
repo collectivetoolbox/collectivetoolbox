@@ -45,7 +45,10 @@ pub enum matchDomain:
 
 : Evaluates one `match` arm `(flow, ty, ctx)`.
 : @dc l8590017523
-pub struct matchBranchOut: srFlowState/flow srType/ty srBodyCtx/ctx.
+pub struct matchBranchOut:
+    srFlowState/flow.
+    srType/ty.
+    srBodyCtx/ctx.
 
 : Canonical key string for an `srEnumVarDef` (using `name` when
 : present, or `dc/<shorthand>` when stripped).
@@ -70,15 +73,12 @@ pub v/option/tup: s option/dc option/srType }/matchArmExpectedPayload
             if eq /variant "none"
                 option/tup: s option/dc option/srType }:some
                     tupNew:
-                        "none"
-                        option/dc:none
-                        option/srType:none
+                        "none" option/dc:none option/srType:none
                     }.
             elif eq /variant "some"
                 option/tup: s option/dc option/srType }:some
                     tupNew:
-                        "some"
-                        option/dc:none
+                        "some" option/dc:none
                         option/srType:some /inT
                     }.
             else
@@ -97,8 +97,7 @@ pub v/option/tup: s option/dc option/srType }/matchArmExpectedPayload
             elif eq /variant "err"
                 option/tup: s option/dc option/srType }:some
                     tupNew:
-                        "err"
-                        option/dc:none
+                        "err" option/dc:none
                         option/srType:some
                             mkPrimType srTypeKind:primError
                     }.
