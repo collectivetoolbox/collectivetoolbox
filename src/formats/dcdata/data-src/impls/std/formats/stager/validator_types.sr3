@@ -350,48 +350,76 @@ pub v/option/s/lookupDcName l/srDcNameEntry/entries dc/d
 : @dc l8590018162
 pub v/option/srPosStructDef/findPosStructDef l/srPosStructDef/defs
         srCanonTypeKey/key
-    foreach srPosStructDef/d: /defs
-        if
-            and
-                eq field /d namespace: } field /key namespace:
-                eq field /d originalName: } field /key name:
-            return option/srPosStructDef:some /d.
-    option/srPosStructDef:none.
+    match field /key dcId:
+        case some dc/kd:
+            foreach srPosStructDef/d: /defs
+                if eq field /d dcId: } option/dc:some /kd
+                    return option/srPosStructDef:some /d.
+            option/srPosStructDef:none.
+        case none:
+            foreach srPosStructDef/d: /defs
+                if
+                    and
+                        eq field /d namespace: } field /key namespace:
+                        eq field /d originalName: } field /key name:
+                    return option/srPosStructDef:some /d.
+            option/srPosStructDef:none.
 
 : Looks up `key` in `brandTypes`.
 : @dc l8590018163
 pub v/option/srBrandDef/findBrandDef l/srBrandDef/defs
         srCanonTypeKey/key
-    foreach srBrandDef/d: /defs
-        if
-            and
-                eq field /d namespace: } field /key namespace:
-                eq field /d originalName: } field /key name:
-            return option/srBrandDef:some /d.
-    option/srBrandDef:none.
+    match field /key dcId:
+        case some dc/kd:
+            foreach srBrandDef/d: /defs
+                if eq field /d dcId: } option/dc:some /kd
+                    return option/srBrandDef:some /d.
+            option/srBrandDef:none.
+        case none:
+            foreach srBrandDef/d: /defs
+                if
+                    and
+                        eq field /d namespace: } field /key namespace:
+                        eq field /d originalName: } field /key name:
+                    return option/srBrandDef:some /d.
+            option/srBrandDef:none.
 
 : Looks up `key` in `namedStructs`.
 : @dc l8590018164
 pub v/option/srNamedStructDef/findNamedStructDef
         l/srNamedStructDef/defs srCanonTypeKey/key
-    foreach srNamedStructDef/d: /defs
-        if
-            and
-                eq field /d namespace: } field /key namespace:
-                eq field /d originalName: } field /key name:
-            return option/srNamedStructDef:some /d.
-    option/srNamedStructDef:none.
+    match field /key dcId:
+        case some dc/kd:
+            foreach srNamedStructDef/d: /defs
+                if eq field /d dcId: } option/dc:some /kd
+                    return option/srNamedStructDef:some /d.
+            option/srNamedStructDef:none.
+        case none:
+            foreach srNamedStructDef/d: /defs
+                if
+                    and
+                        eq field /d namespace: } field /key namespace:
+                        eq field /d originalName: } field /key name:
+                    return option/srNamedStructDef:some /d.
+            option/srNamedStructDef:none.
 
 : Looks up `key` in `enums`.
 : @dc l8590018165
 pub v/option/srEnumDef/findEnumDef l/srEnumDef/defs srCanonTypeKey/key
-    foreach srEnumDef/d: /defs
-        if
-            and
-                eq field /d namespace: } field /key namespace:
-                eq field /d originalName: } field /key name:
-            return option/srEnumDef:some /d.
-    option/srEnumDef:none.
+    match field /key dcId:
+        case some dc/kd:
+            foreach srEnumDef/d: /defs
+                if eq field /d dcId: } option/dc:some /kd
+                    return option/srEnumDef:some /d.
+            option/srEnumDef:none.
+        case none:
+            foreach srEnumDef/d: /defs
+                if
+                    and
+                        eq field /d namespace: } field /key namespace:
+                        eq field /d originalName: } field /key name:
+                    return option/srEnumDef:some /d.
+            option/srEnumDef:none.
 
 : Builds a canonical `structRef` `srType`.
 : @dc l8590018166
@@ -1262,24 +1290,28 @@ pub v/vVoidRes/checkUnguardedTypeCycles srTypeDefs/defs
             structNew srCanonTypeKey:
                 namespace: field /sd namespace:
                 name: field /sd originalName:
+                dcId: field /sd dcId:
             }.
     foreach srNamedStructDef/nsd: field /defs namedStructs:
         bufPush /allKeys
             structNew srCanonTypeKey:
                 namespace: field /nsd namespace:
                 name: field /nsd originalName:
+                dcId: field /nsd dcId:
             }.
     foreach srBrandDef/bd: field /defs brandTypes:
         bufPush /allKeys
             structNew srCanonTypeKey:
                 namespace: field /bd namespace:
                 name: field /bd originalName:
+                dcId: field /bd dcId:
             }.
     foreach srEnumDef/ed: field /defs enums:
         bufPush /allKeys
             structNew srCanonTypeKey:
                 namespace: field /ed namespace:
                 name: field /ed originalName:
+                dcId: field /ed dcId:
             }.
     let l/typeCycleMark/marks l/typeCycleMark: }.
     foreach srCanonTypeKey/k: bufFreeze /allKeys
@@ -1574,46 +1606,64 @@ pub v/b/isStagerWideningConv srType/src srType/dst
         case primInt: eq /dst mkPrimType srTypeKind:primRat.
         else false.
 
-: Bridges Stage 1 carrier structs (`std/i128::i128Val`,
-: `std/u128::u128Val`, `std/bigint::bigInt`, `std/rat::ratVal`,
-: `std/dc_val::dcVal`) to native StageR 3 primitive types.
+: Bridges Stage 1 carrier structs (`dc:l8589980642` `i128Val`,
+: `dc:l8589980643` `u128Val`, `dc:l8589982082` `bigInt`,
+: `dc:l8589982083` `ratVal`, `dc:l8589980641` `dcVal`) to native
+: StageR 3 primitive types by `: @dc` identity.
 : @dc l8590018198
 pub v/srType/bridgeStage1TypeForStager srType/ty
     match field /ty kind:
         case structRef srTypeRef/tr:
             match /tr
                 case canon srCanonTypeKey/ck:
-                    match field /ck namespace:
-                        case none: /ty.
-                        case some s/ns:
-                            immu s/nm field /ck name:.
-                            if
-                                and
-                                    eq /ns "std//i128"
-                                    eq /nm "i128Val"
+                    match field /ck dcId:
+                        case some dc/d:
+                            if eq /d dc:l8589980642
                                 mkPrimType srTypeKind:primI128.
-                            elif
-                                and
-                                    eq /ns "std//u128"
-                                    eq /nm "u128Val"
+                            elif eq /d dc:l8589980643
                                 mkPrimType srTypeKind:primU128.
-                            elif
-                                and
-                                    eq /ns "std//bigint"
-                                    eq /nm "bigInt"
+                            elif eq /d dc:l8589982082
                                 mkPrimType srTypeKind:primInt.
-                            elif
-                                and
-                                    eq /ns "std//rat"
-                                    eq /nm "ratVal"
+                            elif eq /d dc:l8589982083
                                 mkPrimType srTypeKind:primRat.
-                            elif
-                                and
-                                    eq /ns "std//dc_val"
-                                    eq /nm "dcVal"
+                            elif eq /d dc:l8589980641
                                 mkPrimType srTypeKind:primDc.
                             else
                                 /ty.
+                        case none:
+                            match field /ck namespace:
+                                case none: /ty.
+                                case some s/ns:
+                                    immu s/nm field /ck name:.
+                                    if
+                                        and
+                                            eq /ns "std//i128"
+                                            eq /nm "i128Val"
+                                        mkPrimType
+                                            srTypeKind:primI128.
+                                    elif
+                                        and
+                                            eq /ns "std//u128"
+                                            eq /nm "u128Val"
+                                        mkPrimType
+                                            srTypeKind:primU128.
+                                    elif
+                                        and
+                                            eq /ns "std//bigint"
+                                            eq /nm "bigInt"
+                                        mkPrimType srTypeKind:primInt.
+                                    elif
+                                        and
+                                            eq /ns "std//rat"
+                                            eq /nm "ratVal"
+                                        mkPrimType srTypeKind:primRat.
+                                    elif
+                                        and
+                                            eq /ns "std//dc_val"
+                                            eq /nm "dcVal"
+                                        mkPrimType srTypeKind:primDc.
+                                    else
+                                        /ty.
                 else /ty.
         case list:
             let buf/srType/b bufNew srType: len field /ty args:.

@@ -130,6 +130,7 @@ pub v/srWorkspaceTypeDcs/buildWorkspaceTypeDcs
                                         structNew srCanonTypeKey:
                                             namespace: /nsKey
                                             name: field /s name:
+                                            dcId: option/dc:some /d
                                         }
                                     dcId: /d
                                 }.
@@ -143,6 +144,7 @@ pub v/srWorkspaceTypeDcs/buildWorkspaceTypeDcs
                                         structNew srCanonTypeKey:
                                             namespace: /nsKey
                                             name: field /s name:
+                                            dcId: option/dc:some /d
                                         }
                                     dcId: /d
                                 }.
@@ -156,6 +158,7 @@ pub v/srWorkspaceTypeDcs/buildWorkspaceTypeDcs
                                         structNew srCanonTypeKey:
                                             namespace: /nsKey
                                             name: field /b name:
+                                            dcId: option/dc:some /d
                                         }
                                     dcId: /d
                                 }.
@@ -169,6 +172,7 @@ pub v/srWorkspaceTypeDcs/buildWorkspaceTypeDcs
                                         structNew srCanonTypeKey:
                                             namespace: /nsKey
                                             name: field /e name:
+                                            dcId: option/dc:some /d
                                         }
                                     dcId: /d
                                 }.

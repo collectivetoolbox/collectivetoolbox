@@ -624,6 +624,7 @@ v/option/vExprCheckRes/tryCheckNamedStructOrEnumExpr
             structNew srCanonTypeKey:
                 namespace: field /nsd namespace:
                 name: field /nsd originalName:
+                dcId: field /nsd dcId:
             }.
         return
             option/vExprCheckRes:some

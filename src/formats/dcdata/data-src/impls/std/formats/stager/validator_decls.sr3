@@ -634,6 +634,7 @@ pub v/l/srPosStructDef/pushUniquePosStruct l/srPosStructDef/list
         structNew srCanonTypeKey:
             namespace: field /sd namespace:
             name: field /sd originalName:
+            dcId: field /sd dcId:
         }.
     if isSome findPosStructDef /list /k
         /list.
@@ -648,6 +649,7 @@ pub v/l/srBrandDef/pushUniqueBrand l/srBrandDef/list srBrandDef/bd
         structNew srCanonTypeKey:
             namespace: field /bd namespace:
             name: field /bd originalName:
+            dcId: field /bd dcId:
         }.
     if isSome findBrandDef /list /k
         /list.
@@ -664,6 +666,7 @@ pub v/l/srNamedStructDef/pushUniqueNamedStruct l/srNamedStructDef/list
         structNew srCanonTypeKey:
             namespace: field /nsd namespace:
             name: field /nsd originalName:
+            dcId: field /nsd dcId:
         }.
     if isSome findNamedStructDef /list /k
         /list.
@@ -678,6 +681,7 @@ pub v/l/srEnumDef/pushUniqueEnum l/srEnumDef/list srEnumDef/ed
         structNew srCanonTypeKey:
             namespace: field /ed namespace:
             name: field /ed originalName:
+            dcId: field /ed dcId:
         }.
     if isSome findEnumDef /list /k
         /list.
@@ -1353,6 +1357,7 @@ pub v/vSymRegRes/resolveUseItem srModuleSymReg/initReg s/targetNs
                             structNew srCanonTypeKey:
                                 namespace: option/s:some /targetNs
                                 name: importedSymOrigName /bridged
+                                dcId: option/dc:some /d
                             }.
                         immu srDcTypeEntry/dte
                             structNew srDcTypeEntry:

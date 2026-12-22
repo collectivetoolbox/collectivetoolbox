@@ -543,18 +543,28 @@ v/tup: exprNode u64 }/scanStageLRoutineTail l/dcVal/tokens
             l/rawRoutine: }.
     tupNew: /scanSummary /cur }.
 
-: Bridges Stage 1 carrier structs (`std/i128:i128Val`,
-: `std/u128:u128Val`,
-: `std/bigint:bigInt`,
-: `std/rat:ratVal`, `std/dctf:dcVal`) to StageR 3 scalar primitives,
-: recursing
-: in `l/T` and `tup`.
+: Bridges Stage 1 carrier structs (`dc:l8589980642` `i128Val`,
+: `dc:l8589980643` `u128Val`, `dc:l8589982082` `bigInt`,
+: `dc:l8589982083` `ratVal`, `dc:l8589980641` `dcVal`) to StageR 3
+: scalar primitives by `: @dc` identity, recursing in `l/T` and `tup`.
 : @dc l8589984967
 pub v/rType/bridgeS1TypeForSr l/l/u8/nsKeysList l/s1StructDef/s1List
         rType/ty
     immu u8/k field /ty u32:0.
     if eq /k u8:21
         immu s1StructDef/sd get /s1List conv u64: field /ty u32:1.
+        immu tup: b dcVal }/optDc field /sd u32:2.
+        if field /optDc u32:0
+            immu dcVal/d field /optDc u32:1.
+            if eq /d dcNew u64:8589980642 u64:0 } return primType u8:8.
+            if eq /d dcNew u64:8589980643 u64:0 } return primType u8:9.
+            if eq /d dcNew u64:8589982082 u64:0
+                return primType u8:10.
+            if eq /d dcNew u64:8589982083 u64:0
+                return primType u8:11.
+            if eq /d dcNew u64:8589980641 u64:0
+                return primType u8:12.
+            return /ty.
         immu l/u8/nsKey get /nsKeysList conv u64: field /sd u32:0.
         immu l/u8/sname field /sd u32:3.
         if and eq /nsKey b"std//i128" } eq /sname b"i128Val"

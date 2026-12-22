@@ -142,6 +142,7 @@ v/vSymRegRes/registerOneTypeHeader srModuleSymReg/initReg s/name
         structNew srCanonTypeKey:
             namespace: field /reg namespaceKey:
             name: /name
+            dcId: /dcId
         }.
     match /dcId
         case none: nop.

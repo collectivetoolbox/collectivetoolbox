@@ -55,9 +55,12 @@ pub struct srComment: b/inline s/text srSpan/span.
 : @dc l8590017418
 pub enum srSymTarget: s/ident dc/dcId.
 
-: Canonicalized `(namespace, originalName)` type key.
+: Canonicalized `(namespace, originalName, dcId)` type key.
 : @dc l8590017419
-pub struct srCanonTypeKey: option/s/namespace s/name.
+pub struct srCanonTypeKey:
+    option/s/namespace.
+    s/name.
+    option/dc/dcId.
 
 : User-defined `struct`, `brand`, `type`, or `enum` reference.
 : @dc l8590017420
