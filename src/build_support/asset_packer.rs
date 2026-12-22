@@ -177,9 +177,11 @@ fn copy_dir_recursive(
             if fs::metadata(&src_path).map(|m| m.is_dir()).unwrap_or(false) {
                 if src_path.ends_with("data/graph")
                     || src_path.ends_with("data/graph-bundles")
+                    || src_path.ends_with("data/graph-checksums")
                     || src_path.ends_with("docs/reference-implementations")
                 {
                     if (src_path.ends_with("data/graph-bundles")
+                        || src_path.ends_with("data/graph-checksums")
                         || src_path.ends_with("docs/reference-implementations"))
                         && dst_path.is_dir()
                     {
@@ -1817,6 +1819,43 @@ mod tests {
         assert!(!dst_docs.join(".lock").exists());
         assert!(dst_docs.join("lib/ctoolbox/index.html").is_file());
         assert!(dst_docs.join("CHANGELOG.md").is_file());
+
+        fs::remove_dir_all(&temp_dir)?;
+        Ok(())
+    }
+
+    #[test]
+    fn test_copy_dir_recursive_skips_graph_checksums() -> Result<()> {
+        let temp_dir = std::env::temp_dir().join(format!(
+            "ctb_test_copy_graph_checksums_{}",
+            std::process::id()
+        ));
+        if temp_dir.is_dir() {
+            fs::remove_dir_all(&temp_dir)?;
+        }
+        let src_assets = temp_dir.join("assets");
+        let dst_assets = temp_dir.join("built/assets");
+        fs::create_dir_all(src_assets.join("data/graph-checksums"))?;
+        fs::write(
+            src_assets.join("data/graph-checksums/85899_34592.sha256"),
+            b"deadbeef\n",
+        )?;
+        fs::create_dir_all(src_assets.join("data/other"))?;
+        fs::write(src_assets.join("data/other/keep.txt"), b"keep\n")?;
+
+        // Seed stale destination copy to verify cleanup on incremental runs.
+        fs::create_dir_all(dst_assets.join("data/graph-checksums"))?;
+        fs::write(
+            dst_assets.join("data/graph-checksums/stale.sha256"),
+            b"stale\n",
+        )?;
+
+        let canon_root = fs::canonicalize(&temp_dir)?;
+        let mut visited = HashSet::new();
+        copy_dir_recursive(&src_assets, &dst_assets, &canon_root, &mut visited)?;
+
+        assert!(dst_assets.join("data/other/keep.txt").is_file());
+        assert!(!dst_assets.join("data/graph-checksums").exists());
 
         fs::remove_dir_all(&temp_dir)?;
         Ok(())
