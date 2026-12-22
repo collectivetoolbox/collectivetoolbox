@@ -308,6 +308,15 @@ Maybe it could print the surrounding area, like Rust does.
 - docs search page reloads endlessly
 - Don't get too hung up on supporting 'tag-soup' documents in the bootstrap parsers - it's fine if those fail early/loudly on mangled input, probably. Just make sure it is expressly treated as a deliberate simplification for bootstrapping (and e.g. if such a limitation is intentionally present in a document transformation, mark the transformation Format Dc *as* a bootstrap version in its description, with plans to add an equivalent robust document transformation Format Dc that uses a future robust EM3-implemented navigator - the bootstrap transformation and the "real" transformation would get different Dcs. Like given a StageRToStageL transformation that's implemented as a bootstrap stage, it might make sense to define both a BootstrapStageRToStageL transformation that is implemented *in* StageL and doesn't depend on an eventual robust parser/navigator, *and* an as-yet-unimplemented generic StageRToStageL transformation (if not allocated a Dc, then noted in issues.md) that will work on any document you throw at it.
 
+
+- 2. **Pick one forcing-function workflow** (the one in `notes/mvp-roadmap.md` is already good: open a real document or archive in the workspace, inspect its assertions/history, make an edit, replay it, restart without losing state) and require every new change to directly unblock it.
+3. **Invest in automated parity testing** between native substitutes and unaccelerated WASM on pinned replay fixtures, including mid-step quota clamping and blocked-graph-resolution states.
+
+- Ensure the host can tell why a document is blocked. I think this is handled already by the host being able to see that it can't return a capability request. Relevant for workspaces - a workspace should be able to open a subdocument, have *that subdocument* block on something, and let the workspace keep running - how far up the tree of parent documents a blocked document should freeze is an important distinction.
+
+- Consider graph growth and size. Further limiting the bundled graph to only the closure of the workspace itself and the Dc metadata would help somewhat. Potentially a binary format for .ctbnodes, though that introduces the risk of blunders like the ambiguous frame type bytes in earlier DcMM versions.
+
+
 # Deferred Bootstrappability, Substitute Performance, & Deterministic Replay Roadmap (`Partially Implemented`)
 
 1. **In-Graph `WasmReplayLog` Orchestrator & Remaining `PRE_DC_2608_BOOTSTRAP_PIN_NODE_ID` Host Pin Floor**
