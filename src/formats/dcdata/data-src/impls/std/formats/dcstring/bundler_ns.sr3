@@ -46,14 +46,14 @@ use std/dc:
     dcEndUseImport dcEndWasmProgram dcEnumVariantDecl
     dcEnumVariantValue dcEqOp dcEscape dcFilePathDelimiter dcHasA
     dcInContextOf dcIsAssociatedWith dcIsInstanceOf
-    dcListElementSeparator
-    dcNamedStructFieldDecl dcNamespaceDecl dcNeOp dcOptionalAbsent
-    dcParamSlurpy dcProgrammaticIdentifier dcQuoteFollowingDcAsAtom
-    dcRoutineParam dcSelfReference dcSemanticDecomposition
-    dcStagelBufNew dcStagelBufType dcStagelListType
-    dcStartEncapsulationBinary dcTypeAny dcTypeIntersection
-    dcTypeNominal dcTypeOption dcTypeResult dcTypeString dcTypeStruct
-    dcTypeTuple dcTypedValueRef dcUseImportItem
+    dcListElementSeparator dcNamedStructFieldDecl dcNamespaceDecl
+    dcNeOp dcOptionalAbsent dcParamSlurpy dcProgrammaticIdentifier
+    dcQuoteFollowingDcAsAtom dcRoutineParam dcSelfReference
+    dcSemanticDecomposition dcStagelBufNew dcStagelBufType
+    dcStagelListType dcStartEncapsulationBinary dcTypeAny
+    dcTypeIntersection dcTypeNominal dcTypeOption dcTypeResult
+    dcTypeString dcTypeStruct dcTypeTuple dcTypedValueRef
+    dcUseImportItem
 }.
 use std/format: fmtFileName fmtFilePath fmtU8 }.
 use std/utilities/seq:
@@ -253,12 +253,19 @@ pub v/l/dc/prependStageLInternalIfMember u128/sid l/l/u128/slIntSet
 : Queries all active `(Dc 2737, subj, Dc 2006)` (`IsMemberOf`
 : `StageLInternalItem`) entity IDs into a `u128` set.
 : Probes `(Dc 586, Dc 2737, *)` first so historical pins predating
-: `Dc 2737` return an empty set without issuing a `Dc 2737` query head.
+: `Dc 2737` return an empty set without issuing a `Dc 2737` query
+: head.
 : @dc l8590076841
 pub v/tup: capClient b l/l/u128 l/dc }/queryStageLInternalSet
         capClient/cli
     immu capTripleListRes/probe
-        queryTriples /cli true /dcIsInstanceOf true dc:2737 false dc:0.
+        queryTriples /cli
+            true
+            /dcIsInstanceOf
+            true
+            dc:2737
+            false
+            dc:0.
     if not field /probe ok:
         return
             tupNew:
@@ -267,9 +274,10 @@ pub v/tup: capClient b l/l/u128 l/dc }/queryStageLInternalSet
                 emptyU128Set
                 field /probe errTokens:
             }.
-    if eq len field /probe triples: } } u64:0
+    immu u64/pCnt len field /probe triples:.
+    if eq /pCnt u64:0
         return
-            tupNew: field /probe cli: } true emptyU128Set l/dc: } }.
+            tupNew: field /probe cli: } true emptyU128Set } l/dc: } }.
     immu capTripleListRes/tr
         queryTriples
             field /probe cli:
