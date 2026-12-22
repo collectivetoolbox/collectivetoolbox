@@ -3693,27 +3693,29 @@ pub dcVal/dcExecutionReplaySchemaVersion
 : @dc l8590042316
 pub dcVal/dcExecutionKernelPin structNew dcVal: u64:1116058 u64:0 }.
 
-: Canonical binary resource-limits configuration snapshot active at
-: session start so quota and memory interruption boundaries match on
-: replay. (Dc 1947).
+: Deprecated schema v1-v3 76-byte binary resource-limits configuration
+: snapshot; superseded in schema v4+ by direct Dc 1968..Dc 1969
+: resource limits descriptions. (Dc 1947).
 : @dc l8590042317
 pub dcVal/dcEffectiveResourceLimitsConfig
     structNew dcVal: u64:1116059 u64:0 }.
 
-: Initial Dc mixed-mode input payload supplied to the execution
-: session at entry. (Dc 1948).
+: Deprecated schema v1-v3 double-serialized DcMixed initial input byte
+: buffer; superseded in schema v4+ by Dc 1987. (Dc 1948).
 : @dc l8590042318
 pub dcVal/dcExecutionSessionInitialInput
     structNew dcVal: u64:1116060 u64:0 }.
 
-: Ordered host response supplied when document execution interrupted
-: back to the host. (Dc 1949).
+: Deprecated schema v1-v3 closed host interruption response wrapper;
+: superseded in schema v4+ by open Dc 1980..Dc 1981 recorded session
+: event containers. (Dc 1949).
 : @dc l8590042319
 pub dcVal/dcRecordedHostInterruptionResponse
     structNew dcVal: u64:1116061 u64:0 }.
 
-: Response payload written by the host to the guest mailbox to resume
-: an interrupted capability request. (Dc 1950).
+: Deprecated schema v1-v3 double-serialized DcMixed capability
+: response byte buffer; superseded in schema v4+ by Dc 1988. (Dc
+: 1950).
 : @dc l8590042320
 pub dcVal/dcHostCapabilityResponse
     structNew dcVal: u64:1116062 u64:0 }.
@@ -3730,9 +3732,9 @@ pub dcVal/dcHostComputeQuotaGrant
 pub dcVal/dcHostInterruptionTermination
     structNew dcVal: u64:1116064 u64:0 }.
 
-: Asynchronous or external host step-budget interruption delivered
-: after a completed logical step count, encoded as a Dc 514..Dc 515
-: pair of (completed_logical_steps, decision). (Dc 1953).
+: Deprecated schema v1-v3 external host step-budget interruption
+: tuple; superseded in schema v4+ by Dc 1982 and Dc 1954..Dc 1956
+: inside Dc 1980..Dc 1981. (Dc 1953).
 : @dc l8590042323
 pub dcVal/dcExternalHostStepInterruption
     structNew dcVal: u64:1116065 u64:0 }.
@@ -3810,6 +3812,154 @@ pub dcVal/dcEm3ModulePath structNew dcVal: u64:1116075 u64:0 }.
 : @dc l8590064728
 pub dcVal/dcPreviousSectionDigest
     structNew dcVal: u64:1116076 u64:0 }.
+
+: Opens a self-delimited, extensible graph and environment revision
+: pin description containing one or more semantic pin clauses. (Dc
+: 1965).
+: @dc l8590071101
+pub dcVal/dcBeginPinDescription structNew dcVal: u64:1116077 u64:0 }.
+
+: Terminates a pin description opened by Dc 1965. (Dc 1966).
+: @dc l8590071102
+pub dcVal/dcEndPinDescription structNew dcVal: u64:1116078 u64:0 }.
+
+: Monotonic global-graph watermark pin clause specifying the highest
+: global-graph node ID visible when evaluating a pinned document or
+: expression. (Dc 1967).
+: @dc l8590071103
+pub dcVal/dcMostRecentGlobalGraphNodeId
+    structNew dcVal: u64:1116079 u64:0 }.
+
+: Opens an extensible semantic resource-limits configuration record
+: shared across execution-kernel quota validation, graph quota
+: configuration nodes, and session replay logs. (Dc 1968).
+: @dc l8590071104
+pub dcVal/dcBeginResourceLimitsDescription
+    structNew dcVal: u64:1116080 u64:0 }.
+
+: Terminates a resource limits description opened by Dc 1968. (Dc
+: 1969).
+: @dc l8590071105
+pub dcVal/dcEndResourceLimitsDescription
+    structNew dcVal: u64:1116081 u64:0 }.
+
+: Version of the deterministic instruction and memory accounting rules
+: governing a resource limits description. (Dc 1970).
+: @dc l8590071106
+pub dcVal/dcResourceAccountingRuleVersion
+    structNew dcVal: u64:1116082 u64:0 }.
+
+: Per-step portable compute-quota ceiling in a resource limits
+: description (or Dc 316 when unbounded). (Dc 1971).
+: @dc l8590071107
+pub dcVal/dcMaxComputeQuotaPerStep
+    structNew dcVal: u64:1116083 u64:0 }.
+
+: Deterministic guest-visible 64 KiB linear-memory page ceiling in a
+: resource limits description (or Dc 316 when unbounded). (Dc 1972).
+: @dc l8590071108
+pub dcVal/dcMaxLogicalLinearMemoryPages
+    structNew dcVal: u64:1116084 u64:0 }.
+
+: Host physical 64 KiB linear-memory watchdog page ceiling in a
+: resource limits description (or Dc 316 when unbounded). (Dc 1973).
+: @dc l8590071109
+pub dcVal/dcMaxPhysicalLinearMemoryPages
+    structNew dcVal: u64:1116085 u64:0 }.
+
+: Deterministic guest-visible WebAssembly table element ceiling in a
+: resource limits description (or Dc 316 when unbounded). (Dc 1974).
+: @dc l8590071110
+pub dcVal/dcMaxLogicalTableElements
+    structNew dcVal: u64:1116086 u64:0 }.
+
+: Host physical WebAssembly table element watchdog ceiling in a
+: resource limits description (or Dc 316 when unbounded). (Dc 1975).
+: @dc l8590071111
+pub dcVal/dcMaxPhysicalTableElements
+    structNew dcVal: u64:1116087 u64:0 }.
+
+: Maximum output payload bytes emitted by a single execution step in a
+: resource limits description (or Dc 316 when unbounded). (Dc 1976).
+: @dc l8590071112
+pub dcVal/dcMaxStepOutputBytes structNew dcVal: u64:1116088 u64:0 }.
+
+: Maximum cumulative output payload bytes across an execution session
+: in a resource limits description (or Dc 316 when unbounded). (Dc
+: 1977).
+: @dc l8590071113
+pub dcVal/dcMaxSessionOutputBytes
+    structNew dcVal: u64:1116089 u64:0 }.
+
+: Maximum byte length of a single capability request or response
+: payload in a resource limits description (or Dc 316 when unbounded).
+: (Dc 1978).
+: @dc l8590071114
+pub dcVal/dcMaxCapabilityPayloadBytes
+    structNew dcVal: u64:1116090 u64:0 }.
+
+: Maximum byte budget retained in an execution trace in a resource
+: limits description (or Dc 316 when unbounded). (Dc 1979).
+: @dc l8590071115
+pub dcVal/dcMaxExecutionTraceBytes
+    structNew dcVal: u64:1116091 u64:0 }.
+
+: Opens one extensible critical chronological event record inside a Dc
+: 1943..Dc 1944 session replay description. (Dc 1980).
+: @dc l8590071116
+pub dcVal/dcBeginRecordedSessionEvent
+    structNew dcVal: u64:1116092 u64:0 }.
+
+: Terminates a recorded session event opened by Dc 1980. (Dc 1981).
+: @dc l8590071117
+pub dcVal/dcEndRecordedSessionEvent
+    structNew dcVal: u64:1116093 u64:0 }.
+
+: Number of completed logical session steps prior to an asynchronous
+: host interruption or push event. (Dc 1982).
+: @dc l8590071118
+pub dcVal/dcCompletedLogicalStepCount
+    structNew dcVal: u64:1116094 u64:0 }.
+
+: Metered intra-step checkpoint ordinal at which an asynchronous event
+: preempts execution, or Dc 316 for step-boundary delivery. (Dc 1983).
+: @dc l8590071119
+pub dcVal/dcOperationCheckpointOrdinal
+    structNew dcVal: u64:1116095 u64:0 }.
+
+: Unsolicited host-to-guest push event document supplied to an
+: execution session, framed as a single-level quoted [string]. (Dc
+: 1984).
+: @dc l8590071120
+pub dcVal/dcHostAsynchronousPushEvent
+    structNew dcVal: u64:1116096 u64:0 }.
+
+: Opens an extensible ancillary observation record containing strictly
+: non-input guest-to-host output snapshots, copied frame buffers, or
+: debug trace records. (Dc 1985).
+: @dc l8590071121
+pub dcVal/dcBeginRecordedSessionObservation
+    structNew dcVal: u64:1116097 u64:0 }.
+
+: Terminates a recorded session observation opened by Dc 1985. (Dc
+: 1986).
+: @dc l8590071122
+pub dcVal/dcEndRecordedSessionObservation
+    structNew dcVal: u64:1116098 u64:0 }.
+
+: Initial Dc mixed-mode input document supplied to an execution
+: session at entry, framed as a single-level quoted [string]. (Dc
+: 1987).
+: @dc l8590071123
+pub dcVal/dcExecutionSessionInitialInputDocument
+    structNew dcVal: u64:1116099 u64:0 }.
+
+: Host capability response Dc mixed-mode document supplied to resume a
+: guest capability yield, framed as a single-level quoted [string].
+: (Dc 1988).
+: @dc l8590071124
+pub dcVal/dcHostCapabilityResponseDocument
+    structNew dcVal: u64:1116100 u64:0 }.
 
 : Begins a tokenized module containing an optional namespace
 : declaration, zero or more use imports, and zero or more top-level

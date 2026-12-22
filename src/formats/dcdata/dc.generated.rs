@@ -452,19 +452,19 @@ pub const DC_END_DOCUMENT_REPLAY_SESSION: DcChar = DcChar::from_short(1944);
 pub const DC_EXECUTION_REPLAY_SCHEMA_VERSION: DcChar = DcChar::from_short(1945);
 /// Graph pin active for the outermost Dc 1936 execution kernel layer when the session ran (or Dc 316 when unpinned). (Dc 1946).
 pub const DC_EXECUTION_KERNEL_PIN: DcChar = DcChar::from_short(1946);
-/// Canonical binary resource-limits configuration snapshot active at session start so quota and memory interruption boundaries match on replay. (Dc 1947).
+/// Deprecated schema v1-v3 76-byte binary resource-limits configuration snapshot; superseded in schema v4+ by direct Dc 1968..Dc 1969 resource limits descriptions. (Dc 1947).
 pub const DC_EFFECTIVE_RESOURCE_LIMITS_CONFIG: DcChar = DcChar::from_short(1947);
-/// Initial Dc mixed-mode input payload supplied to the execution session at entry. (Dc 1948).
+/// Deprecated schema v1-v3 double-serialized DcMixed initial input byte buffer; superseded in schema v4+ by Dc 1987. (Dc 1948).
 pub const DC_EXECUTION_SESSION_INITIAL_INPUT: DcChar = DcChar::from_short(1948);
-/// Ordered host response supplied when document execution interrupted back to the host. (Dc 1949).
+/// Deprecated schema v1-v3 closed host interruption response wrapper; superseded in schema v4+ by open Dc 1980..Dc 1981 recorded session event containers. (Dc 1949).
 pub const DC_RECORDED_HOST_INTERRUPTION_RESPONSE: DcChar = DcChar::from_short(1949);
-/// Response payload written by the host to the guest mailbox to resume an interrupted capability request. (Dc 1950).
+/// Deprecated schema v1-v3 double-serialized DcMixed capability response byte buffer; superseded in schema v4+ by Dc 1988. (Dc 1950).
 pub const DC_HOST_CAPABILITY_RESPONSE: DcChar = DcChar::from_short(1950);
 /// Additional logical compute-quota units granted by the host to resume execution after a compute-quota exhaustion interruption. (Dc 1951).
 pub const DC_HOST_COMPUTE_QUOTA_GRANT: DcChar = DcChar::from_short(1951);
 /// Host decision terminating execution at a guest capability or resource interruption rather than resuming the guest. (Dc 1952).
 pub const DC_HOST_INTERRUPTION_TERMINATION: DcChar = DcChar::from_short(1952);
-/// Asynchronous or external host step-budget interruption delivered after a completed logical step count, encoded as a Dc 514..Dc 515 pair of (completed_logical_steps, decision). (Dc 1953).
+/// Deprecated schema v1-v3 external host step-budget interruption tuple; superseded in schema v4+ by Dc 1982 and Dc 1954..Dc 1956 inside Dc 1980..Dc 1981. (Dc 1953).
 pub const DC_EXTERNAL_HOST_STEP_INTERRUPTION: DcChar = DcChar::from_short(1953);
 /// Host or supervisor decision authorizing an interrupted operation to proceed. (Dc 1954).
 pub const DC_CAPABILITY_DECISION_ALLOW: DcChar = DcChar::from_short(1954);
@@ -488,6 +488,54 @@ pub const DC_EM3_MODULE_NAME: DcChar = DcChar::from_short(1962);
 pub const DC_EM3_MODULE_PATH: DcChar = DcChar::from_short(1963);
 /// Cryptographic digest of the preceding checksummed document section in an ordered chain of sections, covered by the enclosing section's digest. (Dc 1964).
 pub const DC_PREVIOUS_SECTION_DIGEST: DcChar = DcChar::from_short(1964);
+/// Opens a self-delimited, extensible graph and environment revision pin description containing one or more semantic pin clauses. (Dc 1965).
+pub const DC_BEGIN_PIN_DESCRIPTION: DcChar = DcChar::from_short(1965);
+/// Terminates a pin description opened by Dc 1965. (Dc 1966).
+pub const DC_END_PIN_DESCRIPTION: DcChar = DcChar::from_short(1966);
+/// Monotonic global-graph watermark pin clause specifying the highest global-graph node ID visible when evaluating a pinned document or expression. (Dc 1967).
+pub const DC_MOST_RECENT_GLOBAL_GRAPH_NODE_ID: DcChar = DcChar::from_short(1967);
+/// Opens an extensible semantic resource-limits configuration record shared across execution-kernel quota validation, graph quota configuration nodes, and session replay logs. (Dc 1968).
+pub const DC_BEGIN_RESOURCE_LIMITS_DESCRIPTION: DcChar = DcChar::from_short(1968);
+/// Terminates a resource limits description opened by Dc 1968. (Dc 1969).
+pub const DC_END_RESOURCE_LIMITS_DESCRIPTION: DcChar = DcChar::from_short(1969);
+/// Version of the deterministic instruction and memory accounting rules governing a resource limits description. (Dc 1970).
+pub const DC_RESOURCE_ACCOUNTING_RULE_VERSION: DcChar = DcChar::from_short(1970);
+/// Per-step portable compute-quota ceiling in a resource limits description (or Dc 316 when unbounded). (Dc 1971).
+pub const DC_MAX_COMPUTE_QUOTA_PER_STEP: DcChar = DcChar::from_short(1971);
+/// Deterministic guest-visible 64 KiB linear-memory page ceiling in a resource limits description (or Dc 316 when unbounded). (Dc 1972).
+pub const DC_MAX_LOGICAL_LINEAR_MEMORY_PAGES: DcChar = DcChar::from_short(1972);
+/// Host physical 64 KiB linear-memory watchdog page ceiling in a resource limits description (or Dc 316 when unbounded). (Dc 1973).
+pub const DC_MAX_PHYSICAL_LINEAR_MEMORY_PAGES: DcChar = DcChar::from_short(1973);
+/// Deterministic guest-visible WebAssembly table element ceiling in a resource limits description (or Dc 316 when unbounded). (Dc 1974).
+pub const DC_MAX_LOGICAL_TABLE_ELEMENTS: DcChar = DcChar::from_short(1974);
+/// Host physical WebAssembly table element watchdog ceiling in a resource limits description (or Dc 316 when unbounded). (Dc 1975).
+pub const DC_MAX_PHYSICAL_TABLE_ELEMENTS: DcChar = DcChar::from_short(1975);
+/// Maximum output payload bytes emitted by a single execution step in a resource limits description (or Dc 316 when unbounded). (Dc 1976).
+pub const DC_MAX_STEP_OUTPUT_BYTES: DcChar = DcChar::from_short(1976);
+/// Maximum cumulative output payload bytes across an execution session in a resource limits description (or Dc 316 when unbounded). (Dc 1977).
+pub const DC_MAX_SESSION_OUTPUT_BYTES: DcChar = DcChar::from_short(1977);
+/// Maximum byte length of a single capability request or response payload in a resource limits description (or Dc 316 when unbounded). (Dc 1978).
+pub const DC_MAX_CAPABILITY_PAYLOAD_BYTES: DcChar = DcChar::from_short(1978);
+/// Maximum byte budget retained in an execution trace in a resource limits description (or Dc 316 when unbounded). (Dc 1979).
+pub const DC_MAX_EXECUTION_TRACE_BYTES: DcChar = DcChar::from_short(1979);
+/// Opens one extensible critical chronological event record inside a Dc 1943..Dc 1944 session replay description. (Dc 1980).
+pub const DC_BEGIN_RECORDED_SESSION_EVENT: DcChar = DcChar::from_short(1980);
+/// Terminates a recorded session event opened by Dc 1980. (Dc 1981).
+pub const DC_END_RECORDED_SESSION_EVENT: DcChar = DcChar::from_short(1981);
+/// Number of completed logical session steps prior to an asynchronous host interruption or push event. (Dc 1982).
+pub const DC_COMPLETED_LOGICAL_STEP_COUNT: DcChar = DcChar::from_short(1982);
+/// Metered intra-step checkpoint ordinal at which an asynchronous event preempts execution, or Dc 316 for step-boundary delivery. (Dc 1983).
+pub const DC_OPERATION_CHECKPOINT_ORDINAL: DcChar = DcChar::from_short(1983);
+/// Unsolicited host-to-guest push event document supplied to an execution session, framed as a single-level quoted [string]. (Dc 1984).
+pub const DC_HOST_ASYNCHRONOUS_PUSH_EVENT: DcChar = DcChar::from_short(1984);
+/// Opens an extensible ancillary observation record containing strictly non-input guest-to-host output snapshots, copied frame buffers, or debug trace records. (Dc 1985).
+pub const DC_BEGIN_RECORDED_SESSION_OBSERVATION: DcChar = DcChar::from_short(1985);
+/// Terminates a recorded session observation opened by Dc 1985. (Dc 1986).
+pub const DC_END_RECORDED_SESSION_OBSERVATION: DcChar = DcChar::from_short(1986);
+/// Initial Dc mixed-mode input document supplied to an execution session at entry, framed as a single-level quoted [string]. (Dc 1987).
+pub const DC_EXECUTION_SESSION_INITIAL_INPUT_DOCUMENT: DcChar = DcChar::from_short(1987);
+/// Host capability response Dc mixed-mode document supplied to resume a guest capability yield, framed as a single-level quoted [string]. (Dc 1988).
+pub const DC_HOST_CAPABILITY_RESPONSE_DOCUMENT: DcChar = DcChar::from_short(1988);
 /// Begins a tokenized module containing an optional namespace declaration, zero or more use imports, and zero or more top-level items. (Dc 2192).
 pub const DC_BEGIN_MODULE: DcChar = DcChar::from_short(2192);
 /// Terminates a module begun by Dc 2192. (Dc 2193).

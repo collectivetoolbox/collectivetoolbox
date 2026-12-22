@@ -454,19 +454,19 @@ pub enum DcRole {
     ExecutionReplaySchemaVersion,
     /// Graph pin active for the outermost Dc 1936 execution kernel layer when the session ran (or Dc 316 when unpinned). (`1946`).
     ExecutionKernelPin,
-    /// Canonical binary resource-limits configuration snapshot active at session start so quota and memory interruption boundaries match on replay. (`1947`).
+    /// Deprecated schema v1-v3 76-byte binary resource-limits configuration snapshot; superseded in schema v4+ by direct Dc 1968..Dc 1969 resource limits descriptions. (`1947`).
     EffectiveResourceLimitsConfig,
-    /// Initial Dc mixed-mode input payload supplied to the execution session at entry. (`1948`).
+    /// Deprecated schema v1-v3 double-serialized DcMixed initial input byte buffer; superseded in schema v4+ by Dc 1987. (`1948`).
     ExecutionSessionInitialInput,
-    /// Ordered host response supplied when document execution interrupted back to the host. (`1949`).
+    /// Deprecated schema v1-v3 closed host interruption response wrapper; superseded in schema v4+ by open Dc 1980..Dc 1981 recorded session event containers. (`1949`).
     RecordedHostInterruptionResponse,
-    /// Response payload written by the host to the guest mailbox to resume an interrupted capability request. (`1950`).
+    /// Deprecated schema v1-v3 double-serialized DcMixed capability response byte buffer; superseded in schema v4+ by Dc 1988. (`1950`).
     HostCapabilityResponse,
     /// Additional logical compute-quota units granted by the host to resume execution after a compute-quota exhaustion interruption. (`1951`).
     HostComputeQuotaGrant,
     /// Host decision terminating execution at a guest capability or resource interruption rather than resuming the guest. (`1952`).
     HostInterruptionTermination,
-    /// Asynchronous or external host step-budget interruption delivered after a completed logical step count, encoded as a Dc 514..Dc 515 pair of (completed_logical_steps, decision). (`1953`).
+    /// Deprecated schema v1-v3 external host step-budget interruption tuple; superseded in schema v4+ by Dc 1982 and Dc 1954..Dc 1956 inside Dc 1980..Dc 1981. (`1953`).
     ExternalHostStepInterruption,
     /// Host or supervisor decision authorizing an interrupted operation to proceed. (`1954`).
     CapabilityDecisionAllow,
@@ -490,6 +490,54 @@ pub enum DcRole {
     Em3ModulePath,
     /// Cryptographic digest of the preceding checksummed document section in an ordered chain of sections, covered by the enclosing section's digest. (`1964`).
     PreviousSectionDigest,
+    /// Opens a self-delimited, extensible graph and environment revision pin description containing one or more semantic pin clauses. (`1965`).
+    BeginPinDescription,
+    /// Terminates a pin description opened by Dc 1965. (`1966`).
+    EndPinDescription,
+    /// Monotonic global-graph watermark pin clause specifying the highest global-graph node ID visible when evaluating a pinned document or expression. (`1967`).
+    MostRecentGlobalGraphNodeId,
+    /// Opens an extensible semantic resource-limits configuration record shared across execution-kernel quota validation, graph quota configuration nodes, and session replay logs. (`1968`).
+    BeginResourceLimitsDescription,
+    /// Terminates a resource limits description opened by Dc 1968. (`1969`).
+    EndResourceLimitsDescription,
+    /// Version of the deterministic instruction and memory accounting rules governing a resource limits description. (`1970`).
+    ResourceAccountingRuleVersion,
+    /// Per-step portable compute-quota ceiling in a resource limits description (or Dc 316 when unbounded). (`1971`).
+    MaxComputeQuotaPerStep,
+    /// Deterministic guest-visible 64 KiB linear-memory page ceiling in a resource limits description (or Dc 316 when unbounded). (`1972`).
+    MaxLogicalLinearMemoryPages,
+    /// Host physical 64 KiB linear-memory watchdog page ceiling in a resource limits description (or Dc 316 when unbounded). (`1973`).
+    MaxPhysicalLinearMemoryPages,
+    /// Deterministic guest-visible WebAssembly table element ceiling in a resource limits description (or Dc 316 when unbounded). (`1974`).
+    MaxLogicalTableElements,
+    /// Host physical WebAssembly table element watchdog ceiling in a resource limits description (or Dc 316 when unbounded). (`1975`).
+    MaxPhysicalTableElements,
+    /// Maximum output payload bytes emitted by a single execution step in a resource limits description (or Dc 316 when unbounded). (`1976`).
+    MaxStepOutputBytes,
+    /// Maximum cumulative output payload bytes across an execution session in a resource limits description (or Dc 316 when unbounded). (`1977`).
+    MaxSessionOutputBytes,
+    /// Maximum byte length of a single capability request or response payload in a resource limits description (or Dc 316 when unbounded). (`1978`).
+    MaxCapabilityPayloadBytes,
+    /// Maximum byte budget retained in an execution trace in a resource limits description (or Dc 316 when unbounded). (`1979`).
+    MaxExecutionTraceBytes,
+    /// Opens one extensible critical chronological event record inside a Dc 1943..Dc 1944 session replay description. (`1980`).
+    BeginRecordedSessionEvent,
+    /// Terminates a recorded session event opened by Dc 1980. (`1981`).
+    EndRecordedSessionEvent,
+    /// Number of completed logical session steps prior to an asynchronous host interruption or push event. (`1982`).
+    CompletedLogicalStepCount,
+    /// Metered intra-step checkpoint ordinal at which an asynchronous event preempts execution, or Dc 316 for step-boundary delivery. (`1983`).
+    OperationCheckpointOrdinal,
+    /// Unsolicited host-to-guest push event document supplied to an execution session, framed as a single-level quoted [string]. (`1984`).
+    HostAsynchronousPushEvent,
+    /// Opens an extensible ancillary observation record containing strictly non-input guest-to-host output snapshots, copied frame buffers, or debug trace records. (`1985`).
+    BeginRecordedSessionObservation,
+    /// Terminates a recorded session observation opened by Dc 1985. (`1986`).
+    EndRecordedSessionObservation,
+    /// Initial Dc mixed-mode input document supplied to an execution session at entry, framed as a single-level quoted [string]. (`1987`).
+    ExecutionSessionInitialInputDocument,
+    /// Host capability response Dc mixed-mode document supplied to resume a guest capability yield, framed as a single-level quoted [string]. (`1988`).
+    HostCapabilityResponseDocument,
     /// Begins a tokenized module containing an optional namespace declaration, zero or more use imports, and zero or more top-level items. (`2192`).
     BeginModule,
     /// Terminates a module begun by Dc 2192. (`2193`).
@@ -1038,6 +1086,30 @@ match self {
             Self::Em3ModuleName => Some(1962),
             Self::Em3ModulePath => Some(1963),
             Self::PreviousSectionDigest => Some(1964),
+            Self::BeginPinDescription => Some(1965),
+            Self::EndPinDescription => Some(1966),
+            Self::MostRecentGlobalGraphNodeId => Some(1967),
+            Self::BeginResourceLimitsDescription => Some(1968),
+            Self::EndResourceLimitsDescription => Some(1969),
+            Self::ResourceAccountingRuleVersion => Some(1970),
+            Self::MaxComputeQuotaPerStep => Some(1971),
+            Self::MaxLogicalLinearMemoryPages => Some(1972),
+            Self::MaxPhysicalLinearMemoryPages => Some(1973),
+            Self::MaxLogicalTableElements => Some(1974),
+            Self::MaxPhysicalTableElements => Some(1975),
+            Self::MaxStepOutputBytes => Some(1976),
+            Self::MaxSessionOutputBytes => Some(1977),
+            Self::MaxCapabilityPayloadBytes => Some(1978),
+            Self::MaxExecutionTraceBytes => Some(1979),
+            Self::BeginRecordedSessionEvent => Some(1980),
+            Self::EndRecordedSessionEvent => Some(1981),
+            Self::CompletedLogicalStepCount => Some(1982),
+            Self::OperationCheckpointOrdinal => Some(1983),
+            Self::HostAsynchronousPushEvent => Some(1984),
+            Self::BeginRecordedSessionObservation => Some(1985),
+            Self::EndRecordedSessionObservation => Some(1986),
+            Self::ExecutionSessionInitialInputDocument => Some(1987),
+            Self::HostCapabilityResponseDocument => Some(1988),
             Self::BeginModule => Some(2192),
             Self::EndModule => Some(2193),
             Self::NamespaceDecl => Some(2194),
@@ -1433,6 +1505,30 @@ match self {
             Self::Em3ModuleName => short == Some(1962),
             Self::Em3ModulePath => short == Some(1963),
             Self::PreviousSectionDigest => short == Some(1964),
+            Self::BeginPinDescription => short == Some(1965),
+            Self::EndPinDescription => short == Some(1966),
+            Self::MostRecentGlobalGraphNodeId => short == Some(1967),
+            Self::BeginResourceLimitsDescription => short == Some(1968),
+            Self::EndResourceLimitsDescription => short == Some(1969),
+            Self::ResourceAccountingRuleVersion => short == Some(1970),
+            Self::MaxComputeQuotaPerStep => short == Some(1971),
+            Self::MaxLogicalLinearMemoryPages => short == Some(1972),
+            Self::MaxPhysicalLinearMemoryPages => short == Some(1973),
+            Self::MaxLogicalTableElements => short == Some(1974),
+            Self::MaxPhysicalTableElements => short == Some(1975),
+            Self::MaxStepOutputBytes => short == Some(1976),
+            Self::MaxSessionOutputBytes => short == Some(1977),
+            Self::MaxCapabilityPayloadBytes => short == Some(1978),
+            Self::MaxExecutionTraceBytes => short == Some(1979),
+            Self::BeginRecordedSessionEvent => short == Some(1980),
+            Self::EndRecordedSessionEvent => short == Some(1981),
+            Self::CompletedLogicalStepCount => short == Some(1982),
+            Self::OperationCheckpointOrdinal => short == Some(1983),
+            Self::HostAsynchronousPushEvent => short == Some(1984),
+            Self::BeginRecordedSessionObservation => short == Some(1985),
+            Self::EndRecordedSessionObservation => short == Some(1986),
+            Self::ExecutionSessionInitialInputDocument => short == Some(1987),
+            Self::HostCapabilityResponseDocument => short == Some(1988),
             Self::BeginModule => short == Some(2192),
             Self::EndModule => short == Some(2193),
             Self::NamespaceDecl => short == Some(2194),
