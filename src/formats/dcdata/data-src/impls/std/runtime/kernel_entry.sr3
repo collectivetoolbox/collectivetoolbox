@@ -136,6 +136,7 @@ v/capCallRes/invokePinnedDcsRoutine capClient/outerCliIn u128/effPin
 : begins with a `Dc 1965..Dc 1966` header pin, rewrites that leading
 : header to standalone `Dc 641 l<pin>` so frozen pre-cutover nested
 : routines understand the header pin.
+: @dc l8590071794
 v/tup: capClient l/dc }/adaptLeadingPinForPinnedRoutine
         capClient/pCliIn l/dc/docToks
     immu u64/p0 skipAllComments /docToks u64:0.
@@ -429,6 +430,7 @@ pub v/dcs/compileDocumentWithNestedKernel dcs/doc
 
 : Skips leading `DcTF` comment frames in raw `DcMixed3` byte buffer `bs`
 : and decodes the first non-comment head token (`dc:0` if empty/invalid).
+: @dc l8590071795
 v/dc/peekFirstNonCommentDcmmToken l/u8/bs
     immu u64/n len /bs.
     let u64/p u64:0.
@@ -488,6 +490,7 @@ pub v/dcs/kernelEntryDcs dcs/input
 : `DcMM` (`DcMixed3`, `l/u8 -> l/u8`) routine: preserves `0x80`/`0x82`/
 : `0x83` direct binary sections at 1.0x size across replay normalization
 : and validates semantic `Dc 1968`..`Dc 1969` resource limits.
+: @dc l8590071796
 pub v/l/u8/kernelEntryDcmm l/u8/input
     if eq len /input } u64:0
         return encodeDcStream defaultSemanticLimitsTokens.

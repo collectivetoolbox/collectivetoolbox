@@ -85,7 +85,7 @@ use std/formats/transformations/dc_to_stager3_prim:
     docBinding docValStepRes docStreamRes docTokMatchesRole
     lookupDocBinding pruneDocEnv scanFramedValueEnd evalDocBoundRefAt
     checkStreamExprRole docStreamFail evalDocEscapeStepAt
-    snapshotDefinesDc1965
+    snapshotDefinesDc1965 tryCompileBodyViaConverterChain
 
     rejectUnmatchedScopeCloser buildStaticOutputStageR3Module
     delegatePinnedOrBootDc2608
@@ -1202,6 +1202,7 @@ v/docStreamRes/evalStreamLangSayAt capClient/cli l/dc/tokens dc/tok
 : Evaluates a single pin clause node-ID operand at `p1` (after `Dc 641`
 : or `Dc 1967`), supporting direct/escaped/quoted `[atom_dc]` tokens as
 : well as `Dc 616` / computed value expressions.
+: @dc l8590071791
 v/tup: capClient b u128 u64 l/dc }/evalPinClauseOperandAt
         capClient/cliIn l/dc/tokens u64/p1 l/docBinding/env
     let capClient/cli /cliIn.
@@ -1337,10 +1338,10 @@ v/tup: capClient b u128 u64 l/dc }/evalPinDescriptionAt
                             errRecord
                                 b"Dc 641 pin exceeds Dc 1967 pin"
                         }.
-                immu u128/effId if /hasSys } /sysId /globId.
+                immu u128/effId if /hasSys /sysId /globId.
                 return
                     tupNew:
-                        /cli true /effId wrapAdd /cur u64:1 l/dc: }
+                        /cli true /effId wrapAdd /cur u64:1 } l/dc: }
                     }.
             immu capBoolRes/c641
                 docTokMatchesRole /cli
@@ -1860,116 +1861,14 @@ v/capCallRes/compileStrippedBodyToWasm capClient/cliIn l/dc/body
             compileStageL3TokensToWasm /cli /body /pool.
         return field /wRes u32:0.
     if not listContainsU128 /srcEqIds u128FromDc /dcBeginStagerModule
-        let b/canHaveDirect false.
-        foreach u128/eqId: /srcEqIds
-            if ge /eqId /u128ShortBase } set /canHaveDirect true.
-        if /canHaveDirect
-            immu convListRes/dirWasm
-                findDirectOneHopConverter /cli
-                    /srcEqIds
-                    /dcBeginWasmProgram.
-            set /cli field /dirWasm cli:.
-            if not field /dirWasm ok:
-                return
-                    structNew capCallRes:
-                        cli: /cli
-                        ok: false
-                        payload: field /dirWasm errTokens:
-                    }.
-            let l/convStep/wChain field /dirWasm steps:.
-            if eq len /wChain } u64:0
-                immu convListRes/allSteps
-                    listAllActiveConverterSteps /cli.
-                set /cli field /allSteps cli:.
-                if not field /allSteps ok:
-                    return
-                        structNew capCallRes:
-                            cli: /cli
-                            ok: false
-                            payload: field /allSteps errTokens:
-                        }.
-                set /pool field /allSteps steps:.
-                immu convListRes/chRes
-                    findShortestConverterChain /cli
-                        /pool
-                        /srcEqIds
-                        /dcBeginWasmProgram.
-                set /cli field /chRes cli:.
-                if not field /chRes ok:
-                    return
-                        structNew capCallRes:
-                            cli: /cli
-                            ok: false
-                            payload: field /chRes errTokens:
-                        }.
-                set /wChain field /chRes steps:.
-            if gt len /wChain } u64:0
-                immu capCallRes/cExec
-                    execConverterChain /cli /body /wChain /pool.
-                set /cli field /cExec cli:.
-                if not field /cExec ok: } } return /cExec.
-                immu l/dc/cToks field /cExec payload:.
-                immu u64/cn len /cToks.
-                immu b/validW
-                    or
-                        and
-                            ge /cn u64:2
-                            and
-                                eq
-                                    dcAtOr /cToks u64:0 dc:0
-                                    /dcBeginWasmProgram
-                                eq
-                                    dcAtOr /cToks
-                                        wrapSub /cn u64:1
-                                        dc:0
-                                    /dcEndWasmProgram
-                        isRoutineNamedConstruct /cToks.
-                if not /validW
-                    return
-                        structNew capCallRes:
-                            cli: /cli
-                            ok: false
-                            payload:
-                                errRecord
-                                    concat
-                                        b"Converter chain did not e"
-                                        b"mit a valid Dc-WASM program"
-                        }.
-                return expandWasmTokens /cli /cToks.
-            immu convListRes/chSr3
-                findShortestConverterChain /cli
-                    /pool
-                    /srcEqIds
-                    /dcBeginStagerModule.
-            set /cli field /chSr3 cli:.
-            if not field /chSr3 ok:
-                return
-                    structNew capCallRes:
-                        cli: /cli
-                        ok: false
-                        payload: field /chSr3 errTokens:
-                    }.
-            if gt len field /chSr3 steps: } } u64:0
-                immu capCallRes/sr3Exec
-                    execConverterChain /cli
-                        /body
-                        field /chSr3 steps:
-                        /pool.
-                set /cli field /sr3Exec cli:.
-                if not field /sr3Exec ok: } } return /sr3Exec.
-                immu tup: capCallRes l/convStep }/slStep
-                    lowerStageR3TokensToStageL3 /cli
-                        field /sr3Exec payload:
-                        /pool.
-                immu capCallRes/slRes field /slStep u32:0.
-                set /pool field /slStep u32:1.
-                set /cli field /slRes cli:.
-                if not field /slRes ok: } } return /slRes.
-                immu tup: capCallRes l/convStep }/wStep
-                    compileStageL3TokensToWasm /cli
-                        field /slRes payload:
-                        /pool.
-                return field /wStep u32:0.
+        immu tup: b capCallRes l/convStep }/viaCh
+            tryCompileBodyViaConverterChain /cli
+                /body
+                /srcEqIds
+                /pool.
+        if field /viaCh u32:0 } return field /viaCh u32:1.
+        set /cli field field /viaCh u32:1 } cli:.
+        set /pool field /viaCh u32:2.
         immu docStreamRes/docEval
             evalDeclarativeDocRange /cli
                 /body

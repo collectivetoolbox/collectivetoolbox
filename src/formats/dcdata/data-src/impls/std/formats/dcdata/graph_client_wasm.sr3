@@ -1497,7 +1497,7 @@ pub v/capCallRes/stripConvertTargetPin capClient/cliIn l/dc/rawTarget
     let buf/dc/pinCheck bufNew dc: len /pinScanBody.
     bufPush /pinCheck
         if /is1965Pin
-            /dcBeginPinDescription
+            /dcBeginPinDescription.
         else
             /dcGlobalGraphSystemBlockMostRecentNodeId.
     match slice /pinScanBody u64:1 len /pinScanBody

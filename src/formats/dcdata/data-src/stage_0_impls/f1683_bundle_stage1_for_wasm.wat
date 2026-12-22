@@ -6169,7 +6169,7 @@
       (when (i32.eqz (i32.or $has_sys $has_glob)) (return 0))
       (when (i32.and (i32.and $has_sys $has_glob) (i64.gt_u $sys_lo $glob_lo))
         (return 0))
-      (global.set $ret_i64_lo (if (result i64) $has_sys (then (get $sys_lo)) (else (get $glob_lo))))
+      (global.set $ret_i64_lo (if (result i64) $has_sys (then (local.get $sys_lo)) (else (local.get $glob_lo))))
       (return $cur))
 
     (when (i32.eq $head $DC_SYSTEM_MOST_RECENT_NODE_ID)
@@ -6178,7 +6178,7 @@
       (when (i32.eqz (call $u128_is_sys_id $ret_i64_lo $ret_i64_hi)) (return 0))
       (return $ret_i32_a))
 
-    0)
+    (i32.const 0))
 
   (func (export "step") (result i32)
     (local $in_ptr      i32)

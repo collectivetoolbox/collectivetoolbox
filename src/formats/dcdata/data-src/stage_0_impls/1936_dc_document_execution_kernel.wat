@@ -103,7 +103,7 @@
   (const $FMT_BUNDLE_STAGER_BOOT   2229908) ;; f1684
   (const $SYS_REGION_START         8589934592)
   (const $SYS_REGION_END           17179869183)
-  (const $KERNEL_ENTRY_DCMM_ID     8590058664) ;; updated to kernelEntryDcmm @dc ID on codegen
+  (const $KERNEL_ENTRY_DCMM_ID     8590071796) ;; std/runtime/kernel_entry::kernelEntryDcmm (l8590071796)
 
   (global $__heap_ptr (export "__heap_ptr") (mut i32) (i32.const 512))
   (global $ret_tok    (mut i64) (i64.const 0))

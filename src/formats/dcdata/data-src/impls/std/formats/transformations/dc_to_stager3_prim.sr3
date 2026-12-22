@@ -66,8 +66,6 @@ use std/formats/dcdata/graph_client:
     mergePinnedClientCache queryWatermark queryTriples
     expandInternedNodesInner dcIsEquiv collectEquivClass
 }.
-    dcIsEquiv collectEquivClass
-}.
 use std/formats/dcdata/graph_client_wasm:
     resolveWasmDecomp resolveStageLOrRDecomp decodeWasmDecompTokens
     expandWasmTokens execPureWasmBytesStep execPureWasmStep
@@ -658,6 +656,7 @@ pub v/tup: capClient capCallRes b }/delegatePinnedOrBootDc2608
 : Returns `(cli, ok, defines1965, errTokens)` indicating whether
 : `Dc 1965` (`Begin pin description`) exists in `cliIn`'s graph
 : snapshot.
+: @dc l8590071792
 pub v/capBoolRes/snapshotDefinesDc1965 capClient/cliIn
     immu capTripleListRes/tr
         queryTriples /cliIn
@@ -680,4 +679,159 @@ pub v/capBoolRes/snapshotDefinesDc1965 capClient/cliIn
         ok: true
         val: gt len field /tr triples: } } u64:0
         errTokens: l/dc: }
+    }.
+
+: Attempts to compile `body` (`srcEqIds`) to Dc-WASM via an active
+: in-graph converter chain (`-> WASM` or `-> StageR3 -> StageL3 ->
+: WASM`), returning `(matched, callRes, poolOut)`.
+: @dc l8590071793
+pub v/tup: b capCallRes l/convStep }/tryCompileBodyViaConverterChain
+        capClient/cliIn l/dc/body l/u128/srcEqIds l/convStep/poolIn
+    let capClient/cli /cliIn.
+    let l/convStep/pool /poolIn.
+    let b/canHaveDirect false.
+    foreach u128/eqId: /srcEqIds
+        if ge /eqId /u128ShortBase } set /canHaveDirect true.
+    if not /canHaveDirect
+        return
+            tupNew:
+                false
+                structNew capCallRes:
+                    cli: /cli
+                    ok: true
+                    payload: l/dc: }
+                }
+                /pool
+            }.
+    immu convListRes/dirWasm
+        findDirectOneHopConverter /cli /srcEqIds /dcBeginWasmProgram.
+    set /cli field /dirWasm cli:.
+    if not field /dirWasm ok:
+        return
+            tupNew:
+                true
+                structNew capCallRes:
+                    cli: /cli
+                    ok: false
+                    payload: field /dirWasm errTokens:
+                }
+                /pool
+            }.
+    let l/convStep/wChain field /dirWasm steps:.
+    if eq len /wChain } u64:0
+        immu convListRes/allSteps listAllActiveConverterSteps /cli.
+        set /cli field /allSteps cli:.
+        if not field /allSteps ok:
+            return
+                tupNew:
+                    true
+                    structNew capCallRes:
+                        cli: /cli
+                        ok: false
+                        payload: field /allSteps errTokens:
+                    }
+                    /pool
+                }.
+        set /pool field /allSteps steps:.
+        immu convListRes/chRes
+            findShortestConverterChain /cli
+                /pool
+                /srcEqIds
+                /dcBeginWasmProgram.
+        set /cli field /chRes cli:.
+        if not field /chRes ok:
+            return
+                tupNew:
+                    true
+                    structNew capCallRes:
+                        cli: /cli
+                        ok: false
+                        payload: field /chRes errTokens:
+                    }
+                    /pool
+                }.
+        set /wChain field /chRes steps:.
+    if gt len /wChain } u64:0
+        immu capCallRes/cExec
+            execConverterChain /cli /body /wChain /pool.
+        set /cli field /cExec cli:.
+        if not field /cExec ok:
+            return tupNew: true /cExec /pool }.
+        immu l/dc/cToks field /cExec payload:.
+        immu u64/cn len /cToks.
+        immu b/validW
+            or
+                and
+                    ge /cn u64:2
+                    and
+                        eq
+                            dcAtOr /cToks u64:0 dc:0
+                            /dcBeginWasmProgram
+                        eq
+                            dcAtOr /cToks wrapSub /cn u64:1 } dc:0
+                            /dcEndWasmProgram
+                isRoutineNamedConstruct /cToks.
+        if not /validW
+            return
+                tupNew:
+                    true
+                    structNew capCallRes:
+                        cli: /cli
+                        ok: false
+                        payload:
+                            errRecord
+                                concat
+                                    b"Converter chain did not e"
+                                    b"mit a valid Dc-WASM program"
+                    }
+                    /pool
+                }.
+        return tupNew: true expandWasmTokens /cli /cToks } /pool }.
+    immu convListRes/chSr3
+        findShortestConverterChain /cli
+            /pool
+            /srcEqIds
+            /dcBeginStagerModule.
+    set /cli field /chSr3 cli:.
+    if not field /chSr3 ok:
+        return
+            tupNew:
+                true
+                structNew capCallRes:
+                    cli: /cli
+                    ok: false
+                    payload: field /chSr3 errTokens:
+                }
+                /pool
+            }.
+    if gt len field /chSr3 steps: } } u64:0
+        immu capCallRes/sr3Exec
+            execConverterChain /cli
+                /body
+                field /chSr3 steps:
+                /pool.
+        set /cli field /sr3Exec cli:.
+        if not field /sr3Exec ok:
+            return tupNew: true /sr3Exec /pool }.
+        immu tup: capCallRes l/convStep }/slStep
+            lowerStageR3TokensToStageL3 /cli
+                field /sr3Exec payload:
+                /pool.
+        immu capCallRes/slRes field /slStep u32:0.
+        set /pool field /slStep u32:1.
+        set /cli field /slRes cli:.
+        if not field /slRes ok:
+            return tupNew: true /slRes /pool }.
+        immu tup: capCallRes l/convStep }/wStep
+            compileStageL3TokensToWasm /cli
+                field /slRes payload:
+                /pool.
+        return
+            tupNew:
+                true field /wStep u32:0 } field /wStep u32:1 }
+            }.
+    tupNew:
+        false
+        structNew capCallRes: cli: /cli ok: true payload: l/dc: } }
+        /pool
     }.

@@ -1231,6 +1231,7 @@ pub v/u64/skipBalancedFrame l/dc/tokens u64/pos dc/openTok dc/closeTok
 
 : Parses the `[atom_dc]` node ID operand after a pin clause tag (`Dc 641`
 : or `Dc 1967`) at `p1`.
+: @dc l8590071789
 v/optU128Step/parsePinClauseOperandAt l/dc/tokens u64/p1
     immu u64/n len /tokens.
     if ge /p1 /n
@@ -1307,6 +1308,7 @@ v/optU128Step/parsePinClauseOperandAt l/dc/tokens u64/p1
 
 : Encodes a canonical `Dc 1965..Dc 1966` `[pin_description]` pinning
 : `Dc 641` to `sysPinId`.
+: @dc l8590071790
 pub v/l/dc/encodePinDescriptionDcs u128/sysPinId
     test
         in u128:8589934592
@@ -1417,7 +1419,7 @@ pub v/optU128Step/parsePinDescriptionAt l/dc/tokens u64/pos
                                 concat
                                     b"Dc 641 System-block pin exce"
                                     b"eds Dc 1967 global-graph pin".
-                immu u128/effId if /hasSys } /sysId /globId.
+                immu u128/effId if /hasSys /sysId /globId.
                 return
                     optU128Step:some
                         structNew u128Step:

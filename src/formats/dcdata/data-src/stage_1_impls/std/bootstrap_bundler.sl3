@@ -197,7 +197,7 @@ v/tup: rawClient b l/dcVal }/extractOptionalPinPrefix rawClient/cliIn
                         errRecord
                             b"Dc 641 pin exceeds Dc 1967 pin in f1684"
                     }.
-        immu u128Val/effId if /hasSys } /sysId /globId.
+        immu u128Val/effId if /hasSys /sysId /globId.
         immu tup: rawClient b l/dcVal }/pr
             pinRawClientTo /cliIn /effId.
         if not field /pr u32:1 } } return /pr.

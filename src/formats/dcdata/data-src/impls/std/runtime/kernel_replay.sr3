@@ -626,6 +626,7 @@ v/tup: b l/u8 u64 }/readDataFrameAt l/dc/tokens u64/pos
     readBinaryBytes /tokens /p.
 
 : Zero-valued `replayHostResp` sentinel for error returns.
+: @dc l8590071803
 v/replayHostResp/emptyReplayHostResp
     structNew replayHostResp:
         kindTag: u8:0
@@ -641,6 +642,7 @@ v/replayHostResp/emptyReplayHostResp
 
 : Skips an optional `[type]` (`Dc 262 .. Dc 263`) header in `bs` at
 : `pos` -> `(ok, nextPos)`.
+: @dc l8590071804
 v/tup: b u64 }/skipOptListTypeDcmmAt l/u8/bs u64/pos
     immu tup: b b dc u64 }/nx nextDcmmTokenAt /bs /pos.
     if not field /nx u32:0 } } return tupNew: false /pos }.
@@ -649,7 +651,7 @@ v/tup: b u64 }/skipOptListTypeDcmmAt l/u8/bs u64/pos
     let u64/p field /nx u32:3.
     let u64/depth u64:1.
     let b/esc false.
-    while and lt /p len /bs } gt /depth u64:0
+    while and lt /p len /bs } } gt /depth u64:0
         immu tup: b dc u64 }/st decodeDctfOne /bs /p.
         if not field /st u32:0 } } return tupNew: false /pos }.
         immu dc/tk field /st u32:1.
@@ -668,11 +670,12 @@ v/tup: b u64 }/skipOptListTypeDcmmAt l/u8/bs u64/pos
 : Decodes a single legacy `Dc 1949` host response in `DcMixed3` bytes
 : starting at `pos` (pointing after `Dc 1949`) ->
 : `(ok, errMsg, resp, nextPos)`.
+: @dc l8590071805
 v/tup: b l/u8 replayHostResp u64 }/parseOneLegacyHostRespDcmm l/u8/bs
         u64/pos u32/schemaVer
     immu replayHostResp/zeroR emptyReplayHostResp.
     immu tup: b b dc u64 }/vb nextDcmmTokenAt /bs /pos.
-    if or not field /vb u32:0 } field /vb u32:1
+    if or not field /vb u32:0 } } field /vb u32:1
         return
             tupNew:
                 false b"Truncated Dc 1949 host response" /zeroR /pos
@@ -716,7 +719,7 @@ v/tup: b l/u8 replayHostResp u64 }/parseOneLegacyHostRespDcmm l/u8/bs
             }.
     if eq /verb /dcHostInterruptionTermination
         immu tup: b b dc u64 }/dtR nextDcmmTokenAt /bs /afterVerb.
-        if or not field /dtR u32:0 } field /dtR u32:1
+        if or not field /dtR u32:0 } } field /dtR u32:1
             return
                 tupNew:
                     false b"Truncated Dc 1952 decision" /zeroR /pos
@@ -741,7 +744,7 @@ v/tup: b l/u8 replayHostResp u64 }/parseOneLegacyHostRespDcmm l/u8/bs
             }.
     if eq /verb /dcExternalHostStepInterruption
         immu tup: b b dc u64 }/opR nextDcmmTokenAt /bs /afterVerb.
-        if or not field /opR u32:0 } field /opR u32:1
+        if or not field /opR u32:0 } } field /opR u32:1
             return
                 tupNew:
                     false b"Truncated Dc 1953 tuple" /zeroR /pos
@@ -786,7 +789,7 @@ v/tup: b l/u8 replayHostResp u64 }/parseOneLegacyHostRespDcmm l/u8/bs
                 }.
         immu tup: b b dc u64 }/dpR
             nextDcmmTokenAt /bs field /spR u32:3.
-        if or not field /dpR u32:0 } field /dpR u32:1
+        if or not field /dpR u32:0 } } field /dpR u32:1
             return
                 tupNew:
                     false b"Truncated decision in Dc 1953" /zeroR /pos
@@ -839,6 +842,7 @@ v/tup: b l/u8 replayHostResp u64 }/parseOneLegacyHostRespDcmm l/u8/bs
 : Decodes one schema v4 `Dc 1980 .. Dc 1981` recorded session event in
 : `DcMixed3` bytes starting at `pos` (pointing after `Dc 1980`) ->
 : `(ok, errMsg, resp, nextPos)`.
+: @dc l8590071806
 v/tup: b l/u8 replayHostResp u64 }/parseOneV4EventDcmmAt l/u8/bs
         u64/pos
     immu replayHostResp/zeroR emptyReplayHostResp.
@@ -857,7 +861,7 @@ v/tup: b l/u8 replayHostResp u64 }/parseOneV4EventDcmmAt l/u8/bs
     let b/closed false.
     while lt /p len /bs
         immu tup: b b dc u64 }/nx nextDcmmTokenAt /bs /p.
-        if or not field /nx u32:0 } field /nx u32:1
+        if or not field /nx u32:0 } } field /nx u32:1
             return
                 tupNew:
                     false b"Unclosed Dc 1980..1981 session event"
@@ -894,7 +898,7 @@ v/tup: b l/u8 replayHostResp u64 }/parseOneV4EventDcmmAt l/u8/bs
                         /zeroR /pos
                     }.
             immu tup: b b dc u64 }/pk nextDcmmTokenAt /bs /afterTk.
-            if or not field /pk u32:0 } field /pk u32:1
+            if or not field /pk u32:0 } } field /pk u32:1
                 return
                     tupNew:
                         false b"Truncated Dc 1983 checkpoint ordinal"
@@ -950,7 +954,7 @@ v/tup: b l/u8 replayHostResp u64 }/parseOneV4EventDcmmAt l/u8/bs
             set /p field /gr u32:2.
         elif eq /tk /dcHostInterruptionTermination
             immu tup: b b dc u64 }/dtR nextDcmmTokenAt /bs /afterTk.
-            if or not field /dtR u32:0 } field /dtR u32:1
+            if or not field /dtR u32:0 } } field /dtR u32:1
                 return
                     tupNew:
                         false b"Truncated Dc 1952 decision" /zeroR /pos
@@ -1067,10 +1071,11 @@ v/tup: b l/u8 replayHostResp u64 }/parseOneV4EventDcmmAt l/u8/bs
 : Parses a legacy (`v1`–`v3`) `Dc 1946` pin operand (`Dc 316`,
 : `Dc 1965..1966`, or bare `Dc 641 l<pin>`) at `pos` in `bs` ->
 : `(ok, errTokens, hasSys, sysId, hasGlob, globId, nextPos)`.
+: @dc l8590071807
 v/tup: b l/dc b u128 b u128 u64 }/parseLegacyKernelPinDcmmAt l/u8/bs
         u64/pos
     immu tup: b b dc u64 }/pk nextDcmmTokenAt /bs /pos.
-    if or not field /pk u32:0 } field /pk u32:1
+    if or not field /pk u32:0 } } field /pk u32:1
         return
             tupNew:
                 false
@@ -1094,7 +1099,7 @@ v/tup: b l/dc b u128 b u128 u64 }/parseLegacyKernelPinDcmmAt l/u8/bs
                 false u128:0 false u128:0 /pos
             }.
     immu tup: b b dc u64 }/idR nextDcmmTokenAt /bs /afterTk.
-    if or not field /idR u32:0 } field /idR u32:1
+    if or not field /idR u32:0 } } field /idR u32:1
         return
             tupNew:
                 false errRecord b"Missing Dc 641 pin operand"
@@ -1142,6 +1147,7 @@ v/tup: b l/dc b u128 b u128 u64 }/parseLegacyKernelPinDcmmAt l/u8/bs
 : bytes `bs` (supporting schema v4 open containers + `[string]`
 : payloads as well as legacy schema v1 `.dcmm`, v2 `DcMixed2`, and v3
 : `DcMixed3` `[data]` payloads).
+: @dc l8590071808
 pub v/replayLogParseRes/parseWasmReplayLogDcmm l/u8/bs
     immu tup: b b dc u64 }/openR nextDcmmTokenAt /bs u64:0.
     if
@@ -1175,7 +1181,7 @@ pub v/replayLogParseRes/parseWasmReplayLogDcmm l/u8/bs
                 errRecord
                     b"Unsupported Dc 1945 replay schema version".
     : Reason for fallback: validated schema version is in 1..=4.
-    immu u32/schemaVer unwrapOr conv u32: field /vr u32:1 } u32:0.
+    immu u32/schemaVer unwrapOr conv u32: field /vr u32:1 } } u32:0.
     let u64/p field /vr u32:2.
     if lt /schemaVer u32:4
         immu tup: b b dc u64 }/pinTag nextDcmmTokenAt /bs /p.
@@ -1250,7 +1256,7 @@ pub v/replayLogParseRes/parseWasmReplayLogDcmm l/u8/bs
         let buf/replayHostResp/resps bufNew replayHostResp: u64:8.
         while lt /p len /bs
             immu tup: b b dc u64 }/nx nextDcmmTokenAt /bs /p.
-            if or not field /nx u32:0 } field /nx u32:1
+            if or not field /nx u32:0 } } field /nx u32:1
                 return
                     replayLogParseRes:err
                         errRecord
@@ -1281,7 +1287,7 @@ pub v/replayLogParseRes/parseWasmReplayLogDcmm l/u8/bs
                     errRecord b"Expected closing Dc 1944 in replay log".
         immu tup: b u64 }/tail
             skipDcmmCommentsAt /bs field /clR u32:3.
-        if or not field /tail u32:0 } ne field /tail u32:1 } len /bs
+        if or not field /tail u32:0 } } ne field /tail u32:1 } len /bs
             return
                 replayLogParseRes:err
                     errRecord
@@ -1313,7 +1319,7 @@ pub v/replayLogParseRes/parseWasmReplayLogDcmm l/u8/bs
     let b/closed false.
     while lt /p len /bs
         immu tup: b b dc u64 }/nx nextDcmmTokenAt /bs /p.
-        if or not field /nx u32:0 } field /nx u32:1
+        if or not field /nx u32:0 } } field /nx u32:1
             return
                 replayLogParseRes:err
                     errRecord b"Unclosed Dc 1943..1944 v4 replay log".
@@ -1330,7 +1336,7 @@ pub v/replayLogParseRes/parseWasmReplayLogDcmm l/u8/bs
                         errRecord b"Duplicate Dc 1946 in v4 replay log".
             set /seenPin true.
             immu tup: b b dc u64 }/pk nextDcmmTokenAt /bs /afterTk.
-            if or not field /pk u32:0 } field /pk u32:1
+            if or not field /pk u32:0 } } field /pk u32:1
                 return
                     replayLogParseRes:err
                         errRecord b"Truncated Dc 1946 in v4 replay log".
@@ -1412,7 +1418,7 @@ pub v/replayLogParseRes/parseWasmReplayLogDcmm l/u8/bs
                 errRecord
                     b"Missing required Dc 1946//1968//1987 in v4 log".
     immu tup: b u64 }/tail4 skipDcmmCommentsAt /bs /p.
-    if or not field /tail4 u32:0 } ne field /tail4 u32:1 } len /bs
+    if or not field /tail4 u32:0 } } ne field /tail4 u32:1 } len /bs
         return
             replayLogParseRes:err
                 errRecord
@@ -1439,6 +1445,7 @@ pub v/replayLogParseRes/parseWasmReplayLogTokens l/dc/tokens
 : Encodes `log` as canonical schema v4 (`Dc 1945 = 4`) `DcMixed3`
 : bytes preserving embedded `0x80`/`0x82`/`0x83` binary frames at
 : `1.0x` size -> `(ok, dcmmBytes)`.
+: @dc l8590071809
 pub v/tup: b l/u8 }/encodeWasmReplayLogV4Dcmm parsedReplayLog/log
     let buf/u8/out bufNew u8: u64:256.
     bufExtend
@@ -1513,16 +1520,15 @@ pub v/tup: b l/u8 }/encodeWasmReplayLogV4Dcmm parsedReplayLog/log
                             dcFormatId /fmtU64
                             field /r numVal:.
         elif eq /kt u8:2
+            immu dc/termDc
+                if eq field /r decisionCode: } u8:1
+                    /dcCapabilityDecisionDeny.
+                else
+                    /dcCapabilityDecisionBreakOutResumeNext.
             bufExtend
                 /out
                 encodeDcStream
-                    l/dc:
-                        /dcHostInterruptionTermination
-                        if eq field /r decisionCode: } u8:1
-                            /dcCapabilityDecisionDeny.
-                        else
-                            /dcCapabilityDecisionBreakOutResumeNext.
-                    }.
+                    l/dc: /dcHostInterruptionTermination /termDc }.
         elif eq /kt u8:3
             immu u8/dcCode field /r decisionCode:.
             bufExtend
@@ -1607,6 +1613,7 @@ pub v/l/dc/encodeWasmReplayLogV3Tokens parsedReplayLog/log
     bufFreeze /out.
 
 : Encodes `log` as canonical schema v4 (`Dc 1945 = 4`) `l/dc` tokens.
+: @dc l8590071810
 pub v/l/dc/encodeWasmReplayLogV4Tokens parsedReplayLog/log
     immu tup: b l/u8 }/enc encodeWasmReplayLogV4Dcmm /log.
     if not field /enc u32:0
@@ -1640,6 +1647,7 @@ pub v/dcs/normalizeWasmReplayLogDcs dcs/doc
 : Validates and normalizes a `WasmReplayLog` (`Dc 1943`..`Dc 1944`)
 : native `DcMixed3` byte buffer into canonical schema v4 `DcMixed3`
 : bytes at `1.0x` binary payload size (or an encoded error record).
+: @dc l8590071811
 pub v/l/u8/normalizeWasmReplayLogDcmm l/u8/input
     match parseWasmReplayLogDcmm /input
         case ok parsedReplayLog/log:

@@ -549,6 +549,7 @@ pub v/tup: b l/u8 }/validateCanonicalLimitsBytes l/u8/cfgBytes
 
 : Synthesizes the canonical V3 default `Dc 1968..Dc 1969` semantic
 : resource-limits configuration tokens.
+: @dc l8590071797
 pub v/l/dc/defaultSemanticLimitsTokens
     let buf/dc/out bufNew dc: u64:64.
     bufPush /out /dcBeginResourceLimitsDescription.
@@ -577,21 +578,23 @@ pub v/l/dc/defaultSemanticLimitsTokens
 
 : Reads a non-negative `u64` `[number:Natural0]` at `pos` ->
 : `(ok, val, nextPos)`.
+: @dc l8590071798
 v/tup: b u64 u64 }/readLimitNaturalU64At l/dc/tokens u64/pos
     immu tup: b u32 b l/u8 u64 }/nr readNumberRaw /tokens /pos.
-    if or not field /nr u32:0 } field /nr u32:2
+    if or not field /nr u32:0 } } field /nr u32:2
         return tupNew: false u64:0 /pos }.
     immu tup: b u128 }/dr digitsToU128 field /nr u32:3.
     if not field /dr u32:0 } } return tupNew: false u64:0 /pos }.
     immu u128/mag field /dr u32:1.
     if gt /mag u128:18446744073709551615
         return tupNew: false u64:0 /pos }.
-    tupNew: true u128Lo /mag } field /nr u32:4 }.
+    tupNew: true u128Lo /mag } field /nr u32:4 } }.
 
 : Validates a `Dc 1968..Dc 1969` semantic resource-limits token stream
 : (failing closed on unknown/duplicate clauses, unsupported accounting
 : version, zero compute/memory ceilings, or trailing tokens) ->
 : `(ok, validatedOrErrTokens)`.
+: @dc l8590071799
 pub v/tup: b l/dc }/validateSemanticLimitsTokens l/dc/tokens
     if eq len /tokens } u64:0
         return tupNew: true defaultSemanticLimitsTokens } }.
@@ -696,6 +699,7 @@ pub v/tup: b l/dc }/validateSemanticLimitsTokens l/dc/tokens
 
 : Reads a 16-byte big-endian `u128` byte length at `pos` in `bs` ->
 : `(ok, lenU64, nextPos)` (failing if upper 96 bits != 0).
+: @dc l8590071800
 pub v/tup: b u64 u64 }/readBeU128LenAt l/u8/bs u64/pos
     immu u64/end wrapAdd /pos u64:16.
     if gt /end len /bs } } return tupNew: false u64:0 /pos }.
@@ -719,6 +723,7 @@ pub v/tup: b u64 u64 }/readBeU128LenAt l/u8/bs u64/pos
 : Inspects `bs[after203]` after an unescaped `Dc 203`: if it begins a
 : `DcMixed3` (`0x80/0x82/0x83`) or `DcMixed2` (`0/2/3`) binary frame,
 : returns `(isRawFrame, ok, payloadStart, payloadLen, frameEnd)`.
+: @dc l8590071801
 pub v/tup: b b u64 u64 u64 }/inspectRawDcmmBinaryFrameAt l/u8/bs
         u64/after203
     if ge /after203 len /bs
@@ -758,6 +763,7 @@ pub v/tup: b b u64 u64 u64 }/inspectRawDcmmBinaryFrameAt l/u8/bs
 : Converts a `DcMixed3` byte stream `bs` into a pure-DcTF `l/dc` list
 : for static document-to-WASM compilation (converting raw `Dc 203`
 : binary frames into `Dc 203 .. Dc 204` Dcs) -> `(ok, tokensOrErr)`.
+: @dc l8590071802
 pub v/tup: b l/dc }/decodeDcmmForDocumentCompile l/u8/bs
     immu u64/n len /bs.
     let buf/dc/out bufNew dc: /n.

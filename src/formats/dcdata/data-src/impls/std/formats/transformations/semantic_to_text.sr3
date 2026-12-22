@@ -516,7 +516,7 @@ pub v/l/dc/lowerSemanticTokensToUnicode l/dc/tokens
             let buf/dc/pinBuf bufNew dc: wrapSub /n /pos.
             bufPush /pinBuf
                 if /is1965Pin
-                    /dcBeginPinDescription
+                    /dcBeginPinDescription.
                 else
                     /dcGlobalGraphSystemBlockMostRecentNodeId.
             match slice /tokens wrapAdd /pos u64:1 } /n

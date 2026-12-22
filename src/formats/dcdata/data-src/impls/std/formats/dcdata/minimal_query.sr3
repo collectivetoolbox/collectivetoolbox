@@ -849,7 +849,7 @@ pub v/l/dc/evalMinimalSystemGraphQueryTokens l/dc/tokens
                     return
                         errRecord
                             b"Dc 641 pin exceeds Dc 1967 pin in Dc 1938".
-            immu u128/effId if /hasSys } /sysId /globId.
+            immu u128/effId if /hasSys /sysId /globId.
             immu tup: rawClient b l/dc }/pr
                 pinRawClientTo /outerCli /effId.
             if not field /pr u32:1 } } return field /pr u32:2.
