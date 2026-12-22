@@ -581,7 +581,17 @@ impl<'a> DcDocumentNavigator<'a> {
             return Ok(Some(prefix_stub(after_first)));
         }
 
-        if Self::is_most_recent_node_id_tag(first_dc, resolver) {
+        if Self::is_pin_description_opener(first_dc, resolver) {
+            if self.is_header_position_for_pin(start_offset, resolver) {
+                let cand = self.read_pin_description_candidate_at(
+                    start_offset,
+                    after_first,
+                    self.active_span.end,
+                    resolver,
+                );
+                self.apply_header_pin_candidate(cand, policy)?;
+            }
+        } else if Self::is_most_recent_node_id_tag(first_dc, resolver) {
             let in_header =
                 self.is_header_position_for_pin(start_offset, resolver);
             let cand = self.read_pin_candidate_after_tag(

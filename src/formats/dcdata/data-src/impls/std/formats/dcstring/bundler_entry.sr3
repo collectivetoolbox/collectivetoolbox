@@ -46,8 +46,8 @@ use std/utilities/seq:
     u128SetContains u128SetInsert isSysRegionId
 }.
 use std/formats/dc_framing:
-    u128Step errRecord stripLeadingComments skipAllComments
-    skipBalancedFrame
+    u128Step optU128Step errRecord stripLeadingComments
+    skipAllComments skipBalancedFrame parsePinDescriptionAt
 }.
 use std/formats/dcdata/graph_client:
     capClient capCallRes capRawBytesRes capOptNodeRes capBoolRes
@@ -811,8 +811,9 @@ pub v/tup: b l/u8 l/u8 }/bridgeBuildRoutineEntryModule
         b""
     }.
 
-: Strips an optional leading `Dc 1938 Dc 641 <pin>` prefix and pins
-: `cliIn` -> `(cli, ok, bodyOrErrTokens)`.
+: Strips an optional leading `Dc 1938 (Dc 1965 .. Dc 1966)` (or
+: pre-cutover `Dc 1938 Dc 641 <pin>`) prefix and pins `cliIn` ->
+: `(cli, ok, bodyOrErrTokens)`.
 : @dc l8590044080
 v/tup: capClient b l/dc }/extractOptionalPinForEntry capClient/cliIn
         l/dc/tokens
@@ -826,23 +827,13 @@ v/tup: capClient b l/dc }/extractOptionalPinForEntry capClient/cliIn
                 case none: l/dc: }.
         return tupNew: /cliIn true /rest }.
     immu u64/p1 skipAllComments /tokens wrapAdd /p0 u64:1.
-    if
-        or
-            ge /p1 /n
-            ne
-                dcAtOr /tokens /p1 dc:0
-                /dcGlobalGraphSystemBlockMostRecentNodeId
-        return
-            tupNew:
-                /cliIn false
-                errRecord b"Expected Dc 641 after Dc 1938 in bundler"
-            }.
-    immu u64/p2 skipAllComments /tokens wrapAdd /p1 u64:1.
-    match readTokAtom /tokens /p2
+    match parsePinDescriptionAt /tokens /p1
+        case err l/dc/eToks: tupNew: /cliIn false /eToks }.
         case none:
             tupNew:
                 /cliIn false
-                errRecord b"Missing pin ID after Dc 1938 Dc 641"
+                errRecord
+                    b"Expected Dc 1965..1966 after Dc 1938 in bundler"
             }.
         case some u128Step/st:
             immu tup: capClient b l/dc }/pr

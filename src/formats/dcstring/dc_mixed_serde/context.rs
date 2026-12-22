@@ -326,6 +326,9 @@ impl<'a, 'ctx> DcProjectionContext<'a, 'ctx> {
                     if self.tokens_equivalent(
                         *opener,
                         ctb_formats_dcdata::dc::DC_BEGIN_ENVIRONMENT_DESCRIPTION,
+                    ) || self.tokens_equivalent(
+                        *opener,
+                        ctb_formats_dcdata::dc::DC_BEGIN_PIN_DESCRIPTION,
                     )
             ))
             && let Some(tail) = roots.get(1..)

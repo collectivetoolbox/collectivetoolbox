@@ -26,12 +26,12 @@ ns std/runtime/kernel_pin.
 use std/dctf: dcShort dcShortId }.
 use std/dc:
     dcBeginBlockComment dcBeginBlockCommentNewLine dcBeginIdentifier
-    dcBeginLiteral dcBeginSingleLineComment
+    dcBeginLiteral dcBeginPinDescription dcBeginSingleLineComment
     dcBeginSingleLineCommentNewLine dcBeginTypeDef dcBooleanTrue
     dcCollectiveToolboxDcCsvSeedDatabase
     dcCollectiveToolboxSeedGraphDataSource dcEndBlockComment
     dcEndEncapsulationBinary dcEndIdentifier dcEndLiteral
-    dcEndSingleLineComment dcEndTypeDef dcEscape
+    dcEndPinDescription dcEndSingleLineComment dcEndTypeDef dcEscape
     dcGlobalGraphSystemBlockMostRecentNodeId dcQuoteFollowingDcAsAtom
     dcStartEncapsulationBinary dcTypeString
 }.
@@ -282,6 +282,26 @@ pub v/pinScanRes/scanFirstPinDescription l/dc/docTokens
         out pinScanRes:none
         in
             l/dc:
+                /dcBeginPinDescription
+                /dcGlobalGraphSystemBlockMostRecentNodeId
+                dc:l8589958834
+                /dcEndPinDescription
+                dc:u41
+            }
+        out
+            pinScanRes:some
+                structNew pinScanHit:
+                    pinTokens:
+                        l/dc:
+                            /dcBeginPinDescription
+                            /dcGlobalGraphSystemBlockMostRecentNodeId
+                            dc:l8589958834
+                            /dcEndPinDescription
+                        }
+                    pinId: u128:8589958834
+                }
+        in
+            l/dc:
                 /dcGlobalGraphSystemBlockMostRecentNodeId
                 dc:l8589958834 dc:u41
             }
@@ -303,11 +323,14 @@ pub v/pinScanRes/scanFirstPinDescription l/dc/docTokens
             set /idx /skipped.
         else
             immu dc/ch dcAtOr /docTokens /idx dc:0.
+            immu u32/sid dcShortId /ch.
             if
-                eq
-                    dcShortId /ch
-                    dcShortId
-                        /dcGlobalGraphSystemBlockMostRecentNodeId
+                or
+                    eq /sid dcShortId /dcBeginPinDescription
+                    eq
+                        /sid
+                        dcShortId
+                            /dcGlobalGraphSystemBlockMostRecentNodeId
                 match parsePinDescriptionAt /docTokens /idx
                     case some u128Step/ps:
                         immu l/dc/pToks
@@ -353,11 +376,14 @@ pub v/u128/scanMinEffectivePin l/dc/docTokens u128/firstPinId
             set /idx /skipped.
         else
             immu dc/ch dcAtOr /docTokens /idx dc:0.
+            immu u32/sid dcShortId /ch.
             if
-                eq
-                    dcShortId /ch
-                    dcShortId
-                        /dcGlobalGraphSystemBlockMostRecentNodeId
+                or
+                    eq /sid dcShortId /dcBeginPinDescription
+                    eq
+                        /sid
+                        dcShortId
+                            /dcGlobalGraphSystemBlockMostRecentNodeId
                 match parsePinDescriptionAt /docTokens /idx
                     case some u128Step/ps:
                         if lt field /ps val: } /best

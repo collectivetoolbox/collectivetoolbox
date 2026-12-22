@@ -394,7 +394,7 @@ pub(crate) fn resolve_pinned_syntax_resolver(
     ctb_formats_dcdata::syntax::syntax_resolver_at_most_recent(pin_node_id)
 }
 
-pub(crate) fn extract_pin_node_id_from_pin_description(
+fn extract_dc_641_statement_operand(
     pin_tokens: &[DcChar],
     resolver: &dyn SyntaxRuleResolver,
     shared_quota: Option<crate::converters::wasm::SharedWasmTaskQuota>,
@@ -402,14 +402,14 @@ pub(crate) fn extract_pin_node_id_from_pin_description(
     let first = pin_tokens
         .first()
         .copied()
-        .context("Empty pin_description in ResolveToPin")?;
+        .context("Empty Dc 641 pin statement")?;
     ensure!(
         first.fills_role_with(
             DcRole::GlobalGraphSystemBlockMostRecentNodeId,
             resolver
         ) || DcRole::GlobalGraphSystemBlockMostRecentNodeId
             .matches_canonical(first.to_u128()),
-        "Unsupported pin_description opener {first} in ResolveToPin (expected Dc 641)"
+        "Expected Dc 641 pin tag, found {first}"
     );
     // Reason for fallback: missing operand after Dc 641 produces an empty slice rejected below.
     let operand_slice = pin_tokens.get(1..).unwrap_or(&[]);
@@ -422,6 +422,25 @@ pub(crate) fn extract_pin_node_id_from_pin_description(
         || second.fills_role_with(DcRole::QuoteFollowingDcAsAtom, resolver)
         || DcRole::QuoteFollowingDcAsAtom.matches_canonical(second.to_u128())
     {
+        if second.fills_role_with(DcRole::QuoteFollowingDcAsAtom, resolver)
+            || DcRole::QuoteFollowingDcAsAtom
+                .matches_canonical(second.to_u128())
+        {
+            if let Some(third) = operand_slice.get(1).copied()
+                && (third.fills_role_with(DcRole::Escape, resolver)
+                    || DcRole::Escape.matches_canonical(third.to_u128()))
+            {
+                ensure!(
+                    operand_slice.len() == 3,
+                    "Trailing tokens in quoted-escaped Dc 641 atom_dc operand"
+                );
+                let fourth = operand_slice
+                    .get(2)
+                    .copied()
+                    .context("Dangling escape after Dc 2239 in Dc 641 atom_dc operand")?;
+                return Ok(fourth.to_u128());
+            }
+        }
         ensure!(
             operand_slice.len() == 2,
             "Trailing tokens in escaped/quoted Dc 641 atom_dc operand"
@@ -444,16 +463,16 @@ pub(crate) fn extract_pin_node_id_from_pin_description(
             resolver,
             shared_quota,
         )?
-        .context("Dc 616 inside Dc 641 pin_description failed to evaluate")?;
+        .context("Dc 616 inside Dc 641 pin failed to evaluate")?;
         let DcEvaluatedValue::Document(mstr) = eval_doc else {
             bail!(
-                "Dc 616 inside Dc 641 pin_description must evaluate to a Document value"
+                "Dc 616 inside Dc 641 pin must evaluate to a Document value"
             );
         };
         let chars: Vec<DcChar> = mstr.to_dc_string()?.chars().collect();
         ensure!(
             chars.len() == 1,
-            "Dc 616 inside Dc 641 pin_description must evaluate to 1 atom Dc, got {} tokens",
+            "Dc 616 inside Dc 641 pin must evaluate to 1 atom Dc, got {} tokens",
             chars.len()
         );
         let pin_ch = chars
@@ -464,9 +483,147 @@ pub(crate) fn extract_pin_node_id_from_pin_description(
     }
     ensure!(
         operand_slice.len() == 1,
-        "Unexpected trailing tokens in Dc 641 pin_description"
+        "Unexpected trailing tokens in Dc 641 pin"
     );
     Ok(second.to_u128())
+}
+
+pub(crate) fn extract_pin_node_id_from_pin_description(
+    pin_tokens: &[DcChar],
+    resolver: &dyn SyntaxRuleResolver,
+    shared_quota: Option<crate::converters::wasm::SharedWasmTaskQuota>,
+) -> Result<u128> {
+    let first = pin_tokens
+        .first()
+        .copied()
+        .context("Empty pin_description in ResolveToPin")?;
+    if first.fills_role_with(DcRole::BeginPinDescription, resolver)
+        || first == ctb_formats_dcdata::dc::DC_BEGIN_PIN_DESCRIPTION
+    {
+        let last = pin_tokens
+            .last()
+            .copied()
+            .context("Empty Dc 1965..Dc 1966 pin_description")?;
+        ensure!(
+            pin_tokens.len() >= 2
+                && (last.fills_role_with(DcRole::EndPinDescription, resolver)
+                    || last == ctb_formats_dcdata::dc::DC_END_PIN_DESCRIPTION),
+            "Unclosed Dc 1965..Dc 1966 pin_description in ResolveToPin"
+        );
+        // Pre-evaluate any `Dc 616` (`EvaluateValueAsAtom`) operand on `Dc 641` or `Dc 1967`
+        // inside `1965..1966`, then decode and validate `DcPinDescription` fail-closed.
+        let mut normalized = DcMstring::new();
+        normalized.push_char(first);
+        let inner = pin_tokens
+            .get(1..pin_tokens.len().saturating_sub(1))
+            .context("Dc 1965..Dc 1966 inner slice out of bounds")?;
+        let mut idx = 0usize;
+        while let Some(&tok) = inner.get(idx) {
+            let is_pin_clause_tag = tok.fills_role_with(
+                DcRole::GlobalGraphSystemBlockMostRecentNodeId,
+                resolver,
+            ) || tok.fills_role_with(
+                DcRole::MostRecentGlobalGraphNodeId,
+                resolver,
+            );
+            if is_pin_clause_tag
+                && let Some(&op_head) = inner.get(idx.saturating_add(1))
+                && op_head
+                    .fills_role_with(DcRole::EvaluateValueAsAtom, resolver)
+            {
+                let mut rem_mstr = DcMstring::new();
+                for &rem_ch in inner.get(idx.saturating_add(2)..).into_iter().flatten()
+                {
+                    rem_mstr.push_char(rem_ch);
+                }
+                let mut rem_nav = DcDocumentNavigator::from_mstr(&rem_mstr);
+                let val_start = rem_nav.position();
+                let mut val_ctx = SyntaxEvalContext::new(resolver, None);
+                if let Some(ref shared) = shared_quota {
+                    val_ctx.evaluator = Some(Arc::new(
+                        SharedQuotaDcExpressionEvaluator::with_shared_task_quota(
+                            shared.clone(),
+                        ),
+                    ));
+                }
+                let matched_val = rem_nav.eval_term_single(
+                    &SyntaxTerm::NamedConstruct {
+                        name: "value".to_owned(),
+                        subtype: None,
+                        capture_var: None,
+                    },
+                    &mut val_ctx,
+                )?;
+                ensure!(
+                    matched_val
+                        && !val_ctx.has_errors
+                        && rem_nav.position() > val_start,
+                    "Invalid Dc 616 [value] operand inside Dc 1965..Dc 1966 pin_description"
+                );
+                let expr_u128s = rem_nav.read_tokens_in_span(DcByteSpan::new(
+                    val_start,
+                    rem_nav.position(),
+                ))?;
+                let expr_chars: Vec<DcChar> =
+                    expr_u128s.into_iter().map(DcChar::from_u128).collect();
+                let eval_doc = eval_expression_for_requirement_impl(
+                    &expr_chars,
+                    &ValueRequirement::NamedConstruct {
+                        name: "value",
+                        subtype: None,
+                    },
+                    resolver,
+                    shared_quota.clone(),
+                )?
+                .context(
+                    "Dc 616 inside Dc 1965..Dc 1966 pin_description failed to evaluate",
+                )?;
+                let DcEvaluatedValue::Document(mstr) = eval_doc else {
+                    bail!(
+                        "Dc 616 inside Dc 1965..Dc 1966 pin_description must evaluate to a Document value"
+                    );
+                };
+                let chars: Vec<DcChar> = mstr.to_dc_string()?.chars().collect();
+                ensure!(
+                    chars.len() == 1,
+                    "Dc 616 inside Dc 1965..Dc 1966 pin_description must evaluate to 1 atom Dc, got {} tokens",
+                    chars.len()
+                );
+                let atom = chars
+                    .first()
+                    .copied()
+                    .context("Empty evaluated Dc 616 pin atom")?;
+                normalized.push_char(tok);
+                if atom.to_short().is_ok() {
+                    normalized.push_char(
+                        ctb_formats_dcdata::dc::DC_QUOTE_FOLLOWING_DC_AS_ATOM,
+                    );
+                }
+                normalized.push_char(atom);
+                idx = idx
+                    .saturating_add(2)
+                    .saturating_add(expr_chars.len());
+                continue;
+            }
+            normalized.push_char(tok);
+            idx = idx.saturating_add(1);
+        }
+        normalized.push_char(last);
+
+        let pin_desc: super::pinning::DcPinDescription = normalized
+            .decode_with_resolver(resolver, &DcProjectionPolicy::strict())?;
+        let eff_sys_id =
+            pin_desc.validate_enforceable(resolver.seed_graph())?.context(
+                "Empty Dc 1965..Dc 1966 pin_description in ResolveToPin",
+            )?;
+        return Ok(eff_sys_id);
+    }
+
+    ensure!(
+        resolver.closer_for_opener(&CharTarget::Dc(1965)).is_none(),
+        "Unsupported pin_description opener {first} in ResolveToPin (expected Dc 1965..Dc 1966)"
+    );
+    extract_dc_641_statement_operand(pin_tokens, resolver, shared_quota)
 }
 
 fn split_resolve_to_pin_operands(
@@ -706,10 +863,7 @@ pub(crate) fn apply_graph_dc_transformation_format(
         Arc<ctb_formats_dcdata::syntax::DatasetRuleResolver>,
     > = None;
     if body_chars.first().is_some_and(|c| {
-        c.fills_role_with(
-            DcRole::GlobalGraphSystemBlockMostRecentNodeId,
-            base_resolver.as_ref(),
-        )
+        c.fills_role_with(DcRole::BeginPinDescription, base_resolver.as_ref())
     }) {
         let mut nav_mstr = DcMstring::new();
         for &tok in body_chars {
@@ -751,6 +905,49 @@ pub(crate) fn apply_graph_dc_transformation_format(
         ensure!(
             !body_chars.is_empty(),
             "Transformation input document contains only a pin_description and no body"
+        );
+    } else if body_chars.first().is_some_and(|c| {
+        c.fills_role_with(
+            DcRole::GlobalGraphSystemBlockMostRecentNodeId,
+            base_resolver.as_ref(),
+        )
+    }) {
+        let mut nav_mstr = DcMstring::new();
+        for &tok in body_chars {
+            nav_mstr.push_char(tok);
+        }
+        let mut nav = DcDocumentNavigator::from_mstr(&nav_mstr);
+        let start_pos = nav.position();
+        let stub = nav
+            .scan_sibling_stub_with_resolver(
+                &DcProjectionPolicy::strict(),
+                base_resolver.as_ref(),
+            )?
+            .context(
+                "Invalid leading Dc 641 header in transformation input document",
+            )?;
+        let pin_u128s = nav.read_tokens_in_span(DcByteSpan::new(
+            start_pos,
+            stub.outer_span.end,
+        ))?;
+        let pin_tokens: Vec<DcChar> =
+            pin_u128s.into_iter().map(DcChar::from_u128).collect();
+        let pin_id = extract_dc_641_statement_operand(
+            &pin_tokens,
+            base_resolver.as_ref(),
+            None,
+        )?;
+        pinned_holder = Some(resolve_pinned_syntax_resolver(
+            base_resolver.as_ref(),
+            pin_id,
+        )?);
+        // Reason for fallback: empty slice after pin_tokens is rejected immediately below.
+        let after_pin = body_chars.get(pin_tokens.len()..).unwrap_or(&[]);
+        body_chars =
+            strip_leading_dc_comment_frames(after_pin, base_resolver.as_ref())?;
+        ensure!(
+            !body_chars.is_empty(),
+            "Transformation input document contains only a Dc 641 header and no body"
         );
     }
 

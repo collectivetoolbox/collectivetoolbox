@@ -35,14 +35,16 @@ use std::sync::Arc;
 use crate::DcChar;
 use crate::dc::{
     DC_BEGIN_ERROR_RECORD, DC_BEGIN_GRAPH_NODE_DEFINITION, DC_BEGIN_LIST,
-    DC_BEGIN_LITERAL, DC_BEGIN_NUMBER, DC_BEGIN_TYPE_DEF,
-    DC_DIRECT_RAW_QUERY_OF_SYSTEM_BLOCK_OF_GLOBAL_GRAPH, DC_END_ERROR_RECORD,
-    DC_END_GRAPH_NODE_DEFINITION, DC_END_LIST, DC_END_LITERAL, DC_END_NUMBER,
-    DC_END_TYPE_DEF, DC_ESCAPE, DC_EVALUATE_VALUE_AS_ATOM,
+    DC_BEGIN_LITERAL, DC_BEGIN_NUMBER, DC_BEGIN_PIN_DESCRIPTION,
+    DC_BEGIN_TYPE_DEF, DC_DIRECT_RAW_QUERY_OF_SYSTEM_BLOCK_OF_GLOBAL_GRAPH,
+    DC_END_ERROR_RECORD, DC_END_GRAPH_NODE_DEFINITION, DC_END_LIST,
+    DC_END_LITERAL, DC_END_NUMBER, DC_END_PIN_DESCRIPTION, DC_END_TYPE_DEF,
+    DC_ESCAPE, DC_EVALUATE_VALUE_AS_ATOM,
     DC_GLOBAL_GRAPH_SYSTEM_BLOCK_MOST_RECENT_NODE_ID,
     DC_LIST_ELEMENT_SEPARATOR, DC_MINIMAL_SYSTEM_GRAPH_QUERY,
-    DC_OPTIONAL_ABSENT, DC_QUOTE_FOLLOWING_DC_AS_ATOM, DC_RESOLVE_TO_PIN,
-    DC_TYPE_ATOM_DC, DC_TYPE_STRING, DC_WILDCARD_PATTERN,
+    DC_MOST_RECENT_GLOBAL_GRAPH_NODE_ID, DC_OPTIONAL_ABSENT,
+    DC_QUOTE_FOLLOWING_DC_AS_ATOM, DC_RESOLVE_TO_PIN, DC_TYPE_ATOM_DC,
+    DC_TYPE_STRING, DC_WILDCARD_PATTERN,
 };
 use crate::global_graph_layout::{SYSTEM_REGION_END, SYSTEM_REGION_START};
 use crate::seed_graph::SeedGraphIndex;
@@ -101,11 +103,182 @@ fn consume_raw_atom_dc(tokens: &[u128], pos: usize) -> Result<(u128, usize)> {
             .context("Dangling Dc 255 escape in raw [atom_dc]")?;
         return Ok((escaped, next_pos.saturating_add(1)));
     }
+    if first == DC_QUOTE_FOLLOWING_DC_AS_ATOM.0 {
+        let next_pos = pos.saturating_add(1);
+        let &quoted = tokens
+            .get(next_pos)
+            .context("Dangling Dc 2239 atom quote in raw [atom_dc]")?;
+        if quoted == DC_ESCAPE.0 {
+            let esc_pos = next_pos.saturating_add(1);
+            let &escaped = tokens.get(esc_pos).context(
+                "Dangling Dc 255 escape after Dc 2239 in raw [atom_dc]",
+            )?;
+            return Ok((escaped, esc_pos.saturating_add(1)));
+        }
+        return Ok((quoted, next_pos.saturating_add(1)));
+    }
     ensure!(
         first != DC_EVALUATE_VALUE_AS_ATOM.0,
         "Unsupported non-atomic Dc l{first} in raw [atom_dc]"
     );
     Ok((first, pos.saturating_add(1)))
+}
+
+fn pin_predates_dc_1965(sg: &SeedGraphIndex, pin_id: u128) -> bool {
+    sg.query_raw_nodes_containing_all_tokens_at(
+        &[DcShorthand::Short(1965)],
+        None,
+        1,
+        Some(pin_id),
+    )
+    .is_empty()
+}
+
+fn consume_raw_dc_1938_pin_description(
+    sg: &SeedGraphIndex,
+    tokens: &[u128],
+    pos: usize,
+) -> std::result::Result<(u128, usize), &'static str> {
+    let Some(&pin_open) = tokens.get(pos) else {
+        return Err("Missing [pin_description] in Dc 1938 request");
+    };
+    if pin_open == DC_BEGIN_PIN_DESCRIPTION.0
+        || sg.token_fills_canonical_or_equiv_role(
+            pin_open,
+            DcRole::BeginPinDescription,
+        )
+    {
+        let mut cur = pos.saturating_add(1);
+        let mut sys_pin: Option<u128> = None;
+        let mut glob_pin: Option<u128> = None;
+        while let Some(&tok) = tokens.get(cur) {
+            if tok == DC_END_PIN_DESCRIPTION.0
+                || sg.token_fills_canonical_or_equiv_role(
+                    tok,
+                    DcRole::EndPinDescription,
+                )
+            {
+                if let (Some(s), Some(g)) = (sys_pin, glob_pin)
+                    && s > g
+                {
+                    return Err(
+                        "System-block pin exceeds global-graph pin in Dc 1965..Dc 1966 pin_description",
+                    );
+                }
+                let Some(eff_pin) = sys_pin.or(glob_pin) else {
+                    return Err(
+                        "Empty Dc 1965..Dc 1966 pin_description in Dc 1938 request",
+                    );
+                };
+                return Ok((eff_pin, cur.saturating_add(1)));
+            }
+            if tok == DC_GLOBAL_GRAPH_SYSTEM_BLOCK_MOST_RECENT_NODE_ID.0
+                || sg.token_fills_canonical_or_equiv_role(
+                    tok,
+                    DcRole::GlobalGraphSystemBlockMostRecentNodeId,
+                )
+            {
+                if sys_pin.is_some() {
+                    return Err(
+                        "Duplicate Dc 641 clause in Dc 1965..Dc 1966 pin_description",
+                    );
+                }
+                let Ok((pin_id, next_cur)) =
+                    consume_raw_atom_dc(tokens, cur.saturating_add(1))
+                else {
+                    return Err(
+                        "Invalid Dc 641 node ID in Dc 1965..Dc 1966 pin_description",
+                    );
+                };
+                if !(SYSTEM_REGION_START..=SYSTEM_REGION_END).contains(&pin_id)
+                {
+                    return Err("Dc 641 pin ID outside System block range");
+                }
+                if let Some(wm) = sg.system_block_most_recent_node_id()
+                    && pin_id > wm
+                {
+                    return Err(
+                        "Dc 1938 pin exceeds active System graph snapshot",
+                    );
+                }
+                sys_pin = Some(pin_id);
+                cur = next_cur;
+                continue;
+            }
+            if tok == DC_MOST_RECENT_GLOBAL_GRAPH_NODE_ID.0
+                || sg.token_fills_canonical_or_equiv_role(
+                    tok,
+                    DcRole::MostRecentGlobalGraphNodeId,
+                )
+            {
+                if glob_pin.is_some() {
+                    return Err(
+                        "Duplicate Dc 1967 clause in Dc 1965..Dc 1966 pin_description",
+                    );
+                }
+                let Ok((pin_id, next_cur)) =
+                    consume_raw_atom_dc(tokens, cur.saturating_add(1))
+                else {
+                    return Err(
+                        "Invalid Dc 1967 node ID in Dc 1965..Dc 1966 pin_description",
+                    );
+                };
+                if pin_id < SYSTEM_REGION_START {
+                    return Err("Dc 1967 pin ID precedes global graph region");
+                }
+                if pin_id > SYSTEM_REGION_END {
+                    return Err(
+                        "Dc 1967 global-graph pin targets blocks above System block not available in current snapshot",
+                    );
+                }
+                if let Some(wm) = sg.system_block_most_recent_node_id()
+                    && pin_id > wm
+                {
+                    return Err(
+                        "Dc 1938 pin exceeds active System graph snapshot",
+                    );
+                }
+                glob_pin = Some(pin_id);
+                cur = next_cur;
+                continue;
+            }
+            return Err(
+                "Unrecognized pin clause in Dc 1965..Dc 1966 pin_description",
+            );
+        }
+        return Err(
+            "Unclosed Dc 1965..Dc 1966 pin_description in Dc 1938 request",
+        );
+    }
+
+    if pin_open == DC_GLOBAL_GRAPH_SYSTEM_BLOCK_MOST_RECENT_NODE_ID.0
+        || sg.token_fills_canonical_or_equiv_role(
+            pin_open,
+            DcRole::GlobalGraphSystemBlockMostRecentNodeId,
+        )
+    {
+        let Ok((pin_id, next_pos)) =
+            consume_raw_atom_dc(tokens, pos.saturating_add(1))
+        else {
+            return Err("Invalid pin node ID in Dc 1938 request");
+        };
+        if !(SYSTEM_REGION_START..=SYSTEM_REGION_END).contains(&pin_id) {
+            return Err("Dc 641 pin ID outside System block range");
+        }
+        if let Some(wm) = sg.system_block_most_recent_node_id()
+            && pin_id > wm
+        {
+            return Err("Dc 1938 pin exceeds active System graph snapshot");
+        }
+        if !pin_predates_dc_1965(sg, pin_id) {
+            return Err(
+                "Expected Dc 1965..Dc 1966 pin_description in Dc 1938 request",
+            );
+        }
+        return Ok((pin_id, next_pos));
+    }
+
+    Err("Expected Dc 1965..Dc 1966 pin_description in Dc 1938 request")
 }
 
 fn consume_raw_dc_page_limit(
@@ -408,30 +581,13 @@ fn eval_raw_only_capability_dctf(
     if head == DC_RESOLVE_TO_PIN.0
         || sg.token_fills_canonical_or_equiv_role(head, DcRole::ResolveToPin)
     {
-        if tokens.get(1)
-            != Some(&DC_GLOBAL_GRAPH_SYSTEM_BLOCK_MOST_RECENT_NODE_ID.0)
-        {
-            return encode_tokens_dctf(&encode_error_record_tokens(
-                "Expected Dc 641 pin_description in Dc 1938 raw request",
-            ));
-        }
-        let Ok((pin_id, next_pos)) = consume_raw_atom_dc(&tokens, 2) else {
-            return encode_tokens_dctf(&encode_error_record_tokens(
-                "Invalid pin node ID in Dc 1938 raw request",
-            ));
-        };
-        if !(SYSTEM_REGION_START..=SYSTEM_REGION_END).contains(&pin_id) {
-            return encode_tokens_dctf(&encode_error_record_tokens(
-                "Dc 641 pin ID outside System block range",
-            ));
-        }
-        if let Some(wm) = sg.system_block_most_recent_node_id()
-            && pin_id > wm
-        {
-            return encode_tokens_dctf(&encode_error_record_tokens(
-                "Dc 1938 pin exceeds active System graph snapshot",
-            ));
-        }
+        let (pin_id, next_pos) =
+            match consume_raw_dc_1938_pin_description(sg, &tokens, 1) {
+                Ok(parsed) => parsed,
+                Err(msg) => {
+                    return encode_tokens_dctf(&encode_error_record_tokens(msg));
+                }
+            };
         max_pin = Some(pin_id);
         // Reason for fallback: empty slice after pin is rejected below.
         query_slice = tokens.get(next_pos..).unwrap_or(&[]);
@@ -550,38 +706,13 @@ pub fn eval_seed_graph_capability_dctf(
     if head == DC_RESOLVE_TO_PIN.0
         || sg.token_fills_canonical_or_equiv_role(head, DcRole::ResolveToPin)
     {
-        let Some(&pin_open) = tokens.get(1) else {
-            return encode_tokens_dctf(&encode_error_record_tokens(
-                "Missing Dc 641 pin_description in Dc 1938 request",
-            ));
-        };
-        if pin_open != DC_GLOBAL_GRAPH_SYSTEM_BLOCK_MOST_RECENT_NODE_ID.0
-            && !sg.token_fills_canonical_or_equiv_role(
-                pin_open,
-                DcRole::GlobalGraphSystemBlockMostRecentNodeId,
-            )
-        {
-            return encode_tokens_dctf(&encode_error_record_tokens(
-                "Expected Dc 641 pin_description in Dc 1938 request",
-            ));
-        }
-        let Ok((pin_id, next_pos)) = consume_raw_atom_dc(&tokens, 2) else {
-            return encode_tokens_dctf(&encode_error_record_tokens(
-                "Invalid pin node ID in Dc 1938 request",
-            ));
-        };
-        if !(SYSTEM_REGION_START..=SYSTEM_REGION_END).contains(&pin_id) {
-            return encode_tokens_dctf(&encode_error_record_tokens(
-                "Dc 641 pin ID outside System block range",
-            ));
-        }
-        if let Some(wm) = sg.system_block_most_recent_node_id()
-            && pin_id > wm
-        {
-            return encode_tokens_dctf(&encode_error_record_tokens(
-                "Dc 1938 pin exceeds active System graph snapshot",
-            ));
-        }
+        let (pin_id, next_pos) =
+            match consume_raw_dc_1938_pin_description(sg, &tokens, 1) {
+                Ok(parsed) => parsed,
+                Err(msg) => {
+                    return encode_tokens_dctf(&encode_error_record_tokens(msg));
+                }
+            };
         explicit_pin = Some(pin_id);
         // Reason for fallback: empty slice after pin is rejected below.
         query_slice = tokens.get(next_pos..).unwrap_or(&[]);
@@ -628,10 +759,12 @@ pub fn eval_seed_graph_capability_dctf(
                 && explicit_pin.is_none()
             {
                 let mut prefixed =
-                    Vec::with_capacity(query_slice.len().saturating_add(3));
+                    Vec::with_capacity(query_slice.len().saturating_add(5));
                 prefixed.push(DC_RESOLVE_TO_PIN);
+                prefixed.push(DC_BEGIN_PIN_DESCRIPTION);
                 prefixed.push(DC_GLOBAL_GRAPH_SYSTEM_BLOCK_MOST_RECENT_NODE_ID);
                 prefixed.push(DcChar(pin_id));
+                prefixed.push(DC_END_PIN_DESCRIPTION);
                 for &u in query_slice {
                     prefixed.push(DcChar(u));
                 }

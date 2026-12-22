@@ -28,24 +28,25 @@ use std/dc:
     dcBeginEnumDecl dcBeginErrorRecord dcBeginIdentifier dcBeginKvMap
     dcBeginKvPair dcBeginList dcBeginLiteral dcBeginMatch
     dcBeginModule dcBeginNamedStructDecl dcBeginNumber
-    dcBeginPositionalStructDecl dcBeginRoutine dcBeginRoutineDecl
-    dcBeginSingleLineComment dcBeginSingleLineCommentNewLine
-    dcBeginStagerModule dcBeginTypeDef dcBeginWasmProgram dcByteLenOp
-    dcDeclareBrandType dcDeclareConst dcDeclarePub
-    dcDistributeStatementOverEach dcEndBlockComment
+    dcBeginPinDescription dcBeginPositionalStructDecl dcBeginRoutine
+    dcBeginRoutineDecl dcBeginSingleLineComment
+    dcBeginSingleLineCommentNewLine dcBeginStagerModule dcBeginTypeDef
+    dcBeginWasmProgram dcByteLenOp dcDeclareBrandType dcDeclareConst
+    dcDeclarePub dcDistributeStatementOverEach dcEndBlockComment
     dcEndEncapsulationBinary dcEndErrorRecord dcEndIdentifier
-    dcEndKvMap dcEndKvPair dcEndLiteral dcEndSingleLineComment
-    dcEndTypeDef dcEndWasmProgram dcEnterIdentifierScope dcEntityType
-    dcErrorTagValue dcEscape dcEvaluateValueAsAtom dcGetNamedFieldOp
+    dcEndKvMap dcEndKvPair dcEndLiteral dcEndPinDescription
+    dcEndSingleLineComment dcEndTypeDef dcEndWasmProgram
+    dcEnterIdentifierScope dcEntityType dcErrorTagValue dcEscape
+    dcEvaluateValueAsAtom dcGetNamedFieldOp
     dcGlobalGraphSystemBlockMostRecentNodeId dcHasA dcHasValue
     dcInContextOf dcIsEqualTo dcIsInstanceOf dcLangAssign dcLangInvoke
-    dcLangSay dcListElementSeparator dcMakeRatOp dcOptionalAbsent
-    dcParamSlurpy dcPropagateOp dcQuoteFollowingDcAsAtom
-    dcReferenceBoundValue dcReferenceNamedObject
-    dcRequestHostCapabilityOp dcRoutineInvocation dcSeqConcatOp
-    dcSeqImplodeOp dcStagelBufFreeze dcStagelBufNew
-    dcStartEncapsulationBinary dcTypeAny dcTypeAtomDc dcTypeNominal
-    dcTypeOption dcTypeRoutine dcTypeString dcWasmStart
+    dcLangSay dcListElementSeparator dcMakeRatOp
+    dcMostRecentGlobalGraphNodeId dcOptionalAbsent dcParamSlurpy
+    dcPropagateOp dcQuoteFollowingDcAsAtom dcReferenceBoundValue
+    dcReferenceNamedObject dcRequestHostCapabilityOp
+    dcRoutineInvocation dcSeqConcatOp dcSeqImplodeOp dcStagelBufFreeze
+    dcStagelBufNew dcStartEncapsulationBinary dcTypeAny dcTypeAtomDc
+    dcTypeNominal dcTypeOption dcTypeRoutine dcTypeString dcWasmStart
 }.
 use std/format:
     fmtBoolean fmtDcMixed fmtFixed fmtI128 fmtInteger fmtNever
@@ -1228,10 +1229,131 @@ pub v/u64/skipBalancedFrame l/dc/tokens u64/pos dc/openTok dc/closeTok
         set /i wrapAdd /i u64:1.
     /i.
 
-: Parses a snapshot pin description (`Dc 1938`) at `pos`.
+: Parses the `[atom_dc]` node ID operand after a pin clause tag (`Dc 641`
+: or `Dc 1967`) at `p1`.
+v/optU128Step/parsePinClauseOperandAt l/dc/tokens u64/p1
+    immu u64/n len /tokens.
+    if ge /p1 /n
+        return
+            optU128Step:err
+                errRecord
+                    concat
+                        b"Missing graph node ID operand in pin_des"
+                        b"cription".
+    immu dc/tok1 dcAtOr /tokens /p1 dc:0.
+    if eq /tok1 /dcEndPinDescription
+        return
+            optU128Step:err
+                errRecord
+                    concat
+                        b"Missing graph node ID operand before Dc "
+                        b"1966 in pin_description".
+    let u128/pinId u128:0.
+    let u64/nextP wrapAdd /p1 u64:1.
+    if or eq /tok1 /dcEscape } eq /tok1 /dcQuoteFollowingDcAsAtom
+        immu u64/p2 wrapAdd /p1 u64:1.
+        if ge /p2 /n
+            return
+                optU128Step:err
+                    errRecord
+                        concat
+                            concat
+                                b"Dangling escape or atom quot"
+                                b"e in Dc 641 p"
+                            b"in_description".
+        immu dc/tok2 dcAtOr /tokens /p2 dc:0.
+        if
+            and
+                eq /tok1 /dcQuoteFollowingDcAsAtom
+                eq /tok2 /dcEscape
+            immu u64/p3 wrapAdd /p2 u64:1.
+            if ge /p3 /n
+                return
+                    optU128Step:err
+                        errRecord
+                            concat
+                                b"Dangling escape after Dc 2239 "
+                                b"in pin_description".
+            set /pinId u128FromDc dcAtOr /tokens /p3 dc:0.
+            set /nextP wrapAdd /p3 u64:1.
+        else
+            set /pinId u128FromDc /tok2.
+            set /nextP wrapAdd /p2 u64:1.
+    else
+        if
+            or
+                eq /tok1 /dcStartEncapsulationBinary
+                eq /tok1 /dcEvaluateValueAsAtom
+            return
+                optU128Step:err
+                    errRecord
+                        concat
+                            concat
+                                b"Invalid unescaped non-atomic"
+                                b" token in Dc "
+                            b"641 pin_description".
+        set /pinId u128FromDc /tok1.
+    if not isSysRegionId /pinId
+        return
+            optU128Step:err
+                errRecord
+                    concat
+                        concat
+                            b"Invalid System-block most recent nod"
+                            b"e ID in Dc 64"
+                        b"1 pin_description".
+    optU128Step:some
+        structNew u128Step: val: /pinId nextPos: /nextP }.
+
+: Encodes a canonical `Dc 1965..Dc 1966` `[pin_description]` pinning
+: `Dc 641` to `sysPinId`.
+pub v/l/dc/encodePinDescriptionDcs u128/sysPinId
+    test
+        in u128:8589934592
+        out
+            l/dc:
+                /dcBeginPinDescription
+                /dcGlobalGraphSystemBlockMostRecentNodeId
+                dcFromU128 u128:8589934592
+                /dcEndPinDescription
+            }
+    immu dc/pinDc dcFromU128 /sysPinId.
+    let buf/dc/out bufNew dc: u64:5.
+    bufPush /out /dcBeginPinDescription.
+    bufPush /out /dcGlobalGraphSystemBlockMostRecentNodeId.
+    if
+        or
+            eq /pinDc /dcStartEncapsulationBinary
+            or
+                eq /pinDc /dcEscape
+                or
+                    eq /pinDc /dcEvaluateValueAsAtom
+                    eq /pinDc /dcQuoteFollowingDcAsAtom
+        bufPush /out /dcEscape.
+    bufPush /out /pinDc.
+    bufPush /out /dcEndPinDescription.
+    bufFreeze /out.
+
+: Parses a snapshot pin description (`Dc 1965..Dc 1966` or standalone
+: `Dc 641`) at `pos`, failing closed on unknown clauses inside
+: `Dc 1965..Dc 1966`.
 : @dc l8589992817
 pub v/optU128Step/parsePinDescriptionAt l/dc/tokens u64/pos
     test
+        in
+            l/dc:
+                /dcBeginPinDescription
+                /dcGlobalGraphSystemBlockMostRecentNodeId
+                dcFromU128 u128:8589934592
+                /dcEndPinDescription
+            }
+            u64:0
+        out
+            optU128Step:some
+                structNew u128Step:
+                    val: u128:8589934592
+                    nextPos: u64:4
+                }
         in
             l/dc:
                 /dcGlobalGraphSystemBlockMostRecentNodeId
@@ -1271,60 +1393,98 @@ pub v/optU128Step/parsePinDescriptionAt l/dc/tokens u64/pos
                 }
     immu u64/n len /tokens.
     if ge /pos /n } return optU128Step:none.
-    if
-        ne
-            dcAtOr /tokens /pos dc:0
-            /dcGlobalGraphSystemBlockMostRecentNodeId
+    immu dc/head dcAtOr /tokens /pos dc:0.
+    if eq /head /dcBeginPinDescription
+        let u64/cur skipAllComments /tokens wrapAdd /pos u64:1.
+        let b/hasSys false.
+        let b/hasGlob false.
+        let u128/sysId u128:0.
+        let u128/globId u128:0.
+        while lt /cur /n
+            immu dc/tok dcAtOr /tokens /cur dc:0.
+            if eq /tok /dcEndPinDescription
+                if and not /hasSys } not /hasGlob
+                    return
+                        optU128Step:err
+                            errRecord
+                                concat
+                                    b"Empty Dc 1965..Dc 1966 pin_d"
+                                    b"escription".
+                if and and /hasSys /hasGlob } gt /sysId /globId
+                    return
+                        optU128Step:err
+                            errRecord
+                                concat
+                                    b"Dc 641 System-block pin exce"
+                                    b"eds Dc 1967 global-graph pin".
+                immu u128/effId if /hasSys } /sysId /globId.
+                return
+                    optU128Step:some
+                        structNew u128Step:
+                            val: /effId
+                            nextPos: wrapAdd /cur u64:1
+                        }.
+            if eq /tok /dcGlobalGraphSystemBlockMostRecentNodeId
+                if /hasSys
+                    return
+                        optU128Step:err
+                            errRecord
+                                concat
+                                    b"Duplicate Dc 641 clause in D"
+                                    b"c 1965..Dc 1966".
+                immu u64/opPos
+                    skipAllComments /tokens wrapAdd /cur u64:1.
+                match parsePinClauseOperandAt /tokens /opPos
+                    case some u128Step/st:
+                        set /hasSys true.
+                        set /sysId field /st val:.
+                        set /cur
+                            skipAllComments /tokens
+                                field /st nextPos:.
+                    case err l/dc/e: return optU128Step:err /e.
+                    case none:
+                        return
+                            optU128Step:err
+                                errRecord
+                                    b"Missing Dc 641 operand".
+                continue.
+            if eq /tok /dcMostRecentGlobalGraphNodeId
+                if /hasGlob
+                    return
+                        optU128Step:err
+                            errRecord
+                                concat
+                                    b"Duplicate Dc 1967 clause in "
+                                    b"Dc 1965..Dc 1966".
+                immu u64/opPos
+                    skipAllComments /tokens wrapAdd /cur u64:1.
+                match parsePinClauseOperandAt /tokens /opPos
+                    case some u128Step/st:
+                        set /hasGlob true.
+                        set /globId field /st val:.
+                        set /cur
+                            skipAllComments /tokens
+                                field /st nextPos:.
+                    case err l/dc/e: return optU128Step:err /e.
+                    case none:
+                        return
+                            optU128Step:err
+                                errRecord
+                                    b"Missing Dc 1967 operand".
+                continue.
+            return
+                optU128Step:err
+                    errRecord
+                        concat
+                            b"Unrecognized pin clause in Dc 1965.."
+                            b"Dc 1966 pin_description".
+        return
+            optU128Step:err
+                errRecord
+                    b"Unclosed Dc 1965..Dc 1966 pin_description".
+    if ne /head /dcGlobalGraphSystemBlockMostRecentNodeId
         return optU128Step:none.
-    immu u64/p1 wrapAdd /pos u64:1.
-    if ge /p1 /n
-        return
-            optU128Step:err
-                errRecord
-                    concat
-                        b"Missing System-block node ID operand aft"
-                        b"er Dc 641".
-    immu dc/tok1 dcAtOr /tokens /p1 dc:0.
-    let u128/pinId u128:0.
-    let u64/nextP wrapAdd /p1 u64:1.
-    if or eq /tok1 /dcEscape } eq /tok1 /dcQuoteFollowingDcAsAtom
-        immu u64/p2 wrapAdd /p1 u64:1.
-        if ge /p2 /n
-            return
-                optU128Step:err
-                    errRecord
-                        concat
-                            concat
-                                b"Dangling escape or atom quot"
-                                b"e in Dc 641 p"
-                            b"in_description".
-        set /pinId u128FromDc dcAtOr /tokens /p2 dc:0.
-        set /nextP wrapAdd /p2 u64:1.
-    else
-        if
-            or
-                eq /tok1 /dcStartEncapsulationBinary
-                eq /tok1 /dcEvaluateValueAsAtom
-            return
-                optU128Step:err
-                    errRecord
-                        concat
-                            concat
-                                b"Invalid unescaped non-atomic"
-                                b" token in Dc "
-                            b"641 pin_description".
-        set /pinId u128FromDc /tok1.
-    if not isSysRegionId /pinId
-        return
-            optU128Step:err
-                errRecord
-                    concat
-                        concat
-                            b"Invalid System-block most recent nod"
-                            b"e ID in Dc 64"
-                        b"1 pin_description".
-    optU128Step:some
-        structNew u128Step: val: /pinId nextPos: /nextP }.
+    parsePinClauseOperandAt /tokens wrapAdd /pos u64:1.
 
 : Escapes Dc tokens for embedding in mixed-mode document output.
 : @dc l8590004224

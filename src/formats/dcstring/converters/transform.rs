@@ -105,8 +105,13 @@ pub fn apply_dc_transformation(
         let already_has_most_recent = matches!(
             doc.chunks().next(),
             Some(DcMixedChunk::Text(first_text))
-                if first_text.chars().next()
-                    == Some(DC_GLOBAL_GRAPH_SYSTEM_BLOCK_MOST_RECENT_NODE_ID)
+                if matches!(
+                    first_text.chars().next(),
+                    Some(
+                        DC_GLOBAL_GRAPH_SYSTEM_BLOCK_MOST_RECENT_NODE_ID
+                            | ctb_formats_dcdata::dc::DC_BEGIN_PIN_DESCRIPTION
+                    )
+                )
         );
         if already_has_most_recent {
             return Ok((doc.to_owned(), log));
@@ -286,6 +291,62 @@ fn scan_leading_pin_id(
 ) -> Option<u128> {
     let mut idx = skip_comment_frames(chars, 0, resolver);
     let first = chars.get(idx).copied()?;
+    if first.fills_role_with(DcRole::BeginPinDescription, resolver) {
+        idx = idx.saturating_add(1);
+        let mut sys_id = None;
+        let mut glob_id = None;
+        while let Some(&tok) = chars.get(idx) {
+            if tok.fills_role_with(DcRole::EndPinDescription, resolver) {
+                return sys_id.or(glob_id);
+            }
+            if tok.fills_role_with(
+                DcRole::GlobalGraphSystemBlockMostRecentNodeId,
+                resolver,
+            ) {
+                let op = chars.get(idx.saturating_add(1)).copied()?;
+                let (target, step) = if op.fills_role_with(DcRole::Escape, resolver)
+                    || op.fills_role_with(DcRole::QuoteFollowingDcAsAtom, resolver)
+                {
+                    (chars.get(idx.saturating_add(2)).copied()?, 3usize)
+                } else {
+                    (op, 2usize)
+                };
+                let gid = target.to_u128();
+                if !(ctb_storage_minimal::global_graph_layout::SYSTEM_REGION_START
+                    ..=ctb_storage_minimal::global_graph_layout::SYSTEM_REGION_END)
+                    .contains(&gid)
+                {
+                    return None;
+                }
+                sys_id = Some(gid);
+                idx = idx.saturating_add(step);
+                continue;
+            }
+            if tok.fills_role_with(DcRole::MostRecentGlobalGraphNodeId, resolver)
+            {
+                let op = chars.get(idx.saturating_add(1)).copied()?;
+                let (target, step) = if op.fills_role_with(DcRole::Escape, resolver)
+                    || op.fills_role_with(DcRole::QuoteFollowingDcAsAtom, resolver)
+                {
+                    (chars.get(idx.saturating_add(2)).copied()?, 3usize)
+                } else {
+                    (op, 2usize)
+                };
+                let gid = target.to_u128();
+                if !(ctb_storage_minimal::global_graph_layout::SYSTEM_REGION_START
+                    ..=ctb_storage_minimal::global_graph_layout::SYSTEM_REGION_END)
+                    .contains(&gid)
+                {
+                    return None;
+                }
+                glob_id = Some(gid);
+                idx = idx.saturating_add(step);
+                continue;
+            }
+            return None;
+        }
+        return None;
+    }
     if !first.fills_role_with(
         DcRole::GlobalGraphSystemBlockMostRecentNodeId,
         resolver,
@@ -415,22 +476,30 @@ fn lower_semantic_tokens_historical_fallback(
     strip_leading_pin: bool,
 ) -> Vec<DcChar> {
     let mut pos = skip_comment_frames(chars, 0, resolver);
-    if strip_leading_pin
-        && let Some(first) = chars.get(pos).copied()
-        && first.fills_role_with(
+    if strip_leading_pin && let Some(first) = chars.get(pos).copied() {
+        if first.fills_role_with(DcRole::BeginPinDescription, resolver) {
+            let mut end_idx = pos.saturating_add(1);
+            while let Some(&tok) = chars.get(end_idx) {
+                end_idx = end_idx.saturating_add(1);
+                if tok.fills_role_with(DcRole::EndPinDescription, resolver) {
+                    pos = end_idx;
+                    break;
+                }
+            }
+        } else if first.fills_role_with(
             DcRole::GlobalGraphSystemBlockMostRecentNodeId,
             resolver,
-        )
-        && let Some(arg) = chars.get(pos.saturating_add(1)).copied()
-    {
-        if arg.fills_role_with(DcRole::Escape, resolver)
-            || arg.fills_role_with(DcRole::QuoteFollowingDcAsAtom, resolver)
+        ) && let Some(arg) = chars.get(pos.saturating_add(1)).copied()
         {
-            if chars.get(pos.saturating_add(2)).is_some() {
-                pos = pos.saturating_add(3);
+            if arg.fills_role_with(DcRole::Escape, resolver)
+                || arg.fills_role_with(DcRole::QuoteFollowingDcAsAtom, resolver)
+            {
+                if chars.get(pos.saturating_add(2)).is_some() {
+                    pos = pos.saturating_add(3);
+                }
+            } else {
+                pos = pos.saturating_add(2);
             }
-        } else {
-            pos = pos.saturating_add(2);
         }
     }
 

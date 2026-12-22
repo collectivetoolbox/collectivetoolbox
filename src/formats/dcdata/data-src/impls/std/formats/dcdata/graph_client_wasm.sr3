@@ -32,8 +32,8 @@ use std/dc:
     dcBeginBlockComment dcBeginBlockCommentNewLine dcBeginDocument
     dcBeginEnumDecl dcBeginGraphNodeDefinition dcBeginIdentifier
     dcBeginList dcBeginLiteral dcBeginModule dcBeginNamedStructDecl
-    dcBeginNumber dcBeginParameter dcBeginPositionalStructDecl
-    dcBeginRoutine dcBeginRoutineDecl dcBeginSingleLineComment
+    dcBeginNumber dcBeginParameter dcBeginPinDescription
+    dcBeginPositionalStructDecl dcBeginRoutine dcBeginRoutineDecl dcBeginSingleLineComment
     dcBeginSingleLineCommentNewLine dcBeginStagerModule
     dcBeginTestBlock dcBeginTypeDef dcBeginWasmProgram
     dcCanonicalDecomposition dcCanonicalName
@@ -1386,25 +1386,42 @@ pub v/capCallRes/stripConvertTargetPin capClient/cliIn l/dc/rawTarget
     immu dc/bodyFirst dcAtOr /body u64:0 dc:0.
     let b/wrappedInDoc235 false.
     let l/dc/pinScanBody /body.
+    let b/is1965Pin eq /bodyFirst /dcBeginPinDescription.
     let b/startsWithPin
-        eq /bodyFirst /dcGlobalGraphSystemBlockMostRecentNodeId.
+        or
+            /is1965Pin
+            eq /bodyFirst /dcGlobalGraphSystemBlockMostRecentNodeId.
     if
         and
             not /startsWithPin
             lt u128FromDc /bodyFirst } u128:8589934592
-        immu capBoolRes/pe
-            dcIsEquiv /cli
-                /bodyFirst
-                /dcGlobalGraphSystemBlockMostRecentNodeId.
-        set /cli field /pe cli:.
-        if not field /pe ok:
+        immu capBoolRes/pe1965
+            dcIsEquiv /cli /bodyFirst /dcBeginPinDescription.
+        set /cli field /pe1965 cli:.
+        if not field /pe1965 ok:
             return
                 structNew capCallRes:
                     cli: /cli
                     ok: false
-                    payload: field /pe errTokens:
+                    payload: field /pe1965 errTokens:
                 }.
-        set /startsWithPin field /pe val:.
+        if field /pe1965 val:
+            set /is1965Pin true.
+            set /startsWithPin true.
+        else
+            immu capBoolRes/pe
+                dcIsEquiv /cli
+                    /bodyFirst
+                    /dcGlobalGraphSystemBlockMostRecentNodeId.
+            set /cli field /pe cli:.
+            if not field /pe ok:
+                return
+                    structNew capCallRes:
+                        cli: /cli
+                        ok: false
+                        payload: field /pe errTokens:
+                    }.
+            set /startsWithPin field /pe val:.
     if not /startsWithPin
         let b/isDoc235 eq /bodyFirst /dcBeginDocument.
         if
@@ -1429,35 +1446,60 @@ pub v/capCallRes/stripConvertTargetPin capClient/cliIn l/dc/rawTarget
                     case none: l/dc: }.
             if gt len /innerTail } u64:0
                 immu dc/innerFirst dcAtOr /innerTail u64:0 dc:0.
+                let b/innerIs1965
+                    eq /innerFirst /dcBeginPinDescription.
                 let b/innerPin
-                    eq /innerFirst
-                        /dcGlobalGraphSystemBlockMostRecentNodeId.
+                    or
+                        /innerIs1965
+                        eq /innerFirst
+                            /dcGlobalGraphSystemBlockMostRecentNodeId.
                 if
                     and
                         not /innerPin
                         lt u128FromDc /innerFirst } u128:8589934592
-                    immu capBoolRes/ipe
+                    immu capBoolRes/ipe1965
                         dcIsEquiv /cli
                             /innerFirst
-                            /dcGlobalGraphSystemBlockMostRecentNodeId.
-                    set /cli field /ipe cli:.
-                    if not field /ipe ok:
+                            /dcBeginPinDescription.
+                    set /cli field /ipe1965 cli:.
+                    if not field /ipe1965 ok:
                         return
                             structNew capCallRes:
                                 cli: /cli
                                 ok: false
-                                payload: field /ipe errTokens:
+                                payload: field /ipe1965 errTokens:
                             }.
-                    set /innerPin field /ipe val:.
+                    if field /ipe1965 val:
+                        set /innerIs1965 true.
+                        set /innerPin true.
+                    else
+                        immu capBoolRes/ipe
+                            dcIsEquiv /cli
+                                /innerFirst
+                                /dcGlobalGraphSystemBlockMostRecentNodeId.
+                        set /cli field /ipe cli:.
+                        if not field /ipe ok:
+                            return
+                                structNew capCallRes:
+                                    cli: /cli
+                                    ok: false
+                                    payload: field /ipe errTokens:
+                                }.
+                        set /innerPin field /ipe val:.
                 if /innerPin
                     set /wrappedInDoc235 true.
+                    set /is1965Pin /innerIs1965.
                     set /pinScanBody /innerTail.
                     set /startsWithPin true.
     if not /startsWithPin
         return
             structNew capCallRes: cli: /cli ok: true payload: /body }.
     let buf/dc/pinCheck bufNew dc: len /pinScanBody.
-    bufPush /pinCheck /dcGlobalGraphSystemBlockMostRecentNodeId.
+    bufPush /pinCheck
+        if /is1965Pin
+            /dcBeginPinDescription
+        else
+            /dcGlobalGraphSystemBlockMostRecentNodeId.
     match slice /pinScanBody u64:1 len /pinScanBody
         case some l/dc/rest: bufExtend /pinCheck /rest.
         case none: nop.

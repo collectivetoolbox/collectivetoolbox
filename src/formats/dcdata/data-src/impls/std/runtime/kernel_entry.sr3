@@ -25,8 +25,9 @@
 ns std/runtime/kernel_entry.
 use std/dcs: dcsToList dcsFromList }.
 use std/dc:
-    dcBeginDocumentReplaySession
-    dcGlobalGraphSystemBlockMostRecentNodeId dcResolveToPin
+    dcBeginDocumentReplaySession dcBeginPinDescription
+    dcEndPinDescription dcGlobalGraphSystemBlockMostRecentNodeId
+    dcResolveToPin
 }.
 use std/utilities/seq:
     dcAtOr u8sToUnicodeDcs hasAnySysRegionToken
@@ -36,8 +37,9 @@ use std/formats/dc_framing:
     parsePinDescriptionAt
 }.
 use std/formats/dcdata/graph_client:
-    capClient capCallRes capOptNodeRes capRawBytesRes capU128ListRes
-    emptyClient pinClientTo mergePinnedClientCache queryWatermark
+    capClient capCallRes capOptNodeRes capRawBytesRes
+    capTripleListRes capU128ListRes emptyClient pinClientTo
+    mergePinnedClientCache queryWatermark queryTriples
 }.
 use std/formats/dcdata/graph_client_wasm:
     resolveStageLOrRDecomp expandWasmTokens execPureWasmBytesStep
@@ -125,6 +127,41 @@ v/capCallRes/invokePinnedDcsRoutine capClient/outerCliIn u128/effPin
         mergePinnedClientCache /outerCli field /runRes cli:.
     with /runRes cli: /merged.
 
+: If `pCliIn` predates `Dc 1965` (`Begin pin description`) and `docToks`
+: begins with a `Dc 1965..Dc 1966` header pin, rewrites that leading
+: header to standalone `Dc 641 l<pin>` so frozen pre-cutover nested
+: routines understand the header pin.
+v/tup: capClient l/dc }/adaptLeadingPinForPinnedRoutine
+        capClient/pCliIn l/dc/docToks
+    immu u64/p0 skipAllComments /docToks u64:0.
+    if ne dcAtOr /docToks /p0 dc:0 } /dcBeginPinDescription
+        return tupNew: /pCliIn /docToks }.
+    immu capTripleListRes/tr
+        queryTriples /pCliIn
+            false
+            dc:0
+            true
+            /dcBeginPinDescription
+            false
+            dc:0.
+    let capClient/pCli field /tr cli:.
+    if and field /tr ok: } gt len field /tr triples: } } u64:0
+        return tupNew: /pCli /docToks }.
+    match parsePinDescriptionAt /docToks /p0
+        case some u128Step/ps:
+            let buf/dc/out bufNew dc: len /docToks.
+            match slice /docToks u64:0 /p0
+                case some l/dc/pre: bufExtend /out /pre.
+                case none: nop.
+            bufPush /out /dcGlobalGraphSystemBlockMostRecentNodeId.
+            bufPush /out dcFromU128 field /ps val:.
+            match slice /docToks field /ps nextPos: } len /docToks
+                case some l/dc/post: bufExtend /out /post.
+                case none: nop.
+            tupNew: /pCli bufFreeze /out } }.
+        case none: tupNew: /pCli /docToks }.
+        case err l/dc/_e: tupNew: /pCli /docToks }.
+
 : Prepares an evaluated `dcs` document as a drawable display frame,
 : resolving `std/runtime/runtime::prepareDisplayFrame` (`l8590013773`)
 : at the document's `Dc 641` pin (clamped to
@@ -145,11 +182,20 @@ pub v/dcs/preparePinnedDisplayFrame dcs/doc
                 return prepareDisplayFrame /doc.
             immu u128/floor firstGraphRuntimeDisplayPin.
             immu u128/effPin if lt /pinId /floor } /floor /pinId.
+            immu tup: capClient b l/dc }/pr pinClientTo /cli /effPin.
+            if not field /pr u32:1
+                return dcsFromList field /pr u32:2.
+            immu tup: capClient l/dc }/adapted
+                adaptLeadingPinForPinnedRoutine
+                    field /pr u32:0
+                    /toks.
+            immu capClient/mCli
+                mergePinnedClientCache /cli field /adapted u32:0.
             immu capCallRes/res
-                invokePinnedDcsRoutine /cli
+                invokePinnedDcsRoutine /mCli
                     /effPin
                     dcFromU128 u128:8590013773
-                    /toks.
+                    field /adapted u32:1.
             dcsFromList field /res payload:.
 
 : Renders a drawable `dcs` frame (optionally prefixed with `Dc 1938
@@ -189,7 +235,7 @@ pub v/dcs/renderPinnedTeletypeDcs dcs/req
                 return
                     dcsFromList
                         errRecord
-                            b"Expected Dc 641 pin after Dc 1938".
+                            b"Expected Dc 1965..1966 pin after Dc 1938".
     renderFrameToTeletypeDcs /req.
 
 : Resolves the active `std/runtime/kernel_entry::kernelEntryDcs`
@@ -293,7 +339,7 @@ pub v/dcs/compileDocumentWithNestedKernel dcs/doc
                 return
                     dcsFromList
                         errRecord
-                            b"Expected Dc 641 pin after Dc 1938".
+                            b"Expected Dc 1965..1966 pin after Dc 1938".
     immu l/dc/elevErr verifyOrdinaryDocNoElevation /innerToks.
     if gt len /elevErr } u64:0 } return dcsFromList /elevErr.
     let b/hasTargetPin /hasOuterEnv.
@@ -345,11 +391,15 @@ pub v/dcs/compileDocumentWithNestedKernel dcs/doc
         if not field /innerK u32:1
             return dcsFromList field /innerK u32:4.
         if field /innerK u32:2
+            immu tup: capClient l/dc }/adapted
+                adaptLeadingPinForPinnedRoutine /pCli /innerToks.
+            set /pCli field /adapted u32:0.
+            set /cli mergePinnedClientCache /cli /pCli.
             immu capCallRes/nestedRes
                 invokePinnedDcsRoutine /cli
                     /pinId
                     field /innerK u32:3
-                    /innerToks.
+                    field /adapted u32:1.
             immu l/dc/nPay field /nestedRes payload:.
             immu l/dc/nOut
                 if /needsDcmm2Wrap

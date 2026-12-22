@@ -927,6 +927,33 @@ pub fn dcstring_to_wasm_with_resolver(
 
     let (pinned_resolver, body_raw_tokens) = if resolver.token_fills_role(
         first_raw.to_u128(),
+        DcRole::BeginPinDescription,
+    ) {
+        let end_offset = raw_tokens
+            .iter()
+            .skip(1)
+            .position(|ch| {
+                resolver.token_fills_role(
+                    ch.to_u128(),
+                    DcRole::EndPinDescription,
+                )
+            })
+            .context("Unclosed Dc 1965..Dc 1966 pin_description in Dc-WASM document")?;
+        let pin_end_idx = end_offset.saturating_add(2);
+        let pin_slice = raw_tokens
+            .get(..pin_end_idx)
+            .context("Dc 1965..Dc 1966 pin_description slice out of bounds")?;
+        let pin_id =
+            crate::navigator::extract_pin_node_id_from_pin_description(
+                pin_slice, resolver, None,
+            )?;
+        let pinned =
+            ctb_formats_dcdata::syntax::syntax_resolver_at_most_recent(pin_id)?;
+        // Reason for fallback: an exhausted slice after the pin header yields an empty slice that fails validation below.
+        let rest = raw_tokens.get(pin_end_idx..).unwrap_or(&[]);
+        (Some(pinned), rest)
+    } else if resolver.token_fills_role(
+        first_raw.to_u128(),
         DcRole::GlobalGraphSystemBlockMostRecentNodeId,
     ) {
         let first_pin_tok = raw_tokens.get(1).copied().context(

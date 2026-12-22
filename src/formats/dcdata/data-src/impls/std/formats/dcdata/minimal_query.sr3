@@ -28,12 +28,12 @@ ns std/formats/dcdata/minimal_query.
 use std/dcs: dcsToList dcsFromList }.
 use std/dctf: tokEscapedLiteral encodeDcStream decodeDcStream }.
 use std/dc:
-    dcBeginGraphNodeDefinition dcBeginList
+    dcBeginGraphNodeDefinition dcBeginList dcBeginPinDescription
     dcDistributeStatementOverEach dcEndGraphNodeDefinition dcEndList
-    dcEscape dcEvaluateValueAsAtom
+    dcEndPinDescription dcEscape dcEvaluateValueAsAtom
     dcGlobalGraphSystemBlockMostRecentNodeId dcListElementSeparator
-    dcMinimalSystemGraphQuery dcOptionalAbsent
-    dcQuoteFollowingDcAsAtom dcRange dcResolveToPin
+    dcMinimalSystemGraphQuery dcMostRecentGlobalGraphNodeId
+    dcOptionalAbsent dcQuoteFollowingDcAsAtom dcRange dcResolveToPin
     dcStartEncapsulationBinary dcThisElement dcTypeString dcValueRange
     dcWildcardPattern
 }.
@@ -737,30 +737,162 @@ pub v/l/dc/evalMinimalSystemGraphQueryTokens l/dc/tokens
         if lt len /rest } u64:3
             return
                 errRecord
-                    b"Missing Dc 641 pin_description in Dc 1938".
-        immu rawBoolRes/is641
+                    b"Missing [pin_description] in Dc 1938".
+        immu dc/pinOpen dcAtOr /rest u64:1 dc:0.
+        immu rawBoolRes/is1965
             tokenFillsRoleInRawGraph /outerCli
-                dcAtOr /rest u64:1 dc:0
-                /dcGlobalGraphSystemBlockMostRecentNodeId.
-        set /outerCli field /is641 cli:.
-        if not field /is641 ok: } } return field /is641 errTokens:.
-        if not field /is641 val:
-            return
-                errRecord
-                    b"Expected Dc 641 pin_description in Dc 1938".
-        immu tup: rawClient b dc b u64 l/dc }/pinAtom
-            consumeQueryAtom /outerCli /rest u64:2.
-        set /outerCli field /pinAtom u32:0.
-        if not field /pinAtom u32:1
-            return errRecord b"Invalid pin node ID in Dc 1938".
-        immu tup: rawClient b l/dc }/pr
-            pinRawClientTo /outerCli u128FromDc field /pinAtom u32:2.
-        if not field /pr u32:1 } } return field /pr u32:2.
-        set /pinnedCli field /pr u32:0.
-        set /rest
-            match slice /rest field /pinAtom u32:4 } len /rest
-                case some l/dc/s: /s.
-                case none: l/dc: }.
+                /pinOpen
+                /dcBeginPinDescription.
+        set /outerCli field /is1965 cli:.
+        if not field /is1965 ok: } } return field /is1965 errTokens:.
+        if field /is1965 val:
+            let u64/cur u64:2.
+            let b/hasSys false.
+            let b/hasGlob false.
+            let u128/sysId u128:0.
+            let u128/globId u128:0.
+            let b/closed false.
+            while lt /cur len /rest
+                immu dc/tok dcAtOr /rest /cur dc:0.
+                immu rawBoolRes/is1966
+                    tokenFillsRoleInRawGraph /outerCli
+                        /tok
+                        /dcEndPinDescription.
+                set /outerCli field /is1966 cli:.
+                if not field /is1966 ok:
+                    return field /is1966 errTokens:.
+                if field /is1966 val:
+                    set /cur wrapAdd /cur u64:1.
+                    set /closed true.
+                    break.
+                immu rawBoolRes/c641
+                    tokenFillsRoleInRawGraph /outerCli
+                        /tok
+                        /dcGlobalGraphSystemBlockMostRecentNodeId.
+                set /outerCli field /c641 cli:.
+                if not field /c641 ok: } } return field /c641 errTokens:.
+                if field /c641 val:
+                    if /hasSys
+                        return
+                            errRecord
+                                b"Duplicate Dc 641 in Dc 1965..Dc 1966".
+                    immu u64/opPos wrapAdd /cur u64:1.
+                    if
+                        or
+                            ge /opPos len /rest
+                            eq
+                                dcAtOr /rest /opPos dc:0
+                                /dcEndPinDescription
+                        return
+                            errRecord
+                                b"Missing Dc 641 operand in Dc 1965..Dc 1966".
+                    immu tup: rawClient b dc b u64 l/dc }/sa
+                        consumeQueryAtom /outerCli /rest /opPos.
+                    set /outerCli field /sa u32:0.
+                    if not field /sa u32:1
+                        return
+                            errRecord
+                                b"Invalid Dc 641 node ID in Dc 1938".
+                    set /hasSys true.
+                    set /sysId u128FromDc field /sa u32:2.
+                    set /cur field /sa u32:4.
+                    continue.
+                immu rawBoolRes/c1967
+                    tokenFillsRoleInRawGraph /outerCli
+                        /tok
+                        /dcMostRecentGlobalGraphNodeId.
+                set /outerCli field /c1967 cli:.
+                if not field /c1967 ok:
+                    return field /c1967 errTokens:.
+                if field /c1967 val:
+                    if /hasGlob
+                        return
+                            errRecord
+                                b"Duplicate Dc 1967 in Dc 1965..Dc 1966".
+                    immu u64/opPos wrapAdd /cur u64:1.
+                    if
+                        or
+                            ge /opPos len /rest
+                            eq
+                                dcAtOr /rest /opPos dc:0
+                                /dcEndPinDescription
+                        return
+                            errRecord
+                                b"Missing Dc 1967 operand in Dc 1965..Dc 1966".
+                    immu tup: rawClient b dc b u64 l/dc }/ga
+                        consumeQueryAtom /outerCli /rest /opPos.
+                    set /outerCli field /ga u32:0.
+                    if not field /ga u32:1
+                        return
+                            errRecord
+                                b"Invalid Dc 1967 node ID in Dc 1938".
+                    set /hasGlob true.
+                    set /globId u128FromDc field /ga u32:2.
+                    set /cur field /ga u32:4.
+                    continue.
+                return
+                    errRecord
+                        b"Unrecognized pin clause in Dc 1965..Dc 1966".
+            if not /closed
+                return
+                    errRecord
+                        b"Unclosed Dc 1965..Dc 1966 in Dc 1938".
+            if and not /hasSys } not /hasGlob
+                return
+                    errRecord
+                        b"Empty Dc 1965..Dc 1966 in Dc 1938".
+            if /hasGlob
+                immu tup: rawClient b l/dc }/gr
+                    pinRawClientTo /outerCli /globId.
+                if not field /gr u32:1 } } return field /gr u32:2.
+                if and /hasSys gt /sysId /globId
+                    return
+                        errRecord
+                            b"Dc 641 pin exceeds Dc 1967 pin in Dc 1938".
+            immu u128/effId if /hasSys } /sysId /globId.
+            immu tup: rawClient b l/dc }/pr
+                pinRawClientTo /outerCli /effId.
+            if not field /pr u32:1 } } return field /pr u32:2.
+            set /pinnedCli field /pr u32:0.
+            set /rest
+                match slice /rest /cur len /rest
+                    case some l/dc/s: /s.
+                    case none: l/dc: }.
+        else
+            immu rawBoolRes/is641
+                tokenFillsRoleInRawGraph /outerCli
+                    /pinOpen
+                    /dcGlobalGraphSystemBlockMostRecentNodeId.
+            set /outerCli field /is641 cli:.
+            if not field /is641 ok: } } return field /is641 errTokens:.
+            if not field /is641 val:
+                return
+                    errRecord
+                        b"Expected Dc 1965..Dc 1966 pin_description in Dc 1938".
+            immu tup: rawClient b dc b u64 l/dc }/pinAtom
+                consumeQueryAtom /outerCli /rest u64:2.
+            set /outerCli field /pinAtom u32:0.
+            if not field /pinAtom u32:1
+                return errRecord b"Invalid pin node ID in Dc 1938".
+            immu tup: rawClient b l/dc }/pr
+                pinRawClientTo /outerCli
+                    u128FromDc field /pinAtom u32:2.
+            if not field /pr u32:1 } } return field /pr u32:2.
+            set /pinnedCli field /pr u32:0.
+            immu rawNodeListRes/check1965
+                rawQueryAllPostings /pinnedCli
+                    l/dc: /dcBeginPinDescription }.
+            set /pinnedCli field /check1965 cli:.
+            if not field /check1965 ok:
+                return field /check1965 errTokens:.
+            if gt len field /check1965 nodes: } } u64:0
+                return
+                    errRecord
+                        b"Expected Dc 1965..Dc 1966 pin_description in Dc 1938".
+            set /rest
+                match slice /rest field /pinAtom u32:4 } len /rest
+                    case some l/dc/s: /s.
+                    case none: l/dc: }.
     if eq len /rest } u64:0
         return errRecord b"Empty query after Dc 1938 pin".
     immu rawBoolRes/is1939

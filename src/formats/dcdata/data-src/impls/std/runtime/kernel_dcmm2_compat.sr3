@@ -36,14 +36,14 @@ ns std/runtime/kernel_dcmm2_compat.
 use std/dctf: dcShortId dcFormatId tokIdent tokDcNumberU64 }.
 use std/dc:
     dcBeginIdentifier dcBeginKvMap dcBeginKvPair dcBeginList
-    dcBeginLiteral dcBeginNumber dcBeginTypeDef dcBeginWasmProgram
-    dcEndEncapsulationBinary dcEndIdentifier dcEndKvMap dcEndKvPair
-    dcEndList dcEndLiteral dcEndNumber dcEndTypeDef dcEndWasmProgram
-    dcEntityType dcEscape
-    dcGlobalGraphSystemBlockMostRecentNodeId dcListElementSeparator
-    dcOptionalAbsent dcQuoteFollowingDcAsAtom dcResolveToPin
-    dcStartEncapsulationBinary dcTypeAny dcTypeRoutine dcWasmBlock
-    dcWasmBr dcWasmBrIf dcWasmCall
+    dcBeginLiteral dcBeginNumber dcBeginPinDescription dcBeginTypeDef
+    dcBeginWasmProgram dcEndEncapsulationBinary dcEndIdentifier
+    dcEndKvMap dcEndKvPair dcEndList dcEndLiteral dcEndNumber
+    dcEndPinDescription dcEndTypeDef dcEndWasmProgram dcEntityType
+    dcEscape dcGlobalGraphSystemBlockMostRecentNodeId
+    dcListElementSeparator dcOptionalAbsent dcQuoteFollowingDcAsAtom
+    dcResolveToPin dcStartEncapsulationBinary dcTypeAny dcTypeRoutine
+    dcWasmBlock dcWasmBr dcWasmBrIf dcWasmCall
     dcWasmElse dcWasmEnd dcWasmI32Add dcWasmI32And dcWasmI32Const
     dcWasmI32Eq dcWasmI32Eqz dcWasmI32GeU dcWasmI32GtU dcWasmI32LeU
     dcWasmI32Load dcWasmI32Load8U dcWasmI32LtU dcWasmI32Ne
@@ -1390,6 +1390,19 @@ pub v/tup: b l/dc }/tryExtractLeadingPinnedWasmProgram l/dc/tokens
         in
             l/dc:
                 /dcResolveToPin
+                /dcBeginPinDescription
+                /dcGlobalGraphSystemBlockMostRecentNodeId
+                dc:l8589979364
+                /dcEndPinDescription
+                /dcBeginWasmProgram /dcEndWasmProgram
+            }
+        out
+            tupNew:
+                true l/dc: /dcBeginWasmProgram /dcEndWasmProgram }
+            }
+        in
+            l/dc:
+                /dcResolveToPin
                 /dcGlobalGraphSystemBlockMostRecentNodeId
                 dc:l8589979364 /dcBeginWasmProgram /dcEndWasmProgram
             }
@@ -1403,12 +1416,13 @@ pub v/tup: b l/dc }/tryExtractLeadingPinnedWasmProgram l/dc/tokens
     if ge /p0 /n } return /noHit.
     if eq dcAtOr /tokens /p0 dc:0 } /dcResolveToPin
         set /p0 skipAllComments /tokens wrapAdd /p0 u64:1.
+    immu dc/p0Tok dcAtOr /tokens /p0 dc:0.
     if
         or
             ge /p0 /n
-            ne
-                dcAtOr /tokens /p0 dc:0 }
-                /dcGlobalGraphSystemBlockMostRecentNodeId
+            and
+                ne /p0Tok /dcBeginPinDescription
+                ne /p0Tok /dcGlobalGraphSystemBlockMostRecentNodeId
         return /noHit.
     match parsePinDescriptionAt /tokens /p0
         case some u128Step/ps:

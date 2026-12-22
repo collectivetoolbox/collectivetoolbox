@@ -27,8 +27,8 @@ use std/dcs: dcsToList dcsFromList }.
 use std/dctf: dcShortId }.
 use std/dc:
     dcApproximateDecomposition dcBeginDocument dcBeginErrorRecord
-    dcBeginLiteral dcBeginModule dcBeginRoutine dcBeginRoutineDecl
-    dcBeginSetTextColor dcBeginStagerModule dcBeginTestBlock
+    dcBeginLiteral dcBeginModule dcBeginPinDescription dcBeginRoutine
+    dcBeginRoutineDecl dcBeginSetTextColor dcBeginStagerModule dcBeginTestBlock
     dcBeginUnboundedContent dcBeginWasmProgram
     dcCanonicalDecomposition dcCompatibilityDecomposition
     dcCrossReference dcDistributeStatementOverEach dcEndDocument
@@ -492,19 +492,33 @@ pub v/l/dc/lowerSemanticTokensToUnicode l/dc/tokens
     let u64/pos skipAllComments /tokens u64:0.
     if lt /pos /n
         immu dc/first dcAtOr /tokens /pos dc:0.
+        let b/is1965Pin eq /first /dcBeginPinDescription.
         let b/startsPin
-            eq /first /dcGlobalGraphSystemBlockMostRecentNodeId.
+            or
+                /is1965Pin
+                eq /first /dcGlobalGraphSystemBlockMostRecentNodeId.
         if and not /startsPin } gt u128FromDc /first } /maxUnicodeU128
-            immu capBoolRes/pe
-                dcIsEquiv
-                    field /st cli:
-                    /first
-                    /dcGlobalGraphSystemBlockMostRecentNodeId.
-            set /st with /st cli: field /pe cli:.
-            if field /pe ok: } set /startsPin field /pe val:.
+            immu capBoolRes/pe1965
+                dcIsEquiv field /st cli: } /first /dcBeginPinDescription.
+            set /st with /st cli: field /pe1965 cli:.
+            if and field /pe1965 ok: } field /pe1965 val:
+                set /is1965Pin true.
+                set /startsPin true.
+            else
+                immu capBoolRes/pe
+                    dcIsEquiv
+                        field /st cli:
+                        /first
+                        /dcGlobalGraphSystemBlockMostRecentNodeId.
+                set /st with /st cli: field /pe cli:.
+                if field /pe ok: } set /startsPin field /pe val:.
         if /startsPin
             let buf/dc/pinBuf bufNew dc: wrapSub /n /pos.
-            bufPush /pinBuf /dcGlobalGraphSystemBlockMostRecentNodeId.
+            bufPush /pinBuf
+                if /is1965Pin
+                    /dcBeginPinDescription
+                else
+                    /dcGlobalGraphSystemBlockMostRecentNodeId.
             match slice /tokens wrapAdd /pos u64:1 } /n
                 case some l/dc/rest: bufExtend /pinBuf /rest.
                 case none: nop.

@@ -17,7 +17,8 @@ You should have received a copy of the GNU Affero General Public License along
 with this program.  If not, see <https://www.gnu.org/licenses/>.
 */
 
-//! `Dc 641` System-block pin discovery, header placement checks, and unpinned fallback resolution.
+//! `Dc 1965..1966` (`[pin_description]`) and `Dc 641` System-block pin discovery,
+//! header placement checks, fail-closed clause enforcement, and unpinned fallback resolution.
 
 #[allow(
     unused_imports,
@@ -27,7 +28,32 @@ with this program.  If not, see <https://www.gnu.org/licenses/>.
 use crate::utilities::*;
 use super::*;
 
+mod pin_description;
+pub use pin_description::{DcOptionalPinDescription, DcPinDescription};
+
 impl<'a> DcDocumentNavigator<'a> {
+    pub(super) fn is_pin_description_opener(
+        ch: DcChar,
+        resolver: &dyn SyntaxRuleResolver,
+    ) -> bool {
+        (ch == ctb_formats_dcdata::dc::DC_BEGIN_PIN_DESCRIPTION
+            || ch.fills_role_with(DcRole::BeginPinDescription, resolver))
+            && CharTarget::from_u128(ch.to_u128())
+                .and_then(|target| resolver.closer_for_opener(&target))
+                .is_some()
+    }
+
+    pub(super) fn is_global_graph_most_recent_node_id_tag(
+        ch: DcChar,
+        resolver: &dyn SyntaxRuleResolver,
+    ) -> bool {
+        ch == ctb_formats_dcdata::dc::DC_MOST_RECENT_GLOBAL_GRAPH_NODE_ID
+            || ch.fills_role_with(
+                DcRole::MostRecentGlobalGraphNodeId,
+                resolver,
+            )
+    }
+
     pub(super) fn is_most_recent_node_id_tag(
         ch: DcChar,
         resolver: &dyn SyntaxRuleResolver,
@@ -200,42 +226,216 @@ impl<'a> DcDocumentNavigator<'a> {
         limit: u64,
         resolver: &dyn SyntaxRuleResolver,
     ) -> HeaderPinCandidate {
+        let (arg_dc, arg_escaped, _) =
+            self.read_pin_atom_operand_at(after_tag, limit, resolver);
+        HeaderPinCandidate {
+            tag_offset,
+            arg_dc,
+            arg_escaped,
+            global_dc: None,
+            global_escaped: false,
+            unknown_clause_dc: None,
+            malformed_reason: None,
+        }
+    }
+
+    fn read_pin_atom_operand_at(
+        &mut self,
+        after_tag: u64,
+        limit: u64,
+        resolver: &dyn SyntaxRuleResolver,
+    ) -> (Option<DcChar>, bool, u64) {
         if after_tag >= limit {
-            return HeaderPinCandidate {
-                tag_offset,
-                arg_dc: None,
-                arg_escaped: false,
-            };
+            return (None, false, after_tag);
         }
         let Ok(Some((arg_tok, after_arg))) =
             self.read_token_or_binary_at(after_tag)
         else {
-            return HeaderPinCandidate {
-                tag_offset,
-                arg_dc: None,
-                arg_escaped: false,
-            };
+            return (None, false, limit);
         };
         if arg_tok.fills_role_with(DcRole::Escape, resolver) {
-            let escaped = if after_arg < limit {
-                self.read_token_or_binary_at(after_arg)
-                    .ok()
-                    .flatten()
-                    .map(|(ch, _)| ch)
-            } else {
-                None
-            };
-            return HeaderPinCandidate {
-                tag_offset,
-                arg_dc: escaped,
-                arg_escaped: true,
-            };
+            if after_arg < limit
+                && let Ok(Some((ch, after_esc))) =
+                    self.read_token_or_binary_at(after_arg)
+            {
+                return (Some(ch), true, after_esc);
+            }
+            return (None, true, after_arg);
         }
-        HeaderPinCandidate {
+        if arg_tok.fills_role_with(DcRole::QuoteFollowingDcAsAtom, resolver) {
+            if after_arg < limit
+                && let Ok(Some((ch, after_q))) =
+                    self.read_token_or_binary_at(after_arg)
+            {
+                if ch.fills_role_with(DcRole::Escape, resolver) {
+                    if after_q < limit
+                        && let Ok(Some((esc_ch, after_q_esc))) =
+                            self.read_token_or_binary_at(after_q)
+                    {
+                        return (Some(esc_ch), false, after_q_esc);
+                    }
+                    return (None, true, after_q);
+                }
+                return (Some(ch), false, after_q);
+            }
+            return (None, false, after_arg);
+        }
+        (Some(arg_tok), false, after_arg)
+    }
+
+    pub(super) fn read_pin_description_candidate_at(
+        &mut self,
+        tag_offset: u64,
+        after_opener: u64,
+        limit: u64,
+        resolver: &dyn SyntaxRuleResolver,
+    ) -> HeaderPinCandidate {
+        let pin_closer =
+            ctb_formats_dcdata::dc::DC_END_PIN_DESCRIPTION.to_u128();
+        let mut cand = HeaderPinCandidate {
             tag_offset,
-            arg_dc: Some(arg_tok),
+            arg_dc: None,
             arg_escaped: false,
+            global_dc: None,
+            global_escaped: false,
+            unknown_clause_dc: None,
+            malformed_reason: None,
+        };
+        let mut saw_sys = false;
+        let mut saw_glob = false;
+        let mut closed = false;
+        let mut pos = after_opener;
+        while pos < limit {
+            let Ok(Some((tok, after_tok))) = self.read_token_or_binary_at(pos)
+            else {
+                cand.malformed_reason
+                    .get_or_insert("Malformed token inside header Dc 1965..Dc 1966 pin description");
+                break;
+            };
+            if tok.to_u128() == pin_closer
+                || resolver.is_equivalent_to(tok.to_u128(), pin_closer)
+                || tok.fills_role_with(DcRole::EndPinDescription, resolver)
+            {
+                closed = true;
+                break;
+            }
+            if Self::is_most_recent_node_id_tag(tok, resolver) {
+                if saw_sys {
+                    cand.malformed_reason.get_or_insert(
+                        "Duplicate Dc 641 clause in header Dc 1965..Dc 1966 pin description",
+                    );
+                }
+                saw_sys = true;
+                let (dc_opt, esc, next_pos) =
+                    self.read_pin_atom_operand_at(after_tok, limit, resolver);
+                if dc_opt.is_none() && !esc {
+                    cand.malformed_reason.get_or_insert(
+                        "Missing System-block node ID operand for Dc 641 in header Dc 1965..Dc 1966 pin description",
+                    );
+                    break;
+                }
+                if dc_opt
+                    == Some(ctb_formats_dcdata::dc::DC_END_PIN_DESCRIPTION)
+                    && !esc
+                {
+                    cand.malformed_reason.get_or_insert(
+                        "Missing System-block node ID operand before Dc 1966 in header pin description",
+                    );
+                    closed = true;
+                    break;
+                }
+                cand.arg_dc = dc_opt;
+                cand.arg_escaped = esc;
+                pos = next_pos;
+                continue;
+            }
+            if Self::is_global_graph_most_recent_node_id_tag(tok, resolver) {
+                if saw_glob {
+                    cand.malformed_reason.get_or_insert(
+                        "Duplicate Dc 1967 clause in header Dc 1965..Dc 1966 pin description",
+                    );
+                }
+                saw_glob = true;
+                let (dc_opt, esc, next_pos) =
+                    self.read_pin_atom_operand_at(after_tok, limit, resolver);
+                if dc_opt.is_none() && !esc {
+                    cand.malformed_reason.get_or_insert(
+                        "Missing global-graph node ID operand for Dc 1967 in header Dc 1965..Dc 1966 pin description",
+                    );
+                    break;
+                }
+                if dc_opt
+                    == Some(ctb_formats_dcdata::dc::DC_END_PIN_DESCRIPTION)
+                    && !esc
+                {
+                    cand.malformed_reason.get_or_insert(
+                        "Missing global-graph node ID operand before Dc 1966 in header pin description",
+                    );
+                    closed = true;
+                    break;
+                }
+                cand.global_dc = dc_opt;
+                cand.global_escaped = esc;
+                pos = next_pos;
+                continue;
+            }
+            cand.unknown_clause_dc.get_or_insert(tok);
+            if tok.fills_role_with(DcRole::Escape, resolver)
+                || tok.fills_role_with(DcRole::QuoteFollowingDcAsAtom, resolver)
+            {
+                if let Ok(Some((_, after_esc))) =
+                    self.read_token_or_binary_at(after_tok)
+                {
+                    pos = after_esc;
+                    continue;
+                }
+                break;
+            }
+            if tok.fills_role_with(DcRole::StartEncapsulationBinary, resolver) {
+                if let Ok((after_bin, DcFrameHeaderInfo::Binary { .. })) = self
+                    .scan_binary_at(
+                        pos,
+                        &DcProjectionPolicy::forgiving_quiet(),
+                        resolver,
+                    )
+                {
+                    pos = after_bin;
+                    continue;
+                }
+            }
+            if let Some(target) = CharTarget::from_u128(tok.to_u128())
+                && let Some(closer) = resolver.closer_for_opener(&target)
+            {
+                let Ok((_, after_closer, _)) = self.scan_balanced_container(
+                    after_tok,
+                    tok,
+                    DcChar::from_u128(closer),
+                    &DcProjectionPolicy::forgiving_quiet(),
+                    resolver,
+                ) else {
+                    break;
+                };
+                if after_closer <= pos || after_closer > limit {
+                    break;
+                }
+                pos = after_closer;
+                continue;
+            }
+            pos = after_tok;
         }
+        if !closed {
+            cand.malformed_reason.get_or_insert(
+                "Unclosed header Dc 1965..Dc 1966 pin description",
+            );
+        } else if !saw_sys
+            && !saw_glob
+            && cand.unknown_clause_dc.is_none()
+            && cand.malformed_reason.is_none()
+        {
+            cand.malformed_reason =
+                Some("Empty header Dc 1965..Dc 1966 pin description");
+        }
+        cand
     }
 
     pub(super) fn find_pin_in_environment_span(
@@ -280,6 +480,11 @@ impl<'a> DcDocumentNavigator<'a> {
             {
                 break;
             }
+            if Self::is_pin_description_opener(tok, resolver) {
+                return Some(self.read_pin_description_candidate_at(
+                    pos, after_tok, span_end, resolver,
+                ));
+            }
             if Self::is_most_recent_node_id_tag(tok, resolver) {
                 return Some(self.read_pin_candidate_after_tag(
                     pos, after_tok, span_end, resolver,
@@ -321,6 +526,11 @@ impl<'a> DcDocumentNavigator<'a> {
         else {
             return None;
         };
+        if Self::is_pin_description_opener(tok, resolver) {
+            return Some(self.read_pin_description_candidate_at(
+                offset, after_tok, limit, resolver,
+            ));
+        }
         if Self::is_most_recent_node_id_tag(tok, resolver) {
             return Some(self.read_pin_candidate_after_tag(
                 offset, after_tok, limit, resolver,
@@ -427,21 +637,88 @@ impl<'a> DcDocumentNavigator<'a> {
         candidate: HeaderPinCandidate,
         policy: &DcProjectionPolicy,
     ) -> Result<()> {
-        if candidate.arg_escaped {
+        if let Some(reason) = candidate.malformed_reason {
+            self.pinned_resolver = None;
+            return self.pin_syntax_issue(
+                policy,
+                candidate.tag_offset,
+                format!("{reason} at offset {}", candidate.tag_offset),
+            );
+        }
+        if candidate.arg_escaped || candidate.global_escaped {
             self.pinned_resolver = None;
             return self.pin_syntax_issue(
                 policy,
                 candidate.tag_offset,
                 format!(
-                    "Invalid escaped operand for header Dc 641 pin at offset {}: expected unescaped System-block node ID",
+                    "Invalid escaped operand for header pin at offset {}: expected unescaped graph node ID",
                     candidate.tag_offset
                 ),
             );
         }
-        if let Some(arg_dc) = candidate.arg_dc {
+        if let Some(glob_dc) = candidate.global_dc {
+            let g_id = glob_dc.to_u128();
+            if g_id
+                < ctb_formats_dcdata::global_graph_layout::SYSTEM_REGION_START
+            {
+                self.pinned_resolver = None;
+                return self.pin_syntax_issue(
+                    policy,
+                    candidate.tag_offset,
+                    format!(
+                        "Invalid global-graph most recent node ID l{g_id} for Dc 1967 at offset {}: expected global graph node ID >= {}",
+                        candidate.tag_offset,
+                        ctb_formats_dcdata::global_graph_layout::SYSTEM_REGION_START
+                    ),
+                );
+            }
+            if g_id > ctb_formats_dcdata::global_graph_layout::SYSTEM_REGION_END
+            {
+                self.pinned_resolver = None;
+                return self.pin_syntax_issue(
+                    policy,
+                    candidate.tag_offset,
+                    format!(
+                        "Unsupported global-graph pin l{g_id} in Dc 1967 at offset {}: targets global-graph blocks above System block not-yet-implemented",
+                        candidate.tag_offset
+                    ),
+                );
+            }
+            if let Some(sys_dc) = candidate.arg_dc
+                && sys_dc.to_u128() > g_id
+            {
+                self.pinned_resolver = None;
+                return self.pin_syntax_issue(
+                    policy,
+                    candidate.tag_offset,
+                    format!(
+                        "System-block pin l{} exceeds global-graph pin l{g_id} in header Dc 1965..Dc 1966 pin description at offset {}",
+                        sys_dc.to_u128(),
+                        candidate.tag_offset
+                    ),
+                );
+            }
+            if candidate.arg_dc.is_some()
+                && let Err(err) =
+                    ctb_formats_dcdata::syntax::syntax_resolver_at_most_recent(
+                        g_id,
+                    )
+            {
+                self.pinned_resolver = None;
+                return self.pin_syntax_issue(
+                    policy,
+                    candidate.tag_offset,
+                    format!(
+                        "Failed to resolve global-graph snapshot pin l{g_id} at offset {}: {err}",
+                        candidate.tag_offset
+                    ),
+                );
+            }
+        }
+        if let Some(eff_dc) = candidate.arg_dc.or(candidate.global_dc) {
             return self.bind_document_most_recent_node_id_with_policy(
                 candidate.tag_offset,
-                arg_dc.to_u128(),
+                eff_dc.to_u128(),
                 policy,
             );
         }
@@ -523,10 +800,9 @@ impl<'a> DcDocumentNavigator<'a> {
         self.root_pin_scan_fallback_id = Some(None);
         self.root_header_pin_candidate = candidate;
         if let Some(cand) = candidate
-            && !cand.arg_escaped
-            && let Some(arg_dc) = cand.arg_dc
+            && let Some(sys_id) = cand.fast_bindable_system_node_id()
         {
-            self.bind_document_most_recent_node_id(arg_dc.to_u128());
+            self.bind_document_most_recent_node_id(sys_id);
         }
         if let NavBackend::SeekableFile {
             reader, reader_pos, ..
@@ -561,12 +837,8 @@ impl<'a> DcDocumentNavigator<'a> {
                 self.root_pin_scan_fallback_id = Some(Some(fallback_id));
                 self.root_header_pin_candidate = candidate;
                 if let Some(cand) = candidate {
-                    if !cand.arg_escaped
-                        && let Some(arg_dc) = cand.arg_dc
-                    {
-                        self.bind_document_most_recent_node_id(
-                            arg_dc.to_u128(),
-                        );
+                    if let Some(sys_id) = cand.fast_bindable_system_node_id() {
+                        self.bind_document_most_recent_node_id(sys_id);
                     }
                 } else {
                     self.document_most_recent_node_id = Some(fallback_id);
@@ -876,6 +1148,10 @@ mod tests {
                     tag_offset: 0,
                     arg_dc: None,
                     arg_escaped: false,
+                    global_dc: None,
+                    global_escaped: false,
+                    unknown_clause_dc: None,
+                    malformed_reason: None,
                 },
                 &policy,
             );

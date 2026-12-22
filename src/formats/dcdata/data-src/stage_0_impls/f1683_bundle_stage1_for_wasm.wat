@@ -114,6 +114,9 @@
   (const $DC_RAW_SYSTEM_GRAPH_QUERY     1116073) ;; Dc 1961
   (const $DC_EM3_MODULE_NAME            1116074) ;; Dc 1962
   (const $DC_EM3_MODULE_PATH            1116075) ;; Dc 1963
+  (const $DC_BEGIN_PIN_DESCRIPTION      1116077) ;; Dc 1965
+  (const $DC_END_PIN_DESCRIPTION        1116078) ;; Dc 1966
+  (const $DC_MOST_RECENT_GLOBAL_NODE_ID 1116079) ;; Dc 1967
 
   ;; StageL / StageR structural & operator Document Character codepoints
   (const $DC_BEGIN_MODULE               1116304) ;; Dc 2192
@@ -2401,10 +2404,12 @@
 
     (if (global.get $has_pin)
       (then
-        (set $eff_tb (call $tok_buf_new (i32.add (call $tok_count $req_tb) 4)))
+        (set $eff_tb (call $tok_buf_new (i32.add (call $tok_count $req_tb) 6)))
         (call $tok_push_cp $eff_tb $DC_RESOLVE_TO_PIN)
+        (call $tok_push_cp $eff_tb $DC_BEGIN_PIN_DESCRIPTION)
         (call $tok_push_cp $eff_tb $DC_SYSTEM_MOST_RECENT_NODE_ID)
         (call $tok_push_raw_atom $eff_tb (global.get $pin_id) (i64.const 0) 0)
+        (call $tok_push_cp $eff_tb $DC_END_PIN_DESCRIPTION)
         (call $tok_extend $eff_tb $req_tb))
       (else
         (set $eff_tb $req_tb)))
@@ -6112,6 +6117,69 @@
     (i32.store $MB_OUT_LEN (i32.load offset=4 $out_b))
     (i32.const 0))
 
+  ;; Parses `[pin_description]` (`Dc 1965..1966` or pre-cutover `Dc 641 <pin>`) after `Dc 1938`
+  ;; at `$pos`. On success writes the effective System-block pin to `$ret_i64_lo` and returns
+  ;; the cursor index past the pin description (> 0); returns 0 on malformed/unknown clauses.
+  (func $parse_1938_pin_desc_at (param $in_tb i32) (param $pos i32) (param $n i32) (result i32)
+    (local $head     i32)
+    (local $cur      i32)
+    (local $tok      i32)
+    (local $has_sys  i32)
+    (local $has_glob i32)
+    (local $sys_lo   i64)
+    (local $glob_lo  i64)
+
+    (when (i32.ge_u $pos $n) (return 0))
+    (set $head (call $tok_cp $in_tb $pos))
+    (when (i32.eq $head $DC_BEGIN_PIN_DESCRIPTION)
+      (set $cur (call $skip_all_comments $in_tb (i32.add $pos 1)))
+      (block $done
+        (loop $lp
+          (when (i32.ge_u $cur $n) (return 0))
+          (set $tok (call $tok_cp $in_tb $cur))
+          (when (i32.eq $tok $DC_END_PIN_DESCRIPTION)
+            (set $cur (i32.add $cur 1))
+            (br $done))
+          (if (i32.eq $tok $DC_SYSTEM_MOST_RECENT_NODE_ID)
+            (then
+              (when $has_sys (return 0))
+              (set $cur (call $skip_all_comments $in_tb (i32.add $cur 1)))
+              (when (i32.or (i32.ge_u $cur $n) (i32.eq (call $tok_cp $in_tb $cur) $DC_END_PIN_DESCRIPTION))
+                (return 0))
+              (when (i32.eqz (call $read_tok_atom $in_tb $cur)) (return 0))
+              (when (i32.eqz (call $u128_is_sys_id $ret_i64_lo $ret_i64_hi)) (return 0))
+              (set $has_sys 1)
+              (set $sys_lo $ret_i64_lo)
+              (set $cur (call $skip_all_comments $in_tb $ret_i32_a)))
+            (else
+              (if (i32.eq $tok $DC_MOST_RECENT_GLOBAL_NODE_ID)
+                (then
+                  (when $has_glob (return 0))
+                  (set $cur (call $skip_all_comments $in_tb (i32.add $cur 1)))
+                  (when (i32.or (i32.ge_u $cur $n) (i32.eq (call $tok_cp $in_tb $cur) $DC_END_PIN_DESCRIPTION))
+                    (return 0))
+                  (when (i32.eqz (call $read_tok_atom $in_tb $cur)) (return 0))
+                  (when (i32.eqz (call $u128_is_sys_id $ret_i64_lo $ret_i64_hi)) (return 0))
+                  (set $has_glob 1)
+                  (set $glob_lo $ret_i64_lo)
+                  (set $cur (call $skip_all_comments $in_tb $ret_i32_a)))
+                (else
+                  (return 0)))))
+          (br $lp)))
+      (when (i32.eqz (i32.or $has_sys $has_glob)) (return 0))
+      (when (i32.and (i32.and $has_sys $has_glob) (i64.gt_u $sys_lo $glob_lo))
+        (return 0))
+      (global.set $ret_i64_lo (if (result i64) $has_sys (then (get $sys_lo)) (else (get $glob_lo))))
+      (return $cur))
+
+    (when (i32.eq $head $DC_SYSTEM_MOST_RECENT_NODE_ID)
+      (set $cur (i32.add $pos 1))
+      (when (i32.eqz (call $read_tok_atom $in_tb $cur)) (return 0))
+      (when (i32.eqz (call $u128_is_sys_id $ret_i64_lo $ret_i64_hi)) (return 0))
+      (return $ret_i32_a))
+
+    0)
+
   (func (export "step") (result i32)
     (local $in_ptr      i32)
     (local $in_len      i32)
@@ -6173,22 +6241,16 @@
       (call $set_err_short 11 (i64.const 0x6e69207974706d45) (i64.const 0x747570))
       (return (call $finish_with_toks (global.get $err_toks))))
 
-    ;; Optional leading `Dc 1938 Dc 641 <pin_id>` header
+    ;; Optional leading `Dc 1938 (Dc 1965 .. Dc 1966)` header
     (when (i32.eq (call $tok_cp $in_tb $pos) $DC_RESOLVE_TO_PIN)
-      (set $pos (i32.add $pos 1))
-      (when (i32.or (i32.ge_u $pos $n) (i32.ne (call $tok_cp $in_tb $pos) $DC_SYSTEM_MOST_RECENT_NODE_ID))
+      (set $pos (call $skip_all_comments $in_tb (i32.add $pos 1)))
+      (set $after_atom (call $parse_1938_pin_desc_at $in_tb $pos $n))
+      (when (i32.eqz $after_atom)
         ;; "Bad 1938 pin"
         (call $set_err_short 12 (i64.const 0x3833393120646142) (i64.const 0x6e697020))
         (return (call $finish_with_toks (global.get $err_toks))))
-      (set $pos (i32.add $pos 1))
-      (when (i32.eqz (call $read_tok_atom $in_tb $pos))
-        (call $set_err_short 12 (i64.const 0x3833393120646142) (i64.const 0x6e697020))
-        (return (call $finish_with_toks (global.get $err_toks))))
-      (when (i32.eqz (call $u128_is_sys_id $ret_i64_lo $ret_i64_hi))
-        (call $set_err_short 12 (i64.const 0x3833393120646142) (i64.const 0x6e697020))
-        (return (call $finish_with_toks (global.get $err_toks))))
       (set $rout_lo $ret_i64_lo)
-      (set $pos (call $skip_all_comments $in_tb $ret_i32_a))
+      (set $pos (call $skip_all_comments $in_tb $after_atom))
       (set $wm (call $raw_query_watermark))
       (when (i64.lt_s $wm (i64.const 0))
         (return (call $finish_with_toks (global.get $err_toks))))

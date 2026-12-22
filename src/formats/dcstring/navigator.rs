@@ -83,6 +83,7 @@ mod sibling_scan;
 
 pub use arena::*;
 pub use eval::*;
+pub use pinning::{DcOptionalPinDescription, DcPinDescription};
 pub use policy::*;
 pub use resolver::*;
 #[expect(
@@ -182,6 +183,41 @@ pub(super) struct HeaderPinCandidate {
     pub(super) tag_offset: u64,
     pub(super) arg_dc: Option<DcChar>,
     pub(super) arg_escaped: bool,
+    pub(super) global_dc: Option<DcChar>,
+    pub(super) global_escaped: bool,
+    pub(super) unknown_clause_dc: Option<DcChar>,
+    pub(super) malformed_reason: Option<&'static str>,
+}
+
+impl HeaderPinCandidate {
+    pub(super) fn fast_bindable_system_node_id(self) -> Option<u128> {
+        if self.malformed_reason.is_some()
+            || self.arg_escaped
+            || self.global_escaped
+        {
+            return None;
+        }
+        match (self.arg_dc, self.global_dc) {
+            (Some(sys), Some(glob)) => {
+                let s = sys.to_u128();
+                let g = glob.to_u128();
+                (s <= g
+                    && (ctb_formats_dcdata::global_graph_layout::SYSTEM_REGION_START
+                        ..=ctb_formats_dcdata::global_graph_layout::SYSTEM_REGION_END)
+                        .contains(&g))
+                .then_some(s)
+            }
+            (Some(sys), None) => Some(sys.to_u128()),
+            (None, Some(glob)) => {
+                let g = glob.to_u128();
+                (ctb_formats_dcdata::global_graph_layout::SYSTEM_REGION_START
+                    ..=ctb_formats_dcdata::global_graph_layout::SYSTEM_REGION_END)
+                    .contains(&g)
+                    .then_some(g)
+            }
+            (None, None) => None,
+        }
+    }
 }
 
 impl NavScanCache {

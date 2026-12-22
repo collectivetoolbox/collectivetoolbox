@@ -1389,6 +1389,31 @@ impl DcMstring {
         Ok(node_id)
     }
 
+    /// Appends a self-delimited `Dc 1965`..`Dc 1966` [`crate::DcPinDescription`] header.
+    ///
+    /// # Errors
+    /// Returns an error if encoding `pin` fails.
+    pub fn push_pin_description(
+        &mut self,
+        pin: &crate::DcPinDescription,
+    ) -> Result<()> {
+        crate::DcMixedEncode::encode_dc_mixed(pin, self)
+    }
+
+    /// Appends a self-delimited `Dc 1965`..`Dc 1966` [`crate::DcPinDescription`] header
+    /// pinning `Dc 641` to the current runtime System-block watermark.
+    ///
+    /// # Errors
+    /// Returns an error if loading the runtime seed graph or encoding the pin fails.
+    pub fn push_current_system_pin_description(
+        &mut self,
+    ) -> Result<crate::DcPinDescription> {
+        let node_id = ctb_formats_dcdata::seed_graph::current_system_block_most_recent_node_id()?;
+        let pin = crate::DcPinDescription::from_system_node_id(node_id);
+        self.push_pin_description(&pin)?;
+        Ok(pin)
+    }
+
     /// Appends a binary payload read directly from a stream (`std::io::Read`).
     pub fn push_binary_from_reader<R: std::io::Read + ?Sized>(
         &mut self,

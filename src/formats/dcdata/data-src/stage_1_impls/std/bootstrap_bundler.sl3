@@ -33,9 +33,10 @@ use std/dctf:
     dcNew dcFromU128Raw dcToU128Raw encodeDcStream decodeDcStream
 }.
 use std/dc:
-    dcBeginModule dcBeginStagerModule
-    dcGlobalGraphSystemBlockMostRecentNodeId dcResolveToPin
-    dcStagelListType dcTypeString
+    dcBeginModule dcBeginPinDescription dcBeginStagerModule
+    dcEndPinDescription dcGlobalGraphSystemBlockMostRecentNodeId
+    dcMostRecentGlobalGraphNodeId dcResolveToPin dcStagelListType
+    dcTypeString
 }.
 use std/bootstrap_bundler/framing:
     dcAtOr errRecord skipAllComments readTokAtom
@@ -53,8 +54,9 @@ use std/bootstrap_bundler/namespace:
 }.
 use std/bootstrap_bundler/condense: bundleDcModuleDeps }.
 
-: Strips an optional leading `Dc 1938 Dc 641 <pinId>` prefix and pins
-: `cliIn` -> `(cli, ok, bodyTokens)`.
+: Strips an optional leading `Dc 1938 (Dc 1965 .. Dc 1966)` (or
+: pre-cutover `Dc 1938 Dc 641 <pinId>`) prefix and pins `cliIn` ->
+: `(cli, ok, bodyTokens)`.
 : @dc l8590044075
 v/tup: rawClient b l/dcVal }/extractOptionalPinPrefix rawClient/cliIn
         l/dcVal/tokens
@@ -65,17 +67,149 @@ v/tup: rawClient b l/dcVal }/extractOptionalPinPrefix rawClient/cliIn
     if ne dcAtOr /tokens /p0 /z } /dcResolveToPin
         return tupNew: /cliIn true slice /tokens /p0 /n } }.
     immu u64/p1 skipAllComments /tokens add /p0 u64:1.
-    if
-        or
-            ge /p1 /n
-            ne
-                dcAtOr /tokens /p1 /z
-                /dcGlobalGraphSystemBlockMostRecentNodeId
+    if ge /p1 /n
         return
             tupNew:
                 /cliIn false
                 errRecord
-                    b"Expected Dc 641 after Dc 1938 in f1684 input"
+                    b"Missing pin_description after Dc 1938 in f1684"
+            }.
+    immu dcVal/pinHead dcAtOr /tokens /p1 /z.
+    if eq /pinHead /dcBeginPinDescription
+        let u64/cur skipAllComments /tokens add /p1 u64:1.
+        let b/hasSys false.
+        let b/hasGlob false.
+        let u128Val/sysId dcToU128Raw /z.
+        let u128Val/globId dcToU128Raw /z.
+        let b/closed false.
+        while lt /cur /n
+            immu dcVal/tok dcAtOr /tokens /cur /z.
+            if eq /tok /dcEndPinDescription
+                set /cur add /cur u64:1.
+                set /closed true.
+                break.
+            if eq /tok /dcGlobalGraphSystemBlockMostRecentNodeId
+                if /hasSys
+                    return
+                        tupNew:
+                            /cliIn false
+                            errRecord
+                                b"Duplicate Dc 641 in f1684 pin_description"
+                        }.
+                immu u64/opPos skipAllComments /tokens add /cur u64:1.
+                if
+                    or
+                        ge /opPos /n
+                        eq
+                            dcAtOr /tokens /opPos /z
+                            /dcEndPinDescription
+                    return
+                        tupNew:
+                            /cliIn false
+                            errRecord
+                                b"Missing Dc 641 operand in f1684 pin"
+                        }.
+                immu tup: b dcVal b u64 }/sa
+                    consumeRawAtom /tokens /opPos.
+                if not field /sa u32:0
+                    return
+                        tupNew:
+                            /cliIn false
+                            errRecord
+                                b"Invalid Dc 641 operand in f1684 pin"
+                        }.
+                set /hasSys true.
+                set /sysId dcToU128Raw field /sa u32:1.
+                set /cur skipAllComments /tokens field /sa u32:3.
+                continue.
+            if eq /tok /dcMostRecentGlobalGraphNodeId
+                if /hasGlob
+                    return
+                        tupNew:
+                            /cliIn false
+                            errRecord
+                                b"Duplicate Dc 1967 in f1684 pin_description"
+                        }.
+                immu u64/opPos skipAllComments /tokens add /cur u64:1.
+                if
+                    or
+                        ge /opPos /n
+                        eq
+                            dcAtOr /tokens /opPos /z
+                            /dcEndPinDescription
+                    return
+                        tupNew:
+                            /cliIn false
+                            errRecord
+                                b"Missing Dc 1967 operand in f1684 pin"
+                        }.
+                immu tup: b dcVal b u64 }/ga
+                    consumeRawAtom /tokens /opPos.
+                if not field /ga u32:0
+                    return
+                        tupNew:
+                            /cliIn false
+                            errRecord
+                                b"Invalid Dc 1967 operand in f1684 pin"
+                        }.
+                set /hasGlob true.
+                set /globId dcToU128Raw field /ga u32:1.
+                set /cur skipAllComments /tokens field /ga u32:3.
+                continue.
+            return
+                tupNew:
+                    /cliIn false
+                    errRecord
+                        b"Unrecognized pin clause in f1684 pin_description"
+                }.
+        if not /closed
+            return
+                tupNew:
+                    /cliIn false
+                    errRecord
+                        b"Unclosed Dc 1965..1966 in f1684 input"
+                }.
+        if and not /hasSys } not /hasGlob
+            return
+                tupNew:
+                    /cliIn false
+                    errRecord b"Empty Dc 1965..1966 in f1684 input"
+                }.
+        if /hasGlob
+            immu tup: rawClient b l/dcVal }/gr
+                pinRawClientTo /cliIn /globId.
+            if not field /gr u32:1 } } return /gr.
+            if
+                and
+                    /hasSys
+                    or
+                        gt field /sysId u32:1 } field /globId u32:1
+                        and
+                            eq
+                                field /sysId u32:1
+                                field /globId u32:1
+                            gt
+                                field /sysId u32:0
+                                field /globId u32:0
+                return
+                    tupNew:
+                        /cliIn false
+                        errRecord
+                            b"Dc 641 pin exceeds Dc 1967 pin in f1684"
+                    }.
+        immu u128Val/effId if /hasSys } /sysId /globId.
+        immu tup: rawClient b l/dcVal }/pr
+            pinRawClientTo /cliIn /effId.
+        if not field /pr u32:1 } } return /pr.
+        immu u64/afterPin skipAllComments /tokens /cur.
+        return
+            tupNew: field /pr u32:0 } true slice /tokens /afterPin /n } }.
+    if ne /pinHead /dcGlobalGraphSystemBlockMostRecentNodeId
+        return
+            tupNew:
+                /cliIn false
+                errRecord
+                    b"Expected Dc 1965..1966 after Dc 1938 in f1684"
             }.
     immu u64/p2 skipAllComments /tokens add /p1 u64:1.
     immu tup: b dcVal b u64 }/pinAtom consumeRawAtom /tokens /p2.

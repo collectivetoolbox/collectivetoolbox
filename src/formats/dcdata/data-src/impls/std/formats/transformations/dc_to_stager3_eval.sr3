@@ -31,18 +31,20 @@ use std/dc:
     dcAssign dcBeginDateDuration dcBeginDateMagnitude dcBeginDocument
     dcBeginFormatRepresentation dcBeginIdentifier dcBeginKvMap
     dcBeginList dcBeginLiteral dcBeginModule dcBeginNumber
-    dcBeginParameter dcBeginRoutineDecl dcBeginStagerModule
-    dcBeginTimeMoment dcBeginTuple dcBeginTypeDef dcBeginWasmProgram
-    dcBooleanFalse dcBooleanTrue dcConvertDcStringToWasm
-    dcEnclosingRoutine dcEndDateDuration dcEndDateMagnitude
-    dcEndDocument dcEndEncapsulationBinary dcEndFormatRepresentation
-    dcEndIdentifier dcEndKvMap dcEndList dcEndLiteral dcEndNumber
-    dcEndParameter dcEndRoutineDecl dcEndStagerModule dcEndTimeMoment
-    dcEndTuple dcEndTypeDef dcEndWasmProgram dcEnterIdentifierScope
+    dcBeginParameter dcBeginPinDescription dcBeginRoutineDecl
+    dcBeginStagerModule dcBeginTimeMoment dcBeginTuple dcBeginTypeDef
+    dcBeginWasmProgram dcBooleanFalse dcBooleanTrue
+    dcConvertDcStringToWasm dcEnclosingRoutine dcEndDateDuration
+    dcEndDateMagnitude dcEndDocument dcEndEncapsulationBinary
+    dcEndFormatRepresentation dcEndIdentifier dcEndKvMap dcEndList
+    dcEndLiteral dcEndNumber dcEndParameter dcEndPinDescription
+    dcEndRoutineDecl dcEndStagerModule dcEndTimeMoment dcEndTuple
+    dcEndTypeDef dcEndWasmProgram dcEnterIdentifierScope
     dcEquivalentRepresentations dcEscape dcEvaluateValueAsAtom
     dcExitIdentifierScope dcGlobalGraphSystemBlockMostRecentNodeId
     dcIfConditional dcLangAssign dcLangSay dcListElementSeparator
-    dcMakeRatOp dcOptionalAbsent dcPartiallyEquivalentRepresentations
+    dcMakeRatOp dcMostRecentGlobalGraphNodeId dcOptionalAbsent
+    dcPartiallyEquivalentRepresentations
     dcQuoteFollowingDcAsAtom dcReferenceBoundValue
     dcReferenceNamedObject dcResolveToPin dcRoutineParam
     dcStagelBufFreeze dcStagelListType dcStartEncapsulationBinary
@@ -83,6 +85,8 @@ use std/formats/transformations/dc_to_stager3_prim:
     docBinding docValStepRes docStreamRes docTokMatchesRole
     lookupDocBinding pruneDocEnv scanFramedValueEnd evalDocBoundRefAt
     checkStreamExprRole docStreamFail evalDocEscapeStepAt
+    snapshotDefinesDc1965
+
     rejectUnmatchedScopeCloser buildStaticOutputStageR3Module
     delegatePinnedOrBootDc2608
 }.
@@ -1195,49 +1199,31 @@ v/docStreamRes/evalStreamLangSayAt capClient/cli l/dc/tokens dc/tok
         errTokens: l/dc: }
     }.
 
-: Parses a `[pin_description]` (`Dc 641 <pin>`) at `pos`, evaluating a
-: value expression when the pin operand is computed.
-: @dc l8590028906
-v/tup: capClient b u128 u64 l/dc }/evalPinDescriptionAt
-        capClient/cliIn l/dc/tokens u64/pos l/docBinding/env
+: Evaluates a single pin clause node-ID operand at `p1` (after `Dc 641`
+: or `Dc 1967`), supporting direct/escaped/quoted `[atom_dc]` tokens as
+: well as `Dc 616` / computed value expressions.
+v/tup: capClient b u128 u64 l/dc }/evalPinClauseOperandAt
+        capClient/cliIn l/dc/tokens u64/p1 l/docBinding/env
     let capClient/cli /cliIn.
-    immu u64/p skipAllComments /tokens /pos.
-    if ge /p len /tokens
-        return
-            tupNew:
-                /cli false u128:0 /pos
-                errRecord
-                    concat
-                        b"ResolveToPin requires a valid leading [pin"
-                        b"_description]"
-            }.
-    immu dc/head dcAtOr /tokens /p dc:0.
-    immu capBoolRes/m641
-        docTokMatchesRole /cli
-            /head
-            /dcGlobalGraphSystemBlockMostRecentNodeId.
-    set /cli field /m641 cli:.
-    if not field /m641 ok:
-        return
-            tupNew: /cli false u128:0 /pos field /m641 errTokens: } }.
-    if not field /m641 val:
-        return
-            tupNew:
-                /cli false u128:0 /pos
-                errRecord
-                    concat
-                        b"Expected Dc 641 at start of [pin_descript"
-                        b"ion]"
-            }.
-    immu u64/p1 skipAllComments /tokens wrapAdd /p u64:1.
     if ge /p1 len /tokens
         return
             tupNew:
-                /cli false u128:0 /pos
+                /cli false u128:0 /p1
+                errRecord b"Missing graph node ID operand in pin clause"
+            }.
+    immu dc/op0 dcAtOr /tokens /p1 dc:0.
+    immu capBoolRes/is1966
+        docTokMatchesRole /cli /op0 /dcEndPinDescription.
+    set /cli field /is1966 cli:.
+    if not field /is1966 ok:
+        return
+            tupNew: /cli false u128:0 /p1 field /is1966 errTokens: } }.
+    if field /is1966 val:
+        return
+            tupNew:
+                /cli false u128:0 /p1
                 errRecord
-                    concat
-                        b"Missing System-block node ID operand aft"
-                        b"er Dc 641"
+                    b"Missing graph node ID operand before Dc 1966"
             }.
     let buf/dc/normBuf
         bufNew dc: wrapAdd wrapSub len /tokens } /p1 } u64:1.
@@ -1256,12 +1242,21 @@ v/tup: capClient b u128 u64 l/dc }/evalPinDescriptionAt
                 }.
         case none: nop.
         case err l/dc/_e: nop.
+    let u64/exprPos /p1.
+    immu capBoolRes/is616
+        docTokMatchesRole /cli /op0 /dcEvaluateValueAsAtom.
+    set /cli field /is616 cli:.
+    if not field /is616 ok:
+        return
+            tupNew: /cli false u128:0 /p1 field /is616 errTokens: } }.
+    if field /is616 val:
+        set /exprPos skipAllComments /tokens wrapAdd /p1 u64:1.
     immu docValStepRes/ev
-        evalDocValueExprAt /cli /tokens /p1 /env false.
+        evalDocValueExprAt /cli /tokens /exprPos /env false.
     set /cli field /ev cli:.
     if not field /ev ok:
         return
-            tupNew: /cli false u128:0 /pos field /ev errTokens: } }.
+            tupNew: /cli false u128:0 /p1 field /ev errTokens: } }.
     let buf/dc/evPin
         bufNew dc: wrapAdd len field /ev valTokens: } } u64:1.
     bufPush /evPin /dcGlobalGraphSystemBlockMostRecentNodeId.
@@ -1272,11 +1267,9 @@ v/tup: capClient b u128 u64 l/dc }/evalPinDescriptionAt
             if ne field /ps2 nextPos: } len /evPinList
                 return
                     tupNew:
-                        /cli false u128:0 /pos
+                        /cli false u128:0 /p1
                         errRecord
-                            concat
-                                b"Evaluated Dc 641 pin_description "
-                                b"must be one node ID"
+                            b"Evaluated pin clause must be one node ID"
                     }.
             tupNew:
                 /cli true
@@ -1286,10 +1279,170 @@ v/tup: capClient b u128 u64 l/dc }/evalPinDescriptionAt
             }.
         case none:
             tupNew:
-                /cli false u128:0 /pos
-                errRecord b"Invalid evaluated Dc 641 pin_description"
+                /cli false u128:0 /p1
+                errRecord b"Invalid evaluated pin_description operand"
             }.
-        case err l/dc/e: tupNew: /cli false u128:0 /pos /e }.
+        case err l/dc/e: tupNew: /cli false u128:0 /p1 /e }.
+
+: Parses a `[pin_description]` (`Dc 1965..Dc 1966`, or pre-cutover
+: `Dc 641 <pin>`) at `pos`, failing closed on unknown clauses.
+: @dc l8590028906
+v/tup: capClient b u128 u64 l/dc }/evalPinDescriptionAt
+        capClient/cliIn l/dc/tokens u64/pos l/docBinding/env
+    let capClient/cli /cliIn.
+    immu u64/p skipAllComments /tokens /pos.
+    if ge /p len /tokens
+        return
+            tupNew:
+                /cli false u128:0 /pos
+                errRecord
+                    b"ResolveToPin requires a leading [pin_description]"
+            }.
+    immu dc/head dcAtOr /tokens /p dc:0.
+    immu capBoolRes/m1965
+        docTokMatchesRole /cli /head /dcBeginPinDescription.
+    set /cli field /m1965 cli:.
+    if not field /m1965 ok:
+        return
+            tupNew: /cli false u128:0 /pos field /m1965 errTokens: } }.
+    if field /m1965 val:
+        let u64/cur skipAllComments /tokens wrapAdd /p u64:1.
+        let b/hasSys false.
+        let b/hasGlob false.
+        let u128/sysId u128:0.
+        let u128/globId u128:0.
+        while lt /cur len /tokens
+            immu dc/tok dcAtOr /tokens /cur dc:0.
+            immu capBoolRes/m1966
+                docTokMatchesRole /cli /tok /dcEndPinDescription.
+            set /cli field /m1966 cli:.
+            if not field /m1966 ok:
+                return
+                    tupNew:
+                        /cli false u128:0 /pos
+                        field /m1966 errTokens:
+                    }.
+            if field /m1966 val:
+                if and not /hasSys } not /hasGlob
+                    return
+                        tupNew:
+                            /cli false u128:0 /pos
+                            errRecord
+                                b"Empty Dc 1965..Dc 1966 pin_description"
+                        }.
+                if and and /hasSys /hasGlob } gt /sysId /globId
+                    return
+                        tupNew:
+                            /cli false u128:0 /pos
+                            errRecord
+                                b"Dc 641 pin exceeds Dc 1967 pin"
+                        }.
+                immu u128/effId if /hasSys } /sysId /globId.
+                return
+                    tupNew:
+                        /cli true /effId wrapAdd /cur u64:1 l/dc: }
+                    }.
+            immu capBoolRes/c641
+                docTokMatchesRole /cli
+                    /tok
+                    /dcGlobalGraphSystemBlockMostRecentNodeId.
+            set /cli field /c641 cli:.
+            if not field /c641 ok:
+                return
+                    tupNew:
+                        /cli false u128:0 /pos
+                        field /c641 errTokens:
+                    }.
+            if field /c641 val:
+                if /hasSys
+                    return
+                        tupNew:
+                            /cli false u128:0 /pos
+                            errRecord
+                                b"Duplicate Dc 641 in pin_description"
+                        }.
+                immu u64/opPos
+                    skipAllComments /tokens wrapAdd /cur u64:1.
+                immu tup: capClient b u128 u64 l/dc }/sr
+                    evalPinClauseOperandAt /cli /tokens /opPos /env.
+                set /cli field /sr u32:0.
+                if not field /sr u32:1 } } return /sr.
+                set /hasSys true.
+                set /sysId field /sr u32:2.
+                set /cur skipAllComments /tokens field /sr u32:3.
+                continue.
+            immu capBoolRes/c1967
+                docTokMatchesRole /cli
+                    /tok
+                    /dcMostRecentGlobalGraphNodeId.
+            set /cli field /c1967 cli:.
+            if not field /c1967 ok:
+                return
+                    tupNew:
+                        /cli false u128:0 /pos
+                        field /c1967 errTokens:
+                    }.
+            if field /c1967 val:
+                if /hasGlob
+                    return
+                        tupNew:
+                            /cli false u128:0 /pos
+                            errRecord
+                                b"Duplicate Dc 1967 in pin_description"
+                        }.
+                immu u64/opPos
+                    skipAllComments /tokens wrapAdd /cur u64:1.
+                immu tup: capClient b u128 u64 l/dc }/gr
+                    evalPinClauseOperandAt /cli /tokens /opPos /env.
+                set /cli field /gr u32:0.
+                if not field /gr u32:1 } } return /gr.
+                set /hasGlob true.
+                set /globId field /gr u32:2.
+                set /cur skipAllComments /tokens field /gr u32:3.
+                continue.
+            return
+                tupNew:
+                    /cli false u128:0 /pos
+                    errRecord
+                        b"Unrecognized pin clause in Dc 1965..Dc 1966"
+                }.
+        return
+            tupNew:
+                /cli false u128:0 /pos
+                errRecord b"Unclosed Dc 1965..Dc 1966 pin_description"
+            }.
+    immu capBoolRes/m641
+        docTokMatchesRole /cli
+            /head
+            /dcGlobalGraphSystemBlockMostRecentNodeId.
+    set /cli field /m641 cli:.
+    if not field /m641 ok:
+        return
+            tupNew: /cli false u128:0 /pos field /m641 errTokens: } }.
+    if not field /m641 val:
+        return
+            tupNew:
+                /cli false u128:0 /pos
+                errRecord
+                    b"Expected Dc 1965..Dc 1966 [pin_description]"
+            }.
+    immu capBoolRes/def1965 snapshotDefinesDc1965 /cli.
+    set /cli field /def1965 cli:.
+    if not field /def1965 ok:
+        return
+            tupNew:
+                /cli false u128:0 /pos
+                field /def1965 errTokens:
+            }.
+    if field /def1965 val:
+        return
+            tupNew:
+                /cli false u128:0 /pos
+                errRecord
+                    b"Expected Dc 1965..Dc 1966 [pin_description] after Dc 1938"
+            }.
+    immu u64/p1 skipAllComments /tokens wrapAdd /p u64:1.
+    evalPinClauseOperandAt /cli /tokens /p1 /env.
 
 : Evaluates `Dc 2608` (`Convert Dc string to WASM`) at `p` in document
 : expression position.

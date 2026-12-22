@@ -29,12 +29,13 @@ use std/dctf:
     readEscapedLiteral tokDcNumberU64 encodeDcStream decodeDcStream
 }.
 use std/dc:
-    dcBeginGraphNodeDefinition dcBeginList
+    dcBeginGraphNodeDefinition dcBeginList dcBeginPinDescription
     dcDirectRawQueryOfSystemBlockOfGlobalGraph
-    dcEndGraphNodeDefinition dcEndList dcEscape dcEvaluateValueAsAtom
-    dcGlobalGraphSystemBlockMostRecentNodeId dcListElementSeparator
-    dcOptionalAbsent dcResolveToPin dcStartEncapsulationBinary
-    dcTypeAtomDc dcTypeString dcWildcardPattern
+    dcEndGraphNodeDefinition dcEndList dcEndPinDescription dcEscape
+    dcEvaluateValueAsAtom dcGlobalGraphSystemBlockMostRecentNodeId
+    dcListElementSeparator dcOptionalAbsent dcResolveToPin
+    dcStartEncapsulationBinary dcTypeAtomDc dcTypeString
+    dcWildcardPattern
 }.
 use std/u128: u128Lo }.
 use std/utilities/seq:
@@ -286,19 +287,21 @@ v/l/l/rawEntry/insertRawCache l/l/rawEntry/buckets u64/reqHash
         case err error/_e: nop.
     bufFreeze /out.
 
-: Prefixes `req` with `Dc 1938 Dc 641 <pinOverride>` when `cli` is
-: pinned.
+: Prefixes `req` with `Dc 1938 (Dc 1965 Dc 641 <pinOverride> Dc 1966)`
+: when `cli` is pinned.
 : @dc l8590042847
 v/l/dc/wrapRawReqWithPin rawClient/cli l/dc/req
     if not field /cli hasPinOverride: } } return /req.
-    immu l/dc/head
+    immu l/dc/withAtom
         pushRawAtom
             l/dc:
                 /dcResolveToPin
+                /dcBeginPinDescription
                 /dcGlobalGraphSystemBlockMostRecentNodeId
             }
             dcFromU128 field /cli pinOverride:
             false.
+    immu l/dc/head concat /withAtom l/dc: /dcEndPinDescription }.
     concat /head /req.
 
 : Executes a raw capability request through `cli`'s 64-bucket cache.

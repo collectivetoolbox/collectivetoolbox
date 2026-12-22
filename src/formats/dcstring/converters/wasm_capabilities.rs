@@ -36,9 +36,10 @@ use std::sync::{Arc, Mutex, OnceLock};
 
 use anyhow::{Context, Result, anyhow, bail, ensure};
 use ctb_formats_dcdata::dc::{
-    DC_BEGIN_ERROR_RECORD, DC_BEGIN_LITERAL, DC_BEGIN_TYPE_DEF,
-    DC_DIRECT_RAW_QUERY_OF_SYSTEM_BLOCK_OF_GLOBAL_GRAPH, DC_END_ERROR_RECORD,
-    DC_END_LITERAL, DC_END_TYPE_DEF, DC_ESCAPE,
+    DC_BEGIN_ERROR_RECORD, DC_BEGIN_LITERAL, DC_BEGIN_PIN_DESCRIPTION,
+    DC_BEGIN_TYPE_DEF, DC_DIRECT_RAW_QUERY_OF_SYSTEM_BLOCK_OF_GLOBAL_GRAPH,
+    DC_END_ERROR_RECORD, DC_END_LITERAL, DC_END_PIN_DESCRIPTION,
+    DC_END_TYPE_DEF, DC_ESCAPE,
     DC_GLOBAL_GRAPH_SYSTEM_BLOCK_MOST_RECENT_NODE_ID,
     DC_MINIMAL_SYSTEM_GRAPH_QUERY, DC_RESOLVE_TO_PIN, DC_TYPE_STRING,
 };
@@ -648,8 +649,11 @@ fn eval_system_graph_query(
     let mut query_input = DcMstring::new();
     if let Some(pin_id) = eff_pin {
         query_input.push_char(DC_RESOLVE_TO_PIN);
-        query_input.push_char(DC_GLOBAL_GRAPH_SYSTEM_BLOCK_MOST_RECENT_NODE_ID);
-        query_input.push_char(DcChar::from_u128(pin_id));
+        let pin_tokens = crate::DcPinDescription::from_system_node_id(pin_id)
+            .encode_tokens_for_resolver(routine_res)?;
+        for tok in pin_tokens {
+            query_input.push_char(tok);
+        }
     }
     query_input.push_char(DC_MINIMAL_SYSTEM_GRAPH_QUERY);
     for &ch in rest {
@@ -791,11 +795,54 @@ fn eval_pure_graph_capability_tokens_with_backend(
     };
     let head_u = head.to_u128();
     if head_u == ctb_formats_dcdata::dc::DC_RESOLVE_TO_PIN.to_u128()
+        && let [
+            pin_open,
+            pin_tag,
+            pin_atom,
+            pin_close,
+            inner_head,
+            inner_rest @ ..,
+        ] = rest
+        && *pin_open == DC_BEGIN_PIN_DESCRIPTION
+        && *pin_tag == DC_GLOBAL_GRAPH_SYSTEM_BLOCK_MOST_RECENT_NODE_ID
+        && *pin_close == DC_END_PIN_DESCRIPTION
+        && (ctb_storage_minimal::global_graph_layout::SYSTEM_REGION_START
+            ..=ctb_storage_minimal::global_graph_layout::SYSTEM_REGION_END)
+            .contains(&pin_atom.to_u128())
+    {
+        let pin_id = pin_atom.to_u128();
+        if *inner_head == DC_DIRECT_RAW_QUERY_OF_SYSTEM_BLOCK_OF_GLOBAL_GRAPH {
+            return eval_direct_raw_system_graph_query(
+                inner_rest,
+                resolver,
+                Some(pin_id),
+            );
+        }
+        if *inner_head == DC_MINIMAL_SYSTEM_GRAPH_QUERY {
+            return eval_system_graph_query(
+                inner_rest,
+                resolver,
+                Some(pin_id),
+                depth,
+                backend,
+            );
+        }
+    }
+    if head_u == ctb_formats_dcdata::dc::DC_RESOLVE_TO_PIN.to_u128()
         && let [pin_tag, pin_atom, inner_head, inner_rest @ ..] = rest
         && *pin_tag == DC_GLOBAL_GRAPH_SYSTEM_BLOCK_MOST_RECENT_NODE_ID
         && (ctb_storage_minimal::global_graph_layout::SYSTEM_REGION_START
             ..=ctb_storage_minimal::global_graph_layout::SYSTEM_REGION_END)
             .contains(&pin_atom.to_u128())
+        && resolver.seed_graph().is_none_or(|sg| {
+            sg.query_raw_nodes_containing_all_tokens_at(
+                &[ctb_storage_minimal::shorthand::DcShorthand::Short(1965)],
+                None,
+                1,
+                Some(pin_atom.to_u128()),
+            )
+            .is_empty()
+        })
     {
         let pin_id = pin_atom.to_u128();
         if *inner_head == DC_DIRECT_RAW_QUERY_OF_SYSTEM_BLOCK_OF_GLOBAL_GRAPH {
@@ -824,7 +871,69 @@ fn eval_pure_graph_capability_tokens_with_backend(
                     .to_error_record(),
             );
         };
-        let pin_len = if resolver
+        let mut legacy_pre_cutover_641_id: Option<u128> = None;
+        let pin_len = if !first_pin.fills_role_with(
+            DcRole::BeginPinDescription,
+            resolver,
+        ) && first_pin != DC_BEGIN_PIN_DESCRIPTION
+            && (first_pin.fills_role_with(
+                DcRole::GlobalGraphSystemBlockMostRecentNodeId,
+                resolver,
+            ) || DcRole::GlobalGraphSystemBlockMostRecentNodeId
+                .matches_canonical(first_pin.to_u128()))
+        {
+            let Some(&sec) = rest.get(1) else {
+                return Ok(
+                    PureCapabilityGuestError::Dc1938MissingNodeIdAfterDc641
+                        .to_error_record(),
+                );
+            };
+            let (cand_len, cand_atom) = if sec
+                .fills_role_with(DcRole::Escape, resolver)
+                || DcRole::Escape.matches_canonical(sec.to_u128())
+            {
+                (3usize, rest.get(2).copied())
+            } else if sec
+                .fills_role_with(DcRole::QuoteFollowingDcAsAtom, resolver)
+                || DcRole::QuoteFollowingDcAsAtom
+                    .matches_canonical(sec.to_u128())
+            {
+                if rest.get(2).is_some_and(|c| {
+                    c.fills_role_with(DcRole::Escape, resolver)
+                        || DcRole::Escape.matches_canonical(c.to_u128())
+                }) {
+                    (4usize, rest.get(3).copied())
+                } else {
+                    (3usize, rest.get(2).copied())
+                }
+            } else {
+                (2usize, Some(sec))
+            };
+            let Some(atom_ch) = cand_atom else {
+                return Ok(
+                    PureCapabilityGuestError::Dc1938TruncatedRequest
+                        .to_error_record(),
+                );
+            };
+            let cand_id = atom_ch.to_u128();
+            let predates_1965 = resolver.seed_graph().is_none_or(|sg| {
+                sg.query_raw_nodes_containing_all_tokens_at(
+                    &[ctb_storage_minimal::shorthand::DcShorthand::Short(1965)],
+                    None,
+                    1,
+                    Some(cand_id),
+                )
+                .is_empty()
+            });
+            if !predates_1965 {
+                return Ok(
+                    PureCapabilityGuestError::Dc1938InvalidPinDescription
+                        .to_error_record(),
+                );
+            }
+            legacy_pre_cutover_641_id = Some(cand_id);
+            cand_len
+        } else if resolver
             .resolve_named_type("pin_description")
             .is_some()
         {
@@ -853,43 +962,10 @@ fn eval_pure_graph_capability_tokens_with_backend(
             nav.read_tokens_in_span(DcByteSpan::new(start_pos, pin_end))?
                 .len()
         } else {
-            if !first_pin.fills_role_with(
-                DcRole::GlobalGraphSystemBlockMostRecentNodeId,
-                resolver,
-            ) && !DcRole::GlobalGraphSystemBlockMostRecentNodeId
-                .matches_canonical(first_pin.to_u128())
-            {
-                return Ok(
-                    PureCapabilityGuestError::Dc1938ExpectedDc641
-                        .to_error_record(),
-                );
-            }
-            let Some(&sec) = rest.get(1) else {
-                return Ok(
-                    PureCapabilityGuestError::Dc1938MissingNodeIdAfterDc641
-                        .to_error_record(),
-                );
-            };
-            if sec.fills_role_with(DcRole::Escape, resolver)
-                || DcRole::Escape.matches_canonical(sec.to_u128())
-            {
-                3usize
-            } else if sec
-                .fills_role_with(DcRole::QuoteFollowingDcAsAtom, resolver)
-                || DcRole::QuoteFollowingDcAsAtom
-                    .matches_canonical(sec.to_u128())
-            {
-                if rest.get(2).is_some_and(|c| {
-                    c.fills_role_with(DcRole::Escape, resolver)
-                        || DcRole::Escape.matches_canonical(c.to_u128())
-                }) {
-                    4usize
-                } else {
-                    3usize
-                }
-            } else {
-                2usize
-            }
+            return Ok(
+                PureCapabilityGuestError::Dc1938ExpectedDc641
+                    .to_error_record(),
+            );
         };
         let (Some(pin_slice), Some(inner_req)) =
             (rest.get(..pin_len), rest.get(pin_len..))
@@ -905,27 +981,33 @@ fn eval_pure_graph_capability_tokens_with_backend(
                     .to_error_record(),
             );
         }
-        let pin_id = match crate::navigator::extract_pin_node_id_from_pin_description(
-            pin_slice,
-            resolver,
-            shared_quota.clone(),
-        ) {
-            Ok(id) => id,
-            Err(err) => {
-                if err
-                    .downcast_ref::<super::wasm::WasmResourceInterruption>()
-                    .is_some()
-                    || err
-                        .downcast_ref::<super::wasm::WasmOuterComputeQuotaExhausted>()
+        let pin_id = if let Some(pre_id) = legacy_pre_cutover_641_id {
+            pre_id
+        } else {
+            match crate::navigator::extract_pin_node_id_from_pin_description(
+                pin_slice,
+                resolver,
+                shared_quota.clone(),
+            ) {
+                Ok(id) => id,
+                Err(err) => {
+                    if err
+                        .downcast_ref::<super::wasm::WasmResourceInterruption>()
                         .is_some()
-                    || err.downcast_ref::<WasmGraphResolutionBlocked>().is_some()
-                {
-                    return Err(err);
+                        || err
+                            .downcast_ref::<super::wasm::WasmOuterComputeQuotaExhausted>()
+                            .is_some()
+                        || err
+                            .downcast_ref::<WasmGraphResolutionBlocked>()
+                            .is_some()
+                    {
+                        return Err(err);
+                    }
+                    return Ok(
+                        PureCapabilityGuestError::Dc1938InvalidPinDescription
+                            .to_error_record(),
+                    );
                 }
-                return Ok(
-                    PureCapabilityGuestError::Dc1938InvalidPinDescription
-                        .to_error_record(),
-                );
             }
         };
         if !(ctb_storage_minimal::global_graph_layout::SYSTEM_REGION_START

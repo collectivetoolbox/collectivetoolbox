@@ -31,14 +31,15 @@ use std/dc:
     dcAssign dcBeginDateDuration dcBeginDateMagnitude dcBeginDocument
     dcBeginFormatRepresentation dcBeginIdentifier dcBeginKvMap
     dcBeginList dcBeginLiteral dcBeginModule dcBeginNumber
-    dcBeginParameter dcBeginRoutineDecl dcBeginStagerModule
-    dcBeginTimeMoment dcBeginTuple dcBeginTypeDef dcBeginWasmProgram
-    dcBooleanFalse dcBooleanTrue dcConvertDcStringToWasm
-    dcEnclosingRoutine dcEndDateDuration dcEndDateMagnitude
-    dcEndDocument dcEndEncapsulationBinary dcEndFormatRepresentation
-    dcEndIdentifier dcEndKvMap dcEndList dcEndLiteral dcEndNumber
-    dcEndParameter dcEndRoutineDecl dcEndStagerModule dcEndTimeMoment
-    dcEndTuple dcEndTypeDef dcEndWasmProgram dcEnterIdentifierScope
+    dcBeginParameter dcBeginPinDescription dcBeginRoutineDecl
+    dcBeginStagerModule dcBeginTimeMoment dcBeginTuple dcBeginTypeDef
+    dcBeginWasmProgram dcBooleanFalse dcBooleanTrue
+    dcConvertDcStringToWasm dcEnclosingRoutine dcEndDateDuration
+    dcEndDateMagnitude dcEndDocument dcEndEncapsulationBinary
+    dcEndFormatRepresentation dcEndIdentifier dcEndKvMap dcEndList
+    dcEndLiteral dcEndNumber dcEndParameter dcEndPinDescription
+    dcEndRoutineDecl dcEndStagerModule dcEndTimeMoment dcEndTuple
+    dcEndTypeDef dcEndWasmProgram dcEnterIdentifierScope
     dcEquivalentRepresentations dcEscape dcEvaluateValueAsAtom
     dcExitIdentifierScope dcGlobalGraphSystemBlockMostRecentNodeId
     dcIfConditional dcLangAssign dcLangSay dcListElementSeparator
@@ -61,8 +62,10 @@ use std/formats/dc_framing:
 }.
 use std/formats/dcdata/graph_client:
     capClient capCallRes capRawBytesRes capOptNodeRes wasmDecompRes
-    capU128ListRes capBoolRes emptyClient pinClientTo
-    mergePinnedClientCache queryWatermark expandInternedNodesInner
+    capU128ListRes capBoolRes capTripleListRes emptyClient pinClientTo
+    mergePinnedClientCache queryWatermark queryTriples
+    expandInternedNodesInner dcIsEquiv collectEquivClass
+}.
     dcIsEquiv collectEquivClass
 }.
 use std/formats/dcdata/graph_client_wasm:
@@ -650,4 +653,31 @@ pub v/tup: capClient capCallRes b }/delegatePinnedOrBootDc2608
         /mCli
         structNew capCallRes: cli: /mCli ok: true payload: l/dc: } }
         false
+    }.
+
+: Returns `(cli, ok, defines1965, errTokens)` indicating whether
+: `Dc 1965` (`Begin pin description`) exists in `cliIn`'s graph
+: snapshot.
+pub v/capBoolRes/snapshotDefinesDc1965 capClient/cliIn
+    immu capTripleListRes/tr
+        queryTriples /cliIn
+            false
+            dc:0
+            true
+            /dcBeginPinDescription
+            false
+            dc:0.
+    if not field /tr ok:
+        return
+            structNew capBoolRes:
+                cli: field /tr cli:
+                ok: false
+                val: false
+                errTokens: field /tr errTokens:
+            }.
+    structNew capBoolRes:
+        cli: field /tr cli:
+        ok: true
+        val: gt len field /tr triples: } } u64:0
+        errTokens: l/dc: }
     }.

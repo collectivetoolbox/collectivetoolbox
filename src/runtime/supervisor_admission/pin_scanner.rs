@@ -150,10 +150,23 @@ impl SystemSupervisorAdmission {
         ordinary_doc: &DcMstr,
         supervisor_entry_dc: DcChar,
     ) -> Result<()> {
-        let dc_str = ordinary_doc.to_dc_string()?;
-        let mut tokens = Vec::with_capacity(dc_str.len());
-        for ch in dc_str.chars() {
-            tokens.push(DcShorthand::from_global_id(ch.to_u128()));
+        use ctb_formats_dcstring::DcMixedChunk;
+
+        let mut tokens = Vec::new();
+        for chunk in ordinary_doc.chunks() {
+            match chunk {
+                DcMixedChunk::Text(text) => {
+                    for ch in text.chars() {
+                        tokens
+                            .push(DcShorthand::from_global_id(ch.to_u128()));
+                    }
+                }
+                DcMixedChunk::Binary { .. }
+                | DcMixedChunk::BinaryWithMetadata { .. } => {
+                    tokens.push(DcShorthand::Short(203));
+                    tokens.push(DcShorthand::Short(204));
+                }
+            }
         }
         Self::verify_ordinary_document_cannot_elevate(
             &tokens,
@@ -161,26 +174,96 @@ impl SystemSupervisorAdmission {
         )
     }
 
+    fn extract_frozen_pin_atom_at(
+        chars: &[DcChar],
+        tag_idx: usize,
+        tag_label: &str,
+    ) -> Result<(usize, u128)> {
+        let second = chars
+            .get(tag_idx.saturating_add(1))
+            .copied()
+            .with_context(|| {
+                format!("Missing node ID operand after {tag_label}")
+            })?;
+        match second.to_short_dc() {
+            Some(255) => {
+                let third = chars
+                    .get(tag_idx.saturating_add(2))
+                    .copied()
+                    .with_context(|| {
+                        format!("Dangling escape in {tag_label} pin clause")
+                    })?;
+                Ok((3usize, third.to_u128()))
+            }
+            Some(2239) => {
+                let third = chars
+                    .get(tag_idx.saturating_add(2))
+                    .copied()
+                    .with_context(|| {
+                        format!(
+                            "Dangling Dc 2239 atom quote in {tag_label} pin clause"
+                        )
+                    })?;
+                if third.to_short_dc() == Some(255) {
+                    let fourth = chars
+                        .get(tag_idx.saturating_add(3))
+                        .copied()
+                        .with_context(|| {
+                            format!(
+                                "Dangling escape after Dc 2239 in {tag_label} pin clause"
+                            )
+                        })?;
+                    Ok((4usize, fourth.to_u128()))
+                } else {
+                    Ok((3usize, third.to_u128()))
+                }
+            }
+            Some(203 | 613 | 616 | 1966) => {
+                bail!(
+                    "Malformed [pin_description] at {tag_label} in document: non-atomic or missing operand"
+                );
+            }
+            _ => Ok((2usize, second.to_u128())),
+        }
+    }
+
     /// Scans `doc` Dc-by-Dc under the permanently frozen
     /// `BootstrapKernelVersion::V1` Short-Dc framing rules (skipping escaped
     /// tokens, atom quotes, literal strings, identifiers, binary payloads, and
     /// source comments without consulting `HEAD` syntax roles) to locate the
-    /// first unquoted `Dc 641` System-block revision pin, returning
-    /// `(pin_tokens, pin_node_id)`.
+    /// first unquoted `Dc 1965..1966` `[pin_description]` or standalone `Dc 641`
+    /// System-block revision pin, returning `(canonical_pin_tokens, pin_node_id)`.
     ///
     /// # Errors
-    /// Returns an error if `doc` contains invalid DcTF bytes or a malformed
-    /// `Dc 641` `[pin_description]`.
+    /// Returns an error if `doc` contains invalid DcTF bytes, an unrecognized
+    /// clause inside `Dc 1965..1966`, or a malformed pin watermark.
     pub fn scan_first_pin_description(
         doc: &DcMstr,
-        _resolver: &dyn ctb_formats_dcstring::SyntaxRuleResolver,
+        resolver: &dyn ctb_formats_dcstring::SyntaxRuleResolver,
     ) -> Result<Option<(Vec<DcChar>, u128)>> {
+        use ctb_formats_dcstring::DcMixedChunk;
         use ctb_formats_dcstring::global_graph_layout::{
             SYSTEM_REGION_END, SYSTEM_REGION_START,
             unsupported_graph_block_description,
         };
+        use ctb_formats_dcstring::syntax::CharTarget;
 
-        let chars: Vec<DcChar> = doc.to_dc_string()?.chars().collect();
+        let mut chars: Vec<DcChar> = Vec::new();
+        for chunk in doc.chunks() {
+            match chunk {
+                DcMixedChunk::Text(text) => {
+                    chars.extend(text.chars());
+                }
+                DcMixedChunk::Binary { .. }
+                | DcMixedChunk::BinaryWithMetadata { .. } => {
+                    chars.push(DcChar::from_short(203));
+                    chars.push(DcChar::from_short(204));
+                }
+            }
+        }
+        let resolver_has_1965 = resolver
+            .closer_for_opener(&CharTarget::Dc(1965))
+            .is_some();
         let mut idx = 0usize;
         while let Some(&ch) = chars.get(idx) {
             match ch.to_short_dc() {
@@ -264,49 +347,105 @@ impl SystemSupervisorAdmission {
                     }
                     continue;
                 }
-                Some(641) => {
-                    let second = chars
-                        .get(idx.saturating_add(1))
-                        .copied()
-                        .context(
-                            "Missing System-block node ID operand after Dc 641",
-                        )?;
-                    let (pin_len, pin_id) = match second.to_short_dc() {
-                        Some(255) => {
-                            let third = chars
-                                .get(idx.saturating_add(2))
-                                .copied()
-                                .context(
-                                    "Dangling escape in Dc 641 pin_description",
-                                )?;
-                            (3usize, third.to_u128())
-                        }
-                        Some(2239) => {
-                            let third = chars
-                                .get(idx.saturating_add(2))
-                                .copied()
-                                .context(
-                                    "Dangling Dc 2239 atom quote in Dc 641 pin_description",
-                                )?;
-                            if third.to_short_dc() == Some(255) {
-                                let fourth = chars
-                                    .get(idx.saturating_add(3))
-                                    .copied()
-                                    .context(
-                                        "Dangling escape after Dc 2239 in Dc 641 pin_description",
+                Some(1965) => {
+                    let start_idx = idx;
+                    idx = idx.saturating_add(1);
+                    let mut sys_pin: Option<u128> = None;
+                    let mut glob_pin: Option<u128> = None;
+                    let mut closed = false;
+                    while let Some(&inner_ch) = chars.get(idx) {
+                        match inner_ch.to_short_dc() {
+                            Some(1966) => {
+                                idx = idx.saturating_add(1);
+                                closed = true;
+                                break;
+                            }
+                            Some(641) => {
+                                ensure!(
+                                    sys_pin.is_none(),
+                                    "Duplicate Dc 641 clause in Dc 1965..Dc 1966 pin_description"
+                                );
+                                let (clause_len, pin_id) =
+                                    Self::extract_frozen_pin_atom_at(
+                                        &chars, idx, "Dc 641",
                                     )?;
-                                (4usize, fourth.to_u128())
-                            } else {
-                                (3usize, third.to_u128())
+                                if let Some(block_desc) =
+                                    unsupported_graph_block_description(pin_id)
+                                {
+                                    bail!(
+                                        "Unsupported graph block pin in Dc 641: node ID l{pin_id} targets {block_desc}"
+                                    );
+                                }
+                                ensure!(
+                                    (SYSTEM_REGION_START..=SYSTEM_REGION_END)
+                                        .contains(&pin_id),
+                                    "Invalid System-block most recent node ID {pin_id} for Dc 641: expected System block range {SYSTEM_REGION_START}..={SYSTEM_REGION_END}"
+                                );
+                                sys_pin = Some(pin_id);
+                                idx = idx.saturating_add(clause_len);
+                            }
+                            Some(1967) => {
+                                ensure!(
+                                    glob_pin.is_none(),
+                                    "Duplicate Dc 1967 clause in Dc 1965..Dc 1966 pin_description"
+                                );
+                                let (clause_len, glob_id) =
+                                    Self::extract_frozen_pin_atom_at(
+                                        &chars, idx, "Dc 1967",
+                                    )?;
+                                ensure!(
+                                    glob_id >= SYSTEM_REGION_START,
+                                    "Invalid global-graph most recent node ID {glob_id} for Dc 1967: expected global graph node ID >= {SYSTEM_REGION_START}"
+                                );
+                                ensure!(
+                                    glob_id <= SYSTEM_REGION_END,
+                                    "Global-graph pin l{glob_id} in Dc 1967 targets blocks above System block ({SYSTEM_REGION_END}) not available in current graph snapshot"
+                                );
+                                glob_pin = Some(glob_id);
+                                idx = idx.saturating_add(clause_len);
+                            }
+                            _ => {
+                                bail!(
+                                    "Unrecognized pin clause {inner_ch} in Dc 1965..Dc 1966 pin_description: execution fails closed when active pin constraints cannot be enforced"
+                                );
                             }
                         }
-                        Some(203 | 613) => {
-                            bail!(
-                                "Malformed [pin_description] starting at Dc 641 in document: non-atomic operand"
-                            );
-                        }
-                        _ => (2usize, second.to_u128()),
+                    }
+                    ensure!(
+                        closed,
+                        "Unclosed Dc 1965..Dc 1966 pin_description in document"
+                    );
+                    if let (Some(s), Some(g)) = (sys_pin, glob_pin) {
+                        ensure!(
+                            s <= g,
+                            "System-block pin l{s} exceeds global-graph pin l{g} in Dc 1965..Dc 1966 pin_description"
+                        );
+                    }
+                    let eff_pin = sys_pin.or(glob_pin).context(
+                        "Empty Dc 1965..Dc 1966 pin_description in document",
+                    )?;
+                    let pin_tokens = if resolver_has_1965 {
+                        chars
+                            .get(start_idx..idx)
+                            .context("Dc 1965..Dc 1966 slice out of bounds")?
+                            .to_vec()
+                    } else {
+                        vec![
+                            dc::DC_GLOBAL_GRAPH_SYSTEM_BLOCK_MOST_RECENT_NODE_ID,
+                            DcChar::from_u128(eff_pin),
+                        ]
                     };
+                    return Ok(Some((pin_tokens, eff_pin)));
+                }
+                Some(641) => {
+                    let preceded_by_1938 = idx > 0
+                        && chars
+                            .get(idx.saturating_sub(1))
+                            .copied()
+                            .and_then(DcChar::to_short_dc)
+                            == Some(1938);
+                    let (pin_len, pin_id) =
+                        Self::extract_frozen_pin_atom_at(&chars, idx, "Dc 641")?;
                     if let Some(block_desc) =
                         unsupported_graph_block_description(pin_id)
                     {
@@ -319,10 +458,36 @@ impl SystemSupervisorAdmission {
                             .contains(&pin_id),
                         "Invalid System-block most recent node ID {pin_id} for Dc 641: expected System block range {SYSTEM_REGION_START}..={SYSTEM_REGION_END}"
                     );
-                    let pin_tokens = chars
-                        .get(idx..idx.saturating_add(pin_len))
-                        .context("Truncated Dc 641 pin_description slice")?
-                        .to_vec();
+                    if preceded_by_1938 {
+                        let predates_1965 = resolver
+                            .seed_graph()
+                            .is_none_or(|sg| {
+                                sg.query_raw_nodes_containing_all_tokens_at(
+                                    &[DcShorthand::Short(1965)],
+                                    None,
+                                    1,
+                                    Some(pin_id),
+                                )
+                                .is_empty()
+                            });
+                        ensure!(
+                            predates_1965 || !resolver_has_1965,
+                            "Bare Dc 641 is not a valid [pin_description] after Dc 1938; wrap pin clauses in Dc 1965..Dc 1966"
+                        );
+                    }
+                    let pin_tokens = if resolver_has_1965 {
+                        vec![
+                            dc::DC_BEGIN_PIN_DESCRIPTION,
+                            dc::DC_GLOBAL_GRAPH_SYSTEM_BLOCK_MOST_RECENT_NODE_ID,
+                            DcChar::from_u128(pin_id),
+                            dc::DC_END_PIN_DESCRIPTION,
+                        ]
+                    } else {
+                        chars
+                            .get(idx..idx.saturating_add(pin_len))
+                            .context("Truncated Dc 641 pin_description slice")?
+                            .to_vec()
+                    };
                     return Ok(Some((pin_tokens, pin_id)));
                 }
                 _ => {

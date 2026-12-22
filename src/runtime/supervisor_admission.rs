@@ -488,12 +488,14 @@ impl SystemSupervisorAdmission {
                     && let Some(pin_id) = eff_pin_id
                 {
                     let mut wrapped =
-                        Vec::with_capacity(raw_doc_chars.len().saturating_add(3));
+                        Vec::with_capacity(raw_doc_chars.len().saturating_add(5));
                     wrapped.push(dc::DC_RESOLVE_TO_PIN);
+                    wrapped.push(dc::DC_BEGIN_PIN_DESCRIPTION);
                     wrapped.push(
                         dc::DC_GLOBAL_GRAPH_SYSTEM_BLOCK_MOST_RECENT_NODE_ID,
                     );
                     wrapped.push(DcChar::from_u128(pin_id));
+                    wrapped.push(dc::DC_END_PIN_DESCRIPTION);
                     wrapped.extend(raw_doc_chars);
                     wrapped
                 } else {
@@ -521,9 +523,12 @@ impl SystemSupervisorAdmission {
             dispatch_tokens.extend(pin_tokens);
         } else if let Some(pin_id) = eff_pin_id {
             dispatch_tokens.push(dc::DC_RESOLVE_TO_PIN);
-            dispatch_tokens
-                .push(dc::DC_GLOBAL_GRAPH_SYSTEM_BLOCK_MOST_RECENT_NODE_ID);
-            dispatch_tokens.push(DcChar::from_u128(pin_id));
+            let pin_tokens =
+                ctb_formats_dcstring::DcPinDescription::from_system_node_id(
+                    pin_id,
+                )
+                .encode_tokens_for_resolver(resolver)?;
+            dispatch_tokens.extend(pin_tokens);
         }
         dispatch_tokens.push(dc::DC_CONVERT_DC_STRING_TO_WASM);
         dispatch_tokens.extend(quoted_doc);

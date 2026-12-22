@@ -421,30 +421,64 @@ impl Privilege {
         request: &DcMstr,
         resolver: &dyn SyntaxRuleResolver,
     ) -> Self {
-        // Reason for fallback: malformed UTF-8e-128 capability streams yield an empty token list and classify fail-closed as Unrecognized(None).
-        let chars: Vec<DcChar> = request
-            .to_dc_string()
-            .map(|dc_str| dc_str.chars().collect())
-            .unwrap_or_default();
+        let mut chars: Vec<DcChar> = Vec::new();
+        for chunk in request.chunks() {
+            match chunk {
+                ctb_formats_dcstring::DcMixedChunk::Text(text) => {
+                    chars.extend(text.chars().take(32));
+                    if chars.len() >= 32 {
+                        break;
+                    }
+                }
+                ctb_formats_dcstring::DcMixedChunk::Binary { .. }
+                | ctb_formats_dcstring::DcMixedChunk::BinaryWithMetadata {
+                    ..
+                } => break,
+            }
+        }
         let first = chars.first().copied();
         let verb_ch = if let Some(ch) = first
             && resolver.token_fills_role(ch.to_u128(), DcRole::ResolveToPin)
-            && chars
-                .get(1)
-                .is_some_and(|c| {
-                    resolver.token_fills_role(
-                        c.to_u128(),
-                        DcRole::GlobalGraphSystemBlockMostRecentNodeId,
-                    )
-                })
         {
-            if chars
-                .get(2)
-                .is_some_and(|c| resolver.token_fills_role(c.to_u128(), DcRole::Escape))
-            {
-                chars.get(4).copied().or(first)
+            if chars.get(1).is_some_and(|c| {
+                resolver
+                    .token_fills_role(c.to_u128(), DcRole::BeginPinDescription)
+            }) {
+                let mut cur = 2usize;
+                let mut found_verb = None;
+                while let Some(&tok) = chars.get(cur) {
+                    if resolver.token_fills_role(
+                        tok.to_u128(),
+                        DcRole::Escape,
+                    ) {
+                        cur = cur.saturating_add(2);
+                        continue;
+                    }
+                    cur = cur.saturating_add(1);
+                    if resolver.token_fills_role(
+                        tok.to_u128(),
+                        DcRole::EndPinDescription,
+                    ) {
+                        found_verb = chars.get(cur).copied();
+                        break;
+                    }
+                }
+                found_verb.or(first)
+            } else if chars.get(1).is_some_and(|c| {
+                resolver.token_fills_role(
+                    c.to_u128(),
+                    DcRole::GlobalGraphSystemBlockMostRecentNodeId,
+                )
+            }) {
+                if chars.get(2).is_some_and(|c| {
+                    resolver.token_fills_role(c.to_u128(), DcRole::Escape)
+                }) {
+                    chars.get(4).copied().or(first)
+                } else {
+                    chars.get(3).copied().or(first)
+                }
             } else {
-                chars.get(3).copied().or(first)
+                first
             }
         } else {
             first
