@@ -1143,9 +1143,21 @@ pub fn eval_pure_graph_capability_request_with_backend(
     depth: usize,
     backend: DcWasmExecutionBackend,
 ) -> Result<DcMstring> {
-    let req_chars: Vec<DcChar> = request.to_dc_string()?.chars().collect();
-    eval_pure_graph_capability_tokens_with_backend(
-        &req_chars,
+    if request
+        .chunks()
+        .all(|c| matches!(c, crate::DcMixedChunk::Text(_)))
+    {
+        let req_chars: Vec<DcChar> = request.to_dc_string()?.chars().collect();
+        return eval_pure_graph_capability_tokens_with_backend(
+            &req_chars,
+            resolver,
+            shared_quota,
+            depth,
+            backend,
+        );
+    }
+    pure_wasm::eval_pure_graph_capability_mixed_request_with_backend(
+        request,
         resolver,
         shared_quota,
         depth,

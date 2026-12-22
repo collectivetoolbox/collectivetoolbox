@@ -157,11 +157,12 @@ fn test_substitute_parity_dc_1936_and_dc_641_fallback() -> Result<()> {
         .with_max_step_output_bytes(1024 * 1024)
         .with_max_session_output_bytes(2 * 1024 * 1024);
 
-    let custom_cfg = DcWasmResourceLimits::default()
-        .with_max_instructions_per_step(2_000_000)
-        .encode_canonical_config_bytes();
+    let custom_limits =
+        DcWasmResourceLimits::default().with_max_instructions_per_step(2_000_000);
     let empty_input = DcMstring::new();
-    let valid_cfg_input = bytes_to_dcmstring(&custom_cfg);
+    let valid_cfg_input =
+        ctb_formats_dcstring::DcResourceLimitsRecord::from(&custom_limits)
+            .to_dcmstring()?;
     for valid_input in [&empty_input, &valid_cfg_input] {
         let (mut s_auto, mut s_tw) =
             create_pair_sessions(&dc_1936_wasm, valid_input, limits)?;
@@ -177,8 +178,9 @@ fn test_substitute_parity_dc_1936_and_dc_641_fallback() -> Result<()> {
         );
     }
 
-    // Invalid truncated binary config input must trap on both backends.
-    let invalid_cfg_input = bytes_to_dcmstring(&custom_cfg[..12]);
+    // Invalid truncated semantic resource-limits input must trap on both backends.
+    let invalid_cfg_input =
+        bytes_to_dcmstring(&valid_cfg_input.payload_bytes()[..12]);
     let (mut s_bad_auto, mut s_bad_tw) =
         create_pair_sessions(&dc_1936_wasm, &invalid_cfg_input, limits)?;
     ensure!(

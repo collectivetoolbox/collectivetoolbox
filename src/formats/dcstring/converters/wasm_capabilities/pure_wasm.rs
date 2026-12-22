@@ -281,6 +281,229 @@ pub(super) fn eval_execute_pure_wasm(
             }
         };
 
+    eval_execute_pure_wasm_with_decoded_input(
+        &wasm_dc_str,
+        raw_child_input,
+        resolver,
+        env_res,
+        shared_quota,
+        depth,
+        backend,
+    )
+}
+
+pub(super) fn eval_pure_graph_capability_mixed_request_with_backend(
+    request: &DcMstr,
+    resolver: &dyn SyntaxRuleResolver,
+    shared_quota: Option<SharedWasmTaskQuota>,
+    depth: usize,
+    backend: DcWasmExecutionBackend,
+) -> Result<DcMstring> {
+    let mut nav = DcDocumentNavigator::from_mstr(request);
+    let end_pos = u64::try_from(request.len())?;
+    let Some(first_tok) = nav.pop_next_token()? else {
+        return Ok(PureCapabilityGuestError::EmptyRequest.to_error_record());
+    };
+    let mut pinned_holder = None;
+    let mut active_res: &dyn SyntaxRuleResolver = resolver;
+    let mut verb_tok = first_tok;
+
+    if active_res.token_fills_role(first_tok.to_u128(), DcRole::ResolveToPin)
+        || first_tok == DC_RESOLVE_TO_PIN
+    {
+        let pin_start = nav.position();
+        let mut pin_ctx = SyntaxEvalContext::new(active_res, None);
+        let matched = nav.eval_term_single(
+            &SyntaxTerm::NamedConstruct {
+                name: "pin_description".to_owned(),
+                subtype: None,
+                capture_var: None,
+            },
+            &mut pin_ctx,
+        )?;
+        if !matched || pin_ctx.has_errors || nav.position() <= pin_start {
+            return Ok(
+                PureCapabilityGuestError::Dc1938InvalidPinDescription
+                    .to_error_record(),
+            );
+        }
+        let pin_end = nav.position();
+        let pin_u128s =
+            nav.read_tokens_in_span(DcByteSpan::new(pin_start, pin_end))?;
+        let pin_chars: Vec<DcChar> =
+            pin_u128s.into_iter().map(DcChar::from_u128).collect();
+        let pin_id = match crate::navigator::extract_pin_node_id_from_pin_description(
+            &pin_chars,
+            active_res,
+            shared_quota.clone(),
+        ) {
+            Ok(id) => id,
+            Err(err) => {
+                if err
+                    .downcast_ref::<crate::converters::wasm::WasmResourceInterruption>()
+                    .is_some()
+                    || err
+                        .downcast_ref::<crate::converters::wasm::WasmOuterComputeQuotaExhausted>()
+                        .is_some()
+                    || err.downcast_ref::<WasmGraphResolutionBlocked>().is_some()
+                {
+                    return Err(err);
+                }
+                return Ok(
+                    PureCapabilityGuestError::Dc1938InvalidPinDescription
+                        .to_error_record(),
+                );
+            }
+        };
+        let Some(sg) = active_res.seed_graph() else {
+            return Err(anyhow::Error::new(
+                WasmGraphResolutionBlocked::GraphUnavailable,
+            ));
+        };
+        if let Some(wm) = sg.system_block_most_recent_node_id()
+            && pin_id > wm
+        {
+            return Ok(
+                PureCapabilityGuestError::Dc1938PinExceedsSnapshot
+                    .to_error_record(),
+            );
+        }
+        let p_res = crate::navigator::resolve_pinned_syntax_resolver(
+            active_res, pin_id,
+        )
+        .map_err(|err| {
+            anyhow::Error::new(
+                WasmGraphResolutionBlocked::NodesOrIndicesUnavailable {
+                    detail: format!("{err:#}"),
+                },
+            )
+        })?;
+        pinned_holder = Some(p_res);
+        if let Some(ref p) = pinned_holder {
+            active_res = p.as_ref();
+        }
+        let Some(inner_head) = nav.pop_next_token()? else {
+            return Ok(
+                PureCapabilityGuestError::Dc1938MissingInnerOperand
+                    .to_error_record(),
+            );
+        };
+        verb_tok = inner_head;
+    }
+
+    let verb_u = verb_tok.to_u128();
+    ensure!(
+        active_res.token_fills_role(verb_u, DcRole::ExecutePureWasmProgram)
+            || verb_u
+                == ctb_formats_dcdata::dc::DC_EXECUTE_PURE_WASM_PROGRAM
+                    .to_u128(),
+        "Pure WASM capability runner rejected non-pure mixed capability request starting with Dc {verb_tok}"
+    );
+    let backend = crate::converters::wasm::effective_wasm_execution_backend(backend);
+    if depth >= MAX_PURE_WASM_NESTING_DEPTH {
+        return Ok(
+            PureCapabilityGuestError::Dc1940MaxNestingDepthExceeded
+                .to_error_record(),
+        );
+    }
+    let boot_holder =
+        if active_res.resolve_named_type("wasm_program").is_none() {
+            Some(
+                crate::converters::wasm::pre_dc_2608_bootstrap_syntax_resolver()
+                    .map_err(|err| {
+                        anyhow::Error::new(
+                            WasmGraphResolutionBlocked::NodesOrIndicesUnavailable {
+                                detail: format!("{err:#}"),
+                            },
+                        )
+                    })?,
+            )
+        } else {
+            None
+        };
+    let env_res: &dyn SyntaxRuleResolver = match boot_holder {
+        Some(ref b) => b.as_ref(),
+        None => active_res,
+    };
+
+    let prog_start = nav.position();
+    let mut prog_ctx = SyntaxEvalContext::new(env_res, None);
+    let matched_prog = nav.eval_term_single(
+        &SyntaxTerm::NamedConstruct {
+            name: "wasm_program".to_owned(),
+            subtype: None,
+            capture_var: None,
+        },
+        &mut prog_ctx,
+    )?;
+    if !matched_prog || prog_ctx.has_errors || nav.position() <= prog_start {
+        return Ok(
+            PureCapabilityGuestError::Dc1940InvalidWasmProgramOperand
+                .to_error_record(),
+        );
+    }
+    let prog_end = nav.position();
+    let prog_u128s =
+        nav.read_tokens_in_span(DcByteSpan::new(prog_start, prog_end))?;
+    let mut wasm_dc_str =
+        DcString::with_capacity(prog_u128s.len().saturating_mul(4));
+    for tok in &prog_u128s {
+        wasm_dc_str.push(DcChar::from_u128(*tok));
+    }
+
+    let lit_start = usize::try_from(nav.position())?;
+    let end_usize = usize::try_from(end_pos)?;
+    let Some(lit_raw_slice) = request.as_bytes().get(lit_start..end_usize)
+    else {
+        return Ok(
+            PureCapabilityGuestError::Dc1940InvalidStringInputOperand
+                .to_error_record(),
+        );
+    };
+    let mut lit_bytes = Vec::with_capacity(
+        crate::DCMM_HEADER_LEN.saturating_add(lit_raw_slice.len()),
+    );
+    lit_bytes.extend_from_slice(&crate::DCMM_MAGIC);
+    lit_bytes.extend_from_slice(&crate::DCMM_UUID);
+    lit_bytes.extend_from_slice(lit_raw_slice);
+    let raw_child_input = match DcMstring::from_bytes(lit_bytes)
+        .map_err(anyhow::Error::from)
+        .and_then(|m| {
+            m.decode_with_resolver::<DcMstring>(
+                env_res,
+                &DcProjectionPolicy::strict(),
+            )
+        }) {
+        Ok(payload) => payload,
+        Err(_err) => {
+            return Ok(
+                PureCapabilityGuestError::Dc1940InvalidStringInputOperand
+                    .to_error_record(),
+            );
+        }
+    };
+
+    eval_execute_pure_wasm_with_decoded_input(
+        &wasm_dc_str,
+        raw_child_input,
+        active_res,
+        env_res,
+        shared_quota,
+        depth,
+        backend,
+    )
+}
+
+fn eval_execute_pure_wasm_with_decoded_input(
+    wasm_dc_str: &DcStr,
+    raw_child_input: DcMstring,
+    resolver: &dyn SyntaxRuleResolver,
+    env_res: &dyn SyntaxRuleResolver,
+    shared_quota: Option<SharedWasmTaskQuota>,
+    depth: usize,
+    backend: DcWasmExecutionBackend,
+) -> Result<DcMstring> {
+
     let (wasm_bytes, wasm_sha) =
         match compile_cached_wasm_doc(&wasm_dc_str, env_res) {
             Ok(pair) => pair,
@@ -348,8 +571,9 @@ pub(super) fn eval_execute_pure_wasm(
     {
         charge_cached_pure_wasm_result(shared_quota.as_ref(), &cached)?;
         let out_mstr = DcMstring::from_slice(&cached.output_bytes)?;
-        let chars: Vec<DcChar> = out_mstr.to_dc_string()?.chars().collect();
-        return Ok(encode_dc_string_literal(&chars));
+        let mut quoted = DcMstring::new();
+        crate::DcMixedEncode::encode_dc_mixed(&out_mstr, &mut quoted)?;
+        return Ok(quoted);
     }
 
     let mut child_session =
@@ -423,9 +647,9 @@ pub(super) fn eval_execute_pure_wasm(
                 }
                 guard.insert(actual_key, cached);
             }
-            let out_chars: Vec<DcChar> =
-                output_doc.to_dc_string()?.chars().collect();
-            Ok(encode_dc_string_literal(&out_chars))
+            let mut quoted = DcMstring::new();
+            crate::DcMixedEncode::encode_dc_mixed(&output_doc, &mut quoted)?;
+            Ok(quoted)
         }
         Err(err) => {
             if err

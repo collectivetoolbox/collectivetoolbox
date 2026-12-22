@@ -247,56 +247,52 @@ impl SystemSupervisorAdmission {
         )
     }
 
-    /// Encodes `limits` as a graph node token sequence (`Dc 310 "Begin list"` of 76 canonical
-    /// config bytes as `DcChar::from_unicode`, terminated by `Dc 311 "End list"`).
+    /// Encodes `limits` as a semantic `Dc 1968`..`Dc 1969` (`DcResourceLimitsRecord`) graph node
+    /// token sequence (containing zero binary encapsulation frames).
     #[must_use]
     pub fn encode_graph_quota_config_tokens(
         limits: &DcWasmResourceLimits,
     ) -> Vec<DcShorthand> {
-        let bytes = limits.encode_canonical_config_bytes();
-        let mut tokens = Vec::with_capacity(bytes.len().saturating_add(2));
-        tokens.push(DcShorthand::from_global_id(dc::DC_BEGIN_LIST.to_u128()));
-        for b in bytes {
-            tokens.push(DcShorthand::Unicode(u32::from(b)));
-        }
-        tokens.push(DcShorthand::from_global_id(dc::DC_END_LIST.to_u128()));
-        tokens
+        let rec = ctb_formats_dcstring::DcResourceLimitsRecord::from(limits);
+        let Ok(doc) = rec.to_dcmstring() else {
+            return Vec::new();
+        };
+        let Ok(dc_str) = doc.to_dc_string() else {
+            return Vec::new();
+        };
+        dc_str
+            .chars()
+            .map(|ch| DcShorthand::from_global_id(ch.to_u128()))
+            .collect()
     }
 
     /// Decodes a graph-backed user quota configuration token sequence produced by
-    /// [`Self::encode_graph_quota_config_tokens`].
+    /// [`Self::encode_graph_quota_config_tokens`] (`Dc 1968`..`Dc 1969` semantic record,
+    /// failing closed on unknown limit clauses).
     ///
     /// # Errors
-    /// Returns an error if `tokens` is not a `Dc 310`..`Dc 311` list of 76 canonical config bytes.
+    /// Returns an error if `tokens` is not a valid `Dc 1968`..`Dc 1969` resource limits record.
     pub fn decode_graph_quota_config_tokens(
         tokens: &[DcShorthand],
     ) -> Result<DcWasmResourceLimits> {
-        let open_list =
-            DcShorthand::from_global_id(dc::DC_BEGIN_LIST.to_u128());
-        let close_list = DcShorthand::from_global_id(dc::DC_END_LIST.to_u128());
-        ensure!(
-            tokens.first() == Some(&open_list)
-                && tokens.last() == Some(&close_list),
-            "Graph user quota configuration node must be enclosed in Dc 310 (Begin list) .. Dc 311 (End list)"
+        let open_limits = DcShorthand::from_global_id(
+            dc::DC_BEGIN_RESOURCE_LIMITS_DESCRIPTION.to_u128(),
         );
-        let inner = tokens
-            .get(1..tokens.len().saturating_sub(1))
-            .context("Graph user quota configuration node is too short")?;
-        let mut bytes = Vec::with_capacity(inner.len());
-        for &tok in inner {
-            let DcShorthand::Unicode(code) = tok else {
-                bail!(
-                    "Invalid token {tok} in graph user quota configuration node"
-                );
-            };
-            let byte = u8::try_from(code).with_context(|| {
-                format!(
-                    "Out-of-range byte U+{code:04X} in graph user quota configuration node"
-                )
-            })?;
-            bytes.push(byte);
+        let close_limits = DcShorthand::from_global_id(
+            dc::DC_END_RESOURCE_LIMITS_DESCRIPTION.to_u128(),
+        );
+        ensure!(
+            tokens.first() == Some(&open_limits)
+                && tokens.last() == Some(&close_limits),
+            "Graph user quota configuration node must be enclosed in Dc 1968 (Begin resource limits description) .. Dc 1969 (End resource limits description)"
+        );
+        let mut doc = DcMstring::new();
+        for &tok in tokens {
+            doc.push_char(DcChar::from_u128(tok.to_global_id()?));
         }
-        DcWasmResourceLimits::decode_canonical_config_bytes(&bytes)
+        let rec: ctb_formats_dcstring::DcResourceLimitsRecord =
+            doc.decode(&ctb_formats_dcstring::DcProjectionPolicy::strict())?;
+        rec.try_into_enforced_limits()
     }
 
     fn validate_limits_with_supervisor_tokens(
@@ -316,8 +312,11 @@ impl SystemSupervisorAdmission {
         if definition_tokens.len() <= 2 {
             return Ok(user_limits);
         }
-        let encoded_cfg = user_limits.encode_canonical_config_bytes();
-        let cache_key = (definition_tokens.to_vec(), encoded_cfg.clone());
+        let rec =
+            ctb_formats_dcstring::DcResourceLimitsRecord::from(&user_limits);
+        let input_doc = rec.to_dcmstring()?;
+        let cache_key =
+            (definition_tokens.to_vec(), input_doc.payload_bytes().to_vec());
         let cache = SUPERVISOR_LIMITS_CACHE.get_or_init(|| {
             std::sync::Mutex::new(std::collections::HashMap::new())
         });
@@ -331,36 +330,24 @@ impl SystemSupervisorAdmission {
             let gid = tok.to_global_id()?;
             sup_doc.push_char(DcChar::from_u128(gid));
         }
-        let mut input_doc = DcMstring::new();
-        for b in encoded_cfg {
-            let ch = DcChar::from_unicode(u32::from(b))?;
-            input_doc.push_char(ch);
-        }
         let mut session = DcWasmSession::from_dc_wasm(
             &sup_doc, &input_doc, None,
         )
         .context("Failed to instantiate System supervisor Dc-WASM document")?;
         let validated = match session.step()? {
             WasmStepOutcome::Complete(out_doc) => {
-                if out_doc.as_bytes().is_empty() {
+                if out_doc.payload_bytes().is_empty() {
                     user_limits
                 } else {
-                    let out_str = out_doc.to_dc_string()?;
-                    let mut out_bytes = Vec::with_capacity(76);
-                    for ch in out_str.chars() {
-                        let code = ch.to_unicode()?;
-                        let b = u8::try_from(code).context(
-                            "Supervisor output config contains non-byte character",
+                    let out_rec: ctb_formats_dcstring::DcResourceLimitsRecord =
+                        out_doc.decode(
+                            &ctb_formats_dcstring::DcProjectionPolicy::strict(),
                         )?;
-                        out_bytes.push(b);
-                    }
-                    DcWasmResourceLimits::decode_canonical_config_bytes(
-                        &out_bytes,
-                    )?
+                    out_rec.try_into_enforced_limits()?
                 }
             }
             other => bail!(
-                "System supervisor validation step must return Complete(config), got {other:?}"
+                "System supervisor validation step must return Complete(Dc 1968..1969), got {other:?}"
             ),
         };
         if let Ok(mut guard) = cache.lock() {

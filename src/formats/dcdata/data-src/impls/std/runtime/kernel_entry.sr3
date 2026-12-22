@@ -24,14 +24,16 @@
 : pinned display-frame preparation, and pinned teletype rendering.
 ns std/runtime/kernel_entry.
 use std/dcs: dcsToList dcsFromList }.
+use std/dctf: decodeDctfOne decodeDcStream encodeDcStream }.
 use std/dc:
+    dcBeginBlockComment dcBeginBlockCommentNewLine
     dcBeginDocumentReplaySession dcBeginPinDescription
-    dcEndPinDescription dcGlobalGraphSystemBlockMostRecentNodeId
-    dcResolveToPin
+    dcBeginResourceLimitsDescription dcBeginSingleLineComment
+    dcBeginSingleLineCommentNewLine dcEndBlockComment
+    dcEndPinDescription dcEndSingleLineComment dcEscape
+    dcGlobalGraphSystemBlockMostRecentNodeId dcResolveToPin
 }.
-use std/utilities/seq:
-    dcAtOr u8sToUnicodeDcs hasAnySysRegionToken
-}.
+use std/utilities/seq: dcAtOr hasAnySysRegionToken }.
 use std/formats/dc_framing:
     u128Step optU128Step errRecord skipAllComments
     parsePinDescriptionAt
@@ -60,12 +62,15 @@ use std/runtime/kernel_pin:
     pinScanHit pinScanRes firstGraphRuntimeDisplayPin
     firstGraphRendererPin firstDcMixed3Pin
     verifyOrdinaryDocNoElevation scanFirstPinDescription
-    scanMinEffectivePin validateCanonicalLimitsBytes
+    scanMinEffectivePin defaultSemanticLimitsTokens
+    validateSemanticLimitsTokens decodeDcmmForDocumentCompile
 }.
 use std/runtime/kernel_dcmm2_compat:
     maybeWrapPreDcMixed3GuestWasm tryExtractLeadingPinnedWasmProgram
 }.
-use std/runtime/kernel_replay: normalizeWasmReplayLogDcs }.
+use std/runtime/kernel_replay:
+    normalizeWasmReplayLogDcs normalizeWasmReplayLogDcmm
+}.
 
 : Queries the active System-block `HEAD` watermark (`0` when running
 : against a synthetic watermark-free graph) -> `(cli, watermark)`.
@@ -422,36 +427,86 @@ pub v/dcs/compileDocumentWithNestedKernel dcs/doc
             /hPay.
     dcsFromList /hOut.
 
-: Attempts to extract 76 raw Latin-1 config bytes (`U+0000`..`U+00FF`)
-: from `tokens` -> `(isLatin1Config, rawBytes)`.
-: @dc l8590058663
-v/tup: b l/u8 }/tryExtractLatin1ConfigBytes l/dc/tokens
-    if eq len /tokens } u64:0 } return tupNew: true b"" }.
-    if ne len /tokens } u64:76 } return tupNew: false b"" }.
-    let buf/u8/out bufNew u8: u64:76.
-    foreach dc/ch: /tokens
-        immu u128/u u128FromDc /ch.
-        if gt /u u128:255 } return tupNew: false b"" }.
-        match conv u8: /u
-            case ok u8/b: bufPush /out /b.
-            case err error/_e: return tupNew: false b"" }.
-    tupNew: true bufFreeze /out } }.
+: Skips leading `DcTF` comment frames in raw `DcMixed3` byte buffer `bs`
+: and decodes the first non-comment head token (`dc:0` if empty/invalid).
+v/dc/peekFirstNonCommentDcmmToken l/u8/bs
+    immu u64/n len /bs.
+    let u64/p u64:0.
+    while lt /p /n
+        immu tup: b dc u64 }/st decodeDctfOne /bs /p.
+        if not field /st u32:0 } } return dc:0.
+        immu dc/tok field /st u32:1.
+        let dc/closer dc:0.
+        if
+            or
+                eq /tok /dcBeginSingleLineComment
+                eq /tok /dcBeginSingleLineCommentNewLine
+            set /closer /dcEndSingleLineComment.
+        elif
+            or
+                eq /tok /dcBeginBlockComment
+                eq /tok /dcBeginBlockCommentNewLine
+            set /closer /dcEndBlockComment.
+        else
+            return /tok.
+        set /p field /st u32:2.
+        let b/esc false.
+        let b/closed false.
+        while lt /p /n
+            immu tup: b dc u64 }/inSt decodeDctfOne /bs /p.
+            if not field /inSt u32:0 } } return dc:0.
+            set /p field /inSt u32:2.
+            if /esc
+                set /esc false.
+            elif eq field /inSt u32:1 } /dcEscape
+                set /esc true.
+            elif eq field /inSt u32:1 } /closer
+                set /closed true.
+                break.
+        if not /closed } return dc:0.
+    dc:0.
 
-: Master in-graph `Dc 1936` (`Dc document execution kernel`) routine:
-: validates 0/76-byte `DcWasmResourceLimits` snapshots, normalizes
-: `Dc 1943`..`Dc 1944` `WasmReplayLog` sessions, and compiles ordinary
-: Dc documents through the nested `HEAD` -> `Pinned` kernel pipeline.
+: Master in-graph `Dc 1936` (`Dc document execution kernel`) `dcs -> dcs`
+: routine: validates `Dc 1968`..`Dc 1969` semantic resource limits,
+: normalizes `Dc 1943`..`Dc 1944` `WasmReplayLog` sessions, and compiles
+: ordinary Dc documents through the nested `HEAD` -> `Pinned` kernel.
 : @dc l8590058664
 pub v/dcs/kernelEntryDcs dcs/input
     immu l/dc/toks dcsToList /input.
-    immu tup: b l/u8 }/cfgTry tryExtractLatin1ConfigBytes /toks.
-    if field /cfgTry u32:0
-        immu tup: b l/u8 }/vr
-            validateCanonicalLimitsBytes field /cfgTry u32:1.
-        if field /vr u32:0
-            return dcsFromList u8sToUnicodeDcs field /vr u32:1.
-        return dcsFromList errRecord field /vr u32:1.
+    if eq len /toks } u64:0
+        return dcsFromList defaultSemanticLimitsTokens.
     immu u64/p0 skipAllComments /toks u64:0.
-    if eq dcAtOr /toks /p0 dc:0 } /dcBeginDocumentReplaySession
+    immu dc/head dcAtOr /toks /p0 dc:0.
+    if eq /head /dcBeginResourceLimitsDescription
+        immu tup: b l/dc }/vr validateSemanticLimitsTokens /toks.
+        return dcsFromList field /vr u32:1.
+    if eq /head /dcBeginDocumentReplaySession
         return normalizeWasmReplayLogDcs /input.
     compileDocumentWithNestedKernel /input.
+
+: Master in-graph `Dc 1936` (`Dc document execution kernel`) native
+: `DcMM` (`DcMixed3`, `l/u8 -> l/u8`) routine: preserves `0x80`/`0x82`/
+: `0x83` direct binary sections at 1.0x size across replay normalization
+: and validates semantic `Dc 1968`..`Dc 1969` resource limits.
+pub v/l/u8/kernelEntryDcmm l/u8/input
+    if eq len /input } u64:0
+        return encodeDcStream defaultSemanticLimitsTokens.
+    immu dc/head peekFirstNonCommentDcmmToken /input.
+    if eq /head /dcBeginResourceLimitsDescription
+        immu tup: b l/dc }/dec decodeDcStream /input.
+        if not field /dec u32:0
+            return
+                encodeDcStream
+                    errRecord b"Invalid DcTF in Dc 1968..1969 limits".
+        immu tup: b l/dc }/vr
+            validateSemanticLimitsTokens field /dec u32:1.
+        return encodeDcStream field /vr u32:1.
+    if eq /head /dcBeginDocumentReplaySession
+        return normalizeWasmReplayLogDcmm /input.
+    immu tup: b l/dc }/docDec decodeDcmmForDocumentCompile /input.
+    if not field /docDec u32:0
+        return encodeDcStream field /docDec u32:1.
+    encodeDcStream
+        dcsToList
+            compileDocumentWithNestedKernel
+                dcsFromList field /docDec u32:1.

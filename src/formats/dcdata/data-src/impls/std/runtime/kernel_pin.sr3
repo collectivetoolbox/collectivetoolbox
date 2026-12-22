@@ -23,18 +23,30 @@
 : non-elevation checks, 76-byte `DcWasmResourceLimits` validation, and
 : historical bootstrap floor pins for `Dc 1936`.
 ns std/runtime/kernel_pin.
-use std/dctf: dcShort dcShortId }.
+use std/dctf:
+    dcShort dcShortId tokDcNumberU64 tokBinaryBytes readNumberRaw
+    digitsToU128 decodeDctfOne encodeDctfOne encodeDcStream
+}.
 use std/dc:
     dcBeginBlockComment dcBeginBlockCommentNewLine dcBeginIdentifier
-    dcBeginLiteral dcBeginPinDescription dcBeginSingleLineComment
+    dcBeginLiteral dcBeginPinDescription
+    dcBeginResourceLimitsDescription dcBeginSingleLineComment
     dcBeginSingleLineCommentNewLine dcBeginTypeDef dcBooleanTrue
     dcCollectiveToolboxDcCsvSeedDatabase
     dcCollectiveToolboxSeedGraphDataSource dcEndBlockComment
     dcEndEncapsulationBinary dcEndIdentifier dcEndLiteral
-    dcEndPinDescription dcEndSingleLineComment dcEndTypeDef dcEscape
-    dcGlobalGraphSystemBlockMostRecentNodeId dcQuoteFollowingDcAsAtom
-    dcStartEncapsulationBinary dcTypeString
+    dcEndPinDescription dcEndResourceLimitsDescription
+    dcEndSingleLineComment dcEndTypeDef dcEscape
+    dcGlobalGraphSystemBlockMostRecentNodeId
+    dcMaxCapabilityPayloadBytes dcMaxComputeQuotaPerStep
+    dcMaxExecutionTraceBytes dcMaxLogicalLinearMemoryPages
+    dcMaxLogicalTableElements dcMaxPhysicalLinearMemoryPages
+    dcMaxPhysicalTableElements dcMaxSessionOutputBytes
+    dcMaxStepOutputBytes dcOptionalAbsent dcQuoteFollowingDcAsAtom
+    dcResourceAccountingRuleVersion dcStartEncapsulationBinary
+    dcTypeString
 }.
+use std/u128: u128Lo }.
 use std/utilities/seq: dcAtOr u8AtOr }.
 use std/formats/dc_framing:
     u128Step optU128Step errRecord parsePinDescriptionAt
@@ -534,3 +546,263 @@ pub v/tup: b l/u8 }/validateCanonicalLimitsBytes l/u8/cfgBytes
     if eq readLeU64At /cfgBytes u64:12 } u64:0
         return tupNew: false b"Kernel call_depth must be > 0" }.
     tupNew: true /cfgBytes }.
+
+: Synthesizes the canonical V3 default `Dc 1968..Dc 1969` semantic
+: resource-limits configuration tokens.
+pub v/l/dc/defaultSemanticLimitsTokens
+    let buf/dc/out bufNew dc: u64:64.
+    bufPush /out /dcBeginResourceLimitsDescription.
+    bufPush /out /dcResourceAccountingRuleVersion.
+    bufExtend /out tokDcNumberU64 u64:3.
+    bufPush /out /dcMaxComputeQuotaPerStep.
+    bufExtend /out tokDcNumberU64 u64:10000000.
+    bufPush /out /dcMaxLogicalLinearMemoryPages.
+    bufExtend /out tokDcNumberU64 u64:256.
+    bufPush /out /dcMaxPhysicalLinearMemoryPages.
+    bufPush /out /dcOptionalAbsent.
+    bufPush /out /dcMaxLogicalTableElements.
+    bufExtend /out tokDcNumberU64 u64:65536.
+    bufPush /out /dcMaxPhysicalTableElements.
+    bufPush /out /dcOptionalAbsent.
+    bufPush /out /dcMaxStepOutputBytes.
+    bufExtend /out tokDcNumberU64 u64:4194304.
+    bufPush /out /dcMaxSessionOutputBytes.
+    bufExtend /out tokDcNumberU64 u64:16777216.
+    bufPush /out /dcMaxCapabilityPayloadBytes.
+    bufExtend /out tokDcNumberU64 u64:1048576.
+    bufPush /out /dcMaxExecutionTraceBytes.
+    bufExtend /out tokDcNumberU64 u64:16777216.
+    bufPush /out /dcEndResourceLimitsDescription.
+    bufFreeze /out.
+
+: Reads a non-negative `u64` `[number:Natural0]` at `pos` ->
+: `(ok, val, nextPos)`.
+v/tup: b u64 u64 }/readLimitNaturalU64At l/dc/tokens u64/pos
+    immu tup: b u32 b l/u8 u64 }/nr readNumberRaw /tokens /pos.
+    if or not field /nr u32:0 } field /nr u32:2
+        return tupNew: false u64:0 /pos }.
+    immu tup: b u128 }/dr digitsToU128 field /nr u32:3.
+    if not field /dr u32:0 } } return tupNew: false u64:0 /pos }.
+    immu u128/mag field /dr u32:1.
+    if gt /mag u128:18446744073709551615
+        return tupNew: false u64:0 /pos }.
+    tupNew: true u128Lo /mag } field /nr u32:4 }.
+
+: Validates a `Dc 1968..Dc 1969` semantic resource-limits token stream
+: (failing closed on unknown/duplicate clauses, unsupported accounting
+: version, zero compute/memory ceilings, or trailing tokens) ->
+: `(ok, validatedOrErrTokens)`.
+pub v/tup: b l/dc }/validateSemanticLimitsTokens l/dc/tokens
+    if eq len /tokens } u64:0
+        return tupNew: true defaultSemanticLimitsTokens } }.
+    if ne dcAtOr /tokens u64:0 dc:0 } /dcBeginResourceLimitsDescription
+        return
+            tupNew:
+                false
+                errRecord b"Expected Dc 1968 resource limits opener"
+            }.
+    immu u64/n len /tokens.
+    let u64/cur u64:1.
+    let u32/seenMask u32:0.
+    let b/closed false.
+    immu u32/minSid dcShortId /dcResourceAccountingRuleVersion.
+    immu u32/maxSid dcShortId /dcMaxExecutionTraceBytes.
+    while lt /cur /n
+        immu dc/tok dcAtOr /tokens /cur dc:0.
+        if eq /tok /dcEndResourceLimitsDescription
+            set /cur wrapAdd /cur u64:1.
+            set /closed true.
+            break.
+        immu u32/sid dcShortId /tok.
+        if or lt /sid /minSid } gt /sid /maxSid
+            return
+                tupNew:
+                    false
+                    errRecord
+                        b"Unrecognized clause in Dc 1968..1969 limits"
+                }.
+        immu u32/slot wrapSub /sid /minSid.
+        immu u32/bit unwrapOr shl u32:1 /slot } u32:0.
+        if ne bitAnd /seenMask /bit } u32:0
+            return
+                tupNew:
+                    false
+                    errRecord b"Duplicate clause in Dc 1968..1969"
+                }.
+        set /seenMask bitOr /seenMask /bit.
+        set /cur wrapAdd /cur u64:1.
+        if ge /cur /n
+            return
+                tupNew:
+                    false
+                    errRecord b"Truncated clause in Dc 1968..1969"
+                }.
+        if eq /sid /minSid
+            immu tup: b u64 u64 }/vr
+                readLimitNaturalU64At /tokens /cur.
+            if not field /vr u32:0
+                return
+                    tupNew:
+                        false
+                        errRecord b"Invalid Dc 1970 accounting version"
+                    }.
+            immu u64/ver field /vr u32:1.
+            if and ne /ver u64:2 } ne /ver u64:3
+                return
+                    tupNew:
+                        false
+                        errRecord
+                            b"Unsupported Dc 1970 accounting version"
+                    }.
+            set /cur field /vr u32:2.
+            continue.
+        if eq dcAtOr /tokens /cur dc:0 } /dcOptionalAbsent
+            set /cur wrapAdd /cur u64:1.
+            continue.
+        immu tup: b u64 u64 }/nr readLimitNaturalU64At /tokens /cur.
+        if not field /nr u32:0
+            return
+                tupNew:
+                    false
+                    errRecord b"Invalid ceiling value in Dc 1968..1969"
+                }.
+        if
+            and
+                eq field /nr u32:1 } u64:0
+                or
+                    eq /sid dcShortId /dcMaxComputeQuotaPerStep
+                    eq /sid dcShortId /dcMaxLogicalLinearMemoryPages
+            return
+                tupNew:
+                    false
+                    errRecord
+                        b"Compute and logical memory ceilings must be > 0"
+                }.
+        set /cur field /nr u32:2.
+    if or not /closed } ne /cur /n
+        return
+            tupNew:
+                false
+                errRecord b"Unclosed or trailing Dc 1968..1969 limits"
+            }.
+    if ne bitAnd /seenMask u32:7 } u32:7
+        return
+            tupNew:
+                false
+                errRecord
+                    b"Missing required Dc 1970..1972 in Dc 1968..1969"
+            }.
+    tupNew: true /tokens }.
+
+: Reads a 16-byte big-endian `u128` byte length at `pos` in `bs` ->
+: `(ok, lenU64, nextPos)` (failing if upper 96 bits != 0).
+pub v/tup: b u64 u64 }/readBeU128LenAt l/u8/bs u64/pos
+    immu u64/end wrapAdd /pos u64:16.
+    if gt /end len /bs } } return tupNew: false u64:0 /pos }.
+    let u64/i u64:0.
+    while lt /i u64:12
+        if ne u8AtOr /bs wrapAdd /pos /i } u8:0 } u8:0
+            return tupNew: false u64:0 /pos }.
+        set /i wrapAdd /i u64:1.
+    immu u64/b0 conv u64: u8AtOr /bs wrapAdd /pos u64:12 } u8:0.
+    immu u64/b1 conv u64: u8AtOr /bs wrapAdd /pos u64:13 } u8:0.
+    immu u64/b2 conv u64: u8AtOr /bs wrapAdd /pos u64:14 } u8:0.
+    immu u64/b3 conv u64: u8AtOr /bs wrapAdd /pos u64:15 } u8:0.
+    immu u64/val
+        bitOr
+            wrapMul /b0 u64:16777216
+            bitOr
+                wrapMul /b1 u64:65536
+                bitOr wrapMul /b2 u64:256 } /b3.
+    tupNew: true /val /end }.
+
+: Inspects `bs[after203]` after an unescaped `Dc 203`: if it begins a
+: `DcMixed3` (`0x80/0x82/0x83`) or `DcMixed2` (`0/2/3`) binary frame,
+: returns `(isRawFrame, ok, payloadStart, payloadLen, frameEnd)`.
+pub v/tup: b b u64 u64 u64 }/inspectRawDcmmBinaryFrameAt l/u8/bs
+        u64/after203
+    if ge /after203 len /bs
+        return tupNew: false true u64:0 u64:0 /after203 }.
+    immu u8/tb u8AtOr /bs /after203 u8:0.
+    immu u8/tbNorm bitAnd /tb u8:127.
+    immu b/isTag
+        and
+            or lt /tb u8:5 } eq bitAnd /tb u8:192 } u8:128
+            or
+                eq /tbNorm u8:0
+                or eq /tbNorm u8:2 } eq /tbNorm u8:3.
+    if not /isTag
+        return tupNew: false true u64:0 u64:0 /after203 }.
+    immu tup: b u64 u64 }/dl
+        readBeU128LenAt /bs wrapAdd /after203 u64:1.
+    if not field /dl u32:0
+        return tupNew: true false u64:0 u64:0 /after203 }.
+    immu u64/dlen field /dl u32:1.
+    let u64/p field /dl u32:2.
+    if eq /tbNorm u8:2
+        immu tup: b u64 u64 }/ml readBeU128LenAt /bs /p.
+        if not field /ml u32:0
+            return tupNew: true false u64:0 u64:0 /after203 }.
+        set /p wrapAdd field /ml u32:2 } field /ml u32:1.
+        if gt /p len /bs
+            return tupNew: true false u64:0 u64:0 /after203 }.
+    elif eq /tbNorm u8:3
+        set /p wrapAdd /p u64:32.
+        if gt /p len /bs
+            return tupNew: true false u64:0 u64:0 /after203 }.
+    immu u64/end wrapAdd /p /dlen.
+    if or lt /end /p } gt /end len /bs
+        return tupNew: true false u64:0 u64:0 /after203 }.
+    tupNew: true true /p /dlen /end }.
+
+: Converts a `DcMixed3` byte stream `bs` into a pure-DcTF `l/dc` list
+: for static document-to-WASM compilation (converting raw `Dc 203`
+: binary frames into `Dc 203 .. Dc 204` Dcs) -> `(ok, tokensOrErr)`.
+pub v/tup: b l/dc }/decodeDcmmForDocumentCompile l/u8/bs
+    immu u64/n len /bs.
+    let buf/dc/out bufNew dc: /n.
+    let u64/p u64:0.
+    let b/escaped false.
+    while lt /p /n
+        immu tup: b dc u64 }/st decodeDctfOne /bs /p.
+        if not field /st u32:0
+            return
+                tupNew:
+                    false
+                    errRecord b"Invalid DcTF byte in DcMM document"
+                }.
+        immu dc/tok field /st u32:1.
+        immu u64/afterTok field /st u32:2.
+        if /escaped
+            set /escaped false.
+            bufPush /out /tok.
+            set /p /afterTok.
+            continue.
+        if eq /tok /dcEscape
+            set /escaped true.
+            bufPush /out /tok.
+            set /p /afterTok.
+            continue.
+        if eq /tok /dcStartEncapsulationBinary
+            immu tup: b b u64 u64 u64 }/fr
+                inspectRawDcmmBinaryFrameAt /bs /afterTok.
+            if field /fr u32:0
+                if not field /fr u32:1
+                    return
+                        tupNew:
+                            false
+                            errRecord
+                                b"Truncated DcMM binary frame in document"
+                        }.
+                immu u64/dStart field /fr u32:2.
+                immu u64/dEnd wrapAdd /dStart field /fr u32:3.
+                immu l/u8/pay
+                    match slice /bs /dStart /dEnd
+                        case some l/u8/s: /s.
+                        case none: b"".
+                bufExtend /out tokBinaryBytes /pay.
+                set /p field /fr u32:4.
+                continue.
+        bufPush /out /tok.
+        set /p /afterTok.
+    tupNew: true bufFreeze /out } }.

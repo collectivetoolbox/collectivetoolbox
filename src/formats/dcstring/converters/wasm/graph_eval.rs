@@ -1207,41 +1207,31 @@ mod tests {
             resolver.as_ref(),
             None,
         )?;
-        let empty_bytes: Vec<u8> = empty_out
-            .to_dc_string()?
-            .chars()
-            .map(|c| u8::try_from(c.to_unicode().unwrap()).unwrap())
-            .collect();
+        let empty_rec: DcResourceLimitsRecord =
+            empty_out.decode(&DcProjectionPolicy::strict())?;
         assert_eq!(
-            DcWasmResourceLimits::decode_canonical_config_bytes(&empty_bytes)?,
+            empty_rec.try_into_enforced_limits()?,
             DcWasmResourceLimits::default()
         );
 
         let custom_limits = DcWasmResourceLimits::default()
             .with_max_instructions_per_step(5_000)
             .with_max_memory_pages(32);
-        let custom_tokens: Vec<DcChar> = custom_limits
-            .encode_canonical_config_bytes()
-            .into_iter()
-            .map(|b| DcChar::from_unicode(u32::from(b)).unwrap())
-            .collect();
+        let custom_tokens: Vec<DcChar> =
+            DcResourceLimitsRecord::from(&custom_limits)
+                .to_dcmstring()?
+                .to_dc_string()?
+                .chars()
+                .collect();
         let custom_out = run_graph_wasm_tokens_on_dc_slice_with_quota(
             &sup_shorthands,
             &custom_tokens,
             resolver.as_ref(),
             None,
         )?;
-        let custom_out_bytes: Vec<u8> = custom_out
-            .to_dc_string()?
-            .chars()
-            .map(|c| u8::try_from(c.to_unicode().unwrap()).unwrap())
-            .collect();
-        assert_eq!(
-            DcWasmResourceLimits::decode_canonical_config_bytes(
-                &custom_out_bytes
-            )?,
-            custom_limits
-        );
+        let custom_out_rec: DcResourceLimitsRecord =
+            custom_out.decode(&DcProjectionPolicy::strict())?;
+        assert_eq!(custom_out_rec.try_into_enforced_limits()?, custom_limits);
 
         for invalid in [
             DcWasmResourceLimits {
@@ -1255,11 +1245,12 @@ mod tests {
             DcWasmResourceLimits::default().with_max_instructions_per_step(0),
             DcWasmResourceLimits::default().with_max_memory_pages(0),
         ] {
-            let bad_tokens: Vec<DcChar> = invalid
-                .encode_canonical_config_bytes()
-                .into_iter()
-                .map(|b| DcChar::from_unicode(u32::from(b)).unwrap())
-                .collect();
+            let bad_tokens: Vec<DcChar> =
+                DcResourceLimitsRecord::from(&invalid)
+                    .to_dcmstring()?
+                    .to_dc_string()?
+                    .chars()
+                    .collect();
             assert!(
                 run_graph_wasm_tokens_on_dc_slice_with_quota(
                     &sup_shorthands,

@@ -18,15 +18,16 @@
 
 ;; Minimal Stage 0 bootstrap stub for Dc 1936 ("Dc document execution kernel").
 ;;
-;; 1. Fast path (0 bytes or 76-byte binary `DcWasmResourceLimits` snapshot):
-;;    Validates `accounting_version in {2, 3}`, `compute_quota > 0`, and `call_depth > 0`
-;;    in one step and writes the canonical 76-byte configuration record to the output mailbox.
+;; 1. Fast path (0 bytes or semantic `Dc 1968`..`Dc 1969` `DcResourceLimitsRecord`):
+;;    Validates `accounting_version in {2, 3}`, `compute_quota > 0`, `logical_memory_pages > 0`,
+;;    and fails closed on unknown or duplicate limit clauses in one step, echoing the canonical
+;;    semantic `Dc 1968`..`Dc 1969` record to the output mailbox.
 ;; 2. Full-source cold-boot path (any Dc document or `Dc 1943`..`Dc 1944` `WasmReplayLog`):
-;;    Resolves Stage 0 `f1683` (`BundleStage1ForWasm`) and `f1680` (`StageL3ToWasm`) from the
-;;    System graph via `Dc 1961` / `Dc 1939`, compiles Stage 1 `f1684` (`BundleStageRBootstrap`)
-;;    and `f1681` (`StageR3ToStageL3`) from unlowered source, bundles and compiles the StageR 3
-;;    nested supervisor kernel (`std/runtime/kernel_entry::kernelEntryDcs`, `l8590058664`), and
-;;    delegates execution via `Dc 1940` (`Execute pure WASM program`).
+;;    Upgrades any legacy `DcMixed2` (`0, 2, 3`) binary frame tags to `DcMixed3` (`0x80, 0x82, 0x83`)
+;;    in O(1) without Base64 expansion, resolves Stage 0 `f1683` and `f1680` from the System graph,
+;;    compiles Stage 1 `f1684` and `f1681` from unlowered source, bundles and compiles the StageR 3
+;;    nested supervisor kernel (`std/runtime/kernel_entry::kernelEntryDcmm`), and delegates execution
+;;    via `Dc 1940` (`Execute pure WASM program`) preserving native `DcMM` binary sections at 1.0x size.
 ;;
 ;; Note: Bump arena (`$alloc` / `$buf_*`) and 128-bit `DcTF` codec helpers (`$encode_dctf_u128` /
 ;; `$decode_dctf_one`) are adapted from `f1683_bundle_stage1_for_wasm.wat`.
@@ -39,25 +40,11 @@
   (const $MB_OUT_PTR 8)
   (const $MB_OUT_LEN 12)
 
-  ;; Scratch configuration buffer layout at byte offset 64 (76 bytes total)
-  (const $CFG_BASE                 64)
-  (const $CFG_LEN                  76)
-  (const $CFG_VERSION              64)
-  (const $CFG_COMPUTE_QUOTA_BUDGET 68)
-  (const $CFG_CALL_DEPTH           76)
-  (const $CFG_MAX_NODES            84)
-  (const $CFG_MEMORY_PAGES         92)
-  (const $CFG_WALL_TIME_MS         100)
-  (const $CFG_IPC_QUOTA            108)
-  (const $CFG_MAX_OUTPUT           116)
-  (const $CFG_MAX_GRAPH_BYTES      124)
-  (const $CFG_ARENA_CAP            132)
-
   ;; Canonical global Dc IDs (`u64`) for Stage 0 -> Stage 1 -> Stage 2 cold-boot
   (const $DC_BEGIN_NUMBER          1114118) ;; Dc 6
   (const $DC_END_NUMBER            1114119) ;; Dc 7
   (const $DC_BASE64_START          1114239) ;; Dc 127
-  (const $DC_BASE64_PADDING        1114307) ;; Dc 195
+  (const $DC_BASE64_END            1114302) ;; Dc 190
   (const $DC_START_ENCAP_BINARY    1114315) ;; Dc 203
   (const $DC_END_ENCAP_BINARY      1114316) ;; Dc 204
   (const $DC_ESCAPE                1114367) ;; Dc 255
@@ -84,6 +71,18 @@
   (const $DC_MINIMAL_QUERY         1116051) ;; Dc 1939
   (const $DC_EXEC_PURE_WASM        1116052) ;; Dc 1940
   (const $DC_RAW_SYSTEM_QUERY      1116073) ;; Dc 1961
+  (const $DC_BEGIN_RESOURCE_LIMITS 1116080) ;; Dc 1968
+  (const $DC_END_RESOURCE_LIMITS   1116081) ;; Dc 1969
+  (const $DC_LIMIT_ACCOUNTING_VER  1116082) ;; Dc 1970
+  (const $DC_LIMIT_COMPUTE_QUOTA   1116083) ;; Dc 1971
+  (const $DC_LIMIT_LOGICAL_MEM     1116084) ;; Dc 1972
+  (const $DC_LIMIT_PHYSICAL_MEM    1116085) ;; Dc 1973
+  (const $DC_LIMIT_LOGICAL_TABLE   1116086) ;; Dc 1974
+  (const $DC_LIMIT_PHYSICAL_TABLE  1116087) ;; Dc 1975
+  (const $DC_LIMIT_STEP_OUT        1116088) ;; Dc 1976
+  (const $DC_LIMIT_SESSION_OUT     1116089) ;; Dc 1977
+  (const $DC_LIMIT_CAP_PAYLOAD     1116090) ;; Dc 1978
+  (const $DC_LIMIT_TRACE_BYTES     1116091) ;; Dc 1979
   (const $DC_BEGIN_MODULE          1116304) ;; Dc 2192
   (const $DC_END_MODULE            1116305) ;; Dc 2193
   (const $DC_TYPED_VALUE_REF       1116314) ;; Dc 2202
@@ -94,6 +93,8 @@
   (const $DC_END_ROUTINE_CALL      1116324) ;; Dc 2212
   (const $DC_QUOTE_ATOM            1116351) ;; Dc 2239
   (const $DC_STAGEL_LIST_TYPE      1116688) ;; Dc 2576
+  (const $FMT_REGION_START         2228224) ;; f0
+  (const $FMT_REGION_END           3342335) ;; f_max
   (const $FMT_INTEGER              2228423) ;; f199
   (const $FMT_U8                   2228427) ;; f203
   (const $FMT_STAGEL3_TO_WASM      2229904) ;; f1680
@@ -102,7 +103,7 @@
   (const $FMT_BUNDLE_STAGER_BOOT   2229908) ;; f1684
   (const $SYS_REGION_START         8589934592)
   (const $SYS_REGION_END           17179869183)
-  (const $KERNEL_ENTRY_DCS_ID      8590058664) ;; std/runtime/kernel_entry::kernelEntryDcs
+  (const $KERNEL_ENTRY_DCMM_ID     8590058664) ;; updated to kernelEntryDcmm @dc ID on codegen
 
   (global $__heap_ptr (export "__heap_ptr") (mut i32) (i32.const 512))
   (global $ret_tok    (mut i64) (i64.const 0))
@@ -571,15 +572,15 @@
           (i32.shl (i32.load8_u offset=14 $ptr) 8)
           (i32.load8_u offset=15 $ptr)))))
 
-  ;; Encodes unsigned integer `$val` as `[number: $val]` (`Dc 6 f199 <Base64 Dcs> Dc 7`).
-  (func $encode_dc_num_u32 (param $out_b i32) (param $val i32)
+  ;; Encodes unsigned 64-bit integer `$val` as `[number: $val]` (`Dc 6 f199 <Base64 Dcs> Dc 7`).
+  (func $encode_dc_num_u64 (param $out_b i32) (param $val i64)
     (local $sh i32)
     (call $encode_dctf_u64 $out_b (i64.const $DC_BEGIN_NUMBER))
     (call $encode_dctf_u64 $out_b (i64.const $FMT_INTEGER))
-    (if (i32.eqz $val)
+    (if (i64.eqz $val)
       (then (call $encode_dctf_u64 $out_b (i64.const $DC_BASE64_START)))
       (else
-        (set $sh (i32.mul (i32.div_u (i32.sub 31 (i32.clz $val)) 6) 6))
+        (set $sh (i32.mul (i32.div_u (i32.sub 63 (i32.wrap_i64 (i64.clz $val))) 6) 6))
         (block $done
           (loop $lp
             (br_if $done (i32.lt_s $sh 0))
@@ -587,66 +588,201 @@
               $out_b
               (i64.add
                 (i64.const $DC_BASE64_START)
-                (i64.extend_i32_u (i32.and (i32.shr_u $val $sh) 63))))
+                (i64.and (i64.shr_u $val (i64.extend_i32_u $sh)) (i64.const 63))))
             (set $sh (i32.sub $sh 6))
             (br $lp)))))
     (call $encode_dctf_u64 $out_b (i64.const $DC_END_NUMBER)))
 
-  ;; Encodes `$dlen` raw bytes at `$dptr` into Base64 Document Characters (`Dc 127..190`, pad `Dc 195`).
-  (func $encode_b64_dcs (param $out_b i32) (param $dptr i32) (param $dlen i32)
-    (local $i   i32)
-    (local $rem i32)
-    (local $b0  i32)
-    (local $b1  i32)
-    (local $b2  i32)
-    (set $i 0)
+  ;; Decodes a non-negative `[number:Natural0]` (`Dc 6 <fmt> <Base64 Dcs...> Dc 7`) starting
+  ;; at `$p` (after `Dc 6` has already been decoded), storing the `u64` value in `$ret_tok`
+  ;; and returning the byte offset immediately after `Dc 7` (trapping on invalid syntax or overflow).
+  (func $decode_dc_num_u64_after_open (param $p i32) (param $end i32) (result i32)
+    (local $step i32)
+    (local $saw  i32)
+    (local $acc  i64)
+    (local $dig  i64)
+    (set $step (call $decode_dctf_one $p $end))
+    (when (i32.eqz $step) (unreachable))
+    (when
+      (i32.or
+        (i64.ne $ret_tok_hi (i64.const 0))
+        (i32.or
+          (i64.lt_u $ret_tok (i64.const $FMT_REGION_START))
+          (i64.gt_u $ret_tok (i64.const $FMT_REGION_END))))
+      (unreachable))
+    (set $p (i32.add $p $step))
+    (set $saw 0)
+    (set $acc (i64.const 0))
     (block $done
       (loop $lp
-        (set $rem (i32.sub $dlen $i))
-        (br_if $done (i32.le_s $rem 0))
-        (set $b0 (i32.load8_u (i32.add $dptr $i)))
-        (if (i32.ge_s $rem 3)
-          (then
-            (set $b1 (i32.load8_u (i32.add $dptr (i32.add $i 1))))
-            (set $b2 (i32.load8_u (i32.add $dptr (i32.add $i 2))))
-            (call $encode_dctf_u64 $out_b (i64.add (i64.const $DC_BASE64_START) (i64.extend_i32_u (i32.shr_u $b0 2))))
-            (call $encode_dctf_u64 $out_b (i64.add (i64.const $DC_BASE64_START) (i64.extend_i32_u (i32.or (i32.shl (i32.and $b0 3) 4) (i32.shr_u $b1 4)))))
-            (call $encode_dctf_u64 $out_b (i64.add (i64.const $DC_BASE64_START) (i64.extend_i32_u (i32.or (i32.shl (i32.and $b1 15) 2) (i32.shr_u $b2 6)))))
-            (call $encode_dctf_u64 $out_b (i64.add (i64.const $DC_BASE64_START) (i64.extend_i32_u (i32.and $b2 63))))
-            (set $i (i32.add $i 3)))
-          (else
-            (if (i32.eq $rem 2)
-              (then
-                (set $b1 (i32.load8_u (i32.add $dptr (i32.add $i 1))))
-                (call $encode_dctf_u64 $out_b (i64.add (i64.const $DC_BASE64_START) (i64.extend_i32_u (i32.shr_u $b0 2))))
-                (call $encode_dctf_u64 $out_b (i64.add (i64.const $DC_BASE64_START) (i64.extend_i32_u (i32.or (i32.shl (i32.and $b0 3) 4) (i32.shr_u $b1 4)))))
-                (call $encode_dctf_u64 $out_b (i64.add (i64.const $DC_BASE64_START) (i64.extend_i32_u (i32.shl (i32.and $b1 15) 2))))
-                (call $encode_dctf_u64 $out_b (i64.const $DC_BASE64_PADDING))
-                (set $i (i32.add $i 2)))
-              (else
-                (call $encode_dctf_u64 $out_b (i64.add (i64.const $DC_BASE64_START) (i64.extend_i32_u (i32.shr_u $b0 2))))
-                (call $encode_dctf_u64 $out_b (i64.add (i64.const $DC_BASE64_START) (i64.extend_i32_u (i32.shl (i32.and $b0 3) 4))))
-                (call $encode_dctf_u64 $out_b (i64.const $DC_BASE64_PADDING))
-                (call $encode_dctf_u64 $out_b (i64.const $DC_BASE64_PADDING))
-                (set $i (i32.add $i 1))))))
-        (br $lp))))
+        (when (i32.ge_u $p $end) (unreachable))
+        (set $step (call $decode_dctf_one $p $end))
+        (when (i32.eqz $step) (unreachable))
+        (set $p (i32.add $p $step))
+        (when (call $ret_eq_u64 (i64.const $DC_END_NUMBER))
+          (when (i32.eqz $saw) (unreachable))
+          (global.set $ret_tok $acc)
+          (global.set $ret_tok_hi (i64.const 0))
+          (return $p))
+        (when
+          (i32.or
+            (i64.ne $ret_tok_hi (i64.const 0))
+            (i32.or
+              (i64.lt_u $ret_tok (i64.const $DC_BASE64_START))
+              (i64.gt_u $ret_tok (i64.const $DC_BASE64_END))))
+          (unreachable))
+        (when (i64.gt_u $acc (i64.const 288230376151711743)) (unreachable))
+        (set $dig (i64.sub $ret_tok (i64.const $DC_BASE64_START)))
+        (set $acc (i64.or (i64.shl $acc (i64.const 6)) $dig))
+        (set $saw 1)
+        (br $lp)))
+    (unreachable))
 
-  ;; Copies `[$src .. $src + $len)` into a fresh pure-DcTF `$buf`, tracking `Dc 255`
-  ;; escapes and converting any `DcMixed3` (`0x80, 0x82, 0x83`) or legacy `DcMixed2`
-  ;; (`0, 2, 3`) direct binary frames after unescaped `Dc 203` into `Dc 203 .. Dc 204`
-  ;; Base64 Dcs. Handling legacy `DcMixed2` frames here keeps host runtimes free of
-  ;; pin-aware mailbox translation branches.
-  (func $normalize_dcmixed_to_dctf (param $src i32) (param $len i32) (result i32)
+  ;; Synthesizes the canonical V3 default `Dc 1968..Dc 1969` semantic resource-limits record.
+  (func $build_default_resource_limits_buf (result i32)
+    (local $b i32)
+    (set $b (call $buf_new 256))
+    (call $encode_dctf_u64 $b (i64.const $DC_BEGIN_RESOURCE_LIMITS))
+    (call $encode_dctf_u64 $b (i64.const $DC_LIMIT_ACCOUNTING_VER))
+    (call $encode_dc_num_u64 $b (i64.const 3))
+    (call $encode_dctf_u64 $b (i64.const $DC_LIMIT_COMPUTE_QUOTA))
+    (call $encode_dc_num_u64 $b (i64.const 10000000))
+    (call $encode_dctf_u64 $b (i64.const $DC_LIMIT_LOGICAL_MEM))
+    (call $encode_dc_num_u64 $b (i64.const 256))
+    (call $encode_dctf_u64 $b (i64.const $DC_LIMIT_PHYSICAL_MEM))
+    (call $encode_dctf_u64 $b (i64.const $DC_OPT_ABSENT))
+    (call $encode_dctf_u64 $b (i64.const $DC_LIMIT_LOGICAL_TABLE))
+    (call $encode_dc_num_u64 $b (i64.const 65536))
+    (call $encode_dctf_u64 $b (i64.const $DC_LIMIT_PHYSICAL_TABLE))
+    (call $encode_dctf_u64 $b (i64.const $DC_OPT_ABSENT))
+    (call $encode_dctf_u64 $b (i64.const $DC_LIMIT_STEP_OUT))
+    (call $encode_dc_num_u64 $b (i64.const 4194304))
+    (call $encode_dctf_u64 $b (i64.const $DC_LIMIT_SESSION_OUT))
+    (call $encode_dc_num_u64 $b (i64.const 16777216))
+    (call $encode_dctf_u64 $b (i64.const $DC_LIMIT_CAP_PAYLOAD))
+    (call $encode_dc_num_u64 $b (i64.const 1048576))
+    (call $encode_dctf_u64 $b (i64.const $DC_LIMIT_TRACE_BYTES))
+    (call $encode_dc_num_u64 $b (i64.const 16777216))
+    (call $encode_dctf_u64 $b (i64.const $DC_END_RESOURCE_LIMITS))
+    (get $b))
+
+  ;; Validates a `Dc 1968..Dc 1969` semantic resource-limits record at `[$src .. $src + $len)`,
+  ;; failing closed (`unreachable`) on unknown/duplicate clauses, unsupported accounting version,
+  ;; zero compute/memory quotas, unclosed container, or trailing tokens, and returns an echoed `$buf`.
+  (func $validate_and_echo_resource_limits (param $src i32) (param $len i32) (result i32)
+    (local $p         i32)
+    (local $end       i32)
+    (local $step      i32)
+    (local $tag       i64)
+    (local $bit       i32)
+    (local $seen_mask i32)
+    (local $val       i64)
+    (local $out       i32)
+    (set $p $src)
+    (set $end (i32.add $src $len))
+    (set $step (call $decode_dctf_one $p $end))
+    (when (i32.eqz $step) (unreachable))
+    (when (i32.eqz (call $ret_eq_u64 (i64.const $DC_BEGIN_RESOURCE_LIMITS))) (unreachable))
+    (set $p (i32.add $p $step))
+    (set $seen_mask 0)
+    (block $done
+      (loop $lp
+        (when (i32.ge_u $p $end) (unreachable))
+        (set $step (call $decode_dctf_one $p $end))
+        (when (i32.eqz $step) (unreachable))
+        (set $p (i32.add $p $step))
+        (when (call $ret_eq_u64 (i64.const $DC_END_RESOURCE_LIMITS))
+          (br $done))
+        (when (i64.ne $ret_tok_hi (i64.const 0)) (unreachable))
+        (set $tag $ret_tok)
+        (when
+          (i32.or
+            (i64.lt_u $tag (i64.const $DC_LIMIT_ACCOUNTING_VER))
+            (i64.gt_u $tag (i64.const $DC_LIMIT_TRACE_BYTES)))
+          (unreachable))
+        (set $bit (i32.shl 1 (i32.wrap_i64 (i64.sub $tag (i64.const $DC_LIMIT_ACCOUNTING_VER)))))
+        (when (i32.and $seen_mask $bit) (unreachable))
+        (set $seen_mask (i32.or $seen_mask $bit))
+        (when (i32.ge_u $p $end) (unreachable))
+        (set $step (call $decode_dctf_one $p $end))
+        (when (i32.eqz $step) (unreachable))
+        (set $p (i32.add $p $step))
+        (if (i64.eq $tag (i64.const $DC_LIMIT_ACCOUNTING_VER))
+          (then
+            (when (i32.eqz (call $ret_eq_u64 (i64.const $DC_BEGIN_NUMBER))) (unreachable))
+            (set $p (call $decode_dc_num_u64_after_open $p $end))
+            (when (i32.and (i64.ne $ret_tok (i64.const 2)) (i64.ne $ret_tok (i64.const 3)))
+              (unreachable)))
+          (else
+            (if (call $ret_eq_u64 (i64.const $DC_OPT_ABSENT))
+              (then (nop))
+              (else
+                (when (i32.eqz (call $ret_eq_u64 (i64.const $DC_BEGIN_NUMBER))) (unreachable))
+                (set $p (call $decode_dc_num_u64_after_open $p $end))
+                (set $val $ret_tok)
+                (when
+                  (i32.and
+                    (i64.eqz $val)
+                    (i32.or
+                      (i64.eq $tag (i64.const $DC_LIMIT_COMPUTE_QUOTA))
+                      (i64.eq $tag (i64.const $DC_LIMIT_LOGICAL_MEM))))
+                  (unreachable))))))
+        (br $lp)))
+    (when (i32.ne $p $end) (unreachable))
+    (when (i32.ne (i32.and $seen_mask 7) 7) (unreachable))
+    (set $out (call $buf_new (i32.add $len 16)))
+    (call $buf_push_bytes $out $src $len)
+    (get $out))
+
+  ;; Inspects the byte at `$after_203` (immediately after an unescaped `Dc 203`).
+  ;; If it begins a `DcMixed3` (`0x80, 0x82, 0x83`) or legacy `DcMixed2` (`0, 2, 3`)
+  ;; binary encapsulation frame, validates its bounds against `$end` and returns the
+  ;; byte length of the frame body after `Dc 203` (`> 0`); otherwise returns `0`.
+  (func $try_raw_dcmm_frame_len (param $after_203 i32) (param $end i32) (result i32)
+    (local $tb      i32)
+    (local $tb_norm i32)
+    (local $p       i32)
+    (local $dlen    i32)
+    (local $mlen    i32)
+    (when (i32.ge_u $after_203 $end) (return 0))
+    (set $tb (i32.load8_u $after_203))
+    (set $tb_norm (i32.and $tb 127))
+    (when
+      (i32.eqz
+        (i32.and
+          (i32.or (i32.lt_u $tb 5) (i32.eq (i32.and $tb 192) 128))
+          (i32.or (i32.eqz $tb_norm) (i32.or (i32.eq $tb_norm 2) (i32.eq $tb_norm 3)))))
+      (return 0))
+    (set $p (i32.add $after_203 1))
+    (when (i32.gt_u (i32.add $p 16) $end) (unreachable))
+    (set $dlen (call $read_be_u128_u32 $p))
+    (set $p (i32.add $p 16))
+    (when (i32.eq $tb_norm 2)
+      (when (i32.gt_u (i32.add $p 16) $end) (unreachable))
+      (set $mlen (call $read_be_u128_u32 $p))
+      (set $p (i32.add $p 16))
+      (when (i32.lt_u (i32.add $p $mlen) $p) (unreachable))
+      (set $p (i32.add $p $mlen))
+      (when (i32.gt_u $p $end) (unreachable)))
+    (when (i32.eq $tb_norm 3)
+      (when (i32.gt_u (i32.add $p 32) $end) (unreachable))
+      (set $p (i32.add $p 32)))
+    (when (i32.lt_u (i32.add $p $dlen) $p) (unreachable))
+    (set $p (i32.add $p $dlen))
+    (when (i32.gt_u $p $end) (unreachable))
+    (i32.sub $p $after_203))
+
+  ;; Copies `[$src .. $src + $len)` into a fresh `DcMixed3` `$buf` in O(1) per binary frame
+  ;; with zero Base64 expansion, upgrading only legacy `DcMixed2` (`0, 2, 3`) tag bytes to
+  ;; `DcMixed3` (`0x80, 0x82, 0x83`).
+  (func $upgrade_dcmixed_to_dcmixed3 (param $src i32) (param $len i32) (result i32)
     (local $out     i32)
     (local $p       i32)
     (local $end     i32)
     (local $step    i32)
-    (local $tb      i32)
-    (local $tb_norm i32)
-    (local $dlen    i32)
-    (local $mlen    i32)
+    (local $flen    i32)
     (local $escaped i32)
-    (set $out (call $buf_new (i32.add $len 64)))
+    (set $out (call $buf_new (i32.add $len 16)))
     (set $p $src)
     (set $end (i32.add $src $len))
     (set $escaped 0)
@@ -667,38 +803,16 @@
                 (call $buf_push_bytes $out $p $step)
                 (set $p (i32.add $p $step)))
               (else
-                (if
-                  (i32.and
-                    (call $ret_eq_u64 (i64.const $DC_START_ENCAP_BINARY))
-                    (i32.lt_u (i32.add $p $step) $end))
+                (if (call $ret_eq_u64 (i64.const $DC_START_ENCAP_BINARY))
                   (then
-                    (set $tb (i32.load8_u (i32.add $p $step)))
-                    (set $tb_norm (i32.and $tb 127))
-                    (if
-                      (i32.and
-                        (i32.or (i32.lt_u $tb 5) (i32.eq (i32.and $tb 192) 128))
-                        (i32.or (i32.eqz $tb_norm) (i32.or (i32.eq $tb_norm 2) (i32.eq $tb_norm 3))))
+                    (set $flen (call $try_raw_dcmm_frame_len (i32.add $p $step) $end))
+                    (if (i32.gt_u $flen 0)
                       (then
                         (call $buf_push_bytes $out $p $step)
-                        (set $p (i32.add (i32.add $p $step) 1))
-                        (when (i32.gt_u (i32.add $p 16) $end) (unreachable))
-                        (set $dlen (call $read_be_u128_u32 $p))
-                        (call $encode_dc_num_u32 $out $dlen)
-                        (set $p (i32.add $p 16))
-                        (when (i32.eq $tb_norm 2)
-                          (when (i32.gt_u (i32.add $p 16) $end) (unreachable))
-                          (set $mlen (call $read_be_u128_u32 $p))
-                          (set $p (i32.add $p 16))
-                          (when (i32.gt_u (i32.add $p $mlen) $end) (unreachable))
-                          (call $buf_push_bytes $out $p $mlen)
-                          (set $p (i32.add $p $mlen)))
-                        (when (i32.eq $tb_norm 3)
-                          (when (i32.gt_u (i32.add $p 32) $end) (unreachable))
-                          (set $p (i32.add $p 32)))
-                        (when (i32.gt_u (i32.add $p $dlen) $end) (unreachable))
-                        (call $encode_b64_dcs $out $p $dlen)
-                        (set $p (i32.add $p $dlen))
-                        (call $encode_dctf_u64 $out (i64.const $DC_END_ENCAP_BINARY)))
+                        (set $p (i32.add $p $step))
+                        (call $buf_push_u8 $out (i32.or (i32.load8_u $p) 128))
+                        (call $buf_push_bytes $out (i32.add $p 1) (i32.sub $flen 1))
+                        (set $p (i32.add $p $flen)))
                       (else
                         (call $buf_push_bytes $out $p $step)
                         (set $p (i32.add $p $step)))))
@@ -752,11 +866,13 @@
     (get $b))
 
   ;; Unwraps a `Dc 260 262 264 263 <Dc-255-escaped payload...> Dc 261` `[string]` literal
-  ;; returned by `Dc 1940` (or returns `$resp_b` unchanged on a `Dc 552` error record).
+  ;; returned by `Dc 1940` (preserving embedded `DcMixed3` `0x80`/`0x82`/`0x83` binary frames
+  ;; in O(1), or returning `$resp_b` unchanged on a `Dc 552` error record).
   (func $unwrap_dc_1940_resp (param $resp_b i32) (result i32)
     (local $p    i32)
     (local $end  i32)
     (local $step i32)
+    (local $flen i32)
     (local $idx  i32)
     (local $out  i32)
     (set $p (i32.load $resp_b))
@@ -788,18 +904,25 @@
             (call $buf_push_bytes $out $p $step)
             (set $p (i32.add $p $step)))
           (else
-            (call $buf_push_bytes $out (i32.sub $p $step) $step)))
+            (if (call $ret_eq_u64 (i64.const $DC_START_ENCAP_BINARY))
+              (then
+                (set $flen (call $try_raw_dcmm_frame_len $p $end))
+                (call $buf_push_bytes $out (i32.sub $p $step) (i32.add $step $flen))
+                (set $p (i32.add $p $flen)))
+              (else
+                (call $buf_push_bytes $out (i32.sub $p $step) $step)))))
         (br $plp)))
     (get $out))
 
-  ;; Executes pure `[wasm_program]` `$prog_b` on DcTF slice `[$in_ptr .. $in_ptr + $in_len)` via `Dc 1940`.
+  ;; Executes pure `[wasm_program]` `$prog_b` on `DcMixed3` slice `[$in_ptr .. $in_ptr + $in_len)`
+  ;; via `Dc 1940`, preserving embedded `0x80`/`0x82`/`0x83` binary frames inside `[string]` at 1.0x size.
   (func $exec_pure_wasm (param $prog_b i32) (param $in_ptr i32) (param $in_len i32) (result i32)
     (local $req_b i32)
     (local $p     i32)
     (local $end   i32)
     (local $step  i32)
-    (local $tok   i64)
-    (set $req_b (call $buf_new (i32.add (i32.load offset=4 $prog_b) (i32.add (i32.shl $in_len 1) 64))))
+    (local $flen  i32)
+    (set $req_b (call $buf_new (i32.add (i32.load offset=4 $prog_b) (i32.add $in_len 128))))
     (call $encode_dctf_u64 $req_b (i64.const $DC_EXEC_PURE_WASM))
     (call $buf_push_bytes $req_b (i32.load $prog_b) (i32.load offset=4 $prog_b))
     (call $encode_dctf_u64 $req_b (i64.const $DC_BEGIN_LITERAL))
@@ -813,15 +936,27 @@
         (br_if $done (i32.ge_u $p $end))
         (set $step (call $decode_dctf_one $p $end))
         (when (i32.eqz $step) (unreachable))
-        (if
-          (i32.or
-            (call $ret_eq_u64 (i64.const $DC_ESCAPE))
-            (i32.or
-              (call $ret_eq_u64 (i64.const $DC_END_LITERAL))
-              (call $ret_eq_u64 (i64.const $DC_QUOTE_ATOM))))
-          (then (call $encode_dctf_u64 $req_b (i64.const $DC_ESCAPE))))
-        (call $buf_push_bytes $req_b $p $step)
-        (set $p (i32.add $p $step))
+        (if (call $ret_eq_u64 (i64.const $DC_START_ENCAP_BINARY))
+          (then
+            (set $flen (call $try_raw_dcmm_frame_len (i32.add $p $step) $end))
+            (if (i32.gt_u $flen 0)
+              (then
+                (call $buf_push_bytes $req_b $p (i32.add $step $flen))
+                (set $p (i32.add $p (i32.add $step $flen))))
+              (else
+                (call $encode_dctf_u64 $req_b (i64.const $DC_ESCAPE))
+                (call $buf_push_bytes $req_b $p $step)
+                (set $p (i32.add $p $step)))))
+          (else
+            (if
+              (i32.or
+                (call $ret_eq_u64 (i64.const $DC_ESCAPE))
+                (i32.or
+                  (call $ret_eq_u64 (i64.const $DC_END_LITERAL))
+                  (call $ret_eq_u64 (i64.const $DC_QUOTE_ATOM))))
+              (then (call $encode_dctf_u64 $req_b (i64.const $DC_ESCAPE))))
+            (call $buf_push_bytes $req_b $p $step)
+            (set $p (i32.add $p $step))))
         (br $lp)))
     (call $encode_dctf_u64 $req_b (i64.const $DC_END_LITERAL))
     (call $unwrap_dc_1940_resp (call $call_cap $req_b)))
@@ -843,13 +978,7 @@
   (func (export "step") (result i32)
     (local $orig_ptr    i32)
     (local $orig_len    i32)
-    (local $in_ptr      i32)
     (local $in_end      i32)
-    (local $idx         i32)
-    (local $byte        i32)
-    (local $out_ptr     i32)
-    (local $is_latin1   i32)
-    (local $has_nul     i32)
     (local $in_copy     i32)
     (local $arg_b       i32)
     (local $f1683_wasm  i32)
@@ -865,88 +994,25 @@
 
     (set $orig_ptr (i32.load $MB_IN_PTR))
     (set $orig_len (i32.load $MB_IN_LEN))
-    (set $in_ptr $orig_ptr)
     (set $in_end (i32.add $orig_ptr $orig_len))
-    (set $out_ptr $in_end)
+    (when (i32.lt_u $in_end $orig_ptr) (unreachable))
     (global.set $__heap_ptr (i32.and (i32.add $in_end 263) -8))
 
-    ;; 1. Empty input fast path: synthesize canonical 76-byte V3 resource limits.
-    (if (i32.eqz $orig_len)
-      (then
-        (i32.store $MB_OUT_PTR $out_ptr)
-        (i32.store $CFG_VERSION 3)
-        (i64.store align=1 $CFG_COMPUTE_QUOTA_BUDGET 10000000)
-        (i64.store align=1 $CFG_CALL_DEPTH           256)
-        (i64.store align=1 $CFG_MAX_NODES            -1)
-        (i64.store align=1 $CFG_MEMORY_PAGES         65536)
-        (i64.store align=1 $CFG_WALL_TIME_MS         -1)
-        (i64.store align=1 $CFG_IPC_QUOTA            4194304)
-        (i64.store align=1 $CFG_MAX_OUTPUT           16777216)
-        (i64.store align=1 $CFG_MAX_GRAPH_BYTES      1048576)
-        (i64.store align=1 $CFG_ARENA_CAP            16777216)
-        (set $is_latin1 1)
-        (set $has_nul 1)
-        (set $idx 76))
-      (else
-        ;; Probe whether input is a Latin-1 binary config record (`codepoint <= 255` with NULs).
-        (set $is_latin1 1)
-        (set $has_nul 0)
-        (set $idx 0)
-        (block $probe_done
-          (loop $probe_loop
-            (br_if $probe_done (i32.eq $in_ptr $in_end))
-            (set $byte (i32.load8_u $in_ptr))
-            (if (i32.lt_u $byte 128)
-              (then (set $in_ptr (i32.add $in_ptr 1)))
-              (else
-                (if
-                  (i32.and
-                    (i32.le_u (i32.add $in_ptr 2) $in_end)
-                    (i32.eq (i32.and $byte 254) 194))
-                  (then
-                    (set $byte
-                      (i32.or
-                        (i32.shl (i32.and $byte 3) 6)
-                        (i32.and (i32.load8_u offset=1 $in_ptr) 63)))
-                    (set $in_ptr (i32.add $in_ptr 2)))
-                  (else
-                    (set $is_latin1 0)
-                    (br $probe_done)))))
-            (when (i32.eqz $byte) (set $has_nul 1))
-            (when (i32.lt_u $idx $CFG_LEN)
-              (i32.store8 offset=$CFG_BASE $idx $byte))
-            (set $idx (i32.add $idx 1))
-            (br $probe_loop)))))
+    ;; 1. Empty input fast path: synthesize canonical V3 semantic `Dc 1968..Dc 1969` resource limits.
+    (when (i32.eqz $orig_len)
+      (return (call $write_out_buf (call $build_default_resource_limits_buf))))
 
-    (when (i32.and $is_latin1 $has_nul)
-      (when (i32.ne $idx $CFG_LEN) (unreachable))
-      (when
-        (i32.and
-          (i32.ne (i32.load $CFG_VERSION) 3)
-          (i32.ne (i32.load $CFG_VERSION) 2))
-        (unreachable))
-      (when (i64.eqz (i64.load align=1 $CFG_COMPUTE_QUOTA_BUDGET)) (unreachable))
-      (when (i64.eqz (i64.load align=1 $CFG_CALL_DEPTH)) (unreachable))
-      (i32.store $MB_OUT_PTR $out_ptr)
-      (set $idx 0)
-      (block $encode_done
-        (loop $encode_loop
-          (br_if $encode_done (i32.eq $idx $CFG_LEN))
-          (if (i32.lt_u (tee $byte (i32.load8_u offset=$CFG_BASE $idx)) 128)
-            (then
-              (i32.store8 $out_ptr $byte)
-              (set $out_ptr (i32.add $out_ptr 1)))
-            (else
-              (i32.store8 $out_ptr (i32.or (i32.shr_u $byte 6) 192))
-              (i32.store8 offset=1 $out_ptr (i32.or (i32.and $byte 63) 128))
-              (set $out_ptr (i32.add $out_ptr 2))))
-          (set $idx (i32.add $idx 1))
-          (br $encode_loop)))
-      (i32.store $MB_OUT_LEN (i32.sub $out_ptr $in_end))
-      (return 0))
+    ;; 2. Semantic `Dc 1968..Dc 1969` resource-limits validation fast path (1 step, fail-closed).
+    (when
+      (i32.and
+        (i32.gt_u (call $decode_dctf_one $orig_ptr $in_end) 0)
+        (call $ret_eq_u64 (i64.const $DC_BEGIN_RESOURCE_LIMITS)))
+      (return
+        (call $write_out_buf (call $validate_and_echo_resource_limits $orig_ptr $orig_len))))
 
-    ;; 2. Full-source cold-boot path: normalize input to pure DcTF before capability yields mutate mailbox.
-    (set $in_copy (call $normalize_dcmixed_to_dctf $orig_ptr $orig_len))
+    ;; 3. Full-source cold-boot path: preserve native `DcMixed3` binary sections at 1.0x size
+    ;;    (upgrading only legacy `DcMixed2` 0/2/3 frame tags to `0x80/0x82/0x83`).
+    (set $in_copy (call $upgrade_dcmixed_to_dcmixed3 $orig_ptr $orig_len))
 
     (set $f1683_wasm (call $load_stage0_wasm (i64.const $FMT_BUNDLE_STAGE1)))
     (set $f1680_wasm (call $load_stage0_wasm (i64.const $FMT_STAGEL3_TO_WASM)))
@@ -965,10 +1031,10 @@
     (set $f1681_wasm (call $exec_pure_wasm $f1680_wasm (i32.load $f1681_sl3) (i32.load offset=4 $f1681_sl3)))
     (when (call $is_err_buf $f1681_wasm) (return (call $write_out_buf $f1681_wasm)))
 
-    ;; Bundle, lower, compile, and run `std/runtime/kernel_entry::kernelEntryDcs` (`Dc 264 l8590058664`).
+    ;; Bundle, lower, compile, and run `std/runtime/kernel_entry::kernelEntryDcmm` (`Dc 2576` `l/u8 -> l/u8`).
     (set $arg_b (call $buf_new 24))
-    (call $encode_dctf_u64 $arg_b (i64.const $DC_TYPE_STRING))
-    (call $encode_dctf_u64 $arg_b (i64.const $KERNEL_ENTRY_DCS_ID))
+    (call $encode_dctf_u64 $arg_b (i64.const $DC_STAGEL_LIST_TYPE))
+    (call $encode_dctf_u64 $arg_b (i64.const $KERNEL_ENTRY_DCMM_ID))
     (set $kern_sr3 (call $exec_pure_wasm $f1684_wasm (i32.load $arg_b) (i32.load offset=4 $arg_b)))
     (when (call $is_err_buf $kern_sr3) (return (call $write_out_buf $kern_sr3)))
     (set $kern_sl3 (call $exec_pure_wasm $f1681_wasm (i32.load $kern_sr3) (i32.load offset=4 $kern_sr3)))

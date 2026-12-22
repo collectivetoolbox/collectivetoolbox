@@ -27,6 +27,9 @@ with this program.  If not, see <https://www.gnu.org/licenses/>.
 use crate::utilities::*;
 use super::*;
 
+mod semantic_record;
+pub use semantic_record::DcResourceLimitsRecord;
+
 /// Status code returned by a pure-compute WebAssembly `step()` quantum.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum WasmStepStatus {

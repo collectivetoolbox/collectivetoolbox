@@ -131,12 +131,13 @@ fn resolve_primary_bundler_exports_from_sg(
     Ok(resolved)
 }
 
-fn resolve_kernel_entry_routine_from_sg(
+fn resolve_kernel_entry_routines_from_sg(
     sg: &ctb_formats_dcdata::seed_graph::SeedGraphIndex,
-) -> Result<Option<DcChar>> {
+) -> Result<(Option<DcChar>, Option<DcChar>)> {
     type CacheKey = (u64, Option<u128>);
+    type CacheVal = (Option<DcChar>, Option<DcChar>);
     static CACHE: std::sync::OnceLock<
-        std::sync::Mutex<std::collections::HashMap<CacheKey, Option<DcChar>>>,
+        std::sync::Mutex<std::collections::HashMap<CacheKey, CacheVal>>,
     > = std::sync::OnceLock::new();
 
     let key: CacheKey =
@@ -154,10 +155,16 @@ fn resolve_kernel_entry_routine_from_sg(
         String::from("runtime"),
         String::from("kernel_entry"),
     ])?;
-    let resolved = match exports.get("kernelEntryDcs").and_then(|v| v.first()) {
+    let dcs_dc = match exports.get("kernelEntryDcs").and_then(|v| v.first()) {
         Some(&sh) => Some(DcChar::from_u128(sh.to_global_id()?)),
         None => None,
     };
+    let dcmm_dc = match exports.get("kernelEntryDcmm").and_then(|v| v.first())
+    {
+        Some(&sh) => Some(DcChar::from_u128(sh.to_global_id()?)),
+        None => None,
+    };
+    let resolved = (dcs_dc, dcmm_dc);
     if let Ok(mut guard) = map.lock() {
         if guard.len() >= 128 {
             guard.clear();
@@ -194,8 +201,8 @@ fn is_bootstrap_infrastructure_routine(
     {
         return true;
     }
-    if let Ok(Some(k_dc)) = resolve_kernel_entry_routine_from_sg(sg)
-        && routine_dc == k_dc
+    if let Ok((k_dcs, k_dcmm)) = resolve_kernel_entry_routines_from_sg(sg)
+        && (Some(routine_dc) == k_dcs || Some(routine_dc) == k_dcmm)
     {
         return true;
     }
@@ -207,8 +214,9 @@ fn is_bootstrap_infrastructure_routine(
         return true;
     }
     if let Ok(head_sg) = ctb_formats_dcdata::SeedGraphIndex::shared() {
-        if let Ok(Some(k_dc)) = resolve_kernel_entry_routine_from_sg(head_sg)
-            && routine_dc == k_dc
+        if let Ok((k_dcs, k_dcmm)) =
+            resolve_kernel_entry_routines_from_sg(head_sg)
+            && (Some(routine_dc) == k_dcs || Some(routine_dc) == k_dcmm)
         {
             return true;
         }
