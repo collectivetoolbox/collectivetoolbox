@@ -121,6 +121,18 @@ pub fn register_historical_syntax_resolver(
     }
 }
 
+/// Returns a pre-registered [`DatasetRuleResolver`] from the explicit historical resolver
+/// registry if one was registered via [`register_historical_syntax_resolver`].
+#[must_use]
+pub fn get_registered_historical_syntax_resolver(
+    most_recent_node_id: u128,
+) -> Option<Arc<DatasetRuleResolver>> {
+    REGISTERED_HISTORICAL_RESOLVERS
+        .lock()
+        .ok()
+        .and_then(|reg| reg.get(&most_recent_node_id).cloned())
+}
+
 /// Returns a shared syntax resolver reflecting the System-block graph state as of
 /// `most_recent_node_id` (`Dc 641` `"Global graph system block most recent node ID at time of document creation"`).
 ///
@@ -131,10 +143,10 @@ pub fn register_historical_syntax_resolver(
 pub fn syntax_resolver_at_most_recent(
     most_recent_node_id: u128,
 ) -> Result<Arc<DatasetRuleResolver>> {
-    if let Ok(reg) = REGISTERED_HISTORICAL_RESOLVERS.lock()
-        && let Some(existing) = reg.get(&most_recent_node_id)
+    if let Some(existing) =
+        get_registered_historical_syntax_resolver(most_recent_node_id)
     {
-        return Ok(Arc::clone(existing));
+        return Ok(existing);
     }
     if let Ok(mut cache) = HISTORICAL_RESOLVER_CACHE.lock()
         && let Some(pos) = cache

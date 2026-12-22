@@ -294,6 +294,13 @@ pub(crate) fn resolve_pinned_syntax_resolver(
         (SYSTEM_REGION_START..=SYSTEM_REGION_END).contains(&pin_node_id),
         "Invalid System-block most recent node ID {pin_node_id} for Dc 641: expected System block range {SYSTEM_REGION_START}..={SYSTEM_REGION_END}"
     );
+    if let Some(existing) =
+        ctb_formats_dcdata::syntax::get_registered_historical_syntax_resolver(
+            pin_node_id,
+        )
+    {
+        return Ok(existing);
+    }
     if let Some(sg) = base_resolver.seed_graph() {
         let head_id = sg
             .system_block_most_recent_node_id()

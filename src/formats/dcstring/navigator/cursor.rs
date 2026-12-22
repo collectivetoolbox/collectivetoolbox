@@ -1509,8 +1509,6 @@ mod tests {
     fn test_gate1_general_wasm_stream_splicing_and_shared_task_quota()
     -> Result<()> {
         use ctb_formats_dcdata::ctbnbdl::LedgerNode;
-        use ctb_formats_dcdata::graph_ledger::SeedEntityKey;
-        use ctb_formats_dcdata::syntax::DatasetRuleResolver;
         use ctb_storage_minimal::shorthand::DcShorthand;
 
         let shared_sg = ctb_formats_dcdata::seed_graph::SeedGraphIndex::shared()?;
@@ -1518,12 +1516,7 @@ mod tests {
             .system_block_most_recent_node_id()
             .context("Missing shared seed graph watermark")?
             .saturating_add(100);
-        let snap_id: u128 = base_id.saturating_add(8);
-        let atom_dc_seed_id = shared_sg
-            .get_seed_entity_id(&SeedEntityKey::NamedConstruct(
-                "atom_dc".to_string(),
-            ))
-            .context("Missing atom_dc seed entity in shared seed graph")?;
+        let snap_id: u128 = base_id.saturating_add(2);
         let i32_dc = FormatId::from_shorthand("f206")
             .and_then(|f| f.dc_id())
             .map(DcChar::from_u128)
@@ -1594,73 +1587,11 @@ mod tests {
             created_ns: None,
         });
         nodes.push(LedgerNode {
-            id: base_id.saturating_add(2),
+            id: snap_id,
             tokens: vec![
                 DcShorthand::Short(610),
                 DcShorthand::Long(base_id.saturating_add(1)),
                 DcShorthand::Long(base_id),
-            ],
-            comment: String::new(),
-            created_ns: None,
-        });
-        nodes.push(LedgerNode {
-            id: base_id.saturating_add(3),
-            tokens: vec![DcShorthand::Short(599)],
-            comment: String::new(),
-            created_ns: None,
-        });
-        nodes.push(LedgerNode {
-            id: base_id.saturating_add(4),
-            tokens: vec![
-                DcShorthand::Short(584),
-                DcShorthand::Short(3994),
-                DcShorthand::Short(594),
-            ],
-            comment: String::new(),
-            created_ns: None,
-        });
-        nodes.push(LedgerNode {
-            id: base_id.saturating_add(5),
-            tokens: vec![
-                DcShorthand::Short(610),
-                DcShorthand::Long(base_id.saturating_add(4)),
-                DcShorthand::Long(base_id.saturating_add(3)),
-            ],
-            comment: String::new(),
-            created_ns: None,
-        });
-        nodes.push(LedgerNode {
-            id: base_id.saturating_add(6),
-            tokens: vec![
-                DcShorthand::Short(599),
-                DcShorthand::Short(298),
-                DcShorthand::Short(605),
-                DcShorthand::Long(atom_dc_seed_id),
-                DcShorthand::Short(299),
-                DcShorthand::Short(298),
-                DcShorthand::Short(605),
-                DcShorthand::Long(atom_dc_seed_id),
-                DcShorthand::Short(299),
-            ],
-            comment: String::new(),
-            created_ns: None,
-        });
-        nodes.push(LedgerNode {
-            id: base_id.saturating_add(7),
-            tokens: vec![
-                DcShorthand::Short(584),
-                DcShorthand::Short(3990),
-                DcShorthand::Short(594),
-            ],
-            comment: String::new(),
-            created_ns: None,
-        });
-        nodes.push(LedgerNode {
-            id: snap_id,
-            tokens: vec![
-                DcShorthand::Short(610),
-                DcShorthand::Long(base_id.saturating_add(7)),
-                DcShorthand::Long(base_id.saturating_add(6)),
             ],
             comment: String::new(),
             created_ns: None,
@@ -1671,7 +1602,16 @@ mod tests {
                 snap_id,
             ),
         );
-        let res = DatasetRuleResolver::from_seed_graph_arc(sg)?;
+
+        let mut res = (**default_syntax_resolver()).clone();
+        // Short Dc 3990 is binary `:~ [atom_dc] [atom_dc]`.
+        res.add_rule(
+            CharTarget::Dc(3990),
+            parse_dc_syntax(":~ [atom_dc] [atom_dc]")?,
+        );
+        res.add_rule(CharTarget::Dc(3994), parse_dc_syntax(":~")?);
+        res.rebuild_framing_and_wrapper_tables();
+        res.set_seed_graph(sg);
         ctb_formats_dcdata::syntax::register_historical_syntax_resolver(
             snap_id,
             Arc::new(res),
