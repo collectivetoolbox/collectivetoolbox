@@ -305,6 +305,14 @@ Maybe it could print the surrounding area, like Rust does.
   - Better: move hosts to hosts/{main,mini}, maybe, with main being the Rust implementation.
 - Determining the closure of a node? (=The node and everything it depends on)
 
+- "Bit-for-bit parity between:
+
+native graph_to_rust substitutes vs. Dc f1680 "StageL 3 Dcs to WASM" execution,
+HEAD outer vs. Pinned inner quotas,
+exact op_ordinal / step-boundary preemption, and
+pure-compute caching keys
+
+is a great guarantee, if it’s mechanically enforced. Right now, there are a lot of ways a seemingly harmless optimization (to CtbList, GraphSubCtx, LEB128 encoding, or linear-memory layout) can silently shift a checkpoint ordinal or poison a cache. You’ll want automated differential fuzz/replay tests in CI that run the exact same pinned documents + replay logs under both native substitutes and unaccelerated WASM and assert byte-identical trace outputs"
 
 - Look for uses of word "ledger" and consider finding a clearer term (in effect it seems to basically just be used synonymously with "graph"; maybe it can be replaced with "graph" or omitted?)
 - docs search page reloads endlessly

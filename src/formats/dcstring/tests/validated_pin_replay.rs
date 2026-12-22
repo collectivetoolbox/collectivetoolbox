@@ -52,10 +52,11 @@ use std::sync::Arc;
 
 use anyhow::{Context, Result, bail, ensure};
 use ctb_formats_dcdata::dc::{
-    DC_BEGIN_LITERAL, DC_BEGIN_TYPE_DEF, DC_CONVERT_DC_STRING_TO_WASM,
-    DC_DC_DOCUMENT_EXECUTION_KERNEL, DC_END_LITERAL, DC_END_TYPE_DEF,
-    DC_ESCAPE, DC_GLOBAL_GRAPH_SYSTEM_BLOCK_MOST_RECENT_NODE_ID,
-    DC_RESOLVE_TO_PIN, DC_TYPE_STRING,
+    DC_BEGIN_LITERAL, DC_BEGIN_PIN_DESCRIPTION, DC_BEGIN_TYPE_DEF,
+    DC_CONVERT_DC_STRING_TO_WASM, DC_DC_DOCUMENT_EXECUTION_KERNEL,
+    DC_END_LITERAL, DC_END_PIN_DESCRIPTION, DC_END_TYPE_DEF, DC_ESCAPE,
+    DC_GLOBAL_GRAPH_SYSTEM_BLOCK_MOST_RECENT_NODE_ID, DC_RESOLVE_TO_PIN,
+    DC_TYPE_STRING,
 };
 use ctb_formats_dcdata::graph_ledger::LedgerNode;
 use ctb_formats_dcdata::syntax::{
@@ -324,10 +325,12 @@ fn compile_via_splice_at_pin(
     asm_res: &dyn SyntaxRuleResolver,
 ) -> Result<DcMstring> {
     let quoted = quote_doc_for_dc_2608(doc, head_res)?;
-    let mut dispatch_tokens = Vec::with_capacity(quoted.len().saturating_add(4));
+    let mut dispatch_tokens = Vec::with_capacity(quoted.len().saturating_add(6));
     dispatch_tokens.push(DC_RESOLVE_TO_PIN);
+    dispatch_tokens.push(DC_BEGIN_PIN_DESCRIPTION);
     dispatch_tokens.push(DC_GLOBAL_GRAPH_SYSTEM_BLOCK_MOST_RECENT_NODE_ID);
     dispatch_tokens.push(DcChar::from_u128(pin));
+    dispatch_tokens.push(DC_END_PIN_DESCRIPTION);
     dispatch_tokens.push(DC_CONVERT_DC_STRING_TO_WASM);
     dispatch_tokens.extend(quoted);
 
@@ -930,13 +933,17 @@ fn test_nested_dc_1938_outer_pin_resolver_monotonic_ceiling_and_frozen_floor_pin
     )?;
 
     // 1. Nested `Dc 1938` inside an outer document pinned at `pin_v2_conv` narrowing to `pin_v1`:
-    //    `[Dc 641 l<pin_v2_conv>] [Dc 1938 [Dc 641 l<pin_v1>] [Dc 262 264 263]]` -> outputs `"A"`!
+    //    `[Dc 1965 Dc 641 l<pin_v2_conv> Dc 1966] [Dc 1938 [Dc 1965 Dc 641 l<pin_v1> Dc 1966] [Dc 262 264 263]]` -> outputs `"A"`!
     let mut nested_narrow_doc = DcMstring::new();
+    nested_narrow_doc.push_char(DC_BEGIN_PIN_DESCRIPTION);
     nested_narrow_doc.push_char(DC_GLOBAL_GRAPH_SYSTEM_BLOCK_MOST_RECENT_NODE_ID);
     nested_narrow_doc.push_char(DcChar::from_u128(pin_v2_conv));
+    nested_narrow_doc.push_char(DC_END_PIN_DESCRIPTION);
     nested_narrow_doc.push_char(DC_RESOLVE_TO_PIN);
+    nested_narrow_doc.push_char(DC_BEGIN_PIN_DESCRIPTION);
     nested_narrow_doc.push_char(DC_GLOBAL_GRAPH_SYSTEM_BLOCK_MOST_RECENT_NODE_ID);
     nested_narrow_doc.push_char(DcChar::from_u128(pin_v1));
+    nested_narrow_doc.push_char(DC_END_PIN_DESCRIPTION);
     nested_narrow_doc.push_char(DcChar::from_short(262));
     nested_narrow_doc.push_char(DcChar::from_short(264));
     nested_narrow_doc.push_char(DcChar::from_short(263));
@@ -969,13 +976,17 @@ fn test_nested_dc_1938_outer_pin_resolver_monotonic_ceiling_and_frozen_floor_pin
     drop(v1_sg);
 
     // 2. Monotonic ceiling: outer document pinned at `pin_v1` attempting nested
-    //    `[Dc 1938 [Dc 641 l<pin_v2_conv>] ...]` (`pin_v2_conv > pin_v1`) MUST fail!
+    //    `[Dc 1938 [Dc 1965 Dc 641 l<pin_v2_conv> Dc 1966] ...]` (`pin_v2_conv > pin_v1`) MUST fail!
     let mut illegal_widen_doc = DcMstring::new();
+    illegal_widen_doc.push_char(DC_BEGIN_PIN_DESCRIPTION);
     illegal_widen_doc.push_char(DC_GLOBAL_GRAPH_SYSTEM_BLOCK_MOST_RECENT_NODE_ID);
     illegal_widen_doc.push_char(DcChar::from_u128(pin_v1));
+    illegal_widen_doc.push_char(DC_END_PIN_DESCRIPTION);
     illegal_widen_doc.push_char(DC_RESOLVE_TO_PIN);
+    illegal_widen_doc.push_char(DC_BEGIN_PIN_DESCRIPTION);
     illegal_widen_doc.push_char(DC_GLOBAL_GRAPH_SYSTEM_BLOCK_MOST_RECENT_NODE_ID);
     illegal_widen_doc.push_char(DcChar::from_u128(pin_v2_conv));
+    illegal_widen_doc.push_char(DC_END_PIN_DESCRIPTION);
     illegal_widen_doc.push_char(DcChar::from_short(262));
     illegal_widen_doc.push_char(DcChar::from_short(264));
     illegal_widen_doc.push_char(DcChar::from_short(263));
@@ -1065,8 +1076,10 @@ fn test_nested_dc_1938_outer_pin_resolver_monotonic_ceiling_and_frozen_floor_pin
     let quoted_pre = quote_doc_for_dc_2608(&pre_doc, &res_v3)?;
     let mut pinned_pre_on_v3 = vec![
         DC_RESOLVE_TO_PIN,
+        DC_BEGIN_PIN_DESCRIPTION,
         DC_GLOBAL_GRAPH_SYSTEM_BLOCK_MOST_RECENT_NODE_ID,
         DcChar::from_u128(pre_pin),
+        DC_END_PIN_DESCRIPTION,
         DC_CONVERT_DC_STRING_TO_WASM,
     ];
     pinned_pre_on_v3.extend(quoted_pre);
@@ -1157,8 +1170,10 @@ fn test_cross_arch_golden_sha256_historic_pin_replay_digest() -> Result<()> {
         if let Some(ref want_err) = fx.meta.expected_error_substring {
             let mut call_tokens = vec![
                 DC_RESOLVE_TO_PIN,
+                DC_BEGIN_PIN_DESCRIPTION,
                 DC_GLOBAL_GRAPH_SYSTEM_BLOCK_MOST_RECENT_NODE_ID,
                 DcChar::from_u128(fx.meta.pin),
+                DC_END_PIN_DESCRIPTION,
                 DC_CONVERT_DC_STRING_TO_WASM,
             ];
             call_tokens.extend(quote_doc_for_dc_2608(&doc, head_res.as_ref())?);
@@ -1212,8 +1227,10 @@ fn test_cross_arch_golden_sha256_historic_pin_replay_digest() -> Result<()> {
         } else {
             let mut call_tokens = vec![
                 DC_RESOLVE_TO_PIN,
+                DC_BEGIN_PIN_DESCRIPTION,
                 DC_GLOBAL_GRAPH_SYSTEM_BLOCK_MOST_RECENT_NODE_ID,
                 DcChar::from_u128(fx.meta.pin),
+                DC_END_PIN_DESCRIPTION,
                 DC_CONVERT_DC_STRING_TO_WASM,
             ];
             call_tokens.extend(quote_doc_for_dc_2608(&doc, head_res.as_ref())?);
