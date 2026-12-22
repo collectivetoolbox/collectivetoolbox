@@ -50,7 +50,11 @@ use std/dc:
     dcEndRoutineCall dcEndRoutineDecl dcEndStagelList
     dcEndStagerModule dcEndTestBlock dcEndTestCase dcEndTuple
     dcEndTypeDef dcEndUseImport dcEnumVariantDecl dcEnumVariantValue
-    dcEqOp dcErrorTagValue dcEscape dcFaultTrap dcFilePathDelimiter
+    dcEqOp dcErrorDivisionByZero dcErrorInvalidEncoding
+    dcErrorOutOfBounds dcErrorOutsideDcRange dcErrorOutsideFormatRange
+    dcErrorOutsideShortDcRange dcErrorOutsideUnicodeRange
+    dcErrorOverflow dcErrorParseFailure dcErrorTagValue
+    dcErrorUnexpectedNone dcEscape dcFaultTrap dcFilePathDelimiter
     dcForEach dcGeOp dcGetNamedFieldOp dcGetPositionalFieldOp dcGtOp
     dcIfConditional dcLeOp dcListElementSeparator dcLogicalAndOp
     dcLogicalNotOp dcLogicalOrOp dcLtOp dcMakeRatOp dcMatchCaseArm
@@ -269,6 +273,31 @@ pub v/tup: rawType u64 }/readRawType l/dcVal/tokens u64/pos
             }.
     fault.
 
+: Maps a canonical StageR error `dcVal` back to `(matched, keyword)`.
+v/tup: b l/u8 }/tryErrorTagDcToBytes dcVal/d
+    if eq /d /dcErrorOverflow } return tupNew: true b"overflow" }.
+    if eq /d /dcErrorDivisionByZero
+        return tupNew: true b"divisionByZero" }.
+    if eq /d /dcErrorOutOfBounds
+        return tupNew: true b"outOfBounds" }.
+    if eq /d dcNew u64:8589980739 u64:0
+        return tupNew: true b"frozenBuffer" }.
+    if eq /d /dcErrorInvalidEncoding
+        return tupNew: true b"invalidEncoding" }.
+    if eq /d /dcErrorOutsideDcRange
+        return tupNew: true b"numberOutsideDcRange" }.
+    if eq /d /dcErrorParseFailure
+        return tupNew: true b"parseFailure" }.
+    if eq /d /dcErrorUnexpectedNone
+        return tupNew: true b"unexpectedNone" }.
+    if eq /d /dcErrorOutsideShortDcRange
+        return tupNew: true b"numberOutsideShortDcRange" }.
+    if eq /d /dcErrorOutsideFormatRange
+        return tupNew: true b"numberOutsideFormatRange" }.
+    if eq /d /dcErrorOutsideUnicodeRange
+        return tupNew: true b"numberOutsideUnicodeRange" }.
+    tupNew: false b"" }.
+
 : Maps a StageR `error:` tag keyword name to its numeric tag.
 : @dc l8589983046
 v/u32/parseErrorTagKeyword l/u8/kw
@@ -284,6 +313,14 @@ v/u32/parseErrorTagKeyword l/u8/kw
     if eq /kw b"numberOutsideFormatRange" } return u32:9.
     if eq /kw b"numberOutsideUnicodeRange" } return u32:10.
     fault.
+
+: Maps a StageR `error:` `symRef` (`dcVal` or keyword) to its tag.
+v/u32/parseErrorTagSym symRef/sr
+    if not field /sr u32:0
+        return parseErrorTagKeyword field /sr u32:2.
+    immu tup: b l/u8 }/eb tryErrorTagDcToBytes field /sr u32:1.
+    if not field /eb u32:0 } } fault.
+    parseErrorTagKeyword field /eb u32:1.
 
 : Returns true iff short Dc `sid` is a unary StageR operator.
 : @dc l8589983047
@@ -555,8 +592,15 @@ v/tup: exprNode u64 }/readStageRMatchExpr l/dcVal/tokens u64/next
             set /done true.
         else
             set /cur add /cur u64:1.
-            immu tup: l/u8 u64 }/vnr mustReadIdent /tokens /cur.
-            set /cur skipComments /tokens field /vnr u32:1.
+            immu tup: symRef u64 }/vsr readSymRef /tokens /cur.
+            immu symRef/vsym field /vsr u32:0.
+            let l/u8/vname field /vsym u32:2.
+            if field /vsym u32:0
+                immu tup: b l/u8 }/eb
+                    tryErrorTagDcToBytes field /vsym u32:1.
+                if not field /eb u32:0 } } fault.
+                set /vname field /eb u32:1.
+            set /cur skipComments /tokens field /vsr u32:1.
             let b/hasBind false.
             let rawType/bTy rawScalarType u8:0.
             let l/u8/bName b"".
@@ -581,7 +625,7 @@ v/tup: exprNode u64 }/readStageRMatchExpr l/dcVal/tokens u64/next
             immu tup: exprNode u64 }/br readStageRExpr /tokens /cur.
             bufPush /arms
                 structNew matchArm:
-                    field /vnr u32:0
+                    /vname
                     /hasBind /bTy /bName
                     field /br u32:0
                 }.
@@ -724,14 +768,14 @@ v/tup: b exprNode u64 }/readStageRAtomOrSeqExpr l/dcVal/tokens u64/p
                 }.
         fault.
     if eq /sid dcShortId /dcErrorTagValue
-        immu tup: l/u8 u64 }/ir mustReadIdent /tokens /next.
+        immu tup: symRef u64 }/sr readSymRef /tokens /next.
         return
             tupNew:
                 true
                 simpleExpr u8:5
-                    parseErrorTagKeyword field /ir u32:0
+                    parseErrorTagSym field /sr u32:0
                     l/exprNode: }
-                field /ir u32:1
+                field /sr u32:1
             }.
     if eq /sid dcShortId /dcBeginStagelList
         immu tup: rawType u64 }/tr readRawType /tokens /next.

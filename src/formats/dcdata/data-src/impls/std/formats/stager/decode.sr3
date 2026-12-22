@@ -65,8 +65,8 @@ use std/formats/stager/ast:
     ekMatch ekBreak ekContinue ekReturn ekFault ekNop ekPropagate
     ekUnary ekBinary ekTernary ekConv ekBitcast ekWrapNominal
     ekUnwrapNominal mkBaseExpr isValidSrErrorKeyword
-    isEnclosingRoutineTokenDc unaryKeywordFromSid binaryKeywordFromSid
-    ternaryKeywordFromSid
+    srErrorDcToKeyword isEnclosingRoutineTokenDc unaryKeywordFromSid
+    binaryKeywordFromSid ternaryKeywordFromSid
 }.
 use std/formats/stager/decode_prim:
     dcStep optDcStep boolStep strStep strListStep dcsListStep
@@ -364,7 +364,16 @@ v/result/exprStep/readSrMatchExpr l/dc/tokens u64/pos u64/line
                 return result/exprStep:err error:parseFailure.
             break.
         immu srSpan/asp spanAt /line /cur.
-        immu strStep/vs readIdentS? /tokens wrapAdd /cur u64:1.
+        immu symStep/vs readSymTarget? /tokens wrapAdd /cur u64:1.
+        let s/vname "".
+        let option/dc/vdc option/dc:none.
+        match field /vs val:
+            case ident s/vn: set /vname /vn.
+            case dcId dc/vd:
+                set /vdc option/dc:some /vd.
+                : Reason for fallback: user enum variant Dcs leave
+                : `variant` blank and carry their Dc in `variantDc`.
+                set /vname unwrapOr srErrorDcToKeyword /vd } "".
         immu optTypeStep/bts
             readOptSrType? /tokens field /vs nextPos:.
         let option/s/bname option/s:none.
@@ -400,7 +409,8 @@ v/result/exprStep/readSrMatchExpr l/dc/tokens u64/pos u64/line
         immu exprStep/bs readSrExpr? /tokens /cur /line.
         bufPush /arms
             structNew srMatchArm:
-                variant: field /vs val:
+                variant: /vname
+                variantDc: /vdc
                 binding: /binding
                 body: field /bs val:
                 commentsBefore: field /cs val:
@@ -553,15 +563,23 @@ v/result/option/exprStep/tryReadStageRExpr l/dc/tokens u64/pos u32/sid
                         nextPos: field /es nextPos:
                     }.
     if eq /sid dcShortId /dcErrorTagValue
-        immu strStep/ks readIdentS? /tokens /next.
-        if not isValidSrErrorKeyword field /ks val:
-            return result/option/exprStep:err error:parseFailure.
+        immu symStep/ks readSymTarget? /tokens /next.
+        immu s/kw
+            match field /ks val:
+                case ident s/k:
+                    if not isValidSrErrorKeyword /k
+                        return
+                            result/option/exprStep:err
+                                error:parseFailure.
+                    /k.
+                case dcId dc/ed:
+                    okOr? srErrorDcToKeyword /ed } error:parseFailure.
         immu srExpr/base mkBaseExpr /ekErrorTag /sp.
         return
             result/option/exprStep:ok
                 option/exprStep:some
                     structNew exprStep:
-                        val: with /base strVal: field /ks val:
+                        val: with /base strVal: /kw
                         nextPos: field /ks nextPos:
                     }.
     if eq /sid dcShortId /dcGetNamedFieldOp

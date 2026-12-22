@@ -154,6 +154,7 @@ pub struct srModValState:
     l/srResolvedCallSite/resolvedCalls.
     l/srResolvedValSite/resolvedValues.
     l/srResolvedEnumSite/resolvedEnums.
+    l/srSpan/errorMatchSpans.
 
 : Outcome returning updated `(valState, flowState, ctx, exprType)`.
 : @dc l8590017514
@@ -323,6 +324,7 @@ pub v/srModValState/newModValState srModuleSymReg/reg
         resolvedCalls: l/srResolvedCallSite: }
         resolvedValues: l/srResolvedValSite: }
         resolvedEnums: l/srResolvedEnumSite: }
+        errorMatchSpans: l/srSpan: }
     }.
 
 : Resolves `name` from innermost to outermost `localScopes`.

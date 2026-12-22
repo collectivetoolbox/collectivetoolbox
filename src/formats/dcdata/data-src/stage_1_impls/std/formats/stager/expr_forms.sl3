@@ -56,7 +56,7 @@ use std/formats/stagel/state:
 use std/formats/stager/dcts_lit: parseBigIntLiteralTokens }.
 use std/formats/stager/types:
     parseSr3ColonType parseSr3ListOpener parseSr3ValueRefWord
-    isValidSr3ErrorTag parseSr3Type parseSr3TypeSegs
+    isValidSr3ErrorTag sr3ErrorTagDc parseSr3Type parseSr3TypeSegs
 }.
 use std/formats/stager/prescan:
     lookupSr3Verb lookupSr3LocalEnumVariant checkSr3CallArity
@@ -834,7 +834,8 @@ pub v/tup: b srParseStep }/tryParseSr3ColonWordExpr l/lexTok/tokens
                     b""
             }.
     if eq /prefix b"error"
-        if not isValidSr3ErrorTag /suffix
+        immu tup: b dcVal }/et sr3ErrorTagDc /suffix.
+        if not field /et u32:0
             return
                 tupNew:
                     true
@@ -855,7 +856,7 @@ pub v/tup: b srParseStep }/tryParseSr3ColonWordExpr l/lexTok/tokens
                 srStepDone true
                     concat
                         l/dcVal: /dcErrorTagValue }
-                        tokIdent /suffix
+                        tokAtomDc field /et u32:1
                     /st
                     b""
             }.

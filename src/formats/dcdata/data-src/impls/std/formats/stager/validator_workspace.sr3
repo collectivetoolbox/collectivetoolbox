@@ -94,6 +94,7 @@ pub struct srValidatedModule:
     l/srResolvedCallSite/resolvedCalls.
     l/srResolvedValSite/resolvedValues.
     l/srResolvedEnumSite/resolvedEnums.
+    l/srSpan/errorMatchSpans.
     srNsExports/exports.
 
 : Validation outcome returning `srValidatedModule`.
@@ -427,6 +428,7 @@ pub v/vValidatedModRes/validateModuleWithRegistry srModule/rawModule
             resolvedCalls: field /vstDone resolvedCalls:
             resolvedValues: field /vstDone resolvedValues:
             resolvedEnums: field /vstDone resolvedEnums:
+            errorMatchSpans: field /vstDone errorMatchSpans:
             exports: field /freg exports:
         }.
 

@@ -33,9 +33,13 @@ use std/format:
 }.
 use std/dc:
     dcBitAndOp dcBitNotOp dcBitOrOp dcBitXorOp dcByteLenOp dcClzOp
-    dcCtzOp dcDcFromU128Op dcDcsFromSOp dcEqOp dcGeOp dcGtOp dcLeOp
-    dcLogicalAndOp dcLogicalNotOp dcLogicalOrOp dcLtOp dcMakeRatOp
-    dcNeOp dcOptionIsNoneOp dcOptionIsSomeOp dcOptionOkOrOp
+    dcCtzOp dcDcFromU128Op dcDcsFromSOp dcEqOp dcErrorDivisionByZero
+    dcErrorInvalidEncoding dcErrorOutOfBounds dcErrorOutsideDcRange
+    dcErrorOutsideFormatRange dcErrorOutsideShortDcRange
+    dcErrorOutsideUnicodeRange dcErrorOverflow dcErrorParseFailure
+    dcErrorUnexpectedNone dcGeOp dcGtOp dcLeOp dcLogicalAndOp
+    dcLogicalNotOp dcLogicalOrOp dcLtOp dcMakeRatOp dcNeOp
+    dcOptionIsNoneOp dcOptionIsSomeOp dcOptionOkOrOp
     dcOptionalAbsent dcPopcntOp dcRequestHostCapabilityOp
     dcResultIsErrOp dcResultIsOkOp dcRotlOp dcRotrOp dcSFromDcsOp
     dcSeqConcatOp dcSeqExplodeOp dcSeqImplodeOp dcSeqLenOp
@@ -1257,18 +1261,36 @@ pub v/tup: b b l/dcVal l/u8 }/parseSr3ListOpener l/u8/word
 
 : All valid StageR 3 `error:<kw>` tag keywords.
 : @dc l8590017660
-const l/l/u8/sr3ErrorTags
-    l/l/u8:
-        b"overflow" b"divisionByZero" b"outOfBounds" b"frozenBuffer"
-        b"invalidEncoding" b"numberOutsideDcRange" b"parseFailure"
-        b"unexpectedNone" b"numberOutsideShortDcRange"
-        b"numberOutsideFormatRange" b"numberOutsideUnicodeRange"
-    }.
+: Maps a StageR 3 `error:<kw>` tag keyword to `(matched, errDc)`.
+pub v/tup: b dcVal }/sr3ErrorTagDc l/u8/kw
+    if eq /kw b"overflow"
+        return tupNew: true /dcErrorOverflow }.
+    if eq /kw b"divisionByZero"
+        return tupNew: true /dcErrorDivisionByZero }.
+    if eq /kw b"outOfBounds"
+        return tupNew: true /dcErrorOutOfBounds }.
+    if eq /kw b"frozenBuffer"
+        return tupNew: true dcNew u64:8589980739 u64:0 } }.
+    if eq /kw b"invalidEncoding"
+        return tupNew: true /dcErrorInvalidEncoding }.
+    if eq /kw b"numberOutsideDcRange"
+        return tupNew: true /dcErrorOutsideDcRange }.
+    if eq /kw b"parseFailure"
+        return tupNew: true /dcErrorParseFailure }.
+    if eq /kw b"unexpectedNone"
+        return tupNew: true /dcErrorUnexpectedNone }.
+    if eq /kw b"numberOutsideShortDcRange"
+        return tupNew: true /dcErrorOutsideShortDcRange }.
+    if eq /kw b"numberOutsideFormatRange"
+        return tupNew: true /dcErrorOutsideFormatRange }.
+    if eq /kw b"numberOutsideUnicodeRange"
+        return tupNew: true /dcErrorOutsideUnicodeRange }.
+    tupNew: false dcNew u64:0 u64:0 } }.
 
 : Returns true iff `kw` is a valid StageR 3 `error:<kw>` tag keyword.
 : @dc l8590017661
 pub v/b/isValidSr3ErrorTag l/u8/kw
-    containsBytes /sr3ErrorTags /kw.
+    field sr3ErrorTagDc /kw } u32:0.
 
 : StageL-only partial/trap operators forbidden in StageR 3.
 : @dc l8590017662

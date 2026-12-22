@@ -513,6 +513,14 @@ pub(crate) fn scan_token_dc_module(
                 continue;
             }
         }
+        if tok == crate::dc::DC_ERROR_TAG_VALUE
+            || tok == crate::dc::DC_MATCH_CASE_ARM
+        {
+            let (_, after_tag) =
+                skip_ident_or_atom_dc(&stripped, cur.saturating_add(1))?;
+            cur = after_tag;
+            continue;
+        }
         if tok == DC_ESCAPE || tok == DC_QUOTE_FOLLOWING_DC_AS_ATOM {
             let (_, after_esc) = skip_atom_or_opt_dc(&stripped, cur)?;
             cur = after_esc;

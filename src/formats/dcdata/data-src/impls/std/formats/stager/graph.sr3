@@ -37,7 +37,8 @@ use std/formats/stager/ast:
     srTopValueDecl srTopDecl srModule srExpr ekStructNew
     ekNamedStructNew ekEnumVariant ekValueRef ekLet ekConst
     ekRoutineDecl ekAnonRoutine ekInlineCall ekCall ekBlock ekForEach
-    ekMatch ekUnary ekBinary ekTernary nonNegIntToDecS formatSrType
+    ekMatch ekUnary ekBinary ekTernary srErrorKeywordToDc
+    nonNegIntToDecS formatSrType
 }.
 use std/formats/stager/decode:
     decodeTopDeclAtLine decodeAnonRoutineAtLine decodeTestSuiteAtLine
@@ -695,6 +696,12 @@ v/srSymTarget/rewriteStructSymTarget srSymTarget/sym
                         case none: /sym.
         case dcId dc/_d: /sym.
 
+: Returns `true` iff `spans` contains `target`.
+v/b/spanListContains l/srSpan/spans srSpan/target
+    foreach srSpan/sp: /spans
+        if eq /sp /target } return true.
+    false.
+
 : Resolves an `enum` `srSymTarget` at `span` to `dcId` via `maps`.
 : @dc l8590017909
 v/srSymTarget/rewriteEnumSymTarget srSymTarget/sym srSpan/span
@@ -775,6 +782,10 @@ v/exprRewriteStep/rewriteExprRefs srExpr/expr declRewriteMaps/maps
                 shadows: /shadows
             }.
     if eq /k /ekMatch
+        immu b/isErrMatch
+            spanListContains
+                field field /maps vm: } errorMatchSpans:
+                /sp.
         immu l/srExpr/args field /expr args:.
         let buf/srExpr/abuf bufNew srExpr: len /args.
         match get /args u64:0
@@ -792,6 +803,11 @@ v/exprRewriteStep/rewriteExprRefs srExpr/expr declRewriteMaps/maps
         let buf/srMatchArm/mbuf
             bufNew srMatchArm: len field /expr arms:.
         foreach srMatchArm/arm: field /expr arms:
+            immu option/dc/armVdc
+                if /isErrMatch
+                    srErrorKeywordToDc field /arm variant:.
+                else
+                    field /arm variantDc:.
             match field /arm binding:
                 case none:
                     immu exprRewriteStep/bs
@@ -799,7 +815,11 @@ v/exprRewriteStep/rewriteExprRefs srExpr/expr declRewriteMaps/maps
                             field /arm body:
                             /maps
                             /shadows.
-                    bufPush /mbuf with /arm body: field /bs expr:.
+                    bufPush /mbuf
+                        with
+                            with /arm variantDc: /armVdc
+                            body:
+                            field /bs expr:.
                 case some srParam/bp:
                     immu l/shadowLayer/armSh
                         concat /shadows
@@ -816,7 +836,9 @@ v/exprRewriteStep/rewriteExprRefs srExpr/expr declRewriteMaps/maps
                             /armSh.
                     bufPush /mbuf
                         with
-                            with /arm binding:
+                            with
+                                with /arm variantDc: /armVdc
+                                binding:
                                 option/srParam:some
                                     with /bp ty:
                                         mapsRewriteType /maps

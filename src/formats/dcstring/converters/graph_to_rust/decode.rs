@@ -73,6 +73,34 @@ fn format_dc_u128(fmt: FormatId) -> Result<u128> {
         .with_context(|| format!("Missing FormatId Dc mapping for {fmt:?}"))
 }
 
+const STAGE_1_ERR_FROZEN_BUFFER_DC: u128 = 8_589_980_739;
+
+fn try_error_dc_to_keyword(
+    gid: u128,
+    resolver: &dyn SyntaxRuleResolver,
+) -> Option<&'static str> {
+    if gid == STAGE_1_ERR_FROZEN_BUFFER_DC {
+        return Some("frozenBuffer");
+    }
+    for (role, kw) in [
+        (DcRole::ErrorOverflow, "overflow"),
+        (DcRole::ErrorDivisionByZero, "divisionByZero"),
+        (DcRole::ErrorOutOfBounds, "outOfBounds"),
+        (DcRole::ErrorInvalidEncoding, "invalidEncoding"),
+        (DcRole::ErrorOutsideDcRange, "numberOutsideDcRange"),
+        (DcRole::ErrorParseFailure, "parseFailure"),
+        (DcRole::ErrorUnexpectedNone, "unexpectedNone"),
+        (DcRole::ErrorOutsideShortDcRange, "numberOutsideShortDcRange"),
+        (DcRole::ErrorOutsideFormatRange, "numberOutsideFormatRange"),
+        (DcRole::ErrorOutsideUnicodeRange, "numberOutsideUnicodeRange"),
+    ] {
+        if resolver.token_fills_role(gid, role) {
+            return Some(kw);
+        }
+    }
+    None
+}
+
 fn parse_error_tag_keyword(kw: &str) -> Result<u8> {
     match kw {
         "overflow" => Ok(0),
@@ -1331,7 +1359,14 @@ impl GraphTokenDecoder<'_> {
             bail!("Unrecognized Dc 260..Dc 261 literal type {lit_ty_tok}");
         }
         if self.consume_if(DcRole::ErrorTagValue) {
-            let kw = self.read_ident()?;
+            let kw = match self.read_sym_ref()? {
+                SymRef::Ident(s) => s,
+                SymRef::Dc(gid) => try_error_dc_to_keyword(gid, self.resolver)
+                    .with_context(|| {
+                        format!("Unrecognized StageR error tag Dc l{gid}")
+                    })?
+                    .to_owned(),
+            };
             return Ok(ExprNode::ErrorTag(parse_error_tag_keyword(&kw)?));
         }
         if self.consume_if(DcRole::BeginStagelList) {
@@ -1603,7 +1638,14 @@ impl GraphTokenDecoder<'_> {
             let scrutinee = Box::new(self.read_expr()?);
             let mut arms = Vec::new();
             while self.consume_if(DcRole::MatchCaseArm) {
-                let variant = self.read_ident()?;
+                let variant = match self.read_sym_ref()? {
+                    SymRef::Ident(s) => s,
+                    SymRef::Dc(gid) => try_error_dc_to_keyword(gid, self.resolver)
+                        .with_context(|| {
+                            format!("Unrecognized match arm tag Dc l{gid}")
+                        })?
+                        .to_owned(),
+                };
                 let bind = if self.consume_if(DcRole::OptionalAbsent) {
                     self.expect_role(
                         DcRole::OptionalAbsent,

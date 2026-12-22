@@ -957,6 +957,14 @@ v/vExprCheckRes/checkMatchExpr srModValState/initVst
                             "' at "
                             formatSpan /sp.
     let srModValState/vst field /sok vst:.
+    match /dom
+        case errDom:
+            set /vst
+                with /vst errorMatchSpans:
+                    concat
+                        field /vst errorMatchSpans:
+                        l/srSpan: /sp }.
+        else nop.
     immu srFlowState/baseFlow field /sok flow:.
     let srBodyCtx/ctx field /sok ctx:.
     let l/s/seen l/s: }.

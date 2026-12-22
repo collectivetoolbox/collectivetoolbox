@@ -27,7 +27,11 @@ use std/dctf: dcShortId }.
 use std/dc:
     dcAddOp dcBitAndOp dcBitNotOp dcBitOrOp dcBitXorOp dcByteLenOp
     dcClzOp dcCtzOp dcDcFromU128Op dcDcsFromSOp dcDivOp
-    dcEnclosingRoutine dcEqOp dcGeOp dcGtOp dcLeOp dcLogicalAndOp
+    dcEnclosingRoutine dcEqOp dcErrorDivisionByZero
+    dcErrorInvalidEncoding dcErrorOutOfBounds dcErrorOutsideDcRange
+    dcErrorOutsideFormatRange dcErrorOutsideShortDcRange
+    dcErrorOutsideUnicodeRange dcErrorOverflow dcErrorParseFailure
+    dcErrorUnexpectedNone dcGeOp dcGtOp dcLeOp dcLogicalAndOp
     dcLogicalNotOp dcLogicalOrOp dcLtOp dcMakeRatOp dcMulOp dcNeOp
     dcNegOp dcOptionIsNoneOp dcOptionIsSomeOp dcOptionOkOrOp
     dcPopcntOp dcRemOp dcRequestHostCapabilityOp dcResultIsErrOp
@@ -151,6 +155,7 @@ pub struct srFieldInit: s/name srExpr/val srSpan/span.
 : @dc l8590017430
 pub struct srMatchArm:
     s/variant.
+    option/dc/variantDc.
     option/srParam/binding.
     srExpr/body.
     l/srComment/commentsBefore.
@@ -542,13 +547,59 @@ pub v/srExpr/mkBaseExpr u8/kind srSpan/span
         span: /span
     }.
 
+: Maps a StageR `error:<tag>` keyword to its canonical error `dc`.
+pub v/option/dc/srErrorKeywordToDc s/kw
+    if eq /kw "overflow" } return option/dc:some /dcErrorOverflow.
+    if eq /kw "divisionByZero"
+        return option/dc:some /dcErrorDivisionByZero.
+    if eq /kw "outOfBounds"
+        return option/dc:some /dcErrorOutOfBounds.
+    if eq /kw "frozenBuffer" } return option/dc:some dc:l8589980739.
+    if eq /kw "invalidEncoding"
+        return option/dc:some /dcErrorInvalidEncoding.
+    if eq /kw "numberOutsideDcRange"
+        return option/dc:some /dcErrorOutsideDcRange.
+    if eq /kw "parseFailure"
+        return option/dc:some /dcErrorParseFailure.
+    if eq /kw "unexpectedNone"
+        return option/dc:some /dcErrorUnexpectedNone.
+    if eq /kw "numberOutsideShortDcRange"
+        return option/dc:some /dcErrorOutsideShortDcRange.
+    if eq /kw "numberOutsideFormatRange"
+        return option/dc:some /dcErrorOutsideFormatRange.
+    if eq /kw "numberOutsideUnicodeRange"
+        return option/dc:some /dcErrorOutsideUnicodeRange.
+    option/dc:none.
+
+: Maps a canonical StageR error `dc` back to its `error:<tag>`
+: keyword.
+pub v/option/s/srErrorDcToKeyword dc/d
+    if eq /d /dcErrorOverflow } return option/s:some "overflow".
+    if eq /d /dcErrorDivisionByZero
+        return option/s:some "divisionByZero".
+    if eq /d /dcErrorOutOfBounds } return option/s:some "outOfBounds".
+    if eq /d dc:l8589980739 } return option/s:some "frozenBuffer".
+    if eq /d /dcErrorInvalidEncoding
+        return option/s:some "invalidEncoding".
+    if eq /d /dcErrorOutsideDcRange
+        return option/s:some "numberOutsideDcRange".
+    if eq /d /dcErrorParseFailure
+        return option/s:some "parseFailure".
+    if eq /d /dcErrorUnexpectedNone
+        return option/s:some "unexpectedNone".
+    if eq /d /dcErrorOutsideShortDcRange
+        return option/s:some "numberOutsideShortDcRange".
+    if eq /d /dcErrorOutsideFormatRange
+        return option/s:some "numberOutsideFormatRange".
+    if eq /d /dcErrorOutsideUnicodeRange
+        return option/s:some "numberOutsideUnicodeRange".
+    option/s:none.
+
 : Returns `true` iff `kw` is one of the 11 valid StageR `error:<tag>`
 : keywords.
 : @dc l8590017726
 pub v/b/isValidSrErrorKeyword s/kw
-    foreach s/k: /allSrErrorKeywords
-        if eq /k /kw } return true.
-    false.
+    isSome srErrorKeywordToDc /kw.
 
 : Returns `true` iff `c` is `Dc 2242` (`EnclosingRoutine`) or legacy
 : `Dc 599`.
