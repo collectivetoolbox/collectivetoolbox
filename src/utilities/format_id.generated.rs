@@ -1433,6 +1433,20 @@ pub enum FormatId {
     DcMixed3,
     /// Collective Toolbox Node Bundle, version 4 (Short 924, Category: document)
     CtbNodeBundle4,
+    /// EM3 (Strict profile) (Short 925, Category: document)
+    Em3Strict,
+    /// EM3 (Flexible profile) (Short 926, Category: document)
+    Em3Flexible,
+    /// EM3 (Literate profile) (Short 927, Category: document)
+    Em3Literate,
+    /// EM3 (Shell profile) (Short 928, Category: document)
+    Em3Shell,
+    /// EM3 (Template profile) (Short 929, Category: document)
+    Em3Template,
+    /// EM3 (Speakable profile) (Short 930, Category: document)
+    Em3Speakable,
+    /// EM3 (SpeakableOnly profile) (Short 931, Category: document)
+    Em3SpeakableOnly,
     /// ASCII text, Latin letters subset (Short 1168, Category: encoding)
     AsciiLatin,
     /// Boolean truth value (Short 1424, Category: semantic)
@@ -1451,6 +1465,8 @@ pub enum FormatId {
     BundleStage1ForWasm,
     /// Bundle StageR bootstrap Dcs (Short 1684, Category: transformation)
     BundleStageRBootstrap,
+    /// EM3 Dcs to StageR 3 Dcs (Short 1685, Category: transformation)
+    Em3ToStageR3,
     /// Collective Toolbox csc journal, version 6 (Short 1936, Category: database)
     CscJournal6,
     /// Collective Toolbox csc archive, version 3 (Short 1937, Category: database)
@@ -1754,7 +1770,14 @@ impl FormatId {
             | Self::EdfEditableDcList
             | Self::CtbNodeBundle3
             | Self::DcMixed3
-            | Self::CtbNodeBundle4 => FormatCategory::Document,
+            | Self::CtbNodeBundle4
+            | Self::Em3Strict
+            | Self::Em3Flexible
+            | Self::Em3Literate
+            | Self::Em3Shell
+            | Self::Em3Template
+            | Self::Em3Speakable
+            | Self::Em3SpeakableOnly => FormatCategory::Document,
             Self::Second
             | Self::Nanosecond => FormatCategory::Duration,
             Self::Utf8
@@ -2129,7 +2152,8 @@ impl FormatId {
             | Self::StageR3ToStageL3
             | Self::DcStringToStageR3
             | Self::BundleStage1ForWasm
-            | Self::BundleStageRBootstrap => FormatCategory::Transformation,
+            | Self::BundleStageRBootstrap
+            | Self::Em3ToStageR3 => FormatCategory::Transformation,
             Self::DcBasenb
             | Self::DcBasenbFragment
             | Self::Csur
@@ -2834,6 +2858,13 @@ impl FormatId {
             "ctbnodebundle3" | "ctb_node_bundle3" | "ctbnbdl3" => Some(Self::CtbNodeBundle3),
             "dcmixed3" | "dc_mixed3" | "dcmm3" => Some(Self::DcMixed3),
             "ctbnodebundle4" | "ctb_node_bundle4" | "ctbnbdl4" => Some(Self::CtbNodeBundle4),
+            "em3strict" | "em3_strict" => Some(Self::Em3Strict),
+            "em3flexible" | "em3_flexible" => Some(Self::Em3Flexible),
+            "em3literate" | "em3_literate" => Some(Self::Em3Literate),
+            "em3shell" | "em3_shell" => Some(Self::Em3Shell),
+            "em3template" | "em3_template" => Some(Self::Em3Template),
+            "em3speakable" | "em3_speakable" => Some(Self::Em3Speakable),
+            "em3speakableonly" | "em3_speakable_only" => Some(Self::Em3SpeakableOnly),
             "asciilatin" | "ascii_latin" => Some(Self::AsciiLatin),
             "boolean" => Some(Self::Boolean),
             "void" => Some(Self::Void),
@@ -2843,6 +2874,7 @@ impl FormatId {
             "dcstringtostager3" | "dc_string_to_stage_r3" | "dc_string_to_stager3" => Some(Self::DcStringToStageR3),
             "bundlestage1forwasm" | "bundle_stage1_for_wasm" => Some(Self::BundleStage1ForWasm),
             "bundlestagerbootstrap" | "bundle_stage_rbootstrap" | "bundle_stager_bootstrap" => Some(Self::BundleStageRBootstrap),
+            "em3tostager3" | "em3_to_stage_r3" | "em3_to_stager3" => Some(Self::Em3ToStageR3),
             "cscjournal6" | "csc_journal6" => Some(Self::CscJournal6),
             "cscarchive3" | "csc_archive3" => Some(Self::CscArchive3),
             _ => None,
@@ -3529,6 +3561,13 @@ impl FormatId {
             Self::CtbNodeBundle3 => "CtbNodeBundle3",
             Self::DcMixed3 => "DcMixed3",
             Self::CtbNodeBundle4 => "CtbNodeBundle4",
+            Self::Em3Strict => "Em3Strict",
+            Self::Em3Flexible => "Em3Flexible",
+            Self::Em3Literate => "Em3Literate",
+            Self::Em3Shell => "Em3Shell",
+            Self::Em3Template => "Em3Template",
+            Self::Em3Speakable => "Em3Speakable",
+            Self::Em3SpeakableOnly => "Em3SpeakableOnly",
             Self::AsciiLatin => "AsciiLatin",
             Self::Boolean => "Boolean",
             Self::Void => "Void",
@@ -3538,6 +3577,7 @@ impl FormatId {
             Self::DcStringToStageR3 => "DcStringToStageR3",
             Self::BundleStage1ForWasm => "BundleStage1ForWasm",
             Self::BundleStageRBootstrap => "BundleStageRBootstrap",
+            Self::Em3ToStageR3 => "Em3ToStageR3",
             Self::CscJournal6 => "CscJournal6",
             Self::CscArchive3 => "CscArchive3",
         }
@@ -3760,6 +3800,13 @@ impl FormatId {
             Self::CtbNodeBundle3 => &[Self::CtbNodeBundle],
             Self::DcMixed3 => &[Self::DcMixed],
             Self::CtbNodeBundle4 => &[Self::CtbNodeBundle],
+            Self::Em3Strict => &[Self::Em3],
+            Self::Em3Flexible => &[Self::Em3],
+            Self::Em3Literate => &[Self::Em3],
+            Self::Em3Shell => &[Self::Em3],
+            Self::Em3Template => &[Self::Em3],
+            Self::Em3Speakable => &[Self::Em3],
+            Self::Em3SpeakableOnly => &[Self::Em3],
             Self::AsciiLatin => &[Self::Ascii, Self::Utf8],
             Self::CscJournal6 => &[Self::CscJournal],
             Self::CscArchive3 => &[Self::CscArchive],
@@ -4447,6 +4494,13 @@ impl FormatId {
             Self::CtbNodeBundle3 => "f922",
             Self::DcMixed3 => "f923",
             Self::CtbNodeBundle4 => "f924",
+            Self::Em3Strict => "f925",
+            Self::Em3Flexible => "f926",
+            Self::Em3Literate => "f927",
+            Self::Em3Shell => "f928",
+            Self::Em3Template => "f929",
+            Self::Em3Speakable => "f930",
+            Self::Em3SpeakableOnly => "f931",
             Self::AsciiLatin => "f1168",
             Self::Boolean => "f1424",
             Self::Void => "f1425",
@@ -4456,6 +4510,7 @@ impl FormatId {
             Self::DcStringToStageR3 => "f1682",
             Self::BundleStage1ForWasm => "f1683",
             Self::BundleStageRBootstrap => "f1684",
+            Self::Em3ToStageR3 => "f1685",
             Self::CscJournal6 => "f1936",
             Self::CscArchive3 => "f1937",
         }
@@ -5142,6 +5197,13 @@ impl FormatId {
             "f922" => Some(Self::CtbNodeBundle3),
             "f923" => Some(Self::DcMixed3),
             "f924" => Some(Self::CtbNodeBundle4),
+            "f925" => Some(Self::Em3Strict),
+            "f926" => Some(Self::Em3Flexible),
+            "f927" => Some(Self::Em3Literate),
+            "f928" => Some(Self::Em3Shell),
+            "f929" => Some(Self::Em3Template),
+            "f930" => Some(Self::Em3Speakable),
+            "f931" => Some(Self::Em3SpeakableOnly),
             "f1168" => Some(Self::AsciiLatin),
             "f1424" => Some(Self::Boolean),
             "f1425" => Some(Self::Void),
@@ -5151,6 +5213,7 @@ impl FormatId {
             "f1682" => Some(Self::DcStringToStageR3),
             "f1683" => Some(Self::BundleStage1ForWasm),
             "f1684" => Some(Self::BundleStageRBootstrap),
+            "f1685" => Some(Self::Em3ToStageR3),
             "f1936" => Some(Self::CscJournal6),
             "f1937" => Some(Self::CscArchive3),
             _ => None,
@@ -5837,6 +5900,13 @@ impl FormatId {
             Self::CtbNodeBundle3 => Some(2229146_u128),
             Self::DcMixed3 => Some(2229147_u128),
             Self::CtbNodeBundle4 => Some(2229148_u128),
+            Self::Em3Strict => Some(2229149_u128),
+            Self::Em3Flexible => Some(2229150_u128),
+            Self::Em3Literate => Some(2229151_u128),
+            Self::Em3Shell => Some(2229152_u128),
+            Self::Em3Template => Some(2229153_u128),
+            Self::Em3Speakable => Some(2229154_u128),
+            Self::Em3SpeakableOnly => Some(2229155_u128),
             Self::AsciiLatin => Some(2229392_u128),
             Self::Boolean => Some(2229648_u128),
             Self::Void => Some(2229649_u128),
@@ -5846,6 +5916,7 @@ impl FormatId {
             Self::DcStringToStageR3 => Some(2229906_u128),
             Self::BundleStage1ForWasm => Some(2229907_u128),
             Self::BundleStageRBootstrap => Some(2229908_u128),
+            Self::Em3ToStageR3 => Some(2229909_u128),
             Self::CscJournal6 => Some(2230160_u128),
             Self::CscArchive3 => Some(2230161_u128),
         }
@@ -6544,6 +6615,13 @@ impl FormatId {
             2229146_u128 => Some(Self::CtbNodeBundle3),
             2229147_u128 => Some(Self::DcMixed3),
             2229148_u128 => Some(Self::CtbNodeBundle4),
+            2229149_u128 => Some(Self::Em3Strict),
+            2229150_u128 => Some(Self::Em3Flexible),
+            2229151_u128 => Some(Self::Em3Literate),
+            2229152_u128 => Some(Self::Em3Shell),
+            2229153_u128 => Some(Self::Em3Template),
+            2229154_u128 => Some(Self::Em3Speakable),
+            2229155_u128 => Some(Self::Em3SpeakableOnly),
             2229392_u128 => Some(Self::AsciiLatin),
             2229648_u128 => Some(Self::Boolean),
             2229649_u128 => Some(Self::Void),
@@ -6553,6 +6631,7 @@ impl FormatId {
             2229906_u128 => Some(Self::DcStringToStageR3),
             2229907_u128 => Some(Self::BundleStage1ForWasm),
             2229908_u128 => Some(Self::BundleStageRBootstrap),
+            2229909_u128 => Some(Self::Em3ToStageR3),
             2230160_u128 => Some(Self::CscJournal6),
             2230161_u128 => Some(Self::CscArchive3),
             _ => None,
@@ -7912,6 +7991,20 @@ pub const DC_CTB_NODE_BUNDLE3: DcChar = DcChar::from_format(922);
 pub const DC_DC_MIXED3: DcChar = DcChar::from_format(923);
 /// DcChar constant for Format `CtbNodeBundle4` (Short f924, Category: document): Collective Toolbox Node Bundle, version 4
 pub const DC_CTB_NODE_BUNDLE4: DcChar = DcChar::from_format(924);
+/// DcChar constant for Format `Em3Strict` (Short f925, Category: document): EM3 (Strict profile)
+pub const DC_EM3_STRICT: DcChar = DcChar::from_format(925);
+/// DcChar constant for Format `Em3Flexible` (Short f926, Category: document): EM3 (Flexible profile)
+pub const DC_EM3_FLEXIBLE: DcChar = DcChar::from_format(926);
+/// DcChar constant for Format `Em3Literate` (Short f927, Category: document): EM3 (Literate profile)
+pub const DC_EM3_LITERATE: DcChar = DcChar::from_format(927);
+/// DcChar constant for Format `Em3Shell` (Short f928, Category: document): EM3 (Shell profile)
+pub const DC_EM3_SHELL: DcChar = DcChar::from_format(928);
+/// DcChar constant for Format `Em3Template` (Short f929, Category: document): EM3 (Template profile)
+pub const DC_EM3_TEMPLATE: DcChar = DcChar::from_format(929);
+/// DcChar constant for Format `Em3Speakable` (Short f930, Category: document): EM3 (Speakable profile)
+pub const DC_EM3_SPEAKABLE: DcChar = DcChar::from_format(930);
+/// DcChar constant for Format `Em3SpeakableOnly` (Short f931, Category: document): EM3 (SpeakableOnly profile)
+pub const DC_EM3_SPEAKABLE_ONLY: DcChar = DcChar::from_format(931);
 /// DcChar constant for Format `AsciiLatin` (Short f1168, Category: encoding): ASCII text, Latin letters subset
 pub const DC_ASCII_LATIN: DcChar = DcChar::from_format(1168);
 /// DcChar constant for Format `Boolean` (Short f1424, Category: semantic): Boolean truth value
@@ -7930,6 +8023,8 @@ pub const DC_DC_STRING_TO_STAGE_R3: DcChar = DcChar::from_format(1682);
 pub const DC_BUNDLE_STAGE1_FOR_WASM: DcChar = DcChar::from_format(1683);
 /// DcChar constant for Format `BundleStageRBootstrap` (Short f1684, Category: transformation): Bundle StageR bootstrap Dcs
 pub const DC_BUNDLE_STAGE_RBOOTSTRAP: DcChar = DcChar::from_format(1684);
+/// DcChar constant for Format `Em3ToStageR3` (Short f1685, Category: transformation): EM3 Dcs to StageR 3 Dcs
+pub const DC_EM3_TO_STAGE_R3: DcChar = DcChar::from_format(1685);
 /// DcChar constant for Format `CscJournal6` (Short f1936, Category: database): Collective Toolbox csc journal, version 6
 pub const DC_CSC_JOURNAL6: DcChar = DcChar::from_format(1936);
 /// DcChar constant for Format `CscArchive3` (Short f1937, Category: database): Collective Toolbox csc archive, version 3

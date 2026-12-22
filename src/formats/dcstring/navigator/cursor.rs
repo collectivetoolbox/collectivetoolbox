@@ -518,7 +518,11 @@ impl<'a> DcDocumentNavigator<'a> {
                     Some(stub.head_dc),
                     resolver,
                 ) {
-                    self.apply_header_pin_candidate(cand, policy)?;
+                    self.apply_header_pin_candidate(
+                        cand,
+                        policy,
+                        Some(resolver),
+                    )?;
                 } else if self.pin_provenance
                     == DcPinProvenance::UnpinnedLegacyFallback
                 {
@@ -535,7 +539,7 @@ impl<'a> DcDocumentNavigator<'a> {
                 Some(stub.head_dc),
                 resolver,
             ) {
-                self.apply_header_pin_candidate(cand, policy)?;
+                self.apply_header_pin_candidate(cand, policy, Some(resolver))?;
             }
         }
         if let NavBackend::SeekableFile {

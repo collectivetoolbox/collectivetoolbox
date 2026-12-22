@@ -3074,6 +3074,42 @@ pub dcVal/fmtDcMixed3 structNew dcVal: u64:2229147 u64:0 }.
 : @dc l8590065144
 pub dcVal/fmtCtbNodeBundle4 structNew dcVal: u64:2229148 u64:0 }.
 
+: Canonical single-spelling subset profile of EM3 (@EM3Syntax(Strict
+: 3.0)), serving as the Tier 1 bootstrap input profile and target of
+: formatTokensStrict. (Dc f925).
+: @dc l8590072755
+pub dcVal/fmtEm3Strict structNew dcVal: u64:2229149 u64:0 }.
+
+: General multi-paradigm code-first profile of EM3
+: (@EM3Syntax(Flexible 3.0)). (Dc f926).
+: @dc l8590072756
+pub dcVal/fmtEm3Flexible structNew dcVal: u64:2229150 u64:0 }.
+
+: Literate prose-first profile of EM3 (@EM3Syntax(Literate 3.0)),
+: starting in block-comment depth 1. (Dc f927).
+: @dc l8590072757
+pub dcVal/fmtEm3Literate structNew dcVal: u64:2229151 u64:0 }.
+
+: Shell bareword-command profile of EM3 (@EM3Syntax(Shell 3.0)). (Dc
+: f928).
+: @dc l8590072758
+pub dcVal/fmtEm3Shell structNew dcVal: u64:2229152 u64:0 }.
+
+: Template literal-output profile of EM3 (@EM3Syntax(Template 3.0)).
+: (Dc f929).
+: @dc l8590072759
+pub dcVal/fmtEm3Template structNew dcVal: u64:2229153 u64:0 }.
+
+: Non-restrictive Speakable Mode profile of EM3 (@EM3Syntax(Speakable
+: 3.0)). (Dc f930).
+: @dc l8590072760
+pub dcVal/fmtEm3Speakable structNew dcVal: u64:2229154 u64:0 }.
+
+: Punctuation-free spoken profile of EM3 (@EM3Syntax(SpeakableOnly
+: 3.0)). (Dc f931).
+: @dc l8590072761
+pub dcVal/fmtEm3SpeakableOnly structNew dcVal: u64:2229155 u64:0 }.
+
 : Legacy text encoding entry (format code asciilatin, *.txt) listed in
 : Ember 1.0.51 (2015). Only an empty converter stub
 : (convert_asciilatin_to_dc) and no mapping rows in edf.sqlite
@@ -3122,6 +3158,11 @@ pub dcVal/fmtBundleStage1ForWasm structNew dcVal: u64:2229907 u64:0 }.
 : @dc l8590044079
 pub dcVal/fmtBundleStageRBootstrap
     structNew dcVal: u64:2229908 u64:0 }.
+
+: Lowers an EM3 Token-Dc module (Dc 2243..Dc 2244) into an equivalent
+: StageR 3 Token-Dc module (Dc 2221..Dc 2222). (Dc f1685).
+: @dc l8590072762
+pub dcVal/fmtEm3ToStageR3 structNew dcVal: u64:2229909 u64:0 }.
 
 : DcMixed3 document prepended with CTBCSCJ\06. Removing those eight
 : leading bytes yields a valid DcMixed3 document (magic 44 63 4D 4D 00

@@ -150,6 +150,7 @@ impl<'a> DcDocumentNavigator<'a> {
         offset: u64,
         node_id: u128,
         policy: &DcProjectionPolicy,
+        caller_resolver: Option<&dyn SyntaxRuleResolver>,
     ) -> Result<()> {
         if let Some(block_desc) =
             ctb_formats_dcdata::global_graph_layout::unsupported_graph_block_description(node_id)
@@ -179,9 +180,14 @@ impl<'a> DcDocumentNavigator<'a> {
             );
         }
         self.document_most_recent_node_id = Some(node_id);
-        match ctb_formats_dcdata::syntax::syntax_resolver_at_most_recent(
-            node_id,
-        ) {
+        let resolved = if let Some(base_res) = caller_resolver
+            && base_res.seed_graph().is_some()
+        {
+            super::eval::resolve_pinned_syntax_resolver(base_res, node_id)
+        } else {
+            ctb_formats_dcdata::syntax::syntax_resolver_at_most_recent(node_id)
+        };
+        match resolved {
             Ok(resolver) => {
                 self.pinned_resolver = Some(resolver);
                 self.pin_provenance = DcPinProvenance::ExplicitPin;
@@ -636,6 +642,7 @@ impl<'a> DcDocumentNavigator<'a> {
         &mut self,
         candidate: HeaderPinCandidate,
         policy: &DcProjectionPolicy,
+        caller_resolver: Option<&dyn SyntaxRuleResolver>,
     ) -> Result<()> {
         if let Some(reason) = candidate.malformed_reason {
             self.pinned_resolver = None;
@@ -698,21 +705,27 @@ impl<'a> DcDocumentNavigator<'a> {
                     ),
                 );
             }
-            if candidate.arg_dc.is_some()
-                && let Err(err) =
+            if candidate.arg_dc.is_some() {
+                let glob_res = if let Some(base_res) = caller_resolver
+                    && base_res.seed_graph().is_some()
+                {
+                    super::eval::resolve_pinned_syntax_resolver(base_res, g_id)
+                } else {
                     ctb_formats_dcdata::syntax::syntax_resolver_at_most_recent(
                         g_id,
                     )
-            {
-                self.pinned_resolver = None;
-                return self.pin_syntax_issue(
-                    policy,
-                    candidate.tag_offset,
-                    format!(
-                        "Failed to resolve global-graph snapshot pin l{g_id} at offset {}: {err}",
-                        candidate.tag_offset
-                    ),
-                );
+                };
+                if let Err(err) = glob_res {
+                    self.pinned_resolver = None;
+                    return self.pin_syntax_issue(
+                        policy,
+                        candidate.tag_offset,
+                        format!(
+                            "Failed to resolve global-graph snapshot pin l{g_id} at offset {}: {err}",
+                            candidate.tag_offset
+                        ),
+                    );
+                }
             }
         }
         if let Some(eff_dc) = candidate.arg_dc.or(candidate.global_dc) {
@@ -720,7 +733,11 @@ impl<'a> DcDocumentNavigator<'a> {
                 candidate.tag_offset,
                 eff_dc.to_u128(),
                 policy,
+                caller_resolver,
             );
+        }
+        if candidate.unknown_clause_dc.is_some() {
+            return Ok(());
         }
         self.pin_syntax_issue(
             policy,
@@ -962,7 +979,11 @@ impl<'a> DcDocumentNavigator<'a> {
             }
         }
         if let Some(candidate) = self.root_header_pin_candidate {
-            self.apply_header_pin_candidate(candidate, policy)?;
+            self.apply_header_pin_candidate(
+                candidate,
+                policy,
+                caller_resolver,
+            )?;
         } else if self.pin_provenance == DcPinProvenance::UnpinnedLegacyFallback
         {
             self.apply_unpinned_fallback_policy(self.cursor, policy)?;
@@ -1154,6 +1175,7 @@ mod tests {
                     malformed_reason: None,
                 },
                 &policy,
+                None,
             );
             if policy.syntax_error == DiagnosticAction::Error {
                 assert!(result.is_err());

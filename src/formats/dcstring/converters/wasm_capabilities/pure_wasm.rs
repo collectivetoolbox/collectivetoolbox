@@ -571,8 +571,9 @@ fn eval_execute_pure_wasm_with_decoded_input(
     {
         charge_cached_pure_wasm_result(shared_quota.as_ref(), &cached)?;
         let out_mstr = DcMstring::from_slice(&cached.output_bytes)?;
+        let out_dc_str = out_mstr.to_dc_string()?;
         let mut quoted = DcMstring::new();
-        crate::DcMixedEncode::encode_dc_mixed(&out_mstr, &mut quoted)?;
+        crate::DcMixedEncode::encode_dc_mixed(&out_dc_str, &mut quoted)?;
         return Ok(quoted);
     }
 
@@ -647,8 +648,9 @@ fn eval_execute_pure_wasm_with_decoded_input(
                 }
                 guard.insert(actual_key, cached);
             }
+            let out_dc_str = output_doc.to_dc_string()?;
             let mut quoted = DcMstring::new();
-            crate::DcMixedEncode::encode_dc_mixed(&output_doc, &mut quoted)?;
+            crate::DcMixedEncode::encode_dc_mixed(&out_dc_str, &mut quoted)?;
             Ok(quoted)
         }
         Err(err) => {

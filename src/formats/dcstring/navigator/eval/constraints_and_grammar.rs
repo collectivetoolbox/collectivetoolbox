@@ -308,9 +308,10 @@ impl DcDocumentNavigator<'_> {
                 }
             }
             "string" | "Routine" => {
-                let consumed = self.consumed_tokens_since(term_checkpoint)?;
+                let prefix =
+                    self.consumed_prefix_tokens_since(term_checkpoint, 3)?;
                 if construct_name == "string" {
-                    let Some(&type_dc) = consumed.get(2) else {
+                    let Some(&type_dc) = prefix.get(2) else {
                         return Ok(false);
                     };
                     if !type_dc
@@ -325,7 +326,7 @@ impl DcDocumentNavigator<'_> {
                     return Ok(true);
                 };
                 if construct_name == "Routine"
-                    && consumed.first().is_some_and(|ch| {
+                    && prefix.first().is_some_and(|ch| {
                         ch.fills_role_with(DcRole::BeginRoutine, ctx.resolver)
                     })
                 {
@@ -354,44 +355,65 @@ impl DcDocumentNavigator<'_> {
                     });
                     return Ok(false);
                 };
-                let mut payload_start = 4usize;
-                if consumed.get(1).is_some_and(|ch| {
-                    ch.fills_role_with(DcRole::BeginTypeDef, ctx.resolver)
-                }) {
-                    let mut depth = 0usize;
-                    for (idx, ch) in consumed.iter().enumerate().skip(1) {
-                        if ch
-                            .fills_role_with(DcRole::BeginTypeDef, ctx.resolver)
-                        {
-                            depth = depth.saturating_add(1);
-                        } else if ch
-                            .fills_role_with(DcRole::EndTypeDef, ctx.resolver)
-                        {
-                            depth = depth.saturating_sub(1);
-                            if depth == 0 {
-                                payload_start = idx.saturating_add(1);
-                                break;
+                let decoded_payload: Vec<DcChar> = if !from_spliced
+                    && self.cursor > term_checkpoint.cursor
+                {
+                    let end_cp = self.save_checkpoint();
+                    self.restore_checkpoint(*term_checkpoint);
+                    let decoded_res = self
+                        .decode_literal_from_cursor(&ctx.policy, ctx.resolver);
+                    self.restore_checkpoint(end_cp);
+                    let (_, decoded_mstr) = decoded_res?;
+                    let dc_str = decoded_mstr
+                        .to_dc_string_with_policy_and_resolver(
+                            &ctx.policy,
+                            ctx.resolver,
+                        )?;
+                    dc_str.chars().collect()
+                } else {
+                    let consumed =
+                        self.consumed_tokens_since(term_checkpoint)?;
+                    let mut payload_start = 4usize;
+                    if consumed.get(1).is_some_and(|ch| {
+                        ch.fills_role_with(DcRole::BeginTypeDef, ctx.resolver)
+                    }) {
+                        let mut depth = 0usize;
+                        for (idx, ch) in consumed.iter().enumerate().skip(1) {
+                            if ch.fills_role_with(
+                                DcRole::BeginTypeDef,
+                                ctx.resolver,
+                            ) {
+                                depth = depth.saturating_add(1);
+                            } else if ch.fills_role_with(
+                                DcRole::EndTypeDef,
+                                ctx.resolver,
+                            ) {
+                                depth = depth.saturating_sub(1);
+                                if depth == 0 {
+                                    payload_start = idx.saturating_add(1);
+                                    break;
+                                }
                             }
                         }
                     }
-                }
-                let Some(payload_slice) = consumed
-                    .get(payload_start..consumed.len().saturating_sub(1))
-                else {
-                    return Ok(false);
-                };
-                let mut decoded_payload =
-                    Vec::with_capacity(payload_slice.len());
-                let mut iter = payload_slice.iter().copied();
-                while let Some(ch) = iter.next() {
-                    if ch.fills_role_with(DcRole::Escape, ctx.resolver) {
-                        if let Some(esc) = iter.next() {
-                            decoded_payload.push(esc);
+                    let Some(payload_slice) = consumed
+                        .get(payload_start..consumed.len().saturating_sub(1))
+                    else {
+                        return Ok(false);
+                    };
+                    let mut out = Vec::with_capacity(payload_slice.len());
+                    let mut iter = payload_slice.iter().copied();
+                    while let Some(ch) = iter.next() {
+                        if ch.fills_role_with(DcRole::Escape, ctx.resolver) {
+                            if let Some(esc) = iter.next() {
+                                out.push(esc);
+                            }
+                        } else {
+                            out.push(ch);
                         }
-                    } else {
-                        decoded_payload.push(ch);
                     }
-                }
+                    out
+                };
                 let mut sub_nav =
                     DcDocumentNavigator::from_dc_str(<&DcStr>::from(""));
                 sub_nav.push_spliced_tokens(decoded_payload);

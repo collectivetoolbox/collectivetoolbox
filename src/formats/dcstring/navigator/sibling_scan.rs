@@ -589,7 +589,7 @@ impl<'a> DcDocumentNavigator<'a> {
                     self.active_span.end,
                     resolver,
                 );
-                self.apply_header_pin_candidate(cand, policy)?;
+                self.apply_header_pin_candidate(cand, policy, Some(resolver))?;
             }
         } else if Self::is_most_recent_node_id_tag(first_dc, resolver) {
             let in_header =
@@ -601,7 +601,7 @@ impl<'a> DcDocumentNavigator<'a> {
                 resolver,
             );
             if in_header || !cand.arg_escaped {
-                self.apply_header_pin_candidate(cand, policy)?;
+                self.apply_header_pin_candidate(cand, policy, Some(resolver))?;
             }
         }
 
@@ -735,7 +735,11 @@ impl<'a> DcDocumentNavigator<'a> {
                             Some(first_dc),
                             resolver,
                         ) {
-                            self.apply_header_pin_candidate(cand, policy)?;
+                            self.apply_header_pin_candidate(
+                                cand,
+                                policy,
+                                Some(resolver),
+                            )?;
                         }
                     }
                     if Self::is_document_or_node_scope_opener(
@@ -764,7 +768,11 @@ impl<'a> DcDocumentNavigator<'a> {
                                 Some(first_dc),
                                 resolver,
                             ) {
-                            self.apply_header_pin_candidate(cand, policy)
+                            self.apply_header_pin_candidate(
+                                cand,
+                                policy,
+                                Some(resolver),
+                            )
                         } else if self.pin_provenance
                             == DcPinProvenance::UnpinnedLegacyFallback
                         {

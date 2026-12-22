@@ -334,9 +334,7 @@ impl WasmReplayLog {
 
         let opt_sys_pin =
             if let Some(pin_desc) = self.effective_pin_description() {
-                pin_desc.validate_enforceable(
-                    resolver.and_then(SyntaxRuleResolver::seed_graph),
-                )?;
+                pin_desc.validate_enforceable(None)?;
                 pin_desc
                     .system_block_most_recent_node_id
                     .map(DcChar::to_u128)

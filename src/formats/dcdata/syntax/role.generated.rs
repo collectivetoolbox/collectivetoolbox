@@ -114,7 +114,7 @@ pub enum DcRole {
     BeginIdentifier,
     /// Terminates an identifier begun by 270 unless protected by Dc 255 within its payload. (`271`).
     EndIdentifier,
-    /// Marks the final formal routine parameter (which must have list type l/T) as slurpy in StageR 3, collecting zero or more trailing call arguments into a list. (`274`).
+    /// Marks the final formal routine parameter (which must have list type l/T) as slurpy in StageR 3 and EM3, collecting zero or more trailing call arguments into a list. (`274`).
     ParamSlurpy,
     /// Built-in type identifier: * (Object or any subtype) (`275`).
     TypeAny,
@@ -538,6 +538,40 @@ pub enum DcRole {
     ExecutionSessionInitialInputDocument,
     /// Host capability response Dc mixed-mode document supplied to resume a guest capability yield, framed as a single-level quoted [string]. (`1988`).
     HostCapabilityResponseDocument,
+    /// Hermetically frames an embedded child subdocument (a quoted [string] or authenticated Node [atom_dc]) with optional key-value display options, containing unbalanced inner Dc frames and isolating subdocument capabilities. (`1989`).
+    BeginSubdocumentFrame,
+    /// Terminates a subdocument frame opened by Dc 1989. (`1990`).
+    EndSubdocumentFrame,
+    /// Core built-in diagnostic error variant indicating numeric overflow or shift count reaching or exceeding bit width. (`1991`).
+    ErrorOverflow,
+    /// Core built-in diagnostic error variant indicating division or modulo by a zero divisor. (`1992`).
+    ErrorDivisionByZero,
+    /// Core built-in diagnostic error variant indicating an uneven exact integer division or non-integral rational-to-integer conversion. (`1993`).
+    ErrorInexact,
+    /// Core built-in diagnostic error variant indicating an out-of-range sequence index, missing map key, invalid slice bounds, or destructuring length mismatch. (`1994`).
+    ErrorOutOfBounds,
+    /// Core built-in diagnostic error variant indicating unwrapping an absent option value via ? in a result-returning routine without index provenance. (`1995`).
+    ErrorUnexpectedNone,
+    /// Core built-in diagnostic error variant indicating an out-of-domain mathematical argument (such as a negative integer exponent). (`1996`).
+    ErrorInvalidDomain,
+    /// Core built-in diagnostic error variant indicating malformed DcTF or DcMM byte encoding. (`1997`).
+    ErrorInvalidEncoding,
+    /// Core built-in diagnostic error variant indicating syntactically invalid textual or shorthand conversion input. (`1998`).
+    ErrorParseFailure,
+    /// Core built-in diagnostic error variant indicating an integer outside the 128-bit Document Character range (0..=2^128-1). (`1999`).
+    ErrorOutsideDcRange,
+    /// Core built-in diagnostic error variant indicating a number outside the Short Document Character range (0..=1114111). (`2000`).
+    ErrorOutsideShortDcRange,
+    /// Core built-in diagnostic error variant indicating a number outside the Format Dc range (0..=1114111). (`2001`).
+    ErrorOutsideFormatRange,
+    /// Core built-in diagnostic error variant indicating a code point outside the Unicode scalar range (0..=0x10FFFF). (`2002`).
+    ErrorOutsideUnicodeRange,
+    /// Core built-in diagnostic error variant indicating that a requested host operation capability was denied without mocking. (`2003`).
+    ErrorCapabilityDenied,
+    /// Typed capability request verb and capability-domain identifier for cross-job synchronization operations (impure with sync). (`2004`).
+    HostSyncOperation,
+    /// Typed capability request verb and capability-domain identifier for live graph persistence or unpinned live-HEAD operations (impure with graph). (`2005`).
+    HostLiveGraphOperation,
     /// Begins a tokenized module containing an optional namespace declaration, zero or more use imports, and zero or more top-level items. (`2192`).
     BeginModule,
     /// Terminates a module begun by Dc 2192. (`2193`).
@@ -624,7 +658,7 @@ pub enum DcRole {
     EnumVariantValue,
     /// Constructs the absent none variant of option/T for the specified payload type T. (`2234`).
     OptionNoneValue,
-    /// Constructs the present some variant of option/T for the specified payload type T and payload expression. (`2235`).
+    /// Constructs the present some variant of option/T with its payload type T (mandatory in StageR 3; Dc 316 permitted only in EM3 when deduced from the payload expression) and payload expression. (`2235`).
     OptionSomeValue,
     /// Constructs the success ok variant of result/T for the specified success type T and payload expression. (`2236`).
     ResultOkValue,
@@ -638,8 +672,156 @@ pub enum DcRole {
     BeginRoutine,
     /// Terminates a routine value begun by Dc 2240. (`2241`).
     EndRoutine,
-    /// Refers to the innermost enclosing routine (Dc 2203..Dc 2204 or Dc 2240..Dc 2241) as the target of a recursive Dc 2211..Dc 2212 routine call. (`2242`).
+    /// Refers to the innermost enclosing routine (Dc 2203..Dc 2204, Dc 2240..Dc 2241, Dc 2252..Dc 2253, or Dc 2254..Dc 2255) as the target of a recursive routine call. (`2242`).
     EnclosingRoutine,
+    /// Begins a tokenized EM3 module/document containing an optional syntax profile header, optional whole-file CLI routine signature, optional namespace declaration, and zero or more imports, declarations, test blocks, or statements. (`2243`).
+    BeginEm3Module,
+    /// Terminates an EM3 module begun by Dc 2243. (`2244`).
+    EndEm3Module,
+    /// Declares whether a line-1 interpreter shebang was present, the @EM3Syntax surface profile format, major and minor version integers, and trailing locale or syntax modifier formats. (`2245`).
+    Em3SyntaxHeader,
+    /// Preserves an inner whole-file documentation block (//!) in source order for lossless round-tripping and Dc 573 Description metadata extraction. (`2246`).
+    InnerDocComment,
+    /// Imports a target module's whole-file routine as a callable verb with an optional local alias without executing the target module at import time. (`2247`).
+    UseModuleImport,
+    /// Begins a hermetic, fault-allowed EM3 test [label] { ... } block preserved in graph storage and stripped from production executables. (`2248`).
+    BeginModuleTestBlock,
+    /// Terminates a module test block begun by Dc 2248. (`2249`).
+    EndModuleTestBlock,
+    /// Declares the whole-file routine's formal parameters (with optional final Dc 274 slurpy parameter), return type, and effect or guarantee modifier clauses. (`2250`).
+    BeginEm3FileSig,
+    /// Terminates a whole-file signature begun by Dc 2250. (`2251`).
+    EndEm3FileSig,
+    /// Declares a named EM3 routine with export visibility boolean, optional assigned graph Dc identity, name, generic type parameters, sigiled formal parameters, return type, modifier clauses, optional inline test block, and body expression. (`2252`).
+    BeginEm3RoutineDecl,
+    /// Terminates an EM3 routine declaration begun by Dc 2252. (`2253`).
+    EndEm3RoutineDecl,
+    /// Defines an anonymous EM3 routine value used both for snapshot arrow closures (=>) and for content-addressed graph routine decompositions. (`2254`).
+    BeginEm3Routine,
+    /// Terminates an EM3 routine value begun by Dc 2254. (`2255`).
+    EndEm3Routine,
+    /// Declares one formal EM3 routine or closure parameter with its noun-sigil mode, static type, identifier, and optional default value expression. (`2256`).
+    Em3RoutineParam,
+    /// Marks an associated routine in an impl or class block as static (taking no receiver). (`2257`).
+    RoutineModStatic,
+    /// Marks an impl or class method as mut fn (taking an explicit Self &mut this receiver). (`2258`).
+    RoutineModMut,
+    /// Declares the checked error type thrown by an EM3 routine or function type (throws E). (`2259`).
+    RoutineThrowsClause,
+    /// Declares the explicit set of host capability domains an EM3 routine or function type may request (impure with ...). (`2260`).
+    BeginCapabilitySet,
+    /// Terminates a capability set begun by Dc 2260. (`2261`).
+    EndCapabilitySet,
+    /// Declares static zero-heap-allocation enforcement (noalloc) on an EM3 routine or function type. (`2262`).
+    RoutineModNoalloc,
+    /// Declares statically bounded O(1) call-stack depth enforcement (conststack) on an EM3 routine or function type. (`2263`).
+    RoutineModConststack,
+    /// Declares statically proven termination (halts) on an EM3 routine or function type. (`2264`).
+    RoutineModHalts,
+    /// Declares one formal generic type parameter with its identifier and optional trait or ownership bound expression. (`2265`).
+    GenericTypeParam,
+    /// Declares a nominal EM3 value/CoW struct with export visibility boolean, optional assigned graph Dc identity, name, generic type parameters, and zero or more named field declarations. (`2266`).
+    BeginEm3StructDecl,
+    /// Terminates an EM3 struct declaration begun by Dc 2266. (`2267`).
+    EndEm3StructDecl,
+    /// Declares one named field of a Dc 2266 struct with an optional persistent System-block graph Dc identity (assigned when public), static type, local identifier, and optional default value expression. (`2268`).
+    Em3StructFieldDecl,
+    /// Declares a closed nominal tagged-union EM3 enum with export visibility boolean, enum-level indirect recursion boolean, optional assigned graph Dc identity, name, generic type parameters, and zero or more variant declarations. (`2269`).
+    BeginEm3EnumDecl,
+    /// Terminates an EM3 enum declaration begun by Dc 2269. (`2270`).
+    EndEm3EnumDecl,
+    /// Declares one variant of a Dc 2269 enum with variant-level indirect recursion boolean, optional persistent System-block graph Dc identity (assigned when public), local identifier, and zero or more positional payload types. (`2271`).
+    BeginEm3EnumVariantDecl,
+    /// Terminates an EM3 enum variant declaration begun by Dc 2271. (`2272`).
+    EndEm3EnumVariantDecl,
+    /// Declares an EM3 brand (isOpaque = false) or module-opaque type (isOpaque = true) with export visibility boolean, optional assigned graph Dc identity, name, generic parameters, underlying representation type, derived trait/operator list, and optional where refinement expression. (`2273`).
+    BeginEm3NominalDecl,
+    /// Terminates an EM3 nominal wrapper declaration begun by Dc 2273. (`2274`).
+    EndEm3NominalDecl,
+    /// Declares a transparent structural type alias erased at compile time with export visibility boolean, optional assigned graph Dc identity, name, generic parameters, and target type expression. (`2275`).
+    BeginTypeAliasDecl,
+    /// Terminates a type alias declaration begun by Dc 2275. (`2276`).
+    EndTypeAliasDecl,
+    /// Implements inherent methods (trait = absent) or a trait (such as Drop, Eq, or Ord) for a target EM3 type. (`2277`).
+    BeginImplBlock,
+    /// Terminates an impl block begun by Dc 2277. (`2278`).
+    EndImplBlock,
+    /// Declares a compile-time-evaluated constant (const or shadowing reconst) with export visibility boolean, explicit-shadow boolean, optional assigned graph Dc identity, optional static type, identifier, and pure halting initializer. (`2279`).
+    DeclareEm3Const,
+    /// Forces compile-time evaluation of a pure, infallible, halting sub-expression (const { ... }). (`2280`).
+    ConstEvalBlock,
+    /// Declares a runtime-immutable local binding (immu, shadowing reimmu, or immu _ = expr discard using Dc 600) with explicit-shadow boolean, noun-sigil mode, optional static type, binder, and initializer. (`2281`).
+    DeclareEm3Immu,
+    /// Declares a mutable or scoped-borrow local binding (let or shadowing relet) with explicit-shadow boolean, noun-sigil mode, optional static type, identifier, and optional initializer. (`2282`).
+    DeclareEm3Let,
+    /// Declares a multi-slot destructuring binding (immu or let ... from / from?) with mutability boolean, explicit-shadow boolean, bounds-checked from? boolean, one or more Dc 2285 binding slots, and source sequence expression. (`2283`).
+    BeginDestructureBind,
+    /// Terminates a destructuring binding begun by Dc 2283. (`2284`).
+    EndDestructureBind,
+    /// Specifies one sigiled binding slot (noun-sigil mode, optional static type, and identifier or Dc 600 wildcard) in destructuring or foreach iteration. (`2285`).
+    Em3BindingSlot,
+    /// Denotes the $ value/CoW noun sigil (with Dc 316 when used purely as a parameter or binding mode tag, or an identifier or resolved graph Dc for $name value references). (`2286`).
+    ValueSigilRef,
+    /// Denotes a second-class read-only scoped borrow (&: Dc 316 when used as a parameter or binding mode tag, or an expression operand for &x / &expr borrows). (`2287`).
+    SharedBorrow,
+    /// Denotes a second-class mutating scoped borrow (&mut: Dc 316 when used as a parameter or binding mode tag, or a mutable place operand for &mut place borrows). (`2288`).
+    MutableBorrow,
+    /// Mutates an existing mutable variable or composable mutable sub-place in place (place = val). (`2289`).
+    AssignPlace,
+    /// Single-evaluation compound place assignment (+=?, -=?, *=?, /=?, %=?, .=, +=, -=, *=), applying the specified binary operator Dc (propagating via ? when the boolean flag is true) to the once-evaluated destination place. (`2290`).
+    CompoundAssignPlace,
+    /// Refers to the immediately enclosing callable routine or lexical scope (super), distinct from innermost-routine Dc 2242 (rec). (`2291`).
+    EnclosingScope,
+    /// Resolves an associated item, static routine, or enum variant within a type, module, or super scope (Type::item, Enum::Variant, super::item), storing persistent graph Dcs across module boundaries. (`2292`).
+    ScopedItemRef,
+    /// Invokes a routine, constructor, first-class function value, super, or static graph node with optional explicit generic type arguments and positional or named arguments. (`2293`).
+    BeginEm3Call,
+    /// Terminates an EM3 call begun by Dc 2293. (`2294`).
+    EndEm3Call,
+    /// Invokes a tight-dot receiver method or UFCS routine ($recv.method(...) / (&mut recv).method(...)) with optional explicit generic type arguments and positional or named arguments. (`2295`).
+    BeginEm3MethodCall,
+    /// Terminates an EM3 method call begun by Dc 2295. (`2296`).
+    EndEm3MethodCall,
+    /// Supplies a named argument or struct field initializer (name: expr) within an EM3 call or pattern. (`2297`).
+    Em3NamedArg,
+    /// Wraps an unsuffixed integer literal whose concrete EM3 integer type was omitted in source and must be uniquely determined from context. (`2298`).
+    ContextualIntLit,
+    /// Constructs an interpolated string (s or dcs), template (?>...<?), or raw Dc passthrough (@>...<?) from literal chunks, framed interpolation slots, and unframed raw Dc splice slots. (`2299`).
+    BeginInterpSeq,
+    /// Terminates an interpolated sequence begun by Dc 2299. (`2300`).
+    EndInterpSeq,
+    /// Evaluates an interpolated expression inside Dc 2299..Dc 2300 and embeds it using inline subdocument framing (Dc 2622). (`2301`).
+    InterpFramedSlot,
+    /// Evaluates an unframed {!! expr !!} interpolation slot inside Dc 2299..Dc 2300 and splices its raw Document Characters directly. (`2302`).
+    InterpRawSlot,
+    /// Constructs an immutable CoW list literal ([a, b] or []) with an explicit or contextually inferred element type. (`2303`).
+    BeginEm3List,
+    /// Terminates an EM3 list literal begun by Dc 2303. (`2304`).
+    EndEm3List,
+    /// Constructs an ordered key-value map literal ([k: v, ...] or r/[]) from Dc 514..Dc 515 pairs with explicit or contextually inferred key and value types. (`2305`).
+    BeginEm3MapLit,
+    /// Terminates an EM3 map literal begun by Dc 2305. (`2306`).
+    EndEm3MapLit,
+    /// Constructs the absent none variant of option/<T> with payload type T deduced from context, keeping StageR Dc 2234 strictly explicit-type-only. (`2307`).
+    ContextualOptionNone,
+    /// Constructs the success ok variant of two-parameter result/<T, E> with explicit or contextually inferred T and E types. (`2308`).
+    Em3ResultOk,
+    /// Constructs the failure err variant of two-parameter result/<T, E> with explicit or contextually inferred T and E types. (`2309`).
+    Em3ResultErr,
+    /// Binds a matched value or scoped borrow ($x / &x / &mut x) within an EM3 match pattern. (`2310`).
+    PatternBinding,
+    /// Destructures an option, result, enum variant, or struct value in an EM3 match arm. (`2311`).
+    BeginConstructorPat,
+    /// Terminates a variant or struct pattern begun by Dc 2311. (`2312`).
+    EndConstructorPat,
+    /// Destructures a list or view sequence by prefix/suffix elements and optional Dc 2315 sub-slice rest pattern. (`2313`).
+    BeginSequencePat,
+    /// Terminates a sequence pattern begun by Dc 2313. (`2314`).
+    EndSequencePat,
+    /// Matches zero or more remaining sequence elements (... or ...$rest) inside a Dc 2313..Dc 2314 sequence pattern. (`2315`).
+    SequenceRestPat,
+    /// Cosmetic surface-syntax hint (such as numeric radix/underscores, quote style, dedent column, or spelled-identifier line wrapping) preserved for bit-exact Dc -> .em3 source reconstruction and stripped during canonicalization. (`2316`).
+    SourcePresentationHint,
     /// Evaluates a boolean condition expression and branches to either the second operand (then) or third operand (else). (`2448`).
     IfConditional,
     /// Repeatedly evaluates the boolean condition expression and executes the void body expression while true. (`2449`).
@@ -662,8 +844,38 @@ pub enum DcRole {
     EndMatch,
     /// Defines one variant arm of a Dc 2456 match expression with variant tag identifier, optional payload binding type, optional payload binding identifier, and arm body expression. (`2458`).
     MatchCaseArm,
-    /// Unwraps ok/some from a result/T or option/T operand expression, or returns early from the enclosing routine on err/none. (`2459`).
+    /// Unwraps ok/some from a result or option operand expression, or propagates err/none to the nearest enclosing try or routine contract. (`2459`).
     PropagateOp,
+    /// Evaluates an EM3 scrutinee expression and dispatches left-to-right across Dc 2462..Dc 2463 pattern or condition arms, with an optional trailing else fallback expression. (`2460`).
+    BeginEm3Match,
+    /// Terminates an EM3 match expression begun by Dc 2460. (`2461`).
+    EndEm3Match,
+    /// Defines one arm of a Dc 2460..Dc 2461 EM3 match expression with one or more candidate patterns (or boolean condition expressions when scrutinee is true) followed by the arm body expression. (`2462`).
+    BeginEm3MatchArm,
+    /// Terminates an EM3 match arm begun by Dc 2462. (`2463`).
+    EndEm3MatchArm,
+    /// Executes a structured loop ([label:] loop { ... }) with an optional loop label, yielding void or the value passed to break / breakTo. (`2464`).
+    Em3Loop,
+    /// Repeatedly evaluates the boolean condition and void body while true, with an optional loop label and optional trailing else block executed iff no break occurred. (`2465`).
+    Em3WhileLoop,
+    /// Iterates over an EM3 sequence or map with optional loop label, fallible ?-pull boolean, optional key binding slot, value/borrow binding slot, iterable expression, body, and optional no-break else block. (`2466`).
+    BeginEm3ForEach,
+    /// Terminates an EM3 foreach loop begun by Dc 2466. (`2467`).
+    EndEm3ForEach,
+    /// Exits the innermost or labeled enclosing loop (break [$val] or breakTo <label> [$val]; type Never). (`2468`).
+    Em3Break,
+    /// Advances to the next iteration of the innermost or labeled enclosing loop (continue or continueTo <label>; type Never). (`2469`).
+    Em3Continue,
+    /// Propagates an error value to the nearest enclosing try block or the enclosing routine's throws contract (type Never). (`2470`).
+    ThrowError,
+    /// Evaluates a fallible try body, running inner defer and errdefer cleanups on failure before dispatching to the first matching Dc 2473 catch arm. (`2471`).
+    BeginTryCatch,
+    /// Terminates a try-catch expression begun by Dc 2471. (`2472`).
+    EndTryCatch,
+    /// Handles errors matching the declared error type in a Dc 2471..Dc 2472 try-catch expression, binding the caught value to an identifier or Dc 600 wildcard. (`2473`).
+    CatchArm,
+    /// Schedules an infallible LIFO scope-exit cleanup block (false = unconditional defer on all language exits; true = errdefer on error exits while any guarded obligation remains unconsumed). (`2474`).
+    DeferCleanup,
     /// Checked numeric addition of two operands of matching type; faults on overflow. (`2512`).
     AddOp,
     /// Checked subtraction of the second operand from the first operand; faults on overflow. (`2513`).
@@ -738,9 +950,9 @@ pub enum DcRole {
     GetPositionalFieldOp,
     /// Evaluates the base tuple or positional struct expression then the replacement expression, returning a new value with the zero-based slot replaced. (`2548`).
     WithPositionalFieldOp,
-    /// Projects the named field specified by the second identifier operand from the first named-struct expression. (`2549`).
+    /// Projects the named field (by local identifier or persistent System-block field Dc) from the first named-struct expression. (`2549`).
     GetNamedFieldOp,
-    /// Evaluates the base named-struct expression then the replacement expression, returning a new struct value with the named field replaced. (`2550`).
+    /// Evaluates the base named-struct expression then the replacement expression, returning a new struct value with the specified field replaced. (`2550`).
     WithNamedFieldOp,
     /// Wraps an underlying representation expression into the target brand or in-module opaque nominal type. (`2551`).
     WrapNominalOp,
@@ -752,7 +964,7 @@ pub enum DcRole {
     TotalSubOp,
     /// Total numeric multiplication: returns result/T on bounded fixed-width integers (err on overflow) and exact T on arbitrary-precision int and rat. (`2555`).
     TotalMulOp,
-    /// Total numeric division: returns result/T (err on zero divisor, or signed MIN / -1 on fixed-width integers; truncating toward zero on integers, exact reduced quotient on rat). (`2556`).
+    /// Total truncating numeric division (tdiv in EM3): returns result/T (err on zero divisor, or signed MIN / -1 on fixed-width integers; truncating toward zero on integers, exact reduced quotient on rat). (`2556`).
     TotalDivOp,
     /// Total Euclidean modulo on integers: returns result/T with remainder r satisfying 0 <= r < |rhs| (err on zero divisor; ok 0 for signed MIN mod -1). (`2557`).
     TotalModOp,
@@ -764,9 +976,9 @@ pub enum DcRole {
     TotalShlOp,
     /// Total bitwise right shift of a fixed-width integer by a u32 bit count (logical on unsigned, arithmetic on signed), returning result/T (err if count >= bit width). (`2561`).
     TotalShrOp,
-    /// Converts the first numeric operand to the target type: infallible T when strictly widening, or result/T when narrowing or bounds-checked. (`2562`).
+    /// Converts the first operand to the explicitly specified target type: infallible T when strictly widening, or result/T when narrowing or bounds-checked. (`2562`).
     TotalConvertOp,
-    /// Reads the element of a sequence or buffer at a zero-based u64 index, returning option/Elem (none when out of bounds). (`2563`).
+    /// Reads the element of a sequence, buffer, or map at the specified index or key, returning option/Elem (none when out of bounds or absent). (`2563`).
     TotalSeqGetOp,
     /// Extracts half-open sub-sequence [start..end) using u64 indices, returning option/Seq (none unless start <= end <= length). (`2564`).
     TotalSeqSliceOp,
@@ -776,21 +988,23 @@ pub enum DcRole {
     OptionIsSomeOp,
     /// Tests whether an option/T operand is none. (`2567`).
     OptionIsNoneOp,
-    /// Tests whether a result/T operand holds a success ok value. (`2568`).
+    /// Tests whether a result operand holds a success ok value. (`2568`).
     ResultIsOkOp,
-    /// Tests whether a result/T operand holds a failure err value. (`2569`).
+    /// Tests whether a result operand holds a failure err value. (`2569`).
     ResultIsErrOp,
-    /// Evaluates an option/T or result/T expression and a fallback T expression, returning the unwrapped payload or the fallback value. (`2570`).
+    /// Evaluates an option or result expression and a fallback T expression, returning the unwrapped payload or the fallback value. (`2570`).
     UnwrapOrOp,
-    /// Converts an option/T operand into result/T, mapping some v to ok v and none to err of the second error operand. (`2571`).
+    /// Converts an option/T operand into result, mapping some v to ok v and none to err of the second error operand. (`2571`).
     OptionOkOrOp,
     /// Returns the encoded DcMixed payload byte length of an s (DcMst) value as a u64. (`2572`).
     ByteLenOp,
-    /// Parameterized immutable value-semantics StageL list type l/T over element type T. (`2576`).
+    /// Feeds the evaluated output value of the left-hand stage expression into the right-hand pipeline consumer expression (a | b). (`2573`).
+    StreamPipeOp,
+    /// Parameterized immutable value-semantics list type (l/T in StageL/StageR, T[] in EM3) over element type T. (`2576`).
     StagelListType,
     /// Parameterized mutable local StageL buffer type buf/T over element type T for linear-time construction and O(1) indexed updates. (`2577`).
     StagelBufType,
-    /// Constructs an immutable StageL list of the specified element type from zero or more evaluated element expressions. (`2578`).
+    /// Constructs an immutable typed list of the explicitly specified element type from zero or more evaluated element expressions. (`2578`).
     BeginStagelList,
     /// Terminates a StageL list constructor begun by Dc 2578. (`2579`).
     EndStagelList,
@@ -822,24 +1036,88 @@ pub enum DcRole {
     SeqExplodeOp,
     /// Concatenates a list of sequences (l/l/T, l/dcs, or l/s) interspersed with the first separator operand, returning Seq. (`2615`).
     SeqImplodeOp,
-    /// Requests a host capability payload (l/u8 -> l/u8 in StageL 3, s -> result/s in StageR 3) by yielding to the bootstrap kernel host ABI. (`2616`).
+    /// Requests a host capability payload (l/u8 -> l/u8 in StageL 3, s -> result/s in StageR 3 and EM3) by yielding to the bootstrap kernel host ABI. (`2616`).
     RequestHostCapabilityOp,
+    /// Exact numeric division (/ and div in EM3): returns result/T on integers (err divisionByZero when rhs == 0, err overflow on signed MIN / -1, and err inexact when lhs is not evenly divisible by rhs) and exact fractional quotient on rat. (`2617`).
+    ExactDivOp,
+    /// Total Euclidean integer quotient (ediv in EM3) paired with Dc 2557 (Euclidean modulo) so a == ediv(a, b) * b + (a mod b) with 0 <= (a mod b) < |b|. (`2618`).
+    EuclideanDivOp,
+    /// Checked numeric exponentiation (a ^ b / pow), returning result/T (0 ^ 0 == 1; err overflow on range overflow; err invalidDomain on negative integer exponent). (`2619`).
+    PowOp,
+    /// Bounds- or key-checked indexing ($x[$k]? / getku) across sequences and maps: unwraps present element or propagates err outOfBounds (or none in option-returning routines). (`2620`).
+    SeqGetOrPropOp,
+    /// Bounds-checked half-open sequence slicing ($xs[$start..$end]? / sliceku): extracts [start..end) or propagates err outOfBounds (or none in option-returning routines). (`2621`).
+    SeqSliceOrPropOp,
+    /// Prelude inline subdocument framing builtin e($val, [$opts]): wraps $val in Dc 1989..Dc 1990 (eliding the wrapper deterministically at @pin when plain/unnecessary and preserving Node references). (`2622`).
+    FrameSubdocumentOp,
+    /// Prelude pure pinned graph node payload lookup (nodeContent($node): Node -> s) evaluated against the active document pin. (`2623`).
+    NodeContentOp,
+    /// Materializes an O(1) copy-on-write shared value ($x) from a read-only &x borrow on an Ordinary type (.copy() / copy(&x)). (`2624`).
+    CowCopyOp,
+    /// Allocates a fresh 1-level outer backing copy of an Ordinary value or container while CoW-sharing nested Ordinary elements (.clone() / clone(...), permitted on active &mut borrows outside noalloc). (`2625`).
+    ShallowCloneOp,
+    /// Recursively allocates fresh right-sized backing storage across all nested slices, maps, and composite Ordinary fields (.deepCopy() / deepCopy(...)). (`2626`).
+    DeepCopyOp,
+    /// Appends an element in place to the back of a mutable CoW list place ((&mut xs).push($elem) / &mut xs[] = $elem) in amortized O(1) time. (`2627`).
+    CowSeqPushOp,
+    /// Removes and returns the final element of a mutable CoW list place as option/<T> in O(1) time ((&mut xs).pop(), zero allocation when unshared). (`2628`).
+    CowSeqPopOp,
+    /// Removes and returns the first element of a mutable CoW list place as option/<T> in O(1) time by advancing its slice start offset ((&mut xs).shift()). (`2629`).
+    CowSeqShiftOp,
+    /// Prepends an element in place to the front of a mutable CoW list place ((&mut xs).unshift($elem)). (`2630`).
+    CowSeqUnshiftOp,
+    /// Extends a mutable CoW list place in place at the back with all elements of the second sequence operand ((&mut xs).append(&other)). (`2631`).
+    CowSeqAppendOp,
+    /// Extends a mutable CoW list place in place at the front with all elements of the second sequence operand preserving element order ((&mut xs).prepend(&other)). (`2632`).
+    CowSeqPrependOp,
+    /// Returns the first element of a sequence (.first(): option/<T> on dynamic sequences; T on NonEmpty/<T>). (`2633`).
+    SeqFirstOp,
+    /// Returns the final element of a sequence (.last(): option/<T> on dynamic sequences; T on NonEmpty/<T>). (`2634`).
+    SeqLastOp,
+    /// Returns the tail sub-sequence after the first element (.rest(): option/<Seq> on dynamic sequences; l/T on NonEmpty/<T>). (`2635`).
+    SeqRestOp,
+    /// Converts the operand to a target type uniquely deduced from EM3 type context ($x.to() / tua), keeping StageR Dc 2562 strictly explicit-type-only. (`2636`).
+    ContextualConvertOp,
     /// Fixed-slot n-ary tuple type parameterized by a Dc 310..Dc 311 list of slot types. (`2672`).
     TypeTuple,
     /// References a declared positional or named struct type by identifier or resolved graph Dc. (`2673`).
     TypeStruct,
     /// Parameterized optional value type option/T with variants none and some T. (`2674`).
     TypeOption,
-    /// Parameterized fallible result type result/T with variants ok T and err error. (`2675`).
+    /// Parameterized single-argument StageR fallible result type result/T with variants ok T and err error. (`2675`).
     TypeResult,
-    /// Structured non-panicking StageR diagnostic error value type. (`2676`).
+    /// Structured non-panicking built-in diagnostic error value type. (`2676`).
     TypeError,
     /// Immutable bounds-checked read-only window handle over a host-managed streaming extent. (`2677`).
     TypeView,
     /// Immutable value-typed cursor advancing functionally over a host-managed extent view. (`2678`).
     TypeCursor,
-    /// References a declared StageR brand, module-opaque type, or enum type by identifier or resolved graph Dc. (`2679`).
+    /// References a declared brand, module-opaque type, enum type, or generic type parameter by identifier or resolved graph Dc. (`2679`).
     TypeNominal,
+    /// Two-parameter EM3 fallible result type result/<T, E> with success payload type T and checked error type E. (`2680`).
+    TypeTypedResult,
+    /// Parameterized dynamic ordered key-value map type r/<K, V> over Ordinary key type K and Ordinary value type V. (`2681`).
+    TypeOrderedMap,
+    /// Fixed-length homogeneous array type T[N] parameterized by element type T and compile-time natural length N. (`2682`).
+    TypeFixedArray,
+    /// Parameterized arithmetic interval type Range/<T> over endpoint type T. (`2683`).
+    TypeRange,
+    /// Authenticated graph Node reference handle type preserving O(1) node provenance and capability authority. (`2684`).
+    TypeGraphNode,
+    /// First-class EM3 function type fn(params...): Ret [throws E] [impure with ...] [noalloc] [conststack] [halts] encoding parameter borrow modes, return type, and effect/guarantee contracts. (`2685`).
+    BeginFunctionType,
+    /// Terminates a function type begun by Dc 2685. (`2686`).
+    EndFunctionType,
+    /// Instantiates a parameterized nominal type or alias (Foo/<T1, T2>) with one or more type arguments. (`2687`).
+    BeginGenericTypeApp,
+    /// Terminates a generic type application begun by Dc 2687. (`2688`).
+    EndGenericTypeApp,
+    /// Compiler-intrinsic structural equality trait bound and deriving protocol (/<T: Eq> and deriving (Eq)). (`2689`).
+    TraitEq,
+    /// Compiler-intrinsic total ordering trait bound and deriving protocol (/<T: Ord> and deriving (Ord)). (`2690`).
+    TraitOrd,
+    /// Compiler-intrinsic lexical scope-exit destructor trait (impl Drop for T). (`2691`).
+    TraitDrop,
     /// Asserts whether the subject character, instruction, format, or operation is deterministic across all supported execution platforms. Declared selectively where explicit fail-closed allowlisting is needed (such as WebAssembly instructions and value-type formats); there is no intention to declare Dc 2736 on every Dc that has deterministic operation. (`2736`).
     IsDeterministic,
     /// Base64 encapsulation digit character (0..=63).
@@ -1110,6 +1388,23 @@ match self {
             Self::EndRecordedSessionObservation => Some(1986),
             Self::ExecutionSessionInitialInputDocument => Some(1987),
             Self::HostCapabilityResponseDocument => Some(1988),
+            Self::BeginSubdocumentFrame => Some(1989),
+            Self::EndSubdocumentFrame => Some(1990),
+            Self::ErrorOverflow => Some(1991),
+            Self::ErrorDivisionByZero => Some(1992),
+            Self::ErrorInexact => Some(1993),
+            Self::ErrorOutOfBounds => Some(1994),
+            Self::ErrorUnexpectedNone => Some(1995),
+            Self::ErrorInvalidDomain => Some(1996),
+            Self::ErrorInvalidEncoding => Some(1997),
+            Self::ErrorParseFailure => Some(1998),
+            Self::ErrorOutsideDcRange => Some(1999),
+            Self::ErrorOutsideShortDcRange => Some(2000),
+            Self::ErrorOutsideFormatRange => Some(2001),
+            Self::ErrorOutsideUnicodeRange => Some(2002),
+            Self::ErrorCapabilityDenied => Some(2003),
+            Self::HostSyncOperation => Some(2004),
+            Self::HostLiveGraphOperation => Some(2005),
             Self::BeginModule => Some(2192),
             Self::EndModule => Some(2193),
             Self::NamespaceDecl => Some(2194),
@@ -1161,6 +1456,80 @@ match self {
             Self::BeginRoutine => Some(2240),
             Self::EndRoutine => Some(2241),
             Self::EnclosingRoutine => Some(2242),
+            Self::BeginEm3Module => Some(2243),
+            Self::EndEm3Module => Some(2244),
+            Self::Em3SyntaxHeader => Some(2245),
+            Self::InnerDocComment => Some(2246),
+            Self::UseModuleImport => Some(2247),
+            Self::BeginModuleTestBlock => Some(2248),
+            Self::EndModuleTestBlock => Some(2249),
+            Self::BeginEm3FileSig => Some(2250),
+            Self::EndEm3FileSig => Some(2251),
+            Self::BeginEm3RoutineDecl => Some(2252),
+            Self::EndEm3RoutineDecl => Some(2253),
+            Self::BeginEm3Routine => Some(2254),
+            Self::EndEm3Routine => Some(2255),
+            Self::Em3RoutineParam => Some(2256),
+            Self::RoutineModStatic => Some(2257),
+            Self::RoutineModMut => Some(2258),
+            Self::RoutineThrowsClause => Some(2259),
+            Self::BeginCapabilitySet => Some(2260),
+            Self::EndCapabilitySet => Some(2261),
+            Self::RoutineModNoalloc => Some(2262),
+            Self::RoutineModConststack => Some(2263),
+            Self::RoutineModHalts => Some(2264),
+            Self::GenericTypeParam => Some(2265),
+            Self::BeginEm3StructDecl => Some(2266),
+            Self::EndEm3StructDecl => Some(2267),
+            Self::Em3StructFieldDecl => Some(2268),
+            Self::BeginEm3EnumDecl => Some(2269),
+            Self::EndEm3EnumDecl => Some(2270),
+            Self::BeginEm3EnumVariantDecl => Some(2271),
+            Self::EndEm3EnumVariantDecl => Some(2272),
+            Self::BeginEm3NominalDecl => Some(2273),
+            Self::EndEm3NominalDecl => Some(2274),
+            Self::BeginTypeAliasDecl => Some(2275),
+            Self::EndTypeAliasDecl => Some(2276),
+            Self::BeginImplBlock => Some(2277),
+            Self::EndImplBlock => Some(2278),
+            Self::DeclareEm3Const => Some(2279),
+            Self::ConstEvalBlock => Some(2280),
+            Self::DeclareEm3Immu => Some(2281),
+            Self::DeclareEm3Let => Some(2282),
+            Self::BeginDestructureBind => Some(2283),
+            Self::EndDestructureBind => Some(2284),
+            Self::Em3BindingSlot => Some(2285),
+            Self::ValueSigilRef => Some(2286),
+            Self::SharedBorrow => Some(2287),
+            Self::MutableBorrow => Some(2288),
+            Self::AssignPlace => Some(2289),
+            Self::CompoundAssignPlace => Some(2290),
+            Self::EnclosingScope => Some(2291),
+            Self::ScopedItemRef => Some(2292),
+            Self::BeginEm3Call => Some(2293),
+            Self::EndEm3Call => Some(2294),
+            Self::BeginEm3MethodCall => Some(2295),
+            Self::EndEm3MethodCall => Some(2296),
+            Self::Em3NamedArg => Some(2297),
+            Self::ContextualIntLit => Some(2298),
+            Self::BeginInterpSeq => Some(2299),
+            Self::EndInterpSeq => Some(2300),
+            Self::InterpFramedSlot => Some(2301),
+            Self::InterpRawSlot => Some(2302),
+            Self::BeginEm3List => Some(2303),
+            Self::EndEm3List => Some(2304),
+            Self::BeginEm3MapLit => Some(2305),
+            Self::EndEm3MapLit => Some(2306),
+            Self::ContextualOptionNone => Some(2307),
+            Self::Em3ResultOk => Some(2308),
+            Self::Em3ResultErr => Some(2309),
+            Self::PatternBinding => Some(2310),
+            Self::BeginConstructorPat => Some(2311),
+            Self::EndConstructorPat => Some(2312),
+            Self::BeginSequencePat => Some(2313),
+            Self::EndSequencePat => Some(2314),
+            Self::SequenceRestPat => Some(2315),
+            Self::SourcePresentationHint => Some(2316),
             Self::IfConditional => Some(2448),
             Self::WhileLoop => Some(2449),
             Self::ForEach => Some(2450),
@@ -1173,6 +1542,21 @@ match self {
             Self::EndMatch => Some(2457),
             Self::MatchCaseArm => Some(2458),
             Self::PropagateOp => Some(2459),
+            Self::BeginEm3Match => Some(2460),
+            Self::EndEm3Match => Some(2461),
+            Self::BeginEm3MatchArm => Some(2462),
+            Self::EndEm3MatchArm => Some(2463),
+            Self::Em3Loop => Some(2464),
+            Self::Em3WhileLoop => Some(2465),
+            Self::BeginEm3ForEach => Some(2466),
+            Self::EndEm3ForEach => Some(2467),
+            Self::Em3Break => Some(2468),
+            Self::Em3Continue => Some(2469),
+            Self::ThrowError => Some(2470),
+            Self::BeginTryCatch => Some(2471),
+            Self::EndTryCatch => Some(2472),
+            Self::CatchArm => Some(2473),
+            Self::DeferCleanup => Some(2474),
             Self::AddOp => Some(2512),
             Self::SubOp => Some(2513),
             Self::MulOp => Some(2514),
@@ -1234,6 +1618,7 @@ match self {
             Self::UnwrapOrOp => Some(2570),
             Self::OptionOkOrOp => Some(2571),
             Self::ByteLenOp => Some(2572),
+            Self::StreamPipeOp => Some(2573),
             Self::StagelListType => Some(2576),
             Self::StagelBufType => Some(2577),
             Self::BeginStagelList => Some(2578),
@@ -1253,6 +1638,26 @@ match self {
             Self::SeqExplodeOp => Some(2614),
             Self::SeqImplodeOp => Some(2615),
             Self::RequestHostCapabilityOp => Some(2616),
+            Self::ExactDivOp => Some(2617),
+            Self::EuclideanDivOp => Some(2618),
+            Self::PowOp => Some(2619),
+            Self::SeqGetOrPropOp => Some(2620),
+            Self::SeqSliceOrPropOp => Some(2621),
+            Self::FrameSubdocumentOp => Some(2622),
+            Self::NodeContentOp => Some(2623),
+            Self::CowCopyOp => Some(2624),
+            Self::ShallowCloneOp => Some(2625),
+            Self::DeepCopyOp => Some(2626),
+            Self::CowSeqPushOp => Some(2627),
+            Self::CowSeqPopOp => Some(2628),
+            Self::CowSeqShiftOp => Some(2629),
+            Self::CowSeqUnshiftOp => Some(2630),
+            Self::CowSeqAppendOp => Some(2631),
+            Self::CowSeqPrependOp => Some(2632),
+            Self::SeqFirstOp => Some(2633),
+            Self::SeqLastOp => Some(2634),
+            Self::SeqRestOp => Some(2635),
+            Self::ContextualConvertOp => Some(2636),
             Self::TypeTuple => Some(2672),
             Self::TypeStruct => Some(2673),
             Self::TypeOption => Some(2674),
@@ -1261,6 +1666,18 @@ match self {
             Self::TypeView => Some(2677),
             Self::TypeCursor => Some(2678),
             Self::TypeNominal => Some(2679),
+            Self::TypeTypedResult => Some(2680),
+            Self::TypeOrderedMap => Some(2681),
+            Self::TypeFixedArray => Some(2682),
+            Self::TypeRange => Some(2683),
+            Self::TypeGraphNode => Some(2684),
+            Self::BeginFunctionType => Some(2685),
+            Self::EndFunctionType => Some(2686),
+            Self::BeginGenericTypeApp => Some(2687),
+            Self::EndGenericTypeApp => Some(2688),
+            Self::TraitEq => Some(2689),
+            Self::TraitOrd => Some(2690),
+            Self::TraitDrop => Some(2691),
             Self::IsDeterministic => Some(2736),
             _ => None,
 }
@@ -1529,6 +1946,23 @@ match self {
             Self::EndRecordedSessionObservation => short == Some(1986),
             Self::ExecutionSessionInitialInputDocument => short == Some(1987),
             Self::HostCapabilityResponseDocument => short == Some(1988),
+            Self::BeginSubdocumentFrame => short == Some(1989),
+            Self::EndSubdocumentFrame => short == Some(1990),
+            Self::ErrorOverflow => short == Some(1991),
+            Self::ErrorDivisionByZero => short == Some(1992),
+            Self::ErrorInexact => short == Some(1993),
+            Self::ErrorOutOfBounds => short == Some(1994),
+            Self::ErrorUnexpectedNone => short == Some(1995),
+            Self::ErrorInvalidDomain => short == Some(1996),
+            Self::ErrorInvalidEncoding => short == Some(1997),
+            Self::ErrorParseFailure => short == Some(1998),
+            Self::ErrorOutsideDcRange => short == Some(1999),
+            Self::ErrorOutsideShortDcRange => short == Some(2000),
+            Self::ErrorOutsideFormatRange => short == Some(2001),
+            Self::ErrorOutsideUnicodeRange => short == Some(2002),
+            Self::ErrorCapabilityDenied => short == Some(2003),
+            Self::HostSyncOperation => short == Some(2004),
+            Self::HostLiveGraphOperation => short == Some(2005),
             Self::BeginModule => short == Some(2192),
             Self::EndModule => short == Some(2193),
             Self::NamespaceDecl => short == Some(2194),
@@ -1580,6 +2014,80 @@ match self {
             Self::BeginRoutine => short == Some(2240),
             Self::EndRoutine => short == Some(2241),
             Self::EnclosingRoutine => short == Some(2242),
+            Self::BeginEm3Module => short == Some(2243),
+            Self::EndEm3Module => short == Some(2244),
+            Self::Em3SyntaxHeader => short == Some(2245),
+            Self::InnerDocComment => short == Some(2246),
+            Self::UseModuleImport => short == Some(2247),
+            Self::BeginModuleTestBlock => short == Some(2248),
+            Self::EndModuleTestBlock => short == Some(2249),
+            Self::BeginEm3FileSig => short == Some(2250),
+            Self::EndEm3FileSig => short == Some(2251),
+            Self::BeginEm3RoutineDecl => short == Some(2252),
+            Self::EndEm3RoutineDecl => short == Some(2253),
+            Self::BeginEm3Routine => short == Some(2254),
+            Self::EndEm3Routine => short == Some(2255),
+            Self::Em3RoutineParam => short == Some(2256),
+            Self::RoutineModStatic => short == Some(2257),
+            Self::RoutineModMut => short == Some(2258),
+            Self::RoutineThrowsClause => short == Some(2259),
+            Self::BeginCapabilitySet => short == Some(2260),
+            Self::EndCapabilitySet => short == Some(2261),
+            Self::RoutineModNoalloc => short == Some(2262),
+            Self::RoutineModConststack => short == Some(2263),
+            Self::RoutineModHalts => short == Some(2264),
+            Self::GenericTypeParam => short == Some(2265),
+            Self::BeginEm3StructDecl => short == Some(2266),
+            Self::EndEm3StructDecl => short == Some(2267),
+            Self::Em3StructFieldDecl => short == Some(2268),
+            Self::BeginEm3EnumDecl => short == Some(2269),
+            Self::EndEm3EnumDecl => short == Some(2270),
+            Self::BeginEm3EnumVariantDecl => short == Some(2271),
+            Self::EndEm3EnumVariantDecl => short == Some(2272),
+            Self::BeginEm3NominalDecl => short == Some(2273),
+            Self::EndEm3NominalDecl => short == Some(2274),
+            Self::BeginTypeAliasDecl => short == Some(2275),
+            Self::EndTypeAliasDecl => short == Some(2276),
+            Self::BeginImplBlock => short == Some(2277),
+            Self::EndImplBlock => short == Some(2278),
+            Self::DeclareEm3Const => short == Some(2279),
+            Self::ConstEvalBlock => short == Some(2280),
+            Self::DeclareEm3Immu => short == Some(2281),
+            Self::DeclareEm3Let => short == Some(2282),
+            Self::BeginDestructureBind => short == Some(2283),
+            Self::EndDestructureBind => short == Some(2284),
+            Self::Em3BindingSlot => short == Some(2285),
+            Self::ValueSigilRef => short == Some(2286),
+            Self::SharedBorrow => short == Some(2287),
+            Self::MutableBorrow => short == Some(2288),
+            Self::AssignPlace => short == Some(2289),
+            Self::CompoundAssignPlace => short == Some(2290),
+            Self::EnclosingScope => short == Some(2291),
+            Self::ScopedItemRef => short == Some(2292),
+            Self::BeginEm3Call => short == Some(2293),
+            Self::EndEm3Call => short == Some(2294),
+            Self::BeginEm3MethodCall => short == Some(2295),
+            Self::EndEm3MethodCall => short == Some(2296),
+            Self::Em3NamedArg => short == Some(2297),
+            Self::ContextualIntLit => short == Some(2298),
+            Self::BeginInterpSeq => short == Some(2299),
+            Self::EndInterpSeq => short == Some(2300),
+            Self::InterpFramedSlot => short == Some(2301),
+            Self::InterpRawSlot => short == Some(2302),
+            Self::BeginEm3List => short == Some(2303),
+            Self::EndEm3List => short == Some(2304),
+            Self::BeginEm3MapLit => short == Some(2305),
+            Self::EndEm3MapLit => short == Some(2306),
+            Self::ContextualOptionNone => short == Some(2307),
+            Self::Em3ResultOk => short == Some(2308),
+            Self::Em3ResultErr => short == Some(2309),
+            Self::PatternBinding => short == Some(2310),
+            Self::BeginConstructorPat => short == Some(2311),
+            Self::EndConstructorPat => short == Some(2312),
+            Self::BeginSequencePat => short == Some(2313),
+            Self::EndSequencePat => short == Some(2314),
+            Self::SequenceRestPat => short == Some(2315),
+            Self::SourcePresentationHint => short == Some(2316),
             Self::IfConditional => short == Some(2448),
             Self::WhileLoop => short == Some(2449),
             Self::ForEach => short == Some(2450),
@@ -1592,6 +2100,21 @@ match self {
             Self::EndMatch => short == Some(2457),
             Self::MatchCaseArm => short == Some(2458),
             Self::PropagateOp => short == Some(2459),
+            Self::BeginEm3Match => short == Some(2460),
+            Self::EndEm3Match => short == Some(2461),
+            Self::BeginEm3MatchArm => short == Some(2462),
+            Self::EndEm3MatchArm => short == Some(2463),
+            Self::Em3Loop => short == Some(2464),
+            Self::Em3WhileLoop => short == Some(2465),
+            Self::BeginEm3ForEach => short == Some(2466),
+            Self::EndEm3ForEach => short == Some(2467),
+            Self::Em3Break => short == Some(2468),
+            Self::Em3Continue => short == Some(2469),
+            Self::ThrowError => short == Some(2470),
+            Self::BeginTryCatch => short == Some(2471),
+            Self::EndTryCatch => short == Some(2472),
+            Self::CatchArm => short == Some(2473),
+            Self::DeferCleanup => short == Some(2474),
             Self::AddOp => short == Some(2512),
             Self::SubOp => short == Some(2513),
             Self::MulOp => short == Some(2514),
@@ -1653,6 +2176,7 @@ match self {
             Self::UnwrapOrOp => short == Some(2570),
             Self::OptionOkOrOp => short == Some(2571),
             Self::ByteLenOp => short == Some(2572),
+            Self::StreamPipeOp => short == Some(2573),
             Self::StagelListType => short == Some(2576),
             Self::StagelBufType => short == Some(2577),
             Self::BeginStagelList => short == Some(2578),
@@ -1672,6 +2196,26 @@ match self {
             Self::SeqExplodeOp => short == Some(2614),
             Self::SeqImplodeOp => short == Some(2615),
             Self::RequestHostCapabilityOp => short == Some(2616),
+            Self::ExactDivOp => short == Some(2617),
+            Self::EuclideanDivOp => short == Some(2618),
+            Self::PowOp => short == Some(2619),
+            Self::SeqGetOrPropOp => short == Some(2620),
+            Self::SeqSliceOrPropOp => short == Some(2621),
+            Self::FrameSubdocumentOp => short == Some(2622),
+            Self::NodeContentOp => short == Some(2623),
+            Self::CowCopyOp => short == Some(2624),
+            Self::ShallowCloneOp => short == Some(2625),
+            Self::DeepCopyOp => short == Some(2626),
+            Self::CowSeqPushOp => short == Some(2627),
+            Self::CowSeqPopOp => short == Some(2628),
+            Self::CowSeqShiftOp => short == Some(2629),
+            Self::CowSeqUnshiftOp => short == Some(2630),
+            Self::CowSeqAppendOp => short == Some(2631),
+            Self::CowSeqPrependOp => short == Some(2632),
+            Self::SeqFirstOp => short == Some(2633),
+            Self::SeqLastOp => short == Some(2634),
+            Self::SeqRestOp => short == Some(2635),
+            Self::ContextualConvertOp => short == Some(2636),
             Self::TypeTuple => short == Some(2672),
             Self::TypeStruct => short == Some(2673),
             Self::TypeOption => short == Some(2674),
@@ -1680,14 +2224,26 @@ match self {
             Self::TypeView => short == Some(2677),
             Self::TypeCursor => short == Some(2678),
             Self::TypeNominal => short == Some(2679),
+            Self::TypeTypedResult => short == Some(2680),
+            Self::TypeOrderedMap => short == Some(2681),
+            Self::TypeFixedArray => short == Some(2682),
+            Self::TypeRange => short == Some(2683),
+            Self::TypeGraphNode => short == Some(2684),
+            Self::BeginFunctionType => short == Some(2685),
+            Self::EndFunctionType => short == Some(2686),
+            Self::BeginGenericTypeApp => short == Some(2687),
+            Self::EndGenericTypeApp => short == Some(2688),
+            Self::TraitEq => short == Some(2689),
+            Self::TraitOrd => short == Some(2690),
+            Self::TraitDrop => short == Some(2691),
             Self::IsDeterministic => short == Some(2736),
             Self::Base64Digit => matches!(short, Some(127..=190)),
 Self::TypeToken => {
 (FORMAT_REGION_START..=FORMAT_REGION_END).contains(&token)
-|| matches!(short, Some(264 | 275 | 278 | 280 | 300 | 306 | 513 | 516 | 535 | 640 | 643 | 2672..=2679))
+|| matches!(short, Some(264 | 275 | 278 | 280 | 300 | 306 | 513 | 516 | 535 | 640 | 643 | 2672..=2691))
 }
 Self::EvaluableExpressionStarter => {
-matches!(short, Some(256 | 265 | 266 | 268 | 276 | 279 | 307 | 397 | 511 | 540 | 561 | 1938..=1940 | 1957..=1961 | 2215 | 2512..=2572 | 2608..=2616))
+matches!(short, Some(256 | 265 | 266 | 268 | 276 | 279 | 307 | 397 | 511 | 540 | 561 | 1938..=1940 | 1957..=1961 | 2215 | 2512..=2572 | 2608..=2636))
 }
 Self::DeterministicWasmToken => {
 matches!(short, Some(647..=652 | 658..=668 | 673..=675 | 679..=685 | 687 | 688 | 691..=702 | 705..=713 | 716..=737 | 750..=785 | 814 | 819 | 820 | 839..=843 | 855..=861 | 1167..=1176 | 1415..=1433 | 1436..=1445 | 1450..=1479 | 1492..=1508 | 1511..=1517 | 1522..=1530 | 1533..=1536 | 1538..=1562 | 1564..=1568 | 1570..=1576 | 1578 | 1579 | 1582..=1589 | 1592 | 1596..=1601 | 1603..=1608 | 1610 | 1611 | 1614..=1621 | 1624 | 1628..=1638 | 1927 | 1928)) || matches!(token, 2228423..=2228436 | 2228575 | 2229648)

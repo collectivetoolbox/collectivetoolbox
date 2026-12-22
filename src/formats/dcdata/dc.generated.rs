@@ -112,7 +112,7 @@ pub const DC_ASSIGN: DcChar = DcChar::from_short(269);
 pub const DC_BEGIN_IDENTIFIER: DcChar = DcChar::from_short(270);
 /// Terminates an identifier begun by 270 unless protected by Dc 255 within its payload. (Dc 271).
 pub const DC_END_IDENTIFIER: DcChar = DcChar::from_short(271);
-/// Marks the final formal routine parameter (which must have list type l/T) as slurpy in StageR 3, collecting zero or more trailing call arguments into a list. (Dc 274).
+/// Marks the final formal routine parameter (which must have list type l/T) as slurpy in StageR 3 and EM3, collecting zero or more trailing call arguments into a list. (Dc 274).
 pub const DC_PARAM_SLURPY: DcChar = DcChar::from_short(274);
 /// Built-in type identifier: * (Object or any subtype) (Dc 275).
 pub const DC_TYPE_ANY: DcChar = DcChar::from_short(275);
@@ -536,6 +536,40 @@ pub const DC_END_RECORDED_SESSION_OBSERVATION: DcChar = DcChar::from_short(1986)
 pub const DC_EXECUTION_SESSION_INITIAL_INPUT_DOCUMENT: DcChar = DcChar::from_short(1987);
 /// Host capability response Dc mixed-mode document supplied to resume a guest capability yield, framed as a single-level quoted [string]. (Dc 1988).
 pub const DC_HOST_CAPABILITY_RESPONSE_DOCUMENT: DcChar = DcChar::from_short(1988);
+/// Hermetically frames an embedded child subdocument (a quoted [string] or authenticated Node [atom_dc]) with optional key-value display options, containing unbalanced inner Dc frames and isolating subdocument capabilities. (Dc 1989).
+pub const DC_BEGIN_SUBDOCUMENT_FRAME: DcChar = DcChar::from_short(1989);
+/// Terminates a subdocument frame opened by Dc 1989. (Dc 1990).
+pub const DC_END_SUBDOCUMENT_FRAME: DcChar = DcChar::from_short(1990);
+/// Core built-in diagnostic error variant indicating numeric overflow or shift count reaching or exceeding bit width. (Dc 1991).
+pub const DC_ERROR_OVERFLOW: DcChar = DcChar::from_short(1991);
+/// Core built-in diagnostic error variant indicating division or modulo by a zero divisor. (Dc 1992).
+pub const DC_ERROR_DIVISION_BY_ZERO: DcChar = DcChar::from_short(1992);
+/// Core built-in diagnostic error variant indicating an uneven exact integer division or non-integral rational-to-integer conversion. (Dc 1993).
+pub const DC_ERROR_INEXACT: DcChar = DcChar::from_short(1993);
+/// Core built-in diagnostic error variant indicating an out-of-range sequence index, missing map key, invalid slice bounds, or destructuring length mismatch. (Dc 1994).
+pub const DC_ERROR_OUT_OF_BOUNDS: DcChar = DcChar::from_short(1994);
+/// Core built-in diagnostic error variant indicating unwrapping an absent option value via ? in a result-returning routine without index provenance. (Dc 1995).
+pub const DC_ERROR_UNEXPECTED_NONE: DcChar = DcChar::from_short(1995);
+/// Core built-in diagnostic error variant indicating an out-of-domain mathematical argument (such as a negative integer exponent). (Dc 1996).
+pub const DC_ERROR_INVALID_DOMAIN: DcChar = DcChar::from_short(1996);
+/// Core built-in diagnostic error variant indicating malformed DcTF or DcMM byte encoding. (Dc 1997).
+pub const DC_ERROR_INVALID_ENCODING: DcChar = DcChar::from_short(1997);
+/// Core built-in diagnostic error variant indicating syntactically invalid textual or shorthand conversion input. (Dc 1998).
+pub const DC_ERROR_PARSE_FAILURE: DcChar = DcChar::from_short(1998);
+/// Core built-in diagnostic error variant indicating an integer outside the 128-bit Document Character range (0..=2^128-1). (Dc 1999).
+pub const DC_ERROR_OUTSIDE_DC_RANGE: DcChar = DcChar::from_short(1999);
+/// Core built-in diagnostic error variant indicating a number outside the Short Document Character range (0..=1114111). (Dc 2000).
+pub const DC_ERROR_OUTSIDE_SHORT_DC_RANGE: DcChar = DcChar::from_short(2000);
+/// Core built-in diagnostic error variant indicating a number outside the Format Dc range (0..=1114111). (Dc 2001).
+pub const DC_ERROR_OUTSIDE_FORMAT_RANGE: DcChar = DcChar::from_short(2001);
+/// Core built-in diagnostic error variant indicating a code point outside the Unicode scalar range (0..=0x10FFFF). (Dc 2002).
+pub const DC_ERROR_OUTSIDE_UNICODE_RANGE: DcChar = DcChar::from_short(2002);
+/// Core built-in diagnostic error variant indicating that a requested host operation capability was denied without mocking. (Dc 2003).
+pub const DC_ERROR_CAPABILITY_DENIED: DcChar = DcChar::from_short(2003);
+/// Typed capability request verb and capability-domain identifier for cross-job synchronization operations (impure with sync). (Dc 2004).
+pub const DC_HOST_SYNC_OPERATION: DcChar = DcChar::from_short(2004);
+/// Typed capability request verb and capability-domain identifier for live graph persistence or unpinned live-HEAD operations (impure with graph). (Dc 2005).
+pub const DC_HOST_LIVE_GRAPH_OPERATION: DcChar = DcChar::from_short(2005);
 /// Begins a tokenized module containing an optional namespace declaration, zero or more use imports, and zero or more top-level items. (Dc 2192).
 pub const DC_BEGIN_MODULE: DcChar = DcChar::from_short(2192);
 /// Terminates a module begun by Dc 2192. (Dc 2193).
@@ -622,7 +656,7 @@ pub const DC_ENUM_VARIANT_DECL: DcChar = DcChar::from_short(2232);
 pub const DC_ENUM_VARIANT_VALUE: DcChar = DcChar::from_short(2233);
 /// Constructs the absent none variant of option/T for the specified payload type T. (Dc 2234).
 pub const DC_OPTION_NONE_VALUE: DcChar = DcChar::from_short(2234);
-/// Constructs the present some variant of option/T for the specified payload type T and payload expression. (Dc 2235).
+/// Constructs the present some variant of option/T with its payload type T (mandatory in StageR 3; Dc 316 permitted only in EM3 when deduced from the payload expression) and payload expression. (Dc 2235).
 pub const DC_OPTION_SOME_VALUE: DcChar = DcChar::from_short(2235);
 /// Constructs the success ok variant of result/T for the specified success type T and payload expression. (Dc 2236).
 pub const DC_RESULT_OK_VALUE: DcChar = DcChar::from_short(2236);
@@ -636,8 +670,156 @@ pub const DC_QUOTE_FOLLOWING_DC_AS_ATOM: DcChar = DcChar::from_short(2239);
 pub const DC_BEGIN_ROUTINE: DcChar = DcChar::from_short(2240);
 /// Terminates a routine value begun by Dc 2240. (Dc 2241).
 pub const DC_END_ROUTINE: DcChar = DcChar::from_short(2241);
-/// Refers to the innermost enclosing routine (Dc 2203..Dc 2204 or Dc 2240..Dc 2241) as the target of a recursive Dc 2211..Dc 2212 routine call. (Dc 2242).
+/// Refers to the innermost enclosing routine (Dc 2203..Dc 2204, Dc 2240..Dc 2241, Dc 2252..Dc 2253, or Dc 2254..Dc 2255) as the target of a recursive routine call. (Dc 2242).
 pub const DC_ENCLOSING_ROUTINE: DcChar = DcChar::from_short(2242);
+/// Begins a tokenized EM3 module/document containing an optional syntax profile header, optional whole-file CLI routine signature, optional namespace declaration, and zero or more imports, declarations, test blocks, or statements. (Dc 2243).
+pub const DC_BEGIN_EM3_MODULE: DcChar = DcChar::from_short(2243);
+/// Terminates an EM3 module begun by Dc 2243. (Dc 2244).
+pub const DC_END_EM3_MODULE: DcChar = DcChar::from_short(2244);
+/// Declares whether a line-1 interpreter shebang was present, the @EM3Syntax surface profile format, major and minor version integers, and trailing locale or syntax modifier formats. (Dc 2245).
+pub const DC_EM3_SYNTAX_HEADER: DcChar = DcChar::from_short(2245);
+/// Preserves an inner whole-file documentation block (//!) in source order for lossless round-tripping and Dc 573 Description metadata extraction. (Dc 2246).
+pub const DC_INNER_DOC_COMMENT: DcChar = DcChar::from_short(2246);
+/// Imports a target module's whole-file routine as a callable verb with an optional local alias without executing the target module at import time. (Dc 2247).
+pub const DC_USE_MODULE_IMPORT: DcChar = DcChar::from_short(2247);
+/// Begins a hermetic, fault-allowed EM3 test [label] { ... } block preserved in graph storage and stripped from production executables. (Dc 2248).
+pub const DC_BEGIN_MODULE_TEST_BLOCK: DcChar = DcChar::from_short(2248);
+/// Terminates a module test block begun by Dc 2248. (Dc 2249).
+pub const DC_END_MODULE_TEST_BLOCK: DcChar = DcChar::from_short(2249);
+/// Declares the whole-file routine's formal parameters (with optional final Dc 274 slurpy parameter), return type, and effect or guarantee modifier clauses. (Dc 2250).
+pub const DC_BEGIN_EM3_FILE_SIG: DcChar = DcChar::from_short(2250);
+/// Terminates a whole-file signature begun by Dc 2250. (Dc 2251).
+pub const DC_END_EM3_FILE_SIG: DcChar = DcChar::from_short(2251);
+/// Declares a named EM3 routine with export visibility boolean, optional assigned graph Dc identity, name, generic type parameters, sigiled formal parameters, return type, modifier clauses, optional inline test block, and body expression. (Dc 2252).
+pub const DC_BEGIN_EM3_ROUTINE_DECL: DcChar = DcChar::from_short(2252);
+/// Terminates an EM3 routine declaration begun by Dc 2252. (Dc 2253).
+pub const DC_END_EM3_ROUTINE_DECL: DcChar = DcChar::from_short(2253);
+/// Defines an anonymous EM3 routine value used both for snapshot arrow closures (=>) and for content-addressed graph routine decompositions. (Dc 2254).
+pub const DC_BEGIN_EM3_ROUTINE: DcChar = DcChar::from_short(2254);
+/// Terminates an EM3 routine value begun by Dc 2254. (Dc 2255).
+pub const DC_END_EM3_ROUTINE: DcChar = DcChar::from_short(2255);
+/// Declares one formal EM3 routine or closure parameter with its noun-sigil mode, static type, identifier, and optional default value expression. (Dc 2256).
+pub const DC_EM3_ROUTINE_PARAM: DcChar = DcChar::from_short(2256);
+/// Marks an associated routine in an impl or class block as static (taking no receiver). (Dc 2257).
+pub const DC_ROUTINE_MOD_STATIC: DcChar = DcChar::from_short(2257);
+/// Marks an impl or class method as mut fn (taking an explicit Self &mut this receiver). (Dc 2258).
+pub const DC_ROUTINE_MOD_MUT: DcChar = DcChar::from_short(2258);
+/// Declares the checked error type thrown by an EM3 routine or function type (throws E). (Dc 2259).
+pub const DC_ROUTINE_THROWS_CLAUSE: DcChar = DcChar::from_short(2259);
+/// Declares the explicit set of host capability domains an EM3 routine or function type may request (impure with ...). (Dc 2260).
+pub const DC_BEGIN_CAPABILITY_SET: DcChar = DcChar::from_short(2260);
+/// Terminates a capability set begun by Dc 2260. (Dc 2261).
+pub const DC_END_CAPABILITY_SET: DcChar = DcChar::from_short(2261);
+/// Declares static zero-heap-allocation enforcement (noalloc) on an EM3 routine or function type. (Dc 2262).
+pub const DC_ROUTINE_MOD_NOALLOC: DcChar = DcChar::from_short(2262);
+/// Declares statically bounded O(1) call-stack depth enforcement (conststack) on an EM3 routine or function type. (Dc 2263).
+pub const DC_ROUTINE_MOD_CONSTSTACK: DcChar = DcChar::from_short(2263);
+/// Declares statically proven termination (halts) on an EM3 routine or function type. (Dc 2264).
+pub const DC_ROUTINE_MOD_HALTS: DcChar = DcChar::from_short(2264);
+/// Declares one formal generic type parameter with its identifier and optional trait or ownership bound expression. (Dc 2265).
+pub const DC_GENERIC_TYPE_PARAM: DcChar = DcChar::from_short(2265);
+/// Declares a nominal EM3 value/CoW struct with export visibility boolean, optional assigned graph Dc identity, name, generic type parameters, and zero or more named field declarations. (Dc 2266).
+pub const DC_BEGIN_EM3_STRUCT_DECL: DcChar = DcChar::from_short(2266);
+/// Terminates an EM3 struct declaration begun by Dc 2266. (Dc 2267).
+pub const DC_END_EM3_STRUCT_DECL: DcChar = DcChar::from_short(2267);
+/// Declares one named field of a Dc 2266 struct with an optional persistent System-block graph Dc identity (assigned when public), static type, local identifier, and optional default value expression. (Dc 2268).
+pub const DC_EM3_STRUCT_FIELD_DECL: DcChar = DcChar::from_short(2268);
+/// Declares a closed nominal tagged-union EM3 enum with export visibility boolean, enum-level indirect recursion boolean, optional assigned graph Dc identity, name, generic type parameters, and zero or more variant declarations. (Dc 2269).
+pub const DC_BEGIN_EM3_ENUM_DECL: DcChar = DcChar::from_short(2269);
+/// Terminates an EM3 enum declaration begun by Dc 2269. (Dc 2270).
+pub const DC_END_EM3_ENUM_DECL: DcChar = DcChar::from_short(2270);
+/// Declares one variant of a Dc 2269 enum with variant-level indirect recursion boolean, optional persistent System-block graph Dc identity (assigned when public), local identifier, and zero or more positional payload types. (Dc 2271).
+pub const DC_BEGIN_EM3_ENUM_VARIANT_DECL: DcChar = DcChar::from_short(2271);
+/// Terminates an EM3 enum variant declaration begun by Dc 2271. (Dc 2272).
+pub const DC_END_EM3_ENUM_VARIANT_DECL: DcChar = DcChar::from_short(2272);
+/// Declares an EM3 brand (isOpaque = false) or module-opaque type (isOpaque = true) with export visibility boolean, optional assigned graph Dc identity, name, generic parameters, underlying representation type, derived trait/operator list, and optional where refinement expression. (Dc 2273).
+pub const DC_BEGIN_EM3_NOMINAL_DECL: DcChar = DcChar::from_short(2273);
+/// Terminates an EM3 nominal wrapper declaration begun by Dc 2273. (Dc 2274).
+pub const DC_END_EM3_NOMINAL_DECL: DcChar = DcChar::from_short(2274);
+/// Declares a transparent structural type alias erased at compile time with export visibility boolean, optional assigned graph Dc identity, name, generic parameters, and target type expression. (Dc 2275).
+pub const DC_BEGIN_TYPE_ALIAS_DECL: DcChar = DcChar::from_short(2275);
+/// Terminates a type alias declaration begun by Dc 2275. (Dc 2276).
+pub const DC_END_TYPE_ALIAS_DECL: DcChar = DcChar::from_short(2276);
+/// Implements inherent methods (trait = absent) or a trait (such as Drop, Eq, or Ord) for a target EM3 type. (Dc 2277).
+pub const DC_BEGIN_IMPL_BLOCK: DcChar = DcChar::from_short(2277);
+/// Terminates an impl block begun by Dc 2277. (Dc 2278).
+pub const DC_END_IMPL_BLOCK: DcChar = DcChar::from_short(2278);
+/// Declares a compile-time-evaluated constant (const or shadowing reconst) with export visibility boolean, explicit-shadow boolean, optional assigned graph Dc identity, optional static type, identifier, and pure halting initializer. (Dc 2279).
+pub const DC_DECLARE_EM3_CONST: DcChar = DcChar::from_short(2279);
+/// Forces compile-time evaluation of a pure, infallible, halting sub-expression (const { ... }). (Dc 2280).
+pub const DC_CONST_EVAL_BLOCK: DcChar = DcChar::from_short(2280);
+/// Declares a runtime-immutable local binding (immu, shadowing reimmu, or immu _ = expr discard using Dc 600) with explicit-shadow boolean, noun-sigil mode, optional static type, binder, and initializer. (Dc 2281).
+pub const DC_DECLARE_EM3_IMMU: DcChar = DcChar::from_short(2281);
+/// Declares a mutable or scoped-borrow local binding (let or shadowing relet) with explicit-shadow boolean, noun-sigil mode, optional static type, identifier, and optional initializer. (Dc 2282).
+pub const DC_DECLARE_EM3_LET: DcChar = DcChar::from_short(2282);
+/// Declares a multi-slot destructuring binding (immu or let ... from / from?) with mutability boolean, explicit-shadow boolean, bounds-checked from? boolean, one or more Dc 2285 binding slots, and source sequence expression. (Dc 2283).
+pub const DC_BEGIN_DESTRUCTURE_BIND: DcChar = DcChar::from_short(2283);
+/// Terminates a destructuring binding begun by Dc 2283. (Dc 2284).
+pub const DC_END_DESTRUCTURE_BIND: DcChar = DcChar::from_short(2284);
+/// Specifies one sigiled binding slot (noun-sigil mode, optional static type, and identifier or Dc 600 wildcard) in destructuring or foreach iteration. (Dc 2285).
+pub const DC_EM3_BINDING_SLOT: DcChar = DcChar::from_short(2285);
+/// Denotes the $ value/CoW noun sigil (with Dc 316 when used purely as a parameter or binding mode tag, or an identifier or resolved graph Dc for $name value references). (Dc 2286).
+pub const DC_VALUE_SIGIL_REF: DcChar = DcChar::from_short(2286);
+/// Denotes a second-class read-only scoped borrow (&: Dc 316 when used as a parameter or binding mode tag, or an expression operand for &x / &expr borrows). (Dc 2287).
+pub const DC_SHARED_BORROW: DcChar = DcChar::from_short(2287);
+/// Denotes a second-class mutating scoped borrow (&mut: Dc 316 when used as a parameter or binding mode tag, or a mutable place operand for &mut place borrows). (Dc 2288).
+pub const DC_MUTABLE_BORROW: DcChar = DcChar::from_short(2288);
+/// Mutates an existing mutable variable or composable mutable sub-place in place (place = val). (Dc 2289).
+pub const DC_ASSIGN_PLACE: DcChar = DcChar::from_short(2289);
+/// Single-evaluation compound place assignment (+=?, -=?, *=?, /=?, %=?, .=, +=, -=, *=), applying the specified binary operator Dc (propagating via ? when the boolean flag is true) to the once-evaluated destination place. (Dc 2290).
+pub const DC_COMPOUND_ASSIGN_PLACE: DcChar = DcChar::from_short(2290);
+/// Refers to the immediately enclosing callable routine or lexical scope (super), distinct from innermost-routine Dc 2242 (rec). (Dc 2291).
+pub const DC_ENCLOSING_SCOPE: DcChar = DcChar::from_short(2291);
+/// Resolves an associated item, static routine, or enum variant within a type, module, or super scope (Type::item, Enum::Variant, super::item), storing persistent graph Dcs across module boundaries. (Dc 2292).
+pub const DC_SCOPED_ITEM_REF: DcChar = DcChar::from_short(2292);
+/// Invokes a routine, constructor, first-class function value, super, or static graph node with optional explicit generic type arguments and positional or named arguments. (Dc 2293).
+pub const DC_BEGIN_EM3_CALL: DcChar = DcChar::from_short(2293);
+/// Terminates an EM3 call begun by Dc 2293. (Dc 2294).
+pub const DC_END_EM3_CALL: DcChar = DcChar::from_short(2294);
+/// Invokes a tight-dot receiver method or UFCS routine ($recv.method(...) / (&mut recv).method(...)) with optional explicit generic type arguments and positional or named arguments. (Dc 2295).
+pub const DC_BEGIN_EM3_METHOD_CALL: DcChar = DcChar::from_short(2295);
+/// Terminates an EM3 method call begun by Dc 2295. (Dc 2296).
+pub const DC_END_EM3_METHOD_CALL: DcChar = DcChar::from_short(2296);
+/// Supplies a named argument or struct field initializer (name: expr) within an EM3 call or pattern. (Dc 2297).
+pub const DC_EM3_NAMED_ARG: DcChar = DcChar::from_short(2297);
+/// Wraps an unsuffixed integer literal whose concrete EM3 integer type was omitted in source and must be uniquely determined from context. (Dc 2298).
+pub const DC_CONTEXTUAL_INT_LIT: DcChar = DcChar::from_short(2298);
+/// Constructs an interpolated string (s or dcs), template (?>...<?), or raw Dc passthrough (@>...<?) from literal chunks, framed interpolation slots, and unframed raw Dc splice slots. (Dc 2299).
+pub const DC_BEGIN_INTERP_SEQ: DcChar = DcChar::from_short(2299);
+/// Terminates an interpolated sequence begun by Dc 2299. (Dc 2300).
+pub const DC_END_INTERP_SEQ: DcChar = DcChar::from_short(2300);
+/// Evaluates an interpolated expression inside Dc 2299..Dc 2300 and embeds it using inline subdocument framing (Dc 2622). (Dc 2301).
+pub const DC_INTERP_FRAMED_SLOT: DcChar = DcChar::from_short(2301);
+/// Evaluates an unframed {!! expr !!} interpolation slot inside Dc 2299..Dc 2300 and splices its raw Document Characters directly. (Dc 2302).
+pub const DC_INTERP_RAW_SLOT: DcChar = DcChar::from_short(2302);
+/// Constructs an immutable CoW list literal ([a, b] or []) with an explicit or contextually inferred element type. (Dc 2303).
+pub const DC_BEGIN_EM3_LIST: DcChar = DcChar::from_short(2303);
+/// Terminates an EM3 list literal begun by Dc 2303. (Dc 2304).
+pub const DC_END_EM3_LIST: DcChar = DcChar::from_short(2304);
+/// Constructs an ordered key-value map literal ([k: v, ...] or r/[]) from Dc 514..Dc 515 pairs with explicit or contextually inferred key and value types. (Dc 2305).
+pub const DC_BEGIN_EM3_MAP_LIT: DcChar = DcChar::from_short(2305);
+/// Terminates an EM3 map literal begun by Dc 2305. (Dc 2306).
+pub const DC_END_EM3_MAP_LIT: DcChar = DcChar::from_short(2306);
+/// Constructs the absent none variant of option/<T> with payload type T deduced from context, keeping StageR Dc 2234 strictly explicit-type-only. (Dc 2307).
+pub const DC_CONTEXTUAL_OPTION_NONE: DcChar = DcChar::from_short(2307);
+/// Constructs the success ok variant of two-parameter result/<T, E> with explicit or contextually inferred T and E types. (Dc 2308).
+pub const DC_EM3_RESULT_OK: DcChar = DcChar::from_short(2308);
+/// Constructs the failure err variant of two-parameter result/<T, E> with explicit or contextually inferred T and E types. (Dc 2309).
+pub const DC_EM3_RESULT_ERR: DcChar = DcChar::from_short(2309);
+/// Binds a matched value or scoped borrow ($x / &x / &mut x) within an EM3 match pattern. (Dc 2310).
+pub const DC_PATTERN_BINDING: DcChar = DcChar::from_short(2310);
+/// Destructures an option, result, enum variant, or struct value in an EM3 match arm. (Dc 2311).
+pub const DC_BEGIN_CONSTRUCTOR_PAT: DcChar = DcChar::from_short(2311);
+/// Terminates a variant or struct pattern begun by Dc 2311. (Dc 2312).
+pub const DC_END_CONSTRUCTOR_PAT: DcChar = DcChar::from_short(2312);
+/// Destructures a list or view sequence by prefix/suffix elements and optional Dc 2315 sub-slice rest pattern. (Dc 2313).
+pub const DC_BEGIN_SEQUENCE_PAT: DcChar = DcChar::from_short(2313);
+/// Terminates a sequence pattern begun by Dc 2313. (Dc 2314).
+pub const DC_END_SEQUENCE_PAT: DcChar = DcChar::from_short(2314);
+/// Matches zero or more remaining sequence elements (... or ...$rest) inside a Dc 2313..Dc 2314 sequence pattern. (Dc 2315).
+pub const DC_SEQUENCE_REST_PAT: DcChar = DcChar::from_short(2315);
+/// Cosmetic surface-syntax hint (such as numeric radix/underscores, quote style, dedent column, or spelled-identifier line wrapping) preserved for bit-exact Dc -> .em3 source reconstruction and stripped during canonicalization. (Dc 2316).
+pub const DC_SOURCE_PRESENTATION_HINT: DcChar = DcChar::from_short(2316);
 /// Evaluates a boolean condition expression and branches to either the second operand (then) or third operand (else). (Dc 2448).
 pub const DC_IF_CONDITIONAL: DcChar = DcChar::from_short(2448);
 /// Repeatedly evaluates the boolean condition expression and executes the void body expression while true. (Dc 2449).
@@ -660,8 +842,38 @@ pub const DC_BEGIN_MATCH: DcChar = DcChar::from_short(2456);
 pub const DC_END_MATCH: DcChar = DcChar::from_short(2457);
 /// Defines one variant arm of a Dc 2456 match expression with variant tag identifier, optional payload binding type, optional payload binding identifier, and arm body expression. (Dc 2458).
 pub const DC_MATCH_CASE_ARM: DcChar = DcChar::from_short(2458);
-/// Unwraps ok/some from a result/T or option/T operand expression, or returns early from the enclosing routine on err/none. (Dc 2459).
+/// Unwraps ok/some from a result or option operand expression, or propagates err/none to the nearest enclosing try or routine contract. (Dc 2459).
 pub const DC_PROPAGATE_OP: DcChar = DcChar::from_short(2459);
+/// Evaluates an EM3 scrutinee expression and dispatches left-to-right across Dc 2462..Dc 2463 pattern or condition arms, with an optional trailing else fallback expression. (Dc 2460).
+pub const DC_BEGIN_EM3_MATCH: DcChar = DcChar::from_short(2460);
+/// Terminates an EM3 match expression begun by Dc 2460. (Dc 2461).
+pub const DC_END_EM3_MATCH: DcChar = DcChar::from_short(2461);
+/// Defines one arm of a Dc 2460..Dc 2461 EM3 match expression with one or more candidate patterns (or boolean condition expressions when scrutinee is true) followed by the arm body expression. (Dc 2462).
+pub const DC_BEGIN_EM3_MATCH_ARM: DcChar = DcChar::from_short(2462);
+/// Terminates an EM3 match arm begun by Dc 2462. (Dc 2463).
+pub const DC_END_EM3_MATCH_ARM: DcChar = DcChar::from_short(2463);
+/// Executes a structured loop ([label:] loop { ... }) with an optional loop label, yielding void or the value passed to break / breakTo. (Dc 2464).
+pub const DC_EM3_LOOP: DcChar = DcChar::from_short(2464);
+/// Repeatedly evaluates the boolean condition and void body while true, with an optional loop label and optional trailing else block executed iff no break occurred. (Dc 2465).
+pub const DC_EM3_WHILE_LOOP: DcChar = DcChar::from_short(2465);
+/// Iterates over an EM3 sequence or map with optional loop label, fallible ?-pull boolean, optional key binding slot, value/borrow binding slot, iterable expression, body, and optional no-break else block. (Dc 2466).
+pub const DC_BEGIN_EM3_FOR_EACH: DcChar = DcChar::from_short(2466);
+/// Terminates an EM3 foreach loop begun by Dc 2466. (Dc 2467).
+pub const DC_END_EM3_FOR_EACH: DcChar = DcChar::from_short(2467);
+/// Exits the innermost or labeled enclosing loop (break [$val] or breakTo <label> [$val]; type Never). (Dc 2468).
+pub const DC_EM3_BREAK: DcChar = DcChar::from_short(2468);
+/// Advances to the next iteration of the innermost or labeled enclosing loop (continue or continueTo <label>; type Never). (Dc 2469).
+pub const DC_EM3_CONTINUE: DcChar = DcChar::from_short(2469);
+/// Propagates an error value to the nearest enclosing try block or the enclosing routine's throws contract (type Never). (Dc 2470).
+pub const DC_THROW_ERROR: DcChar = DcChar::from_short(2470);
+/// Evaluates a fallible try body, running inner defer and errdefer cleanups on failure before dispatching to the first matching Dc 2473 catch arm. (Dc 2471).
+pub const DC_BEGIN_TRY_CATCH: DcChar = DcChar::from_short(2471);
+/// Terminates a try-catch expression begun by Dc 2471. (Dc 2472).
+pub const DC_END_TRY_CATCH: DcChar = DcChar::from_short(2472);
+/// Handles errors matching the declared error type in a Dc 2471..Dc 2472 try-catch expression, binding the caught value to an identifier or Dc 600 wildcard. (Dc 2473).
+pub const DC_CATCH_ARM: DcChar = DcChar::from_short(2473);
+/// Schedules an infallible LIFO scope-exit cleanup block (false = unconditional defer on all language exits; true = errdefer on error exits while any guarded obligation remains unconsumed). (Dc 2474).
+pub const DC_DEFER_CLEANUP: DcChar = DcChar::from_short(2474);
 /// Checked numeric addition of two operands of matching type; faults on overflow. (Dc 2512).
 pub const DC_ADD_OP: DcChar = DcChar::from_short(2512);
 /// Checked subtraction of the second operand from the first operand; faults on overflow. (Dc 2513).
@@ -736,9 +948,9 @@ pub const DC_SEQ_CONCAT_OP: DcChar = DcChar::from_short(2546);
 pub const DC_GET_POSITIONAL_FIELD_OP: DcChar = DcChar::from_short(2547);
 /// Evaluates the base tuple or positional struct expression then the replacement expression, returning a new value with the zero-based slot replaced. (Dc 2548).
 pub const DC_WITH_POSITIONAL_FIELD_OP: DcChar = DcChar::from_short(2548);
-/// Projects the named field specified by the second identifier operand from the first named-struct expression. (Dc 2549).
+/// Projects the named field (by local identifier or persistent System-block field Dc) from the first named-struct expression. (Dc 2549).
 pub const DC_GET_NAMED_FIELD_OP: DcChar = DcChar::from_short(2549);
-/// Evaluates the base named-struct expression then the replacement expression, returning a new struct value with the named field replaced. (Dc 2550).
+/// Evaluates the base named-struct expression then the replacement expression, returning a new struct value with the specified field replaced. (Dc 2550).
 pub const DC_WITH_NAMED_FIELD_OP: DcChar = DcChar::from_short(2550);
 /// Wraps an underlying representation expression into the target brand or in-module opaque nominal type. (Dc 2551).
 pub const DC_WRAP_NOMINAL_OP: DcChar = DcChar::from_short(2551);
@@ -750,7 +962,7 @@ pub const DC_TOTAL_ADD_OP: DcChar = DcChar::from_short(2553);
 pub const DC_TOTAL_SUB_OP: DcChar = DcChar::from_short(2554);
 /// Total numeric multiplication: returns result/T on bounded fixed-width integers (err on overflow) and exact T on arbitrary-precision int and rat. (Dc 2555).
 pub const DC_TOTAL_MUL_OP: DcChar = DcChar::from_short(2555);
-/// Total numeric division: returns result/T (err on zero divisor, or signed MIN / -1 on fixed-width integers; truncating toward zero on integers, exact reduced quotient on rat). (Dc 2556).
+/// Total truncating numeric division (tdiv in EM3): returns result/T (err on zero divisor, or signed MIN / -1 on fixed-width integers; truncating toward zero on integers, exact reduced quotient on rat). (Dc 2556).
 pub const DC_TOTAL_DIV_OP: DcChar = DcChar::from_short(2556);
 /// Total Euclidean modulo on integers: returns result/T with remainder r satisfying 0 <= r < |rhs| (err on zero divisor; ok 0 for signed MIN mod -1). (Dc 2557).
 pub const DC_TOTAL_MOD_OP: DcChar = DcChar::from_short(2557);
@@ -762,9 +974,9 @@ pub const DC_TOTAL_NEG_OP: DcChar = DcChar::from_short(2559);
 pub const DC_TOTAL_SHL_OP: DcChar = DcChar::from_short(2560);
 /// Total bitwise right shift of a fixed-width integer by a u32 bit count (logical on unsigned, arithmetic on signed), returning result/T (err if count >= bit width). (Dc 2561).
 pub const DC_TOTAL_SHR_OP: DcChar = DcChar::from_short(2561);
-/// Converts the first numeric operand to the target type: infallible T when strictly widening, or result/T when narrowing or bounds-checked. (Dc 2562).
+/// Converts the first operand to the explicitly specified target type: infallible T when strictly widening, or result/T when narrowing or bounds-checked. (Dc 2562).
 pub const DC_TOTAL_CONVERT_OP: DcChar = DcChar::from_short(2562);
-/// Reads the element of a sequence or buffer at a zero-based u64 index, returning option/Elem (none when out of bounds). (Dc 2563).
+/// Reads the element of a sequence, buffer, or map at the specified index or key, returning option/Elem (none when out of bounds or absent). (Dc 2563).
 pub const DC_TOTAL_SEQ_GET_OP: DcChar = DcChar::from_short(2563);
 /// Extracts half-open sub-sequence [start..end) using u64 indices, returning option/Seq (none unless start <= end <= length). (Dc 2564).
 pub const DC_TOTAL_SEQ_SLICE_OP: DcChar = DcChar::from_short(2564);
@@ -774,21 +986,23 @@ pub const DC_TOTAL_BUF_SET_OP: DcChar = DcChar::from_short(2565);
 pub const DC_OPTION_IS_SOME_OP: DcChar = DcChar::from_short(2566);
 /// Tests whether an option/T operand is none. (Dc 2567).
 pub const DC_OPTION_IS_NONE_OP: DcChar = DcChar::from_short(2567);
-/// Tests whether a result/T operand holds a success ok value. (Dc 2568).
+/// Tests whether a result operand holds a success ok value. (Dc 2568).
 pub const DC_RESULT_IS_OK_OP: DcChar = DcChar::from_short(2568);
-/// Tests whether a result/T operand holds a failure err value. (Dc 2569).
+/// Tests whether a result operand holds a failure err value. (Dc 2569).
 pub const DC_RESULT_IS_ERR_OP: DcChar = DcChar::from_short(2569);
-/// Evaluates an option/T or result/T expression and a fallback T expression, returning the unwrapped payload or the fallback value. (Dc 2570).
+/// Evaluates an option or result expression and a fallback T expression, returning the unwrapped payload or the fallback value. (Dc 2570).
 pub const DC_UNWRAP_OR_OP: DcChar = DcChar::from_short(2570);
-/// Converts an option/T operand into result/T, mapping some v to ok v and none to err of the second error operand. (Dc 2571).
+/// Converts an option/T operand into result, mapping some v to ok v and none to err of the second error operand. (Dc 2571).
 pub const DC_OPTION_OK_OR_OP: DcChar = DcChar::from_short(2571);
 /// Returns the encoded DcMixed payload byte length of an s (DcMst) value as a u64. (Dc 2572).
 pub const DC_BYTE_LEN_OP: DcChar = DcChar::from_short(2572);
-/// Parameterized immutable value-semantics StageL list type l/T over element type T. (Dc 2576).
+/// Feeds the evaluated output value of the left-hand stage expression into the right-hand pipeline consumer expression (a | b). (Dc 2573).
+pub const DC_STREAM_PIPE_OP: DcChar = DcChar::from_short(2573);
+/// Parameterized immutable value-semantics list type (l/T in StageL/StageR, T[] in EM3) over element type T. (Dc 2576).
 pub const DC_STAGEL_LIST_TYPE: DcChar = DcChar::from_short(2576);
 /// Parameterized mutable local StageL buffer type buf/T over element type T for linear-time construction and O(1) indexed updates. (Dc 2577).
 pub const DC_STAGEL_BUF_TYPE: DcChar = DcChar::from_short(2577);
-/// Constructs an immutable StageL list of the specified element type from zero or more evaluated element expressions. (Dc 2578).
+/// Constructs an immutable typed list of the explicitly specified element type from zero or more evaluated element expressions. (Dc 2578).
 pub const DC_BEGIN_STAGEL_LIST: DcChar = DcChar::from_short(2578);
 /// Terminates a StageL list constructor begun by Dc 2578. (Dc 2579).
 pub const DC_END_STAGEL_LIST: DcChar = DcChar::from_short(2579);
@@ -820,24 +1034,88 @@ pub const DC_S_FROM_DCS_OP: DcChar = DcChar::from_short(2613);
 pub const DC_SEQ_EXPLODE_OP: DcChar = DcChar::from_short(2614);
 /// Concatenates a list of sequences (l/l/T, l/dcs, or l/s) interspersed with the first separator operand, returning Seq. (Dc 2615).
 pub const DC_SEQ_IMPLODE_OP: DcChar = DcChar::from_short(2615);
-/// Requests a host capability payload (l/u8 -> l/u8 in StageL 3, s -> result/s in StageR 3) by yielding to the bootstrap kernel host ABI. (Dc 2616).
+/// Requests a host capability payload (l/u8 -> l/u8 in StageL 3, s -> result/s in StageR 3 and EM3) by yielding to the bootstrap kernel host ABI. (Dc 2616).
 pub const DC_REQUEST_HOST_CAPABILITY_OP: DcChar = DcChar::from_short(2616);
+/// Exact numeric division (/ and div in EM3): returns result/T on integers (err divisionByZero when rhs == 0, err overflow on signed MIN / -1, and err inexact when lhs is not evenly divisible by rhs) and exact fractional quotient on rat. (Dc 2617).
+pub const DC_EXACT_DIV_OP: DcChar = DcChar::from_short(2617);
+/// Total Euclidean integer quotient (ediv in EM3) paired with Dc 2557 (Euclidean modulo) so a == ediv(a, b) * b + (a mod b) with 0 <= (a mod b) < |b|. (Dc 2618).
+pub const DC_EUCLIDEAN_DIV_OP: DcChar = DcChar::from_short(2618);
+/// Checked numeric exponentiation (a ^ b / pow), returning result/T (0 ^ 0 == 1; err overflow on range overflow; err invalidDomain on negative integer exponent). (Dc 2619).
+pub const DC_POW_OP: DcChar = DcChar::from_short(2619);
+/// Bounds- or key-checked indexing ($x[$k]? / getku) across sequences and maps: unwraps present element or propagates err outOfBounds (or none in option-returning routines). (Dc 2620).
+pub const DC_SEQ_GET_OR_PROP_OP: DcChar = DcChar::from_short(2620);
+/// Bounds-checked half-open sequence slicing ($xs[$start..$end]? / sliceku): extracts [start..end) or propagates err outOfBounds (or none in option-returning routines). (Dc 2621).
+pub const DC_SEQ_SLICE_OR_PROP_OP: DcChar = DcChar::from_short(2621);
+/// Prelude inline subdocument framing builtin e($val, [$opts]): wraps $val in Dc 1989..Dc 1990 (eliding the wrapper deterministically at @pin when plain/unnecessary and preserving Node references). (Dc 2622).
+pub const DC_FRAME_SUBDOCUMENT_OP: DcChar = DcChar::from_short(2622);
+/// Prelude pure pinned graph node payload lookup (nodeContent($node): Node -> s) evaluated against the active document pin. (Dc 2623).
+pub const DC_NODE_CONTENT_OP: DcChar = DcChar::from_short(2623);
+/// Materializes an O(1) copy-on-write shared value ($x) from a read-only &x borrow on an Ordinary type (.copy() / copy(&x)). (Dc 2624).
+pub const DC_COW_COPY_OP: DcChar = DcChar::from_short(2624);
+/// Allocates a fresh 1-level outer backing copy of an Ordinary value or container while CoW-sharing nested Ordinary elements (.clone() / clone(...), permitted on active &mut borrows outside noalloc). (Dc 2625).
+pub const DC_SHALLOW_CLONE_OP: DcChar = DcChar::from_short(2625);
+/// Recursively allocates fresh right-sized backing storage across all nested slices, maps, and composite Ordinary fields (.deepCopy() / deepCopy(...)). (Dc 2626).
+pub const DC_DEEP_COPY_OP: DcChar = DcChar::from_short(2626);
+/// Appends an element in place to the back of a mutable CoW list place ((&mut xs).push($elem) / &mut xs[] = $elem) in amortized O(1) time. (Dc 2627).
+pub const DC_COW_SEQ_PUSH_OP: DcChar = DcChar::from_short(2627);
+/// Removes and returns the final element of a mutable CoW list place as option/<T> in O(1) time ((&mut xs).pop(), zero allocation when unshared). (Dc 2628).
+pub const DC_COW_SEQ_POP_OP: DcChar = DcChar::from_short(2628);
+/// Removes and returns the first element of a mutable CoW list place as option/<T> in O(1) time by advancing its slice start offset ((&mut xs).shift()). (Dc 2629).
+pub const DC_COW_SEQ_SHIFT_OP: DcChar = DcChar::from_short(2629);
+/// Prepends an element in place to the front of a mutable CoW list place ((&mut xs).unshift($elem)). (Dc 2630).
+pub const DC_COW_SEQ_UNSHIFT_OP: DcChar = DcChar::from_short(2630);
+/// Extends a mutable CoW list place in place at the back with all elements of the second sequence operand ((&mut xs).append(&other)). (Dc 2631).
+pub const DC_COW_SEQ_APPEND_OP: DcChar = DcChar::from_short(2631);
+/// Extends a mutable CoW list place in place at the front with all elements of the second sequence operand preserving element order ((&mut xs).prepend(&other)). (Dc 2632).
+pub const DC_COW_SEQ_PREPEND_OP: DcChar = DcChar::from_short(2632);
+/// Returns the first element of a sequence (.first(): option/<T> on dynamic sequences; T on NonEmpty/<T>). (Dc 2633).
+pub const DC_SEQ_FIRST_OP: DcChar = DcChar::from_short(2633);
+/// Returns the final element of a sequence (.last(): option/<T> on dynamic sequences; T on NonEmpty/<T>). (Dc 2634).
+pub const DC_SEQ_LAST_OP: DcChar = DcChar::from_short(2634);
+/// Returns the tail sub-sequence after the first element (.rest(): option/<Seq> on dynamic sequences; l/T on NonEmpty/<T>). (Dc 2635).
+pub const DC_SEQ_REST_OP: DcChar = DcChar::from_short(2635);
+/// Converts the operand to a target type uniquely deduced from EM3 type context ($x.to() / tua), keeping StageR Dc 2562 strictly explicit-type-only. (Dc 2636).
+pub const DC_CONTEXTUAL_CONVERT_OP: DcChar = DcChar::from_short(2636);
 /// Fixed-slot n-ary tuple type parameterized by a Dc 310..Dc 311 list of slot types. (Dc 2672).
 pub const DC_TYPE_TUPLE: DcChar = DcChar::from_short(2672);
 /// References a declared positional or named struct type by identifier or resolved graph Dc. (Dc 2673).
 pub const DC_TYPE_STRUCT: DcChar = DcChar::from_short(2673);
 /// Parameterized optional value type option/T with variants none and some T. (Dc 2674).
 pub const DC_TYPE_OPTION: DcChar = DcChar::from_short(2674);
-/// Parameterized fallible result type result/T with variants ok T and err error. (Dc 2675).
+/// Parameterized single-argument StageR fallible result type result/T with variants ok T and err error. (Dc 2675).
 pub const DC_TYPE_RESULT: DcChar = DcChar::from_short(2675);
-/// Structured non-panicking StageR diagnostic error value type. (Dc 2676).
+/// Structured non-panicking built-in diagnostic error value type. (Dc 2676).
 pub const DC_TYPE_ERROR: DcChar = DcChar::from_short(2676);
 /// Immutable bounds-checked read-only window handle over a host-managed streaming extent. (Dc 2677).
 pub const DC_TYPE_VIEW: DcChar = DcChar::from_short(2677);
 /// Immutable value-typed cursor advancing functionally over a host-managed extent view. (Dc 2678).
 pub const DC_TYPE_CURSOR: DcChar = DcChar::from_short(2678);
-/// References a declared StageR brand, module-opaque type, or enum type by identifier or resolved graph Dc. (Dc 2679).
+/// References a declared brand, module-opaque type, enum type, or generic type parameter by identifier or resolved graph Dc. (Dc 2679).
 pub const DC_TYPE_NOMINAL: DcChar = DcChar::from_short(2679);
+/// Two-parameter EM3 fallible result type result/<T, E> with success payload type T and checked error type E. (Dc 2680).
+pub const DC_TYPE_TYPED_RESULT: DcChar = DcChar::from_short(2680);
+/// Parameterized dynamic ordered key-value map type r/<K, V> over Ordinary key type K and Ordinary value type V. (Dc 2681).
+pub const DC_TYPE_ORDERED_MAP: DcChar = DcChar::from_short(2681);
+/// Fixed-length homogeneous array type T[N] parameterized by element type T and compile-time natural length N. (Dc 2682).
+pub const DC_TYPE_FIXED_ARRAY: DcChar = DcChar::from_short(2682);
+/// Parameterized arithmetic interval type Range/<T> over endpoint type T. (Dc 2683).
+pub const DC_TYPE_RANGE: DcChar = DcChar::from_short(2683);
+/// Authenticated graph Node reference handle type preserving O(1) node provenance and capability authority. (Dc 2684).
+pub const DC_TYPE_GRAPH_NODE: DcChar = DcChar::from_short(2684);
+/// First-class EM3 function type fn(params...): Ret [throws E] [impure with ...] [noalloc] [conststack] [halts] encoding parameter borrow modes, return type, and effect/guarantee contracts. (Dc 2685).
+pub const DC_BEGIN_FUNCTION_TYPE: DcChar = DcChar::from_short(2685);
+/// Terminates a function type begun by Dc 2685. (Dc 2686).
+pub const DC_END_FUNCTION_TYPE: DcChar = DcChar::from_short(2686);
+/// Instantiates a parameterized nominal type or alias (Foo/<T1, T2>) with one or more type arguments. (Dc 2687).
+pub const DC_BEGIN_GENERIC_TYPE_APP: DcChar = DcChar::from_short(2687);
+/// Terminates a generic type application begun by Dc 2687. (Dc 2688).
+pub const DC_END_GENERIC_TYPE_APP: DcChar = DcChar::from_short(2688);
+/// Compiler-intrinsic structural equality trait bound and deriving protocol (/<T: Eq> and deriving (Eq)). (Dc 2689).
+pub const DC_TRAIT_EQ: DcChar = DcChar::from_short(2689);
+/// Compiler-intrinsic total ordering trait bound and deriving protocol (/<T: Ord> and deriving (Ord)). (Dc 2690).
+pub const DC_TRAIT_ORD: DcChar = DcChar::from_short(2690);
+/// Compiler-intrinsic lexical scope-exit destructor trait (impl Drop for T). (Dc 2691).
+pub const DC_TRAIT_DROP: DcChar = DcChar::from_short(2691);
 /// Asserts whether the subject character, instruction, format, or operation is deterministic across all supported execution platforms. Declared selectively where explicit fail-closed allowlisting is needed (such as WebAssembly instructions and value-type formats); there is no intention to declare Dc 2736 on every Dc that has deterministic operation. (Dc 2736).
 pub const DC_IS_DETERMINISTIC: DcChar = DcChar::from_short(2736);
 

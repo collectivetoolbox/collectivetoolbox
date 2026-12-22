@@ -128,7 +128,7 @@ impl<'a> DcDocumentNavigator<'a> {
         }
     }
 
-    pub(super) fn decode_literal_from_cursor(
+    pub(crate) fn decode_literal_from_cursor(
         &mut self,
         policy: &DcProjectionPolicy,
         resolver: &dyn SyntaxRuleResolver,
@@ -520,6 +520,49 @@ impl<'a> DcDocumentNavigator<'a> {
         };
         self.cursor = next_off;
         Ok(Some(ch))
+    }
+
+    /// Returns up to `max_tokens` tokens consumed since `checkpoint`, without
+    /// scanning into trailing raw binary sections of an opaque container.
+    pub(crate) fn consumed_prefix_tokens_since(
+        &mut self,
+        checkpoint: &NavigatorCheckpoint,
+        max_tokens: usize,
+    ) -> Result<Vec<DcChar>> {
+        let mut out = Vec::with_capacity(max_tokens);
+        if max_tokens == 0 {
+            return Ok(out);
+        }
+        let spliced_consumed =
+            checkpoint.spliced_len().saturating_sub(self.spliced_len());
+        if let Some(slice) = self
+            .spliced_buf
+            .get(checkpoint.spliced_head..checkpoint.spliced_end)
+        {
+            out.extend(
+                slice
+                    .iter()
+                    .take(spliced_consumed.min(max_tokens))
+                    .copied(),
+            );
+        }
+        if out.len() < max_tokens && self.cursor > checkpoint.cursor {
+            let saved_span = self.active_span;
+            self.active_span =
+                DcByteSpan::new(checkpoint.cursor, self.cursor);
+            let mut offset = checkpoint.cursor;
+            while out.len() < max_tokens && offset < self.cursor {
+                let Some((ch, next_off)) =
+                    self.read_token_or_binary_at(offset)?
+                else {
+                    break;
+                };
+                out.push(ch);
+                offset = next_off;
+            }
+            self.active_span = saved_span;
+        }
+        Ok(out)
     }
 
     /// Returns all tokens consumed between `checkpoint` and the navigator's current state.
