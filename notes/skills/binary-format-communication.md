@@ -1,5 +1,5 @@
-When describing a binary format, please include a clear annotated illustration,
-like this:
+When requested to use this skill to describe a binary format, please include a
+clear annotated illustration, like this:
 
 ff d8 ff e0 00 10 4a 46 49 46 00 01 01 00 00 01
                   J  F  I  F
