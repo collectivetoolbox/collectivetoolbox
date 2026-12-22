@@ -46,11 +46,11 @@ use std/bootstrap_bundler/raw_client:
 }.
 use std/bootstrap_bundler/scan:
     bundledMod parseCallerModuleStream buildStageLConverterEntryModule
-    buildStageRBytesEntryModule buildStageRDcsEntryModuleWithHdr
+    buildStageRBytesEntryModule buildStageRDcsEntryModule
 }.
 use std/bootstrap_bundler/namespace:
     verifyStdDcsExports graphTokensUseStager
-    inspectStandaloneGraphRoutine snapshotModulePathHdrMode
+    inspectStandaloneGraphRoutine
 }.
 use std/bootstrap_bundler/condense: bundleDcModuleDeps }.
 
@@ -296,13 +296,9 @@ v/l/dcVal/bundleStandaloneRoutineWithRaw rawClient/cliIn dcVal/rDc
                 concat
                     b"Namespace std//dcs does not export decodeDcsDc"
                     b"tf and encodeDcsDctf".
-    immu tup: rawClient b u8 l/dcVal }/hmRes
-        snapshotModulePathHdrMode /cli.
-    set /cli field /hmRes u32:0.
-    if not field /hmRes u32:1 } } return field /hmRes u32:3.
     immu tup: rawClient b l/dcVal }/b3
         bundleDcModuleDeps /cli
-            buildStageRDcsEntryModuleWithHdr /rDc field /hmRes u32:2
+            buildStageRDcsEntryModule /rDc
             true.
     field /b3 u32:2.
 

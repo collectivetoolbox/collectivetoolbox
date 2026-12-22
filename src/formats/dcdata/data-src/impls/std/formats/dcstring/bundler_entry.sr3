@@ -34,34 +34,29 @@ use std/dc:
     dcBeginStagerModule dcBeginUseImport dcBooleanFalse dcBooleanTrue
     dcEndMatch dcEndRoutineCall dcEndRoutineDecl dcEndStagelList
     dcEndStagerModule dcEndUseImport
-    dcGlobalGraphSystemBlockMostRecentNodeId dcHasA dcInContextOf
-    dcMatchCaseArm dcNamespaceDecl dcOptionalAbsent dcParamSlurpy
-    dcProgrammaticIdentifier dcResolveToPin dcRoutineParam
-    dcStagelListType dcTypeError dcTypeString dcTypedValueRef
-    dcUseImportItem
+    dcGlobalGraphSystemBlockMostRecentNodeId dcMatchCaseArm
+    dcNamespaceDecl dcOptionalAbsent dcParamSlurpy dcResolveToPin
+    dcRoutineParam dcStagelListType dcTypeError dcTypeString
+    dcTypedValueRef
 }.
 use std/format: fmtU8 }.
 use std/utilities/seq:
-    noRegionId dcAtOr u8sToUnicodeDcs u8ListEq emptyU128Set
-    u128SetContains u128SetInsert isSysRegionId
+    noRegionId dcAtOr u8sToUnicodeDcs emptyU128Set u128SetContains
+    u128SetInsert isSysRegionId
 }.
 use std/formats/dc_framing:
     u128Step optU128Step errRecord stripLeadingComments
     skipAllComments skipBalancedFrame parsePinDescriptionAt
 }.
 use std/formats/dcdata/graph_client:
-    capClient capCallRes capRawBytesRes capOptNodeRes capBoolRes
-    capU128ListRes capTripleListRes tripleRec emptyClient pinClientTo
-    queryNodeRaw queryTriples dcIsEquiv
+    capClient capCallRes capOptNodeRes capBoolRes emptyClient
+    pinClientTo queryNodeRaw dcIsEquiv
 }.
-use std/formats/dcdata/graph_client_wasm:
-    resolveStageLOrRDecomp resolveHasAValueAscii
-}.
+use std/formats/dcdata/graph_client_wasm: resolveStageLOrRDecomp }.
 use std/formats/dcstring/bundler_scan:
-    bundledMod collectLocalDcsAndStagerFlag encodeFilePathVariant
-    findFilePathContextNodes parseCallerModuleStream readFilePathSegs
-    readTokAtom readTokOptAtom resolveNsSegsRes scanDcRefsInRange
-    scanModRes skipTokenDcType snapshotModulePathHdrMode
+    bundledMod collectLocalDcsAndStagerFlag parseCallerModuleStream
+    readFilePathSegs readTokAtom readTokOptAtom resolveNsSegsRes
+    scanDcRefsInRange scanModRes skipTokenDcType
 }.
 use std/formats/dcstring/bundler_ns: resolveEntityNamespace }.
 use std/formats/dcstring/bundler:
@@ -97,28 +92,15 @@ pub v/l/dc/buildStageRBytesEntryModule dc/routineDc
     bufFreeze /out.
 
 : Builds a StageR 3 `step` adapter (`v/l/u8/step l/u8/input`) that
-: decodes DcTF bytes via `std/dcs:decodeDcsDctf`, calls `(dcs -> dcs)`
-: `routineDc`, and re-encodes via `std/dcs:encodeDcsDctf` using
-: `hdrMode` (`0` = `Dc 1963`, `2` = legacy `Dc 511 f229`).
+: decodes DcTF bytes via `dc:l8589987673` (`decodeDcsDctf`), calls
+: `(dcs -> dcs)` `routineDc`, and re-encodes via `dc:l8589987672`
+: (`encodeDcsDctf`).
 : @dc l8590053894
 pub v/l/dc/buildStageRDcsEntryModuleWithHdr dc/routineDc u8/hdrMode
-    let buf/dc/out bufNew dc: u64:96.
+    let buf/dc/out bufNew dc: u64:64.
+    if eq /hdrMode u8:255 } nop.
     bufPush /out /dcBeginStagerModule.
     bufPush /out /dcOptionalAbsent.
-    bufPush /out /dcBeginUseImport.
-    bufExtend /out
-        encodeFilePathVariant
-            l/l/u8: b"std" b"dcs" }
-            l/u128: }
-            u8:0
-            /hdrMode.
-    bufPush /out /dcUseImportItem.
-    bufExtend /out tokIdent b"decodeDcsDctf".
-    bufPush /out /dcOptionalAbsent.
-    bufPush /out /dcUseImportItem.
-    bufExtend /out tokIdent b"encodeDcsDctf".
-    bufPush /out /dcOptionalAbsent.
-    bufPush /out /dcEndUseImport.
     bufPush /out /dcBeginRoutineDecl.
     bufPush /out /dcBooleanFalse.
     bufPush /out /dcOptionalAbsent.
@@ -131,7 +113,7 @@ pub v/l/dc/buildStageRDcsEntryModuleWithHdr dc/routineDc u8/hdrMode
     bufExtend /out tokIdent b"input".
     bufPush /out /dcBeginMatch.
     bufPush /out /dcBeginRoutineCall.
-    bufExtend /out tokIdent b"decodeDcsDctf".
+    bufExtend /out tokAtomDc dc:l8589987673.
     bufPush /out /dcTypedValueRef.
     bufPush /out /dcOptionalAbsent.
     bufExtend /out tokIdent b"input".
@@ -141,7 +123,7 @@ pub v/l/dc/buildStageRDcsEntryModuleWithHdr dc/routineDc u8/hdrMode
     bufPush /out /dcTypeString.
     bufExtend /out tokIdent b"d".
     bufPush /out /dcBeginRoutineCall.
-    bufExtend /out tokIdent b"encodeDcsDctf".
+    bufExtend /out tokAtomDc dc:l8589987672.
     bufPush /out /dcBeginRoutineCall.
     bufExtend /out tokAtomDc /routineDc.
     bufPush /out /dcTypedValueRef.
@@ -163,98 +145,52 @@ pub v/l/dc/buildStageRDcsEntryModuleWithHdr dc/routineDc u8/hdrMode
     bufFreeze /out.
 
 : Builds a StageR 3 `step` adapter (`v/l/u8/step l/u8/input`) that
-: decodes DcTF bytes via `std/dcs:decodeDcsDctf`, calls `(dcs -> dcs)`
-: `routineDc`, and re-encodes via `std/dcs:encodeDcsDctf`.
+: decodes DcTF bytes via `dc:l8589987673` (`decodeDcsDctf`), calls
+: `(dcs -> dcs)` `routineDc`, and re-encodes via `dc:l8589987672`
+: (`encodeDcsDctf`).
 : @dc l8590028887
 pub v/l/dc/buildStageRDcsEntryModule dc/routineDc
     buildStageRDcsEntryModuleWithHdr /routineDc u8:0.
 
-: Verifies that `std/dcs` in `cli` exports both `decodeDcsDctf` and
-: `encodeDcsDctf`.
+: Verifies that `cliIn` resolves active StageL/StageR decompositions
+: for both `dc:l8589987673` (`decodeDcsDctf`) and `dc:l8589987672`
+: (`encodeDcsDctf`).
 : @dc l8590028888
 pub v/capBoolRes/verifyStdDcsExports capClient/cliIn
-    immu capU128ListRes/fpRes
-        findFilePathContextNodes /cliIn l/l/u8: b"std" b"dcs" }.
-    let capClient/cli field /fpRes cli:.
-    if not field /fpRes ok:
+    immu capOptNodeRes/decR
+        resolveStageLOrRDecomp /cliIn dc:l8589987673 true.
+    let capClient/cli field /decR cli:.
+    if eq field /decR tag: } u8:2
         return
             structNew capBoolRes:
                 cli: /cli
                 ok: false
                 val: false
-                errTokens: field /fpRes errTokens:
+                errTokens: field /decR payload:
             }.
-    let b/hasDec false.
-    let b/hasEnc false.
-    foreach u128/ctxId: field /fpRes ids:
-        immu capTripleListRes/inCtx
-            queryTriples /cli
-                true
-                /dcInContextOf
-                false
-                dc:0
-                true
-                dcFromU128 /ctxId.
-        set /cli field /inCtx cli:.
-        if not field /inCtx ok:
-            return
-                structNew capBoolRes:
-                    cli: /cli
-                    ok: false
-                    val: false
-                    errTokens: field /inCtx errTokens:
-                }.
-        foreach tripleRec/ct: field /inCtx triples:
-            immu u128/hasAId u128FromDc field /ct subj:.
-            if not isSysRegionId /hasAId } } continue.
-            immu capOptNodeRes/stNr queryNodeRaw /cli /hasAId.
-            set /cli field /stNr cli:.
-            if eq field /stNr tag: } u8:2
-                return
-                    structNew capBoolRes:
-                        cli: /cli
-                        ok: false
-                        val: false
-                        errTokens: field /stNr payload:
-                    }.
-            if ne field /stNr tag: } u8:1 } continue.
-            immu l/dc/st field /stNr payload:.
-            if
-                or
-                    ne len /st } u64:3
-                    or
-                        ne dcAtOr /st u64:0 dc:0 } /dcHasA
-                        ne
-                            dcAtOr /st u64:2 dc:0
-                            /dcProgrammaticIdentifier
-                continue.
-            immu capRawBytesRes/idr
-                resolveHasAValueAscii /cli /hasAId.
-            set /cli field /idr cli:.
-            if not field /idr ok:
-                return
-                    structNew capBoolRes:
-                        cli: /cli
-                        ok: false
-                        val: false
-                        errTokens: field /idr errTokens:
-                    }.
-            if u8ListEq field /idr rawBytes: } b"decodeDcsDctf"
-                set /hasDec true.
-            elif u8ListEq field /idr rawBytes: } b"encodeDcsDctf"
-                set /hasEnc true.
-            if and /hasDec /hasEnc
-                return
-                    structNew capBoolRes:
-                        cli: /cli
-                        ok: true
-                        val: true
-                        errTokens: l/dc: }
-                    }.
+    if ne field /decR tag: } u8:1
+        return
+            structNew capBoolRes:
+                cli: /cli
+                ok: true
+                val: false
+                errTokens: l/dc: }
+            }.
+    immu capOptNodeRes/encR
+        resolveStageLOrRDecomp /cli dc:l8589987672 true.
+    set /cli field /encR cli:.
+    if eq field /encR tag: } u8:2
+        return
+            structNew capBoolRes:
+                cli: /cli
+                ok: false
+                val: false
+                errTokens: field /encR payload:
+            }.
     structNew capBoolRes:
         cli: /cli
         ok: true
-        val: and /hasDec /hasEnc
+        val: eq field /encR tag: } u8:1
         errTokens: l/dc: }
     }.
 
@@ -799,15 +735,9 @@ pub v/tup: b l/u8 l/u8 }/bridgeBuildRoutineEntryModule
                             b"Namespace std//dcs does not export dec"
                             b"odeDcsDctf and encodeDcsDctf"
             }.
-    immu tup: capClient b u8 l/dc }/hmRes
-        snapshotModulePathHdrMode /cli.
-    if not field /hmRes u32:1
-        return
-            tupNew: false b"" encodeDcStream field /hmRes u32:3 } } }.
     tupNew:
         true
-        encodeDcStream
-            buildStageRDcsEntryModuleWithHdr /rDc field /hmRes u32:2
+        encodeDcStream buildStageRDcsEntryModule /rDc
         b""
     }.
 
@@ -915,13 +845,9 @@ v/l/dc/bundleRoutineEntryTokens capClient/cliIn dc/rDc u8/abiMode
                 concat
                     b"Namespace std//dcs does not export decodeDcsDc"
                     b"tf and encodeDcsDctf".
-    immu tup: capClient b u8 l/dc }/hmRes
-        snapshotModulePathHdrMode /cli.
-    set /cli field /hmRes u32:0.
-    if not field /hmRes u32:1 } } return field /hmRes u32:3.
     immu capCallRes/b3
         bundleDcModuleDeps /cli
-            buildStageRDcsEntryModuleWithHdr /rDc field /hmRes u32:2
+            buildStageRDcsEntryModule /rDc
             true.
     field /b3 payload:.
 

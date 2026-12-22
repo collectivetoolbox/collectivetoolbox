@@ -650,68 +650,28 @@ pub v/l/bundledMod/propagateTransitiveStagerDecls l/bundledMod/depList
         set /i add /i u64:1.
     bufFreeze /out.
 
-: Verifies that `std/dcs` exports both `decodeDcsDctf` and
-: `encodeDcsDctf` -> `(cli, ok, val, errTokens)`.
+: Verifies that `cliIn` resolves active StageL/StageR decompositions
+: for `dc:l8589987673` (`decodeDcsDctf`) and `dc:l8589987672`
+: (`encodeDcsDctf`) -> `(cli, ok, val, errTokens)`.
 : @dc l8590044002
 pub v/tup: rawClient b b l/dcVal }/verifyStdDcsExports rawClient/cliIn
-    immu dcVal/z dcNew u64:0 u64:0.
-    immu tup: rawClient b l/u128Val l/dcVal }/fpRes
-        findFilePathContextNodes /cliIn l/l/u8: b"std" b"dcs" }.
-    let rawClient/cli field /fpRes u32:0.
-    if not field /fpRes u32:1
-        return tupNew: /cli false false field /fpRes u32:3 } }.
-    let b/hasDec false.
-    let b/hasEnc false.
-    foreach u128Val/ctxId: field /fpRes u32:2
-        immu tup: rawClient b l/tripleRec l/dcVal }/inCtx
-            queryActiveTriples /cli
-                /dcInContextOf
-                false
-                /z
-                true
-                dcFromU128Raw /ctxId.
-        set /cli field /inCtx u32:0.
-        if not field /inCtx u32:1
-            return tupNew: /cli false false field /inCtx u32:3 } }.
-        foreach tripleRec/ct: field /inCtx u32:2
-            immu u128Val/hasAId dcToU128Raw field /ct u32:2.
-            if isSysRegionId /hasAId
-                immu tup: rawClient u8 l/dcVal }/stNr
-                    queryActiveNodeRaw /cli /hasAId.
-                set /cli field /stNr u32:0.
-                if eq field /stNr u32:1 } u8:2
-                    return
-                        tupNew:
-                            /cli false false
-                            field /stNr u32:2
-                        }.
-                if eq field /stNr u32:1 } u8:1
-                    immu l/dcVal/st field /stNr u32:2.
-                    if
-                        and
-                            eq len /st } u64:3
-                            and
-                                eq dcAtOr /st u64:0 /z } /dcHasA
-                                eq
-                                    dcAtOr /st u64:2 /z
-                                    /dcProgrammaticIdentifier
-                        immu tup: rawClient b l/u8 l/dcVal }/idr
-                            resolveHasAValueAscii /cli /hasAId.
-                        set /cli field /idr u32:0.
-                        if not field /idr u32:1
-                            return
-                                tupNew:
-                                    /cli false false
-                                    field /idr u32:3
-                                }.
-                        if eq field /idr u32:2 } b"decodeDcsDctf"
-                            set /hasDec true.
-                        elif eq field /idr u32:2 } b"encodeDcsDctf"
-                            set /hasEnc true.
-                        if and /hasDec /hasEnc
-                            return
-                                tupNew: /cli true true l/dcVal: } }.
-    tupNew: /cli true and /hasDec /hasEnc } l/dcVal: } }.
+    immu tup: rawClient u8 l/dcVal }/decR
+        resolveStageLOrRDecomp /cliIn
+            dcNew u64:8589987673 u64:0
+            true.
+    let rawClient/cli field /decR u32:0.
+    if eq field /decR u32:1 } u8:2
+        return tupNew: /cli false false field /decR u32:2 } }.
+    if ne field /decR u32:1 } u8:1
+        return tupNew: /cli true false l/dcVal: } }.
+    immu tup: rawClient u8 l/dcVal }/encR
+        resolveStageLOrRDecomp /cli
+            dcNew u64:8589987672 u64:0
+            true.
+    set /cli field /encR u32:0.
+    if eq field /encR u32:1 } u8:2
+        return tupNew: /cli false false field /encR u32:2 } }.
+    tupNew: /cli true eq field /encR u32:1 } u8:1 } l/dcVal: } }.
 
 : Determines whether `cliIn` defines `Dc 1963` (`EM3 Module Path`) ->
 : `(cli, ok, hdrMode, errTokens)` (`hdrMode = 0` for `Dc 1963`,

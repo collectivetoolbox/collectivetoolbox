@@ -50,13 +50,12 @@ use std/formats/dcdata/graph_client_wasm:
     expandWasmTokens execPureWasmBytesToRawBytes
     execPureWasmToRawBytes execPureWasmBytesStep execPureWasmStep
 }.
-use std/formats/dcstring/bundler_scan: snapshotModulePathHdrMode }.
 use std/formats/dcstring/bundler:
     buildStageLConverterEntryModule bundleDcModuleDeps
     prependStage0KvMap
 }.
 use std/formats/dcstring/bundler_entry:
-    buildStageRBytesEntryModule buildStageRDcsEntryModuleWithHdr
+    buildStageRBytesEntryModule buildStageRDcsEntryModule
     verifyStdDcsExports inspectStandaloneGraphRoutine
 }.
 
@@ -1021,23 +1020,7 @@ pub v/tup: capRawBytesRes u8 l/convStep }/compileGraphRoutineWasm
                         }
                         u8:2 /pool
                     }.
-            immu tup: capClient b u8 l/dc }/hmRes
-                snapshotModulePathHdrMode /cli.
-            set /cli field /hmRes u32:0.
-            if not field /hmRes u32:1
-                return
-                    tupNew:
-                        structNew capRawBytesRes:
-                            cli: /cli
-                            ok: false
-                            rawBytes: b""
-                            errTokens: field /hmRes u32:3
-                        }
-                        u8:2 /pool
-                    }.
-            set /srEntry
-                buildStageRDcsEntryModuleWithHdr /routineDc
-                    field /hmRes u32:2.
+            set /srEntry buildStageRDcsEntryModule /routineDc.
         immu convListRes/dirSr
             findDirectOneHopConverter /cli
                 l/u128: u128FromDc /dcBeginStagerModule } }

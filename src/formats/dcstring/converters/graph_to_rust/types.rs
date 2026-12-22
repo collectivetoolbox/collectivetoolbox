@@ -516,15 +516,9 @@ impl GraphEnv {
                                 .or_default()
                                 .push(item.gid);
                         }
-                        if item.gid == 8_589_987_673
-                            || (ns_key.as_deref() == Some("std/dcs")
-                                && r.name == "decodeDcsDctf")
-                        {
+                        if item.gid == 8_589_987_673 {
                             env.std_targets.dcs_decode_dctf = Some(item.gid);
-                        } else if item.gid == 8_589_987_672
-                            || (ns_key.as_deref() == Some("std/dcs")
-                                && r.name == "encodeDcsDctf")
-                        {
+                        } else if item.gid == 8_589_987_672 {
                             env.std_targets.dcs_encode_dctf = Some(item.gid);
                         }
                     }

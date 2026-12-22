@@ -1121,28 +1121,16 @@ pub v/l/dcVal/buildStageRBytesEntryModule dcVal/routineDc
     bufPush /out /dcEndStagerModule.
     bufFreeze /out.
 
-: Builds StageR 3 `(dcs -> dcs)` `step` entry module (`Dc 2221`) using
-: `hdrMode` (`0` = `Dc 1963`, `2` = legacy `Dc 511 f229`).
+: Builds StageR 3 `(dcs -> dcs)` `step` entry module (`Dc 2221`)
+: calling `dc:l8589987673` (`decodeDcsDctf`) and `dc:l8589987672`
+: (`encodeDcsDctf`) directly by `atom_dc`.
 : @dc l8590053891
 pub v/l/dcVal/buildStageRDcsEntryModuleWithHdr dcVal/routineDc
         u8/hdrMode
-    let buf/dcVal/out bufNew dcVal: u64:96.
+    let buf/dcVal/out bufNew dcVal: u64:64.
+    if eq /hdrMode u8:255 } nop.
     bufPush /out /dcBeginStagerModule.
     bufPush /out /dcOptionalAbsent.
-    bufPush /out /dcBeginUseImport.
-    bufExtend /out
-        encodeFilePathVariant
-            l/l/u8: b"std" b"dcs" }
-            l/u128Val: }
-            u8:0
-            /hdrMode.
-    bufPush /out /dcUseImportItem.
-    bufExtend /out tokIdent b"decodeDcsDctf".
-    bufPush /out /dcOptionalAbsent.
-    bufPush /out /dcUseImportItem.
-    bufExtend /out tokIdent b"encodeDcsDctf".
-    bufPush /out /dcOptionalAbsent.
-    bufPush /out /dcEndUseImport.
     bufPush /out /dcBeginRoutineDecl.
     bufPush /out /dcBooleanFalse.
     bufPush /out /dcOptionalAbsent.
@@ -1155,7 +1143,7 @@ pub v/l/dcVal/buildStageRDcsEntryModuleWithHdr dcVal/routineDc
     bufExtend /out tokIdent b"input".
     bufPush /out /dcBeginMatch.
     bufPush /out /dcBeginRoutineCall.
-    bufExtend /out tokIdent b"decodeDcsDctf".
+    bufExtend /out tokAtomDc dcNew u64:8589987673 u64:0.
     bufPush /out /dcTypedValueRef.
     bufPush /out /dcOptionalAbsent.
     bufExtend /out tokIdent b"input".
@@ -1165,7 +1153,7 @@ pub v/l/dcVal/buildStageRDcsEntryModuleWithHdr dcVal/routineDc
     bufPush /out /dcTypeString.
     bufExtend /out tokIdent b"d".
     bufPush /out /dcBeginRoutineCall.
-    bufExtend /out tokIdent b"encodeDcsDctf".
+    bufExtend /out tokAtomDc dcNew u64:8589987672 u64:0.
     bufPush /out /dcBeginRoutineCall.
     bufExtend /out tokAtomDc /routineDc.
     bufPush /out /dcTypedValueRef.
