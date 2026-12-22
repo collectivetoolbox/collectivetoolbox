@@ -314,11 +314,14 @@ struct ctxNsEntry:
     l/l/u8/nsSegs.
 
 : Resolves one referenced `refU` directly by Dc ID without reading
-: `Dc 574` identifiers or fanning out across sibling namespace items.
+: `Dc 574` identifiers or fanning out across sibling namespace items
+: (falling back to `resolveEntityNamespace` strictly on historical
+: snapshots predating `Dc 2737` whose pinned `f1681` requires real
+: carrier namespaces).
 : @dc l8590005229
 v/tup: capClient b l/dc b l/u8 l/bundledMod }/resolveRefDcDep
         capClient/cli u128/refU b/allowStager l/l/u128/knownLocalSet
-        l/l/u128/slIntSet
+        l/l/u128/slIntSet b/legacyNsFanout
     let capClient/curCli /cli.
     if u128SetContains /knownLocalSet /refU
         return
@@ -337,6 +340,24 @@ v/tup: capClient b l/dc b l/u8 l/bundledMod }/resolveRefDcDep
     if ne field /dnr tag: } u8:1
         return
             tupNew: /curCli true l/dc: } false b"" l/bundledMod: } }.
+    if /legacyNsFanout
+        immu resolveNsSegsRes/nsr
+            resolveEntityNamespace /curCli /refDc.
+        set /curCli field /nsr cli:.
+        if not field /nsr ok:
+            return
+                tupNew:
+                    /curCli false
+                    field /nsr errTokens:
+                    false b"" l/bundledMod: }
+                }.
+        if field /nsr found:
+            return
+                tupNew:
+                    /curCli true l/dc: } true
+                    joinNsSegs field /nsr segs:
+                    l/bundledMod: }
+                }.
     immu tup: capClient b u128 b l/dc }/ctxr
         resolveEntityContextId /curCli /refDc.
     set /curCli field /ctxr u32:0.
@@ -573,6 +594,7 @@ v/tup: loadNsRes l/l/u128 }/collectTransitiveDepMods capClient/cli
         l/bundledMod/callerMods b/allowStager
     let capClient/curCli /cli.
     let b/slIntLoaded false.
+    let b/legacyNsFanout false.
     let l/l/u128/slIntSet emptyU128Set.
     let buf/bundledMod/depModsBuf bufNew bundledMod: u64:16.
     let buf/ctxNsEntry/ctxNsBuf bufNew ctxNsEntry: u64:8.
@@ -616,7 +638,7 @@ v/tup: loadNsRes l/l/u128 }/collectTransitiveDepMods capClient/cli
             if listContainsU8Seq /loadedNs /nsKey } continue.
             set /loadedNs appendUniqueU8Seq /loadedNs /nsKey.
             if not /slIntLoaded
-                immu tup: capClient b l/l/u128 l/dc }/slq
+                immu tup: capClient b b l/l/u128 l/dc }/slq
                     queryStageLInternalSet /curCli.
                 set /curCli field /slq u32:0.
                 if not field /slq u32:1
@@ -626,11 +648,12 @@ v/tup: loadNsRes l/l/u128 }/collectTransitiveDepMods capClient/cli
                                 cli: /curCli
                                 ok: false
                                 mods: l/bundledMod: }
-                                errTokens: field /slq u32:3
+                                errTokens: field /slq u32:4
                             }
                             /callerLocalSet
                         }.
-                set /slIntSet field /slq u32:2.
+                set /legacyNsFanout not field /slq u32:2.
+                set /slIntSet field /slq u32:3.
                 set /slIntLoaded true.
             immu l/l/u8/nsSegs splitNsKey /nsKey.
             immu tup: loadNsRes l/u128 }/lnrPair
@@ -689,7 +712,7 @@ v/tup: loadNsRes l/l/u128 }/collectTransitiveDepMods capClient/cli
                 and
                     not /slIntLoaded
                     not u128SetContains /knownLocalSet /refU
-                immu tup: capClient b l/l/u128 l/dc }/slq
+                immu tup: capClient b b l/l/u128 l/dc }/slq
                     queryStageLInternalSet /curCli.
                 set /curCli field /slq u32:0.
                 if not field /slq u32:1
@@ -699,18 +722,20 @@ v/tup: loadNsRes l/l/u128 }/collectTransitiveDepMods capClient/cli
                                 cli: /curCli
                                 ok: false
                                 mods: l/bundledMod: }
-                                errTokens: field /slq u32:3
+                                errTokens: field /slq u32:4
                             }
                             /callerLocalSet
                         }.
-                set /slIntSet field /slq u32:2.
+                set /legacyNsFanout not field /slq u32:2.
+                set /slIntSet field /slq u32:3.
                 set /slIntLoaded true.
             immu tup: capClient b l/dc b l/u8 l/bundledMod }/sr
                 resolveRefDcDep /curCli
                     /refU
                     /allowStager
                     /knownLocalSet
-                    /slIntSet.
+                    /slIntSet
+                    /legacyNsFanout.
             set /curCli field /sr u32:0.
             if not field /sr u32:1
                 return

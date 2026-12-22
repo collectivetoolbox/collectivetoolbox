@@ -469,7 +469,7 @@ v/option/srModule/buildEntryStepModule l/modDispatchSlice/slices
         structNew srParam: ty: /bytesTy name: "input" span: /sp }.
     immu srRoutineDecl/stepDecl
         structNew srRoutineDecl:
-            isPub: true
+            isPub: false
             pubDcSyntax: false
             isSlInternal: false
             dcId: option/dc:none
@@ -564,7 +564,22 @@ pub v/srPreparedTestWorkspace/prepareModulesForInlineTestWasm
                         dispatchDc: synthModDispatchDc /modIdx
                         endCaseId: /nextCaseId
                     }.
-                bufPush /outMods with /mod items: bufFreeze /newItems.
+                immu option/l/s/effNs
+                    match field /mod namespace:
+                        case some l/s/segs: option/l/s:some /segs.
+                        case none:
+                            option/l/s:some
+                                l/s:
+                                    "__ctb_test"
+                                    cat
+                                        "__anon_mod_"
+                                        u64ToDecS /modIdx
+                                }.
+                bufPush /outMods
+                    with
+                        with /mod namespace: /effNs
+                        items:
+                        bufFreeze /newItems.
             else
                 bufPush /outMods with /mod items: bufFreeze /newItems.
         set /modIdx wrapAdd /modIdx u64:1.
@@ -725,7 +740,9 @@ pub v/option/srPreparedTestWorkspace/prepareDecoupledTestWorkspace
     immu srModule/suiteMod
         structNew srModule:
             isStageR: true
-            namespace: option/l/s:none
+            namespace:
+                option/l/s:some
+                    l/s: "__ctb_test" "__decoupled_suite" }
             uses: l/srUseDecl: }
             leadingComments: l/srComment: }
             items: bufFreeze /items

@@ -251,12 +251,12 @@ pub v/l/dc/prependStageLInternalIfMember u128/sid l/l/u128/slIntSet
     concat l/dc: dc:2006 } /st.
 
 : Queries all active `(Dc 2737, subj, Dc 2006)` (`IsMemberOf`
-: `StageLInternalItem`) entity IDs into a `u128` set.
+: `StageLInternalItem`) entity IDs into a `u128` set ->
+: `(cli, ok, hasDc2737, slIntSet, errTokens)`.
 : Probes `(Dc 586, Dc 2737, *)` first so historical pins predating
-: `Dc 2737` return an empty set without issuing a `Dc 2737` query
-: head.
+: `Dc 2737` return `(hasDc2737 = false, emptyU128Set)` cleanly.
 : @dc l8590076841
-pub v/tup: capClient b l/l/u128 l/dc }/queryStageLInternalSet
+pub v/tup: capClient b b l/l/u128 l/dc }/queryStageLInternalSet
         capClient/cli
     immu capTripleListRes/probe
         queryTriples /cli
@@ -270,14 +270,19 @@ pub v/tup: capClient b l/l/u128 l/dc }/queryStageLInternalSet
         return
             tupNew:
                 field /probe cli:
-                false
+                false false
                 emptyU128Set
                 field /probe errTokens:
             }.
     immu u64/pCnt len field /probe triples:.
     if eq /pCnt u64:0
         return
-            tupNew: field /probe cli: } true emptyU128Set } l/dc: } }.
+            tupNew:
+                field /probe cli:
+                true false
+                emptyU128Set
+                l/dc: }
+            }.
     immu capTripleListRes/tr
         queryTriples
             field /probe cli:
@@ -291,14 +296,14 @@ pub v/tup: capClient b l/l/u128 l/dc }/queryStageLInternalSet
         return
             tupNew:
                 field /tr cli:
-                false
+                false true
                 emptyU128Set
                 field /tr errTokens:
             }.
     let l/l/u128/setOut emptyU128Set.
     foreach tripleRec/rec: field /tr triples:
         set /setOut u128SetInsert /setOut u128FromDc field /rec subj:.
-    tupNew: field /tr cli: } true /setOut l/dc: } }.
+    tupNew: field /tr cli: } true true /setOut l/dc: } }.
 
 : Wraps namespace, imports, and declarations into a synthetic module.
 : @dc l8589992869
@@ -1012,7 +1017,7 @@ pub v/tup: capClient b u128 b l/dc }/resolveEntityContextId
 : @dc l8589992873
 pub v/loadNsRes/loadNamespaceModules capClient/cli l/l/u8/segs
         b/allowStager
-    immu tup: capClient b l/l/u128 l/dc }/slq
+    immu tup: capClient b b l/l/u128 l/dc }/slq
         queryStageLInternalSet /cli.
     if not field /slq u32:1
         return
@@ -1020,13 +1025,13 @@ pub v/loadNsRes/loadNamespaceModules capClient/cli l/l/u8/segs
                 cli: field /slq u32:0
                 ok: false
                 mods: l/bundledMod: }
-                errTokens: field /slq u32:3
+                errTokens: field /slq u32:4
             }.
     loadNamespaceModulesWithSlSet
         field /slq u32:0
         /segs
         /allowStager
-        field /slq u32:2.
+        field /slq u32:3.
 
 : Resolves the declaring namespace path segments for `subj`.
 : @dc l8589992874

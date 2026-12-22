@@ -780,65 +780,67 @@ fn assemble_topo_sorted_modules_with_seed_graph(
         if let (Some((ctx_id, _)), EitherDeclOrModule::Decl(raw_decl)) =
             (opt_ctx, &entry)
         {
-            let raw_decl = raw_decl.clone();
-            let raw_was_pub = top_decl_is_pub(&raw_decl);
-            if !raw_was_pub {
-                orig_private_dcs.insert(dc);
-            }
-            let (prepared_decl, orig_name, kind) =
-                prepare_graph_top_decl(raw_decl, None, dc)?;
             // Reason for fallback: unimported context nodes group under synthetic `$graph_ctx_l<ctx_id>` module.
-            let target_ns_key = load_state
+            let cand_ns_key = load_state
                 .ctx_ns_map
                 .get(&ctx_id)
                 .cloned()
                 .unwrap_or_else(|| format!("$graph_ctx_l{ctx_id}"));
-            load_state.dc_owners.insert(
-                dc,
-                GraphDcOwner {
-                    namespace_key: target_ns_key.clone(),
-                    original_name: orig_name,
-                    kind,
-                },
-            );
-            load_state.local_dcs.insert(dc);
-            let mut nested_refs = Vec::new();
-            collect_dc_refs_in_top_decl_sig(&prepared_decl, &mut nested_refs);
-            match &prepared_decl {
-                TopDecl::Value(v) => {
-                    collect_dc_refs_in_expr(&v.value, &mut nested_refs);
+            if !load_state.caller_ns_strata.contains_key(&cand_ns_key) {
+                let raw_decl = raw_decl.clone();
+                let raw_was_pub = top_decl_is_pub(&raw_decl);
+                if !raw_was_pub {
+                    orig_private_dcs.insert(dc);
                 }
-                TopDecl::Routine(r) => {
-                    collect_dc_refs_in_expr(&r.body, &mut nested_refs);
+                let (prepared_decl, orig_name, kind) =
+                    prepare_graph_top_decl(raw_decl, None, dc)?;
+                load_state.dc_owners.insert(
+                    dc,
+                    GraphDcOwner {
+                        namespace_key: cand_ns_key.clone(),
+                        original_name: orig_name,
+                        kind,
+                    },
+                );
+                load_state.local_dcs.insert(dc);
+                let mut nested_refs = Vec::new();
+                collect_dc_refs_in_top_decl_sig(&prepared_decl, &mut nested_refs);
+                match &prepared_decl {
+                    TopDecl::Value(v) => {
+                        collect_dc_refs_in_expr(&v.value, &mut nested_refs);
+                    }
+                    TopDecl::Routine(r) => {
+                        collect_dc_refs_in_expr(&r.body, &mut nested_refs);
+                    }
+                    TopDecl::Struct(_) | TopDecl::Comment(_) => {}
                 }
-                TopDecl::Struct(_) | TopDecl::Comment(_) => {}
+                for nested_dc in nested_refs {
+                    dc_worklist.push_back(nested_dc);
+                }
+                let mods_slot = load_state
+                    .synth_ns_modules
+                    .entry(cand_ns_key.clone())
+                    .or_default();
+                if let Some(first_mod) = mods_slot.first_mut() {
+                    let combined = std::mem::take(&mut first_mod.items)
+                        .into_iter()
+                        .chain(std::iter::once(prepared_decl));
+                    first_mod.items = order_merged_module_items(combined);
+                } else {
+                    mods_slot.push(Module {
+                        leading_comments: Vec::new(),
+                        namespace: Some(
+                            cand_ns_key
+                                .split('/')
+                                .map(str::to_owned)
+                                .collect(),
+                        ),
+                        uses: Vec::new(),
+                        items: vec![prepared_decl],
+                    });
+                }
+                continue;
             }
-            for nested_dc in nested_refs {
-                dc_worklist.push_back(nested_dc);
-            }
-            let mods_slot = load_state
-                .synth_ns_modules
-                .entry(target_ns_key.clone())
-                .or_default();
-            if let Some(first_mod) = mods_slot.first_mut() {
-                let combined = std::mem::take(&mut first_mod.items)
-                    .into_iter()
-                    .chain(std::iter::once(prepared_decl));
-                first_mod.items = order_merged_module_items(combined);
-            } else {
-                mods_slot.push(Module {
-                    leading_comments: Vec::new(),
-                    namespace: Some(
-                        target_ns_key
-                            .split('/')
-                            .map(str::to_owned)
-                            .collect(),
-                    ),
-                    uses: Vec::new(),
-                    items: vec![prepared_decl],
-                });
-            }
-            continue;
         }
 
         let synth_ns_seg = format!("$graph_dc_{sh}");
