@@ -4669,6 +4669,32 @@
     (global.set $ret_i32_b $fp_ids)
     (get $mods_out))
 
+  ;; Checks whether raw node `$ctx_lo` starts with `Dc 1963` or `[Dc 511, f229]`
+  ;; without expanding or reading any interned string nodes (`-1` error, `0` no, `1` yes).
+  (func $is_module_path_ctx_node_raw (param $ctx_lo i64) (result i32)
+    (local $tag i32)
+    (local $tb  i32)
+    (local $n   i32)
+    (local $p   i32)
+    (local $cp  i32)
+    (set $tag (call $query_active_node_raw $ctx_lo))
+    (when (i32.eq $tag 2) (return -1))
+    (when (i32.ne $tag 1) (return 0))
+    (set $tb $ret_i32_a)
+    (set $n (call $tok_count $tb))
+    (set $p (call $skip_all_comments $tb 0))
+    (when (i32.ge_u $p $n) (return 0))
+    (set $cp (call $tok_cp $tb $p))
+    (when (i32.eq $cp $DC_EM3_MODULE_PATH) (return 1))
+    (when
+      (i32.and
+        (i32.eq $cp $DC_BEGIN_FORMAT_REPR)
+        (i32.and
+          (i32.lt_u (i32.add $p 1) $n)
+          (i32.eq (call $tok_cp $tb (i32.add $p 1)) $FMT_FILEPATH)))
+      (return 1))
+    (i32.const 0))
+
   ;; Resolves declaring module context node ID (`Dc 646` on `Dc 574` for `pub` exports,
   ;; or `Dc 598` for private items) without reading `Dc 574` or `Dc 1963` string nodes.
   ;; Returns `0` on error, `1` on success (`$ret_i64_lo = ctx_id`, `$ret_i32_a = is_pub_ctx`).
@@ -4683,6 +4709,7 @@
     (local $ct     i32)
     (local $ctx_lo i64)
     (local $ctx_hi i64)
+    (local $chk    i32)
     (set $props (call $query_multi_property $subj_lo $subj_hi $DC_PROGRAMMATIC_IDENT))
     (when (i32.eqz $props) (return 0))
     (set $pn (call $buf_count_i32 $props))
@@ -4702,9 +4729,12 @@
             (set $ctx_lo (i64.load offset=24 $ct))
             (set $ctx_hi (i64.load offset=32 $ct))
             (when (call $u128_is_sys_id $ctx_lo $ctx_hi)
-              (global.set $ret_i64_lo $ctx_lo)
-              (global.set $ret_i32_a 1)
-              (return 1))
+              (set $chk (call $is_module_path_ctx_node_raw $ctx_lo))
+              (when (i32.lt_s $chk 0) (return 0))
+              (when (i32.gt_s $chk 0)
+                (global.set $ret_i64_lo $ctx_lo)
+                (global.set $ret_i32_a 1)
+                (return 1)))
             (set $ci (i32.add $ci 1))
             (br $clp)))
         (set $pi (i32.add $pi 1))
@@ -4721,9 +4751,12 @@
           (set $ctx_lo (i64.load offset=24 $ct))
           (set $ctx_hi (i64.load offset=32 $ct))
           (when (call $u128_is_sys_id $ctx_lo $ctx_hi)
-            (global.set $ret_i64_lo $ctx_lo)
-            (global.set $ret_i32_a 0)
-            (return 1))
+            (set $chk (call $is_module_path_ctx_node_raw $ctx_lo))
+            (when (i32.lt_s $chk 0) (return 0))
+            (when (i32.gt_s $chk 0)
+              (global.set $ret_i64_lo $ctx_lo)
+              (global.set $ret_i32_a 0)
+              (return 1)))
           (set $ci (i32.add $ci 1))
           (br $alp))))
     (global.set $ret_i64_lo (i64.const 0))

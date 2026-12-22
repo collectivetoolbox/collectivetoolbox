@@ -1243,6 +1243,47 @@ impl SeedGraphIndex {
         Ok(out)
     }
 
+    fn is_module_path_context_node_raw(&self, ctx_id: u128) -> bool {
+        let Some(ctx_node) = self.get_active_node(ctx_id) else {
+            return false;
+        };
+        let toks = &ctx_node.tokens;
+        let mut idx = 0usize;
+        while let Some(&tok) = toks.get(idx) {
+            let is_comment_open = tok == sh(DC_BEGIN_SINGLE_LINE_COMMENT)
+                || tok == sh(DC_BEGIN_SINGLE_LINE_COMMENT_NEW_LINE)
+                || tok == sh(DC_BEGIN_BLOCK_COMMENT)
+                || tok == sh(DC_BEGIN_BLOCK_COMMENT_NEW_LINE);
+            if !is_comment_open {
+                break;
+            }
+            let close = if tok == sh(DC_BEGIN_SINGLE_LINE_COMMENT)
+                || tok == sh(DC_BEGIN_SINGLE_LINE_COMMENT_NEW_LINE)
+            {
+                sh(DC_END_SINGLE_LINE_COMMENT)
+            } else {
+                sh(DC_END_BLOCK_COMMENT)
+            };
+            let Some(end_idx) =
+                find_closed_delimited_span(toks, idx, close, sh(DC_ESCAPE))
+            else {
+                return false;
+            };
+            idx = end_idx.saturating_add(1);
+        }
+        let Some(&first) = toks.get(idx) else {
+            return false;
+        };
+        if first == sh(crate::dc::DC_EM3_MODULE_PATH) {
+            return true;
+        }
+        first == sh(crate::dc::DC_BEGIN_FORMAT_REPRESENTATION)
+            && toks.get(idx.saturating_add(1)).copied()
+                == ctb_utilities::format_id::FormatId::FilePath
+                    .dc_char()
+                    .map(sh)
+    }
+
     /// Resolves `subj`'s declaring module context node ID (`(ctx_id, is_pub_ctx)` via
     /// `Dc 646 "In context of"` on `Dc 574` for `pub` exports, or `Dc 598 "Is associated with"`
     /// for module-private items) without reading or decoding any `Dc 574` or `Dc 1963` string nodes.
@@ -1277,7 +1318,7 @@ impl SeedGraphIndex {
                 self.get_direct_objects(sh_in_ctx, DcShorthand::Long(has_a_id))
             {
                 if let DcShorthand::Long(ctx_id) = ctx_obj
-                    && self.get_active_node(ctx_id).is_some()
+                    && self.is_module_path_context_node_raw(ctx_id)
                 {
                     return Ok(Some((ctx_id, true)));
                 }
@@ -1287,7 +1328,7 @@ impl SeedGraphIndex {
             let sh_assoc = sh(DC_IS_ASSOCIATED_WITH);
             for &assoc_obj in self.get_direct_objects(sh_assoc, subj) {
                 if let DcShorthand::Long(ctx_id) = assoc_obj
-                    && self.get_active_node(ctx_id).is_some()
+                    && self.is_module_path_context_node_raw(ctx_id)
                 {
                     return Ok(Some((ctx_id, false)));
                 }

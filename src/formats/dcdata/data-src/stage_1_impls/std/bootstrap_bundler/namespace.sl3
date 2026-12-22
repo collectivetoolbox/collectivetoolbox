@@ -31,18 +31,18 @@ use std/dctf:
     readIdentBytes tokIdent
 }.
 use std/dc:
-    dcBeginEnumDecl dcBeginIdentifier dcBeginKvPair dcBeginModule
-    dcBeginNamedStructDecl dcBeginRoutine dcBeginRoutineDecl
-    dcBeginStagerModule dcBeginUseImport dcBooleanTrue dcEm3ModulePath
-    dcEndEnumDecl dcEndIdentifier dcEndKvPair dcEndNamedStructDecl
-    dcEndRoutineDecl dcEndUseImport dcEnumVariantDecl
-    dcEquivalentRepresentations dcHasA dcInContextOf
+    dcBeginEnumDecl dcBeginFormatRepresentation dcBeginIdentifier
+    dcBeginKvPair dcBeginModule dcBeginNamedStructDecl dcBeginRoutine
+    dcBeginRoutineDecl dcBeginStagerModule dcBeginUseImport
+    dcBooleanTrue dcEm3ModulePath dcEndEnumDecl dcEndIdentifier
+    dcEndKvPair dcEndNamedStructDecl dcEndRoutineDecl dcEndUseImport
+    dcEnumVariantDecl dcEquivalentRepresentations dcHasA dcInContextOf
     dcIsAssociatedWith dcListElementSeparator dcNamedStructFieldDecl
     dcNamespaceDecl dcOptionalAbsent dcParamSlurpy
     dcProgrammaticIdentifier dcRoutineParam dcStagelListType
     dcTypeString
 }.
-use std/format: fmtU8 }.
+use std/format: fmtFilePath fmtU8 }.
 use std/bootstrap_bundler/framing:
     dcAtOr isSysRegionId u128Bucket64 emptyU128Set listContainsU128
     appendUniqueU128 u128SetContains u128SetInsert listContainsU8Seq
@@ -451,6 +451,34 @@ v/tup: rawClient b l/bundledMod l/dcVal }/loadNsModsWithSlSet
         field /r u32:4
     }.
 
+: Checks whether raw node `ctxId` starts with `Dc 1963` or
+: `[Dc 511, f229]` without expanding any interned string nodes ->
+: `(cli, ok, isModPath, errTokens)`.
+v/tup: rawClient b b l/dcVal }/isModulePathContextNodeRaw
+        rawClient/cli u128Val/ctxId
+    immu dcVal/z dcNew u64:0 u64:0.
+    immu tup: rawClient u8 l/dcVal }/nr
+        queryActiveNodeRaw /cli /ctxId.
+    immu rawClient/curCli field /nr u32:0.
+    if eq field /nr u32:1 } u8:2
+        return tupNew: /curCli false false field /nr u32:2 } }.
+    if ne field /nr u32:1 } u8:1
+        return tupNew: /curCli true false l/dcVal: } }.
+    immu l/dcVal/toks field /nr u32:2.
+    immu u64/n len /toks.
+    immu u64/p skipAllComments /toks u64:0.
+    if ge /p /n } return tupNew: /curCli true false l/dcVal: } }.
+    immu dcVal/first dcAtOr /toks /p /z.
+    if eq /first /dcEm3ModulePath
+        return tupNew: /curCli true true l/dcVal: } }.
+    immu b/isLegacyFp
+        and
+            eq /first /dcBeginFormatRepresentation
+            and
+                lt wrapAdd /p u64:1 } /n
+                eq dcAtOr /toks wrapAdd /p u64:1 } /z } /fmtFilePath.
+    tupNew: /curCli true /isLegacyFp l/dcVal: } }.
+
 : Resolves `subj`'s declaring module context node ID (`Dc 646` on
 : `Dc 574` for `pub` exports, or `Dc 598` for private items) without
 : reading any `Dc 574` identifier or `Dc 1963` path string nodes ->
@@ -487,7 +515,18 @@ v/tup: rawClient b u128Val b l/dcVal }/resolveEntityContextId
         foreach tripleRec/ct: field /ctxQ u32:2
             immu u128Val/ctxId dcToU128Raw field /ct u32:3.
             if isSysRegionId /ctxId
-                return tupNew: /curCli true /ctxId true l/dcVal: } }.
+                immu tup: rawClient b b l/dcVal }/mp
+                    isModulePathContextNodeRaw /curCli /ctxId.
+                set /curCli field /mp u32:0.
+                if not field /mp u32:1
+                    return
+                        tupNew:
+                            /curCli false /u128Zero false
+                            field /mp u32:3
+                        }.
+                if field /mp u32:2
+                    return
+                        tupNew: /curCli true /ctxId true l/dcVal: } }.
     if isSysRegionId dcToU128Raw /subj
         immu tup: rawClient b l/tripleRec l/dcVal }/assocQ
             queryActiveTriples /curCli
@@ -506,7 +545,20 @@ v/tup: rawClient b u128Val b l/dcVal }/resolveEntityContextId
         foreach tripleRec/at: field /assocQ u32:2
             immu u128Val/ctxId dcToU128Raw field /at u32:3.
             if isSysRegionId /ctxId
-                return tupNew: /curCli true /ctxId false l/dcVal: } }.
+                immu tup: rawClient b b l/dcVal }/mp
+                    isModulePathContextNodeRaw /curCli /ctxId.
+                set /curCli field /mp u32:0.
+                if not field /mp u32:1
+                    return
+                        tupNew:
+                            /curCli false /u128Zero false
+                            field /mp u32:3
+                        }.
+                if field /mp u32:2
+                    return
+                        tupNew:
+                            /curCli true /ctxId false l/dcVal: }
+                        }.
     tupNew: /curCli true /u128Zero false l/dcVal: } }.
 
 : Loads all graph-resident StageL/StageR modules for namespace `segs`

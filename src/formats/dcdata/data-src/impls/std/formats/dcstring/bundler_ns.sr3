@@ -69,10 +69,10 @@ use std/formats/dc_framing:
     isStageLBuiltinShortU32 isStageRShortU32 isStageRFormatU32
 }.
 use std/formats/dcdata/graph_client:
-    capClient capCallRes capRawBytesRes capOptNodeRes capU128ListRes
-    capTripleListRes tripleRec propEntry capPropListRes queryNodeRaw
-    queryNodeExpanded queryNodesByExactTokens queryTriples
-    queryMultiProperty
+    capBoolRes capClient capCallRes capRawBytesRes capOptNodeRes
+    capU128ListRes capTripleListRes tripleRec propEntry capPropListRes
+    queryNodeRaw queryNodeExpanded queryNodesByExactTokens
+    queryTriples queryMultiProperty
 }.
 use std/formats/dcdata/graph_client_wasm:
     resolveStageLOrRDecomp resolveHasAValueAscii
@@ -954,6 +954,62 @@ pub v/loadNsRes/loadNamespaceModulesWithSlSet capClient/cli
             /slIntSet
         u32:0.
 
+: Checks whether raw node `ctxId` starts with `Dc 1963` or
+: `[Dc 511, f229]` without expanding any interned string nodes.
+v/capBoolRes/isModulePathContextNodeRaw capClient/cli u128/ctxId
+    immu capOptNodeRes/nr queryNodeRaw /cli /ctxId.
+    immu capClient/curCli field /nr cli:.
+    if eq field /nr tag: } u8:2
+        return
+            structNew capBoolRes:
+                cli: /curCli
+                ok: false
+                val: false
+                errTokens: field /nr payload:
+            }.
+    if ne field /nr tag: } u8:1
+        return
+            structNew capBoolRes:
+                cli: /curCli
+                ok: true
+                val: false
+                errTokens: l/dc: }
+            }.
+    immu l/dc/toks field /nr payload:.
+    immu u64/n len /toks.
+    immu u64/p skipAllComments /toks u64:0.
+    if ge /p /n
+        return
+            structNew capBoolRes:
+                cli: /curCli
+                ok: true
+                val: false
+                errTokens: l/dc: }
+            }.
+    immu dc/first dcAtOr /toks /p dc:0.
+    if eq /first /dcEm3ModulePath
+        return
+            structNew capBoolRes:
+                cli: /curCli
+                ok: true
+                val: true
+                errTokens: l/dc: }
+            }.
+    immu b/isLegacyFp
+        and
+            eq /first /dcBeginFormatRepresentation
+            and
+                lt wrapAdd /p u64:1 } /n
+                eq
+                    dcAtOr /toks wrapAdd /p u64:1 } dc:0
+                    /fmtFilePath.
+    structNew capBoolRes:
+        cli: /curCli
+        ok: true
+        val: /isLegacyFp
+        errTokens: l/dc: }
+    }.
+
 : Resolves `subj`'s declaring module context node ID (`Dc 646` on
 : `Dc 574` for `pub` exports, or `Dc 598` for private items) without
 : reading any `Dc 574` identifier or `Dc 1963` path string nodes ->
@@ -990,7 +1046,17 @@ pub v/tup: capClient b u128 b l/dc }/resolveEntityContextId
         foreach tripleRec/ct: field /ctxQ triples:
             immu u128/ctxId u128FromDc field /ct obj:.
             if isSysRegionId /ctxId
-                return tupNew: /curCli true /ctxId true l/dc: } }.
+                immu capBoolRes/mp
+                    isModulePathContextNodeRaw /curCli /ctxId.
+                set /curCli field /mp cli:.
+                if not field /mp ok:
+                    return
+                        tupNew:
+                            /curCli false u128:0 false
+                            field /mp errTokens:
+                        }.
+                if field /mp val:
+                    return tupNew: /curCli true /ctxId true l/dc: } }.
     if isSysRegionId u128FromDc /subj
         immu capTripleListRes/assocQ
             queryTriples /curCli
@@ -1010,7 +1076,18 @@ pub v/tup: capClient b u128 b l/dc }/resolveEntityContextId
         foreach tripleRec/at: field /assocQ triples:
             immu u128/ctxId u128FromDc field /at obj:.
             if isSysRegionId /ctxId
-                return tupNew: /curCli true /ctxId false l/dc: } }.
+                immu capBoolRes/mp
+                    isModulePathContextNodeRaw /curCli /ctxId.
+                set /curCli field /mp cli:.
+                if not field /mp ok:
+                    return
+                        tupNew:
+                            /curCli false u128:0 false
+                            field /mp errTokens:
+                        }.
+                if field /mp val:
+                    return
+                        tupNew: /curCli true /ctxId false l/dc: } }.
     tupNew: /curCli true u128:0 false l/dc: } }.
 
 : Loads all graph-resident StageL/StageR modules for a namespace.
