@@ -38,9 +38,8 @@ impl<'a> DcDocumentNavigator<'a> {
         &mut self,
         policy: &DcProjectionPolicy,
     ) -> Result<Option<DcFrameStub>> {
-        self.ensure_root_pin_or_fallback(policy, None)?;
-        let resolver = self.effective_resolver();
-        self.next_sibling_stub_with_resolver(policy, resolver.as_ref())
+        let default_res = Arc::clone(default_syntax_resolver());
+        self.next_sibling_stub_with_resolver(policy, default_res.as_ref())
     }
 
     /// Advances to and returns the next sibling [`DcFrameStub`] using the
@@ -51,12 +50,19 @@ impl<'a> DcDocumentNavigator<'a> {
         resolver: &dyn SyntaxRuleResolver,
     ) -> Result<Option<DcFrameStub>> {
         self.ensure_root_pin_or_fallback(policy, Some(resolver))?;
+        let outer_resolver = resolver;
         let pinned_resolver = self.pinned_resolver.clone();
         let resolver: &dyn SyntaxRuleResolver =
-            if let Some(ref pinned) = pinned_resolver {
+            if let Some(ref pinned) = pinned_resolver
+                && !self.uses_outer_resolver_for_header_pin_frame_at(
+                    self.cursor,
+                    pinned.as_ref(),
+                    outer_resolver,
+                )
+            {
                 pinned.as_ref()
             } else {
-                resolver
+                outer_resolver
             };
         let mut assignment = None;
         let mut rhs_rule = None;

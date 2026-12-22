@@ -1099,37 +1099,12 @@ impl<'a> DcDocumentNavigator<'a> {
         arena: &mut DcSyntaxArena<'a>,
         policy: &DcProjectionPolicy,
     ) -> Result<()> {
-        let mut raw_roots = Vec::new();
-        let res = (|| -> Result<()> {
-            self.ensure_root_pin_or_fallback(policy, None)?;
-            while let Some(stub) = self.next_sibling_stub(policy)? {
-                let resolver = self.effective_resolver();
-                let id = self.build_arena_node_from_stub_with_resolver(
-                    &stub,
-                    arena,
-                    policy,
-                    resolver.as_ref(),
-                )?;
-                raw_roots.push(id);
-                for diagnostic in self.diagnostics.drain(..) {
-                    arena.push_diagnostic(diagnostic);
-                }
-            }
-            Ok(())
-        })();
-        for diagnostic in self.diagnostics.drain(..) {
-            arena.push_diagnostic(diagnostic);
-        }
-        res?;
-        let resolver = self.effective_resolver();
-        for id in Self::normalize_field_nodes_with_resolver(
-            raw_roots,
+        let default_res = super::Arc::clone(default_syntax_resolver());
+        self.parse_document_into_arena_with_resolver(
             arena,
-            resolver.as_ref(),
-        ) {
-            arena.push_root(id);
-        }
-        Ok(())
+            policy,
+            default_res.as_ref(),
+        )
     }
 
     /// Parses all sibling constructs in the active span into `arena` using the
@@ -1144,21 +1119,22 @@ impl<'a> DcDocumentNavigator<'a> {
         let res = (|| -> Result<()> {
             self.ensure_root_pin_or_fallback(policy, Some(resolver))?;
             loop {
-                let pinned_arc = self.pinned_resolver.clone();
-                let active_res: &dyn SyntaxRuleResolver =
-                    if let Some(ref r) = pinned_arc {
-                        r.as_ref()
-                    } else {
-                        resolver
-                    };
                 let Some(stub) =
-                    self.next_sibling_stub_with_resolver(policy, active_res)?
+                    self.next_sibling_stub_with_resolver(policy, resolver)?
                 else {
                     break;
                 };
                 let post_pinned_arc = self.pinned_resolver.clone();
                 let build_res: &dyn SyntaxRuleResolver =
-                    if let Some(ref r) = post_pinned_arc {
+                    if let Some(ref r) = post_pinned_arc
+                        && (r
+                            .closer_for_opener(&super::CharTarget::Dc(1965))
+                            .is_some()
+                            || !Self::is_pin_description_opener(
+                                stub.head_dc,
+                                resolver,
+                            ))
+                    {
                         r.as_ref()
                     } else {
                         resolver

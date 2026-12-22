@@ -1228,7 +1228,14 @@ impl DcDocumentNavigator<'_> {
                         let spliced_before = self.spliced_len();
                         let pinned_arc = self.pinned_resolver.clone();
                         let active_res: &dyn SyntaxRuleResolver =
-                            if let Some(ref r) = pinned_arc {
+                            if let Some(ref r) = pinned_arc
+                                && !self
+                                    .uses_outer_resolver_for_header_pin_frame_at(
+                                        cursor,
+                                        r.as_ref(),
+                                        resolver,
+                                    )
+                            {
                                 r.as_ref()
                             } else {
                                 resolver

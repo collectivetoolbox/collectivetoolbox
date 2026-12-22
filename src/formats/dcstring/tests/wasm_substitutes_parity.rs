@@ -180,7 +180,7 @@ fn test_substitute_parity_dc_1936_and_dc_641_fallback() -> Result<()> {
 
     // Invalid truncated semantic resource-limits input must trap on both backends.
     let invalid_cfg_input =
-        bytes_to_dcmstring(&valid_cfg_input.payload_bytes()[..12]);
+        tokens_to_dcmstring(&[DcChar::from_short(1968), DcChar::from_short(1970)]);
     let (mut s_bad_auto, mut s_bad_tw) =
         create_pair_sessions(&dc_1936_wasm, &invalid_cfg_input, limits)?;
     ensure!(

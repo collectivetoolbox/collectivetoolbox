@@ -619,10 +619,9 @@ pub(crate) fn extract_pin_node_id_from_pin_description(
 
         let pin_desc: super::pinning::DcPinDescription = normalized
             .decode_with_resolver(resolver, &DcProjectionPolicy::strict())?;
-        let eff_sys_id =
-            pin_desc.validate_enforceable(resolver.seed_graph())?.context(
-                "Empty Dc 1965..Dc 1966 pin_description in ResolveToPin",
-            )?;
+        let eff_sys_id = pin_desc.validate_enforceable(None)?.context(
+            "Empty Dc 1965..Dc 1966 pin_description in ResolveToPin",
+        )?;
         return Ok(eff_sys_id);
     }
 

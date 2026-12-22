@@ -43,8 +43,9 @@ use std/dc:
     dcDistributeStatementOverEach dcEnclosingDocument
     dcEndBlockComment dcEndEncapsulationBinary
     dcEndGraphNodeDefinition dcEndIdentifier dcEndList dcEndLiteral
-    dcEndNumber dcEndParameter dcEndSingleLineComment dcEndTypeDef
-    dcEndWasmProgram dcEscape dcEvaluateValueAsAtom
+    dcEndNumber dcEndParameter dcEndPinDescription
+    dcEndSingleLineComment dcEndTypeDef dcEndWasmProgram dcEscape
+    dcEvaluateValueAsAtom
     dcGlobalGraphSystemBlockMostRecentNodeId dcHasA dcHasValue
     dcInContextOf dcIsEqualTo dcIsInstanceOf dcIsStable
     dcListElementSeparator dcMinimalSystemGraphQuery dcOptionalAbsent
@@ -1026,8 +1027,9 @@ pub v/capRawBytesRes/execPureWasmBytesToRawBytes capClient/cli
     let l/u8/pinPrefixBytes b"".
     if field /cli hasPinOverride:
         immu dc/pinDc dcFromU128 field /cli pinOverride:.
-        let buf/dc/pinDcs bufNew dc: u64:4.
+        let buf/dc/pinDcs bufNew dc: u64:6.
         bufPush /pinDcs /dcResolveToPin.
+        bufPush /pinDcs /dcBeginPinDescription.
         bufPush /pinDcs /dcGlobalGraphSystemBlockMostRecentNodeId.
         if
             or
@@ -1039,6 +1041,7 @@ pub v/capRawBytesRes/execPureWasmBytesToRawBytes capClient/cli
                         eq /pinDc /dcQuoteFollowingDcAsAtom
             bufPush /pinDcs /dcEscape.
         bufPush /pinDcs /pinDc.
+        bufPush /pinDcs /dcEndPinDescription.
         set /pinPrefixBytes encodeDcStream bufFreeze /pinDcs.
     let buf/u8/reqBuf
         bufNew u8:

@@ -130,6 +130,24 @@ impl<'a> DcDocumentNavigator<'a> {
         false
     }
 
+    pub(super) fn uses_outer_resolver_for_header_pin_frame_at(
+        &mut self,
+        offset: u64,
+        pinned: &dyn SyntaxRuleResolver,
+        outer: &dyn SyntaxRuleResolver,
+    ) -> bool {
+        if pinned.closer_for_opener(&CharTarget::Dc(1965)).is_some() {
+            return false;
+        }
+        if !self.is_header_position_for_pin(offset, outer) {
+            return false;
+        }
+        self.read_token_or_binary_at(offset)
+            .ok()
+            .flatten()
+            .is_some_and(|(tok, _)| Self::is_pin_description_opener(tok, outer))
+    }
+
     pub(super) fn pin_syntax_issue(
         &mut self,
         policy: &DcProjectionPolicy,
