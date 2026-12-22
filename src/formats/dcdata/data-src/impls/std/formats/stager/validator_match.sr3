@@ -49,6 +49,7 @@ pub struct matchBranchOut: srFlowState/flow srType/ty srBodyCtx/ctx.
 
 : Canonical key string for an `srEnumVarDef` (using `name` when
 : present, or `dc/<shorthand>` when stripped).
+: @dc l8590076879
 pub v/s/enumVarCanonKey srEnumVarDef/vd
     if ne field /vd name: } "" } return field /vd name:.
     match field /vd dcId:

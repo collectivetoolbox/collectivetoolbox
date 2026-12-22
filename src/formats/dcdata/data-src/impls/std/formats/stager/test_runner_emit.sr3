@@ -84,6 +84,7 @@ struct modDispatchSlice: dc/dispatchDc u64/endCaseId.
 
 : Synthesizes a collision-free System-region `dc` target for module
 : `modIdx`'s generated test dispatcher (`SYSTEM_REGION_END - modIdx`).
+: @dc l8590076871
 v/dc/synthModDispatchDc u64/modIdx
     dcFromU128 wrapSub u128:17179869183 conv u128: /modIdx.
 
@@ -112,6 +113,7 @@ v/srExpr/mkU64Lit u64/val srSpan/sp
 
 : Builds an explicit `<ty>/<name>` typed value reference `srExpr`
 : valid in both StageL 3 and StageR 3 modules.
+: @dc l8590076872
 v/srExpr/mkTypedVarRef srType/ty s/name srSpan/sp
     immu srExpr/b0
         with mkBaseExpr /ekValueRef /sp } types: l/srType: /ty }.
@@ -124,6 +126,7 @@ v/srExpr/mkU64VarRef s/name srSpan/sp
     mkTypedVarRef mkPrimType srTypeKind:primU64 } } /name /sp.
 
 : Builds a binary operator `srExpr` with `opDc` short ID.
+: @dc l8590076873
 v/srExpr/mkBinOpExpr dc/opDc srExpr/lhs srExpr/rhs srSpan/sp
     with
         with
@@ -282,6 +285,7 @@ v/srModule/stripModuleInlineTests srModule/mod
 : Builds `v/u64/__ctbParseDecU64 l/u8/bs` directly as an
 : `srRoutineDecl` AST node (using `Dc 2562` `conv` when `useStageR` is
 : `true` and `Dc 2541` `conv` otherwise).
+: @dc l8590076874
 v/srRoutineDecl/buildParseDecU64Routine b/useStageR srSpan/sp
     immu srType/u8Ty mkPrimType srTypeKind:primU8.
     immu srType/u64Ty mkPrimType srTypeKind:primU64.

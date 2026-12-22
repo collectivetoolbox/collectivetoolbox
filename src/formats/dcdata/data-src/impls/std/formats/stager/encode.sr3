@@ -579,6 +579,7 @@ pub v/result/l/dc/encodeRoutineDecompToDcTokens srRoutineDecl/r
         }.
 
 : Encodes optional leading `Dc 2006` (`StageLInternalItem`).
+: @dc l8590076851
 v/l/dc/encodeOptSlInternal b/isSlInternal
     if /isSlInternal l/dc: dc:2006 } l/dc: }.
 
@@ -1118,6 +1119,7 @@ pub v/result/l/dc/encodeSrExprTokens srExpr/expr
 
 : Encodes an optional top-level declaration identifier (`""` ->
 : `Dc 316` `dcOptionalAbsent`, otherwise `encodeIdentTokens`).
+: @dc l8590076852
 v/result/l/dc/encodeOptDeclIdentTokens s/name
     if eq /name "" } return result/l/dc:ok l/dc: /dcOptionalAbsent }.
     encodeIdentTokens /name.

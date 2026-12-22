@@ -244,6 +244,7 @@ struct declScanStep:
     s/err.
 
 : Scans named-struct field `: @dc` directives for `s` inside `vm`.
+: @dc l8590076855
 v/declScanStep/scanNamedStructFieldsForDcs srNamedStructDecl/s
         srValidatedModule/vm u64/fidx s/fPath s/nsKey s/structName
         b/onlyStructs l/srCanonTypeDcEntry/structDcs
@@ -316,6 +317,7 @@ v/declScanStep/scanNamedStructFieldsForDcs srNamedStructDecl/s
     }.
 
 : Scans enum variant `: @dc` directives for `e` inside `vm`.
+: @dc l8590076856
 v/declScanStep/scanEnumVariantsForDcs srEnumDecl/e
         srValidatedModule/vm u64/fidx s/fPath s/nsKey s/enumName
         b/onlyStructs l/srCanonTypeDcEntry/structDcs
@@ -568,6 +570,7 @@ pub v/vSourceRes/insertDcDirectivesIntoSource s/original
         vSourceRes:err field /res u32:2.
 
 : Extracts leading comments from a `srTopDecl`.
+: @dc l8590076857
 v/l/srComment/topDeclComments srTopDecl/item
     match /item
         case topValue srTopValueDecl/v: field /v commentsBefore:.
@@ -814,6 +817,7 @@ v/srCompiledDeclArtifact/dummyArtifact
 
 : Compiles field entity artifacts (`isTypeMember = true`) for a
 : rewritten `: @dc` `srNamedStructDecl`.
+: @dc l8590076858
 v/vCompiledArtifactsRes/compileNamedStructMemberArtifacts
         srNamedStructDecl/rwS dc/structDc s/nsKey s/structName
     if field /rwS pubDcSyntax:
@@ -874,6 +878,7 @@ v/vCompiledArtifactsRes/compileNamedStructMemberArtifacts
 
 : Compiles variant entity artifacts (`isTypeMember = true`) for a
 : rewritten `: @dc` `srEnumDecl`.
+: @dc l8590076859
 v/vCompiledArtifactsRes/compileEnumMemberArtifacts srEnumDecl/rwE
         dc/enumDc s/nsKey s/enumName
     if field /rwE pubDcSyntax:

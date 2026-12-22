@@ -269,6 +269,7 @@ v/result/sl3DeclStep/prepareTopDeclForDialect srTopDecl/item
 
 : Returns `nm` when non-empty, or `"__anon"` for stripped graph value
 : nodes.
+: @dc l8590076853
 v/s/nonEmptyDeclName s/nm
     if eq /nm "" } "__anon" /nm.
 

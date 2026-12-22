@@ -472,6 +472,7 @@ pub v/result/l/dc/classTokensForTopDecl srTopDecl/decl
 
 : Formats leading comments `cs` into `option/s` for `Dc 573`
 : (`Description`).
+: @dc l8590076860
 pub v/option/s/commentsToDocDesc l/srComment/cs b/pubDcSyntax
     if or /pubDcSyntax eq len /cs } u64:0 } } return option/s:none.
     let buf/s/cbuf bufNew s: len /cs.
@@ -483,6 +484,7 @@ pub v/option/s/commentsToDocDesc l/srComment/cs b/pubDcSyntax
 : `isSlInternal`, `pubDcSyntax`, `dcId`, string `name`, and
 : Dc-assigned member identifiers/comments) from a non-routine
 : `srTopDecl` before `Dc 611` value-node encoding.
+: @dc l8590076861
 pub v/srTopDecl/stripNonRoutineTopDeclMeta srTopDecl/item
     match /item
         case topValue srTopValueDecl/v:
@@ -593,6 +595,7 @@ pub v/srTopDecl/stripNonRoutineTopDeclMeta srTopDecl/item
 : Rehydrates external graph metadata (`commentsBefore`,
 : `isSlInternal`, `pubDcSyntax`, `dcId`, `name`, and member names/
 : comments from `origItem`) onto a decoded non-routine `srTopDecl`.
+: @dc l8590076862
 pub v/srTopDecl/rehydrateNonRoutineTopDeclMeta srTopDecl/item
         srTopDecl/origItem l/srComment/comments b/isSlInternal
         b/pubDcSyntax option/dc/dcId s/name
@@ -727,6 +730,7 @@ pub v/srTopDecl/rehydrateNonRoutineTopDeclMeta srTopDecl/item
         else /item.
 
 : Returns `true` iff `text` starts with `prefix` in `dcs` characters.
+: @dc l8590076863
 v/b/sStartsWith s/text s/prefix
     immu l/dc/tc conv l/dc: dcsFromS /text.
     immu l/dc/pc conv l/dc: dcsFromS /prefix.
@@ -736,6 +740,7 @@ v/b/sStartsWith s/text s/prefix
         case none: false.
 
 : Returns `true` iff `text` ends with `suffix` in `dcs` characters.
+: @dc l8590076864
 v/b/sEndsWith s/text s/suffix
     immu l/dc/tc conv l/dc: dcsFromS /text.
     immu l/dc/sc conv l/dc: dcsFromS /suffix.
@@ -745,6 +750,7 @@ v/b/sEndsWith s/text s/suffix
         case none: false.
 
 : Strips trailing `\r` from `rawLine`, returning `(cleanLine, hasCr)`.
+: @dc l8590076865
 v/tup: s b }/stripTrailingCr s/rawLine
     immu l/dc/cs conv l/dc: dcsFromS /rawLine.
     immu u64/n len /cs.
@@ -759,6 +765,7 @@ v/tup: s b }/stripTrailingCr s/rawLine
     tupNew: /rawLine false }.
 
 : Extracts leading ASCII space characters of `line`.
+: @dc l8590076866
 v/s/leadingSpacesOf s/line
     immu l/dc/cs conv l/dc: dcsFromS /line.
     let u64/i u64:0.
@@ -770,6 +777,7 @@ v/s/leadingSpacesOf s/line
 
 : Returns `true` iff the contiguous comment block immediately above
 : 0-based line `idx` in `lines` already contains `: @dc `.
+: @dc l8590076867
 v/b/precedingCommentsHaveDc l/s/lines u64/idx
     let u64/cur /idx.
     while gt /cur u64:0
@@ -791,6 +799,7 @@ v/b/precedingCommentsHaveDc l/s/lines u64/idx
 
 : Splits an inline `[pub ](struct|enum) <Name>: <item_1> .. <item_K>.`
 : line into `(headerWithColon, items)`, respecting `tup: ... }` depth.
+: @dc l8590076868
 v/option/tup: s l/s }/trySplitInlineTypeDeclLine s/cleanLine
     if ne leadingSpacesOf /cleanLine } ""
         return option/tup: s l/s }:none.
@@ -855,6 +864,7 @@ v/option/tup: s l/s }/trySplitInlineTypeDeclLine s/cleanLine
 : to `original`, preserving indentation on member lines and splitting
 : inline `struct`/`enum` declarations when member IDs are inserted ->
 : `(ok, updatedSource, errMsg)`.
+: @dc l8590076869
 pub v/tup: b s s }/applyLineDcInsertions s/original
         l/tup: u64 u128 }/insertions
     if eq len /insertions } u64:0
@@ -1167,6 +1177,7 @@ v/srSymTarget/rewriteStructSymTarget srSymTarget/sym
         case dcId dc/_d: /sym.
 
 : Returns `true` iff `spans` contains `target`.
+: @dc l8590076870
 v/b/spanListContains l/srSpan/spans srSpan/target
     foreach srSpan/sp: /spans
         if eq /sp /target } return true.

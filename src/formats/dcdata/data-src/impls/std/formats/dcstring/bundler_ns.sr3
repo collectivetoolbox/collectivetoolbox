@@ -234,6 +234,7 @@ pub v/l/dc/flipDeclTokensPub l/dc/tokens
 
 : Prepends `Dc 2006` (`StageLInternalItem`) to a single-item graph
 : declaration token list when `sid` is in `slIntSet`.
+: @dc l8590076840
 pub v/l/dc/prependStageLInternalIfMember u128/sid l/l/u128/slIntSet
         l/dc/rawTokens
     if not u128SetContains /slIntSet /sid } } return /rawTokens.
@@ -251,6 +252,7 @@ pub v/l/dc/prependStageLInternalIfMember u128/sid l/l/u128/slIntSet
 
 : Queries all active `(Dc 2737, subj, Dc 2006)` (`IsMemberOf`
 : `StageLInternalItem`) entity IDs into a `u128` set.
+: @dc l8590076841
 pub v/tup: capClient b l/l/u128 l/dc }/queryStageLInternalSet
         capClient/cli
     immu capTripleListRes/tr
@@ -381,6 +383,7 @@ pub v/l/dc/extractTopUseItems l/dc/useTokens l/u8/excludeNsKey
 : Rehydrates `(subj, finalIdent)` into a stripped non-routine
 : top-level declaration (`Dc 2199`, `2200`, `2217`, `2223`, `2224`,
 : `2230`).
+: @dc l8590076842
 v/l/dc/rehydrateNonRoutineDeclIfStripped dc/subj l/u8/identBytes
         l/dc/tokens l/dc/rawTokens
     immu u64/n len /tokens.
@@ -452,6 +455,7 @@ v/l/dc/rehydrateNonRoutineDeclIfStripped dc/subj l/u8/identBytes
 : (`EnumVariantDecl`) member `[identifier]` tokens from `Dc 574`
 : (`Programmatic identifier`) metadata when loading a namespace for
 : string `use` resolution.
+: @dc l8590076843
 v/tup: capClient b l/dc l/dc }/rehydrateStructFieldsIfStripped
         capClient/cli l/dc/tokens
     immu u64/n len /tokens.
@@ -637,6 +641,7 @@ pub v/l/dc/wrapRoutineValueNodeIf2240 dc/subj b/isPub l/u8/identBytes
 
 : Loads all graph-resident StageL/StageR modules for a namespace using
 : pre-queried `slIntSet` and returns matched `Dc 1963` context IDs.
+: @dc l8590076844
 pub v/tup: loadNsRes l/u128 }/loadNamespaceModulesWithCtxIds
         capClient/cli l/l/u8/segs b/allowStager l/l/u128/slIntSet
     let capClient/curCli /cli.
@@ -919,6 +924,7 @@ pub v/tup: loadNsRes l/u128 }/loadNamespaceModulesWithCtxIds
 
 : Loads all graph-resident StageL/StageR modules for a namespace using
 : pre-queried `slIntSet`.
+: @dc l8590076845
 pub v/loadNsRes/loadNamespaceModulesWithSlSet capClient/cli
         l/l/u8/segs b/allowStager l/l/u128/slIntSet
     field
@@ -932,6 +938,7 @@ pub v/loadNsRes/loadNamespaceModulesWithSlSet capClient/cli
 : `Dc 574` for `pub` exports, or `Dc 598` for private items) without
 : reading any `Dc 574` identifier or `Dc 1963` path string nodes ->
 : `(cli, ok, ctxId, isPubCtx, errTokens)`.
+: @dc l8590076846
 pub v/tup: capClient b u128 b l/dc }/resolveEntityContextId
         capClient/cli dc/subj
     let capClient/curCli /cli.

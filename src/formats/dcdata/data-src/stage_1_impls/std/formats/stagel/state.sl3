@@ -87,6 +87,7 @@ pub v/tup: b u64 }/peekSkipCommentsIdx l/lexTok/tokens u64/pos
 
 : Parses optional `@stagel-internal` inside a comment line ->
 : `(ok, isSlInternalDir, errMsg)`.
+: @dc l8590076826
 pub v/tup: b b l/u8 }/parseSlInternalDirectiveComment l/u8/text
         u64/line u64/col
     immu l/u8/trimmed trimAscii /text.
@@ -222,6 +223,7 @@ pub v/tup: b l/dcVal b dcVal u64 l/u8 }/consumeCommentsIndentedPast
 : Consumes consecutive top-level comment tokens (`col > 0`), parsing
 : optional `: @dc <sh>` and `: @stagel-internal` directives ->
 : `(ok, commentToks, hasDcDir, dcDir, hasSlInt, nextPos, errMsg)`.
+: @dc l8590076827
 pub v/tup: b l/dcVal b dcVal b u64 l/u8 }/consumeTopLevelComments
         l/lexTok/tokens u64/pos
     immu dcVal/zeroDc dcNew u64:0 u64:0.

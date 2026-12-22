@@ -95,6 +95,7 @@ pub struct srResolvedEnumSite:
     option/dc/variantDc.
 
 : Resolved named-struct field `dcId` recorded at `(line, col)`.
+: @dc l8590076811
 pub struct srResolvedFieldSite: srSpan/span dc/dcId.
 
 : Accumulated module symbol registry produced by Passes 0-3.
@@ -911,6 +912,7 @@ pub v/vSymRegRes/seedRegFromExports srModuleSymReg/initReg
         vSymRegRes:ok with /reg dcImports: /finalDc.
 
 : Returns `true` iff `sym` is marked `: @stagel-internal`.
+: @dc l8590076878
 v/b/importedSymIsSlInternal srImportedSym/sym
     match /sym
         case valSym srImportedVal/v: field /v isSlInternal:.

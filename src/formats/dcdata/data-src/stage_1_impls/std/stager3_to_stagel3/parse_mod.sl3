@@ -680,6 +680,7 @@ v/tup: b l/l/dcVal l/u8 l/useItem u64 }/readModHeader l/dcVal/tokens
 : Reads a top-level declaration identifier or `Dc 316`
 : (`dcOptionalAbsent`), synthesizing `__dc_<id>` (or `__anon`) when
 : absent.
+: @dc l8590076832
 v/tup: l/u8 u64 }/readOptDeclIdent l/dcVal/tokens u64/pos
         tup: b dcVal }/optDc
     immu u64/p skipComments /tokens /pos.
@@ -880,6 +881,7 @@ pub v/tup: parsedMod u64 }/parseStage1Module l/dcVal/tokens
 
 : Reads `([identifier] | [atom_dc] | [514:])` on a `Dc 2226` named
 : struct field (or `Dc 2232` enum variant) -> `(name, optDc, nextPos)`.
+: @dc l8590076833
 v/tup: l/u8 tup: b dcVal } u64 }/readMemberIdentAndDc
         l/dcVal/tokens u64/pos
     immu u64/p skipComments /tokens /pos.

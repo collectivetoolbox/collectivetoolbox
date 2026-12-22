@@ -302,6 +302,7 @@ v/l/dc/renderDeclListBody l/graphDeclItem/items l/l/u128/extRefSet
 
 : Context-node mapping `(ctxId, isStager, nsKey, nsSegs)` for an
 : explicitly `use`-imported namespace stratum.
+: @dc l8590076810
 struct ctxNsEntry:
     u128/ctxId.
     b/isStager.
@@ -433,6 +434,7 @@ v/tup: capClient b l/dc b l/u8 l/bundledMod }/resolveRefDcDep
 
 : Returns `true` iff `mj` belongs to the same `isRealNs` stratum as
 : `mi`.
+: @dc l8590076837
 v/b/sameRealNsStratum bundledMod/mi bundledMod/mj
     and
         field /mj isRealNs:
@@ -442,6 +444,7 @@ v/b/sameRealNsStratum bundledMod/mi bundledMod/mj
 
 : Collects declarations from `grpList` matching `wantZeroSynth`,
 : deduplicating by `subjId` against `seenIdsIn`.
+: @dc l8590076838
 v/tup: l/graphDeclItem l/l/u128 }/collectCoalescedGroupPass
         l/bundledMod/mods l/u64/grpList b/wantZeroSynth
         l/l/u128/seenIdsIn
@@ -464,6 +467,7 @@ v/tup: l/graphDeclItem l/l/u128 }/collectCoalescedGroupPass
 : nsKey)` (remapping `$graph_ctx_l<ctxId>` to explicit `use` namespace
 : keys when present in `ctxNsList`) and deduplicating items by
 : `subjId`.
+: @dc l8590076839
 v/l/bundledMod/coalesceSameNsDepMods l/bundledMod/rawMods
         l/ctxNsEntry/ctxNsList
     immu u64/n len /rawMods.

@@ -282,6 +282,7 @@ pub v/srNsExports/emptyNsExports
 
 : Returns `true` iff canonical type `key` is `: @stagel-internal` in
 : `defs`.
+: @dc l8590076880
 pub v/b/isCanonTypeSlInternal srTypeDefs/defs srCanonTypeKey/key
         b/isStruct
     if /isStruct

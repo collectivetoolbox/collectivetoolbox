@@ -274,6 +274,7 @@ pub v/tup: rawType u64 }/readRawType l/dcVal/tokens u64/pos
     fault.
 
 : Maps a canonical StageR error `dcVal` back to `(matched, keyword)`.
+: @dc l8590076830
 v/tup: b l/u8 }/tryErrorTagDcToBytes dcVal/d
     if eq /d /dcErrorOverflow } return tupNew: true b"overflow" }.
     if eq /d /dcErrorDivisionByZero
@@ -315,6 +316,7 @@ v/u32/parseErrorTagKeyword l/u8/kw
     fault.
 
 : Maps a StageR `error:` `symRef` (`dcVal` or keyword) to its tag.
+: @dc l8590076831
 v/u32/parseErrorTagSym symRef/sr
     if not field /sr u32:0
         return parseErrorTagKeyword field /sr u32:2.

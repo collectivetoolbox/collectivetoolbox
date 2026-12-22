@@ -1319,6 +1319,7 @@ pub v/result/exprStep/readSrExpr l/dc/tokens u64/pos u64/line
 
 : Reads an optional top-level declaration identifier (`Dc 316` ->
 : `""`, otherwise `readIdentS`).
+: @dc l8590076850
 v/result/strStep/readOptDeclIdentS l/dc/tokens u64/pos
     if eq shortSidAt /tokens /pos } dcShortId /dcOptionalAbsent
         return

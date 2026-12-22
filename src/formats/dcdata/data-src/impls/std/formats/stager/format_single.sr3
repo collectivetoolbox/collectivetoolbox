@@ -661,6 +661,7 @@ pub v/result/option/s/trySingleLineExpr srExpr/expr s/qmarks
 
 : Single-line formatter continuation for projections, `bufNew`, value
 : references, and local `let`/`immu`/`set` bindings.
+: @dc l8590076854
 v/result/option/s/trySingleLineProjOrBindExpr srExpr/expr u8/k
         s/qmarks b/closeOpenCalls
     immu l/srExpr/args field /expr args:.

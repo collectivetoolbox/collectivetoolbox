@@ -633,6 +633,7 @@ pub v/l/dcVal/stripAllRoutineTestBlocks l/dcVal/bodyTokens
 : Rehydrates `(subj, finalIdent)` into a stripped non-routine
 : top-level declaration (`Dc 2199`, `2200`, `2217`, `2223`, `2224`,
 : `2230`).
+: @dc l8590076823
 v/l/dcVal/rehydrateNonRoutineDeclIfStripped dcVal/subj l/u8/identBytes
         l/dcVal/tokens l/dcVal/rawTokens
     immu u64/n len /tokens.

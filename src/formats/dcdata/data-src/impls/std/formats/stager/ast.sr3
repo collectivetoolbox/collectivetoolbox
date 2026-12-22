@@ -554,6 +554,7 @@ pub v/srExpr/mkBaseExpr u8/kind srSpan/span
     }.
 
 : Maps a StageR `error:<tag>` keyword to its canonical error `dc`.
+: @dc l8590076847
 pub v/option/dc/srErrorKeywordToDc s/kw
     if eq /kw "overflow" } return option/dc:some /dcErrorOverflow.
     if eq /kw "divisionByZero"
@@ -579,6 +580,7 @@ pub v/option/dc/srErrorKeywordToDc s/kw
 
 : Maps a canonical StageR error `dc` back to its `error:<tag>`
 : keyword.
+: @dc l8590076848
 pub v/option/s/srErrorDcToKeyword dc/d
     if eq /d /dcErrorOverflow } return option/s:some "overflow".
     if eq /d /dcErrorDivisionByZero
@@ -776,6 +778,7 @@ pub v/s/formatSrType srType/ty
 
 : Formats a named-struct field selector (`name` when non-empty, else
 : `dc/<shorthand>`).
+: @dc l8590076849
 pub v/s/formatFieldTarget s/name option/dc/dcOpt
     if gt byteLen /name } u64:0 } return /name.
     match /dcOpt

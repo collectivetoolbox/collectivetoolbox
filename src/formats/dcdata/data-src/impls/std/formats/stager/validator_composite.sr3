@@ -528,6 +528,7 @@ v/option/vExprCheckRes/tryCheckNamedStructOrEnumExpr
     option/vExprCheckRes:none.
 
 : Validates an `ekNamedStructNew` (`structNew`) expression.
+: @dc l8590076875
 v/vExprCheckRes/checkNamedStructNewExpr srModValState/initVst
         srFlowState/initFlow srBodyCtx/initCtx srExpr/expr
         l/srExprCheckOk/argOks
@@ -665,6 +666,7 @@ v/vExprCheckRes/checkNamedStructNewExpr srModValState/initVst
         }.
 
 : Validates an `ekEnumVariant` constructor expression.
+: @dc l8590076876
 v/vExprCheckRes/checkEnumVariantCtorExpr srModValState/initVst
         srFlowState/initFlow srBodyCtx/initCtx srExpr/expr
         l/srExprCheckOk/argOks
@@ -1299,6 +1301,7 @@ v/option/vExprCheckRes/tryCheckNamedProjOrCastExpr
 
 : Validates `ekWrapNominal`, `ekUnwrapNominal`, `ekConv`, and
 : `ekBitcast` expressions.
+: @dc l8590076877
 v/option/vExprCheckRes/tryCheckWrapOrCastExpr srModValState/initVst
         srExpr/expr l/srExprCheckOk/argOks
     immu u8/k field /expr kind:.

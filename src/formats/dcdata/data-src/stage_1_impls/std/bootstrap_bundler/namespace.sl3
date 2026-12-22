@@ -108,6 +108,7 @@ pub v/bundledMod/buildNsStratumBundledMod l/u8/nsKey l/l/u8/segs
 
 : Prepends `Dc 2006` (`StageLInternalItem`) to a single-item graph
 : declaration token list when `sid` is in `slIntSet`.
+: @dc l8590076816
 v/l/dcVal/prependStageLInternalIfMember u128Val/sid
         l/l/u128Val/slIntSet l/dcVal/rawTokens
     if not u128SetContains /slIntSet /sid } } return /rawTokens.
@@ -126,6 +127,7 @@ v/l/dcVal/prependStageLInternalIfMember u128Val/sid
 
 : Queries all active `(Dc 2737, subj, Dc 2006)` (`IsMemberOf`
 : `StageLInternalItem`) entity IDs into a `u128Val` set.
+: @dc l8590076817
 v/tup: rawClient b l/l/u128Val l/dcVal }/queryStageLInternalSet
         rawClient/cli
     immu dcVal/z dcNew u64:0 u64:0.
@@ -153,6 +155,7 @@ v/tup: rawClient b l/l/u128Val l/dcVal }/queryStageLInternalSet
 : (`EnumVariantDecl`) member `[identifier]` tokens from `Dc 574`
 : (`Programmatic identifier`) metadata when loading a namespace for
 : string `use` resolution.
+: @dc l8590076818
 v/tup: rawClient b l/dcVal l/dcVal }/rehydrateStructFieldsIfStripped
         rawClient/cli l/dcVal/tokens
     immu dcVal/z dcNew u64:0 u64:0.
@@ -336,10 +339,12 @@ v/tup: rawClient u8 dcVal u128Val l/dcVal }/resolveNsCtxMember
 
 : Result of `loadNsModsCtxIds`
 : `(0=cli, 1=ok, 2=mods, 3=ctxIds, 4=errs)`.
+: @dc l8590076809
 struct loadNsCtxRes: rawClient b l/bundledMod l/u128Val l/dcVal.
 
 : Loads all graph-resident StageL/StageR modules for namespace `segs`
 : using pre-queried `slIntSet` -> `loadNsCtxRes`.
+: @dc l8590076819
 v/loadNsCtxRes/loadNsModsCtxIds rawClient/cli l/l/u8/segs
         b/allowStager l/l/u128Val/slIntSet
     immu dcVal/z dcNew u64:0 u64:0.
@@ -440,6 +445,7 @@ v/loadNsCtxRes/loadNsModsCtxIds rawClient/cli l/l/u8/segs
 
 : Loads all graph-resident StageL/StageR modules for namespace `segs`
 : using pre-queried `slIntSet` -> `(cli, ok, mods, errTokens)`.
+: @dc l8590076820
 v/tup: rawClient b l/bundledMod l/dcVal }/loadNsModsWithSlSet
         rawClient/cli l/l/u8/segs b/allowStager l/l/u128Val/slIntSet
     immu loadNsCtxRes/r
@@ -455,6 +461,7 @@ v/tup: rawClient b l/bundledMod l/dcVal }/loadNsModsWithSlSet
 : `Dc 574` for `pub` exports, or `Dc 598` for private items) without
 : reading any `Dc 574` identifier or `Dc 1963` path string nodes ->
 : `(cli, ok, ctxId, isPubCtx, errTokens)`.
+: @dc l8590076821
 v/tup: rawClient b u128Val b l/dcVal }/resolveEntityContextId
         rawClient/cli dcVal/subj
     immu dcVal/z dcNew u64:0 u64:0.
@@ -710,6 +717,7 @@ pub v/tup: rawClient b l/dcVal b l/u8 l/bundledMod }/resolveRefDcDep
 : nsKey)` (remapping `$graph_ctx_l<ctxId>` to explicit `use` namespace
 : keys when present in `ctxNsList`) and deduplicating items by
 : `subjId`.
+: @dc l8590076822
 v/l/bundledMod/coalesceSameNsDepMods l/bundledMod/rawMods
         l/tup: u128Val b l/u8 l/l/u8 }/ctxNsList
     immu u64/n len /rawMods.

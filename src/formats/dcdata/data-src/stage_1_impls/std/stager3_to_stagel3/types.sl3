@@ -516,6 +516,7 @@ pub v/l/dcVal/tokOptAtomPair tup: b dcVal }/optDc
 
 : Emits `Dc 316` (`dcOptionalAbsent`) for a stripped `: @dc`
 : declaration identifier, or `[identifier]` otherwise.
+: @dc l8590076834
 pub v/l/dcVal/tokOptDeclIdent tup: b dcVal }/optDc l/u8/name
     if and eq len /name } u64:0 } field /optDc u32:0
         return l/dcVal: /dcOptionalAbsent }.
@@ -806,6 +807,7 @@ pub v/tup: l/l/dcVal u64 }/readFilePath l/dcVal/tokens u64/pos
 
 : Returns `true` iff `nf` matches field selector `fsym` (by `dcVal`
 : when `fsym` is an `[atom_dc]`, or by non-empty `name` otherwise).
+: @dc l8590076835
 pub v/b/namedFieldMatchesSym namedFieldDef/nf symRef/fsym
     immu tup: b dcVal }/od field /nf u32:2.
     if field /fsym u32:0
@@ -819,6 +821,7 @@ pub v/b/namedFieldMatchesSym namedFieldDef/nf symRef/fsym
 : Returns `true` iff `ev` matches variant selector `vsym` (by `dcVal`
 : when `vsym` is an `[atom_dc]`, falling back to decoded error keyword
 : bytes for `error` Short Dcs, or by non-empty `name` otherwise).
+: @dc l8590076836
 pub v/b/enumVarMatchesSym enumVarDef/ev symRef/vsym
     immu tup: b dcVal }/od field /ev u32:4.
     if field /vsym u32:0

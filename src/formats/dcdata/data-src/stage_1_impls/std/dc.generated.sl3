@@ -4058,6 +4058,12 @@ pub dcVal/dcHostSyncOperation structNew dcVal: u64:1116116 u64:0 }.
 pub dcVal/dcHostLiveGraphOperation
     structNew dcVal: u64:1116117 u64:0 }.
 
+: Category of Stage 1 (StageL 3) programmatic routines, bindings, and
+: types restricted to Stage 1 internal use and inaccessible from
+: StageR 3 or higher-stage modules. (Dc 2006).
+: @dc l8590076824
+pub dcVal/dcStageLInternalItem structNew dcVal: u64:1116118 u64:0 }.
+
 : Begins a tokenized module containing an optional namespace
 : declaration, zero or more use imports, and zero or more top-level
 : items. (Dc 2192).
@@ -4093,14 +4099,15 @@ pub dcVal/dcUseImportItem structNew dcVal: u64:1116309 u64:0 }.
 pub dcVal/dcDeclareLet structNew dcVal: u64:1116310 u64:0 }.
 
 : Declares a private immutable binding with an optional assigned graph
-: Dc identity, static type, name, and initializer expression. (Dc
-: 2199).
+: Dc identity, static type, optional name (absent in stripped
+: canonical decompositions), and initializer expression. (Dc 2199).
 : @dc l8590029879
 pub dcVal/dcDeclareConst structNew dcVal: u64:1116311 u64:0 }.
 
 : Declares an exported module-level immutable binding with an optional
-: assigned graph Dc identity, static type, name, and initializer
-: expression. (Dc 2200).
+: assigned graph Dc identity, static type, optional name (absent in
+: stripped canonical decompositions), and initializer expression. (Dc
+: 2200).
 : @dc l8590029880
 pub dcVal/dcDeclarePub structNew dcVal: u64:1116312 u64:0 }.
 
@@ -4187,8 +4194,9 @@ pub dcVal/dcBeginTuple structNew dcVal: u64:1116327 u64:0 }.
 pub dcVal/dcEndTuple structNew dcVal: u64:1116328 u64:0 }.
 
 : Declares an immutable positional struct with a boolean export flag,
-: optional assigned graph Dc identity, name, and one or more
-: positional slot types. (Dc 2217).
+: optional assigned graph Dc identity, optional name (absent in
+: stripped canonical decompositions), and one or more positional slot
+: types. (Dc 2217).
 : @dc l8590029897
 pub dcVal/dcBeginPositionalStructDecl
     structNew dcVal: u64:1116329 u64:0 }.
@@ -4224,13 +4232,13 @@ pub dcVal/dcEndStagerModule structNew dcVal: u64:1116334 u64:0 }.
 : Declares a nominal single-type wrapper with export visibility
 : boolean, module-opacity boolean (false for transparent brand, true
 : for module-opaque type), optional assigned graph Dc identity,
-: underlying representation type, and identifier. (Dc 2223).
+: underlying representation type, and optional identifier. (Dc 2223).
 : @dc l8590029903
 pub dcVal/dcDeclareBrandType structNew dcVal: u64:1116335 u64:0 }.
 
 : Declares an immutable named-field struct with export visibility
-: boolean, optional assigned graph Dc identity, struct identifier, and
-: one or more named field declarations. (Dc 2224).
+: boolean, optional assigned graph Dc identity, optional struct
+: identifier, and one or more named field declarations. (Dc 2224).
 : @dc l8590029904
 pub dcVal/dcBeginNamedStructDecl structNew dcVal: u64:1116336 u64:0 }.
 
@@ -4239,7 +4247,9 @@ pub dcVal/dcBeginNamedStructDecl structNew dcVal: u64:1116336 u64:0 }.
 pub dcVal/dcEndNamedStructDecl structNew dcVal: u64:1116337 u64:0 }.
 
 : Declares one named field of a Dc 2224 struct with its static field
-: type and field identifier. (Dc 2226).
+: type and either its local field identifier, its persistent
+: System-block graph Dc identity, or a Dc 514 (dc, identifier) pair.
+: (Dc 2226).
 : @dc l8590029906
 pub dcVal/dcNamedStructFieldDecl structNew dcVal: u64:1116338 u64:0 }.
 
@@ -4255,14 +4265,14 @@ pub dcVal/dcBeginNamedStructValue
 pub dcVal/dcEndNamedStructValue structNew dcVal: u64:1116340 u64:0 }.
 
 : Initializes one named field within a Dc 2227 struct value
-: constructor with its field identifier and value expression. (Dc
-: 2229).
+: constructor by local field identifier or persistent System-block
+: field Dc and value expression. (Dc 2229).
 : @dc l8590029909
 pub dcVal/dcNamedStructFieldInit structNew dcVal: u64:1116341 u64:0 }.
 
 : Declares a closed nominal tagged-union enum with export visibility
-: boolean, optional assigned graph Dc identity, enum identifier, and
-: zero or more variant declarations. (Dc 2230).
+: boolean, optional assigned graph Dc identity, optional enum
+: identifier, and zero or more variant declarations. (Dc 2230).
 : @dc l8590029910
 pub dcVal/dcBeginEnumDecl structNew dcVal: u64:1116342 u64:0 }.
 
@@ -4271,12 +4281,15 @@ pub dcVal/dcBeginEnumDecl structNew dcVal: u64:1116342 u64:0 }.
 pub dcVal/dcEndEnumDecl structNew dcVal: u64:1116343 u64:0 }.
 
 : Declares one variant of a Dc 2230 enum with an optional payload type
-: (absent for unit variants) and variant identifier. (Dc 2232).
+: (absent for unit variants) and either its local variant identifier,
+: its persistent System-block graph Dc identity, or a Dc 514 (dc,
+: identifier) pair. (Dc 2232).
 : @dc l8590029912
 pub dcVal/dcEnumVariantDecl structNew dcVal: u64:1116344 u64:0 }.
 
 : Constructs a value of the referenced enum with the specified variant
-: identifier and optional payload expression. (Dc 2233).
+: identifier or persistent System-block variant Dc and optional
+: payload expression. (Dc 2233).
 : @dc l8590029913
 pub dcVal/dcEnumVariantValue structNew dcVal: u64:1116345 u64:0 }.
 
@@ -4302,8 +4315,8 @@ pub dcVal/dcResultOkValue structNew dcVal: u64:1116348 u64:0 }.
 : @dc l8590029917
 pub dcVal/dcResultErrValue structNew dcVal: u64:1116349 u64:0 }.
 
-: Constructs a structured diagnostic error value identified by its tag
-: identifier. (Dc 2238).
+: Constructs a structured diagnostic error value identified by its
+: canonical error Dc or legacy tag identifier. (Dc 2238).
 : @dc l8590029918
 pub dcVal/dcErrorTagValue structNew dcVal: u64:1116350 u64:0 }.
 
@@ -4785,8 +4798,8 @@ pub dcVal/dcBeginMatch structNew dcVal: u64:1116568 u64:0 }.
 pub dcVal/dcEndMatch structNew dcVal: u64:1116569 u64:0 }.
 
 : Defines one variant arm of a Dc 2456 match expression with variant
-: tag identifier, optional payload binding type, optional payload
-: binding identifier, and arm body expression. (Dc 2458).
+: Dc or tag identifier, optional payload binding type, optional
+: payload binding identifier, and arm body expression. (Dc 2458).
 : @dc l8590029933
 pub dcVal/dcMatchCaseArm structNew dcVal: u64:1116570 u64:0 }.
 
@@ -5547,3 +5560,8 @@ pub dcVal/dcTraitDrop structNew dcVal: u64:1116803 u64:0 }.
 : deterministic operation. (Dc 2736).
 : @dc l8590034875
 pub dcVal/dcIsDeterministic structNew dcVal: u64:1116848 u64:0 }.
+
+: Asserts that the subject entity or item is a member of the object
+: collection, group, category, or composite definition. (Dc 2737).
+: @dc l8590076825
+pub dcVal/dcIsMemberOf structNew dcVal: u64:1116849 u64:0 }.
