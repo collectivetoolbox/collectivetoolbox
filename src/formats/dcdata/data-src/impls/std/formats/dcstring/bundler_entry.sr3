@@ -58,7 +58,7 @@ use std/formats/dcstring/bundler_scan:
     readFilePathSegs readTokAtom readTokOptAtom resolveNsSegsRes
     scanDcRefsInRange scanModRes skipTokenDcType
 }.
-use std/formats/dcstring/bundler_ns: resolveEntityNamespace }.
+use std/formats/dcstring/bundler_ns: resolveEntityContextId }.
 use std/formats/dcstring/bundler:
     buildStageLConverterEntryModule bundleDcModuleDeps
     prependStage0KvMap
@@ -292,17 +292,18 @@ v/capBoolRes/isRoutine2240Public capClient/cliIn dc/routineDc
                 val: true
                 errTokens: l/dc: }
             }.
-    immu resolveNsSegsRes/nsr resolveEntityNamespace /cli /routineDc.
-    set /cli field /nsr cli:.
-    if not field /nsr ok:
+    immu tup: capClient b u128 b l/dc }/ctxr
+        resolveEntityContextId /cli /routineDc.
+    set /cli field /ctxr u32:0.
+    if not field /ctxr u32:1
         return
             structNew capBoolRes:
                 cli: /cli
                 ok: false
                 val: false
-                errTokens: field /nsr errTokens:
+                errTokens: field /ctxr u32:4
             }.
-    if field /nsr found:
+    if field /ctxr u32:3
         return
             structNew capBoolRes:
                 cli: /cli

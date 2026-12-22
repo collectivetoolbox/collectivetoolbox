@@ -628,6 +628,7 @@ struct SynthLoadState<'a> {
     next_synth_decl_line: &'a mut usize,
     caller_ns_strata: &'a HashMap<String, Vec<(Option<u8>, bool)>>,
     synth_ns_modules: &'a mut BTreeMap<String, Vec<Module>>,
+    ctx_ns_map: &'a mut HashMap<u128, String>,
     local_dcs: &'a mut HashSet<DcChar>,
 }
 
@@ -650,6 +651,9 @@ fn ensure_external_namespace_loaded(
         state.dc_owners,
         state.next_synth_decl_line,
     )?;
+    for ctx_id in state.seed_graph.find_stagel_filepath_context_ids(ns_segs)? {
+        state.ctx_ns_map.insert(ctx_id, ns_key.clone());
+    }
     for ext_mod in &ext_mods {
         collect_locally_defined_dcs(ext_mod, state.local_dcs);
         if let Some(ref mut q) = dc_worklist {
@@ -700,12 +704,14 @@ fn assemble_topo_sorted_modules_with_seed_graph(
     // 1. Reconstruct any external `use <ns>:` namespaces from `seed_graph`.
     let mut next_synth_decl_line: usize = 100_000;
     let mut synth_ns_modules: BTreeMap<String, Vec<Module>> = BTreeMap::new();
+    let mut ctx_ns_map: HashMap<u128, String> = HashMap::new();
     let mut load_state = SynthLoadState {
         seed_graph,
         dc_owners: &mut dc_owners,
         next_synth_decl_line: &mut next_synth_decl_line,
         caller_ns_strata: &caller_ns_strata,
         synth_ns_modules: &mut synth_ns_modules,
+        ctx_ns_map: &mut ctx_ns_map,
         local_dcs: &mut local_dcs,
     };
     for cs in &caller_modules {
@@ -751,24 +757,13 @@ fn assemble_topo_sorted_modules_with_seed_graph(
             continue;
         }
         let sh = DcShorthand::from_global_id(dc.to_u128());
-        if let Some(ns_segs) = seed_graph.resolve_stagel_entity_namespace(sh)? {
-            ensure_external_namespace_loaded(
-                &mut load_state,
-                &ns_segs,
-                "<direct dc import>",
-                Some(&mut dc_worklist),
-            )?;
-            if load_state.local_dcs.contains(&dc)
-                || load_state.dc_owners.contains_key(&dc)
-            {
-                continue;
-            }
-        }
+        let opt_ctx = seed_graph.resolve_stagel_entity_context_id(sh)?;
         let decl_line = *load_state.next_synth_decl_line;
         *load_state.next_synth_decl_line =
             load_state.next_synth_decl_line.saturating_add(1);
-        let Some(decoded) =
-            decode_graph_stagel_entry_at_line(seed_graph, sh, decl_line)?
+        let Some(decoded) = decode_graph_stagel_entry_at_line_with_names(
+            seed_graph, sh, decl_line, false,
+        )?
         else {
             checked_missing_dcs.insert(dc);
             continue;
@@ -781,6 +776,70 @@ fn assemble_topo_sorted_modules_with_seed_graph(
             }
             DecodedGraphEntry::StageL(e) => e,
         };
+
+        if let (Some((ctx_id, _)), EitherDeclOrModule::Decl(raw_decl)) =
+            (opt_ctx, &entry)
+        {
+            let raw_decl = raw_decl.clone();
+            let raw_was_pub = top_decl_is_pub(&raw_decl);
+            if !raw_was_pub {
+                orig_private_dcs.insert(dc);
+            }
+            let (prepared_decl, orig_name, kind) =
+                prepare_graph_top_decl(raw_decl, None, dc)?;
+            // Reason for fallback: unimported context nodes group under synthetic `$graph_ctx_l<ctx_id>` module.
+            let target_ns_key = load_state
+                .ctx_ns_map
+                .get(&ctx_id)
+                .cloned()
+                .unwrap_or_else(|| format!("$graph_ctx_l{ctx_id}"));
+            load_state.dc_owners.insert(
+                dc,
+                GraphDcOwner {
+                    namespace_key: target_ns_key.clone(),
+                    original_name: orig_name,
+                    kind,
+                },
+            );
+            load_state.local_dcs.insert(dc);
+            let mut nested_refs = Vec::new();
+            collect_dc_refs_in_top_decl_sig(&prepared_decl, &mut nested_refs);
+            match &prepared_decl {
+                TopDecl::Value(v) => {
+                    collect_dc_refs_in_expr(&v.value, &mut nested_refs);
+                }
+                TopDecl::Routine(r) => {
+                    collect_dc_refs_in_expr(&r.body, &mut nested_refs);
+                }
+                TopDecl::Struct(_) | TopDecl::Comment(_) => {}
+            }
+            for nested_dc in nested_refs {
+                dc_worklist.push_back(nested_dc);
+            }
+            let mods_slot = load_state
+                .synth_ns_modules
+                .entry(target_ns_key.clone())
+                .or_default();
+            if let Some(first_mod) = mods_slot.first_mut() {
+                let combined = std::mem::take(&mut first_mod.items)
+                    .into_iter()
+                    .chain(std::iter::once(prepared_decl));
+                first_mod.items = order_merged_module_items(combined);
+            } else {
+                mods_slot.push(Module {
+                    leading_comments: Vec::new(),
+                    namespace: Some(
+                        target_ns_key
+                            .split('/')
+                            .map(str::to_owned)
+                            .collect(),
+                    ),
+                    uses: Vec::new(),
+                    items: vec![prepared_decl],
+                });
+            }
+            continue;
+        }
 
         let synth_ns_seg = format!("$graph_dc_{sh}");
         let (synth_mod, key, is_pub_anchor) = match entry {

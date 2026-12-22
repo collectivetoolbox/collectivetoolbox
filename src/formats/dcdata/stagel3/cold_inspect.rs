@@ -579,7 +579,9 @@ fn is_routine_2240_public(
         DcShorthand::Short(_) | DcShorthand::Format(_) => return Ok(true),
         _ => {}
     }
-    if seed_graph.resolve_stagel_entity_namespace(target_sh)?.is_some() {
+    if let Some((_, true)) =
+        seed_graph.resolve_stagel_entity_context_id(target_sh)?
+    {
         return Ok(true);
     }
     if let DcShorthand::Long(id) = target_sh

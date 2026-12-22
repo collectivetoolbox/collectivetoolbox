@@ -283,13 +283,24 @@ fn decode_graph_stagel_entry(
     seed_graph: &SeedGraphIndex,
     target_sh: DcShorthand,
 ) -> Result<Option<DecodedGraphEntry>> {
-    decode_graph_stagel_entry_at_line(seed_graph, target_sh, 1)
+    decode_graph_stagel_entry_at_line_with_names(seed_graph, target_sh, 1, true)
 }
 
 fn decode_graph_stagel_entry_at_line(
     seed_graph: &SeedGraphIndex,
     target_sh: DcShorthand,
     decl_line: usize,
+) -> Result<Option<DecodedGraphEntry>> {
+    decode_graph_stagel_entry_at_line_with_names(
+        seed_graph, target_sh, decl_line, true,
+    )
+}
+
+fn decode_graph_stagel_entry_at_line_with_names(
+    seed_graph: &SeedGraphIndex,
+    target_sh: DcShorthand,
+    decl_line: usize,
+    use_prog_ident: bool,
 ) -> Result<Option<DecodedGraphEntry>> {
     let Some((_, chars)) =
         seed_graph.resolve_stagel_decomposition_tokens(target_sh)?
@@ -343,7 +354,8 @@ fn decode_graph_stagel_entry_at_line(
             .as_ref()
             .and_then(|segs| segs.first())
             .is_some_and(|first| first == "std");
-        let name = if let Some(cand) = meta.name.as_deref()
+        let name = if use_prog_ident
+            && let Some(cand) = meta.name.as_deref()
             && super::parser::check_routine_decl_ident(cand, sp, allow_std)
                 .is_ok()
         {
@@ -419,10 +431,10 @@ fn decode_graph_stagel_entry_at_line(
             }
         };
         let fallback_name = || -> String {
-            // Reason for fallback: un-named graph items synthesize a deterministic `__dc_<shorthand>` identifier.
-            meta.name
-                .clone()
-                .unwrap_or_else(|| format!("__dc_{target_sh}"))
+            if use_prog_ident && let Some(ref nm) = meta.name {
+                return nm.clone();
+            }
+            format!("__dc_{target_sh}")
         };
         match &mut decl {
             TopDecl::Routine(r) => {

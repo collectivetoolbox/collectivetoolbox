@@ -46,7 +46,11 @@ fn parse_sl3_source_with_seed_graph_context(
             continue;
         }
         let sh = DcShorthand::from_global_id(dc.to_u128());
-        if let Some(decoded) = decode_graph_stagel_entry(seed_graph, sh)? {
+        if let Some(decoded) =
+            decode_graph_stagel_entry_at_line_with_names(
+                seed_graph, sh, 1, false,
+            )?
+        {
             let entry = match decoded {
                 DecodedGraphEntry::StageROnly => {
                     bail!(
@@ -66,9 +70,9 @@ fn parse_sl3_source_with_seed_graph_context(
                     prepare_graph_top_decl(raw_decl, None, dc)
             {
                 let ns_key = match seed_graph
-                    .resolve_stagel_entity_namespace(sh)?
+                    .resolve_stagel_entity_context_id(sh)?
                 {
-                    Some(segs) => segs.join("/"),
+                    Some((ctx_id, _)) => format!("$graph_ctx_l{ctx_id}"),
                     None => format!("$graph_dc_{sh}"),
                 };
                 let owner = GraphDcOwner {

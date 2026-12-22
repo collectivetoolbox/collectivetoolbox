@@ -45,14 +45,14 @@ use std/dc:
     dcEndRoutineDecl dcEndStagerModule dcEndTestBlock dcEndTypeDef
     dcEndUseImport dcEndWasmProgram dcEnumVariantDecl
     dcEnumVariantValue dcEqOp dcEscape dcFilePathDelimiter dcHasA
-    dcInContextOf dcListElementSeparator dcNamedStructFieldDecl
-    dcNamespaceDecl dcNeOp dcOptionalAbsent dcParamSlurpy
-    dcProgrammaticIdentifier dcQuoteFollowingDcAsAtom dcRoutineParam
-    dcSelfReference dcSemanticDecomposition dcStagelBufNew
-    dcStagelBufType dcStagelListType dcStartEncapsulationBinary
-    dcTypeAny dcTypeIntersection dcTypeNominal dcTypeOption
-    dcTypeResult dcTypeString dcTypeStruct dcTypeTuple dcTypedValueRef
-    dcUseImportItem
+    dcInContextOf dcIsAssociatedWith dcListElementSeparator
+    dcNamedStructFieldDecl dcNamespaceDecl dcNeOp dcOptionalAbsent
+    dcParamSlurpy dcProgrammaticIdentifier dcQuoteFollowingDcAsAtom
+    dcRoutineParam dcSelfReference dcSemanticDecomposition
+    dcStagelBufNew dcStagelBufType dcStagelListType
+    dcStartEncapsulationBinary dcTypeAny dcTypeIntersection
+    dcTypeNominal dcTypeOption dcTypeResult dcTypeString dcTypeStruct
+    dcTypeTuple dcTypedValueRef dcUseImportItem
 }.
 use std/format: fmtFileName fmtFilePath fmtU8 }.
 use std/utilities/seq:
@@ -633,28 +633,35 @@ pub v/l/dc/wrapRoutineValueNodeIf2240 dc/subj b/isPub l/u8/identBytes
     bufFreeze /out.
 
 : Loads all graph-resident StageL/StageR modules for a namespace using
-: pre-queried `slIntSet`.
-pub v/loadNsRes/loadNamespaceModulesWithSlSet capClient/cli
-        l/l/u8/segs b/allowStager l/l/u128/slIntSet
+: pre-queried `slIntSet` and returns matched `Dc 1963` context IDs.
+pub v/tup: loadNsRes l/u128 }/loadNamespaceModulesWithCtxIds
+        capClient/cli l/l/u8/segs b/allowStager l/l/u128/slIntSet
     let capClient/curCli /cli.
     immu l/u8/nsKey joinNsSegs /segs.
     immu capU128ListRes/fpRes findFilePathContextNodes /curCli /segs.
     set /curCli field /fpRes cli:.
     if not field /fpRes ok:
         return
-            structNew loadNsRes:
-                cli: /curCli
-                ok: false
-                mods: l/bundledMod: }
-                errTokens: field /fpRes errTokens:
+            tupNew:
+                structNew loadNsRes:
+                    cli: /curCli
+                    ok: false
+                    mods: l/bundledMod: }
+                    errTokens: field /fpRes errTokens:
+                }
+                l/u128: }
             }.
-    if eq len field /fpRes ids: } } u64:0
+    immu l/u128/ctxIds field /fpRes ids:.
+    if eq len /ctxIds } u64:0
         return
-            structNew loadNsRes:
-                cli: /curCli
-                ok: true
-                mods: l/bundledMod: }
-                errTokens: l/dc: }
+            tupNew:
+                structNew loadNsRes:
+                    cli: /curCli
+                    ok: true
+                    mods: l/bundledMod: }
+                    errTokens: l/dc: }
+                }
+                l/u128: }
             }.
     let buf/graphDeclItem/slItems bufNew graphDeclItem: u64:8.
     let buf/graphDeclItem/srItems bufNew graphDeclItem: u64:8.
@@ -672,11 +679,14 @@ pub v/loadNsRes/loadNamespaceModulesWithSlSet capClient/cli
         set /curCli field /inCtx cli:.
         if not field /inCtx ok:
             return
-                structNew loadNsRes:
-                    cli: /curCli
-                    ok: false
-                    mods: l/bundledMod: }
-                    errTokens: field /inCtx errTokens:
+                tupNew:
+                    structNew loadNsRes:
+                        cli: /curCli
+                        ok: false
+                        mods: l/bundledMod: }
+                        errTokens: field /inCtx errTokens:
+                    }
+                    /ctxIds
                 }.
         foreach tripleRec/ct: field /inCtx triples:
             immu u128/hasAId u128FromDc field /ct subj:.
@@ -685,11 +695,14 @@ pub v/loadNsRes/loadNamespaceModulesWithSlSet capClient/cli
             set /curCli field /stmtNode cli:.
             if eq field /stmtNode tag: } u8:2
                 return
-                    structNew loadNsRes:
-                        cli: /curCli
-                        ok: false
-                        mods: l/bundledMod: }
-                        errTokens: field /stmtNode payload:
+                    tupNew:
+                        structNew loadNsRes:
+                            cli: /curCli
+                            ok: false
+                            mods: l/bundledMod: }
+                            errTokens: field /stmtNode payload:
+                        }
+                        /ctxIds
                     }.
             if ne field /stmtNode tag: } u8:1 } continue.
             immu l/dc/stToks field /stmtNode payload:.
@@ -709,11 +722,14 @@ pub v/loadNsRes/loadNamespaceModulesWithSlSet capClient/cli
             set /curCli field /declNr cli:.
             if eq field /declNr tag: } u8:2
                 return
-                    structNew loadNsRes:
-                        cli: /curCli
-                        ok: false
-                        mods: l/bundledMod: }
-                        errTokens: field /declNr payload:
+                    tupNew:
+                        structNew loadNsRes:
+                            cli: /curCli
+                            ok: false
+                            mods: l/bundledMod: }
+                            errTokens: field /declNr payload:
+                        }
+                        /ctxIds
                     }.
             if ne field /declNr tag: } u8:1 } continue.
             let l/dc/nsEntryToks field /declNr payload:.
@@ -730,11 +746,14 @@ pub v/loadNsRes/loadNamespaceModulesWithSlSet capClient/cli
                 set /curCli field /idr cli:.
                 if not field /idr ok:
                     return
-                        structNew loadNsRes:
-                            cli: /curCli
-                            ok: false
-                            mods: l/bundledMod: }
-                            errTokens: field /idr errTokens:
+                        tupNew:
+                            structNew loadNsRes:
+                                cli: /curCli
+                                ok: false
+                                mods: l/bundledMod: }
+                                errTokens: field /idr errTokens:
+                            }
+                            /ctxIds
                         }.
                 set /nsEntryToks
                     wrapRoutineValueNodeIf2240 /subj
@@ -747,11 +766,14 @@ pub v/loadNsRes/loadNamespaceModulesWithSlSet capClient/cli
                 set /curCli field /rfRes u32:0.
                 if not field /rfRes u32:1
                     return
-                        structNew loadNsRes:
-                            cli: /curCli
-                            ok: false
-                            mods: l/bundledMod: }
-                            errTokens: field /rfRes u32:3
+                        tupNew:
+                            structNew loadNsRes:
+                                cli: /curCli
+                                ok: false
+                                mods: l/bundledMod: }
+                                errTokens: field /rfRes u32:3
+                            }
+                            /ctxIds
                         }.
                 set /nsEntryToks field /rfRes u32:2.
             set /nsEntryToks
@@ -882,12 +904,84 @@ pub v/loadNsRes/loadNamespaceModulesWithSlSet capClient/cli
                 items: /sortedSr
                 tokens: l/dc: }
             }.
-    structNew loadNsRes:
-        cli: /curCli
-        ok: true
-        mods: bufFreeze /modsOut
-        errTokens: l/dc: }
+    tupNew:
+        structNew loadNsRes:
+            cli: /curCli
+            ok: true
+            mods: bufFreeze /modsOut
+            errTokens: l/dc: }
+        }
+        /ctxIds
     }.
+
+: Loads all graph-resident StageL/StageR modules for a namespace using
+: pre-queried `slIntSet`.
+pub v/loadNsRes/loadNamespaceModulesWithSlSet capClient/cli
+        l/l/u8/segs b/allowStager l/l/u128/slIntSet
+    field
+        loadNamespaceModulesWithCtxIds /cli
+            /segs
+            /allowStager
+            /slIntSet
+        u32:0.
+
+: Resolves `subj`'s declaring module context node ID (`Dc 646` on
+: `Dc 574` for `pub` exports, or `Dc 598` for private items) without
+: reading any `Dc 574` identifier or `Dc 1963` path string nodes ->
+: `(cli, ok, ctxId, isPubCtx, errTokens)`.
+pub v/tup: capClient b u128 b l/dc }/resolveEntityContextId
+        capClient/cli dc/subj
+    let capClient/curCli /cli.
+    immu capPropListRes/identQ
+        queryMultiProperty /curCli /subj /dcProgrammaticIdentifier.
+    set /curCli field /identQ cli:.
+    if not field /identQ ok:
+        return
+            tupNew:
+                /curCli false u128:0 false
+                field /identQ errTokens:
+            }.
+    foreach propEntry/it: field /identQ props:
+        immu capTripleListRes/ctxQ
+            queryTriples /curCli
+                true
+                /dcInContextOf
+                true
+                dcFromU128 field /it hasAId:
+                false
+                dc:0.
+        set /curCli field /ctxQ cli:.
+        if not field /ctxQ ok:
+            return
+                tupNew:
+                    /curCli false u128:0 false
+                    field /ctxQ errTokens:
+                }.
+        foreach tripleRec/ct: field /ctxQ triples:
+            immu u128/ctxId u128FromDc field /ct obj:.
+            if isSysRegionId /ctxId
+                return tupNew: /curCli true /ctxId true l/dc: }.
+    if isSysRegionId u128FromDc /subj
+        immu capTripleListRes/assocQ
+            queryTriples /curCli
+                true
+                /dcIsAssociatedWith
+                true
+                /subj
+                false
+                dc:0.
+        set /curCli field /assocQ cli:.
+        if not field /assocQ ok:
+            return
+                tupNew:
+                    /curCli false u128:0 false
+                    field /assocQ errTokens:
+                }.
+        foreach tripleRec/at: field /assocQ triples:
+            immu u128/ctxId u128FromDc field /at obj:.
+            if isSysRegionId /ctxId
+                return tupNew: /curCli true /ctxId false l/dc: }.
+    tupNew: /curCli true u128:0 false l/dc: }.
 
 : Loads all graph-resident StageL/StageR modules for a namespace.
 : @dc l8589992873

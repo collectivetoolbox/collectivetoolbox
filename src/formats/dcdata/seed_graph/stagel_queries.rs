@@ -1178,6 +1178,124 @@ impl SeedGraphIndex {
         Ok(exports)
     }
 
+    /// Finds all active `Dc 1963` (or legacy `f229`) module-path context node IDs
+    /// matching `ns_segments`.
+    pub fn find_stagel_filepath_context_ids(
+        &self,
+        ns_segments: &[String],
+    ) -> Result<Vec<u128>> {
+        let expected_fp_chars =
+            crate::stagel3::dc_tokens::encode_filepath_dc_tokens(ns_segments)?;
+        let expected_fp_shorthands: Vec<DcShorthand> = expected_fp_chars
+            .iter()
+            .map(|c| DcShorthand::from_global_id(c.to_u128()))
+            .collect();
+
+        let sh_prog_ident = sh(DC_PROGRAMMATIC_IDENTIFIER);
+        let sh_in_ctx = sh(DC_IN_CONTEXT_OF);
+        let mut out = Vec::new();
+        for (&(_subj, prop), &(has_a_id, _, _)) in &self.active_single_props {
+            if prop != sh_prog_ident {
+                continue;
+            }
+            for &ctx_obj in
+                self.get_direct_objects(sh_in_ctx, DcShorthand::Long(has_a_id))
+            {
+                let DcShorthand::Long(ctx_id) = ctx_obj else {
+                    continue;
+                };
+                if out.contains(&ctx_id) {
+                    continue;
+                }
+                let matches =
+                    self.get_active_node(ctx_id).is_some_and(|ctx_node| {
+                        let expanded =
+                            self.expand_interned_string_nodes(&ctx_node.tokens);
+                        if expanded == expected_fp_shorthands {
+                            return true;
+                        }
+                        if expanded.first().copied()
+                            == Some(sh(
+                                crate::dc::DC_BEGIN_FORMAT_REPRESENTATION,
+                            ))
+                        {
+                            let mut dc_chars =
+                                Vec::with_capacity(expanded.len());
+                            for tok in expanded {
+                                let Ok(gid) = tok.to_global_id() else {
+                                    return false;
+                                };
+                                dc_chars.push(DcChar::from_u128(gid));
+                            }
+                            return crate::stagel3::dc_tokens::decode_filepath_dc_tokens(
+                                &dc_chars,
+                            )
+                            .is_ok_and(|segs| segs == ns_segments);
+                        }
+                        false
+                    });
+                if matches {
+                    out.push(ctx_id);
+                }
+            }
+        }
+        out.sort_unstable();
+        Ok(out)
+    }
+
+    /// Resolves `subj`'s declaring module context node ID (`(ctx_id, is_pub_ctx)` via
+    /// `Dc 646 "In context of"` on `Dc 574` for `pub` exports, or `Dc 598 "Is associated with"`
+    /// for module-private items) without reading or decoding any `Dc 574` or `Dc 1963` string nodes.
+    pub fn resolve_stagel_entity_context_id(
+        &self,
+        subj: DcShorthand,
+    ) -> Result<Option<(u128, bool)>> {
+        if let DcShorthand::Long(subj_id) = subj {
+            if let Some(block_desc) =
+                ctb_storage_minimal::global_graph_layout::unsupported_graph_block_description(
+                    subj_id,
+                )
+            {
+                bail!(
+                    "Graph StageL entity {subj} references unsupported graph block ({block_desc})"
+                );
+            }
+            if let Some(pin_id) = self.system_block_most_recent_node_id
+                && subj_id > pin_id
+            {
+                bail!(
+                    "Graph StageL entity {subj} exceeds pinned System graph snapshot l{pin_id}"
+                );
+            }
+        }
+        let sh_prog_ident = sh(DC_PROGRAMMATIC_IDENTIFIER);
+        let sh_in_ctx = sh(DC_IN_CONTEXT_OF);
+        if let Some(&(has_a_id, _, _)) =
+            self.active_single_props.get(&(subj, sh_prog_ident))
+        {
+            for &ctx_obj in
+                self.get_direct_objects(sh_in_ctx, DcShorthand::Long(has_a_id))
+            {
+                if let DcShorthand::Long(ctx_id) = ctx_obj
+                    && self.get_active_node(ctx_id).is_some()
+                {
+                    return Ok(Some((ctx_id, true)));
+                }
+            }
+        }
+        if matches!(subj, DcShorthand::Long(_)) {
+            let sh_assoc = sh(DC_IS_ASSOCIATED_WITH);
+            for &assoc_obj in self.get_direct_objects(sh_assoc, subj) {
+                if let DcShorthand::Long(ctx_id) = assoc_obj
+                    && self.get_active_node(ctx_id).is_some()
+                {
+                    return Ok(Some((ctx_id, false)));
+                }
+            }
+        }
+        Ok(None)
+    }
+
     /// Resolves the declared PSR-4 StageL/StageR namespace segments (`f229` `"File path"`
     /// context on `Dc 574 "Programmatic identifier"`) for an exported StageL/StageR entity
     /// `subj`, returning `Ok(None)` when `subj` has no `FilePath`-contextualized programmatic
