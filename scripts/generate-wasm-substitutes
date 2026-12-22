@@ -56,10 +56,13 @@ run_gen_pass() {
     local use_subs="$1"
     shift
     local feat_flags=()
+    local env_prefix=()
     if [[ "$use_subs" == "1" ]]; then
         feat_flags=(--features use-substitutes)
+    else
+        env_prefix=(env CTB_DISABLE_GENERATED_SUBSTITUTES=1)
     fi
-    cargo run \
+    ${env_prefix[@]+"${env_prefix[@]}"} cargo run \
         ${offline} \
         ${target_flag} \
         --quiet \
