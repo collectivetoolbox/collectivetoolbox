@@ -91,6 +91,10 @@ pub const CTB_HOST_IMPORT_MODULE: &str = "__ctb_host";
 pub const CTB_HOST_SUSPEND_IMPORT_NAME: &str = "__ctb_suspend_on_quota";
 /// Internal host import function name used to suspend for a mid-step host capability request.
 pub const CTB_HOST_CAPABILITY_IMPORT_NAME: &str = "__ctb_request_capability";
+/// Internal host import function name used to check and suspend on deterministic or asynchronous intra-step push preemption.
+pub const CTB_HOST_PREEMPT_IMPORT_NAME: &str = "__ctb_preempt_check";
+/// Internal `parsed_suspendable` mutable `i64` global holding the active preemption target `op_ordinal` (`0` = disarmed, `u64::MAX` = poll async flag).
+pub const CTB_PREEMPT_TARGET_OP_EXPORT: &str = "__ctb_preempt_target_op";
 /// Optional guest `() -> ()` stub export rewritten in `parsed_suspendable` to invoke
 /// [`CTB_HOST_CAPABILITY_IMPORT_NAME`], keeping standard modules zero-import `.wasm`.
 pub const CTB_CAPABILITY_YIELD_EXPORT: &str = "__ctb_capability_yield";
@@ -513,6 +517,57 @@ fn validate_module_determinism_surface(
     Ok(())
 }
 
+fn splice_preempt_check_into_deduct(
+    func: &mut ctb_formats_dcdata::tinywasm::types::WasmFunction,
+    expected_params: &[ValType],
+    op_ordinal_global_idx: Option<u32>,
+    preempt_global_idx: u32,
+    host_preempt_func_idx: u32,
+    cost_push_instr: Instruction,
+) {
+    if func.ty.params.as_ref() != expected_params || !func.ty.results.is_empty()
+    {
+        return;
+    }
+    let Some(&[
+        Instruction::GlobalGet(g1),
+        Instruction::I64Const(1),
+        Instruction::I64Add,
+        Instruction::GlobalSet64(g2),
+        Instruction::GlobalGet(g3),
+        Instruction::GlobalGet(_),
+        Instruction::I64LtU,
+        Instruction::If(0, 2),
+        Instruction::Return,
+        Instruction::EndBlockFrame,
+    ]) = func.instructions.get(0..10)
+    else {
+        return;
+    };
+    if !op_ordinal_global_idx.is_none_or(|og| g1 == og && g2 == og && g3 == og)
+    {
+        return;
+    }
+    let old = func.instructions.clone().into_vec();
+    let mut patched = Vec::with_capacity(old.len().saturating_add(7));
+    if let Some(prefix) = old.get(..10) {
+        patched.extend_from_slice(prefix);
+    }
+    patched.extend_from_slice(&[
+        Instruction::GlobalGet(preempt_global_idx),
+        Instruction::I64Const(0),
+        Instruction::I64Ne,
+        Instruction::If(0, 3),
+        cost_push_instr,
+        Instruction::Call(host_preempt_func_idx),
+        Instruction::EndBlockFrame,
+    ]);
+    if let Some(suffix) = old.get(10..) {
+        patched.extend_from_slice(suffix);
+    }
+    func.instructions = patched.into_boxed_slice();
+}
+
 fn build_suspendable_tinywasm_module(
     parsed_instrumented: &TinyWasmModule,
 ) -> Result<TinyWasmModule> {
@@ -523,11 +578,17 @@ fn build_suspendable_tinywasm_module(
         params: Box::new([]),
         results: Box::new([]),
     });
+    let preempt_type_idx = u32::try_from(func_types.len())?;
+    func_types.push(FuncType {
+        params: Box::new([ValType::I64]),
+        results: Box::new([]),
+    });
     module.func_types = func_types.into_boxed_slice();
 
     let host_suspend_func_idx = 0u32;
     let host_capability_func_idx = 1u32;
-    let import_shift = 2u32;
+    let host_preempt_func_idx = 2u32;
+    let import_shift = 3u32;
     let mut imports = module.imports.into_vec();
     imports.push(Import {
         module: Box::from(CTB_HOST_IMPORT_MODULE),
@@ -539,6 +600,11 @@ fn build_suspendable_tinywasm_module(
         name: Box::from(CTB_HOST_CAPABILITY_IMPORT_NAME),
         kind: ImportKind::Function(suspend_type_idx),
     });
+    imports.push(Import {
+        module: Box::from(CTB_HOST_IMPORT_MODULE),
+        name: Box::from(CTB_HOST_PREEMPT_IMPORT_NAME),
+        kind: ImportKind::Function(preempt_type_idx),
+    });
     module.imports = imports.into_boxed_slice();
 
     if let Some(start) = &mut module.start_func {
@@ -547,6 +613,9 @@ fn build_suspendable_tinywasm_module(
     let mut exports = module.exports.into_vec();
     let mut suspend_yield_def_idx: Option<u32> = None;
     let mut capability_yield_def_idx: Option<u32> = None;
+    let mut v3_deduct_def_idx: Option<u32> = None;
+    let mut v3_deduct_1_def_idx: Option<u32> = None;
+    let mut op_ordinal_global_idx: Option<u32> = None;
     for exp in &mut exports {
         if exp.name.as_ref() == CTB_SUSPEND_YIELD_EXPORT {
             ensure!(
@@ -562,12 +631,23 @@ fn build_suspendable_tinywasm_module(
                 CTB_CAPABILITY_YIELD_EXPORT
             );
             capability_yield_def_idx = Some(exp.index);
+        } else if exp.name.as_ref() == CTB_V3_DEDUCT_EXPORT
+            && exp.kind == ExternalKind::Func
+        {
+            v3_deduct_def_idx = Some(exp.index);
+        } else if exp.name.as_ref() == CTB_V3_DEDUCT_1_EXPORT
+            && exp.kind == ExternalKind::Func
+        {
+            v3_deduct_1_def_idx = Some(exp.index);
+        } else if exp.name.as_ref() == CTB_OP_ORDINAL_EXPORT
+            && exp.kind == ExternalKind::Global
+        {
+            op_ordinal_global_idx = Some(exp.index);
         }
         if exp.kind == ExternalKind::Func {
             exp.index = exp.index.saturating_add(import_shift);
         }
     }
-    module.exports = exports.into_boxed_slice();
 
     let mut globals = module.globals.into_vec();
     for glob in &mut globals {
@@ -575,6 +655,20 @@ fn build_suspendable_tinywasm_module(
             *idx = idx.saturating_add(import_shift);
         }
     }
+    let preempt_global_idx = u32::try_from(globals.len())?;
+    globals.push(Global {
+        ty: GlobalType {
+            mutable: true,
+            ty: ValType::I64,
+        },
+        init: ConstInstruction::I64Const(0),
+    });
+    exports.push(Export {
+        name: Box::from(CTB_PREEMPT_TARGET_OP_EXPORT),
+        kind: ExternalKind::Global,
+        index: preempt_global_idx,
+    });
+    module.exports = exports.into_boxed_slice();
     module.globals = globals.into_boxed_slice();
 
     let mut elements = module.elements.into_vec();
@@ -637,6 +731,39 @@ fn build_suspendable_tinywasm_module(
             Instruction::Call(host_capability_func_idx),
             Instruction::Return,
         ]);
+    }
+
+    let deduct_def_opt = v3_deduct_def_idx
+        .or_else(|| suspend_yield_def_idx.and_then(|y| y.checked_add(1)));
+    let deduct_1_def_opt = v3_deduct_1_def_idx
+        .or_else(|| suspend_yield_def_idx.and_then(|y| y.checked_add(2)));
+    if let Some(d_idx) = deduct_def_opt
+        && let Some(func) = usize::try_from(d_idx)
+            .ok()
+            .and_then(|i| funcs.get_mut(i))
+    {
+        splice_preempt_check_into_deduct(
+            func,
+            &[ValType::I64],
+            op_ordinal_global_idx,
+            preempt_global_idx,
+            host_preempt_func_idx,
+            Instruction::LocalGet64(0),
+        );
+    }
+    if let Some(d1_idx) = deduct_1_def_opt
+        && let Some(func) = usize::try_from(d1_idx)
+            .ok()
+            .and_then(|i| funcs.get_mut(i))
+    {
+        splice_preempt_check_into_deduct(
+            func,
+            &[],
+            op_ordinal_global_idx,
+            preempt_global_idx,
+            host_preempt_func_idx,
+            Instruction::I64Const(1),
+        );
     }
     module.funcs = funcs.into_boxed_slice();
 

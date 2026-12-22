@@ -168,7 +168,37 @@ impl DcWasmSession {
             None => self.remaining_compute_quota,
         };
 
-        let (consumed_before_call, evt) = if self.paused_on_capability {
+        let (consumed_before_call, evt) = if self.paused_on_preempt {
+            let push_bytes = self.pending_preempt_push_bytes.take().context(
+                "WASM session paused on intra-step push preemption checkpoint without a push event payload; call deliver_push_event first",
+            )?;
+            let prev_consumed = self.query_worker(|reply| {
+                WorkerCommand::ReadQuotaConsumed { reply }
+            })?;
+            let next_preempt = self.armed_preempt_target_op;
+            let guard = self
+                .worker
+                .lock()
+                .map_err(|_| anyhow!("WASM session worker mutex poisoned"))?;
+            guard
+                .cmd_tx
+                .send(WorkerCommand::ResumePreempt {
+                    push_bytes,
+                    quota_rem: effective_quota_rem,
+                    limits: self.resource_limits,
+                    next_preempt_target_op: next_preempt,
+                })
+                .map_err(|_| {
+                    anyhow!(
+                        "WASM session continuation worker exited unexpectedly"
+                    )
+                })?;
+            let evt = guard.evt_rx.recv().map_err(|_| {
+                anyhow!("WASM session continuation worker failed to respond")
+            })?;
+            drop(guard);
+            (prev_consumed, evt)
+        } else if self.paused_on_capability {
             let response_bytes = self
                 .pending_capability_response
                 .take()
@@ -257,6 +287,32 @@ impl DcWasmSession {
         };
 
         let raw_status = match evt {
+            WorkerEvent::StepPausedOnPreempt {
+                consumed,
+                remaining: _,
+                interrupted_op,
+                required_cost,
+            } => {
+                self.record_step_compute_usage(
+                    consumed_before_call,
+                    consumed,
+                )?;
+                self.paused_on_compute_quota = false;
+                self.paused_on_outer_compute_quota = false;
+                self.paused_on_capability = false;
+                self.paused_on_preempt = true;
+                if self.armed_preempt_target_op != u64::MAX {
+                    self.armed_preempt_target_op = 0;
+                }
+                self.pending_preempt_push_bytes = None;
+                self.pending_capability_request = None;
+                self.last_preempted_op_ordinal = Some(interrupted_op);
+                self.last_preempted_op_required_cost = Some(required_cost);
+                return Err(anyhow::Error::new(WasmPreemptCheckpointReached {
+                    op_ordinal: interrupted_op,
+                    required_cost,
+                }));
+            }
             WorkerEvent::StepPausedOnCapability {
                 consumed,
                 remaining: _,
@@ -269,6 +325,7 @@ impl DcWasmSession {
                 )?;
                 self.paused_on_compute_quota = false;
                 self.paused_on_outer_compute_quota = false;
+                self.paused_on_preempt = false;
                 self.paused_on_capability = true;
                 self.pending_capability_response = None;
                 let req_doc =
@@ -287,6 +344,7 @@ impl DcWasmSession {
                     consumed,
                 )?;
                 self.paused_on_capability = false;
+                self.paused_on_preempt = false;
                 self.pending_capability_request = None;
                 if self.remaining_compute_quota >= required_cost
                     && let Some(outer_lim) = self.outer_compute_quota_limit
@@ -331,6 +389,8 @@ impl DcWasmSession {
                 self.paused_on_compute_quota = false;
                 self.paused_on_outer_compute_quota = false;
                 self.paused_on_capability = false;
+                self.paused_on_preempt = false;
+                self.pending_preempt_push_bytes = None;
                 self.pending_capability_request = None;
                 match call_res {
                     Ok(code) => {

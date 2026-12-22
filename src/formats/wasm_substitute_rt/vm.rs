@@ -354,7 +354,7 @@ pub struct SubstituteVm {
     pub quota_remaining: u64,
     /// Total compute quota units consumed (`__ctb_quota_consumed`).
     pub quota_consumed: u64,
-    /// Exhaustion reason code (`0=none`, `1=compute`, `2=memory`, `3=table`).
+    /// Exhaustion reason code (`0=none`, `1=compute`, `2=memory`, `3=table`, `4=preempt`).
     pub exhausted: i32,
     /// 1-based paused checkpoint ordinal or requested memory/table units (`__ctb_interrupted_op`).
     pub interrupted_op: u64,
@@ -376,6 +376,12 @@ pub struct SubstituteVm {
     pub phys_max_table_elems: u64,
     /// Single-threaded replay resume target (`__ctb_resume_target_op`).
     pub resume_target_op: u64,
+    /// Optional 1-based checkpoint ordinal for deterministic intra-step push preemption
+    /// (`0` = disarmed, `u64::MAX` = poll [`Self::async_preempt_flag`]).
+    pub preempt_target_op: u64,
+    /// Optional host flag polled when `preempt_target_op == u64::MAX` for live asynchronous
+    /// push preemption.
+    pub async_preempt_flag: Option<std::sync::Arc<std::sync::atomic::AtomicBool>>,
     /// Whether execution is currently inside a `begin_fast_epoch`..`end_fast_epoch` window.
     in_fast_epoch: bool,
     /// Remaining 1-unit fast-path quota inside an active epoch (`0` when disarmed or replaying).
@@ -431,6 +437,8 @@ impl SubstituteVm {
             max_table_elems: 65_536,
             phys_max_table_elems: 65_536,
             resume_target_op: 0,
+            preempt_target_op: 0,
+            async_preempt_flag: None,
             in_fast_epoch: false,
             fast_budget: 0,
             sync_quota: 0,
@@ -742,12 +750,65 @@ impl SubstituteVm {
         if self.in_fast_epoch
             && self.op_ordinal.saturating_add(1) >= self.resume_target_op
         {
-            self.fast_budget = self.quota_remaining;
-            self.sync_quota = self.quota_remaining;
+            let mut budget = self.quota_remaining;
+            if self.preempt_target_op == u64::MAX {
+                if self.async_preempt_flag.is_some() {
+                    budget = 0;
+                }
+            } else if self.preempt_target_op > 0 {
+                if self.op_ordinal.saturating_add(1) >= self.preempt_target_op {
+                    budget = 0;
+                } else {
+                    let until_preempt = self
+                        .preempt_target_op
+                        .saturating_sub(self.op_ordinal)
+                        .saturating_sub(1);
+                    if until_preempt < budget {
+                        budget = until_preempt;
+                    }
+                }
+            }
+            self.fast_budget = budget;
+            self.sync_quota = budget;
         } else {
             self.fast_budget = 0;
             self.sync_quota = 0;
         }
+    }
+
+    #[inline]
+    fn should_preempt_at_current_op(&self) -> bool {
+        if self.preempt_target_op == 0 || self.op_ordinal < self.resume_target_op
+        {
+            return false;
+        }
+        if self.preempt_target_op == u64::MAX {
+            return self.async_preempt_flag.as_ref().is_some_and(|flag| {
+                flag.swap(false, std::sync::atomic::Ordering::AcqRel)
+            });
+        }
+        self.op_ordinal == self.preempt_target_op
+    }
+
+    #[cold]
+    fn preempt_slow(
+        &mut self,
+        host: &mut dyn WasmSubstituteHost,
+        cost: u64,
+    ) -> std::result::Result<(), WasmTrap> {
+        loop {
+            if self.preempt_target_op != u64::MAX {
+                self.preempt_target_op = 0;
+            }
+            self.exhausted = 4;
+            self.interrupted_op = self.op_ordinal;
+            self.required_cost = cost;
+            host.suspend_on_quota(self)?;
+            if !self.should_preempt_at_current_op() {
+                break;
+            }
+        }
+        Ok(())
     }
 
     /// Enters an active execution epoch (`call_start` / `call_entry`), arming `deduct_1`.
@@ -790,6 +851,9 @@ impl SubstituteVm {
             self.rearm_fast_budget();
             return Ok(());
         }
+        if self.should_preempt_at_current_op() {
+            self.preempt_slow(host, 1)?;
+        }
         while self.quota_remaining < 1 {
             self.exhausted = 1;
             self.interrupted_op = self.op_ordinal;
@@ -822,6 +886,9 @@ impl SubstituteVm {
         if self.op_ordinal < self.resume_target_op {
             self.rearm_fast_budget();
             return Ok(());
+        }
+        if self.should_preempt_at_current_op() {
+            self.preempt_slow(host, cost)?;
         }
         if self.quota_remaining < cost {
             return self.deduct_slow(host, cost);

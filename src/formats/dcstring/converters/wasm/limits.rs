@@ -537,6 +537,34 @@ impl std::fmt::Display for WasmOuterComputeQuotaExhausted {
 
 impl std::error::Error for WasmOuterComputeQuotaExhausted {}
 
+/// Intra-step push-preemption checkpoint reached mid-step when execution reaches
+/// an armed `preempt_target_op` (or triggers an armed asynchronous preemption flag)
+/// before deducting the checkpoint's compute cost.
+///
+/// The session remains live and suspended in place; call
+/// [`DcWasmSession::deliver_push_event`] (and optionally arm a subsequent
+/// [`DcWasmSession::set_preempt_target_op`]) before calling [`DcWasmSession::step`]
+/// again to resume the interrupted step without repeating earlier instructions.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct WasmPreemptCheckpointReached {
+    /// 1-based metered operation ordinal at which execution paused.
+    pub op_ordinal: u64,
+    /// Compute-unit cost required by the paused checkpoint operation.
+    pub required_cost: u64,
+}
+
+impl std::fmt::Display for WasmPreemptCheckpointReached {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(
+            f,
+            "WASM intra-step push preemption checkpoint reached at op_ordinal {} (required_cost: {})",
+            self.op_ordinal, self.required_cost
+        )
+    }
+}
+
+impl std::error::Error for WasmPreemptCheckpointReached {}
+
 /// Non-resource WebAssembly trap raised while executing the hoisted module `start` function.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct WasmStartSectionTrap {
@@ -656,6 +684,7 @@ pub(crate) struct CtbGlobalAddrs {
     pub(crate) max_table_elems: u32,
     pub(crate) phys_max_table_elems: u32,
     pub(crate) resume_target_op: u32,
+    pub(crate) preempt_target_op: u32,
 }
 
 impl CtbGlobalAddrs {
@@ -682,6 +711,7 @@ impl CtbGlobalAddrs {
             max_table_elems: lookup(CTB_MAX_TABLE_ELEMS_EXPORT)?,
             phys_max_table_elems: lookup(CTB_PHYS_MAX_TABLE_ELEMS_EXPORT)?,
             resume_target_op: lookup(CTB_RESUME_TARGET_OP_EXPORT)?,
+            preempt_target_op: lookup(CTB_PREEMPT_TARGET_OP_EXPORT)?,
         })
     }
 }
@@ -691,6 +721,11 @@ pub(crate) type Reply<T> = std::sync::mpsc::Sender<T>;
 pub(crate) enum WorkerCommand {
     ConfigureLimits {
         limits: DcWasmResourceLimits,
+        reply: Reply<()>,
+    },
+    ConfigurePreempt {
+        target_op: u64,
+        async_flag: Option<std::sync::Arc<std::sync::atomic::AtomicBool>>,
         reply: Reply<()>,
     },
     ExportedGlobalI32 {
@@ -731,6 +766,11 @@ pub(crate) enum WorkerCommand {
         effective_max_pages: usize,
         reply: Reply<Result<()>>,
     },
+    WritePushInput {
+        payload: Vec<u8>,
+        effective_max_pages: usize,
+        reply: Reply<Result<(u32, u32, u32)>>,
+    },
     StartStep {
         entry_func_name: String,
         in_ptr_i32: i32,
@@ -748,11 +788,23 @@ pub(crate) enum WorkerCommand {
         quota_rem: u64,
         limits: DcWasmResourceLimits,
     },
+    ResumePreempt {
+        push_bytes: Vec<u8>,
+        quota_rem: u64,
+        limits: DcWasmResourceLimits,
+        next_preempt_target_op: u64,
+    },
     Shutdown,
 }
 
 pub(crate) enum WorkerEvent {
     StepPausedOnQuota {
+        consumed: u64,
+        remaining: u64,
+        interrupted_op: u64,
+        required_cost: u64,
+    },
+    StepPausedOnPreempt {
         consumed: u64,
         remaining: u64,
         interrupted_op: u64,
@@ -843,6 +895,11 @@ pub struct DcWasmSession {
     pub(crate) paused_on_compute_quota: bool,
     pub(crate) paused_on_outer_compute_quota: bool,
     pub(crate) paused_on_capability: bool,
+    pub(crate) paused_on_preempt: bool,
+    pub(crate) last_preempted_op_ordinal: Option<u64>,
+    pub(crate) last_preempted_op_required_cost: Option<u64>,
+    pub(crate) armed_preempt_target_op: u64,
+    pub(crate) pending_preempt_push_bytes: Option<Vec<u8>>,
     pub(crate) pending_capability_request: Option<DcMstring>,
     pub(crate) pending_capability_response: Option<Vec<u8>>,
     pub(crate) pending_quota_increase_since_pause: u64,

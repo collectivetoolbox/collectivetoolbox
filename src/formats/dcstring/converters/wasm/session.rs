@@ -108,6 +108,174 @@ impl DcWasmSession {
         self.most_recent_node_id = most_recent_node_id;
     }
 
+    /// Returns `true` if the session is currently suspended at an intra-step
+    /// push preemption checkpoint awaiting [`Self::deliver_push_event`].
+    #[must_use]
+    pub const fn is_paused_on_preempt(&self) -> bool {
+        self.paused_on_preempt
+    }
+
+    /// Returns the 1-based operation ordinal of the most recent intra-step push
+    /// preemption pause, if any.
+    #[must_use]
+    pub const fn last_preempted_op_ordinal(&self) -> Option<u64> {
+        self.last_preempted_op_ordinal
+    }
+
+    /// Arms or clears a deterministic 1-based `op_ordinal` target at which execution
+    /// pauses mid-step with [`WasmPreemptCheckpointReached`] before deducting that
+    /// operation's compute cost.
+    ///
+    /// # Errors
+    /// Returns an error if `target_op == Some(0)` or `Some(u64::MAX)` (reserved for
+    /// live asynchronous preemption) or if the worker fails to respond.
+    pub fn set_preempt_target_op(&mut self, target_op: Option<u64>) -> Result<()> {
+        let encoded = match target_op {
+            None => 0u64,
+            Some(op) => {
+                ensure!(
+                    op > 0 && op < u64::MAX,
+                    "Deterministic preempt_target_op must be in 1..u64::MAX, got {op}"
+                );
+                op
+            }
+        };
+        self.armed_preempt_target_op = encoded;
+        if !self.paused_on_preempt
+            && !self.paused_on_compute_quota
+            && !self.paused_on_outer_compute_quota
+            && !self.paused_on_capability
+        {
+            self.query_worker(|reply| WorkerCommand::ConfigurePreempt {
+                target_op: encoded,
+                async_flag: None,
+                reply,
+            })?;
+        }
+        Ok(())
+    }
+
+    /// Arms an [`std::sync::Arc<std::sync::atomic::AtomicBool>`] polled at metered
+    /// checkpoints during live execution so asynchronous host push events can
+    /// deterministically preempt an active step and record the exact `op_ordinal`
+    /// (`Dc 1983`) into `WasmReplayLog` v4.
+    ///
+    /// # Errors
+    /// Returns an error if the session is currently suspended mid-step or if the
+    /// worker fails to respond.
+    pub fn arm_async_preempt_flag(
+        &mut self,
+    ) -> Result<std::sync::Arc<std::sync::atomic::AtomicBool>> {
+        ensure!(
+            !self.paused_on_preempt
+                && !self.paused_on_compute_quota
+                && !self.paused_on_outer_compute_quota
+                && !self.paused_on_capability,
+            "Cannot arm async preempt flag while WASM session is suspended mid-step"
+        );
+        let flag =
+            std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+        let flag_clone = std::sync::Arc::clone(&flag);
+        self.armed_preempt_target_op = u64::MAX;
+        self.query_worker(|reply| WorkerCommand::ConfigurePreempt {
+            target_op: u64::MAX,
+            async_flag: Some(flag_clone),
+            reply,
+        })?;
+        Ok(flag)
+    }
+
+    /// Delivers a host asynchronous push event [`DcMstr`] (`Dc 1984`) either at a
+    /// step boundary (preserving the guest's live linear-memory heap across
+    /// `YieldFrame` steps) or while suspended at a [`WasmPreemptCheckpointReached`]
+    /// checkpoint.
+    ///
+    /// # Errors
+    /// Returns [`WasmResourceInterruption::CapabilityPayloadTooLarge`] if the event
+    /// payload exceeds `max_capability_payload_bytes`, or an error if linear memory
+    /// cannot accommodate the payload within active memory limits.
+    pub fn deliver_push_event(&mut self, event_doc: &DcMstr) -> Result<()> {
+        let raw_bytes = event_doc.as_bytes();
+        // Reason for fallback: slices shorter than DCMM_HEADER_LEN are already raw payload slices.
+        let payload_bytes =
+            raw_bytes.get(DCMM_HEADER_LEN..).unwrap_or(raw_bytes);
+        let was_paused = self.paused_on_preempt;
+        self.deliver_push_event_bytes(payload_bytes)?;
+        if !was_paused {
+            self.current_input_doc = event_doc.to_owned();
+        }
+        Ok(())
+    }
+
+    /// Delivers a headerless `DcMixed3` push-event byte slice either at a step
+    /// boundary or while suspended at a [`WasmPreemptCheckpointReached`] checkpoint.
+    ///
+    /// # Errors
+    /// Returns [`WasmResourceInterruption::CapabilityPayloadTooLarge`] if
+    /// `payload_bytes.len()` exceeds `max_capability_payload_bytes`, or an error
+    /// if the session is paused on a non-preempt interruption or exceeds memory caps.
+    pub fn deliver_push_event_bytes(
+        &mut self,
+        payload_bytes: &[u8],
+    ) -> Result<()> {
+        if payload_bytes.len()
+            > self.resource_limits.max_capability_payload_bytes
+        {
+            let interruption =
+                WasmResourceInterruption::CapabilityPayloadTooLarge {
+                    payload_bytes: payload_bytes.len(),
+                    max_capability_payload_bytes: self
+                        .resource_limits
+                        .max_capability_payload_bytes,
+                };
+            self.last_resource_interruption = Some(interruption.clone());
+            if let Some(shared) = &self.shared_task_quota {
+                let _ = shared.with_lock(|state| {
+                    state.last_resource_interruption =
+                        Some(interruption.clone());
+                });
+            }
+            return Err(anyhow::Error::new(interruption));
+        }
+        if self.paused_on_preempt {
+            self.pending_preempt_push_bytes = Some(payload_bytes.to_vec());
+            return Ok(());
+        }
+        ensure!(
+            !self.paused_on_capability
+                && !self.paused_on_compute_quota
+                && !self.paused_on_outer_compute_quota,
+            "Cannot deliver step-boundary push event while WASM session is suspended on capability or compute quota"
+        );
+        let effective_max_pages = self.effective_max_memory_pages();
+        let payload_vec = payload_bytes.to_vec();
+        let write_res =
+            self.query_worker(|reply| WorkerCommand::WritePushInput {
+                payload: payload_vec,
+                effective_max_pages,
+                reply,
+            })?;
+        let (push_ptr_u32, push_len_u32, aligned_end_u32) = match write_res {
+            Ok(ok) => ok,
+            Err(err) => {
+                if let Some(interruption) =
+                    err.downcast_ref::<WasmResourceInterruption>()
+                {
+                    self.last_resource_interruption =
+                        Some(interruption.clone());
+                }
+                return Err(err);
+            }
+        };
+        self.current_input_ptr = push_ptr_u32;
+        self.current_input_len = push_len_u32;
+        if aligned_end_u32 > self.default_output_ptr {
+            self.default_output_ptr = aligned_end_u32;
+        }
+        self.current_input_doc = DcMstring::new();
+        Ok(())
+    }
+
     /// Returns `true` if the session is currently suspended at a capability
     /// request awaiting [`Self::provide_capability_response`].
     #[must_use]
@@ -550,8 +718,9 @@ impl DcWasmSession {
         ensure!(
             !self.paused_on_capability
                 && !self.paused_on_compute_quota
-                && !self.paused_on_outer_compute_quota,
-            "Cannot reset input via provide_input_bytes while WASM session is suspended mid-step; use provide_capability_response_bytes"
+                && !self.paused_on_outer_compute_quota
+                && !self.paused_on_preempt,
+            "Cannot reset input via provide_input_bytes while WASM session is suspended mid-step; use provide_capability_response_bytes or deliver_push_event_bytes"
         );
         self.pending_capability_request = None;
         let input_ptr = self.base_io_offset;
