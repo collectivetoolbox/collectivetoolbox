@@ -207,6 +207,8 @@
   (global $rev_tables_loaded   (mut i32) (i32.const 0)) ;; 1 once [Dc 591] / [Dc 592] tables indexed
   (global $sup_target_buckets  (mut i32) (i32.const 0)) ;; 1024 * i32 ($buf of TargetSidPair* or 0)
   (global $ret_target_buckets  (mut i32) (i32.const 0)) ;; 1024 * i32 ($buf of TargetSidPair* or 0)
+  (global $sl_int_loaded       (mut i32) (i32.const 0)) ;; 1 once [Dc 2737, *, Dc 2006] set loaded
+  (global $sl_int_set          (mut i32) (i32.const 0)) ;; $u128_set of StageLInternalItem entity IDs
 
   ;; Option B host capability yield hook (rewritten at runtime by `wasm_quota`)
   (func $__ctb_capability_yield (export "__ctb_capability_yield")
@@ -2395,7 +2397,9 @@
     (global.set $node_verb_buckets (call $alloc 4096))
     (global.set $rev_tables_loaded 0)
     (global.set $sup_target_buckets (call $alloc 4096))
-    (global.set $ret_target_buckets (call $alloc 4096)))
+    (global.set $ret_target_buckets (call $alloc 4096))
+    (global.set $sl_int_loaded 0)
+    (global.set $sl_int_set 0))
 
   (func $get_or_init_bucket1024 (param $table i32) (param $b_idx i32) (result i32)
     (local $slot i32)
@@ -3799,6 +3803,56 @@
     (when (i32.eqz $ctx_list) (return -1))
     (i32.gt_u (call $buf_count_i32 $ctx_list) 0))
 
+  ;; Lazily loads all active `(Dc 2737, subj, Dc 2006)` (`IsMemberOf StageLInternalItem`)
+  ;; entity IDs into a cached `$u128_set` (`0` on error).
+  (func $get_stagel_internal_set (result i32)
+    (local $trs i32)
+    (local $n   i32)
+    (local $i   i32)
+    (local $tr  i32)
+    (local $s   i32)
+    (when (global.get $sl_int_loaded) (return (global.get $sl_int_set)))
+    (set $trs
+      (call $query_active_triples
+        $DC_IS_MEMBER_OF
+        0 (i64.const 0) (i64.const 0)
+        1 (i64.extend_i32_u (i32.const $DC_STAGE_L_INTERNAL_ITEM)) (i64.const 0)))
+    (when (i32.eqz $trs) (return 0))
+    (set $s (call $u128_set_new))
+    (set $n (call $buf_count_i32 $trs))
+    (set $i 0)
+    (block $done
+      (loop $lp
+        (br_if $done (i32.ge_u $i $n))
+        (set $tr (call $buf_get_i32 $trs $i))
+        (call $u128_set_insert $s (i64.load offset=8 $tr) (i64.load offset=16 $tr))
+        (set $i (i32.add $i 1))
+        (br $lp)))
+    (global.set $sl_int_set $s)
+    (global.set $sl_int_loaded 1)
+    (get $s))
+
+  ;; Prepends `Dc 2006` (`StageLInternalItem`) to `$raw_tb` when `($subj_lo, $subj_hi)`
+  ;; is a member of `$sl_set`.
+  (func $prepend_stagel_internal_if_member (param $subj_lo i64) (param $subj_hi i64) (param $sl_set i32) (param $raw_tb i32) (result i32)
+    (local $st    i32)
+    (local $first i32)
+    (local $out   i32)
+    (when (i32.eqz (call $u128_set_contains $sl_set $subj_lo $subj_hi))
+      (return $raw_tb))
+    (set $st (call $strip_leading_comments $raw_tb))
+    (when (i32.eqz (call $tok_count $st)) (return $raw_tb))
+    (set $first (call $tok_cp $st 0))
+    (when
+      (i32.or
+        (i32.eq $first $DC_STAGE_L_INTERNAL_ITEM)
+        (i32.or (i32.eq $first $DC_BEGIN_MODULE) (i32.eq $first $DC_BEGIN_STAGER_MODULE)))
+      (return $raw_tb))
+    (set $out (call $tok_buf_new (i32.add (call $tok_count $st) 1)))
+    (call $tok_push_cp $out $DC_STAGE_L_INTERNAL_ITEM)
+    (call $tok_extend $out $st)
+    (get $out))
+
   ;; Expands Cartesian combinations of per-segment `u64` ID `$tok_buf`s -> `$buf` of `$tok_buf`s.
   (func $expand_id_combos (param $per_seg_b i32) (result i32)
     (local $sn      i32)
@@ -4493,7 +4547,10 @@
     (local $uk_i      i32)
     (local $bm        i32)
     (local $mods_out  i32)
+    (local $sl_set    i32)
 
+    (set $sl_set (call $get_stagel_internal_set))
+    (when (i32.eqz $sl_set) (return 0))
     (set $ns_key (call $join_ns_segs $segs_b))
     (set $fp_ids (call $find_filepath_context_nodes $segs_b))
     (when (i32.eqz $fp_ids) (return 0))
@@ -4547,6 +4604,7 @@
                       (set $ident_b (call $resolve_has_a_value_ascii $has_a_lo))
                       (when (i32.eqz $ident_b) (return 0))
                       (set $ent_tb (call $wrap_routine_value_if_2240 $subj_lo $subj_hi 1 $ident_b $ent_tb)))
+                    (set $ent_tb (call $prepend_stagel_internal_if_member $subj_lo $subj_hi $sl_set $ent_tb))
                     (set $unp (call $unpack_stage1_entry_tokens $subj_lo $subj_hi $ent_tb))
                     (when $unp
                       (set $un (call $buf_count_i32 $unp))
@@ -4740,6 +4798,7 @@
     (local $it_list    i32)
     (local $bm         i32)
     (local $syns       i32)
+    (local $sl_set     i32)
 
     (set $empty (call $buf_new 4))
     (when (call $u128_set_contains $known_set $ref_lo $ref_hi)
@@ -4769,6 +4828,9 @@
       (set $ent_tb (call $wrap_routine_value_if_2240 $ref_lo $ref_hi $dep_pub 0 $ent_tb)))
     (when (i32.and (i32.gt_u (call $tok_count $ent_st) 0) (i32.ne (call $tok_cp $ent_st 0) $DC_BEGIN_ROUTINE))
       (set $ent_tb (call $wrap_routine_value_if_2240 $ref_lo $ref_hi 0 0 $ent_tb)))
+    (set $sl_set (call $get_stagel_internal_set))
+    (when (i32.eqz $sl_set) (return 0))
+    (set $ent_tb (call $prepend_stagel_internal_if_member $ref_lo $ref_hi $sl_set $ent_tb))
     (set $unp (call $unpack_stage1_entry_tokens $ref_lo $ref_hi $ent_tb))
     (when (i32.eqz $unp)
       (global.set $ret_i32_a $empty)

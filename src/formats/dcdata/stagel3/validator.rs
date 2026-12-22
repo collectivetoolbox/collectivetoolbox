@@ -50,7 +50,7 @@ pub use workspace::{
 
 use super::ast::{
     BlockItem, Expr, Module, RoutineDecl, Span, StageLType, StructTypeRef,
-    TopValueDecl,
+    TopValueDecl, format_dc_shorthand,
 };
 use crate::DcChar;
 use std::collections::{BTreeMap, HashMap, HashSet};
@@ -212,6 +212,25 @@ impl ResolvedValueTarget {
     }
 }
 
+/// Returns the canonical type-table key for a StageL 3 positional `struct`.
+///
+/// Top-level structs carrying an assigned graph `dc_id` unify by Dc identity
+/// (`("$dc", format_dc_shorthand(dc))`) across real namespaces and stripped
+/// `$graph_ctx_*` / `$graph_dc_*` dependency strata; un-assigned structs key on
+/// `(namespace, original_name)`.
+#[must_use]
+pub(crate) fn canonical_struct_key(
+    namespace: &Option<String>,
+    original_name: &str,
+    dc_id: Option<DcChar>,
+) -> (Option<String>, String) {
+    if let Some(dc) = dc_id {
+        (Some(String::from("$dc")), format_dc_shorthand(dc))
+    } else {
+        (namespace.clone(), original_name.to_owned())
+    }
+}
+
 /// Validated positional `struct` definition (`Dc 2217`..`Dc 2218`).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct StructDef {
@@ -229,6 +248,15 @@ pub struct StructDef {
     pub dc_id: Option<DcChar>,
     /// Source declaration span.
     pub span: Span,
+}
+
+impl StructDef {
+    /// Canonical `(namespace, name)` identity key for [`StructTypeRef::Canonical`]
+    /// and runtime [`super::eval::Value::Struct`] values.
+    #[must_use]
+    pub(crate) fn canonical_key(&self) -> (Option<String>, String) {
+        canonical_struct_key(&self.namespace, &self.original_name, self.dc_id)
+    }
 }
 
 /// Exported items from one compiled StageL 3 namespace module.

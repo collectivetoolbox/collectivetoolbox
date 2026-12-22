@@ -44,7 +44,7 @@ use super::types::{
 };
 use super::{
     ImportedSymbol, NamespaceExports, ResolvedCallTarget, ResolvedValueTarget,
-    RoutineKey, RoutineSig, StructDef, ValidatedModule,
+    RoutineKey, RoutineSig, StructDef, ValidatedModule, canonical_struct_key,
     expr_syntactically_contains_fault,
 };
 use crate::DcChar;
@@ -410,7 +410,11 @@ impl ModuleSymbolReg {
                 stagel_internal,
             } = sym
             {
-                let key = (Some(namespace.clone()), original_name.clone());
+                let key = canonical_struct_key(
+                    &Some(namespace.clone()),
+                    original_name,
+                    *dc_id,
+                );
                 self.dc_structs.insert(dc, key.clone());
                 self.struct_defs
                     .entry(key.clone())
@@ -529,7 +533,7 @@ impl ModuleSymbolReg {
                 } else if let Some(sdef) = dep_exp.structs.get(name) {
                     Ok(vec![ImportedSymbol::Struct {
                         namespace: target_ns.to_owned(),
-                        original_name: name.clone(),
+                        original_name: sdef.original_name.clone(),
                         fields: sdef.fields.clone(),
                         dc_id: sdef.dc_id,
                         stagel_internal: sdef.stagel_internal,
@@ -555,12 +559,17 @@ impl ModuleSymbolReg {
                     if let ImportedSymbol::Struct {
                         namespace,
                         original_name,
+                        dc_id,
                         ..
                     } = &single
                     {
                         self.dc_structs.insert(
                             *dc,
-                            (Some(namespace.clone()), original_name.clone()),
+                            canonical_struct_key(
+                                &Some(namespace.clone()),
+                                original_name,
+                                *dc_id,
+                            ),
                         );
                     }
                 }
@@ -699,8 +708,11 @@ impl ModuleSymbolReg {
                     !self.name_conflicts_top(local_name),
                     "Duplicate or conflicting imported struct '{local_name}' at {span}"
                 );
-                let key =
-                    (Some(namespace.clone()), original_name.clone());
+                let key = canonical_struct_key(
+                    &Some(namespace.clone()),
+                    original_name,
+                    *dc_id,
+                );
                 self.local_structs
                     .insert(local_name.to_owned(), key.clone());
                 self.struct_defs.entry(key).or_insert_with(|| StructDef {
@@ -758,7 +770,8 @@ impl ModuleSymbolReg {
                     );
                     s.name.clone()
                 };
-                let key = (self.namespace_key.clone(), eff_name.clone());
+                let key =
+                    canonical_struct_key(&self.namespace_key, &eff_name, s.dc_id);
                 if let Some(dc_id) = s.dc_id {
                     self.register_dc_binding(
                         dc_id,
@@ -790,12 +803,21 @@ impl ModuleSymbolReg {
                     self.canonicalize(f, self.forbid_stagel_internal, s.span)?;
                 canon_fields.push(cf);
             }
-            let canon_key = (self.namespace_key.clone(), eff_name.clone());
+            let canon_key =
+                canonical_struct_key(&self.namespace_key, eff_name, s.dc_id);
+            let (disp_ns, disp_name) = if s.name.is_empty()
+                && let Some(prev) = self.struct_defs.get(&canon_key)
+                && !prev.original_name.starts_with("__dc_")
+            {
+                (prev.namespace.clone(), prev.original_name.clone())
+            } else {
+                (self.namespace_key.clone(), eff_name.clone())
+            };
             self.struct_defs.insert(
                 canon_key,
                 StructDef {
-                    namespace: self.namespace_key.clone(),
-                    original_name: eff_name.clone(),
+                    namespace: disp_ns,
+                    original_name: disp_name,
                     fields: canon_fields,
                     is_pub: s.is_pub,
                     stagel_internal: s.stagel_internal,
@@ -810,7 +832,8 @@ impl ModuleSymbolReg {
 
         // Pass 2b-3: Verify well-formedness & buffer rules, then record `exports`.
         for (s, eff_name) in &local_struct_decls {
-            let key = (self.namespace_key.clone(), eff_name.clone());
+            let key =
+                canonical_struct_key(&self.namespace_key, eff_name, s.dc_id);
             let sdef = self
                 .struct_defs
                 .get(&key)
@@ -835,7 +858,7 @@ impl ModuleSymbolReg {
                         dc,
                         ImportedSymbol::Struct {
                             namespace: export_ns,
-                            original_name: eff_name.clone(),
+                            original_name: sdef.original_name.clone(),
                             fields: sdef.fields,
                             dc_id: Some(dc),
                             stagel_internal: s.stagel_internal,

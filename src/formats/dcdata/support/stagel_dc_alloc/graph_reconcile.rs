@@ -1241,7 +1241,7 @@ mod tests {
             &scripts,
             None,
         )?;
-        assert_eq!(alloc1.entities_allocated, 5);
+        assert_eq!(alloc1.entities_allocated, 7);
         assert_eq!(alloc1.files_updated, 3);
 
         let (nodes2, alloc2, stats2) = reconcile_stagel_and_csv_in_memory(

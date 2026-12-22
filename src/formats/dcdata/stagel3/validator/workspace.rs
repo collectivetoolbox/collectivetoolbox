@@ -304,7 +304,14 @@ pub fn validate_ordered_stagel3_modules(
         )?;
         vm.input_index = idx;
         for (&dc, sym) in &vm.exports.by_dc {
-            validated_by_dc.insert(dc, sym.clone());
+            let keep_existing = validated_by_dc.contains_key(&dc)
+                && vm
+                    .namespace_key
+                    .as_deref()
+                    .is_some_and(|k| k.starts_with("$graph_"));
+            if !keep_existing {
+                validated_by_dc.insert(dc, sym.clone());
+            }
         }
         if let Some(ref key) = vm.namespace_key {
             if let Some(existing) = ns_exports.get_mut(key) {

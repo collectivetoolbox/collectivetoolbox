@@ -45,7 +45,8 @@ use std/dc:
     dcEndRoutineDecl dcEndStagerModule dcEndTestBlock dcEndTypeDef
     dcEndUseImport dcEndWasmProgram dcEnumVariantDecl
     dcEnumVariantValue dcEqOp dcEscape dcFilePathDelimiter dcHasA
-    dcInContextOf dcIsAssociatedWith dcListElementSeparator
+    dcInContextOf dcIsAssociatedWith dcIsInstanceOf
+    dcListElementSeparator
     dcNamedStructFieldDecl dcNamespaceDecl dcNeOp dcOptionalAbsent
     dcParamSlurpy dcProgrammaticIdentifier dcQuoteFollowingDcAsAtom
     dcRoutineParam dcSelfReference dcSemanticDecomposition
@@ -251,11 +252,33 @@ pub v/l/dc/prependStageLInternalIfMember u128/sid l/l/u128/slIntSet
 
 : Queries all active `(Dc 2737, subj, Dc 2006)` (`IsMemberOf`
 : `StageLInternalItem`) entity IDs into a `u128` set.
+: Probes `(Dc 586, Dc 2737, *)` first so historical pins predating
+: `Dc 2737` return an empty set without issuing a `Dc 2737` query head.
 : @dc l8590076841
 pub v/tup: capClient b l/l/u128 l/dc }/queryStageLInternalSet
         capClient/cli
+    immu capTripleListRes/probe
+        queryTriples /cli true /dcIsInstanceOf true dc:2737 false dc:0.
+    if not field /probe ok:
+        return
+            tupNew:
+                field /probe cli:
+                false
+                emptyU128Set
+                field /probe errTokens:
+            }.
+    if eq len field /probe triples: } } u64:0
+        return
+            tupNew: field /probe cli: } true emptyU128Set l/dc: } }.
     immu capTripleListRes/tr
-        queryTriples /cli true dc:2737 false dc:0 true dc:2006.
+        queryTriples
+            field /probe cli:
+            true
+            dc:2737
+            false
+            dc:0
+            true
+            dc:2006.
     if not field /tr ok:
         return
             tupNew:
@@ -452,7 +475,7 @@ v/l/dc/rehydrateNonRoutineDeclIfStripped dc/subj l/u8/identBytes
 : (`Programmatic identifier`) metadata when loading a namespace for
 : string `use` resolution.
 : @dc l8590076843
-v/tup: capClient b l/dc l/dc }/rehydrateStructFieldsIfStripped
+pub v/tup: capClient b l/dc l/dc }/rehydrateStructFieldsIfStripped
         capClient/cli l/dc/tokens
     immu u64/n len /tokens.
     if lt /n u64:4 } return tupNew: /cli true /tokens l/dc: } }.

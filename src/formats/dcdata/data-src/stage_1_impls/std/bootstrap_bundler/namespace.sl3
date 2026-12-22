@@ -664,6 +664,17 @@ pub v/tup: rawClient b l/dcVal b l/u8 l/bundledMod }/resolveRefDcDep
     elif gt len /depSt } u64:0
         set /depToks
             wrapRoutineValueNodeIf2240 /refDc false b"" /depToks.
+        immu tup: rawClient b l/dcVal l/dcVal }/rfRes
+            rehydrateStructFieldsIfStripped /curCli /depToks.
+        set /curCli field /rfRes u32:0.
+        if not field /rfRes u32:1
+            return
+                tupNew:
+                    /curCli false
+                    field /rfRes u32:3
+                    false b"" l/bundledMod: }
+                }.
+        set /depToks field /rfRes u32:2.
     set /depToks
         prependStageLInternalIfMember /refU /slIntSet /depToks.
     immu tup: b l/graphDeclItem }/unp

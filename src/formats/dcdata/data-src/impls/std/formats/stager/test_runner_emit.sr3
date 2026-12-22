@@ -35,7 +35,7 @@ use std/formats/stager/ast:
     srUseDecl srBlockItem srTestCase srTestBlock srAnonRoutine
     srRoutineDecl srTopDecl srModule srExpr ekBool ekInt ekBytes
     ekValueRef ekLet ekSet ekCall ekBlock ekIf ekForEach ekReturn
-    ekBinary ekConv mkPrimType mkUnaryType mkBaseExpr
+    ekNop ekBinary ekConv mkPrimType mkUnaryType mkBaseExpr
 }.
 use std/formats/stager/decode:
     decodeAnonRoutineAtLine decodeTopDeclAtLine decodeTestSuiteAtLine
@@ -364,6 +364,7 @@ v/srRoutineDecl/buildParseDecU64Routine b/useStageR srSpan/sp
             l/srExpr:
                 /isDigit
                 mkExprBlock l/srExpr: /setAcc } /sp
+                mkBaseExpr /ekNop /sp
             }.
     immu srExpr/loopExpr
         with
@@ -461,6 +462,7 @@ v/option/srModule/buildEntryStepModule l/modDispatchSlice/slices
                 l/srExpr:
                     /cond
                     mkExprBlock l/srExpr: /retStmt } /sp
+                    mkBaseExpr /ekNop /sp
                 }.
     bufPush /stmts /zeroBytes.
     immu srParam/inParam

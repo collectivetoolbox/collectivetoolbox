@@ -86,9 +86,9 @@ use std/formats/dcstring/bundler_ns:
     buildSyntheticModuleTokens extractTopUseItems flipDeclTokensPub
     loadNamespaceModules loadNamespaceModulesWithCtxIds
     loadNamespaceModulesWithSlSet prependStageLInternalIfMember
-    queryStageLInternalSet resolveEntityContextId
-    resolveEntityNamespace sortGraphDeclItems unpackGraphEntryTokens
-    wrapRoutineValueNodeIf2240
+    queryStageLInternalSet rehydrateStructFieldsIfStripped
+    resolveEntityContextId resolveEntityNamespace sortGraphDeclItems
+    unpackGraphEntryTokens wrapRoutineValueNodeIf2240
 }.
 
 : Returns true iff bundled module `m` defines `target`.
@@ -389,6 +389,17 @@ v/tup: capClient b l/dc b l/u8 l/bundledMod }/resolveRefDcDep
     elif gt len /depStripped } u64:0
         set /depEntryToks
             wrapRoutineValueNodeIf2240 /refDc false b"" /depEntryToks.
+        immu tup: capClient b l/dc l/dc }/rfRes
+            rehydrateStructFieldsIfStripped /curCli /depEntryToks.
+        set /curCli field /rfRes u32:0.
+        if not field /rfRes u32:1
+            return
+                tupNew:
+                    /curCli false
+                    field /rfRes u32:3
+                    false b"" l/bundledMod: }
+                }.
+        set /depEntryToks field /rfRes u32:2.
     set /depEntryToks
         prependStageLInternalIfMember /refU /slIntSet /depEntryToks.
     immu tup: b l/graphDeclItem }/unp

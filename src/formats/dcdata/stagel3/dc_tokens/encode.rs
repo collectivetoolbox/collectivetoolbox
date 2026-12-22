@@ -30,7 +30,7 @@ use crate::utilities::*;
 use super::super::ast::{
     AnonRoutine, BlockItem, Comment, Expr, ImportTarget, Module, Param,
     RoutineDecl, StageLType, StructTypeRef, SymbolTarget, TestBlock, TestCase,
-    TestExpected, TopDecl, TypedIntLit,
+    TestExpected, TopDecl, TypedIntLit, parse_dc_shorthand,
 };
 use super::{
     BINARY_OPS, TERNARY_OPS, UNARY_OPS, format_dc_char_opt, lookup_op_dc,
@@ -405,8 +405,15 @@ fn push_symbol_target(
 
 fn push_struct_ref(out: &mut Vec<DcChar>, r: &StructTypeRef) -> Result<()> {
     match r {
+        StructTypeRef::Canonical {
+            namespace: Some(ns),
+            name,
+        } if ns == "$dc" => {
+            let dc = parse_dc_shorthand(name)?;
+            push_atom_dc(out, dc);
+        }
         StructTypeRef::Ident(n) | StructTypeRef::Canonical { name: n, .. } => {
-            push_identifier(out, n)?
+            push_identifier(out, n)?;
         }
         StructTypeRef::Dc(dc) => push_atom_dc(out, *dc),
     }

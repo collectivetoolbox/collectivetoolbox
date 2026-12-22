@@ -66,13 +66,14 @@ fn canonicalize_struct_ident(
     if let Some((ns, orig)) = env.local_structs.get(name) {
         let key = (ns.clone(), orig.clone());
         if env.forbid_stagel_internal
-            && env
+            && let Some(sdef) = env
                 .struct_defs
                 .get(&key)
-                .is_some_and(|sdef| sdef.stagel_internal)
+                .filter(|sdef| sdef.stagel_internal)
         {
             bail!(
-                "StageL-internal struct '{orig}' cannot be referenced outside Stage 1 at {span}"
+                "StageL-internal struct '{}' cannot be referenced outside Stage 1 at {span}",
+                sdef.original_name
             );
         }
         return Ok(StageLType::Struct(StructTypeRef::Canonical {
@@ -92,13 +93,14 @@ fn canonicalize_struct_dc(
     if let Some((ns, orig)) = env.dc_structs.get(&dc) {
         let key = (ns.clone(), orig.clone());
         if env.forbid_stagel_internal
-            && env
+            && let Some(sdef) = env
                 .struct_defs
                 .get(&key)
-                .is_some_and(|sdef| sdef.stagel_internal)
+                .filter(|sdef| sdef.stagel_internal)
         {
             bail!(
-                "StageL-internal struct '{orig}' ('dc/{sh}') cannot be referenced outside Stage 1 at {span}"
+                "StageL-internal struct '{}' ('dc/{sh}') cannot be referenced outside Stage 1 at {span}",
+                sdef.original_name
             );
         }
         return Ok(StageLType::Struct(StructTypeRef::Canonical {

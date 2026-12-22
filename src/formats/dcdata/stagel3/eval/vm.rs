@@ -1711,7 +1711,7 @@ fn build_module_runtime(
     let resolved_structs = vm
         .resolved_structs
         .iter()
-        .map(|(&k, s)| (k, (s.namespace.clone(), s.original_name.clone())))
+        .map(|(&k, s)| (k, s.canonical_key()))
         .collect();
 
     let mut imports_by_dc = HashMap::new();
@@ -1732,13 +1732,17 @@ fn build_module_runtime(
                     if cand_idx >= mod_idx {
                         continue;
                     }
-                    if prev_modules.get(cand_idx).is_some_and(|rt| {
-                        rt.dc_constants.contains_key(dc)
-                            || rt.constants.contains_key(&eff_key)
-                    }) {
+                    if let Some(rt) = prev_modules.get(cand_idx)
+                        && let Some(actual_key) =
+                            rt.dc_constants.get(dc).cloned().or_else(|| {
+                                rt.constants
+                                    .contains_key(&eff_key)
+                                    .then(|| eff_key.clone())
+                            })
+                    {
                         resolved_target = Some(ResolvedDcImportTarget::Value {
                             module_idx: cand_idx,
-                            key: eff_key.clone(),
+                            key: actual_key,
                         });
                         break;
                     }
@@ -1763,14 +1767,18 @@ fn build_module_runtime(
                     if cand_idx >= mod_idx {
                         continue;
                     }
-                    if prev_modules.get(cand_idx).is_some_and(|rt| {
-                        rt.dc_routines.contains_key(dc)
-                            || rt.routines.contains_key(&rkey)
-                    }) {
+                    if let Some(rt) = prev_modules.get(cand_idx)
+                        && let Some(actual_key) =
+                            rt.dc_routines.get(dc).cloned().or_else(|| {
+                                rt.routines
+                                    .contains_key(&rkey)
+                                    .then(|| rkey.clone())
+                            })
+                    {
                         resolved_target =
                             Some(ResolvedDcImportTarget::Routine {
                                 module_idx: cand_idx,
-                                key: rkey.clone(),
+                                key: actual_key,
                             });
                         break;
                     }

@@ -387,7 +387,7 @@ pub(crate) fn lower_ordered_modules_to_stagel3(
     let mut ns_strata: HashMap<String, Vec<usize>> = HashMap::new();
     for (idx, (_, _, ns_opt, sc)) in nodes.iter().enumerate() {
         for &dc in &sc.defined_dcs {
-            dc_owner.insert(dc, idx);
+            dc_owner.entry(dc).or_insert(idx);
         }
         if let Some(ns_k) = ns_opt {
             ns_strata.entry(ns_k.clone()).or_default().push(idx);

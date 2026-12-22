@@ -921,11 +921,12 @@ pub v/b/runCheck
         )];
 
         // 1. Two-pass assignment puts `: @dc l<id>` on every StageR decl (`brand`, `type`, `struct`, `enum`, const, routine)
+        //    plus top-level `struct` fields (`rect.w`, `rect.h`) and `enum` variants (`shape.empty`, `shape.boxShape`).
         let (nodes1, alloc1) =
             assign_stagel_dc_ids_in_memory(Vec::new(), &mut files)?;
-        assert_eq!(alloc1.entities_allocated, 7);
+        assert_eq!(alloc1.entities_allocated, 11);
         assert_eq!(alloc1.files_updated, 1);
-        assert_eq!(files[0].source.matches(": @dc l").count(), 7);
+        assert_eq!(files[0].source.matches(": @dc l").count(), 11);
 
         // 2. Initial full reconciliation appends statement/decomposition nodes with zero new entity IDs;
         //    re-running reconciliation on the resulting state is a 100% no-op.
