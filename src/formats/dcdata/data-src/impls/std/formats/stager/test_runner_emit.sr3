@@ -24,22 +24,25 @@
 : inline and decoupled routine test blocks into lexical per-module
 : helper routines and a trailing StageL 3 `step` dispatcher module.
 ns std/formats/stager/test_runner_emit.
-use std/dc: dcEqOp }.
+use std/dc:
+    dcEqOp dcGeOp dcLeOp dcLogicalAndOp dcLtOp dcWrapAddOp dcWrapMulOp
+    dcWrapSubOp
+}.
 use std/dctf: dcShortId }.
 use std/dcs: cat }.
 use std/formats/stager/ast:
     srComment srSpan srSymTarget srTypeKind srType srIntLit srParam
-    srUseItem srUseDecl srBlockItem srTestCase srTestBlock
-    srAnonRoutine srRoutineDecl srTopDecl srModule srExpr ekBool ekInt
-    ekValueRef ekLet ekCall ekBlock ekIf ekReturn ekBinary mkPrimType
-    mkBaseExpr
+    srUseDecl srBlockItem srTestCase srTestBlock srAnonRoutine
+    srRoutineDecl srTopDecl srModule srExpr ekBool ekInt ekBytes
+    ekValueRef ekLet ekSet ekCall ekBlock ekIf ekForEach ekReturn
+    ekBinary ekConv mkPrimType mkUnaryType mkBaseExpr
 }.
 use std/formats/stager/decode:
     decodeAnonRoutineAtLine decodeTopDeclAtLine decodeTestSuiteAtLine
 }.
 use std/formats/stager/lint: u64ToDecS }.
 use std/formats/stager/validator_workspace:
-    parseSl3SourceToModule parseSr3SourceToModule topDeclUsesStager
+    parseSl3SourceToModule topDeclUsesStager
 }.
 
 : Static metadata for one synthesized inline or decoupled `test` case.
@@ -75,9 +78,14 @@ pub struct srPreparedTestWorkspace:
     l/srModule/modules.
     l/srTestCaseMeta/metas.
 
-: Per-module dispatch range `(nsSegs, modIdx, endCaseId)`.
+: Per-module dispatch range `(dispatchDc, endCaseId)`.
 : @dc l8590060479
-struct modDispatchSlice: l/s/nsSegs u64/modIdx u64/endCaseId.
+struct modDispatchSlice: dc/dispatchDc u64/endCaseId.
+
+: Synthesizes a collision-free System-region `dc` target for module
+: `modIdx`'s generated test dispatcher (`SYSTEM_REGION_END - modIdx`).
+v/dc/synthModDispatchDc u64/modIdx
+    dcFromU128 wrapSub u128:17179869183 conv u128: /modIdx.
 
 : Joins `segs` with `"/"` into a canonical namespace key `s`.
 : @dc l8590060490
@@ -102,14 +110,28 @@ v/srExpr/mkBoolLit b/val srSpan/sp
 v/srExpr/mkU64Lit u64/val srSpan/sp
     with mkBaseExpr /ekInt /sp } intVal: srIntLit:u64Val /val.
 
+: Builds an explicit `<ty>/<name>` typed value reference `srExpr`
+: valid in both StageL 3 and StageR 3 modules.
+v/srExpr/mkTypedVarRef srType/ty s/name srSpan/sp
+    immu srExpr/b0
+        with mkBaseExpr /ekValueRef /sp } types: l/srType: /ty }.
+    with /b0 sym: srSymTarget:ident /name.
+
 : Builds an explicit `u64/<name>` typed value reference `srExpr` valid
 : in both StageL 3 and StageR 3 modules.
 : @dc l8590060493
 v/srExpr/mkU64VarRef s/name srSpan/sp
-    immu srType/u64Ty mkPrimType srTypeKind:primU64.
-    immu srExpr/b0
-        with mkBaseExpr /ekValueRef /sp } types: l/srType: /u64Ty }.
-    with /b0 sym: srSymTarget:ident /name.
+    mkTypedVarRef mkPrimType srTypeKind:primU64 } /name /sp.
+
+: Builds a binary operator `srExpr` with `opDc` short ID.
+v/srExpr/mkBinOpExpr dc/opDc srExpr/lhs srExpr/rhs srSpan/sp
+    with
+        with
+            mkBaseExpr /ekBinary /sp
+            auxU32:
+            dcShortId /opDc
+        args:
+        l/srExpr: /lhs /rhs }.
 
 : Builds a `Dc 2211 target args Dc 2212` routine call `srExpr`.
 : @dc l8590060494
@@ -231,7 +253,7 @@ v/srRoutineDecl/buildModTestDispatcher u64/modIdx u64/startCaseId
     structNew srRoutineDecl:
         isPub: true
         pubDcSyntax: false
-        dcId: option/dc:none
+        dcId: option/dc:some synthModDispatchDc /modIdx
         returnType: /boolTy
         name: cat "__ctbModTestDispatch_" u64ToDecS /modIdx
         params: l/srParam: /cidParam }
@@ -255,71 +277,200 @@ v/srModule/stripModuleInlineTests srModule/mod
             else bufPush /items /it.
     with /mod items: bufFreeze /items.
 
+: Builds `v/u64/__ctbParseDecU64 l/u8/bs` directly as an
+: `srRoutineDecl` AST node (using `Dc 2562` `conv` when `useStageR` is
+: `true` and `Dc 2541` `conv` otherwise).
+v/srRoutineDecl/buildParseDecU64Routine b/useStageR srSpan/sp
+    immu srType/u8Ty mkPrimType srTypeKind:primU8.
+    immu srType/u64Ty mkPrimType srTypeKind:primU64.
+    immu srType/bytesTy mkUnaryType srTypeKind:list /u8Ty.
+    immu srExpr/letAcc
+        with
+            with
+                with
+                    mkBaseExpr /ekLet /sp
+                    types:
+                    l/srType: /u64Ty }
+                strVal:
+                "acc"
+            args:
+            l/srExpr: mkU64Lit u64:0 /sp }.
+    immu srExpr/bRef mkTypedVarRef /u8Ty "b" /sp.
+    immu srExpr/u8Lit48
+        with mkBaseExpr /ekInt /sp } intVal: srIntLit:u8Val u8:48.
+    immu srExpr/u8Lit57
+        with mkBaseExpr /ekInt /sp } intVal: srIntLit:u8Val u8:57.
+    immu srExpr/isDigit
+        mkBinOpExpr /dcLogicalAndOp
+            mkBinOpExpr /dcGeOp /bRef /u8Lit48 /sp
+            mkBinOpExpr /dcLeOp /bRef /u8Lit57 /sp
+            /sp.
+    immu srExpr/digitU8
+        mkBinOpExpr /dcWrapSubOp /bRef /u8Lit48 /sp.
+    immu u32/convAux if /useStageR u32:1 u32:0.
+    immu srExpr/digitU64
+        with
+            with
+                with mkBaseExpr /ekConv /sp } auxU32: /convAux
+                types:
+                l/srType: /u64Ty }
+            args:
+            l/srExpr: /digitU8 }.
+    immu srExpr/nextAcc
+        mkBinOpExpr /dcWrapAddOp
+            mkBinOpExpr /dcWrapMulOp
+                mkU64VarRef "acc" /sp
+                mkU64Lit u64:10 /sp
+                /sp
+            /digitU64
+            /sp.
+    immu srExpr/setAcc
+        with
+            with
+                with
+                    mkBaseExpr /ekSet /sp
+                    types:
+                    l/srType: /u64Ty }
+                strVal:
+                "acc"
+            args:
+            l/srExpr: /nextAcc }.
+    immu srExpr/nopOrSet
+        with
+            mkBaseExpr /ekIf /sp
+            args:
+            l/srExpr:
+                /isDigit
+                mkExprBlock l/srExpr: /setAcc } /sp
+            }.
+    immu srExpr/loopExpr
+        with
+            with
+                with
+                    mkBaseExpr /ekForEach /sp
+                    types:
+                    l/srType: /u8Ty }
+                strVal:
+                "b"
+            args:
+            l/srExpr:
+                mkTypedVarRef /bytesTy "bs" /sp
+                mkExprBlock l/srExpr: /nopOrSet } /sp
+            }.
+    immu srExpr/body
+        mkExprBlock
+            l/srExpr: /letAcc /loopExpr mkU64VarRef "acc" /sp }
+            /sp.
+    immu srParam/bsParam
+        structNew srParam: ty: /bytesTy name: "bs" span: /sp }.
+    structNew srRoutineDecl:
+        isPub: false
+        pubDcSyntax: false
+        dcId: option/dc:none
+        returnType: /u64Ty
+        name: "__ctbParseDecU64"
+        params: l/srParam: /bsParam }
+        isSlurpy: false
+        tests: l/srTestBlock: }
+        bodyBox: l/srExpr: /body }
+        inlineBody: false
+        commentsBefore: l/srComment: }
+        span: /sp
+    }.
+
 : Builds the trailing entry module exporting `pub v/l/u8/step
-: l/u8/input` (StageR 3 when `useStageR` is `true`, pure StageL 3
-: otherwise).
+: l/u8/input` directly as an `srModule` AST calling each module's
+: test dispatcher by `dc` (zero string `use` imports or source text).
 : @dc l8590060501
 v/option/srModule/buildEntryStepModule l/modDispatchSlice/slices
         b/useStageR
-    let s/src "ns __ctb_test//__entry_step./n".
+    immu srSpan/sp structNew srSpan: line: u64:1 col: u64:1 }.
+    immu srType/u8Ty mkPrimType srTypeKind:primU8.
+    immu srType/u64Ty mkPrimType srTypeKind:primU64.
+    immu srType/bytesTy mkUnaryType srTypeKind:list /u8Ty.
+    immu srExpr/oneBytes
+        with mkBaseExpr /ekBytes /sp } bytesVal: b"1".
+    immu srExpr/zeroBytes
+        with mkBaseExpr /ekBytes /sp } bytesVal: b"0".
+    immu srExpr/parseCall
+        mkCallExpr
+            srSymTarget:ident "__ctbParseDecU64"
+            l/srExpr: mkTypedVarRef /bytesTy "input" /sp }
+            /sp.
+    immu srExpr/letCid
+        with
+            with
+                with
+                    mkBaseExpr /ekLet /sp
+                    types:
+                    l/srType: /u64Ty }
+                strVal:
+                "cid"
+            args:
+            l/srExpr: /parseCall }.
+    let buf/srExpr/stmts
+        bufNew srExpr: wrapAdd len /slices } u64:2.
+    bufPush /stmts /letCid.
     foreach modDispatchSlice/sl: /slices
-        immu s/nsPath joinNamespaceKey field /sl nsSegs:.
-        immu s/fnName
-            cat "__ctbModTestDispatch_" u64ToDecS field /sl modIdx:.
-        set /src cat /src "use " /nsPath ": " /fnName " }./n".
-    immu s/cidRef if /useStageR "//cid" "u64//cid".
-    if /useStageR
-        set /src
-            cat /src
-                "/nv//u64//__ctbParseDecU64 l//u8//bs/n"
-                "    let u64//acc u64:0./n"
-                "    foreach u8//b: //bs/n"
-                "        if and ge //b u8:48 } le //b u8:57/n"
-                "            set //acc wrapAdd wrapMul //acc u64:10"
-                " } conv u64: wrapSub //b u8:48./n"
-                "    //acc./n/n"
-                "pub v//l//u8//step l//u8//input/n"
-                "    immu u64//cid __ctbParseDecU64 //input./n".
-    else
-        set /src
-            cat /src
-                "/nv//u64//__ctbParseDecU64 l//u8//bs/n"
-                "    let u64//acc u64:0./n"
-                "    let u64//i u64:0./n"
-                "    let u64//n len l//u8//bs./n"
-                "    while lt u64//i u64//n/n"
-                "        let u8//b get l//u8//bs u64//i./n"
-                "        if and ge u8//b u8:48 } le u8//b u8:57/n"
-                "            set u64//acc wrapAdd wrapMul u64//acc"
-                " u64:10 } conv u64: wrapSub u8//b u8:48./n"
-                "        set u64//i wrapAdd u64//i u64:1./n"
-                "    u64//acc./n/n"
-                "pub v//l//u8//step l//u8//input/n"
-                "    let u64//cid __ctbParseDecU64 l//u8//input./n".
-    foreach modDispatchSlice/sl2: /slices
-        immu s/fnName2
-            cat "__ctbModTestDispatch_" u64ToDecS field /sl2 modIdx:.
-        immu s/endS u64ToDecS field /sl2 endCaseId:.
-        set /src
-            cat /src
-                "    if lt "
-                /cidRef
-                " u64:"
-                /endS
-                "/n        return if "
-                /fnName2
-                " "
-                /cidRef
-                " } b/"1/" b/"0/"./n".
-    set /src cat /src "    b/"0/"./n".
-    if /useStageR
-        match parseSr3SourceToModule /src
-            case ok srModule/m: option/srModule:some /m.
-            case err s/_e: option/srModule:none.
-    else
-        match parseSl3SourceToModule /src
-            case ok srModule/m: option/srModule:some /m.
-            case err s/_e: option/srModule:none.
+        immu srExpr/cond
+            mkBinOpExpr /dcLtOp
+                mkU64VarRef "cid" /sp
+                mkU64Lit field /sl endCaseId: } /sp
+                /sp.
+        immu srExpr/dispCall
+            mkCallExpr
+                srSymTarget:dcId field /sl dispatchDc:
+                l/srExpr: mkU64VarRef "cid" /sp }
+                /sp.
+        immu srExpr/pickBytes
+            with
+                mkBaseExpr /ekIf /sp
+                args:
+                l/srExpr: /dispCall /oneBytes /zeroBytes }.
+        immu srExpr/retStmt
+            with
+                mkBaseExpr /ekReturn /sp
+                args:
+                l/srExpr: /pickBytes }.
+        bufPush /stmts
+            with
+                mkBaseExpr /ekIf /sp
+                args:
+                l/srExpr:
+                    /cond
+                    mkExprBlock l/srExpr: /retStmt } /sp
+                }.
+    bufPush /stmts /zeroBytes.
+    immu srParam/inParam
+        structNew srParam: ty: /bytesTy name: "input" span: /sp }.
+    immu srRoutineDecl/stepDecl
+        structNew srRoutineDecl:
+            isPub: true
+            pubDcSyntax: false
+            dcId: option/dc:none
+            returnType: /bytesTy
+            name: "step"
+            params: l/srParam: /inParam }
+            isSlurpy: false
+            tests: l/srTestBlock: }
+            bodyBox: l/srExpr: mkExprBlock bufFreeze /stmts } /sp }
+            inlineBody: false
+            commentsBefore: l/srComment: }
+            span: /sp
+        }.
+    option/srModule:some
+        structNew srModule:
+            isStageR: /useStageR
+            namespace: option/l/s:none
+            uses: l/srUseDecl: }
+            leadingComments: l/srComment: }
+            items:
+                l/srTopDecl:
+                    srTopDecl:routine
+                        buildParseDecU64Routine /useStageR /sp
+                    srTopDecl:routine /stepDecl
+                }
+        }.
 
 : Transforms ordered `(isCaller, module)` pairs into a dependency
 : closed module list with synthesized per-case helpers and a trailing
@@ -383,23 +534,13 @@ pub v/srPreparedTestWorkspace/prepareModulesForInlineTestWasm
                         buildModTestDispatcher /modIdx
                             /modStart
                             /nextCaseId.
-                immu l/s/effNsSegs
-                    match field /mod namespace:
-                        case some l/s/segs: /segs.
-                        case none:
-                            immu s/anonSeg
-                                cat "__anon_mod_" u64ToDecS /modIdx.
-                            l/s: "__ctb_test" /anonSeg }.
                 bufPush /slices
                     structNew modDispatchSlice:
-                        nsSegs: /effNsSegs
-                        modIdx: /modIdx
+                        dispatchDc: synthModDispatchDc /modIdx
                         endCaseId: /nextCaseId
                     }.
-                immu srModule/modWithNs
-                    with /mod namespace: option/l/s:some /effNsSegs.
                 bufPush /outMods
-                    with /modWithNs items: bufFreeze /newItems.
+                    with /mod items: bufFreeze /newItems.
             else
                 bufPush /outMods with /mod items: bufFreeze /newItems.
         set /modIdx wrapAdd /modIdx u64:1.
@@ -556,19 +697,17 @@ pub v/option/srPreparedTestWorkspace/prepareDecoupledTestWorkspace
     bufPush /items
         srTopDecl:routine
             buildModTestDispatcher u64:0 u64:0 /nextCaseId.
-    immu l/s/suiteNs l/s: "__ctb_test" "__decoupled_suite" }.
     immu srModule/suiteMod
         structNew srModule:
             isStageR: true
-            namespace: option/l/s:some /suiteNs
+            namespace: option/l/s:none
             uses: l/srUseDecl: }
             leadingComments: l/srComment: }
             items: bufFreeze /items
         }.
     immu modDispatchSlice/sl
         structNew modDispatchSlice:
-            nsSegs: /suiteNs
-            modIdx: u64:0
+            dispatchDc: synthModDispatchDc u64:0
             endCaseId: /nextCaseId
         }.
     immu srModule/entryMod
