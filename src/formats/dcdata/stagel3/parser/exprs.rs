@@ -1134,7 +1134,6 @@ impl Parser {
                 let then_branch =
                     Box::new(this.parse_expr(enclosing_is_void)?);
                 let mut clauses = vec![(cond, then_branch, span)];
-                let mut saw_else = false;
                 loop {
                     if let Some((kw, kw_span)) =
                         this.peek_elif_or_else_at_col(None)
@@ -1153,7 +1152,6 @@ impl Parser {
                             clauses.push((ec, et, kw_span));
                             continue;
                         }
-                        saw_else = true;
                         break;
                     }
                     if this.peek_call_close(span.line, cont_threshold)?.is_some()
@@ -1165,7 +1163,7 @@ impl Parser {
                         return Ok((clauses, false));
                     }
                     ensure!(
-                        clauses.len() == 1 || saw_else,
+                        clauses.len() == 1,
                         "Expected 'else' before final branch after 'elif' in inline 'if' starting at {span}"
                     );
                     break;

@@ -26,6 +26,7 @@ with this program.  If not, see <https://www.gnu.org/licenses/>.
 )]
 use crate::utilities::*;
 use super::*;
+use crate::converters::graph_to_rust::types::{CanonEnumDef, CanonStructDef};
 
 fn resolve_named_field_idx(
     sdef: &CanonStructDef,

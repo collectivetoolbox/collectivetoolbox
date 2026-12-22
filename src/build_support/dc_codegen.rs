@@ -1212,14 +1212,10 @@ fn format_short_id_pattern(ids: &BTreeSet<u32>) -> String {
     }
 }
 
-/// Generates the contents of `src/formats/dcdata/syntax/role.generated.rs` from a [`BuildGraphIndex`].
-///
-/// # Errors
-/// Returns an error if required ontology entities are missing from `index`.
-pub fn generate_role_code_from_index(
+fn generate_role_code_from_index_and_records(
     index: &BuildGraphIndex,
+    records: &[DcConstRecord],
 ) -> Result<String> {
-    let records = collect_dc_const_records(index)?;
 
     let require_short = |ident: &str| -> Result<u32> {
         let sh = index.require_ident(ident)?;
@@ -1451,7 +1447,7 @@ pub fn generate_role_code_from_index(
     );
     out.push_str("pub enum DcRole {\n");
 
-    for rec in &records {
+    for rec in records {
         let doc = if rec.description.is_empty() {
             &rec.name
         } else {
@@ -1485,7 +1481,7 @@ pub fn generate_role_code_from_index(
 pub fn defining_short(self) -> Option<u32> {\n\
 match self {\n"
     );
-    for rec in &records {
+    for rec in records {
         out.push_str(&format!(
             "            Self::{} => Some({}),\n",
             rec.ident, rec.short_id
@@ -1507,7 +1503,7 @@ pub fn matches_canonical(self, token: u128) -> bool {\n\
 let short = DcChar::from_u128(token).to_short_dc();\n\
 match self {\n"
     );
-    for rec in &records {
+    for rec in records {
         out.push_str(&format!(
             "            Self::{} => short == Some({}),\n",
             rec.ident, rec.short_id
@@ -1550,16 +1546,38 @@ None\n\
     Ok(out)
 }
 
+/// Generates the contents of `src/formats/dcdata/syntax/role.generated.rs` from a [`BuildGraphIndex`].
+///
+/// # Errors
+/// Returns an error if required ontology entities are missing from `index`.
+pub fn generate_role_code_from_index(
+    index: &BuildGraphIndex,
+) -> Result<String> {
+    let records = collect_dc_const_records(index)?;
+    generate_role_code_from_index_and_records(index, &records)
+}
+
 /// Generates the contents of `src/formats/dcdata/syntax/role.generated.rs` from the system graph in `graph_dir`.
 ///
 /// # Errors
 /// Returns an error if `graph_dir` cannot be read or contains invalid data.
 pub fn generate_role_code(graph_dir: &Path) -> Result<String> {
     let index = BuildGraphIndex::from_graph_dir(graph_dir)?;
-    generate_role_code_from_index(&index)
+    let mut records = collect_dc_const_records(&index)?;
+    if let Ok(repo_root) = crate::find_repository_root_from(graph_dir) {
+        let categories_dir = repo_root
+            .join("src")
+            .join("formats")
+            .join("dcdata")
+            .join("data-src")
+            .join("categories");
+        collect_pending_csv_dc_const_records(&categories_dir, &mut records)?;
+    }
+    generate_role_code_from_index_and_records(&index, &records)
 }
 
-/// Generates `src/formats/dcdata/syntax/role.generated.rs` from a preloaded [`BuildGraphIndex`] if its contents have changed.
+/// Generates `src/formats/dcdata/syntax/role.generated.rs` from a preloaded [`BuildGraphIndex`]
+/// (including any pending `categories/*.csv` `@ident(...)` records) if its contents have changed.
 ///
 /// # Errors
 /// Returns an error if generating code or writing the generated file fails.
@@ -1575,7 +1593,15 @@ pub fn generate_role_file_from_index(
         .join("syntax")
         .join("role.generated.rs");
 
-    let code = generate_role_code_from_index(index)?;
+    let mut records = collect_dc_const_records(index)?;
+    let categories_dir = repo_root
+        .join("src")
+        .join("formats")
+        .join("dcdata")
+        .join("data-src")
+        .join("categories");
+    collect_pending_csv_dc_const_records(&categories_dir, &mut records)?;
+    let code = generate_role_code_from_index_and_records(index, &records)?;
 
     if let Ok(existing) = fs::read_to_string(&out_file)
         && existing == code

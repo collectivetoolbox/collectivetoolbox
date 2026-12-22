@@ -1286,7 +1286,7 @@ pub fn load_staged_dc_impls_with_compiler(
                 directives.converts,
                 directives.dc_entity,
             ) {
-                (Some((conv_line, src_sh, dst_sh)), Some((_, nid))) => {
+                (Some((_conv_line, src_sh, dst_sh)), Some((_, nid))) => {
                     ensure!(
                         parse_target_from_stem(stem, &rel_path).is_err(),
                         "Standalone '@converts({src_sh} {dst_sh})' file '{rel_path}' must use a descriptive stem (e.g. 'stagel3_to_wasm.wat'), not a Short or Format Dc stem"

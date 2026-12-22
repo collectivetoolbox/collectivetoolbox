@@ -751,14 +751,11 @@ impl Parser {
             .line;
         let mut params = Vec::new();
         while let Some(tok) = self.peek().cloned() {
-            if tok.span.line != header_line {
-                if tok.span.col == expected_param_cont_col
-                    && !matches!(tok.kind, LexKind::Comment { .. })
-                {
-                    header_line = tok.span.line;
-                } else {
-                    break;
-                }
+            if tok.span.line != header_line
+                && (tok.span.col != expected_param_cont_col
+                    || matches!(tok.kind, LexKind::Comment { .. }))
+            {
+                break;
             }
             if matches!(tok.kind, LexKind::DoubleColon) {
                 break;
@@ -1231,14 +1228,11 @@ impl Parser {
             .line;
         let mut arity = 0usize;
         while let Some(tok) = self.tokens.get(j) {
-            if tok.span.line != header_line {
-                if tok.span.col == expected_param_cont_col
-                    && !matches!(tok.kind, LexKind::Comment { .. })
-                {
-                    header_line = tok.span.line;
-                } else {
-                    break;
-                }
+            if tok.span.line != header_line
+                && (tok.span.col != expected_param_cont_col
+                    || matches!(tok.kind, LexKind::Comment { .. }))
+            {
+                break;
             }
             if matches!(tok.kind, LexKind::DoubleColon) {
                 break;

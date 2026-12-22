@@ -586,9 +586,9 @@ pub const DC_END_USE_IMPORT: DcChar = DcChar::from_short(2196);
 pub const DC_USE_IMPORT_ITEM: DcChar = DcChar::from_short(2197);
 /// Declares a non-shadowing local mutable variable of the given type, with an optional initial value expression. (Dc 2198).
 pub const DC_DECLARE_LET: DcChar = DcChar::from_short(2198);
-/// Declares a private immutable binding with an optional assigned graph Dc identity, static type, name, and initializer expression. (Dc 2199).
+/// Declares a private immutable binding with an optional assigned graph Dc identity, static type, optional name (absent in stripped canonical decompositions), and initializer expression. (Dc 2199).
 pub const DC_DECLARE_CONST: DcChar = DcChar::from_short(2199);
-/// Declares an exported module-level immutable binding with an optional assigned graph Dc identity, static type, name, and initializer expression. (Dc 2200).
+/// Declares an exported module-level immutable binding with an optional assigned graph Dc identity, static type, optional name (absent in stripped canonical decompositions), and initializer expression. (Dc 2200).
 pub const DC_DECLARE_PUB: DcChar = DcChar::from_short(2200);
 /// Assigns a new value expression to an existing mutable local variable (with an optional explicit static type matching its declaration). (Dc 2201).
 pub const DC_ASSIGN_SET: DcChar = DcChar::from_short(2201);
@@ -622,7 +622,7 @@ pub const DC_END_CODE_BLOCK: DcChar = DcChar::from_short(2214);
 pub const DC_BEGIN_TUPLE: DcChar = DcChar::from_short(2215);
 /// Terminates an n-ary tuple begun by Dc 2215. (Dc 2216).
 pub const DC_END_TUPLE: DcChar = DcChar::from_short(2216);
-/// Declares an immutable positional struct with a boolean export flag, optional assigned graph Dc identity, name, and one or more positional slot types. (Dc 2217).
+/// Declares an immutable positional struct with a boolean export flag, optional assigned graph Dc identity, optional name (absent in stripped canonical decompositions), and one or more positional slot types. (Dc 2217).
 pub const DC_BEGIN_POSITIONAL_STRUCT_DECL: DcChar = DcChar::from_short(2217);
 /// Terminates a positional struct declaration begun by Dc 2217. (Dc 2218).
 pub const DC_END_POSITIONAL_STRUCT_DECL: DcChar = DcChar::from_short(2218);
@@ -634,27 +634,27 @@ pub const DC_END_POSITIONAL_STRUCT_VALUE: DcChar = DcChar::from_short(2220);
 pub const DC_BEGIN_STAGER_MODULE: DcChar = DcChar::from_short(2221);
 /// Terminates a StageR 3 module begun by Dc 2221. (Dc 2222).
 pub const DC_END_STAGER_MODULE: DcChar = DcChar::from_short(2222);
-/// Declares a nominal single-type wrapper with export visibility boolean, module-opacity boolean (false for transparent brand, true for module-opaque type), optional assigned graph Dc identity, underlying representation type, and identifier. (Dc 2223).
+/// Declares a nominal single-type wrapper with export visibility boolean, module-opacity boolean (false for transparent brand, true for module-opaque type), optional assigned graph Dc identity, underlying representation type, and optional identifier. (Dc 2223).
 pub const DC_DECLARE_BRAND_TYPE: DcChar = DcChar::from_short(2223);
-/// Declares an immutable named-field struct with export visibility boolean, optional assigned graph Dc identity, struct identifier, and one or more named field declarations. (Dc 2224).
+/// Declares an immutable named-field struct with export visibility boolean, optional assigned graph Dc identity, optional struct identifier, and one or more named field declarations. (Dc 2224).
 pub const DC_BEGIN_NAMED_STRUCT_DECL: DcChar = DcChar::from_short(2224);
 /// Terminates a named struct declaration begun by Dc 2224. (Dc 2225).
 pub const DC_END_NAMED_STRUCT_DECL: DcChar = DcChar::from_short(2225);
-/// Declares one named field of a Dc 2224 struct with its static field type and field identifier. (Dc 2226).
+/// Declares one named field of a Dc 2224 struct with its static field type, optional persistent System-block graph Dc identity, and optional local field identifier. (Dc 2226).
 pub const DC_NAMED_STRUCT_FIELD_DECL: DcChar = DcChar::from_short(2226);
 /// Evaluates named field initializers in source order and constructs an instance of the referenced named struct. (Dc 2227).
 pub const DC_BEGIN_NAMED_STRUCT_VALUE: DcChar = DcChar::from_short(2227);
 /// Terminates a named struct value constructor begun by Dc 2227. (Dc 2228).
 pub const DC_END_NAMED_STRUCT_VALUE: DcChar = DcChar::from_short(2228);
-/// Initializes one named field within a Dc 2227 struct value constructor with its field identifier and value expression. (Dc 2229).
+/// Initializes one named field within a Dc 2227 struct value constructor by local field identifier or persistent System-block field Dc and value expression. (Dc 2229).
 pub const DC_NAMED_STRUCT_FIELD_INIT: DcChar = DcChar::from_short(2229);
-/// Declares a closed nominal tagged-union enum with export visibility boolean, optional assigned graph Dc identity, enum identifier, and zero or more variant declarations. (Dc 2230).
+/// Declares a closed nominal tagged-union enum with export visibility boolean, optional assigned graph Dc identity, optional enum identifier, and zero or more variant declarations. (Dc 2230).
 pub const DC_BEGIN_ENUM_DECL: DcChar = DcChar::from_short(2230);
 /// Terminates an enum declaration begun by Dc 2230. (Dc 2231).
 pub const DC_END_ENUM_DECL: DcChar = DcChar::from_short(2231);
-/// Declares one variant of a Dc 2230 enum with an optional payload type (absent for unit variants) and variant identifier. (Dc 2232).
+/// Declares one variant of a Dc 2230 enum with an optional payload type (absent for unit variants), optional persistent System-block graph Dc identity, and optional local variant identifier. (Dc 2232).
 pub const DC_ENUM_VARIANT_DECL: DcChar = DcChar::from_short(2232);
-/// Constructs a value of the referenced enum with the specified variant identifier and optional payload expression. (Dc 2233).
+/// Constructs a value of the referenced enum with the specified variant identifier or persistent System-block variant Dc and optional payload expression. (Dc 2233).
 pub const DC_ENUM_VARIANT_VALUE: DcChar = DcChar::from_short(2233);
 /// Constructs the absent none variant of option/T for the specified payload type T. (Dc 2234).
 pub const DC_OPTION_NONE_VALUE: DcChar = DcChar::from_short(2234);
@@ -664,7 +664,7 @@ pub const DC_OPTION_SOME_VALUE: DcChar = DcChar::from_short(2235);
 pub const DC_RESULT_OK_VALUE: DcChar = DcChar::from_short(2236);
 /// Constructs the failure err variant of result/T for the specified success type T and error-typed operand expression. (Dc 2237).
 pub const DC_RESULT_ERR_VALUE: DcChar = DcChar::from_short(2237);
-/// Constructs a structured diagnostic error value identified by its tag identifier. (Dc 2238).
+/// Constructs a structured diagnostic error value identified by its canonical error Dc or legacy tag identifier. (Dc 2238).
 pub const DC_ERROR_TAG_VALUE: DcChar = DcChar::from_short(2238);
 /// Quotes the single immediately following Document Character as an unnormalized and unevaluated atom without decomposing or evaluating it. (Dc 2239).
 pub const DC_QUOTE_FOLLOWING_DC_AS_ATOM: DcChar = DcChar::from_short(2239);
@@ -842,7 +842,7 @@ pub const DC_NO_OP: DcChar = DcChar::from_short(2455);
 pub const DC_BEGIN_MATCH: DcChar = DcChar::from_short(2456);
 /// Terminates a match expression begun by Dc 2456. (Dc 2457).
 pub const DC_END_MATCH: DcChar = DcChar::from_short(2457);
-/// Defines one variant arm of a Dc 2456 match expression with variant tag identifier, optional payload binding type, optional payload binding identifier, and arm body expression. (Dc 2458).
+/// Defines one variant arm of a Dc 2456 match expression with variant Dc or tag identifier, optional payload binding type, optional payload binding identifier, and arm body expression. (Dc 2458).
 pub const DC_MATCH_CASE_ARM: DcChar = DcChar::from_short(2458);
 /// Unwraps ok/some from a result or option operand expression, or propagates err/none to the nearest enclosing try or routine contract. (Dc 2459).
 pub const DC_PROPAGATE_OP: DcChar = DcChar::from_short(2459);

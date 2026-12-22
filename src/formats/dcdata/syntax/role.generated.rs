@@ -588,9 +588,9 @@ pub enum DcRole {
     UseImportItem,
     /// Declares a non-shadowing local mutable variable of the given type, with an optional initial value expression. (`2198`).
     DeclareLet,
-    /// Declares a private immutable binding with an optional assigned graph Dc identity, static type, name, and initializer expression. (`2199`).
+    /// Declares a private immutable binding with an optional assigned graph Dc identity, static type, optional name (absent in stripped canonical decompositions), and initializer expression. (`2199`).
     DeclareConst,
-    /// Declares an exported module-level immutable binding with an optional assigned graph Dc identity, static type, name, and initializer expression. (`2200`).
+    /// Declares an exported module-level immutable binding with an optional assigned graph Dc identity, static type, optional name (absent in stripped canonical decompositions), and initializer expression. (`2200`).
     DeclarePub,
     /// Assigns a new value expression to an existing mutable local variable (with an optional explicit static type matching its declaration). (`2201`).
     AssignSet,
@@ -624,7 +624,7 @@ pub enum DcRole {
     BeginTuple,
     /// Terminates an n-ary tuple begun by Dc 2215. (`2216`).
     EndTuple,
-    /// Declares an immutable positional struct with a boolean export flag, optional assigned graph Dc identity, name, and one or more positional slot types. (`2217`).
+    /// Declares an immutable positional struct with a boolean export flag, optional assigned graph Dc identity, optional name (absent in stripped canonical decompositions), and one or more positional slot types. (`2217`).
     BeginPositionalStructDecl,
     /// Terminates a positional struct declaration begun by Dc 2217. (`2218`).
     EndPositionalStructDecl,
@@ -636,27 +636,27 @@ pub enum DcRole {
     BeginStagerModule,
     /// Terminates a StageR 3 module begun by Dc 2221. (`2222`).
     EndStagerModule,
-    /// Declares a nominal single-type wrapper with export visibility boolean, module-opacity boolean (false for transparent brand, true for module-opaque type), optional assigned graph Dc identity, underlying representation type, and identifier. (`2223`).
+    /// Declares a nominal single-type wrapper with export visibility boolean, module-opacity boolean (false for transparent brand, true for module-opaque type), optional assigned graph Dc identity, underlying representation type, and optional identifier. (`2223`).
     DeclareBrandType,
-    /// Declares an immutable named-field struct with export visibility boolean, optional assigned graph Dc identity, struct identifier, and one or more named field declarations. (`2224`).
+    /// Declares an immutable named-field struct with export visibility boolean, optional assigned graph Dc identity, optional struct identifier, and one or more named field declarations. (`2224`).
     BeginNamedStructDecl,
     /// Terminates a named struct declaration begun by Dc 2224. (`2225`).
     EndNamedStructDecl,
-    /// Declares one named field of a Dc 2224 struct with its static field type and field identifier. (`2226`).
+    /// Declares one named field of a Dc 2224 struct with its static field type, optional persistent System-block graph Dc identity, and optional local field identifier. (`2226`).
     NamedStructFieldDecl,
     /// Evaluates named field initializers in source order and constructs an instance of the referenced named struct. (`2227`).
     BeginNamedStructValue,
     /// Terminates a named struct value constructor begun by Dc 2227. (`2228`).
     EndNamedStructValue,
-    /// Initializes one named field within a Dc 2227 struct value constructor with its field identifier and value expression. (`2229`).
+    /// Initializes one named field within a Dc 2227 struct value constructor by local field identifier or persistent System-block field Dc and value expression. (`2229`).
     NamedStructFieldInit,
-    /// Declares a closed nominal tagged-union enum with export visibility boolean, optional assigned graph Dc identity, enum identifier, and zero or more variant declarations. (`2230`).
+    /// Declares a closed nominal tagged-union enum with export visibility boolean, optional assigned graph Dc identity, optional enum identifier, and zero or more variant declarations. (`2230`).
     BeginEnumDecl,
     /// Terminates an enum declaration begun by Dc 2230. (`2231`).
     EndEnumDecl,
-    /// Declares one variant of a Dc 2230 enum with an optional payload type (absent for unit variants) and variant identifier. (`2232`).
+    /// Declares one variant of a Dc 2230 enum with an optional payload type (absent for unit variants), optional persistent System-block graph Dc identity, and optional local variant identifier. (`2232`).
     EnumVariantDecl,
-    /// Constructs a value of the referenced enum with the specified variant identifier and optional payload expression. (`2233`).
+    /// Constructs a value of the referenced enum with the specified variant identifier or persistent System-block variant Dc and optional payload expression. (`2233`).
     EnumVariantValue,
     /// Constructs the absent none variant of option/T for the specified payload type T. (`2234`).
     OptionNoneValue,
@@ -666,7 +666,7 @@ pub enum DcRole {
     ResultOkValue,
     /// Constructs the failure err variant of result/T for the specified success type T and error-typed operand expression. (`2237`).
     ResultErrValue,
-    /// Constructs a structured diagnostic error value identified by its tag identifier. (`2238`).
+    /// Constructs a structured diagnostic error value identified by its canonical error Dc or legacy tag identifier. (`2238`).
     ErrorTagValue,
     /// Quotes the single immediately following Document Character as an unnormalized and unevaluated atom without decomposing or evaluating it. (`2239`).
     QuoteFollowingDcAsAtom,
@@ -844,7 +844,7 @@ pub enum DcRole {
     BeginMatch,
     /// Terminates a match expression begun by Dc 2456. (`2457`).
     EndMatch,
-    /// Defines one variant arm of a Dc 2456 match expression with variant tag identifier, optional payload binding type, optional payload binding identifier, and arm body expression. (`2458`).
+    /// Defines one variant arm of a Dc 2456 match expression with variant Dc or tag identifier, optional payload binding type, optional payload binding identifier, and arm body expression. (`2458`).
     MatchCaseArm,
     /// Unwraps ok/some from a result or option operand expression, or propagates err/none to the nearest enclosing try or routine contract. (`2459`).
     PropagateOp,

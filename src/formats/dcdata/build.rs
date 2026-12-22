@@ -29,6 +29,7 @@ pub(crate) use ctb_utilities::*;
 
 fn main() -> Result<()> {
     println!("cargo:rerun-if-changed=../../../assets/data/graph");
+    println!("cargo:rerun-if-changed=data-src/categories");
     println!("cargo:rerun-if-changed=dc.generated.rs");
     println!("cargo:rerun-if-changed=data-src/stage_1_impls/std/dc_val.sl3");
     println!("cargo:rerun-if-changed=data-src/stage_1_impls/std/dc.generated.sl3");
