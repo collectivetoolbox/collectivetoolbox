@@ -26,16 +26,54 @@ with this program.  If not, see <https://www.gnu.org/licenses/>.
 )]
 use crate::utilities::*;
 
+use crate::graph_ledger::is_pattern_escaped_target_dc;
+
 use super::*;
 
+/// Highest System-block node ID prior to `.Semantic:Pattern` `Dc 255` meta-token escaping.
+/// Active pattern nodes in post-migration snapshots (`> l8590076764`) and all direct
+/// `decode_syntax_rule_tokens` calls enforce strict `Dc 255` escaping of all 14 pattern
+/// meta-tokens; legacy unescaped decoding applies strictly when replaying historical
+/// System-graph snapshots pinned at or before `l8590076764`.
+const LEGACY_UNESCAPED_PATTERN_MAX_NODE_ID: u128 = 8_590_076_764;
+const HISTORICAL_PRE_ESCAPE_ATOM_DC_PATTERN_NODES: [u128; 3] = [
+    8_589_937_423,
+    8_589_958_696,
+    8_589_997_874,
+];
+
 impl SeedGraphIndex {
+    #[must_use]
+    fn is_pre_pattern_escape_migration_system_snapshot(&self) -> bool {
+        if self
+            .system_block_most_recent_node_id()
+            .is_some_and(|wm| wm > LEGACY_UNESCAPED_PATTERN_MAX_NODE_ID)
+        {
+            return false;
+        }
+        let Some(seed_id) = self.get_seed_entity_id(
+            &SeedEntityKey::NamedConstruct("atom_dc".to_string()),
+        ) else {
+            return false;
+        };
+        matches!(
+            self.get_single_property(
+                DcShorthand::Long(seed_id),
+                sh(DC_SYNTAX_RULE),
+            ),
+            Some(DcShorthand::Long(pat_id))
+                if HISTORICAL_PRE_ESCAPE_ATOM_DC_PATTERN_NODES.contains(&pat_id)
+        )
+    }
 
     /// Decodes a `.Semantic:Pattern` value node by its `node_id` into a `DcSyntaxRule`.
     pub fn decode_pattern_node(&self, node_id: u128) -> Result<DcSyntaxRule> {
         let node = self.get_active_node(node_id).with_context(|| {
             format!("Pattern value node l{node_id} not found or inactive in seed graph")
         })?;
-        self.decode_syntax_rule_tokens(&node.tokens)
+        let legacy_unescaped = node_id <= LEGACY_UNESCAPED_PATTERN_MAX_NODE_ID
+            && self.is_pre_pattern_escape_migration_system_snapshot();
+        self.decode_syntax_rule_tokens_mode(&node.tokens, legacy_unescaped)
             .with_context(|| {
                 format!(
                     "Failed to decode .Semantic:Pattern tokens in node l{node_id}"
@@ -78,18 +116,28 @@ impl SeedGraphIndex {
         Ok(Some(rule.pattern))
     }
 
-    /// Decodes a `.Semantic:Pattern` token sequence into a `DcSyntaxRule`.
+    /// Decodes a `.Semantic:Pattern` token sequence into a `DcSyntaxRule` using strict
+    /// `Dc 255` meta-token escaping validation.
     pub fn decode_syntax_rule_tokens(
         &self,
         tokens: &[DcShorthand],
+    ) -> Result<DcSyntaxRule> {
+        self.decode_syntax_rule_tokens_mode(tokens, false)
+    }
+
+    fn decode_syntax_rule_tokens_mode(
+        &self,
+        tokens: &[DcShorthand],
+        legacy_unescaped: bool,
     ) -> Result<DcSyntaxRule> {
         ensure!(
             !tokens.is_empty(),
             "Cannot decode empty .Semantic:Pattern token sequence"
         );
         let (pattern_tokens, action) =
-            self.split_trailing_syntax_action(tokens)?;
-        let pattern = self.decode_syntax_pattern_tokens(pattern_tokens)?;
+            self.split_trailing_syntax_action_mode(tokens, legacy_unescaped)?;
+        let pattern = self
+            .decode_syntax_pattern_tokens_mode(pattern_tokens, legacy_unescaped)?;
         let raw = DcSyntaxRule::format_dsl_parts(&pattern, action.as_ref());
         Ok(DcSyntaxRule {
             pattern,
@@ -98,44 +146,111 @@ impl SeedGraphIndex {
         })
     }
 
-    fn split_trailing_syntax_action<'a>(
+    fn split_trailing_syntax_action_mode<'a>(
         &self,
         tokens: &'a [DcShorthand],
+        legacy_unescaped: bool,
     ) -> Result<(&'a [DcShorthand], Option<SyntaxAction>)> {
         let sh_open = sh(DC_BEGIN_ASSOCIATIVITY_GROUP);
         let sh_close = sh(DC_END_ASSOCIATIVITY_GROUP);
+        let sh_escape = sh(DC_ESCAPE);
         let sh_repl = sh(DC_PATTERN_REPLACEMENT);
         let sh_invoke = sh(DC_ROUTINE_INVOCATION);
         let sh_ref_var = sh(DC_REFERENCE_NAMED_OBJECT);
 
+        if !legacy_unescaped {
+            let last_idx = tokens.len().saturating_sub(1);
+            if tokens.get(last_idx) == Some(&sh_escape)
+                && !is_strictly_escaped_at(tokens, last_idx)
+            {
+                bail!(
+                    "Dangling Dc 255 (Ignore following Dc) escape at end of .Semantic:Pattern token stream"
+                );
+            }
+            if tokens.get(last_idx) != Some(&sh_close)
+                || is_strictly_escaped_at(tokens, last_idx)
+            {
+                return Ok((tokens, None));
+            }
+            let mut depth = 0usize;
+            let mut open_idx = None;
+            for (idx, &tok) in tokens.iter().enumerate().rev() {
+                if is_strictly_escaped_at(tokens, idx) {
+                    continue;
+                }
+                if tok == sh_close {
+                    depth = depth.saturating_add(1);
+                } else if tok == sh_open {
+                    depth = depth.saturating_sub(1);
+                    if depth == 0 {
+                        open_idx = Some(idx);
+                        break;
+                    }
+                }
+            }
+            let Some(start) = open_idx else {
+                bail!(
+                    "Unbalanced EndAssociativityGroup (299) in pattern token stream"
+                );
+            };
+            let group_slice = tokens
+                .get(start..)
+                .context("Invalid syntax action group token start index")?;
+            if group_slice.get(1) != Some(&sh_repl)
+                || is_strictly_escaped_at(tokens, start.saturating_add(1))
+            {
+                return Ok((tokens, None));
+            }
+            return self.parse_trailing_syntax_action_group(
+                tokens,
+                start,
+                group_slice,
+                sh_invoke,
+                sh_ref_var,
+            );
+        }
+
         if tokens.last() != Some(&sh_close) {
             return Ok((tokens, None));
         }
-        // Find the matching `298` (`Begin associativity group`) for the final `299`.
-        let mut depth = 0usize;
-        let mut open_idx = None;
-        for (idx, &tok) in tokens.iter().enumerate().rev() {
-            if tok == sh_close {
-                depth = depth.saturating_add(1);
-            } else if tok == sh_open {
-                depth = depth.saturating_sub(1);
-                if depth == 0 {
-                    open_idx = Some(idx);
-                    break;
-                }
-            }
-        }
-        let Some(start) = open_idx else {
-            bail!(
-                "Unbalanced EndAssociativityGroup (299) in pattern token stream"
-            );
+        let Some(start) = tokens
+            .iter()
+            .enumerate()
+            .rev()
+            .find_map(|(idx, &tok)| {
+                (tok == sh_repl
+                    && idx >= 1
+                    && tokens.get(idx.saturating_sub(1)) == Some(&sh_open))
+                .then(|| idx.saturating_sub(1))
+            })
+        else {
+            return Ok((tokens, None));
         };
+        if find_matching_group_close_mode(tokens, start, true)?
+            != Some(tokens.len().saturating_sub(1))
+        {
+            return Ok((tokens, None));
+        }
         let group_slice = tokens
             .get(start..)
             .context("Invalid syntax action group token start index")?;
-        if group_slice.get(1) != Some(&sh_repl) {
-            return Ok((tokens, None));
-        }
+        self.parse_trailing_syntax_action_group(
+            tokens,
+            start,
+            group_slice,
+            sh_invoke,
+            sh_ref_var,
+        )
+    }
+
+    fn parse_trailing_syntax_action_group<'a>(
+        &self,
+        tokens: &'a [DcShorthand],
+        start: usize,
+        group_slice: &'a [DcShorthand],
+        sh_invoke: DcShorthand,
+        sh_ref_var: DcShorthand,
+    ) -> Result<(&'a [DcShorthand], Option<SyntaxAction>)> {
         ensure!(
             group_slice.get(2) == Some(&sh_invoke),
             "Expected RoutineInvocation (273) after PatternReplacement (607) in syntax action"
@@ -199,7 +314,10 @@ impl SeedGraphIndex {
         &self,
         tokens: &'a [DcShorthand],
     ) -> Result<&'a [DcShorthand]> {
-        let (pattern_slice, _) = self.split_trailing_syntax_action(tokens)?;
+        let legacy_unescaped =
+            self.is_pre_pattern_escape_migration_system_snapshot();
+        let (pattern_slice, _) =
+            self.split_trailing_syntax_action_mode(tokens, legacy_unescaped)?;
         Ok(pattern_slice)
     }
 
@@ -308,14 +426,17 @@ impl SeedGraphIndex {
         tokens: &'a [DcShorthand],
         idx: usize,
     ) -> Result<(PatternTokenStep<'a>, Quantifier, usize)> {
+        let legacy_unescaped =
+            self.is_pre_pattern_escape_migration_system_snapshot();
         let sh_open = sh(DC_BEGIN_ASSOCIATIVITY_GROUP);
         let sh_neg = sh(DC_NEGATED_PATTERN);
         let sh_alt = sh(DC_PATTERN_ALTERNATION);
         let sh_sub = sh(DC_SUBPATTERN_MATCH);
 
         if tokens.get(idx) == Some(&sh_open) {
-            let close_idx = find_matching_group_close(tokens, idx)?
-                .context("Unclosed BeginAssociativityGroup (298) in pattern")?;
+            let close_idx =
+                find_matching_group_close_mode(tokens, idx, legacy_unescaped)?
+                    .context("Unclosed BeginAssociativityGroup (298) in pattern")?;
             let inner = tokens
                 .get(idx.saturating_add(1)..close_idx)
                 .context("Invalid group token range")?;
@@ -326,8 +447,12 @@ impl SeedGraphIndex {
                     || (f == sh_alt && inner.get(1) != Some(&sh_open))
             });
             if !is_leaf_group {
-                let (quantifier, after_quant) =
-                    self.decode_optional_quantifier_at(tokens, after_group)?;
+                let (quantifier, after_quant) = self
+                    .decode_optional_quantifier_at_mode(
+                        tokens,
+                        after_group,
+                        legacy_unescaped,
+                    )?;
                 return Ok((
                     PatternTokenStep::Group(inner),
                     quantifier,
@@ -336,9 +461,14 @@ impl SeedGraphIndex {
             }
         }
 
-        let (term, after_term) = self.decode_syntax_term_at(tokens, idx)?;
-        let (quantifier, after_quant) =
-            self.decode_optional_quantifier_at(tokens, after_term)?;
+        let (term, after_term) =
+            self.decode_syntax_term_at_mode(tokens, idx, legacy_unescaped)?;
+        let (quantifier, after_quant) = self
+            .decode_optional_quantifier_at_mode(
+                tokens,
+                after_term,
+                legacy_unescaped,
+            )?;
         Ok((PatternTokenStep::Term(term), quantifier, after_quant))
     }
 
@@ -348,11 +478,23 @@ impl SeedGraphIndex {
         &self,
         tokens: &'a [DcShorthand],
     ) -> Result<Option<Vec<&'a [DcShorthand]>>> {
+        let legacy_unescaped =
+            self.is_pre_pattern_escape_migration_system_snapshot();
+        self.split_alternation_branches_mode(tokens, legacy_unescaped)
+    }
+
+    fn split_alternation_branches_mode<'a>(
+        &self,
+        tokens: &'a [DcShorthand],
+        legacy_unescaped: bool,
+    ) -> Result<Option<Vec<&'a [DcShorthand]>>> {
         let sh_open = sh(DC_BEGIN_ASSOCIATIVITY_GROUP);
         let sh_alt = sh(DC_PATTERN_ALTERNATION);
 
         if tokens.first() == Some(&sh_open) && tokens.get(1) == Some(&sh_alt) {
-            if let Some(close_idx) = find_matching_group_close(tokens, 0)? {
+            if let Some(close_idx) =
+                find_matching_group_close_mode(tokens, 0, legacy_unescaped)?
+            {
                 if close_idx.saturating_add(1) == tokens.len() {
                     let inner = tokens
                         .get(2..close_idx)
@@ -365,11 +507,12 @@ impl SeedGraphIndex {
                                 inner.get(idx) == Some(&sh_open),
                                 "Expected BeginAssociativityGroup (298) for alternation branch at index {idx}"
                             );
-                            let branch_close =
-                                find_matching_group_close(inner, idx)?
-                                    .context(
-                                        "Unclosed alternation branch group",
-                                    )?;
+                            let branch_close = find_matching_group_close_mode(
+                                inner,
+                                idx,
+                                legacy_unescaped,
+                            )?
+                            .context("Unclosed alternation branch group")?;
                             let branch_tokens = inner
                                 .get(idx.saturating_add(1)..branch_close)
                                 .context(
@@ -393,24 +536,47 @@ impl SeedGraphIndex {
         tokens: &[DcShorthand],
         idx: usize,
     ) -> Result<(SyntaxElement, usize)> {
-        let (term, after_term) = self.decode_syntax_term_at(tokens, idx)?;
-        let (quantifier, after_quant) =
-            self.decode_optional_quantifier_at(tokens, after_term)?;
+        let legacy_unescaped =
+            self.is_pre_pattern_escape_migration_system_snapshot();
+        self.step_pattern_element_tokens_mode(tokens, idx, legacy_unescaped)
+    }
+
+    fn step_pattern_element_tokens_mode(
+        &self,
+        tokens: &[DcShorthand],
+        idx: usize,
+        legacy_unescaped: bool,
+    ) -> Result<(SyntaxElement, usize)> {
+        let (term, after_term) =
+            self.decode_syntax_term_at_mode(tokens, idx, legacy_unescaped)?;
+        let (quantifier, after_quant) = self
+            .decode_optional_quantifier_at_mode(
+                tokens,
+                after_term,
+                legacy_unescaped,
+            )?;
         Ok((
             SyntaxElement::with_quantifier(term, quantifier),
             after_quant,
         ))
     }
 
-    fn decode_syntax_pattern_tokens(
+    fn decode_syntax_pattern_tokens_mode(
         &self,
         tokens: &[DcShorthand],
+        legacy_unescaped: bool,
     ) -> Result<SyntaxPattern> {
-        if let Some(branch_slices) = self.split_alternation_branches(tokens)? {
+        if let Some(branch_slices) =
+            self.split_alternation_branches_mode(tokens, legacy_unescaped)?
+        {
             let mut branches = Vec::with_capacity(branch_slices.len());
             for branch_tokens in branch_slices {
-                branches
-                    .push(self.decode_syntax_pattern_tokens(branch_tokens)?);
+                branches.push(
+                    self.decode_syntax_pattern_tokens_mode(
+                        branch_tokens,
+                        legacy_unescaped,
+                    )?,
+                );
             }
             return Ok(SyntaxPattern::Alternation(branches));
         }
@@ -418,18 +584,23 @@ impl SeedGraphIndex {
         let mut elements = Vec::new();
         let mut idx = 0usize;
         while idx < tokens.len() {
-            let (elem, after_quant) =
-                self.step_pattern_element_tokens(tokens, idx)?;
+            let (elem, after_quant) = self
+                .step_pattern_element_tokens_mode(
+                    tokens,
+                    idx,
+                    legacy_unescaped,
+                )?;
             elements.push(elem);
             idx = after_quant;
         }
         Ok(SyntaxPattern::Sequence(elements))
     }
 
-    fn decode_syntax_term_at(
+    fn decode_syntax_term_at_mode(
         &self,
         tokens: &[DcShorthand],
         idx: usize,
+        legacy_unescaped: bool,
     ) -> Result<(SyntaxTerm, usize)> {
         let sh_self = sh(DC_SELF_REFERENCE);
         let sh_range = sh(DC_RANGE);
@@ -457,29 +628,46 @@ impl SeedGraphIndex {
                 "Expected AtomDc (Dc 640) domain token after Range (Dc 643) in pattern term"
             );
             let mut next_idx = idx.saturating_add(2);
-            let start = consume_pattern_char_target(tokens, &mut next_idx)
-                .context(
-                    "Missing start token after Range (Dc 643) AtomDc (Dc 640)",
-                )?;
-            let end = consume_pattern_char_target(tokens, &mut next_idx)
-                .context(
-                    "Missing end token after Range (Dc 643) AtomDc (Dc 640)",
-                )?;
+            let start = consume_pattern_char_target_mode(
+                tokens,
+                &mut next_idx,
+                legacy_unescaped,
+            )
+            .context(
+                "Missing start token after Range (Dc 643) AtomDc (Dc 640)",
+            )?;
+            let end = consume_pattern_char_target_mode(
+                tokens,
+                &mut next_idx,
+                legacy_unescaped,
+            )
+            .context(
+                "Missing end token after Range (Dc 643) AtomDc (Dc 640)",
+            )?;
             return Ok((SyntaxTerm::CharRange { start, end }, next_idx));
         }
 
         if tok == sh_range {
             let mut next_idx = idx.saturating_add(1);
-            let start = consume_pattern_char_target(tokens, &mut next_idx)
-                .context("Missing start token after Range (Dc 4)")?;
-            let end = consume_pattern_char_target(tokens, &mut next_idx)
-                .context("Missing end token after Range (Dc 4)")?;
+            let start = consume_pattern_char_target_mode(
+                tokens,
+                &mut next_idx,
+                legacy_unescaped,
+            )
+            .context("Missing start token after Range (Dc 4)")?;
+            let end = consume_pattern_char_target_mode(
+                tokens,
+                &mut next_idx,
+                legacy_unescaped,
+            )
+            .context("Missing end token after Range (Dc 4)")?;
             return Ok((SyntaxTerm::CharRange { start, end }, next_idx));
         }
 
         if tok == sh_open {
-            let close_idx = find_matching_group_close(tokens, idx)?
-                .context("Unclosed BeginAssociativityGroup (298) in pattern")?;
+            let close_idx =
+                find_matching_group_close_mode(tokens, idx, legacy_unescaped)?
+                    .context("Unclosed BeginAssociativityGroup (298) in pattern")?;
             let inner = tokens
                 .get(idx.saturating_add(1)..close_idx)
                 .context("Invalid group token range")?;
@@ -497,8 +685,11 @@ impl SeedGraphIndex {
                     Vec::with_capacity(inner.len().saturating_sub(1));
                 let mut m_idx = 1usize;
                 while m_idx < inner.len() {
-                    members
-                        .push(consume_pattern_char_target(inner, &mut m_idx)?);
+                    members.push(consume_pattern_char_target_mode(
+                        inner,
+                        &mut m_idx,
+                        legacy_unescaped,
+                    )?);
                 }
                 return Ok((
                     SyntaxTerm::CharSet {
@@ -514,8 +705,11 @@ impl SeedGraphIndex {
                     Vec::with_capacity(inner.len().saturating_sub(1));
                 let mut m_idx = 1usize;
                 while m_idx < inner.len() {
-                    members
-                        .push(consume_pattern_char_target(inner, &mut m_idx)?);
+                    members.push(consume_pattern_char_target_mode(
+                        inner,
+                        &mut m_idx,
+                        legacy_unescaped,
+                    )?);
                 }
                 return Ok((
                     SyntaxTerm::CharSet {
@@ -530,7 +724,9 @@ impl SeedGraphIndex {
                 let target_tok = *inner.get(1).context(
                     "Missing target token after SubpatternMatch (605)",
                 )?;
-                if target_tok == sh_type_union {
+                if target_tok == sh_type_union
+                    && (!legacy_unescaped || inner.len() > 2)
+                {
                     let construct_tok = *inner.get(2).context(
                         "Missing construct token after TypeUnion (300) in SubpatternMatch (605)",
                     )?;
@@ -549,10 +745,14 @@ impl SeedGraphIndex {
                     let (constraint_tokens, rem) = if inner.get(3)
                         == Some(&sh_open)
                     {
-                        let group_close = find_matching_group_close(inner, 3)?
-                            .context(
-                                "Unclosed nested pattern group in NamedConstruct subtype",
-                            )?;
+                        let group_close = find_matching_group_close_mode(
+                            inner,
+                            3,
+                            legacy_unescaped,
+                        )?
+                        .context(
+                            "Unclosed nested pattern group in NamedConstruct subtype",
+                        )?;
                         let c_slice = inner
                             .get(3..=group_close)
                             .context("Invalid nested subtype group bounds")?;
@@ -579,9 +779,10 @@ impl SeedGraphIndex {
                         (c_slice, &[][..])
                     };
                     let sub_constraint = self
-                        .decode_named_construct_subtype_tokens(
+                        .decode_named_construct_subtype_tokens_mode(
                             name,
                             constraint_tokens,
+                            legacy_unescaped,
                         )?;
                     let capture_var = if rem.is_empty() {
                         None
@@ -741,7 +942,11 @@ impl SeedGraphIndex {
                     }
                 }
                 let mut r_idx = 1usize;
-                let target = consume_pattern_char_target(inner, &mut r_idx)?;
+                let target = consume_pattern_char_target_mode(
+                    inner,
+                    &mut r_idx,
+                    legacy_unescaped,
+                )?;
                 ensure!(
                     r_idx == inner.len(),
                     "Unexpected extra tokens in RuleRef SubpatternMatch: {inner:?}"
@@ -749,7 +954,8 @@ impl SeedGraphIndex {
                 return Ok((SyntaxTerm::RuleRef { target }, next_idx));
             }
 
-            let group_pat = self.decode_syntax_pattern_tokens(inner)?;
+            let group_pat =
+                self.decode_syntax_pattern_tokens_mode(inner, legacy_unescaped)?;
             return Ok((SyntaxTerm::Group(group_pat), next_idx));
         }
 
@@ -764,14 +970,19 @@ impl SeedGraphIndex {
         );
 
         let mut next_idx = idx;
-        let target = consume_pattern_char_target(tokens, &mut next_idx)?;
+        let target = consume_pattern_char_target_mode(
+            tokens,
+            &mut next_idx,
+            legacy_unescaped,
+        )?;
         Ok((SyntaxTerm::CharRef(target), next_idx))
     }
 
-    fn decode_named_construct_subtype_tokens(
+    fn decode_named_construct_subtype_tokens_mode(
         &self,
         name: &str,
         tokens: &[DcShorthand],
+        legacy_unescaped: bool,
     ) -> Result<SubtypeConstraint> {
         ensure!(
             !tokens.is_empty(),
@@ -787,7 +998,8 @@ impl SeedGraphIndex {
             let inner = tokens
                 .get(1..tokens.len().saturating_sub(1))
                 .context("Invalid nested subtype slice")?;
-            let pat = self.decode_syntax_pattern_tokens(inner)?;
+            let pat =
+                self.decode_syntax_pattern_tokens_mode(inner, legacy_unescaped)?;
             return Ok(SubtypeConstraint::Pattern(Box::new(pat)));
         }
         if tokens.len() == 2
@@ -1038,10 +1250,11 @@ impl SeedGraphIndex {
         })
     }
 
-    fn decode_optional_quantifier_at(
+    fn decode_optional_quantifier_at_mode(
         &self,
         tokens: &[DcShorthand],
         idx: usize,
+        legacy_unescaped: bool,
     ) -> Result<(Quantifier, usize)> {
         let sh_open = sh(DC_BEGIN_ASSOCIATIVITY_GROUP);
         let sh_rep = sh(DC_PATTERN_REPETITION);
@@ -1055,8 +1268,9 @@ impl SeedGraphIndex {
             return Ok((Quantifier::ExactOne, idx));
         }
 
-        let close_idx = find_matching_group_close(tokens, idx)?
-            .context("Unclosed PatternRepetition (603) group")?;
+        let close_idx =
+            find_matching_group_close_mode(tokens, idx, legacy_unescaped)?
+                .context("Unclosed PatternRepetition (603) group")?;
         let inner = tokens
             .get(idx.saturating_add(1)..close_idx)
             .context("Invalid token slice for PatternRepetition (603) group")?;
@@ -1147,39 +1361,151 @@ impl SeedGraphIndex {
     }
 }
 
+#[must_use]
+fn is_strictly_escaped_at(tokens: &[DcShorthand], idx: usize) -> bool {
+    let sh_escape = sh(DC_ESCAPE);
+    let mut escapes = 0usize;
+    let mut scan = idx;
+    while scan > 0 {
+        let prev = scan.saturating_sub(1);
+        if tokens.get(prev) == Some(&sh_escape) {
+            escapes = escapes.saturating_add(1);
+            scan = prev;
+        } else {
+            break;
+        }
+    }
+    !escapes.is_multiple_of(2)
+}
+
 pub(crate) fn find_matching_group_close(
     tokens: &[DcShorthand],
     open_idx: usize,
 ) -> Result<Option<usize>> {
+    find_matching_group_close_mode(tokens, open_idx, false)
+}
+
+fn find_matching_group_close_mode(
+    tokens: &[DcShorthand],
+    open_idx: usize,
+    legacy_unescaped: bool,
+) -> Result<Option<usize>> {
     let sh_open = sh(DC_BEGIN_ASSOCIATIVITY_GROUP);
     let sh_close = sh(DC_END_ASSOCIATIVITY_GROUP);
+    let sh_escape = sh(DC_ESCAPE);
+
+    if !legacy_unescaped {
+        if tokens.get(open_idx) != Some(&sh_open)
+            || is_strictly_escaped_at(tokens, open_idx)
+        {
+            return Ok(None);
+        }
+        let mut depth = 0usize;
+        let mut idx = open_idx;
+        while let Some(&tok) = tokens.get(idx) {
+            if tok == sh_escape {
+                ensure!(
+                    idx.saturating_add(1) < tokens.len(),
+                    "Dangling Dc 255 (Ignore following Dc) escape at end of .Semantic:Pattern token stream"
+                );
+                idx = idx.saturating_add(2);
+                continue;
+            }
+            if tok == sh_open {
+                depth = depth.saturating_add(1);
+            } else if tok == sh_close {
+                depth = depth.saturating_sub(1);
+                if depth == 0 {
+                    return Ok(Some(idx));
+                }
+            }
+            idx = idx.saturating_add(1);
+        }
+        bail!(
+            "Unclosed BeginAssociativityGroup (298) starting at token index {open_idx}"
+        );
+    }
+
+    let sh_bin = sh(DC_START_ENCAPSULATION_BINARY);
+    let sh_sub = sh(DC_SUBPATTERN_MATCH);
+    let sh_type_union = sh(DC_TYPE_UNION);
+    let sh_value_range = sh(DC_VALUE_RANGE);
+    let sh_atom_dc = sh(DC_TYPE_ATOM_DC);
     if tokens.get(open_idx) != Some(&sh_open) {
         return Ok(None);
     }
     let mut depth = 0usize;
-    for (idx, &tok) in tokens.iter().enumerate().skip(open_idx) {
+    let mut idx = open_idx;
+    while let Some(&tok) = tokens.get(idx) {
+        if tok == sh_escape && tokens.get(idx.saturating_add(1)) == Some(&sh_bin)
+        {
+            idx = idx.saturating_add(2);
+            continue;
+        }
+        if tok == sh_value_range
+            && tokens.get(idx.saturating_add(1)) == Some(&sh_atom_dc)
+        {
+            let mut next_idx = idx.saturating_add(2);
+            let _ = consume_pattern_char_target_mode(tokens, &mut next_idx, true)?;
+            let _ = consume_pattern_char_target_mode(tokens, &mut next_idx, true)?;
+            idx = next_idx;
+            continue;
+        }
         if tok == sh_open {
             depth = depth.saturating_add(1);
+            if tokens.get(idx.saturating_add(1)) == Some(&sh_sub)
+                && let Some(&target_tok) = tokens.get(idx.saturating_add(2))
+                && target_tok != sh_type_union
+                && !matches!(target_tok, DcShorthand::Long(_))
+            {
+                let mut next_idx = idx.saturating_add(2);
+                let _ =
+                    consume_pattern_char_target_mode(tokens, &mut next_idx, true)?;
+                idx = next_idx;
+                continue;
+            }
         } else if tok == sh_close {
             depth = depth.saturating_sub(1);
             if depth == 0 {
                 return Ok(Some(idx));
             }
         }
+        idx = idx.saturating_add(1);
     }
     bail!(
         "Unclosed BeginAssociativityGroup (298) starting at token index {open_idx}"
     )
 }
 
-fn consume_pattern_char_target(
+fn consume_pattern_char_target_mode(
     tokens: &[DcShorthand],
     idx: &mut usize,
+    legacy_unescaped: bool,
 ) -> Result<CharTarget> {
     let tok = *tokens
         .get(*idx)
         .context("Unexpected end of pattern token stream")?;
     *idx = idx.saturating_add(1);
+
+    if !legacy_unescaped {
+        if tok == sh(DC_ESCAPE) {
+            let escaped = *tokens.get(*idx).context(
+                "Dangling Dc 255 (Ignore following Dc) escape in .Semantic:Pattern CharTarget",
+            )?;
+            ensure!(
+                is_pattern_escaped_target_dc(escaped),
+                "Invalid Dc 255 escape before non-meta token {escaped} in .Semantic:Pattern CharTarget"
+            );
+            *idx = idx.saturating_add(1);
+            return shorthand_to_char_target(escaped);
+        }
+        ensure!(
+            !is_pattern_escaped_target_dc(tok),
+            "Unescaped .Semantic:Pattern meta-token {tok} in CharTarget position (must be escaped with Dc 255)"
+        );
+        return shorthand_to_char_target(tok);
+    }
+
     if tok == sh(DC_ESCAPE)
         && tokens.get(*idx) == Some(&sh(DC_START_ENCAPSULATION_BINARY))
     {
@@ -1199,4 +1525,109 @@ fn shorthand_to_char_target(shorthand: DcShorthand) -> Result<CharTarget> {
             "Token shorthand '{shorthand}' (GID {gid}) cannot be represented as a CharTarget"
         )
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[crate::ctb_test]
+    fn test_strict_pattern_meta_token_escaping_and_mangled_rejection() -> Result<()> {
+        let empty = SeedGraphIndex::from_nodes(Vec::new());
+
+        // 1. Properly `Dc 255`-escaped `255 299`, `255 255`, `255 298`, `255 300`, `255 643` decode cleanly:
+        let escaped_trailing_299 = [
+            DcShorthand::Short(599),
+            DcShorthand::Short(298),
+            DcShorthand::Short(298),
+            DcShorthand::Short(602),
+            DcShorthand::Short(298),
+            DcShorthand::Short(255),
+            DcShorthand::Short(255),
+            DcShorthand::Short(299),
+            DcShorthand::Short(298),
+            DcShorthand::Short(518),
+            DcShorthand::Short(299),
+            DcShorthand::Short(299),
+            DcShorthand::Short(299),
+            DcShorthand::Short(255),
+            DcShorthand::Short(299),
+        ];
+        let rule = empty.decode_syntax_rule_tokens(&escaped_trailing_299)?;
+        assert_eq!(rule.raw, ":~ (255 | 518) 299");
+
+        let escaped_rulerefs = [
+            DcShorthand::Short(298),
+            DcShorthand::Short(602),
+            DcShorthand::Short(298),
+            DcShorthand::Short(298),
+            DcShorthand::Short(605),
+            DcShorthand::Short(255),
+            DcShorthand::Short(298),
+            DcShorthand::Short(299),
+            DcShorthand::Short(299),
+            DcShorthand::Short(298),
+            DcShorthand::Short(298),
+            DcShorthand::Short(605),
+            DcShorthand::Short(255),
+            DcShorthand::Short(300),
+            DcShorthand::Short(299),
+            DcShorthand::Short(299),
+            DcShorthand::Short(298),
+            DcShorthand::Short(298),
+            DcShorthand::Short(605),
+            DcShorthand::Short(255),
+            DcShorthand::Short(643),
+            DcShorthand::Short(299),
+            DcShorthand::Short(299),
+            DcShorthand::Short(299),
+        ];
+        let rule2 = empty.decode_syntax_rule_tokens(&escaped_rulerefs)?;
+        assert_eq!(rule2.raw, ":([298:] | [300:] | [643:])");
+
+        // 2. Mangled / unescaped meta-tokens in new/live nodes MUST fail validation:
+        let unescaped_255_in_charset = [
+            DcShorthand::Short(298),
+            DcShorthand::Short(604),
+            DcShorthand::Short(248),
+            DcShorthand::Short(255),
+            DcShorthand::Short(299),
+        ];
+        assert!(empty.decode_syntax_rule_tokens(&unescaped_255_in_charset).is_err());
+
+        let unescaped_trailing_299 = [
+            DcShorthand::Short(599),
+            DcShorthand::Short(299),
+        ];
+        assert!(empty.decode_syntax_rule_tokens(&unescaped_trailing_299).is_err());
+
+        let unescaped_ruleref_298 = [
+            DcShorthand::Short(298),
+            DcShorthand::Short(605),
+            DcShorthand::Short(298),
+            DcShorthand::Short(299),
+        ];
+        assert!(empty.decode_syntax_rule_tokens(&unescaped_ruleref_298).is_err());
+
+        let unescaped_ruleref_300 = [
+            DcShorthand::Short(298),
+            DcShorthand::Short(605),
+            DcShorthand::Short(300),
+            DcShorthand::Short(299),
+        ];
+        assert!(empty.decode_syntax_rule_tokens(&unescaped_ruleref_300).is_err());
+
+        let unescaped_ruleref_643 = [
+            DcShorthand::Short(298),
+            DcShorthand::Short(605),
+            DcShorthand::Short(643),
+            DcShorthand::Short(299),
+        ];
+        assert!(empty.decode_syntax_rule_tokens(&unescaped_ruleref_643).is_err());
+
+        let dangling_255 = [DcShorthand::Short(517), DcShorthand::Short(255)];
+        assert!(empty.decode_syntax_rule_tokens(&dangling_255).is_err());
+
+        Ok(())
+    }
 }

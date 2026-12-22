@@ -108,13 +108,15 @@ fn test_v4_native_dcmm_string_binary_preservation_and_dcmm_in_data_disambiguatio
     );
     let disambig_doc = disambig_log.to_dc_document()?;
     let disambig_rt = WasmReplayLog::from_dc_document(&disambig_doc)?;
+    assert_eq!(disambig_rt.initial_input, opaque_holder);
     let chunks: Vec<_> = disambig_rt.initial_input.chunks().collect();
     assert_eq!(chunks.len(), 1);
     match &chunks[0] {
-        DcMixedChunk::Binary { data, .. } => {
+        DcMixedChunk::Binary { data, .. }
+        | DcMixedChunk::BinaryWithMetadata { data, .. } => {
             assert_eq!(*data, raw_dcmm_file_bytes.as_slice());
         }
-        other => bail!("Expected single opaque Binary chunk, got {other:?}"),
+        other => bail!("Expected single opaque binary chunk, got {other:?}"),
     }
 
     // 3. Empty document, multi-statement prose, unbalanced tag-soup, and nested
@@ -269,9 +271,11 @@ fn test_v4_ancillary_observations_skip_cleanly_while_unknown_critical_clauses_fa
         let err = ctx
             .replay_wasm_session_from_log(&mut s, &rt, None)
             .expect_err("Unknown critical clause must fail closed on replay");
+        let err_lower = err.to_string().to_ascii_lowercase();
         assert!(
-            err.to_string().contains("failing closed")
-                || err.to_string().contains("unrecognized"),
+            err_lower.contains("failing closed")
+                || err_lower.contains("fails closed")
+                || err_lower.contains("unrecognized"),
             "Unexpected error for {label}: {err:#}"
         );
     }

@@ -571,10 +571,8 @@ fn eval_execute_pure_wasm_with_decoded_input(
     {
         charge_cached_pure_wasm_result(shared_quota.as_ref(), &cached)?;
         let out_mstr = DcMstring::from_slice(&cached.output_bytes)?;
-        let out_dc_str = out_mstr.to_dc_string()?;
-        let mut quoted = DcMstring::new();
-        crate::DcMixedEncode::encode_dc_mixed(&out_dc_str, &mut quoted)?;
-        return Ok(quoted);
+        let chars: Vec<DcChar> = out_mstr.to_dc_string()?.chars().collect();
+        return Ok(encode_dc_string_literal(&chars));
     }
 
     let mut child_session =
@@ -648,10 +646,9 @@ fn eval_execute_pure_wasm_with_decoded_input(
                 }
                 guard.insert(actual_key, cached);
             }
-            let out_dc_str = output_doc.to_dc_string()?;
-            let mut quoted = DcMstring::new();
-            crate::DcMixedEncode::encode_dc_mixed(&out_dc_str, &mut quoted)?;
-            Ok(quoted)
+            let out_chars: Vec<DcChar> =
+                output_doc.to_dc_string()?.chars().collect();
+            Ok(encode_dc_string_literal(&out_chars))
         }
         Err(err) => {
             if err

@@ -13,7 +13,7 @@ Dc,Short,Name (!=deprecated),◌,⇆,Aa,Type,Script,"Aliases; >=xref, <=decompos
 1114227,115,End unbounded content,0,BN,,!Cx,.Semantic,"@ident(""EndUnboundedContent"")",
 1114347,235,Begin document,0,BN,,!Cx,.Semantic,"@ident(""BeginDocument""), :~ [^236]* 236",Beginning of a document
 1114348,236,End document,0,BN,,!Cx,.Semantic,"@ident(""EndDocument""), @closes(235)",Terminates a document begun by Dc 235.
-1114410,298,Begin associativity group,0,BN,,!Cx,.Semantic,"@ident(""BeginAssociativityGroup""), : ~ ([value] | [em_expr]) 299",Equivalent to an opening parenthesis in many languages or in arithmetic expressions.
+1114410,298,Begin associativity group,0,BN,,!Cx,.Semantic,"@ident(""BeginAssociativityGroup"")",Equivalent to an opening parenthesis in many languages or in arithmetic expressions.
 1114411,299,End associativity group,0,BN,,!Cx,.Semantic,"@ident(""EndAssociativityGroup""), @closes(298)",Equivalent to a closing parenthesis in many languages or in arithmetic expressions.
 1114412,300,Type union,0,BN,,!Cx,.Semantic,"@ident(""TypeUnion""), :~ ((([type] | [em_type]) ([type] | [em_type])) | [list:type])","Indicates that one or more types are all applicable to the same data. This is a conjunction of constraints (a union of descriptions); it does not mean either type as an alternative. For that, see Dc 516 “Type intersection”."
 1114413,301,Type transformation,0,BN,,!Cx,.Semantic,"@ident(""TypeTransformation""), :~ [type] [type:transformation]",Describes a transformation operation as part of a type description. The first operand is the input type; the second identifies the transformation. Only transformation formats would make sense for the second operand. Describing an operation does not itself execute it.

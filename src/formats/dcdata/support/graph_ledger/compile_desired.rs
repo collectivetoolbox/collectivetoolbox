@@ -65,9 +65,30 @@ fn push_atom_dc(out: &mut Vec<DcShorthand>, tok: DcShorthand) {
     push_atom_dc_with(out, tok, default_ctbnbdl_framing_dcs());
 }
 
+/// Returns `true` if `tok` is a `.Semantic:Pattern` meta-token or framing delimiter
+/// that must be escaped with `Dc 255 "Ignore following Dc"` (`255 <tok>`) whenever it
+/// appears as a literal `CharTarget` operand in a `.Semantic:Pattern` value node.
+#[must_use]
+pub(crate) fn is_pattern_escaped_target_dc(tok: DcShorthand) -> bool {
+    tok == sh(DC_START_ENCAPSULATION_BINARY)
+        || tok == sh(DC_ESCAPE)
+        || tok == sh(DC_BEGIN_ASSOCIATIVITY_GROUP)
+        || tok == sh(DC_END_ASSOCIATIVITY_GROUP)
+        || tok == sh(DC_TYPE_UNION)
+        || tok == sh(DC_RANGE)
+        || tok == sh(DC_SELF_REFERENCE)
+        || tok == sh(DC_PATTERN_ALTERNATION)
+        || tok == sh(DC_PATTERN_REPETITION)
+        || tok == sh(DC_NEGATED_PATTERN)
+        || tok == sh(DC_SUBPATTERN_MATCH)
+        || tok == sh(DC_PATTERN_CAPTURE)
+        || tok == sh(DC_PATTERN_REPLACEMENT)
+        || tok == sh(DC_VALUE_RANGE)
+}
+
 pub(super) fn push_pattern_char_target(out: &mut Vec<DcShorthand>, target: &CharTarget) {
     let tok = DcShorthand::from_global_id(target.to_u128());
-    if tok == sh(DC_START_ENCAPSULATION_BINARY) {
+    if is_pattern_escaped_target_dc(tok) {
         out.push(sh(DC_ESCAPE));
     }
     out.push(tok);
