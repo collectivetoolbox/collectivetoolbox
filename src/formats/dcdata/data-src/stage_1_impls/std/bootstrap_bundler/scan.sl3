@@ -667,7 +667,7 @@ v/l/dcVal/rehydrateNonRoutineDeclIfStripped dcVal/subj l/u8/identBytes
             /afterDc.
     if ge /namePos /n } return /rawTokens.
     immu b/nameIsAbsent eq get /tokens /namePos } /dcOptionalAbsent.
-    if and /hasDc not /nameIsAbsent } return /rawTokens.
+    if and /hasDc not /nameIsAbsent } } return /rawTokens.
     let l/u8/finalIdent /identBytes.
     if not isValidRoutineIdentAscii /finalIdent
         set /finalIdent concat b"__dc_" formatDcShorthandAscii /subj.

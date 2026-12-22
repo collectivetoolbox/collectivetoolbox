@@ -31,9 +31,9 @@ use std/dctf:
 }.
 use std/dc:
     dcAssignSet dcBase64Start dcBeginCodeBlock dcBeginEnumDecl
-    dcBeginIdentifier dcBeginList dcBeginLiteral dcBeginMatch
-    dcBeginModule dcBeginNamedStructDecl dcBeginNamedStructValue
-    dcBeginNumber dcBeginPositionalStructDecl
+    dcBeginIdentifier dcBeginKvPair dcBeginList dcBeginLiteral
+    dcBeginMatch dcBeginModule dcBeginNamedStructDecl
+    dcBeginNamedStructValue dcBeginNumber dcBeginPositionalStructDecl
     dcBeginPositionalStructValue dcBeginRoutine dcBeginRoutineCall
     dcBeginRoutineDecl dcBeginSingleLineComment
     dcBeginSingleLineCommentNewLine dcBeginStagelList
@@ -42,7 +42,8 @@ use std/dc:
     dcBreakLoop dcContinueLoop dcConvertOp dcDeclareBrandType
     dcDeclareConst dcDeclareLet dcDeclarePub dcEm3ModuleName
     dcEm3ModulePath dcEnclosingRoutine dcEndCodeBlock dcEndEnumDecl
-    dcEndIdentifier dcEndList dcEndLiteral dcEndMatch dcEndModule
+    dcEndIdentifier dcEndKvPair dcEndList dcEndLiteral dcEndMatch
+    dcEndModule
     dcEndNamedStructDecl dcEndNamedStructValue dcEndNumber
     dcEndPositionalStructDecl dcEndPositionalStructValue dcEndRoutine
     dcEndRoutineCall dcEndRoutineDecl dcEndSingleLineComment
@@ -578,8 +579,8 @@ pub v/result/l/dc/encodeRoutineDecompToDcTokens srRoutineDecl/r
         }.
 
 : Encodes optional leading `Dc 2006` (`StageLInternalItem`).
-v/l/dc/encodeOptSlInternal b/stagelInternal
-    if /stagelInternal l/dc: dc:2006 } } l/dc: }.
+v/l/dc/encodeOptSlInternal b/isSlInternal
+    if /isSlInternal l/dc: dc:2006 } l/dc: }.
 
 : Encodes a named routine declaration (`Dc 2203 .. Dc 2204`).
 : @dc l8590017806
@@ -590,7 +591,7 @@ pub v/result/l/dc/encodeRoutineTokens srRoutineDecl/r
         joinTokenChunks
             l/l/dc:
                 encodeCommentsList field /r commentsBefore:
-                encodeOptSlInternal field /r stagelInternal:
+                encodeOptSlInternal field /r isSlInternal:
                 l/dc: /dcBeginRoutineDecl dcBool field /r isPub: } } }
                 encodeOptAtomDc field /r dcId:
                 encodeSrTypeDcTokens? field /r returnType:
@@ -1136,7 +1137,7 @@ v/result/l/dc/encodeTopDeclItemTokens srTopDecl/item
             bufPush /chunks
                 encodeCommentsList field /s commentsBefore:.
             bufPush /chunks
-                encodeOptSlInternal field /s stagelInternal:.
+                encodeOptSlInternal field /s isSlInternal:.
             bufPush /chunks
                 l/dc:
                     /dcBeginPositionalStructDecl
@@ -1155,7 +1156,7 @@ v/result/l/dc/encodeTopDeclItemTokens srTopDecl/item
                 joinTokenChunks
                     l/l/dc:
                         encodeCommentsList field /v commentsBefore:
-                        encodeOptSlInternal field /v stagelInternal:
+                        encodeOptSlInternal field /v isSlInternal:
                         l/dc: /head }
                         encodeOptAtomDc field /v dcId:
                         encodeSrTypeDcTokens? field /v ty:
@@ -1168,7 +1169,7 @@ v/result/l/dc/encodeTopDeclItemTokens srTopDecl/item
                 joinTokenChunks
                     l/l/dc:
                         encodeCommentsList field /b commentsBefore:
-                        encodeOptSlInternal field /b stagelInternal:
+                        encodeOptSlInternal field /b isSlInternal:
                         l/dc:
                             /dcDeclareBrandType
                             dcBool field /b isPub:
@@ -1187,7 +1188,7 @@ v/result/l/dc/encodeTopDeclItemTokens srTopDecl/item
             bufPush /chunks
                 encodeCommentsList field /s commentsBefore:.
             bufPush /chunks
-                encodeOptSlInternal field /s stagelInternal:.
+                encodeOptSlInternal field /s isSlInternal:.
             bufPush /chunks
                 l/dc:
                     /dcBeginNamedStructDecl
@@ -1202,10 +1203,17 @@ v/result/l/dc/encodeTopDeclItemTokens srTopDecl/item
                             if eq field /fd name: } ""
                                 tokAtomDc /fdDc.
                             else
-                                concat
-                                    tokAtomDc /fdDc
-                                    encodeIdentTokens?
-                                        field /fd name:.
+                                joinTokenChunks
+                                    l/l/dc:
+                                        l/dc: /dcBeginKvPair }
+                                        tokAtomDc /fdDc
+                                        l/dc:
+                                            /dcListElementSeparator
+                                        }
+                                        encodeIdentTokens?
+                                            field /fd name:
+                                        l/dc: /dcEndKvPair }
+                                    }.
                         case none:
                             encodeIdentTokens? field /fd name:.
                 bufPush /chunks
@@ -1226,7 +1234,7 @@ v/result/l/dc/encodeTopDeclItemTokens srTopDecl/item
             bufPush /chunks
                 encodeCommentsList field /e commentsBefore:.
             bufPush /chunks
-                encodeOptSlInternal field /e stagelInternal:.
+                encodeOptSlInternal field /e isSlInternal:.
             bufPush /chunks
                 l/dc: /dcBeginEnumDecl dcBool field /e isPub: } } }.
             bufPush /chunks encodeOptAtomDc field /e dcId:.
@@ -1238,10 +1246,17 @@ v/result/l/dc/encodeTopDeclItemTokens srTopDecl/item
                             if eq field /vd name: } ""
                                 tokAtomDc /vdDc.
                             else
-                                concat
-                                    tokAtomDc /vdDc
-                                    encodeIdentTokens?
-                                        field /vd name:.
+                                joinTokenChunks
+                                    l/l/dc:
+                                        l/dc: /dcBeginKvPair }
+                                        tokAtomDc /vdDc
+                                        l/dc:
+                                            /dcListElementSeparator
+                                        }
+                                        encodeIdentTokens?
+                                            field /vd name:
+                                        l/dc: /dcEndKvPair }
+                                    }.
                         case none:
                             encodeIdentTokens? field /vd name:.
                 bufPush /chunks

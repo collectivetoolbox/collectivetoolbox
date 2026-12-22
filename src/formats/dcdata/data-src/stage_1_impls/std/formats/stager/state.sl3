@@ -24,10 +24,11 @@
 ns std/formats/stager/state.
 use std/bytes: implode }.
 use std/dc_val: dcVal }.
-use std/dctf: dcShort tokIdent }.
+use std/dctf: dcShort tokAtomDc tokIdent }.
 use std/dc: dcPropagateOp }.
 use std/formats/stagel/chars:
-    stripSuffixBytes fmtSpan checkValidIdent
+    stripPrefixBytes stripSuffixBytes fmtSpan checkValidIdent
+    parseDcShorthand
 }.
 use std/formats/stagel/lexer: lexTok tokWord }.
 use std/formats/stagel/state:

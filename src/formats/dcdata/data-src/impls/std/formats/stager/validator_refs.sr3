@@ -203,7 +203,7 @@ pub v/vExprCheckRes/resolveIdentOverloadCall srModValState/vst
         and
             field /reg forbidSlInternal:
             or
-                field /wsig stagelInternal:
+                field /wsig isSlInternal:
                 field /wsig mayFault:
         return
             vExprCheckRes:err
@@ -397,7 +397,7 @@ pub v/vExprCheckRes/checkValueRef srModValState/vst srFlowState/flow
                     if
                         and
                             field /reg forbidSlInternal:
-                            field /rv stagelInternal:
+                            field /rv isSlInternal:
                         return
                             vExprCheckRes:err
                                 cat
@@ -446,7 +446,7 @@ v/vExprCheckRes/checkValueRefDc srModValState/vst srFlowState/flow
             if
                 and
                     field /reg forbidSlInternal:
-                    field /tv stagelInternal:
+                    field /tv isSlInternal:
                 return
                     vExprCheckRes:err
                         cat
@@ -482,7 +482,7 @@ v/vExprCheckRes/checkValueRefDc srModValState/vst srFlowState/flow
                     if
                         and
                             field /reg forbidSlInternal:
-                            field /iv stagelInternal:
+                            field /iv isSlInternal:
                         return
                             vExprCheckRes:err
                                 cat
@@ -515,7 +515,7 @@ v/vExprCheckRes/checkValueRefDc srModValState/vst srFlowState/flow
                                 option/s:some field /iv namespace:
                             originalName: field /iv originalName:
                             ty: field /iv ty:
-                            stagelInternal: field /iv stagelInternal:
+                            isSlInternal: field /iv isSlInternal:
                             dcId: field /iv dcId:
                         }.
                     immu srModValState/nvst

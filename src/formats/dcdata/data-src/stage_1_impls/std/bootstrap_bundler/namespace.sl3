@@ -31,15 +31,16 @@ use std/dctf:
     readIdentBytes tokIdent
 }.
 use std/dc:
-    dcBeginEnumDecl dcBeginIdentifier dcBeginModule
+    dcBeginEnumDecl dcBeginIdentifier dcBeginKvPair dcBeginModule
     dcBeginNamedStructDecl dcBeginRoutine dcBeginRoutineDecl
     dcBeginStagerModule dcBeginUseImport dcBooleanTrue dcEm3ModulePath
-    dcEndEnumDecl dcEndIdentifier dcEndNamedStructDecl
+    dcEndEnumDecl dcEndIdentifier dcEndKvPair dcEndNamedStructDecl
     dcEndRoutineDecl dcEndUseImport dcEnumVariantDecl
     dcEquivalentRepresentations dcHasA dcInContextOf
-    dcIsAssociatedWith dcNamedStructFieldDecl dcNamespaceDecl
-    dcOptionalAbsent dcParamSlurpy dcProgrammaticIdentifier
-    dcRoutineParam dcStagelListType dcTypeString
+    dcIsAssociatedWith dcListElementSeparator dcNamedStructFieldDecl
+    dcNamespaceDecl dcOptionalAbsent dcParamSlurpy
+    dcProgrammaticIdentifier dcRoutineParam dcStagelListType
+    dcTypeString
 }.
 use std/format: fmtU8 }.
 use std/bootstrap_bundler/framing:
@@ -109,7 +110,7 @@ pub v/bundledMod/buildNsStratumBundledMod l/u8/nsKey l/l/u8/segs
 : declaration token list when `sid` is in `slIntSet`.
 v/l/dcVal/prependStageLInternalIfMember u128Val/sid
         l/l/u128Val/slIntSet l/dcVal/rawTokens
-    if not u128SetContains /slIntSet /sid } return /rawTokens.
+    if not u128SetContains /slIntSet /sid } } return /rawTokens.
     immu l/dcVal/st stripLeadingComments /rawTokens.
     if eq len /st } u64:0 } return /rawTokens.
     immu dcVal/slIntDc dcNew u64:1116118 u64:0.
@@ -221,6 +222,14 @@ v/tup: rawClient b l/dcVal l/dcVal }/rehydrateStructFieldsIfStripped
                         /dcEndIdentifier.
                 bufExtend /out slice /tokens /afterTy /idEnd.
                 set /fcur /idEnd.
+            elif eq dcAtOr /tokens /afterTy /z } /dcBeginKvPair
+                immu u64/kvEnd
+                    skipBalancedFrame /tokens
+                        /afterTy
+                        /dcBeginKvPair
+                        /dcEndKvPair.
+                bufExtend /out slice /tokens /afterTy /kvEnd.
+                set /fcur /kvEnd.
             else
                 immu tup: b u128Val u64 }/ast
                     readTokAtom /tokens /afterTy.
@@ -230,37 +239,27 @@ v/tup: rawClient b l/dcVal l/dcVal }/rehydrateStructFieldsIfStripped
                 else
                     immu u128Val/fVal field /ast u32:1.
                     immu u64/atomEnd field /ast u32:2.
-                    bufExtend /out slice /tokens /afterTy /atomEnd.
-                    immu u64/afterAtom
-                        skipAllComments /tokens /atomEnd.
-                    if
-                        and
-                            lt /afterAtom /n
-                            eq
-                                dcAtOr /tokens /afterAtom /z
-                                /dcBeginIdentifier
-                        immu u64/idEnd
-                            skipBalancedFrame /tokens
-                                /afterAtom
-                                /dcBeginIdentifier
-                                /dcEndIdentifier.
-                        bufExtend /out slice /tokens /atomEnd /idEnd.
-                        set /fcur /idEnd.
+                    immu tup: rawClient b l/u8 l/dcVal }/pir
+                        resolveEntityProgIdentAscii /curCli
+                            dcFromU128Raw /fVal.
+                    set /curCli field /pir u32:0.
+                    if not field /pir u32:1
+                        return
+                            tupNew:
+                                /curCli false l/dcVal: }
+                                field /pir u32:3
+                            }.
+                    if gt len field /pir u32:2 } } u64:0
+                        bufPush /out /dcBeginKvPair.
+                        bufExtend /out
+                            slice /tokens /afterTy /atomEnd.
+                        bufPush /out /dcListElementSeparator.
+                        bufExtend /out tokIdent field /pir u32:2.
+                        bufPush /out /dcEndKvPair.
                     else
-                        immu tup: rawClient b l/u8 l/dcVal }/pir
-                            resolveEntityProgIdentAscii /curCli
-                                dcFromU128Raw /fVal.
-                        set /curCli field /pir u32:0.
-                        if not field /pir u32:1
-                            return
-                                tupNew:
-                                    /curCli false l/dcVal: }
-                                    field /pir u32:3
-                                }.
-                        if gt len field /pir u32:2 } } u64:0
-                            bufExtend /out
-                                tokIdent field /pir u32:2.
-                        set /fcur /atomEnd.
+                        bufExtend /out
+                            slice /tokens /afterTy /atomEnd.
+                    set /fcur /atomEnd.
     tupNew: /curCli true bufFreeze /out } l/dcVal: } }.
 
 : Resolves one `Dc 646` context member `hasAId` into `(cli, tag:
@@ -804,17 +803,9 @@ v/l/bundledMod/coalesceSameNsDepMods l/bundledMod/rawMods
 : @dc l8590044000
 pub v/transitiveDepsRes/collectTransitiveDepMods rawClient/cli
         l/bundledMod/callerMods b/allowStager
-    immu tup: rawClient b l/l/u128Val l/dcVal }/slq
-        queryStageLInternalSet /cli.
-    let rawClient/curCli field /slq u32:0.
-    if not field /slq u32:1
-        return
-            structNew transitiveDepsRes:
-                /curCli false l/bundledMod: }
-                field /slq u32:3
-                emptyU128Set
-            }.
-    immu l/l/u128Val/slIntSet field /slq u32:2.
+    let rawClient/curCli /cli.
+    let b/slIntLoaded false.
+    let l/l/u128Val/slIntSet emptyU128Set.
     let buf/bundledMod/depModsBuf bufNew bundledMod: u64:16.
     let buf/tup: u128Val b l/u8 l/l/u8 }/ctxNsBuf
         bufNew tup: u128Val b l/u8 l/l/u8 }: u64:8.
@@ -854,6 +845,19 @@ pub v/transitiveDepsRes/collectTransitiveDepMods rawClient/cli
             set /nsIdx add /nsIdx u64:1.
             if not listContainsU8Seq /loadedNs /nsKey
                 set /loadedNs appendUniqueU8Seq /loadedNs /nsKey.
+                if not /slIntLoaded
+                    immu tup: rawClient b l/l/u128Val l/dcVal }/slq
+                        queryStageLInternalSet /curCli.
+                    set /curCli field /slq u32:0.
+                    if not field /slq u32:1
+                        return
+                            structNew transitiveDepsRes:
+                                /curCli false l/bundledMod: }
+                                field /slq u32:3
+                                /callerLocalSet
+                            }.
+                    set /slIntSet field /slq u32:2.
+                    set /slIntLoaded true.
                 immu l/l/u8/nsSegs splitNsKey /nsKey.
                 immu loadNsCtxRes/lnr
                     loadNsModsCtxIds /curCli
@@ -903,6 +907,22 @@ pub v/transitiveDepsRes/collectTransitiveDepMods rawClient/cli
         if lt /dcIdx len /dcQueue
             immu u128Val/refU get /dcQueue /dcIdx.
             set /dcIdx add /dcIdx u64:1.
+            if
+                and
+                    not /slIntLoaded
+                    not u128SetContains /knownLocalSet /refU
+                immu tup: rawClient b l/l/u128Val l/dcVal }/slq
+                    queryStageLInternalSet /curCli.
+                set /curCli field /slq u32:0.
+                if not field /slq u32:1
+                    return
+                        structNew transitiveDepsRes:
+                            /curCli false l/bundledMod: }
+                            field /slq u32:3
+                            /callerLocalSet
+                        }.
+                set /slIntSet field /slq u32:2.
+                set /slIntLoaded true.
             immu tup: rawClient b l/dcVal b l/u8 l/bundledMod }/sr
                 resolveRefDcDep /curCli
                     /refU

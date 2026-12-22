@@ -33,19 +33,20 @@ use std/dctf:
 }.
 use std/dc:
     dcAddOp dcAssignSet dcBeginCodeBlock dcBeginEnumDecl
-    dcBeginFormatRepresentation dcBeginIdentifier dcBeginList
-    dcBeginLiteral dcBeginMatch dcBeginModule dcBeginNamedStructDecl
-    dcBeginNamedStructValue dcBeginNumber dcBeginPositionalStructDecl
-    dcBeginPositionalStructValue dcBeginRoutine dcBeginRoutineCall
-    dcBeginRoutineDecl dcBeginStagelList dcBeginStagerModule
-    dcBeginTestBlock dcBeginTestCase dcBeginTuple dcBeginTypeDef
-    dcBeginUseImport dcBitAndOp dcBitNotOp dcBitOrOp dcBitXorOp
-    dcBitcastOp dcBooleanFalse dcBooleanTrue dcBreakLoop dcByteLenOp
-    dcClzOp dcContinueLoop dcConvertOp dcCtzOp dcDcFromU128Op
-    dcDcsFromSOp dcDeclareBrandType dcDeclareConst dcDeclareLet
-    dcDeclarePub dcDivOp dcEm3ModuleName dcEm3ModulePath
-    dcEnclosingRoutine dcEndCodeBlock dcEndEnumDecl
-    dcEndFormatRepresentation dcEndList dcEndMatch dcEndModule
+    dcBeginFormatRepresentation dcBeginIdentifier dcBeginKvPair
+    dcBeginList dcBeginLiteral dcBeginMatch dcBeginModule
+    dcBeginNamedStructDecl dcBeginNamedStructValue dcBeginNumber
+    dcBeginPositionalStructDecl dcBeginPositionalStructValue
+    dcBeginRoutine dcBeginRoutineCall dcBeginRoutineDecl
+    dcBeginStagelList dcBeginStagerModule dcBeginTestBlock
+    dcBeginTestCase dcBeginTuple dcBeginTypeDef dcBeginUseImport
+    dcBitAndOp dcBitNotOp dcBitOrOp dcBitXorOp dcBitcastOp
+    dcBooleanFalse dcBooleanTrue dcBreakLoop dcByteLenOp dcClzOp
+    dcContinueLoop dcConvertOp dcCtzOp dcDcFromU128Op dcDcsFromSOp
+    dcDeclareBrandType dcDeclareConst dcDeclareLet dcDeclarePub
+    dcDivOp dcEm3ModuleName dcEm3ModulePath dcEnclosingRoutine
+    dcEndCodeBlock dcEndEnumDecl dcEndFormatRepresentation dcEndKvPair
+    dcEndList dcEndMatch dcEndModule
     dcEndNamedStructDecl dcEndNamedStructValue
     dcEndPositionalStructDecl dcEndPositionalStructValue dcEndRoutine
     dcEndRoutineCall dcEndRoutineDecl dcEndStagelList
@@ -730,7 +731,7 @@ v/u64/readStage1TopDecl l/dcVal/tokens u64/cur u32/sid b/isSlInternal
                     structNew fieldDecl:
                         b""
                         field /ftr u32:0
-                        tupNew: false dcZero }
+                        tupNew: false dcZero } }
                     }.
                 set /fcur field /ftr u32:1.
         bufPush /s1Structs
@@ -877,34 +878,48 @@ pub v/tup: parsedMod u64 }/parseStage1Module l/dcVal/tokens
         /cur
     }.
 
-: Reads `([identifier] | ([atom_dc] [identifier]?))` on a `Dc 2226`
-: named struct field (or `Dc 2232` enum variant) -> `(name, optDc,
-: nextPos)`.
+: Reads `([identifier] | [atom_dc] | [514:])` on a `Dc 2226` named
+: struct field (or `Dc 2232` enum variant) -> `(name, optDc, nextPos)`.
 v/tup: l/u8 tup: b dcVal } u64 }/readMemberIdentAndDc
         l/dcVal/tokens u64/pos
     immu u64/p skipComments /tokens /pos.
     if ge /p len /tokens } } fault.
-    if eq dcShortId get /tokens /p } } dcShortId /dcBeginIdentifier
+    immu u32/headSid dcShortId get /tokens /p.
+    if eq /headSid dcShortId /dcBeginIdentifier
         immu tup: l/u8 u64 }/nr mustReadIdent /tokens /p.
         return
             tupNew:
                 field /nr u32:0
-                tupNew: false dcZero }
+                tupNew: false dcZero } }
                 field /nr u32:1
             }.
+    if eq /headSid dcShortId /dcBeginKvPair
+        immu u64/pAtom skipComments /tokens add /p u64:1.
+        immu tup: b dcVal u64 }/ar readAtomDc /tokens /pAtom.
+        if not field /ar u32:0 } } fault.
+        immu tup: b dcVal }/od tupNew: true field /ar u32:1 } }.
+        immu u64/pSep skipComments /tokens field /ar u32:2.
+        if
+            or
+                ge /pSep len /tokens
+                ne
+                    dcShortId get /tokens /pSep
+                    dcShortId /dcListElementSeparator
+            fault.
+        immu tup: l/u8 u64 }/nr
+            mustReadIdent /tokens add /pSep u64:1.
+        immu u64/pEnd skipComments /tokens field /nr u32:1.
+        if
+            or
+                ge /pEnd len /tokens
+                ne
+                    dcShortId get /tokens /pEnd
+                    dcShortId /dcEndKvPair
+            fault.
+        return tupNew: field /nr u32:0 } /od add /pEnd u64:1 } }.
     immu tup: b dcVal u64 }/ar readAtomDc /tokens /p.
     if not field /ar u32:0 } } fault.
-    immu tup: b dcVal }/od tupNew: true field /ar u32:1 } }.
-    immu u64/p1 skipComments /tokens field /ar u32:2.
-    if
-        and
-            lt /p1 len /tokens
-            eq
-                dcShortId get /tokens /p1
-                dcShortId /dcBeginIdentifier
-        immu tup: l/u8 u64 }/nr mustReadIdent /tokens /p1.
-        return tupNew: field /nr u32:0 } /od field /nr u32:1 } }.
-    tupNew: b"" /od field /ar u32:2 }.
+    tupNew: b"" tupNew: true field /ar u32:1 } } field /ar u32:2 } }.
 
 : Parses one top-level declaration in a StageR 3 (`Dc 2221..2222`)
 : module.

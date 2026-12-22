@@ -640,7 +640,7 @@ pub const DC_DECLARE_BRAND_TYPE: DcChar = DcChar::from_short(2223);
 pub const DC_BEGIN_NAMED_STRUCT_DECL: DcChar = DcChar::from_short(2224);
 /// Terminates a named struct declaration begun by Dc 2224. (Dc 2225).
 pub const DC_END_NAMED_STRUCT_DECL: DcChar = DcChar::from_short(2225);
-/// Declares one named field of a Dc 2224 struct with its static field type, optional persistent System-block graph Dc identity, and optional local field identifier. (Dc 2226).
+/// Declares one named field of a Dc 2224 struct with its static field type and either its local field identifier, its persistent System-block graph Dc identity, or a Dc 514 (dc, identifier) pair. (Dc 2226).
 pub const DC_NAMED_STRUCT_FIELD_DECL: DcChar = DcChar::from_short(2226);
 /// Evaluates named field initializers in source order and constructs an instance of the referenced named struct. (Dc 2227).
 pub const DC_BEGIN_NAMED_STRUCT_VALUE: DcChar = DcChar::from_short(2227);
@@ -652,7 +652,7 @@ pub const DC_NAMED_STRUCT_FIELD_INIT: DcChar = DcChar::from_short(2229);
 pub const DC_BEGIN_ENUM_DECL: DcChar = DcChar::from_short(2230);
 /// Terminates an enum declaration begun by Dc 2230. (Dc 2231).
 pub const DC_END_ENUM_DECL: DcChar = DcChar::from_short(2231);
-/// Declares one variant of a Dc 2230 enum with an optional payload type (absent for unit variants), optional persistent System-block graph Dc identity, and optional local variant identifier. (Dc 2232).
+/// Declares one variant of a Dc 2230 enum with an optional payload type (absent for unit variants) and either its local variant identifier, its persistent System-block graph Dc identity, or a Dc 514 (dc, identifier) pair. (Dc 2232).
 pub const DC_ENUM_VARIANT_DECL: DcChar = DcChar::from_short(2232);
 /// Constructs a value of the referenced enum with the specified variant identifier or persistent System-block variant Dc and optional payload expression. (Dc 2233).
 pub const DC_ENUM_VARIANT_VALUE: DcChar = DcChar::from_short(2233);

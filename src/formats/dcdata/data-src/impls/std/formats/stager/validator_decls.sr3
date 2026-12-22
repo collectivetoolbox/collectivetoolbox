@@ -67,7 +67,7 @@ pub struct srRoutineCandEntry: s/name l/srResolvedCall/cands.
 
 : Top-level `dc` -> `srType` constant entry.
 : @dc l8590017495
-pub struct srDcValEntry: dc/dcId srType/ty b/stagelInternal.
+pub struct srDcValEntry: dc/dcId srType/ty b/isSlInternal.
 
 : Top-level `dc` -> `srRoutineSig` entry.
 : @dc l8590017496
@@ -236,7 +236,7 @@ v/lowerExprStep/lowerRoutineBodyExpr srExpr/expr
                     structNew srRoutineDecl:
                         isPub: false
                         pubDcSyntax: false
-                        stagelInternal: false
+                        isSlInternal: false
                         dcId: option/dc:none
                         returnType: field /ar returnType:
                         name: /anonName
@@ -913,15 +913,15 @@ pub v/vSymRegRes/seedRegFromExports srModuleSymReg/initReg
 : Returns `true` iff `sym` is marked `: @stagel-internal`.
 v/b/importedSymIsSlInternal srImportedSym/sym
     match /sym
-        case valSym srImportedVal/v: field /v stagelInternal:.
+        case valSym srImportedVal/v: field /v isSlInternal:.
         case routineSym srImportedRoutine/r:
-            field field /r sig: } stagelInternal:.
+            field field /r sig: } isSlInternal:.
         case posStructSym srPosStructDef/sd:
-            field /sd stagelInternal:.
-        case brandSym srBrandDef/bd: field /bd stagelInternal:.
+            field /sd isSlInternal:.
+        case brandSym srBrandDef/bd: field /bd isSlInternal:.
         case namedStructSym srNamedStructDef/nsd:
-            field /nsd stagelInternal:.
-        case enumSym srEnumDef/ed: field /ed stagelInternal:.
+            field /nsd isSlInternal:.
+        case enumSym srEnumDef/ed: field /ed isSlInternal:.
 
 : Validates that imported `ty` is legal in `reg`'s dialect and
 : `: @stagel-internal` rules.
@@ -988,7 +988,7 @@ v/vSymRegRes/regImportSymbol srModuleSymReg/reg srImportedSym/sym
                                 option/s:some field /v namespace:
                             originalName: field /v originalName:
                             ty: field /v ty:
-                            stagelInternal: field /v stagelInternal:
+                            isSlInternal: field /v isSlInternal:
                             dcId: field /v dcId:
                         }
                 }.
@@ -1292,8 +1292,8 @@ pub v/vSymRegRes/resolveUseItem srModuleSymReg/initReg s/targetNs
                                     namespace: /targetNs
                                     originalName: /name
                                     ty: field /ve ty:
-                                    stagelInternal:
-                                        field /ve stagelInternal:
+                                    isSlInternal:
+                                        field /ve isSlInternal:
                                     dcId: field /ve dcId:
                                 }.
                     set /found true.

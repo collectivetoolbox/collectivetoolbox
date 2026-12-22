@@ -440,10 +440,12 @@ v/b/sameRealNsStratum bundledMod/mi bundledMod/mj
             eq field /mj isStager: } field /mi isStager:
             u8ListEq field /mj nsKey: } field /mi nsKey:.
 
-: Appends declarations from `grpList` matching `wantZeroSynth` into
-: `items`, deduplicating by `subjId` against `seenIdsIn`.
-v/l/l/u128/appendCoalescedGroupPass l/bundledMod/mods l/u64/grpList
-        b/wantZeroSynth buf/graphDeclItem/items l/l/u128/seenIdsIn
+: Collects declarations from `grpList` matching `wantZeroSynth`,
+: deduplicating by `subjId` against `seenIdsIn`.
+v/tup: l/graphDeclItem l/l/u128 }/collectCoalescedGroupPass
+        l/bundledMod/mods l/u64/grpList b/wantZeroSynth
+        l/l/u128/seenIdsIn
+    let buf/graphDeclItem/out bufNew graphDeclItem: len /grpList.
     let l/l/u128/seenIds /seenIdsIn.
     foreach u64/gi: /grpList
         match get /mods /gi
@@ -455,8 +457,8 @@ v/l/l/u128/appendCoalescedGroupPass l/bundledMod/mods l/u64/grpList
                         immu u128/sid field /it subjId:.
                         if not u128SetContains /seenIds /sid
                             set /seenIds u128SetInsert /seenIds /sid.
-                            bufPush /items /it.
-    /seenIds.
+                            bufPush /out /it.
+    tupNew: bufFreeze /out } /seenIds }.
 
 : Coalesces `depMods` entries sharing `(isRealNs == true, isStager,
 : nsKey)` (remapping `$graph_ctx_l<ctxId>` to explicit `use` namespace
@@ -527,26 +529,24 @@ v/l/bundledMod/coalesceSameNsDepMods l/bundledMod/rawMods
                     if le len /grpList } u64:1
                         bufPush /out /mi.
                     else
-                        let buf/graphDeclItem/items
-                            bufNew graphDeclItem: len /grpList.
-                        immu l/l/u128/seen1
-                            appendCoalescedGroupPass /mods
+                        immu tup: l/graphDeclItem l/l/u128 }/p1
+                            collectCoalescedGroupPass /mods
                                 /grpList
                                 true
-                                /items
                                 emptyU128Set.
-                        immu l/l/u128/_seen2
-                            appendCoalescedGroupPass /mods
+                        immu tup: l/graphDeclItem l/l/u128 }/p2
+                            collectCoalescedGroupPass /mods
                                 /grpList
                                 false
-                                /items
-                                /seen1.
+                                field /p1 u32:1.
                         bufPush /out
                             buildNsStratumBundledMod
                                 field /mi nsKey:
                                 field /mi nsSegs:
                                 field /mi isStager:
-                                bufFreeze /items.
+                                concat
+                                    field /p1 u32:0
+                                    field /p2 u32:0.
         set /i wrapAdd /i u64:1.
     bufFreeze /out.
 
@@ -556,21 +556,9 @@ v/l/bundledMod/coalesceSameNsDepMods l/bundledMod/rawMods
 : @dc l8590005230
 v/tup: loadNsRes l/l/u128 }/collectTransitiveDepMods capClient/cli
         l/bundledMod/callerMods b/allowStager
-    immu tup: capClient b l/l/u128 l/dc }/slq
-        queryStageLInternalSet /cli.
-    let capClient/curCli field /slq u32:0.
-    if not field /slq u32:1
-        return
-            tupNew:
-                structNew loadNsRes:
-                    cli: /curCli
-                    ok: false
-                    mods: l/bundledMod: }
-                    errTokens: field /slq u32:3
-                }
-                emptyU128Set
-            }.
-    immu l/l/u128/slIntSet field /slq u32:2.
+    let capClient/curCli /cli.
+    let b/slIntLoaded false.
+    let l/l/u128/slIntSet emptyU128Set.
     let buf/bundledMod/depModsBuf bufNew bundledMod: u64:16.
     let buf/ctxNsEntry/ctxNsBuf bufNew ctxNsEntry: u64:8.
     let l/l/u8/loadedNs l/l/u8: }.
@@ -612,6 +600,23 @@ v/tup: loadNsRes l/l/u128 }/collectTransitiveDepMods capClient/cli
             set /nsIdx wrapAdd /nsIdx u64:1.
             if listContainsU8Seq /loadedNs /nsKey } continue.
             set /loadedNs appendUniqueU8Seq /loadedNs /nsKey.
+            if not /slIntLoaded
+                immu tup: capClient b l/l/u128 l/dc }/slq
+                    queryStageLInternalSet /curCli.
+                set /curCli field /slq u32:0.
+                if not field /slq u32:1
+                    return
+                        tupNew:
+                            structNew loadNsRes:
+                                cli: /curCli
+                                ok: false
+                                mods: l/bundledMod: }
+                                errTokens: field /slq u32:3
+                            }
+                            /callerLocalSet
+                        }.
+                set /slIntSet field /slq u32:2.
+                set /slIntLoaded true.
             immu l/l/u8/nsSegs splitNsKey /nsKey.
             immu tup: loadNsRes l/u128 }/lnrPair
                 loadNamespaceModulesWithCtxIds /curCli
@@ -665,6 +670,26 @@ v/tup: loadNsRes l/l/u128 }/collectTransitiveDepMods capClient/cli
                     case some u128/v: /v.
                     case none: u128:0.
             set /dcIdx wrapAdd /dcIdx u64:1.
+            if
+                and
+                    not /slIntLoaded
+                    not u128SetContains /knownLocalSet /refU
+                immu tup: capClient b l/l/u128 l/dc }/slq
+                    queryStageLInternalSet /curCli.
+                set /curCli field /slq u32:0.
+                if not field /slq u32:1
+                    return
+                        tupNew:
+                            structNew loadNsRes:
+                                cli: /curCli
+                                ok: false
+                                mods: l/bundledMod: }
+                                errTokens: field /slq u32:3
+                            }
+                            /callerLocalSet
+                        }.
+                set /slIntSet field /slq u32:2.
+                set /slIntLoaded true.
             immu tup: capClient b l/dc b l/u8 l/bundledMod }/sr
                 resolveRefDcDep /curCli
                     /refU

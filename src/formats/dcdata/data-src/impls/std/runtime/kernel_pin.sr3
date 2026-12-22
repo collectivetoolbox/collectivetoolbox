@@ -625,6 +625,7 @@ pub v/tup: b l/dc }/validateSemanticLimitsTokens l/dc/tokens
                         b"Unrecognized clause in Dc 1968..1969 limits"
                 }.
         immu u32/slot wrapSub /sid /minSid.
+        : Reason for fallback: slot is range-checked to 0..=16 (< 32) above.
         immu u32/bit unwrapOr shl u32:1 /slot } u32:0.
         if ne bitAnd /seenMask /bit } u32:0
             return

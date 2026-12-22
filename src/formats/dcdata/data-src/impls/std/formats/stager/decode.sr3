@@ -26,15 +26,16 @@ ns std/formats/stager/decode.
 use std/dctf: dcShortId }.
 use std/dc:
     dcAssignSet dcBeginCodeBlock dcBeginEnumDecl dcBeginIdentifier
-    dcBeginLiteral dcBeginMatch dcBeginModule dcBeginNamedStructDecl
-    dcBeginNamedStructValue dcBeginNumber dcBeginPositionalStructDecl
-    dcBeginPositionalStructValue dcBeginRoutine dcBeginRoutineCall
-    dcBeginRoutineDecl dcBeginStagelList dcBeginStagerModule
-    dcBeginTestBlock dcBeginTestCase dcBeginTuple dcBeginTypeDef
-    dcBeginUseImport dcBitcastOp dcBooleanFalse dcBooleanTrue
-    dcBreakLoop dcContinueLoop dcConvertOp dcDeclareBrandType
-    dcDeclareConst dcDeclareLet dcDeclarePub dcEndCodeBlock
-    dcEndEnumDecl dcEndLiteral dcEndMatch dcEndModule
+    dcBeginKvPair dcBeginLiteral dcBeginMatch dcBeginModule
+    dcBeginNamedStructDecl dcBeginNamedStructValue dcBeginNumber
+    dcBeginPositionalStructDecl dcBeginPositionalStructValue
+    dcBeginRoutine dcBeginRoutineCall dcBeginRoutineDecl
+    dcBeginStagelList dcBeginStagerModule dcBeginTestBlock
+    dcBeginTestCase dcBeginTuple dcBeginTypeDef dcBeginUseImport
+    dcBitcastOp dcBooleanFalse dcBooleanTrue dcBreakLoop
+    dcContinueLoop dcConvertOp dcDeclareBrandType dcDeclareConst
+    dcDeclareLet dcDeclarePub dcEndCodeBlock dcEndEnumDecl
+    dcEndKvPair dcEndLiteral dcEndMatch dcEndModule
     dcEndNamedStructDecl dcEndNamedStructValue
     dcEndPositionalStructDecl dcEndPositionalStructValue dcEndRoutine
     dcEndRoutineCall dcEndRoutineDecl dcEndStagelList
@@ -332,7 +333,7 @@ pub v/result/routineStep/readSrRoutine l/dc/tokens u64/pos u64/line
                         isPubDcSyntax
                             field /pbs val:
                             field /ods val:
-                    stagelInternal: false
+                    isSlInternal: false
                     dcId: field /ods val:
                     returnType: field /rts val:
                     name: field /ns val:
@@ -1364,7 +1365,7 @@ pub v/result/topDeclStep/readSrTopDecl l/dc/tokens u64/pos u64/line
                                 pubDcSyntax:
                                     isPubDcSyntax /isPub
                                         field /ods val:
-                                stagelInternal: /slInt
+                                isSlInternal: /slInt
                                 dcId: field /ods val:
                                 ty: field /ts val:
                                 name: field /ns val:
@@ -1408,7 +1409,7 @@ pub v/result/topDeclStep/readSrTopDecl l/dc/tokens u64/pos u64/line
                                     isPubDcSyntax
                                         field /pbs val:
                                         field /ods val:
-                                stagelInternal: /slInt
+                                isSlInternal: /slInt
                                 dcId: field /ods val:
                                 name: field /ns val:
                                 fields: /flist
@@ -1427,7 +1428,7 @@ pub v/result/topDeclStep/readSrTopDecl l/dc/tokens u64/pos u64/line
                     val:
                         srTopDecl:routine
                             with field /rs val:
-                                stagelInternal:
+                                isSlInternal:
                                 /slInt
                     nextPos: field /rs nextPos:
                 }.
@@ -1448,7 +1449,7 @@ pub v/result/topDeclStep/readSrTopDecl l/dc/tokens u64/pos u64/line
                                     isPubDcSyntax
                                         field /pbs val:
                                         field /ods val:
-                                stagelInternal: /slInt
+                                isSlInternal: /slInt
                                 isOpaque: field /obs val:
                                 dcId: field /ods val:
                                 innerTy: field /ts val:
@@ -1493,17 +1494,27 @@ pub v/result/topDeclStep/readSrTopDecl l/dc/tokens u64/pos u64/line
                     immu strStep/fns readIdentS? /tokens /afterF.
                     set /fnm field /fns val:.
                     set /afterF field /fns nextPos:.
+                elif
+                    eq
+                        shortSidAt /tokens /afterF
+                        dcShortId /dcBeginKvPair
+                    immu dcStep/fds
+                        readAtomDc? /tokens wrapAdd /afterF u64:1.
+                    set /fdc option/dc:some field /fds val:.
+                    immu u64/afterSep
+                        expectShortSid? /tokens
+                            field /fds nextPos:
+                            dcShortId /dcListElementSeparator.
+                    immu strStep/fns readIdentS? /tokens /afterSep.
+                    set /fnm field /fns val:.
+                    set /afterF
+                        expectShortSid? /tokens
+                            field /fns nextPos:
+                            dcShortId /dcEndKvPair.
                 else
                     immu dcStep/fds readAtomDc? /tokens /afterF.
                     set /fdc option/dc:some field /fds val:.
                     set /afterF field /fds nextPos:.
-                    if
-                        eq
-                            shortSidAt /tokens /afterF
-                            dcShortId /dcBeginIdentifier
-                        immu strStep/fns readIdentS? /tokens /afterF.
-                        set /fnm field /fns val:.
-                        set /afterF field /fns nextPos:.
                 bufPush /fields
                     structNew srFieldDecl:
                         ty: field /fts val:
@@ -1527,7 +1538,7 @@ pub v/result/topDeclStep/readSrTopDecl l/dc/tokens u64/pos u64/line
                                     isPubDcSyntax
                                         field /pbs val:
                                         field /ods val:
-                                stagelInternal: /slInt
+                                isSlInternal: /slInt
                                 dcId: field /ods val:
                                 name: field /ns val:
                                 fields: /flist
@@ -1569,17 +1580,27 @@ pub v/result/topDeclStep/readSrTopDecl l/dc/tokens u64/pos u64/line
                     immu strStep/vns readIdentS? /tokens /afterV.
                     set /vnm field /vns val:.
                     set /afterV field /vns nextPos:.
+                elif
+                    eq
+                        shortSidAt /tokens /afterV
+                        dcShortId /dcBeginKvPair
+                    immu dcStep/vds
+                        readAtomDc? /tokens wrapAdd /afterV u64:1.
+                    set /vdc option/dc:some field /vds val:.
+                    immu u64/afterSep
+                        expectShortSid? /tokens
+                            field /vds nextPos:
+                            dcShortId /dcListElementSeparator.
+                    immu strStep/vns readIdentS? /tokens /afterSep.
+                    set /vnm field /vns val:.
+                    set /afterV
+                        expectShortSid? /tokens
+                            field /vns nextPos:
+                            dcShortId /dcEndKvPair.
                 else
                     immu dcStep/vds readAtomDc? /tokens /afterV.
                     set /vdc option/dc:some field /vds val:.
                     set /afterV field /vds nextPos:.
-                    if
-                        eq
-                            shortSidAt /tokens /afterV
-                            dcShortId /dcBeginIdentifier
-                        immu strStep/vns readIdentS? /tokens /afterV.
-                        set /vnm field /vns val:.
-                        set /afterV field /vns nextPos:.
                 bufPush /vars
                     structNew srEnumVarDecl:
                         name: /vnm
@@ -1602,7 +1623,7 @@ pub v/result/topDeclStep/readSrTopDecl l/dc/tokens u64/pos u64/line
                                     isPubDcSyntax
                                         field /pbs val:
                                         field /ods val:
-                                stagelInternal: /slInt
+                                isSlInternal: /slInt
                                 dcId: field /ods val:
                                 name: field /ns val:
                                 variants: bufFreeze /vars

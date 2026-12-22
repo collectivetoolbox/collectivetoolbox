@@ -200,7 +200,7 @@ pub struct srAnonRoutine:
 pub struct srRoutineDecl:
     b/isPub.
     b/pubDcSyntax.
-    b/stagelInternal.
+    b/isSlInternal.
     option/dc/dcId.
     srType/returnType.
     s/name.
@@ -217,7 +217,7 @@ pub struct srRoutineDecl:
 pub struct srPosStructDecl:
     b/isPub.
     b/pubDcSyntax.
-    b/stagelInternal.
+    b/isSlInternal.
     option/dc/dcId.
     s/name.
     l/srType/fields.
@@ -230,7 +230,7 @@ pub struct srPosStructDecl:
 pub struct srNamedStructDecl:
     b/isPub.
     b/pubDcSyntax.
-    b/stagelInternal.
+    b/isSlInternal.
     option/dc/dcId.
     s/name.
     l/srFieldDecl/fields.
@@ -243,7 +243,7 @@ pub struct srNamedStructDecl:
 pub struct srBrandDecl:
     b/isPub.
     b/pubDcSyntax.
-    b/stagelInternal.
+    b/isSlInternal.
     b/isOpaque.
     option/dc/dcId.
     srType/innerTy.
@@ -256,7 +256,7 @@ pub struct srBrandDecl:
 pub struct srEnumDecl:
     b/isPub.
     b/pubDcSyntax.
-    b/stagelInternal.
+    b/isSlInternal.
     option/dc/dcId.
     s/name.
     l/srEnumVarDecl/variants.
@@ -270,7 +270,7 @@ pub struct srEnumDecl:
 pub struct srTopValueDecl:
     b/isPub.
     b/pubDcSyntax.
-    b/stagelInternal.
+    b/isSlInternal.
     option/dc/dcId.
     srType/ty.
     s/name.

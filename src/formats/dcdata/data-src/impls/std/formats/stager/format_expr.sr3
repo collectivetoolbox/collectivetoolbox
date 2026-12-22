@@ -253,7 +253,7 @@ pub v/result/s/appendRoutine s/out srRoutineDecl/r u64/indent
                 field /r commentsBefore:
                 field /r isPub:
                 field /r pubDcSyntax:
-                field /r stagelInternal:
+                field /r isSlInternal:
                 field /r dcId:
                 /privKw.
     immu s/retStr formatSrType field /r returnType:.

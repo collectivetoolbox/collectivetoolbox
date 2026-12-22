@@ -473,14 +473,14 @@ pub v/result/l/dc/classTokensForTopDecl srTopDecl/decl
 : Formats leading comments `cs` into `option/s` for `Dc 573`
 : (`Description`).
 pub v/option/s/commentsToDocDesc l/srComment/cs b/pubDcSyntax
-    if or /pubDcSyntax eq len /cs } u64:0 } return option/s:none.
+    if or /pubDcSyntax eq len /cs } u64:0 } } return option/s:none.
     let buf/s/cbuf bufNew s: len /cs.
     foreach srComment/c: /cs
         bufPush /cbuf field /c text:.
     option/s:some implode "/n" bufFreeze /cbuf.
 
 : Strips external graph-statement metadata (`commentsBefore`,
-: `stagelInternal`, `pubDcSyntax`, `dcId`, string `name`, and
+: `isSlInternal`, `pubDcSyntax`, `dcId`, string `name`, and
 : Dc-assigned member identifiers/comments) from a non-routine
 : `srTopDecl` before `Dc 611` value-node encoding.
 pub v/srTopDecl/stripNonRoutineTopDeclMeta srTopDecl/item
@@ -492,7 +492,7 @@ pub v/srTopDecl/stripNonRoutineTopDeclMeta srTopDecl/item
                         with
                             with
                                 with /v commentsBefore: l/srComment: }
-                                stagelInternal:
+                                isSlInternal:
                                 false
                             pubDcSyntax:
                             false
@@ -507,7 +507,7 @@ pub v/srTopDecl/stripNonRoutineTopDeclMeta srTopDecl/item
                         with
                             with
                                 with /s commentsBefore: l/srComment: }
-                                stagelInternal:
+                                isSlInternal:
                                 false
                             pubDcSyntax:
                             false
@@ -522,7 +522,7 @@ pub v/srTopDecl/stripNonRoutineTopDeclMeta srTopDecl/item
                         with
                             with
                                 with /b commentsBefore: l/srComment: }
-                                stagelInternal:
+                                isSlInternal:
                                 false
                             pubDcSyntax:
                             false
@@ -535,7 +535,7 @@ pub v/srTopDecl/stripNonRoutineTopDeclMeta srTopDecl/item
                 bufNew srFieldDecl: len field /s fields:.
             foreach srFieldDecl/fd: field /s fields:
                 immu s/strippedName
-                    if isSome field /fd dcId: } "" field /fd name:.
+                    if isSome field /fd dcId: } } "" field /fd name:.
                 bufPush /fbuf
                     with
                         with /fd commentsBefore: l/srComment: }
@@ -549,7 +549,7 @@ pub v/srTopDecl/stripNonRoutineTopDeclMeta srTopDecl/item
                                 with
                                     with /s commentsBefore:
                                         l/srComment: }
-                                    stagelInternal:
+                                    isSlInternal:
                                     false
                                 pubDcSyntax:
                                 false
@@ -564,7 +564,7 @@ pub v/srTopDecl/stripNonRoutineTopDeclMeta srTopDecl/item
                 bufNew srEnumVarDecl: len field /e variants:.
             foreach srEnumVarDecl/vd: field /e variants:
                 immu s/strippedName
-                    if isSome field /vd dcId: } "" field /vd name:.
+                    if isSome field /vd dcId: } } "" field /vd name:.
                 bufPush /vbuf
                     with
                         with /vd commentsBefore: l/srComment: }
@@ -578,7 +578,7 @@ pub v/srTopDecl/stripNonRoutineTopDeclMeta srTopDecl/item
                                 with
                                     with /e commentsBefore:
                                         l/srComment: }
-                                    stagelInternal:
+                                    isSlInternal:
                                     false
                                 pubDcSyntax:
                                 false
@@ -591,10 +591,10 @@ pub v/srTopDecl/stripNonRoutineTopDeclMeta srTopDecl/item
         else /item.
 
 : Rehydrates external graph metadata (`commentsBefore`,
-: `stagelInternal`, `pubDcSyntax`, `dcId`, `name`, and member names/
+: `isSlInternal`, `pubDcSyntax`, `dcId`, `name`, and member names/
 : comments from `origItem`) onto a decoded non-routine `srTopDecl`.
 pub v/srTopDecl/rehydrateNonRoutineTopDeclMeta srTopDecl/item
-        srTopDecl/origItem l/srComment/comments b/stagelInternal
+        srTopDecl/origItem l/srComment/comments b/isSlInternal
         b/pubDcSyntax option/dc/dcId s/name
     match /item
         case topValue srTopValueDecl/v:
@@ -604,8 +604,8 @@ pub v/srTopDecl/rehydrateNonRoutineTopDeclMeta srTopDecl/item
                         with
                             with
                                 with /v commentsBefore: /comments
-                                stagelInternal:
-                                /stagelInternal
+                                isSlInternal:
+                                /isSlInternal
                             pubDcSyntax:
                             /pubDcSyntax
                         dcId:
@@ -619,8 +619,8 @@ pub v/srTopDecl/rehydrateNonRoutineTopDeclMeta srTopDecl/item
                         with
                             with
                                 with /s commentsBefore: /comments
-                                stagelInternal:
-                                /stagelInternal
+                                isSlInternal:
+                                /isSlInternal
                             pubDcSyntax:
                             /pubDcSyntax
                         dcId:
@@ -634,8 +634,8 @@ pub v/srTopDecl/rehydrateNonRoutineTopDeclMeta srTopDecl/item
                         with
                             with
                                 with /b commentsBefore: /comments
-                                stagelInternal:
-                                /stagelInternal
+                                isSlInternal:
+                                /isSlInternal
                             pubDcSyntax:
                             /pubDcSyntax
                         dcId:
@@ -673,8 +673,8 @@ pub v/srTopDecl/rehydrateNonRoutineTopDeclMeta srTopDecl/item
                             with
                                 with
                                     with /s commentsBefore: /comments
-                                    stagelInternal:
-                                    /stagelInternal
+                                    isSlInternal:
+                                    /isSlInternal
                                 pubDcSyntax:
                                 /pubDcSyntax
                             dcId:
@@ -714,8 +714,8 @@ pub v/srTopDecl/rehydrateNonRoutineTopDeclMeta srTopDecl/item
                             with
                                 with
                                     with /e commentsBefore: /comments
-                                    stagelInternal:
-                                    /stagelInternal
+                                    isSlInternal:
+                                    /isSlInternal
                                 pubDcSyntax:
                                 /pubDcSyntax
                             dcId:
@@ -754,7 +754,7 @@ v/tup: s b }/stripTrailingCr s/rawLine
             eq get /cs wrapSub /n u64:1 } } option/dc:some dc:ud
         match slice /cs u64:0 wrapSub /n u64:1
             case some l/dc/pre:
-                return tupNew: sFromDcs conv dcs: /pre } true }.
+                return tupNew: sFromDcs conv dcs: /pre } } true }.
             case none: nop.
     tupNew: /rawLine false }.
 
@@ -762,7 +762,7 @@ v/tup: s b }/stripTrailingCr s/rawLine
 v/s/leadingSpacesOf s/line
     immu l/dc/cs conv l/dc: dcsFromS /line.
     let u64/i u64:0.
-    while and lt /i len /cs } eq get /cs /i } option/dc:some dc:u20
+    while and lt /i len /cs } } eq get /cs /i } option/dc:some dc:u20
         set /i wrapAdd /i u64:1.
     match slice /cs u64:0 /i
         case some l/dc/sp: sFromDcs conv dcs: /sp.
@@ -785,7 +785,7 @@ v/b/precedingCommentsHaveDc l/s/lines u64/idx
             match slice /ccs len /ics } len /ccs
                 case some l/dc/rest: sFromDcs conv dcs: /rest.
                 case none: "".
-        if not sStartsWith /trimmed ":" } return false.
+        if not sStartsWith /trimmed ":" } } return false.
         if sStartsWith /trimmed ": @@dc " } return true.
     false.
 
@@ -976,7 +976,7 @@ pub v/tup: b s s }/applyLineDcInsertions s/original
                 bufPush /out /rawLine.
         if lt wrapAdd /idx u64:1 } /nLines } bufPush /out "/n".
         set /idx wrapAdd /idx u64:1.
-    tupNew: true implode "" bufFreeze /out } "" }.
+    tupNew: true implode "" bufFreeze /out } } "" }.
 
 : Local constant `(ty, name)` -> `dc` entry.
 : @dc l8590017481

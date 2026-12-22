@@ -229,7 +229,7 @@ pub v/tup: b l/u8 }/bridgeFormatRoutineDecompDcTokens l/u8/dctfBytes
                 commentsBefore: l/srComment: }
                 isPub: /isPub
                 pubDcSyntax: /pubDcSyntax
-                stagelInternal: false
+                isSlInternal: false
                 dcId: /dcOpt
                 returnType: field /ar returnType:
                 name: /name
@@ -625,7 +625,7 @@ pub v/tup: b l/l/l/u8 l/u8 }/bridgeCompileArtifacts
                             u8:0.
                 immu u8/f5
                     bitOr /f4
-                        if field /a stagelInternal: } u8:32 u8:0.
+                        if field /a isSlInternal: } u8:32 u8:0.
                 immu u8/flags
                     bitOr /f5
                         if field /a isTypeMember: } u8:64 u8:0.

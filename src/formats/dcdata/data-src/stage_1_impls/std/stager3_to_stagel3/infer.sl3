@@ -236,7 +236,7 @@ v/l/modScope/buildModuleScopesIndexed l/parsedMod/mods
                         fault.
                     bufPush /filt /ae.
                 elif eq /ak u8:5
-                    immu routineInfo/ari
+                    immu routDef/ari
                         get field /fullEnv u32:8 } /ad.
                     if not field /ari u32:8
                         bufPush /filt /ae.

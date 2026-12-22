@@ -606,14 +606,21 @@ impl GraphTokenDecoder<'_> {
     fn read_member_ident_and_dc(&mut self) -> Result<(String, Option<u128>)> {
         if self.peek_fills(DcRole::BeginIdentifier) {
             Ok((self.read_ident()?, None))
+        } else if self.consume_if(DcRole::BeginKvPair) {
+            let fgid = self.read_atom_dc_u128()?;
+            self.expect_role(
+                DcRole::ListElementSeparator,
+                "Expected Dc 312 ListElementSeparator in Dc 514 member pair",
+            )?;
+            let fname = self.read_ident()?;
+            self.expect_role(
+                DcRole::EndKvPair,
+                "Expected Dc 515 EndKvPair closing Dc 514 member pair",
+            )?;
+            Ok((fname, Some(fgid)))
         } else {
             let fgid = self.read_atom_dc_u128()?;
-            let fname = if self.peek_fills(DcRole::BeginIdentifier) {
-                self.read_ident()?
-            } else {
-                String::new()
-            };
-            Ok((fname, Some(fgid)))
+            Ok((String::new(), Some(fgid)))
         }
     }
 

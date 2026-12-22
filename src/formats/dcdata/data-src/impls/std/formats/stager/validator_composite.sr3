@@ -211,7 +211,7 @@ pub v/vExprCheckRes/checkCallExpr srModValState/initVst
                         and
                             field /reg forbidSlInternal:
                             or
-                                field /rsig stagelInternal:
+                                field /rsig isSlInternal:
                                 field /rsig mayFault:
                         return
                             vExprCheckRes:err
@@ -502,340 +502,319 @@ pub v/option/vExprCheckRes/tryCheckCompositeExpr srModValState/initVst
         /argOks.
 
 : Validates StageR 3 `ekNamedStructNew` and `ekEnumVariant`
+: Validates `ekNamedStructNew` (`structNew`) and `ekEnumVariant`
 : constructors.
 : @dc l8590018139
 v/option/vExprCheckRes/tryCheckNamedStructOrEnumExpr
         srModValState/initVst srFlowState/initFlow srBodyCtx/initCtx
         srExpr/expr l/srExprCheckOk/argOks
     immu u8/k field /expr kind:.
+    if eq /k /ekNamedStructNew
+        return
+            option/vExprCheckRes:some
+                checkNamedStructNewExpr /initVst
+                    /initFlow
+                    /initCtx
+                    /expr
+                    /argOks.
+    if eq /k /ekEnumVariant
+        return
+            option/vExprCheckRes:some
+                checkEnumVariantCtorExpr /initVst
+                    /initFlow
+                    /initCtx
+                    /expr
+                    /argOks.
+    option/vExprCheckRes:none.
+
+: Validates an `ekNamedStructNew` (`structNew`) expression.
+v/vExprCheckRes/checkNamedStructNewExpr srModValState/initVst
+        srFlowState/initFlow srBodyCtx/initCtx srExpr/expr
+        l/srExprCheckOk/argOks
     immu srSpan/sp field /expr span:.
     immu srModuleSymReg/reg field /initVst reg:.
-    immu b/isSr field /reg isStageR:.
-    if eq /k /ekNamedStructNew
-        if not /isSr
-            return
-                option/vExprCheckRes:some
+    if not field /reg isStageR:
+        return
+            vExprCheckRes:err
+                "StageR 'structNew' forbidden in StageL".
+    immu srNamedStructDef/nsd
+        match resolveNamedStructTarget /reg field /expr sym:
+            case some srNamedStructDef/d0: /d0.
+            case none:
+                return
                     vExprCheckRes:err
-                        "StageR 'structNew' forbidden in StageL".
-        immu srNamedStructDef/nsd
-            match resolveNamedStructTarget /reg field /expr sym:
-                case some srNamedStructDef/d0: /d0.
+                        cat
+                            concat
+                                "Unknown or opaque struct"
+                                " in 'structNew' at "
+                            formatSpan /sp.
+    let srModValState/vst /initVst.
+    let srFlowState/flow /initFlow.
+    let srBodyCtx/ctx /initCtx.
+    let l/u64/seenIdxs l/u64: }.
+    let buf/srResolvedFieldSite/fSites
+        bufNew srResolvedFieldSite: len field /expr fields:.
+    let u64/fiIdx u64:0.
+    foreach srFieldInit/fi: field /expr fields:
+        immu s/fn field /fi name:.
+        immu option/dc/fdcOpt field /fi fieldDc:.
+        immu s/fDisp formatFieldTarget /fn /fdcOpt.
+        let option/u64/matchedIdx option/u64:none.
+        let option/srNamedFieldDef/matchedDef
+            option/srNamedFieldDef:none.
+        let u64/nfi u64:0.
+        foreach srNamedFieldDef/nf: field /nsd fields:
+            immu b/isMatch
+                match /fdcOpt
+                    case some dc/td:
+                        eq field /nf dcId: } option/dc:some /td.
+                    case none:
+                        and ne /fn "" } eq field /nf name: } /fn.
+            if /isMatch
+                set /matchedIdx option/u64:some /nfi.
+                set /matchedDef option/srNamedFieldDef:some /nf.
+            set /nfi wrapAdd /nfi u64:1.
+        immu u64/nfIdx
+            match /matchedIdx
+                case some u64/idx: /idx.
                 case none:
                     return
-                        option/vExprCheckRes:some
-                            vExprCheckRes:err
-                                cat
-                                    concat
-                                        "Unknown or opaqu"
-                                        concat
-                                            "e struct in 'str"
-                                            "uctNew' at "
-                                    formatSpan /sp.
-        let srModValState/vst /initVst.
-        let srFlowState/flow /initFlow.
-        let srBodyCtx/ctx /initCtx.
-        let l/u64/seenIdxs l/u64: }.
-        let buf/srResolvedFieldSite/fSites
-            bufNew srResolvedFieldSite: len field /expr fields:.
-        let u64/fiIdx u64:0.
-        foreach srFieldInit/fi: field /expr fields:
-            immu s/fn field /fi name:.
-            immu option/dc/fdcOpt field /fi fieldDc:.
-            immu s/fDisp formatFieldTarget /fn /fdcOpt.
-            let option/u64/matchedIdx option/u64:none.
-            let option/srNamedFieldDef/matchedDef
-                option/srNamedFieldDef:none.
-            let u64/nfi u64:0.
-            foreach srNamedFieldDef/nf: field /nsd fields:
-                immu b/isMatch
-                    match /fdcOpt
-                        case some dc/td:
-                            eq field /nf dcId: } option/dc:some /td.
-                        case none:
-                            and ne /fn "" } eq field /nf name: } /fn.
-                if /isMatch
-                    set /matchedIdx option/u64:some /nfi.
-                    set /matchedDef option/srNamedFieldDef:some /nf.
-                set /nfi wrapAdd /nfi u64:1.
-            immu u64/nfIdx
-                match /matchedIdx
-                    case some u64/idx: /idx.
-                    case none:
-                        return
-                            option/vExprCheckRes:some
-                                vExprCheckRes:err
-                                    cat
-                                        "Unknown field '"
-                                        /fDisp
-                                        "' in 'structNew' at "
-                                        formatSpan field /fi span:.
-            if u64ListContains /seenIdxs /nfIdx
-                return
-                    option/vExprCheckRes:some
                         vExprCheckRes:err
                             cat
-                                "Duplicate field '"
+                                "Unknown field '"
                                 /fDisp
                                 "' in 'structNew' at "
                                 formatSpan field /fi span:.
-            set /seenIdxs u64ListAddUnique /seenIdxs /nfIdx.
-            immu srNamedFieldDef/nfDef
-                match /matchedDef
-                    case some srNamedFieldDef/d: /d.
-                    case none:
-                        return
-                            option/vExprCheckRes:some
-                                vExprCheckRes:err "Missing nfDef".
-            immu srType/expectedF field /nfDef ty:.
-            match field /nfDef dcId:
-                case some dc/fdc:
-                    bufPush /fSites
-                        structNew srResolvedFieldSite:
-                            span: field /fi span:
-                            dcId: /fdc
-                        }.
-                case none: nop.
-            match get /argOks /fiIdx
-                case none:
-                    return
-                        option/vExprCheckRes:some
-                            vExprCheckRes:err "No fOk".
-                case some srExprCheckOk/fok:
-                    set /fiIdx wrapAdd /fiIdx u64:1.
-                    if typeIsOrContainsBuf field /fok ty:
-                        return
-                            option/vExprCheckRes:some
-                                vExprCheckRes:err
-                                    cat
-                                        concat
-                                            "Linear 'buf//T' "
-                                            concat
-                                                "cannot be stored"
-                                                " in struct at "
-                                        formatSpan field /fi span:.
-                    if not typesCompatible field /fok ty: } /expectedF
-                        return
-                            option/vExprCheckRes:some
-                                vExprCheckRes:err
-                                    cat
-                                        "Field '"
-                                        /fDisp
-                                        concat
-                                            "' type mismatch "
-                                            concat
-                                                "in 'structNew' a"
-                                                "t "
-                                        formatSpan field /fi span:.
-                    set /vst field /fok vst:.
-                    set /flow field /fok flow:.
-                    set /ctx field /fok ctx:.
-        if ne len /seenIdxs } len field /nsd fields:
+        if u64ListContains /seenIdxs /nfIdx
             return
-                option/vExprCheckRes:some
+                vExprCheckRes:err
+                    cat
+                        "Duplicate field '"
+                        /fDisp
+                        "' in 'structNew' at "
+                        formatSpan field /fi span:.
+        set /seenIdxs u64ListAddUnique /seenIdxs /nfIdx.
+        immu srNamedFieldDef/nfDef
+            match /matchedDef
+                case some srNamedFieldDef/d: /d.
+                case none:
+                    return vExprCheckRes:err "Missing nfDef".
+        immu srType/expectedF field /nfDef ty:.
+        match field /nfDef dcId:
+            case some dc/fdc:
+                bufPush /fSites
+                    structNew srResolvedFieldSite:
+                        span: field /fi span:
+                        dcId: /fdc
+                    }.
+            case none: nop.
+        match get /argOks /fiIdx
+            case none: return vExprCheckRes:err "No fOk".
+            case some srExprCheckOk/fok:
+                set /fiIdx wrapAdd /fiIdx u64:1.
+                if typeIsOrContainsBuf field /fok ty:
+                    return
+                        vExprCheckRes:err
+                            cat
+                                concat
+                                    "Linear 'buf//T' cannot b"
+                                    "e stored in struct at "
+                                formatSpan field /fi span:.
+                if not typesCompatible field /fok ty: } /expectedF
+                    return
+                        vExprCheckRes:err
+                            cat
+                                "Field '"
+                                /fDisp
+                                concat
+                                    "' type mismatch in 'stru"
+                                    "ctNew' at "
+                                formatSpan field /fi span:.
+                set /vst field /fok vst:.
+                set /flow field /fok flow:.
+                set /ctx field /fok ctx:.
+    if ne len /seenIdxs } len field /nsd fields:
+        return
+            vExprCheckRes:err
+                cat
+                    "Missing field(s) in 'structNew "
+                    field /nsd originalName:
+                    "' at "
+                    formatSpan /sp.
+    immu l/srResolvedFieldSite/newFSites bufFreeze /fSites.
+    if gt len /newFSites } u64:0
+        set /vst
+            with /vst resolvedFields:
+                concat field /vst resolvedFields: } /newFSites.
+    immu srCanonTypeKey/ck
+        structNew srCanonTypeKey:
+            namespace: field /nsd namespace:
+            name: field /nsd originalName:
+            dcId: field /nsd dcId:
+        }.
+    vExprCheckRes:ok
+        structNew srExprCheckOk:
+            vst: /vst
+            flow: /flow
+            ctx: /ctx
+            ty:
+                structNew srType:
+                    kind: srTypeKind:structRef srTypeRef:canon /ck
+                    args: l/srType: }
+                }
+        }.
+
+: Validates an `ekEnumVariant` constructor expression.
+v/vExprCheckRes/checkEnumVariantCtorExpr srModValState/initVst
+        srFlowState/initFlow srBodyCtx/initCtx srExpr/expr
+        l/srExprCheckOk/argOks
+    immu srSpan/sp field /expr span:.
+    immu srModuleSymReg/reg field /initVst reg:.
+    if not field /reg isStageR:
+        return
+            vExprCheckRes:err
+                "StageR enum constructor forbidden in StageL".
+    immu srTypeRef/rawRef
+        match field /expr sym:
+            case ident s/n: srTypeRef:ident /n.
+            case dcId dc/d: srTypeRef:dcId /d.
+    immu srType/canonEnum
+        match
+            canonicalizeSrType
+                structNew srType:
+                    kind: srTypeKind:nominalRef /rawRef
+                    args: l/srType: }
+                }
+                regTypeEnv /reg field /reg forbidSlInternal:
+                /sp
+            case ok srType/ct: /ct.
+            case err s/e: return vExprCheckRes:err /e.
+    immu srCanonTypeKey/ck
+        match field /canonEnum kind:
+            case nominalRef srTypeRef/tr:
+                match /tr
+                    case canon srCanonTypeKey/k0: /k0.
+                    else
+                        return vExprCheckRes:err "Expected enum type".
+            else
+                return
+                    vExprCheckRes:err
+                        cat "Expected 'enum' type at " formatSpan /sp.
+    immu srEnumDef/ed
+        match findEnumDef field /reg enums: } /ck
+            case some srEnumDef/d0: /d0.
+            case none:
+                return
                     vExprCheckRes:err
                         cat
-                            "Missing field(s) in 'structNew "
-                            field /nsd originalName:
-                            "' at "
+                            "'"
+                            field /ck name:
+                            "' is not an 'enum' at "
                             formatSpan /sp.
-        immu l/srResolvedFieldSite/newFSites bufFreeze /fSites.
-        if gt len /newFSites } u64:0
-            set /vst
-                with /vst resolvedFields:
-                    concat field /vst resolvedFields: } /newFSites.
-        immu srCanonTypeKey/ck
-            structNew srCanonTypeKey:
-                namespace: field /nsd namespace:
-                name: field /nsd originalName:
-                dcId: field /nsd dcId:
-            }.
-        return
-            option/vExprCheckRes:some
-                vExprCheckRes:ok
-                    structNew srExprCheckOk:
-                        vst: /vst
-                        flow: /flow
-                        ctx: /ctx
-                        ty:
-                            structNew srType:
-                                kind:
-                                    srTypeKind:structRef
-                                        srTypeRef:canon /ck
-                                args: l/srType: }
-                            }
-                    }.
-    if eq /k /ekEnumVariant
-        if not /isSr
-            return
-                option/vExprCheckRes:some
-                    vExprCheckRes:err
-                        "StageR enum constructor forbidden in StageL".
-        immu srTypeRef/rawRef
-            match field /expr sym:
-                case ident s/n: srTypeRef:ident /n.
-                case dcId dc/d: srTypeRef:dcId /d.
-        immu srType/canonEnum
-            match
-                canonicalizeSrType
-                    structNew srType:
-                        kind: srTypeKind:nominalRef /rawRef
-                        args: l/srType: }
-                    }
-                    regTypeEnv /reg field /reg forbidSlInternal:
-                    /sp
-                case ok srType/ct: /ct.
-                case err s/e:
-                    return
-                        option/vExprCheckRes:some
-                            vExprCheckRes:err /e.
-        immu srCanonTypeKey/ck
-            match field /canonEnum kind:
-                case nominalRef srTypeRef/tr:
-                    match /tr
-                        case canon srCanonTypeKey/k0: /k0.
-                        else
-                            return
-                                option/vExprCheckRes:some
-                                    vExprCheckRes:err
-                                        "Expected enum type".
-                else
-                    return
-                        option/vExprCheckRes:some
-                            vExprCheckRes:err
-                                cat
-                                    "Expected 'enum' type at "
-                                    formatSpan /sp.
-        immu srEnumDef/ed
-            match findEnumDef field /reg enums: } /ck
-                case some srEnumDef/d0: /d0.
-                case none:
-                    return
-                        option/vExprCheckRes:some
-                            vExprCheckRes:err
-                                cat
-                                    "'"
-                                    field /ck name:
-                                    "' is not an 'enum' at "
-                                    formatSpan /sp.
-        immu s/vname field /expr strVal:.
-        immu option/dc/wantVdc field /expr optDc:.
-        let option/srEnumVarDef/vopt option/srEnumVarDef:none.
-        foreach srEnumVarDef/vd: field /ed variants:
-            immu b/vMatched
-                match /wantVdc
-                    case some dc/wvd:
-                        eq field /vd dcId: } option/dc:some /wvd.
-                    case none:
-                        and
-                            ne field /vd name: } ""
-                            eq field /vd name: } /vname.
-            if /vMatched
-                set /vopt option/srEnumVarDef:some /vd.
-        immu s/vDisp
+    immu s/vname field /expr strVal:.
+    immu option/dc/wantVdc field /expr optDc:.
+    let option/srEnumVarDef/vopt option/srEnumVarDef:none.
+    foreach srEnumVarDef/vd: field /ed variants:
+        immu b/vMatched
             match /wantVdc
                 case some dc/wvd:
-                    if ne /vname ""
-                        /vname.
-                    else
-                        cat "dc//" formatDcShorthand /wvd.
-                case none: /vname.
-        immu srEnumVarDef/vdef
-            match /vopt
-                case some srEnumVarDef/vd: /vd.
+                    eq field /vd dcId: } option/dc:some /wvd.
+                case none:
+                    and
+                        ne field /vd name: } ""
+                        eq field /vd name: } /vname.
+        if /vMatched
+            set /vopt option/srEnumVarDef:some /vd.
+    immu s/vDisp
+        match /wantVdc
+            case some dc/wvd:
+                if ne /vname ""
+                    /vname.
+                else
+                    cat "dc//" formatDcShorthand /wvd.
+            case none: /vname.
+    immu srEnumVarDef/vdef
+        match /vopt
+            case some srEnumVarDef/vd: /vd.
+            case none:
+                return
+                    vExprCheckRes:err
+                        cat
+                            "Unknown enum variant '"
+                            field /ck name:
+                            ":"
+                            /vDisp
+                            "' at "
+                            formatSpan /sp.
+    let srModValState/vst /initVst.
+    let srFlowState/flow /initFlow.
+    let srBodyCtx/ctx /initCtx.
+    match field /vdef payload:
+        case some srType/expP:
+            match get field /expr args: } u64:0
                 case none:
                     return
-                        option/vExprCheckRes:some
-                            vExprCheckRes:err
-                                cat
-                                    "Unknown enum variant '"
-                                    field /ck name:
-                                    ":"
-                                    /vDisp
-                                    "' at "
-                                    formatSpan /sp.
-        let srModValState/vst /initVst.
-        let srFlowState/flow /initFlow.
-        let srBodyCtx/ctx /initCtx.
-        match field /vdef payload:
-            case some srType/expP:
-                match get field /expr args: } u64:0
-                    case none:
+                        vExprCheckRes:err
+                            cat
+                                "Enum variant '"
+                                field /ck name:
+                                ":"
+                                /vDisp
+                                "' requires payload at "
+                                formatSpan /sp.
+                case some srExpr/_pe:
+                    immu srExprCheckOk/pok
+                        match get /argOks u64:0
+                            case some srExprCheckOk/o: /o.
+                            case none:
+                                return vExprCheckRes:err "No pOk".
+                    if typeIsOrContainsBuf field /pok ty:
                         return
-                            option/vExprCheckRes:some
-                                vExprCheckRes:err
-                                    cat
-                                        "Enum variant '"
-                                        field /ck name:
-                                        ":"
-                                        /vDisp
-                                        "' requires payload at "
-                                        formatSpan /sp.
-                    case some srExpr/_pe:
-                        immu srExprCheckOk/pok
-                            match get /argOks u64:0
-                                case some srExprCheckOk/o: /o.
-                                case none:
-                                    return
-                                        option/vExprCheckRes:some
-                                            vExprCheckRes:err
-                                                "No pOk".
-                        if typeIsOrContainsBuf field /pok ty:
-                            return
-                                option/vExprCheckRes:some
-                                    vExprCheckRes:err
-                                        cat
-                                            concat
-                                                "Linear 'buf//T' "
-                                                concat
-                                                    "forbidden in enu"
-                                                    "m at "
-                                            formatSpan /sp.
-                        if not typesCompatible field /pok ty: } /expP
-                            return
-                                option/vExprCheckRes:some
-                                    vExprCheckRes:err
-                                        cat
-                                            concat
-                                                "Enum payload mis"
-                                                "match at "
-                                            formatSpan /sp.
-                        set /vst field /pok vst:.
-                        set /flow field /pok flow:.
-                        set /ctx field /pok ctx:.
-            case none:
-                if gt len field /expr args: } } u64:0
-                    return
-                        option/vExprCheckRes:some
                             vExprCheckRes:err
                                 cat
-                                    "Unit enum variant '"
-                                    field /ck name:
-                                    ":"
-                                    /vDisp
-                                    "' takes no payload at "
+                                    concat
+                                        "Linear 'buf//T' forb"
+                                        "idden in enum at "
                                     formatSpan /sp.
-        set /vst
-            with /vst resolvedEnums:
-                concat
-                    field /vst resolvedEnums:
-                    l/srResolvedEnumSite:
-                        structNew srResolvedEnumSite:
-                            span: /sp
-                            key: /ck
-                            variant: field /vdef name:
-                            variantDc: field /vdef dcId:
-                        }
-                    }.
-        return
-            option/vExprCheckRes:some
-                vExprCheckRes:ok
-                    structNew srExprCheckOk:
-                        vst: /vst
-                        flow: /flow
-                        ctx: /ctx
-                        ty: /canonEnum
-                    }.
-    option/vExprCheckRes:none.
+                    if not typesCompatible field /pok ty: } /expP
+                        return
+                            vExprCheckRes:err
+                                cat
+                                    "Enum payload mismatch at "
+                                    formatSpan /sp.
+                    set /vst field /pok vst:.
+                    set /flow field /pok flow:.
+                    set /ctx field /pok ctx:.
+        case none:
+            if gt len field /expr args: } } u64:0
+                return
+                    vExprCheckRes:err
+                        cat
+                            "Unit enum variant '"
+                            field /ck name:
+                            ":"
+                            /vDisp
+                            "' takes no payload at "
+                            formatSpan /sp.
+    set /vst
+        with /vst resolvedEnums:
+            concat
+                field /vst resolvedEnums:
+                l/srResolvedEnumSite:
+                    structNew srResolvedEnumSite:
+                        span: /sp
+                        key: /ck
+                        variant: field /vdef name:
+                        variantDc: field /vdef dcId:
+                    }
+                }.
+    vExprCheckRes:ok
+        structNew srExprCheckOk:
+            vst: /vst
+            flow: /flow
+            ctx: /ctx
+            ty: /canonEnum
+        }.
 
 : Validates `option`/`result` wrappers, tuple/struct projections,
 : `bufNew`, `wrap`/`unwrap`, `conv`, and `bitcast`.
@@ -1316,6 +1295,17 @@ v/option/vExprCheckRes/tryCheckNamedProjOrCastExpr
                         vExprCheckRes:ok
                             with /cok ty:
                                 mkUnaryType srTypeKind:buf } /canonEl.
+    tryCheckWrapOrCastExpr /initVst /expr /argOks.
+
+: Validates `ekWrapNominal`, `ekUnwrapNominal`, `ekConv`, and
+: `ekBitcast` expressions.
+v/option/vExprCheckRes/tryCheckWrapOrCastExpr srModValState/initVst
+        srExpr/expr l/srExprCheckOk/argOks
+    immu u8/k field /expr kind:.
+    immu srSpan/sp field /expr span:.
+    immu srModuleSymReg/reg field /initVst reg:.
+    immu b/isSr field /reg isStageR:.
+    immu srType/neverTy mkPrimType srTypeKind:primNever.
     if or eq /k /ekWrapNominal } eq /k /ekUnwrapNominal
         immu srExpr/_inE
             match get field /expr args: } u64:0

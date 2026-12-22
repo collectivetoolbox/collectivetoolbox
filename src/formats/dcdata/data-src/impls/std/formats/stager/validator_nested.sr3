@@ -152,7 +152,7 @@ pub v/vModStateRes/predeclareBlockRoutines srModValState/initVst
                     if
                         and
                             field /reg forbidSlInternal:
-                            field /r stagelInternal:
+                            field /r isSlInternal:
                         set /preErr
                             cat
                                 "StageL-internal nested routine '"
@@ -276,7 +276,7 @@ pub v/srVerbTarget/mkNestedVerbTarget s/rn u64/nid srType/cret
                 params: /ptys
                 isSlurpy: /isSlurpy
                 isPub: false
-                stagelInternal: false
+                isSlInternal: false
                 dcId: option/dc:none
                 mayFault: false
             }

@@ -831,7 +831,7 @@ pub v/u64/resolveEnumVariantIndex enumDef/ed symRef/vsym
 : (`option/T`, `result/T`, `error`, `enum`).
 : @dc l8589984155
 pub v/l/enumVarDef/matchDomainVariants compEnv/env rType/st
-    immu tup: b dcVal }/noDc tupNew: false dcZero }.
+    immu tup: b dcVal }/noDc tupNew: false dcZero } }.
     immu u8/sk field /st u32:0.
     if eq /sk u8:19
         immu rType/inner get field /st u32:2 } u64:0.

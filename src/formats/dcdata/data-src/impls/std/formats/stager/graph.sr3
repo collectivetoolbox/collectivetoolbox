@@ -103,7 +103,7 @@ pub struct srCompiledDeclArtifact:
     b/pubDcSyntax.
     b/isRoutine.
     b/isTypeMember.
-    b/stagelInternal.
+    b/isSlInternal.
     l/dc/classTokens.
     option/s/docDescription.
     dc/decompPredDc.
@@ -446,7 +446,7 @@ v/declScanStep/scanOneDeclForDcs srTopDecl/item srValidatedModule/vm
                                                 ".' in "
                                         /locDesc
                             }.
-                    if or not /onlyStructs /isType
+                    if or not /onlyStructs } /isType
                         immu tup: b srUnassignedDeclSite s }/ur
                             buildUnassignedSite /item
                                 /vm
@@ -584,7 +584,7 @@ v/l/srComment/topDeclComments srTopDecl/item
 : @dc l8590017917
 v/tup: b srCompiledDeclArtifact s }/compileOneRewrittenDecl
         srTopDecl/rewritten dc/itemDc s/itemName b/isPub b/pubDcSyntax
-        b/stagelInternal b/modIsStageR s/nsKey l/dc/fpTokens
+        b/isSlInternal b/modIsStageR s/nsKey l/dc/fpTokens
     immu s/label cat /nsKey "::" /itemName.
     immu option/s/docDesc
         commentsToDocDesc topDeclComments /rewritten } /pubDcSyntax.
@@ -666,7 +666,7 @@ v/tup: b srCompiledDeclArtifact s }/compileOneRewrittenDecl
                         commentsBefore: l/srComment: }
                         isPub: field /r isPub:
                         pubDcSyntax: field /r pubDcSyntax:
-                        stagelInternal: /stagelInternal
+                        isSlInternal: /isSlInternal
                         dcId: field /r dcId:
                         returnType: field /decAnon returnType:
                         name: field /r name:
@@ -707,7 +707,7 @@ v/tup: b srCompiledDeclArtifact s }/compileOneRewrittenDecl
                     pubDcSyntax: /pubDcSyntax
                     isRoutine: true
                     isTypeMember: false
-                    stagelInternal: /stagelInternal
+                    isSlInternal: /isSlInternal
                     classTokens: /classToks
                     docDescription: /docDesc
                     decompPredDc: /decompPred
@@ -749,7 +749,7 @@ v/tup: b srCompiledDeclArtifact s }/compileOneRewrittenDecl
                 rehydrateNonRoutineTopDeclMeta /decDecl
                     /rewritten
                     topDeclComments /rewritten
-                    /stagelInternal
+                    /isSlInternal
                     /pubDcSyntax
                     option/dc:some /itemDc
                     /itemName.
@@ -781,7 +781,7 @@ v/tup: b srCompiledDeclArtifact s }/compileOneRewrittenDecl
                     pubDcSyntax: /pubDcSyntax
                     isRoutine: false
                     isTypeMember: false
-                    stagelInternal: /stagelInternal
+                    isSlInternal: /isSlInternal
                     classTokens: /classToks
                     docDescription: /docDesc
                     decompPredDc: /decompPred
@@ -804,7 +804,7 @@ v/srCompiledDeclArtifact/dummyArtifact
         pubDcSyntax: false
         isRoutine: false
         isTypeMember: false
-        stagelInternal: false
+        isSlInternal: false
         classTokens: l/dc: }
         docDescription: option/s:none
         decompPredDc: /dcCanonicalDecomposition
@@ -860,7 +860,7 @@ v/vCompiledArtifactsRes/compileNamedStructMemberArtifacts
                 pubDcSyntax: false
                 isRoutine: false
                 isTypeMember: true
-                stagelInternal: false
+                isSlInternal: false
                 classTokens: /fClassToks
                 docDescription:
                     commentsToDocDesc
@@ -924,7 +924,7 @@ v/vCompiledArtifactsRes/compileEnumMemberArtifacts srEnumDecl/rwE
                 pubDcSyntax: false
                 isRoutine: false
                 isTypeMember: true
-                stagelInternal: false
+                isSlInternal: false
                 classTokens: /vClassToks
                 docDescription:
                     commentsToDocDesc
@@ -1063,7 +1063,7 @@ pub v/vCompiledArtifactsRes/compileValidatedWorkspaceArtifacts
                         else nop.
     vCompiledArtifactsRes:ok bufFreeze /out.
 
-: Extracts `(name, isPub, pubDcSyntax, stagelInternal, dcId)` from a
+: Extracts `(name, isPub, pubDcSyntax, isSlInternal, dcId)` from a
 : non-comment `srTopDecl`.
 : @dc l8590017920
 v/tup: s b b b option/dc }/extractDeclHeader srTopDecl/item
@@ -1073,7 +1073,7 @@ v/tup: s b b b option/dc }/extractDeclHeader srTopDecl/item
                 field /v name:
                 field /v isPub:
                 field /v pubDcSyntax:
-                field /v stagelInternal:
+                field /v isSlInternal:
                 field /v dcId:
             }.
         case routine srRoutineDecl/r:
@@ -1081,7 +1081,7 @@ v/tup: s b b b option/dc }/extractDeclHeader srTopDecl/item
                 field /r name:
                 field /r isPub:
                 field /r pubDcSyntax:
-                field /r stagelInternal:
+                field /r isSlInternal:
                 field /r dcId:
             }.
         case posStruct srPosStructDecl/s:
@@ -1089,7 +1089,7 @@ v/tup: s b b b option/dc }/extractDeclHeader srTopDecl/item
                 field /s name:
                 field /s isPub:
                 field /s pubDcSyntax:
-                field /s stagelInternal:
+                field /s isSlInternal:
                 field /s dcId:
             }.
         case brandType srBrandDecl/b:
@@ -1097,7 +1097,7 @@ v/tup: s b b b option/dc }/extractDeclHeader srTopDecl/item
                 field /b name:
                 field /b isPub:
                 field /b pubDcSyntax:
-                field /b stagelInternal:
+                field /b isSlInternal:
                 field /b dcId:
             }.
         case namedStruct srNamedStructDecl/s:
@@ -1105,7 +1105,7 @@ v/tup: s b b b option/dc }/extractDeclHeader srTopDecl/item
                 field /s name:
                 field /s isPub:
                 field /s pubDcSyntax:
-                field /s stagelInternal:
+                field /s isSlInternal:
                 field /s dcId:
             }.
         case enumDecl srEnumDecl/e:
@@ -1113,7 +1113,7 @@ v/tup: s b b b option/dc }/extractDeclHeader srTopDecl/item
                 field /e name:
                 field /e isPub:
                 field /e pubDcSyntax:
-                field /e stagelInternal:
+                field /e isSlInternal:
                 field /e dcId:
             }.
         case comment srComment/_c:

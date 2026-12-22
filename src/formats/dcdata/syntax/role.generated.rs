@@ -642,7 +642,7 @@ pub enum DcRole {
     BeginNamedStructDecl,
     /// Terminates a named struct declaration begun by Dc 2224. (`2225`).
     EndNamedStructDecl,
-    /// Declares one named field of a Dc 2224 struct with its static field type, optional persistent System-block graph Dc identity, and optional local field identifier. (`2226`).
+    /// Declares one named field of a Dc 2224 struct with its static field type and either its local field identifier, its persistent System-block graph Dc identity, or a Dc 514 (dc, identifier) pair. (`2226`).
     NamedStructFieldDecl,
     /// Evaluates named field initializers in source order and constructs an instance of the referenced named struct. (`2227`).
     BeginNamedStructValue,
@@ -654,7 +654,7 @@ pub enum DcRole {
     BeginEnumDecl,
     /// Terminates an enum declaration begun by Dc 2230. (`2231`).
     EndEnumDecl,
-    /// Declares one variant of a Dc 2230 enum with an optional payload type (absent for unit variants), optional persistent System-block graph Dc identity, and optional local variant identifier. (`2232`).
+    /// Declares one variant of a Dc 2230 enum with an optional payload type (absent for unit variants) and either its local variant identifier, its persistent System-block graph Dc identity, or a Dc 514 (dc, identifier) pair. (`2232`).
     EnumVariantDecl,
     /// Constructs a value of the referenced enum with the specified variant identifier or persistent System-block variant Dc and optional payload expression. (`2233`).
     EnumVariantValue,

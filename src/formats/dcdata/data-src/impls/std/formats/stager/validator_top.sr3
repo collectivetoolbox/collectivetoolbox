@@ -343,7 +343,7 @@ v/vModStateRes/validateOneTopRoutine srModValState/initVst
             params: /canonParams
             isSlurpy: field /r isSlurpy:
             isPub: field /r isPub:
-            stagelInternal: field /r stagelInternal:
+            isSlInternal: field /r isSlInternal:
             dcId: field /r dcId:
             mayFault:
                 and not /isSr } exprSyntacticallyContainsFault /body

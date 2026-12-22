@@ -788,12 +788,12 @@ pub v/s/formatCommentLine u64/indent srComment/comment
 : `: @dc ...`, indent, `const` / `pub [dc/<sh>]`).
 : @dc l8590017878
 pub v/s/formatDeclHeaderPrefix u64/indent l/srComment/commentsBefore
-        b/isPub b/pubDcSyntax b/stagelInternal option/dc/dcId
+        b/isPub b/pubDcSyntax b/isSlInternal option/dc/dcId
         option/s/privateKw
     let buf/s/parts bufNew s: wrapAdd len /commentsBefore } u64:5.
     foreach srComment/c: /commentsBefore
         bufPush /parts formatCommentLine /indent /c.
-    if /stagelInternal
+    if /isSlInternal
         bufPush /parts
             cat indentSpaces /indent } ": @@stagel-internal/n".
     if not /pubDcSyntax

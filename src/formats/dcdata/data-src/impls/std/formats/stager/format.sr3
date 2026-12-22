@@ -33,7 +33,7 @@ use std/dc:
     dcTypeString
 }.
 use std/format: fmtBoolean fmtDcMixed }.
-use std/dcs: cat }.
+use std/dcs: cat formatDcShorthand }.
 use std/formats/stager/ast:
     srComment srSpan srSymTarget srType srFieldDecl srEnumVarDecl
     srUseDecl srFieldInit srMatchArm srBlockItem srTestBlock
@@ -132,7 +132,7 @@ v/sl3AnonStep/desugarSl3Expr srExpr/expr u64/counter
                     structNew srRoutineDecl:
                         isPub: false
                         pubDcSyntax: false
-                        stagelInternal: false
+                        isSlInternal: false
                         dcId: option/dc:none
                         returnType: field /ar returnType:
                         name: /sname
@@ -286,7 +286,7 @@ v/result/s/formatPreparedTopDecl srTopDecl/item
                     field /b commentsBefore:
                     field /b isPub:
                     field /b pubDcSyntax:
-                    field /b stagelInternal:
+                    field /b isSlInternal:
                     field /b dcId:
                     option/s:none.
             immu s/kw if field /b isOpaque: } "type" "brand".
@@ -305,7 +305,7 @@ v/result/s/formatPreparedTopDecl srTopDecl/item
                         field /s commentsBefore:
                         field /s isPub:
                         field /s pubDcSyntax:
-                        field /s stagelInternal:
+                        field /s isSlInternal:
                         field /s dcId:
                         option/s:none
                     "struct "
@@ -336,7 +336,7 @@ v/result/s/formatPreparedTopDecl srTopDecl/item
                         field /s commentsBefore:
                         field /s isPub:
                         field /s pubDcSyntax:
-                        field /s stagelInternal:
+                        field /s isSlInternal:
                         field /s dcId:
                         option/s:none
                     "struct "
@@ -405,7 +405,7 @@ v/result/s/formatPreparedTopDecl srTopDecl/item
                         field /e commentsBefore:
                         field /e isPub:
                         field /e pubDcSyntax:
-                        field /e stagelInternal:
+                        field /e isSlInternal:
                         field /e dcId:
                         option/s:none
                     "enum "
@@ -491,7 +491,7 @@ v/result/s/formatPreparedTopDecl srTopDecl/item
                         field /v commentsBefore:
                         field /v isPub:
                         field /v pubDcSyntax:
-                        field /v stagelInternal:
+                        field /v isSlInternal:
                         field /v dcId:
                         /privKw
                     formatSrType field /v ty:

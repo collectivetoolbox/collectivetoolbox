@@ -27,6 +27,7 @@ with this program.  If not, see <https://www.gnu.org/licenses/>.
 use crate::utilities::*;
 
 use super::*;
+use crate::dc::{DC_BEGIN_KV_PAIR, DC_END_KV_PAIR, DC_LIST_ELEMENT_SEPARATOR};
 use crate::stagel3::{cold_inspect, is_stager_host_bridge_forbidden};
 
 fn skip_escape_at(tokens: &[DcChar], pos: usize) -> Result<usize> {
@@ -452,18 +453,34 @@ pub(crate) fn scan_token_dc_module(
                         after_ty,
                         DC_END_IDENTIFIER,
                     )?;
-                } else {
-                    let (v_dc_opt, mut after_v) =
-                        skip_atom_or_opt_dc(&stripped, after_ty)?;
+                } else if stripped.get(after_ty) == Some(&DC_BEGIN_KV_PAIR) {
+                    let (v_dc_opt, after_v) = skip_atom_or_opt_dc(
+                        &stripped,
+                        after_ty.saturating_add(1),
+                    )?;
                     if let Some(vdc) = v_dc_opt {
                         defined_dcs.insert(vdc);
                     }
-                    if stripped.get(after_v) == Some(&DC_BEGIN_IDENTIFIER) {
-                        after_v = skip_escaped_frame(
-                            &stripped,
-                            after_v,
-                            DC_END_IDENTIFIER,
-                        )?;
+                    ensure!(
+                        stripped.get(after_v)
+                            == Some(&DC_LIST_ELEMENT_SEPARATOR),
+                        "Expected Dc 312 in Dc 514 enum variant pair"
+                    );
+                    let after_id = skip_escaped_frame(
+                        &stripped,
+                        after_v.saturating_add(1),
+                        DC_END_IDENTIFIER,
+                    )?;
+                    ensure!(
+                        stripped.get(after_id) == Some(&DC_END_KV_PAIR),
+                        "Expected Dc 515 closing Dc 514 enum variant pair"
+                    );
+                    cur = after_id.saturating_add(1);
+                } else {
+                    let (v_dc_opt, after_v) =
+                        skip_atom_or_opt_dc(&stripped, after_ty)?;
+                    if let Some(vdc) = v_dc_opt {
+                        defined_dcs.insert(vdc);
                     }
                     cur = after_v;
                 }
@@ -485,18 +502,34 @@ pub(crate) fn scan_token_dc_module(
                         after_ty,
                         DC_END_IDENTIFIER,
                     )?;
-                } else {
-                    let (f_dc_opt, mut after_f) =
-                        skip_atom_or_opt_dc(&stripped, after_ty)?;
+                } else if stripped.get(after_ty) == Some(&DC_BEGIN_KV_PAIR) {
+                    let (f_dc_opt, after_f) = skip_atom_or_opt_dc(
+                        &stripped,
+                        after_ty.saturating_add(1),
+                    )?;
                     if let Some(fdc) = f_dc_opt {
                         defined_dcs.insert(fdc);
                     }
-                    if stripped.get(after_f) == Some(&DC_BEGIN_IDENTIFIER) {
-                        after_f = skip_escaped_frame(
-                            &stripped,
-                            after_f,
-                            DC_END_IDENTIFIER,
-                        )?;
+                    ensure!(
+                        stripped.get(after_f)
+                            == Some(&DC_LIST_ELEMENT_SEPARATOR),
+                        "Expected Dc 312 in Dc 514 named struct field pair"
+                    );
+                    let after_id = skip_escaped_frame(
+                        &stripped,
+                        after_f.saturating_add(1),
+                        DC_END_IDENTIFIER,
+                    )?;
+                    ensure!(
+                        stripped.get(after_id) == Some(&DC_END_KV_PAIR),
+                        "Expected Dc 515 closing Dc 514 named struct field pair"
+                    );
+                    cur = after_id.saturating_add(1);
+                } else {
+                    let (f_dc_opt, after_f) =
+                        skip_atom_or_opt_dc(&stripped, after_ty)?;
+                    if let Some(fdc) = f_dc_opt {
+                        defined_dcs.insert(fdc);
                     }
                     cur = after_f;
                 }

@@ -26,12 +26,13 @@
 ns std/formats/stager/parser.
 use std/bytes: implode }.
 use std/dc_val: dcVal }.
-use std/dctf: dcNew dcShort dcBool tokOptAtomDc tokIdent }.
+use std/dctf: dcNew dcShort dcBool tokAtomDc tokOptAtomDc tokIdent }.
 use std/dc:
-    dcBeginEnumDecl dcBeginNamedStructDecl dcBeginStagerModule
-    dcDeclareBrandType dcDeclareConst dcDeclarePub dcEndEnumDecl
-    dcEndNamedStructDecl dcEndStagerModule dcEnumVariantDecl
-    dcNamedStructFieldDecl dcNamespaceDecl dcOptionalAbsent
+    dcBeginEnumDecl dcBeginKvPair dcBeginNamedStructDecl
+    dcBeginStagerModule dcDeclareBrandType dcDeclareConst dcDeclarePub
+    dcEndEnumDecl dcEndKvPair dcEndNamedStructDecl dcEndStagerModule
+    dcEnumVariantDecl dcListElementSeparator dcNamedStructFieldDecl
+    dcNamespaceDecl dcOptionalAbsent
 }.
 use std/formats/stagel/chars:
     startsWithBytes endsWithBytes stripPrefixBytes stripSuffixBytes
@@ -438,9 +439,14 @@ v/tup: b l/dcVal l/u64 u64 l/u8 }/parseSr3IndentedStructFields
             bufPush /fields /dcNamedStructFieldDecl.
             bufExtend /fields field /fn u32:1.
             if /hasFieldDc
+                bufPush /fields /dcBeginKvPair.
                 bufExtend /fields tokAtomDc /fieldDc.
+                bufPush /fields /dcListElementSeparator.
+                bufExtend /fields tokIdent field /fn u32:2.
+                bufPush /fields /dcEndKvPair.
                 set /hasFieldDc false.
-            bufExtend /fields tokIdent field /fn u32:2.
+            else
+                bufExtend /fields tokIdent field /fn u32:2.
             bufPush /fLines field /nt u32:5.
             set /count add /count u64:1.
             set /lineItems add /lineItems u64:1.
@@ -579,8 +585,14 @@ v/tup: b l/dcVal u64 u64 l/u8 }/parseSr3EnumVariantItem
         bufExtend /out /itemComments.
         bufPush /out /dcEnumVariantDecl.
         bufPush /out /dcOptionalAbsent.
-        if /hasVarDc } bufExtend /out tokAtomDc /varDc.
-        bufExtend /out tokIdent /vname.
+        if /hasVarDc
+            bufPush /out /dcBeginKvPair.
+            bufExtend /out tokAtomDc /varDc.
+            bufPush /out /dcListElementSeparator.
+            bufExtend /out tokIdent /vname.
+            bufPush /out /dcEndKvPair.
+        else
+            bufExtend /out tokIdent /vname.
         return
             tupNew:
                 true
@@ -636,8 +648,14 @@ v/tup: b l/dcVal u64 u64 l/u8 }/parseSr3EnumVariantItem
     bufExtend /out /itemComments.
     bufPush /out /dcEnumVariantDecl.
     bufExtend /out field /tn u32:1.
-    if /hasVarDc } bufExtend /out tokAtomDc /varDc.
-    bufExtend /out tokIdent /pvname.
+    if /hasVarDc
+        bufPush /out /dcBeginKvPair.
+        bufExtend /out tokAtomDc /varDc.
+        bufPush /out /dcListElementSeparator.
+        bufExtend /out tokIdent /pvname.
+        bufPush /out /dcEndKvPair.
+    else
+        bufExtend /out tokIdent /pvname.
     tupNew: true bufFreeze /out } /vLine field /tn u32:5 } b"" }.
 
 : Parses inline variants (or empty `}.`) on `headerLine` for

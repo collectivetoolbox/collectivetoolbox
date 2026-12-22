@@ -119,10 +119,10 @@ v/option/s/exportNsForPub srModuleSymReg/reg
 : Registers one top-level type header onto `reg`.
 : @dc l8590018049
 v/vSymRegRes/registerOneTypeHeader srModuleSymReg/initReg s/name
-        b/stagelInternal option/dc/dcId b/pubDcSyntax b/isStructTable
+        b/isSlInternal option/dc/dcId b/pubDcSyntax b/isStructTable
         b/isOpaque srSpan/span
     let srModuleSymReg/reg /initReg.
-    if and field /reg forbidSlInternal: } /stagelInternal
+    if and field /reg forbidSlInternal: } /isSlInternal
         return
             vSymRegRes:err
                 cat
@@ -222,7 +222,7 @@ v/vSymRegRes/registerTypeHeaders srModuleSymReg/initReg
                 match
                     registerOneTypeHeader /reg
                         field /s name:
-                        field /s stagelInternal:
+                        field /s isSlInternal:
                         field /s dcId:
                         field /s pubDcSyntax:
                         true
@@ -238,7 +238,7 @@ v/vSymRegRes/registerTypeHeaders srModuleSymReg/initReg
                 match
                     registerOneTypeHeader /reg
                         field /b name:
-                        field /b stagelInternal:
+                        field /b isSlInternal:
                         field /b dcId:
                         field /b pubDcSyntax:
                         false
@@ -254,7 +254,7 @@ v/vSymRegRes/registerTypeHeaders srModuleSymReg/initReg
                 match
                     registerOneTypeHeader /reg
                         field /ns name:
-                        field /ns stagelInternal:
+                        field /ns isSlInternal:
                         field /ns dcId:
                         field /ns pubDcSyntax:
                         true
@@ -270,7 +270,7 @@ v/vSymRegRes/registerTypeHeaders srModuleSymReg/initReg
                 match
                     registerOneTypeHeader /reg
                         field /en name:
-                        field /en stagelInternal:
+                        field /en isSlInternal:
                         field /en dcId:
                         field /en pubDcSyntax:
                         false
@@ -335,7 +335,7 @@ pub v/vSymRegRes/registerAndValidateTypes srModuleSymReg/initReg
                         originalName: field /s name:
                         fields: /cflist
                         isPub: field /s isPub:
-                        stagelInternal: field /s stagelInternal:
+                        isSlInternal: field /s isSlInternal:
                         dcId: field /s dcId:
                         span: field /s span:
                     }.
@@ -362,8 +362,8 @@ pub v/vSymRegRes/registerAndValidateTypes srModuleSymReg/initReg
                                 isOpaque: field /b isOpaque:
                                 innerTy: /ci
                                 isPub: field /b isPub:
-                                stagelInternal:
-                                    field /b stagelInternal:
+                                isSlInternal:
+                                    field /b isSlInternal:
                                 dcId: field /b dcId:
                                 span: field /b span:
                             }.
@@ -441,7 +441,7 @@ pub v/vSymRegRes/registerAndValidateTypes srModuleSymReg/initReg
                         originalName: field /ns name:
                         fields: /nflist
                         isPub: field /ns isPub:
-                        stagelInternal: field /ns stagelInternal:
+                        isSlInternal: field /ns isSlInternal:
                         dcId: field /ns dcId:
                         span: field /ns span:
                     }.
@@ -532,7 +532,7 @@ pub v/vSymRegRes/registerAndValidateTypes srModuleSymReg/initReg
                         originalName: field /en name:
                         variants: /evlist
                         isPub: field /en isPub:
-                        stagelInternal: field /en stagelInternal:
+                        isSlInternal: field /en isSlInternal:
                         dcId: field /en dcId:
                         span: field /en span:
                     }.
@@ -773,7 +773,7 @@ v/vSymRegRes/registerOneTopValue srModuleSymReg/initReg
     immu b/forbid field /reg forbidSlInternal:.
     immu srSpan/sp field /v span:.
     immu s/vname field /v name:.
-    if and /forbid field /v stagelInternal:
+    if and /forbid field /v isSlInternal:
         return
             vSymRegRes:err
                 cat
@@ -853,8 +853,8 @@ v/vSymRegRes/registerOneTopValue srModuleSymReg/initReg
                                     structNew srDcValEntry:
                                         dcId: /d
                                         ty: /canonTy
-                                        stagelInternal:
-                                            field /v stagelInternal:
+                                        isSlInternal:
+                                            field /v isSlInternal:
                                     }
                                 }.
     immu l/srValCandEntry/nextValCands
@@ -869,8 +869,8 @@ v/vSymRegRes/registerOneTopValue srModuleSymReg/initReg
                                 namespace: option/s:none
                                 originalName: /vname
                                 ty: /canonTy
-                                stagelInternal:
-                                    field /v stagelInternal:
+                                isSlInternal:
+                                    field /v isSlInternal:
                                 dcId: field /v dcId:
                             }
                     }
@@ -906,8 +906,8 @@ v/vSymRegRes/registerOneTopValue srModuleSymReg/initReg
                                 structNew srValExportEntry:
                                     name: /vname
                                     ty: /canonTy
-                                    stagelInternal:
-                                        field /v stagelInternal:
+                                    isSlInternal:
+                                        field /v isSlInternal:
                                     dcId: field /v dcId:
                                 }
                             }.
@@ -922,8 +922,8 @@ v/vSymRegRes/registerOneTopValue srModuleSymReg/initReg
                                 namespace: /expNs
                                 originalName: /vname
                                 ty: /canonTy
-                                stagelInternal:
-                                    field /v stagelInternal:
+                                isSlInternal:
+                                    field /v isSlInternal:
                                 dcId: option/dc:some /d
                             }
                         /sp
@@ -1003,7 +1003,7 @@ v/vSymRegRes/registerOneTopRoutine srModuleSymReg/initReg
     immu b/forbid field /reg forbidSlInternal:.
     immu srSpan/sp field /r span:.
     immu s/rname field /r name:.
-    if and /forbid field /r stagelInternal:
+    if and /forbid field /r isSlInternal:
         return
             vSymRegRes:err
                 cat
@@ -1159,7 +1159,7 @@ v/vSymRegRes/registerOneTopRoutine srModuleSymReg/initReg
             params: /paramTys
             isSlurpy: field /r isSlurpy:
             isPub: field /r isPub:
-            stagelInternal: field /r stagelInternal:
+            isSlInternal: field /r isSlInternal:
             dcId: field /r dcId:
             mayFault: and not field /reg isStageR: } } /bodyHasFault
         }.

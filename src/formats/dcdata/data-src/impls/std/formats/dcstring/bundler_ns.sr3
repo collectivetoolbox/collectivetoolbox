@@ -236,7 +236,7 @@ pub v/l/dc/flipDeclTokensPub l/dc/tokens
 : declaration token list when `sid` is in `slIntSet`.
 pub v/l/dc/prependStageLInternalIfMember u128/sid l/l/u128/slIntSet
         l/dc/rawTokens
-    if not u128SetContains /slIntSet /sid } return /rawTokens.
+    if not u128SetContains /slIntSet /sid } } return /rawTokens.
     immu l/dc/st stripLeadingComments /rawTokens.
     if eq len /st } u64:0 } return /rawTokens.
     immu dc/first dcAtOr /st u64:0 dc:0.
@@ -417,7 +417,7 @@ v/l/dc/rehydrateNonRoutineDeclIfStripped dc/subj l/u8/identBytes
     if ge /namePos /n } return /rawTokens.
     immu b/nameIsAbsent
         eq dcAtOr /tokens /namePos dc:0 } /dcOptionalAbsent.
-    if and /hasDc not /nameIsAbsent } return /rawTokens.
+    if and /hasDc not /nameIsAbsent } } return /rawTokens.
     let l/u8/finalIdent /identBytes.
     if not isValidRoutineIdentAscii /finalIdent
         let buf/u8/fb bufNew u8: u64:24.
@@ -533,6 +533,19 @@ v/tup: capClient b l/dc l/dc }/rehydrateStructFieldsIfStripped
                     case some l/dc/ids: bufExtend /out /ids.
                     case none: nop.
                 set /fcur /idEnd.
+            elif
+                eq
+                    dcAtOr /tokens /afterTy dc:0
+                    /dcBeginKvPair
+                immu u64/kvEnd
+                    skipBalancedFrame /tokens
+                        /afterTy
+                        /dcBeginKvPair
+                        /dcEndKvPair.
+                match slice /tokens /afterTy /kvEnd
+                    case some l/dc/kvs: bufExtend /out /kvs.
+                    case none: nop.
+                set /fcur /kvEnd.
             else
                 match readTokAtom /tokens /afterTy
                     case none:
@@ -543,44 +556,34 @@ v/tup: capClient b l/dc l/dc }/rehydrateStructFieldsIfStripped
                     case some u128Step/ast:
                         immu u128/fVal field /ast val:.
                         immu u64/atomEnd field /ast nextPos:.
-                        match slice /tokens /afterTy /atomEnd
-                            case some l/dc/ats: bufExtend /out /ats.
-                            case none: nop.
-                        immu u64/afterAtom
-                            skipAllComments /tokens /atomEnd.
+                        immu capRawBytesRes/pir
+                            resolveEntityProgIdentAscii /curCli
+                                dcFromU128 /fVal.
+                        set /curCli field /pir cli:.
+                        if not field /pir ok:
+                            return
+                                tupNew:
+                                    /curCli false l/dc: }
+                                    field /pir errTokens:
+                                }.
                         if
-                            and
-                                lt /afterAtom /n
-                                eq
-                                    dcAtOr /tokens /afterAtom dc:0
-                                    /dcBeginIdentifier
-                            immu u64/idEnd
-                                skipBalancedFrame /tokens
-                                    /afterAtom
-                                    /dcBeginIdentifier
-                                    /dcEndIdentifier.
-                            match slice /tokens /atomEnd /idEnd
-                                case some l/dc/ids:
-                                    bufExtend /out /ids.
+                            isValidRoutineIdentAscii
+                                field /pir rawBytes:
+                            bufPush /out /dcBeginKvPair.
+                            match slice /tokens /afterTy /atomEnd
+                                case some l/dc/ats:
+                                    bufExtend /out /ats.
                                 case none: nop.
-                            set /fcur /idEnd.
+                            bufPush /out /dcListElementSeparator.
+                            bufExtend /out
+                                tokIdent field /pir rawBytes:.
+                            bufPush /out /dcEndKvPair.
                         else
-                            immu capRawBytesRes/pir
-                                resolveEntityProgIdentAscii /curCli
-                                    dcFromU128 /fVal.
-                            set /curCli field /pir cli:.
-                            if not field /pir ok:
-                                return
-                                    tupNew:
-                                        /curCli false l/dc: }
-                                        field /pir errTokens:
-                                    }.
-                            if
-                                isValidRoutineIdentAscii
-                                    field /pir rawBytes:
-                                bufExtend /out
-                                    tokIdent field /pir rawBytes:.
-                            set /fcur /atomEnd.
+                            match slice /tokens /afterTy /atomEnd
+                                case some l/dc/ats:
+                                    bufExtend /out /ats.
+                                case none: nop.
+                        set /fcur /atomEnd.
     tupNew: /curCli true bufFreeze /out } l/dc: } }.
 
 : Wraps an anonymous `Dc 2240..Dc 2241` graph routine value node into
@@ -960,7 +963,7 @@ pub v/tup: capClient b u128 b l/dc }/resolveEntityContextId
         foreach tripleRec/ct: field /ctxQ triples:
             immu u128/ctxId u128FromDc field /ct obj:.
             if isSysRegionId /ctxId
-                return tupNew: /curCli true /ctxId true l/dc: }.
+                return tupNew: /curCli true /ctxId true l/dc: } }.
     if isSysRegionId u128FromDc /subj
         immu capTripleListRes/assocQ
             queryTriples /curCli
@@ -980,8 +983,8 @@ pub v/tup: capClient b u128 b l/dc }/resolveEntityContextId
         foreach tripleRec/at: field /assocQ triples:
             immu u128/ctxId u128FromDc field /at obj:.
             if isSysRegionId /ctxId
-                return tupNew: /curCli true /ctxId false l/dc: }.
-    tupNew: /curCli true u128:0 false l/dc: }.
+                return tupNew: /curCli true /ctxId false l/dc: } }.
+    tupNew: /curCli true u128:0 false l/dc: } }.
 
 : Loads all graph-resident StageL/StageR modules for a namespace.
 : @dc l8589992873

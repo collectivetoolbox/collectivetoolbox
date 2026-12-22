@@ -31,9 +31,10 @@ use std/formats/stagel/parser: tryParseSl3ToDcVals }.
 use std/formats/stager/parser: tryParseSr3WithDeclLines }.
 use std/formats/stager/ast:
     srComment srSpan srCanonTypeKey srTypeRef srTypeKind srType
-    srIntLit srParam srFieldDecl srFieldInit srMatchArm srBlockItem
-    srTestCase srTestBlock srAnonRoutine srRoutineDecl srPosStructDecl
-    srNamedStructDecl srBrandDecl srEnumDecl srTopValueDecl srUseDecl
+    srIntLit srParam srFieldDecl srEnumVarDecl srFieldInit srMatchArm
+    srBlockItem srTestCase srTestBlock srAnonRoutine srRoutineDecl
+    srPosStructDecl srNamedStructDecl srBrandDecl srEnumDecl
+    srTopValueDecl srUseDecl
     srTopDecl srModule srExpr ekBool ekInt ekBytes ekDctsString
     ekDcLit ekErrorTag ekList ekTupleNew ekStructNew ekNamedStructNew
     ekEnumVariant ekOptionNone ekOptionSome ekResultOk ekResultErr

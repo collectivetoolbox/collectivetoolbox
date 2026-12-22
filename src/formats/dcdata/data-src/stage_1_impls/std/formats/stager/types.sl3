@@ -1259,8 +1259,6 @@ pub v/tup: b b l/dcVal l/u8 }/parseSr3ListOpener l/u8/word
         return tupNew: true false l/dcVal: } field /ty u32:2 } }.
     tupNew: true true field /ty u32:1 } b"" }.
 
-: All valid StageR 3 `error:<kw>` tag keywords.
-: @dc l8590017660
 : Maps a StageR 3 `error:<kw>` tag keyword to `(matched, errDc)`.
 pub v/tup: b dcVal }/sr3ErrorTagDc l/u8/kw
     if eq /kw b"overflow"

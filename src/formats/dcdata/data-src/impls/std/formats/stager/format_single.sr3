@@ -657,6 +657,14 @@ pub v/result/option/s/trySingleLineExpr srExpr/expr s/qmarks
             result/option/s:ok
                 option/s:some
                     cat "error:" field /expr strVal: } /qmarks.
+    trySingleLineProjOrBindExpr /expr /k /qmarks /closeOpenCalls.
+
+: Single-line formatter continuation for projections, `bufNew`, value
+: references, and local `let`/`immu`/`set` bindings.
+v/result/option/s/trySingleLineProjOrBindExpr srExpr/expr u8/k
+        s/qmarks b/closeOpenCalls
+    immu l/srExpr/args field /expr args:.
+    immu l/srType/types field /expr types:.
     if or eq /k /ekField } eq /k /ekNamedField
         immu srExpr/base okOr? get /args u64:0 } error:parseFailure.
         immu s/sb
