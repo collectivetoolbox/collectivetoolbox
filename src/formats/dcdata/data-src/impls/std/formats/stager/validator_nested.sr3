@@ -50,7 +50,7 @@ use std/formats/stager/validator_types:
     bufPolicyStageRDirectOnly vVoidRes vTypeRes srPosStructDef
     srNamedFieldDef srNamedStructDef srEnumVarDef srEnumDef
     srRoutineSig srResolvedCall srTypeEnv formatSpan
-    isStagelInternalName lookupLocalTypeKey lookupDcTypeKey
+    lookupLocalTypeKey lookupDcTypeKey
     findPosStructDef findNamedStructDef findEnumDef canonicalizeSrType
     typeIsOrContainsBuf typeCanBeElementWithDefs
     checkStagerValueTypeShape typesCompatible sigCheckCallArgTypes
@@ -152,7 +152,7 @@ pub v/vModStateRes/predeclareBlockRoutines srModValState/initVst
                     if
                         and
                             field /reg forbidSlInternal:
-                            isStagelInternalName /rn
+                            field /r stagelInternal:
                         set /preErr
                             cat
                                 "StageL-internal nested routine '"
@@ -276,6 +276,7 @@ pub v/srVerbTarget/mkNestedVerbTarget s/rn u64/nid srType/cret
                 params: /ptys
                 isSlurpy: /isSlurpy
                 isPub: false
+                stagelInternal: false
                 dcId: option/dc:none
                 mayFault: false
             }

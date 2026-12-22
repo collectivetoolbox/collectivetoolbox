@@ -73,14 +73,15 @@ impl Parser {
         let pc = self.consume_comments(true)?;
         leading_comments.extend(pc.comments);
         let mut pending_dc = pc.dc_directive;
+        let mut pending_sl_internal = pc.stagel_internal;
 
         let mut namespace = None;
         if let Some(tok) = self.peek().cloned()
             && matches!(&tok.kind, LexKind::Word(w) if w == "ns")
         {
             ensure!(
-                pending_dc.is_none(),
-                "': @dc' directive cannot precede 'ns' declaration at {}",
+                pending_dc.is_none() && !pending_sl_internal,
+                "': @dc' or ': @stagel-internal' directive cannot precede 'ns' declaration at {}",
                 tok.span
             );
             self.pos = self.pos.saturating_add(1);
@@ -115,14 +116,21 @@ impl Parser {
                 );
                 pending_dc = pc_use.dc_directive;
             }
+            if pc_use.stagel_internal {
+                ensure!(
+                    !pending_sl_internal,
+                    "Duplicate ': @stagel-internal' directive before declaration"
+                );
+                pending_sl_internal = true;
+            }
             let Some(tok) = self.peek() else {
                 leading_comments.extend(pc_use.comments);
                 break;
             };
             if matches!(&tok.kind, LexKind::Word(w) if w == "use") {
                 ensure!(
-                    pending_dc.is_none(),
-                    "': @dc' directive cannot precede 'use' import at {}",
+                    pending_dc.is_none() && !pending_sl_internal,
+                    "': @dc' or ': @stagel-internal' directive cannot precede 'use' import at {}",
                     tok.span
                 );
                 let u = self
@@ -141,6 +149,7 @@ impl Parser {
                         leading_comments,
                         first_item_comments,
                         pending_dc,
+                        pending_sl_internal,
                     );
                 }
             }
@@ -153,6 +162,7 @@ impl Parser {
             leading_comments,
             Vec::new(),
             pending_dc,
+            pending_sl_internal,
         )
     }
 
@@ -163,6 +173,7 @@ impl Parser {
         leading_comments: Vec<Comment>,
         mut carry_comments: Vec<Comment>,
         mut carry_dc: Option<DcChar>,
+        mut carry_sl_internal: bool,
     ) -> Result<Module> {
         let top_sigs = self.prescan_module_declarations(self.pos)?;
         let mut scope = self
@@ -193,11 +204,23 @@ impl Parser {
                 );
                 carry_dc = Some(dc);
             }
+            if pc.stagel_internal {
+                ensure!(
+                    !carry_sl_internal,
+                    "Duplicate ': @stagel-internal' directive before declaration"
+                );
+                carry_sl_internal = true;
+            }
             let Some(tok) = self.peek().cloned() else {
                 if let Some(dc) = carry_dc {
                     bail!(
                         "Dangling ': @dc {}' directive at EOF without declaration",
                         format_dc_shorthand(dc)
+                    );
+                }
+                if carry_sl_internal {
+                    bail!(
+                        "Dangling ': @stagel-internal' directive at EOF without declaration"
                     );
                 }
                 for c in carry_comments {
@@ -212,8 +235,13 @@ impl Parser {
             );
             let comments_before = std::mem::take(&mut carry_comments);
             let dc_directive = carry_dc.take();
-            let decl =
-                self.parse_top_decl(comments_before, dc_directive, tok)?;
+            let stagel_internal = std::mem::replace(&mut carry_sl_internal, false);
+            let decl = self.parse_top_decl(
+                comments_before,
+                dc_directive,
+                stagel_internal,
+                tok,
+            )?;
             items.push(decl);
         }
 
@@ -346,6 +374,7 @@ impl Parser {
         &mut self,
         kw: &str,
         kw_span: Span,
+        stagel_internal: bool,
         is_pub: bool,
         pub_dc_syntax: bool,
         dc_id: Option<DcChar>,
@@ -362,6 +391,7 @@ impl Parser {
             "struct" => {
                 let comments = std::mem::take(comments_before);
                 let s = self.parse_struct_decl(
+                    stagel_internal,
                     is_pub,
                     pub_dc_syntax,
                     dc_id,
@@ -378,6 +408,7 @@ impl Parser {
         &mut self,
         mut comments_before: Vec<Comment>,
         dc_directive: Option<DcChar>,
+        stagel_internal: bool,
         first_tok: LexToken,
     ) -> Result<TopDecl> {
         let LexKind::Word(w) = &first_tok.kind else {
@@ -389,6 +420,7 @@ impl Parser {
         if let Some(decl) = self.parse_top_type_decl_after_vis(
             w,
             first_tok.span,
+            stagel_internal,
             false,
             false,
             dc_directive,
@@ -438,6 +470,7 @@ impl Parser {
                     self.expect_dot("after top-level 'const' declaration")?;
                 }
                 Ok(TopDecl::Value(TopValueDecl {
+                    stagel_internal,
                     is_pub: false,
                     pub_dc_syntax: false,
                     dc_id: dc_directive,
@@ -507,6 +540,7 @@ impl Parser {
                 if let Some(decl) = self.parse_top_type_decl_after_vis(
                     dw,
                     decl_tok.span,
+                    stagel_internal,
                     true,
                     pub_dc_syntax,
                     dc_id,
@@ -517,6 +551,7 @@ impl Parser {
                 }
                 if dw.starts_with("v/") {
                     let routine = self.parse_routine_decl(
+                        stagel_internal,
                         true,
                         pub_dc_syntax,
                         dc_id,
@@ -532,6 +567,7 @@ impl Parser {
                         self.expect_dot("after 'pub' constant declaration")?;
                     }
                     Ok(TopDecl::Value(TopValueDecl {
+                        stagel_internal,
                         is_pub: true,
                         pub_dc_syntax,
                         dc_id,
@@ -545,6 +581,7 @@ impl Parser {
             }
             _ if w.starts_with("v/") => {
                 let routine = self.parse_routine_decl(
+                    stagel_internal,
                     false,
                     false,
                     dc_directive,
@@ -562,6 +599,7 @@ impl Parser {
 
     fn parse_struct_decl(
         &mut self,
+        stagel_internal: bool,
         is_pub: bool,
         pub_dc_syntax: bool,
         dc_id: Option<DcChar>,
@@ -679,6 +717,7 @@ impl Parser {
             "Positional 'struct {name}' at {decl_span} must declare at least one slot type"
         );
         Ok(PositionalStructDecl {
+            stagel_internal,
             is_pub,
             pub_dc_syntax,
             dc_id,
@@ -692,6 +731,7 @@ impl Parser {
 
     pub(super) fn parse_routine_decl(
         &mut self,
+        stagel_internal: bool,
         is_pub: bool,
         pub_dc_syntax: bool,
         dc_id: Option<DcChar>,
@@ -867,6 +907,7 @@ impl Parser {
         };
 
         Ok(RoutineDecl {
+            stagel_internal,
             is_pub,
             pub_dc_syntax,
             dc_id,

@@ -117,6 +117,7 @@
   (const $DC_BEGIN_PIN_DESCRIPTION      1116077) ;; Dc 1965
   (const $DC_END_PIN_DESCRIPTION        1116078) ;; Dc 1966
   (const $DC_MOST_RECENT_GLOBAL_NODE_ID 1116079) ;; Dc 1967
+  (const $DC_STAGE_L_INTERNAL_ITEM      1116118) ;; Dc 2006
 
   ;; StageL / StageR structural & operator Document Character codepoints
   (const $DC_BEGIN_MODULE               1116304) ;; Dc 2192
@@ -172,6 +173,8 @@
   (const $DC_TYPE_OPTION                1116786) ;; Dc 2674
   (const $DC_TYPE_RESULT                1116787) ;; Dc 2675
   (const $DC_TYPE_NOMINAL               1116791) ;; Dc 2679
+  (const $DC_IS_DETERMINISTIC           1116848) ;; Dc 2736
+  (const $DC_IS_MEMBER_OF               1116849) ;; Dc 2737
 
   ;; Format Document Character codepoints (`2_228_224 + format_id`)
   (const $FMT_INTEGER                   2228423) ;; f199
@@ -1962,15 +1965,20 @@
 
   (func $strip_routine_test_blocks (param $tb i32) (result i32)
     (local $n       i32)
+    (local $base    i32)
     (local $p       i32)
     (local $cp      i32)
     (local $t_start i32)
     (local $t_end   i32)
     (local $out     i32)
     (set $n (call $tok_count $tb))
-    (when (i32.or (i32.eqz $n) (i32.ne (call $tok_cp $tb 0) $DC_BEGIN_ROUTINE_DECL))
+    (when (i32.eqz $n) (return $tb))
+    (set $base 0)
+    (when (i32.eq (call $tok_cp $tb 0) $DC_STAGE_L_INTERNAL_ITEM)
+      (set $base (call $skip_all_comments $tb 1)))
+    (when (i32.or (i32.ge_u $base $n) (i32.ne (call $tok_cp $tb $base) $DC_BEGIN_ROUTINE_DECL))
       (return $tb))
-    (set $p 2)
+    (set $p (i32.add $base 2))
     (when (i32.eqz (call $read_tok_opt_atom $tb $p)) (return $tb))
     (set $p (call $skip_token_dc_type $tb $ret_i32_a))
     (when (i32.or (i32.ge_u $p $n) (i32.ne (call $tok_cp $tb $p) $DC_BEGIN_IDENTIFIER))
@@ -2107,31 +2115,38 @@
     (get $out))
 
   (func $flip_decl_tokens_pub (param $tb i32) (result i32)
-    (local $n   i32)
-    (local $h   i32)
-    (local $out i32)
+    (local $n    i32)
+    (local $base i32)
+    (local $h    i32)
+    (local $out  i32)
     (set $n (call $tok_count $tb))
     (when (i32.eqz $n) (return $tb))
-    (set $h (call $tok_cp $tb 0))
+    (set $base 0)
+    (when (i32.eq (call $tok_cp $tb 0) $DC_STAGE_L_INTERNAL_ITEM)
+      (set $base (call $skip_all_comments $tb 1))
+      (when (i32.ge_u $base $n) (return $tb)))
+    (set $h (call $tok_cp $tb $base))
     (when (i32.eq $h $DC_DECLARE_CONST)
       (set $out (call $tok_buf_new $n))
+      (call $tok_extend_range $out $tb 0 $base)
       (call $tok_push_cp $out $DC_DECLARE_PUB)
-      (call $tok_extend_range $out $tb 1 $n)
+      (call $tok_extend_range $out $tb (i32.add $base 1) $n)
       (return $out))
     (when
       (i32.and
-        (i32.gt_u $n 1)
+        (i32.gt_u $n (i32.add $base 1))
         (i32.and
-          (i32.eq (call $tok_cp $tb 1) $DC_BOOLEAN_FALSE)
+          (i32.eq (call $tok_cp $tb (i32.add $base 1)) $DC_BOOLEAN_FALSE)
           (i32.or
             (i32.or (i32.eq $h $DC_BEGIN_ROUTINE_DECL) (i32.eq $h $DC_BEGIN_POS_STRUCT_DECL))
             (i32.or
               (i32.eq $h $DC_DECLARE_BRAND_TYPE)
               (i32.or (i32.eq $h $DC_BEGIN_NAMED_STRUCT_DECL) (i32.eq $h $DC_BEGIN_ENUM_DECL))))))
       (set $out (call $tok_buf_new $n))
+      (call $tok_extend_range $out $tb 0 $base)
       (call $tok_push_cp $out $h)
       (call $tok_push_cp $out $DC_BOOLEAN_TRUE)
-      (call $tok_extend_range $out $tb 2 $n)
+      (call $tok_extend_range $out $tb (i32.add $base 2) $n)
       (return $out))
     (get $tb))
 
@@ -3096,6 +3111,7 @@
     (set $st (call $strip_leading_comments $tb))
     (when (i32.eqz (call $tok_count $st)) (return 0))
     (set $cp (call $tok_cp $st 0))
+    (when (i32.eq $cp $DC_STAGE_L_INTERNAL_ITEM) (return 1))
     (i32.or
       (i32.or
         (i32.or (i32.eq $cp $DC_BEGIN_MODULE) (i32.eq $cp $DC_BEGIN_STAGER_MODULE))
@@ -3278,7 +3294,9 @@
           (i32.or (i32.eq $cp0 $DC_HAS_VALUE) (i32.eq $cp0 $DC_SUPPORT_WIP))
           (i32.or
             (i32.eq $cp0 $DC_DISTRIBUTE_OVER_EACH)
-            (i32.or (i32.eq $cp0 $DC_IS_STABLE) (i32.eq $cp0 $DC_IN_CONTEXT_OF))))))
+            (i32.or
+              (i32.or (i32.eq $cp0 $DC_IS_STABLE) (i32.eq $cp0 $DC_IN_CONTEXT_OF))
+              (i32.or (i32.eq $cp0 $DC_IS_DETERMINISTIC) (i32.eq $cp0 $DC_IS_MEMBER_OF)))))))
     (set $is_decl (call $tokens_start_stagel_or_r $child))
     (set $is_bare
       (i32.and
@@ -4214,6 +4232,9 @@
     (set $n (call $tok_count $tb))
     (set $i (call $skip_all_comments $tb 0))
     (when (i32.ge_u $i $n) (return 0))
+    (when (i32.eq (call $tok_cp $tb $i) $DC_STAGE_L_INTERNAL_ITEM)
+      (set $i (call $skip_all_comments $tb (i32.add $i 1)))
+      (when (i32.ge_u $i $n) (return 0)))
     (set $head (call $tok_cp $tb $i))
     (when (i32.or (i32.eq $head $DC_DECLARE_CONST) (i32.eq $head $DC_DECLARE_PUB))
       (set $was_pub (i32.eq $head $DC_DECLARE_PUB))

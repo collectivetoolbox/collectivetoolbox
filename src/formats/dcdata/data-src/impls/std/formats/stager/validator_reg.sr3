@@ -41,9 +41,9 @@ use std/formats/stager/validator_types:
     srImportedSym srLocalTypeEntry srDcTypeEntry srDcNameEntry
     srDcSymEntry srValExportEntry srRoutineExportEntry srNsExports
     srTypeDefs srTypeEnv formatSpan formatParamTypes emptyNsExports
-    isStagelInternalName typeRefsSlInternal canonKeyListContains
-    findPosStructDef findBrandDef findNamedStructDef findEnumDef
-    canonicalizeSrType canonicalizeSrTypeList typeContainsBufWithDefs
+    canonKeyListContains findPosStructDef findBrandDef
+    findNamedStructDef findEnumDef canonicalizeSrType
+    canonicalizeSrTypeList typeContainsBufWithDefs
     checkStagerValueTypeShape checkSrTypeWellFormed
     checkUnguardedTypeCycles checkPubDcShorthand
     bridgeStage1TypeForStager
@@ -119,10 +119,10 @@ v/option/s/exportNsForPub srModuleSymReg/reg
 : Registers one top-level type header onto `reg`.
 : @dc l8590018049
 v/vSymRegRes/registerOneTypeHeader srModuleSymReg/initReg s/name
-        option/dc/dcId b/pubDcSyntax b/isStructTable b/isOpaque
-        srSpan/span
+        b/stagelInternal option/dc/dcId b/pubDcSyntax b/isStructTable
+        b/isOpaque srSpan/span
     let srModuleSymReg/reg /initReg.
-    if and field /reg forbidSlInternal: } isStagelInternalName /name
+    if and field /reg forbidSlInternal: } /stagelInternal
         return
             vSymRegRes:err
                 cat
@@ -208,6 +208,7 @@ v/vSymRegRes/registerTypeHeaders srModuleSymReg/initReg
                 match
                     registerOneTypeHeader /reg
                         field /s name:
+                        field /s stagelInternal:
                         field /s dcId:
                         field /s pubDcSyntax:
                         true
@@ -223,6 +224,7 @@ v/vSymRegRes/registerTypeHeaders srModuleSymReg/initReg
                 match
                     registerOneTypeHeader /reg
                         field /b name:
+                        field /b stagelInternal:
                         field /b dcId:
                         field /b pubDcSyntax:
                         false
@@ -238,6 +240,7 @@ v/vSymRegRes/registerTypeHeaders srModuleSymReg/initReg
                 match
                     registerOneTypeHeader /reg
                         field /ns name:
+                        field /ns stagelInternal:
                         field /ns dcId:
                         field /ns pubDcSyntax:
                         true
@@ -253,6 +256,7 @@ v/vSymRegRes/registerTypeHeaders srModuleSymReg/initReg
                 match
                     registerOneTypeHeader /reg
                         field /en name:
+                        field /en stagelInternal:
                         field /en dcId:
                         field /en pubDcSyntax:
                         false
@@ -317,6 +321,7 @@ pub v/vSymRegRes/registerAndValidateTypes srModuleSymReg/initReg
                         originalName: field /s name:
                         fields: /cflist
                         isPub: field /s isPub:
+                        stagelInternal: field /s stagelInternal:
                         dcId: field /s dcId:
                         span: field /s span:
                     }.
@@ -343,6 +348,8 @@ pub v/vSymRegRes/registerAndValidateTypes srModuleSymReg/initReg
                                 isOpaque: field /b isOpaque:
                                 innerTy: /ci
                                 isPub: field /b isPub:
+                                stagelInternal:
+                                    field /b stagelInternal:
                                 dcId: field /b dcId:
                                 span: field /b span:
                             }.
@@ -364,16 +371,6 @@ pub v/vSymRegRes/registerAndValidateTypes srModuleSymReg/initReg
                 let buf/srNamedFieldDef/nfs
                     bufNew srNamedFieldDef: len field /ns fields:.
                 foreach srFieldDecl/fd: field /ns fields:
-                    if
-                        and /forbid
-                            isStagelInternalName field /fd name:
-                        set /bodyErr
-                            cat
-                                "StageL-internal field '"
-                                field /fd name:
-                                "' forbidden at "
-                                formatSpan field /fd span:.
-                        break.
                     if strSeen /seen field /fd name:
                         set /bodyErr
                             cat
@@ -407,6 +404,7 @@ pub v/vSymRegRes/registerAndValidateTypes srModuleSymReg/initReg
                         originalName: field /ns name:
                         fields: /nflist
                         isPub: field /ns isPub:
+                        stagelInternal: field /ns stagelInternal:
                         dcId: field /ns dcId:
                         span: field /ns span:
                     }.
@@ -421,16 +419,6 @@ pub v/vSymRegRes/registerAndValidateTypes srModuleSymReg/initReg
                 let buf/srEnumVarDef/evs
                     bufNew srEnumVarDef: len field /en variants:.
                 foreach srEnumVarDecl/vd: field /en variants:
-                    if
-                        and /forbid
-                            isStagelInternalName field /vd name:
-                        set /bodyErr
-                            cat
-                                "StageL-internal variant '"
-                                field /vd name:
-                                "' forbidden at "
-                                formatSpan field /vd span:.
-                        break.
                     if strSeen /seen field /vd name:
                         set /bodyErr
                             cat
@@ -473,6 +461,7 @@ pub v/vSymRegRes/registerAndValidateTypes srModuleSymReg/initReg
                         originalName: field /en name:
                         variants: /evlist
                         isPub: field /en isPub:
+                        stagelInternal: field /en stagelInternal:
                         dcId: field /en dcId:
                         span: field /en span:
                     }.
@@ -704,7 +693,7 @@ v/vSymRegRes/registerOneTopValue srModuleSymReg/initReg
     immu b/forbid field /reg forbidSlInternal:.
     immu srSpan/sp field /v span:.
     immu s/vname field /v name:.
-    if and /forbid isStagelInternalName /vname
+    if and /forbid field /v stagelInternal:
         return
             vSymRegRes:err
                 cat
@@ -778,6 +767,8 @@ v/vSymRegRes/registerOneTopValue srModuleSymReg/initReg
                                     structNew srDcValEntry:
                                         dcId: /d
                                         ty: /canonTy
+                                        stagelInternal:
+                                            field /v stagelInternal:
                                     }
                                 }.
     set /reg
@@ -793,6 +784,8 @@ v/vSymRegRes/registerOneTopValue srModuleSymReg/initReg
                                     namespace: option/s:none
                                     originalName: /vname
                                     ty: /canonTy
+                                    stagelInternal:
+                                        field /v stagelInternal:
                                     dcId: field /v dcId:
                                 }
                         }
@@ -822,6 +815,8 @@ v/vSymRegRes/registerOneTopValue srModuleSymReg/initReg
                             structNew srValExportEntry:
                                 name: /vname
                                 ty: /canonTy
+                                stagelInternal:
+                                    field /v stagelInternal:
                                 dcId: field /v dcId:
                             }
                         }.
@@ -836,6 +831,8 @@ v/vSymRegRes/registerOneTopValue srModuleSymReg/initReg
                                 namespace: /expNs
                                 originalName: /vname
                                 ty: /canonTy
+                                stagelInternal:
+                                    field /v stagelInternal:
                                 dcId: option/dc:some /d
                             }
                         /sp
@@ -854,14 +851,6 @@ pub v/vTypeListRes/canonicalizeRoutineParams srModuleSymReg/reg
     let buf/srType/ptys bufNew srType: len /params.
     let s/pErr "".
     foreach srParam/p: /params
-        if and /forbid isStagelInternalName field /p name:
-            set /pErr
-                cat
-                    "StageL-internal parameter '"
-                    field /p name:
-                    "' forbidden at "
-                    formatSpan field /p span:.
-            break.
         if
             or
                 eq field /p ty: } mkPrimType srTypeKind:primVoid
@@ -923,7 +912,7 @@ v/vSymRegRes/registerOneTopRoutine srModuleSymReg/initReg
     immu b/forbid field /reg forbidSlInternal:.
     immu srSpan/sp field /r span:.
     immu s/rname field /r name:.
-    if and /forbid isStagelInternalName /rname
+    if and /forbid field /r stagelInternal:
         return
             vSymRegRes:err
                 cat
@@ -1079,6 +1068,7 @@ v/vSymRegRes/registerOneTopRoutine srModuleSymReg/initReg
             params: /paramTys
             isSlurpy: field /r isSlurpy:
             isPub: field /r isPub:
+            stagelInternal: field /r stagelInternal:
             dcId: field /r dcId:
             mayFault: and not field /reg isStageR: } } /bodyHasFault
         }.

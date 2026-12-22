@@ -44,9 +44,8 @@ use std/formats/stager/ast:
 }.
 use std/formats/stager/format_lit: sAtomicUnits }.
 use std/formats/stager/validator_types:
-    bufPolicyDisallowed srEnumDef formatSpan isStagelInternalName
-    findEnumDef typeIsOrContainsBuf checkStagerValueTypeShape
-    typesCompatible
+    bufPolicyDisallowed srEnumDef formatSpan findEnumDef
+    typeIsOrContainsBuf checkStagerValueTypeShape typesCompatible
 }.
 use std/formats/stager/validator_decls: srModuleSymReg regTypeDefs }.
 use std/formats/stager/validator_flow:
@@ -752,14 +751,6 @@ v/vExprCheckRes/checkForEachExpr srModValState/initVst
     immu srType/neverTy mkPrimType srTypeKind:primNever.
     immu srType/voidTy mkPrimType srTypeKind:primVoid.
     immu s/ename field /expr strVal:.
-    if and field /reg forbidSlInternal: } isStagelInternalName /ename
-        return
-            vExprCheckRes:err
-                cat
-                    "StageL-internal loop variable '"
-                    /ename
-                    "' forbidden at "
-                    formatSpan /sp.
     if nameExistsInLocalOrTop /initVst /ename
         return
             vExprCheckRes:err
@@ -1012,16 +1003,6 @@ v/vExprCheckRes/checkMatchExpr srModValState/initVst
                         break.
                     case some srParam/bp:
                         immu s/bn field /bp name:.
-                        if
-                            and
-                                field /reg forbidSlInternal:
-                                isStagelInternalName /bn
-                            set /armErr
-                                cat
-                                    "StageL-internal match binding '"
-                                    /bn
-                                    "' forbidden".
-                            break.
                         if nameExistsInLocalOrTop /vst /bn
                             set /armErr
                                 cat

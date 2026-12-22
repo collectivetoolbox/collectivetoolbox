@@ -48,7 +48,13 @@ fn claim_graph_item_owner(
             v.is_pub = true;
             v.pub_dc_syntax = false;
             v.dc_id = Some(target_dc);
-            (v.name.clone(), GraphOwnerKind::Value { ty: v.ty.clone() })
+            (
+                v.name.clone(),
+                GraphOwnerKind::Value {
+                    ty: v.ty.clone(),
+                    stagel_internal: v.stagel_internal,
+                },
+            )
         }
         TopDecl::Struct(s) if matches_dc(s.dc_id) => {
             s.is_pub = true;
@@ -58,6 +64,7 @@ fn claim_graph_item_owner(
                 s.name.clone(),
                 GraphOwnerKind::Struct {
                     fields: s.fields.clone(),
+                    stagel_internal: s.stagel_internal,
                 },
             )
         }

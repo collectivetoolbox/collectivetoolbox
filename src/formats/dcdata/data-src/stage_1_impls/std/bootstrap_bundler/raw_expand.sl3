@@ -297,7 +297,11 @@ v/b/isBareInFramePayload l/dcVal/ch
                             dcShortId /dcDistributeStatementOverEach
                         or
                             eq /cs0 dcShortId /dcIsStable
-                            eq /cs0 dcShortId /dcInContextOf.
+                            or
+                                eq /cs0 dcShortId /dcInContextOf
+                                or
+                                    eq /cs0 u32:2736
+                                    eq /cs0 u32:2737.
     if /isStmt return false.
     if tokensStartStageLOrR /ch } return false.
     if tokensStartWasmDefinition /ch } return false.

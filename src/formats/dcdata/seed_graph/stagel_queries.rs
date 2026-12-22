@@ -196,6 +196,7 @@ impl SeedGraphIndex {
             first,
             t if t == sh(DC_BEGIN_MODULE)
                 || t == sh(DC_BEGIN_STAGER_MODULE)
+                || t == sh(DC_STAGE_L_INTERNAL_ITEM)
                 || t == sh(DC_BEGIN_ROUTINE_DECL)
                 || t == sh(DC_BEGIN_ROUTINE)
                 || t == sh(DC_BEGIN_TEST_BLOCK)
@@ -637,9 +638,18 @@ impl SeedGraphIndex {
             chars.push(DcChar::from_u128(gid));
         }
         let stripped = crate::stagel3::dc_tokens::strip_comment_frames(&chars);
-        let Some(first) = stripped.first().copied() else {
+        let Some(mut first) = stripped.first().copied() else {
             return false;
         };
+        if self.token_fills_canonical_or_equiv_role(
+            first.to_u128(),
+            crate::syntax::DcRole::StageLInternalItem,
+        ) {
+            let Some(second) = stripped.get(1).copied() else {
+                return false;
+            };
+            first = second;
+        }
         let u = first.to_u128();
         self.token_fills_canonical_or_equiv_role(
             u,
@@ -1233,8 +1243,16 @@ impl SeedGraphIndex {
         Ok(None)
     }
 
-    /// Resolves decoupled non-executable metadata (`is_pub`, `Dc 574` name, home namespace
-    /// via `Dc 646` or `Dc 598`, `Dc 573` description, and `Dc 1942` test suite tokens)
+    /// Returns `true` when `subj` has an active `(Dc 2737 "Is a member of", subj, Dc 2006)`
+    /// statement classifying it as a StageL-internal programmatic item.
+    #[must_use]
+    pub fn is_stagel_internal_item(&self, subj: DcShorthand) -> bool {
+        self.get_direct_objects(sh(DC_IS_MEMBER_OF), subj)
+            .contains(&sh(DC_STAGE_L_INTERNAL_ITEM))
+    }
+
+    /// Resolves decoupled non-executable metadata (`is_pub`, `stagel_internal`, `Dc 574` name,
+    /// home namespace via `Dc 646` or `Dc 598`, `Dc 573` description, and `Dc 1942` test suite tokens)
     /// attached to a StageL/StageR routine entity or direct `Dc 2240..2241` value node `subj`.
     pub fn resolve_stagel_routine_metadata(
         &self,
@@ -1245,6 +1263,7 @@ impl SeedGraphIndex {
         let sh_assoc = sh(DC_IS_ASSOCIATED_WITH);
         let sh_suite = sh(DC_ROUTINE_TEST_SUITE);
         let sh_in_ctx = sh(DC_IN_CONTEXT_OF);
+        let stagel_internal = self.is_stagel_internal_item(subj);
 
         let exported_ns = self.resolve_stagel_entity_namespace(subj)?;
         let is_direct_value_node = match subj {
@@ -1353,6 +1372,7 @@ impl SeedGraphIndex {
 
         Ok(StagelRoutineGraphMeta {
             is_pub,
+            stagel_internal,
             name,
             home_namespace,
             description,

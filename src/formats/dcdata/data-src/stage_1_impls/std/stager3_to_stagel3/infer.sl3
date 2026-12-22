@@ -220,8 +220,38 @@ v/l/modScope/buildModuleScopesIndexed l/parsedMod/mods
                             /ts
                             /alRaw.
                 set /cur hashIndexNext /nsKeyIdx /cur.
+        immu l/aliasEntry/alsRaw bufFreeze /als.
+        let l/aliasEntry/alsFrozen /alsRaw.
+        if field /pm u32:0
+            immu buf/aliasEntry/filt bufNew aliasEntry: len /alsRaw.
+            foreach aliasEntry/ae: /alsRaw
+                immu u8/ak field /ae u32:1.
+                immu u64/ad conv u64: field /ae u32:2.
+                if eq /ak u8:0
+                    if field get field /fullEnv u32:3 } /ad } u32:5
+                        fault.
+                    bufPush /filt /ae.
+                elif eq /ak u8:4
+                    if field get field /fullEnv u32:7 } /ad } u32:5
+                        fault.
+                    bufPush /filt /ae.
+                elif eq /ak u8:5
+                    immu routineInfo/ari
+                        get field /fullEnv u32:8 } /ad.
+                    if not field /ari u32:8
+                        bufPush /filt /ae.
+                else
+                    bufPush /filt /ae.
+            set /alsFrozen bufFreeze /filt.
+            foreach aliasEntry/ae2: /alsRaw
+                if eq field /ae2 u32:1 } u8:5
+                    let b/hasAllowed false.
+                    foreach aliasEntry/fe: /alsFrozen
+                        if eq field /fe u32:0 } field /ae2 u32:0
+                            set /hasAllowed true.
+                    if not /hasAllowed } fault.
         bufPush /scopesBuf
-            makeModScope /mIdx bufFreeze /als } l/synthImport: }.
+            makeModScope /mIdx /alsFrozen l/synthImport: }.
         set /mi add /mi u64:1.
     bufFreeze /scopesBuf.
 
@@ -370,6 +400,7 @@ v/rType/resolveValueRefType compEnv/env modScope/mScope fnCtx/fctx
             immu valDef/vd get /vs sub /cur u64:1.
             immu tup: b dcVal }/od field /vd u32:2.
             if and field /od u32:0 } eq field /od u32:1 } /tdc
+                if field /vd u32:5 } fault.
                 return field /vd u32:4.
             set /cur hashIndexNext /vDcIdx /cur.
         fault.
@@ -400,10 +431,9 @@ v/rType/resolveValueRefType compEnv/env modScope/mScope fnCtx/fctx
                 and
                     eq field /ae u32:0 } /name
                     eq field /ae u32:1 } u8:4
-                return
-                    field
-                        get /vs conv u64: field /ae u32:2
-                        u32:4.
+                immu valDef/avd get /vs conv u64: field /ae u32:2.
+                if field /avd u32:5 } fault.
+                return field /avd u32:4.
             set /cur hashIndexNext /alIdx /cur.
         fault.
 

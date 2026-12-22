@@ -570,6 +570,8 @@ pub const DC_ERROR_CAPABILITY_DENIED: DcChar = DcChar::from_short(2003);
 pub const DC_HOST_SYNC_OPERATION: DcChar = DcChar::from_short(2004);
 /// Typed capability request verb and capability-domain identifier for live graph persistence or unpinned live-HEAD operations (impure with graph). (Dc 2005).
 pub const DC_HOST_LIVE_GRAPH_OPERATION: DcChar = DcChar::from_short(2005);
+/// Category of Stage 1 (StageL 3) programmatic routines, bindings, and types restricted to Stage 1 internal use and inaccessible from StageR 3 or higher-stage modules. (Dc 2006).
+pub const DC_STAGE_L_INTERNAL_ITEM: DcChar = DcChar::from_short(2006);
 /// Begins a tokenized module containing an optional namespace declaration, zero or more use imports, and zero or more top-level items. (Dc 2192).
 pub const DC_BEGIN_MODULE: DcChar = DcChar::from_short(2192);
 /// Terminates a module begun by Dc 2192. (Dc 2193).
@@ -1118,6 +1120,8 @@ pub const DC_TRAIT_ORD: DcChar = DcChar::from_short(2690);
 pub const DC_TRAIT_DROP: DcChar = DcChar::from_short(2691);
 /// Asserts whether the subject character, instruction, format, or operation is deterministic across all supported execution platforms. Declared selectively where explicit fail-closed allowlisting is needed (such as WebAssembly instructions and value-type formats); there is no intention to declare Dc 2736 on every Dc that has deterministic operation. (Dc 2736).
 pub const DC_IS_DETERMINISTIC: DcChar = DcChar::from_short(2736);
+/// Asserts that the subject entity or item is a member of the object collection, group, category, or composite definition. (Dc 2737).
+pub const DC_IS_MEMBER_OF: DcChar = DcChar::from_short(2737);
 
 /// Converts a short Document Character (Dc) ID to its long (Global Graph) ID.
 #[must_use]

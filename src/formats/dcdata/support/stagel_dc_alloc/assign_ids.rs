@@ -699,6 +699,7 @@ mod tests {
         let formatted_compute =
             format_top_decl_to_sl3(&TopDecl::Routine(RoutineDecl {
                 comments_before: Vec::new(),
+                stagel_internal: compute_meta.stagel_internal,
                 is_pub: compute_meta.is_pub,
                 pub_dc_syntax: false,
                 dc_id: None,

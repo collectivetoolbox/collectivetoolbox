@@ -146,10 +146,9 @@ pub struct variantDecl: l/u8 b rawType.
 pub struct rawBrand: b b tup: b dcVal } l/u8 rawType.
 
 : Named or Stage 1 positional struct declaration (`isPub`, `optDc`,
-: `name`,
-: `fields`).
+: `name`, `fields`, `isSlInternal`).
 : @dc l8589982987
-pub struct rawStruct: b tup: b dcVal } l/u8 l/fieldDecl.
+pub struct rawStruct: b tup: b dcVal } l/u8 l/fieldDecl b.
 
 : Algebraic enum declaration (`isPub`, `optDc`, `name`, `variants`).
 : @dc l8589982988
@@ -171,7 +170,7 @@ pub struct matchArm: l/u8 b rawType l/u8 exprNode.
 pub struct testCase: l/exprNode u8 exprNode.
 
 : Routine declaration (`isPub`, `optDc`, `retTy`, `name`, `params`,
-: `tests`, `body`, `isSlurpy`).
+: `tests`, `body`, `isSlurpy`, `isSlInternal`).
 : @dc l8589982992
 pub struct rawRoutine:
     b.
@@ -182,11 +181,12 @@ pub struct rawRoutine:
     l/testCase.
     exprNode.
     b.
+    b.
 
 : Top-level constant declaration (`isPub`, `optDc`, `ty`, `name`,
-: `valExpr`).
+: `valExpr`, `isSlInternal`).
 : @dc l8589982993
-pub struct rawConst: b tup: b dcVal } rawType l/u8 exprNode.
+pub struct rawConst: b tup: b dcVal } rawType l/u8 exprNode b.
 
 : Unified StageR 3 expression AST node:
 : `kind`:
@@ -257,9 +257,9 @@ pub struct parsedMod:
     l/rawRoutine.
 
 : Canonical definition entries across all modules in the compilation
-: unit.
+: unit (`modIdx`, `isPub`, `optDc`, `name`, `fields`, `isSlInternal`).
 : @dc l8589982996
-pub struct s1StructDef: u32 b tup: b dcVal } l/u8 l/rType.
+pub struct s1StructDef: u32 b tup: b dcVal } l/u8 l/rType b.
 
 : Single field definition (name and resolved type) of a StageR struct.
 : @dc l8589982997
@@ -283,11 +283,11 @@ pub struct enumDef: u32 b tup: b dcVal } l/u8 l/enumVarDef l/rType.
 
 : Resolved top-level StageR value/constant declaration metadata.
 : @dc l8589983002
-pub struct valDef: u32 b tup: b dcVal } l/u8 rType.
+pub struct valDef: u32 b tup: b dcVal } l/u8 rType b.
 
 : Resolved top-level StageR routine signature metadata.
 : @dc l8589983003
-pub struct routDef: u32 b tup: b dcVal } l/u8 l/u8 rType l/rType b.
+pub struct routDef: u32 b tup: b dcVal } l/u8 l/u8 rType l/rType b b.
 
 : Pre-built `O(1)` symbol-table `hashIndex` bundle for `compEnv`:
 : `0`=nsKeyIdx, `1`=s1ByDcIdx, `2`=s1ByModNameIdx, `3`=nsByDcIdx,

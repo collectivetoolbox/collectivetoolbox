@@ -186,20 +186,29 @@ pub v/tup: b l/graphDeclItem }/unpackGraphEntryTokens dc/subj u128/sid
 : or `2199 -> 2200`).
 : @dc l8589992868
 pub v/l/dc/flipDeclTokensPub l/dc/tokens
-    if eq len /tokens } u64:0 } return /tokens.
-    immu dc/h dcAtOr /tokens u64:0 dc:0.
+    immu u64/n len /tokens.
+    if eq /n u64:0 } return /tokens.
+    let u64/base u64:0.
+    if eq dcAtOr /tokens u64:0 dc:0 } dc:2006
+        set /base skipAllComments /tokens u64:1.
+        if ge /base /n } return /tokens.
+    immu dc/h dcAtOr /tokens /base dc:0.
     if eq /h /dcDeclareConst
-        let buf/dc/out bufNew dc: len /tokens.
+        let buf/dc/out bufNew dc: /n.
+        match slice /tokens u64:0 /base
+            case some l/dc/pre: bufExtend /out /pre.
+            case none: nop.
         bufPush /out /dcDeclarePub.
-        match slice /tokens u64:1 len /tokens
+        match slice /tokens wrapAdd /base u64:1 } /n
             case some l/dc/rest: bufExtend /out /rest.
             case none: nop.
         return bufFreeze /out.
+    immu u64/visIdx wrapAdd /base u64:1.
     if
         and
-            gt len /tokens } u64:1
+            gt /n /visIdx
             and
-                eq dcAtOr /tokens u64:1 dc:0 } /dcBooleanFalse
+                eq dcAtOr /tokens /visIdx dc:0 } /dcBooleanFalse
                 or
                     eq /h /dcBeginRoutineDecl
                     or
@@ -209,14 +218,53 @@ pub v/l/dc/flipDeclTokensPub l/dc/tokens
                             or
                                 eq /h /dcBeginNamedStructDecl
                                 eq /h /dcBeginEnumDecl
-        let buf/dc/out bufNew dc: len /tokens.
+        let buf/dc/out bufNew dc: /n.
+        match slice /tokens u64:0 /base
+            case some l/dc/pre: bufExtend /out /pre.
+            case none: nop.
         bufPush /out /h.
         bufPush /out /dcBooleanTrue.
-        match slice /tokens u64:2 len /tokens
+        match slice /tokens wrapAdd /base u64:2 } /n
             case some l/dc/rest: bufExtend /out /rest.
             case none: nop.
         return bufFreeze /out.
     /tokens.
+
+: Prepends `Dc 2006` (`StageLInternalItem`) to a single-item graph
+: declaration token list when `sid` is in `slIntSet`.
+pub v/l/dc/prependStageLInternalIfMember u128/sid l/l/u128/slIntSet
+        l/dc/rawTokens
+    if not u128SetContains /slIntSet /sid } return /rawTokens.
+    immu l/dc/st stripLeadingComments /rawTokens.
+    if eq len /st } u64:0 } return /rawTokens.
+    immu dc/first dcAtOr /st u64:0 dc:0.
+    if
+        or
+            eq /first dc:2006
+            or
+                eq /first /dcBeginModule
+                eq /first /dcBeginStagerModule
+        return /rawTokens.
+    concat l/dc: dc:2006 } /st.
+
+: Queries all active `(Dc 2737, subj, Dc 2006)` (`IsMemberOf`
+: `StageLInternalItem`) entity IDs into a `u128` set.
+pub v/tup: capClient b l/l/u128 l/dc }/queryStageLInternalSet
+        capClient/cli
+    immu capTripleListRes/tr
+        queryTriples /cli true dc:2737 false dc:0 true dc:2006.
+    if not field /tr ok:
+        return
+            tupNew:
+                field /tr cli:
+                false emptyU128Set
+                field /tr errTokens:
+            }.
+    let l/l/u128/setOut emptyU128Set.
+    foreach tripleRec/rec: field /tr triples:
+        set /setOut
+            u128SetInsert /setOut u128FromDc field /rec subj:.
+    tupNew: field /tr cli: } true /setOut l/dc: } }.
 
 : Wraps namespace, imports, and declarations into a synthetic module.
 : @dc l8589992869
@@ -374,10 +422,10 @@ pub v/l/dc/wrapRoutineValueNodeIf2240 dc/subj b/isPub l/u8/identBytes
     bufPush /out /dcEndRoutineDecl.
     bufFreeze /out.
 
-: Loads all graph-resident StageL/StageR modules for a namespace.
-: @dc l8589992873
-pub v/loadNsRes/loadNamespaceModules capClient/cli l/l/u8/segs
-        b/allowStager
+: Loads all graph-resident StageL/StageR modules for a namespace using
+: pre-queried `slIntSet`.
+pub v/loadNsRes/loadNamespaceModulesWithSlSet capClient/cli
+        l/l/u8/segs b/allowStager l/l/u128/slIntSet
     let capClient/curCli /cli.
     immu l/u8/nsKey joinNsSegs /segs.
     immu capU128ListRes/fpRes findFilePathContextNodes /curCli /segs.
@@ -482,6 +530,10 @@ pub v/loadNsRes/loadNamespaceModules capClient/cli l/l/u8/segs
                         true
                         field /idr rawBytes:
                         /nsEntryToks.
+            set /nsEntryToks
+                prependStageLInternalIfMember /sid
+                    /slIntSet
+                    /nsEntryToks.
             immu tup: b l/graphDeclItem }/slUnp
                 unpackGraphEntryTokens /subj
                     /sid
@@ -612,6 +664,26 @@ pub v/loadNsRes/loadNamespaceModules capClient/cli l/l/u8/segs
         mods: bufFreeze /modsOut
         errTokens: l/dc: }
     }.
+
+: Loads all graph-resident StageL/StageR modules for a namespace.
+: @dc l8589992873
+pub v/loadNsRes/loadNamespaceModules capClient/cli l/l/u8/segs
+        b/allowStager
+    immu tup: capClient b l/l/u128 l/dc }/slq
+        queryStageLInternalSet /cli.
+    if not field /slq u32:1
+        return
+            structNew loadNsRes:
+                cli: field /slq u32:0
+                ok: false
+                mods: l/bundledMod: }
+                errTokens: field /slq u32:3
+            }.
+    loadNamespaceModulesWithSlSet
+        field /slq u32:0
+        /segs
+        /allowStager
+        field /slq u32:2.
 
 : Resolves the declaring namespace path segments for `subj`.
 : @dc l8589992874

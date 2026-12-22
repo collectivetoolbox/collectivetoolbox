@@ -31,7 +31,6 @@ use super::StructDef;
 use super::super::ast::{
     Span, StageLType, StructTypeRef, format_dc_shorthand,
 };
-use super::workspace::is_stagel_internal_name;
 use crate::{DcChar, DcShorthand};
 use std::collections::{BTreeMap, HashMap, HashSet};
 
@@ -64,13 +63,14 @@ fn canonicalize_struct_ident(
     env: &TypeEnv<'_>,
     span: Span,
 ) -> Result<StageLType> {
-    if env.forbid_stagel_internal && is_stagel_internal_name(name) {
-        bail!(
-            "StageL-internal type '{name}' cannot be referenced outside Stage 1 at {span}"
-        );
-    }
     if let Some((ns, orig)) = env.local_structs.get(name) {
-        if env.forbid_stagel_internal && is_stagel_internal_name(orig) {
+        let key = (ns.clone(), orig.clone());
+        if env.forbid_stagel_internal
+            && env
+                .struct_defs
+                .get(&key)
+                .is_some_and(|sdef| sdef.stagel_internal)
+        {
             bail!(
                 "StageL-internal struct '{orig}' cannot be referenced outside Stage 1 at {span}"
             );
@@ -89,16 +89,14 @@ fn canonicalize_struct_dc(
     span: Span,
 ) -> Result<StageLType> {
     let sh = format_dc_shorthand(dc);
-    if env.forbid_stagel_internal
-        && let Some(orig) = env.top_dc_names.get(&dc)
-        && is_stagel_internal_name(orig)
-    {
-        bail!(
-            "StageL-internal struct '{orig}' ('dc/{sh}') cannot be referenced outside Stage 1 at {span}"
-        );
-    }
     if let Some((ns, orig)) = env.dc_structs.get(&dc) {
-        if env.forbid_stagel_internal && is_stagel_internal_name(orig) {
+        let key = (ns.clone(), orig.clone());
+        if env.forbid_stagel_internal
+            && env
+                .struct_defs
+                .get(&key)
+                .is_some_and(|sdef| sdef.stagel_internal)
+        {
             bail!(
                 "StageL-internal struct '{orig}' ('dc/{sh}') cannot be referenced outside Stage 1 at {span}"
             );
@@ -108,6 +106,7 @@ fn canonicalize_struct_dc(
             name: orig.clone(),
         }));
     }
+    let _ = env.top_dc_names;
     bail!("Unknown StageL struct Dc reference 'dc/{sh}' at {span}")
 }
 

@@ -229,6 +229,7 @@ pub v/tup: b l/u8 }/bridgeFormatRoutineDecompDcTokens l/u8/dctfBytes
                 commentsBefore: l/srComment: }
                 isPub: /isPub
                 pubDcSyntax: /pubDcSyntax
+                stagelInternal: false
                 dcId: /dcOpt
                 returnType: field /ar returnType:
                 name: /name
@@ -616,12 +617,15 @@ pub v/tup: b l/l/l/u8 l/u8 }/bridgeCompileArtifacts
                             u8:8.
                         else
                             u8:0.
-                immu u8/flags
+                immu u8/f4
                     bitOr /f3
                         if isSome field /a testSuiteTokens:
                             u8:16.
                         else
                             u8:0.
+                immu u8/flags
+                    bitOr /f4
+                        if field /a stagelInternal: } u8:32 u8:0.
                 immu l/u8/docBytes
                     match field /a docDescription:
                         case some s/ds: sToDctfBytes /ds.

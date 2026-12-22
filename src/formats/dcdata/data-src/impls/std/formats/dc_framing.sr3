@@ -766,6 +766,7 @@ pub v/b/tokensStartStageLOrR l/dc/tokens
     immu l/dc/stripped stripLeadingComments /tokens.
     if eq len /stripped } u64:0 } return false.
     immu u32/sid dcShortId dcAtOr /stripped u64:0 dc:0.
+    if eq /sid u32:2006 } return true.
     if
         or
             eq /sid dcShortId /dcBeginModule
@@ -1229,8 +1230,8 @@ pub v/u64/skipBalancedFrame l/dc/tokens u64/pos dc/openTok dc/closeTok
         set /i wrapAdd /i u64:1.
     /i.
 
-: Parses the `[atom_dc]` node ID operand after a pin clause tag (`Dc 641`
-: or `Dc 1967`) at `p1`.
+: Parses the `[atom_dc]` node ID operand after a pin clause tag
+: (`Dc 641` or `Dc 1967`) at `p1`.
 : @dc l8590071789
 v/optU128Step/parsePinClauseOperandAt l/dc/tokens u64/p1
     immu u64/n len /tokens.

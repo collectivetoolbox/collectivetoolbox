@@ -102,11 +102,55 @@ pub v/bundledMod/buildNsStratumBundledMod l/u8/nsKey l/l/u8/segs
         /sorted l/dcVal: }
     }.
 
+: Prepends `Dc 2006` (`StageLInternalItem`) to a single-item graph
+: declaration token list when `sid` is in `slIntSet`.
+v/l/dcVal/prependStageLInternalIfMember u128Val/sid
+        l/l/u128Val/slIntSet l/dcVal/rawTokens
+    if not u128SetContains /slIntSet /sid } return /rawTokens.
+    immu l/dcVal/st stripLeadingComments /rawTokens.
+    if eq len /st } u64:0 } return /rawTokens.
+    immu dcVal/slIntDc dcNew u64:1116118 u64:0.
+    immu dcVal/first get /st u64:0.
+    if
+        or
+            eq /first /slIntDc
+            or
+                eq /first /dcBeginModule
+                eq /first /dcBeginStagerModule
+        return /rawTokens.
+    concat l/dcVal: /slIntDc } /st.
+
+: Queries all active `(Dc 2737, subj, Dc 2006)` (`IsMemberOf`
+: `StageLInternalItem`) entity IDs into a `u128Val` set.
+v/tup: rawClient b l/l/u128Val l/dcVal }/queryStageLInternalSet
+        rawClient/cli
+    immu dcVal/z dcNew u64:0 u64:0.
+    immu tup: rawClient b l/tripleRec l/dcVal }/tr
+        queryActiveTriples /cli
+            dcNew u64:1116849 u64:0
+            false
+            /z
+            true
+            dcNew u64:1116118 u64:0.
+    if not field /tr u32:1
+        return
+            tupNew:
+                field /tr u32:0
+                false emptyU128Set
+                field /tr u32:3
+            }.
+    let l/l/u128Val/setOut emptyU128Set.
+    foreach tripleRec/rec: field /tr u32:2
+        set /setOut
+            u128SetInsert /setOut dcToU128Raw field /rec u32:2.
+    tupNew: field /tr u32:0 } true /setOut l/dcVal: } }.
+
 : Resolves one `Dc 646` context member `hasAId` into `(cli, tag:
 : 0=skip 1=ok 2=err, subj, sid, payload)`.
 : @dc l8590043996
 v/tup: rawClient u8 dcVal u128Val l/dcVal }/resolveNsCtxMember
         rawClient/cli u128Val/hasAId b/allowStager
+        l/l/u128Val/slIntSet
     immu dcVal/z dcNew u64:0 u64:0.
     if not isSysRegionId /hasAId
         return tupNew: /cli u8:0 /z /u128Zero l/dcVal: } }.
@@ -157,13 +201,14 @@ v/tup: rawClient u8 dcVal u128Val l/dcVal }/resolveNsCtxMember
                 true
                 field /idr u32:2
                 /nsToks.
+    set /nsToks
+        prependStageLInternalIfMember /sid /slIntSet /nsToks.
     tupNew: /curCli u8:1 /subj /sid /nsToks }.
 
 : Loads all graph-resident StageL/StageR modules for namespace `segs`
-: -> `(cli, ok, mods, errTokens)`.
-: @dc l8590043997
-pub v/tup: rawClient b l/bundledMod l/dcVal }/loadNamespaceModules
-        rawClient/cli l/l/u8/segs b/allowStager
+: using pre-queried `slIntSet` -> `(cli, ok, mods, errTokens)`.
+v/tup: rawClient b l/bundledMod l/dcVal }/loadNsModsWithSlSet
+        rawClient/cli l/l/u8/segs b/allowStager l/l/u128Val/slIntSet
     immu dcVal/z dcNew u64:0 u64:0.
     let rawClient/curCli /cli.
     immu l/u8/nsKey joinNsSegs /segs.
@@ -200,7 +245,10 @@ pub v/tup: rawClient b l/bundledMod l/dcVal }/loadNamespaceModules
         foreach tripleRec/ct: field /inCtx u32:2
             immu u128Val/hasAId dcToU128Raw field /ct u32:2.
             immu tup: rawClient u8 dcVal u128Val l/dcVal }/mr
-                resolveNsCtxMember /curCli /hasAId /allowStager.
+                resolveNsCtxMember /curCli
+                    /hasAId
+                    /allowStager
+                    /slIntSet.
             set /curCli field /mr u32:0.
             if eq field /mr u32:1 } u8:2
                 return
@@ -248,6 +296,26 @@ pub v/tup: rawClient b l/bundledMod l/dcVal }/loadNamespaceModules
         bufPush /modsOut
             buildNsStratumBundledMod /nsKey /segs true /frozenSr.
     tupNew: /curCli true bufFreeze /modsOut } l/dcVal: } }.
+
+: Loads all graph-resident StageL/StageR modules for namespace `segs`
+: -> `(cli, ok, mods, errTokens)`.
+: @dc l8590043997
+pub v/tup: rawClient b l/bundledMod l/dcVal }/loadNamespaceModules
+        rawClient/cli l/l/u8/segs b/allowStager
+    immu tup: rawClient b l/l/u128Val l/dcVal }/slq
+        queryStageLInternalSet /cli.
+    if not field /slq u32:1
+        return
+            tupNew:
+                field /slq u32:0
+                false l/bundledMod: }
+                field /slq u32:3
+            }.
+    loadNsModsWithSlSet
+        field /slq u32:0
+        /segs
+        /allowStager
+        field /slq u32:2.
 
 : Resolves the declaring namespace path segments for `subj` ->
 : `(cli, ok, found, segs, errTokens)`.
@@ -313,7 +381,7 @@ pub v/tup: rawClient b b l/l/u8 l/dcVal }/resolveEntityNamespace
 : @dc l8590043999
 pub v/tup: rawClient b l/dcVal b l/u8 l/bundledMod }/resolveRefDcDep
         rawClient/cli u128Val/refU b/allowStager
-        l/l/u128Val/knownLocalSet
+        l/l/u128Val/knownLocalSet l/l/u128Val/slIntSet
     let rawClient/curCli /cli.
     if u128SetContains /knownLocalSet /refU
         return
@@ -401,6 +469,8 @@ pub v/tup: rawClient b l/dcVal b l/u8 l/bundledMod }/resolveRefDcDep
                 /depPub
                 /depIdent
                 /depToks.
+    set /depToks
+        prependStageLInternalIfMember /refU /slIntSet /depToks.
     immu tup: b l/graphDeclItem }/unp
         unpackGraphEntryTokens /refDc
             /refU
@@ -439,7 +509,17 @@ pub v/tup: rawClient b l/dcVal b l/u8 l/bundledMod }/resolveRefDcDep
 : @dc l8590044000
 pub v/transitiveDepsRes/collectTransitiveDepMods rawClient/cli
         l/bundledMod/callerMods b/allowStager
-    let rawClient/curCli /cli.
+    immu tup: rawClient b l/l/u128Val l/dcVal }/slq
+        queryStageLInternalSet /cli.
+    let rawClient/curCli field /slq u32:0.
+    if not field /slq u32:1
+        return
+            structNew transitiveDepsRes:
+                /curCli false l/bundledMod: }
+                field /slq u32:3
+                emptyU128Set
+            }.
+    immu l/l/u128Val/slIntSet field /slq u32:2.
     let buf/bundledMod/depModsBuf bufNew bundledMod: u64:16.
     let l/l/u8/loadedNs l/l/u8: }.
     let l/l/u8/enqueuedNs l/l/u8: }.
@@ -478,9 +558,10 @@ pub v/transitiveDepsRes/collectTransitiveDepMods rawClient/cli
             if not listContainsU8Seq /loadedNs /nsKey
                 set /loadedNs appendUniqueU8Seq /loadedNs /nsKey.
                 immu tup: rawClient b l/bundledMod l/dcVal }/lnr
-                    loadNamespaceModules /curCli
+                    loadNsModsWithSlSet /curCli
                         splitNsKey /nsKey
-                        /allowStager.
+                        /allowStager
+                        /slIntSet.
                 set /curCli field /lnr u32:0.
                 if not field /lnr u32:1
                     return
@@ -520,7 +601,8 @@ pub v/transitiveDepsRes/collectTransitiveDepMods rawClient/cli
                 resolveRefDcDep /curCli
                     /refU
                     /allowStager
-                    /knownLocalSet.
+                    /knownLocalSet
+                    /slIntSet.
             set /curCli field /sr u32:0.
             if not field /sr u32:1
                 return

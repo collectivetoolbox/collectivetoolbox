@@ -44,7 +44,8 @@ use std/formats/stagel/types:
 }.
 use std/formats/stagel/prescan: verbSig prescanSl3ModuleVerbs }.
 use std/formats/stagel/state:
-    peekSkipCommentsIdx consumeCommentsIndentedPast expectDot
+    peekSkipCommentsIdx consumeCommentsIndentedPast
+    consumeTopLevelComments expectDot
 }.
 use std/formats/stagel/expr_state: slState }.
 use std/formats/stagel/exprs: parseSl3Expr parseSl3RoutineDecl }.
@@ -967,15 +968,17 @@ v/tup: b l/dcVal slState l/u8 }/parseSl3TopDecl l/lexTok/tokens
 : @dc l8590015657
 pub v/tup: b l/dcVal l/u8 }/parseSl3FromLexTokens l/lexTok/tokens
     immu dcVal/zeroDc dcNew u64:0 u64:0.
-    immu tup: b l/dcVal b dcVal u64 l/u8 }/pc0
-        consumeCommentsIndentedPast /tokens u64:0 u64:0 true.
+    immu dcVal/slIntTok dcShort u32:2006.
+    immu tup: b l/dcVal b dcVal b u64 l/u8 }/pc0
+        consumeTopLevelComments /tokens u64:0.
     if not field /pc0 u32:0
-        return tupNew: false l/dcVal: } field /pc0 u32:5 } }.
+        return tupNew: false l/dcVal: } field /pc0 u32:6 } }.
     immu buf/dcVal/leadComments bufNew dcVal: u64:16.
     bufExtend /leadComments field /pc0 u32:1.
     let b/pendingHasDc field /pc0 u32:2.
     let dcVal/pendingDc field /pc0 u32:3.
-    let u64/pos field /pc0 u32:4.
+    let b/pendingSlInt field /pc0 u32:4.
+    let u64/pos field /pc0 u32:5.
     let b/hasNs false.
     let l/dcVal/nsToks l/dcVal: /dcOptionalAbsent }.
     let b/allowStdOverloads false.
@@ -986,7 +989,7 @@ pub v/tup: b l/dcVal l/u8 }/parseSl3FromLexTokens l/lexTok/tokens
                 eq field get /tokens /pos } u32:0 } /tokWord
                 eq field get /tokens /pos } u32:1 } b"ns"
         immu lexTok/nsKw get /tokens /pos.
-        if /pendingHasDc
+        if or /pendingHasDc /pendingSlInt
             return
                 tupNew:
                     false l/dcVal: }
@@ -994,10 +997,10 @@ pub v/tup: b l/dcVal l/u8 }/parseSl3FromLexTokens l/lexTok/tokens
                         b""
                         l/l/u8:
                             concat
-                                b"': @dc' directive canno"
+                                b"': @dc' or ': @stagel-"
                                 concat
-                                    b"t precede 'ns' declarat"
-                                    b"ion at "
+                                    b"internal' cannot prece"
+                                    b"de 'ns' at "
                             fmtSpan
                                 field /nsKw u32:5
                                 field /nsKw u32:6
@@ -1053,10 +1056,10 @@ pub v/tup: b l/dcVal l/u8 }/parseSl3FromLexTokens l/lexTok/tokens
     let u64/useCount u64:0.
     let l/dcVal/carryComments l/dcVal: }.
     while true
-        immu tup: b l/dcVal b dcVal u64 l/u8 }/pcU
-            consumeCommentsIndentedPast /tokens /pos u64:0 true.
+        immu tup: b l/dcVal b dcVal b u64 l/u8 }/pcU
+            consumeTopLevelComments /tokens /pos.
         if not field /pcU u32:0
-            return tupNew: false l/dcVal: } field /pcU u32:5 } }.
+            return tupNew: false l/dcVal: } field /pcU u32:6 } }.
         if field /pcU u32:2
             if /pendingHasDc
                 return
@@ -1068,7 +1071,17 @@ pub v/tup: b l/dcVal l/u8 }/parseSl3FromLexTokens l/lexTok/tokens
                     }.
             set /pendingHasDc true.
             set /pendingDc field /pcU u32:3.
-        set /pos field /pcU u32:4.
+        if field /pcU u32:4
+            if /pendingSlInt
+                return
+                    tupNew:
+                        false l/dcVal: }
+                        concat
+                            b"Duplicate ': @stagel-inter"
+                            b"nal' before declaration"
+                    }.
+            set /pendingSlInt true.
+        set /pos field /pcU u32:5.
         if ge /pos len /tokens
             bufExtend /leadComments field /pcU u32:1.
             break.
@@ -1077,7 +1090,7 @@ pub v/tup: b l/dcVal l/u8 }/parseSl3FromLexTokens l/lexTok/tokens
             and
                 eq field /tok u32:0 } /tokWord
                 eq field /tok u32:1 } b"use"
-            if /pendingHasDc
+            if or /pendingHasDc /pendingSlInt
                 return
                     tupNew:
                         false l/dcVal: }
@@ -1085,10 +1098,10 @@ pub v/tup: b l/dcVal l/u8 }/parseSl3FromLexTokens l/lexTok/tokens
                             b""
                             l/l/u8:
                                 concat
-                                    b"': @dc' directive c"
+                                    b"': @dc' or ': @stagel-"
                                     concat
-                                        b"annot precede 'use'"
-                                        b" import at "
+                                        b"internal' cannot p"
+                                        b"recede 'use' at "
                                 fmtSpan
                                     field /tok u32:5
                                     field /tok u32:6
@@ -1123,13 +1136,10 @@ pub v/tup: b l/dcVal l/u8 }/parseSl3FromLexTokens l/lexTok/tokens
         }.
     immu buf/dcVal/itemToks bufNew dcVal: u64:128.
     while true
-        immu tup: b l/dcVal b dcVal u64 l/u8 }/pcI
-            consumeCommentsIndentedPast /tokens
-                field /st u32:0
-                u64:0
-                true.
+        immu tup: b l/dcVal b dcVal b u64 l/u8 }/pcI
+            consumeTopLevelComments /tokens field /st u32:0.
         if not field /pcI u32:0
-            return tupNew: false l/dcVal: } field /pcI u32:5 } }.
+            return tupNew: false l/dcVal: } field /pcI u32:6 } }.
         if gt len field /pcI u32:1 } } u64:0
             set /carryComments concat /carryComments field /pcI u32:1.
         if field /pcI u32:2
@@ -1143,15 +1153,25 @@ pub v/tup: b l/dcVal l/u8 }/parseSl3FromLexTokens l/lexTok/tokens
                     }.
             set /pendingHasDc true.
             set /pendingDc field /pcI u32:3.
-        set /st with /st u32:0 field /pcI u32:4.
-        if ge field /st u32:0 } len /tokens
-            if /pendingHasDc
+        if field /pcI u32:4
+            if /pendingSlInt
                 return
                     tupNew:
                         false l/dcVal: }
                         concat
-                            b"Dangling ': @dc' directive "
-                            b"at EOF without declaration"
+                            b"Duplicate ': @stagel-inter"
+                            b"nal' before declaration"
+                    }.
+            set /pendingSlInt true.
+        set /st with /st u32:0 field /pcI u32:5.
+        if ge field /st u32:0 } len /tokens
+            if or /pendingHasDc /pendingSlInt
+                return
+                    tupNew:
+                        false l/dcVal: }
+                        concat
+                            b"Dangling directive at EOF "
+                            b"without declaration"
                     }.
             bufExtend /itemToks /carryComments.
             break.
@@ -1172,10 +1192,15 @@ pub v/tup: b l/dcVal l/u8 }/parseSl3FromLexTokens l/lexTok/tokens
                                 b"ion (expected column 1)"
                         }
                 }.
+        immu l/dcVal/declPrefix
+            if /pendingSlInt
+                concat /carryComments l/dcVal: /slIntTok }.
+            else
+                /carryComments.
         immu tup: b l/dcVal slState l/u8 }/decl
             parseSl3TopDecl /tokens
                 /st
-                /carryComments
+                /declPrefix
                 /pendingHasDc
                 /pendingDc.
         if not field /decl u32:0
@@ -1185,6 +1210,7 @@ pub v/tup: b l/dcVal l/u8 }/parseSl3FromLexTokens l/lexTok/tokens
         set /carryComments l/dcVal: }.
         set /pendingHasDc false.
         set /pendingDc /zeroDc.
+        set /pendingSlInt false.
     immu l/dcVal/lcFrozen bufFreeze /leadComments.
     immu l/dcVal/uFrozen bufFreeze /useToks.
     immu l/dcVal/itFrozen bufFreeze /itemToks.

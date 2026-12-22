@@ -572,6 +572,9 @@ fn is_routine_2240_public(
     seed_graph: &SeedGraphIndex,
     target_sh: DcShorthand,
 ) -> Result<bool> {
+    if seed_graph.is_stagel_internal_item(target_sh) {
+        return Ok(false);
+    }
     match target_sh {
         DcShorthand::Short(_) | DcShorthand::Format(_) => return Ok(true),
         _ => {}

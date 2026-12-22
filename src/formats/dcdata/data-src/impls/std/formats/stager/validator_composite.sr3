@@ -34,8 +34,8 @@ use std/formats/stager/ast:
 use std/formats/stager/validator_types:
     bufPolicyLocalAllowed bufPolicyDisallowed srPosStructDef
     srNamedFieldDef srNamedStructDef srEnumVarDef srEnumDef
-    srRoutineSig srResolvedCall formatSpan isStagelInternalName
-    lookupLocalTypeKey lookupDcTypeKey findPosStructDef findEnumDef
+    srRoutineSig srResolvedCall formatSpan lookupLocalTypeKey
+    lookupDcTypeKey findPosStructDef findEnumDef
     canonicalizeSrType typeIsOrContainsBuf typeCanBeElementWithDefs
     checkStagerValueTypeShape typesCompatible sigCheckCallArgTypes
 }.
@@ -94,17 +94,6 @@ pub v/vExprCheckRes/checkCallExpr srModValState/initVst
     if gt byteLen /argErr } u64:0 } return vExprCheckRes:err /argErr.
     match field /expr sym:
         case ident s/name:
-            if
-                and
-                    field /reg forbidSlInternal:
-                    isStagelInternalName /name
-                return
-                    vExprCheckRes:err
-                        cat
-                            "StageL-internal routine '"
-                            /name
-                            "' forbidden at "
-                            formatSpan /sp.
             match lookupNestedVerb /vst /name
                 case some srVerbTarget/vt:
                     match
@@ -222,8 +211,7 @@ pub v/vExprCheckRes/checkCallExpr srModValState/initVst
                         and
                             field /reg forbidSlInternal:
                             or
-                                isStagelInternalName
-                                    field /rc routineName:
+                                field /rsig stagelInternal:
                                 field /rsig mayFault:
                         return
                             vExprCheckRes:err

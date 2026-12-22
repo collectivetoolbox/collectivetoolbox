@@ -49,9 +49,9 @@ use std/formats/stager/validator_types:
     srImportedSym srLocalTypeEntry srDcTypeEntry srDcNameEntry
     srDcSymEntry srValExportEntry srRoutineExportEntry srNsExports
     srTypeDefs srTypeEnv formatSpan formatParamTypes emptyNsExports
-    isStagelInternalName typeRefsSlInternal canonKeyListContains
-    findPosStructDef findBrandDef findNamedStructDef findEnumDef
-    canonicalizeSrType canonicalizeSrTypeList typeContainsBufWithDefs
+    canonKeyListContains findPosStructDef findBrandDef
+    findNamedStructDef findEnumDef canonicalizeSrType
+    canonicalizeSrTypeList typeContainsBufWithDefs
     checkStagerValueTypeShape checkSrTypeWellFormed
     checkUnguardedTypeCycles checkPubDcShorthand
     bridgeStage1TypeForStager
@@ -67,7 +67,7 @@ pub struct srRoutineCandEntry: s/name l/srResolvedCall/cands.
 
 : Top-level `dc` -> `srType` constant entry.
 : @dc l8590017495
-pub struct srDcValEntry: dc/dcId srType/ty.
+pub struct srDcValEntry: dc/dcId srType/ty b/stagelInternal.
 
 : Top-level `dc` -> `srRoutineSig` entry.
 : @dc l8590017496
@@ -232,6 +232,7 @@ v/lowerExprStep/lowerRoutineBodyExpr srExpr/expr
                     structNew srRoutineDecl:
                         isPub: false
                         pubDcSyntax: false
+                        stagelInternal: false
                         dcId: option/dc:none
                         returnType: field /ar returnType:
                         name: /anonName
@@ -905,17 +906,24 @@ pub v/vSymRegRes/seedRegFromExports srModuleSymReg/initReg
     else
         vSymRegRes:ok with /reg dcImports: /finalDc.
 
+: Returns `true` iff `sym` is marked `: @stagel-internal`.
+v/b/importedSymIsSlInternal srImportedSym/sym
+    match /sym
+        case valSym srImportedVal/v: field /v stagelInternal:.
+        case routineSym srImportedRoutine/r:
+            field field /r sig: } stagelInternal:.
+        case posStructSym srPosStructDef/sd:
+            field /sd stagelInternal:.
+        case brandSym srBrandDef/bd: field /bd stagelInternal:.
+        case namedStructSym srNamedStructDef/nsd:
+            field /nsd stagelInternal:.
+        case enumSym srEnumDef/ed: field /ed stagelInternal:.
+
 : Validates that imported `ty` is legal in `reg`'s dialect and
-: `*StageLInternal` rules.
+: `: @stagel-internal` rules.
 : @dc l8590018042
 v/vVoidRes/checkImportedTypeForReg srModuleSymReg/reg srType/ty
         srSpan/span
-    if and field /reg forbidSlInternal: } typeRefsSlInternal /ty
-        return
-            vVoidRes:err
-                cat
-                    "StageL-internal type referenced in import at "
-                    formatSpan /span.
     match
         canonicalizeSrType /ty
             regTypeEnv /reg field /reg forbidSlInternal:
@@ -933,7 +941,7 @@ v/vVoidRes/checkImportedTypeForReg srModuleSymReg/reg srType/ty
 v/vSymRegRes/regImportSymbol srModuleSymReg/reg srImportedSym/sym
         s/localName srSpan/span
     immu s/orig importedSymOrigName /sym.
-    if and field /reg forbidSlInternal: } isStagelInternalName /orig
+    if and field /reg forbidSlInternal: } importedSymIsSlInternal /sym
         return
             vSymRegRes:err
                 cat
@@ -976,6 +984,7 @@ v/vSymRegRes/regImportSymbol srModuleSymReg/reg srImportedSym/sym
                                 option/s:some field /v namespace:
                             originalName: field /v originalName:
                             ty: field /v ty:
+                            stagelInternal: field /v stagelInternal:
                             dcId: field /v dcId:
                         }
                 }.
@@ -1189,17 +1198,6 @@ v/vSymRegRes/regImportTypeSymbol srModuleSymReg/reg srImportedSym/sym
                     pushUniqueBrand field /reg brandTypes: } /bd.
         case namedStructSym srNamedStructDef/nsd:
             foreach srNamedFieldDef/nf: field /nsd fields:
-                if
-                    and
-                        field /reg forbidSlInternal:
-                        isStagelInternalName field /nf name:
-                    return
-                        vSymRegRes:err
-                            cat
-                                "StageL-internal field '"
-                                field /nf name:
-                                "' cannot be imported at "
-                                formatSpan /span.
                 match
                     checkImportedTypeForReg /reg field /nf ty: } /span
                     case err s/e: return vSymRegRes:err /e.
@@ -1235,17 +1233,6 @@ v/vSymRegRes/regImportTypeSymbol srModuleSymReg/reg srImportedSym/sym
                         /nsd.
         case enumSym srEnumDef/ed:
             foreach srEnumVarDef/vd: field /ed variants:
-                if
-                    and
-                        field /reg forbidSlInternal:
-                        isStagelInternalName field /vd name:
-                    return
-                        vSymRegRes:err
-                            cat
-                                "StageL-internal variant '"
-                                field /vd name:
-                                "' cannot be imported at "
-                                formatSpan /span.
                 match field /vd payload:
                     case some srType/pty:
                         match checkImportedTypeForReg /reg /pty /span
@@ -1301,6 +1288,8 @@ pub v/vSymRegRes/resolveUseItem srModuleSymReg/initReg s/targetNs
                                     namespace: /targetNs
                                     originalName: /name
                                     ty: field /ve ty:
+                                    stagelInternal:
+                                        field /ve stagelInternal:
                                     dcId: field /ve dcId:
                                 }.
                     set /found true.
@@ -1419,18 +1408,23 @@ pub v/vSymRegRes/resolveUseItem srModuleSymReg/initReg s/targetNs
                 match field /item target:
                     case ident s/n: /n.
                     case dcId dc/_d: importedSymOrigName /firstSym.
-    if
-        and
-            field /reg forbidSlInternal:
-            isStagelInternalName /localName
-        return
-            vSymRegRes:err
-                cat
-                    "StageL-internal symbol '"
-                    /localName
-                    "' cannot be imported at "
-                    formatSpan /sp.
-    foreach srImportedSym/sItem: /resolved
+    let l/srImportedSym/toReg /resolved.
+    if field /reg forbidSlInternal:
+        let b/allRoutines true.
+        let buf/srImportedSym/fbuf
+            bufNew srImportedSym: len /resolved.
+        foreach srImportedSym/cand: /resolved
+            match /cand
+                case routineSym srImportedRoutine/_r:
+                    if not importedSymIsSlInternal /cand
+                        bufPush /fbuf /cand.
+                else
+                    set /allRoutines false.
+                    bufPush /fbuf /cand.
+        immu l/srImportedSym/fList bufFreeze /fbuf.
+        if and /allRoutines gt len /fList } u64:0
+            set /toReg /fList.
+    foreach srImportedSym/sItem: /toReg
         match regImportSymbol /reg /sItem /localName /sp
             case ok srModuleSymReg/nr: set /reg /nr.
             case err s/e: return vSymRegRes:err /e.

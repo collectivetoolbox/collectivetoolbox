@@ -209,6 +209,7 @@ v/srRoutineDecl/buildSingleTestCaseHelper srRoutineDecl/r
     structNew srRoutineDecl:
         isPub: false
         pubDcSyntax: false
+        stagelInternal: false
         dcId: option/dc:none
         returnType: /boolTy
         name: cat "__ctbTestCase_" u64ToDecS /caseId
@@ -253,6 +254,7 @@ v/srRoutineDecl/buildModTestDispatcher u64/modIdx u64/startCaseId
     structNew srRoutineDecl:
         isPub: true
         pubDcSyntax: false
+        stagelInternal: false
         dcId: option/dc:some synthModDispatchDc /modIdx
         returnType: /boolTy
         name: cat "__ctbModTestDispatch_" u64ToDecS /modIdx
@@ -366,6 +368,7 @@ v/srRoutineDecl/buildParseDecU64Routine b/useStageR srSpan/sp
     structNew srRoutineDecl:
         isPub: false
         pubDcSyntax: false
+        stagelInternal: false
         dcId: option/dc:none
         returnType: /u64Ty
         name: "__ctbParseDecU64"
@@ -447,6 +450,7 @@ v/option/srModule/buildEntryStepModule l/modDispatchSlice/slices
         structNew srRoutineDecl:
             isPub: true
             pubDcSyntax: false
+            stagelInternal: false
             dcId: option/dc:none
             returnType: /bytesTy
             name: "step"
@@ -648,6 +652,7 @@ pub v/option/srPreparedTestWorkspace/prepareDecoupledTestWorkspace
         structNew srRoutineDecl:
             isPub: true
             pubDcSyntax: false
+            stagelInternal: false
             dcId: option/dc:some /routineDc
             returnType: /retTy
             name: /routineName

@@ -80,6 +80,7 @@
   (const $DC_END_WASM_PROGRAM           1116040) ;; Dc 1928
   (const $DC_EM3_MODULE_NAME            1116074) ;; Dc 1962
   (const $DC_EM3_MODULE_PATH            1116075) ;; Dc 1963
+  (const $DC_STAGE_L_INTERNAL_ITEM      1116118) ;; Dc 2006
 
   ;; StageL 3 structural & expression Document Character codepoints
   (const $DC_BEGIN_MODULE               1116304) ;; Dc 2192
@@ -2496,6 +2497,8 @@
       (loop $dlp
         (set $cp (call $tok_next))
         (br_if $ddone (i32.eq $cp $DC_END_MODULE))
+        (when (i32.eq $cp $DC_STAGE_L_INTERNAL_ITEM)
+          (set $cp (call $tok_next)))
         (if (i32.eq $cp $DC_BEGIN_POS_STRUCT_DECL)
           (then
             (set $sdef (call $alloc 48))

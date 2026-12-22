@@ -411,6 +411,7 @@ pub fn scan_module_header_paths(
 struct PendingComments {
     comments: Vec<Comment>,
     dc_directive: Option<DcChar>,
+    stagel_internal: bool,
 }
 
 struct Parser {
@@ -537,6 +538,7 @@ impl Parser {
     ) -> Result<PendingComments> {
         let mut comments = Vec::new();
         let mut dc_directive = None;
+        let mut stagel_internal = false;
         while let Some(tok) = self.tokens.get(self.pos) {
             if tok.span.col <= min_exclusive_col {
                 break;
@@ -545,6 +547,7 @@ impl Parser {
                 inline,
                 text,
                 dc_directive: dir,
+                stagel_internal_directive: sl_int,
             } = &tok.kind
             else {
                 break;
@@ -561,6 +564,18 @@ impl Parser {
                     tok.span
                 );
                 dc_directive = Some(*dc);
+            } else if *sl_int {
+                ensure!(
+                    allow_dc,
+                    "': @stagel-internal' directive comment at {} is only allowed directly above top-level declarations",
+                    tok.span
+                );
+                ensure!(
+                    !stagel_internal,
+                    "Duplicate ': @stagel-internal' directive comment above declaration at {}",
+                    tok.span
+                );
+                stagel_internal = true;
             } else {
                 comments.push(Comment {
                     inline: *inline,
@@ -573,6 +588,7 @@ impl Parser {
         Ok(PendingComments {
             comments,
             dc_directive,
+            stagel_internal,
         })
     }
 

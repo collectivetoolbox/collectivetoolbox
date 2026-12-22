@@ -518,9 +518,16 @@ pub v/b/tokensHasBufDc l/dcVal/tokens u64/start u64/end
 : @dc l8590044061
 pub v/l/dcVal/stripRoutineTestBlocks l/dcVal/tokens
     immu u64/n len /tokens.
-    if or eq /n u64:0 } ne get /tokens u64:0 } /dcBeginRoutineDecl
+    if eq /n u64:0 } return /tokens.
+    let u64/base u64:0.
+    if eq get /tokens u64:0 } dcNew u64:1116118 u64:0
+        set /base skipAllComments /tokens u64:1.
+    if
+        or
+            ge /base /n
+            ne get /tokens /base } /dcBeginRoutineDecl
         return /tokens.
-    let u64/p u64:2.
+    let u64/p add /base u64:2.
     immu tup: b b u128Val u64 }/oa readTokOptAtom /tokens /p.
     if not field /oa u32:0 } } return /tokens.
     set /p skipTokenDcType /tokens field /oa u32:3.
@@ -657,14 +664,24 @@ pub v/l/dcVal/wrapRoutineValueNodeIf2240 dcVal/subj b/isPub
 pub v/l/dcVal/flipDeclTokensPub l/dcVal/tokens
     immu u64/n len /tokens.
     if eq /n u64:0 } return /tokens.
-    immu dcVal/h get /tokens u64:0.
+    let u64/base u64:0.
+    if eq get /tokens u64:0 } dcNew u64:1116118 u64:0
+        set /base skipAllComments /tokens u64:1.
+        if ge /base /n } return /tokens.
+    immu dcVal/h get /tokens /base.
     if eq /h /dcDeclareConst
-        return concat l/dcVal: /dcDeclarePub } slice /tokens u64:1 /n.
+        return
+            concat
+                slice /tokens u64:0 /base
+                concat
+                    l/dcVal: /dcDeclarePub }
+                    slice /tokens add /base u64:1 } /n.
+    immu u64/visIdx add /base u64:1.
     if
         and
-            gt /n u64:1
+            gt /n /visIdx
             and
-                eq get /tokens u64:1 } /dcBooleanFalse
+                eq get /tokens /visIdx } /dcBooleanFalse
                 or
                     eq /h /dcBeginRoutineDecl
                     or
@@ -676,8 +693,10 @@ pub v/l/dcVal/flipDeclTokensPub l/dcVal/tokens
                                 eq /h /dcBeginEnumDecl
         return
             concat
-                l/dcVal: /h /dcBooleanTrue }
-                slice /tokens u64:2 /n.
+                slice /tokens u64:0 /base
+                concat
+                    l/dcVal: /h /dcBooleanTrue }
+                    slice /tokens add /base u64:2 } /n.
     /tokens.
 
 : Deduplicates top-level `use` imports excluding `excludeNsKey`.
@@ -959,8 +978,11 @@ pub v/tup: b l/bundledMod }/parseCallerModuleStream l/dcVal/tokens
 : @dc l8590044070
 v/tup: b b u8 }/inspectTopDeclMeta l/dcVal/tokens
     immu u64/n len /tokens.
-    immu u64/i skipAllComments /tokens u64:0.
+    let u64/i skipAllComments /tokens u64:0.
     if ge /i /n } return tupNew: false false u8:2 }.
+    if eq get /tokens /i } dcNew u64:1116118 u64:0
+        set /i skipAllComments /tokens add /i u64:1.
+        if ge /i /n } return tupNew: false false u8:2 }.
     immu dcVal/head get /tokens /i.
     if or eq /head /dcDeclareConst } eq /head /dcDeclarePub
         let u64/p add /i u64:1.

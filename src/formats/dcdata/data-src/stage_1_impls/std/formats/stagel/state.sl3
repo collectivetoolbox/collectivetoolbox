@@ -32,7 +32,8 @@ use std/dc:
     dcEndCodeBlock dcIfConditional
 }.
 use std/formats/stagel/chars:
-    stripPrefixBytes tokComment u64ToAscii fmtSpan parseDecimalU128
+    trimAscii hasAsciiWhitespace stripPrefixBytes tokComment
+    u64ToAscii fmtSpan parseDecimalU128
 }.
 use std/formats/stagel/lexer:
     lexTok tokWord tokDot tokDoubleColon tokCommentKind
@@ -84,6 +85,37 @@ pub v/tup: b u64 }/peekSkipCommentsIdx l/lexTok/tokens u64/pos
         set /i add /i u64:1.
     tupNew: false /n }.
 
+: Parses optional `@stagel-internal` inside a comment line ->
+: `(ok, isSlInternalDir, errMsg)`.
+pub v/tup: b b l/u8 }/parseSlInternalDirectiveComment l/u8/text
+        u64/line u64/col
+    immu l/u8/trimmed trimAscii /text.
+    immu tup: b l/u8 }/sp
+        stripPrefixBytes /trimmed b"@stagel-internal".
+    if not field /sp u32:0
+        return tupNew: true false b"" }.
+    immu l/u8/rest field /sp u32:1.
+    if
+        and
+            gt len /rest } u64:0
+            not hasAsciiWhitespace slice /rest u64:0 u64:1
+        return tupNew: true false b"" }.
+    immu l/u8/arg trimAscii /rest.
+    if gt len /arg } u64:0
+        return
+            tupNew:
+                false false
+                implode
+                    b""
+                    l/l/u8:
+                        concat
+                            b"Unexpected extra tokens after "
+                            b"': @stagel-internal' at "
+                        fmtSpan /line /col
+                    }
+            }.
+    tupNew: true true b"" }.
+
 : Consumes consecutive comment tokens at `col > minExclusiveCol`,
 : encoding them as `Dc 247 .. Dc 248` Token Dcs ->
 : `(ok, commentToks, hasDcDir, dcDir, nextPos, errMsg)`.
@@ -100,6 +132,35 @@ pub v/tup: b l/dcVal b dcVal u64 l/u8 }/consumeCommentsIndentedPast
         immu lexTok/tok get /tokens /cur.
         if le field /tok u32:6 } /minExclusiveCol } break.
         if ne field /tok u32:0 } /tokCommentKind } break.
+        immu tup: b b l/u8 }/sli
+            parseSlInternalDirectiveComment
+                field /tok u32:1
+                field /tok u32:5
+                field /tok u32:6.
+        if not field /sli u32:0
+            return
+                tupNew:
+                    false l/dcVal: } false /zeroDc /cur
+                    field /sli u32:2
+                }.
+        if field /sli u32:1
+            return
+                tupNew:
+                    false l/dcVal: } false /zeroDc /cur
+                    implode
+                        b""
+                        l/l/u8:
+                            concat
+                                b"': @stagel-internal' direc"
+                                b"tive at "
+                            fmtSpan
+                                field /tok u32:5
+                                field /tok u32:6
+                            concat
+                                b" is only allowed directly "
+                                b"above top-level declarations"
+                        }
+                }.
         if field /tok u32:3
             if not /allowDc
                 return
@@ -157,6 +218,89 @@ pub v/tup: b l/dcVal b dcVal u64 l/u8 }/consumeCommentsIndentedPast
             bufExtend /out field /enc u32:1.
         set /cur add /cur u64:1.
     tupNew: true bufFreeze /out } /hasDir /dirDc /cur b"" }.
+
+: Consumes consecutive top-level comment tokens (`col > 0`), parsing
+: optional `: @dc <sh>` and `: @stagel-internal` directives ->
+: `(ok, commentToks, hasDcDir, dcDir, hasSlInt, nextPos, errMsg)`.
+pub v/tup: b l/dcVal b dcVal b u64 l/u8 }/consumeTopLevelComments
+        l/lexTok/tokens u64/pos
+    immu dcVal/zeroDc dcNew u64:0 u64:0.
+    immu u64/n len /tokens.
+    immu buf/dcVal/out bufNew dcVal: u64:16.
+    let b/hasDir false.
+    let dcVal/dirDc /zeroDc.
+    let b/hasSlInt false.
+    let u64/cur /pos.
+    while lt /cur /n
+        immu lexTok/tok get /tokens /cur.
+        if ne field /tok u32:0 } /tokCommentKind } break.
+        immu tup: b b l/u8 }/sli
+            parseSlInternalDirectiveComment
+                field /tok u32:1
+                field /tok u32:5
+                field /tok u32:6.
+        if not field /sli u32:0
+            return
+                tupNew:
+                    false l/dcVal: } false /zeroDc false /cur
+                    field /sli u32:2
+                }.
+        if field /sli u32:1
+            if /hasSlInt
+                return
+                    tupNew:
+                        false l/dcVal: } false /zeroDc false /cur
+                        implode
+                            b""
+                            l/l/u8:
+                                concat
+                                    b"Duplicate ': @stagel-i"
+                                    b"nternal' directive at "
+                                fmtSpan
+                                    field /tok u32:5
+                                    field /tok u32:6
+                            }
+                    }.
+            set /hasSlInt true.
+        elif field /tok u32:3
+            if /hasDir
+                return
+                    tupNew:
+                        false l/dcVal: } false /zeroDc false /cur
+                        implode
+                            b""
+                            l/l/u8:
+                                concat
+                                    b"Duplicate ': @dc' dire"
+                                    b"ctive comment at "
+                                fmtSpan
+                                    field /tok u32:5
+                                    field /tok u32:6
+                            }
+                    }.
+            set /hasDir true.
+            set /dirDc field /tok u32:4.
+        else
+            immu tup: b l/dcVal }/enc
+                tokComment false field /tok u32:1.
+            if not field /enc u32:0
+                return
+                    tupNew:
+                        false l/dcVal: } false /zeroDc false /cur
+                        implode
+                            b""
+                            l/l/u8:
+                                b"Comment is not valid UTF-8 at "
+                                fmtSpan
+                                    field /tok u32:5
+                                    field /tok u32:6
+                            }
+                    }.
+            bufExtend /out field /enc u32:1.
+        set /cur add /cur u64:1.
+    tupNew:
+        true bufFreeze /out } /hasDir /dirDc /hasSlInt /cur b""
+    }.
 
 : Skips any non-`: @dc` comments and consumes a required `.` (`;`)
 : delimiter -> `(ok, dotLine, dotCol, nextPos, errMsg)`.

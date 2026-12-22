@@ -131,7 +131,8 @@ use crate::dc::{
     DC_GENERAL_FORMAT_TEST_COVERAGE, DC_HAS_A, DC_HAS_VALUE,
     DC_IMPLEMENTATION_SUPPORT_LEVEL, DC_IN_CONTEXT_OF, DC_INFORMAL_ALIAS,
     DC_IS_ASSOCIATED_WITH, DC_IS_BASED_ON, DC_IS_CLOSING_DELIMITER_FOR,
-    DC_IS_DEPRECATED, DC_IS_DETERMINISTIC, DC_IS_INSTANCE_OF, DC_IS_STABLE,
+    DC_IS_DEPRECATED, DC_IS_DETERMINISTIC, DC_IS_INSTANCE_OF,
+    DC_IS_MEMBER_OF, DC_IS_STABLE,
     DC_IS_SUBTYPE_OF, DC_LANG_ASSIGN,
     DC_LIST_ELEMENT_SEPARATOR, DC_MAGIC_SIGNATURE, DC_MANUAL_ENTRY,
     DC_NEGATED_PATTERN, DC_NEGATIVE, DC_NICKNAME, DC_OPTIONAL_ABSENT,
@@ -203,6 +204,7 @@ pub fn default_ctbnbdl_framing_dcs() -> CtbnbdlFramingDcs {
             is_closing_delimiter_for: sh(DC_IS_CLOSING_DELIMITER_FOR),
             is_associated_with: sh(DC_IS_ASSOCIATED_WITH),
             is_deterministic: Some(sh(DC_IS_DETERMINISTIC)),
+            is_member_of: Some(sh(DC_IS_MEMBER_OF)),
         });
     *DEFAULT_FRAMING
 }
@@ -691,6 +693,7 @@ fn build_initial_token_labels(
         ),
         (DC_CHARACTER_SCRIPT, "Dc Script"),
         (DC_IS_ASSOCIATED_WITH, "Is associated with"),
+        (DC_IS_MEMBER_OF, "Is a member of"),
         (DC_SELF_REFERENCE, "Self reference"),
         (DC_ROUTINE_TEST_SUITE, "Routine test suite"),
         (DC_BEGIN_ROUTINE, "Begin routine"),

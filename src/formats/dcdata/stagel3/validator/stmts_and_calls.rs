@@ -37,7 +37,6 @@ use super::consts_and_flow::{
 };
 use super::imports_and_decls::{ModuleValidator, format_param_types};
 use super::types::{BufPolicy, check_type_well_formed, types_compatible};
-use super::workspace::is_stagel_internal_name;
 use super::{
     ImportedSymbol, ResolvedCallTarget, ResolvedValueTarget, RoutineSig,
 };
@@ -84,6 +83,7 @@ impl<'a> ModuleValidator<'a> {
                 return_type: canon_ret.clone(),
                 params: canon_params.to_vec(),
                 is_pub: r.is_pub,
+                stagel_internal: r.stagel_internal,
                 dc_id: r.dc_id,
                 may_fault: super::expr_syntactically_contains_fault(&r.body),
             },
@@ -129,15 +129,6 @@ impl<'a> ModuleValidator<'a> {
 
         let mut param_scope = HashMap::new();
         for (p, canon_pty) in r.params.iter().zip(canon_params) {
-            if self.forbid_stagel_internal && is_stagel_internal_name(&p.name) {
-                self.pending_nested_calls = saved_pending;
-                bail!(
-                    "StageL-internal parameter name '{}' in nested routine '{}' at {} is forbidden",
-                    p.name,
-                    r.name,
-                    p.span
-                );
-            }
             if param_scope.contains_key(&p.name)
                 || self.name_exists_in_local_or_top(&p.name)
             {
@@ -202,12 +193,6 @@ impl<'a> ModuleValidator<'a> {
     ) -> Result<StageLType> {
         match target {
             SymbolTarget::Ident(name) => {
-                if self.forbid_stagel_internal && is_stagel_internal_name(name)
-                {
-                    bail!(
-                        "StageL-internal value '{name}' cannot be referenced outside Stage 1 at {span}"
-                    );
-                }
                 if let Some(entry) = self.lookup_local(name).cloned() {
                     if let Some(ann) = ty {
                         let canon_ann = self.check_and_canonicalize_type(
@@ -240,6 +225,11 @@ impl<'a> ModuleValidator<'a> {
 
                 if let Some(resolved) = self.value_candidates.get(name).cloned()
                 {
+                    if self.forbid_stagel_internal && resolved.stagel_internal {
+                        bail!(
+                            "StageL-internal value '{name}' cannot be referenced outside Stage 1 at {span}"
+                        );
+                    }
                     if let Some(ann) = ty {
                         let canon_ann = self.canonicalize_type(ann, span)?;
                         ensure!(
@@ -258,7 +248,14 @@ impl<'a> ModuleValidator<'a> {
                 bail!("Unknown variable or constant '{name}' at {span}");
             }
             SymbolTarget::Dc(dc) => {
-                if let Some(val_ty) = self.top_dc_values.get(dc).cloned() {
+                if let Some((val_ty, val_sl_int)) =
+                    self.top_dc_values.get(dc).cloned()
+                {
+                    if self.forbid_stagel_internal && val_sl_int {
+                        bail!(
+                            "StageL-internal constant cannot be referenced outside Stage 1 at {span}"
+                        );
+                    }
                     if let Some(orig_name) = self.top_dc_names.get(dc).cloned()
                         && let Some(resolved) =
                             self.value_candidates.get(&orig_name).cloned()
@@ -284,10 +281,9 @@ impl<'a> ModuleValidator<'a> {
                             original_name,
                             ty: val_ty,
                             dc_id,
+                            stagel_internal,
                         } => {
-                            if self.forbid_stagel_internal
-                                && is_stagel_internal_name(&original_name)
-                            {
+                            if self.forbid_stagel_internal && stagel_internal {
                                 bail!(
                                     "StageL-internal imported constant '{original_name}' cannot be referenced outside Stage 1 at {span}"
                                 );
@@ -313,6 +309,7 @@ impl<'a> ModuleValidator<'a> {
                                     original_name,
                                     ty: val_ty.clone(),
                                     dc_id,
+                                    stagel_internal,
                                 },
                             );
                             self.value_ref_types
@@ -339,11 +336,6 @@ impl<'a> ModuleValidator<'a> {
         state: &mut AssignState,
         ctx: &mut BodyCtx,
     ) -> Result<StageLType> {
-        if self.forbid_stagel_internal && is_stagel_internal_name(name) {
-            bail!(
-                "StageL-internal variable name '{name}' cannot be declared outside Stage 1 at {span}"
-            );
-        }
         ensure!(
             !self.name_exists_in_local_or_top(name),
             "Local variable '{name}' at {span} duplicates/shadows an existing binding or symbol"
@@ -391,11 +383,6 @@ impl<'a> ModuleValidator<'a> {
         state: &mut AssignState,
         ctx: &mut BodyCtx,
     ) -> Result<StageLType> {
-        if self.forbid_stagel_internal && is_stagel_internal_name(name) {
-            bail!(
-                "StageL-internal constant name '{name}' cannot be declared outside Stage 1 at {span}"
-            );
-        }
         ensure!(
             !self.name_exists_in_local_or_top(name),
             "Local constant '{name}' at {span} duplicates/shadows an existing binding or symbol"
@@ -506,13 +493,6 @@ impl<'a> ModuleValidator<'a> {
 
         match target {
             SymbolTarget::Ident(name) => {
-                if self.forbid_stagel_internal && is_stagel_internal_name(name)
-                {
-                    bail!(
-                        "StageL-internal routine '{name}' cannot be called outside Stage 1 at {span}"
-                    );
-                }
-
                 if let Some(verb) = self.lookup_nested_routine(name).cloned() {
                     verb.sig.check_call_arg_types(
                         &arg_tys,
@@ -572,9 +552,11 @@ impl<'a> ModuleValidator<'a> {
                             format_dc_shorthand(*dc)
                         );
                     };
-                    if self.forbid_stagel_internal && sig.may_fault {
+                    if self.forbid_stagel_internal
+                        && (sig.stagel_internal || sig.may_fault)
+                    {
                         bail!(
-                            "Faulting routine '{orig_name}' cannot be called in total Stage 2 module at {span}"
+                            "Faulting or StageL-internal routine '{orig_name}' cannot be called in total Stage 2 module at {span}"
                         );
                     }
                     sig.check_call_arg_types(
@@ -608,9 +590,11 @@ impl<'a> ModuleValidator<'a> {
                                 format_dc_shorthand(*dc)
                             )
                         })?;
-                    if self.forbid_stagel_internal && sig.may_fault {
+                    if self.forbid_stagel_internal
+                        && (sig.stagel_internal || sig.may_fault)
+                    {
                         bail!(
-                            "Faulting routine '{orig_name}' cannot be called in total Stage 2 module at {span}"
+                            "Faulting or StageL-internal routine '{orig_name}' cannot be called in total Stage 2 module at {span}"
                         );
                     }
                     sig.check_call_arg_types(
@@ -640,8 +624,7 @@ impl<'a> ModuleValidator<'a> {
                             original_name,
                             sig,
                         } => {
-                            if self.forbid_stagel_internal
-                                && is_stagel_internal_name(&original_name)
+                            if self.forbid_stagel_internal && sig.stagel_internal
                             {
                                 bail!(
                                     "StageL-internal routine '{original_name}' cannot be called outside Stage 1 at {span}"
@@ -751,8 +734,7 @@ impl<'a> ModuleValidator<'a> {
             bail!("Internal empty overload match for '{name}'");
         };
         if self.forbid_stagel_internal
-            && (is_stagel_internal_name(&winner.routine_name)
-                || winner.sig.may_fault)
+            && (winner.sig.stagel_internal || winner.sig.may_fault)
         {
             bail!(
                 "Faulting or StageL-internal routine '{}' cannot be called in total Stage 2 module at {span}",
@@ -807,18 +789,12 @@ impl<'a> ModuleValidator<'a> {
                 let Expr::RoutineDecl(r) = *e else {
                     continue;
                 };
-                if self.forbid_stagel_internal
-                    && is_stagel_internal_name(&r.name)
-                {
-                    bail!(
-                        "StageL-internal nested routine '{}' cannot be declared outside Stage 1 at {}",
-                        r.name,
-                        r.span
-                    );
-                }
                 ensure!(
-                    !r.is_pub && !r.pub_dc_syntax && r.dc_id.is_none(),
-                    "Nested routine '{}' at {} cannot carry 'pub' or Dc annotations",
+                    !r.stagel_internal
+                        && !r.is_pub
+                        && !r.pub_dc_syntax
+                        && r.dc_id.is_none(),
+                    "Nested routine '{}' at {} cannot carry 'pub', ': @stagel-internal', or Dc annotations",
                     r.name,
                     r.span
                 );
@@ -839,16 +815,6 @@ impl<'a> ModuleValidator<'a> {
                 let mut seen_params = HashSet::new();
                 let mut param_tys = Vec::with_capacity(r.params.len());
                 for p in &r.params {
-                    if self.forbid_stagel_internal
-                        && is_stagel_internal_name(&p.name)
-                    {
-                        bail!(
-                            "StageL-internal parameter name '{}' in nested routine '{}' at {} is forbidden",
-                            p.name,
-                            r.name,
-                            p.span
-                        );
-                    }
                     ensure!(
                         seen_params.insert(p.name.clone()),
                         "Duplicate parameter '{}' in nested routine '{}' at {}",
@@ -878,6 +844,7 @@ impl<'a> ModuleValidator<'a> {
                                 return_type: canon_ret,
                                 params: param_tys,
                                 is_pub: false,
+                                stagel_internal: false,
                                 dc_id: r.dc_id,
                                 may_fault:
                                     super::expr_syntactically_contains_fault(
@@ -1135,11 +1102,6 @@ impl<'a> ModuleValidator<'a> {
         state: &mut AssignState,
         ctx: &mut BodyCtx,
     ) -> Result<StageLType> {
-        if self.forbid_stagel_internal && is_stagel_internal_name(elem_name) {
-            bail!(
-                "StageL-internal loop variable '{elem_name}' cannot be declared outside Stage 1 at {span}"
-            );
-        }
         ensure!(
             !self.name_exists_in_local_or_top(elem_name),
             "Loop variable '{elem_name}' at {span} duplicates/shadows an existing binding or symbol"

@@ -65,6 +65,7 @@ pub struct srPosStructDef:
     s/originalName.
     l/srType/fields.
     b/isPub.
+    b/stagelInternal.
     option/dc/dcId.
     srSpan/span.
 
@@ -76,6 +77,7 @@ pub struct srBrandDef:
     b/isOpaque.
     srType/innerTy.
     b/isPub.
+    b/stagelInternal.
     option/dc/dcId.
     srSpan/span.
 
@@ -90,6 +92,7 @@ pub struct srNamedStructDef:
     s/originalName.
     l/srNamedFieldDef/fields.
     b/isPub.
+    b/stagelInternal.
     option/dc/dcId.
     srSpan/span.
 
@@ -104,6 +107,7 @@ pub struct srEnumDef:
     s/originalName.
     l/srEnumVarDef/variants.
     b/isPub.
+    b/stagelInternal.
     option/dc/dcId.
     srSpan/span.
 
@@ -114,6 +118,7 @@ pub struct srRoutineSig:
     l/srType/params.
     b/isSlurpy.
     b/isPub.
+    b/stagelInternal.
     option/dc/dcId.
     b/mayFault.
 
@@ -131,6 +136,7 @@ pub struct srResolvedVal:
     option/s/namespace.
     s/originalName.
     srType/ty.
+    b/stagelInternal.
     option/dc/dcId.
 
 : Imported constant payload inside `srImportedSym`.
@@ -139,6 +145,7 @@ pub struct srImportedVal:
     s/namespace.
     s/originalName.
     srType/ty.
+    b/stagelInternal.
     option/dc/dcId.
 
 : Imported routine payload inside `srImportedSym`.
@@ -174,9 +181,14 @@ pub struct srDcNameEntry: dc/dcId s/name.
 : @dc l8590017542
 pub struct srDcSymEntry: dc/dcId srImportedSym/sym.
 
-: Exported constant `(name, ty, dcId)` entry in `srNsExports`.
+: Exported constant `(name, ty, stagelInternal, dcId)` entry in
+: `srNsExports`.
 : @dc l8590017543
-pub struct srValExportEntry: s/name srType/ty option/dc/dcId.
+pub struct srValExportEntry:
+    s/name.
+    srType/ty.
+    b/stagelInternal.
+    option/dc/dcId.
 
 : Exported routine overload set `(name, sigs)` entry in `srNsExports`.
 : @dc l8590017544
@@ -258,67 +270,25 @@ pub v/srNsExports/emptyNsExports
         byDc: l/srDcSymEntry: }
     }.
 
-: Returns `true` iff `name` ends with `StageLInternal` (ASCII
-: case-insensitive).
-: @dc l8590018157
-pub v/b/isStagelInternalName s/name
-    test
-        in "fooStageLInternal"
-        out true
-        in "FOOSTAGELINTERNAL"
-        out true
-        in "normalName"
-        out false
-    immu l/dc/chars conv l/dc: dcsFromS /name.
-    immu l/dc/suf
-        l/dc:
-            dc:u73 dc:u74 dc:u61 dc:u67 dc:u65 dc:u6c dc:u69 dc:u6e
-            dc:u74 dc:u65 dc:u72 dc:u6e dc:u61 dc:u6c
-        }.
-    immu u64/n len /chars.
-    immu u64/sn len /suf.
-    if lt /n /sn } return false.
-    immu u64/off wrapSub /n /sn.
-    let u64/i u64:0.
-    while lt /i /sn
-        immu u128/cu
-            match get /chars wrapAdd /off /i
-                case some dc/c: u128FromDc /c.
-                case none: u128:0.
-        immu u128/low
-            if and ge /cu u128:65 } le /cu u128:90
-                wrapAdd /cu u128:32.
-            else
-                /cu.
-        immu u128/su
-            match get /suf /i
-                case some dc/sc: u128FromDc /sc.
-                case none: u128:1.
-        if ne /low /su } return false.
-        set /i wrapAdd /i u64:1.
-    true.
-
-: Returns `true` iff `ty` syntactically or canonically names a
-: `*StageLInternal` type.
-: @dc l8590018158
-pub v/b/typeRefsSlInternal srType/ty
-    match field /ty kind:
-        case structRef srTypeRef/tr:
-            match /tr
-                case ident s/n: isStagelInternalName /n.
-                case canon srCanonTypeKey/ck:
-                    isStagelInternalName field /ck name:.
-                case dcId dc/_d: false.
-        case nominalRef srTypeRef/tr:
-            match /tr
-                case ident s/n: isStagelInternalName /n.
-                case canon srCanonTypeKey/ck:
-                    isStagelInternalName field /ck name:.
-                case dcId dc/_d: false.
-        else
-            foreach srType/a: field /ty args:
-                if typeRefsSlInternal /a } return true.
-            false.
+: Returns `true` iff canonical type `key` is `: @stagel-internal` in
+: `defs`.
+pub v/b/isCanonTypeSlInternal srTypeDefs/defs srCanonTypeKey/key
+        b/isStruct
+    if /isStruct
+        match findPosStructDef field /defs structDefs: } /key
+            case some srPosStructDef/sd:
+                return field /sd stagelInternal:.
+            case none: nop.
+        match findNamedStructDef field /defs namedStructs: } /key
+            case some srNamedStructDef/nsd:
+                return field /nsd stagelInternal:.
+            case none: return false.
+    match findBrandDef field /defs brandTypes: } /key
+        case some srBrandDef/bd: return field /bd stagelInternal:.
+        case none: nop.
+    match findEnumDef field /defs enums: } /key
+        case some srEnumDef/ed: field /ed stagelInternal:.
+        case none: false.
 
 : Looks up `name` in `entries`.
 : @dc l8590018159
@@ -445,16 +415,6 @@ v/vTypeRes/resolveTypeTarget srTypeRef/tr b/preferStruct srTypeEnv/env
     immu srTypeDefs/defs field /env defs:.
     match /tr
         case ident s/name:
-            if and /forbid isStagelInternalName /name
-                return
-                    vTypeRes:err
-                        cat
-                            "StageL-internal type '"
-                            /name
-                            concat
-                                "' cannot be referenced i"
-                                "n Stage 2//StageR at "
-                            formatSpan /span.
             if /preferStruct
                 match
                     lookupLocalTypeKey
@@ -463,7 +423,7 @@ v/vTypeRes/resolveTypeTarget srTypeRef/tr b/preferStruct srTypeEnv/env
                     case some srCanonTypeKey/ck:
                         if
                             and /forbid
-                                isStagelInternalName field /ck name:
+                                isCanonTypeSlInternal /defs /ck true
                             return
                                 vTypeRes:err
                                     cat
@@ -481,7 +441,7 @@ v/vTypeRes/resolveTypeTarget srTypeRef/tr b/preferStruct srTypeEnv/env
                     case some srCanonTypeKey/ck:
                         if
                             and /forbid
-                                isStagelInternalName field /ck name:
+                                isCanonTypeSlInternal /defs /ck false
                             return
                                 vTypeRes:err
                                     cat
@@ -499,7 +459,7 @@ v/vTypeRes/resolveTypeTarget srTypeRef/tr b/preferStruct srTypeEnv/env
                     case some srCanonTypeKey/ck:
                         if
                             and /forbid
-                                isStagelInternalName field /ck name:
+                                isCanonTypeSlInternal /defs /ck true
                             return
                                 vTypeRes:err
                                     cat
@@ -517,26 +477,12 @@ v/vTypeRes/resolveTypeTarget srTypeRef/tr b/preferStruct srTypeEnv/env
                     formatSpan /span.
         case dcId dc/d:
             immu s/sh formatDcShorthand /d.
-            if /forbid
-                match lookupDcName field /env topDcNames: } /d
-                    case some s/orig:
-                        if isStagelInternalName /orig
-                            return
-                                vTypeRes:err
-                                    cat
-                                        "StageL-internal type '"
-                                        /orig
-                                        "' ('dc//"
-                                        /sh
-                                        "') is forbidden at "
-                                        formatSpan /span.
-                    case none: nop.
             if /preferStruct
                 match lookupDcTypeKey field /env dcStructs: } /d
                     case some srCanonTypeKey/ck:
                         if
                             and /forbid
-                                isStagelInternalName field /ck name:
+                                isCanonTypeSlInternal /defs /ck true
                             return
                                 vTypeRes:err
                                     cat
@@ -551,7 +497,7 @@ v/vTypeRes/resolveTypeTarget srTypeRef/tr b/preferStruct srTypeEnv/env
                     case some srCanonTypeKey/ck:
                         if
                             and /forbid
-                                isStagelInternalName field /ck name:
+                                isCanonTypeSlInternal /defs /ck false
                             return
                                 vTypeRes:err
                                     cat
@@ -566,7 +512,7 @@ v/vTypeRes/resolveTypeTarget srTypeRef/tr b/preferStruct srTypeEnv/env
                     case some srCanonTypeKey/ck:
                         if
                             and /forbid
-                                isStagelInternalName field /ck name:
+                                isCanonTypeSlInternal /defs /ck true
                             return
                                 vTypeRes:err
                                     cat
@@ -593,6 +539,14 @@ v/vTypeRes/resolveTypeTarget srTypeRef/tr b/preferStruct srTypeEnv/env
                             /ck
                     isSome
                         findPosStructDef field /defs structDefs: } /ck
+                if and /forbid isCanonTypeSlInternal /defs /ck true
+                    return
+                        vTypeRes:err
+                            cat
+                                "StageL-internal struct '"
+                                field /ck name:
+                                "' is forbidden at "
+                                formatSpan /span.
                 vTypeRes:ok mkCanonStructType /ck.
             elif
                 and
@@ -601,6 +555,14 @@ v/vTypeRes/resolveTypeTarget srTypeRef/tr b/preferStruct srTypeEnv/env
                         isSome
                             findBrandDef field /defs brandTypes: } /ck
                         isSome findEnumDef field /defs enums: } /ck
+                if and /forbid isCanonTypeSlInternal /defs /ck false
+                    return
+                        vTypeRes:err
+                            cat
+                                "StageL-internal type '"
+                                field /ck name:
+                                "' is forbidden at "
+                                formatSpan /span.
                 vTypeRes:ok mkCanonNominalType /ck.
             else
                 vTypeRes:err

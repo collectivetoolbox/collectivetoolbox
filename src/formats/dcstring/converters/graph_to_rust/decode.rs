@@ -1090,6 +1090,7 @@ impl GraphTokenDecoder<'_> {
     }
 
     fn read_top_decl(&mut self) -> Result<DecodedGraphItem> {
+        let _is_stagel_internal = self.consume_if(DcRole::StageLInternalItem);
         let tok = self
             .peek()
             .context("Expected top-level StageL/StageR declaration Token Dc")?;

@@ -1473,6 +1473,7 @@ pub fn is_relationship_verb_with(
         || tok == framing.is_associated_with
         || tok == framing.has_value
         || framing.is_deterministic == Some(tok)
+        || framing.is_member_of == Some(tok)
         || tok == DcShorthand::Short(645)
         || tok == DcShorthand::Short(646)
 }
@@ -1555,6 +1556,7 @@ mod tests {
             is_closing_delimiter_for: DcShorthand::Short(590),
             is_associated_with: DcShorthand::Short(605),
             is_deterministic: Some(DcShorthand::Short(2736)),
+            is_member_of: Some(DcShorthand::Short(2737)),
         }
     }
 

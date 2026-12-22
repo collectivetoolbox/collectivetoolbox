@@ -556,8 +556,10 @@ pub v/rType/bridgeS1TypeForSr l/l/u8/nsKeysList l/s1StructDef/s1List
         immu tup: b dcVal }/optDc field /sd u32:2.
         if field /optDc u32:0
             immu dcVal/d field /optDc u32:1.
-            if eq /d dcNew u64:8589980642 u64:0 } return primType u8:8.
-            if eq /d dcNew u64:8589980643 u64:0 } return primType u8:9.
+            if eq /d dcNew u64:8589980642 u64:0
+                return primType u8:8.
+            if eq /d dcNew u64:8589980643 u64:0
+                return primType u8:9.
             if eq /d dcNew u64:8589982082 u64:0
                 return primType u8:10.
             if eq /d dcNew u64:8589982083 u64:0
@@ -596,23 +598,6 @@ pub v/rType/bridgeS1TypeForSr l/l/u8/nsKeysList l/s1StructDef/s1List
                 bridgeS1TypeForSr /nsKeysList /s1List /sub.
         return structNew rType: u8:18 u32:0 bufFreeze /mapped } }.
     /ty.
-
-: Returns true iff `name` ends with ASCII case-insensitive
-: `"StageLInternal"`.
-: @dc l8589984968
-pub v/b/endsWithStageLInternal l/u8/name
-    immu l/u8/suf b"stagelinternal".
-    immu u64/slen len /suf.
-    immu u64/nlen len /name.
-    if lt /nlen /slen } return false.
-    immu u64/off sub /nlen /slen.
-    let u64/i u64:0.
-    while lt /i /slen
-        let u8/b get /name add /off /i.
-        if and ge /b u8:65 } le /b u8:90 } } set /b add /b u8:32.
-        if ne /b get /suf /i } } return false.
-        set /i add /i u64:1.
-    true.
 
 : Parses module header (`ns` + `use`s) shared by StageL (`Dc 2192`)
 : and StageR
@@ -694,7 +679,7 @@ v/tup: b l/l/dcVal l/u8 l/useItem u64 }/readModHeader l/dcVal/tokens
 : Parses one top-level declaration in a StageL 3 (`Dc 2192..2193`)
 : module.
 : @dc l8590005184
-v/u64/readStage1TopDecl l/dcVal/tokens u64/cur u32/sid
+v/u64/readStage1TopDecl l/dcVal/tokens u64/cur u32/sid b/isSlInternal
         buf/rawStruct/s1Structs buf/rawConst/consts
         buf/rawRoutine/routs
     if eq /sid dcShortId /dcBeginPositionalStructDecl
@@ -726,6 +711,7 @@ v/u64/readStage1TopDecl l/dcVal/tokens u64/cur u32/sid
                 field /odr u32:0
                 field /nr u32:0
                 bufFreeze /flds
+                /isSlInternal
             }.
         return /fcur.
     if
@@ -746,6 +732,7 @@ v/u64/readStage1TopDecl l/dcVal/tokens u64/cur u32/sid
                 field /tr u32:0
                 field /nr u32:0
                 nopExpr
+                /isSlInternal
             }.
         return /nextCur.
     if eq /sid dcShortId /dcBeginRoutineDecl
@@ -797,6 +784,7 @@ v/u64/readStage1TopDecl l/dcVal/tokens u64/cur u32/sid
                 l/testCase: }
                 field /scanRes u32:0
                 false
+                /isSlInternal
             }.
         return field /scanRes u32:1.
     fault.
@@ -819,15 +807,27 @@ pub v/tup: parsedMod u64 }/parseStage1Module l/dcVal/tokens
     while not /done
         set /cur skipComments /tokens /cur.
         if ge /cur len /tokens } } fault.
-        immu u32/sid dcShortId get /tokens /cur.
+        let u32/sid dcShortId get /tokens /cur.
         if eq /sid dcShortId /dcEndModule
             set /cur add /cur u64:1.
             set /done true.
         else
+            let b/isSlInt false.
+            if eq /sid u32:2006
+                set /isSlInt true.
+                set /cur skipComments /tokens add /cur u64:1.
+                if ge /cur len /tokens } } fault.
+                set /sid dcShortId get /tokens /cur.
+                if
+                    or
+                        eq /sid dcShortId /dcEndModule
+                        eq /sid u32:2006
+                    fault.
             set /cur
                 readStage1TopDecl /tokens
                     /cur
                     /sid
+                    /isSlInt
                     /s1Structs
                     /consts
                     /routs.
@@ -909,6 +909,7 @@ v/u64/readStageRTopDecl l/dcVal/tokens u64/cur u32/sid
                 field /odr u32:0
                 field /nr u32:0
                 bufFreeze /flds
+                false
             }.
         return /fcur.
     if eq /sid dcShortId /dcBeginEnumDecl
@@ -984,6 +985,7 @@ v/u64/readStageRTopDecl l/dcVal/tokens u64/cur u32/sid
                 field /tr u32:0
                 field /nr u32:0
                 field /vr u32:0
+                false
             }.
         return field /vr u32:1.
     if eq /sid dcShortId /dcBeginRoutineDecl

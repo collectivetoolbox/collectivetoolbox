@@ -442,7 +442,7 @@ v/tup: exprNode u64 }/readStageRInlineCall l/dcVal/tokens u64/headPos
             field /rtr u32:0
             /anonName
             bufFreeze /params
-            l/testCase: } /rewBody /anonSlurpy
+            l/testCase: } /rewBody /anonSlurpy false
         }.
     immu buf/exprNode/args bufNew exprNode: u64:4.
     let b/adone false.
@@ -1613,6 +1613,7 @@ pub v/tup: rawRoutine u64 }/readStageRRoutine l/dcVal/tokens u64/pos
             bufFreeze /tests
             rewriteSelfRefInExpr field /br u32:0 } /selfSym
             /isSlurpy
+            false
         }
         /cur
     }.

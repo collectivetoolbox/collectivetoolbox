@@ -67,9 +67,17 @@ pub use workspace_api::*;
 
 #[derive(Debug, Clone)]
 enum GraphOwnerKind {
-    Value { ty: StageLType },
-    Routine { sig: RoutineSig },
-    Struct { fields: Vec<StageLType> },
+    Value {
+        ty: StageLType,
+        stagel_internal: bool,
+    },
+    Routine {
+        sig: RoutineSig,
+    },
+    Struct {
+        fields: Vec<StageLType>,
+        stagel_internal: bool,
+    },
 }
 
 #[derive(Debug, Clone)]
@@ -82,22 +90,30 @@ struct GraphDcOwner {
 impl GraphDcOwner {
     fn to_imported_symbol(&self, dc: DcChar) -> ImportedSymbol {
         match &self.kind {
-            GraphOwnerKind::Value { ty } => ImportedSymbol::Value {
+            GraphOwnerKind::Value {
+                ty,
+                stagel_internal,
+            } => ImportedSymbol::Value {
                 namespace: self.namespace_key.clone(),
                 original_name: self.original_name.clone(),
                 ty: ty.clone(),
                 dc_id: Some(dc),
+                stagel_internal: *stagel_internal,
             },
             GraphOwnerKind::Routine { sig } => ImportedSymbol::Routine {
                 namespace: self.namespace_key.clone(),
                 original_name: self.original_name.clone(),
                 sig: sig.clone(),
             },
-            GraphOwnerKind::Struct { fields } => ImportedSymbol::Struct {
+            GraphOwnerKind::Struct {
+                fields,
+                stagel_internal,
+            } => ImportedSymbol::Struct {
                 namespace: self.namespace_key.clone(),
                 original_name: self.original_name.clone(),
                 fields: fields.clone(),
                 dc_id: Some(dc),
+                stagel_internal: *stagel_internal,
             },
         }
     }
@@ -105,7 +121,7 @@ impl GraphDcOwner {
 
 fn collect_dc_refs_in_owner_kind(kind: &GraphOwnerKind, out: &mut Vec<DcChar>) {
     match kind {
-        GraphOwnerKind::Value { ty } => {
+        GraphOwnerKind::Value { ty, .. } => {
             collect_dc_refs_in_type(ty, out);
         }
         GraphOwnerKind::Routine { sig } => {
@@ -114,7 +130,7 @@ fn collect_dc_refs_in_owner_kind(kind: &GraphOwnerKind, out: &mut Vec<DcChar>) {
                 collect_dc_refs_in_type(p, out);
             }
         }
-        GraphOwnerKind::Struct { fields } => {
+        GraphOwnerKind::Struct { fields, .. } => {
             for f in fields {
                 collect_dc_refs_in_type(f, out);
             }
@@ -181,6 +197,7 @@ fn sig_for_routine_decl(r: &RoutineDecl) -> RoutineSig {
         return_type: r.return_type.clone(),
         params: r.params.iter().map(|p| p.ty.clone()).collect(),
         is_pub: true,
+        stagel_internal: r.stagel_internal,
         dc_id: r.dc_id,
         may_fault: expr_syntactically_contains_fault(&r.body),
     }
@@ -213,7 +230,15 @@ fn prepare_graph_top_decl(
             v.dc_id = Some(target_dc);
             let orig_name = v.name.clone();
             let ty = v.ty.clone();
-            Ok((decl, orig_name, GraphOwnerKind::Value { ty }))
+            let stagel_internal = v.stagel_internal;
+            Ok((
+                decl,
+                orig_name,
+                GraphOwnerKind::Value {
+                    ty,
+                    stagel_internal,
+                },
+            ))
         }
         TopDecl::Struct(s) => {
             if let Some(name) = override_name {
@@ -224,7 +249,15 @@ fn prepare_graph_top_decl(
             s.dc_id = Some(target_dc);
             let orig_name = s.name.clone();
             let fields = s.fields.clone();
-            Ok((decl, orig_name, GraphOwnerKind::Struct { fields }))
+            let stagel_internal = s.stagel_internal;
+            Ok((
+                decl,
+                orig_name,
+                GraphOwnerKind::Struct {
+                    fields,
+                    stagel_internal,
+                },
+            ))
         }
         TopDecl::Comment(_) => {
             bail!(
@@ -341,6 +374,7 @@ fn decode_graph_stagel_entry_at_line(
         };
         let decl = TopDecl::Routine(RoutineDecl {
             comments_before,
+            stagel_internal: meta.stagel_internal,
             is_pub: meta.is_pub,
             pub_dc_syntax,
             dc_id: Some(target_dc),
@@ -356,12 +390,21 @@ fn decode_graph_stagel_entry_at_line(
             decl,
         ))))
     } else {
-        let decl = decode_top_decl_from_dc_tokens_at_line(&chars, decl_line)
-            .with_context(|| {
-                format!(
-                    "Failed to decode StageL Token-Dc declaration on {target_sh}"
-                )
-            })?;
+        let mut decl =
+            decode_top_decl_from_dc_tokens_at_line(&chars, decl_line)
+                .with_context(|| {
+                    format!(
+                        "Failed to decode StageL Token-Dc declaration on {target_sh}"
+                    )
+                })?;
+        if seed_graph.is_stagel_internal_item(target_sh) {
+            match &mut decl {
+                TopDecl::Routine(r) => r.stagel_internal = true,
+                TopDecl::Value(v) => v.stagel_internal = true,
+                TopDecl::Struct(s) => s.stagel_internal = true,
+                TopDecl::Comment(_) => {}
+            }
+        }
         Ok(Some(DecodedGraphEntry::StageL(EitherDeclOrModule::Decl(
             decl,
         ))))
@@ -734,14 +777,17 @@ fn reconstruct_external_namespace_modules_with_line(
                 kind: kind.clone(),
             };
             match &kind {
-                GraphOwnerKind::Value { ty } => {
+                GraphOwnerKind::Value {
+                    ty,
+                    stagel_internal,
+                } => {
                     ensure!(
                         !prelim_exports.values.contains_key(&orig_name),
                         "Duplicate exported constant '{orig_name}' in namespace '{ns_key}'"
                     );
                     prelim_exports.values.insert(
                         orig_name.clone(),
-                        (ty.clone(), Some(target_dc)),
+                        (ty.clone(), Some(target_dc), *stagel_internal),
                     );
                 }
                 GraphOwnerKind::Routine { sig } => {
@@ -751,7 +797,10 @@ fn reconstruct_external_namespace_modules_with_line(
                         .or_default()
                         .push(sig.clone());
                 }
-                GraphOwnerKind::Struct { fields } => {
+                GraphOwnerKind::Struct {
+                    fields,
+                    stagel_internal,
+                } => {
                     ensure!(
                         !prelim_exports.structs.contains_key(&orig_name),
                         "Duplicate exported struct '{orig_name}' in namespace '{ns_key}'"
@@ -763,6 +812,7 @@ fn reconstruct_external_namespace_modules_with_line(
                             original_name: orig_name.clone(),
                             fields: fields.clone(),
                             is_pub: true,
+                            stagel_internal: *stagel_internal,
                             dc_id: Some(target_dc),
                             span: Span { line: 1, col: 1 },
                         },

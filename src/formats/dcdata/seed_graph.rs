@@ -62,12 +62,13 @@ use crate::dc::{
     DC_ENTITY_TYPE, DC_ESCAPE, DC_EVALUATE_VALUE_AS_ATOM,
     DC_GLOBAL_GRAPH_SYSTEM_BLOCK_MOST_RECENT_NODE_ID, DC_HAS_A, DC_HAS_VALUE,
     DC_IN_CONTEXT_OF, DC_IS_ASSOCIATED_WITH, DC_IS_BASED_ON,
-    DC_IS_DETERMINISTIC, DC_IS_INSTANCE_OF, DC_IS_STABLE, DC_MANUAL_ENTRY, DC_PATTERN_REPLACEMENT, DC_PREFERRED,
+    DC_IS_DETERMINISTIC, DC_IS_INSTANCE_OF, DC_IS_MEMBER_OF, DC_IS_STABLE,
+    DC_MANUAL_ENTRY, DC_PATTERN_REPLACEMENT, DC_PREFERRED,
     DC_PROGRAMMATIC_IDENTIFIER, DC_QUOTE_FOLLOWING_DC_AS_ATOM, DC_REPLACEMENT,
     DC_RETRACTS, DC_ROUTINE_TEST_SUITE, DC_SEMANTIC_DECOMPOSITION,
-    DC_SUPERSEDES, DC_SYNTAX_RULE, DC_THIS_ELEMENT, DC_TYPE_ANY,
-    DC_TYPE_ATOM_DC, DC_TYPE_CONVERSION, DC_TYPE_ROUTINE, DC_UNICODE_SCRIPT,
-    DcChar,
+    DC_STAGE_L_INTERNAL_ITEM, DC_SUPERSEDES, DC_SYNTAX_RULE, DC_THIS_ELEMENT,
+    DC_TYPE_ANY, DC_TYPE_ATOM_DC, DC_TYPE_CONVERSION, DC_TYPE_ROUTINE,
+    DC_UNICODE_SCRIPT, DcChar,
 };
 use crate::sha2::{Digest, Sha256};
 
@@ -259,6 +260,8 @@ pub struct GraphWasmSubstituteSnapshot {
 pub struct StagelRoutineGraphMeta {
     /// Whether the routine is exported (`pub` or `pub dc/<shorthand>`) or a direct value node.
     pub is_pub: bool,
+    /// Whether `(Dc 2737 "Is a member of", subj, Dc 2006)` marks this item as StageL-internal.
+    pub stagel_internal: bool,
     /// Optional `Dc 574` `"Programmatic identifier"` string on the subject.
     pub name: Option<String>,
     /// Optional PSR-4 namespace segments (`Dc 646` context on `574` for `pub`, or `Dc 598` for private).

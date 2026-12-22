@@ -638,6 +638,8 @@ impl Decoder<'_> {
         &mut self,
         comments_before: Vec<Comment>,
     ) -> Result<TopDecl> {
+        let stagel_internal =
+            self.consume_if_role(DcRole::StageLInternalItem);
         let tok = self
             .peek()
             .context("Expected top-level StageL 3 declaration Token Dc")?;
@@ -651,6 +653,7 @@ impl Decoder<'_> {
             let name = self.read_identifier()?;
             let value = self.read_expr()?;
             return Ok(TopDecl::Value(TopValueDecl {
+                stagel_internal,
                 is_pub: is_pub_val,
                 pub_dc_syntax,
                 dc_id,
@@ -683,6 +686,7 @@ impl Decoder<'_> {
                 "Decoded Dc 2217 positional struct '{name}' has zero slot types"
             );
             return Ok(TopDecl::Struct(PositionalStructDecl {
+                stagel_internal,
                 is_pub,
                 pub_dc_syntax,
                 dc_id,
@@ -694,7 +698,7 @@ impl Decoder<'_> {
             }));
         }
         if self.token_fills(tok, DcRole::BeginRoutineDecl) {
-            let r = self.read_routine(comments_before)?;
+            let r = self.read_routine(comments_before, stagel_internal)?;
             return Ok(TopDecl::Routine(r));
         }
         bail!("Unexpected top-level StageL 3 Token Dc {tok}")
@@ -1281,6 +1285,7 @@ impl Decoder<'_> {
     fn read_routine(
         &mut self,
         comments_before: Vec<Comment>,
+        stagel_internal: bool,
     ) -> Result<RoutineDecl> {
         let sp = self.span();
         self.expect_role(
@@ -1309,6 +1314,7 @@ impl Decoder<'_> {
         let inline_body =
             tests.is_empty() && !matches!(body, Expr::Block { .. });
         Ok(RoutineDecl {
+            stagel_internal,
             is_pub,
             pub_dc_syntax,
             dc_id,
@@ -1508,7 +1514,7 @@ impl Decoder<'_> {
             });
         }
         if self.token_fills(tok, DcRole::BeginRoutineDecl) {
-            let r = self.read_routine(Vec::new())?;
+            let r = self.read_routine(Vec::new(), false)?;
             return Ok(Expr::RoutineDecl(Box::new(r)));
         }
         if self.token_fills(tok, DcRole::BeginRoutine) {

@@ -274,6 +274,8 @@ pub struct CtbnbdlFramingDcs {
     pub is_associated_with: DcShorthand,
     /// `IsDeterministic` (`Dc 2736`), if present in the active graph snapshot.
     pub is_deterministic: Option<DcShorthand>,
+    /// `IsMemberOf` (`Dc 2737`), if present in the active graph snapshot.
+    pub is_member_of: Option<DcShorthand>,
 }
 
 /// Sanitizes a `.ctbnodes` comment string by escaping carriage returns and newlines.

@@ -66,7 +66,11 @@ v/b/isSemanticStatementVerbSid u32/sid
                     eq /sid dcShortId /dcDistributeStatementOverEach
                     or
                         eq /sid dcShortId /dcIsStable
-                        eq /sid dcShortId /dcInContextOf.
+                        or
+                            eq /sid dcShortId /dcInContextOf
+                            or
+                                eq /sid u32:2736
+                                eq /sid u32:2737.
 
 : Advances past one escaped/quoted atom or framed construct inside a
 : top-level semantic statement operand.

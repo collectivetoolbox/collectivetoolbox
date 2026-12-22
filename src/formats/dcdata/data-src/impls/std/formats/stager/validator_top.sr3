@@ -50,7 +50,7 @@ use std/formats/stager/validator_types:
     bufPolicyStageRDirectOnly vVoidRes vTypeRes srPosStructDef
     srNamedFieldDef srNamedStructDef srEnumVarDef srEnumDef
     srRoutineSig srResolvedCall srTypeEnv formatSpan
-    isStagelInternalName lookupLocalTypeKey lookupDcTypeKey
+    lookupLocalTypeKey lookupDcTypeKey
     findPosStructDef findNamedStructDef findEnumDef canonicalizeSrType
     typeIsOrContainsBuf typeCanBeElementWithDefs
     checkStagerValueTypeShape typesCompatible sigCheckCallArgTypes
@@ -343,6 +343,7 @@ v/vModStateRes/validateOneTopRoutine srModValState/initVst
             params: /canonParams
             isSlurpy: field /r isSlurpy:
             isPub: field /r isPub:
+            stagelInternal: field /r stagelInternal:
             dcId: field /r dcId:
             mayFault:
                 and not /isSr } exprSyntacticallyContainsFault /body

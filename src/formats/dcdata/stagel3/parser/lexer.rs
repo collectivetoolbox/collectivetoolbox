@@ -39,6 +39,7 @@ pub(super) enum LexKind {
         inline: bool,
         text: String,
         dc_directive: Option<DcChar>,
+        stagel_internal_directive: bool,
     },
 }
 
@@ -151,11 +152,14 @@ pub(super) fn tokenize(input: &str) -> Result<Vec<LexToken>> {
                 let raw_comment = std::str::from_utf8(comment_slice)
                     .context("Comment is not valid UTF-8")?;
                 let dc_directive = parse_dc_directive_comment(raw_comment)?;
+                let stagel_internal_directive =
+                    parse_stagel_internal_directive_comment(raw_comment)?;
                 tokens.push(LexToken {
                     kind: LexKind::Comment {
                         inline: false,
                         text: raw_comment.to_owned(),
                         dc_directive,
+                        stagel_internal_directive,
                     },
                     span,
                     end_col: col,
@@ -258,6 +262,20 @@ pub(super) fn parse_dc_directive_comment(text: &str) -> Result<Option<DcChar>> {
         return Ok(Some(dc));
     }
     Ok(None)
+}
+
+pub(super) fn parse_stagel_internal_directive_comment(
+    text: &str,
+) -> Result<bool> {
+    let trimmed = text.trim();
+    if let Some(rest) = trimmed.strip_prefix("@stagel-internal") {
+        ensure!(
+            rest.trim().is_empty(),
+            "Unexpected extra tokens after ': @stagel-internal' directive comment"
+        );
+        return Ok(true);
+    }
+    Ok(false)
 }
 
 fn parse_quoted_literal_bytes(

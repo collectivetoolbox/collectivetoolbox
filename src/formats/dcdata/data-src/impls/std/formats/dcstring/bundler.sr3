@@ -84,8 +84,10 @@ use std/formats/dcstring/bundler_scan:
 }.
 use std/formats/dcstring/bundler_ns:
     buildSyntheticModuleTokens extractTopUseItems flipDeclTokensPub
-    loadNamespaceModules resolveEntityNamespace sortGraphDeclItems
-    unpackGraphEntryTokens wrapRoutineValueNodeIf2240
+    loadNamespaceModules loadNamespaceModulesWithSlSet
+    prependStageLInternalIfMember queryStageLInternalSet
+    resolveEntityNamespace sortGraphDeclItems unpackGraphEntryTokens
+    wrapRoutineValueNodeIf2240
 }.
 
 : Returns true iff bundled module `m` defines `target`.
@@ -303,6 +305,7 @@ v/l/dc/renderDeclListBody l/graphDeclItem/items l/l/u128/extRefSet
 : @dc l8590005229
 v/tup: capClient b l/dc b l/u8 l/bundledMod }/resolveRefDcDep
         capClient/cli u128/refU b/allowStager l/l/u128/knownLocalSet
+        l/l/u128/slIntSet
     let capClient/curCli /cli.
     if u128SetContains /knownLocalSet /refU
         return
@@ -384,6 +387,8 @@ v/tup: capClient b l/dc b l/u8 l/bundledMod }/resolveRefDcDep
                 /depPub
                 /depIdent
                 /depEntryToks.
+    set /depEntryToks
+        prependStageLInternalIfMember /refU /slIntSet /depEntryToks.
     immu tup: b l/graphDeclItem }/unp
         unpackGraphEntryTokens /refDc
             /refU
@@ -426,7 +431,21 @@ v/tup: capClient b l/dc b l/u8 l/bundledMod }/resolveRefDcDep
 : @dc l8590005230
 v/tup: loadNsRes l/l/u128 }/collectTransitiveDepMods capClient/cli
         l/bundledMod/callerMods b/allowStager
-    let capClient/curCli /cli.
+    immu tup: capClient b l/l/u128 l/dc }/slq
+        queryStageLInternalSet /cli.
+    let capClient/curCli field /slq u32:0.
+    if not field /slq u32:1
+        return
+            tupNew:
+                structNew loadNsRes:
+                    cli: /curCli
+                    ok: false
+                    mods: l/bundledMod: }
+                    errTokens: field /slq u32:3
+                }
+                emptyU128Set
+            }.
+    immu l/l/u128/slIntSet field /slq u32:2.
     let buf/bundledMod/depModsBuf bufNew bundledMod: u64:16.
     let l/l/u8/loadedNs l/l/u8: }.
     let l/l/u8/enqueuedNs l/l/u8: }.
@@ -468,9 +487,10 @@ v/tup: loadNsRes l/l/u128 }/collectTransitiveDepMods capClient/cli
             if listContainsU8Seq /loadedNs /nsKey } continue.
             set /loadedNs appendUniqueU8Seq /loadedNs /nsKey.
             immu loadNsRes/lnr
-                loadNamespaceModules /curCli
+                loadNamespaceModulesWithSlSet /curCli
                     splitNsKey /nsKey
-                    /allowStager.
+                    /allowStager
+                    /slIntSet.
             set /curCli field /lnr cli:.
             if not field /lnr ok:
                 return tupNew: /lnr /callerLocalSet }.
@@ -512,7 +532,8 @@ v/tup: loadNsRes l/l/u128 }/collectTransitiveDepMods capClient/cli
                 resolveRefDcDep /curCli
                     /refU
                     /allowStager
-                    /knownLocalSet.
+                    /knownLocalSet
+                    /slIntSet.
             set /curCli field /sr u32:0.
             if not field /sr u32:1
                 return

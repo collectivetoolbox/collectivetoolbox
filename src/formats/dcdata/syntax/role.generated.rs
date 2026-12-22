@@ -572,6 +572,8 @@ pub enum DcRole {
     HostSyncOperation,
     /// Typed capability request verb and capability-domain identifier for live graph persistence or unpinned live-HEAD operations (impure with graph). (`2005`).
     HostLiveGraphOperation,
+    /// Category of Stage 1 (StageL 3) programmatic routines, bindings, and types restricted to Stage 1 internal use and inaccessible from StageR 3 or higher-stage modules. (`2006`).
+    StageLInternalItem,
     /// Begins a tokenized module containing an optional namespace declaration, zero or more use imports, and zero or more top-level items. (`2192`).
     BeginModule,
     /// Terminates a module begun by Dc 2192. (`2193`).
@@ -1120,6 +1122,8 @@ pub enum DcRole {
     TraitDrop,
     /// Asserts whether the subject character, instruction, format, or operation is deterministic across all supported execution platforms. Declared selectively where explicit fail-closed allowlisting is needed (such as WebAssembly instructions and value-type formats); there is no intention to declare Dc 2736 on every Dc that has deterministic operation. (`2736`).
     IsDeterministic,
+    /// Asserts that the subject entity or item is a member of the object collection, group, category, or composite definition. (`2737`).
+    IsMemberOf,
     /// Base64 encapsulation digit character (0..=63).
 Base64Digit,
 /// Built-in type token, format token, or type operator.
@@ -1405,6 +1409,7 @@ match self {
             Self::ErrorCapabilityDenied => Some(2003),
             Self::HostSyncOperation => Some(2004),
             Self::HostLiveGraphOperation => Some(2005),
+            Self::StageLInternalItem => Some(2006),
             Self::BeginModule => Some(2192),
             Self::EndModule => Some(2193),
             Self::NamespaceDecl => Some(2194),
@@ -1679,6 +1684,7 @@ match self {
             Self::TraitOrd => Some(2690),
             Self::TraitDrop => Some(2691),
             Self::IsDeterministic => Some(2736),
+            Self::IsMemberOf => Some(2737),
             _ => None,
 }
 }
@@ -1963,6 +1969,7 @@ match self {
             Self::ErrorCapabilityDenied => short == Some(2003),
             Self::HostSyncOperation => short == Some(2004),
             Self::HostLiveGraphOperation => short == Some(2005),
+            Self::StageLInternalItem => short == Some(2006),
             Self::BeginModule => short == Some(2192),
             Self::EndModule => short == Some(2193),
             Self::NamespaceDecl => short == Some(2194),
@@ -2237,6 +2244,7 @@ match self {
             Self::TraitOrd => short == Some(2690),
             Self::TraitDrop => short == Some(2691),
             Self::IsDeterministic => short == Some(2736),
+            Self::IsMemberOf => short == Some(2737),
             Self::Base64Digit => matches!(short, Some(127..=190)),
 Self::TypeToken => {
 (FORMAT_REGION_START..=FORMAT_REGION_END).contains(&token)

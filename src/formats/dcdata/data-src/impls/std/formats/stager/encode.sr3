@@ -577,6 +577,10 @@ pub v/result/l/dc/encodeRoutineDecompToDcTokens srRoutineDecl/r
             span: field /r span:
         }.
 
+: Encodes optional leading `Dc 2006` (`StageLInternalItem`).
+v/l/dc/encodeOptSlInternal b/stagelInternal
+    if /stagelInternal l/dc: dc:2006 } } l/dc: }.
+
 : Encodes a named routine declaration (`Dc 2203 .. Dc 2204`).
 : @dc l8590017806
 pub v/result/l/dc/encodeRoutineTokens srRoutineDecl/r
@@ -586,6 +590,7 @@ pub v/result/l/dc/encodeRoutineTokens srRoutineDecl/r
         joinTokenChunks
             l/l/dc:
                 encodeCommentsList field /r commentsBefore:
+                encodeOptSlInternal field /r stagelInternal:
                 l/dc: /dcBeginRoutineDecl dcBool field /r isPub: } } }
                 encodeOptAtomDc field /r dcId:
                 encodeSrTypeDcTokens? field /r returnType:
@@ -1100,9 +1105,11 @@ v/result/l/dc/encodeTopDeclItemTokens srTopDecl/item
             if eq len /fields } u64:0
                 return result/l/dc:err error:parseFailure.
             let buf/l/dc/chunks
-                bufNew l/dc: wrapAdd len /fields } u64:5.
+                bufNew l/dc: wrapAdd len /fields } u64:6.
             bufPush /chunks
                 encodeCommentsList field /s commentsBefore:.
+            bufPush /chunks
+                encodeOptSlInternal field /s stagelInternal:.
             bufPush /chunks
                 l/dc:
                     /dcBeginPositionalStructDecl
@@ -1121,6 +1128,7 @@ v/result/l/dc/encodeTopDeclItemTokens srTopDecl/item
                 joinTokenChunks
                     l/l/dc:
                         encodeCommentsList field /v commentsBefore:
+                        encodeOptSlInternal field /v stagelInternal:
                         l/dc: /head }
                         encodeOptAtomDc field /v dcId:
                         encodeSrTypeDcTokens? field /v ty:
@@ -1133,6 +1141,7 @@ v/result/l/dc/encodeTopDeclItemTokens srTopDecl/item
                 joinTokenChunks
                     l/l/dc:
                         encodeCommentsList field /b commentsBefore:
+                        encodeOptSlInternal field /b stagelInternal:
                         l/dc:
                             /dcDeclareBrandType
                             dcBool field /b isPub:
@@ -1147,9 +1156,11 @@ v/result/l/dc/encodeTopDeclItemTokens srTopDecl/item
             if eq len /fields } u64:0
                 return result/l/dc:err error:parseFailure.
             let buf/l/dc/chunks
-                bufNew l/dc: wrapAdd len /fields } u64:5.
+                bufNew l/dc: wrapAdd len /fields } u64:6.
             bufPush /chunks
                 encodeCommentsList field /s commentsBefore:.
+            bufPush /chunks
+                encodeOptSlInternal field /s stagelInternal:.
             bufPush /chunks
                 l/dc:
                     /dcBeginNamedStructDecl
@@ -1172,9 +1183,11 @@ v/result/l/dc/encodeTopDeclItemTokens srTopDecl/item
         case enumDecl srEnumDecl/e:
             immu l/srEnumVarDecl/vars field /e variants:.
             let buf/l/dc/chunks
-                bufNew l/dc: wrapAdd len /vars } u64:5.
+                bufNew l/dc: wrapAdd len /vars } u64:6.
             bufPush /chunks
                 encodeCommentsList field /e commentsBefore:.
+            bufPush /chunks
+                encodeOptSlInternal field /e stagelInternal:.
             bufPush /chunks
                 l/dc: /dcBeginEnumDecl dcBool field /e isPub: } } }.
             bufPush /chunks encodeOptAtomDc field /e dcId:.

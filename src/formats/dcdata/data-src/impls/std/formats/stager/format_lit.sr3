@@ -734,7 +734,10 @@ pub v/s/formatCommentLine u64/indent srComment/comment
     immu s/trimmedEnd trimEndWsS field /comment text:.
     if eq byteLen /trimmedEnd } u64:0 } return cat /pad ":/n".
     immu s/trimmedRule trimStartWsS /trimmedEnd.
-    if sStartsWith /trimmedRule "@@dc"
+    if
+        or
+            sStartsWith /trimmedRule "@@dc"
+            eq /trimmedRule "@@stagel-internal"
         return cat /pad ": " /trimmedEnd "/n".
     immu u64/prefixCols wrapAdd /indent u64:2.
     if le wrapAdd /prefixCols sCols /trimmedEnd } } /maxSrLineCols
@@ -781,14 +784,18 @@ pub v/s/formatCommentLine u64/indent srComment/comment
         bufPush /lines cat /pad ": " trimEndWsS /current } "/n".
     implode "" bufFreeze /lines.
 
-: Formats a declaration header prefix (comments, `: @dc ...`, indent,
-: `const` / `pub [dc/<sh>]`).
+: Formats a declaration header prefix (comments, `: @stagel-internal`,
+: `: @dc ...`, indent, `const` / `pub [dc/<sh>]`).
 : @dc l8590017878
 pub v/s/formatDeclHeaderPrefix u64/indent l/srComment/commentsBefore
-        b/isPub b/pubDcSyntax option/dc/dcId option/s/privateKw
-    let buf/s/parts bufNew s: wrapAdd len /commentsBefore } u64:4.
+        b/isPub b/pubDcSyntax b/stagelInternal option/dc/dcId
+        option/s/privateKw
+    let buf/s/parts bufNew s: wrapAdd len /commentsBefore } u64:5.
     foreach srComment/c: /commentsBefore
         bufPush /parts formatCommentLine /indent /c.
+    if /stagelInternal
+        bufPush /parts
+            cat indentSpaces /indent } ": @@stagel-internal/n".
     if not /pubDcSyntax
         match /dcId
             case some dc/d:

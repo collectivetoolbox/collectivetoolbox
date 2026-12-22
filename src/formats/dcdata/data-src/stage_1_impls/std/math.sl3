@@ -83,6 +83,7 @@ pub u8/u8Max u8:255.
 : Unsigned 8-bit StageL-internal Euclidean modulus (`0 <=
 : (modStageLInternal
 : lhs rhs) < rhs`); faults when `rhs == 0`.
+: @stagel-internal
 : @dc l8589978542
 pub v/u8/modStageLInternal u8/lhs u8/rhs
     checkedModStageLInternal /lhs /rhs.
@@ -129,6 +130,7 @@ pub i32/i32Max i32:2147483647.
 : (including `modStageLInternal i32Min -1 == 0` and `modStageLInternal
 : -1
 : i32Min == i32Max`); faults when `rhs == 0`.
+: @stagel-internal
 : @dc l8589978243
 pub v/i32/modStageLInternal i32/lhs i32/rhs
     checkedModStageLInternal /lhs /rhs.
@@ -172,6 +174,7 @@ pub u32/u32Max u32:4294967295.
 : Unsigned 32-bit StageL-internal Euclidean modulus (`0 <=
 : (modStageLInternal
 : lhs rhs) < rhs`); faults when `rhs == 0`.
+: @stagel-internal
 : @dc l8589978544
 pub v/u32/modStageLInternal u32/lhs u32/rhs
     checkedModStageLInternal /lhs /rhs.
@@ -218,6 +221,7 @@ pub i64/i64Max i64:9223372036854775807.
 : (including `modStageLInternal i64Min -1 == 0` and `modStageLInternal
 : -1
 : i64Min == i64Max`); faults when `rhs == 0`.
+: @stagel-internal
 : @dc l8589978250
 pub v/i64/modStageLInternal i64/lhs i64/rhs
     checkedModStageLInternal /lhs /rhs.
@@ -261,6 +265,7 @@ pub u64/u64Max u64:18446744073709551615.
 : Unsigned 64-bit StageL-internal Euclidean modulus (`0 <=
 : (modStageLInternal
 : lhs rhs) < rhs`); faults when `rhs == 0`.
+: @stagel-internal
 : @dc l8589978546
 pub v/u64/modStageLInternal u64/lhs u64/rhs
     checkedModStageLInternal /lhs /rhs.

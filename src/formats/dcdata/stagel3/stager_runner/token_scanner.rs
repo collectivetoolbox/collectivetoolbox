@@ -413,6 +413,10 @@ pub(crate) fn scan_token_dc_module(
             cur = skip_escaped_frame(&stripped, cur, DC_END_IDENTIFIER)?;
             continue;
         }
+        if tok == crate::dc::DC_STAGE_L_INTERNAL_ITEM {
+            cur = cur.saturating_add(1);
+            continue;
+        }
         if block_depth == 0 {
             if tok == DC_BEGIN_ROUTINE_DECL
                 || tok == DC_BEGIN_POSITIONAL_STRUCT_DECL

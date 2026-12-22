@@ -880,6 +880,7 @@ fn lift_lowered_call_tests_in_module(module: &mut Module) {
                     };
                 synth_routines.push(TopDecl::Routine(RoutineDecl {
                     comments_before: Vec::new(),
+                    stagel_internal: false,
                     is_pub: false,
                     pub_dc_syntax: false,
                     dc_id: None,

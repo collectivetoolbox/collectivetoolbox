@@ -905,6 +905,7 @@ pub v/b/tokensStartStageLOrR l/dcVal/tokens
     immu l/dcVal/st stripLeadingComments /tokens.
     if eq len /st } u64:0 } return false.
     immu u32/sid dcShortId get /st u64:0.
+    if eq /sid u32:2006 } return true.
     if
         or
             eq /sid dcShortId /dcBeginModule

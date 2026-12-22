@@ -101,6 +101,7 @@ fn record_caller_prelim_exports(
                     return_type: r.return_type.clone(),
                     params: r.params.iter().map(|p| p.ty.clone()).collect(),
                     is_pub: true,
+                    stagel_internal: r.stagel_internal,
                     dc_id: r.dc_id,
                     may_fault: expr_syntactically_contains_fault(&r.body),
                 };
@@ -120,7 +121,10 @@ fn record_caller_prelim_exports(
                 }
             }
             TopDecl::Value(v) if v.is_pub => {
-                exp.values.insert(v.name.clone(), (v.ty.clone(), v.dc_id));
+                exp.values.insert(
+                    v.name.clone(),
+                    (v.ty.clone(), v.dc_id, v.stagel_internal),
+                );
                 if let Some(dc) = v.dc_id {
                     exp.by_dc.insert(
                         dc,
@@ -129,6 +133,7 @@ fn record_caller_prelim_exports(
                             original_name: v.name.clone(),
                             ty: v.ty.clone(),
                             dc_id: Some(dc),
+                            stagel_internal: v.stagel_internal,
                         },
                     );
                 }
@@ -141,6 +146,7 @@ fn record_caller_prelim_exports(
                         original_name: s.name.clone(),
                         fields: s.fields.clone(),
                         is_pub: true,
+                        stagel_internal: s.stagel_internal,
                         dc_id: s.dc_id,
                         span: s.span,
                     },
@@ -153,6 +159,7 @@ fn record_caller_prelim_exports(
                             original_name: s.name.clone(),
                             fields: s.fields.clone(),
                             dc_id: Some(dc),
+                            stagel_internal: s.stagel_internal,
                         },
                     );
                 }

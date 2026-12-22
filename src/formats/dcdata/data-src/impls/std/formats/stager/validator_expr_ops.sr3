@@ -36,8 +36,8 @@ use std/formats/stager/ast:
 }.
 use std/formats/stager/validator_types:
     bufPolicyLocalAllowed bufPolicyDisallowed
-    bufPolicyStageRDirectOnly formatSpan isStagelInternalName
-    typeIsOrContainsBuf checkStagerValueTypeShape typesCompatible
+    bufPolicyStageRDirectOnly formatSpan typeIsOrContainsBuf
+    checkStagerValueTypeShape typesCompatible
 }.
 use std/formats/stager/validator_decls:
     srModuleSymReg regTypeDefs regLookupRoutineCands
@@ -424,14 +424,6 @@ pub v/vLetPrepRes/prepareLetDecl srModValState/vst srExpr/expr
     immu b/isSr field /reg isStageR:.
     immu srSpan/sp field /expr span:.
     immu s/name field /expr strVal:.
-    if and field /reg forbidSlInternal: } isStagelInternalName /name
-        return
-            vLetPrepRes:err
-                cat
-                    "StageL-internal variable '"
-                    /name
-                    "' forbidden at "
-                    formatSpan /sp.
     if nameExistsInLocalOrTop /vst /name
         return
             vLetPrepRes:err
@@ -636,17 +628,6 @@ pub v/vConstOrSetPrepRes/prepareConstOrSetDecl srModValState/vst
     immu srSpan/sp field /expr span:.
     immu s/name field /expr strVal:.
     if eq field /expr kind: } /ekConst
-        if
-            and
-                field /reg forbidSlInternal:
-                isStagelInternalName /name
-            return
-                vConstOrSetPrepRes:err
-                    cat
-                        "StageL-internal constant '"
-                        /name
-                        "' forbidden at "
-                        formatSpan /sp.
         if nameExistsInLocalOrTop /vst /name
             return
                 vConstOrSetPrepRes:err

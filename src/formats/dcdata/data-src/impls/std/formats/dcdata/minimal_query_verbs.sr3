@@ -355,7 +355,8 @@ v/b/isSyntheticFixtureRelationshipFallback dc/candDc
     if eq /candDc /dcHasValue } return true.
     if eq /candDc /dcIsStable } return true.
     if eq /candDc /dcInContextOf } return true.
-    eq /candDc /dcIsDeterministic.
+    if eq /candDc /dcIsDeterministic } return true.
+    eq /candDc dc:2737.
 
 : Resolves `.Semantic:Relationship` script entity IDs in `cli`
 : (memoized).

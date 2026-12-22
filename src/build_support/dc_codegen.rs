@@ -1838,5 +1838,6 @@ mod tests {
             framing.is_deterministic,
             Some(DcShorthand::Short(2736))
         );
+        assert_eq!(framing.is_member_of, Some(DcShorthand::Short(2737)));
     }
 }

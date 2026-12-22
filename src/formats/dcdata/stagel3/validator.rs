@@ -73,6 +73,8 @@ pub struct RoutineSig {
     pub params: Vec<StageLType>,
     /// Export visibility.
     pub is_pub: bool,
+    /// Whether marked `: @stagel-internal` (`Dc 2006`).
+    pub stagel_internal: bool,
     /// Optional Dc anchor.
     pub dc_id: Option<DcChar>,
     /// Whether the routine (or any Stage 1 routine it calls) can execute `fault`.
@@ -195,6 +197,8 @@ pub struct ResolvedValueTarget {
     pub ty: StageLType,
     /// Optional Dc identity on the target constant.
     pub dc_id: Option<DcChar>,
+    /// Whether marked `: @stagel-internal` (`Dc 2006`).
+    pub stagel_internal: bool,
 }
 
 impl ResolvedValueTarget {
@@ -219,6 +223,8 @@ pub struct StructDef {
     pub fields: Vec<StageLType>,
     /// Export visibility.
     pub is_pub: bool,
+    /// Whether marked `: @stagel-internal` (`Dc 2006`).
+    pub stagel_internal: bool,
     /// Optional assigned graph Dc identity.
     pub dc_id: Option<DcChar>,
     /// Source declaration span.
@@ -228,8 +234,8 @@ pub struct StructDef {
 /// Exported items from one compiled StageL 3 namespace module.
 #[derive(Debug, Clone, Default)]
 pub struct NamespaceExports {
-    /// Exported `pub` immutable values by unique constant name.
-    pub values: HashMap<String, (StageLType, Option<DcChar>)>,
+    /// Exported `pub` immutable values by unique constant name `(ty, dc_id, stagel_internal)`.
+    pub values: HashMap<String, (StageLType, Option<DcChar>, bool)>,
     /// Exported `pub` routines by name (same arity, pairwise-distinct parameter
     /// type tuples).
     pub routines: HashMap<String, Vec<RoutineSig>>,
@@ -307,7 +313,7 @@ impl NamespaceExports {
 /// Resolved imported symbol entry inside a dependent StageL 3 module.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ImportedSymbol {
-    /// Imported `pub` constant value `(namespace_key, original_name, ty, dc)`.
+    /// Imported `pub` constant value `(namespace_key, original_name, ty, dc, stagel_internal)`.
     Value {
         /// Defining namespace path key (`"std/math"`).
         namespace: String,
@@ -317,6 +323,8 @@ pub enum ImportedSymbol {
         ty: StageLType,
         /// Optional Dc identity.
         dc_id: Option<DcChar>,
+        /// Whether marked `: @stagel-internal` (`Dc 2006`).
+        stagel_internal: bool,
     },
     /// Imported `pub` routine `(namespace_key, original_name, sig)`.
     Routine {
@@ -337,10 +345,26 @@ pub enum ImportedSymbol {
         fields: Vec<StageLType>,
         /// Optional Dc identity.
         dc_id: Option<DcChar>,
+        /// Whether marked `: @stagel-internal` (`Dc 2006`).
+        stagel_internal: bool,
     },
 }
 
 impl ImportedSymbol {
+    /// Returns `true` when this symbol carries `: @stagel-internal` (`Dc 2006`).
+    #[must_use]
+    pub const fn is_stagel_internal(&self) -> bool {
+        match self {
+            Self::Value {
+                stagel_internal, ..
+            }
+            | Self::Struct {
+                stagel_internal, ..
+            } => *stagel_internal,
+            Self::Routine { sig, .. } => sig.stagel_internal,
+        }
+    }
+
     /// Returns the original exported symbol identifier in its defining module.
     #[must_use]
     pub fn original_name(&self) -> &str {
@@ -977,6 +1001,8 @@ pub v/i32/stepAdd i32/x i32/y :: add /x /y.
 pub v/i64/stepAdd i64/x i64/y :: add /x /y.
 pub v/l/u8/stepAdd l/u8/prefix u64/take :: slice /prefix u64:0 /take.
 pub v/i32/solo i32/x :: /x.
+
+: @stagel-internal
 pub v/i32/modStageLInternal i32/x i32/y :: rem /x /y.
 "#;
         let caller_src = r#"
@@ -1035,7 +1061,8 @@ pub v/i32/run i32/x :: safeMod /x i32:2.
         );
 
         let sr3_bad_decl = r#"
-v/i32/helperStageLInternal i32/x :: /x.
+: @stagel-internal
+v/i32/helperPlainName i32/x :: /x.
 "#;
         let err = validate_stager_or_mixed_workspace(
             &[ModuleInput {
@@ -1044,11 +1071,15 @@ v/i32/helperStageLInternal i32/x :: /x.
             }],
             false,
         )
-        .expect_err("*StageLInternal declaration in .sr3 must fail");
+        .expect_err(": @stagel-internal declaration in .sr3 must fail");
         assert!(
             err.to_string().contains("StageL-internal"),
             "Unexpected error: {err}"
         );
+
+        // Identifier ending in `StageLInternal` without `: @stagel-internal` is NOT gated by name.
+        validate_sr3("ns demo/not_gated_by_name.\nv/i32/helperStageLInternal i32/x :: /x.\n")
+            .expect("plain identifier ending in StageLInternal must not be rejected by suffix");
 
         // 2. Return-type-only routine overload is rejected.
         let ret_only_src = r#"
@@ -1437,6 +1468,8 @@ v/u64/leak u64/x :: unwrap make /x.
     #[crate::ctb_test]
     fn test_stager_validator_totality_buffers_and_conv_rules() -> Result<()> {
         let stage1_internal = r#"ns demo/internal.
+
+: @stagel-internal
 pub v/u32/fStageLInternal :: u32:1.
 "#;
         let stage2_caller = r#"ns demo/s2.
@@ -1574,6 +1607,7 @@ pub v/option/i32/maybeNone :: option/i32:none.
         let stage1_src = r#"ns demo/s1types.
 
 pub struct posPair: i32 i32.
+: @stagel-internal
 pub struct internalPairStageLInternal: i32 i32.
 
 pub v/posPair/mkPair i32/a i32/b } structNew posPair: /a /b }.

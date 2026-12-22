@@ -871,6 +871,13 @@ pub v/tup: b b u8 u128 l/u8 l/dc u64 }/inspectTopDeclMeta l/dc/tokens
     immu u64/n len /tokens.
     if ge /i /n
         return tupNew: false false u8:2 u128:0 l/u8: } l/dc: } /pos }.
+    if eq dcAtOr /tokens /i dc:0 } dc:2006
+        set /i skipAllComments /tokens wrapAdd /i u64:1.
+        if ge /i /n
+            return
+                tupNew:
+                    false false u8:2 u128:0 l/u8: } l/dc: } /pos
+                }.
     immu dc/head dcAtOr /tokens /i dc:0.
     let b/wasPub false.
     let b/hasBuf false.
@@ -1312,12 +1319,16 @@ pub v/tup: l/u128 b }/collectLocalDcsAndStagerFlag l/dc/tokens
 : @dc l8589992864
 pub v/l/dc/stripRoutineTestBlocks l/dc/tokens
     immu u64/n len /tokens.
+    if eq /n u64:0 } return /tokens.
+    let u64/base u64:0.
+    if eq dcAtOr /tokens u64:0 dc:0 } dc:2006
+        set /base skipAllComments /tokens u64:1.
     if
         or
-            eq /n u64:0
-            ne dcAtOr /tokens u64:0 dc:0 } /dcBeginRoutineDecl
+            ge /base /n
+            ne dcAtOr /tokens /base dc:0 } /dcBeginRoutineDecl
         return /tokens.
-    let u64/p u64:2.
+    let u64/p wrapAdd /base u64:2.
     match readTokOptAtom /tokens /p
         case some u128Step/st: set /p field /st nextPos:.
         case none: return /tokens.

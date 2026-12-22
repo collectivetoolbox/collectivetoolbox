@@ -332,6 +332,7 @@ pub v/result/routineStep/readSrRoutine l/dc/tokens u64/pos u64/line
                         isPubDcSyntax
                             field /pbs val:
                             field /ods val:
+                    stagelInternal: false
                     dcId: field /ods val:
                     returnType: field /rts val:
                     name: field /ns val:
@@ -1268,13 +1269,21 @@ pub v/result/exprStep/readSrExpr l/dc/tokens u64/pos u64/line
         case none: result/exprStep:err error:parseFailure.
 
 : Reads a single top-level declaration (`Dc 2199`, `2200`, `2217`,
-: `2203`, `2223`, `2224`, `2230`) starting at `pos`.
+: `2203`, `2223`, `2224`, `2230`, with optional leading `Dc 2006`)
+: starting at `pos`.
 : @dc l8590017753
 pub v/result/topDeclStep/readSrTopDecl l/dc/tokens u64/pos u64/line
         l/srComment/commentsBefore
-    immu srSpan/sp spanAt /line /pos.
-    immu u32/sid shortSidAt /tokens /pos.
-    immu u64/next wrapAdd /pos u64:1.
+    let u64/dpos /pos.
+    let b/slInt false.
+    if eq shortSidAt /tokens /dpos } u32:2006
+        set /slInt true.
+        immu commentsStep/acs
+            collectComments? /tokens wrapAdd /dpos u64:1 } /line.
+        set /dpos field /acs nextPos:.
+    immu srSpan/sp spanAt /line /dpos.
+    immu u32/sid shortSidAt /tokens /dpos.
+    immu u64/next wrapAdd /dpos u64:1.
     if
         or
             eq /sid dcShortId /dcDeclarePub
@@ -1295,6 +1304,7 @@ pub v/result/topDeclStep/readSrTopDecl l/dc/tokens u64/pos u64/line
                                 pubDcSyntax:
                                     isPubDcSyntax /isPub
                                         field /ods val:
+                                stagelInternal: /slInt
                                 dcId: field /ods val:
                                 ty: field /ts val:
                                 name: field /ns val:
@@ -1337,6 +1347,7 @@ pub v/result/topDeclStep/readSrTopDecl l/dc/tokens u64/pos u64/line
                                     isPubDcSyntax
                                         field /pbs val:
                                         field /ods val:
+                                stagelInternal: /slInt
                                 dcId: field /ods val:
                                 name: field /ns val:
                                 fields: /flist
@@ -1348,11 +1359,15 @@ pub v/result/topDeclStep/readSrTopDecl l/dc/tokens u64/pos u64/line
                 }.
     if eq /sid dcShortId /dcBeginRoutineDecl
         immu routineStep/rs
-            readSrRoutine? /tokens /pos /line /commentsBefore.
+            readSrRoutine? /tokens /dpos /line /commentsBefore.
         return
             result/topDeclStep:ok
                 structNew topDeclStep:
-                    val: srTopDecl:routine field /rs val:
+                    val:
+                        srTopDecl:routine
+                            with field /rs val:
+                                stagelInternal:
+                                /slInt
                     nextPos: field /rs nextPos:
                 }.
     if eq /sid dcShortId /dcDeclareBrandType
@@ -1372,6 +1387,7 @@ pub v/result/topDeclStep/readSrTopDecl l/dc/tokens u64/pos u64/line
                                     isPubDcSyntax
                                         field /pbs val:
                                         field /ods val:
+                                stagelInternal: /slInt
                                 isOpaque: field /obs val:
                                 dcId: field /ods val:
                                 innerTy: field /ts val:
@@ -1429,6 +1445,7 @@ pub v/result/topDeclStep/readSrTopDecl l/dc/tokens u64/pos u64/line
                                     isPubDcSyntax
                                         field /pbs val:
                                         field /ods val:
+                                stagelInternal: /slInt
                                 dcId: field /ods val:
                                 name: field /ns val:
                                 fields: /flist
@@ -1482,6 +1499,7 @@ pub v/result/topDeclStep/readSrTopDecl l/dc/tokens u64/pos u64/line
                                     isPubDcSyntax
                                         field /pbs val:
                                         field /ods val:
+                                stagelInternal: /slInt
                                 dcId: field /ods val:
                                 name: field /ns val:
                                 variants: bufFreeze /vars

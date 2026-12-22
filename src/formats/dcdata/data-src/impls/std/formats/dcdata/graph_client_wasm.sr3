@@ -33,9 +33,10 @@ use std/dc:
     dcBeginEnumDecl dcBeginGraphNodeDefinition dcBeginIdentifier
     dcBeginList dcBeginLiteral dcBeginModule dcBeginNamedStructDecl
     dcBeginNumber dcBeginParameter dcBeginPinDescription
-    dcBeginPositionalStructDecl dcBeginRoutine dcBeginRoutineDecl dcBeginSingleLineComment
-    dcBeginSingleLineCommentNewLine dcBeginStagerModule
-    dcBeginTestBlock dcBeginTypeDef dcBeginWasmProgram
+    dcBeginPositionalStructDecl dcBeginRoutine dcBeginRoutineDecl
+    dcBeginSingleLineComment dcBeginSingleLineCommentNewLine
+    dcBeginStagerModule dcBeginTestBlock dcBeginTypeDef
+    dcBeginWasmProgram
     dcCanonicalDecomposition dcCanonicalName
     dcCharacterGeneralCategory dcConvertDcStringToWasm
     dcCrossReference dcDcGeneralCategory dcDeclareBrandType
@@ -1344,7 +1345,12 @@ pub v/capCallRes/parseConvertInvocationTarget capClient/cliIn
                                         /dcDistributeStatementOverEach
                                 or
                                     eq /ss0 dcShortId /dcIsStable
-                                    eq /ss0 dcShortId /dcInContextOf.
+                                    or
+                                        eq /ss0
+                                            dcShortId /dcInContextOf
+                                        or
+                                            eq /ss0 u32:2736
+                                            eq /ss0 u32:2737.
             if
                 and
                     gt len /soleToks } u64:0
@@ -1476,10 +1482,10 @@ pub v/capCallRes/stripConvertTargetPin capClient/cliIn l/dc/rawTarget
                         set /innerIs1965 true.
                         set /innerPin true.
                     else
+                        immu dc/pin641Dc
+                            /dcGlobalGraphSystemBlockMostRecentNodeId.
                         immu capBoolRes/ipe
-                            dcIsEquiv /cli
-                                /innerFirst
-                                /dcGlobalGraphSystemBlockMostRecentNodeId.
+                            dcIsEquiv /cli /innerFirst /pin641Dc.
                         set /cli field /ipe cli:.
                         if not field /ipe ok:
                             return

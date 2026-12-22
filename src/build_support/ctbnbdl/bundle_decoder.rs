@@ -920,6 +920,7 @@ mod tests {
             is_closing_delimiter_for: DcShorthand::Short(590),
             is_associated_with: DcShorthand::Short(598),
             is_deterministic: Some(DcShorthand::Short(2736)),
+            is_member_of: Some(DcShorthand::Short(2737)),
         }
     }
 

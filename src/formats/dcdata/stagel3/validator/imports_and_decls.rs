@@ -42,7 +42,6 @@ use super::types::{
     check_type_well_formed, check_unguarded_type_cycles,
     type_contains_buf_with_defs,
 };
-use super::workspace::is_stagel_internal_name;
 use super::{
     ImportedSymbol, NamespaceExports, ResolvedCallTarget, ResolvedValueTarget,
     RoutineKey, RoutineSig, StructDef, ValidatedModule,
@@ -70,8 +69,8 @@ pub(super) struct ModuleValidator<'a> {
     pub(super) dc_structs: HashMap<DcChar, (Option<String>, String)>,
     /// All canonical [`StructDef`]s declared or transitively reachable here.
     pub(super) struct_defs: BTreeMap<(Option<String>, String), StructDef>,
-    /// Top-level constant types keyed directly by assigned `DcChar`.
-    pub(super) top_dc_values: HashMap<DcChar, StageLType>,
+    /// Top-level constant types and StageL-internal flags keyed directly by assigned `DcChar`.
+    pub(super) top_dc_values: HashMap<DcChar, (StageLType, bool)>,
     /// Top-level routine signatures keyed directly by assigned `DcChar`.
     pub(super) top_dc_routines: HashMap<DcChar, RoutineSig>,
     /// Top-level declaration names keyed by assigned `DcChar`.
@@ -205,12 +204,6 @@ pub fn validate_module_with_registry_and_dc_imports_and_options(
                     first_sym.original_name().to_owned()
                 }
             };
-            if forbid_stagel_internal && is_stagel_internal_name(&local_name) {
-                bail!(
-                    "StageL-internal symbol '{local_name}' cannot be imported or declared outside Stage 1 at {}",
-                    item.span
-                );
-            }
 
             for resolved in resolved_list {
                 reg.register_imported_symbol(
@@ -302,7 +295,7 @@ struct ModuleSymbolReg {
     local_structs: HashMap<String, (Option<String>, String)>,
     dc_structs: HashMap<DcChar, (Option<String>, String)>,
     struct_defs: BTreeMap<(Option<String>, String), StructDef>,
-    top_dc_values: HashMap<DcChar, StageLType>,
+    top_dc_values: HashMap<DcChar, (StageLType, bool)>,
     top_dc_routines: HashMap<DcChar, RoutineSig>,
     top_dc_names: HashMap<DcChar, String>,
     used_dcs: HashMap<DcChar, String>,
@@ -414,6 +407,7 @@ impl ModuleSymbolReg {
                 original_name,
                 fields,
                 dc_id,
+                stagel_internal,
             } = sym
             {
                 let key = (Some(namespace.clone()), original_name.clone());
@@ -425,6 +419,7 @@ impl ModuleSymbolReg {
                         original_name: original_name.clone(),
                         fields: fields.clone(),
                         is_pub: true,
+                        stagel_internal: *stagel_internal,
                         dc_id: *dc_id,
                         span: synth_span,
                     });
@@ -512,12 +507,15 @@ impl ModuleSymbolReg {
     ) -> Result<Vec<ImportedSymbol>> {
         match &item.target {
             ImportTarget::Name(name) => {
-                if let Some((ty, dc_id)) = dep_exp.values.get(name) {
+                if let Some((ty, dc_id, stagel_internal)) =
+                    dep_exp.values.get(name)
+                {
                     Ok(vec![ImportedSymbol::Value {
                         namespace: target_ns.to_owned(),
                         original_name: name.clone(),
                         ty: ty.clone(),
                         dc_id: *dc_id,
+                        stagel_internal: *stagel_internal,
                     }])
                 } else if let Some(sig_list) = dep_exp.routines.get(name) {
                     Ok(sig_list
@@ -534,6 +532,7 @@ impl ModuleSymbolReg {
                         original_name: name.clone(),
                         fields: sdef.fields.clone(),
                         dc_id: sdef.dc_id,
+                        stagel_internal: sdef.stagel_internal,
                     }])
                 } else {
                     bail!(
@@ -576,7 +575,9 @@ impl ModuleSymbolReg {
         sym_desc: &str,
         span: Span,
     ) -> Result<()> {
-        if self.forbid_stagel_internal && type_references_stagel_internal(ty) {
+        if self.forbid_stagel_internal
+            && type_references_stagel_internal(ty, &self.struct_defs)
+        {
             bail!(
                 "StageL-internal type referenced inside imported {sym_desc} cannot be used outside Stage 1 at {span}"
             );
@@ -597,7 +598,7 @@ impl ModuleSymbolReg {
         span: Span,
     ) -> Result<()> {
         let orig = resolved.original_name();
-        if self.forbid_stagel_internal && is_stagel_internal_name(orig) {
+        if self.forbid_stagel_internal && resolved.is_stagel_internal() {
             bail!(
                 "StageL-internal symbol '{orig}' cannot be imported outside Stage 1 at {span}"
             );
@@ -608,6 +609,7 @@ impl ModuleSymbolReg {
                 original_name,
                 ty,
                 dc_id,
+                stagel_internal,
             } => {
                 self.check_imported_type(
                     ty,
@@ -630,6 +632,7 @@ impl ModuleSymbolReg {
                         original_name: original_name.clone(),
                         ty: ty.clone(),
                         dc_id: *dc_id,
+                        stagel_internal: *stagel_internal,
                     },
                 );
             }
@@ -683,6 +686,7 @@ impl ModuleSymbolReg {
                 original_name,
                 fields,
                 dc_id,
+                stagel_internal,
             } => {
                 for f in fields {
                     self.check_imported_type(
@@ -704,6 +708,7 @@ impl ModuleSymbolReg {
                     original_name: original_name.clone(),
                     fields: fields.clone(),
                     is_pub: true,
+                    stagel_internal: *stagel_internal,
                     dc_id: *dc_id,
                     span,
                 });
@@ -722,9 +727,7 @@ impl ModuleSymbolReg {
         // Pass 2a: Register top-level positional struct identifiers and `@dc` bindings.
         for decl in items {
             if let TopDecl::Struct(s) = decl {
-                if self.forbid_stagel_internal
-                    && is_stagel_internal_name(&s.name)
-                {
+                if self.forbid_stagel_internal && s.stagel_internal {
                     bail!(
                         "StageL-internal struct '{}' cannot be declared outside Stage 1 at {}",
                         s.name,
@@ -781,6 +784,7 @@ impl ModuleSymbolReg {
                     original_name: s.name.clone(),
                     fields: canon_fields,
                     is_pub: s.is_pub,
+                    stagel_internal: s.stagel_internal,
                     dc_id: s.dc_id,
                     span: s.span,
                 },
@@ -818,6 +822,7 @@ impl ModuleSymbolReg {
                             original_name: s.name.clone(),
                             fields: sdef.fields,
                             dc_id: Some(dc),
+                            stagel_internal: s.stagel_internal,
                         },
                         s.span,
                     )?;
@@ -843,9 +848,7 @@ impl ModuleSymbolReg {
         for decl in items {
             match decl {
                 TopDecl::Value(v) => {
-                    if self.forbid_stagel_internal
-                        && is_stagel_internal_name(&v.name)
-                    {
+                    if self.forbid_stagel_internal && v.stagel_internal {
                         bail!(
                             "StageL-internal constant '{}' cannot be declared outside Stage 1 at {}",
                             v.name,
@@ -899,7 +902,8 @@ impl ModuleSymbolReg {
                             v.pub_dc_syntax,
                             v.span,
                         )?;
-                        self.top_dc_values.insert(dc, canon_ty.clone());
+                        self.top_dc_values
+                            .insert(dc, (canon_ty.clone(), v.stagel_internal));
                     }
                     self.value_candidates.insert(
                         v.name.clone(),
@@ -908,13 +912,14 @@ impl ModuleSymbolReg {
                             original_name: v.name.clone(),
                             ty: canon_ty.clone(),
                             dc_id: v.dc_id,
+                            stagel_internal: v.stagel_internal,
                         },
                     );
                     if v.is_pub {
                         let export_ns = self.export_ns_for_pub();
                         exports.values.insert(
                             v.name.clone(),
-                            (canon_ty.clone(), v.dc_id),
+                            (canon_ty.clone(), v.dc_id, v.stagel_internal),
                         );
                         if let Some(dc) = v.dc_id {
                             Self::record_export_by_dc(
@@ -925,6 +930,7 @@ impl ModuleSymbolReg {
                                     original_name: v.name.clone(),
                                     ty: canon_ty,
                                     dc_id: Some(dc),
+                                    stagel_internal: v.stagel_internal,
                                 },
                                 v.span,
                             )?;
@@ -933,9 +939,7 @@ impl ModuleSymbolReg {
                     top_value_order.push(v);
                 }
                 TopDecl::Routine(r) => {
-                    if self.forbid_stagel_internal
-                        && is_stagel_internal_name(&r.name)
-                    {
+                    if self.forbid_stagel_internal && r.stagel_internal {
                         bail!(
                             "StageL-internal routine '{}' cannot be declared outside Stage 1 at {}",
                             r.name,
@@ -969,16 +973,6 @@ impl ModuleSymbolReg {
                     let mut seen_params = HashSet::new();
                     let mut param_tys = Vec::with_capacity(r.params.len());
                     for p in &r.params {
-                        if self.forbid_stagel_internal
-                            && is_stagel_internal_name(&p.name)
-                        {
-                            bail!(
-                                "StageL-internal parameter name '{}' in '{}' at {} is forbidden outside Stage 1",
-                                p.name,
-                                r.name,
-                                p.span
-                            );
-                        }
                         ensure!(
                             p.ty != StageLType::Void
                                 && p.ty != StageLType::Never,
@@ -1041,6 +1035,7 @@ impl ModuleSymbolReg {
                         return_type: canon_ret,
                         params: param_tys,
                         is_pub: r.is_pub,
+                        stagel_internal: r.stagel_internal,
                         dc_id: r.dc_id,
                         may_fault: expr_syntactically_contains_fault(&r.body),
                     };
@@ -1085,18 +1080,22 @@ impl ModuleSymbolReg {
     }
 }
 
-fn type_references_stagel_internal(ty: &StageLType) -> bool {
+fn type_references_stagel_internal(
+    ty: &StageLType,
+    struct_defs: &BTreeMap<(Option<String>, String), StructDef>,
+) -> bool {
     match ty {
-        StageLType::Struct(StructTypeRef::Ident(name))
-        | StageLType::Struct(StructTypeRef::Canonical { name, .. }) => {
-            is_stagel_internal_name(name)
+        StageLType::Struct(StructTypeRef::Canonical { namespace, name }) => {
+            struct_defs
+                .get(&(namespace.clone(), name.clone()))
+                .is_some_and(|sdef| sdef.stagel_internal)
         }
         StageLType::List(inner) | StageLType::Buf(inner) => {
-            type_references_stagel_internal(inner)
+            type_references_stagel_internal(inner, struct_defs)
         }
-        StageLType::Tuple(elems) => {
-            elems.iter().any(type_references_stagel_internal)
-        }
+        StageLType::Tuple(elems) => elems
+            .iter()
+            .any(|el| type_references_stagel_internal(el, struct_defs)),
         _ => false,
     }
 }
@@ -1575,6 +1574,7 @@ fn lower_routine_body_expr(
                 resolver,
             );
             let decl = RoutineDecl {
+                stagel_internal: false,
                 is_pub: false,
                 pub_dc_syntax: false,
                 dc_id: None,

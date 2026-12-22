@@ -187,6 +187,7 @@ fn compile_stagel_files_into_desired_state_with_options(
         let is_routine = (flags & 4) != 0;
         let has_doc = (flags & 8) != 0;
         let has_suite = (flags & 16) != 0;
+        let is_stagel_internal = (flags & 32) != 0;
 
         let class_shorthands = decode_dctf_to_shorthands(
             art.get(6).context("Missing slot 6")?.as_ref(),
@@ -253,6 +254,17 @@ fn compile_stagel_files_into_desired_state_with_options(
                     ),
                 );
             }
+        }
+
+        if is_stagel_internal {
+            desired.direct_statements.insert(
+                (
+                    sh(DC_IS_MEMBER_OF),
+                    subj_sh,
+                    ValueSpec::Direct(sh(DC_STAGE_L_INTERNAL_ITEM)),
+                ),
+                format!("{subj_sh} StageL internal item ({label})"),
+            );
         }
 
         if is_routine && has_suite {

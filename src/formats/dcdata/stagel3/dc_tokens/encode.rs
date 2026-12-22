@@ -57,10 +57,11 @@ use crate::dc::{
     DC_GET_POSITIONAL_FIELD_OP, DC_IF_CONDITIONAL, DC_LIST_ELEMENT_SEPARATOR,
     DC_NAMESPACE_DECL, DC_NEGATIVE, DC_NO_OP, DC_OPTIONAL_ABSENT,
     DC_QUOTE_FOLLOWING_DC_AS_ATOM, DC_RETURN_ROUTINE, DC_ROUTINE_PARAM,
-    DC_STAGEL_BUF_NEW, DC_STAGEL_BUF_TYPE, DC_STAGEL_LIST_TYPE,
-    DC_START_ENCAPSULATION_BINARY, DC_TEST_EXPECTED_OUT, DC_TYPE_ANY,
-    DC_TYPE_STRING, DC_TYPE_STRUCT, DC_TYPE_TUPLE, DC_TYPED_VALUE_REF,
-    DC_USE_IMPORT_ITEM, DC_WHILE_LOOP, DC_WITH_POSITIONAL_FIELD_OP,
+    DC_STAGE_L_INTERNAL_ITEM, DC_STAGEL_BUF_NEW, DC_STAGEL_BUF_TYPE,
+    DC_STAGEL_LIST_TYPE, DC_START_ENCAPSULATION_BINARY, DC_TEST_EXPECTED_OUT,
+    DC_TYPE_ANY, DC_TYPE_STRING, DC_TYPE_STRUCT, DC_TYPE_TUPLE,
+    DC_TYPED_VALUE_REF, DC_USE_IMPORT_ITEM, DC_WHILE_LOOP,
+    DC_WITH_POSITIONAL_FIELD_OP,
 };
 use crate::dc_number_minimal::{
     dc_base64_digit_to_char, u128_to_dc_number_chars,
@@ -444,6 +445,9 @@ fn push_top_decl(out: &mut Vec<DcChar>, item: &TopDecl) -> Result<()> {
             for comment in &s.comments_before {
                 push_comment(out, comment);
             }
+            if s.stagel_internal {
+                out.push(DC_STAGE_L_INTERNAL_ITEM);
+            }
             out.push(DC_BEGIN_POSITIONAL_STRUCT_DECL);
             push_bool(out, s.is_pub);
             push_optional_atom_dc(out, s.dc_id);
@@ -456,6 +460,9 @@ fn push_top_decl(out: &mut Vec<DcChar>, item: &TopDecl) -> Result<()> {
         TopDecl::Value(val) => {
             for comment in &val.comments_before {
                 push_comment(out, comment);
+            }
+            if val.stagel_internal {
+                out.push(DC_STAGE_L_INTERNAL_ITEM);
             }
             out.push(if val.is_pub {
                 DC_DECLARE_PUB
@@ -717,6 +724,9 @@ fn push_anon_routine(out: &mut Vec<DcChar>, r: &AnonRoutine) -> Result<()> {
 fn push_routine(out: &mut Vec<DcChar>, r: &RoutineDecl) -> Result<()> {
     for comment in &r.comments_before {
         push_comment(out, comment);
+    }
+    if r.stagel_internal {
+        out.push(DC_STAGE_L_INTERNAL_ITEM);
     }
     out.push(DC_BEGIN_ROUTINE_DECL);
     push_bool(out, r.is_pub);

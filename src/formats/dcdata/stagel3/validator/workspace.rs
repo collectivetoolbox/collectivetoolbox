@@ -330,12 +330,6 @@ pub(crate) fn is_stage2_or_sr3_path(source_path: &str) -> bool {
         || norm.ends_with(".sri3")
 }
 
-/// Returns `true` for identifiers ending with `StageLInternal`
-/// (case-insensitive), which are prohibited outside Stage 1 modules.
-pub(crate) fn is_stagel_internal_name(name: &str) -> bool {
-    name.to_ascii_lowercase().ends_with("stagelinternal")
-}
-
 /// Verifies that `source_path` matches the PSR-4 `ns_key` suffix.
 pub(crate) fn verify_psr4_path(source_path: &str, ns_key: &str) -> Result<()> {
     let norm = source_path.replace('\\', "/");

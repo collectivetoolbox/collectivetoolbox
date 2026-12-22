@@ -308,6 +308,7 @@ pub fn resolve_ctbnbdl_framing_dcs_from_nodes(
         is_closing_delimiter_for: get_req("IsClosingDelimiterFor")?,
         is_associated_with: get_req("IsAssociatedWith")?,
         is_deterministic: active_ident_to_short.get("IsDeterministic").copied(),
+        is_member_of: active_ident_to_short.get("IsMemberOf").copied(),
     })
 }
 

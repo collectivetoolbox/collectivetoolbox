@@ -537,7 +537,11 @@ v/capOptNodeRes/tryExpandFrameSysToken capClient/cli dc/tok
                             dcShortId /dcDistributeStatementOverEach
                         or
                             eq /csid0 dcShortId /dcIsStable
-                            eq /csid0 dcShortId /dcInContextOf.
+                            or
+                                eq /csid0 dcShortId /dcInContextOf
+                                or
+                                    eq /csid0 u32:2736
+                                    eq /csid0 u32:2737.
     immu b/isTopDecl
         or
             or
@@ -545,8 +549,10 @@ v/capOptNodeRes/tryExpandFrameSysToken capClient/cli dc/tok
                     eq /csid0 dcShortId /dcBeginModule
                     eq /csid0 dcShortId /dcBeginStagerModule
                 or
-                    eq /csid0 dcShortId /dcBeginRoutineDecl
-                    eq /csid0 dcShortId /dcBeginRoutine
+                    eq /csid0 u32:2006
+                    or
+                        eq /csid0 dcShortId /dcBeginRoutineDecl
+                        eq /csid0 dcShortId /dcBeginRoutine
             or
                 or
                     eq /csid0 dcShortId /dcBeginTestBlock

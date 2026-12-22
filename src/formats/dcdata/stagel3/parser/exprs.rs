@@ -85,6 +85,7 @@ impl Parser {
             let r = self.parse_routine_decl(
                 false,
                 false,
+                false,
                 None,
                 Vec::new(),
                 tok.span.col,

@@ -284,6 +284,8 @@ pub struct UseImport {
 /// `pub [dc/<shorthand>] TYPE/name EXPR.`).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TopValueDecl {
+    /// `true` when preceded by `: @stagel-internal` (`Dc 2006`).
+    pub stagel_internal: bool,
     /// `true` for `pub`, `false` for private `const`.
     pub is_pub: bool,
     /// `true` when written using inline `pub dc/<shorthand> ...`.
@@ -306,6 +308,8 @@ pub struct TopValueDecl {
 /// (`[pub [dc/<shorthand>]] struct name: T1 T2 ... .`, `Dc 2217..2218`).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PositionalStructDecl {
+    /// `true` when preceded by `: @stagel-internal` (`Dc 2006`).
+    pub stagel_internal: bool,
     /// `true` for `pub struct`, `false` for module-private `struct`.
     pub is_pub: bool,
     /// `true` when written using inline `pub dc/<shorthand> struct ...`.
@@ -399,6 +403,8 @@ pub struct AnonRoutine {
 /// Routine declaration (`v/RET/name ...`, top-level or nested).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RoutineDecl {
+    /// `true` when preceded by `: @stagel-internal` (`Dc 2006`).
+    pub stagel_internal: bool,
     /// Export visibility (`true` for top-level `pub v/...`).
     pub is_pub: bool,
     /// `true` when declared via inline `pub dc/<shorthand> v/...`.

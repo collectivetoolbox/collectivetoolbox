@@ -49,8 +49,8 @@ use std/formats/stager/validator_types:
     srBrandDef srNamedFieldDef srNamedStructDef srEnumVarDef srEnumDef
     srRoutineSig srResolvedCall srResolvedVal srImportedVal
     srImportedRoutine srImportedSym srTypeDefs formatSpan
-    formatParamTypes isStagelInternalName lookupLocalTypeKey
-    lookupDcTypeKey lookupDcName canonKeyListContains findPosStructDef
+    formatParamTypes lookupLocalTypeKey lookupDcTypeKey lookupDcName
+    canonKeyListContains findPosStructDef
     findBrandDef findNamedStructDef findEnumDef canonicalizeSrType
     typeCanBeElementWithDefs checkStagerValueTypeShape
     checkSrTypeWellFormed typesCompatible typeSupportsEq
@@ -203,7 +203,7 @@ pub v/vExprCheckRes/resolveIdentOverloadCall srModValState/vst
         and
             field /reg forbidSlInternal:
             or
-                isStagelInternalName field /winner routineName:
+                field /wsig stagelInternal:
                 field /wsig mayFault:
         return
             vExprCheckRes:err
@@ -306,17 +306,6 @@ pub v/vExprCheckRes/checkValueRef srModValState/vst srFlowState/flow
     immu b/isSr field /reg isStageR:.
     match /target
         case ident s/name:
-            if
-                and
-                    field /reg forbidSlInternal:
-                    isStagelInternalName /name
-                return
-                    vExprCheckRes:err
-                        cat
-                            "StageL-internal value '"
-                            /name
-                            "' forbidden at "
-                            formatSpan /span.
             match lookupLocalVar /vst /name
                 case some srBindingEntry/entry:
                     immu u8/pol
@@ -405,6 +394,17 @@ pub v/vExprCheckRes/checkValueRef srModValState/vst srFlowState/flow
                             "' at "
                             formatSpan /span.
                 case some srResolvedVal/rv:
+                    if
+                        and
+                            field /reg forbidSlInternal:
+                            field /rv stagelInternal:
+                        return
+                            vExprCheckRes:err
+                                cat
+                                    "StageL-internal constant '"
+                                    field /rv originalName:
+                                    "' forbidden at "
+                                    formatSpan /span.
                     match
                         checkOptValueTypeAnn /reg
                             /optTy
@@ -443,6 +443,15 @@ v/vExprCheckRes/checkValueRefDc srModValState/vst srFlowState/flow
     immu b/isSr field /reg isStageR:.
     foreach srDcValEntry/tv: field /reg topDcValues:
         if eq field /tv dcId: } /d
+            if
+                and
+                    field /reg forbidSlInternal:
+                    field /tv stagelInternal:
+                return
+                    vExprCheckRes:err
+                        cat
+                            "StageL-internal Dc constant at "
+                            formatSpan /span.
             match
                 checkOptValueTypeAnn /reg
                     /optTy
@@ -473,8 +482,7 @@ v/vExprCheckRes/checkValueRefDc srModValState/vst srFlowState/flow
                     if
                         and
                             field /reg forbidSlInternal:
-                            isStagelInternalName
-                                field /iv originalName:
+                            field /iv stagelInternal:
                         return
                             vExprCheckRes:err
                                 cat
@@ -507,6 +515,7 @@ v/vExprCheckRes/checkValueRefDc srModValState/vst srFlowState/flow
                                 option/s:some field /iv namespace:
                             originalName: field /iv originalName:
                             ty: field /iv ty:
+                            stagelInternal: field /iv stagelInternal:
                             dcId: field /iv dcId:
                         }.
                     immu srModValState/nvst
