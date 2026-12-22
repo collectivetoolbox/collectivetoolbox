@@ -267,6 +267,11 @@ v/result/sl3DeclStep/prepareTopDeclForDialect srTopDecl/item
                     nextCounter: /counter
                 }.
 
+: Returns `nm` when non-empty, or `"__anon"` for stripped graph value
+: nodes.
+v/s/nonEmptyDeclName s/nm
+    if eq /nm "" } "__anon" /nm.
+
 : Formats a single already-prepared `srTopDecl` into canonical source
 : lines (always ending with `'\n'`).
 : @dc l8590017816
@@ -291,7 +296,7 @@ v/result/s/formatPreparedTopDecl srTopDecl/item
                     " "
                     formatSrType field /b innerTy:
                     "//"
-                    field /b name:
+                    nonEmptyDeclName field /b name:
                     "./n".
         case posStruct srPosStructDecl/s:
             immu s/head
@@ -304,7 +309,7 @@ v/result/s/formatPreparedTopDecl srTopDecl/item
                         field /s dcId:
                         option/s:none
                     "struct "
-                    field /s name:
+                    nonEmptyDeclName field /s name:
                     ":".
             if field /s inlineBody:
                 let buf/s/tp
@@ -335,7 +340,7 @@ v/result/s/formatPreparedTopDecl srTopDecl/item
                         field /s dcId:
                         option/s:none
                     "struct "
-                    field /s name:
+                    nonEmptyDeclName field /s name:
                     ":".
             let b/hasFieldComments false.
             foreach srFieldDecl/fd: field /s fields:
@@ -383,7 +388,7 @@ v/result/s/formatPreparedTopDecl srTopDecl/item
                         field /e dcId:
                         option/s:none
                     "enum "
-                    field /e name:
+                    nonEmptyDeclName field /e name:
                     ":".
             immu l/srEnumVarDecl/vars field /e variants:.
             if eq len /vars } u64:0
@@ -447,7 +452,7 @@ v/result/s/formatPreparedTopDecl srTopDecl/item
                         /privKw
                     formatSrType field /v ty:
                     "//"
-                    field /v name:.
+                    nonEmptyDeclName field /v name:.
             match trySingleLineExpr? field /v value: } "" false
                 case none: nop.
                 case some s/single:

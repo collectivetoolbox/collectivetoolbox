@@ -25,7 +25,7 @@
 : (`std/formats/stager/graph`).
 ns std/formats/stager/graph.
 use std/dc:
-    dcCanonicalDecomposition dcEnclosingRoutine
+    dcBeginIdentifier dcCanonicalDecomposition dcEnclosingRoutine
     dcSemanticDecomposition dcTypeNominal dcTypeRoutine dcTypeStruct
 }.
 use std/dcs: cat formatId dcKind classifyDc formatDcShorthand }.
@@ -1256,24 +1256,194 @@ v/tup: b option/l/dc s }/encodeVerifiedTestSuite srRoutineDecl/r
                 case ok l/srTestBlock/_tbs:
                     tupNew: true option/l/dc:some /stoks } "" }.
 
-: Clears `stagelInternal` on a `srTopDecl` before `Dc 611` value-node
-: encoding (since membership in `Dc 2006` is recorded externally via
-: `Dc 2737` statements).
-v/srTopDecl/clearTopDeclSlInternal srTopDecl/item
+: Extracts leading comments from a `srTopDecl`.
+v/l/srComment/topDeclComments srTopDecl/item
+    match /item
+        case topValue srTopValueDecl/v: field /v commentsBefore:.
+        case posStruct srPosStructDecl/s: field /s commentsBefore:.
+        case brandType srBrandDecl/b: field /b commentsBefore:.
+        case namedStruct srNamedStructDecl/s:
+            field /s commentsBefore:.
+        case enumDecl srEnumDecl/e: field /e commentsBefore:.
+        case routine srRoutineDecl/r: field /r commentsBefore:.
+        case comment srComment/c: l/srComment: /c }.
+
+: Formats leading comments on `item` into `option/s` for `Dc 573`
+: (`Description`).
+v/option/s/extractTopDeclDocDesc srTopDecl/item b/pubDcSyntax
+    if /pubDcSyntax } return option/s:none.
+    immu l/srComment/cs topDeclComments /item.
+    if eq len /cs } u64:0 } return option/s:none.
+    let buf/s/cbuf bufNew s: len /cs.
+    foreach srComment/c: /cs
+        bufPush /cbuf field /c text:.
+    option/s:some implode "/n" bufFreeze /cbuf.
+
+: Strips external graph-statement metadata (`commentsBefore`,
+: `stagelInternal`, `pubDcSyntax`, `dcId`, and string `name`) from a
+: non-routine `srTopDecl` before `Dc 611` value-node encoding.
+v/srTopDecl/stripNonRoutineTopDeclMeta srTopDecl/item
     match /item
         case topValue srTopValueDecl/v:
-            srTopDecl:topValue with /v stagelInternal: false.
+            srTopDecl:topValue
+                with
+                    with
+                        with
+                            with
+                                with /v commentsBefore: l/srComment: }
+                                stagelInternal:
+                                false
+                            pubDcSyntax:
+                            false
+                        dcId:
+                        option/dc:none
+                    name:
+                    "".
         case posStruct srPosStructDecl/s:
-            srTopDecl:posStruct with /s stagelInternal: false.
+            srTopDecl:posStruct
+                with
+                    with
+                        with
+                            with
+                                with /s commentsBefore: l/srComment: }
+                                stagelInternal:
+                                false
+                            pubDcSyntax:
+                            false
+                        dcId:
+                        option/dc:none
+                    name:
+                    "".
         case brandType srBrandDecl/b:
-            srTopDecl:brandType with /b stagelInternal: false.
+            srTopDecl:brandType
+                with
+                    with
+                        with
+                            with
+                                with /b commentsBefore: l/srComment: }
+                                stagelInternal:
+                                false
+                            pubDcSyntax:
+                            false
+                        dcId:
+                        option/dc:none
+                    name:
+                    "".
         case namedStruct srNamedStructDecl/s:
-            srTopDecl:namedStruct with /s stagelInternal: false.
+            srTopDecl:namedStruct
+                with
+                    with
+                        with
+                            with
+                                with /s commentsBefore: l/srComment: }
+                                stagelInternal:
+                                false
+                            pubDcSyntax:
+                            false
+                        dcId:
+                        option/dc:none
+                    name:
+                    "".
         case enumDecl srEnumDecl/e:
-            srTopDecl:enumDecl with /e stagelInternal: false.
-        case routine srRoutineDecl/r:
-            srTopDecl:routine with /r stagelInternal: false.
-        case comment srComment/_c: /item.
+            srTopDecl:enumDecl
+                with
+                    with
+                        with
+                            with
+                                with /e commentsBefore: l/srComment: }
+                                stagelInternal:
+                                false
+                            pubDcSyntax:
+                            false
+                        dcId:
+                        option/dc:none
+                    name:
+                    "".
+        else /item.
+
+: Rehydrates external graph metadata (`commentsBefore`,
+: `stagelInternal`, `pubDcSyntax`, `dcId`, and `name`) back onto a
+: decoded non-routine `srTopDecl` for lossless source formatting.
+v/srTopDecl/rehydrateNonRoutineTopDeclMeta srTopDecl/item
+        l/srComment/comments b/stagelInternal b/pubDcSyntax
+        option/dc/dcId s/name
+    match /item
+        case topValue srTopValueDecl/v:
+            srTopDecl:topValue
+                with
+                    with
+                        with
+                            with
+                                with /v commentsBefore: /comments
+                                stagelInternal:
+                                /stagelInternal
+                            pubDcSyntax:
+                            /pubDcSyntax
+                        dcId:
+                        /dcId
+                    name:
+                    /name.
+        case posStruct srPosStructDecl/s:
+            srTopDecl:posStruct
+                with
+                    with
+                        with
+                            with
+                                with /s commentsBefore: /comments
+                                stagelInternal:
+                                /stagelInternal
+                            pubDcSyntax:
+                            /pubDcSyntax
+                        dcId:
+                        /dcId
+                    name:
+                    /name.
+        case brandType srBrandDecl/b:
+            srTopDecl:brandType
+                with
+                    with
+                        with
+                            with
+                                with /b commentsBefore: /comments
+                                stagelInternal:
+                                /stagelInternal
+                            pubDcSyntax:
+                            /pubDcSyntax
+                        dcId:
+                        /dcId
+                    name:
+                    /name.
+        case namedStruct srNamedStructDecl/s:
+            srTopDecl:namedStruct
+                with
+                    with
+                        with
+                            with
+                                with /s commentsBefore: /comments
+                                stagelInternal:
+                                /stagelInternal
+                            pubDcSyntax:
+                            /pubDcSyntax
+                        dcId:
+                        /dcId
+                    name:
+                    /name.
+        case enumDecl srEnumDecl/e:
+            srTopDecl:enumDecl
+                with
+                    with
+                        with
+                            with
+                                with /e commentsBefore: /comments
+                                stagelInternal:
+                                /stagelInternal
+                            pubDcSyntax:
+                            /pubDcSyntax
+                        dcId:
+                        /dcId
+                    name:
+                    /name.
+        else /item.
 
 : Compiles one rewritten `srTopDecl` into a `srCompiledDeclArtifact`
 : and verifies Gate 4 lossless Token-Dc roundtrip + formatting.
@@ -1282,6 +1452,8 @@ v/tup: b srCompiledDeclArtifact s }/compileOneRewrittenDecl
         srTopDecl/rewritten dc/itemDc s/itemName b/isPub b/pubDcSyntax
         b/stagelInternal b/modIsStageR s/nsKey l/dc/fpTokens
     immu s/label cat /nsKey "::" /itemName.
+    immu option/s/docDesc
+        extractTopDeclDocDesc /rewritten /pubDcSyntax.
     immu l/dc/classToks
         if /pubDcSyntax
             l/dc: }.
@@ -1311,17 +1483,6 @@ v/tup: b srCompiledDeclArtifact s }/compileOneRewrittenDecl
             /dcCanonicalDecomposition.
     match /rewritten
         case routine srRoutineDecl/r:
-            immu option/s/docDesc
-                if
-                    or /pubDcSyntax
-                        eq len field /r commentsBefore: } } u64:0
-                    option/s:none.
-                else
-                    let buf/s/cbuf
-                        bufNew s: len field /r commentsBefore:.
-                    foreach srComment/c: field /r commentsBefore:
-                        bufPush /cbuf field /c text:.
-                    option/s:some implode "/n" bufFreeze /cbuf.
             immu tup: b option/l/dc s }/tsr
                 encodeVerifiedTestSuite /r /label.
             if not field /tsr u32:0
@@ -1424,7 +1585,7 @@ v/tup: b srCompiledDeclArtifact s }/compileOneRewrittenDecl
             immu l/dc/decompToks
                 match
                     encodeTopDeclToDcTokens
-                        clearTopDeclSlInternal /rewritten
+                        stripNonRoutineTopDeclMeta /rewritten
                     case ok l/dc/dt: /dt.
                     case err error/_e:
                         return
@@ -1449,11 +1610,18 @@ v/tup: b srCompiledDeclArtifact s }/compileOneRewrittenDecl
                                         concat "decode failed on" " "
                                     /label
                             }.
+            immu srTopDecl/reconDecl
+                rehydrateNonRoutineTopDeclMeta /decDecl
+                    topDeclComments /rewritten
+                    /stagelInternal
+                    /pubDcSyntax
+                    option/dc:some /itemDc
+                    /itemName.
             immu result/s/fmtRes
-                if or /modIsStageR topDeclUsesStager /decDecl
-                    formatTopDeclToSr3 /decDecl.
+                if or /modIsStageR topDeclUsesStager /reconDecl
+                    formatTopDeclToSr3 /reconDecl.
                 else
-                    formatTopDeclToSl3 /decDecl.
+                    formatTopDeclToSl3 /reconDecl.
             match /fmtRes
                 case ok s/_f: nop.
                 case err error/_e:
@@ -1478,7 +1646,7 @@ v/tup: b srCompiledDeclArtifact s }/compileOneRewrittenDecl
                     isRoutine: false
                     stagelInternal: /stagelInternal
                     classTokens: /classToks
-                    docDescription: option/s:none
+                    docDescription: /docDesc
                     decompPredDc: /decompPred
                     decompTokens: /decompToks
                     testSuiteTokens: option/l/dc:none
@@ -1772,6 +1940,18 @@ v/s/checkGraphCanonicalizerSelfTest
             case ok l/srCompiledDeclArtifact/a: /a.
             case err s/e: return cat "compile: " /e.
     if ne len /arts } u64:4 } return "expected 4 compiled artifacts".
+    immu srCompiledDeclArtifact/bpArt
+        : Reason for fallback: len(arts) == 4 checked above.
+        unwrapOr get /arts u64:0 } dummyArtifact.
+    if ne field /bpArt docDescription: } option/s:some "Boxed pair"
+        return "missing docDescription on boxPair".
+    immu srCompiledDeclArtifact/kbArt
+        : Reason for fallback: len(arts) == 4 checked above.
+        unwrapOr get /arts u64:1 } dummyArtifact.
+    if ne field /kbArt docDescription: } option/s:some "Constant base"
+        return "missing docDescription on kBase".
+    if dcListContains field /kbArt decompTokens: } /dcBeginIdentifier
+        return "kBase decomp leaked embedded string identifier".
     immu srCompiledDeclArtifact/cdArt
         : Reason for fallback: len(arts) == 4 checked above.
         unwrapOr get /arts u64:2 } dummyArtifact.

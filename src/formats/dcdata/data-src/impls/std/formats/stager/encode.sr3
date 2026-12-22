@@ -1099,6 +1099,12 @@ pub v/result/l/dc/encodeSrExprTokens srExpr/expr
         case some l/dc/toks: return result/l/dc:ok /toks.
         case none: result/l/dc:err error:parseFailure.
 
+: Encodes an optional top-level declaration identifier (`""` ->
+: `Dc 316` `dcOptionalAbsent`, otherwise `encodeIdentTokens`).
+v/result/l/dc/encodeOptDeclIdentTokens s/name
+    if eq /name "" } return result/l/dc:ok l/dc: /dcOptionalAbsent }.
+    encodeIdentTokens /name.
+
 : Encodes a top-level item (`srTopDecl`) including comments.
 : @dc l8590017810
 v/result/l/dc/encodeTopDeclItemTokens srTopDecl/item
@@ -1121,7 +1127,7 @@ v/result/l/dc/encodeTopDeclItemTokens srTopDecl/item
                     dcBool field /s isPub:
                 }.
             bufPush /chunks encodeOptAtomDc field /s dcId:.
-            bufPush /chunks encodeIdentTokens? field /s name:.
+            bufPush /chunks encodeOptDeclIdentTokens? field /s name:.
             foreach srType/fty: /fields
                 bufPush /chunks encodeSrTypeDcTokens? /fty.
             bufPush /chunks l/dc: /dcEndPositionalStructDecl }.
@@ -1137,7 +1143,7 @@ v/result/l/dc/encodeTopDeclItemTokens srTopDecl/item
                         l/dc: /head }
                         encodeOptAtomDc field /v dcId:
                         encodeSrTypeDcTokens? field /v ty:
-                        encodeIdentTokens? field /v name:
+                        encodeOptDeclIdentTokens? field /v name:
                         encodeSrExprTokens? field /v value:
                     }.
         case routine srRoutineDecl/r: encodeRoutineTokens /r.
@@ -1154,7 +1160,7 @@ v/result/l/dc/encodeTopDeclItemTokens srTopDecl/item
                         }
                         encodeOptAtomDc field /b dcId:
                         encodeSrTypeDcTokens? field /b innerTy:
-                        encodeIdentTokens? field /b name:
+                        encodeOptDeclIdentTokens? field /b name:
                     }.
         case namedStruct srNamedStructDecl/s:
             immu l/srFieldDecl/fields field /s fields:.
@@ -1172,7 +1178,7 @@ v/result/l/dc/encodeTopDeclItemTokens srTopDecl/item
                     dcBool field /s isPub:
                 }.
             bufPush /chunks encodeOptAtomDc field /s dcId:.
-            bufPush /chunks encodeIdentTokens? field /s name:.
+            bufPush /chunks encodeOptDeclIdentTokens? field /s name:.
             foreach srFieldDecl/fd: /fields
                 bufPush /chunks
                     joinTokenChunks
@@ -1196,7 +1202,7 @@ v/result/l/dc/encodeTopDeclItemTokens srTopDecl/item
             bufPush /chunks
                 l/dc: /dcBeginEnumDecl dcBool field /e isPub: } } }.
             bufPush /chunks encodeOptAtomDc field /e dcId:.
-            bufPush /chunks encodeIdentTokens? field /e name:.
+            bufPush /chunks encodeOptDeclIdentTokens? field /e name:.
             foreach srEnumVarDecl/vd: /vars
                 bufPush /chunks
                     joinTokenChunks

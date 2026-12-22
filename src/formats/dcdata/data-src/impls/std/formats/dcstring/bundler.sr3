@@ -387,6 +387,12 @@ v/tup: capClient b l/dc b l/u8 l/bundledMod }/resolveRefDcDep
                 /depPub
                 /depIdent
                 /depEntryToks.
+    elif gt len /depStripped } u64:0
+        set /depEntryToks
+            wrapRoutineValueNodeIf2240 /refDc
+                false
+                b""
+                /depEntryToks.
     set /depEntryToks
         prependStageLInternalIfMember /refU /slIntSet /depEntryToks.
     immu tup: b l/graphDeclItem }/unp

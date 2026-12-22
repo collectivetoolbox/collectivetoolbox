@@ -1286,6 +1286,18 @@ pub v/result/exprStep/readSrExpr l/dc/tokens u64/pos u64/line
         case some exprStep/es: return result/exprStep:ok /es.
         case none: result/exprStep:err error:parseFailure.
 
+: Reads an optional top-level declaration identifier (`Dc 316` ->
+: `""`, otherwise `readIdentS`).
+v/result/strStep/readOptDeclIdentS l/dc/tokens u64/pos
+    if eq shortSidAt /tokens /pos } dcShortId /dcOptionalAbsent
+        return
+            result/strStep:ok
+                structNew strStep:
+                    val: ""
+                    nextPos: wrapAdd /pos u64:1
+                }.
+    readIdentS /tokens /pos.
+
 : Reads a single top-level declaration (`Dc 2199`, `2200`, `2217`,
 : `2203`, `2223`, `2224`, `2230`, with optional leading `Dc 2006`)
 : starting at `pos`.
@@ -1309,7 +1321,7 @@ pub v/result/topDeclStep/readSrTopDecl l/dc/tokens u64/pos u64/line
         immu b/isPub eq /sid dcShortId /dcDeclarePub.
         immu optDcStep/ods readOptAtomDc? /tokens /next.
         immu typeStep/ts readSrType? /tokens field /ods nextPos:.
-        immu strStep/ns readIdentS? /tokens field /ts nextPos:.
+        immu strStep/ns readOptDeclIdentS? /tokens field /ts nextPos:.
         immu exprStep/vs
             readSrExpr? /tokens field /ns nextPos: } /line.
         return
@@ -1335,7 +1347,8 @@ pub v/result/topDeclStep/readSrTopDecl l/dc/tokens u64/pos u64/line
     if eq /sid dcShortId /dcBeginPositionalStructDecl
         immu boolStep/pbs readBoolTok? /tokens /next.
         immu optDcStep/ods readOptAtomDc? /tokens field /pbs nextPos:.
-        immu strStep/ns readIdentS? /tokens field /ods nextPos:.
+        immu strStep/ns
+            readOptDeclIdentS? /tokens field /ods nextPos:.
         let u64/cur field /ns nextPos:.
         let buf/srType/fields bufNew srType: u64:4.
         immu u64/n len /tokens.
@@ -1393,7 +1406,7 @@ pub v/result/topDeclStep/readSrTopDecl l/dc/tokens u64/pos u64/line
         immu boolStep/obs readBoolTok? /tokens field /pbs nextPos:.
         immu optDcStep/ods readOptAtomDc? /tokens field /obs nextPos:.
         immu typeStep/ts readSrType? /tokens field /ods nextPos:.
-        immu strStep/ns readIdentS? /tokens field /ts nextPos:.
+        immu strStep/ns readOptDeclIdentS? /tokens field /ts nextPos:.
         return
             result/topDeclStep:ok
                 structNew topDeclStep:
@@ -1418,7 +1431,8 @@ pub v/result/topDeclStep/readSrTopDecl l/dc/tokens u64/pos u64/line
     if eq /sid dcShortId /dcBeginNamedStructDecl
         immu boolStep/pbs readBoolTok? /tokens /next.
         immu optDcStep/ods readOptAtomDc? /tokens field /pbs nextPos:.
-        immu strStep/ns readIdentS? /tokens field /ods nextPos:.
+        immu strStep/ns
+            readOptDeclIdentS? /tokens field /ods nextPos:.
         let u64/cur field /ns nextPos:.
         let buf/srFieldDecl/fields bufNew srFieldDecl: u64:4.
         immu u64/n len /tokens.
@@ -1476,7 +1490,8 @@ pub v/result/topDeclStep/readSrTopDecl l/dc/tokens u64/pos u64/line
     if eq /sid dcShortId /dcBeginEnumDecl
         immu boolStep/pbs readBoolTok? /tokens /next.
         immu optDcStep/ods readOptAtomDc? /tokens field /pbs nextPos:.
-        immu strStep/ns readIdentS? /tokens field /ods nextPos:.
+        immu strStep/ns
+            readOptDeclIdentS? /tokens field /ods nextPos:.
         let u64/cur field /ns nextPos:.
         let buf/srEnumVarDecl/vars bufNew srEnumVarDecl: u64:4.
         immu u64/n len /tokens.

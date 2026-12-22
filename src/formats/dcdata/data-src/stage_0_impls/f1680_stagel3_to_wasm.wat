@@ -1785,6 +1785,20 @@
         (return (call $parse_atom_dc))))
     (unreachable))
 
+  ;; Parses optional top-level declaration identifier (`Dc 316` -> synthetic `"$anon_decl_<uid>"`).
+  (func $parse_opt_decl_ident (result i32)
+    (local $nm i32)
+    (when (i32.eq (call $tok_peek) $DC_OPTIONAL_ABSENT)
+      (drop (call $tok_next))
+      (set $nm (call $buf_new 20))
+      (call $buf_push_u8 $nm 36) ;; '$'
+      (call $buf_push_cstr4 $nm 4 0x6E6F6E61) ;; "anon"
+      (call $buf_push_u8 $nm 95) ;; '_'
+      (call $buf_push_u32_dec $nm (call $alloc_routine_uid))
+      (global.set $ret_len (i32.load offset=4 $nm))
+      (return (i32.load $nm)))
+    (call $parse_ident))
+
   ;; Parses `SymbolTarget`: sets `$ret_aux = is_dc (0/1)`, `$ret_len`, returns `ptr`.
   (func $parse_sym_target (result i32)
     (local $p i32)
@@ -2512,7 +2526,7 @@
             (set $p (call $parse_opt_atom_dc))
             (i32.store offset=8 $sdef $p)
             (i32.store offset=12 $sdef $ret_len)
-            (set $p (call $parse_ident))
+            (set $p (call $parse_opt_decl_ident))
             (i32.store offset=16 $sdef $p)
             (i32.store offset=20 $sdef $ret_len)
             (set $rfields (call $buf_new 16))
@@ -2537,7 +2551,7 @@
                 (i32.store offset=4 $tv $p)
                 (i32.store offset=8 $tv $ret_len)
                 (i32.store offset=12 $tv (call $parse_raw_type))
-                (set $p (call $parse_ident))
+                (set $p (call $parse_opt_decl_ident))
                 (i32.store offset=16 $tv $p)
                 (i32.store offset=20 $tv $ret_len)
                 (i32.store offset=24 $tv (call $parse_expr))

@@ -676,6 +676,28 @@ v/tup: b l/l/dcVal l/u8 l/useItem u64 }/readModHeader l/dcVal/tokens
             set /udone true.
     tupNew: /hasNs /nsSegs /nsKey bufFreeze /uses } /cur }.
 
+: Reads a top-level declaration identifier or `Dc 316`
+: (`dcOptionalAbsent`), synthesizing `__dc_<id>` (or `__anon`) when
+: absent.
+v/tup: l/u8 u64 }/readOptDeclIdent l/dcVal/tokens u64/pos
+        tup: b dcVal }/optDc
+    immu u64/p skipComments /tokens /pos.
+    if
+        and
+            lt /p len /tokens
+            eq
+                dcShortId get /tokens /p
+                dcShortId /dcOptionalAbsent
+        immu l/u8/syn
+            if field /optDc u32:0
+                concat
+                    b"__dc_l"
+                    u64ToAsciiDec field field /optDc u32:1 } u32:0.
+            else
+                b"__anon".
+        return tupNew: /syn add /p u64:1 } }.
+    mustReadIdent /tokens /p.
+
 : Parses one top-level declaration in a StageL 3 (`Dc 2192..2193`)
 : module.
 : @dc l8590005184
@@ -687,7 +709,9 @@ v/u64/readStage1TopDecl l/dcVal/tokens u64/cur u32/sid b/isSlInternal
         immu tup: tup: b dcVal } u64 }/odr
             readOptAtomTok /tokens field /pr u32:1.
         immu tup: l/u8 u64 }/nr
-            mustReadIdent /tokens field /odr u32:1.
+            readOptDeclIdent /tokens
+                field /odr u32:1
+                field /odr u32:0.
         let u64/fcur field /nr u32:1.
         immu buf/fieldDecl/flds bufNew fieldDecl: u64:4.
         let b/fdone false.
@@ -723,7 +747,10 @@ v/u64/readStage1TopDecl l/dcVal/tokens u64/cur u32/sid b/isSlInternal
             readOptAtomTok /tokens add /cur u64:1.
         immu tup: rawType u64 }/tr
             readRawType /tokens field /odr u32:1.
-        immu tup: l/u8 u64 }/nr mustReadIdent /tokens field /tr u32:1.
+        immu tup: l/u8 u64 }/nr
+            readOptDeclIdent /tokens
+                field /tr u32:1
+                field /odr u32:0.
         immu u64/nextCur skipStageLExpr /tokens field /nr u32:1.
         bufPush /consts
             structNew rawConst:
@@ -860,7 +887,9 @@ v/u64/readStageRTopDecl l/dcVal/tokens u64/cur u32/sid
         immu tup: rawType u64 }/itr
             readRawType /tokens field /odr u32:1.
         immu tup: l/u8 u64 }/nr
-            mustReadIdent /tokens field /itr u32:1.
+            readOptDeclIdent /tokens
+                field /itr u32:1
+                field /odr u32:0.
         bufPush /brands
             structNew rawBrand:
                 field /p1 u32:0
@@ -875,7 +904,9 @@ v/u64/readStageRTopDecl l/dcVal/tokens u64/cur u32/sid
         immu tup: tup: b dcVal } u64 }/odr
             readOptAtomTok /tokens field /pr u32:1.
         immu tup: l/u8 u64 }/nr
-            mustReadIdent /tokens field /odr u32:1.
+            readOptDeclIdent /tokens
+                field /odr u32:1
+                field /odr u32:0.
         let u64/fcur field /nr u32:1.
         immu buf/fieldDecl/flds bufNew fieldDecl: u64:4.
         let b/fdone false.
@@ -917,7 +948,9 @@ v/u64/readStageRTopDecl l/dcVal/tokens u64/cur u32/sid
         immu tup: tup: b dcVal } u64 }/odr
             readOptAtomTok /tokens field /pr u32:1.
         immu tup: l/u8 u64 }/nr
-            mustReadIdent /tokens field /odr u32:1.
+            readOptDeclIdent /tokens
+                field /odr u32:1
+                field /odr u32:0.
         let u64/vcur field /nr u32:1.
         immu buf/variantDecl/vars bufNew variantDecl: u64:4.
         let b/vdone false.
@@ -975,7 +1008,10 @@ v/u64/readStageRTopDecl l/dcVal/tokens u64/cur u32/sid
             readOptAtomTok /tokens add /cur u64:1.
         immu tup: rawType u64 }/tr
             readRawType /tokens field /odr u32:1.
-        immu tup: l/u8 u64 }/nr mustReadIdent /tokens field /tr u32:1.
+        immu tup: l/u8 u64 }/nr
+            readOptDeclIdent /tokens
+                field /tr u32:1
+                field /odr u32:0.
         immu tup: exprNode u64 }/vr
             readStageRExpr /tokens field /nr u32:1.
         bufPush /consts

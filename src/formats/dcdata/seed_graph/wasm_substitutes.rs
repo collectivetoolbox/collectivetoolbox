@@ -370,9 +370,18 @@ impl SeedGraphIndex {
                     }
                     out
                 };
+                let head_after_tag = if stripped_nc.first()
+                    == Some(&DcShorthand::Short(2006))
+                {
+                    stripped_nc.get(1)
+                } else {
+                    stripped_nc.first()
+                };
                 if matches!(
-                    stripped_nc.first(),
-                    Some(DcShorthand::Short(2199 | 2200 | 2217 | 2230 | 2231))
+                    head_after_tag,
+                    Some(DcShorthand::Short(
+                        2199 | 2200 | 2217 | 2223 | 2224 | 2230 | 2231
+                    ))
                 ) {
                     continue;
                 }

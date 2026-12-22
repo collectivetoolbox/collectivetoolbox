@@ -630,15 +630,75 @@ pub v/l/dcVal/stripAllRoutineTestBlocks l/dcVal/bodyTokens
     bufExtend /out slice /bodyTokens /copyFrom /n.
     bufFreeze /out.
 
+: Rehydrates `(subj, finalIdent)` into a stripped non-routine
+: top-level declaration (`Dc 2199`, `2200`, `2217`, `2223`, `2224`,
+: `2230`).
+v/l/dcVal/rehydrateNonRoutineDeclIfStripped dcVal/subj l/u8/identBytes
+        l/dcVal/tokens l/dcVal/rawTokens
+    immu u64/n len /tokens.
+    if lt /n u64:3 } return /rawTokens.
+    immu dcVal/head get /tokens u64:0.
+    let u64/dcPos u64:0.
+    let b/hasMidType false.
+    if or eq /head /dcDeclareConst } eq /head /dcDeclarePub
+        set /dcPos u64:1.
+        set /hasMidType true.
+    elif
+        or
+            eq /head /dcBeginPositionalStructDecl
+            or
+                eq /head /dcBeginNamedStructDecl
+                eq /head /dcBeginEnumDecl
+        set /dcPos u64:2.
+    elif eq /head /dcDeclareBrandType
+        set /dcPos u64:3.
+        set /hasMidType true.
+    else
+        return /rawTokens.
+    if ge /dcPos /n } return /rawTokens.
+    immu tup: b b u128Val u64 }/oa readTokOptAtom /tokens /dcPos.
+    if not field /oa u32:0 } } return /rawTokens.
+    immu b/hasDc field /oa u32:1.
+    immu u64/afterDc field /oa u32:3.
+    immu u64/namePos
+        if /hasMidType
+            skipTokenDcType /tokens /afterDc.
+        else
+            /afterDc.
+    if ge /namePos /n } return /rawTokens.
+    immu b/nameIsAbsent eq get /tokens /namePos } /dcOptionalAbsent.
+    if and /hasDc not /nameIsAbsent } return /rawTokens.
+    let l/u8/finalIdent /identBytes.
+    if not isValidRoutineIdentAscii /finalIdent
+        set /finalIdent concat b"__dc_" formatDcShorthandAscii /subj.
+    let buf/dcVal/out bufNew dcVal: add /n u64:16.
+    bufExtend /out slice /tokens u64:0 /dcPos.
+    if /hasDc
+        bufExtend /out slice /tokens /dcPos /afterDc.
+    else
+        bufExtend /out tokAtomDc /subj.
+    bufExtend /out slice /tokens /afterDc /namePos.
+    if /nameIsAbsent
+        bufExtend /out tokIdent /finalIdent.
+        bufExtend /out slice /tokens add /namePos u64:1 } /n.
+    else
+        bufExtend /out slice /tokens /namePos /n.
+    bufFreeze /out.
+
 : Wraps an anonymous `Dc 2240 .. Dc 2241` routine value node into a
-: `Dc 2203 .. Dc 2204` top-level routine declaration.
+: `Dc 2203 .. Dc 2204` top-level routine declaration (or rehydrates a
+: stripped non-routine declaration).
 : @dc l8590044063
 pub v/l/dcVal/wrapRoutineValueNodeIf2240 dcVal/subj b/isPub
         l/u8/identBytes l/dcVal/rawTokens
     immu l/dcVal/tokens stripLeadingComments /rawTokens.
     immu u64/n len /tokens.
     if or lt /n u64:3 } ne get /tokens u64:0 } /dcBeginRoutine
-        return /rawTokens.
+        return
+            rehydrateNonRoutineDeclIfStripped /subj
+                /identBytes
+                /tokens
+                /rawTokens.
     if ne get /tokens sub /n u64:1 } } /dcEndRoutine
         return /rawTokens.
     immu u64/retStart skipAllComments /tokens u64:1.
@@ -989,10 +1049,13 @@ v/tup: b b u8 }/inspectTopDeclMeta l/dcVal/tokens
         immu tup: b b u128Val u64 }/oa readTokOptAtom /tokens /p.
         if not field /oa u32:0 } } return tupNew: false false u8:2 }.
         set /p skipTokenDcType /tokens field /oa u32:3.
-        if or ge /p /n } ne get /tokens /p } /dcBeginIdentifier
-            return tupNew: false false u8:2 }.
-        immu tup: b l/u8 u64 }/idr readIdentBytes /tokens /p.
-        if not field /idr u32:0 } } return tupNew: false false u8:2 }.
+        if ge /p /n } return tupNew: false false u8:2 }.
+        if ne get /tokens /p } /dcOptionalAbsent
+            if ne get /tokens /p } /dcBeginIdentifier
+                return tupNew: false false u8:2 }.
+            immu tup: b l/u8 u64 }/idr readIdentBytes /tokens /p.
+            if not field /idr u32:0
+                return tupNew: false false u8:2 }.
         return tupNew: true eq /head /dcDeclarePub } u8:1 }.
     if
         or

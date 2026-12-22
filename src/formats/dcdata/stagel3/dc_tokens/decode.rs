@@ -650,7 +650,11 @@ impl Decoder<'_> {
             let dc_id = self.read_optional_atom_dc()?;
             let pub_dc_syntax = is_pub_dc_syntax(is_pub_val, dc_id);
             let ty = self.read_stagel_type()?;
-            let name = self.read_identifier()?;
+            let name = if self.consume_optional_absent() {
+                String::new()
+            } else {
+                self.read_identifier()?
+            };
             let value = self.read_expr()?;
             return Ok(TopDecl::Value(TopValueDecl {
                 stagel_internal,
@@ -670,7 +674,11 @@ impl Decoder<'_> {
                 self.read_bool_role("visibility boolean inside Dc 2217")?;
             let dc_id = self.read_optional_atom_dc()?;
             let pub_dc_syntax = is_pub_dc_syntax(is_pub, dc_id);
-            let name = self.read_identifier()?;
+            let name = if self.consume_optional_absent() {
+                String::new()
+            } else {
+                self.read_identifier()?
+            };
             let mut fields = Vec::new();
             loop {
                 let _ = self.peek().context(

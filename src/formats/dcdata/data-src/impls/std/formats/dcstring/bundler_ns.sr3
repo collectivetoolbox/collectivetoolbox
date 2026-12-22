@@ -79,7 +79,7 @@ use std/formats/dcdata/graph_client_wasm:
 use std/formats/dcstring/bundler_scan:
     bundledMod collectLocalDcsAndStagerFlag encodeFilePathVariant
     findFilePathContextNodes graphDeclItem inspectTopDeclMeta
-    joinNsSegs loadNsRes parseModuleAt readFilePathSegs
+    joinNsSegs loadNsRes parseModuleAt readFilePathSegs readTokOptAtom
     resolveNsSegsRes scanDcRefsInRange skipTokenDcType
     stripAllRoutineTestBlocks stripRoutineTestBlocks tokensHasBufDc
 }.
@@ -376,11 +376,80 @@ pub v/l/dc/extractTopUseItems l/dc/useTokens l/u8/excludeNsKey
     immu l/l/dc/_unusedSeen bufFreeze /seen.
     bufFreeze /out.
 
+: Rehydrates `(subj, finalIdent)` into a stripped non-routine
+: top-level declaration (`Dc 2199`, `2200`, `2217`, `2223`, `2224`,
+: `2230`).
+v/l/dc/rehydrateNonRoutineDeclIfStripped dc/subj l/u8/identBytes
+        l/dc/tokens l/dc/rawTokens
+    immu u64/n len /tokens.
+    if lt /n u64:3 } return /rawTokens.
+    immu dc/head dcAtOr /tokens u64:0 dc:0.
+    let u64/dcPos u64:0.
+    let b/hasMidType false.
+    if or eq /head /dcDeclareConst } eq /head /dcDeclarePub
+        set /dcPos u64:1.
+        set /hasMidType true.
+    elif
+        or
+            eq /head /dcBeginPositionalStructDecl
+            or
+                eq /head /dcBeginNamedStructDecl
+                eq /head /dcBeginEnumDecl
+        set /dcPos u64:2.
+    elif eq /head /dcDeclareBrandType
+        set /dcPos u64:3.
+        set /hasMidType true.
+    else
+        return /rawTokens.
+    if ge /dcPos /n } return /rawTokens.
+    immu b/hasDc ne dcAtOr /tokens /dcPos dc:0 } /dcOptionalAbsent.
+    immu u64/afterDc
+        match readTokOptAtom /tokens /dcPos
+            case some u128Step/st: field /st nextPos:.
+            case none: return /rawTokens.
+    immu u64/namePos
+        if /hasMidType
+            skipTokenDcType /tokens /afterDc.
+        else
+            /afterDc.
+    if ge /namePos /n } return /rawTokens.
+    immu b/nameIsAbsent
+        eq dcAtOr /tokens /namePos dc:0 } /dcOptionalAbsent.
+    if and /hasDc not /nameIsAbsent } return /rawTokens.
+    let l/u8/finalIdent /identBytes.
+    if not isValidRoutineIdentAscii /finalIdent
+        let buf/u8/fb bufNew u8: u64:24.
+        bufExtend /fb b"__dc_".
+        bufExtend /fb formatDcShorthandAscii /subj.
+        set /finalIdent bufFreeze /fb.
+    let buf/dc/out bufNew dc: wrapAdd /n u64:16.
+    match slice /tokens u64:0 /dcPos
+        case some l/dc/pre: bufExtend /out /pre.
+        case none: nop.
+    if /hasDc
+        match slice /tokens /dcPos /afterDc
+            case some l/dc/ds: bufExtend /out /ds.
+            case none: nop.
+    else
+        bufExtend /out tokAtomDc /subj.
+    match slice /tokens /afterDc /namePos
+        case some l/dc/mid: bufExtend /out /mid.
+        case none: nop.
+    if /nameIsAbsent
+        bufExtend /out tokIdent /finalIdent.
+        match slice /tokens wrapAdd /namePos u64:1 } /n
+            case some l/dc/tail: bufExtend /out /tail.
+            case none: nop.
+    else
+        match slice /tokens /namePos /n
+            case some l/dc/tail: bufExtend /out /tail.
+            case none: nop.
+    bufFreeze /out.
+
 : Wraps an anonymous `Dc 2240..Dc 2241` graph routine value node into
-: a `Dc
-: 2203..Dc 2204`
-: top-level routine declaration carrying `(isPub, subj, identBytes)`.
-: Non-`2240` inputs pass through.
+: a `Dc 2203..Dc 2204` top-level routine declaration (or rehydrates a
+: stripped non-routine declaration) carrying `(isPub, subj,
+: identBytes)`.
 : @dc l8589998206
 pub v/l/dc/wrapRoutineValueNodeIf2240 dc/subj b/isPub l/u8/identBytes
         l/dc/rawTokens
@@ -392,7 +461,11 @@ pub v/l/dc/wrapRoutineValueNodeIf2240 dc/subj b/isPub l/u8/identBytes
             ne
                 dcShortId dcAtOr /tokens u64:0 dc:0
                 dcShortId /dcBeginRoutine
-        return /rawTokens.
+        return
+            rehydrateNonRoutineDeclIfStripped /subj
+                /identBytes
+                /tokens
+                /rawTokens.
     if
         ne
             dcShortId dcAtOr /tokens wrapSub /n u64:1 } dc:0
@@ -508,12 +581,13 @@ pub v/loadNsRes/loadNamespaceModulesWithSlSet capClient/cli
             if ne field /declNr tag: } u8:1 } continue.
             let l/dc/nsEntryToks field /declNr payload:.
             immu l/dc/nsStripped stripLeadingComments /nsEntryToks.
+            immu dc/nsFirst dcAtOr /nsStripped u64:0 dc:0.
             if
                 and
                     gt len /nsStripped } u64:0
-                    eq
-                        dcShortId dcAtOr /nsStripped u64:0 dc:0
-                        dcShortId /dcBeginRoutine
+                    and
+                        ne /nsFirst /dcBeginModule
+                        ne /nsFirst /dcBeginStagerModule
                 immu capRawBytesRes/idr
                     resolveHasAValueAscii /curCli /hasAId.
                 set /curCli field /idr cli:.

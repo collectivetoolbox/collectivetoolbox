@@ -420,6 +420,7 @@ pub fn decode_graph_item_tokens(
         tokens: &stripped,
         pos: 0,
         resolver,
+        fallback_meta: fallback_routine_meta,
     };
     let first = dec.peek().context("Empty stripped Token-Dc stream")?;
     let item = if dec.token_fills(first, DcRole::BeginModule) {
@@ -461,6 +462,7 @@ pub fn decode_graph_module_stream(
         tokens: &stripped,
         pos: 0,
         resolver,
+        fallback_meta: None,
     };
     let mut out = Vec::new();
     while let Some(tok) = dec.peek() {
@@ -482,6 +484,7 @@ struct GraphTokenDecoder<'a> {
     tokens: &'a [DcChar],
     pos: usize,
     resolver: &'a dyn SyntaxRuleResolver,
+    fallback_meta: Option<(bool, Option<u128>, &'a str)>,
 }
 
 impl GraphTokenDecoder<'_> {
@@ -579,6 +582,17 @@ impl GraphTokenDecoder<'_> {
         }
         ensure!(!out.is_empty(), "Decoded empty identifier");
         Ok(out)
+    }
+
+    fn read_opt_decl_ident(&mut self, default_name: &str) -> Result<String> {
+        if self.consume_if(DcRole::OptionalAbsent) {
+            // Reason for fallback: stripped standalone graph declarations supply their programmatic identifier via `fallback_meta` (or `default_name` in uncontextualized unit tests).
+            Ok(self
+                .fallback_meta
+                .map_or_else(|| default_name.to_owned(), |(_, _, n)| n.to_owned()))
+        } else {
+            self.read_ident()
+        }
     }
 
     fn read_sym_ref(&mut self) -> Result<SymRef> {
@@ -1127,9 +1141,11 @@ impl GraphTokenDecoder<'_> {
             let is_pub = self.read_bool("isPub in Dc 2230 brand declaration")?;
             let is_opaque =
                 self.read_bool("isOpaque in Dc 2230 brand declaration")?;
-            let dc_id = self.read_opt_atom_dc_u128()?;
+            let dc_id = self
+                .read_opt_atom_dc_u128()?
+                .or_else(|| self.fallback_meta.and_then(|(_, d, _)| d));
             let inner_ty = self.read_raw_type()?;
-            let name = self.read_ident()?;
+            let name = self.read_opt_decl_ident("__anon_brand")?;
             return Ok(DecodedGraphItem::Brand(RawBrandDecl {
                 is_pub,
                 is_opaque,
@@ -1142,8 +1158,10 @@ impl GraphTokenDecoder<'_> {
             self.pos = self.pos.saturating_add(1);
             let is_pub =
                 self.read_bool("isPub in Dc 2217 positional struct")?;
-            let dc_id = self.read_opt_atom_dc_u128()?;
-            let name = self.read_ident()?;
+            let dc_id = self
+                .read_opt_atom_dc_u128()?
+                .or_else(|| self.fallback_meta.and_then(|(_, d, _)| d));
+            let name = self.read_opt_decl_ident("__anon_struct")?;
             let mut fields = Vec::new();
             while !self.consume_if(DcRole::EndPositionalStructDecl) {
                 let ty = self.read_raw_type()?;
@@ -1167,8 +1185,10 @@ impl GraphTokenDecoder<'_> {
         if self.token_fills(tok, DcRole::BeginNamedStructDecl) {
             self.pos = self.pos.saturating_add(1);
             let is_pub = self.read_bool("isPub in Dc 2231 named struct")?;
-            let dc_id = self.read_opt_atom_dc_u128()?;
-            let name = self.read_ident()?;
+            let dc_id = self
+                .read_opt_atom_dc_u128()?
+                .or_else(|| self.fallback_meta.and_then(|(_, d, _)| d));
+            let name = self.read_opt_decl_ident("__anon_struct")?;
             let mut fields = Vec::new();
             while !self.consume_if(DcRole::EndNamedStructDecl) {
                 self.expect_role(
@@ -1191,8 +1211,10 @@ impl GraphTokenDecoder<'_> {
         if self.token_fills(tok, DcRole::BeginEnumDecl) {
             self.pos = self.pos.saturating_add(1);
             let is_pub = self.read_bool("isPub in Dc 2236 enum declaration")?;
-            let dc_id = self.read_opt_atom_dc_u128()?;
-            let name = self.read_ident()?;
+            let dc_id = self
+                .read_opt_atom_dc_u128()?
+                .or_else(|| self.fallback_meta.and_then(|(_, d, _)| d));
+            let name = self.read_opt_decl_ident("__anon_enum")?;
             let mut variants = Vec::new();
             while !self.consume_if(DcRole::EndEnumDecl) {
                 self.expect_role(
@@ -1221,9 +1243,11 @@ impl GraphTokenDecoder<'_> {
         let is_pub_val = self.token_fills(tok, DcRole::DeclarePub);
         if is_pub_val || self.token_fills(tok, DcRole::DeclareConst) {
             self.pos = self.pos.saturating_add(1);
-            let dc_id = self.read_opt_atom_dc_u128()?;
+            let dc_id = self
+                .read_opt_atom_dc_u128()?
+                .or_else(|| self.fallback_meta.and_then(|(_, d, _)| d));
             let ty = self.read_raw_type()?;
-            let name = self.read_ident()?;
+            let name = self.read_opt_decl_ident("__anon_const")?;
             let value = self.read_expr()?;
             return Ok(DecodedGraphItem::Const(RawConstDecl {
                 is_pub: is_pub_val,

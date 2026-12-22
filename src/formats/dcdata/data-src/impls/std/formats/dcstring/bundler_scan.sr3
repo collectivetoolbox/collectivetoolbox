@@ -905,16 +905,21 @@ pub v/tup: b b u8 u128 l/u8 l/dc u64 }/inspectTopDeclMeta l/dc/tokens
                         false false u8:2 u128:0 l/u8: } l/dc: } /pos
                     }.
         set /p skipTokenDcType /tokens /p.
-        if
-            or
-                ge /p /n
-                ne dcAtOr /tokens /p dc:0 } /dcBeginIdentifier
+        if ge /p /n
             return
                 tupNew:
                     false false u8:2 u128:0 l/u8: } l/dc: } /pos
                 }.
-        immu tup: b l/u8 u64 }/idr readIdentBytes /tokens /p.
-        set /p field /idr u32:2.
+        if eq dcAtOr /tokens /p dc:0 } /dcOptionalAbsent
+            set /p wrapAdd /p u64:1.
+        elif eq dcAtOr /tokens /p dc:0 } /dcBeginIdentifier
+            immu tup: b l/u8 u64 }/idr readIdentBytes /tokens /p.
+            set /p field /idr u32:2.
+        else
+            return
+                tupNew:
+                    false false u8:2 u128:0 l/u8: } l/dc: } /pos
+                }.
         : Scan value expression until end of enclosing module or
         : next top
         : decl? Wait: single-decl nodes end at `len`, multi-decl

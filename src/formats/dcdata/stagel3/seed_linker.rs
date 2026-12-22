@@ -397,13 +397,80 @@ fn decode_graph_stagel_entry_at_line(
                         "Failed to decode StageL Token-Dc declaration on {target_sh}"
                     )
                 })?;
-        if seed_graph.is_stagel_internal_item(target_sh) {
-            match &mut decl {
-                TopDecl::Routine(r) => r.stagel_internal = true,
-                TopDecl::Value(v) => v.stagel_internal = true,
-                TopDecl::Struct(s) => s.stagel_internal = true,
-                TopDecl::Comment(_) => {}
+        let meta = seed_graph.resolve_stagel_routine_metadata(target_sh)?;
+        let target_dc = DcChar::from_u128(target_sh.to_global_id()?);
+        let pub_dc_syntax =
+            matches!(target_sh, DcShorthand::Short(_) | DcShorthand::Format(_));
+        let sp = Span {
+            line: decl_line,
+            col: 1,
+        };
+        let doc_comments = || -> Vec<Comment> {
+            if let Some(desc) = &meta.description {
+                desc.split('\n')
+                    .map(|line| Comment {
+                        text: line.to_owned(),
+                        inline: false,
+                        span: sp,
+                    })
+                    .collect()
+            } else {
+                Vec::new()
             }
+        };
+        let fallback_name = || -> String {
+            // Reason for fallback: un-named graph items synthesize a deterministic `__dc_<shorthand>` identifier.
+            meta.name
+                .clone()
+                .unwrap_or_else(|| format!("__dc_{target_sh}"))
+        };
+        match &mut decl {
+            TopDecl::Routine(r) => {
+                if meta.stagel_internal {
+                    r.stagel_internal = true;
+                }
+                if r.dc_id.is_none() {
+                    r.dc_id = Some(target_dc);
+                    r.pub_dc_syntax = pub_dc_syntax;
+                }
+                if r.name.is_empty() {
+                    r.name = fallback_name();
+                }
+                if r.comments_before.is_empty() {
+                    r.comments_before = doc_comments();
+                }
+            }
+            TopDecl::Value(v) => {
+                if meta.stagel_internal {
+                    v.stagel_internal = true;
+                }
+                if v.dc_id.is_none() {
+                    v.dc_id = Some(target_dc);
+                    v.pub_dc_syntax = pub_dc_syntax;
+                }
+                if v.name.is_empty() {
+                    v.name = fallback_name();
+                }
+                if v.comments_before.is_empty() {
+                    v.comments_before = doc_comments();
+                }
+            }
+            TopDecl::Struct(s) => {
+                if meta.stagel_internal {
+                    s.stagel_internal = true;
+                }
+                if s.dc_id.is_none() {
+                    s.dc_id = Some(target_dc);
+                    s.pub_dc_syntax = pub_dc_syntax;
+                }
+                if s.name.is_empty() {
+                    s.name = fallback_name();
+                }
+                if s.comments_before.is_empty() {
+                    s.comments_before = doc_comments();
+                }
+            }
+            TopDecl::Comment(_) => {}
         }
         Ok(Some(DecodedGraphEntry::StageL(EitherDeclOrModule::Decl(
             decl,

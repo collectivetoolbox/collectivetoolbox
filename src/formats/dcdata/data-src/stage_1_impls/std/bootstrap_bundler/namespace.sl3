@@ -186,7 +186,9 @@ v/tup: rawClient u8 dcVal u128Val l/dcVal }/resolveNsCtxMember
     if
         and
             gt len /nsSt } u64:0
-            eq dcShortId get /nsSt u64:0 } } dcShortId /dcBeginRoutine
+            and
+                ne get /nsSt u64:0 } /dcBeginModule
+                ne get /nsSt u64:0 } /dcBeginStagerModule
         immu tup: rawClient b l/u8 l/dcVal }/idr
             resolveHasAValueAscii /curCli /hasAId.
         set /curCli field /idr u32:0.
@@ -469,6 +471,9 @@ pub v/tup: rawClient b l/dcVal b l/u8 l/bundledMod }/resolveRefDcDep
                 /depPub
                 /depIdent
                 /depToks.
+    elif gt len /depSt } u64:0
+        set /depToks
+            wrapRoutineValueNodeIf2240 /refDc false b"" /depToks.
     set /depToks
         prependStageLInternalIfMember /refU /slIntSet /depToks.
     immu tup: b l/graphDeclItem }/unp

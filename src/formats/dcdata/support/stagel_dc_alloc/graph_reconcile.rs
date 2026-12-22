@@ -228,14 +228,15 @@ fn compile_stagel_files_into_desired_state_with_options(
                     (prop_key, ns_ctx_spec.clone()),
                     format!("In context of ({ns_key})"),
                 );
-            } else if is_routine {
+            } else {
+                let kind_label = if is_routine { "routine" } else { "item" };
                 let prop_key = (subj_sh, sh(DC_PROGRAMMATIC_IDENTIFIER));
                 desired.single_properties.insert(
                     prop_key,
                     (
                         make_string_value_spec(&item_name),
                         format!(
-                            "{subj_sh} StageL private routine {item_name:?}"
+                            "{subj_sh} StageL private {kind_label} {item_name:?}"
                         ),
                     ),
                 );
@@ -245,7 +246,7 @@ fn compile_stagel_files_into_desired_state_with_options(
                 );
             }
 
-            if is_routine && has_doc {
+            if has_doc {
                 desired.single_properties.insert(
                     (subj_sh, sh(DC_DESCRIPTION)),
                     (
