@@ -41,13 +41,17 @@ When running or replaying any document, **both** historic (`Pinned`) quota check
 
 ---
 
-## 4. Headerless WASM Linear-Memory Mailbox & `WasmReplayLog` `[data]` Payloads
+## 4. Headerless WASM Linear-Memory Mailbox & Native `DcMM` `WasmReplayLog` v4
 
 - The 21-byte `DcMM` header (`DcMM\0` + 16-byte format UUID) is an **on-disk `.dcmm` file identification header**, not an IPC framing header.
-- Across the 32-byte WASM linear-memory mailbox (`[in_ptr .. in_ptr + in_len)` and `[out_ptr .. out_ptr + out_len)`) and inside `WasmReplayLog` v3 (`Dc 1948 "Execution session initial input"` and `Dc 1950 "Host capability response"`), both sides already know the stream contract:
-  - Payloads are passed and recorded as **headerless raw byte slices** (`:~ [data]`, encoded via `DcMixed3`'s direct non-base64 `TYPE_BINARY` byte span `Dc 203`..`Dc 204` using `0x80..=0x84` frame type bytes).
-  - Keeping `Dc 1948` and `Dc 1950` as headerless `[data]` avoids both the 21-byte `DcMM` allocation/copy tax and the `O(N)` token-escaping scan that `[string]` (`Dc 260`..`Dc 261`) would impose on high-frequency `l/u8` buffers such as 60 fps rendered raster frames.
-  - `WasmReplayLog` readers retain backwards-compatible support for `schema_version == 2` (`DcMixed2` frame bytes `0..=4`) and `schema_version == 1` (stripping their 21-byte `DcMM` prefix on decode).
+- Across the 32-byte WASM linear-memory mailbox (`[in_ptr .. in_ptr + in_len)` and `[out_ptr .. out_ptr + out_len)`), payloads are passed as **headerless `DcMixed3` byte slices** (`0x80..=0x83` binary encapsulation frame tags).
+- In `WasmReplayLog` schema v4 (`Dc 1945 "Execution replay schema version"` = `4`), the replay document itself is native `DcMM` (`DcMixed3`) end-to-end with **zero binary sections for protocol or structural metadata**:
+  - Open `Dc 1965 "Begin pin description"`..`Dc 1966 "End pin description"` pin descriptions under `Dc 1946 "Execution kernel pin"` (or `Dc 316 "Optional value absent"`),
+  - Unified semantic `Dc 1968 "Begin resource limits description"`..`Dc 1969 "End resource limits description"` (`Dc 1970`..`Dc 1979`) shared across `Dc 1936 "Dc document execution kernel"`, graph quota nodes, and replay logs,
+  - Single-level quoted `:~ [string]` (`Dc 260 "Begin literal value"`..`Dc 261 "End literal value"`) guest-boundary documents (`Dc 1987 "Execution session initial input document"`, `Dc 1988 "Host capability response document"`, and `Dc 1984 "Host asynchronous push event"`) that preserve embedded `DcMixed3` `0x80`/`0x82`/`0x83` binary user/document sections directly at `1.0x` size (and keep `[data]` blobs containing `.dcmm` bytes opaque without double-deserialization ambiguity),
+  - Open `Dc 1980 "Begin recorded session event"`..`Dc 1981 "End recorded session event"` critical timeline records (supporting both `Dc 1982 "Completed logical step count"` step-boundary delivery and `Dc 1983 "Operation checkpoint ordinal"` intra-step deterministic push preemption, failing closed on unknown critical clauses), and
+  - Ancillary `Dc 1985 "Begin recorded session observation"`..`Dc 1986 "End recorded session observation"` non-input observation records (preserved losslessly on projection and safely skipped by minimal replay engines).
+- `WasmReplayLog` readers permanently support untouched `v1`–`v3` `.dcmm` files (`!`-deprecated `Dc 1947`..`Dc 1950` and `Dc 1953`) without file migration.
 
 ---
 

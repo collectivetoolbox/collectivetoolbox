@@ -112,7 +112,7 @@ fn test_v4_native_dcmm_string_binary_preservation_and_dcmm_in_data_disambiguatio
     assert_eq!(chunks.len(), 1);
     match &chunks[0] {
         DcMixedChunk::Binary { data, .. } => {
-            assert_eq!(data, raw_dcmm_file_bytes.as_slice());
+            assert_eq!(*data, raw_dcmm_file_bytes.as_slice());
         }
         other => bail!("Expected single opaque Binary chunk, got {other:?}"),
     }
