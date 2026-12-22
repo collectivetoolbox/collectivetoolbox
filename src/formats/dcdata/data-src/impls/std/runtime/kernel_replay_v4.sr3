@@ -1,0 +1,1081 @@
+: SPDX-License-Identifier: AGPL-3.0-or-later
+:
+: This file is part of Collective Toolbox, a database and document
+: workspace and utilities.
+: Copyright (C) 2026 Collective Toolbox Developers
+: Contact: info@collectivetoolbox.com
+:
+: This program is free software: you can redistribute it and/or modify
+: it under the terms of the GNU Affero General Public License as
+: published by the Free Software Foundation, either version 3 of the
+: License, or (at your option) any later version.
+:
+: This program is distributed in the hope that it will be useful, but
+: WITHOUT ANY WARRANTY; without even the implied warranty of
+: MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
+: Affero General Public License for more details.
+:
+: You should have received a copy of the GNU Affero General Public
+: License along with this program.  If not, see
+: <https://www.gnu.org/licenses/>.
+
+: Native `DcMM` (`DcMixed3`) byte-level helpers for `WasmReplayLog`
+: schema v4 (`Dc 1945 = 4`): open `Dc 1965`..`Dc 1966` pin validation,
+: `Dc 1968`..`Dc 1969` semantic resource-limits canonicalization,
+: `1.0x`-size `[string]` quoting/unquoting of `0x80`/`0x82`/`0x83`
+: binary frames, and `Dc 1985`..`Dc 1986` observation scanning.
+ns std/runtime/kernel_replay_v4.
+use std/dctf:
+    dcShort dcShortId dcFormatId encodeDctfOne decodeDctfOne
+    decodeDcStream encodeDcStream readNumberRaw readBinaryBytes
+    tokTypedU64 tokBinaryBytes digitsToU128
+}.
+use std/dc:
+    dcBeginBlockComment dcBeginBlockCommentNewLine dcBeginIdentifier
+    dcBeginLiteral dcBeginNumber dcBeginPinDescription
+    dcBeginRecordedSessionObservation dcBeginResourceLimitsDescription
+    dcBeginSingleLineComment dcBeginSingleLineCommentNewLine
+    dcBeginTypeDef dcEndBlockComment dcEndEncapsulationBinary
+    dcEndIdentifier dcEndLiteral dcEndNumber dcEndPinDescription
+    dcEndRecordedSessionObservation dcEndResourceLimitsDescription
+    dcEndSingleLineComment dcEndTypeDef dcEscape
+    dcEvaluateValueAsAtom
+    dcGlobalGraphSystemBlockMostRecentNodeId
+    dcMaxCapabilityPayloadBytes dcMaxComputeQuotaPerStep
+    dcMaxExecutionTraceBytes dcMaxLogicalLinearMemoryPages
+    dcMaxLogicalTableElements dcMaxPhysicalLinearMemoryPages
+    dcMaxPhysicalTableElements dcMaxSessionOutputBytes
+    dcMaxStepOutputBytes dcMostRecentGlobalGraphNodeId
+    dcOptionalAbsent dcQuoteFollowingDcAsAtom
+    dcResourceAccountingRuleVersion dcStartEncapsulationBinary
+    dcTypeString
+}.
+use std/format: fmtInteger fmtU32 fmtU64 }.
+use std/u128: u128Lo }.
+use std/utilities/seq: dcAtOr u8AtOr isSysRegionId }.
+use std/formats/dc_framing: errRecord skipAllComments }.
+use std/runtime/kernel_pin:
+    validateSemanticLimitsTokens inspectRawDcmmBinaryFrameAt
+}.
+
+: Encodes `val` as a 16-byte big-endian `u128` byte list.
+pub v/l/u8/encodeBeU128U64 u64/val
+    let buf/u8/rev bufNew u8: u64:8.
+    let u64/cur /val.
+    let u64/i u64:0.
+    while lt /i u64:8
+        : Reason for fallback: bitAnd 255 bounds value to 0..=255.
+        immu u8/low unwrapOr conv u8: bitAnd /cur u64:255 } } u8:0.
+        bufPush /rev /low.
+        : Reason for fallback: fixed shift count 8 is strictly < 64.
+        set /cur unwrapOr shr /cur u32:8 } u64:0.
+        set /i wrapAdd /i u64:1.
+    immu l/u8/revBytes bufFreeze /rev.
+    let buf/u8/out bufNew u8: u64:16.
+    let u64/z u64:0.
+    while lt /z u64:8
+        bufPush /out u8:0.
+        set /z wrapAdd /z u64:1.
+    let u64/k u64:8.
+    while gt /k u64:0
+        set /k wrapSub /k u64:1.
+        bufPush /out u8AtOr /revBytes /k u8:0.
+    bufFreeze /out.
+
+: Reads a little-endian `u32` at `pos` in `bs`.
+v/u32/leU32At l/u8/bs u64/pos
+    bitOr
+        conv u32: u8AtOr /bs /pos u8:0
+        bitOr
+            wrapMul
+                conv u32: u8AtOr /bs wrapAdd /pos u64:1 } u8:0
+                u32:256
+            bitOr
+                wrapMul
+                    conv u32: u8AtOr /bs wrapAdd /pos u64:2 } u8:0
+                    u32:65536
+                wrapMul
+                    conv u32: u8AtOr /bs wrapAdd /pos u64:3 } u8:0
+                    u32:16777216.
+
+: Reads a little-endian `u64` at `pos` in `bs`.
+v/u64/leU64At l/u8/bs u64/pos
+    bitOr
+        conv u64: leU32At /bs /pos
+        wrapMul
+            conv u64: leU32At /bs wrapAdd /pos u64:4
+            u64:4294967296.
+
+: Encodes a little-endian `u32` as 4 bytes.
+v/l/u8/leBytesU32 u32/v
+    : Reason for fallback: bitAnd 255 masks each byte to 0..=255.
+    immu u8/b0 unwrapOr conv u8: bitAnd /v u32:255 } } u8:0.
+    : Reason for fallback: fixed shift 8 < 32 and bitAnd 255 <= 255.
+    immu u8/b1
+        unwrapOr
+            conv u8: bitAnd unwrapOr shr /v u32:8 } u32:0 } u32:255
+            u8:0.
+    : Reason for fallback: fixed shift 16 < 32 and bitAnd 255 <= 255.
+    immu u8/b2
+        unwrapOr
+            conv u8: bitAnd unwrapOr shr /v u32:16 } u32:0 } u32:255
+            u8:0.
+    : Reason for fallback: fixed shift 24 < 32 and bitAnd 255 <= 255.
+    immu u8/b3
+        unwrapOr
+            conv u8: bitAnd unwrapOr shr /v u32:24 } u32:0 } u32:255
+            u8:0.
+    l/u8: /b0 /b1 /b2 /b3 }.
+
+: Encodes a little-endian `u64` as 8 bytes.
+v/l/u8/leBytesU64 u64/v
+    : Reason for fallback: bitAnd 0xFFFF_FFFF fits in u32.
+    immu u32/lo
+        unwrapOr conv u32: bitAnd /v u64:4294967295 } } u32:0.
+    : Reason for fallback: fixed shift 32 < 64 and bitAnd fits in u32.
+    immu u32/hi
+        unwrapOr
+            conv u32:
+                bitAnd unwrapOr shr /v u32:32 } u64:0 } u64:4294967295
+            u32:0.
+    concat leBytesU32 /lo } leBytesU32 /hi.
+
+: Skips leading `DcTF` single-line and block comment frames in raw
+: `DcMixed3` byte buffer `bs` starting at `pos` -> `(ok, nextPos)`.
+pub v/tup: b u64 }/skipDcmmCommentsAt l/u8/bs u64/pos
+    immu u64/n len /bs.
+    let u64/p /pos.
+    while lt /p /n
+        immu tup: b dc u64 }/st decodeDctfOne /bs /p.
+        if not field /st u32:0 } } return tupNew: false /p }.
+        immu dc/tok field /st u32:1.
+        let dc/closer dc:0.
+        if
+            or
+                eq /tok /dcBeginSingleLineComment
+                eq /tok /dcBeginSingleLineCommentNewLine
+            set /closer /dcEndSingleLineComment.
+        elif
+            or
+                eq /tok /dcBeginBlockComment
+                eq /tok /dcBeginBlockCommentNewLine
+            set /closer /dcEndBlockComment.
+        else
+            return tupNew: true /p }.
+        set /p field /st u32:2.
+        let b/esc false.
+        let b/closed false.
+        while lt /p /n
+            immu tup: b dc u64 }/inSt decodeDctfOne /bs /p.
+            if not field /inSt u32:0 } } return tupNew: false /p }.
+            immu dc/inTok field /inSt u32:1.
+            set /p field /inSt u32:2.
+            if /esc
+                set /esc false.
+            elif eq /inTok /dcEscape
+                set /esc true.
+            elif eq /inTok /dcStartEncapsulationBinary
+                immu tup: b b u64 u64 u64 }/fr
+                    inspectRawDcmmBinaryFrameAt /bs /p.
+                if field /fr u32:0
+                    if not field /fr u32:1
+                        return tupNew: false /p }.
+                    set /p field /fr u32:4.
+            elif eq /inTok /closer
+                set /closed true.
+                break.
+        if not /closed } return tupNew: false /p }.
+    tupNew: true /p }.
+
+: Skips leading comments in `bs` at `pos` and decodes the next `DcTF`
+: token -> `(ok, atEof, tok, nextPos)`.
+pub v/tup: b b dc u64 }/nextDcmmTokenAt l/u8/bs u64/pos
+    immu tup: b u64 }/sk skipDcmmCommentsAt /bs /pos.
+    if not field /sk u32:0
+        return tupNew: false false dc:0 field /sk u32:1 }.
+    immu u64/p field /sk u32:1.
+    if ge /p len /bs
+        return tupNew: true true dc:0 /p }.
+    immu tup: b dc u64 }/st decodeDctfOne /bs /p.
+    if not field /st u32:0
+        return tupNew: false false dc:0 /p }.
+    tupNew: true false field /st u32:1 } field /st u32:2 }.
+
+: Reads an unsigned `u64` (`f199`, `f207`, or `f209`) `Dc 6 .. Dc 7`
+: number in `DcMixed3` bytes at `pos` -> `(ok, val, nextPos)`.
+pub v/tup: b u64 u64 }/readDcmmNaturalU64At l/u8/bs u64/pos
+    immu tup: b b dc u64 }/hd nextDcmmTokenAt /bs /pos.
+    if
+        or
+            not field /hd u32:0
+            or field /hd u32:1 } ne field /hd u32:2 } /dcBeginNumber
+        return tupNew: false u64:0 /pos }.
+    let buf/dc/numToks bufNew dc: u64:16.
+    bufPush /numToks /dcBeginNumber.
+    let u64/p field /hd u32:3.
+    immu u64/n len /bs.
+    let b/closed false.
+    while lt /p /n
+        immu tup: b dc u64 }/st decodeDctfOne /bs /p.
+        if not field /st u32:0 } } return tupNew: false u64:0 /pos }.
+        immu dc/tk field /st u32:1.
+        set /p field /st u32:2.
+        bufPush /numToks /tk.
+        if eq /tk /dcEndNumber
+            set /closed true.
+            break.
+    if not /closed } return tupNew: false u64:0 /pos }.
+    immu l/dc/toks bufFreeze /numToks.
+    immu tup: b u32 b l/u8 u64 }/nr readNumberRaw /toks u64:0.
+    immu u32/fid field /nr u32:1.
+    immu b/fmtOk
+        or
+            eq /fid dcFormatId /fmtInteger
+            or
+                eq /fid dcFormatId /fmtU32
+                eq /fid dcFormatId /fmtU64.
+    if
+        or
+            not field /nr u32:0
+            or
+                not /fmtOk
+                or field /nr u32:2 } ne field /nr u32:4 } len /toks
+        return tupNew: false u64:0 /pos }.
+    immu tup: b u128 }/dr digitsToU128 field /nr u32:3.
+    if
+        or
+            not field /dr u32:0
+            gt field /dr u32:1 } u128:18446744073709551615
+        return tupNew: false u64:0 /pos }.
+    tupNew: true u128Lo field /dr u32:1 } /p }.
+
+: Decodes a textual `Dc 203 .. Dc 204` token frame starting at `pos`
+: in `tokens` into `(ok, dataBytes, metaTokens, nextPos)`.
+pub v/tup: b l/u8 l/dc u64 }/decodeTextBinaryFrameTokensAt l/dc/tokens
+        u64/pos
+    immu u64/n len /tokens.
+    if
+        or
+            ge /pos /n
+            ne dcAtOr /tokens /pos dc:0 } /dcStartEncapsulationBinary
+        return tupNew: false b"" l/dc: } /pos }.
+    let buf/dc/meta bufNew dc: u64:8.
+    let u64/cur skipAllComments /tokens wrapAdd /pos u64:1.
+    while and lt /cur /n } ne dcAtOr /tokens /cur dc:0 } /dcBeginNumber
+        immu dc/mt dcAtOr /tokens /cur dc:0.
+        if eq /mt /dcEndEncapsulationBinary
+            return tupNew: false b"" l/dc: } /pos }.
+        bufPush /meta /mt.
+        set /cur skipAllComments /tokens wrapAdd /cur u64:1.
+    immu tup: b u32 b l/u8 u64 }/lnR readNumberRaw /tokens /cur.
+    if or not field /lnR u32:0 } field /lnR u32:2
+        return tupNew: false b"" l/dc: } /pos }.
+    immu l/dc/lenToks
+        match slice /tokens /cur field /lnR u32:4
+            case some l/dc/s: /s.
+            case none: return tupNew: false b"" l/dc: } /pos }.
+    set /cur skipAllComments /tokens field /lnR u32:4.
+    while
+        and
+            lt /cur /n
+            eq dcAtOr /tokens /cur dc:0 } /dcStartEncapsulationBinary
+        immu u64/subStart /cur.
+        set /cur wrapAdd /cur u64:1.
+        let u64/depth u64:1.
+        while and lt /cur /n } gt /depth u64:0
+            immu dc/st dcAtOr /tokens /cur dc:0.
+            set /cur wrapAdd /cur u64:1.
+            if eq /st /dcStartEncapsulationBinary
+                set /depth wrapAdd /depth u64:1.
+            elif eq /st /dcEndEncapsulationBinary
+                set /depth wrapSub /depth u64:1.
+        if gt /depth u64:0
+            return tupNew: false b"" l/dc: } /pos }.
+        match slice /tokens /subStart /cur
+            case some l/dc/sub: bufExtend /meta /sub.
+            case none: return tupNew: false b"" l/dc: } /pos }.
+        set /cur skipAllComments /tokens /cur.
+    let buf/dc/clean bufNew dc: wrapAdd len /lenToks } u64:32.
+    bufPush /clean /dcStartEncapsulationBinary.
+    bufExtend /clean /lenToks.
+    let b/closed false.
+    while lt /cur /n
+        immu dc/tk dcAtOr /tokens /cur dc:0.
+        set /cur wrapAdd /cur u64:1.
+        bufPush /clean /tk.
+        if eq /tk /dcEndEncapsulationBinary
+            set /closed true.
+            break.
+    if not /closed } return tupNew: false b"" l/dc: } /pos }.
+    immu tup: b l/u8 u64 }/br readBinaryBytes bufFreeze /clean } u64:0.
+    if not field /br u32:0
+        return tupNew: false b"" l/dc: } /pos }.
+    tupNew: true field /br u32:1 } bufFreeze /meta } /cur }.
+
+: Reads a `[data]` frame (`Dc 203` + raw `0x80`/`0x82`/`0x83` or
+: textual `Dc 203 .. Dc 204`) at `pos` in `bs` ->
+: `(ok, dataBytes, nextPos)`.
+pub v/tup: b l/u8 u64 }/readDcmmDataFrameAt l/u8/bs u64/pos
+    immu tup: b b dc u64 }/hd nextDcmmTokenAt /bs /pos.
+    if
+        or
+            not field /hd u32:0
+            or
+                field /hd u32:1
+                ne field /hd u32:2 } /dcStartEncapsulationBinary
+        return tupNew: false b"" /pos }.
+    immu u64/after203 field /hd u32:3.
+    immu tup: b b u64 u64 u64 }/fr
+        inspectRawDcmmBinaryFrameAt /bs /after203.
+    if field /fr u32:0
+        if not field /fr u32:1
+            return tupNew: false b"" /pos }.
+        immu u64/dStart field /fr u32:2.
+        immu u64/dEnd wrapAdd /dStart field /fr u32:3.
+        immu l/u8/pay
+            match slice /bs /dStart /dEnd
+                case some l/u8/s: /s.
+                case none: return tupNew: false b"" /pos }.
+        return tupNew: true /pay field /fr u32:4 }.
+    let buf/dc/toks bufNew dc: u64:64.
+    bufPush /toks /dcStartEncapsulationBinary.
+    let u64/p /after203.
+    immu u64/n len /bs.
+    let u64/depth u64:1.
+    while and lt /p /n } gt /depth u64:0
+        immu tup: b dc u64 }/st decodeDctfOne /bs /p.
+        if not field /st u32:0 } } return tupNew: false b"" /pos }.
+        immu dc/tk field /st u32:1.
+        set /p field /st u32:2.
+        bufPush /toks /tk.
+        if eq /tk /dcStartEncapsulationBinary
+            set /depth wrapAdd /depth u64:1.
+        elif eq /tk /dcEndEncapsulationBinary
+            set /depth wrapSub /depth u64:1.
+    if gt /depth u64:0 } return tupNew: false b"" /pos }.
+    immu l/dc/frameToks bufFreeze /toks.
+    immu tup: b l/u8 l/dc u64 }/tr
+        decodeTextBinaryFrameTokensAt /frameToks u64:0.
+    if or not field /tr u32:0 } ne field /tr u32:3 } len /frameToks
+        return tupNew: false b"" /pos }.
+    tupNew: true field /tr u32:1 } /p }.
+
+: Encodes `(data, metaTokens)` as a raw `DcMixed3` `0x80` or `0x82`
+: binary encapsulation frame.
+v/l/u8/encodeRawDcmmBinFrame l/u8/data l/dc/metaTokens
+    let buf/u8/out bufNew u8: wrapAdd len /data } u64:64.
+    bufExtend /out b"/xf4/x90/x83/x8b".
+    if eq len /metaTokens } u64:0
+        bufPush /out u8:128.
+        bufExtend /out encodeBeU128U64 len /data.
+        bufExtend /out /data.
+        return bufFreeze /out.
+    immu l/u8/mBytes encodeDcStream /metaTokens.
+    bufPush /out u8:130.
+    bufExtend /out encodeBeU128U64 len /data.
+    bufExtend /out encodeBeU128U64 len /mBytes.
+    bufExtend /out /mBytes.
+    bufExtend /out /data.
+    bufFreeze /out.
+
+: Quotes a validated headerless `DcMixed3` mailbox payload as a
+: single-level `[string]` (`Dc 260 .. Dc 261`) byte slice, preserving
+: embedded `0x80`/`0x82`/`0x83` binary frames at `1.0x` size.
+pub v/tup: b l/u8 }/quoteDcmmPayloadAsStringBytes l/u8/payload
+    immu u64/n len /payload.
+    let buf/u8/out bufNew u8: wrapAdd /n u64:32.
+    bufExtend
+        /out
+        encodeDcStream
+            l/dc:
+                /dcBeginLiteral /dcBeginTypeDef /dcTypeString
+                /dcEndTypeDef
+            }.
+    immu l/u8/escBytes encodeDctfOne /dcEscape.
+    let u64/pos u64:0.
+    let b/prevEsc false.
+    while lt /pos /n
+        immu tup: b dc u64 }/st decodeDctfOne /payload /pos.
+        if not field /st u32:0 } } return tupNew: false b"" }.
+        immu dc/ch field /st u32:1.
+        immu u64/nextPos field /st u32:2.
+        if and not /prevEsc } eq /ch /dcStartEncapsulationBinary
+            immu tup: b b u64 u64 u64 }/fr
+                inspectRawDcmmBinaryFrameAt /payload /nextPos.
+            if field /fr u32:0
+                if not field /fr u32:1
+                    return tupNew: false b"" }.
+                match slice /payload /pos field /fr u32:4
+                    case some l/u8/rawFr: bufExtend /out /rawFr.
+                    case none: return tupNew: false b"" }.
+                set /pos field /fr u32:4.
+                continue.
+        if /prevEsc
+            set /prevEsc false.
+        elif eq /ch /dcEscape
+            set /prevEsc true.
+        if
+            or
+                eq /ch /dcEscape
+                or
+                    eq /ch /dcEndLiteral
+                    or
+                        eq /ch /dcQuoteFollowingDcAsAtom
+                        eq /ch /dcStartEncapsulationBinary
+            bufExtend /out /escBytes.
+        match slice /payload /pos /nextPos
+            case some l/u8/s: bufExtend /out /s.
+            case none: return tupNew: false b"" }.
+        set /pos /nextPos.
+    bufExtend /out encodeDctfOne /dcEndLiteral.
+    tupNew: true bufFreeze /out } }.
+
+: Skips an optional `[type]` (`Dc 262 .. Dc 263`) header at `pos` in
+: `bs` -> `(ok, nextPos)`.
+v/tup: b u64 }/skipOptionalDcmmTypeHeaderAt l/u8/bs u64/pos
+    immu u64/n len /bs.
+    if ge /pos /n } return tupNew: true /pos }.
+    immu tup: b dc u64 }/st decodeDctfOne /bs /pos.
+    if not field /st u32:0 } } return tupNew: false /pos }.
+    if ne field /st u32:1 } /dcBeginTypeDef
+        return tupNew: true /pos }.
+    let u64/p field /st u32:2.
+    let u64/depth u64:1.
+    let b/esc false.
+    while and lt /p /n } gt /depth u64:0
+        immu tup: b dc u64 }/inSt decodeDctfOne /bs /p.
+        if not field /inSt u32:0 } } return tupNew: false /pos }.
+        immu dc/tk field /inSt u32:1.
+        set /p field /inSt u32:2.
+        if /esc
+            set /esc false.
+        elif eq /tk /dcEscape
+            set /esc true.
+        elif eq /tk /dcBeginTypeDef
+            set /depth wrapAdd /depth u64:1.
+        elif eq /tk /dcEndTypeDef
+            set /depth wrapSub /depth u64:1.
+    if gt /depth u64:0 } return tupNew: false /pos }.
+    tupNew: true /p }.
+
+: Unquotes a single-level `[string]` (`Dc 260 .. Dc 261`) at `pos` in
+: `bs` into headerless `DcMixed3` mailbox bytes ->
+: `(ok, payloadBytes, nextPos)`.
+pub v/tup: b l/u8 u64 }/unquoteDcmmStringAt l/u8/bs u64/pos
+    immu tup: b b dc u64 }/hd nextDcmmTokenAt /bs /pos.
+    if
+        or
+            not field /hd u32:0
+            or field /hd u32:1 } ne field /hd u32:2 } /dcBeginLiteral
+        return tupNew: false b"" /pos }.
+    immu tup: b u64 }/th
+        skipOptionalDcmmTypeHeaderAt /bs field /hd u32:3.
+    if not field /th u32:0 } } return tupNew: false b"" /pos }.
+    let u64/p field /th u32:1.
+    immu u64/n len /bs.
+    let buf/u8/out bufNew u8: wrapSub /n /p.
+    let b/escaped false.
+    while lt /p /n
+        immu tup: b dc u64 }/st decodeDctfOne /bs /p.
+        if not field /st u32:0 } } return tupNew: false b"" /pos }.
+        immu dc/ch field /st u32:1.
+        immu u64/afterCh field /st u32:2.
+        if /escaped
+            match slice /bs /p /afterCh
+                case some l/u8/s: bufExtend /out /s.
+                case none: return tupNew: false b"" /pos }.
+            set /escaped false.
+            set /p /afterCh.
+            continue.
+        if eq /ch /dcEscape
+            set /escaped true.
+            set /p /afterCh.
+            continue.
+        if eq /ch /dcEndLiteral
+            return tupNew: true bufFreeze /out } /afterCh }.
+        if eq /ch /dcStartEncapsulationBinary
+            immu tup: b b u64 u64 u64 }/fr
+                inspectRawDcmmBinaryFrameAt /bs /afterCh.
+            if field /fr u32:0
+                if not field /fr u32:1
+                    return tupNew: false b"" /pos }.
+                match slice /bs /p field /fr u32:4
+                    case some l/u8/rawFr: bufExtend /out /rawFr.
+                    case none: return tupNew: false b"" /pos }.
+                set /p field /fr u32:4.
+                continue.
+            let buf/dc/tBuf bufNew dc: u64:64.
+            bufPush /tBuf /dcStartEncapsulationBinary.
+            let u64/tp /afterCh.
+            let u64/bDepth u64:1.
+            while and lt /tp /n } gt /bDepth u64:0
+                immu tup: b dc u64 }/bst decodeDctfOne /bs /tp.
+                if not field /bst u32:0
+                    return tupNew: false b"" /pos }.
+                immu dc/btk field /bst u32:1.
+                set /tp field /bst u32:2.
+                bufPush /tBuf /btk.
+                if eq /btk /dcStartEncapsulationBinary
+                    set /bDepth wrapAdd /bDepth u64:1.
+                elif eq /btk /dcEndEncapsulationBinary
+                    set /bDepth wrapSub /bDepth u64:1.
+            if gt /bDepth u64:0
+                return tupNew: false b"" /pos }.
+            immu l/dc/tToks bufFreeze /tBuf.
+            immu tup: b l/u8 l/dc u64 }/decT
+                decodeTextBinaryFrameTokensAt /tToks u64:0.
+            if
+                or
+                    not field /decT u32:0
+                    ne field /decT u32:3 } len /tToks
+                return tupNew: false b"" /pos }.
+            bufExtend
+                /out
+                encodeRawDcmmBinFrame
+                    field /decT u32:1
+                    field /decT u32:2.
+            set /p /tp.
+            continue.
+        match slice /bs /p /afterCh
+            case some l/u8/s: bufExtend /out /s.
+            case none: return tupNew: false b"" /pos }.
+        set /p /afterCh.
+    tupNew: false b"" /pos }.
+
+: Skips an opaque `DcMixed3` frame (`Dc 260..261` literal or
+: `Dc 270..271` identifier) opened just before `bodyPos` and closed by
+: `closer` -> `(ok, nextPos)`.
+v/tup: b u64 }/skipOpaqueDcmmContainerBodyAt l/u8/bs u64/bodyPos
+        dc/closer
+    immu u64/n len /bs.
+    let u64/p /bodyPos.
+    let b/esc false.
+    while lt /p /n
+        immu tup: b dc u64 }/st decodeDctfOne /bs /p.
+        if not field /st u32:0 } } return tupNew: false /bodyPos }.
+        immu dc/ch field /st u32:1.
+        immu u64/afterCh field /st u32:2.
+        if /esc
+            set /esc false.
+            set /p /afterCh.
+        elif eq /ch /dcEscape
+            set /esc true.
+            set /p /afterCh.
+        elif eq /ch /closer
+            return tupNew: true /afterCh }.
+        elif eq /ch /dcStartEncapsulationBinary
+            immu tup: b b u64 u64 u64 }/fr
+                inspectRawDcmmBinaryFrameAt /bs /afterCh.
+            if field /fr u32:0
+                if not field /fr u32:1
+                    return tupNew: false /bodyPos }.
+                set /p field /fr u32:4.
+            else
+                set /p /afterCh.
+        else
+            set /p /afterCh.
+    tupNew: false /bodyPos }.
+
+: Scans a balanced `Dc 1985 .. Dc 1986` ancillary observation block in
+: `bs` starting at `pos` and returns its verbatim `DcMixed3` byte slice
+: -> `(ok, rawSlice, nextPos)`.
+pub v/tup: b l/u8 u64 }/scanDcmmObservationSliceAt l/u8/bs u64/pos
+    immu tup: b u64 }/sk skipDcmmCommentsAt /bs /pos.
+    if not field /sk u32:0 } } return tupNew: false b"" /pos }.
+    immu u64/obsStart field /sk u32:1.
+    immu u64/n len /bs.
+    if ge /obsStart /n } return tupNew: false b"" /pos }.
+    immu tup: b dc u64 }/hd decodeDctfOne /bs /obsStart.
+    if
+        or
+            not field /hd u32:0
+            ne field /hd u32:1 } /dcBeginRecordedSessionObservation
+        return tupNew: false b"" /pos }.
+    let u64/p field /hd u32:2.
+    let u64/depth u64:1.
+    while and lt /p /n } gt /depth u64:0
+        immu tup: b dc u64 }/st decodeDctfOne /bs /p.
+        if not field /st u32:0 } } return tupNew: false b"" /pos }.
+        immu dc/ch field /st u32:1.
+        immu u64/afterCh field /st u32:2.
+        if eq /ch /dcEscape
+            if ge /afterCh /n } return tupNew: false b"" /pos }.
+            immu tup: b dc u64 }/nx decodeDctfOne /bs /afterCh.
+            if not field /nx u32:0 } } return tupNew: false b"" /pos }.
+            set /p field /nx u32:2.
+        elif eq /ch /dcQuoteFollowingDcAsAtom
+            if ge /afterCh /n } return tupNew: false b"" /pos }.
+            immu tup: b dc u64 }/nx decodeDctfOne /bs /afterCh.
+            if not field /nx u32:0 } } return tupNew: false b"" /pos }.
+            if eq field /nx u32:1 } /dcEscape
+                immu u64/p2 field /nx u32:2.
+                if ge /p2 /n } return tupNew: false b"" /pos }.
+                immu tup: b dc u64 }/nx2 decodeDctfOne /bs /p2.
+                if not field /nx2 u32:0
+                    return tupNew: false b"" /pos }.
+                set /p field /nx2 u32:2.
+            else
+                set /p field /nx u32:2.
+        elif eq /ch /dcStartEncapsulationBinary
+            immu tup: b b u64 u64 u64 }/fr
+                inspectRawDcmmBinaryFrameAt /bs /afterCh.
+            if field /fr u32:0
+                if not field /fr u32:1
+                    return tupNew: false b"" /pos }.
+                set /p field /fr u32:4.
+            else
+                set /p /afterCh.
+        elif eq /ch /dcBeginLiteral
+            immu tup: b u64 }/op
+                skipOpaqueDcmmContainerBodyAt /bs /afterCh /dcEndLiteral.
+            if not field /op u32:0 } } return tupNew: false b"" /pos }.
+            set /p field /op u32:1.
+        elif eq /ch /dcBeginIdentifier
+            immu tup: b u64 }/op
+                skipOpaqueDcmmContainerBodyAt /bs
+                    /afterCh
+                    /dcEndIdentifier.
+            if not field /op u32:0 } } return tupNew: false b"" /pos }.
+            set /p field /op u32:1.
+        elif
+            or
+                eq /ch /dcBeginSingleLineComment
+                or
+                    eq /ch /dcBeginSingleLineCommentNewLine
+                    or
+                        eq /ch /dcBeginBlockComment
+                        eq /ch /dcBeginBlockCommentNewLine
+            immu tup: b u64 }/cm skipDcmmCommentsAt /bs /p.
+            if not field /cm u32:0 } } return tupNew: false b"" /pos }.
+            set /p field /cm u32:1.
+        elif eq /ch /dcBeginRecordedSessionObservation
+            set /depth wrapAdd /depth u64:1.
+            set /p /afterCh.
+        elif eq /ch /dcEndRecordedSessionObservation
+            set /depth wrapSub /depth u64:1.
+            set /p /afterCh.
+        else
+            set /p /afterCh.
+    if gt /depth u64:0 } return tupNew: false b"" /pos }.
+    match slice /bs /obsStart /p
+        case some l/u8/rawObs: tupNew: true /rawObs /p }.
+        case none: tupNew: false b"" /pos }.
+
+: Appends one `DcOptionalNatural0` ceiling clause (`tag` + `fmtU64` or
+: `Dc 316` when `val == u64::MAX`) to `out`.
+v/unit/pushOptNaturalClause buf/dc/out dc/tag u64/val
+    bufPush /out /tag.
+    if eq /val u64:18446744073709551615
+        bufPush /out /dcOptionalAbsent.
+    else
+        bufExtend /out tokTypedU64 dcFormatId /fmtU64 } /val.
+
+: Encodes a validated 76-byte `DcWasmResourceLimits` snapshot as
+: canonical `Dc 1968 .. Dc 1969` `DcTF` bytes matching Rust
+: `DcResourceLimitsRecord`.
+pub v/l/u8/canonicalLimitsBytesToSemanticDcmm l/u8/cfgBytes
+    let buf/dc/out bufNew dc: u64:64.
+    bufPush /out /dcBeginResourceLimitsDescription.
+    bufPush /out /dcResourceAccountingRuleVersion.
+    bufExtend
+        /out
+        tokTypedU64
+            dcFormatId /fmtU32
+            conv u64: leU32At /cfgBytes u64:0.
+    pushOptNaturalClause /out
+        /dcMaxComputeQuotaPerStep
+        leU64At /cfgBytes u64:4.
+    pushOptNaturalClause /out
+        /dcMaxLogicalLinearMemoryPages
+        leU64At /cfgBytes u64:12.
+    pushOptNaturalClause /out
+        /dcMaxPhysicalLinearMemoryPages
+        leU64At /cfgBytes u64:20.
+    pushOptNaturalClause /out
+        /dcMaxLogicalTableElements
+        leU64At /cfgBytes u64:28.
+    pushOptNaturalClause /out
+        /dcMaxPhysicalTableElements
+        leU64At /cfgBytes u64:36.
+    pushOptNaturalClause /out
+        /dcMaxStepOutputBytes
+        leU64At /cfgBytes u64:44.
+    pushOptNaturalClause /out
+        /dcMaxSessionOutputBytes
+        leU64At /cfgBytes u64:52.
+    pushOptNaturalClause /out
+        /dcMaxCapabilityPayloadBytes
+        leU64At /cfgBytes u64:60.
+    pushOptNaturalClause /out
+        /dcMaxExecutionTraceBytes
+        leU64At /cfgBytes u64:68.
+    bufPush /out /dcEndResourceLimitsDescription.
+    encodeDcStream bufFreeze /out.
+
+: Parses and validates a `Dc 1968 .. Dc 1969` semantic resource-limits
+: record at `pos` in `bs` (failing closed on unknown/duplicate/invalid
+: clauses) into a canonical 76-byte config snapshot ->
+: `(ok, errTokens, cfg76Bytes, nextPos)`.
+pub v/tup: b l/dc l/u8 u64 }/parseSemanticLimitsDcmmAt l/u8/bs u64/pos
+    immu tup: b b dc u64 }/hd nextDcmmTokenAt /bs /pos.
+    if
+        or
+            not field /hd u32:0
+            or
+                field /hd u32:1
+                ne
+                    field /hd u32:2
+                    /dcBeginResourceLimitsDescription
+        return
+            tupNew:
+                false
+                errRecord b"Expected Dc 1968 resource limits record"
+                b""
+                /pos
+            }.
+    let buf/dc/limToks bufNew dc: u64:64.
+    bufPush /limToks /dcBeginResourceLimitsDescription.
+    let u64/p field /hd u32:3.
+    immu u64/n len /bs.
+    let b/closed false.
+    while lt /p /n
+        immu tup: b b dc u64 }/nx nextDcmmTokenAt /bs /p.
+        if or not field /nx u32:0 } field /nx u32:1
+            return
+                tupNew:
+                    false
+                    errRecord b"Unclosed Dc 1968..1969 limits record"
+                    b""
+                    /pos
+                }.
+        immu dc/tk field /nx u32:2.
+        set /p field /nx u32:3.
+        if eq /tk /dcStartEncapsulationBinary
+            return
+                tupNew:
+                    false
+                    errRecord
+                        b"Binary frame forbidden in Dc 1968..1969 limits"
+                    b""
+                    /pos
+                }.
+        bufPush /limToks /tk.
+        if eq /tk /dcEndResourceLimitsDescription
+            set /closed true.
+            break.
+    if not /closed
+        return
+            tupNew:
+                false
+                errRecord b"Unclosed Dc 1968..1969 limits record"
+                b""
+                /pos
+            }.
+    immu l/dc/toks bufFreeze /limToks.
+    immu tup: b l/dc }/vr validateSemanticLimitsTokens /toks.
+    if not field /vr u32:0
+        return tupNew: false field /vr u32:1 } b"" /pos }.
+    let u32/ver u32:3.
+    let u64/c1971 u64:18446744073709551615.
+    let u64/c1972 u64:18446744073709551615.
+    let u64/c1973 u64:18446744073709551615.
+    let u64/c1974 u64:18446744073709551615.
+    let u64/c1975 u64:18446744073709551615.
+    let u64/c1976 u64:18446744073709551615.
+    let u64/c1977 u64:18446744073709551615.
+    let u64/c1978 u64:18446744073709551615.
+    let u64/c1979 u64:18446744073709551615.
+    let u64/idx u64:1.
+    while lt /idx len /toks
+        immu dc/tag dcAtOr /toks /idx dc:0.
+        if eq /tag /dcEndResourceLimitsDescription } break.
+        set /idx wrapAdd /idx u64:1.
+        if eq dcAtOr /toks /idx dc:0 } /dcOptionalAbsent
+            set /idx wrapAdd /idx u64:1.
+            continue.
+        immu tup: b u32 b l/u8 u64 }/nr readNumberRaw /toks /idx.
+        immu tup: b u128 }/dr digitsToU128 field /nr u32:3.
+        immu u64/val u128Lo field /dr u32:1.
+        set /idx field /nr u32:4.
+        if eq /tag /dcResourceAccountingRuleVersion
+            : Reason for fallback: validated accounting version is 2 or 3.
+            set /ver unwrapOr conv u32: /val } u32:3.
+        elif eq /tag /dcMaxComputeQuotaPerStep
+            set /c1971 /val.
+        elif eq /tag /dcMaxLogicalLinearMemoryPages
+            set /c1972 /val.
+        elif eq /tag /dcMaxPhysicalLinearMemoryPages
+            set /c1973 /val.
+        elif eq /tag /dcMaxLogicalTableElements
+            set /c1974 /val.
+        elif eq /tag /dcMaxPhysicalTableElements
+            set /c1975 /val.
+        elif eq /tag /dcMaxStepOutputBytes
+            set /c1976 /val.
+        elif eq /tag /dcMaxSessionOutputBytes
+            set /c1977 /val.
+        elif eq /tag /dcMaxCapabilityPayloadBytes
+            set /c1978 /val.
+        elif eq /tag /dcMaxExecutionTraceBytes
+            set /c1979 /val.
+    let buf/u8/cfg bufNew u8: u64:76.
+    bufExtend /cfg leBytesU32 /ver.
+    bufExtend /cfg leBytesU64 /c1971.
+    bufExtend /cfg leBytesU64 /c1972.
+    bufExtend /cfg leBytesU64 /c1973.
+    bufExtend /cfg leBytesU64 /c1974.
+    bufExtend /cfg leBytesU64 /c1975.
+    bufExtend /cfg leBytesU64 /c1976.
+    bufExtend /cfg leBytesU64 /c1977.
+    bufExtend /cfg leBytesU64 /c1978.
+    bufExtend /cfg leBytesU64 /c1979.
+    tupNew: true l/dc: } bufFreeze /cfg } /p }.
+
+: Reads an `[atom_dc]` operand in `bs` at `pos` -> `(ok, id, nextPos)`.
+v/tup: b u128 u64 }/readDcmmAtomNodeIdAt l/u8/bs u64/pos
+    immu tup: b b dc u64 }/nx nextDcmmTokenAt /bs /pos.
+    if or not field /nx u32:0 } field /nx u32:1
+        return tupNew: false u128:0 /pos }.
+    immu dc/t0 field /nx u32:2.
+    immu u64/p1 field /nx u32:3.
+    if eq /t0 /dcEscape
+        if ge /p1 len /bs } return tupNew: false u128:0 /pos }.
+        immu tup: b dc u64 }/e decodeDctfOne /bs /p1.
+        if not field /e u32:0 } } return tupNew: false u128:0 /pos }.
+        return tupNew: true u128FromDc field /e u32:1 } field /e u32:2 }.
+    if
+        or
+            eq /t0 /dcStartEncapsulationBinary
+            or
+                eq /t0 /dcEvaluateValueAsAtom
+                eq /t0 /dcQuoteFollowingDcAsAtom
+        return tupNew: false u128:0 /pos }.
+    tupNew: true u128FromDc /t0 } /p1 }.
+
+: Parses a schema v4 `Dc 1965 .. Dc 1966` `[pin_description]` at `pos`
+: in `bs` (failing closed on bare `Dc 641` or unknown clauses) ->
+: `(ok, errTokens, hasSys, sysId, hasGlobal, globalId, nextPos)`.
+pub v/tup: b l/dc b u128 b u128 u64 }/parsePinDescriptionV4DcmmAt
+        l/u8/bs u64/pos
+    immu tup: b b dc u64 }/hd nextDcmmTokenAt /bs /pos.
+    if
+        or
+            not field /hd u32:0
+            or
+                field /hd u32:1
+                ne field /hd u32:2 } /dcBeginPinDescription
+        return
+            tupNew:
+                false
+                errRecord
+                    b"Expected Dc 1965..1966 pin description in v4 log"
+                false u128:0 false u128:0 /pos
+            }.
+    let u64/p field /hd u32:3.
+    let b/hasSys false.
+    let u128/sysId u128:0.
+    let b/hasGlob false.
+    let u128/globId u128:0.
+    let b/closed false.
+    while lt /p len /bs
+        immu tup: b b dc u64 }/nx nextDcmmTokenAt /bs /p.
+        if or not field /nx u32:0 } field /nx u32:1
+            return
+                tupNew:
+                    false
+                    errRecord b"Unclosed Dc 1965..1966 pin description"
+                    false u128:0 false u128:0 /pos
+                }.
+        immu dc/tk field /nx u32:2.
+        set /p field /nx u32:3.
+        if eq /tk /dcEndPinDescription
+            set /closed true.
+            break.
+        if eq /tk /dcGlobalGraphSystemBlockMostRecentNodeId
+            if /hasSys
+                return
+                    tupNew:
+                        false
+                        errRecord b"Duplicate Dc 641 in Dc 1965..1966"
+                        false u128:0 false u128:0 /pos
+                    }.
+            immu tup: b u128 u64 }/ar readDcmmAtomNodeIdAt /bs /p.
+            if or not field /ar u32:0 } not isSysRegionId field /ar u32:1
+                return
+                    tupNew:
+                        false
+                        errRecord b"Invalid Dc 641 System node ID"
+                        false u128:0 false u128:0 /pos
+                    }.
+            set /hasSys true.
+            set /sysId field /ar u32:1.
+            set /p field /ar u32:2.
+        elif eq /tk /dcMostRecentGlobalGraphNodeId
+            if /hasGlob
+                return
+                    tupNew:
+                        false
+                        errRecord b"Duplicate Dc 1967 in Dc 1965..1966"
+                        false u128:0 false u128:0 /pos
+                    }.
+            immu tup: b u128 u64 }/gr readDcmmAtomNodeIdAt /bs /p.
+            if or not field /gr u32:0 } eq field /gr u32:1 } u128:0
+                return
+                    tupNew:
+                        false
+                        errRecord b"Invalid Dc 1967 global node ID"
+                        false u128:0 false u128:0 /pos
+                    }.
+            set /hasGlob true.
+            set /globId field /gr u32:1.
+            set /p field /gr u32:2.
+        else
+            return
+                tupNew:
+                    false
+                    errRecord
+                        b"Unrecognized pin clause in Dc 1965..1966"
+                    false u128:0 false u128:0 /pos
+                }.
+    if or not /closed } and not /hasSys } not /hasGlob
+        return
+            tupNew:
+                false
+                errRecord b"Empty or unclosed Dc 1965..1966 pin"
+                false u128:0 false u128:0 /pos
+            }.
+    if and /hasSys and /hasGlob gt /sysId /globId
+        return
+            tupNew:
+                false
+                errRecord b"Dc 641 pin exceeds Dc 1967 global pin"
+                false u128:0 false u128:0 /pos
+            }.
+    tupNew: true l/dc: } /hasSys /sysId /hasGlob /globId /p }.
+
+: Appends an `[atom_dc]` node ID (escaping `[203, 255, 616, 2239]`) to
+: `out`.
+v/unit/pushAtomNodeId buf/dc/out u128/nodeId
+    immu dc/ch dcFromU128 /nodeId.
+    if
+        or
+            eq /ch /dcStartEncapsulationBinary
+            or
+                eq /ch /dcEscape
+                or
+                    eq /ch /dcEvaluateValueAsAtom
+                    eq /ch /dcQuoteFollowingDcAsAtom
+        bufPush /out /dcEscape.
+    bufPush /out /ch.
+
+: Encodes `(hasSys, sysId, hasGlobal, globalId)` as a `Dc 1965..1966`
+: `DcTF` byte slice.
+pub v/l/u8/encodePinDescriptionV4Dcmm b/hasSys u128/sysId b/hasGlobal
+        u128/globalId
+    let buf/dc/out bufNew dc: u64:8.
+    bufPush /out /dcBeginPinDescription.
+    if /hasSys
+        bufPush /out /dcGlobalGraphSystemBlockMostRecentNodeId.
+        pushAtomNodeId /out /sysId.
+    if /hasGlobal
+        bufPush /out /dcMostRecentGlobalGraphNodeId.
+        pushAtomNodeId /out /globalId.
+    bufPush /out /dcEndPinDescription.
+    encodeDcStream bufFreeze /out.
+
+: Projects a `DcMixed3` byte buffer `bs` into pure `l/dc` tokens
+: (preserving `0x82` metadata tokens around textual `Dc 203..Dc 204`
+: frames) -> `(ok, tokensOrErr)`.
+pub v/tup: b l/dc }/decodeDcmmToDcsTokens l/u8/bs
+    immu u64/n len /bs.
+    let buf/dc/out bufNew dc: /n.
+    let u64/p u64:0.
+    let b/escaped false.
+    while lt /p /n
+        immu tup: b dc u64 }/st decodeDctfOne /bs /p.
+        if not field /st u32:0
+            return
+                tupNew: false errRecord b"Invalid DcTF in replay DcMM" }.
+        immu dc/tok field /st u32:1.
+        immu u64/afterTok field /st u32:2.
+        if /escaped
+            set /escaped false.
+            bufPush /out /tok.
+            set /p /afterTok.
+            continue.
+        if eq /tok /dcEscape
+            set /escaped true.
+            bufPush /out /tok.
+            set /p /afterTok.
+            continue.
+        if eq /tok /dcStartEncapsulationBinary
+            immu tup: b b u64 u64 u64 }/fr
+                inspectRawDcmmBinaryFrameAt /bs /afterTok.
+            if field /fr u32:0
+                if not field /fr u32:1
+                    return
+                        tupNew:
+                            false
+                            errRecord b"Truncated binary frame in DcMM"
+                        }.
+                immu u8/tb u8AtOr /bs /afterTok u8:0.
+                immu u64/dStart field /fr u32:2.
+                immu u64/dEnd wrapAdd /dStart field /fr u32:3.
+                immu l/u8/pay
+                    match slice /bs /dStart /dEnd
+                        case some l/u8/s: /s.
+                        case none: b"".
+                immu l/dc/baseToks tokBinaryBytes /pay.
+                if eq bitAnd /tb u8:127 } u8:2
+                    immu u64/mStart wrapAdd /afterTok u64:33.
+                    immu l/u8/mBytes
+                        match slice /bs /mStart /dStart
+                            case some l/u8/s: /s.
+                            case none: b"".
+                    immu tup: b l/dc }/mDec decodeDcStream /mBytes.
+                    if not field /mDec u32:0
+                        return
+                            tupNew:
+                                false
+                                errRecord b"Invalid 0x82 frame metadata"
+                            }.
+                    immu l/dc/mToks field /mDec u32:1.
+                    let buf/dc/preMeta bufNew dc: len /mToks.
+                    let buf/dc/postMeta bufNew dc: len /mToks.
+                    let u64/mi u64:0.
+                    while lt /mi len /mToks
+                        immu dc/mt dcAtOr /mToks /mi dc:0.
+                        if eq /mt /dcStartEncapsulationBinary
+                            let u64/md u64:1.
+                            bufPush /postMeta /mt.
+                            set /mi wrapAdd /mi u64:1.
+                            while and lt /mi len /mToks } gt /md u64:0
+                                immu dc/mt2 dcAtOr /mToks /mi dc:0.
+                                bufPush /postMeta /mt2.
+                                set /mi wrapAdd /mi u64:1.
+                                if eq /mt2 /dcStartEncapsulationBinary
+                                    set /md wrapAdd /md u64:1.
+                                elif eq /mt2 /dcEndEncapsulationBinary
+                                    set /md wrapSub /md u64:1.
+                        else
+                            bufPush /preMeta /mt.
+                            set /mi wrapAdd /mi u64:1.
+                    immu tup: b u32 b l/u8 u64 }/lnR
+                        readNumberRaw /baseToks u64:1.
+                    immu u64/afterLen field /lnR u32:4.
+                    bufPush /out /dcStartEncapsulationBinary.
+                    bufExtend /out bufFreeze /preMeta.
+                    match slice /baseToks u64:1 /afterLen
+                        case some l/dc/ls: bufExtend /out /ls.
+                        case none: nop.
+                    bufExtend /out bufFreeze /postMeta.
+                    match slice /baseToks /afterLen len /baseToks
+                        case some l/dc/bs2: bufExtend /out /bs2.
+                        case none: nop.
+                else
+                    bufExtend /out /baseToks.
+                set /p field /fr u32:4.
+                continue.
+        bufPush /out /tok.
+        set /p /afterTok.
+    tupNew: true bufFreeze /out } }.

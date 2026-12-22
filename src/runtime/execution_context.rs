@@ -1613,10 +1613,8 @@ impl ExecutionContext {
             self.supervisor_admission = Some(default_adm.clone());
             default_adm
         };
-        let recorded_limits =
-            DcWasmResourceLimits::decode_canonical_config_bytes(
-                &log.effective_config_bytes,
-            )?;
+        let (resolved_log_pin, recorded_limits, _) =
+            log.validate_enforceable_for_replay(Some(resolver))?;
         let inline_pin_id =
             SystemSupervisorAdmission::scan_first_pin_description(
                 ordinary_doc,
@@ -1626,24 +1624,23 @@ impl ExecutionContext {
         let head_wm = resolver
             .seed_graph()
             .and_then(SeedGraphIndex::system_block_most_recent_node_id);
-        let compile_pin_id =
-            match (inline_pin_id, log.kernel_pin_most_recent_node_id) {
-                (Some(inline_id), Some(log_id)) => {
-                    ensure!(
-                        inline_id <= log_id,
-                        "Contradictory replay pins: document inline Dc 641 pin l{inline_id} exceeds recorded WasmReplayLog Dc 1946 pin l{log_id}"
-                    );
-                    Some(log_id)
-                }
-                (Some(inline_id), None) => {
-                    bail!(
-                        "Contradictory replay pins: document carries inline Dc 641 pin l{inline_id}, but WasmReplayLog Dc 1946 recorded unpinned (Dc 316)"
-                    );
-                }
-                (None, Some(log_id)) => Some(log_id),
-                (None, None) => head_wm,
-            };
-        if let Some(req_pin) = log.kernel_pin_most_recent_node_id
+        let compile_pin_id = match (inline_pin_id, resolved_log_pin) {
+            (Some(inline_id), Some(log_id)) => {
+                ensure!(
+                    inline_id <= log_id,
+                    "Contradictory replay pins: document inline Dc 641 pin l{inline_id} exceeds recorded WasmReplayLog Dc 1946 pin l{log_id}"
+                );
+                Some(log_id)
+            }
+            (Some(inline_id), None) => {
+                bail!(
+                    "Contradictory replay pins: document carries inline Dc 641 pin l{inline_id}, but WasmReplayLog Dc 1946 recorded unpinned (Dc 316)"
+                );
+            }
+            (None, Some(log_id)) => Some(log_id),
+            (None, None) => head_wm,
+        };
+        if let Some(req_pin) = resolved_log_pin
             && let Some(sg) = resolver.seed_graph()
             && !sg.is_from_asset_bundle()
             && let Some(wm) = sg.system_block_most_recent_node_id()

@@ -38,7 +38,7 @@ pub mod cli;
 pub mod trace_dc_schema;
 pub use trace_dc_schema::{
     WASM_REPLAY_LOG_SCHEMA_VERSION, WasmPrefixReplayOutcome,
-    WasmReplayHostResponse, WasmReplayLog,
+    WasmReplayHostResponse, WasmReplayLog, WasmReplayObservation,
 };
 
 use ctb_utilities::ipc::service_traits::{
@@ -54,6 +54,7 @@ pub use execution_context::*;
 pub use supervisor_admission::*;
 pub use ctb_formats_dcstring::{
     WasmGraphResolutionBlocked, WasmOuterComputeQuotaExhausted,
+    WasmPreemptCheckpointReached,
 };
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -159,10 +160,12 @@ pub fn prepare_display_frame_with_resolver(
         && let Some(sg) = resolver.seed_graph()
         && let Some(res_pin) = sg.system_block_most_recent_node_id()
     {
+        req_chars.push(ctb_formats_dcstring::dc::DC_BEGIN_PIN_DESCRIPTION);
         req_chars.push(
             ctb_formats_dcstring::dc::DC_GLOBAL_GRAPH_SYSTEM_BLOCK_MOST_RECENT_NODE_ID,
         );
         req_chars.push(DcChar::from_u128(res_pin));
+        req_chars.push(ctb_formats_dcstring::dc::DC_END_PIN_DESCRIPTION);
     }
     req_chars.extend_from_slice(&chars);
     let out = ctb_formats_dcstring::converters::wasm::run_graph_stager_dcs_routine_with_quota(
@@ -177,14 +180,29 @@ pub fn prepare_display_frame_with_resolver(
     if opt_doc_pin.is_none() && req_chars.len() > chars.len() {
         let out_str = out.to_dc_string()?;
         let out_chars: Vec<DcChar> = out_str.chars().collect();
-        if out_chars.first().copied()
+        let strip_len = if out_chars.first().copied()
+            == Some(ctb_formats_dcstring::dc::DC_BEGIN_PIN_DESCRIPTION)
+            && out_chars.get(1).copied()
+                == Some(
+                    ctb_formats_dcstring::dc::DC_GLOBAL_GRAPH_SYSTEM_BLOCK_MOST_RECENT_NODE_ID,
+                )
+            && out_chars.get(3).copied()
+                == Some(ctb_formats_dcstring::dc::DC_END_PIN_DESCRIPTION)
+        {
+            Some(4usize)
+        } else if out_chars.first().copied()
             == Some(
                 ctb_formats_dcstring::dc::DC_GLOBAL_GRAPH_SYSTEM_BLOCK_MOST_RECENT_NODE_ID,
             )
             && out_chars.len() >= 2
         {
+            Some(2usize)
+        } else {
+            None
+        };
+        if let Some(skip) = strip_len {
             let mut stripped = ctb_formats_dcstring::DcMstring::new();
-            for &ch in out_chars.get(2..).into_iter().flatten() {
+            for &ch in out_chars.get(skip..).into_iter().flatten() {
                 stripped.push_char(ch);
             }
             return Ok(stripped);
@@ -656,6 +674,19 @@ pub enum WasmTraceEvent {
         /// Host reason why canonical graph resolution is currently blocked.
         reason: WasmGraphResolutionBlocked,
     },
+    /// Asynchronous host push event (`Dc 1984`) delivered to the guest either
+    /// at a step boundary (`op_ordinal: None`, after `after_logical_steps`
+    /// completed steps) or at an intra-step metered checkpoint
+    /// (`op_ordinal: Some(ord)` during logical step `after_logical_steps`).
+    PushEvent {
+        /// Number of completed logical steps before the push event occurred.
+        after_logical_steps: usize,
+        /// Optional 1-based metered operation checkpoint ordinal (`None` for
+        /// step-boundary delivery).
+        op_ordinal: Option<u64>,
+        /// Push event Dc document delivered to the guest mailbox.
+        payload: DcMstring,
+    },
 }
 
 impl WasmTraceEvent {
@@ -680,6 +711,9 @@ impl WasmTraceEvent {
             }
             Self::GraphResolutionBlocked { request, .. } => {
                 32usize.saturating_add(request.as_bytes().len())
+            }
+            Self::PushEvent { payload, .. } => {
+                24usize.saturating_add(payload.as_bytes().len())
             }
         }
     }

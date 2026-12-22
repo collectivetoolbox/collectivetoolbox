@@ -19,61 +19,87 @@
 : License along with this program.  If not, see
 : <https://www.gnu.org/licenses/>.
 
-: In-graph `WasmReplayLog` (`Dc 1943`..`Dc 1944`) decoder, encoder,
-: schema v1/v2 -> v3 (`DcMixed3`) mailbox payload normalizer, and
-: interactive "time machine" prefix slicer.
+: In-graph `WasmReplayLog` (`Dc 1943`..`Dc 1944`) schema v4 + legacy
+: v1–v3 decoder, encoder, native `DcMM` (`DcMixed3`) `1.0x`-size
+: normalizer, and interactive "time machine" prefix slicer.
 ns std/runtime/kernel_replay.
 use std/dcs: dcsToList dcsFromList }.
 use std/dctf:
     dcShortId dcFormatId encodeDctfOne decodeDctfOne decodeDcStream
-    readNumberRaw readBinaryBytes tokDcNumberU64 tokTypedU64
-    tokBinaryBytes
+    encodeDcStream readNumberRaw readBinaryBytes tokDcNumberU64
+    tokTypedU64 tokBinaryBytes
 }.
 use std/dc:
     dcBeginDocumentReplaySession dcBeginKvPair dcBeginList
-    dcBeginTypeDef dcCapabilityDecisionAllow
-    dcCapabilityDecisionBreakOutResumeNext dcCapabilityDecisionDeny
+    dcBeginPinDescription dcBeginRecordedSessionEvent
+    dcBeginRecordedSessionObservation
+    dcBeginResourceLimitsDescription dcBeginTypeDef
+    dcCapabilityDecisionAllow dcCapabilityDecisionBreakOutResumeNext
+    dcCapabilityDecisionDeny dcCompletedLogicalStepCount
     dcEffectiveResourceLimitsConfig dcEndDocumentReplaySession
-    dcEndEncapsulationBinary dcEndKvPair dcEndList dcEndTypeDef
-    dcEscape dcExecutionKernelPin dcExecutionReplaySchemaVersion
-    dcExecutionSessionInitialInput dcExternalHostStepInterruption
-    dcGlobalGraphSystemBlockMostRecentNodeId dcHostCapabilityResponse
-    dcHostComputeQuotaGrant dcHostInterruptionTermination
-    dcListElementSeparator dcOptionalAbsent
-    dcRecordedHostInterruptionResponse dcStartEncapsulationBinary
-    dcTypeAny
+    dcEndEncapsulationBinary dcEndKvPair dcEndList
+    dcEndRecordedSessionEvent dcEndTypeDef dcEscape
+    dcEvaluateValueAsAtom dcExecutionKernelPin
+    dcExecutionReplaySchemaVersion dcExecutionSessionInitialInput
+    dcExecutionSessionInitialInputDocument
+    dcExternalHostStepInterruption
+    dcGlobalGraphSystemBlockMostRecentNodeId
+    dcHostAsynchronousPushEvent dcHostCapabilityResponse
+    dcHostCapabilityResponseDocument dcHostComputeQuotaGrant
+    dcHostInterruptionTermination dcListElementSeparator
+    dcOperationCheckpointOrdinal dcOptionalAbsent
+    dcQuoteFollowingDcAsAtom dcRecordedHostInterruptionResponse
+    dcStartEncapsulationBinary dcTypeAny
 }.
 use std/format: fmtInteger fmtU32 fmtU64 }.
-use std/utilities/seq: dcAtOr u8AtOr u8ListEq }.
+use std/utilities/seq: dcAtOr u8AtOr u8ListEq isSysRegionId }.
 use std/formats/dc_framing:
     u128Step optU128Step errRecord skipAllComments skipBalancedFrame
     parsePinDescriptionAt
 }.
 use std/runtime/kernel_pin: validateCanonicalLimitsBytes }.
+use std/runtime/kernel_replay_v4:
+    skipDcmmCommentsAt nextDcmmTokenAt readDcmmNaturalU64At
+    readDcmmDataFrameAt quoteDcmmPayloadAsStringBytes
+    unquoteDcmmStringAt scanDcmmObservationSliceAt
+    canonicalLimitsBytesToSemanticDcmm parseSemanticLimitsDcmmAt
+    parsePinDescriptionV4DcmmAt encodePinDescriptionV4Dcmm
+    decodeDcmmToDcsTokens
+}.
 
-: Ordered host response inside a `WasmReplayLog` (`kindTag`:
+: Ordered host response or push event inside a `WasmReplayLog`
+: (`kindTag`:
 : `0 = CapabilityResponse(payloadBytes)`,
-: `1 = ComputeQuotaGrant(units)`,
+: `1 = ComputeQuotaGrant(numVal)`,
 : `2 = InterruptionTermination(decisionCode: 1=Deny, 2=BreakOut)`,
-: `3 = ExternalStepInterruption(afterSteps, decisionCode: 0=Allow,
-: 1=Deny, 2=BreakOut)`).
+: `3 = ExternalStepInterruption(numVal, decisionCode: 0..=2)`,
+: `4 = PushEvent(numVal, opOrdinalPresent, opOrdinal, payloadBytes)`,
+: `5 = ObservationOnly`).
 : @dc l8590058556
 pub struct replayHostResp:
     u8/kindTag.
     l/u8/payloadBytes.
     u64/numVal.
     u8/decisionCode.
+    b/hasStepCount.
+    b/hasOpOrdinal.
+    b/opOrdinalPresent.
+    u64/opOrdinal.
+    l/l/u8/observationSlices.
 
 : Decoded `WasmReplayLog` (`Dc 1943`..`Dc 1944`) with normalized
-: headerless linear-memory mailbox bytes.
+: headerless `DcMixed3` linear-memory mailbox bytes.
 : @dc l8590058557
 pub struct parsedReplayLog:
     u32/schemaVersion.
     b/hasKernelPin.
     u128/kernelPinId.
+    b/hasGlobalPin.
+    u128/globalPinId.
     l/u8/effectiveConfigBytes.
     l/u8/initialInputBytes.
     l/replayHostResp/hostResponses.
+    l/l/u8/observationSlices.
 
 : Result of decoding a `Dc 1943`..`Dc 1944` replay description.
 : @dc l8590058558
@@ -599,24 +625,62 @@ v/tup: b l/u8 u64 }/readDataFrameAt l/dc/tokens u64/pos
         return tupNew: true field /br u32:1 } /k }.
     readBinaryBytes /tokens /p.
 
-: Decodes a single `Dc 1949` host response starting at `pos` (pointing
-: at the `Dc 1950`..`Dc 1953` payload verb) ->
+: Zero-valued `replayHostResp` sentinel for error returns.
+v/replayHostResp/emptyReplayHostResp
+    structNew replayHostResp:
+        kindTag: u8:0
+        payloadBytes: b""
+        numVal: u64:0
+        decisionCode: u8:0
+        hasStepCount: false
+        hasOpOrdinal: false
+        opOrdinalPresent: false
+        opOrdinal: u64:0
+        observationSlices: l/l/u8: }
+    }.
+
+: Skips an optional `[type]` (`Dc 262 .. Dc 263`) header in `bs` at
+: `pos` -> `(ok, nextPos)`.
+v/tup: b u64 }/skipOptListTypeDcmmAt l/u8/bs u64/pos
+    immu tup: b b dc u64 }/nx nextDcmmTokenAt /bs /pos.
+    if not field /nx u32:0 } } return tupNew: false /pos }.
+    if or field /nx u32:1 } ne field /nx u32:2 } /dcBeginTypeDef
+        return tupNew: true /pos }.
+    let u64/p field /nx u32:3.
+    let u64/depth u64:1.
+    let b/esc false.
+    while and lt /p len /bs } gt /depth u64:0
+        immu tup: b dc u64 }/st decodeDctfOne /bs /p.
+        if not field /st u32:0 } } return tupNew: false /pos }.
+        immu dc/tk field /st u32:1.
+        set /p field /st u32:2.
+        if /esc
+            set /esc false.
+        elif eq /tk /dcEscape
+            set /esc true.
+        elif eq /tk /dcBeginTypeDef
+            set /depth wrapAdd /depth u64:1.
+        elif eq /tk /dcEndTypeDef
+            set /depth wrapSub /depth u64:1.
+    if gt /depth u64:0 } return tupNew: false /pos }.
+    tupNew: true /p }.
+
+: Decodes a single legacy `Dc 1949` host response in `DcMixed3` bytes
+: starting at `pos` (pointing after `Dc 1949`) ->
 : `(ok, errMsg, resp, nextPos)`.
-: @dc l8590058690
-v/tup: b l/u8 replayHostResp u64 }/parseOneHostResp l/dc/tokens
+v/tup: b l/u8 replayHostResp u64 }/parseOneLegacyHostRespDcmm l/u8/bs
         u64/pos u32/schemaVer
-    immu replayHostResp/zeroR
-        structNew replayHostResp:
-            kindTag: u8:0
-            payloadBytes: b""
-            numVal: u64:0
-            decisionCode: u8:0
-        }.
-    immu u64/p skipAllComments /tokens /pos.
-    immu dc/verb dcAtOr /tokens /p dc:0.
+    immu replayHostResp/zeroR emptyReplayHostResp.
+    immu tup: b b dc u64 }/vb nextDcmmTokenAt /bs /pos.
+    if or not field /vb u32:0 } field /vb u32:1
+        return
+            tupNew:
+                false b"Truncated Dc 1949 host response" /zeroR /pos
+            }.
+    immu dc/verb field /vb u32:2.
+    immu u64/afterVerb field /vb u32:3.
     if eq /verb /dcHostCapabilityResponse
-        immu tup: b l/u8 u64 }/dr
-            readDataFrameAt /tokens wrapAdd /p u64:1.
+        immu tup: b l/u8 u64 }/dr readDcmmDataFrameAt /bs /afterVerb.
         if not field /dr u32:0
             return
                 tupNew:
@@ -628,23 +692,16 @@ v/tup: b l/u8 replayHostResp u64 }/parseOneHostResp l/dc/tokens
         if not field /nm u32:0
             return
                 tupNew:
-                    false b"Invalid Dc 1950 v1 DcMM header" /zeroR
-                    /pos
+                    false b"Invalid Dc 1950 DcMM payload" /zeroR /pos
                 }.
         return
             tupNew:
                 true b""
-                structNew replayHostResp:
-                    kindTag: u8:0
-                    payloadBytes: field /nm u32:1
-                    numVal: u64:0
-                    decisionCode: u8:0
-                }
+                with /zeroR payloadBytes: field /nm u32:1
                 field /dr u32:2
             }.
     if eq /verb /dcHostComputeQuotaGrant
-        immu tup: b u64 u64 }/gr
-            readNaturalU64At /tokens wrapAdd /p u64:1.
+        immu tup: b u64 u64 }/gr readDcmmNaturalU64At /bs /afterVerb.
         if not field /gr u32:0
             return
                 tupNew:
@@ -653,17 +710,18 @@ v/tup: b l/u8 replayHostResp u64 }/parseOneHostResp l/dc/tokens
         return
             tupNew:
                 true b""
-                structNew replayHostResp:
-                    kindTag: u8:1
-                    payloadBytes: b""
+                with with /zeroR kindTag: u8:1 }
                     numVal: field /gr u32:1
-                    decisionCode: u8:0
-                }
                 field /gr u32:2
             }.
     if eq /verb /dcHostInterruptionTermination
-        immu u64/dp skipAllComments /tokens wrapAdd /p u64:1.
-        immu dc/dt dcAtOr /tokens /dp dc:0.
+        immu tup: b b dc u64 }/dtR nextDcmmTokenAt /bs /afterVerb.
+        if or not field /dtR u32:0 } field /dtR u32:1
+            return
+                tupNew:
+                    false b"Truncated Dc 1952 decision" /zeroR /pos
+                }.
+        immu dc/dt field /dtR u32:2.
         let u8/code u8:0.
         if eq /dt /dcCapabilityDecisionDeny
             set /code u8:1.
@@ -678,17 +736,17 @@ v/tup: b l/u8 replayHostResp u64 }/parseOneHostResp l/dc/tokens
         return
             tupNew:
                 true b""
-                structNew replayHostResp:
-                    kindTag: u8:2
-                    payloadBytes: b""
-                    numVal: u64:0
-                    decisionCode: /code
-                }
-                wrapAdd /dp u64:1
+                with with /zeroR kindTag: u8:2 } decisionCode: /code
+                field /dtR u32:3
             }.
     if eq /verb /dcExternalHostStepInterruption
-        immu u64/kp skipAllComments /tokens wrapAdd /p u64:1.
-        immu dc/openTok dcAtOr /tokens /kp dc:0.
+        immu tup: b b dc u64 }/opR nextDcmmTokenAt /bs /afterVerb.
+        if or not field /opR u32:0 } field /opR u32:1
+            return
+                tupNew:
+                    false b"Truncated Dc 1953 tuple" /zeroR /pos
+                }.
+        immu dc/openTok field /opR u32:2.
         immu b/isList eq /openTok /dcBeginList.
         if and not /isList } ne /openTok /dcBeginKvPair
             return
@@ -696,29 +754,44 @@ v/tup: b l/u8 replayHostResp u64 }/parseOneHostResp l/dc/tokens
                     false b"Expected tuple or kv_pair in Dc 1953"
                     /zeroR /pos
                 }.
-        let u64/elemP skipAllComments /tokens wrapAdd /kp u64:1.
-        if and /isList eq dcAtOr /tokens /elemP dc:0 } /dcBeginTypeDef
-            set /elemP
-                skipBalancedFrame /tokens
-                    /elemP
-                    /dcBeginTypeDef
-                    /dcEndTypeDef.
-        immu tup: b u64 u64 }/sr readNaturalU64At /tokens /elemP.
+        let u64/elemP field /opR u32:3.
+        if /isList
+            immu tup: b u64 }/skT skipOptListTypeDcmmAt /bs /elemP.
+            if not field /skT u32:0
+                return
+                    tupNew:
+                        false b"Malformed list type in Dc 1953" /zeroR
+                        /pos
+                    }.
+            set /elemP field /skT u32:1.
+        immu tup: b u64 u64 }/sr readDcmmNaturalU64At /bs /elemP.
         if not field /sr u32:0
             return
                 tupNew:
                     false b"Malformed step count in Dc 1953" /zeroR
                     /pos
                 }.
-        immu u64/sp skipAllComments /tokens field /sr u32:2.
-        if ne dcAtOr /tokens /sp dc:0 } /dcListElementSeparator
+        immu tup: b b dc u64 }/spR
+            nextDcmmTokenAt /bs field /sr u32:2.
+        if
+            or
+                not field /spR u32:0
+                or
+                    field /spR u32:1
+                    ne field /spR u32:2 } /dcListElementSeparator
             return
                 tupNew:
                     false b"Expected Dc 312 separator in Dc 1953"
                     /zeroR /pos
                 }.
-        immu u64/dp skipAllComments /tokens wrapAdd /sp u64:1.
-        immu dc/dt dcAtOr /tokens /dp dc:0.
+        immu tup: b b dc u64 }/dpR
+            nextDcmmTokenAt /bs field /spR u32:3.
+        if or not field /dpR u32:0 } field /dpR u32:1
+            return
+                tupNew:
+                    false b"Truncated decision in Dc 1953" /zeroR /pos
+                }.
+        immu dc/dt field /dpR u32:2.
         let u8/code u8:255.
         if eq /dt /dcCapabilityDecisionAllow
             set /code u8:0.
@@ -731,9 +804,13 @@ v/tup: b l/u8 replayHostResp u64 }/parseOneHostResp l/dc/tokens
                 tupNew:
                     false b"Invalid decision in Dc 1953" /zeroR /pos
                 }.
-        immu u64/ep skipAllComments /tokens wrapAdd /dp u64:1.
+        immu tup: b b dc u64 }/epR
+            nextDcmmTokenAt /bs field /dpR u32:3.
         immu dc/wantClose if /isList /dcEndList /dcEndKvPair.
-        if ne dcAtOr /tokens /ep dc:0 } /wantClose
+        if
+            or
+                not field /epR u32:0
+                or field /epR u32:1 } ne field /epR u32:2 } /wantClose
             return
                 tupNew:
                     false b"Expected closing delimiter in Dc 1953"
@@ -747,143 +824,734 @@ v/tup: b l/u8 replayHostResp u64 }/parseOneHostResp l/dc/tokens
                     payloadBytes: b""
                     numVal: field /sr u32:1
                     decisionCode: /code
+                    hasStepCount: true
+                    hasOpOrdinal: false
+                    opOrdinalPresent: false
+                    opOrdinal: u64:0
+                    observationSlices: l/l/u8: }
                 }
-                wrapAdd /ep u64:1
+                field /epR u32:3
             }.
     tupNew:
         false b"Unknown Dc 1949 host response variant" /zeroR /pos
     }.
 
-: Decodes a `Dc 1943`..`Dc 1944` `WasmReplayLog` token sequence
-: (supporting schema v1 `.dcmm`, v2 `DcMixed2`, and v3 `DcMixed3`
-: headerless mailbox payloads).
-: @dc l8590058691
-pub v/replayLogParseRes/parseWasmReplayLogTokens l/dc/tokens
-    immu u64/n len /tokens.
-    let u64/p skipAllComments /tokens u64:0.
+: Decodes one schema v4 `Dc 1980 .. Dc 1981` recorded session event in
+: `DcMixed3` bytes starting at `pos` (pointing after `Dc 1980`) ->
+: `(ok, errMsg, resp, nextPos)`.
+v/tup: b l/u8 replayHostResp u64 }/parseOneV4EventDcmmAt l/u8/bs
+        u64/pos
+    immu replayHostResp/zeroR emptyReplayHostResp.
+    let u64/p /pos.
+    let b/hasSteps false.
+    let u64/steps u64:0.
+    let b/hasOrd false.
+    let b/ordPres false.
+    let u64/ordVal u64:0.
+    let u8/primaryKind u8:5.
+    let u64/actionCount u64:0.
+    let l/u8/payBytes b"".
+    let u64/grantVal u64:0.
+    let u8/decCode u8:0.
+    let buf/l/u8/obsBuf bufNew l/u8: u64:2.
+    let b/closed false.
+    while lt /p len /bs
+        immu tup: b b dc u64 }/nx nextDcmmTokenAt /bs /p.
+        if or not field /nx u32:0 } field /nx u32:1
+            return
+                tupNew:
+                    false b"Unclosed Dc 1980..1981 session event"
+                    /zeroR /pos
+                }.
+        immu dc/tk field /nx u32:2.
+        immu u64/afterTk field /nx u32:3.
+        if eq /tk /dcEndRecordedSessionEvent
+            set /p /afterTk.
+            set /closed true.
+            break.
+        if eq /tk /dcCompletedLogicalStepCount
+            if /hasSteps
+                return
+                    tupNew:
+                        false b"Duplicate Dc 1982 in Dc 1980..1981"
+                        /zeroR /pos
+                    }.
+            immu tup: b u64 u64 }/sr readDcmmNaturalU64At /bs /afterTk.
+            if not field /sr u32:0
+                return
+                    tupNew:
+                        false b"Malformed Dc 1982 step count" /zeroR
+                        /pos
+                    }.
+            set /hasSteps true.
+            set /steps field /sr u32:1.
+            set /p field /sr u32:2.
+        elif eq /tk /dcOperationCheckpointOrdinal
+            if /hasOrd
+                return
+                    tupNew:
+                        false b"Duplicate Dc 1983 in Dc 1980..1981"
+                        /zeroR /pos
+                    }.
+            immu tup: b b dc u64 }/pk nextDcmmTokenAt /bs /afterTk.
+            if or not field /pk u32:0 } field /pk u32:1
+                return
+                    tupNew:
+                        false b"Truncated Dc 1983 checkpoint ordinal"
+                        /zeroR /pos
+                    }.
+            set /hasOrd true.
+            if eq field /pk u32:2 } /dcOptionalAbsent
+                set /ordPres false.
+                set /p field /pk u32:3.
+            else
+                immu tup: b u64 u64 }/orR
+                    readDcmmNaturalU64At /bs /afterTk.
+                if not field /orR u32:0
+                    return
+                        tupNew:
+                            false b"Malformed Dc 1983 ordinal" /zeroR
+                            /pos
+                        }.
+                set /ordPres true.
+                set /ordVal field /orR u32:1.
+                set /p field /orR u32:2.
+        elif eq /tk /dcHostCapabilityResponseDocument
+            immu tup: b l/u8 u64 }/uq unquoteDcmmStringAt /bs /afterTk.
+            if not field /uq u32:0
+                return
+                    tupNew:
+                        false b"Malformed Dc 1988 [string] payload"
+                        /zeroR /pos
+                    }.
+            immu tup: b l/u8 }/v3
+                convertDctfMixedPayloadToV3 field /uq u32:1 } true.
+            if not field /v3 u32:0
+                return
+                    tupNew:
+                        false b"Invalid DcMixed3 in Dc 1988" /zeroR
+                        /pos
+                    }.
+            set /primaryKind u8:0.
+            set /payBytes field /v3 u32:1.
+            set /actionCount wrapAdd /actionCount u64:1.
+            set /p field /uq u32:2.
+        elif eq /tk /dcHostComputeQuotaGrant
+            immu tup: b u64 u64 }/gr readDcmmNaturalU64At /bs /afterTk.
+            if not field /gr u32:0
+                return
+                    tupNew:
+                        false b"Malformed Dc 1951 quota grant" /zeroR
+                        /pos
+                    }.
+            set /primaryKind u8:1.
+            set /grantVal field /gr u32:1.
+            set /actionCount wrapAdd /actionCount u64:1.
+            set /p field /gr u32:2.
+        elif eq /tk /dcHostInterruptionTermination
+            immu tup: b b dc u64 }/dtR nextDcmmTokenAt /bs /afterTk.
+            if or not field /dtR u32:0 } field /dtR u32:1
+                return
+                    tupNew:
+                        false b"Truncated Dc 1952 decision" /zeroR /pos
+                    }.
+            if eq field /dtR u32:2 } /dcCapabilityDecisionDeny
+                set /decCode u8:1.
+            elif
+                eq
+                    field /dtR u32:2
+                    /dcCapabilityDecisionBreakOutResumeNext
+                set /decCode u8:2.
+            else
+                return
+                    tupNew:
+                        false b"Invalid Dc 1952 termination decision"
+                        /zeroR /pos
+                    }.
+            set /primaryKind u8:2.
+            set /actionCount wrapAdd /actionCount u64:1.
+            set /p field /dtR u32:3.
+        elif eq /tk /dcHostAsynchronousPushEvent
+            immu tup: b l/u8 u64 }/uq unquoteDcmmStringAt /bs /afterTk.
+            if not field /uq u32:0
+                return
+                    tupNew:
+                        false b"Malformed Dc 1984 [string] payload"
+                        /zeroR /pos
+                    }.
+            immu tup: b l/u8 }/v3
+                convertDctfMixedPayloadToV3 field /uq u32:1 } true.
+            if not field /v3 u32:0
+                return
+                    tupNew:
+                        false b"Invalid DcMixed3 in Dc 1984" /zeroR
+                        /pos
+                    }.
+            set /primaryKind u8:4.
+            set /payBytes field /v3 u32:1.
+            set /actionCount wrapAdd /actionCount u64:1.
+            set /p field /uq u32:2.
+        elif
+            or
+                eq /tk /dcCapabilityDecisionAllow
+                or
+                    eq /tk /dcCapabilityDecisionDeny
+                    eq /tk /dcCapabilityDecisionBreakOutResumeNext
+            if eq /tk /dcCapabilityDecisionAllow
+                set /decCode u8:0.
+            elif eq /tk /dcCapabilityDecisionDeny
+                set /decCode u8:1.
+            else
+                set /decCode u8:2.
+            set /primaryKind u8:3.
+            set /actionCount wrapAdd /actionCount u64:1.
+            set /p /afterTk.
+        elif eq /tk /dcBeginRecordedSessionObservation
+            immu tup: b l/u8 u64 }/ob
+                scanDcmmObservationSliceAt /bs /p.
+            if not field /ob u32:0
+                return
+                    tupNew:
+                        false b"Malformed Dc 1985..1986 observation"
+                        /zeroR /pos
+                    }.
+            bufPush /obsBuf field /ob u32:1.
+            set /p field /ob u32:2.
+        else
+            return
+                tupNew:
+                    false
+                    b"Unrecognized critical clause in Dc 1980..1981"
+                    /zeroR /pos
+                }.
+    if or not /closed } gt /actionCount u64:1
+        return
+            tupNew:
+                false
+                b"Invalid or conflicting clauses in Dc 1980..1981"
+                /zeroR /pos
+            }.
+    if
+        and
+            or eq /primaryKind u8:3 } eq /primaryKind u8:4
+            not /hasSteps
+        return
+            tupNew:
+                false
+                b"Missing Dc 1982 step count in Dc 1980..1981"
+                /zeroR /pos
+            }.
+    immu u64/numOut
+        if eq /primaryKind u8:1
+            /grantVal.
+        else
+            /steps.
+    immu b/emitOrd
+        if eq /primaryKind u8:4 } true /hasOrd.
+    tupNew:
+        true b""
+        structNew replayHostResp:
+            kindTag: /primaryKind
+            payloadBytes: /payBytes
+            numVal: /numOut
+            decisionCode: /decCode
+            hasStepCount: /hasSteps
+            hasOpOrdinal: /emitOrd
+            opOrdinalPresent: /ordPres
+            opOrdinal: /ordVal
+            observationSlices: bufFreeze /obsBuf
+        }
+        /p
+    }.
+
+: Parses a legacy (`v1`–`v3`) `Dc 1946` pin operand (`Dc 316`,
+: `Dc 1965..1966`, or bare `Dc 641 l<pin>`) at `pos` in `bs` ->
+: `(ok, errTokens, hasSys, sysId, hasGlob, globId, nextPos)`.
+v/tup: b l/dc b u128 b u128 u64 }/parseLegacyKernelPinDcmmAt l/u8/bs
+        u64/pos
+    immu tup: b b dc u64 }/pk nextDcmmTokenAt /bs /pos.
+    if or not field /pk u32:0 } field /pk u32:1
+        return
+            tupNew:
+                false
+                errRecord b"Truncated Dc 1946 execution kernel pin"
+                false u128:0 false u128:0 /pos
+            }.
+    immu dc/tk field /pk u32:2.
+    immu u64/afterTk field /pk u32:3.
+    if eq /tk /dcOptionalAbsent
+        return
+            tupNew:
+                true l/dc: } false u128:0 false u128:0 /afterTk
+            }.
+    if eq /tk /dcBeginPinDescription
+        return parsePinDescriptionV4DcmmAt /bs /pos.
+    if ne /tk /dcGlobalGraphSystemBlockMostRecentNodeId
+        return
+            tupNew:
+                false
+                errRecord b"Invalid Dc 1946 execution kernel pin"
+                false u128:0 false u128:0 /pos
+            }.
+    immu tup: b b dc u64 }/idR nextDcmmTokenAt /bs /afterTk.
+    if or not field /idR u32:0 } field /idR u32:1
+        return
+            tupNew:
+                false errRecord b"Missing Dc 641 pin operand"
+                false u128:0 false u128:0 /pos
+            }.
+    let dc/nodeDc field /idR u32:2.
+    let u64/nextP field /idR u32:3.
+    if eq /nodeDc /dcEscape
+        if ge /nextP len /bs
+            return
+                tupNew:
+                    false errRecord b"Truncated escape in Dc 641 pin"
+                    false u128:0 false u128:0 /pos
+                }.
+        immu tup: b dc u64 }/es decodeDctfOne /bs /nextP.
+        if not field /es u32:0
+            return
+                tupNew:
+                    false errRecord b"Invalid escape in Dc 641 pin"
+                    false u128:0 false u128:0 /pos
+                }.
+        set /nodeDc field /es u32:1.
+        set /nextP field /es u32:2.
+    elif
+        or
+            eq /nodeDc /dcStartEncapsulationBinary
+            or
+                eq /nodeDc /dcEvaluateValueAsAtom
+                eq /nodeDc /dcQuoteFollowingDcAsAtom
+        return
+            tupNew:
+                false errRecord b"Non-atomic Dc 641 pin operand"
+                false u128:0 false u128:0 /pos
+            }.
+    immu u128/sysId u128FromDc /nodeDc.
+    if not isSysRegionId /sysId
+        return
+            tupNew:
+                false errRecord b"Dc 641 pin outside System region"
+                false u128:0 false u128:0 /pos
+            }.
+    tupNew: true l/dc: } true /sysId false u128:0 /nextP }.
+
+: Decodes a `Dc 1943`..`Dc 1944` `WasmReplayLog` from native `DcMixed3`
+: bytes `bs` (supporting schema v4 open containers + `[string]`
+: payloads as well as legacy schema v1 `.dcmm`, v2 `DcMixed2`, and v3
+: `DcMixed3` `[data]` payloads).
+pub v/replayLogParseRes/parseWasmReplayLogDcmm l/u8/bs
+    immu tup: b b dc u64 }/openR nextDcmmTokenAt /bs u64:0.
     if
         or
-            ge /p /n
-            ne dcAtOr /tokens /p dc:0 } /dcBeginDocumentReplaySession
+            not field /openR u32:0
+            or
+                field /openR u32:1
+                ne field /openR u32:2 } /dcBeginDocumentReplaySession
         return
             replayLogParseRes:err
                 errRecord b"Expected opening Dc 1943 in replay log".
-    set /p skipAllComments /tokens wrapAdd /p u64:1.
-    if ne dcAtOr /tokens /p dc:0 } /dcExecutionReplaySchemaVersion
+    immu tup: b b dc u64 }/verTag
+        nextDcmmTokenAt /bs field /openR u32:3.
+    if
+        or
+            not field /verTag u32:0
+            or
+                field /verTag u32:1
+                ne field /verTag u32:2 } /dcExecutionReplaySchemaVersion
         return
             replayLogParseRes:err
                 errRecord b"Expected Dc 1945 schema version".
     immu tup: b u64 u64 }/vr
-        readNaturalU64At /tokens wrapAdd /p u64:1.
+        readDcmmNaturalU64At /bs field /verTag u32:3.
     if
         or
             not field /vr u32:0
-            or lt field /vr u32:1 } u64:1 } gt field /vr u32:1 } u64:3
+            or lt field /vr u32:1 } u64:1 } gt field /vr u32:1 } u64:4
         return
             replayLogParseRes:err
                 errRecord
                     b"Unsupported Dc 1945 replay schema version".
-    immu u32/schemaVer
-        match conv u32: field /vr u32:1
-            case ok u32/v: /v.
-            case err error/_e: u32:0.
-    set /p skipAllComments /tokens field /vr u32:2.
-    if ne dcAtOr /tokens /p dc:0 } /dcExecutionKernelPin
-        return
-            replayLogParseRes:err
-                errRecord b"Expected Dc 1946 execution kernel pin".
-    set /p skipAllComments /tokens wrapAdd /p u64:1.
-    let b/hasPin false.
-    let u128/pinId u128:0.
-    if eq dcAtOr /tokens /p dc:0 } /dcOptionalAbsent
-        set /p wrapAdd /p u64:1.
-    else
-        match parsePinDescriptionAt /tokens /p
-            case some u128Step/ps:
-                set /hasPin true.
-                set /pinId field /ps val:.
-                set /p field /ps nextPos:.
-            case err l/dc/eToks: return replayLogParseRes:err /eToks.
-            case none:
+    : Reason for fallback: validated schema version is in 1..=4.
+    immu u32/schemaVer unwrapOr conv u32: field /vr u32:1 } u32:0.
+    let u64/p field /vr u32:2.
+    if lt /schemaVer u32:4
+        immu tup: b b dc u64 }/pinTag nextDcmmTokenAt /bs /p.
+        if
+            or
+                not field /pinTag u32:0
+                or
+                    field /pinTag u32:1
+                    ne field /pinTag u32:2 } /dcExecutionKernelPin
+            return
+                replayLogParseRes:err
+                    errRecord b"Expected Dc 1946 execution kernel pin".
+        immu tup: b l/dc b u128 b u128 u64 }/pr
+            parseLegacyKernelPinDcmmAt /bs field /pinTag u32:3.
+        if not field /pr u32:0
+            return replayLogParseRes:err field /pr u32:1.
+        set /p field /pr u32:6.
+        immu tup: b b dc u64 }/cfgTag nextDcmmTokenAt /bs /p.
+        if
+            or
+                not field /cfgTag u32:0
+                or
+                    field /cfgTag u32:1
+                    ne
+                        field /cfgTag u32:2
+                        /dcEffectiveResourceLimitsConfig
+            return
+                replayLogParseRes:err
+                    errRecord
+                        b"Expected Dc 1947 resource limits config".
+        immu tup: b l/u8 u64 }/cfgR
+            readDcmmDataFrameAt /bs field /cfgTag u32:3.
+        if not field /cfgR u32:0
+            return
+                replayLogParseRes:err
+                    errRecord
+                        b"Malformed Dc 1947 binary limits payload".
+        immu tup: b l/u8 }/cfgVal
+            validateCanonicalLimitsBytes field /cfgR u32:1.
+        if
+            or
+                not field /cfgVal u32:0
+                ne len field /cfgR u32:1 } } u64:76
+            return
+                replayLogParseRes:err
+                    errRecord
+                        b"Invalid 76-byte Dc 1947 limits snapshot".
+        set /p field /cfgR u32:2.
+        immu tup: b b dc u64 }/inTag nextDcmmTokenAt /bs /p.
+        if
+            or
+                not field /inTag u32:0
+                or
+                    field /inTag u32:1
+                    ne field /inTag u32:2 } /dcExecutionSessionInitialInput
+            return
+                replayLogParseRes:err
+                    errRecord b"Expected Dc 1948 initial input".
+        immu tup: b l/u8 u64 }/inR
+            readDcmmDataFrameAt /bs field /inTag u32:3.
+        if not field /inR u32:0
+            return
+                replayLogParseRes:err
+                    errRecord b"Malformed Dc 1948 binary input payload".
+        immu tup: b l/u8 }/normIn
+            normalizeReplayMailboxBytes /schemaVer field /inR u32:1.
+        if not field /normIn u32:0
+            return
+                replayLogParseRes:err
+                    errRecord b"Invalid Dc 1948 DcMM payload".
+        set /p field /inR u32:2.
+        let buf/replayHostResp/resps bufNew replayHostResp: u64:8.
+        while lt /p len /bs
+            immu tup: b b dc u64 }/nx nextDcmmTokenAt /bs /p.
+            if or not field /nx u32:0 } field /nx u32:1
                 return
                     replayLogParseRes:err
                         errRecord
-                            b"Invalid Dc 1946 execution kernel pin".
-    set /p skipAllComments /tokens /p.
-    if ne dcAtOr /tokens /p dc:0 } /dcEffectiveResourceLimitsConfig
+                            b"Expected closing Dc 1944 in replay log".
+            if
+                ne
+                    field /nx u32:2
+                    /dcRecordedHostInterruptionResponse
+                break.
+            immu tup: b l/u8 replayHostResp u64 }/rr
+                parseOneLegacyHostRespDcmm /bs
+                    field /nx u32:3
+                    /schemaVer.
+            if not field /rr u32:0
+                return
+                    replayLogParseRes:err errRecord field /rr u32:1.
+            bufPush /resps field /rr u32:2.
+            set /p field /rr u32:3.
+        immu tup: b b dc u64 }/clR nextDcmmTokenAt /bs /p.
+        if
+            or
+                not field /clR u32:0
+                or
+                    field /clR u32:1
+                    ne field /clR u32:2 } /dcEndDocumentReplaySession
+            return
+                replayLogParseRes:err
+                    errRecord b"Expected closing Dc 1944 in replay log".
+        immu tup: b u64 }/tail
+            skipDcmmCommentsAt /bs field /clR u32:3.
+        if or not field /tail u32:0 } ne field /tail u32:1 } len /bs
+            return
+                replayLogParseRes:err
+                    errRecord
+                        b"Unexpected trailing tokens after Dc 1944".
         return
-            replayLogParseRes:err
-                errRecord b"Expected Dc 1947 resource limits config".
-    immu tup: b l/u8 u64 }/cfgR
-        readDataFrameAt /tokens wrapAdd /p u64:1.
-    if not field /cfgR u32:0
-        return
-            replayLogParseRes:err
-                errRecord b"Malformed Dc 1947 binary limits payload".
-    immu tup: b l/u8 }/cfgVal
-        validateCanonicalLimitsBytes field /cfgR u32:1.
+            replayLogParseRes:ok
+                structNew parsedReplayLog:
+                    schemaVersion: /schemaVer
+                    hasKernelPin: field /pr u32:2
+                    kernelPinId: field /pr u32:3
+                    hasGlobalPin: field /pr u32:4
+                    globalPinId: field /pr u32:5
+                    effectiveConfigBytes: field /cfgVal u32:1
+                    initialInputBytes: field /normIn u32:1
+                    hostResponses: bufFreeze /resps
+                    observationSlices: l/l/u8: }
+                }.
+    let b/seenPin false.
+    let b/hasSysPin false.
+    let u128/sysPinId u128:0.
+    let b/hasGlobPin false.
+    let u128/globPinId u128:0.
+    let b/seenLimits false.
+    let l/u8/cfg76 b"".
+    let b/seenInput false.
+    let l/u8/inBytes b"".
+    let buf/replayHostResp/evBuf bufNew replayHostResp: u64:8.
+    let buf/l/u8/obsBuf bufNew l/u8: u64:2.
+    let b/closed false.
+    while lt /p len /bs
+        immu tup: b b dc u64 }/nx nextDcmmTokenAt /bs /p.
+        if or not field /nx u32:0 } field /nx u32:1
+            return
+                replayLogParseRes:err
+                    errRecord b"Unclosed Dc 1943..1944 v4 replay log".
+        immu dc/tk field /nx u32:2.
+        immu u64/afterTk field /nx u32:3.
+        if eq /tk /dcEndDocumentReplaySession
+            set /p /afterTk.
+            set /closed true.
+            break.
+        if eq /tk /dcExecutionKernelPin
+            if /seenPin
+                return
+                    replayLogParseRes:err
+                        errRecord b"Duplicate Dc 1946 in v4 replay log".
+            set /seenPin true.
+            immu tup: b b dc u64 }/pk nextDcmmTokenAt /bs /afterTk.
+            if or not field /pk u32:0 } field /pk u32:1
+                return
+                    replayLogParseRes:err
+                        errRecord b"Truncated Dc 1946 in v4 replay log".
+            if eq field /pk u32:2 } /dcOptionalAbsent
+                set /p field /pk u32:3.
+            else
+                immu tup: b l/dc b u128 b u128 u64 }/pr4
+                    parsePinDescriptionV4DcmmAt /bs /afterTk.
+                if not field /pr4 u32:0
+                    return replayLogParseRes:err field /pr4 u32:1.
+                set /hasSysPin field /pr4 u32:2.
+                set /sysPinId field /pr4 u32:3.
+                set /hasGlobPin field /pr4 u32:4.
+                set /globPinId field /pr4 u32:5.
+                set /p field /pr4 u32:6.
+        elif eq /tk /dcBeginResourceLimitsDescription
+            if /seenLimits
+                return
+                    replayLogParseRes:err
+                        errRecord
+                            b"Duplicate Dc 1968..1969 in v4 replay log".
+            set /seenLimits true.
+            immu tup: b l/dc l/u8 u64 }/lr
+                parseSemanticLimitsDcmmAt /bs /p.
+            if not field /lr u32:0
+                return replayLogParseRes:err field /lr u32:1.
+            set /cfg76 field /lr u32:2.
+            set /p field /lr u32:3.
+        elif eq /tk /dcExecutionSessionInitialInputDocument
+            if /seenInput
+                return
+                    replayLogParseRes:err
+                        errRecord b"Duplicate Dc 1987 in v4 replay log".
+            set /seenInput true.
+            immu tup: b l/u8 u64 }/uq unquoteDcmmStringAt /bs /afterTk.
+            if not field /uq u32:0
+                return
+                    replayLogParseRes:err
+                        errRecord
+                            b"Malformed Dc 1987 [string] input".
+            immu tup: b l/u8 }/v3In
+                convertDctfMixedPayloadToV3 field /uq u32:1 } true.
+            if not field /v3In u32:0
+                return
+                    replayLogParseRes:err
+                        errRecord
+                            b"Invalid DcMixed3 payload in Dc 1987".
+            set /inBytes field /v3In u32:1.
+            set /p field /uq u32:2.
+        elif eq /tk /dcBeginRecordedSessionEvent
+            immu tup: b l/u8 replayHostResp u64 }/evR
+                parseOneV4EventDcmmAt /bs /afterTk.
+            if not field /evR u32:0
+                return
+                    replayLogParseRes:err errRecord field /evR u32:1.
+            bufPush /evBuf field /evR u32:2.
+            set /p field /evR u32:3.
+        elif eq /tk /dcBeginRecordedSessionObservation
+            immu tup: b l/u8 u64 }/obR
+                scanDcmmObservationSliceAt /bs /p.
+            if not field /obR u32:0
+                return
+                    replayLogParseRes:err
+                        errRecord
+                            b"Malformed Dc 1985..1986 observation".
+            bufPush /obsBuf field /obR u32:1.
+            set /p field /obR u32:2.
+        else
+            return
+                replayLogParseRes:err
+                    errRecord
+                        b"Unrecognized critical clause in v4 replay log".
     if
         or
-            not field /cfgVal u32:0
-            ne len field /cfgR u32:1 } } u64:76
+            not /closed
+            or not /seenPin } or not /seenLimits } not /seenInput
         return
             replayLogParseRes:err
-                errRecord b"Invalid 76-byte Dc 1947 limits snapshot".
-    set /p skipAllComments /tokens field /cfgR u32:2.
-    if ne dcAtOr /tokens /p dc:0 } /dcExecutionSessionInitialInput
+                errRecord
+                    b"Missing required Dc 1946//1968//1987 in v4 log".
+    immu tup: b u64 }/tail4 skipDcmmCommentsAt /bs /p.
+    if or not field /tail4 u32:0 } ne field /tail4 u32:1 } len /bs
         return
             replayLogParseRes:err
-                errRecord b"Expected Dc 1948 initial input".
-    immu tup: b l/u8 u64 }/inR
-        readDataFrameAt /tokens wrapAdd /p u64:1.
-    if not field /inR u32:0
-        return
-            replayLogParseRes:err
-                errRecord b"Malformed Dc 1948 binary input payload".
-    immu tup: b l/u8 }/normIn
-        normalizeReplayMailboxBytes /schemaVer field /inR u32:1.
-    if not field /normIn u32:0
-        return
-            replayLogParseRes:err
-                errRecord b"Invalid Dc 1948 v1 DcMM header".
-    set /p skipAllComments /tokens field /inR u32:2.
-    let buf/replayHostResp/resps bufNew replayHostResp: u64:8.
-    while
-        and
-            lt /p /n
-            eq
-                dcAtOr /tokens /p dc:0
-                /dcRecordedHostInterruptionResponse
-        immu tup: b l/u8 replayHostResp u64 }/rr
-            parseOneHostResp /tokens wrapAdd /p u64:1 } /schemaVer.
-        if not field /rr u32:0
-            return replayLogParseRes:err errRecord field /rr u32:1.
-        bufPush /resps field /rr u32:2.
-        set /p skipAllComments /tokens field /rr u32:3.
-    if
-        or
-            ge /p /n
-            ne dcAtOr /tokens /p dc:0 } /dcEndDocumentReplaySession
-        return
-            replayLogParseRes:err
-                errRecord b"Expected closing Dc 1944 in replay log".
-    immu u64/endP skipAllComments /tokens wrapAdd /p u64:1.
-    if ne /endP /n
-        return
-            replayLogParseRes:err
-                errRecord b"Unexpected trailing tokens after Dc 1944".
+                errRecord
+                    b"Unexpected trailing tokens after Dc 1944".
     replayLogParseRes:ok
         structNew parsedReplayLog:
-            schemaVersion: /schemaVer
-            hasKernelPin: /hasPin
-            kernelPinId: /pinId
-            effectiveConfigBytes: field /cfgVal u32:1
-            initialInputBytes: field /normIn u32:1
-            hostResponses: bufFreeze /resps
+            schemaVersion: u32:4
+            hasKernelPin: /hasSysPin
+            kernelPinId: /sysPinId
+            hasGlobalPin: /hasGlobPin
+            globalPinId: /globPinId
+            effectiveConfigBytes: /cfg76
+            initialInputBytes: /inBytes
+            hostResponses: bufFreeze /evBuf
+            observationSlices: bufFreeze /obsBuf
         }.
 
-: Encodes `log` as a canonical schema v3 (`Dc 1945 = 3`) headerless
-: `DcMixed3` `Dc 1943`..`Dc 1944` token sequence.
+: Decodes a `Dc 1943`..`Dc 1944` `WasmReplayLog` token sequence
+: (supporting schema v4 as well as legacy schema v1–v3).
+: @dc l8590058691
+pub v/replayLogParseRes/parseWasmReplayLogTokens l/dc/tokens
+    parseWasmReplayLogDcmm encodeDcStream /tokens.
+
+: Encodes `log` as canonical schema v4 (`Dc 1945 = 4`) `DcMixed3`
+: bytes preserving embedded `0x80`/`0x82`/`0x83` binary frames at
+: `1.0x` size -> `(ok, dcmmBytes)`.
+pub v/tup: b l/u8 }/encodeWasmReplayLogV4Dcmm parsedReplayLog/log
+    let buf/u8/out bufNew u8: u64:256.
+    bufExtend
+        /out
+        encodeDcStream
+            concat
+                l/dc:
+                    /dcBeginDocumentReplaySession
+                    /dcExecutionReplaySchemaVersion
+                }
+                tokTypedU64 dcFormatId /fmtU32 } u64:4.
+    bufExtend /out encodeDctfOne /dcExecutionKernelPin.
+    if or field /log hasKernelPin: } field /log hasGlobalPin:
+        bufExtend
+            /out
+            encodePinDescriptionV4Dcmm
+                field /log hasKernelPin:
+                field /log kernelPinId:
+                field /log hasGlobalPin:
+                field /log globalPinId:.
+    else
+        bufExtend /out encodeDctfOne /dcOptionalAbsent.
+    bufExtend
+        /out
+        canonicalLimitsBytesToSemanticDcmm
+            field /log effectiveConfigBytes:.
+    bufExtend
+        /out
+        encodeDctfOne /dcExecutionSessionInitialInputDocument.
+    immu tup: b l/u8 }/qIn
+        quoteDcmmPayloadAsStringBytes field /log initialInputBytes:.
+    if not field /qIn u32:0 } } return tupNew: false b"" }.
+    bufExtend /out field /qIn u32:1.
+    foreach replayHostResp/r: field /log hostResponses:
+        bufExtend /out encodeDctfOne /dcBeginRecordedSessionEvent.
+        if field /r hasStepCount:
+            bufExtend
+                /out
+                encodeDcStream
+                    concat
+                        l/dc: /dcCompletedLogicalStepCount }
+                        tokTypedU64
+                            dcFormatId /fmtU64
+                            field /r numVal:.
+        if field /r hasOpOrdinal:
+            bufExtend /out encodeDctfOne /dcOperationCheckpointOrdinal.
+            if field /r opOrdinalPresent:
+                bufExtend
+                    /out
+                    encodeDcStream
+                        tokTypedU64
+                            dcFormatId /fmtU64
+                            field /r opOrdinal:.
+            else
+                bufExtend /out encodeDctfOne /dcOptionalAbsent.
+        immu u8/kt field /r kindTag:.
+        if eq /kt u8:0
+            bufExtend
+                /out
+                encodeDctfOne /dcHostCapabilityResponseDocument.
+            immu tup: b l/u8 }/qCap
+                quoteDcmmPayloadAsStringBytes field /r payloadBytes:.
+            if not field /qCap u32:0 } } return tupNew: false b"" }.
+            bufExtend /out field /qCap u32:1.
+        elif eq /kt u8:1
+            bufExtend
+                /out
+                encodeDcStream
+                    concat
+                        l/dc: /dcHostComputeQuotaGrant }
+                        tokTypedU64
+                            dcFormatId /fmtU64
+                            field /r numVal:.
+        elif eq /kt u8:2
+            bufExtend
+                /out
+                encodeDcStream
+                    l/dc:
+                        /dcHostInterruptionTermination
+                        if eq field /r decisionCode: } u8:1
+                            /dcCapabilityDecisionDeny.
+                        else
+                            /dcCapabilityDecisionBreakOutResumeNext.
+                    }.
+        elif eq /kt u8:3
+            immu u8/dcCode field /r decisionCode:.
+            bufExtend
+                /out
+                encodeDctfOne
+                    if eq /dcCode u8:0
+                        /dcCapabilityDecisionAllow.
+                    elif eq /dcCode u8:1
+                        /dcCapabilityDecisionDeny.
+                    else
+                        /dcCapabilityDecisionBreakOutResumeNext.
+        elif eq /kt u8:4
+            bufExtend
+                /out
+                encodeDctfOne /dcHostAsynchronousPushEvent.
+            immu tup: b l/u8 }/qPush
+                quoteDcmmPayloadAsStringBytes field /r payloadBytes:.
+            if not field /qPush u32:0 } } return tupNew: false b"" }.
+            bufExtend /out field /qPush u32:1.
+        foreach l/u8/obs: field /r observationSlices:
+            bufExtend /out /obs.
+        bufExtend /out encodeDctfOne /dcEndRecordedSessionEvent.
+    foreach l/u8/topObs: field /log observationSlices:
+        bufExtend /out /topObs.
+    bufExtend /out encodeDctfOne /dcEndDocumentReplaySession.
+    tupNew: true bufFreeze /out } }.
+
+: Encodes `log` as a legacy schema v3 (`Dc 1945 = 3`) `Dc 1943`..`1944`
+: token sequence (retained for legacy callers without push events).
 : @dc l8590058692
 pub v/l/dc/encodeWasmReplayLogV3Tokens parsedReplayLog/log
     let buf/dc/out bufNew dc: u64:128.
@@ -938,9 +1606,17 @@ pub v/l/dc/encodeWasmReplayLogV3Tokens parsedReplayLog/log
     bufPush /out /dcEndDocumentReplaySession.
     bufFreeze /out.
 
+: Encodes `log` as canonical schema v4 (`Dc 1945 = 4`) `l/dc` tokens.
+pub v/l/dc/encodeWasmReplayLogV4Tokens parsedReplayLog/log
+    immu tup: b l/u8 }/enc encodeWasmReplayLogV4Dcmm /log.
+    if not field /enc u32:0
+        return errRecord b"Failed encoding schema v4 replay log".
+    immu tup: b l/dc }/dec decodeDcmmToDcsTokens field /enc u32:1.
+    field /dec u32:1.
+
 : Truncates `log` to at most `maxHostResponses` recorded host
-: interruption responses for interactive diverging "time machine"
-: prefix replay.
+: interruption responses / push events for interactive diverging "time
+: machine" prefix replay.
 : @dc l8590058693
 pub v/parsedReplayLog/sliceReplayLogPrefix parsedReplayLog/log
         u64/maxHostResponses
@@ -953,10 +1629,25 @@ pub v/parsedReplayLog/sliceReplayLogPrefix parsedReplayLog/log
     with /log hostResponses: /pref.
 
 : Validates and normalizes a `WasmReplayLog` (`Dc 1943`..`Dc 1944`)
-: `dcs` document into canonical schema v3 tokens (or an error record).
+: `dcs` document into canonical schema v4 tokens (or an error record).
 : @dc l8590058694
 pub v/dcs/normalizeWasmReplayLogDcs dcs/doc
     match parseWasmReplayLogTokens dcsToList /doc
         case ok parsedReplayLog/log:
-            dcsFromList encodeWasmReplayLogV3Tokens /log.
+            dcsFromList encodeWasmReplayLogV4Tokens /log.
         case err l/dc/eToks: dcsFromList /eToks.
+
+: Validates and normalizes a `WasmReplayLog` (`Dc 1943`..`Dc 1944`)
+: native `DcMixed3` byte buffer into canonical schema v4 `DcMixed3`
+: bytes at `1.0x` binary payload size (or an encoded error record).
+pub v/l/u8/normalizeWasmReplayLogDcmm l/u8/input
+    match parseWasmReplayLogDcmm /input
+        case ok parsedReplayLog/log:
+            immu tup: b l/u8 }/enc encodeWasmReplayLogV4Dcmm /log.
+            if not field /enc u32:0
+                return
+                    encodeDcStream
+                        errRecord
+                            b"Failed encoding schema v4 replay DcMM".
+            field /enc u32:1.
+        case err l/dc/eToks: encodeDcStream /eToks.

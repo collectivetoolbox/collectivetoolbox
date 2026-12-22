@@ -17,19 +17,24 @@ You should have received a copy of the GNU Affero General Public License along
 with this program.  If not, see <https://www.gnu.org/licenses/>.
 */
 
-//! Minimal, output-free semantic Document Character (Dc) replay protocol
+//! Extensible semantic Document Character (Dc) replay protocol
 //! (`Dc 1943`..`Dc 1944`) for deterministic re-execution of WebAssembly
 //! document sessions.
 //!
-//! A [`WasmReplayLog`] records **strictly** what is required to re-execute a
-//! session from scratch: the replay schema version (`Dc 1945`), the active
-//! outermost execution kernel pin (`Dc 1946`), the canonical 76-byte
-//! [`DcWasmResourceLimits`] snapshot (`Dc 1947`), the initial `.dcmm` input
-//! (`Dc 1948`), and the chronologically ordered host responses to execution
-//! interruptions (`Dc 1949` wrapping `Dc 1950`..`Dc 1953`). Yielded frames,
-//! final outputs, guest capability request payloads, and VM trap observations
-//! are intentionally excluded so replay always genuinely re-executes the
-//! document rather than returning captured outputs.
+//! Schema v4 (`Dc 1945 = 4`) uses native `DcMM` (`DcMixed3`) end-to-end with
+//! zero binary sections for protocol/structural metadata:
+//! - Open pin descriptions (`Dc 1946` wrapping `Dc 1965`..`Dc 1966` or `Dc 316`),
+//! - Unified semantic resource-limits records (`Dc 1968`..`Dc 1969`),
+//! - Single-quoted `:~ [string]` initial input (`Dc 1987`), capability response
+//!   (`Dc 1988`), and asynchronous push event (`Dc 1984`) documents preserving
+//!   embedded `DcMM` binary sections at `1.0x` size,
+//! - Open timeline event containers (`Dc 1980`..`Dc 1981`) with step-boundary
+//!   (`Dc 1982`) and intra-step checkpoint (`Dc 1983`) push preemption, and
+//! - Ancillary observation containers (`Dc 1985`..`Dc 1986`) that round-trip
+//!   losslessly while being safely skipped by minimal replay engines.
+//!
+//! Existing schema v1–v3 `.dcmm` replay logs (`!`-deprecated `Dc 1947`..`Dc 1950`
+//! and `Dc 1953`) continue to parse and replay directly without migration.
 
 #[allow(
     unused_imports,
@@ -39,9 +44,10 @@ with this program.  If not, see <https://www.gnu.org/licenses/>.
 use crate::utilities::*;
 
 use ctb_formats_dcstring::converters::wasm::{
-    DcWasmExecutionBackend, DcWasmResourceLimits, DcWasmSession,
-    WASM_RESOURCE_ACCOUNTING_VERSION, WASM_V2_BYTECODE_ACCOUNTING_VERSION,
-    WasmOuterComputeQuotaExhausted, WasmResourceInterruption, WasmStepOutcome,
+    DcResourceLimitsRecord, DcWasmExecutionBackend, DcWasmResourceLimits,
+    DcWasmSession, WASM_RESOURCE_ACCOUNTING_VERSION,
+    WASM_V2_BYTECODE_ACCOUNTING_VERSION, WasmOuterComputeQuotaExhausted,
+    WasmPreemptCheckpointReached, WasmResourceInterruption, WasmStepOutcome,
 };
 use ctb_formats_dcstring::converters::wasm_capabilities::{
     WasmGraphResolutionBlocked, eval_pure_graph_capability_request_with_backend,
@@ -51,7 +57,9 @@ use ctb_formats_dcstring::global_graph_layout::{
 };
 use ctb_formats_dcstring::{
     BinaryPayload, DcChar, DcDocumentNavigator, DcMixed, DcMixedEncode, DcMstr,
-    DcMstring, DcProjectionPolicy, SharedValueContext, SyntaxRuleResolver,
+    DcMstring, DcOpaqueNode, DcOptionalNatural0, DcOptionalPinDescription,
+    DcPinDescription, DcProjectionPolicy, SharedValueContext,
+    SyntaxRuleResolver,
 };
 
 use super::{
@@ -59,28 +67,43 @@ use super::{
     WasmExecutionResult, WasmExecutionTrace, WasmTraceEvent,
 };
 
+mod replay_engine;
+mod wire;
+use wire::*;
+
 /// Current canonical Document Character schema version for [`WasmReplayLog`].
-///
-/// Schema v3 stores headerless `DcMixed3` linear-memory mailbox payload bytes
-/// (`:~ [data]`, omitting the 21-byte on-disk `DcMM\0 + UUID` file header)
-/// inside `Dc 1948` (`ExecutionSessionInitialInput`) and `Dc 1950`
-/// (`HostCapabilityResponse`).
-pub const WASM_REPLAY_LOG_SCHEMA_VERSION: u32 = 3;
+pub const WASM_REPLAY_LOG_SCHEMA_VERSION: u32 = 4;
+
+/// Legacy [`WasmReplayLog`] schema version (`3`) storing headerless `DcMixed3`
+/// mailbox payload bytes inside `!`-deprecated `Dc 1948` and `Dc 1950`.
+pub(crate) const LEGACY_V3_MAILBOX_REPLAY_LOG_SCHEMA_VERSION: u32 = 3;
 
 /// Legacy [`WasmReplayLog`] schema version (`2`) storing headerless `DcMixed2`
-/// mailbox payload bytes inside `Dc 1948` and `Dc 1950`.
-const LEGACY_V2_MAILBOX_REPLAY_LOG_SCHEMA_VERSION: u32 = 2;
+/// mailbox payload bytes inside `!`-deprecated `Dc 1948` and `Dc 1950`.
+pub(crate) const LEGACY_V2_MAILBOX_REPLAY_LOG_SCHEMA_VERSION: u32 = 2;
 
 /// Legacy [`WasmReplayLog`] schema version (`1`) whose `Dc 1948` and `Dc 1950`
 /// payloads included the 21-byte `DcMM\0 + UUID` file header.
-const LEGACY_DCMM_REPLAY_LOG_SCHEMA_VERSION: u32 = 1;
+pub(crate) const LEGACY_DCMM_REPLAY_LOG_SCHEMA_VERSION: u32 = 1;
 
-/// Ordered host response supplied when document execution interrupted back to
-/// the host.
+/// Ancillary non-input observation block (`Dc 1985`..`Dc 1986`) attached to a
+/// [`WasmReplayLog`] or individual [`WasmReplayHostResponse::AnnotatedEvent`].
+///
+/// Reserved strictly for non-input guest->host output captures (including copied
+/// zero-copy GUI frame buffers when full response recording is enabled) and
+/// debug/call traces. Preserved losslessly across projection and safely skipped
+/// during minimal replay.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct WasmReplayObservation {
+    /// Self-delimiting semantic clauses inside `Dc 1985`..`Dc 1986`.
+    pub items: Vec<DcOpaqueNode>,
+}
+
+/// Ordered host response or asynchronous push event recorded in a [`WasmReplayLog`].
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum WasmReplayHostResponse {
-    /// `.dcmm` response payload written to the guest mailbox to resume an
-    /// effectful (or policy-overridden) capability request (`Dc 1950`).
+    /// Guest capability response document (`Dc 1988` `:~ [string]` in v4+,
+    /// legacy `Dc 1950` `:~ [data]` in v1–v3).
     CapabilityResponse(DcMstring),
     /// Additional logical compute-quota units granted by the host to resume
     /// execution after a compute-quota exhaustion interruption (`Dc 1951`).
@@ -90,33 +113,77 @@ pub enum WasmReplayHostResponse {
     /// `PermissionDecision::BreakOutResumeNext`).
     InterruptionTermination(PermissionDecision),
     /// External/asynchronous host step-budget interruption delivered after
-    /// `after_logical_steps` completed steps (`Dc 1953`).
+    /// `after_logical_steps` completed steps (`Dc 1980` + `Dc 1982` +
+    /// `Dc 1954`..`Dc 1956` + `Dc 1981` in v4+, legacy `Dc 1953` in v1–v3).
     ExternalStepInterruption {
         /// Completed logical step count before the interruption occurred.
         after_logical_steps: u64,
         /// Host permission decision (`Allow`, `Deny`, or `BreakOutResumeNext`).
         decision: PermissionDecision,
     },
+    /// Asynchronous host push event delivered to the guest either at a step
+    /// boundary (`op_ordinal: None`, after `after_logical_steps` completed steps)
+    /// or at an intra-step metered checkpoint (`op_ordinal: Some(ord)` during
+    /// logical step `after_logical_steps`) (`Dc 1980` + `Dc 1982` + optional
+    /// `Dc 1983` + `Dc 1984` `:~ [string]` + `Dc 1981` in v4+).
+    PushEvent {
+        /// Completed logical step count before the push event occurred.
+        after_logical_steps: u64,
+        /// Optional 1-based metered operation checkpoint ordinal (`None` for
+        /// step-boundary delivery).
+        op_ordinal: Option<u64>,
+        /// Push event Dc document delivered to the guest mailbox.
+        payload: DcMstring,
+    },
+    /// Open `Dc 1980`..`Dc 1981` event carrying per-event ancillary
+    /// `Dc 1985`..`Dc 1986` observations and/or unrecognized critical event
+    /// clauses (`extra_critical_items`; replay fails closed when non-empty).
+    AnnotatedEvent {
+        /// Optional `Dc 1982` completed logical step count.
+        completed_logical_steps: Option<u64>,
+        /// Optional `Dc 1983` checkpoint ordinal (`Some(None)` when `Dc 316` was explicit).
+        op_ordinal: Option<Option<u64>>,
+        /// Optional primary host response or push event inside `Dc 1980`..`Dc 1981`.
+        action: Option<Box<WasmReplayHostResponse>>,
+        /// Per-event ancillary `Dc 1985`..`Dc 1986` observations (safely skipped on replay).
+        observations: Vec<WasmReplayObservation>,
+        /// Unrecognized critical event clauses (replay fails closed when non-empty).
+        extra_critical_items: Vec<DcOpaqueNode>,
+    },
 }
 
-/// Minimal, output-free replay description (`Dc 1943`..`Dc 1944`) recording
-/// strictly the initial inputs, outermost execution kernel pin, effective
-/// resource limits configuration, and ordered host interruption responses
-/// needed to deterministically re-execute a session from scratch.
+/// Extensible session replay description (`Dc 1943`..`Dc 1944`) recording the
+/// initial input document, outermost execution kernel pin description, semantic
+/// effective resource limits, ordered timeline events, and optional ancillary
+/// observations.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct WasmReplayLog {
-    /// Replay schema version ([`WASM_REPLAY_LOG_SCHEMA_VERSION`]).
+    /// Replay schema version ([`WASM_REPLAY_LOG_SCHEMA_VERSION`] = `4`; legacy
+    /// `1..=3` supported for reading and replaying existing `.dcmm` files).
     pub schema_version: u32,
     /// System-block most-recent node ID pin active for the outermost `Dc 1936`
     /// execution kernel layer (`Some(id)` -> `Dc 641 l<id>`, `None` -> `Dc 316`).
     pub kernel_pin_most_recent_node_id: Option<u128>,
+    /// Full open `Dc 1965`..`Dc 1966` pin description active for the outermost
+    /// execution kernel layer (`None` when unpinned `Dc 316`).
+    pub kernel_pin_description: Option<DcPinDescription>,
     /// Canonical 76-byte [`DcWasmResourceLimits`] snapshot active at session
-    /// start.
+    /// start (retained for legacy `v1`–`v3` encoding and [`WasmExecutionTrace`] parity).
     pub effective_config_bytes: Vec<u8>,
-    /// Initial `.dcmm` input document supplied to the session at entry.
+    /// Semantic `Dc 1968`..`Dc 1969` resource-limits record active at session start.
+    pub effective_limits: DcResourceLimitsRecord,
+    /// Initial Dc document supplied to the session at entry (`Dc 1987` `:~ [string]`
+    /// in v4+, legacy `Dc 1948` `:~ [data]` in v1–v3).
     pub initial_input: DcMstring,
-    /// Chronologically ordered host responses to execution interruptions.
+    /// Chronologically ordered host responses and push events (`Dc 1980`..`Dc 1981`
+    /// in v4+, legacy `Dc 1949` in v1–v3).
     pub host_responses: Vec<WasmReplayHostResponse>,
+    /// Ancillary top-level `Dc 1985`..`Dc 1986` session observations (preserved
+    /// losslessly across projection and safely skipped during minimal replay).
+    pub observations: Vec<WasmReplayObservation>,
+    /// Unrecognized critical top-level clauses inside `Dc 1943`..`Dc 1944`
+    /// (preserved across projection; replay fails closed when non-empty).
+    pub extra_critical_items: Vec<DcOpaqueNode>,
 }
 
 /// Outcome of replaying a finite prefix of a [`WasmReplayLog`] via
@@ -126,7 +193,7 @@ pub struct WasmReplayLog {
 pub struct WasmPrefixReplayOutcome {
     /// Execution trace accumulated across the replayed prefix.
     pub trace: WasmExecutionTrace,
-    /// Number of recorded `Dc 1949` host responses consumed from the replay log.
+    /// Number of recorded host responses/push events consumed from the replay log.
     pub consumed_host_responses: usize,
     /// Number of logical steps (`YieldFrame` / `CapabilityInteraction`) completed.
     pub completed_logical_steps: usize,
@@ -141,14 +208,40 @@ pub struct WasmPrefixReplayOutcome {
 }
 
 impl WasmReplayLog {
+    /// Constructs a [`WasmReplayLog`] with synchronized pin description and
+    /// semantic resource-limits fields.
+    #[must_use]
+    pub fn new(
+        schema_version: u32,
+        kernel_pin_most_recent_node_id: Option<u128>,
+        limits: DcWasmResourceLimits,
+        initial_input: DcMstring,
+        host_responses: Vec<WasmReplayHostResponse>,
+    ) -> Self {
+        Self {
+            schema_version,
+            kernel_pin_most_recent_node_id,
+            kernel_pin_description: kernel_pin_most_recent_node_id
+                .map(DcPinDescription::from_system_node_id),
+            effective_config_bytes: limits.encode_canonical_config_bytes(),
+            effective_limits: DcResourceLimitsRecord::from(limits),
+            initial_input,
+            host_responses,
+            observations: Vec::new(),
+            extra_critical_items: Vec::new(),
+        }
+    }
+
     /// Returns a copy of this replay log truncated to at most `max_host_responses`
-    /// recorded host interruption responses.
+    /// recorded host responses / push events.
     #[must_use]
     pub fn slice_prefix(&self, max_host_responses: usize) -> Self {
         Self {
             schema_version: self.schema_version,
             kernel_pin_most_recent_node_id: self.kernel_pin_most_recent_node_id,
+            kernel_pin_description: self.kernel_pin_description.clone(),
             effective_config_bytes: self.effective_config_bytes.clone(),
+            effective_limits: self.effective_limits.clone(),
             initial_input: self.initial_input.clone(),
             host_responses: self
                 .host_responses
@@ -156,227 +249,168 @@ impl WasmReplayLog {
                 .take(max_host_responses)
                 .cloned()
                 .collect(),
-        }
-    }
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, DcMixed)]
-#[dc(begin = 1943, end = 1944)]
-struct WasmReplayLogDcV1 {
-    #[dc(1945)]
-    schema_version: u32,
-    #[dc(1946)]
-    kernel_pin: KernelPinDcV1,
-    #[dc(1947)]
-    effective_config_bytes: BinaryPayload,
-    #[dc(1948)]
-    initial_input_dcmm: BinaryPayload,
-    #[dc(1949)]
-    host_responses: Vec<HostInterruptionResponseDcV1>,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, DcMixed)]
-enum KernelPinDcV1 {
-    #[dc(641)]
-    SystemMostRecent(DcChar),
-    #[dc(316)]
-    Absent,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, DcMixed)]
-enum HostInterruptionResponseDcV1 {
-    #[dc(1950)]
-    CapabilityResponse(BinaryPayload),
-    #[dc(1951)]
-    ComputeQuotaGrant(u64),
-    #[dc(1952)]
-    InterruptionTermination(TerminationDecisionDcV1),
-    #[dc(1953)]
-    ExternalStepInterruption((u64, ReplayDecisionDcV1)),
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, DcMixed)]
-enum TerminationDecisionDcV1 {
-    #[dc(1955)]
-    Deny,
-    #[dc(1956)]
-    BreakOutResumeNext,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, DcMixed)]
-enum ReplayDecisionDcV1 {
-    #[dc(1954)]
-    Allow,
-    #[dc(1955)]
-    Deny,
-    #[dc(1956)]
-    BreakOutResumeNext,
-}
-
-impl TerminationDecisionDcV1 {
-    fn try_from_decision(decision: PermissionDecision) -> Result<Self> {
-        match decision {
-            PermissionDecision::Deny => Ok(Self::Deny),
-            PermissionDecision::BreakOutResumeNext => {
-                Ok(Self::BreakOutResumeNext)
-            }
-            other => bail!(
-                "HostInterruptionTermination (Dc 1952) requires Deny or BreakOutResumeNext, got {other:?}"
-            ),
+            observations: self.observations.clone(),
+            extra_critical_items: self.extra_critical_items.clone(),
         }
     }
 
-    const fn into_decision(self) -> PermissionDecision {
-        match self {
-            Self::Deny => PermissionDecision::Deny,
-            Self::BreakOutResumeNext => PermissionDecision::BreakOutResumeNext,
-        }
-    }
-}
-
-impl ReplayDecisionDcV1 {
-    fn try_from_decision(decision: PermissionDecision) -> Result<Self> {
-        match decision {
-            PermissionDecision::Allow => Ok(Self::Allow),
-            PermissionDecision::Deny => Ok(Self::Deny),
-            PermissionDecision::BreakOutResumeNext => {
-                Ok(Self::BreakOutResumeNext)
+    /// Resolves the effective [`DcPinDescription`], keeping direct field mutations
+    /// to `kernel_pin_most_recent_node_id` synchronized when no extra pin clauses exist.
+    #[must_use]
+    pub fn effective_pin_description(&self) -> Option<DcPinDescription> {
+        if let Some(ref desc) = self.kernel_pin_description {
+            if desc.global_graph_most_recent_node_id.is_none()
+                && desc.extra_clauses.is_empty()
+                && desc
+                    .system_block_most_recent_node_id
+                    .map(DcChar::to_u128)
+                    != self.kernel_pin_most_recent_node_id
+            {
+                return self
+                    .kernel_pin_most_recent_node_id
+                    .map(DcPinDescription::from_system_node_id);
             }
-            other => bail!(
-                "ExternalHostStepInterruption (Dc 1953) requires Allow, Deny, or BreakOutResumeNext, got {other:?}"
-            ),
+            return Some(desc.clone());
         }
-    }
-
-    const fn into_decision(self) -> PermissionDecision {
-        match self {
-            Self::Allow => PermissionDecision::Allow,
-            Self::Deny => PermissionDecision::Deny,
-            Self::BreakOutResumeNext => PermissionDecision::BreakOutResumeNext,
-        }
-    }
-}
-
-impl KernelPinDcV1 {
-    fn try_from_opt_pin(opt_pin: Option<u128>) -> Result<Self> {
-        match opt_pin {
-            None => Ok(Self::Absent),
-            Some(pin_id) => {
-                ensure!(
-                    (SYSTEM_REGION_START..=SYSTEM_REGION_END).contains(&pin_id),
-                    "ExecutionKernelPin (Dc 1946) System-block node ID {pin_id} is outside [{SYSTEM_REGION_START}, {SYSTEM_REGION_END}]"
-                );
-                Ok(Self::SystemMostRecent(DcChar::from_u128(pin_id)))
-            }
-        }
+        self.kernel_pin_most_recent_node_id
+            .map(DcPinDescription::from_system_node_id)
     }
 
-    fn into_opt_pin(self) -> Result<Option<u128>> {
-        match self {
-            Self::Absent => Ok(None),
-            Self::SystemMostRecent(dc) => {
-                let pin_id = dc.to_u128();
-                ensure!(
-                    (SYSTEM_REGION_START..=SYSTEM_REGION_END).contains(&pin_id),
-                    "Decoded ExecutionKernelPin (Dc 1946) System-block node ID {pin_id} is outside [{SYSTEM_REGION_START}, {SYSTEM_REGION_END}]"
-                );
-                Ok(Some(pin_id))
-            }
-        }
-    }
-}
-
-impl HostInterruptionResponseDcV1 {
-    fn try_from_response(
-        resp: &WasmReplayHostResponse,
-        schema_version: u32,
-    ) -> Result<Self> {
-        match resp {
-            WasmReplayHostResponse::CapabilityResponse(payload) => {
-                let raw = if schema_version == WASM_REPLAY_LOG_SCHEMA_VERSION {
-                    payload.payload_bytes().to_vec()
-                } else if schema_version
-                    == LEGACY_V2_MAILBOX_REPLAY_LOG_SCHEMA_VERSION
-                {
-                    ctb_formats_dcstring::dc_mixed::dcmstring_to_dcmm2_payload(
-                        payload,
-                    )?
-                } else {
-                    payload.as_bytes().to_vec()
-                };
-                Ok(Self::CapabilityResponse(BinaryPayload(raw)))
-            }
-            WasmReplayHostResponse::ComputeQuotaGrant(units) => {
-                Ok(Self::ComputeQuotaGrant(*units))
-            }
-            WasmReplayHostResponse::InterruptionTermination(decision) => {
-                Ok(Self::InterruptionTermination(
-                    TerminationDecisionDcV1::try_from_decision(*decision)?,
-                ))
-            }
-            WasmReplayHostResponse::ExternalStepInterruption {
-                after_logical_steps,
-                decision,
-            } => Ok(Self::ExternalStepInterruption((
-                *after_logical_steps,
-                ReplayDecisionDcV1::try_from_decision(*decision)?,
-            ))),
-        }
-    }
-
-    fn into_response(
-        self,
-        schema_version: u32,
-    ) -> Result<WasmReplayHostResponse> {
-        match self {
-            Self::CapabilityResponse(payload) => {
-                let decoded = if schema_version
-                    == WASM_REPLAY_LOG_SCHEMA_VERSION
-                {
-                    DcMstring::from_payload_bytes(&payload.0).context(
-                        "Invalid headerless DcMixed3 mailbox bytes in HostCapabilityResponse (Dc 1950)",
-                    )?
-                } else if schema_version
-                    == LEGACY_V2_MAILBOX_REPLAY_LOG_SCHEMA_VERSION
-                {
-                    ctb_formats_dcstring::dc_mixed::dcmm2_payload_to_dcmstring(
-                        &payload.0,
-                    )
-                    .context(
-                        "Invalid headerless DcMixed2 mailbox bytes in HostCapabilityResponse (Dc 1950)",
-                    )?
-                } else {
-                    ctb_formats_dcstring::dcmm_to_dcmstring(&payload.0)
-                        .context(
-                            "Invalid .dcmm bytes in HostCapabilityResponse (Dc 1950)",
-                        )?
-                        .0
-                };
-                Ok(WasmReplayHostResponse::CapabilityResponse(decoded))
-            }
-            Self::ComputeQuotaGrant(units) => {
-                Ok(WasmReplayHostResponse::ComputeQuotaGrant(units))
-            }
-            Self::InterruptionTermination(term) => {
-                Ok(WasmReplayHostResponse::InterruptionTermination(
-                    term.into_decision(),
-                ))
-            }
-            Self::ExternalStepInterruption((after_logical_steps, decision)) => {
-                Ok(WasmReplayHostResponse::ExternalStepInterruption {
-                    after_logical_steps,
-                    decision: decision.into_decision(),
-                })
-            }
-        }
-    }
-}
-
-impl WasmReplayLog {
-    /// Extracts the minimal, output-free [`WasmReplayLog`] from a completed or
-    /// interrupted [`WasmExecutionTrace`].
+    /// Resolves the effective [`DcResourceLimitsRecord`], honoring direct mutations
+    /// to `effective_config_bytes` when `effective_limits` carries no `extra_limits`.
     ///
-    /// Pure `Dc 1939 "Minimal query of system graph"` and
+    /// # Errors
+    /// Returns an error if `effective_config_bytes` was mutated to a malformed byte slice.
+    pub fn effective_limits_record(&self) -> Result<DcResourceLimitsRecord> {
+        if self.effective_limits.extra_limits.is_empty()
+            && !self.effective_config_bytes.is_empty()
+        {
+            let from_bytes =
+                DcWasmResourceLimits::decode_canonical_config_bytes(
+                    &self.effective_config_bytes,
+                )
+                .context(
+                    "Invalid canonical DcWasmResourceLimits in WasmReplayLog.effective_config_bytes",
+                )?;
+            if let Ok(from_rec) =
+                self.effective_limits.try_into_enforced_limits()
+                && from_rec != from_bytes
+            {
+                return Ok(DcResourceLimitsRecord::from(from_bytes));
+            }
+        }
+        Ok(self.effective_limits.clone())
+    }
+
+    /// Validates all critical session, pin, resource-limit, and event clauses for
+    /// deterministic replay (failing closed on any unrecognized critical clause
+    /// while safely skipping `Dc 1985`..`Dc 1986` ancillary observations).
+    ///
+    /// # Errors
+    /// Returns an error if the schema version, pin description, resource limits,
+    /// or any critical session/event clause cannot be enforced by this runtime.
+    pub(crate) fn validate_enforceable_for_replay(
+        &self,
+        resolver: Option<&dyn SyntaxRuleResolver>,
+    ) -> Result<(
+        Option<u128>,
+        DcWasmResourceLimits,
+        Vec<(usize, WasmReplayHostResponse)>,
+    )> {
+        ensure!(
+            Self::is_supported_schema_version(self.schema_version),
+            "Unsupported WasmReplayLog schema_version {} (supported: {}, legacy {}, {}, or {})",
+            self.schema_version,
+            WASM_REPLAY_LOG_SCHEMA_VERSION,
+            LEGACY_V3_MAILBOX_REPLAY_LOG_SCHEMA_VERSION,
+            LEGACY_V2_MAILBOX_REPLAY_LOG_SCHEMA_VERSION,
+            LEGACY_DCMM_REPLAY_LOG_SCHEMA_VERSION
+        );
+        ensure!(
+            self.extra_critical_items.is_empty(),
+            "WasmReplayLog contains {} unrecognized critical top-level clause(s) inside Dc 1943..1944; failing closed",
+            self.extra_critical_items.len()
+        );
+
+        let opt_sys_pin =
+            if let Some(pin_desc) = self.effective_pin_description() {
+                pin_desc.validate_enforceable(
+                    resolver.and_then(SyntaxRuleResolver::seed_graph),
+                )?;
+                pin_desc
+                    .system_block_most_recent_node_id
+                    .map(DcChar::to_u128)
+            } else {
+                None
+            };
+
+        let recorded_limits = if self.schema_version
+            == WASM_REPLAY_LOG_SCHEMA_VERSION
+            || !self.effective_limits.extra_limits.is_empty()
+        {
+            self.effective_limits_record()?.try_into_enforced_limits()?
+        } else {
+            DcWasmResourceLimits::decode_canonical_config_bytes(
+                &self.effective_config_bytes,
+            )
+            .context("Invalid canonical DcWasmResourceLimits in WasmReplayLog")?
+        };
+        ensure!(
+            recorded_limits.accounting_version
+                == WASM_RESOURCE_ACCOUNTING_VERSION
+                || recorded_limits.accounting_version
+                    == WASM_V2_BYTECODE_ACCOUNTING_VERSION,
+            "Replay accounting_version mismatch: recorded {}, runtime {} (or legacy V2 {})",
+            recorded_limits.accounting_version,
+            WASM_RESOURCE_ACCOUNTING_VERSION,
+            WASM_V2_BYTECODE_ACCOUNTING_VERSION
+        );
+
+        let mut runnable_events = Vec::with_capacity(self.host_responses.len());
+        for (raw_idx, item) in self.host_responses.iter().enumerate() {
+            if let Some(unwrapped) = Self::unwrap_enforceable_event(item)? {
+                runnable_events.push((raw_idx, unwrapped));
+            }
+        }
+        Ok((opt_sys_pin, recorded_limits, runnable_events))
+    }
+
+    fn unwrap_enforceable_event(
+        resp: &WasmReplayHostResponse,
+    ) -> Result<Option<WasmReplayHostResponse>> {
+        match resp {
+            WasmReplayHostResponse::AnnotatedEvent {
+                action,
+                extra_critical_items,
+                observations: _,
+                ..
+            } => {
+                ensure!(
+                    extra_critical_items.is_empty(),
+                    "RecordedSessionEvent (Dc 1980..1981) contains {} unrecognized critical clause(s); failing closed",
+                    extra_critical_items.len()
+                );
+                match action {
+                    Some(inner) => Self::unwrap_enforceable_event(inner),
+                    None => Ok(None),
+                }
+            }
+            other => Ok(Some(other.clone())),
+        }
+    }
+
+    pub(crate) const fn is_supported_schema_version(ver: u32) -> bool {
+        ver == WASM_REPLAY_LOG_SCHEMA_VERSION
+            || ver == LEGACY_V3_MAILBOX_REPLAY_LOG_SCHEMA_VERSION
+            || ver == LEGACY_V2_MAILBOX_REPLAY_LOG_SCHEMA_VERSION
+            || ver == LEGACY_DCMM_REPLAY_LOG_SCHEMA_VERSION
+    }
+
+    /// Extracts the minimal, output-free [`WasmReplayLog`] (schema v4) from a
+    /// completed or interrupted [`WasmExecutionTrace`].
+    ///
+    /// Pure `Dc 1939 "Minimal query of system graph"`,
+    /// `Dc 1961 "Direct raw query of System block of global graph"`, and
     /// `Dc 1940 "Execute pure WASM program"` capability calls authorized with
     /// [`PermissionDecision::Allow`] are omitted from `host_responses` because
     /// replay evaluates them deterministically against the pinned System graph.
@@ -395,12 +429,13 @@ impl WasmReplayLog {
         let resolved_pin = kernel_pin_most_recent_node_id
             .or(trace.kernel_pin_most_recent_node_id);
         let _ = KernelPinDcV1::try_from_opt_pin(resolved_pin)?;
-        let _ = DcWasmResourceLimits::decode_canonical_config_bytes(
-            &trace.effective_config_bytes,
-        )
-        .context(
-            "WasmExecutionTrace.effective_config_bytes is not a valid canonical DcWasmResourceLimits snapshot",
-        )?;
+        let decoded_limits =
+            DcWasmResourceLimits::decode_canonical_config_bytes(
+                &trace.effective_config_bytes,
+            )
+            .context(
+                "WasmExecutionTrace.effective_config_bytes is not a valid canonical DcWasmResourceLimits snapshot",
+            )?;
 
         let mut host_responses = Vec::new();
         let mut saw_omitted_pure_graph_allow = false;
@@ -410,6 +445,19 @@ impl WasmReplayLog {
                 | WasmTraceEvent::Complete { .. }
                 | WasmTraceEvent::NonResourceTrap { .. }
                 | WasmTraceEvent::GraphResolutionBlocked { .. } => {}
+                WasmTraceEvent::PushEvent {
+                    after_logical_steps,
+                    op_ordinal,
+                    payload,
+                } => {
+                    let step_u64 = u64::try_from(*after_logical_steps)
+                        .context("Logical step count exceeds u64")?;
+                    host_responses.push(WasmReplayHostResponse::PushEvent {
+                        after_logical_steps: step_u64,
+                        op_ordinal: *op_ordinal,
+                        payload: payload.clone(),
+                    });
+                }
                 WasmTraceEvent::CapabilityInteraction {
                     privilege,
                     decision,
@@ -425,8 +473,6 @@ impl WasmReplayLog {
                     } else if *decision == PermissionDecision::Allow
                         && privilege.is_deterministic_graph_or_pure_wasm()
                     {
-                        // Evaluated deterministically against the pinned System
-                        // graph snapshot during replay.
                         saw_omitted_pure_graph_allow = true;
                     } else {
                         host_responses.push(
@@ -444,10 +490,6 @@ impl WasmReplayLog {
                     granted_units,
                 } => {
                     if *quota_layer == Some(QuotaLayer::OuterSupervisor) {
-                        // Outer-supervisor quota grants and terminations are
-                        // governed by the host's live outer policy during
-                        // replay, never serialized into inner `Dc 1951` or
-                        // `Dc 1952` replay entries.
                         continue;
                     }
                     if interruption.is_none() {
@@ -498,53 +540,118 @@ impl WasmReplayLog {
         Ok(Self {
             schema_version: WASM_REPLAY_LOG_SCHEMA_VERSION,
             kernel_pin_most_recent_node_id: resolved_pin,
+            kernel_pin_description: resolved_pin
+                .map(DcPinDescription::from_system_node_id),
             effective_config_bytes: trace.effective_config_bytes.clone(),
+            effective_limits: DcResourceLimitsRecord::from(decoded_limits),
             initial_input: initial_input.to_owned(),
             host_responses,
+            observations: Vec::new(),
+            extra_critical_items: Vec::new(),
         })
     }
 
     /// Serializes this [`WasmReplayLog`] into a canonical `Dc 1943`..`Dc 1944`
-    /// Document Character replay description.
+    /// Document Character replay description (`DcMM` `DcMixed3`).
     ///
     /// # Errors
     /// Returns an error if the schema version, pin ID, resource configuration,
     /// or any host response fails validation or encoding.
     pub fn to_dc_document(&self) -> Result<DcMstring> {
         ensure!(
-            self.schema_version == WASM_REPLAY_LOG_SCHEMA_VERSION
-                || self.schema_version
-                    == LEGACY_V2_MAILBOX_REPLAY_LOG_SCHEMA_VERSION
-                || self.schema_version == LEGACY_DCMM_REPLAY_LOG_SCHEMA_VERSION,
-            "Unsupported WasmReplayLog schema_version {} (supported: {}, legacy {}, or legacy {})",
+            Self::is_supported_schema_version(self.schema_version),
+            "Unsupported WasmReplayLog schema_version {} (supported: {}, legacy {}, {}, or {})",
             self.schema_version,
             WASM_REPLAY_LOG_SCHEMA_VERSION,
+            LEGACY_V3_MAILBOX_REPLAY_LOG_SCHEMA_VERSION,
             LEGACY_V2_MAILBOX_REPLAY_LOG_SCHEMA_VERSION,
             LEGACY_DCMM_REPLAY_LOG_SCHEMA_VERSION
         );
+
+        if self.schema_version == WASM_REPLAY_LOG_SCHEMA_VERSION {
+            let opt_pin_desc = self.effective_pin_description();
+            if let Some(ref desc) = opt_pin_desc
+                && let Some(pin_dc) = desc.system_block_most_recent_node_id
+            {
+                let pin_id = pin_dc.to_u128();
+                ensure!(
+                    (SYSTEM_REGION_START..=SYSTEM_REGION_END)
+                        .contains(&pin_id),
+                    "ExecutionKernelPin (Dc 1946) System-block node ID {pin_id} is outside [{SYSTEM_REGION_START}, {SYSTEM_REGION_END}]"
+                );
+            }
+            let limits_rec = self.effective_limits_record()?;
+            ensure!(
+                limits_rec.accounting_version
+                    == WASM_RESOURCE_ACCOUNTING_VERSION
+                    || limits_rec.accounting_version
+                        == WASM_V2_BYTECODE_ACCOUNTING_VERSION,
+                "Unsupported WASM resource accounting version {} in Dc 1968..1969",
+                limits_rec.accounting_version
+            );
+            let wire = WasmReplayLogDcV4 {
+                schema_version: self.schema_version,
+                kernel_pin: DcOptionalPinDescription(opt_pin_desc),
+                effective_limits: limits_rec,
+                initial_input: self.initial_input.clone(),
+                events: self
+                    .host_responses
+                    .iter()
+                    .map(RecordedSessionEventDcV4::try_from_response)
+                    .collect::<Result<Vec<_>>>()?,
+                observations: self
+                    .observations
+                    .iter()
+                    .cloned()
+                    .map(RecordedSessionObservationDcV4::from)
+                    .collect(),
+                extra_critical_items: self.extra_critical_items.clone(),
+            };
+            let mut out = DcMstring::new();
+            wire.encode_dc_mixed_to_with_context(
+                &mut out.writer(),
+                &SharedValueContext::default(),
+            )?;
+            return Ok(out);
+        }
+
+        ensure!(
+            self.observations.is_empty() && self.extra_critical_items.is_empty(),
+            "Session observations (Dc 1985..1986) and open top-level clauses require WasmReplayLog schema_version >= 4"
+        );
+        if let Some(ref desc) = self.effective_pin_description() {
+            ensure!(
+                desc.global_graph_most_recent_node_id.is_none()
+                    && desc.extra_clauses.is_empty(),
+                "Non-System-block DcPinDescription clauses require WasmReplayLog schema_version >= 4"
+            );
+        }
         let _ = DcWasmResourceLimits::decode_canonical_config_bytes(
             &self.effective_config_bytes,
         )
         .context(
             "EffectiveResourceLimitsConfig (Dc 1947) is not a valid 76-byte DcWasmResourceLimits snapshot",
         )?;
-        let initial_bytes =
-            if self.schema_version == WASM_REPLAY_LOG_SCHEMA_VERSION {
-                self.initial_input.payload_bytes().to_vec()
-            } else if self.schema_version
-                == LEGACY_V2_MAILBOX_REPLAY_LOG_SCHEMA_VERSION
-            {
-                ctb_formats_dcstring::dc_mixed::dcmstring_to_dcmm2_payload(
-                    &self.initial_input,
-                )?
-            } else {
-                self.initial_input.as_bytes().to_vec()
-            };
+        let initial_bytes = if self.schema_version
+            == LEGACY_V3_MAILBOX_REPLAY_LOG_SCHEMA_VERSION
+        {
+            self.initial_input.payload_bytes().to_vec()
+        } else if self.schema_version
+            == LEGACY_V2_MAILBOX_REPLAY_LOG_SCHEMA_VERSION
+        {
+            ctb_formats_dcstring::dc_mixed::dcmstring_to_dcmm2_payload(
+                &self.initial_input,
+            )?
+        } else {
+            self.initial_input.as_bytes().to_vec()
+        };
         let schema_ver = self.schema_version;
         let wire = WasmReplayLogDcV1 {
             schema_version: schema_ver,
             kernel_pin: KernelPinDcV1::try_from_opt_pin(
-                self.kernel_pin_most_recent_node_id,
+                self.effective_pin_description().and_then(|d| {
+                    d.system_block_most_recent_node_id.map(DcChar::to_u128)
+                }),
             )?,
             effective_config_bytes: BinaryPayload(
                 self.effective_config_bytes.clone(),
@@ -569,7 +676,8 @@ impl WasmReplayLog {
     }
 
     /// Deserializes a [`WasmReplayLog`] from a `Dc 1943`..`Dc 1944` Document
-    /// Character replay description under strict projection policy.
+    /// Character replay description under strict projection policy, supporting
+    /// both current schema v4 and untouched legacy schema v1–v3 `.dcmm` files.
     ///
     /// # Errors
     /// Returns an error if `doc` contains syntax/projection diagnostics, has an
@@ -580,44 +688,119 @@ impl WasmReplayLog {
         nav.validate_document_strict().context(
             "Strict syntax validation of WasmReplayLog document failed",
         )?;
-        let v1 = doc.decode::<WasmReplayLogDcV1>(&DcProjectionPolicy::strict())?;
+        let probe = doc
+            .decode::<WasmReplaySchemaVersionProbe>(
+                &DcProjectionPolicy::strict(),
+            )
+            .context(
+                "Failed reading ExecutionReplaySchemaVersion (Dc 1945) in WasmReplayLog",
+            )?;
         ensure!(
-            v1.schema_version == WASM_REPLAY_LOG_SCHEMA_VERSION
-                || v1.schema_version
-                    == LEGACY_V2_MAILBOX_REPLAY_LOG_SCHEMA_VERSION
-                || v1.schema_version == LEGACY_DCMM_REPLAY_LOG_SCHEMA_VERSION,
-            "Unsupported ExecutionReplaySchemaVersion (Dc 1945): got {}, runtime supports {} (and legacy {}, {})",
-            v1.schema_version,
+            Self::is_supported_schema_version(probe.schema_version),
+            "Unsupported ExecutionReplaySchemaVersion (Dc 1945): got {}, runtime supports {} (and legacy {}, {}, {})",
+            probe.schema_version,
             WASM_REPLAY_LOG_SCHEMA_VERSION,
+            LEGACY_V3_MAILBOX_REPLAY_LOG_SCHEMA_VERSION,
             LEGACY_V2_MAILBOX_REPLAY_LOG_SCHEMA_VERSION,
             LEGACY_DCMM_REPLAY_LOG_SCHEMA_VERSION
         );
-        let _ = DcWasmResourceLimits::decode_canonical_config_bytes(
-            &v1.effective_config_bytes.0,
-        )
-        .context(
-            "Decoded EffectiveResourceLimitsConfig (Dc 1947) is not a valid canonical DcWasmResourceLimits snapshot",
-        )?;
-        let kernel_pin_most_recent_node_id = v1.kernel_pin.into_opt_pin()?;
-        let schema_ver = v1.schema_version;
-        let initial_input = if schema_ver == WASM_REPLAY_LOG_SCHEMA_VERSION {
-            DcMstring::from_payload_bytes(&v1.initial_input_dcmm.0).context(
-                "Invalid headerless DcMixed3 mailbox bytes in ExecutionSessionInitialInput (Dc 1948)",
-            )?
-        } else if schema_ver == LEGACY_V2_MAILBOX_REPLAY_LOG_SCHEMA_VERSION {
-            ctb_formats_dcstring::dc_mixed::dcmm2_payload_to_dcmstring(
-                &v1.initial_input_dcmm.0,
+
+        if probe.schema_version == WASM_REPLAY_LOG_SCHEMA_VERSION {
+            let v4 =
+                doc.decode::<WasmReplayLogDcV4>(&DcProjectionPolicy::strict())?;
+            let kernel_pin_description = v4.kernel_pin.0;
+            if let Some(ref desc) = kernel_pin_description
+                && let Some(pin_dc) = desc.system_block_most_recent_node_id
+            {
+                let pin_id = pin_dc.to_u128();
+                ensure!(
+                    (SYSTEM_REGION_START..=SYSTEM_REGION_END)
+                        .contains(&pin_id),
+                    "Decoded ExecutionKernelPin (Dc 1946) System-block node ID {pin_id} is outside [{SYSTEM_REGION_START}, {SYSTEM_REGION_END}]"
+                );
+            }
+            let kernel_pin_most_recent_node_id = kernel_pin_description
+                .as_ref()
+                .and_then(|d| {
+                    d.system_block_most_recent_node_id.map(DcChar::to_u128)
+                });
+            ensure!(
+                v4.effective_limits.accounting_version
+                    == WASM_RESOURCE_ACCOUNTING_VERSION
+                    || v4.effective_limits.accounting_version
+                        == WASM_V2_BYTECODE_ACCOUNTING_VERSION,
+                "Unsupported WASM resource accounting version {} in decoded Dc 1968..1969",
+                v4.effective_limits.accounting_version
+            );
+            let effective_config_bytes = match v4
+                .effective_limits
+                .try_into_enforced_limits()
+            {
+                Ok(enforced) => enforced.encode_canonical_config_bytes(),
+                Err(_) if !v4.effective_limits.extra_limits.is_empty() => {
+                    let mut without_extra = v4.effective_limits.clone();
+                    without_extra.extra_limits.clear();
+                    without_extra
+                        .try_into_enforced_limits()?
+                        .encode_canonical_config_bytes()
+                }
+                Err(err) => return Err(err),
+            };
+            let host_responses = v4
+                .events
+                .into_iter()
+                .map(RecordedSessionEventDcV4::into_response)
+                .collect::<Result<Vec<_>>>()?;
+            let observations = v4
+                .observations
+                .into_iter()
+                .map(WasmReplayObservation::from)
+                .collect();
+            return Ok(Self {
+                schema_version: v4.schema_version,
+                kernel_pin_most_recent_node_id,
+                kernel_pin_description,
+                effective_config_bytes,
+                effective_limits: v4.effective_limits,
+                initial_input: v4.initial_input,
+                host_responses,
+                observations,
+                extra_critical_items: v4.extra_critical_items,
+            });
+        }
+
+        let v1 =
+            doc.decode::<WasmReplayLogDcV1>(&DcProjectionPolicy::strict())?;
+        let decoded_limits =
+            DcWasmResourceLimits::decode_canonical_config_bytes(
+                &v1.effective_config_bytes.0,
             )
             .context(
-                "Invalid headerless DcMixed2 mailbox bytes in ExecutionSessionInitialInput (Dc 1948)",
-            )?
-        } else {
-            ctb_formats_dcstring::dcmm_to_dcmstring(&v1.initial_input_dcmm.0)
-                .context(
-                    "Invalid .dcmm bytes in ExecutionSessionInitialInput (Dc 1948)",
+                "Decoded EffectiveResourceLimitsConfig (Dc 1947) is not a valid canonical DcWasmResourceLimits snapshot",
+            )?;
+        let (kernel_pin_most_recent_node_id, kernel_pin_description) =
+            v1.kernel_pin.into_opt_pin_and_desc()?;
+        let schema_ver = v1.schema_version;
+        let initial_input =
+            if schema_ver == LEGACY_V3_MAILBOX_REPLAY_LOG_SCHEMA_VERSION {
+                DcMstring::from_payload_bytes(&v1.initial_input_dcmm.0).context(
+                    "Invalid headerless DcMixed3 mailbox bytes in ExecutionSessionInitialInput (Dc 1948)",
                 )?
-                .0
-        };
+            } else if schema_ver == LEGACY_V2_MAILBOX_REPLAY_LOG_SCHEMA_VERSION
+            {
+                ctb_formats_dcstring::dc_mixed::dcmm2_payload_to_dcmstring(
+                    &v1.initial_input_dcmm.0,
+                )
+                .context(
+                    "Invalid headerless DcMixed2 mailbox bytes in ExecutionSessionInitialInput (Dc 1948)",
+                )?
+            } else {
+                ctb_formats_dcstring::dcmm_to_dcmstring(&v1.initial_input_dcmm.0)
+                    .context(
+                        "Invalid .dcmm bytes in ExecutionSessionInitialInput (Dc 1948)",
+                    )?
+                    .0
+            };
         let host_responses = v1
             .host_responses
             .into_iter()
@@ -627,9 +810,13 @@ impl WasmReplayLog {
         Ok(Self {
             schema_version: v1.schema_version,
             kernel_pin_most_recent_node_id,
+            kernel_pin_description,
             effective_config_bytes: v1.effective_config_bytes.0,
+            effective_limits: DcResourceLimitsRecord::from(decoded_limits),
             initial_input,
             host_responses,
+            observations: Vec::new(),
+            extra_critical_items: Vec::new(),
         })
     }
 }
@@ -654,8 +841,6 @@ fn infer_replayed_capability_decision(response: &DcMstr) -> PermissionDecision {
     }
 }
 
-mod replay_engine;
-
 #[cfg(test)]
 #[allow(
     clippy::panic,
@@ -668,3 +853,16 @@ mod replay_engine;
     reason = "Standard repository test boilerplate"
 )]
 mod schema_tests;
+
+#[cfg(test)]
+#[allow(
+    clippy::panic,
+    clippy::expect_used,
+    clippy::unwrap_used,
+    clippy::unwrap_in_result,
+    clippy::panic_in_result_fn,
+    clippy::indexing_slicing,
+    clippy::arithmetic_side_effects,
+    reason = "Standard repository test boilerplate"
+)]
+mod v4_tests;

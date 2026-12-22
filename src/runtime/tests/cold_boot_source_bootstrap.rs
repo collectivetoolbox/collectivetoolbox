@@ -407,15 +407,13 @@ fn test_dc_1936_stage0_stub_boots_kernel_entry_on_dc_document_and_replay_log()
         let mut sample_input = DcMstring::new();
         sample_input.push_char(DcChar::from_char('o'));
         sample_input.push_char(DcChar::from_char('k'));
-        let sample_log = WasmReplayLog {
-            schema_version: ctb_runtime::WASM_REPLAY_LOG_SCHEMA_VERSION,
-            kernel_pin_most_recent_node_id: Some(watermark),
-            effective_config_bytes: DcWasmResourceLimits::default()
-                .encode_canonical_config_bytes()
-                .to_vec(),
-            initial_input: sample_input,
-            host_responses: Vec::new(),
-        };
+        let sample_log = WasmReplayLog::new(
+            ctb_runtime::WASM_REPLAY_LOG_SCHEMA_VERSION,
+            Some(watermark),
+            DcWasmResourceLimits::default(),
+            sample_input,
+            Vec::new(),
+        );
         let log_doc = sample_log.to_dc_document()?;
         let mut log_session =
             DcWasmSession::from_wasm_bytes_with_limits_and_backend(
@@ -442,18 +440,21 @@ fn test_dc_1936_stage0_stub_boots_kernel_entry_on_dc_document_and_replay_log()
                 && log_out_chars.get(1).copied()
                     == Some(DcChar::from_short(1945))
                 && log_out_chars.get(4).copied()
-                    == Some(DcChar::from_short(130))
+                    == Some(DcChar::from_short(131))
+                && log_out_chars.contains(&DcChar::from_short(1965))
+                && log_out_chars.contains(&DcChar::from_short(1968))
+                && log_out_chars.contains(&DcChar::from_short(1987))
                 && log_out_chars.contains(&DcChar::from_u128(watermark))
                 && log_out_chars.last().copied()
                     == Some(DcChar::from_short(1944)),
-            "Unexpected normalized v3 WasmReplayLog tokens from Dc 1936 kernelEntryDcs: {:?}",
+            "Unexpected normalized v4 WasmReplayLog tokens from Dc 1936 kernelEntryDcmm: {:?}",
             log_out_chars.iter().take(24).collect::<Vec<_>>()
         );
         let roundtripped_log =
             WasmReplayLog::from_dc_document(&log_trace.result.output)?;
         ensure!(
             roundtripped_log == sample_log,
-            "Host WasmReplayLog v3 projection mismatch vs kernelEntryDcs output"
+            "Host WasmReplayLog v4 projection mismatch vs kernelEntryDcmm output"
         );
 
         // 3. Stage 0 `1936_dc_document_execution_kernel.wat` (`ForceTinyWasm`) must:
@@ -533,25 +534,25 @@ fn test_dc_1936_stage0_stub_boots_kernel_entry_on_dc_document_and_replay_log()
         bin_resp.push_char(dc::DC_HOST_FILESYSTEM_OPERATION);
         bin_resp.push_binary_with_metadata(&[1, 2, 3, 4, 5], &meta_dc_str)?;
 
-        let expected_v3_bin_log = WasmReplayLog {
-            schema_version: 3,
-            kernel_pin_most_recent_node_id: Some(watermark),
-            effective_config_bytes: DcWasmResourceLimits::default()
-                .encode_canonical_config_bytes()
-                .to_vec(),
-            initial_input: bin_in.clone(),
-            host_responses: vec![
-                ctb_runtime::WasmReplayHostResponse::CapabilityResponse(
-                    bin_resp.clone(),
-                ),
-            ],
-        };
+        let expected_v4_bin_log = WasmReplayLog::new(
+            ctb_runtime::WASM_REPLAY_LOG_SCHEMA_VERSION,
+            Some(watermark),
+            DcWasmResourceLimits::default(),
+            bin_in.clone(),
+            vec![ctb_runtime::WasmReplayHostResponse::CapabilityResponse(
+                bin_resp.clone(),
+            )],
+        );
 
-        let mut v2_bin_log = expected_v3_bin_log.clone();
+        let mut v3_bin_log = expected_v4_bin_log.clone();
+        v3_bin_log.schema_version = 3;
+        let v3_bin_doc = v3_bin_log.to_dc_document()?;
+
+        let mut v2_bin_log = expected_v4_bin_log.clone();
         v2_bin_log.schema_version = 2;
         let v2_bin_doc = v2_bin_log.to_dc_document()?;
 
-        let mut v1_base_log = expected_v3_bin_log.clone();
+        let mut v1_base_log = expected_v4_bin_log.clone();
         v1_base_log.schema_version = 1;
         let v1_v3uuid_doc = v1_base_log.to_dc_document()?;
 
@@ -605,6 +606,7 @@ fn test_dc_1936_stage0_stub_boots_kernel_entry_on_dc_document_and_replay_log()
             replace_v1_mailboxes(&v1_in_bytes, &v1_resp_bytes)?;
 
         for (label, legacy_doc) in [
+            ("v3 DcMixed3", &v3_bin_doc),
             ("v2 DcMixed2", &v2_bin_doc),
             ("v1 DcMixed3", &v1_v3uuid_doc),
             ("v1 DcMixed2", &v1_v2uuid_doc),
@@ -632,11 +634,11 @@ fn test_dc_1936_stage0_stub_boots_kernel_entry_on_dc_document_and_replay_log()
                 WasmReplayLog::from_dc_document(&norm_trace.result.output)
                     .with_context(|| {
                         format!(
-                            "Failed decoding kernelEntryDcs output for {label}"
+                            "Failed decoding kernelEntryDcmm output for {label}"
                         )
                     })?;
             ensure!(
-                decoded == expected_v3_bin_log,
+                decoded == expected_v4_bin_log,
                 "Normalized {label} replay log mismatch: got {decoded:?}"
             );
         }

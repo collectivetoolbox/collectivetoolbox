@@ -552,8 +552,8 @@ fn test_replay_log_rejects_unknown_schema_version_invalid_pin_and_trailing_respo
         "Unexpected error: {ver_err}"
     );
 
-    // 2. Non-System-block `Dc 641` pin rejected:
-    forged_wire.schema_version = WASM_REPLAY_LOG_SCHEMA_VERSION;
+    // 2. Non-System-block `Dc 641` pin rejected (both legacy v3 and v4):
+    forged_wire.schema_version = LEGACY_V3_MAILBOX_REPLAY_LOG_SCHEMA_VERSION;
     forged_wire.kernel_pin =
         KernelPinDcV1::SystemMostRecent(DcChar::from_u128(4_000_000));
     let mut bad_pin_doc = DcMstring::new();
@@ -562,6 +562,24 @@ fn test_replay_log_rejects_unknown_schema_version_invalid_pin_and_trailing_respo
         &SharedValueContext::default(),
     )?;
     assert!(WasmReplayLog::from_dc_document(&bad_pin_doc).is_err());
+
+    let forged_v4_bad_pin = WasmReplayLogDcV4 {
+        schema_version: WASM_REPLAY_LOG_SCHEMA_VERSION,
+        kernel_pin: DcOptionalPinDescription(Some(
+            DcPinDescription::from_system_node_id(4_000_000),
+        )),
+        effective_limits: log.effective_limits.clone(),
+        initial_input: fs_input.clone(),
+        events: Vec::new(),
+        observations: Vec::new(),
+        extra_critical_items: Vec::new(),
+    };
+    let mut bad_v4_pin_doc = DcMstring::new();
+    forged_v4_bad_pin.encode_dc_mixed_to_with_context(
+        &mut bad_v4_pin_doc.writer(),
+        &SharedValueContext::default(),
+    )?;
+    assert!(WasmReplayLog::from_dc_document(&bad_v4_pin_doc).is_err());
 
     // 3. Trailing unconsumed `host_responses` rejected during replay:
     let mut trailing_log = log;
@@ -848,7 +866,7 @@ fn test_time_machine_prefix_replay_and_interactive_live_divergence() -> Result<(
 #[crate::ctb_test]
 fn test_replay_log_v2_headerless_mailbox_and_v1_dcmm_backward_compat()
 -> Result<()> {
-    assert_eq!(WASM_REPLAY_LOG_SCHEMA_VERSION, 3);
+    assert_eq!(WASM_REPLAY_LOG_SCHEMA_VERSION, 4);
     let routine_doc = build_two_capability_streaming_routine()?;
     let mut initial_input = DcMstring::new();
     initial_input.push_char(dc::DC_HOST_FILESYSTEM_OPERATION);
@@ -871,27 +889,46 @@ fn test_replay_log_v2_headerless_mailbox_and_v1_dcmm_backward_compat()
         move |_priv, _dec, _req| Ok(resp_clone.clone()),
     )?;
 
-    let v3_log = WasmReplayLog::from_execution(
+    let v4_log = WasmReplayLog::from_execution(
         &initial_input,
         None,
         rec_ctx.compute_quota_grant,
         &live_trace,
     )?;
-    assert_eq!(v3_log.schema_version, 3);
-    assert_eq!(v3_log.host_responses.len(), 2);
+    assert_eq!(v4_log.schema_version, 4);
+    assert_eq!(v4_log.host_responses.len(), 2);
 
-    let mut v2_log = v3_log.clone();
+    let mut v3_log = v4_log.clone();
+    v3_log.schema_version = 3;
+
+    let mut v2_log = v4_log.clone();
     v2_log.schema_version = 2;
 
-    let mut v1_log = v3_log.clone();
+    let mut v1_log = v4_log.clone();
     v1_log.schema_version = 1;
 
+    let v4_doc = v4_log.to_dc_document()?;
     let v3_doc = v3_log.to_dc_document()?;
     let v2_doc = v2_log.to_dc_document()?;
     let v1_doc = v1_log.to_dc_document()?;
+    assert_strict_valid_replay_doc(&v4_doc)?;
     assert_strict_valid_replay_doc(&v3_doc)?;
     assert_strict_valid_replay_doc(&v2_doc)?;
     assert_strict_valid_replay_doc(&v1_doc)?;
+
+    // Schema v4 uses ZERO binary sections for pure semantic sessions!
+    assert!(
+        v4_doc.chunks().all(|c| matches!(
+            c,
+            ctb_formats_dcstring::DcMixedChunk::Text(_)
+        )),
+        "Schema v4 pure semantic replay log must contain zero DcMM binary sections"
+    );
+
+    // `--normalize all` must NOT rewrite `!`-deprecated Dc 1947..1950 in v1–v3 logs.
+    let (norm_v3, _) =
+        ctb_formats_dcstring::normalize_dcmstring_all(&v3_doc, false)?;
+    assert_eq!(WasmReplayLog::from_dc_document(&norm_v3)?, v3_log);
 
     // Schema v3 (and legacy v2) strip the 21-byte `DcMM\0 + UUID` header from `Dc 1948`
     // (`initial_input`) and both `Dc 1950` (`CapabilityResponse`) entries = 63 bytes saved!
@@ -904,9 +941,11 @@ fn test_replay_log_v2_headerless_mailbox_and_v1_dcmm_backward_compat()
         3 * ctb_formats_dcstring::DCMM_HEADER_LEN
     );
 
+    let decoded_v4 = WasmReplayLog::from_dc_document(&v4_doc)?;
     let decoded_v3 = WasmReplayLog::from_dc_document(&v3_doc)?;
     let decoded_v2 = WasmReplayLog::from_dc_document(&v2_doc)?;
     let decoded_v1 = WasmReplayLog::from_dc_document(&v1_doc)?;
+    assert_eq!(decoded_v4, v4_log);
     assert_eq!(decoded_v3, v3_log);
     assert_eq!(decoded_v2, v2_log);
     assert_eq!(decoded_v1, v1_log);
@@ -915,6 +954,9 @@ fn test_replay_log_v2_headerless_mailbox_and_v1_dcmm_backward_compat()
     let mut ambig = DcMstring::new();
     ambig.push_char(DcChar::from_short(203));
     ambig.push_char('\0');
+    let mut ambig_v4 = v4_log.clone();
+    ambig_v4.initial_input = ambig.clone();
+    assert!(ambig_v4.to_dc_document().is_ok());
     let mut ambig_v3 = v3_log.clone();
     ambig_v3.initial_input = ambig.clone();
     assert!(ambig_v3.to_dc_document().is_ok());
@@ -922,7 +964,7 @@ fn test_replay_log_v2_headerless_mailbox_and_v1_dcmm_backward_compat()
     ambig_v2.initial_input = ambig;
     assert!(ambig_v2.to_dc_document().is_err());
 
-    for log_variant in [&decoded_v3, &decoded_v2, &decoded_v1] {
+    for log_variant in [&decoded_v4, &decoded_v3, &decoded_v2, &decoded_v1] {
         let mut replay_session = DcWasmSession::from_dc_wasm(
             &routine_doc,
             &DcMstring::new(),
@@ -1340,8 +1382,10 @@ fn test_replay_pin_authority_narrows_head_resolver_and_rejects_contradictory_pin
     // 5. `replay_dc_document_from_log` rejects inline `Dc 641 l<pin_v2>` > `Dc 1946 l<pin_v1>`
     //    and inline `Dc 641 l<pin_v1>` vs. unpinned `Dc 1946 = None`.
     let mut doc_pinned_v2 = DcMstring::new();
+    doc_pinned_v2.push_char(dc::DC_BEGIN_PIN_DESCRIPTION);
     doc_pinned_v2.push_char(dc::DC_GLOBAL_GRAPH_SYSTEM_BLOCK_MOST_RECENT_NODE_ID);
     doc_pinned_v2.push_char(DcChar::from_u128(pin_v2));
+    doc_pinned_v2.push_char(dc::DC_END_PIN_DESCRIPTION);
     doc_pinned_v2.push_char(DcChar::from_char('x'));
     assert!(
         replay_ctx

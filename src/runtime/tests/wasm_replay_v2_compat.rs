@@ -611,13 +611,13 @@ fn test_v2_replay_on_substitute_backed_graph_session_downgrades_to_tinywasm()
         accounting_version: ctb_formats_dcstring::converters::wasm::WASM_V2_BYTECODE_ACCOUNTING_VERSION,
         ..DcWasmResourceLimits::default()
     };
-    let v2_log = WasmReplayLog {
-        schema_version: 2,
-        kernel_pin_most_recent_node_id: head_pin,
-        effective_config_bytes: v2_limits.encode_canonical_config_bytes(),
-        initial_input: DcMstring::new(),
-        host_responses: Vec::new(),
-    };
+    let v2_log = WasmReplayLog::new(
+        2,
+        head_pin,
+        v2_limits,
+        DcMstring::new(),
+        Vec::new(),
+    );
     let mut replay_ctx = ExecutionContext::new(false);
     let trace = replay_ctx.replay_wasm_session_from_log(
         &mut sub_session,

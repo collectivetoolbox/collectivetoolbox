@@ -256,14 +256,49 @@ impl ExecutionContext {
             );
         }
         let mut logical_step = 0usize;
+        let mut preempt_was_armed = false;
 
         loop {
-            if let Some(WasmTraceEvent::ResourceInterruption {
-                after_logical_steps,
-                interruption: None,
-                decision,
-                ..
-            }) = recorded_trace.events.get(event_idx)
+            if !session.is_paused_mid_step()
+                && let Some(WasmTraceEvent::PushEvent {
+                    after_logical_steps,
+                    op_ordinal: None,
+                    payload,
+                }) = recorded_trace.events.get(event_idx)
+                && *after_logical_steps == logical_step
+            {
+                let ev = WasmTraceEvent::PushEvent {
+                    after_logical_steps: logical_step,
+                    op_ordinal: None,
+                    payload: payload.clone(),
+                };
+                cumulative_trace_bytes = cumulative_trace_bytes
+                    .saturating_add(ev.estimated_trace_bytes());
+                events.push(ev);
+                event_idx = event_idx.saturating_add(1);
+                if let Err(err) = session.deliver_push_event(payload) {
+                    return record_replay_error(
+                        self,
+                        Some(session),
+                        err,
+                        logical_step,
+                        event_idx,
+                        frames,
+                        events,
+                        cumulative_trace_bytes,
+                        last_interrupted_op,
+                    );
+                }
+                continue;
+            }
+
+            if !session.is_paused_mid_step()
+                && let Some(WasmTraceEvent::ResourceInterruption {
+                    after_logical_steps,
+                    interruption: None,
+                    decision,
+                    ..
+                }) = recorded_trace.events.get(event_idx)
                 && *after_logical_steps == logical_step
             {
                 let ev = WasmTraceEvent::ResourceInterruption {
@@ -302,9 +337,90 @@ impl ExecutionContext {
                     )
                 })?;
 
+            if !session.is_paused_on_preempt() {
+                if let WasmTraceEvent::PushEvent {
+                    after_logical_steps,
+                    op_ordinal: Some(target_op),
+                    ..
+                } = expected_event
+                    && *after_logical_steps == logical_step
+                {
+                    session.set_preempt_target_op(Some(*target_op))?;
+                    preempt_was_armed = true;
+                } else if preempt_was_armed {
+                    session.set_preempt_target_op(None)?;
+                    preempt_was_armed = false;
+                }
+            }
+
             let step_outcome = match session.step() {
                 Ok(outcome) => outcome,
                 Err(err) => {
+                    if let Some(
+                        ctb_formats_dcstring::WasmPreemptCheckpointReached {
+                            op_ordinal,
+                            ..
+                        },
+                    ) = err
+                        .downcast_ref::<
+                            ctb_formats_dcstring::WasmPreemptCheckpointReached,
+                        >()
+                        .copied()
+                    {
+                        let WasmTraceEvent::PushEvent {
+                            after_logical_steps,
+                            op_ordinal: Some(exp_op),
+                            payload,
+                        } = expected_event
+                        else {
+                            bail!(
+                                "Replay hit preempt checkpoint op {op_ordinal} at logical step {logical_step}, expected {expected_event:?}"
+                            );
+                        };
+                        ensure!(
+                            *after_logical_steps == logical_step
+                                && *exp_op == op_ordinal,
+                            "Replay preempt PushEvent mismatch at step {logical_step}: expected ({after_logical_steps}, {exp_op}), got ({logical_step}, {op_ordinal})"
+                        );
+                        let ev = WasmTraceEvent::PushEvent {
+                            after_logical_steps: logical_step,
+                            op_ordinal: Some(op_ordinal),
+                            payload: payload.clone(),
+                        };
+                        cumulative_trace_bytes = cumulative_trace_bytes
+                            .saturating_add(ev.estimated_trace_bytes());
+                        events.push(ev);
+                        event_idx = event_idx.saturating_add(1);
+                        if let Err(push_err) =
+                            session.deliver_push_event(payload)
+                        {
+                            return record_replay_error(
+                                self,
+                                Some(session),
+                                push_err,
+                                logical_step,
+                                event_idx,
+                                frames,
+                                events,
+                                cumulative_trace_bytes,
+                                last_interrupted_op,
+                            );
+                        }
+                        if let Some(WasmTraceEvent::PushEvent {
+                            after_logical_steps: next_step,
+                            op_ordinal: Some(next_op),
+                            ..
+                        }) = recorded_trace.events.get(event_idx)
+                            && *next_step == logical_step
+                        {
+                            session.set_preempt_target_op(Some(*next_op))?;
+                            preempt_was_armed = true;
+                        } else {
+                            session.set_preempt_target_op(None)?;
+                            preempt_was_armed = false;
+                        }
+                        continue;
+                    }
                     if let Some(
                         WasmResourceInterruption::ComputeQuotaExhausted {
                             limit,

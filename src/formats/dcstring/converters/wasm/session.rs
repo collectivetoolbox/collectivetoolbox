@@ -122,6 +122,17 @@ impl DcWasmSession {
         self.last_preempted_op_ordinal
     }
 
+    /// Returns `true` if the session is currently suspended mid-step (on a
+    /// capability request, inner/outer compute quota exhaustion, or push
+    /// preemption checkpoint).
+    #[must_use]
+    pub const fn is_paused_mid_step(&self) -> bool {
+        self.paused_on_capability
+            || self.paused_on_compute_quota
+            || self.paused_on_outer_compute_quota
+            || self.paused_on_preempt
+    }
+
     /// Arms or clears a deterministic 1-based `op_ordinal` target at which execution
     /// pauses mid-step with [`WasmPreemptCheckpointReached`] before deducting that
     /// operation's compute cost.
@@ -141,11 +152,7 @@ impl DcWasmSession {
             }
         };
         self.armed_preempt_target_op = encoded;
-        if !self.paused_on_preempt
-            && !self.paused_on_compute_quota
-            && !self.paused_on_outer_compute_quota
-            && !self.paused_on_capability
-        {
+        if !self.paused_on_preempt {
             self.query_worker(|reply| WorkerCommand::ConfigurePreempt {
                 target_op: encoded,
                 async_flag: None,
