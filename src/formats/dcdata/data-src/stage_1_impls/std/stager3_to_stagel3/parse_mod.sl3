@@ -1018,13 +1018,16 @@ v/u64/readStageRTopDecl l/dcVal/tokens u64/cur u32/sid
                     set /hasPay true.
                     set /payTy field /ptr u32:0.
                     set /vcur field /ptr u32:1.
-                immu tup: l/u8 u64 }/vnr mustReadIdent /tokens /vcur.
+                immu tup: l/u8 tup: b dcVal } u64 }/vnr
+                    readMemberIdentAndDc /tokens /vcur.
                 bufPush /vars
                     structNew variantDecl:
                         field /vnr u32:0
-                        /hasPay /payTy
+                        /hasPay
+                        /payTy
+                        field /vnr u32:1
                     }.
-                set /vcur field /vnr u32:1.
+                set /vcur field /vnr u32:2.
         bufPush /enums
             structNew rawEnum:
                 field /pr u32:0

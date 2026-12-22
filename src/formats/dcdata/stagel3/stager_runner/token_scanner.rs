@@ -396,6 +396,7 @@ pub(crate) fn scan_token_dc_module(
     let mut cur = pos;
     let mut block_depth = 0usize;
     let mut in_dc_named_struct = false;
+    let mut in_dc_enum = false;
     while cur < end_limit {
         let tok = *stripped.get(cur).context("Cursor out of bounds")?;
         if tok == DC_BEGIN_LITERAL {
@@ -422,6 +423,50 @@ pub(crate) fn scan_token_dc_module(
             if tok == crate::dc::DC_END_NAMED_STRUCT_DECL {
                 in_dc_named_struct = false;
                 cur = cur.saturating_add(1);
+                continue;
+            }
+            if tok == crate::dc::DC_END_ENUM_DECL {
+                in_dc_enum = false;
+                cur = cur.saturating_add(1);
+                continue;
+            }
+            if tok == crate::dc::DC_ENUM_VARIANT_DECL {
+                let pay_pos = cur.saturating_add(1);
+                let after_ty =
+                    if stripped.get(pay_pos) == Some(&DC_OPTIONAL_ABSENT) {
+                        pay_pos.saturating_add(1)
+                    } else {
+                        skip_token_dc_type(
+                            &stripped,
+                            pay_pos,
+                            &mut referenced_dcs,
+                        )?
+                    };
+                if stripped.get(after_ty) == Some(&DC_BEGIN_IDENTIFIER) {
+                    if in_dc_enum {
+                        has_unassigned_decl = true;
+                        has_unassigned_type_decl = true;
+                    }
+                    cur = skip_escaped_frame(
+                        &stripped,
+                        after_ty,
+                        DC_END_IDENTIFIER,
+                    )?;
+                } else {
+                    let (v_dc_opt, mut after_v) =
+                        skip_atom_or_opt_dc(&stripped, after_ty)?;
+                    if let Some(vdc) = v_dc_opt {
+                        defined_dcs.insert(vdc);
+                    }
+                    if stripped.get(after_v) == Some(&DC_BEGIN_IDENTIFIER) {
+                        after_v = skip_escaped_frame(
+                            &stripped,
+                            after_v,
+                            DC_END_IDENTIFIER,
+                        )?;
+                    }
+                    cur = after_v;
+                }
                 continue;
             }
             if tok == crate::dc::DC_NAMED_STRUCT_FIELD_DECL {
@@ -468,6 +513,8 @@ pub(crate) fn scan_token_dc_module(
                     defined_dcs.insert(dc);
                     if tok == DC_BEGIN_NAMED_STRUCT_DECL {
                         in_dc_named_struct = true;
+                    } else if tok == DC_BEGIN_ENUM_DECL {
+                        in_dc_enum = true;
                     }
                 } else {
                     has_unassigned_decl = true;
@@ -476,6 +523,8 @@ pub(crate) fn scan_token_dc_module(
                     }
                     if tok == DC_BEGIN_NAMED_STRUCT_DECL {
                         in_dc_named_struct = false;
+                    } else if tok == DC_BEGIN_ENUM_DECL {
+                        in_dc_enum = false;
                     }
                 }
                 if tok == DC_BEGIN_ROUTINE_DECL {
@@ -547,12 +596,20 @@ pub(crate) fn scan_token_dc_module(
                 }
             }
             if stripped.get(next_p) != Some(&DC_BEGIN_ROUTINE) {
-                let (dc_opt, after_t) =
+                let (dc_opt, mut after_t) =
                     skip_ident_or_atom_dc(&stripped, next_p)?;
                 if let Some(dc) = dc_opt
                     && !is_enclosing_routine_token_dc(resolver, dc)
                 {
                     referenced_dcs.push(dc);
+                }
+                if tok == crate::dc::DC_ENUM_VARIANT_VALUE {
+                    let (v_dc_opt, after_v) =
+                        skip_ident_or_atom_dc(&stripped, after_t)?;
+                    if let Some(vdc) = v_dc_opt {
+                        referenced_dcs.push(vdc);
+                    }
+                    after_t = after_v;
                 }
                 cur = after_t;
                 continue;
@@ -561,8 +618,13 @@ pub(crate) fn scan_token_dc_module(
         if tok == crate::dc::DC_ERROR_TAG_VALUE
             || tok == crate::dc::DC_MATCH_CASE_ARM
         {
-            let (_, after_tag) =
+            let (tag_dc_opt, after_tag) =
                 skip_ident_or_atom_dc(&stripped, cur.saturating_add(1))?;
+            if let Some(tdc) = tag_dc_opt
+                && is_direct_symbol_dc_candidate(tdc)
+            {
+                referenced_dcs.push(tdc);
+            }
             cur = after_tag;
             continue;
         }

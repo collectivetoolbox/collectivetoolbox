@@ -661,6 +661,10 @@ v/result/option/l/dc/tryEncodeStageRExprTokens srExpr/expr u8/k
             result/option/l/dc:ok
                 option/l/dc:some joinTokenChunks bufFreeze /chunks.
     if eq /k /ekEnumVariant
+        immu l/dc/vSelToks
+            match field /expr optDc:
+                case some dc/vd: tokAtomDc /vd.
+                case none: encodeIdentTokens? field /expr strVal:.
         immu l/dc/payToks
             match get /args u64:0
                 case some srExpr/p: encodeSrExprTokens? /p.
@@ -672,7 +676,7 @@ v/result/option/l/dc/tryEncodeStageRExprTokens srExpr/expr u8/k
                         l/l/dc:
                             l/dc: /dcEnumVariantValue }
                             encodeSymTargetTokens? field /expr sym:
-                            encodeIdentTokens? field /expr strVal:
+                            /vSelToks
                             /payToks
                         }.
     if eq /k /ekOptionNone
@@ -1228,6 +1232,18 @@ v/result/l/dc/encodeTopDeclItemTokens srTopDecl/item
             bufPush /chunks encodeOptAtomDc field /e dcId:.
             bufPush /chunks encodeOptDeclIdentTokens? field /e name:.
             foreach srEnumVarDecl/vd: /vars
+                immu l/dc/vNameToks
+                    match field /vd dcId:
+                        case some dc/vdDc:
+                            if eq field /vd name: } ""
+                                tokAtomDc /vdDc.
+                            else
+                                concat
+                                    tokAtomDc /vdDc
+                                    encodeIdentTokens?
+                                        field /vd name:.
+                        case none:
+                            encodeIdentTokens? field /vd name:.
                 bufPush /chunks
                     joinTokenChunks
                         l/l/dc:
@@ -1235,7 +1251,7 @@ v/result/l/dc/encodeTopDeclItemTokens srTopDecl/item
                                 field /vd commentsBefore:
                             l/dc: /dcEnumVariantDecl }
                             encodeOptSrTypeTokens? field /vd payload:
-                            encodeIdentTokens? field /vd name:
+                            /vNameToks
                         }.
             bufPush /chunks l/dc: /dcEndEnumDecl }.
             result/l/dc:ok joinTokenChunks bufFreeze /chunks.

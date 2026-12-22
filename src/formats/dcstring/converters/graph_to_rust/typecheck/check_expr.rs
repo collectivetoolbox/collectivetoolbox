@@ -55,6 +55,31 @@ fn resolve_named_field_idx(
     }
 }
 
+fn resolve_enum_variant_idx(
+    edef: &CanonEnumDef,
+    target: &SymRef,
+) -> Result<usize> {
+    match target {
+        SymRef::Dc(vgid) => edef
+            .variants
+            .iter()
+            .position(|v| v.dc_id == Some(*vgid))
+            .with_context(|| {
+                format!(
+                    "Unknown variant Dc l{vgid} on enum '{}'",
+                    edef.name
+                )
+            }),
+        SymRef::Ident(vname) => edef
+            .variants
+            .iter()
+            .position(|v| !v.orig_name.is_empty() && v.orig_name == *vname)
+            .with_context(|| {
+                format!("Unknown variant '{vname}' on enum '{}'", edef.name)
+            }),
+    }
+}
+
 impl<'a> FnChecker<'a> {
     pub(super) fn alloc_local(&mut self, name: &str, ty: RType, is_mut: bool) -> LocalId {
         let id = LocalId(self.locals.len());
@@ -1193,16 +1218,7 @@ impl<'a> FnChecker<'a> {
                 let edef = self.env.enums.get(&egid).with_context(|| {
                     format!("Unknown enum {}", dc_gid_slug(egid))
                 })?;
-                let vidx = edef
-                    .variants
-                    .iter()
-                    .position(|v| v.orig_name == *variant)
-                    .with_context(|| {
-                        format!(
-                            "Unknown variant '{variant}' on enum '{}'",
-                            edef.name
-                        )
-                    })?;
+                let vidx = resolve_enum_variant_idx(edef, variant)?;
                 let vdef = edef
                     .variants
                     .get(vidx)
@@ -1217,16 +1233,15 @@ impl<'a> FnChecker<'a> {
                         }
                         ensure!(
                             rtype_compat(&tp.ty, &pty),
-                            "Enum variant '{variant}' payload {:?} != {pty:?}",
+                            "Enum variant {variant:?} payload {:?} != {pty:?}",
                             tp.ty
                         );
                         Some(Box::new(tp))
                     }
                     (None, None) => None,
                     _ => bail!(
-                        "Enum '{}::{}' payload presence mismatch",
-                        edef.name,
-                        variant
+                        "Enum '{}::{variant:?}' payload presence mismatch",
+                        edef.name
                     ),
                 };
                 Ok(TExpr {
@@ -1332,63 +1347,76 @@ impl<'a> FnChecker<'a> {
                 if t_scr.ty == RType::Never {
                     return Ok(t_scr);
                 }
-                let (domain, variants): (TMatchDomain, Vec<(String, Option<RType>)>) =
-                    match &t_scr.ty {
-                        RType::Option(inner) => (
-                            TMatchDomain::Option((**inner).clone()),
-                            vec![
-                                ("none".to_owned(), None),
-                                ("some".to_owned(), Some((**inner).clone())),
-                            ],
-                        ),
-                        RType::Result(ok_ty) => (
-                            TMatchDomain::Result((**ok_ty).clone()),
-                            vec![
+                let (domain, variants): (
+                    TMatchDomain,
+                    Vec<(String, Option<u128>, Option<RType>)>,
+                ) = match &t_scr.ty {
+                    RType::Option(inner) => (
+                        TMatchDomain::Option((**inner).clone()),
+                        vec![
+                            ("none".to_owned(), None, None),
+                            (
+                                "some".to_owned(),
+                                None,
+                                Some((**inner).clone()),
+                            ),
+                        ],
+                    ),
+                    RType::Result(ok_ty) => (
+                        TMatchDomain::Result((**ok_ty).clone()),
+                        vec![
+                            (
+                                "ok".to_owned(),
+                                None,
+                                if **ok_ty == RType::Void {
+                                    None
+                                } else {
+                                    Some((**ok_ty).clone())
+                                },
+                            ),
+                            ("err".to_owned(), None, Some(RType::Error)),
+                        ],
+                    ),
+                    RType::Error => (
+                        TMatchDomain::Error,
+                        [
+                            "overflow",
+                            "divisionByZero",
+                            "outOfBounds",
+                            "frozenBuffer",
+                            "invalidEncoding",
+                            "numberOutsideDcRange",
+                            "parseFailure",
+                            "unexpectedNone",
+                            "numberOutsideShortDcRange",
+                            "numberOutsideFormatRange",
+                            "numberOutsideUnicodeRange",
+                        ]
+                        .into_iter()
+                        .map(|s| (s.to_owned(), None, None))
+                        .collect(),
+                    ),
+                    RType::Enum(egid) => {
+                        let edef = self
+                            .env
+                            .enums
+                            .get(egid)
+                            .context("Unknown enum in match")?;
+                        let vs = edef
+                            .variants
+                            .iter()
+                            .map(|v| {
                                 (
-                                    "ok".to_owned(),
-                                    if **ok_ty == RType::Void {
-                                        None
-                                    } else {
-                                        Some((**ok_ty).clone())
-                                    },
-                                ),
-                                ("err".to_owned(), Some(RType::Error)),
-                            ],
-                        ),
-                        RType::Error => (
-                            TMatchDomain::Error,
-                            [
-                                "overflow",
-                                "divisionByZero",
-                                "outOfBounds",
-                                "frozenBuffer",
-                                "invalidEncoding",
-                                "numberOutsideDcRange",
-                                "parseFailure",
-                                "unexpectedNone",
-                                "numberOutsideShortDcRange",
-                                "numberOutsideFormatRange",
-                                "numberOutsideUnicodeRange",
-                            ]
-                            .into_iter()
-                            .map(|s| (s.to_owned(), None))
-                            .collect(),
-                        ),
-                        RType::Enum(egid) => {
-                            let edef = self
-                                .env
-                                .enums
-                                .get(egid)
-                                .context("Unknown enum in match")?;
-                            let vs = edef
-                                .variants
-                                .iter()
-                                .map(|v| (v.orig_name.clone(), v.payload.clone()))
-                                .collect();
-                            (TMatchDomain::Enum(*egid), vs)
-                        }
-                        other => bail!("Cannot match on type {other:?}"),
-                    };
+                                    v.orig_name.clone(),
+                                    v.dc_id,
+                                    v.payload.clone(),
+                                )
+                            })
+                            .collect();
+                        (TMatchDomain::Enum(*egid), vs)
+                    }
+                    other => bail!("Cannot match on type {other:?}"),
+                };
 
                 let mut out_ty: Option<RType> = None;
                 let mut unify = |aty: &RType| -> Result<()> {
@@ -1407,14 +1435,30 @@ impl<'a> FnChecker<'a> {
                 };
 
                 let mut t_arms = Vec::with_capacity(arms.len());
+                let mut seen_vidxs = BTreeSet::new();
                 for arm in arms {
-                    let vidx = variants
-                        .iter()
-                        .position(|(vn, _)| vn == &arm.variant)
-                        .with_context(|| {
-                            format!("Unknown match arm variant '{}'", arm.variant)
-                        })?;
-                    let (_, expected_pay) =
+                    let vidx = match &arm.variant {
+                        SymRef::Dc(vgid) => variants
+                            .iter()
+                            .position(|(_, vd, _)| *vd == Some(*vgid))
+                            .with_context(|| {
+                                format!("Unknown match arm variant Dc l{vgid}")
+                            })?,
+                        SymRef::Ident(vnm) => variants
+                            .iter()
+                            .position(|(vn, _, _)| {
+                                !vn.is_empty() && vn == vnm
+                            })
+                            .with_context(|| {
+                                format!("Unknown match arm variant '{vnm}'")
+                            })?,
+                    };
+                    ensure!(
+                        seen_vidxs.insert(vidx),
+                        "Duplicate match arm variant {:?}",
+                        arm.variant
+                    );
+                    let (_, _, expected_pay) =
                         variants.get(vidx).context("Variant index out of bounds")?;
                     let saved_vars_len = self.lexical_vars.len();
                     let bind_local = match (&arm.bind, expected_pay) {
@@ -1423,7 +1467,7 @@ impl<'a> FnChecker<'a> {
                                 self.env.canonicalize_type(braw, self.scope_id)?;
                             ensure!(
                                 &bty == pty,
-                                "Match arm '{}' bind type {bty:?} != {pty:?}",
+                                "Match arm {:?} bind type {bty:?} != {pty:?}",
                                 arm.variant
                             );
                             let lid = self.alloc_local(bname, bty, false);
@@ -1432,7 +1476,7 @@ impl<'a> FnChecker<'a> {
                         }
                         (None, None) => None,
                         _ => bail!(
-                            "Match arm '{}' payload binding mismatch",
+                            "Match arm {:?} payload binding mismatch",
                             arm.variant
                         ),
                     };

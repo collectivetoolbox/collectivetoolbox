@@ -31,10 +31,11 @@ use std/dctf:
     readIdentBytes tokIdent
 }.
 use std/dc:
-    dcBeginIdentifier dcBeginModule dcBeginNamedStructDecl
-    dcBeginRoutine dcBeginRoutineDecl dcBeginStagerModule
-    dcBeginUseImport dcBooleanTrue dcEm3ModulePath dcEndIdentifier
-    dcEndNamedStructDecl dcEndRoutineDecl dcEndUseImport
+    dcBeginEnumDecl dcBeginIdentifier dcBeginModule
+    dcBeginNamedStructDecl dcBeginRoutine dcBeginRoutineDecl
+    dcBeginStagerModule dcBeginUseImport dcBooleanTrue dcEm3ModulePath
+    dcEndEnumDecl dcEndIdentifier dcEndNamedStructDecl
+    dcEndRoutineDecl dcEndUseImport dcEnumVariantDecl
     dcEquivalentRepresentations dcHasA dcInContextOf
     dcNamedStructFieldDecl dcNamespaceDecl dcOptionalAbsent
     dcParamSlurpy dcProgrammaticIdentifier dcRoutineParam
@@ -147,18 +148,23 @@ v/tup: rawClient b l/l/u128Val l/dcVal }/queryStageLInternalSet
             u128SetInsert /setOut dcToU128Raw field /rec u32:2.
     tupNew: field /tr u32:0 } true /setOut l/dcVal: } }.
 
-: Rehydrates stripped `Dc 2226` (`NamedStructFieldDecl`) field
-: `[identifier]` tokens from `Dc 574` (`Programmatic identifier`)
-: metadata when loading a namespace for string `use` resolution.
+: Rehydrates stripped `Dc 2226` (`NamedStructFieldDecl`) or `Dc 2232`
+: (`EnumVariantDecl`) member `[identifier]` tokens from `Dc 574`
+: (`Programmatic identifier`) metadata when loading a namespace for
+: string `use` resolution.
 v/tup: rawClient b l/dcVal l/dcVal }/rehydrateStructFieldsIfStripped
         rawClient/cli l/dcVal/tokens
     immu dcVal/z dcNew u64:0 u64:0.
     immu u64/n len /tokens.
-    if
-        or
-            lt /n u64:4
-            ne dcAtOr /tokens u64:0 /z } /dcBeginNamedStructDecl
+    if lt /n u64:4
         return tupNew: /cli true /tokens l/dcVal: } }.
+    immu dcVal/head dcAtOr /tokens u64:0 /z.
+    immu b/isStruct eq /head /dcBeginNamedStructDecl.
+    immu b/isEnum eq /head /dcBeginEnumDecl.
+    if and not /isStruct } not /isEnum
+        return tupNew: /cli true /tokens l/dcVal: } }.
+    immu dcVal/itemHead
+        if /isStruct /dcNamedStructFieldDecl /dcEnumVariantDecl.
     immu tup: b b u128Val u64 }/oa readTokOptAtom /tokens u64:2.
     if not field /oa u32:0
         return tupNew: /cli true /tokens l/dcVal: } }.
@@ -186,13 +192,23 @@ v/tup: rawClient b l/dcVal l/dcVal }/rehydrateStructFieldsIfStripped
         if
             or
                 ge /fcur /n
-                ne
-                    dcAtOr /tokens /fcur /z
-                    /dcNamedStructFieldDecl
+                ne dcAtOr /tokens /fcur /z } /itemHead
             bufExtend /out slice /tokens /fcur /n.
             set /fcur /n.
         else
-            immu u64/tyEnd skipTokenDcType /tokens add /fcur u64:1.
+            immu u64/pPay skipAllComments /tokens add /fcur u64:1.
+            immu u64/tyEnd
+                if
+                    and
+                        /isEnum
+                        and
+                            lt /pPay /n
+                            eq
+                                dcAtOr /tokens /pPay /z
+                                /dcOptionalAbsent
+                    add /pPay u64:1.
+                else
+                    skipTokenDcType /tokens /pPay.
             immu u64/afterTy skipAllComments /tokens /tyEnd.
             bufExtend /out slice /tokens /fcur /afterTy.
             if ge /afterTy /n

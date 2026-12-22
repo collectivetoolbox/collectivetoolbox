@@ -502,7 +502,12 @@ v/result/option/exprStep/tryReadStageRExpr l/dc/tokens u64/pos u32/sid
                     }.
     if eq /sid dcShortId /dcEnumVariantValue
         immu symStep/ss readSymTarget? /tokens /next.
-        immu strStep/vs readIdentS? /tokens field /ss nextPos:.
+        immu symStep/vs readSymTarget? /tokens field /ss nextPos:.
+        let s/vnm "".
+        let option/dc/vdc option/dc:none.
+        match field /vs val:
+            case ident s/id: set /vnm /id.
+            case dcId dc/d: set /vdc option/dc:some /d.
         let u64/cur field /vs nextPos:.
         let l/srExpr/pay l/srExpr: }.
         if eq shortSidAt /tokens /cur } dcShortId /dcOptionalAbsent
@@ -519,10 +524,13 @@ v/result/option/exprStep/tryReadStageRExpr l/dc/tokens u64/pos u32/sid
                         val:
                             with
                                 with
-                                    with /base sym:
-                                        field /ss val:
-                                    strVal:
-                                    field /vs val:
+                                    with
+                                        with /base sym:
+                                            field /ss val:
+                                        strVal:
+                                        /vnm
+                                    optDc:
+                                    /vdc
                                 args:
                                 /pay
                         nextPos: /cur
@@ -1551,16 +1559,36 @@ pub v/result/topDeclStep/readSrTopDecl l/dc/tokens u64/pos u64/line
                         /cur
                         dcShortId /dcEnumVariantDecl.
                 immu optTypeStep/pts readOptSrType? /tokens /cur.
-                immu strStep/vns
-                    readIdentS? /tokens field /pts nextPos:.
+                let u64/afterV field /pts nextPos:.
+                let option/dc/vdc option/dc:none.
+                let s/vnm "".
+                if
+                    eq
+                        shortSidAt /tokens /afterV
+                        dcShortId /dcBeginIdentifier
+                    immu strStep/vns readIdentS? /tokens /afterV.
+                    set /vnm field /vns val:.
+                    set /afterV field /vns nextPos:.
+                else
+                    immu dcStep/vds readAtomDc? /tokens /afterV.
+                    set /vdc option/dc:some field /vds val:.
+                    set /afterV field /vds nextPos:.
+                    if
+                        eq
+                            shortSidAt /tokens /afterV
+                            dcShortId /dcBeginIdentifier
+                        immu strStep/vns readIdentS? /tokens /afterV.
+                        set /vnm field /vns val:.
+                        set /afterV field /vns nextPos:.
                 bufPush /vars
                     structNew srEnumVarDecl:
-                        name: field /vns val:
+                        name: /vnm
+                        dcId: /vdc
                         payload: field /pts val:
                         commentsBefore: field /vcs val:
                         span: /vsp
                     }.
-                set /cur field /vns nextPos:.
+                set /cur /afterV.
         if not /closed
             return result/topDeclStep:err error:parseFailure.
         return

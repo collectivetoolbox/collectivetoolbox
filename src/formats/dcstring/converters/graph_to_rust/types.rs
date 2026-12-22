@@ -151,10 +151,12 @@ pub struct CanonBrandDef {
 /// Canonicalized variant of a StageR algebraic enum.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CanonVariant {
-    /// Sanitized Rust variant identifier (`V_<sanitized>`).
+    /// Sanitized Rust variant identifier (`V_<sanitized>[_<dc_slug>]`).
     pub rust_ident: String,
-    /// Original StageR variant name.
+    /// Original StageR variant name (empty if un-rehydrated stripped graph variant).
     pub orig_name: String,
+    /// Optional assigned variant entity Dc ID.
+    pub dc_id: Option<u128>,
     /// Optional payload type.
     pub payload: Option<RType>,
     /// `true` when this variant's payload participates in a direct value-type
@@ -591,12 +593,21 @@ impl GraphEnv {
                     Some(pt) => Some(env.canonicalize_type(pt, scope_id)?),
                     None => None,
                 };
-                variants.push(CanonVariant {
-                    rust_ident: format!(
-                        "V_{}",
-                        sanitize_rust_ident_part(&v.name)
+                let rust_ident = match (v.name.is_empty(), v.dc_id) {
+                    (true, Some(vgid)) => format!("V_{}", dc_gid_slug(vgid)),
+                    (false, Some(vgid)) => format!(
+                        "V_{}_{}",
+                        sanitize_rust_ident_part(&v.name),
+                        dc_gid_slug(vgid)
                     ),
+                    (_, None) => {
+                        format!("V_{}", sanitize_rust_ident_part(&v.name))
+                    }
+                };
+                variants.push(CanonVariant {
+                    rust_ident,
                     orig_name: v.name.clone(),
+                    dc_id: v.dc_id,
                     payload,
                     boxed_arc: false,
                 });

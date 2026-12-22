@@ -701,10 +701,15 @@ fn collect_direct_dc_refs_in_expr(expr: &ExprNode, out: &mut BTreeSet<u128>) {
         }
         ExprNode::OptionNone(t) => collect_direct_dc_refs_in_raw_type(t, out),
         ExprNode::EnumVariant {
-            target, payload, ..
+            target,
+            variant,
+            payload,
         } => {
             if let SymRef::Dc(g) = target {
                 out.insert(*g);
+            }
+            if let SymRef::Dc(vg) = variant {
+                out.insert(*vg);
             }
             if let Some(p) = payload {
                 collect_direct_dc_refs_in_expr(p, out);
@@ -717,6 +722,9 @@ fn collect_direct_dc_refs_in_expr(expr: &ExprNode, out: &mut BTreeSet<u128>) {
         } => {
             collect_direct_dc_refs_in_expr(scrutinee, out);
             for arm in arms {
+                if let SymRef::Dc(vg) = &arm.variant {
+                    out.insert(*vg);
+                }
                 if let Some((bt, _)) = &arm.bind {
                     collect_direct_dc_refs_in_raw_type(bt, out);
                 }
@@ -1091,6 +1099,17 @@ fn collect_snapshot_raw_decls(
                     e.name.clone_from(n);
                 }
                 e.dc_id = Some(gid);
+                for v in &mut e.variants {
+                    if v.name.is_empty()
+                        && let Some(vgid) = v.dc_id
+                        && let Ok(vmeta) = sg.resolve_stagel_routine_metadata(
+                            DcShorthand::from_global_id(vgid),
+                        )
+                        && let Some(vnm) = vmeta.name
+                    {
+                        v.name = vnm;
+                    }
+                }
                 decls.push(RawGraphDeclInput {
                     gid,
                     value_node_id: val_node_id,

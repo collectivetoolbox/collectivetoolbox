@@ -132,6 +132,7 @@ pub struct srFieldDecl:
 : @dc l8590017426
 pub struct srEnumVarDecl:
     s/name.
+    option/dc/dcId.
     option/srType/payload.
     l/srComment/commentsBefore.
     srSpan/span.

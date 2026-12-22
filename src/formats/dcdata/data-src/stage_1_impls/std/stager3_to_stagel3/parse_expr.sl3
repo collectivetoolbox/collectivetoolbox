@@ -593,13 +593,19 @@ v/tup: exprNode u64 }/readStageRMatchExpr l/dcVal/tokens u64/next
         else
             set /cur add /cur u64:1.
             immu tup: symRef u64 }/vsr readSymRef /tokens /cur.
-            immu symRef/vsym field /vsr u32:0.
+            let symRef/vsym field /vsr u32:0.
             let l/u8/vname field /vsym u32:2.
             if field /vsym u32:0
                 immu tup: b l/u8 }/eb
                     tryErrorTagDcToBytes field /vsym u32:1.
-                if not field /eb u32:0 } } fault.
-                set /vname field /eb u32:1.
+                if field /eb u32:0
+                    set /vname field /eb u32:1.
+                    set /vsym
+                        structNew symRef:
+                            true
+                            field /vsym u32:1
+                            /vname
+                        }.
             set /cur skipComments /tokens field /vsr u32:1.
             let b/hasBind false.
             let rawType/bTy rawScalarType u8:0.
@@ -628,6 +634,7 @@ v/tup: exprNode u64 }/readStageRMatchExpr l/dcVal/tokens u64/next
                     /vname
                     /hasBind /bTy /bName
                     field /br u32:0
+                    /vsym
                 }.
             set /cur field /br u32:1.
     set /cur skipComments /tokens /cur.
@@ -1302,7 +1309,8 @@ v/tup: exprNode u64 }/readStageROpOrNominalExpr l/dcVal/tokens u32/sid
             }.
     if eq /sid dcShortId /dcEnumVariantValue
         immu tup: symRef u64 }/sr readSymRef /tokens /next.
-        immu tup: l/u8 u64 }/vr mustReadIdent /tokens field /sr u32:1.
+        immu tup: symRef u64 }/vr readSymRef /tokens field /sr u32:1.
+        immu symRef/vsym field /vr u32:0.
         let u64/cur skipComments /tokens field /vr u32:1.
         let l/exprNode/pay l/exprNode: }.
         if
@@ -1319,9 +1327,9 @@ v/tup: exprNode u64 }/readStageROpOrNominalExpr l/dcVal/tokens u32/sid
         return
             tupNew:
                 makeExpr u8:32
-                    u32:0
-                    dcZero
-                    field /vr u32:0
+                    if field /vsym u32:0 } u32:1 u32:0
+                    field /vsym u32:1
+                    field /vsym u32:2
                     l/dcVal: }
                     field /sr u32:0
                     l/rawType: }
@@ -1475,6 +1483,7 @@ v/exprNode/rewriteSelfRefInExpr exprNode/e symRef/selfSym
                     field /ma u32:2
                     field /ma u32:3
                     rewriteSelfRefInExpr field /ma u32:4 } /selfSym
+                    field /ma u32:5
                 }.
         set /outArms bufFreeze /mb.
     let symRef/outSym field /e u32:5.

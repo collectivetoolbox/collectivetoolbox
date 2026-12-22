@@ -48,11 +48,11 @@ use std/format:
 use std/u128: u128Val u128New le as u128Le }.
 use std/bigint: bigInt intFromBase64Digits }.
 use std/stager3_to_stagel3/types:
-    brandDef compEnv enumDef enumVarDef exprNode fieldInit fnCtx
-    formatTemp localVar modScope namedFieldDef namedFieldMatchesSym
-    namedStructDef nestedSig paramDecl primType rType rawRoutine
-    rawType routDef srEmitState symRef synthImport tokBool
-    tokOptAtomPair tokSymTarget useItem
+    brandDef compEnv dcZero enumDef enumVarDef enumVarMatchesSym
+    exprNode fieldInit fnCtx formatTemp localVar modScope
+    namedFieldDef namedFieldMatchesSym namedStructDef nestedSig
+    paramDecl primType rType rawRoutine rawType routDef srEmitState
+    symRef synthImport tokBool tokOptAtomPair tokSymTarget useItem
 }.
 use std/stager3_to_stagel3/parse_mod:
     findOrAddSynthImport emitTypeDefSym emitStdDc recordCrossDcImport
@@ -815,15 +815,14 @@ pub v/u64/resolveNamedFieldIndex namedStructDef/nd symRef/fsym
         set /i add /i u64:1.
     fault.
 
-: Resolves an enum variant name on an `enumDef` to its `0`-based
-: declaration
-: index.
+: Resolves an enum variant selector `vsym` on an `enumDef` to its
+: `0`-based declaration index.
 : @dc l8589983108
-pub v/u64/resolveEnumVariantIndex enumDef/ed l/u8/vname
+pub v/u64/resolveEnumVariantIndex enumDef/ed symRef/vsym
     immu l/enumVarDef/evs field /ed u32:4.
     let u64/i u64:0.
     while lt /i len /evs
-        if eq field get /evs /i } u32:0 } /vname } return /i.
+        if enumVarMatchesSym get /evs /i } /vsym } return /i.
         set /i add /i u64:1.
     fault.
 
@@ -832,6 +831,7 @@ pub v/u64/resolveEnumVariantIndex enumDef/ed l/u8/vname
 : (`option/T`, `result/T`, `error`, `enum`).
 : @dc l8589984155
 pub v/l/enumVarDef/matchDomainVariants compEnv/env rType/st
+    immu tup: b dcVal }/noDc tupNew: false dcZero }.
     immu u8/sk field /st u32:0.
     if eq /sk u8:19
         immu rType/inner get field /st u32:2 } u64:0.
@@ -841,8 +841,11 @@ pub v/l/enumVarDef/matchDomainVariants compEnv/env rType/st
                     b"none" false
                     primType u8:0
                     u32:0
+                    /noDc
                 }
-                structNew enumVarDef: b"some" true /inner u32:0 }
+                structNew enumVarDef:
+                    b"some" true /inner u32:0 /noDc
+                }
             }.
     if eq /sk u8:20
         immu rType/okTy get field /st u32:2 } u64:0.
@@ -852,12 +855,13 @@ pub v/l/enumVarDef/matchDomainVariants compEnv/env rType/st
                 structNew enumVarDef:
                     b"ok"
                     not /isVoid
-                    /okTy u32:0
+                    /okTy u32:0 /noDc
                 }
                 structNew enumVarDef:
                     b"err" true
                     primType u8:15
                     if /isVoid u32:0 u32:1
+                    /noDc
                 }
             }.
     if eq /sk u8:15
@@ -866,57 +870,57 @@ pub v/l/enumVarDef/matchDomainVariants compEnv/env rType/st
                 structNew enumVarDef:
                     b"overflow" false
                     primType u8:0
-                    u32:0
+                    u32:0 /noDc
                 }
                 structNew enumVarDef:
                     b"divisionByZero" false
                     primType u8:0
-                    u32:0
+                    u32:0 /noDc
                 }
                 structNew enumVarDef:
                     b"outOfBounds" false
                     primType u8:0
-                    u32:0
+                    u32:0 /noDc
                 }
                 structNew enumVarDef:
                     b"frozenBuffer" false
                     primType u8:0
-                    u32:0
+                    u32:0 /noDc
                 }
                 structNew enumVarDef:
                     b"invalidEncoding" false
                     primType u8:0
-                    u32:0
+                    u32:0 /noDc
                 }
                 structNew enumVarDef:
                     b"numberOutsideDcRange" false
                     primType u8:0
-                    u32:0
+                    u32:0 /noDc
                 }
                 structNew enumVarDef:
                     b"parseFailure" false
                     primType u8:0
-                    u32:0
+                    u32:0 /noDc
                 }
                 structNew enumVarDef:
                     b"unexpectedNone" false
                     primType u8:0
-                    u32:0
+                    u32:0 /noDc
                 }
                 structNew enumVarDef:
                     b"numberOutsideShortDcRange" false
                     primType u8:0
-                    u32:0
+                    u32:0 /noDc
                 }
                 structNew enumVarDef:
                     b"numberOutsideFormatRange" false
                     primType u8:0
-                    u32:0
+                    u32:0 /noDc
                 }
                 structNew enumVarDef:
                     b"numberOutsideUnicodeRange" false
                     primType u8:0
-                    u32:0
+                    u32:0 /noDc
                 }
             }.
     if eq /sk u8:24
@@ -925,13 +929,13 @@ pub v/l/enumVarDef/matchDomainVariants compEnv/env rType/st
         return field /ed u32:4.
     fault.
 
-: Resolves a `case` variant name in `domainVars` to its `0`-based
+: Resolves a `case` variant selector in `domainVars` to its `0`-based
 : index.
 : @dc l8589984156
-pub v/u64/resolveMatchVariantIndex l/enumVarDef/domainVars l/u8/vname
+pub v/u64/resolveMatchVariantIndex l/enumVarDef/domainVars symRef/vsym
     let u64/i u64:0.
     while lt /i len /domainVars
-        if eq field get /domainVars /i } u32:0 } /vname } return /i.
+        if enumVarMatchesSym get /domainVars /i } /vsym } return /i.
         set /i add /i u64:1.
     fault.
 

@@ -232,9 +232,29 @@ pub v/srModule/applyDeclLinesToModule srModule/module l/u64/declLines
                         case some u64/v: /v.
                         case none: field field /d span: } line:.
                 set /li wrapAdd /li u64:1.
+                let buf/srEnumVarDecl/vbuf
+                    bufNew srEnumVarDecl: len field /d variants:.
+                let b/allSameLine true.
+                foreach srEnumVarDecl/vd: field /d variants:
+                    immu u64/vln
+                        match get /declLines /li
+                            case some u64/vv: /vv.
+                            case none: /ln.
+                    set /li wrapAdd /li u64:1.
+                    if ne /vln /ln } set /allSameLine false.
+                    bufPush /vbuf
+                        with /vd span:
+                            with field /vd span: } line: /vln.
                 bufPush /out
                     srTopDecl:enumDecl
-                        with /d span: with field /d span: } line: /ln.
+                        with
+                            with
+                                with /d span:
+                                    with field /d span: } line: /ln
+                                variants:
+                                bufFreeze /vbuf
+                            inlineBody:
+                            /allSameLine.
     with /module items: bufFreeze /out.
 
 : Returns byte `idx` of `w` or `0` when out of bounds.

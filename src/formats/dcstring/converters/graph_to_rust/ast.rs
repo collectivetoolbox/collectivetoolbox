@@ -395,8 +395,10 @@ pub struct FieldDecl {
 /// Algebraic enum variant declaration.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct VariantDecl {
-    /// Variant name.
+    /// Variant name (empty on stripped graph enum declarations).
     pub name: String,
+    /// Optional assigned variant entity Dc ID.
+    pub dc_id: Option<u128>,
     /// Optional payload syntactic type (`None` for unit `:tag` variants).
     pub payload: Option<RawType>,
 }
@@ -491,8 +493,9 @@ pub struct FieldInit {
 /// Pattern-matching arm inside `match` (`Dc 2456..2457`).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct MatchArm {
-    /// Variant name (`none`, `some`, `ok`, `err`, error tag, or enum variant).
-    pub variant: String,
+    /// Variant tag (`none`, `some`, `ok`, `err`, error tag, or enum variant
+    /// identifier / entity Dc).
+    pub variant: SymRef,
     /// Optional payload binding `(ty, name)`.
     pub bind: Option<(RawType, String)>,
     /// Arm body expression.
@@ -743,8 +746,8 @@ pub enum ExprNode {
     EnumVariant {
         /// Target enum symbol.
         target: SymRef,
-        /// Variant name.
-        variant: String,
+        /// Variant identifier or entity Dc selector.
+        variant: SymRef,
         /// Optional payload expression.
         payload: Option<Box<ExprNode>>,
     },

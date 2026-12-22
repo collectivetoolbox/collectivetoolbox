@@ -833,12 +833,16 @@ v/result/option/fmtOut/tryAppendControlWrapped s/out srExpr/expr u8/k
             foreach srComment/c: field /arm commentsBefore:
                 set /cur cat /cur formatCommentLine /armIndent /c.
             set /cur cat /cur indentSpaces /armIndent.
+            immu s/armVarText
+                if ne field /arm variant: } ""
+                    field /arm variant:.
+                else
+                    formatFieldTarget "" field /arm variantDc:.
             match field /arm binding:
                 case none:
-                    set /cur
-                        cat /cur "case " field /arm variant: } ":".
+                    set /cur cat /cur "case " /armVarText ":".
                 case some srParam/bp:
-                    set /cur cat /cur "case " field /arm variant:.
+                    set /cur cat /cur "case " /armVarText.
                     immu s/bstr
                         cat
                             formatSrType field /bp ty:
@@ -1033,7 +1037,9 @@ v/result/fmtOut/appendPrefixOpOrCallWrapped s/out srExpr/expr u8/k
             cat
                 formatSymTarget field /expr sym:
                 ":"
-                field /expr strVal:
+                formatFieldTarget
+                    field /expr strVal:
+                    field /expr optDc:
                 /qmarks.
         let buf/callOperand/ops bufNew callOperand: len /args.
         foreach srExpr/p: /args

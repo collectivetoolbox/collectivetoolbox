@@ -1245,9 +1245,10 @@ impl GraphTokenDecoder<'_> {
                 } else {
                     Some(self.read_raw_type()?)
                 };
-                let vname = self.read_ident()?;
+                let (vname, vdc) = self.read_member_ident_and_dc()?;
                 variants.push(VariantDecl {
                     name: vname,
+                    dc_id: vdc,
                     payload,
                 });
             }
@@ -1639,7 +1640,7 @@ impl GraphTokenDecoder<'_> {
         }
         if self.consume_if(DcRole::EnumVariantValue) {
             let target = self.read_sym_ref()?;
-            let variant = self.read_ident()?;
+            let variant = self.read_sym_ref()?;
             let payload = if self.consume_if(DcRole::OptionalAbsent) {
                 None
             } else {
@@ -1685,12 +1686,16 @@ impl GraphTokenDecoder<'_> {
             let mut arms = Vec::new();
             while self.consume_if(DcRole::MatchCaseArm) {
                 let variant = match self.read_sym_ref()? {
-                    SymRef::Ident(s) => s,
-                    SymRef::Dc(gid) => try_error_dc_to_keyword(gid, self.resolver)
-                        .with_context(|| {
-                            format!("Unrecognized match arm tag Dc l{gid}")
-                        })?
-                        .to_owned(),
+                    SymRef::Ident(s) => SymRef::Ident(s),
+                    SymRef::Dc(gid) => {
+                        if let Some(kw) =
+                            try_error_dc_to_keyword(gid, self.resolver)
+                        {
+                            SymRef::Ident(kw.to_owned())
+                        } else {
+                            SymRef::Dc(gid)
+                        }
+                    }
                 };
                 let bind = if self.consume_if(DcRole::OptionalAbsent) {
                     self.expect_role(

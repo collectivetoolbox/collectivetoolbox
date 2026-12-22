@@ -442,7 +442,20 @@ pub v/vSymRegRes/registerAndValidateTypes srModuleSymReg/initReg
                 let buf/srEnumVarDef/evs
                     bufNew srEnumVarDef: len field /en variants:.
                 foreach srEnumVarDecl/vd: field /en variants:
-                    if strSeen /seen field /vd name:
+                    if
+                        and
+                            eq field /vd name: } ""
+                            isNone field /vd dcId:
+                        set /bodyErr
+                            cat
+                                "Unnamed variant without Dc in enum '"
+                                field /en name:
+                                "'".
+                        break.
+                    if
+                        and
+                            ne field /vd name: } ""
+                            strSeen /seen field /vd name:
                         set /bodyErr
                             cat
                                 "Duplicate variant '"
@@ -451,12 +464,32 @@ pub v/vSymRegRes/registerAndValidateTypes srModuleSymReg/initReg
                                 field /en name:
                                 "'".
                         break.
-                    set /seen concat /seen l/s: field /vd name: } }.
+                    if ne field /vd name: } ""
+                        set /seen
+                            concat /seen l/s: field /vd name: } }.
+                    match field /vd dcId:
+                        case none: nop.
+                        case some dc/vdc:
+                            match
+                                regBindTopDc /reg
+                                    /vdc
+                                    cat
+                                        field /en name:
+                                        ":"
+                                        field /vd name:
+                                    false
+                                    field /vd span:
+                                case ok srModuleSymReg/nr:
+                                    set /reg /nr.
+                                case err s/e:
+                                    set /bodyErr /e.
+                                    break.
                     match field /vd payload:
                         case none:
                             bufPush /evs
                                 structNew srEnumVarDef:
                                     name: field /vd name:
+                                    dcId: field /vd dcId:
                                     payload: option/srType:none
                                     span: field /vd span:
                                 }.
@@ -472,6 +505,7 @@ pub v/vSymRegRes/registerAndValidateTypes srModuleSymReg/initReg
                                     bufPush /evs
                                         structNew srEnumVarDef:
                                             name: field /vd name:
+                                            dcId: field /vd dcId:
                                             payload:
                                                 option/srType:some /cp
                                             span: field /vd span:

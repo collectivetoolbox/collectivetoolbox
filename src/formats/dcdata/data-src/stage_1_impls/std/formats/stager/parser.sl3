@@ -539,26 +539,28 @@ v/tup: b l/dcVal l/u64 u64 l/u8 }/parseSr3NamedStructDecl
     }.
 
 : Parses one StageR 3 enum variant declaration (`:unitVar` or
-: `TYPE/payloadVar`) -> `(ok, varToks, nextPos, errMsg)`.
+: `TYPE/payloadVar`) -> `(ok, varToks, varLine, nextPos, errMsg)`.
 : @dc l8590017610
-v/tup: b l/dcVal u64 l/u8 }/parseSr3EnumVariantItem l/lexTok/tokens
-        u64/pos l/dcVal/itemComments l/l/u8/localStructs
+v/tup: b l/dcVal u64 u64 l/u8 }/parseSr3EnumVariantItem
+        l/lexTok/tokens u64/pos l/dcVal/itemComments b/hasVarDc
+        dcVal/varDc l/l/u8/localStructs
     if ge /pos len /tokens
         return
             tupNew:
-                false l/dcVal: } /pos
+                false l/dcVal: } u64:0 /pos
                 b"Expected enum variant declaration, found EOF"
             }.
     immu lexTok/tok get /tokens /pos.
+    immu u64/vLine field /tok u32:5.
     if ne field /tok u32:0 } /tokWord
         return
             tupNew:
-                false l/dcVal: } /pos
+                false l/dcVal: } /vLine /pos
                 implode
                     b""
                     l/l/u8:
                         b"Expected enum variant at "
-                        fmtSpan field /tok u32:5 } field /tok u32:6
+                        fmtSpan /vLine field /tok u32:6
                     }
             }.
     immu l/u8/w field /tok u32:1.
@@ -567,29 +569,37 @@ v/tup: b l/dcVal u64 l/u8 }/parseSr3EnumVariantItem l/lexTok/tokens
         immu l/u8/vname field /unit u32:1.
         immu l/u8/idErr
             checkValidIdent /vname
-                field /tok u32:5
+                /vLine
                 field /tok u32:6
                 b"enum variant".
         if gt len /idErr } u64:0
-            return tupNew: false l/dcVal: } /pos /idErr }.
+            return tupNew: false l/dcVal: } /vLine /pos /idErr }.
         immu buf/dcVal/out
-            bufNew dcVal: add len /itemComments } u64:8.
+            bufNew dcVal: add len /itemComments } u64:10.
         bufExtend /out /itemComments.
         bufPush /out /dcEnumVariantDecl.
         bufPush /out /dcOptionalAbsent.
+        if /hasVarDc } bufExtend /out tokAtomDc /varDc.
         bufExtend /out tokIdent /vname.
-        return tupNew: true bufFreeze /out } add /pos u64:1 } b"" }.
+        return
+            tupNew:
+                true
+                bufFreeze /out
+                /vLine
+                add /pos u64:1
+                b""
+            }.
     immu tup: b u64 }/sl findByte /w u8:47.
     immu tup: b l/l/u8 }/tc parseTupOuterCtors /w true.
     if and not field /sl u32:0 } } not field /tc u32:0
         return
             tupNew:
-                false l/dcVal: } /pos
+                false l/dcVal: } /vLine /pos
                 implode
                     b""
                     l/l/u8:
                         b"Unit enum variant '" /w b"' at "
-                        fmtSpan field /tok u32:5 } field /tok u32:6
+                        fmtSpan /vLine field /tok u32:6
                         b" requires a leading ':' (write ':" /w b"')"
                     }
             }.
@@ -601,7 +611,7 @@ v/tup: b l/dcVal u64 l/u8 }/parseSr3EnumVariantItem l/lexTok/tokens
     if not field /tn u32:0
         return
             tupNew:
-                false l/dcVal: }
+                false l/dcVal: } /vLine
                 field /tn u32:5
                 field /tn u32:6
             }.
@@ -612,28 +622,37 @@ v/tup: b l/dcVal u64 l/u8 }/parseSr3EnumVariantItem l/lexTok/tokens
             field /tn u32:4
             b"enum variant".
     if gt len /pErr } u64:0
-        return tupNew: false l/dcVal: } field /tn u32:5 } /pErr }.
+        return
+            tupNew:
+                false l/dcVal: } /vLine
+                field /tn u32:5
+                /pErr
+            }.
     immu buf/dcVal/out
         bufNew dcVal:
-            add len /itemComments } add len field /tn u32:1 } } u64:8.
+            add
+                len /itemComments
+                add len field /tn u32:1 } } u64:10.
     bufExtend /out /itemComments.
     bufPush /out /dcEnumVariantDecl.
     bufExtend /out field /tn u32:1.
+    if /hasVarDc } bufExtend /out tokAtomDc /varDc.
     bufExtend /out tokIdent /pvname.
-    tupNew: true bufFreeze /out } field /tn u32:5 } b"" }.
+    tupNew: true bufFreeze /out } /vLine field /tn u32:5 } b"" }.
 
 : Parses inline variants (or empty `}.`) on `headerLine` for
-: `enum <ename>:` -> `(ok, varToks, nextPos, errMsg)`.
+: `enum <ename>:` -> `(ok, varToks, varLines, nextPos, errMsg)`.
 : @dc l8590017611
-v/tup: b l/dcVal u64 l/u8 }/parseSr3InlineEnumVariants l/lexTok/tokens
-        u64/startPos l/u8/ename u64/headerLine l/l/u8/localStructs
-        u64/declLine u64/declCol
+v/tup: b l/dcVal l/u64 u64 l/u8 }/parseSr3InlineEnumVariants
+        l/lexTok/tokens u64/startPos l/u8/ename u64/headerLine
+        l/l/u8/localStructs u64/declLine u64/declCol
+    immu dcVal/zeroDc dcNew u64:0 u64:0.
     immu tup: b l/dcVal b dcVal u64 l/u8 }/pc0
         consumeCommentsIndentedPast /tokens /startPos u64:0 false.
     if not field /pc0 u32:0
         return
             tupNew:
-                false l/dcVal: }
+                false l/dcVal: } l/u64: }
                 field /pc0 u32:4
                 field /pc0 u32:5
             }.
@@ -649,13 +668,15 @@ v/tup: b l/dcVal u64 l/u8 }/parseSr3InlineEnumVariants l/lexTok/tokens
         if not field /dt0 u32:0
             return
                 tupNew:
-                    false l/dcVal: }
+                    false l/dcVal: } l/u64: }
                     field /dt0 u32:3
                     field /dt0 u32:4
                 }.
-        return tupNew: true l/dcVal: } field /dt0 u32:3 } b"" }.
+        return
+            tupNew: true l/dcVal: } l/u64: } field /dt0 u32:3 } b"" }.
     let l/dcVal/carry field /pc0 u32:1.
     immu buf/dcVal/vars bufNew dcVal: u64:16.
+    immu buf/u64/vLines bufNew u64: u64:8.
     let u64/count u64:0.
     while true
         immu tup: b l/dcVal b dcVal u64 l/u8 }/pcI
@@ -663,7 +684,7 @@ v/tup: b l/dcVal u64 l/u8 }/parseSr3InlineEnumVariants l/lexTok/tokens
         if not field /pcI u32:0
             return
                 tupNew:
-                    false l/dcVal: }
+                    false l/dcVal: } l/u64: }
                     field /pcI u32:4
                     field /pcI u32:5
                 }.
@@ -673,7 +694,7 @@ v/tup: b l/dcVal u64 l/u8 }/parseSr3InlineEnumVariants l/lexTok/tokens
         if ge /cur len /tokens
             return
                 tupNew:
-                    false l/dcVal: } /cur
+                    false l/dcVal: } l/u64: } /cur
                     implode
                         b""
                         l/l/u8:
@@ -687,7 +708,7 @@ v/tup: b l/dcVal u64 l/u8 }/parseSr3InlineEnumVariants l/lexTok/tokens
         if ne field /vt u32:5 } /headerLine
             return
                 tupNew:
-                    false l/dcVal: } /cur
+                    false l/dcVal: } l/u64: } /cur
                     implode
                         b""
                         l/l/u8:
@@ -699,17 +720,29 @@ v/tup: b l/dcVal u64 l/u8 }/parseSr3InlineEnumVariants l/lexTok/tokens
                                 b"own indented line"
                         }
                 }.
-        immu tup: b l/dcVal u64 l/u8 }/ev
-            parseSr3EnumVariantItem /tokens /cur /carry /localStructs.
-        if not field /ev u32:0 } } return /ev.
+        immu tup: b l/dcVal u64 u64 l/u8 }/ev
+            parseSr3EnumVariantItem /tokens
+                /cur
+                /carry
+                false
+                /zeroDc
+                /localStructs.
+        if not field /ev u32:0
+            return
+                tupNew:
+                    false l/dcVal: } l/u64: }
+                    field /ev u32:3
+                    field /ev u32:4
+                }.
         set /carry l/dcVal: }.
         bufExtend /vars field /ev u32:1.
+        bufPush /vLines field /ev u32:2.
         set /count add /count u64:1.
-        set /cur field /ev u32:2.
+        set /cur field /ev u32:3.
     if eq /count u64:0
         return
             tupNew:
-                false l/dcVal: } /cur
+                false l/dcVal: } l/u64: } /cur
                 implode
                     b""
                     l/l/u8:
@@ -729,40 +762,61 @@ v/tup: b l/dcVal u64 l/u8 }/parseSr3InlineEnumVariants l/lexTok/tokens
     if not field /dt u32:0
         return
             tupNew:
-                false l/dcVal: }
+                false l/dcVal: } l/u64: }
                 field /dt u32:3
                 field /dt u32:4
             }.
-    tupNew: true bufFreeze /vars } field /dt u32:3 } b"" }.
+    tupNew:
+        true
+        bufFreeze /vars
+        bufFreeze /vLines
+        field /dt u32:3
+        b""
+    }.
 
 : Parses indented variants for `enum <ename>:` ->
-: `(ok, varToks, nextPos, errMsg)`.
+: `(ok, varToks, varLines, nextPos, errMsg)`.
 : @dc l8590017612
-v/tup: b l/dcVal u64 l/u8 }/parseSr3IndentedEnumVariants
+v/tup: b l/dcVal l/u64 u64 l/u8 }/parseSr3IndentedEnumVariants
         l/lexTok/tokens u64/startPos l/u8/ename l/l/u8/localStructs
         u64/declLine u64/declCol
     immu u64/expCol add /declCol u64:4.
     let u64/cur /startPos.
     immu buf/dcVal/vars bufNew dcVal: u64:16.
+    immu buf/u64/vLines bufNew u64: u64:8.
     let u64/lineCount u64:0.
     while true
         immu tup: b l/dcVal b dcVal u64 l/u8 }/pcL
-            consumeCommentsIndentedPast /tokens /cur /declCol false.
+            consumeCommentsIndentedPast /tokens /cur /declCol true.
         if not field /pcL u32:0
             return
                 tupNew:
-                    false l/dcVal: }
+                    false l/dcVal: } l/u64: }
                     field /pcL u32:4
                     field /pcL u32:5
                 }.
         set /cur field /pcL u32:4.
-        if ge /cur len /tokens } } break.
+        if ge /cur len /tokens
+            if field /pcL u32:2
+                return
+                    tupNew:
+                        false l/dcVal: } l/u64: } /cur
+                        b"Dangling ': @dc' inside enum"
+                    }.
+            break.
         immu lexTok/ltok get /tokens /cur.
-        if le field /ltok u32:6 } /declCol } break.
+        if le field /ltok u32:6 } /declCol
+            if field /pcL u32:2
+                return
+                    tupNew:
+                        false l/dcVal: } l/u64: } /cur
+                        b"Dangling ': @dc' inside enum"
+                    }.
+            break.
         if ne field /ltok u32:6 } /expCol
             return
                 tupNew:
-                    false l/dcVal: } /cur
+                    false l/dcVal: } l/u64: } /cur
                     implode
                         b""
                         l/l/u8:
@@ -776,27 +830,41 @@ v/tup: b l/dcVal u64 l/u8 }/parseSr3IndentedEnumVariants
                 }.
         set /lineCount add /lineCount u64:1.
         let l/dcVal/pending field /pcL u32:1.
+        let b/hasVarDc field /pcL u32:2.
+        let dcVal/varDc field /pcL u32:3.
         let u64/lineItems u64:0.
         while true
             immu tup: b l/dcVal b dcVal u64 l/u8 }/pcI
                 consumeCommentsIndentedPast /tokens
                     /cur
                     /declCol
-                    false.
+                    true.
             if not field /pcI u32:0
                 return
                     tupNew:
-                        false l/dcVal: }
+                        false l/dcVal: } l/u64: }
                         field /pcI u32:4
                         field /pcI u32:5
                     }.
             if gt len field /pcI u32:1 } } u64:0
                 set /pending concat /pending field /pcI u32:1.
+            if field /pcI u32:2
+                if /hasVarDc
+                    return
+                        tupNew:
+                            false l/dcVal: } l/u64: }
+                            field /pcI u32:4
+                            concat
+                                b"Duplicate ': @dc' direct"
+                                b"ive before enum variant"
+                        }.
+                set /hasVarDc true.
+                set /varDc field /pcI u32:3.
             set /cur field /pcI u32:4.
             if ge /cur len /tokens
                 return
                     tupNew:
-                        false l/dcVal: } /cur
+                        false l/dcVal: } l/u64: } /cur
                         implode
                             b""
                             l/l/u8:
@@ -809,22 +877,38 @@ v/tup: b l/dcVal u64 l/u8 }/parseSr3IndentedEnumVariants
                     }.
             immu lexTok/nt get /tokens /cur.
             if eq field /nt u32:0 } /tokDot
+                if /hasVarDc
+                    return
+                        tupNew:
+                            false l/dcVal: } l/u64: } /cur
+                            b"Dangling ': @dc' before '.' in enum"
+                        }.
                 set /cur add /cur u64:1.
                 break.
-            immu tup: b l/dcVal u64 l/u8 }/ev
+            immu tup: b l/dcVal u64 u64 l/u8 }/ev
                 parseSr3EnumVariantItem /tokens
                     /cur
                     /pending
+                    /hasVarDc
+                    /varDc
                     /localStructs.
-            if not field /ev u32:0 } } return /ev.
+            if not field /ev u32:0
+                return
+                    tupNew:
+                        false l/dcVal: } l/u64: }
+                        field /ev u32:3
+                        field /ev u32:4
+                    }.
             set /pending l/dcVal: }.
+            set /hasVarDc false.
             bufExtend /vars field /ev u32:1.
+            bufPush /vLines field /ev u32:2.
             set /lineItems add /lineItems u64:1.
-            set /cur field /ev u32:2.
+            set /cur field /ev u32:3.
         if eq /lineItems u64:0
             return
                 tupNew:
-                    false l/dcVal: } /cur
+                    false l/dcVal: } l/u64: } /cur
                     implode
                         b""
                         l/l/u8:
@@ -838,7 +922,7 @@ v/tup: b l/dcVal u64 l/u8 }/parseSr3IndentedEnumVariants
     if eq /lineCount u64:0
         return
             tupNew:
-                false l/dcVal: } /cur
+                false l/dcVal: } l/u64: } /cur
                 implode
                     b""
                     l/l/u8:
@@ -848,13 +932,13 @@ v/tup: b l/dcVal u64 l/u8 }/parseSr3IndentedEnumVariants
                         b": }.' for an empty enum"
                     }
             }.
-    tupNew: true bufFreeze /vars } /cur b"" }.
+    tupNew: true bufFreeze /vars } bufFreeze /vLines } /cur b"" }.
 
 : Parses a StageR 3 `enum <name>:` declaration ->
-: `(ok, enumToks, nextPos, errMsg)`.
+: `(ok, enumToks, varLines, nextPos, errMsg)`.
 : @dc l8590017613
-v/tup: b l/dcVal u64 l/u8 }/parseSr3EnumDecl l/lexTok/tokens u64/pos
-        b/isPub b/hasDc dcVal/dcId l/dcVal/commentsBefore
+v/tup: b l/dcVal l/u64 u64 l/u8 }/parseSr3EnumDecl l/lexTok/tokens
+        u64/pos b/isPub b/hasDc dcVal/dcId l/dcVal/commentsBefore
         l/l/u8/localStructs u64/declLine u64/declCol
     immu tup: b l/u8 u64 u64 l/u8 }/hd
         parseSr3TypeDeclHeader /tokens
@@ -865,7 +949,7 @@ v/tup: b l/dcVal u64 l/u8 }/parseSr3EnumDecl l/lexTok/tokens u64/pos
     if not field /hd u32:0
         return
             tupNew:
-                false l/dcVal: }
+                false l/dcVal: } l/u64: }
                 field /hd u32:3
                 field /hd u32:4
             }.
@@ -873,7 +957,7 @@ v/tup: b l/dcVal u64 l/u8 }/parseSr3EnumDecl l/lexTok/tokens u64/pos
     immu u64/headerLine field /hd u32:2.
     immu u64/afterHdr field /hd u32:3.
     immu tup: b u64 }/pk peekSkipCommentsIdx /tokens /afterHdr.
-    immu tup: b l/dcVal u64 l/u8 }/body
+    immu tup: b l/dcVal l/u64 u64 l/u8 }/body
         if
             and
                 field /pk u32:0
@@ -906,7 +990,13 @@ v/tup: b l/dcVal u64 l/u8 }/parseSr3EnumDecl l/lexTok/tokens u64/pos
     bufExtend /out tokIdent /ename.
     bufExtend /out /vToks.
     bufPush /out /dcEndEnumDecl.
-    tupNew: true bufFreeze /out } field /body u32:2 } b"" }.
+    tupNew:
+        true
+        bufFreeze /out
+        field /body u32:2
+        field /body u32:3
+        b""
+    }.
 
 : Parses a top-level `const TYPE/name VALUE.` declaration in StageR 3.
 : @dc l8590017614
@@ -1143,7 +1233,7 @@ v/tup: b l/dcVal l/u64 srState l/u8 }/parseSr3PubTopDecl
                 field /sd u32:4
             }.
     if eq /dw b"enum"
-        immu tup: b l/dcVal u64 l/u8 }/ed
+        immu tup: b l/dcVal l/u64 u64 l/u8 }/ed
             parseSr3EnumDecl /tokens
                 /declPos
                 true
@@ -1157,9 +1247,9 @@ v/tup: b l/dcVal l/u64 srState l/u8 }/parseSr3PubTopDecl
             tupNew:
                 field /ed u32:0
                 field /ed u32:1
-                l/u64: }
-                with /st u32:0 field /ed u32:2
-                field /ed u32:3
+                field /ed u32:2
+                with /st u32:0 field /ed u32:3
+                field /ed u32:4
             }.
     if startsWithBytes /dw b"v//"
         return
@@ -1274,7 +1364,7 @@ v/tup: b l/dcVal l/u64 srState l/u8 }/parseSr3TopDecl l/lexTok/tokens
                 field /sd u32:4
             }.
     if eq /w b"enum"
-        immu tup: b l/dcVal u64 l/u8 }/ed
+        immu tup: b l/dcVal l/u64 u64 l/u8 }/ed
             parseSr3EnumDecl /tokens
                 /p0
                 false
@@ -1288,9 +1378,9 @@ v/tup: b l/dcVal l/u64 srState l/u8 }/parseSr3TopDecl l/lexTok/tokens
             tupNew:
                 field /ed u32:0
                 field /ed u32:1
-                l/u64: }
-                with /st u32:0 field /ed u32:2
-                field /ed u32:3
+                field /ed u32:2
+                with /st u32:0 field /ed u32:3
+                field /ed u32:4
             }.
     if or eq /w b"ns" } eq /w b"use"
         return

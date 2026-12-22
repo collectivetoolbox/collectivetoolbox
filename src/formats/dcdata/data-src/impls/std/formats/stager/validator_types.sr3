@@ -101,9 +101,14 @@ pub struct srNamedStructDef:
     option/dc/dcId.
     srSpan/span.
 
-: Canonicalized variant `(name, payload, span)` of a StageR 3 `enum`.
+: Canonicalized variant `(name, dcId, payload, span)` of a StageR 3
+: `enum`.
 : @dc l8590017531
-pub struct srEnumVarDef: s/name option/srType/payload srSpan/span.
+pub struct srEnumVarDef:
+    s/name.
+    option/dc/dcId.
+    option/srType/payload.
+    srSpan/span.
 
 : Canonicalized StageR 3 closed `enum` definition.
 : @dc l8590017532

@@ -43,10 +43,10 @@ use std/dc:
     dcEndList dcEndLiteral dcEndModule dcEndNamedStructDecl
     dcEndPositionalStructDecl dcEndRoutine dcEndRoutineCall
     dcEndRoutineDecl dcEndStagerModule dcEndTestBlock dcEndTypeDef
-    dcEndUseImport dcEndWasmProgram dcEnumVariantValue dcEqOp dcEscape
-    dcFilePathDelimiter dcHasA dcInContextOf dcListElementSeparator
-    dcNamedStructFieldDecl dcNamespaceDecl dcNeOp dcOptionalAbsent
-    dcParamSlurpy
+    dcEndUseImport dcEndWasmProgram dcEnumVariantDecl
+    dcEnumVariantValue dcEqOp dcEscape dcFilePathDelimiter dcHasA
+    dcInContextOf dcListElementSeparator dcNamedStructFieldDecl
+    dcNamespaceDecl dcNeOp dcOptionalAbsent dcParamSlurpy
     dcProgrammaticIdentifier dcQuoteFollowingDcAsAtom dcRoutineParam
     dcSelfReference dcSemanticDecomposition dcStagelBufNew
     dcStagelBufType dcStagelListType dcStartEncapsulationBinary
@@ -448,17 +448,22 @@ v/l/dc/rehydrateNonRoutineDeclIfStripped dc/subj l/u8/identBytes
             case none: nop.
     bufFreeze /out.
 
-: Rehydrates stripped `Dc 2226` (`NamedStructFieldDecl`) field
-: `[identifier]` tokens from `Dc 574` (`Programmatic identifier`)
-: metadata when loading a namespace for string `use` resolution.
+: Rehydrates stripped `Dc 2226` (`NamedStructFieldDecl`) or `Dc 2232`
+: (`EnumVariantDecl`) member `[identifier]` tokens from `Dc 574`
+: (`Programmatic identifier`) metadata when loading a namespace for
+: string `use` resolution.
 v/tup: capClient b l/dc l/dc }/rehydrateStructFieldsIfStripped
         capClient/cli l/dc/tokens
     immu u64/n len /tokens.
-    if
-        or
-            lt /n u64:4
-            ne dcAtOr /tokens u64:0 dc:0 } /dcBeginNamedStructDecl
+    if lt /n u64:4
         return tupNew: /cli true /tokens l/dc: } }.
+    immu dc/head dcAtOr /tokens u64:0 dc:0.
+    immu b/isStruct eq /head /dcBeginNamedStructDecl.
+    immu b/isEnum eq /head /dcBeginEnumDecl.
+    if and not /isStruct } not /isEnum
+        return tupNew: /cli true /tokens l/dc: } }.
+    immu dc/itemHead
+        if /isStruct /dcNamedStructFieldDecl /dcEnumVariantDecl.
     immu u64/afterDc
         match readTokOptAtom /tokens u64:2
             case some u128Step/st: field /st nextPos:.
@@ -490,16 +495,25 @@ v/tup: capClient b l/dc l/dc }/rehydrateStructFieldsIfStripped
         if
             or
                 ge /fcur /n
-                ne
-                    dcAtOr /tokens /fcur dc:0
-                    /dcNamedStructFieldDecl
+                ne dcAtOr /tokens /fcur dc:0 } /itemHead
             match slice /tokens /fcur /n
                 case some l/dc/rem: bufExtend /out /rem.
                 case none: nop.
             set /fcur /n.
         else
+            immu u64/pPay skipAllComments /tokens wrapAdd /fcur u64:1.
             immu u64/tyEnd
-                skipTokenDcType /tokens wrapAdd /fcur u64:1.
+                if
+                    and
+                        /isEnum
+                        and
+                            lt /pPay /n
+                            eq
+                                dcAtOr /tokens /pPay dc:0
+                                /dcOptionalAbsent
+                    wrapAdd /pPay u64:1.
+                else
+                    skipTokenDcType /tokens /pPay.
             immu u64/afterTy skipAllComments /tokens /tyEnd.
             match slice /tokens /fcur /afterTy
                 case some l/dc/preF: bufExtend /out /preF.

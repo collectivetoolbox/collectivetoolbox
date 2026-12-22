@@ -606,7 +606,13 @@ v/void/lowerEnumVariantExpr buf/dcVal/out compEnv/env modScope/mScope
     if ne field /sr u32:0 } u8:24 } fault.
     immu u32/defIdx field /sr u32:1.
     immu enumDef/ed get field /env u32:6 } conv u64: /defIdx.
-    immu u64/vi resolveEnumVariantIndex /ed field /node u32:3.
+    immu symRef/vsym
+        structNew symRef:
+            ne field /node u32:1 } u32:0
+            field /node u32:2
+            field /node u32:3
+        }.
+    immu u64/vi resolveEnumVariantIndex /ed /vsym.
     immu enumVarDef/ev get field /ed u32:4 } /vi.
     if field /ev u32:1
         if ne len /args } u64:1 } fault.
@@ -735,7 +741,7 @@ v/void/lowerMatchExpr buf/dcVal/out compEnv/env modScope/mScope
     while lt /ai len /arms
         immu u64/vi
             resolveMatchVariantIndex /domainVars
-                field get /arms /ai } u32:0.
+                field get /arms /ai } u32:5.
         let u64/aj u64:0.
         while lt /aj /ai
             if eq get /armVisBuf /aj } /vi } fault.

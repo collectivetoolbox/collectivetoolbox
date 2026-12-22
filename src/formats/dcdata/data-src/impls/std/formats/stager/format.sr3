@@ -414,11 +414,14 @@ v/result/s/formatPreparedTopDecl srTopDecl/item
             immu l/srEnumVarDecl/vars field /e variants:.
             if eq len /vars } u64:0
                 return result/s:ok cat /head " }./n".
-            let b/hasVarComments false.
+            let b/hasVarMeta isSome field /e dcId:.
             foreach srEnumVarDecl/vd: /vars
-                if gt len field /vd commentsBefore: } } u64:0
-                    set /hasVarComments true.
-            if and field /e inlineBody: } not /hasVarComments
+                if
+                    or
+                        gt len field /vd commentsBefore: } } u64:0
+                        isSome field /vd dcId:
+                    set /hasVarMeta true.
+            if and field /e inlineBody: } not /hasVarMeta
                 let buf/s/tp bufNew s: wrapAdd len /vars } u64:2.
                 foreach srEnumVarDecl/vd: /vars
                     match field /vd payload:
@@ -428,9 +431,12 @@ v/result/s/formatPreparedTopDecl srTopDecl/item
                                     " "
                                     formatSrType /ty
                                     "//"
-                                    field /vd name:.
+                                    nonEmptyDeclName field /vd name:.
                         case none:
-                            bufPush /tp cat " :" field /vd name:.
+                            bufPush /tp
+                                cat
+                                    " :"
+                                    nonEmptyDeclName field /vd name:.
                 bufPush /tp ".".
                 immu s/inlineTail implode "" bufFreeze /tp.
                 if
@@ -443,6 +449,24 @@ v/result/s/formatPreparedTopDecl srTopDecl/item
             foreach srEnumVarDecl/vd: /vars
                 foreach srComment/c: field /vd commentsBefore:
                     bufPush /lines formatCommentLine u64:4 /c.
+                match field /vd dcId:
+                    case some dc/vdDc:
+                        bufPush /lines
+                            cat
+                                "    : @@dc "
+                                formatDcShorthand /vdDc
+                                "/n".
+                    case none: nop.
+                immu s/vnm
+                    if eq field /vd name: } ""
+                        match field /vd dcId:
+                            case some dc/vdDc:
+                                cat
+                                    "__var_"
+                                    formatDcShorthand /vdDc.
+                            case none: "__var".
+                    else
+                        field /vd name:.
                 match field /vd payload:
                     case some srType/ty:
                         bufPush /lines
@@ -450,11 +474,10 @@ v/result/s/formatPreparedTopDecl srTopDecl/item
                                 "    "
                                 formatSrType /ty
                                 "//"
-                                field /vd name:
+                                /vnm
                                 "./n".
                     case none:
-                        bufPush /lines
-                            cat "    :" field /vd name: } "./n".
+                        bufPush /lines cat "    :" /vnm "./n".
             result/s:ok implode "" bufFreeze /lines.
         case topValue srTopValueDecl/v:
             immu option/s/privKw

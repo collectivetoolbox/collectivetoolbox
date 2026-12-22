@@ -134,9 +134,10 @@ pub struct paramDecl: rawType l/u8.
 : @dc l8589982984
 pub struct fieldDecl: l/u8 rawType tup: b dcVal }.
 
-: Enum variant declaration (`name`, `hasPayload`, `payloadTy`).
+: Enum variant declaration (`name`, `hasPayload`, `payloadTy`,
+: `optDc`).
 : @dc l8589982985
-pub struct variantDecl: l/u8 b rawType.
+pub struct variantDecl: l/u8 b rawType tup: b dcVal }.
 
 : Brand / module-opaque type declaration (`isPub`, `isOpaque`,
 : `optDc`, `name`,
@@ -158,9 +159,9 @@ pub struct rawEnum: b tup: b dcVal } l/u8 l/variantDecl.
 pub struct fieldInit: l/u8 exprNode symRef.
 
 : Match case arm (`variantName`, `hasBind`, `bindTy`, `bindName`,
-: `body`).
+: `body`, `variantSym`).
 : @dc l8589982990
-pub struct matchArm: l/u8 b rawType l/u8 exprNode.
+pub struct matchArm: l/u8 b rawType l/u8 exprNode symRef.
 
 : Inline routine test case (`inputs`, `expectedKind`: 0=void, 1=fault,
 : 2=expr,
@@ -275,7 +276,7 @@ pub struct brandDef: u32 b b tup: b dcVal } l/u8 rType.
 
 : Single variant definition of a StageR enum declaration.
 : @dc l8589983000
-pub struct enumVarDef: l/u8 b rType u32.
+pub struct enumVarDef: l/u8 b rType u32 tup: b dcVal }.
 
 : Resolved StageR enum declaration metadata.
 : @dc l8589983001
@@ -807,3 +808,21 @@ pub v/b/namedFieldMatchesSym namedFieldDef/nf symRef/fsym
                 eq field /od u32:1 } field /fsym u32:1.
     immu l/u8/fn field /nf u32:0.
     and gt len /fn } u64:0 } eq /fn field /fsym u32:2.
+
+: Returns `true` iff `ev` matches variant selector `vsym` (by `dcVal`
+: when `vsym` is an `[atom_dc]`, falling back to decoded error keyword
+: bytes for `error` Short Dcs, or by non-empty `name` otherwise).
+pub v/b/enumVarMatchesSym enumVarDef/ev symRef/vsym
+    immu tup: b dcVal }/od field /ev u32:4.
+    if field /vsym u32:0
+        if
+            and
+                field /od u32:0
+                eq field /od u32:1 } field /vsym u32:1
+            return true.
+        return
+            and
+                gt len field /vsym u32:2 } } u64:0
+                eq field /ev u32:0 } field /vsym u32:2.
+    immu l/u8/vn field /ev u32:0.
+    and gt len /vn } u64:0 } eq /vn field /vsym u32:2.

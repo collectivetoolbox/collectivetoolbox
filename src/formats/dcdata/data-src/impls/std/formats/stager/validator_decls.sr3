@@ -92,6 +92,7 @@ pub struct srResolvedEnumSite:
     srSpan/span.
     srCanonTypeKey/key.
     s/variant.
+    option/dc/variantDc.
 
 : Resolved named-struct field `dcId` recorded at `(line, col)`.
 pub struct srResolvedFieldSite: srSpan/span dc/dcId.

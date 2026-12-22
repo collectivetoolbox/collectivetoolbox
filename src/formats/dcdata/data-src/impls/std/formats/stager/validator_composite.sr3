@@ -718,10 +718,27 @@ v/option/vExprCheckRes/tryCheckNamedStructOrEnumExpr
                                     "' is not an 'enum' at "
                                     formatSpan /sp.
         immu s/vname field /expr strVal:.
+        immu option/dc/wantVdc field /expr optDc:.
         let option/srEnumVarDef/vopt option/srEnumVarDef:none.
         foreach srEnumVarDef/vd: field /ed variants:
-            if eq field /vd name: } /vname
+            immu b/vMatched
+                match /wantVdc
+                    case some dc/wvd:
+                        eq field /vd dcId: } option/dc:some /wvd.
+                    case none:
+                        and
+                            ne field /vd name: } ""
+                            eq field /vd name: } /vname.
+            if /vMatched
                 set /vopt option/srEnumVarDef:some /vd.
+        immu s/vDisp
+            match /wantVdc
+                case some dc/wvd:
+                    if ne /vname ""
+                        /vname.
+                    else
+                        cat "dc//" formatDcShorthand /wvd.
+                case none: /vname.
         immu srEnumVarDef/vdef
             match /vopt
                 case some srEnumVarDef/vd: /vd.
@@ -733,7 +750,7 @@ v/option/vExprCheckRes/tryCheckNamedStructOrEnumExpr
                                     "Unknown enum variant '"
                                     field /ck name:
                                     ":"
-                                    /vname
+                                    /vDisp
                                     "' at "
                                     formatSpan /sp.
         let srModValState/vst /initVst.
@@ -750,7 +767,7 @@ v/option/vExprCheckRes/tryCheckNamedStructOrEnumExpr
                                         "Enum variant '"
                                         field /ck name:
                                         ":"
-                                        /vname
+                                        /vDisp
                                         "' requires payload at "
                                         formatSpan /sp.
                     case some srExpr/_pe:
@@ -794,7 +811,7 @@ v/option/vExprCheckRes/tryCheckNamedStructOrEnumExpr
                                     "Unit enum variant '"
                                     field /ck name:
                                     ":"
-                                    /vname
+                                    /vDisp
                                     "' takes no payload at "
                                     formatSpan /sp.
         set /vst
@@ -805,7 +822,8 @@ v/option/vExprCheckRes/tryCheckNamedStructOrEnumExpr
                         structNew srResolvedEnumSite:
                             span: /sp
                             key: /ck
-                            variant: /vname
+                            variant: field /vdef name:
+                            variantDc: field /vdef dcId:
                         }
                     }.
         return

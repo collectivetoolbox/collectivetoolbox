@@ -972,12 +972,36 @@ pub v/tup: b srParseStep }/tryParseSr3ColonWordExpr l/lexTok/tokens
                 }.
         set /isIdentEnum true.
         set /enumTargetToks tokIdent /prefix.
-    immu l/u8/vErr checkValidIdent /suffix /line /col b"enum variant".
-    if gt len /vErr } u64:0
-        return tupNew: true srStepDone false l/dcVal: } /st /vErr } }.
+    let b/isIdentVar false.
+    let l/dcVal/varTargetToks l/dcVal: }.
+    immu tup: b l/u8 }/vdcp stripPrefixBytes /suffix b"dc//".
+    if field /vdcp u32:0
+        immu tup: b dcVal l/u8 }/vsh
+            parseDcShorthand field /vdcp u32:1.
+        if not field /vsh u32:0
+            return
+                tupNew:
+                    true
+                    srStepDone false
+                        l/dcVal: }
+                        /st
+                        field /vsh u32:2
+                }.
+        set /varTargetToks tokAtomDc field /vsh u32:1.
+    else
+        immu l/u8/vErr
+            checkValidIdent /suffix /line /col b"enum variant".
+        if gt len /vErr } u64:0
+            return
+                tupNew:
+                    true
+                    srStepDone false l/dcVal: } /st /vErr
+                }.
+        set /isIdentVar true.
+        set /varTargetToks tokIdent /suffix.
     let b/knownLocal false.
     let b/expPayload false.
-    if /isIdentEnum
+    if and /isIdentEnum /isIdentVar
         immu tup: b b b }/lk
             lookupSr3LocalEnumVariant
                 field /st u32:8
@@ -1012,7 +1036,7 @@ pub v/tup: b srParseStep }/tryParseSr3ColonWordExpr l/lexTok/tokens
             structNew srSavedFrame:
                 /line /col u64:0 u64:0 /knownLocal /expPayload
                 /enumTargetToks
-                tokIdent /suffix
+                /varTargetToks
                 /word l/u64: } /st l/tup: l/dcVal l/dcVal }: }
             }
     }.

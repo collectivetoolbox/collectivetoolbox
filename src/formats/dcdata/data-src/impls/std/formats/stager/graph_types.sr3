@@ -33,9 +33,10 @@ use std/formats/stager/ast:
     srBlockItem srTestCase srTestBlock srAnonRoutine srRoutineDecl
     srPosStructDecl srNamedStructDecl srBrandDecl srEnumDecl
     srTopValueDecl srTopDecl srModule srExpr ekStructNew
-    ekNamedStructNew ekEnumVariant ekValueRef ekLet ekConst
-    ekRoutineDecl ekAnonRoutine ekInlineCall ekCall ekBlock ekForEach
-    ekMatch ekUnary ekBinary ekTernary nonNegIntToDecS formatSrType
+    ekNamedStructNew ekEnumVariant ekNamedField ekNamedWith ekValueRef
+    ekLet ekConst ekRoutineDecl ekAnonRoutine ekInlineCall ekCall
+    ekBlock ekForEach ekMatch ekUnary ekBinary ekTernary
+    srErrorKeywordToDc nonNegIntToDecS formatSrType
 }.
 use std/formats/stager/decode:
     decodeTopDeclAtLine decodeAnonRoutineAtLine decodeTestSuiteAtLine
@@ -56,11 +57,122 @@ use std/formats/stager/validator_types:
 }.
 use std/formats/stager/validator_decls:
     srResolvedCallSite srResolvedValSite srResolvedEnumSite
+    srResolvedFieldSite
 }.
 use std/formats/stager/validator_workspace:
     srWorkspaceInput srValidatedModule srValidatedWorkspace
     vWorkspaceRes parseAndValidateWorkspace topDeclUsesStager
 }.
+
+: Inclusive lower bound (`2^33`) of the System graph node ID region.
+: @dc l8590017882
+pub u128/systemRegionStart u128:8589934592.
+
+: Inclusive upper bound (`2^34 - 1`) of the System graph node ID
+: region.
+: @dc l8590017883
+pub u128/systemRegionEnd u128:17179869183.
+
+: Seen `dc` -> location string entry for duplicate `: @dc` detection.
+: @dc l8590017480
+pub struct seenDcLocEntry: dc/dcId s/locDesc.
+
+: Validates an assigned `dc` on `(locDesc, pubDcSyntax)` against
+: `seenDcs`, returning `(ok, updatedSeen, errMsg)`.
+: @dc l8590017895
+pub v/tup: b l/seenDcLocEntry s }/validateAssignedDc dc/d s/locDesc
+        b/pubDcSyntax l/seenDcLocEntry/seenDcs
+    foreach seenDcLocEntry/prev: /seenDcs
+        if eq field /prev dcId: } /d
+            return
+                tupNew:
+                    false /seenDcs
+                    cat
+                        "Duplicate StageL Dc identity '"
+                        formatDcShorthand /d
+                        "' shared by "
+                        field /prev locDesc:
+                        " and "
+                        /locDesc
+                }.
+    immu l/seenDcLocEntry/nextSeen
+        concat /seenDcs
+            l/seenDcLocEntry:
+                structNew seenDcLocEntry: dcId: /d locDesc: /locDesc }
+            }.
+    immu dcKind/dk classifyDc /d.
+    if /pubDcSyntax
+        immu b/isShortOrFmt
+            match /dk
+                case short u32/_sid: true.
+                case format formatId/_fid: true.
+                else false.
+        if not /isShortOrFmt
+            return
+                tupNew:
+                    false /nextSeen
+                    cat
+                        "'pub dc//"
+                        formatDcShorthand /d
+                        "' in "
+                        /locDesc
+                        " must target a Short or Format Dc"
+                }.
+        return tupNew: true /nextSeen "" }.
+    match /dk
+        case long u128/nid:
+            if
+                or
+                    lt /nid /systemRegionStart
+                    gt /nid /systemRegionEnd
+                tupNew:
+                    false /nextSeen
+                    cat
+                        "': @@dc l"
+                        nonNegIntToDecS conv int: /nid
+                        "' on "
+                        /locDesc
+                        " is outside System region"
+                }.
+            else
+                tupNew: true /nextSeen "" }.
+        else
+            tupNew:
+                false /nextSeen
+                cat
+                    "': @@dc "
+                    formatDcShorthand /d
+                    "' on "
+                    /locDesc
+                    " must be a System-block 'l<id>' node ID"
+            }.
+
+: Encodes and Gate-4 roundtrips non-empty `tests` on `r`, returning
+: `(ok, optSuiteTokens, errMsg)`.
+: @dc l8590017916
+pub v/tup: b option/l/dc s }/encodeVerifiedTestSuite srRoutineDecl/r
+        s/label
+    let b/hasTests false.
+    foreach srTestBlock/tb: field /r tests:
+        if gt len field /tb cases: } } u64:0 } set /hasTests true.
+    if not /hasTests } return tupNew: true option/l/dc:none "" }.
+    match encodeTestSuiteToDcTokens field /r tests:
+        case err error/_e:
+            tupNew:
+                false option/l/dc:none
+                cat "Failed test-suite encode on " /label
+            }.
+        case ok l/dc/stoks:
+            match decodeTestSuiteAtLine /stoks u64:1
+                case err error/_e2:
+                    tupNew:
+                        false option/l/dc:none
+                        cat
+                            "Gate 4 test-suite roundtrip failed on "
+                            /label
+                    }.
+                case ok l/srTestBlock/_tbs:
+                    tupNew: true option/l/dc:some /stoks } "" }.
 
 : Canonical `(namespace, originalName)` -> `dc` mapping entry.
 : @dc l8590017471
@@ -448,20 +560,34 @@ pub v/srTopDecl/stripNonRoutineTopDeclMeta srTopDecl/item
                     fields:
                     bufFreeze /fbuf.
         case enumDecl srEnumDecl/e:
+            let buf/srEnumVarDecl/vbuf
+                bufNew srEnumVarDecl: len field /e variants:.
+            foreach srEnumVarDecl/vd: field /e variants:
+                immu s/strippedName
+                    if isSome field /vd dcId: } "" field /vd name:.
+                bufPush /vbuf
+                    with
+                        with /vd commentsBefore: l/srComment: }
+                        name:
+                        /strippedName.
             srTopDecl:enumDecl
                 with
                     with
                         with
                             with
-                                with /e commentsBefore: l/srComment: }
-                                stagelInternal:
+                                with
+                                    with /e commentsBefore:
+                                        l/srComment: }
+                                    stagelInternal:
+                                    false
+                                pubDcSyntax:
                                 false
-                            pubDcSyntax:
-                            false
-                        dcId:
-                        option/dc:none
-                    name:
-                    "".
+                            dcId:
+                            option/dc:none
+                        name:
+                        ""
+                    variants:
+                    bufFreeze /vbuf.
         else /item.
 
 : Rehydrates external graph metadata (`commentsBefore`,
@@ -558,20 +684,46 @@ pub v/srTopDecl/rehydrateNonRoutineTopDeclMeta srTopDecl/item
                     fields:
                     bufFreeze /fbuf.
         case enumDecl srEnumDecl/e:
+            immu l/srEnumVarDecl/origVars
+                match /origItem
+                    case enumDecl srEnumDecl/oe:
+                        field /oe variants:.
+                    else l/srEnumVarDecl: }.
+            let buf/srEnumVarDecl/vbuf
+                bufNew srEnumVarDecl: len field /e variants:.
+            let u64/vi u64:0.
+            foreach srEnumVarDecl/vd: field /e variants:
+                immu srEnumVarDecl/restored
+                    match get /origVars /vi
+                        case none: /vd.
+                        case some srEnumVarDecl/ovd:
+                            with
+                                with /vd commentsBefore:
+                                    field /ovd commentsBefore:
+                                name:
+                                if eq field /vd name: } ""
+                                    field /ovd name:.
+                                else
+                                    field /vd name:.
+                bufPush /vbuf /restored.
+                set /vi wrapAdd /vi u64:1.
             srTopDecl:enumDecl
                 with
                     with
                         with
                             with
-                                with /e commentsBefore: /comments
-                                stagelInternal:
-                                /stagelInternal
-                            pubDcSyntax:
-                            /pubDcSyntax
-                        dcId:
-                        /dcId
-                    name:
-                    /name.
+                                with
+                                    with /e commentsBefore: /comments
+                                    stagelInternal:
+                                    /stagelInternal
+                                pubDcSyntax:
+                                /pubDcSyntax
+                            dcId:
+                            /dcId
+                        name:
+                        /name
+                    variants:
+                    bufFreeze /vbuf.
         else /item.
 
 : Returns `true` iff `text` starts with `prefix` in `dcs` characters.
@@ -825,3 +977,794 @@ pub v/tup: b s s }/applyLineDcInsertions s/original
         if lt wrapAdd /idx u64:1 } /nLines } bufPush /out "/n".
         set /idx wrapAdd /idx u64:1.
     tupNew: true implode "" bufFreeze /out } "" }.
+
+: Local constant `(ty, name)` -> `dc` entry.
+: @dc l8590017481
+struct localValDcEntry: srType/ty s/name dc/dcId.
+
+: Local routine `(name, params)` -> `dc` entry.
+: @dc l8590017482
+struct localRoutineDcEntry: s/name l/srType/params dc/dcId.
+
+: Per-module lookup tables for `rewriteTopDeclRefsToDc`.
+: @dc l8590017483
+pub struct declRewriteMaps:
+    srValidatedModule/vm.
+    l/srCanonTypeDcEntry/allStructDcs.
+    l/srCanonTypeDcEntry/allNominalDcs.
+    l/spanDcEntry/valDcsBySpan.
+    l/spanDcEntry/routineDcsBySpan.
+    l/spanDcEntry/enumDcsBySpan.
+    l/spanDcEntry/enumVarDcsBySpan.
+    l/spanDcEntry/fieldDcsBySpan.
+
+: Lexical shadow frame `(values, routines)` inside a routine or block.
+: @dc l8590017484
+struct shadowLayer: l/s/values l/s/routines.
+
+: Expression rewrite result `(expr, shadows)` threading local
+: bindings.
+: @dc l8590017485
+struct exprRewriteStep: srExpr/expr l/shadowLayer/shadows.
+
+: Returns `true` iff `name` is shadowed as a local value in `shadows`.
+: @dc l8590017901
+v/b/shadowsHasValue l/shadowLayer/shadows s/name
+    foreach shadowLayer/layer: /shadows
+        foreach s/vn: field /layer values:
+            if eq /vn /name } return true.
+    false.
+
+: Returns `true` iff `name` is shadowed as a nested routine in
+: `shadows`.
+: @dc l8590017902
+v/b/shadowsHasRoutine l/shadowLayer/shadows s/name
+    foreach shadowLayer/layer: /shadows
+        foreach s/rn: field /layer routines:
+            if eq /rn /name } return true.
+    false.
+
+: Appends `name` to the innermost `values` list of `shadows` (if any).
+: @dc l8590017903
+v/l/shadowLayer/shadowsInsertTopValue l/shadowLayer/shadows s/name
+    immu u64/n len /shadows.
+    if eq /n u64:0 } return /shadows.
+    let buf/shadowLayer/out bufNew shadowLayer: /n.
+    let u64/i u64:0.
+    while lt /i /n
+        match get /shadows /i
+            case none: nop.
+            case some shadowLayer/ly:
+                if eq wrapAdd /i u64:1 } /n
+                    bufPush /out
+                        with /ly values:
+                            concat field /ly values: } l/s: /name }.
+                else
+                    bufPush /out /ly.
+        set /i wrapAdd /i u64:1.
+    bufFreeze /out.
+
+: Rewrites a `srType` using `maps`.
+: @dc l8590017904
+v/srType/mapsRewriteType declRewriteMaps/maps srType/ty
+    rewriteTypeToStructDcs /ty
+        field /maps vm:
+        field /maps allStructDcs:
+        field /maps allNominalDcs:.
+
+: Rewrites all `srType`s in `types` using `maps`.
+: @dc l8590017905
+v/l/srType/mapsRewriteTypes declRewriteMaps/maps l/srType/types
+    let buf/srType/out bufNew srType: len /types.
+    foreach srType/t: /types
+        bufPush /out mapsRewriteType /maps /t.
+    bufFreeze /out.
+
+: Rewrites an anonymous routine's signature and body to `dc/<id>`
+: refs.
+: @dc l8590017906
+v/srAnonRoutine/rewriteAnonRoutineRefs srAnonRoutine/r
+        declRewriteMaps/maps l/shadowLayer/shadows
+    let buf/s/pnames bufNew s: len field /r params:.
+    let buf/srParam/pbuf bufNew srParam: len field /r params:.
+    foreach srParam/p: field /r params:
+        bufPush /pnames field /p name:.
+        bufPush /pbuf with /p ty: mapsRewriteType /maps field /p ty:.
+    immu l/shadowLayer/innerShadows
+        concat /shadows
+            l/shadowLayer:
+                structNew shadowLayer:
+                    values: bufFreeze /pnames
+                    routines: l/s: }
+                }
+            }.
+    let buf/srExpr/bbuf bufNew srExpr: len field /r bodyBox:.
+    foreach srExpr/b: field /r bodyBox:
+        immu exprRewriteStep/bs
+            rewriteExprRefs /b /maps /innerShadows.
+        bufPush /bbuf field /bs expr:.
+    structNew srAnonRoutine:
+        returnType: mapsRewriteType /maps field /r returnType:
+        params: bufFreeze /pbuf
+        isSlurpy: field /r isSlurpy:
+        bodyBox: bufFreeze /bbuf
+        span: field /r span:
+    }.
+
+: Rewrites a named routine's signature, inline tests, and body to
+: `dc/<id>` refs.
+: @dc l8590017907
+v/srRoutineDecl/rewriteRoutineRefs srRoutineDecl/r
+        declRewriteMaps/maps l/shadowLayer/shadows
+    let buf/s/pnames bufNew s: len field /r params:.
+    let buf/srParam/pbuf bufNew srParam: len field /r params:.
+    foreach srParam/p: field /r params:
+        bufPush /pnames field /p name:.
+        bufPush /pbuf with /p ty: mapsRewriteType /maps field /p ty:.
+    immu l/shadowLayer/innerShadows
+        concat /shadows
+            l/shadowLayer:
+                structNew shadowLayer:
+                    values: bufFreeze /pnames
+                    routines: l/s: }
+                }
+            }.
+    let buf/srTestBlock/tbuf bufNew srTestBlock: len field /r tests:.
+    foreach srTestBlock/tb: field /r tests:
+        let buf/srTestCase/cbuf
+            bufNew srTestCase: len field /tb cases:.
+        foreach srTestCase/tc: field /tb cases:
+            let buf/srExpr/ibuf bufNew srExpr: len field /tc inputs:.
+            foreach srExpr/inp: field /tc inputs:
+                immu exprRewriteStep/is
+                    rewriteExprRefs /inp /maps /innerShadows.
+                bufPush /ibuf field /is expr:.
+            let buf/srExpr/ebuf bufNew srExpr: len field /tc expExpr:.
+            foreach srExpr/ex: field /tc expExpr:
+                immu exprRewriteStep/es
+                    rewriteExprRefs /ex /maps /innerShadows.
+                bufPush /ebuf field /es expr:.
+            bufPush /cbuf
+                with
+                    with /tc inputs: bufFreeze /ibuf
+                    expExpr:
+                    bufFreeze /ebuf.
+        bufPush /tbuf with /tb cases: bufFreeze /cbuf.
+    let buf/srExpr/bbuf bufNew srExpr: len field /r bodyBox:.
+    foreach srExpr/b: field /r bodyBox:
+        immu exprRewriteStep/bs
+            rewriteExprRefs /b /maps /innerShadows.
+        bufPush /bbuf field /bs expr:.
+    with
+        with
+            with
+                with /r returnType:
+                    mapsRewriteType /maps field /r returnType:
+                params:
+                bufFreeze /pbuf
+            tests:
+            bufFreeze /tbuf
+        bodyBox:
+        bufFreeze /bbuf.
+
+: Resolves a `struct` or named `struct` `srSymTarget` to `dcId` via
+: `maps`.
+: @dc l8590017908
+v/srSymTarget/rewriteStructSymTarget srSymTarget/sym
+        declRewriteMaps/maps
+    match /sym
+        case ident s/n:
+            immu srValidatedModule/vm field /maps vm:.
+            match lookupLocalType field /vm localStructs: } /n
+                case none: /sym.
+                case some srCanonTypeKey/ck:
+                    match
+                        lookupCanonTypeDc
+                            field /maps allStructDcs:
+                            /ck
+                        case some dc/d: srSymTarget:dcId /d.
+                        case none: /sym.
+        case dcId dc/_d: /sym.
+
+: Returns `true` iff `spans` contains `target`.
+v/b/spanListContains l/srSpan/spans srSpan/target
+    foreach srSpan/sp: /spans
+        if eq /sp /target } return true.
+    false.
+
+: Resolves an `enum` `srSymTarget` at `span` to `dcId` via `maps`.
+: @dc l8590017909
+v/srSymTarget/rewriteEnumSymTarget srSymTarget/sym srSpan/span
+        declRewriteMaps/maps
+    match /sym
+        case ident s/n:
+            match lookupSpanDc field /maps enumDcsBySpan: } /span
+                case some dc/d: srSymTarget:dcId /d.
+                case none:
+                    immu srValidatedModule/vm field /maps vm:.
+                    match
+                        lookupLocalType field /vm localNominals: } /n
+                        case none: /sym.
+                        case some srCanonTypeKey/nk:
+                            match
+                                lookupCanonTypeDc
+                                    field /maps allNominalDcs:
+                                    /nk
+                                case some dc/d2: srSymTarget:dcId /d2.
+                                case none: /sym.
+        case dcId dc/_d: /sym.
+
+: Rewrites a `srExpr` tree to self-contained `dc/<id>` references
+: while
+: respecting lexical shadow scopes (`rewrite_expr_refs` parity).
+: @dc l8590017910
+v/exprRewriteStep/rewriteExprRefs srExpr/expr declRewriteMaps/maps
+        l/shadowLayer/shadows
+    immu u8/k field /expr kind:.
+    immu srSpan/sp field /expr span:.
+    immu l/srType/newTypes mapsRewriteTypes /maps field /expr types:.
+    if or eq /k /ekLet } eq /k /ekConst
+        let buf/srExpr/abuf bufNew srExpr: len field /expr args:.
+        foreach srExpr/a: field /expr args:
+            immu exprRewriteStep/as rewriteExprRefs /a /maps /shadows.
+            bufPush /abuf field /as expr:.
+        immu l/shadowLayer/nextSh
+            shadowsInsertTopValue /shadows field /expr strVal:.
+        return
+            structNew exprRewriteStep:
+                expr:
+                    with
+                        with /expr types: /newTypes
+                        args:
+                        bufFreeze /abuf
+                shadows: /nextSh
+            }.
+    if eq /k /ekForEach
+        immu l/srExpr/args field /expr args:.
+        let buf/srExpr/abuf bufNew srExpr: len /args.
+        match get /args u64:0
+            case some srExpr/seqE:
+                immu exprRewriteStep/ss
+                    rewriteExprRefs /seqE /maps /shadows.
+                bufPush /abuf field /ss expr:.
+            case none: nop.
+        immu l/shadowLayer/iterSh
+            concat /shadows
+                l/shadowLayer:
+                    structNew shadowLayer:
+                        values: l/s: field /expr strVal: } }
+                        routines: l/s: }
+                    }
+                }.
+        match get /args u64:1
+            case some srExpr/bodyE:
+                immu exprRewriteStep/bs
+                    rewriteExprRefs /bodyE /maps /iterSh.
+                bufPush /abuf field /bs expr:.
+            case none: nop.
+        return
+            structNew exprRewriteStep:
+                expr:
+                    with
+                        with /expr types: /newTypes
+                        args:
+                        bufFreeze /abuf
+                shadows: /shadows
+            }.
+    if eq /k /ekMatch
+        immu b/isErrMatch
+            spanListContains
+                field field /maps vm: } errorMatchSpans:
+                /sp.
+        immu l/srExpr/args field /expr args:.
+        let buf/srExpr/abuf bufNew srExpr: len /args.
+        match get /args u64:0
+            case some srExpr/scrE:
+                immu exprRewriteStep/ss
+                    rewriteExprRefs /scrE /maps /shadows.
+                bufPush /abuf field /ss expr:.
+            case none: nop.
+        match get /args u64:1
+            case some srExpr/fbE:
+                immu exprRewriteStep/fs
+                    rewriteExprRefs /fbE /maps /shadows.
+                bufPush /abuf field /fs expr:.
+            case none: nop.
+        let buf/srMatchArm/mbuf
+            bufNew srMatchArm: len field /expr arms:.
+        foreach srMatchArm/arm: field /expr arms:
+            let s/armVname field /arm variant:.
+            let option/dc/armVdc field /arm variantDc:.
+            if /isErrMatch
+                set /armVdc srErrorKeywordToDc field /arm variant:.
+            else
+                match
+                    lookupSpanDc
+                        field /maps fieldDcsBySpan:
+                        field /arm span:
+                    case some dc/evd:
+                        set /armVname "".
+                        set /armVdc option/dc:some /evd.
+                    case none: nop.
+            match field /arm binding:
+                case none:
+                    immu exprRewriteStep/bs
+                        rewriteExprRefs
+                            field /arm body:
+                            /maps
+                            /shadows.
+                    bufPush /mbuf
+                        with
+                            with
+                                with /arm variant: /armVname
+                                variantDc:
+                                /armVdc
+                            body:
+                            field /bs expr:.
+                case some srParam/bp:
+                    immu l/shadowLayer/armSh
+                        concat /shadows
+                            l/shadowLayer:
+                                structNew shadowLayer:
+                                    values: l/s: field /bp name: } }
+                                    routines: l/s: }
+                                }
+                            }.
+                    immu exprRewriteStep/bs
+                        rewriteExprRefs
+                            field /arm body:
+                            /maps
+                            /armSh.
+                    bufPush /mbuf
+                        with
+                            with
+                                with
+                                    with /arm variant: /armVname
+                                    variantDc:
+                                    /armVdc
+                                binding:
+                                option/srParam:some
+                                    with /bp ty:
+                                        mapsRewriteType /maps
+                                            field /bp ty:
+                            body:
+                            field /bs expr:.
+        return
+            structNew exprRewriteStep:
+                expr:
+                    with
+                        with
+                            with /expr types: /newTypes
+                            args:
+                            bufFreeze /abuf
+                        arms:
+                        bufFreeze /mbuf
+                shadows: /shadows
+            }.
+    if eq /k /ekBlock
+        let buf/s/rnames bufNew s: u64:4.
+        foreach srBlockItem/bi: field /expr stmts:
+            match /bi
+                case comment srComment/_c: nop.
+                case expr srExpr/se:
+                    if eq field /se kind: } /ekRoutineDecl
+                        foreach srRoutineDecl/nr:
+                            field /se nestedRoutines:
+                            bufPush /rnames field /nr name:.
+        let l/shadowLayer/curSh
+            concat /shadows
+                l/shadowLayer:
+                    structNew shadowLayer:
+                        values: l/s: }
+                        routines: bufFreeze /rnames
+                    }
+                }.
+        let buf/srBlockItem/sbuf
+            bufNew srBlockItem: len field /expr stmts:.
+        foreach srBlockItem/bi: field /expr stmts:
+            match /bi
+                case comment srComment/c:
+                    bufPush /sbuf srBlockItem:comment /c.
+                case expr srExpr/se:
+                    immu exprRewriteStep/stStep
+                        rewriteExprRefs /se /maps /curSh.
+                    set /curSh field /stStep shadows:.
+                    bufPush /sbuf
+                        srBlockItem:expr field /stStep expr:.
+        return
+            structNew exprRewriteStep:
+                expr:
+                    with
+                        with /expr types: /newTypes
+                        stmts:
+                        bufFreeze /sbuf
+                shadows: /shadows
+            }.
+    let buf/srExpr/abuf bufNew srExpr: len field /expr args:.
+    foreach srExpr/a: field /expr args:
+        immu exprRewriteStep/as rewriteExprRefs /a /maps /shadows.
+        bufPush /abuf field /as expr:.
+    let buf/srFieldInit/fbuf
+        bufNew srFieldInit: len field /expr fields:.
+    foreach srFieldInit/fi: field /expr fields:
+        immu exprRewriteStep/fs
+            rewriteExprRefs field /fi val: } /maps /shadows.
+        immu srFieldInit/rewFi
+            match
+                lookupSpanDc
+                    field /maps fieldDcsBySpan:
+                    field /fi span:
+                case some dc/fdc:
+                    with
+                        with
+                            with /fi name: ""
+                            fieldDc:
+                            option/dc:some /fdc
+                        val:
+                        field /fs expr:.
+                case none: with /fi val: field /fs expr:.
+        bufPush /fbuf /rewFi.
+    let buf/srRoutineDecl/nrbuf
+        bufNew srRoutineDecl: len field /expr nestedRoutines:.
+    foreach srRoutineDecl/nr: field /expr nestedRoutines:
+        bufPush /nrbuf rewriteRoutineRefs /nr /maps /shadows.
+    let buf/srAnonRoutine/arbuf
+        bufNew srAnonRoutine: len field /expr anonRoutines:.
+    foreach srAnonRoutine/ar: field /expr anonRoutines:
+        bufPush /arbuf rewriteAnonRoutineRefs /ar /maps /shadows.
+    let u8/newKind /k.
+    let u32/newAux field /expr auxU32:.
+    let srSymTarget/newSym field /expr sym:.
+    let s/newStrVal field /expr strVal:.
+    let option/dc/newOptDc field /expr optDc:.
+    if eq /k /ekValueRef
+        match /newSym
+            case ident s/n:
+                if not shadowsHasValue /shadows /n
+                    match lookupSpanDc field /maps valDcsBySpan: } /sp
+                        case some dc/d:
+                            set /newSym srSymTarget:dcId /d.
+                        case none: nop.
+            case dcId dc/_d: nop.
+    elif eq /k /ekCall
+        match /newSym
+            case ident s/n:
+                if not shadowsHasRoutine /shadows /n
+                    match
+                        lookupSpanDc
+                            field /maps routineDcsBySpan:
+                            /sp
+                        case some dc/d:
+                            set /newSym srSymTarget:dcId /d.
+                        case none: nop.
+            case dcId dc/_d: nop.
+    elif or eq /k /ekUnary } or eq /k /ekBinary } eq /k /ekTernary
+        match lookupSpanDc field /maps routineDcsBySpan: } /sp
+            case some dc/d:
+                set /newKind /ekCall.
+                set /newAux u32:0.
+                set /newSym srSymTarget:dcId /d.
+            case none: nop.
+    elif or eq /k /ekStructNew } eq /k /ekNamedStructNew
+        set /newSym rewriteStructSymTarget /newSym /maps.
+    elif or eq /k /ekNamedField } eq /k /ekNamedWith
+        match lookupSpanDc field /maps fieldDcsBySpan: } /sp
+            case some dc/fdc:
+                set /newStrVal "".
+                set /newOptDc option/dc:some /fdc.
+            case none: nop.
+    elif eq /k /ekEnumVariant
+        set /newSym rewriteEnumSymTarget /newSym /sp /maps.
+        match lookupSpanDc field /maps enumVarDcsBySpan: } /sp
+            case some dc/vdc:
+                set /newStrVal "".
+                set /newOptDc option/dc:some /vdc.
+            case none: nop.
+    structNew exprRewriteStep:
+        expr:
+            with
+                with
+                    with
+                        with
+                            with
+                                with
+                                    with
+                                        with
+                                            with
+                                                with /expr kind:
+                                                    /newKind
+                                                auxU32:
+                                                /newAux
+                                            strVal:
+                                            /newStrVal
+                                        optDc:
+                                        /newOptDc
+                                    types:
+                                    /newTypes
+                                sym:
+                                /newSym
+                            args:
+                            bufFreeze /abuf
+                        fields:
+                        bufFreeze /fbuf
+                    nestedRoutines:
+                    bufFreeze /nrbuf
+                anonRoutines:
+                bufFreeze /arbuf
+        shadows: /shadows
+    }.
+
+: Rewrites a top-level declaration (`srTopDecl`) so all non-shadowed
+: constant, routine, struct, brand, type, and enum references use
+: their
+: assigned `dc/<id>` (`rewrite_top_decl_refs_to_dc` parity).
+: @dc l8590017911
+pub v/srTopDecl/rewriteTopDeclRefsToDc srTopDecl/decl
+        declRewriteMaps/maps
+    match /decl
+        case topValue srTopValueDecl/v:
+            immu exprRewriteStep/vs
+                rewriteExprRefs
+                    field /v value:
+                    /maps
+                    l/shadowLayer: }.
+            srTopDecl:topValue
+                with
+                    with /v ty:
+                        mapsRewriteType /maps field /v ty:
+                    value:
+                    field /vs expr:.
+        case routine srRoutineDecl/r:
+            srTopDecl:routine
+                rewriteRoutineRefs /r /maps l/shadowLayer: }.
+        case posStruct srPosStructDecl/s:
+            srTopDecl:posStruct
+                with /s fields:
+                    mapsRewriteTypes /maps field /s fields:.
+        case brandType srBrandDecl/b:
+            srTopDecl:brandType
+                with /b innerTy:
+                    mapsRewriteType /maps field /b innerTy:.
+        case namedStruct srNamedStructDecl/s:
+            let buf/srFieldDecl/fbuf
+                bufNew srFieldDecl: len field /s fields:.
+            foreach srFieldDecl/fd: field /s fields:
+                bufPush /fbuf
+                    with /fd ty: mapsRewriteType /maps field /fd ty:.
+            srTopDecl:namedStruct with /s fields: bufFreeze /fbuf.
+        case enumDecl srEnumDecl/e:
+            let buf/srEnumVarDecl/vbuf
+                bufNew srEnumVarDecl: len field /e variants:.
+            foreach srEnumVarDecl/vd: field /e variants:
+                immu option/srType/np
+                    match field /vd payload:
+                        case some srType/pt:
+                            option/srType:some
+                                mapsRewriteType /maps /pt.
+                        case none: option/srType:none.
+                bufPush /vbuf with /vd payload: /np.
+            srTopDecl:enumDecl with /e variants: bufFreeze /vbuf.
+        case comment srComment/_c: /decl.
+
+: Looks up `(ty, name)` in `entries`.
+: @dc l8590017912
+v/option/dc/lookupLocalValDc l/localValDcEntry/entries srType/ty
+        s/name
+    foreach localValDcEntry/e: /entries
+        if and eq field /e name: } /name } eq field /e ty: } /ty
+            return option/dc:some field /e dcId:.
+    option/dc:none.
+
+: Looks up `(name, params)` in `entries`.
+: @dc l8590017913
+v/option/dc/lookupLocalRoutineDc l/localRoutineDcEntry/entries s/name
+        l/srType/params
+    foreach localRoutineDcEntry/e: /entries
+        if
+            and
+                eq field /e name: } /name
+                eq field /e params: } /params
+            return option/dc:some field /e dcId:.
+    option/dc:none.
+
+: Builds `declRewriteMaps` for one validated module `vm`, returning
+: `ok(maps)` or a diagnostic `s`.
+: @dc l8590017914
+pub v/tup: b declRewriteMaps s }/buildModuleRewriteMaps
+        srValidatedModule/vm l/srCanonTypeDcEntry/allStructDcs
+        l/srCanonTypeDcEntry/allNominalDcs s/nsKey
+    let buf/localValDcEntry/lvbuf bufNew localValDcEntry: u64:8.
+    let buf/localRoutineDcEntry/lrbuf
+        bufNew localRoutineDcEntry: u64:8.
+    foreach srTopDecl/item: field field /vm module: } items:
+        match /item
+            case topValue srTopValueDecl/v:
+                match field /v dcId:
+                    case none:
+                        return
+                            tupNew:
+                                false
+                                emptyRewriteMaps /vm
+                                cat
+                                    "Missing Dc on '"
+                                    /nsKey
+                                    "::"
+                                    field /v name:
+                                    "'"
+                            }.
+                    case some dc/d:
+                        bufPush /lvbuf
+                            structNew localValDcEntry:
+                                ty:
+                                    canonicalizeModuleType /vm
+                                        field /v ty:
+                                name: field /v name:
+                                dcId: /d
+                            }.
+            case routine srRoutineDecl/r:
+                match field /r dcId:
+                    case none:
+                        return
+                            tupNew:
+                                false
+                                emptyRewriteMaps /vm
+                                cat
+                                    "Missing Dc on '"
+                                    /nsKey
+                                    "::"
+                                    field /r name:
+                                    "'"
+                            }.
+                    case some dc/d:
+                        let buf/srType/pbuf
+                            bufNew srType: len field /r params:.
+                        foreach srParam/p: field /r params:
+                            bufPush /pbuf
+                                canonicalizeModuleType /vm
+                                    field /p ty:.
+                        bufPush /lrbuf
+                            structNew localRoutineDcEntry:
+                                name: field /r name:
+                                params: bufFreeze /pbuf
+                                dcId: /d
+                            }.
+            else nop.
+    immu l/localValDcEntry/localVals bufFreeze /lvbuf.
+    immu l/localRoutineDcEntry/localRoutines bufFreeze /lrbuf.
+    let buf/spanDcEntry/vsbuf
+        bufNew spanDcEntry: len field /vm resolvedValues:.
+    foreach srResolvedValSite/rvs: field /vm resolvedValues:
+        immu srResolvedVal/rv field /rvs target:.
+        immu option/dc/resolved
+            if isSome field /rv namespace:
+                field /rv dcId:.
+            else
+                match field /rv dcId:
+                    case some dc/d: option/dc:some /d.
+                    case none:
+                        lookupLocalValDc /localVals
+                            field /rv ty:
+                            field /rv originalName:.
+        match /resolved
+            case none:
+                return
+                    tupNew:
+                        false
+                        emptyRewriteMaps /vm
+                        cat
+                            "Constant '"
+                            formatSrType field /rv ty:
+                            "//"
+                            field /rv originalName:
+                            "' in '"
+                            /nsKey
+                            "' has no assigned Dc"
+                    }.
+            case some dc/td:
+                bufPush /vsbuf
+                    structNew spanDcEntry:
+                        span: field /rvs span:
+                        dcId: /td
+                    }.
+    let buf/spanDcEntry/rsbuf
+        bufNew spanDcEntry: len field /vm resolvedCalls:.
+    foreach srResolvedCallSite/rcs: field /vm resolvedCalls:
+        immu srResolvedCall/rc field /rcs target:.
+        immu srRoutineSig/sig field /rc sig:.
+        immu option/dc/resolved
+            if isSome field /rc namespace:
+                field /sig dcId:.
+            else
+                match field /sig dcId:
+                    case some dc/d: option/dc:some /d.
+                    case none:
+                        lookupLocalRoutineDc /localRoutines
+                            field /rc routineName:
+                            field /sig params:.
+        match /resolved
+            case none:
+                return
+                    tupNew:
+                        false
+                        emptyRewriteMaps /vm
+                        cat
+                            "Routine '"
+                            field /rc routineName:
+                            "' in '"
+                            /nsKey
+                            "' has no assigned Dc"
+                    }.
+            case some dc/td:
+                bufPush /rsbuf
+                    structNew spanDcEntry:
+                        span: field /rcs span:
+                        dcId: /td
+                    }.
+    let buf/spanDcEntry/esbuf
+        bufNew spanDcEntry: len field /vm resolvedEnums:.
+    let buf/spanDcEntry/evsbuf
+        bufNew spanDcEntry: len field /vm resolvedEnums:.
+    foreach srResolvedEnumSite/res: field /vm resolvedEnums:
+        match lookupCanonTypeDc /allNominalDcs field /res key:
+            case none:
+                return
+                    tupNew:
+                        false
+                        emptyRewriteMaps /vm
+                        cat
+                            "Enum '"
+                            field field /res key: } name:
+                            "' in '"
+                            /nsKey
+                            "' has no assigned Dc"
+                    }.
+            case some dc/td:
+                bufPush /esbuf
+                    structNew spanDcEntry:
+                        span: field /res span:
+                        dcId: /td
+                    }.
+                match field /res variantDc:
+                    case some dc/vdc:
+                        bufPush /evsbuf
+                            structNew spanDcEntry:
+                                span: field /res span:
+                                dcId: /vdc
+                            }.
+                    case none: nop.
+    let buf/spanDcEntry/fsbuf
+        bufNew spanDcEntry: len field /vm resolvedFields:.
+    foreach srResolvedFieldSite/rfs: field /vm resolvedFields:
+        bufPush /fsbuf
+            structNew spanDcEntry:
+                span: field /rfs span:
+                dcId: field /rfs dcId:
+            }.
+    tupNew:
+        true
+        structNew declRewriteMaps:
+            vm: /vm
+            allStructDcs: /allStructDcs
+            allNominalDcs: /allNominalDcs
+            valDcsBySpan: bufFreeze /vsbuf
+            routineDcsBySpan: bufFreeze /rsbuf
+            enumDcsBySpan: bufFreeze /esbuf
+            enumVarDcsBySpan: bufFreeze /evsbuf
+            fieldDcsBySpan: bufFreeze /fsbuf
+        }
+        ""
+    }.
+
+: Placeholder empty `declRewriteMaps` for early error returns.
+: @dc l8590017915
+v/declRewriteMaps/emptyRewriteMaps srValidatedModule/vm
+    structNew declRewriteMaps:
+        vm: /vm
+        allStructDcs: l/srCanonTypeDcEntry: }
+        allNominalDcs: l/srCanonTypeDcEntry: }
+        valDcsBySpan: l/spanDcEntry: }
+        routineDcsBySpan: l/spanDcEntry: }
+        enumDcsBySpan: l/spanDcEntry: }
+        enumVarDcsBySpan: l/spanDcEntry: }
+        fieldDcsBySpan: l/spanDcEntry: }
+    }.

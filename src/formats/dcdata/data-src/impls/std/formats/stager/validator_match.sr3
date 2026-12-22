@@ -22,10 +22,10 @@
 : Match exhaustiveness and branch-joining helpers for
 : StageR 3 (`std/formats/stager/validator_match`).
 ns std/formats/stager/validator_match.
-use std/dcs: cat }.
+use std/dcs: cat formatDcShorthand }.
 use std/formats/stager/ast:
-    srSpan srTypeKind srType mkPrimType isValidSrErrorKeyword
-    allSrErrorKeywords formatSrType
+    srMatchArm srSpan srTypeKind srType mkPrimType
+    isValidSrErrorKeyword allSrErrorKeywords formatSrType
 }.
 use std/formats/stager/validator_types:
     srEnumVarDef srEnumDef formatSpan typeIsOrContainsBuf
@@ -47,44 +47,87 @@ pub enum matchDomain:
 : @dc l8590017523
 pub struct matchBranchOut: srFlowState/flow srType/ty srBodyCtx/ctx.
 
-: Resolves the expected payload type of `arm` under `dom`
-: (`Some(None)`
-: = unit variant, `Some(Some(ty))` = payload variant, `None` = unknown
-: variant).
+: Canonical key string for an `srEnumVarDef` (using `name` when
+: present, or `dc/<shorthand>` when stripped).
+pub v/s/enumVarCanonKey srEnumVarDef/vd
+    if ne field /vd name: } "" } return field /vd name:.
+    match field /vd dcId:
+        case some dc/d: cat "dc//" formatDcShorthand /d.
+        case none: "".
+
+: Resolves `(canonKey, resolvedVarDc, expectedPayload)` for `arm`
+: under `dom` (`None` = unknown variant).
 : @dc l8590018135
-pub v/option/option/srType/matchArmExpectedPayload matchDomain/dom
-        s/variant
+pub v/option/tup: s option/dc option/srType }/matchArmExpectedPayload
+        matchDomain/dom srMatchArm/arm
+    immu s/variant field /arm variant:.
+    immu option/dc/armVdc field /arm variantDc:.
     match /dom
         case optDom srType/inT:
+            if isSome /armVdc
+                return option/tup: s option/dc option/srType }:none.
             if eq /variant "none"
-                option/option/srType:some option/srType:none.
+                option/tup: s option/dc option/srType }:some
+                    tupNew:
+                        "none"
+                        option/dc:none
+                        option/srType:none
+                    }.
             elif eq /variant "some"
-                option/option/srType:some option/srType:some /inT.
+                option/tup: s option/dc option/srType }:some
+                    tupNew:
+                        "some"
+                        option/dc:none
+                        option/srType:some /inT
+                    }.
             else
-                option/option/srType:none.
+                option/tup: s option/dc option/srType }:none.
         case resDom srType/inT:
+            if isSome /armVdc
+                return option/tup: s option/dc option/srType }:none.
             if eq /variant "ok"
-                if eq /inT mkPrimType srTypeKind:primVoid
-                    option/option/srType:some option/srType:none.
-                else
-                    option/option/srType:some option/srType:some /inT.
+                immu option/srType/okPay
+                    if eq /inT mkPrimType srTypeKind:primVoid
+                        option/srType:none.
+                    else
+                        option/srType:some /inT.
+                option/tup: s option/dc option/srType }:some
+                    tupNew: "ok" option/dc:none /okPay }.
             elif eq /variant "err"
-                option/option/srType:some
-                    option/srType:some
-                        mkPrimType srTypeKind:primError.
+                option/tup: s option/dc option/srType }:some
+                    tupNew:
+                        "err"
+                        option/dc:none
+                        option/srType:some
+                            mkPrimType srTypeKind:primError
+                    }.
             else
-                option/option/srType:none.
+                option/tup: s option/dc option/srType }:none.
         case errDom:
             if isValidSrErrorKeyword /variant
-                option/option/srType:some option/srType:none.
+                option/tup: s option/dc option/srType }:some
+                    tupNew: /variant /armVdc option/srType:none }.
             else
-                option/option/srType:none.
+                option/tup: s option/dc option/srType }:none.
         case enumDom srEnumDef/ed:
             foreach srEnumVarDef/vd: field /ed variants:
-                if eq field /vd name: } /variant
+                immu b/matched
+                    match /armVdc
+                        case some dc/avd:
+                            eq field /vd dcId: } option/dc:some /avd.
+                        case none:
+                            and
+                                ne field /vd name: } ""
+                                eq field /vd name: } /variant.
+                if /matched
                     return
-                        option/option/srType:some field /vd payload:.
-            option/option/srType:none.
+                        option/tup: s option/dc option/srType }:some
+                            tupNew:
+                                enumVarCanonKey /vd
+                                field /vd dcId:
+                                field /vd payload:
+                            }.
+            option/tup: s option/dc option/srType }:none.
 
 : Verifies `match` exhaustiveness (or non-redundant `else`) and joins
 : all non-`never` branch types and flow states.
@@ -106,7 +149,7 @@ pub v/vExprCheckRes/finishMatchExhaustivenessAndJoin
             case enumDom srEnumDef/ed:
                 let buf/s/evb bufNew s: len field /ed variants:.
                 foreach srEnumVarDef/vd: field /ed variants:
-                    bufPush /evb field /vd name:.
+                    bufPush /evb enumVarCanonKey /vd.
                 bufFreeze /evb.
     let buf/s/missBuf bufNew s: len /expectedVars.
     foreach s/ev: /expectedVars

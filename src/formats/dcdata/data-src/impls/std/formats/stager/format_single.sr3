@@ -600,7 +600,9 @@ pub v/result/option/s/trySingleLineExpr srExpr/expr s/qmarks
             cat
                 formatSymTarget field /expr sym:
                 ":"
-                field /expr strVal:
+                formatFieldTarget
+                    field /expr strVal:
+                    field /expr optDc:
                 /qmarks.
         match get /args u64:0
             case none:

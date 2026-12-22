@@ -31,7 +31,7 @@ use std/dc:
     dcStagelBufExtend dcStagelBufFreeze dcStagelBufPush
     dcTotalSeqGetOp dcTotalSeqSliceOp
 }.
-use std/dcs: cat }.
+use std/dcs: cat formatDcShorthand }.
 use std/formats/stager/ast:
     srComment srSpan srCanonTypeKey srTypeRef srTypeKind srType
     srParam srFieldInit srMatchArm srBlockItem srRoutineDecl srExpr
@@ -47,7 +47,9 @@ use std/formats/stager/validator_types:
     bufPolicyDisallowed srEnumDef formatSpan findEnumDef
     typeIsOrContainsBuf checkStagerValueTypeShape typesCompatible
 }.
-use std/formats/stager/validator_decls: srModuleSymReg regTypeDefs }.
+use std/formats/stager/validator_decls:
+    srModuleSymReg srResolvedFieldSite regTypeDefs
+}.
 use std/formats/stager/validator_flow:
     bindKindParam bindKindConst srBufSlot srFlowState srBindingEntry
     srVarScope srVerbTarget srRoutineScope srNestedSummary
@@ -957,6 +959,7 @@ v/vExprCheckRes/checkMatchExpr srModValState/initVst
                             "' at "
                             formatSpan /sp.
     let srModValState/vst field /sok vst:.
+    let b/isEnumDom false.
     match /dom
         case errDom:
             set /vst
@@ -964,6 +967,7 @@ v/vExprCheckRes/checkMatchExpr srModValState/initVst
                     concat
                         field /vst errorMatchSpans:
                         l/srSpan: /sp }.
+        case enumDom srEnumDef/_ed: set /isEnumDom true.
         else nop.
     immu srFlowState/baseFlow field /sok flow:.
     let srBodyCtx/ctx field /sok ctx:.
@@ -971,7 +975,26 @@ v/vExprCheckRes/checkMatchExpr srModValState/initVst
     let buf/matchBranchOut/branches bufNew matchBranchOut: u64:8.
     let s/armErr "".
     foreach srMatchArm/arm: field /expr arms:
-        immu s/vname field /arm variant:.
+        immu s/armDisp
+            if ne field /arm variant: } ""
+                field /arm variant:.
+            else
+                match field /arm variantDc:
+                    case some dc/avd:
+                        cat "dc//" formatDcShorthand /avd.
+                    case none: "".
+        immu tup: s option/dc option/srType }/armLk
+            match matchArmExpectedPayload /dom /arm
+                case some tup: s option/dc option/srType }/lk: /lk.
+                case none:
+                    set /armErr
+                        cat
+                            "Unknown variant 'case "
+                            /armDisp
+                            "' in 'match' at "
+                            formatSpan field /arm span:.
+                    break.
+        immu s/vname field /armLk u32:0.
         let b/dup false.
         foreach s/sv: /seen
             if eq /sv /vname } set /dup true.
@@ -979,22 +1002,26 @@ v/vExprCheckRes/checkMatchExpr srModValState/initVst
             set /armErr
                 cat
                     "Duplicate 'case "
-                    /vname
+                    /armDisp
                     "' in 'match' at "
                     formatSpan field /arm span:.
             break.
         set /seen concat /seen l/s: /vname }.
-        immu option/srType/expPay
-            match matchArmExpectedPayload /dom /vname
-                case some option/srType/p: /p.
-                case none:
-                    set /armErr
-                        cat
-                            "Unknown variant 'case "
-                            /vname
-                            "' in 'match' at "
-                            formatSpan field /arm span:.
-                    break.
+        if /isEnumDom
+            match field /armLk u32:1
+                case some dc/resVdc:
+                    set /vst
+                        with /vst resolvedFields:
+                            concat
+                                field /vst resolvedFields:
+                                l/srResolvedFieldSite:
+                                    structNew srResolvedFieldSite:
+                                        span: field /arm span:
+                                        dcId: /resVdc
+                                    }
+                                }.
+                case none: nop.
+        immu option/srType/expPay field /armLk u32:2.
         let srFlowState/armFlow /baseFlow.
         immu u64/depthBefore len field /vst localScopes:.
         let b/pushedScope false.

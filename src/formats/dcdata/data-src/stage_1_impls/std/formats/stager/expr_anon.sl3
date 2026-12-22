@@ -24,14 +24,15 @@
 ns std/formats/stager/expr_anon.
 use std/bytes: implode }.
 use std/dc_val: dcVal }.
-use std/dctf: tokIdent }.
+use std/dctf: tokAtomDc tokIdent }.
 use std/dc:
     dcBeginMatch dcBeginRoutine dcBeginRoutineCall dcEndMatch
     dcEndRoutine dcEndRoutineCall dcMatchCaseArm dcNoOp
     dcOptionalAbsent dcRoutineParam
 }.
 use std/formats/stagel/chars:
-    stripSuffixBytes u64ToAscii fmtSpan checkValidIdent
+    stripPrefixBytes stripSuffixBytes u64ToAscii fmtSpan
+    checkValidIdent parseDcShorthand
 }.
 use std/formats/stagel/lexer:
     lexTok tokCommentKind tokDot tokDoubleColon tokWord
@@ -677,25 +678,27 @@ v/srParseStep/startMatchCaseArm l/lexTok/tokens srState/st
                     }.
     immu l/u8/rawVar field /vtok u32:1.
     let l/u8/varName b"".
+    let l/dcVal/varTargetToks l/dcVal: }.
     let l/dcVal/bindToks
         l/dcVal: /dcOptionalAbsent /dcOptionalAbsent }.
     let u64/afterHead add /vp u64:1.
     immu tup: b l/u8 }/unit stripSuffixBytes /rawVar b":".
     if field /unit u32:0
         set /varName field /unit u32:1.
-        immu l/u8/idErr
-            checkValidIdent /varName
-                field /vtok u32:5
-                field /vtok u32:6
-                b"match case variant".
-        if gt len /idErr } u64:0
-            return
-                srStepDone false
-                    l/dcVal: }
-                    with /st u32:5 /savedStops
-                    /idErr.
     else
         set /varName /rawVar.
+    immu tup: b l/u8 }/vdcp stripPrefixBytes /varName b"dc//".
+    if field /vdcp u32:0
+        immu tup: b dcVal l/u8 }/vsh
+            parseDcShorthand field /vdcp u32:1.
+        if not field /vsh u32:0
+            return
+                srStepDone false
+                    l/dcVal: }
+                    with /st u32:5 /savedStops
+                    field /vsh u32:2.
+        set /varTargetToks tokAtomDc field /vsh u32:1.
+    else
         immu l/u8/idErr
             checkValidIdent /varName
                 field /vtok u32:5
@@ -707,6 +710,8 @@ v/srParseStep/startMatchCaseArm l/lexTok/tokens srState/st
                     l/dcVal: }
                     with /st u32:5 /savedStops
                     /idErr.
+        set /varTargetToks tokIdent /varName.
+    if not field /unit u32:0
         immu tup: b u64 }/pk peekSkipCommentsIdx /tokens /afterHead.
         if field /pk u32:0
             immu lexTok/ctok get /tokens field /pk u32:1.
@@ -770,7 +775,7 @@ v/srParseStep/startMatchCaseArm l/lexTok/tokens srState/st
             add len /commentsBefore } add len /bindToks } u64:6.
     bufExtend /hdr /commentsBefore.
     bufPush /hdr /dcMatchCaseArm.
-    bufExtend /hdr tokIdent /varName.
+    bufExtend /hdr /varTargetToks.
     bufExtend /hdr /bindToks.
     immu l/dcVal/hdrToks bufFreeze /hdr.
     immu l/tup: l/dcVal l/dcVal }/mClauses
