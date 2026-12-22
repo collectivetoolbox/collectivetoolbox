@@ -289,7 +289,7 @@ Maybe it could print the surrounding area, like Rust does.
 
 - put those long WASM-y things like emitDc203FrameStep into WAT (or StageR lowered to WAT) and then convert them to WASM Dcs - agent writes "there is no deep requirement to hand-assemble dcWasm* tokens line-by-line other than what converters currently exist in-graph vs. on the host"
 
-- Shrink bootstrap root down further.
+- Shrink bootstrap root down further. "That’s ~14,600 lines of .wat. For a trust root that is supposed to be auditable, minimal, and frozen across versions (BootstrapKernelVersion::V1), that is a very large and brittle surface"
 
 - ctoolbox -h is much slower than build from b1ccf7faa30ff4af3467e5fdd31e99ae41ddf114
 - Dithering
