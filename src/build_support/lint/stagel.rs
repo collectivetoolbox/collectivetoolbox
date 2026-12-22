@@ -335,6 +335,18 @@ struct ParsedModuleDeps {
     uses: Vec<(usize, String)>,
     while_lines: Vec<usize>,
     forbidden_zero_cost_constructs: Vec<(usize, &'static str)>,
+    routine_dcs: Vec<(usize, Option<u128>)>,
+}
+
+const fn is_registered_zero_cost_carrier_routine_dc(gid: u128) -> bool {
+    matches!(
+        gid,
+        8_589_980_689..=8_589_980_735
+            | 8_589_980_748..=8_589_980_793
+            | 8_589_984_709..=8_589_984_719
+            | 8_589_984_969..=8_589_984_977
+            | 8_589_994_027
+    )
 }
 
 fn strip_code_line_for_dep_scan(kind: LangFileKind, raw_line: &str) -> &str {
@@ -364,13 +376,27 @@ fn parse_module_deps_for_lint(
     };
     let mut in_test_block = false;
     let mut test_indent = 0usize;
+    let mut pending_dc: Option<u128> = None;
 
     for (idx, raw_line) in content.lines().enumerate() {
         let line_no = idx.saturating_add(1);
         let indent = raw_line.bytes().take_while(|&b| b == b' ').count();
+        if indent == 0
+            && let Some(raw_id) = raw_line.trim().strip_prefix(": @dc l")
+            && let Ok(parsed_id) = raw_id.parse::<u128>()
+        {
+            pending_dc = Some(parsed_id);
+            continue;
+        }
         let clean = strip_code_line_for_dep_scan(kind, raw_line);
         if clean.is_empty() {
             continue;
+        }
+        if indent == 0 {
+            let dc_for_item = pending_dc.take();
+            if clean.starts_with("v/") || clean.starts_with("pub v/") {
+                out.routine_dcs.push((line_no, dc_for_item));
+            }
         }
         if in_test_block {
             if indent <= test_indent {
@@ -637,6 +663,19 @@ fn validate_parsed_module_dag_and_carriers(
                         m.while_lines.len()
                     ),
                 });
+            }
+            for &(r_line, opt_dc) in &m.routine_dcs {
+                if let Some(dc_id) = opt_dc
+                    && !is_registered_zero_cost_carrier_routine_dc(dc_id)
+                {
+                    report.style_and_fn_violations.push(StagelLintViolation {
+                        file: m.rel_path.clone(),
+                        line: r_line,
+                        message: format!(
+                            "zero-cost 128-bit scalar carrier routine l{dc_id} in '{ns}' must be registered in f1680 and graph_to_rust zero-cost carrier Dc tables"
+                        ),
+                    });
+                }
             }
         }
 

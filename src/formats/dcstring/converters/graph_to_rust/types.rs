@@ -34,7 +34,8 @@ use std::collections::{BTreeMap, BTreeSet};
 use super::ast::{
     CrateBucket, ExprNode, RType, RawBrandDecl, RawConstDecl, RawEnumDecl,
     RawRoutineDecl, RawStructDecl, RawType, SymRef, UseItem, dc_gid_slug,
-    is_zero_cost_scalar_carrier_namespace, sanitize_rust_ident_part,
+    is_zero_cost_scalar_carrier_routine_gid,
+    is_zero_cost_scalar_carrier_struct_gid, sanitize_rust_ident_part,
 };
 
 fn is_identity_value_ref(expr: &ExprNode) -> bool {
@@ -360,6 +361,7 @@ impl GraphEnv {
         let mut raw_enums = Vec::new();
         let mut raw_consts = Vec::new();
         let mut raw_routines = Vec::new();
+        let mut zero_cost_carrier_scopes = BTreeSet::new();
 
         // Pass 1: Register all type/value/routine stubs and namespace exports.
         for item in decls {
@@ -367,6 +369,11 @@ impl GraphEnv {
             let ns_key = item.namespace.as_ref().map(|s| s.join("/"));
             match item.payload {
                 RawGraphDeclPayload::Struct(s) => {
+                    if is_zero_cost_scalar_carrier_struct_gid(item.gid)
+                        && let Some(sid) = item.module_scope_id
+                    {
+                        zero_cost_carrier_scopes.insert(sid);
+                    }
                     match item.gid {
                         8_589_980_641 => {
                             env.std_targets.dcval_struct_gid = Some(item.gid);
@@ -619,8 +626,9 @@ impl GraphEnv {
                 let pty = env.canonicalize_type(&p.ty, scope_id)?;
                 params.push((p.name.clone(), pty));
             }
-            let zero_cost_carrier =
-                is_zero_cost_scalar_carrier_namespace(ns.as_deref());
+            let zero_cost_carrier = is_zero_cost_scalar_carrier_routine_gid(gid)
+                || scope_id
+                    .is_some_and(|sid| zero_cost_carrier_scopes.contains(&sid));
             let slug = dc_gid_slug(gid);
             let ident =
                 format!("r_{}_{slug}", sanitize_rust_ident_part(&r.name));

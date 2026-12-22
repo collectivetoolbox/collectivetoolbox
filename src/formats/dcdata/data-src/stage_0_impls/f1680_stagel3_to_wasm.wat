@@ -3929,25 +3929,109 @@
   ;; 8. Runtime Helpers (`__sl_shadow_push`, Structural Equality, Stage 0 Links)
   ;; ---------------------------------------------------------------------------
 
-  ;; Returns `1` iff `$mod_idx` is one of the 3 fixed 128-bit scalar carrier
-  ;; namespaces (`std/dc_val`, `std/i128`, `std/u128`), which execute at `0`
-  ;; internal entry/loop V3 compute-quota cost matching native hardware `u128`/`i128`.
-  (func $mod_is_zero_cost_scalar_carrier (param $mod_idx i32) (result i32)
-    (local $m  i32)
-    (local $np i32)
-    (local $nl i32)
-    (local $p  i32)
+  ;; Decodes a 64-bit System-block `atom_dc` slice `[$p .. $p + $l)` (`7`-byte
+  ;; `0xFE` or `8..=12`-byte `0xFF` DcTF) to `u64`, returning `0` otherwise.
+  (func $decode_sys_dc_u64 (param $p i32) (param $l i32) (result i64)
+    (local $b0  i32)
+    (local $b1  i32)
+    (local $idx i32)
+    (local $val i64)
+    (when (i32.lt_u $l 7) (return (i64.const 0)))
+    (set $b0 (i32.load8_u $p))
+    (if (i32.eq $b0 0xFE)
+      (then
+        (when (i32.ne $l 7) (return (i64.const 0)))
+        (set $val (i64.const 0))
+        (set $idx 1))
+      (else
+        (when (i32.or (i32.ne $b0 0xFF) (i32.gt_u $l 12))
+          (return (i64.const 0)))
+        (set $b1 (i32.load8_u offset=1 $p))
+        (set $val (i64.extend_i32_u (i32.and $b1 0x03)))
+        (set $idx 2)))
+    (block $done
+      (loop $lp
+        (br_if $done (i32.ge_u $idx $l))
+        (set $val
+          (i64.or
+            (i64.shl $val 6)
+            (i64.extend_i32_u
+              (i32.and (i32.load8_u (i32.add $p $idx)) 0x3F))))
+        (set $idx (i32.add $idx 1))
+        (br $lp)))
+    (get $val))
+
+  ;; Returns `1` iff `$id` is one of the fixed `0`-cost 128-bit scalar carrier
+  ;; routine Dcs (`std/i128` and `std/u128`), guarded by `ctb-lint stagel`.
+  (func $is_zero_cost_carrier_routine_dc (param $id i64) (result i32)
+    (when
+      (i32.and
+        (i64.ge_u $id 8589980689)
+        (i64.le_u $id 8589980735))
+      (return 1))
+    (when
+      (i32.and
+        (i64.ge_u $id 8589980748)
+        (i64.le_u $id 8589980793))
+      (return 1))
+    (when
+      (i32.and
+        (i64.ge_u $id 8589984709)
+        (i64.le_u $id 8589984719))
+      (return 1))
+    (when
+      (i32.and
+        (i64.ge_u $id 8589984969)
+        (i64.le_u $id 8589984977))
+      (return 1))
+    (when (i64.eq $id 8589994027) (return 1))
+    (i32.const 0))
+
+  ;; Returns `1` iff module `$mod_idx` declares one of the 3 fixed 128-bit
+  ;; scalar carrier structs (`dcVal` `l8589980641`, `i128Val` `l8589980642`,
+  ;; `u128Val` `l8589980643`) by `: @dc` identity.
+  (func $mod_defines_zero_cost_carrier_struct (param $mod_idx i32) (result i32)
+    (local $m    i32)
+    (local $sb   i32)
+    (local $cnt  i32)
+    (local $i    i32)
+    (local $sdef i32)
+    (local $id   i64)
     (set $m (call $buf_get_i32 $modules_buf $mod_idx))
-    (set $np (i32.load $m))
-    (set $nl (i32.load offset=4 $m))
-    (when (i32.eq $nl 10)
-      (set $p (call $make_ascii 10 0x765F63642F647473 0x0000000000006C61)) ;; "std/dc_val"
-      (return (call $slice_eq $np 10 $p 10)))
-    (when (i32.eq $nl 8)
-      (set $p (call $make_ascii 8 0x383231692F647473 0)) ;; "std/i128"
-      (when (call $slice_eq $np 8 $p 8) (return 1))
-      (set $p (call $make_ascii 8 0x383231752F647473 0)) ;; "std/u128"
-      (when (call $slice_eq $np 8 $p 8) (return 1)))
+    (set $sb (i32.load offset=12 $m))
+    (set $cnt (call $buf_count_i32 $sb))
+    (set $i 0)
+    (block $done
+      (loop $lp
+        (br_if $done (i32.ge_u $i $cnt))
+        (set $sdef
+          (call $buf_get_i32 $all_structs (call $buf_get_i32 $sb $i)))
+        (set $id
+          (call $decode_sys_dc_u64
+            (i32.load offset=8 $sdef)
+            (i32.load offset=12 $sdef)))
+        (when
+          (i32.and
+            (i64.ge_u $id 8589980641)
+            (i64.le_u $id 8589980643))
+          (return 1))
+        (set $i (i32.add $i 1))
+        (br $lp)))
+    (i32.const 0))
+
+  ;; Returns `1` iff top-level routine `$r` in `$mod_idx` executes at `0`
+  ;; internal entry/loop V3 compute-quota cost (by routine `: @dc` identity,
+  ;; or by carrier-struct `: @dc` presence for un-assigned routines).
+  (func $rout_is_zero_cost_scalar_carrier (param $mod_idx i32) (param $r i32) (result i32)
+    (local $dl i32)
+    (set $dl (i32.load offset=8 $r))
+    (if (i32.gt_u $dl 0)
+      (then
+        (return
+          (call $is_zero_cost_carrier_routine_dc
+            (call $decode_sys_dc_u64 (i32.load offset=4 $r) $dl))))
+      (else
+        (return (call $mod_defines_zero_cost_carrier_struct $mod_idx))))
     (i32.const 0))
 
   (func $reserve_runtime_helpers
@@ -5673,7 +5757,8 @@
             (i32.load offset=16 $nentry)
             1
             (i32.load offset=20 $nentry)
-            $inh_scopes)
+            $inh_scopes
+            (i32.load offset=44 $fctx))
           (set $i (i32.add $i 1))
           (br $en_lp))))
 
@@ -6318,7 +6403,7 @@
       (call $fb_block $fb 0x03 0)
       (set $cnt_d (i32.add $brk_d 1))
       (i32.store offset=36 $fctx $cnt_d)
-      (when (i32.eqz (call $mod_is_zero_cost_scalar_carrier $mod_i))
+      (when (i32.eqz (i32.load offset=44 $fctx))
         (call $fb_op_u32 $fb 0x10 $v3_deduct_1_fn))
       (set $ety (call $emit_expr $fctx (i32.load offset=4 $ex) 0))
       (when (i32.ne $ety $TY_NEVER)
@@ -6374,7 +6459,7 @@
       (call $fb_block $fb 0x03 0)
       (set $top_d (i32.add $brk_d 1))
       (i32.store offset=36 $fctx $top_d)
-      (when (i32.eqz (call $mod_is_zero_cost_scalar_carrier $mod_i))
+      (when (i32.eqz (i32.load offset=44 $fctx))
         (call $fb_op_u32 $fb 0x10 $v3_deduct_1_fn))
 
       (call $fb_op_u32 $fb 0x20 $l3)
@@ -6514,7 +6599,7 @@
             (i32.ne (i32.load $t) $TK_LIST)
             (i32.ne (i32.load offset=4 $t) $TY_U8))
           (unreachable))
-        (when (i32.eqz (call $mod_is_zero_cost_scalar_carrier $mod_i))
+        (when (i32.eqz (i32.load offset=44 $fctx))
           (set $loc (call $fb_alloc_local $fb $FMT_I32))
           (call $fb_op_u32 $fb 0x22 $loc)
           (call $fb_op_u32 $fb 0x20 $loc)
@@ -6577,7 +6662,7 @@
         (when (i32.eq (i32.load $t) $TK_LIST)
           (set $ety (i32.load offset=4 $t))
           (when (call $ty_is_scalar $ety)
-            (when (i32.eqz (call $mod_is_zero_cost_scalar_carrier $mod_i))
+            (when (i32.eqz (i32.load offset=44 $fctx))
               (call $emit_v3_list_eq_deduct $fb))
             (call $fb_op_u32
               $fb 0x10
@@ -6605,7 +6690,7 @@
         (when (i32.or (i32.lt_u $t1 8) (i32.ne $t1 $t2)) (unreachable))
         (set $t (call $buf_get_i32 $type_table $t1))
         (when (i32.ne (i32.load $t) $TK_LIST) (unreachable))
-        (when (i32.eqz (call $mod_is_zero_cost_scalar_carrier $mod_i))
+        (when (i32.eqz (i32.load offset=44 $fctx))
           (set $l1 (call $fb_alloc_local $fb $FMT_I32))
           (set $l2 (call $fb_alloc_local $fb $FMT_I32))
           (call $fb_op_u32 $fb 0x21 $l2)
@@ -6628,7 +6713,7 @@
 
       (when (i32.eq $op $DC_STAGEL_BUF_FILL)
         (when (i32.or (i32.load offset=40 $fctx) (i32.ne $t2 $TY_U64)) (unreachable))
-        (when (i32.eqz (call $mod_is_zero_cost_scalar_carrier $mod_i))
+        (when (i32.eqz (i32.load offset=44 $fctx))
           (set $loc (call $fb_alloc_local $fb $FMT_I64))
           (call $fb_op_u32 $fb 0x22 $loc)
           (call $fb_op_u32 $fb 0x20 $loc)
@@ -6654,7 +6739,7 @@
         (when (i32.ne (i32.load $t) $TK_BUF) (unreachable))
         (set $ety (i32.load offset=4 $t))
         (when (i32.ne $t2 (call $intern_unary_ty $TK_LIST $ety)) (unreachable))
-        (when (i32.eqz (call $mod_is_zero_cost_scalar_carrier $mod_i))
+        (when (i32.eqz (i32.load offset=44 $fctx))
           (set $l2 (call $fb_alloc_local $fb $FMT_I32))
           (call $fb_op_u32 $fb 0x22 $l2)
           (call $fb_op_u32 $fb 0x20 $l2)
@@ -6735,6 +6820,7 @@
   (func $emit_routine_body
     (param $mod_idx i32) (param $func_idx i32) (param $r i32)
     (param $is_nested i32) (param $caps_buf i32) (param $inh_scopes i32)
+    (param $zero_cost i32)
     (local $ret_ty     i32)
     (local $ret_vt     i32)
     (local $fb         i32)
@@ -6825,7 +6911,7 @@
     (when (i32.and (i32.eqz $is_nested) $has_top_vals)
       (call $fb_op_u32 $fb 0x10 $init_fn_idx))
 
-    (when (i32.eqz (call $mod_is_zero_cost_scalar_carrier $mod_idx))
+    (when (i32.eqz $zero_cost)
       (call $fb_op_u32 $fb 0x10 $v3_deduct_1_fn))
 
     (set $entry_loc -1)
@@ -6861,6 +6947,7 @@
     (i32.store offset=32 $fctx (call $buf_new 16))
     (i32.store offset=36 $fctx 0)
     (i32.store offset=40 $fctx 0)
+    (i32.store offset=44 $fctx $zero_cost)
 
     (set $body_ty (call $emit_expr $fctx (i32.load offset=28 $r) 1))
     (when (i32.ne $body_ty $TY_NEVER)
@@ -7081,7 +7168,11 @@
           (loop $rlp
             (br_if $rdone (i32.ge_u $ri $rcnt))
             (set $r (call $buf_get_i32 $rb $ri))
-            (call $emit_routine_body $mi (i32.load offset=36 $r) $r 0 0 0)
+            (call $emit_routine_body
+              $mi
+              (i32.load offset=36 $r)
+              $r 0 0 0
+              (call $rout_is_zero_cost_scalar_carrier $mi $r))
             (set $ri (i32.add $ri 1))
             (br $rlp)))
         (set $mi (i32.add $mi 1))

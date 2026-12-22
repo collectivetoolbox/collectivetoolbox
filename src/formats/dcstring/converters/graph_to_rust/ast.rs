@@ -95,20 +95,27 @@ impl CrateBucket {
     }
 }
 
-/// Returns `true` iff `ns` is one of the three fixed `0`-cost 128-bit scalar
-/// carrier modules (`std/dc_val`, `std/i128`, `std/u128`) guarded by
-/// `ctb-lint stagel` and un-metered in `f1680`.
+/// Returns `true` iff `gid` is one of the three fixed 128-bit scalar carrier
+/// struct Dcs (`dcVal` `l8589980641`, `i128Val` `l8589980642`,
+/// `u128Val` `l8589980643`).
 #[must_use]
-pub fn is_zero_cost_scalar_carrier_namespace(ns: Option<&[String]>) -> bool {
-    let Some(segs) = ns else {
-        return false;
-    };
-    segs.len() == 2
-        && segs.first().map(String::as_str) == Some("std")
-        && matches!(
-            segs.get(1).map(String::as_str),
-            Some("dc_val" | "i128" | "u128")
-        )
+pub const fn is_zero_cost_scalar_carrier_struct_gid(gid: u128) -> bool {
+    matches!(gid, 8_589_980_641..=8_589_980_643)
+}
+
+/// Returns `true` iff `gid` is one of the fixed `0`-cost 128-bit scalar carrier
+/// routine Dcs (`std/i128` and `std/u128`) guarded by `ctb-lint stagel` and
+/// un-metered in `f1680`.
+#[must_use]
+pub const fn is_zero_cost_scalar_carrier_routine_gid(gid: u128) -> bool {
+    matches!(
+        gid,
+        8_589_980_689..=8_589_980_735
+            | 8_589_980_748..=8_589_980_793
+            | 8_589_984_709..=8_589_984_719
+            | 8_589_984_969..=8_589_984_977
+            | 8_589_994_027
+    )
 }
 
 /// Formats a canonical Dc global ID (`u128`) as a deterministic identifier

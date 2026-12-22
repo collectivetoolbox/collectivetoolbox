@@ -46,8 +46,8 @@ use sha2::{Digest, Sha256};
 
 pub use ast::{
     CrateBucket, DecodedGraphItem, DecodedGraphModule, ExprNode, RType,
-    RawType, SymRef, dc_gid_slug, is_zero_cost_scalar_carrier_namespace,
-    sanitize_rust_ident_part,
+    RawType, SymRef, dc_gid_slug, is_zero_cost_scalar_carrier_routine_gid,
+    is_zero_cost_scalar_carrier_struct_gid, sanitize_rust_ident_part,
 };
 pub use decode::{decode_graph_item_tokens, decode_graph_module_stream};
 pub use emit::{
