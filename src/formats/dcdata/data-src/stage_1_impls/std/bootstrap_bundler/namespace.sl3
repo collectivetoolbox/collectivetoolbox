@@ -454,6 +454,7 @@ v/tup: rawClient b l/bundledMod l/dcVal }/loadNsModsWithSlSet
 : Checks whether raw node `ctxId` starts with `Dc 1963` or
 : `[Dc 511, f229]` without expanding any interned string nodes ->
 : `(cli, ok, isModPath, errTokens)`.
+: @dc l8590098217
 v/tup: rawClient b b l/dcVal }/isModulePathContextNodeRaw
         rawClient/cli u128Val/ctxId
     immu dcVal/z dcNew u64:0 u64:0.

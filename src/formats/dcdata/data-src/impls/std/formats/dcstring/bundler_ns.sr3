@@ -956,6 +956,7 @@ pub v/loadNsRes/loadNamespaceModulesWithSlSet capClient/cli
 
 : Checks whether raw node `ctxId` starts with `Dc 1963` or
 : `[Dc 511, f229]` without expanding any interned string nodes.
+: @dc l8590098218
 v/capBoolRes/isModulePathContextNodeRaw capClient/cli u128/ctxId
     immu capOptNodeRes/nr queryNodeRaw /cli /ctxId.
     immu capClient/curCli field /nr cli:.
