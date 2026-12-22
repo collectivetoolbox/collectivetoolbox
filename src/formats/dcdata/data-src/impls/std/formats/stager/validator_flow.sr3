@@ -731,36 +731,36 @@ pub v/vVoidRes/checkConstPurity srExpr/expr b/isStageR
             case ok: nop.
     vVoidRes:ok.
 
-: Constant-dependency DFS mark `(name, state)`.
+: Constant-dependency DFS mark `(idx, state)`.
 : @dc l8590017517
-struct constDepMark: s/name u8/state.
+struct constDepMark: u64/idx u8/state.
 
-: Constant-dependency edge list `(name, targets)`.
+: Constant-dependency edge list `(idx, targets)`.
 : @dc l8590017518
-struct constDepEdges: s/name l/s/targets.
+struct constDepEdges: u64/idx l/u64/targets.
 
-: Looks up `name` in `marks`.
+: Looks up `idx` in `marks`.
 : @dc l8590018088
-v/u8/lookupConstMark l/constDepMark/marks s/name
+v/u8/lookupConstMark l/constDepMark/marks u64/idx
     foreach constDepMark/m: /marks
-        if eq field /m name: } /name } return field /m state:.
+        if eq field /m idx: } /idx } return field /m state:.
     u8:0.
 
-: Updates `name` to `st` in `marks`.
+: Updates `idx` to `st` in `marks`.
 : @dc l8590018089
-v/l/constDepMark/setConstMark l/constDepMark/marks s/name u8/st
+v/l/constDepMark/setConstMark l/constDepMark/marks u64/idx u8/st
     let buf/constDepMark/out
         bufNew constDepMark: wrapAdd len /marks } u64:1.
     let b/found false.
     foreach constDepMark/m: /marks
-        if eq field /m name: } /name
+        if eq field /m idx: } /idx
             bufPush /out
-                structNew constDepMark: name: /name state: /st }.
+                structNew constDepMark: idx: /idx state: /st }.
             set /found true.
         else
             bufPush /out /m.
     if not /found
-        bufPush /out structNew constDepMark: name: /name state: /st }.
+        bufPush /out structNew constDepMark: idx: /idx state: /st }.
     bufFreeze /out.
 
 : DFS result `(marks, optErr)` for constant cycle checking.
@@ -769,13 +769,21 @@ struct constDfsRes: l/constDepMark/marks option/s/err.
 
 : Recursive DFS helper for `checkTopValuesAcyclic`.
 : @dc l8590018090
-v/constDfsRes/dfsConstCycles s/node l/constDepEdges/graph
-        l/constDepMark/marks
+v/constDfsRes/dfsConstCycles u64/node l/srTopValueDecl/topValues
+        l/constDepEdges/graph l/constDepMark/marks
     immu u8/st lookupConstMark /marks /node.
     if eq /st u8:2
         return
             structNew constDfsRes: marks: /marks err: option/s:none }.
     if eq /st u8:1
+        immu s/label
+            match get /topValues /node
+                case some srTopValueDecl/v:
+                    if ne field /v name: } ""
+                        field /v name:.
+                    else
+                        "<const>".
+                case none: "<const>".
         return
             structNew constDfsRes:
                 marks: /marks
@@ -785,14 +793,15 @@ v/constDfsRes/dfsConstCycles s/node l/constDepEdges/graph
                             concat
                                 "Cyclic constant initiali"
                                 concat "zer dependency involving" " '"
-                            /node
+                            /label
                             "'"
             }.
     let l/constDepMark/cur setConstMark /marks /node u8:1.
     foreach constDepEdges/ge: /graph
-        if eq field /ge name: } /node
-            foreach s/nx: field /ge targets:
-                immu constDfsRes/sub dfsConstCycles /nx /graph /cur.
+        if eq field /ge idx: } /node
+            foreach u64/nx: field /ge targets:
+                immu constDfsRes/sub
+                    dfsConstCycles /nx /topValues /graph /cur.
                 set /cur field /sub marks:.
                 if isSome field /sub err: } } return /sub.
     structNew constDfsRes:
@@ -804,31 +813,55 @@ v/constDfsRes/dfsConstCycles s/node l/constDepEdges/graph
 : @dc l8590018091
 pub v/vVoidRes/checkTopValuesAcyclic l/srTopValueDecl/topValues
     let buf/constDepEdges/gbuf bufNew constDepEdges: len /topValues.
-    foreach srTopValueDecl/v: /topValues
-        immu tup: l/s l/dc }/deps collectValueDeps field /v value:.
-        let buf/s/tbuf bufNew s: u64:4.
-        foreach s/dn: field /deps u32:0
-            foreach srTopValueDecl/tv: /topValues
-                if eq field /tv name: } /dn
-                    bufPush /tbuf field /tv name:.
-        foreach dc/dd: field /deps u32:1
-            foreach srTopValueDecl/tv: /topValues
-                if eq field /tv dcId: } option/dc:some /dd
-                    bufPush /tbuf field /tv name:.
-        bufPush /gbuf
-            structNew constDepEdges:
-                name: field /v name:
-                targets: bufFreeze /tbuf
-            }.
+    let u64/vi u64:0.
+    while lt /vi len /topValues
+        match get /topValues /vi
+            case none: nop.
+            case some srTopValueDecl/v:
+                immu tup: l/s l/dc }/deps
+                    collectValueDeps field /v value:.
+                let buf/u64/tbuf bufNew u64: u64:4.
+                foreach s/dn: field /deps u32:0
+                    let u64/ti u64:0.
+                    while lt /ti len /topValues
+                        match get /topValues /ti
+                            case none: nop.
+                            case some srTopValueDecl/tv:
+                                if
+                                    and
+                                        ne field /tv name: } ""
+                                        eq field /tv name: } /dn
+                                    bufPush /tbuf /ti.
+                        set /ti wrapAdd /ti u64:1.
+                foreach dc/dd: field /deps u32:1
+                    let u64/ti u64:0.
+                    while lt /ti len /topValues
+                        match get /topValues /ti
+                            case none: nop.
+                            case some srTopValueDecl/tv:
+                                if
+                                    eq
+                                        field /tv dcId:
+                                        option/dc:some /dd
+                                    bufPush /tbuf /ti.
+                        set /ti wrapAdd /ti u64:1.
+                bufPush /gbuf
+                    structNew constDepEdges:
+                        idx: /vi
+                        targets: bufFreeze /tbuf
+                    }.
+        set /vi wrapAdd /vi u64:1.
     immu l/constDepEdges/graph bufFreeze /gbuf.
     let l/constDepMark/marks l/constDepMark: }.
-    foreach srTopValueDecl/v: /topValues
+    let u64/ci u64:0.
+    while lt /ci len /topValues
         immu constDfsRes/r
-            dfsConstCycles field /v name: } /graph /marks.
+            dfsConstCycles /ci /topValues /graph /marks.
         set /marks field /r marks:.
         match field /r err:
             case some s/e: return vVoidRes:err /e.
             case none: nop.
+        set /ci wrapAdd /ci u64:1.
     vVoidRes:ok.
 
 : Collects call spans `(ekCall, ekUnary, ekBinary, ekTernary)` inside

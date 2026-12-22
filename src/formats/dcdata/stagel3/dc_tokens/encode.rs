@@ -451,7 +451,11 @@ fn push_top_decl(out: &mut Vec<DcChar>, item: &TopDecl) -> Result<()> {
             out.push(DC_BEGIN_POSITIONAL_STRUCT_DECL);
             push_bool(out, s.is_pub);
             push_optional_atom_dc(out, s.dc_id);
-            push_identifier(out, &s.name)?;
+            if s.name.is_empty() && s.dc_id.is_some() {
+                out.push(DC_OPTIONAL_ABSENT);
+            } else {
+                push_identifier(out, &s.name)?;
+            }
             for fty in &s.fields {
                 push_stagel_type(out, fty)?;
             }
@@ -471,7 +475,11 @@ fn push_top_decl(out: &mut Vec<DcChar>, item: &TopDecl) -> Result<()> {
             });
             push_optional_atom_dc(out, val.dc_id);
             push_stagel_type(out, &val.ty)?;
-            push_identifier(out, &val.name)?;
+            if val.name.is_empty() && val.dc_id.is_some() {
+                out.push(DC_OPTIONAL_ABSENT);
+            } else {
+                push_identifier(out, &val.name)?;
+            }
             push_expr(out, &val.value)?;
         }
         TopDecl::Routine(r) => {

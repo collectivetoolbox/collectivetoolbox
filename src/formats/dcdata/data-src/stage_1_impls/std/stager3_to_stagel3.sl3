@@ -44,7 +44,8 @@ use std/stager3_to_stagel3/types:
     brandDef compEnv enumDef exprNode fnCtx localVar modScope
     namedFieldDef namedStructDef nestedSig paramDecl parsedMod
     primType rType rawConst rawRoutine routDef srEmitState synthImport
-    testCase tokBool tokFilePath tokOptAtomPair tokSymTarget useItem
+    testCase tokBool tokFilePath tokOptAtomPair tokOptDeclIdent
+    tokSymTarget useItem
 }.
 use std/stager3_to_stagel3/parse_mod:
     parseStage1Module parseStageRModule
@@ -181,7 +182,8 @@ v/void/lowerStageRModule buf/dcVal/out compEnv/env modScope/mScope
             bufPush /bodyBuf /dcBeginPositionalStructDecl.
             bufExtend /bodyBuf tokBool field /nd u32:1.
             bufExtend /bodyBuf tokOptAtomPair field /nd u32:2.
-            bufExtend /bodyBuf tokIdent field /nd u32:3.
+            bufExtend /bodyBuf
+                tokOptDeclIdent field /nd u32:2 } field /nd u32:3.
             foreach namedFieldDef/nf: field /nd u32:4
                 emitLoweredTypeMain /bodyBuf
                     /env
@@ -200,7 +202,8 @@ v/void/lowerStageRModule buf/dcVal/out compEnv/env modScope/mScope
             bufPush /bodyBuf /dcBeginPositionalStructDecl.
             bufExtend /bodyBuf tokBool field /bd u32:1.
             bufExtend /bodyBuf tokOptAtomPair field /bd u32:3.
-            bufExtend /bodyBuf tokIdent field /bd u32:4.
+            bufExtend /bodyBuf
+                tokOptDeclIdent field /bd u32:3 } field /bd u32:4.
             emitLoweredTypeMain /bodyBuf
                 /env
                 /mScope
@@ -219,7 +222,8 @@ v/void/lowerStageRModule buf/dcVal/out compEnv/env modScope/mScope
             bufPush /bodyBuf /dcBeginPositionalStructDecl.
             bufExtend /bodyBuf tokBool field /ed u32:1.
             bufExtend /bodyBuf tokOptAtomPair field /ed u32:2.
-            bufExtend /bodyBuf tokIdent field /ed u32:3.
+            bufExtend /bodyBuf
+                tokOptDeclIdent field /ed u32:2 } field /ed u32:3.
             bufPush /bodyBuf /fmtU32.
             foreach rType/st: field /ed u32:5
                 emitLoweredTypeMain /bodyBuf
@@ -251,7 +255,8 @@ v/void/lowerStageRModule buf/dcVal/out compEnv/env modScope/mScope
             /crossDcs
             /synths
             canonType /env /mScope true field /rc u32:2.
-        bufExtend /bodyBuf tokIdent field /rc u32:3.
+        bufExtend /bodyBuf
+            tokOptDeclIdent field /rc u32:1 } field /rc u32:3.
         lowerExprMain /bodyBuf
             /env
             /mScope

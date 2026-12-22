@@ -130,7 +130,13 @@ v/vSymRegRes/registerOneTypeHeader srModuleSymReg/initReg s/name
                     /name
                     "' forbidden at "
                     formatSpan /span.
-    if regNameConflictsTop /reg /name
+    if and eq /name "" } isNone /dcId
+        return
+            vSymRegRes:err
+                cat
+                    "Stripped type declaration lacks ': @@dc' at "
+                    formatSpan /span.
+    if and ne /name "" } regNameConflictsTop /reg /name
         return
             vSymRegRes:err
                 cat
@@ -138,16 +144,23 @@ v/vSymRegRes/registerOneTypeHeader srModuleSymReg/initReg s/name
                     /name
                     "' at "
                     formatSpan /span.
+    immu s/effName
+        if ne /name ""
+            /name.
+        else
+            match /dcId
+                case some dc/d: cat "__dc_" formatDcShorthand /d.
+                case none: "".
     immu srCanonTypeKey/k
         structNew srCanonTypeKey:
             namespace: field /reg namespaceKey:
-            name: /name
+            name: /effName
             dcId: /dcId
         }.
     match /dcId
         case none: nop.
         case some dc/d:
-            match regBindTopDc /reg /d /name /pubDcSyntax /span
+            match regBindTopDc /reg /d /effName /pubDcSyntax /span
                 case err s/e: return vSymRegRes:err /e.
                 case ok srModuleSymReg/nr:
                     immu srDcTypeEntry/de
@@ -170,6 +183,7 @@ v/vSymRegRes/registerOneTypeHeader srModuleSymReg/initReg s/name
                 concat
                     field /reg localDeclaredOpaque:
                     l/srCanonTypeKey: /k }.
+    if eq /name "" } return vSymRegRes:ok /reg.
     immu srLocalTypeEntry/le
         structNew srLocalTypeEntry: localName: /name key: /k }.
     if /isStructTable
@@ -574,13 +588,14 @@ v/vSymRegRes/validateAndExportTypes srModuleSymReg/initReg
                                 "'pub struct' requires module 'ns'".
             immu srPosStructDef/expSd
                 with /sd namespace: option/s:some /expNs.
-            immu srNsExports/exp field /reg exports:.
-            set /reg
-                with /reg exports:
-                    with /exp structs:
-                        concat
-                            field /exp structs:
-                            l/srPosStructDef: /expSd }.
+            if ne field /sd originalName: } ""
+                immu srNsExports/exp field /reg exports:.
+                set /reg
+                    with /reg exports:
+                        with /exp structs:
+                            concat
+                                field /exp structs:
+                                l/srPosStructDef: /expSd }.
             match field /sd dcId:
                 case none: nop.
                 case some dc/d:
@@ -618,13 +633,17 @@ v/vSymRegRes/validateAndExportTypes srModuleSymReg/initReg
             immu srBrandDef/expBd
                 with /bd namespace: option/s:some /expNs.
             immu srNsExports/exp field /reg exports:.
+            immu l/srBrandDef/nextBrands
+                if ne field /bd originalName: } ""
+                    concat
+                        field /exp brandTypes:
+                        l/srBrandDef: /expBd }.
+                else
+                    field /exp brandTypes:.
             set /reg
                 with /reg exports:
                     with
-                        with /exp brandTypes:
-                            concat
-                                field /exp brandTypes:
-                                l/srBrandDef: /expBd }
+                        with /exp brandTypes: /nextBrands
                         allBrandTypes:
                         pushUniqueBrand
                             field /exp allBrandTypes:
@@ -667,15 +686,17 @@ v/vSymRegRes/validateAndExportTypes srModuleSymReg/initReg
             immu srNamedStructDef/expNsd
                 with /nsd namespace: option/s:some /expNs.
             immu srNsExports/exp field /reg exports:.
+            immu l/srNamedStructDef/nextNamed
+                if ne field /nsd originalName: } ""
+                    concat
+                        field /exp namedStructs:
+                        l/srNamedStructDef: /expNsd }.
+                else
+                    field /exp namedStructs:.
             set /reg
                 with /reg exports:
                     with
-                        with /exp namedStructs:
-                            concat
-                                field /exp namedStructs:
-                                l/srNamedStructDef:
-                                    /expNsd
-                                }
+                        with /exp namedStructs: /nextNamed
                         allNamedStructs:
                         pushUniqueNamedStruct
                             field /exp allNamedStructs:
@@ -720,13 +741,15 @@ v/vSymRegRes/validateAndExportTypes srModuleSymReg/initReg
             immu srEnumDef/expEd
                 with /ed namespace: option/s:some /expNs.
             immu srNsExports/exp field /reg exports:.
+            immu l/srEnumDef/nextEnums
+                if ne field /ed originalName: } ""
+                    concat field /exp enums: } l/srEnumDef: /expEd }.
+                else
+                    field /exp enums:.
             set /reg
                 with /reg exports:
                     with
-                        with /exp enums:
-                            concat
-                                field /exp enums:
-                                l/srEnumDef: /expEd }
+                        with /exp enums: /nextEnums
                         allEnums:
                         pushUniqueEnum field /exp allEnums: } /expEd.
             match field /ed dcId:
@@ -758,7 +781,13 @@ v/vSymRegRes/registerOneTopValue srModuleSymReg/initReg
                     /vname
                     "' forbidden at "
                     formatSpan /sp.
-    if regNameConflictsTop /reg /vname
+    if and eq /vname "" } isNone field /v dcId:
+        return
+            vSymRegRes:err
+                cat
+                    "Stripped constant lacks ': @@dc' at "
+                    formatSpan /sp.
+    if and ne /vname "" } regNameConflictsTop /reg /vname
         return
             vSymRegRes:err
                 cat
@@ -828,25 +857,29 @@ v/vSymRegRes/registerOneTopValue srModuleSymReg/initReg
                                             field /v stagelInternal:
                                     }
                                 }.
+    immu l/srValCandEntry/nextValCands
+        if ne /vname ""
+            concat
+                field /reg valueCandidates:
+                l/srValCandEntry:
+                    structNew srValCandEntry:
+                        name: /vname
+                        target:
+                            structNew srResolvedVal:
+                                namespace: option/s:none
+                                originalName: /vname
+                                ty: /canonTy
+                                stagelInternal:
+                                    field /v stagelInternal:
+                                dcId: field /v dcId:
+                            }
+                    }
+                }.
+        else
+            field /reg valueCandidates:.
     set /reg
         with
-            with /reg valueCandidates:
-                concat
-                    field /reg valueCandidates:
-                    l/srValCandEntry:
-                        structNew srValCandEntry:
-                            name: /vname
-                            target:
-                                structNew srResolvedVal:
-                                    namespace: option/s:none
-                                    originalName: /vname
-                                    ty: /canonTy
-                                    stagelInternal:
-                                        field /v stagelInternal:
-                                    dcId: field /v dcId:
-                                }
-                        }
-                    }
+            with /reg valueCandidates: /nextValCands
             topValues:
             concat field /reg topValues: } l/srTopValueDecl: /v }.
     if field /v isPub:
@@ -862,21 +895,22 @@ v/vSymRegRes/registerOneTopValue srModuleSymReg/initReg
                                 concat
                                     "' requires a module "
                                     "'ns' declaration".
-        immu srNsExports/exp field /reg exports:.
-        set /reg
-            with /reg exports:
-                with /exp values:
-                    concat
-                        field /exp values:
-                        l/srValExportEntry:
-                            structNew srValExportEntry:
-                                name: /vname
-                                ty: /canonTy
-                                stagelInternal:
-                                    field /v stagelInternal:
-                                dcId: field /v dcId:
-                            }
-                        }.
+        if ne /vname ""
+            immu srNsExports/exp field /reg exports:.
+            set /reg
+                with /reg exports:
+                    with /exp values:
+                        concat
+                            field /exp values:
+                            l/srValExportEntry:
+                                structNew srValExportEntry:
+                                    name: /vname
+                                    ty: /canonTy
+                                    stagelInternal:
+                                        field /v stagelInternal:
+                                    dcId: field /v dcId:
+                                }
+                            }.
         match field /v dcId:
             case none: nop.
             case some dc/d:

@@ -3243,15 +3243,24 @@
             (br_if $sdup_done (i32.ge_u $sj $scnt))
             (set $sdef2 (call $buf_get_i32 $all_structs $sj))
             (when
+              (i32.and
+                (i32.gt_u (i32.load offset=12 $sdef) 0)
+                (call $slice_eq
+                  (i32.load offset=8 $sdef) (i32.load offset=12 $sdef)
+                  (i32.load offset=8 $sdef2) (i32.load offset=12 $sdef2)))
+              (unreachable))
+            (when
               (i32.or
                 (i32.eq (i32.load $sdef) (i32.load $sdef2))
                 (i32.and
                   (i32.and (i32.load offset=4 $sdef) (i32.load offset=4 $sdef2))
                   (call $mods_share_ns (i32.load $sdef) (i32.load $sdef2))))
               (when
-                (call $slice_eq
-                  (i32.load offset=16 $sdef) (i32.load offset=20 $sdef)
-                  (i32.load offset=16 $sdef2) (i32.load offset=20 $sdef2))
+                (i32.and
+                  (i32.gt_u (i32.load offset=20 $sdef) 0)
+                  (call $slice_eq
+                    (i32.load offset=16 $sdef) (i32.load offset=20 $sdef)
+                    (i32.load offset=16 $sdef2) (i32.load offset=20 $sdef2)))
                 (unreachable)))
             (set $sj (i32.add $sj 1))
             (br $sdup_lp)))
@@ -3323,10 +3332,19 @@
                 (set $tv2 (call $buf_get_i32 $vb $vj))
                 (when
                   (i32.and
-                    (i32.eq (i32.load offset=28 $tv2) $cty)
+                    (i32.gt_u (i32.load offset=8 $tv) 0)
                     (call $slice_eq
-                      (i32.load offset=16 $tv) (i32.load offset=20 $tv)
-                      (i32.load offset=16 $tv2) (i32.load offset=20 $tv2)))
+                      (i32.load offset=4 $tv) (i32.load offset=8 $tv)
+                      (i32.load offset=4 $tv2) (i32.load offset=8 $tv2)))
+                  (unreachable))
+                (when
+                  (i32.and
+                    (i32.gt_u (i32.load offset=20 $tv) 0)
+                    (i32.and
+                      (i32.eq (i32.load offset=28 $tv2) $cty)
+                      (call $slice_eq
+                        (i32.load offset=16 $tv) (i32.load offset=20 $tv)
+                        (i32.load offset=16 $tv2) (i32.load offset=20 $tv2))))
                   (unreachable))
                 (set $vj (i32.add $vj 1))
                 (br $vdup_lp)))
@@ -3453,9 +3471,17 @@
                           (when
                             (i32.and
                               (i32.load $tv2)
-                              (call $slice_eq
-                                (i32.load offset=16 $tv) (i32.load offset=20 $tv)
-                                (i32.load offset=16 $tv2) (i32.load offset=20 $tv2)))
+                              (i32.or
+                                (i32.and
+                                  (i32.gt_u (i32.load offset=8 $tv) 0)
+                                  (call $slice_eq
+                                    (i32.load offset=4 $tv) (i32.load offset=8 $tv)
+                                    (i32.load offset=4 $tv2) (i32.load offset=8 $tv2)))
+                                (i32.and
+                                  (i32.gt_u (i32.load offset=20 $tv) 0)
+                                  (call $slice_eq
+                                    (i32.load offset=16 $tv) (i32.load offset=20 $tv)
+                                    (i32.load offset=16 $tv2) (i32.load offset=20 $tv2)))))
                             (unreachable))
                           (set $vj (i32.add $vj 1))
                           (br $cv2_lp))))

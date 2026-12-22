@@ -722,7 +722,8 @@ impl ModuleSymbolReg {
         items: &[TopDecl],
         exports: &mut NamespaceExports,
     ) -> Result<()> {
-        let mut local_struct_decls: Vec<&PositionalStructDecl> = Vec::new();
+        let mut local_struct_decls: Vec<(&PositionalStructDecl, String)> =
+            Vec::new();
 
         // Pass 2a: Register top-level positional struct identifiers and `@dc` bindings.
         for decl in items {
@@ -740,35 +741,48 @@ impl ModuleSymbolReg {
                     s.name,
                     s.span
                 );
-                ensure!(
-                    !self.name_conflicts_top(&s.name),
-                    "Struct '{}' at {} duplicates/shadows an existing declaration or import",
-                    s.name,
-                    s.span
-                );
-                let key = (self.namespace_key.clone(), s.name.clone());
+                let eff_name = if s.name.is_empty() {
+                    let dc = s.dc_id.with_context(|| {
+                        format!(
+                            "Positional struct at {} has stripped identifier without `: @dc`",
+                            s.span
+                        )
+                    })?;
+                    format!("__dc_{}", format_dc_shorthand(dc))
+                } else {
+                    ensure!(
+                        !self.name_conflicts_top(&s.name),
+                        "Struct '{}' at {} duplicates/shadows an existing declaration or import",
+                        s.name,
+                        s.span
+                    );
+                    s.name.clone()
+                };
+                let key = (self.namespace_key.clone(), eff_name.clone());
                 if let Some(dc_id) = s.dc_id {
                     self.register_dc_binding(
                         dc_id,
-                        &s.name,
+                        &eff_name,
                         s.pub_dc_syntax,
                         s.span,
                     )?;
                     self.dc_structs.insert(dc_id, key.clone());
                 }
-                self.local_structs.insert(s.name.clone(), key);
-                local_struct_decls.push(s);
+                if !s.name.is_empty() {
+                    self.local_structs.insert(s.name.clone(), key);
+                }
+                local_struct_decls.push((s, eff_name));
             }
         }
 
         // Pass 2b-1: Canonicalize all struct slot types.
-        for &s in &local_struct_decls {
+        for (s, eff_name) in &local_struct_decls {
             let mut canon_fields = Vec::with_capacity(s.fields.len());
             for f in &s.fields {
                 ensure!(
                     *f != StageLType::Void && *f != StageLType::Never,
                     "Field of struct '{}' at {} cannot have type '{}'",
-                    s.name,
+                    eff_name,
                     s.span,
                     f
                 );
@@ -776,12 +790,12 @@ impl ModuleSymbolReg {
                     self.canonicalize(f, self.forbid_stagel_internal, s.span)?;
                 canon_fields.push(cf);
             }
-            let canon_key = (self.namespace_key.clone(), s.name.clone());
+            let canon_key = (self.namespace_key.clone(), eff_name.clone());
             self.struct_defs.insert(
                 canon_key,
                 StructDef {
                     namespace: self.namespace_key.clone(),
-                    original_name: s.name.clone(),
+                    original_name: eff_name.clone(),
                     fields: canon_fields,
                     is_pub: s.is_pub,
                     stagel_internal: s.stagel_internal,
@@ -795,8 +809,8 @@ impl ModuleSymbolReg {
         check_unguarded_type_cycles(&self.struct_defs)?;
 
         // Pass 2b-3: Verify well-formedness & buffer rules, then record `exports`.
-        for &s in &local_struct_decls {
-            let key = (self.namespace_key.clone(), s.name.clone());
+        for (s, eff_name) in &local_struct_decls {
+            let key = (self.namespace_key.clone(), eff_name.clone());
             let sdef = self
                 .struct_defs
                 .get(&key)
@@ -811,7 +825,9 @@ impl ModuleSymbolReg {
                 check_type_well_formed(cf, &self.struct_defs, policy, s.span)?;
             }
             if s.is_pub {
-                exports.structs.insert(s.name.clone(), sdef.clone());
+                if !s.name.is_empty() {
+                    exports.structs.insert(s.name.clone(), sdef.clone());
+                }
                 let export_ns = self.export_ns_for_pub();
                 if let Some(dc) = s.dc_id {
                     Self::record_export_by_dc(
@@ -819,7 +835,7 @@ impl ModuleSymbolReg {
                         dc,
                         ImportedSymbol::Struct {
                             namespace: export_ns,
-                            original_name: s.name.clone(),
+                            original_name: eff_name.clone(),
                             fields: sdef.fields,
                             dc_id: Some(dc),
                             stagel_internal: s.stagel_internal,
@@ -855,17 +871,34 @@ impl ModuleSymbolReg {
                             v.span
                         );
                     }
-                    ensure!(
-                        !self.routine_candidates.contains_key(&v.name)
-                            && !self.local_structs.contains_key(&v.name),
-                        "Top-level constant '{}' at {} duplicates/shadows an existing routine, type, or import",
-                        v.name,
-                        v.span
-                    );
+                    let eff_name = if v.name.is_empty() {
+                        let dc = v.dc_id.with_context(|| {
+                            format!(
+                                "Top-level constant at {} has stripped identifier without `: @dc`",
+                                v.span
+                            )
+                        })?;
+                        format!("__dc_{}", format_dc_shorthand(dc))
+                    } else {
+                        ensure!(
+                            !self.routine_candidates.contains_key(&v.name)
+                                && !self.local_structs.contains_key(&v.name),
+                            "Top-level constant '{}' at {} duplicates/shadows an existing routine, type, or import",
+                            v.name,
+                            v.span
+                        );
+                        ensure!(
+                            !self.value_candidates.contains_key(&v.name),
+                            "Top-level constant '{}' at {} duplicates/shadows existing binding or import (constant names must have a single definition)",
+                            v.name,
+                            v.span
+                        );
+                        v.name.clone()
+                    };
                     ensure!(
                         v.ty != StageLType::Void && v.ty != StageLType::Never,
                         "Constant '{}' at {} cannot have type '{}'",
-                        v.name,
+                        eff_name,
                         v.span,
                         v.ty
                     );
@@ -886,48 +919,46 @@ impl ModuleSymbolReg {
                             &self.struct_defs
                         ),
                         "Module-level constant '{}' at {} cannot hold local buffer 'buf/T'",
-                        v.name,
-                        v.span
-                    );
-                    ensure!(
-                        !self.value_candidates.contains_key(&v.name),
-                        "Top-level constant '{}' at {} duplicates/shadows existing binding or import (constant names must have a single definition)",
-                        v.name,
+                        eff_name,
                         v.span
                     );
                     if let Some(dc) = v.dc_id {
                         self.register_dc_binding(
                             dc,
-                            &v.name,
+                            &eff_name,
                             v.pub_dc_syntax,
                             v.span,
                         )?;
                         self.top_dc_values
                             .insert(dc, (canon_ty.clone(), v.stagel_internal));
                     }
-                    self.value_candidates.insert(
-                        v.name.clone(),
-                        ResolvedValueTarget {
-                            namespace: None,
-                            original_name: v.name.clone(),
-                            ty: canon_ty.clone(),
-                            dc_id: v.dc_id,
-                            stagel_internal: v.stagel_internal,
-                        },
-                    );
+                    if !v.name.is_empty() {
+                        self.value_candidates.insert(
+                            v.name.clone(),
+                            ResolvedValueTarget {
+                                namespace: None,
+                                original_name: v.name.clone(),
+                                ty: canon_ty.clone(),
+                                dc_id: v.dc_id,
+                                stagel_internal: v.stagel_internal,
+                            },
+                        );
+                    }
                     if v.is_pub {
                         let export_ns = self.export_ns_for_pub();
-                        exports.values.insert(
-                            v.name.clone(),
-                            (canon_ty.clone(), v.dc_id, v.stagel_internal),
-                        );
+                        if !v.name.is_empty() {
+                            exports.values.insert(
+                                v.name.clone(),
+                                (canon_ty.clone(), v.dc_id, v.stagel_internal),
+                            );
+                        }
                         if let Some(dc) = v.dc_id {
                             Self::record_export_by_dc(
                                 exports,
                                 dc,
                                 ImportedSymbol::Value {
                                     namespace: export_ns,
-                                    original_name: v.name.clone(),
+                                    original_name: eff_name,
                                     ty: canon_ty,
                                     dc_id: Some(dc),
                                     stagel_internal: v.stagel_internal,

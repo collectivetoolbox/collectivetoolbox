@@ -55,7 +55,7 @@ use std/stager3_to_stagel3/types:
     symRef synthImport tokBool tokOptAtomPair tokSymTarget useItem
 }.
 use std/stager3_to_stagel3/parse_mod:
-    findOrAddSynthImport emitTypeDefSym emitStdDc recordCrossDcImport
+    findOrAddSynthImport emitTypeDefSym emitStdDc
 }.
 use std/stager3_to_stagel3/env:
     canonType emitDefaultVal emitLoweredType resolveTypeSym
@@ -1110,22 +1110,11 @@ pub v/tup: b l/rType l/dcVal srEmitState }/emitResolvedCallHeader
         immu l/u8/origName field /rd u32:3.
         immu l/u8/emitName field /rd u32:4.
         if field /sym u32:0
-            if ne /defMod field /mScope u32:0
-                set /curEs
-                    recordCrossDcImport /curEs
-                        /uses
-                        get field /env u32:1 } conv u64: /defMod
-                        field /sym u32:1.
             bufExtend /out tokAtomDc field /sym u32:1.
+        elif field /optDc u32:0
+            bufExtend /out tokAtomDc field /optDc u32:1.
         elif eq /defMod field /mScope u32:0
             bufExtend /out tokIdent /emitName.
-        elif field /optDc u32:0
-            set /curEs
-                recordCrossDcImport /curEs
-                    /uses
-                    get field /env u32:1 } conv u64: /defMod
-                    field /optDc u32:1.
-            bufExtend /out tokAtomDc field /optDc u32:1.
         elif eq /emitName /origName
             bufExtend /out tokIdent field /sym u32:2.
         else

@@ -1128,107 +1128,12 @@ pub v/l/dcVal/asciiToDcSeg l/u8/ascii
         bufPush /out dcNew conv u64: /ch } u64:0.
     bufFreeze /out.
 
-: Returns the canonical namespace key bytes for a standard library
-: package ID.
-: @dc l8589983058
-v/l/u8/stdPkgNsKey u8/pkgId
-    if eq /pkgId u8:0 } return b"std//dc_val".
-    if eq /pkgId u8:1 } return b"std//i128".
-    if eq /pkgId u8:2 } return b"std//u128".
-    if eq /pkgId u8:3 } return b"std//bigint".
-    if eq /pkgId u8:4 } return b"std//rat".
-    if eq /pkgId u8:5 } return b"std//dcmst".
-    if eq /pkgId u8:6 } return b"std//dcs".
-    fault.
-
-: Returns the namespace path segments for a standard library package
-: ID.
-: @dc l8589983059
-v/l/l/dcVal/stdPkgNsSegs u8/pkgId
-    if eq /pkgId u8:0
-        return
-            l/l/dcVal:
-                asciiToDcSeg b"std"
-                asciiToDcSeg b"dc_val"
-            }.
-    if eq /pkgId u8:1
-        return
-            l/l/dcVal: asciiToDcSeg b"std" } asciiToDcSeg b"i128" } }.
-    if eq /pkgId u8:2
-        return
-            l/l/dcVal: asciiToDcSeg b"std" } asciiToDcSeg b"u128" } }.
-    if eq /pkgId u8:3
-        return
-            l/l/dcVal:
-                asciiToDcSeg b"std"
-                asciiToDcSeg b"bigint"
-            }.
-    if eq /pkgId u8:4
-        return
-            l/l/dcVal: asciiToDcSeg b"std" } asciiToDcSeg b"rat" } }.
-    if eq /pkgId u8:5
-        return
-            l/l/dcVal:
-                asciiToDcSeg b"std"
-                asciiToDcSeg b"dcmst"
-            }.
-    if eq /pkgId u8:6
-        return
-            l/l/dcVal: asciiToDcSeg b"std" } asciiToDcSeg b"dcs" } }.
-    fault.
-
-: Returns true iff `uses` already imports `targetDc` without an alias.
-: @dc l8589983060
-v/b/usesHasUnaliasedDc l/useItem/uses dcVal/targetDc
-    foreach useItem/u: /uses
-        immu symRef/ts field /u u32:2.
-        if
-            and
-                field /ts u32:0
-                and
-                    eq field /ts u32:1 } /targetDc
-                    eq len field /u u32:3 } } u64:0
-            return true.
-    false.
-
-: Records a required standard-library Dc import if not in the same
-: module.
-: @dc l8589983061
-v/l/tup: u8 dcVal }/recordStdImport l/tup: u8 dcVal }/stdImports
-        l/u8/selfNsKey l/useItem/uses u8/pkgId dcVal/c
-    if usesHasUnaliasedDc /uses /c } return /stdImports.
-    let u64/i u64:0.
-    while lt /i len /stdImports
-        immu tup: u8 dcVal }/cur get /stdImports /i.
-        if eq field /cur u32:1 } /c } return /stdImports.
-        set /i add /i u64:1.
-    concat /stdImports l/tup: u8 dcVal }: tupNew: /pkgId /c } }.
-
-: Records a standard-library Dc import and returns its Dc tokens and
-: updated emit state.
+: Emits `[atom_dc]` tokens for a Stage 1 standard-library entity Dc
+: directly without synthesizing string-namespace `Dc 2195` imports.
 : @dc l8589983062
 pub v/tup: l/dcVal srEmitState }/emitStdDc srEmitState/es
-        l/u8/selfNsKey l/useItem/uses u8/pkgId u64/longId
-    immu dcVal/c dcLong /longId.
-    immu l/tup: u8 dcVal }/newStd
-        recordStdImport field /es u32:0 } /selfNsKey /uses /pkgId /c.
-    tupNew: tokAtomDc /c } with /es u32:0 /newStd } }.
-
-: Records a cross-module Dc import when not already imported by
-: `uses`.
-: @dc l8589983063
-pub v/srEmitState/recordCrossDcImport srEmitState/es l/useItem/uses
-        l/l/dcVal/nsSegs dcVal/c
-    if usesHasUnaliasedDc /uses /c } return /es.
-    immu l/tup: l/l/dcVal dcVal }/crossDcs field /es u32:1.
-    let u64/i u64:0.
-    while lt /i len /crossDcs
-        immu tup: l/l/dcVal dcVal }/cur get /crossDcs /i.
-        if eq field /cur u32:1 } /c } return /es.
-        set /i add /i u64:1.
-    with /es u32:1
-        concat /crossDcs
-            l/tup: l/l/dcVal dcVal }: tupNew: /nsSegs /c } }.
+        l/u8/_selfNsKey l/useItem/_uses u8/_pkgId u64/longId
+    tupNew: tokAtomDc dcLong /longId } } /es }.
 
 : Finds or inserts a synthesized import for `(kind, defIdx)` and
 : returns `(name, nextState)`.
@@ -1315,20 +1220,18 @@ v/tup: u32 b tup: b dcVal } l/u8 }/typeDefHeader compEnv/env u8/kind
 : definition and the updated emit state.
 : @dc l8589983067
 pub v/tup: l/dcVal srEmitState }/emitTypeDefSym compEnv/env
-        modScope/mScope l/useItem/uses srEmitState/es u8/kind
+        modScope/mScope l/useItem/_uses srEmitState/es u8/kind
         u32/defIdx
     immu tup: u32 b tup: b dcVal } l/u8 }/hdr
         typeDefHeader /env /kind /defIdx.
     immu u32/defMod field /hdr u32:0.
     immu tup: b dcVal }/optDc field /hdr u32:2.
     immu l/u8/origName field /hdr u32:3.
+    if field /optDc u32:0
+        return tupNew: tokAtomDc field /optDc u32:1 } } /es }.
     if eq /defMod field /mScope u32:0
         return tupNew: tokIdent /origName } /es }.
     immu l/l/dcVal/nsSegs get field /env u32:1 } conv u64: /defMod.
-    if field /optDc u32:0
-        immu srEmitState/es2
-            recordCrossDcImport /es /uses /nsSegs field /optDc u32:1.
-        return tupNew: tokAtomDc field /optDc u32:1 } } /es2 }.
     immu tup: b l/u8 }/al
         findAliasForDef field /mScope u32:1 } /kind /defIdx.
     if field /al u32:0

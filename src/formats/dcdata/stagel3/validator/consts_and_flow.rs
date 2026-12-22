@@ -376,69 +376,87 @@ impl<'a> ModuleValidator<'a> {
         &mut self,
         top_values: &[&'a TopValueDecl],
     ) -> Result<()> {
-        let mut by_name: HashMap<&str, &'a TopValueDecl> = HashMap::new();
-        let mut top_dc_to_name: HashMap<DcChar, &str> = HashMap::new();
-        for v in top_values {
-            by_name.insert(v.name.as_str(), *v);
+        let mut by_name: HashMap<&str, usize> = HashMap::new();
+        let mut top_dc_to_idx: HashMap<DcChar, usize> = HashMap::new();
+        for (idx, v) in top_values.iter().enumerate() {
+            if !v.name.is_empty() {
+                by_name.insert(v.name.as_str(), idx);
+            }
             if let Some(dc) = v.dc_id {
-                top_dc_to_name.insert(dc, v.name.as_str());
+                top_dc_to_idx.insert(dc, idx);
             }
         }
 
-        let mut deps_map: HashMap<&str, Vec<&str>> = HashMap::new();
+        let mut deps_vec: Vec<Vec<usize>> =
+            Vec::with_capacity(top_values.len());
         for v in top_values {
             let mut raw_deps = Vec::new();
             let mut dc_deps = Vec::new();
             collect_value_deps(&v.value, &mut raw_deps, &mut dc_deps);
             let mut edges = Vec::new();
             for (dname, _) in &raw_deps {
-                if let Some(target) = by_name.get(dname.as_str()) {
-                    edges.push(target.name.as_str());
+                if let Some(&tidx) = by_name.get(dname.as_str()) {
+                    edges.push(tidx);
                 }
             }
             for (ddc, _) in &dc_deps {
-                if let Some(target_name) = top_dc_to_name.get(ddc) {
-                    edges.push(*target_name);
+                if let Some(&tidx) = top_dc_to_idx.get(ddc) {
+                    edges.push(tidx);
                 }
             }
-            deps_map.insert(v.name.as_str(), edges);
+            deps_vec.push(edges);
         }
 
         // 0 = unvisited, 1 = visiting, 2 = visited
-        let mut color: HashMap<&str, u8> = HashMap::new();
-        fn dfs<'b>(
-            node: &'b str,
-            deps_map: &HashMap<&'b str, Vec<&'b str>>,
-            color: &mut HashMap<&'b str, u8>,
+        let mut color: Vec<u8> = vec![0; top_values.len()];
+        fn dfs(
+            node: usize,
+            top_values: &[&TopValueDecl],
+            deps_vec: &[Vec<usize>],
+            color: &mut [u8],
         ) -> Result<()> {
             match color.get(node).copied() {
                 Some(2) => return Ok(()),
                 Some(1) => {
+                    let label = top_values
+                        .get(node)
+                        .map_or("<const>", |v| v.name.as_str());
                     bail!(
-                        "Cyclic constant initializer dependency involving '{node}'"
+                        "Cyclic constant initializer dependency involving '{label}'"
                     );
                 }
                 _ => {}
             }
-            color.insert(node, 1);
-            if let Some(neighbors) = deps_map.get(node) {
-                for next in neighbors {
-                    dfs(next, deps_map, color)?;
+            if let Some(slot) = color.get_mut(node) {
+                *slot = 1;
+            }
+            if let Some(neighbors) = deps_vec.get(node) {
+                for &next in neighbors {
+                    dfs(next, top_values, deps_vec, color)?;
                 }
             }
-            color.insert(node, 2);
+            if let Some(slot) = color.get_mut(node) {
+                *slot = 2;
+            }
             Ok(())
         }
 
-        for v in top_values {
-            dfs(v.name.as_str(), &deps_map, &mut color)?;
+        for idx in 0..top_values.len() {
+            dfs(idx, top_values, &deps_vec, &mut color)?;
         }
 
         for v in top_values {
             Self::check_const_purity(&v.value)?;
-            let canon_ty = match self.value_candidates.get(&v.name) {
-                Some(target) => target.ty.clone(),
-                None => self.canonicalize_type(&v.ty, v.span)?,
+            let canon_ty = if !v.name.is_empty()
+                && let Some(target) = self.value_candidates.get(&v.name)
+            {
+                target.ty.clone()
+            } else if let Some(dc) = v.dc_id
+                && let Some((ty, _)) = self.top_dc_values.get(&dc)
+            {
+                ty.clone()
+            } else {
+                self.canonicalize_type(&v.ty, v.span)?
             };
             let mut state = AssignState::new();
             let mut ctx = BodyCtx::new(canon_ty.clone());

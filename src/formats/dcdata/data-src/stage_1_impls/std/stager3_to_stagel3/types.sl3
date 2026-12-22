@@ -514,6 +514,13 @@ pub v/l/dcVal/tokBool b/flag
 pub v/l/dcVal/tokOptAtomPair tup: b dcVal }/optDc
     tokOptAtomDc field /optDc u32:0 } field /optDc u32:1.
 
+: Emits `Dc 316` (`dcOptionalAbsent`) for a stripped `: @dc`
+: declaration identifier, or `[identifier]` otherwise.
+pub v/l/dcVal/tokOptDeclIdent tup: b dcVal }/optDc l/u8/name
+    if and eq len /name } u64:0 } field /optDc u32:0
+        return l/dcVal: /dcOptionalAbsent }.
+    tokIdent /name.
+
 : Returns a symbol reference (identifier or Dc shorthand) token
 : sequence.
 : @dc l8590054357
