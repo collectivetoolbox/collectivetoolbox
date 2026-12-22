@@ -103,25 +103,29 @@ fn consume_raw_atom_dc(tokens: &[u128], pos: usize) -> Result<(u128, usize)> {
             .context("Dangling Dc 255 escape in raw [atom_dc]")?;
         return Ok((escaped, next_pos.saturating_add(1)));
     }
-    if first == DC_QUOTE_FOLLOWING_DC_AS_ATOM.0 {
-        let next_pos = pos.saturating_add(1);
-        let &quoted = tokens
-            .get(next_pos)
-            .context("Dangling Dc 2239 atom quote in raw [atom_dc]")?;
-        if quoted == DC_ESCAPE.0 {
-            let esc_pos = next_pos.saturating_add(1);
-            let &escaped = tokens.get(esc_pos).context(
-                "Dangling Dc 255 escape after Dc 2239 in raw [atom_dc]",
-            )?;
-            return Ok((escaped, esc_pos.saturating_add(1)));
-        }
-        return Ok((quoted, next_pos.saturating_add(1)));
-    }
     ensure!(
         first != DC_EVALUATE_VALUE_AS_ATOM.0,
         "Unsupported non-atomic Dc l{first} in raw [atom_dc]"
     );
     Ok((first, pos.saturating_add(1)))
+}
+
+fn consume_pin_atom_dc(tokens: &[u128], pos: usize) -> Result<(u128, usize)> {
+    if tokens.get(pos) == Some(&DC_QUOTE_FOLLOWING_DC_AS_ATOM.0) {
+        let next_pos = pos.saturating_add(1);
+        let &quoted = tokens
+            .get(next_pos)
+            .context("Dangling Dc 2239 atom quote in pin [atom_dc]")?;
+        if quoted == DC_ESCAPE.0 {
+            let esc_pos = next_pos.saturating_add(1);
+            let &escaped = tokens.get(esc_pos).context(
+                "Dangling Dc 255 escape after Dc 2239 in pin [atom_dc]",
+            )?;
+            return Ok((escaped, esc_pos.saturating_add(1)));
+        }
+        return Ok((quoted, next_pos.saturating_add(1)));
+    }
+    consume_raw_atom_dc(tokens, pos)
 }
 
 fn pin_predates_dc_1965(sg: &SeedGraphIndex, pin_id: u128) -> bool {
@@ -184,7 +188,7 @@ fn consume_raw_dc_1938_pin_description(
                     );
                 }
                 let Ok((pin_id, next_cur)) =
-                    consume_raw_atom_dc(tokens, cur.saturating_add(1))
+                    consume_pin_atom_dc(tokens, cur.saturating_add(1))
                 else {
                     return Err(
                         "Invalid Dc 641 node ID in Dc 1965..Dc 1966 pin_description",
@@ -217,7 +221,7 @@ fn consume_raw_dc_1938_pin_description(
                     );
                 }
                 let Ok((pin_id, next_cur)) =
-                    consume_raw_atom_dc(tokens, cur.saturating_add(1))
+                    consume_pin_atom_dc(tokens, cur.saturating_add(1))
                 else {
                     return Err(
                         "Invalid Dc 1967 node ID in Dc 1965..Dc 1966 pin_description",
@@ -258,7 +262,7 @@ fn consume_raw_dc_1938_pin_description(
         )
     {
         let Ok((pin_id, next_pos)) =
-            consume_raw_atom_dc(tokens, pos.saturating_add(1))
+            consume_pin_atom_dc(tokens, pos.saturating_add(1))
         else {
             return Err("Invalid pin node ID in Dc 1938 request");
         };
