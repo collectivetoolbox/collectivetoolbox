@@ -640,13 +640,17 @@ pub v/option/vExprCheckRes/tryCheckLocalBufTarget srModValState/vst
 : Outcome `(ty, fieldDc)` of resolving a StageR 3 named-struct field.
 : @dc l8590076812
 pub struct srFieldLookupOk:
+    : @dc l8590080113
     srType/ty.
+    : @dc l8590080114
     option/dc/fieldDc.
 
 : Validation result for a named-struct field lookup.
 : @dc l8590076813
 pub enum vFieldLookupRes:
+    : @dc l8590080116
     srFieldLookupOk/ok.
+    : @dc l8590080117
     s/err.
 
 : Validates `field base name:` on a StageR 3 named struct.

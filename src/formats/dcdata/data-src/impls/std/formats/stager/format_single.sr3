@@ -52,14 +52,18 @@ use std/formats/stager/format_lit:
 : `.\n`).
 : @dc l8590017468
 pub struct fmtOut:
+    : @dc l8590079819
     s/out.
+    : @dc l8590079820
     b/needsDot.
 
 : Prefix-call operand (either a child `srExpr` or a pre-rendered raw
 : token like `u32:0` or `field:`).
 : @dc l8590017469
 pub enum callOperand:
+    : @dc l8590079821
     srExpr/exprOp.
+    : @dc l8590079822
     s/rawOp.
 
 : Returns ` }"` when `closeOpenCalls` is `true`, or `""` otherwise.

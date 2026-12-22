@@ -60,47 +60,65 @@ use std/utilities/seq:
 : Result of lowering or compiling a Dc token sequence (`ok` or `err`).
 : @dc l8589992764
 pub enum dcRes:
+    : @dc l8590079163
     l/dc/ok.
+    : @dc l8590079164
     l/dc/err.
 
 : Parsed string payload paired with the next token cursor index.
 : @dc l8589992765
 pub struct strStep:
+    : @dc l8590079165
     l/dc/payload.
+    : @dc l8590079166
     u64/nextPos.
 
 : Result of reading a string or identifier literal at a token index.
 : @dc l8589992766
 pub enum strStepRes:
+    : @dc l8590079168
     strStep/ok.
+    : @dc l8590079169
     l/dc/err.
 
 : Parsed `u128` value paired with the next token cursor index.
 : @dc l8589992767
 pub struct u128Step:
+    : @dc l8590079170
     u128/val.
+    : @dc l8590079171
     u64/nextPos.
 
 : Optional parsed `u128` step result (found, absent, or error).
 : @dc l8589992768
 pub enum optU128Step:
+    : @dc l8590079173
     u128Step/some.
+    : @dc l8590079174
     :none.
+    : @dc l8590079175
     l/dc/err.
 
 : Parsed top-level declaration token slice and next cursor index.
 : @dc l8589992770
 pub struct declSliceStep:
+    : @dc l8590079176
     l/dc/tokens.
+    : @dc l8590079177
     u64/nextPos.
+    : @dc l8590079178
     b/ok.
 
 : Extracted `use` import statements and remaining body tokens.
 : @dc l8589992771
 pub struct useExtractRes:
+    : @dc l8590079179
     l/u8/key.
+    : @dc l8590079180
     l/dc/tokens.
+    : @dc l8590079181
     u64/nextPos.
+    : @dc l8590079182
     b/ok.
 
 : Constructs a structured Dc error record from an ASCII message.

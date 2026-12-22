@@ -59,21 +59,33 @@ const u128/preDc2608BootstrapPinNodeId u128:8590029659.
 : `equivVerbs`).
 : @dc l8590042783
 pub struct verbResolveRes:
+    : @dc l8590079257
     rawClient/pinnedCli.
+    : @dc l8590079258
     rawClient/outerCli.
+    : @dc l8590079259
     b/ok.
+    : @dc l8590079260
     b/found.
+    : @dc l8590079261
     dc/canonVerb.
+    : @dc l8590079262
     l/dc/equivVerbs.
+    : @dc l8590079263
     l/dc/errTokens.
 
 : Result of collecting triples across `(pinnedCli, outerCli)`.
 : @dc l8590042784
 pub struct rawDualTriplesRes:
+    : @dc l8590079264
     rawClient/pinnedCli.
+    : @dc l8590079265
     rawClient/outerCli.
+    : @dc l8590079266
     b/ok.
+    : @dc l8590079267
     l/tripleRec/triples.
+    : @dc l8590079268
     l/dc/errTokens.
 
 : Appends `ch` to `xs` if its `u128` global ID is not already present.

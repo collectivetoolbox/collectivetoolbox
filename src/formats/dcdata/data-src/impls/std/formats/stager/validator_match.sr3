@@ -38,16 +38,23 @@ use std/formats/stager/validator_flow:
 : Match scrutinee domain for `checkMatchExpr`.
 : @dc l8590017522
 pub enum matchDomain:
+    : @dc l8590080105
     srType/optDom.
+    : @dc l8590080106
     srType/resDom.
+    : @dc l8590080107
     :errDom.
+    : @dc l8590080109
     srEnumDef/enumDom.
 
 : Evaluates one `match` arm `(flow, ty, ctx)`.
 : @dc l8590017523
 pub struct matchBranchOut:
+    : @dc l8590080110
     srFlowState/flow.
+    : @dc l8590080111
     srType/ty.
+    : @dc l8590080112
     srBodyCtx/ctx.
 
 : Canonical key string for an `srEnumVarDef` (using `name` when

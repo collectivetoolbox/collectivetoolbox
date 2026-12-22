@@ -60,100 +60,150 @@ use std/formats/stager/validator_types:
 : Module-scope constant candidate `(localName, target)`.
 : @dc l8590017493
 pub struct srValCandEntry:
+    : @dc l8590079938
     s/name.
+    : @dc l8590079940
     srResolvedVal/target.
 
 : Module-scope routine overload set `(localName, candidates)`.
 : @dc l8590017494
 pub struct srRoutineCandEntry:
+    : @dc l8590079941
     s/name.
+    : @dc l8590079943
     l/srResolvedCall/cands.
 
 : Top-level `dc` -> `srType` constant entry.
 : @dc l8590017495
 pub struct srDcValEntry:
+    : @dc l8590079944
     dc/dcId.
+    : @dc l8590079945
     srType/ty.
+    : @dc l8590079946
     b/isSlInternal.
 
 : Top-level `dc` -> `srRoutineSig` entry.
 : @dc l8590017496
 pub struct srDcRoutineEntry:
+    : @dc l8590079947
     dc/dcId.
+    : @dc l8590079949
     srRoutineSig/sig.
 
 : Named `srNsExports` registry entry `(namespace, exports)`.
 : @dc l8590017497
 pub struct srNsExportsEntry:
+    : @dc l8590079950
     s/namespace.
+    : @dc l8590079952
     srNsExports/exports.
 
 : Resolved call target recorded at `(line, col)`.
 : @dc l8590017498
 pub struct srResolvedCallSite:
+    : @dc l8590079953
     srSpan/span.
+    : @dc l8590079955
     srResolvedCall/target.
 
 : Resolved constant value target recorded at `(line, col)`.
 : @dc l8590017499
 pub struct srResolvedValSite:
+    : @dc l8590079956
     srSpan/span.
+    : @dc l8590079957
     srResolvedVal/target.
 
 : Resolved enum constructor `(key, variant)` recorded at `(line,
 : col)`.
 : @dc l8590017500
 pub struct srResolvedEnumSite:
+    : @dc l8590079958
     srSpan/span.
+    : @dc l8590079959
     srCanonTypeKey/key.
+    : @dc l8590079960
     s/variant.
+    : @dc l8590079961
     option/dc/variantDc.
 
 : Resolved named-struct field `dcId` recorded at `(line, col)`.
 : @dc l8590076811
 pub struct srResolvedFieldSite:
+    : @dc l8590079962
     srSpan/span.
+    : @dc l8590079963
     dc/dcId.
 
 : Accumulated module symbol registry produced by Passes 0-3.
 : @dc l8590017501
 pub struct srModuleSymReg:
+    : @dc l8590079964
     b/isStageR.
+    : @dc l8590079965
     b/forbidSlInternal.
+    : @dc l8590079966
     option/s/namespaceKey.
+    : @dc l8590079968
     l/srValCandEntry/valueCandidates.
+    : @dc l8590079970
     l/srRoutineCandEntry/routineCandidates.
+    : @dc l8590079972
     l/srLocalTypeEntry/localStructs.
+    : @dc l8590079974
     l/srDcTypeEntry/dcStructs.
+    : @dc l8590079975
     l/srLocalTypeEntry/localNominals.
+    : @dc l8590079976
     l/srDcTypeEntry/dcNominals.
+    : @dc l8590079978
     l/srPosStructDef/structDefs.
+    : @dc l8590079980
     l/srBrandDef/brandTypes.
+    : @dc l8590079982
     l/srNamedStructDef/namedStructs.
+    : @dc l8590079984
     l/srEnumDef/enums.
+    : @dc l8590079986
     l/srCanonTypeKey/localDeclaredOpaque.
+    : @dc l8590079988
     l/srDcValEntry/topDcValues.
+    : @dc l8590079990
     l/srDcRoutineEntry/topDcRoutines.
+    : @dc l8590079992
     l/srDcNameEntry/topDcNames.
+    : @dc l8590079993
     l/srDcNameEntry/usedDcs.
+    : @dc l8590079995
     l/srDcSymEntry/dcImports.
+    : @dc l8590079996
     srNsExports/exports.
+    : @dc l8590079998
     l/srTopValueDecl/topValues.
+    : @dc l8590079999
     l/srRoutineDecl/topRoutines.
+    : @dc l8590080001
     hashIndex/valCandIdx.
+    : @dc l8590080002
     hashIndex/routCandIdx.
+    : @dc l8590080003
     hashIndex/dcImportIdx.
 
 : Validation outcome returning `srModuleSymReg`.
 : @dc l8590017502
 pub enum vSymRegRes:
+    : @dc l8590080005
     srModuleSymReg/ok.
+    : @dc l8590080006
     s/err.
 
 : Lowered expression paired with updated anonymous routine counter.
 : @dc l8590017503
 struct lowerExprStep:
+    : @dc l8590080007
     srExpr/expr.
+    : @dc l8590080008
     u64/nextCounter.
 
 : Returns `true` iff `expr` syntactically contains a `fault` node.

@@ -76,34 +76,54 @@ use std/runtime/kernel_replay_v4:
 : `5 = ObservationOnly`).
 : @dc l8590058556
 pub struct replayHostResp:
+    : @dc l8590080339
     u8/kindTag.
+    : @dc l8590080340
     l/u8/payloadBytes.
+    : @dc l8590080341
     u64/numVal.
+    : @dc l8590080342
     u8/decisionCode.
+    : @dc l8590080343
     b/hasStepCount.
+    : @dc l8590080344
     b/hasOpOrdinal.
+    : @dc l8590080345
     b/opOrdinalPresent.
+    : @dc l8590080346
     u64/opOrdinal.
+    : @dc l8590080347
     l/l/u8/observationSlices.
 
 : Decoded `WasmReplayLog` (`Dc 1943`..`Dc 1944`) with normalized
 : headerless `DcMixed3` linear-memory mailbox bytes.
 : @dc l8590058557
 pub struct parsedReplayLog:
+    : @dc l8590080348
     u32/schemaVersion.
+    : @dc l8590080349
     b/hasKernelPin.
+    : @dc l8590080350
     u128/kernelPinId.
+    : @dc l8590080351
     b/hasGlobalPin.
+    : @dc l8590080352
     u128/globalPinId.
+    : @dc l8590080353
     l/u8/effectiveConfigBytes.
+    : @dc l8590080354
     l/u8/initialInputBytes.
+    : @dc l8590080356
     l/replayHostResp/hostResponses.
+    : @dc l8590080357
     l/l/u8/observationSlices.
 
 : Result of decoding a `Dc 1943`..`Dc 1944` replay description.
 : @dc l8590058558
 pub enum replayLogParseRes:
+    : @dc l8590080359
     parsedReplayLog/ok.
+    : @dc l8590080360
     l/dc/err.
 
 : Reads a 16-byte big-endian `u128` length at `pos` into a checked

@@ -48,40 +48,58 @@ use std/formats/stager/validator_workspace:
 : Static metadata for one synthesized inline or decoupled `test` case.
 : @dc l8590060475
 pub struct srTestCaseMeta:
+    : @dc l8590079916
     option/s/namespace.
+    : @dc l8590079917
     s/routineName.
+    : @dc l8590079918
     option/s/blockLabel.
+    : @dc l8590079919
     u64/caseIndex.
+    : @dc l8590079920
     b/expectsFault.
 
 : Execution outcome for a single `Dc 1942` routine `test` case.
 : @dc l8590060476
 pub struct srTestCaseReport:
+    : @dc l8590079921
     option/s/namespace.
+    : @dc l8590079922
     s/routineName.
+    : @dc l8590079923
     option/s/blockLabel.
+    : @dc l8590079924
     u64/caseIndex.
+    : @dc l8590079925
     b/passed.
+    : @dc l8590079926
     s/detail.
 
 : Aggregated report across executed `Dc 1942` routine `test` cases.
 : @dc l8590060477
 pub struct srTestSuiteReport:
+    : @dc l8590079927
     u64/passedCount.
+    : @dc l8590079928
     u64/failedCount.
+    : @dc l8590079930
     l/srTestCaseReport/cases.
 
 : Prepared workspace modules (with trailing `step` entry module when
 : `metas` is non-empty) and per-case metadata.
 : @dc l8590060478
 pub struct srPreparedTestWorkspace:
+    : @dc l8590079932
     l/srModule/modules.
+    : @dc l8590079934
     l/srTestCaseMeta/metas.
 
 : Per-module dispatch range `(dispatchDc, endCaseId)`.
 : @dc l8590060479
 struct modDispatchSlice:
+    : @dc l8590079935
     dc/dispatchDc.
+    : @dc l8590079936
     u64/endCaseId.
 
 : Synthesizes a collision-free System-region `dc` target for module

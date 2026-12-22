@@ -28,47 +28,74 @@ ns std/formats/em3/diag.
 : 1-based line and column numbers.
 : @dc l8590008329
 pub struct em3Span:
+    : @dc l8590079378
     u64/start.
+    : @dc l8590079379
     u64/end.
+    : @dc l8590079380
     u32/line.
+    : @dc l8590079381
     u32/col.
 
 : Structured diagnostic error category across EM3 lexing, parsing, and
 : StageR 3 lowering.
 : @dc l8590008330
 pub enum em3DiagKind:
+    : @dc l8590079382
     :invalidEncoding.
+    : @dc l8590079383
     :invalidHeader.
+    : @dc l8590079384
     :invalidInnerDocblock.
+    : @dc l8590079385
     :unterminatedBlockComment.
+    : @dc l8590079386
     :unterminatedString.
+    : @dc l8590079387
     :unterminatedTemplate.
+    : @dc l8590079388
     :invalidEscapeSequence.
+    : @dc l8590079389
     :invalidDcShorthand.
+    : @dc l8590079390
     :invalidCharLiteralCount.
+    : @dc l8590079391
     :invalidNumberLiteral.
+    : @dc l8590079392
     :unexpectedCharacter.
+    : @dc l8590079393
     :unexpectedToken.
+    : @dc l8590079394
     :expectedIdentifier.
+    : @dc l8590079395
     :expectedType.
+    : @dc l8590079396
     :expectedExpression.
+    : @dc l8590079397
     :unclosedDelimiter.
+    : @dc l8590079398
     :unsupportedConstruct.
+    : @dc l8590079399
     :cannotInferLocalType.
 
 : Structured EM3 compiler diagnostic pairing a category, source span,
 : and context snippet (`dcs`).
 : @dc l8590008331
 pub struct em3Diag:
+    : @dc l8590079401
     em3DiagKind/kind.
+    : @dc l8590079403
     em3Span/span.
+    : @dc l8590079404
     dcs/detail.
 
 : Result of compiling or parsing an EM3 document into a Token Document
 : Character sequence (`dcs`).
 : @dc l8590008332
 pub enum em3DcsRes:
+    : @dc l8590079405
     dcs/ok.
+    : @dc l8590079407
     em3Diag/err.
 
 : Constructs an [`em3Span`] from explicit cursor offsets and 1-based

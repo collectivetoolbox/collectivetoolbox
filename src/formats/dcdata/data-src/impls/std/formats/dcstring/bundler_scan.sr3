@@ -80,66 +80,105 @@ use std/formats/dcdata/graph_client_wasm:
 : Single graph-resident StageL/StageR declaration item.
 : @dc l8589992784
 pub struct graphDeclItem:
+    : @dc l8590079313
     dc/subj.
+    : @dc l8590079314
     u128/subjId.
+    : @dc l8590079315
     b/isStager.
+    : @dc l8590079316
     b/wasPub.
+    : @dc l8590079317
     b/hasBuf.
     : 0 = type, 1 = value/const, 2 = routine.
+    : @dc l8590079318
     u8/catRank.
+    : @dc l8590079319
     l/l/u8/useKeys.
+    : @dc l8590079320
     l/dc/useTokens.
+    : @dc l8590079321
     l/u128/localDcs.
+    : @dc l8590079322
     l/u128/refDcs.
+    : @dc l8590079323
     l/dc/declTokens.
 
 : Bundled StageL/StageR module with namespace, uses, and items.
 : @dc l8589992785
 pub struct bundledMod:
+    : @dc l8590079324
     b/isStager.
+    : @dc l8590079325
     b/isCaller.
+    : @dc l8590079326
     b/wasPub.
+    : @dc l8590079327
     b/hasBuf.
+    : @dc l8590079328
     b/isRealNs.
+    : @dc l8590079329
     b/isAnchor.
+    : @dc l8590079330
     u128/synthDc.
+    : @dc l8590079331
     l/u8/nsKey.
+    : @dc l8590079332
     l/l/u8/nsSegs.
+    : @dc l8590079333
     l/l/u8/useKeys.
+    : @dc l8590079334
     l/dc/useTokens.
+    : @dc l8590079335
     l/u128/localDcs.
+    : @dc l8590079336
     l/u128/refDcs.
+    : @dc l8590079338
     l/graphDeclItem/items.
+    : @dc l8590079339
     l/dc/tokens.
 
 : Result of scanning a caller module token stream.
 : @dc l8589992786
 pub struct scanModRes:
+    : @dc l8590079340
     b/ok.
+    : @dc l8590079342
     l/bundledMod/mods.
 
 : Mapping from a defined Dc ID to its owning module index.
 : @dc l8589994024
 pub struct dcOwner:
+    : @dc l8590079343
     u128/id.
+    : @dc l8590079344
     u64/modIdx.
 
 : Loads active declarations for a namespace (`segs`) into `(sl3Mod,
 : sr3Mod)`.
 : @dc l8589992787
 pub struct loadNsRes:
+    : @dc l8590079345
     capClient/cli.
+    : @dc l8590079346
     b/ok.
+    : @dc l8590079347
     l/bundledMod/mods.
+    : @dc l8590079348
     l/dc/errTokens.
 
 : Result of resolving an entity's namespace path segments.
 : @dc l8589992788
 pub struct resolveNsSegsRes:
+    : @dc l8590079349
     capClient/cli.
+    : @dc l8590079350
     b/ok.
+    : @dc l8590079351
     b/found.
+    : @dc l8590079352
     l/l/u8/segs.
+    : @dc l8590079353
     l/dc/errTokens.
 
 : Map

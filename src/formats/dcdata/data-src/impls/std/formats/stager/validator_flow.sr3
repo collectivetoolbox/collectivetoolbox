@@ -85,105 +85,157 @@ pub u8/bufStateFrozen u8:1.
 : Tracked linear buffer `(id, state)` entry inside `srFlowState`.
 : @dc l8590017504
 pub struct srBufSlot:
+    : @dc l8590080023
     u64/id.
+    : @dc l8590080024
     u8/state.
 
 : Combined definite-assignment and StageR 3 linear buffer flow state.
 : @dc l8590017505
 pub struct srFlowState:
+    : @dc l8590080025
     l/u64/assigned.
+    : @dc l8590080027
     l/srBufSlot/bufs.
 
 : Lexical variable binding entry inside an active scope.
 : @dc l8590017506
 pub struct srBindingEntry:
+    : @dc l8590080028
     s/name.
+    : @dc l8590080029
     u64/id.
+    : @dc l8590080030
     u8/kind.
+    : @dc l8590080031
     srType/ty.
+    : @dc l8590080032
     srSpan/declSpan.
 
 : Single lexical variable scope frame.
 : @dc l8590017507
 pub struct srVarScope:
+    : @dc l8590080034
     l/srBindingEntry/vars.
 
 : Nested `const v/...` routine entry inside an active block scope.
 : @dc l8590017508
 pub struct srVerbTarget:
+    : @dc l8590080035
     s/name.
+    : @dc l8590080036
     u64/id.
+    : @dc l8590080037
     srRoutineSig/sig.
 
 : Single nested routine scope frame.
 : @dc l8590017509
 pub struct srRoutineScope:
+    : @dc l8590080039
     l/srVerbTarget/verbs.
 
 : Capture and sibling-call summary for a nested routine `id`.
 : @dc l8590017510
 pub struct srNestedSummary:
+    : @dc l8590080040
     u64/id.
+    : @dc l8590080041
     l/u64/capturedReads.
+    : @dc l8590080042
     l/u64/alwaysWritten.
+    : @dc l8590080043
     l/u64/calledNested.
+    : @dc l8590080044
     b/capturesResolved.
 
 : Deferred nested routine call site `(nid, span, assignedAtCall)`.
 : @dc l8590017511
 pub struct srPendingNestedCall:
+    : @dc l8590080045
     u64/nid.
+    : @dc l8590080046
     srSpan/span.
+    : @dc l8590080047
     l/u64/assignedAtCall.
 
 : Active routine/initializer body checking context.
 : @dc l8590017512
 pub struct srBodyCtx:
+    : @dc l8590080048
     srType/returnType.
+    : @dc l8590080049
     u64/loopDepth.
+    : @dc l8590080050
     b/inTail.
+    : @dc l8590080051
     b/allowPropagate.
+    : @dc l8590080052
     l/u64/outerIds.
+    : @dc l8590080053
     l/u64/loopProtectedBufs.
+    : @dc l8590080054
     l/u64/capturedReads.
+    : @dc l8590080055
     l/u64/alwaysWritten.
+    : @dc l8590080056
     l/u64/calledNested.
+    : @dc l8590080057
     option/s/selfRoutineName.
+    : @dc l8590080059
     option/srRoutineSig/selfRoutineSig.
 
 : Mutable module validator state threaded through Passes 4-5.
 : @dc l8590017513
 pub struct srModValState:
+    : @dc l8590080060
     srModuleSymReg/reg.
+    : @dc l8590080061
     u64/nextBindingId.
+    : @dc l8590080063
     l/srVarScope/localScopes.
+    : @dc l8590080065
     l/srRoutineScope/routineScopes.
+    : @dc l8590080067
     l/srNestedSummary/nestedSummaries.
+    : @dc l8590080069
     l/srPendingNestedCall/pendingNestedCalls.
+    : @dc l8590080071
     l/srResolvedCallSite/resolvedCalls.
+    : @dc l8590080073
     l/srResolvedValSite/resolvedValues.
+    : @dc l8590080075
     l/srResolvedEnumSite/resolvedEnums.
+    : @dc l8590080077
     l/srResolvedFieldSite/resolvedFields.
+    : @dc l8590080079
     l/srSpan/errorMatchSpans.
 
 : Outcome returning updated `(valState, flowState, ctx, exprType)`.
 : @dc l8590017514
 pub struct srExprCheckOk:
+    : @dc l8590080081
     srModValState/vst.
+    : @dc l8590080083
     srFlowState/flow.
+    : @dc l8590080085
     srBodyCtx/ctx.
+    : @dc l8590080086
     srType/ty.
 
 : Validation result for an expression check.
 : @dc l8590017515
 pub enum vExprCheckRes:
+    : @dc l8590080088
     srExprCheckOk/ok.
+    : @dc l8590080089
     s/err.
 
 : Validation result returning updated `srModValState`.
 : @dc l8590017516
 pub enum vModStateRes:
+    : @dc l8590080090
     srModValState/ok.
+    : @dc l8590080091
     s/err.
 
 : Returns `true` iff `list` contains `id`.
@@ -747,13 +799,17 @@ pub v/vVoidRes/checkConstPurity srExpr/expr b/isStageR
 : Constant-dependency DFS mark `(idx, state)`.
 : @dc l8590017517
 struct constDepMark:
+    : @dc l8590080092
     u64/idx.
+    : @dc l8590080093
     u8/state.
 
 : Constant-dependency edge list `(idx, targets)`.
 : @dc l8590017518
 struct constDepEdges:
+    : @dc l8590080094
     u64/idx.
+    : @dc l8590080095
     l/u64/targets.
 
 : Looks up `idx` in `marks`.
@@ -783,7 +839,9 @@ v/l/constDepMark/setConstMark l/constDepMark/marks u64/idx u8/st
 : DFS result `(marks, optErr)` for constant cycle checking.
 : @dc l8590017519
 struct constDfsRes:
+    : @dc l8590080097
     l/constDepMark/marks.
+    : @dc l8590080098
     option/s/err.
 
 : Recursive DFS helper for `checkTopValuesAcyclic`.
@@ -913,13 +971,17 @@ v/l/srSpan/collectCallSpans srExpr/expr
 : propagation.
 : @dc l8590017520
 struct routineKey:
+    : @dc l8590080099
     s/name.
+    : @dc l8590080100
     l/srType/params.
 
 : Local call edge `(caller, callees)`.
 : @dc l8590017521
 struct routineCallEdges:
+    : @dc l8590080102
     routineKey/caller.
+    : @dc l8590080104
     l/routineKey/callees.
 
 : Returns `true` iff `list` contains `rk`.

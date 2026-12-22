@@ -67,7 +67,9 @@ const s/callerMarkerText "__ctb_caller_test_module__".
 : Outcome of compiling and executing a `Dc 1942` routine test suite.
 : @dc l8590060474
 pub enum srTestRunRes:
+    : @dc l8590079914
     srTestSuiteReport/ok.
+    : @dc l8590079915
     s/err.
 
 : Converts `l/u128` raw Dc IDs into `l/dc`.

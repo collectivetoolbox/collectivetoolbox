@@ -73,40 +73,59 @@ pub s/withinBoundsWarning
 : A single style, docblock, or routine-size lint violation.
 : @dc l8590017487
 pub struct srLintViolation:
+    : @dc l8590079888
     s/file.
+    : @dc l8590079889
     u64/line.
+    : @dc l8590079890
     s/message.
 
 : An `unwrapOr` occurrence missing its domain fallback rationale.
 : @dc l8590017488
 pub struct srUnverifiedUnwrap:
+    : @dc l8590079891
     s/file.
+    : @dc l8590079892
     u64/line.
+    : @dc l8590079893
     s/code.
 
 : A warning on a fallback rationale comment.
 : @dc l8590017489
 pub struct srLintWarning:
+    : @dc l8590079894
     s/file.
+    : @dc l8590079895
     u64/line.
+    : @dc l8590079896
     s/message.
 
 : Aggregated lint report for one or more `.sr3` source files.
 : @dc l8590017490
 pub struct srLintReport:
+    : @dc l8590079897
     u64/filesChecked.
+    : @dc l8590079899
     l/srLintViolation/violations.
+    : @dc l8590079900
     u64/unwrapOrTotal.
+    : @dc l8590079901
     u64/unwrapOrVerified.
+    : @dc l8590079903
     l/srUnverifiedUnwrap/unwrapOrUnverified.
+    : @dc l8590079905
     l/srLintWarning/unwrapOrWarnings.
 
 : Per-line comment classification across `.sl3`, `.sr3`, and `.em3`.
 : @dc l8590017491
 enum srLineCommentKind:
+    : @dc l8590079906
     :code.
+    : @dc l8590079907
     :shebang.
+    : @dc l8590079908
     s/innerDoc.
+    : @dc l8590079910
     tup: b s }/normal.
 
 : Returns `true` iff `rep` contains any style, function-length, or

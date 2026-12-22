@@ -49,205 +49,308 @@ pub u8/bufPolicyStageRDirectOnly u8:2.
 : `s/err`).
 : @dc l8590017524
 pub enum vVoidRes:
+    : @dc l8590080121
     :ok.
+    : @dc l8590080122
     s/err.
 
 : `srType` validation outcome.
 : @dc l8590017525
 pub enum vTypeRes:
+    : @dc l8590080123
     srType/ok.
+    : @dc l8590080124
     s/err.
 
 : `l/srType` validation outcome.
 : @dc l8590017526
 pub enum vTypeListRes:
+    : @dc l8590080125
     l/srType/ok.
+    : @dc l8590080126
     s/err.
 
 : Canonicalized StageL 3 positional `struct` definition.
 : @dc l8590017527
 pub struct srPosStructDef:
+    : @dc l8590080127
     option/s/namespace.
+    : @dc l8590080128
     s/originalName.
+    : @dc l8590080129
     l/srType/fields.
+    : @dc l8590080130
     b/isPub.
+    : @dc l8590080131
     b/isSlInternal.
+    : @dc l8590080132
     option/dc/dcId.
+    : @dc l8590080133
     srSpan/span.
 
 : Canonicalized StageR 3 `brand` / module-opaque `type` definition.
 : @dc l8590017528
 pub struct srBrandDef:
+    : @dc l8590080134
     option/s/namespace.
+    : @dc l8590080135
     s/originalName.
+    : @dc l8590080136
     b/isOpaque.
+    : @dc l8590080137
     srType/innerTy.
+    : @dc l8590080138
     b/isPub.
+    : @dc l8590080139
     b/isSlInternal.
+    : @dc l8590080140
     option/dc/dcId.
+    : @dc l8590080141
     srSpan/span.
 
 : Canonicalized field `(name, dcId, ty, span)` of a StageR 3 named
 : `struct`.
 : @dc l8590017529
 pub struct srNamedFieldDef:
+    : @dc l8590080142
     s/name.
+    : @dc l8590080143
     option/dc/dcId.
+    : @dc l8590080144
     srType/ty.
+    : @dc l8590080145
     srSpan/span.
 
 : Canonicalized StageR 3 named-field `struct` definition.
 : @dc l8590017530
 pub struct srNamedStructDef:
+    : @dc l8590080146
     option/s/namespace.
+    : @dc l8590080147
     s/originalName.
+    : @dc l8590080149
     l/srNamedFieldDef/fields.
+    : @dc l8590080150
     b/isPub.
+    : @dc l8590080151
     b/isSlInternal.
+    : @dc l8590080152
     option/dc/dcId.
+    : @dc l8590080153
     srSpan/span.
 
 : Canonicalized variant `(name, dcId, payload, span)` of a StageR 3
 : `enum`.
 : @dc l8590017531
 pub struct srEnumVarDef:
+    : @dc l8590080154
     s/name.
+    : @dc l8590080155
     option/dc/dcId.
+    : @dc l8590080156
     option/srType/payload.
+    : @dc l8590080157
     srSpan/span.
 
 : Canonicalized StageR 3 closed `enum` definition.
 : @dc l8590017532
 pub struct srEnumDef:
+    : @dc l8590080158
     option/s/namespace.
+    : @dc l8590080159
     s/originalName.
+    : @dc l8590080161
     l/srEnumVarDef/variants.
+    : @dc l8590080162
     b/isPub.
+    : @dc l8590080163
     b/isSlInternal.
+    : @dc l8590080164
     option/dc/dcId.
+    : @dc l8590080165
     srSpan/span.
 
 : Canonicalized routine signature.
 : @dc l8590017533
 pub struct srRoutineSig:
+    : @dc l8590080166
     srType/returnType.
+    : @dc l8590080167
     l/srType/params.
+    : @dc l8590080168
     b/isSlurpy.
+    : @dc l8590080169
     b/isPub.
+    : @dc l8590080170
     b/isSlInternal.
+    : @dc l8590080171
     option/dc/dcId.
+    : @dc l8590080172
     b/mayFault.
 
 : Statically resolved routine call target (`None` namespace = current
 : module).
 : @dc l8590017534
 pub struct srResolvedCall:
+    : @dc l8590080173
     option/s/namespace.
+    : @dc l8590080174
     s/routineName.
+    : @dc l8590080175
     srRoutineSig/sig.
 
 : Statically resolved module/imported constant target.
 : @dc l8590017535
 pub struct srResolvedVal:
+    : @dc l8590080176
     option/s/namespace.
+    : @dc l8590080177
     s/originalName.
+    : @dc l8590080178
     srType/ty.
+    : @dc l8590080179
     b/isSlInternal.
+    : @dc l8590080180
     option/dc/dcId.
 
 : Imported constant payload inside `srImportedSym`.
 : @dc l8590017536
 pub struct srImportedVal:
+    : @dc l8590080181
     s/namespace.
+    : @dc l8590080182
     s/originalName.
+    : @dc l8590080183
     srType/ty.
+    : @dc l8590080184
     b/isSlInternal.
+    : @dc l8590080185
     option/dc/dcId.
 
 : Imported routine payload inside `srImportedSym`.
 : @dc l8590017537
 pub struct srImportedRoutine:
+    : @dc l8590080186
     s/namespace.
+    : @dc l8590080187
     s/originalName.
+    : @dc l8590080188
     srRoutineSig/sig.
 
 : Resolved imported symbol entry.
 : @dc l8590017538
 pub enum srImportedSym:
+    : @dc l8590080190
     srImportedVal/valSym.
+    : @dc l8590080192
     srImportedRoutine/routineSym.
+    : @dc l8590080194
     srPosStructDef/posStructSym.
+    : @dc l8590080196
     srBrandDef/brandSym.
+    : @dc l8590080198
     srNamedStructDef/namedStructSym.
+    : @dc l8590080199
     srEnumDef/enumSym.
 
 : Local identifier -> canonical `(namespace, name)` type entry.
 : @dc l8590017539
 pub struct srLocalTypeEntry:
+    : @dc l8590080200
     s/localName.
+    : @dc l8590080201
     srCanonTypeKey/key.
 
 : `dc` -> canonical `(namespace, name)` type entry.
 : @dc l8590017540
 pub struct srDcTypeEntry:
+    : @dc l8590080202
     dc/dcId.
+    : @dc l8590080203
     srCanonTypeKey/key.
 
 : `dc` -> original symbol identifier entry.
 : @dc l8590017541
 pub struct srDcNameEntry:
+    : @dc l8590080204
     dc/dcId.
+    : @dc l8590080205
     s/name.
 
 : `dc` -> `srImportedSym` entry.
 : @dc l8590017542
 pub struct srDcSymEntry:
+    : @dc l8590080206
     dc/dcId.
+    : @dc l8590080208
     srImportedSym/sym.
 
 : Exported constant `(name, ty, isSlInternal, dcId)` entry in
 : `srNsExports`.
 : @dc l8590017543
 pub struct srValExportEntry:
+    : @dc l8590080209
     s/name.
+    : @dc l8590080210
     srType/ty.
+    : @dc l8590080211
     b/isSlInternal.
+    : @dc l8590080212
     option/dc/dcId.
 
 : Exported routine overload set `(name, sigs)` entry in `srNsExports`.
 : @dc l8590017544
 pub struct srRoutineExportEntry:
+    : @dc l8590080213
     s/name.
+    : @dc l8590080215
     l/srRoutineSig/sigs.
 
 : Exported symbol table of a validated namespace stratum.
 : @dc l8590017545
 pub struct srNsExports:
+    : @dc l8590080217
     l/srValExportEntry/values.
+    : @dc l8590080219
     l/srRoutineExportEntry/routines.
+    : @dc l8590080220
     l/srPosStructDef/structs.
+    : @dc l8590080221
     l/srBrandDef/brandTypes.
+    : @dc l8590080222
     l/srNamedStructDef/namedStructs.
+    : @dc l8590080223
     l/srEnumDef/enums.
+    : @dc l8590080224
     l/srPosStructDef/allStructs.
+    : @dc l8590080225
     l/srBrandDef/allBrandTypes.
+    : @dc l8590080226
     l/srNamedStructDef/allNamedStructs.
+    : @dc l8590080227
     l/srEnumDef/allEnums.
+    : @dc l8590080228
     l/srDcSymEntry/byDc.
 
 : `srNsExports` validation outcome.
 : @dc l8590017546
 pub enum vNsExportsRes:
+    : @dc l8590080229
     srNsExports/ok.
+    : @dc l8590080230
     s/err.
 
 : Canonical definition tables used for type shape, cycle, and `eq`
 : checks.
 : @dc l8590017547
 pub struct srTypeDefs:
+    : @dc l8590080231
     l/srPosStructDef/structDefs.
+    : @dc l8590080232
     l/srBrandDef/brandTypes.
+    : @dc l8590080233
     l/srNamedStructDef/namedStructs.
+    : @dc l8590080234
     l/srEnumDef/enums.
 
 : Symbol-resolution environment used to canonicalize syntactic
@@ -255,19 +358,29 @@ pub struct srTypeDefs:
 : nodes.
 : @dc l8590017548
 pub struct srTypeEnv:
+    : @dc l8590080235
     b/isStageR.
+    : @dc l8590080236
     b/forbidSlInternal.
+    : @dc l8590080237
     l/srLocalTypeEntry/localStructs.
+    : @dc l8590080238
     l/srDcTypeEntry/dcStructs.
+    : @dc l8590080239
     l/srLocalTypeEntry/localNominals.
+    : @dc l8590080240
     l/srDcTypeEntry/dcNominals.
+    : @dc l8590080242
     srTypeDefs/defs.
+    : @dc l8590080243
     l/srDcNameEntry/topDcNames.
 
 : DFS visit mark for unguarded recursive type-cycle detection.
 : @dc l8590017549
 struct typeCycleMark:
+    : @dc l8590080244
     srCanonTypeKey/key.
+    : @dc l8590080245
     u8/state.
 
 : Formats a `srSpan` as `<line>:<col>`.
@@ -1236,7 +1349,9 @@ v/l/typeCycleMark/setCycleMark l/typeCycleMark/marks
 : DFS result `(marks, optErr)` for `checkUnguardedTypeCycles`.
 : @dc l8590017550
 struct cycleDfsRes:
+    : @dc l8590080247
     l/typeCycleMark/marks.
+    : @dc l8590080248
     option/s/err.
 
 : Recursive DFS helper for `checkUnguardedTypeCycles`.

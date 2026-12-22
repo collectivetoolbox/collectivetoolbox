@@ -95,7 +95,9 @@ pub v/vExprCheckRes/checkSubexpr srModValState/vst srFlowState/flow
 : Outcome of checking a list of child expressions left-to-right.
 : @dc l8590054132
 enum vExprListRes:
+    : @dc l8590080119
     l/srExprCheckOk/ok.
+    : @dc l8590080120
     s/err.
 
 : Checks `exprs` left-to-right, returning all `srExprCheckOk` values.

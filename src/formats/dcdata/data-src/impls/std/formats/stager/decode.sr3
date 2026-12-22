@@ -82,44 +82,59 @@ use std/formats/stager/decode_prim:
 : Decoded `(srExpr, nextPos)` step.
 : @dc l8590017444
 pub struct exprStep:
+    : @dc l8590079764
     srExpr/val.
+    : @dc l8590079765
     u64/nextPos.
 
 : Decoded `(l/srParam, isSlurpy, nextPos)` step.
 : @dc l8590017445
 struct paramsStep:
+    : @dc l8590079766
     l/srParam/params.
+    : @dc l8590079767
     b/isSlurpy.
+    : @dc l8590079768
     u64/nextPos.
 
 : Decoded `(srTestBlock, nextPos)` step.
 : @dc l8590017446
 pub struct testBlockStep:
+    : @dc l8590079770
     srTestBlock/val.
+    : @dc l8590079771
     u64/nextPos.
 
 : Decoded `(srAnonRoutine, nextPos)` step.
 : @dc l8590017447
 pub struct anonRoutineStep:
+    : @dc l8590079773
     srAnonRoutine/val.
+    : @dc l8590079774
     u64/nextPos.
 
 : Decoded `(srRoutineDecl, nextPos)` step.
 : @dc l8590017448
 pub struct routineStep:
+    : @dc l8590079775
     srRoutineDecl/val.
+    : @dc l8590079776
     u64/nextPos.
 
 : Decoded `(srTopDecl, nextPos)` step.
 : @dc l8590017449
 pub struct topDeclStep:
+    : @dc l8590079778
     srTopDecl/val.
+    : @dc l8590079779
     u64/nextPos.
 
 : Decoded `(srModule, nextPos)` step.
 : @dc l8590017450
 pub struct moduleStep:
+    : @dc l8590079781
     srModule/val.
+    : @dc l8590079782
     u64/nextPos.
 
 : Reads a `Dc 260 .. Dc 261` string (`s`) or `dc:` scalar literal.

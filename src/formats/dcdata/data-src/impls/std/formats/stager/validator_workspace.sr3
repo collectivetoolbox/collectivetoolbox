@@ -74,7 +74,9 @@ use std/formats/stager/validator_top: validateTopValuesAndRoutines }.
 : Source module input `(sourcePath, source)` for workspace validation.
 : @dc l8590017551
 pub struct srWorkspaceInput:
+    : @dc l8590080249
     option/s/sourcePath.
+    : @dc l8590080250
     s/source.
 
 : Validated single module with canonical definitions, resolved
@@ -82,75 +84,113 @@ pub struct srWorkspaceInput:
 : tables, and `pub` namespace exports (`ValidatedModule` parity).
 : @dc l8590017552
 pub struct srValidatedModule:
+    : @dc l8590080251
     u64/inputIndex.
+    : @dc l8590080252
     srModule/module.
+    : @dc l8590080253
     option/s/namespaceKey.
+    : @dc l8590080254
     l/srDcSymEntry/dcImports.
+    : @dc l8590080255
     l/srLocalTypeEntry/localStructs.
+    : @dc l8590080256
     l/srDcTypeEntry/dcStructs.
+    : @dc l8590080257
     l/srLocalTypeEntry/localNominals.
+    : @dc l8590080258
     l/srDcTypeEntry/dcNominals.
+    : @dc l8590080259
     l/srPosStructDef/structDefs.
+    : @dc l8590080260
     l/srBrandDef/brandTypes.
+    : @dc l8590080261
     l/srNamedStructDef/namedStructs.
+    : @dc l8590080262
     l/srEnumDef/enums.
+    : @dc l8590080263
     l/srResolvedCallSite/resolvedCalls.
+    : @dc l8590080264
     l/srResolvedValSite/resolvedValues.
+    : @dc l8590080265
     l/srResolvedEnumSite/resolvedEnums.
+    : @dc l8590080266
     l/srResolvedFieldSite/resolvedFields.
+    : @dc l8590080267
     l/srSpan/errorMatchSpans.
+    : @dc l8590080268
     srNsExports/exports.
 
 : Validation outcome returning `srValidatedModule`.
 : @dc l8590017553
 pub enum vValidatedModRes:
+    : @dc l8590080269
     srValidatedModule/ok.
+    : @dc l8590080270
     s/err.
 
 : Validated multi-module workspace (`ValidatedWorkspace` parity).
 : @dc l8590017554
 pub struct srValidatedWorkspace:
+    : @dc l8590080272
     l/srValidatedModule/modules.
+    : @dc l8590080274
     l/srNsExportsEntry/nsExports.
 
 : Validation outcome returning `srValidatedWorkspace`.
 : @dc l8590017555
 pub enum vWorkspaceRes:
+    : @dc l8590080276
     srValidatedWorkspace/ok.
+    : @dc l8590080277
     s/err.
 
 : Module parse outcome returning `srModule`.
 : @dc l8590017556
 pub enum vParsedModRes:
+    : @dc l8590080278
     srModule/ok.
+    : @dc l8590080279
     s/err.
 
 : Pre-parsed workspace item metadata before topological validation.
 : @dc l8590017557
 struct wsPreparedItem:
+    : @dc l8590080280
     b/isStageR.
+    : @dc l8590080282
     option/u8/stageRank.
+    : @dc l8590080283
     option/s/nsKey.
+    : @dc l8590080284
     l/s/useKeys.
+    : @dc l8590080285
     srModule/module.
 
 : Namespace strata entry `(nsKey, orderedIndices)`.
 : @dc l8590017558
 struct nsStrataEntry:
+    : @dc l8590080286
     s/nsKey.
+    : @dc l8590080287
     l/u64/indices.
 
 : Dependency list `(deps)` for a module index.
 : @dc l8590017559
 struct modDeps:
+    : @dc l8590080288
     l/u64/deps.
 
 : Topological DFS state `(marks, stack, order, err)`.
 : @dc l8590017560
 struct topoState:
+    : @dc l8590080289
     l/u8/marks.
+    : @dc l8590080290
     l/u64/stack.
+    : @dc l8590080291
     l/u64/order.
+    : @dc l8590080292
     option/s/err.
 
 : Converts diagnostic `l/u8` ASCII/UTF-8 bytes into `s` lossily.
@@ -696,7 +736,9 @@ v/l/nsStrataEntry/upsertStratum l/wsPreparedItem/items
 : Pre-parse outcome returning `(items, strata)` or diagnostic `s/err`.
 : @dc l8590017561
 enum vPreparedRes:
+    : @dc l8590080294
     tup: l/wsPreparedItem l/nsStrataEntry }/ok.
+    : @dc l8590080295
     s/err.
 
 : Pre-parses `inputs`, checking stage-1 dialect, PSR-4, and overlay
@@ -836,7 +878,9 @@ v/option/s/checkStratumListOverlay l/wsPreparedItem/items
 : Dependency construction outcome returning `l/modDeps` or `s/err`.
 : @dc l8590017562
 enum vDepsRes:
+    : @dc l8590080297
     l/modDeps/ok.
+    : @dc l8590080298
     s/err.
 
 : Finds `idx` inside `list`, returning `some pos` or `none`.

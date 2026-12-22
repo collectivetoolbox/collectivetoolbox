@@ -55,14 +55,19 @@ use std/formats/dc_framing:
 : Matched `Dc 641` `[pin_description]` slice and System-block node ID.
 : @dc l8590058554
 pub struct pinScanHit:
+    : @dc l8590080333
     l/dc/pinTokens.
+    : @dc l8590080334
     u128/pinId.
 
 : Result of scanning a document for its leading unquoted `Dc 641` pin.
 : @dc l8590058555
 pub enum pinScanRes:
+    : @dc l8590080335
     :none.
+    : @dc l8590080337
     pinScanHit/some.
+    : @dc l8590080338
     l/dc/err.
 
 : First System-block revision where `Dc 2608` gained a StageR 3 graph

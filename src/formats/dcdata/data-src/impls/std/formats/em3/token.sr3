@@ -28,11 +28,17 @@ use std/formats/em3/diag: em3Span em3Diag }.
 : Declared `@EM3Syntax(...)` surface profile of an `.em3` document.
 : @dc l8590008362
 pub enum em3Profile:
+    : @dc l8590079438
     :default30.
+    : @dc l8590079439
     :strict30.
+    : @dc l8590079440
     :literate30.
+    : @dc l8590079441
     :shell30.
+    : @dc l8590079442
     :template30.
+    : @dc l8590079443
     :speakable30.
 
 : Segment within an interpolated string (`"..."`, `dcs"..."`),
@@ -40,128 +46,228 @@ pub enum em3Profile:
 : (`?>...<?`), or raw Dc passthrough (`@>...<?`).
 : @dc l8590008363
 pub enum interpPiece:
+    : @dc l8590079444
     dcs/lit.
+    : @dc l8590079445
     l/u8/varRef.
+    : @dc l8590079446
     dcs/exprSrc.
 
 : Arbitrary-precision integer literal payload (`fmtId = 0` when
 : unsuffixed, otherwise Format ID such as `207` for `u32`).
 : @dc l8590008364
 pub struct intLitPayload:
+    : @dc l8590079447
     u32/fmtId.
+    : @dc l8590079448
     b/isNeg.
+    : @dc l8590079449
     int/mag.
 
 : Normalized comment or docblock token payload.
 : @dc l8590008365
 pub struct commentPayload:
+    : @dc l8590079450
     b/isBlock.
+    : @dc l8590079451
     b/inline.
+    : @dc l8590079452
     b/isInnerDoc.
+    : @dc l8590079453
     dcs/text.
 
 : Disambiguated EM3 lexical token kind (separating tight member/type
 : tokens from whitespace-delimited binary operators).
 : @dc l8590008366
 pub enum tokKind:
+    : @dc l8590079454
     :eof.
+    : @dc l8590079455
     :newline.
+    : @dc l8590079457
     commentPayload/comment.
+    : @dc l8590079459
     em3Profile/syntaxHeader.
+    : @dc l8590079460
     l/u8/ident.
+    : @dc l8590079461
     l/u8/dollarVar.
+    : @dc l8590079462
     l/u8/ampVar.
+    : @dc l8590079463
     l/u8/ampMutVar.
+    : @dc l8590079464
     l/u8/ampSecretVar.
+    : @dc l8590079465
     l/u8/ampSecretMutVar.
+    : @dc l8590079466
     l/u8/slashVar.
+    : @dc l8590079467
     l/u8/verbComma.
+    : @dc l8590079468
     l/u8/verbQuote.
+    : @dc l8590079470
     intLitPayload/intLit.
+    : @dc l8590079471
     l/u8/bytesLit.
+    : @dc l8590079472
     dcs/rawStr.
+    : @dc l8590079473
     dcs/rawDcs.
+    : @dc l8590079475
     l/interpPiece/interpStr.
+    : @dc l8590079476
     l/interpPiece/interpDcs.
+    : @dc l8590079477
     dc/dcScalar.
+    : @dc l8590079478
     l/interpPiece/templateBlock.
+    : @dc l8590079479
     l/interpPiece/rawDcBlock.
+    : @dc l8590079480
     :lParen.
+    : @dc l8590079481
     :rParen.
+    : @dc l8590079482
     :lBracket.
+    : @dc l8590079483
     :rBracket.
+    : @dc l8590079484
     :lBrace.
+    : @dc l8590079485
     :rBrace.
+    : @dc l8590079486
     :backtickBrace.
+    : @dc l8590079487
     :comma.
+    : @dc l8590079488
     :semi.
+    : @dc l8590079489
     :dotTerm.
+    : @dc l8590079490
     :tightDot.
+    : @dc l8590079491
     :spacedDot.
+    : @dc l8590079492
     :colon.
+    : @dc l8590079493
     :tightColon.
+    : @dc l8590079494
     :doubleColon.
+    : @dc l8590079495
     :slash.
+    : @dc l8590079496
     :slashLt.
+    : @dc l8590079497
     :spacedDiv.
+    : @dc l8590079498
     :spacedDivProp.
+    : @dc l8590079499
     :eq.
+    : @dc l8590079500
     :fatArrow.
+    : @dc l8590079501
     :eqEq.
+    : @dc l8590079502
     :notEq.
+    : @dc l8590079503
     :lt.
+    : @dc l8590079504
     :le.
+    : @dc l8590079505
     :gt.
+    : @dc l8590079506
     :ge.
+    : @dc l8590079507
     :plus.
+    : @dc l8590079508
     :plusProp.
+    : @dc l8590079509
     :minus.
+    : @dc l8590079510
     :minusProp.
+    : @dc l8590079511
     :tightMinus.
+    : @dc l8590079512
     :star.
+    : @dc l8590079513
     :starProp.
+    : @dc l8590079514
     :percent.
+    : @dc l8590079515
     :percentProp.
+    : @dc l8590079516
     :caret.
+    : @dc l8590079517
     :andAnd.
+    : @dc l8590079518
     :orOr.
+    : @dc l8590079519
     :bang.
+    : @dc l8590079520
     :bitOr.
+    : @dc l8590079521
     :bitXor.
+    : @dc l8590079522
     :bitAnd.
+    : @dc l8590079523
     :bitNot.
+    : @dc l8590079524
     :tightPipe.
+    : @dc l8590079525
     :spacedPipe.
+    : @dc l8590079526
     :tightAmp.
+    : @dc l8590079527
     :spacedAmp.
+    : @dc l8590079528
     :qMark.
+    : @dc l8590079529
     :tilde.
+    : @dc l8590079530
     :tildeEllipsis.
+    : @dc l8590079531
     :dotDot.
+    : @dc l8590079532
     :dotDotEq.
+    : @dc l8590079533
     :ellipsis.
+    : @dc l8590079534
     :ellipsisCaret.
+    : @dc l8590079535
     :arrowRight.
+    : @dc l8590079536
     :arrowRightComma.
+    : @dc l8590079537
     :arrowLeft.
+    : @dc l8590079538
     :matchTilde.
+    : @dc l8590079539
     :notMatchTilde.
+    : @dc l8590079540
     :shellOpen.
+    : @dc l8590079541
     :shellClose.
 
 : Single lexed EM3 token with its source span and adjacent horizontal
 : whitespace flags.
 : @dc l8590008367
 pub struct em3Token:
+    : @dc l8590079542
     tokKind/kind.
+    : @dc l8590079543
     em3Span/span.
+    : @dc l8590079544
     b/spaceBefore.
+    : @dc l8590079545
     b/spaceAfter.
 
 : Result of tokenizing an EM3 source document.
 : @dc l8590008368
 pub enum em3LexRes:
+    : @dc l8590079547
     l/em3Token/ok.
+    : @dc l8590079548
     em3Diag/err.
 
 : Constructs an [`em3Token`] with explicit whitespace flags.

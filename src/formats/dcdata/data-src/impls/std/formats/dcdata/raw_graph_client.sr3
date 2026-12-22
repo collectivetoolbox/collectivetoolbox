@@ -46,35 +46,48 @@ use std/formats/dc_framing: errRecord isErrorRecord }.
 : Raw unfolded System-block graph node `(nodeId, verbatimTokens)`.
 : @dc l8590042785
 pub struct rawNodeRec:
+    : @dc l8590079269
     u128/nodeId.
+    : @dc l8590079270
     l/dc/tokens.
 
 : Cached raw capability request/response entry.
 : @dc l8590042786
 pub struct rawEntry:
+    : @dc l8590079271
     u64/reqHash.
+    : @dc l8590079272
     l/dc/req.
+    : @dc l8590079273
     l/dc/resp.
 
 : Memoized active-node status (`1` = active, `2` = inactive,
 : `3` = in-progress cycle guard).
 : @dc l8590042787
 pub struct activeMemoEntry:
+    : @dc l8590079274
     u128/nodeId.
+    : @dc l8590079275
     u8/state.
 
 : Cached equivalence-set members for a syntax/framing role Dc.
 : @dc l8590042788
 pub struct roleMemoEntry:
+    : @dc l8590079276
     dc/roleDc.
+    : @dc l8590079277
     l/dc/members.
 
 : Parsed atom Dc paired with `escaped` flag and next token cursor.
 : @dc l8590042789
 pub struct rawAtomStep:
+    : @dc l8590079278
     b/ok.
+    : @dc l8590079279
     dc/ch.
+    : @dc l8590079280
     b/escaped.
+    : @dc l8590079281
     u64/nextPos.
 
 : Raw graph client holding a 64-bucket request cache, a 64-bucket
@@ -83,45 +96,68 @@ pub struct rawAtomStep:
 : `Dc 641` pin override.
 : @dc l8590042790
 pub struct rawClient:
+    : @dc l8590079283
     l/l/rawEntry/buckets.
+    : @dc l8590079285
     l/l/activeMemoEntry/activeBuckets.
+    : @dc l8590079287
     l/roleMemoEntry/roleMemo.
+    : @dc l8590079288
     b/hasRelScripts.
+    : @dc l8590079289
     l/u128/relScriptIds.
+    : @dc l8590079290
     b/hasWatermark.
+    : @dc l8590079291
     u128/watermark.
+    : @dc l8590079292
     b/hasPinOverride.
+    : @dc l8590079293
     u128/pinOverride.
 
 : Result of a raw capability invocation returning Dc tokens.
 : @dc l8590042791
 pub struct rawCallRes:
+    : @dc l8590079294
     rawClient/cli.
+    : @dc l8590079295
     b/ok.
+    : @dc l8590079296
     l/dc/payload.
 
 : Result of a raw query returning a `u128` node-ID list.
 : @dc l8590042792
 pub struct rawU128ListRes:
+    : @dc l8590079297
     rawClient/cli.
+    : @dc l8590079298
     b/ok.
+    : @dc l8590079299
     l/u128/ids.
+    : @dc l8590079300
     l/dc/errTokens.
 
 : Result of querying an optional raw node token list (`tag`: `0` =
 : absent, `1` = present, `2` = error).
 : @dc l8590042793
 pub struct rawOptNodeRes:
+    : @dc l8590079301
     rawClient/cli.
+    : @dc l8590079302
     u8/tag.
+    : @dc l8590079303
     l/dc/payload.
 
 : Result of querying a page or stream of raw posting records.
 : @dc l8590042794
 pub struct rawNodeListRes:
+    : @dc l8590079304
     rawClient/cli.
+    : @dc l8590079305
     b/ok.
+    : @dc l8590079307
     l/rawNodeRec/nodes.
+    : @dc l8590079308
     l/dc/errTokens.
 
 : Allocates 64 empty `activeMemoEntry` buckets.

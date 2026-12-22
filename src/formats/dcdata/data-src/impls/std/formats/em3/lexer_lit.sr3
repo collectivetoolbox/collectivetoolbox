@@ -44,38 +44,51 @@ use std/formats/em3/token:
 : Lexer cursor tracking Document Character index and 1-based line/col.
 : @dc l8590008333
 pub struct lexCur:
+    : @dc l8590079408
     u64/pos.
+    : @dc l8590079409
     u32/line.
+    : @dc l8590079410
     u32/col.
 
 : Successful single-token scan step `(kind, nextCur)`.
 : @dc l8590008334
 pub struct tokStep:
+    : @dc l8590079412
     tokKind/kind.
+    : @dc l8590079414
     lexCur/cur.
 
 : Scanned identifier bytes and next cursor position.
 : @dc l8590008335
 pub struct identStep:
+    : @dc l8590079415
     l/u8/name.
+    : @dc l8590079416
     u64/nextPos.
 
 : Result of scanning an EM3 identifier supporting `@shorthand@` Dcs.
 : @dc l8590015086
 pub enum identScanRes:
+    : @dc l8590079418
     identStep/ok.
+    : @dc l8590079419
     em3Diag/err.
 
 : Scanned integer magnitude and next cursor position.
 : @dc l8590008336
 struct radixStep:
+    : @dc l8590079420
     int/val.
+    : @dc l8590079421
     u64/nextPos.
 
 : Result of scanning a complex literal, comment, or block token.
 : @dc l8590008337
 pub enum tokStepRes:
+    : @dc l8590079423
     tokStep/ok.
+    : @dc l8590079424
     em3Diag/err.
 
 : Constructs an initial [`lexCur`] at index `0` (`1:1`).

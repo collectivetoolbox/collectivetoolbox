@@ -76,7 +76,9 @@ pub u128/systemRegionEnd u128:17179869183.
 : Seen `dc` -> location string entry for duplicate `: @dc` detection.
 : @dc l8590017480
 pub struct seenDcLocEntry:
+    : @dc l8590079858
     dc/dcId.
+    : @dc l8590079859
     s/locDesc.
 
 : Validates an assigned `dc` on `(locDesc, pubDcSyntax)` against
@@ -179,19 +181,25 @@ pub v/tup: b option/l/dc s }/encodeVerifiedTestSuite srRoutineDecl/r
 : Canonical `(namespace, originalName)` -> `dc` mapping entry.
 : @dc l8590017471
 pub struct srCanonTypeDcEntry:
+    : @dc l8590079860
     srCanonTypeKey/key.
+    : @dc l8590079861
     dc/dcId.
 
 : Span -> `dc` lookup entry.
 : @dc l8590017479
 pub struct spanDcEntry:
+    : @dc l8590079862
     srSpan/span.
+    : @dc l8590079863
     dc/dcId.
 
 : Collected `(structDcs, nominalDcs)` tables across a workspace.
 : @dc l8590017472
 pub struct srWorkspaceTypeDcs:
+    : @dc l8590079865
     l/srCanonTypeDcEntry/structDcs.
+    : @dc l8590079866
     l/srCanonTypeDcEntry/nominalDcs.
 
 : Looks up `key` in `entries`.
@@ -997,40 +1005,58 @@ pub v/tup: b s s }/applyLineDcInsertions s/original
 : Local constant `(ty, name)` -> `dc` entry.
 : @dc l8590017481
 struct localValDcEntry:
+    : @dc l8590079867
     srType/ty.
+    : @dc l8590079868
     s/name.
+    : @dc l8590079869
     dc/dcId.
 
 : Local routine `(name, params)` -> `dc` entry.
 : @dc l8590017482
 struct localRoutineDcEntry:
+    : @dc l8590079870
     s/name.
+    : @dc l8590079871
     l/srType/params.
+    : @dc l8590079872
     dc/dcId.
 
 : Per-module lookup tables for `rewriteTopDeclRefsToDc`.
 : @dc l8590017483
 pub struct declRewriteMaps:
+    : @dc l8590079874
     srValidatedModule/vm.
+    : @dc l8590079875
     l/srCanonTypeDcEntry/allStructDcs.
+    : @dc l8590079876
     l/srCanonTypeDcEntry/allNominalDcs.
+    : @dc l8590079878
     l/spanDcEntry/valDcsBySpan.
+    : @dc l8590079879
     l/spanDcEntry/routineDcsBySpan.
+    : @dc l8590079880
     l/spanDcEntry/enumDcsBySpan.
+    : @dc l8590079881
     l/spanDcEntry/enumVarDcsBySpan.
+    : @dc l8590079882
     l/spanDcEntry/fieldDcsBySpan.
 
 : Lexical shadow frame `(values, routines)` inside a routine or block.
 : @dc l8590017484
 struct shadowLayer:
+    : @dc l8590079883
     l/s/values.
+    : @dc l8590079884
     l/s/routines.
 
 : Expression rewrite result `(expr, shadows)` threading local
 : bindings.
 : @dc l8590017485
 struct exprRewriteStep:
+    : @dc l8590079885
     srExpr/expr.
+    : @dc l8590079887
     l/shadowLayer/shadows.
 
 : Returns `true` iff `name` is shadowed as a local value in `shadows`.

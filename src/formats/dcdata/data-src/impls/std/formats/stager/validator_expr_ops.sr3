@@ -408,15 +408,20 @@ pub v/vExprCheckRes/checkTernaryOperatorExpr srModValState/initVst
 : `optInit`).
 : @dc l8590064815
 pub struct letDeclPrep:
+    : @dc l8590080009
     srType/canonTy.
+    : @dc l8590080010
     b/isSrBuf.
+    : @dc l8590080012
     option/srExpr/optInit.
 
 : Result of pre-validating a `let` declaration header before checking
 : its initializer subexpression.
 : @dc l8590064816
 pub enum vLetPrepRes:
+    : @dc l8590080014
     letDeclPrep/ok.
+    : @dc l8590080015
     s/err.
 
 : Pre-validates `let TYPE/name [init]` before checking `init`.
@@ -610,16 +615,22 @@ pub v/vExprCheckRes/finishLetDecl srModValState/vst srFlowState/flow
 : `setId`, `valExpr`).
 : @dc l8590064817
 pub struct constOrSetPrep:
+    : @dc l8590080016
     b/isConst.
+    : @dc l8590080017
     srType/canonTy.
+    : @dc l8590080018
     u64/setId.
+    : @dc l8590080019
     srExpr/valExpr.
 
 : Result of pre-validating an `immu` or `set` header before checking
 : its value subexpression.
 : @dc l8590064818
 pub enum vConstOrSetPrepRes:
+    : @dc l8590080021
     constOrSetPrep/ok.
+    : @dc l8590080022
     s/err.
 
 : Pre-validates `immu TYPE/name val` and `set [TYPE/]name val` before

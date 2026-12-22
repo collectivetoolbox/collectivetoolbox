@@ -304,9 +304,13 @@ v/l/dc/renderDeclListBody l/graphDeclItem/items l/l/u128/extRefSet
 : explicitly `use`-imported namespace stratum.
 : @dc l8590076810
 struct ctxNsEntry:
+    : @dc l8590079309
     u128/ctxId.
+    : @dc l8590079310
     b/isStager.
+    : @dc l8590079311
     l/u8/nsKey.
+    : @dc l8590079312
     l/l/u8/nsSegs.
 
 : Resolves one referenced `refU` directly by Dc ID without reading

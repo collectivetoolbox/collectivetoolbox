@@ -63,17 +63,25 @@ use std/formats/dc_framing:
 : Parsed Dc-WASM routine signature metadata for wrapper generation.
 : @dc l8590065383
 pub struct wasmEntrySig:
+    : @dc l8590080325
     b/isBare.
+    : @dc l8590080326
     b/hasResult.
+    : @dc l8590080327
     u64/paramCount.
+    : @dc l8590080328
     l/dc/sigTokens.
 
 : Parsed KV-map member record inside `Dc 1927 559 ... 560 1928`.
 : @dc l8590065384
 struct wasmKvMember:
+    : @dc l8590080329
     l/u8/nameAscii.
+    : @dc l8590080330
     l/dc/keyTypePrefix.
+    : @dc l8590080331
     l/dc/valTokens.
+    : @dc l8590080332
     b/isRoutine.
 
 : Returns `i32.const <val>` (`val` non-negative) tokens.

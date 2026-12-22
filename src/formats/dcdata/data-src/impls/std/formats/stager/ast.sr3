@@ -49,298 +49,477 @@ use std/dcs: cat formatDcShorthand }.
 : 1-based `(line, col)` source or Token-Dc span.
 : @dc l8590017416
 pub struct srSpan:
+    : @dc l8590079549
     u64/line.
+    : @dc l8590079550
     u64/col.
 
 : Single-line or block source comment attached to a declaration or
 : statement.
 : @dc l8590017417
 pub struct srComment:
+    : @dc l8590079551
     b/inline.
+    : @dc l8590079552
     s/text.
+    : @dc l8590079554
     srSpan/span.
 
 : Identifier or explicit `dc/<shorthand>` symbol reference.
 : @dc l8590017418
 pub enum srSymTarget:
+    : @dc l8590079555
     s/ident.
+    : @dc l8590079556
     dc/dcId.
 
 : Canonicalized `(namespace, originalName, dcId)` type key.
 : @dc l8590017419
 pub struct srCanonTypeKey:
+    : @dc l8590079558
     option/s/namespace.
+    : @dc l8590079559
     s/name.
+    : @dc l8590079561
     option/dc/dcId.
 
 : User-defined `struct`, `brand`, `type`, or `enum` reference.
 : @dc l8590017420
 pub enum srTypeRef:
+    : @dc l8590079562
     s/ident.
+    : @dc l8590079563
     dc/dcId.
+    : @dc l8590079565
     srCanonTypeKey/canon.
 
 : Tag classifying a StageL 3 / StageR 3 static type constructor.
 : @dc l8590017421
 pub enum srTypeKind:
+    : @dc l8590079566
     :primB.
+    : @dc l8590079567
     :primU8.
+    : @dc l8590079568
     :primI32.
+    : @dc l8590079569
     :primU32.
+    : @dc l8590079570
     :primI64.
+    : @dc l8590079571
     :primU64.
+    : @dc l8590079572
     :primI128.
+    : @dc l8590079573
     :primU128.
+    : @dc l8590079574
     :primInt.
+    : @dc l8590079575
     :primRat.
+    : @dc l8590079576
     :primDc.
+    : @dc l8590079577
     :primDcs.
+    : @dc l8590079578
     :primS.
+    : @dc l8590079579
     :primVoid.
+    : @dc l8590079580
     :primNever.
+    : @dc l8590079581
     :primError.
+    : @dc l8590079582
     :primView.
+    : @dc l8590079583
     :primCursor.
+    : @dc l8590079584
     :list.
+    : @dc l8590079585
     :buf.
+    : @dc l8590079586
     :option.
+    : @dc l8590079587
     :result.
+    : @dc l8590079588
     :tuple.
+    : @dc l8590079590
     srTypeRef/structRef.
+    : @dc l8590079591
     srTypeRef/nominalRef.
 
 : Recursive static type node (`args` holds element/slot types).
 : @dc l8590017422
 pub struct srType:
+    : @dc l8590079593
     srTypeKind/kind.
+    : @dc l8590079595
     l/srType/args.
 
 : Typed integer literal payload across StageL 3 and StageR 3.
 : @dc l8590017423
 pub enum srIntLit:
+    : @dc l8590079596
     u8/u8Val.
+    : @dc l8590079597
     i32/i32Val.
+    : @dc l8590079598
     u32/u32Val.
+    : @dc l8590079599
     i64/i64Val.
+    : @dc l8590079600
     u64/u64Val.
+    : @dc l8590079601
     i128/i128Val.
+    : @dc l8590079602
     u128/u128Val.
+    : @dc l8590079603
     int/intVal.
 
 : Routine formal parameter (`TYPE/name`).
 : @dc l8590017424
 pub struct srParam:
+    : @dc l8590079605
     srType/ty.
+    : @dc l8590079606
     s/name.
+    : @dc l8590079607
     srSpan/span.
 
 : Named struct field declaration (`TYPE/name.`).
 : @dc l8590017425
 pub struct srFieldDecl:
+    : @dc l8590079608
     srType/ty.
+    : @dc l8590079609
     option/dc/dcId.
+    : @dc l8590079610
     s/name.
+    : @dc l8590079612
     l/srComment/commentsBefore.
+    : @dc l8590079613
     srSpan/span.
 
 : Algebraic `enum` variant declaration (`:unitVar.` or `TYPE/var.`).
 : @dc l8590017426
 pub struct srEnumVarDecl:
+    : @dc l8590079614
     s/name.
+    : @dc l8590079615
     option/dc/dcId.
+    : @dc l8590079617
     option/srType/payload.
+    : @dc l8590079618
     l/srComment/commentsBefore.
+    : @dc l8590079619
     srSpan/span.
 
 : Single imported item inside a `use` statement (`target [as alias]`).
 : @dc l8590017427
 pub struct srUseItem:
+    : @dc l8590079621
     srSymTarget/target.
+    : @dc l8590079622
     option/s/alias.
+    : @dc l8590079623
     srSpan/span.
 
 : Top-level `use path: ... }.` import clause.
 : @dc l8590017428
 pub struct srUseDecl:
+    : @dc l8590079624
     l/s/path.
+    : @dc l8590079626
     l/srUseItem/items.
+    : @dc l8590079627
     l/srComment/commentsBefore.
+    : @dc l8590079628
     srSpan/span.
 
 : Named struct constructor field initializer (`name: val`).
 : @dc l8590017429
 pub struct srFieldInit:
+    : @dc l8590079629
     s/name.
+    : @dc l8590079630
     option/dc/fieldDc.
+    : @dc l8590079632
     srExpr/val.
+    : @dc l8590079633
     srSpan/span.
 
 : Shallow `match` `case` arm (`case variant [TYPE/binding]: body`).
 : @dc l8590017430
 pub struct srMatchArm:
+    : @dc l8590079634
     s/variant.
+    : @dc l8590079635
     option/dc/variantDc.
+    : @dc l8590079637
     option/srParam/binding.
+    : @dc l8590079638
     srExpr/body.
+    : @dc l8590079639
     l/srComment/commentsBefore.
+    : @dc l8590079640
     srSpan/span.
 
 : Item inside a `Dc 2213 .. Dc 2214` lexical code block.
 : @dc l8590017431
 pub enum srBlockItem:
+    : @dc l8590079642
     srComment/comment.
+    : @dc l8590079643
     srExpr/expr.
 
 : Single `in ... out ...` inline test case (`expKind`: `0` = void,
 : `1` = fault, `2` = expr in `expExpr[0]`).
 : @dc l8590017432
 pub struct srTestCase:
+    : @dc l8590079645
     l/srExpr/inputs.
+    : @dc l8590079646
     u8/expKind.
+    : @dc l8590079647
     l/srExpr/expExpr.
+    : @dc l8590079648
     srSpan/span.
 
 : Routine `test` suite block (`Dc 2206 .. Dc 2207`).
 : @dc l8590017433
 pub struct srTestBlock:
+    : @dc l8590079649
     option/s/label.
+    : @dc l8590079651
     l/srTestCase/cases.
+    : @dc l8590079652
     srSpan/span.
 
 : Anonymous routine value (`Dc 2240 .. Dc 2241`, `bodyBox` holds
 : body).
 : @dc l8590017434
 pub struct srAnonRoutine:
+    : @dc l8590079653
     srType/returnType.
+    : @dc l8590079655
     l/srParam/params.
+    : @dc l8590079656
     b/isSlurpy.
+    : @dc l8590079657
     l/srExpr/bodyBox.
+    : @dc l8590079658
     srSpan/span.
 
 : Named routine declaration (`Dc 2203 .. Dc 2204`, `bodyBox` holds
 : body).
 : @dc l8590017435
 pub struct srRoutineDecl:
+    : @dc l8590079659
     b/isPub.
+    : @dc l8590079660
     b/pubDcSyntax.
+    : @dc l8590079661
     b/isSlInternal.
+    : @dc l8590079662
     option/dc/dcId.
+    : @dc l8590079663
     srType/returnType.
+    : @dc l8590079664
     s/name.
+    : @dc l8590079665
     l/srParam/params.
+    : @dc l8590079666
     b/isSlurpy.
+    : @dc l8590079668
     l/srTestBlock/tests.
+    : @dc l8590079669
     l/srExpr/bodyBox.
+    : @dc l8590079670
     b/inlineBody.
+    : @dc l8590079671
     l/srComment/commentsBefore.
+    : @dc l8590079672
     srSpan/span.
 
 : StageL 3 positional `struct` declaration (`Dc 2217 .. Dc 2218`).
 : @dc l8590017436
 pub struct srPosStructDecl:
+    : @dc l8590079673
     b/isPub.
+    : @dc l8590079674
     b/pubDcSyntax.
+    : @dc l8590079675
     b/isSlInternal.
+    : @dc l8590079676
     option/dc/dcId.
+    : @dc l8590079677
     s/name.
+    : @dc l8590079678
     l/srType/fields.
+    : @dc l8590079679
     b/inlineBody.
+    : @dc l8590079680
     l/srComment/commentsBefore.
+    : @dc l8590079681
     srSpan/span.
 
 : StageR 3 named-field `struct` declaration (`Dc 2224 .. Dc 2225`).
 : @dc l8590017437
 pub struct srNamedStructDecl:
+    : @dc l8590079682
     b/isPub.
+    : @dc l8590079683
     b/pubDcSyntax.
+    : @dc l8590079684
     b/isSlInternal.
+    : @dc l8590079685
     option/dc/dcId.
+    : @dc l8590079686
     s/name.
+    : @dc l8590079688
     l/srFieldDecl/fields.
+    : @dc l8590079689
     b/inlineBody.
+    : @dc l8590079690
     l/srComment/commentsBefore.
+    : @dc l8590079691
     srSpan/span.
 
 : StageR 3 `brand` or module-opaque `type` declaration (`Dc 2223`).
 : @dc l8590017438
 pub struct srBrandDecl:
+    : @dc l8590079692
     b/isPub.
+    : @dc l8590079693
     b/pubDcSyntax.
+    : @dc l8590079694
     b/isSlInternal.
+    : @dc l8590079695
     b/isOpaque.
+    : @dc l8590079696
     option/dc/dcId.
+    : @dc l8590079697
     srType/innerTy.
+    : @dc l8590079698
     s/name.
+    : @dc l8590079699
     l/srComment/commentsBefore.
+    : @dc l8590079700
     srSpan/span.
 
 : StageR 3 algebraic `enum` declaration (`Dc 2230 .. Dc 2231`).
 : @dc l8590017439
 pub struct srEnumDecl:
+    : @dc l8590079701
     b/isPub.
+    : @dc l8590079702
     b/pubDcSyntax.
+    : @dc l8590079703
     b/isSlInternal.
+    : @dc l8590079704
     option/dc/dcId.
+    : @dc l8590079705
     s/name.
+    : @dc l8590079707
     l/srEnumVarDecl/variants.
+    : @dc l8590079708
     b/inlineBody.
+    : @dc l8590079709
     l/srComment/commentsBefore.
+    : @dc l8590079710
     srSpan/span.
 
 : Top-level `const` (`Dc 2199`) or `pub` (`Dc 2200`) constant
 : declaration.
 : @dc l8590017440
 pub struct srTopValueDecl:
+    : @dc l8590079711
     b/isPub.
+    : @dc l8590079712
     b/pubDcSyntax.
+    : @dc l8590079713
     b/isSlInternal.
+    : @dc l8590079714
     option/dc/dcId.
+    : @dc l8590079715
     srType/ty.
+    : @dc l8590079716
     s/name.
+    : @dc l8590079717
     srExpr/value.
+    : @dc l8590079718
     l/srComment/commentsBefore.
+    : @dc l8590079719
     srSpan/span.
 
 : Top-level module item across StageR 3 and bundled StageL 3 modules.
 : @dc l8590017441
 pub enum srTopDecl:
+    : @dc l8590079721
     srPosStructDecl/posStruct.
+    : @dc l8590079723
     srTopValueDecl/topValue.
+    : @dc l8590079725
     srRoutineDecl/routine.
+    : @dc l8590079726
     srComment/comment.
+    : @dc l8590079728
     srBrandDecl/brandType.
+    : @dc l8590079730
     srNamedStructDecl/namedStruct.
+    : @dc l8590079732
     srEnumDecl/enumDecl.
 
 : Decoded StageR 3 (`isStageR = true`, `Dc 2221..2222`) or StageL 3
 : (`isStageR = false`, `Dc 2192..2193`) module.
 : @dc l8590017442
 pub struct srModule:
+    : @dc l8590079733
     b/isStageR.
+    : @dc l8590079735
     option/l/s/namespace.
+    : @dc l8590079737
     l/srUseDecl/uses.
+    : @dc l8590079738
     l/srComment/leadingComments.
+    : @dc l8590079740
     l/srTopDecl/items.
 
 : Expression node covering all StageR 3 and StageL 3 expression kinds.
 : @dc l8590017443
 pub struct srExpr:
+    : @dc l8590079741
     u8/kind.
+    : @dc l8590079742
     b/boolVal.
+    : @dc l8590079744
     srIntLit/intVal.
+    : @dc l8590079745
     l/u8/bytesVal.
+    : @dc l8590079746
     l/dc/dcsVal.
+    : @dc l8590079747
     s/strVal.
+    : @dc l8590079748
     option/dc/optDc.
+    : @dc l8590079749
     l/srType/types.
+    : @dc l8590079750
     srSymTarget/sym.
+    : @dc l8590079751
     u32/auxU32.
+    : @dc l8590079752
     l/srExpr/args.
+    : @dc l8590079754
     l/srFieldInit/fields.
+    : @dc l8590079756
     l/srMatchArm/arms.
+    : @dc l8590079758
     l/srBlockItem/stmts.
+    : @dc l8590079760
     l/srRoutineDecl/nestedRoutines.
+    : @dc l8590079762
     l/srAnonRoutine/anonRoutines.
+    : @dc l8590079763
     srSpan/span.
 
 : Expression kind tag for `true` / `false`.

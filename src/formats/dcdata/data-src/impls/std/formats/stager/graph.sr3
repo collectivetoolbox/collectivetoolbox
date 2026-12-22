@@ -79,16 +79,22 @@ use std/formats/stager/graph_types:
 : directive.
 : @dc l8590017473
 pub struct srUnassignedDeclSite:
+    : @dc l8590079823
     u64/fileIdx.
+    : @dc l8590079824
     u64/oneBasedLine.
+    : @dc l8590079825
     l/dc/classTokens.
+    : @dc l8590079826
     s/label.
 
 : Pending `: @dc l<entityId>` directive insertion before
 : `oneBasedLine`.
 : @dc l8590017474
 pub struct srLineDcInsertion:
+    : @dc l8590079827
     u64/oneBasedLine.
+    : @dc l8590079828
     u128/entityId.
 
 : Self-contained graph entity & Token-Dc decomposition artifact for
@@ -96,38 +102,59 @@ pub struct srLineDcInsertion:
 : validated StageL 3 / StageR 3 top-level declaration or type member.
 : @dc l8590017475
 pub struct srCompiledDeclArtifact:
+    : @dc l8590079829
     dc/subjectDc.
+    : @dc l8590079830
     s/namespaceKey.
+    : @dc l8590079831
     l/dc/namespacePathTokens.
+    : @dc l8590079832
     s/name.
+    : @dc l8590079833
     s/label.
+    : @dc l8590079834
     b/isPub.
+    : @dc l8590079835
     b/pubDcSyntax.
+    : @dc l8590079836
     b/isRoutine.
+    : @dc l8590079837
     b/isTypeMember.
+    : @dc l8590079838
     b/isSlInternal.
+    : @dc l8590079839
     l/dc/classTokens.
+    : @dc l8590079840
     option/s/docDescription.
+    : @dc l8590079841
     dc/decompPredDc.
+    : @dc l8590079842
     l/dc/decompTokens.
+    : @dc l8590079844
     option/l/dc/testSuiteTokens.
 
 : Outcome returning unassigned `: @dc` sites or a diagnostic error.
 : @dc l8590017476
 pub enum vUnassignedRes:
+    : @dc l8590079846
     l/srUnassignedDeclSite/ok.
+    : @dc l8590079847
     s/err.
 
 : Outcome returning updated source text or a diagnostic error.
 : @dc l8590017477
 pub enum vSourceRes:
+    : @dc l8590079848
     s/ok.
+    : @dc l8590079849
     s/err.
 
 : Outcome returning compiled graph declaration artifacts or an error.
 : @dc l8590017478
 pub enum vCompiledArtifactsRes:
+    : @dc l8590079851
     l/srCompiledDeclArtifact/ok.
+    : @dc l8590079852
     s/err.
 
 : Extracts `(name, span, dcOpt, pubDcSyntax, isTypeDecl)` from `item`,
@@ -246,9 +273,13 @@ v/tup: b srUnassignedDeclSite s }/buildUnassignedSite srTopDecl/item
 : Scan step state `(ok, seenDcs, sites, errMsg)` for a single item.
 : @dc l8590017486
 struct declScanStep:
+    : @dc l8590079853
     b/ok.
+    : @dc l8590079855
     l/seenDcLocEntry/seenDcs.
+    : @dc l8590079856
     l/srUnassignedDeclSite/sites.
+    : @dc l8590079857
     s/err.
 
 : Scans named-struct field `: @dc` directives for `s` inside `vm`.

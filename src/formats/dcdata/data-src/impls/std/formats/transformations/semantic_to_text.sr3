@@ -58,26 +58,35 @@ use std/formats/encoding/unicode/from_dcs:
 : global ID.
 : @dc l8590004219
 struct ttCacheEntry:
+    : @dc l8590080314
     u128/id.
     : 0 = mapped Unicode Dcs, 1 = non-printing control/styling, 2 =
     : unmappable
     : (`U+FFFD`), 3 = color-setter opener (`Dc 304` equivalent).
+    : @dc l8590080315
     u8/kind.
+    : @dc l8590080316
     l/dc/chars.
 
 : Threaded capability client and 64-bucket cache for teletype
 : rendering.
 : @dc l8590004220
 struct ttState:
+    : @dc l8590080317
     capClient/cli.
+    : @dc l8590080319
     l/l/ttCacheEntry/buckets.
 
 : Result of resolving a Document Character for teletype output.
 : @dc l8590004221
 struct ttLookupRes:
+    : @dc l8590080321
     ttState/st.
+    : @dc l8590080322
     b/found.
+    : @dc l8590080323
     u8/kind.
+    : @dc l8590080324
     l/dc/chars.
 
 : Constructs an empty [`ttState`] with 64 empty hash buckets.

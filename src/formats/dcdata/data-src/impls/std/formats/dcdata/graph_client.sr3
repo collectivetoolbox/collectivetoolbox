@@ -78,119 +78,171 @@ use std/formats/encoding/unicode/from_dcs:
 : Parsed capability atom Dc paired with the next token cursor index.
 : @dc l8589992769
 pub struct capAtomStep:
+    : @dc l8590079200
     dc/ch.
+    : @dc l8590079201
     b/escaped.
+    : @dc l8590079202
     u64/nextPos.
 
 : Cached capability query request/response entry.
 : @dc l8589992772
 pub struct capEntry:
+    : @dc l8590079203
     u64/reqHash.
+    : @dc l8590079204
     l/dc/req.
+    : @dc l8590079205
     l/dc/resp.
 
 : Graph triple record `(stmtId, verb, subject, object)`.
 : @dc l8589992773
 pub struct tripleRec:
+    : @dc l8590079206
     u128/stmtId.
+    : @dc l8590079207
     dc/verb.
+    : @dc l8590079208
     dc/subj.
+    : @dc l8590079209
     dc/obj.
 
 : Capability client holding a 64-bucket query cache, watermark, and
 : optional active `Dc 1938` / `Dc 641` pin override.
 : @dc l8589992774
 pub struct capClient:
+    : @dc l8590079211
     l/l/capEntry/buckets.
+    : @dc l8590079212
     b/hasWatermark.
+    : @dc l8590079213
     u128/watermark.
+    : @dc l8590079214
     b/hasPinOverride.
+    : @dc l8590079215
     u128/pinOverride.
 
 : Result of a host capability call returning Dc tokens.
 : @dc l8589992775
 pub struct capCallRes:
+    : @dc l8590079217
     capClient/cli.
+    : @dc l8590079218
     b/ok.
+    : @dc l8590079219
     l/dc/payload.
 
 : Result of a host capability call returning raw bytes.
 : @dc l8589993915
 pub struct capRawBytesRes:
+    : @dc l8590079220
     capClient/cli.
+    : @dc l8590079221
     b/ok.
+    : @dc l8590079222
     l/u8/rawBytes.
+    : @dc l8590079223
     l/dc/errTokens.
 
 : Result of querying an optional graph node token list.
 : @dc l8589993758
 pub struct capOptNodeRes:
+    : @dc l8590079224
     capClient/cli.
     : 0 = absent (Dc 316), 1 = active payload, 2 = capability error
     : (Dc
     : 552..553).
+    : @dc l8590079225
     u8/tag.
+    : @dc l8590079226
     l/dc/payload.
 
 : Result of querying a graph node as raw DcTF bytes.
 : @dc l8589993759
 pub struct nodeRawBytesRes:
+    : @dc l8590079227
     capClient/cli.
     : 0 = absent (Dc 316), 1 = active unescaped bytes, 2 = capability
     : error (Dc
     : 552..553).
+    : @dc l8590079228
     u8/tag.
+    : @dc l8590079229
     l/u8/rawBytes.
+    : @dc l8590079230
     l/dc/errTokens.
 
 : Result of resolving a subject's WASM decomposition payload.
 : @dc l8589993760
 pub struct wasmDecompRes:
+    : @dc l8590079231
     capClient/cli.
     : 0 = absent, 1 = active payload (`hasRawWasm` selects
     : `rawWasmBytes` vs
     : `payload`), 2 = capability error.
+    : @dc l8590079232
     u8/tag.
+    : @dc l8590079233
     b/hasRawWasm.
+    : @dc l8590079234
     l/dc/payload.
+    : @dc l8590079235
     l/u8/rawWasmBytes.
 
 : Result of a host capability call returning a `u128` list.
 : @dc l8589992777
 pub struct capU128ListRes:
+    : @dc l8590079236
     capClient/cli.
+    : @dc l8590079237
     b/ok.
+    : @dc l8590079239
     l/u128/ids.
+    : @dc l8590079240
     l/dc/errTokens.
 
 : Result of a host capability call returning graph triples.
 : @dc l8589992778
 pub struct capTripleListRes:
+    : @dc l8590079241
     capClient/cli.
+    : @dc l8590079242
     b/ok.
+    : @dc l8590079244
     l/tripleRec/triples.
+    : @dc l8590079245
     l/dc/errTokens.
 
 : Result of a host capability call returning a boolean.
 : @dc l8589992779
 pub struct capBoolRes:
+    : @dc l8590079246
     capClient/cli.
+    : @dc l8590079247
     b/ok.
+    : @dc l8590079248
     b/val.
+    : @dc l8590079249
     l/dc/errTokens.
 
 : Single graph property entry `(stmtId, valueTokens)`.
 : @dc l8589992780
 pub struct propEntry:
+    : @dc l8590079250
     u128/hasAId.
+    : @dc l8590079251
     dc/val.
 
 : Result of querying multi-valued properties on a graph subject.
 : @dc l8589992781
 pub struct capPropListRes:
+    : @dc l8590079252
     capClient/cli.
+    : @dc l8590079253
     b/ok.
+    : @dc l8590079255
     l/propEntry/props.
+    : @dc l8590079256
     l/dc/errTokens.
 
 : Appends `c` to `outPrefix`, escaping capability framing delimiters.

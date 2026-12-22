@@ -62,34 +62,52 @@ use std/formats/dcstring/bundler_entry:
 : Single converter step `(src, dst, routineDc, isStageL, ...)`.
 : @dc l8589992782
 pub struct convStep:
+    : @dc l8590079354
     dc/subj.
+    : @dc l8590079355
     u128/subjId.
+    : @dc l8590079356
     dc/src.
+    : @dc l8590079357
     dc/dst.
+    : @dc l8590079358
     b/preferred.
+    : @dc l8590079359
     b/bodyLoaded.
     : 0 = WASM (.WASM / [Routine]), 1 = StageL/StageR converter
     : routine/format.
+    : @dc l8590079360
     u8/kind.
+    : @dc l8590079361
     b/hasRawWasm.
+    : @dc l8590079362
     l/dc/bodyTokens.
+    : @dc l8590079363
     l/u8/rawWasmBytes.
 
 : Result of listing or searching converter steps.
 : @dc l8589992783
 pub struct convListRes:
+    : @dc l8590079364
     capClient/cli.
+    : @dc l8590079365
     b/ok.
+    : @dc l8590079367
     l/convStep/steps.
+    : @dc l8590079368
     l/dc/errTokens.
 
 : Result of resolving an optional converter step body.
 : @dc l8589993362
 pub struct convStepOptRes:
+    : @dc l8590079369
     capClient/cli.
     : 0 = absent, 1 = active body loaded, 2 = capability error.
+    : @dc l8590079370
     u8/tag.
+    : @dc l8590079372
     convStep/step.
+    : @dc l8590079373
     l/dc/errTokens.
 
 : Returns `true` iff `subj` is an active `.Formats:transformation`

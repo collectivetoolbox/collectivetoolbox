@@ -1108,6 +1108,7 @@ pub v/option/vExprCheckRes/tryCheckWrapperOrProjExpr
 : Validates `ekNamedField`, `ekNamedWith`, `ekBufNew`,
 : Appends `(sp, fdc)` onto `vst.resolvedFields` when `optFdc` is
 : present.
+: @dc l8590079937
 v/srModValState/recordOptFieldSite srModValState/vst srSpan/sp
         option/dc/optFdc
     match /optFdc

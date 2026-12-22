@@ -57,13 +57,17 @@ use std/formats/stager/lint: u64ToDecS }.
 : (`__sl3_anon_i`).
 : @dc l8590017466
 struct sl3AnonStep:
+    : @dc l8590079813
     srExpr/expr.
+    : @dc l8590079814
     u64/nextCounter.
 
 : Desugaring step `(decl, nextCounter)` for StageL 3 `srTopDecl`.
 : @dc l8590017467
 struct sl3DeclStep:
+    : @dc l8590079815
     srTopDecl/decl.
+    : @dc l8590079816
     u64/nextCounter.
 
 : Desugars `ekInlineCall` expressions into StageL 3 nested routines

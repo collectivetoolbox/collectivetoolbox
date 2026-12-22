@@ -84,27 +84,41 @@ use std/formats/transformations/stagel3_to_wasm:
 : Declarative document evaluation variable binding `(name, value)`.
 : @dc l8590004216
 pub struct docBinding:
+    : @dc l8590080299
     u64/scopeDepth.
+    : @dc l8590080300
     l/dc/identName.
+    : @dc l8590080301
     l/dc/valTokens.
 
 : Result of evaluating a declarative document value expression.
 : @dc l8590004217
 pub struct docValStepRes:
+    : @dc l8590080302
     capClient/cli.
+    : @dc l8590080303
     b/ok.
+    : @dc l8590080304
     l/dc/valTokens.
+    : @dc l8590080305
     u64/nextPos.
+    : @dc l8590080306
     l/dc/errTokens.
 
 : Result of evaluating a declarative document token range.
 : @dc l8590004218
 pub struct docStreamRes:
+    : @dc l8590080307
     capClient/cli.
+    : @dc l8590080308
     b/ok.
+    : @dc l8590080309
     l/dc/outTokens.
+    : @dc l8590080311
     l/docBinding/env.
+    : @dc l8590080312
     u64/nextPos.
+    : @dc l8590080313
     l/dc/errTokens.
 
 : Returns true iff `tok` is equivalent to `canonRoleDc`.

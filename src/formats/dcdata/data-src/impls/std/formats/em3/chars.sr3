@@ -30,13 +30,17 @@ use std/dcs: dcFromUnicode parseDcShorthand }.
 : error.
 : @dc l8590008327
 pub struct escStep:
+    : @dc l8590079374
     dc/ch.
+    : @dc l8590079375
     u64/nextPos.
 
 : Decoded byte escape step `(byteVal, nextPos)` for `b"..."` literals.
 : @dc l8590008328
 pub struct byteEscStep:
+    : @dc l8590079376
     u8/val.
+    : @dc l8590079377
     u64/nextPos.
 
 : Converts an ASCII uppercase byte (`65..=90`) to lowercase
