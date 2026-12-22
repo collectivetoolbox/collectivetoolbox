@@ -346,6 +346,7 @@ pub struct DcSyntaxArena<'a> {
     nodes: Vec<DcSyntaxNode<'a>>,
     roots: Vec<NodeId>,
     diagnostics: Vec<SyntaxDiagnostic>,
+    source_mstr: Option<&'a DcMstr>,
 }
 
 impl<'a> DcSyntaxArena<'a> {
@@ -360,6 +361,17 @@ impl<'a> DcSyntaxArena<'a> {
         self.nodes.clear();
         self.roots.clear();
         self.diagnostics.clear();
+        self.source_mstr = None;
+    }
+
+    /// Returns the borrowed in-memory [`DcMstr`] backing this arena, when parsed from an in-memory `DcMstr`.
+    #[must_use]
+    pub const fn source_mstr(&self) -> Option<&'a DcMstr> {
+        self.source_mstr
+    }
+
+    pub(crate) fn set_source_mstr(&mut self, source: Option<&'a DcMstr>) {
+        self.source_mstr = source;
     }
 
     /// Allocates a node in the arena and returns its [`NodeId`].
@@ -411,9 +423,34 @@ impl<'a> DcSyntaxArena<'a> {
     ) -> Vec<NodeId> {
         let mut children = Vec::new();
         for chunk in mstr.chunks() {
-            if let Some(text) = chunk.as_text() {
-                for ch in text.chars() {
-                    children.push(self.alloc(span, DcSyntaxKind::Atom(ch)));
+            match chunk {
+                crate::DcMixed::Text(text) => {
+                    for ch in text.chars() {
+                        children.push(self.alloc(span, DcSyntaxKind::Atom(ch)));
+                    }
+                }
+                crate::DcMixed::Binary { data, sha256 } => {
+                    let checksum_format = sha256.map(|_| {
+                        ctb_utilities::format_id::DC_SHA256.into()
+                    });
+                    children.push(self.alloc(
+                        span,
+                        DcSyntaxKind::Binary {
+                            data_type: None,
+                            checksum_format,
+                            payload: BinaryPayloadRef::Inline(data.to_vec()),
+                        },
+                    ));
+                }
+                crate::DcMixed::BinaryWithMetadata { data, metadata } => {
+                    children.push(self.alloc(
+                        span,
+                        DcSyntaxKind::Binary {
+                            data_type: Some(metadata.to_owned()),
+                            checksum_format: metadata.chars().next(),
+                            payload: BinaryPayloadRef::Inline(data.to_vec()),
+                        },
+                    ));
                 }
             }
         }
@@ -434,10 +471,45 @@ impl<'a> DcSyntaxArena<'a> {
     fn collect_mstring(&self, ids: &[NodeId]) -> Option<DcMstring> {
         let mut out = DcMstring::new();
         for &id in ids {
-            let DcSyntaxKind::Atom(ch) = self.get(id)?.kind else {
-                return None;
-            };
-            out.push_char(ch);
+            match &self.get(id)?.kind {
+                DcSyntaxKind::Atom(ch) => {
+                    out.push_char(*ch);
+                }
+                DcSyntaxKind::Binary {
+                    data_type,
+                    checksum_format,
+                    payload,
+                } => {
+                    let bytes = payload.as_resident_bytes()?;
+                    if let Some(dt) = data_type {
+                        out.writer()
+                            .push_binary_with_metadata(bytes, dt)
+                            .ok()?;
+                    } else if *checksum_format
+                        == Some(ctb_utilities::format_id::DC_SHA256.into())
+                    {
+                        let sha = ctb_formats_checksum::sha256(bytes);
+                        let mut rdr = bytes;
+                        out.writer()
+                            .push_binary_from_reader(
+                                &mut rdr,
+                                u64::try_from(bytes.len()).ok()?,
+                                Some(sha),
+                            )
+                            .ok()?;
+                    } else {
+                        let mut rdr = bytes;
+                        out.writer()
+                            .push_binary_from_reader(
+                                &mut rdr,
+                                u64::try_from(bytes.len()).ok()?,
+                                None,
+                            )
+                            .ok()?;
+                    }
+                }
+                _ => return None,
+            }
         }
         Some(out)
     }
@@ -1341,6 +1413,9 @@ impl<'a> DcDocumentNavigator<'a> {
         }
 
         let base_level_depth = self.level_stack.len();
+        if let super::NavBackend::MemoryMstr(mstr) = self.backend {
+            arena.set_source_mstr(Some(mstr));
+        }
 
         let check_depth_exceeded_leaf = |nav: &mut Self,
                                          stub: &DcFrameStub,

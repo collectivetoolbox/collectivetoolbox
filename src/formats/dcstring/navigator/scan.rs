@@ -1085,6 +1085,23 @@ impl<'a> DcDocumentNavigator<'a> {
                 return Ok((next_offset, next_offset, false));
             }
             if closer_stack.last().is_some_and(|f| f.opaque) {
+                if ch.fills_role_with(DcRole::StartEncapsulationBinary, resolver)
+                {
+                    let diag_before_bin = self.diagnostics.len();
+                    if let Some((after_bin, _)) = self.try_scan_raw_binary_at(
+                        token_start,
+                        policy,
+                        resolver,
+                    )? {
+                        if self.diagnostics.len() > diag_before_bin
+                            && let Some(top) = closer_stack.last_mut()
+                        {
+                            top.had_issue = true;
+                        }
+                        offset = after_bin;
+                        continue;
+                    }
+                }
                 if closer_stack.last().is_some_and(|f| {
                     f.closer == ch
                         || resolver

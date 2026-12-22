@@ -250,6 +250,7 @@ pub(super) fn expand_derive_enum(
                         let mut v_field_arms = Vec::new();
                         let mut v_field_build = Vec::new();
                         let mut variant_seen_ids = HashSet::new();
+                        let mut v_has_catchall = false;
 
                         for f in &named.named {
                             let Some(f_ident) = f.ident.as_ref() else {
@@ -271,6 +272,34 @@ pub(super) fn expand_derive_enum(
                             if attr.skip {
                                 v_field_inits.push(quote! {
                                     let #f_ident: #f_ty = ::std::default::Default::default();
+                                });
+                                v_field_build.push(quote! { #f_ident });
+                                continue;
+                            }
+
+                            if attr.extra {
+                                if v_has_catchall {
+                                    return Err(syn::Error::new(
+                                        f.span(),
+                                        format!(
+                                            "Duplicate #[dc(extra)] field `{f_ident}` in variant `{variant_ident}`"
+                                        ),
+                                    ));
+                                }
+                                v_has_catchall = true;
+                                encode_fields.push(quote! {
+                                    for item in #f_ident {
+                                        #crate_root::DcMixedEncode::encode_dc_mixed_to_with_context(item, mst, context)?;
+                                    }
+                                });
+                                v_field_inits.push(quote! {
+                                    let mut #f_ident: #f_ty = ::std::vec::Vec::new();
+                                });
+                                v_field_arms.push(quote! {
+                                    _ => {
+                                        let elem = <<#f_ty as ::std::iter::IntoIterator>::Item as #crate_root::DcMixedDecode>::decode_dc_node(ctx, ch_id)?;
+                                        #f_ident.push(elem);
+                                    }
                                 });
                                 v_field_build.push(quote! { #f_ident });
                                 continue;
@@ -517,6 +546,12 @@ pub(super) fn expand_derive_enum(
                             }
                         });
 
+                        let v_unmatched_arm = if v_has_catchall {
+                            None
+                        } else {
+                            Some(quote! { _ => return Ok(false), })
+                        };
+
                         decode_variants.push(quote! {
                             _t if ctx.tokens_equivalent(_t, #tag_id) => {
                                 #(#v_field_inits)*
@@ -544,7 +579,7 @@ pub(super) fn expand_derive_enum(
                                         let ch_tag = ctx.canonical_token(#crate_root::DcChar::from_u128(spec.tag)).to_u128();
                                         match ch_tag {
                                             #(#v_field_arms)*
-                                            _ => return Ok(false),
+                                            #v_unmatched_arm
                                         }
                                         Ok(true)
                                     })?;

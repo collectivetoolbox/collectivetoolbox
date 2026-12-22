@@ -200,6 +200,7 @@ struct FieldDcAttr {
     raw: Option<(syn::Ident, u128)>,
     representation: Option<u128>,
     via: Option<syn::Type>,
+    extra: bool,
 }
 
 fn extract_type_from_option(ty: &syn::Type) -> Option<&syn::Type> {
@@ -495,6 +496,7 @@ fn parse_field_attrs(field: &syn::Field) -> syn::Result<FieldDcAttr> {
     let mut raw = None;
     let mut representation = None;
     let mut via = None;
+    let mut extra = false;
     let mut has_dc_attr = false;
 
     for attr in &field.attrs {
@@ -667,6 +669,7 @@ fn parse_field_attrs(field: &syn::Field) -> syn::Result<FieldDcAttr> {
                             "skip" => skip = true,
                             "default" => default = true,
                             "flatten" => flatten = true,
+                            "extra" => extra = true,
                             "omit_default" => {
                                 omit_default = true;
                                 default = true;
@@ -797,8 +800,31 @@ fn parse_field_attrs(field: &syn::Field) -> syn::Result<FieldDcAttr> {
         ));
     }
 
+    if extra
+        && (tag.is_some()
+            || !nested.is_empty()
+            || begin.is_some()
+            || end.is_some()
+            || binary
+            || checksum
+            || flatten
+            || skip
+            || equivalents.is_some()
+            || shared.is_some()
+            || raw.is_some()
+            || representation.is_some()
+            || via.is_some()
+            || extract_type_from_container(&field.ty, "Vec").is_none())
+    {
+        return Err(syn::Error::new(
+            field.span(),
+            "`#[dc(extra)]` requires a `Vec<T>` field without another tag or codec attribute",
+        ));
+    }
+
     if !skip
         && !flatten
+        && !extra
         && tag.is_none()
         && nested.is_empty()
         && (begin.is_none() || end.is_none())
@@ -806,7 +832,7 @@ fn parse_field_attrs(field: &syn::Field) -> syn::Result<FieldDcAttr> {
         return Err(syn::Error::new(
             field.span(),
             format!(
-                "Field `{field_name}` must have an assigned Dc ID (e.g. #[dc(401)], #[dc(f315)], #[dc(nested = ...)], #[dc(begin = ..., end = ...)], #[dc(flatten)], or #[dc(skip, reason = \"...\")])"
+                "Field `{field_name}` must have an assigned Dc ID (e.g. #[dc(401)], #[dc(f315)], #[dc(nested = ...)], #[dc(begin = ..., end = ...)], #[dc(flatten)], #[dc(extra)], or #[dc(skip, reason = \"...\")])"
             ),
         ));
     }
@@ -828,6 +854,7 @@ fn parse_field_attrs(field: &syn::Field) -> syn::Result<FieldDcAttr> {
         raw,
         representation,
         via,
+        extra,
     })
 }
 

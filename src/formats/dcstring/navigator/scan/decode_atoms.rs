@@ -159,7 +159,12 @@ impl<'a> DcDocumentNavigator<'a> {
             }
         }
         let mut decoded = DcMstring::new();
-        while let Some(mut ch) = self.pop_next_token()? {
+        loop {
+            let not_spliced = !self.has_spliced_tokens();
+            let token_start = self.cursor;
+            let Some(mut ch) = self.pop_next_token()? else {
+                break;
+            };
             if ch.fills_role_with(DcRole::EndLiteral, resolver) {
                 break;
             }
@@ -208,6 +213,54 @@ impl<'a> DcDocumentNavigator<'a> {
                     )?;
                     break;
                 }
+                decoded.push_char(ch);
+                continue;
+            }
+            if not_spliced
+                && ch.fills_role_with(DcRole::StartEncapsulationBinary, resolver)
+                && let Some((
+                    after_bin,
+                    DcFrameHeaderInfo::Binary {
+                        data_type,
+                        payload_span: Some(pspan),
+                        checksum,
+                        ..
+                    },
+                )) = self.try_scan_raw_binary_at(token_start, policy, resolver)?
+            {
+                if let Some(ref csum) = checksum
+                    && !self.verify_checksum_over_span(pspan, csum)?
+                {
+                    self.syntax_issue(
+                        policy,
+                        token_start,
+                        "Encapsulation checksum mismatch".to_owned(),
+                    )?;
+                }
+                let raw_bytes = self.read_span_bytes(pspan)?.into_owned();
+                if let Some(ref dt) = data_type {
+                    decoded.writer().push_binary_with_metadata(&raw_bytes, dt)?;
+                } else if let Some(ref csum) = checksum
+                    && csum.algorithm == SupportedHashFormat::Sha256
+                    && let Ok(sha) =
+                        <[u8; 32]>::try_from(csum.expected_digest.as_slice())
+                {
+                    let mut reader = raw_bytes.as_slice();
+                    decoded.writer().push_binary_from_reader(
+                        &mut reader,
+                        u64::try_from(raw_bytes.len())?,
+                        Some(sha),
+                    )?;
+                } else {
+                    let mut reader = raw_bytes.as_slice();
+                    decoded.writer().push_binary_from_reader(
+                        &mut reader,
+                        u64::try_from(raw_bytes.len())?,
+                        None,
+                    )?;
+                }
+                self.cursor = after_bin;
+                continue;
             }
             decoded.push_char(ch);
         }

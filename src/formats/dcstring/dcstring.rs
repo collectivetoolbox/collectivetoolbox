@@ -108,9 +108,9 @@ pub use dc_mixed::{
 };
 pub use dc_mixed_serde::{
     BinaryPayload, DcEpochTimestamp, DcMixedDecode, DcMixedEncode,
-    DcMixedFlattened, DcMixedNumber, DcProjectionContext, DcRawValue,
-    LazyBinaryPayload, LosslessWithContext, assert_dc_document_roundtrip,
-    assert_dc_roundtrip,
+    DcMixedFlattened, DcMixedNumber, DcOpaqueNode, DcOptionalNatural0,
+    DcProjectionContext, DcRawValue, LazyBinaryPayload, LosslessWithContext,
+    assert_dc_document_roundtrip, assert_dc_roundtrip,
 };
 pub use dc_source::{
     DcDiagnostic, DcFieldAnnotation, DcInspection, DcMixedFields, DcSource,

@@ -363,6 +363,58 @@ pub(super) fn expand_bounded_struct(
                     continue;
                 }
 
+                if attr.extra {
+                    if has_catchall_decode_arm {
+                        return Err(syn::Error::new(
+                            field.span(),
+                            format!(
+                                "Duplicate catchall #[dc(extra)] or #[dc(flatten)] field `{field_ident}`"
+                            ),
+                        ));
+                    }
+                    has_catchall_decode_arm = true;
+                    encode_fields.push(quote! {
+                        for item in &self.#field_ident {
+                            #crate_root::DcMixedEncode::encode_dc_mixed_to_with_context(item, mst, context)?;
+                        }
+                    });
+                    field_inits.push(quote! {
+                        let mut #field_ident: #field_ty = ::std::vec::Vec::new();
+                    });
+                    field_name_arms.push(
+                        quote! { _ => Some(stringify!(#field_ident)), },
+                    );
+                    decode_arms.push(quote! {
+                        _ => {
+                            let elem = <<#field_ty as ::std::iter::IntoIterator>::Item as #crate_root::DcMixedDecode>::decode_dc_node(ctx, child_id)?;
+                            #field_ident.push(elem);
+                        }
+                    });
+                    decode_field_arms.push(quote! {
+                        _ => {
+                            let elem = <<#field_ty as ::std::iter::IntoIterator>::Item as #crate_root::DcMixedDecode>::decode_dc_node(ctx, val_id)?;
+                            self.#field_ident.push(elem);
+                            Ok(true)
+                        }
+                    });
+                    field_validations.push(quote! {
+                        let #field_ident = #field_ident;
+                    });
+                    construct_fields.push(quote! {
+                        #field_ident
+                    });
+                    let encoding = encode_fields.last().ok_or_else(|| {
+                        syn::Error::new(
+                            field.span(),
+                            "Missing extra field encoder",
+                        )
+                    })?;
+                    field_encode_arms.push(quote! {
+                        stringify!(#field_ident) => { #encoding Ok(()) },
+                    });
+                    continue;
+                }
+
                 if attr.flatten {
                     if !attr.nested.is_empty() {
                         let mut all_match_tags = attr.nested.clone();

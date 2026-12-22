@@ -88,8 +88,40 @@ impl DcMixedDecode for crate::DcMstring {
 
 impl DcMixedEncode for crate::DcMstr {
     fn encode_dc_mixed_to(&self, mst: &mut crate::DcWriter<'_>) -> Result<()> {
-        let dc_string = self.to_dc_string()?;
-        dc_string.encode_dc_mixed_to(mst)
+        use ctb_formats_dcdata::DcCharExt;
+        mst.push_char(DC_BEGIN_LITERAL)?;
+        mst.push_char(DC_BEGIN_TYPE_DEF)?;
+        mst.push_char(DC_TYPE_STRING)?;
+        mst.push_char(DC_END_TYPE_DEF)?;
+        for chunk in self.chunks() {
+            match chunk {
+                crate::DcMixed::Text(txt) => {
+                    for ch in txt.chars() {
+                        if ch.fills_role(DcRole::Escape)
+                            || ch.fills_role(DcRole::EndLiteral)
+                            || ch.fills_role(DcRole::QuoteFollowingDcAsAtom)
+                            || ch.fills_role(DcRole::StartEncapsulationBinary)
+                        {
+                            mst.push_char(crate::dc::DC_ESCAPE)?;
+                        }
+                        mst.push_char(ch)?;
+                    }
+                }
+                crate::DcMixed::Binary { data, sha256 } => {
+                    let mut reader = data;
+                    mst.push_binary_from_reader(
+                        &mut reader,
+                        u64::try_from(data.len())?,
+                        sha256,
+                    )?;
+                }
+                crate::DcMixed::BinaryWithMetadata { data, metadata } => {
+                    mst.push_binary_with_metadata(data, metadata)?;
+                }
+            }
+        }
+        mst.push_char(DC_END_LITERAL)?;
+        Ok(())
     }
 }
 

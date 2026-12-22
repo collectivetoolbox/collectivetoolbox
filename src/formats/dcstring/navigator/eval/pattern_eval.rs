@@ -929,6 +929,26 @@ impl DcDocumentNavigator<'_> {
                                 DcRole::BeginGraphNodeDefinition,
                             )
                         });
+                    if in_opaque
+                        && !is_atom_dc_rule
+                        && !from_spliced
+                        && !in_set
+                        && first_dc.fills_role_with(
+                            DcRole::StartEncapsulationBinary,
+                            ctx.resolver,
+                        )
+                    {
+                        if let Some((after_bin, _)) = self
+                            .try_scan_raw_binary_at(
+                                start_offset,
+                                &ctx.policy,
+                                ctx.resolver,
+                            )?
+                        {
+                            self.cursor = after_bin;
+                            return Ok(true);
+                        }
+                    }
                     if !in_opaque {
                         if !from_spliced
                             && first_dc.fills_role_with(
